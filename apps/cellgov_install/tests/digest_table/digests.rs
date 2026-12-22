@@ -202,7 +202,6 @@ mod reference_firmware_rows {
         assert_eq!(reference_firmware(&parse_table(&text, "t")), "4.93");
     }
 
-    /// Each parsed table that [`reference_firmware`] must refuse.
     const FIRMWARE_REFUSALS: &[Refusal] = &[
         (
             "sprx rows naming two versions",

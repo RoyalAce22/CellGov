@@ -7,9 +7,7 @@ use super::*;
 
 const MARK: u32 = 0x5D07;
 
-/// The command that the program puts in r3 for the shutdown. It is not 0,
-/// which the console send before it leaves in r3, and not the r4 of that
-/// send, so only a read of the command from r3 gives it back.
+/// The command differs from both the console send's r3 result and its r4 argument.
 const COMMAND: u32 = 0x0C0D;
 
 #[test]

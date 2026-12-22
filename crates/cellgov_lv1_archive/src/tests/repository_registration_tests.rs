@@ -102,8 +102,6 @@ fn an_answered_read_of_a_registration_node_gets_a_row_with_the_registration_valu
     );
 }
 
-/// Device 5 is not in the bus table, so its `type` keeps the
-/// initializer's placeholder in `node.tsv` of the registration capture.
 #[test]
 fn an_answered_read_of_a_placeholder_node_gets_the_placeholder_values() {
     let key = device_key(5, b"type");
@@ -150,7 +148,6 @@ fn an_answered_read_of_a_bus_4_key_with_no_registration_value_is_a_stale_read() 
     }
 }
 
-/// The rows of `repository_rows`, or its refusal.
 type RowsOrRefusal = Result<Vec<RepositoryRow>, RepositoryTableError>;
 
 #[test]

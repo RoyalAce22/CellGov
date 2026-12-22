@@ -135,10 +135,9 @@ fn an_unreadable_mapping_file_is_refused_rather_than_read_as_absent() {
     ));
 }
 
-/// The whole block the runner writes, defaults included. The nested USB
-/// device map's indented keys must not read as top-level mappings.
 #[test]
 fn the_mapping_block_the_runner_writes_reads_the_tree_it_names() {
+    // The nested USB device map supplies indented keys that resemble top-level mappings.
     let install = Install::new("runner-full-block");
     install.with_firmware("dev_flash", V492);
     install.with_firmware("flash", V493);
@@ -182,8 +181,7 @@ fn a_portable_install_reads_the_mapping_beside_its_own_settings() {
     let install = Install::new("runner-portable-mapped");
     install.with_firmware("portable/dev_flash", V492);
     install.with_firmware("portable/flash", V493);
-    // The installation root's mapping file belongs to a non-portable
-    // run and must not be the one read.
+    // The installation root supplies a competing mapping for non-portable runs.
     install.with_vfs_config("/dev_flash/: $(EmulatorDir)dev_flash/\n");
     install.with_vfs_config_under(PORTABLE_DIR, "/dev_flash/: $(EmulatorDir)flash/\n");
     assert_eq!(firmware_version(install.path()).unwrap(), "4.93");

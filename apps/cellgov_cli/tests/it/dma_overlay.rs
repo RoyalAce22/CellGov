@@ -170,7 +170,6 @@ fn the_ppu_runs_the_instruction_the_transfer_landed() {
     let (mut rt, ppu, overlayer) = build();
     run_until_landed(&mut rt, ppu, overlayer);
 
-    // The overlayer has finished, so the next steps are the PPU's.
     step_once(&mut rt);
     assert_eq!(
         r3(&rt, ppu),
@@ -180,9 +179,6 @@ fn the_ppu_runs_the_instruction_the_transfer_landed() {
     );
 }
 
-/// The value holds over the block after the landing too, so the loop
-/// runs the landed instruction and the first block was no artefact of
-/// the stale slot.
 #[test]
 fn the_loop_keeps_running_the_landed_instruction() {
     let (mut rt, ppu, overlayer) = build();

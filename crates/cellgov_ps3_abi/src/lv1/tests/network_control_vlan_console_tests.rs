@@ -4,7 +4,6 @@
 
 use super::*;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "lv1_network_vlan_id";
 
 /// The r2 that the 4.93 lv1 runs with; see `crate::lv1::dispatch`.
@@ -59,12 +58,12 @@ fn immediate(field: &str) -> (u64, i64) {
     (hex(&row[0]), value)
 }
 
-/// The slot at r2 - 24896 [OFW-4.93 lv1 a:0x244DD8] holds the address of
-/// the global object. The capture `lv1_network_control` reads the same
-/// address through the slot at r2 - 1848. The slot at r2 - 24768
-/// [OFW-4.93 lv1 a:0x244DF8] holds the table's address.
+/// [OFW-4.93 lv1 a:0x244DD8]
+/// [OFW-4.93 lv1 a:0x244DF8]
 #[test]
 fn the_console_lv1_reaches_the_global_object_and_the_table_from_request_4() {
+    // The TOC slots at r2 - 24896 and r2 - 24768 hold the object and table addresses.
+    // The `lv1_network_control` capture reads that object through r2 - 1848.
     let (global_slot, global) = word("toc_slot_network_global");
     assert_eq!(global_slot, LV1_TOC - 24896, "the TOC slot of the global");
     let control = rows_in(
@@ -83,8 +82,6 @@ fn the_console_lv1_reaches_the_global_object_and_the_table_from_request_4() {
     assert_eq!(hex(&first[0][1]), table);
 }
 
-/// The range check passes the selectors up to its immediate, and the two
-/// failures load -17 and -6, which the handler zero-extends.
 #[test]
 fn the_console_lv1_checks_the_selector_and_fails_with_the_modelled_statuses() {
     let (_, max) = immediate("selector_max");

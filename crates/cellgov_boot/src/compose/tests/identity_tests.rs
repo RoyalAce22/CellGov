@@ -168,8 +168,6 @@ fn a_firmware_entry_with_no_manifest_is_refused() {
     );
 }
 
-/// Overwrite one firmware entry's manifest with a `[firmware]` block
-/// naming `version` and `pup_sha256`, and no `[[files]]` entries.
 fn write_manifest(store: &SyntheticStore, entry: &str, version: &str, pup_sha256: &str) {
     std::fs::write(
         store.firmware_dev_flash(entry).join("firmware.toml"),
@@ -289,8 +287,6 @@ fn a_firmware_executable_names_no_game_half() {
     assert_eq!(fw.version, "4.93");
 }
 
-/// The identity names the base by the version the store selects it by,
-/// so a `--game-ver base` cell and the run it records agree.
 #[test]
 fn the_identity_base_version_is_the_store_base_version() {
     assert_eq!(

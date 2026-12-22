@@ -16,10 +16,8 @@ use super::*;
 use crate::kernel::from_entry::fault_stop;
 use crate::kernel::KernelRunStop;
 
-/// The pc of the faulting instruction in this file.
 const PC: u64 = 0x8000_0000_0024_F000;
 
-/// The effective address of the owned byte in this file.
 const EA: u64 = 0x8000_0000_0000_0080;
 
 /// The real address of HccaFrameNumber in the HCCA that [`started`] maps
@@ -28,7 +26,6 @@ const EA: u64 = 0x8000_0000_0000_0080;
 /// [OHCI p:34 s:4.4.1] HccaFrameNumber is at 80h of the HCCA.
 const FRAME_NUMBER: u64 = 0x80;
 
-/// The step result of the PPU stop `fault` at [`PC`].
 fn faulted(fault: &PpuFault) -> ExecutionStepResult {
     let mut diag = LocalDiagnostics::with_pc(PC);
     fault.annotate(PC, &mut diag);

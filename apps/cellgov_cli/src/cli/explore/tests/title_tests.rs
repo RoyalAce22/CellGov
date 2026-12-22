@@ -6,13 +6,11 @@ use cellgov_effects::FaultKind;
 use cellgov_explore::ScheduleRecord;
 use cellgov_mem::MemError;
 
-/// The commit refusal a `first-rsx-write` cell stops at.
 const RSX_CHECKPOINT_WRITE: CommitError = CommitError::Memory(MemError::ReservedWrite {
     addr: 0x0C00_0000,
     region: "rsx",
 });
 
-/// A refused commit that names no checkpoint.
 const OTHER_REFUSAL: CommitError = CommitError::OutOfRange { effect_index: 0 };
 
 fn alternate(stop: StopReason) -> ScheduleRecord {
@@ -48,8 +46,7 @@ fn result(stop: StopReason, alternates: Vec<ScheduleRecord>) -> ExplorationResul
     }
 }
 
-/// A registry name no title claims: these cases render a report and
-/// read no installed content, so naming an installed title would imply one.
+/// Synthetic registry name for reports that read no installed content.
 const SAMPLE_TITLE: &str = "sample-title";
 
 fn window(checkpoint: CheckpointTrigger) -> Window {
@@ -158,8 +155,6 @@ fn the_json_document_names_the_window_beside_the_exploration() {
 
 #[test]
 fn a_bound_that_stopped_the_baseline_exits_clean() {
-    // The caller set the cap, so reaching it is inconclusive rather
-    // than a defect to chase.
     let r = result(
         StopReason::StepError(StepError::MaxStepsExceeded),
         vec![alternate(StopReason::StepBound)],
@@ -192,12 +187,6 @@ fn a_refused_schedule_outranks_the_verdict_it_leaves_behind() {
     );
 }
 
-/// A guest fault exits non-zero, and not under the refusal's name.
-///
-/// The two say different things: a refusal is the model declining a
-/// step, a fault is the guest's own step failing. `explore window`
-/// already called this stop a fault, and a reader comparing the two
-/// entry points on one boot would have seen two names for it.
 #[test]
 fn a_guest_fault_exits_under_its_own_name() {
     let w = window(CheckpointTrigger::ProcessExit);
@@ -226,11 +215,6 @@ fn a_guest_fault_exits_under_its_own_name() {
     );
 }
 
-/// An unserved window exits non-zero, and not as a model refusal.
-///
-/// Splitting the class without giving the CLI an arm would drop
-/// `model_refusals` to zero and exit clean, which reads as a verdict
-/// over a window that reached none.
 #[test]
 fn an_unserved_window_exits_under_its_own_name() {
     let w = window(CheckpointTrigger::ProcessExit);
@@ -260,7 +244,6 @@ fn an_unserved_window_exits_under_its_own_name() {
     );
 }
 
-/// A refusal and a fault in one run: the refusal is the finding.
 #[test]
 fn a_model_refusal_outranks_a_guest_fault() {
     let w = window(CheckpointTrigger::ProcessExit);
@@ -280,10 +263,6 @@ fn a_model_refusal_outranks_a_guest_fault() {
     );
 }
 
-/// The count the guest-fault status comes from reaches both reports.
-///
-/// The exploration's own tallies count refusals and truncations, so the
-/// window's lines are where a reader checks the status against a number.
 #[test]
 fn the_reports_name_the_fault_count_the_status_came_from() {
     let w = window(CheckpointTrigger::ProcessExit);
@@ -331,7 +310,6 @@ fn the_cell_s_rsx_checkpoint_is_not_a_model_refusal() {
     );
     assert!(text.contains("0x0c000000"), "{text}");
 
-    // The same refusal in a cell that stops elsewhere is a defect.
     let elsewhere = window(CheckpointTrigger::ProcessExit);
     assert_eq!(elsewhere.model_refusals(&r), 2);
     assert_eq!(exit_code(&elsewhere, &r), EXIT_MODEL_REFUSAL);
@@ -357,8 +335,6 @@ fn a_stable_window_exits_clean() {
 
 #[test]
 fn a_window_the_alternates_stopped_short_of_does_not_read_as_covered() {
-    // `--max-steps-per-run` bounds each replay on its own, so an
-    // alternate can stop well inside the range the window names.
     let w = window(CheckpointTrigger::ProcessExit);
     let bounded = result(StopReason::Stalled, vec![alternate(StopReason::StepBound)]);
     assert_eq!(bounded.schedules_truncated, 1);

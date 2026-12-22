@@ -157,7 +157,8 @@ fn a_duplicate_module_identity_is_pruned_keeping_the_first_path() {
         )]
     );
 
-    // The dropped duplicate's library has no provider.
+    // The duplicate was pruned, so its library has no provider.
+    // The root remains unprovided.
     let sel = select_import_closure(&cands, Some(&roots(&["libzzzz"]))).expect("select");
     assert!(sel.selected.is_empty());
     assert_eq!(sel.unprovided_roots, roots(&["libzzzz"]));

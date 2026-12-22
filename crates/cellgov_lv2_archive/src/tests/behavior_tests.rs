@@ -257,10 +257,10 @@ fn handled() -> BTreeMap<u64, &'static str> {
         .collect()
 }
 
-/// `CELLGOV_REGENERATE=1` adds a placeholder row for every missing
-/// ordinal instead, and keeps the rows the table has.
 #[test]
 fn behavior_rows_cover_the_handled_surface() {
+    // `CELLGOV_REGENERATE=1` adds a placeholder row for every missing
+    // ordinal instead, and keeps the rows the table has.
     if cellgov_testkit::regenerate::asked() {
         let path = behavior_path();
         cellgov_testkit::regenerate::write_if_asked(&path, with_placeholder_rows());

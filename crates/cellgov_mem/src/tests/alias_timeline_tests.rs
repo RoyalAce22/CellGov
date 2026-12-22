@@ -15,7 +15,6 @@ const WINDOW: DmaWindow = DmaWindow {
     length: 0x1000,
 };
 
-/// A real address inside [`WINDOW`].
 const INSIDE: u64 = WINDOW.real + 0x100;
 /// Two addresses outside it, for the writes of the batch.
 const FIRST: u64 = 0x2000;

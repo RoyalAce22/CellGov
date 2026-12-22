@@ -3,7 +3,6 @@
 use super::*;
 use crate::test_support::build_param_sfo;
 
-// Header offsets of the fields these tests rewrite.
 const OFF_KEY_TABLE_FIELD: std::ops::Range<usize> = 0x08..0x0C;
 const OFF_DATA_TABLE_FIELD: std::ops::Range<usize> = 0x0C..0x10;
 const ENTRIES_NUM_FIELD: std::ops::Range<usize> = 0x10..0x14;

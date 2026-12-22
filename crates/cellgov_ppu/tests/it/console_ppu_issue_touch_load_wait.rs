@@ -87,7 +87,7 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Fastest console run in core cycles per iteration.
+/// Returns the fastest console run for loop `k`, in core cycles per iteration.
 fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
@@ -172,10 +172,8 @@ fn a_load_after_a_memory_touch_in_another_set_waits_for_nothing() {
 
 const WITHIN_SPREAD: [usize; 14] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15];
 
-/// Eight-touch loops and their relative gaps from the fastest console run.
-/// Running all 16 replays in one test exceeds the time budget. CellGov
-/// is 2.0% faster in loop 12 and 8.4% faster in loop 14, which inserts
-/// `addi` instructions between touches.
+/// Allowed relative gaps for eight-touch loops, measured from the fastest console run.
+/// CellGov runs 2.0% faster than the console in loop 12 and 8.4% faster in loop 14, which inserts `addi` instructions between touches.
 const EIGHT_TOUCHES: [(usize, f64); 2] = [(12, 0.03), (14, 0.09)];
 
 #[test]

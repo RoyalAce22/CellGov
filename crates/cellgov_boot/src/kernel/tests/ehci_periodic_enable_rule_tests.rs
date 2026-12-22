@@ -24,7 +24,6 @@ pub(super) const FLS: u32 = 0x0000_000C;
 /// [OFW-4.93 lv2_kernel a:0x8000000000245ECC-0x8000000000245ED4] The kernel loads USBCMD, sets bit 4 with ori and stores the word back.
 pub(super) const KERNEL_ENABLE: u32 = RUNNING_CMD | 0x10;
 
-/// The window of the controller's schedule.
 pub(super) const WINDOW: DmaWindow = DmaWindow {
     bus: 1,
     device: 1,
@@ -33,7 +32,6 @@ pub(super) const WINDOW: DmaWindow = DmaWindow {
     length: 0x2000,
 };
 
-/// The first test queue head.
 pub(super) const QHS: u32 = 0xC000_0000;
 
 pub(super) const QH: u32 = 0x40;
@@ -41,7 +39,6 @@ pub(super) const QH: u32 = 0x40;
 /// The frame list, at the start of the window's second page.
 pub(super) const FRAME_LIST: u32 = 0xC000_1000;
 
-/// The last entry of the kernel's frame list.
 pub(super) const LAST_ENTRY: u32 = FRAME_LIST + 255 * 4;
 
 /// The number of entries that the kernel builds
@@ -58,8 +55,6 @@ pub(super) fn put(mem: &mut GuestMemory, window: DmaWindow, bus_address: u32, va
     mem.apply_commit(range, &value.to_be_bytes()).unwrap();
 }
 
-/// Writes a queue head at `at` with its horizontal `link`, its endpoint
-/// characteristics and its overlay token.
 pub(super) fn queue_head(
     mem: &mut GuestMemory,
     at: u32,

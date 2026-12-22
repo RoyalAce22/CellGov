@@ -442,7 +442,6 @@ fn cli_diverge_reports_corrupt_trace_instead_of_a_verdict() {
 
 #[test]
 fn truncated_b_reports_length_mismatch_at_truncation_point() {
-    // Side B halted mid-run; the common prefix matches.
     let mem = linear_addi_program(20);
     let a = ppu_trace_bytes(&mem, 20);
     let b = ppu_trace_bytes(&mem, 7);
@@ -462,8 +461,6 @@ fn truncated_b_reports_length_mismatch_at_truncation_point() {
         other => panic!("expected LengthDiffers, got {other:?}"),
     }
 }
-
-// -- SPU streams --
 
 /// The SPU unit the fixtures trace.
 const SPU_UNIT: u64 = 1;

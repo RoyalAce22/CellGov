@@ -1,4 +1,4 @@
-//! Checks the storage device interrupt port connections against the console
+//! Checks which interrupt ports each storage device uses against the console
 //! capture `lv1_storage_device_port_ids`.
 
 use super::*;

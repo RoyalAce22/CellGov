@@ -16,7 +16,6 @@ const PUP_493: &str = "158471fd834f8ea8036136b6aab43cd86c7ba73d79ca30e0af3c0fe00
 /// The effective address of the kernel's first byte.
 const KERNEL_BASE: u64 = 0x8000_0000_0000_0000;
 
-/// The census rows that `keep` selects.
 fn rows(keep: impl Fn(&AudioPathRow) -> bool) -> Vec<&'static AudioPathRow> {
     AUDIO_PATH.iter().filter(|r| keep(r)).collect()
 }

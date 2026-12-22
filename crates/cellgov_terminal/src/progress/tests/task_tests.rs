@@ -103,7 +103,6 @@ fn the_status_budget_covers_the_empty_table_fallback_too() {
 
 #[test]
 fn the_status_budget_covers_the_done_status_too() {
-    // Every label here is shorter than "done".
     const SHORT: Task = Task {
         phases: &["a", "bc"],
         ..T

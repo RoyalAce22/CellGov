@@ -7,7 +7,6 @@ use cellgov_compare::console_profile::ConsoleProfiles;
 use cellgov_compare::hardware_capture::{self, sha256_hex};
 use cellgov_testkit::console_cases::parse_table;
 
-/// The bytes of `path`, or a panic that names the family build.
 fn built(path: &std::path::Path) -> Vec<u8> {
     std::fs::read(path).unwrap_or_else(|e| {
         panic!(

@@ -10,7 +10,6 @@ use cellgov_ps3_abi::lv1::device_bus::MMIO_REAL_BASE;
 use super::declare_device_mmio;
 use super::ehci_setup_tests::store;
 
-/// One list register and the kernel store that writes it.
 struct ListRegister {
     name: &'static str,
     /// The offset of the register from the operational registers.
@@ -75,8 +74,7 @@ fn registers(row: &ListRegister) -> [u64; 2] {
     [base + USBCMD, base + row.register]
 }
 
-/// Runs the kernel's halt and reset: a clear of Run/Stop, then a set of
-/// HCRESET.
+/// Clears Run/Stop before setting HCRESET.
 fn reset(mem: &mut GuestMemory, row: &ListRegister) {
     let [cmd, _] = registers(row);
     store(mem, cmd, 0).unwrap();

@@ -327,8 +327,8 @@ fn a_port_id_that_names_no_held_object_is_refused() {
 
 #[test]
 fn a_logical_spe_id_gets_lv1_s_port_r3_and_no_change() {
-    // lv1 reads the SPE class at +48 of a logical SPE, and refuses it as a
-    // port [OFW-4.93 lv1 a:0x2EA18C-0x2EA198].
+    // LV1 reads the logical SPE class at offset 48 and refuses it as a port
+    // [OFW-4.93 lv1 a:0x2EA18C-0x2EA198].
     let r = with(&request(), 6, BOOT_SPE_ID);
     let mut held = first_port();
     held.spes.construct(LogicalSpe {

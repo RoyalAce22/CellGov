@@ -13,7 +13,6 @@ use cellgov_testkit::fixtures;
 struct Case {
     name: &'static str,
     factory: fn() -> cellgov_testkit::fixtures::ScenarioFixture,
-    /// One-line reason a reviewer can challenge.
     reason: &'static str,
 }
 

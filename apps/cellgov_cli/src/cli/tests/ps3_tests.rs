@@ -12,7 +12,6 @@ use strum::VariantArray as _;
 use super::*;
 use crate::cli::parse::{Cli, Command, PS3_EXIT_CODES};
 
-/// `cellgov ps3 <words>`, parsed.
 fn parsed(words: &[&str]) -> Result<Ps3Command, clap::Error> {
     let mut argv = vec!["cellgov", "ps3"];
     argv.extend_from_slice(words);
@@ -22,7 +21,6 @@ fn parsed(words: &[&str]) -> Result<Ps3Command, clap::Error> {
     }
 }
 
-/// The long flags the `ps3 <verb>` subcommand declares itself.
 fn clap_flags(verb: &str) -> BTreeSet<String> {
     let tree = crate::cli::reference::command_tree();
     let command = tree
@@ -38,10 +36,9 @@ fn clap_flags(verb: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// The runner's `--json` is `cellgov`'s global `--format json`, so it
-/// is not a verb flag here.
 #[test]
 fn every_verb_takes_exactly_the_flags_the_runner_takes() {
+    // The runner's `--json` maps to the global `--format json`.
     for verb in Verb::VARIANTS {
         let table: BTreeSet<String> = verb
             .flags()
@@ -67,7 +64,6 @@ fn the_noun_has_exactly_the_runners_verbs() {
     assert_eq!(ours, runner);
 }
 
-/// One line per verb, each setting every flag that verb takes.
 const LINES: &[&[&str]] = &[
     &[
         "status",
@@ -259,10 +255,9 @@ fn a_line_the_runner_refuses_is_a_usage_error_here() {
     }
 }
 
-/// The runner checks `--manifest` against `--case` when the verb runs,
-/// so only the clap group refuses these lines at parse time.
 #[test]
 fn both_or_neither_of_manifest_and_case_is_a_usage_error_here() {
+    // The runner checks `--manifest` against `--case` after parsing.
     use clap::error::ErrorKind;
     let both = ["--manifest", "m.toml", "--case", "fam_one"];
     let lines: [(&[&str], &[&str]); 5] = [

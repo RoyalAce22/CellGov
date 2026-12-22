@@ -1,5 +1,4 @@
-//! A committed result measured under a boot override answers for no
-//! cell.
+//! Anchor identity checks for boot overrides.
 
 use cellgov_compare::{AppVersion, BootOutcome, BootOverrides};
 

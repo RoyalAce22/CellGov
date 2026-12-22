@@ -146,7 +146,8 @@ fn spr_gaps_are_disjoint_from_decoder_arms() {
 
 #[test]
 fn primary_zero_always_rejects_as_encoding_not_recognized() {
-    // The pre-scan treats every primary-0 word as data in text.
+    // The pre-scan treats these primary-0 encodings as data. Each decodes as
+    // `EncodingNotRecognized`.
     for bits in [
         0x0000_0000u32,
         0x0000_0001,
@@ -165,7 +166,7 @@ fn primary_zero_always_rejects_as_encoding_not_recognized() {
 
 #[test]
 fn primary4_unknown_vx_xo_rejects_does_not_fabricate_stub() {
-    // The AltiVec-PEM assigns no instruction to VX extended opcode 1.
+    // The decoder rejects this VX-form word with XO 1.
     let raw: u32 = (4u32 << 26) | (3u32 << 21) | (4u32 << 16) | (5u32 << 11) | 1;
     let err = decode(raw).unwrap_err();
     match err {
@@ -187,7 +188,7 @@ fn primary4_unknown_vx_xo_rejects_does_not_fabricate_stub() {
 
 #[test]
 fn primary4_unknown_va_xo_rejects_does_not_fabricate_stub() {
-    // Extended opcode 35 lies in the VA-form range without an AltiVec-PEM assignment.
+    // The decoder rejects this primary-4 VA-form word with XO 35.
     let raw: u32 = (4u32 << 26) | (3u32 << 21) | (4u32 << 16) | (5u32 << 11) | (6u32 << 6) | 35;
     let err = decode(raw).unwrap_err();
     match err {

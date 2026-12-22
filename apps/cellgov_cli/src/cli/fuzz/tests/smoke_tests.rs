@@ -24,7 +24,6 @@ fn path_arg(path: &Path) -> String {
     path.to_str().expect("scratch paths are UTF-8").to_owned()
 }
 
-/// The tracked regression directory of the fuzz crate.
 fn regressions_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -35,7 +34,6 @@ fn regressions_dir() -> PathBuf {
         .join("regressions")
 }
 
-/// The tracked SPU reference directory of the fuzz crate.
 fn references_dir() -> PathBuf {
     regressions_dir()
         .with_file_name("tests")
@@ -195,8 +193,6 @@ fn promotion_copies_a_minimized_artifact_into_a_fresh_regression_directory() {
         b"{\"schema_version\":1,\"regressions\":[]}\n",
     )
     .expect("writes an empty manifest");
-    // The tracked directory's first entry is a minimized artifact that
-    // exists on every clone.
     let tracked = cellgov_fuzz::regression::load(&regressions_dir()).expect("tracked loads");
     let source = tracked.first().expect("a tracked regression exists");
     let artifact = path_arg(&source.path);

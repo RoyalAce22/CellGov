@@ -185,9 +185,9 @@ fn a_nan_converts_to_zero_without_saturating() {
     }
 }
 
-/// A denormal times 2^31 stays below one, so both modes give zero.
 #[test]
 fn a_denormal_truncates_to_zero_in_both_modes() {
+    // A denormal times 2^31 stays below one, so both modes give zero.
     for mode in MODES {
         for b in [0x0000_0001, 0x007F_FFFF, 0x8000_0001, 0x807F_FFFF] {
             assert_eq!(vmx_to_signed(mode, b, 31), (0, false), "{mode:?} {b:#010x}");

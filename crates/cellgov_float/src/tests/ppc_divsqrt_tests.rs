@@ -167,10 +167,10 @@ fn finite_quotients_and_roots_round_like_the_oracle_in_every_mode_and_width() {
 }
 
 /// [Verdonk2001Basic p:111 s:7.2] the square root of a t-bit number is never exactly halfway between two t-bit numbers.
-/// An exact root of a 53-bit significand has at most 27 significant
-/// bits, below any double halfway point.
 #[test]
 fn a_root_is_exact_and_short_or_sticky() {
+    // An exact root of a 53-bit significand has at most 27 significant
+    // bits, below any double halfway point.
     let mut state = 0x9E37_79B9_7F4A_7C15u64;
     let mut checked = 0;
     for k in 0..20_000u64 {
@@ -249,12 +249,12 @@ fn the_special_operands_give_the_architected_results_and_causes() {
     }
 }
 
-/// The root of the double (2^24 + 1)^2 is exact and lies halfway between
-/// two singles, so fsqrts rounds it as a tie: to even in nearest mode.
 ///
 /// [PPC-Book1 p:125 s:5.2.1.1] fsqrts rounds the root to single precision by FPSCR[RN].
 #[test]
 fn a_single_root_of_a_double_square_can_be_an_exact_tie() {
+    // The root of the double (2^24 + 1)^2 is exact and lies halfway between
+    // two singles, so fsqrts rounds it as a tie: to even in nearest mode.
     let root = (1u128 << 24) + 1;
     let square = Exact::new(false, root * root, 0).unwrap();
     let bits = round_pack::<Binary64>(Policy::PowerPc, Rounding::NearestEven, square).bits;
@@ -296,11 +296,11 @@ fn a_single_root_of_a_double_square_can_be_an_exact_tie() {
     );
 }
 
-/// The ppu_fp_divsqrt_modes console capture: fdivs and fsqrts round to
-/// double precision when an operand lies outside the single exponents,
-/// and to single precision otherwise.
 #[test]
 fn a_single_divide_or_root_of_an_out_of_range_operand_rounds_to_double() {
+    // The ppu_fp_divsqrt_modes console capture: fdivs and fsqrts round to
+    // double precision when an operand lies outside the single exponents,
+    // and to single precision otherwise.
     let single = PpcPrecision::Single;
     let double = PpcPrecision::Double;
     for (operands, want) in [

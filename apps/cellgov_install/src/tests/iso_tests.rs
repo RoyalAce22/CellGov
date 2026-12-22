@@ -63,7 +63,6 @@ fn reads_nested_ps3_game_tree() {
 
 #[test]
 fn multi_sector_file_round_trips() {
-    // A file larger than one sector exercises the extent read.
     let big: Vec<u8> = (0..5000u32).map(|i| (i % 251) as u8).collect();
     let image = build_iso(vec![Node::File("BIG.DAT", big.clone())]);
     let entries = read_iso(&image).expect("read");
@@ -152,8 +151,6 @@ fn rejects_root_directory_extent_whose_byte_offset_cannot_fit() {
     );
 }
 
-// --- Hand-built records for cases build_iso cannot emit --------------
-
 /// One ISO9660 directory record: both-endian sector/size, raw `flags`,
 /// EAR length 0, no interleave. `name` is written verbatim (callers add
 /// `;1` / UCS-2 encode as needed).
@@ -174,7 +171,6 @@ fn rec(name: &[u8], sector: u32, size: u32, flags: u8) -> Vec<u8> {
     r
 }
 
-/// UCS-2 big-endian encoding of `s` (Joliet name bytes).
 fn ucs2be(s: &str) -> Vec<u8> {
     s.encode_utf16().flat_map(|u| u.to_be_bytes()).collect()
 }
@@ -249,7 +245,6 @@ fn dual_descriptor_image(joliet_svd: bool) -> Vec<u8> {
     let mut j = Vec::new();
     j.extend(rec(&[0], 20, SEC as u32, FLAG_DIR));
     j.extend(rec(&[1], 20, SEC as u32, FLAG_DIR));
-    // ";1"-suffixed Joliet name: exercises the version strip end to end.
     j.extend(rec(&ucs2be("JOLIET;1"), 21, data.len() as u32, 0));
     image[20 * SEC..20 * SEC + j.len()].copy_from_slice(&j);
 
@@ -300,7 +295,6 @@ fn rejects_multi_extent_directory() {
     let mut dir = Vec::new();
     dir.extend(rec(&[0], 18, SEC as u32, FLAG_DIR));
     dir.extend(rec(&[1], 18, SEC as u32, FLAG_DIR));
-    // "SUB" directory carved across two extents.
     dir.extend(rec(b"SUB", 19, SEC as u32, FLAG_DIR | FLAG_MORE));
     dir.extend(rec(b"SUB", 20, SEC as u32, FLAG_DIR));
     image[18 * SEC..18 * SEC + dir.len()].copy_from_slice(&dir);
@@ -407,8 +401,6 @@ fn a_record_length_below_the_fixed_fields_is_refused() {
 
 #[test]
 fn rejects_excessive_nesting() {
-    // A chain of dirs deeper than MAX_DEPTH (64) -- each dir's only
-    // child is the next dir.
     let depth = 70u32;
     let total = 18 + depth + 1;
     let mut image = vec![0u8; total as usize * SEC];
@@ -466,8 +458,6 @@ fn directory_records_continue_across_sector_padding() {
         "records past the sector-18 padding are read from sector 19"
     );
 }
-
-// --- Name normalization (decode_name unit) ---------------------------
 
 #[test]
 fn decode_name_strips_the_version_field_and_the_empty_extension() {
@@ -538,7 +528,6 @@ fn an_identifier_spelling_out_a_directory_special_is_refused() {
             "got {err:?} for {bytes:?}"
         );
     }
-    // The one-byte forms still decode to the specials themselves.
     assert_eq!(decode_name(&[0], false, 0).unwrap(), ".");
     assert_eq!(decode_name(&[1], true, 0).unwrap(), "..");
 }
@@ -552,7 +541,6 @@ fn a_single_character_name_survives_both_strips() {
 
 #[test]
 fn decode_name_strips_version_and_dot_for_joliet_too() {
-    // Both strips run after the UTF-16 decode, ungated by encoding.
     assert_eq!(
         decode_name(&ucs2be("EBOOT.BIN;1"), true, 0).unwrap(),
         "EBOOT.BIN"
@@ -602,7 +590,6 @@ fn extent_slices_against_a_shorter_image_names_the_escaping_extent() {
     let entries = read_iso(&image).expect("read");
     let entry = find(&entries, "BIG.DAT").unwrap();
     let (sector, size) = entry.extents[0];
-    // Cut the image one byte short of the file's last byte.
     let short = &image[..sector as usize * SEC + size as usize - 1];
     let err = entry.read_data(short).unwrap_err();
     assert!(

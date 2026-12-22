@@ -233,9 +233,9 @@ fn the_rules_match_the_ppu_fp_scalar_rules_capture() {
 }
 
 /// [PPC-Book1 p:98 s:4.4.3] a disabled overflow delivers infinity or the largest finite number by mode and sign and sets OX and FI.
-/// The page leaves FR undefined; the ppu_reference_vectors console capture settles it.
 #[test]
 fn a_disabled_overflow_matches_the_ppu_reference_vectors_capture() {
+    // The manual leaves FR undefined; the `ppu_reference_vectors` console capture settles it.
     let table = cellgov_micro_suite::microtest_dir!("ppu_reference_vectors").join("cases.tsv");
     let table =
         std::fs::read_to_string(&table).unwrap_or_else(|e| panic!("{}: {e}", table.display()));
@@ -277,10 +277,10 @@ fn a_disabled_overflow_matches_the_ppu_reference_vectors_capture() {
     assert_eq!(checked, 16);
 }
 
-/// The constants are the operands that `ppu/main.c` of the ppu_granule_nan
-/// probe loads.
 #[test]
 fn nan_results_match_the_ppu_granule_nan_capture() {
+    // The constants are the operands that `ppu/main.c` of the ppu_granule_nan
+    // probe loads.
     const ONE: u64 = 0x3FF0_0000_0000_0000;
     const QNAN_A: u64 = 0x7FF8_0000_0000_0AAA;
     const QNAN_C: u64 = 0xFFF8_0000_0000_0BBB;

@@ -42,15 +42,10 @@ fn the_child_receives_the_selection_flags_not_the_resolved_firmware_dir() {
     );
 }
 
-/// Every forwarded flag must survive the round trip. A run set
-/// re-enters the binary as a child process, and it forwards the
-/// selection flags for the child to resolve on its own. A spelling
-/// the child parses differently makes the runs measure different
-/// things while the gate still reports agreement. See
-/// `docs/architecture/title_harness.md`, "Title anchors and
-/// witnesses".
 #[test]
 fn the_encoded_child_invocation_parses_back_into_the_same_run() {
+    // The child resolves its selection flags independently. See
+    // `docs/architecture/title_harness.md`.
     let title = bench_manifest(Some(4_000));
     let identity = cellgov_compare::RunIdentity::default();
     let guest_args = vec!["--trace".to_string(), "argv1".to_string()];
@@ -67,7 +62,6 @@ fn the_encoded_child_invocation_parses_back_into_the_same_run() {
             max_steps: 4_000,
             checkpoint: manifest::CheckpointTrigger::ProcessExit,
         },
-        // The resolved directory, which must not reach the child.
         firmware_dir: Some("resolved/4.91/dev_flash/sys/external"),
         composed_mounts: &[],
         eboot_dirs: &[],
@@ -98,8 +92,7 @@ fn the_encoded_child_invocation_parses_back_into_the_same_run() {
         cli.globals.vfs_root.as_deref(),
         Some(Path::new("elsewhere/dev_hdd0")),
     );
-    // `bench-once`, never `bench`: the gating set must not spawn
-    // another gating set.
+    // `bench-once` prevents the child from spawning another run set.
     let Command::Boot(BootCommand::BenchOnce(child)) = cli.command else {
         panic!("child argv {argv:?} did not select `boot bench-once`");
     };

@@ -8,9 +8,7 @@
 //! `PS3_SYSTEM_VER` in the installed base tree, found through the
 //! install record.
 //!
-//! A title with no install record skips by name. At least one title
-//! must have an install record, or the suite fails: green means
-//! something ran.
+//! The suite skips titles with no install record and requires at least one record.
 
 #![allow(
     clippy::print_stderr,

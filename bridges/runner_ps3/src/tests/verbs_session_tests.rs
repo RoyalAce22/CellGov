@@ -2,7 +2,6 @@
 
 use super::*;
 
-/// Whether the console's last session end follows its last request.
 fn ended_last(console: &MemoryConsole) -> bool {
     console.session_ends.last() == Some(&console.calls.len())
 }

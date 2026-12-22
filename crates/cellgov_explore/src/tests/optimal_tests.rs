@@ -44,7 +44,7 @@ fn disjoint_writers_are_schedule_stable() {
     assert!(!result.bounds_hit);
 }
 
-/// Only the stores are shared: `n` conflicting stores give `n!` classes.
+/// Each unit's store is the only shared step, so `n` conflicting stores produce `n!` classes.
 const CLASS_COUNT_CASES: &[(&str, Build, Option<usize>)] = &[
     ("two conflicting stores, 2! orders", || writers(2), Some(2)),
     (

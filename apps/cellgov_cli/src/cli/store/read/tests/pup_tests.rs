@@ -23,8 +23,6 @@ fn an_empty_archive_and_empty_data_verify_cleanly() {
     assert!(pup_set_is_clean(&[], &[], &[]));
 }
 
-/// Any missing row, any mismatch, or any installed divergence leaves the
-/// set unclean.
 #[test]
 fn the_set_is_clean_only_with_nothing_missing_mismatched_or_diverged() {
     let missing = [expected_doc(&archive_row("11", "2.00"), None)];

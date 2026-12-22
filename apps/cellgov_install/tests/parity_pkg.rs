@@ -51,8 +51,6 @@ fn flow_pkg_install_matches_the_rpcs3_extracted_eboot() {
     let scratch = scratch::scratch_labeled("flow_parity");
     let vfs = scratch.join("vfs");
 
-    // install_pkg runs the decrypt-proof gate internally, so a
-    // successful return already proves the installed tree loads.
     let outcome = game_install::install_pkg(
         &pkg,
         Some(&rap),

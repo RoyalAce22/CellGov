@@ -1,6 +1,7 @@
 //! `tests/micro/spu/spu_float_edges/cases.tsv` defines the test inputs and expected
 //! results. Set `CELLGOV_REGENERATE=1` to render the probe's SPU program or refresh
 //! the expected values from its console capture.
+//! Each case runs on fresh SPU state and reports register `$3` and FPSCR.
 //!
 //! Facts: `testing.differential.allowed_disagreements`.
 

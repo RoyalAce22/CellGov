@@ -22,6 +22,5 @@ fn short_input_panics_in_debug() {
 fn short_input_reads_zero_in_release() {
     assert_eq!(read_u32(&[0u8; 3], 0), 0);
     assert_eq!(read_u16(&[0x12], 0), 0);
-    // Offset arithmetic that would overflow also reads as zero.
     assert_eq!(read_u64(&[0u8; 8], usize::MAX), 0);
 }

@@ -124,7 +124,6 @@ pub(crate) fn captured() -> BTreeMap<u64, u64> {
     )
 }
 
-/// The word at `address`.
 pub(crate) fn read(words: &BTreeMap<u64, u64>, address: u64) -> u64 {
     *words
         .get(&address)
@@ -149,7 +148,6 @@ fn game_os_laid() -> u64 {
     read(&laid, node + 104)
 }
 
-/// The object of device `id`.
 pub(crate) fn device(words: &BTreeMap<u64, u64>, id: u64) -> u64 {
     let bus = read(words, STORAGE_BUS_GLOBAL);
     read(words, bus + DEVICES_OFFSET + 8 * id)
@@ -180,11 +178,11 @@ fn listed_regions(words: &BTreeMap<u64, u64>, manager: u64) -> Vec<ManagedRegion
         .collect()
 }
 
-/// The check walks the records of the entry in order, and the first
-/// record whose A is 0 or the command, and whose X matches the key under
-/// M, decides by the right in V [OFW-4.93 lv1 a:0x31D5C8-0x31D764].
+/// [OFW-4.93 lv1 a:0x31D5C8-0x31D764]
 #[test]
 fn the_captured_policy_entry_4_passes_the_call_of_the_game_os_partition() {
+    // The first record that matches the command and masked key supplies the right in V.
+    // A command field of zero matches every command.
     let words = captured();
     let table = read(&words, read(&words, POLICY_TOC_SLOT));
     assert_ne!(read(&words, table), 0);
@@ -265,10 +263,10 @@ fn each_captured_region_manager_is_the_modelled_manager() {
     assert_eq!(checked, 3, "devices 1, 3 and 4 hold a manager");
 }
 
-/// lv1 uses the storage bus object as the device for -1
-/// [OFW-4.93 lv1 a:0x251BD8].
+/// [OFW-4.93 lv1 a:0x251BD8]
 #[test]
 fn the_captured_storage_bus_manager_holds_no_region_and_its_block_size_is_0() {
+    // lv1 uses the storage bus object as device -1.
     let words = captured();
     let bus = read(&words, STORAGE_BUS_GLOBAL);
     let manager = read(&words, bus + MANAGER_OFFSET);

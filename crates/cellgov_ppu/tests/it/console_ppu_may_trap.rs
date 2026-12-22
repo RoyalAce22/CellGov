@@ -1,4 +1,5 @@
-//! May-trap console captures isolate each instruction because the PPE may end the process.
+//! Compares CellGov with may-trap console captures, each containing one
+//! instruction because the PowerPC execution environment (PPE) may end the process.
 
 use crate::console_cases::{capture, cellgov_after, run_with_branches, table, Capture};
 use cellgov_ppu::decode::decode;

@@ -1,4 +1,4 @@
-//! Checks that the generated headers and assembly match the case tables.
+//! Checks generated case headers against their tables and rendered assembly against instruction words.
 
 use cellgov_ppu::decode::decode;
 use cellgov_ppu::instruction::AsmText;

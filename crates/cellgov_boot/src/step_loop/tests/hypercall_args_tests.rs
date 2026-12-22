@@ -29,7 +29,6 @@ const MAX_STEPS: usize = 64;
 /// The address of the program's `sc`: the sixth word.
 const SC_PC: u64 = 20;
 
-/// Where the program's TTY text sits.
 const TEXT_ADDR: u64 = 0x80;
 
 /// The text r4 and r5 name, as a `sys_tty_write` buffer and length.

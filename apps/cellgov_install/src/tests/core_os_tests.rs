@@ -35,8 +35,7 @@ fn an_empty_table_is_a_table_of_no_entries() {
 
 #[test]
 fn a_header_with_an_unknown_format_word_is_refused_rather_than_read_as_empty() {
-    // A zero-filled buffer is the shape a wrong or blank section
-    // yields: count 0, declared length 0, and no format word.
+    // A zero-filled header encodes zero entries and an invalid format word.
     let err = parse_table(&[0u8; 0x40]).unwrap_err();
     assert!(
         matches!(err, CoreOsTableError::UnknownFormat { format: 0 }),

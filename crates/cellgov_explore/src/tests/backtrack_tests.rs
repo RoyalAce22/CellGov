@@ -103,7 +103,6 @@ fn a_step_bound_on_the_baseline_withdraws_the_verdict() {
 
 #[test]
 fn a_truncated_baseline_names_no_backtrack_point() {
-    // A cap of two steps stops the baseline before either store.
     let config = ExplorationConfig {
         max_schedules: 256,
         max_steps_per_run: 2,

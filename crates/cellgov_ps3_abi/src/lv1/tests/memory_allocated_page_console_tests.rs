@@ -2,7 +2,6 @@
 //! dispatch words of `write_htab_entry` for a page of an allocated region
 //! that the reference console's lv1 runs.
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "lv1_allocated_page_translation";
 
 /// The source of the module that cites lv1 for
@@ -108,11 +107,10 @@ fn constant_cites() -> Vec<(u64, u64)> {
         .collect()
 }
 
-/// The constant's doc cites each dispatch word of the capture, and the
-/// live words lead from the TOC slot through the class's entry at +24 to
-/// the descriptor of the translate method, whose code the capture holds.
 #[test]
 fn the_console_lv1_dispatches_an_allocated_page_to_the_cited_method() {
+    // The class entry at +24 links the TOC slot to the translate method's descriptor.
+    // The capture holds the descriptor and method code.
     let cites = constant_cites();
     let (slot, class) = word("toc_slot_allocated_region_class");
     let (entry, descriptor) = word("allocated_region_class_entry_24");

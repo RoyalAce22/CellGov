@@ -22,7 +22,6 @@ fn memory() -> GuestMemory {
     mem
 }
 
-/// A rule that refuses every store.
 fn refuse(_: &mut [RegisterWord], _: usize, _: RegisterStore, _: DmaView<'_>) -> bool {
     false
 }

@@ -34,7 +34,6 @@ identity = [
 ]
 "#;
 
-/// The CGOV frame of `words`.
 fn frame(words: &[u32]) -> Vec<u8> {
     let mut frame = b"CGOV".to_vec();
     frame.extend_from_slice(&(4 * words.len() as u32).to_be_bytes());

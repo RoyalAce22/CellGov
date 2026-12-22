@@ -12,7 +12,6 @@ fn target() -> Target {
 
 const CLEAR: &str = "runner_ps3 cleanup --host 192.0.2.2";
 
-/// A reclaim question answered yes.
 fn yes(_: &Reclaim) -> Result<bool, RunnerPs3Error> {
     Ok(true)
 }

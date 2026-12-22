@@ -96,7 +96,6 @@ fn a_queued_barrier_command_holds_every_later_command_behind_itself() {
     assert_eq!(floor(&q, A, Some(3), MfcOrdering::None), 400);
 }
 
-/// Each SPU has its own queue, so another issuer's ordering binds nothing.
 #[test]
 fn another_issuers_commands_bind_nothing() {
     let q = queue(&[

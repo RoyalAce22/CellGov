@@ -3,7 +3,6 @@
 use super::*;
 use crate::cli::reference::command_tree;
 
-/// The navigation line of the page named `name`.
 fn nav_of(pages: &[Page], name: &str) -> String {
     let page = pages
         .iter()

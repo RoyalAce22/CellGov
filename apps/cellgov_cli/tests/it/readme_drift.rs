@@ -77,7 +77,6 @@ fn command_lines(readme: &str) -> Vec<String> {
         .collect()
 }
 
-/// `line` without its leading `NAME=value` environment assignments.
 fn strip_env_assignments(mut line: &str) -> &str {
     while let Some((head, rest)) = line.split_once(' ') {
         let Some((name, _)) = head.split_once('=') else {

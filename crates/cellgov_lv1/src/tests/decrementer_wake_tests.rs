@@ -143,8 +143,8 @@ fn a_decrementer_wake_leaves_a_mode_1_pause_and_an_unpaused_thread_as_they_are()
 
 #[test]
 fn a_decrementer_wake_raises_the_external_interrupt_of_an_unmasked_shadow_bit() {
-    // The woken thread returns through the vector of its call, which raises
-    // the external interrupt for a shadow bit that the mask holds
+    // The woken thread returns through this call's vector. That path raises
+    // the external interrupt when the saved mask contains the shadow bit
     // [OFW-4.93 lv1 a:0x0FC4-0x101C].
     let msrs = SavedMsrs([None, Some(KERNEL_MSR)]);
     let resume = wake_entry(

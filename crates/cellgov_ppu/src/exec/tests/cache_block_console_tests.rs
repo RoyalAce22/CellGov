@@ -1,4 +1,5 @@
-//! Cache-block and cache-hint behavior from the `ppu_cache_block` console capture.
+//! Tests compare `dcbst`, `dcbf`, and `icbi` line readbacks with the `ppu_cache_block` capture.
+//! All eight cache hints completed in the capture and continue in the interpreter.
 
 use crate::exec::test_support::uid;
 use crate::exec::{execute, ExecuteVerdict};

@@ -98,9 +98,9 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// on the console and 31 in CellGov, which uses its fixed-point recycle cost.
 const LOAD_HIT_STORE: [usize; 2] = [6, 7];
 
-/// Relative tolerance for both sides of the fastest console run.
-/// Fenced loops here take about two cycles less than CellGov's replays.
-/// CellGov uses a 42-cycle fence based on 42.5 in `ppu_issue_vscr`.
+/// The limit is a relative tolerance around the fastest console run.
+/// Fenced loops take about two cycles less on the console than in CellGov's replays.
+/// CellGov models the fence at 42 cycles, based on the 42.5-cycle result in `ppu_issue_vscr`.
 const BAND: f64 = 0.06;
 
 #[test]

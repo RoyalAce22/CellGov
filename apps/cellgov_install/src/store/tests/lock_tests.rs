@@ -153,7 +153,6 @@ fn the_firmware_staging_claim_is_no_version_claim() {
     );
 }
 
-/// Every artifact kind, so no kind's lock stands in for another's.
 fn every_kind() -> Vec<Artifact> {
     vec![
         firmware("4.91"),
@@ -197,8 +196,6 @@ fn a_lock_file_is_outside_every_directory_it_guards() {
     assert!(!staging_lock.starts_with(layout.firmware_root()));
 }
 
-/// A shared lock path would let one artifact's claim stand in for
-/// another's.
 #[test]
 fn no_two_store_artifacts_share_one_lock_path() {
     let layout = StoreLayout::new(Path::new("vfs"));
@@ -239,21 +236,17 @@ fn no_two_store_artifacts_share_one_lock_path() {
     assert!(paths.len() >= 10, "{} lock paths compared", paths.len());
 }
 
-/// The staging lock's name is off the version keyspace. That keeps
-/// [`no_two_store_artifacts_share_one_lock_path`] true for every
-/// version, not only the versions it lists.
 #[test]
 fn no_version_key_starts_with_a_dot() {
+    // The staging lock's name must remain outside the version keyspace.
     assert!(VersionKey::new(".staging").is_err());
     assert!(VersionKey::new(".staging.lock").is_err());
     assert!(TitleId::new(".staging").is_err());
 }
 
-/// A holder killed mid-install must leave the artifact free, since no
-/// pass sweeps a lock file. The holder is this test in a process of its
-/// own, run with [`HOLD_ROOT_ENV`] set.
 #[test]
 fn a_terminated_holder_leaves_the_artifact_free() {
+    // The parent sets `HOLD_ROOT_ENV` on the child that holds the claim.
     if let Some(root) = std::env::var_os(HOLD_ROOT_ENV) {
         hold_lock_until_killed(root);
         return;

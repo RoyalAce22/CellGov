@@ -1,7 +1,5 @@
-//! Which install records `dev gen-manifest` generates a manifest from,
-//! and which it refuses. Each refusal goes through `die`, so it is only
-//! observable from a spawned process. Self-contained: every record and
-//! every PARAM.SFO here is hand-written.
+//! Manifest generation and refusals for synthetic records and PARAM.SFO files.
+//! Refusals call `die`, so these cases use a child process.
 
 use cellgov_testkit::param_sfo::build_param_sfo;
 use cellgov_testkit::scratch::scratch_labeled;
@@ -170,7 +168,6 @@ fn title_record(kind: &str, version: &str, store_path: &str, distribution: &str)
     title_record_recording(kind, version, store_path, distribution, &[])
 }
 
-/// The one record shape `gen-manifest` generates from.
 fn base_record() -> String {
     title_record("title-base", "01.00", BASE_STORE_PATH, "psn-hdd")
 }
@@ -204,11 +201,9 @@ fn a_firmware_record_generates_the_system_software_manifest() {
     );
 }
 
-/// The selector form of the case above. With no `--installs`, the record
-/// resolves under the default store root, which the working directory
-/// encloses.
 #[test]
 fn a_firmware_version_resolves_its_record_under_the_store() {
+    // The scratch working directory encloses the default store root.
     let scratch = Scratch::new("firmware_selector");
     let installs = scratch.root.join("vfs").join(".cellgov").join("installs");
     std::fs::create_dir_all(installs.join("firmware")).expect("create the record directory");
@@ -226,10 +221,9 @@ fn a_firmware_version_resolves_its_record_under_the_store() {
     );
 }
 
-/// `--installs` names the record directory itself, so residue under the
-/// default root refuses nothing.
 #[test]
 fn a_firmware_version_resolves_under_an_explicit_installs_directory() {
+    // `--installs` selects a record directory outside the default root.
     let scratch = Scratch::new("firmware_installs");
     std::fs::create_dir_all(scratch.root.join("vfs").join("dev_flash"))
         .expect("create the mount the store refuses");
@@ -252,8 +246,6 @@ fn a_firmware_version_resolves_under_an_explicit_installs_directory() {
     );
 }
 
-/// The version keys the record path, so a directory that holds only
-/// another version resolves nothing.
 #[test]
 fn a_firmware_version_with_no_record_names_the_file_it_looked_for() {
     let scratch = Scratch::new("firmware_missing");
@@ -280,8 +272,6 @@ fn a_firmware_version_with_no_record_names_the_file_it_looked_for() {
     );
 }
 
-/// A version is one store path component, so it never escapes the
-/// record directory it resolves under.
 #[test]
 fn a_firmware_version_that_is_not_a_store_key_is_refused_by_name() {
     let scratch = Scratch::new("firmware_unsafe_version");
@@ -305,8 +295,6 @@ fn a_firmware_version_that_is_not_a_store_key_is_refused_by_name() {
     );
 }
 
-/// An update record carries a `[title]`, so the block gate passes it.
-/// Its `distribution` is the value no title manifest holds.
 #[test]
 fn a_title_update_record_is_refused_and_names_the_base_record() {
     let scratch = Scratch::new("update");
@@ -336,8 +324,6 @@ fn a_title_update_record_is_refused_and_names_the_base_record() {
     );
 }
 
-/// `--title-id` resolves the default store root. A root the store
-/// cannot read fails there, before the lookup builds a record path.
 #[test]
 fn a_title_id_lookup_names_a_root_the_store_cannot_read() {
     let scratch = Scratch::new("bad_root");
@@ -364,12 +350,9 @@ fn a_title_id_lookup_names_a_root_the_store_cannot_read() {
     );
 }
 
-/// The paired case for the root check: `--record` names a file and
-/// runs no store preflight, so residue under the default root refuses
-/// nothing. The command still reads the tree's PARAM.SFO under that
-/// root.
 #[test]
 fn a_record_path_is_read_where_the_default_root_holds_residue() {
+    // `--record` bypasses store preflight. PARAM.SFO still resolves under the default store root.
     let scratch = Scratch::new("record_reaches_no_root");
     std::fs::create_dir_all(scratch.root.join("vfs").join("dev_flash"))
         .expect("create the mount the store refuses");
@@ -387,10 +370,9 @@ fn a_record_path_is_read_where_the_default_root_holds_residue() {
     );
 }
 
-/// The kind gate covers the one tag an update installer writes. The
-/// stub's round trip through the loader catches every other tag.
 #[test]
 fn a_base_record_whose_distribution_no_manifest_holds_is_refused_before_the_write() {
+    // The manifest loader rejects the base record's `psn-update` distribution.
     let scratch = Scratch::new("unknown_distribution");
     scratch.write_base_tree();
     let record = scratch.write(
@@ -414,8 +396,6 @@ fn a_base_record_whose_distribution_no_manifest_holds_is_refused_before_the_writ
     );
 }
 
-/// The one kind that does generate, so the refusals above are the
-/// gate's doing and not a shared read failure.
 #[test]
 fn a_title_base_record_generates_a_stub_carrying_the_trees_floor() {
     let scratch = Scratch::new("base");
@@ -438,7 +418,6 @@ fn a_title_base_record_generates_a_stub_carrying_the_trees_floor() {
     );
 }
 
-/// `--vfs-root` moves the store root the command reads the tree under.
 #[test]
 fn a_vfs_root_names_the_store_the_trees_param_sfo_is_read_under() {
     let scratch = Scratch::new("vfs_root");

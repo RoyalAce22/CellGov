@@ -1,5 +1,4 @@
-//! Key vault loading: every accepted keyfile shape, name aliasing,
-//! conflict refusal, and location resolution.
+//! Key vault parsing and location resolution.
 
 use super::hex::{hex, is_hex_token, value_bytes};
 use super::names::{classify_name, parse_revision, Kind, NameClass, Part};

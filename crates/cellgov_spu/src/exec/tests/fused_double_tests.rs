@@ -208,8 +208,9 @@ fn every_class_triple_matches_the_oracle_in_every_mode() {
 
 #[test]
 fn round_to_nearest_agrees_with_the_host_fused_multiply_add() {
-    // Host `f64::mul_add` rounds once, so it is a second vote in round to
-    // nearest, the CBE's flushed denormals and default NaN applied on top.
+    // Host `f64::mul_add` rounds once and gives an independent result for
+    // round-to-nearest. Before comparison, this test flushes denormals and
+    // replaces NaNs with the CBE default NaN.
     let values: Vec<u64> = CLASSES
         .iter()
         .flat_map(|&c| [c, c | 1 << 63])
@@ -282,6 +283,7 @@ fn the_negated_forms_round_before_they_negate() {
     let (got, _) = run(DFNMA, a, a, [0; 2], [Mode::Up, Mode::Down]);
     assert_eq!(got, [0xBFF0_0000_0000_0003, 0xBFF0_0000_0000_0002]);
     let (got, _) = run(DFNMS, a, a, [0; 2], [Mode::Zero, Mode::Nearest]);
+    // A zero result negates too: -(+0) is -0.
     assert_eq!(got, [0xBFF0_0000_0000_0002, 0xBFF0_0000_0000_0002]);
     let (got, _) = run(
         DFNMA,

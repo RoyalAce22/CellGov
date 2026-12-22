@@ -1,4 +1,4 @@
-//! Checks syscall reads and writes across adjacent 64 KiB shared-memory segments
+//! Checks syscall reads and writes across two adjacent 64 KiB shared-memory segments
 //! against the `lv2_span_shm_buffers` console capture.
 
 use cellgov_mem::{ByteRange, GuestAddr, PageSize, Region, RegionAccess};

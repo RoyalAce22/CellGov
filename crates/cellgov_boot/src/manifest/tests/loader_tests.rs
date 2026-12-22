@@ -7,25 +7,17 @@ fn parse(text: &str) -> TitleManifest {
     TitleManifest::load_from_text(text, Path::new("test.toml")).unwrap()
 }
 
-/// In scope for the microtest gates below: the manifest names at least
-/// one table [`ManifestFile`] reads, in either layout `load_from_text`
-/// accepts -- root level or under `[cellgov]` -- so a manifest cannot
-/// leave the gate by switching layout. Keying on the whole table set
-/// rather than on `title` alone keeps a half-declared manifest
-/// (`[cellgov.source]`, no title) in: that is broken, not something to
-/// skip. The compare-harness `[cellgov] scenario = ...` shape names
-/// none of them and stays out.
+/// Identifies manifests for the microtest gates.
 ///
-/// Decided off the parsed TOML, not off line text: a header may be
-/// spaced (`[ title ]`) or quoted, an inline table
-/// (`scenario_args = { .. }`) is a table without being a header, and a
-/// prose mention in a comment ("No [cellgov] section ...") must not
-/// count.
+/// Any table that `ManifestFile` reads qualifies in either layout. A partial
+/// manifest such as `[cellgov.source]` still qualifies. The compare harness's
+/// `[cellgov] scenario = ...` has none of these tables.
+///
+/// Use parsed TOML so spaced and quoted headers and inline tables qualify.
 ///
 /// # Errors
 ///
-/// The manifest is not valid TOML. The gates report that rather than
-/// skipping the file, which is what a text sniff would do.
+/// Returns an error when the manifest is invalid TOML.
 fn declares_a_cellgov_title(text: &str) -> Result<bool, toml::de::Error> {
     let raw: toml::Value = toml::from_str(text)?;
     let names_a_manifest_table = |v: Option<&toml::Value>| {
@@ -94,8 +86,6 @@ fn parses_process_exit_manifest() {
     assert_eq!(m.distribution, Distribution::PsnHdd);
 }
 
-/// `[cellgov] scenario = ...` manifests are the compare-harness
-/// shape and are out of scope.
 #[test]
 fn every_microtest_cellgov_manifest_parses_under_the_current_schema() {
     let mut checked = 0usize;
@@ -154,8 +144,6 @@ kind = "process-exit"
     assert_eq!(m.eboot_candidates, vec!["EBOOT.elf"]);
 }
 
-/// Driven off `VariantArray` rather than a hand-written list, so a
-/// variant added to the enum cannot land with no wire-form coverage.
 #[test]
 fn parses_each_distribution_variant() {
     use strum::VariantArray as _;
@@ -191,11 +179,9 @@ kind = "process-exit"
     }
 }
 
-/// `from_kebab` scans the variant list and takes the first match, so a
-/// shared wire form would resolve one variant and silently shadow the
-/// other rather than being rejected anywhere.
 #[test]
 fn no_two_distributions_share_a_wire_form() {
+    // `from_kebab` returns the first match, so two variants with the same spelling would resolve to one variant.
     use strum::VariantArray as _;
     let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
     for v in Distribution::VARIANTS.iter().copied() {
@@ -244,12 +230,9 @@ pc = "256"
     assert_eq!(m.checkpoint, CheckpointTrigger::Pc(256));
 }
 
-/// The nested layout reads `[cellgov]` and ignores the root, so any
-/// table [`ManifestFile`] accepts must appear in the loader's
-/// conflict list -- one missing there is silently dropped instead of
-/// raising the ambiguity refusal.
 #[test]
 fn root_table_keys_cover_every_manifest_table() {
+    // A root table omitted from the conflict list would disappear when the loader reads `[cellgov]`.
     let err = toml::from_str::<ManifestFile>("this_is_not_a_manifest_table = 1")
         .expect_err("deny_unknown_fields rejects and enumerates the accepted tables")
         .to_string();
@@ -276,7 +259,6 @@ fn root_table_keys_cover_every_manifest_table() {
     }
 }
 
-/// Each conflicting root table is named, not just the first one found.
 #[test]
 fn the_ambiguous_layout_refusal_names_every_root_table_it_found() {
     let text = r#"
@@ -446,9 +428,6 @@ fn manifest_relative_source_resolves_against_the_manifests_own_directory() {
     );
 }
 
-/// What separates this kind from `firmware-exec`: one declared path
-/// under two manifests names two directories, so the reference does
-/// not depend on the process cwd.
 #[test]
 fn manifest_relative_path_is_not_taken_relative_to_the_process_cwd() {
     let here = TitleManifest::load_from_text(MANIFEST_RELATIVE_TOML, Path::new("a/manifest.toml"))
@@ -478,11 +457,9 @@ fn manifest_relative_source_without_path_is_rejected() {
     );
 }
 
-/// `Path::join` treats the empty path as a no-op, so an empty `path`
-/// would leave the executable to be looked up against whatever base
-/// was there rather than a directory the manifest declared.
 #[test]
 fn an_empty_source_path_is_rejected_for_both_path_bearing_kinds() {
+    // `Path::join` leaves the base unchanged when the path is empty.
     for (kind, toml) in [
         ("manifest-relative", MANIFEST_RELATIVE_TOML.to_string()),
         (
@@ -503,21 +480,13 @@ fn an_empty_source_path_is_rejected_for_both_path_bearing_kinds() {
     }
 }
 
-/// `Path::join` drops the base when the joined path is rooted or
-/// carries a drive prefix, so such a path would silently stop being
-/// manifest-relative. Each form is first shown to actually discard the
-/// base on this host, so the refusal list cannot go vacuous by naming a
-/// form that joins harmlessly.
 #[test]
 fn a_rooted_manifest_relative_path_is_rejected_rather_than_silently_replacing_the_base() {
-    // `/abs/build` is rooted on every host. The backslash and
-    // drive-prefix forms are only path syntax on Windows; elsewhere
-    // they are ordinary filename characters that join harmlessly, and
-    // the loader is right to take them.
+    // Check that each input replaces the base on this host before testing the refusal.
+    // Only Windows treats the backslash and drive-prefix forms as path syntax.
     let mut forms: Vec<&str> = vec!["/abs/build"];
     if cfg!(windows) {
-        // `C:build` is drive-relative, not absolute: `is_absolute` is
-        // false for it, yet `join` still replaces the base.
+        // `C:build` is drive-relative. `join` replaces the base even though `is_absolute` returns false.
         forms.extend(["\\abs\\build", "C:\\abs\\build", "C:build"]);
     }
     let base = Path::new("micro/mt");
@@ -536,18 +505,14 @@ fn a_rooted_manifest_relative_path_is_rejected_rather_than_silently_replacing_th
             "{rooted:?}: message should name the kind it violates: {msg}"
         );
     }
-    // The converse: an ordinary relative path keeps the base, and the
-    // loader takes it.
     assert!(base.join("build").starts_with(base));
     TitleManifest::load_from_text(MANIFEST_RELATIVE_TOML, Path::new("micro/mt/manifest.toml"))
         .expect("a plain relative path is what the kind is for");
 }
 
-/// A `firmware-exec` path is documented to resolve against the process
-/// cwd, so an absolute host directory is the intended form there and
-/// must not inherit the manifest-relative refusal.
 #[test]
 fn a_rooted_firmware_exec_path_is_accepted() {
+    // `firmware-exec` resolves its directory against the process working directory.
     let abs = if cfg!(windows) {
         "C:/fw/vsh"
     } else {
@@ -604,9 +569,6 @@ fn an_hdd_title_without_content_id_is_rejected() {
     );
 }
 
-/// Every microtest resolves its executable beside its own manifest,
-/// under the filename `build.sh` writes -- no staging copy into the
-/// VFS, no fabricated retail identity.
 #[test]
 fn every_microtest_manifest_boots_from_its_own_build_dir() {
     // This test assembles the path. `external_data_path_guard` flags a

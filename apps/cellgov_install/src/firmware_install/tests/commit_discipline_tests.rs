@@ -68,8 +68,6 @@ fn staged_over_an_installed_version(root: &Path) -> (PathBuf, Staged) {
 fn a_replace_whose_rename_fails_leaves_no_record_over_the_cleared_tree() {
     let dir = scratch();
     let (staging, staged) = staged_over_an_installed_version(&dir);
-    // Withdrawing the staged tree is the fault this reproduces: the
-    // rename onto the entry directory cannot land.
     std::fs::remove_dir_all(&staging).unwrap();
 
     assert!(matches!(
@@ -140,10 +138,9 @@ fn a_first_install_commits_with_no_record_to_drop() {
     assert!(staged.record_path.is_file());
 }
 
-/// A directory where the record belongs: `remove_file` refuses it on
-/// every host, and the refusal is not absence.
 #[test]
 fn a_record_that_cannot_be_removed_is_named_rather_than_passed_over() {
+    // A directory at the record path makes `remove_file` fail with an error other than `NotFound`.
     let dir = scratch();
     let occupied = dir.join("4.91.install.toml");
     std::fs::create_dir_all(&occupied).unwrap();

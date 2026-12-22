@@ -483,7 +483,7 @@ fn fmt_fp_family_named_ops() {
 
 #[test]
 fn fmt_anchor_words() {
-    // These reference words come from the AltiVec PEM and Book I field layouts.
+    // These raw words pin representative vector and floating-point formats.
     assert_eq!(fmt(0x1022_1800), "vaddubm    v1, v2, v3");
     assert_eq!(fmt(0x1001_1486), "vcmpequw.  v0, v1, v2");
     assert_eq!(fmt(0x1001_10EB), "vperm      v0, v1, v2, v3");

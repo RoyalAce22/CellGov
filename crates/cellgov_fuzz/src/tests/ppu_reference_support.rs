@@ -148,6 +148,7 @@ pub(super) fn assert_one_bit_change_fails(
     assert!(checked > 0, "gate went vacuous: no file was checked");
 }
 
+/// Changes the last hex digit of the expected VR3 value.
 pub(super) const VR: Change = ("VR", |v| {
     let ReferenceField::Value { value } = &mut v.expected.state.vr_hex else {
         panic!("the expected VRs are a value");
@@ -157,6 +158,7 @@ pub(super) const VR: Change = ("VR", |v| {
     vr.push(if last == '0' { '1' } else { '0' });
 });
 
+/// Flips the low bit of the expected VSCR value.
 pub(super) const VSCR: Change = ("VSCR", |v| {
     let ReferenceField::Value { value } = &mut v.expected.state.vscr else {
         panic!("the expected VSCR is a value");

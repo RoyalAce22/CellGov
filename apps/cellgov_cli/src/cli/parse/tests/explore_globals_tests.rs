@@ -5,7 +5,6 @@ use clap::Parser as _;
 use super::globals::{global_refusal, reads_vfs_root};
 use super::{Cli, Command};
 
-/// The parsed command of `argv`, with the program name prepended.
 fn command_of(argv: &[&str]) -> Command {
     let mut full = vec!["cellgov"];
     full.extend_from_slice(argv);

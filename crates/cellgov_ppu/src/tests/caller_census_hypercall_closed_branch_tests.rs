@@ -44,7 +44,8 @@ fn bctr() -> u32 {
     })
 }
 
-/// A file word names the real address of the window's `nop`, past `li r11`.
+/// A file word names `BETWEEN`, the real address of the window's `nop` past `li r11`.
+/// The stub can branch there even though the target is outside the scan.
 fn sites(stub: &[u32]) -> Vec<(u64, Option<u16>)> {
     let named = data_bytes(DATA, BETWEEN.to_be_bytes().to_vec());
     ordinals(0, &[code(VECTOR, stub), window(&[]), quiet(), named])

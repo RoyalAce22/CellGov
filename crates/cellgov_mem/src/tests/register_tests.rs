@@ -15,7 +15,6 @@ const READER: u64 = 0x8000_0000_0024_22E0;
 /// The store that writes the reader's loaded word back.
 const STORE: u64 = READER + 0x10;
 
-/// The pass-back of `bits` by [`STORE`].
 fn back(bits: u32) -> Option<RegisterPassBack> {
     Some(RegisterPassBack { store: STORE, bits })
 }

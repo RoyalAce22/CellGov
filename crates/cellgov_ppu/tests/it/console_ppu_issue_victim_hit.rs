@@ -194,7 +194,7 @@ const NO_TOUCH: [usize; 18] = [
     0, 1, 2, 3, 4, 5, 6, 7, 8, 18, 20, 21, 22, 24, 25, 26, 30, 31,
 ];
 
-/// Relative tolerance for the baseline loops. CellGov falls at most 0.7% short.
+/// Relative tolerance for the baseline loops. CellGov runs at most 0.7% below the console.
 const NO_TOUCH_GAP: f64 = 0.01;
 
 #[test]

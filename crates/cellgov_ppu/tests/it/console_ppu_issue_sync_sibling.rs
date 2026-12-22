@@ -37,9 +37,8 @@ const ADDI_R11: u32 = 0x396B_0001;
 const SIBLING_LINES: u64 = 0x8000 + 0x2_0000 + 8 * 128;
 const V: u64 = 0x5354_4F52;
 
-/// Iterations per replay phase. The warmup and timed phases are equal.
+/// Eight iterations per replay phase, with equal warmup and timed phases.
 const REPLAYED: u64 = 8;
-
 const ALONE: usize = 0;
 const ADDI: usize = 1;
 const SYNCS: usize = 2;
@@ -179,8 +178,7 @@ const MISS_GROWTH: f64 = 0.5;
 
 #[test]
 fn a_sync_waits_for_a_siblings_l2_misses_and_the_model_waits_less_than_the_console() {
-    // The console `sync` waits for a sibling's `dcbf` and store misses.
-    // The model sees at most one task per machine.
+    // Compares console and CellGov `sync` costs beside `addi` and flush phases.
     let w = console();
     let console = |l, phase| fastest(&w, phase, l);
     let model = |l, phase| cellgov(l, phase);
@@ -215,15 +213,14 @@ const OWN_SYNC_BAND: f64 = 0.15;
 ///
 #[test]
 fn a_siblings_barriers_slow_the_whole_thread_on_the_console_and_not_in_the_model() {
-    // The sibling's barrier slows loop 0. The main thread's own `sync`
-    // costs about the same as it does alone.
+    // Checks that the sibling slows loop 0 while the main thread's own
+    // `sync` cost stays within the separately checked alone-cost band.
     let w = console();
     let console = |l, phase| fastest(&w, phase, l);
     let c_addi = console(NONE_LOOP, ADDI);
     let m_addi = cellgov(NONE_LOOP, ADDI);
     let c_alone = sync_cost(console, ALONE);
-    // Phase SYNCS spans 612 to 33377 cycles per iteration of loop 0.
-    // Its fastest run is below the time beside `addi`, so the check omits it.
+    // The fastest console run for phase SYNCS is below the time beside `addi`, so the check omits it.
     let rows = [LWSYNCS, SYNC_64, SYNC_256];
     for phase in rows {
         let c = console(NONE_LOOP, phase);
@@ -231,7 +228,6 @@ fn a_siblings_barriers_slow_the_whole_thread_on_the_console_and_not_in_the_model
             c > (1.0 + BLOCK_GROWTH) * c_addi,
             "phase {phase}: 256 addi take the console {c:.0} cycles, {c_addi:.0} beside addi"
         );
-        // The model does not stall this thread for a sibling's barrier.
         let m = cellgov(NONE_LOOP, phase);
         assert!(
             m < (1.0 + BLOCK_GROWTH) * m_addi,
@@ -258,8 +254,6 @@ fn lwsync_cost(loop_cycles: impl Fn(usize, usize) -> f64, phase: usize) -> f64 {
 
 #[test]
 fn an_lwsync_waits_for_a_siblings_flush_misses_on_the_console_and_not_in_the_model() {
-    // An `lwsync` waits for a sibling's `dcbf` misses on the console. The
-    // model's `lwsync` waits for no task of the sibling.
     let w = console();
     let console = |l, phase| fastest(&w, phase, l);
     let model = |l, phase| cellgov(l, phase);

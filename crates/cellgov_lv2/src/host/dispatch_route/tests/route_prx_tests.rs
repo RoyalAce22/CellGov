@@ -868,7 +868,6 @@ fn host_with_one_started_prx() -> (Lv2Host, u32) {
 
 #[test]
 fn syscall_482_null_option_precedes_the_id_lookup() {
-    // A null option is refused before the id is looked up, as on sc 481.
     let (mut host, id) = host_with_one_started_prx();
     let rt = FakeRuntime::new(0x1000);
     assert_eq!(
@@ -1006,8 +1005,6 @@ fn syscall_482_stopping_module_still_refuses_unload() {
 
 #[test]
 fn syscall_482_cmd2_without_phase1_logs_break_and_keeps_state() {
-    // No firmware caller issues the report phase without an accepted
-    // phase 1, so no established kernel answer covers this case.
     use crate::prx_registry::PrxState;
     let (mut host, id) = host_with_one_started_prx();
     let p_opt: u32 = 0x4000;

@@ -120,8 +120,7 @@ fn a_built_in_collision_after_a_registered_entry_keeps_that_entry() {
 
 #[test]
 fn a_manifest_duplicate_is_not_mistaken_for_a_built_in_when_both_precede_it() {
-    // The first `/dup` registers; the second collides with the first,
-    // not with any host blob, so the earlier manifest source is named.
+    // Put the built-in collision after the duplicate to check which error takes precedence.
     let dir = scratch("collision_ordering");
     write_file(&dir.join("PARAM.SFO"), b"sfo");
     write_file(&dir.join("a.xml"), b"a");

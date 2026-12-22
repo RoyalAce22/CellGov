@@ -1,5 +1,5 @@
-//! Replays `spu_list_bad_size` and `spu_list_bad_ea`. CellGov ends the run on the
-//! exception. The console delivers an exception event to the group.
+//! Replays captures where a list element has an invalid size or effective address.
+//! The console reports a group-exception event and a terminated join cause. CellGov records an MFC alignment exception, and the SPU waits on a tag the list does not complete.
 
 use cellgov_core::Runtime;
 use cellgov_exec::YieldReason;

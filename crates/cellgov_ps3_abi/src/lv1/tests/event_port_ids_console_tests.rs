@@ -5,7 +5,6 @@
 use super::*;
 use crate::lv1::boot_record_capture::captured_doubleword_in;
 
-/// The probe whose console capture this file replays.
 const CAPTURE: &str = "lv2_event_port_ids";
 
 /// The reads of the capture's frame: five locator words, two words of

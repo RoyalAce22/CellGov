@@ -69,7 +69,6 @@ fn b_to(from: usize, to: usize) -> u32 {
     0x4800_0000 | (disp as u32 & 0x03FF_FFFC)
 }
 
-/// Sets MSR\[EE\] in place: `mfmsr`, `ori` and `mtmsrd`.
 fn set_ee() -> [u32; 3] {
     [MFMSR_R3, ori(3, 3, 0x8000), MTMSRD_R3]
 }
@@ -134,13 +133,10 @@ fn raising_kernel() -> Vec<u8> {
 
 const LI_R3_1: u32 = 0x3860_0001;
 
-/// The send's return finds plug 0 set in the status shadow and in the
-/// mask, with the saved MSR\[EE\] set, so lv1 enters the vector
-/// [OFW-4.93 lv1 a:0x0FC4-0x101C] [OFW-4.93 lv1 a:0x18E0-0x1914]. The PPU
-/// takes the external interrupt there, and the runtime clears the
-/// exception, so the handler's own EE does not take it again.
 #[test]
 fn a_raised_plug_enters_the_external_vector_once_and_the_exception_ends() {
+    // With plug 0 set in both the status shadow and mask and saved MSR EE set, lv1 enters the external vector.
+    // [OFW-4.93 lv1 a:0x0FC4-0x101C] [OFW-4.93 lv1 a:0x18E0-0x1914]
     let run = run_kernel_from_entry(&raising_kernel(), FW_EXTERNAL, 2_000).unwrap();
     let handler_fault = EXTERNAL_INTERRUPT_VECTOR + 4 * 3;
     let KernelRunStop::Fault { thread, pc, .. } = run.stop else {

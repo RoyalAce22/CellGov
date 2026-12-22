@@ -114,8 +114,6 @@ fn assert_refused_naming_region(label: &str, manifest_text: &str, region: &str) 
 
     let saved = save(&manifest, &baseline);
     let stderr = String::from_utf8_lossy(&saved.stderr);
-    // 1 is `exit_codes::FAILED`: the operation ran and failed. A panic
-    // exits 101.
     assert_eq!(
         saved.status.code(),
         Some(1),

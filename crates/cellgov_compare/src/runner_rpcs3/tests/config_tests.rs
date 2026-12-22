@@ -3,8 +3,6 @@
 use super::*;
 use strum::VariantArray;
 
-/// Trip-wire: every variant's `as_runner_str()` must match
-/// `format!("rpcs3-{:?}", v).to_lowercase()`.
 #[test]
 fn as_runner_str_matches_debug_derived_form() {
     for d in Rpcs3Decoder::VARIANTS {

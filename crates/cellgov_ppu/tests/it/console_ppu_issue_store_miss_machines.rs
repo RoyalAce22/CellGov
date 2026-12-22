@@ -196,8 +196,7 @@ fn same_class_cost(cycles: &[f64]) -> f64 {
     cycles[miss_loop(10)] - cycles[miss_loop(11)]
 }
 
-/// Runs just before and at the seventh and thirteenth lines, where the
-/// read-and-claim machines start a new round.
+/// Runs just before and at lines seven and thirteen, when the read-and-claim machines start a new round.
 const FIRST: usize = 1;
 const SEVENTH: usize = 2;
 const TWELFTH: usize = 3;

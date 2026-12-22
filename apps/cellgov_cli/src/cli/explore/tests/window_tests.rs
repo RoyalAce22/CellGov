@@ -110,7 +110,6 @@ fn a_boot_that_reached_the_cell_s_checkpoint_is_not_reported_as_a_refusal() {
         "the cell's own stop is not a refusal the model gave: {at_checkpoint}",
     );
 
-    // The same refusal in a cell that stops elsewhere keeps its class.
     let elsewhere = never_opened(
         &ended(WindowStart::Step(1_000), 900, rsx_write, None),
         EXITS,
@@ -118,9 +117,6 @@ fn a_boot_that_reached_the_cell_s_checkpoint_is_not_reported_as_a_refusal() {
     assert!(elsewhere.contains("(refusal)"), "{elsewhere}");
 }
 
-/// A real `sys_process_spawn` drives the trigger, and only the
-/// `microtests` suite reaches one; this case pins the line an operator
-/// reads when it fires.
 #[test]
 fn an_unserved_child_init_is_reported_as_neither_a_stall_nor_a_refusal() {
     let text = never_opened(

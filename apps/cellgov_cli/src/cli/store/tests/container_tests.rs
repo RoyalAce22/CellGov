@@ -34,7 +34,6 @@ fn the_modes_that_never_cursor_up_are_left_alone_by_the_trace() {
     }
 }
 
-/// Every `.rs` file under `dir`, relative to it, in `/`-separated form.
 fn rust_sources(dir: &std::path::Path, prefix: &str, out: &mut Vec<(String, std::path::PathBuf)>) {
     for entry in std::fs::read_dir(dir).expect("store source directory") {
         let path = entry.expect("store source entry").path();
@@ -56,8 +55,6 @@ fn rust_sources(dir: &std::path::Path, prefix: &str, out: &mut Vec<(String, std:
     }
 }
 
-/// A store command that resolves the flags itself skips the trace
-/// question.
 #[test]
 fn only_this_module_resolves_render_flags_for_a_store_command() {
     let needle = concat!("render", ".caps()");

@@ -1,5 +1,5 @@
-//! Replays the `ss.param.update.status` read from
-//! `tests/micro/lv1/lv1_repository_list`.
+//! Compares the `ss.param.update.status` read with the lv1 node in the
+//! reference-console capture `tests/micro/lv1/lv1_repository_list`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, LIST_CAPTURE};
@@ -38,12 +38,11 @@ fn captured_node(key: [u64; 4]) -> Vec<String> {
 
 #[test]
 fn the_update_status_read_answers_status_0_and_the_captured_node_values() {
-    // The kernel's reader puts lpar 1 in r3 and the four key words in r4 to
-    // r7 before its `sc`
-    // [OFW-4.93 lv2_kernel a:0x8000000000050ab4-0x8000000000050b24]. The
-    // constructor that the 4.93 boot runs calls it from
-    // [OFW-4.93 lv2_kernel a:0x80000000000a1f84]. lv1 returns status 0 with
-    // v1 and v2 when it finds the node [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
+    // The kernel reader passes lpar 1 in r3 and key words in r4-r7 before
+    // the system call [OFW-4.93 lv2_kernel a:0x8000000000050ab4-0x8000000000050b24].
+    // The boot constructor calls this reader [OFW-4.93 lv2_kernel a:0x80000000000a1f84].
+    // When lv1 finds the node, it returns status 0 with v1 and v2
+    // [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
     let key = [
         first_field(b"ss", 0),
         field(b"param", 0),

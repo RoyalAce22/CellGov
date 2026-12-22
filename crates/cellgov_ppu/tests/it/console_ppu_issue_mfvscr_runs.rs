@@ -1,5 +1,6 @@
-//! Replays the `ppu_issue_mfvscr_runs` capture for independent VSU work
-//! between two `mfvscr` instructions. Loops start on 32-byte boundaries.
+//! Replays the `ppu_issue_mfvscr_runs` capture to measure independent VSU
+//! instructions between two `mfvscr` instructions. Loops start on 32-byte
+//! boundaries.
 
 use crate::console_ppu_issue_timing::{assert_loops_within_band, replay, Replay};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;

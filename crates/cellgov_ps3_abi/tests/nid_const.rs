@@ -1,8 +1,5 @@
-//! End-to-end smoke test for the `nid_const!` macro.
-//!
-//! A wrong literal here would not fail at test time -- it would fail
-//! `cargo build`. The runtime asserts double-check that the pinned
-//! constants take the values the macro pinned them to.
+//! Checks the `nid_const!` values in assertions. An incorrect macro input
+//! fails at compilation.
 
 #![allow(
     clippy::unwrap_used,

@@ -46,7 +46,6 @@ fn not_utf8() -> std::ffi::OsString {
     OsString::from_vec(vec![0xFF])
 }
 
-/// Every `.rs` file under `dir`, relative to it, in `/`-separated form.
 fn rust_sources(dir: &Path, prefix: &str, out: &mut Vec<(String, PathBuf)>) {
     for entry in std::fs::read_dir(dir).expect("source directory") {
         let path = entry.expect("source directory entry").path();
@@ -68,8 +67,6 @@ fn rust_sources(dir: &Path, prefix: &str, out: &mut Vec<(String, PathBuf)>) {
     }
 }
 
-/// A second spelling of the variable lets the decrypt and the caller
-/// disagree on the flag.
 #[test]
 fn only_the_trace_module_names_the_section_trace_variable() {
     let mut sources = Vec::new();

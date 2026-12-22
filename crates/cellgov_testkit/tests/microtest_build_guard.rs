@@ -1,9 +1,5 @@
-//! Convention guard: every microtest builds through the shared build
-//! driver, `support/common/build_microtest.sh`, unless this file lists its
-//! build as bespoke.
-//!
-//! A change to the build recipe then edits the driver once. A test
-//! whose `build.sh` copies the recipe instead does not take that change.
+//! Requires each microtest to use `support/common/build_microtest.sh`.
+//! The guard lists the tests that require a custom build.
 
 use std::collections::BTreeSet;
 use std::fs;

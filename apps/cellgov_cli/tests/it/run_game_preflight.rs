@@ -1,7 +1,5 @@
-//! `boot run` refuses a malformed artifact request before the boot
-//! inputs resolve, so a bad `--observation-manifest` costs seconds
-//! rather than the run it would have saved. Needs no installed title:
-//! every case must die before the boot-started sentinel.
+//! `boot run` artifact preflight with synthetic title selectors.
+//! Every case exits before the boot-started sentinel.
 
 use cellgov_testkit::paths::workspace_root;
 use std::process::Command;

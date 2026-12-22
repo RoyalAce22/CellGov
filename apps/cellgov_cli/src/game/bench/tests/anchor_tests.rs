@@ -6,10 +6,9 @@ use super::super::test_fixtures::{bench_manifest, bench_options, measured_run, t
 use super::*;
 use cellgov_boot::manifest;
 
-/// The steps and the witnesses come from the measuring child, so the
-/// identity triple must come from that same stream.
 #[test]
 fn a_measured_run_that_named_no_triple_is_a_disagreement() {
+    // Read the identity, steps and witnesses from the same child stream.
     let root = crate::paths::workspace_root();
     let verdict = check_anchor_under(
         &root,
@@ -38,8 +37,6 @@ fn a_cell_with_no_committed_anchor_is_skipped_not_failed() {
     assert_eq!(verdict, AnchorVerdict::NotRecorded("fw 4.93 x base".into()));
 }
 
-/// The whole identity triple keys the anchor tree, so a file one path
-/// segment away is another cell's anchor.
 #[test]
 fn a_sibling_cells_anchor_does_not_stand_in_for_an_unrecorded_one() {
     let other = CellKey {
@@ -54,11 +51,9 @@ fn a_sibling_cells_anchor_does_not_stand_in_for_an_unrecorded_one() {
     assert_eq!(verdict, AnchorVerdict::NotRecorded("fw 3.55 x base".into()));
 }
 
-/// The workspace root is compiled in, so every cell looks unrecorded
-/// once the binary leaves its source tree. Saying so is the difference
-/// between a reported skip and a gate that quietly stopped gating.
 #[test]
 fn an_unreachable_workspace_root_does_not_read_as_an_unrecorded_cell() {
+    // The gate uses the compiled-in workspace root.
     let absent = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("no_such_workspace_root");
     let verdict = check_anchor_under(
         &absent,
@@ -88,8 +83,6 @@ fn a_run_at_the_recorded_cap_is_comparable() {
     assert!(incomparable_reasons(&opts).is_empty());
 }
 
-/// A diagnostic-only flag must not disable the gate: `--prescan` only
-/// prints a decode report before execution.
 #[test]
 fn prescan_leaves_the_run_comparable() {
     let cell = test_cell();
@@ -110,8 +103,6 @@ fn a_shortened_run_is_not_compared_against_the_anchor() {
     assert!(reasons[0].contains("--max-steps 50000"), "got {reasons:?}");
 }
 
-/// The cell's cap is what its anchor was recorded at, so a run at the
-/// title-level default is the retargeted one.
 #[test]
 fn a_run_at_the_title_cap_is_incomparable_against_a_cell_that_overrides_it() {
     let cell = test_cell();
@@ -152,8 +143,6 @@ fn every_trajectory_override_names_itself_as_incomparable() {
     }
 }
 
-/// An anchor is filed under a cell, so a run that composed none has
-/// nothing to be held against.
 #[test]
 fn a_run_that_composed_no_cell_is_not_compared() {
     let title = bench_manifest(None);
@@ -172,8 +161,6 @@ fn a_run_that_composed_no_cell_is_not_compared() {
     assert!(reasons[0].contains("composed no cell"), "got {reasons:?}");
 }
 
-/// The anchor is keyed by the firmware and the game version, so a run
-/// that selects them composes the cell it is held against.
 #[test]
 fn selecting_a_firmware_and_a_game_version_leaves_the_run_comparable() {
     let cell = test_cell();
@@ -187,8 +174,6 @@ fn selecting_a_firmware_and_a_game_version_leaves_the_run_comparable() {
     assert!(incomparable_reasons(&opts).is_empty());
 }
 
-/// Restating the cell's own checkpoint is not a retarget, so it must
-/// not disable the comparison.
 #[test]
 fn a_checkpoint_override_equal_to_the_cells_stays_comparable() {
     let cell = test_cell();

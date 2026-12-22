@@ -23,7 +23,6 @@ fn firmware_record(version: &str, store_path: &str) -> InstallRecord {
     }
 }
 
-/// A store with one entry tree and record per version.
 fn store_with(versions: &[&str]) -> ScratchDir {
     let root = scratch();
     let layout = StoreLayout::new(&*root);
@@ -61,7 +60,6 @@ fn installed_versions_reads_the_record_filenames_in_order() {
     );
 }
 
-/// The listing is what a `NoRecord` refusal offers as the alternatives.
 #[test]
 fn a_record_filename_that_is_no_version_key_is_not_listed_as_installed() {
     let root = store_with(&["4.91"]);
@@ -184,7 +182,6 @@ fn a_record_declaring_another_kind_is_refused() {
     );
 }
 
-/// The `store_path` aims the `remove_dir_all`.
 #[test]
 fn a_record_naming_another_versions_tree_is_refused() {
     let root = store_with(&["4.91", "3.55"]);
@@ -210,12 +207,9 @@ fn a_record_naming_another_versions_tree_is_refused() {
     assert!(entry_dir(&root, "3.55").exists());
 }
 
-/// A version key accepts letters and never folds case, so the miscased
-/// version names the same record only on a case-folding volume. The
-/// test probes this volume first, then expects the refusal that
-/// follows.
 #[test]
 fn a_version_differing_only_in_case_names_no_entry() {
+    // Only a case-folding volume resolves the miscased version to the same record.
     let root = store_with(&["4.91B"]);
     let miscased = "4.91b";
     let folds_case = StoreLayout::new(&*root)

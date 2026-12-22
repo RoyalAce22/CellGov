@@ -7,9 +7,8 @@ use crate::scratch_dir::scratch;
 #[test]
 fn a_cleanup_that_cannot_discard_the_staging_root_names_the_residue() {
     let out = scratch();
-    // A regular file at the staging path: `remove_dir_all` refuses it
-    // with something other than NotFound, the shape of a cleanup that
-    // leaves residue behind.
+    // A regular file at the staging path makes `remove_dir_all` fail with
+    // an error other than `NotFound`.
     let staging = out.join("not-a-staging-dir");
     std::fs::write(&staging, b"x").unwrap();
 

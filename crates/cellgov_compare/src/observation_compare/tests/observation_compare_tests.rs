@@ -786,7 +786,6 @@ fn match_line_labels_state_hashes_cross_runner_when_both_present_and_differ() {
     );
 }
 
-/// Exhaustive label fn for `RegionPairOutcome`.
 fn region_pair_kind(v: &RegionPairOutcome) -> &'static str {
     match v {
         RegionPairOutcome::Match { .. } => "match",
@@ -845,7 +844,6 @@ fn region_pair_outcome_serde_round_trips_per_variant() {
     }
 }
 
-/// Exhaustive label fn for `StepCompare`.
 fn step_compare_kind(v: &StepCompare) -> &'static str {
     match v {
         StepCompare::NoStepInfo => "no_step_info",
@@ -882,7 +880,6 @@ fn step_compare_serde_round_trips_per_variant() {
     }
 }
 
-/// Exhaustive label fn for `EventCompare`.
 fn event_compare_kind(v: &EventCompare) -> &'static str {
     match v {
         EventCompare::Equal { .. } => "equal",
@@ -916,7 +913,6 @@ fn event_compare_serde_round_trips_per_variant() {
     }
 }
 
-/// Exhaustive label fn for `StateHashCompare`.
 fn state_hash_compare_kind(v: &StateHashCompare) -> &'static str {
     match v {
         StateHashCompare::NoHashInfo => "no_hash_info",

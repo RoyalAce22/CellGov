@@ -50,7 +50,6 @@ fn argv(line: &str) -> Vec<String> {
     line.split_whitespace().map(str::to_string).collect()
 }
 
-/// `path`'s command in the built tree, ready to render its own help.
 fn resolve(tree: &clap::Command, path: &str) -> Option<clap::Command> {
     let mut cmd = tree;
     for name in path.split_whitespace() {
@@ -259,9 +258,7 @@ fn a_noun_leads_with_its_verbs_rather_than_examples() {
 #[test]
 fn the_root_help_fits_one_screen() {
     let mut tree = built();
-    // `render_help` is what the binary prints for both `-h` and
-    // `--help`. No argument declares a long help, so clap has no
-    // second layout.
+    // Clap uses the same layout for `-h` and `--help` because no argument has long help.
     let help = tree.render_help().to_string();
     let lines = help.lines().count();
     assert!(lines <= 50, "cellgov --help is {lines} lines:\n{help}");

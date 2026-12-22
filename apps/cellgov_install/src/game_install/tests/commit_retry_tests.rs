@@ -87,13 +87,11 @@ fn a_rap_rename_that_is_refused_leaves_the_record_and_the_target_untouched() {
     assert!(!staged_rap.final_path.exists(), "nothing reached exdata");
 }
 
-/// The test holds the handle until the tree rename's first wait, so
-/// the host refuses the tree's first attempt however soon it runs. The wait
-/// still sleeps, so the test outwaits a scanner's own handle as the
-/// policy would in service.
 #[cfg(windows)]
 #[test]
 fn a_handle_held_under_the_staged_tree_is_outwaited_and_the_sequence_lands_whole() {
+    // The held handle forces the first rename to fail. The wait releases it.
+    // Keep the real delay so a scanner's open handle can also clear.
     use crate::store::rename::{rename_with_retry_waiting, RENAME_ATTEMPTS};
 
     let out = scratch();

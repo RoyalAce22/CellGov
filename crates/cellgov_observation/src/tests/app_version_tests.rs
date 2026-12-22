@@ -50,11 +50,11 @@ fn a_tree_naming_no_version_writes_neither_key() {
     assert_eq!(json["title_id"], "NPAA00001");
 }
 
-/// `GameIdentityWire` spells the two keys as serde field names;
-/// `AppVersion::key` spells them as literals. The label and the
-/// fingerprint use the literals, so the two spellings must agree.
 #[test]
 fn the_key_label_is_the_wire_key() {
+    // `GameIdentityWire` spells the two keys as serde field names;
+    // `AppVersion::key` spells them as literals. The label and the
+    // fingerprint use the literals, so the two spellings must agree.
     for version in [
         AppVersion::AppVer("01.00".into()),
         AppVersion::SfoVersion("01.00".into()),

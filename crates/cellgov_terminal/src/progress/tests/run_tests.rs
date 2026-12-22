@@ -81,7 +81,6 @@ fn an_err_result_aborts_the_bar_instead_of_finishing_it() {
     );
 }
 
-/// A restore stream whose bytes the test reads after the bar is gone.
 struct Captured(Arc<Mutex<Vec<u8>>>);
 
 impl Write for Captured {

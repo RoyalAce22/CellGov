@@ -2,7 +2,6 @@
 
 use super::*;
 
-/// The PIR's SPR number.
 const PIR: u16 = 1023;
 
 /// [PPC-Book3 p:17 s:3.3.6] Read access to the PIR is privileged.

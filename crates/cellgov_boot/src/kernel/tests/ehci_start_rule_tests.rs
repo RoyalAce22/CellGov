@@ -15,7 +15,6 @@ use super::{apply_store, test_memory, ASYNC, CMD, INTR, PERIODIC, STS, WORDS};
 /// [OFW-4.93 lv2_kernel a:0x8000000000245EBC-0x8000000000245EC8] The kernel's start store: lis r0,0x2; ori r0,r0,0xb29; stw r0,0(r10).
 const KERNEL_START: u32 = 0x0002_0B29;
 
-/// The window of the controller's schedule.
 const WINDOW: DmaWindow = DmaWindow {
     bus: 1,
     device: 1,
@@ -24,7 +23,6 @@ const WINDOW: DmaWindow = DmaWindow {
     length: 0x2000,
 };
 
-/// The first queue head of the asynchronous list.
 const LIST: u32 = 0xC000_0000;
 
 const QH: u32 = 0x40;
@@ -39,8 +37,6 @@ fn put(mem: &mut GuestMemory, bus_address: u32, value: u32) {
     mem.apply_commit(range, &value.to_be_bytes()).unwrap();
 }
 
-/// Writes a queue head at `at` with its horizontal `link`, its endpoint
-/// characteristics and its overlay token.
 fn queue_head(mem: &mut GuestMemory, at: u32, link: u32, characteristics: u32, token: u32) {
     put(mem, at, link);
     put(mem, at + 4, characteristics);

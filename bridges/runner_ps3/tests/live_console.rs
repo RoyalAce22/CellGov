@@ -33,7 +33,6 @@ const CFW: &str = "CELLGOV_PS3_CFW";
 /// `none` or `attached`, for `--debugger`.
 const DEBUGGER: &str = "CELLGOV_PS3_DEBUGGER";
 
-/// The microtest the capture and refusal tests deploy.
 const TEST: &str = "spu_fixed_value";
 
 /// One test on the console at a time: each takes its lease.
@@ -61,8 +60,6 @@ fn manifest() -> PathBuf {
     dir.join("manifest.toml")
 }
 
-/// The runner's verb `verb` with the identity flags and `extra`, run
-/// through the library against the console.
 fn run(verb: &str, extra: &[&str]) -> Result<Report, Box<Failure>> {
     let (model, cfw, debugger) = (required(MODEL), required(CFW), required(DEBUGGER));
     let mut words = vec![

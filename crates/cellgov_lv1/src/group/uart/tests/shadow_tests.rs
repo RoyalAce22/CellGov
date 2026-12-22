@@ -169,9 +169,8 @@ fn the_first_raised_port_bit_raises_the_outlet_s_plug() {
 
 #[test]
 fn a_raise_beside_another_set_bit_gives_no_event() {
-    // lv1 calls the event function only when the count becomes 1
-    // [OFW-4.93 lv1 a:0x2F2270]. The count covers each doubleword of the
-    // shadow, so a set bit in the last doubleword also stops the event.
+    // lv1 calls the event function only when the count becomes 1 [OFW-4.93 lv1 a:0x2F2270].
+    // The count covers each shadow doubleword, so a set bit in the last doubleword also stops the event.
     let mut expected = HypercallAnswer::lv1_status(0, []);
     expected.push_change(shadow_set(PORT_BIT | 1));
     expected.effects.push(write(UART_BITMAP, PORT_BIT | 1));

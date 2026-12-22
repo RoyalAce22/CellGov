@@ -132,7 +132,7 @@ fn fi_matches_the_formula_on_every_table_entry_at_sampled_y() {
     ignore = "every Y against every entry, 2^25 fi; the release test run holds it"
 )]
 fn fi_matches_the_formula_on_every_table_entry_at_every_y() {
-    // Debug builds sample Y values for each table entry.
+    // The sampled test runs in debug; this exhaustive table test runs in release.
     check_entries((0..1u32 << 19).step_by(4));
 }
 
@@ -181,7 +181,7 @@ fn fi_matches_the_formula_on_the_first_random_pairs() {
     ignore = "all 2^22 random pairs; the release test run holds it"
 )]
 fn fi_matches_the_formula_on_every_random_pair() {
-    // Debug builds run the first random pairs.
+    // The bounded random-pair test runs in debug; this full test runs in release.
     check_random_pairs(usize::MAX);
 }
 
@@ -264,7 +264,6 @@ fn both_sequences_match_the_console_at_the_sampled_fractions() {
 #[test]
 #[ignore = "both sequences over all 2^23 fractions at both parities; the scheduled sweeps workflow runs it"]
 fn both_sequences_match_the_console_digest_over_every_fraction() {
-    // The scheduled `sweeps` workflow runs the full fraction sweep.
     let w = words(DATAPATH);
     let mut state = SpuState::new();
     for (s, (sqrt, exponent)) in SWEEPS.into_iter().enumerate() {

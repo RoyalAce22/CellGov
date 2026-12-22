@@ -26,7 +26,6 @@ fn every_override() -> BootOverrides {
     }
 }
 
-/// `override_flags(overrides)` as argv tokens.
 fn argv_of(overrides: &BootOverrides) -> Vec<String> {
     let mut out = Vec::new();
     for (flag, value) in override_flags(overrides) {
@@ -36,7 +35,6 @@ fn argv_of(overrides: &BootOverrides) -> Vec<String> {
     out
 }
 
-/// What `boot <subcommand> --title t <flags>` parses into.
 fn parsed(subcommand: &str, flags: &[String]) -> BootOverrides {
     let mut argv = vec!["boot", subcommand, "--title", "t"];
     argv.extend(flags.iter().map(String::as_str));

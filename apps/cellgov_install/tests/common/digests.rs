@@ -1,8 +1,5 @@
 //! Committed RPCS3 reference digests, read by the parity tests.
 //!
-//! What RPCS3 produces for a given input is captured once into
-//! `tests/fixtures/rpcs3_digests/digests.txt`, so a parity test needs
-//! no RPCS3 install tree at run time.
 
 // Each integration test binary compiles this module separately and
 // uses a different subset of it.

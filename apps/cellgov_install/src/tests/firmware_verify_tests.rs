@@ -2,7 +2,6 @@ use super::*;
 
 use crate::scratch_dir::{scratch, ScratchDir};
 
-/// The `[firmware]` block every fixture manifest opens with.
 fn manifest_header() -> String {
     let mut text = String::from(
         "format_version = 2\n\
@@ -68,7 +67,6 @@ fn a_manifest_of_an_unread_schema_is_refused_by_version() {
     assert!(err.to_string().contains(MANIFEST_FILE), "{err}");
 }
 
-/// The entry path aims the read the pass hashes.
 #[test]
 fn a_manifest_entry_path_that_leaves_the_mount_is_refused() {
     for bad in [
@@ -140,8 +138,6 @@ revision = 1
         entry
     }
 
-    /// The entry pass counts a stored kernel with the modules, and names
-    /// why it checked none when the entry stores none.
     #[test]
     fn an_entry_counts_its_kernel_with_its_modules_or_names_why_it_has_none() {
         let entry = entry_with_one_module();
@@ -265,9 +261,9 @@ revision = 1
         );
     }
 
-    /// The schema permits a manifest with no entries.
     #[test]
     fn a_manifest_covering_no_module_is_refused_rather_than_passing() {
+        // The manifest schema permits an empty entry list.
         let dir = mount_with(&[]);
         let err =
             verify_firmware_tree(&dir, &KeyVault::empty()).expect_err("nothing to verify against");
@@ -277,8 +273,6 @@ revision = 1
         );
     }
 
-    /// A refusal the vault raises says nothing about the module it was
-    /// reading. A refusal about the container's own shape does.
     #[test]
     fn a_vault_refusal_and_a_container_refusal_are_told_apart() {
         use crate::sce::SceError;
@@ -322,8 +316,6 @@ revision = 1
         assert!(err.to_string().contains("liblv2.sprx"), "{err}");
     }
 
-    /// The walk yields every entry in the order given: the image of a
-    /// module that matches, and the divergence of one that does not.
     #[test]
     fn the_module_walk_yields_each_entry_in_order_with_its_image_or_divergence() {
         let dir = mount_with(&[
@@ -353,8 +345,6 @@ revision = 1
         assert_eq!(walked[2].path, dir.join("sys").join("a.prx"));
     }
 
-    /// The walk holds each entry to the mount itself, whoever built the
-    /// entry list.
     #[test]
     fn the_module_walk_refuses_an_entry_that_leaves_the_mount() {
         let dir = mount_with(&[("sys/a.prx", &prx(b"a"))]);

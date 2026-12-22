@@ -1,4 +1,4 @@
-//! Replays fixed-point console captures, including family sweeps and edge operands from cleared CR and XER.
+//! Replays fixed-point console captures, including family sweeps and edge operands tested with CR and XER cleared.
 
 use crate::console_cases::assert_probe_matches;
 

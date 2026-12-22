@@ -224,9 +224,8 @@ fn the_hypervisor_keeps_a_disconnected_irq_outlet_an_outlet_with_its_plug() {
 
 #[test]
 fn a_set_plug_bit_is_cleared_in_the_shadow_before_the_port_is_disconnected() {
-    // lv1 clears the plug's set bit in the status shadow
-    // [OFW-4.93 lv1 a:0x2E02C4-0x2E02D4], as the connect step's clear path
-    // does [OFW-4.93 lv1 a:0x2DFB78-0x2DFB84].
+    // lv1 clears the plug's set bit in the status shadow [OFW-4.93 lv1 a:0x2E02C4-0x2E02D4].
+    // The connect step uses the same clear path [OFW-4.93 lv1 a:0x2DFB78-0x2DFB84].
     let port = EventReceivePort {
         id: FIRST_PORT_ID,
         connection: Some(KEY),

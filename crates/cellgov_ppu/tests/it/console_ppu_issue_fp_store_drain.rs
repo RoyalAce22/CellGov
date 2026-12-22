@@ -140,7 +140,6 @@ fn cellgov_cycles(k: usize) -> f64 {
 const FP_STORE_EXTRA: [(usize, usize); 3] = [(6, 7), (9, 10), (18, 19)];
 
 /// Allowed error in the extra cycles per iteration for `stfd` over `std`.
-/// The console's `std; lwsync` runs range from 69.5 to 95.6 cycles.
 const EXTRA_GAP: f64 = 4.5;
 
 #[test]

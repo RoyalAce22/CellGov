@@ -37,8 +37,6 @@ fn empty_map() -> FunctionMap {
     }
 }
 
-/// Golden block: pins the header, every column's width and
-/// alignment, the row/name association, and all three origin tags.
 #[test]
 fn render_human_golden() {
     let expected = "\
@@ -60,12 +58,9 @@ total: 0 function(s)
     assert_eq!(render_human(&empty_map()), expected);
 }
 
-/// The `nid` field follows the name, not the origin: it appears
-/// exactly when the span's name is `FunctionName::Nid`. (That every
-/// `Nid` span is also `ExportOpd` is a builder invariant pinned in
-/// `funcmap_tests.rs`, not a renderer concern.)
 #[test]
 fn render_json_emits_nid_iff_name_is_nid() {
+    // `FunctionName::Nid` determines the JSON field independently of origin.
     let v = render_json(&sample_map());
     let funcs = v["functions"].as_array().unwrap();
     assert_eq!(funcs.len(), 3);

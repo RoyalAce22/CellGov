@@ -35,7 +35,5 @@ fn the_session_ends_before_the_reclaim_question() {
     )
     .expect_err("declined");
     assert!(matches!(error, RunnerPs3Error::Refused { .. }), "{error:?}");
-    // A declined question returns at once, so the console records only
-    // an end sent before the question.
     assert_eq!(console.session_ends, [console.calls.len()]);
 }

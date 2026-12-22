@@ -243,8 +243,6 @@ fn a_page_webman_does_not_serve_is_named() {
     }
 }
 
-/// The committed captures the TSV must reproduce byte for byte from the
-/// same words.
 #[test]
 fn the_tsv_is_the_committed_peek_captures_byte_for_byte() {
     let read = |id: &str, file: &str| {

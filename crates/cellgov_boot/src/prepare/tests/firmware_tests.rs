@@ -28,8 +28,6 @@ fn elf64_be_with_load(vaddr: u64, memsz: u64) -> Vec<u8> {
     out
 }
 
-/// [`place_guest_heap`] with the refusal unwrapped: every case here
-/// places inside the 32-bit space.
 fn placement_of(
     elf: &[u8],
     prx_modules: &[PrxLoadInfo],

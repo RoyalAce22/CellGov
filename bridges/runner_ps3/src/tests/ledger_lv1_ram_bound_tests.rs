@@ -22,7 +22,6 @@ fn source_dir(id: &str) -> String {
         .replace('\\', "/")
 }
 
-/// A workspace root that holds the directory `capture`.
 fn root_with(capture: &str) -> cellgov_testkit::scratch::ScratchDir {
     let root = cellgov_testkit::scratch::scratch();
     std::fs::create_dir_all(root.join(capture)).expect("capture dir");
@@ -93,7 +92,6 @@ fn every_lv1_page_is_refused_while_no_bound_is_recorded() {
 fn the_committed_tree_records_the_mu_size_capture_as_the_end_of_lv1_ram() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let loaded = Lv1RamBound::load(&root).expect("the committed tree loads");
-    // The bound file's half needs no capture, so it runs first.
     let bound = loaded.as_ref().expect("the committed tree records a bound");
     assert_eq!(bound.source_dir, source_dir(MU_CAPTURE));
     let none = CapturedLv1Pages::default();

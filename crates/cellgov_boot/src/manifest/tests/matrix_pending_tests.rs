@@ -77,7 +77,6 @@ type ReasonRefusal = (&'static str, fn() -> String, &'static [&'static str]);
 
 const REASON_REFUSALS: &[ReasonRefusal] = &[
     (
-        // An empty reason names nothing.
         "a reason of whitespace only",
         || pending_row("   "),
         &["pending", "empty"],

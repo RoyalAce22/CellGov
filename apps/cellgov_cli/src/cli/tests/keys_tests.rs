@@ -22,11 +22,7 @@ fn a_relocated_vfs_root_reads_the_vault_beside_it_not_under_the_working_director
     );
 }
 
-/// Each portable root shape and the install root it maps to.
-///
-/// Every row names its expected parent. `Path` compares by component,
-/// so a trailing separator is already invisible, and a comparison of
-/// two calls passes even when `install_root_of` returns its argument.
+/// Each row supplies its expected parent independently. `Path` equality already ignores a trailing separator.
 const INSTALL_ROOTS: &[(&str, &str, &str)] = &[
     ("a bare relative root stays relative", "dev_hdd0", "."),
     ("a filesystem root stands in for its own parent", "/", "/"),
@@ -57,10 +53,10 @@ fn each_portable_root_maps_to_its_install_root() {
     }
 }
 
-/// `C:` names the working directory on that drive, not the drive root.
 #[cfg(windows)]
 #[test]
 fn a_drive_relative_root_is_not_mistaken_for_a_filesystem_root() {
+    // On Windows, `C:` refers to the drive's working directory.
     let root = Path::new("C:");
     assert_eq!(install_root_of(root), root.join(".."));
     assert_ne!(install_root_of(root), root.to_path_buf());

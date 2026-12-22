@@ -128,7 +128,7 @@ const fn touch_then_retouch(n: usize) -> usize {
     n + 6
 }
 
-/// Maximum delay above loop T when the load waits only for T, in cycles per load.
+/// Maximum delay over the T-only baseline when the load waits only for T, in cycles per load.
 /// The limit is half the cost of an L2 reload.
 const ALONE_MARGIN: f64 = 24.0;
 

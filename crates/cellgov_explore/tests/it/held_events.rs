@@ -1,4 +1,5 @@
-//! A forced step can pass an event's tick while another unit's lower clock still holds the event back.
+//! An event fires when no runnable unit has a clock below its tick.
+//! A forced-ahead unit runs before the event while the transfer stays in flight.
 
 use cellgov_core::Runtime;
 use cellgov_event::UnitId;

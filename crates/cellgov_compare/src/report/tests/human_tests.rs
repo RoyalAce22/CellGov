@@ -60,8 +60,6 @@ fn human_divergence_with_memory() {
     assert!(text.contains("0xbb"));
 }
 
-/// A length disagreement is a divergence the byte pair alone cannot
-/// express, so the line has to carry both lengths.
 #[test]
 fn human_memory_divergence_names_both_lengths_when_they_differ() {
     let result = CompareResult {

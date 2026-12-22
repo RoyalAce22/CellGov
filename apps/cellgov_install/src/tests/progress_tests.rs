@@ -1,5 +1,4 @@
-//! The enum and the label table index each other; nothing but a test
-//! keeps them aligned.
+//! Expected progress labels and phase ordering.
 
 use super::*;
 
@@ -14,10 +13,7 @@ const ALL: [Phase; 8] = [
     Phase::InstallingFirmware,
 ];
 
-/// The label each variant must carry.
-///
-/// Exhaustive by construction: a variant added to [`Phase`] fails to
-/// compile until it is answered here.
+/// The exhaustive match requires a label for every `Phase` variant.
 fn expected_label(phase: Phase) -> &'static str {
     match phase {
         Phase::Reading => "reading",
@@ -76,10 +72,7 @@ const ALL_FIRMWARE: [FirmwarePhase; 8] = [
     FirmwarePhase::UnpackingKernel,
 ];
 
-/// The label each variant must carry.
-///
-/// Exhaustive by construction: a variant added to [`FirmwarePhase`]
-/// fails to compile until it is answered here.
+/// The exhaustive match requires a label for every `FirmwarePhase` variant.
 fn expected_firmware_label(phase: FirmwarePhase) -> &'static str {
     match phase {
         FirmwarePhase::Reading => "reading PUP",
@@ -117,8 +110,6 @@ fn no_firmware_label_is_left_unclaimed_by_a_phase() {
     }
 }
 
-/// The caller that starts the bar answers
-/// [`crate::sce::section_trace_enabled`] once per run.
 #[test]
 fn neither_install_task_declares_itself_a_streaming_writer() {
     for task in [&INSTALL_TASK, &FIRMWARE_TASK] {

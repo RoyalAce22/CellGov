@@ -4,6 +4,7 @@
 use super::*;
 use cellgov_mem::{ByteRange, GuestAddr};
 
+/// A step that writes four shared bytes at `start`.
 fn store(start: u64) -> StepFootprint {
     StepFootprint {
         shared_writes: vec![ByteRange::new(GuestAddr::new(start), 4).unwrap()],

@@ -356,8 +356,6 @@ fn a_group_names_the_earliest_stored_artifact_as_its_replay() {
         group.ends_with(&format!("replay: {}", stored.replay_command())),
         "{group}"
     );
-    // With nothing stored, the earliest record still names the path
-    // the write targeted.
     summary.artifacts = vec![unstored.clone()];
     let text = render_campaign_summary(
         FuzzTarget::PpuInstruction,
@@ -431,9 +429,6 @@ fn finding_groups_sort_by_size_list_their_instructions_and_cap_the_list() {
     );
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines.len(), 4, "{text}");
-    // Six stores outrank two compares; five distinct store forms list
-    // four in order and count the fifth; the replay is the earliest
-    // artifact of the group.
     assert_eq!(
         lines[1],
         format!(

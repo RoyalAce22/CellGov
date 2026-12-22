@@ -150,12 +150,12 @@ fn only_the_first_teardown_restores_the_terminal() {
     assert!(!BAR_ACTIVE.load(Ordering::Relaxed));
 }
 
-/// In release the displaced registration is silent; the assert is the
-/// debug-build gate, so the test that names it is too.
 #[cfg(debug_assertions)]
 #[test]
 #[should_panic(expected = "one live bar per process")]
 fn starting_a_second_bar_names_the_invariant_it_breaks() {
+    // In release the displaced registration is silent; the assert is the
+    // debug-build gate, so the test that names it is too.
     let _s = serial();
     let first = ProgressBar::start(caps(RenderMode::Plain), &QUIET, "first.pkg");
     let second = ProgressBar::start(caps(RenderMode::Plain), &QUIET, "second.pkg");
@@ -266,10 +266,10 @@ fn a_plain_task_speaks_on_a_decile_or_after_the_silence_budget() {
     }));
 }
 
-/// `BAR_ACTIVE` is false for every bar these tests start, so the
-/// release writes no escape sequence past the harness.
 #[test]
 fn releasing_the_terminal_with_no_live_bar_is_a_no_op_however_often_it_runs() {
+    // `BAR_ACTIVE` is false for every bar these tests start, so the
+    // release writes no escape sequence past the harness.
     let _s = serial();
     release_terminal();
     release_terminal();

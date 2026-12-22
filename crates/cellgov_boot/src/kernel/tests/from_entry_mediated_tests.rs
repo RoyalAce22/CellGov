@@ -68,7 +68,6 @@ const fn index(offset: u64) -> usize {
     ((offset - 0x100) / 4) as usize
 }
 
-/// The address of the word at index `word`.
 fn address(word: usize) -> u64 {
     BASE + 0x100 + 4 * word as u64
 }
@@ -226,7 +225,6 @@ fn requesting_kernel(after: After) -> (Vec<u8>, u64) {
     (elf_image(BASE, 0, &words, 0x104), fault)
 }
 
-/// The pc of the fault that stopped `run`.
 fn fault_pc(run: &KernelRun) -> u64 {
     let KernelRunStop::Fault { thread, pc, .. } = run.stop else {
         panic!("the run stopped at {:?} {:x?}", run.stop, run.thread0);
@@ -245,18 +243,13 @@ fn take_refusal(run: &KernelRun) -> (u64, &'static str) {
     (pc, what)
 }
 
-/// The send's return finds plug 0 in the shadow and the mask with the
-/// saved MSR\[EE\] = 0, so lv1 sets LPCR\[MER\]
-/// [OFW-4.93 lv1 a:0x191C-0x1928]. The thread continues to run until its
-/// move sets EE, and then takes the interrupt at 0x500.
-///
-/// SRR0 is the word after the move, and SRR1 holds bits 33 and 42, as
-/// lv1 gives the saved HSRR0 and HSRR1 [OFW-4.93 lv1 a:0x188C-0x18C0]
-/// [CBE-Handbook p:277 s:9.8]. lv1's handler reloads the LPCR, which
-/// clears LPCR\[MER\] [OFW-4.93 lv1 a:0x1A5C], so the handler's own EE
-/// takes nothing.
 #[test]
 fn an_ee_off_return_requests_an_interrupt_that_the_thread_takes_once_it_sets_ee() {
+    // lv1 sets LPCR MER when plug 0 is pending and enabled but saved MSR EE is clear.
+    // [OFW-4.93 lv1 a:0x191C-0x1928]
+    // SRR0 names the word after the move. SRR1 holds bits 33 and 42.
+    // [OFW-4.93 lv1 a:0x188C-0x18C0] [CBE-Handbook p:277 s:9.8]
+    // lv1 reloads LPCR to clear MER before the guest handler runs [OFW-4.93 lv1 a:0x1A5C].
     let (kernel, _) = requesting_kernel(After::SetEe(0));
     let run = run_kernel_from_entry(&kernel, FW_MEDIATED, 2_000).unwrap();
     assert_eq!(fault_pc(&run), HANDLER_PASS);
@@ -269,27 +262,20 @@ fn an_ee_off_return_requests_an_interrupt_that_the_thread_takes_once_it_sets_ee(
     assert_eq!(entries, 1, "recent pcs {:x?}", thread0.recent_pcs);
 }
 
-/// Hypercall 31's return finds no shared bit and reloads the LPCR, which
-/// clears LPCR\[MER\] [OFW-4.93 lv1 a:0x1008]. So the move that sets EE
-/// takes nothing, and the next word faults.
 #[test]
 fn a_later_return_that_finds_no_bit_ends_the_request() {
+    // With no shared bit, hypercall 31 returns by reloading LPCR to clear MER [OFW-4.93 lv1 a:0x1008].
     let (kernel, after_move) = requesting_kernel(After::ClearMaskAndTell);
     let run = run_kernel_from_entry(&kernel, FW_MEDIATED, 2_000).unwrap();
     assert_eq!(fault_pc(&run), after_move);
 }
 
-/// The mask lost its bit with no hypercall, so LPCR\[MER\] stays. lv1's
-/// handler finds no bit, enters no vector [OFW-4.93 lv1 a:0x1A84-0x1AD4],
-/// and its `hrfid` returns to the word after the move
-/// [OFW-4.93 lv1 a:0x1AF8-0x1B10] [OFW-4.93 lv1 a:0x1B84]. That word
-/// faults.
-///
-/// The move ends its step at the word after it. The take is the next
-/// step, and it also ends at that word. A run that takes nothing ends one
-/// step there, and then faults.
 #[test]
 fn a_take_after_the_mask_lost_its_bit_resumes_at_the_interrupted_word() {
+    // Clearing the mask without a hypercall leaves LPCR MER set. The handler finds no pending bit to deliver.
+    // [OFW-4.93 lv1 a:0x1A84-0x1AD4]
+    // The return resumes at the interrupted word [OFW-4.93 lv1 a:0x1AF8-0x1B10] [OFW-4.93 lv1 a:0x1B84].
+    // The move and the interrupt take both end at that word, so the run records it twice before the fault.
     let (kernel, after_move) = requesting_kernel(After::ClearMask);
     let run = run_kernel_from_entry(&kernel, FW_MEDIATED, 2_000).unwrap();
     assert_eq!(fault_pc(&run), after_move);
@@ -322,10 +308,9 @@ fn a_take_with_msr_bit_56_stops_the_run() {
     );
 }
 
-/// lv1 keeps LPCR\[MER\] for a saved pc of 0x28B8
-/// [OFW-4.93 lv1 a:0x188C-0x18A8].
 #[test]
 fn a_take_at_lv1_s_slot_stops_the_run() {
+    // [OFW-4.93 lv1 a:0x188C-0x18A8] lv1 keeps LPCR MER for a saved PC of 0x28B8.
     let (kernel, slot) = requesting_kernel(After::AtSlot);
     let run = run_kernel_from_entry(&kernel, FW_MEDIATED, 2_000).unwrap();
     assert_eq!(

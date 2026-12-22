@@ -1,19 +1,8 @@
-//! Convention guard: a fixture path a test names must be reachable.
+//! Checks that anchored fixture paths exist and rejects capture intermediates.
 //!
-//! Two failure modes this catches.
-//!
-//! A test that names a gitignored file can only ever skip, and a skip
-//! reads as a pass. Capture intermediates are the usual source: a run
-//! writes one, the author points a test at it, and the test goes quiet
-//! on every other machine forever.
-//!
-//! A test that names a committed fixture which does not exist fails on
-//! a fresh clone for a reason the message rarely explains.
-//!
-//! External-data fixtures are the exception. Those are locally built,
-//! gitignored, and their suites sit behind a cargo feature that
-//! hard-asserts when the file is absent. They are the files under a
-//! microtest's `build/` directory ([`MICRO_BUILD_DIR`]).
+//! The guard exempts the local artifacts under a microtest's
+//! `build/` directory ([`MICRO_BUILD_DIR`]). A Cargo feature gates suites
+//! that read these artifacts. Those suites require the files when enabled.
 
 mod common;
 
@@ -140,9 +129,6 @@ fn is_capture_intermediate(repo_path: &str) -> bool {
     INTERMEDIATE_EXTENSIONS.contains(&ext.as_str())
 }
 
-/// Positive control: without it, an [`INTERMEDIATE_EXTENSIONS`] entry
-/// respelled with a leading dot would make the gate below match nothing
-/// and report green forever.
 #[test]
 fn the_intermediate_extension_matcher_flags_a_capture_and_spares_committed_data() {
     for path in [
@@ -165,9 +151,6 @@ fn the_intermediate_extension_matcher_flags_a_capture_and_spares_committed_data(
     }
 }
 
-/// Positive control for the external-data allowlist, whose only other use is
-/// an early `continue` that a mis-spelled build directory name would turn
-/// into a silent no-op.
 #[test]
 fn the_data_allowlist_exempts_built_output_and_nothing_else() {
     assert!(is_external_data(
@@ -179,9 +162,6 @@ fn the_data_allowlist_exempts_built_output_and_nothing_else() {
     assert!(!is_external_data("tests/title_manifests/flow.toml"));
 }
 
-/// Positive control for the microtest rule: a committed capture, a
-/// manifest and a source under `tests/micro/` are existence-checked; a
-/// path through a `build/` directory is not.
 #[test]
 fn only_the_build_output_of_a_microtest_is_exempt() {
     assert!(is_external_data("tests/micro/x/build/x.elf"));
@@ -209,8 +189,6 @@ const MIN_FIXTURE_LITERALS: usize = 40;
 const MIN_ANCHORED_LITERALS: usize = 10;
 const MIN_CHECKED_FIXTURES: usize = 6;
 
-/// The one file the literal scan skips must still be reached by the
-/// walk, or the skip is hiding a scan that never got there.
 #[test]
 fn the_scan_reaches_the_file_it_excludes_from_itself() {
     let root = workspace_root();
@@ -229,8 +207,6 @@ fn the_scan_reaches_the_file_it_excludes_from_itself() {
     );
 }
 
-/// The scan reaches nested `tests/` directories, so an empty result is
-/// a broken walk instead of a clean workspace.
 #[test]
 fn the_scan_finds_fixture_literals() {
     let found = fixture_literals(workspace_root());
@@ -248,9 +224,6 @@ fn the_scan_finds_fixture_literals() {
     );
 }
 
-/// Positive control for the two spellings the scan must tell apart:
-/// without it, dropping the `../` strip would silently retire the
-/// existence rule.
 #[test]
 fn the_line_scanner_separates_anchored_literals_from_bare_ones() {
     assert_eq!(

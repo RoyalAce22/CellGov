@@ -248,8 +248,6 @@ fn an_unrecorded_version_installs_and_an_unrecorded_tree_is_refused() {
         check_entry(&record, &entry, "4.91", digest(1), false),
         Err(FirmwareInstallError::TargetExists { .. })
     ));
-    // Residue is not an installed version, so --force does not report a
-    // replacement.
     assert!(!check_entry(&record, &entry, "4.91", digest(1), true).unwrap());
 }
 

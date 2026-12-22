@@ -124,9 +124,6 @@ fn an_invalid_command_and_its_raising_move_the_sync_partial() {
     assert_eq!(q.sync_partial(), q.sync_partial_from_scratch());
 }
 
-/// Two queues that differ only in when the queue reaches the command, or
-/// only in a parameter the error does not name, raise at different times
-/// or with different exceptions.
 #[test]
 fn the_sync_partial_names_the_time_and_every_parameter() {
     let partial = |time: u64, command: InvalidMfcCommand| {
@@ -189,7 +186,6 @@ fn a_suspended_issuer_raises_no_second_command() {
     assert!(q.process_due(GuestTicks::new(u64::MAX)).raised.is_empty());
 }
 
-/// The word a refused queued transfer reports.
 fn refused_word(completion: DmaCompletion) -> u32 {
     let mut q = DmaQueue::new();
     q.enqueue(completion, None);

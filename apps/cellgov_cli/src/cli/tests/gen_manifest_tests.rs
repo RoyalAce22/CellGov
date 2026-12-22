@@ -267,8 +267,6 @@ fn the_firmware_lookup_lands_on_the_record_cellgov_install_writes() {
 
 #[test]
 fn the_firmware_stub_spells_no_firmware_version() {
-    // Render through the path `--firmware` resolves, so the version
-    // reaches the renderer.
     let record_path = firmware_record_under(&default_installs(), FIRMWARE_VERSION)
         .expect("the synthetic firmware version is valid");
     let stub = Generated::from_record(&firmware_record(), &record_path, || unreachable!())

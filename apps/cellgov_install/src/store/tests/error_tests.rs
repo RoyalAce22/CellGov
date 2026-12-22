@@ -19,7 +19,6 @@ fn key_failure() -> StoreError {
     StoreError::from(VersionKey::new("../4.91").expect_err("a dot-dot key is refused"))
 }
 
-/// Display and the first `source()` link of `error`, as text.
 fn chain(error: &dyn std::error::Error) -> (String, Option<String>) {
     (error.to_string(), error.source().map(ToString::to_string))
 }

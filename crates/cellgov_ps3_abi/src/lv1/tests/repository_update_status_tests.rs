@@ -49,9 +49,7 @@ const NODE_HEADER: &str = "fw\tlpar\tn1\tn2\tn3\tn4\taddress\treads\tagree\tv1\t
 
 const LIST_HEADER: &str = "fw\tlpar\tn1\tn2\tn3\tn4\tnode_address\tsplit_order_key\treads\tagree";
 
-/// The 4.93 kernel's reader builds the words `ss`, `param`, `update` and
-/// `status` with immediates
-/// [OFW-4.93 lv2_kernel a:0x8000000000050ab4-0x8000000000050b08].
+/// [OFW-4.93 lv2_kernel a:0x8000000000050ab4-0x8000000000050b08] The kernel builds the four key words with immediates.
 #[test]
 fn the_served_update_status_key_is_the_words_the_4_93_kernel_reads() {
     let served: Vec<RepositoryKey> = NODES
@@ -99,12 +97,9 @@ fn the_4_93_update_status_node_answers_the_values_of_the_lv1_capture_and_cites_i
     assert_eq!(node.source.section().as_deref(), Some(row[6].as_str()));
 }
 
-/// lv1 keeps v1 at +104 of a node. Its walk returns the node plus 64
-/// [OFW-4.93 lv1 a:0x2E3A00], the read adds 32 to that
-/// [OFW-4.93 lv1 a:0x2E3D48], and loads v1 at +8 of the sum
-/// [OFW-4.93 lv1 a:0x2E3E2C-0x2E3E40].
 #[test]
 fn the_update_status_values_are_at_offset_104_of_the_node_that_the_list_walk_found() {
+    // Facts: `lv1.repository.update_status.walk_result`, `lv1.repository.update_status.read_base`, `lv1.repository.update_status.v1_load`.
     let rows = capture_rows("list.tsv", LIST_HEADER);
     assert_eq!(rows.len(), 384, "the nodes of the whole list");
     for row in &rows {

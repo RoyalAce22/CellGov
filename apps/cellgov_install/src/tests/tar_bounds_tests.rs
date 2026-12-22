@@ -1,8 +1,5 @@
-//! Scan bounds of the USTAR parser:
-//!
-//! - where the scan stops when an archive omits the padding or the
-//!   terminating block that POSIX gives it;
-//! - the offset that a refusal past the first record names.
+//! USTAR scan bounds when padding or a terminating block is absent,
+//! and offsets of refusals past the first record.
 
 use super::*;
 

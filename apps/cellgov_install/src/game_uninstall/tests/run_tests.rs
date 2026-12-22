@@ -26,7 +26,6 @@ fn base_of(outcome: &GameUninstallOutcome) -> &RemovedEntry {
         .unwrap_or_else(|| panic!("a base-scoped uninstall removes the base: {outcome:?}"))
 }
 
-/// Hand-write a game tree + RAP + install record under `out`.
 fn stage_synthetic_install(
     out: &Path,
     title_id: &str,
@@ -187,11 +186,9 @@ fn uninstall_verify_detects_modified_tree_and_force_overrides() {
     );
 }
 
-/// An intact RAP counts in `files_verified`, as a diverged one counts
-/// in `files_diverged`: the two tallies are drawn from the same set, so
-/// counting only the RAP's divergence would let `diverged` exceed it.
 #[test]
 fn verify_on_an_intact_tree_counts_every_recorded_file_and_the_rap() {
+    // Both verification counts cover the same set, including the RAP.
     let out = scratch();
     let vfs = out.join("vfs");
     stage_synthetic_install(
@@ -210,8 +207,6 @@ fn verify_on_an_intact_tree_counts_every_recorded_file_and_the_rap() {
     assert!(!vfs.join("dev_hdd0/game/NPUA80001").exists());
 }
 
-/// Same two files, no RAP in the record: the count drops by exactly the
-/// RAP, so the extra unit above is the RAP and not a miscount.
 #[test]
 fn a_record_with_no_rap_verifies_only_its_files() {
     let out = scratch();
@@ -357,7 +352,6 @@ fn uninstall_clears_stale_tombstone_on_entry() {
     let out = scratch();
     let vfs = out.join("vfs");
     stage_synthetic_install(&vfs, "NPUA80001", false, &[("X", b"x")], None);
-    // A leftover tombstone from a prior interrupted uninstall.
     let tombstone = vfs.join("dev_hdd0/game/.uninstalling-NPUA80001");
     std::fs::create_dir_all(&tombstone).unwrap();
     std::fs::write(tombstone.join("junk"), b"junk").unwrap();
@@ -374,11 +368,9 @@ const FORCED_VERIFY: UninstallOptions = UninstallOptions {
     force: true,
 };
 
-/// A container can carry a zero-byte entry, so the record legitimately
-/// holds the empty-bytes hash for one. Reading absence as those bytes
-/// would let a deleted placeholder pass the gate as intact.
 #[test]
 fn a_deleted_zero_byte_file_is_a_divergence_not_a_match() {
+    // A missing file must fail verification even when the expected file has zero bytes.
     let out = scratch();
     let vfs = out.join("vfs");
     stage_synthetic_install(
@@ -427,7 +419,6 @@ fn force_counts_the_divergences_it_waves_through() {
     let outcome = uninstall("NPUA80001", &vfs, &UninstallScope::Base, FORCED_VERIFY)
         .expect("force uninstall");
     assert_eq!(outcome.files_verified, Some(1));
-    // One tampered file, one deleted file, one tampered RAP.
     assert_eq!(outcome.files_diverged, Some(3));
 }
 
@@ -454,9 +445,6 @@ fn without_verify_neither_witness_is_reported() {
     assert_eq!(outcome.files_diverged, None);
 }
 
-/// The title-id spells a game directory, a record filename and a
-/// tombstone, so it takes the same path-component rule the install side
-/// applies before it commits under an id.
 #[test]
 fn an_unsafe_title_id_is_refused_before_any_path_is_built() {
     let out = scratch();
@@ -502,10 +490,6 @@ fn a_rap_that_was_already_gone_is_not_reported_as_removed() {
     assert!(!record_path(&vfs, "NPUA80001").exists());
 }
 
-// --- record-directed teardown: the record has to describe this title -
-
-/// The `store_path` aims both the tombstone rename and the
-/// `remove_dir_all`.
 #[test]
 fn a_record_naming_another_titles_tree_is_refused_before_anything_is_removed() {
     let out = scratch();
@@ -534,11 +518,9 @@ fn a_record_naming_another_titles_tree_is_refused_before_anything_is_removed() {
     assert!(vfs.join("dev_hdd0/game/NPUA80001/X").exists());
 }
 
-/// The id appears on the path to every entry of a title. A base record
-/// that names an update entry under the same id still names a tree the
-/// base does not own.
 #[test]
 fn a_base_record_naming_an_update_tree_is_refused() {
+    // A matching title id does not make an update tree a valid base path.
     let out = scratch();
     let vfs = out.join("vfs");
     stage_synthetic_install(&vfs, "NPUA80001", false, &[("X", b"x")], None);
@@ -622,8 +604,6 @@ fn a_firmware_record_filed_under_a_title_is_refused_by_kind() {
     );
 }
 
-/// The recorded RAP filename is joined onto the live exdata directory
-/// and handed to `remove_file`.
 #[test]
 fn a_recorded_rap_filename_that_is_not_one_path_component_is_refused() {
     let out = scratch();

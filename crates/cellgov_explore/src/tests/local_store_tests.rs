@@ -1,4 +1,6 @@
-//! DMA completion orders against steps of the SPU that owns the affected local store.
+//! DMA transfers read or write local store when they land. A step of the SPU
+//! that owns those bytes while a transfer is in flight can fall on either side
+//! of the landing in the dependency relation.
 
 use crate::dependency::StepFootprint;
 use cellgov_core::Runtime;
@@ -73,13 +75,13 @@ fn a_step_of_the_owner_during_its_landing_conflicts_with_every_step() {
 
 #[test]
 fn a_step_of_the_owner_pairs_with_another_unit_step_during_its_landing() {
-    // Another unit can advance time enough to complete the transfer.
+    // Another unit's step can advance time until the transfer lands while the owner steps.
     assert!(during_flight(5).conflicts(&stepped(3)));
     assert!(stepped(3).conflicts(&during_flight(5)));
     assert!(!during_flight(5).conflicts(&stepped(6)));
 }
 
-/// Commits `effects` in place of the effects emitted by `unit`.
+/// Steps the runtime, commits `effects` instead of the emitted effects, and returns the unit ID and footprint.
 fn step_with(rt: &mut Runtime, effects: &[Effect]) -> (UnitId, StepFootprint) {
     let step = rt.step().expect("a runnable unit");
     rt.commit_unchecked(&step.result, effects)

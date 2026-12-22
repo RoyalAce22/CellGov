@@ -82,11 +82,10 @@ fn refusal(memory: &GuestMemory, direction: DmaDirection, ea: u64) -> Option<(u3
 
 #[test]
 fn spu_commands_beyond_the_program_segments_are_refused_as_on_the_console_but_on_the_stack() {
-    // CellGov's MFC raises the console's cause and MFC_DAR for each case
-    // but the PPU thread's stack, whose region CellGov backs. The group's
-    // exception event differs on the unmapped pages: the kernel's answer to
-    // a data-storage refusal there is not modelled, so the runtime keeps
-    // the refusal for the host.
+    // CellGov's MFC reports the console's cause and MFC_DAR for each case,
+    // including the PPU thread's stack, whose region CellGov backs.
+    // On unmapped pages, the runtime keeps the refusal for the host because
+    // it does not model the kernel's data-storage exception event.
     let cases = console();
     let anchor = 0x3000_0000;
     let region_of =

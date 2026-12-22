@@ -7,11 +7,9 @@ use cellgov_install::store::{TitleTree, BASE_GAME_VER};
 use cellgov_boot::manifest::TitleRegistry;
 use cellgov_install::store::inventory::{BaseEntry, UpdateEntry};
 
-/// Placeholder identity: these cases build every entry by hand and name
-/// no installed content.
+/// Synthetic identity for entries built without installed content.
 const TITLE_ID: &str = "TEST00000";
 
-/// A view over an empty store: each case builds the entries it needs.
 fn view() -> StoreView {
     StoreView {
         root: PathBuf::from("vfs"),

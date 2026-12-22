@@ -93,10 +93,10 @@ fn exp2_of_an_integer_is_exact() {
     }
 }
 
-/// The three floats just below -126 truncate to -126 but give +0, as
-/// the ppu_vmx_estimate_sweep capture found; -126 itself gives 2^-126.
 #[test]
 fn exp2_of_a_value_below_minus_126_is_zero() {
+    // The three floats just below -126 truncate to -126 but give +0, as
+    // the ppu_vmx_estimate_sweep capture found; -126 itself gives 2^-126.
     for mode in MODES {
         assert_eq!(vmx_exp2_estimate(mode, 0xC2FC_0000), 0x0080_0000);
         for b in 0xC2FC_0001..=0xC2FC_0003 {

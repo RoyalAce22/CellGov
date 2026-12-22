@@ -35,11 +35,11 @@ fn an_observation_written_before_versioning_reads_as_unidentified() {
     assert!(obs.identity.is_empty());
 }
 
-/// `#[serde(flatten)]` routes unknown keys through serde's buffered
-/// representation. The byte-bearing fields keep their own decoders, so
-/// a payload larger than any buffer round-trips.
 #[test]
 fn a_large_byte_payload_round_trips_beside_the_flattened_identity() {
+    // `#[serde(flatten)]` routes unknown keys through serde's buffered
+    // representation. The byte-bearing fields keep their own decoders, so
+    // a payload larger than any buffer round-trips.
     let mut obs = sample_observation();
     obs.memory_regions[0].data = (0..=255u8).cycle().take(64 * 1024).collect();
     obs.tty_log = vec![b'x'; 8 * 1024];

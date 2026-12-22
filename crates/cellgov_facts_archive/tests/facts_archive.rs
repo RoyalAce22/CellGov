@@ -49,7 +49,6 @@ fn committed_tables() -> FactTables {
     .unwrap_or_else(|e| panic!("{e}"))
 }
 
-/// The names of the LV1 archive's `hypercall.tsv`.
 fn hypercall_names() -> BTreeSet<String> {
     let text = read(&reference_dir("lv1").join(HYPERCALL.file()));
     let table = lv2_archive::parse(&HYPERCALL, &text).unwrap_or_else(|e| panic!("{e}"));
@@ -66,7 +65,6 @@ fn hypercall_names() -> BTreeSet<String> {
         .collect()
 }
 
-/// The syscall numbers of the LV2 archive's `presence.tsv`.
 fn syscall_numbers() -> BTreeSet<u64> {
     let text = read(&reference_dir("lv2").join(PRESENCE.file()));
     let table = lv2_archive::parse(&PRESENCE, &text).unwrap_or_else(|e| panic!("{e}"));

@@ -2,10 +2,9 @@ use super::*;
 
 use crate::cli::store::read::model::{BaseDoc, FirmwareDoc, STORE_FORMAT_VERSION};
 
-/// The fields `store_summary` in `.github/ci.sh` reads for the data-run
-/// ledger, held at the names and the version it checks.
 #[test]
 fn the_json_document_keeps_the_fields_the_data_ledger_reads() {
+    // `store_summary` in `.github/ci.sh` depends on these field names and version.
     let firmware = FirmwareDoc {
         version: "4.93".to_string(),
         entry_dir: "firmware/4.93".to_string(),

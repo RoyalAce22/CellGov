@@ -1,4 +1,4 @@
-//! `fres` and `frsqrte` held to the `ppu_estimate_specials` console capture.
+//! Compares `fres` and `frsqrte` results with the `ppu_estimate_specials` console capture.
 
 use super::*;
 use crate::instruction::ops::{Fp59Op, Fp63Op};

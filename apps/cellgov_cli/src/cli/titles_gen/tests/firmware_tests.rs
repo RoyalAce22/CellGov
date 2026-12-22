@@ -7,7 +7,6 @@ use super::super::load::load_title;
 use super::super::test_fixtures::*;
 use super::*;
 
-/// Every table row of `body`, the header and separator excluded.
 fn rows(body: &str) -> Vec<&str> {
     body.lines().filter(|l| l.starts_with("| [")).collect()
 }

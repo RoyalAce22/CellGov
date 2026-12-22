@@ -1,3 +1,5 @@
+//! A device answer interrupts the running plug thread when its line is high.
+//!
 //! Facts: `lv1.interrupt.raise_function.6`, `topic:lv1.dispatch.external_interrupt_handler`, `topic:lv1.interrupt.mediated_external_interrupt_take`, `topic:hw.ppu_interrupt.mediated_external_interrupt`.
 
 use super::*;

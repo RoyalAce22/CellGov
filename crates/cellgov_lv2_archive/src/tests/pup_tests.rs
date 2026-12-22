@@ -29,7 +29,6 @@ fn checked_pup_rows_reads_a_table_and_holds_its_rows_to_the_invariants() {
         size_bytes: 0,
         ..row()
     };
-    // The schema admits the cell; the row invariant refuses it.
     let text = table_text(&[bad]);
     assert!(parse(&PUP, &text).is_ok());
     assert!(matches!(

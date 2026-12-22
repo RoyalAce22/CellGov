@@ -1,6 +1,4 @@
-//! The exit-code contract on the store's read and uninstall surface,
-//! asserted against a synthetic store the test builds. Self-contained:
-//! every tree and record here is hand-written.
+//! Exit codes for store reads and uninstalls against synthetic install records.
 
 use cellgov_testkit::param_sfo::build_param_sfo;
 use cellgov_testkit::paths::workspace_root;
@@ -236,8 +234,6 @@ fn a_confirmed_uninstall_removes_the_tree_and_the_record() {
         .exists());
 }
 
-/// The uninstall gate runs before the tombstone rename, so a divergence
-/// leaves the tree where it was.
 #[test]
 fn an_uninstall_whose_verify_gate_fires_removes_nothing() {
     let store = Store::new("gated");
@@ -273,8 +269,6 @@ fn the_scope_flags_that_select_different_sets_are_refused_together() {
     }
 }
 
-/// The one scope that can resolve to nothing still has to tell an
-/// installed title with no updates from a title that is not there.
 #[test]
 fn an_update_scope_naming_no_installed_title_is_an_operation_failure() {
     let store = Store::new("updates_absent");
@@ -287,18 +281,14 @@ fn an_update_scope_naming_no_installed_title_is_an_operation_failure() {
     assert!(store.path("dev_hdd0/game/TEST00000/PARAM.SFO").is_file());
 }
 
-/// The gate reads the registry and the anchors from the compiled-in
-/// workspace root, so it answers the same from a working directory that
-/// is not that root.
 #[test]
 fn firmware_a_committed_anchor_names_is_refused_from_any_directory() {
+    // Registry and anchor lookup use the compiled-in workspace root.
     let store = Store::new("anchored_fw");
     let version = a_committed_anchor_version();
     let record = format!(".cellgov/installs/firmware/{version}.install.toml");
     store.write(&record, firmware_record(&version).as_bytes());
 
-    // Any directory that is not the workspace root exercises the gate;
-    // the store's own root is one, and is unique to this process.
     let out = Command::new(env!("CARGO_BIN_EXE_cellgov"))
         .args(["firmware", "uninstall", version.as_str(), "--yes"])
         .arg("--vfs-root")
@@ -555,11 +545,10 @@ fn an_empty_root_reads_as_an_empty_store() {
     assert_eq!(document["titles"], serde_json::json!([]));
 }
 
-/// `firmware uninstall --verify` re-hashes the tree against its
-/// manifest, which means it decrypts every module the manifest names.
 #[test]
 #[cfg(not(feature = "decrypt"))]
 fn a_firmware_verify_this_build_cannot_run_refuses_before_removing() {
+    // Verification reads each module that the entry's manifest names.
     let store = Store::new("fw_verify_nodecrypt");
     let version = "4.91";
     let record = format!(".cellgov/installs/firmware/{version}.install.toml");

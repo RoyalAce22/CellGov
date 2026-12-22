@@ -1,5 +1,5 @@
-//! An SPU mailbox count emits no effect for the read.
-//! The relation needs the runtime's read record to detect the conflict with a send.
+//! An SPU mailbox count emits no effect that names the mailbox.
+//! The exploration relation needs the runtime's read record to detect a conflict with a send.
 
 #![allow(
     clippy::unwrap_used,
@@ -39,7 +39,7 @@ fn elsewhere_range() -> ByteRange {
     ByteRange::new(GuestAddr::new(64), 8).unwrap()
 }
 
-/// Models an SPU `rchcnt SPU_RdInMbox` by storing the unit's mailbox occupancy.
+/// Models an SPU `rchcnt SPU_RdInMbox` by recording the unit's mailbox occupancy in guest memory.
 #[derive(Clone)]
 struct Counter {
     id: UnitId,

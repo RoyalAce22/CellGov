@@ -19,7 +19,6 @@ const DEVICE_2_SLOT_ENTRY: u64 = 0x36_8300;
 /// [OFW-4.93 lv1 a:0x22D3B0-0x22D3F0] `ld r28, 32(r9)`.
 const POOL_SLOTS: u64 = 32;
 
-/// The number of region files of the capture.
 const REGION_FILES: usize = 5;
 
 /// The words of the capture file `file`, by address.
@@ -112,11 +111,11 @@ fn the_device_2_rows_are_the_devices_listed_regions_in_list_order() {
     }
 }
 
-/// The slot function takes the first free slot
-/// [OFW-4.93 lv1 a:0x23D54C-0x23D578] and stores the partition and the
-/// low word of the address [OFW-4.93 lv1 a:0x23D5D0-0x23D5FC].
+/// [OFW-4.93 lv1 a:0x23D54C-0x23D578]
+/// [OFW-4.93 lv1 a:0x23D5D0-0x23D5FC]
 #[test]
 fn each_device_2_row_holds_the_slot_of_its_place_and_the_next_slot_is_free() {
+    // The first free slot receives the partition and low word of the bus address.
     let rows = device_2_rows();
     let object = device_words()[&DEVICE_2_SLOT_ENTRY];
     let (valid, low, partitions) = (
@@ -140,11 +139,12 @@ fn each_device_2_row_holds_the_slot_of_its_place_and_the_next_slot_is_free() {
     assert_eq!(valid[&(object + 104 + 16 * 5)], 0);
 }
 
-/// The pool function takes the pool at +32 + 8 x index of the backend
-/// [OFW-4.93 lv1 a:0x22D3B0-0x22D3F0], from the index at +128 and the
-/// backend at +136 [OFW-4.93 lv1 a:0x22D9B4-0x22D9BC].
+/// [OFW-4.93 lv1 a:0x22D3B0-0x22D3F0]
+/// [OFW-4.93 lv1 a:0x22D9B4-0x22D9BC]
 #[test]
 fn the_pool_of_devices_1_and_2_is_each_device_itself() {
+    // The device stores the pool index at +128 and its backend at +136.
+    // The pool address is the backend address plus 32 bytes plus 8 bytes times the index.
     let words = device_words();
     let bus_object = words[&SYSTEM_BUS_GLOBAL];
     let device = device_2(&words);

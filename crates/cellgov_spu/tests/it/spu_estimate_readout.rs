@@ -147,6 +147,7 @@ fn zero_and_denormal_inputs_match_the_console_result_and_fpscr() {
 
 #[test]
 fn the_console_sweep_proves_the_model_over_every_input() {
+    // The capture reports zero differences over 2^32 inputs for each estimate; this test checks those counts.
     let w = words(SWEEP);
     let sweep = |k: usize| {
         let d = &w[k * 8..k * 8 + 8];

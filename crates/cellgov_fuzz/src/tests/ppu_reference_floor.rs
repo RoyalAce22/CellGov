@@ -511,6 +511,7 @@ fn spr_number(word: u32) -> u16 {
     (((word >> 16) & 0x1f) | (((word >> 11) & 0x1f) << 5)) as u16
 }
 
+/// Reads CR bit `n` using most-significant-first indexing.
 fn cr_bit(cr: u32, n: u32) -> u32 {
     (cr >> (31 - n)) & 1
 }

@@ -152,8 +152,7 @@ fn the_product_is_rounded_only_with_the_sum() {
     }
 }
 
-/// [AltiVec-PEM p:6-71 s:6.2] vB = -0.0 makes vmaddfp a multiply that
-/// keeps a -0 product; vB = +0.0 turns it into +0.
+/// For `vmaddfp`, `vB` = -0.0 preserves a -0.0 product, while `vB` = +0.0 yields +0.0 [AltiVec-PEM p:6-71 s:6.2].
 #[test]
 fn each_zero_product_and_zero_addend_takes_its_sign() {
     let (pz, nz, one) = (0, 0x8000_0000, 0x3F80_0000);

@@ -105,11 +105,11 @@ fn edges_inputs() -> Vec<(usize, u32)> {
     all
 }
 
-/// The `ppu_vmx_estimate_sweep` probe runs the same model, in C, against
-/// the console's instructions. It sweeps every NJ = 0 input and the
-/// NJ = 1 inputs with biased exponent 0 or 250 to 255.
 #[test]
 fn the_console_sweep_finds_no_input_the_model_misses() {
+    // The `ppu_vmx_estimate_sweep` probe runs the same model, in C, against
+    // the console's instructions. It sweeps every NJ = 0 input and the
+    // NJ = 1 inputs with biased exponent 0 or 250 to 255.
     let words = results("ppu_vmx_estimate_sweep");
     assert_eq!(words.len(), 9 * 8);
     let count = |sweep: usize, at: usize| {
@@ -160,10 +160,10 @@ fn swept_table(name: &str) -> Vec<u32> {
         .collect()
 }
 
-/// The sweep holds the C model to the console; this test ties the C
-/// model's tables to this model.
 #[test]
 fn the_swept_model_has_these_tables() {
+    // The sweep holds the C model to the console; this test ties the C
+    // model's tables to this model.
     const HALF: u32 = 0x3F00_0000;
     let (base, slope) = (swept_table("RECIP_B"), swept_table("RECIP_S"));
     assert_eq!((base.len(), slope.len()), (32, 32));

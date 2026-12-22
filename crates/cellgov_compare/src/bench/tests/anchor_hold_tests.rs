@@ -35,10 +35,10 @@ fn a_stream_reproducing_its_anchor_holds() {
     assert!(failures.is_empty(), "got {failures:?}");
 }
 
-/// The steps and the witnesses come from the measuring child, so the
-/// identity triple must come from that same stream.
 #[test]
 fn a_stream_that_named_no_triple_is_a_disagreement() {
+    // The steps and the witnesses come from the measuring child, so the
+    // identity triple must come from that same stream.
     let failures = hold_against_anchor(&anchor_fixture(73), &run_over(WITNESSES));
     assert_eq!(failures.len(), 1, "got {failures:?}");
     assert!(
@@ -47,8 +47,6 @@ fn a_stream_that_named_no_triple_is_a_disagreement() {
     );
 }
 
-/// Two identity lines in one stream name no single composition, so the
-/// comparison refuses to pick one.
 #[test]
 fn a_stream_naming_two_triples_is_a_disagreement() {
     let stream = matching_stream();
@@ -74,9 +72,6 @@ fn a_malformed_witness_line_is_a_disagreement() {
     );
 }
 
-/// The anchor records the syscall inventory beside the witnesses, so a run
-/// that reaches a new unsupported syscall under unmoved counters still
-/// fails.
 #[test]
 fn an_unsupported_syscall_the_anchor_does_not_record_is_a_disagreement() {
     let stream = format!(
@@ -109,8 +104,6 @@ fn a_malformed_anchor_is_an_error_not_an_absence() {
     assert!(err.to_string().starts_with("parse "), "got {err}");
 }
 
-/// A path that exists but cannot be read as a file is damage, not an
-/// unrecorded cell.
 #[test]
 fn an_unreadable_anchor_is_an_error_not_an_absence() {
     let dir = cellgov_testkit::scratch::scratch();
@@ -132,8 +125,6 @@ fn a_committed_anchor_round_trips_through_the_loader() {
     assert_eq!(load_anchor(&path).expect("loads"), Some(anchor));
 }
 
-/// Re-recording keeps a promoted witness class, so a record run never
-/// loosens an exact witness back to an at-least bound.
 #[test]
 fn a_rebuilt_anchor_keeps_the_previous_witness_classes() {
     let previous = anchor_fixture(73);

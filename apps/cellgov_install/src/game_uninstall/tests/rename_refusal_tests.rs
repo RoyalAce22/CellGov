@@ -17,8 +17,7 @@ use crate::store::record::{
 use crate::store::rename::RENAME_ATTEMPTS;
 use crate::store::{ArtifactKind, TitleTree};
 
-/// Placeholder identity: every tree here is hand-written and names no
-/// installed content.
+/// Synthetic identity for trees built without installed content.
 const TITLE_ID: &str = "TEST00000";
 
 /// The one update over the base; the plan removes it first.
@@ -55,7 +54,6 @@ fn update_tree(vfs: &Path) -> PathBuf {
     StoreLayout::new(vfs).entry_dir(&update_artifact())
 }
 
-/// A record over one file, `rel`, holding `bytes`.
 fn record(
     kind: ArtifactKind,
     version: &str,
@@ -188,7 +186,6 @@ fn a_rename_refused_on_the_second_entry_leaves_the_first_gone_and_the_second_who
         "{err}"
     );
 
-    // The first entry went through its whole teardown.
     assert!(!update_tree(&vfs).exists(), "the update tree is gone");
     assert!(
         !layout.record_path(&update_artifact()).exists(),
@@ -200,7 +197,6 @@ fn a_rename_refused_on_the_second_entry_leaves_the_first_gone_and_the_second_who
             .exists(),
         "the update's tombstone is gone"
     );
-    // The second entry was not touched past its tombstone sweep.
     assert!(
         base_tree(&vfs).join("USRDIR/EBOOT.BIN").is_file(),
         "the base tree stands"

@@ -1,11 +1,8 @@
 use super::*;
 
-/// The start MSR that lv1 gives the logical PPE of a partition: SF only.
+/// The start MSR for a logical PPE has only SF set [OFW-4.93 lv1 a:0x2E0E60-0x2E0EA0].
 ///
-/// - The logical PPE constructor builds the value and stores it at +176
-///   [OFW-4.93 lv1 a:0x2E0E60-0x2E0EA0].
-/// - The first entry loads +176 [OFW-4.93 lv1 a:0x2E1938] and moves it
-///   to SRR1 before `rfid` [OFW-4.93 lv1 a:0x2C427C-0x2C4280].
+/// Facts: `lv1.ppe.start_msr.store`, `lv1.ppe.start_msr.load`, `lv1.ppe.start_msr.restore`.
 const LV1_START_MSR: u64 = 0x8000_0000_0000_0000;
 
 #[test]

@@ -77,7 +77,6 @@ fn mask_comments_and_literals(source: &str) -> String {
 
     let mut i = 0;
     while i < b.len() {
-        // Line comment.
         if b[i] == b'/' && b.get(i + 1) == Some(&b'/') {
             let end = source[i..].find('\n').map_or(b.len(), |off| i + off);
             blank(&mut out, i, end);
@@ -221,11 +220,9 @@ fn the_helper_has_callers_across_the_workspace() {
     );
 }
 
-/// The workspace-wide floor cannot see one crate that takes its
-/// scratch paths back. The other crates' calls keep the total over any
-/// threshold worth setting.
 #[test]
 fn every_crate_that_declares_the_feature_still_calls_the_helper() {
+    // A workspace total can meet its floor after one crate stops calling the helper.
     let root = workspace_root();
     let files = workspace_rs_files(root);
     let mut checked = 0usize;
@@ -262,7 +259,6 @@ fn every_crate_that_declares_the_feature_still_calls_the_helper() {
     );
 }
 
-/// Whether `manifest` turns the helper's feature on anywhere.
 fn declares_scratch_feature(manifest: &str) -> bool {
     manifest
         .lines()
@@ -304,7 +300,6 @@ fn no_file_outside_the_helper_reaches_for_the_temp_directory() {
     );
 }
 
-/// A rename must not leave a permission behind that covers nothing.
 #[test]
 fn every_allowance_names_a_file_that_exists() {
     let root = workspace_root();

@@ -1111,8 +1111,6 @@ fn a_registrar_refuses_each_preregistered_address() {
 
 #[test]
 fn the_head_one_flip_method_requests_a_flip_of_its_buffer() {
-    // libgcm_sys.sprx's `cellGcmSetFlip` sends head 1's flip method with
-    // `0x8000_0000 | buffer_id`; the low byte is the buffer.
     let t = NvMethodTable::with_default_handlers();
     let handler = t.lookup(GCM_FLIP_HEAD + 4).expect("registered");
     let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
@@ -1128,21 +1126,6 @@ fn the_head_one_flip_method_requests_a_flip_of_its_buffer() {
 
 #[test]
 fn nv_constant_values_pin_the_pusher_encoding_and_class_method_addresses() {
-    // The envytools / nouveau project documents the NV4-family DMA
-    // pusher header encoding -- method count at bit 18, plus the jump,
-    // call, return and non-increment flag bits -- and the NV406E and
-    // NV4097 class method addresses. libgcm_sys.sprx corroborates two of
-    // them: it emits `0x0004_0064` and `0x0004_006C` headers for the
-    // NV406E semaphore offset / release pair. `GCM_FLIP_COMMAND` is
-    // libgcm's own extension method, outside the NV class set; the
-    // firmware's libgcm emits `0x0004_E920 + 4 * head` for a head's flip
-    // instead. The semaphore DMA select method and its two handles, and
-    // the driver-queue method, are the values the console probes under
-    // `tests/micro/rsx` send, so the replay tests of their captures never
-    // take them from the code they hold to the console. The report DMA
-    // select method is nouveau's `NV40TCL_DMA_QUERY`, and the reference
-    // console's `lv2_rsx_answers` capture holds the local report handle in
-    // the driver-info block after the two semaphore handles.
     assert_eq!(NV406E_SET_REFERENCE, 0x0050);
     assert_eq!(NV406E_SET_CONTEXT_DMA_SEMAPHORE, 0x0060);
     assert_eq!(CONTEXT_DMA_SEMAPHORE_R, 0x6661_6661);

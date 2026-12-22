@@ -22,20 +22,15 @@ pub enum Expect {
     Exact(u32),
     /// Must have happened at least once, but the count is not fixed.
     NonZero,
-    /// Varies with scheduler interleaving; asserting it would pin the
-    /// scheduler rather than the behaviour under test.
+    /// Accept any value because scheduler interleaving can change it without affecting the result under test.
     Any,
 }
 
 pub struct Case {
     pub name: &'static str,
-    /// Scheduler-step cap. Generous: the outcome assertion catches a
-    /// wedge, so a tight cap would only convert a real hang into a
-    /// confusing `Timeout`.
+    /// Scheduler-step cap. Allow enough steps for the outcome check to identify a stalled run.
     pub max_steps: usize,
-    /// One entry per `u32` in the CGOV payload, in wire order. The
-    /// length also pins the payload size, so a struct that grows or
-    /// shrinks a field fails here rather than being silently ignored.
+    /// One expectation per payload `u32` in wire order. The table length fixes the payload size.
     pub fields: &'static [(&'static str, Expect)],
 }
 
@@ -50,9 +45,7 @@ const PRODCONS_SUM: u32 = PRODCONS_MESSAGES * (PRODCONS_MESSAGES - 1) / 2;
 const PUBSUB_MESSAGES: u32 = 16;
 const PUBSUB_SUM: u32 = PUBSUB_MESSAGES * (PUBSUB_MESSAGES - 1) / 2;
 
-/// `INCREMENTS_PER_THREAD` for the two PPU counter tests; two threads
-/// each do this many, so a counter short of `2 * N` means a lost
-/// update.
+/// `INCREMENTS_PER_THREAD` for both PPU counter tests. The expected total is `2 * N`.
 const PPU_INCREMENTS: u32 = 64;
 
 /// `INCREMENTS_PER_THREAD` for the two-SPU atomic test.
@@ -508,11 +501,9 @@ const PO_BASELINE: [u32; PO_CLASSES] = {
     counts
 };
 
-/// What each snapshot after the first changes: the class and the step,
-/// in snapshot order. The descriptor close (snapshot 14) changes nothing:
-/// the console's close leaves the descriptor counted. Snapshot 24 follows
-/// an lwmutex and lwcond create and the lwmutex destroy, which the console
-/// accepts with the lwcond alive, so only the lwcond is left counted.
+/// Snapshot changes as `(class, count delta)`, in probe order.
+/// The console still counts the closed descriptor at snapshot 14.
+/// At snapshot 24, the condition variable remains counted after the console destroys its mutex.
 const PO_STEPS: [(usize, i32); PO_SNAPS - 1] = [
     (PO_TIMER, 1),
     (PO_FD, 1),

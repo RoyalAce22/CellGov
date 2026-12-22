@@ -64,7 +64,6 @@ fn mechanism_docs(root: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// Shipped Rust under the three crate groups.
 fn shipped_rust(root: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for group in ["crates", "apps", "bridges"] {
@@ -147,7 +146,6 @@ fn names_identity(line: &str, identity: &str) -> bool {
     })
 }
 
-/// The comment body of a Rust source line, if the line is one.
 fn comment_body(line: &str) -> Option<&str> {
     let t = line.trim_start();
     t.strip_prefix("//!")
@@ -155,7 +153,6 @@ fn comment_body(line: &str) -> Option<&str> {
         .or_else(|| t.strip_prefix("//"))
 }
 
-/// The body of a `///` or `//!` line, if the line is one.
 fn doc_comment_body(line: &str) -> Option<&str> {
     let t = line.trim_start();
     t.strip_prefix("//!").or_else(|| t.strip_prefix("///"))

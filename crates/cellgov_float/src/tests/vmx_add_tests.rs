@@ -100,8 +100,6 @@ fn every_word_pair_adds_and_subtracts_like_the_oracle_in_both_modes() {
     }
 }
 
-/// Ties go to even, a value above a tie rounds up, and a carry out of the
-/// significand moves the exponent.
 #[test]
 fn round_to_nearest_takes_guard_round_and_sticky() {
     let one = 0x3F80_0000;
@@ -198,9 +196,9 @@ fn the_first_nan_is_the_result_quieted() {
     }
 }
 
-/// Round to nearest gives +0 to an exact zero sum unless both terms are -0.
 #[test]
 fn each_zero_sum_takes_its_ieee_sign() {
+    // Round to nearest gives +0 to an exact zero sum unless both terms are -0.
     let (pz, nz, one) = (0, 0x8000_0000, 0x3F80_0000);
     for mode in MODES {
         assert_eq!(vmx_sub(mode, one, one), pz);

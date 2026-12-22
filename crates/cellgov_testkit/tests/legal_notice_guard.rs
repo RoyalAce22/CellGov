@@ -121,7 +121,6 @@ fn sce_wrapped_paths<'a>(root: &Path, paths: &'a [String]) -> Vec<&'a str> {
         .collect()
 }
 
-/// `line` without its `#` comment, trimmed.
 fn strip_comment(line: &str) -> &str {
     line.split('#').next().unwrap_or(line).trim()
 }

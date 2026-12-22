@@ -29,15 +29,10 @@ fn different_inputs_produce_different_hashes() {
     assert_ne!(fnv1a(&[0]), fnv1a(&[1]));
 }
 
-/// Reference vectors from the FNV-1a-64 specification test suite
-/// (isthe.com/chongo/src/fnv/test_fnv.c). Anchors the algorithm
-/// against the spec: a constant transposition, FNV-1-vs-FNV-1a
-/// inversion ("a" diverges in the third hex digit between the
-/// two), or signed-vs-unsigned byte extension would silently pass
-/// the consistency tests above but break here. The 0xff vector
-/// specifically pins zero-extension on bytes >= 0x80.
 #[test]
 fn known_fnv1a_vectors() {
+    // Reference vectors from the FNV-1a-64 specification tests
+    // (isthe.com/chongo/src/fnv/test_fnv.c). The 0xff vector checks zero extension.
     assert_eq!(fnv1a(b""), 0xcbf2_9ce4_8422_2325);
     assert_eq!(fnv1a(b"a"), 0xaf63_dc4c_8601_ec8c);
     assert_eq!(fnv1a(b"b"), 0xaf63_df4c_8601_f1a5);

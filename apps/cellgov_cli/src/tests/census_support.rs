@@ -16,8 +16,7 @@ pub(crate) fn pup_with_no_kernel_row() -> PupRow {
         .expect("pup.tsv holds a PUP with no kernel row")
 }
 
-/// Assert that `error` reads as the refusal of `pup` for its missing
-/// kernel row.
+/// Checks that the refusal gives the operator the recovery command.
 pub(crate) fn assert_no_kernel_row_message(error: &dyn std::fmt::Display, pup: &PupRow) {
     assert_eq!(
         error.to_string(),

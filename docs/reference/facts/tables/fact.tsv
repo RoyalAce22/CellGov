@@ -2749,6 +2749,12 @@ lv1.partition.system_controller_read.3	4.93	lv1	0x2f78f8-0x2f7914	disasm	current
 lv1.partition.system_controller_read.4	4.93	lv1	0xc08	disasm	current	none	On a failed read, the vector's entry zeroes the return slots.
 lv1.partition.time_base_clock_global.1	4.93	lv1	0x372148-0x37214f	disasm	current	none	The image holds 0 in the time-base clock global.
 lv1.partition.time_base_clock_global.2	4.93	lv1	0x2b9bd0-0x2b9c20	disasm	current	none	The first call of the millisecond clock stores lv1's `be.0.tb_clk` setting divided by 100000 in the global.
+lv1.ppe.start_msr.load	4.93	lv1	0x2e1938	disasm	current	none	The first logical PPE entry loads the start MSR from byte offset 176.
+lv1.ppe.start_msr.restore	4.93	lv1	0x2c427c-0x2c4280	disasm	current	none	The restore routine writes the saved MSR to SRR1 before `rfid`.
+lv1.ppe.start_msr.store	4.93	lv1	0x2e0e60-0x2e0ea0	disasm	current	none	The logical PPE constructor stores an MSR with only SF set at byte offset 176.
+lv1.repository.update_status.read_base	4.93	lv1	0x2e3d48	disasm	current	none	The repository read adds 32 bytes to the address returned by the walk.
+lv1.repository.update_status.v1_load	4.93	lv1	0x2e3e2c-0x2e3e40	disasm	current	none	The repository read loads v1 from byte offset 8 of the adjusted address.
+lv1.repository.update_status.walk_result	4.93	lv1	0x2e3a00	disasm	current	none	The repository walk returns the address of the matched node plus 64 bytes.
 lv1.spe.4_93_kernel_s_calls_of_construct_logical_spe.1	4.93	lv2_kernel	0x800000000004f188	disasm	current	none	The kernel's type 1 call is the `sc` at this address.
 lv1.spe.4_93_kernel_s_calls_of_construct_logical_spe.2	4.93	lv2_kernel	0x800000000004f1e4-0x800000000004f210	disasm	current	none	The kernel keeps the outlet ids that `get_spe_irq_outlet` returns for classes 0 to 2 of the type 1 SPE.
 lv1.spe.4_93_kernel_s_calls_of_construct_logical_spe.3	4.93	lv2_kernel	0x8000000000038794-0x80000000000387c8	disasm	current	none	One `sc` makes the boot's six type 0 calls in a loop.
@@ -3655,5 +3661,7 @@ lv1.uart.write_virtual_uart.6	4.93	lv1	0x2ce74c	disasm	current	none	The handler 
 lv1.uart.write_virtual_uart.7	4.93	lv1	0x2f2c9c-0x2f2cac	disasm	current	none	The handler checks the region's class.
 lv1.uart.write_virtual_uart.8	4.93	lv1	0x2f2cb0-0x2f2cc0	disasm	current	none	The handler checks the r5 bytes from r4 to the region's end.
 lv1.uart.write_virtual_uart.9	4.93	lv1	0x2f2cc4-0x2f2ccc	disasm	current	none	The handler checks the page array at +176.
+lv2.ohci.sf.empty_list	4.93	lv2_kernel	0x800000000024f6cc-0x800000000024f6e4	disasm	current	none	The interrupt handler branches to the SF disable store when the list head at byte offset 208 of the controller record is null.
+lv2.ohci.sf.register_base	4.93	lv2_kernel	0x800000000024f6c4	disasm	current	none	The interrupt handler loads the register base from byte offset 136 of the controller record.
 lv2.ppu.descriptor_call_layout	4.93	lv2_kernel	0x80000000002765e4-0x8000000000276600	disasm	current	none	The kernel loads LR from the first doubleword of the function descriptor and r2 from the second.
 testing.differential.allowed_disagreements	none	none	none	document	current	none	Two implementations can produce different results for a differential test and both meet their requirements.

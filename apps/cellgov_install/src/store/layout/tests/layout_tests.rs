@@ -10,8 +10,7 @@ fn version(v: &str) -> VersionKey {
     VersionKey::new(v).expect("test version is a safe component")
 }
 
-/// Placeholder identity: these tests are pure path arithmetic and name
-/// no installed content.
+/// Synthetic identity for tests that use path arithmetic only.
 const SYNTHETIC_TITLE_ID: &str = "TEST00000";
 
 fn layout() -> StoreLayout {
@@ -144,8 +143,6 @@ fn records_key_on_kind_id_and_version() {
     );
 }
 
-/// The `--installs` flag names the record directory directly, so both
-/// entry points have to agree on the relative arithmetic.
 #[test]
 fn a_record_path_is_its_relative_path_under_the_installs_directory() {
     let l = layout();
@@ -307,10 +304,9 @@ fn the_refusal_names_the_directory_that_has_no_sibling() {
     );
 }
 
-/// `Path::parent` of a single component is the empty path, so the
-/// sibling stays relative and resolves beside the target.
 #[test]
 fn a_single_component_target_gets_its_own_sibling_beside_it() {
+    // `Path::parent` returns an empty path for a single component, so the sibling stays relative.
     let staging = staging_sibling(Path::new("X")).expect("X names an entry");
     assert_eq!(staging, Path::new(".staging-X"));
     assert_eq!(
@@ -355,10 +351,9 @@ fn store_keys_reject_anything_that_is_not_one_path_component() {
     }
 }
 
-/// Win32 drops a trailing dot when it normalizes a path component, so
-/// `4.91.` and `4.91` would be two keys naming one directory.
 #[test]
 fn a_key_with_a_trailing_dot_would_collide_with_the_key_without_one() {
+    // Win32 normalizes `4.91.` and `4.91` to the same directory.
     for bad in ["4.91.", "TEST00000.", "a..", "."] {
         assert!(
             VersionKey::new(bad).is_err(),
@@ -424,8 +419,6 @@ fn a_directory_outside_the_root_has_no_store_path() {
     }
 }
 
-/// The record gate refuses an empty path, which is what recording the
-/// root would produce.
 #[test]
 fn the_vfs_root_itself_is_not_a_store_entry() {
     assert!(matches!(
@@ -434,7 +427,6 @@ fn the_vfs_root_itself_is_not_a_store_entry() {
     ));
 }
 
-/// An install can never write a record it cannot read back.
 #[test]
 fn a_directory_the_record_gate_refuses_gets_no_store_path() {
     let l = layout();
@@ -511,10 +503,9 @@ fn other_not_utf8() -> std::ffi::OsString {
     OsString::from_vec(vec![0xFE])
 }
 
-/// Win32 matches a device name on the part before the first dot, which
-/// is why `NUL.install` is a key the gate refuses.
 #[test]
 fn a_reserved_device_name_is_not_a_store_key() {
+    // Win32 checks the text before the first dot for device names.
     for bad in ["CON", "nul", "Aux", "PRN", "COM1", "lpt9", "NUL.install"] {
         assert!(
             VersionKey::new(bad).is_err(),
@@ -540,10 +531,9 @@ fn a_reserved_device_name_is_not_a_store_key() {
     }
 }
 
-/// Two keys differing only in case are two entries here and one
-/// directory on a case-insensitive filesystem.
 #[test]
 fn keys_differing_only_in_case_are_different_entries() {
+    // Case-insensitive filesystems map two differently cased keys to one directory.
     let l = layout();
     let miscased = SYNTHETIC_TITLE_ID.to_lowercase();
     assert_ne!(miscased, SYNTHETIC_TITLE_ID, "the id has to have a case");

@@ -187,10 +187,9 @@ fn each_allocator_row_holds_its_captured_range_pool_base_and_block_scale() {
     }
 }
 
-/// The first call of each device met an empty allocator, whose new block
-/// takes the first segment of the range.
 #[test]
 fn each_devices_first_captured_region_is_at_the_first_segment_of_its_range() {
+    // Each device starts with an empty allocator.
     let firsts: Vec<u64> = DMA_ALLOCATORS
         .iter()
         .map(|allocator| {
@@ -209,11 +208,9 @@ fn each_devices_first_captured_region_is_at_the_first_segment_of_its_range() {
     assert_eq!(firsts, [0xC000_0000; 3]);
 }
 
-/// Each block's entries are the captured regions in the block, in offset
-/// order, so lv1 holds no entry of its own in the partition's blocks.
-/// Each block's page shift is the page shift of its regions' rows.
 #[test]
 fn each_captured_block_holds_the_captured_regions_in_offset_order_at_their_page_shift() {
+    // The partition's blocks contain no lv1 entries of their own.
     let words = words();
     let mut counts = Vec::new();
     for allocator in DMA_ALLOCATORS {
@@ -250,10 +247,9 @@ fn each_captured_block_holds_the_captured_regions_in_offset_order_at_their_page_
     assert_eq!(counts, [1, 5, 5]);
 }
 
-/// The search places a block's first region at its start, so the head
-/// entry of each captured block is the region that made it.
 #[test]
 fn each_captured_block_has_the_size_and_page_that_its_head_region_gives() {
+    // The head entry is the region that created the block.
     let words = words();
     let mut blocks = 0;
     for allocator in DMA_ALLOCATORS {

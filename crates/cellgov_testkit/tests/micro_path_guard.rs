@@ -36,7 +36,6 @@ const RESOLVER_FILES: &[&str] = &[
 /// This file, whose matcher tests spell refused literals.
 const THIS_GUARD: &str = "crates/cellgov_testkit/tests/micro_path_guard.rs";
 
-/// Floors on the populations the guard reads.
 const MIN_SOURCES: usize = 500;
 const MIN_ENTRIES: usize = 100;
 
@@ -151,7 +150,6 @@ impl Layout {
     }
 }
 
-/// The name characters at the start of `text`.
 fn leading_name(text: &str) -> &str {
     let end = text.find(|c: char| !is_name_char(c)).unwrap_or(text.len());
     &text[..end]

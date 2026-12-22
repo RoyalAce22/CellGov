@@ -105,7 +105,6 @@ fn a_bounded_census_writes_a_versioned_result_independent_of_the_worker_count() 
     assert!(one.is_clean());
     assert!(one.classes.canonical > 0 && one.classes.not_recognized > 0);
     assert_eq!(read_artifact(&three_path), one);
-    // An interval shorter than the worker count still covers every word once.
     let (short, short_path) = census_to(
         &[
             "census",

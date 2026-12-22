@@ -142,9 +142,6 @@ const MIN_CONFORMING_MODULES: usize = 150;
 /// every grouping module inside them.
 const MIN_TEST_BODIES: usize = 100;
 
-/// Positive control: each rejected spelling and each accepted one,
-/// checked against the matcher directly rather than through an empty
-/// violation list.
 #[test]
 fn the_matcher_separates_the_accepted_declarations_from_the_rejected_ones() {
     fn scan(src: &str, test_body: bool) -> (usize, Vec<String>) {
@@ -265,9 +262,6 @@ mod not_a_test_module {
     assert_eq!(v.len(), 1, "the same source outside a test body is refused");
 }
 
-/// Positive control for the two predicates the sweep reads directly,
-/// which `check_items` never sees: the file-scope mark and the
-/// exemption that decides where the third mark applies.
 #[test]
 fn the_file_scope_mark_and_the_test_body_exemption_separate_their_cases() {
     fn declares(src: &str) -> bool {

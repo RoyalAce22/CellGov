@@ -180,7 +180,5 @@ fn a_fixed_sample_of_first_operands_orders_as_its_value() {
 #[test]
 #[ignore = "exhaustive over 2^32 first operands; the scheduled sweeps workflow runs it"]
 fn every_first_operand_orders_as_its_value() {
-    // CI runs [`a_fixed_sample_of_first_operands_orders_as_its_value`]; the
-    // scheduled `sweeps` workflow runs this one.
     orders_first_operands(|| 0..=u32::MAX);
 }

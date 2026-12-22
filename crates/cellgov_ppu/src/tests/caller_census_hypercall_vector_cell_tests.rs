@@ -110,7 +110,8 @@ fn a_vector_compare_replaces_the_mark_of_cr6_and_a_vr_write_keeps_the_mark_of_th
 /// [AltiVec-PEM p:6-18 s:6.2] `lvsl` places a vector computed from sh = EA\[28:31\] into VD.
 #[test]
 fn a_join_word_takes_the_mark_of_the_vrs_from_the_path_that_brings_it() {
-    // The first case brings the marked vector register on the fall-through path. The second brings it on the taken path.
+    // The first case carries the marked vector register along the fall-through path.
+    // The second carries it along the taken path.
     let lvsl = word(I::Lvsl {
         vt: 0,
         ra: 0,

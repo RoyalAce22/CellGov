@@ -71,7 +71,6 @@ fn try_send_returns_false_when_full() {
     assert!(m.try_send(20));
     assert!(m.is_full());
     assert!(!m.try_send(30));
-    // Queue unchanged on full.
     assert_eq!(m.len(), 2);
     assert_eq!(m.try_receive(), Some(10));
     assert_eq!(m.try_receive(), Some(20));

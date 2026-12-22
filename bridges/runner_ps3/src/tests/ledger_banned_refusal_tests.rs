@@ -6,7 +6,6 @@ fn committed() -> StopList {
     StopList::load(&root).expect("the committed ledger and stop list agree")
 }
 
-/// The range `admit` names for the page at `first`, or `None` when it admits it.
 fn named(list: &StopList, space: Space, first: u64) -> Option<StopRange> {
     match list.admit(space, first, first + (PAGE - 1)) {
         Ok(()) => None,

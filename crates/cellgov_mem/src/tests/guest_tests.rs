@@ -203,7 +203,6 @@ fn a_range_overrunning_its_region_end_faults_with_a_mapped_start_address() {
         Region::new(0x200, 0x100, "rsx", PageSize::Page64K),
     ])
     .unwrap();
-    // 0xFC is inside user_heap; the last four bytes are not.
     let err = mem.read_checked(range(0xFC, 8)).unwrap_err();
     match err {
         MemError::Unmapped(ctx) => {
@@ -669,7 +668,7 @@ fn a_region_running_past_the_end_of_the_address_space_is_not_an_overlap() {
 
 #[test]
 fn a_region_ending_exactly_at_the_top_of_the_address_space_is_accepted() {
-    // The exclusive end must stay representable, matching ByteRange.
+    // `u64::MAX` is the exclusive end, the largest end `ByteRange` can represent.
     let mem = GuestMemory::from_regions(vec![Region::new(
         u64::MAX - 0x100,
         0x100,

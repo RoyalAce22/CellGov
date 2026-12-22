@@ -193,7 +193,6 @@ fn is_host_line_forbid(attr: &syn::Attribute) -> bool {
         && without_whitespace(&list.tokens.to_string()) == FORBID_ARGS
 }
 
-/// Whether the inner attributes of `root` itself include that attribute.
 fn forbids_host_access(root: &syn::File) -> bool {
     root.attrs.iter().any(is_host_line_forbid)
 }

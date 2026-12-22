@@ -58,6 +58,8 @@ fn a_stopped_raw_spu_reports_the_consoles_status_and_interrupts() {
     let dword = |at: u64| u64::from(read(&rt, at)) << 32 | u64::from(read(&rt, at + 4));
     assert_eq!(read(&rt, register(SPU_STATUS_OFFSET)), status);
     assert_eq!(read(&rt, register(SPU_NPC_OFFSET)), npc);
+    // The capture reports class 2 with stop-and-signal S and mailbox-threshold B bits set.
+    // Class 0 is empty; the refused class 1 read leaves its zeroed output word unchanged.
     for (k, &console) in stats.iter().enumerate() {
         assert_eq!(
             dword(OUT_PTR + 8 * k as u64),

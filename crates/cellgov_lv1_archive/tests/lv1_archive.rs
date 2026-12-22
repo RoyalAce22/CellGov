@@ -314,7 +314,6 @@ fn census_answered_numbers() -> BTreeSet<u64> {
     committed
 }
 
-/// Every generated file of the archive, rendered, keyed by file name.
 fn rendered() -> BTreeMap<String, String> {
     let pups = committed_pups();
     let hypercalls = archive::hypercall_rows(
@@ -501,24 +500,10 @@ fn committed_tables_load_and_reference_each_other() {
     lv2_archive::check_references(&tables).unwrap_or_else(|e| panic!("{e}"));
 }
 
-/// The committed hypercall site tables keep these rules:
-/// - the unresolved table names each kernel of the kernel table, and
-///   each site row names one of those kernels;
-/// - each site row holds one or more sites, and the sites of each row
-///   ascend;
-/// - for each number that the hypervisor answers, each kernel holds a
-///   resolved site of the number or an unresolved site;
-/// - for each number that the hypervisor answers, one or more kernels
-///   hold a resolved site of the number;
-/// - the site of the `sc` block that the body cites resolves to 12 and
-///   is not unresolved.
-///
-/// An unresolved site carries no number, so a kernel can hold the calls
-/// of a number only at unresolved sites. The `cellgov_ppu::caller_census`
-/// module doc states what a resolved site holds and which losses are
-/// correct.
 #[test]
 fn hypercall_site_rows_are_well_formed() {
+    // An unresolved site carries no hypercall number. See the
+    // cellgov_ppu::caller_census module docs for the guarantees of resolved sites.
     assert_eq!(HYPERCALL_SITE.gate, HYPERCALL_GATE);
     assert_eq!(HYPERCALL_UNRESOLVED.gate, HYPERCALL_GATE);
     let dir = archive_dir();
@@ -603,8 +588,6 @@ fn hypercall_site_rows_are_well_formed() {
             "answered hypercall {number} has no resolved site in any scanned kernel"
         );
     }
-    // The rule names a kernel that drops an answered number's resolved
-    // sites and records no unresolved site.
     let number = answered[0];
     let lost = unresolved[0].pup_sha256.clone();
     let without_number: Vec<archive::HypercallSiteRow> = sites

@@ -186,7 +186,7 @@ fn cellgov(phase: usize, l: usize) -> f64 {
 /// a data ERAT miss each iteration: half a miss alone.
 const MISS_FLOOR: f64 = PPU_DERAT_MISS_CYCLES as f64 / 2.0;
 
-/// Sibling phase, loop index, control phase, and whether the extra cost counts as a miss.
+/// Sibling phase, loop index, control phase, and whether the console's extra cost counts as an ERAT miss.
 type Row = (usize, usize, usize, bool);
 
 #[test]
@@ -222,7 +222,7 @@ const MISS_GAP: f64 = 10.0;
 
 #[test]
 fn a_miss_beside_a_sibling_of_hits_costs_the_console_more_than_the_model() {
-    // A miss beside a sibling that hits costs 40 to 48 cycles on console, versus 27 alone.
+    // On the console, a miss beside a sibling whose loads hit costs 40 to 48 cycles, compared with 27 cycles alone.
     // The model charges the standalone cost in both cases.
     let w = console();
     for phase in [THIRD_BLOCK, SAME_BLOCK] {

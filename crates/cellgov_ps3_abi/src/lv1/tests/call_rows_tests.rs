@@ -2,11 +2,8 @@ use crate::lv1::call::*;
 
 /// One row of the hypercall table, as a group's facts expect it.
 struct CallRow {
-    /// The name of the number constant.
     call: &'static str,
-    /// The value of the number constant.
     konst: u64,
-    /// The number of the row in the header.
     number: u64,
     name: &'static str,
     inputs: u8,
@@ -94,12 +91,9 @@ const CALLS: &[CallRow] = &[
     call!(STORAGE_GET_ASYNC_STATUS, 249, "storage_get_async_status", 1, 2, Linux),
 ];
 
-/// The least number of rows in [`CALLS`]. A new row does not change it,
-/// so two calls that each add a row do not edit one line. A removed row
-/// makes the test fail.
+/// The minimum row count catches missing calls and permits new rows.
 const CALL_ROWS_AT_LEAST: usize = 43;
 
-/// The rows ascend strictly by number, so each number has one row.
 #[test]
 fn every_lv1_call_row_carries_its_header_number_name_and_counts() {
     assert!(

@@ -20,7 +20,6 @@ const LARGE_FILE_LINES: usize = 2000;
 /// Bytes read to tell a binary file from a text one.
 const BINARY_PROBE_BYTES: usize = 8192;
 
-/// The attribute the guard reads.
 const ATTRIBUTE: &str = "linguist-generated";
 
 /// Each archive directory, whose `README.md` file table classes every

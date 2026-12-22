@@ -52,7 +52,6 @@ fn a_preserved_lv1_material_row_files_an_lv1_keyset_under_its_range() {
     assert_eq!(v.unlabeled_count(SelfClass::Lv1), 0);
     assert_eq!(erks(v.lv1_key_candidates(V3_15)), [0xA1, 0xA2]);
     assert_eq!(erks(v.lv1_key_candidates(V4_93)), [0xA2, 0xA1]);
-    // The rows stay preserved: the keyset is a reading of the material.
     assert_eq!(v.material().count(), 2);
     assert_eq!(v.keyset_count(SelfClass::Lv2), 0);
 }

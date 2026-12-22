@@ -224,7 +224,6 @@ fn a_regressed_candidate_exits_with_the_regression_status() {
         CommandExitCode::SUCCESS
     );
     let stored = read(&baseline);
-    // A candidate whose generator reached nothing: same plan, every count zero.
     let mut trials = stored.trials.clone();
     for trial in &mut trials {
         trial.counts.eligible = 0;

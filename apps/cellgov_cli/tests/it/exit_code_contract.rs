@@ -1,6 +1,4 @@
-//! The exit-code contract as an operator reads it: what `--help`
-//! prints, and that a command with an outcome of its own names it.
-//! Self-contained.
+//! Exit codes in command help and command-specific outcomes.
 
 use std::process::Command;
 
@@ -55,9 +53,6 @@ fn a_command_whose_help_lists_an_exit_code_lists_it_in_the_shared_form() {
             "{args:?} has no exit-code section:
 {text}"
         );
-        // A whole-text search would match a stray digit elsewhere in
-        // the help, or the word in some option's prose. The check reads
-        // the row that starts with the code.
         let row = text
             .lines()
             .find(|line| line.trim_start().starts_with(&format!("{code} ")))
@@ -75,8 +70,6 @@ fn a_command_whose_help_lists_an_exit_code_lists_it_in_the_shared_form() {
     }
 }
 
-/// Only a code the shared contract does not define is particular to one
-/// command, so only those commands may say so.
 #[test]
 fn only_a_command_specific_code_is_labelled_particular_to_that_command() {
     for args in [
@@ -170,8 +163,6 @@ outcome = "completed"
     ),
 ];
 
-/// The 0 row of `diff compare --help`: `Classification::exits_failure`
-/// gives UNSUPPORTED no failure.
 #[test]
 fn an_unsupported_manifest_is_reported_and_exits_success() {
     let dir = scratch_labeled("compare_unsupported");
@@ -197,8 +188,6 @@ fn an_unsupported_manifest_is_reported_and_exits_success() {
     }
 }
 
-/// The 1 row of `diff compare --help`; the refusal lands before any
-/// run starts.
 #[test]
 fn an_unknown_bare_scenario_is_a_failed_operation() {
     let out = Command::new(env!("CARGO_BIN_EXE_cellgov"))
@@ -213,11 +202,9 @@ fn an_unknown_bare_scenario_is_a_failed_operation() {
     );
 }
 
-/// `--observations-dir` reads a manifest's region descriptors, which a
-/// bare scenario has none of. The refusal lands before the scenario
-/// lookup, so an existing and an unknown scenario exit the same.
 #[test]
 fn an_observations_dir_on_a_bare_scenario_is_a_usage_error() {
+    // The missing region descriptors cause a refusal before the scenario lookup.
     for scenario in ["dma", "no_such_scenario"] {
         let out = Command::new(env!("CARGO_BIN_EXE_cellgov"))
             .args(["diff", "compare", scenario, "--observations-dir", "."])
@@ -232,11 +219,9 @@ fn an_observations_dir_on_a_bare_scenario_is_a_usage_error() {
     }
 }
 
-/// `--save-state-trace`, `--save-load-profile` and `--run-index` reach
-/// `boot bench` through the argument struct it shares with
-/// `boot bench-once`. The refusal lands before any store read.
 #[test]
 fn a_child_only_bench_flag_on_the_run_set_is_a_usage_error() {
+    // Both bench commands parse these flags through their shared argument struct.
     for extra in [
         vec!["--save-state-trace", "trace.state"],
         vec!["--save-load-profile", "load.json"],
@@ -257,7 +242,6 @@ fn a_child_only_bench_flag_on_the_run_set_is_a_usage_error() {
     }
 }
 
-/// The refusal lands before any store read.
 #[test]
 fn a_strict_throughput_gate_over_one_run_is_a_usage_error() {
     let out = Command::new(env!("CARGO_BIN_EXE_cellgov"))

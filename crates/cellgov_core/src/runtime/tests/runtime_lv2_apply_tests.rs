@@ -6,7 +6,6 @@ use super::*;
 
 #[test]
 fn apply_lv2_effects_direct_commits_shared_write_intents() {
-    // `Runtime::apply_lv2_effects` commits the two FIFO_SETUP writes directly.
     use crate::rsx::control_register;
     use cellgov_mem::{ByteRange, GuestAddr};
     use cellgov_ps3_abi::lv2::rsx::package;

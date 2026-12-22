@@ -13,7 +13,6 @@ const READS: usize = 12;
 /// +56 (`lv2_device_register_copies`).
 const MAPPING_RECORD: u64 = 0x8000_0000_004A_CA00;
 
-/// The doubleword at `address` in the capture.
 fn captured(address: u64) -> u64 {
     captured_doubleword_in(EHCI_HCSPARAMS_CAPTURE, READS, address)
 }

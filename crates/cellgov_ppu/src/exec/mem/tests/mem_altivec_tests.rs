@@ -29,7 +29,7 @@ fn stvx_aligns_ea_and_emits_store_effect() {
         &mut effects,
     );
     assert_eq!(result, ExecuteVerdict::Continue);
-    // The store buffer uses two doubleword entries so the reservation clear covers the quadword.
+    // The store buffer uses two doubleword entries so the reservation clear covers the full quadword.
     assert_eq!(effects.len(), 2);
     match &effects[0] {
         Effect::SharedWriteIntent { range, .. } => {

@@ -110,7 +110,6 @@ fn finite_operand_pairs_round_like_the_oracle_in_every_mode_and_width() {
 }
 
 /// [PPC-Book1 p:92 s:4.3.3] x - x and an exact zero sum of opposite signs are +0 in every mode except toward -infinity, where they are -0.
-/// The ppu_fp_addmul_modes console capture reads the same, in both widths.
 #[test]
 fn x_minus_x_is_negative_zero_only_toward_minus_infinity() {
     for precision in [PpcPrecision::Double, PpcPrecision::Single] {
@@ -223,7 +222,6 @@ fn an_infinity_operand_gives_an_exact_infinity() {
     }
 }
 
-/// The ppu_fp_addmul_modes console capture shows each case below.
 #[test]
 fn a_single_operand_outside_the_single_exponents_gives_the_generated_nan() {
     const P127: u64 = 0x47E0_0000_0000_0000;
@@ -273,10 +271,10 @@ fn a_single_operand_outside_the_single_exponents_gives_the_generated_nan() {
 }
 
 /// [PPC-Book1 p:111 s:4.6.5.1] the guard, round and sticky bits of the aligned smaller operand enter the sum, however far it is shifted.
-/// Operands too far apart for the oracle sum: the smaller one survives
-/// only as a sticky bit, which decides the directed modes.
 #[test]
 fn an_operand_shifted_out_entirely_still_rounds_the_sum_in_every_mode() {
+    // Operands too far apart for the oracle sum: the smaller one survives
+    // only as a sticky bit, which decides the directed modes.
     let status = |fr| PpcStatus {
         fr,
         fi: true,

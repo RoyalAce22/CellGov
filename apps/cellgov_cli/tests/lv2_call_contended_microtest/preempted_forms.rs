@@ -1,16 +1,7 @@
 //! CellGov's run of the `ppu_lv2_call_preempted_forms` microtest, held to
 //! its console capture.
 //!
-//! The probe times five loops. The header of its `ppu/main.c` lists them
-//! and the payload words:
-//!
-//! 0. the cheapest call alone
-//! 1. the cheapest call beside a spinner, with a higher-priority waiter
-//!    that nothing wakes
-//! 2. the same, with a spinner that wakes the waiter every 2000 time-base
-//!    ticks; each wake takes the loop's hardware thread
-//! 3. an event flag handoff that a set answers
-//! 4. an event flag handoff that a cancel answers
+//! The probe's `ppu/main.c` header defines its five loops and payload layout.
 
 use super::{cellgov_words, console_words, PPU_CYCLES_PER_TB_TICK, PPU_SYSCALL_ROUND_TRIP_CYCLES};
 

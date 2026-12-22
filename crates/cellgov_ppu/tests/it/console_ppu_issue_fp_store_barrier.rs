@@ -129,9 +129,9 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// side of it, as for the barrier loops of `ppu_issue_fp_store_drain`.
 const BAND: f64 = 0.06;
 
-/// Upper bounds on the relative excess over the fastest console run for two `lwsync` loops.
-/// Both take about 83 cycles per iteration on the console and 89 in CellGov.
-/// The `stfd` followed by `lwsync` in `ppu_issue_fp_store_drain` falls within the usual band.
+/// Upper bounds on relative excess over the fastest console run for the `stfd; lwsync` and `stfs; lwsync` loops.
+/// Each loop takes about 83 cycles per iteration on the console and 89 in CellGov.
+/// The `stfd; lwsync` loop in `ppu_issue_fp_store_drain` stays within the usual band.
 const RESIDUALS: [(usize, f64); 2] = [(6, 0.09), (7, 0.09)];
 
 #[test]

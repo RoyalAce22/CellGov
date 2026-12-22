@@ -242,7 +242,6 @@ fn drop_with_pending_writes_panics_in_debug() {
 }
 
 impl StagingMemory {
-    /// View all pending writes in stage order. Test-only.
     fn pending(&self) -> &[StagedWrite] {
         &self.pending
     }

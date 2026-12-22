@@ -221,7 +221,6 @@ fn with_cellgov_rows_replaces_the_cellgov_rows_and_keeps_the_rest_sorted() {
     let mut sorted = keys.clone();
     sorted.sort_unstable();
     assert_eq!(keys, sorted);
-    // `cellgov` sorts before `psl1ght` within ordinal 1.
     assert_eq!(
         (merged[0].ordinal, merged[0].source, merged[1].source),
         (1, NameSource::Cellgov, NameSource::Psl1ght)

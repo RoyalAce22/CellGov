@@ -17,7 +17,6 @@ fn memory() -> GuestMemory {
     mem
 }
 
-/// A rule that keeps every stored word.
 fn keep_value(
     words: &mut [RegisterWord],
     index: usize,

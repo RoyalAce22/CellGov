@@ -1,7 +1,5 @@
-//! Checks the `ppu_issue_touch_again` console capture for repeated cache
-//! touches during a chase. On the console, a second touch can free the
-//! load after a sweep through the same L1 set, as in
-//! `ppu_issue_touch_reload`. CellGov does not model that case.
+//! Replays the `ppu_issue_touch_again` capture for repeated cache touches during a chase.
+//! On the console, a second touch can free the load after a sweep through the same L1 set; CellGov does not model this case.
 
 use crate::console_ppu_issue_timing::{
     assert_within_spread_or_residual, replay, tick_per, Replay, Seed, SpreadRow,

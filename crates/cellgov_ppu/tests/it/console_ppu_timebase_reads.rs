@@ -241,7 +241,7 @@ fn triples_across_a_carry(tick: u64) -> (u64, u64, u64) {
 fn mftbu_mftb_mftbu_triples_across_a_low_word_carry_stay_consistent_as_the_console_s_do() {
     let w = console_words();
     assert_eq!(w[74], 1, "the console's low word carried");
-    // The console's carry can fall inside at most one triple.
+    // At most one triple can straddle the console's low-word carry.
     assert!(w[72] <= 1, "the console straddled {} triples", w[72]);
     // The first triple reads a hundred time-base ticks before the carry,
     // at each phase within a tick.
@@ -287,7 +287,7 @@ fn publisher(lead: usize) -> Vec<u32> {
     w
 }
 
-/// Uses `lwsync` between seeing the sequence and reading the published time base.
+/// Waits for the sequence, then runs `lwsync` before loading the published time base.
 fn reader() -> Vec<u32> {
     let mut w = vec![
         addi(12, 0, 1),

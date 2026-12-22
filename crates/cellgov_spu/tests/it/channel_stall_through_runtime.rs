@@ -141,7 +141,7 @@ fn two_reads_take_two_messages_in_order() {
 
 #[test]
 fn a_channel_stall_parks_in_the_fault_driven_mode() {
-    // Fault-driven mode skips per-step arbitration for most yields.
+    // Fault-driven mode skips per-step arbitration for most yields, but a channel stall still parks the unit.
     let program = [rdch(5, SPU_RD_IN_MBOX), 0];
     let (mut rt, unit) = runtime_with(&program, RuntimeMode::FaultDriven);
     assert_eq!(step(&mut rt), Some(YieldReason::ChannelStall));

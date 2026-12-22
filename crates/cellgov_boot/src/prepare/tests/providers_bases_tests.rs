@@ -49,14 +49,12 @@ fn no_composition_and_no_eboot_directory_yields_nothing() {
 
 #[test]
 fn another_spelling_of_a_composed_directory_keeps_the_composition_order() {
-    // The explicit executable names the base's directory through `..`.
-    // Component-wise the two spellings differ; on disk they are one
-    // directory, so the update still leads and the list holds each
-    // directory once.
+    // The `..` spelling resolves to the base directory on disk.
     let update = cellgov_testkit::scratch::scratch_labeled("bases_update");
     let base = cellgov_testkit::scratch::scratch_labeled("bases_base");
     std::fs::create_dir_all(base.join("sub")).unwrap();
     let composition = vec![update.to_path_buf(), base.to_path_buf()];
+    // Resolve the sub/.. spelling against the distinct base fixture path.
     let elf_path = base.join("sub").join("..").join("EBOOT.BIN");
     let elf_path = elf_path.to_str().expect("a UTF-8 scratch path");
     assert_ne!(

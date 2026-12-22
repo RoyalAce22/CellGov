@@ -26,8 +26,6 @@ fn declared() -> GuestMemory {
     mem
 }
 
-/// The 4.93 index row of device `device` of bus 1, with the index
-/// `index`.
 fn index_row(device: u64, index: u32) -> MmioDeviceIndex {
     let shipped = MMIO_DEVICE_INDEXES
         .iter()
@@ -45,7 +43,6 @@ fn first_region(device: u64) -> &'static MmioRegion {
         .expect("a 4.93 region")
 }
 
-/// Asserts that `mem` holds none of the 4.93 device MMIO.
 pub(super) fn assert_declares_nothing(mem: &GuestMemory) {
     assert_eq!(mem.unmodelled_spans(), &[] as &[(u64, u64)]);
     let reads: Vec<_> = SHIPPED
@@ -72,12 +69,11 @@ pub(super) fn assert_declares_nothing(mem: &GuestMemory) {
     }
 }
 
-/// lv1's init gives device 1 index 3 and device 2 index 4
-/// [OFW-4.93 lv1 a:0x3A9A4C-0x3A9A5C] [OFW-4.93 lv1 a:0x3A9AA0-0x3A9AB0].
-/// For those indexes lv1's address function adds only [`MMIO_REAL_BASE`]
-/// [OFW-4.93 lv1 a:0x22BE1C-0x22BE44].
 #[test]
 fn each_4_93_span_lies_at_the_mmio_real_address_of_its_region() {
+    // lv1 assigns indexes 3 and 4 to devices 1 and 2, respectively.
+    // [OFW-4.93 lv1 a:0x3A9A4C-0x3A9A5C] [OFW-4.93 lv1 a:0x3A9AA0-0x3A9AB0]
+    // For both indexes, lv1 adds only `MMIO_REAL_BASE` [OFW-4.93 lv1 a:0x22BE1C-0x22BE44].
     let regions: Vec<_> = SHIPPED
         .regions
         .iter()
@@ -160,10 +156,9 @@ fn an_access_in_a_4_93_region_gets_the_bus_address_of_its_offset_from_the_region
     }
 }
 
-/// For index 6, lv1's address function also adds a doubleword of the bus
-/// object [OFW-4.93 lv1 a:0x22BE4C-0x22BE60].
 #[test]
 fn a_device_of_index_6_gets_the_bus_doubleword_refusal_and_declares_nothing() {
+    // [OFW-4.93 lv1 a:0x22BE4C-0x22BE60] For index 6, lv1 also adds a doubleword from the bus object.
     let indexes = [index_row(1, 3), index_row(2, MMIO_BUS_DOUBLEWORD_INDEX)];
     let tables = MmioTables {
         indexes: &indexes,

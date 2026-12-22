@@ -65,9 +65,9 @@ fn every_eighth_from_minus_ten_to_ten_rounds_like_integer_arithmetic() {
 }
 
 /// [PPC-Book1 p:97 s:4.4.1] a rounded value outside the target range, an infinity or a NaN is an invalid convert: VXCVI, and VXSNAN for an SNaN; FR and FI are zero; the most positive integer for a positive operand, else the most negative.
-/// The ppu_fp_convert_modes console capture sign-extends a 32-bit result into the high word.
 #[test]
 fn a_value_past_either_end_of_the_range_is_an_invalid_convert() {
+    // The ppu_fp_convert_modes console capture sign-extends a 32-bit result into the high word.
     let valid = |bits| PpcResult {
         bits,
         status: PpcStatus::default(),
@@ -251,9 +251,9 @@ fn every_finite_double_rounds_to_the_single_the_oracle_gives() {
 }
 
 /// [PPC-Book1 p:140 s:A.1] frsp of a QNaN gives FRB[0:34] || 0^29; an SNaN sets VXSNAN and gives the same with the quiet bit set.
-/// The ppu_fp_convert_modes console capture reads both, and a zero or an infinity unchanged.
 #[test]
 fn a_nan_loses_its_low_29_bits_and_a_zero_or_infinity_is_kept() {
+    // The ppu_fp_convert_modes console capture reads both, and a zero or an infinity unchanged.
     let r = Rounding::TowardPositive;
     let none = PpcStatus::default();
     let snan = PpcStatus {

@@ -3,9 +3,7 @@
 use super::*;
 use crate::peek::PAGE;
 
-/// Load the committed stop list and assert that row `index` is `row`.
-/// Then assert that `row` admits each case whose `admitted` is true and
-/// refuses each other case.
+/// Checks the committed row at `index`. Each case gives its name, address and expected admission.
 pub(super) fn assert_stop_row(index: usize, row: StopRange, cases: &[(&str, u64, bool)]) {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let list = StopList::load(&root).expect("the committed ledger and stop list agree");

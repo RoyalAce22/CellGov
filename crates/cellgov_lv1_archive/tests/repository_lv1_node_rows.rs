@@ -82,8 +82,7 @@ fn every_lv1_node_row_is_the_node_its_capture_read_twice_alike() {
     }
 }
 
-/// The kernel stores the read's two values in two doublewords
-/// [OFW-4.93 lv2_kernel a:0x8000000000050a70-0x8000000000050a80].
+/// The kernel stores the read's two values in two doublewords [OFW-4.93 lv2_kernel a:0x8000000000050a70-0x8000000000050a80].
 #[test]
 fn the_kernel_copy_of_debug_support_holds_the_lv1_node_values() {
     let cited: Vec<_> = NODES

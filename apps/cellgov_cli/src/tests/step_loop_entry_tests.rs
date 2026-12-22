@@ -4,7 +4,6 @@ use std::sync::Mutex;
 
 use super::*;
 
-/// A sink that records every call, in order.
 struct Recording(Mutex<Vec<String>>);
 
 impl Recording {

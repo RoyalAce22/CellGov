@@ -55,10 +55,6 @@ fn lookup_hits_known_code_and_misses_unknown() {
 
 #[test]
 fn spot_check_three_canaries_against_firmware_refusal_sites() {
-    // Firmware materializes all three of these at its own refusal sites.
-    // liblv2.prx builds 0x8001_0002 for a rejected lwmutex attribute and
-    // 0x8001_0009 for a condition wait by a non-owner. libfs.prx builds
-    // 0x8001_000D on its pointer checks.
     assert_eq!(CELL_EINVAL.code, 0x8001_0002);
     assert_eq!(CELL_EPERM.code, 0x8001_0009);
     assert_eq!(CELL_EFAULT.code, 0x8001_000D);

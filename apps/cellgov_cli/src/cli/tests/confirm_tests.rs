@@ -54,7 +54,6 @@ fn an_input_that_ends_immediately_declines() {
     assert!(!on_a_terminal(""));
 }
 
-/// A terminal that goes away mid-prompt.
 struct Broken;
 
 impl std::io::Read for Broken {

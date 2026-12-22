@@ -1,18 +1,5 @@
-//! Integration tests for the firmware install pipeline against a real
-//! PS3UPDAT.PUP.
-//!
-//! The `cellgov` binary lives in a crate that depends on this one, so
-//! the suite drives `install_pup` rather than the command: the store
-//! root it is handed is what `cellgov firmware install --output`
-//! names, and the firmware lands in the entry its own
-//! `vsh/etc/version.txt` keys, beside whatever a title install put in
-//! `dev_hdd0` / `dev_bdvd`.
-//!
-//! The PUP is operator-owned and read from the dump root
-//! (`common/dumps.rs`); nothing in the repo ships one. This suite is
-//! compiled only under the `firmware-dumps` feature, which declares
-//! that fixture present: a missing one is a hard failure rather than
-//! a skip.
+//! Installs an operator-owned PS3UPDAT.PUP with `install_pup`.
+//! The `firmware-dumps` feature requires that input in the configured dump root.
 
 #![allow(
     clippy::unwrap_used,
@@ -51,8 +38,6 @@ fn locate_pup() -> PathBuf {
     p
 }
 
-/// The vault is loaded from the operator's own location rather than
-/// from the scratch store, where nothing was imported.
 fn run_install(
     pup: &Path,
     store_root: &Path,
@@ -181,8 +166,6 @@ fn install_keys_the_entry_on_the_version_the_extracted_tree_names() {
     .expect("the install wrote a manifest this build reads");
     assert_eq!(manifest.firmware.version, version);
 
-    // Records are the store's index, so an installed version is one
-    // that has one.
     let layout = StoreLayout::new(&*output);
     let record_path = layout.record_path(&Artifact::Firmware {
         version: VersionKey::new(&version).unwrap(),

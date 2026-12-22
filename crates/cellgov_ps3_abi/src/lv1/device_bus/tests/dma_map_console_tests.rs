@@ -42,7 +42,6 @@ fn rows(capture: &str, file: &str) -> Vec<(String, u64, u64)> {
     rows
 }
 
-/// The address and the value of the field `field`.
 fn captured(rows: &[(String, u64, u64)], field: &str) -> (u64, u64) {
     rows.iter()
         .find(|(name, _, _)| name == field)

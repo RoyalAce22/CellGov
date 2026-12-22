@@ -218,7 +218,6 @@ fn a_store_validated_after_a_write_over_a_recorded_window_of_its_batch_sees_the_
         Err(MemError::RegisterStoreRefused { real: WORD })
     );
     refused.clear();
-    // The validation refused the batch, so its write did not land.
     assert_eq!(generations(&mem, 1), held);
 }
 

@@ -149,7 +149,6 @@ fn swapping_two_cells_summaries_is_refused_at_each_of_them() {
     let mut t = title("NPAA60008", "Swapped", 2008, "Studio");
     t.matrix.push(matrix_cell(other.clone()));
 
-    // Each cell now holds the summary measured at the other.
     fixtures.write_cross(
         "NPAA60008",
         &reference_key(),
@@ -167,8 +166,6 @@ fn swapping_two_cells_summaries_is_refused_at_each_of_them() {
         other => panic!("expected the reference cell's refusal, got {other:?}"),
     }
 
-    // Put the reference cell right. The other cell is still crossed,
-    // so the refusal moves to it.
     fixtures.write_cross(
         "NPAA60008",
         &reference_key(),

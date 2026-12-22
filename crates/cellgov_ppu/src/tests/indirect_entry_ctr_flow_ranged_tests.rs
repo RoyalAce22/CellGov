@@ -62,8 +62,7 @@ fn run(
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a01t decrements CTR, then branches if the decremented CTR M:63 is 0.
 #[test]
 fn a_ctr_of_a_class_that_a_back_branch_brings_is_lost_after_a_bdz_and_kept_after_a_nop() {
-    // Word 3 branches back to word 0 with a CTR of the class from the
-    // `mtctr` at word 2, after the flow first stepped word 0 with no CTR.
+    // After flow steps word 0 with no CTR, word 3 branches back with the CTR class set by word 2's `mtctr`.
     let bdz = word(PpuInstruction::Bc {
         bo: 0b10010,
         bi: 0,

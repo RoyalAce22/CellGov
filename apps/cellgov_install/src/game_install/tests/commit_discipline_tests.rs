@@ -25,8 +25,6 @@ fn a_replace_whose_rename_fails_leaves_no_record_over_the_cleared_tree() {
     std::fs::create_dir_all(&final_dir).unwrap();
     std::fs::write(final_dir.join("old"), b"o").unwrap();
 
-    // Naming a staging root that was never built is the fault this
-    // reproduces: the rename onto the target cannot land.
     let staging = out
         .join("dev_hdd0")
         .join("game")
@@ -58,8 +56,6 @@ fn a_replace_whose_rename_fails_leaves_no_record_over_the_cleared_tree() {
     );
 }
 
-/// The other residue shape: the tree landed and the record write did
-/// not, so the target holds a tree no record names.
 #[test]
 fn a_commit_over_an_unrecorded_tree_clears_it_and_lands_the_record() {
     let out = scratch();
@@ -127,10 +123,9 @@ fn a_first_install_commits_with_no_record_to_drop() {
     assert!(record_path.is_file());
 }
 
-/// A directory where the record belongs: `remove_file` refuses it on
-/// every host, and the refusal is not absence.
 #[test]
 fn a_record_that_cannot_be_removed_is_named_rather_than_passed_over() {
+    // A directory at the record path makes `remove_file` fail with an error other than `NotFound`.
     let out = scratch();
     let occupied = out.join(format!("{SYNTHETIC_TITLE_ID}.install.toml"));
     std::fs::create_dir_all(&occupied).unwrap();

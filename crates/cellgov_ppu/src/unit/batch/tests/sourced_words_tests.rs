@@ -1,4 +1,4 @@
-//! Checks batch reads at the boundaries of sourced words.
+//! Checks that a load gets all sourced words in one batch and faults at the first byte beyond the sourced range.
 
 use crate::fault_codes::FAULT_UNMODELLED_STORAGE;
 use crate::mmu::Partition;

@@ -41,17 +41,14 @@ mod identity_captures;
 /// The ledger, under the microtest root.
 const LEDGER: &str = "ps3_gaps.tsv";
 
-/// The ledger's header line.
 const HEADER: &str = "name\tclass\treason\tissue";
 
-/// The gap classes the ledger may name.
 const CLASSES: &[&str] = &["pending", "not-portable", "no-frame"];
 
 /// Floor on the microtest population, so a walk that finds nothing reads
 /// as broken rather than as a tree with no gaps.
 const MIN_MICROTESTS: usize = 20;
 
-/// One ledger row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Gap {
     class: String,
@@ -221,7 +218,6 @@ fn every_microtest_has_a_hardware_capture_or_a_named_gap() {
 /// emulator baselines.
 const PEER_TABLE: &str = "hardware_peer.tsv";
 
-/// The peer table's header line.
 const PEER_HEADER: &str = "region\tdecoder\toffset\tsize\thardware\tpeer\tclass\tnote";
 
 /// The classes a peer row may name. The console is the reference, so a
@@ -745,7 +741,6 @@ fn capture_problems(name: &str, capture: &Path, profiles: &ConsoleProfiles) -> V
     problems
 }
 
-/// The text fields of a provenance record that are empty.
 fn empty_provenance_fields(p: &CaptureProvenance) -> Vec<&'static str> {
     [
         ("capture_id", p.capture_id.as_str()),

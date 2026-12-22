@@ -124,7 +124,6 @@ impl Store {
         self
     }
 
-    /// Installs one update version of a title.
     fn add_update(&self, title_id: &str, version: &str) -> &Self {
         let artifact = Self::update(title_id, version);
         self.write(
@@ -210,8 +209,6 @@ fn firmware_entry_dir_follows_the_record_store_path() {
     );
 }
 
-/// A moved tree is where its record says, not where the layout would
-/// have put it.
 #[test]
 fn a_firmware_entry_dir_is_the_recorded_path_not_the_layout_default() {
     let store = Store::new("inv_fw_moved");
@@ -287,7 +284,6 @@ fn a_record_this_build_does_not_read_is_named_rather_than_skipped() {
 fn a_record_filed_under_the_wrong_kind_is_refused() {
     let store = Store::new("inv_kind");
     store.add_base("NPAA00001", "01.00", false);
-    // A base record filed where an update record belongs.
     let base = std::fs::read_to_string(store.record_path(&Store::base("NPAA00001"))).unwrap();
     std::fs::write(
         store.record_path(&Store::update("NPAA00001", "01.01")),
@@ -374,8 +370,6 @@ fn an_update_record_filed_under_another_version_is_refused() {
     );
 }
 
-/// The listings the uninstallers read name the versions the records are
-/// filed as, in byte order, and skip every other file.
 #[test]
 fn the_record_listings_name_the_filed_versions_in_byte_order() {
     let store = Store::new("inv_listings");
@@ -408,10 +402,9 @@ fn the_record_listings_name_the_filed_versions_in_byte_order() {
     );
 }
 
-/// The workspace's shared synthetic store writes the schema this crate
-/// reads, so a test built on it cannot pass against a drifted record.
 #[test]
 fn the_shared_synthetic_store_writes_the_schema_the_store_reads() {
+    // The shared fixture writer exercises the record schema that this crate reads.
     use cellgov_testkit::store as shared;
     assert_eq!(
         shared::INSTALL_RECORD_FORMAT_VERSION,
@@ -448,9 +441,6 @@ fn the_shared_synthetic_store_writes_the_schema_the_store_reads() {
     assert_eq!(update.system_ver.as_deref(), Some("04.4000"));
 }
 
-// The pre-store refusal at [`StoreInventory::read`], the entry point
-// every command that reads the store shares.
-
 fn refusal(store: &Store) -> String {
     match StoreInventory::read(store.root()) {
         Err(InventoryError::PreStore(e)) => e.to_string(),
@@ -467,7 +457,6 @@ fn the_pre_store_firmware_mount_refuses_the_read_and_names_the_reinstall() {
     assert!(msg.contains("cellgov firmware install"), "{msg}");
 }
 
-/// A flat record is invisible to the kind-scoped walk.
 #[test]
 fn a_flat_install_record_refuses_the_read_rather_than_reading_as_empty() {
     let store = Store::new("prestore_record");

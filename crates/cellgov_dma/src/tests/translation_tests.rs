@@ -73,10 +73,10 @@ fn a_transfer_into_a_writable_region_raises_no_fault() {
     assert_eq!(fault(DmaDirection::Put, MAIN), None);
 }
 
-/// The `spu_ea_bound`, `spu_mfc_segment_access` and
-/// `spu_mfc_segment_edges` console captures show each cause.
 #[test]
 fn an_untranslated_or_unbacked_transfer_faults_by_whether_its_effective_segment_is_translated() {
+    // The `spu_ea_bound`, `spu_mfc_segment_access` and
+    // `spu_mfc_segment_edges` console captures show each cause.
     let segment = |ea| Some(MfcCommandError::DataSegment { ea });
     let storage = |ea| Some(MfcCommandError::DataStorage { ea });
     // (the transfer's address, the fault). A 16-byte transfer from

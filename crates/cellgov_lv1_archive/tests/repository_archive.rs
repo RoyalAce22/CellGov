@@ -100,7 +100,6 @@ fn repository_rows_are_well_formed() {
         }
     }
 
-    // Every served node names a source of a known class.
     assert!(!NODES.is_empty());
     for node in NODES {
         assert!(

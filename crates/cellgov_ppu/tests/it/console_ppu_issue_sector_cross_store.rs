@@ -68,7 +68,7 @@ fn console() -> Vec<Console> {
 /// Where the replay places its code.
 const CODE: u64 = 0x1000;
 
-/// Use the console address modulo 64 KB to preserve the L1 set.
+/// Uses the console address modulo 64 KiB to preserve its L1 set.
 fn line_at(console_line: u64) -> u64 {
     0x10_0000 + console_line % 0x1_0000
 }
@@ -80,7 +80,7 @@ const ITERATIONS: u64 = 512;
 /// the line, r4 the count and r5 the stored doubleword.
 fn program(offset: u16) -> (Vec<u32>, usize) {
     let mut w = vec![0x7c89_03a6]; // mtctr r4
-                                   // Align the loop head to 32 bytes, as in the probe's `.p2align 5`.
+                                   // Pad the loop head to a 32-byte boundary, as the probe does with `.p2align 5`.
     w.resize(8, 0x6000_0000); // nop
     let head = w.len();
     w.push(0xf8a3_0000 | u32::from(offset)); // std r5,offset(r3)

@@ -169,9 +169,7 @@ fn each_operand_class_decodes_in_each_mode() {
     }
 }
 
-/// [AltiVec-PEM p:3-14 s:3.2.4.6] a nonzero intermediate result below
-/// 2^-126 underflows before rounding: Java mode denormalizes and rounds
-/// it, non-Java mode gives a zero of its sign.
+/// [AltiVec-PEM p:3-14 s:3.2.4.6] a nonzero intermediate result below 2^-126 underflows before rounding: Java mode denormalizes and rounds it, non-Java mode gives a zero of its sign.
 #[test]
 fn values_just_below_two_to_the_minus_126_denormalize_or_flush() {
     let value = |negative, significand: u128, exponent| Exact {

@@ -43,7 +43,6 @@ fn fields() -> Vec<(String, u64, u32, u64)> {
     .collect()
 }
 
-/// The address, the width and the value of the field `field`.
 fn captured(rows: &[(String, u64, u32, u64)], field: &str) -> (u64, u32, u64) {
     rows.iter()
         .find(|(name, _, _, _)| name == field)
@@ -118,10 +117,9 @@ fn the_console_vlan_fields_are_the_captured_values() {
     );
 }
 
-/// The captured doubleword has bit 63 set, so the console's lv1 fails
-/// each selector of the table and each selector above it with -6.
 #[test]
 fn the_console_lv1_fails_every_vlan_selector_with_minus_6() {
+    // Bit 63 of the captured doubleword selects the refusal before the range check.
     let rows = fields();
     let (_, _, capability) = captured(&rows, "vlan_capability");
     let (_, _, flag) = captured(&rows, "vlan_flag");

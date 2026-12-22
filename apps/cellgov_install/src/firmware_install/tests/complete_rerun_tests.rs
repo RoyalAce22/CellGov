@@ -42,7 +42,6 @@ fn pup_with_package(keys: &KeyVault, core_os_package: &[u8]) -> Vec<u8> {
     )
 }
 
-/// A PUP whose CoreOS package opens and holds `entries`.
 fn pup(keys: &KeyVault, entries: &[(&str, &[u8])]) -> Vec<u8> {
     let package = build_scepkg(keys, &build_core_os_image(entries));
     pup_with_package(keys, &package)

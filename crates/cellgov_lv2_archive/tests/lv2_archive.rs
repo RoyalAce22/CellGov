@@ -623,7 +623,6 @@ fn readme(data: ReadmeData<'_>) -> String {
     )
 }
 
-/// Every generated file of the archive, rendered, keyed by file name.
 fn rendered() -> BTreeMap<String, String> {
     let routes = archive::route_rows();
     let arms = archive::arm_rows(&routes);

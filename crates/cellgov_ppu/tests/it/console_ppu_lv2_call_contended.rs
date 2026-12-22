@@ -124,8 +124,6 @@ fn the_uncontended_yield_lies_within_its_loop_s_spread_of_the_table() {
 
 #[test]
 fn contended_calls_cost_the_console_more_than_the_uncontended_trips() {
-    // `console_ppu_lv2_call_sibling` measures the runnable sibling's share.
-    // `lv2_call_contended_microtest` fits the resumed trips.
     let w = console_words();
     assert!(
         ppu_syscall_resumed_round_trip_cycles(sc::PPU_THREAD_YIELD, Some(0), true)

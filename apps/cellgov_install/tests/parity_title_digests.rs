@@ -62,9 +62,6 @@ struct InstalledBase {
 /// The base entry for `content_id`, or `None` when the store holds no
 /// record for it.
 ///
-/// The record names the tree, so this resolves the same title wherever
-/// the installer puts it.
-///
 /// # Panics
 ///
 /// Panics when the record:

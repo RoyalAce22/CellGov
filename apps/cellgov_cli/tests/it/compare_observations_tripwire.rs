@@ -1,14 +1,7 @@
-//! Guard-liveness gate for the divergence-classifier cluster in
-//! `cellgov_compare`: on any observation pair with at least one byte
-//! divergence, `collect_byte_divergences`, `classify`,
-//! `format_observation_compare_human` and `summarize` all fire, so
-//! the `debug_assert!`s on those paths are evaluated. The fixture is
-//! built in-test from `cellgov_compare`'s public types and carries no
-//! title or external-data state; the gate is honest only while the pair
-//! stays divergent, which
-//! `synthetic_pair_is_constructed_divergent_not_identical` pins. The
-//! `OneMissing` guards are covered by `cellgov_compare`'s in-crate
-//! unit tests.
+//! Exercises classifier, formatter and summary guards with divergent
+//! synthetic observations.
+//!
+//! The fixture must contain divergent bytes to reach the guards.
 
 #![allow(
     clippy::unwrap_used,
@@ -21,15 +14,9 @@ use cellgov_compare::{
     ObservedOutcome, RegionPairOutcome, CODE_REGION_NAME, ELF_HEADER_SIZE,
 };
 
-/// Build a minimal observation pair that diverges in two regions at
-/// three byte runs. Title-agnostic: all addresses, region names, and
-/// data shapes are local to this test and carry no external-data state.
+/// Builds a pair with three divergent runs in two regions.
 ///
-/// Layout: a `code` region of `ELF_HEADER_SIZE` bytes (needed for
-/// `ClassifierContext::from_observation`) with two divergence runs,
-/// plus a `scratch` region with one more run -- three runs total
-/// across two regions, enough to exercise `summarize`'s lowest-
-/// offset comparison across the divergence set.
+/// `ClassifierContext::from_observation` requires at least `ELF_HEADER_SIZE` bytes in `code`.
 fn synthetic_divergent_pair() -> (Observation, Observation) {
     let mut a_code = vec![0u8; ELF_HEADER_SIZE];
     let mut b_code = vec![0u8; ELF_HEADER_SIZE];
@@ -97,9 +84,6 @@ fn divergence_classifier_cluster_fires_on_synthetic_pair() {
 
     let result = compare_observations(&a, &b);
 
-    // Format-time offset guard in observation_compare/format.rs.
-    // Running format on a live divergent result is what makes the
-    // debug_assert silence non-vacuous.
     let formatted = format_observation_compare_human(&result);
     assert!(
         !formatted.is_empty(),
@@ -133,7 +117,6 @@ fn divergence_classifier_cluster_fires_on_synthetic_pair() {
         byte_divs.len()
     );
 
-    // Classifier consumer: classify.rs:232 fires on every run.
     let ctx = ClassifierContext::from_observation(&a)
         .expect("synthetic 'code' region is well-formed and large enough");
     let region_data = |obs: &'static str, name: &str| -> Vec<u8> {
@@ -166,12 +149,6 @@ fn divergence_classifier_cluster_fires_on_synthetic_pair() {
 
 #[test]
 fn synthetic_pair_is_constructed_divergent_not_identical() {
-    // Vacuity pin. If a future edit accidentally makes the synthetic
-    // pair identical (e.g. swapping which buffer gets a 0xBB), every
-    // assertion above passes silently against an empty divergence
-    // set. This test enforces that the constructor itself stays
-    // honest: the gate is meaningful only on actually-divergent
-    // observations.
     let (a, b) = synthetic_divergent_pair();
     assert_ne!(
         a, b,

@@ -23,10 +23,8 @@ const VANISHING: &str = "/dev_hdd0/tmp/vanishing";
 /// connection without its closing reply.
 const DROPPED: &str = "/dev_hdd0/tmp/dropped";
 
-/// The most commands the server reads on one connection.
 const MAX_COMMANDS: usize = 32;
 
-/// The most connections the server accepts.
 const MAX_CONNECTIONS: usize = 8;
 
 /// The most 5 ms waits the server makes for a connection.
@@ -80,7 +78,6 @@ impl Server {
         self.console_waiting(5_000)
     }
 
-    /// A console that waits `io_timeout_ms` for each reply.
     fn console_waiting(&self, io_timeout_ms: u64) -> WebmanConsole {
         WebmanConsole::new(Endpoint {
             ftp_port: self.port,
@@ -282,7 +279,6 @@ fn ending_a_session_that_is_not_open_sends_nothing() {
     assert!(transcript.lines().is_empty(), "{:#?}", transcript.lines());
 }
 
-/// The number of retry lines in a transcript.
 fn retries(transcript: &Transcript) -> usize {
     transcript
         .lines()

@@ -382,10 +382,6 @@ fn hle_opd_ranges_check_every_entry() {
     );
 }
 
-/// The doc-claimed failure modes for the HleOpdSlot waiver, each
-/// refusing containment-based classification: a diverging toc word
-/// (zero is outside the pointer window), a pointer that left user
-/// memory, and a slot past the region image's end.
 #[test]
 fn hle_opd_slot_refuses_non_pointer_shapes() {
     let mk = |a_val: u32, b_val: u32| {
@@ -446,8 +442,6 @@ fn hle_opd_slot_past_region_end_refuses() {
     );
 }
 
-/// A one-byte divergence inside a slot still checks the whole
-/// covering 4-byte slot in both images.
 #[test]
 fn hle_opd_partial_slot_run_checks_covering_slot() {
     let mut r = region("data", 0x820000, 0x10000);

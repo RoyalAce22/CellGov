@@ -78,8 +78,6 @@ fn cli_wire_form_emits_expected_strings() {
 
 #[test]
 fn markdown_wire_form_emits_expected_strings() {
-    // Pin the markdown form (PascalCase) against the CLI form
-    // (kebab) so the two cannot drift apart silently.
     assert_eq!(
         CheckpointTrigger::ProcessExit.kind().as_markdown_label(),
         "ProcessExit"
@@ -96,8 +94,6 @@ fn markdown_wire_form_emits_expected_strings() {
 
 #[test]
 fn all_three_wire_forms_cover_every_variant() {
-    // Pin that wire forms are pairwise-distinct across variants;
-    // two variants must not collapse to the same string.
     let mut cli_seen = std::collections::BTreeSet::new();
     let mut md_seen = std::collections::BTreeSet::new();
     for case in wire_form_cases() {

@@ -1,6 +1,6 @@
-//! Replays the `ppu_issue_mix_switch` console capture with a sibling that
-//! changes instruction class. The two runs use a one-instruction step and
-//! the runtime's default step because sibling pressure updates once per step.
+//! Replays the `ppu_issue_mix_switch` capture with two halves of 16 independent `addi` operations.
+//! Sibling phases hold or switch between 8 dependent `fdiv` and 64 independent `addi` operations.
+//! Compare one-instruction and default steps because sibling pressure updates once per step.
 
 use cellgov_core::{default_budget_for_mode, Runtime, RuntimeMode};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -200,8 +200,6 @@ const FLAG: u64 = 0x6100;
 const STOP: u64 = 0x6000;
 const COUNT: u64 = 0x6080;
 
-/// Returns the main thread's words and its terminal spin address.
-/// The flag changes between the two timed halves.
 fn main_thread() -> (Vec<u32>, u64) {
     let word = |at: u64| ((at - MAIN_CODE) / 4) as usize;
     let mut w = vec![mftb(25)];

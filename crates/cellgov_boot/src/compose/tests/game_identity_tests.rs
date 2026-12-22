@@ -1,5 +1,4 @@
-//! The game half's version: the tree that boots names it, under one
-//! PARAM.SFO key, and the record must agree.
+//! The booted tree's PARAM.SFO supplies the game version. The store record must agree.
 
 use std::path::Path;
 

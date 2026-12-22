@@ -34,9 +34,6 @@ use digests::FIRMWARE_MODULES;
 
 /// The `sys/external` directory of the installed firmware `version`.
 ///
-/// The store keys firmware on version, so the install record names the
-/// tree.
-///
 /// # Panics
 ///
 /// Panics when the store:
@@ -61,8 +58,6 @@ fn firmware_external_dir(version: &str) -> PathBuf {
     });
     let mut found: BTreeMap<String, PathBuf> = BTreeMap::new();
     for entry in entries {
-        // Skipping an unreadable entry would drop a firmware from the
-        // census.
         let entry = entry.unwrap_or_else(|e| {
             panic!(
                 "installed-firmware-tests: reading an entry of {}: {e}",

@@ -11,11 +11,9 @@ fn words(at: u64, words: &[u32]) -> Segment {
 /// [PPC-Book1 p:15 s:1.12.2] Effective address arithmetic wraps from 2^64 - 1 to 0 in 64-bit mode, and from 2^32 - 1 to 0 in 32-bit mode.
 #[test]
 fn a_32_bit_jump_table_continues_at_0_after_the_last_word_below_4_gib() {
-    // The code builds 0xFFFF_FFFF_FFFF_FFF8, so 32-bit code reads the table
-    // at 0xFFFF_FFF8. Its first two entries reach the code's first word.
-    // Its third entry is at 0x0 and reaches the window's `nop` at 0x5004.
-    // The values 0x1_0008 and 0x500C name no word of the window. A code
-    // pointer names the code.
+    // In 32-bit mode the table starts at 0xFFFF_FFF8; its first two entries
+    // reach the code's first word, and its third wraps to 0 for the window's
+    // `nop` at 0x5004.
     let segments = [
         branch_through_table(CODE, &[li(3, -8)]),
         words(0xFFFF_FFF8, &[0x0001_0008, 0x0001_0008]),

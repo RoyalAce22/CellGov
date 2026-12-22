@@ -222,8 +222,7 @@ fn a_send_on_a_pending_port_gets_r3_0_and_changes_nothing() {
 
 #[test]
 fn an_unmasked_raise_on_a_paused_thread_writes_its_status_and_ends_its_pause() {
-    // The wake clears the pause flag [OFW-4.93 lv1 a:0x2C669C], so the
-    // thread is no longer paused.
+    // The wake clears the pause flag [OFW-4.93 lv1 a:0x2C669C].
     let storage = storage(PLUG_BIT);
     let mut hv = booted(true, true, &storage);
     assert_eq!(dispatch(&mut hv, &send(PORT, 0), &storage), raised(true));
@@ -390,10 +389,9 @@ fn a_raise_on_a_plug_past_doubleword_0_writes_and_masks_its_own_doubleword() {
 #[test]
 fn a_second_raise_after_a_wake_is_the_no_running_registers_refusal() {
     const PLUG_10_BIT: u64 = 1 << 53;
-    // The first wake clears the pause flag, and the thread runs again. lv1
-    // signals a raise on it with an interprocessor interrupt
-    // [OFW-4.93 lv1 a:0x2C663C-0x2C6650]. lv1's handler reads the running
-    // registers, and `dispatch_returning` gives none.
+    // The first wake clears the pause flag. The second raise signals an IPI
+    // [OFW-4.93 lv1 a:0x2C663C-0x2C6650]. The handler reads running registers,
+    // but `dispatch_returning` supplies none.
     let storage = storage(PLUG_BIT | PLUG_10_BIT);
     let (mut hv, ids) = paused_on(&[PLUG, 10], true, &storage);
     assert_eq!(

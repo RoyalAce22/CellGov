@@ -336,9 +336,8 @@ fn disassemble_propagates_broken_pipe() {
 
 #[test]
 fn disassemble_address_overflow_marker_is_consistent() {
-    // Non-obvious invariant: checked_pt_loads rejects this geometry
-    // (vaddr+memsz overflows); hand-rolled here to reach the
-    // defensive marker path.
+    // `checked_pt_loads` refuses an overflowing segment end.
+    // Build the segment here to reach the stream's defensive marker.
     let bytes = PPC_NOP_BYTES.to_vec();
     let top = seg(u64::MAX - 3, 0, 4, 4);
     let mut out = Vec::new();

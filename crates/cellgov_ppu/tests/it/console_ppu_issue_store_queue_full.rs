@@ -116,8 +116,8 @@ const ALONE: Sibling = Sibling {
     seeds: &[],
 };
 
-/// Each replay phase uses 16 iterations. Loop 12 needs more than 8 to
-/// settle. Using 512 gives the same cycles and exceeds the test budget.
+/// At 16 iterations, each replay gives the same cycle count as at 512.
+/// Eight iterations are too few for loop 12, and 512 exceeds the test budget.
 const REPLAY_ITERATIONS: u64 = 16;
 
 fn cellgov_loop_cycles(k: usize) -> f64 {

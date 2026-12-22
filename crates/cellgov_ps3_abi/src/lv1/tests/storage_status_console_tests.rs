@@ -18,7 +18,6 @@ const RETURN_WORD_OFFSET: u64 = 32;
 /// The game OS partition, which holds tag 1 in the capture.
 const GAME_OS_PARTITION: u64 = 2;
 
-/// The tag of the game OS partition's request in the capture.
 const GAME_OS_TAG: u64 = 1;
 
 #[test]
@@ -30,10 +29,10 @@ fn the_captured_game_os_request_waits_with_the_kind_that_the_status_core_asks_fo
     assert_eq!(flags[1], ASYNC_STATUS_KIND);
 }
 
-/// The notification write stores 0 at +32 [OFW-4.93 lv1 a:0x253A48-0x253A50],
-/// and the completion function does not write it.
+/// [OFW-4.93 lv1 a:0x253A48-0x253A50]
 #[test]
 fn the_captured_game_os_request_holds_the_0_at_32_with_which_the_status_method_returns_0() {
+    // The notification write clears +32. Completion leaves it alone.
     let entry = bus() + ENTRY_OFFSET + GAME_OS_TAG * ENTRY_BYTES;
     assert_eq!(captured("entries.tsv", entry), GAME_OS_PARTITION);
     assert_eq!(captured("entries.tsv", entry + RETURN_WORD_OFFSET), 0);

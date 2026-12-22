@@ -50,10 +50,10 @@ fn a_cross_version_comparison_reports_the_warning() {
     );
 }
 
-/// Every cross-runner comparison takes this shape: only the CellGov
-/// side composes from the store.
 #[test]
 fn an_unidentified_side_is_named_without_a_warning() {
+    // Every cross-runner comparison takes this shape: only the CellGov
+    // side composes from the store.
     let a = with_identity(identity("4.91", "NPAA00001", "base"));
     let b = with_identity(RunIdentity::default());
     let lines = compare_observations(&a, &b).identity_report("cellgov.json", "oracle.json");
@@ -72,7 +72,6 @@ fn two_unidentified_observations_report_nothing() {
         .is_empty());
 }
 
-/// Two runs of different versions can still agree byte for byte.
 #[test]
 fn a_triple_mismatch_alone_is_not_a_divergence() {
     let a = with_identity(identity("4.91", "NPAA00001", "base"));

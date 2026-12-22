@@ -1,6 +1,7 @@
 //! Replays the `ppu_issue_load_cross_machines` capture for independent loads
-//! that miss L2. Crossing loads serialize their trips to memory. Loads
-//! confined to one line can overlap their trips.
+//! that miss L2. The test checks that each load crossing into a second missing
+//! line adds more than one memory-fetch cost.
+//! Facts: `topic:hw.ppu_storage.l1_sectors`.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
@@ -46,8 +47,8 @@ const CASES: [Body; 8] = [
     Body::Single(8),
 ];
 
-/// Builds the loop with flushed lines, a barrier on each side of `body`,
-/// and a dependent chain after the second barrier.
+/// Builds the loop with 16 flushed lines, a `sync` on each side of `body`,
+/// and 256 dependent `addi` instructions after the second `sync`.
 fn words(body: Body) -> Vec<u32> {
     let mut words = vec![0x7CA6_2B78];
     for _ in 0..16 {

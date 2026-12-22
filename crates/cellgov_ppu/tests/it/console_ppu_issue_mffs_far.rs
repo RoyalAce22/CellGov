@@ -120,6 +120,7 @@ const HELD: [usize; 3] = [12, 13, 14];
 /// The 24- to 48-`li` loops with `fadd` or `stfd` that CellGov times too slowly.
 /// CellGov charges one cycle for each `li` after `mffs`. The next `mffs`
 /// also waits `PPU_MFFS_VSU_COMPLETE_CYCLES` past the `fadd` or `stfd`.
+/// Facts: `topic:hw.ppu_timing.floating_point_unit`.
 const OVER: [usize; 12] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
 /// 48 `li` alone. The console takes 56.77 cycles an iteration and the

@@ -76,7 +76,8 @@ fn index(lines: usize, same_class: bool, sync_before_stores: bool) -> usize {
         .expect("the probe has the case")
 }
 
-/// Builds the captured flush and store loop.
+/// Builds the captured loop: flushes one set of lines, synchronizes, flushes a second set,
+/// optionally synchronizes before stores, then runs the dependent chain.
 fn body(case: Case) -> Vec<u32> {
     let flush = |from: u32| {
         let mut words = vec![from];
@@ -175,7 +176,7 @@ const SYNC_COST_BAND: f64 = 0.25;
 #[test]
 fn a_sync_before_the_stores_costs_the_loop_the_cycles_the_console_does() {
     // The synced control removes overlap between store fetches and flushes.
-    // One flush leaves a free machine. Six or seven can block store fetches.
+    // One flush leaves a free machine. Six or seven flushes can block store fetches.
     let (console, cellgov) = (console(), cellgov());
     let misses: Vec<String> = PAIRS
         .iter()

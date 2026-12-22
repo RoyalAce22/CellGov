@@ -207,10 +207,8 @@ fn a_directory_at_the_entry_path_under_a_later_base_names_the_earlier_probe() {
 fn a_path_that_runs_through_a_file_under_one_base_reads_as_absent_there() {
     let update = scratch("bases_notdir_update");
     let base = scratch("bases_notdir_base");
-    // `Data` is a regular file under `update`, so nothing can live
-    // below it there. Hosts report that as NotFound or NotADirectory
-    // by family; both read as "not under this base", as the mount
-    // layer's per-root probe already reads them.
+    // `Data` is a regular file in the update. Hosts report a read below it as NotFound or NotADirectory.
+    // Both errors allow the same fallback as the mount provider's per-root probe.
     write_file(&update.join("Data"), b"update");
     write_file(&base.join("Data/a.xml"), b"BASE");
     let mut host = Lv2Host::new();

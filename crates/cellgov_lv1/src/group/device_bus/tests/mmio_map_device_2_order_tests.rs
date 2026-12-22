@@ -52,6 +52,7 @@ fn map_device(
     disposition
 }
 
+/// Returns r3 and the first output word, or `None` for a refusal.
 fn r3_r4(disposition: &HypercallDisposition) -> Option<(u64, u64)> {
     match disposition {
         HypercallDisposition::Answered(answer) => {

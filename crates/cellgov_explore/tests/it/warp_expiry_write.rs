@@ -169,7 +169,8 @@ fn the_relation_holds_the_two_steps_the_warp_wrote_for() {
     assert!(!stop.is_truncated(), "a prefix answers for no pair: {stop}");
     let execution = Execution::from_log(&log);
 
-    // Both waiters must run because `units_independent` treats an unobserved unit as dependent.
+    // Both waiters must run.
+    // Otherwise, `units_independent` treats an unobserved unit as dependent.
     assert_eq!(execution.events_of(EARLY).count(), 2);
     assert_eq!(execution.events_of(LATE).count(), 2);
 

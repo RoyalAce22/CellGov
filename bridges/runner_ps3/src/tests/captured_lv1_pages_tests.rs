@@ -2,7 +2,6 @@ use cellgov_observation::console_profile::MICRO_DIR;
 
 use super::*;
 
-/// Writes `text` at `path` under `root`, with its directories.
 fn put(root: &Path, path: &str, text: &str) {
     let path = root.join(path);
     std::fs::create_dir_all(path.parent().expect("parent")).expect("dirs");

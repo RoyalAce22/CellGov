@@ -18,7 +18,6 @@ const OVERRIDE: ConsoleIdentityOverride = ConsoleIdentityOverride {
     mac_address: 0x0200_0000_00AB,
 };
 
-/// The runtime a boot builds for a title run under `identity`.
 fn runtime_under(identity: &RunIdentity) -> Runtime {
     let manifest = TitleManifest {
         content_id: "CG_TEST".to_string(),

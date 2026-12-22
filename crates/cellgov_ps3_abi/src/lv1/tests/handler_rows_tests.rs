@@ -16,16 +16,13 @@ const UNREAD_FIRMWARE: [&str; 7] = ["1.00", "3.55", "3.70", "4.91", "4.92", "4.9
 
 /// One call's handler, as its group's handler table gives it.
 struct HandlerRow {
-    /// The name of the number constant.
     call: &'static str,
     number: u64,
-    /// The length of the group's handler table.
     handlers: usize,
     /// The handler address that the table gives for [`READ_FIRMWARE`].
     read: Option<u32>,
     /// Whether the table has a row for each of [`UNREAD_FIRMWARE`].
     unread: [bool; UNREAD_FIRMWARE.len()],
-    /// The handler address that the test expects.
     address: u32,
 }
 
@@ -105,12 +102,9 @@ fn handler_rows() -> Vec<HandlerRow> {
     ]
 }
 
-/// The least number of rows in [`handler_rows`]. A new row does not
-/// change it, so two calls that each add a row do not edit one line. A
-/// removed row makes the test fail.
+/// Keep the minimum at 47 as new handler rows are added.
 const HANDLER_ROWS_AT_LEAST: usize = 47;
 
-/// The rows ascend strictly by number, so each number has one row.
 #[test]
 fn every_handler_row_is_the_live_table_entry() {
     let rows = handler_rows();

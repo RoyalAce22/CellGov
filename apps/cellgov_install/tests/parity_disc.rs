@@ -45,8 +45,6 @@ fn decrypted_disc_install_matches_the_rpcs3_extracted_eboot() {
     let scratch = scratch::scratch_labeled("disc_parity");
     let vfs = scratch.join("vfs");
 
-    // install_iso runs the APP-keyed decrypt-proof internally; success
-    // means the EBOOT loads.
     let outcome = game_install::install_iso(
         &iso,
         &keys::vault(),

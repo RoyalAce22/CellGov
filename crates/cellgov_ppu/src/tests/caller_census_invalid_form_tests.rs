@@ -1,4 +1,4 @@
-//! Tests register effects used by the caller census.
+//! Tests how invalid instruction forms affect register marks used by the caller census.
 //!
 //! Facts: `hw.ppu_branch.system_call_interrupt_entry`.
 

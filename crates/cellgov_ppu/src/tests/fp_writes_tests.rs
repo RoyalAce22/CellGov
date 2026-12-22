@@ -1,4 +1,4 @@
-//! Destination-write coverage for primary-63 and primary-59 instructions.
+//! Tests that primary-63 and primary-59 instructions write their destination registers.
 
 use strum::IntoEnumIterator;
 

@@ -71,7 +71,7 @@ fn case(c: usize) -> Replay {
     }
 }
 
-/// Fastest console run per case, in cycles per iteration.
+/// The minimum console time per iteration for this case, in cycles.
 fn console() -> Vec<f64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -97,7 +97,7 @@ const ALONE: Sibling = Sibling {
     seeds: &[],
 };
 
-/// Iterations per replay phase. The warmup and timed phases are equal.
+/// Each replay runs this many iterations after the same number of warmup iterations.
 const LOOPS: u64 = 8;
 
 fn cellgov(c: usize) -> f64 {
@@ -108,7 +108,7 @@ fn case_index(stores: usize, sep: usize, barrier: usize) -> usize {
     8 * (stores - 2) + 2 * sep + barrier
 }
 
-/// Allowed relative difference from the console timing.
+/// Maximum relative difference between modeled and console timing.
 const BAND: f64 = 0.20;
 
 #[test]

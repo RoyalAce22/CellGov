@@ -183,7 +183,6 @@ fn the_batch_loop_declares_the_range_as_its_denominator_and_advances_to_it() {
     let (_, sink) = drive_recorded("fuzz_progress_range", &["--count", "150"]);
     assert_eq!(*sink.totals.lock().expect("totals"), vec![(0, 150)]);
     assert_eq!(sink.advanced.load(Ordering::Relaxed), 150);
-    // Three batches of at most 64: the item names walk the range.
     let items = sink.items.lock().expect("items");
     assert_eq!(items.len(), 3);
     assert!(items[0].starts_with("cases 0..=63"), "{}", items[0]);

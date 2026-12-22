@@ -1,5 +1,3 @@
-//! What a module_start refusal renders.
-
 use super::*;
 
 const WAIT_SITE: &str =

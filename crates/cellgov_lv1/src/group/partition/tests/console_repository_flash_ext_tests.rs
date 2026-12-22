@@ -12,7 +12,7 @@ const PROBE: &str = "lv1_repository_flash";
 
 #[test]
 fn the_flash_ext_read_answers_status_0_and_the_captured_node_values() {
-    // The kernel builds lpar 1 and these key words in r3 to r7 before its
+    // The kernel builds lpar 1 and four key fields in r3 to r7 before its
     // `sc` [OFW-4.93 lv2_kernel a:0x8000000000050ddc-0x8000000000050e14]. Its
     // boot SPE create function calls the reader from
     // [OFW-4.93 lv2_kernel a:0x800000000004f23c]. lv1 returns status 0 with

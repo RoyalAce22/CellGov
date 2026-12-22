@@ -51,7 +51,6 @@ fn deploy_creates_the_game_directory_and_stores_every_file_in_place() {
             "STOR /dev_hdd0/game/CGOV00001/CGOV_TEST.TXT (15 bytes)",
         ]
     );
-    // PARAM.SFO, the EBOOT, the sibling and the record: four files.
     assert!(
         transcript.lines().last().is_some_and(
             |line| line.ends_with("= deployed 4 file(s) under /dev_hdd0/game/CGOV00001")
@@ -169,10 +168,9 @@ fn a_self_sibling_with_no_plain_elf_beside_it_is_refused() {
     assert!(console.calls.is_empty(), "{:?}", console.calls);
 }
 
-/// An SPU image sends no syscall, so an ELF32 sibling is not scanned even
-/// when a word of it equals a passive-only number.
 #[test]
 fn an_spu_image_sibling_is_not_scanned() {
+    // The ELF32 fixture contains a word that equals a passive-only syscall number.
     let mut spu = b"\x7fELF\x01\x02\x01\0".to_vec();
     spu.extend_from_slice(&(cellgov_ps3_abi::lv2::syscall::UART_SEND as u32).to_be_bytes());
     let (_scratch, package, target) = with_sibling("other_spu.elf", &spu);

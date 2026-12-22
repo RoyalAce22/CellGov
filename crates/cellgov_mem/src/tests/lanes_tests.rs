@@ -3,10 +3,10 @@
 
 use super::*;
 
-/// Computed outside the crate from the SplitMix64 key stream of
-/// `SYNC_KEY_SEED`.
 #[test]
 fn lane_wire_format_golden() {
+    // Computed outside the crate from the SplitMix64 key stream of
+    // `SYNC_KEY_SEED`.
     assert_eq!(additive_key(), 0x9fbb_01aa_12b5_0999_234d_a09c_663e_b184);
     assert_eq!(
         contribution(LaneIndex::new(1, 0, 0, 0), 3),

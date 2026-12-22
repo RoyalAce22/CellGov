@@ -181,9 +181,7 @@ fn alone_the_instructions_after_an_mftb_wait_for_it_as_on_the_console() {
 
 #[test]
 fn beside_an_mftb_sibling_every_loop_runs_slower_than_alone_as_on_the_console() {
-    // The sibling's cost ranges from 1.5 to 32 cycles per instruction
-    // across three captures. CellGov uses `PPU_SMT_SHARED_STALL_CYCLES`,
-    // the stall for a held divide sibling.
+    // CellGov uses `PPU_SMT_SHARED_STALL_CYCLES`, the stall for a held divide sibling.
     let w = console_words();
     let mut console_longest = 0.0_f64;
     let mut cellgov_waits = Vec::new();

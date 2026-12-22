@@ -51,10 +51,10 @@ fn check<F: Format>(x: Exact) {
 }
 
 /// [PPC-Book1 p:94 s:4.3.6] FR is set when rounding increments the fraction and FI when the result is inexact.
-/// The tiny format is small enough to check every operand pair.
 /// [Verdonk2001Basic p:94 s:1] the rounding rules are format-independent, so they can be tested at any precision and exponent range.
 #[test]
 fn fr_and_fi_follow_the_oracle_on_every_tiny_value() {
+    // The tiny format is small enough to check every operand pair.
     let operands: Vec<Exact> = (0..256)
         .filter_map(|bits| finite::<Tiny>(Policy::PowerPc, bits))
         .collect();
@@ -95,9 +95,9 @@ fn fr_and_fi_follow_the_oracle_over_the_coverage_model() {
 }
 
 /// [PPC-Book1 p:98 s:4.4.3] a disabled overflow gives infinity in round to nearest, the largest finite number toward zero, and by sign toward either infinity; OX and FI are set.
-/// The ppu_reference_vectors console capture reads FR = 1 after each of these overflows, in all four modes and both widths.
 #[test]
 fn a_disabled_overflow_rounds_by_mode_and_sets_fr_and_fi() {
+    // The ppu_reference_vectors console capture reads FR = 1 after each of these overflows, in all four modes and both widths.
     const DOUBLE_INF: u64 = 0x7FF0_0000_0000_0000;
     const DOUBLE_MAX: u64 = 0x7FEF_FFFF_FFFF_FFFF;
     const SINGLE_MAX: u64 = 0x47EF_FFFF_E000_0000;

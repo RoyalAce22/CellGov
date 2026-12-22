@@ -43,10 +43,8 @@ fn micro_root() -> PathBuf {
     cellgov_micro_suite::micro_suite!().dir().to_path_buf()
 }
 
-/// The packaging call of one build script.
 #[derive(Debug, PartialEq, Eq)]
 struct PackageCall {
-    /// The `<name>` argument.
     name: String,
     /// The sibling arguments, by file name.
     siblings: Vec<String>,
@@ -91,7 +89,6 @@ fn driver_call(script: &str) -> Option<PackageCall> {
     Some(PackageCall { name, siblings })
 }
 
-/// The value of the first `<key>=<value>` line of `script`.
 fn setting<'a>(script: &'a str, key: &str) -> Option<&'a str> {
     script
         .lines()

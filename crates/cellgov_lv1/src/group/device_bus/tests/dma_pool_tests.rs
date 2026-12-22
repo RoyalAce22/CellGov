@@ -1,4 +1,4 @@
-//! Checks DMA allocation after a free or after an uncaptured first region.
+//! Checks DMA allocation after a free and after an uncaptured first region.
 
 use super::*;
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};

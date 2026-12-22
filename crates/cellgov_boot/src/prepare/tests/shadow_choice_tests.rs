@@ -13,7 +13,6 @@ use super::build_instruction_shadow;
 use crate::prx::TlsArea;
 use crate::NullSink;
 
-/// Where the title's text starts.
 const TEXT: u64 = 0x1_0000;
 
 /// `lwz r9, 0x40(0)` then `cmpwi cr7, r9, 0`: a pair the full shadow

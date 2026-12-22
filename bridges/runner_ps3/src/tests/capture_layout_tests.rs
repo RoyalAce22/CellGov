@@ -1,7 +1,4 @@
-//! A region whose guest address is not its place in the frame: the
-//! conversion reads the bytes at the payload offset and reports them at
-//! the guest address. And the shared build inputs a capture's sources
-//! name.
+//! Tests guest addresses, frame offsets and shared build inputs in a capture.
 
 use super::*;
 

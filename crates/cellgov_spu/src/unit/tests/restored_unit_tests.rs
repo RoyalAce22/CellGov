@@ -1,3 +1,5 @@
+//! Restoring a snapshot builds the same unit as creating a new unit and then restoring it.
+
 use crate::state::{SpuState, SPU_REG_COUNT};
 use crate::SpuExecutionUnit;
 use cellgov_event::UnitId;

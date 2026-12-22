@@ -84,8 +84,6 @@ fn dump_slices_contiguously_in_manifest_order() {
     assert!(obs.state_hashes.is_none());
 }
 
-/// `runner` is the only record of which decoder produced a committed
-/// observation, so the flag has to reach it.
 #[test]
 fn the_decoder_reaches_the_runner_field() {
     let dump: Vec<u8> = (0..12).collect();
@@ -255,8 +253,6 @@ fn hashed_block_carries_the_shared_settings_and_excludes_the_decoders() {
     );
 }
 
-/// Both decoder pairs stay documented in the file even though neither
-/// is hashed; an operator sets RPCS3 from it.
 #[test]
 fn both_decoder_pairs_are_documented_outside_the_hash() {
     let y = REFERENCE_MODE_CONFIG_YAML;
@@ -270,8 +266,6 @@ fn both_decoder_pairs_are_documented_outside_the_hash() {
     }
 }
 
-/// The whole point of the split: editing the decoder block cannot move
-/// the hash, so both variants of a scenario stay reproducible.
 #[test]
 fn changing_a_decoder_line_does_not_move_the_hash() {
     let swapped = REFERENCE_MODE_CONFIG_YAML.replace(
@@ -323,12 +317,9 @@ fn an_output_named_for_the_other_decoder_is_rejected() {
     );
 }
 
-/// The per-title fixture tree writes a fixed `rpcs3/observation.json`
-/// that `cellgov dev fixture-gen --rpcs3` reads by that name. A name
-/// that claims no decoder cannot file one decoder's answer under the
-/// other's name, so the rule has nothing to say about it.
 #[test]
 fn an_output_naming_no_decoder_is_accepted() {
+    // The fixture workflow passes this filename without a decoder label to fixture generation.
     use std::path::Path;
     for decoder in [Decoder::Interpreter, Decoder::Llvm] {
         assert!(
@@ -343,14 +334,10 @@ fn an_output_naming_no_decoder_is_accepted() {
     }
 }
 
-/// The bridge spells the runner label itself; `cellgov_compare` spells
-/// it again for the live runner. `compare_observations` classifies a
-/// step or state-hash difference as a same-runner mismatch or a
-/// cross-runner note by testing the two labels for equality, so a
-/// drift between the two spellings downgrades a real divergence to a
-/// note.
 #[test]
 fn the_bridge_runner_label_matches_the_live_runners() {
+    // `compare_observations` uses the label to distinguish same-runner divergences from cross-runner
+    // notes.
     use cellgov_compare::runner_rpcs3::Rpcs3Decoder;
     let regions = || {
         vec![NamedMemoryRegion {
@@ -415,9 +402,6 @@ fn a_manifest_with_no_regions_is_rejected() {
     assert!(check_manifest(&manifest_fixture()).is_ok());
 }
 
-/// The loop assigns straight into a slot, so without the guard the
-/// later value wins and the observation's provenance turns on
-/// argument order.
 #[test]
 fn a_flag_given_twice_is_refused_rather_than_overwritten() {
     let argv = |extra: &[&str]| {
@@ -464,7 +448,6 @@ fn a_flag_given_twice_is_refused_rather_than_overwritten() {
     }
 }
 
-/// `--dump` and `--tty` name different captures, not a repeat of one.
 #[test]
 fn two_capture_sources_are_still_the_ambiguity_error_not_a_duplicate_flag() {
     let argv: Vec<String> = [

@@ -350,11 +350,6 @@ fn a_namespace_event_queue_create_and_enqueue_bump_channel_two() {
 
 #[test]
 fn a_second_keyed_create_on_the_same_key_is_eexist() {
-    // A keyed create always asks for a newly created queue, so a
-    // duplicate key is refused rather than resolved. libaudio.prx never
-    // reuses a key: every queue it creates carries the same fixed upper
-    // half with a distinct counter in the low 16 bits. The witness still
-    // records the attempt.
     let mut host = Lv2Host::new();
     let rt = fake_runtime_with_valid_sync_attr(0x10000);
     create_event_queue(&mut host, &rt, NS_KEY);

@@ -61,7 +61,6 @@ fn put(mem: &mut GuestMemory, bus_address: u32, value: u32) {
     mem.apply_commit(range, &value.to_be_bytes()).unwrap();
 }
 
-/// The bus address of node `i` of the tree.
 fn node(i: u32) -> u32 {
     TREE + 16 * i
 }

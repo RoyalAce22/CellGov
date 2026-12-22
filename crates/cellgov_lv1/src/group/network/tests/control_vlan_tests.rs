@@ -89,11 +89,10 @@ fn each_kernel_selector_before_5_gets_r3_0_and_its_id_in_r4() {
 
 #[test]
 fn a_selector_without_an_id_gets_minus_17_zero_extended_and_r4_cleared() {
-    // [OFW-4.93 lv1 a:0x244B24-0x244B54] stores no output, and
-    // [OFW-4.93 lv1 a:0x307F7C] keeps the low word of -17. The handler
-    // keeps all 64 bits of r6 [OFW-4.93 lv1 a:0x307D6C] and the range check
-    // compares all 64 [OFW-4.93 lv1 a:0x244DF0-0x244DF4], so a selector
-    // whose low word is 1 fails.
+    // [OFW-4.93 lv1 a:0x244B24-0x244B54] stores no output. It returns the
+    // low word of -17 [OFW-4.93 lv1 a:0x307F7C]. The handler keeps all 64 bits
+    // of r6 [OFW-4.93 lv1 a:0x307D6C], and the range check compares all 64
+    // [OFW-4.93 lv1 a:0x244DF0-0x244DF4]. Thus a selector whose low word is 1 fails.
     let selectors = [0, 6, 15, 21, 1 << 32, (1 << 32) | 1, u64::MAX];
     assert_eq!(selectors.len(), 7);
     for selector in selectors {

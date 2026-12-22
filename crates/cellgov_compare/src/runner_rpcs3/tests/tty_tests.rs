@@ -100,8 +100,6 @@ fn parse_tty_log_truncated_payload_returns_error() {
     assert!(matches!(result, Err(Rpcs3Error::TtyPayloadTooSmall { .. })));
 }
 
-/// The magic can be the last thing a killed run flushed, leaving the
-/// be32 length half-written.
 #[test]
 fn parse_tty_log_truncated_header_returns_error() {
     let dir = scratch_labeled("rpcs3_tty_hdr");
@@ -154,11 +152,9 @@ fn observe_from_tty_builds_observation() {
     assert!(obs.state_hashes.is_none());
 }
 
-/// A guest emits one struct and names positions inside it, so the
-/// regions can sit apart. Summing sizes would slide every region after
-/// the gap and hand back neighbouring bytes that parse as plausible.
 #[test]
 fn regions_are_sliced_at_their_offsets_across_a_gap() {
+    // The guest writes one struct. Its declared regions can have padding between them.
     let mut payload = vec![0u8; 144];
     payload[..8].copy_from_slice(&[0xAA; 8]);
     payload[16..144].copy_from_slice(&[0xBB; 128]);
@@ -173,11 +169,9 @@ fn regions_are_sliced_at_their_offsets_across_a_gap() {
     assert_eq!(parsed[1].addr, 16);
 }
 
-/// A stale log, or a guest that emitted twice, leaves two frames. The
-/// first is not necessarily the run's; picking it hands back plausible
-/// bytes from the wrong capture.
 #[test]
 fn a_second_frame_past_the_payload_is_refused_rather_than_resolved_by_position() {
+    // A stale log or a guest that writes twice can leave two complete frames.
     let payload = vec![0xAAu8; 8];
     let mut second = TTY_MAGIC.to_vec();
     second.extend_from_slice(&8_u32.to_be_bytes());
@@ -193,8 +187,6 @@ fn a_second_frame_past_the_payload_is_refused_rather_than_resolved_by_position()
     }
 }
 
-/// The magic is four arbitrary bytes; a region can legitimately hold
-/// them. Only an occurrence past the payload is a second frame.
 #[test]
 fn magic_bytes_inside_the_payload_are_region_data_not_a_second_frame() {
     let mut payload = vec![0u8; 12];
@@ -204,8 +196,6 @@ fn magic_bytes_inside_the_payload_are_region_data_not_a_second_frame() {
     assert_eq!(parsed[0].data, payload);
 }
 
-/// The overflowing offset is the number the operator has to correct,
-/// so the refusal has to name it and not only the size.
 #[test]
 fn an_offset_that_overflows_is_named_alongside_its_size() {
     let (_dir, path) = write_tty_log(b"", &[0u8; 8], b"");

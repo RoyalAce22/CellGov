@@ -1,14 +1,8 @@
 //! `diff compare --save-baseline` then `--against-baseline` on the
 //! same manifest must classify MATCH.
 //!
-//! The two runs must observe the same memory regions. A comparison
-//! matches regions by name. A baseline saved without the manifest's
-//! `[observe] memory_regions` reads every region the compare run
-//! captures as a divergence, so no manifest that names a region
-//! classifies MATCH.
-//!
-//! The manifest names the `dma` scenario, which is synthetic: the gate
-//! needs no title, no firmware and no key vault.
+//! The manifest uses the synthetic `dma` scenario and declares a memory
+//! region. The saved baseline and comparison run pair regions by name.
 
 #![allow(
     clippy::unwrap_used,

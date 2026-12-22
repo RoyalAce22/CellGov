@@ -355,7 +355,8 @@ const ALONE: Sibling = Sibling {
     seeds: &[],
 };
 
-/// Times only the second half of the replay. The first half warms the caches and leaves J blocks in the ERAT.
+/// This times only the second half of the replay.
+/// The first half warms the caches and leaves J blocks in the ERAT.
 const ITERATIONS: u64 = 32;
 
 /// CellGov's cycles per iteration for loop `k` of `probe`.

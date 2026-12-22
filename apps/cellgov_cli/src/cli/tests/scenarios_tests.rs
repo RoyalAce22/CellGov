@@ -113,12 +113,10 @@ fn explore_single_unit_returns_none() {
 #[cfg(feature = "microtests")]
 const WHOLLY_EXPLORED: &[&str] = &["mailbox_roundtrip", "atomic_reservation"];
 
-// The `microtests` feature is the one declaration that the ELF set
-// under tests/micro/*/*/build/ exists; without it this test is not
-// compiled, so no invocation can reach it and silently skip.
 #[cfg(feature = "microtests")]
 #[test]
 fn explore_micro_runs_for_elf_microtests() {
+    // The `microtests` feature requires the ELF fixtures under `tests/micro/`.
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
     let repo_root = std::path::Path::new(&manifest_dir)
         .parent()
@@ -135,8 +133,6 @@ fn explore_micro_runs_for_elf_microtests() {
             .unwrap_or_else(|e| panic!("{e}"));
         let ppu_path = base.join(format!("{name}.elf"));
         let spu_path = base.join("spu_main.elf");
-        // The feature declares the microtests built, so a missing
-        // artifact is a hard error rather than a skip.
         assert!(
             ppu_path.is_file() && spu_path.is_file(),
             "microtest {name} not built: expected {} and {}. Build it \
@@ -144,10 +140,7 @@ fn explore_micro_runs_for_elf_microtests() {
             ppu_path.display(),
             spu_path.display(),
         );
-        // The input root is named rather than chdir'd to: the working
-        // directory is process-global, so moving it here would have
-        // moved it for every test running in parallel in this binary,
-        // and a panic between the two calls never restored it.
+        // The working directory is process-global. Pass the input root so parallel tests keep their own path resolution.
         let result = cellgov_explore::explore(
             || {
                 build_lv2_fixture_under(repo_root, name)

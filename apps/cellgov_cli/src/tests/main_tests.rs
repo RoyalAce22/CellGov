@@ -30,9 +30,6 @@ fn collect(command: &clap::Command, prefix: &mut Vec<String>, out: &mut Vec<Stri
     }
 }
 
-/// The routes `dispatch` matches on, spelled the way an operator types
-/// them. A command declared in the tree and missing here would parse
-/// and then reach no handler.
 const DISPATCHED: &[&str] = &[
     "status",
     "firmware install",
@@ -140,7 +137,6 @@ fn default_help_exposes_no_decrypt_dev_entry_points() {
     assert!(dev.find_subcommand("caller-census").is_none());
 }
 
-/// The long help of `dev <subcommand>` in the built CLI tree.
 #[cfg(feature = "decrypt")]
 fn help_of(subcommand: &str) -> String {
     let mut command = Cli::command();

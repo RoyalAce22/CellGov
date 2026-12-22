@@ -52,10 +52,6 @@ fn event_id_hash_matches_eq() {
     assert_ne!(hash(&EventId::new(42)), hash(&EventId::new(43)));
 }
 
-/// Derived `Hash` on a single-field newtype delegates to the
-/// inner `u64`, so wrappers with the same raw value DO hash
-/// identically. The wall against `UnitId`/`EventId` confusion
-/// lives at the type level, not the hash level.
 #[test]
 fn unit_and_event_ids_share_hash_when_raw_collides() {
     assert_eq!(hash(&UnitId::new(7)), hash(&EventId::new(7)));

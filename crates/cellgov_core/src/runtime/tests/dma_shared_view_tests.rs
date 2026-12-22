@@ -206,12 +206,8 @@ fn a_replicated_write_sweeps_the_sibling_space_table() {
 
 #[test]
 fn a_landing_over_a_same_space_alias_sweeps_every_holder_the_issuer_included() {
-    // The issuer's own reservation, over a repeat map inside its own space.
-    //
-    // The issuer holds the reservation in the one table it can hold one
-    // in, over an alias of the bytes its transfer writes. The
-    // `spu_own_put_timing` console capture: the issuer's own put resets
-    // the issuer's reservation when it lands.
+    // The issuer holds a reservation in its own space over an alias of the transfer destination.
+    // The `spu_own_put_timing` capture shows that the issuer's put clears that reservation when the DMA lands.
     let mut rt = shared_segment_with_same_space_alias();
     let issuer = UnitId::new(0);
     let other = UnitId::new(9);

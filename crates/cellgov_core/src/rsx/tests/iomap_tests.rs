@@ -14,9 +14,6 @@ fn identity_returns_offset_unchanged() {
 
 #[test]
 fn unrecorded_iomap_translates_nothing() {
-    // libgcm_sys.sprx marks an unmapped 1 MiB page in its IO offset
-    // table with a sentinel. Its address getters then fail without
-    // writing an out address.
     let m = IoMap::default();
     assert_eq!(m.size, 0, "default IoMap means no iomap recorded");
     assert_eq!(m.translate(0), None);

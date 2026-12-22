@@ -107,8 +107,6 @@ fn an_untagged_completion_wakes_its_issuer_with_no_tag_bit() {
 
 #[test]
 fn a_queued_tagged_transfer_holds_that_tag_groups_bit_until_it_completes() {
-    // Uses tag 5 because at tag 0 the shift `1 << 0` equals the constant 1.
-    //
     // [CBEA p:126 s:9.3.4 MFC Read Tag-Group Query Mask Channel] the mask's bit positions run g1F..g0, so tag group n is the bit of weight 2^n.
     use cellgov_dma::{DmaCompletion, DmaDirection, DmaRequest};
     use cellgov_mem::{ByteRange, GuestAddr};

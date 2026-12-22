@@ -72,7 +72,6 @@ fn run(args: &PpuTraceReplayArgs, format: OutputFormat) -> Result<CommandExitCod
     run_to(args, format, &mut Vec::new())
 }
 
-/// A writer whose every write fails with the kind it holds.
 struct Refusing(std::io::ErrorKind);
 
 impl std::io::Write for Refusing {
@@ -109,7 +108,6 @@ fn args(trace: &Path) -> PpuTraceReplayArgs {
     args
 }
 
-/// The committed console references.
 fn references() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../crates/cellgov_fuzz/tests/fixtures/ppu_reference")
@@ -223,7 +221,6 @@ fn the_report_goes_to_the_writer_and_the_run_ends_in_the_status_its_outcome_name
         trace(&[step(LI, PpuStateSnapshot::zero(), |post| post.gpr[3] = 8)]),
     )
     .expect("writes");
-    // The writer receives the whole report in the format asked for.
     let wrong_args = args(&wrong);
     let report = replay(&wrong_args).expect("replays");
     let mut human = Vec::new();

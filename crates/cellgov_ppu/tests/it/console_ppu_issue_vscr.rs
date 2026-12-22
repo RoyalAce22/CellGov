@@ -83,8 +83,8 @@ fn cellgov_cycles(k: usize, body: &[u32]) -> f64 {
 /// Relative tolerance for the shortfall. The baseline loop falls 3.4% short.
 const GAP: f64 = 0.04;
 
-/// Relative tolerance for loop 6. CellGov starts the next iteration's
-/// `vaddubm` at the `mtvscr` fence and runs 4.29 cycles faster per iteration.
+/// Loop 6 may fall short by up to 7% of the fastest console run.
+/// The test measures the shortfall as `(fastest - CellGov) / fastest`.
 const LOOP_6_GAP: f64 = 0.07;
 
 #[test]

@@ -1,7 +1,4 @@
-//! The `--save-tally` write of a `boot bench --all` sweep over a store
-//! that holds none of the registry's declared cells. Self-contained:
-//! the store is an empty scratch directory, so every cell is not
-//! installed or pending and no boot runs.
+//! The `boot bench --all --save-tally` tally for an empty store, where no registry cell is installed or pending.
 
 use std::path::Path;
 use std::process::Command;

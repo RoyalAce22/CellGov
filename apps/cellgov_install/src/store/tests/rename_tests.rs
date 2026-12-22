@@ -167,14 +167,11 @@ fn off_windows_no_refusal_is_transient() {
     )));
 }
 
-/// The test holds the handle across the first attempt and releases it
-/// in the first wait. The refusal therefore does not depend on how soon
-/// this thread reaches the rename. The wait still sleeps, so the test
-/// outwaits a scanner's own handle on the scratch tree as the policy
-/// would in service.
 #[cfg(windows)]
 #[test]
 fn an_open_handle_under_the_source_is_outwaited() {
+    // The held handle forces the first rename to fail. The wait releases it.
+    // Keep the real delay so a scanner's open handle can also clear.
     let dir = scratch();
     let src = dir.join("src");
     let dst = dir.join("dst");

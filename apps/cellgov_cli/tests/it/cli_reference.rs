@@ -1,5 +1,4 @@
-//! The help an operator reads, and the two generators that publish it.
-//! Self-contained.
+//! Published CLI help checked against the binary and both generators.
 
 use cellgov_testkit::paths::workspace_root;
 use cellgov_testkit::scratch::scratch_labeled;

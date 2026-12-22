@@ -3,7 +3,6 @@
 
 use super::*;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "lv1_spe_interrupt_mask_table";
 
 /// The r2 that the 4.93 lv1 runs with; see `crate::lv1::dispatch`.
@@ -39,11 +38,10 @@ fn word(role: &str) -> (u64, u64) {
     (hex(&row[0]), hex(&row[4]))
 }
 
-/// The TOC slot at r2 - 5016 [OFW-4.93 lv1 a:0x358CA0] points to the
-/// table, and the table's three doublewords are the masks of classes 0 to
-/// 2.
+/// [OFW-4.93 lv1 a:0x358CA0]
 #[test]
 fn the_console_lv1_keeps_the_class_mask_table_that_cellgov_applies() {
+    // The table holds one doubleword for each of classes 0 to 2.
     let (slot, table) = word("toc_slot_class_masks");
     assert_eq!(slot, LV1_TOC - 5016, "the TOC slot of the table");
     for (class, kept) in SPE_INTERRUPT_CLASS_MASKS.into_iter().enumerate() {
@@ -53,11 +51,12 @@ fn the_console_lv1_keeps_the_class_mask_table_that_cellgov_applies() {
     }
 }
 
-/// The slot at r2 - 4616 holds the descriptor of the method that ANDs the
-/// mask [OFW-4.93 lv1 a:0x2FA23C], and the class of the interrupt object
-/// leads at +48 to the method that stores it [OFW-4.93 lv1 a:0x3198F4].
+/// [OFW-4.93 lv1 a:0x2FA23C]
+/// [OFW-4.93 lv1 a:0x3198F4]
 #[test]
 fn the_console_lv1_reaches_the_and_and_the_store_from_the_call() {
+    // Both slots point to descriptors. The TOC slot selects the mask operation, and the class
+    // entry selects the store.
     let (entry_slot, entry_descriptor) = word("toc_slot_mask_entry");
     assert_eq!(entry_slot, LV1_TOC - 4616, "the TOC slot of the method");
     assert_eq!(word("mask_entry_descriptor"), (entry_descriptor, 0x2F_A23C));

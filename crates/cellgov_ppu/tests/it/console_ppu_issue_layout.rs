@@ -1,8 +1,5 @@
-//! Replays the `ppu_issue_layout` capture for instruction-cache placement.
-//!
-//! The same dependent `add` chain starts at each 16-byte fetch-block boundary.
-//! The model keeps runnable siblings on their threads. The held-cell timing
-//! bounds use only captures where the console sibling also held its thread.
+//! Replays the `ppu_issue_layout` capture to compare instruction-cache placement and sibling timing.
+//! Held-cell timing bounds use only captures where the console sibling also held its thread.
 
 use crate::console_ppu_issue_shared::{c_round, eight, round_seeds};
 use crate::console_ppu_issue_timing::{replay, replay_beside, Replay, Seed, Sibling};

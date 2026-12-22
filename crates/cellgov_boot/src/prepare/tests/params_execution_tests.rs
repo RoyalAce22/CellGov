@@ -10,7 +10,6 @@ use super::{resolve_boot_params, BootParams, ParamsError};
 use crate::prepare::ExecutionOptions;
 use crate::{BootError, BootSink};
 
-/// Keeps the warning lines so a test can name which one fired.
 #[derive(Default)]
 struct WarnLog(RefCell<Vec<String>>);
 

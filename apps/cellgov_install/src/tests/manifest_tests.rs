@@ -6,9 +6,7 @@ fn sha(b: u8) -> Sha256 {
     Sha256([b; 32])
 }
 
-// Kept in sorted path order: `serialize_manifest` canonicalizes,
-// so the round-trip test would otherwise compare canonical-vs-
-// input and fail. New entries here must remain sorted.
+// `serialize_manifest` sorts paths, so keep the fixture in canonical order.
 fn sample_manifest() -> FirmwareManifest {
     FirmwareManifest {
         format_version: SUPPORTED_FORMAT_VERSION,
@@ -85,9 +83,9 @@ fn unsupported_format_version_errors_via_parse_manifest() {
     );
 }
 
-/// A v1 manifest states no `[firmware] version`.
 #[test]
 fn a_manifest_from_the_schema_before_this_one_is_refused_by_its_version() {
+    // A v1 manifest has no `[firmware] version`.
     let text = "format_version = 1\n[firmware]\nimage_version = \"0x0004008200000000\"\n\
                 pup_sha256 = \"00000000000000000000000000000000000000000000000000000000000000ff\"\n";
     let err = parse_manifest(text).unwrap_err();
@@ -105,9 +103,7 @@ fn a_manifest_from_the_schema_before_this_one_is_refused_by_its_version() {
 
 #[test]
 fn forged_other_version_via_direct_from_str_is_also_rejected() {
-    // The try_from attribute makes the version check structural;
-    // a caller bypassing parse_manifest and reaching for
-    // toml::from_str directly gets the same rejection.
+    // The `try_from` attribute applies the version check to direct `toml::from_str` calls too.
     let text = "format_version = 1\n[firmware]\nimage_version = \"x\"\nversion = \"4.85\"\npup_sha256 = \"00000000000000000000000000000000000000000000000000000000000000ff\"\n";
     let err = toml::from_str::<FirmwareManifest>(text).unwrap_err();
     assert!(
@@ -347,7 +343,6 @@ fn manifest_verifier_finish_returns_unmatched_paths_in_manifest_order() {
 fn manifest_verifier_mismatch_does_not_count_as_matched() {
     let m = sample_manifest();
     let mut v = ManifestVerifier::new(&m).expect("non-empty");
-    // Wrong digest: returns Mismatch and does not flip matched[].
     assert!(matches!(
         v.verify_one("sys/external/libfs.sprx", &[0xFF; 32]),
         VerifyOutcome::Mismatch { .. }

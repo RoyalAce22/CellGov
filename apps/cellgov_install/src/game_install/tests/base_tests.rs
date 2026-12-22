@@ -25,7 +25,6 @@ fn keys() -> KeyVault {
     crate::test_support::synthetic_vault()
 }
 
-/// One refusal the installer must return before the EBOOT NPD parse.
 #[cfg(feature = "decrypt")]
 struct Refusal {
     name: &'static str,
@@ -93,7 +92,6 @@ const ISO_REFUSALS: &[Refusal] = &[
     },
 ];
 
-/// Checks the refusal `err` and the absent path of one `case` row.
 #[cfg(feature = "decrypt")]
 fn assert_refused(path: &str, case: &Refusal, err: &GameInstallError, vfs: &Path) {
     assert!(
@@ -192,8 +190,6 @@ fn iso_pre_commit_fault_leaves_no_staging_residue() {
         "no record for a failed install"
     );
 }
-
-// --- RAP contract + pre-commit residue (NPDRM EBOOT fixtures) ---------
 
 const NPD_TITLE_ID: &str = "NPUA80001";
 const NPD_CONTENT_ID: &str = "UP9000-NPUA80001_00-TEST";
@@ -315,7 +311,6 @@ fn a_free_license_plans_no_rap_even_when_one_is_supplied() {
 
 #[test]
 fn an_app_keyed_title_plans_no_rap_even_when_one_is_supplied() {
-    // No NPD header at all: same drop, via the `None` arm of the gate.
     assert!(plan_for(None, Some(&[0u8; 16])).is_none());
 }
 
@@ -355,7 +350,6 @@ fn rejects_existing_target_without_force_and_force_bypasses() {
     std::fs::create_dir_all(&final_dir).unwrap();
     std::fs::write(final_dir.join("old"), b"x").unwrap();
 
-    // force=false: the non-empty target is rejected before staging.
     let err = install_pkg(
         &pkg,
         Some(&[0u8; 16]),
@@ -366,8 +360,6 @@ fn rejects_existing_target_without_force_and_force_bypasses() {
     .unwrap_err();
     assert!(matches!(err, GameInstallError::TargetExists { .. }));
 
-    // force=true: the synthetic EBOOT reaches the decrypt proof and
-    // fails there.
     let err = install_pkg(
         &pkg,
         Some(&[0u8; 16]),
@@ -385,12 +377,10 @@ fn rejects_existing_target_without_force_and_force_bypasses() {
     );
 }
 
-/// `finished` means the install completed; a renderer draws its 100%
-/// frame on it. A pre-commit fault must therefore leave it unset, and
-/// the phase trail must stop at the phase that faulted.
 #[cfg(feature = "decrypt")]
 #[test]
 fn a_pre_commit_fault_never_reports_finished() {
+    // The renderer uses `finished` for its 100% frame, so a pre-commit fault must leave it unset.
     use crate::test_support::{codes, RecordingReporter};
     let pkg = npdrm_pkg(1);
     let out = scratch();

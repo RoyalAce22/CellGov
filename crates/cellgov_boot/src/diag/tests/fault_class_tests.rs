@@ -1,6 +1,4 @@
-//! The fault report gives each PPU fault class its own line: the PPE
-//! interrupt with its SRR0, SRR1 cause bits, DSISR and DAR, or the
-//! CellGov stop.
+//! Each fault report line shows either the saved interrupt registers or the CellGov stop.
 
 use super::format_fault;
 use crate::step_loop::PcRing;
@@ -14,7 +12,6 @@ use cellgov_ppu::PpuFaultClass;
 use cellgov_time::{Budget, InstructionCost};
 use strum::VariantArray;
 
-/// The PC every fault in this file stops at.
 const PC: u64 = 0x10;
 
 /// `mcrxr cr5`, the word at [`PC`].

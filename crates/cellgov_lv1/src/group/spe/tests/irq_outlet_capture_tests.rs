@@ -7,7 +7,6 @@ use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_OBJECT_CAPTURE;
 use cellgov_time::GuestTicks;
 
-/// Reads a capture field and checks that both console reads agree.
 fn captured(field: &str) -> u64 {
     let path = cellgov_micro_suite::required_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv");
     let name = path.display().to_string();

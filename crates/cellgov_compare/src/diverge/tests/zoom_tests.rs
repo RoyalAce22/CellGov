@@ -3,9 +3,6 @@
 use super::*;
 use cellgov_trace::{TraceRecord, TraceWriter};
 
-/// Trip-wire: `GPR_FIELD_NAMES[i]` must equal `format!("gpr{i}")`
-/// for `i in 0..32`. A typo (e.g. `"grp19"`) would silently
-/// mislabel a divergence field in the `RegDiff` report stream.
 #[test]
 fn gpr_field_names_match_index() {
     for (i, name) in GPR_FIELD_NAMES.iter().enumerate() {
@@ -129,7 +126,6 @@ fn zoom_lookup_missing_step_on_both_sides_reports_both_missing() {
     ));
 }
 
-/// Trip-wire for the FPR and VR name tables, as for the GPR table.
 #[test]
 fn fpr_and_vr_field_names_match_index() {
     for (i, name) in FPR_FIELD_NAMES.iter().enumerate() {

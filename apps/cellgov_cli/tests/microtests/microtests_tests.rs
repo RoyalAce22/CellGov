@@ -86,9 +86,6 @@ fn every_microtest_boots_bit_identically_twice() {
     );
 }
 
-/// A build without `installed-firmware-tests` leaves out the firmware
-/// and key-vault cases and nothing else, and each of them is in the
-/// table.
 #[test]
 fn only_the_listed_cases_depend_on_the_operators_vfs() {
     let mut left_out: Vec<&str> = CASES
@@ -107,8 +104,6 @@ fn only_the_listed_cases_depend_on_the_operators_vfs() {
     }
 }
 
-/// A microtest that boots under `boot run` but is absent from [`CASES`]
-/// is watched by nothing -- the state that let four of them sit broken.
 #[test]
 fn every_bootable_microtest_is_covered_by_the_table() {
     let suite = cellgov_micro_suite::micro_suite!();
@@ -187,28 +182,21 @@ fn a_scenario_manifest_does_not_declare_a_bootable_microtest() {
         p,
         "[cellgov]\nscenario = \"mailbox\"\n"
     ));
-    // A table header quoted inside a comment is prose, not a
-    // declaration.
     assert!(!declares_a_cellgov_title(
         p,
         "# No [cellgov.title] table here.\n[test]\nname = \"x\"\n"
     ));
 }
 
-/// The microtest tree's own scenario manifest, by name: its `[cellgov]` table
-/// carries an inline `scenario_args` sub-table, which a predicate keyed
-/// on "the manifest has a `[cellgov]` table" or on any nested table
-/// under it would read as a title.
 #[test]
 fn the_data_scenario_manifest_is_not_classified_bootable() {
+    // The scenario's inline `scenario_args` table must not make the file a title manifest.
     let manifest = cellgov_micro_suite::microtest_dir!("spu_mailbox_write").join("manifest.toml");
     let text = std::fs::read_to_string(&manifest)
         .unwrap_or_else(|e| panic!("read {}: {e}", manifest.display()));
     assert!(!declares_a_cellgov_title(&manifest, &text));
 }
 
-/// A table of all-`Any` fields would boot every microtest and assert
-/// nothing, reporting green while checking no behaviour at all.
 #[test]
 fn the_expectation_table_pins_real_values() {
     assert!(!CASES.is_empty(), "the expectation table is empty");
@@ -237,9 +225,6 @@ fn the_expectation_table_pins_real_values() {
     }
 }
 
-/// Each case's directory must actually hold the built ELF, so a
-/// half-built microtest tree fails naming the case rather than at whichever
-/// boot happens to run first.
 #[test]
 fn every_case_has_a_built_elf() {
     for case in CASES {
@@ -263,8 +248,6 @@ fn every_case_has_a_built_elf() {
     }
 }
 
-/// Anchors the frame reader against a hand-built frame, so a parser
-/// bug cannot make every case fail in the same confusing way.
 #[test]
 fn the_cgov_reader_finds_a_frame_behind_a_verdict_line() {
     let case = &CASES[0];
@@ -276,8 +259,6 @@ fn the_cgov_reader_finds_a_frame_behind_a_verdict_line() {
     assert_eq!(cgov_words(case, &tty), vec![0xDEAD_BEEF, 1]);
 }
 
-/// A run stopped with its SPU mid-program writes the unit's local store,
-/// and `dev spu-disasm` reads the capture from the word at the unit's PC.
 #[test]
 fn a_running_spu_units_local_store_disassembles_at_its_pc() {
     let scratch = workspace_root()

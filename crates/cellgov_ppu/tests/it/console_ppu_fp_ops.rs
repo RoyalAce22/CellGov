@@ -1,9 +1,4 @@
 //! Replays scalar floating-point console captures through the differential harness.
-//! `ppu_fp_arith`, `ppu_fp_fma`, and `ppu_fp_unary` cover operand classes, rounding modes, exception enables, and record forms.
-//! `ppu_fp_loads`, `ppu_fp_stores`, `ppu_fpscr_ops`, and `ppu_fpscr_rules` cover memory operations and FPSCR.
-//! The `_sweep` and `_edge_cross` captures start with a cleared FPSCR.
-//! Targeted captures include `ppu_fp_record_cr1_copy`, `ppu_fp_compare_specials`, `ppu_fp_convert_cr1_tiny`,
-//! `ppu_fp_load_offsets_modes`, and `ppu_fp_store_offsets_modes`.
 
 use crate::console_cases::assert_probe_matches;
 

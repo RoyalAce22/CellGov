@@ -35,7 +35,7 @@ fn run(unit: &mut SpuExecutionUnit) -> (YieldReason, Vec<Effect>, Vec<RetiredBar
     let ctx = ExecutionContext::new(&mem).with_trace_per_step(true);
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(100), &ctx, &mut effects);
-    // Step entry reads the clock to anchor the decrementer.
+    // Step entry reads the clock to anchor the decrementer; remove that setup effect to inspect transfers.
     effects.retain(|e| !matches!(e, Effect::ClockRead { .. }));
     (result.yield_reason, effects, unit.drain_barriers())
 }
@@ -92,7 +92,7 @@ fn each_command_but_sdcrz_queues_a_tag_barrier_of_no_bytes() {
 /// [CBE-Handbook p:149 s:6.2.2] the CBE's blocks are the atomic cache's 128-byte lines.
 #[test]
 fn sdcrz_queues_zeros_over_the_whole_blocks_its_size_counts_from_the_block_of_its_address() {
-    // In the `spu_mfc_sdcrz_sizes` console capture, sizes below one block leave it intact.
+    // In the `spu_mfc_sdcrz_sizes` capture, sizes below one block leave the block containing the effective address unchanged.
     // (address, size, the zeroed range's start and length). Sorted by
     // address, then size.
     let rows = [

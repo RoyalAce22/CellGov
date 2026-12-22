@@ -5,8 +5,6 @@
 //! anchor of each gated cell, every title's reference: the reference
 //! firmware times the base install, or the reference firmware alone for
 //! a firmware-shipped title.
-//! Adding a title needs no change here -- drop in a manifest, record
-//! it, commit the baseline.
 //!
 //! The registry is shared but installs vary per operator, so two kinds
 //! of cell skip by name:

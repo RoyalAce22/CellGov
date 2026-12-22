@@ -15,10 +15,8 @@ fn holding_r11() -> StackRefs {
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA, or to 0 when RA is 0.
 #[test]
 fn a_path_that_no_join_marked_reached_joins_as_a_path_that_holds_no_address() {
-    // A path that no join marked as reached joins as a path that holds no
-    // address, so a GPR that only the other path holds an address in can also
-    // hold another value. The first path into an empty state is the state
-    // itself.
+    // A path not marked as reached contributes no address. If only the other path gives a GPR an address, the join also marks it as possibly holding another value.
+    // The first path initializes an empty state with its own values.
     let mut joined = StackRefs::default();
     assert!(
         joined.join_path(&holding_r11()),

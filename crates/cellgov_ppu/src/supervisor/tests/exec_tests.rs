@@ -1,4 +1,4 @@
-//! CellGov requires a thread with supervisor registers and MSR\[PR\] = 0 for privileged forms.
+//! Privileged forms refuse when `MSR\[PR\]` is 1 or the thread has no supervisor registers.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::hw::ppu_supervisor::{

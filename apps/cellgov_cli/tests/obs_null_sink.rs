@@ -2,11 +2,6 @@
 //! instruments after every committed step must produce the same
 //! binary state trace as one that records them.
 //!
-//! Two `boot run` runs per title -- one normal, one under
-//! `CELLGOV_OBS_NULL_SINK=1` -- with `--save-state-trace`; the
-//! trace streams must be byte-identical. Any drift means an
-//! instrument steered execution, which is the boundary
-//! `Lv2Observability` exists to enforce.
 //!
 //! Per-instruction state hashing makes trace size and wall time
 //! scale with the trajectory, so the gate boots only the installed

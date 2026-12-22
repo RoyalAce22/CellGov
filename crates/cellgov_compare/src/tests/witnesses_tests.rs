@@ -221,7 +221,6 @@ fn re_record_reclassifies_absent_that_started_firing() {
     let r = record(Some(&prev), &obs(&[("dcbz", 3)]));
     assert_eq!(r["dcbz"].value, 3);
     assert_eq!(r["dcbz"].class, WitnessClass::AtLeast);
-    // Still-zero stays Absent.
     let r = record(Some(&prev), &obs(&[("dcbz", 0)]));
     assert_eq!(r["dcbz"].class, WitnessClass::Absent);
 }

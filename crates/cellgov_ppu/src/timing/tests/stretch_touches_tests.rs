@@ -1,5 +1,6 @@
-//! The cache model delays pending touch times strictly after a sibling's stall starts.
-//! See [`Caches::stretch_touches`] for the boundary rule.
+//! The cache model delays a pending touch time if it is strictly later than a sibling's stall start.
+//! A time at the start does not move.
+//! See [`Caches::stretch_touches`] for the full rule.
 
 use super::Caches;
 

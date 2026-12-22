@@ -1,7 +1,4 @@
-//! End-to-end tests: the adapter binary's output loads and compares
-//! against a CellGov observation through `cellgov_compare`, the library
-//! behind `cellgov diff observations`. The CLI's own handling of the
-//! command is `cellgov_cli`'s to test, where its binary is built.
+//! Tests the adapter's output through the comparison library behind `cellgov diff observations`.
 
 #![allow(
     clippy::unwrap_used,
@@ -215,8 +212,6 @@ size = "0x4"
         identity: cellgov_compare::RunIdentity::default(),
         runner_firmware: None,
     };
-    // Both files load (no schema error), and the one differing byte is
-    // the divergence.
     let result = compare_files(&cellgov_obs, &work.join("cellgov.json"), &rpcs3_obs_path);
     assert!(result.has_divergence(), "{result:#?}");
     assert_eq!(
@@ -327,12 +322,9 @@ fn adapter_rejects_dump_with_wrong_oracle_config_hash() {
     );
 }
 
-/// The fixture flow in every cell's `REPRODUCTION.md` writes
-/// `tests/fixtures/<id>/rpcs3/observation.json`, a fixed name `cellgov
-/// dev fixture-gen --rpcs3` reads back. The decoder rule must not
-/// forbid it.
 #[test]
 fn adapter_accepts_the_fixture_tree_output_name() {
+    // The fixture workflow passes this filename without a decoder label to fixture generation.
     let work = tmp("fixture_name");
     let out = run_adapter(
         &work,
@@ -429,10 +421,10 @@ fn a_runner_dir_with_no_firmware_refuses_instead_of_writing_an_unstamped_observa
     );
 }
 
-/// The refusal for a title capture lives in `cellgov dev fixture-gen`,
-/// which reads the field back.
 #[test]
 fn omitting_the_runner_dir_leaves_the_firmware_field_absent() {
+    // The refusal for a title capture lives in `cellgov dev fixture-gen`,
+    // which reads the field back.
     let work = tmp("runner_firmware_absent");
     let out = run_adapter(&work, &AdapterRun::LLVM);
     let out_path = work.join("rpcs3_llvm.json");

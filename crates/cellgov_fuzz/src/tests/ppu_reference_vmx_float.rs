@@ -110,7 +110,7 @@ fn float_floor(unit: &str) -> (FloatFloor, &'static [(&'static str, u32)]) {
     }
 }
 
-/// Lists the words of a VR from most to least significant.
+/// Lists the words of a VR from highest to lowest.
 fn words(v: u128) -> Vec<u32> {
     lanes(v, 4, false).into_iter().map(|x| x as u32).collect()
 }

@@ -350,7 +350,6 @@ fn a_merge_replaces_the_pups_rows_and_keeps_the_others() {
     assert_eq!(existing.stubs.len(), 2);
     assert_eq!(existing.gates.len(), 2);
 
-    // A second fold of the same extraction leaves one copy of its rows.
     merge_extraction(&mut existing, new, "3.56", &pups, false).unwrap();
     assert_eq!(existing.kernels.len(), 2);
     assert_eq!(existing.subentries.len(), 2);
@@ -359,8 +358,6 @@ fn a_merge_replaces_the_pups_rows_and_keeps_the_others() {
 #[test]
 fn a_replacing_merge_reports_the_other_same_version_pups_it_removed() {
     let pups = vec![pup("pup-a", "3.56"), pup("pup-b", "3.56")];
-    // The merge replaces the selected PUP's own held row and leaves it
-    // out of the count.
     let mut existing = held(&extraction("pup-a", "kernel-a", "old"));
     existing.kernels.push(kernel("pup-b", "kernel-b", "old"));
     let removed = merge_extraction(

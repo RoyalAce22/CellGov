@@ -67,7 +67,6 @@ fn a_block_naming_both_a_hypervisor_and_its_omission_is_refused() {
     );
 }
 
-/// `firmware verify` joins the hypervisor path onto the entry directory.
 #[test]
 fn a_hypervisor_path_that_could_leave_the_entry_is_refused() {
     for bad in [

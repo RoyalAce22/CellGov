@@ -76,8 +76,6 @@ fn a_candidate_that_is_neither_self_nor_elf_passes_the_walk_to_the_next() {
     );
 }
 
-/// A present file that will not load is a broken dump, not an absent
-/// one: the suites skip the second and fail on the first.
 #[test]
 fn a_dump_whose_only_candidate_is_broken_is_not_reported_as_not_installed() {
     let tmp = TmpDir::new("eboot_walk_all_broken");
@@ -94,9 +92,6 @@ fn a_dump_whose_only_candidate_is_broken_is_not_reported_as_not_installed() {
     );
 }
 
-/// The vault answers every SCE-wrapped candidate the same, so a
-/// refusal stops the walk before a plaintext candidate can boot in
-/// place of the canonical image.
 #[test]
 fn a_vault_that_did_not_load_stops_the_walk_before_a_plaintext_candidate() {
     let tmp = TmpDir::new("eboot_walk_vault_refused");
@@ -114,9 +109,6 @@ fn a_vault_that_did_not_load_stops_the_walk_before_a_plaintext_candidate() {
     );
 }
 
-/// An empty vault refuses every SCE candidate the same way: no APP
-/// keyset in a decrypt build, the missing feature in the other. Either
-/// refusal stops the walk before the plaintext candidate boots.
 #[test]
 fn a_decrypt_refusal_stops_the_walk_before_a_plaintext_candidate() {
     let tmp = TmpDir::new("eboot_walk_decrypt_stopped");
@@ -167,10 +159,9 @@ fn a_refusal_every_candidate_would_share_stops_the_walk() {
     }
 }
 
-/// The manifest names the RAP, so a missing file is a refusal, not the
-/// license-3 free-key fallback.
 #[test]
 fn a_rap_the_manifest_names_is_required() {
+    // An explicit RAP path rules out the license-3 free-key fallback.
     let tmp = TmpDir::new("eboot_rap_required");
     let mut t = title(&["EBOOT.BIN"]);
     t.rap_filename = Some("NPAA00001.rap".to_string());

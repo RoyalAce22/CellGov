@@ -11,7 +11,6 @@ type NamedVersionCase = (
     Option<(SfoVersionKey, &'static str)>,
 );
 
-/// Each row: label, the PARAM.SFO entries, the named version.
 const NAMED_VERSION: &[NamedVersionCase] = &[
     (
         "app_ver_wins_over_version",

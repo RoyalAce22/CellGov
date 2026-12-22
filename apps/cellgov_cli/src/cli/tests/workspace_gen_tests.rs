@@ -61,7 +61,6 @@ fn renderer_replaces_only_marked_regions() {
     assert!(rendered.ends_with("after\n"));
 }
 
-/// The diagram draws only the edges no longer path explains.
 #[test]
 fn an_implied_dependency_is_left_out_of_the_diagram() {
     let dag = render_dag(&three_crates(), THREE_LAYERS).expect("renders");

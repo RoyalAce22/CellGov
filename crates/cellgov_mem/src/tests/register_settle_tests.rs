@@ -108,7 +108,6 @@ fn recorded(expiry: RegisterExpiry) -> GuestMemory {
     mem
 }
 
-/// A batch of 4-byte writes of each value at each address, in order.
 fn batch(writes: &[(u64, u32)]) -> StagingMemory {
     let mut staging = StagingMemory::new();
     for &(addr, value) in writes {

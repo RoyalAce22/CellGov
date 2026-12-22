@@ -93,7 +93,6 @@ fn a_real_mode_bctr_of_a_ctr_a_routine_returns_in_a_stack_slot_through_bctr_leav
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA, or to 0 when RA is 0, and places the sum into RT.
 #[test]
 fn a_copy_of_ctr_that_leaves_r5_before_a_return_through_bctr_keeps_the_second_window_resolved() {
-    // The fixture keeps a copy in r6 to distinguish register-specific marks.
     assert_eq!(after_a_call(&[], &[mfctr(5), li(5, 0)]), SECOND_RESOLVED);
     assert_eq!(after_a_call(&[], &[mfctr(6), li(6, 0)]), SECOND_RESOLVED);
     assert_eq!(after_a_call(&[], &[mfctr(6)]), SECOND_RESOLVED);

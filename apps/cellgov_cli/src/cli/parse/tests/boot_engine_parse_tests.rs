@@ -5,7 +5,6 @@ use clap::Parser;
 
 use super::super::{BootCommand, Cli, Command};
 
-/// The engine `boot run --title t <flags>` asks for.
 fn engine(flags: &[&str]) -> EngineOptions {
     let mut argv = vec!["cellgov", "boot", "run", "--title", "t"];
     argv.extend_from_slice(flags);

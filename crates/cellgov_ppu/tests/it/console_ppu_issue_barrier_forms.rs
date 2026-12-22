@@ -103,12 +103,12 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// Maximum relative difference from the fastest console run, as in `ppu_issue_fp_store_drain`.
+/// The model may differ from the fastest console run by at most this fraction.
 const BAND: f64 = 0.06;
 
-/// Store-multiple loops outside this capture's timing band.
-/// Loops 8 and 9 run slower here than `stmw r24` followed by `lwsync` in `ppu_issue_barrier_multiple`.
-/// Loops 11 and 15 show the 16-word store gap measured in `ppu_issue_stmw_words`.
+/// These store-multiple loops fall outside this capture's timing band.
+/// In `ppu_issue_barrier_multiple`, loops 8 and 9 are slower than `stmw r24` followed by `lwsync`.
+/// In `ppu_issue_stmw_words`, loops 11 and 15 show the measured 16-word store gap.
 const STORE_MULTIPLE: [usize; 4] = [8, 9, 11, 15];
 
 /// The loops of `sync 3` and `ptesync`, alone and after an `std`, each

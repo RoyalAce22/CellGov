@@ -31,7 +31,6 @@ fn is_ident_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
-/// Whether `src` holds `ident` as a whole identifier.
 fn has_ident(src: &str, ident: &str) -> bool {
     let bytes = src.as_bytes();
     src.match_indices(ident).any(|(at, _)| {

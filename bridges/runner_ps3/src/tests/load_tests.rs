@@ -150,7 +150,6 @@ fn interlock(scratch: &ScratchDir, wait_cool: bool, needs_space: bool) -> Interl
     }
 }
 
-/// `admit` on a console whose first page is `first`, counting sleeps.
 fn admit_on(
     console: &mut MemoryConsole,
     first: &str,

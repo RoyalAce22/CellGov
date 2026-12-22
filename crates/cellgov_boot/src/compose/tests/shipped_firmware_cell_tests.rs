@@ -1,5 +1,3 @@
-//! The cell an implicitly selected firmware puts a run in.
-
 use std::path::PathBuf;
 
 use super::*;

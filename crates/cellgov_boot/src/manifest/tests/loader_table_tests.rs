@@ -58,7 +58,6 @@ decoder = "interpreter"
 
 "#;
 
-/// How a refusal row builds its manifest text.
 enum Text {
     /// [`MINIMAL`] with `tail` appended.
     Tail(&'static str),
@@ -93,7 +92,6 @@ impl Text {
     }
 }
 
-/// The refusal a row expects.
 #[derive(Debug)]
 enum Want {
     /// [`ManifestError::Parse`], whatever the message.
@@ -234,9 +232,7 @@ const REFUSALS: &[(&str, Text, Want)] = &[
         Want::Parse,
     ),
     (
-        // Deleting the `is_table` guard would still reject this, via
-        // serde's generic "invalid type" -- so the row has to reach the
-        // message, or it passes without the named refusal existing.
+        // Serde would refuse the same input with a generic error. Check for the loader's message.
         "a scalar cellgov key",
         Text::Whole("cellgov = \"hello\"\n"),
         Want::ParseNamed("must be a table"),
@@ -323,7 +319,6 @@ const LAYOUTS: &[Layout] = &[
         ..NOTHING_OPTIONAL
     }),
     (
-        // override_base_env defaults to None when omitted.
         "[content] files without override_base_env",
         "[content]\nfiles = [\n\
          { guest_path = \"/app_home/Data/Resources/first.xml\", host_path = \"first.xml\" },\n\

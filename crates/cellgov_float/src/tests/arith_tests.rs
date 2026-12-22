@@ -81,8 +81,6 @@ fn every_tiny_sum_and_product_rounds_like_its_exact_value() {
     }
 }
 
-/// A far addend moves the sum strictly off the larger operand, toward the
-/// addend's side, by less than the finest step any format sees.
 #[test]
 fn a_far_addend_rounds_like_a_value_just_off_the_larger_operand() {
     for policy in [Policy::SpuExtended, Policy::Ieee754Cbe] {
@@ -143,10 +141,10 @@ fn every_sticky_sum_keeps_124_significant_bits() {
     assert!(sticky > 1000, "only {sticky} sums were sticky");
 }
 
-/// The worst cancellation a widest operand allows: 1 - (2^125 - 1) * 2^-126
-/// is 1/2 + 2^-126, and alignment drops the addend's lowest bit.
 #[test]
 fn a_widest_operand_that_loses_bits_cancels_one_leading_bit() {
+    // The worst cancellation a widest operand allows: 1 - (2^125 - 1) * 2^-126
+    // is 1/2 + 2^-126, and alignment drops the addend's lowest bit.
     let one = new(false, 1, 0);
     let widest = new(true, (1u128 << 125) - 1, -126);
     let sum = add(one, widest);
@@ -164,9 +162,6 @@ fn an_exactly_cancelling_sum_is_positive_zero() {
     assert!(both_negative_zero.negative);
 }
 
-/// Nothing outside the crate can hand `round_pack` a value that breaks the
-/// sticky invariant: a wide significand, a wide product and a sticky operand
-/// are all refused.
 #[test]
 fn wide_and_sticky_operands_are_refused() {
     assert!(Exact::new(false, 1 << 125, 0).is_none());

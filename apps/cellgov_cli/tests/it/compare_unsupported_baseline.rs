@@ -70,8 +70,6 @@ fn assert_refused(label: &str, manifest_text: &str, section_text: &str) {
         let out = compare(&manifest, flag, value);
         let stdout = String::from_utf8_lossy(&out.stdout);
         let stderr = String::from_utf8_lossy(&out.stderr);
-        // 1 is `exit_codes::FAILED`: the operation ran and failed. A
-        // panic exits 101.
         assert_eq!(
             out.status.code(),
             Some(1),

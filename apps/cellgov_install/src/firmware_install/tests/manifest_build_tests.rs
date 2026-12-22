@@ -81,8 +81,6 @@ fn a_sprx_that_is_neither_an_sce_container_nor_an_elf_is_left_out_of_the_manifes
         "only the bare ELF is a module"
     );
 
-    // The one entry is the ELF's own bytes, not the empty-bytes hash a
-    // recorded placeholder would carry.
     assert_ne!(manifest.files[0].sha256, digest(b""));
     assert_eq!(manifest.files[0].sha256, digest(&bare_elf));
 

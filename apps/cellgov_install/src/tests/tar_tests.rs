@@ -3,7 +3,6 @@
 use super::*;
 use crate::scratch_dir::scratch;
 
-/// Build a single USTAR 512-byte header.
 fn ustar_header(name: &str, prefix: &str, size: usize, typeflag: u8) -> [u8; 512] {
     assert!(name.len() < 100, "name must be < 100 bytes");
     assert!(prefix.len() < 155, "prefix must be < 155 bytes");
@@ -44,10 +43,10 @@ fn parse_long_path_uses_prefix_field() {
     assert_eq!(entries[0].data, body);
 }
 
-/// Populates devmajor/devminor (0x149..0x159) with non-zero ASCII
-/// octals; a reader off-by-8 would splice them into the path.
 #[test]
 fn parse_ignores_devmajor_devminor_when_assembling_path() {
+    // Fill `devmajor` and `devminor` at `0x149..0x159` so a misplaced prefix read changes the
+    // path.
     let name = "f.bin";
     let body = b"x";
     let mut header = ustar_header(name, "", body.len(), b'0');
@@ -75,10 +74,9 @@ fn parse_rejects_unparseable_size() {
     assert!(matches!(err, TarParseError::UnparseableSize { .. }));
 }
 
-/// A size field padded out to nothing is a malformed record, not a
-/// zero-length file the archive asked for.
 #[test]
 fn parse_rejects_a_size_field_holding_no_octal_digits() {
+    // A field of padding differs from an explicit zero size.
     let mut header = ustar_header("f.bin", "", 0, TYPE_REGULAR);
     header[0x7C..0x7C + 12].fill(b' ');
     let err = parse(&header).unwrap_err();
@@ -137,12 +135,9 @@ fn parse_walks_past_a_directory_record_to_the_files_behind_it() {
     assert_eq!(entries[0].data, b"A");
 }
 
-/// The scan advances by a skipped record's declared size just as it
-/// does for a kept one, so an over-long size on a directory record
-/// would otherwise end the archive early and return `Ok` having
-/// dropped everything behind it.
 #[test]
 fn parse_bounds_a_skipped_records_payload_against_the_archive() {
+    // The scan uses the declared payload size even for records it skips.
     let mut data = Vec::new();
     data.extend_from_slice(&ustar_header("bogus_dir/", "", 0x10_0000, TYPE_DIRECTORY));
     data.extend_from_slice(&ustar_header("after.bin", "", 0, TYPE_REGULAR));
@@ -408,7 +403,6 @@ fn extract_tallies_an_entry_that_addresses_no_file_instead_of_dropping_it() {
     assert_eq!(report.written, 1);
     assert_eq!(report.skipped, 2);
     assert!(report.errors.is_empty());
-    // Every entry handed in is accounted for by exactly one tally.
     assert_eq!(
         report.written + report.skipped + report.errors.len(),
         entries.len()

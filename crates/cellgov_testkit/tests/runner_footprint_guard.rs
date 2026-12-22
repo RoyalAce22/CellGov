@@ -26,7 +26,6 @@ const FORBIDDEN: &[&str] = &[
     "cellgov_testkit",
 ];
 
-/// Where the walk starts, relative to the workspace root.
 const RUNNER: &str = "bridges/runner_ps3";
 
 /// The `name = { path = "..." }` entries of a manifest's `[dependencies]`

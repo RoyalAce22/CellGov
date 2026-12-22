@@ -1,13 +1,10 @@
 //! Reproduces the committed LV2 census and the committed hypercall site
 //! tables of the LV1 archive from the operator-owned installed firmware.
 //!
-//! Each test runs one `cellgov` child per `kernel.tsv` row. A child folds
-//! its rows into the tables it finds in its output directory, so each
-//! child writes to a directory of its own. The test then folds the
-//! children's rows together in `kernel.tsv` order, with the merge rules
-//! the commands apply. The LV2 census test then runs one more child into
-//! a copy of the committed tables, and that child's fold leaves each
-//! table byte-identical.
+//! Each child writes to its own directory. The test merges those rows
+//! in `kernel.tsv` order with the command's merge rules.
+//! The LV2 census test runs one child against a copy of the committed
+//! tables and checks that the copy stays byte-identical.
 //!
 //! `CELLGOV_CENSUS_JOBS` sets how many children run at once (floor 1).
 //! The default is half the host's threads, and at most one child for
@@ -215,7 +212,6 @@ fn run_children(root: &Path, command: &str, children: &[Child]) {
     );
 }
 
-/// The failure of one child's run, or `None` when it succeeds.
 fn run_child(root: &Path, command: &str, child: &Child) -> Option<String> {
     let result = Command::new(env!("CARGO_BIN_EXE_cellgov"))
         .args(["dev", command])
@@ -237,7 +233,6 @@ fn run_child(root: &Path, command: &str, child: &Child) -> Option<String> {
     }
 }
 
-/// The rows of `spec`'s table in `dir`.
 fn rows<T>(
     dir: &Path,
     spec: &'static TableSpec,
@@ -433,10 +428,9 @@ fn firmware_reextracts_byte_identical_census_rows() {
     }
 }
 
-/// With `CELLGOV_REGENERATE=1` set, the test writes the re-extracted
-/// tables over the committed ones and compares nothing.
 #[test]
 fn firmware_reextracts_byte_identical_hypercall_rows() {
+    // `CELLGOV_REGENERATE=1` replaces the committed tables instead of comparing against them.
     let root = workspace_root();
     let lv2 = root.join("docs/reference/lv2");
     let committed = root.join("docs/reference/lv1");

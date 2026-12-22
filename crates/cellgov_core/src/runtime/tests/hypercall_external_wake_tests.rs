@@ -11,11 +11,10 @@ use super::{
 
 #[test]
 fn a_raise_that_wakes_a_paused_thread_with_ee_off_makes_it_take_the_mediated_interrupt() {
-    // lv1 wakes thread 1 as for a pause that saved EE = 1. Here the saved
-    // EE = 0, so the return sets LPCR\[MER\] and changes no saved register
-    // [OFW-4.93 lv1 a:0x191C-0x1928]. r11 and r12 keep the saved SRR0 and
-    // SRR1 [OFW-4.93 lv1 a:0x1038-0x103C]. The steps are four calls, the
-    // mediated take, and the finish.
+    // lv1 wakes thread 1 as for a pause that saved EE = 1. Here saved EE = 0,
+    // so the return sets LPCR\[MER\] and changes no saved register
+    // [OFW-4.93 lv1 a:0x191C-0x1928]. r11 and r12 keep saved SRR0 and SRR1
+    // [OFW-4.93 lv1 a:0x1038-0x103C].
     let mut rt = runtime(PLUG_BIT);
     let mut script = setup();
     script.push(call(SEND_SC, PAUSE, &[0]));

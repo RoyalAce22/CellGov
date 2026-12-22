@@ -1,6 +1,5 @@
 use super::*;
 
-/// Whether `dir` lives on a filesystem that folds case.
 fn folds_case(dir: &Path) -> bool {
     std::fs::write(dir.join("probe.md"), "probe").unwrap();
     let folded = dir.join("PROBE.MD").is_file();
@@ -15,8 +14,6 @@ fn a_page_this_run_wrote_is_not_an_orphan_under_the_name_the_directory_kept() {
     std::fs::create_dir_all(&dir).unwrap();
     let folds = folds_case(&dir);
 
-    // An earlier run left the page under a different spelling of
-    // the same content id.
     std::fs::write(dir.join("npaa90007.md"), "old").unwrap();
     let docs = vec![GeneratedDoc {
         path: detail_page_path("NPAA90007"),

@@ -37,7 +37,7 @@ fn loaded_bctr(at: u64) -> Segment {
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn a_real_mode_bctr_enters_the_word_at_the_real_address_of_a_32_bit_word() {
-    // The loaded word names the path past `blr`, which supplies r11 = 76.
+    // The loaded word names the path after `blr`, where r11 is set to 76.
     let without = [loaded_bctr(VECTOR), window(76)];
     assert_eq!(ordinals(0, &without), [(SC, Some(75))]);
     let segments = [
@@ -52,6 +52,7 @@ fn a_real_mode_bctr_enters_the_word_at_the_real_address_of_a_32_bit_word() {
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn a_real_mode_bctr_enters_the_word_that_a_32_bit_word_with_low_bits_set_names() {
+    // `bctr` ignores the low two bits of the loaded address, so 0x3012 reaches 0x3010.
     let segments = [
         loaded_bctr(VECTOR),
         window(76),

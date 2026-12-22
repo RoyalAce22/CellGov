@@ -20,7 +20,6 @@ const WINDOW: DmaWindow = DmaWindow {
 const INSIDE: u64 = WINDOW.real + 0x100;
 const BESIDE: u64 = WINDOW.real + WINDOW.length;
 
-/// The word that a store of 1 makes known.
 const FACT: u32 = 0x5A;
 
 fn range(addr: u64, len: u64) -> ByteRange {

@@ -7,7 +7,6 @@ use std::path::Path;
 
 use super::cases::Case;
 
-/// The ledger's header line.
 const HEADER: &str = "name\tclass\treason\tissue";
 
 /// The names in the gap ledger under `micro_root`.

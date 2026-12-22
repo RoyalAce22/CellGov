@@ -111,11 +111,9 @@ fn a_changed_outcome_is_reported() {
     );
 }
 
-/// A stop condition the run never reaches leaves the step count, the
-/// outcome and every witness intact, so nothing else in the comparison
-/// sees a moved checkpoint.
 #[test]
 fn a_run_taken_at_another_checkpoint_is_reported() {
+    // The run never reaches either stop condition, so the step count, outcome and witnesses agree.
     let failures = disagreements_with(
         &test_identity(),
         CheckpointKind::Pc {
@@ -134,11 +132,9 @@ fn a_run_taken_at_another_checkpoint_is_reported() {
     );
 }
 
-/// A moved budget retires a different trajectory under a step count
-/// that did not move, and the recorded witnesses are at-least bounds
-/// that do not catch it.
 #[test]
 fn a_run_at_another_budget_is_reported() {
+    // The changed budget leaves the step count and the at-least witness checks unchanged.
     let failures = disagreements_with(
         &test_identity(),
         TEST_CHECKPOINT,
@@ -154,8 +150,6 @@ fn a_run_at_another_budget_is_reported() {
     );
 }
 
-/// A file copied from another cell reproduces every witness of its own
-/// run, so only the embedded identity triple names the wrong cell.
 #[test]
 fn an_anchor_measured_against_another_firmware_reports_the_triple() {
     let mut ran = test_identity();
@@ -195,8 +189,6 @@ fn an_anchor_measured_against_another_title_version_reports_the_triple() {
     );
 }
 
-/// A reinstall from another PUP keeps the console-visible version, so
-/// the report carries every compared field.
 #[test]
 fn two_firmwares_sharing_a_version_are_still_told_apart_in_the_report() {
     let mut ran = test_identity();
@@ -216,8 +208,6 @@ fn two_firmwares_sharing_a_version_are_still_told_apart_in_the_report() {
     );
 }
 
-/// The same for the game half: two trees of one version can differ in
-/// the `APP_VER` their PARAM.SFO declares.
 #[test]
 fn two_title_trees_sharing_a_version_are_still_told_apart_in_the_report() {
     let mut ran = test_identity();
@@ -238,8 +228,6 @@ fn two_title_trees_sharing_a_version_are_still_told_apart_in_the_report() {
     );
 }
 
-/// An anchor can predate the install of one half of the identity
-/// triple.
 #[test]
 fn a_half_the_anchor_never_named_is_reported_as_unidentified() {
     let mut ran = test_identity();

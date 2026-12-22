@@ -74,9 +74,9 @@ const ALONE: Sibling = Sibling {
     seeds: &[],
 };
 
-/// Iterations per replay phase. In `ppu_issue_store_miss_eieio`, loops of
-/// the same shape give the same result at 8 and 512 iterations. A run of
-/// 512 iterations exceeds the test budget.
+/// Each replay phase uses 8 iterations. Loops of the same shape in
+/// `ppu_issue_store_miss_eieio` give the same result at 8 and 512 iterations;
+/// 512 exceeds this test's budget.
 const LOOPS: u64 = 8;
 
 fn cellgov() -> Vec<f64> {
@@ -88,7 +88,7 @@ fn cellgov() -> Vec<f64> {
         .collect()
 }
 
-/// Extra cycles when the flush targets the stored line.
+/// Extra cycles in case `c` when the flush targets the stored line rather than the next line.
 fn wait(cycles: &[f64], c: usize) -> f64 {
     cycles[c] - cycles[c + 1]
 }

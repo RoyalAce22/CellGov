@@ -20,7 +20,6 @@ fn joined(pages: &[Page]) -> String {
     pages.iter().map(|page| page.body.as_str()).collect()
 }
 
-/// Each generated page by name.
 fn generated_pages() -> BTreeMap<String, String> {
     render_pages(&command_tree())
         .into_iter()
@@ -28,7 +27,6 @@ fn generated_pages() -> BTreeMap<String, String> {
         .collect()
 }
 
-/// Each `.md` file of the committed `docs/cli/` by name.
 fn committed_pages() -> BTreeMap<String, String> {
     let dir = workspace_root().join("docs/cli");
     let entries = std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("read {}: {e}", dir.display()));
@@ -90,11 +88,10 @@ fn committed_cli_pages_match_the_generator() {
     }
 }
 
-/// The committed pages come from a build without `decrypt`, so only a
-/// feature build needs the normalizer.
 #[cfg(not(feature = "decrypt"))]
 #[test]
 fn a_default_build_matches_the_committed_pages_byte_for_byte() {
+    // The committed pages come from a build without `decrypt`.
     let committed = committed_pages();
     let generated = generated_pages();
     assert_eq!(committed.len(), generated.len());

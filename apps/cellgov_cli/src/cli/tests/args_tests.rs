@@ -70,7 +70,6 @@ fn a_fault_dump_range_reads_hex_fields_and_defaults_the_length() {
     for (spec, expected) in [
         ("0x10000", (0x10000, 0x40)),
         ("0x10000:20", (0x10000, 0x20)),
-        // The longest accepted range, and one ending on the last address.
         ("0x1000:10000", (0x1000, 0x10000)),
         ("0xfffffffffffffff8:8", (0xffff_ffff_ffff_fff8, 8)),
     ] {

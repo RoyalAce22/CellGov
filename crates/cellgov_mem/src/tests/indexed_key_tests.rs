@@ -3,9 +3,9 @@
 
 use super::*;
 
-/// Keys 0 and 1 of the seed-0 stream: the first two PPU state-hash keys.
 #[test]
 fn indexed_key_wire_format_golden() {
+    // Keys 0 and 1 of the seed-0 stream: the first two PPU state-hash keys.
     assert_eq!(indexed_key(0, 0), 0xe220_a839_7b1d_cdaf_6e78_9e6a_a1b9_65f4);
     assert_eq!(indexed_key(0, 1), 0x06c4_5d18_8009_454f_f88b_b8a8_724c_81ec);
 }

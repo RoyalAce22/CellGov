@@ -133,10 +133,7 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// Relative tolerance based on the fastest console run.
 const BAND: f64 = 0.06;
 
-/// Loops above the console band, with `stfd` and `mffs` after 16 or 32 `li`.
-/// The console takes 42 cycles either way. CellGov takes 46 and 62 cycles.
-/// The `ppu_issue_mffs_gap` and `ppu_issue_mffs_far` captures also measure
-/// 42 cycles with `fadd` in place of `stfd` and 16, 24 or 32 `li`.
+/// Loop indexes excluded from the within-band assertion.
 const OVER: [usize; 2] = [19, 22];
 
 #[test]

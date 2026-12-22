@@ -256,7 +256,6 @@ fn golden_hash() -> u64 {
     hash
 }
 
-/// Every host must produce these bits: the pinned hash of the coverage results.
 #[test]
 fn the_coverage_results_match_their_golden_hash() {
     assert_eq!(golden_hash(), GOLDEN);
@@ -339,11 +338,11 @@ fn round_trips(patterns: impl IntoIterator<Item = u64>) -> usize {
     checked
 }
 
-/// Each sign at every exponent edge with every fraction edge, then 65536
-/// patterns from a fixed-seed xorshift32: the bounded form of
-/// [`every_single_precision_pattern_round_trips`].
 #[test]
 fn every_edge_pattern_and_a_fixed_sample_round_trip() {
+    // Each sign at every exponent edge with every fraction edge, then 65536
+    // patterns from a fixed-seed xorshift32: the bounded form of
+    // [`every_single_precision_pattern_round_trips`].
     let mut edges = Vec::new();
     for sign in [0u64, 1 << 31] {
         for exponent in [0u64, 1, 2, 126, 127, 128, 253, 254, 255] {
@@ -365,11 +364,10 @@ fn every_edge_pattern_and_a_fixed_sample_round_trip() {
     assert!(round_trips(sample) > 65536);
 }
 
-/// Every single-precision pattern reads back to itself. CI runs
-/// [`every_edge_pattern_and_a_fixed_sample_round_trip`]; the scheduled
-/// `sweeps` workflow runs this one.
 #[test]
 #[ignore = "exhaustive over 2^32 patterns; the scheduled sweeps workflow runs it"]
 fn every_single_precision_pattern_round_trips() {
+    // CI runs [`every_edge_pattern_and_a_fixed_sample_round_trip`]. The scheduled `sweeps` workflow
+    // runs this test.
     assert!(round_trips(0..=u64::from(u32::MAX)) > 1 << 32);
 }

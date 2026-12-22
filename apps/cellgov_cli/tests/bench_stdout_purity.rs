@@ -1,16 +1,7 @@
 //! The renderer never changes what stdout says.
 //!
-//! The progress bar is only adoptable across the boot family if
-//! turning it on cannot move a byte of the result stream. Each case
-//! runs the same boot twice -- once with the bar (stderr is a pipe
-//! here, so it renders in `Plain`) and once under `--no-progress` --
-//! and holds the two stdouts against each other.
-//!
-//! Both runs must also render: a case whose bar emitted nothing would
-//! compare two identical no-bar runs and pass on a broken renderer, so
-//! each asserts its threshold lines reached stderr. The boot names the
-//! reference cell and uses that cell's cap, so it walks the trajectory
-//! the cell's anchor records over a real result stream.
+//! The bar run must reach the expected stderr lines before comparison.
+//! The boot uses the reference cell's cap and selection.
 //!
 //! Needs an installed title: the contract is about a real boot's
 //! output, and no synthetic input reaches the step loop.
@@ -33,7 +24,6 @@ mod registry;
 mod title_suite_checks;
 use title_suite_checks::by_cost_from;
 
-/// One completed invocation.
 struct Run {
     stdout: String,
     stderr: String,
@@ -77,8 +67,8 @@ fn assert_not_rendered(run: &Run, tag: &str, what: &str) {
     );
 }
 
-/// A boot that dies inside the step loop has rendered already and
-/// still prints no result line, so two such runs agree over nothing.
+/// A boot can emit progress before it fails. Require a result line
+/// before comparing stdout.
 fn assert_result_stream(run: &Run, needle: &str, what: &str) {
     assert!(
         run.stdout.contains(needle),
@@ -147,7 +137,6 @@ fn first_installed(build: impl Fn(&str, &str) -> Vec<String>) -> Baseline {
     panic!("no title in the registry is installed; the purity gate did not run");
 }
 
-/// Re-run a baseline's invocation with `extra` appended.
 fn again_with(baseline: &Baseline, extra: &str) -> Run {
     let mut args: Vec<&str> = baseline.args.iter().map(String::as_str).collect();
     args.push(extra);
@@ -180,14 +169,9 @@ fn blank_token(tok: &str) -> String {
     tok.to_string()
 }
 
-/// Blank every token that measures wall time, line structure kept.
+/// Masks wall time in the result stream.
 ///
-/// Two `BENCH_RESULT` fields and the per-module_start durations are
-/// the only things a boot prints that its own determinism does not
-/// fix. Blanking exactly those leaves the comparison exact over the
-/// rest, which is the whole result stream. The mapping is per line, so
-/// a stray newline on the result stream is a difference rather than
-/// whitespace the token split absorbs.
+/// Keep line breaks so a stray newline still changes the comparison.
 fn blank_measurements(stdout: &str) -> String {
     stdout
         .lines()
@@ -238,9 +222,6 @@ fn the_bench_bar_never_changes_what_stdout_says() {
     );
 }
 
-/// The step loop's liveness reporting is what used to interleave with
-/// guest TTY output on stdout, so this is the case the contract was
-/// written for.
 #[test]
 fn the_boot_run_bar_never_changes_what_stdout_says() {
     let with_bar = first_installed(|title, cap| {

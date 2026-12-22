@@ -11,7 +11,6 @@ use crate::hash::StateHash;
 use cellgov_event::UnitId;
 use cellgov_time::{Budget, Epoch, GuestTicks, InstructionCost};
 
-/// One instance of every variant.
 fn one_of_each() -> Vec<TraceRecord> {
     vec![
         TraceRecord::RunIdentity {

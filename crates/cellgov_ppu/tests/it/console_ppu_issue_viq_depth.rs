@@ -107,7 +107,7 @@ fn bdnz(from: usize, to: usize) -> u32 {
 /// `addi r21..r24,1` in turn: the `addi` after each spaced `fdiv`.
 const SPACE: [u32; 4] = [0x3ab5_0001, 0x3ad6_0001, 0x3af7_0001, 0x3b18_0001];
 
-/// Builds the sibling loop and its exit spin.
+/// Builds a sibling round with `n` dependent `fdiv` instructions and `k` spaced `addi` after each.
 fn sibling(n: usize, k: usize) -> Vec<u32> {
     let mut w = Vec::new();
     for _ in 0..n {
@@ -129,8 +129,7 @@ fn sibling(n: usize, k: usize) -> Vec<u32> {
     w
 }
 
-/// Guest addresses for the replay. The probe aligns both loop heads to
-/// 128-byte cache lines.
+/// The probe aligns both loop heads to 128-byte cache lines.
 const MAIN_CODE: u64 = 0x1000;
 const LOOP: u64 = 0x1080;
 const SIBLING_CODE: u64 = 0x8000;
@@ -144,7 +143,6 @@ const COUNT_DOWN: u32 = 0x3463_ffff;
 /// loop starts, as it does while the probe's main thread sleeps.
 const WARM_UP: u64 = 20_000;
 
-/// Builds the main program and returns its final spin address.
 fn main_thread() -> (Vec<u32>, u64) {
     let word = |at: u64| ((at - MAIN_CODE) / 4) as usize;
     let mut w = vec![COUNT_DOWN, bne(1, 0), mftb(25)];

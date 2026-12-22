@@ -67,10 +67,9 @@ fn each_table_round_trips_its_typed_rows() {
     );
 }
 
-/// The column is a plain integer, so a held row may carry a NID wider
-/// than 32 bits; reading and rendering the row keep it unchanged.
 #[test]
 fn a_held_reach_row_wider_than_a_nid_reads_back_unchanged() {
+    // The archive keeps the export NID as a 64-bit value.
     let held = reach_tsv(&[reach(&pup(1), "sys/a.sprx", 1 << 32, 7)]).unwrap();
     let rows = reach_rows(&parse(&REACH, &held).unwrap()).unwrap();
     assert_eq!(rows[0].export_nid, 4_294_967_296);

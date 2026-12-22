@@ -3,7 +3,6 @@
 
 use super::*;
 
-/// A ledger whose one peek row is `call`, with `status`.
 fn ledger_with(call: &str, status: &str) -> String {
     format!(
         "# Console crash ledger\n\n| Call | Status | Evidence |\n| --- | --- | --- |\n\

@@ -40,7 +40,7 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Fastest and slowest console runs, in core cycles per iteration.
+/// Fastest and slowest console runs for loop `k`, in core cycles per iteration.
 fn console_cycles(words: &[u64], k: usize) -> (f64, f64) {
     let per = |w: u64| (w * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64;
     (per(words[2 * k]), per(words[2 * k + 1]))
@@ -152,8 +152,8 @@ fn the_issue_model_times_each_store_gather_hit_loop_within_the_console_s_spread(
 fn a_load_of_bytes_no_pending_store_wrote_waits_for_no_store() {
     let w = console_words();
     let cycles = cellgov_cycles();
-    // Loop 4 loads an untouched line. Loops 1 to 3 and 5 to 8 load untouched
-    // bytes in or next to a stored block.
+    // Loop 4 loads a line that no store writes. Loops 1 to 3 and 5 to 8 load
+    // bytes that no store writes, either within a stored block or in the next block.
     let (none, _) = console_cycles(&w, 4);
     let (hit, _) = console_cycles(&w, 0);
     assert!(
@@ -180,8 +180,8 @@ fn a_load_of_bytes_no_pending_store_wrote_waits_for_no_store() {
 fn a_store_to_the_block_of_a_written_store_holds_no_load_of_the_written_bytes() {
     let w = console_words();
     let cycles = cellgov_cycles();
-    // Both loads follow completion of the first store. The second store
-    // uses the same block in loop 9 and a different line in loop 10.
+    // Both loads occur after the first store completes. Loop 9's second store
+    // uses the same 16-byte block; loop 10's uses a different line.
     let (same, _) = console_cycles(&w, 9);
     let (apart, _) = console_cycles(&w, 10);
     assert!(

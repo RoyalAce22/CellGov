@@ -107,7 +107,6 @@ fn result_probe(args: &TokenStream) -> Option<String> {
     }
 }
 
-/// Whether the body sleeps for a literal duration.
 fn has_literal_sleep(stream: TokenStream) -> bool {
     fn walk(stream: TokenStream) -> bool {
         let tokens: Vec<TokenTree> = stream.into_iter().collect();
@@ -136,7 +135,6 @@ fn has_literal_sleep(stream: TokenStream) -> bool {
     walk(stream)
 }
 
-/// The byte offset of a `(line, column)` position in `source`.
 fn byte_offset(source: &str, at: proc_macro2::LineColumn) -> usize {
     let line_start = source
         .split_inclusive('\n')

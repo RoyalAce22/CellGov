@@ -4,8 +4,7 @@ use crate::cli::store::read::model::{
     AnchorDoc, BaseDoc, FirmwareDoc, NO_VERSION_KEY, STORE_FORMAT_VERSION,
 };
 
-/// Placeholder identity: these cases build every document by hand and
-/// name no installed content.
+/// Synthetic identity for records built without installed content.
 const TITLE_ID: &str = "TEST00000";
 
 fn firmware(version: &str) -> FirmwareDoc {

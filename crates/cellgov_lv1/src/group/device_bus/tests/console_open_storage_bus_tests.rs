@@ -1,4 +1,4 @@
-//! Checks the storage bus open against the console capture
+//! Checks the storage bus open against the console capture.
 //! `tests/micro/lv1/lv1_storage_bus_open`.
 
 use super::*;

@@ -37,7 +37,6 @@ fn tb_to_ticks_is_the_least_tick_that_reaches_the_time_base() {
 fn tb_to_ticks_rounds_a_fraction_up_and_refuses_a_zero_denominator() {
     // 386 time-base ticks over 32 runs: 482.5 ticks.
     assert_eq!(tb_to_ticks(386, 32), 483);
-    // 384 over 32 is 480 exactly.
     assert_eq!(tb_to_ticks(384, 32), 480);
     assert_eq!(tb_to_ticks(1, 0), u64::MAX);
     assert_eq!(tb_to_ticks(u64::MAX, 1), u64::MAX);
@@ -68,7 +67,6 @@ fn ticks_to_nsec_rounds_down_and_is_exact_at_399_ticks() {
     assert_eq!(ticks_to_nsec(3), 0);
     assert_eq!(ticks_to_nsec(4), 1);
     assert_eq!(ticks_to_nsec(TICKS_PER_SECOND), 1_000_000_000);
-    // No overflow at the top of the range.
     assert_eq!(
         ticks_to_nsec(u64::MAX),
         (u64::MAX as u128 * 125 / 399) as u64

@@ -103,7 +103,6 @@ const ALONE: Sibling = Sibling {
     seeds: &[],
 };
 
-/// Each replay phase uses 8 iterations, which gives the same timing as 512.
 const LOOPS: u64 = 8;
 
 /// Returns CellGov cycles per iteration in case order.

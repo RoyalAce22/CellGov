@@ -25,7 +25,6 @@ const DATA_GROUP_LISTS: &[(&str, &str)] = &[
     ("apps/cellgov_install", "install_data_targets"),
 ];
 
-/// The member whose gated targets drive the live console.
 const LIVE_CONSOLE_MEMBER: &str = "bridges/runner_ps3";
 
 /// The member paths in the root manifest's `[workspace]` list.

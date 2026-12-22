@@ -16,7 +16,6 @@ use crate::prx::TlsArea;
 
 /// The thread the module_start unit runs as. No unit holds this id.
 const OWNER: UnitId = UnitId::new(7);
-/// The module_start entry point.
 const ENTRY: u64 = 0x1_0000;
 /// The base of the TLS area, clear of the entry.
 const TLS: u64 = 0x2_0000;

@@ -8,7 +8,6 @@ use crate::console_ppu_issue_reload_return::{
 };
 
 /// The loop repeats the same pass because every touch misses L2.
-/// A replay of 512 iterations exceeds the test budget.
 const ITERATIONS: u64 = 128;
 
 /// The largest share of the cycles that one touch adds to the console's

@@ -76,7 +76,6 @@ fn the_printed_steps_per_sec_is_the_rounded_quotient() {
         budget: Budget::new(256),
         outcome: BootOutcome::MaxSteps,
     };
-    // 390435 / 3.0385134 s = 128495.40...
     assert_eq!(r.steps_per_sec(), 128_495);
     assert!(format_bench_result(&r).contains(" steps_per_sec=128495 "));
     // Half a unit rounds up: 3 steps in 2 s is 1.5 per second.
@@ -136,7 +135,6 @@ fn line_with(key: &str, value: &str) -> String {
     line(key, Some(value))
 }
 
-/// Each row is a case name, a stdout and the error the parse returns.
 fn parse_error_cases() -> Vec<(String, String, ParseBenchError)> {
     use ParseBenchError as E;
     let missing = [
@@ -151,7 +149,6 @@ fn parse_error_cases() -> Vec<(String, String, ParseBenchError)> {
         ("run_index", "last", E::MalformedRunIndex),
         ("steps", "abc", E::MalformedSteps),
         ("wall_ns", "xyz", E::MalformedWallNs),
-        // A wall beyond u64 nanoseconds is malformed, not clamped.
         ("wall_ns", "99999999999999999999999", E::MalformedWallNs),
         ("budget", "lots", E::MalformedBudget),
     ];
@@ -219,8 +216,6 @@ fn parse_bench_result_errors_on_unknown_outcome() {
     }
 }
 
-/// A skipped token is data the caller renders, never a print from
-/// inside the reader.
 #[test]
 fn a_skipped_token_comes_back_as_a_warning() {
     let stdout = "BENCH_RESULT run_index=0 steps=1 wall_ns=1 steps_per_sec=fast budget=256 outcome=ProcessExit shiny=yes\n";

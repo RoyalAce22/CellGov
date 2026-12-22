@@ -138,8 +138,6 @@ fn finite_operand_triples_round_once_like_the_oracle_in_every_mode_and_width() {
 }
 
 /// [PPC-Book1 p:101 s:4.5.2] the operand bits that alignment shifts out are ORed into the X' bit, which takes part in the add and the rounding.
-/// Terms too far apart for the test's sum: the addend survives only as a
-/// sticky bit, which decides the directed modes.
 #[test]
 fn an_addend_shifted_out_entirely_still_rounds_the_result_in_every_mode() {
     const DDEN: u64 = 1;
@@ -175,10 +173,10 @@ fn an_addend_shifted_out_entirely_still_rounds_the_result_in_every_mode() {
     }
 }
 
-/// The `ppu_fp_fma_modes` console capture: (1 + 2^-27)^2 - (1 + 2^-26) is
-/// 2^-54, where a product rounded first gives 0.
 #[test]
 fn the_product_is_not_rounded_before_the_sum() {
+    // The `ppu_fp_fma_modes` console capture: (1 + 2^-27)^2 - (1 + 2^-26) is
+    // 2^-54, where a product rounded first gives 0.
     const A: u64 = 0x3FF0_0000_0200_0000; // 1 + 2^-27
     const B: u64 = 0xBFF0_0000_0400_0000; // -(1 + 2^-26)
     const M54: u64 = 0x3C90_0000_0000_0000;
@@ -214,9 +212,9 @@ fn the_product_is_not_rounded_before_the_sum() {
 }
 
 /// [PPC-Book1 p:92 s:4.3.3] an exact zero sum of opposite signs is +0 in every mode except toward -infinity, where it is -0.
-/// The `ppu_fp_fma_modes` console capture: fnmadd and fnmsub negate that zero.
 #[test]
 fn an_exact_zero_result_is_signed_by_the_mode_then_negated() {
+    // The `ppu_fp_fma_modes` console capture: fnmadd and fnmsub negate that zero.
     for precision in [PpcPrecision::Double, PpcPrecision::Single] {
         for rounding in MODES {
             let zero = if rounding == Rounding::TowardNegative {
@@ -374,12 +372,12 @@ fn an_infinity_operand_gives_an_exact_infinity_negated_by_the_negated_forms() {
     }
 }
 
-/// The `ppu_fp_fma_modes` console capture: an operand outside the single
-/// exponents gives fmadds the generated QNaN with no cause. This holds for
-/// the operand as FRA, FRB or FRC, unless an operand is a NaN or an
-/// infinity. The `ppu_fp_fma_range_order` capture shows the same for fnmsubs.
 #[test]
 fn a_single_operand_outside_the_single_exponents_gives_the_generated_nan() {
+    // The `ppu_fp_fma_modes` console capture: an operand outside the single
+    // exponents gives fmadds the generated QNaN with no cause. This holds for
+    // the operand as FRA, FRB or FRC, unless an operand is a NaN or an
+    // infinity. The `ppu_fp_fma_range_order` capture shows the same for fnmsubs.
     const P127: u64 = 0x47E0_0000_0000_0000;
     const P128: u64 = 0x47F0_0000_0000_0000;
     const M149: u64 = 0x36A0_0000_0000_0000;

@@ -177,7 +177,6 @@ fn detail_page_path_and_link_name_the_same_file() {
         detail_page_link("NPAA00002"),
         "[NPAA00002](titles/NPAA00002.md)"
     );
-    // The index sits in the page directory, beside the page it links.
     assert_eq!(
         std::path::Path::new(DETAIL_DIR)
             .join(INDEX_NAME)

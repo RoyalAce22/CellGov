@@ -53,7 +53,6 @@ fn drain(mem: &mut GuestMemory, stores: &[(u64, u32)]) -> Result<usize, MemError
     drained
 }
 
-/// Each producer of a register store refusal, with the error it gives.
 fn refusals() -> Vec<(&'static str, MemError)> {
     let mut mem = memory();
     let refused = [0, 0, 0, 1];

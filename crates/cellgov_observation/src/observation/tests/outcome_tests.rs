@@ -3,8 +3,6 @@
 use super::*;
 use strum::VariantArray;
 
-/// Trip-wire: iterates `Self::VARIANTS` so a new variant is
-/// automatically covered.
 #[test]
 fn outcome_variants_are_distinct() {
     for (i, a) in ObservedOutcome::VARIANTS.iter().enumerate() {

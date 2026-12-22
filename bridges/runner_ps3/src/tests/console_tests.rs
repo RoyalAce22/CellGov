@@ -13,7 +13,6 @@ use crate::load::parse_load;
 /// identifier replaced by a synthetic value of the same shape.
 const PAGE: &str = include_str!("fixtures/cpursx.html");
 
-/// The name the tests give the tracked reference profile.
 const PROFILE: &str = "fixture-cex";
 
 /// The tracked profiles, with the reference profile's hard fields under

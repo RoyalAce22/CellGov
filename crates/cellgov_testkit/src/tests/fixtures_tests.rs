@@ -7,9 +7,9 @@ use cellgov_event::UnitId;
 use cellgov_trace::{TraceReader, TraceRecord, TracedEffectKind};
 use std::collections::BTreeMap;
 
-/// `li r11, 22` is `addi r11, r0, 22`: opcode 14, rD 11, rA 0.
 #[test]
 fn the_exit_stub_loads_sys_process_exit_into_r11_then_traps() {
+    // The first word encodes `addi r11, r0, 22` with opcode 14.
     assert_eq!(
         process_exit_stub(),
         [0x39, 0x60, 0x00, 0x16, 0x44, 0x00, 0x00, 0x02]
@@ -25,16 +25,14 @@ fn unloadable_lv2_scenario() -> ScenarioFixture {
     lv2_driven_scenario(b"not an elf".to_vec(), Vec::new(), Budget::new(1), 1, spu)
 }
 
-/// The builder cannot refuse from inside its seed callback, so a debug
-/// build names the loader's refusal there.
 #[cfg(debug_assertions)]
 #[test]
 #[should_panic(expected = "the microtest PPU ELF failed to load")]
 fn an_lv2_driven_scenario_whose_ppu_image_does_not_load_names_the_cause() {
+    // The seed callback cannot return the loader's refusal.
     let _ = unloadable_lv2_scenario().build_runtime();
 }
 
-/// A release build leaves the registry empty for the caller to check.
 #[cfg(not(debug_assertions))]
 #[test]
 fn an_lv2_driven_scenario_whose_ppu_image_does_not_load_registers_no_unit() {
@@ -503,10 +501,9 @@ fn fake_isa_scenario_mailbox_has_message() {
     );
 }
 
-/// The lowest-clock order ends on unit 1's byte. The byte names the
-/// writing unit, so another order ends on the other unit's byte.
 #[test]
 fn store_order_ends_on_the_last_writer_s_own_value() {
+    // Each unit writes a distinct byte. The lowest-clock order ends on unit 1's byte.
     use cellgov_mem::GuestMemory;
     use cellgov_trace::StateHash;
 

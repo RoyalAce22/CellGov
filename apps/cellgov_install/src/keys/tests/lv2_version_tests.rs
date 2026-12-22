@@ -71,7 +71,6 @@ fn a_version_word_outside_the_dotted_shape_renders_as_hex() {
     assert_eq!(version_label(0x0003_5500_0000_0000), "0003550000000000");
     assert_eq!(version_label(0x0003_0055_0000_0001), "0003005500000001");
     assert_eq!(version_label(0x0003_00AB_0000_0000), "000300ab00000000");
-    // A three-digit major is no dotted label `parse` reads back.
     assert_eq!(version_label(0x0064_0055_0000_0000), "0064005500000000");
 }
 

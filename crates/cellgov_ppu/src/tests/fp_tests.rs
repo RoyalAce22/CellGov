@@ -36,8 +36,8 @@ fn run59(xo: u16, fra_v: f64, frb_v: f64, frc_v: f64) -> f64 {
 
 #[test]
 fn fmadd_uses_fused_multiply_add() {
-    // The exact product lies halfway between doubles. Rounding the product up gives a
-    // sum of 2, while adding to the exact product gives 1.
+    // The exact product is halfway between representable doubles. Rounding it before
+    // adding gives 2; the fused result is 1.
     let a = 100_000_001.0_f64;
     let c = 100_000_003.0_f64;
     let b = -10_000_000_400_000_002.0_f64;

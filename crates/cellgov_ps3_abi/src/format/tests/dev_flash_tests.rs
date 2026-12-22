@@ -4,9 +4,7 @@ use super::{
 
 #[test]
 fn internal_stems_carry_no_directory_or_extension() {
-    // The loop below passes vacuously on an empty list, and a
-    // firmware-exec boot that adds no internal module to its candidate
-    // set fails later and somewhere else.
+    // Firmware-exec boot needs at least one internal module candidate.
     assert_eq!(FIRMWARE_INTERNAL_PRX_STEMS.len(), 1);
     // The load site joins each stem with a directory and a .sprx/.prx
     // suffix. A stem that already carries either resolves to a path

@@ -2,7 +2,6 @@
 
 use super::*;
 
-/// Each row: label, the struct's `size_of`, its on-disk size.
 const SIZES: &[(&str, usize, usize)] = &[
     (
         "pup_header_size_is_0x30",

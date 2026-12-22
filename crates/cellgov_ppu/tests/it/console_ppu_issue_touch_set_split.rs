@@ -36,7 +36,7 @@ const ADDS: [u32; 4] = [0x3b18_0001, 0x3b39_0001, 0x3b5a_0001, 0x3b7b_0001];
 /// `addi r23, r23, 128`: the next pass's set.
 const NEXT_PASS: u32 = 0x3af7_0080;
 
-/// The ring maps the buffer. The replay leaves r30 unread.
+/// The ring maps the buffer; the replay does not read `r30`.
 const SEEDS: &[Seed] = &[
     Seed::Ring(30, CONFLICT, 512 * 1024, false),
     Seed::Gpr(20, CONFLICT),
@@ -58,8 +58,8 @@ fn body(k: usize) -> Vec<u32> {
     }
 }
 
-/// At 264 passes, replay timing matches the 512th pass. The first 256
-/// passes only complete the cycle over the L1 sets and 64 KB groups.
+/// The first 256 passes complete the cycle over L1 sets and 64 KB groups.
+/// After 264 warm passes, replay timing matches the console's 512th pass.
 const WARM_PASSES: u64 = 264;
 
 /// The passes a replay times after [`WARM_PASSES`].

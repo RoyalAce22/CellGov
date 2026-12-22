@@ -13,7 +13,6 @@ use super::ohci_declare_tests::{bases, declared};
 use super::ohci_start_memory_tests::{prepare, start};
 use super::*;
 
-/// The pc of the faulting instruction in this file.
 const PC: u64 = 0x8000_0000_0024_F000;
 
 /// The real address of HccaFrameNumber in the HCCA that both controllers

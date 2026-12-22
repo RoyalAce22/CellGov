@@ -77,8 +77,6 @@ fn every_run_is_compared_against_the_first() {
     assert!(failures[0].contains("run 3 retired 11"), "got {failures:?}");
 }
 
-/// A run whose stream is missing cannot show its witnesses agree, so it
-/// must not pass for one that did.
 #[test]
 fn a_run_with_no_stream_is_a_disagreement() {
     let runs = set_of(&[Duration::from_millis(100); 3]);
@@ -97,11 +95,9 @@ fn identical_witness_streams_disagree_nowhere() {
     assert!(witness_disagreements("run 1", stream, "run 2", stream).is_empty());
 }
 
-/// The steps/outcome comparison cannot see this, and the anchor check
-/// reads run 1 alone, so without the witness check a counter that
-/// moves between runs passes the gate.
 #[test]
 fn a_witness_that_moved_between_runs_is_a_determinism_break() {
+    // The anchor checks only the first run, and the two runs agree on steps and outcome.
     let streams = [
         "BENCH_HOST_INVARIANT_BREAKS_WITNESS: count=73\n".to_string(),
         "BENCH_HOST_INVARIANT_BREAKS_WITNESS: count=76\n".to_string(),

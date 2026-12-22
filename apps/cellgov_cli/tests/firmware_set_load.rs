@@ -2,9 +2,8 @@
 //! against the user's full installed firmware: every viable
 //! `sys/external` module, selected by import-closure viability.
 //!
-//! The (namespace, NID) export key is what makes the full-install
-//! load possible; a regression to NID-only resolution surfaces here
-//! as `ConflictingExport` long before any title boot sees it.
+//! Export resolution keys on both namespace and NID.
+//! Keying on NID alone produces `ConflictingExport`.
 //!
 //! Requires the `installed-firmware-tests` feature and a firmware set
 //! installed by `cellgov firmware install`.
@@ -120,7 +119,6 @@ fn load_firmware_set_against_installed_data_is_coherent() {
     let image = load_firmware_set(bytes_by_path, &mut memory, firmware_base)
         .unwrap_or_else(|e| panic!("load_firmware_set failed: {e:?}"));
 
-    // (a) Identity bijection: loaded ids == input ids.
     let loaded_ids: BTreeSet<PrxModuleId> = image.loaded.keys().copied().collect();
     assert_eq!(image.loaded.len(), n_inputs, "loaded count != input count");
     assert_eq!(
@@ -128,7 +126,6 @@ fn load_firmware_set_against_installed_data_is_coherent() {
         "loaded ids differ from input ids (synthesized or dropped)"
     );
 
-    // (b) Export-table == union of every module's (library, NID) pairs.
     let union: BTreeSet<(&str, u32)> = image
         .loaded
         .values()
@@ -169,7 +166,6 @@ fn load_firmware_set_against_installed_data_is_coherent() {
         }
     }
 
-    // (c) topological_order is a true permutation of loaded keys.
     let order_set: BTreeSet<PrxModuleId> = image.topological_order.iter().copied().collect();
     assert_eq!(
         order_set.len(),
@@ -181,8 +177,6 @@ fn load_firmware_set_against_installed_data_is_coherent() {
         "topological_order keys != loaded keys"
     );
 
-    // (d) Topological property: every import target precedes its
-    // importer in the order.
     let position: BTreeMap<PrxModuleId, usize> = image
         .topological_order
         .iter()
@@ -212,8 +206,6 @@ fn load_firmware_set_against_installed_data_is_coherent() {
         }
     }
 
-    // (e) Layout: every module's full resident range fits inside
-    // the firmware region and ranges are pairwise disjoint.
     let mut ranges: Vec<(u64, u64, String)> = image
         .loaded
         .values()

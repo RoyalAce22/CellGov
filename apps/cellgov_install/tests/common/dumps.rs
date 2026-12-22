@@ -1,10 +1,5 @@
-//! The operator's dump root: the one external-data location a run may
-//! relocate.
-//!
-//! Dumps are the operator's own PKG / disc / PUP files, often too
-//! large to sit inside the checkout, so `CELLGOV_DUMPS_DIR` may point
-//! elsewhere. The override selects where fixtures are read from --
-//! never whether a test runs or what it asserts.
+//! The dump root contains the operator's PKG, disc and PUP files.
+//! `CELLGOV_DUMPS_DIR` selects where tests read those fixtures.
 //!
 //! Expected layout:
 //!

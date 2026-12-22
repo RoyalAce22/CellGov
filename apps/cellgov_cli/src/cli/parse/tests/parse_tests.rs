@@ -5,7 +5,6 @@ use clap::{CommandFactory, Parser};
 use super::globals::{reads_format, reads_vfs_root, renders_progress};
 use super::*;
 
-/// Parse one invocation, with the program name prepended.
 fn parse(argv: &[&str]) -> Result<Cli, clap::Error> {
     let mut full = vec!["cellgov"];
     full.extend_from_slice(argv);
@@ -438,7 +437,6 @@ fn a_run_count_outside_the_window_is_refused() {
     assert!(parse(&["boot", "bench", "--title", "t", "--runs", "25"]).is_ok());
 }
 
-/// The parser admits `1`; the set reports that it gated nothing.
 #[test]
 fn a_set_of_one_run_is_inside_the_window() {
     let cli = parse(&["boot", "bench", "--title", "t", "--runs", "1"]).unwrap();
@@ -462,11 +460,10 @@ fn a_run_count_that_is_not_a_decimal_is_refused() {
     }
 }
 
-/// Both bench commands share `BenchArgs`, so clap parses these on the
-/// set. `boot_cmd::bench_boot` refuses them, and
-/// `tests/it/exit_code_contract.rs` covers that refusal.
 #[test]
 fn the_child_only_flags_still_parse_on_the_set() {
+    // Both bench commands share `BenchArgs`. The `exit_code_contract` tests cover the later
+    // refusal.
     assert!(parse(&[
         "boot",
         "bench",
@@ -496,7 +493,6 @@ fn a_store_root_is_named_once() {
     );
 }
 
-/// The refusal `global_refusal` makes for `argv`, or `None`.
 fn refusal(argv: &[&str]) -> Option<String> {
     global_refusal(&parse(argv).expect("clap accepts this invocation"))
 }
@@ -564,8 +560,6 @@ fn a_global_the_command_reads_passes_the_check() {
         assert_eq!(refusal(&argv), None, "{argv:?}");
     }
 }
-
-// -- flag conventions --
 
 #[test]
 fn a_repeated_scalar_flag_is_refused() {
@@ -837,8 +831,6 @@ fn a_disasm_count_takes_the_ceiling_and_refuses_the_step_past_it() {
     );
 }
 
-// -- the globals a command would parse and never read --
-
 #[test]
 fn a_vfs_root_is_refused_where_nothing_reads_one() {
     for command in [
@@ -894,8 +886,6 @@ fn a_format_is_read_only_where_a_report_is_rendered() {
         assert!(!reads_format(&cli.command), "{argv:?}");
     }
 }
-
-// -- help text --
 
 /// The rendered long help of the command reached by `path`.
 ///
@@ -968,7 +958,6 @@ fn the_sce_note_claims_a_decrypt_path_only_when_the_build_has_one() {
 mod uninstall_scope_tests {
     use super::*;
 
-    /// Parse a `title uninstall` invocation carrying `argv`.
     fn uninstall(argv: &[&str]) -> Result<Cli, clap::Error> {
         let mut full = vec!["title", "uninstall", "NPAA00001"];
         full.extend_from_slice(argv);

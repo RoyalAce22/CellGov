@@ -112,11 +112,10 @@ fn a_length_near_u64_max_is_past_the_file_not_wrapped_into_it() {
     ));
 }
 
-/// The hash gate runs before the version read on every caller's path,
-/// so it refuses the same extents the same way.
 #[cfg(feature = "decrypt")]
 #[test]
 fn the_hash_gate_refuses_a_length_near_u64_max_by_name() {
+    // The firmware install paths verify entry hashes before reading the version.
     let keys = crate::test_support::synthetic_vault();
     let mut data = crate::test_support::build_pup(&keys, 0, &[(ENTRY_ID_VERSION_TXT, b"4.93\n")]);
     data[ENTRY0_LENGTH_FIELD].copy_from_slice(&u64::MAX.to_be_bytes());
@@ -155,7 +154,6 @@ fn a_zero_length_entry_at_the_end_of_the_file_is_an_empty_payload() {
     ));
 }
 
-/// Matches the reference implementation's read order.
 #[test]
 fn the_first_of_two_entries_with_one_id_is_the_one_read() {
     let data = pup_with(&[

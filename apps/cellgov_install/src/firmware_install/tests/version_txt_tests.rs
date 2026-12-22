@@ -4,7 +4,6 @@
 use super::*;
 use crate::scratch_dir::{scratch, ScratchDir};
 
-/// `version.txt` texts the parser accepts, each with the version it reads.
 const ACCEPTED: &[(&str, &str)] = &[
     // The padded release field trims to the version a user sees. The
     // second minor digit survives even when it is a zero, and a sub-1.0
@@ -33,17 +32,15 @@ const ACCEPTED: &[(&str, &str)] = &[
     ("release:01.0200:", "1.02"),
     ("release:04.90:", "4.90"),
     ("release:00.31:", "0.31"),
-    // The ends of each digit range, in both minor widths.
     ("release:00.0000:", "0.00"),
     ("release:99.9999:", "99.99"),
     ("release:00.00:", "0.00"),
     ("release:99.99:", "99.99"),
 ];
 
-/// `version.txt` texts the parser refuses.
 const REFUSED: &[&str] = &[
-    // An unpadded field is refused rather than reshaped: accepting one of
-    // these means guessing which digits the writer dropped.
+    // Accepting a shorter field would require guessing which digits the
+    // writer omitted.
     "release:4.91:",
     "release:4.9:",
     "release:4.9100:",
@@ -62,7 +59,6 @@ const REFUSED: &[&str] = &[
     "release:004.9100:",    // major wider than the record
     "release:04.91000:",    // minor wider than the record
     "release:000000.0000:", // both wider than the record
-    // A minor of neither accepted width.
     "release:01.0:",
     "release:01.020:",
     "release:01.02000:",
@@ -71,9 +67,8 @@ const REFUSED: &[&str] = &[
     // fail the digit gate rather than reach a slice.
     "release:04.91\u{00e9}:",
     "release:\u{ff10}4.9100:",
-    // A well-shaped field under another record name holds some other
-    // value. Taking it would name a store entry after a version the
-    // firmware never declared.
+    // The firmware version is declared only in a `release` record; a
+    // release-shaped value under `build` or another name is not accepted.
     "build:04.9100:",
     "\u{00e9}:04.9100:",
     ":04.9100:",

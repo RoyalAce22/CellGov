@@ -73,7 +73,6 @@ fn path_string(path: &syn::Path) -> String {
         .join("::")
 }
 
-/// The untyped shape of an error type, if it is one.
 fn untyped_error(ty: &syn::Type) -> Option<String> {
     match ty {
         syn::Type::Tuple(t) if t.elems.is_empty() => Some("()".to_string()),
@@ -117,7 +116,6 @@ fn untyped_error(ty: &syn::Type) -> Option<String> {
     }
 }
 
-/// `Some(error type)` when the return type is `Result<_, E>`.
 fn result_error_type(output: &syn::ReturnType) -> Option<&syn::Type> {
     let syn::ReturnType::Type(_, ty) = output else {
         return None;
@@ -255,7 +253,6 @@ fn check_messages(
     checked
 }
 
-/// Tallies from one pass over a file's items.
 #[derive(Default, Debug, PartialEq, Eq)]
 struct Tally {
     messages: usize,

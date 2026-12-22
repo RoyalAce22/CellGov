@@ -8,7 +8,6 @@ use super::KernelMapError;
 
 const BASE: u64 = LV2_KERNEL_LINK_BASE;
 
-/// One PT_LOAD of a synthetic kernel.
 struct Seg<'a> {
     vaddr: u64,
     flags: u32,

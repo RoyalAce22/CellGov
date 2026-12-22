@@ -99,7 +99,7 @@ fn a_string_load_that_wraps_to_r0_or_loads_32_bytes_loads_r0_as_the_console_does
 /// [PPC-Book1 p:48 s:3.3.6] `lswi` loads n bytes from EA = (RA|0) into the low-order words of RT onward, left to right, with GPR 0 after GPR 31, and sets the high-order word and the unfilled bytes to 0.
 #[test]
 fn a_string_load_of_two_bytes_enters_no_site_that_the_console_r0_does_not_name() {
-    // The console's r0 holds two bytes at the left of its low word, which puts it outside both candidate addresses.
+    // The console places the two bytes at the left of r0's low word, outside both candidate addresses.
     let w = console();
     let between = [std(0, 0), lswi(0, 2)];
     for nop in [0u16, 0x8000] {

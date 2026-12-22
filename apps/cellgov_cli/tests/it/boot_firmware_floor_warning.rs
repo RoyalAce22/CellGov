@@ -1,6 +1,5 @@
-//! The firmware-floor warning on a real `boot run`. Self-contained:
-//! the store, the firmware entry and the title are synthetic, and the
-//! boot dies after the banner on an executable that is no ELF.
+//! The firmware-floor warning from a synthetic store.
+//! The executable fails ELF parsing after the boot prints its banner.
 
 use cellgov_testkit::paths::workspace_root;
 use std::process::Command;

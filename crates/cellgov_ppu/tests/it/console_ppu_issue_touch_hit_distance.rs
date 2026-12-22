@@ -42,13 +42,13 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Fastest console run across both rounds, in core cycles per iteration.
+/// Returns the fastest console measurement for body `b` across both rounds, in core cycles per iteration.
 fn console_cycles(words: &[u64], b: usize) -> f64 {
     let fastest = words[2 * b].min(words[2 * (BODIES + b)]);
     (fastest * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// Bodies in console payload order.
+/// Builds loop bodies in console payload order.
 fn body(b: usize) -> Vec<u32> {
     let w = [MULLD; 40];
     let tln = [NOP, TL[1], TL[2]];

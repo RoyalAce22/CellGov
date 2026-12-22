@@ -49,7 +49,6 @@ const SPLIT_WORDS: [u64; 3] = [SHORT.0 + 0x10, SPLIT.0 + 0x10, u64::MAX - 3];
 /// Aligned words beside those of [`SPLIT_WORDS`] that one span holds whole.
 const WHOLE_WORDS: [u64; 4] = [SHORT.0 + 0xC, SPLIT.0 + 0xC, SPLIT.0 + 0x14, u64::MAX - 7];
 
-/// A rule that keeps every stored word.
 fn keep_value(
     words: &mut [RegisterWord],
     index: usize,
@@ -60,7 +59,6 @@ fn keep_value(
     true
 }
 
-/// The memory with one register word at [`WORD`].
 fn with_register() -> GuestMemory {
     let mut mem = memory();
     mem.declare_registers(&[(WORD, RegisterWord::UNKNOWN)], keep_value)
@@ -68,7 +66,6 @@ fn with_register() -> GuestMemory {
     mem
 }
 
-/// The error of a refused declaration, with its message.
 fn refusal(declared: Result<(), MemError>) -> (MemError, String) {
     let error = declared.expect_err("the memory accepts the declaration");
     (error, error.to_string())

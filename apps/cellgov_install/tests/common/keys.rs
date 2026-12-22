@@ -1,9 +1,5 @@
-//! The operator's key vault, asserted present.
-//!
-//! The external-data suites decrypt real containers, so they need the real
-//! key material: `CELLGOV_KEYS` naming a keys file or directory, or the
-//! vault `cellgov keys import` wrote under the workspace's
-//! `vfs/`. A missing vault fails the suite; nothing skips.
+//! The suite requires the operator's key vault.
+//! It reads the vault from `CELLGOV_KEYS` or the workspace `vfs/` directory.
 
 // Each integration test binary compiles this module separately and
 // uses a different subset of it.

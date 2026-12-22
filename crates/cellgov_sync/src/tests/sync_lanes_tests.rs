@@ -7,20 +7,20 @@ fn unit(raw: u64) -> UnitId {
     UnitId::new(raw)
 }
 
-/// Computed outside the crate: presence, length 1 and message 7 of
-/// mailbox 0, under the sync-state keys.
 #[test]
 fn mailbox_partial_wire_format_golden() {
+    // Computed outside the crate: presence, length 1 and message 7 of
+    // mailbox 0, under the sync-state keys.
     let mut r = MailboxRegistry::new();
     let id = r.register(4);
     assert!(r.get_mut(id).unwrap().try_send(7));
     assert_eq!(r.sync_partial(), 0x3da6_3fa3_2115_c648_47c3_6d98_4268_2429);
 }
 
-/// Computed outside the crate: presence and line 0x1000 of unit 2 in
-/// address space 5.
 #[test]
 fn reservation_partial_wire_format_golden() {
+    // Computed outside the crate: presence and line 0x1000 of unit 2 in
+    // address space 5.
     let mut t = ReservationTable::in_space(5);
     t.insert_or_replace(unit(2), ReservedLine::containing(0x1000));
     assert_eq!(t.sync_partial(), 0x7c21_0d35_d4dc_ce78_afa7_217f_3adf_8ece);
@@ -130,8 +130,6 @@ fn one_table_in_two_spaces_hashes_differently() {
     });
 }
 
-/// Each kept partial equals a rebuild from every entry after every
-/// mutating path, in both build profiles.
 #[test]
 fn the_kept_partials_track_every_mutating_path() {
     let mut mailboxes = MailboxRegistry::new();

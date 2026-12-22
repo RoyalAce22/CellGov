@@ -6,6 +6,7 @@ use cellgov_testkit::regenerate::write_if_asked;
 
 use super::*;
 
+/// Digest of the rendered list; generator or wire-format changes update it.
 const GOLDEN: u64 = 0xbd51_9025_a5cc_95b6;
 
 pub(super) fn list() -> &'static [DocumentedVector] {
@@ -105,6 +106,7 @@ fn the_replay_against_the_documents_finds_only_the_known_gaps() {
     check_known("documented difference", &differences, KNOWN_DIFFERENCES);
 }
 
+/// Vectors CellGov does not run, by ID prefix, and why.
 const KNOWN_STOPPED: &[(&str, &str)] = &[];
 
 /// Documented components CellGov does not reproduce, as a vector id

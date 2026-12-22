@@ -34,10 +34,8 @@ enum Shield {
     Reason,
 }
 
-/// A site that opens a handle.
 struct Site {
     path: &'static str,
-    /// The number of handle calls in the file.
     count: usize,
     shield: Shield,
     /// Why no in-process test writes through the calls.

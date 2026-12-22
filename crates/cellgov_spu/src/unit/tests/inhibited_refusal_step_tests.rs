@@ -125,8 +125,8 @@ fn owned_in_the_inhibited_line(_: &[cellgov_mem::RegisterWord]) -> cellgov_mem::
 #[test]
 fn an_atomic_command_on_an_inhibited_line_with_an_owned_byte_is_refused_not_stopped() {
     // The refusal of a line on caching-inhibited storage outranks the stop
-    // at a device-owned byte in the same line: the MFC moves no byte of a
-    // refused line, so no owned byte is read or written.
+    // at a device-owned byte in the same line. The MFC moves no byte of a
+    // refused line. It does not read or write the device-owned byte.
     use crate::SpuExecutionUnit;
     use cellgov_exec::{ExecutionContext, ExecutionUnit, YieldReason};
     let span = 0x4_0000;

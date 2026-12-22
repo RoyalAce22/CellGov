@@ -77,7 +77,6 @@ fn register_at_returns_false_on_double_registration_in_release() {
     let second = r.register_at(id(3), TestValue(99));
     assert!(!second);
     assert_eq!(r.len(), 1);
-    // Existing value preserved, not clobbered.
     assert_eq!(r.get(id(3)), Some(&TestValue(1)));
 }
 

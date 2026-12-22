@@ -128,8 +128,7 @@ const LINE: u64 = 128;
 /// history before the timed phase.
 const REPLAY_ITERATIONS: u64 = 512;
 
-/// Iterations per phase for replays beside a sibling. For these cases,
-/// the shorter run changes measured cycles by at most 0.14%.
+/// Iterations per phase for replays beside a sibling.
 const BESIDE_ITERATIONS: u64 = 128;
 
 /// A register a replay seeds before its loop.
@@ -164,10 +163,11 @@ pub(crate) struct Replay {
 
 pub(crate) const BDNZ_8: u32 = 0x4200_ffe0;
 
-/// Cutoff for detecting a wait on a closed L2 congruence class, in cycles
-/// per iteration. In `ppu_issue_store_class_sep`, two same-class store
+/// Cutoff for detecting a wait on a closed L2 congruence class, in cycles per iteration.
+/// In `ppu_issue_store_class_sep`, two same-class store
 /// misses cost 135 to 176 cycles more per iteration with an instruction
 /// between the `sync` and the stores. Two `dcbf` precede the `sync`.
+/// Facts: `topic:hw.ppu_storage.l2_read_and_claim_machines`.
 pub(crate) const CLASS_WINDOW_HALF: f64 = 75.0;
 
 const REPLAYS: [Replay; 20] = [
@@ -641,7 +641,6 @@ pub(crate) fn replay(r: &Replay, siblings: usize) -> Option<f64> {
     replay_beside(r, siblings, &PROBE_SIBLING)
 }
 
-/// Measures [`replay`] beside units that run `sibling`.
 pub(crate) fn replay_beside(r: &Replay, siblings: usize, sibling: &Sibling) -> Option<f64> {
     let iterations = if siblings == 0 {
         REPLAY_ITERATIONS
@@ -651,7 +650,6 @@ pub(crate) fn replay_beside(r: &Replay, siblings: usize, sibling: &Sibling) -> O
     replay_counted(r, siblings, sibling, iterations, false, CODE).map(|m| m.cycles)
 }
 
-/// Measures [`replay_beside`] with `iterations` per phase.
 pub(crate) fn replay_beside_for(
     r: &Replay,
     siblings: usize,
@@ -711,7 +709,6 @@ pub(crate) fn replay_measured_for(
     replay_counted(r, siblings, sibling, iterations, false, CODE)
 }
 
-/// Measures [`replay`] alone with separate warmup and timed counts.
 pub(crate) fn replay_warmed_for(r: &Replay, warm: u64, timed: u64) -> Option<f64> {
     replay_window(r, 0, &PROBE_SIBLING, warm, timed, false, CODE).map(|m| m.cycles)
 }
@@ -726,8 +723,8 @@ pub(crate) fn replay_long_for(r: &Replay, warm: u64, timed: u64) -> Option<f64> 
     replay_window(r, 0, &PROBE_SIBLING, warm, timed, false, LONG_CODE).map(|m| m.cycles)
 }
 
-/// Measures the loop at `at` with `iterations` per phase. With `shadowed`,
-/// the unit uses predecoded code.
+/// Measures the loop at `at` with `iterations` per phase.
+/// When `shadowed` is true, the unit uses predecoded code.
 fn replay_counted(
     r: &Replay,
     siblings: usize,
@@ -1608,8 +1605,7 @@ fn the_issue_model_times_each_loop_within_the_console_s_spread() {
 /// whose body it repeats.
 const SIBLING_LOOPS: [(usize, usize); 3] = [(20, 1), (21, 2), (22, 11)];
 
-/// Signed residuals in cycles per iteration for loops beside the busy
-/// sibling. They run 1.2% to 1.5% below the fastest console run.
+/// Configured signed residuals in cycles per iteration for loops beside the busy sibling.
 const SIBLING_RESIDUALS: [(usize, f64); 3] = [(20, -0.5), (21, -0.5), (22, -1.0)];
 
 /// Returns the replay entry for console loop `k`.

@@ -24,7 +24,6 @@ const WINDOW: DmaWindow = DmaWindow {
 /// The real address of the word that the recorder reads and records.
 const READ: u64 = WINDOW.real + 0x100;
 
-/// The number of bytes that the claimant owns.
 const OWNED_LEN: u32 = 8;
 
 fn range(addr: u64, len: u64) -> ByteRange {
@@ -72,7 +71,6 @@ fn take(words: &mut [RegisterWord], _: usize, store: RegisterStore, _: DmaView<'
     true
 }
 
-/// An expiry that settles no change.
 fn refuse_all(_: &mut [RegisterWord], _: &crate::RegisterChange<'_>) -> bool {
     false
 }

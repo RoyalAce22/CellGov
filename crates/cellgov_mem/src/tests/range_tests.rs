@@ -42,12 +42,9 @@ fn end_at_u64_max_zero_length() {
 
 #[test]
 fn overlap_near_u64_max() {
-    // a = [MAX-0x100, MAX-0x80), b = [MAX-0x80, MAX): adjacent.
     let a = ByteRange::new(GuestAddr::new(u64::MAX - 0x100), 0x80).unwrap();
     let b = ByteRange::new(GuestAddr::new(u64::MAX - 0x80), 0x80).unwrap();
     assert!(!a.overlaps(b));
-    // a = [MAX-0x100, MAX-0x80), c = [MAX-0xC0, MAX-0x40): c starts
-    // inside a, so they share the bytes [MAX-0xC0, MAX-0x80).
     let c = ByteRange::new(GuestAddr::new(u64::MAX - 0xC0), 0x80).unwrap();
     assert!(a.overlaps(c));
 }
@@ -130,7 +127,6 @@ fn contiguous_u32_round_trips_basic_inputs() {
 
 #[test]
 fn contiguous_u32_handles_u32_max_endpoints() {
-    // u32::MAX + u32::MAX = 0x1_FFFF_FFFE, well below u64::MAX.
     let br = ByteRange::contiguous_u32(u32::MAX, u32::MAX);
     assert_eq!(br.start(), GuestAddr::new(u32::MAX as u64));
     assert_eq!(br.length(), u32::MAX as u64);

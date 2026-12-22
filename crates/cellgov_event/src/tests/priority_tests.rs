@@ -17,8 +17,6 @@ fn discriminants_are_locked() {
     assert_eq!(PriorityClass::Background as u8, 3);
 }
 
-/// First-variant fallback would be `Critical`, the worst
-/// possible default. Pins the `#[default]` annotation in place.
 #[test]
 fn default_is_normal_not_first_variant() {
     assert_eq!(PriorityClass::default(), PriorityClass::Normal);
@@ -31,11 +29,6 @@ fn equality_is_reflexive() {
     assert_ne!(PriorityClass::High, PriorityClass::Critical);
 }
 
-/// Derived `Ord` follows declaration order; `repr(u8)` fixes
-/// layout. A non-sequential discriminant (e.g. `Urgent = 5`
-/// slotted between existing variants) would desync the two and
-/// corrupt any trace wire format keyed on the `u8`. Iterates
-/// `Self::VARIANTS` so a new variant is automatically covered.
 #[test]
 fn ord_agrees_with_discriminant_order() {
     use strum::VariantArray;
@@ -55,8 +48,6 @@ fn ord_agrees_with_discriminant_order() {
     }
 }
 
-/// Localizes a future `Hash`/`PartialEq` drift to this type
-/// rather than relying on transitive coverage from `OrderingKey`.
 #[test]
 fn equal_variants_produce_equal_hashes() {
     use std::collections::hash_map::DefaultHasher;
@@ -70,10 +61,6 @@ fn equal_variants_produce_equal_hashes() {
     assert_ne!(h(PriorityClass::Critical), h(PriorityClass::Background));
 }
 
-/// Trip-wire: the exhaustive `match` (no `_` arm) refuses to
-/// compile when a fifth variant is added, forcing the
-/// determinism-contract tests to be updated rather than
-/// absorbed silently.
 #[test]
 fn variant_count_is_locked() {
     let disc = |p: PriorityClass| match p {

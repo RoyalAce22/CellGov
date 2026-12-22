@@ -1,6 +1,5 @@
-//! CellGov's LV2 round trips against the `ppu_lv2_call_paths` console
-//! capture: thirteen loops of 4096 calls, five runs each, ten of them on
-//! the error path an object ID the kernel never issued takes.
+//! Replays the `ppu_lv2_call_paths` capture for thirteen call loops.
+//! Ten loops use an object ID the kernel did not issue and take the error path.
 //!
 //! After the first nonzero return, the console skips two instructions that check the return code.
 //! The replay also skips those instructions.

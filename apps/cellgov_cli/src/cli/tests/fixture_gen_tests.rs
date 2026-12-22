@@ -30,7 +30,6 @@ fn region(name: &str, addr: u64, data: Vec<u8>) -> NamedMemoryRegion {
     }
 }
 
-/// One `apply_subs` case: name, template, substitutions, rendered text.
 type SubsCase = (
     &'static str,
     &'static str,
@@ -355,7 +354,6 @@ fn fixture_gen_produces_byte_deterministic_output_across_two_invocations() {
     assert!(first.contains("Byte parity: 1 non-semantic"));
 }
 
-/// The oracle-gap count against a scratch VFS root and fixture tree.
 mod oracle_gap_count_reads {
     use super::*;
 

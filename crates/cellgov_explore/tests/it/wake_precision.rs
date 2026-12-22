@@ -1,5 +1,5 @@
-//! A wake enables only its named unit. Pairing every wake with every wait creates false edges.
-//! Undeliverable reversals on those edges withdraw the class count.
+//! A wake enables only its named unit, so wakes and waits on different units are independent.
+//! Pairing every wake with every wait creates false conflicts and unreachable reversals, reducing the class count.
 
 #![allow(
     clippy::unwrap_used,
@@ -17,7 +17,7 @@ use cellgov_time::Budget;
 
 fn one_waker_many_waiters(waiters: u64) -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(256), Budget::new(1), 400);
-    // Lower waiter ids make the baseline park them first. A wake before a park leaves no wake source.
+    // Lower waiter IDs make the baseline park them first. A wake sent before a waiter parks is lost.
     for index in 0..waiters {
         rt.register_unit_with(|id| {
             FakeIsaUnit::new(
@@ -55,7 +55,7 @@ fn measure(waiters: u64) -> (usize, Option<usize>) {
 
 #[test]
 fn the_narrowed_rule_covers_every_class_it_explores() {
-    // Each waiter independently parks before or after its wake, so `n` waiters give `2^n` classes.
+    // Each waiter independently chooses whether to park before its wake, so `n` waiters give `2^n` classes.
     let measured: Vec<(usize, Option<usize>)> = (1..=4).map(measure).collect();
     assert_eq!(
         measured,
@@ -100,7 +100,7 @@ fn the_narrowing_drops_every_pair_but_the_one_the_wake_names() {
 
 #[test]
 fn a_wake_conflicts_with_the_receive_attempt_that_parks_the_same_unit() {
-    // An empty receive parks the unit. A later send does not wake it, so only the named wake can release it.
+    // An empty receive parks the unit, and a later send does not wake it. The named wake and receive therefore conflict: their order determines whether the unit ends runnable or remains parked without another wake source.
     let receiver = UnitId::new(1);
     let wake = StepFootprint::from_effects(&[Effect::WakeUnit {
         target: receiver,

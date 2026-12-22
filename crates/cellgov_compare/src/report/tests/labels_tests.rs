@@ -3,9 +3,7 @@
 use super::*;
 use strum::VariantArray;
 
-/// Asserts that `label` gives each of `variants` a string no other
-/// variant gets. The callers pass `VARIANTS`, so a new variant needs no
-/// test edit.
+/// Callers pass each type's `VARIANTS` slice, so the check covers every variant in that slice.
 fn assert_total_and_distinct<T: Copy + std::fmt::Debug>(
     name: &str,
     variants: &[T],

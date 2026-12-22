@@ -414,14 +414,12 @@ mod row_refusal_tests {
             Want::Parse,
         ),
         (
-            // A firmware-shipped title has no game-version axis.
             "a game_ver on a firmware-exec title",
             Fixture::FirmwareExec,
             "\n[[bench.matrix]]\nfw = \"4.91\"\ngame_ver = \"base\"\n",
             Want::Names(&["does not apply", "game_ver", "\"base\""]),
         ),
         (
-            // One firmware is one cell.
             "two firmware-exec rows naming one firmware",
             Fixture::FirmwareExec,
             "\n[[bench.matrix]]\nfw = \"4.91\"\n\n[[bench.matrix]]\nfw = \"4.91\"\n",
@@ -688,8 +686,6 @@ fn the_nested_cellgov_layout_carries_the_floor_and_the_matrix() {
     assert_eq!(m.matrix[1].key.fw, "3.55");
 }
 
-/// `bench` is a root-level manifest table, so the ambiguity check
-/// covers it.
 #[test]
 fn a_root_matrix_beside_a_nested_cellgov_block_is_refused_as_ambiguous() {
     let text = format!(
@@ -729,11 +725,9 @@ kind = "process-exit"
     )
 }
 
-/// Only a firmware-shipped source drops the game-version axis, so a
-/// manifest-relative title names a game version like any other title.
-/// It has no PARAM.SFO, so it has no reference cell and needs no floor.
 #[test]
 fn a_manifest_relative_title_declares_cells_on_the_game_version_axis() {
+    // This manifest-relative title has no PARAM.SFO, so the manifest records no firmware floor.
     let m = load(&manifest_relative_with(
         "",
         "\n[[bench.matrix]]\nfw = \"4.91\"\ngame_ver = \"base\"\n",
@@ -844,11 +838,9 @@ kind = "first-rsx-write"
         )
     }
 
-    /// `01.5000` passes the store's path-component check, so without
-    /// its own refusal it would record a floor no firmware directory
-    /// names.
     #[test]
     fn a_system_ver_spelled_the_way_param_sfo_spells_it_is_refused_naming_the_key() {
+        // `01.5000` passes the store's path-component check, yet names no firmware directory.
         for (raw, key) in [
             ("01.5000", "1.50"),
             ("04.9300", "4.93"),

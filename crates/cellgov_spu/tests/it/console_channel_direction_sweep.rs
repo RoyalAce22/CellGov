@@ -1,4 +1,5 @@
-//! Replays the wrong-direction channel accesses from `spu_channel_direction_sweep`.
+//! Replays `rdch` on 16 write channels and `wrch` on 12 read channels against
+//! the `spu_channel_direction_sweep` capture.
 
 use cellgov_exec::{ExecutionContext, ExecutionUnit, YieldReason};
 use cellgov_mem::GuestMemory;

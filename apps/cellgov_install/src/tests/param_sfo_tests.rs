@@ -97,7 +97,6 @@ fn accessors_are_type_checked() {
         ("PARENTAL_LEVEL", BuildVal::Int(1)),
     ]);
     let p = parse(&sfo).expect("parse");
-    // Wrong-type lookups return None rather than coercing.
     assert_eq!(p.get_integer("TITLE_ID"), None);
     assert_eq!(p.get_string("PARENTAL_LEVEL"), None);
     assert_eq!(p.get_string("ABSENT"), None);
@@ -120,7 +119,6 @@ fn string_value_trims_at_first_nul() {
     assert_eq!(p.get_string("TITLE"), Some("flOw"));
 }
 
-/// One structurally corrupt PARAM.SFO image and the refusal it must get.
 struct Corruption {
     name: &'static str,
     input: fn() -> Vec<u8>,
@@ -222,7 +220,6 @@ fn skips_unknown_format_entry() {
         ("TITLE_ID", BuildVal::Str("NPUA80001")),
     ]);
     let mut sfo = sfo_ref.clone();
-    // Rewrite entry 0's format tag to an unknown value; it is dropped.
     sfo[rec_field(0, 0x02)..rec_field(0, 0x02) + 2].copy_from_slice(&0x9999u16.to_le_bytes());
     let p = parse(&sfo).expect("unknown format is skipped, not fatal");
     assert_eq!(p.get_string("CATEGORY"), None);

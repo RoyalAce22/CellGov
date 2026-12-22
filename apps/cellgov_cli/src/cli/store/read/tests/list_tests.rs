@@ -4,8 +4,7 @@ use crate::cli::store::read::model::{
     AnchorDoc, BaseDoc, CoreOsDoc, UpdateDoc, NO_VERSION_KEY, STORE_FORMAT_VERSION,
 };
 
-/// Placeholder identity: these cases build every document by hand and
-/// name no installed content.
+/// Synthetic identity for records built without installed content.
 const TITLE_ID: &str = "TEST00000";
 
 fn title(short_name: Option<&str>, base: Option<BaseDoc>, updates: Vec<UpdateDoc>) -> TitleDoc {
@@ -342,8 +341,6 @@ fn a_manifest_that_refused_to_load_names_why() {
     assert!(rendered.contains("permission denied"), "{rendered}");
 }
 
-/// A record path is a path a consumer joins onto the store root, so a
-/// key that names none renders as absent.
 #[test]
 fn an_entry_whose_key_names_no_record_says_so_rather_than_printing_nothing() {
     let mut entry = firmware(Some(412), None);

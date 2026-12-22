@@ -350,7 +350,6 @@ fn conditional_store_increments_counter_on_each_execution() {
         s.set_reservation(Some(ReservedLine::containing(0x1000)));
         let mut effects = Vec::new();
         assert_eq!((w.store_count)(&s), 0, "{}", row.label());
-        // The second run fails its reservation check and still retires.
         for run in 1..=2 {
             let verdict = row.run_with_mem(&mut s, &mem, &mut effects);
             assert_eq!(verdict, ExecuteVerdict::Continue, "{}", row.label());

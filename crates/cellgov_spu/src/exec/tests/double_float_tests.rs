@@ -184,8 +184,8 @@ fn every_class_pair_matches_the_oracle_in_every_mode() {
 
 #[test]
 fn round_to_nearest_agrees_with_the_host() {
-    // Host `f64` as a second vote in round to nearest, the CBE's flushed
-    // denormal operands and default NaN applied on top.
+    // For round-to-nearest, host `f64` is a second vote after the test flushes
+    // denormal operands and substitutes `DEFAULT_NAN` for NaN results.
     let signed: Vec<u64> = CLASSES.iter().flat_map(|&c| [c, c | 1 << 63]).collect();
     let flush = |bits: u64| {
         if bits >> 52 & 0x7FF == 0 {

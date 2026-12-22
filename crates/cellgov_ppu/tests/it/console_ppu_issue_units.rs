@@ -288,8 +288,9 @@ fn the_issue_model_times_each_chain_beside_each_sibling_near_the_console() {
 
 #[test]
 fn beside_microcode_or_multiplies_an_fp_chain_loses_less_than_an_fxu_chain() {
-    // Compare per-instruction stalls for the dependent `add` and `fadd` chains.
-    // The `lha` and `mulld` siblings stall `fadd` less than `add`.
+    // Compare per-instruction stalls for dependent `add` and `fadd` chains in
+    // the console capture and CellGov. With `lha` or `mulld` siblings, the
+    // `fadd` chain loses less than the `add` chain.
     let w = console_words();
     let per = |p: usize, c: usize, n: f64| {
         let console = (console_cycles(&w, p + 1, c).2 - console_cycles(&w, 0, c).2) / n;
@@ -324,8 +325,6 @@ fn beside_microcode_or_multiplies_an_fp_chain_loses_less_than_an_fxu_chain() {
 
 #[test]
 fn a_dependent_fadd_with_an_addi_after_each_waits_both_stalls_beside_a_divide() {
-    // The lone `fadd` chain hides `addi` between operations. Beside `fdiv`,
-    // the console stalls both instructions.
     let w = console_words();
     let fdiv = 1;
     let (fastest, slowest, mean) = console_cycles(&w, fdiv + 1, 6);

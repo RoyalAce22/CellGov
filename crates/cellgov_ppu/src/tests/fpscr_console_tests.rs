@@ -1,4 +1,5 @@
-//! FPSCR move and status results held to reference-console captures.
+//! Tests compare PPU FPSCR move and status results with console captures.
+//! Result words include FPRF after `fadd` and ZX/FPRF after divide by zero.
 
 use crate::exec::{execute, ExecuteVerdict};
 use crate::state::PpuState;

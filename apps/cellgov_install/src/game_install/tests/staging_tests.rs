@@ -10,15 +10,9 @@ use crate::store::staging::{prepare_staging, run_or_clean};
 use crate::store::{Artifact, ArtifactKind, StoreLayout, TitleId};
 use crate::test_support::{build_param_sfo, codes, RecordingReporter};
 
-// --- Input sanitizers -------------------------------------------------
-
-/// Whatever an entry stages as, its `[files]` key has to be one the
-/// record gate accepts -- otherwise an install writes a record it
-/// cannot read back. `Path::components` splits `\` and a drive prefix
-/// on Win32 and not on a POSIX host, so which names reach the gate is
-/// host-dependent.
 #[test]
 fn every_entry_staging_accepts_yields_a_record_key_the_gate_accepts() {
+    // Only Windows splits backslashes and drive prefixes into distinct path components.
     let base = Path::new("base");
     for entry in [
         "PARAM.SFO",
@@ -43,10 +37,9 @@ fn every_entry_staging_accepts_yields_a_record_key_the_gate_accepts() {
     }
 }
 
-/// The prefix goes on after the gate, so a subdirectory prefix cannot
-/// turn an entry the tree refuses into one it accepts.
 #[test]
 fn a_prefix_never_rescues_an_entry_the_bare_gate_refuses() {
+    // Validate the entry path before adding the prefix.
     for entry in ["/rooted", ".", "../escape", "", "C:/absolute"] {
         assert!(
             !entry_path_is_safe(entry),
@@ -223,8 +216,6 @@ fn parse_identity_reads_the_declared_system_version_verbatim_and_treats_an_empty
     );
 }
 
-// --- Staging ----------------------------------------------------------
-
 #[test]
 fn prepare_staging_clears_stale_content() {
     let out = scratch();
@@ -258,8 +249,6 @@ fn prepare_staging_reports_its_own_phase_only_when_there_is_residue() {
     prepare_staging(&stale, &reporter, Phase::ClearingStaging.code()).unwrap();
     assert_eq!(reporter.phases(), codes(&[Phase::ClearingStaging]));
 
-    // A regular file at the path is residue too: the probe is an
-    // existence check, so the removal error surfaces under this phase.
     let file = out.join(".staging-file");
     std::fs::write(&file, b"not a dir").unwrap();
     let on_file = RecordingReporter::default();
@@ -269,9 +258,7 @@ fn prepare_staging_reports_its_own_phase_only_when_there_is_residue() {
 
 #[test]
 fn prepare_staging_surfaces_non_notfound_removal_error() {
-    // A regular file where prepare_staging expects to remove a dir:
-    // remove_dir_all returns a non-NotFound error, which must surface.
-    // NotFound (the dir simply absent) stays the silent, fine case.
+    // A regular file makes `remove_dir_all` return an error other than `NotFound`.
     let out = scratch();
     let staging = out.join(".staging-X");
     std::fs::write(&staging, b"not a dir").unwrap();
@@ -285,9 +272,7 @@ fn prepare_staging_surfaces_non_notfound_removal_error() {
 #[test]
 fn a_cleanup_that_cannot_discard_the_staging_root_names_the_residue() {
     let out = scratch();
-    // A regular file at the staging path: `remove_dir_all` refuses it
-    // with something other than NotFound, which is exactly the shape of
-    // a cleanup that leaves residue behind.
+    // A regular file makes directory cleanup fail and leaves residue.
     let staging = out.join("not-a-staging-dir");
     std::fs::write(&staging, b"x").unwrap();
 
@@ -303,7 +288,6 @@ fn a_cleanup_that_cannot_discard_the_staging_root_names_the_residue() {
         matches!(**cause, GameInstallError::NoParamSfo),
         "the original fault survives the wrap"
     );
-    // Both halves reach the operator: what went wrong and what is left.
     let rendered = err.to_string();
     assert!(
         rendered.contains("PARAM.SFO"),
@@ -329,12 +313,9 @@ fn a_cleanup_that_succeeds_passes_the_original_fault_through_unwrapped() {
     assert!(!staging.exists(), "the batch was discarded whole");
 }
 
-/// Two container entries whose paths normalize to the same key stage
-/// to one file (the second overwrites) and collapse to one record key,
-/// so the outcome's `file_count` is drawn from the record rather than
-/// from the staged-entry list, which would report two.
 #[test]
 fn entries_that_normalize_to_one_path_are_one_recorded_file() {
+    // Normalized duplicate entries overwrite the same file and leave one record key.
     let staged = vec![
         StagedFile {
             path: "USRDIR/EBOOT.BIN".to_string(),
@@ -360,7 +341,6 @@ fn entries_that_normalize_to_one_path_are_one_recorded_file() {
         "both entries address one file: {:?}",
         digests.keys().collect::<Vec<_>>()
     );
-    // The last writer wins on disk, so the record holds its bytes.
     assert_eq!(
         digests.get("USRDIR/EBOOT.BIN"),
         Some(&sha256_of(b"second")),
@@ -368,8 +348,6 @@ fn entries_that_normalize_to_one_path_are_one_recorded_file() {
     );
 }
 
-/// The Slices variant streams extent slices in order; the file holds
-/// their concatenation and the digest is over that concatenation.
 #[test]
 fn stage_tree_streams_extent_slices_in_order() {
     let a = vec![0xAAu8; 3000];
@@ -389,9 +367,6 @@ fn stage_tree_streams_extent_slices_in_order() {
     assert_eq!(digests.get("DATA.BIN"), Some(&sha256_of(&expected)));
 }
 
-/// A zero-length file (an empty PKG entry, or an ISO record with data
-/// length 0) is staged as an empty file and recorded under the
-/// empty-input digest; it is neither skipped nor an error.
 #[test]
 fn a_zero_length_file_stages_as_an_empty_file_with_the_empty_digest() {
     let staged = vec![
@@ -426,13 +401,11 @@ fn a_zero_length_file_stages_as_an_empty_file_with_the_empty_digest() {
     }
 }
 
-/// A reporter that counts everything, for the equivalence tests.
 #[derive(Default)]
 struct CountingReporter {
     totals_bytes: std::sync::atomic::AtomicU64,
     totals_files: std::sync::atomic::AtomicUsize,
     bytes: std::sync::atomic::AtomicU64,
-    /// `advanced` calls: one per written piece.
     pieces: std::sync::atomic::AtomicUsize,
     started: std::sync::atomic::AtomicUsize,
     finished: std::sync::atomic::AtomicUsize,
@@ -464,10 +437,6 @@ impl ProgressSink for CountingReporter {
     fn finished(&self) {}
 }
 
-/// Instrumentation must not change the artifact: the digests staged
-/// with a live reporter equal the digests staged with the no-op one,
-/// and the counted bytes equal the emitted totals -- drift here is
-/// what makes a bar stop at 97%.
 #[test]
 fn a_live_reporter_observes_the_same_tree_the_noop_stages() {
     use std::sync::atomic::Ordering;
@@ -540,8 +509,6 @@ fn a_live_reporter_observes_the_same_tree_the_noop_stages() {
     );
 }
 
-// --- Records and commit ------------------------------------------------
-
 fn title_base_record(files: BTreeMap<String, HexSha256>, rap: Option<RapRecord>) -> InstallRecord {
     build_record(
         "pkg",
@@ -602,22 +569,15 @@ fn build_record_is_deterministic_and_sorted() {
         a.find("\"PARAM.SFO\"").unwrap() < a.find("\"USRDIR/EBOOT.BIN\"").unwrap(),
         "[files] keys are sorted"
     );
-    // Directory entries carry no bytes and are not recorded, so the
-    // record stays a hash of the installed files only.
     let record = mk(&out.join("c"));
     assert_eq!(record.files.len(), 2, "only the two file entries recorded");
     assert!(
         !record.files.contains_key("USRDIR"),
         "the staged directory entry is not a recorded file"
     );
-    // Stream-hashed digests equal the whole-buffer hash of the same
-    // bytes, so the record schema is unchanged by the streaming write.
     assert_eq!(record.files.get("PARAM.SFO"), Some(&sha256_of(b"sfo")));
 }
 
-/// `Clearing` brackets the `remove_dir_all` of an existing target and
-/// nothing else: a fresh target sees a single `Committing`, a forced
-/// overwrite sees `Committing -> Clearing -> Committing`.
 #[test]
 fn commit_reports_clearing_only_when_a_target_already_exists() {
     let out = scratch();
@@ -666,11 +626,9 @@ fn commit_reports_clearing_only_when_a_target_already_exists() {
     assert!(existing.join("new").exists());
 }
 
-/// Two of the three installers hand `commit` the staging root as the
-/// tree, so the discard of the root that follows the tree rename has to
-/// be a no-op there rather than a removal of what was just committed.
 #[test]
 fn a_staging_root_that_is_itself_the_tree_survives_the_post_commit_discard() {
+    // Some installers rename the staging root itself, leaving no directory to discard.
     let out = scratch();
     let layout = StoreLayout::new(&*out);
     let artifact = Artifact::TitleBase {
@@ -752,8 +710,6 @@ fn commit_installs_the_staged_rap_into_an_exdata_directory_it_creates() {
     );
 }
 
-/// The store nests a record several directories below a `.cellgov` root
-/// a fresh VFS has not got yet, so `commit` creates the chain.
 #[test]
 fn commit_writes_the_record_where_the_store_says_it_lives() {
     let out = scratch();

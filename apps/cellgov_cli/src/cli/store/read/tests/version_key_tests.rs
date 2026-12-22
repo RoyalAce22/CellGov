@@ -10,8 +10,7 @@ use cellgov_testkit::scratch::{scratch_labeled, ScratchDir};
 use cellgov_boot::manifest::TitleRegistry;
 use cellgov_install::store::inventory::{BaseEntry, UpdateEntry};
 
-/// Placeholder identity: these cases write every tree by hand and name
-/// no installed content.
+/// Synthetic identity for trees built without installed content.
 const TITLE_ID: &str = "TEST00000";
 
 struct Fixture {
@@ -196,9 +195,7 @@ fn a_table_naming_no_version_over_a_record_that_does_leaves_the_key_absent_and_s
 fn a_disc_base_reads_the_table_under_its_game_directory() {
     let fx = Fixture::new("vk_disc");
     let disc_dir = fx.root.join("titles").join(TITLE_ID).join("disc");
-    // The table at the disc root is a decoy: the disc layout keeps the
-    // title's table under its game directory, and that is the one the
-    // record was written from.
+    // The disc-root table is a decoy. The install record comes from the game directory's table.
     fx.write_sfo(&disc_dir, &[("TITLE_ID", TITLE_ID), ("APP_VER", "09.99")]);
     fx.write_sfo(
         &disc_dir.join(DISC_GAME_DIR),

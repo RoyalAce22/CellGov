@@ -40,11 +40,9 @@ fn the_spread_is_relative_to_the_fastest_run() {
     assert!((spread_pct - 4.0).abs() < 0.0001, "got {spread_pct}");
 }
 
-/// `100.0 * (21.0 - 20.0) / 20.0` is exact in binary floating point,
-/// so these two walls land on the ceiling and the assertion needs no
-/// tolerance.
 #[test]
 fn a_spread_exactly_at_the_ceiling_is_measured() {
+    // The calculation is exact in binary floating point.
     let set = set_of(&[Duration::from_secs(20), Duration::from_secs(21)]);
     let ThroughputVerdict::Measured { spread_pct, .. } = throughput_verdict(&set) else {
         panic!("a spread equal to the ceiling is inside it");
@@ -93,15 +91,11 @@ fn a_zero_wall_leaves_the_throughput_unmeasurable() {
     assert_eq!(throughput_verdict(&set), ThroughputVerdict::Unmeasurable);
 }
 
-/// The run set asserts a nonzero count before it measures, so only
-/// this case reaches the guard on the `Duration::MAX` seed.
 #[test]
 fn a_set_with_no_runs_leaves_the_throughput_unmeasurable() {
     assert_eq!(throughput_verdict(&[]), ThroughputVerdict::Unmeasurable);
 }
 
-/// The gate reads only whether the set made a throughput claim, so
-/// both ways of reaching none must say so.
 #[test]
 fn either_way_of_reaching_no_verdict_makes_no_throughput_claim() {
     let inconclusive = throughput_verdict(&set_of(&[

@@ -112,7 +112,7 @@ fn after_a_close_each_network_call_gets_wrong_state_with_r4_to_r10_cleared_and_n
 
 #[test]
 fn after_a_close_the_bus_and_device_checks_still_come_first() {
-    // The bus and device checks come before the state word
+    // Each handler checks the bus and device before the state word.
     // [OFW-4.93 lv1 a:0x30829C-0x3082B0] [OFW-4.93 lv1 a:0x308070-0x308084]
     // [OFW-4.93 lv1 a:0x307DD4-0x307DE8].
     let mut hv = opened_and_closed();

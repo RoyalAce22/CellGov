@@ -15,7 +15,6 @@ use crate::lv1::repository::{field, first_field, SecondValue, NODES};
 /// The LV2 census of the 4.93 kernel's syscall table.
 const LV2_CENSUS_493: &str = include_str!("../../../../../docs/reference/lv2/census/fw-4.93.tsv");
 
-/// The census rows that `keep` selects.
 fn rows(keep: impl Fn(&ControllerPathRow) -> bool) -> Vec<&'static ControllerPathRow> {
     CONTROLLER_PATH.iter().filter(|r| keep(r)).collect()
 }

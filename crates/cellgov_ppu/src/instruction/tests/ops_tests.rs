@@ -152,7 +152,6 @@ fn fp59_round_trip() {
 
 #[test]
 fn reserved_slots_reject() {
-    // The AltiVec PEM leaves these opcode slots unassigned.
     assert_eq!(VaOp::from_repr(35), None);
     assert_eq!(VaOp::from_repr(45), None);
     for xo in [1u16, 3, 5, 7, 9, 11, 13, 15] {

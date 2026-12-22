@@ -96,7 +96,7 @@ const DEVICE_1: ControllerPath = ControllerPath {
 
 #[test]
 fn the_kernel_open_leaves_bus_1_device_1_open_for_its_partition_as_lv1_does() {
-    // The kernel opens device 1 of bus 1 with r5 = 0, after device 0
+    // The kernel opens device 1 of bus 1 with r5 = 0, after device 0.
     // [OFW-4.93 lv2_kernel a:0x8000000000093634-0x8000000000093664]
     // [OFW-4.93 lv2_kernel a:0x8000000000095704-0x8000000000095718].
     let (flag, partition, state) = controller_capture(&DEVICE_1);

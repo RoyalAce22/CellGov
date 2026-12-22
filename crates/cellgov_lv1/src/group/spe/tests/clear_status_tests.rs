@@ -76,7 +76,7 @@ fn a_held_type_1_spe_answers_0_with_r4_to_r10_cleared_and_no_change_for_each_cla
 
 #[test]
 fn a_class_above_2_answers_illegal_parameter_value_whatever_r3_names() {
-    // lv1 compares the class with 2 before it reads r3
+    // lv1 compares the class with 2 before reading r3, so all listed classes are illegal.
     // [OFW-4.93 lv1 a:0x2FDFC8] [OFW-4.93 lv1 a:0x2FDFFC]
     // [OFW-4.93 lv1 a:0x2FE194-0x2FE1A4].
     let mut hv = held();

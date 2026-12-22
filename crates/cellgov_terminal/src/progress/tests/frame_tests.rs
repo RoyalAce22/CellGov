@@ -47,7 +47,6 @@ fn bar_fill_is_exact_width_and_monotonic() {
         }
         assert_eq!(bar_fill(width, 0.0), ".".repeat(width));
         assert_eq!(bar_fill(width, 1.0), "=".repeat(width));
-        // Out-of-range ratios clamp instead of panicking or overflowing.
         assert_eq!(bar_fill(width, -1.0), ".".repeat(width));
         assert_eq!(bar_fill(width, 2.0), "=".repeat(width));
     }
@@ -74,7 +73,6 @@ fn fmt_secs_holds_six_columns_and_reads_off_scale_past_its_ceiling() {
     // u64::MAX is what the saturating cast produces at the extreme.
     assert_eq!(fmt_secs(66_666_667), ETA_OFF_SCALE);
     assert_eq!(fmt_secs(u64::MAX), ETA_OFF_SCALE);
-    // An edited ceiling must not leave the off-scale string false.
     assert_eq!(ETA_OFF_SCALE, format!(">{}h", ETA_CEILING_SECS / 3600 - 1));
     // The sweep covers every second through both form transitions,
     // then the boundaries above them.
@@ -508,10 +506,10 @@ fn a_counting_unit_formats_the_totals_the_rate_and_the_eta() {
     assert_eq!(lines[2], "12.4M steps/s  ETA 1m12s");
 }
 
-/// A step rate just above [`Unit::eta_rate_floor`] over a 100M-step
-/// run predicts about 1e8 seconds.
 #[test]
 fn a_stalled_counting_run_keeps_the_item_name_beside_an_off_scale_eta() {
+    // A step rate just above [`Unit::eta_rate_floor`] over a 100M-step
+    // run predicts about 1e8 seconds.
     const BENCH: Task = Task {
         verb: "Booting",
         tag: "boot",
@@ -773,6 +771,5 @@ fn osc_progress_never_emits_a_partial_state() {
     assert_eq!(osc_progress(3, None), "\x1b]9;4;3\x07");
     assert_eq!(osc_progress(2, None), "\x1b]9;4;2\x07");
     assert_eq!(osc_progress(0, None), "\x1b]9;4;0\x07");
-    // Percent is clamped so a drifting ratio cannot emit >100.
     assert_eq!(osc_progress(1, Some(140)), "\x1b]9;4;1;100\x07");
 }

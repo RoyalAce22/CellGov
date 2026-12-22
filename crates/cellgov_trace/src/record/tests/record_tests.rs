@@ -109,8 +109,6 @@ fn effect_emitted_discriminants_locked() {
     assert_eq!(TracedEffectKind::SpuLocalStoreRead as u8, 19);
     assert_eq!(TracedEffectKind::RsxDriverQueueFlags as u8, 20);
     assert_eq!(TracedEffectKind::RsxReportTimerWrite as u8, 21);
-    // Without this, a variant appended below RsxReportTimerWrite keeps every
-    // assertion above green and ships with an unpinned discriminant.
     assert_eq!(TracedEffectKind::VARIANTS.len(), 22);
 }
 

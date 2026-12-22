@@ -75,7 +75,7 @@ fn a_reply_under_the_receive_and_transmit_bits_raises_the_shadow_bit() {
 
 #[test]
 fn a_reply_under_the_transmit_bit_alone_gets_the_transmit_refusal() {
-    // The peer holds no byte, which is not above the transmit trigger 0.
+    // The peer has no byte, so it does not exceed the transmit trigger of 0.
     assert_eq!(
         shadow_step("4.93", &params(size() - 1, 1), 0x48, false),
         Err(UnmodelledError::new(TX_RAISE))

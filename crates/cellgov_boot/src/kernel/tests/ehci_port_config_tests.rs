@@ -9,7 +9,6 @@ const IDLE: PortState = PortState {
     over_current: false,
 };
 
-/// The code's own store of the Configure Flag.
 const SET_CF: RegisterStore = RegisterStore {
     value: CONFIGFLAG_CF,
     own: u32::MAX,

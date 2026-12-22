@@ -7,8 +7,7 @@ use crate::scratch_dir::{scratch, ScratchDir};
 use crate::store::record::{ArtifactRecord, RapRecord, TitleRecord};
 use crate::store::{ArtifactKind, INSTALL_RECORD_FORMAT_VERSION};
 
-/// Placeholder identity: these cases build every tree by hand and name
-/// no installed content.
+/// Synthetic identity for trees built without installed content.
 const SYNTHETIC_TITLE_ID: &str = "TEST00000";
 
 /// A tree that holds `files`, and a record that lists them under the
@@ -97,8 +96,6 @@ fn a_zero_byte_file_is_matched_by_its_own_hash() {
     );
 }
 
-/// Removal of the directory that holds the recorded files is the same
-/// act as removal of each file in it.
 #[test]
 fn an_absent_tree_names_every_recorded_file_as_missing() {
     let (dir, record) = tree_and_record(&[("PARAM.SFO", b"sfo"), ("USRDIR/EBOOT.BIN", b"eboot")]);
@@ -116,10 +113,9 @@ fn an_absent_tree_names_every_recorded_file_as_missing() {
     );
 }
 
-/// The RAP lives outside the entry directory, so an absent tree says
-/// nothing about it either way.
 #[test]
 fn an_absent_tree_still_holds_the_rap_against_the_record() {
+    // The RAP lives outside the removed entry directory.
     let (dir, mut record) = tree_and_record(&[("PARAM.SFO", b"sfo")]);
     let rap = dir.join("exdata").join("license.rap");
     write_file(&rap, b"a different rap!");

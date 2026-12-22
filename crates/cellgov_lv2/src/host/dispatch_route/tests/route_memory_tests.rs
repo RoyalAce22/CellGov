@@ -127,8 +127,7 @@ fn syscall_324_sub_granule_size_returns_enomem_and_mints_no_id() {
 
 #[test]
 fn syscall_324_sub_granule_size_outranks_a_null_cid() {
-    // Pins the order CellGov chose: the size refusal lands before the
-    // `cid` write, so a call wrong in both ways answers for its size.
+    // CellGov checks the size before it writes `cid`.
     // The kernel's own precedence between the two is unestablished.
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
@@ -180,7 +179,6 @@ fn syscall_324_exactly_one_granule_is_accepted() {
 
 #[test]
 fn syscall_330_size_off_the_area_granule_returns_ealign() {
-    // liblv2.sprx requests a 256 MiB granule for its own reservation.
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
     for size in [1u64, 0x1000_0001, 0x0FFF_FFFF] {
@@ -242,10 +240,8 @@ fn syscall_330_rejects_an_alignment_outside_the_area_sizes() {
 
 #[test]
 fn syscall_330_argument_refusals_outrank_a_null_alloc_addr() {
-    // Pins the order CellGov chose: `size`, then `alignment`, and only
-    // then the `alloc_addr` write, so a call wrong in two ways answers
-    // for its arguments first. The kernel's own precedence is
-    // unestablished.
+    // CellGov checks `size` and `alignment` before it writes `alloc_addr`.
+    // The kernel's precedence is unestablished.
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
     assert_eq!(
@@ -662,10 +658,6 @@ fn syscall_337_exhausted_window_returns_enomem() {
 #[cfg(debug_assertions)]
 #[should_panic(expected = "sc 337 coherence")]
 fn mmapper_coherence_witness_panic_message_matches_dispatch() {
-    // Non-vacuous coverage for the sc 337 / sc 334 coherence witness: the
-    // dispatch's `debug_assert!` body reconstructed against a state that
-    // violates it (a window with `pending_region_installs` empty),
-    // with the same panic message the dispatch carries.
     let host = Lv2Host::new();
     let pretend_found_addr: u32 = 0x5000_0000;
     let pretend_size: u32 = 0x0010_0000;
@@ -1373,9 +1365,8 @@ fn syscall_334_immediately_after_a_prior_map_is_not_busy() {
 
 #[test]
 fn syscall_332_zero_size_returns_ealign_and_mints_no_handle() {
-    // A zero-size shm is refused outright; rounding it into a zero-size
-    // handle would stage a zero-byte region install downstream. Which
-    // code the kernel answers with is unestablished.
+    // A zero-size shm is refused before a zero-byte region install is staged.
+    // The kernel's return code for this case is unestablished.
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
     let result = host.dispatch(
@@ -1496,9 +1487,8 @@ fn syscall_332_accepts_a_valid_granularity_beside_unrelated_flag_bits() {
 
 #[test]
 fn syscall_332_argument_refusals_outrank_a_null_mem_id() {
-    // Pins the order CellGov chose: `size` and `flags` are refused
-    // before the `mem_id` write, so a call wrong in two ways answers for
-    // its arguments first. The kernel's own precedence is unestablished.
+    // CellGov refuses `size` and `flags` before the `mem_id` write; the
+    // kernel's own precedence is unestablished.
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
     let call = |host: &mut Lv2Host, size: u64, flags: u64| {

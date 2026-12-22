@@ -34,9 +34,7 @@ fn only_a_4_93_controller_takes_the_insnreg02_bit_set() {
     assert!(!takes("another firmware"));
 }
 
-/// Applies a store of `value` that the code sets entirely itself to an
-/// `insnreg02` word of which every bit is known and 0 except bit 0, which
-/// is 1. Returns whether the rule takes it, and the word afterwards.
+/// Applies `value` as a fully specified store to an `insnreg02` word with only bit 0 set.
 fn store_to_known_word(value: u32) -> (bool, RegisterWord) {
     let mut words = [RegisterWord::UNKNOWN; WORDS];
     words[INSN02] = RegisterWord::known(1);

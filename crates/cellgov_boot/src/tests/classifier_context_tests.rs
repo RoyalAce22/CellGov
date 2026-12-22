@@ -66,7 +66,6 @@ fn build_classifier_context_populates_elf_header_when_code_region_present() {
 type TableEndCase = (&'static str, u64, u16, u16, usize, Result<u64, LoadError>);
 
 const TABLE_END_CASES: &[TableEndCase] = &[
-    // phoff=0x40 + 5 * phentsize=0x38 -> PHDR end at 0x158.
     (
         "the range widens to include the phdr table",
         0x40,

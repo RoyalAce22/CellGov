@@ -26,8 +26,6 @@ fn lacking_region(bus: u64, device: u64, region: u64) -> u64 {
     lacking
 }
 
-/// Asserts that `tables` at 4.93 gets the no-region refusal for device
-/// `device` of bus `bus` at `region`, and that it declares nothing.
 fn assert_no_region_refusal(tables: MmioTables, bus: u64, device: u64, region: u64) {
     let mut mem = GuestMemory::new(0x1000);
     assert_eq!(

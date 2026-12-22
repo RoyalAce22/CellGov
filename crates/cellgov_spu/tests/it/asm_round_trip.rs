@@ -1,4 +1,4 @@
-//! The encoder cases use distinct operands so a field swap changes the result.
+//! Checks SPU encoder round trips with distinct operands so field swaps change the result.
 
 use super::*;
 use cellgov_spu::decode::decode;
@@ -103,7 +103,7 @@ fn the_immediate_encoders_decode_to_their_constant_formation_instructions() {
 
 #[test]
 fn the_load_immediate_encoder_drops_the_bits_above_sixteen() {
-    // Console probes use `u32::MAX` as an all-ones tag mask.
+    // Console probes use `u32::MAX` as an all-ones tag mask, so high bits must not enter the opcode field.
     assert_eq!(
         decode(il(15, u32::MAX)),
         Ok(SpuInstruction::Il { rt: 15, imm: -1 })
@@ -175,7 +175,7 @@ fn the_stop_encoder_keeps_the_signal_type_in_the_low_fourteen_bits() {
 
 #[test]
 fn the_ten_and_eighteen_bit_immediate_encoders_drop_the_bits_above_their_field() {
-    // Callers can pass a negative immediate as `u32`.
+    // Callers can pass a negative immediate as `u32`, so high bits must not enter the opcode field.
     assert_eq!(
         decode(ai(3, 4, u32::MAX)),
         Ok(SpuInstruction::Ai {

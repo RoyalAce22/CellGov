@@ -50,7 +50,6 @@ fn scan(elf: &[u8]) -> Result<Option<(u64, u64)>, RunnerPs3Error> {
 /// segment's file offset.
 fn with_data_segment(code: &[u32], data: &[u32]) -> (Vec<u8>, u64) {
     let mut elf = ppu_elf(code);
-    // Grow the program-header count and move the code down by one header.
     let code_bytes = elf.split_off(CODE_OFF as usize);
     elf[0x38..0x3A].copy_from_slice(&2u16.to_be_bytes());
     let code_off = CODE_OFF + 56;

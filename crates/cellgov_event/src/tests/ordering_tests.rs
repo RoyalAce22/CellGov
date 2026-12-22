@@ -59,8 +59,6 @@ fn equal_keys_compare_equal() {
     assert_eq!(a.cmp(&b), std::cmp::Ordering::Equal);
 }
 
-/// `PartialEq`/`Hash` agreement; pins against a future manual
-/// impl drifting from the derive.
 #[test]
 fn equal_keys_produce_equal_hashes() {
     let a = key(50, PriorityClass::High, 3, 9);
@@ -68,7 +66,6 @@ fn equal_keys_produce_equal_hashes() {
     assert_eq!(hash_of(&a), hash_of(&b));
 }
 
-/// Catches a future manual `Clone` that silently drops a field.
 #[test]
 fn copy_preserves_ordering_identity() {
     let a = key(50, PriorityClass::High, 3, 9);
@@ -77,8 +74,6 @@ fn copy_preserves_ordering_identity() {
     assert_eq!(hash_of(&a), hash_of(&b));
 }
 
-/// A future move to wrapping arithmetic on `GuestTicks` would
-/// silently invert this and break replay determinism.
 #[test]
 fn max_timestamp_compares_above_zero() {
     let lo = key(0, PriorityClass::default(), 0, 0);

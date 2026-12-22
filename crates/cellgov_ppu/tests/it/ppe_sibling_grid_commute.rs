@@ -17,7 +17,7 @@ const ADDI_R3: u32 = (14 << 26) | (3 << 21) | (3 << 16) | 1;
 /// The instructions a batch may retire.
 const BUDGET: u64 = 256;
 
-/// The code outlasts every step so the issue pressure settles.
+/// The code runs longer than each step so issue pressure settles.
 const RUN: u64 = 0x2000;
 
 const CODE: [u64; 2] = [0x1000, 0x1000 + 4 * RUN];

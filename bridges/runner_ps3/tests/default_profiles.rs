@@ -4,7 +4,6 @@
 
 use std::process::Command;
 
-/// The microtest whose capture the run converts.
 const TEST: &str = "spu_fixed_value";
 
 #[test]

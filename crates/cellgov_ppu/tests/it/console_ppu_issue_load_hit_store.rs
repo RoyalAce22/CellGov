@@ -64,7 +64,6 @@ const ADDI: [u32; 8] = [
     0x3af7_0001,
 ];
 
-/// Pads `head` with independent `addi` and a branch back to the first word.
 const fn body<const N: usize>(head: &[u32]) -> [u32; N] {
     let mut words = [0; N];
     let mut i = 0;

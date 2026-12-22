@@ -1,4 +1,5 @@
-//! State-hash tests for the SPU. The pairwise tests sample lanes because a full sweep covers about 140 million bit pairs.
+//! Tests SPU state-hash collision bounds, single-bit flips, selected pairwise flips, lane/register swaps, and structured inputs.
+//! Pairwise tests sample representative lanes because exhaustive coverage would require about 140 million bit pairs.
 
 use super::*;
 use crate::state::SpuState;

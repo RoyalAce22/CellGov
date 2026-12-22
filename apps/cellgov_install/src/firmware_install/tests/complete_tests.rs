@@ -132,7 +132,6 @@ fn a_matching_pup_completes_the_entry_in_place_and_leaves_dev_flash_alone() {
     assert_eq!(record.source.sha256, digest_of(&pup), "the source is kept");
     assert_eq!(record.core_os.and_then(|c| c.kernel), Some(kernel.clone()));
 
-    // A second pass writes over the kernel and says so.
     let again = complete_kernel(&pup, &keys, &vfs, &()).expect("idempotent");
     assert_eq!(again.kernel, SelfCompletion::Replaced);
     assert_eq!(again.lv1, SelfCompletion::Absent);

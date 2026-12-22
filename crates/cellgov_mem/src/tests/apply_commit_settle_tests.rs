@@ -16,7 +16,6 @@ const WINDOW: DmaWindow = DmaWindow {
     length: 0x1000,
 };
 
-/// A real address inside [`WINDOW`].
 const INSIDE: u64 = WINDOW.real + 0x100;
 
 fn range(addr: u64, len: u64) -> ByteRange {

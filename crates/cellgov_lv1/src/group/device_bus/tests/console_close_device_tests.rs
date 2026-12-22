@@ -94,8 +94,7 @@ fn r3_of(disposition: &HypercallDisposition) -> u64 {
 
 #[test]
 fn the_close_removes_the_captured_mapping_and_region_as_lv1_does() {
-    // The captured region has one mapping. It belongs to the caller, and its
-    // word at +88 is zero, so close can unmap it before freeing the region.
+    // The captured region has one mapping owned by the caller. Its word at +88 is zero, so close can unmap it before freeing the region.
     let (regions, maps) = (
         rows(DMA_REGION_CAPTURE, "dma_region.tsv"),
         rows(DMA_MAP_CAPTURE, "dma_map.tsv"),

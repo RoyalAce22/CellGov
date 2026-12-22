@@ -95,7 +95,7 @@ fn addr32_value_above_32_bits_rejects_with_overflow() {
 
 #[test]
 fn reloc_offset_out_of_segment_spill_window_rejects() {
-    // The synthetic segment size allows an aligned write to start inside the segment and end outside it.
+    // The 8-byte aligned write at 0xFFF8 starts inside the 0xFFFE-byte segment and extends past its end.
     let mut mem = fresh_memory();
     let synthetic_memsz: u64 = 0xFFFE;
     let parsed = ParsedPrx {

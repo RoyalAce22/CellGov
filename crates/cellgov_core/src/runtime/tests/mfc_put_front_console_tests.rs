@@ -203,8 +203,8 @@ type Drain = fn(&mut Runtime);
 
 #[test]
 fn a_refused_put_lands_its_front_after_the_completions_queued_before_it() {
-    // A put that the read-only page refuses lands its front after a put
-    // queued before it over the same bytes, on both drains.
+    // On both drain schedules, the refused put lands its front after an
+    // earlier queued put to the same bytes.
     let drains: [(&str, Drain); 2] = [
         ("at step entry", |rt| {
             rt.fire_dma_completions();

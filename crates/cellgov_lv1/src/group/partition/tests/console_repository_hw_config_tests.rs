@@ -10,12 +10,10 @@ use crate::{HypercallDisposition, HypercallRequest, Hypervisor};
 
 #[test]
 fn the_hw_config_read_answers_status_0_and_the_captured_node_values() {
-    // The kernel's read function puts lpar 1 in r3 and the four key words
-    // in r4 to r7 before its `sc`
-    // [OFW-4.93 lv2_kernel a:0x80000000000922c4-0x80000000000922fc]. The key
-    // wrapper calls it from
-    // [OFW-4.93 lv2_kernel a:0x8000000000095b28]. lv1 returns status 0 with
-    // v1 and v2 when it finds the node [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
+    // The kernel read function puts lpar 1 in r3 and the four key words in r4 to r7 before `sc`.
+    // [OFW-4.93 lv2_kernel a:0x80000000000922c4-0x80000000000922fc]
+    // The key wrapper calls it from this site [OFW-4.93 lv2_kernel a:0x8000000000095b28].
+    // lv1 returns status 0 with v1 and v2 when it finds the node [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
     let row = captured_node(HW_CONFIG_CAPTURE);
     let inputs = [
         1,

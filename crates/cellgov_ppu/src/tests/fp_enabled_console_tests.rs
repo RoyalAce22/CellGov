@@ -65,8 +65,7 @@ fn every_enabled_divsqrt_range_case_matches_the_console() {
     // An fdivs or fsqrts operand outside the single range makes the
     // operation round at double precision. Then:
     // - an enabled overflow or underflow adjusts the exponent by 1536;
-    // - a result outside the single range but inside the double range
-    // raises neither.
+    // - a result outside the single range but inside the double range raises neither.
     assert_matches_the_console("ppu_fp_enabled_divsqrt_range", 16);
 }
 

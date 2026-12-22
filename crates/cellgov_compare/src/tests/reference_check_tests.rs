@@ -276,10 +276,9 @@ fn console_profiles_that_do_not_load_are_named_with_the_microtest() {
     );
 }
 
-/// `spu_fixed_value` has a console capture under the reference profile
-/// and no volatile bytes.
 #[test]
 fn a_microtest_with_a_capture_is_held_to_the_console_and_not_to_the_baselines() {
+    // `spu_fixed_value` has a reference-profile console capture and declares no bytes volatile.
     let suite = cellgov_micro_suite::micro_suite!();
     let dir = suite.test_dir("spu_fixed_value").expect("the microtest");
     let profiles = ConsoleProfiles::load(&suite.profiles_path()).expect("the profiles load");

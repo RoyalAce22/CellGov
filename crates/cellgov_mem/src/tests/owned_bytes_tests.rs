@@ -30,7 +30,6 @@ fn at_record_len(words: &[RegisterWord], len: u64) -> OwnedBytes {
     }
 }
 
-/// The 8 bytes at the record word's value ([`at_record_len`]).
 fn at_record(words: &[RegisterWord]) -> OwnedBytes {
     at_record_len(words, OWNED_LEN)
 }
@@ -215,7 +214,6 @@ fn owned_bytes_at_the_start_of_a_region_leave_one_view() {
     assert_eq!(views, [(OWNED_LEN, 0x4000 - OWNED_LEN)]);
 }
 
-/// Store `at` in the record word of the file at `file`.
 fn name_bytes(mem: &mut GuestMemory, file: u64, at: u64) {
     let store = StagedWrite::new(range(file, 4), &(at as u32).to_be_bytes());
     drain(mem, store).unwrap();
@@ -284,7 +282,6 @@ fn an_owner_for_an_address_with_no_register_word_is_refused() {
     );
 }
 
-/// The empty range at the record word's value ([`at_record_len`]).
 fn empty_at_record(words: &[RegisterWord]) -> OwnedBytes {
     at_record_len(words, 0)
 }

@@ -85,7 +85,6 @@ fn a_write_conflicts_with_a_fetched_block_only_inside_its_text() {
     }
 }
 
-/// The search holds the two units apart rather than pruning them.
 #[test]
 fn the_relation_holds_a_fetching_unit_and_a_writer_apart() {
     let fetching = ppu_block_footprint(4);
@@ -104,8 +103,6 @@ fn the_relation_holds_a_fetching_unit_and_a_writer_apart() {
     );
 }
 
-/// A block that branches records each run it touched, not the span
-/// between them.
 #[test]
 fn a_branching_block_records_each_run_it_fetched() {
     let mut mem = GuestMemory::new(0x1000);
@@ -142,11 +139,9 @@ fn a_branching_block_records_each_run_it_fetched() {
     );
 }
 
-/// A block that faults retired nothing, so the text it fetched belongs
-/// to no effect list -- neither its own, which the fault clears, nor
-/// the next block's.
 #[test]
 fn a_faulted_block_leaves_no_run_for_the_next_one() {
+    // Fault discard must clear the recorded fetch ranges before the next block starts.
     // A second stretch of text, far enough from TEXT that a leaked
     // run cannot be mistaken for the next block's own.
     const OTHER: u64 = TEXT + 0x400;
@@ -156,7 +151,6 @@ fn a_faulted_block_leaves_no_run_for_the_next_one() {
         place(&mut mem, TEXT + offset * 4, NOP);
         place(&mut mem, OTHER + offset * 4, NOP);
     }
-    // The block fetches this word and faults on it.
     place(&mut mem, TEXT, 0);
 
     let mut unit = PpuExecutionUnit::new(UnitId::new(0));
@@ -180,8 +174,6 @@ fn a_faulted_block_leaves_no_run_for_the_next_one() {
     assert_eq!(footprint.shared_reads[0].length(), 8);
 }
 
-/// Past the run cap the block keeps one span, and the span still
-/// covers every address it fetched.
 #[test]
 fn a_block_past_the_run_cap_covers_every_address_it_fetched() {
     // Branches taken, several more than the cap the block tracks
@@ -223,8 +215,6 @@ fn a_block_past_the_run_cap_covers_every_address_it_fetched() {
     );
 }
 
-/// A runtime still steps the pair: the commit pipeline takes the
-/// effect and stages nothing for it.
 #[test]
 fn the_read_intent_reaches_a_commit() {
     let mut mem = GuestMemory::new(0x1000);

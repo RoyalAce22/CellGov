@@ -1,6 +1,4 @@
 //! Replays console captures of RSX writes, reservations, and mapped block boundaries.
-//! `rsx_label_write_reservation` stops at `lwarx` on a label word.
-//! The load results in `rsx_label_caching_inhibited` support a caching-inhibited mapping.
 
 use super::driver_queue_flags::{fifo_ready, fifo_stores, hdr, slot_addr, slot_word};
 use super::rsx_write_reservation::{read_word, AtomicWordUnit};

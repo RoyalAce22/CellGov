@@ -64,7 +64,6 @@ fn checked_offset_handles_high_address_with_positive_displacement() {
         high.checked_offset(0x0F),
         Some(GuestAddr::new(0xFFFF_FFFF_FFFF_FFFF))
     );
-    // +0x10 from ...FFF0 lands at 2^64, which doesn't fit in u64.
     assert_eq!(high.checked_offset(0x10), None);
 }
 
@@ -117,9 +116,6 @@ fn repr_transparent_keeps_size_at_eight_bytes() {
 
 #[test]
 fn is_send_and_sync() {
-    // Tripwire against a future field that isn't `Send + Sync`
-    // (e.g., an `Rc<&str>` label) silently breaking commit-pipeline
-    // hand-offs.
     fn assert_send_sync<T: Send + Sync>() {}
     assert_send_sync::<GuestAddr>();
 }

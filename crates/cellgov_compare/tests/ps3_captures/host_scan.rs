@@ -6,7 +6,6 @@
 //! - joined by commas, as the host of an FTP host-port argument in a
 //!   `227` reply to `PASV` or a `PORT` command.
 
-/// The fields of an IPv4 address.
 const HOST_FIELDS: usize = 4;
 
 /// One leak for each transcript line and each form of four decimal
@@ -34,8 +33,6 @@ fn holds_host_fields(line: &str, separator: u8, spaces: bool) -> bool {
     words.any(|word| {
         let mut run = 0;
         for field in word.split(|&b| b == separator) {
-            // A word holds digits, separators and spaces, so the only
-            // whitespace this trims is a space.
             let field = field.trim_ascii();
             let decimal = (1..=3).contains(&field.len()) && field.iter().all(u8::is_ascii_digit);
             run = if decimal { run + 1 } else { 0 };

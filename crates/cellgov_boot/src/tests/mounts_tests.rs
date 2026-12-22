@@ -43,7 +43,6 @@ fn mount_roots(host: &Lv2Host) -> Vec<PathBuf> {
         .to_vec()
 }
 
-/// The prefix every [`OVERRIDES`] row registers.
 const PREFIX: &str = "/app_home";
 
 const EMPTY_PREFIX: &str = "prefix is empty";
@@ -93,7 +92,6 @@ fn register_one(
     Ok(mount_roots(&lv2))
 }
 
-/// What registering one [`OVERRIDES`] row yields.
 #[derive(Debug)]
 enum Want {
     /// Success, with these roots relative to the workspace.
@@ -274,7 +272,6 @@ fn one_entry_registers_or_refuses_as_each_override_row_says() {
     }
 }
 
-/// The rule a [`SHAPES`] row breaks, or that it breaks none.
 #[derive(Debug)]
 enum Shape {
     /// `register_mounts` refuses the prefix with exactly this reason.

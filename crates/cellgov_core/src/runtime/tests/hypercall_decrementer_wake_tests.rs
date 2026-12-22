@@ -32,17 +32,11 @@ fn a_decrementer_wake_writes_dec_0_at_its_deadline() {
 
 #[test]
 fn a_decrementer_deadline_inside_a_raising_step_wakes_the_thread_before_the_raise() {
-    // Thread 1 pauses at tick 4 with its deadline at tick 8. Thread 0's send
-    // runs from tick 4 to tick 14. lv1's timer ends the pause at tick 8
-    // [OFW-4.93 lv1 a:0x2C5CC8-0x2C5D3C], so the send at tick 14 raises the
-    // plug of a thread that is no longer paused. That thread has not run
-    // from tick 8, so it is still in lv1. lv1 sends the interprocessor
-    // interrupt [OFW-4.93 lv1 a:0x2C6720-0x2C672C], and the thread takes it
-    // only at its return, where it runs with EE set and its mask holds the
-    // bit. CellGov does not record what that return raised, so the send is a
-    // refusal.
-    //
-    // [CBEA p:311 s:E.2] In hypervisor state, a thread takes a direct external interrupt only with MSR\[EE\] = 1.
+    // The timer wakes the thread at tick 8 before the send raises the plug at tick 14
+    // [OFW-4.93 lv1 a:0x2C5CC8-0x2C5D3C]. The thread takes the resulting interrupt
+    // only at return [OFW-4.93 lv1 a:0x2C6720-0x2C672C], so CellGov refuses the send
+    // because it does not record what that return raised. A direct external
+    // interrupt in hypervisor state requires MSR\[EE\] = 1 [CBEA p:311 s:E.2].
     let mut rt = runtime(PLUG_BIT);
     let mut script = setup();
     script.push(call(SEND_SC, PAUSE, &[0]));

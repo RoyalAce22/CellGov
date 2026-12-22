@@ -14,7 +14,7 @@ fn install_exclusion_prunes_the_backward_compat_emulators() {
 fn install_exclusion_keeps_real_firmware_paths() {
     assert!(!is_install_excluded("dev_flash/sys/external/liblv2.sprx"));
     assert!(!is_install_excluded("dev_flash/vsh/module/mcore_tk.self"));
-    // "pspemu" matches only as a leading path component, not a substring.
+    // The rule matches the whole `pspemu` path component; this name has a longer component.
     assert!(!is_install_excluded("dev_flash/data/pspemu_notes.txt"));
     // A sibling mount is not dev_flash content, so the dev_flash-rooted
     // prune list must not reach into it.

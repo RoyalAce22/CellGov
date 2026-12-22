@@ -77,14 +77,14 @@ fn decode_cases() -> Vec<DecodeRow> {
 
 fn reject_cases() -> Vec<RejectRow> {
     vec![
-        // [PPC-Book1 p:8 s:1.7.3 SC-Form] Bit 30 must be 1.
+        // [PPC-Book1 p:8 s:1.7.3 SC-Form] Bit 30 must be 1. With it clear, this primary-17 word is reserved and must be rejected before syscall dispatch.
         ("primary 17 with bit 30 clear", 17u32 << 26),
         // [PPC-Book2 p:25 s:3.3] stwcx. is always Rc-set in the mnemonic.
         (
             "stwcx r1, r2, r3 with Rc=0",
             (31u32 << 26) | (1u32 << 21) | (2u32 << 16) | (3u32 << 11) | (150u32 << 1),
         ),
-        // [PPC-Book2 p:25 s:3.3] `stdcx.` has XO 214 and Rc set to 1.
+        // [PPC-Book2 p:25 s:3.3] `stdcx.` has XO 214 and requires Rc=1; the Rc=0 form is reserved and must be rejected.
         (
             "stdcx r1, r2, r3 with Rc=0",
             (31u32 << 26) | (1u32 << 21) | (2u32 << 16) | (3u32 << 11) | (214u32 << 1),

@@ -1,5 +1,5 @@
 //! Replays `spu_bisled_d_and_e`. The PPU leaves an inbound mailbox word unread so
-//! the mailbox event stays pending even as the event mask changes.
+//! the mailbox event stays pending while the event mask changes.
 
 use cellgov_core::Runtime;
 use cellgov_exec::{ExecutionUnit, UnitStatus};

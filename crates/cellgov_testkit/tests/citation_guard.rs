@@ -277,7 +277,6 @@ fn parse_address(text: &str) -> Option<u64> {
     u64::from_str_radix(digits, 16).ok()
 }
 
-/// A firmware citation's fault, or `None` for a well-formed one.
 fn check_firmware_tag(body: &str) -> Option<Fault> {
     let malformed = || Some(Fault::MalformedFirmwareTag(body.to_string()));
     let mut words = body.split_whitespace();
@@ -691,7 +690,6 @@ fn without_firmware_tags(line: &str) -> String {
     out
 }
 
-/// A prose word without its surrounding quotes and punctuation.
 fn bare(word: &str) -> &str {
     word.trim_matches(|c: char| {
         matches!(

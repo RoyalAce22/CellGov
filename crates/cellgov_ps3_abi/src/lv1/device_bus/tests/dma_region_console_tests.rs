@@ -65,7 +65,6 @@ fn rows() -> Vec<(String, u64, u64)> {
     rows
 }
 
-/// The address and the value of the field `field`.
 fn captured(rows: &[(String, u64, u64)], field: &str) -> (u64, u64) {
     rows.iter()
         .find(|(name, _, _)| name == field)
@@ -91,9 +90,6 @@ fn region(rows: &[(String, u64, u64)], n: u32, region: u64) -> (u64, u64, u64, u
     (partition, base, size, page_shift)
 }
 
-/// The pool of the device is slot 0 of the system bus object, and +120
-/// does not refuse the allocation. The index is the high word of the
-/// doubleword at +128.
 #[test]
 fn the_captured_device_allocates_from_slot_0_of_the_system_bus_object() {
     let rows = rows();

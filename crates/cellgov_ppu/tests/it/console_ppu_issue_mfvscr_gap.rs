@@ -1,5 +1,6 @@
-//! Replays the `ppu_issue_mfvscr_gap` capture for waits after `mfvscr` across
-//! independent `li` instructions or a branch. Loops start on 32-byte boundaries.
+//! Replays the `ppu_issue_mfvscr_gap` capture for waits after `mfvscr`.
+//! It compares independent `li` instructions with a branch.
+//! Each loop starts on a 32-byte boundary.
 
 use crate::console_ppu_issue_timing::{
     assert_known_differences, assert_loops_within_band, replay, Replay, Side,
@@ -118,9 +119,9 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// side of it.
 const BAND: f64 = 0.06;
 
-/// Loops where a second `mfvscr` runs too quickly in CellGov.
-/// A gap of two `li` or one branch costs the console about 86 cycles per
-/// iteration. A gap of zero, one or four `li` costs about 80.
+/// CellGov runs the second `mfvscr` too soon in these loops.
+/// The console takes about 86 cycles per iteration after two `li` or one branch.
+/// It takes about 80 cycles after zero, one, or four `li`.
 const UNDER: [usize; 2] = [13, 15];
 
 #[test]

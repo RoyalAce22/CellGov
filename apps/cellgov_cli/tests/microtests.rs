@@ -8,12 +8,7 @@
 //! with `tests/micro/<subsystem>/<name>/build.sh` in a ps3dev+PSL1GHT toolchain
 //! image -- requirements are in each script's header.
 //!
-//! Every expectation below is derived from the microtest's own
-//! documented output layout (a sum is `N*(N-1)/2` for that test's
-//! `MESSAGES`, a counter is `2 * INCREMENTS_PER_THREAD`), never copied
-//! from a previous run's output. A table transcribed from observed
-//! bytes would re-pass whatever the code currently does, which is the
-//! failure this gate exists to catch.
+//! The expectation table derives its values from each microtest's documented output layout.
 
 #![allow(
     clippy::print_stderr,
@@ -370,10 +365,8 @@ fn run_observation(case: &Case, run: Run<'_>) -> Boot {
         );
         boot.args(["--fw", FIRMWARE]);
     } else {
-        // The rest are freestanding PSL1GHT binaries that bind no
-        // firmware namespace. Suppressing auto-discovery keeps the
-        // verdict the same on a machine that happens to have firmware
-        // installed.
+        // These freestanding PSL1GHT binaries import no firmware libraries.
+        // Disable auto-discovery so the verdict does not depend on installed firmware.
         boot.env("CELLGOV_NO_FIRMWARE_DIR", "1");
     }
     let output = boot.output().expect("spawn cellgov boot run");
@@ -581,23 +574,15 @@ fn check_outcome(case: &Case, observation: &Observation) -> Option<String> {
     }
 }
 
-/// Does this manifest declare a title `boot run` can boot?
+/// Checks the parsed manifest for a bootable title.
 ///
-/// Mirrors `TitleManifest::load_from_text`'s layout acceptance: a
-/// `title` table under `[cellgov]`, or -- when the file carries no
-/// `cellgov` key at all -- one at the root. The decision is taken off
-/// the parsed document rather than off line text: a scan for the
-/// literal `[cellgov.title]` misses the root-level layout and a spaced
-/// `[ cellgov.title ]` header alike, and `[cellgov]` alone is the
-/// compare-harness scenario shape, not a title.
-///
-/// `cellgov_cli` has no library target, so an integration test cannot
-/// link the loader and this restates its rule.
+/// The title table can be under `[cellgov]`, or at the root if `[cellgov]`
+/// is absent. A `[cellgov]` table can also contain a compare scenario.
+/// The CLI has no library target, so the test cannot call its loader.
 ///
 /// # Panics
 ///
-/// On a manifest that does not parse: silently classifying it as
-/// non-bootable is the same hole under a different cause.
+/// Panics if the manifest does not parse.
 fn declares_a_cellgov_title(path: &std::path::Path, text: &str) -> bool {
     let doc: toml::Table = text
         .parse()

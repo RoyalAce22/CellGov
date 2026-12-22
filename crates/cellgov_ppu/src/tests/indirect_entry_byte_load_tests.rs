@@ -57,8 +57,11 @@ fn the_value_of_a_byte_load_starts_the_reach_set_and_names_no_word() {
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn each_load_form_of_the_file_bytes_starts_the_reach_set_and_names_no_word() {
-    // The scan reads the file bytes in the listed form to reach the code that builds `NAMED`.
-    // The cases exercise byte reversal, sign extension and an unaligned word load.
+    // Each load reads bytes that reach the code that builds `NAMED`.
+    // Cases use:
+    // - byte-reversed halfword, word, and doubleword loads;
+    // - a sign-extended halfword load;
+    // - a word load one byte past a word boundary.
     let doubleword = HIGH.to_le_bytes();
     let cases: [(&[u8], u64, &str); 5] = [
         // 0x3440 is above the interrupt vectors.

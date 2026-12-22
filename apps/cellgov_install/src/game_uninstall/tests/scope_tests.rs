@@ -15,8 +15,7 @@ use crate::store::record::{
 };
 use crate::store::{ArtifactKind, TitleTree};
 
-/// Placeholder identity: every tree here is hand-written and names no
-/// installed content.
+/// Synthetic identity for trees built without installed content.
 const TITLE_ID: &str = "TEST00000";
 
 const NO_VERIFY: UninstallOptions = UninstallOptions {
@@ -58,7 +57,6 @@ fn rap_path(vfs: &Path) -> PathBuf {
         .join("UP0000-TEST00000_00-X.rap")
 }
 
-/// A base tree plus its RAP and record.
 fn stage_base(vfs: &Path) {
     let tree = base_tree(vfs);
     write_file(&tree.join("USRDIR/EBOOT.BIN"), b"eboot");
@@ -144,7 +142,6 @@ fn stage_update(vfs: &Path, version: &str) {
     );
 }
 
-/// A base and two updates, trees and records both.
 fn store_with_two_updates() -> ScratchDir {
     let out = scratch();
     let vfs = out.join("vfs");
@@ -223,7 +220,6 @@ fn the_bare_scope_removes_nothing_while_updates_are_installed() {
     assert!(update_tree(&vfs, "02.10").exists());
 }
 
-/// The gate runs over the whole plan before the first rename.
 #[test]
 fn a_divergence_in_the_last_entry_stops_the_whole_removal() {
     let out = store_with_two_updates();
@@ -250,7 +246,6 @@ fn verify_over_the_whole_title_counts_every_entry() {
 
     let outcome =
         uninstall(TITLE_ID, &vfs, &UninstallScope::All, VERIFY).expect("every tree is intact");
-    // One recorded file per update, one in the base, plus the RAP.
     assert_eq!(outcome.files_verified, Some(4));
     assert_eq!(outcome.files_diverged, Some(0));
 }

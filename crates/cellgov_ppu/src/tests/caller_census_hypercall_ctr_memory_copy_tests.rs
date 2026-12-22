@@ -128,12 +128,11 @@ fn a_store_without_a_copy_of_ctr_and_a_load_through_another_base_keep_each_site_
 #[test]
 fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_back_only_from_its_slot(
 ) {
-    // A frame pointer near the end of the reach stores the copy past the
-    // offsets that a displacement from r1 reaches, and the copy stays there
-    // when r1 then moves.
-    // With no reservation, the store conditional leaves the copy in its slot.
-    // The PPE's handler need not emulate `stq`. The `lq` case uses its first
-    // loaded doubleword as the address for a store.
+    // A frame pointer near its reach limit stores the copy beyond r1's
+    // displacement range. Moving r1 then leaves the copy in place.
+    // Without a reservation, the store conditional leaves the copy in its slot.
+    // The PPE handler need not emulate `stq`. The `lq` case uses its first
+    // loaded doubleword as a store address.
     let stfdx = word(PpuInstruction::Stfdx {
         frs: 1,
         ra: 1,
@@ -392,11 +391,10 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
 /// [AltiVec-PEM p:6-28 s:6.2] `stvx` stores VS into the quadword at EA = ((RA|0) + (RB)) & ~0xF.
 #[test]
 fn a_built_copy_of_ctr_that_memory_or_a_call_can_change_comes_back_lost() {
-    // With a dropped copy the `sc` at 0x8004 would resolve. With an exact
-    // copy the quiet window would resolve.
-    // A routine at the `bcl` link returns to it with the frame pointer r31
-    // moved from 24(r1) to 32(r1). The called routine of a `bl` is out of the
-    // image.
+    // Without the copy, the `sc` at 0x8004 would resolve; with it, the quiet
+    // window would resolve.
+    // The `bcl` path returns to its link address with r31 moved from 24(r1)
+    // to 32(r1). The routine called by `bl` is outside the image.
     const LOST: [(u64, Option<u16>); 2] = [(0x8004, None), (QUIET_SC, None)];
     let bcl = word(PpuInstruction::Bc {
         bo: 20,

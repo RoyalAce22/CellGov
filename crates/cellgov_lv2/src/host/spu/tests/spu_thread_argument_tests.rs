@@ -32,6 +32,7 @@ fn host_with_group() -> (Lv2Host, FakeRuntime) {
 
     let mut mem = GuestMemory::new(MEM_SIZE);
     let path = b"/spu.elf\0";
+    // This is a kernel-shaped record: type KERNEL and image ID 1 in entry_point.
     mem.apply_commit(
         ByteRange::new(GuestAddr::new(0x100), path.len() as u64).unwrap(),
         path,

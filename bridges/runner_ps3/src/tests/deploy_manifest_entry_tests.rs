@@ -33,8 +33,6 @@ fn family_on_disk(root: &Path) -> PathBuf {
     dir
 }
 
-/// The refusal of the family in `family` named by `relative`, resolved
-/// against `family`.
 fn family_refusal(family: &Path, relative: &str) -> String {
     let manifest = manifest::load_console(&family.join(MANIFEST_FILE)).expect("manifest");
     match manifest_entry_from(Path::new(relative), family, &manifest) {

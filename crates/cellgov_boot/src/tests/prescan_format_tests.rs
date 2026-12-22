@@ -3,12 +3,8 @@
 use super::*;
 use cellgov_ppu::instruction::Locator;
 
-/// (a) several primary-0 EncodingNotRecognized, (b) one SPR
-/// DecoderArmUnimplemented, (c) one EncodingNotRecognized whose
-/// primary is documented (primary 14, addi-class -- the
-/// decoder doesn't actually emit this since primary 14 is
-/// accepted, but the bucketer logic is purely render-side, so
-/// constructing the synthetic shape is fine).
+/// A synthetic mix of reserved and recognized primaries plus an unimplemented SPR.
+/// The report formatter accepts an unrecognized encoding for primary 14 even though the decoder does not emit one.
 fn mixed_report() -> PrescanReport {
     PrescanReport {
         words_scanned: 1000,

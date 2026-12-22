@@ -91,7 +91,6 @@ fn samples_are_the_lanes_at_each_interval() {
     assert_eq!(got, [(0, 0), (2, 2), (4, 4)]);
 }
 
-/// A PPU observer that counts its dispatches.
 #[derive(Default)]
 struct Counter(Cell<u32>);
 
@@ -101,7 +100,6 @@ impl PpuTap for Counter {
     }
 }
 
-/// Debug taps whose only observer is a PPU counter.
 struct CounterTaps(Rc<Counter>);
 
 impl DebugTaps for CounterTaps {
@@ -125,7 +123,6 @@ fn the_extra_observer_sees_each_dispatch_beside_the_inner_one() {
     assert_eq!(census.report().dispatches, 2);
 }
 
-/// Debug taps that count the runtime and firmware calls they get.
 #[derive(Default)]
 struct AskedTaps {
     runtimes: Cell<u32>,

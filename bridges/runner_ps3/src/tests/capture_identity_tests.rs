@@ -24,8 +24,6 @@ fn a_capture_commits_and_hashes_its_frame_with_the_identity_ranges_zeroed() {
         BLANKED_FRAME
     );
     assert_eq!(record.frame.bytes, BLANKED_FRAME.len() as u64);
-    // The replay loads the capture, which checks the recorded hash
-    // against the committed frame.
     replay(&plan.out, &plan.entry, &profiles()).expect("the capture replays");
     let committed = hardware_capture::load(&plan.out, &profiles()).expect("loads");
     assert_eq!(committed.frame, BLANKED_FRAME);

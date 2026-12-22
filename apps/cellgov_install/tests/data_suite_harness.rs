@@ -1,9 +1,4 @@
-//! The data-free halves of the data-feature suites: the NPDRM witness
-//! manifest's parser and the dump directory's package pick, each
-//! driven with built inputs.
-//!
-//! The suites that read the external data stay behind their features;
-//! these checks run on a fresh clone.
+//! Exercises the NPDRM manifest parser and package selection with synthetic inputs.
 
 #![allow(
     clippy::unwrap_used,

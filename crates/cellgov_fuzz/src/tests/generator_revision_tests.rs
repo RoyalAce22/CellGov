@@ -1,4 +1,4 @@
-//! Replay checks for the generator revision of each target and strategy.
+//! Checks generator revisions in fuzz artifact records.
 
 use super::*;
 

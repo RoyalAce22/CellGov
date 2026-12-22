@@ -4,9 +4,6 @@ use std::path::PathBuf;
 
 use super::*;
 
-/// A PUP carries 20-odd packages, and almost none of them prune or skip
-/// anything. A line that printed the zeros on every package would bury
-/// the ones that did something.
 #[test]
 fn a_package_summary_names_only_the_counts_it_has() {
     let mut p = PackageSummary {
@@ -30,10 +27,9 @@ fn a_package_summary_names_only_the_counts_it_has() {
     );
 }
 
-/// A package that legitimately carries no dev_flash content is a real
-/// case: `dev_flash_000` of retail 4.93 extracts zero files.
 #[test]
 fn a_package_that_extracted_nothing_still_reports_its_zero() {
+    // A summary with no written files still prints a zero file count.
     let p = PackageSummary {
         package: "dev_flash_000.tar".to_string(),
         written: 0,
@@ -76,9 +72,6 @@ fn a_partial_install_names_every_package_and_entry_it_lost() {
     assert!(lines[1].contains("escape.self"), "{lines:?}");
 }
 
-/// `StagingResidue` renders only the wrapped fault's summary counts,
-/// and that is exactly when the operator has residue on disk and needs
-/// the names.
 #[test]
 fn staging_residue_does_not_swallow_the_partial_install_it_wraps() {
     let expected = install_failure_detail(&partial_install());

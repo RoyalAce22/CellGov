@@ -42,7 +42,6 @@ fn the_kernel_lands_under_core_os_and_the_record_lists_the_whole_table() {
             ("lv0", 7),
         ]
     );
-    // The unpack writes the kernel and the hypervisor alone.
     let mut written: Vec<String> = std::fs::read_dir(entry.join(CORE_OS_DIR))
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())

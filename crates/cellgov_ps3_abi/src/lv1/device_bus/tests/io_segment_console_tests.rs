@@ -63,7 +63,6 @@ const ENTRY_VALID: u64 = 1 << 63;
 const KERNEL_SIZE: u64 = 0x2_0000;
 const KERNEL_PAGE_SHIFT: u64 = 12;
 
-/// The count of files in the capture.
 const CAPTURE_FILES: usize = 10;
 
 /// The words of every file of the capture, by address.
@@ -108,7 +107,6 @@ fn hex(cell: &str) -> u64 {
     u64::from_str_radix(digits, 16).unwrap_or_else(|e| panic!("{cell}: {e}"))
 }
 
-/// The captured word at `address`.
 fn word(words: &BTreeMap<u64, u64>, address: u64) -> u64 {
     *words
         .get(&address)
@@ -150,10 +148,9 @@ fn each_4_93_worker_descriptor_is_the_captured_memory_call_entry_and_4_92_has_no
     }
 }
 
-/// The word at +16 of address space 0 holds the shift of its size. The
-/// capture `lv1_device_dma_segments` read it at that address.
 #[test]
 fn the_size_shift_of_address_space_0_is_the_captured_word() {
+    // The `lv1_device_dma_segments` capture reads the size shift at address space 0 +16.
     let space = space_0(&words());
     let path = cellgov_micro_suite::required_peek!(DMA_SEGMENTS_CAPTURE, "segment_words.tsv");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
@@ -175,10 +172,7 @@ fn the_reference_console_holds_one_io_address_space() {
     assert_eq!(count, IO_ADDRESS_SPACE_COUNT);
 }
 
-/// Each page of the kernel's segment holds the entry of the kernel's
-/// `put_iopte` call: the flags [`KERNEL_IOPTE_FLAGS`] and
-/// the I/O id [`PUT_IOPTE_FREE_IO_ID`]
-/// [OFW-4.93 lv1 a:0x2D6478-0x2D6494].
+/// [OFW-4.93 lv1 a:0x2D6478-0x2D6494]
 #[test]
 fn each_page_of_the_kernel_segment_holds_the_kernel_put_iopte_entry() {
     use crate::lv1::device_bus::{
@@ -207,8 +201,6 @@ fn each_page_of_the_kernel_segment_holds_the_kernel_put_iopte_entry() {
     }
 }
 
-/// The kernel's segment is segment 0, so its bus address is 0, and the
-/// partition holds no other segment up to [`IO_SEGMENT_INDEX_MAX`].
 #[test]
 fn the_kernel_call_holds_segment_0_and_segments_1_to_7_are_free() {
     let words = words();

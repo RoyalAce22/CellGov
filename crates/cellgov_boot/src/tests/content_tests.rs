@@ -20,8 +20,7 @@ fn write_file(path: &Path, bytes: &[u8]) {
     std::fs::write(path, bytes).unwrap();
 }
 
-/// Baseline blob count from `Lv2Host::new()`; tests assert deltas
-/// against this rather than absolute counts.
+/// Baseline blob count from `Lv2Host::new()`.
 fn pristine_blob_count() -> usize {
     Lv2Host::new().fs_store().blob_count()
 }
@@ -277,9 +276,7 @@ fn override_base_lookup_returns_none_for_empty_string() {
 
 #[test]
 fn override_base_lookup_returns_none_for_whitespace_only() {
-    // The mount provider reads the same env var and treats
-    // whitespace as unset; the content provider must agree, or one
-    // exported value redirects one provider and not the other.
+    // The mount and content providers share this override. Both treat whitespace as unset.
     let manifest = ContentManifest {
         override_base_env: Some("MAYBE_BLANK".to_string()),
         files: vec![],

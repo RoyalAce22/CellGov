@@ -1,5 +1,4 @@
-//! The hypercall tables: the family rule, the per-number join, the
-//! renderers and the per-PUP replacement.
+//! Tests hypercall classification, joins, rendering and replacement of rows for a PUP.
 
 use super::*;
 use cellgov_lv2_archive::parse;

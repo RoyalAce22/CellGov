@@ -7,7 +7,6 @@ const SETTLED: Duration = Duration::from_secs(3);
 
 #[test]
 fn the_eta_predicts_the_declared_finish_line_from_the_rate() {
-    // 30,000 steps to go at 1,000 steps/s.
     assert_eq!(
         eta_secs(SETTLED, 1_000.0, STEP_FLOOR, 10_000, 40_000),
         Some(30)

@@ -123,9 +123,9 @@ fn halves_round_to_even_under_round_to_nearest() {
     assert_eq!(near(0x3EFF_FFFF), 0);
 }
 
-/// Every magnitude of 2^23 or more is already an integer.
 #[test]
 fn values_from_two_to_the_23_come_back_unchanged() {
+    // Every magnitude of 2^23 or more is already an integer.
     for mode in MODES {
         for rounding in ROUNDINGS {
             for b in [

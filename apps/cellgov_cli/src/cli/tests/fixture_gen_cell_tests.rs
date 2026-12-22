@@ -55,8 +55,6 @@ fn the_reproduced_flags_name_the_cell_the_triple_is_filed_under() {
     assert_eq!(selection_flags(&cell("4.93", None)), "--fw 4.93");
 }
 
-/// Resolve a `../` chain against `dir`, the way a reader resolves a
-/// relative link out of that directory.
 fn climb(dir: &Path, prefix: &str) -> PathBuf {
     let mut out = dir.to_path_buf();
     for _ in 0..prefix.matches("../").count() {

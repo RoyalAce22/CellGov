@@ -1,16 +1,11 @@
-//! Every store-mutating entry point refuses a pre-store root.
+//! Exercises the layout check through each store mutation.
 //!
-//! [`super::preflight`] has its own cases beside the detector; these
-//! prove each entry point calls it.
-//!
-//! Each case reaches the refusal before the installer parses its
-//! container, so every case passes empty container bytes.
+//! The fixtures use empty container bytes because the layout refusal precedes parsing.
 
 use crate::game_uninstall::{uninstall, UninstallOptions, UninstallScope};
 use crate::scratch_dir::{scratch, ScratchDir};
 
-/// Placeholder identity: no case reaches a container, so no case names
-/// an installed title.
+/// Synthetic identity for cases that stop before container parsing.
 const SYNTHETIC_TITLE_ID: &str = "TEST00000";
 
 /// No case reaches the teardown, so no option here has an effect.
@@ -20,7 +15,6 @@ const PLAIN_UNINSTALL: UninstallOptions = UninstallOptions {
     force: false,
 };
 
-/// A scratch root that holds the pre-store firmware mount.
 fn pre_store_root() -> ScratchDir {
     let dir = scratch();
     std::fs::create_dir_all(dir.join("dev_flash")).expect("create the pre-store mount");
@@ -86,7 +80,6 @@ mod installers {
     use crate::store::StoreError;
     use crate::test_support::{synthetic_vault, RecordingReporter};
 
-    /// The point an entry point reached before it returned its error.
     #[derive(Debug, PartialEq, Eq)]
     enum Reached {
         /// The layout gate refused the root.
@@ -97,7 +90,6 @@ mod installers {
         Other(String),
     }
 
-    /// The root a case runs on.
     #[derive(Debug, Clone, Copy)]
     enum Root {
         /// The pre-store firmware mount (dev_flash) is present.
@@ -115,8 +107,6 @@ mod installers {
         }
     }
 
-    /// One case: a root, a store-mutating entry point called on empty
-    /// container bytes, and the point it must reach.
     type Case = (Root, &'static str, fn(&Path) -> Reached, Reached);
 
     /// The firmware refusal also requires that no progress phase precedes it.

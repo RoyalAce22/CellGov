@@ -3,11 +3,9 @@ use crate::test_support::write_file;
 
 use crate::scratch_dir::{scratch, ScratchDir};
 
-/// Placeholder identity: these cases build every tree by hand and name
-/// no installed content.
+/// Synthetic identity for trees built without installed content.
 const SYNTHETIC_TITLE_ID: &str = "TEST00000";
 
-/// A root that holds the pre-store firmware mount and nothing else.
 fn pre_store_firmware_root() -> ScratchDir {
     let dir = scratch();
     write_file(
@@ -42,7 +40,6 @@ fn residue_of(e: &PreStoreError) -> &[PreStoreResidue] {
     }
 }
 
-/// The artifact kinds a refusal names, in order.
 fn kinds(e: &PreStoreError) -> Vec<PreStoreArtifact> {
     residue_of(e).iter().map(|r| r.artifact).collect()
 }
@@ -97,8 +94,6 @@ fn the_pre_store_firmware_mount_is_named_with_the_command_that_rebuilds_it() {
     assert!(msg.contains("no migration path"), "{msg}");
 }
 
-/// An install that stops before it writes the manifest leaves the mount
-/// alone.
 #[test]
 fn a_pre_store_mount_with_no_manifest_in_it_is_still_refused() {
     let dir = scratch();
@@ -106,10 +101,9 @@ fn a_pre_store_mount_with_no_manifest_in_it_is_still_refused() {
     assert_eq!(kinds(&refusal(&dir)), vec![PreStoreArtifact::FirmwareMount]);
 }
 
-/// LV2 publishes three flash mount points, and the pre-store install
-/// wrote all three at the root.
 #[test]
 fn every_pre_store_flash_mount_is_named_not_only_the_first() {
+    // The old layout placed all three LV2 flash mounts directly under the root.
     let dir = scratch();
     for mount in ["dev_flash", "dev_flash2", "dev_flash3"] {
         std::fs::create_dir_all(dir.join(mount)).expect("create the pre-store mount");
@@ -159,9 +153,6 @@ fn one_refusal_names_every_residue_and_both_rebuild_commands() {
     );
 }
 
-/// An install that runs after the store landed files its record by
-/// kind, and leaves the older record where it was. Both layouts then
-/// sit in one records directory.
 #[test]
 fn a_flat_record_beside_records_the_store_filed_by_kind_is_still_refused() {
     let dir = scratch();
@@ -202,8 +193,6 @@ fn each_residue_is_named_relative_to_the_root_the_message_already_states() {
     assert_eq!(msg.matches(&dir.display().to_string()).count(), 1, "{msg}");
 }
 
-/// The walk is ordered by name, so two runs over one root produce one
-/// refusal string.
 #[test]
 fn the_residue_list_does_not_inherit_the_host_enumeration_order() {
     let dir = scratch();
@@ -221,8 +210,6 @@ fn the_residue_list_does_not_inherit_the_host_enumeration_order() {
     assert_eq!(paths, sorted);
 }
 
-/// A directory named like a record is the store's own `firmware/` or
-/// `titles/` layer under a different name. Only a file is residue.
 #[test]
 fn a_directory_under_the_records_root_is_not_a_flat_record() {
     let dir = scratch();

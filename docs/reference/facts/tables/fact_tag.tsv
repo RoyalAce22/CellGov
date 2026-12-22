@@ -7307,6 +7307,12 @@ lv1.partition.time_base_clock_global.1	topic:lv1.partition.time_base_clock_globa
 lv1.partition.time_base_clock_global.2	image:lv1
 lv1.partition.time_base_clock_global.2	topic:lv1.partition
 lv1.partition.time_base_clock_global.2	topic:lv1.partition.time_base_clock_global
+lv1.ppe.start_msr.load	image:lv1
+lv1.ppe.start_msr.restore	image:lv1
+lv1.ppe.start_msr.store	image:lv1
+lv1.repository.update_status.read_base	image:lv1
+lv1.repository.update_status.v1_load	image:lv1
+lv1.repository.update_status.walk_result	image:lv1
 lv1.spe.4_93_kernel_s_calls_of_construct_logical_spe.1	image:lv2_kernel
 lv1.spe.4_93_kernel_s_calls_of_construct_logical_spe.1	topic:lv1.spe
 lv1.spe.4_93_kernel_s_calls_of_construct_logical_spe.1	topic:lv1.spe.4_93_kernel_s_calls_of_construct_logical_spe
@@ -9984,6 +9990,8 @@ lv1.uart.write_virtual_uart.8	topic:lv1.uart
 lv1.uart.write_virtual_uart.9	hcall:write_virtual_uart
 lv1.uart.write_virtual_uart.9	image:lv1
 lv1.uart.write_virtual_uart.9	topic:lv1.uart
+lv2.ohci.sf.empty_list	image:lv2_kernel
+lv2.ohci.sf.register_base	image:lv2_kernel
 lv2.ppu.descriptor_call_layout	image:lv2_kernel
 lv2.ppu.descriptor_call_layout	unit:ppu
 testing.differential.allowed_disagreements	topic:differential_testing

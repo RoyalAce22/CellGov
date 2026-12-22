@@ -156,12 +156,12 @@ fn clear_covering_drops_all_entries_on_same_line() {
     assert!(t.is_empty());
 }
 
-/// Without writer-exclusion, `lwarx; stw; stwcx.` on the same
-/// line would always fail the conditional store.
 ///
 /// [PPC-Book2 p:10 s:1.7.3.1] "some other processor".
 #[test]
 fn clear_covering_preserves_excepted_unit() {
+    // Without writer-exclusion, `lwarx; stw; stwcx.` on the same
+    // line would always fail the conditional store.
     let mut t = ReservationTable::new();
     t.insert_or_replace(unit(1), ReservedLine::containing(0x1000));
     t.insert_or_replace(unit(2), ReservedLine::containing(0x1000));
@@ -308,7 +308,6 @@ fn pseudo_random_workload_is_deterministic() {
                     t.remove_if_present(uid);
                 }
                 2 => {
-                    // Writer-exclusion path.
                     t.clear_covering(addr, 4, Some(uid));
                 }
                 _ => {

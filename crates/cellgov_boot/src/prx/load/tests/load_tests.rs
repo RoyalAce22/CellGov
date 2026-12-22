@@ -117,7 +117,6 @@ fn a_prx_base_override_must_be_64k_aligned() {
 #[test]
 fn a_prx_base_override_below_the_code_floor_is_refused() {
     assert!(refusal_reason(0x2000_0000, 0x3000_0000).contains("below code_floor"));
-    // The floor itself is placeable: the base may equal it.
     assert_eq!(
         checked_prx_base(0x3000_0000, 0x3000_0000).unwrap(),
         0x3000_0000
@@ -147,7 +146,6 @@ fn a_prx_base_refusal_names_the_flag_that_set_it() {
     assert!(err.starts_with("--prx-base 0x0000000030001000: "), "{err}");
 }
 
-/// A sink that records each warn line and drops the other channels.
 #[derive(Default)]
 struct WarnLog(std::cell::RefCell<Vec<String>>);
 
@@ -229,9 +227,8 @@ fn a_module_outside_the_manifest_root_is_refused() {
 
 #[test]
 fn a_tree_with_no_firmware_manifest_is_refused() {
-    // The walk covers the directory and two levels up, and never the
-    // working directory, so no manifest anywhere in the repo can
-    // satisfy it.
+    // The search checks two parent directories.
+    // This working directory is outside both.
     let dir = Path::new("cellgov-absent-firmware-root")
         .join("sys")
         .join("external");

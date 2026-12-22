@@ -1,5 +1,4 @@
-//! Fixtures shared by more than one of the `bench` submodule test
-//! files.
+//! Shared fixtures for the bench tests.
 
 use std::time::Duration;
 
@@ -24,7 +23,7 @@ pub(super) fn run_of(run_index: usize, wall: Duration) -> BenchBootResult {
     }
 }
 
-/// A set whose walls are `walls`, indexed in order.
+/// A set whose run indices follow the order of the supplied wall times.
 pub(super) fn set_of(walls: &[Duration]) -> Vec<BenchBootResult> {
     walls
         .iter()

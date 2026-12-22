@@ -2,7 +2,6 @@
 
 use super::*;
 
-/// Pushes `pushes` into a new `Ring<u64, N>` and returns its fill count and read-back.
 fn read_back<const N: usize>(pushes: &[u64]) -> (usize, Vec<u64>) {
     let mut ring: Ring<u64, N> = Ring::new();
     for &pc in pushes {

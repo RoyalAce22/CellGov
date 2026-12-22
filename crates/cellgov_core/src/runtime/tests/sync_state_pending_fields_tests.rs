@@ -41,6 +41,7 @@ fn every_pending_runtime_field_moves_the_hash_alone() {
         });
     }
     type Set = fn(&mut Runtime, u64);
+    // Each case changes one field of a fresh runtime; all other fields stay fixed.
     let cases: [(&str, Set); 6] = [
         ("dma queue", dma),
         ("child init pid", |rt, k| child(rt, k, 0)),

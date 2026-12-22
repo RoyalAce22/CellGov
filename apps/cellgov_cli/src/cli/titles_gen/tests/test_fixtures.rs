@@ -220,7 +220,7 @@ pub(crate) fn diverged() -> CrossRunnerSummary {
     }
 }
 
-/// The `Display` a divergent summary's reason renders as.
+/// The rendered reason for the divergent summary fixture.
 pub(crate) const DIVERGED_REASON: &str = "outcome: Fault vs Completed";
 
 pub(crate) fn stamped(

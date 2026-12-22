@@ -1,13 +1,7 @@
-//! The bootable microtests' design table against the console, with no
-//! build and no boot: runnable on a fresh clone.
+//! Compares the microtest expectation table with the committed console frames.
 //!
-//! - Each committed console frame meets the table: every `Exact` word
-//!   holds its value and every `NonZero` word is not zero. The console
-//!   confirms the design, independently of CellGov.
-//! - Each manifest's `[ps3] volatile` ranges are exactly the table's
-//!   `Any` words: an `Any` word outside every range would fail a byte
-//!   comparison on a value the design leaves free, and a range over a
-//!   fixed word would hide a real difference.
+//! The manifest's volatile ranges must cover exactly the table's `Any` words.
+//! A partial or extra range changes which payload bytes the suite can judge.
 
 use std::path::PathBuf;
 

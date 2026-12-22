@@ -17,10 +17,8 @@ const ADDI: u32 = (14 << 26) | (3 << 21) | (3 << 16) | 1;
 const ADDI_ZERO: u32 = (14 << 26) | (4 << 21) | (4 << 16);
 /// `sc`, which ends the unit's run.
 const SC: u32 = 0x4400_0002;
-/// The child space the second unit runs in.
 const CHILD: AddressSpaceId = AddressSpaceId::new(1);
 
-/// A memory holding `words` from address 0.
 fn memory(words: &[u32]) -> GuestMemory {
     let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_be_bytes()).collect();
     let mut mem = GuestMemory::new(0x1000);

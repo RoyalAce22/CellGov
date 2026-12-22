@@ -1,6 +1,5 @@
-//! The update installer: what it accepts, what it refuses, and what a
-//! committed update entry holds. Synthetic update PKGs reach the happy
-//! path here because an update install runs no decrypt-proof.
+//! Update installs exercise accepted and refused synthetic packages.
+//! The update path does not run the base install's executable check.
 
 #![cfg_attr(not(feature = "decrypt"), allow(unused_imports, dead_code))]
 
@@ -462,8 +461,6 @@ fn an_update_record_that_will_not_parse_refuses_the_install_under_force_too() {
     std::fs::create_dir_all(record_path.parent().expect("a record is never a root")).unwrap();
     std::fs::write(&record_path, "format_version = 1\n").unwrap();
 
-    // --force replaces an entry the store can read; it is not a licence
-    // to write over a record whose contents are unknown.
     for force in [false, true] {
         let err = install(&vfs, &update_pkg("GD", VERSION, b"e"), force).unwrap_err();
         assert!(
@@ -544,15 +541,11 @@ fn force_over_an_unrecorded_entry_replaces_the_tree_and_reports_no_replaced_vers
     );
 }
 
-/// The `game/` prefix must not widen what the installer accepts.
-/// `pkg::extract` stops a rooted name and any `..` component before
-/// the installer sees it, so the reachable case is a bare `.`: it
-/// normalizes to nothing on its own and is refused, but prefixed it
-/// reads as the path `game` and would stage a file where the tree
-/// directory belongs.
 #[cfg(feature = "decrypt")]
 #[test]
 fn a_curdir_entry_is_refused_rather_than_staged_over_the_tree_directory() {
+    // The extractor already refuses rooted and parent paths. A bare `.` normalizes to an empty
+    // path before the `game/` prefix.
     let sfo = build_param_sfo(&[
         ("TITLE_ID", TITLE_ID),
         ("CATEGORY", "GD"),

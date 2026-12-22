@@ -5,8 +5,6 @@ use std::io::{Cursor, Read, Write};
 
 use super::*;
 
-/// A stream whose reads come from `input` and whose writes land in
-/// `output`.
 struct MemoryWire {
     input: Cursor<Vec<u8>>,
     output: Vec<u8>,

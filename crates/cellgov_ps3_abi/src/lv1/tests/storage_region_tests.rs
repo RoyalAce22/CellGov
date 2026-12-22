@@ -15,11 +15,10 @@ const BAD_RANGE: CreateCheck = CreateCheck::Refused(CREATE_REGION_BAD_RANGE_STAT
 const NO_FREE: CreateCheck = CreateCheck::Refused(CREATE_REGION_NO_FREE_REGION_STATUS);
 const OVERLAP: CreateCheck = CreateCheck::Refused(CREATE_REGION_OVERLAP_STATUS);
 
-/// Device 1 has 512-byte blocks, so its region table holds sectors 0 to
-/// 7. Its regions cover sectors 8 to 0x77FF, 0x7900 to 0x79FF and 0x7A00
-/// to 0x7DFF of 0x8000.
 #[test]
 fn create_check_runs_the_managers_checks_in_lv1s_order() {
+    // Device 1 has 512-byte blocks. Its region table occupies sectors 0 to 7.
+    // Its regions occupy sectors 8 to 0x77FF, 0x7900 to 0x79FF, and 0x7A00 to 0x7DFF.
     let device_1 = manager(1);
     let device_4 = manager(4);
     let no_free = RegionManager {
@@ -139,7 +138,6 @@ fn create_check_is_unread_for_a_block_size_of_0_or_an_empty_list() {
     );
 }
 
-/// The end of a region is a sum that wraps.
 #[test]
 fn regions_overlap_wraps_each_end() {
     let old = ManagedRegion {

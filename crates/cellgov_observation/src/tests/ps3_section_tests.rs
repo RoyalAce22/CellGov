@@ -322,7 +322,6 @@ fn identity_ranges_parse_to_guest_addresses_and_each_bad_one_is_refused() {
     assert_eq!(edge.identity_guest_ranges(), [last_byte]);
 }
 
-/// Needs a second region, which `console_with` does not declare.
 #[test]
 fn an_identity_range_another_region_also_covers_is_refused() {
     let with_second = |second: &str| {

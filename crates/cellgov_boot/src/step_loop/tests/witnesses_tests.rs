@@ -316,10 +316,9 @@ fn read_carries_the_runtimes_record_of_stores_into_code() {
     assert_eq!(&w.code_writes, rt.code_writes());
 }
 
-/// The reader parses back only the tracked fields, so the diagnostic
-/// lines and the authority-id extras are held to their exact text.
 #[test]
 fn the_block_renders_every_line_in_its_contract_form() {
+    // The witness reader omits diagnostics and extra authority IDs. Check those lines against their emitted text.
     let expected = [
         "BENCH_VRSAVE_WITNESS: mfvrsave_executed=101 vrsave_written=true",
         "BENCH_HOST_INVARIANT_BREAKS_WITNESS: count=102",
@@ -427,9 +426,7 @@ fn emitted_bench_prefixes(source: &str) -> BTreeSet<String> {
 /// Every shipped `.rs` file at or below `dir`, in a deterministic
 /// order.
 ///
-/// The walk skips a `tests` directory: a fixture's `BENCH_` literal is
-/// a line the test parses, so it names no emitter. Without the skip, a
-/// line-table row outlives its last real emitter.
+/// The walk skips `tests` directories so a fixture's `BENCH_` literal cannot stand in for a shipped emitter.
 fn rust_sources_under(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut stack = vec![dir.to_path_buf()];

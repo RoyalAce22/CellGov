@@ -1,5 +1,4 @@
-//! `installed_record`: a record, and nothing else in the entry
-//! directory, makes a firmware version installed.
+//! These tests check how the firmware install record affects whether a version is installed.
 
 use std::collections::BTreeMap;
 

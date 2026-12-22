@@ -222,7 +222,6 @@ fn check_woken(side: &str, w: &[u64]) {
 
 #[test]
 fn each_contended_loop_lies_within_the_console_s_spread() {
-    // The CellGov half needs no capture, so it runs first.
     let cellgov = cellgov_words(PROBE);
     check_contended("cellgov", &cellgov);
     let Some(console) = console_words(PROBE) else {
@@ -247,15 +246,12 @@ fn each_contended_loop_lies_within_the_console_s_spread() {
 fn each_woken_handoff_lies_within_the_console_s_spread() {
     // In loops 1 to 4, every wait of the main thread blocks until the
     // helper wakes it.
-    // The CellGov half needs no capture, so it runs first.
     let cellgov = cellgov_words(WOKEN_PROBE);
     check_woken("cellgov", &cellgov);
     let Some(console) = console_words(WOKEN_PROBE) else {
         return;
     };
     check_woken("console", &console);
-    // The test checks every loop before it fails, so one run names each
-    // form whose round trip misses the spread.
     let misses: Vec<String> = (FREQUENCY_LOOP + 1..LOOPS)
         .filter_map(|l| {
             let (fastest, slowest) = cycles(&console, l);

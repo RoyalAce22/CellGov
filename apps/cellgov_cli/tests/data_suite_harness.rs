@@ -1,8 +1,4 @@
-//! The data-free halves of the data-feature suites: the title walks of
-//! the installed-title suites, driven with built inputs.
-//!
-//! The suites that read the external data stay behind their features;
-//! these checks run on a fresh clone.
+//! Synthetic inputs for the installed-title suites' shared checks.
 
 #![allow(
     clippy::unwrap_used,

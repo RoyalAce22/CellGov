@@ -41,11 +41,9 @@ fn different_length_memory_regions_diverge() {
     assert_eq!(d.lengths, Some((2, 3)));
 }
 
-/// The walk reads a short side as zeros past its end, so a surplus of
-/// zeros produces no differing byte. Two sides that disagree on how
-/// much of a region exists have still diverged.
 #[test]
 fn a_zero_only_length_surplus_still_diverges() {
+    // The byte comparison treats bytes past the shorter region's end as zeros.
     for (exp_data, act_data, want) in [
         (vec![1, 2], vec![1, 2, 0, 0], (2, 4)),
         (vec![1, 2, 0, 0], vec![1, 2], (4, 2)),
@@ -68,8 +66,6 @@ fn equal_length_matching_regions_report_no_divergence() {
     assert_eq!(find_memory_divergence(&exp, &act), None);
 }
 
-/// A byte difference earlier than the length disagreement is the more
-/// useful report, so it wins -- but the lengths ride along.
 #[test]
 fn a_byte_difference_is_reported_ahead_of_a_length_difference() {
     let exp = vec![region("r", vec![1, 9])];

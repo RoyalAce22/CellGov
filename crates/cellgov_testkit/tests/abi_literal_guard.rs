@@ -1,12 +1,7 @@
-//! Convention guard: PS3 ABI facts recognisable by shape live in
-//! `cellgov_ps3_abi`.
+//! Requires named constants in `cellgov_ps3_abi` for two kinds of literals.
 //!
-//! Two shapes need no reader to classify them. A `0x8001_xxxx` literal
-//! is a Cell error code, and an integer arm in a syscall-number match
-//! or a routed-syscall table is a syscall number. Both are values the
-//! PS3 defines, so both belong in the ABI crate under a name, and a
-//! copy in the crate that first needed one is where a second copy
-//! starts.
+//! - Cell error codes in the `0x8001_xxxx` range.
+//! - Integer match arms and table entries at syscall dispatch sites.
 
 mod common;
 
@@ -16,7 +11,6 @@ use std::path::{Path, PathBuf};
 use common::{is_test_file, rs_files_under, workspace_root};
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
-/// The crate that owns the ABI vocabulary.
 const ABI_CRATE: &str = "cellgov_ps3_abi";
 
 /// Cell error codes share this prefix; nothing else in the guest ABI does.
@@ -58,7 +52,6 @@ fn tokens_of(source: &str) -> TokenStream {
     source.parse().expect("source tokenizes")
 }
 
-/// Whether a literal token spells an integer.
 fn is_integer(lit: &proc_macro2::Literal) -> bool {
     lit.to_string().starts_with(|c: char| c.is_ascii_digit())
 }

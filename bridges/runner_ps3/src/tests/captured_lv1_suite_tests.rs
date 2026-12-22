@@ -2,14 +2,12 @@ use cellgov_observation::console_profile::MICRO_DIR;
 
 use super::*;
 
-/// Writes `text` at `path` under `root`, with its directories.
 fn put(root: &Path, path: &str, text: &str) {
     let path = root.join(path);
     std::fs::create_dir_all(path.parent().expect("parent")).expect("dirs");
     std::fs::write(path, text).expect("file");
 }
 
-/// The record row that declares the capture file `lv1_walk` holds lv1.
 const WALK_RECORD: &str = "file\tspace\nlv1_walk/peek/p/walk.tsv\tlv1\n";
 
 #[test]

@@ -1,3 +1,5 @@
+//! Checks that an SPU stop can restart at the next instruction word.
+
 use crate::stop::{SpuStop, SpuStopKind};
 use crate::SpuExecutionUnit;
 use cellgov_event::UnitId;

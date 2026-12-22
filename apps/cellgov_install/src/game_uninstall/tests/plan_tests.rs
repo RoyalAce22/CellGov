@@ -8,8 +8,7 @@ use crate::scratch_dir::{scratch, ScratchDir};
 use crate::store::record::{ArtifactRecord, SourceRecord, TitleRecord};
 use crate::store::{ArtifactKind, TitleTree, INSTALL_RECORD_FORMAT_VERSION};
 
-/// Placeholder identity: these cases build every tree by hand and name
-/// no installed content.
+/// Synthetic identity for trees built without installed content.
 const SYNTHETIC_TITLE_ID: &str = "TEST00000";
 
 fn record(kind: ArtifactKind, version: &str, store_path: &str, files: &[&str]) -> InstallRecord {
@@ -40,7 +39,6 @@ fn record(kind: ArtifactKind, version: &str, store_path: &str, files: &[&str]) -
     }
 }
 
-/// A store with a base plus `updates`, records and trees both.
 fn store_with(updates: &[&str]) -> ScratchDir {
     let root = scratch();
     let layout = StoreLayout::new(&*root);
@@ -197,7 +195,6 @@ fn the_updates_scope_over_a_title_whose_base_record_names_another_tree_is_refuse
     );
 }
 
-/// The `store_path` aims the tombstone rename and the `remove_dir_all`.
 #[test]
 fn an_update_record_naming_another_versions_tree_is_refused() {
     let root = store_with(&["02.10", "02.51"]);
@@ -239,11 +236,9 @@ fn an_update_record_naming_another_versions_tree_is_refused() {
     );
 }
 
-/// Store keys never fold case, so the miscased id names the same record
-/// only on a case-folding volume. The test probes this volume first,
-/// then expects the refusal that follows.
 #[test]
 fn a_title_id_differing_only_in_case_removes_nothing() {
+    // Only a case-folding volume resolves the miscased id to the same record.
     let root = store_with(&[]);
     let miscased = SYNTHETIC_TITLE_ID.to_lowercase();
     assert_ne!(miscased, SYNTHETIC_TITLE_ID, "the id has to have a case");
@@ -277,11 +272,9 @@ fn a_title_id_differing_only_in_case_removes_nothing() {
     );
 }
 
-/// The scope matches an update version against the byte-exact record
-/// filenames before anything opens a record, so a miscased version
-/// misses on every host.
 #[test]
 fn an_update_version_differing_only_in_case_is_not_installed() {
+    // The version filter compares the record filenames byte for byte before opening a record.
     let root = store_with(&["02.51A"]);
     let err = plan(
         SYNTHETIC_TITLE_ID,

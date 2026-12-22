@@ -150,7 +150,7 @@ fn a_set_over_an_unknown_configure_flag_leaves_a_port_owner_of_1_unknown() {
     };
     assert!(store_configflag(&mut words, store, MACHINE.ports));
     assert_eq!(words[CFG], RegisterWord::known(1));
-    // Port Owner is unknown; the other known bit is kept.
+    // Port Owner is unknown; Port Reset stays known and set.
     let kept = RegisterWord {
         value: PORTSC_PR,
         known: PORTSC_PR,

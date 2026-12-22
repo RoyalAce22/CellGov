@@ -19,7 +19,6 @@ fn memory() -> GuestMemory {
     mem
 }
 
-/// Each range that the install refuses, with the reason.
 fn refused() -> [((u64, usize), MemError); 6] {
     let (region_base, region_size) = REGION;
     let span_end = SPAN.0 + SPAN.1;
@@ -42,7 +41,6 @@ fn refused() -> [((u64, usize), MemError); 6] {
     ]
 }
 
-/// Each range that the install accepts.
 fn accepted() -> [(u64, usize); 5] {
     let region_end = REGION.0 + REGION.1 as u64;
     [

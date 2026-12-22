@@ -91,7 +91,7 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
 
 #[test]
 fn a_read_of_the_non_service_port_that_passes_the_checks_is_a_refusal_for_each_size() {
-    // A size of 0 passes lv1's checks, and lv1 still calls the read function
+    // For valid buffers, lv1 passes the page address and bytes left to the read function
     // [OFW-4.93 lv1 a:0x2F447C-0x2F44F4].
     for (address, size) in [(BUFFER, HEADER_BYTES), (BUFFER, 0), (RM_SIZE - 16, 16)] {
         let r = request(non_service_port(), address, size);
@@ -114,8 +114,9 @@ fn a_port_above_255_gets_lv1_s_no_port_r3() {
 #[test]
 fn an_address_above_the_bound_gets_lv1_s_no_region_r3_before_the_port_lookup() {
     // lv1 checks the address bound before it reads the port's slot
-    // [OFW-4.93 lv1 a:0x2F4344-0x2F4354], so a port that no source gives
-    // still gets lv1's r3.
+    // [OFW-4.93 lv1 a:0x2F4344-0x2F4354]. It refuses r4 above the bound
+    // [OFW-4.93 lv1 a:0x2F4344-0x2F4350], then reads the endpoint from the
+    // selected port slot [OFW-4.93 lv1 a:0x2F4354-0x2F43D4].
     for port in [SYSTEM_MANAGER_PORT, 1] {
         for address in [VIRTUAL_UART_READ_ADDRESS_MAX + 1, u64::MAX] {
             assert_eq!(
@@ -129,8 +130,10 @@ fn an_address_above_the_bound_gets_lv1_s_no_region_r3_before_the_port_lookup() {
 
 #[test]
 fn an_address_at_the_bound_passes_the_bound_check_to_the_port_lookup() {
-    // lv1 refuses only an r4 above the bound [OFW-4.93 lv1 a:0x2F434C-0x2F4350],
-    // so an r4 at the bound reaches the port's slot.
+    // lv1 refuses only r4 above the bound [OFW-4.93 lv1 a:0x2F434C-0x2F4350]
+    // [OFW-4.93 lv1 a:0x2F4344-0x2F4350], then reads the endpoint from the
+    // selected port slot [OFW-4.93 lv1 a:0x2F4354-0x2F43D4].
+    // The test confirms r4 at the bound reaches that lookup.
     let r = request(1, VIRTUAL_UART_READ_ADDRESS_MAX, HEADER_BYTES);
     assert_eq!(
         at_4_93(&r),

@@ -55,8 +55,7 @@ fn handler_firmwares() -> [(&'static str, Vec<&'static str>); 6] {
 
 #[test]
 fn every_handler_row_firmware_has_a_real_mode_size() {
-    // While this holds, no handler in the table reaches its refusal of a
-    // firmware whose real mode size no source gives.
+    // This keeps each handler away from its refusal for firmware with no sourced real mode size.
     for (handler, firmwares) in handler_firmwares() {
         assert!(!firmwares.is_empty(), "{handler}: no handler row");
         let unsourced: Vec<&str> = firmwares

@@ -257,9 +257,8 @@ fn a_seam_window_of_a_segment_near_address_0_starts_at_its_first_byte() {
 
 #[test]
 fn a_seam_window_whose_reach_passes_the_top_of_the_address_space_holds_the_file_bytes() {
-    // The end of the file bytes is 5 bytes below the top of the address space,
-    // so the 23 bytes after it pass the top. The window still starts at the first byte of
-    // the segment and holds its file bytes.
+    // The file ends 5 bytes below the address-space top, so the 23-byte reach passes it.
+    // The window still starts at the segment's first byte and holds the file bytes.
     let bytes = [0xAA, 0xBB, 0xCC, 0xDD];
     let vaddr = u64::MAX - 9;
     let files = [FileSegment {

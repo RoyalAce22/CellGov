@@ -41,8 +41,8 @@ fn program(ro: [u32; 2]) -> Vec<u32> {
     p
 }
 
-/// Returns both call results and both pairs of output words.
-/// `protected` makes the page containing `ro` read-only.
+/// Returns the two status words, the four output words, and the first invariant-break line.
+/// When `protected` is true, the page containing `ro` is read-only.
 fn run(ro: [u32; 2], protected: bool) -> ([u32; 2], [u32; 4], Option<String>) {
     let page = u64::from(ro[0] & !0xFFFF);
     let mut memory = GuestMemory::from_regions(vec![

@@ -2,8 +2,7 @@ use super::*;
 
 use crate::game_install::sha256_of;
 
-/// Placeholder identity: these name no real title and no installed
-/// installed content.
+/// Synthetic identity for records built without installed content.
 const SYNTHETIC_TITLE_ID: &str = "TEST00000";
 const SYNTHETIC_CONTENT_ID: &str = "TT0000-TEST00000_00-SYNTHETICRECORD0";
 
@@ -194,10 +193,9 @@ fn a_record_from_another_schema_is_refused_by_version() {
     }
 }
 
-/// A record from the schema before this one carries no `[artifact]`
-/// block.
 #[test]
 fn a_record_from_the_schema_before_this_one_is_refused_by_its_version() {
+    // The old schema omits `[artifact]`.
     let text = "format_version = 2\n\
                 [source]\nkind = \"pkg\"\nsha256 = \"00000000000000000000000000000000000000000000000000000000000000ff\"\n\
                 [title]\ntitle_id = \"TEST00000\"\ncontent_id = \"TEST00000\"\ncategory = \"HG\"\n\
@@ -312,10 +310,9 @@ fn a_version_the_store_path_encodes_must_be_a_directory_name() {
     }
 }
 
-/// A base's version is its `APP_VER`, which the store path does not
-/// encode and which a container may not carry at all.
 #[test]
 fn a_base_version_is_free_text() {
+    // A base can lack `APP_VER`. The store path does not encode it.
     for version in ["", "01.00", "1.0-rev2"] {
         let mut record = base_record();
         record.artifact.version = version.to_string();
@@ -336,7 +333,6 @@ fn a_misspelled_block_is_refused_rather_than_read_as_absent() {
     assert!(matches!(err, InstallRecordParseError::Toml(_)), "{err:?}");
 }
 
-/// Uninstall reads every `[files]` key under the recorded tree.
 #[test]
 fn a_files_key_that_could_leave_the_recorded_tree_is_refused() {
     for bad in [
@@ -380,8 +376,6 @@ fn a_files_key_may_carry_the_characters_a_container_entry_name_does() {
     }
 }
 
-/// Uninstall joins the RAP filename onto the live exdata directory and
-/// removes the result.
 #[test]
 fn a_rap_filename_that_is_not_one_path_component_is_refused() {
     for bad in ["", "../../evil", "a/b.rap", ".hidden.rap", "x.rap."] {
@@ -398,8 +392,6 @@ fn a_rap_filename_that_is_not_one_path_component_is_refused() {
     }
 }
 
-/// The `[title]` ids spell a store directory and the filename the
-/// manifest generator writes.
 #[test]
 fn a_title_id_or_content_id_that_is_not_one_path_component_is_refused() {
     for (field, bad) in [
