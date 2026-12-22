@@ -1,0 +1,28 @@
+[package]
+name = "cellgov_ref_db"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cellgov_facts_archive = { path = "../cellgov_facts_archive" }
+cellgov_lv1_archive = { path = "../cellgov_lv1_archive" }
+# The table machinery, the shared firmware and PUP tables and the
+# census table.
+cellgov_lv2_archive = { path = "../cellgov_lv2_archive" }
+cellgov_ps3_abi = { path = "../cellgov_ps3_abi" }
+# `bundled` compiles SQLite into the crate, so no host library is needed.
+rusqlite = { version = "0.41", features = ["bundled", "hooks"] }
+# Publish a complete database with a same-directory rename.
+tempfile = "3.20"
+thiserror = "2"
+
+[dev-dependencies]
+cellgov_testkit = { path = "../cellgov_testkit", features = ["scratch"] }

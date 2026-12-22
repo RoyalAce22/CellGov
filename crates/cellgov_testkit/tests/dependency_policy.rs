@@ -1,5 +1,4 @@
-//! Convention guard: the dependency graph carries no error-handling
-//! framework.
+//! The workspace excludes error frameworks and confines SQLite to the reference database.
 //!
 //! Every error type in the workspace is a local `thiserror` type. A
 //! crate that offers an opaque error, a report type, or a context
@@ -31,57 +30,72 @@ const EXPECTED: &str = "thiserror";
 /// collapse below it means the parser stopped recognising entries.
 const MIN_PACKAGES: usize = 50;
 
-/// Package names in a `Cargo.lock`: the `name = "..."` line of each
-/// `[[package]]` entry.
-fn package_names(lock: &str) -> Vec<String> {
-    let mut names = Vec::new();
-    let mut in_package = false;
-    for line in lock.lines() {
-        let line = line.trim();
-        if line == "[[package]]" {
-            in_package = true;
-            continue;
-        }
-        if line.starts_with('[') {
-            in_package = false;
-            continue;
-        }
-        if in_package {
-            if let Some(rest) = line.strip_prefix("name = \"") {
-                if let Some(name) = rest.strip_suffix('"') {
-                    names.push(name.to_string());
-                }
-            }
+/// Package names and direct dependencies in the workspace lock file.
+fn packages(lock: &str) -> impl Iterator<Item = (&str, Vec<&str>)> {
+    lock.split("[[package]]").skip(1).map(|entry| {
+        let mut lines = entry.lines().map(str::trim);
+        let name = lines
+            .find_map(|line| line.strip_prefix("name = \"")?.strip_suffix('"'))
+            .expect("package name in Cargo.lock");
+        let dependencies = lines
+            .skip_while(|line| *line != "dependencies = [")
+            .skip(1)
+            .take_while(|line| *line != "]")
+            .map(|line| {
+                line.trim_matches(['"', ','])
+                    .split_whitespace()
+                    .next()
+                    .expect("dependency name in Cargo.lock")
+            })
+            .collect();
+        (name, dependencies)
+    })
+}
+
+#[test]
+fn the_lock_parser_distinguishes_package_names_and_dependencies() {
+    let lock = "version = 4\n\n[[package]]\nname = \"a\"\nversion = \"1.0.0\"\n\n[[package]]\nname = \"b\"\nversion = \"2.0.0\"\ndependencies = [\n \"a\",\n]\n\n[metadata]\nname = \"not-a-package\"\n";
+    assert_eq!(
+        packages(lock).collect::<Vec<_>>(),
+        [("a", vec![]), ("b", vec!["a"])]
+    );
+}
+
+#[test]
+fn the_dependency_graph_excludes_error_frameworks_and_isolates_sqlite() {
+    let lock = workspace_root().join("Cargo.lock");
+    let text =
+        fs::read_to_string(&lock).unwrap_or_else(|e| panic!("cannot read {}: {e}", lock.display()));
+    let graph: Vec<_> = packages(&text).collect();
+    let names: Vec<_> = graph.iter().map(|(name, _)| *name).collect();
+    for (dependency, owner) in [
+        ("cellgov_ref_db", "cellgov_cli"),
+        ("libsqlite3-sys", "rusqlite"),
+        ("rusqlite", "cellgov_ref_db"),
+        ("sqlite-wasm-rs", "rusqlite"),
+    ] {
+        assert!(names.contains(&dependency));
+        let consumers: Vec<_> = graph
+            .iter()
+            .filter_map(|(name, deps)| deps.contains(&dependency).then_some(*name))
+            .collect();
+        if dependency != "cellgov_ref_db" || !consumers.is_empty() {
+            assert_eq!(consumers, [owner], "consumers of {dependency}");
         }
     }
-    names
-}
-
-#[test]
-fn the_lock_parser_reads_package_names_and_nothing_else() {
-    let lock = "version = 4\n\n[[package]]\nname = \"a\"\nversion = \"1.0.0\"\n\n[[package]]\nname = \"b\"\nversion = \"2.0.0\"\ndependencies = [\n \"a\",\n]\n\n[metadata]\nname = \"not-a-package\"\n";
-    assert_eq!(package_names(lock), ["a", "b"]);
-}
-
-#[test]
-fn the_dependency_graph_carries_no_error_framework() {
-    let lock = workspace_root().join("Cargo.lock");
-    let names = package_names(
-        &fs::read_to_string(&lock)
-            .unwrap_or_else(|e| panic!("cannot read {}: {e}", lock.display())),
-    );
     assert!(
         names.len() >= MIN_PACKAGES,
         "gate went vacuous: only {} package(s) parsed from Cargo.lock",
         names.len()
     );
     assert!(
-        names.iter().any(|n| n == EXPECTED),
+        names.contains(&EXPECTED),
         "{EXPECTED} is missing from Cargo.lock, so the parser is not reading the graph"
     );
-    let present: Vec<&String> = names
+    let present: Vec<_> = names
         .iter()
-        .filter(|n| DENIED.contains(&n.as_str()))
+        .copied()
+        .filter(|n| DENIED.contains(n))
         .collect();
     assert!(
         present.is_empty(),

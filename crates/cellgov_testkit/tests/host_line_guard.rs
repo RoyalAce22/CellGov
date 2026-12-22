@@ -47,6 +47,7 @@ const RUNTIME: &[&str] = &[
 
 /// The members above it, which keep their host access.
 const HOST: &[&str] = &[
+    "crates/cellgov_ref_db",
     "crates/cellgov_micro_suite",
     "crates/cellgov_observation",
     "crates/cellgov_compare",

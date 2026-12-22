@@ -21,6 +21,7 @@ docs/reference/facts/**/*.sql linguist-detectable=true linguist-generated=false
 # decision. Collapsed files stay one click from their diff.
 *.tsv linguist-generated=true
 *.csv linguist-generated=true
+Cargo.lock linguist-generated=true
 tests/micro/*/*/ps3/** linguist-generated=true
 tests/scenario_observations/*/* linguist-generated=true
 crates/cellgov_fuzz/tests/fixtures/spu_reference/*.json linguist-generated=true

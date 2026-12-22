@@ -32,7 +32,7 @@ graph BT
     lv1_archive; facts_archive
   end
   subgraph Host tooling
-    micro_suite; terminal; testkit; observation; compare; explore; fuzz; install; runner_ps3; boot
+    ref_db; micro_suite; terminal; testkit; observation; compare; explore; fuzz; install; runner_ps3; boot
   end
   subgraph Binaries
     cli; rpcs3_to_observation
@@ -62,6 +62,8 @@ graph BT
   lv1 --> lv1_archive
   lv2_archive --> lv1_archive
   lv2_archive --> facts_archive
+  facts_archive --> ref_db
+  lv1_archive --> ref_db
   core --> testkit
   micro_suite --> testkit
   ppu --> testkit
@@ -175,6 +177,10 @@ The reverse-engineered facts are a third archive crate,
 `cellgov_lv2_archive` alone, for the table loader and the firmware
 table, and no runtime crate depends on it.
 
+`cellgov_ref_db` builds `docs/reference/ref.db` from all three archives.
+Only `cellgov_cli` may use the database crate. Its query connections
+open the file read-only.
+
 ### Features and CI
 
 The workspace has no runtime dependency on RPCS3. `cellgov_compare`
@@ -243,6 +249,7 @@ dependencies are intentionally absent. The workspace lints set
 | `cellgov_boot`          | serde, serde_json, strum, thiserror, toml                                  |
 | `cellgov_install`       | aes, cbc, ctr, flate2, hmac, serde, sha1, sha2, thiserror, toml            |
 | `cellgov_terminal`      | ctrlc, terminal_size                                                       |
+| `cellgov_ref_db`        | rusqlite, tempfile, thiserror                                              |
 | `cellgov_fuzz`          | serde, serde_json, thiserror                                               |
 | `cellgov_cli`           | clap, clap_complete, filebuffer, serde, serde_json, strum, thiserror, toml |
 | `runner_ps3`            | serde, serde_json, strum, thiserror, toml                                  |
@@ -269,6 +276,7 @@ dependencies are intentionally absent. The workspace lints set
 | `cellgov_lv2_archive` | The LV2 syscall archive tables under `docs/reference/lv2/` and their rules; text only. |
 | `cellgov_lv1_archive` | The LV1 hypercall and repository censuses under `docs/reference/lv1/`; text only. |
 | `cellgov_facts_archive` | The fact, citation and tag tables under `docs/reference/facts/` and their rules; text only. |
+| `cellgov_ref_db` | Builds and queries the shared reference database. |
 | `cellgov_core` | The runtime: deterministic step loop, commit pipeline and scheduling. |
 | `cellgov_ppu` | PPU interpreter and the ELF64, SPRX and PRX loaders. |
 | `cellgov_spu` | SPU interpreter and SPU ELF loader. |

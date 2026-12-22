@@ -175,6 +175,7 @@ const LAYERS: &[(&str, &[&str])] = &[
     (
         "Host tooling",
         &[
+            "ref_db",
             "micro_suite",
             "terminal",
             "testkit",
