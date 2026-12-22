@@ -1,12 +1,5 @@
-//! The completion pass: adds the kernel and the hypervisor a PUP carries
-//! to a firmware entry the store already holds, and leaves the entry's
-//! tree as it is.
-//!
-//! A fresh install (`install_pup`, under the `decrypt` feature) stores the kernel with the
-//! `dev_flash` tree. This pass serves an entry that already exists: it
-//! opens one package of the same PUP and writes the two SELFs beside
-//! `dev_flash/`. The pass takes only the PUP the entry came from; the
-//! record's source digest says which.
+//! Adds the kernel and hypervisor beside an installed `dev_flash/` tree.
+//! The PUP must match the entry's recorded source digest.
 
 #![cfg_attr(
     not(feature = "decrypt"),
@@ -77,13 +70,11 @@ pub struct KernelCompletionOutcome {
     pub lv1: SelfCompletion,
 }
 
-/// Settle the `fresh` unpack over `held`, the block the entry carried.
+/// Merges the unpack result with the existing block.
 ///
-/// Returns the block to record, then what the pass did with the kernel
-/// and with the hypervisor. For each SELF that `fresh` did not write and
-/// `held` names, the block keeps the held [`KernelRecord`] and drops the
-/// fresh omission. The block keeps the held file table when `fresh` read
-/// none.
+/// The block keeps each existing [`KernelRecord`] when the pass writes no
+/// replacement. If unpacking yields no file entries, the block keeps the
+/// existing file list.
 fn settle_over_held(
     held: Option<&CoreOsRecord>,
     fresh: CoreOsUnpack,
@@ -206,8 +197,7 @@ pub fn complete_kernel(
 
     let record_path = layout.record_path(&artifact);
     let text = record.to_toml()?;
-    // The old record is valid; a truncate-then-write that stops short
-    // would leave the entry unreadable.
+    // A write failure must leave the old record readable.
     core_os::write_whole(&record_path, text.as_bytes()).map_err(io_err("write", &record_path))?;
     progress.finished();
     Ok(KernelCompletionOutcome {

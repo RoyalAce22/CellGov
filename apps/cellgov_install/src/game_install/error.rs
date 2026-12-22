@@ -53,8 +53,7 @@ pub enum GameInstallError {
     /// The disc carried no `PS3_GAME/USRDIR/EBOOT.BIN`.
     #[error("ISO has no PS3_GAME/USRDIR/EBOOT.BIN")]
     NoDiscEboot,
-    /// A file the disc tree names does not open with its format's
-    /// magic: the image is still carrying its disc encryption.
+    /// A disc file lacks a recognized header. The installer refuses it as encrypted.
     #[error(
         "ISO {path} opens with 0x{:02x}{:02x}{:02x}{:02x} rather than its format's magic; \
          `cellgov title install` takes a decrypted dump of a disc you own, and this \
@@ -138,7 +137,7 @@ pub enum GameInstallError {
         /// Observed RAP length.
         len: usize,
     },
-    /// The decrypt-proof gate failed: the installed tree would not load.
+    /// Validation of the game's executable failed.
     #[error("decrypt-proof failed (the installed EBOOT does not decrypt): {0}")]
     DecryptProof(#[source] crate::sce::SceError),
     /// The system software the disc ships did not register as a firmware
@@ -179,7 +178,7 @@ pub enum GameInstallError {
         /// The non-empty target directory.
         path: PathBuf,
     },
-    /// A commit rename stayed refused through every attempt it got.
+    /// Every attempt to move the staged tree or RAP to its destination failed.
     #[error("rename {}: {source}", path.display())]
     Rename {
         /// The target of the rename.

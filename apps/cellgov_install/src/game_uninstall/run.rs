@@ -1,9 +1,4 @@
-//! Executing an [`UninstallPlan`]: the verify gate, then the
-//! tombstone-first teardown of each entry.
-//!
-//! The tombstone rename goes through [`rename_with_retry`]. The verify
-//! gate opens every recorded file just before that rename, which is the
-//! exposure the policy covers.
+//! Executes an [`UninstallPlan`] with optional verification before tombstone renames.
 
 use std::path::{Path, PathBuf};
 
@@ -21,9 +16,7 @@ use crate::store::error::io_err;
 /// Options for [`uninstall`].
 #[derive(Debug, Clone, Copy)]
 pub struct UninstallOptions {
-    /// Re-hash the live tree (and RAP) against the record before
-    /// removing anything; the destroy analog of the install
-    /// decrypt-proof.
+    /// Verify the live tree and its RAP against the record before removal.
     pub verify: bool,
     /// Leave the RAP in `exdata/` (another title may share it).
     pub keep_rap: bool,
@@ -172,20 +165,14 @@ pub fn execute(
     execute_with(plan, opts, rename_with_retry)
 }
 
-/// [`execute`] over an injected tombstone rename.
-///
-/// A test drives it with a rename that refuses on a chosen entry, so
-/// the multi-entry shape (earlier entries removed, a later rename
-/// refused) holds without a held handle or a clock.
+/// Execute the plan with a caller-supplied tombstone rename.
 pub(super) fn execute_with(
     plan: &UninstallPlan,
     opts: UninstallOptions,
     mut rename: impl FnMut(&Path, &Path) -> Result<u32, RenameRefused>,
 ) -> Result<GameUninstallOutcome, GameUninstallError> {
-    // The removal claims every entry before the verify gate reads a
-    // byte: no installer may commit into a tree this pass is about to
-    // take. One entry held by another writer refuses the whole pass, so
-    // a scope over several entries removes all of them or none.
+    // Claim every entry before verification so no installer can replace a tree
+    // between verification and removal. A busy entry stops the plan before removal.
     let _locks = plan
         .entries
         .iter()
@@ -225,13 +212,10 @@ pub(super) fn execute_with(
     let mut rap_removed = None;
     let mut rename_retries = 0u32;
     for (entry, tombstone) in plan.entries.iter().zip(&tombstones) {
-        // Clear any stale tombstone left by a prior interrupted
-        // uninstall.
         remove_dir_if_present(tombstone)?;
 
-        // Tombstone rename: the atomic point. An absent tree is
-        // idempotent; a stat that fails refuses here, since the record
-        // removal below would otherwise leave the tree unnamed.
+        // The rename removes the tree from its live path. A stat error stops
+        // removal here because the record may still name a live tree.
         if std::fs::exists(&entry.tree_dir).map_err(io_err("stat", &entry.tree_dir))? {
             rename_retries += rename(&entry.tree_dir, tombstone).map_err(|source| {
                 GameUninstallError::Rename {
@@ -254,10 +238,8 @@ pub(super) fn execute_with(
             }
         }
 
-        // Record before tombstone (see the module ordering).
         remove_file_if_present(&entry.record_path).map_err(io_err("remove", &entry.record_path))?;
 
-        // Tombstone last. An orphan tombstone is acceptable residue.
         remove_dir_if_present(tombstone)?;
 
         removed.push(RemovedEntry {

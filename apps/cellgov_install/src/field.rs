@@ -1,5 +1,4 @@
-//! Integer reads of container header fields, and the conversion of a
-//! header-supplied value to a host `usize`.
+//! Integer reads and host-width conversions for container header fields.
 
 #![deny(
     clippy::arithmetic_side_effects,
@@ -48,10 +47,6 @@ pub(crate) fn read_le_u32(data: &[u8], offset: usize) -> u32 {
 }
 
 /// A header-supplied `u64` as a host `usize`, or `None` when it does not fit.
-///
-/// A value that does not fit a `usize` cannot be an offset or a length
-/// inside a host buffer. Each caller refuses `None` with the error it
-/// gives for an out-of-range field.
 pub(crate) fn usize_from_header(value: u64) -> Option<usize> {
     usize::try_from(value).ok()
 }

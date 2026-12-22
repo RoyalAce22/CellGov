@@ -23,9 +23,7 @@ pub struct HiddenSiblingError {
 
 /// The staging sibling of `final_dir`: `<parent>/.staging-<name>`.
 ///
-/// The name is a function of the target, so an install interrupted
-/// mid-stage leaves residue the next install of that target sweeps by
-/// name.
+/// The next install of the same entry can find and remove its interrupted staging directory.
 ///
 /// # Errors
 ///

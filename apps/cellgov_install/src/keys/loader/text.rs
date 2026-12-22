@@ -84,8 +84,6 @@ impl Loader {
                 if b.merge_prop(path, line, line_no, &at)? {
                     continue;
                 }
-                // Anything else ends the block: the wiki interleaves
-                // prose between keysets.
                 if let Some(done) = block.take() {
                     self.flush_block(path, done)?;
                 }
@@ -511,10 +509,9 @@ pub(super) fn file_at(path: &Path) -> Provenance {
     Provenance::file(path)
 }
 
-/// A name as the report may show it: every hex run of eight or more
-/// digits becomes `<hex>` and the result is cut to one line's worth,
-/// so a name that swallowed a neighbouring value (a pasted page
-/// glues `name: HEX name: HEX` onto one line) never echoes it.
+/// Redacts hex runs of eight or more digits in a diagnostic label.
+/// If the result exceeds 72 characters, keeps the first 72 and appends an ellipsis.
+/// A malformed label can contain a neighboring value.
 fn redacted_name(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     let mut run = String::new();

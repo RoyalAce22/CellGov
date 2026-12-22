@@ -1,10 +1,4 @@
 //! The firmware versions that label an LV2 or LV1 keyset.
-//!
-//! An LV2 keyset opens the kernels of a run of firmware versions, so a
-//! version range labels it. An LV1 keyset opens the hypervisor SELFs of
-//! such a run in the same way. The SELF's program identification header
-//! carries the version, and the vault matches it against each keyset's
-//! range.
 
 use std::fmt;
 

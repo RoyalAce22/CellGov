@@ -1,5 +1,4 @@
-//! Envelope + section decrypt pipeline: AES-256-CBC key envelope,
-//! AES-128-CTR metadata directory, per-section decrypt + decompress.
+//! Opens SCE envelopes and decodes their sections with the supplied keys.
 
 #![deny(
     clippy::arithmetic_side_effects,
@@ -132,11 +131,9 @@ pub fn decrypt_self_to_elf(data: &[u8], keys: &KeyVault) -> Result<Vec<u8>, SceE
 
 /// Open the key envelope with the first of `candidates` that fits.
 ///
-/// A wrong keyset fails the envelope's zero-padding self-check, so the
-/// next is tried; any other refusal is the container's and stops the
-/// walk. With exactly one candidate its own refusal is returned, so a
-/// labeled key that does not fit still reads as the padding failure
-/// it is.
+/// Retry with the next supplied candidate after an envelope decryption or
+/// padding error. Other errors stop the search.
+/// Preserve the original error for a single candidate.
 pub(crate) fn open_envelope_with<'k>(
     data: &[u8],
     hdr: &SceContainerHeader,
@@ -315,12 +312,6 @@ pub(crate) fn decrypt_envelope(
 /// Decrypt the metadata directory and every encrypted section using
 /// a plaintext [`super::MetadataKeyEnvelope`].
 ///
-/// The envelope layout is:
-///   `[0x00..0x10] = aes_key`
-///   `[0x10..0x20] = zero padding`
-///   `[0x20..0x30] = aes_iv`
-///   `[0x30..0x40] = zero padding`
-///
 /// A size that the container declares bounds the output of each
 /// section, and [`inflate_bounded`] reserves a zlib section's buffer at
 /// that bound. The bound is:
@@ -357,10 +348,7 @@ pub(crate) fn decrypt_sections_from_envelope(
         });
     };
     need(data, directory_end, "SCE metadata headers")?;
-    // `header_size` is where the metadata directory ends. A value at or
-    // below where it starts describes no directory at all -- a
-    // malformed header, not a short file, and reporting it as `TooSmall`
-    // would print a `need` smaller than the bytes already on hand.
+    // An end offset at or before the start describes a malformed directory.
     if directory_offset >= directory_end {
         return Err(SceError::HeaderOffsetOutOfRange {
             what: "SCE metadata directory",
@@ -541,11 +529,8 @@ enum InflateRefusal {
 /// Inflate the zlib `stream`, whose output the container bounds at
 /// `bound` bytes.
 ///
-/// The function reserves `bound + 1` bytes before it inflates. The
-/// extra byte separates a stream that ends at the bound from one that
-/// runs past it. The stream cannot grow the buffer. Before it returns,
-/// the function shrinks the buffer to the output, so a small output
-/// does not keep a large reservation.
+/// Requests room for `bound + 1` bytes to detect output past the limit.
+/// Reduces spare capacity where the allocator permits.
 fn inflate_bounded(stream: &[u8], bound: usize) -> Result<Vec<u8>, InflateRefusal> {
     use flate2::{Decompress, FlushDecompress, Status};
     use std::io::{Error, ErrorKind};
@@ -570,8 +555,7 @@ fn inflate_bounded(stream: &[u8], bound: usize) -> Result<Vec<u8>, InflateRefusa
         if status == Status::StreamEnd {
             break;
         }
-        // No progress means the input ended before the end marker. The
-        // stream is truncated, whatever its inflated length.
+        // No progress before the end marker means the stream is truncated.
         if (inflater.total_in(), inflater.total_out()) == progress {
             return Err(InflateRefusal::Stream(Error::new(
                 ErrorKind::UnexpectedEof,

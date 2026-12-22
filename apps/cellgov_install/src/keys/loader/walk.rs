@@ -125,10 +125,7 @@ impl Loader {
             ),
             NameClass::Unknown => match std::str::from_utf8(bytes) {
                 Ok(text) => {
-                    // A file that adds nothing -- no key, no half, no
-                    // set-aside entry -- still leaves one line in the
-                    // report, so "read and empty" is told apart from
-                    // "read and placed".
+                    // Record files that contributed nothing so the report shows what the loader read.
                     let before = (self.vault.summary(), self.pending.len());
                     self.ingest_text(path, text)?;
                     if before == (self.vault.summary(), self.pending.len()) {

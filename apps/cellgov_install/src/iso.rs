@@ -1,14 +1,5 @@
-//! ISO9660 (ECMA-119) reader for PS3 BD-ROM images.
-//!
-//! PS3 discs are UDF-Bridge images, so either filesystem reaches the
-//! same content. This reader takes the ISO9660 side and parses no UDF
-//! structures. It covers the volume descriptor set at sector 16, the
-//! Primary and optional Joliet descriptors, and recursive directory
-//! records. Input is a decrypted image; output is a file tree of
-//! bounds-checked extent references that a consumer resolves against
-//! the image one file at a time ([`IsoEntry::extent_slices`] /
-//! [`IsoEntry::read_data`]), because a BD-DL image's content does not
-//! fit in host memory.
+//! Reads ISO 9660 (ECMA-119) file trees from decrypted PS3 disc images.
+//! Consumers resolve the checked extents one file at a time through [`IsoEntry::extent_slices`].
 
 #![deny(
     clippy::arithmetic_side_effects,
@@ -89,10 +80,8 @@ impl IsoEntry {
             .collect()
     }
 
-    /// Concatenate the entry's bytes out of `image` into one owned
-    /// buffer. Sized for headers and metadata files; a content file can
-    /// exceed host memory, so bulk consumers should stream
-    /// [`Self::extent_slices`] instead.
+    /// Copy the entry into one buffer. For bulk content, use [`Self::extent_slices`]
+    /// to borrow the payload from the image without copying it.
     ///
     /// # Errors
     ///
@@ -224,12 +213,8 @@ fn join_path(prefix: &str, name: &str) -> String {
     }
 }
 
-/// Byte range of the extent `(start, size)` inside an image of
-/// `image_len` bytes, or `None` when it escapes the image or its
-/// offset does not fit `usize`. The multiply is checked because on a
-/// 32-bit host `start * SECTOR` wraps for any start sector at or
-/// above 2^21 (a 4 GiB image), and a wrapped base would pass the
-/// end-bound test and alias the wrong bytes with no error.
+/// Find an extent's byte range within the image.
+/// Checked arithmetic prevents a large sector number from wrapping on a 32-bit host.
 fn extent_range(start: u32, size: u32, image_len: usize) -> Option<std::ops::Range<usize>> {
     let base = usize_from_u32(start).checked_mul(SECTOR)?;
     let end = base.checked_add(usize_from_u32(size))?;
@@ -259,9 +244,7 @@ pub fn read_iso(image: &[u8]) -> Result<Vec<IsoEntry>, IsoError> {
     if image.len() < (VDS_START_SECTOR + 1) * SECTOR {
         return Err(IsoError::TooSmall { len: image.len() });
     }
-    // CD001 at sector 16, byte 1 -- the same identifier
-    // `container::sniff` routes on, re-checked here because a caller
-    // may hand this reader an image it never sniffed.
+    // Callers can pass images that did not go through `container::sniff`.
     if &image[VDS_START_SECTOR * SECTOR + 1..VDS_START_SECTOR * SECTOR + 6] != b"CD001" {
         return Err(IsoError::NotIso);
     }
@@ -281,12 +264,7 @@ pub fn read_iso(image: &[u8]) -> Result<Vec<IsoEntry>, IsoError> {
     Ok(out)
 }
 
-/// Walk the volume descriptor set from sector 16. Selection is by
-/// priority, not iteration order: a verified-Joliet Supplementary
-/// descriptor wins, else the Primary descriptor. A Supplementary
-/// descriptor whose Escape Sequences field is not a known Joliet
-/// sequence is ignored (its names are not UCS-2BE). The walk stops at
-/// the terminator.
+/// Select the Joliet descriptor when present. Otherwise use the Primary descriptor.
 fn walk_volume_descriptors(image: &[u8]) -> Result<RootInfo, IsoError> {
     let mut primary: Option<RootInfo> = None;
     let mut joliet: Option<RootInfo> = None;
@@ -328,10 +306,8 @@ fn read_root_info(image: &[u8], base: usize, ucs2: bool) -> Result<RootInfo, Iso
     })
 }
 
-/// Whether the Supplementary descriptor at `base` is Joliet: its Escape
-/// Sequences field (32 bytes at offset 88) begins with a Joliet UCS-2
-/// escape sequence. `base + SECTOR` is already bounds-checked by the
-/// caller, so the 32-byte read is in range.
+/// Identify a Joliet descriptor by its UCS-2 escape sequence.
+/// The caller checks that the image contains the full descriptor.
 fn is_joliet_svd(image: &[u8], base: usize) -> bool {
     let esc = base
         .checked_add(88)
@@ -351,7 +327,6 @@ fn parse_dir_record(image: &[u8], pos: usize, ucs2: bool) -> Result<Option<DirRe
     if entry_length == 0 {
         return Ok(None);
     }
-    // The fixed fields read below lie inside the record's own length.
     if entry_length < DIR_RECORD_FIXED {
         return Err(IsoError::RecordTruncated { pos });
     }
@@ -525,8 +500,7 @@ fn walk_directory(
             let next_depth = depth.checked_add(1).ok_or(IsoError::DepthExceeded)?;
             walk_directory(image, sector, size, ucs2, &path, out, next_depth)?;
         } else {
-            // Validate every extent here so the entry's bounds are
-            // proven against this image before any consumer resolves it.
+            // Check every extent against the source image before consumers resolve it.
             for &(start, size) in &rec.extents {
                 extent_range(start, size, image.len()).ok_or_else(|| {
                     IsoError::ExtentOutOfBounds {
@@ -576,8 +550,6 @@ fn read_dir_records(
         if rec.name == "." || rec.name == ".." {
             continue;
         }
-        // Merge a continuation extent into a prior same-name record
-        // still expecting more extents (large multi-extent files).
         if let Some(prev) = records
             .iter_mut()
             .rev()
@@ -587,9 +559,7 @@ fn read_dir_records(
             prev.has_more_extents = rec.has_more_extents;
             continue;
         }
-        // A same-name record that is not an open multi-extent
-        // continuation is an undetected ambiguity (two entries collapse
-        // to one path); reject rather than emit both.
+        // Two independent records with the same name would select the same output path.
         if records.iter().any(|r| r.name == rec.name) {
             return Err(IsoError::DuplicateName {
                 path: join_path(prefix, &rec.name),

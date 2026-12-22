@@ -460,9 +460,7 @@ pub struct InstallRecord {
     pub core_os: Option<CoreOsRecord>,
 }
 
-/// The wire shape, with `deny_unknown_fields` because the optional
-/// blocks all carry a `default`: a misspelled `rap` would otherwise read
-/// as a record with no RAP.
+/// Rejects unknown fields so that a misspelled optional block cannot read as absent.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawInstallRecord {

@@ -1,19 +1,6 @@
-//! The versioned content store: where an installed firmware or title
-//! version lives under the VFS root, and the record that describes it.
-//!
-//! [`layout`] is path arithmetic from an [`Artifact`] identity to a
-//! directory; [`record`] is the schema of the TOML files those
-//! directories are indexed by. The records are the index -- there is no
-//! separate index file, so a reader enumerating installs scans
-//! [`StoreLayout::installs_dir`], and [`inventory`] is that scan.
-//! [`floor`] reads a base's `system_ver` from its installed PARAM.SFO.
-//! [`pre_store`] refuses a root that
-//! still holds the layout that came before this one. [`verify`] holds
-//! a tree against the record that describes it. [`lock`] keeps two
-//! writers off one entry; readers take nothing. [`rename`] is the one
-//! policy every publish and teardown rename goes through. [`error`] holds
-//! the failures every installer and uninstaller shares. `staging` holds
-//! the staging steps the two installers share.
+//! The versioned content store keeps firmware and title installs under one VFS root.
+//! The [`inventory`] indexes installs from their [`record`] files. Writers use [`lock`]
+//! for exclusive access to an entry. Readers use the records without a lock.
 
 pub mod error;
 pub mod floor;

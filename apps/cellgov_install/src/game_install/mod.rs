@@ -1,10 +1,5 @@
-//! Game-install orchestration: turn a container the operator supplies
-//! into a committed tree on disk and the [`crate::store`] record that
-//! names it.
-//!
-//! A base goes into the guest-visible `dev_hdd0` / `dev_bdvd` tree; an
-//! update goes into its own store entry under
-//! [`crate::store::StoreLayout::entry_dir`].
+//! Installs base titles and updates and writes their [`crate::store`] records.
+//! A base uses its guest-visible mount. An update uses its own store entry.
 
 mod base;
 mod error;

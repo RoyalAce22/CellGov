@@ -1,12 +1,6 @@
-//! The update installer: one update PKG becomes one immutable store
-//! entry at `titles/<ID>/updates/<version>/`, holding the `game/` tree
-//! the update patches into `dev_hdd0/game/<ID>` at boot. The version
-//! key is the version the PKG's PARAM.SFO names
-//! ([`ParamSfo::named_version`]).
+//! Installs a title update in its own store entry keyed by [`ParamSfo::named_version`].
 //!
-//! Nothing here proves the installed EBOOT decrypts: an update may be
-//! installed with no base present, and the klicensee that would
-//! decrypt it comes from the base's RAP.
+//! An update can install without a base title. The installer leaves EBOOT validation to the load path.
 //!
 //! [`ParamSfo::named_version`]: crate::param_sfo::ParamSfo::named_version
 
@@ -97,9 +91,8 @@ fn check_base_entry(base_record_path: &Path, title_id: &str) -> Result<bool, Gam
 /// Install one update PKG into `output_dir`'s versioned store, at
 /// `titles/<TITLE_ID>/updates/<version>/`.
 ///
-/// The entry is immutable: an already-installed version is refused by
-/// name unless `opts.force`, which replaces it whole. No base is
-/// required; an update installed without one is recorded as an orphan.
+/// Set `opts.force` to replace an installed version. The outcome flags the update
+/// as an orphan if the title has no base install record.
 ///
 /// # Errors
 ///
@@ -165,9 +158,7 @@ pub fn install_update_pkg(
     let store_path = layout.store_path_of(&entry_dir)?;
     let record_path = layout.record_path(&artifact);
     let staging_root = staging_sibling(&entry_dir)?;
-    // The install holds this claim to the end, as on the base path. The
-    // claim covers this version alone. Another version of the same title
-    // stages and commits under its own key.
+    // The claim covers one version and stays held through commit.
     let _lock = lock_artifact(&layout, &artifact)?;
 
     let orphan = check_base_entry(
@@ -175,9 +166,7 @@ pub fn install_update_pkg(
         &title_id,
     )?;
 
-    // Records are the store's index, so an installed version is one
-    // with a record; a tree with no record is residue the target gate
-    // refuses on its own terms.
+    // A record marks an installed version. The target check handles an unrecorded tree.
     let existing = read_record(&record_path)?;
     if let Some(existing) = &existing {
         if !opts.force {
@@ -190,9 +179,7 @@ pub fn install_update_pkg(
         return Err(GameInstallError::TargetExists { path: entry_dir });
     }
 
-    // The entry directory holds the tree under `game/`, so the staged
-    // paths carry that prefix and the record's `[files]` keys stay
-    // relative to the entry the record names.
+    // Keep the record's file keys relative to the entry directory above `game/`.
     let staged = pkg_staged_files(&archive, Some(TitleTree::Game.dir_name()))?;
     emit_totals(progress, &staged);
 
@@ -223,8 +210,7 @@ pub fn install_update_pkg(
         },
         None,
     );
-    // The staging root is itself the entry directory, as on the disc
-    // path; there is no RAP.
+    // The commit rename makes the staging root the update entry directory.
     let committed = commit(
         &staging_root,
         &staging_root,

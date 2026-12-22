@@ -2,10 +2,8 @@
 //! `CORE_OS_PACKAGE.pkg` into `core_os/` beside `dev_flash/`, each
 //! SCE-wrapped as shipped.
 //!
-//! Nothing here fails an install. Every way either SELF can fail to
-//! land is a [`CoreOsOmission`] the record carries by name, so a PUP
-//! whose CoreOS package yields no kernel still installs its `dev_flash`
-//! tree.
+//! The `dev_flash` install can succeed without the kernel or hypervisor.
+//! The install record stores the message for each [`CoreOsOmission`] the unpack reports.
 
 #![cfg_attr(
     not(feature = "decrypt"),
@@ -190,8 +188,7 @@ pub(super) fn unpack_image(image: &[u8], entry_root: &Path) -> CoreOsUnpack {
     CoreOsUnpack { files, kernel, lv1 }
 }
 
-/// Write `bytes` to `dest` through a `.part` sibling, so a fault mid-write
-/// leaves no half-written file under the final name.
+/// Writes through a `.part` sibling so the final path holds a complete file.
 pub(super) fn write_whole(dest: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let Some(parent) = dest.parent() else {
         return Err(std::io::Error::other(

@@ -58,8 +58,7 @@ impl TitleId {
 
 /// A version key: Sony's version string verbatim (`4.91`, `02.51`).
 ///
-/// Never normalized, and compared by string equality only: `02.51` and
-/// `2.51` are different versions.
+/// The store compares version strings as written. For example, `02.51` and `2.51` are distinct.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct VersionKey(String);
 

@@ -1,18 +1,5 @@
-//! RAP -> klicensee derivation and NPDRM SELF decrypt prefix.
-//!
-//! NPDRM-wrapped SELFs carry an extra AES-128-CBC layer over the SCE
-//! metadata-info envelope. Peeling it needs a 16-byte klicensee
-//! derived from a RAP file the operator ships alongside the title.
-//! This module owns that derivation, the NPD header interpretation
-//! ([`find_npd_header_info`] over the generic supplemental walk in
-//! [`crate::sce`]), and the prefix decrypt; the post-envelope flow
-//! rejoins `crate::sce::decrypt_self_to_elf`'s shared CTR path.
-//!
-//! The NPD header interpretation is available in every build; the
-//! derivation and the decrypt are behind the `decrypt` feature.
-//! Witness vectors over the operator's installed content live in
-//! `tests/npdrm_oracle_vectors.rs` behind the `npdrm-oracle-vectors`
-//! feature.
+//! Parses NPDRM headers in every build. The `decrypt` feature opens
+//! protected SELF images with operator-supplied credentials.
 
 #![deny(
     clippy::arithmetic_side_effects,
@@ -35,9 +22,7 @@ use crate::sce::{
 };
 use crate::sce::{find_supplemental_body, SceError};
 
-/// Validated NPDRM license type; discriminants match the u32 BE wire
-/// encoding, and any other wire value is rejected with
-/// [`SceError::NpdrmBadLicense`].
+/// NPDRM license type with discriminants that match the wire format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum NpdLicense {
@@ -119,10 +104,7 @@ pub enum RapReadError {
 
 /// Read one RAP file.
 ///
-/// Only a missing file under [`RapPresence::MayBeAbsent`] yields
-/// `Ok(None)`. Any other read failure would otherwise look like an
-/// absent RAP, and a license-3 title would decrypt on the vault's free
-/// klicensee without a word.
+/// Only a missing file under [`RapPresence::MayBeAbsent`] yields `Ok(None)`.
 ///
 /// # Errors
 ///
@@ -203,9 +185,7 @@ pub fn rap_to_klic(keys: &KeyVault, rap: &[u8; 16]) -> Result<[u8; 16], SceError
     let pbox = keys.rap_pbox()?;
     let e1 = keys.rap_e1()?;
     let e2 = keys.rap_e2()?;
-    // A digit order that skips or repeats a byte would derive a wrong
-    // klicensee that only fails, later, as an envelope padding
-    // mismatch, so it is refused here by name.
+    // Report an invalid permutation before using it to derive a key.
     let mut seen = [false; 16];
     for (index, &p) in pbox.iter().enumerate() {
         let p = usize::from(p);

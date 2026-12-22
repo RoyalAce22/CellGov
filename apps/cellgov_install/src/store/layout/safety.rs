@@ -9,9 +9,7 @@
 /// normalizes a path component, so `4.91.` and `4.91` would be two keys
 /// naming one directory.
 ///
-/// Win32 resolves a reserved device name to a character device. A
-/// firmware version keyed `NUL` writes its record to `NUL.install.toml`,
-/// which the null device discards and reads back empty.
+/// Win32 treats reserved device names as devices even when the names have a file extension.
 pub(crate) fn is_safe_component(s: &str) -> bool {
     !s.is_empty()
         && !s.starts_with('.')

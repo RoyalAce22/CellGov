@@ -1,9 +1,5 @@
-//! Holds a set of acquired PUP files, and the installed firmware entries
-//! they match, against an archive of known PUPs.
-//!
-//! The archive lives outside this crate, so the caller hands its rows
-//! over as [`ArchivePup`] values. The caller also reads the files; the
-//! verifier sees their bytes and the path to name them by.
+//! Compares PUP files and installed firmware entries against an archive.
+//! The caller supplies [`ArchivePup`] rows and reads the files.
 
 use std::collections::{BTreeMap, BTreeSet};
 

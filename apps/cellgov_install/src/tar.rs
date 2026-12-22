@@ -170,14 +170,9 @@ const TYPE_REGULAR: u8 = b'0';
 /// Type flag for a directory record.
 const TYPE_DIRECTORY: u8 = b'5';
 
-/// Decode a USTAR octal numeric field, which pads with any mix of NUL
-/// and blank at either end.
+/// Decode a USTAR octal size with NUL or space padding.
 ///
-/// A field holding no octal digits at all is a decode failure, not a
-/// zero. POSIX spells the size field -- the only field this decodes --
-/// as a zero-filled octal number that NUL or blank terminates. It
-/// gives no spelling without digits. A zero invented here would turn a
-/// malformed record into an empty file the archive never described.
+/// POSIX defines a size as an octal number. The parser requires at least one digit.
 fn octal_to_u64(s: &[u8]) -> Option<u64> {
     let s = std::str::from_utf8(s).ok()?;
     let s = s.trim_matches(|c: char| c == '\0' || c.is_ascii_whitespace());
@@ -186,19 +181,15 @@ fn octal_to_u64(s: &[u8]) -> Option<u64> {
 
 /// Parse a USTAR archive into its regular-file entries.
 ///
-/// Directory records carry no payload and are dropped; every other
-/// non-regular type is a [`TarParseError::UnsupportedFileType`]
-/// refusal. POSIX ustar defines further type flags -- hard and
-/// symbolic links, character and block devices, FIFOs, contiguous
-/// files -- and GNU writers add long-name and long-link records.
-/// Firmware payloads carry none of them. A refusal by name also keeps
-/// the parser from swallowing a GNU long-name (`L`) record, which
-/// would truncate the next entry's path to the 100-byte name field.
+/// The result includes empty regular files and skips directory records.
+/// The scan ends at the first all-zero 512-byte block or when fewer than
+/// 512 bytes remain for a header. The final payload can omit its padding.
 ///
-/// Zero-byte regular files ARE returned (with empty `data`): PS3
-/// firmware ships empty placeholder files the install must reproduce.
-/// The first all-zero 512-byte block terminates the archive; anything
-/// past it, padding or not, is not read.
+/// # Errors
+///
+/// Returns [`TarParseError`] for invalid USTAR magic, invalid UTF-8 in a name
+/// or prefix, an invalid size, a payload beyond the archive, or an unsupported
+/// record type.
 pub fn parse(data: &[u8]) -> Result<Vec<TarEntry>, TarParseError> {
     let mut entries = Vec::new();
     let mut rest = data;
@@ -209,12 +200,6 @@ pub fn parse(data: &[u8]) -> Result<Vec<TarEntry>, TarParseError> {
             break;
         }
 
-        // Without the magic, the fields below are just whatever bytes
-        // happen to sit at those offsets -- a name and a size invented
-        // out of unrelated data. POSIX defines those offsets for the
-        // ustar header block the magic names, and says nothing about a
-        // block without one. Refusing every such block, rather than
-        // resyncing to the next one, is CellGov's own choice.
         if !header[MAGIC_FIELD_OFFSET..].starts_with(USTAR_MAGIC) {
             return Err(TarParseError::NotUstarHeader { offset });
         }
@@ -246,13 +231,8 @@ pub fn parse(data: &[u8]) -> Result<Vec<TarEntry>, TarParseError> {
         })?;
         let filetype = header[0x9C];
 
-        // Bound the payload of EVERY record, not just the ones whose
-        // bytes are kept. A record whose payload is skipped still
-        // advances the scan by its declared size. An over-long size on
-        // such a record would walk past the archive and end the scan
-        // with `Ok`, dropping every entry behind it. No published rule
-        // covers a size field longer than the archive that holds it,
-        // so CellGov refuses it whatever the type flag says.
+        // A skipped record still advances the scan by its declared size.
+        // An out-of-bounds size could hide later entries.
         let Some(payload) = usize_from_header(declared_size).and_then(|n| after_header.get(..n))
         else {
             return Err(TarParseError::PayloadPastArchive {
@@ -268,9 +248,6 @@ pub fn parse(data: &[u8]) -> Result<Vec<TarEntry>, TarParseError> {
                 name: full_name,
                 data: payload.to_vec(),
             }),
-            // A directory record carries no payload, and every parent a
-            // written file needs is created during extraction, so the
-            // record itself is redundant for all but an empty directory.
             TYPE_DIRECTORY => {}
             filetype => {
                 return Err(TarParseError::UnsupportedFileType {
@@ -369,10 +346,8 @@ pub fn route_entry_path(name: &str) -> Option<String> {
 /// `vfs_root/dev_flash/` and each [`SIBLING_FLASH_MOUNTS`] mount lands
 /// beside it.
 ///
-/// Path-traversal (`..`) entries are rejected and recorded in the
-/// returned report. Per-entry I/O failures are collected rather than
-/// short-circuiting; the caller decides whether the report's `errors`
-/// vec aborts the install.
+/// The report lists path traversal refusals and I/O failures per entry.
+/// The caller decides whether any reported error stops the install.
 #[allow(
     clippy::arithmetic_side_effects,
     reason = "the tallies count entries, so none passes entries.len()"
@@ -380,8 +355,6 @@ pub fn route_entry_path(name: &str) -> Option<String> {
 pub fn extract_to_disk(entries: &[TarEntry], vfs_root: &Path) -> ExtractReport {
     let mut report = ExtractReport::default();
     for entry in entries {
-        // Empty `data` is still written (PS3 firmware ships 0-byte
-        // placeholder files); only a name that routes to no file skips.
         let Some(routed) = route_entry_path(&entry.name) else {
             report.skipped += 1;
             continue;

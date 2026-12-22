@@ -52,8 +52,7 @@ pub enum ManifestOmission {
 /// Every `.sprx` / `.prx` under `dir`, as `(host path, tree-relative
 /// `/`-separated path)`.
 ///
-/// Each level is walked in sorted order, so the result is a pure
-/// function of the tree.
+/// Visits each directory in sorted order.
 fn collect_modules(
     dir: &Path,
     rel: &str,
@@ -75,9 +74,7 @@ fn collect_modules(
         } else {
             format!("{rel}/{name}")
         };
-        // `Path::is_dir` answers false both for a regular file and for
-        // a stat that failed, and the second would drop a whole subtree
-        // from the manifest without naming it.
+        // Report metadata errors so the manifest cannot silently omit a subtree.
         let meta = p.metadata().map_err(io_err("stat", &p))?;
         if meta.is_dir() {
             collect_modules(&p, &child_rel, out)?;
@@ -94,10 +91,8 @@ fn collect_modules(
 
 /// Build the `firmware.toml` covering `dev_flash_dir`.
 ///
-/// Per-file hashes are over the post-decrypt ELF bytes. A module the
-/// manifest cannot cover is left out and named in the returned
-/// omissions -- a tally alone cannot distinguish an expected
-/// missing-key skip from a corrupt install.
+/// The manifest hashes the ELF bytes. Each returned omission identifies
+/// the excluded module and the reason for its exclusion.
 ///
 /// # Errors
 ///

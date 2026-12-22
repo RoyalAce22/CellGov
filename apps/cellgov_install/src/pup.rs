@@ -70,9 +70,7 @@ impl PupFileEntry {
     /// The bytes this entry declares, or `None` when its extent leaves
     /// `data`.
     ///
-    /// The check forms no offset-plus-length sum, so an extent near
-    /// `u64::MAX` cannot wrap. A zero-length entry at the end of the
-    /// file is an empty payload.
+    /// A zero-length entry at the end of the file is an empty payload.
     #[must_use]
     pub(crate) fn payload<'a>(&self, data: &'a [u8]) -> Option<&'a [u8]> {
         let start = usize_from_header(self.data_offset)?;
@@ -132,9 +130,6 @@ pub enum PupError {
     },
     /// The entry and hash tables run past the header region the header
     /// declares.
-    ///
-    /// This rule is CellGov's own. The reference implementation does
-    /// not check it.
     #[error("PUP tables end at 0x{tables_end:x}, past header_length 0x{header_length:x}")]
     TablesPastHeader {
         /// Byte offset where the hash table ends.
@@ -237,9 +232,7 @@ pub fn parse(data: &[u8]) -> Result<Pup, PupError> {
     let header_length = read_be_u64(header, 0x20);
     let data_length = read_be_u64(header, 0x28);
 
-    // The filter bounds the count by the bytes after the header before
-    // any table size uses it. A crafted count then cannot overflow the
-    // products below or size the table allocations.
+    // Bound the count before calculating table sizes or allocating.
     let truncated = || PupError::TablesTruncated {
         file_count,
         file_len: data.len(),

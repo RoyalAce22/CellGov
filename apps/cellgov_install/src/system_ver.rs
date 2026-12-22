@@ -1,17 +1,9 @@
-//! Sony system-software versions: their one ordering, and the firmware
-//! version key a title's `PS3_SYSTEM_VER` names.
-//!
-//! `PARAM.SFO` spells the floor `MM.mmmm` (`01.5000`); the store keys a
-//! firmware entry by the version its own tree names (`1.50`). The two
-//! spell one version, and this module holds the one translation.
+//! Orders PS3 system software versions and maps `PS3_SYSTEM_VER` to store keys.
 
 /// A Sony system-software version, ordered numerically.
 ///
-/// `4.93`, the console's `version.txt` form and the store key, and
-/// `04.9300`, the form a PARAM.SFO and the update metadata share, are
-/// one version written two ways. The fraction is right-padded to four
-/// digits, so both read as 4.9300, and a sub-revision such as `04.9312`
-/// orders above them.
+/// The fraction has four digits after right padding. For example,
+/// `4.93` equals `04.9300` and sorts below `04.9312`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SystemVersion {
     major: u32,
@@ -19,8 +11,7 @@ pub struct SystemVersion {
 }
 
 impl SystemVersion {
-    /// Reads either spelling: a major that parses as a `u32`, a dot,
-    /// and one to four fraction digits. `None` for a string no order can be read from.
+    /// Parses a `u32` major followed by a dot and one to four ASCII fraction digits.
     #[must_use]
     pub fn parse(value: &str) -> Option<Self> {
         let (major, minor) = value.split_once('.')?;
@@ -37,9 +28,7 @@ impl SystemVersion {
         })
     }
 
-    /// The store's firmware version key: the major without padding,
-    /// and the first two fraction digits. A sub-revision names the
-    /// entry of the version it revises.
+    /// Formats the unpadded major and the first two fraction digits as a store key.
     #[must_use]
     pub fn store_key(self) -> String {
         format!("{}.{:02}", self.major, self.minor / 100)

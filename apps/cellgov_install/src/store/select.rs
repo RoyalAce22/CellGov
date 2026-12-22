@@ -1,4 +1,4 @@
-//! The selection contract: one candidate selects, several refuse.
+//! Selection of one installed firmware or game version.
 //!
 //! A firmware version and a title's game version resolve the same way:
 //!
@@ -7,14 +7,12 @@
 //! - with no name and zero or several candidates, the store refuses and
 //!   lists what is installed.
 //!
-//! A disc title whose record names its shipped firmware has one
-//! candidate before any count: that version. When the store does not
-//! hold that version, the selection refuses by name and takes no count.
+//! If the caller gives no version, a disc's recorded firmware takes precedence over the installed count.
+//! If that firmware is absent, the store refuses the recorded version.
 //!
 //! No selection accepts `latest`.
 //!
-//! The refusals are typed and name no command-line flag; a caller that
-//! takes the version from a flag words the refusal around it.
+//! Selection returns typed errors. Callers can add flag names when they format those errors.
 
 use crate::store::inventory::{dir_exists, FirmwareEntry, StoreInventory, TitleEntry};
 use crate::store::layout::BASE_GAME_VER;

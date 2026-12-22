@@ -1,5 +1,4 @@
-//! The loaded vault: where it is found, what it holds, and the
-//! accessors the decrypt paths call.
+//! Stores key material and selects the operator's configured vault.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -65,9 +64,7 @@ impl SelfTable {
             }
             return Ok(());
         }
-        // This drops the same keyset from the candidates, and
-        // `push_unlabeled` skips a key that is already labeled. Together
-        // they keep the vault independent of walk order.
+        // Labeled entries take precedence so deduplication is independent of load order.
         self.unlabeled.retain(|e| e.key != entry.key);
         self.labeled.insert(revision, entry);
         Ok(())

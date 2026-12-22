@@ -1,8 +1,7 @@
-//! The firmware version key, read out of the extracted tree.
+//! Reads the firmware version key from `vsh/etc/version.txt`.
 //!
-//! `vsh/etc/version.txt` is the file the console reads, so the key a
-//! store entry is named after is the same string a user sees in the
-//! XMB: `release:04.9100:` becomes `4.91`.
+//! The store key uses the version that the XMB shows. For example,
+//! the `release:04.9100:` record yields `4.91`.
 
 use std::path::{Path, PathBuf};
 

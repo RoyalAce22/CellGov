@@ -1,10 +1,6 @@
-//! SCE/SELF container parsing, and the package decrypter for PS3
-//! firmware and game binaries behind the `decrypt` feature.
-//!
-//! All SCE/SELF headers are big-endian. `decrypt_self_to_elf` emits a
-//! plaintext ELF with both per-segment and outer SCE signatures
-//! stripped; the result must not be re-signed or fed to anything that
-//! verifies signatures.
+//! Parses SCE containers. The `decrypt` feature opens packages and SELF
+//! images with operator-supplied keys.
+//! Reconstructed ELF images do not retain the original signatures.
 
 #[cfg(feature = "decrypt")]
 mod decrypt;

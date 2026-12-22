@@ -31,15 +31,13 @@ pub enum SceError {
         /// SELF revision (low 15 bits of `revision_flags`) the vault has no NPDRM key for.
         revision: u16,
     },
-    /// The key vault holds no LV2 keyset at all, so nothing can open a
-    /// kernel SELF.
+    /// The vault holds no LV2 keyset.
     #[error("SCE: no LV2 key configured; the kernel names firmware version {}; check `cellgov keys show`", crate::keys::version_label(*version))]
     NoLv2Key {
         /// The version word of the kernel's program identification header.
         version: u64,
     },
-    /// The key vault holds no LV1 keyset at all, so nothing can open a
-    /// hypervisor SELF.
+    /// The vault holds no LV1 keyset.
     #[error("SCE: no LV1 key configured; the hypervisor names firmware version {}; check `cellgov keys show`", crate::keys::version_label(*version))]
     NoLv1Key {
         /// The version word of the hypervisor's program identification

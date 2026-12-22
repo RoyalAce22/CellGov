@@ -1,9 +1,6 @@
 //! Re-hash an installed tree against the record that describes it.
 //!
-//! The record's `[files]` keys are relative to the entry directory its
-//! `store_path` names, so one walk covers a base tree and an update
-//! tree alike. The walk checks the RAP with them when the record
-//! carries one and the live license directory still holds it.
+//! The walk resolves `[files]` against the entry directory named by `store_path`.
 
 use std::path::{Path, PathBuf};
 
@@ -91,8 +88,7 @@ pub struct VerifyReadError {
 /// Re-hash every file `record` lists, plus its RAP when one is
 /// installed, against the tree at `entry_dir`.
 ///
-/// An absent entry directory yields one missing divergence per file the
-/// record lists, never a clean report over nothing.
+/// If the entry directory is absent, the report marks every listed file as missing.
 ///
 /// # Errors
 ///
@@ -151,9 +147,7 @@ fn check_one(
     expected: HexSha256,
     report: &mut VerifyReport,
 ) -> Result<(), VerifyReadError> {
-    // A record holds the empty-bytes hash for any zero-byte entry the
-    // container carried. Absence gets its own arm, so a deleted
-    // placeholder cannot verify as intact.
+    // A missing file must fail verification even if the record expects a zero-byte file.
     let Some(bytes) = read_if_present(path)? else {
         report.divergences.push(Divergence {
             path: path.to_path_buf(),

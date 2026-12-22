@@ -1,5 +1,4 @@
-//! A base's `system_ver` floor, read from the PARAM.SFO its installed
-//! tree carries.
+//! The minimum firmware version from an installed base's PARAM.SFO.
 
 use std::path::{Path, PathBuf};
 
@@ -23,8 +22,7 @@ pub enum FloorReadError {
         #[source]
         source: std::io::Error,
     },
-    /// The table hashes to something other than the digest the record
-    /// holds for it, so it belongs to some other install of the title.
+    /// The table's digest differs from the recorded digest.
     #[error("{}: SHA-256 {} is not the recorded {}", sfo.display(), found.to_hex(), recorded.to_hex())]
     DigestMismatch {
         /// The table's path.
@@ -79,10 +77,7 @@ pub fn installed_param_sfo(
 /// The installed tree's `PS3_SYSTEM_VER` as a firmware version key
 /// (`01.5000` becomes `1.50`).
 ///
-/// The floor is read from the tree's own table. When the record's
-/// `[files]` holds a digest for that table, the bytes must match it:
-/// the uninstall gate holds the tree to those digests, so a table that
-/// hashes differently is some other install's.
+/// If the record lists a digest for the table, the table must match that digest.
 ///
 /// # Errors
 ///

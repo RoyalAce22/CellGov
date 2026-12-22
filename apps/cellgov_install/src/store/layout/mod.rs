@@ -1,8 +1,7 @@
 //! Path arithmetic for the versioned content store.
 //!
-//! Every store path is derived here from an [`Artifact`] identity, so a
-//! writer and a reader cannot land on different directories for one
-//! (kind, id, version).
+//! [`Artifact`] identifies the default paths for an entry and its record.
+//! Inventory readers locate installed trees from the record's `store_path`.
 //!
 //! # Invariants
 //!

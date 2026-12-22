@@ -1,5 +1,4 @@
-//! Hex in the shapes keyfiles carry it: bare, `0x`-prefixed, C arrays,
-//! colon- or dash-separated.
+//! Decodes the hexadecimal formats accepted in key files.
 
 use super::HexError;
 
@@ -53,12 +52,11 @@ pub(super) fn is_hex_token(token: &str, bytes: usize) -> bool {
     t.len() == bytes * 2 && t.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// A file's bytes as a key value: hex text when it decodes to a
-/// key-sized value, the raw bytes when they are one, and otherwise
-/// whichever reading is available.
+/// Interprets an input file as a key value.
 ///
-/// Raw key bytes can all be ASCII hex digits, so the two readings are
-/// told apart by which one lands on a key length.
+/// Prefers decoded hex when its length is supported, then raw bytes when
+/// their length is supported. If neither length is supported, returns the
+/// decoded bytes when available, or the original bytes.
 pub(super) fn value_bytes(bytes: &[u8]) -> Vec<u8> {
     let key_sized = |len: usize| matches!(len, 0x10 | 0x20 | 0x40);
     let decoded = std::str::from_utf8(bytes)

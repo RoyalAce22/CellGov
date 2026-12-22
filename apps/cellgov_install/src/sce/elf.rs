@@ -65,11 +65,8 @@ fn parse_inner_elf(data: &[u8]) -> Result<InnerElf, SceError> {
     let e_shnum = usize::from(read_be_u16(ehdr, 0x3C));
     let e_phentsize_raw = read_be_u16(ehdr, 0x36);
     let e_shentsize_raw = read_be_u16(ehdr, 0x3A);
-    // Per ELF, entsize is "size of one entry" and only meaningful
-    // when there are entries. Firmware SPRXes ship with e_shnum = 0
-    // and e_shentsize = 0; only validate when the count is non-zero,
-    // matching the architectural constants for ELF64
-    // (Elf64_Phdr = 0x38, Elf64_Shdr = 0x40).
+    // Validate entry size only for a nonempty table. Firmware SPRX files can
+    // set both e_shnum and e_shentsize to zero.
     if e_phnum > 0 && e_phentsize_raw != 0x38 {
         return Err(SceError::BadElfEntSize {
             what: "e_phentsize",
@@ -167,11 +164,8 @@ pub(crate) fn assemble_elf_from_sections(
         elf_size = elf_size.max(shdrs.dst.end);
     }
 
-    // `elf_size` is the maximum of file-derived `p_offset + p_filesz`
-    // extents, so a corrupt program header can name an image far larger
-    // than any host can back. A plain `vec![0u8; elf_size]` would abort
-    // the process on allocation failure; the fallible reserve turns
-    // that into a named refusal.
+    // A program header can declare an image larger than the host can allocate.
+    // Reserve memory here so allocation failure becomes an error.
     let mut elf: Vec<u8> = Vec::new();
     elf.try_reserve_exact(elf_size)
         .map_err(|_| SceError::ReconstructedElfTooLarge { elf_size })?;
@@ -255,10 +249,7 @@ fn copy_phdr_sections(
         if sec.section_kind != SCE_SECTION_KIND_PHDR {
             continue;
         }
-        // No early exit on an empty payload. A zero-length section
-        // against a non-zero `p_filesz` is exactly the shape the size
-        // check below exists to name; skipping it would leave the
-        // segment as silent zeroes in the run image.
+        // Check empty payloads too. A segment with nonzero p_filesz needs file data.
         let prog_idx = usize_from_u32(sec.program_segment_index);
         let &(p_offset, p_filesz) = segments
             .get(prog_idx)

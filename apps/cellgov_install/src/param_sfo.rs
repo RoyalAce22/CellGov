@@ -1,10 +1,5 @@
-//! `PARAM.SFO` parser -- the small key/value metadata table every PS3
-//! title carries (title id, category, title string, version). Both
-//! game-install inputs (PKG and ISO) read it to learn the install
-//! destination and to seed the generated title manifest.
-//!
-//! Unlike every other PS3 container in this crate, all multi-byte SFO
-//! fields are **little-endian**.
+//! Parses the `PARAM.SFO` metadata that identifies a PS3 title.
+//! The game installers use it to choose the destination and fill the title manifest.
 
 #![deny(
     clippy::arithmetic_side_effects,
@@ -123,8 +118,7 @@ impl ParamSfo {
     }
 }
 
-/// Why PARAM.SFO parsing failed. Structural corruption is rejected;
-/// entries carrying an unknown format tag are skipped, not errored.
+/// Structural errors in a PARAM.SFO table.
 #[derive(Debug, thiserror::Error)]
 pub enum SfoError {
     /// Input is shorter than the 20-byte header.
@@ -213,10 +207,16 @@ pub enum SfoError {
     },
 }
 
-/// Parse a PARAM.SFO image. Rejects structural corruption (bad magic /
-/// version, out-of-range offsets, truncated tables, duplicate keys);
-/// silently skips entries whose format tag is none of the three known
-/// formats.
+/// Parse a PARAM.SFO image.
+///
+/// After checking each key and its length fields, the parser skips entries
+/// with unknown format tags and integers whose used or allocated size differs
+/// from four bytes.
+///
+/// # Errors
+///
+/// Returns [`SfoError`] for an invalid header, out-of-range reads, unterminated
+/// keys, used lengths greater than allocated lengths, or duplicate decoded keys.
 pub fn parse(data: &[u8]) -> Result<ParamSfo, SfoError> {
     if data.len() < HEADER_LEN {
         return Err(SfoError::TooSmall { len: data.len() });
@@ -235,7 +235,6 @@ pub fn parse(data: &[u8]) -> Result<ParamSfo, SfoError> {
     let off_data_table = read_le_u32(data, 0x0C);
     let entries_num = read_le_u32(data, 0x10);
 
-    // Header-level bounds.
     if usize_from_u32(off_key_table) < HEADER_LEN || off_key_table > off_data_table {
         return Err(SfoError::KeyTableOutOfRange {
             off: off_key_table,
@@ -250,8 +249,6 @@ pub fn parse(data: &[u8]) -> Result<ParamSfo, SfoError> {
         });
     }
 
-    // The index table occupies [HEADER_LEN, HEADER_LEN + entries_num*16)
-    // and must be fully present to read each record.
     let Some(index_table) = usize_from_u32(entries_num)
         .checked_mul(INDEX_LEN)
         .and_then(|len| data[HEADER_LEN..].get(..len))
@@ -296,7 +293,6 @@ pub fn parse(data: &[u8]) -> Result<ParamSfo, SfoError> {
             });
         }
 
-        // Unknown format tags are skipped rather than errored.
         let value = match param_fmt {
             FMT_INTEGER if param_max == 4 && param_len == 4 => {
                 let raw = data_slice(data, data_table_start, data_off, 4, &key)?;

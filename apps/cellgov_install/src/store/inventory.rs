@@ -1,13 +1,6 @@
 //! What the versioned store holds, read from its install records.
 //!
-//! The records are the store's index: a record names every directory a
-//! boot composes from. A record this build cannot read fails the whole
-//! walk. An inventory that omitted an installed version would leave the
-//! selection rules reporting one candidate where there are two.
-//!
-//! The module holds the one walk over a records directory. The
-//! inventory reads through it, and so do the uninstallers' version
-//! listings and the pre-store probe.
+//! The walk fails on an unreadable record because version selection needs the full inventory.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -56,8 +49,7 @@ pub enum InventoryError {
     ParseRecord {
         /// The record file.
         path: PathBuf,
-        /// Why the record was refused. Boxed: the TOML parse error
-        /// it wraps is far larger than every other variant.
+        /// The record error. The box keeps large TOML parse errors out of the enum's inline storage.
         #[source]
         source: Box<InstallRecordParseError>,
     },
@@ -466,9 +458,7 @@ fn title_record_dirs(titles: &Path) -> Result<Vec<PathBuf>, InventoryError> {
             source,
         })?;
         let path = entry.path();
-        // Skipping an unreadable directory would drop every record of
-        // that title and leave the selection rules reporting one
-        // candidate.
+        // Version selection needs every title's records.
         let is_dir = dir_exists(&path).map_err(|source| InventoryError::ReadDir {
             dir: path.clone(),
             source,
@@ -582,9 +572,7 @@ fn title_block<'a>(
     title_id: &str,
 ) -> Result<&'a TitleRecord, InventoryError> {
     let title = record.title.as_ref().ok_or_else(|| {
-        // `InstallRecord::parse` refuses a title record with no `[title]`
-        // block, so this arm means the record gate and this reader
-        // disagree.
+        // `InstallRecord::parse` requires a `[title]` block for each title record.
         InventoryError::TitleIdMismatch {
             path: path.to_path_buf(),
             expected: title_id.to_string(),

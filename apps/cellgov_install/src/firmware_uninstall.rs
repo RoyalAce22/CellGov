@@ -1,15 +1,12 @@
-//! Record-driven firmware uninstall, the inverse of
-//! [`crate::firmware_install`].
+//! Removes a firmware entry by the record that [`crate::firmware_install`] writes.
 //!
 //! # Invariants
 //!
-//! - The record steers nothing until the pass checks it against the
-//!   version the caller named: the firmware kind, and a `store_path`
-//!   that is that version's own entry directory.
-//! - The rename of the entry directory to a hidden sibling tombstone is
-//!   the atomic point. The record goes next, then the tombstone.
-//! - That rename goes through [`rename_with_retry`]; a `--verify` pass
-//!   just opened every module under the entry.
+//! - Before removal, the pass checks the record's kind and the entry
+//!   path against the requested firmware version.
+//! - If the tree exists, the pass renames it to a hidden sibling before
+//!   removing the record. The pass removes the sibling last.
+//! - [`rename_with_retry`] retries the rename on transient failures.
 
 use std::path::{Path, PathBuf};
 
@@ -112,11 +109,9 @@ crate::store::error::from_store_sources!(FirmwareUninstallError:
     crate::store::lock::StoreLockError,
 );
 
-/// What a firmware uninstall will remove, resolved from the record
-/// before anything is touched.
+/// Identifies the entry and record to remove.
 ///
-/// [`execute`] takes `entry_dir` straight to a `remove_dir_all` and
-/// repeats none of the identity checks [`plan`] ran to resolve it.
+/// [`execute`] relies on the identity checks in [`plan`].
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct FirmwareUninstallPlan {
@@ -150,9 +145,7 @@ pub struct FirmwareUninstallOutcome {
     pub entry_removed: PathBuf,
     /// The install record that was removed.
     pub record_removed: PathBuf,
-    /// Refusals the tombstone rename outwaited before it landed.
-    /// Non-zero means a handle was open under the entry, typically an
-    /// on-access scanner's.
+    /// Number of failed rename attempts before success, or zero if the tree was absent.
     pub rename_retries: u32,
 }
 
@@ -229,9 +222,8 @@ pub fn plan(
 
 /// Refuse a record that does not describe the entry the caller named.
 ///
-/// The parse gate proves `store_path` stays under the VFS root. It
-/// does not prove which entry the path names. That path aims both the
-/// tombstone rename and the `remove_dir_all`.
+/// Record parsing checks containment under the VFS root. Removal
+/// also requires the exact entry path for the requested version.
 fn check_record_describes(
     version: &str,
     layout: &StoreLayout,
@@ -290,9 +282,7 @@ pub fn execute(
     let tombstone = tombstone_sibling(&plan.entry_dir)?;
     remove_dir_if_present(&tombstone)?;
 
-    // `Path::exists` answers false both for an absent tree and for a
-    // stat that failed. A failed stat would drop the rename, then
-    // remove the record, and leave the tree with nothing naming it.
+    // If the existence check fails, keep the record with the tree.
     let mut rename_retries = 0u32;
     if std::fs::exists(&plan.entry_dir).map_err(io_err("stat", &plan.entry_dir))? {
         rename_retries = rename_with_retry(&plan.entry_dir, &tombstone).map_err(|source| {

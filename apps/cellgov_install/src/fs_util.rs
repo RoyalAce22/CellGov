@@ -1,9 +1,9 @@
-//! Removals for which an absent target is already the wanted end state.
+//! Filesystem removals that accept an absent target.
 
 use std::io;
 use std::path::Path;
 
-/// Remove the file at `path`; `false` when it was already absent.
+/// Remove the file at `path`. Returns `false` if it is absent.
 ///
 /// # Errors
 ///
@@ -16,8 +16,7 @@ pub(crate) fn remove_file_if_present(path: &Path) -> io::Result<bool> {
     }
 }
 
-/// Remove the directory tree at `path`; `false` when it was already
-/// absent.
+/// Remove the directory tree at `path`. Returns `false` if it is absent.
 ///
 /// # Errors
 ///

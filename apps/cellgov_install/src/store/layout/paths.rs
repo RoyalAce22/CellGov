@@ -199,9 +199,7 @@ impl StoreLayout {
 
     /// Where the lock for [`Self::firmware_staging_dir`] lives.
     ///
-    /// A firmware install cannot name its entry until the extracted
-    /// tree names a version. The staging directory is therefore what
-    /// one install holds against the next.
+    /// Firmware installers lock the shared staging directory before extraction identifies the version.
     #[must_use]
     pub fn firmware_staging_lock_path(&self) -> PathBuf {
         self.locks_dir()

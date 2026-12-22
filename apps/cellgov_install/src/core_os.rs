@@ -1,9 +1,4 @@
-//! The file table of a decrypted CoreOS image.
-//!
-//! The image is what `CORE_OS_PACKAGE.pkg` decrypts to. The table
-//! names every file the package holds and where each sits. This module
-//! reads the table and bounds each entry against the image; nothing
-//! here needs a key.
+//! Reads the file table of a decrypted CoreOS image and checks that each entry fits.
 
 #![deny(
     clippy::arithmetic_side_effects,
@@ -31,10 +26,7 @@ pub struct CoreOsEntry {
 }
 
 impl CoreOsEntry {
-    /// The bytes this entry names inside `image`.
-    ///
-    /// [`parse_table`] bounded every entry, so this is `None` only for
-    /// an image other than the one the table came from.
+    /// Borrows the entry's bytes, or returns `None` if its extent exceeds `image`.
     #[must_use]
     pub fn payload<'a>(&self, image: &'a [u8]) -> Option<&'a [u8]> {
         let start = usize_from_header(self.offset)?;
@@ -67,8 +59,7 @@ pub enum CoreOsTableError {
         /// Bytes the image holds.
         len: usize,
     },
-    /// The header opens with a format word no package read so far
-    /// carries, so the buffer is not a CoreOS image this reader knows.
+    /// The header uses an unsupported format word.
     #[error(
         "CoreOS header format word is 0x{format:x}, not the 0x{CORE_OS_FORMAT_WORD:x} every \
          read package carries"
@@ -77,8 +68,7 @@ pub enum CoreOsTableError {
         /// The format word the header carries.
         format: u32,
     },
-    /// The header declares more image than the buffer holds, so the
-    /// bytes on hand are not the whole image.
+    /// The image is shorter than the length in its header.
     #[error(
         "CoreOS header declares a 0x{declared:x}-byte image, past the 0x{len:x} bytes on hand"
     )]
@@ -123,8 +113,7 @@ pub enum CoreOsTableError {
 
 /// Read the file table at the head of a decrypted CoreOS image.
 ///
-/// Every returned entry lies inside `image`, so a caller may take its
-/// [`CoreOsEntry::payload`] without a second bound.
+/// Every returned entry fits inside `image`.
 ///
 /// # Errors
 ///

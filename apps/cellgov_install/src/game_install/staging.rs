@@ -1,37 +1,11 @@
-//! The filesystem shell every installer shares: stage a whole batch
-//! under one hidden sibling of the target, then commit it with renames.
+//! Stages each game installation as one batch beside its target directory.
+//! If writing the batch fails, the installer attempts cleanup and reports any cleanup failure.
 //!
-//! # Invariants
-//!
-//! - The whole pre-commit batch -- the tree, and whichever of a staged
-//!   RAP and a decrypt-proof the installer has -- lives under one
-//!   [`staging_sibling`](crate::store::staging_sibling) of the target
-//!   directory; a fault before commit discards it whole.
-//! - [`commit`] is a fixed sequence:
-//!   1. rename the staged RAP into `exdata/`,
-//!   2. remove the record the target already has,
-//!   3. rename the staged tree onto the target -- the commit point,
-//!   4. write the new record.
-//!
-//!   A record therefore never names an absent tree. Nothing syncs a
-//!   directory, so a host crash can still reorder the unlink and the
-//!   rename.
-//! - The residue window runs from the RAP rename to the record write.
-//!   A fault that clears the target, or that writes the record, leaves
-//!   a tree no record names. The target gate calls that `TargetExists`,
-//!   and a `--force` retry commits over it. A fault that renames the
-//!   tree leaves no target at all: the staged tree stays under the
-//!   staging root for the next [`prepare_staging`], so that retry needs
-//!   no `--force`. The RAP is in `exdata/` in both cases. It is inert,
-//!   read only when that title's EBOOT is decrypted, and a retry
-//!   overwrites it identically.
-//! - The staging root's own removal, after the tree rename, is
-//!   best-effort and its failure is not reported: the install has
-//!   already committed, and a `.staging-<target>` left behind is swept
-//!   by name by the next [`prepare_staging`] on that target.
-//! - Both commit renames go through [`rename_with_retry`].
-//!
-//! [`prepare_staging`]: crate::store::staging::prepare_staging
+//! [`commit`] moves any staged RAP, clears the old record, renames the title tree,
+//! and writes the new record in that order. If a failed commit leaves a nonempty
+//! target without a record, retry with `--force`.
+//! A host crash can reorder directory changes. The next
+//! [`prepare_staging`](crate::store::staging::prepare_staging) clears staging residue.
 
 #![cfg_attr(
     not(feature = "decrypt"),
@@ -106,9 +80,7 @@ pub(super) struct StagedFile<'a> {
     pub(super) data: StagedData<'a>,
 }
 
-/// Where a staged entry's bytes come from. [`stage_tree`] streams them
-/// to disk one entry at a time, so neither variant requires the whole
-/// tree resident -- a BD-DL disc's content exceeds host memory.
+/// Source bytes for one staged entry. [`stage_tree`] streams each entry to disk.
 pub(super) enum StagedData<'a> {
     /// One borrowed buffer (PKG entries; empty for a directory).
     Bytes(&'a [u8]),
@@ -460,11 +432,7 @@ pub(super) fn commit(
     )
 }
 
-/// [`commit`] over an injected rename.
-///
-/// A test drives it with a rename that releases a held handle only
-/// after the host refuses the tree rename, so the refusal does not
-/// depend on host timing.
+/// Commit with a caller-supplied rename operation.
 #[allow(
     clippy::too_many_arguments,
     reason = "commit's call sequence plus its rename seam"
@@ -498,14 +466,10 @@ pub(super) fn commit_with(
             })?;
     }
 
-    // The record goes before the tree it names, so nothing between here
-    // and the write below can leave a record over an absent tree.
+    // Remove the record before the tree so it never points at an absent target.
     remove_record(record_path)?;
 
-    // Tree second: the commit point. Clear an existing target first
-    // (the dir_non_empty gate already required --force to reach here
-    // with a non-empty target). Its own phase: removing a large
-    // existing install is genuinely slow.
+    // Clearing a large existing install can take long enough to need its own progress phase.
     if std::fs::exists(final_dir).map_err(io_err("stat", final_dir))? {
         progress.phase(Phase::Clearing.code());
         std::fs::remove_dir_all(final_dir).map_err(io_err("remove", final_dir))?;
@@ -516,11 +480,9 @@ pub(super) fn commit_with(
             path: final_dir.to_path_buf(),
             source,
         })?;
-    // Drop the now-treeless staging root; best-effort (already gone
-    // wherever the root was itself the tree).
+    // A retry on this target attempts to clear any residue this cleanup leaves behind.
     std::fs::remove_dir_all(staging_root).ok();
 
-    // Record last: a record never points at an absent tree.
     if let Some(parent) = record_path.parent() {
         std::fs::create_dir_all(parent).map_err(io_err("create dir", parent))?;
     }

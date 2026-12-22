@@ -1,13 +1,5 @@
-//! The base installers: turn a retail PKG or disc image into a
-//! `dev_hdd0`/`dev_bdvd` tree, an installed RAP, and a
-//! [`crate::store`] record naming all three.
-//!
-//! The pure container work lives in [`crate::pkg`] / [`crate::iso`];
-//! the filesystem shell is [`super::staging`].
-//!
-//! Both installers run the decrypt-proof, so they exist only with the
-//! `decrypt` feature; the record types, the store layout, and the
-//! uninstall side stay available in every build.
+//! Installs games from a retail PKG or a decrypted disc image.
+//! These installers require the `decrypt` feature.
 
 #![cfg_attr(
     not(feature = "decrypt"),
@@ -67,10 +59,8 @@ pub struct GameInstallOutcome {
     /// Whether the install dropped a supplied RAP the title's license
     /// does not consume.
     pub rap_ignored: bool,
-    /// Number of distinct files the committed tree holds, equal to the
-    /// record's file count. Two container entries whose paths normalize
-    /// to the same key are one file on disk and one record key, so the
-    /// staged-entry count would over-report both.
+    /// Number of distinct files in the committed tree and record.
+    /// Entries that normalize to the same path count once.
     pub file_count: usize,
     /// The written install record.
     pub record_path: PathBuf,
@@ -430,17 +420,9 @@ fn disc_identity(entries: &[iso::IsoEntry], image: &[u8]) -> Result<SfoIdentity,
     }
 }
 
-/// Refuse a disc EBOOT that opens with neither the SCE nor the ELF
-/// magic: the image still carries its disc encryption.
+/// Screen the disc's EBOOT header before full validation.
 ///
-/// Metadata files can sit in a plaintext region of an otherwise
-/// encrypted disc. ISO 9660 / ECMA-119 describes the directory
-/// structure only and says nothing about a file's contents. The EBOOT's
-/// own first bytes therefore settle whether the image is plaintext,
-/// before the tree streams to disk. Disc encryption is an unpadded
-/// per-sector block cipher and keeps every file's length, so an EBOOT
-/// too short to hold a magic reaches the proof, which refuses it by
-/// length.
+/// Readable metadata alone does not establish that the executable is readable.
 ///
 /// # Errors
 ///
@@ -566,9 +548,7 @@ pub fn install_pkg(
 
     let rap_installed = staged_rap.is_some();
     let rap_ignored = rap.is_some() && !rap_installed;
-    // The source hash is a full read of the container: its own phase,
-    // or a multi-gigabyte container's hash time hides under the proof
-    // label.
+    // Hashing reads the entire package, so report it as a separate progress phase.
     progress.phase(Phase::Hashing.code());
     let record = build_record(
         "pkg",
@@ -617,18 +597,11 @@ pub fn install_pkg(
 /// Install a decrypted disc image's `PS3_GAME/` tree (an APP-keyed
 /// disc title) into `output_dir`'s `dev_bdvd/<title-id>/` tree.
 ///
-/// The record's source hash is over `image` itself, so the image must
-/// already be plaintext. There is no RAP -- disc EBOOTs are APP-keyed
-/// -- so the decrypt-proof runs through `sce::decrypt_self_to_elf`
-/// under `keys`.
+/// Supply a plaintext disc image. The source digest covers that exact image.
 ///
-/// The install registers the disc's system software in `PS3_UPDATE/` as
-/// an ordinary `firmware/<version>` entry before it stages the title. It
-/// validates the package and reads its version in place. It unpacks the
-/// package only when the store records no entry under that version. The
-/// title record carries the version as `shipped_firmware`. Every disc
-/// that ships the version shares the entry. A later fault in this
-/// install leaves it in place, and a title uninstall never removes it.
+/// If `opts.shipped_firmware` is set and the disc includes a firmware package,
+/// the installer registers it before staging the title. Other discs can share
+/// that firmware entry. A later title failure or uninstall leaves it installed.
 ///
 /// # Errors
 ///

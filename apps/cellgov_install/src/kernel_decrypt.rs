@@ -1,10 +1,4 @@
-//! The decrypt of the LV2 kernel a firmware entry stores, and the
-//! coverage state one attempt yields.
-//!
-//! Keys differ by firmware version, so a run over the store succeeds in
-//! part by construction. The state names why a version yielded no ELF;
-//! it never files a missing key as a failed decrypt, or a failed
-//! decrypt as a missing key.
+//! Opens stored LV2 kernels and classifies the results for coverage reports.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -171,9 +165,8 @@ pub enum EntryKernelCoverage<'a> {
     Attempted(KernelCoverage),
 }
 
-/// The coverage state of the entry at `entry_dir`, whose record's
-/// `[core_os]` block is `core_os`: why it stores no kernel, or how the
-/// decrypt of the kernel it stores came out under `keys`.
+/// Reports kernel absence from `core_os` or the result of opening its
+/// stored kernel under `entry_dir`.
 #[must_use]
 pub fn entry_kernel_coverage<'a>(
     entry_dir: &Path,

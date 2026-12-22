@@ -1,18 +1,6 @@
-//! Retail PS3 `.pkg` container parsing and content extraction.
-//!
-//! A finalized retail package is a big-endian header, an AES-128-CTR
-//! encrypted item-record table, and the CTR-encrypted item data. The
-//! key is the vault's retail PKG AES key used directly; the per-block
-//! CTR counter is the header `klicensee` nonce plus the 16-byte block
-//! index.
-//!
-//! This module is a pure function from package bytes to extracted
-//! files. It never touches the filesystem; the install orchestration
-//! ([`crate::game_install`]) stages and commits the returned tree. The
-//! EBOOT comes out still SCE/NPDRM-wrapped -- extraction is not
-//! executable decryption. Header parsing is available in every build;
-//! content extraction consumes the package key and sits behind the
-//! `decrypt` feature.
+//! Parses retail PS3 packages and extracts their items in memory.
+//! [`crate::game_install`] stages and commits the files. Extraction requires the
+//! `decrypt` feature and preserves the original executable wrappers.
 
 #![deny(
     clippy::arithmetic_side_effects,
@@ -73,12 +61,8 @@ pub struct PkgHeader {
     pub data_offset: u64,
     /// Encrypted data region length in bytes.
     pub data_size: u64,
-    /// Full content id from the 48-byte header field, NUL/space-
-    /// trimmed. Despite the field being named `title_id` in the on-disk struct, it
-    /// carries the full content id; the 9-char title-id is embedded at
-    /// byte 7 (`UP9000-` prefix + title-id). The install directory is
-    /// named by PARAM.SFO's TITLE_ID; [`crate::game_install`] checks a
-    /// non-empty value here contains it.
+    /// Full content ID from the package header, with NUL and space padding removed.
+    /// [`crate::game_install`] checks a nonempty value against the PARAM.SFO title ID.
     pub content_id: String,
     /// 16-byte CTR nonce.
     pub klicensee: [u8; 16],
@@ -107,12 +91,9 @@ pub struct PkgFile {
     region_range: core::ops::Range<usize>,
 }
 
-/// A fully parsed and decrypted package: its header plus every
-/// in-scope item, in container declaration order.
+/// A retail package with items in declaration order.
 ///
-/// The decrypted data region is held once, here; items carry ranges
-/// into it, so peak residence is one region no matter how many
-/// consumers read the files.
+/// Each item refers to one shared buffer, so reading files adds no payload copies.
 #[derive(Debug, Clone)]
 pub struct PkgArchive {
     /// Parsed header.
@@ -139,8 +120,7 @@ impl PkgArchive {
     }
 }
 
-/// Why parsing or extracting a retail PKG failed. Every variant is
-/// rejected before any byte is written to disk.
+/// Why parsing or extracting a retail PKG failed.
 #[derive(Debug, thiserror::Error)]
 pub enum PkgError {
     /// Input is shorter than the fixed header.
@@ -242,9 +222,7 @@ pub enum PkgError {
     Keys(#[from] crate::keys::KeyVaultError),
 }
 
-/// Parse and validate a retail PKG header. Rejects debug packages,
-/// non-PS3 platforms, multi-part packages, and out-of-bounds data
-/// regions before any decryption is attempted.
+/// Parse a retail PS3 package header and check the declared data region's bounds.
 pub fn parse_header(data: &[u8]) -> Result<PkgHeader, PkgError> {
     if data.len() < PKG_HEADER_MIN {
         return Err(PkgError::TooSmall { len: data.len() });
@@ -345,11 +323,8 @@ fn validate_item_name(index: usize, name: &str) -> Result<(), PkgError> {
 /// Parse, decrypt under the vault's PKG AES key, and extract every
 /// in-scope item from a retail PKG.
 ///
-/// The whole data region is CTR-decrypted once; names are decoded out
-/// of it and each item keeps a bounds-proved range into it (resolved
-/// via [`PkgArchive::file_data`]).
-/// EDAT and SDAT items are skipped (out of scope). Folder items become
-/// [`PkgEntryKind::Directory`] entries.
+/// [`PkgArchive::file_data`] borrows an item's bytes from the archive's shared buffer.
+/// EDAT and SDAT items are skipped.
 ///
 /// # Errors
 ///
@@ -360,7 +335,6 @@ pub fn extract(data: &[u8], keys: &KeyVault) -> Result<PkgArchive, PkgError> {
     let header = parse_header(data)?;
     let pkg_key = keys.pkg_aes()?;
 
-    // `parse_header` already proved that this region is inside the package.
     let Some(encrypted_region) = usize_from_header(header.data_offset)
         .zip(usize_from_header(header.data_size))
         .and_then(|(start, len)| data.get(start..)?.get(..len))

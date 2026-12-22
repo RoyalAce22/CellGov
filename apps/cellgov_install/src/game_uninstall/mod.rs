@@ -1,29 +1,13 @@
-//! Record-driven game uninstall, the inverse of [`crate::game_install`].
-//!
-//! The install records are the source of truth for what to remove. An
-//! [`UninstallScope`] resolves to a plan over the entries their
-//! `store_path` names, and the teardown executes that plan. An optional
-//! verify gate re-hashes each live tree against its record -- the
-//! destroy analog of the install decrypt-proof -- before the teardown
-//! touches anything.
+//! Plans and removes installed games from their store records.
+//! Optional verification checks each live tree against its record before removal.
 //!
 //! # Invariants
 //!
-//! - The plan checks each record against the entry the caller named
-//!   before that record steers anything. The record must declare the
-//!   right entry kind and a `store_path` that names the entry's own
-//!   tree: the directory the store keys for an update, the mount
-//!   directory named after the title for a base.
-//! - The teardown removes the updates before the base, so an
-//!   interruption never leaves a base whose updates outlived it.
-//! - The teardown renames each live tree to a hidden sibling tombstone
-//!   -- the atomic point -- then removes the RAP, the record, and the
-//!   tombstone.
-//! - The teardown removes the record *before* it deletes the tombstone.
-//!   A crash mid-teardown then leaves at most an orphan
-//!   `.uninstalling-*` tombstone, off the boot path and swept on the
-//!   next uninstall of that entry, never a record that points at a
-//!   half-deleted tree.
+//! - The plan checks the record kind and tree path against the requested entry.
+//! - When removing both, the teardown removes updates before the base.
+//! - The teardown renames each live tree to a hidden tombstone before removal.
+//!   It removes the record and any selected RAP before deleting the tombstone.
+//!   A retry can clear a leftover tombstone while the entry still has its record.
 
 mod error;
 mod plan;

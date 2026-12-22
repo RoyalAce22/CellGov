@@ -1,7 +1,5 @@
-//! `firmware.toml` schema. Produced by `cellgov firmware install`
-//! and consumed by `cellgov_cli`'s boot path to verify that the
-//! installed firmware matches a known PUP revision before any title
-//! boots through it.
+//! Defines `firmware.toml`, which lists the digests of installed firmware
+//! modules for the title loader and firmware verifier.
 //!
 //! # Invariants enforced at parse time
 //!
@@ -13,10 +11,8 @@
 //!
 //! # Determinism
 //!
-//! [`serialize_manifest`] sorts `files` by `path` before emitting, so
-//! the on-disk byte output is a pure function of the logical content,
-//! independent of TAR-walk order or filesystem enumeration order on
-//! the producer host.
+//! [`serialize_manifest`] sorts `files` by `path` so archive and directory
+//! entry order cannot change the serialized manifest.
 
 use serde::de::Error as DeError;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -82,9 +78,8 @@ fn parse_lowercase_hex_32(s: &str) -> Result<[u8; 32], String> {
     Ok(out)
 }
 
-/// Top-level manifest. Construction goes through `TryFrom<RawManifest>`
-/// so the version/duplicate-path checks cannot be bypassed by a
-/// `toml::from_str::<FirmwareManifest>` caller.
+/// Top-level manifest. Deserialization validates the schema and checks for
+/// duplicate paths through `TryFrom<RawManifest>`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawManifest")]
 pub struct FirmwareManifest {
@@ -281,24 +276,15 @@ pub fn verify_post_decrypt(
     }
 }
 
-/// Constructor refused an empty manifest at the verifier boundary.
-///
-/// The schema itself permits zero `[[files]]` entries (a PUP whose
-/// SPRXes all fail to decrypt for lack of APP keys legitimately
-/// produces this), but a consumer that promised "verify every
-/// manifest entry" cannot satisfy that promise vacuously over zero
-/// entries; [`ManifestVerifier::new`] returns this instead of a
-/// trivially-passing `finish()`.
+/// The manifest covered no files when [`ManifestVerifier::new`] checked it.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 #[error("firmware.toml has zero [[files]] entries; cannot verify vacuously")]
 pub struct EmptyManifest;
 
-/// Whole-tree aggregate verifier: fed each file's `(path, digest)`
-/// pair and drained with [`Self::finish`], which fails if any
-/// manifest entry went unverified. For verification flows that read every
-/// installed file; the per-boot check is [`verify_post_decrypt`]
-/// over the loaded subset, since verifying every entry means
-/// decrypting the whole tree.
+/// Verifier for a caller that reads every manifest entry.
+///
+/// [`Self::finish`] requires a match for every entry. The boot path uses
+/// [`verify_post_decrypt`] for the modules that it loads.
 #[derive(Debug)]
 pub struct ManifestVerifier<'a> {
     manifest: &'a FirmwareManifest,
@@ -341,10 +327,10 @@ impl<'a> ManifestVerifier<'a> {
         }
     }
 
-    /// Returns `Ok(())` iff every manifest entry has been
-    /// `Match`-verified. Otherwise returns one
-    /// [`ManifestError::EntryUnverified`] per unmatched path, in
-    /// manifest order.
+    /// Requires a match for every manifest entry.
+    ///
+    /// Returns one [`ManifestError::EntryUnverified`] per unmatched path,
+    /// in manifest order.
     pub fn finish(self) -> Result<(), Vec<ManifestError>> {
         let unmatched: Vec<ManifestError> = self
             .manifest

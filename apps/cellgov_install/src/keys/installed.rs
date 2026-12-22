@@ -10,8 +10,7 @@ use super::{installed_keys_dir, KeyVault, KeyVaultError, INSTALLED_KEYS_FILE};
 pub struct ImportOutcome {
     /// The vault now installed.
     pub vault: KeyVault,
-    /// Whether the import merged into a vault that was already
-    /// installed, rather than writing a fresh one.
+    /// Whether the import merged with an existing vault.
     pub merged: bool,
     /// The installed `keys.toml`.
     pub file: PathBuf,
@@ -20,8 +19,7 @@ pub struct ImportOutcome {
 /// Why [`import_into`] wrote nothing.
 #[derive(Debug, thiserror::Error)]
 pub enum KeyImportError {
-    /// The imported vault would not load, or a merge found two
-    /// definitions of one key that disagree.
+    /// The vault failed to load or the merge found conflicting key definitions.
     #[error(transparent)]
     Vault(#[from] KeyVaultError),
     /// The imported path held no key a decrypt path could use.
@@ -68,9 +66,7 @@ pub struct KeyRemoveError {
 ///
 /// # Errors
 ///
-/// - [`KeyImportError::Vault`] for a vault that will not load, or for a
-///   merge whose two definitions of one key disagree. The refusal names
-///   both definitions.
+/// - [`KeyImportError::Vault`] for a load failure or conflicting key definitions.
 /// - [`KeyImportError::NothingUsable`] when `path` held no key.
 /// - [`KeyImportError::DirCreate`] and [`KeyImportError::Write`] for the
 ///   write refusals.

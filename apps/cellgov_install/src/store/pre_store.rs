@@ -1,13 +1,7 @@
 //! Detection of the layout CellGov used before the versioned store.
 //!
-//! The store resolver reads one layout. This module refuses a root that
-//! still holds the older one. The refusal names the residue and the
-//! command that rebuilds it. There is no migration path.
-//!
-//! Only what the store no longer writes counts as residue. A title's
-//! base tree stays guest-visible at `dev_hdd0/game` and `dev_bdvd`, and
-//! its record names it through `store_path`, so the record's location
-//! is the marker.
+//! The refusal lists paths from the older layout and the commands to rebuild the store.
+//! The record location identifies an old title install because both layouts use the same guest mounts.
 
 use std::path::{Path, PathBuf};
 

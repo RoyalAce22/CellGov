@@ -1,6 +1,4 @@
-//! Reading keyfiles: the directory walk, per-file classification, the
-//! text grammar (scetool blocks, named lines, table rows), and the
-//! pairing of keyset halves that arrive in separate files.
+//! Reads key files and assembles their keysets.
 
 mod builder;
 mod parse;

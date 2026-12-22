@@ -1,4 +1,4 @@
-//! The vault builder: its pending keyset halves, the add methods, and the pairing at the end.
+//! Loads keys and pairs halves that appear in separate inputs.
 
 use std::collections::BTreeMap;
 
@@ -69,8 +69,7 @@ impl Loader {
         Ok(self.vault)
     }
 
-    /// A lone keyset half is set aside: pasted key lists are full of
-    /// names that read as halves (`npdrm_idps_seed`).
+    /// Records a half when no matching half was loaded.
     fn unpaired(&mut self, only: PendingHalf, present: Part) {
         self.vault.ignore(
             only.at,

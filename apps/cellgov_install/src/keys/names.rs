@@ -1,6 +1,4 @@
-//! What a key name denotes: the aliases each scalar slot answers to,
-//! the `<class>-<part>-<suffix>` shape of a keyset half, and the
-//! revision a label may carry.
+//! Classifies vault keys by the labels in files and records.
 
 use std::fmt;
 
@@ -140,11 +138,8 @@ pub(super) fn classify_name(name: &str, value_len: Option<usize>) -> NameClass {
         match w.as_str() {
             "app" | "appldr" if kind.is_none() => kind = Some(Kind::Class(SelfClass::App)),
             "npdrm" | "np" | "drm" if kind.is_none() => kind = Some(Kind::Class(SelfClass::Npdrm)),
-            // A pasted `lv2ldr <range> ERK RIV` row is one of lv0's
-            // loader keys, which open the loader binary and no kernel,
-            // so `lv2ldr` is no alias.
+            // Loader-key labels do not identify kernel keys.
             "lv2" if kind.is_none() => kind = Some(Kind::Class(SelfClass::Lv2)),
-            // `lv1ldr` is one of lv0's loader keys for the same reason.
             "lv1" if kind.is_none() => kind = Some(Kind::Class(SelfClass::Lv1)),
             "pkg" | "scepkg" | "spkg" if kind.is_none() => kind = Some(Kind::Scepkg),
             "key" | "erk" if part.is_none() => part = Some(Part::Erk),

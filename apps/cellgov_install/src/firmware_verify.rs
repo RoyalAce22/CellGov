@@ -1,10 +1,5 @@
-//! Hold an installed firmware tree against the `firmware.toml` inside
-//! it.
-//!
-//! The manifest records each module's post-decrypt hash, so the check
-//! decrypts every entry the manifest names. A build without the
-//! `decrypt` feature cannot open the SCE wrappers, so it cannot run
-//! this check.
+//! Checks installed firmware modules against `firmware.toml`.
+//! Module verification requires the `decrypt` feature to read the ELF images.
 
 use std::path::{Path, PathBuf};
 
@@ -151,11 +146,7 @@ pub enum FirmwareVerifyError {
         #[source]
         source: Box<crate::sce::SceError>,
     },
-    /// A `[[files]]` entry names a path that would not stay inside the
-    /// mount it is joined onto.
-    ///
-    /// The entry path aims the read the pass hashes, and the manifest
-    /// lives inside the tree it describes.
+    /// A `[[files]]` path fails the mount's relative-path check.
     #[error(
         "{}: entry {entry:?} is not a path inside the mount; reinstall the version with \
          `cellgov firmware install <PS3UPDAT.PUP>`",
@@ -167,11 +158,7 @@ pub enum FirmwareVerifyError {
         /// The entry path the manifest declared.
         entry: String,
     },
-    /// The manifest covers no module. A pass over it would report a
-    /// clean tree and check nothing.
-    ///
-    /// The schema permits it: a PUP whose modules all failed to
-    /// decrypt installs this way.
+    /// The manifest covers no modules to verify.
     #[error(
         "{} covers no module, so verifying against it would pass without checking anything; \
          reinstall the version with `cellgov firmware install <PS3UPDAT.PUP>` under a vault \
@@ -224,13 +211,8 @@ pub fn load_manifest(dev_flash_dir: &Path) -> Result<FirmwareManifest, FirmwareV
             path: path.clone(),
             source: Box::new(source),
         })?;
-    // The pass joins a `[[files]]` path onto the mount the way a
-    // record's `[files]` key joins onto its tree, so both take the same
-    // gate. Each of these aims the read outside the mount:
-    //
-    // - `..`, or an empty segment
-    // - a `\` Win32 reads as a separator
-    // - a `:` Win32 reads as a drive marker
+    // Apply the same containment check as the install record before
+    // joining each path onto the mount.
     for entry in &firmware.files {
         if !crate::store::record::tree_rel_path_is_safe(&entry.path) {
             return Err(FirmwareVerifyError::UnsafeModulePath {
@@ -280,13 +262,8 @@ fn is_vault_gap(e: &crate::sce::SceError) -> bool {
 
 /// Re-hash every module `firmware.toml` names under `dev_flash_dir`.
 ///
-/// The pass covers the manifest, and a clean report speaks for no more
-/// than that. The installer records only the `.prx` / `.sprx` files it
-/// could decrypt, so the pass reads none of these:
-///
-/// - every `.self` executable and every non-module file
-/// - the modules the vault that installed them could not open
-/// - anything added to the tree after the install
+/// A clean report covers only the modules in the manifest. The report omits
+/// modules that the installer could not read as ELF images and any later additions.
 ///
 /// # Errors
 ///

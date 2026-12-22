@@ -1,5 +1,4 @@
-//! The vocabulary of the vault: keysets, slots, classes, provenance,
-//! and what a loader sets aside.
+//! Types shared by the vault, its loader, and its diagnostics.
 
 use std::fmt;
 use std::num::NonZeroUsize;
@@ -14,10 +13,7 @@ pub struct SelfKey {
     pub riv: [u8; 0x10],
 }
 
-/// One cryptographic record the operational decrypt paths do not yet use.
-///
-/// The operator vault preserves these records so importing a catalog does
-/// not discard material merely because CellGov has no consumer for it yet.
+/// An imported cryptographic record preserved even when no current decrypt path uses it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CryptoMaterial {
     /// The source catalog's key class.

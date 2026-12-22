@@ -1,13 +1,10 @@
 //! The store-layer failures every installer and uninstaller shares.
 //!
-//! An installer error wraps [`StoreError`] as `#[error(transparent)]`,
-//! so a store refusal prints the same text and `source()` chain from
-//! every command.
+//! Installers wrap [`StoreError`] transparently to share its message and error chain.
 
 use std::path::{Path, PathBuf};
 
-/// A store-layer failure: the root, the lock, the key, the record or a
-/// filesystem operation.
+/// A failure that an installer or uninstaller received from the store.
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
     /// The pre-store check refused the root.
@@ -23,7 +20,7 @@ pub enum StoreError {
     /// the record lives in.
     #[error("record store path: {0}")]
     StorePath(#[from] super::layout::StorePathError),
-    /// An install record is present, and this build refuses to read it.
+    /// This build refused the contents of an install record.
     #[error("install record {}: {source}", path.display())]
     RecordParse {
         /// The record that failed to parse.

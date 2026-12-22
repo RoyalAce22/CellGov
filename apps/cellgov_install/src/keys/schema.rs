@@ -1,5 +1,4 @@
-//! The `keys.toml` schema: what `keys import` writes and what
-//! [`KeyVault::to_toml`] renders.
+//! Reads and writes the normalized `keys.toml` format.
 
 use std::collections::BTreeMap;
 
@@ -194,16 +193,8 @@ impl Loader {
 
 /// The LV1 keyset a preserved `[[material]]` row of kind `lv1` holds.
 ///
-/// The row's `erk` and `riv` components are the keyset, and its label is
-/// the version range that the builder parses. These rows give `None` and
-/// stay material only:
-///
-/// - a row of another kind;
-/// - a row whose label is no version range;
-/// - a row whose `erk` or `riv` is absent or of another length.
-///
-/// The catalog import files no LV1 keyset from a row with no version
-/// range, so its `keys.toml` reads back to the same vault.
+/// The row also needs a valid version range and correctly sized key components.
+/// Every row remains in the material list.
 fn lv1_material_key(kind: &str, label: &str, components: &[(String, Vec<u8>)]) -> Option<SelfKey> {
     if kind != "lv1" {
         return None;

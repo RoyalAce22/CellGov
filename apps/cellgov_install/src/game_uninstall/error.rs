@@ -17,8 +17,7 @@ pub enum GameUninstallError {
     /// The recorded tree names no tombstone sibling to rename onto.
     #[error("{0}")]
     HiddenSibling(#[from] crate::store::layout::HiddenSiblingError),
-    /// The title has no base install record. An update installs with no
-    /// base present, so this does not say the title holds no entry.
+    /// The title has no base install record. It can still have updates.
     #[error("no base install record for title {title_id:?}")]
     NoRecord {
         /// The requested title-id.
@@ -35,8 +34,7 @@ pub enum GameUninstallError {
         /// `<none>`.
         installed: String,
     },
-    /// The bare title-id names the base alone, and removing it would
-    /// leave its updates patching nothing.
+    /// The requested base still has installed updates.
     #[error(
         "title {title_id:?} has {} installed update(s) ({updates}); removing the base alone \
          leaves them patching nothing. Pass --all to remove the title, or --updates to remove \
@@ -157,8 +155,7 @@ pub enum GameUninstallError {
         /// Hash found on disk.
         found: HexSha256,
     },
-    /// The tombstone rename stayed refused through every attempt it
-    /// got.
+    /// Every attempt to rename the tree to its tombstone failed.
     #[error("rename {}: {source}", path.display())]
     Rename {
         /// The tree the rename could not move onto its tombstone.

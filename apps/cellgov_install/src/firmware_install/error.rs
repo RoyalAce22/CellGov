@@ -42,8 +42,7 @@ pub enum FirmwareInstallError {
     /// firmware payload.
     #[error("PUP has no entry 0x{ENTRY_ID_UPDATE_FILES:x} (update_files)")]
     NoUpdateFiles,
-    /// The `update_files` entry is there, but the extent it declares
-    /// leaves the file, so the payload it names is not in the buffer.
+    /// The extent of the `update_files` entry exceeds the PUP buffer.
     #[error(
         "PUP entry 0x{ENTRY_ID_UPDATE_FILES:x} (update_files) spans \
          0x{offset:x}..+0x{length:x}, past the 0x{file_len:x}-byte file"
@@ -63,8 +62,7 @@ pub enum FirmwareInstallError {
     /// there is no firmware tree to extract.
     #[error("PUP update_files carries no dev_flash_* package")]
     NoDevFlashPackages,
-    /// Every dev_flash package was empty or pruned away, so the
-    /// extraction wrote nothing to claim success over.
+    /// Extraction wrote no files from the dev_flash packages.
     #[error("install produced 0 files from {packages} dev_flash package(s)")]
     ProducedNothing {
         /// Number of dev_flash packages the outer TAR carried.
@@ -97,8 +95,7 @@ pub enum FirmwareInstallError {
         #[source]
         source: std::io::Error,
     },
-    /// `version.txt` is there, but its first record is not a `release`
-    /// record the version rule accepts, so it names no version.
+    /// The first line of `version.txt` lacks a usable `release` record.
     #[error(
         "{} opens with {leading:?}, which is not a release:<MM>.<mmmm>: or \
          release:<MM>.<mm>: record",

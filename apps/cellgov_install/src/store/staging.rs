@@ -1,6 +1,4 @@
-//! The staging steps the firmware and game installers share: clear a
-//! staging root, discard it after a pre-commit fault, test a target
-//! for content, and read or remove an install record.
+//! Shared staging and record operations for firmware and title installers.
 
 use std::path::{Path, PathBuf};
 
@@ -29,9 +27,7 @@ pub(crate) fn prepare_staging(
 
 /// Run `f`. If it fails, remove the staging directory.
 ///
-/// A cleanup that cannot remove the root falsifies the discard-whole
-/// invariant. `residue` then builds the caller's error from the root,
-/// the cleanup failure and the original fault, so neither is dropped.
+/// If removal fails, `residue` builds an error that carries the root and both failures.
 pub(crate) fn run_or_clean<T, E>(
     staging_dir: &Path,
     residue: impl FnOnce(PathBuf, std::io::Error, E) -> E,
@@ -48,8 +44,7 @@ pub(crate) fn run_or_clean<T, E>(
 
 /// Whether `path` exists and contains at least one entry.
 ///
-/// A failed stat is an error, not an absent directory. The function
-/// refuses instead of reporting an occupied target as free.
+/// A failed metadata read returns an error when the target might still be occupied.
 pub(crate) fn dir_non_empty(path: &Path) -> Result<bool, StoreError> {
     if !std::fs::exists(path).map_err(io_err("stat", path))? {
         return Ok(false);

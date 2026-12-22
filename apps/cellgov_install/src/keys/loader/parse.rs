@@ -61,10 +61,7 @@ pub(super) fn split_property(line: &str) -> Option<(&str, &str)> {
     Some((prop, value.trim()))
 }
 
-/// `name: HEX` / `name = HEX`: the last token is the value, everything
-/// before the separator is the name. A value that is itself
-/// colon-separated (`name: aa:bb:...`) is read from the first
-/// separator instead, since the last one sits inside the value.
+/// Parses a named hex value. A colon-separated value can itself contain separators.
 pub(super) fn named_value(line: &str) -> Option<(&str, &str)> {
     [
         line.rsplit_once('='),

@@ -1,5 +1,4 @@
-//! SCE header layouts, and the container / supplemental-chain parses
-//! over them.
+//! Parses SCE headers and supplemental records.
 
 #![deny(
     clippy::arithmetic_side_effects,
@@ -184,12 +183,6 @@ pub(crate) fn retail_revision(data: &[u8]) -> Result<(SceContainerHeader, u16), 
 /// Program authority id from a SELF's plaintext program
 /// identification header.
 ///
-/// The extended header at file offset 0x20 carries
-/// `program_identification_hdr_offset` (u64 BE at offset 0x28); the
-/// authority id is the first u64 of that header. Both headers are
-/// plaintext, so the id is readable from NPDRM-wrapped SELFs without
-/// RAP material.
-///
 /// # Errors
 ///
 /// [`SceError::BadMagic`] / [`SceError::TooSmall`] for non-SCE input
@@ -261,10 +254,7 @@ pub fn parse_program_identification(data: &[u8]) -> Result<ProgramIdentification
 /// (supplemental record type 1), or `Ok(None)` when the SELF carries
 /// no such record.
 ///
-/// Plaintext, like [`parse_program_authority_id`]: no decryption and no
-/// RAP material is involved. The value is the first big-endian word of
-/// the record body, and a SELF carrying more than one type-1 record
-/// resolves to the first.
+/// If several records have type 1, the first supplies the flags.
 ///
 /// # Errors
 ///
@@ -291,13 +281,6 @@ pub fn parse_control_flags1(data: &[u8]) -> Result<Option<u32>, SceError> {
 
 /// Walk an SELF's supplemental-header chain and return the body of
 /// the first record of `kind`, if present.
-///
-/// The extended header at file offset 0x20 carries
-/// `supplemental_hdr_offset` (u64 BE at offset 0x58) and
-/// `supplemental_hdr_size` (u64 BE at offset 0x60). The chain is a
-/// sequence of `{type:u32, size:u32, next:u64, body}` records
-/// totalling `supplemental_hdr_size` bytes; the returned body is the
-/// `size - 0x10` bytes after the record header.
 ///
 /// Returns `Ok(None)` when the chain is absent or carries no record
 /// of `kind`.

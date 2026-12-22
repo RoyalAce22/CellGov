@@ -1,8 +1,5 @@
-//! The install's progress vocabulary: its stages, and the task
-//! descriptor a renderer lays them out from.
-//!
-//! The sink itself is [`cellgov_terminal::progress::ProgressSink`];
-//! only the labels are the installer's.
+//! Defines the install phases and task labels for
+//! [`cellgov_terminal::progress::ProgressSink`].
 
 use cellgov_terminal::progress::{Task, Unit};
 
@@ -10,10 +7,8 @@ pub use cellgov_terminal::progress::ProgressSink;
 
 /// A coarse stage of an install, for a reporter to label its output.
 ///
-/// [`Self::Staging`] is the only stage with a byte denominator; the
-/// others have no natural progress unit and a renderer treats them as
-/// indeterminate. The discriminants index [`INSTALL_TASK`]'s label
-/// table.
+/// [`INSTALL_TASK`] uses bytes for its measured phase, [`Self::Staging`].
+/// The discriminants index the task's phase labels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Phase {
@@ -46,11 +41,9 @@ impl Phase {
 
 /// A coarse stage of a firmware install.
 ///
-/// [`Self::Extracting`] is the measured stage, denominated in the
-/// dev_flash packages' payload bytes; the others are indeterminate. It
-/// covers each package's decrypt as well as its write, since a renderer
-/// draws a determinate bar only while the measured phase is current.
-/// The discriminants index [`FIRMWARE_TASK`]'s label table.
+/// [`FIRMWARE_TASK`] measures [`Self::Extracting`] in dev_flash payload bytes.
+/// The phase covers each package from open through write.
+/// The discriminants index the task's phase labels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum FirmwarePhase {

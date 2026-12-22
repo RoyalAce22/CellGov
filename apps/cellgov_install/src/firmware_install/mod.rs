@@ -1,7 +1,5 @@
-//! Firmware-install orchestration: turn a PUP the operator supplies
-//! into a committed store entry and the [`crate::store`] record that
-//! names it, or complete an installed entry with the kernel that PUP
-//! carries.
+//! Installs a PUP and writes its [`crate::store`] record.
+//! The completion pass adds CoreOS files to an existing entry from its source PUP.
 
 mod complete;
 mod core_os;

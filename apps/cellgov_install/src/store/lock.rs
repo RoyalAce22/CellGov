@@ -122,9 +122,7 @@ fn acquire(path: PathBuf, held: String) -> Result<StoreLock, StoreLockError> {
             path: path.clone(),
             source,
         })?;
-    // `try_lock` never reports contention through the `Error` arm. The
-    // standard library keeps `ErrorKind::WouldBlock` out of it, so the
-    // two arms below do not overlap.
+    // `try_lock` reports contention separately from other lock failures.
     match file.try_lock() {
         Ok(()) => Ok(StoreLock { _file: file }),
         Err(TryLockError::WouldBlock) => Err(StoreLockError::Contended { held, path }),

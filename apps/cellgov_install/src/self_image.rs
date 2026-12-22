@@ -1,13 +1,6 @@
-//! One place that decides "is this SELF-wrapped, and with which key
-//! path do I open it".
-//!
-//! Every consumer that hands a PPU image to a loader goes through
-//! here. Firmware is APP-keyed by construction and an installed title
-//! may be either, so the key path arrives as a caller-supplied
-//! [`KeyPolicy`], and the key material as the caller's [`KeyVault`].
-//! A build without the `decrypt` feature passes plaintext images
-//! through and refuses every SCE wrapper with
-//! [`SceError::DecryptFeatureDisabled`].
+//! Opens PPU images and applies the caller's [`KeyPolicy`] to SELF wrappers.
+//! Plaintext images work in every build. Opening a SELF wrapper requires
+//! the `decrypt` feature.
 
 use std::borrow::Cow;
 
@@ -83,11 +76,7 @@ fn open_sce_wrapper(
                     license: npd.license as u32,
                 }),
                 Ok(None) => decrypt_self_to_elf(bytes, keys),
-                // Only a chain that walks and carries no NPDRM record
-                // clears the image for APP keys. A present record whose
-                // body will not parse has already settled the key
-                // class, and a chain that will not walk is a hard load
-                // failure.
+                // Use APP keys only after a valid chain rules out NPDRM.
                 Err(e) => Err(e),
             }
         }
@@ -115,10 +104,9 @@ fn open_sce_wrapper(
     Err(SceError::DecryptFeatureDisabled)
 }
 
-/// The boot identity a SELF wrapper carries in plaintext.
+/// Boot identity from the visible SELF headers.
 ///
-/// Each field is read on its own, so the caller decides whether a
-/// header that will not parse refuses the image or falls back.
+/// Each field carries its own parse result so the caller can choose a fallback.
 #[derive(Debug)]
 pub struct SelfIdentity {
     /// Program authority id from the identification header.

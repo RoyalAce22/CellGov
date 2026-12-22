@@ -1,4 +1,4 @@
-//! Which installable container a file holds, decided from its bytes.
+//! Identifies installable containers from the file contents.
 
 /// The container kinds `install` accepts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,8 +22,7 @@ const PKG_MAGIC: [u8; 4] = [0x7F, b'P', b'K', b'G'];
 /// or the whole file when the file is shorter. A shorter prefix can
 /// only answer `Pkg`.
 ///
-/// ISO9660 leaves the first 16 sectors unconstrained, so one file can
-/// satisfy both magics. The PKG magic wins that tie.
+/// If both signatures match, the PKG signature takes precedence.
 pub fn sniff(head: &[u8]) -> Option<Container> {
     if head.len() >= PKG_MAGIC.len() && head[0..PKG_MAGIC.len()] == PKG_MAGIC {
         return Some(Container::Pkg);

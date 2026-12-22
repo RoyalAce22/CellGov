@@ -86,10 +86,7 @@ pub fn rename_with_retry(from: &Path, to: &Path) -> Result<u32, RenameRefused> {
     rename_with_retry_waiting(from, to, std::thread::sleep)
 }
 
-/// [`rename_with_retry`] over an injected wait.
-///
-/// A test releases a held handle in the first wait, so the refusal it
-/// outwaits does not depend on how soon the rename runs.
+/// [`rename_with_retry`] with a caller-supplied wait.
 pub(crate) fn rename_with_retry_waiting(
     from: &Path,
     to: &Path,
@@ -98,9 +95,6 @@ pub(crate) fn rename_with_retry_waiting(
     retry(|| std::fs::rename(from, to), wait, is_transient)
 }
 
-/// The policy over an injected operation, wait, and transient class.
-/// A test drives it with neither a filesystem nor a clock, so it holds
-/// on every host.
 fn retry(
     mut attempt: impl FnMut() -> io::Result<()>,
     mut wait: impl FnMut(Duration),

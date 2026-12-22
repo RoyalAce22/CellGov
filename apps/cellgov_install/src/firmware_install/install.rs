@@ -1,30 +1,11 @@
-//! The firmware installer: one PUP becomes one store entry at
-//! `firmware/<version>/`, keyed by the version the extracted tree
-//! names.
+//! Stages firmware in the store and publishes it under the version in the extracted tree.
 //!
-//! # Invariants
-//!
-//! - Nothing is written outside
-//!   [`StoreLayout::firmware_staging_dir`](crate::store::StoreLayout::firmware_staging_dir)
-//!   until the commit, so a fault before it -- including the version
-//!   gate refusing, which cannot run until the tree is extracted --
-//!   discards the whole install.
-//! - The commit is a fixed sequence:
-//!   1. remove the record the entry already has,
-//!   2. rename the staged tree onto the entry directory -- the commit
-//!      point,
-//!   3. write the new record.
-//!
-//!   A record therefore never points at an absent tree. A fault leaves
-//!   either an unrecorded tree, which the version gate refuses on its
-//!   own terms, or no tree at all, which it reads as free. Nothing
-//!   syncs a directory, so a host crash can still reorder the unlink
-//!   and the rename.
-//! - A commit that fails leaves the staged tree where it is rather than
-//!   discarding it: the next install of any version sweeps it by name,
-//!   and re-extracting a PUP costs minutes.
-//! - The commit rename goes through [`rename_with_retry`]; an on-access
-//!   scanner opens the tree the installer just wrote.
+//! [`StoreLayout::firmware_staging_dir`](crate::store::StoreLayout::firmware_staging_dir)
+//! contains the entire tree before commit. The installer removes any old record
+//! and tree, renames the staged tree, then writes the new record. A commit failure
+//! before the rename leaves the staging tree for the next install to remove. A
+//! failure after the rename leaves the tree at its final path. A host crash can
+//! reorder directory changes.
 
 #![cfg_attr(
     not(feature = "decrypt"),
@@ -152,9 +133,7 @@ pub struct FirmwareInstallOutcome {
     pub record_path: PathBuf,
     /// Whether `--force` replaced an already-installed version.
     pub replaced: bool,
-    /// Refusals the commit rename outwaited before it landed. Non-zero
-    /// means a handle was open under the staged tree, typically an
-    /// on-access scanner's.
+    /// Number of failed commit rename attempts before success.
     pub rename_retries: u32,
 }
 
@@ -221,8 +200,6 @@ fn check_entry(
         });
     }
     if !force {
-        // One version string over two different images is an operator
-        // error to surface, so the two refusals read differently.
         return Err(if existing.source.sha256 == pup_sha256 {
             FirmwareInstallError::VersionInstalled {
                 version: version.to_string(),
@@ -525,8 +502,7 @@ fn commit(
     }
     remove_record(&staged.record_path)?;
     if std::fs::exists(&staged.entry_dir).map_err(io_err("stat", &staged.entry_dir))? {
-        // Its own phase: removing a whole installed firmware is
-        // genuinely slow.
+        // Removing an installed firmware tree can take minutes.
         progress.phase(FirmwarePhase::Clearing.code());
         std::fs::remove_dir_all(&staged.entry_dir).map_err(io_err("remove", &staged.entry_dir))?;
         progress.phase(FirmwarePhase::Committing.code());
