@@ -1,10 +1,4 @@
-//! Hypercall 248, `storage_send_device_command`: lv1 starts a command on
-//! a storage device, and completes it when the device's controller
-//! replies.
-//!
-//! lv1 answers the call before the controller replies. The reply's status
-//! and data come from the controller, and no read of lv1 gives them. So
-//! the request waits, and the model sends no completion event.
+//! This module models the start of a controller query through `storage_send_device_command`. The hypercall returns before the controller would reply. The model keeps the query pending and sends no completion event.
 //!
 //! Facts: `hcall:storage_send_device_command`, `topic:lv1.storage.request_method`,
 //! `topic:lv1.storage.command_dispatcher`, `topic:lv1.storage.controller_query`.
@@ -135,11 +129,9 @@ fn low_word(value: u64) -> u32 {
     (value & u64::from(u32::MAX)) as u32
 }
 
-/// lv1's `status`, zero-extended, for a request that the request
-/// function gave `tag`: r4 holds the tag, and r5 to r10 are 0.
+/// Returns lv1's zero-extended status in r3 and the allocated tag in r4.
 ///
-/// On a failure after the request function gives the tag, the return
-/// slot of r4 still holds the tag, and lv1 loads r4 from the slot.
+/// Once lv1 assigns a tag, it returns that tag even if the request fails.
 ///
 /// Facts: `topic:lv1.storage.request_method`, `topic:lv1.storage.command_dispatcher`.
 fn tagged_answer(status: i64, tag: u8) -> HypercallDisposition {

@@ -62,7 +62,7 @@ impl RefDb {
     ///
     /// # Errors
     ///
-    /// Returns the build or SQLite error if the database cannot open.
+    /// Returns the error if the freshness check, rebuild, or SQLite setup fails.
     pub fn open(reference_dir: &Path) -> Result<Self, RefDbError> {
         ensure(reference_dir)?;
         let mut connection =
@@ -72,13 +72,15 @@ impl RefDb {
         Ok(Self { connection })
     }
 
-    /// Runs one query. SQLite parses statement boundaries, including comments and quoted semicolons.
+    /// Runs a single read-only SQL statement.
+    ///
+    /// SQLite parses the statement boundaries, so semicolons in strings and comments do not end statements.
     ///
     /// # Errors
     ///
-    /// - [`RefDbError::EmptyStatement`] for empty input.
+    /// - [`RefDbError::EmptyStatement`] if the input contains no SQL statement.
     /// - [`RefDbError::QueryNul`] for a zero byte in the query text.
-    /// - [`RefDbError::MultipleStatements`] for a second query.
+    /// - [`RefDbError::MultipleStatements`] if SQLite prepares a second statement.
     /// - [`RefDbError::WriteRefused`] for writes and connection changes.
     /// - [`RefDbError::Sqlite`] for SQL and data errors.
     pub fn sql(&self, sql: &str) -> Result<QueryResult, RefDbError> {
@@ -97,8 +99,24 @@ impl RefDb {
         if !statement.readonly() {
             return Err(RefDbError::WriteRefused);
         }
+        Self::collect(&mut statement, [])
+    }
+
+    pub(super) fn bound(
+        &self,
+        sql: &str,
+        params: impl rusqlite::Params,
+    ) -> Result<QueryResult, RefDbError> {
+        let mut statement = self.connection.prepare(sql).map_err(query_error)?;
+        Self::collect(&mut statement, params)
+    }
+
+    fn collect(
+        statement: &mut rusqlite::Statement<'_>,
+        params: impl rusqlite::Params,
+    ) -> Result<QueryResult, RefDbError> {
         let mut rows = Vec::new();
-        let mut cursor = statement.query([]).map_err(query_error)?;
+        let mut cursor = statement.query(params).map_err(query_error)?;
         // SQLite can recompile the statement on the first step after a schema change.
         while let Some(row) = cursor.next().map_err(query_error)? {
             rows.push(

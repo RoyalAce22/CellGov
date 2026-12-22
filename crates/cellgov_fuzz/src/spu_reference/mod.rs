@@ -14,6 +14,7 @@ pub(crate) mod world;
 pub use campaign::*;
 pub use compare::*;
 pub use set_compare::*;
+pub use set_convert::to_hex;
 pub use set_replay::*;
 pub use set_types::*;
 pub use set_validate::*;

@@ -4,7 +4,9 @@ use super::*;
 fn the_schema_creates_the_shared_tables_and_then_every_facts_table() {
     let schema = schema_sql();
     assert!(schema.starts_with("-- Rendered from cellgov_facts_archive by\n"));
-    assert!(schema.contains(&format!("PRAGMA user_version = {SCHEMA_VERSION};")));
+    assert!(schema
+        .lines()
+        .any(|line| line == "PRAGMA user_version = 1;"));
     let mut cursor = 0;
     for table in SHARED_TABLES.iter().chain(TABLES) {
         let statement = create_table_sql(table);

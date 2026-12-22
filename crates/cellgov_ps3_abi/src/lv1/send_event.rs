@@ -3,10 +3,6 @@
 //! - the objects that it accepts, and the r3 of a failed lookup;
 //! - what lv1 does to the port, and to the thread whose plug holds it.
 //!
-//! The facts come from the 4.93 `lv1.self`, decrypted offline and read
-//! with `cellgov dev disasm`. The repository holds no byte of lv1, only
-//! these facts.
-//!
 //! The handler reads one input, r3, the id of an event receive port. It
 //! returns 0 in r4 to r10.
 //!

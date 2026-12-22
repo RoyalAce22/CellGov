@@ -3,10 +3,6 @@
 //! - its mode check and the r3 of a failed check;
 //! - when lv1 pauses the calling thread, and what wakes it.
 //!
-//! The facts come from the 4.93 `lv1.self`, decrypted offline and read
-//! with `cellgov dev disasm`. The repository holds no byte of lv1, only
-//! these facts.
-//!
 //! The handler reads one input, r3, the mode:
 //! - [`PAUSE_MODE_DECREMENTER_WAKES`] lets a decrementer interrupt wake
 //!   the thread;

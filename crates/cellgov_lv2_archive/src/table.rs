@@ -210,7 +210,6 @@ fn is_locator(cell: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"_./:@+-".contains(&b))
 }
 
-/// Printable ASCII, from the space to the tilde, with no space at either end.
 fn is_text(cell: &str) -> bool {
     cell.bytes().all(|b| (b' '..=b'~').contains(&b)) && cell.trim() == cell
 }

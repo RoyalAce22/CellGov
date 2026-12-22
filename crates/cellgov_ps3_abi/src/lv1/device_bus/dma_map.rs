@@ -1,8 +1,4 @@
-//! The facts of `map_device_dma_region`: the checks, the regions of lv1's
-//! own partition, and the mapping of the GameOS kernel's boot.
-//!
-//! The facts come from the 4.93 `lv1.self` and the 4.93 LV2 kernel, read
-//! with `cellgov dev disasm`, and from captures of the reference console.
+//! The DMA regions and boot mappings that lv1 uses for `map_device_dma_region`.
 //!
 //! Facts: `hcall:map_device_dma_region`, `topic:lv1.device_bus.dma_map_function`,
 //! `topic:lv1.device_bus.device_s_dma_map_function`,
@@ -348,10 +344,6 @@ const fn kernel_page(device: u64, bus_address: u64, lpar_address: u64) -> GameOs
 }
 
 /// The IOPTE flags of each call that [`GAME_OS_DMA_MAPPINGS`] holds.
-///
-/// The 4.93 kernel sends each of its calls with these flags. CellGov's
-/// boot of the 4.93 kernel sends the call of each row except the last
-/// two. The boot stops before it reaches those two calls.
 ///
 /// Facts: `topic:lv1.device_bus.4_93_kernel_s_call_of_map_device_dma_region`.
 pub const GAME_OS_DMA_MAP_FLAGS: u64 = 0xE000_0000_0000_0000;

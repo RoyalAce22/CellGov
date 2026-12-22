@@ -671,83 +671,28 @@ pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
     t.max(slot).max(written)
 }
 
-/// Puts a store of the bytes of `operand` into the store queue.
+/// Queues a store and records when its bytes and L2 request complete.
 ///
-/// The caches store the line of each byte at that byte's real address,
-/// which the tail gives for the bytes on the next page. The store queue's
-/// entries take their blocks from the real address of the first byte
-/// alone.
+/// The store queue takes its blocks from the first byte's real address.
+/// The caches use each byte's real address, including the operand's tail
+/// on the next page. The store changes tags at `issue` and times its
+/// queue entries from VSU release cycle `t`.
 ///
-/// The store takes one entry per 16-byte block. Its first part gathers
-/// into the youngest entry when that entry holds the same block.
+/// A queued store can free its slot before it writes its bytes. A load
+/// waits only for overlapping bytes that the entry still holds.
+/// [`send_l2_request`] sets the L2 request time. [`fetches_done`],
+/// [`hold_requests`] and [`hold_queue`] account for waits on a miss.
 ///
-/// An entry keeps the bytes its stores wrote, so a load waits only for
-/// the bytes it reads. When a store gathers into an entry that wrote its
-/// bytes into the cache, the entry drops those bytes.
+/// A caching-inhibited store changes no cache tag and fetches no line.
+/// It uses the NCU for [`load ordering`] and [`completion`].
 ///
-/// Each entry takes a slot of the store queue until it leaves, and
-/// pends until it writes its bytes into the cache. The entries of one
-/// store leave [`PPU_STORE_SLOT_DRAIN_CYCLES`] apart and write
-/// [`PPU_STORE_DRAIN_CYCLES`] apart.
-///
-/// [`PPU_STORE_SLOT_DRAIN_CYCLES`]: k::PPU_STORE_SLOT_DRAIN_CYCLES
-/// [`PPU_STORE_DRAIN_CYCLES`]: k::PPU_STORE_DRAIN_CYCLES
-///
-/// The store's request is ready at its last cycle from `t`, and the L2
-/// takes it no earlier than the end of the request before it
-/// ([`send_l2_request`]). The request holds the L2 store queue for
-/// [`PPU_L2_MISS_REQUEST_CYCLES`] when the store misses the L2, and for
-/// [`PPU_L2_REQUEST_CYCLES`] when it does not.
-///
-/// [`PPU_L2_MISS_REQUEST_CYCLES`]: k::PPU_L2_MISS_REQUEST_CYCLES
-/// [`PPU_L2_REQUEST_CYCLES`]: k::PPU_L2_REQUEST_CYCLES
-///
-/// A store to a line the L2 does not hold completes when the L2 has that
-/// line from memory. That is [`PPU_STORE_MISS_FETCH_CYCLES`] after the
-/// latest of:
-/// - the cycle the L2 takes the store's request;
-/// - the cycle a read-and-claim machine is free and no machine works on
-///   the line's L2 congruence class;
-/// - the end of each fetch for a load or a touch that started by the
-///   cycle the L2 takes the store's request ([`fetches_done`]);
-/// - the end of the window in which a `sync` keeps the line's class
-///   closed after two `dcbf` of modified lines in it
-///   ([`close_flushed_classes`]).
-///
-/// An older load's fetch that waits for a machine past the cycle the L2
-/// takes the store's request holds no store. A store that crosses into a
-/// second line the L2 does not hold takes a second machine, in that
-/// line's class. The entries keep their drain times. The request takes
-/// its data to the L2, so it is ready from `t` as the entries are.
-///
-/// When every read-and-claim machine is busy at the cycle the fetch can
-/// start, the fetch takes more ([`store_miss_wait`]). The thread's next
-/// store or `dcbf` then waits for the fetch to start ([`hold_requests`]).
-/// When the fetch waits for this thread's fetch for a store in its line's
-/// congruence class, the L2 store queue holds the requests behind it
-/// ([`hold_queue`]). A wait for a `dcbf` holds no request, and a wait for
-/// a sibling's store holds none either.
-///
-/// [`PPU_STORE_MISS_FETCH_CYCLES`]: k::PPU_STORE_MISS_FETCH_CYCLES
+/// [`load ordering`]: crate::timing::ncu::Ncu::store
+/// [`completion`]: crate::timing::ncu::Ncu::store_done
 ///
 /// [CBE-Handbook p:144 s:6.1.5.7] A CIU store queue request goes to the L2 as its address and then its data, and the L2 store queue gives it to a read-and-claim machine.
-///
-/// When `inhibited` is true, the store changes no cache tag and fetches
-/// no line. It holds the next caching-inhibited load ([`Ncu::store`]).
-/// A `sync` waits for the store's own EIB operation
-/// ([`Ncu::store_done`]), but the documents do not give its time.
-///
-/// [`Ncu::store`]: crate::timing::ncu::Ncu::store
-/// [`Ncu::store_done`]: crate::timing::ncu::Ncu::store_done
-///
 /// [CBE-Handbook p:134 s:6.1.2.2] The CIU sends an access to the NCU or to the L2 by the page's I bit.
 /// [CBE-Handbook p:208 s:8.4.1.1] A caching-inhibited store is an EIB operation of the instruction's own length, and only a cacheable L2 miss reads a 128-byte line.
 /// [CBE-Handbook p:795 s:C.3.5] A `sync` at the bottom of the store queue waits for the BIU's `st_done` signal.
-///
-/// The store changes the cache tags at its issue cycle `issue`. Its
-/// entries take their cycles from `t`, the cycle the VSU issue queue lets
-/// the op go.
-///
 /// [CBE-Handbook p:756 s:A.6.2] Figure A-3 sends the LSU part of a VXU or FPU store from IU issue, beside the VSU issue queue.
 ///
 /// Facts: `topic:hw.ppu_storage.store_queues`, `topic:hw.ppu_storage.l2_read_and_claim_machines`,

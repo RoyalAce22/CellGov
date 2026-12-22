@@ -1,10 +1,4 @@
-//! Hypercall 198, `disconnect_interrupt_event_receive_port`: lv1
-//! disconnects the event receive port that hypercall 197 connected.
-//!
-//! The network state holds the network device's port, and the device bus
-//! state holds the port of the storage bus and of each storage device.
-//! lv1 gives -6 for each id other than the connected port. The handler
-//! compares r5 with that port alone.
+//! This module disconnects the event receive port that hypercall 197 connected. The network state holds the network device's port. The device bus state holds the ports for the storage bus and its devices. lv1 gives -6 for each id other than the connected port.
 //!
 //! Facts: `hcall:disconnect_interrupt_event_receive_port`, `topic:lv1.network.state_word`,
 //! `topic:lv1.network.access_check`, `topic:lv1.network.port_disconnect_function`,

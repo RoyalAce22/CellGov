@@ -1,11 +1,4 @@
-//! lv1's registration of a storage device for the game OS partition, and
-//! the repository nodes that it writes.
-//!
-//! lv1 registers a device before it reports the device to the game OS
-//! through the notification device. [`register_device`] gives the change
-//! of a registration, which the answer to a notification read carries.
-//! After that change, [`registered_node`] answers the repository reads of
-//! the nodes that the registration wrote.
+//! This module provides storage-device registration and the resulting GameOS repository nodes. A notification read carries the registration change before it reports the device. After the change, [`registered_node`] answers reads of those nodes.
 //!
 //! Facts: `topic:lv1.storage.registration`.
 

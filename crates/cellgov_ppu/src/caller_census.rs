@@ -1,36 +1,12 @@
-//! Finds LV2 syscall and LV1 hypercall sites in a PPU ELF, and groups
-//! one module's syscall sites the way the caller tables record them.
+//! Finds LV2 syscall and LV1 hypercall sites in a PPU ELF.
 //!
-//! A hypercall site that resolves to N states one fact. On each path
-//! that the scan models from an entry it records to the `sc`, r11 holds
-//! N at the `sc`. The fact rests on these assumptions:
-//! - the indirect-entry bound holds each word that control can enter
-//!   other than by a fall-through or a direct branch, except the word
-//!   after a branch that links, where the walk ends;
-//! - the scan reads the effect of each word as the executor does,
-//!   invalid forms included;
-//! - an `sc` service can change any GPR and returns to the next word.
-//!   After an `sc` with LEV = 1, the scan keeps the CTR and the LR of the
-//!   caller, and adds a CTR that it cannot prove and each address that
-//!   the lv1 return puts in LR. After each other `sc` the scan keeps CTR,
-//!   so a path through an `sc` with LEV = 0 can bring a CTR that the
-//!   service changed;
-//! - an interrupt enters only at its vector, and its handler returns
-//!   with the CTR, LR and GPRs that the interrupt found.
-//!
-//! When the scan cannot prove the fact, the site stays unresolved. These
-//! are defects:
-//! - a resolved site that a modelled path reaches with r11 unset or
-//!   other than N;
-//! - a word outside the bound that control can enter other than by a
-//!   fall-through or a direct branch, when the word does not follow a
-//!   branch that links;
-//! - a flow that drops a constant of CTR, LR or a GPR without its lost
-//!   mark.
-//!
-//! The scan does not state that a resolved site is reachable. It states
-//! nothing about paths that no recorded entry reaches, or about code
-//! outside the scanned segments.
+//! A resolved hypercall number means r11 holds that number along every
+//! path that the scan models from a recorded entry to the call. It gives
+//! no guarantee of reachability or coverage outside the scanned segments.
+//! The scan relies on the indirect-entry bound and the executor's treatment
+//! of invalid forms. It ends a path at the word after a branch that links.
+//! It assumes interrupt handlers restore CTR, LR and the GPRs, and tracks
+//! the possible changes that a hypercall makes to CTR, LR and the GPRs.
 //!
 //! Facts: `topic:hw.ppu_branch.hypercall_return_and_ctr`,
 //! `hw.ppu_branch.hypercall_return_and_lr.1`.

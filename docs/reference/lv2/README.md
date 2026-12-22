@@ -20,6 +20,17 @@ would add its full size to public history on every change.
 Nothing reads these tables at dispatch. They describe the code; the
 code does not consult them.
 
+## Query the LV2 archive
+
+Run `cellgov dev ref lv2` from the workspace root. The first query
+builds the shared database. Later queries rebuild it when a source changes.
+
+```text
+cellgov dev ref lv2 list --fw 4.93 --fidelity modeled
+cellgov dev ref lv2 show sys_process_getpid
+cellgov dev ref lv2 find process --fw 4.93
+```
+
 ## Directory layout
 
 - `tables/` holds the archive's TSV tables.

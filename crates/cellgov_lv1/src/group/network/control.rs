@@ -1,13 +1,4 @@
-//! Hypercall 194, `net_control`: the partition sends a request to the
-//! network device.
-//!
-//! The handler answers these requests; see
-//! [`cellgov_ps3_abi::lv1::network`]:
-//! - request 1, which gives the device's MAC address. CellGov serves the
-//!   MAC address of the console identity that the hypervisor serves. By
-//!   default that is the synthetic identity. With that identity, no
-//!   answer holds a console's address.
-//! - request 4, which gives the VLAN id of a selector.
+//! This module answers `net_control` requests in [`cellgov_ps3_abi::lv1::network`]. Request 1 uses the hypervisor's console identity for the MAC address. Request 4 looks up the VLAN ID for a selector.
 //!
 //! Facts: `topic:lv1.network.request_1_the_mac_address`, `topic:lv1.network.request_4_the_vlan_id`.
 
@@ -70,36 +61,13 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// Hypercall 194: sends request r5 with the inputs r6 to r8 to device r4
-/// of bus r3.
+/// Hypercall 194 sends request r5 with inputs r6 to r8 to device r4 on bus r3.
 ///
-/// A call that fails one of lv1's checks gets lv1's own r3 with r4 to
-/// r10 cleared. A call that passes them gets these answers:
-/// - Request 1 gets 0 in r3, the MAC address of `identity` in r4, and 0
-///   in r5 to r10.
-/// - Request 4 gets the answer of [`net_control_vlan_id`] for the selector
-///   in r6 and `vlan_fields`. An id is r4, with 0 in r3 and in r5 to r10.
-///   A failure is r3, with r4 to r10 cleared.
+/// On success, r4 carries either the MAC address from `identity` or the VLAN ID from [`net_control_vlan_id`]. A torn-down device gets [`NET_CONTROL_WRONG_STATE_R3`].
 ///
-/// After a close of the network device, the state word is 3. The call
-/// then gets [`NET_CONTROL_WRONG_STATE_R3`] with r4 to r10 cleared, and
-/// changes no state.
+/// The model refuses requests that require the privilege bit. It also refuses request codes 2 through 11 except 4.
 ///
-/// The model makes these assumptions:
-/// - An open network device has the state word 2.
-/// - The device's flag byte at +0 is not 0, as the console capture reads
-///   it. No image read shows a store to that byte.
-/// - The doubleword that request 1 reads is the device's MAC address.
-///   CellGov serves the address of `identity` there.
-/// - The global object holds `vlan_fields` at +28 and +32. The registration
-///   passes [`CONSOLE_VLAN_FIELDS`], which the console capture reads after
-///   the boot. No image read shows a store to either field.
-///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the handler for `firmware`;
-/// - the partition never opened the network device;
-/// - r5 is a code that only the privilege bit passes;
-/// - r5 is a code from 2 to 11 other than 4.
+/// The model also refuses unknown firmware or a device that the partition has never opened.
 ///
 /// Facts: `hcall:net_control`, `topic:lv1.network.request_function`,
 /// `topic:lv1.network.state_word`, `topic:lv1.network.teardown_and_the_reopen`.

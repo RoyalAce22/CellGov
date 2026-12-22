@@ -192,9 +192,8 @@ fn configure_irq_with(
             "a virtual UART interrupt call whose outlet id no source gives for its address",
         );
     };
-    // The outlet takes its id from the object table of the ports, the
-    // other outlets, the logical SPEs and the address spaces; see
-    // the facts of `topic:lv1.uart.configure_step`.
+    // UART outlets share the hypervisor's object id table.
+    // Facts: `topic:lv1.uart.configure_step`.
     match state.objects.check_captured(firmware, outlet) {
         Ok(()) => {}
         Err(CapturedIdRefusal::NoHeldIdSource) => {

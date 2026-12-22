@@ -1,22 +1,12 @@
-//! `docs/reference/facts/` drift gate and row rules.
-//!
-//! The gate renders every generated file of the archive from
-//! `cellgov_facts_archive` and compares it to the committed copy. Under
-//! `CELLGOV_REGENERATE=1` it writes them instead:
-//!
-//! ```text
-//! CELLGOV_REGENERATE=1 cargo test -p cellgov_facts_archive --test facts_archive committed_archive_matches_generator
-//! ```
-//!
-//! The firmware table that `fact.fw` references is the LV2 archive's,
-//! under `docs/reference/lv2/`.
+//! Checks the committed facts archive and regenerates its derived files on request.
+//! Run the command in [`cellgov_facts_archive::REGENERATE`] to regenerate those files.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use cellgov_facts_archive::{
-    self as archive, FactTables, TableTexts, EVIDENCE, FACT, FACT_CITATION, FACT_TAG, GATE,
-    REGENERATE, ROW_GATE, SCHEMA_VERSION, STATUSES, TAG, TAG_KINDS,
+    self as archive, FactTables, TableTexts, TagKind, EVIDENCE, FACT, FACT_CITATION, FACT_TAG,
+    GATE, REGENERATE, ROW_GATE, SCHEMA_VERSION, STATUSES, TAG, TAG_KINDS,
 };
 use cellgov_lv1_archive::HYPERCALL;
 use cellgov_lv2_archive::{self as lv2_archive, OwnerClass, FIRMWARE, PRESENCE};
@@ -104,7 +94,8 @@ fn fill(template: &str, subs: &[(&str, String)]) -> String {
     out
 }
 
-/// `labels` as code spans in an English list: `a`, `a and b`, `a, b and c`.
+/// Formats labels for the README. For example, three labels render as
+/// `` `a`, `b` and `c` ``.
 fn label_list(labels: &[&str]) -> String {
     let spans: Vec<String> = labels.iter().map(|label| format!("`{label}`")).collect();
     match &spans[..] {
@@ -153,7 +144,6 @@ fn readme() -> String {
     )
 }
 
-/// Every generated file of the archive, rendered, keyed by file name.
 fn rendered() -> BTreeMap<String, String> {
     let mut files = BTreeMap::new();
     files.insert("README.md".to_string(), readme());
@@ -173,8 +163,7 @@ fn rendered() -> BTreeMap<String, String> {
     files
 }
 
-/// Collapse markdown table-cell padding so a formatter's column
-/// alignment does not read as drift; content changes still do.
+/// Ignores changes to Markdown table padding so that column alignment cannot trigger drift.
 fn normalize_markdown(text: &str) -> String {
     let mut out = String::new();
     for line in text.replace("\r\n", "\n").lines() {
@@ -238,15 +227,14 @@ fn committed_archive_matches_generator() {
     );
 }
 
-/// A database `build.sql` wrote in place, with the files SQLite keeps
-/// beside it. It is gitignored, so it is never part of the archive.
+/// Identifies the database and its SQLite sidecar files, which the archive manifest excludes.
 fn is_built_database(name: &str) -> bool {
     [".db", ".db-journal", ".db-wal", ".db-shm"]
         .iter()
         .any(|suffix| name.ends_with(suffix))
 }
 
-fn archive_paths(root: &Path, directory: &Path) -> Vec<String> {
+fn archive_paths(root: &Path, directory: &Path) -> Vec<PathBuf> {
     let mut paths = Vec::new();
     for entry in std::fs::read_dir(directory)
         .unwrap_or_else(|error| panic!("read {}: {error}", directory.display()))
@@ -259,11 +247,9 @@ fn archive_paths(root: &Path, directory: &Path) -> Vec<String> {
         }
         let relative = path
             .strip_prefix(root)
-            .expect("archive entry is below its root")
-            .to_string_lossy()
-            .replace('\\', "/");
-        if !is_built_database(&relative) {
-            paths.push(relative);
+            .expect("archive entry is below its root");
+        if !relative.to_str().is_some_and(is_built_database) {
+            paths.push(relative.to_path_buf());
         }
     }
     paths
@@ -274,7 +260,7 @@ fn the_archive_directory_holds_only_the_manifest() {
     let dir = archive_dir();
     let mut present = archive_paths(&dir, &dir);
     present.sort();
-    let mut expected: Vec<String> = archive::files();
+    let mut expected: Vec<PathBuf> = archive::files().into_iter().map(PathBuf::from).collect();
     expected.sort();
     assert_eq!(
         present, expected,
@@ -295,7 +281,7 @@ fn committed_tables_keep_the_row_rules() {
     let archive_tags = tables
         .tags
         .iter()
-        .filter(|row| matches!(row.tag.kind, "hcall" | "syscall"))
+        .filter(|row| matches!(row.tag.kind, TagKind::Hypercall | TagKind::Syscall))
         .count();
     assert!(archive_tags > 0, "tag.tsv holds no hcall: or syscall: tag");
     archive::check_archive_tags(&tables.tags, &hypercall_names(), &syscall_numbers())

@@ -402,11 +402,7 @@ impl DeviceBusState {
         }
     }
 
-    /// Removes the partition's open of the storage bus or storage device
-    /// `device`, and the port that lv1 connected to that slot.
-    ///
-    /// A port kept after a close would give the next storage connect of
-    /// the slot a busy answer that lv1 cannot give.
+    /// Clears the port with the partition's storage slot so the next connect can reuse the slot.
     ///
     /// Facts: `topic:lv1.network.storage_connect`.
     fn release_storage_slot(&mut self, device: OpenDevice) {

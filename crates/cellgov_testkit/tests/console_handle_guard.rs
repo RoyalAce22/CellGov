@@ -44,7 +44,7 @@ struct Site {
     reason: &'static str,
 }
 
-const SITES: [Site; 11] = [
+const SITES: [Site; 12] = [
     Site {
         path: "apps/cellgov_cli/src/cli/cli_gen.rs",
         count: 1,
@@ -69,6 +69,12 @@ const SITES: [Site; 11] = [
         count: 1,
         shield: Shield::Reason,
         reason: "`run` binds stdout; the tests call `run_to` with a buffer",
+    },
+    Site {
+        path: "apps/cellgov_cli/src/cli/ref_db.rs",
+        count: 1,
+        shield: Shield::Reason,
+        reason: "the dev ref tests capture stdout from a child process",
     },
     Site {
         path: "apps/cellgov_cli/src/cli/store/read/status.rs",

@@ -6,10 +6,6 @@
 //! - the console gate that the workers of the family read;
 //! - the gate on the reference console.
 //!
-//! The facts come from the 4.93 `lv1.self`, decrypted offline and read
-//! with `cellgov dev disasm`. The repository holds no byte of lv1, only
-//! these facts.
-//!
 //! The workers of 105 to 107 and 109 read one gate byte, and take the
 //! same paths. The worker of 231 also reads it; see
 //! [`super::console_try_flush`]. With the gate at 2, each worker puts 0

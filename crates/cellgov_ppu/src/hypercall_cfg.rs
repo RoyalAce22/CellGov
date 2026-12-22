@@ -176,23 +176,10 @@ pub(crate) fn scan(
         .collect()
 }
 
-/// The words that control may enter other than by a direct branch or a
-/// fall-through:
-/// - the entries of `bound`;
-/// - each target of `bound` that a segment holds;
-/// - each word that [`Code::real_branch_aliases`] gives for a target of
-///   `bound` whose writer is in `real_mode`;
-/// - each word at the real address of a real-mode switch of `bound`;
-/// - each word of [`IndirectBound::mode32_switches`], such as the word
-///   at the low-order 32 bits of CIA + 4 after an `mtmsrd` above 4 GiB
-///   that clears MSR\[SF\] and keeps translation on;
-/// - when a `bcctr` or `bclr` may run in real mode, each word that
-///   [`real_indirect_words`] gives;
-/// - each word that [`return_aliases`] gives for a branch in
-///   `real_mode`, where a `bclr` in real mode returns from that call.
+/// Collects the words that control can enter without a direct branch or fall-through.
 ///
-/// The entries of `bound` miss these words when no segment holds the
-/// target address itself, and miss the word after a call.
+/// The entries in `bound` alone miss real-address aliases, mode-switch
+/// destinations and the words that real-mode calls return to.
 ///
 /// Facts: `topic:hw.ppu_branch.indirect_branches_and_lr`, `hw.ppu_branch.real_addressing_mode.1`,
 /// `topic:hw.ppu_branch.32_bit_mode_addresses`.
@@ -372,13 +359,10 @@ pub(crate) fn direct_reach(address: u64, target: u64) -> impl Iterator<Item = u6
         .chain(real.then(|| real_forms(low)).into_iter().flatten())
 }
 
-/// The addresses of the word after the word at `address`, on its
-/// fall-through or as the return point of a branch that links:
-/// - CIA + 4;
-/// - in 32-bit mode, the word at 0 after the word at [`LAST_LOW_WORD`];
-/// - in 32-bit real mode, each address that [`real_forms`] gives for 0
-///   after a word that [`high_with_low_real`] holds at the real address
-///   [`LAST_LOW_WORD`].
+/// Gives the possible fall-through and linked-branch return addresses.
+///
+/// The next word can wrap to zero in 32-bit mode. In 32-bit real mode,
+/// that wrap also includes the aliases of zero from [`real_forms`].
 ///
 /// Facts: `topic:hw.ppu_branch.32_bit_mode_addresses`,
 /// `topic:hw.ppu_branch.indirect_branches_and_lr`.
@@ -416,17 +400,11 @@ pub(crate) fn real_mode32_step(address: u64, step: u64, to: u64) -> bool {
     address > LAST_LOW_WORD && to != step
 }
 
-/// Whether a word above 4 GiB that can run in 32-bit real mode has a step
-/// in that mode to a real address that no segment holds.
+/// Checks whether a word above 4 GiB can step outside the scanned code in 32-bit real mode.
 ///
-/// A word can run in 32-bit mode if control can reach it from a word of
-/// `mode32` by fall-throughs and direct branches, as
-/// [`branches_in_mode32`] walks them. When `unbounded` is set, or the
-/// walk reaches a `bcctr` or `bclr`, control can run any word in 32-bit
-/// mode.
-///
-/// An `mtmsr` can clear MSR\[IR\] and keep 32-bit mode, so the walk also
-/// goes to each word at the real address of each step.
+/// The walk follows [`branches_in_mode32`] from `mode32`.
+/// An unbounded switch or a reachable indirect branch makes every word
+/// a candidate.
 ///
 /// Facts: `topic:hw.ppu_branch.32_bit_mode_addresses`, `hw.ppu_branch.branch_target_address.1`,
 /// `topic:hw.ppu_branch.msr_on_a_mode_switch`, `hw.ppu_branch.real_addressing_mode.1`.
@@ -483,21 +461,11 @@ fn leaves_in_real_mode32_at(code: &Code, address: u64, raw: u32) -> bool {
     unheld(falls) || unheld(taken)
 }
 
-/// Whether a `bcctr` or `bclr` of `code` may run in 32-bit mode, with
-/// MSR\[SF\] and MSR bit 1 at 0.
+/// Checks whether a `bcctr` or `bclr` can run in 32-bit mode.
 ///
-/// Only an `rfid`, an `hrfid` or an `mtmsrd` can clear the two bits, and
-/// the kernel run starts thread 0 with MSR\[SF\] at 1. The scan does not
-/// follow HSRR0 and HSRR1, so it takes each `hrfid` as an unbounded
-/// 32-bit switch. A branch may run in 32-bit mode in one of these cases:
-/// - control can reach it from a word of
-///   [`IndirectBound::mode32_switches`] by fall-throughs and direct
-///   branches;
-/// - an unbounded 32-bit switch of `bound` can put control at any word.
-///
-/// The walk stops at the first `bcctr` or `bclr`. It also goes to each
-/// word at the real address of each step, because an `mtmsr` can clear
-/// MSR\[IR\] and keep 32-bit mode.
+/// The scan treats `hrfid` as an unbounded switch because it does not
+/// track HSRR0 or HSRR1. It follows real-address aliases because
+/// `mtmsr` can disable instruction translation in 32-bit mode.
 ///
 /// Facts: `topic:hw.ppu_branch.msr_on_a_mode_switch`, `hw.ppu_branch.real_addressing_mode.1`,
 /// `topic:hw.ppu_branch.indirect_branches_and_lr`.
@@ -659,34 +627,14 @@ fn real_fall_sources(
     sources
 }
 
-/// The words of `code` that may run in real mode: each word that control
-/// can reach from a word of `starts` with these steps:
-/// - a fall-through;
-/// - a direct branch;
-/// - from a word that writes CTR or LR, an indirect branch to each
-///   address that `bound` gives the word as a target;
-/// - from a `bcctr` or a `bclr` that is not one of the
-///   [`IndirectBound::closed_branches`], an indirect branch to each word
-///   that [`real_indirect_words`] gives.
+/// Finds the words that can run in real mode from a bounded set of entries.
 ///
-/// The set does not hold a word that runs in real mode only after an
-/// unbounded switch, which [`scan`] handles. Each `hrfid` is such a
-/// switch, because the scan does not follow HSRR0 and HSRR1.
+/// [`scan`] handles entry after an unbounded switch. The walk stops
+/// when a word enables translation unless the next word is itself an
+/// entry in `starts`.
 ///
-/// The walk does not fall through an `rfid`, an `hrfid` or a word of
-/// [`IndirectBound::translation_on`]. Their next word runs in real mode
-/// only as the target of a real-mode switch, which `starts` holds.
-///
-/// The walk closes a `bclr` that each real-mode path reaches with a
-/// return point in LR, and reaches those return words from the call. LR
-/// can hold any other value in these cases:
-/// - at a word of `starts`, which an interrupt or a switch enters;
-/// - after an `mtlr`, an `sc`, a word that does not decode or a word
-///   that the PPE does not implement;
-/// - at a word that [`Code::real_branch_aliases`] gives for a target of
-///   `bound`, also when the walk does not reach the CTR or LR writer of
-///   that target;
-/// - at a word that an open `bcctr` or `bclr` can reach.
+/// The walk closes a `bclr` only when every path brings a return point
+/// in LR. In that case it follows each return address from its call.
 ///
 /// Facts: `topic:hw.ppu_branch.indirect_branches_and_lr`, `topic:hw.ppu_branch.ctr_loop_count`,
 /// `topic:hw.ppu_branch.msr_on_a_mode_switch`.

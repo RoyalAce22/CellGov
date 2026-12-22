@@ -1,10 +1,4 @@
-//! Hypercall 252, `storage_set_region_acl`: lv1 checks a change of an
-//! access entry of a region of a storage device, changes the entry, and
-//! writes the device's region table.
-//!
-//! The model answers each check that comes before the change. No read
-//! covers the write of the region table, so a call that passes each
-//! check is a refusal, and the model changes no entry.
+//! This module models the checks for `storage_set_region_acl`. No image read covers the region table write, so the model refuses requests that pass every check.
 //!
 //! Facts: `hcall:storage_set_region_acl`, `topic:lv1.storage.region_manager_s_set_function`.
 

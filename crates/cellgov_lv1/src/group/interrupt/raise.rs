@@ -197,10 +197,8 @@ pub(crate) fn raise(
 
 /// Adds lv1's clear of the plug `plug` of the thread `key` to `answer`.
 ///
-/// The answer carries the cleared shadow doubleword when the bit was
-/// set. It writes the doubleword to the thread's registered bitmap. For
-/// a thread with no bitmap, lv1 stores it in its own doublewords, and
-/// the answer writes nothing.
+/// The answer writes the cleared doubleword to the registered bitmap even if its value stays the same.
+/// Without a bitmap, the answer only updates the shadow if the bit was set.
 ///
 /// Facts: `topic:lv1.interrupt.clear_function`.
 ///

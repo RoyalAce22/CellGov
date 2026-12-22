@@ -1,9 +1,6 @@
 //! The facts of `unmap_device_dma_region`: the handler, its checks and
 //! the 4.93 kernel's calls.
 //!
-//! The facts come from the 4.93 `lv1.self` and the 4.93 LV2 kernel, read
-//! with `cellgov dev disasm`, and from captures of the reference console.
-//!
 //! Facts: `hcall:unmap_device_dma_region`, `topic:lv1.device_bus.dma_unmap_function`,
 //! `topic:lv1.device_bus.device_s_dma_unmap_function`,
 //! `topic:lv1.device_bus.dma_mapping_lookup_at_208`,

@@ -1,8 +1,4 @@
-//! Hypercall 253, `storage_get_region_acl`: lv1 gives one access entry
-//! of a region of a storage device.
-//!
-//! The model answers from the regions and access entries that lv1 holds
-//! after boot. The call changes no state.
+//! This module answers `storage_get_region_acl` from the regions and access entries that lv1 holds after boot.
 //!
 //! Facts: `hcall:storage_get_region_acl`.
 

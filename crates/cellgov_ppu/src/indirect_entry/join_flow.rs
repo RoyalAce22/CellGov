@@ -317,32 +317,16 @@ fn taken(address: u64, raw: u32) -> Option<u64> {
     Some(branch_target(address, displacement, absolute))
 }
 
-/// What the paths to each join word bring in the GPRs and in LR.
+/// Joins the register constants from all paths to each direct branch target.
 ///
-/// A join word is a word at the real address of the target of a direct
-/// branch that [`taken`] gives. A path goes from a word to these words:
-/// - the next word, when the word can fall through;
-/// - each join word of the target of the word, as [`taken`] gives it.
+/// The flow follows only words in [`Reach`]. Each register's set grows
+/// up to its bound and keeps one origin per dropped value, so the flow
+/// reaches a fixed point.
 ///
-/// The flow joins the constants of each path to a join word until no
-/// join word changes. Each register of a join word only grows, up to its
-/// bound and one origin for each drop, so the flow ends.
-///
-/// A path goes only through the words of a [`Reach`] set. A word of the
-/// set whose word before is not in the set also starts a path: a join
-/// word with what the paths to it bring, and each other word with no
-/// constant.
-///
-/// A call or an indirect branch takes SRR0, SRR1, HSRR0 and HSRR1 to a
-/// word that no path of the flow goes to. The flow joins their lost marks
-/// at each such word into one carried mark, which
-/// [`Self::enter_carried`] gives back. The carried mark only grows, so
-/// the runs end.
-///
-/// An interrupt can come before each word, and it takes to its vector
-/// the SRR pair or the HSRR pair that it does not set. So the flow joins
-/// the four marks of each word into one interrupted mark, which each
-/// word of the entries takes.
+/// Calls and indirect branches can carry lost marks for the save and
+/// restore registers outside the flow. [`Self::enter_carried`] supplies
+/// those marks on entry. Interrupt entries instead receive the marks
+/// from the register pair that the interrupt leaves intact.
 ///
 /// Facts: `topic:hw.ppu_branch.interrupts_and_the_save_restore_registers`,
 /// `hw.ppu_branch.real_addressing_mode.1`.

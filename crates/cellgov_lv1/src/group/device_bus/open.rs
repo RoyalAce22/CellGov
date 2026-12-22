@@ -113,31 +113,13 @@ const OTHER_DEVICE: UnmodelledError = UnmodelledError::new(
 const UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("an open_device at a firmware whose lv1 handler is not read");
 
-/// Hypercall 170: opens device r4 of bus r3 for the calling partition.
+/// Hypercall 170 opens device r4 of bus r3 for the calling partition.
 ///
-/// The answer clears r4 to r10. Its r3 is one of these values:
-/// - the r3 of a failed bus check, from [`open_device_bus_r3`];
-/// - for device 0, 1 or 2 of bus 1 that is open, [`OPEN_DEVICE_BUSY_R3`];
-/// - for device 0, 1 or 2 of bus 1 that is not open, 0, and the answer
-///   opens the device. For device 0 the answer also carries the setup of
-///   the network device, as lv1's open hook stores 2 in its state word
-///   [OFW-4.93 lv1 a:0x23E1C8-0x23E1D4];
-/// - for the storage bus, the r3 of [`open_storage_bus`];
-/// - for a device of the firmware's storage bus table, the r3 of
-///   [`open_storage_device`];
-/// - for a device of bus 4 above 6, other than -1,
-///   [`OPEN_DEVICE_NO_DEVICE_R3`], and the answer changes no state.
+/// Opening device 0 of bus 1 also carries the network setup. The open hook stores 2 in the state word [OFW-4.93 lv1 a:0x23E1C8-0x23E1D4]. The model assumes that the hook succeeds. On hook failure, lv1 closes the device again and returns the hook's status [OFW-4.93 lv1 a:0x2377B4-0x2377D8].
 ///
-/// lv1 reads no r5 on the paths of bus 1 and on the path of an absent
-/// device.
+/// The supported storage bus and storage device paths use r5. See [`open_storage_bus`] and [`open_storage_device`].
 ///
-/// The model assumes that the open hook of device 0 succeeds. When the
-/// hook fails, lv1 closes the device again and returns the hook's status
-/// [OFW-4.93 lv1 a:0x2377B4-0x2377D8].
-///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the handler for `firmware`;
-/// - the call names another device of a bus that passes the checks.
+/// The model refuses devices outside the supported set and firmware with no known handler.
 ///
 /// Facts: `hcall:open_device`, `topic:lv1.device_bus.open_function`,
 /// `topic:lv1.device_bus.open_of_bus_1_device_0`,
@@ -189,15 +171,9 @@ pub(crate) fn open_device(
     HypercallDisposition::Answered(answer)
 }
 
-/// Opens the storage bus with the call's `r5`.
+/// Records r5 for the partition's storage bus open.
 ///
-/// The r3 is one of these values:
-/// - when the partition holds the storage bus open,
-///   [`OPEN_STORAGE_BUS_BUSY_R3`];
-/// - otherwise 0, and the answer carries the open with `r5`.
-///
-/// The model assumes that lv1's checks pass and that its allocation
-/// succeeds, as the capture of the 4.93 boot shows.
+/// The model assumes that lv1's partition checks and allocation succeed.
 ///
 /// Facts: `topic:lv1.device_bus.storage_bus_open_method`,
 /// `topic:lv1.device_bus.storage_partition_check`.
@@ -213,15 +189,9 @@ fn open_storage_bus(r5: u64, state: &DeviceBusState) -> HypercallDisposition {
     HypercallDisposition::Answered(answer)
 }
 
-/// Opens storage device `device` with the call's `r5`.
+/// Records r5 for the partition's storage device open.
 ///
-/// The r3 is one of these values:
-/// - when the partition holds the device open,
-///   [`OPEN_STORAGE_DEVICE_BUSY_R3`];
-/// - otherwise 0, and the answer carries the open with `r5`.
-///
-/// The model assumes that the partition check passes and that a slot of
-/// the device is free, as the capture of the 4.93 boot shows.
+/// The model assumes that the partition passes the check and the device has a free slot.
 ///
 /// Facts: `topic:lv1.device_bus.open_of_a_storage_device`,
 /// `topic:lv1.device_bus.storage_partition_check`.

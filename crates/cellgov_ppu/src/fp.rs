@@ -2,25 +2,10 @@
 // [PPC-Book1 p:206 s:Appendix J] Floating-point instruction set sorted by opcode, primaries 59 and 63.
 // [PPC-Book1 p:88 s:4.2.2] FPSCR bit definitions (FPRF, FR, FI, FX, OX, UX, XX, VXSNAN).
 //!
-//! The FPSCR move instructions read and write the register
-//! ([`crate::fpscr`]), and a record form copies FPSCR bits 0:3 to CR1.
-//! The arithmetic arms, the multiply-add forms included, and the
-//! rounding and conversion arms compute on the `cellgov_float` engine.
-//! The engine rounds in the mode `FPSCR[RN]` selects, and `fctiwz` and
-//! `fctidz` round toward zero. It applies the overflow and underflow
-//! enables. When VE or ZE is set and its exception occurs, the arm leaves
-//! FRT and FPRF unchanged. The other arms write the FPSCR as follows:
-//!
-//! - the estimates write the status [`crate::fp_status`] gives them,
-//!   and VE and ZE suppress their write in the same way;
-//! - the compares write FPCC and their invalid causes through
-//!   [`crate::fpscr::write_compare_status`];
-//! - `fsel` and the moves leave the FPSCR unchanged.
-//!
-//! An enabled exception sets FEX and raises no interrupt: the guest runs
-//! in Ignore Exceptions mode (`MSR[FE0:FE1]` = 0, as `PPU_USER_MSR`
-//! declares), so every arm continues. This holds for an FPSCR move that
-//! sets an exception bit and its enable bit together.
+//! The `cellgov_float` engine computes arithmetic and conversions.
+//! [`crate::fpscr`] owns register updates. An enabled exception can
+//! suppress the result and still leave execution running because the
+//! guest uses Ignore Exceptions mode.
 //!
 //! Facts: `topic:hw.ppu.floating_point`, `topic:hw.ppu.usermsr`.
 // [PPC-Book1 p:95 s:4.4] in Ignore Exceptions mode the system floating-point enabled exception handler is not invoked.

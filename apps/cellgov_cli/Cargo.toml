@@ -33,6 +33,7 @@ cellgov_lv2_archive = { path = "../../crates/cellgov_lv2_archive" }
 cellgov_mem = { path = "../../crates/cellgov_mem" }
 cellgov_ppu = { path = "../../crates/cellgov_ppu" }
 cellgov_ps3_abi = { path = "../../crates/cellgov_ps3_abi" }
+cellgov_ref_db = { path = "../../crates/cellgov_ref_db" }
 cellgov_spu = { path = "../../crates/cellgov_spu" }
 cellgov_terminal = { path = "../../crates/cellgov_terminal" }
 cellgov_testkit = { path = "../../crates/cellgov_testkit" }
@@ -60,6 +61,7 @@ thiserror = "2"
 strum = { version = "0.26", default-features = false, features = ["derive"] }
 
 [dev-dependencies]
+cellgov_ref_db = { path = "../../crates/cellgov_ref_db", features = ["test-support"] }
 # Finds each microtest and its reference capture by ID.
 cellgov_micro_suite = { path = "../../crates/cellgov_micro_suite" }
 cellgov_core = { path = "../../crates/cellgov_core", features = ["test-support"] }

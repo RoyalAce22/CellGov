@@ -24,25 +24,89 @@ pub const EVIDENCE: &[&str] = &[
     "document",
 ];
 
-/// Labels of `fact.status`.
-///
-/// - `current`: the fact holds, and one or more citation rows give its
-///   source.
-/// - `stated`: the fact has no source yet, and no citation row.
-/// - `withdrawn`: a read showed the fact wrong; `replaced_by` names the
-///   fact that holds instead.
-pub const STATUSES: &[&str] = &["current", "stated", "withdrawn"];
+/// The status of a fact.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    /// The fact holds, and one or more citation rows give its source.
+    Current,
+    /// The fact has no source yet, and no citation row.
+    Stated,
+    /// A read showed the fact wrong, and another fact replaces it.
+    Withdrawn,
+}
 
-/// The kinds of a tag, the part before its `:`.
-///
-/// - `image`: a firmware image, as a firmware tag names it.
-/// - `hcall`: a hypercall, by its name in the LV1 archive's
-///   `hypercall.tsv`.
-/// - `syscall`: an LV2 syscall, by its number in the LV2 archive's
-///   `presence.tsv`.
-/// - `unit`: a hardware unit.
-/// - `topic`: any other subject.
-pub const TAG_KINDS: &[&str] = &["image", "hcall", "syscall", "unit", "topic"];
+impl Status {
+    /// The label in `fact.status`.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Current => "current",
+            Self::Stated => "stated",
+            Self::Withdrawn => "withdrawn",
+        }
+    }
+
+    pub(crate) fn from_label(label: &str) -> Option<Self> {
+        [Self::Current, Self::Stated, Self::Withdrawn]
+            .into_iter()
+            .find(|status| status.label() == label)
+    }
+}
+
+/// The labels from [`Status`] that the archive accepts in `fact.status`.
+pub const STATUSES: &[&str] = &[
+    Status::Current.label(),
+    Status::Stated.label(),
+    Status::Withdrawn.label(),
+];
+
+/// The subject a tag names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TagKind {
+    /// An LV1 hypercall name from `hypercall.tsv`.
+    Hypercall,
+    /// A firmware image name in the form that a firmware citation uses.
+    Image,
+    /// An LV2 syscall number from `presence.tsv`.
+    Syscall,
+    /// Any other subject.
+    Topic,
+    /// A hardware unit.
+    Unit,
+}
+
+impl TagKind {
+    /// The part of a tag before the colon.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Image => "image",
+            Self::Hypercall => "hcall",
+            Self::Syscall => "syscall",
+            Self::Unit => "unit",
+            Self::Topic => "topic",
+        }
+    }
+
+    pub(crate) fn from_label(label: &str) -> Option<Self> {
+        [
+            Self::Image,
+            Self::Hypercall,
+            Self::Syscall,
+            Self::Unit,
+            Self::Topic,
+        ]
+        .into_iter()
+        .find(|kind| kind.label() == label)
+    }
+}
+
+/// The labels from [`TagKind`] that can precede the colon in a tag.
+pub const TAG_KINDS: &[&str] = &[
+    TagKind::Image.label(),
+    TagKind::Hypercall.label(),
+    TagKind::Syscall.label(),
+    TagKind::Unit.label(),
+    TagKind::Topic.label(),
+];
 
 const FACT_ID: Column = Column::req("fact_id", ColumnKind::Locator).refs("fact", "id");
 
@@ -78,7 +142,7 @@ pub const FACT: TableSpec = TableSpec {
     gate: ROW_GATE,
 };
 
-/// Defines `fact_citation.tsv`: each source of a fact, one row each.
+/// Defines `fact_citation.tsv` with one row per source for each fact.
 pub const FACT_CITATION: TableSpec = TableSpec {
     name: "fact_citation",
     owner: OwnerClass::Curated,
@@ -88,7 +152,7 @@ pub const FACT_CITATION: TableSpec = TableSpec {
     gate: ROW_GATE,
 };
 
-/// Defines `fact_tag.tsv`: each tag of a fact, one row each.
+/// Defines `fact_tag.tsv` with one row per tag for each fact.
 pub const FACT_TAG: TableSpec = TableSpec {
     name: "fact_tag",
     owner: OwnerClass::Curated,

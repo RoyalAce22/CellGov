@@ -52,33 +52,15 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// Hypercall 177: removes the DMA mapping of r6 bytes at bus address r5
-/// of device r4 of bus r3.
+/// Hypercall 177 removes the DMA mapping of r6 bytes at bus address r5 for device r4 of bus r3.
 ///
-/// A call that fails one of lv1's checks gets lv1's own r3 and r4 to r10
-/// cleared. See [`cellgov_ps3_abi::lv1::device_bus`] for the checks and
-/// their order. A call that names the first byte and the length of a
-/// mapping of the device gets 0 in r3 and r4 to r10 cleared. The answer
-/// carries the removal of the mapping and of its DMA window.
+/// The partition must supply the mapping's first address and length. A successful answer removes the DMA window with the mapping.
 ///
-/// A mapping of the partition that holds r5 is the mapping that lv1
-/// finds. lv1's lookup checks no partition, and lv1's own regions hold
-/// other bus addresses.
-///
-/// The model makes these assumptions:
-/// - The device's region list holds lv1's own captured regions of the
-///   device and the regions that the partition allocated, and no other
-///   region.
-/// - lv1's IOPTE clears succeed for a mapping whose IOPTE writes
-///   succeeded. The clears read the IOMMU state that the writes read,
-///   with the same inputs.
-///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the handler for `firmware`;
-/// - r3 is bus 2, 3 or 4;
+/// The call is a refusal if:
+/// - no image read shows the handler for `firmware`;
+/// - r3 names bus 2, 3 or 4;
 /// - r4 names a device of bus 1 other than devices 0, 1 and 2;
-/// - no mapping of the partition holds r5, and r5 is in lv1's own region
-///   of the device.
+/// - the partition holds no mapping at r5 and the address belongs to lv1's own region.
 ///
 /// Facts: `hcall:unmap_device_dma_region`, `topic:lv1.device_bus.dma_unmap_function`,
 /// `topic:lv1.device_bus.device_s_dma_unmap_function`,

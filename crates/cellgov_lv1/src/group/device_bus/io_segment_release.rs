@@ -38,31 +38,13 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// Hypercall 117: releases the I/O segment at bus address r4 of I/O
-/// address space r3.
+/// Hypercall 117 releases the I/O segment at bus address r4 of I/O address space r3.
 ///
-/// A call that fails one of lv1's checks gets lv1's own r3 and r4 to r10
-/// cleared. A call that passes them gets 0 in r3 and r4 to r10 cleared,
-/// and the answer carries the release. lv1 leaves data from its own stack
-/// in r4 to r10. CellGov does not model that data.
+/// A successful release also removes the segment's I/O page table entries. CellGov clears r4 to r10, which lv1 leaves with stack data.
 ///
-/// A segment up to 7 that the partition does not hold is free, and lv1
-/// refuses it with r4 marked [OFW-4.93 lv1 a:0x2D8980-0x2D899C]. A
-/// segment that the partition holds passes the owner check.
+/// lv1 refuses a free segment with r4 marked [OFW-4.93 lv1 a:0x2D8980-0x2D899C]. The model assumes that each segment up to 7 is free unless the partition holds it.
 ///
-/// The model makes these assumptions:
-/// - lv1 holds no segment up to 7 for itself, as the capture after boot
-///   shows.
-/// - lv1 finds the partition's record in the address space, so the
-///   release marks the segment free. When lv1 does not find the record,
-///   it answers 0 and leaves the segment held.
-///
-/// lv1 removes the segment's I/O page table entries in the release, and
-/// so does the change.
-///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the worker for `firmware`;
-/// - the segment is above 7.
+/// The model refuses segments above 7 or firmware with no known worker.
 ///
 /// Facts: `hcall:release_io_segment`, `topic:lv1.device_bus.i_o_segment_release_function`.
 pub(crate) fn release_segment(

@@ -214,6 +214,7 @@ fn dispatch_dev(
     globals: &Globals,
 ) -> Result<CommandExitCode, CommandError> {
     match dev {
+        DevCommand::Ref(command) => cli::ref_db::run(command, globals.format),
         DevCommand::Disasm(args) => disasm::run(args, vfs_flag),
         DevCommand::SpuDisasm(args) => spu_disasm::run(args, vfs_flag),
         DevCommand::SpuCensus(args) => spu_census::run(args, vfs_flag, globals.format),

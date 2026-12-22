@@ -1,11 +1,4 @@
-//! The network device's state word, which lv1's network device
-//! hypercalls check after the bus and device checks and before their
-//! other inputs.
-//!
-//! lv1 keeps the word at +8 of the object at +16 of the network device's
-//! global object. The answers of `net_set_interrupt_status_indicator`,
-//! `net_control` and `net_set_interrupt_mask` read it through
-//! [`state_word`].
+//! This module supplies the network device's state word to the indicator, control and mask handlers. lv1 checks the word after the bus and device checks and before it checks the remaining inputs.
 //!
 //! Facts: `topic:lv1.network.state_word`, `topic:lv1.network.teardown_and_the_reopen`.
 
@@ -13,7 +6,7 @@ use super::indicator::NETWORK_DEVICE;
 use super::NetworkState;
 use crate::group::device_bus::DeviceBusState;
 
-/// The network device's state word as the model knows it.
+/// The state word that the network handlers use, or a marker for an unknown word.
 ///
 /// Facts: `topic:lv1.network.teardown_and_the_reopen`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

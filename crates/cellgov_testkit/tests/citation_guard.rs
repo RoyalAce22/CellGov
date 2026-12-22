@@ -1,31 +1,19 @@
-//! Convention guard: every documentation citation is well formed.
+//! Checks citation syntax and source keys in public text and `fact_citation.tsv`.
 //!
-//! A citation is `[DOC-KEY p:PAGE]`, optionally followed by
-//! `s:SECTION` text, in a comment or a public document. The key names
-//! one of the documents below and the page follows that document's
-//! own page-identifier grammar, so a reviewer can resolve any tag to
-//! its printed page without guessing which book "p:34" means. Each
-//! key has one entry in the bibliography, `docs/bibliography.md`, which
-//! names the document and its edition.
+//! The guard accepts three tag forms:
 //!
-//! A web page is cited as `[WEB-KEY s:SECTION]`. The key names one of
-//! the web sources below, which holds the page's archived snapshot.
-//! The snapshot URL lives only in that table: a raw psdevwiki or
-//! Wayback link anywhere else in the scanned files is a fault.
+//! - `[DOC-KEY p:PAGE]`, with optional `s:SECTION` text. The key is a row of
+//!   [`DOCUMENTS`] and of `docs/bibliography.md`. The page follows the page
+//!   grammar of that document.
+//! - `[WEB-KEY s:SECTION]`. The key is a row of [`WEB_SOURCES`], the only place
+//!   that may hold a raw psdevwiki or Wayback link.
+//! - `[OFW-<version> <image> a:<addr>[-<addr>]]`. The version is a row of the PUP
+//!   table. The image is `lv1`, `lv2_kernel` or the `dev_flash` path of a module.
+//!   The address is the one that `cellgov dev disasm` prints, inside a loaded
+//!   segment of that image.
 //!
-//! A fact read from a firmware image is cited as
-//! `[OFW-<version> <image> a:<addr>[-<addr>]]`. The version is a row of
-//! the archive's PUP table. The image is `lv1`, `lv2_kernel`, or the
-//! `dev_flash` path of a module that the version's PUP ships, such as
-//! `sys/external/liblv2.sprx`. The address is the one
-//! `cellgov dev disasm` prints for that image, and it lies in one of the
-//! image's loaded segments.
-//!
-//! The guard checks a firmware fact in prose one paragraph at a time, so a
-//! fact that wraps onto a second comment line is still found.
-//!
-//! The guard checks each tag in the facts archive's `fact_citation.tsv`
-//! as it checks a tag in a document.
+//! The guard checks whole paragraphs for untagged firmware citations, so it also
+//! finds one that spans more than one line.
 
 mod citation_prose;
 mod common;
@@ -891,10 +879,8 @@ fn plain_firmware_citations(source: &str, markdown: bool) -> Vec<(usize, String)
 /// citation in these files. It reports a row whose file has none left.
 const OWED_FIRMWARE_READINGS: &[&str] = &["crates/cellgov_ps3_abi/src/lv2/uart.rs"];
 
-/// The facts table whose `citation` cells hold tags, one to a cell.
 const FACT_CITATION_TABLE: &str = "docs/reference/facts/tables/fact_citation.tsv";
 
-/// The public text files, and the facts table whose cells hold tags.
 fn scanned_files(root: &Path) -> Vec<PathBuf> {
     let mut found = public_text_files(root);
     found.push(root.join(FACT_CITATION_TABLE));
@@ -1795,18 +1781,24 @@ fn every_citation_names_a_known_document_and_a_page_in_its_grammar() {
     let root = workspace_root();
     let files = scanned_files(root);
     let mut valid = 0usize;
+    let mut facts_valid = 0usize;
     let mut owed_seen = 0usize;
     let mut violations = Vec::new();
     for file in &files {
         let source = fs::read_to_string(file)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", file.display()));
         let shown = file.strip_prefix(root).unwrap_or(file);
+        let mut valid_in_file = 0usize;
         for (n, line) in source.lines().enumerate() {
             let (ok, faults) = scan_line(line);
-            valid += ok;
+            valid_in_file += ok;
             for fault in faults {
                 violations.push(format!("  {}:{}  {fault:?}\n", shown.display(), n + 1));
             }
+        }
+        valid += valid_in_file;
+        if shown == Path::new(FACT_CITATION_TABLE) {
+            facts_valid += valid_in_file;
         }
         let markdown = file.extension().is_some_and(|e| e == "md");
         let plain = plain_firmware_citations(&source, markdown);
@@ -1837,6 +1829,10 @@ fn every_citation_names_a_known_document_and_a_page_in_its_grammar() {
         "gate went vacuous: only {valid} well-formed citation(s) recognised across {} files, \
          expected at least {MIN_VALID_CITATIONS}",
         files.len()
+    );
+    assert!(
+        facts_valid > 0,
+        "gate found no well-formed citations in {FACT_CITATION_TABLE}"
     );
     assert!(
         violations.is_empty(),

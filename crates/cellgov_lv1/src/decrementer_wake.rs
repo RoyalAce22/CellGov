@@ -1,15 +1,6 @@
-//! The decrementer wake of a thread that lv1 paused in mode 0.
-//!
-//! lv1's timer ends the pause at the thread's deadline, the time base
-//! plus the decrementer. When the timer fires, lv1 sets the byte at
-//! +1830, the pending decrementer interrupt. The `pause` handler returns
-//! r3 = 0 whatever ended the pause, so the answer that the call gave
-//! when the thread paused is the answer of the wake.
-//!
-//! The [`ThreadResume`] of the wake sets
-//! [`ThreadResume::clears_decrementer`], so the thread reads DEC = 0 at
-//! its resume. This holds also after a pause whose decrementer was
-//! already negative.
+//! Resumes a thread at its decrementer deadline after an lv1 pause in mode 0.
+//! The wake completes the original pause with r3 = 0.
+//! [`ThreadResume`] clears DEC on resume even if DEC was already negative.
 //!
 //! Facts: `topic:lv1.dispatch.decrementer_wake`.
 

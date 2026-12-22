@@ -1,22 +1,19 @@
-//! `schema.sql` and `build.sql`, rendered from the table list.
-//!
-//! The database holds the shared firmware table too, so each `fact.fw`
-//! resolves inside it.
+//! Renders the SQL for the facts archive. The database includes the shared
+//! firmware table so it can resolve each `fact.fw` reference.
 
 use cellgov_lv2_archive::{create_table_sql, import_sql, sql_banner};
 
 use super::spec::{GATE, REGENERATE, SCHEMA_VERSION, SHARED_TABLES, TABLES};
 
-/// Where `build.sql` reads the shared tables from, relative to
-/// `docs/reference/facts/`.
+/// The path from `docs/reference/facts/` to the archive that owns the shared tables.
 pub const SHARED_TABLE_DIR: &str = "../lv2";
 
 fn banner() -> String {
     sql_banner("cellgov_facts_archive", REGENERATE, GATE)
 }
 
-/// The `schema.sql` text: one STRICT table per shared table, then one per
-/// facts table.
+/// Renders `schema.sql` with one `STRICT` table per archive table.
+/// The shared tables precede the facts tables.
 pub fn schema_sql() -> String {
     let mut out = banner();
     out.push_str(&format!("\nPRAGMA user_version = {SCHEMA_VERSION};\n"));
@@ -27,9 +24,7 @@ pub fn schema_sql() -> String {
     out
 }
 
-/// Renders `build.sql`: the shared tables from [`SHARED_TABLE_DIR`], then
-/// the facts tables.
-///
+/// Renders `build.sql` to import the shared tables from [`SHARED_TABLE_DIR`] first.
 /// The script imports through staging tables and stops at the first error.
 pub fn build_sql() -> String {
     let mut out = banner();

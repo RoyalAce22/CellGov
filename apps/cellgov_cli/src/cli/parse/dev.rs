@@ -20,6 +20,9 @@ pub(crate) const MAX_DISASM_COUNT: usize = 1 << 16;
 /// `cellgov dev ...`
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum DevCommand {
+    /// Query the archives under docs/reference from the workspace root.
+    #[command(subcommand)]
+    Ref(super::ref_db::RefCommand),
     /// Disassemble a guest ELF at a virtual address.
     Disasm(DisasmArgs),
     /// Disassemble an SPU image: an SPU ELF, one embedded in another

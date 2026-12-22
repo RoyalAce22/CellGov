@@ -32,6 +32,12 @@ fn an_input_that_changes_during_the_build_makes_the_new_database_stale() {
 #[test]
 fn ensure_replaces_only_missing_or_stale_databases_and_preserves_the_last_good_build() {
     let root = fixture();
+    let invalid_root = root.join("invalid\0directory");
+    assert!(matches!(
+        staleness(&invalid_root),
+        Err(RefDbError::Io { path, source })
+            if path == db_path(&invalid_root) && source.kind() == ErrorKind::InvalidInput
+    ));
     let path = db_path(&root);
     fs::write(&path, b"this is not a SQLite database").unwrap();
     assert!(matches!(
@@ -79,7 +85,15 @@ fn ensure_replaces_only_missing_or_stale_databases_and_preserves_the_last_good_b
     ));
     fs::rename(renamed, &census).unwrap();
     assert_eq!(staleness(&root).unwrap(), Freshness::Fresh);
-    let newer = fs::metadata(&path).unwrap().modified().unwrap() + Duration::from_secs(10);
+    let built = fs::metadata(&path).unwrap().modified().unwrap();
+    File::options()
+        .write(true)
+        .open(root.join("facts/tables/fact.tsv"))
+        .unwrap()
+        .set_modified(built)
+        .unwrap();
+    assert_eq!(staleness(&root).unwrap(), Freshness::Fresh);
+    let newer = built + Duration::from_secs(10);
     for input in [
         root.join("facts/tables/fact.tsv"),
         root.join("lv1/sql/schema.sql"),

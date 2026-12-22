@@ -170,20 +170,18 @@ pub(crate) fn end_of_interrupt(
     HypercallDisposition::Answered(answer)
 }
 
-/// Whether the node list of the port or irq outlet `id` gives the object
-/// another event, or the refusal text when CellGov cannot settle it.
+/// Checks whether the node list for `id` gives its port or irq outlet another event.
 ///
-/// The lists are these; see the facts of
-/// `topic:lv1.interrupt.node_list_of_a_port`:
-/// - a port of `construct_event_receive_port` has an empty list;
-/// - the virtual UART's outlet has one node, which gives the outlet an
-///   event while the UART's shadow holds a bit
-///   [OFW-4.93 lv1 a:0x2F11D0-0x2F11E0];
-/// - an outlet that `construct_io_irq_outlet` bound to a device
-///   interrupt has one node, which gives the outlet an event while the
-///   device's request line is high; see [`io_irq_node_raise`];
-/// - an irq outlet of a logical SPE has a node that CellGov does not
-///   model.
+/// - A port from `construct_event_receive_port` has an empty list.
+/// - The UART outlet gets an event while any bit in the UART shadow is set
+///   [OFW-4.93 lv1 a:0x2F11D0-0x2F11E0].
+/// - A device outlet follows [`io_irq_node_raise`].
+///
+/// # Errors
+///
+/// Returns the refusal text for an unmodelled node or a device line that [`io_irq_node_raise`] cannot resolve.
+///
+/// Facts: `topic:lv1.interrupt.node_list_of_a_port`.
 fn node_list_raise(state: &EndState<'_>, id: u64) -> Result<bool, &'static str> {
     if state.interrupt.ports().port(id).is_some() {
         return Ok(false);
@@ -199,16 +197,16 @@ fn node_list_raise(state: &EndState<'_>, id: u64) -> Result<bool, &'static str> 
     Err("an end of interrupt on an irq outlet of a logical SPE, whose node list lv1 runs")
 }
 
-/// Whether the node of an outlet bound to the device interrupt
-/// `interrupt` gives the outlet another event.
+/// Checks whether the request line for `interrupt` gives its outlet another event.
 ///
-/// lv1 polls the device interrupt controller after the end of interrupt,
-/// and raises the outlet again while the device requests; see
-/// the facts of `topic:lv1.interrupt.a_device_interrupt_s_node`. The node
-/// reads the request line of the register file that the run routes to `interrupt`:
-/// - a high line gives the event;
-/// - a low line gives none;
-/// - an unknown line, or no routed line, is the refusal text.
+/// The runtime must route the interrupt to a register file with a known request line.
+/// A high line gives another event. A low line gives none.
+///
+/// # Errors
+///
+/// Returns the refusal text if the route is absent or the line is unknown.
+///
+/// Facts: `topic:lv1.interrupt.a_device_interrupt_s_node`.
 fn io_irq_node_raise(state: &EndState<'_>, interrupt: u64) -> Result<bool, &'static str> {
     match state.lines.line_of(interrupt, state.storage) {
         Some(Line::High) => Ok(true),

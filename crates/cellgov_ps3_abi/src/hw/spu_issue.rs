@@ -5,9 +5,7 @@
 //! [CBE-Handbook p:763 s:B.1.2] the SPU issues up to two instructions a cycle, one in each of the even and odd pipelines; Table B-1 names each instruction's pipeline, latency and stall cycles.
 //!
 //! The measured values come from the `spu_issue_timing` and
-//! `spu_issue_fetch` captures. The test
-//! `crates/cellgov_spu/tests/it/console_issue_timing.rs` holds the model
-//! to every loop of the `spu_issue_timing` capture.
+//! `spu_issue_fetch` captures.
 //!
 //! Facts: `topic:hw.spu.spu_clock`, `topic:hw.spu.branch_costs`, `topic:hw.spu.channel_retry`,
 //! `topic:hw.spu.instruction_fetch`.

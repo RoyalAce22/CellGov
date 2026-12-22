@@ -1,4 +1,4 @@
-//! The one error type of the crate.
+//! Errors from reference database builds and queries.
 
 use std::path::PathBuf;
 
@@ -18,7 +18,7 @@ pub enum RefDbError {
         /// Files without a matching kernel.
         unexpected: Vec<String>,
     },
-    /// A source file or the database file cannot be read or written.
+    /// A file operation on an archive input or database fails.
     #[error("{}: {source}", path.display())]
     Io {
         /// The file or directory.
@@ -32,18 +32,18 @@ pub enum RefDbError {
     Table {
         /// The table file.
         path: PathBuf,
-        /// The rule it breaks.
+        /// The validation error for the table.
         #[source]
         source: Box<ArchiveError>,
     },
-    /// Two sources define one table name in two ways.
+    /// A table has multiple owners or a borrowed spec differs from its owner's spec.
     #[error("table {table}: {first} and {second} define it in two ways")]
     TableConflict {
         /// The table name.
         table: &'static str,
-        /// The source that defines it first.
+        /// The source that owns the table.
         first: &'static str,
-        /// The source that defines it again.
+        /// The source with the conflicting definition.
         second: &'static str,
     },
     /// A source borrows a table that no source owns.
@@ -54,7 +54,7 @@ pub enum RefDbError {
         /// The source that borrows it.
         source_name: &'static str,
     },
-    /// A key cell does not hold the address or number its column holds.
+    /// A key cell does not match the required format or value.
     #[error("{table} row {row_key}: {column} {value:?} is not {expected}")]
     BadKey {
         /// The table.
@@ -65,7 +65,7 @@ pub enum RefDbError {
         column: &'static str,
         /// The cell.
         value: String,
-        /// What the cell has to be.
+        /// The required format or value.
         expected: &'static str,
     },
     /// A fact tag names a hypercall that `hypercall.tsv` does not name.
@@ -91,7 +91,7 @@ pub enum RefDbError {
     /// The query text holds more than one statement.
     #[error("the query holds more than one statement")]
     MultipleStatements,
-    /// The query statement writes, and the database is read-only.
+    /// The statement writes data or changes the read-only connection.
     #[error("the statement writes, and the reference database is read-only")]
     WriteRefused,
 }

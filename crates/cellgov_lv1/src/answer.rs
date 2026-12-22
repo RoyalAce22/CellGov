@@ -134,17 +134,11 @@ impl HypercallAnswer {
         Self::lv1_status(zero_extended(LV1_SUCCESS), outputs)
     }
 
-    /// The exact `r3` and the `outputs` from r4 that lv1 returns, with no
-    /// memory write.
+    /// Builds an lv1 table answer with no memory write.
     ///
-    /// Each register after `outputs`, up to r10, gets 0. The vector's
-    /// entry zeroes the return slots, and a handler that lv1 calls
-    /// directly writes only the slots of its outputs.
-    ///
-    /// lv1 sends some numbers to a service through its dispatcher, which
-    /// copies seven reply words into the slots. A service that writes
-    /// fewer words leaves lv1's own stack data in the rest, and CellGov
-    /// does not model that data.
+    /// The answer places `outputs` at r4 and clears the remaining registers through r10.
+    /// Use this for handlers with known outputs. CellGov does not model the stack
+    /// data that an lv1 service leaves in unwritten reply slots.
     ///
     /// Facts: `topic:lv1.dispatch.sc_vector`, `topic:lv1.dispatch.hrfid_return`,
     /// `hcall:allocate_io_segment`.

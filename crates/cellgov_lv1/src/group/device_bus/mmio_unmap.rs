@@ -79,35 +79,17 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// Hypercall 173: removes the MMIO mapping at the logical partition
-/// address r5 of device r4 of bus r3.
+/// Hypercall 173 removes the MMIO mapping at logical partition address r5 of device r4 of bus r3.
 ///
-/// A call that fails one of lv1's checks gets lv1's own r3 and r4 to r10
-/// cleared. See [`cellgov_ps3_abi::lv1::device_bus`] for the checks and
-/// their order. A call at the start of a mapping of the device gets 0 in
-/// r3 and r4 to r10 cleared. The answer carries the removal of the
-/// mapping.
+/// The address must equal the mapping's start. The free leaves the region counter in place. See [`map_mmio`](super::mmio_map::map_mmio).
 ///
-/// lv1's free of the address leaves the region counter as it is; see
-/// [`map_mmio`](super::mmio_map::map_mmio) for the reads.
-///
-/// The model makes these assumptions:
-/// - lv1's mappings in the device's regions hold a partition other than
-///   the caller's.
-/// - The doubleword at lv1's address 72 holds 0 at run time, as lv1's
-///   image holds.
-/// - The free finds the address of a mapping that the map made, and its
-///   wait for the region's users ends.
-/// - The release of the region gives 0.
-///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the handler for `firmware`;
-/// - r3 is bus 2, 3 or 4;
+/// The call is a refusal if:
+/// - no image read shows the handler for `firmware`;
+/// - r3 names bus 2, 3 or 4;
 /// - r4 names a device of bus 1 above device 2;
-/// - the device is open, and no capture reads its region slots;
-/// - r5 lies in a mapping of the device past the mapping's start;
-/// - a valid entry of a page table in `storage` maps a page of the
-///   mapping's MMIO; see [`maps_mmio`].
+/// - the device is open and no capture shows its region slots;
+/// - r5 falls inside the mapping after its start;
+/// - a valid page table entry in `storage` maps the same MMIO (see [`maps_mmio`]).
 ///
 /// Facts: `hcall:unmap_device_mmio_region`, `topic:lv1.device_bus.mmio_unmap_function`,
 /// `topic:lv1.device_bus.device_s_mmio_unmap_function`,

@@ -1,4 +1,4 @@
-//! The three sources, and the plan that maps each table to its files.
+//! Maps each archive table to its owner and input files.
 
 use std::path::Path;
 
@@ -9,19 +9,26 @@ use crate::error::RefDbError;
 /// One text source under the reference directory.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Source {
-    /// The source name, and its directory under the reference directory.
+    /// The source name, which is also its directory name under the reference directory.
     pub name: &'static str,
-    /// The tables that the source reads from the source that owns them.
+    /// Tables that another source owns.
     pub borrowed: &'static [TableSpec],
-    /// The tables that the source owns, under its `tables/` directory.
+    /// Tables that this source owns and stores under `tables/`.
     pub own: &'static [TableSpec],
-    /// Whether the source owns the census table, one file per firmware
-    /// under its `census/` directory.
+    /// Whether the source owns the census table.
+    /// The source stores one file per firmware version under `census/`.
     pub census: bool,
     /// The views of the source's `sql/schema.sql`.
     pub views: &'static [View],
     /// The schema that the archive generates from its table specifications.
     pub schema: fn() -> String,
+}
+
+impl Source {
+    /// The archive's schema file, relative to the reference directory.
+    pub(crate) fn schema_file(&self) -> String {
+        format!("{}/sql/schema.sql", self.name)
+    }
 }
 
 /// The LV2 census.
@@ -54,8 +61,8 @@ pub(crate) const FACTS: Source = Source {
     schema: cellgov_facts_archive::schema_sql,
 };
 
-/// Every source, in build order: the hypercall names of LV1 resolve the
-/// `hcall:` tags of the facts.
+/// The sources in build order.
+/// The facts archive needs the LV1 hypercall names and LV2 syscall numbers to resolve its tags.
 pub(crate) const SOURCES: &[Source] = &[LV2, LV1, FACTS];
 
 /// One table of the database and the files its rows come from.
@@ -65,23 +72,31 @@ pub(crate) struct PlannedTable {
     pub source: &'static str,
     /// The table spec.
     pub spec: &'static TableSpec,
-    /// The files, relative to the reference directory, with `/` separators.
+    /// The file paths relative to the reference directory. Each path uses `/` separators.
     pub files: Vec<String>,
 }
 
 /// Maps each table of `sources` to its owner and its files.
 ///
-/// `census_files` lists the census files of the source that owns the
-/// census, relative to that source's directory.
+/// Pass census file paths relative to the directory of the source that owns the census.
 ///
 /// # Errors
 ///
-/// - [`RefDbError::TableConflict`] if two sources own one table name, or
-///   if a source borrows a table under a spec that differs from its
-///   owner's.
+/// - [`RefDbError::TableConflict`] in either of these cases:
+///   - Two sources own the same table name.
+///   - A borrowed table's spec differs from its owner's spec.
 /// - [`RefDbError::BorrowedTableMissing`] if a source borrows a table
 ///   that no source owns.
 pub(crate) fn plan(
+    sources: &[Source],
+    census_files: &[String],
+) -> Result<Vec<PlannedTable>, RefDbError> {
+    let tables = plan_owned_tables(sources, census_files)?;
+    check_borrowed_tables(sources, &tables)?;
+    Ok(tables)
+}
+
+fn plan_owned_tables(
     sources: &[Source],
     census_files: &[String],
 ) -> Result<Vec<PlannedTable>, RefDbError> {
@@ -111,6 +126,10 @@ pub(crate) fn plan(
             });
         }
     }
+    Ok(tables)
+}
+
+fn check_borrowed_tables(sources: &[Source], tables: &[PlannedTable]) -> Result<(), RefDbError> {
     for source in sources {
         for spec in source.borrowed {
             let Some(owner) = tables.iter().find(|t| t.spec.name == spec.name) else {
@@ -128,15 +147,14 @@ pub(crate) fn plan(
             }
         }
     }
-    Ok(tables)
+    Ok(())
 }
 
-/// The census files under `<reference_dir>/<source>/census/`, sorted,
-/// relative to the source directory.
+/// Lists sorted `.tsv` paths under `census/`, relative to the source directory.
 ///
 /// # Errors
 ///
-/// [`RefDbError::Io`] if the directory cannot be listed.
+/// Returns [`RefDbError::Io`] if a read of the directory or one of its entries fails.
 pub(crate) fn census_files(reference_dir: &Path, source: &str) -> Result<Vec<String>, RefDbError> {
     let dir = reference_dir.join(source).join("census");
     let io = |source| RefDbError::Io {
@@ -155,13 +173,9 @@ pub(crate) fn census_files(reference_dir: &Path, source: &str) -> Result<Vec<Str
     Ok(files)
 }
 
-/// The `sql/schema.sql` file of each source, relative to the reference
-/// directory.
-pub(crate) fn schema_files(sources: &[Source]) -> Vec<String> {
-    sources
-        .iter()
-        .map(|source| format!("{}/sql/schema.sql", source.name))
-        .collect()
+/// The census file list as stored in the database metadata.
+pub(crate) fn census_manifest(files: &[String]) -> String {
+    files.join("\n")
 }
 
 #[cfg(test)]

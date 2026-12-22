@@ -17,7 +17,7 @@ fn a_text_cell_is_printable_ascii_with_no_space_at_either_end() {
         parse(&TEXT_T, &format!("text\n{good}\n")).map(|t| t.rows),
         Ok(vec![vec![good.to_string()]])
     );
-    for bad in [" leading", "trailing ", "bell\u{7}", "delete\u{7f}"] {
+    for bad in [" leading", "bell\u{7}", "delete\u{7f}", "trailing "] {
         assert_eq!(
             parse(&TEXT_T, &format!("text\n{bad}\n")),
             Err(ArchiveError::BadCell {
@@ -30,4 +30,11 @@ fn a_text_cell_is_printable_ascii_with_no_space_at_either_end() {
             "cell {bad:?}"
         );
     }
+    assert_eq!(
+        parse(&TEXT_T, "text\nnon-ASCII \u{e9}\n"),
+        Err(ArchiveError::NonAscii {
+            table: "text",
+            line: 2,
+        })
+    );
 }

@@ -1,9 +1,6 @@
-//! Hypercall 246, `storage_write`, to the notification device: lv1 takes
-//! a request for the device events of the storage bus.
-//!
-//! lv1 completes the request in the call. It then sends an event on the
-//! port that the partition connected to the storage bus. The event itself
-//! is the interrupt group's [`raise::event`].
+//! This module completes notification-device `storage_write` requests for
+//! storage bus events. If the partition connected a port, the module
+//! sends [`raise::event`] on that port.
 //!
 //! Facts: `hcall:storage_write`, `topic:lv1.storage.notification_write`.
 
@@ -115,20 +112,14 @@ pub(super) enum BufferPlace {
     Unheld,
 }
 
-/// Where CellGov finds the `bytes` bytes at the logical partition address
-/// `address`.
+/// Translates the range of `bytes` bytes at logical partition address `address`.
 ///
-/// CellGov keeps the pages of an allocated region in one range of
-/// storage. It keeps a real mode address at the same real address.
+/// The result is:
+/// - [`BufferPlace::Lv1`] with [`NOTIFY_WRITE_BUFFER_PAST_REGION_STATUS`] if the range begins inside an allocated region and extends past it.
+/// - [`BufferPlace::Real`] if the range fits in an allocated region with storage, or starts outside allocated regions and fits in the known real mode region.
+/// - [`BufferPlace::Unheld`] if neither case applies.
 ///
-/// The place is one of these:
-/// - [`BufferPlace::Lv1`] with [`NOTIFY_WRITE_BUFFER_PAST_REGION_STATUS`]
-///   for bytes that end past their allocated region;
-/// - [`BufferPlace::Real`] for bytes in an allocated region with
-///   storage, or for bytes outside every allocated region that end in
-///   the `real_mode_size` bytes from address 0;
-/// - [`BufferPlace::Unheld`] for each other buffer, and for each buffer
-///   outside every allocated region when `real_mode_size` is `None`.
+/// In the real mode region, the logical partition address equals the real address.
 ///
 /// Facts: `topic:lv1.storage.buffer_translation`.
 pub(super) fn buffer_real(

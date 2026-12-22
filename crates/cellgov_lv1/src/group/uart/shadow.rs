@@ -1,13 +1,7 @@
-//! The virtual UART's interrupt shadow: one bit for each port, which lv1's
-//! status function sets while the port's status and mask share a bit and
-//! clears otherwise.
-//!
-//! lv1 keeps the shadow at +56 of the partition's virtual UART object. It
-//! stores each changed doubleword at the address in +48: the bitmap of
-//! `configure_virtual_uart_irq`, or the object's own doublewords before
-//! that call. When a raise takes the count of set bits from 0 to
-//! 1, lv1 gives the irq outlet to the event function. So a port's
-//! interrupt reaches the thread that the outlet's plug names.
+//! Keeps one interrupt shadow bit per virtual UART port.
+//! A port sets its bit while its status and mask share a bit.
+//! If the UART has an irq outlet, its first set bit gives that outlet an event.
+//! After `configure_virtual_uart_irq`, each changed doubleword also goes to the registered bitmap.
 //!
 //! Facts: `topic:lv1.uart.shadow`, `topic:lv1.uart.interrupt_status`.
 

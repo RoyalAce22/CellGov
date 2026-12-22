@@ -2,10 +2,6 @@
 //! 231): the code of the 109 worker, with a different flag to the
 //! console flush.
 //!
-//! The facts come from the 4.93 `lv1.self`, decrypted offline and read
-//! with `cellgov dev disasm`. The repository holds no byte of lv1, only
-//! these facts.
-//!
 //! The worker reads the console gate byte of [`super::console`]. With
 //! the gate at 2, it puts 0 in r3 and does nothing else. The worker
 //! writes no word to r4 to r10, so those registers hold data that lv1

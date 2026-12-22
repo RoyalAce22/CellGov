@@ -1,23 +1,4 @@
-//! The address that lv1's DMA allocator gives a device's region in these
-//! states:
-//! - after a free;
-//! - after a first region that no console capture gives;
-//! - while the partition holds no region of the device.
-//!
-//! In the first two states, lv1's blocks of the device are the blocks
-//! that hold the partition's regions, and each block's entries are those
-//! regions. The model rebuilds those blocks from the partition's regions
-//! and runs lv1's search on them; see [`cellgov_ps3_abi::lv1::device_bus`].
-//! Each device has an allocator with ranges of its own, so the answer
-//! holds for the device of the freed region alone.
-//!
-//! The model makes these assumptions:
-//! - No other caller claims a segment of the device's range. The I/O
-//!   segments of `allocate_io_segment` stay at or below segment 7.
-//! - lv1 holds no entry in the partition's blocks. The console capture of
-//!   the block entries shows that after boot.
-//! - Each block takes one segment. The model answers no region of more
-//!   than a segment, which would make a larger block.
+//! This module reconstructs the DMA allocator for each device from the partition's held regions. It uses [`cellgov_ps3_abi::lv1::device_bus`] to find an address in that device's range. It assumes that each block occupies one segment and that no other caller holds a segment in the range. It also assumes that lv1 holds no region in the partition's blocks.
 //!
 //! Facts: `topic:lv1.device_bus.bus_address_release_of_the_close_entry`,
 //! `topic:lv1.device_bus.segment_give_back_of_the_close_entry`,
@@ -89,9 +70,9 @@ struct Block {
 }
 
 impl Block {
-    /// The block's size, when its region at offset 0 holds.
+    /// Gets the block size from the region at offset 0.
     ///
-    /// The region at offset 0 is the region that made the block.
+    /// The first region allocated in a block determines its size.
     ///
     /// Facts: `topic:lv1.device_bus.dma_block_search`, `topic:lv1.device_bus.a_new_dma_block`.
     fn size(&self, scale: u64) -> Option<u64> {
@@ -228,13 +209,9 @@ pub(crate) fn refill_address(
     Ok(allocator.bus_address(segment << DMA_SEGMENT_SHIFT))
 }
 
-/// The bus address that lv1 gives a region of `size` bytes with pages of
-/// 2^`page_shift` bytes, while the partition holds no region of the
-/// device of `allocator`.
+/// Gets the bus address for the first region in an empty DMA pool.
 ///
-/// The allocator then holds no block of the partition, and the search
-/// makes a new block at the first segment of the range, whatever the
-/// size.
+/// The first allocation uses the first segment of the device's range for each supported size.
 ///
 /// Facts: `lv1.device_bus.first_use_of_a_dma_allocator.1`, `topic:lv1.device_bus.a_new_dma_block`,
 /// `topic:lv1.device_bus.i_o_segments_of_the_dma_region_allocators`.

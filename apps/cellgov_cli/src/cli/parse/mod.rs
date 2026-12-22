@@ -10,6 +10,7 @@ mod entry;
 mod fuzz;
 mod globals;
 mod ps3;
+pub(crate) mod ref_db;
 mod store;
 mod tree;
 mod value;

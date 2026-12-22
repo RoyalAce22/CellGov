@@ -4,11 +4,6 @@
 //! - the outcomes of `select_virtual_address_space` (hypercall 7);
 //! - the vas id of the 4.93 kernel's boot address space.
 //!
-//! The checks and outputs come from the 4.93 `lv1.self`, decrypted
-//! offline and read with `cellgov dev disasm`. The vas id comes from the
-//! console capture [`VAS_BOOT_RECORD_CAPTURE`]. The repository holds no
-//! byte of lv1, only these facts.
-//!
 //! Each output that a handler does not write returns 0.
 //!
 //! The select handler gives these outcomes:

@@ -2,9 +2,7 @@
 //!
 //! Each table value is the `spu_dma_timing` capture's sum of
 //! [`MFC_TIMING_RUNS`] runs, from the command's issue to its tag group's
-//! completion. The test
-//! `crates/cellgov_spu/tests/it/console_dma_timing.rs` holds each table
-//! to the committed capture.
+//! completion.
 //!
 //! Facts: `topic:hw.mfc.transfer_times`, `topic:hw.mfc.shared_bus`.
 

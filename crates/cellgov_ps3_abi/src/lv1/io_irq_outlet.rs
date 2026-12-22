@@ -7,11 +7,6 @@
 //! - the handler of `destruct_io_irq_outlet` (hypercall 121), its checks
 //!   and what it does to the outlet.
 //!
-//! The facts come from the 4.93 `lv1.self` and `lv2_kernel.self`,
-//! decrypted offline and read with `cellgov dev disasm`, and from the
-//! console capture [`IO_IRQ_OUTLET_CAPTURE`]. The repository holds no
-//! byte of either image, only these facts.
-//!
 //! # The handler
 //!
 //! The handler reads one input, r3, the interrupt id. It does these

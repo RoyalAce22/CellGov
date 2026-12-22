@@ -21,6 +21,7 @@ pub(crate) mod ppu_coverage_gen;
 pub(crate) mod ppu_trace_replay;
 pub(crate) mod ps3;
 pub(crate) mod record_anchors;
+pub(crate) mod ref_db;
 pub(crate) mod reference;
 pub(crate) mod relations;
 pub(crate) mod rpcs3_attribute;

@@ -118,20 +118,18 @@ pub fn assert_scan_contains_guard(root: &Path, files: &[PathBuf], guard_file: &s
     );
 }
 
-/// The guards whose own subject is a rule over source text. Each one
-/// spells out the shapes it rejects, so the rule it defines does not
-/// apply to it.
+/// Identifies guards whose source includes examples of the syntax that they reject.
 pub fn defines_a_rule(path: &Path) -> bool {
     path.file_name()
         .is_some_and(|n| n.to_string_lossy().ends_with("_guard.rs"))
 }
 
-/// Shipped Rust plus the public documents:
-/// - `README.md`;
-/// - `docs/`, without its `dev/` subtree, which git does not track;
-/// - each `README.md` at any depth in the microtest directory.
+/// Returns the files that the public text guards scan.
 ///
-/// The Rust leaves out each guard that [`defines_a_rule`] names.
+/// - Rust under `crates/`, `apps/` and `bridges/`, excluding [`defines_a_rule`] guards.
+/// - Markdown under `docs/`, excluding the private development subtree.
+/// - The workspace `README.md`.
+/// - Every microtest `README.md`.
 pub fn public_text_files(root: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let rust = |p: &Path| p.extension().is_some_and(|e| e == "rs") && !defines_a_rule(p);
@@ -160,8 +158,7 @@ pub fn public_text_files(root: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// Every `README.md` under `micro`: the suite's own, each subsystem
-/// directory's, each support directory's and each entry's.
+/// Lists each `README.md` at any depth under `micro` in path order.
 pub fn micro_readmes(micro: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let readme = |p: &Path| p.file_name().is_some_and(|n| n == "README.md");

@@ -113,59 +113,18 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// Hypercall 174: allocates a DMA region of r5 bytes with pages of 2^r6 bytes.
+/// Hypercall 174 allocates a DMA region of r5 bytes with pages of 2^r6 bytes.
 ///
-/// The call names device r4 of bus r3, and r7 holds the flags.
-/// A call that fails one of lv1's checks gets lv1's own r3 and r4 to r10
-/// cleared. See [`cellgov_ps3_abi::lv1::device_bus`] for the checks and
-/// their order. A call that passes them gets 0 in r3, the bus address in
-/// r4 and r5 to r10 cleared, and the answer carries the region.
+/// r4 names the device, r3 names its bus, and r7 holds the flags. Each device has its own pool. A successful answer returns the resulting bus address in r4.
 ///
-/// lv1 checks that the flags are 0 for device 0 alone. For devices 1 and
-/// 2, lv1 accepts flags 0 to 3.
+/// The answer depends on the device's held regions:
+/// - If the pool is empty, use [`dma_pool::empty_pool_address`].
+/// - If the held regions differ from the captured prefix or lv1 freed a
+///   region while another remained, use [`dma_pool::refill_address`].
+/// - Otherwise, use the next captured region. Refuse the call if that
+///   region is absent or its size and page shift differ from the request.
 ///
-/// lv1 picks the address from a pool whose state depends on the regions
-/// that lv1 gave before. The answer is one of these:
-/// - While the partition holds no region of the device, the address is
-///   the first segment of the device's range; see
-///   [`dma_pool::empty_pool_address`].
-/// - While the partition holds the device's first captured regions and
-///   lv1 freed none, the answer gives the device's captured regions in
-///   the order of the calls. A call gets the address of the device's next
-///   captured region when its size and page shift are that region's.
-/// - In each other state with a region of the device held, the address
-///   is the one that lv1's search gives in the blocks of the partition's
-///   regions. Such a state follows a free, or a first region that no
-///   capture gives. A partition region then made each block.
-///
-/// Each device has a pool of its own, so the regions of two devices can
-/// have the same address.
-///
-/// The model makes these assumptions:
-/// - lv1's init leaves +120 of the device at a value other than -1, as
-///   the captures show.
-/// - The partition's regions of the device get the captured addresses in
-///   the captured order while lv1 freed no region of the device. For
-///   device 0, lv1's own region of the device is in lv1's own allocator,
-///   outside the partition's range.
-/// - No other caller claims a segment of the device's range.
-/// - lv1's allocation of its 80-byte region object succeeds.
-/// - For device 1 or 2, each region of the partition holds one slot, and
-///   lv1 holds none.
-///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the handler for `firmware`;
-/// - r3 is bus 2, 3 or 4;
-/// - r4 names a device of bus 1 other than devices 0, 1 and 2;
-/// - for device 1 or 2, the partition holds all six slots;
-/// - no lv1 read gives the device's address allocator at `firmware`;
-/// - the partition holds no region of the device, and one of the
-///   refusals of [`dma_pool::empty_pool_address`] applies;
-/// - the answer comes from lv1's search, and one of the refusals of
-///   [`dma_pool::refill_address`] applies;
-/// - the partition holds each captured region of the device;
-/// - no console capture gives the size and the page shift of the
-///   device's next region.
+/// The model refuses other devices and firmware with no known handler or allocator. For devices 1 and 2, the model refuses the call when all six slots are in use.
 ///
 /// Facts: `hcall:allocate_device_dma_region`, `topic:lv1.device_bus.dma_region_allocate_path`,
 /// `topic:lv1.device_bus.dma_region_pool`,

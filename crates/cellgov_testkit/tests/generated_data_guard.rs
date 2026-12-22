@@ -1,23 +1,8 @@
-//! Convention guard: data and generated output carry a review decision.
-//!
-//! `.gitattributes` marks data `linguist-generated`, so GitHub collapses
-//! it in a diff and a review lands on the code beside it. A file the
-//! repository writes by hand carries `-linguist-generated` (unset), so
-//! it stays expanded. This guard reads the attribute through
-//! `git check-attr` and fails when:
-//!
-//! - a console capture under `tests/micro/*/*/ps3/`, an RPCS3 baseline
-//!   under `tests/scenario_observations/*/`, or a `.tsv` / `.csv` table
-//!   carries neither the attribute nor a named exemption;
-//! - a file in `docs/reference/lv2/`, `docs/reference/lv1/` or
-//!   `docs/reference/facts/` disagrees with the owner class
-//!   its archive's README gives it: a curated or attributed table carries
-//!   the attribute, or an extracted or generated one carries no decision;
-//! - a tracked text file over [`LARGE_FILE_LINES`] lines carries no
-//!   decision either way.
-//!
-//! The attribute is git's to resolve, so the guard runs git. Without git
-//! on the path it fails, naming the command.
+//! Checks `linguist-generated` decisions for data and large text files.
+//! Captures and tables require a decision or an exemption. Archive files must
+//! follow the owner classes in their READMEs. Tracked text files over
+//! [`LARGE_FILE_LINES`] lines require a decision. The guard resolves the
+//! attribute with `git check-attr`.
 
 mod common;
 

@@ -182,7 +182,7 @@ pub(crate) fn execute(
                 let ahead = bytes_before_collision(rt, n, &[ra, rb]);
                 return invalid_string_load(region_views, base, ahead, "lswx");
             }
-            // A zero count loads one byte, as a count of 1 does.
+            // The PPE loads one byte when the count is zero.
             // Facts: `topic:hw.ppu_load_store.lswx`.
             let n = n.max(1);
             if caching_inhibited(region_views, base, n as u64) {

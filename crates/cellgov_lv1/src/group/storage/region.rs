@@ -1,9 +1,4 @@
-//! Hypercall 250, `storage_create_region`: lv1 checks a new region of a
-//! storage device, and writes the device's region table.
-//!
-//! The model answers each check that comes before the write of the region
-//! table. No read covers the write methods, so a call that passes each
-//! check is a refusal, and the model keeps no new region.
+//! This module models the checks for `storage_create_region` through the point where lv1 would write the region table. No image read covers the write methods, so the model refuses requests that pass every check.
 //!
 //! Facts: `hcall:storage_create_region`, `topic:lv1.storage.region_manager_s_create_function`,
 //! `topic:lv1.storage.region_managers_after_boot`.

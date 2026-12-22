@@ -1,10 +1,4 @@
-//! The storage bus path of hypercall 197,
-//! `connect_interrupt_event_receive_port`: lv1 connects an event receive
-//! port to the partition's slot of the storage bus object or of a storage
-//! device object.
-//!
-//! lv1 keeps the port in the slot's handle of the object, and the device
-//! bus state holds its id.
+//! This module connects an event receive port to the partition's slot for the storage bus or a storage device. The device bus state holds the connected port's ID.
 //!
 //! Facts: `topic:lv1.network.storage_bus_s_interrupt_port`,
 //! `topic:lv1.network.a_storage_device_s_interrupt_port`, `topic:lv1.network.storage_connect`,

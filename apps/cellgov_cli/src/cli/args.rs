@@ -4,6 +4,8 @@
 /// Why a CLI argument or environment-variable parser rejected its input.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum CliArgError {
+    #[error("expected an ascending address range with the same high bit at both ends")]
+    InvalidReferenceRange,
     #[error("{context}: empty hex value")]
     EmptyHexValue { context: String },
     #[error("{context}: hex prefix with no digits in {raw:?}")]

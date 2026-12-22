@@ -11,6 +11,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# The CLI integration tests use the same sample of the committed tables.
+test-support = []
+
 [dependencies]
 cellgov_facts_archive = { path = "../cellgov_facts_archive" }
 cellgov_lv1_archive = { path = "../cellgov_lv1_archive" }

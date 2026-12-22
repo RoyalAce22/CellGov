@@ -100,32 +100,17 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// Hypercall 15: writes the I/O page table entry of the page at bus
-/// address r4 of I/O address space r3.
+/// Hypercall 15 writes the I/O page table entry for bus address r4 of I/O address space r3.
 ///
-/// The entry maps the page to logical partition address r5 for I/O id
-/// r6, with the IOPTE flags r7. Flags that set no page protection bit
-/// clear the page's entry.
+/// The entry maps the page to logical partition address r5 for I/O id r6. If r7 sets no page protection bit, the call clears the entry. CellGov clears r4 to r10, which lv1 leaves with stack data.
 ///
-/// A call that fails one of lv1's checks gets lv1's own r3 and r4 to r10
-/// cleared. A call that passes them gets 0 in r3 and r4 to r10 cleared,
-/// and the answer carries the entry or its clear. lv1 leaves data from
-/// its own stack in r4 to r10. CellGov does not model that data.
+/// The model assumes that each segment up to 7 is free unless the partition holds it. An entry in a free segment gets [`PUT_IOPTE_NO_ENTRY_R3`].
 ///
-/// The model makes these assumptions:
-/// - lv1 holds no segment up to 7 for itself, as the capture after boot
-///   shows. So a segment up to 7 that the partition does not hold gets
-///   [`PUT_IOPTE_NO_ENTRY_R3`].
-/// - lv1 finds a region of the partition for each address in the real
-///   mode region or in a region that `allocate_memory` gave, and the
-///   region's method gives the page's real address.
-///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the worker for `firmware`;
-/// - the I/O id is not [`PUT_IOPTE_FREE_IO_ID`];
+/// The call is a refusal if:
+/// - no image read shows the worker for `firmware`;
+/// - r6 differs from [`PUT_IOPTE_FREE_IO_ID`];
 /// - the segment is above 7;
-/// - the entry maps memory outside the real mode region and the
-///   allocated regions.
+/// - the entry maps memory outside the real mode region and the allocated regions.
 ///
 /// Facts: `hcall:put_iopte`, `topic:lv1.device_bus.iopte_write_function`,
 /// `topic:lv1.device_bus.iopte_segment_write_function`,

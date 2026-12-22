@@ -8,15 +8,16 @@ use cellgov_lv2_archive::{
     check_references, parse, ArchiveError, ColumnKind, Table, FIRMWARE, NONE,
 };
 
-use super::spec::{FACT, FACT_CITATION, FACT_TAG, STATUSES, TAG, TAG_KINDS};
+use super::facts_line::tag_mentions;
+use super::spec::{Status, TagKind, FACT, FACT_CITATION, FACT_TAG, STATUSES, TAG};
 
 /// Why [`read_tables`] or [`check_archive_tags`] refuses the tables.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum FactsError {
     /// A table breaks a rule of the table loader.
-    #[error(transparent)]
+    #[error("{0}")]
     Archive(#[from] ArchiveError),
-    /// An id is not lowercase words of letters, digits and `_` joined by `.`.
+    /// The ID fails the format check in [`is_fact_id`].
     #[error("fact.tsv line {line}: {id:?} is not a fact id")]
     BadFactId {
         /// The 1-based line.
@@ -24,7 +25,7 @@ pub enum FactsError {
         /// The cell.
         id: String,
     },
-    /// A tag is not `<kind>:<name>` with a kind of [`TAG_KINDS`].
+    /// A tag is not `<kind>:<name>` with a kind of [`TAG_KINDS`](crate::TAG_KINDS).
     #[error("{table}.tsv line {line}: {tag:?} is not a tag")]
     BadTag {
         /// The table.
@@ -34,13 +35,37 @@ pub enum FactsError {
         /// The cell.
         tag: String,
     },
-    /// An address is not `0x<hex>` or `0x<hex>-0x<hex>` with a rising range.
+    /// Text names a tag absent from `tag.tsv`.
+    #[error("{table}.tsv line {line}: tag {tag:?} is absent from tag.tsv")]
+    UnknownTagMention {
+        /// The table.
+        table: &'static str,
+        /// The 1-based line.
+        line: usize,
+        /// The tag.
+        tag: String,
+    },
+    /// The address cell fails the format check in [`Address::parse`].
     #[error("fact.tsv line {line}: {address:?} is not an address, a range or none")]
     BadAddress {
         /// The 1-based line.
         line: usize,
         /// The cell.
         address: String,
+    },
+    /// An address needs both an image and a firmware version.
+    #[error("fact {id}: an address requires fw and image")]
+    AddressWithoutImageVersion {
+        /// The fact.
+        id: String,
+    },
+    /// A fact's image tag must match its image column.
+    #[error("fact {id}: {tag} does not match the image column")]
+    ImageTagMismatch {
+        /// The fact.
+        id: String,
+        /// The image tag.
+        tag: String,
     },
     /// A citation holds a bracket and is not one whole bracketed tag.
     #[error("fact_citation.tsv line {line}: {citation:?} is not one bracketed tag")]
@@ -61,6 +86,14 @@ pub enum FactsError {
     SelfReplaced {
         /// The fact.
         id: String,
+    },
+    /// A replacement must name a fact that is still live.
+    #[error("fact {id}: replacement {replacement} is withdrawn")]
+    ReplacementWithdrawn {
+        /// The withdrawn fact.
+        id: String,
+        /// Its withdrawn replacement.
+        replacement: String,
     },
     /// A fact that is not `withdrawn` names a replacement.
     #[error("fact {id}: {status}, and replaced_by names a fact")]
@@ -96,34 +129,6 @@ pub enum FactsError {
     },
 }
 
-/// The status of a fact: one label of `fact.status`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Status {
-    /// The fact holds, and one or more citation rows give its source.
-    Current,
-    /// The fact has no source yet, and no citation row.
-    Stated,
-    /// A read showed the fact wrong, and another fact replaces it.
-    Withdrawn,
-}
-
-impl Status {
-    /// The label in `fact.status`.
-    pub fn label(self) -> &'static str {
-        match self {
-            Status::Current => "current",
-            Status::Stated => "stated",
-            Status::Withdrawn => "withdrawn",
-        }
-    }
-
-    fn from_label(label: &str) -> Option<Self> {
-        [Status::Current, Status::Stated, Status::Withdrawn]
-            .into_iter()
-            .find(|status| status.label() == label)
-    }
-}
-
 /// Where in its image a fact lies: one `fact.address` cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Address {
@@ -138,7 +143,6 @@ pub enum Address {
     },
 }
 
-/// One `0x` word of an address: lowercase digits and no leading zero.
 fn address_word(text: &str) -> Option<u64> {
     let digits = text.strip_prefix("0x")?;
     let canonical = (1..=16).contains(&digits.len())
@@ -152,8 +156,8 @@ fn address_word(text: &str) -> Option<u64> {
 }
 
 impl Address {
-    /// Reads `0x<hex>` or `0x<hex>-0x<hex>`, with lowercase digits, no
-    /// leading zero and a range that rises.
+    /// Parses a lowercase hexadecimal address or range with an `0x` prefix per endpoint.
+    /// Extra leading zeros are invalid. A range's upper endpoint must exceed its lower endpoint.
     pub fn parse(text: &str) -> Option<Self> {
         match text.split_once('-') {
             None => address_word(text).map(Address::At),
@@ -165,20 +169,20 @@ impl Address {
     }
 }
 
-/// A tag: a kind of [`TAG_KINDS`] and a name, written `<kind>:<name>`.
+/// A tag written `<kind>:<name>`.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Tag {
-    /// The kind, a label of [`TAG_KINDS`].
-    pub kind: &'static str,
+    /// What the tag names.
+    pub kind: TagKind,
     /// The name: lowercase letters, digits and `_ . / -`.
     pub name: String,
 }
 
 impl Tag {
-    /// Reads `<kind>:<name>`, or gives `None` when the text is not a tag.
+    /// Parses a tag with a kind from [`TAG_KINDS`](crate::TAG_KINDS) and a nonempty name.
     pub fn parse(text: &str) -> Option<Self> {
         let (kind, name) = text.split_once(':')?;
-        let kind = TAG_KINDS.iter().find(|known| **known == kind)?;
+        let kind = TagKind::from_label(kind)?;
         let well_formed = !name.is_empty()
             && name
                 .bytes()
@@ -192,13 +196,12 @@ impl Tag {
 
 impl fmt::Display for Tag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}:{}", self.kind, self.name)
+        write!(f, "{}:{}", self.kind.label(), self.name)
     }
 }
 
-/// Whether `text` is a fact id: two or more words of lowercase letters,
-/// digits and `_`, joined by `.`, such as
-/// `lv1.network.net_control.check_order`.
+/// Checks for at least two period-separated parts. Each part must be nonempty.
+/// Each part accepts lowercase ASCII letters, decimal digits and `_`.
 pub fn is_fact_id(text: &str) -> bool {
     let words: Vec<&str> = text.split('.').collect();
     words.len() >= 2
@@ -215,14 +218,13 @@ pub fn is_fact_id(text: &str) -> bool {
 pub struct FactRow {
     /// The fact's id.
     pub id: String,
-    /// The firmware version the fact was read on, or `None` for a fact
-    /// of the hardware.
+    /// The firmware version that supplies the fact. A hardware fact can leave this field empty.
     pub fw: Option<String>,
-    /// The image the fact was read from.
+    /// The firmware image that supplies the fact.
     pub image: Option<String>,
     /// Where in the image the fact lies.
     pub address: Option<Address>,
-    /// The label of [`EVIDENCE`](crate::EVIDENCE) for the fact's source.
+    /// The label from [`EVIDENCE`](crate::EVIDENCE) that identifies the type of source.
     pub evidence: String,
     /// The fact's status.
     pub status: Status,
@@ -287,7 +289,7 @@ pub struct FactTables {
     pub fact_tags: Vec<FactTagRow>,
 }
 
-/// The 1-based line of the row at `index`: line 1 is the header.
+/// Line 1 holds the header, so row index 0 starts on line 2.
 fn line_of(index: usize) -> usize {
     index + 2
 }
@@ -300,11 +302,11 @@ fn tag_cell(table: &'static str, index: usize, cell: &str) -> Result<Tag, FactsE
     })
 }
 
-/// Each row of a two-column table, with its index.
+/// Checks every row before it returns the iterator.
 ///
 /// # Errors
 ///
-/// [`ArchiveError::CellCount`] if a row does not hold two cells.
+/// Returns [`ArchiveError::CellCount`] if any row contains a different number of cells.
 fn pairs(table: &Table) -> Result<impl Iterator<Item = (usize, &String, &String)>, FactsError> {
     let rows = table
         .rows
@@ -350,6 +352,9 @@ fn fact_row(index: usize, cells: &[String]) -> Result<FactRow, FactsError> {
             address: cell,
         })?),
     };
+    if address.is_some() && (fw == NONE || image == NONE) {
+        return Err(FactsError::AddressWithoutImageVersion { id: id.clone() });
+    }
     let status = Status::from_label(status).ok_or_else(|| ArchiveError::BadCell {
         table: FACT.name,
         line: line_of(index),
@@ -369,7 +374,7 @@ fn fact_row(index: usize, cells: &[String]) -> Result<FactRow, FactsError> {
     })
 }
 
-/// Whether a citation is one whole bracketed tag, or holds no bracket.
+/// Checks bracket placement without checking the citation's source.
 fn is_whole_citation(citation: &str) -> bool {
     let brackets = |text: &str| text.contains(['[', ']']);
     match citation
@@ -381,15 +386,25 @@ fn is_whole_citation(citation: &str) -> bool {
     }
 }
 
-/// Checks the status rules of each fact against the citation rows.
 fn check_statuses(facts: &[FactRow], citations: &[CitationRow]) -> Result<(), FactsError> {
     let cited: BTreeSet<&str> = citations.iter().map(|row| row.fact_id.as_str()).collect();
+    let withdrawn: BTreeSet<&str> = facts
+        .iter()
+        .filter(|fact| fact.status == Status::Withdrawn)
+        .map(|fact| fact.id.as_str())
+        .collect();
     for fact in facts {
         let id = || fact.id.clone();
         match (fact.status, &fact.replaced_by) {
             (Status::Withdrawn, None) => return Err(FactsError::WithdrawnUnreplaced { id: id() }),
             (Status::Withdrawn, Some(by)) if *by == fact.id => {
                 return Err(FactsError::SelfReplaced { id: id() })
+            }
+            (Status::Withdrawn, Some(by)) if withdrawn.contains(by.as_str()) => {
+                return Err(FactsError::ReplacementWithdrawn {
+                    id: id(),
+                    replacement: by.clone(),
+                })
             }
             (Status::Current | Status::Stated, Some(_)) => {
                 return Err(FactsError::ReplacedButLive {
@@ -411,18 +426,50 @@ fn check_statuses(facts: &[FactRow], citations: &[CitationRow]) -> Result<(), Fa
     Ok(())
 }
 
-/// Reads the four facts tables and checks every rule that the tables
-/// decide alone.
-///
-/// The firmware table is read only for the references of `fact.fw`.
+fn check_tag_mentions<'a>(
+    table: &'static str,
+    texts: impl Iterator<Item = &'a str>,
+    known: &BTreeSet<String>,
+) -> Result<(), FactsError> {
+    for (index, text) in texts.enumerate() {
+        if let Some(tag) = tag_mentions(text).find(|tag| !known.contains(*tag)) {
+            return Err(FactsError::UnknownTagMention {
+                table,
+                line: line_of(index),
+                tag: tag.to_string(),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn check_fact_tags(facts: &[FactRow], fact_tags: &[FactTagRow]) -> Result<(), FactsError> {
+    for row in fact_tags
+        .iter()
+        .filter(|row| row.tag.kind == TagKind::Image)
+    {
+        // The loader has already checked the reference to the sorted fact table.
+        let image = facts
+            .binary_search_by(|fact| fact.id.cmp(&row.fact_id))
+            .ok()
+            .and_then(|index| facts[index].image.as_deref());
+        if image != Some(row.tag.name.as_str()) {
+            return Err(FactsError::ImageTagMismatch {
+                id: row.fact_id.clone(),
+                tag: row.tag.to_string(),
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Checks the facts tables and resolves `fact.fw` against the shared firmware table.
+/// Use [`check_archive_tags`] to check tags against the LV1 and LV2 archives.
 ///
 /// # Errors
 ///
-/// - [`FactsError::Archive`] if a table breaks a loader rule: a wrong
-///   header or cell count, an unsorted or repeated row, or a cell that
-///   names no row of the table it references.
-/// - Each other variant of [`FactsError`] except the two that
-///   [`check_archive_tags`] gives.
+/// Returns [`FactsError::Archive`] for table loader errors and the corresponding
+/// [`FactsError`] variant for row errors.
 pub fn read_tables(texts: &TableTexts<'_>) -> Result<FactTables, FactsError> {
     let tables: [Table; 5] = [
         parse(&FIRMWARE, texts.firmware)?,
@@ -433,21 +480,53 @@ pub fn read_tables(texts: &TableTexts<'_>) -> Result<FactTables, FactsError> {
     ];
     check_references(&tables)?;
     let [_, tag, fact, fact_citation, fact_tag] = tables;
-    let tags = pairs(&tag)?
+    let tags = tag_rows(&tag)?;
+    let facts = fact_rows(&fact)?;
+    let citations = citation_rows(&fact_citation)?;
+    let fact_tags = fact_tag_rows(&fact_tag)?;
+    check_statuses(&facts, &citations)?;
+    let known_tags = tags.iter().map(|row| row.tag.to_string()).collect();
+    check_tag_mentions(
+        FACT.name,
+        facts.iter().map(|row| row.text.as_str()),
+        &known_tags,
+    )?;
+    check_tag_mentions(
+        TAG.name,
+        tags.iter().map(|row| row.description.as_str()),
+        &known_tags,
+    )?;
+    check_fact_tags(&facts, &fact_tags)?;
+    Ok(FactTables {
+        tags,
+        facts,
+        citations,
+        fact_tags,
+    })
+}
+
+fn tag_rows(table: &Table) -> Result<Vec<TagRow>, FactsError> {
+    pairs(table)?
         .map(|(index, name, description)| {
             Ok(TagRow {
                 tag: tag_cell(TAG.name, index, name)?,
                 description: description.clone(),
             })
         })
-        .collect::<Result<Vec<_>, FactsError>>()?;
-    let facts = fact
+        .collect()
+}
+
+fn fact_rows(table: &Table) -> Result<Vec<FactRow>, FactsError> {
+    table
         .rows
         .iter()
         .enumerate()
         .map(|(index, cells)| fact_row(index, cells))
-        .collect::<Result<Vec<_>, _>>()?;
-    let citations = pairs(&fact_citation)?
+        .collect()
+}
+
+fn citation_rows(table: &Table) -> Result<Vec<CitationRow>, FactsError> {
+    pairs(table)?
         .map(|(index, fact_id, citation)| {
             if !is_whole_citation(citation) {
                 return Err(FactsError::BadCitation {
@@ -460,36 +539,28 @@ pub fn read_tables(texts: &TableTexts<'_>) -> Result<FactTables, FactsError> {
                 citation: citation.clone(),
             })
         })
-        .collect::<Result<Vec<_>, _>>()?;
-    let fact_tags = pairs(&fact_tag)?
+        .collect()
+}
+
+fn fact_tag_rows(table: &Table) -> Result<Vec<FactTagRow>, FactsError> {
+    pairs(table)?
         .map(|(index, fact_id, tag)| {
             Ok(FactTagRow {
                 fact_id: fact_id.clone(),
                 tag: tag_cell(FACT_TAG.name, index, tag)?,
             })
         })
-        .collect::<Result<Vec<_>, FactsError>>()?;
-    check_statuses(&facts, &citations)?;
-    Ok(FactTables {
-        tags,
-        facts,
-        citations,
-        fact_tags,
-    })
+        .collect()
 }
 
-/// Checks each `hcall:` and `syscall:` tag against the archive that
-/// holds its row.
-///
-/// `hypercalls` holds the names of the LV1 archive's `hypercall.tsv`,
-/// and `syscalls` the numbers of the LV2 archive's `presence.tsv`.
+/// Checks that hypercall and syscall tags name entries in their reference tables.
+/// Supply names from `hypercall.tsv` and syscall numbers from `presence.tsv`.
 ///
 /// # Errors
 ///
-/// - [`FactsError::UnknownHypercall`] for an `hcall:` tag whose name
-///   `hypercalls` does not hold.
-/// - [`FactsError::UnknownSyscall`] for a `syscall:` tag whose name is
-///   not a number that `syscalls` holds, written with no leading zero.
+/// - Returns [`FactsError::UnknownHypercall`] if the name is absent from `hypercalls`.
+/// - Returns [`FactsError::UnknownSyscall`] if the number is absent from `syscalls`
+///   or the name differs from its decimal representation.
 pub fn check_archive_tags(
     tags: &[TagRow],
     hypercalls: &BTreeSet<String>,
@@ -498,12 +569,11 @@ pub fn check_archive_tags(
     for row in tags {
         let tag = || row.tag.to_string();
         match row.tag.kind {
-            "hcall" if !hypercalls.contains(&row.tag.name) => {
+            TagKind::Hypercall if !hypercalls.contains(&row.tag.name) => {
                 return Err(FactsError::UnknownHypercall { tag: tag() })
             }
-            // The name is the number as `presence.tsv` writes it, with no
-            // leading zero, so one syscall has one tag.
-            "syscall"
+            // Match the spelling in `presence.tsv` so each syscall has one tag.
+            TagKind::Syscall
                 if !row.tag.name.parse::<u64>().is_ok_and(|number| {
                     number.to_string() == row.tag.name && syscalls.contains(&number)
                 }) =>

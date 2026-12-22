@@ -51,40 +51,16 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// Hypercall 175: frees the DMA region at bus address r5 of device r4 of
-/// bus r3.
+/// Hypercall 175 frees the DMA region at bus address r5 of device r4 of bus r3.
 ///
-/// A call that fails one of lv1's checks gets lv1's own r3 and r4 to r10
-/// cleared. See [`cellgov_ps3_abi::lv1::device_bus`] for the checks and
-/// their order. A call that names the address of a region of the
-/// partition that holds no mapping gets 0 in r3 and r4 to r10 cleared.
-/// The answer carries the free of the region.
+/// To free a region, pass its first address after you remove all of its mappings. When the partition supplies the first address of lv1's own region, the model refuses the call.
 ///
-/// A region of the partition that holds r5 is the region that lv1 finds.
-/// lv1's find checks no partition, and lv1's own regions hold other bus
-/// addresses.
+/// After a free, the next allocation uses [`super::dma_pool::refill_address`] if the device still has partition regions. If the partition holds no region, the next allocation uses [`super::dma_pool::empty_pool_address`].
 ///
-/// After a free that leaves the partition another region of the device,
-/// the next allocate for the device gets the address that lv1's search
-/// gives in the blocks of the partition's regions, or a named refusal when
-/// that address depends on a fact the regions do not give. After a free that
-/// leaves the partition no region of the device, the next allocate gets
-/// the device's first captured region again.
-///
-/// The model makes these assumptions:
-/// - The device's region list holds lv1's own captured regions of the
-///   device and the regions that the partition allocated, and no other
-///   region.
-/// - For device 1 or 2, each region of the partition holds one slot with
-///   the low word of its address.
-///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the handler for `firmware`;
-/// - r3 is bus 2, 3 or 4;
-/// - r4 names a device of bus 1 other than devices 0, 1 and 2;
-/// - no region of the partition holds r5, and r5 is the address of lv1's
-///   own region of the device. Another address in that region gets
-///   lv1's r3 for an address other than the region's address.
+/// The model also refuses the call if:
+/// - no image read shows the handler for `firmware`;
+/// - r3 names bus 2, 3 or 4;
+/// - r4 names a device of bus 1 other than devices 0, 1 and 2.
 ///
 /// Facts: `hcall:free_device_dma_region`, `topic:lv1.device_bus.dma_region_free_path`,
 /// `topic:lv1.device_bus.dma_region_free_function_of_a_device`,

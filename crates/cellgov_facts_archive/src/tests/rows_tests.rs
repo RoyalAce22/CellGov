@@ -4,7 +4,7 @@ const FIRMWARE_TEXT: &str = "fw\torder\trelease_date\tpriority\trole\n4.93\t493\
 
 const FACT_HEADER: &str = "id\tfw\timage\taddress\tevidence\tstatus\treplaced_by\ttext\n";
 
-/// The texts of a well-formed set of tables, one field per table.
+/// The starting tables pass row validation before each test edits them.
 #[derive(Clone)]
 struct Fixture {
     tag: String,
@@ -18,14 +18,15 @@ impl Fixture {
         Fixture {
             tag: "tag\tdescription\n\
                   hcall:net_control\tThe net_control hypercall.\n\
-                  unit:ppu\tThe PPE core.\n"
+                  image:lv1\tThe hypervisor image.\n\
+                  unit:ppu\tThe PPE core that runs `image:lv1`.\n"
                 .to_string(),
             fact: format!(
                 "{FACT_HEADER}\
                  a.current\t4.93\tlv1\t0x3083a8\tdisasm\tcurrent\tnone\tThe handler returns r3.\n\
                  a.new\t4.93\tlv1\t0x30829c-0x3082b0\tcapture\tcurrent\tnone\tThe check runs first.\n\
                  a.old\t4.93\tlv1\tnone\tdisasm\twithdrawn\ta.new\tThe check runs last.\n\
-                 a.stated\tnone\tnone\tnone\tcapture\tstated\tnone\tThe time base counts.\n"
+                 a.stated\tnone\tnone\tnone\tcapture\tstated\tnone\tThe time base of `unit:ppu` counts.\n"
             ),
             fact_citation: "fact_id\tcitation\n\
                             a.current\t[OFW-4.93 lv1 a:0x3083A8]\n\
@@ -34,6 +35,7 @@ impl Fixture {
                 .to_string(),
             fact_tag: "fact_id\ttag\n\
                        a.current\thcall:net_control\n\
+                       a.current\timage:lv1\n\
                        a.stated\tunit:ppu\n"
                 .to_string(),
         }
@@ -58,61 +60,106 @@ fn replaced(text: &str, from: &str, to: &str) -> String {
 #[test]
 fn a_well_formed_set_reads_into_typed_rows() {
     let tables = Fixture::new().read().unwrap_or_else(|e| panic!("{e}"));
-    let tag = |text: &str| Tag::parse(text).unwrap();
+    let tag = |kind, name: &str| Tag {
+        kind,
+        name: name.to_string(),
+    };
     assert_eq!(
         tables.tags,
         vec![
             TagRow {
-                tag: tag("hcall:net_control"),
+                tag: tag(TagKind::Hypercall, "net_control"),
                 description: "The net_control hypercall.".to_string(),
             },
             TagRow {
-                tag: tag("unit:ppu"),
-                description: "The PPE core.".to_string(),
+                tag: tag(TagKind::Image, "lv1"),
+                description: "The hypervisor image.".to_string(),
+            },
+            TagRow {
+                tag: tag(TagKind::Unit, "ppu"),
+                description: "The PPE core that runs `image:lv1`.".to_string(),
             },
         ]
     );
-    let summary: Vec<(&str, Option<Address>, Status, Option<&str>)> = tables
-        .facts
-        .iter()
-        .map(|f| (f.id.as_str(), f.address, f.status, f.replaced_by.as_deref()))
-        .collect();
     assert_eq!(
-        summary,
+        tables.facts,
         vec![
-            (
-                "a.current",
-                Some(Address::At(0x3083a8)),
-                Status::Current,
-                None
-            ),
-            (
-                "a.new",
-                Some(Address::Range {
+            FactRow {
+                id: "a.current".to_string(),
+                fw: Some("4.93".to_string()),
+                image: Some("lv1".to_string()),
+                address: Some(Address::At(0x3083a8)),
+                evidence: "disasm".to_string(),
+                status: Status::Current,
+                replaced_by: None,
+                text: "The handler returns r3.".to_string(),
+            },
+            FactRow {
+                id: "a.new".to_string(),
+                fw: Some("4.93".to_string()),
+                image: Some("lv1".to_string()),
+                address: Some(Address::Range {
                     lo: 0x30829c,
-                    hi: 0x3082b0
+                    hi: 0x3082b0,
                 }),
-                Status::Current,
-                None
-            ),
-            ("a.old", None, Status::Withdrawn, Some("a.new")),
-            ("a.stated", None, Status::Stated, None),
+                evidence: "capture".to_string(),
+                status: Status::Current,
+                replaced_by: None,
+                text: "The check runs first.".to_string(),
+            },
+            FactRow {
+                id: "a.old".to_string(),
+                fw: Some("4.93".to_string()),
+                image: Some("lv1".to_string()),
+                address: None,
+                evidence: "disasm".to_string(),
+                status: Status::Withdrawn,
+                replaced_by: Some("a.new".to_string()),
+                text: "The check runs last.".to_string(),
+            },
+            FactRow {
+                id: "a.stated".to_string(),
+                fw: None,
+                image: None,
+                address: None,
+                evidence: "capture".to_string(),
+                status: Status::Stated,
+                replaced_by: None,
+                text: "The time base of `unit:ppu` counts.".to_string(),
+            },
         ]
     );
-    assert_eq!(tables.facts[0].fw.as_deref(), Some("4.93"));
-    assert_eq!(tables.facts[3].fw, None);
-    assert_eq!(tables.citations.len(), 3);
-    assert_eq!(tables.citations[1].citation, "`NET_CONTROL_CAPTURE`");
+    assert_eq!(
+        tables.citations,
+        vec![
+            CitationRow {
+                fact_id: "a.current".to_string(),
+                citation: "[OFW-4.93 lv1 a:0x3083A8]".to_string(),
+            },
+            CitationRow {
+                fact_id: "a.new".to_string(),
+                citation: "`NET_CONTROL_CAPTURE`".to_string(),
+            },
+            CitationRow {
+                fact_id: "a.old".to_string(),
+                citation: "[OFW-4.93 lv1 a:0x3083A0]".to_string(),
+            },
+        ]
+    );
     assert_eq!(
         tables.fact_tags,
         vec![
             FactTagRow {
                 fact_id: "a.current".to_string(),
-                tag: tag("hcall:net_control"),
+                tag: tag(TagKind::Hypercall, "net_control"),
+            },
+            FactTagRow {
+                fact_id: "a.current".to_string(),
+                tag: tag(TagKind::Image, "lv1"),
             },
             FactTagRow {
                 fact_id: "a.stated".to_string(),
-                tag: tag("unit:ppu"),
+                tag: tag(TagKind::Unit, "ppu"),
             },
         ]
     );
@@ -159,7 +206,7 @@ fn each_rule_is_refused_by_name() {
             with(&|f| f.fact_tag.push_str("a.stated\tunit:ppu\n")),
             FactsError::Archive(ArchiveError::DuplicateKey {
                 table: "fact_tag",
-                line: 4,
+                line: 5,
             }),
         ),
         (
@@ -178,10 +225,10 @@ fn each_rule_is_refused_by_name() {
         ),
         (
             "a wrong column count",
-            with(&|f| f.tag = replaced(&f.tag, "The PPE core.", "The PPE core.\textra")),
+            with(&|f| f.tag = replaced(&f.tag, "The PPE core", "The PPE core\textra")),
             FactsError::Archive(ArchiveError::CellCount {
                 table: "tag",
-                line: 3,
+                line: 4,
                 expected: 2,
                 found: 3,
             }),
@@ -197,7 +244,7 @@ fn each_rule_is_refused_by_name() {
         (
             "an unknown tag",
             with(&|f| f.fact_tag.push_str("a.stated\tunit:spu\n")),
-            dangling("fact_tag", 4, "tag", "unit:spu", "tag"),
+            dangling("fact_tag", 5, "tag", "unit:spu", "tag"),
         ),
         (
             "an unknown replacement",
@@ -225,7 +272,7 @@ fn each_rule_is_refused_by_name() {
             with(&|f| f.tag = replaced(&f.tag, "unit:ppu", "kind:x\tA kind.\nunit:ppu")),
             FactsError::BadTag {
                 table: "tag",
-                line: 3,
+                line: 4,
                 tag: "kind:x".to_string(),
             },
         ),
@@ -251,6 +298,76 @@ fn each_rule_is_refused_by_name() {
             FactsError::BadAddress {
                 line: 3,
                 address: "0x3082b0-0x30829c".to_string(),
+            },
+        ),
+        (
+            "an address with no firmware",
+            with(&|f| f.fact = replaced(&f.fact, "a.current\t4.93", "a.current\tnone")),
+            FactsError::AddressWithoutImageVersion {
+                id: "a.current".to_string(),
+            },
+        ),
+        (
+            "an address with no image",
+            with(&|f| f.fact = replaced(&f.fact, "lv1\t0x3083a8", "none\t0x3083a8")),
+            FactsError::AddressWithoutImageVersion {
+                id: "a.current".to_string(),
+            },
+        ),
+        (
+            "an image tag for a different image",
+            with(&|f| {
+                f.tag = replaced(
+                    &f.tag,
+                    "unit:ppu\t",
+                    "image:lv2_kernel\tThe kernel.\nunit:ppu\t",
+                );
+                f.fact_tag = replaced(
+                    &f.fact_tag,
+                    "a.current\timage:lv1",
+                    "a.current\timage:lv2_kernel",
+                );
+            }),
+            FactsError::ImageTagMismatch {
+                id: "a.current".to_string(),
+                tag: "image:lv2_kernel".to_string(),
+            },
+        ),
+        (
+            "an image tag with no image",
+            with(&|f| {
+                f.fact = replaced(&f.fact, "lv1\t0x3083a8", "none\tnone");
+            }),
+            FactsError::ImageTagMismatch {
+                id: "a.current".to_string(),
+                tag: "image:lv1".to_string(),
+            },
+        ),
+        (
+            "an unknown tag in a fact",
+            with(&|f| f.fact = replaced(&f.fact, "`unit:ppu`", "`unit:spu`")),
+            FactsError::UnknownTagMention {
+                table: "fact",
+                line: 5,
+                tag: "unit:spu".to_string(),
+            },
+        ),
+        (
+            "an unknown tag after a known one",
+            with(&|f| f.fact = replaced(&f.fact, "`unit:ppu`", "`unit:ppu` and `unit:spu`")),
+            FactsError::UnknownTagMention {
+                table: "fact",
+                line: 5,
+                tag: "unit:spu".to_string(),
+            },
+        ),
+        (
+            "an unknown tag in a tag description",
+            with(&|f| f.tag = replaced(&f.tag, "`image:lv1`", "`image:missing`")),
+            FactsError::UnknownTagMention {
+                table: "tag",
+                line: 4,
+                tag: "image:missing".to_string(),
             },
         ),
         (
@@ -296,6 +413,34 @@ fn each_rule_is_refused_by_name() {
             },
         ),
         (
+            "a replacement chain",
+            with(&|f| {
+                f.fact = replaced(
+                    &f.fact,
+                    "current\tnone\tThe check",
+                    "withdrawn\ta.stated\tThe check",
+                );
+            }),
+            FactsError::ReplacementWithdrawn {
+                id: "a.old".to_string(),
+                replacement: "a.new".to_string(),
+            },
+        ),
+        (
+            "a replacement cycle",
+            with(&|f| {
+                f.fact = replaced(
+                    &f.fact,
+                    "current\tnone\tThe check",
+                    "withdrawn\ta.old\tThe check",
+                );
+            }),
+            FactsError::ReplacementWithdrawn {
+                id: "a.new".to_string(),
+                replacement: "a.old".to_string(),
+            },
+        ),
+        (
             "a current row with a replaced_by",
             with(&|f| {
                 f.fact = replaced(
@@ -326,7 +471,7 @@ fn each_rule_is_refused_by_name() {
             },
         ),
     ];
-    assert_eq!(cases.len(), 20);
+    assert_eq!(cases.len(), 29);
     for (name, fixture, expected) in cases {
         assert_eq!(fixture.read(), Err(expected), "{name}");
     }

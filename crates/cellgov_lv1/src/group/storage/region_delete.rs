@@ -1,10 +1,4 @@
-//! Hypercall 251, `storage_delete_region`: lv1 checks a deletion of a
-//! region of a storage device, unlinks the region, and writes the
-//! device's region table.
-//!
-//! The model answers each check that comes before the deletion. No read
-//! covers the write of the region table, so a call that passes each
-//! check is a refusal, and the model deletes no region.
+//! This module models the checks for `storage_delete_region`. No image read covers the region table write, so the model refuses requests that pass every check.
 //!
 //! Facts: `hcall:storage_delete_region`, `topic:lv1.storage.region_manager_s_delete_function`.
 

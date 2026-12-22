@@ -15,4 +15,14 @@ survive -- a new field is additive and leaves it alone.
 comparison records rather than a published API: they carry no
 `format_version` and are not reproduced here.
 
+`dev ref` writes a document with `format_version` 1. The `columns` array
+gives the names in result order, even when two columns share a name.
+Each array in `rows` has one value per column in that order. SQL NULL
+becomes JSON null. Blobs use `0x` and lowercase hex digits. Infinite
+numbers use the strings `inf` and `-inf`.
+
+```json
+{"format_version":1,"columns":["fw"],"rows":[["4.93"]]}
+```
+
 {{json_documents}}

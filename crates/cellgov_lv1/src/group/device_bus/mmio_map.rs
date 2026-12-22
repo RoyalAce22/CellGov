@@ -110,39 +110,13 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// Hypercall 172: maps the MMIO region at bus address r5 of device r4 of bus r3.
+/// Hypercall 172 maps the MMIO region at bus address r5 of device r4 of bus r3.
 ///
-/// r6 holds the size and r7 the page shift. A call that fails one of
-/// lv1's checks gets lv1's own r3 and r4 to r10 cleared. See
-/// [`cellgov_ps3_abi::lv1::device_bus`] for the checks and their order.
-/// A call that passes them gets 0 in r3, the logical partition address
-/// in r4 and r5 to r10 cleared. The answer carries the mapping and the
-/// counter value that it took.
+/// r6 holds the size and r7 the page shift. A successful answer returns the logical partition address in r4 and carries the mapping and its counter value.
 ///
-/// lv1 gives the address of the region of the call's size at the next
-/// value of the partition's region counter in `memory`. The address skips
-/// each address in `held`; see [`CounterDraw`].
+/// [`CounterDraw`] skips addresses in `held` and uses the next available value of the partition's region counter. Closing a device leaves that counter in place for the next open.
 ///
-/// A close of the device leaves the counter as it is. So a map after a
-/// close and a new open takes the next counter value.
-///
-/// The model makes these assumptions:
-/// - The address function's checks of the partition pass, as both
-///   captured mappings show.
-/// - lv1's allocations of its 176-byte region object and its 96-byte
-///   mapping object succeed.
-/// - The functions that the free and the find call directly leave the
-///   counter as it is.
-/// - The release of the region object after the free leaves the counter
-///   as it is.
-///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the handler for `firmware`;
-/// - r3 is bus 2, 3 or 4;
-/// - r4 names a device of bus 1 above device 2;
-/// - the device is open, and no capture reads its regions;
-/// - no source gives the region counter for `firmware`;
-/// - [`CounterDraw::place`] gives no address.
+/// The model refuses devices outside the supported set and firmware with no known handler. It also refuses a mapping if the device's regions or region counter are unknown, or if the counter cannot yield an address.
 ///
 /// Facts: `hcall:map_device_mmio_region`, `topic:lv1.device_bus.mmio_map_function`,
 /// `topic:lv1.device_bus.device_s_mmio_map_function`, `topic:lv1.device_bus.mmio_address_function`,

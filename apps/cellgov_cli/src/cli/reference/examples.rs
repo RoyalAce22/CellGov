@@ -253,6 +253,46 @@ pub(crate) const EXAMPLES: &[Examples] = &[
         ],
     },
     Examples {
+        path: "dev ref lv1 list",
+        lines: &["cellgov dev ref lv1 list --fw 4.93 --state answered", "cellgov dev ref lv1 list --repository"],
+    },
+    Examples {
+        path: "dev ref lv1 show",
+        lines: &["cellgov dev ref lv1 show allocate_memory", "cellgov dev ref lv1 show --repository be.0.clock"],
+    },
+    Examples {
+        path: "dev ref lv1 find",
+        lines: &["cellgov dev ref lv1 find 0x27fee4 --fw 3.21"],
+    },
+    Examples {
+        path: "dev ref lv2 list",
+        lines: &["cellgov dev ref lv2 list --fw 4.93 --fidelity modeled", "cellgov dev ref lv2 list --firmware", "cellgov dev ref lv2 list --pups"],
+    },
+    Examples {
+        path: "dev ref lv2 show",
+        lines: &["cellgov dev ref lv2 show sys_process_getpid", "cellgov dev ref lv2 show 1 --format json"],
+    },
+    Examples {
+        path: "dev ref lv2 find",
+        lines: &["cellgov dev ref lv2 find process --fw 4.93"],
+    },
+    Examples {
+        path: "dev ref facts list",
+        lines: &["cellgov dev ref facts list --tag unit:ppu --image lv1 --fw 4.93"],
+    },
+    Examples {
+        path: "dev ref facts show",
+        lines: &["cellgov dev ref facts show hw.ppu.kernel_partition.1 --all"],
+    },
+    Examples {
+        path: "dev ref facts find",
+        lines: &["cellgov dev ref facts find 0x2c47a4", "cellgov dev ref facts find 0x2c47ac-0x2c47bc"],
+    },
+    Examples {
+        path: "dev ref sql",
+        lines: &["cellgov dev ref sql SELECT fw FROM firmware ORDER BY fw"],
+    },
+    Examples {
         path: "dev disasm",
         lines: &[
             "cellgov dev disasm vfs/dev_hdd0/game/NPUA80001/USRDIR/EBOOT.BIN --vaddr 0x10381ce8",

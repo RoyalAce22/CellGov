@@ -11,6 +11,7 @@ use cellgov_compare::{
     summarize, BootOverrides, ByteParity, Convergence, CrossRunnerSummary, Observation,
     ObservationCompareResult, ObservedOutcome, RunIdentity, UnclassifiedRun,
 };
+use cellgov_fuzz::spu_reference::to_hex;
 
 use super::exit::{CommandError, CommandExitCode};
 use super::exit_codes;
@@ -489,17 +490,17 @@ fn render_unclassified_run(
                 run.region_name,
                 run.offset,
                 run.length,
-                hex_run(&a),
-                hex_run(&b),
+                to_hex(&a),
+                to_hex(&b),
             )
         }
         (Some(a), Some(b)) => {
             let head = 8.min(a.len());
             let tail_start = a.len().saturating_sub(8);
-            let a_head = hex_run(&a[..head]);
-            let a_tail = hex_run(&a[tail_start..]);
-            let b_head = hex_run(&b[..head]);
-            let b_tail = hex_run(&b[tail_start..]);
+            let a_head = to_hex(&a[..head]);
+            let a_tail = to_hex(&a[tail_start..]);
+            let b_head = to_hex(&b[..head]);
+            let b_tail = to_hex(&b[tail_start..]);
             format!(
                 "  {}@0x{:x}+{}: cellgov={}..{} rpcs3={}..{} ({} bytes)\n",
                 run.region_name, run.offset, run.length, a_head, a_tail, b_head, b_tail, run.length,
@@ -529,14 +530,6 @@ fn region_slice(obs: &Observation, region: &str, offset: u64, length: u64) -> Op
         return None;
     }
     Some(r.data[off..end].to_vec())
-}
-
-fn hex_run(bytes: &[u8]) -> String {
-    let mut s = String::with_capacity(bytes.len() * 2);
-    for b in bytes {
-        s.push_str(&format!("{b:02x}"));
-    }
-    s
 }
 
 /// Whether `fixtures` is the committed tree the reproduction's

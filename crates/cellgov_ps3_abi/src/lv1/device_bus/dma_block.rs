@@ -136,20 +136,13 @@ pub const fn dma_page_size(page_shift: u64) -> u64 {
     }
 }
 
-/// The size of the one-segment block that the search makes for a region
-/// of the rounded size `size` with pages of 2^`page_shift` bytes, in an
-/// allocator whose word at +48 is `scale`.
+/// Gives the DMA block size within one I/O segment for a request rounded to `size`.
 ///
-/// For an owner key other than 1 [OFW-4.93 lv1 a:0x22A424-0x22A428], the
-/// method at +16 takes the larger of the size and the page size. It
-/// multiplies that by a `scale` other than 0 and caps the product at
-/// [`DMA_BLOCK_SIZE_MAX`] [OFW-4.93 lv1 a:0x22A460-0x22A4C4]
-/// [OFW-4.93 lv1 a:0x22A4EC-0x22A4FC].
+/// For a request smaller than one segment, the block is at least one page.
+/// A nonzero `scale` multiplies its size up to [`DMA_BLOCK_SIZE_MAX`].
 ///
-/// `None` if the size is above [`DMA_BLOCK_SIZE_MAX`]: the block then
-/// takes more than one segment [OFW-4.93 lv1 a:0x22A42C-0x22A45C]. A size
-/// of exactly [`DMA_BLOCK_SIZE_MAX`] takes the same lv1 path. It gets one
-/// whole segment, and `scale` does not apply to it.
+/// If the request exceeds [`DMA_BLOCK_SIZE_MAX`], it needs multiple segments and returns `None`.
+/// If the request equals that limit, it gets one whole segment regardless of `scale`.
 ///
 /// Facts: `topic:lv1.device_bus.a_new_dma_block`.
 pub const fn dma_block_size(size: u64, page_shift: u64, scale: u64) -> Option<u64> {

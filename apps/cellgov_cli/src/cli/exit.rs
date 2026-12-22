@@ -39,6 +39,12 @@ impl Diagnostic {
 /// A command failure for the single process boundary in `main`.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum CommandError {
+    #[error("dev ref: {0}")]
+    Reference(#[from] cellgov_ref_db::RefDbError),
+
+    #[error("dev ref: stdout: {0}")]
+    ReferenceStdout(#[source] std::io::Error),
+
     /// Uses the shared failed-operation status.
     #[error("{0}")]
     Failed(#[source] Diagnostic),
@@ -73,7 +79,9 @@ impl CommandError {
     /// Returns no status for Ctrl-C.
     pub(crate) fn code(&self) -> Option<CommandExitCode> {
         match self {
-            Self::Failed(_) => Some(CommandExitCode::new(super::exit_codes::FAILED)),
+            Self::Failed(_) | Self::Reference(_) | Self::ReferenceStdout(_) => {
+                Some(CommandExitCode::new(super::exit_codes::FAILED))
+            }
             Self::Fuzz(error) => Some(CommandExitCode::new(error.exit_code())),
             Self::Status { code, .. } => Some(*code),
             Self::Interrupted => None,

@@ -18,6 +18,18 @@ rendered files with:
 CELLGOV_REGENERATE=1 cargo test -p cellgov_facts_archive --test facts_archive committed_archive_matches_generator
 ```
 
+## Query the facts
+
+Run `cellgov dev ref facts` from the workspace root. The first query
+builds the shared database. Later queries rebuild it when a source changes.
+Add `--all` to include withdrawn facts.
+
+```text
+cellgov dev ref facts list --tag unit:ppu --image lv1 --fw 4.93
+cellgov dev ref facts show hw.ppu.kernel_partition.1
+cellgov dev ref facts find 0x2c47ac-0x2c47bc
+```
+
 ## The tables
 
 | Table | Key | Holds |
@@ -36,12 +48,14 @@ The columns of `fact.tsv`:
 
 - `id`: the fact's id.
 - `fw`: the firmware version that the fact was read on, a row of
-  `../lv2/tables/firmware.tsv`, or `none` for a fact of the hardware.
+  `../lv2/tables/firmware.tsv`, or `none` when no single version applies.
 - `image`: the image that the fact was read from, as a firmware tag
   names it, such as `lv1` or `sys/external/liblv2.sprx`, or `none`.
 - `address`: where in the image the fact lies: `0x` and lowercase hex
   digits with no leading zero, a range `<lo>-<hi>` of two of them, or
-  `none`.
+  `none`. An address requires both an image and a firmware version.
+  A fact can name an image without a version when it describes that
+  image across versions and leaves the address unset.
 - `evidence`: the kind of source that the fact rests on, one of
   `disasm`, `capture`, `census`, `outside`, `image_search` and `document`:
   - `disasm`: a read of a firmware image with `cellgov dev disasm`;
@@ -57,8 +71,10 @@ The columns of `fact.tsv`:
     source;
   - `stated`: the fact has no source yet, and has no citation row;
   - `withdrawn`: a read showed the fact wrong.
-- `replaced_by`: for a `withdrawn` fact, the id of the fact that holds
-  instead; `none` for every other fact.
+- `replaced_by`: for a `withdrawn` fact, the id of its live replacement.
+  If that replacement is withdrawn later, update the earlier rows to
+  point directly to the live fact. The value is `none` for every
+  non-withdrawn fact.
 - `text`: the fact, one sentence in the present tense.
 
 ## The rules for a row
@@ -112,7 +128,10 @@ A tag is `<kind>:<name>`. The name is lowercase letters, digits and
 
 `tag.tsv` lists each tag once, and `fact_tag.tsv` gives a fact its
 tags. A test fails on an `hcall:` or `syscall:` tag that names no row of
-its archive.
+its archive. An `image` tag in `fact_tag.tsv` must match the fact's
+`image` column. Write tag references in fact text and tag descriptions
+in single-backtick code spans. The loader checks those references
+against `tag.tsv`.
 
 ## The `Facts:` line
 
@@ -123,10 +142,21 @@ one line that names their tags or fact ids, each in a code span:
 //! Facts: `hcall:net_control`.
 ```
 
-The form is `Facts: <tag or fact id>[, <tag or fact id>...].`. A test
-reads each `Facts:` line in shipped Rust, under `docs/` and in the
-microtest READMEs, and fails on a name that is neither a tag of
-`tag.tsv` nor an id of `fact.tsv`.
+The form is `Facts: <tag or fact id>[, <tag or fact id>...].`.
+For a long list, wrap after a comma and end the list with one period.
+The guard checks the full list, including a continuation that begins
+with a code span after an early period, and rejects the early period.
+The guard scans Rust files under `apps/`, `bridges/` and `crates/`, except
+the `*_guard.rs` files, which hold examples of the text that they reject.
+It also scans the workspace README, public Markdown under `docs/`,
+and READMEs under `apps/`, `bridges/`, `crates/` and `tests/micro/`.
+It checks tag references in single-backtick code spans in Rust comments
+and Markdown prose. It checks explicit lists in plain-text fences and
+in unlabelled fences in Markdown files that begin with a list.
+It checks lists in Rust comments, including those in fenced Rust
+examples that tokenize. This includes Rust examples in Rustdoc.
+Use a `Facts:` line to refer to a fact by id. A withdrawn id fails the
+guard, which reports its replacement.
 
 ## What goes in a row and what goes in an archive table
 

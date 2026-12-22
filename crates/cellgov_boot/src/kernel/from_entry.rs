@@ -56,12 +56,9 @@ const HYPERVISOR_STORAGE_FLOOR: u64 = {
 /// How many step-end pcs of each hardware thread a run keeps.
 pub const RECENT_PCS: usize = 8;
 
-/// The CTRL TE bits of the PPE hardware threads that CellGov enables at
-/// the boot: both of them.
+/// The CTRL enable bits that CellGov sets at boot.
 ///
-/// The kernel cannot start or stop a hardware thread, so CellGov, as the
-/// hypervisor, decides. Thread 1 waits in the kernel's claim-word spin
-/// until thread 0 releases it.
+/// Thread 1 waits until thread 0 releases the kernel's claim word.
 ///
 /// Facts: `topic:hw.ppu.enabled_threads`.
 const ENABLED_THREADS: u32 = CTRL_TE_THREAD0 | CTRL_TE_THREAD1;

@@ -84,41 +84,17 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// Hypercall 171: closes device r4 of bus r3 for the calling partition.
+/// Hypercall 171 closes device r4 of bus r3 for the calling partition.
 ///
-/// The answer clears r4 to r10. Its r3 is one of these values:
-/// - the r3 of a failed check that reads no state, from
-///   [`close_device_check_r3`];
-/// - for a device that the partition does not hold open,
-///   [`CLOSE_DEVICE_NOT_OPEN_R3`], and the answer changes no state;
-/// - for device 0, 1 or 2 of bus 1 that is open, 0, and the answer
-///   closes the device.
+/// The close removes the device's DMA and MMIO mappings and frees its DMA regions. It also removes the corresponding DMA windows. Closing the network device carries [`NetworkChange::TornDown`].
+/// The model assumes that the hardware waits in the network teardown finish.
+/// It uses the absence of MMIO page table mappings as the condition for the MMIO waits to finish.
 ///
-/// The close of a device removes the device's DMA mappings, frees its
-/// DMA regions and removes its MMIO mappings. When the device has a DMA
-/// mapping, the answer also removes the device's DMA windows. The close
-/// of device 0 also carries the teardown of the network device, which
-/// [`NetworkChange::TornDown`] describes.
-///
-/// The model makes these assumptions about device 0:
-/// - The open hook gave the global object its object at +16, as the
-///   capture of the open device shows.
-/// - That object's flag byte at +0 is set, as the capture of the open
-///   network device reads, so the teardown disconnects the port.
-/// - The teardown's poll of a hardware register completes.
-/// - The teardown's wait on the indicator's memory region ends.
-///
-/// For each MMIO mapping that the close removes, lv1 calls the free of
-/// `unmap_device_mmio_region`. The model assumes that this free finds the
-/// mapping's address and that its wait for the region's users ends when
-/// no page table entry maps the mapping's MMIO.
-///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the handler for `firmware`;
+/// The call is a refusal if:
+/// - no image read shows the handler for `firmware`;
 /// - the partition holds the storage bus open;
 /// - the call names another device of a bus that passes the checks;
-/// - a valid entry of a page table in `storage` maps a page of the MMIO
-///   of a mapping of the open device; see [`maps_mmio`].
+/// - a valid page table entry in `storage` maps the device's MMIO (see [`maps_mmio`]).
 ///
 /// Facts: `hcall:close_device`, `topic:lv1.device_bus.close_function`,
 /// `topic:lv1.device_bus.close_of_bus_1_device_0`,

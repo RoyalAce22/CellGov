@@ -1,16 +1,13 @@
 use super::*;
 use cellgov_lv2_archive::TableSpec;
 
-/// The shared tables, then this archive's tables, in reference order.
 fn all_specs() -> Vec<&'static TableSpec> {
     SHARED_TABLES.iter().chain(TABLES).collect()
 }
 
-/// fact.fw, fact.replaced_by, fact_citation.fact_id, fact_tag.fact_id and
-/// fact_tag.tag.
+/// The expected number of references confirms that the reference checks cover the full schema.
 const REFERENCE_COUNT: usize = 5;
 
-/// The number of columns of `tables` that reference a table.
 fn reference_count(tables: &[&TableSpec]) -> usize {
     tables
         .iter()

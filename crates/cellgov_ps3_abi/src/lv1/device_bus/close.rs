@@ -1,17 +1,14 @@
 //! The facts of `close_device`.
 //!
-//! The close function runs the access check that the facts of
-//! `topic:lv1.network.access_check` describe. The check runs before each
-//! step that changes state. A close of a device that the caller does not
-//! hold open changes nothing.
+//! Before each change to device state, lv1 runs the access check.
+//! A device stays unchanged when the caller does not hold it open.
 //!
 //! For devices 0, 1 and 2 of bus 1, the close entry of device 0 does the
 //! close. It removes the caller's DMA mappings, frees the caller's DMA
 //! regions and removes the caller's MMIO mappings. After the close, the
 //! device's DMA pool is in its state before the partition's first
 //! allocate, and the next allocates give the same addresses again. The
-//! close of device 0 also tears down the network device, as the facts of
-//! `topic:lv1.network.teardown_and_the_reopen` describe.
+//! close of device 0 also runs the network device's close hook.
 //!
 //! The close of the storage bus reads the state of the storage devices.
 //!
@@ -26,7 +23,8 @@
 //! `topic:lv1.device_bus.segment_give_back_of_the_close_entry`,
 //! `topic:lv1.device_bus.segment_owner`, `topic:lv1.device_bus.owner_s_event_3`,
 //! `topic:lv1.device_bus.close_of_bus_1_devices_1_and_2`,
-//! `topic:lv1.device_bus.close_of_the_storage_bus`.
+//! `topic:lv1.device_bus.close_of_the_storage_bus`,
+//! `topic:lv1.network.access_check`, `topic:lv1.network.teardown_and_the_reopen`.
 
 use super::open::OPEN_DEVICE_BUS_MAX;
 use super::storage_bus::storage_bus_device_absent;

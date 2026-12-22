@@ -19,6 +19,17 @@ SQLite is the query engine, built from them on demand by
 Nothing reads these tables at dispatch. They describe the code; the
 code does not consult them.
 
+## Query the LV1 archive
+
+Run `cellgov dev ref lv1` from the workspace root. The first query
+builds the shared database. Later queries rebuild it when a source changes.
+
+```text
+cellgov dev ref lv1 list --fw 4.93 --state answered
+cellgov dev ref lv1 show --repository be.0.clock
+cellgov dev ref lv1 find 0x27fee4 --fw 3.21
+```
+
 ## Directory layout
 
 - `tables/` holds the archive's TSV tables.

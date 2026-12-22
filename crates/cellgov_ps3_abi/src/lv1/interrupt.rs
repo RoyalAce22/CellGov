@@ -3,10 +3,6 @@
 //! - its argument checks and the r3 of each;
 //! - what lv1 does with a bitmap it registers.
 //!
-//! The facts come from the 4.93 `lv1.self`, decrypted offline and read
-//! with `cellgov dev disasm`. The repository holds no byte of lv1, only
-//! these facts.
-//!
 //! The handler reads three inputs:
 //! - r3 is a logical PPE id.
 //! - r4 is a hardware thread of that PPE. The handler does not compare

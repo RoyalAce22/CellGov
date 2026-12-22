@@ -6,10 +6,10 @@
 //! thread's r1 lands at least [`ENTRY_FRAME_RESERVE`] below the block,
 //! and the entry receives r3=argc, r4=argv, r5=envp.
 
-// The layout follows the PPE 64-bit initial stack frame. The padding
-// between the tables and the strings is free, so this port picks the
-// even-slot table padding and the 0x10 string granule. It builds no
-// auxiliary vector, so R6 stays null at entry.
+// The PPE initial stack frame leaves the padding between the tables
+// and strings unspecified. CellGov pads the tables to an even slot count
+// and aligns string storage to 0x10 bytes. It leaves R6 null because
+// it supplies no auxiliary vector.
 // Facts: `topic:hw.ppu.initial_stack_frame`.
 
 /// The only argument the reference console passes to a launched title.

@@ -50,40 +50,22 @@ impl RunningThreads {
     }
 }
 
-/// The external interrupt that lv1's handler raises for the running
-/// thread `key`, or `None` when the handler raises none.
+/// Resolves the external interrupt that lv1 raises for the running thread `key`.
 ///
-/// The handler reads the interrupt state `after`, the masks in `storage`
-/// and the thread's registers `running`. It does these steps:
-/// 1. It drains the thread's interrupt pending port, and tests the
-///    decrementer.
-/// 2. It tests the status shadow against the mask. With no shared bit,
-///    it raises nothing.
-/// 3. With `MSR[EE]` = 0, it sets LPCR\[MER\]. That is
-///    [`ExternalRaise::Mediated`].
-/// 4. Otherwise, it enters the vector with SRR0 = `running.pc` and
-///    SRR1 = `running.msr`. That is [`ExternalRaise::Deliver`].
-///
-/// A returning thread takes the interrupt at its return. The handler's
-/// answer for it does not depend on what that return raised in these
-/// cases:
-/// - `MSR[EE]` = 0: the return raised at most LPCR\[MER\], which the
-///   handler's LPCR reload clears;
-/// - the shadow test finds no bit: the handler raises nothing.
+/// Pass the interrupt state `after` with the plug raise already included.
+/// If the status shadow and mask share no bit, returns `None`.
+/// See [`external_raise`] for the result when they share a bit.
 ///
 /// # Errors
 ///
-/// Returns the refusal text for these inputs:
-/// - `running` is `None`;
-/// - the thread is in hypervisor state, where the handler makes no
-///   shadow test;
-/// - the decrementer is negative, which the handler resets;
-/// - the shadow test refuses; see [`unmasked`];
-/// - the shadow test finds a bit for a returning thread with `MSR[EE]`
-///   set. Its own return entered its external vector when it found a
-///   bit too, and CellGov does not record what that return raised;
-/// - a set `MSR[EE]` and a pc of [`MEDIATED_UNDELIVERED_PC`], for which
-///   the handler enters no vector;
+/// Returns the refusal text in these cases:
+/// - `running` is `None`.
+/// - The thread is in hypervisor state.
+/// - The decrementer is negative.
+/// - The shadow test refuses. See [`unmasked`].
+/// - The shadow test finds a bit for a returning thread with `MSR[EE]` set.
+///   CellGov does not record whether its own return already entered the vector.
+/// - `MSR[EE]` is set and the PC is [`MEDIATED_UNDELIVERED_PC`].
 /// - [`external_raise`] refuses the MSR.
 ///
 /// Facts: `topic:lv1.dispatch.external_interrupt_raise`,

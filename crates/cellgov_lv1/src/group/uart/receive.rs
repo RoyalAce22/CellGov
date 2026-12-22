@@ -1,9 +1,5 @@
-//! The bytes in the receive buffer of a service port that the partition
-//! did not read yet.
-//!
-//! The dispatcher manager writes a service's reply to its port.
-//! `read_virtual_uart` reads the bytes in the order that they came, and
-//! lv1's status function counts them.
+//! Keeps unread reply bytes in arrival order for `read_virtual_uart`.
+//! The status function counts these bytes.
 //!
 //! Facts: `topic:lv1.uart.dispatcher_manager`.
 

@@ -1,12 +1,6 @@
-//! The bytes that the partition sent of a request on a service port,
-//! while they do not hold the whole request.
-//!
-//! The service reads a header and the bytes that the header counts, and
-//! only then replies. The hypervisor keeps the bytes of the request that
-//! is not complete, so that it knows which write completes it. The methods
-//! that decode the header read the dispatcher manager's header. The system
-//! manager's header has the same size and different fields; see
-//! `super::system_manager`.
+//! Keeps the prefix and byte count of a partial request on a virtual UART service port.
+//! These methods decode dispatcher manager headers.
+//! See [`super::system_manager`] for the system manager's header, which has the same size.
 //!
 //! Facts: `topic:lv1.uart.dispatcher_manager_s_requests`,
 //! `topic:lv1.uart.system_manager_s_requests`.

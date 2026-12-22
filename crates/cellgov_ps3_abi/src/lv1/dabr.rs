@@ -4,10 +4,6 @@
 //! - what lv1 does with the two values;
 //! - the kernel's calls.
 //!
-//! The facts come from the 4.93 `lv1.self`, decrypted offline and read
-//! with `cellgov dev disasm`. The repository holds no byte of lv1, only
-//! these facts.
-//!
 //! The handler reads r3, the DABR value, and r4, the DABRX value. It
 //! checks only r4, in this order:
 //! 1. r4 holds no bit outside [`SET_DABR_DABRX_ALLOWED`], so r4 never

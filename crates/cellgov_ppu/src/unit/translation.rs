@@ -584,31 +584,17 @@ impl PpuExecutionUnit {
             && mem.register_store_accepted(view.real, store.value as u32, pc)
     }
 
-    /// The stop of the interrupt that `insn` takes before it performs its
-    /// access at `ea`, or `None` when the PPE performs the access.
+    /// Finds a storage or alignment interrupt that precedes the access at `ea`.
     ///
-    /// `t` is the access's translation. It reaches no storage, or it is
-    /// a page with no access ([`Self::refused_access`]). The
-    /// instruction runs on a copy of the thread, against `views` and zero
-    /// bytes in place of the page's missing storage. Each instruction thus
-    /// applies its own caching-inhibited rule and its own order of the two
-    /// refusals. An operand that runs out of `t` into the next page meets
-    /// that page's translation. When `t` or that page is caching-inhibited,
-    /// the instruction runs again against that page's storage too. The
-    /// unit keeps nothing of either run of the instruction.
+    /// The probe runs the instruction on a copy of the thread. It uses
+    /// zero bytes for the missing storage and discards the instruction's
+    /// effects. [`Self::probe_next`] supplies the next page's attributes
+    /// for a cross-page operand.
     ///
-    /// When a page with [`store_alignment_first`] refuses a store,
-    /// [`Self::unheld_past_refusal`] tells whether the operand runs into the
-    /// next page. A next page that refuses the store too gives its I bit
-    /// through the page that a load meets ([`Self::probe_next`]). The next
-    /// page's protection does not change the interrupt: the first page has
-    /// C = 1 and holds the first refused byte.
-    ///
-    /// The cache keeps no translation of the next page. The unit keeps the
-    /// R write of that page's search and the groups the search read, as
-    /// [`Self::refill_for`] keeps them, unless the refusal of `t`'s page
-    /// stands. The batch ends ahead of the access when a buffered store
-    /// reaches a byte that the search writes.
+    /// The unit keeps the next page's reference-bit write and table reads
+    /// as [`Self::refill_for`] does, unless the first page's refusal stands.
+    /// If a buffered store overlaps a table write, the batch ends before
+    /// the access.
     ///
     /// Facts: `topic:hw.ppu_translation.storage_interrupt_order`,
     /// `topic:hw.ppu_translation.storage_protection`,

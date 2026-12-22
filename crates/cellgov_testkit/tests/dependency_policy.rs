@@ -1,10 +1,5 @@
-//! The workspace excludes error frameworks and confines SQLite to the reference database.
-//!
-//! Every error type in the workspace is a local `thiserror` type. A
-//! crate that offers an opaque error, a report type, or a context
-//! macro pulls the workspace toward one universal error, which the
-//! per-crate contract rules out. The lock file is the whole graph, so
-//! a transitive pull-in fails here the same as a direct one.
+//! Checks direct and transitive dependencies for error frameworks and confines
+//! SQLite dependencies to the reference database.
 
 mod common;
 
@@ -30,7 +25,7 @@ const EXPECTED: &str = "thiserror";
 /// collapse below it means the parser stopped recognising entries.
 const MIN_PACKAGES: usize = 50;
 
-/// Package names and direct dependencies in the workspace lock file.
+/// Omits versions from dependency names so the policy applies to every version.
 fn packages(lock: &str) -> impl Iterator<Item = (&str, Vec<&str>)> {
     lock.split("[[package]]").skip(1).map(|entry| {
         let mut lines = entry.lines().map(str::trim);
@@ -54,10 +49,22 @@ fn packages(lock: &str) -> impl Iterator<Item = (&str, Vec<&str>)> {
 
 #[test]
 fn the_lock_parser_distinguishes_package_names_and_dependencies() {
-    let lock = "version = 4\n\n[[package]]\nname = \"a\"\nversion = \"1.0.0\"\n\n[[package]]\nname = \"b\"\nversion = \"2.0.0\"\ndependencies = [\n \"a\",\n]\n\n[metadata]\nname = \"not-a-package\"\n";
+    let lock = concat!(
+        "version = 4\n\n",
+        "[[package]]\nname = \"a\"\nversion = \"1.0.0\"\n\n",
+        "[[package]]\nname = \"a\"\nversion = \"2.0.0\"\n\n",
+        "[[package]]\nname = \"b\"\nversion = \"1.0.0\"\n\n",
+        "[[package]]\nname = \"c\"\nversion = \"1.0.0\"\ndependencies = [\n \"a 2.0.0\",\n \"b\",\n]\n\n",
+        "[metadata]\nname = \"not-a-package\"\n",
+    );
     assert_eq!(
         packages(lock).collect::<Vec<_>>(),
-        [("a", vec![]), ("b", vec!["a"])]
+        [
+            ("a", vec![]),
+            ("a", vec![]),
+            ("b", vec![]),
+            ("c", vec!["a", "b"]),
+        ]
     );
 }
 
@@ -79,9 +86,7 @@ fn the_dependency_graph_excludes_error_frameworks_and_isolates_sqlite() {
             .iter()
             .filter_map(|(name, deps)| deps.contains(&dependency).then_some(*name))
             .collect();
-        if dependency != "cellgov_ref_db" || !consumers.is_empty() {
-            assert_eq!(consumers, [owner], "consumers of {dependency}");
-        }
+        assert_eq!(consumers, [owner], "consumers of {dependency}");
     }
     assert!(
         names.len() >= MIN_PACKAGES,

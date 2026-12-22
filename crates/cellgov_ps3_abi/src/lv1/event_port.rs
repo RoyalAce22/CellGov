@@ -4,10 +4,6 @@
 //! - the port fields that later interrupt calls read;
 //! - the port id of each call of the GameOS kernel's boot.
 //!
-//! The facts come from the 4.93 `lv1.self`, decrypted offline and read
-//! with `cellgov dev disasm`. The repository holds no byte of lv1, only
-//! these facts.
-//!
 //! `construct_event_receive_port` reads no input register. It returns
 //! the port id in r4, and 0 in r5 to r10. It returns
 //! `LV1_RESOURCE_SHORTAGE` (-2), zero-extended, when lv1 cannot allocate

@@ -51,59 +51,21 @@ impl PpeTiming {
         wait
     }
 
-    /// Sets the ready cycles of a load's targets from:
-    /// - the level where the load found its line;
-    /// - the cycle the last touch took its request
-    ///   ([`k::PPU_TOUCH_ISSUE_INTERVAL_CYCLES`]), and the wait a run of
-    ///   touches past a full touch queue leaves the first load after it
-    ///   ([`Caches::touch_wait`]);
-    /// - a touch of the line still on its way;
-    /// - the reloads that the L1 set of a missed line holds;
-    /// - the read-and-claim machine of the L2 that a miss to memory takes;
-    /// - a flush or store-back still busy with the line;
-    /// - a store to the same bytes still in the store queue.
+    /// Sets the ready cycles of a load's targets.
     ///
-    /// A load that waits for such a store also holds the issue of the
-    /// instructions after it. The store queue and the sector check use
-    /// the real address.
+    /// The load reads the cache at issue cycle `t`. Its targets cannot be
+    /// ready earlier than the cache latency measured from VSU release
+    /// cycle `exec`. A load that waits for a pending store also holds issue.
     ///
-    /// A miss to memory keeps a read-and-claim machine for
-    /// [`k::PPU_LOAD_MISS_RC_CYCLES`] from its start ([`load_lines`]).
+    /// A caching-inhibited load bypasses the cache, waits for outstanding
+    /// touches, and issues through [`Ncu::issue`]. A cacheable L2 miss
+    /// includes the data ERAT cost in its memory latency.
     ///
-    /// When `inhibited` is true, the load reads no cache and changes no
-    /// tag. The documents do not give the trip of a caching-inhibited
-    /// load. CellGov charges it the trip the console captures show,
-    /// [`k::PPU_INHIBITED_LOAD_USE_CYCLES`].
-    ///
-    /// A caching-inhibited load also waits for the last line that a touch
-    /// brings. A cacheable load of a line in another set waits for none of
-    /// the touches' lines, only for the last touch to take its request.
+    /// [`Ncu::issue`]: crate::timing::ncu::Ncu::issue
     ///
     /// [CBE-Handbook p:134 s:6.1.2.2] The CIU sends an access to the NCU or to the L2 by the page's I bit.
     /// [CBE-Handbook p:208 s:8.4.1.1] A caching-inhibited load is an EIB operation of the instruction's own length.
-    ///
-    /// The load reads the caches at its issue cycle `t`. Its targets are
-    /// ready no earlier than the latency of the level it found its line
-    /// in after `exec`, the cycle the VSU issue queue lets the op go.
-    ///
     /// [CBE-Handbook p:757 s:A.6.2] A VXU or FPU load goes to the LSU for the L1 at issue, and its data waits in a load target buffer until the VSU issue queue issues the load.
-    ///
-    /// A miss does not hide the queue's wait.
-    ///
-    /// A cacheable load that misses the data ERAT ([`Self::translate`])
-    /// starts that many cycles later when the L1 or the L2 holds its line.
-    /// A cacheable load that misses the L2 starts on time, and its trip
-    /// holds the ERAT miss:
-    /// - [`k::PPU_MEMORY_LOAD_ERAT_MISS_CYCLES`] when the ERAT misses;
-    /// - [`k::PPU_MEMORY_LOAD_ERAT_HIT_CYCLES`] when the ERAT holds the
-    ///   load's block.
-    ///
-    /// [`k::PPU_DERAT_MISS_CYCLES`] gives the evidence.
-    ///
-    /// A caching-inhibited load issues when the NCU lets it go
-    /// ([`Ncu::issue`]).
-    ///
-    /// [`Ncu::issue`]: crate::timing::ncu::Ncu::issue
     ///
     /// Facts: `topic:hw.ppu_storage.caching_inhibited_accesses`,
     /// `topic:hw.ppu_timing.vsu_issue_queue`.

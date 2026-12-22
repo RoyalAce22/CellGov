@@ -8,10 +8,6 @@
 //! - the SDR1 and HID6\[LB\] values that a selection of a virtual
 //!   address space loads.
 //!
-//! The facts come from the 4.93 `lv1.self`, decrypted offline and read
-//! with `cellgov dev disasm`. The repository holds no byte of lv1, only
-//! these facts.
-//!
 //! The handlers find the address space from r3 in the same way:
 //! - A vas id of 0 names the calling thread's address space. A thread on
 //!   the partition's default address space gets [`HTAB_NO_ENTRY_R3`].

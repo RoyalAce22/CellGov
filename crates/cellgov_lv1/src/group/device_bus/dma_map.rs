@@ -219,36 +219,18 @@ fn real_of(firmware: &str, memory: &MemoryState, lpar_address: u64, length: u64)
         .map(|real| real + (lpar_address - region.lpar_address))
 }
 
-/// Hypercall 176: maps r7 bytes at logical partition address r5 to bus address r6.
+/// Hypercall 176 maps r7 bytes at logical partition address r5 to bus address r6.
 ///
-/// The call names device r4 of bus r3, and r8 holds the IOPTE flags.
-/// A call that fails one of lv1's checks gets lv1's own r3 and r4 to r10
-/// cleared. See [`cellgov_ps3_abi::lv1::device_bus`] for the checks and
-/// their order. A call that passes them gets 0 in r3 and r4 to r10
-/// cleared. The answer carries the mapping, and the device's DMA window
-/// with the real address of the memory ([`real_of`]).
+/// r4 names the device, r3 names its bus, and r8 holds the IOPTE flags. Each device has its own DMA mappings. A successful answer carries the mapping and a DMA window at the memory's real address (see [`real_of`]).
 ///
-/// lv1 runs the same checks for devices 0, 1 and 2 with each device's
-/// own regions and mappings. So two devices can map the same bus address.
-///
-/// The model makes these assumptions:
-/// - The device's region list holds lv1's own captured regions of the
-///   device and the regions that the partition allocated, and no other
-///   region.
-/// - The device's entry at +120 gives each region an I/O address, as the
-///   captures of the word at +160 and the regions' bus addresses show.
-/// - lv1's IOPTE writes succeed for a call that [`is_game_os_dma_mapping`]
-///   holds. The console's record of the kernel's calls shows each of them.
-/// - lv1's allocation of its 96-byte mapping object succeeds.
-///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the handler for `firmware`;
-/// - r3 is bus 2, 3 or 4;
+/// The call is a refusal if:
+/// - no image read shows the handler for `firmware`;
+/// - r3 names bus 2, 3 or 4;
 /// - r4 names a device of bus 1 other than devices 0, 1 and 2;
-/// - r6 is in lv1's own region, and the call passes the length check;
-/// - the partition memory that CellGov holds does not hold the range;
-/// - [`is_game_os_dma_mapping`] does not hold the call;
-/// - CellGov holds no storage for the memory.
+/// - r6 names lv1's own region and the length passes its check;
+/// - the logical partition range is outside known memory;
+/// - [`is_game_os_dma_mapping`] does not recognize the call;
+/// - CellGov has no storage for the range.
 ///
 /// Facts: `hcall:map_device_dma_region`, `topic:lv1.device_bus.dma_map_function`,
 /// `topic:lv1.device_bus.device_s_dma_map_function`,

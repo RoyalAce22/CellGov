@@ -88,9 +88,7 @@ impl LaneValue for IoIrqBinding {
     }
 }
 
-/// The irq outlet that hypercall 120 bound to each device interrupt id.
-///
-/// One interrupt id holds one outlet.
+/// Stores at most one irq outlet per device interrupt id.
 ///
 /// Facts: `hcall:construct_io_irq_outlet`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

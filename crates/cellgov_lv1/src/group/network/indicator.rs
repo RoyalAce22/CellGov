@@ -68,25 +68,16 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// Hypercall 191: sets r5 as the interrupt status indicator of device r4
-/// of bus r3.
+/// Hypercall 191 registers r5 as the interrupt status indicator for device r4 on bus r3.
 ///
-/// The answer clears r4 to r10. A call that fails one of lv1's checks
-/// gets lv1's own r3. A call that passes them gets 0, and the answer
-/// carries the indicator's address.
+/// The real mode region passes lv1's class and page object checks.
+/// If r5 lies outside the real mode lookup, the model refuses the call.
+/// If the lookup matches but r5 exceeds the known size, lv1 returns
+/// [`STATUS_INDICATOR_ADDRESS_R3`].
 ///
-/// After a close of the network device, the state word is 3. The call
-/// then gets [`STATUS_INDICATOR_WRONG_STATE_R3`] and changes no state.
+/// A torn-down network device gets [`STATUS_INDICATOR_WRONG_STATE_R3`].
 ///
-/// The model treats the real mode region as a region that passes lv1's
-/// class check and its page object check. The reference console's call
-/// passes both checks: its network device works after the call.
-///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the handler for `firmware`;
-/// - the partition never opened the network device;
-/// - no source gives the real mode size for `firmware`;
-/// - r5 is outside the real mode region.
+/// The model also refuses unknown firmware or a device that the partition has never opened.
 ///
 /// Facts: `hcall:net_set_interrupt_status_indicator`, `topic:lv1.network.state_word`,
 /// `topic:lv1.network.teardown_and_the_reopen`, `topic:lv1.network.indicator_address`,

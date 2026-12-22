@@ -443,18 +443,16 @@ struct ControllerMemory<'a> {
 }
 
 impl ControllerMemory<'_> {
-    /// The big-endian word at `bus_address`. The real address of a word
-    /// that the call reads goes into `read`.
+    /// Reads a big-endian descriptor word and records its real address.
     ///
-    /// The call returns `None` when one of these holds:
-    /// - no DMA window of the controller holds the word;
-    /// - a device owns a byte of the word.
+    /// Returns `None` in these cases:
     ///
-    /// A device writes its owned bytes with no write that the memory
-    /// sees, so no write would expire a record of such a word.
+    /// - No DMA window of the controller holds the word.
+    /// - A device owns a byte of the word.
     ///
-    /// The rule assumes that the controller reads its descriptors
-    /// big-endian, because the kernel writes them big-endian.
+    /// The memory cannot expire the record when a device writes its own bytes.
+    ///
+    /// The model uses big-endian descriptor reads to match the kernel's writes.
     ///
     /// Facts: `topic:hw.ehci.schedule_that_the_kernel_builds`.
     fn word(&self, bus_address: u64) -> Option<u32> {
@@ -1233,8 +1231,7 @@ fn async_schedule_idle(list: RegisterWord, memory: ControllerMemory<'_>) -> bool
     true
 }
 
-/// The most distinct elements that the walk of the periodic schedule
-/// reads: two for each entry of the largest frame list.
+/// The maximum number of distinct elements in a periodic schedule walk.
 ///
 /// Facts: `topic:hw.ehci.schedule_that_the_kernel_builds`.
 const PERIODIC_WALK_LIMIT: usize = 2 * FRAME_LIST_MAX_ENTRIES as usize;

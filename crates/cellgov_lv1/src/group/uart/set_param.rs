@@ -1,11 +1,6 @@
-//! Hypercall 164, `set_virtual_uart_param`: the call sets the transmit
-//! trigger, the receive trigger or the interrupt mask of a port of the
-//! partition's virtual UART.
-//!
-//! lv1 keeps the three values in the port's endpoint. After each call it
-//! computes the port's interrupt status, and sets or clears the port's
-//! shadow bit; see [`super::shadow`]. The hypervisor keeps and hashes the
-//! values of each port.
+//! Handles `set_virtual_uart_param` for the partition's virtual UART.
+//! The hypervisor keeps the transmit trigger, receive trigger and interrupt mask per port.
+//! Each successful call checks that port's interrupt shadow. See [`super::shadow`].
 //!
 //! Facts: `hcall:set_virtual_uart_param`, `topic:lv1.uart.interrupt_status`.
 

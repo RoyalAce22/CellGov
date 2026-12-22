@@ -89,8 +89,7 @@ pub enum ColumnKind {
     /// - a `path:function` witness;
     /// - a `DOC-KEY:p:N` citation.
     Locator,
-    /// Printable ASCII with no space at either end, such as a sentence
-    /// or a bracketed citation tag.
+    /// Printable ASCII with no space at either end.
     Text,
 }
 
@@ -206,7 +205,7 @@ pub struct TableSpec {
 }
 
 impl TableSpec {
-    /// The file name under the archive directory: `docs/reference/lv2/` or `docs/reference/lv1/`.
+    /// The path to this table file relative to the archive that owns it.
     pub fn file(&self) -> String {
         format!("tables/{}.tsv", self.name)
     }

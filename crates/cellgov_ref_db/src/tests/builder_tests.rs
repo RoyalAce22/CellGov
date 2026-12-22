@@ -2,7 +2,7 @@ use super::*;
 use crate::fixture::{fixture, reference};
 use crate::{RefDb, KERNEL_BASE};
 
-// Run the archive's own SQL. Supply the two SQLite shell commands through rusqlite.
+// The standalone archive scripts use SQLite shell commands that rusqlite cannot run.
 fn standalone(root: &Path, source: &str) -> Connection {
     let db = Connection::open_in_memory().unwrap();
     let script = fs::read_to_string(reference().join(source).join("sql/build.sql")).unwrap();
@@ -111,8 +111,12 @@ fn fact_keys_join_the_two_censuses_by_range_number_firmware_and_tag() {
     ));
     fs::write(path, facts).unwrap();
     let db = RefDb::open(&root).unwrap();
+    let address_predicate = format!(
+        "a.row_key='zzz.test.range' AND b.lo = {site} AND b.hi = {site}
+         AND a.lo + 1 = b.lo AND a.hi - 1 = b.hi AND a.lo <= b.hi AND b.lo <= a.hi"
+    );
     for (kind, source, table, predicate) in [
-        ("address", "lv1", "hypercall_site", "a.row_key='zzz.test.range' AND a.lo + 1 = b.lo AND a.hi - 1 = b.hi AND a.lo <= b.hi AND b.lo <= a.hi"),
+        ("address", "lv1", "hypercall_site", address_predicate.as_str()),
         ("fw", "lv2", "firmware", "a.value = b.value AND a.value = b.row_key"),
         ("hcall", "lv1", "hypercall", "a.lo = b.lo AND a.value = b.row_key AND EXISTS (SELECT 1 FROM hypercall h JOIN fact_tag t ON t.tag='hcall:' || h.name WHERE h.number=b.lo AND t.fact_id=a.row_key)"),
         ("syscall", "lv2", "route", "a.lo = b.lo AND a.value = b.row_key AND EXISTS (SELECT 1 FROM fact_tag t WHERE t.tag='syscall:' || b.lo AND t.fact_id=a.row_key)"),

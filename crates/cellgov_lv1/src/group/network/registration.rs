@@ -157,7 +157,7 @@ impl NetworkState {
     }
 }
 
-/// A change to the network device group's state that an answer carries.
+/// A network state change that a hypercall answer carries to the commit pipeline.
 ///
 /// Facts: `topic:lv1.network.teardown_and_the_reopen`.
 #[derive(Debug, Clone, PartialEq, Eq)]

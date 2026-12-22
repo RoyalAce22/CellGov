@@ -1,13 +1,59 @@
-//! The `Facts:` line that ends the doc comment of an item: the tags and
-//! fact ids that the item rests on.
-//!
-//! The form is ``Facts: `<tag or fact id>`, `<tag or fact id>`.``, such
-//! as ``Facts: `hcall:net_control`.``.
+//! Parses the tags and fact IDs in a `Facts:` line.
+//! For example, ``Facts: `hcall:net_control`.`` names one tag.
 
 use super::rows::{is_fact_id, Tag};
 
 /// The text that opens a `Facts:` line.
 pub const FACTS_PREFIX: &str = "Facts:";
+
+fn backtick_count(text: &str) -> usize {
+    text.len() - text.trim_start_matches('`').len()
+}
+
+fn closing_backticks(mut text: &str, width: usize) -> Option<&str> {
+    while let Some(open) = text.find('`') {
+        let ticks = &text[open..];
+        let count = backtick_count(ticks);
+        if count == width {
+            return Some(ticks);
+        }
+        text = &ticks[count..];
+    }
+    None
+}
+
+/// Finds tag-shaped names in single-backtick code spans.
+pub fn tag_mentions(mut text: &str) -> impl Iterator<Item = &str> {
+    std::iter::from_fn(move || {
+        while let Some(open) = text.find('`') {
+            let (prefix, ticks) = text.split_at(open);
+            let escapes = prefix.bytes().rev().take_while(|&b| b == b'\\').count();
+            if escapes % 2 != 0 {
+                text = &ticks[1..];
+                continue;
+            }
+
+            let width = backtick_count(ticks);
+            text = &ticks[width..];
+            let Some(close) = closing_backticks(text, width) else {
+                continue;
+            };
+            let body = &text[..text.len() - close.len()];
+            text = &close[width..];
+            if width != 1 {
+                continue;
+            }
+            let name = body
+                .strip_prefix(' ')
+                .and_then(|body| body.strip_suffix(' '))
+                .unwrap_or(body);
+            if Tag::parse(name).is_some() {
+                return Some(name);
+            }
+        }
+        None
+    })
+}
 
 /// Why [`facts_line`] refuses a line.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -26,8 +72,8 @@ pub enum FactsLineError {
     NotATagOrId(String),
 }
 
-/// Reads one `Facts:` line, its continuation lines joined to it by one
-/// space, and gives the tags and fact ids that it names, in order.
+/// Returns the names in the order that the `Facts:` line lists them.
+/// The caller joins continuation lines with one space before the call.
 ///
 /// # Errors
 ///
@@ -60,3 +106,7 @@ pub fn facts_line(text: &str) -> Result<Vec<String>, FactsLineError> {
 #[cfg(test)]
 #[path = "tests/facts_line_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/tag_mention_tests.rs"]
+mod tag_mention_tests;

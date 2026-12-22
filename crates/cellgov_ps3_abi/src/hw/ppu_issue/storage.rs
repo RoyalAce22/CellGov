@@ -291,14 +291,10 @@ pub const PPU_DCBST_MODIFIED_LINE_BUSY_CYCLES: u64 = 52;
 /// processor elements write a modified copy of the line back and
 /// invalidate it.
 ///
-/// The value comes from the `ppu_issue_page_cross_alias` capture. A
-/// `dcbf` of a line the L2 holds adds no such wait. CellGov gives each
-/// `dcbf` of a line the L2 does not hold a read-and-claim machine of the
-/// L2 for these cycles. In a run of them:
-/// - each `dcbf` after the first waits [`PPU_L2_REQUEST_CYCLES`] after the
-///   one before it;
-/// - a `dcbf` that finds every machine busy also waits
-///   [`PPU_DCBF_MISS_RC_FULL_CYCLES`].
+/// The `ppu_issue_page_cross_alias` capture gives this hold on a
+/// read-and-claim machine. Successive misses also wait for the queue
+/// ([`PPU_L2_REQUEST_CYCLES`]) and for busy machines
+/// ([`PPU_DCBF_MISS_RC_FULL_CYCLES`]).
 ///
 /// Facts: `topic:hw.ppu_storage.data_cache_block_flushes`,
 /// `topic:hw.ppu_storage.l2_read_and_claim_machines`.

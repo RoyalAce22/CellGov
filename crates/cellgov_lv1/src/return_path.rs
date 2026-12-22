@@ -1,18 +1,9 @@
-//! What lv1's two returns from its `sc` vector leave in r0, r11, r12,
-//! CR, LR and CTR, beside r3 to r10.
+//! Register results for lv1's `sc` returns, including r0, r11, r12, CR, LR and CTR.
 //!
-//! A number past the end of the table returns through `rfid`. Every
-//! number in the table returns through `hrfid`. Unless the return
-//! delivers an external interrupt, the caller keeps the SRR0 and SRR1
-//! that its `sc` set. CellGov's hypervisor gives no decrementer request,
-//! so the `hrfid` values here assume that the return does not set the
-//! decrementer to 0.
-//!
-//! The `hrfid` return raises the caller's external interrupt when the
-//! caller's status shadow and mask share a bit; see
-//! [`cellgov_ps3_abi::lv1::interrupt_mask`]. [`external_raise`] gives
-//! what the raise does, and [`delivering_table`] gives the registers that
-//! the return leaves after a delivery.
+//! Calls past the hypercall table take the `rfid` path. Calls in the table take the `hrfid` path.
+//! Both preserve the SRR0 and SRR1 that `sc` saved unless the return delivers an external interrupt.
+//! The `hrfid` results assume no pending decrementer request.
+//! See [`external_raise`] for delivery and [`delivering_table`] for the register results.
 //!
 //! Facts: `topic:lv1.dispatch.rfid_return`, `topic:lv1.dispatch.hrfid_return`,
 //! `topic:lv1.dispatch.external_interrupt_raise`.

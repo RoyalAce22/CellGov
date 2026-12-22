@@ -3,10 +3,6 @@
 //! - the paths that the handler takes;
 //! - the two lv1 globals on the reference console that select the path.
 //!
-//! The facts come from the 4.93 `lv1.self`, decrypted offline and read
-//! with `cellgov dev disasm`. The repository holds no byte of lv1, only
-//! these facts.
-//!
 //! The handler takes one of these paths:
 //! - A protocol version other than [`GET_RTC_PROTOCOL_VERSION`] returns
 //!   0 in r3, r4 and r5.

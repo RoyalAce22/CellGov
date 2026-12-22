@@ -1,11 +1,7 @@
-//! Hypercall 165, `get_virtual_uart_param`: the call reads one parameter
-//! of a port of the partition's virtual UART.
-//!
-//! The answer carries no change. A console capture gives lv1's answers to
-//! the GameOS kernel's calls for the buffer sizes of its ports. lv1's own
-//! code can change those sizes while the partition runs, so CellGov gives
-//! them only at those calls. The interrupt status of a service port comes
-//! from the group's state; see [`super::status`].
+//! Handles `get_virtual_uart_param` without changing port state.
+//! A console capture supplies buffer sizes at the GameOS calls that read them.
+//! lv1 can change those sizes later, so CellGov uses each size only at its captured call.
+//! See [`super::status`] for the interrupt status of a service port.
 //!
 //! Facts: `hcall:get_virtual_uart_param`, `topic:lv1.uart.endpoint_and_its_peer`.
 

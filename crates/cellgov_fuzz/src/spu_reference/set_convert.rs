@@ -53,8 +53,8 @@ pub(super) fn write_runs(bytes: &mut [u8], base: u64, runs: &[SpuReferenceBytes]
     }
 }
 
-/// `bytes` as lowercase hex.
-pub(super) fn to_hex(bytes: &[u8]) -> String {
+/// Encodes each byte as two lowercase hexadecimal digits without a prefix or separator.
+pub fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 

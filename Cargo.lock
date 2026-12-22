@@ -198,6 +198,7 @@ dependencies = [
  "cellgov_micro_suite",
  "cellgov_ppu",
  "cellgov_ps3_abi",
+ "cellgov_ref_db",
  "cellgov_spu",
  "cellgov_terminal",
  "cellgov_testkit",

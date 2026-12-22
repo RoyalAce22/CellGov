@@ -84,7 +84,7 @@ graph BT
   boot --> cli
   explore --> cli
   fuzz --> cli
-  lv1_archive --> cli
+  ref_db --> cli
   runner_ps3 --> cli
   compare --> rpcs3_to_observation
 ```

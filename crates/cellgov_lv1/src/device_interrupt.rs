@@ -1,22 +1,9 @@
-//! The event of a device interrupt on the irq outlet that hypercall 120
-//! bound to it. No hypercall gives this event.
+//! Routes a device request line to the irq outlet that hypercall 120 bound to it.
+//! A device event has no caller, so a running thread on the outlet's plug gets
+//! an interprocessor interrupt. See [`crate::group::interrupt::raise::event`]
+//! and [`crate::interprocessor`].
 //!
-//! A device interrupt reaches lv1 through the IIC of a PPE thread. lv1's
-//! external interrupt handler calls the function that the IIC object
-//! gives for the interrupt's source. lv1's poll of the device interrupt
-//! controller, the function for source 11, gives a bound outlet its
-//! event; see the facts of `topic:lv1.interrupt.a_device_interrupt_s_node`.
-//! No image read gives these facts:
-//! - the source that a device interrupt has at the IIC, and so which
-//!   function the IIC object gives for it;
-//! - which hardware thread the IIC sends a device interrupt to.
-//!
-//! So CellGov runs lv1's event on the bound outlet, as a hypercall's
-//! event runs it; see [`crate::group::interrupt::raise::event`]. The
-//! event has no caller, so a running thread of the outlet's plug gets an
-//! interprocessor interrupt; see [`crate::interprocessor`].
-//!
-//! Facts: `topic:lv1.dispatch.device_interrupt`.
+//! Facts: `topic:lv1.dispatch.device_interrupt`, `topic:lv1.interrupt.a_device_interrupt_s_node`.
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;

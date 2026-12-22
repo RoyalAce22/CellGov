@@ -67,28 +67,15 @@ const NO_PAGE: UnmodelledError = UnmodelledError::new(
      page count 0",
 );
 
-/// Hypercall 116: allocates an I/O segment of r4 bytes with pages of
-/// 2^r5 bytes in I/O address space r3.
+/// Hypercall 116 allocates an I/O segment of r4 bytes with pages of 2^r5 bytes in I/O address space r3.
 ///
-/// A call that fails one of lv1's checks gets lv1's own r3 and r4 to r10
-/// cleared. A call that passes them gets 0 in r3, the bus address in r4
-/// and r5 to r10 cleared, and the answer carries the segment. lv1 writes
-/// r4 only for a segment it gives, and leaves data from its own stack in
-/// the other registers of r4 to r10. CellGov does not model that data.
+/// A successful answer returns the first free segment's bus address in r4. CellGov clears the unused return registers from r4 to r10. lv1 leaves stack data in those registers.
 ///
-/// lv1 gives the first free segment. The model makes these assumptions:
-/// - lv1 holds no segment up to 7 for itself, as the capture after boot
-///   shows.
-/// - lv1's allocations of the segment object and its page table succeed.
-///
-/// When the partition holds segments 0 to 7, the call gets `LV1_BUSY`,
-/// zero-extended, before lv1 sizes the page table
+/// When the partition holds segments 0 to 7, lv1 returns zero-extended `LV1_BUSY` before it sizes the page table
 /// [OFW-4.93 lv1 a:0x2D954C-0x2D9550] [OFW-4.93 lv1 a:0x2D960C-0x2D9610]
 /// [OFW-4.93 lv1 a:0x2D9974-0x2D9980] [OFW-4.93 lv1 a:0x2DA198-0x2DA1A4].
 ///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the worker for `firmware`;
-/// - the size is below one page.
+/// The model refuses a size below one page or firmware with no known worker.
 ///
 /// Facts: `hcall:allocate_io_segment`, `topic:lv1.device_bus.i_o_segment_function`,
 /// `topic:lv1.device_bus.kernel_s_i_o_segment_call`.

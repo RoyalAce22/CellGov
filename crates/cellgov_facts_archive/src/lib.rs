@@ -1,14 +1,5 @@
-//! The facts archive: the text tables under `docs/reference/facts/` that
-//! hold the facts CellGov reads from the firmware and the hardware
-//! documents, one fact to a row, and the rules they obey.
-//!
-//! Text in, text out: nothing here opens a file. The `facts_archive`
-//! integration test does the I/O for the generated files: it fails when
-//! they drift, and writes them under `CELLGOV_REGENERATE=1`.
-//!
-//! The table machinery and the firmware table come from
-//! `cellgov_lv2_archive`. That crate never depends on this one. The
-//! runtime never calls this crate.
+//! Validates the tables of documented hardware and firmware facts.
+//! The `facts_archive` integration test handles file I/O and regeneration.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(
@@ -27,13 +18,13 @@ mod rows;
 mod spec;
 mod sql;
 
-pub use facts_line::{facts_line, FactsLineError, FACTS_PREFIX};
+pub use facts_line::{facts_line, tag_mentions, FactsLineError, FACTS_PREFIX};
 pub use rows::{
     check_archive_tags, is_fact_id, read_tables, Address, CitationRow, FactRow, FactTables,
-    FactTagRow, FactsError, Status, TableTexts, Tag, TagRow,
+    FactTagRow, FactsError, TableTexts, Tag, TagRow,
 };
 pub use spec::{
-    files, manifest, EVIDENCE, FACT, FACT_CITATION, FACT_TAG, GATE, REGENERATE, ROW_GATE,
-    SCHEMA_VERSION, SHARED_TABLES, STATUSES, TABLES, TAG, TAG_KINDS,
+    files, manifest, Status, TagKind, EVIDENCE, FACT, FACT_CITATION, FACT_TAG, GATE, REGENERATE,
+    ROW_GATE, SCHEMA_VERSION, SHARED_TABLES, STATUSES, TABLES, TAG, TAG_KINDS,
 };
 pub use sql::{build_sql, schema_sql, SHARED_TABLE_DIR};

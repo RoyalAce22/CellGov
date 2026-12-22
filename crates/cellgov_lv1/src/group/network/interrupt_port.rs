@@ -92,27 +92,13 @@ pub(super) fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// Hypercall 197: connects the port r5 to the interrupt of device r4 of
-/// bus r3.
+/// Hypercall 197 connects event receive port r5 to the interrupt of device r4 on bus r3.
 ///
-/// The answer clears r4 to r10. A call that fails one of lv1's checks
-/// gets lv1's own r3. A call that passes them gets 0, and the answer
-/// carries the port id.
+/// The model assumes that each port holds a reference that this call leaves in place. A call for bus 4 uses [`connect_storage_port`].
 ///
-/// The model makes these assumptions:
-/// - An open network device has the state word 2.
-/// - Each port of the hypervisor holds a reference, and no answered call
-///   drops it.
-/// - lv1's allocation of its 88-byte object succeeds.
+/// The model refuses an interrupt outlet or an unknown object in r5.
 ///
-/// A call for bus 4 gets the disposition of [`connect_storage_port`].
-///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the handler for `firmware`;
-/// - r3 is bus 2 or 3;
-/// - r4 names a device of bus 1 other than the network device;
-/// - r5 names an irq outlet;
-/// - r5 names no object that CellGov holds.
+/// The model also refuses unknown firmware and bus or device paths for which it has no handler.
 ///
 /// Facts: `hcall:connect_interrupt_event_receive_port`, `topic:lv1.network.state_word`,
 /// `topic:lv1.network.access_check`, `topic:lv1.network.port_connect_function`,

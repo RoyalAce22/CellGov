@@ -1,10 +1,6 @@
 //! The facts of the device bus hypercalls: the devices, their MMIO and
 //! DMA regions, the I/O segments and the IOMMU entries.
 //!
-//! The facts come from the 4.93 `lv1.self`, decrypted offline and read
-//! with `cellgov dev disasm`. The repository holds no byte of lv1, only
-//! these facts.
-//!
 //! Facts: `topic:lv1.device_bus`.
 
 mod close;

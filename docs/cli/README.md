@@ -35,7 +35,11 @@ where the spelling nearer the command wins.
 | [`cellgov scenario`](scenario.md) | Run a synthetic SPU/PPU scenario. |
 | [`cellgov ps3`](ps3.md) | Run a microtest on a retail PS3 and capture what it observes. |
 | [`cellgov dev`](dev.md) | Maintainer tooling. |
+| [`cellgov dev ref`](dev_ref.md) | Query the archives under docs/reference from the workspace root. |
 | [`cellgov dev fuzz`](dev_fuzz.md) | Run a typed interpreter or decoder campaign. |
+| [`cellgov dev ref lv1`](dev_ref_lv1.md) | Inspect LV1 hypercalls and repository nodes. |
+| [`cellgov dev ref lv2`](dev_ref_lv2.md) | Inspect LV2 syscall slots and firmware releases. |
+| [`cellgov dev ref facts`](dev_ref_facts.md) | Look up facts and their sources. |
 ## `cellgov`
 
 Deterministic PS3 oracle: install a PS3 game, boot it, and diff the result.

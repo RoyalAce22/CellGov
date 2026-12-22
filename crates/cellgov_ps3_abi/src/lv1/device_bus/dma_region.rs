@@ -2,9 +2,6 @@
 //! regions that lv1 gave the GameOS kernel's boot, and the slots of
 //! devices 1 and 2.
 //!
-//! The access check of the call is in the facts of
-//! `topic:lv1.network.access_check`.
-//!
 //! Facts: `hcall:allocate_device_dma_region`, `topic:lv1.device_bus.dma_region_allocate_path`,
 //! `topic:lv1.device_bus.dma_region_allocate_function_of_a_device`,
 //! `topic:lv1.device_bus.dma_region_entry_of_device_0`, `topic:lv1.device_bus.dma_region_pool`,
@@ -13,7 +10,8 @@
 //! `topic:lv1.device_bus.dma_region_pool_of_each_device`,
 //! `topic:lv1.device_bus.i_o_segments_of_the_dma_region_allocators`,
 //! `topic:lv1.device_bus.order_of_the_dma_regions`,
-//! `topic:lv1.device_bus.4_93_kernel_s_dma_region_allocate_call`.
+//! `topic:lv1.device_bus.4_93_kernel_s_dma_region_allocate_call`,
+//! `topic:lv1.network.access_check`.
 
 use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_WRONG_STATE};
 
@@ -299,8 +297,8 @@ pub const GAME_OS_DMA_REGIONS: &[GameOsDmaRegion] = &[
     },
 ];
 
-/// The devices of bus 1 whose regions lv1 also keeps in a slot object:
-/// devices 1 and 2 [OFW-4.93 lv1 a:0x237108-0x23711C].
+/// The devices of bus 1 whose regions lv1 also keeps in a slot object
+/// [OFW-4.93 lv1 a:0x237108-0x23711C].
 ///
 /// Facts: `topic:lv1.device_bus.dma_region_slots_of_devices_1_and_2`,
 /// `topic:lv1.device_bus.devices_of_the_dma_region_slots`.

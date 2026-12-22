@@ -74,6 +74,16 @@ const DISPATCHED: &[&str] = &[
     "ps3 convert",
     "ps3 unlock",
     "ps3 peek",
+    "dev ref lv1 list",
+    "dev ref lv1 show",
+    "dev ref lv1 find",
+    "dev ref lv2 list",
+    "dev ref lv2 show",
+    "dev ref lv2 find",
+    "dev ref facts list",
+    "dev ref facts show",
+    "dev ref facts find",
+    "dev ref sql",
     "dev disasm",
     "dev spu-disasm",
     "dev spu-census",
@@ -262,9 +272,6 @@ fn a_scenario_name_no_longer_shadows_a_top_level_command() {
     }
 }
 
-/// `explore` carries both a `SCENARIO` positional and verbs, and clap
-/// reads a bare word as a verb before it reaches the positional. A verb
-/// spelled like a scenario would make that scenario unreachable.
 #[test]
 fn a_scenario_name_no_longer_shadows_an_explore_verb() {
     let command = Cli::command();

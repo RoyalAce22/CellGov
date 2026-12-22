@@ -5,10 +5,6 @@
 //! - the r0 of every return;
 //! - the CR7 and the LR of the return through `hrfid`, by firmware.
 //!
-//! The facts come from each firmware's `lv1.self`, decrypted offline and
-//! read with `cellgov dev disasm`. The repository holds no byte of lv1,
-//! only these facts.
-//!
 //! The vector is at the system-call interrupt address 0x0c00. At 3.15
 //! and later, each firmware's dispatch block loads its own TOC address
 //! into r2. This block loads the TOC 0x35A038
@@ -65,14 +61,9 @@ pub const HRFID_CR7_FIRMWARE: &[&str] = &["3.15", "3.41", "3.70", "4.93"];
 /// Facts: `topic:lv1.dispatch.cr7_of_the_hrfid_return`.
 pub const HRFID_KEEPS_CR7_FIRMWARE: &[&str] = &["1.50", "1.94"];
 
-/// The LR that the return through `hrfid` leaves at a firmware of
-/// [`HRFID_CR7_FIRMWARE`]: the address after the return's last `bnel`.
+/// The LR that `hrfid` leaves for firmware in [`HRFID_CR7_FIRMWARE`].
 ///
-/// The `bnel` is at [OFW-4.93 lv1 a:0x1050].
-///
-/// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
-///
-/// Facts: `topic:lv1.dispatch.lr_of_the_hrfid_return`.
+/// Facts: `topic:lv1.dispatch.lr_of_the_hrfid_return`, `hw.ppu_branch.indirect_branches_and_lr.4`.
 pub const HRFID_LR: u64 = 0x1054;
 
 /// The LR that the return through `hrfid` leaves at a firmware of

@@ -85,8 +85,8 @@ pub(crate) fn region_page(
 ) -> Option<SpeRegionPage> {
     let inside = |base: u64, size: u64| address >= base && address - base < size;
     let shadow_size = 1u64 << SHADOW_PAGE_SHIFT;
-    // The teardown of a destroyed type 1 SPE kills both its regions, and
-    // lv1's lookup then gives the dead region's r3.
+    // Teardown marks both regions of a type 1 SPE as dead.
+    // lv1 returns the dead-region status for a lookup of either address.
     // Facts: `topic:lv1.spe.type_1_teardown_s_regions`.
     if spes
         .destroyed()

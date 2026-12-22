@@ -6,10 +6,6 @@
 //! - the handler of `disconnect_irq_plug_ext` (hypercall 17), its checks
 //!   and what it writes.
 //!
-//! The facts come from the 4.93 `lv1.self`, decrypted offline and read
-//! with `cellgov dev disasm`. The repository holds no byte of lv1, only
-//! these facts.
-//!
 //! The handler reads five inputs and no other register:
 //! - r3 is a logical PPE id;
 //! - r4 is a hardware thread of that PPE;

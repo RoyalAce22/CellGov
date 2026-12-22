@@ -97,10 +97,7 @@ pub(super) fn real_address(
     }
 }
 
-/// The region that `allocate_memory` created at `base`.
-///
-/// Such a region passes the class check and the page array check of both
-/// handlers.
+/// Finds an `allocate_memory` region by its base. Such regions pass both UART handlers' class and page-array checks.
 ///
 /// Facts: `topic:lv1.uart.allocated_region`.
 fn allocated_region(regions: &[MemoryRegion], base: u64) -> Option<&MemoryRegion> {

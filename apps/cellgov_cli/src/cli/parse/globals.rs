@@ -91,11 +91,11 @@ const VFS_ROOT_READERS: &str = if cfg!(feature = "decrypt") {
 const FORMAT_READERS: &str = if cfg!(feature = "decrypt") {
     "status, firmware list / show / verify / verify-pups / kernels, title list / show / verify, \
      diff compare, diff observations, explore, ps3 status / deploy / run / fetch / cleanup / \
-     capture / unlock, and dev lv2-discover / lv2-extract"
+     capture / unlock, and dev ref / lv2-discover / lv2-extract"
 } else {
     "status, firmware list / show / verify / verify-pups / kernels, title list / show / verify, \
      diff compare, diff observations, explore, ps3 status / deploy / run / fetch / cleanup / \
-     capture / unlock, and dev lv2-discover"
+     capture / unlock, and dev ref / lv2-discover"
 };
 
 /// The commands [`reads_quiet`] answers for, as help text.
@@ -208,7 +208,8 @@ pub(super) fn reads_format(command: &Command) -> bool {
             TitleCommand::List | TitleCommand::Show { .. } | TitleCommand::Verify { .. }
         ),
         Command::Dev(dev) => match dev {
-            DevCommand::Lv2Discover(_)
+            DevCommand::Ref(_)
+            | DevCommand::Lv2Discover(_)
             | DevCommand::SpuCensus(_)
             | DevCommand::PpuCensus(_)
             | DevCommand::PpuTraceReplay(_) => true,

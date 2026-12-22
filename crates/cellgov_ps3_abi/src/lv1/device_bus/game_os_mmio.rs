@@ -1,11 +1,7 @@
 //! The MMIO mappings that lv1 made for the GameOS kernel's boot, and the
 //! captures that show them.
 //!
-//! The 4.93 kernel's boot calls `map_device_mmio_region` for the regions
-//! in slots 1 and 2 of device 1 of bus 1, and then for the same slots of
-//! device 2. The captures [`MMIO_MAP_CAPTURE`], [`MMIO_LISTS_CAPTURE`]
-//! and [`MMIO_DEVICE_2_CAPTURE`] give lv1's record of each call; see
-//! [`GAME_OS_MMIO_MAPPINGS`].
+//! [`GAME_OS_MMIO_MAPPINGS`] lists the mappings in call order.
 //!
 //! Facts: `topic:lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region`.
 

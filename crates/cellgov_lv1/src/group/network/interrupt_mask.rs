@@ -50,20 +50,11 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// Hypercall 193: sets r5 as the interrupt mask of device r4 of bus r3.
+/// Hypercall 193 sets the interrupt mask r5 of device r4 on bus r3.
 ///
-/// The answer clears r4 to r10. A call that fails one of lv1's checks
-/// gets lv1's own r3. A call that passes them gets 0, and the answer
-/// carries the mask. lv1 checks no bit of the mask.
+/// lv1 accepts all bits of the mask. A torn-down network device gets [`INTERRUPT_MASK_WRONG_STATE_R3`].
 ///
-/// The model assumes that an open network device has the state word 2.
-///
-/// After a close of the device, the state word is 3. The call then gets
-/// [`INTERRUPT_MASK_WRONG_STATE_R3`] and changes no state.
-///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the handler for `firmware`;
-/// - the partition never opened the network device.
+/// The model refuses unknown firmware or a device that the partition has never opened.
 ///
 /// Facts: `hcall:net_set_interrupt_mask`, `topic:lv1.network.state_word`,
 /// `topic:lv1.network.teardown_and_the_reopen`.

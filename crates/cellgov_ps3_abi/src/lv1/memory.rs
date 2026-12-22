@@ -29,8 +29,6 @@ pub const REGION_SIZE_EXP_SHIFT: u32 = 42;
 /// The size exponent of a region of `size` bytes: the least `e` with
 /// 2^`e` >= `size`. It is `None` for a size of 0.
 ///
-/// For a size that is not a power of two, the exponent rounds up.
-///
 /// Facts: `topic:lv1.memory.size_exponent_of_a_region`.
 pub const fn region_size_exp(size: u64) -> Option<u32> {
     match size {

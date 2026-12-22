@@ -44,9 +44,8 @@ use crate::group::state::GroupStates;
 pub(crate) struct HeldRegions {
     /// The address of each region that lv1's set holds.
     held: BTreeSet<u64>,
-    /// The area and shadow address of each destroyed logical SPE.
-    ///
-    /// No read shows whether lv1's set still holds these addresses.
+    /// The area and shadow addresses of destroyed logical SPEs.
+    /// The allocator refuses to reuse them because no image read shows that teardown frees them.
     ///
     /// Facts: `topic:lv1.memory.region_teardown`.
     destroyed: BTreeSet<u64>,

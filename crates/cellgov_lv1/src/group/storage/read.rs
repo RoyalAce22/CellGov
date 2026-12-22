@@ -1,10 +1,7 @@
-//! Hypercall 245, `storage_read`, of the notification device: lv1 reports
-//! the storage bus's devices to the partition, one device for each read.
-//!
-//! lv1 registers each device before it reports it; see
-//! [`super::device_registration`]. It completes the read through the
-//! storage write's completion function, which sends the event on the
-//! partition's port. When no device is left to report, the read waits.
+//! This module models notification-device `storage_read` calls. When the
+//! event mask requests device reports, each report registers one device
+//! and sends an event if the partition connected a port. A valid read
+//! without an event to report remains pending.
 //!
 //! Facts: `hcall:storage_read`, `topic:lv1.storage.notification_read`,
 //! `topic:lv1.storage.device_report`.
