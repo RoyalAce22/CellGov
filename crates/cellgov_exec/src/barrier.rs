@@ -1,11 +1,4 @@
-//! The barrier instructions a unit retires, named for the trace.
-//!
-//! A barrier orders storage accesses on hardware. This model executes
-//! every unit's accesses in order and commits the effects of each batch
-//! together, so no barrier changes a result here. A recompiler that runs
-//! the same program on a host that reorders accesses needs the barrier's
-//! location, so the runtime records each retired barrier by kind and
-//! address and nothing else.
+//! Names retired barriers for the trace without modeling their storage ordering.
 
 /// One barrier instruction's kind.
 ///
@@ -24,48 +17,48 @@ pub enum BarrierKind {
     Ptesync = 2,
     /// PPU `sync` with the reserved L value 3.
     ///
-    /// [PPC-Book2 p:26 s:3.3.3] L=3 is reserved; the decoder accepts it and this kind names it.
+    /// [PPC-Book2 p:26 s:3.3.3] L=3 is reserved.
     /// The reference console runs it and the process continues (`ppu_may_trap_sync_l3`).
     SyncL3 = 3,
     /// PPU `eieio`.
     ///
-    /// [PPC-Book2 p:28 s:3.3.3] eieio orders caching-inhibited guarded accesses and, as a separate set, stores to ordinary coherent storage.
+    /// Facts: `hw.ppu.barriers.eieio_order`.
     Eieio = 4,
     /// PPU `isync`.
     ///
-    /// [PPC-Book2 p:22 s:3.3.1] isync waits for earlier instructions to complete and discards prefetched ones.
+    /// Facts: `hw.ppu.barriers.isync_fetch`.
     Isync = 5,
     /// SPU `sync`.
     ///
-    /// [SPU-ISA p:242 s:10] sync completes pending stores before the next instruction fetch.
+    /// Facts: `hw.spu.coherence.sync_fetch`.
     SpuSync = 6,
-    /// SPU `sync.c`, which also synchronizes channel writes.
+    /// SPU `sync.c`.
     ///
-    /// [SPU-ISA p:258 s:13.9] only sync.c guarantees that a channel write to execution state affects the next instruction.
+    /// Facts: `hw.spu.coherence.channel_sync`.
     SpuSyncC = 7,
     /// SPU `dsync`.
     ///
-    /// [SPU-ISA p:243 s:10] dsync completes earlier loads, stores and channel accesses before later ones start.
+    /// Facts: `hw.spu.barriers.dsync_order`.
     SpuDsync = 8,
     /// An MFC put, get or sndsig with the fence modifier (`f`).
     ///
-    /// [CBEA p:69 s:7.9] a fence orders the command after every preceding command in its tag group.
+    /// Facts: `hw.mfc.barriers.fence_order`.
     MfcFence = 9,
     /// An MFC put, get or sndsig with the barrier modifier (`b`).
     ///
-    /// [CBEA p:69 s:7.9] a barrier orders the command and every later command of its tag group after the preceding commands of the group.
+    /// Facts: `hw.mfc.barriers.tag_order`.
     MfcTagBarrier = 10,
     /// The MFC `mfcsync` command.
     ///
-    /// [CBEA p:71 s:7.9.1] mfcsync creates a tag-specific barrier.
+    /// Facts: `hw.mfc.barriers.mfcsync`.
     MfcSync = 11,
     /// The MFC `mfceieio` command.
     ///
-    /// [CBEA p:72 s:7.9.2] mfceieio creates a tag-specific barrier.
+    /// Facts: `hw.mfc.barriers.mfceieio`.
     MfcEieio = 12,
-    /// The MFC `barrier` command, which orders the whole command queue.
+    /// The MFC `barrier` command.
     ///
-    /// [CBEA p:72 s:7.9.3] subsequent commands in the queue begin when the barrier command completes.
+    /// Facts: `hw.mfc.barriers.queue_order`.
     MfcBarrier = 13,
 }
 

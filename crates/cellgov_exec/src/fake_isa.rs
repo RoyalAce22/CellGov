@@ -1,6 +1,4 @@
-//! Tiny fake ISA for pressure-testing the runtime contract. Each opcode
-//! maps to at least one distinct `Effect`, so one unit type exercises
-//! every path through the effect/commit pipeline.
+//! Synthetic instructions for testing the effect and commit pipeline.
 
 use crate::context::ExecutionContext;
 use crate::step_result::ExecutionStepResult;
@@ -16,11 +14,9 @@ use cellgov_time::{Budget, GuestTicks, InstructionCost};
 /// `FaultKind::Validation` the commit pipeline gives.
 pub const FAKE_FAULT_CODE: u32 = 0xfa11;
 
-/// A single fake-ISA opcode.
+/// One synthetic instruction.
 ///
-/// The atomic opcodes (`ReservationAcquire`, `ConditionalStore`) pass
-/// through to their effects; the unit carries no local reservation
-/// register, so the harness drives the committed reservation table.
+/// Reservation opcodes rely on the harness's committed table because the unit has no local reservation register.
 #[allow(
     clippy::large_enum_variant,
     reason = "a test program holds few opcodes, and boxing the pressure would change every test that builds one"
@@ -98,12 +94,9 @@ pub enum FakeOp {
         /// Transfer size in bytes.
         len: u64,
     },
-    /// Yield `DmaWait`, which parks the unit.
+    /// Parks the unit until a DMA completes.
     ///
-    /// The park rides the yield reason, with no effect naming it. The
-    /// yield is unconditional, so a program puts a transfer before it;
-    /// with none in flight the next step refuses as
-    /// `StepError::AllBlocked`.
+    /// Queue a transfer first. Without one in flight, the next step returns `StepError::AllBlocked`.
     DmaWait,
     /// Emit `WaitOnEvent` on a signal with the given mask.
     Wait {
@@ -117,23 +110,18 @@ pub enum FakeOp {
         /// Barrier id.
         barrier: u64,
     },
-    /// Emit `WakeUnit` naming `unit`.
+    /// Makes `unit` runnable through a `WakeUnit` effect.
     ///
-    /// The one opcode that returns another unit to runnable. An id no
-    /// unit holds refuses the whole batch as
-    /// `CommitError::UnknownWakeTarget`.
+    /// An unknown id causes the commit pipeline to reject the batch.
     Wake {
         /// Unit to return to runnable.
         unit: u64,
     },
     /// Terminal: yield `Fault`, which discards the batch.
     Fault,
-    /// Read one byte of committed memory and fault when it is zero.
+    /// Faults if the byte at `addr` is zero.
     ///
-    /// Whether this step faults depends on a byte another unit can
-    /// write, so the schedule decides it. The opcode emits the read
-    /// either way, and the fault then discards the access that decided
-    /// it.
+    /// The opcode emits the read in either case, and a fault discards it.
     FaultIfZero {
         /// Byte address the fault turns on.
         addr: u64,
@@ -263,8 +251,6 @@ impl ExecutionUnit for FakeIsaUnit {
                 YieldReason::BudgetExhausted
             }
             FakeOp::SharedStoreIndexed { base, stride, len } => {
-                // The index comes from committed memory, so the
-                // arithmetic is checked.
                 let addr = u64::from(self.acc)
                     .checked_mul(stride)
                     .and_then(|offset| base.checked_add(offset))

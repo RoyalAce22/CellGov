@@ -9,10 +9,7 @@
 
 use cellgov_event::UnitId;
 
-/// One event of a sequence a wakeup tree carries.
-///
-/// The index lets an insert ask whether one element of the sequence
-/// happens-before another.
+/// Event in a wakeup-tree sequence, with an index for happens-before comparisons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SeqEvent {
     /// Unit that ran the step.
@@ -21,10 +18,7 @@ pub struct SeqEvent {
     pub index: usize,
 }
 
-/// An ordered tree of unit sequences, rooted at the empty sequence.
-///
-/// The tree holds children in the order the search takes them, so
-/// [`WakeupTree::min_branch`] reads the least one directly.
+/// Ordered tree of unit sequences rooted at the empty sequence.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WakeupTree {
     children: Vec<(UnitId, WakeupTree)>,
@@ -79,13 +73,10 @@ impl WakeupTree {
         Some(self.children.remove(at).1)
     }
 
-    /// Keep only the branch through `unit`, and return each branch the
-    /// tree dropped: its head and the tree below it.
+    /// Keep the branch through `unit` and return the removed branches.
     ///
-    /// The tree below `unit` survives for the depth beneath to inherit.
-    /// With no branch through `unit` to keep, the tree ends as
-    /// [`WakeupTree::single`] leaves it, since the depth still runs that
-    /// unit.
+    /// If the tree lacks that branch, create the single-unit sequence so the next
+    /// depth can inherit it.
     pub fn retain_branch(&mut self, unit: UnitId) -> Vec<(UnitId, Self)> {
         let mut dropped = Vec::new();
         let mut kept = Vec::new();
@@ -138,10 +129,9 @@ impl WakeupTree {
     ///
     /// A branch serves a sequence here only when its unit leads what is
     /// left [Abdulla2017 p:42:13 s:Lemma 4.6 case a]. A node holds a
-    /// `UnitId` and no footprint, so the tree cannot run the commuting
-    /// test of [Abdulla2017 p:42:14 s:Lemma 4.6 case b]; an equivalent
-    /// sequence can therefore graft a second branch, which costs
-    /// exploration and no cover.
+    /// `UnitId`, so an equivalent sequence can create another branch and add work.
+    ///
+    /// Facts: `explore.dpor.wakeup_independence`.
     pub fn insert<F>(&mut self, sequence: &[SeqEvent], precedes: &F)
     where
         F: Fn(usize, usize) -> bool,
@@ -178,7 +168,6 @@ impl WakeupTree {
         }
     }
 
-    /// Attach `sequence` to this node as one new branch, last in order.
     fn graft(&mut self, sequence: &[SeqEvent]) {
         let mut branch = Self::new();
         for event in sequence.iter().rev() {

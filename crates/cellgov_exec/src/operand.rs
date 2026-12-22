@@ -1,8 +1,6 @@
-//! Operand-field arithmetic over a 32-bit instruction word, shared by the
-//! PPU and SPU fuzz descriptors.
+//! Packs and extracts operands for PPU and SPU instruction descriptors.
 //!
-//! A field is a mask over the word. Its value is the masked bits packed
-//! low, in bit order, so a field need not be contiguous.
+//! A field's mask can select noncontiguous bits. The extracted value packs them low in bit order.
 
 use std::collections::BTreeSet;
 

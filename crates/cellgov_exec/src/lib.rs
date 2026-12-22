@@ -1,13 +1,4 @@
-//! Seam between architecture interpreters and the runtime.
-//!
-//! Owns the `ExecutionUnit` trait, its input `ExecutionContext`, its
-//! return-shape `ExecutionStepResult`, the `YieldReason` vocabulary,
-//! and a `FakeIsaUnit` for pressure-testing the runtime contract
-//! without a real arch unit. [`operand`] holds the operand-field
-//! arithmetic the PPU and SPU fuzz descriptors share.
-//!
-//! No dependency on a concrete scheduler. Architecture-specific
-//! decoding lives in `cellgov_ppu` / `cellgov_spu`, not here.
+//! Defines the execution contract between architecture interpreters and the runtime.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

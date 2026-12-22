@@ -2,6 +2,9 @@ fact_id	tag
 dpor.counterexample.source_dpor_growth	topic:dpor
 dpor.epoch.fasttrack_overhead	topic:happens_before
 dpor.observers.two_unread_writes	topic:dpor
+explore.dpor.next_transition	topic:explore.dpor
+explore.dpor.wakeup_independence	topic:explore.dpor
+explore.dpor.weak_initial	topic:explore.dpor
 hw.address_space.primary_stack_size.1	topic:hw.address_space.primary_stack_size
 hw.address_space.primary_stack_size.1	unit:address_space
 hw.address_space.primary_stack_size.2	topic:hw.address_space.primary_stack_size
@@ -438,6 +441,11 @@ hw.ehci.schedule_that_the_kernel_builds.4	unit:ehci
 hw.ehci.schedule_that_the_kernel_builds.5	image:lv2_kernel
 hw.ehci.schedule_that_the_kernel_builds.5	topic:hw.ehci.schedule_that_the_kernel_builds
 hw.ehci.schedule_that_the_kernel_builds.5	unit:ehci
+hw.mfc.barriers.fence_order	unit:mfc
+hw.mfc.barriers.mfceieio	unit:mfc
+hw.mfc.barriers.mfcsync	unit:mfc
+hw.mfc.barriers.queue_order	unit:mfc
+hw.mfc.barriers.tag_order	unit:mfc
 hw.mfc.list_fault.bad_ea	unit:mfc
 hw.mfc.list_fault.bad_size	unit:mfc
 hw.mfc.mfc_commands.1	topic:hw.mfc.mfc_commands
@@ -739,6 +747,8 @@ hw.ppu.access.low_load	unit:ppu_storage
 hw.ppu.access.null_load	unit:ppu_storage
 hw.ppu.address.real_mode_range	unit:ppu_translation
 hw.ppu.address.sf0_access	unit:ppu_translation
+hw.ppu.barriers.eieio_order	unit:ppu
+hw.ppu.barriers.isync_fetch	unit:ppu
 hw.ppu.cell_bp_vr.1	topic:hw.ppu.cell_bp_vr
 hw.ppu.cell_bp_vr.1	unit:ppu
 hw.ppu.cell_bp_vr.2	topic:hw.ppu.cell_bp_vr
@@ -813,6 +823,9 @@ hw.ppu.initial_stack_frame.5	topic:hw.ppu.initial_stack_frame
 hw.ppu.initial_stack_frame.5	unit:ppu
 hw.ppu.initial_stack_frame.6	topic:hw.ppu.initial_stack_frame
 hw.ppu.initial_stack_frame.6	unit:ppu
+hw.ppu.interrupt.dsisr_protection	unit:ppu
+hw.ppu.interrupt.dsisr_store	unit:ppu
+hw.ppu.interrupt.dsisr_translation	unit:ppu
 hw.ppu.kernel_partition.1	image:lv1
 hw.ppu.kernel_partition.1	topic:hw.ppu.kernel_partition
 hw.ppu.kernel_partition.1	unit:ppu
@@ -2114,6 +2127,7 @@ hw.spu.atomic_refusal.segment_dar	topic:hw.spu.atomic_refusal
 hw.spu.atomic_refusal.segment_dar	unit:spu
 hw.spu.atomic_refusal.segment_flag	topic:hw.spu.atomic_refusal
 hw.spu.atomic_refusal.segment_flag	unit:spu
+hw.spu.barriers.dsync_order	unit:spu
 hw.spu.branch_costs.1	topic:hw.spu.branch_costs
 hw.spu.branch_costs.1	unit:spu
 hw.spu.branch_costs.10	topic:hw.spu.branch_costs
@@ -2166,6 +2180,7 @@ hw.spu.coherence.fetch_order	topic:hw.spu.coherence
 hw.spu.coherence.fetch_order	unit:spu
 hw.spu.coherence.prefetched_word	topic:hw.spu.coherence
 hw.spu.coherence.prefetched_word	unit:spu
+hw.spu.coherence.sync_fetch	unit:spu
 hw.spu.conversion_scales.1	topic:hw.spu.conversion_scales
 hw.spu.conversion_scales.1	unit:spu
 hw.spu.conversion_scales.2	topic:hw.spu.conversion_scales
@@ -2247,6 +2262,7 @@ hw.spu.mailboxes.3	topic:hw.spu.mailboxes
 hw.spu.mailboxes.3	unit:spu
 hw.spu.mailboxes.4	topic:hw.spu.mailboxes
 hw.spu.mailboxes.4	unit:spu
+hw.spu.mailboxes.outbound_status	unit:spu
 hw.spu.observation.executable_model_validation	unit:spu
 hw.spu.observation.final_state	unit:spu
 hw.spu.own_put_timing.reservation_loss	unit:spu

@@ -11,9 +11,8 @@
 //!   footprint pair reaches that order, because the wake names a unit
 //!   and the released step emits no wait.
 //!
-//! [`Execution::races`] names the pairs that only their own conflict
-//! order holds apart, so an edge added here removes a race, and with it
-//! a reversal the search owed.
+//! [`Execution::races`] finds conflicts for which no intermediate event imposes the
+//! order.
 
 use crate::decision::DecisionLog;
 use crate::dependency::StepFootprint;
@@ -159,12 +158,10 @@ impl HappensBefore {
     }
 }
 
-/// Positions one unit's events sit at.
+/// Positions of one unit's events.
 ///
-/// A conflict scan visits every one, because a step that rides a
-/// landing conflicts with every step and no property of a footprint
-/// narrows the walk. The scan over a window is quadratic in its steps;
-/// `rider_scan_tests` pins the count.
+/// A step that rides a landing conflicts with every other step, so the worst-case scan
+/// cost is quadratic.
 #[derive(Debug, Clone, Default)]
 struct UnitEvents {
     all: Vec<usize>,
@@ -175,12 +172,9 @@ struct UnitEvents {
 pub struct Execution {
     events: Vec<Event>,
     by_unit: BTreeMap<UnitId, UnitEvents>,
-    /// Per event, the parked units its wakes returned to runnable.
+    /// Per-event wakes that released a park.
     ///
-    /// The `WakeUnit` arm sets its target runnable whether or not a park
-    /// holds it, so [`StepFootprint::wake_targets`] alone witnesses no
-    /// release; a target already in the recorded runnable set runs
-    /// without the wake.
+    /// [`StepFootprint::wake_targets`] also includes targets that were already runnable.
     releases: Vec<Vec<UnitId>>,
 }
 
@@ -190,23 +184,17 @@ impl Execution {
         Self::default()
     }
 
-    /// Append the event one unit's step retired.
+    /// Append an event without recording any releases.
     ///
-    /// The event names no runnable set, so a wake it carries releases
-    /// nothing: the relation is short of an edge, which costs
-    /// exploration and no cover. [`Execution::push_with_runnable`]
-    /// takes the set that witnesses a release.
+    /// Use [`Execution::push_with_runnable`] to include wake edges.
     pub fn push(&mut self, unit: UnitId, footprint: StepFootprint) {
         self.push_event(unit, footprint, Vec::new());
     }
 
-    /// Append the event one unit's step retired, with the units the
-    /// schedule found runnable when it chose that step.
+    /// Append an event with the runnable set at selection.
     ///
-    /// A wake target absent from `runnable` was parked, so the wake
-    /// released it. An empty `runnable` names no set at all, since the
-    /// schedule chose from a set that held at least the unit that ran;
-    /// such an event releases nothing.
+    /// For a nonempty `runnable` set, record a release for each wake target outside
+    /// the set. An empty set records no releases.
     pub fn push_with_runnable(
         &mut self,
         unit: UnitId,
@@ -315,10 +303,7 @@ impl Execution {
         let mut clocks: Vec<ClockVector> = Vec::with_capacity(self.events.len());
         let mut cost = ClockCost::default();
         let mut latest_of_unit: BTreeMap<UnitId, usize> = BTreeMap::new();
-        // The wake that ended a unit's park, until the step it released
-        // consumes it. A unit holds one entry at a time: a second wake
-        // before that target runs again finds it runnable, and releases
-        // nothing.
+        // Keep the wake that ends each park until the released step consumes it.
         let mut pending_wake: BTreeMap<UnitId, usize> = BTreeMap::new();
 
         for (index, event) in self.events.iter().enumerate() {
@@ -344,11 +329,8 @@ impl Execution {
                     }
                 }
             }
-            // No footprint pair orders a wake before the step it
-            // released (see the module doc), so this join is the one
-            // edge that does. Without it a reversal can name a unit
-            // still parked where the branch sits, and the search drops
-            // that branch.
+            // A wake and the step it releases need this edge because their footprints
+            // alone cannot order them.
             if let Some(waker) = pending_wake.remove(&event.id.unit) {
                 clock.join(&clocks[waker]);
                 cost.joins += 1;
@@ -356,8 +338,6 @@ impl Execution {
             clock.raise(event.id.unit, index);
             cost.widest_clock = cost.widest_clock.max(clock.len());
             latest_of_unit.insert(event.id.unit, index);
-            // `releases` omits a wake that found its target runnable:
-            // see the doc on that field.
             for woken in &self.releases[index] {
                 pending_wake.entry(*woken).or_insert(index);
             }
@@ -385,7 +365,6 @@ impl Execution {
             self.events.len(),
             "the relation covers a different execution",
         );
-        // Every clock names its own event at its own position.
         for (index, event) in self.events.iter().enumerate() {
             assert_eq!(
                 hb.clocks[index].get(event.id.unit),
@@ -430,9 +409,8 @@ impl Execution {
     ) -> bool {
         let second_unit = self.events[second].id.unit;
         for (&unit, positions) in &self.by_unit {
-            // The latest event of `unit` before `second` that
-            // happens-before it. A clock names its own event for its
-            // own unit, so that one unit answers from program order.
+            // The current unit's clock names the event itself. Use program order to
+            // get its predecessor.
             let latest = if unit == second_unit {
                 let below = positions.all.partition_point(|&at| at < second);
                 match below.checked_sub(1) {

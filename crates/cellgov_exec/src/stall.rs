@@ -1,13 +1,10 @@
 //! A unit parked on a blocking channel, and the event that ends the park.
 
-/// The event that gives a stalled channel a non-zero count.
+/// The event that permits a unit to retry its stalled access.
 ///
-/// The runtime wakes a stalled unit only on its channel's own event, and
-/// the unit then runs the stalled access again. A unit that can take an
-/// interrupt parks on [`StallWake::Event`] instead, since an interrupt
-/// ends any stall.
+/// A unit that can take an interrupt parks on [`StallWake::Event`].
 ///
-/// [CBE-Handbook p:447 s:17.1.6] a blocked access stalls until the channel changes or the SPU is interrupted.
+/// [CBE-Handbook p:447 s:17.1.6] A blocked access stalls until the channel changes or the SPU takes an interrupt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum StallWake {
     /// A message arrives in the unit's inbound mailbox.
@@ -37,12 +34,9 @@ pub enum StallWake {
     ///
     /// [CBEA p:143 s:9.10] a second write of MFC_WrMSSyncReq stalls until the transfers the first write tracks complete.
     MultisourceSync,
-    /// An event the unit's mask enables occurs. Every event source's
-    /// producer ends this park, and a unit whose event is still masked
-    /// parks again. A unit that can take an interrupt parks on this wake
-    /// whatever channel it stalled on.
+    /// An event source wakes the unit, which parks again if the mask still disables the event.
     ///
-    /// [CBEA p:147 s:9.11.1] a read of SPU_RdEventStat with count 0 stalls, a wait on event.
+    /// [CBEA p:147 s:9.11.1] A read of `SPU_RdEventStat` stalls when the count is zero.
     Event,
 }
 

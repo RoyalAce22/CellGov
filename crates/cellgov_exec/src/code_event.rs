@@ -1,12 +1,6 @@
-//! The instruction-modification events a unit retires, in program order,
-//! for the runtime's record of unsynchronized code fetches.
+//! Records instruction-modification events in program order for detection of unsynchronized code fetches.
 //!
-//! [PPC-Book2 p:11 s:1.8] after a store into an instruction location,
-//! running that location is boundedly undefined until the program runs
-//! the instruction-modification sequence. The runtime runs the stored
-//! instruction as soon as the store commits, so it records each fetch
-//! that relies on that. The events reach it in program order, so the
-//! record does not depend on where a batch ends.
+//! Facts: `hw.ppu.coherence.instruction_sequence`.
 
 /// One retired event of a unit that bears on code coherence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -46,11 +40,10 @@ pub enum CodeEvent {
     },
     /// `isync`.
     Isync,
-    /// A context-synchronizing instruction other than `isync`, such as
-    /// `sc` [PPC-Book3 p:4 s:1.6.1].
+    /// A context-synchronizing instruction distinct from [`Self::Isync`], such as `sc` [PPC-Book3 p:4 s:1.6.1].
     ///
-    /// [PPC-Book2 p:12 s:1.8] it ends the sequence only for a unit that
-    /// runs code another unit modified; for its own stores a unit needs
-    /// `isync`.
+    /// The runtime accepts this event at the end of the sequence only for code another unit modifies.
+    ///
+    /// Facts: `hw.ppu.coherence.reader_sequence`, `hw.ppu.coherence.sequence_order`.
     ContextSync,
 }

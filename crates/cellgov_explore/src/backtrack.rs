@@ -5,11 +5,9 @@
 //! backtrack point at the earlier event of each race; every backtrack
 //! point becomes one schedule to replay, and two points can reach one
 //! equivalence class [FlanaganGodefroid2005 p:6 s:3 footnote 3].
-//! Figure 3 reads the next transition of every
-//! process at every state, including a disabled one
-//! [FlanaganGodefroid2005 p:5 s:3]; this search learns a step's
-//! footprint only once the step runs, so a unit blocked through every
-//! execution names no backtrack point.
+//! The search learns a step's footprint only after it runs, so a unit that stays blocked names no backtrack point.
+//!
+//! Facts: `explore.dpor.next_transition`.
 
 use crate::classify::{BaselineRun, ExplorationResult, ScheduleRecord};
 use crate::config::ExplorationConfig;
@@ -58,24 +56,18 @@ where
         stop: baseline_stop,
     };
     let total_branching_points = log.branching_count();
-    // Each replay builds and drops its own runtime, so a break that
-    // only one replay found is readable in that iteration alone.
     let mut first_invariant_break = rt.lv2_host().observability().first_invariant_break_line();
     let mut first_mfc_exception = rt.mfc_exception_at_drain().map(|e| e.to_string());
 
-    // Every candidate ends with the unit it forces, so the baseline's
-    // empty prefix is not one of them and needs no entry here.
     let mut seen: BTreeSet<Prefix> = BTreeSet::new();
     let mut worklist: Vec<Candidate> = Vec::new();
     let mut schedules_pruned = 0usize;
     let mut dropped_reversals = 0usize;
-    // One entry per undeliverable reversal: its prefix and the race's
-    // two events. Two races over the same pair of positions can still
-    // name different units, so the key carries the events whole.
+    // Include unit identities so races at the same positions count separately when
+    // they involve different units.
     let mut dropped_seen: BTreeSet<(Prefix, Race)> = BTreeSet::new();
 
-    // A truncated execution's race set covers a prefix of the
-    // workload, so it names no backtrack point worth replaying.
+    // Only maximal executions supply backtrack points.
     if !baseline_stop.is_truncated() {
         push_candidates(
             &log,
@@ -114,10 +106,8 @@ where
             first_mfc_exception = rt.mfc_exception_at_drain().map(|e| e.to_string());
         }
         let truncated = stop.is_truncated();
-        // The fallback can drift a replay off its prefix, and the
-        // record would then name a `branch_step` it never reached. A
-        // truncated replay is short of its prefix because a truncating
-        // stop gets no point, which is no drift.
+        // A truncated replay may end before the forced choice. For a maximal replay,
+        // failure to reach that choice invalidates the record.
         debug_assert!(
             (truncated || log.points().len() >= candidate.prefix.len())
                 && log

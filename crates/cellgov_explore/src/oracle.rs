@@ -62,9 +62,7 @@ pub struct OracleExplorationResult {
 /// Like [`crate::explore()`] but also captures named regions from every
 /// run.
 ///
-/// Returns `None` if the baseline has no branching points. A baseline
-/// that stopped short withdraws every divergence claim, exactly as in
-/// [`crate::explore()`].
+/// Returns `None` if the baseline has no branching points.
 pub fn explore_with_regions<F>(
     make_runtime: F,
     config: &ExplorationConfig,
@@ -89,9 +87,8 @@ where
     if exploration.total_branching_points == 0 {
         return None;
     }
-    // Nothing in the type system pairs these two: the callback and the
-    // schedule record fire from separate tests. One without the other
-    // shifts every later region against the record beside it.
+    // The callback and schedule record use separate conditions. A mismatch shifts all
+    // later snapshots against their records.
     debug_assert_eq!(
         alternates.len(),
         exploration.schedules.len(),

@@ -1,8 +1,4 @@
-//! The crate's exploration entry points, over optimal DPOR:
-//! [`crate::optimal::explore_optimal`] does the search, and these two
-//! wrap it in the shape a driver asks for -- one reports nothing when a
-//! workload holds no choice, the other reports the baseline's facts
-//! either way.
+//! Workload and window entry points for [`crate::optimal::explore_optimal`].
 
 use crate::classify::ExplorationResult;
 use crate::config::ExplorationConfig;
@@ -11,17 +7,10 @@ use cellgov_core::Runtime;
 
 /// Run bounded schedule exploration on a workload.
 ///
-/// Returns `None` if the baseline run has no branching points;
-/// [`explore_window`] reports the baseline's facts in that case
-/// instead.
+/// Returns `None` if the baseline has no branching points. Use [`explore_window`] to
+/// get a result in that case.
 ///
-/// The search calls `make_runtime` once, snapshots the runtime it
-/// returns, and restores that snapshot per execution. A driver that
-/// hands over a runtime it already advanced -- a window of a title
-/// boot -- can explore from there, handing it over as `move || rt`.
-///
-/// An execution that stopped short contributes no divergence; see
-/// [`crate::classify::ScheduleRecord::truncated`].
+/// Pass an already advanced runtime as `move || rt` to explore from its current state.
 pub fn explore<F>(make_runtime: F, config: &ExplorationConfig) -> Option<ExplorationResult>
 where
     F: FnOnce() -> Runtime,
@@ -30,17 +19,11 @@ where
     (result.total_branching_points > 0).then_some(result)
 }
 
-/// [`explore`] that reports the baseline's facts even when the run
-/// holds no branching point.
+/// Run [`explore`] and report the baseline even if there are no branching points.
 ///
-/// A driver that explores a window of a longer run reads
-/// [`ExplorationResult::baseline_steps`] and
-/// [`ExplorationResult::baseline_stop`] to say which part of the
-/// workload its verdict covers. With no branching point the verdict
-/// rests on the baseline alone:
-///
-/// - schedule-stable when the baseline ran itself out;
-/// - inconclusive when it stopped short or committed no step.
+/// With no branching point, the verdict is schedule-stable when the baseline is
+/// maximal, it commits at least one step, and the search hits no bound. Otherwise the
+/// verdict is inconclusive.
 pub fn explore_window<F>(make_runtime: F, config: &ExplorationConfig) -> ExplorationResult
 where
     F: FnOnce() -> Runtime,

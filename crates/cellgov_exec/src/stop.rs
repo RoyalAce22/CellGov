@@ -1,11 +1,10 @@
 //! The stopped state a unit reports when its own instruction stops it,
 //! and the refusals a restart can meet.
 
-/// A unit's stopped state, in the two words the SPE problem-state
-/// registers report it in.
+/// The stopped state in the SPE problem-state registers.
 ///
-/// [CBEA p:93 s:8.5.2] SPU_Status reports why the SPU stopped and the stop code.
-/// [CBEA p:95 s:8.5.3] SPU_NPC holds the address the SPU resumes at.
+/// [CBEA p:93 s:8.5.2] `SPU_Status` reports why the SPU stopped and the stop code.
+/// [CBEA p:95 s:8.5.3] `SPU_NPC` holds the address where the SPU resumes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct StopRegisters {
     /// The `SPU_Status` word, with the run bit clear.

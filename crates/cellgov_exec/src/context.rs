@@ -1,9 +1,4 @@
-//! The readonly view exposed to a running execution unit.
-//!
-//! The shared memory view is frozen for the duration of a single
-//! `run_until_yield` call; new commits become visible only on the
-//! unit's next scheduled invocation. Enforced structurally via the
-//! immutable borrow of `GuestMemory` held by `ExecutionContext`.
+//! Gives a running unit a frozen view of runtime state at step entry.
 
 use crate::interrupt_return::CompareFields;
 use crate::unit::PpeIssuePressure;
@@ -12,12 +7,10 @@ use cellgov_mem::GuestMemory;
 use cellgov_sync::ReservationTable;
 use cellgov_time::GuestTicks;
 
-/// Readonly view of runtime state passed into `run_until_yield`.
+/// Frozen input for `run_until_yield`.
 ///
-/// Units publish changes only by emitting `Effect` packets in their
-/// step result. The one write through the context is the flag
-/// [`Self::inbound_mailbox`] and [`Self::mailbox_occupancy`] set, which
-/// records a read and carries no guest state.
+/// The explorer uses inbound mailbox reads to detect dependencies between steps.
+/// Units publish guest state through effects.
 #[derive(Debug, Clone, Copy)]
 pub struct ExecutionContext<'a> {
     memory: &'a GuestMemory,
@@ -39,9 +32,6 @@ pub struct ExecutionContext<'a> {
     dma_next_sequence: u64,
     oldest_mfc_transfer: Option<u64>,
     inbound_mailbox: &'a [u32],
-    /// Set when the unit reads [`Self::inbound_mailbox`], so the
-    /// runtime knows the step read its mailbox. It records what the
-    /// unit observed and carries no guest state.
     mailbox_read: Option<&'a core::cell::Cell<bool>>,
     ppe_siblings: u32,
     ppe_sibling_pressure: PpeIssuePressure,
@@ -275,10 +265,7 @@ impl<'a> ExecutionContext<'a> {
         }
     }
 
-    /// The DMA queue's view of the unit's MFC at the start of the step:
-    /// the sequence the queue gives the next command it takes, and the
-    /// sequence of the oldest command still queued that moves bytes to
-    /// or from the unit's local store, whoever issued it.
+    /// Attaches the DMA queue sequence and the [`Self::oldest_mfc_transfer`] at step start.
     #[inline]
     pub const fn with_mfc_transfer_view(self, next_sequence: u64, oldest: Option<u64>) -> Self {
         Self {
@@ -434,12 +421,10 @@ impl<'a> ExecutionContext<'a> {
         self.memory
     }
 
-    /// Committed-state half of the conditional-store verdict: whether
-    /// `unit` currently holds a reservation per the installed table.
-    /// Returns `false` when no table was attached via
-    /// [`Self::with_reservations`]. The unit's own local reservation
-    /// register is the other half; `stwcx` / `putllc` succeed only
-    /// when both agree.
+    /// Whether the committed table holds a reservation for `unit`.
+    ///
+    /// Without an attached table, returns `false`. PPU and SPU conditional stores also
+    /// require a matching local reservation.
     #[inline]
     pub fn reservation_held(&self, unit: UnitId) -> bool {
         match self.reservations {
@@ -473,11 +458,7 @@ impl<'a> ExecutionContext<'a> {
         self.register_writes
     }
 
-    /// The stepping unit's own clock at the start of this step.
-    ///
-    /// A PPE batch reads it to find its next grid line. Two PPE steps
-    /// that the explorer calls independent commute only while each grid
-    /// line follows its own unit's clock.
+    /// The unit's clock at step start, which determines the PPE thread's next grid line.
     #[inline]
     pub const fn current_tick(&self) -> GuestTicks {
         self.current_tick
@@ -490,10 +471,7 @@ impl<'a> ExecutionContext<'a> {
         self.time_base
     }
 
-    /// Whether the runtime wants per-instruction `(pc, state_hash)`
-    /// fingerprints captured this step. Units that support tracing
-    /// read this and gate their `per_step_hashes` push on it; units
-    /// that do not just ignore it.
+    /// Whether the unit should collect per-instruction fingerprints for this step.
     #[inline]
     pub const fn trace_per_step(&self) -> bool {
         self.trace_per_step

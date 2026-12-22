@@ -9,25 +9,13 @@ use cellgov_ps3_abi::hw::ppu_issue::{PPU_DERAT_CLASSES, PPU_L2_RC_MACHINES};
 use cellgov_time::Budget;
 use std::cmp::Reverse;
 
-/// Coarse runnability state queried by the scheduler.
-///
-/// Finer-grained reasons for the most recent yield live in
-/// [`crate::YieldReason`]; internal arch state lives on the unit
-/// itself.
-///
-/// Discriminants are part of the binary trace format.
+/// Scheduler status with discriminants that match the binary trace format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::VariantArray)]
 #[repr(u8)]
 pub enum UnitStatus {
     /// Eligible to be scheduled.
     Runnable = 0,
-    /// Parked, waiting on an external event. The scheduler sees only
-    /// the opaque state and skips the unit. The subsystem that parks
-    /// the unit keeps the reason:
-    ///
-    /// - the commit pipeline in `cellgov_core`, for mailbox, event and
-    ///   DMA waits;
-    /// - `cellgov_lv2`, for LV2 waits such as a PPU thread `join`.
+    /// Waits for an external event. The subsystem that parks the unit keeps the reason.
     Blocked = 1,
     /// Has raised a fault; kept out of the runnable set. Return to
     /// `Runnable` is architecture-specific.
@@ -44,19 +32,7 @@ pub enum UnitStatus {
     Suspended = 4,
 }
 
-/// What a PPE thread's recent work costs another PPE thread.
-///
-/// The fields hold five kinds of cost:
-///
-/// - the cycles the thread's stalls at the shared issue point add to each
-///   instruction of the other thread, past the cycle it is ready;
-/// - the interval the thread's own issues leave a thread it outranks;
-/// - the thread's share of recent cycles in LV2 calls, which slows the
-///   other thread's LV2 calls;
-/// - the tasks the thread's misses keep on the read-and-claim machines of
-///   the shared L2, which the other thread's misses wait for;
-/// - the thread's entries in the shared data ERAT, which take ways from
-///   the other thread's entries.
+/// Timing pressure that one PPE thread reports to another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PpeIssuePressure {
     /// Added to each instruction other than a multiply or a VSU
@@ -73,11 +49,7 @@ pub struct PpeIssuePressure {
     /// whole length, so the receiving thread waits it on top of its hold
     /// for the sibling's dispatch group.
     pub divide_cycles: u32,
-    /// The fraction of a cycle, out of 256, the divide stalls add past
-    /// [`Self::divide_cycles`].
-    ///
-    /// The receiving thread carries it from one instruction to the next,
-    /// and waits one cycle more each time the carry reaches a whole cycle.
+    /// Divide stall remainder in 1/256 cycles. The receiving thread carries it across instructions.
     pub divide_fraction: u32,
     /// The share, out of 256, of a multiply's own unit hold that the
     /// multiply waits again on top of [`Self::multiply_cycles`].
@@ -133,13 +105,9 @@ pub struct PpeIssuePressure {
     ///
     /// A receiving thread has only the machines these tasks leave free.
     pub l2_tasks: [L2Task; PPU_L2_RC_MACHINES],
-    /// The thread's cycle when [`Self::l2_tasks`] cut a task's remaining
-    /// cycles to the longest task a machine takes, or zero.
+    /// Cycle when [`Self::l2_tasks`] caps a task's remaining cycles, or zero without a cap.
     ///
-    /// A thread whose machines stay that far ahead sends the same tasks
-    /// after each step. The receiving thread reads a change of this cycle
-    /// as a step of the thread, and counts the tasks from its own cycle
-    /// again.
+    /// A change tells the receiving thread to count the reported tasks from its own current cycle.
     pub l2_epoch: u64,
     /// The thread's entries in each class of the data ERAT that both PPE
     /// threads share, by class.
@@ -246,34 +214,11 @@ impl PpeIssuePressure {
         derat_source: None,
     };
 
-    /// The larger of each field, with the divide stall taken whole and the
-    /// L2 epochs summed.
+    /// Combines pressure from two threads for one receiving thread.
     ///
-    /// [`Self::divide_cycles`] and [`Self::divide_fraction`] are one stall,
-    /// so the two come from the pressure whose divide stall is the larger.
-    /// [`Self::l2_tasks`] keeps the longest tasks of the two, because
-    /// the L2 has no more machines than one list holds.
-    ///
-    /// [`Self::l2_epoch`] is the wrapping sum of the two. Each thread's
-    /// cycle only grows, so the sum changes when either thread steps with a
-    /// task cut. The larger of the two would miss a step of the thread with
-    /// the smaller cycle. Two changes between two reads can cancel: one
-    /// thread's cycle grows by the cycle that another drops to 0.
-    ///
-    /// [`Self::derat`] and [`Self::derat_source`] come whole from one
-    /// pressure, chosen by `larger_erat`. The PPE has one other hardware
-    /// thread, so one thread's entries stand for it. A sum of the use
-    /// counts of several threads would change whenever a thread blocks or
-    /// wakes. The thread that gives [`Self::derat`] changes in these cases:
-    ///
-    /// - It blocks while another thread is runnable.
-    /// - Another thread wakes.
-    /// - Another thread's entries come to take more ways.
-    ///
-    /// With no other thread runnable it does not change
-    /// ([`ExecutionUnit::ppe_derat_source`]). The receiving thread takes a
-    /// new thread's counts as seen, and reads no class as a lookup
-    /// ([`Self::derat_source`]).
+    /// - Keeps the larger value for each scalar cost, with the divide stall and its fraction kept together.
+    /// - Keeps the longest tasks that fit the L2 machines and adds their epochs with wrapping arithmetic.
+    /// - Keeps data ERAT entries and their use counts from one source. See [`Self::derat_source`].
     #[must_use]
     pub fn max(self, other: Self) -> Self {
         // The producer splits one divide stall, in 1/256 cycle, into whole
@@ -337,11 +282,7 @@ fn longest_tasks(
     out
 }
 
-/// Canonical PPU fingerprint input set.
-///
-/// One field list shared by three consumers: `PpuState::state_hash`
-/// folds exactly these fields, `TraceRecord::PpuStateFull` carries
-/// them, and the zoom diff walker enumerates them.
+/// The shared field list for the PPU state hash, full trace records and register diffs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PpuFingerprint {
     /// General-purpose registers r0..r31.
@@ -372,10 +313,7 @@ pub struct PpuFingerprint {
     pub supervisor: u64,
 }
 
-/// Canonical SPU fingerprint input set.
-///
-/// The SPU counterpart of [`PpuFingerprint`]: `SpuState::state_hash`
-/// folds exactly these fields.
+/// The SPU counterpart of [`PpuFingerprint`], with the fields that `SpuState::state_hash` uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpuFingerprint {
     /// Registers r0..r127, byte 0 of each the most significant.
@@ -392,19 +330,10 @@ pub struct SpuFingerprint {
     pub reservation_line: Option<u64>,
 }
 
-/// A resumable execution unit: something that can take a budget, run
-/// for some guest time, and return a step result.
+/// A resumable unit with a per-step instruction allowance.
 ///
-/// Implementations communicate with the runtime through
-/// `ExecutionContext` input and `Effect` output only. They do not
-/// import scheduler types and do not mutate guest-visible state
-/// directly.
-///
-/// **Snapshot rule (required for replay).** `Self::Snapshot` must be
-/// pure deterministic data: no raw pointers, no host handles, no
-/// allocator-dependent internals, no mutex guards, no references
-/// into runtime-owned memory. A snapshot must be reconstructible
-/// into an equivalent unit state on a different host.
+/// An implementation reads [`ExecutionContext`] and publishes guest state through effects.
+/// Its snapshot must contain deterministic data that can reconstruct equivalent unit state on another host.
 pub trait ExecutionUnit {
     /// Pure deterministic state capture used for replay and assertions.
     type Snapshot;
@@ -415,13 +344,10 @@ pub trait ExecutionUnit {
     /// Coarse runnability state queried by the scheduler.
     fn status(&self) -> UnitStatus;
 
-    /// Run until the unit yields, consuming up to `budget` and
-    /// observing only the readonly state in `ctx`.
+    /// Runs until the unit yields or reaches the instruction limit in `budget`.
     ///
-    /// Effects are pushed into `effects` in emission order. The
-    /// runtime relies on stable intra-step ordering for validation,
-    /// conflict diagnostics, fault attribution, and trace
-    /// reconstruction.
+    /// The unit reads frozen state through `ctx` and appends effects in emission order.
+    /// The result reports a separate cost that the runtime converts to guest ticks.
     fn run_until_yield(
         &mut self,
         budget: Budget,
@@ -443,12 +369,9 @@ pub trait ExecutionUnit {
         Vec::new()
     }
 
-    /// Drain full-register snapshots collected during the most recent
-    /// `run_until_yield` inside the unit's configured zoom-in window.
-    /// Each entry is `(step, pc, fingerprint)` in retirement order,
-    /// where `step` is the unit's retirement counter at capture -- the
-    /// same units the window bounds use -- so a window that opens
-    /// mid-run still stamps each snapshot with its true step.
+    /// Drains PPU snapshots from the last step's zoom window in retirement order.
+    ///
+    /// Each tuple holds the unit's retirement counter, the PC and the fingerprint.
     fn drain_retired_state_full(&mut self) -> Vec<(u64, u64, PpuFingerprint)> {
         Vec::new()
     }
@@ -502,14 +425,9 @@ pub trait ExecutionUnit {
         Vec::new()
     }
 
-    /// Notify the unit that guest memory in `[addr, addr+len)` was
-    /// written by the commit pipeline.
+    /// Marks cached code state stale for the committed range `[addr, addr + len)`.
     ///
-    /// Any unit that caches decoded instructions, a translation-block
-    /// index, a shadow PC ring, or anything else derived from guest
-    /// code must override this to mark affected slots stale; the
-    /// default no-op is correct only for units that derive nothing
-    /// from guest code (synthetic / scenario units).
+    /// Each unit that caches state derived from guest code must override this method.
     fn invalidate_code(&mut self, _addr: u64, _len: u64) {}
 
     /// Whether this unit holds guest-code-derived state that needs invalidation.
@@ -663,12 +581,9 @@ pub trait ExecutionUnit {
         false
     }
 
-    /// What this PPE thread's recent stalls at the issue point the PPE's
-    /// threads share add to each instruction of another one.
+    /// The pressure this PPE thread adds to its sibling.
     ///
-    /// The runtime gives a PPE thread's step the largest of its runnable
-    /// siblings' values (`ExecutionContext::ppe_sibling_pressure`), with
-    /// the issue interval only from siblings that outrank it.
+    /// The runtime passes the merged pressure through [`ExecutionContext::ppe_sibling_pressure`].
     fn ppe_issue_pressure(&self) -> PpeIssuePressure {
         PpeIssuePressure::NONE
     }
@@ -683,33 +598,20 @@ pub trait ExecutionUnit {
         None
     }
 
-    /// Hash of the unit's private memory the guest reads back, or `None`
-    /// for a unit with none.
+    /// Hash of the unit's guest-visible private memory, or `None` if it has none.
     ///
-    /// An SPU's local store is such memory: a program computes in it,
-    /// and two schedules can leave the committed memory equal and the
-    /// local store different. Its signal-notification registers and
-    /// outbound mailboxes are such memory too, because another processor
-    /// writes or reads them. The schedule explorer folds this hash beside
-    /// the committed-memory hash into the observable its verdict
-    /// compares. Registers stay outside this hash.
+    /// The schedule explorer compares it with committed memory. Include SPU local store, signal-notification registers and outbound mailboxes.
     fn local_memory_hash(&self) -> Option<u64> {
         None
     }
 
-    /// Return `(shadow_hits, shadow_misses)` for units with a
-    /// predecoded instruction shadow; others report `(0, 0)`. A
-    /// high miss ratio indicates fetches outside the shadowed
-    /// region (e.g. PRX bodies) falling back to decode-on-fetch.
+    /// Returns `(shadow_hits, shadow_misses)`, or `(0, 0)` without predecoded code.
     fn shadow_stats(&self) -> (u64, u64) {
         (0, 0)
     }
 
-    /// Snapshot the unit's current arch-neutral register state for
-    /// diagnostic dumps (e.g. CLI `COMMIT_FAULT` formatters where the
-    /// step did not produce a PC-side fault). Synthetic units leave
-    /// this `None`; PPU / SPU implementations override to return the
-    /// post-step register state.
+    /// Returns the unit's current registers for inspection and diagnostics.
+    /// Synthetic units return `None`.
     fn register_dump(&self) -> Option<crate::FaultRegisterDump> {
         None
     }
@@ -796,11 +698,9 @@ pub trait ExecutionUnit {
         Err(crate::ProblemStateError::NoProblemState)
     }
 
-    /// Start each list command that `view` no longer holds behind a fence or barrier.
+    /// Returns effects to start lists that no longer wait behind a fence or barrier.
     ///
-    /// Returns the effects that queue the started lists. The runtime calls
-    /// this after it lands transfers the unit issued, whatever the unit's
-    /// state: the MFC runs its queue apart from the SPU.
+    /// The runtime calls this after it lands the unit's transfers, even when the SPU cannot run.
     fn start_held_lists(&mut self, view: crate::MfcOrderingView) -> Vec<cellgov_effects::Effect> {
         let _ = view;
         Vec::new()

@@ -35,20 +35,14 @@ struct Run {
     /// The MFC exception the execution leaves at a drain, read before the
     /// next restore clears it.
     mfc_exception: Option<String>,
-    /// Unit this execution ran at the depth it re-decided at.
+    /// Unit chosen at the backtrack depth.
     ///
-    /// `run_one` reads this before it truncates the frame stack: a
-    /// first step the model refuses cuts that frame away, and the
-    /// record still names the alternate the run took.
+    /// Capture it before frame truncation so a refused step still has a schedule record.
     alternate_choice: Option<UnitId>,
     dropped: Drops,
 }
 
-/// Wakeup-tree branches the search gave up, by the site that gave each
-/// one up.
-///
-/// [`ExplorationResult::reversals_dropped`] carries [`Drops::total`];
-/// the split is for a test that asks which site answered.
+/// Dropped wakeup-tree branches grouped by where the search dropped them.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 struct Drops {
     /// [`choose`] met a branch whose head cannot run at the depth
@@ -57,10 +51,7 @@ struct Drops {
     /// A warp depth met an inherited branch, and the warp woke a
     /// different unit ([`Frame::warp_woke`]).
     at_warp: usize,
-    /// Visits at which a warp depth read its own tree.
-    ///
-    /// `at_warp` moves only on these visits, so a zero there says
-    /// nothing until this is above zero.
+    /// Visits that inspect an inherited wakeup tree at a warp depth.
     at_warp_visits: usize,
 }
 
@@ -96,26 +87,19 @@ struct Frame {
     /// Footprint each unit produced when the search ran it from this
     /// prefix, which is what the independence test at line 17 reads.
     footprints: BTreeMap<UnitId, StepFootprint>,
-    /// Sequences this frame already dropped, so a re-grafted sequence
-    /// costs the reversal once.
+    /// Sequences already dropped at this frame.
     ///
-    /// Every replay of the prefix above reaches the same state at this
-    /// depth, so a branch it could not take once it cannot take again.
-    /// [`Frame::drop_cost`] says what a sequence under a lost one costs.
+    /// A replay of this prefix reaches the same state, so a sequence that failed once
+    /// stays undeliverable.
     dropped: BTreeSet<Vec<UnitId>>,
-    /// Units the all-blocked time warp woke here, empty at every depth
-    /// no warp resolved.
+    /// Units a warp made runnable at this depth.
     ///
-    /// A replay of the prefix reaches the same warp, and that warp wakes
-    /// the same set, so a later execution decides from the recorded set
-    /// and the runtime's selection call after the warp delivers the
-    /// choice.
+    /// Every replay reaches the same warp and can prescribe a unit from this set for
+    /// the scheduler call after the warp.
     warp_woke: Vec<UnitId>,
 }
 
 impl Frame {
-    /// Push the frame for `depth`, with `chosen` and what it inherits,
-    /// when the stack ends just above that depth.
     fn push_at(frames: &mut Vec<Frame>, depth: usize, chosen: UnitId) {
         if depth != frames.len() {
             return;
@@ -141,9 +125,7 @@ impl Frame {
     /// - every extension of it;
     /// - every prefix of it.
     ///
-    /// That is the leaf rule of [`WakeupTree::insert`]: were the lost
-    /// one deliverable, the tree would hold the other without a second
-    /// branch.
+    /// This uses the leaf rule of [`WakeupTree::insert`].
     fn drop_cost(&mut self, head: UnitId, below: &WakeupTree) -> usize {
         let mut sequences = below.sequences();
         if sequences.is_empty() {
@@ -187,14 +169,10 @@ where
     explore_optimal_observed(make_runtime, config, |_, _| {})
 }
 
-/// [`explore_optimal`] that shows each execution's runtime to
-/// `observe` before dropping it.
+/// Run [`explore_optimal`] and pass each recorded execution's runtime to `observe`.
 ///
-/// The search calls `observe` once per execution it records, in the
-/// order [`ExplorationResult::schedules`] holds them, with `true` for
-/// the baseline. A driver that captures memory regions per schedule
-/// reads them here; the search reuses one runtime, so there is no later
-/// chance.
+/// The callback runs in record order and receives `true` for the baseline. Capture
+/// per-schedule memory before the next restore.
 pub fn explore_optimal_observed<F, O>(
     make_runtime: F,
     config: &ExplorationConfig,
@@ -218,15 +196,10 @@ where
     F: FnOnce() -> Runtime,
     O: FnMut(&Runtime, bool),
 {
-    // One composition, one start state: a driver can hand over a
-    // runtime it already advanced -- a window of a title boot -- and
-    // the search has nothing to build a second one from.
     let mut rt = make_runtime();
     let start = rt.snapshot();
     let mut frames: Vec<Frame> = Vec::new();
     let mut tally = Tally::default();
-    // The depth the next execution re-decides at; the backtrack below
-    // names it and `run_one` picks the unit there.
     let mut resume: Option<usize> = None;
 
     loop {
@@ -240,8 +213,6 @@ where
                 let truncated = stop.is_truncated();
                 observe(&rt, branch_step.is_none());
                 tally.record_stop(stop, branch_step, &run);
-                // A truncated execution's race set covers a prefix of
-                // the workload, so it owes nothing.
                 if !truncated {
                     detect_races(&run.log, &mut frames);
                 }
@@ -278,8 +249,6 @@ where
         schedules,
         bounds_hit,
         found_divergence,
-        // A sleep-set block cuts a redundant execution, so it costs no
-        // class.
         schedules_pruned: sleep_blocked,
         schedules_truncated: truncated_runs,
         schedules_refused: refused_runs,
@@ -287,8 +256,7 @@ where
     if baseline.stop.is_truncated() {
         iter.mark_baseline_truncated();
     }
-    // A sleep-set block explored no class and lost none, so it leaves
-    // the count whole.
+    // Sleep-set blocks leave the class count unchanged.
     let complete = !iter.bounds_hit && !baseline.stop.is_truncated() && dropped.total() == 0;
     let classes = iter.schedules.len().saturating_add(1);
     let mut result = classify_iteration(iter, baseline, baseline_branching, first_invariant_break);
@@ -298,7 +266,6 @@ where
     (result, dropped)
 }
 
-/// What [`search`] gathers across its executions.
 #[derive(Default)]
 struct Tally {
     schedules: Vec<ScheduleRecord>,
@@ -325,12 +292,9 @@ impl Tally {
         }
     }
 
-    /// Record an execution that stopped with `stop`: the baseline when
-    /// `branch_step` is `None`, else an alternate schedule.
+    /// Record a completed execution. A missing `branch_step` identifies the baseline.
     fn record_stop(&mut self, stop: StopReason, branch_step: Option<usize>, run: &Run) {
         let truncated = stop.is_truncated();
-        // The two tallies below count alternates alone;
-        // `mark_baseline_truncated` answers for the baseline.
         if truncated {
             self.bounds_hit = true;
         }
@@ -371,28 +335,20 @@ fn run_one(
     resume: Option<usize>,
     config: &ExplorationConfig,
 ) -> (Run, Halt) {
-    // Depths below this one replay the units they already chose.
     let fixed = resume.unwrap_or(0);
     rt.restore_into(start);
     let mut log = DecisionLog::new();
     let mut depth = 0usize;
     let mut dropped = Drops::default();
     let halt = loop {
-        // Read before the cap: the restored snapshot can carry a
-        // pending pass, and no footprint records the parks a step
-        // under it runs behind.
         if rt.has_pending_child_init() {
             break Halt::Stopped(StopReason::ChildInitUnserved);
         }
-        // An execution that reaches the cap with nothing left to run is
-        // maximal, so the step below names its stop.
         let at_cap = depth >= config.max_steps_per_run;
         if at_cap && rt.can_take_another_step() {
             break Halt::Stopped(StopReason::StepBound);
         }
-        // The sort puts the units in the runtime's own order: lowest
-        // clock first, and a tie to the lower id. So a depth that takes
-        // the first unit runs the one the runtime would.
+        // Use lowest-clock order so the first choice matches the default scheduler.
         let mut runnable: Vec<UnitId> = rt.registry().runnable_ids().collect();
         runnable.sort_by_key(|&unit| (rt.registry().clock(unit), unit));
         let deciding = deciding_set(frames, depth, &runnable);
@@ -406,26 +362,21 @@ fn run_one(
         if deciding.is_empty() {
             rt.set_scheduler(cellgov_core::LowestClockScheduler::new());
         } else {
-            // At a warp depth the first selection call finds nothing
-            // runnable and advances no cursor (see the comment in
-            // `PrescribedScheduler::select_next`), so the pass that
-            // wakes a unit delivers the prescription.
+            // The scheduler keeps this prescribed choice for the call after the warp.
             rt.set_scheduler(PrescribedScheduler::single_choice(frames[depth].chosen));
         }
         let mut step = match rt.step() {
             Ok(step) => step,
             Err(e) => break Halt::Stopped(StopReason::from_step_error(e)),
         };
-        // `can_take_another_step` and `Runtime::step` answer the same
-        // question, so a step past the cap is the two disagreeing.
+        // A step past the cap means the availability predicate disagrees with
+        // `Runtime::step`.
         debug_assert!(
             !at_cap,
             "the cap was reached, the predicate saw no step left, and one ran",
         );
         if runnable.is_empty() {
             Frame::push_at(frames, depth, step.unit);
-            // `RuntimeStep::runnable` is the set the scheduler chose
-            // from, so it is the set the warp woke.
             let woke = step.runnable.clone();
             reconcile_warp_frame(&mut frames[depth], step.unit, woke, &mut dropped);
         }
@@ -439,9 +390,6 @@ fn run_one(
         if let Err(e) = footprint.note_commit(rt, &step, &chosen_from) {
             break Halt::Stopped(StopReason::StaleObservations(e));
         }
-        // The pending pass is the same stop as at the top of the loop,
-        // read after the commit that can make it pending; a faulted step
-        // gets no decision point, like a refused commit.
         if let Some(stop) = post_commit_stop(rt, &step.result) {
             break Halt::Stopped(stop);
         }
@@ -460,9 +408,7 @@ fn run_one(
         });
         depth += 1;
     };
-    // `Run::alternate_choice` says why this reads before the truncate.
     let alternate_choice = resume.and_then(|at| frames.get(at).map(|frame| frame.chosen));
-    // A step that refused leaves the frame it pushed behind.
     frames.truncate(depth);
     let run = Run {
         hash: rt.observable_hash(),
@@ -475,12 +421,8 @@ fn run_one(
     (run, halt)
 }
 
-/// The units the step at `depth` decides from: `runnable`, or the set
-/// a recorded warp woke there when no unit can run.
-///
-/// With nothing runnable the runtime warps and picks; a depth that
-/// recorded what its warp woke decides from that instead (see the doc
-/// on [`Frame::warp_woke`]).
+/// Return the runnable set at this depth, using the recorded warp set when a warp
+/// precedes selection.
 fn deciding_set<'r>(frames: &[Frame], depth: usize, runnable: &'r [UnitId]) -> Cow<'r, [UnitId]> {
     if !runnable.is_empty() {
         return Cow::Borrowed(runnable);
@@ -503,28 +445,20 @@ fn reconcile_warp_frame(
 ) {
     let before = std::mem::replace(&mut frame.warp_woke, woke);
     let decided = !before.is_empty();
-    // The prefix below replays step for step and the warp runs before
-    // the selection, so every visit reads the same set.
     debug_assert!(
         !decided || before == frame.warp_woke,
         "a replayed prefix reached the same warp and it woke {:?}, not {before:?}",
         frame.warp_woke,
     );
-    // A decided visit prescribed `chosen` from the recorded set, and a
-    // warp that delivered another unit would retire a branch the frame
-    // still owes.
+    // A different unit would retire a branch the frame still owes.
     debug_assert!(
         !decided || frame.chosen == delivered,
         "the depth prescribed {:?} and the warp delivered {:?}",
         frame.chosen,
         delivered,
     );
-    // `inherit` hands almost every warp depth an empty tree: a grafted
-    // branch names a second runnable unit, and a depth holding one is no
-    // warp depth. A step that stops a unit it does not name
-    // (`Runtime::handle_process_exit_child` finishes every unit of the
-    // exiting pid) can leave a branch here, and this loop retires what
-    // the warp cannot deliver.
+    // A process exit can finish several units and leave
+    // undeliverable branches at a warp.
     if !decided || frame.chosen != delivered {
         dropped.at_warp_visits += 1;
         for (head, below) in frame.wut.retain_branch(delivered) {
@@ -572,9 +506,8 @@ fn detect_races(log: &DecisionLog, frames: &mut [Frame]) {
     };
     for race in execution.races(&relation) {
         let (at, second) = (race.first.index, race.second.index);
-        // The sequence that reverses the race: everything between the
-        // two that the earlier event does not hold back, then the later
-        // event.
+        // Keep the intervening events that do not depend on the earlier
+        // event. Append the later event.
         let mut sequence: Vec<SeqEvent> = (at + 1..second)
             .filter(|index| !precedes(at, *index))
             .map(|index| SeqEvent {
@@ -602,10 +535,9 @@ fn detect_races(log: &DecisionLog, frames: &mut [Frame]) {
 ///
 /// This reads one half of the weak-initials set
 /// [Abdulla2017 p:42:12 s:Lemma 4.2]: a sleeping unit that can lead the
-/// sequence. The other half, a sleeping unit whose own next step
-/// commutes past the sequence, covers the sequence and not the subtree
-/// under its branch; `tests/clock_read.rs` holds a workload where
-/// reading it loses classes.
+/// sequence. This test must preserve unexplored branches below the sequence.
+///
+/// Facts: `explore.dpor.weak_initial`.
 fn already_explored<F>(
     sleep: &BTreeMap<UnitId, StepFootprint>,
     sequence: &[SeqEvent],
@@ -642,11 +574,8 @@ fn backtrack(frames: &mut Vec<Frame>) -> Option<usize> {
 /// The unit one depth runs next [Abdulla2017 p:42:24 s:Algorithm 2
 /// lines 11-16].
 ///
-/// A branch whose unit is not runnable here names a reversal this state
-/// cannot reach, since `Execution::races` does not ask; `choose` drops
-/// it and [`Frame::drop_cost`] counts what it carried. With no branch
-/// left the depth takes a runnable unit not asleep and makes it the
-/// tree's one branch, so a later insert walks what this depth ran.
+/// Drop branches whose heads cannot run at this depth. [`Frame::drop_cost`] accounts
+/// for their sequences.
 fn choose(frame: &mut Frame, runnable: &[UnitId], dropped: &mut usize) -> Option<UnitId> {
     while let Some(unit) = frame.wut.min_branch() {
         if runnable.contains(&unit) {

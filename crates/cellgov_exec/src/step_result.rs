@@ -1,8 +1,4 @@
-//! Return shape of `ExecutionUnit::run_until_yield`.
-//!
-//! Effects flow through the `&mut Vec<Effect>` parameter; a
-//! [`crate::YieldReason::Fault`] step has its effects discarded by the
-//! commit pipeline.
+//! Carries an execution unit's outcome and diagnostics to the commit pipeline.
 
 use crate::yield_reason::YieldReason;
 use cellgov_effects::FaultKind;
@@ -78,12 +74,9 @@ pub struct InterruptRecord {
 
 /// The access a PPU data storage or alignment fault refused.
 ///
-/// An address no region holds takes the data storage interrupt with no
-/// translation found. The console can take the data segment interrupt
-/// there instead. That choice depends on LV2's segment table, and
-/// CellGov does not model it.
+/// For an address outside all regions, CellGov reports a data storage interrupt with no translation.
 ///
-/// [PPC-Book3 p:67 s:5.5.3] DSISR bit 1 is set when no translation is found, bit 4 when storage protection refuses the access, and bit 6 for a store or `dcbz`.
+/// Facts: `hw.ppu.interrupt.dsisr_protection`, `hw.ppu.interrupt.dsisr_store`, `hw.ppu.interrupt.dsisr_translation`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DataAccessFault {
     /// The access was a store, `dcbz` or conditional store.
@@ -216,27 +209,17 @@ impl LocalDiagnostics {
 pub struct ExecutionStepResult {
     /// Why the unit yielded control.
     pub yield_reason: YieldReason,
-    /// Work retired this step; bridges to [`cellgov_time::GuestTicks`]
-    /// via `From<InstructionCost>` in the commit pipeline, which
-    /// advances guest time by `consumed_cost`.
+    /// Work that the commit pipeline converts to [`cellgov_time::GuestTicks`].
     ///
-    /// A unit that never advances guest time deadlocks the schedule. The
-    /// SPU charges its cycles in whole ticks and carries the rest of a
-    /// tick to the next step. One of its steps can therefore cost
-    /// `InstructionCost::ZERO`. Every two instructions it retires take
-    /// at least one cycle, so a run of its steps still advances time.
+    /// An SPU carries fractional ticks across steps. A step can cost zero, but a stream of steps must advance time.
     pub consumed_cost: InstructionCost,
     /// Per-step local diagnostics from the execution unit.
     pub local_diagnostics: LocalDiagnostics,
     /// Fault payload, present iff `yield_reason == YieldReason::Fault`.
     pub fault: Option<FaultKind>,
-    /// Raw syscall arguments. Index 0 is the syscall number from the
-    /// arch's syscall-number register (GPR 11 on PPC64 LV2; channel
-    /// value on SPU); indices 1..=8 are argument registers in
-    /// arch-defined order (GPR 3..=10 on PPC64 LV2). Responses go
-    /// through the runtime's syscall-response table, not by mutating
-    /// this array. Mapping is the emitting `ExecutionUnit`'s
-    /// responsibility.
+    /// Syscall number at index 0 and up to eight arguments in architecture order.
+    ///
+    /// The unit maps the registers to this array. The runtime returns responses through its syscall-response table.
     pub syscall_args: Option<[u64; 9]>,
 }
 

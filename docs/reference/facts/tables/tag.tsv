@@ -68,6 +68,7 @@ syscall:369	The virtual UART syscall 369.
 topic:differential_testing	Differential testing.
 topic:dpor	Dynamic partial-order reduction.
 topic:happens_before	The happens-before relation.
+topic:explore.dpor	Dynamic partial-order reduction.
 topic:hw.address_space.primary_stack_size	The primary stack size
 topic:hw.address_space.ps3_child_stacks_base	`PS3_CHILD_STACKS_BASE`
 topic:hw.address_space.ps3_image_page_size	`PS3_IMAGE_PAGE_SIZE`

@@ -25,8 +25,6 @@ pub fn format_human(result: &ExplorationResult) -> String {
         "classes_explored: {}\n",
         match (result.classes_explored, result.reversals_dropped) {
             (Some(n), 0) => n.to_string(),
-            // A count beside a drop breaks the rule `classes_explored`
-            // states; the JSON prints both, so this row names both.
             (Some(n), dropped) => format!("{n} (contradicted by {dropped} reversal(s) dropped)"),
             (None, 0) => "not covered".to_string(),
             (None, dropped) => format!("not covered ({dropped} reversal(s) dropped)"),
@@ -46,16 +44,12 @@ pub fn format_human(result: &ExplorationResult) -> String {
     if !result.schedules.is_empty() {
         out.push_str("schedules:\n");
         for (i, s) in result.schedules.iter().enumerate() {
-            // A prefix hash is never labelled DIVERGED; see the doc on
-            // `ScheduleRecord::truncated`.
             let tag = match truncated_by(s) {
                 Some(by) => format!(" TRUNCATED({by})"),
                 None if s.memory_hash != result.baseline_hash => " DIVERGED".to_string(),
                 None => String::new(),
             };
-            // Every finished replay reports a stall, so a row omits it.
-            // The class label goes with the reason because the
-            // runtime's own step cap prints as a step refusal.
+            // A runtime step cap can print as a step refusal, so include the stop class.
             let stop = if s.stop.is_truncated() {
                 format!(" stop={} ({})", s.stop, s.stop.class().label())
             } else {
@@ -118,8 +112,6 @@ fn outcome_label(o: OutcomeClass) -> &'static str {
     <&'static str>::from(&o)
 }
 
-/// What withdrew a record's hash -- its own replay, or the baseline the
-/// exploration measured it against -- and `None` when nothing did.
 fn truncated_by(record: &ScheduleRecord) -> Option<&'static str> {
     match (record.truncated, record.stop.is_truncated()) {
         (true, true) => Some("replay"),

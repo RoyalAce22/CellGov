@@ -3,20 +3,17 @@
 use crate::util::StopReason;
 use cellgov_event::UnitId;
 
-/// What every verdict compares; [`cellgov_core::Runtime::observable_hash`]
-/// folds it.
+/// The committed memory and SPU local stores that determine a verdict.
 ///
-/// Two things lie outside it, so a divergence confined to either
-/// reports as stable:
+/// [`cellgov_core::Runtime::observable_hash`] folds this state.
 ///
-/// - the sync state [`cellgov_core::Runtime::sync_state_hash`] folds:
-///   mailboxes, signal registers, reservations, mapping metadata;
-/// - each unit's registers, program counter and channels.
+/// A verdict excludes the following state:
 ///
-/// The end of the run observes every byte, so two writes to
-/// overlapping bytes are dependent whatever reads fall between them.
-/// Named regions ([`crate::explore_with_regions`]) are a second
-/// comparison, against an oracle, and never narrow this.
+/// - Sync state such as mailboxes, reservations and mapping metadata.
+/// - Each unit's registers, program counter and channels.
+///
+/// Named regions in [`crate::explore_with_regions`] provide a separate comparison
+/// against an oracle.
 pub const OBSERVABLE: &str =
     "committed memory of every address space and every SPU's local store at the end of the run";
 
@@ -27,13 +24,10 @@ pub const OBSERVABLE_LABEL: &str = "committed-memory-and-local-store";
 /// [`OBSERVABLE`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::VariantArray, strum::IntoStaticStr)]
 pub enum OutcomeClass {
-    /// Every schedule explored produced an identical observable.
+    /// Every explored schedule produced the same observable.
     ///
-    /// [`ExplorationResult::classes_explored`] says how far the verdict
-    /// reaches. A count means the search covered one execution per
-    /// equivalence class and hit no bound, so the verdict covers every
-    /// schedule. An empty count holds it to the schedules the search
-    /// sampled.
+    /// A count in [`ExplorationResult::classes_explored`] extends this verdict to all
+    /// schedules.
     #[strum(serialize = "schedule-stable")]
     ScheduleStable,
     /// At least two explored schedules produced a distinct observable.
@@ -45,11 +39,7 @@ pub enum OutcomeClass {
     Inconclusive,
 }
 
-/// What the default-schedule run of an exploration produced.
-///
-/// The exploration measures every alternate against
-/// [`BaselineRun::hash`]. `steps` and `stop` say which part of the
-/// workload that hash covers.
+/// Result of the default-schedule run used as the baseline for every alternate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BaselineRun {
     /// Observable hash ([`OBSERVABLE`]) after the baseline ran.
@@ -70,17 +60,11 @@ pub struct ScheduleRecord {
     pub alternate_choice: UnitId,
     /// Final observable hash ([`OBSERVABLE`]) after the alternate ran.
     pub memory_hash: u64,
-    /// Why this alternate's own replay stopped.
-    ///
-    /// Distinct from [`Self::truncated`], which a prefix baseline sets
-    /// on every record whatever each replay itself did.
+    /// Why this replay stopped, independently of any truncation of the baseline.
     pub stop: StopReason,
-    /// True when this alternate's replay, or the baseline it is
-    /// measured against, stopped before the workload finished.
+    /// Whether the replay or the baseline stopped before its execution was maximal.
     ///
-    /// `memory_hash` is then a prefix hash and comparing it to
-    /// `ExplorationResult::baseline_hash` says nothing about schedule
-    /// sensitivity.
+    /// A truncated record's hash cannot establish schedule sensitivity.
     pub truncated: bool,
 }
 
@@ -90,13 +74,10 @@ pub struct ExplorationResult {
     /// Observable hash ([`OBSERVABLE`]) from the default-schedule
     /// baseline run.
     pub baseline_hash: u64,
-    /// Steps the baseline committed, which with [`Self::baseline_stop`]
-    /// says how much of the workload [`Self::baseline_hash`] covers.
+    /// Number of steps the baseline committed.
     ///
-    /// The count omits a step whose commit the runtime refused: its
-    /// effects never reached guest state. A caller that adds the count
-    /// to a starting step index therefore lands one short of
-    /// [`cellgov_core::Runtime::steps_taken`].
+    /// A refused commit advances [`cellgov_core::Runtime::steps_taken`] but
+    /// contributes no step to this count.
     pub baseline_steps: usize,
     /// Why the baseline stopped.
     pub baseline_stop: StopReason,
@@ -106,30 +87,18 @@ pub struct ExplorationResult {
     pub outcome: OutcomeClass,
     /// Total branching points observed in the baseline run.
     pub total_branching_points: usize,
-    /// Equivalence classes the search covered; `None` when it claims
-    /// none.
+    /// Number of equivalence classes the search covered.
     ///
-    /// A search claims no count when:
+    /// The search reports `None` in these cases:
     ///
-    /// - it runs more than one execution per class;
-    /// - a replay stopped short (a bound, a fault or a refusal) before
-    ///   it covered every class;
-    /// - it dropped a reversal ([`Self::reversals_dropped`]).
-    ///
-    /// [`OutcomeClass::ScheduleStable`] says what a count changes about
-    /// the verdict.
+    /// - It can run more than one execution per class.
+    /// - It stops before it covers every class.
+    /// - It drops a reversal.
     pub classes_explored: Option<usize>,
-    /// Reversals the search owed and could not deliver.
+    /// Number of reversals that the search owed and could not deliver.
     ///
-    /// A dropped reversal is one owed execution the search never ran,
-    /// so it gives up at least one equivalence class and empties
-    /// [`Self::classes_explored`]. The count omits what that execution's
-    /// own races would owe, so no number of classes follows from it.
-    ///
-    /// [`crate::optimal::explore_optimal`] counts a lost sequence per
-    /// frame and [`crate::backtrack::explore_backtrack`] a race per
-    /// prefix; the two count different objects, so a ratio between them
-    /// reads nothing.
+    /// A dropped reversal invalidates [`Self::classes_explored`]. The optimal search
+    /// counts sequences per frame. The backtrack-set search counts races per prefix.
     pub reversals_dropped: usize,
     /// True if the `max_schedules` bound was hit, or if the baseline or
     /// any replay stopped before the workload finished.
@@ -137,42 +106,22 @@ pub struct ExplorationResult {
     /// [`Self::outcome`] can be [`OutcomeClass::Inconclusive`] with this
     /// false, when the baseline committed no step at all.
     pub bounds_hit: bool,
-    /// Starts the search dropped before they reached a record.
-    ///
-    /// What the count names depends on the search:
-    ///
-    /// - an alternate whose two units the execution proved independent;
-    /// - an execution the search dropped because every runnable unit
-    ///   was already explored from its prefix.
-    ///
-    /// Neither costs a class, so the count measures work saved.
+    /// Number of schedule starts pruned without loss of coverage.
     pub schedules_pruned: usize,
     /// Alternates whose recorded hash covers only a prefix of their
     /// schedule, counting every record when the baseline itself
     /// stopped short.
     pub schedules_truncated: usize,
-    /// Alternates whose replay stopped on a
-    /// [`crate::util::StopClass::Refusal`], a subset of
-    /// [`Self::schedules_truncated`].
-    ///
-    /// Only a refusal names a defect in the model;
-    /// [`crate::util::StopClass`] says what each other stop names.
+    /// Number of alternates that ended in a [`crate::util::StopClass::Refusal`].
     pub schedules_refused: usize,
-    /// The exploration's first host invariant break as one line for the
-    /// caller to report: the baseline's, or the first replay that broke
-    /// one when the baseline broke none.
+    /// First host invariant break in exploration order.
     ///
-    /// A replay's restore overwrites the LV2 host's own line, so this
-    /// field is where it survives the run.
+    /// A restore clears the LV2 host's own record.
     pub first_invariant_break: Option<String>,
-    /// The exploration's first MFC exception as one line for the caller
-    /// to report: the first execution's, in the order the search ran
-    /// them, that left one.
+    /// First MFC exception in exploration order.
     ///
-    /// Each run's is read as a drain would leave it, so a refused command
-    /// still queued when the run stopped counts. A run that raises one
-    /// stalls like any other, and a replay's restore clears the runtime's
-    /// own record, so this field is the only place the cause survives.
+    /// The diagnostic includes an invalid command still queued at the stop if a drain
+    /// would raise it.
     pub first_mfc_exception: Option<String>,
 }
 

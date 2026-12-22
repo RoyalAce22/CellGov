@@ -14,7 +14,7 @@ pub enum SignalNotifier {
 
 /// The unread messages in an SPU's outbound mailboxes.
 ///
-/// [CBEA p:100 s:8.6.3] SPU_Mbox_Stat counts the valid entries in each outbound mailbox queue, and reading it changes no queue.
+/// Facts: `hw.spu.mailboxes.outbound_status`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct OutMailboxes {
     /// The `SPU_Out_Mbox` message.

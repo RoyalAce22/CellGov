@@ -15,29 +15,16 @@ pub enum StopReason {
     Stalled,
     /// A unit is parked and no wake source is left to wake it.
     ///
-    /// The execution is maximal, so the run answers for it. The search
-    /// reads its races, and a schedule that deadlocks where another
+    /// A deadlock is a maximal execution. A replay that deadlocks when the baseline
     /// finishes is a divergence.
     Deadlocked,
-    /// A child is parked behind a staged init pass no explorer runs.
+    /// A child waits for a staged initialization pass.
     ///
-    /// The pass parks every other runnable unit across the child's
-    /// `module_start` and releases them after, through no effect, so no
-    /// footprint records either half. A relation that cannot see those
-    /// parks would call steps independent that the pass separated, so
-    /// the search stops instead of answering for the window.
-    ///
-    /// The step that stages the pass commits and reaches no decision
-    /// point, so a log this stop ends covers one step less than the
-    /// run's memory hash.
+    /// The pass parks and releases other units without effects that the search can
+    /// record. The staging step contributes to the memory hash but has no decision
+    /// point.
     ChildInitUnserved,
-    /// The caller's step cap refused a step the execution had left to
-    /// take, so what the run reports covers a prefix.
-    ///
-    /// Every step loop that reads a cap asks
-    /// [`cellgov_core::Runtime::can_take_another_step`] first, so an
-    /// execution the cap meets with nothing left to run reports its own
-    /// stop.
+    /// The caller's cap prevented a step that the execution could still take.
     StepBound,
     /// `Runtime::step` refused.
     StepError(StepError),
@@ -48,15 +35,9 @@ pub enum StopReason {
     /// committed, so the step's footprint is unknown.
     StaleObservations(crate::dependency::StaleObservations),
     /// A unit faulted and the commit discarded its batch.
-    ///
-    /// The faulted unit leaves the runnable set, so a run that went on
-    /// past the fault would report a stall two steps later.
     Faulted(FaultKind),
-    /// A unit stored to a region whose access refuses writes, and the
-    /// commit discarded its batch.
-    ///
-    /// Such a region stands for memory the model does not hold, so the
-    /// stop is the model declining the write.
+    /// The commit discarded a batch that tried to write to a region whose memory the
+    /// model does not hold.
     ReservedStore {
         /// The first refused byte.
         addr: u64,
@@ -81,18 +62,10 @@ pub enum StopClass {
     /// the records the model published for it.
     #[strum(serialize = "refusal")]
     Refusal,
-    /// A unit yielded because a step could not complete.
-    ///
-    /// Separate from [`StopClass::Refusal`]: a refusal is the model
-    /// declining to do the thing, and a fault is the guest's own step
-    /// failing. Only the first names a defect in the model.
+    /// A unit yielded because its step could not complete.
     #[strum(serialize = "fault")]
     Fault,
-    /// The search will not answer for this window.
-    ///
-    /// Neither the model nor the guest is at fault: the window holds
-    /// what the relation cannot see, and no cap the caller can raise
-    /// would help.
+    /// The search cannot account for part of the window, regardless of the caller's cap.
     #[strum(serialize = "unserved")]
     Unserved,
 }
@@ -115,15 +88,10 @@ impl StopReason {
         match self {
             Self::Stalled => StopClass::Finished,
             Self::Deadlocked => StopClass::Blocked,
-            // The two caps a caller holds: the exploration's own
-            // per-replay cap, and the runtime's step cap.
             Self::StepBound | Self::StepError(StepError::MaxStepsExceeded) => StopClass::Bound,
             Self::StepError(StepError::NoRunnableUnit | StepError::AllBlocked) => {
                 StopClass::Blocked
             }
-            // Guest time reaching u64::MAX is no cap anyone can raise. A
-            // refused hypercall is a call the model does not answer, and a
-            // refused host write a change the model cannot settle.
             Self::StepError(
                 StepError::TimeOverflow
                 | StepError::SchedulerNotReinstalled
@@ -132,7 +100,6 @@ impl StopReason {
             )
             | Self::CommitError(_)
             | Self::ReservedStore { .. } => StopClass::Refusal,
-            // The driver read the records out of turn.
             Self::StaleObservations(_) => StopClass::Refusal,
             Self::Faulted(_) => StopClass::Fault,
             Self::ChildInitUnserved => StopClass::Unserved,
@@ -149,13 +116,10 @@ impl StopReason {
     }
 }
 
-/// The stop a committed step ends the run with, if any: a staged
-/// child-init pass, then a refused store or a fault.
+/// Report a stop caused by a step that committed.
 ///
-/// A caller checks the commit refusal first. The pending pass outranks
-/// the fault for the same reason the refusal does, as the boot's own
-/// step loop ranks them. The commit discards a faulted batch and counts
-/// it, so the fault read comes after the commit.
+/// Check for commit refusal first. Read the fault after the commit discards the batch
+/// and counts the step.
 pub(crate) fn post_commit_stop(
     rt: &Runtime,
     result: &cellgov_exec::ExecutionStepResult,
@@ -217,19 +181,13 @@ impl DrivenStop {
     }
 }
 
-/// Take one step of the default schedule and commit it.
-///
-/// Returns the PC the step yielded at. [`run_to_stall`] and
-/// [`open_window`] go through this. The observer and the optimal
-/// search keep their own loops and rank the ways a step ends the same
-/// way.
+/// Take and commit one step of the default schedule.
 fn take_step(rt: &mut Runtime) -> Result<Option<u64>, DrivenStop> {
     let mut step = rt
         .step()
         .map_err(|e| DrivenStop::before_a_step(StopReason::from_step_error(e)))?;
     let pc = step.result.local_diagnostics.pc;
     let stop = |reason| DrivenStop { reason, pc };
-    // A refusal outranks a fault, as the boot's own step loop ranks them.
     if let Err(e) = rt.commit_step(&mut step) {
         return Err(stop(StopReason::CommitError(e)));
     }
@@ -239,32 +197,23 @@ fn take_step(rt: &mut Runtime) -> Result<Option<u64>, DrivenStop> {
     Ok(pc)
 }
 
-/// Drive `rt` until it stops, committing each step immediately.
+/// Commit each step until the runtime reports a stop or the caller reaches the cap.
 ///
-/// `Runtime::step` decides when a run is over; an empty runnable set
-/// is not that decision, because the runtime warps guest time to the
-/// next DMA completion or timer deadline first. Each [`StopReason`]
-/// variant says why its stop ends the run.
+/// An empty runnable set can still permit a warp to the next DMA completion or timer
+/// deadline.
 pub fn run_to_stall(rt: &mut Runtime, max_steps: usize) -> StopReason {
     let mut steps = 0;
     loop {
-        // Before the cap: a window nothing can model is no caller's
-        // bound, and a handed-over runtime can already carry a pass.
         if rt.has_pending_child_init() {
             return StopReason::ChildInitUnserved;
         }
-        // Answers only where a step was left to start; see the doc on
-        // `StopReason::StepBound`.
         let at_cap = steps >= max_steps;
         if at_cap && rt.can_take_another_step() {
             return StopReason::StepBound;
         }
         let before = rt.steps_taken();
         let taken = take_step(rt);
-        // A step past the cap means `can_take_another_step` and
-        // `Runtime::step` disagree, and the cap then bounds nothing.
-        // `Runtime::step` counts every step it runs, so this also covers
-        // a step that then faulted, was refused or staged a pass.
+        // A step past the cap means `can_take_another_step` and `Runtime::step` disagree.
         debug_assert!(
             !at_cap || rt.steps_taken() == before,
             "the cap was reached, the predicate saw no step left, and one ran",
@@ -311,13 +260,10 @@ pub struct WindowNeverOpened {
     pub stop: DrivenStop,
 }
 
-/// Run `rt` on its default schedule until it meets `start`.
+/// Run the default schedule to the start of an exploration window.
 ///
-/// Returns the `Runtime::step()` count the window opens at. This leaves
-/// the runtime one `step()` from the window's first step, so a search
-/// handed the runtime continues this same run. Each step ends the way
-/// it ends in [`run_to_stall`]; the runtime's own step cap is the only
-/// cap.
+/// Return the runtime step count at the window start. The next `step()` runs the first
+/// step of the window.
 ///
 /// # Errors
 ///
@@ -350,21 +296,14 @@ pub fn open_window(rt: &mut Runtime, start: WindowStart) -> Result<usize, Window
     }
 }
 
-/// Tally one search kept over the executions it ran.
-///
-/// Every search collapses its own tally through
-/// [`classify_iteration`], which holds the truncation rules.
+/// Schedule counts and outcomes for one search.
 pub struct AlternateIteration {
     /// Per-schedule outcomes.
     pub schedules: Vec<ScheduleRecord>,
     /// True if the `max_schedules` bound was hit, or if any replay
     /// returned a truncating [`StopReason`].
     pub bounds_hit: bool,
-    /// True if at least one untruncated alternate produced a different
-    /// memory hash.
-    ///
-    /// A truncated replay never sets this; see
-    /// [`ScheduleRecord::truncated`].
+    /// Whether a complete alternate differed from the baseline.
     pub found_divergence: bool,
     /// Starts the search dropped before they reached a record; see
     /// [`ExplorationResult::schedules_pruned`].
@@ -376,8 +315,7 @@ pub struct AlternateIteration {
 }
 
 impl AlternateIteration {
-    /// Withdraw every divergence claim because the baseline itself
-    /// stopped short; see [`ScheduleRecord::truncated`].
+    /// Invalidate divergence claims when the baseline stops before a maximal execution.
     pub fn mark_baseline_truncated(&mut self) {
         self.found_divergence = false;
         self.bounds_hit = true;
@@ -388,11 +326,9 @@ impl AlternateIteration {
     }
 }
 
-/// Collapse an [`AlternateIteration`] tally into an
-/// [`ExplorationResult`].
+/// Classify the exploration from its baseline and alternate schedules.
 ///
-/// A baseline that committed no step measured nothing, so it cannot
-/// support [`OutcomeClass::ScheduleStable`] however empty the tally is.
+/// A baseline with zero committed steps cannot establish schedule stability.
 pub fn classify_iteration(
     iter: AlternateIteration,
     baseline: BaselineRun,
@@ -413,9 +349,7 @@ pub fn classify_iteration(
         schedules: iter.schedules,
         outcome,
         total_branching_points,
-        // `explore_optimal` overwrites both of these, `explore_backtrack`
-        // the drop count, and the bounded enumerator neither, so for it
-        // these two claim nothing.
+        // Searches that measure these values replace the defaults.
         classes_explored: None,
         reversals_dropped: 0,
         bounds_hit: iter.bounds_hit,

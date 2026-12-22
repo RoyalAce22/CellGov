@@ -4,64 +4,31 @@
 //! [`StepFootprint::conflicts`] answers whether a swap of two steps
 //! could change what either observes. The answer over-approximates
 //! [FlanaganGodefroid2005 p:3 s:2.2]: a false dependency costs
-//! exploration budget alone. A faulted step
-//! records no footprint: the commit discards its batch and every driver
-//! stops there, so it is not an event. An order in which the step does
-//! not fault records its read instead
-//! (`tests/fault_decided_by_a_write.rs`).
+//! exploration budget alone. The search stops at a discarded batch.
 //!
-//! Six kinds of shared state reach no footprint, so two steps that
-//! interact only through one of them prune when they should not:
+//! The footprint has gaps that can hide a dependency:
 //!
-//! - The deadline a timer wake carries (`tests/timer_deadline.rs`,
-//!   which records that the cover stays whole anyway). A wake is not a
-//!   step: it changes which unit is runnable, and each effect the woken
-//!   unit then commits is an ordinary event. The memory an expiring wait
-//!   writes, such as an event flag's pattern, lands as a host write that
-//!   [`StepFootprint::note_host_writes`] records. The clock's
-//!   other readers reach [`StepFootprint::reads_clock`] and
-//!   [`StepFootprint::inflight_dma_ranges`]. A timer wake of a PPE
-//!   thread also moves the other PPE threads' sibling count, and it
-//!   fires between steps, so no [`StepFootprint::ppe_status_changes`]
-//!   records it.
-//! - The RSX FIFO advance pass's cursor and call stack, and the flip
-//!   state that an `RsxFlipRequest` sets, from the advance pass or from
-//!   the `sys_rsx_context_attribute` flip. The pass's MMIO mirrors,
-//!   labels and driver-queue flag words land as host writes, which do
+//! - Timer wakes can change PPE sibling counts. Expiring waits' memory writes still
 //!   reach [`StepFootprint::note_host_writes`].
-//! - A DMA completion's wake of its issuer, which the commit applies
-//!   as a status override and no `WakeUnit` effect carries. The park
-//!   the wake ends does reach [`StepFootprint::wait_units`].
-//! - An LV2 handler's park of its caller and the wake that ends it.
-//!   The one park a workload here reaches is the spawn's staged pass
-//!   (`tests/child_init_window.rs`), which every driver refuses with
-//!   [`crate::util::StopReason::ChildInitUnserved`]; the parks the
-//!   sync and timer handlers take reach no footprint and no refusal.
-//! - A thread-group end that finishes other units. The commit applies
-//!   each finish as a status override that no effect carries. Two
-//!   calls end a group this way:
-//!   - a group terminate from a PPU
-//!   - a group exit from one of the group's SPUs
-//! - A Raw SPU's interrupt status and `SPU_Cfg` in the LV2 table. Two
-//!   calls change this state and reach no footprint:
-//!   - `sys_raw_spu_set_int_stat`, which clears the status bits a Raw
-//!     SPU's step latches
-//!   - `sys_raw_spu_set_spu_cfg`, which sets the mode of a signal store
-//!     through the window
+//! - The RSX FIFO cursor, call stack and flip state are absent. The footprint still
+//!   records the advance pass's memory writes.
+//! - The footprint omits a DMA completion's wake of its issuer. The park it ends still
+//!   reaches [`StepFootprint::wait_units`].
+//! - LV2 sync and timer parks can lack a record of either the park or its release.
+//!   Staged child initialization stops the search.
+//! - A group terminate or exit can finish other units without a footprint entry.
+//! - Raw SPU `sys_raw_spu_set_int_stat` and `sys_raw_spu_set_spu_cfg` can change state
+//!   without a footprint entry.
 
 use cellgov_effects::Effect;
 use cellgov_exec::YieldReason;
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_sync::{BarrierId, MailboxId, SignalId, RESERVATION_LINE_BYTES};
 
-/// The runtime's observations belong to a step other than the one a
-/// footprint was asked to record.
+/// The runtime reported observations for a different step.
 ///
-/// A driver that steps again between a step's commit and
-/// [`StepFootprint::note_commit`] gets this refusal. The index alone
-/// does not catch a call made before the commit, or after a restore to
-/// a snapshot taken before the step: both find the step's own index
-/// over empty records.
+/// A call before commit or after a restore can still match the index. See
+/// [`StepFootprint::note_commit`] for the required order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the runtime's observations are of step {observed} and the committed step is {committed}")]
 pub struct StaleObservations {
@@ -73,9 +40,7 @@ pub struct StaleObservations {
 
 /// Shared resources one execution step accessed.
 ///
-/// Build via [`StepFootprint::from_step`], which reads the whole step.
-/// [`StepFootprint::from_effects`] reads the effect list alone and
-/// records no park the step result carries.
+/// Use [`StepFootprint::from_step`] if the step result carries a park.
 #[derive(Debug, Clone, Default)]
 pub struct StepFootprint {
     /// Byte ranges written via `SharedWriteIntent` or `ConditionalStore`.
@@ -144,13 +109,10 @@ pub struct StepFootprint {
     /// and flips the next conditional-store verdict, so the pair
     /// conflicts.
     pub reservation_lines: Vec<u64>,
-    /// The line the unit held a reservation on as the step began.
+    /// Reservation line the unit checked when it entered the step.
     ///
-    /// The step reads the committed entry for it before its first
-    /// instruction, and an SPU raises the reservation lost event when a
-    /// store removed it. So a cross-unit write covering the line
-    /// conflicts with the step, which emits nothing naming the line.
-    /// [`StepFootprint::note_commit`] sets it.
+    /// A cross-unit write can clear the line and raise the SPU reservation lost event.
+    /// The check emits no effect.
     pub held_reservation_lines: Vec<u64>,
     /// What every transfer in flight during this step touches at its
     /// landing: a put's destination, and the source of one no inline
@@ -168,68 +130,24 @@ pub struct StepFootprint {
     /// The issuer's end of a transfer this step queued is not here: the
     /// step's own instructions all run before the commit that queues it.
     pub inflight_local_stores: Vec<(cellgov_event::UnitId, ByteRange)>,
-    /// The unit that stepped, whose local store, if it has one, the
-    /// step's own loads and stores reach.
+    /// Unit whose local store the step's own loads and stores can access.
     ///
-    /// Those accesses reach no footprint, so the relation reads the step
-    /// as touching every byte of its unit's local store: against a
-    /// landing in flight during the step itself, or during the other
-    /// step of a pair. [`StepFootprint::note_commit`] sets it.
+    /// The loads and stores emit no effects, so the dependency check treats the step
+    /// as touching the entire local store.
     pub local_store_owner: Option<cellgov_event::UnitId>,
-    /// Whether the step read the guest clock.
+    /// Whether a step sampled guest time or used it to produce a result.
     ///
-    /// A unit's clock moves by its own steps and jumps to the tick of
-    /// whatever wakes it, so another unit's order against a wake decides
-    /// the value this step read. A reader therefore conflicts with every
-    /// step, whatever either of them touched. Where no wake reaches the
-    /// reader the pair is independent, and the clause is wider than it
-    /// needs to be there.
-    ///
-    /// These steps set it:
-    ///
-    /// - a PPU step whose result depends on the clock, such as one that
-    ///   reads the time base with `mftb` or `mftbu`;
-    /// - an SPU step whose result depends on the tick it ran at:
-    ///   - a read of a running decrementer;
-    ///   - a decrementer write;
-    ///   - the first step of a running count;
-    ///   - a step whose sample crosses zero;
-    ///   - a mask write or acknowledgment while the decrementer event can
-    ///     still rise;
-    ///   - an event read or interrupt check while that event is enabled
-    ///     and can still rise;
-    ///   - an acknowledgment that stops the count;
-    /// - a step during which an LV2 handler, a hypercall answer or an RSX
-    ///   report record's timer wrote guest memory
-    ///   ([`StepFootprint::note_host_writes`]).
-    ///
-    /// The clause pairs on the read. The guest can store the value
-    /// anywhere, and nothing tracks it from the register to a store.
+    /// A wake can set the reader's clock to the waker's tick. A clock reader therefore
+    /// conflicts with every step.
     pub reads_clock: bool,
-    /// The PPE thread that stepped, whose cost read how many other PPE
-    /// threads were runnable as the step began.
+    /// PPE thread whose step depends on its runnable siblings.
     ///
-    /// A runnable sibling holds issue after each of the thread's
-    /// dispatch groups, so the step's ticks depend on the other PPE
-    /// threads' status. While one is runnable the batch also ends at a
-    /// grid line of the thread's own clock, so the count decides which
-    /// instructions the step retires. The step reads no sibling's clock.
-    /// A wake sets the thread's clock to its waker's tick, and the thread
-    /// steps no earlier than that tick. [`StepFootprint::note_commit`]
-    /// sets it.
+    /// A runnable sibling changes issue timing and limits the batch to the next grid
+    /// line on the thread's own clock.
     pub ppe_sibling_reader: Option<cellgov_event::UnitId>,
-    /// The PPE threads whose runnable status this step changed: a park,
-    /// a wake, a creation or a finish.
-    ///
-    /// [`StepFootprint::note_commit`] compares the runnable set the step
-    /// began from with each thread's status after its commit.
+    /// PPE threads whose runnable status changed between selection and commit.
     pub ppe_status_changes: Vec<cellgov_event::UnitId>,
-    /// The PPE thread this step ran, when the step changed that thread's
-    /// issue pressure.
-    ///
-    /// A sibling's pressure adds cycles to each of a thread's
-    /// instructions, so a PPE thread's step reads it.
-    /// [`StepFootprint::note_commit`] sets it.
+    /// PPE thread whose step changed the issue pressure that its siblings read.
     pub ppe_pressure_changer: Option<cellgov_event::UnitId>,
 }
 
@@ -251,16 +169,13 @@ impl StepFootprint {
         fp
     }
 
-    /// Add what the step's commit did to the footprint its effects gave.
+    /// Add observations from the step's commit.
     ///
-    /// Call it directly after `commit_step`, with the step that ran and
-    /// `runnable`, the set its scheduler chose from (`RuntimeStep::runnable`
-    /// before a recycling commit empties it).
-    /// The order inside is fixed: [`StepFootprint::expand_aliases`]
-    /// widens the ranges already recorded and no others, and
-    /// [`StepFootprint::note_host_writes`] widens its own ranges through
-    /// the space each landed in, which need not be the stepping unit's
-    /// (see `HostWrite::space`).
+    /// Call directly after `commit_step`. Pass the selection's runnable set, which a
+    /// recycling commit can empty from `RuntimeStep::runnable`.
+    ///
+    /// This method expands aliases before it adds host writes. Each host write
+    /// expands through the address space where it landed.
     ///
     /// # Errors
     ///
@@ -295,12 +210,8 @@ impl StepFootprint {
         Ok(())
     }
 
-    /// Record whether the stepping unit read the PPE sibling count, and
-    /// which PPE threads the step moved into or out of the runnable set.
-    ///
-    /// Call it after the step's commit and before the next step, which
-    /// may fire due events at entry or in the time warp and wake units
-    /// no step of its own wakes.
+    /// Compare PPE runnable status across a commit before the next step can wake other
+    /// units.
     fn note_ppe_siblings(
         &mut self,
         rt: &cellgov_core::Runtime,
@@ -328,12 +239,10 @@ impl StepFootprint {
         }
     }
 
-    /// Widen every range category to the sibling views it aliases.
+    /// Widen the recorded ranges to include their sibling views.
     ///
-    /// An access through one view of a shared mapping reaches every
-    /// sibling view's bytes, and a unit that reads a view which aliases
-    /// a DMA landing sees the landing. A range recorded after this call
-    /// stays unwidened; [`StepFootprint::note_commit`] fixes the order.
+    /// Call before adding host writes, which already expand through their own address
+    /// spaces.
     pub fn expand_aliases(&mut self, rt: &cellgov_core::Runtime, unit: cellgov_event::UnitId) {
         for category in [
             &mut self.shared_writes,
@@ -352,16 +261,8 @@ impl StepFootprint {
 
     /// Record the transfers in flight during this step.
     ///
-    /// Call it after the step's commit: that commit fires a due
-    /// transfer, and one it fired was in flight for the step.
-    ///
-    /// `Runtime::step` also fires due transfers itself, in two phases:
-    /// at step entry before the scheduler selects a unit, and in the
-    /// all-blocked time warp. A transfer either phase fires reaches
-    /// neither list (`StepObservations::dma_completions`) and needs to
-    /// reach neither. Every step it was in flight for read it out of the queue
-    /// at that step's commit, and the step that fires it runs after the
-    /// bytes landed.
+    /// Call after commit to include transfers that landed during the commit. Transfers
+    /// that land at step entry or during a warp precede the selected step.
     pub fn note_inflight(&mut self, rt: &cellgov_core::Runtime) {
         let queued = rt.dma_queue().pending();
         let fired = rt
@@ -381,8 +282,6 @@ impl StepFootprint {
                     None => self.inflight_local_stores.push(end),
                 }
             }
-            // The main-storage ends. See the doc on `dma_reads` for the
-            // payloaded put.
             let request = completion.request();
             self.inflight_dma_ranges
                 .extend(request.main_storage_write());
@@ -391,32 +290,23 @@ impl StepFootprint {
         }
     }
 
-    /// Record what an LV2 handler did during this step.
+    /// Record the effects of the LV2 dispatch after commit.
     ///
-    /// Call it after the step's commit, which runs the dispatch. The
-    /// step's own effect list names none of a handler's effects
-    /// (`StepObservations::lv2_effects`), so without this a syscall reaches
-    /// the relation as a step that touched nothing.
-    ///
-    /// `Runtime::apply_lv2_effects` releases the target's park with a
-    /// handler's mailbox send, and the mailbox clause pairs a send with
-    /// a receive attempt alone. So the send is also recorded as the
-    /// wake it performs.
+    /// Record a mailbox send as a wake too. The send can release a park that the
+    /// mailbox dependency check cannot see.
     pub fn note_lv2_effects(&mut self, rt: &cellgov_core::Runtime) {
         let lv2_effects = &rt.observations().lv2_effects;
         self.merge(Self::from_effects(lv2_effects));
         for effect in lv2_effects {
             if let Effect::MailboxSend { mailbox, .. } = effect {
-                // The target the release names: the unit whose raw id
-                // is the mailbox's. Recording the wake whatever parked
-                // the target only adds conflicts.
+                // Recording the wake regardless of the target's state can only add
+                // dependencies.
                 self.wake_targets
                     .push(cellgov_event::UnitId::new(mailbox.raw()));
             }
         }
     }
 
-    /// The exhaustive destructure makes a new field a compile error here.
     fn merge(&mut self, other: Self) {
         let Self {
             shared_writes,
@@ -472,16 +362,11 @@ impl StepFootprint {
         self.ppe_pressure_changer = self.ppe_pressure_changer.or(ppe_pressure_changer);
     }
 
-    /// Record the host writes that landed during this step.
+    /// Record host writes after commit, including writes at step entry and during the
+    /// warp.
     ///
-    /// Call it after the step's commit. Each write becomes this step's
-    /// own [`StepFootprint::shared_writes`], widened through the space
-    /// it landed in: the bytes land at this step, and this step's
-    /// position decides them. The record reaches back to the step's
-    /// start, so it also holds what the step-entry fire and the
-    /// all-blocked time warp wrote. A landing either phase fires is the
-    /// in-flight set's, on the argument [`StepFootprint::note_inflight`]
-    /// makes.
+    /// Each write expands through its own address space. DMA landings belong to
+    /// [`StepFootprint::note_inflight`].
     pub fn note_host_writes(&mut self, rt: &cellgov_core::Runtime) {
         for write in &rt.observations().host_writes {
             let record = |fp: &mut Self, write: &cellgov_core::HostWrite| {
@@ -490,15 +375,8 @@ impl StepFootprint {
                     .extend(rt.shared_alias_ranges_in(write.space, write.range));
             };
             match write.writer {
-                // The dispatch holds the tick it ran at, and a handler
-                // can land a tick-derived value anywhere in these bytes
-                // (the `sys_time_get_current_time` out parameters are
-                // one). So an LV2 write reads the clock, on the argument
-                // [`StepFootprint::reads_clock`] makes for `mftb`. A
-                // hypercall answer also holds the tick it ran at, so a
-                // hypervisor write reads the clock too.
-                // A report record's timer holds the tick of the commit
-                // that lands it.
+                // LV2, hypercall and RSX report writes may store a value derived from
+                // the guest clock.
                 cellgov_trace::HostWriter::Lv2Effect
                 | cellgov_trace::HostWriter::SyscallOutParam
                 | cellgov_trace::HostWriter::WakeContinuation
@@ -507,29 +385,15 @@ impl StepFootprint {
                     record(self, write);
                     self.reads_clock = true;
                 }
-                // A new view's seed copy carries the segment's bytes,
-                // which no tick reaches. The RSX mirrors carry the
-                // cursor's, the flip model's and the driver-queue flag
-                // bits, and the semaphore labels. The advance pass
-                // belongs to no unit's step, but its writes land inside
-                // one commit, whose step's position decides when a
-                // poller sees them.
-                // A problem-state projection carries the Raw SPU's own
-                // registers and local store, which no tick reaches.
+                // The FIFO advance pass has no step of its own. The commit that lands
+                // its writes determines when a poller can see them.
                 cellgov_trace::HostWriter::SharedViewSeed
                 | cellgov_trace::HostWriter::RsxMirror
                 | cellgov_trace::HostWriter::SpuProblemState => {
                     record(self, write);
                 }
-                // A landing is already the in-flight set's, which holds
-                // it for every step of the flight rather than for the
-                // one commit that fired it.
                 cellgov_trace::HostWriter::DmaCompletion => {}
-                // `expand_aliases` widens each access to its sibling
-                // views, so a fanout's target range is already paired
-                // against whatever reads or writes it.
                 cellgov_trace::HostWriter::SharedViewFanout => {}
-                // The runtime publishes no placement.
                 cellgov_trace::HostWriter::Placement => {}
             }
         }
@@ -537,15 +401,8 @@ impl StepFootprint {
 
     /// Extract a footprint from the effects emitted in one step.
     ///
-    /// `FaultRaised` and `TraceMarker` carry no guest state.
-    /// The FIFO advance pass lands `RsxLabelWrite`,
-    /// `RsxReportTimerWrite` and `RsxDriverQueueFlags` itself, as host
-    /// writes that [`StepFootprint::note_host_writes`] records. `RsxFlipRequest`
-    /// also comes from the `sys_rsx_context_attribute` flip, through
-    /// [`StepFootprint::note_lv2_effects`]. The flip state it sets
-    /// reaches no footprint.
-    ///
-    /// [`StepFootprint::from_step`] adds the park.
+    /// Use [`StepFootprint::from_step`] to include a park. RSX host writes reach
+    /// [`StepFootprint::note_host_writes`], but flip state has no footprint.
     pub fn from_effects(effects: &[Effect]) -> Self {
         let mut fp = Self::default();
         for effect in effects {
@@ -641,14 +498,11 @@ impl StepFootprint {
     /// True when swapping these two steps could change the observable
     /// outcome [FlanaganGodefroid2005 p:3 s:2.2 Definition 1].
     ///
-    /// The two steps must belong to different units. The reservation
-    /// and DMA clauses read only the cross-unit half of the hardware
-    /// rule, so a same-unit pair gets an answer the hardware does not
-    /// give. Program order already holds a unit's own steps apart.
+    /// Compare steps from distinct units. Program order already constrains steps from
+    /// one unit.
     ///
-    /// Returns `true` unless it can prove the pair independent.
-    /// O(n*m) over each category's populated vectors, and a step
-    /// usually populates one or two.
+    /// The test is conservative and costs O(n*m) over each populated pair of range
+    /// vectors.
     pub fn conflicts(&self, other: &StepFootprint) -> bool {
         self.memory_conflict(other)
             || self.mailbox_conflict(other)
@@ -658,24 +512,13 @@ impl StepFootprint {
             || self.timing_conflict(other)
     }
 
-    /// Bernstein's conditions over main storage, for accesses now and
-    /// for transfers at completion.
-    ///
-    /// A guest load of committed memory emits `SharedReadIntent`, so a
-    /// write-read race conflicts even when the read steers a later store
-    /// to a disjoint address. A PPU block's instruction fetch from the
-    /// text region is a read too, so a fetch conflicts with another
-    /// unit's write there. Two loads of the same bytes stay independent.
+    /// Test overlapping main-storage accesses, including instruction fetches and DMA
+    /// completions.
     #[inline]
     fn memory_conflict(&self, other: &StepFootprint) -> bool {
-        // Bernstein's three intersections; two reads are the one pairing
-        // left out.
         ranges_overlap(&self.shared_writes, &other.shared_writes)
             || ranges_overlap(&self.shared_reads, &other.shared_writes)
             || ranges_overlap(&other.shared_reads, &self.shared_writes)
-            // Bernstein again, over what a transfer does at completion
-            // against what the other step does now. Two reads are the
-            // one pairing left out, here as above.
             || ranges_overlap(&self.shared_writes, &other.dma_writes)
             || ranges_overlap(&other.shared_writes, &self.dma_writes)
             || ranges_overlap(&self.shared_writes, &other.dma_reads)
@@ -692,8 +535,6 @@ impl StepFootprint {
         ids_overlap(&self.mailbox_sends, &other.mailbox_receives)
             || ids_overlap(&other.mailbox_sends, &self.mailbox_receives)
             || ids_overlap(&self.mailbox_sends, &other.mailbox_sends)
-            // A send or a receive moves the occupancy a count read
-            // reports.
             || ids_overlap(&self.mailbox_counts, &other.mailbox_sends)
             || ids_overlap(&other.mailbox_counts, &self.mailbox_sends)
             || ids_overlap(&self.mailbox_counts, &other.mailbox_receives)
@@ -705,7 +546,6 @@ impl StepFootprint {
             || ids_overlap(&self.mailbox_receives, &other.mailbox_receives)
     }
 
-    /// Signals, wakes, signal-register writes and barrier waits.
     #[inline]
     fn signal_conflict(&self, other: &StepFootprint) -> bool {
         ids_overlap(&self.signal_updates, &other.signal_updates)
@@ -716,8 +556,6 @@ impl StepFootprint {
             // back to runnable is a `WakeUnit` naming that unit.
             || ids_overlap(&self.wake_targets, &other.wait_units)
             || ids_overlap(&other.wake_targets, &self.wait_units)
-            // A signal write reaches every step of its target, whose
-            // reads of the register emit nothing.
             || ids_overlap(&self.signal_writes, &other.signal_writes)
             || other
                 .local_store_owner
@@ -730,13 +568,11 @@ impl StepFootprint {
             || ids_overlap(&self.wait_barriers, &other.wait_barriers)
     }
 
-    /// Another processor's access to a local store reaches every step
-    /// of its owner, whose loads and stores emit nothing, and any other
-    /// access to the same bytes.
+    /// Test overlaps with an SPU owner's unrecorded accesses and with other explicit
+    /// local-store accesses.
     ///
-    /// A transfer's end in that local store is the issuer's own, so the
-    /// owner clause covers a transfer queued there, and the in-flight
-    /// clauses one landing.
+    /// A queued transfer uses its issuer's local store. The in-flight check covers the
+    /// transfer's completion.
     #[inline]
     fn local_store_conflict(&self, other: &StepFootprint) -> bool {
         let reaches_owner = |access: &StepFootprint, stepper: &StepFootprint| {
@@ -754,9 +590,6 @@ impl StepFootprint {
 
     #[inline]
     fn reservation_conflict(&self, other: &StepFootprint) -> bool {
-        // A write before the step clears the entry the step checks as
-        // it begins, and a write after it clears the entry in a later
-        // step. Two holders of one line do not conflict for holding it.
         let clears_held = |writer: &StepFootprint, holder: &StepFootprint| {
             write_covers_any_line(&writer.shared_writes, &holder.held_reservation_lines)
                 || write_covers_any_line(&writer.dma_writes, &holder.held_reservation_lines)
@@ -768,11 +601,8 @@ impl StepFootprint {
         // conditional store, alone.
         write_covers_any_line(&self.shared_writes, &other.reservation_lines)
             || write_covers_any_line(&other.shared_writes, &self.reservation_lines)
-            // A landing clears every other unit's reservation whose line
-            // its destination touches, even where the bytes miss the
-            // store's own range (`Runtime::host_write` sweeps the
-            // write's range and exempts the issuer alone). A source read
-            // clears nothing.
+            // A DMA write clears other units' reservations on every line it touches,
+            // even if the transfer misses the bytes of a store.
             || write_covers_any_line(&self.dma_writes, &other.reservation_lines)
             || write_covers_any_line(&other.dma_writes, &self.reservation_lines)
             || lines_overlap(&self.reservation_lines, &other.reservation_lines)
@@ -780,35 +610,23 @@ impl StepFootprint {
             || clears_held(other, self)
     }
 
-    /// Where ticks decide the outcome: in-flight landings, clock reads,
-    /// and the PPE's thread scheduling.
     #[inline]
     fn timing_conflict(&self, other: &StepFootprint) -> bool {
-        // A PPE step's ticks read how many other PPE threads were
-        // runnable, which a step that parks, wakes, creates or finishes
-        // one of them decides.
         let sibling_moved = |reader: &StepFootprint, changer: &StepFootprint| {
             reader
                 .ppe_sibling_reader
                 .is_some_and(|r| changer.ppe_status_changes.iter().any(|&u| u != r))
         };
-        // A PPE thread's steps read the issue pressure of its siblings.
         let pressure_moved = |reader: &StepFootprint, changer: &StepFootprint| {
             reader
                 .ppe_sibling_reader
                 .zip(changer.ppe_pressure_changer)
                 .is_some_and(|(r, c)| r != c)
         };
-        // One step's cost decides where an in-flight transfer lands,
-        // and the other step reads or writes the bytes it lands on.
         touches_inflight(self, other)
             || touches_inflight(other, self)
-            // Every step carries ticks, so every step decides which side
-            // of a landing the step that rides it falls on.
             || self.rides_a_landing()
             || other.rides_a_landing()
-            // A wake's tick can decide the value a clock reader saw (see
-            // `reads_clock`), and it can store that value anywhere.
             || self.reads_clock
             || other.reads_clock
             || sibling_moved(self, other)
@@ -857,10 +675,8 @@ impl StepFootprint {
     /// Every step carries ticks, so any other step's position decides
     /// what this one sees, whether or not that step is in the flight.
     fn rides_a_landing(&self) -> bool {
-        // `note_inflight` reads the queue after the commit that filed
-        // the request, so an enqueue's destination always sits in its
-        // own in-flight set. The step's own DMA ranges stay out of the
-        // pairing for that reason.
+        // Exclude enqueue ranges from the test because `note_inflight` reads the queue
+        // after the enqueue.
         ranges_overlap(&self.inflight_dma_ranges, &self.shared_writes)
             || ranges_overlap(&self.inflight_dma_ranges, &self.shared_reads)
             || write_covers_any_line(&self.inflight_dma_ranges, &self.reservation_lines)
@@ -873,10 +689,8 @@ impl StepFootprint {
 /// True when a transfer was in flight during `during`'s step, and
 /// `accessor`'s step touched the bytes that transfer moves.
 ///
-/// The last clause reads a landing as the write it is, the way the
-/// reservation clause of [`StepFootprint::conflicts`] does. It
-/// over-approximates: the in-flight set holds a source beside its
-/// destination, and a source read sweeps nothing.
+/// The in-flight set merges transfer sources and destinations. Treat both as writes
+/// for the reservation check.
 fn touches_inflight(during: &StepFootprint, accessor: &StepFootprint) -> bool {
     ranges_overlap(&during.inflight_dma_ranges, &accessor.shared_writes)
         || ranges_overlap(&during.inflight_dma_ranges, &accessor.shared_reads)
@@ -938,18 +752,10 @@ fn ids_overlap<T: PartialEq>(a: &[T], b: &[T]) -> bool {
     false
 }
 
-/// Whether any of `writes` touches a byte of any 128-byte line in
-/// `lines`.
+/// Test writes against 128-byte reservation lines.
 ///
-/// Neither `saturating_add` can saturate, so neither folds a wrapped
-/// range onto the top of the address space:
-///
-/// - `ByteRange::new` refuses a range whose exclusive end overflows,
-///   and `ByteRange::contiguous_u32` cannot build one, so
-///   `w_start + (w_len - 1)` stays below `u64::MAX`.
-/// - `from_effects` masks every line address to a multiple of the
-///   granule, so `line_addr + 127` reaches `u64::MAX` at the top line
-///   and no further. The loop debug-asserts that mask.
+/// A `ByteRange` has a representable exclusive end. The highest aligned reservation
+/// line ends at `u64::MAX`.
 fn write_covers_any_line(writes: &[ByteRange], lines: &[u64]) -> bool {
     for w in writes {
         let w_start = w.start().raw();
@@ -959,9 +765,8 @@ fn write_covers_any_line(writes: &[ByteRange], lines: &[u64]) -> bool {
         }
         let w_end = w_start.saturating_add(w_len - 1);
         for &line_addr in lines {
-            // `from_effects` masks every line it pushes, and
-            // `reservation_lines` is public, so a caller can push an
-            // unmasked address.
+            // Callers can supply unaligned addresses through the public
+            // `reservation_lines` field.
             debug_assert_eq!(
                 line_addr & (RESERVATION_LINE_BYTES - 1),
                 0,
