@@ -1,14 +1,4 @@
-//! The PowerPC scalar floating-point rules that the PPE adds to the IEEE
-//! rounding:
-//!
-//! - the FR and FI status bits;
-//! - the invalid-operation causes;
-//! - single precision in double format;
-//! - NaN selection;
-//! - the sign of an exact zero sum.
-//!
-//! The rounding mode and the exception enables are arguments, and the
-//! status bits are a return value. The caller holds the FPSCR.
+//! Scalar floating-point rules for the PowerPC PPE. The caller owns the FPSCR.
 
 use crate::arith::add;
 use crate::format::{Binary32, Binary64, Format};
@@ -175,12 +165,10 @@ impl PpcStatus {
         }
     }
 
-    /// Whether `enables` makes the result the scaled result of an overflow or underflow.
+    /// Reports whether the result uses the scaled exponent of an enabled exception.
     ///
-    /// A scaled single result can lie outside the single range, so its
-    /// FPRF class is a double class. The ppu_fp_enabled_results console
-    /// capture reads FPRF +normal for the frsp of 2^-1074 under UE = 1.
-    /// That scaled result is 2^-882.
+    /// Classify a scaled result for FPRF in double format, even for a single instruction.
+    /// Facts: `hw.ppu.fp_scaled_class`.
     pub fn scaled(&self, enables: PpcEnables) -> bool {
         (enables.overflow && self.ox) || (enables.underflow && self.ux)
     }
@@ -208,14 +196,8 @@ pub(crate) fn exponent_adjustment(precision: PpcPrecision) -> i32 {
 
 /// The format that a scaled single result rounds to.
 ///
-/// The format has a 24-bit significand and the double exponent range. Its
-/// encoding is the double format without the low-order 29 fraction bits.
-/// The ppu_fp_enabled_results console capture reads these results:
-///
-/// - 2^832 for the frsp of the largest double under OE = 1;
-/// - 2^-882 for the frsp of 2^-1074 under UE = 1.
-///
-/// Both results lie outside the single range.
+/// The format pairs a 24-bit significand with the double exponent range.
+/// Facts: `hw.ppu.fp_scaled_single`.
 struct SingleSignificand;
 
 impl Format for SingleSignificand {
@@ -225,17 +207,16 @@ impl Format for SingleSignificand {
 
 /// Rounds `exact` to `precision` under `control` and delivers the result in double format.
 ///
-/// An enabled overflow or underflow adjusts the exponent of the exact
-/// value, then rounds it once. The adjusted value lies inside the range of
-/// the format, so this rounding cannot overflow or underflow again. FR and
-/// FI come from this rounding, and the result sets OX or UX.
+/// An enabled overflow or underflow scales the exact value before rounding the delivered result.
+/// A scaled single result keeps the single significand precision and uses the double exponent range.
 ///
 /// [PPC-Book1 p:94 s:4.3.6] FR is set when rounding increments the fraction, FI when the result is inexact.
-/// [PPC-Book1 p:98 s:4.4.3] a disabled overflow delivers infinity or the largest finite number by mode and sign, sets FI and leaves FR undefined; the ppu_reference_vectors console capture reads FR = 1 after every overflow, in every mode and both widths.
+/// [PPC-Book1 p:98 s:4.4.3] A disabled overflow selects infinity or the largest finite value by mode and sign.
 /// [PPC-Book1 p:98 s:4.4.4] tininess is detected before rounding; with UE = 0 the value is denormalized and rounded, and UX is set only when the result is also inexact.
 /// [PPC-Book1 p:98 s:4.4.4] with UE = 1 an underflow is any tiny result, exact or not.
 /// [PPC-Book1 p:99 s:4.4.5] with OE = 1 or UE = 1, XX is set only when the rounded and the intermediate significands differ.
-/// [PPC-Book1 p:93 s:4.3.5.1] a single-precision result lies in single range and is stored in double format with the low-order 29 fraction bits zero.
+/// [PPC-Book1 p:93 s:4.3.5.1] An ordinary single-precision result fits the single range and is stored in double format with the low-order 29 fraction bits zero.
+/// Facts: `hw.ppu.fp_disabled_overflow_flags`.
 pub fn ppc_round(
     precision: PpcPrecision,
     control: impl Into<PpcControl>,
@@ -323,8 +304,7 @@ pub(crate) fn round_disabled_in<F: Format>(rounding: Rounding, exact: Exact) -> 
     (result, traced.tiny)
 }
 
-/// The binary32 word `bits` in double format. A rounded single result is
-/// never a NaN; the NaN arm keeps the fraction's high bits.
+/// Widens a binary32 word to double format and preserves the high NaN payload bits.
 fn widen_single(bits: u64) -> u64 {
     let sign = (bits >> 31 & 1) << 63;
     match unpack::<Binary32>(Policy::PowerPc, bits).0 {
@@ -374,13 +354,10 @@ pub fn ppc_is_snan(bits: u64) -> bool {
     ppc_is_nan(bits) && bits & QUIET == 0
 }
 
-/// The first NaN in the order FRA, FRB, FRC, with its quiet bit set.
+/// Returns a quiet NaN for a NaN operand, or `None` if no operand is a NaN.
+/// Pass `None` for an operand the instruction does not read.
 ///
-/// A signaling NaN and a quiet NaN have the same rank. An operand that the
-/// operation does not read is `None`. Returns `None` when no operand is a
-/// NaN.
-///
-/// [PPC-Book1 p:91 s:4.3.2] a NaN in FRA is the result, else one in FRB, else one in FRC, else the generated QNaN; the result has its high-order fraction bit set.
+/// [PPC-Book1 p:91 s:4.3.2] FRA, FRB, then FRC is the priority order for selecting the NaN to quiet.
 pub fn ppc_nan_result(fra: Option<u64>, frb: Option<u64>, frc: Option<u64>) -> Option<u64> {
     [fra, frb, frc]
         .into_iter()

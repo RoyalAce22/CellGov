@@ -1,11 +1,5 @@
-//! The PowerPC conversions:
-//!
-//! - a double to a 32-bit or 64-bit integer
-//! - a 64-bit integer to a double
-//! - a double to single precision
-//!
-//! An enabled invalid operation leaves the target unchanged, so the
-//! caller drops the result that [`PpcStatus::refusal`] names.
+//! PowerPC scalar floating-point conversions.
+//! Use [`PpcStatus::refusal`] before writing back the result.
 
 use crate::format::Binary64;
 use crate::operand::{unpack, Operand};
@@ -47,15 +41,12 @@ impl PpcInteger {
 /// The double-format `b` rounded in `rounding` to an integer of `width`,
 /// as the 64-bit FRT value.
 ///
-/// The function sign-extends a 32-bit integer into the high word. The
-/// architecture leaves that word undefined; the ppu_fp_convert_modes and
-/// ppu_reference_vectors console captures read the sign extension. The
-/// status has FR when rounding raised the magnitude, and FI when the
-/// result is inexact. The bits are an integer and name no FPRF class.
+/// The function sign-extends a 32-bit result into the high word. The integer has no FPRF class.
 ///
-/// [PPC-Book1 p:117 s:4.6.6] fctiw and fctiwz place the integer in `FRT[32:63]`, leave `FRT[0:31]` and FPRF undefined, and set FR and FI; fctiwz rounds toward zero.
-/// [PPC-Book1 p:116 s:4.6.6] fctid and fctidz convert to a 64-bit integer the same way.
-/// [PPC-Book1 p:97 s:4.4.1] an invalid convert to integer with VE=0 gives the most positive integer for a positive operand and the most negative for a negative operand or a NaN, sets VXCVI, and sets FR and FI to zero.
+/// [PPC-Book1 p:117 s:4.6.6] `fctiw` and `fctiwz` place the integer in `FRT[32:63]` and set FR and FI.
+/// [PPC-Book1 p:116 s:4.6.6] `fctid` and `fctidz` return a 64-bit integer.
+/// [PPC-Book1 p:97 s:4.4.1] With VE clear, an invalid conversion sets VXCVI and returns the maximum for a positive operand or the minimum for a negative operand or a NaN.
+/// Facts: `hw.ppu.fp_integer_high_word`, `hw.ppu.fp_integer_high_word_unspecified`.
 pub fn ppc_convert_to_integer(width: PpcInteger, rounding: Rounding, b: u64) -> PpcResult {
     let negative = b >> 63 == 1;
     let invalid = |nan: bool, snan: bool| PpcResult {
@@ -90,7 +81,6 @@ pub fn ppc_convert_to_integer(width: PpcInteger, rounding: Rounding, b: u64) -> 
     if magnitude > limit {
         return invalid(false, false);
     }
-    // The magnitude is at most 2^63, so the cast to i128 is exact.
     let value = magnitude as i128;
     let signed = if negative { -value } else { value };
     PpcResult {
@@ -150,8 +140,7 @@ pub fn ppc_from_integer(rounding: Rounding, b: u64) -> PpcResult {
 /// The double-format `b` rounded once to single precision under
 /// `control`.
 ///
-/// The function returns a zero or an infinity unchanged. It quiets a NaN
-/// and clears the low-order 29 fraction bits. An SNaN also sets VXSNAN.
+/// An SNaN sets VXSNAN as the function quiets it.
 ///
 /// [PPC-Book1 p:115 s:4.6.6] frsp rounds FRB to single precision by `FPSCR[RN]` and sets FPRF, FR, FI, FX, OX, UX, XX and VXSNAN.
 /// [PPC-Book1 p:140 s:A.1] a QNaN gives `FRB[0:34] || 0^29`; an SNaN with VE=0 gives `FRB[0:11] || 1 || FRB[13:34] || 0^29`.

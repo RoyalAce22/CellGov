@@ -171,6 +171,7 @@ hw.ehci.schedule_that_the_kernel_builds.2	4.93	lv2_kernel	0x8000000000245c5c-0x8
 hw.ehci.schedule_that_the_kernel_builds.3	4.93	lv2_kernel	0x8000000000245c5c-0x8000000000245ec8	disasm	current	none	The entries of the kernel's periodic frame list reach a tree of 511 queue heads.
 hw.ehci.schedule_that_the_kernel_builds.4	4.93	lv2_kernel	0x8000000000245c5c-0x8000000000245ec8	disasm	current	none	The kernel programs a periodic frame list of 256 entries.
 hw.ehci.schedule_that_the_kernel_builds.5	4.93	lv2_kernel	0x8000000000245818-0x8000000000245f40	disasm	current	none	The kernel does not read HCCPARAMS.
+hw.float.sqrt.same_width_tie	none	none	none	document	current	none	The exact square root of a binary floating-point number cannot fall halfway between two numbers of the operand precision.
 hw.mfc.barriers.fence_order	none	none	none	document	current	none	An MFC fence orders its command after every earlier command in its tag group.
 hw.mfc.barriers.mfceieio	none	none	none	document	current	none	`mfceieio` creates a tag-specific barrier.
 hw.mfc.barriers.mfcsync	none	none	none	document	current	none	`mfcsync` creates a tag-specific barrier.
@@ -323,6 +324,19 @@ hw.ppu.floating_point.5	none	none	none	capture	current	none	`mffs` reads FPSCR b
 hw.ppu.floating_point.6	none	none	none	capture	current	none	With NI written 1, the reference console gives IEEE results.
 hw.ppu.floating_point.7	none	none	none	capture	current	none	With an exception enable bit set, the reference console runs each enabled case of the floating-point instructions to completion.
 hw.ppu.floating_point.8	none	none	none	capture	current	none	The reference console runs to completion after an FPSCR move that sets an exception bit and its enable bit together.
+hw.ppu.fp_disabled_overflow_flags	none	none	none	capture	current	none	The reference console sets FR on the captured disabled overflows in both precisions and all four rounding modes.
+hw.ppu.fp_divsqrt_double_fallback	none	none	none	capture	current	none	In captured `fdivs` and `fsqrts` cases with a finite nonzero operand outside the single exponent range, the reference console uses double precision for the result, status and FPRF.
+hw.ppu.fp_estimate_range	none	none	none	capture	current	none	The scalar estimate readout probes exponent limits with FPSCR RN set to nearest even.
+hw.ppu.fp_estimate_rounding	none	none	none	capture	current	none	The reference console produces the same `fres` and `frsqrte` results in all four FPSCR rounding modes for the sampled operands with biased exponent 1023.
+hw.ppu.fp_fma_operand_exponent	none	none	none	capture	current	none	In the captured `fmadds` cases, an out-of-range finite operand exponent in any position produces the generated quiet NaN without an exception when the other operands are finite.
+hw.ppu.fp_fres_scaled	none	none	none	capture	current	none	With OE set, the reference console returns 2^829 and 2^881 for `fres` on 2^-1022 and 2^-1074 respectively.
+hw.ppu.fp_integer_high_word	none	none	none	capture	current	none	The reference console sign-extends captured 32-bit integer conversion results into the high word of the target FPR.
+hw.ppu.fp_integer_high_word_unspecified	none	none	none	document	current	none	PowerPC leaves the high word of the destination FPR undefined after a conversion to a 32-bit integer.
+hw.ppu.fp_scaled_class	none	none	none	capture	current	none	`frsp` of 2^-1074 with UE set produces a positive normal FPRF class on the reference console.
+hw.ppu.fp_scaled_single	none	none	none	capture	current	none	On the reference console, the enabled exceptions for `frsp` produce 2^832 from the largest finite double with OE and 2^-882 from the smallest positive double with UE.
+hw.ppu.fp_single_operand_exponent	none	none	none	capture	current	none	In the captured `fadds`, `fsubs` and `fmuls` cases, an out-of-range finite exponent produces the generated quiet NaN without an exception unless another operand is a NaN or infinity.
+hw.ppu.fp_single_operand_fraction	none	none	none	capture	current	none	The reference console uses the extra fraction bits of an operand with a single-range exponent for the captured single-precision operations.
+hw.ppu.fp_single_operand_undefined	none	none	none	document	current	none	PowerPC leaves a single-precision arithmetic result undefined when an operand cannot be represented in the single format.
 hw.ppu.game_thread_msr.1	none	none	none	capture	current	none	On a CECH-2001A at 4.93 CEX, lv1 answers a problem-state `sc` with LEV = 1 through `hrfid` and returns `GAME_THREAD_MSR` in r12.
 hw.ppu.game_thread_msr.2	none	none	none	capture	current	none	lv1 returns that r12 for each number in the hypercall table.
 hw.ppu.game_thread_msr.3	none	none	none	capture	current	none	A number past the hypercall table returns through `rfid` with the table base in r12.
@@ -337,6 +351,7 @@ hw.ppu.initial_stack_frame.6	none	none	none	document	current	none	R4 points at a
 hw.ppu.interrupt.dsisr_protection	none	none	none	document	current	none	On a data storage interrupt, DSISR bit 4 indicates a storage protection violation.
 hw.ppu.interrupt.dsisr_store	none	none	none	document	current	none	On a data storage interrupt, DSISR bit 6 indicates a store, `dcbz` or `ecowx`.
 hw.ppu.interrupt.dsisr_translation	none	none	none	document	current	none	On a data storage interrupt, DSISR bit 1 indicates a missing translation when MSR data address translation is enabled.
+hw.ppu.interrupt_priority.numeric_order	none	none	none	document	current	none	The PPE interrupt controller assigns higher priority to lower numeric values.
 hw.ppu.kernel_partition.1	4.93	lv1	0x2c47a0-0x2c47ac	disasm	current	none	When lv1 switches a thread to the PPE, it loads LPCR from the thread's lv1 context and RMOR from the PPE object.
 hw.ppu.kernel_partition.2	4.93	lv1	0x2c47bc-0x2c47d0	disasm	current	none	When lv1 switches a thread to the PPE, it loads SDR1 from the page table of the PPE's address space.
 hw.ppu.lq.1	none	none	none	document	current	none	`lq` is a privileged DQ-form instruction, and RT = RA is an invalid form.
@@ -1043,6 +1058,12 @@ hw.spu.estimates.sweep_agreement	none	none	none	capture	current	none	Both estima
 hw.spu.estimates.table_readout	none	none	none	capture	current	none	The estimate instructions expose the CBE tables, index widths and exponent maps in their result words.
 hw.spu.events.attention_control	none	none	none	document	current	none	Privileged software raises the attention event by setting A in SPU_PrivCntl.
 hw.spu.events.thread_attention	none	none	none	capture	current	none	The privileged attention event is clear when the SPU thread starts.
+hw.spu.float.compare_values	none	none	none	document	current	none	The SPU `fcgt` instruction compares single-precision operands by value for each slot.
+hw.spu.float.denormal_capture	none	none	none	capture	current	none	The reference console returns double-precision denormals from `dfm` and `dfs` in all four rounding modes and sets UNF and INX only for the inexact results.
+hw.spu.float.denormal_results	none	none	none	document	current	none	The SPU ISA permits support for double-precision denormals as results only.
+hw.spu.float.overflow_capture	none	none	none	capture	current	none	The reference console truncates a sum between Smax and 2^129 to Smax and sets DIFF alone.
+hw.spu.float.overflow_exponent	none	none	none	document	current	none	The CBE single-precision exponent rounder detects overflow when the result exponent exceeds the maximum exponent.
+hw.spu.float.overflow_isa	none	none	none	document	current	none	The SPU ISA defines extended-range overflow as an exact magnitude above Smax.
 hw.spu.float_rewrites.denormal_operand	none	none	none	document	current	none	SPU single precision reads denormal operands as zero.
 hw.spu.float_rewrites.equivalence_classes	none	none	none	document	current	none	A floating-point rewrite can be bit-exact, bit-exact on a restricted domain, or inexact.
 hw.spu.float_rewrites.exponent_255	none	none	none	document	current	none	SPU single precision treats exponent 255 as an ordinary exponent.
@@ -1050,6 +1071,7 @@ hw.spu.float_rewrites.host_precision	none	none	none	document	current	none	Host f
 hw.spu.float_rewrites.input_domain	none	none	none	document	current	none	A rewrite precondition can admit every input for which the rewrite remains valid.
 hw.spu.float_rewrites.sampled_error	none	none	none	document	current	none	The largest observed ULP distance provides an estimate of a floating-point rewrite error.
 hw.spu.float_rewrites.truncation	none	none	none	document	current	none	The SPU truncates single-precision results.
+hw.spu.fpscr.double_rounding	none	none	none	document	current	none	The SPU FPSCR fields RN0 and RN1 select the rounding direction for the two double-precision slots.
 hw.spu.fpscr_defined.1	none	none	none	capture	current	none	After `fscrwr` of all ones, `fscrrd` reads back `FPSCR_DEFINED`.
 hw.spu.fpscr_defined.2	none	none	none	capture	current	none	An overflow sets the flags of each single-precision slice.
 hw.spu.fpscr_defined.3	none	none	none	capture	current	none	The double-precision flags and rounding fields follow each double operation.
@@ -1100,6 +1122,19 @@ hw.spu.storage_control.whole_blocks	none	none	none	capture	current	none	An sdcrz
 hw.spu.vector_rewrites.dead_at_exit	none	none	none	document	current	none	A rewrite may require particular registers to be dead at exit.
 hw.spu.vector_rewrites.lane_semantics	none	none	none	document	current	none	Vector operation semantics can describe a result lane by lane.
 hw.spu.vector_rewrites.live_at_exit	none	none	none	document	current	none	Rewrite equivalence applies to the registers that are live at exit.
+hw.vmx.estimate_exp_denormal	none	none	none	capture	current	none	The reference console returns positive zero for tiny `vexptefp` results in both VSCR modes.
+hw.vmx.estimate_exp_fixed_point	none	none	none	capture	current	none	The reference console truncates the `vexptefp` input to a fixed-point number with 15 fraction bits.
+hw.vmx.estimate_exp_underflow	none	none	none	capture	current	none	The reference console returns positive zero for `vexptefp` on inputs below -126.
+hw.vmx.estimate_input_sweep	none	none	none	capture	current	none	The captured sweep matches the four vector estimates for every Java-mode input and for non-Java inputs with biased exponents 0 or 250 through 255.
+hw.vmx.estimate_log_fraction_index	none	none	none	capture	current	none	For positive finite operands that survive denormal handling, the model that matches the captured `vlogefp` results indexes its table by the top 11 bits of the normalized fraction.
+hw.vmx.estimate_log_index	none	none	none	capture	current	none	The `vlogefp` result on the reference console adds the unbiased exponent to a table value in units of 2^-11.
+hw.vmx.estimate_reciprocal_denormal	none	none	none	capture	current	none	The reference console rounds a tiny `vrefp` result to nearest even when it denormalizes.
+hw.vmx.estimate_reciprocal_edge	none	none	none	capture	current	none	The reference console returns 2^-126 for `vrefp` on 2^126.
+hw.vmx.madd_multiply	none	none	none	document	current	none	A negative zero addend makes `vmaddfp` produce the product for non-NaN inputs.
+hw.vmx.maxmin_flush	none	none	none	capture	current	none	In non-Java mode, the captured `vmaxfp` and `vminfp` operations write a signed zero when a flushed denormal operand supplies the result.
+hw.vmx.nan_conversion_sat	none	none	none	capture	current	none	The sampled NaN vector conversions return zero with SAT clear before and after each conversion.
+hw.vmx.tiny_before_rounding	none	none	none	capture	current	none	In non-Java mode, the reference console flushes a product half a denormal step below 2^-126 to zero.
+hw.vmx.unsigned_fraction	none	none	none	capture	current	none	`vctuxs` converts a scaled operand between -1 and 0 to zero without setting saturation on the reference console.
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.1	4.93	lv2_kernel	0x800000000007d860-0x800000000007d868	disasm	current	none	The kernel's wrapper keeps the bus id, the device id and the size from r3, r4 and r6.
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.2	4.93	lv2_kernel	0x800000000007d894-0x800000000007d8cc	disasm	current	none	For a flags word in r7 that sets none of the bits that it tests, the wrapper sends the call with its own r3 to r6 and r7 = 12.
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.3	4.93	lv2_kernel	0x800000000007d8d0-0x800000000007d8dc	disasm	current	none	When r3 is 0, the wrapper keeps r4 as the logical partition address.

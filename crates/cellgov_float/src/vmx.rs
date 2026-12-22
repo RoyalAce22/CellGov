@@ -1,9 +1,6 @@
-//! The vector single-precision rules: binary32 under [`Policy::PowerPc`],
-//! with the non-Java mode that `VSCR[NJ]` selects.
-//!
-//! The vector unit keeps no floating-point exception status. The
-//! float-to-integer conversions return whether the result saturated;
-//! every other function returns bits only.
+//! VMX single-precision operations in the mode that `VSCR[NJ]` selects.
+//! Conversions to integer return the result and whether it saturated.
+//! Operations with floating-point results return their bits.
 
 use crate::arith::{product, sum};
 use crate::format::{Binary32, Format};
@@ -72,10 +69,10 @@ pub fn vmx_nan(operands: &[u32]) -> Option<u32> {
         .map(|&x| x | 0x0040_0000)
 }
 
-/// The binary32 word `bits` as `mode` reads it: a denormal becomes a
-/// zero of its sign in non-Java mode, and every other word stays as it is.
+/// The binary32 word `bits` as `mode` reads it.
 ///
-/// [AltiVec-PEM p:3-11 s:3.2.1] non-Java mode flushes a denormalized operand to the correctly signed zero before use; the ppu_vfp_maxmin console capture shows vmaxfp and vminfp writing that zero.
+/// [AltiVec-PEM p:3-11 s:3.2.1] Non-Java mode reads a denormal as a zero of its sign.
+/// Facts: `hw.vmx.maxmin_flush`.
 pub fn vmx_flush(mode: VmxMode, bits: u32) -> u32 {
     match vmx_unpack(mode, bits) {
         Operand::Zero { negative } => u32::from(negative) << 31,
@@ -122,7 +119,10 @@ pub fn vmx_sub(mode: VmxMode, a: u32, b: u32) -> u32 {
 /// `a * c + b` on binary32 words in `mode`, rounded once to nearest. NaN
 /// precedence is `a`, `b`, `c`: the vA, vB, vC order of `vmaddfp`.
 ///
-/// [AltiVec-PEM p:6-71 s:6.2] vmaddfp rounds the exact (vA x vC) + vB once; vB = -0.0 makes it a multiply.
+/// [AltiVec-PEM p:6-71 s:6.2] `vmaddfp` rounds the exact sum once.
+/// An addend of -0.0 gives the product when the multiplication is valid
+/// and neither multiplier is a NaN. A zero product keeps its sign.
+/// Facts: `hw.vmx.madd_multiply`.
 pub fn vmx_madd(mode: VmxMode, a: u32, b: u32, c: u32) -> u32 {
     vmx_nan(&[a, b, c]).unwrap_or_else(|| madd_in(mode, a, b, c))
 }
@@ -225,9 +225,8 @@ pub fn vmx_to_signed(mode: VmxMode, b: u32, scale: u32) -> (u32, bool) {
 /// toward zero, and whether the result saturated.
 ///
 /// [AltiVec-PEM p:6-66 s:6.2] vctuxs rounds toward zero and saturates to [0, 2^32 - 1].
-/// The page leaves open whether a product in (-1, 0) saturates. The
-/// ppu_vfp_convert_frac console capture shows that it truncates to 0 and
-/// does not saturate.
+/// A product in `(-1, 0)` truncates to zero without saturation.
+/// Facts: `hw.vmx.unsigned_fraction`.
 pub fn vmx_to_unsigned(mode: VmxMode, b: u32, scale: u32) -> (u32, bool) {
     let Some(value) = scaled_toward_zero(mode, b, scale) else {
         return (0, false);
@@ -240,8 +239,10 @@ pub fn vmx_to_unsigned(mode: VmxMode, b: u32, scale: u32) -> (u32, bool) {
 /// magnitude past 2^64 becomes 2^64, which is outside the range of every
 /// word.
 ///
-/// [AltiVec-PEM p:3-15 s:3.2.5.4] every NaN converts to zero; the ppu_vfp_convert console capture shows it leaves SAT unchanged.
+/// [AltiVec-PEM p:3-15 s:3.2.5.4] The integer conversions return zero for a NaN.
 /// [AltiVec-PEM p:3-14 s:3.2.4.5] an infinity saturates by its sign.
+/// A NaN does not set `VSCR[SAT]`.
+/// Facts: `hw.vmx.nan_conversion_sat`.
 fn scaled_toward_zero(mode: VmxMode, b: u32, scale: u32) -> Option<i128> {
     let (negative, magnitude) = match vmx_unpack(mode, b) {
         Operand::NaN { .. } => return None,
@@ -345,7 +346,7 @@ pub fn vmx_round(mode: VmxMode, rounding: Rounding, exact: Exact) -> u32 {
 /// value tiny before rounding with a zero of its sign.
 ///
 /// [AltiVec-PEM p:3-14 s:3.2.4.6] underflow is detected before rounding; with `VSCR[NJ]` = 1 the result is a zero with the sign of the intermediate result.
-/// The page's own 3.2.1.2 replaces only a result Java mode would deliver denormalized; the ppu_vmx_float_policy console capture settles it as before rounding: a product half a denormal step below 2^-126 gives a zero under NJ = 1.
+/// Facts: `hw.vmx.tiny_before_rounding`.
 pub(crate) fn round_in<F: Format>(mode: VmxMode, rounding: Rounding, exact: Exact) -> u64 {
     let tiny = exact.significand() != 0 && binade(exact) < 1 - F::BIAS;
     if mode == VmxMode::NonJava && tiny {

@@ -25,14 +25,9 @@ pub enum Operand {
     },
 }
 
-/// Decodes `bits` in format `F` under `policy`, with the flags reading it
-/// raises.
+/// Decodes `bits` and reports the operand flags for `policy`.
 ///
-/// Under [`Policy::SpuExtended`] an exponent-0 operand is zero whatever its
-/// fraction, and one with a nonzero fraction or with exponent 255 raises
-/// DIFF. Under [`Policy::Ieee754Cbe`] a denormal operand is a zero of its
-/// sign and raises DENORM, and a NaN raises NaN. Under [`Policy::PowerPc`]
-/// a denormal operand keeps its value, and reading raises no flag.
+/// [`Policy::PowerPc`] preserves denormal operands.
 ///
 /// [SPU-ISA p:195 s:9.1] a zero exponent is zero and exponent 255 is a normal binade in single precision.
 /// [SPU-ISA p:196 s:9.1] a denormal single operand reads as zero; DIFF marks an input with a maximal exponent or a zero exponent and nonzero fraction.
@@ -97,9 +92,7 @@ pub fn unpack<F: Format>(policy: Policy, bits: u64) -> (Operand, Flags) {
     }
 }
 
-/// Decodes `bits` in format `F` under [`Policy::SpuExtended`], which reads
-/// every pattern as a zero or a finite value, with the flags reading it
-/// raises.
+/// Decodes every bit pattern as a finite value, including zero, under [`Policy::SpuExtended`].
 ///
 /// [SPU-ISA p:195 s:9.1] single precision has no infinity or NaN: exponent 255 is a normal binade.
 pub fn unpack_extended<F: Format>(bits: u64) -> (Exact, Flags) {
@@ -115,8 +108,7 @@ pub fn unpack_extended<F: Format>(bits: u64) -> (Exact, Flags) {
     (exact, flags)
 }
 
-/// The magnitude an extended-range single-precision word compares by: its
-/// low 31 bits, or 0 when its exponent is 0.
+/// Gives an unsigned comparison key for an extended-range single-precision magnitude.
 ///
 /// [SPU-ISA p:231 s:9] two zeros compare equal independent of their fractions and signs.
 pub fn extended_magnitude_key(bits: u32) -> u32 {
@@ -127,10 +119,12 @@ pub fn extended_magnitude_key(bits: u32) -> u32 {
     }
 }
 
-/// The signed value an extended-range single-precision word compares by:
-/// its magnitude key, negated when the sign is set. Every zero keys to 0.
+/// Gives a signed comparison key for an extended-range single-precision value.
 ///
-/// [SPU-ISA p:233 s:9] fcgt compares the values; [CBE-Handbook p:69 s:3.1.4] exponent 255 is a number, so the ordering has no unordered case.
+/// All zero encodings have key `0`.
+///
+/// Exponent 255 represents finite values [CBE-Handbook p:69 s:3.1.4].
+/// Facts: `hw.spu.float.compare_values`.
 pub fn extended_order_key(bits: u32) -> i64 {
     let magnitude = i64::from(extended_magnitude_key(bits));
     if bits >> 31 == 1 {
@@ -140,8 +134,7 @@ pub fn extended_order_key(bits: u32) -> i64 {
     }
 }
 
-/// The default quiet NaN every NaN result takes: a positive sign, an
-/// all-ones exponent and only the fraction's leading bit set.
+/// Gives the CBE default quiet NaN in format `F`.
 ///
 /// [SPU-ISA p:197 s:9.2] the default QNaN has a zero sign, an all-ones exponent and only the fraction's leading bit set (0x7FF8000000000000 for double precision); an implementation may return it for any NaN result.
 /// [Mueller2005 p:61 s:3.2] the CBE double-precision unit returns the generic NaN for every NaN result.

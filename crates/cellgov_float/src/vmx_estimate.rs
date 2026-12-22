@@ -1,12 +1,5 @@
-//! The four vector estimates, `vrefp`, `vrsqrtefp`, `vexptefp` and
-//! `vlogefp`, as the PPE computes them.
-//!
-//! The documents give only error bounds, and allow each implementation
-//! its own values. The `ppu_vmx_estimate_readout` and
-//! `ppu_vmx_estimate_edges` console captures read the tables, the input
-//! bits each estimate uses, its exponent map and its rounding off a
-//! CECH-2001A. The `ppu_vmx_estimate_sweep` capture compared this model
-//! with the instructions over every input.
+//! The PPE results for `vrefp`, `vrsqrtefp`, `vexptefp` and `vlogefp`.
+//! Facts: `hw.vmx.estimate_input_sweep`.
 
 use crate::vmx::{vmx_nan, VmxMode, VMX_DEFAULT_NAN};
 
@@ -115,14 +108,14 @@ const SIGN: u32 = 0x8000_0000;
 const INFINITY: u32 = 0x7F80_0000;
 const ONE: u32 = 0x3F80_0000;
 const MIN_NORMAL: u32 = 0x0080_0000;
-/// The magnitude bits of 126.0.
 const MINUS_126_MAGNITUDE: u32 = 0x42FC_0000;
 
 /// `vrefp` of the binary32 word `b` in `mode`.
 ///
 /// [AltiVec-PEM p:6-123 s:6.2] -Inf gives -0, -0 gives -Inf, +0 gives +Inf and +Inf gives +0; NJ = 1 reads a denormal operand as a zero of its sign.
-/// The `ppu_vmx_estimate_edges` capture shows that a result below 2^-126 rounds to nearest even as it denormalizes.
-/// It also shows that 2^126 gives 2^-126.
+/// In Java mode, a tiny result denormalizes with round to nearest even.
+/// The input 2^126 gives the smallest normal result, 2^-126, in either mode.
+/// Facts: `hw.vmx.estimate_reciprocal_edge`, `hw.vmx.estimate_reciprocal_denormal`.
 pub fn vmx_reciprocal_estimate(mode: VmxMode, b: u32) -> u32 {
     if let Some(nan) = vmx_nan(&[b]) {
         return nan;
@@ -180,9 +173,9 @@ pub fn vmx_rsqrt_estimate(mode: VmxMode, b: u32) -> u32 {
 /// `vexptefp` of the binary32 word `b` in `mode`.
 ///
 /// [AltiVec-PEM p:6-67 s:6.2] -Inf gives +0, -0 and +0 give +1, and +Inf gives +Inf.
-/// The `ppu_vmx_estimate_readout` capture shows that the estimate reads the input as a fixed-point number with 15 fraction bits, truncated toward zero.
-/// The `ppu_vmx_estimate_edges` capture shows that every result below 2^-126 is +0 under both NJ values.
-/// The `ppu_vmx_estimate_sweep` capture shows that every x below -126 gives +0.
+/// The estimate returns +0 for an input below -126 in either mode.
+/// It truncates the input toward zero to 15 fixed-point fraction bits.
+/// Facts: `hw.vmx.estimate_exp_fixed_point`, `hw.vmx.estimate_exp_underflow`, `hw.vmx.estimate_exp_denormal`.
 pub fn vmx_exp2_estimate(mode: VmxMode, b: u32) -> u32 {
     if let Some(nan) = vmx_nan(&[b]) {
         return nan;
@@ -224,8 +217,10 @@ pub fn vmx_exp2_estimate(mode: VmxMode, b: u32) -> u32 {
 ///
 /// [AltiVec-PEM p:6-69 s:6.2] -Inf and every value below 0 give a QNaN, +0 and -0 give -Inf, and +Inf gives +Inf.
 /// [AltiVec-PEM p:3-13 s:3.2.4.2] the QNaN of an invalid operation is 0x7FC0_0000.
-/// The `ppu_vmx_estimate_readout` capture shows that the result is the unbiased exponent plus a table entry in units of 2^-11.
-/// The top 11 fraction bits pick the entry.
+/// For a positive finite operand that survives denormal handling, the top
+/// 11 fraction bits after normalization select a table entry in units of
+/// 2^-11. The result adds that entry to the unbiased exponent.
+/// Facts: `hw.vmx.estimate_log_fraction_index`, `hw.vmx.estimate_log_index`.
 pub fn vmx_log2_estimate(mode: VmxMode, b: u32) -> u32 {
     if let Some(nan) = vmx_nan(&[b]) {
         return nan;

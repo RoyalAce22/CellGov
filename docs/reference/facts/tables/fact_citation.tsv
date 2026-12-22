@@ -193,6 +193,7 @@ hw.ehci.schedule_that_the_kernel_builds.3	[OFW-4.93 lv2_kernel a:0x8000000000245
 hw.ehci.schedule_that_the_kernel_builds.4	[OFW-4.93 lv2_kernel a:0x8000000000245818-0x8000000000245F40]
 hw.ehci.schedule_that_the_kernel_builds.4	[OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8]
 hw.ehci.schedule_that_the_kernel_builds.5	[OFW-4.93 lv2_kernel a:0x8000000000245818-0x8000000000245F40]
+hw.float.sqrt.same_width_tie	[Verdonk2001Basic p:111 s:7.2]
 hw.mfc.barriers.fence_order	[CBEA p:69 s:7.9]
 hw.mfc.barriers.mfceieio	[CBEA p:72 s:7.9.2]
 hw.mfc.barriers.mfcsync	[CBEA p:71 s:7.9.1]
@@ -369,6 +370,20 @@ hw.ppu.floating_point.5	`ppu_fpscr_ni_write`
 hw.ppu.floating_point.6	`ppu_reference_vectors`
 hw.ppu.floating_point.7	`ppu_fp_enabled_results`
 hw.ppu.floating_point.8	`ppu_fpscr_enabled_moves`
+hw.ppu.fp_disabled_overflow_flags	`ppu_reference_vectors`
+hw.ppu.fp_divsqrt_double_fallback	`ppu_fp_divsqrt_modes`
+hw.ppu.fp_estimate_range	`ppu_fp_estimate_readout`
+hw.ppu.fp_estimate_rounding	`ppu_fp_estimate_readout`
+hw.ppu.fp_fma_operand_exponent	`ppu_fp_fma_modes`
+hw.ppu.fp_fres_scaled	`ppu_fp_enabled_fres`
+hw.ppu.fp_integer_high_word	`ppu_fp_convert_modes`
+hw.ppu.fp_integer_high_word	`ppu_reference_vectors`
+hw.ppu.fp_integer_high_word_unspecified	[PPC-Book1 p:117 s:4.6.6]
+hw.ppu.fp_scaled_class	`ppu_fp_enabled_results`
+hw.ppu.fp_scaled_single	`ppu_fp_enabled_results`
+hw.ppu.fp_single_operand_exponent	`ppu_fp_addmul_modes`
+hw.ppu.fp_single_operand_fraction	`ppu_fp_addmul_modes`
+hw.ppu.fp_single_operand_undefined	[PPC-Book1 p:93 s:4.3.5.1]
 hw.ppu.game_thread_msr.1	`lv1_sc_return_registers`
 hw.ppu.game_thread_msr.2	`lv1_sc_return_registers`
 hw.ppu.game_thread_msr.3	`lv1_sc_return_registers`
@@ -383,6 +398,7 @@ hw.ppu.initial_stack_frame.6	[CBE-Handbook p:396 s:14.3.1.2]
 hw.ppu.interrupt.dsisr_protection	[PPC-Book3 p:67 s:5.5.3]
 hw.ppu.interrupt.dsisr_store	[PPC-Book3 p:67 s:5.5.3]
 hw.ppu.interrupt.dsisr_translation	[PPC-Book3 p:67 s:5.5.3]
+hw.ppu.interrupt_priority.numeric_order	[CBE-Handbook p:265 s:9.6.2.2 Current Priority Level]
 hw.ppu.kernel_partition.1	[OFW-4.93 lv1 a:0x2C47A0-0x2C47AC]
 hw.ppu.kernel_partition.2	[OFW-4.93 lv1 a:0x2C47BC-0x2C47D0]
 hw.ppu.lq.1	[PPC-Book3 p:92 s:8.4]
@@ -1137,6 +1153,12 @@ hw.spu.estimates.sweep_agreement	`spu_estimate_sweep`
 hw.spu.estimates.table_readout	`spu_estimate_readout`
 hw.spu.events.attention_control	[CBEA p:165 s:9.12.11]
 hw.spu.events.thread_attention	`spu_mailbox_events`
+hw.spu.float.compare_values	[SPU-ISA p:233 s:9]
+hw.spu.float.denormal_capture	`spu_double_policy`
+hw.spu.float.denormal_results	[SPU-ISA p:198 s:9.2]
+hw.spu.float.overflow_capture	`spu_float_truncation`
+hw.spu.float.overflow_exponent	[Mueller2005 p:64 s:4.4]
+hw.spu.float.overflow_isa	[SPU-ISA p:196 s:9.1]
 hw.spu.float_rewrites.denormal_operand	[Mueller2005 p:61 s:3.1]
 hw.spu.float_rewrites.equivalence_classes	[Menendez2016 p:318 s:1]
 hw.spu.float_rewrites.exponent_255	[Mueller2005 p:61 s:3.1]
@@ -1144,6 +1166,7 @@ hw.spu.float_rewrites.host_precision	[Monniaux2008 p:9 s:3.1.1]
 hw.spu.float_rewrites.input_domain	[Mukherjee2024 p:120:14 s:5.4]
 hw.spu.float_rewrites.sampled_error	[Schkufza2014 p:58 s:5.3]
 hw.spu.float_rewrites.truncation	[Mueller2005 p:61 s:3.1]
+hw.spu.fpscr.double_rounding	[SPU-ISA p:200 s:9.3]
 hw.spu.fpscr_defined.1	`spu_float_truncation`
 hw.spu.fpscr_defined.2	`spu_float_truncation`
 hw.spu.fpscr_defined.3	`spu_double_policy`
@@ -1194,6 +1217,20 @@ hw.spu.storage_control.whole_blocks	`spu_mfc_sdcrz_sizes`
 hw.spu.vector_rewrites.dead_at_exit	[Mullen2016 p:449 s:1]
 hw.spu.vector_rewrites.lane_semantics	[Liu2024 p:326:8 s:3]
 hw.spu.vector_rewrites.live_at_exit	[Bansal2006 p:395 s:2]
+hw.vmx.estimate_exp_denormal	`ppu_vmx_estimate_edges`
+hw.vmx.estimate_exp_fixed_point	`ppu_vmx_estimate_readout`
+hw.vmx.estimate_exp_underflow	`ppu_vmx_estimate_sweep`
+hw.vmx.estimate_input_sweep	`ppu_vmx_estimate_sweep`
+hw.vmx.estimate_log_fraction_index	`ppu_vmx_estimate_readout`
+hw.vmx.estimate_log_fraction_index	`ppu_vmx_estimate_sweep`
+hw.vmx.estimate_log_index	`ppu_vmx_estimate_readout`
+hw.vmx.estimate_reciprocal_denormal	`ppu_vmx_estimate_edges`
+hw.vmx.estimate_reciprocal_edge	`ppu_vmx_estimate_readout`
+hw.vmx.madd_multiply	[AltiVec-PEM p:6-71 s:6.2]
+hw.vmx.maxmin_flush	`ppu_vfp_maxmin`
+hw.vmx.nan_conversion_sat	`ppu_vfp_convert`
+hw.vmx.tiny_before_rounding	`ppu_vmx_float_policy`
+hw.vmx.unsigned_fraction	`ppu_vfp_convert_frac`
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.1	[OFW-4.93 lv2_kernel a:0x800000000007D860-0x800000000007D868]
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.2	[OFW-4.93 lv2_kernel a:0x800000000007D894-0x800000000007D8CC]
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.3	[OFW-4.93 lv2_kernel a:0x800000000007D8D0-0x800000000007D8DC]

@@ -5,8 +5,7 @@
 /// One tick is one cycle of the 3.192 GHz core clock
 /// ([`crate::TICKS_PER_SECOND`]).
 ///
-/// Totally ordered, monotonically non-decreasing, never derived from host
-/// time.
+/// The runtime advances its guest clock monotonically without reference to host time.
 ///
 /// ```compile_fail
 /// use cellgov_time::{Budget, GuestTicks};
@@ -27,7 +26,7 @@ impl GuestTicks {
     /// Origin of guest time.
     pub const ZERO: Self = Self(0);
 
-    /// Lift a raw count into a `GuestTicks`.
+    /// Constructs a time from a guest tick count.
     #[doc(hidden)]
     #[inline]
     pub const fn new(raw: u64) -> Self {
@@ -57,11 +56,9 @@ impl GuestTicks {
         Self(self.0.saturating_add(delta.0))
     }
 
-    /// Ticks elapsed from `earlier` to `self`, or `None` if `earlier` is in
-    /// the future.
+    /// Returns the elapsed ticks, or `None` if `earlier` is later than `self`.
     ///
-    /// Guest time never moves backward, so `None` here is an invariant
-    /// violation at the call site.
+    /// For a runtime clock, that result indicates a caller invariant violation.
     #[must_use = "checked_duration_since returns the duration; assign or pattern-match it"]
     #[inline]
     pub const fn checked_duration_since(self, earlier: GuestTicks) -> Option<GuestTicks> {

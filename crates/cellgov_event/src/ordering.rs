@@ -6,18 +6,16 @@ use cellgov_time::GuestTicks;
 
 /// Total order over guest-visible events.
 ///
-/// Field declaration order IS the tie-break order; reordering
-/// fields changes every replay. Lower keys sort first: a min-heap
-/// or `BTreeMap` consumer pops the next event to service.
+/// Field declaration order defines the tie-break order. Lower keys sort first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct OrderingKey {
-    /// Guest-time stamp at which the event becomes visible.
+    /// Guest time at which the event becomes visible.
     pub timestamp: GuestTicks,
-    /// Higher priority sorts first; see [`PriorityClass`].
+    /// Event priority. See [`PriorityClass`] for its order.
     pub priority: PriorityClass,
     /// Source unit id.
     pub source: UnitId,
-    /// Per-runtime monotonic counter; final tie-break guaranteeing totality.
+    /// Sequence number for the final tie-break.
     pub sequence: SequenceNumber,
 }
 

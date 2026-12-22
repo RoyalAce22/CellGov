@@ -1,43 +1,41 @@
-//! The exact value an operation computes, and the one routine that rounds
-//! it into a format.
+//! Represents unrounded results and packs them into floating-point formats.
 
 use crate::format::Format;
 
-/// A finite real value: `(significand + f) * 2^exponent`, negated when
-/// `negative`, where `f` is zero, or strictly between zero and one when
-/// `sticky` is set.
+/// A finite unrounded value with magnitude `(significand + f) * 2^exponent`.
 ///
-/// `sticky` records nonzero bits below the significand's lowest bit. When
-/// it is set, the significand must carry at least `FRAC_BITS + 3`
-/// significant bits, so the guard, round and sticky positions all lie
-/// below the kept precision.
+/// `negative` gives the sign. The sticky bit records whether `f` is strictly
+/// between zero and one. Otherwise `f` is zero.
+/// If the sticky bit is set, the significand must hold at least `FRAC_BITS + 3` significant bits.
+/// This leaves room for the guard, round and sticky positions below the result precision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Exact {
-    /// The value's sign; a zero value keeps it for the IEEE policy.
+    /// The sign that IEEE rounding preserves even for zero.
     pub(crate) negative: bool,
     /// The integer significand.
     pub(crate) significand: u128,
-    /// The power of two the significand is scaled by.
+    /// The exponent of the power of two that scales the significand.
     pub(crate) exponent: i32,
     /// Nonzero bits lie below the significand's lowest bit.
     pub(crate) sticky: bool,
 }
 
-/// The widest significand a value built outside this crate may carry: one
-/// bit below the 126-bit precision `add` aligns to, so a sum that drops
-/// bits keeps at least 124.
+/// The maximum width of an input significand, in bits.
+///
+/// The extra alignment bit limits cancellation in a sum with a sticky bit
+/// to one leading bit. The sum retains at least 125 significant bits.
 pub(crate) const MAX_SIGNIFICAND_BITS: u32 = 125;
 
 impl Exact {
-    /// The exact value `(-1)^negative * significand * 2^exponent`, or `None`
-    /// when the significand is wider than 125 bits. Only this crate builds
-    /// sticky values, so the invariant above holds for every value.
+    /// Creates an exact value with the sticky bit clear.
+    ///
+    /// Returns `None` if the significand has more than 125 significant bits.
     pub fn new(negative: bool, significand: u128, exponent: i32) -> Option<Exact> {
         (u128::BITS - significand.leading_zeros() <= MAX_SIGNIFICAND_BITS)
             .then(|| Exact::from_parts(negative, significand, exponent, false))
     }
 
-    /// The same value with the opposite sign.
+    /// Reverses the sign, including the sign of zero.
     pub fn negated(self) -> Exact {
         Exact {
             negative: !self.negative,
@@ -55,7 +53,7 @@ impl Exact {
         self.significand
     }
 
-    /// The power of two the significand is scaled by.
+    /// The exponent of the power of two that scales the significand.
     pub fn exponent(&self) -> i32 {
         self.exponent
     }
@@ -83,7 +81,7 @@ impl Exact {
 /// A rounding direction.
 ///
 /// [SPU-ISA p:197 s:9.2] double precision offers round to nearest even, toward zero, toward +infinity and toward -infinity.
-/// [SPU-ISA p:200 s:9.3] the FPSCR RN0 and RN1 fields name those four modes per slot.
+/// Facts: `hw.spu.fpscr.double_rounding`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rounding {
     /// Round to nearest, ties to even.
@@ -110,7 +108,8 @@ pub enum Policy {
     /// denormal results, overflow per the mode, and UNF only for a tiny
     /// result that is also inexact.
     ///
-    /// [SPU-ISA p:199 s:9.2.2] UNF is tininess before rounding together with inexactness. [SPU-ISA p:198 s:9.2] an implementation may support denormals only as results; the `spu_double_policy` capture shows the CBE producing them from dfm and dfs in all four modes, with UNF and INX only when inexact.
+    /// [SPU-ISA p:199 s:9.2.2] UNF requires tininess before rounding and an inexact result.
+    /// Facts: `hw.spu.float.denormal_results`, `hw.spu.float.denormal_capture`.
     Ieee754Cbe,
     /// The PowerPC binary formats: rounding per the requested mode,
     /// denormal operands read at their value, denormal results with
@@ -165,10 +164,9 @@ pub struct Packed {
     pub flags: Flags,
 }
 
-/// Rounds `exact` into format `F` under `policy`.
+/// Rounds and encodes `exact`, with the resulting exception flags.
 ///
-/// `rounding` is ignored under [`Policy::SpuExtended`], which always
-/// truncates.
+/// [`Policy::SpuExtended`] always truncates, regardless of `rounding`.
 pub fn round_pack<F: Format>(policy: Policy, rounding: Rounding, exact: Exact) -> Packed {
     debug_assert!(
         !exact.sticky || significant_bits(exact.significand) >= F::FRAC_BITS + 3,
@@ -180,7 +178,6 @@ pub fn round_pack<F: Format>(policy: Policy, rounding: Rounding, exact: Exact) -
     }
 }
 
-/// The number of significant bits in `x`.
 fn significant_bits(x: u128) -> u32 {
     u128::BITS - x.leading_zeros()
 }
@@ -191,7 +188,9 @@ pub(crate) fn binade(exact: Exact) -> i32 {
     exact.exponent + significant_bits(exact.significand) as i32 - 1
 }
 
-/// `x >> k`, with whether any dropped bit was set.
+/// Shifts right and reports whether it lost any set bits.
+///
+/// A shift at least as wide as the input returns zero and records whether the input was nonzero.
 #[inline]
 pub(crate) fn shift_right_sticky(x: u128, k: u64) -> (u128, bool) {
     if k == 0 {
@@ -207,6 +206,8 @@ fn sign_bit<F: Format>(negative: bool) -> u64 {
     u64::from(negative) << F::SIGN_SHIFT
 }
 
+/// Sets OVF only when the result exponent exceeds the extended range.
+/// Facts: `hw.spu.float.overflow_isa`, `hw.spu.float.overflow_exponent`, `hw.spu.float.overflow_capture`.
 fn round_spu_extended<F: Format>(exact: Exact) -> Packed {
     if exact.significand == 0 {
         return Packed {
@@ -237,7 +238,6 @@ fn round_spu_extended<F: Format>(exact: Exact) -> Packed {
             },
         };
     }
-    // Truncation keeps the leading FRAC_BITS + 1 bits.
     let drop = significant_bits(exact.significand) as i32 - (F::FRAC_BITS as i32 + 1);
     let kept = if drop >= 0 {
         shift_right_sticky(exact.significand, u64::from(drop as u32)).0
@@ -245,7 +245,6 @@ fn round_spu_extended<F: Format>(exact: Exact) -> Packed {
         exact.significand << (-drop) as u32
     };
     let bits = sign | (biased as u64) << F::FRAC_BITS | (kept as u64 & F::FRAC_MASK);
-    // [SPU-ISA p:196 s:9.1] reads OVF as a magnitude above Smax before rounding; [Mueller2005 p:64 s:4.4] reads it as an exponent above the maximum. The `spu_float_truncation` capture settles the second: a sum between Smax and 2^129 truncates to Smax with DIFF alone, so a result in the top binade never overflows.
     Packed {
         bits,
         flags: Flags {
@@ -259,7 +258,7 @@ fn round_ieee<F: Format>(rounding: Rounding, exact: Exact) -> Packed {
     round_ieee_traced::<F>(rounding, exact).packed
 }
 
-/// An IEEE rounding with what the PowerPC status bits read from it.
+/// An IEEE rounding result with the details that set the PowerPC status bits.
 pub(crate) struct Traced {
     /// The packed result and its flags.
     pub(crate) packed: Packed,
@@ -269,9 +268,7 @@ pub(crate) struct Traced {
     pub(crate) tiny: bool,
 }
 
-/// Rounds `exact` into format `F` as [`Policy::Ieee754Cbe`] and
-/// [`Policy::PowerPc`] do, and reports whether rounding incremented the
-/// fraction and whether the value is tiny.
+/// Rounds under IEEE rules and records the details in [`Traced`].
 pub(crate) fn round_ieee_traced<F: Format>(rounding: Rounding, exact: Exact) -> Traced {
     let sign = sign_bit::<F>(exact.negative);
     if exact.significand == 0 {
@@ -287,8 +284,7 @@ pub(crate) fn round_ieee_traced<F: Format>(rounding: Rounding, exact: Exact) -> 
     let emin = 1 - F::BIAS;
     let binade = binade(exact);
     let tiny = binade < emin;
-    // The weight of the result's lowest bit: its binade's, or the denormal
-    // step below the normal range.
+    // Below the normal range, the denormal step fixes the weight of the lowest bit.
     let lsb = binade.max(emin) - F::FRAC_BITS as i32;
     let (mut kept, remainder_half, remainder_above_half, inexact) = if exact.exponent >= lsb {
         (
@@ -313,8 +309,8 @@ pub(crate) fn round_ieee_traced<F: Format>(rounding: Rounding, exact: Exact) -> 
         Rounding::TowardNegative => inexact && exact.negative,
     };
     kept += u128::from(increment);
-    // A denormal kept value has no implicit bit; a carry into bit FRAC_BITS
-    // lands in the exponent field, which is the next binade.
+    // A carry from the denormal fraction into the exponent field directly
+    // encodes the smallest normal value.
     let mut biased = if tiny { 0 } else { binade + F::BIAS };
     if !tiny && kept >> (F::FRAC_BITS + 1) != 0 {
         kept >>= 1;

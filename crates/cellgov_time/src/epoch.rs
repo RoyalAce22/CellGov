@@ -1,11 +1,9 @@
 //! Commit-batch counter used as the granularity for state hashes.
 
-/// A commit-batch counter; advances once per closed batch.
+/// Counter that advances once per closed commit batch.
 ///
-/// Within one epoch the commit pipeline's apply pass is atomic:
-/// all writes commit together or none do. Post-apply event
-/// injection and the epoch advance close the batch. State hashes
-/// are taken at epoch boundaries.
+/// The commit pipeline applies the execution unit's writes atomically.
+/// The runtime takes state hashes at epoch boundaries.
 ///
 /// ```compile_fail
 /// use cellgov_time::{Epoch, GuestTicks};
@@ -21,10 +19,10 @@
 pub struct Epoch(u64);
 
 impl Epoch {
-    /// Origin; before any commit has run.
+    /// Epoch at runtime start.
     pub const ZERO: Self = Self(0);
 
-    /// Lift a raw count into an `Epoch`.
+    /// Constructs an epoch from a counter value.
     #[doc(hidden)]
     #[inline]
     pub const fn new(raw: u64) -> Self {

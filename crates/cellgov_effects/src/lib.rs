@@ -1,8 +1,4 @@
-//! Immutable effect packets emitted by execution units and consumed by the
-//! commit pipeline.
-//!
-//! Exists so execution units do not depend on runtime internals: units
-//! produce `Effect` values; the runtime consumes them.
+//! Effect packets that execution units send to the commit pipeline.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

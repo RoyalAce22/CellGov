@@ -1,5 +1,4 @@
-//! The `Effect` enum: the vocabulary an execution unit uses to request
-//! runtime-visible work.
+//! Effect packets and the variant identifiers that validation tools use.
 
 use crate::payload::{FaultKind, MailboxMessage, WaitTarget, WritePayload};
 use cellgov_dma::{DmaRequest, InvalidMfcCommand};
@@ -8,25 +7,17 @@ use cellgov_mem::ByteRange;
 use cellgov_sync::{MailboxId, SignalId};
 use cellgov_time::GuestTicks;
 
-/// An immutable effect packet emitted by an execution unit.
+/// An immutable packet for the commit pipeline.
 ///
-/// Every effect-consuming crate (commit pipeline, trace, LV2) codes
-/// against this variant set and its field layout. Emission order is
-/// preserved end-to-end; validation, conflict resolution, fault
-/// attribution, and trace reconstruction all depend on stable
-/// intra-step ordering even though commit batches are atomic from the
-/// guest's standpoint. The trace bridge records each variant's kind,
-/// not this enum's Rust field layout; new variants require a new
-/// appended trace-kind discriminant.
+/// The pipeline preserves emission order within each batch.
+/// Each new variant needs a discriminant at the end of the trace kind enum.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Effect {
-    /// Stage a write to globally visible memory, applied at the next
-    /// epoch boundary with the rest of its batch.
+    /// Stages a shared memory write for the batch's commit.
     SharedWriteIntent {
         /// Target byte range in the guest address space.
         range: ByteRange,
-        /// Bytes to deposit; length checked against `range.length()`
-        /// at commit validation.
+        /// Bytes to write. The length must equal `range.length()`.
         bytes: WritePayload,
         /// Emitting unit.
         source: UnitId,
@@ -42,8 +33,7 @@ pub enum Effect {
         /// Sending unit.
         source: UnitId,
     },
-    /// Record the unit's intent to receive from a mailbox; the runtime
-    /// decides block-vs-wake.
+    /// Requests a mailbox receive that can park the unit if the mailbox is empty.
     MailboxReceiveAttempt {
         /// Mailbox to read from.
         mailbox: MailboxId,
@@ -54,9 +44,8 @@ pub enum Effect {
     DmaEnqueue {
         /// The DMA request packet.
         request: DmaRequest,
-        /// Bytes the command fixes when the unit issues it, such as the zeros
-        /// of a zeroing storage-control command. When present, the
-        /// completion writes them instead of reading the source range.
+        /// Bytes fixed at issue time.
+        /// If present, the DMA completion uses them in place of the source range.
         payload: Option<Vec<u8>>,
     },
     /// Block this unit until the named event fires.
@@ -82,153 +71,108 @@ pub enum Effect {
         /// Emitting unit.
         source: UnitId,
     },
-    /// Raise a fault; every effect emitted in this step is discarded
-    /// (including those preceding `FaultRaised` in emission order).
+    /// Reports a fault raised during the step.
+    /// The pipeline discards the batch when the step yields with a fault.
     FaultRaised {
         /// Fault classification.
         kind: FaultKind,
         /// Faulting unit.
         source: UnitId,
     },
-    /// Drop a debug breadcrumb into the trace. No commit-pipeline
-    /// side-effect.
+    /// Records a marker in the trace without changing guest state.
     TraceMarker {
         /// Opaque marker value, recorded as-is.
         marker: u32,
         /// Emitting unit.
         source: UnitId,
     },
-    /// Install an atomic-reservation entry for `source` on the cache
-    /// line containing `line_addr`.
+    /// Reserves the 128-byte line that contains `line_addr`.
     ///
-    /// The pipeline canonicalizes `line_addr` to a 128-byte-aligned
-    /// line (low 7 bits masked); callers may pass any byte-granular
-    /// address within the intended line. A second acquire from the
-    /// same unit replaces any prior entry; a later committed write
-    /// overlapping the reserved line clears it.
+    /// A new reservation replaces the unit's previous reservation.
+    /// An overlapping write from another unit or an external writer clears the reservation.
     ReservationAcquire {
         /// Byte address within the line to reserve.
         line_addr: u64,
         /// Unit installing the reservation.
         source: UnitId,
     },
-    /// Success path of a conditional atomic store (`stwcx.` / `stdcx.`
-    /// / `MFC_PUTLLC`).
+    /// Publishes a successful conditional atomic store.
     ///
-    /// Commits `bytes` into `range` through the `SharedWriteIntent`
-    /// path (including the clear sweep over other units' overlapping
-    /// reservations), then retires `source`'s own reservation entry.
-    /// `range.length()` must be 4, 8, or 128. Presence encodes
-    /// success; on failure the unit emits nothing and sets its own
-    /// CR0 EQ / atomic_status bit locally, deciding before emission
-    /// via `ExecutionContext::reservation_held(source)`.
+    /// The unit checks its reservation before it emits this effect.
+    /// The unit sets the instruction's status.
+    /// The commit clears the unit's reservation and any other reservation that overlaps the store.
     ConditionalStore {
-        /// Target byte range; width must be 4, 8, or 128.
+        /// Target range of 4, 8, or 128 bytes.
         range: ByteRange,
-        /// Bytes to deposit; length must equal `range.length()`.
+        /// Bytes to write. The length must equal `range.length()`.
         bytes: WritePayload,
         /// Unit whose reservation entry this commit retires.
         source: UnitId,
         /// Guest-time stamp at which the store becomes ordered.
         source_time: GuestTicks,
     },
-    /// An NV method wrote a 32-bit value into the RSX label area
-    /// (an NV406E or NV4097 back-end semaphore release).
+    /// Writes an RSX label for an NV406E or NV4097 back-end semaphore release.
     ///
-    /// The advance pass that parses the method resolves `offset`
-    /// against the RSX label base and writes the value big-endian as
-    /// an RSX-mirror host write, which clears the covering
-    /// reservations. A batch that carries the effect commits it
-    /// through the `SharedWriteIntent` path. The effect has no
-    /// `source: UnitId`: the FIFO advance pass runs inside the commit
-    /// pipeline, outside every unit step.
+    /// The FIFO advance pass runs inside the commit pipeline and emits this effect without a unit id.
+    /// A commit that writes the label clears any reservations that overlap the write.
     RsxLabelWrite {
         /// Byte offset into the RSX label area.
         offset: u32,
-        /// 32-bit value; emitted big-endian at commit time.
+        /// Value to write in big-endian order at commit time.
         value: u32,
     },
-    /// An `NV4097_GET_REPORT` method wrote one 32-bit word of a report
-    /// record's timer into the RSX label area.
+    /// Writes one timer word for an `NV4097_GET_REPORT` record.
     ///
-    /// The effect lands as [`Effect::RsxLabelWrite`] does. The value
-    /// comes from the guest time of the commit that lands it, so the
-    /// advance pass publishes the write as a report-timer host write,
-    /// which dependency analysis counts as a clock read.
+    /// The commit applies the write the same way it applies [`Effect::RsxLabelWrite`].
+    /// The timer uses the commit's guest time. Dependency analysis counts these writes as clock reads.
     RsxReportTimerWrite {
         /// Byte offset into the RSX label area.
         offset: u32,
-        /// 32-bit value; emitted big-endian at commit time.
+        /// Value to write in big-endian order at commit time.
         value: u32,
     },
-    /// An `NV4097_FLIP_BUFFER` method parsed by the FIFO advance
-    /// pass; drives the flip-status state machine (WAITING, then
-    /// DONE at the next commit boundary) with no memory side-effect.
+    /// Changes the flip status to `WAITING` for `NV4097_FLIP_BUFFER`.
     ///
-    /// No `source: UnitId` for the same reason as
-    /// [`Effect::RsxLabelWrite`].
+    /// The next commit boundary changes the status to `DONE`.
+    /// The FIFO advance pass emits this effect as it does [`Effect::RsxLabelWrite`].
     RsxFlipRequest {
-        /// Back-buffer index recorded for observability; the state
-        /// machine only tracks pending vs done.
+        /// Back-buffer index for observation. The flip status does not depend on this index.
         buffer_index: u8,
     },
-    /// A driver-queue method parsed by the FIFO advance pass sets
-    /// `bits` in the flag word of head slot `slot` in the driver-info
-    /// block. The bits already set stay set. The advance pass that
-    /// parses the method sets the bits as an RSX-mirror host write, in
-    /// FIFO order with the pass's other effects.
+    /// Sets driver-queue flags in the driver-info block.
     ///
-    /// No `source: UnitId` for the same reason as
-    /// [`Effect::RsxLabelWrite`].
+    /// The FIFO advance pass emits this effect as it does [`Effect::RsxLabelWrite`] and preserves FIFO order.
     RsxDriverQueueFlags {
         /// Head slot, below the driver-queue slot count.
         slot: u8,
         /// Bits ORed into the slot's flag word.
         bits: u32,
     },
-    /// Record that the unit read `range` out of globally visible
-    /// memory during this step.
+    /// Records a shared memory read for dependency analysis.
     ///
-    /// The commit pipeline applies nothing for it: the bytes came
-    /// from the frozen memory view the step already ran against. The
-    /// packet carries the read into dependency analysis, which pairs
-    /// it against another unit's write to the same bytes.
+    /// The step reads from its frozen memory view before commit.
     ///
-    /// Emission rules:
-    ///
-    /// - A read this unit satisfied out of its own uncommitted store
-    ///   emits nothing.
-    /// - A partly covered read reports its whole range.
+    /// - If the unit's uncommitted stores supplied the whole read, the unit emits no effect.
+    /// - If the stores supplied part of the read, the unit reports its whole range.
     SharedReadIntent {
         /// Byte range read in the guest address space.
         range: ByteRange,
         /// Reading unit.
         source: UnitId,
     },
-    /// Declares that this step read the guest clock.
+    /// Records a guest-visible clock read for dependency analysis.
     ///
-    /// The commit pipeline applies nothing for it, as for
-    /// [`Effect::SharedReadIntent`]. The packet carries the read into
-    /// dependency analysis, where it pairs against every step: one
-    /// clock advances by each step's cost, so the ticks any other unit
-    /// spends decide the value this step read.
-    ///
-    /// Emission rules:
-    ///
-    /// - A read the guest can observe emits the packet.
-    /// - A step emits one packet, however many times it reads the clock.
+    /// Dependency analysis treats a clock-reading step as dependent on every other step.
+    /// Emit one packet per step that makes a guest-visible clock read.
     ClockRead {
         /// Reading unit.
         source: UnitId,
     },
-    /// Take the head message of a mailbox the unit has already read.
+    /// Removes a mailbox message that the unit read during the step.
     ///
-    /// The unit read `message` from its step's view of the mailbox and
-    /// wrote it to its register; the commit removes that message. The
-    /// commit refuses the batch when the message after the batch's
-    /// earlier pops from the mailbox is not `message`, and it never
-    /// delivers or parks, unlike
-    /// [`Effect::MailboxReceiveAttempt`].
+    /// Validation checks `message` against the mailbox at commit entry, skipping one
+    /// message for each earlier pop or receive attempt on that mailbox in the batch.
+    /// Use [`Effect::MailboxReceiveAttempt`] if the runtime should deliver a message or park the unit.
     MailboxPop {
         /// Mailbox the message leaves.
         mailbox: MailboxId,
@@ -237,19 +181,17 @@ pub enum Effect {
         /// Reading unit.
         source: UnitId,
     },
-    /// Queue an MFC command whose parameters the MFC refuses.
+    /// Queues an invalid MFC command.
     ///
-    /// The command holds a slot in its issuer's command queue. When the
-    /// queue reaches it, the issuer's queue suspends and the host gets
-    /// the exception.
+    /// The command takes a command-queue slot.
+    /// When the queue reaches the command, the MFC suspends the queue and the host receives the exception.
     MfcInvalidCommand {
         /// The unit that queued the command.
         issuer: UnitId,
         /// The command and the check it fails.
         command: InvalidMfcCommand,
     },
-    /// Write one of an SPU's signal-notification registers, in the mode
-    /// its thread's configuration gives that register.
+    /// Writes an SPU signal-notification register in the mode that the thread configures for that register.
     SpuSignalWrite {
         /// The SPU unit whose register takes the write.
         target: UnitId,
@@ -272,9 +214,9 @@ pub enum Effect {
         /// Emitting unit.
         source: UnitId,
     },
-    /// Record that the emitting step read an SPU's local store, as
-    /// `sys_spu_thread_read_ls` does. The read already happened; the
-    /// commit applies nothing.
+    /// Records a read from an SPU's local store, as in `sys_spu_thread_read_ls`.
+    ///
+    /// The syscall handler reads the data before it emits the effect.
     SpuLocalStoreRead {
         /// The SPU unit whose local store was read.
         target: UnitId,

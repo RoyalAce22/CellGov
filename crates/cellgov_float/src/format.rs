@@ -1,10 +1,6 @@
-//! Binary interchange formats, described by their field widths.
+//! Field widths and masks for binary floating-point formats.
 
-/// A binary floating-point format: a sign bit, an exponent field and a
-/// fraction field, packed into the low bits of a `u64`.
-///
-/// The widths are parameters so a test can instantiate a format small
-/// enough to check exhaustively.
+/// A binary floating-point format in the low bits of a `u64`.
 pub trait Format {
     /// Exponent field width in bits.
     const EXP_BITS: u32;

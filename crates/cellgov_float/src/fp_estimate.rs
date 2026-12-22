@@ -1,16 +1,7 @@
-//! The two scalar estimates, `fres` and `frsqrte`, as the PPE computes
-//! them.
-//!
-//! The documents give only error bounds, and allow each implementation
-//! its own values. The `ppu_fp_estimate_readout` console capture read the
-//! tables, the input bits each estimate uses and its exponent range off
-//! a CECH-2001A. The capture read operands with a biased exponent of 1023
-//! under all four FPSCR rounding modes, and neither estimate depends on
-//! the mode for them. It read the overflow and underflow edges under
-//! RN = 0 alone.
+//! Table-based estimates for the PPE scalar instructions `fres` and `frsqrte`.
+//! Facts: `hw.ppu.fp_estimate_rounding`, `hw.ppu.fp_estimate_range`.
 
-/// `fres` result fractions, in units of 2^-23 of a single fraction, for
-/// each value of the top seven fraction bits of the operand.
+/// `fres` result fractions in units of `2^-23`, indexed by the operand's top seven fraction bits.
 const RECIPROCAL: [u64; 128] = [
     0x7F_0000, 0x7D_0800, 0x7B_1800, 0x79_3000, 0x77_5000, 0x75_7000, 0x73_A000, 0x71_E000,
     0x70_0000, 0x6E_4000, 0x6C_A000, 0x6A_E000, 0x69_4000, 0x67_8000, 0x66_0000, 0x64_6000,
@@ -30,14 +21,14 @@ const RECIPROCAL: [u64; 128] = [
     0x04_0000, 0x03_8000, 0x03_0000, 0x02_8000, 0x02_0000, 0x01_8000, 0x01_0000, 0x00_0000,
 ];
 
-/// `frsqrte` result fractions for an even unbiased exponent, in units of
-/// 2^-23 of a single fraction, for each value of the top three fraction
-/// bits of the operand.
+/// `frsqrte` result fractions for an even unbiased exponent, in units of `2^-23`.
+///
+/// The operand's top three fraction bits select the entry.
 const RSQRT_EVEN_POWER: [u64; 8] = [
     0x78_8000, 0x6C_0000, 0x60_0000, 0x54_0000, 0x4C_0000, 0x44_0000, 0x40_0000, 0x38_0000,
 ];
 
-/// `frsqrte` result fractions for an odd unbiased exponent.
+/// The odd-exponent counterpart to [`RSQRT_EVEN_POWER`].
 const RSQRT_ODD_POWER: [u64; 8] = [
     0x30_0000, 0x26_0000, 0x1E_0000, 0x18_0000, 0x10_0000, 0x0C_0000, 0x08_0000, 0x04_0000,
 ];
@@ -50,12 +41,12 @@ const FRACTION: u64 = (1 << 52) - 1;
 const QUIET: u64 = 1 << 51;
 const DEFAULT_NAN: u64 = 0x7FF8_0000_0000_0000;
 
-/// `fres` of the double `b`.
+/// Computes `fres` from the bit pattern of a double-precision operand.
 ///
 /// [PPC-Book1 p:125 s:5.2.1.1] -Inf gives -0, -0 gives -Inf, +0 gives +Inf, +Inf gives +0 and a QNaN is returned unchanged.
 /// [PPC-Book1 p:91 s:4.3.2] an SNaN operand gives its quieted copy.
 /// The `ppu_fp_estimate_readout` capture shows that a result exponent above 127 gives an infinity and one below -150 gives a zero.
-/// Between those edges, the result does not denormalize to single precision.
+/// Between these limits, the estimate uses the double-precision encoding directly.
 pub fn fres_estimate(b: u64) -> u64 {
     if is_nan(b) {
         return b | QUIET;
@@ -66,7 +57,6 @@ pub fn fres_estimate(b: u64) -> u64 {
         return sign;
     }
     if biased == 0 {
-        // A zero, or a denormal whose reciprocal is past the single range.
         return sign | INFINITY;
     }
     let power = 1022 - biased;
@@ -79,15 +69,14 @@ pub fn fres_estimate(b: u64) -> u64 {
     sign | ((power + 1023) as u64) << 52 | RECIPROCAL[(b >> 45 & 0x7F) as usize] << 29
 }
 
-/// The `fres` estimate of the nonzero finite `b` under an enabled overflow or underflow.
+/// Computes `fres` for a nonzero finite operand that raises an enabled overflow or underflow.
 ///
-/// The estimate skips its range edges and applies the single exponent
-/// adjustment. `status.ox` selects the overflow direction.
+/// `status.ox` selects the overflow adjustment. Otherwise the estimate uses the underflow adjustment.
 ///
 /// [PPC-Book1 p:98 s:4.4.3] with OE = 1 the exponent of a single result is reduced by 192.
 /// [PPC-Book1 p:99 s:4.4.4] with UE = 1 the exponent of a single result is increased by 192.
-/// The ppu_fp_enabled_fres console capture reads 2^829 and 2^881 for the fres of 2^-1022 and 2^-1074 under OE = 1.
 /// The estimate normalizes a denormal operand first.
+/// Facts: `hw.ppu.fp_fres_scaled`.
 pub fn fres_scaled_estimate(b: u64, status: &PpcStatus) -> u64 {
     let adjustment = exponent_adjustment(PpcPrecision::Single);
     let shift = if status.ox { -adjustment } else { adjustment };
@@ -96,7 +85,7 @@ pub fn fres_scaled_estimate(b: u64, status: &PpcStatus) -> u64 {
     b & SIGN | ((power + 1023) as u64) << 52 | RECIPROCAL[(fraction >> 45) as usize] << 29
 }
 
-/// `frsqrte` of the double `b`.
+/// Computes `frsqrte` from the bit pattern of a double-precision operand.
 ///
 /// [PPC-Book1 p:126 s:5.2.1.1] -Inf and every value below 0 give a QNaN, -0 gives -Inf, +0 gives +Inf, +Inf gives +0 and a QNaN is returned unchanged.
 /// [PPC-Book1 p:91 s:4.3.2] an SNaN operand gives its quieted copy, and the generated QNaN is 0x7FF8_0000_0000_0000.
@@ -128,8 +117,7 @@ fn is_nan(b: u64) -> bool {
     b & INFINITY == INFINITY && b & FRACTION != 0
 }
 
-/// The unbiased exponent and 52-bit fraction of a nonzero finite double,
-/// with a denormal normalized first.
+/// Gets the unbiased exponent and normalized fraction of a nonzero finite double.
 fn normalized(b: u64) -> (i32, u64) {
     let biased = (b >> 52 & 0x7FF) as i32;
     let fraction = b & FRACTION;

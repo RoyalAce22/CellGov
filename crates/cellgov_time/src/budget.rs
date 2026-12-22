@@ -1,17 +1,12 @@
-//! Scheduler-granted progress allowance and the cost units drawn against it.
-//!
-//! [`Budget`] is a remainder; [`InstructionCost`] is a draw against it.
-//! `From<InstructionCost> for `[`super::GuestTicks`] is the only bridge
-//! from consumed work to guest time.
+//! Scheduler budgets and execution costs.
 
 use crate::GuestTicks;
 use core::fmt;
 
 /// Cost of a unit of work in guest ticks.
 ///
-/// A PPU step's cost is the ticks its retired instructions take at one
-/// instruction per nanosecond ([`crate::nsec_to_ticks`]). An SPU
-/// step's cost is its instructions' pipeline cycles, one tick each.
+/// The PPU charges core cycles from its issue model.
+/// The SPU charges pipeline cycles at one tick per cycle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, derive_more::Display)]
 #[display("{_0}")]
 pub struct InstructionCost(u64);
@@ -23,7 +18,7 @@ impl InstructionCost {
     /// One tick.
     pub const ONE: Self = Self(1);
 
-    /// Lift a raw count.
+    /// Constructs a cost from a tick count.
     #[inline]
     pub const fn new(raw: u64) -> Self {
         Self(raw)
@@ -37,18 +32,15 @@ impl InstructionCost {
 }
 
 impl From<InstructionCost> for GuestTicks {
-    /// The cost already counts guest ticks.
     #[inline]
     fn from(cost: InstructionCost) -> Self {
         GuestTicks::new(cost.raw())
     }
 }
 
-/// A remaining instruction allowance.
+/// Remaining allowance for a step.
 ///
-/// Serde shape: bare JSON number (`#[serde(transparent)]`). On-disk
-/// fixtures store the raw count, not a `{"raw": N}` object, so the
-/// wire format matches what `--budget N` accepts on the CLI.
+/// Serialized fixtures store the raw count as a number, as accepted by the CLI's `--budget` option.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
 )]
@@ -56,19 +48,19 @@ impl From<InstructionCost> for GuestTicks {
 pub struct Budget(u64);
 
 impl Budget {
-    /// Exhausted; cannot cover any nonzero cost.
+    /// Budget with no remaining allowance.
     pub const ZERO: Self = Self(0);
 
-    /// Architectural default per-step grant: 256 retired instructions.
+    /// Default step allowance of 256 retired instructions.
     pub const DEFAULT_STEP: Self = Self(256);
 
-    /// Lift a raw amount.
+    /// Constructs a budget from the raw allowance.
     #[inline]
     pub const fn new(raw: u64) -> Self {
         Self(raw)
     }
 
-    /// Underlying instruction count.
+    /// Underlying allowance.
     #[inline]
     pub const fn raw(self) -> u64 {
         self.0
@@ -93,7 +85,7 @@ impl Budget {
         }
     }
 
-    /// Initial grant minus a remainder. Saturates at zero.
+    /// Subtracts the remainder from the initial grant, with a minimum result of zero.
     #[must_use = "consumed_since returns the consumed amount; assign it"]
     #[inline]
     pub const fn consumed_since(self, remaining: Budget) -> InstructionCost {

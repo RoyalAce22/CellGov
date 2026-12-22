@@ -1,14 +1,5 @@
-//! The PowerPC scalar add, subtract, multiply, divide, square root and
-//! multiply-add. The module owns these steps:
-//!
-//! - NaN selection;
-//! - the invalid-operation causes;
-//! - the single-precision operand range;
-//! - one rounding under the caller's control.
-//!
-//! The rounding applies the overflow and underflow enables. An enabled
-//! invalid operation or zero divide leaves the target unchanged, so the
-//! caller drops the result that [`PpcStatus::refusal`] names.
+//! PowerPC scalar arithmetic with one rounding under the caller's FPSCR control.
+//! Use [`PpcStatus::refusal`] before writing back the result.
 
 use crate::arith::{product, quotient, square_root, sum};
 use crate::format::Binary64;
@@ -73,12 +64,8 @@ pub fn ppc_mul(
 
 /// The double-format `a / b`, rounded to `precision` under `control`.
 ///
-/// A finite nonzero `a` over a zero `b` is a zero divide: the result is
-/// an infinity with the exclusive OR of the signs, and the status has
-/// ZX.
-///
-/// [PPC-Book1 p:112 s:4.6.5.1] fdiv and fdivs: FRT <- FRA / FRB, rounded to the target precision by `FPSCR[RN]`.
-/// [PPC-Book1 p:98 s:4.4.2] a disabled zero divide gives an infinity signed by the operand signs, and sets FR and FI to zero.
+/// [PPC-Book1 p:112 s:4.6.5.1] fdiv and fdivs round to the target precision.
+/// [PPC-Book1 p:98 s:4.4.2] A disabled zero divide gives a signed infinity and clears FR and FI.
 /// [PPC-Book1 p:97 s:4.4.1] infinity over infinity and zero over zero are invalid.
 pub fn ppc_div(
     precision: PpcPrecision,
@@ -122,9 +109,6 @@ pub fn ppc_div(
 
 /// The square root of the double-format `b`, rounded to `precision`
 /// under `control`.
-///
-/// The root of a zero is that zero, and the root of +infinity is
-/// +infinity.
 ///
 /// [PPC-Book1 p:125 s:5.2.1.1] fsqrt and fsqrts: FRT <- the square root of FRB, rounded to the target precision by `FPSCR[RN]`.
 /// [PPC-Book1 p:92 s:4.3.3] the square root of -0 is -0.
@@ -207,19 +191,9 @@ pub fn ppc_nmsub(
     negate_unless_nan(ppc_msub(precision, control, a, b, c))
 }
 
-/// The precision a divide or square root of `operands` rounds to when its
-/// instruction names `precision`.
+/// Selects double precision for divide or square root on a finite operand outside the single exponent range.
 ///
-/// A single-precision instruction rounds to double precision when an
-/// operand lies outside the single exponents. The ppu_fp_divsqrt_modes
-/// console capture shows that fdivs and fsqrts on such an operand store
-/// the double-precision result with double-precision status and FPRF:
-///
-/// - 2^128 / 3 rounds to a double;
-/// - 1 / 2^-1074 overflows the double range;
-/// - 1 / 2^128 is a normal 2^-128.
-///
-/// [PPC-Book1 p:93 s:4.3.5.1] a single-precision operation on an operand that is not representable in single format gives undefined results.
+/// Facts: `hw.ppu.fp_single_operand_undefined`, `hw.ppu.fp_divsqrt_double_fallback`.
 pub fn ppc_div_sqrt_precision(precision: PpcPrecision, operands: &[u64]) -> PpcPrecision {
     if operands.iter().any(|&v| ppc_single_operand_out_of_range(v)) {
         PpcPrecision::Double
@@ -228,21 +202,8 @@ pub fn ppc_div_sqrt_precision(precision: PpcPrecision, operands: &[u64]) -> PpcP
     }
 }
 
-/// Whether a single-precision arithmetic operand is a finite nonzero value
-/// outside the exponents the PPE computes on: 2^128 or above, or below the
-/// smallest single denormal.
-///
-/// The architecture leaves the result undefined for any operand single
-/// format cannot hold. The ppu_fp_addmul_modes console capture separates
-/// two cases:
-///
-/// - the PPE computes an operand with fraction bits below single
-///   precision at its double value, when its exponent is in range;
-/// - an operand this function names makes fadds, fsubs and fmuls give
-///   the generated QNaN with no exception bit, unless the other operand is
-///   a NaN or an infinity.
-///
-/// [PPC-Book1 p:93 s:4.3.5.1] a single-precision operation on an operand that is not representable in single format gives undefined results.
+/// Tests whether a finite nonzero operand has an exponent below -149 or above 127.
+/// Facts: `hw.ppu.fp_single_operand_exponent`, `hw.ppu.fp_single_operand_fraction`.
 pub(crate) fn ppc_single_operand_out_of_range(bits: u64) -> bool {
     let biased = (bits >> 52 & 0x7FF) as i32;
     if bits & !SIGN == 0 || biased == 0x7FF {
@@ -251,22 +212,15 @@ pub(crate) fn ppc_single_operand_out_of_range(bits: u64) -> bool {
     biased == 0 || !SINGLE_OPERAND_EXPONENTS.contains(&(biased - 1023))
 }
 
-/// How the two operands combine.
 #[derive(Clone, Copy)]
 enum Combine {
     Sum,
     Product,
 }
 
-/// `combine` of the operands `(x, y)`, whose register values are `raw`.
+/// Combines `(x, y)` with one rounding, and uses `raw` to select a NaN.
 ///
-/// The steps run in this order:
-///
-/// 1. a NaN operand, chosen from `raw`;
-/// 2. an invalid operation, which gives the generated QNaN;
-/// 3. an infinity operand;
-/// 4. a single-precision operand out of range;
-/// 5. the exact result, rounded once.
+/// NaN, invalid and infinity cases take precedence over the single exponent check.
 ///
 /// [PPC-Book1 p:91 s:4.3.2] a NaN operand is the result; a disabled invalid operation gives the generated QNaN.
 /// [PPC-Book1 p:97 s:4.4.1] an SNaN operand, infinity minus infinity and infinity times zero are invalid.
@@ -329,15 +283,12 @@ fn infinite_result(combine: Combine, x: u64, y: u64) -> Option<u64> {
 
 /// `a x c + b`, or `a x c - b` when `subtract`, rounded once.
 ///
-/// The steps run in the order of [`arith`]. The single-precision range
-/// check covers all three operands. The `ppu_fp_fma_modes` console capture
-/// shows that fmadds gives the generated QNaN, with no exception bit, for
-/// an operand out of range in any position. This holds when the product is
-/// in range. A NaN or infinity operand gives its own result first.
+/// The single exponent check covers all three operands after NaN and infinity handling.
 ///
 /// [PPC-Book1 p:92 s:4.3.3] a multiply-add applies the sign rules to the product first, then to the sum.
 /// [PPC-Book1 p:113 s:4.6.5.2] the invalid-operation bits are set as if the multiply and the add ran as two instructions.
 /// [PPC-Book1 p:97 s:4.4.1] the invalid operations: an SNaN operand, infinity minus infinity, infinity times zero; a disabled invalid operation sets FR and FI to zero.
+/// Facts: `hw.ppu.fp_fma_operand_exponent`.
 fn multiply_add(
     precision: PpcPrecision,
     control: PpcControl,
@@ -390,7 +341,6 @@ fn infinite_product(a: u64, c: u64) -> Option<u64> {
     product.then_some(INFINITY | ((a ^ c) & SIGN))
 }
 
-/// `result` with its sign flipped, unless it is a NaN.
 fn negate_unless_nan(result: PpcResult) -> PpcResult {
     if ppc_is_nan(result.bits) {
         return result;

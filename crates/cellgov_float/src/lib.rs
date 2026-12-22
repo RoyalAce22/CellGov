@@ -1,13 +1,7 @@
-//! Integer soft-float: every floating-point result a guest can observe,
-//! computed from an exact value and one rounding routine, with no host
-//! floating-point arithmetic, rounding mode or flag register.
-//!
-//! An operation decodes its operands with [`unpack`], computes its exact
-//! result as an [`Exact`], and hands it to [`round_pack`] with a
-//! [`Policy`] and a [`Rounding`] mode. The rounding mode is an argument
-//! and the flags are a return value; the crate holds no state. The
-//! estimate operations, such as [`fres_estimate`] and
-//! [`vmx_reciprocal_estimate`], read the PPE's tables instead.
+//! Computes guest floating-point results with integer arithmetic.
+//! Rounding routines take a mode and return flags. Estimate routines use
+//! the PPE's tables.
+//! The crate keeps no rounding or exception state.
 //!
 //! [`Policy::SpuExtended`] is the SPU's single-precision format: truncation
 //! only, zero for a denormal operand or result, exponent 255 an ordinary
@@ -16,16 +10,8 @@
 //! IEEE 754 as the CBE implements it: four rounding modes, a denormal
 //! operand read as a zero of its sign, and the default NaN for every NaN
 //! result [SPU-ISA p:197 s:9.2], [SPU-ISA p:199 s:9.2.2]. [`Policy::PowerPc`]
-//! honours denormal operands and results; the vector unit's Java and
-//! non-Java modes build on it ([`VmxMode`]). [`ppc_round`] adds the scalar
-//! unit's FR and FI bits, the scaled results of its overflow and
-//! underflow enables, and its single-precision results in double format.
-//!
-//! [`round_pack`] does every rounding, saturation and flush. The crate
-//! depends on no workspace crate. It keeps its own copy of the double
-//! format facts that `cellgov_ps3_abi` also holds, the PowerPC generated
-//! QNaN and quiet bit, and a `cellgov_ppu` test holds each copy equal to
-//! the `cellgov_ps3_abi` constant.
+//! honors denormal operands and results. See [`VmxMode`] for vector unit
+//! policies and [`ppc_round`] for scalar rounding and status bits.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

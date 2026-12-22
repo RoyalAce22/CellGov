@@ -1,7 +1,4 @@
-//! Event identifiers, ordering key, and priority classes.
-//!
-//! Global ordering tie-break: timestamp, priority class, source unit,
-//! sequence number.
+//! Event identifiers and an [`OrderingKey`] for comparing events.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

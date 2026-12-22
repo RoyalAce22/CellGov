@@ -1,18 +1,14 @@
-//! Payload types carried inside `Effect` variants: write buffer, mailbox
-//! word, wait-target classifier, fault kind.
+//! Payload types for [`crate::Effect`].
 
 use cellgov_sync::{BarrierId, MailboxId, SignalId};
 
-/// Max bytes stored inline without heap allocation.
 const INLINE_CAP: usize = 16;
 
-/// Bytes a `SharedWriteIntent` or `ConditionalStore` will deposit.
+/// Bytes for a write effect.
 ///
-/// Payloads up to 16 bytes stay inline on the stack; larger payloads
-/// spill to `Vec<u8>`. All current PPU stores (1/2/4/8/16 bytes) and
-/// LV2 writes fit inline, so the hot path does not allocate. Length
-/// is matched against `range.length()` at commit validation rather
-/// than at construction so the type stays test-constructible.
+/// Payloads of up to 16 bytes use inline storage. Larger payloads use the heap.
+/// The commit pipeline checks the length against the target range.
+/// A full trace records the write effect even when its payload is empty.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct WritePayload {
     storage: PayloadStorage,
@@ -44,8 +40,7 @@ impl WritePayload {
         }
     }
 
-    /// Construct from a slice, avoiding an intermediate `Vec` when the
-    /// payload fits inline.
+    /// Copies bytes from a slice without allocation if the payload fits inline.
     #[inline]
     pub fn from_slice(src: &[u8]) -> Self {
         if src.len() <= INLINE_CAP {
@@ -82,15 +77,14 @@ impl WritePayload {
         }
     }
 
-    /// Whether the payload carries zero bytes; zero-length writes are
-    /// legal and still recorded in the trace.
+    /// Reports whether the payload is empty.
     #[inline]
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
 }
 
-/// A single mailbox message: one 32-bit word, matching Cell hardware.
+/// One 32-bit mailbox message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct MailboxMessage(u32);
 
@@ -108,11 +102,9 @@ impl MailboxMessage {
     }
 }
 
-/// What an `Effect::WaitOnEvent` is waiting for.
+/// Synchronization target for [`crate::Effect::WaitOnEvent`].
 ///
-/// Covers the three `cellgov_sync` primitive families with leaf ids.
-/// DMA waits use a separate `YieldReason::DmaWait` path paired with
-/// request-tag correlation, not `WaitTarget`.
+/// The runtime handles DMA waits separately by request tag.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WaitTarget {
     /// Wait for a message to arrive in a mailbox.
@@ -123,11 +115,7 @@ pub enum WaitTarget {
     Barrier(BarrierId),
 }
 
-/// Coarse fault classification.
-///
-/// Architecture-specific taxonomies (PPU machine check, SPU invalid
-/// channel, etc.) layer as wrapper enums over `Guest(u32)`; the runtime
-/// treats the code as opaque and passes it through the trace.
+/// Fault class reported in the execution result and used by the commit pipeline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FaultKind {
     /// Commit pipeline rejected an effect during pre-commit validation.
