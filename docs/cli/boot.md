@@ -70,7 +70,7 @@ Usage: cellgov boot run [OPTIONS] <--title <NAME>|--content-id <ID>|--title-mani
 | `--spu-unit` | `ID` | The SPU unit --save-spu-local-store captures, when the run holds several. |
 | `--save-operand-profile` | `PATH` | Count every retired PPU instruction by its operand classes, fused halves included, and write the ranking JSON here. |
 | `--guest-arg` | `VALUE` | One guest argv entry; repeat for more. Values may spell a flag. |
-| `--ppu-shadow` | `PASSES` | Select predecode passes for the primary PPU thread and the PPU threads the guest creates before its first process spawn. One of `off`, `quickened`, `fused`. Default `fused`. |
+| `--ppu-shadow` | `PASSES` | Select predecode passes for the primary PPU thread and any PPU thread that the guest creates before its first process spawn. One of `off`, `quickened`, `fused`. Default `fused`. |
 | `--no-trivial-commit` | -- | Commit every step through the full commit path. |
 | `--skip-module-start` | -- | Run no firmware module's module_start in the boot process. |
 | `--force-system-authid` | -- | Serve the system-class bdj.self program authority id instead of the one the title's SELF names. |
@@ -117,7 +117,7 @@ Usage: cellgov boot bench [OPTIONS] <--title <NAME>|--content-id <ID>|--title-ma
 | `--strict-reserved` | -- | Fault on a read of a reserved region instead of serving zeroes. |
 | `--guest-arg` | `VALUE` | One guest argv entry; repeat for more. Values may spell a flag. |
 | `--save-state-trace` | `PATH` | Write the run's state trace here. It records a state hash per step, which makes the run a divergence diagnostic instead of a throughput measurement. |
-| `--save-load-profile` | `PATH` | Write a JSON profile of the regions each load site reads and the loads the store buffer answers. Profiling invalidates throughput measurements. |
+| `--save-load-profile` | `PATH` | Write a JSON profile of the regions that each load site reads. The profile also counts loads that the store buffer answers. Profiling invalidates throughput measurements. |
 | `--run-index` | `N` | Index this measurement reports on its `BENCH_RESULT` line. A run set stamps each of its children. |
 | `--skip-module-start` | -- | Run no firmware module's module_start in the boot process. |
 | `--force-system-authid` | -- | Serve the system-class bdj.self program authority id instead of the one the title's SELF names. |
@@ -171,7 +171,7 @@ Usage: cellgov boot bench-once [OPTIONS] <--title <NAME>|--content-id <ID>|--tit
 | `--strict-reserved` | -- | Fault on a read of a reserved region instead of serving zeroes. |
 | `--guest-arg` | `VALUE` | One guest argv entry; repeat for more. Values may spell a flag. |
 | `--save-state-trace` | `PATH` | Write the run's state trace here. It records a state hash per step, which makes the run a divergence diagnostic instead of a throughput measurement. |
-| `--save-load-profile` | `PATH` | Write a JSON profile of the regions each load site reads and the loads the store buffer answers. Profiling invalidates throughput measurements. |
+| `--save-load-profile` | `PATH` | Write a JSON profile of the regions that each load site reads. The profile also counts loads that the store buffer answers. Profiling invalidates throughput measurements. |
 | `--run-index` | `N` | Index this measurement reports on its `BENCH_RESULT` line. A run set stamps each of its children. |
 | `--skip-module-start` | -- | Run no firmware module's module_start in the boot process. |
 | `--force-system-authid` | -- | Serve the system-class bdj.self program authority id instead of the one the title's SELF names. |
