@@ -24,8 +24,7 @@ use super::composition::{FirmwareChoice, GameChoice, StoredGame};
 #[derive(Debug, thiserror::Error)]
 pub enum IdentityError {
     /// The selected firmware entry's identity could not be read, so
-    /// the run cannot name the PUP it tests against. Boxed: its
-    /// mismatch variant carries two version/digest pairs.
+    /// the run cannot name the PUP it tests against.
     #[error("reading the selected firmware's identity: {0}")]
     Firmware(#[from] Box<FirmwareIdentityError>),
     /// The selected title tree's version could not be read, so the run
@@ -51,14 +50,12 @@ pub enum FirmwareIdentityError {
     Parse {
         /// The manifest file.
         path: PathBuf,
-        /// Boxed: the TOML parse error it wraps is far larger than
-        /// every other variant.
+        /// The parse failure.
         #[source]
         source: Box<cellgov_install::manifest::ManifestError>,
     },
     /// The manifest names a different install than the store's record
-    /// for the entry. Boxed: two version/digest pairs are far larger
-    /// than every other variant.
+    /// for the entry.
     #[error(
         "{} names firmware {} from PUP {}, but the store's record files this entry as {} from \
          PUP {}; one of the two is stale, so the run cannot name the PUP it is testing \
@@ -172,8 +169,6 @@ pub(super) fn run_identity(
 fn firmware_identity(entry: &FirmwareEntry) -> Result<FirmwareIdentity, FirmwareIdentityError> {
     let path = entry.dev_flash_dir().join(MANIFEST_FILE);
     let manifest = parse_manifest(&path)?;
-    // One install writes both the record and the manifest from one PUP,
-    // so a correct store keeps the two in agreement.
     let found_sha256 = manifest.firmware.pup_sha256.to_hex();
     if manifest.firmware.version != entry.version || found_sha256 != entry.pup_sha256 {
         return Err(FirmwareIdentityError::Mismatch(Box::new(FirmwareClaims {
@@ -259,8 +254,6 @@ pub fn tree_app_version(
     recorded: &str,
 ) -> Result<Option<AppVersion>, GameIdentityError> {
     let app_version = read_app_version(&path)?;
-    // The install wrote the record's version from this same table, so a
-    // correct store keeps the two in agreement.
     if app_version.as_ref().map_or("", AppVersion::value) != recorded {
         return Err(GameIdentityError::Mismatch {
             path,

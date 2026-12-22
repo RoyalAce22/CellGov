@@ -215,10 +215,8 @@ fn shadow_extent(
 /// `passes` names. [`PpuShadow::Off`] gives `None`. Each thread that the
 /// boot process creates before its first process spawn shares a clone.
 ///
-/// Built before `module_start`, which only mutates data segments
-/// (mutex tables, allocator state), so the shadow still holds for the
-/// title's first instruction; transient `module_start` units decode on
-/// demand.
+/// The shadow is built before `module_start` runs. This is correct
+/// because `module_start` writes only data segments.
 ///
 /// # Errors
 ///
@@ -261,13 +259,10 @@ pub(super) fn build_instruction_shadow(
 
 /// Register the title's primary unit and seed its `PpuThreadId`.
 ///
-/// Both happen before `module_start`s run: real LV2 attributes
-/// `module_start` syscalls to the calling (primary) PPU thread, and
-/// transient `module_start` units alias to this `PpuThreadId` for
-/// caller resolution. The primary is marked non-runnable via the
-/// registry status override so the scheduler skips it while
-/// `module_start` units execute; the caller clears the override once
-/// they are done.
+/// Call this before any `module_start` runs: transient `module_start`
+/// units alias to this `PpuThreadId` for caller resolution. The primary
+/// unit gets a `Blocked` status override. The caller clears the override
+/// after the `module_start` units finish.
 ///
 /// # Errors
 ///

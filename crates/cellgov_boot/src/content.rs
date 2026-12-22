@@ -2,8 +2,7 @@
 //!
 //! Reads each [`ContentManifest`] entry off the host filesystem and
 //! registers the bytes in [`Lv2Host::fs_store_mut`] under the manifest's
-//! `guest_path`. A missing host file is a startup error rather than a
-//! silent ENOENT-at-runtime.
+//! `guest_path`. A missing host file is a startup error.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -63,8 +62,7 @@ pub enum ContentRegisterError {
         /// What the read refused with.
         #[source]
         source: std::io::Error,
-        /// Override env var name, surfaced in Display so a developer
-        /// sees which env they need to fix.
+        /// Override env var name, surfaced in Display.
         override_env: Option<String>,
     },
     /// Two manifest entries name the same `guest_path`.
@@ -368,8 +366,6 @@ fn is_absent_under_base(err: &std::io::Error) -> bool {
 /// Returns `Some(value)` when the env var holds more than whitespace,
 /// else `None`. The mount provider applies the same rule to a var a
 /// manifest shares between the two.
-///
-/// Takes a `getter` so tests can run without mutating process env.
 pub fn override_base_from_env<F>(manifest: &ContentManifest, mut getter: F) -> Option<String>
 where
     F: FnMut(&str) -> Option<String>,

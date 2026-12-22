@@ -5,7 +5,8 @@ and of the accesses that the 4.93 kernel makes to their registers. They
 come from the decrypted 4.93 `lv2_kernel.self`, read with
 `cellgov dev disasm`, from the OpenHCI specification, from the Linux PS3
 platform and OHCI driver files, and from the lv1 repository capture.
-The items of `cellgov_ps3_abi::hw::ohci` point here.
+The items of `cellgov_ps3_abi::hw::ohci` and of the companion
+controller model of `cellgov_boot` point here.
 [../README.md](../README.md) gives the form of a page.
 
 ## The register space
@@ -112,3 +113,16 @@ The items of `cellgov_ps3_abi::hw::ohci` point here.
 | The handler makes a call with the doubleword at offset 88 of the controller's record before its loads of HcInterruptStatus and HcInterruptEnable. | [OFW-4.93 lv2_kernel a:0x800000000024F664-0x800000000024F674] |
 | The reclaim function makes the same call before its store to HcInterruptEnable. | [OFW-4.93 lv2_kernel a:0x800000000024F0C0-0x800000000024F0C8] |
 | The reclaim function makes the paired call with that doubleword after its store. | [OFW-4.93 lv2_kernel a:0x800000000024F154] [OFW-4.93 lv2_kernel a:0x800000000024F168] |
+
+## The periodic schedule
+
+| Fact | Citation |
+| --- | --- |
+| The kernel builds an interrupt tree of 63 EDs. | [OFW-4.93 lv2_kernel a:0x800000000024EB24-0x800000000024EB4C] |
+| The kernel stores HcHCCA with a plain `stw` and swaps no byte. | [OFW-4.93 lv2_kernel a:0x800000000024EAE0] |
+| The kernel stores each entry of the interrupt table with a plain `stw` and swaps no byte. | [OFW-4.93 lv2_kernel a:0x800000000024EB38] |
+| The kernel stores the NextED word of each ED with a plain `stw` and swaps no byte. | [OFW-4.93 lv2_kernel a:0x800000000024EAFC] |
+| The kernel sets the control word of each ED to 0x00004000. | [OFW-4.93 lv2_kernel a:0x800000000024EB44] |
+| The kernel stores the control word of each ED with a plain `stw`. | [OFW-4.93 lv2_kernel a:0x800000000024EB4C] |
+| Dword 0 of an ED holds MPS in bits 26:16 and K in bit 14. | [OHCI p:16 s:4.2.1] |
+| Linux runs these controllers with little-endian descriptors: `config PPC_PS3` selects `USB_OHCI_LITTLE_ENDIAN` and does not select `USB_OHCI_BIG_ENDIAN_DESC`. | Linux `arch/powerpc/platforms/ps3/Kconfig` |

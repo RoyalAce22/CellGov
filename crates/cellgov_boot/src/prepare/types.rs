@@ -132,8 +132,7 @@ pub struct ExecutionOptions<'a> {
 
 /// The interpreter and commit paths a run takes.
 ///
-/// Every choice must leave the guest-visible run unchanged. A test
-/// compares the choices to check this.
+/// Every choice must leave the guest-visible run unchanged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EngineOptions {
     /// The predecode passes of the primary unit's instruction shadow.

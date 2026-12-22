@@ -128,15 +128,11 @@ impl ThreadShadow {
 /// [`Runtime::set_spu_factory`].
 ///
 /// The image loads into local store, and the unit starts at the entry
-/// PC with its stack pointer in r1. Cell BE convention: args 0..3 map
-/// to r3..r6 (arg0 -> r3, etc.), each as one 64-bit value in the
-/// preferred slot: word 0 holds its high half, word 1 its low half, and
-/// words 2 and 3 are zero. A SPURS kernel reads the whole doubleword when
-/// it adds an offset across both words of its instance address, so it
-/// needs the argument there and not its low word twice. No public
-/// document in the set states the layout; it is unestablished, and the
-/// open toolchain's SPU programs declare their arguments as 64-bit
-/// values.
+/// PC with its stack pointer in r1. Args 0..3 go to r3..r6, each as one
+/// 64-bit value in the preferred slot: word 0 holds its high half, word 1
+/// its low half, and words 2 and 3 are zero. A SPURS kernel reads the
+/// whole doubleword of its instance address. No public document in the
+/// set states this layout.
 ///
 /// # Errors
 ///
@@ -527,20 +523,14 @@ fn place_child_tls(
 /// `sys_process_exit`.
 ///
 /// The stub takes the first [`PS3_IMAGE_PAGE_SIZE`] page at or past
-/// `required`, the highest PT_LOAD end. These two facts follow:
-/// - no segment of the image lands on the stub, because `load_ppu_elf`
-///   writes only `[p_vaddr, p_vaddr + p_memsz)` per PT_LOAD;
-/// - the stub is not in the page of a read-only top segment, which the
-///   loader declares read-only to its end.
+/// `required`, the highest PT_LOAD end. No image segment lands on it, and
+/// it is outside the page of a read-only top segment.
 ///
-/// The floor of `STUB_MIN_ADDR` keeps address 0 out of the answer for
-/// an image whose PT_LOADs total zero bytes. Address 0 is null
-/// throughout the boot path, so a stub there would read as an unset
-/// return site.
+/// `STUB_MIN_ADDR` keeps the stub off address 0 for an image whose
+/// PT_LOADs total zero bytes. The boot path reads address 0 as null.
 ///
-/// The caller sizes the child region with [`spawned_child_region_size`],
-/// which always leaves headroom above the image, so the returned
-/// address is inside the region and below the initial SP.
+/// The address is inside the region that [`spawned_child_region_size`]
+/// gives, and below the initial SP.
 fn child_exit_stub_addr(required: usize) -> u64 {
     /// Lowest address the stub may occupy; keeps 0 reserved as null.
     const STUB_MIN_ADDR: u64 = 16;

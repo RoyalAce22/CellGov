@@ -9,14 +9,10 @@
 /// address space with `sys_memory_allocate` and do not advance the
 /// allocator base.
 ///
-/// The segments come from `cellgov_ppu::loader::read_pt_loads`.
 /// Returns 0, and warns which check refused, for:
 ///
-/// - any refusal of that reader: a short or non-ELF input, a header of
-///   another class, byte order, version or machine, no or an extended
-///   program-header count, a slot size that is not the ELF64 one, or a
-///   table past end-of-file
-/// - a segment whose end leaves the 32-bit effective-address space
+/// - any refusal of `cellgov_ppu::loader::read_pt_loads`;
+/// - a segment whose end leaves the 32-bit effective-address space.
 ///
 /// An image with no segment in the range also returns 0, and warns
 /// nothing.
@@ -36,12 +32,9 @@ pub(crate) fn elf_user_region_end(data: &[u8], sink: &dyn crate::BootSink) -> us
         if !(0x0001_0000..0x1000_0000).contains(&seg.vaddr) {
             continue;
         }
-        // A PS3 effective address is 32 bits. `cellgov_ppu::loader`
-        // refuses a PT_LOAD whose vaddr + memsz overflows or leaves
-        // that space, as `LoadError::SegmentOutOfRange`, and the same
-        // pair reaches here. A wrapped sum reads as a lower floor than
-        // the segment it came from. That would place the guest heap on
-        // top of the title's own code.
+        // A PS3 effective address is 32 bits. A wrapped sum would read
+        // as a lower floor and place the guest heap on top of the
+        // title's own code.
         let Some(end) = seg
             .vaddr
             .checked_add(seg.memsz)

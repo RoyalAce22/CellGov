@@ -55,9 +55,7 @@ fn drive(
     };
     loop {
         // Same placement as `super::driver`; see the comment there.
-        // The pass retires `rt.step()` calls that `steps` never counts.
-        // The bar counts what `steps` counts: an anchor records its
-        // finish line from `steps`.
+        // An anchor records its finish line from `steps`.
         if rt.has_pending_child_init() {
             crate::child_init::run_pending_child_inits(rt, child_init, sink)?;
         }
@@ -94,7 +92,6 @@ fn drive(
                 return Ok(BootOutcome::Fault)
             }
             Err(StepError::SchedulerNotReinstalled) => {
-                // boot bench does not call Runtime::restore_into.
                 unreachable!(
                     "boot bench does not call Runtime::restore_into; \
                      reaching this arm means a new caller added a \

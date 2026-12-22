@@ -6,22 +6,11 @@
 //! thread's r1 lands at least [`ENTRY_FRAME_RESERVE`] below the block,
 //! and the entry receives r3=argc, r4=argv, r5=envp.
 
-// [CBE-Handbook p:397 s:14.3] The PPE 64-bit initial stack frame carries an
-// argument-pointer array and an environment-pointer array, each closed by a
-// NULL pointer, below an information block holding the strings they point
-// into; R4 names the argument array and R5 the environment array.
-//
-// The figure places an "Unspecified Padding" region of variable size between
-// the pointer arrays and the information block, and says nothing about how
-// the strings inside that block are packed. This port picks the even-slot
-// table padding and the 0x10 string granule for those two.
-//
-// [CBE-Handbook p:396 s:14.3.1.2] Table 14-7 assigns R6 the auxiliary-vector
-// pointer and requires that vector to hold at least an AT_NULL terminating
-// entry; the same table says R4 points at a NULL pointer when there are no
-// arguments, and R5 at one when there is no environment.
-//
-// This port builds no auxiliary vector, so R6 stays null at entry.
+// The layout follows the PPE 64-bit initial stack frame. The padding
+// between the tables and the strings is free, so this port picks the
+// even-slot table padding and the 0x10 string granule. It builds no
+// auxiliary vector, so R6 stays null at entry.
+// Facts: `docs/reference/facts/hw/ppu.md`, section `The initial stack frame`.
 
 /// The only argument the reference console passes to a launched title.
 ///

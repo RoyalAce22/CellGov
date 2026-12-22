@@ -5,12 +5,6 @@
 //! [`FsMount`] to [`Lv2Host::fs_mounts_mut`]. A missing or
 //! non-directory host root is a startup error. `HostMountFiles` is the
 //! host file system the mount table reads through.
-//!
-//! # Validation order
-//!
-//! Per-entry: pure-shape validation (prefix and host string) runs
-//! before any I/O or env lookup, so a multi-error manifest surfaces
-//! shape problems before I/O problems.
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -552,9 +546,7 @@ where
         }
 
         // validate_prefix passed the prefix and the root list is
-        // non-empty, so FsMount::with_roots succeeds. A None means
-        // validate_prefix and the mount diverged; report InvalidPrefix
-        // instead of a panic.
+        // non-empty, so a None means the two validators diverged.
         let mount = FsMount::with_roots(entry.prefix.clone(), roots).ok_or_else(|| {
             MountRegisterError::InvalidPrefix {
                 prefix: entry.prefix.clone(),

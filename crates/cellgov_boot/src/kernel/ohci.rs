@@ -313,8 +313,7 @@ const LOWEST_REGISTER: u64 = {
 /// Each OpenHCI controller of `tables` at `firmware`, with these values:
 /// - its port count from [`OHCI_ROOT_HUB_PORTS`];
 /// - its interrupt id, the value v2 of the repository node of interrupt
-///   0 of its device. The node of bus 1 device 1 holds type 3 and id 0x10
-///   in the console's repository;
+///   0 of its device;
 /// - its rule and its expiry, the entries of [`RULES`] and
 ///   `record::EXPIRIES` for its row of
 ///   [`OHCI_CONTROLLERS`].
@@ -914,8 +913,8 @@ fn store_disable(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
 /// sets itself.
 ///
 /// The software reset ends at the store. The specification gives it up to
-/// 10 us, no source gives the time, and the kernel's next store follows
-/// with no poll of HostControllerReset. The reset sets these words:
+/// 10 us, and no source gives the time. The kernel's halt does not poll
+/// HostControllerReset before its next store. The reset sets these words:
 /// - HcControl: the list bits and RemoteWakeupEnable to 0, and the
 ///   functional state to USBSUSPEND. InterruptRouting and
 ///   RemoteWakeupConnected keep their state;
@@ -927,16 +926,12 @@ fn store_disable(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
 ///   and RHSC again;
 /// - HcInterruptEnable: each interrupt source enable to 0, and
 ///   MasterInterruptEnable to an unknown value;
-/// - each pointer register: back to its declared state. The reset value
-///   of each pointer is 0, and the reset text names no pointer register
-///   that the reset keeps. But no modelled behaviour reads a pointer
-///   register, and the pointer rule does not read the earlier state. So
-///   the rule makes known only the bits that always read as 0;
+/// - each pointer register: back to its declared state, with only the
+///   bits that always read as 0 known. The reset value of each pointer is
+///   0, but no modelled behaviour reads a pointer register;
 /// - HcRhDescriptorA and HcRhDescriptorB: each field that software can
-///   write to an unknown value ([`reset_root_hub`]). The reset text says
-///   that the reset does not reset the Root Hub, but it names no Root Hub
-///   register that the reset keeps. No modelled behaviour reads such a
-///   field, so the rule assumes nothing about it;
+///   write to an unknown value ([`reset_root_hub`]). The reset text names
+///   no Root Hub register that the reset keeps;
 /// - HcFmInterval: FrameInterval to its nominal value, and each other bit
 ///   to an unknown value. The reset text names no other field of the word;
 /// - HcPeriodicStart: each bit to an unknown value. The PeriodicStart text
@@ -958,6 +953,8 @@ fn store_disable(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
 /// [OHCI p:116 s:7.1.6] MIE has the reset value 0, but the text also says that the field is set after a software reset.
 /// [OHCI p:121 s:7.3.1] A set HostControllerReset resets FI to its nominal value.
 /// [OHCI p:122 s:7.3.4] PS is cleared after a hardware reset.
+///
+/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller halt`.
 fn store_command(
     words: &mut [RegisterWord; WORDS],
     store: RegisterStore,
@@ -1004,14 +1001,11 @@ fn store_command(
 /// A store to a pointer register that the code sets itself.
 ///
 /// The rule accepts the store only while the functional state is a known
-/// USBRESET. In USBRESET the controller processes no list and sends no
-/// SOF. So it reads no pointer register and accesses no memory area that
-/// one names, and the store changes no other modelled word. The HcControl
-/// rule refuses each move out of USBRESET except the start, which walks
-/// the schedule that HcHCCA names ([`start_controller`]). A software reset moves to
-/// USBSUSPEND, which also processes no list, and sets each pointer
-/// register back to its declared state. So the run assumes nothing about
-/// the areas.
+/// USBRESET. In USBRESET the controller reads no pointer register, so the
+/// store changes no other modelled word. The only move out of USBRESET
+/// that the HcControl rule accepts is the start, which walks the schedule
+/// that HcHCCA names ([`start_controller`]). A software reset moves to
+/// USBSUSPEND, which also processes no list.
 ///
 /// The store sets the word as follows:
 /// - HcControlHeadED or HcBulkHeadED: bits 31 to 4 to the stored bits, and
@@ -1021,12 +1015,10 @@ fn store_command(
 ///   bit above that the store writes as 0 to a known 0. Each bit above
 ///   that the store writes as 1 becomes unknown.
 ///
-/// No source gives the alignment of this controller's HCCA, and the
-/// controller can need more than 256 bytes. But the kernel stores the
-/// address of its own table and never probes the alignment. Its USB stack
-/// works only if the controller keeps the bits that the kernel writes. So
-/// the rule assumes the minimum alignment for a stored value whose low 8
-/// bits are 0. A store with a low bit set is a probe of the alignment,
+/// No source gives the alignment of this controller's HCCA. The kernel
+/// stores the address of its own table and does not probe the alignment.
+/// So the rule assumes the minimum alignment for a stored value whose low
+/// 8 bits are 0. A store with a low bit set is a probe of the alignment,
 /// and the rule assumes nothing about its result.
 ///
 /// [OHCI p:89 s:6.2.2] In USBRESET, HC processes no list and sends no SOF.
@@ -1034,6 +1026,8 @@ fn store_command(
 /// [OHCI p:117 s:7.2.1] HCD finds the alignment of HcHCCA from the low bits that read as 0 after a write of all ones; the minimum is 256 bytes.
 /// [OHCI p:118 s:7.2.3] HC traverses the Control list from HcControlHeadED.
 /// [OHCI p:119 s:7.2.5] HC traverses the Bulk list from HcBulkHeadED.
+///
+/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
 fn store_pointer(words: &mut [RegisterWord; WORDS], index: usize, store: RegisterStore) -> bool {
     if store.own != u32::MAX || !in_usb_reset(words) {
         return false;

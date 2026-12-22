@@ -7,7 +7,8 @@ floating-point results. They come from the PowerPC books, the CBEA, the
 CBE handbook and the AltiVec PEM, and from captures of the reference
 console. The items that point here are in `cellgov_ps3_abi::hw::ppu`,
 `cellgov_ps3_abi::hw::ppu_supervisor`, `cellgov_ps3_abi::hw::ppu_mmu`,
-`cellgov_ps3_abi::hw::ppu_spr` and `cellgov_ps3_abi::hw::ppc_isa`.
+`cellgov_ps3_abi::hw::ppu_spr` and `cellgov_ps3_abi::hw::ppc_isa`, and
+in the kernel run and the guest argument block of `cellgov_boot`.
 [../README.md](../README.md) gives the form of a page.
 
 ## `CELL_PPU_TIMEBASE_HZ`
@@ -122,6 +123,31 @@ console. The items that point here are in `cellgov_ps3_abi::hw::ppu`,
 | Fact | Citation |
 | --- | --- |
 | Three concurrent threads of one process read all four combinations of CTRL CT and TE. | `ppu_ctrl_threads` |
+
+## `ENABLED_THREADS`
+
+| Fact | Citation |
+| --- | --- |
+| The PPE ignores a write of the CTRL TE bits outside hypervisor state. | [CBE-Handbook p:321 s:10.8.1] |
+| On the reference console, hardware thread 1 runs kernel code during the boot. | `lv2_record_port_ids` |
+
+## `kernel_partition`
+
+| Fact | Citation |
+| --- | --- |
+| When lv1 switches a thread to the PPE, it loads LPCR from the thread's lv1 context and RMOR from the PPE object. | [OFW-4.93 lv1 a:0x2C47A0-0x2C47AC] |
+| When lv1 switches a thread to the PPE, it loads SDR1 from the page table of the PPE's address space. | [OFW-4.93 lv1 a:0x2C47BC-0x2C47D0] |
+
+## The initial stack frame
+
+| Fact | Citation |
+| --- | --- |
+| The PPE 64-bit initial stack frame holds an argument-pointer array and an environment-pointer array, each closed by a NULL pointer. | [CBE-Handbook p:397 s:14.3] |
+| The two pointer arrays sit below an information block that holds the strings that they point into. | [CBE-Handbook p:397 s:14.3] |
+| Figure 14-2 shows a padding of unspecified, variable size below the information block. | [CBE-Handbook p:397 s:14.3] |
+| R4 names the argument array and R5 the environment array. | [CBE-Handbook p:397 s:14.3] |
+| Table 14-7 assigns R6 the auxiliary-vector pointer and requires that vector to hold at least an AT_NULL entry. | [CBE-Handbook p:396 s:14.3.1.2] |
+| R4 points at a NULL pointer when there are no arguments, and R5 points at one when there is no environment. | [CBE-Handbook p:396 s:14.3.1.2] |
 
 ## Floating point
 

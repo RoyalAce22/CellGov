@@ -75,9 +75,6 @@ fn rsx_store_checkpoint_addr(
 ///    the store or at the commit.
 /// 4. `PcReached(addr)` -- step retired the caller-supplied PC.
 /// 5. `Continue`.
-///
-/// Only the checkpoint's own store fault suppresses `StepFault`: any
-/// other discarded batch ends the boot, whichever unit emitted it.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum StepVerdict {
     Continue,

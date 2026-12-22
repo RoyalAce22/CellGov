@@ -47,9 +47,7 @@ pub fn composed_cell(composition: &BootComposition) -> Option<CellKey> {
             GameVersion::Base => BASE_GAME_VER.to_string(),
             GameVersion::Update(v) => v.clone(),
         }),
-        // The manifest named an absolute `firmware-exec` path, and the
-        // composition keeps it as written. The executable therefore did
-        // not come from the firmware entry this key would name.
+        // An absolute `firmware-exec` path names no firmware entry.
         GameChoice::Firmware {
             unmanaged_path: true,
             ..

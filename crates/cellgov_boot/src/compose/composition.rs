@@ -56,8 +56,7 @@ pub enum ComposeError {
     #[error("{0}")]
     Identity(#[from] IdentityError),
     /// A title with no store entry could not derive its executable
-    /// directory from the VFS root. Boxed: its not-found variant
-    /// carries four probe lists.
+    /// directory from the VFS root.
     #[error("{0}")]
     ResolveEboot(#[from] Box<ResolveEbootError>),
     /// The caller asked a game version of a title the store does not
@@ -370,14 +369,12 @@ fn resolve_game(
         }
         // A relative path resolves against the selected firmware
         // entry, so one manifest boots against every installed
-        // firmware. Anything else keeps the path the manifest named.
+        // firmware.
         return match firmware {
             FirmwareChoice::Managed(managed) if dir.is_relative() => Ok(GameChoice::Firmware {
                 dir: managed.entry.entry_dir.join(dir),
                 unmanaged_path: false,
             }),
-            // An absolute path names its own tree, so it needs no
-            // entry to resolve against.
             _ if !dir.is_relative() => Ok(GameChoice::Firmware {
                 dir: dir.clone(),
                 unmanaged_path: true,

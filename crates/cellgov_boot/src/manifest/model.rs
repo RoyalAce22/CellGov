@@ -29,12 +29,9 @@ pub enum GameSource {
         dir: PathBuf,
     },
     /// Executable sitting beside the manifest that names it, at `dir`
-    /// on the host. Ignores `vfs_root`, like [`Self::FirmwareExec`],
-    /// but the loader has already joined the declared path onto the
-    /// manifest's own directory, so the reference resolves the same
-    /// from any working directory. The loader rejects a rooted or
-    /// drive-prefixed declared path, which `Path::join` would drop
-    /// that directory for.
+    /// on the host. Ignores `vfs_root`. The loader joins the declared
+    /// path onto the manifest's own directory, so `dir` does not depend
+    /// on the working directory.
     ManifestRelative {
         /// Host directory holding the executable, already joined onto
         /// the manifest's own directory.
@@ -57,8 +54,7 @@ pub enum Distribution {
     /// title (vsh and the other CoreOS executables).
     FirmwareExec,
     /// Built from in-repo source under `tests/micro/`; never
-    /// distributed. Keeps a structural microtest out of the retail
-    /// channels it would otherwise have to claim.
+    /// distributed.
     Microtest,
 }
 
@@ -139,16 +135,17 @@ pub struct TitleManifest {
     pub checkpoint: CheckpointTrigger,
     /// Where the executable and the title's content live.
     pub source: GameSource,
-    /// Mutually exclusive with `CheckpointTrigger::FirstRsxWrite`:
-    /// a writable region cannot fault on the put-pointer store.
+    /// Whether the RSX region is writable for this title. A writable
+    /// region cannot fault on the put-pointer store, so this excludes
+    /// `CheckpointTrigger::FirstRsxWrite`.
     pub rsx_mirror: bool,
-    /// 40F honest FIFO consumer opt-in. Requires `rsx_mirror = true`;
-    /// `consume = true, mirror = false` is rejected at load time.
+    /// Whether the RSX FIFO consumer runs for this title. The loader
+    /// refuses it without `rsx_mirror`.
     pub rsx_consume: bool,
     /// Files the boot registers in the LV2 host's store.
     pub content: Option<ContentManifest>,
-    /// Mount-table registration order matches declaration order;
-    /// the dispatch layer consults mounts in that order on a miss.
+    /// The title's mounts, in declaration order. The dispatch layer
+    /// consults them in that order on a miss.
     pub mounts: Vec<MountEntry>,
     /// The `(firmware, game version)` cells this title declares: for a
     /// title with a floor, the reference cell first, then every
@@ -228,19 +225,12 @@ pub enum ResolveEbootError {
         /// a different one.
         not_regular: Vec<PathBuf>,
     },
-    /// `content_id` begins with `.`. For [`GameSource::Hdd`] and
-    /// [`GameSource::Disc`] that would resolve a hidden / in-progress
-    /// directory (e.g. an install's `.staging-*` sibling) instead of a
-    /// real title. There is no VFS directory scan -- titles come from
-    /// explicit manifests -- so this resolver is the gate.
+    /// `content_id` begins with `.`.
     ///
-    /// It refuses ahead of the source match, so it also covers the two
-    /// sources whose executable path never mentions the id: the id
-    /// still names the title's `tests/fixtures/<content-id>/` anchor
-    /// directory, which is source-independent, and a
-    /// [`GameSource::ManifestRelative`] title's id is derived from a
-    /// directory name rather than chosen, so it is the one that can
-    /// pick up a leading dot without anyone writing one.
+    /// Such an id names a hidden directory, such as an install's
+    /// `.staging-*` sibling. The refusal covers every source, because
+    /// the id also names the title's `tests/fixtures/<content-id>/`
+    /// anchor directory.
     #[error("title '{short_name}' has a hidden content-id {content_id:?} (leading '.')")]
     HiddenContentId {
         /// The id with the leading dot.
@@ -251,10 +241,8 @@ pub enum ResolveEbootError {
 }
 
 /// Test witness: counts how many times the hidden-content-id guard in
-/// [`TitleManifest::eboot_dirs`] fired, so a test can prove the
-/// guard executed rather than passing vacuously. Shared by every test
-/// in the process, so a reader compares for growth, not for an exact
-/// delta.
+/// [`TitleManifest::eboot_dirs`] fired. Every test in the process
+/// shares it, so a reader checks only that it grew.
 #[cfg(test)]
 pub(crate) static HIDDEN_CONTENT_ID_REJECTIONS: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
@@ -360,7 +348,7 @@ impl TitleManifest {
         self.rsx_mirror
     }
 
-    /// 40F honest FIFO consumer opt-in; see field doc.
+    /// Whether the RSX FIFO consumer runs; see the field doc.
     pub fn rsx_consume(&self) -> bool {
         self.rsx_consume
     }
@@ -377,9 +365,6 @@ impl TitleManifest {
     /// - [`ResolveEbootError::HiddenContentId`]
     /// - [`ResolveEbootError::MisconfiguredVfsRoot`]
     pub fn eboot_dirs(&self, vfs_root: &Path) -> Result<Vec<PathBuf>, ResolveEbootError> {
-        // A dot-prefixed content-id would resolve a hidden directory
-        // (an in-progress `.staging-*` / `.uninstalling-*` sibling);
-        // reject it so such residue can never be booted.
         if self.content_id.starts_with('.') {
             #[cfg(test)]
             HIDDEN_CONTENT_ID_REJECTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -427,10 +412,7 @@ impl TitleManifest {
                 let p = dir.join(name);
                 match std::fs::metadata(&p) {
                     Ok(md) if md.is_file() => return Ok(p),
-                    // The name is taken by a directory or a special
-                    // file. Not a miss -- say so rather than folding it
-                    // into the "looked for" list, which reads as
-                    // "nothing was there".
+                    // A directory or a special file holds the name.
                     Ok(_) => not_regular.push(p),
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
                     Err(e) => probe_errors.push((p, e)),

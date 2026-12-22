@@ -18,12 +18,9 @@ const TLS_TEMPLATE_OFFSET: u64 = 0x30;
 /// with the synthetic kernel-context OPD in its last 16 bytes.
 ///
 /// CellGov puts the area on the first 64 KB page at or above the end of
-/// everything resident, so it never overlaps the image or the firmware
-/// set. The console uses a
-/// different address. Its captures `micro:lv2_process_layout` and
-/// `micro:lv2_process_layout_wide` read the same r13 (`0x30007060`) at
-/// main for both image extents. There the TLS sits in the user-memory
-/// block at `0x30000000`, which does not move with the image.
+/// everything resident. The console uses a different address: its
+/// captures `micro:lv2_process_layout` and `micro:lv2_process_layout_wide`
+/// read the same r13 (`0x30007060`) at main for both image extents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TlsArea {
     base: u64,
@@ -176,9 +173,7 @@ pub enum TlsError {
 ///
 /// The caller must place the image's PT_LOAD segments first. `elf_data`
 /// only locates the PT_TLS header; this function reads the template
-/// bytes back out of `mem` at `p_vaddr`, where the segment loader put
-/// them. Without that order the template carries whatever the address
-/// holds, and nothing in the signature expresses the requirement.
+/// bytes from `mem` at `p_vaddr`.
 ///
 /// # Errors
 ///
@@ -200,11 +195,9 @@ pub fn pre_init_tls(
     let p_vaddr = tls.vaddr as usize;
     let p_filesz = tls.filesz as usize;
     let p_memsz = tls.memsz as usize;
-    // Ordered ahead of the zero-memsz skip, which reads
-    // `filesz > 0, memsz == 0` as an absent template. The pair is
-    // malformed, and `cellgov_ppu::loader` refuses it on a PT_LOAD too.
-    // The check also keeps the copy below in range: the staging buffer
-    // is memsz bytes, and the template head fills its first filesz.
+    // This check comes before the zero-memsz skip, which would read
+    // `filesz > 0, memsz == 0` as an absent template. It also keeps the
+    // copy below in range.
     if p_filesz > p_memsz {
         return Err(TlsError::TemplateLongerThanImage {
             filesz: p_filesz,
@@ -215,9 +208,8 @@ pub fn pre_init_tls(
         return Ok(());
     }
 
-    // Reject a PT_TLS that would extend into the kernel-context OPD
-    // slot at the top of the area: the OPD commit happens later
-    // and would clobber the template tail otherwise.
+    // The later OPD commit would overwrite a template tail that reaches
+    // the kernel-context OPD slot.
     let opd_offset = TlsArea::OPD_OFFSET as usize;
     let template_end_offset =
         (TLS_TEMPLATE_OFFSET as usize)

@@ -2,8 +2,7 @@
 
 /// An env var set to a value that is neither true nor false.
 ///
-/// Unset and empty both read as false, so a stale shell setting cannot
-/// silently enable instrumentation.
+/// Unset and empty both read as false.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{name}={got:?}: expected 0/1/true/false/yes/no/on/off")]
 pub struct EnvBoolError {

@@ -146,12 +146,10 @@ pub(super) fn resolve_boot_params(
 /// declaration.
 ///
 /// An out-of-range declaration is not a load failure: the kernel keeps
-/// its own default and boots. A PPU thread priority runs 0 (highest)
-/// to 3071. This adopts a declaration only inside that range and at
-/// or above the process class's floor, which is 0 for a debug/root
-/// process. `cellgov_lv2::PpuThreadAttrs` carries an unsigned
-/// priority, so a negative declaration reverts to the default rather
-/// than booting at a wrapped value.
+/// its own default and boots. This adopts a declaration only below
+/// `SYS_PROCESS_PARAM_PRIO_LIMIT` and at or above the process class's
+/// floor, which is 0 for a debug or root process. A negative
+/// declaration gets the default.
 fn resolve_primary_prio(declared: Option<i32>, sink: &dyn crate::BootSink) -> u32 {
     let Some(p) = declared else {
         return DEFAULT_PRIMARY_PRIO;

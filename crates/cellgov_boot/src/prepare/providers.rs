@@ -109,9 +109,7 @@ fn eboot_dir(elf_path: &str) -> Option<&std::path::Path> {
 ///   that list is the answer. A selected update's directory leads and
 ///   the base's follows: the shadowing the composed game mount applies.
 /// - An explicit executable outside `eboot_dirs` (a build outside the
-///   store) keeps its own directory alone. The composition's
-///   directories describe the store's executable, which this boot does
-///   not run, and one of them may not exist.
+///   store) keeps its own directory alone.
 fn usrdir_bases(elf_path: &str, eboot_dirs: &[std::path::PathBuf]) -> Vec<std::path::PathBuf> {
     match eboot_dir(elf_path) {
         Some(dir) if !eboot_dirs.iter().any(|b| same_directory(b, dir)) => vec![dir.to_path_buf()],

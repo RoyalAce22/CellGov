@@ -87,12 +87,10 @@ pub fn build_classifier_context(
 
     let hle_opd_ranges = hle_opd_ranges(eboot_bytes)?;
 
-    // sys_lwmutex_t handle-slot scan runs on the runtime snapshot (not
-    // the EBOOT) because the lwmutex_free sentinel and attribute field
-    // are only populated post-init. Every captured region is walked: a
-    // title with several writable PT_LOADs keeps its lwmutexes in
-    // whichever one the linker chose; the preamble match guards
-    // against false positives.
+    // The sys_lwmutex_t slot scan reads the runtime snapshot, because
+    // the lwmutex_free sentinel and the attribute field hold their
+    // values only after init. It walks every captured region: a title
+    // keeps its lwmutexes in whichever writable PT_LOAD the linker chose.
     let mut sync_primitive_id_ranges: Vec<Range<u64>> = observation
         .memory_regions
         .iter()
@@ -129,8 +127,8 @@ pub fn build_classifier_context(
 /// both at the start of the code segment.
 ///
 /// The value becomes a classifier range that marks every divergent
-/// byte under it non-semantic, so a table the file does not hold is
-/// refused rather than trusted.
+/// byte under it non-semantic, so the function refuses a table that the
+/// file does not hold.
 ///
 /// # Errors
 ///
@@ -147,9 +145,7 @@ pub(crate) fn header_and_phdr_table_end(eboot_bytes: &[u8]) -> Result<u64, LoadE
 /// # Errors
 ///
 /// [`ClassifierContextError::ImportParse`] if `parse_imports` rejects
-/// the EBOOT. A parseable EBOOT that legitimately imports nothing
-/// returns `NoImportsTable`, which this function maps to an empty vec
-/// rather than an error.
+/// the EBOOT. An EBOOT with no import table gives an empty vec.
 pub(crate) fn hle_opd_ranges(
     eboot_bytes: &[u8],
 ) -> Result<Vec<Range<u64>>, ClassifierContextError> {
@@ -177,9 +173,7 @@ pub(crate) fn hle_opd_ranges(
         ranges.push(addr as u64..addr as u64 + 4);
     }
 
-    // Secondary OPD tables: adjacent tables collapse into one Range,
-    // non-adjacent stay separate. Scan in
-    // `cellgov_ppu::loader::find_secondary_opd_tables`.
+    // Secondary OPD tables: adjacent tables collapse into one range.
     coalesce_abutting(
         loader::find_secondary_opd_tables(eboot_bytes)
             .into_iter()
@@ -187,10 +181,8 @@ pub(crate) fn hle_opd_ranges(
         &mut ranges,
     );
 
-    // Indirect OPD tables (12-byte (id, ptr, opd_slot) rows): each
-    // table contributes its OPD slot at row offset
-    // INDIRECT_OPD_TABLE_SLOT_OFFSET. Scan in
-    // `cellgov_ppu::loader::find_indirect_opd_tables`.
+    // Indirect OPD tables hold (id, ptr, opd_slot) rows; each row
+    // contributes its OPD slot.
     for table in loader::find_indirect_opd_tables(eboot_bytes) {
         let row_count = table.size / loader::INDIRECT_OPD_TABLE_STRIDE;
         for row in 0..row_count {
@@ -265,10 +257,8 @@ pub fn classify_all(
                  compare_observations IdentityMismatch invariant violated"
             );
             // A ByteDivergence pair exists only when both observations
-            // carry the region; a miss here is the same broken-invariant
-            // class as the addr mismatch above. The empty-slice fallback
-            // fails closed (the slot checks refuse and the run lands in
-            // Pending), but it must still announce itself in debug.
+            // carry the region. The empty-slice fallback fails closed:
+            // the slot checks refuse, and the run lands in Pending.
             let b_region = rpcs3.memory_regions.iter().find(|r| &r.name == name);
             debug_assert!(
                 a_region.is_some() && b_region.is_some(),

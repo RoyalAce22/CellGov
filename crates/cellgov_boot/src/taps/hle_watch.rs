@@ -345,10 +345,8 @@ impl<W: Write> HleWatch<W> {
         // Exit before entry, so a PC that is both an outer frame's
         // return PC and a watched entry pops the outer frame first.
         //
-        // PC-equality limitation: when `lr == entry_pc`, the return
-        // visit pops then matches entry at the same PC, emitting a
-        // phantom entry. Analyzers should treat back-to-back entries
-        // with no body events as suspect on PCs that host this pattern.
+        // When `lr == entry_pc`, the return visit pops the frame and
+        // then records a phantom entry at the same PC.
         if let Some(index) = self
             .in_flight
             .iter()

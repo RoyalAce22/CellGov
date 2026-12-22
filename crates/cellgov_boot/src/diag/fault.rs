@@ -91,8 +91,10 @@ fn ppu_fault_line(
     }
 }
 
-/// `unit` is the faulting unit; every byte the report shows is read
-/// through that unit's own address space.
+/// The terminal report for a step fault of `unit`.
+///
+/// Every byte the report shows is read through that unit's own address
+/// space.
 pub(crate) fn format_fault(
     rt: &Runtime,
     unit: cellgov_event::UnitId,
@@ -154,8 +156,13 @@ pub(crate) fn format_fault(
     out
 }
 
-/// A unit that stepped or faulted is tagged to a live space, so a
-/// miss is runtime-state corruption.
+/// The memory of the address space `unit` runs in.
+///
+/// # Panics
+///
+/// Panics when that space does not exist. A unit that stepped or
+/// faulted is tagged to a live space, so a miss is runtime-state
+/// corruption.
 pub(crate) fn unit_memory(rt: &Runtime, unit: cellgov_event::UnitId) -> &GuestMemory {
     let space = rt.unit_space(unit);
     rt.space_memory(space).unwrap_or_else(|e| {
@@ -316,9 +323,8 @@ pub(crate) fn format_commit_fault(
 ) -> String {
     let mut out = format!("COMMIT_FAULT at step {steps}: {err:?}");
     let mem = unit_memory(rt, source);
-    // PC-side `FAULT` populates `result.local_diagnostics.fault_regs`
-    // before commit runs; the commit path has no equivalent, so dump
-    // the source unit's post-step state via `RegisteredUnit::register_dump`.
+    // A commit fault carries no `fault_regs`, so the report dumps the
+    // source unit's state after the step.
     if let Some(regs) = rt.registry().get(source).and_then(|u| u.register_dump()) {
         out.push_str(&format!("\n  source unit: {}", source.raw()));
         append_register_block(&mut out, mem, &regs);
@@ -327,8 +333,10 @@ pub(crate) fn format_commit_fault(
     out
 }
 
-/// Walks `rt.registry()` rather than `Lv2Host::ppu_threads()` so SPU units
-/// blocked on mailbox-receive or DMA wait surface alongside PPU threads.
+/// The terminal report for a run in which every unit blocked.
+///
+/// The report walks the unit registry, so it also names the SPU units
+/// that wait on a mailbox or a DMA.
 pub(crate) fn format_deadlock(rt: &Runtime, steps: usize, pc_ring: &PcRing) -> String {
     let mut out = format!("DEADLOCK after {steps} steps:");
     let mut blocked_count = 0usize;

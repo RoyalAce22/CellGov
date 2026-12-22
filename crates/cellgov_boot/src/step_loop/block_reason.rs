@@ -2,7 +2,7 @@
 
 use cellgov_lv2::GuestBlockReason;
 
-/// Exhaustive match: a new variant fails compilation rather than silently rendering via `Debug`.
+/// The report label of `reason`.
 pub(crate) fn block_reason_label(reason: &GuestBlockReason) -> String {
     match reason {
         GuestBlockReason::WaitingOnJoin { target } => {

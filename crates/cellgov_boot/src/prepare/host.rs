@@ -211,10 +211,8 @@ pub(super) fn build_runtime(
     rt.lv2_host_mut().set_mem_alloc_base(alloc_base);
     bind_verified_firmware(&mut rt, verified_firmware);
     bind_console_identity(&mut rt, &title.identity.overrides);
-    // Plumb the title's recorded SDK version into the LV2 host so
-    // `sys_process_get_sdk_version` reports the value cellSysutil's
-    // SDK-keyed init dispatcher gates on. An absent param segment
-    // leaves the PSL1GHT homebrew sentinel in place.
+    // `sys_process_get_sdk_version` reports the title's SDK version.
+    // An absent param segment leaves the PSL1GHT homebrew sentinel.
     if let Some(p) = params.proc_param {
         rt.lv2_host_mut().set_sdk_version(p.sdk_version);
     }
@@ -230,9 +228,6 @@ pub(super) fn build_runtime(
     if let Some(authid) = title.authority_id {
         rt.lv2_host_mut().set_program_authority_id(authid);
     }
-    // Adversarial knob for the authority-id tripwire test: forcing
-    // the bdj.self system authid makes the cellSysmodule
-    // LoadModule-failure signature reappear.
     let (authid_label, authid_source) = if title.identity.overrides.force_system_authid {
         rt.lv2_host_mut()
             .set_program_authority_id(cellgov_ps3_abi::format::sce::BDJ_SELF_PROGRAM_AUTHORITY_ID);

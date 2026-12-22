@@ -10,13 +10,12 @@ use crate::BootError;
 /// Bring a title from decrypted ELF bytes to a runtime whose primary
 /// unit is one `step()` from its first instruction.
 ///
-/// The order below is the boot's contract; each stage reads state the
-/// ones above it produced. Three orderings are not free to move:
-/// the runtime and LV2 host exist before any `module_start`, so every
-/// PRX init runs in the host the title later runs against; the primary
-/// unit registers before them, so their transient units have a
-/// `PpuThreadId` to alias; and the debug patches land after them, so
-/// they override the memory the title actually sees.
+/// Each stage reads state that the stages above it produced. These
+/// orderings are fixed:
+/// - the runtime and LV2 host exist before any `module_start`;
+/// - the primary unit registers before any `module_start`, so the
+///   transient units have a `PpuThreadId` to alias;
+/// - the debug patches land after every `module_start`.
 ///
 /// # Errors
 ///

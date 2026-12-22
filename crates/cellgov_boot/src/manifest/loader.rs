@@ -88,10 +88,10 @@ pub enum ManifestError {
 }
 
 /// Root-level table names the nested `[cellgov]` layout would shadow.
-/// Must stay equal to [`ManifestFile`]'s field set: a table present in
-/// the struct but missing here is read from `[cellgov]` and silently
-/// dropped from the root. `root_table_keys_cover_every_manifest_table`
-/// holds the two together.
+///
+/// The list equals [`ManifestFile`]'s field set. A table missing here is
+/// read from `[cellgov]` and dropped from the root.
+/// `root_table_keys_cover_every_manifest_table` holds the two together.
 const ROOT_TABLE_KEYS: [&str; 7] = [
     "title",
     "checkpoint",
@@ -102,9 +102,7 @@ const ROOT_TABLE_KEYS: [&str; 7] = [
     "bench",
 ];
 
-/// Directory holding `origin`, or `.` for a bare filename. Joining
-/// onto `.` keeps a manifest-relative path relative instead of
-/// silently rooting it at the process cwd.
+/// Directory holding `origin`, or `.` for a bare filename.
 fn manifest_dir(origin: &Path) -> PathBuf {
     match origin.parent() {
         Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
@@ -112,11 +110,11 @@ fn manifest_dir(origin: &Path) -> PathBuf {
     }
 }
 
-/// True when `raw` carries a drive prefix or a leading separator, i.e.
-/// when `Path::join` would drop the base it is being joined onto rather
-/// than extend it. Covers the Windows drive-relative form (`C:build`)
-/// as well as rooted (`\build`) and fully absolute paths, which
-/// `Path::is_absolute` alone does not.
+/// True when `Path::join` would drop the base that `raw` is joined onto.
+///
+/// That is the case for a drive prefix or a leading separator. The
+/// Windows drive-relative form `C:build` is one, and
+/// `Path::is_absolute` misses it.
 fn discards_its_base(raw: &str) -> bool {
     use std::path::Component;
     Path::new(raw)
@@ -125,11 +123,10 @@ fn discards_its_base(raw: &str) -> bool {
         .is_some_and(|c| matches!(c, Component::Prefix(_) | Component::RootDir))
 }
 
-/// Reject a `[source] path` that names no directory. An empty string
-/// parses as the empty path, which `join` treats as a no-op, so the
-/// executable would be looked up against whatever base happened to be
-/// there -- the process cwd for `firmware-exec`. Name the refusal
-/// instead of resolving a directory the manifest never declared.
+/// Reject an empty `[source] path`.
+///
+/// `join` treats the empty path as a no-op, so the executable would
+/// resolve against the process's current directory.
 fn reject_empty_source_path(origin: &Path, kind: &str, raw: &str) -> Result<(), ManifestError> {
     if raw.is_empty() {
         return Err(parse_err(
@@ -224,7 +221,9 @@ impl TitleManifest {
         Self::load_from_text(&text, path)
     }
 
-    /// Accepts tables either at root level or under `[cellgov]`
+    /// Translate the manifest `text` read from `origin`.
+    ///
+    /// The tables sit at root level or under `[cellgov]`
     /// (microtests co-locate CellGov and RPCS3 config in one file).
     pub fn load_from_text(text: &str, origin: &Path) -> Result<Self, ManifestError> {
         let raw: toml::Value =
@@ -457,9 +456,10 @@ fn validate_rsx(
     Ok((rsx_mirror, rsx_consume))
 }
 
-/// Translate the `[content]` block. A block with no files registers
-/// nothing, yet the provider would still select a base for it and
-/// refuse a boot that has none.
+/// Translate the `[content]` block, and refuse one with no files.
+///
+/// Such a block registers nothing, but the provider still selects a
+/// base for it and refuses a boot that has none.
 fn parse_content(
     content: Option<ManifestContent>,
     origin: &Path,
@@ -485,8 +485,7 @@ fn parse_content(
     Ok(content)
 }
 
-/// Translate the `[[fs.mounts]]` entries. Validation runs at load time
-/// so the error carries the manifest path.
+/// Translate the `[[fs.mounts]]` entries.
 fn parse_mounts(fs: Option<ManifestFs>, origin: &Path) -> Result<Vec<MountEntry>, ManifestError> {
     let mounts: Vec<MountEntry> = fs
         .map(|f| f.mounts)

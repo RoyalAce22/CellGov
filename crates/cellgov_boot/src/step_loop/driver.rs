@@ -33,10 +33,8 @@ pub fn step_loop_ends_at(
     configured == anchor && !matches!(anchor, crate::manifest::CheckpointTrigger::Pc(_))
 }
 
-/// Drive the runtime to a terminal state.
-///
-/// The returned string is the diagnostic report for that terminal
-/// state.
+/// Drive the runtime to a terminal state and return the diagnostic
+/// report for it.
 ///
 /// # Errors
 ///
@@ -122,10 +120,8 @@ fn drive(rt: &mut Runtime, ctx: &mut StepLoopCtx<'_>) -> Result<(String, BootOut
     }
 }
 
-/// Run the per-step body for a step the runtime took: rings, progress,
-/// trace, commit, verdict, the SPU failure and MFC checks, counters,
-/// coverage, syscall handling and timing. Returns the run's terminal
-/// report when the step ends it.
+/// Run the per-step body for a step the runtime took. Returns the run's
+/// terminal report when the step ends it.
 #[inline]
 fn on_step(
     rt: &mut Runtime,
@@ -154,10 +150,9 @@ fn on_step(
     let commit_result = rt.commit_step(&mut step);
     let t3 = Instant::now();
 
-    // Inertness gate. Commit/wake paths push invariant
-    // breaks AFTER the dispatch-time drain, so entries can
-    // be pending here; `clear_observability` carries them
-    // across the reset for the next dispatch's trace drain.
+    // Commit and wake paths push invariant breaks after the
+    // dispatch-time drain, so entries can be pending here.
+    // `clear_observability` carries them to the next drain.
     if ctx.obs_null_sink {
         rt.lv2_host_mut().clear_observability();
     }

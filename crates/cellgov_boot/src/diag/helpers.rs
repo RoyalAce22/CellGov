@@ -52,19 +52,18 @@ pub(crate) fn space_tag(space: cellgov_core::AddressSpaceId) -> String {
 
 /// The entries of `counts`, highest count first and lowest key on a
 /// tie.
-///
-/// The tie-break makes the ranking independent of iteration order.
 pub(crate) fn ranked<K: Ord, V: Ord>(counts: &std::collections::BTreeMap<K, V>) -> Vec<(&K, &V)> {
     let mut sorted: Vec<_> = counts.iter().collect();
     sorted.sort_by(|&(key_a, c_a), &(key_b, c_b)| c_b.cmp(c_a).then(key_a.cmp(key_b)));
     sorted
 }
 
-/// `len` must match the caller's read width; querying with `len=1` mislabels
-/// a PC 1-3 bytes before a boundary as mapped when a 4-byte fetch would fail.
+/// The label of the region that holds `[addr, addr+len)`, or `<unmapped>`.
 ///
-/// A range across regions that sit end to end, as a read can run, names
-/// every region it reaches, joined with `+`.
+/// `len` must match the caller's read width. With `len=1`, a PC 1-3
+/// bytes before a boundary reads as mapped when a 4-byte fetch fails.
+/// A range across regions that sit end to end names every region it
+/// reaches, joined with `+`.
 pub(crate) fn region_label_at(mem: &GuestMemory, addr: u64, len: u64) -> String {
     if !mem.holds(addr, len) {
         return String::from("<unmapped>");

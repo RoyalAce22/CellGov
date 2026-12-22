@@ -53,9 +53,9 @@
 //!
 //! The run declares the load of each [`EHCI_SETUP_BIT_SETS`] row as a
 //! reader that keeps no bit. Each other load of a setup register stops
-//! the run. The run declares the load of each [`EHCI_PORT_READERS`] row as a
-//! reader of each PORTSC word, so the load gets its word only while each
-//! bit that it keeps is known. It declares the load of each
+//! the run. The run declares the load of each [`EHCI_PORT_READERS`] row
+//! as a reader of each PORTSC word, so the load gets its word only while
+//! each bit that it keeps is known. It declares the load of each
 //! [`EHCI_PORT_POWER_SETS`] row the same way, keeping the row's bits, and
 //! its store as the writer that passes back each other bit.
 //!
@@ -316,8 +316,7 @@ fn rule_of(firmware: &str, bus: u64, device: u64) -> Option<(RegisterRule, Regis
 ///
 /// Each entry of `controllers` holds the real address of one controller's
 /// operational registers, and the rule and the expiry of that controller.
-/// The function
-/// also declares these:
+/// The function also declares these:
 /// - the readers of [`EHCI_RESET_READERS`];
 /// - the load of each row of [`EHCI_PORT_READERS`] at `firmware`, as a
 ///   reader of PORTSC of each port;
@@ -454,10 +453,10 @@ impl ControllerMemory<'_> {
     /// A device writes its owned bytes with no write that the memory
     /// sees, so no write would expire a record of such a word.
     ///
-    /// The kernel writes each word of its schedule with a big-endian
-    /// `stw` [OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8].
-    /// So the rule assumes that the controller reads its descriptors
-    /// big-endian.
+    /// The rule assumes that the controller reads its descriptors
+    /// big-endian, because the kernel writes them big-endian.
+    ///
+    /// Facts: `docs/reference/facts/hw/ehci.md`, section `The schedule that the kernel builds`.
     fn word(&self, bus_address: u64) -> Option<u32> {
         let dma = self.dma;
         let real = dma.real_address(self.bus, self.device, bus_address)?;
@@ -1083,8 +1082,7 @@ const START_BITS: u32 = USBCMD_RS
 /// is an assumption: the controller uses the size that the kernel
 /// programs, so the Programmable Frame List Flag of HCCPARAMS is 1. These
 /// facts support it:
-/// - the kernel programs a 256-entry list and does not read HCCPARAMS
-///   [OFW-4.93 lv2_kernel a:0x8000000000245818-0x8000000000245F40];
+/// - the kernel programs a 256-entry list and does not read HCCPARAMS;
 /// - in a boot of that kernel, entry 256 of the frame list links to an
 ///   address outside each DMA window of the controller;
 /// - a controller that reads entry 256 gets a host system error, which
@@ -1094,11 +1092,13 @@ const START_BITS: u32 = USBCMD_RS
 /// The rule assumes no other field of HCCPARAMS.
 ///
 /// [EHCI p:21 s:2.3.2] On a host system error, the controller sets Host System Error and clears Run/Stop.
+///
+/// Facts: `docs/reference/facts/hw/ehci.md`, section `The schedule that the kernel builds`.
 const START_UNKNOWN: u32 = USBCMD_PARK_ENABLE | USBCMD_PARK_COUNT_BITS;
 
 /// The most queue heads that the walk of the asynchronous schedule reads.
-/// The kernel's list holds 4
-/// [OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8].
+///
+/// Facts: `docs/reference/facts/hw/ehci.md`, section `The schedule that the kernel builds`.
 const WALK_LIMIT: usize = 64;
 
 /// A store to USBCMD that sets Run/Stop, which starts the controller.
@@ -1125,8 +1125,8 @@ const WALK_LIMIT: usize = 64;
 /// - Host System Error needs a failed access, and the walks read each
 ///   word that the controller fetches inside a DMA window;
 /// - these three bits stay known only while no change ends the walk
-///   record ([`expire_walk`]). So do the known 1
-///   Run/Stop and the known 0 HCHalted, which a host system error ends;
+///   record ([`expire_walk`]). So do the known 1 Run/Stop and the known 0
+///   HCHalted, which a host system error ends;
 /// - Port Change Detect needs a change on a port with Port Owner 0, or a
 ///   store that sets the Port Owner bit of a connected port. The machine
 ///   configuration declares each port idle ([`MACHINE`]), so no port
@@ -1137,11 +1137,10 @@ const WALK_LIMIT: usize = 64;
 ///   refuse.
 ///
 /// A rule that makes one of these sources possible must make its bit
-/// unknown. With the
-/// asynchronous schedule enabled, Asynchronous Schedule Status and
-/// Reclamation become unknown too, and ASYNCLISTADDR keeps only its bits
-/// 4:0 known, because the running controller moves it along the list. The
-/// rule refuses a start that enables the periodic schedule.
+/// unknown. With the asynchronous schedule enabled, Asynchronous Schedule
+/// Status and Reclamation become unknown too, and ASYNCLISTADDR keeps only
+/// its bits 4:0 known, because the running controller moves it along the
+/// list. The rule refuses a start that enables the periodic schedule.
 ///
 /// [EHCI p:21 s:2.3.2] HCHalted is 0 whenever Run/Stop is 1.
 /// [EHCI p:22 s:2.3.2] Port Change Detect is set by a change on a port whose Port Owner is 0, or by a connect change after software writes 1 to a port's Port Owner bit.
@@ -1235,9 +1234,9 @@ fn async_schedule_idle(list: RegisterWord, memory: ControllerMemory<'_>) -> bool
 }
 
 /// The most distinct elements that the walk of the periodic schedule
-/// reads: two for each entry of the largest frame list. The kernel's frame
-/// list holds 256 entries, which reach a tree of 511 queue heads
-/// [OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8].
+/// reads: two for each entry of the largest frame list.
+///
+/// Facts: `docs/reference/facts/hw/ehci.md`, section `The schedule that the kernel builds`.
 const PERIODIC_WALK_LIMIT: usize = 2 * FRAME_LIST_MAX_ENTRIES as usize;
 
 /// A store to USBCMD that sets Periodic Schedule Enable while the

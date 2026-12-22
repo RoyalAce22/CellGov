@@ -151,8 +151,8 @@ fn read_firmware_module_elf(
         path: path.to_path_buf(),
         source,
     })?;
-    // A firmware tree carries no NPDRM content and no RAP to resolve
-    // against, so its SELFs are APP-keyed by construction.
+    // A firmware tree carries no NPDRM content and no RAP, so its SELFs
+    // are APP-keyed.
     let keys = keys
         .vault_for(&raw)
         .map_err(|e| PrxLoadStageError::KeyVault {
@@ -206,9 +206,7 @@ impl FirmwareCandidates {
         let (fw_root, fw_manifest) = locate_and_parse_manifest(&dir_path)?;
 
         // Candidate universe: every module in the firmware directory,
-        // plus -- for a firmware executable -- the sys/internal stems the
-        // shell loads by path at runtime. Their imports participate in
-        // viability like anyone else's.
+        // plus the sys/internal modules for a firmware executable.
         let mut candidates: BTreeMap<String, Vec<u8>> = BTreeMap::new();
         for path in scan_sprx_files(&dir_path)? {
             let elf = read_firmware_module_elf(&path, keys)?;
@@ -221,11 +219,9 @@ impl FirmwareCandidates {
         if include_internal {
             let internal_dir = fw_root.join("sys").join("internal");
             // The shell loads internal modules by guest path at runtime
-            // (sc 480), so the whole directory is candidate material;
-            // viability prunes what does not close, with the reason
-            // reported. A prune is fatal only for the
-            // FIRMWARE_INTERNAL_PRX_STEMS entries, which the shell cannot
-            // boot without.
+            // (sc 480), so the whole directory is a candidate. Viability
+            // prunes what does not close. A prune is fatal only for a
+            // FIRMWARE_INTERNAL_PRX_STEMS entry.
             for path in scan_sprx_files(&internal_dir)? {
                 let elf = read_firmware_module_elf(&path, keys)?;
                 candidates.insert(utf8_path(&path)?, elf);

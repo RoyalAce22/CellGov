@@ -209,11 +209,10 @@ pub struct ModuleStartEnv {
 /// Write the id of the thread the transient unit dispatches as into
 /// its TLS header, as LV2 does for every thread it starts.
 ///
-/// liblv2's lwmutex fast path stores that word as the owner and its
-/// unlock checks the owner against it (vsh `sys_lwmutex_lock` /
-/// `sys_lwmutex_unlock`); a kernel-granted lock writes the owner as
-/// the primary's `PpuThreadId`, which is what the header must read
-/// back or the unlock is refused with `CELL_EPERM`.
+/// liblv2's lwmutex unlock checks the owner against this word (vsh
+/// `sys_lwmutex_lock` / `sys_lwmutex_unlock`). A lock that the kernel
+/// grants writes the owner as the primary's `PpuThreadId`. Any other
+/// value in the header makes the unlock return `CELL_EPERM`.
 fn seed_tls_thread_id(rt: &mut Runtime, env: &ModuleStartEnv) -> Result<(), ModuleStartError> {
     let tid = rt
         .lv2_host()
@@ -295,8 +294,8 @@ pub fn run_module_start(
     ));
     let ms_unit_id = spawn_module_start_unit(rt, prx_info, env, ms)?;
 
-    // Wall-clock display only, not ordering: never feeds
-    // `sync_state_hash` or any scheduling decision.
+    // Wall-clock display only: never feeds `sync_state_hash` or a
+    // scheduling decision.
     let t_start = Instant::now();
     let mut stats = ModuleStartStats::new(ms.code);
     let result: Result<usize, ModuleStartError> = loop {
@@ -447,12 +446,11 @@ fn spawn_module_start_unit(
             space: env.space.raw(),
             detail: e.to_string(),
         })?;
-    // Cross-module contract: the transient module_start unit shares
-    // its process's primary-thread PpuThreadId so sync syscalls
-    // resolve their caller. Real LV2 routes module_start through the
-    // calling thread (sys_prx.cpp `_sys_prx_start_module`). Alias is
-    // dropped after the unit retires so later lookups against this
-    // UnitId fall through to the strict ESRCH path.
+    // Cross-module contract: the transient unit shares its process's
+    // primary-thread PpuThreadId so sync syscalls resolve their caller.
+    // Real LV2 routes module_start through the calling thread
+    // (sys_prx.cpp `_sys_prx_start_module`). The alias drops after the
+    // unit retires.
     if !rt
         .lv2_host_mut()
         .alias_unit_to_thread_of(ms_unit_id, env.thread_owner)
@@ -603,13 +601,9 @@ fn classify_ms_fault(
         _ => None,
     };
 
-    // The scheduler runs every runnable unit here, so a
-    // thread this or an earlier module_start spawned
-    // (`sys_audio_Library` leaves two running) can fault
-    // while the transient unit waits on it. That thread
-    // stays Faulted in the registry like any title
-    // thread; the module_start itself is judged only by
-    // its own unit.
+    // The scheduler runs every runnable unit here, so a thread that a
+    // module_start spawned can fault while the transient unit waits.
+    // Only the transient unit's own fault decides the module_start.
     if step.unit != ms_unit_id {
         let fault_text = fault_report(rt, env, step.unit, &step.result, fault, stats);
         sink.warn(&format!(
@@ -672,9 +666,8 @@ fn fault_report(
 
 /// Render the instruction word at the fault PC for the report.
 ///
-/// The fault is the outcome; the word under it only decorates the
-/// report. So a space miss here goes in the detail and the refusal
-/// stays `Faulted`, the one refusal the callers continue past.
+/// A space miss goes in the text, so the refusal stays `Faulted`, the
+/// one refusal that the callers continue past.
 fn fault_word_text(rt: &Runtime, space: AddressSpaceId, fault_pc: u64) -> String {
     let mem = match space_memory(rt, space) {
         Ok(mem) => mem,
@@ -798,9 +791,8 @@ fn report_sysutil_seed_witness(
 
 /// Note the twenty most-hit PCs with their instruction words.
 ///
-/// The module's result is already decided, so a space miss here costs
-/// the disassembly and nothing else. The warn channel names it, and the
-/// pass keeps the outcome it exists to report.
+/// A space miss here warns and skips the disassembly. It does not change
+/// the module's result.
 fn report_top_pcs(rt: &Runtime, env: &ModuleStartEnv, module: &str, pc_hits: &BTreeMap<u64, u64>) {
     if pc_hits.is_empty() {
         return;
@@ -833,11 +825,8 @@ fn retire_module_start_unit(
     ms_unit_id: UnitId,
     result: &Result<usize, ModuleStartError>,
 ) {
-    // Drop the alias so post-boot syscall dispatch against this
-    // retired UnitId hits the strict ESRCH path. The transient unit
-    // itself stays in the registry as Faulted (scheduler skips it).
-    // Install above returned on failure, so a missing alias here means
-    // the table changed underneath the loop.
+    // After the drop, a syscall against this retired UnitId gets ESRCH.
+    // The transient unit stays in the registry as Faulted.
     if !rt.lv2_host_mut().drop_ppu_thread_alias(ms_unit_id) {
         sink.warn(&format!(
             "module_start: INVARIANT: no alias to drop for {module} (UnitId {ms_unit_id:?}); \
@@ -845,19 +834,10 @@ fn retire_module_start_unit(
         ));
     }
 
-    // The transient unit must be retired before the loop moves on: a
-    // runnable one would let the scheduler resume module_start code
-    // after the module returned, under an alias that no longer exists.
-    // Scoped to this unit, not to a registry-wide count -- a
-    // `module_start` may legitimately leave PPU threads of its own
-    // running (`sys_audio_Library` creates two), and those are the
-    // guest's, not this unit.
-    //
-    // Only where the caller keeps going: a clean return, or a guest
-    // fault it records and moves past. The remaining errors stop the
-    // unit mid-execution and the caller raises them, so asserting
-    // there would replace a named fail-fast message with an assertion
-    // panic that says less.
+    // A runnable transient unit would resume module_start code under a
+    // dropped alias. The check covers only this unit: a `module_start`
+    // can leave PPU threads of its own running. It applies only where
+    // the caller continues; the other errors stop the unit mid-execution.
     let caller_continues = matches!(result, Ok(_) | Err(ModuleStartError::Faulted { .. }));
     debug_assert!(
         !caller_continues

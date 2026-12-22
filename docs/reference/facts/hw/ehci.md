@@ -71,3 +71,13 @@ here. [../README.md](../README.md) gives the form of a page.
 | The kernel stores the bus address of the periodic frame list to PERIODICLISTBASE. | [OFW-4.93 lv2_kernel a:0x8000000000245E6C] |
 | Before the PERIODICLISTBASE store, the kernel loads r29 from +128 of its state. | [OFW-4.93 lv2_kernel a:0x8000000000245E4C] |
 | Linux writes the DMA address of the periodic frame list to PERIODICLISTBASE, and the DMA address of the first queue head of the asynchronous list to ASYNCLISTADDR. | Linux `drivers/usb/host/ehci-hcd.c`, `ehci_run` |
+
+## The schedule that the kernel builds
+
+| Fact | Citation |
+| --- | --- |
+| The kernel writes each word of its schedule with a big-endian `stw`. | [OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8] |
+| The asynchronous list of the kernel holds 4 queue heads. | [OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8] |
+| The entries of the kernel's periodic frame list reach a tree of 511 queue heads. | [OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8] |
+| The kernel programs a periodic frame list of 256 entries. | [OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8] [OFW-4.93 lv2_kernel a:0x8000000000245818-0x8000000000245F40] |
+| The kernel does not read HCCPARAMS. | [OFW-4.93 lv2_kernel a:0x8000000000245818-0x8000000000245F40] |

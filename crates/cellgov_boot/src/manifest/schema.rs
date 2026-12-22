@@ -93,10 +93,7 @@ pub(super) struct ManifestSource {
     /// `firmware-exec` and `manifest-relative`, rejected by the other
     /// kinds, which derive the directory from `content_id`. A
     /// `manifest-relative` path resolves against the manifest's own
-    /// directory; a `firmware-exec` one against the process cwd. Empty
-    /// is rejected for both, and a rooted or drive-prefixed path is
-    /// rejected for `manifest-relative`, which such a path would
-    /// silently stop being.
+    /// directory; a `firmware-exec` one against the process cwd.
     #[serde(default)]
     pub(super) path: Option<String>,
 }

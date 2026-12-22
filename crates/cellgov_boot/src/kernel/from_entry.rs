@@ -59,12 +59,11 @@ pub const RECENT_PCS: usize = 8;
 /// The CTRL TE bits of the PPE hardware threads that CellGov enables at
 /// the boot: both of them.
 ///
-/// The kernel cannot start or stop a hardware thread: a TE write outside
-/// hypervisor state is ignored [CBE-Handbook p:321 s:10.8.1]. So CellGov,
-/// as the hypervisor, decides. It enables thread 1 with thread 0, and
-/// thread 1 waits in the kernel's claim-word spin until thread 0 releases
-/// it. The `lv2_record_port_ids` console capture shows thread 1 run
-/// kernel code during the boot.
+/// The kernel cannot start or stop a hardware thread, so CellGov, as the
+/// hypervisor, decides. Thread 1 waits in the kernel's claim-word spin
+/// until thread 0 releases it.
+///
+/// Facts: `docs/reference/facts/hw/ppu.md`, section `ENABLED_THREADS`.
 const ENABLED_THREADS: u32 = CTRL_TE_THREAD0 | CTRL_TE_THREAD1;
 
 /// The CTRL value that hardware thread `thread` reads while its sibling
@@ -430,11 +429,7 @@ fn route_device_lines(rt: &mut Runtime, firmware: &str) -> Result<(), KernelRunE
 ///   No committed source gives its address or its entries. So a page
 ///   table search in that time stops the run as unmodelled.
 ///
-/// lv1 loads these resources when it switches a thread to the PPE:
-/// - LPCR from the thread's lv1 context and RMOR from the PPE object
-///   [OFW-4.93 lv1 a:0x2C47A0-0x2C47AC];
-/// - SDR1 from the page table of the PPE's address space
-///   [OFW-4.93 lv1 a:0x2C47BC-0x2C47D0].
+/// lv1 loads LPCR, RMOR and SDR1 when it switches a thread to the PPE.
 ///
 /// [CBE-Handbook p:336 s:11.2] LPCR\[RMLS\] selects the real mode limit, from the sizes of Table 11-1.
 ///
@@ -447,6 +442,8 @@ fn route_device_lines(rt: &mut Runtime, firmware: &str) -> Result<(), KernelRunE
 /// - no repository row gives the real mode address at `firmware`;
 /// - that address is not 0;
 /// - the PPU refuses the resources.
+///
+/// Facts: `docs/reference/facts/hw/ppu.md`, section `kernel_partition`.
 pub fn kernel_partition(firmware: &str) -> Result<Partition, KernelRunError> {
     let size = real_mode_size(firmware).ok_or_else(|| KernelRunError::NoRealModeSize {
         firmware: firmware.to_owned(),

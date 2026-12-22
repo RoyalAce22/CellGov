@@ -25,7 +25,7 @@ pub enum TitleNotInstalled {
     NoContentDirectory {
         /// The title's name.
         title: String,
-        /// Boxed: its not-found variant carries four probe lists.
+        /// The probe's refusal.
         #[source]
         source: Box<ResolveEbootError>,
     },
@@ -89,8 +89,7 @@ pub enum EbootLoadError {
         path: PathBuf,
         /// The title's name.
         title: String,
-        /// The refusal; boxed, since a RAP refusal carries a path and
-        /// an I/O error.
+        /// The decrypt refusal.
         #[source]
         source: Box<SceError>,
     },

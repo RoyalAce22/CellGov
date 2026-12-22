@@ -115,24 +115,10 @@ pub(super) fn walk_periodic(
 /// into `read`.
 ///
 /// The reader assumes that the controller reads descriptors big-endian.
-/// The kernel's schedule is valid only in that byte order:
-/// - The kernel stores each pointer of the schedule with a plain `stw` and
-///   swaps no byte. Examples are HcHCCA [OFW-4.93 lv2_kernel a:0x800000000024EAE0],
-///   the interrupt table [OFW-4.93 lv2_kernel a:0x800000000024EB38] and NextED
-///   [OFW-4.93 lv2_kernel a:0x800000000024EAFC].
-/// - The kernel sets the control word of each ED to 0x00004000
-///   [OFW-4.93 lv2_kernel a:0x800000000024EB44]. It stores that word with
-///   `stw` [OFW-4.93 lv2_kernel a:0x800000000024EB4C].
-/// - Read big-endian, 0x00004000 is the sKip bit. Read little-endian, it is
-///   a MaximumPacketSize of 0x40 with sKip clear.
-///
-/// The byte order is a mode of the controller. Linux runs these controllers
-/// with little-endian descriptors: `config PPC_PS3` in
-/// `arch/powerpc/platforms/ps3/Kconfig` selects `USB_OHCI_LITTLE_ENDIAN`
-/// and leaves `USB_OHCI_BIG_ENDIAN_DESC` unselected. No source gives the
-/// setting of the mode for the kernel's partition.
-///
-/// [OHCI p:16 s:4.2.1] Dword 0 of an ED holds MPS in bits 26:16 and K in bit 14.
+/// The kernel's schedule is valid only in that byte order: read
+/// little-endian, the kernel's ED control word clears sKip. The byte order
+/// is a mode of the controller, and no source gives the mode for the
+/// kernel's partition.
 ///
 /// # Errors
 ///
@@ -146,6 +132,8 @@ pub(super) fn walk_periodic(
 ///   word does not stay as the walk read it.
 ///
 /// [OHCI p:35 s:4.4.2.2] At each frame the controller writes HccaFrameNumber before it reads an ED.
+///
+/// Facts: `docs/reference/facts/hw/ohci.md`, section `The periodic schedule`.
 fn word(
     memory: CompanionMemory<'_>,
     bus_address: u64,

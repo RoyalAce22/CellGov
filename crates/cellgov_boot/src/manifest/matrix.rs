@@ -1,17 +1,14 @@
 //! The bench matrix: which `(firmware, game version)` cells a title
 //! declares.
 //!
-//! CellGov measures every title at [`REFERENCE_FIRMWARE`].
-//! A title with a PARAM.SFO declares that cell, the reference firmware
-//! times its base install, by carrying `system_ver`, its floor: the
-//! firmware it shipped against, which the loader validates and keeps as
-//! metadata. `[[bench.matrix]]` rows add cells beside the reference, a
-//! floor cell among them, or attach an override to it. A
-//! firmware-shipped title has no floor, so its rows are its whole
-//! declaration, and its reference is its row at the reference firmware.
+//! A title with a PARAM.SFO carries `system_ver`, its floor, and
+//! declares the reference cell: [`REFERENCE_FIRMWARE`] times its base
+//! install. `[[bench.matrix]]` rows add cells beside the reference or
+//! attach an override to it. A firmware-shipped title has no floor, so
+//! its rows are its whole declaration.
 //!
-//! The registry declares every cell. The gate and the generated
-//! documents read the declared set; nothing here enumerates the store.
+//! The gate and the generated documents read the declared set; nothing
+//! here enumerates the store.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -107,10 +104,11 @@ impl MatrixCell {
     }
 }
 
-/// The firmware CellGov measures every title's reference cell at: CellGov
-/// policy, not a console fact: the firmware consoles run today, the one
-/// the hardware evidence was taken at, and one firmware for every title,
-/// so a bug two titles share presents as shared.
+/// The firmware CellGov measures every title's reference cell at.
+///
+/// This is CellGov policy. It is the firmware of the reference console.
+/// One firmware for every title makes a bug that two titles share show
+/// in both.
 pub const REFERENCE_FIRMWARE: &str = "4.93";
 
 /// The reference cell: [`REFERENCE_FIRMWARE`] times the base install,
@@ -232,10 +230,9 @@ fn reference_cell(
         )),
         (Some(v), GameSource::Hdd | GameSource::Disc) => {
             // PARAM.SFO spells the floor `MM.mmmm`; the store keys the
-            // firmware by the version its own tree names
-            // (`cellgov_install::system_ver`). The raw spelling is a
-            // usable path component, so without this refusal it derives
-            // a cell under a firmware directory nothing installs.
+            // firmware by the version its own tree names. The raw
+            // spelling would name a firmware directory that nothing
+            // installs.
             if let Ok(key) = firmware_version_key(v) {
                 return Err(refusal(
                     origin,

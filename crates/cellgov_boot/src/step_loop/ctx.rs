@@ -32,7 +32,8 @@ pub struct StepLoopCtx<'a> {
     pub last_exit: Option<ProcessExitInfo>,
     /// Last syscalls dispatched.
     pub syscall_ring: SyscallRing,
-    /// Top entries identify busy-loop bodies on max-steps.
+    /// Retire count per `(space, PC)`. On max-steps, the top entries
+    /// name the busy-loop bodies.
     pub pc_hits: &'a mut std::collections::BTreeMap<(cellgov_core::AddressSpaceId, u64), u64>,
     /// Where the run should stop.
     pub checkpoint: manifest::CheckpointTrigger,

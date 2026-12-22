@@ -65,10 +65,9 @@ pub(super) struct GotPatchStats {
     /// it. Diagnostic payload for the host's unresolved-import arm;
     /// the trampoline itself carries only the NID.
     pub(super) unresolved_requesters: BTreeMap<u32, std::collections::BTreeSet<String>>,
-    /// Variable imports the batch saw but did not bind. There is no
-    /// variable-import binder yet, so each vref slot keeps its
-    /// pre-load bytes; callers report the count so the gap is
-    /// witnessed rather than silent.
+    /// Variable imports the batch saw but did not bind. No
+    /// variable-import binder exists, so each vref slot keeps its
+    /// pre-load bytes. Callers report the count.
     pub(super) variables_unbound: usize,
 }
 
@@ -121,11 +120,8 @@ pub(super) fn patch_got_atomic(
 struct TrampolineSlots {
     base: u64,
     next_offset: u64,
-    /// Keyed by NID alone even though lookup is namespaced: the
-    /// trampoline's only payload is the NID, so two libraries with the
-    /// same unresolved NID would stage byte-identical slots. Sharing
-    /// one keeps the region size independent of how imports are
-    /// grouped.
+    /// Keyed by NID alone: the trampoline's only payload is the NID, so
+    /// two libraries with the same unresolved NID share one slot.
     by_nid: BTreeMap<u32, u64>,
 }
 
@@ -209,13 +205,9 @@ fn stage_got_batch(
     };
     let mut slots = TrampolineSlots::new(tramp_base);
 
-    // Iterated per module rather than flat_mapped over functions so
-    // the library name reaches `lookup`; an import names the library
-    // it wants, and resolving without it rebinds to whichever module
-    // happens to export the NID.
+    // `lookup` takes the library name: without it, an import binds to
+    // whichever module exports the NID.
     for module in modules {
-        // No variable-import binder exists yet; count what it would
-        // have bound so the gap stays witnessed at the call sites.
         stats.variables_unbound += module.variables.len();
         for func in &module.functions {
             stats.total += 1;

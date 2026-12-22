@@ -33,13 +33,9 @@ pub struct BenchWitnesses {
     pub vrsave_written: bool,
     /// LV2 host invariant breaks.
     pub host_invariant_breaks: u64,
-    /// The same breaks, per site. Only the first break of a boot prints
-    /// its detail line, so the per-site split is the only way to read
-    /// the rest.
+    /// The same breaks, per site.
     pub invariant_break_sites: BTreeMap<&'static str, u64>,
-    /// `ldarx` executions summed over every PPU unit. The four atomics
-    /// are counted per mnemonic so word-width and doubleword paths
-    /// report independently.
+    /// `ldarx` executions summed over every PPU unit.
     pub ldarx: u64,
     /// `stdcx.` retirements summed over every PPU unit.
     pub stdcx: u64,
@@ -52,7 +48,7 @@ pub struct BenchWitnesses {
     /// Of those, the entries routed through the unmapped-address arm.
     pub mem_fault_unmapped_routed: u64,
     /// Timer sleeps. They bypass the LV2 dispatch, so no other witness
-    /// records them, and a guest sleep loop is invisible without this.
+    /// records them.
     pub timer_sleeps: u64,
     /// RSX label writes the runtime committed.
     pub rsx_label_writes: u64,
@@ -382,11 +378,9 @@ impl BenchWitnesses {
             "BENCH_PRX_LOAD_WITNESS: hle_stubs={} not_found={}",
             self.prx_load_hle_stubs, self.prx_load_not_found
         ));
-        // Paths are guest-supplied. Debug quoting delimits each path and
-        // escapes '"' and '\', so '=' inside a path cannot be confused
-        // with the '=' before the count -- but spaces inside the quotes
-        // stay literal, so a consumer must extract the quoted run first;
-        // whitespace-splitting alone misparses a path containing spaces.
+        // Paths are guest-supplied. Debug quoting delimits each path, but
+        // spaces inside the quotes stay literal. A consumer must extract
+        // the quoted run before it splits on whitespace.
         push_joined(
             &mut out,
             "BENCH_PRX_LOAD_MISSES:",
@@ -412,7 +406,6 @@ impl BenchWitnesses {
                 w.after,
             ));
         }
-        // The list stops at its limit; the total counts every record.
         if self.unsynced_code_fetch_total > 0 {
             out.push(format!(
                 "BENCH_UNSYNCED_CODE_FETCHES: total={}",

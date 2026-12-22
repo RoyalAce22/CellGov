@@ -125,8 +125,6 @@ pub(super) fn load_image(
     let reserved_access = super::types::reserved_access(execution.strict_reserved);
     let rsx_access =
         super::types::rsx_access(execution.strict_reserved, title.manifest.rsx_mirror());
-    // Main must end at or below PS3_RSX_IOMAP_BASE so the iomap
-    // region the title later writes through stays disjoint.
     if mem_size as u64 > PS3_RSX_IOMAP_BASE {
         return Err(ImageError::MainRegionOverlapsIomap {
             required_size,

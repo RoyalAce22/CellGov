@@ -229,10 +229,9 @@ fn select_and_report(
 /// Read and verify each selected module. Returns the bytes by path and
 /// the stem of each module id.
 ///
-/// id_to_stem feeds the boot-side Lv2Host PRX registry so
-/// firmware-side `_sys_prx_load_module(path)` can resolve guest
-/// paths back to a kernel id (the registry keys by stem because
-/// cellSysmoduleLoadModule passes guest paths).
+/// The stems feed the LV2 host's PRX registry, which keys by stem:
+/// `cellSysmoduleLoadModule` passes a guest path to
+/// `_sys_prx_load_module`.
 fn read_selected(
     candidates: &FirmwareCandidates,
     selection: &ClosureSelection,
@@ -300,8 +299,7 @@ fn report_load(sink: &dyn BootSink, image: &FirmwareImage, stats: &GotPatchStats
 
 /// Return the pure-data library -> NID -> OPD view for the sc 484
 /// CoreOS manual link; the host cannot reach the loader's export table
-/// itself. Same key as the table -- the arm reads each guest import
-/// entry's library-name pointer and resolves under it.
+/// itself.
 fn host_link_exports(
     export_table: &FirmwareExportTable,
 ) -> Result<BTreeMap<String, BTreeMap<u32, u32>>, FirmwareLoadError> {
@@ -351,10 +349,8 @@ fn assemble_load_infos(
             // permutation of `loaded.keys()`.
             return Err(FirmwareLoadError::OrderWithoutModule { id: id.0 });
         };
-        // `load_firmware_set` keys `loaded` by the same
-        // `parse_prx().module_id` this map was built with, and
-        // rejects a duplicate id outright, so a miss is a broken
-        // loader invariant.
+        // `load_firmware_set` keys `loaded` by the same module id and
+        // refuses a duplicate, so a miss is a broken loader invariant.
         let stem =
             id_to_stem
                 .get(id)
