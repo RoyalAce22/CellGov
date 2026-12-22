@@ -1,10 +1,4 @@
-//! The identity triple a run is composed from, and the cross-triple
-//! check every comparison runs before it reports agreement.
-//!
-//! A divergence between two runs composed from different identity
-//! triples says nothing about a regression. Every machine artifact a
-//! boot writes carries the identity triple. Every comparator reports
-//! a mismatch between the two sides.
+//! Run identities for boot artifacts and comparison across runs.
 
 use std::fmt;
 
@@ -18,9 +12,7 @@ mod console;
 
 pub use console::{ConsoleIdentityOverride, ConsoleIdentityParseError};
 
-/// Prefix of the one-line, machine-readable form a boot prints on
-/// stderr, from which a parent process recovers the identity triple
-/// and the boot overrides of its child's run.
+/// Prefix of the stderr line a parent process reads to recover a child boot's identity and overrides.
 pub const RUN_IDENTITY_SENTINEL: &str = "RUN_IDENTITY";
 
 /// Which firmware answered the run.
@@ -164,11 +156,7 @@ impl TryFrom<GameIdentityWire> for GameIdentity {
 #[error("game identity names both app_ver and sfo_version; a tree's version comes from one key")]
 pub struct TwoVersionKeys;
 
-/// Boot behaviour a run changes from what its cell's anchor records.
-///
-/// A run under any of these composes the same cell as a run under
-/// none, but it retires a different instruction stream, so no anchor
-/// gates it.
+/// Boot options that change the instruction stream and disable the anchor check.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BootOverrides {
@@ -191,12 +179,8 @@ pub struct BootOverrides {
     /// path instead.
     #[serde(default, skip_serializing_if = "is_false")]
     pub disable_module_start_hle_stubs: bool,
-    /// The hypervisor serves this console identity in place of the
-    /// committed synthetic identity.
-    ///
-    /// The repository revision keys the committed identity, so a run
-    /// that serves it names no identity. A run under this override names
-    /// it in every artifact it writes.
+    /// Console identity served in place of the synthetic identity.
+    /// The override appears in every run artifact.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub console_identity: Option<ConsoleIdentityOverride>,
 }
@@ -240,7 +224,6 @@ impl BootOverrides {
         out
     }
 
-    /// The set as a report prints it.
     fn label(&self) -> String {
         if self.is_empty() {
             "no boot overrides".to_string()
@@ -250,16 +233,10 @@ impl BootOverrides {
     }
 }
 
-/// The identity triple every machine artifact a boot writes embeds,
-/// and the boot overrides the run applied.
+/// Firmware and title identity with the boot overrides for one run.
 ///
-/// A half is absent when the run has no store entry to name it:
-///
-/// - a boot against `--firmware-dir` names no firmware version;
-/// - a title that ships inside the firmware has no version axis.
-///
-/// An artifact written before the store carried versions names
-/// neither, so absence never reads as a mismatch.
+/// Missing store entries leave the corresponding identity fields absent.
+/// Older artifacts can omit both fields.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunIdentity {
     /// `None` for a run with no managed firmware.
@@ -268,8 +245,7 @@ pub struct RunIdentity {
     /// `None` for a title with no store entry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub game: Option<GameIdentity>,
-    /// The boot reads its overrides from here, so the identity names
-    /// every override the run applied.
+    /// Overrides that the boot reads and records as part of its identity.
     #[serde(default, skip_serializing_if = "BootOverrides::is_empty")]
     pub overrides: BootOverrides,
 }
@@ -357,9 +333,8 @@ impl RunIdentity {
 
     /// Recover the identity a child process printed.
     ///
-    /// Returns `Ok(None)` when `text` holds no sentinel line, which is
-    /// how a run that predates the header reads. A line carries the
-    /// identity only when a space follows the sentinel.
+    /// Ignores trailing whitespace on each line. Returns `Ok(None)` when
+    /// no resulting line starts with the sentinel and a space.
     ///
     /// # Errors
     ///
@@ -392,8 +367,7 @@ impl RunIdentity {
 /// Why a `RUN_IDENTITY` line could not be read back.
 #[derive(Debug, thiserror::Error)]
 pub enum SentinelParseError {
-    /// A boot prints the line once; two mean two runs' output was
-    /// concatenated, and neither can be attributed.
+    /// More than one identity prevents attribution to a single run.
     #[error("more than one {RUN_IDENTITY_SENTINEL} line")]
     Repeated,
     /// The payload after the sentinel is not a [`RunIdentity`].
@@ -407,11 +381,8 @@ pub enum SentinelParseError {
     },
 }
 
-/// FNV-1a over the fields, each length-prefixed so `("a", "bc")` and
-/// `("ab", "c")` do not collide.
-///
-/// The length goes in little-endian, the byte order [`Fnv1aHasher`]
-/// requires for a multi-byte value.
+/// Length prefixes distinguish field boundaries in the hash input.
+/// The prefixes use little-endian byte order.
 fn fingerprint(fields: &[&str]) -> u64 {
     let mut h = Fnv1aHasher::new();
     for field in fields {
@@ -441,13 +412,9 @@ impl TraceIdentity {
     }
 }
 
-/// The identity header of a binary trace, or `None` for a stream that
-/// does not lead with one.
+/// Read the identity from the first trace record.
 ///
-/// A stream whose first record is anything else is format 1 and names
-/// no identity. A first record that does not decode also reads as
-/// `None`: the caller that hands the same bytes to a comparator
-/// reports the decode failure.
+/// Returns `None` when the first record is absent, is not a header, or fails to decode.
 pub fn trace_identity(bytes: &[u8]) -> Option<TraceIdentity> {
     match TraceReader::new(bytes).next()? {
         Ok(TraceRecord::RunIdentity {
@@ -465,21 +432,10 @@ pub fn trace_identity(bytes: &[u8]) -> Option<TraceIdentity> {
     }
 }
 
-/// The lines a trace comparison prints when its two streams lead with
-/// different identity headers, empty when they agree.
+/// Describe differing parts of two trace identities.
 ///
-/// A state file carries each part of the identity as a fingerprint, so
-/// these lines name only the parts that differ. The JSON artifacts of
-/// the same runs name the versions and the overrides.
-///
-/// A stream makes no claim when:
-///
-/// - it has no header;
-/// - its header names no firmware, no game and no override.
-///
-/// Such a stream never warns about identity, which matches
-/// [`cross_identity_warning`] on the same pair of runs. Two headers
-/// that differ in format version still warn.
+/// A missing header or an unidentified run makes no identity claim. Format versions
+/// still compare when both headers exist, even when neither identifies the run.
 pub fn cross_trace_identity_warning(
     a: Option<TraceIdentity>,
     a_label: &str,
@@ -490,9 +446,7 @@ pub fn cross_trace_identity_warning(
         return Vec::new();
     };
     let mut out = Vec::new();
-    // The version says how to read the rest of the stream, so a
-    // disagreement warns even when neither side names an identity
-    // triple.
+    // The format version determines how to decode the rest of the stream.
     if a_id.format_version != b_id.format_version {
         out.push(format!(
             "WARN: cross-format comparison: {a_label} is trace format {}, {b_label} is {}. \
@@ -500,8 +454,6 @@ pub fn cross_trace_identity_warning(
             a_id.format_version, b_id.format_version,
         ));
     }
-    // Every run leads its stream with a header, so an unidentified run
-    // leads with an all-zero one.
     if a_id.names_nothing() || b_id.names_nothing() {
         return out;
     }
@@ -533,11 +485,8 @@ pub fn cross_trace_identity_warning(
     out
 }
 
-/// Both sides' identity triples, then [`cross_identity_warning`]'s
-/// lines.
-///
-/// Empty when neither side is identified, so a comparison of two
-/// synthetic scenarios prints nothing.
+/// Report both identities and any [`cross_identity_warning`].
+/// Returns no lines when neither run has an identity.
 pub fn identity_report(
     a: &RunIdentity,
     a_label: &str,
@@ -556,11 +505,8 @@ pub fn identity_report(
     out
 }
 
-/// The lines a comparison prints when its two sides differ in identity
-/// triple or boot overrides, empty when they agree.
-///
-/// An unidentified side never produces one: a pre-versioning artifact
-/// makes no claim to contradict.
+/// Describe differences in firmware, title, or boot overrides.
+/// A comparison with an unidentified run returns no warning.
 pub fn cross_identity_warning(
     a: &RunIdentity,
     a_label: &str,

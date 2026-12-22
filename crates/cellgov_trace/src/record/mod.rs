@@ -1,11 +1,6 @@
-//! Structured trace record types and their binary encoding.
-//!
-//! Each record is a 1-byte tag followed by a fixed-length variant
-//! payload, all multi-byte integers little-endian; there is no length
-//! field after the tag. Tags, per-variant field layouts, and the
-//! discriminants of every `Traced*` mirror enum and
-//! `HashCheckpointKind` are part of the binary trace contract; new
-//! record variants append with strictly greater tags.
+//! The binary trace record format uses a one-byte tag followed by a fixed-length payload.
+//! All multi-byte integers use little-endian order. The format fixes existing tags,
+//! field layouts, and enum discriminants. Append new variants with greater tags.
 
 mod codec;
 mod error;

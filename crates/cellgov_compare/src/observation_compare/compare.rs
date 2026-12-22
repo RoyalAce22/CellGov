@@ -7,21 +7,10 @@ use super::types::{
     RegionPairOutcome, StateHashCompare, StepCompare,
 };
 
-/// Compare two observations.
+/// Compare outcomes, ordered regions and events, state hashes, and step counts.
 ///
-/// Compared fields: `outcome`, `memory_regions` (region identity,
-/// length, and byte content), `events` (strict equality by index),
-/// `state_hashes` (same-runner only; see [`StateHashCompare`]), and
-/// `metadata.steps`.
-///
-/// `tty_log` is informational and is not compared; cross-runner TTY
-/// streams can legitimately differ in trailing newlines / framing.
-///
-/// Per region, all differing bytes are recorded as coalesced runs;
-/// region pairs are walked in observation order even when an earlier
-/// region had byte divergences. Region identity / length mismatches
-/// terminate that pair (no byte-level walk on a malformed pair) but
-/// do not halt the next pair.
+/// TTY logs are informational. Cross-runner logs can differ in framing.
+/// A region identity or length mismatch ends that pair. The walk continues with the next pair.
 pub fn compare_observations(a: &Observation, b: &Observation) -> ObservationCompareResult {
     let region_compare = compare_regions(&a.memory_regions, &b.memory_regions);
     let event_compare = compare_events(&a.events, &b.events);
@@ -97,8 +86,6 @@ fn compare_regions(a: &[NamedMemoryRegion], b: &[NamedMemoryRegion]) -> RegionCo
     }
 }
 
-/// Emit one [`ByteDivergence`] per contiguous run of differing
-/// bytes.
 fn collect_byte_divergences(a: &[u8], b: &[u8]) -> Vec<ByteDivergence> {
     debug_assert_eq!(
         a.len(),

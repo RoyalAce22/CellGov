@@ -39,9 +39,7 @@ pub struct ReachRow {
     pub pup_sha256: String,
     /// The module's path under `dev_flash`.
     pub module: String,
-    /// The export's NID. A NID is 32 bits wide; the field takes the
-    /// column's full width, so a held row wider than a NID round-trips
-    /// unchanged.
+    /// The export's NID. The field preserves the full archive cell even if it exceeds 32 bits.
     pub export_nid: u64,
     /// The ordinal a site inside the export loads.
     pub ordinal: usize,

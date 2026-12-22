@@ -20,11 +20,8 @@ use super::reasons::{
     TracedWakeReason, TracedYieldReason,
 };
 
-/// Version of the binary trace format, carried by the
-/// [`TraceRecord::RunIdentity`] header record.
-///
-/// A stream whose first record is not `RunIdentity` is version 1 and
-/// carries no run identity.
+/// Binary format version for [`TraceRecord::RunIdentity`].
+/// A stream without an identity header uses format 1.
 pub const TRACE_FORMAT_VERSION: u32 = 11;
 
 /// The most console bytes one [`TraceRecord::HypervisorConsole`] record
@@ -45,10 +42,8 @@ pub const SEQUENCE_ICBI: u8 = 4;
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TraceRecord {
-    /// Header record: the format version, then fingerprints of the run's
-    /// identity triple and boot overrides.
-    ///
-    /// The header leads the stream and never repeats.
+    /// Run fingerprints and format version.
+    /// The header must be first in the stream and appear only once.
     RunIdentity {
         /// [`TRACE_FORMAT_VERSION`] at the time the stream was written.
         format_version: u32,
@@ -104,9 +99,8 @@ pub enum TraceRecord {
         /// Hash value.
         hash: StateHash,
     },
-    /// One record per effect, in emission order, with `sequence` running 0..N
-    /// within the step. Effect payloads (write bytes, mailbox messages, DMA
-    /// descriptors) are not included.
+    /// One record per effect, in emission order, with a zero-based sequence per step.
+    /// The record includes the effect kind and omits the effect's payload.
     EffectEmitted {
         /// Unit that emitted the effect.
         unit: UnitId,
@@ -132,13 +126,10 @@ pub enum TraceRecord {
         /// Why the unit was woken.
         reason: TracedWakeReason,
     },
-    /// Per-step PPU state fingerprint at instruction retire.
+    /// PPU architectural fingerprint at every retire while per-step tracing is active.
     ///
-    /// `hash` covers every [`PpuStateFull`](Self::PpuStateFull) field but
-    /// `step` and `pc`, under the scheme the stream's
-    /// [`StateHashScheme`](Self::StateHashScheme) record names. The stream
-    /// carries one per retired instruction while per-step tracing is
-    /// active.
+    /// The hash covers the state in [`PpuStateFull`](Self::PpuStateFull), excluding `step` and `pc`.
+    /// [`StateHashScheme`](Self::StateHashScheme) identifies the scheme.
     PpuStateHash {
         /// Per-thread retired-instruction counter.
         step: u64,
@@ -149,12 +140,8 @@ pub enum TraceRecord {
     },
     /// PPU register snapshot at instruction retire.
     ///
-    /// Opt-in `[lo, hi]` window only, never on the hot path. Carries the
-    /// full fingerprint input set of [`PpuStateHash`](Self::PpuStateHash)
-    /// uncompressed, so a hash divergence always names the disagreeing
-    /// field in the zoom diff. The supervisor registers appear only as
-    /// their digest, so a divergence there names no single register.
-    /// `step` matches `PpuStateHash::step` for the same instruction.
+    /// The opt-in step window bounds these snapshots. The step matches the corresponding
+    /// [`PpuStateHash`](Self::PpuStateHash). The supervisor digest cannot identify a single register.
     PpuStateFull {
         /// Per-thread retired-instruction counter.
         step: u64,
@@ -186,15 +173,12 @@ pub enum TraceRecord {
         /// registers, the MSR bits FP and VXU that the thread set by use.
         supervisor: u64,
     },
-    /// Host-side invariant break observed during `Lv2Host::dispatch`.
-    /// One record per `record_invariant_break` call in `cellgov_lv2`.
+    /// One record per `record_invariant_break` call during LV2 dispatch.
     HostInvariantBreak {
         /// Category of the break.
         reason: TracedInvariantBreakReason,
     },
-    /// One record per syscall entry, emitted by the runtime before
-    /// `Lv2Host::dispatch` runs (or, for the `TIMER_USLEEP` /
-    /// `TIMER_SLEEP` fast-path, before guest-time advance).
+    /// Syscall entry before LV2 dispatch or the sleep fast path advances guest time.
     SyscallEntered {
         /// Requester unit id (the PPU that issued `sc`).
         unit: UnitId,
@@ -207,11 +191,7 @@ pub enum TraceRecord {
         /// Classified dispatch arm.
         disposition: TracedSyscallDisposition,
     },
-    /// Reads of a reserved-zero-readable region (RSX / SPU ranges the
-    /// runtime models as provisional zeros), one record per distinct
-    /// `(addr, len)` drained after a step or commit. The zeros the
-    /// guest saw were a modeling choice, so a replay comparison can
-    /// find where that choice touched the run.
+    /// Provisional zero reads, grouped by `(addr, len)` and drained after a step or commit.
     ReservedRegionRead {
         /// Unit whose step (or commit) the reads are attributed to.
         unit: UnitId,
@@ -224,11 +204,8 @@ pub enum TraceRecord {
         /// Reads of exactly this `(addr, len)` since the previous drain.
         hits: u32,
     },
-    /// The value a syscall handed back to its caller, emitted when the
-    /// runtime stores it for the caller's next step: in the dispatching
-    /// commit for an immediate return, at wake time for a call that
-    /// blocked. Pairs with the caller's most recent
-    /// [`SyscallEntered`](Self::SyscallEntered).
+    /// Syscall result paired with the caller's most recent [`SyscallEntered`](Self::SyscallEntered).
+    /// The runtime records immediate results during dispatch and deferred results at wake.
     SyscallReturned {
         /// Caller the value is delivered to.
         unit: UnitId,
@@ -237,9 +214,7 @@ pub enum TraceRecord {
         /// Guest-time clock when the value was delivered.
         time: GuestTicks,
     },
-    /// A write the runtime itself landed in guest memory, one record
-    /// per accepted write. A refused write emits nothing: it changed
-    /// no guest-visible byte.
+    /// One record per accepted runtime write to guest memory.
     HostWrite {
         /// Host mechanism that produced the write.
         writer: HostWriter,
@@ -252,22 +227,14 @@ pub enum TraceRecord {
         /// Reservations the write's clear sweep dropped.
         reservations_cleared: u32,
     },
-    /// The scheme ids of the stream's state hashes.
-    ///
-    /// A run writes it once, directly after the
-    /// [`RunIdentity`](Self::RunIdentity) header. A stream without it
-    /// holds hashes of the FNV-1a PPU scheme and of the first checkpoint
-    /// scheme.
+    /// State hash schemes, recorded once directly after [`RunIdentity`](Self::RunIdentity).
+    /// An absent record implies the FNV-1a PPU scheme and the first checkpoint scheme.
     StateHashScheme {
-        /// Scheme id of every [`PpuStateHash`](Self::PpuStateHash) in the
-        /// stream.
+        /// Scheme for every [`PpuStateHash`](Self::PpuStateHash) in the stream.
         ppu: u64,
-        /// Scheme id of every
-        /// [`StateHashCheckpoint`](Self::StateHashCheckpoint) in the
-        /// stream.
+        /// Scheme for every [`StateHashCheckpoint`](Self::StateHashCheckpoint) in the stream.
         checkpoint: u64,
-        /// Scheme id of every [`SpuStateHash`](Self::SpuStateHash) in the
-        /// stream.
+        /// Scheme for every [`SpuStateHash`](Self::SpuStateHash) in the stream.
         spu: u64,
     },
     /// A unit's own instruction stopped it with a restartable state.
@@ -280,9 +247,7 @@ pub enum TraceRecord {
         /// The `SPU_NPC` word: the address the unit resumes at.
         npc: u32,
     },
-    /// A barrier instruction a unit retired, in retirement order among
-    /// that unit's barriers. The record names where the program orders
-    /// its storage accesses; the model gives the barrier no effect.
+    /// Barrier instruction in per-unit retirement order. The model gives it no storage effect.
     Barrier {
         /// Unit that retired the barrier.
         unit: UnitId,
@@ -291,14 +256,10 @@ pub enum TraceRecord {
         /// Which barrier it is.
         kind: TracedBarrierKind,
     },
-    /// Per-step SPU state fingerprint at instruction retire.
+    /// SPU architectural fingerprint at every retire while per-step tracing is active.
     ///
-    /// `hash` covers the registers, FPSCR, LSLR, IE, SRR0 and the
-    /// reservation, under the scheme the stream's
-    /// [`StateHashScheme`](Self::StateHashScheme) record names. The
-    /// stream carries one per retired instruction while per-step tracing
-    /// is active. A run holds several SPUs, so each record names its unit
-    /// and counts steps per unit.
+    /// The hash covers the registers, FPSCR, LSLR, IE, SRR0 and reservation.
+    /// [`StateHashScheme`](Self::StateHashScheme) identifies the scheme.
     SpuStateHash {
         /// Unit that retired the instruction.
         unit: UnitId,
@@ -309,14 +270,10 @@ pub enum TraceRecord {
         /// Hash of the SPU architectural state.
         hash: StateHash,
     },
-    /// The non-register half of an SPU full-state snapshot at
-    /// instruction retire.
+    /// Non-register state at SPU instruction retire within the opt-in step window.
     ///
-    /// Opt-in `[lo, hi]` window only, never on the hot path. Eight
-    /// [`SpuRegisters`](Self::SpuRegisters) records with the same `unit`
-    /// and `step` follow it. Together they carry the full fingerprint
-    /// input set of [`SpuStateHash`](Self::SpuStateHash), so a hash
-    /// divergence always names the disagreeing field.
+    /// Eight [`SpuRegisters`](Self::SpuRegisters) records with the same `unit` and `step`
+    /// follow to complete the fingerprint inputs.
     SpuStateFull {
         /// Unit that retired the instruction.
         unit: UnitId,
@@ -349,16 +306,12 @@ pub enum TraceRecord {
         /// significant.
         regs: [u128; 16],
     },
-    /// A unit fetched from a changed code line before the sequence completed.
+    /// A unit fetched from a changed code line before the instruction-modification sequence completed.
     ///
-    /// A guest store changed the line, and the instruction-modification
-    /// sequence did not complete for that line and that unit before the
-    /// fetch.
+    /// CellGov runs the stored word after commit. The runtime emits one record per line and unit
+    /// until the next store to that line.
     ///
-    /// [PPC-Book2 p:11 s:1.8] the result of running the location is
-    /// boundedly undefined; CellGov runs the stored word once the store
-    /// commits. The runtime emits one record per line and unit until the
-    /// next store to the line.
+    /// Facts: `hw.ppu.coherence.instruction_sequence`.
     UnsyncedCodeFetch {
         /// Unit that fetched.
         unit: UnitId,
@@ -410,12 +363,9 @@ pub enum TraceRecord {
         /// Guest-time clock of the call.
         time: GuestTicks,
     },
-    /// The registers a hypercall answer wrote.
-    ///
-    /// The runtime emits it when it stores the registers for the unit's
-    /// next step. It pairs with the unit's most recent
-    /// [`HypercallEntered`](Self::HypercallEntered). A refused hypercall
-    /// has none.
+    /// Registers written by a hypercall, paired with the unit's most recent
+    /// [`HypercallEntered`](Self::HypercallEntered). The runtime emits this record
+    /// when it stores the answer for the next step.
     HypercallReturned {
         /// Unit that receives the answer.
         unit: UnitId,

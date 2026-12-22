@@ -399,6 +399,7 @@ hw.ppu.ppuinterrupt_machinecheck.1	4.93	lv1	0x2c7664-0x2c766c	disasm	current	non
 hw.ppu.ppuinterrupt_machinecheck.2	none	none	none	document	current	none	HID0 bit 26 is en_prec_mchk.
 hw.ppu.ppuinterrupt_machinecheck.3	none	none	none	document	current	none	With HID0\[en_prec_mchk\] = 0, both threads take the machine check, it is not recoverable, and the thread that issued the load sees it as instruction-caused.
 hw.ppu.ps3_process_ctrl.1	none	none	none	capture	current	none	Three concurrent threads of one process read all four combinations of CTRL CT and TE.
+hw.ppu.real_mode_address_bits	none	none	none	document	current	none	When the physical address range is smaller than the effective address range, the PPE ignores the extra high bits of the effective address in real mode.
 hw.ppu.reservation.caching_inhibited	none	none	none	document	current	none	The PPE raises an alignment interrupt for lwarx, ldarx, stwcx., or stdcx. on caching-inhibited storage.
 hw.ppu.reservation_line_bytes.1	none	none	none	capture	current	none	On the reference console, another thread's store 64 bytes past the start of a reserved line breaks the reservation in each of 32 trials.
 hw.ppu.reservation_line_bytes.2	none	none	none	capture	current	none	On the reference console, another thread's store 128 bytes past the start of a reserved line breaks the reservation in none of 32 trials.

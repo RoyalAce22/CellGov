@@ -45,10 +45,7 @@ pub const DOC_KEYS: &[&str] = &[
     "AltiVec-PIM",
 ];
 
-/// Parse a `DOC-KEY:p:N` citation reference into `(key, page)`.
-///
-/// The page keeps the printed-page form a citation tag in the Rust
-/// sources carries, so a reviewer can resolve every reference.
+/// Parses a `DOC-KEY:p:N` reference and keeps the printed page label.
 pub fn parse_citation(cell: &str) -> Option<(&str, &str)> {
     let (key, page) = cell.split_once(":p:")?;
     let page_form = page
@@ -57,7 +54,7 @@ pub fn parse_citation(cell: &str) -> Option<(&str, &str)> {
     (DOC_KEYS.contains(&key) && !page.is_empty() && page_form).then_some((key, page))
 }
 
-/// Whether `reference` has the shape `kind` needs.
+/// Validates the reference form required by the provenance kind.
 pub fn provenance_ref_fits(kind: &str, reference: Option<&str>) -> bool {
     match kind {
         "citation" => reference.is_some_and(|r| parse_citation(r).is_some()),
@@ -69,17 +66,14 @@ pub fn provenance_ref_fits(kind: &str, reference: Option<&str>) -> bool {
 
 /// The arm identifier, lowercased, with a trailing ordinal dropped.
 ///
-/// A [`foldable`] source that defines the arm's dispatch function
-/// contains this token: `MemoryContainerCreate324` folds to
-/// `memorycontainercreate`, inside `dispatch_memory_container_create`.
+/// The archive normalizes the arm's source file with [`foldable`] and
+/// searches it for this token.
 pub fn arm_token(arm: &str) -> String {
     arm.trim_end_matches(|c: char| c.is_ascii_digit())
         .to_ascii_lowercase()
 }
 
-/// `text` lowercased with every `_` removed.
-///
-/// A caller searches this form for an [`arm_token`].
+/// Normalizes source text for a search for an [`arm_token`].
 pub fn foldable(text: &str) -> String {
     text.to_ascii_lowercase().replace('_', "")
 }

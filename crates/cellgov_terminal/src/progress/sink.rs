@@ -1,22 +1,16 @@
 //! What instrumented code emits progress against.
 
-/// Where instrumented code reports its progress.
+/// Reports progress without access to the terminal.
 ///
-/// [`Self::advanced`] is called from a write or step loop once per
-/// piece, so an implementation should amount to an atomic add.
-///
-/// Phase codes index the [`super::Task`]'s label table; the sink never
-/// sees the labels.
+/// Keep [`Self::advanced`] cheap enough for one call per piece in a write or step loop.
+/// Phase codes index the label table in [`super::Task`].
 pub trait ProgressSink: Sync {
     /// The work entered the phase at `code`.
     fn phase(&self, code: u8);
-    /// Total work, known before the first advance. `items` counts the
-    /// secondary unit (staged files, queued downloads), which can
-    /// exceed what finally lands; `amount` is the denominator in the
-    /// task's unit.
+    /// Sets the denominator in the task's unit before the first advance.
     ///
-    /// Work with no denominator never calls this: its measured phase
-    /// then shows a tally and no ETA.
+    /// `items` counts the secondary unit, including items that may not finish.
+    /// Omit this call if the denominator is unknown.
     fn totals(&self, items: usize, amount: u64);
     /// Work already done before this run started, for a resumed
     /// transfer; it counts toward the ratio but not the rate. Call
@@ -30,13 +24,8 @@ pub trait ProgressSink: Sync {
     fn item_finished(&self);
     /// The work completed successfully.
     ///
-    /// A live bar stops drawing within one render tick of this call.
-    /// The stop is not a rendezvous. To keep later output off the
-    /// bar's last frame, wait for the render thread:
-    ///
-    /// - [`super::ProgressBar::finish`] joins the thread.
-    /// - [`super::release_terminal`] stops the thread on an exit path
-    ///   that runs no destructor.
+    /// A live bar stops drawing within one render tick. Call [`super::ProgressBar::finish`] to join it.
+    /// On an exit that skips destructors, call [`super::release_terminal`].
     fn finished(&self);
 }
 

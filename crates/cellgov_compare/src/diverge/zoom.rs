@@ -1,7 +1,4 @@
-//! Zoom-in lookup: locate a full-state snapshot at a specific step in
-//! two zoom traces and diff register fields. A PPU snapshot is one
-//! `PpuStateFull`; an SPU snapshot is an `SpuStateFull` and the eight
-//! `SpuRegisters` records that follow it.
+//! Compare full-state snapshots at one step. An SPU snapshot includes eight register records after its header.
 
 use std::fmt;
 
@@ -13,11 +10,7 @@ use cellgov_trace::{TraceReader, TraceRecord};
 pub enum ZoomLookup {
     /// Both zoom traces contained a `PpuStateFull` at `step`.
     ///
-    /// The snapshot carries every fingerprint input that
-    /// `PpuStateHash` folds, so an empty `diffs` means the two states
-    /// agree on all of them. If the hash stream diverged at this same
-    /// step, that is a harness defect (snapshot/hash skew), not a
-    /// guest divergence -- do not resume the scan past it.
+    /// The snapshot covers every hash input. An empty diff at a divergent hash indicates a harness defect.
     Found {
         /// Step index that was looked up.
         step: u64,
@@ -37,10 +30,7 @@ pub enum ZoomLookup {
         /// Side B missing this step.
         b_missing: bool,
     },
-    /// A zoom trace failed to decode before the target step was
-    /// found. Distinct from [`MissingStep`](Self::MissingStep): the
-    /// step may well be in the file, but the file is damaged --
-    /// widening the window will not help.
+    /// A trace failed to decode before the lookup found the target step.
     CorruptTrace {
         /// Decode error text from side A, if it failed.
         a_error: Option<String>,
@@ -85,7 +75,6 @@ const VR_FIELD_NAMES: [&str; 32] = [
     "vr25", "vr26", "vr27", "vr28", "vr29", "vr30", "vr31",
 ];
 
-/// Push a diff for each position where `a` and `b` disagree.
 fn push_bank_diffs<T: Copy + PartialEq + Into<u128>>(
     diffs: &mut Vec<RegDiff>,
     names: &[&'static str; 32],
@@ -255,8 +244,7 @@ fn find_full_at(
 pub enum SpuZoomLookup {
     /// Both zoom traces held the unit's snapshot at `step`.
     ///
-    /// The snapshot carries every lane `SpuStateHash` folds, so an empty
-    /// `diffs` means the two states agree on all of them.
+    /// The snapshot covers every lane in `SpuStateHash`.
     Found {
         /// Unit that was looked up.
         unit: UnitId,

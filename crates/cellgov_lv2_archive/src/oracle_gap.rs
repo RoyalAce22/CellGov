@@ -1,10 +1,5 @@
-//! The oracle dispatch-gap overlay: the syscall ordinals the oracle's
-//! dispatch table leaves unbound, and the operator-local file that
-//! records them.
-//!
-//! The overlay stays out of the committed archive. The command computes
-//! it from the operator's checkout of the oracle, and it names that
-//! checkout's revision.
+//! Records unbound syscall slots from the operator's checkout of the oracle.
+//! The local overlay identifies the checkout by revision.
 
 use std::collections::BTreeSet;
 
@@ -19,10 +14,8 @@ pub const OVERLAY_ORDINAL_HEADER: &str = "ordinal";
 
 /// The ordinals the oracle's dispatch-table source leaves unbound.
 ///
-/// Each table line names its ordinal, or an inclusive `first-last`
-/// range, at the start of a `//` comment. A line that names an ordinal
-/// and carries no bind marker leaves it unbound. A line without a
-/// leading ordinal in its comment is not a table row.
+/// The ordinal or inclusive `first-last` range follows `//` without a space.
+/// A line with no bind marker leaves those slots unbound.
 pub fn unbound_ordinals(dispatch_source: &str) -> BTreeSet<u64> {
     let mut ordinals = BTreeSet::new();
     for line in dispatch_source.lines() {

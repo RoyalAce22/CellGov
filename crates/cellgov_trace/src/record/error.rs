@@ -17,8 +17,7 @@ pub enum DecodeError {
     /// Hash-checkpoint-kind byte is not a known variant.
     #[error("unknown hash-checkpoint kind 0x{0:02x}")]
     UnknownHashKind(u8),
-    /// A flag byte (`fault_discarded`, `PpuStateFull` reservation tag)
-    /// was neither 0 nor 1.
+    /// A flag byte outside the wire format's range of 0 to 1.
     #[error("flag byte is neither 0 nor 1: 0x{0:02x}")]
     InvalidBool(u8),
     /// Effect-kind byte is not a known variant.
@@ -49,10 +48,7 @@ pub enum DecodeError {
     /// `len`) is larger than the array it counts.
     #[error("count byte 0x{0:02x} is larger than the array it counts")]
     CountOutOfRange(u8),
-    /// The header names a trace format other than [`TRACE_FORMAT_VERSION`].
-    ///
-    /// Each format fixes its own header width, so the decoder cannot
-    /// find where the record after that header starts.
+    /// The header names a trace format this decoder cannot read.
     #[error("trace format {0}, this build reads format {v}", v = TRACE_FORMAT_VERSION)]
     UnsupportedFormatVersion(u32),
 }

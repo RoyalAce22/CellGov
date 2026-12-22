@@ -1,22 +1,16 @@
 //! Streaming per-step state-hash divergence scanner.
 //!
-//! Walks two binary trace streams and compares their per-step hash
-//! records stream by stream: the `PpuStateHash` records as one stream,
-//! and the `SpuStateHash` records of each SPU unit as one stream each.
-//! Two runs can interleave their units differently, so each stream is
-//! compared on its own. The traces are consumed as iterators and never
-//! materialized: memory is one entry per stream, and time is one pass
-//! over each trace per stream.
+//! Compare PPU and per-unit SPU streams independently because runs can
+//! interleave units differently. Discover the streams in one pass, then
+//! scan once per stream and retain one outcome per stream.
 //!
 //! [Armstrong2019 p:71:24 s:7] A trace comparison between two
 //! simulators checks that they execute matching instructions and make
 //! matching register writes; here the PC is checked before the hash.
 //!
-//! A reported step is the first *hash-visible* disagreement.
-//! `PpuStateHash` leaves out the time base, so two runs diverging there
-//! agree here until an `mftb` moves the value into a covered register.
-//! `SpuStateHash` leaves out channels, signals and the stopped state,
-//! with the same result.
+//! The scan checks PCs and the fields covered by the hashes. The PPU time
+//! base becomes visible when `mftb` copies it into a covered register.
+//! The SPU hash omits channels, signals, and the stopped state.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -84,9 +78,8 @@ pub enum DivergeField {
 /// Outcome of comparing two per-step state-hash streams.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DivergeReport {
-    /// The two traces hold hashes of one kind under two schemes; see
-    /// [`trace_scheme`]. The scan compares no record and claims no
-    /// divergence.
+    /// The traces use different schemes for the same kind of hash, so the
+    /// scan stops before comparing state records. See [`trace_scheme`].
     SchemeMismatch {
         /// The kind of hash whose schemes differ.
         kind: StateHashKind,
@@ -105,9 +98,7 @@ pub enum DivergeReport {
     Differs {
         /// The stream that disagreed first.
         stream: StateStream,
-        /// 0-based index within `stream` of the first hash-visible
-        /// disagreement; see the module docs for why that is not always
-        /// the first divergence.
+        /// Zero-based index of the first hash-visible disagreement in `stream`.
         step: u64,
         /// PC on side A.
         a_pc: u64,
@@ -132,9 +123,7 @@ pub enum DivergeReport {
         /// Records of `stream` in side B.
         b_count: u64,
     },
-    /// A trace stopped decoding before the scan finished. Not a verdict
-    /// on the runs: the `common_count` records before the failure
-    /// matched, and nothing past it was compared.
+    /// Trace decoding failed after `common_count` matching records.
     CorruptTrace {
         /// Records matched before the failure, over every stream.
         common_count: u64,
@@ -146,9 +135,6 @@ pub enum DivergeReport {
 }
 
 /// The scheme ids a trace stream names for its state hashes.
-///
-/// A tool that compares one record kind across two streams checks that
-/// kind's id first, and reports a scheme mismatch when the ids differ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TraceSchemes {
     /// Scheme id of the stream's `PpuStateHash` records.
@@ -164,18 +150,15 @@ impl TraceSchemes {
     pub const UNSTAMPED: Self = Self {
         ppu: cellgov_ppu::state::FNV1A_SCHEME_ID,
         checkpoint: crate::observation::LEGACY_CHECKPOINT_HASH_SCHEME,
-        // A stream without the record predates SPU state hashes and
-        // holds none, so no id names their scheme.
+        // Unstamped streams predate SPU state hashes.
         spu: 0,
     };
 }
 
 /// The scheme ids of a stream's state hashes.
 ///
-/// The ids come from the `StateHashScheme` record after the header. A
-/// stream without that record reads as [`TraceSchemes::UNSTAMPED`]. A
-/// stream whose leading records do not decode reads the same way;
-/// [`diverge`] reports the decode failure for that stream.
+/// Read the first record after an optional `RunIdentity` record. A missing
+/// or undecodable scheme record gives [`TraceSchemes::UNSTAMPED`].
 pub fn trace_scheme(bytes: &[u8]) -> TraceSchemes {
     leading_scheme(bytes).unwrap_or(TraceSchemes::UNSTAMPED)
 }
@@ -206,25 +189,12 @@ fn leading_scheme(bytes: &[u8]) -> Option<TraceSchemes> {
 /// Walk two trace byte slices and report the first per-step hash
 /// divergence.
 ///
-/// Each stream is compared on its own, and the reports combine in this
-/// order:
+/// The first applicable report wins:
 ///
-/// 1. A two-scheme pair of one hash kind ends the scan before it reads a
-///    record: [`DivergeReport::SchemeMismatch`]. The checkpoint schemes
-///    do not stop the scan, since it reads no checkpoint record.
-/// 2. A disagreement in any stream: [`DivergeReport::Differs`] for the
-///    one whose record comes first in side A. A stream's scan stops at a
-///    decode failure, so every disagreement lies before any failure.
-/// 3. A record on either side that fails to decode:
-///    [`DivergeReport::CorruptTrace`], even when the record lies past
-///    the other side's clean end.
-/// 4. A stream whose two sides end at two lengths:
-///    [`DivergeReport::LengthDiffers`], for the first such stream in
-///    [`StateStream`] order.
-///
-/// A side whose leading records do not decode has no known scheme, so
-/// the scan reports the decode failure. That failure comes before any
-/// state hash, so the scan compares no hash.
+/// 1. A known scheme mismatch for PPU or SPU per-step hashes.
+/// 2. The disagreement with the earliest record in side A, before a decode failure within its stream.
+/// 3. A corrupt record, including one past the other side's clean end.
+/// 4. A length disagreement in the first affected [`StateStream`].
 pub fn diverge(a: &[u8], b: &[u8]) -> DivergeReport {
     if let (Some(a_scheme), Some(b_scheme)) = (leading_scheme(a), leading_scheme(b)) {
         for (kind, a_id, b_id) in [
@@ -302,7 +272,6 @@ enum StreamOutcome {
 }
 
 impl StreamOutcome {
-    /// Records of the stream that matched.
     fn matched(&self) -> u64 {
         match self {
             Self::Identical { matched } | Self::Corrupt { matched, .. } => *matched,
@@ -324,7 +293,6 @@ fn streams_in(bytes: &[u8]) -> BTreeSet<StateStream> {
         .collect()
 }
 
-/// The stream, PC and hash of a per-step hash record.
 fn stream_of(record: &TraceRecord) -> Option<(StateStream, u64, u64)> {
     match *record {
         TraceRecord::PpuStateHash { pc, hash, .. } => Some((StateStream::Ppu, pc, hash.raw())),
@@ -335,7 +303,6 @@ fn stream_of(record: &TraceRecord) -> Option<(StateStream, u64, u64)> {
     }
 }
 
-/// Compare the records of `stream` in two traces.
 fn scan_stream(a: &[u8], b: &[u8], stream: StateStream) -> StreamOutcome {
     let mut ai = state_hash_iter(a, stream);
     let mut bi = state_hash_iter(b, stream);

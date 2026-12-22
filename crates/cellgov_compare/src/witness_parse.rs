@@ -1,8 +1,4 @@
 //! Parse the `BENCH_*` witness lines a boot writes to stderr.
-//!
-//! The recording path and the asserting path both call
-//! [`parse_witness_lines`], so a value cannot be recorded under one
-//! reading and checked under another.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -34,15 +30,8 @@ const UNSUPPORTED_SYSCALL_LINE: &str = "BENCH_UNSUPPORTED_SYSCALL_WITNESS:";
 /// One `BENCH_*` line: `(prefix, tracked (key, witness) pairs, extra keys)`.
 type LineSpec = (&'static str, &'static [(&'static str, &'static str)], Extra);
 
-/// Every `BENCH_*` line the boot path emits that carries a witness:
-/// its tracked fields and the keys it may carry that no witness
-/// tracks. Lines that carry none are listed in [`DIAGNOSTIC_LINES`].
-///
-/// A line's tokens are `name=value` pairs. Single-value lines spell
-/// their token `count`, so the table renames it to the witness name;
-/// multi-value lines already name each field and map to themselves,
-/// prefixed with the line's subject where the bare key would be
-/// ambiguous across lines.
+/// Maps tracked `name=value` tokens to witness names.
+/// Lines without tracked values belong in [`DIAGNOSTIC_LINES`].
 const LINE_TABLE: &[LineSpec] = &[
     (
         "BENCH_VRSAVE_WITNESS:",
@@ -145,7 +134,6 @@ const LINE_TABLE: &[LineSpec] = &[
         Extra::None,
     ),
     (
-        // The tail is the per-syscall inventory, `<number>=<hits>`.
         UNSUPPORTED_SYSCALL_LINE,
         &[("distinct", "unsupported_syscalls_distinct")],
         Extra::IntegerKeys,
@@ -194,15 +182,8 @@ const LINE_TABLE: &[LineSpec] = &[
     ),
 ];
 
-/// `BENCH_*` lines the boot path emits that no witness is recorded
-/// from, each with the reason it stays diagnostic-only.
-///
-/// A line belongs here when its key set varies by run (an inventory
-/// keyed by code, site, path, or key), when it repeats within one
-/// boot, or when it is suppressed on the quiet path so a baseline
-/// could not hold it `Absent`. A test beside the writer in
-/// `cellgov_boot::step_loop` holds every emitted line to one of the two
-/// tables.
+/// Witness lines excluded from baselines, with the reason for each exclusion.
+/// These lines can have run-dependent keys, repeat, or be omitted on the quiet path.
 const DIAGNOSTIC_LINES: &[(&str, &str)] = &[
     (
         "BENCH_HOST_INVARIANT_BREAK_SITES:",
@@ -331,10 +312,8 @@ pub struct UnsupportedSyscallWitness {
 ///
 /// # Errors
 ///
-/// Returns every malformed token found -- including keys the table
-/// neither tracks nor admits as extra, and a recognized line emitted
-/// more than once. A run with errors must not be recorded or asserted
-/// against.
+/// Reports malformed tokens and unexpected keys in the first occurrence of each
+/// tracked line. A repeated tracked line reports a duplicate and its tokens are skipped.
 pub fn parse_witness_lines(stderr: &str) -> Result<ParsedWitnesses, Vec<WitnessParseError>> {
     let mut out = ParsedWitnesses {
         values: BTreeMap::new(),
@@ -376,7 +355,6 @@ pub fn parse_witness_lines(stderr: &str) -> Result<ParsedWitnesses, Vec<WitnessP
     }
 }
 
-/// Record one `name=value` token of the `prefix` line in `out`.
 fn parse_token(
     prefix: &'static str,
     fields: &[(&str, &str)],
@@ -449,10 +427,7 @@ fn parse_witness_value(raw: &str) -> Option<u64> {
     }
 }
 
-/// Witness names the boot path can emit.
-///
-/// Lets a caller report which recorded witnesses this build no longer
-/// produces.
+/// Witness names that this build can use to check a baseline.
 pub fn known_witness_names() -> Vec<&'static str> {
     let mut names: Vec<&'static str> = LINE_TABLE
         .iter()

@@ -1,8 +1,4 @@
-//! Aggregates an [`ObservationCompareResult`] plus per-divergence
-//! classifications into a [`CrossRunnerSummary`] carrying two
-//! independent fields: [`Convergence`] (did the runners reach the
-//! same architectural state) and [`ByteParity`] (byte-level
-//! agreement at that state, defined only when convergence holds).
+//! Summarizes architectural convergence and byte parity, which requires convergence.
 
 use std::collections::BTreeMap;
 
@@ -35,17 +31,10 @@ pub struct UnclassifiedRun {
     pub length: u64,
 }
 
-/// Aggregated cross-runner verdict + supporting counts. Renderers
-/// consume this to produce both the `compare_report.txt` verdict
-/// header and the title matrix's Convergence and Byte parity columns.
+/// Cross-runner verdict and byte counts for the title matrix and comparison report.
 ///
-/// A summary states a property of two runs, so it names the firmware
-/// each side ran. It is a verdict only while the two agree.
-///
-/// `convergence`, `byte_parity`, and the byte-accounting fields are
-/// mutually constrained; the contract is enforced on deserialization
-/// via [`CrossRunnerSummary::validate`] (see
-/// [`CrossRunnerSummaryError`] for the per-rule rejections).
+/// Supply both firmware versions or leave both absent. Supplied versions must match.
+/// [`CrossRunnerSummary::validate`] checks the fields on load.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "CrossRunnerSummaryShadow")]
 pub struct CrossRunnerSummary {
@@ -57,8 +46,7 @@ pub struct CrossRunnerSummary {
     /// Byte counts per `DivergenceClass`, sorted by the enum's
     /// discriminant for deterministic JSON output.
     pub per_class_bytes: BTreeMap<DivergenceClass, u64>,
-    /// Denormalized copy of `per_class_bytes[Unclassified]`; kept as
-    /// its own field for JSON readability and validated to agree.
+    /// Copy of `per_class_bytes[Unclassified]` for the JSON report.
     pub unclassified_bytes: u64,
     /// Per-run locators for every `Unclassified` byte-divergence; sum
     /// of `length` agrees with `unclassified_bytes`.
@@ -75,8 +63,7 @@ pub struct CrossRunnerSummary {
     pub rpcs3_firmware: Option<String>,
 }
 
-/// Serde shim so `try_from` runs [`CrossRunnerSummary::validate`] on
-/// every load.
+/// Apply [`CrossRunnerSummary::validate`] on load.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CrossRunnerSummaryShadow {
@@ -268,10 +255,7 @@ impl TryFrom<CrossRunnerSummaryShadow> for CrossRunnerSummary {
 }
 
 impl CrossRunnerSummary {
-    /// Verify the cross-field invariants between `convergence`,
-    /// `byte_parity`, and the byte-accounting fields, after checking
-    /// that both sides name one firmware version. Called automatically
-    /// on JSON deserialize via `#[serde(try_from = ...)]`.
+    /// Check firmware agreement and consistency of the verdict and byte counts.
     ///
     /// # Errors
     ///
@@ -333,7 +317,6 @@ impl CrossRunnerSummary {
             });
         }
 
-        // A loaded file carries any counts, so an overflow is a refusal.
         let computed_non_semantic = bucket_total(&self.per_class_bytes, ParityBucket::NonSemantic)
             .ok_or(CrossRunnerSummaryError::ByteParityTotalOverflow)?;
         let computed_identity = bucket_total(&self.per_class_bytes, ParityBucket::Identity)
@@ -427,11 +410,7 @@ impl CrossRunnerSummary {
         Ok(self)
     }
 
-    /// Both sides name one firmware version, or neither side is named.
-    ///
-    /// The two versions compare as raw strings: both come from
-    /// `cellgov_ps3_abi::format::dev_flash::parse_version_txt`, which emits one
-    /// spelling per release.
+    /// Accept two equal version strings or two absent versions.
     fn validate_firmware(&self) -> Result<(), CrossRunnerSummaryError> {
         match (
             self.identity.firmware.as_ref(),
@@ -544,9 +523,7 @@ pub enum ConvergenceFailure {
     },
 }
 
-/// Reason carried by [`ByteParity::Diverge`]. The same shape as a
-/// [`ConvergenceFailure`] (a `Diverge` byte parity arises only when
-/// convergence fails).
+/// Convergence failure that makes byte parity undefined.
 pub type ByteParityDivergeReason = ConvergenceFailure;
 
 /// Byte-level agreement between converged observations.
@@ -607,19 +584,12 @@ fn bucket_total(per_class: &BTreeMap<DivergenceClass, u64>, bucket: ParityBucket
 /// as a fixture stamps both sides through
 /// [`CrossRunnerSummary::with_firmware`].
 ///
+/// Supply one class per divergence in flatten order.
+///
 /// # Panics
 ///
-/// In both debug and release, if `classes` length does not match the
-/// number of [`crate::observation_compare::ByteDivergence`] entries
-/// in `result` (one class per run in flatten order). Release-mode
-/// panic is the project default's exception here because a silent
-/// miscount would ship a wrong `cross_runner_summary.json` to
-/// downstream readers.
-///
-/// Also panics on `u64` overflow of byte accumulators or guest-address
-/// arithmetic; both are contract violations (per-class byte totals
-/// cannot legally exceed `u64::MAX`, and region extents cannot push
-/// `addr + offset` past `u64::MAX`).
+/// For converged runs, panics if the class count differs from the divergence
+/// count or a byte total or guest address overflows `u64`.
 pub fn summarize(
     result: &ObservationCompareResult,
     classes: &[DivergenceClass],
@@ -723,9 +693,7 @@ pub fn summarize(
     }
 }
 
-/// First convergence-disqualifying condition in canonical order:
-/// outcome, region count, region identity, region length,
-/// same-runner step delta, cross-runner step delta.
+/// The first convergence failure in report order.
 fn detect_convergence_failure(result: &ObservationCompareResult) -> Option<ConvergenceFailure> {
     if !result.outcome_match {
         return Some(ConvergenceFailure::OutcomeMismatch {

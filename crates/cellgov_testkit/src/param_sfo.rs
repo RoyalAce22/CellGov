@@ -12,8 +12,7 @@ use cellgov_ps3_abi::format::param_sfo::{
 ///
 /// # Panics
 ///
-/// When the key table passes 64 KiB: `key_off` is a 16-bit field, so a
-/// longer table has no encoding.
+/// Panics if any key starts 64 KiB or more into the key table.
 #[must_use]
 pub fn build_param_sfo(entries: &[(&str, &str)]) -> Vec<u8> {
     let mut key_table = Vec::new();

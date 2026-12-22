@@ -1,5 +1,4 @@
-//! Pure frame composition: snapshot plus presentation inputs in, one
-//! terminal-ready buffer out. Nothing here touches a stream or a clock.
+//! Composes terminal frames from snapshots and presentation inputs.
 
 use super::state::Snapshot;
 use super::task::{Task, DONE_STATUS};
@@ -36,10 +35,7 @@ const ETA_CEILING_SECS: u64 = 100 * 60 * 60;
 /// What an ETA at or past [`ETA_CEILING_SECS`] reads as.
 const ETA_OFF_SCALE: &str = ">99h";
 
-/// `2h05m` / `1m12s` / `47s`, or [`ETA_OFF_SCALE`] past
-/// [`ETA_CEILING_SECS`].
-///
-/// The ceiling holds the field to six columns.
+/// Formats an ETA in at most six columns, using [`ETA_OFF_SCALE`] at the ceiling.
 pub(crate) fn fmt_secs(secs: u64) -> String {
     if secs >= ETA_CEILING_SECS {
         ETA_OFF_SCALE.to_string()
@@ -52,18 +48,12 @@ pub(crate) fn fmt_secs(secs: u64) -> String {
     }
 }
 
-/// Middle-elide `text` to at most `max` bytes with `...`, keeping the
-/// tail (the filename, the title id).
-///
-/// Item names are ASCII tree paths and identifiers, so the byte
-/// budget is a column budget.
+/// Shortens `text` to at most `max` bytes and keeps its tail.
 pub(crate) fn elide(text: &str, max: usize) -> String {
     if text.len() <= max {
         return text.to_string();
     }
     if max <= 3 {
-        // A full "..." at max 1 or 2 would break the byte budget and
-        // push a frame line past the terminal width.
         return "..."[..max].to_string();
     }
     let keep = max - 3;
@@ -158,14 +148,8 @@ pub(crate) fn counting(snap: &Snapshot, task: &Task) -> bool {
     snap.phase == task.measured && snap.total_amount == 0
 }
 
-/// Compose one 3-line ANSI frame into a single buffer, wrapped in DEC
-/// private mode 2026 (synchronized update; terminals that lack it
-/// ignore the unknown mode).
-///
-/// Every visible line is at most `width` columns. A line that wraps
-/// occupies two terminal rows, and the next frame's cursor-up by
-/// three then lands one row low, leaving a stale row behind on every
-/// tick; the label and item-name budgets exist for that reason.
+/// Composes a three-line ANSI frame with synchronized update mode 2026.
+/// Each line fits `width` so the next frame can move the cursor up exactly three rows.
 pub(crate) fn compose_frame(snap: &Snapshot, ctx: &FrameCtx<'_>) -> String {
     let st = Style { on: ctx.color };
     let mut out = String::with_capacity(256);
@@ -180,11 +164,7 @@ pub(crate) fn compose_frame(snap: &Snapshot, ctx: &FrameCtx<'_>) -> String {
     out
 }
 
-/// Line 1: verb + label + phase.
-///
-/// It carries SGR sequences, so a cut after the fact, as on lines 2 and
-/// 3, would land inside an escape. Each part gets a budget instead, and
-/// the label takes whatever the longest status leaves.
+/// Budgets the visible fields separately so truncation cannot split an SGR sequence.
 fn push_status_line(out: &mut String, snap: &Snapshot, ctx: &FrameCtx<'_>, st: &Style) {
     let task = ctx.task;
     let width = ctx.width;
@@ -258,8 +238,6 @@ fn push_detail_line(out: &mut String, snap: &Snapshot, ctx: &FrameCtx<'_>, st: &
             push_field(&mut line, &format!("ETA {}", fmt_secs(e)));
         }
     }
-    // The item name joins only when it and its separator fit; at width
-    // 40 with a rate and an ETA, neither does.
     let sep = if line.is_empty() { 0 } else { FIELD_SEP };
     let room = width.saturating_sub(line.len() + sep);
     if room > 0 && !snap.current.is_empty() {
@@ -269,12 +247,7 @@ fn push_detail_line(out: &mut String, snap: &Snapshot, ctx: &FrameCtx<'_>, st: &
     out.push_str(&format!("{}{line}{}\n", st.dim(), st.reset()));
 }
 
-/// A counting phase's tally, rate and elapsed time.
-///
-/// The tally and the time are what a counting line is for. At the
-/// 40-column floor the three fields together can pass the width, and a
-/// clip would cut the time mid-field. So the rate joins only when all
-/// three fit, as the item name does.
+/// Keeps the tally and elapsed time intact. Adds the rate only when all three fields fit.
 fn push_counting_fields(line: &mut String, snap: &Snapshot, ctx: &FrameCtx<'_>) {
     let task = ctx.task;
     let elapsed = format!("elapsed {}", fmt_secs(ctx.elapsed_secs));
@@ -318,8 +291,7 @@ pub(crate) fn plain_indeterminate_line(snap: &Snapshot, task: &Task) -> String {
     line
 }
 
-/// One plain-mode line for the measured phase when it is
-/// [`counting`]: the tally, the rate, and the elapsed time.
+/// One plain-mode line for the measured phase when it is [`counting`].
 pub(crate) fn plain_counting_line(
     snap: &Snapshot,
     task: &Task,

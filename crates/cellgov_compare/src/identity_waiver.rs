@@ -1,9 +1,5 @@
-//! Waives the identity ranges of a console capture before the compare.
-//! The console runner zeroes those bytes before it commits the capture,
-//! so the other side differs there by construction. A differing run that
-//! one identity range, or one span of touching ranges, holds whole
-//! classifies as [`DivergenceClass::Identity`]. The waiver zeroes that
-//! run on both sides.
+//! Zero each differing byte run that falls entirely within a console identity
+//! range or a span of touching identity ranges.
 
 use std::ops::Range;
 
@@ -12,10 +8,8 @@ use crate::manifest::ConsoleManifest;
 use crate::observation::Observation;
 use crate::observation_compare::{compare_observations, RegionPairOutcome};
 
-/// The classifier context of `manifest`: its `[ps3] identity` ranges at
-/// their guest addresses, in address order, and no other range. Ranges
-/// that touch merge into one, so a run that crosses from one into the
-/// next is held whole.
+/// Build a context from the manifest's identity ranges in address order.
+/// Merge touching ranges so they can contain a single differing run.
 pub fn identity_context(manifest: &ConsoleManifest) -> ClassifierContext {
     let mut declared = manifest.identity_guest_ranges();
     declared.sort_by_key(|range| range.start);
@@ -42,7 +36,6 @@ pub fn identity_context(manifest: &ConsoleManifest) -> ClassifierContext {
 /// comparison that follows still reports it.
 pub fn waive_identity(a: &mut Observation, b: &mut Observation, ctx: &ClassifierContext) -> u64 {
     let result = compare_observations(a, b);
-    // One pair per region, in region order, whenever the counts agree.
     let mut waived = Vec::new();
     for (index, pair) in result.region_compare.pairs.iter().enumerate() {
         let RegionPairOutcome::ByteDivergence { addr, bytes, .. } = pair else {

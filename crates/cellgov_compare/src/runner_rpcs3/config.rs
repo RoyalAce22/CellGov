@@ -11,14 +11,8 @@ use crate::manifest::DecoderField;
 pub struct Rpcs3Config {
     /// Path to the rpcs3 executable.
     pub executable: PathBuf,
-    /// Which decoder pair the caller has already set in RPCS3's own
-    /// config, recorded so the observation says which one produced it.
-    ///
-    /// It does not select anything: RPCS3 publishes no decoder
-    /// command-line option (see its `rpcs3.cpp` argument list), so
-    /// `PPU Decoder` / `SPU Decoder` come only from the config file the
-    /// emulator loads. Setting this to the wrong value mislabels the
-    /// capture without changing it.
+    /// Record the decoder pair from the emulator's own config file.
+    /// This field labels the observation. The config file selects the decoders.
     pub decoder: Rpcs3Decoder,
 }
 

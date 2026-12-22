@@ -1,11 +1,10 @@
-//! Iterator decoding a byte slice produced by [`crate::writer::TraceWriter`].
-//!
-//! On decode failure the iterator yields `Some(Err(...))` once and then `None`
-//! forever -- no recovery, no skip-ahead.
+//! Decoding for buffers from [`crate::writer::TraceWriter`].
 
 use crate::record::{DecodeError, TraceRecord};
 
 /// Iterator over records encoded in a trace byte buffer.
+///
+/// The iterator reports the first decode error once, then stops.
 pub struct TraceReader<'a> {
     bytes: &'a [u8],
     pos: usize,

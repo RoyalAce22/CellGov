@@ -1,10 +1,4 @@
-//! The anchor: the committed `BootSummary` of one cell, and the one
-//! comparison that holds a measured run against it.
-//!
-//! `boot bench` and the title-witness suite read an anchor through
-//! [`load_anchor`] and compare through [`hold_against_anchor`], so a
-//! run one of them passes cannot fail the other. `dev record-anchors`
-//! reads the previous anchor through the same loader.
+//! Shared loading and comparison of committed boot anchors for benchmarks and witness tests.
 
 use std::collections::BTreeMap;
 use std::io;
@@ -65,8 +59,9 @@ pub type AnchorLoadError = JsonLoadError;
 
 /// The JSON value at `path`, or `None` when the file does not exist.
 ///
-/// Only an absent file gives `None`. An unreadable or undecodable file
-/// is an error, so a damaged file cannot pass for one nobody wrote.
+/// # Errors
+///
+/// Returns an error if the file exists but cannot be read or decoded.
 pub fn load_optional_json<T: DeserializeOwned>(path: &Path) -> Result<Option<T>, JsonLoadError> {
     let bytes = match std::fs::read(path) {
         Ok(b) => b,
@@ -88,8 +83,9 @@ pub fn load_optional_json<T: DeserializeOwned>(path: &Path) -> Result<Option<T>,
 
 /// The anchor at `path`, or `None` when the file does not exist.
 ///
-/// Only an absent file gives `None`. An unreadable or unparseable file
-/// is an error, so a damaged anchor cannot pass for a cell nobody measured.
+/// # Errors
+///
+/// See [`load_optional_json`].
 pub fn load_anchor(path: &Path) -> Result<Option<BootSummary>, AnchorLoadError> {
     load_optional_json(path)
 }
@@ -110,13 +106,9 @@ pub struct MeasuredRun<'a> {
     pub stderr: &'a str,
 }
 
-/// Hold `run` against `baseline` and return every disagreement.
-///
-/// The identity triple comes from the measuring child's own stream,
-/// the same stream as the steps and the witnesses. An identity the
-/// parent resolved would hide the mismatch this comparison exists to
-/// catch. A stream whose witness lines do not parse, or that names no
-/// identity, is a disagreement.
+/// Compare `run` against `baseline` using the measuring child's identity and witnesses.
+/// Missing or malformed identity and malformed witnesses stop the comparison
+/// and return diagnostics.
 pub fn hold_against_anchor(baseline: &BootSummary, run: &MeasuredRun<'_>) -> Vec<String> {
     let observed = match parse_witness_lines(run.stderr) {
         Ok(w) => w,
@@ -148,8 +140,6 @@ pub fn hold_against_anchor(baseline: &BootSummary, run: &MeasuredRun<'_>) -> Vec
     )
 }
 
-/// Compare a run against a loaded anchor, returning every
-/// disagreement.
 fn anchor_disagreements(
     baseline: &BootSummary,
     identity: &RunIdentity,
@@ -160,10 +150,7 @@ fn anchor_disagreements(
     observed: &ParsedWitnesses,
 ) -> Vec<String> {
     let mut failures = mislabelled_anchor(&baseline.identity, identity);
-    // The checkpoint is a manifest row an edit can move after the
-    // anchor was recorded. A stop condition the run never reaches
-    // leaves the steps, the outcome and the witnesses intact, so
-    // nothing else in this comparison sees the move.
+    // A checkpoint the run did not reach can move without changing the measurements.
     if checkpoint != baseline.checkpoint {
         failures.push(format!(
             "checkpoint {} != recorded {}",
@@ -174,8 +161,6 @@ fn anchor_disagreements(
     if steps != baseline.steps {
         failures.push(format!("steps {steps} != recorded {}", baseline.steps));
     }
-    // `steps * budget` is the anchor's instruction count, so a moved
-    // budget retires a different trajectory under an unmoved step count.
     if budget != baseline.budget {
         failures.push(format!("budget {budget} != recorded {}", baseline.budget));
     }
@@ -203,15 +188,7 @@ fn anchor_disagreements(
     failures
 }
 
-/// How the identity a summary embeds disagrees with the one the run
-/// composed.
-///
-/// The anchor's directory names the cell it is filed under. The
-/// embedded identity is what the recording run itself composed. A
-/// disagreement means the file measured one of these:
-///
-/// - another cell, when the firmware or game half differs;
-/// - another trajectory of the same cell, when the override set differs.
+/// Compare the recorded and measured identities independently of their directory names.
 fn mislabelled_anchor(recorded: &RunIdentity, run: &RunIdentity) -> Vec<String> {
     let mut failures = Vec::new();
     if recorded.firmware != run.firmware {
@@ -238,7 +215,6 @@ fn mislabelled_anchor(recorded: &RunIdentity, run: &RunIdentity) -> Vec<String> 
     failures
 }
 
-/// How a report names an override set.
 fn render_overrides(overrides: &BootOverrides) -> String {
     if overrides.is_empty() {
         "(none)".to_string()
@@ -247,12 +223,7 @@ fn render_overrides(overrides: &BootOverrides) -> String {
     }
 }
 
-/// How a report names the firmware half.
-///
-/// The comparison covers every field, so the report renders every
-/// field. Two entries installed from different PUPs can carry one
-/// version string. The version alone would then print the same value
-/// on both sides of a disagreement.
+/// Report all firmware identity fields because different PUPs can carry the same version string.
 fn render_firmware(half: Option<&FirmwareIdentity>) -> String {
     half.map_or_else(unidentified, |f| {
         format!(
@@ -262,15 +233,13 @@ fn render_firmware(half: Option<&FirmwareIdentity>) -> String {
     })
 }
 
-/// How a report names the game half. Renders every compared field for
-/// the reason [`render_firmware`] gives.
+/// See [`render_firmware`] for why the report shows all fields.
 fn render_game(half: Option<&GameIdentity>) -> String {
     half.map_or_else(unidentified, |g| {
         format!("{} {} ({})", g.title_id, g.version, g.app_version_label())
     })
 }
 
-/// The half a run had nothing to name.
 fn unidentified() -> String {
     "(unidentified)".to_string()
 }
@@ -296,8 +265,8 @@ pub struct AnchorMeasurement {
 
 /// The anchor `measurement` records.
 ///
-/// A witness keeps the class `previous` promoted it to, so re-recording
-/// an anchor never loosens an exact witness back to an at-least bound.
+/// A witness measured again keeps its class. A previously `Absent` witness
+/// with a nonzero measurement gets a new class.
 pub fn anchor_from_measurement(
     previous: Option<&BootSummary>,
     measurement: AnchorMeasurement,

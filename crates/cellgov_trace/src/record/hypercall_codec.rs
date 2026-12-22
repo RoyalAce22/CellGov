@@ -10,9 +10,9 @@ use super::error::DecodeError;
 use super::reasons::TracedHypercallDisposition;
 use super::trace_record::{TraceRecord, CONSOLE_RECORD_BYTES};
 
-/// Appends the payload of a hypercall record to `buf`.
+/// Appends the payload of an entry, return, or hypervisor console record to `buf`.
 ///
-/// The caller writes the tag first. Any other record appends nothing.
+/// The caller writes the tag first. Other variants append nothing.
 pub(super) fn encode(record: &TraceRecord, buf: &mut Vec<u8>) {
     match record {
         TraceRecord::HypercallEntered {
@@ -69,8 +69,7 @@ pub(super) fn encode(record: &TraceRecord, buf: &mut Vec<u8>) {
 
 /// Decodes the payload of the hypercall record `tag` names, from `pos`.
 ///
-/// A tag other than the entry and return tags decodes as a console
-/// record.
+/// Pass the entry, return, or console tag. The default branch decodes a console payload.
 ///
 /// # Errors
 ///

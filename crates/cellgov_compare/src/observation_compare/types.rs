@@ -6,16 +6,11 @@ use crate::identity::{identity_report, RunIdentity};
 use crate::observation::{ObservedEvent, ObservedHashes, ObservedOutcome};
 
 /// Aggregate verdict from comparing two [`Observation`](crate::observation::Observation)s.
-///
-/// One field per compared dimension; `a_runner` / `b_runner` carry
-/// the runner names from each observation's metadata so renderers can
-/// label divergence lines without re-threading the source observations.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ObservationCompareResult {
     /// True iff the two observations reported the same [`ObservedOutcome`].
     pub outcome_match: bool,
-    /// Outcome reported by observation `a` (preserved verbatim for
-    /// renderer use even when `outcome_match` is true).
+    /// Outcome from observation `a`, even when the outcomes agree.
     pub a_outcome: ObservedOutcome,
     /// Outcome reported by observation `b`.
     pub b_outcome: ObservedOutcome,
@@ -43,11 +38,6 @@ pub struct ObservationCompareResult {
 }
 
 /// Aggregate of per-region pair outcomes plus the raw region counts.
-///
-/// `a_count` / `b_count` are the lengths of each side's
-/// `memory_regions` vector. When the counts disagree, `pairs` is
-/// empty -- no per-pair walk happens because there is no
-/// well-defined zipping.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RegionCompareSummary {
     /// Number of regions in observation `a`.
@@ -61,10 +51,7 @@ pub struct RegionCompareSummary {
 
 /// Outcome for one zipped pair of [`NamedMemoryRegion`](crate::observation::NamedMemoryRegion)s.
 ///
-/// Variants are checked in order: identity, then length, then byte
-/// content. The first mismatch terminates the pair (a length
-/// mismatch suppresses the byte walk), but subsequent region pairs
-/// are still walked.
+/// The comparison examines identity first, followed by length, then content.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RegionPairOutcome {
@@ -78,9 +65,6 @@ pub enum RegionPairOutcome {
         length: u64,
     },
     /// Region pair disagrees on name or guest base address.
-    ///
-    /// Distinguishing name vs address is left to the renderer; both
-    /// pairs are recorded so callers can report the actual mismatch.
     IdentityMismatch {
         /// Region name from observation `a`.
         a_name: String,
@@ -110,30 +94,21 @@ pub enum RegionPairOutcome {
         addr: u64,
         /// Region length in bytes (matches on both sides).
         length: u64,
-        /// Coalesced runs of differing bytes within the region, in
-        /// ascending offset order. A single differing byte produces
-        /// one entry with `length == 1`; a contiguous run produces
-        /// one entry with `length == N`.
+        /// Runs of differing bytes in ascending offset order.
         bytes: Vec<ByteDivergence>,
     },
 }
 
 /// One coalesced run of differing bytes within a region.
 ///
-/// Only the first byte pair (`a_byte`, `b_byte`) is recorded; the
-/// full run requires holding the source observations alongside this
-/// result. Consumers that need every diverging byte must reopen the
-/// source observations and re-slice by `(name, offset, length)`.
+/// The result carries only the first byte pair. To read the rest, slice the original observations.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ByteDivergence {
     /// Byte offset within the region where this run starts.
     pub offset: u64,
-    /// Always >= 1; the producer asserts this and classifier
-    /// consumers may `debug_assert!` it too.
+    /// Length in bytes. Always positive.
     pub length: u64,
-    /// Byte from observation `a` at `offset` (only the first pair in
-    /// the run is recorded; consumers needing more must reopen the
-    /// source observation).
+    /// Byte from observation `a` at the start of the run.
     pub a_byte: u8,
     /// Byte from observation `b` at `offset`.
     pub b_byte: u8,
@@ -141,11 +116,7 @@ pub struct ByteDivergence {
 
 /// Step-count comparison verdict.
 ///
-/// Step counts are reported only by runners that expose an internal
-/// step counter (CellGov). Same-runner mismatches indicate
-/// non-determinism; cross-runner mismatches are notes because the
-/// two runners can legitimately reach the same observable state via
-/// different amounts of internal work.
+/// A step count measures the runner's internal work. Cross-runner counts can differ at the same observable state.
 ///
 /// [Martignoni2009 p:126 s:2] A deviation confined to internal state
 /// is invisible to the emulated program and is not a defect.
@@ -216,11 +187,7 @@ pub enum EventCompare {
 
 /// CellGov state-hash comparison verdict.
 ///
-/// The RPCS3 adapter sets `state_hashes` to `None` (see
-/// [`ObservedHashes`] doc), so cross-runner pairs land in
-/// `OneMissing` or `NoHashInfo` and are never a divergence. A
-/// same-runner pair carrying differing hashes is a determinism
-/// failure analogous to [`StepCompare::SameRunnerMismatch`].
+/// Cross-runner hash comparisons are informational. A run without hashes gives `OneMissing` or `NoHashInfo`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum StateHashCompare {
@@ -273,8 +240,7 @@ impl RegionCompareSummary {
         self.pairs.iter().any(|p| !p.is_match())
     }
 
-    /// Total bytes across all [`RegionPairOutcome::Match`] entries
-    /// (sum of their `length` fields). Used by the MATCH summary line.
+    /// Total bytes across all matched regions.
     pub fn matched_bytes(&self) -> u64 {
         self.pairs
             .iter()
@@ -324,9 +290,7 @@ impl EventCompare {
 }
 
 impl StateHashCompare {
-    /// Whether this verdict drives a non-zero exit code (only
-    /// same-runner hash mismatches qualify; cross-runner mismatches
-    /// are informational).
+    /// Whether hashes using the same scheme differ within one runner.
     pub fn is_same_runner_mismatch(&self) -> bool {
         match self {
             StateHashCompare::SameRunnerMismatch { .. } => true,
@@ -345,9 +309,7 @@ impl StateHashCompare {
 }
 
 impl StepCompare {
-    /// Whether this verdict represents a same-runner step-count
-    /// mismatch (a determinism failure). Cross-runner mismatches
-    /// are informational.
+    /// Whether the step verdict indicates a determinism failure.
     pub fn is_same_runner_mismatch(&self) -> bool {
         match self {
             StepCompare::SameRunnerMismatch { .. } => true,
@@ -369,12 +331,10 @@ impl ObservationCompareResult {
         }
     }
 
-    /// True iff anything in this result drives a non-zero exit code:
-    /// outcome mismatch, any region-side mismatch, an event-sequence
-    /// mismatch, a same-runner step mismatch, or a same-runner
-    /// state-hash mismatch. Cross-runner step / state-hash mismatches
-    /// are notes, not divergences. An identity-triple mismatch is also
-    /// a note; see [`Self::identity_report`].
+    /// Whether outcomes, regions, or events differ, or two runs from the same runner report
+    /// different step counts or different hashes using the same scheme.
+    /// Cross-runner step and hash differences are informational. The CLI reports
+    /// [`Self::scheme_mismatch`] separately.
     pub fn has_divergence(&self) -> bool {
         !self.outcome_match
             || self.region_compare.is_count_mismatch()
@@ -384,9 +344,7 @@ impl ObservationCompareResult {
             || self.step_compare.is_same_runner_mismatch()
     }
 
-    /// True iff outcomes and regions match and both observations
-    /// reported zero regions. Drives the CLI's WARN line on stderr
-    /// for the "nothing was compared" case.
+    /// Whether the outcomes match and both observations report zero memory regions.
     pub fn is_vacuous(&self) -> bool {
         self.outcome_match
             && !self.region_compare.is_count_mismatch()
@@ -395,9 +353,7 @@ impl ObservationCompareResult {
             && self.region_compare.b_count == 0
     }
 
-    /// Returns `Some((a_steps, b_steps))` exactly when the CLI
-    /// prints its `NOTE: step counts differ ...` stderr line; cross-runner
-    /// step divergence is informational, not a divergence.
+    /// Step counts for an informational cross-runner mismatch.
     pub fn cross_runner_step_note(&self) -> Option<(usize, usize)> {
         if let StepCompare::CrossRunnerNote { a, b } = self.step_compare {
             Some((a, b))

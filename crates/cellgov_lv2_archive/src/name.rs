@@ -1,9 +1,5 @@
-//! The rows of `name.tsv`, the `cellgov` rows rendered from the
-//! `lv2_syscalls!` macro, and the conflicts among the sources.
-//!
-//! Every row names its source, and an ordinal no source names has no
-//! row. Where sources disagree, every candidate stays: [`conflict_rows`]
-//! reports the disagreement and resolves nothing.
+//! Joins syscall names from the sources in `name.tsv`. [`conflict_rows`]
+//! keeps all names when sources disagree.
 
 use std::collections::{BTreeMap, BTreeSet};
 

@@ -1,20 +1,11 @@
-//! The CGOV frame a microtest emits, and the parser that slices its
-//! regions out.
-//!
-//! The test writes `CGOV` (4 bytes) + a big-endian u32 payload length +
-//! the raw payload bytes: to the TTY under an emulator, to a file on a
-//! console. The parser locates the magic in the bytes it is given and
-//! slices each region from the payload at its stated offset.
-//!
-//! One input carries exactly one frame. A second frame past the first
-//! one's payload is refused rather than resolved by position.
+//! CGOV frames carry four magic bytes, a big-endian `u32` length, and the payload.
+//! [`parse_frame`] reads a single frame from a TTY log or a console result file.
 
 use crate::observation::NamedMemoryRegion;
 
 /// Magic tag that precedes the big-endian u32 length and payload bytes.
 pub const FRAME_MAGIC: &[u8; 4] = b"CGOV";
 
-/// Frame header: 4-byte magic + 4-byte length.
 const FRAME_HEADER_SIZE: usize = 8;
 
 /// A region to slice out of the frame payload.
@@ -22,12 +13,7 @@ const FRAME_HEADER_SIZE: usize = 8;
 pub struct FrameRegion {
     /// Region name.
     pub name: String,
-    /// Byte offset within the payload.
-    ///
-    /// Stated rather than accumulated: a guest emits one struct and
-    /// names positions inside it, so the regions can leave alignment
-    /// padding between them. Summing sizes would slide every region
-    /// after the first gap.
+    /// Byte offset from the start of the payload, including any alignment padding before the region.
     pub offset: u64,
     /// Number of bytes for this region within the payload.
     pub size: u64,
@@ -41,12 +27,7 @@ pub enum FrameError {
     /// The bytes do not contain the magic tag.
     #[error("CGOV frame: magic tag not found")]
     MagicNotFound,
-    /// A second `CGOV` frame follows the one that was parsed.
-    ///
-    /// Two frames outside one another's payload mean either the guest
-    /// emitted twice or the input outlived a run. Picking the first is
-    /// a guess, and the wrong guess returns plausible neighbouring
-    /// bytes.
+    /// A second `CGOV` frame begins after the first one's payload.
     #[error(
         "CGOV frame at byte {first} is followed by a second CGOV frame at byte {second}; \
          clear the output before the run so one capture is unambiguous"
@@ -80,7 +61,6 @@ pub enum FrameError {
     },
 }
 
-/// Byte offset of the first `CGOV` at or after `from`.
 fn find_magic(data: &[u8], from: usize) -> Option<usize> {
     data.get(from..)?
         .windows(FRAME_MAGIC.len())
@@ -88,24 +68,19 @@ fn find_magic(data: &[u8], from: usize) -> Option<usize> {
         .map(|p| p + from)
 }
 
-/// Scan `data`, a whole TTY log or a bare frame, for the `CGOV` frame
-/// and slice each declared region out of its payload at that region's
-/// offset.
+/// Extract the declared payload regions from a bare frame or a TTY log.
 ///
 /// # Errors
 ///
-/// Returns `Err` when the bytes carry no frame, carry a second frame
-/// past the first one's payload, are truncated inside the header or
-/// payload, or declare a region the payload cannot satisfy.
+/// - The input has no frame or a second frame past the first payload.
+/// - The header or payload is truncated.
+/// - A region's bounds overflow or extend past the payload.
 pub fn parse_frame(
     data: &[u8],
     regions: &[FrameRegion],
 ) -> Result<Vec<NamedMemoryRegion>, FrameError> {
     let magic_pos = find_magic(data, 0).ok_or(FrameError::MagicNotFound)?;
 
-    // `magic_pos < data.len()` by find-position contract, so the
-    // header_end add is bounded by `data.len() + FRAME_HEADER_SIZE`,
-    // well below `usize::MAX` for any real input.
     let header_end = magic_pos + FRAME_HEADER_SIZE;
     let Some(len_bytes) = data.get(magic_pos + 4..header_end) else {
         return Err(FrameError::PayloadTooSmall {
@@ -130,9 +105,7 @@ pub fn parse_frame(
     }
     // payload_len <= available, which came from a usize.
     let payload_end = payload_start + payload_len as usize;
-    // Magic bytes inside the payload are region data. One that starts
-    // past the payload is a second frame, and nothing here can tell
-    // which of the two the caller meant.
+    // Search only after the payload so payload bytes cannot start another frame.
     if let Some(second) = find_magic(data, payload_end) {
         return Err(FrameError::Ambiguous {
             first: magic_pos,

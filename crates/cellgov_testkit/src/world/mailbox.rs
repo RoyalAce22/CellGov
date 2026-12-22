@@ -68,11 +68,8 @@ impl ExecutionUnit for MailboxProducer {
     }
 }
 
-/// Three-stage PPU-like sender: send command + wake responder + wait;
-/// receive attempt; consume response and emit a `TraceMarker`.
-///
-/// The sender emits an explicit `WakeUnit`: the commit pipeline does not
-/// wake a unit on message delivery.
+/// Sends a command and waits for the response.
+/// The sender emits an explicit `WakeUnit` because delivery alone does not wake the responder.
 #[derive(Clone)]
 pub struct MailboxSender {
     id: UnitId,

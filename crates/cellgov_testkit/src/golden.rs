@@ -1,9 +1,4 @@
-//! Golden-trace assertions: pin the exact record sequence a curated scenario
-//! produces.
-//!
-//! Replay assertions only compare two runs against each other; goldens pin
-//! against a known baseline and catch structural drift no replay check
-//! observes.
+//! Checks scenario traces against known sequences of structured records.
 
 use cellgov_trace::{TraceReader, TraceRecord};
 
@@ -32,10 +27,8 @@ pub fn assert_golden_trace(scenario: &str, actual_bytes: &[u8], expected: &[Trac
     }
 }
 
-/// Like [`assert_golden_trace`], but only checks the first `expected.len()`
-/// records.
-///
-/// For scenarios whose tail is in flux but whose prefix is stable.
+/// Decodes the full trace and compares its first `expected_prefix.len()` records.
+/// Subsequent records may vary if they decode successfully.
 pub fn assert_golden_trace_prefix(
     scenario: &str,
     actual_bytes: &[u8],

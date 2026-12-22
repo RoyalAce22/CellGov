@@ -1,10 +1,5 @@
-//! Progress reporting: the trait instrumented code emits against, and
-//! the terminal renderer that draws it.
-//!
-//! A caller describes its work once as a [`Task`] -- verb, phase
-//! labels, denominator unit -- and hands it to [`ProgressBar::start`];
-//! the renderer composes each frame from that descriptor plus the
-//! counters the [`ProgressSink`] accumulates.
+//! Reports progress from a worker to a terminal renderer.
+//! Pass a [`Task`] to [`ProgressBar::start`] and send updates to its [`ProgressSink`].
 
 mod bar;
 mod frame;

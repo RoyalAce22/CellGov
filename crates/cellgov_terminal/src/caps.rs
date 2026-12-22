@@ -1,5 +1,4 @@
-//! Startup capability detection: one decision, one precedence order,
-//! for every command's human-facing output.
+//! Selects the terminal capabilities that command output uses.
 
 /// How progress is rendered, decided once at startup.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,19 +23,15 @@ pub struct TermCaps {
     pub color: bool,
     /// Terminal width in columns, clamped to `40..=200`.
     ///
-    /// A numeric `COLUMNS` outranks the queried width of the terminal
-    /// on stderr, so an operator can pin the frame width; with neither,
-    /// 80.
+    /// A positive integer in `COLUMNS` overrides the stderr width. If neither
+    /// source gives a positive width, the default is 80 columns.
     pub width: usize,
 }
 
 impl TermCaps {
-    /// Drop [`RenderMode::Ansi`] to [`RenderMode::Plain`], leaving
-    /// `Off` alone.
+    /// Downgrades ANSI output when another writer can scroll the terminal.
     ///
-    /// The in-place frame cursor-ups over its own lines, so any other
-    /// writer scrolling the same terminal corrupts it; threshold lines
-    /// interleave harmlessly.
+    /// Plain threshold lines can interleave with output from other writers.
     #[must_use]
     pub fn capped_at_plain(self) -> Self {
         match self.mode {
@@ -91,18 +86,13 @@ pub struct HostEnv;
 
 impl TermEnv for HostEnv {
     fn var(&self, key: &str) -> Option<String> {
-        // Lossy rather than `env::var`, which reports a value that is
-        // not UTF-8 as absent: `NO_COLOR` and the VT markers are
-        // presence checks, and a set-but-unreadable value must not read
-        // as unset.
+        // The presence checks count environment values with invalid UTF-8.
         std::env::var_os(key).map(|v| v.to_string_lossy().into_owned())
     }
     fn stderr_is_terminal(&self) -> bool {
         std::io::IsTerminal::is_terminal(&std::io::stderr())
     }
     fn stderr_columns(&self) -> Option<usize> {
-        // The bar renders on stderr, which can be a different terminal
-        // from stdout, so the query reads stderr.
         terminal_size::terminal_size_of(std::io::stderr()).map(|(w, _)| usize::from(w.0))
     }
     fn vt_is_opt_in(&self) -> bool {
@@ -114,10 +104,7 @@ fn non_empty(env: &dyn TermEnv, var: &str) -> bool {
     env.var(var).is_some_and(|v| !v.is_empty())
 }
 
-/// Whether `var` is set to anything but an off value.
-///
-/// Reads the off tokens the CLI's strict env parse accepts, so
-/// `CELLGOV_FORCE_ANSI=0` leaves the override off.
+/// Applies the CLI's off tokens, so `CELLGOV_FORCE_ANSI=0` stays off.
 fn env_enables(env: &dyn TermEnv, var: &str) -> bool {
     env.var(var).is_some_and(|v| {
         !matches!(
@@ -127,13 +114,9 @@ fn env_enables(env: &dyn TermEnv, var: &str) -> bool {
     })
 }
 
-/// Whether a Windows console processes VT sequences.
+/// Infers Windows VT support from environment markers.
 ///
-/// `SetConsoleMode` is both the query and the switch, and it is FFI that
-/// the workspace `unsafe_code = "deny"` lint rules out. So this searches
-/// for markers a host left when it made escape sequences work. A bare
-/// `conhost` exports no marker, so [`ENV_FORCE_ANSI`] is how an operator
-/// answers for it.
+/// For a console that exports no marker, the operator can use [`ENV_FORCE_ANSI`].
 fn ansi_capable_console(flags: RenderFlags, env: &dyn TermEnv) -> bool {
     if !env.vt_is_opt_in() {
         return true;
@@ -155,10 +138,6 @@ fn ansi_capable_console(flags: RenderFlags, env: &dyn TermEnv) -> bool {
 /// flags outranking it.
 #[must_use]
 pub fn detect(flags: RenderFlags, env: &dyn TermEnv) -> TermCaps {
-    // `COLUMNS` comes first, as the terminal libraries read it: it is
-    // the operator's override. A zero from either source is not a width
-    // (an unset override, or a console that reports no window), so it
-    // falls through like an absent value.
     let width = env
         .var("COLUMNS")
         .and_then(|v| v.parse::<usize>().ok())
@@ -183,9 +162,6 @@ pub fn detect(flags: RenderFlags, env: &dyn TermEnv) -> TermCaps {
     }
     TermCaps {
         mode: RenderMode::Ansi,
-        // `NO_COLOR` is the cross-tool convention; `CELLGOV_NO_COLOR`
-        // scopes the same decision to this program, for an operator who
-        // wants color everywhere else.
         color: !flags.no_color && !non_empty(env, "NO_COLOR") && !non_empty(env, ENV_NO_COLOR),
         width,
     }
@@ -196,8 +172,7 @@ pub const ENV_NO_COLOR: &str = "CELLGOV_NO_COLOR";
 
 /// Env-var form of `--force-ansi`.
 ///
-/// This one honours `0`, `false`, `no`, and `off`; [`ENV_NO_COLOR`]
-/// follows `NO_COLOR` and reads any non-empty value as set.
+/// Accepts `0`, `false`, `no` and `off` as off values.
 pub const ENV_FORCE_ANSI: &str = "CELLGOV_FORCE_ANSI";
 
 /// SGR helpers that collapse to nothing when color is off.

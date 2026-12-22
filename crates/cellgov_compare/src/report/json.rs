@@ -9,10 +9,10 @@ use super::labels::{classification_slug, mode_str};
 
 /// Serialize a comparison result plus both full observations as pretty JSON.
 ///
-/// Top-level shape: `classification`, `mode`, optional `outcome_mismatch`,
-/// optional `memory_divergence`, optional `event_divergence`, optional
-/// `state_hash_divergence`, optional `scheme_mismatch`, `expected`,
-/// `actual`. Consumers rely on this schema.
+/// `expected` and `actual` use the same schema as saved observation files.
+/// The report includes `classification` and `mode`. The optional fields are
+/// `outcome_mismatch`, `memory_divergence`, `event_divergence`,
+/// `state_hash_divergence`, and `scheme_mismatch`.
 pub fn format_json(
     result: &CompareResult,
     expected: &Observation,
@@ -28,10 +28,8 @@ pub fn format_json(
 
 /// Serialize a multi-baseline comparison result as pretty JSON.
 ///
-/// Top-level shape: `classification`, `mode`, `baseline_count`,
-/// `oracle_settled`, optional `oracle_divergence` (sub-report fields when
-/// baselines disagree), optional `cellgov_result` (sub-report fields when
-/// the oracle settled), `cellgov` observation.
+/// A settled oracle carries `cellgov_result`. A disagreement carries `oracle_divergence`.
+/// The report includes the `cellgov` observation, `baseline_count`, and `oracle_settled`.
 pub fn format_multi_json(
     result: &MultiCompareResult,
     baselines: &[Observation],
@@ -85,10 +83,7 @@ fn build_body(result: &CompareResult) -> CompareReportBody<'_> {
     }
 }
 
-/// Divergence-detail fields shared between single and multi-baseline JSON
-/// reports. `ObservedOutcome` and `ObservedEventKind` serialize through
-/// their `Serialize` derives so the wire format matches the embedded
-/// `Observation`'s `outcome` / event `kind` values.
+/// Keep the outcome and event discriminants in the embedded observation's JSON format.
 #[derive(Serialize)]
 struct CompareReportBody<'a> {
     classification: &'static str,
@@ -105,15 +100,13 @@ struct CompareReportBody<'a> {
     scheme_mismatch: Option<SchemePair>,
 }
 
-/// The (expected, actual) scheme ids of the hashes the comparison skipped.
 #[derive(Serialize)]
 struct SchemePair {
     expected: u64,
     actual: u64,
 }
 
-/// `ObservedHashes` serializes each hash as a raw `u64`, matching the
-/// embedded `Observation`'s `state_hashes` wire form.
+/// Keep hash values as `u64` to match the embedded observation.
 #[derive(Serialize)]
 struct StateHashDiv {
     expected: ObservedHashes,

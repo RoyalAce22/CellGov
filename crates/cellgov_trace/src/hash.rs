@@ -1,12 +1,6 @@
-//! 64-bit state-hash wrapper used at replay-comparison checkpoints.
-//!
-//! The committed-memory producer (`GuestMemory::content_hash`) uses FNV-1a;
-//! other checkpoint producers pick their own algorithm as long as it is
-//! deterministic across hosts.
+//! Deterministic state hashes for replay comparison.
 
-/// 64-bit deterministic hash of some piece of runtime state.
-///
-/// Omits `From<u64>` so hash construction stays explicit at call sites.
+/// A 64-bit state hash that stays deterministic across hosts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct StateHash(u64);
 

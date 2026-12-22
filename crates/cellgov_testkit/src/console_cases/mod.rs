@@ -1,10 +1,5 @@
-//! The table-driven PPU console probes' shared halves: the case table a
-//! probe's `tests/micro/<subsystem>/<probe>/cases.tsv` holds, and the reader of its
-//! committed capture.
-//!
-//! The probe runs each case twice and records the registers and memory
-//! the row names, XER, CR and FPSCR, in the frame layout
-//! `tests/micro/support/common/cgov_cases.h` gives.
+//! Reads the PPU console probes' case tables and committed captures.
+//! `tests/micro/support/common/cgov_cases.h` defines the frame for the two runs of each case.
 
 mod frame;
 mod table;

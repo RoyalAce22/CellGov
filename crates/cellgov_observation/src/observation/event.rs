@@ -4,9 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// Semantic event kinds for normalized comparison.
 ///
-/// Each runner's adapter coalesces its raw events into these kinds.
-/// Timing values are stripped during normalization; only kind, unit,
-/// and relative order survive.
+/// Runner adapters preserve kind, unit, and relative order during normalization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ObservedEventKind {
     /// A unit sent a mailbox message.
@@ -21,10 +19,7 @@ pub enum ObservedEventKind {
     UnitBlock,
 }
 
-/// A single normalized event in the observation sequence.
-///
-/// `sequence` is a monotonic index within the observation, not a guest
-/// tick: CellGov and RPCS3 have different time models.
+/// Normalized event with a monotonic sequence index independent of guest time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ObservedEvent {
     /// What happened.

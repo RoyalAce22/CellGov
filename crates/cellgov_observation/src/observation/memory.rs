@@ -2,8 +2,7 @@
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// Region name for the title's `code` PT_LOAD. Single source of
-/// truth for callers that look up the ELF-bearing region.
+/// Region name for a title's ELF code segment.
 pub const CODE_REGION_NAME: &str = "code";
 
 /// Bytes on one line of a region's `data_hex`.
@@ -13,25 +12,18 @@ const HEX_LINE_BYTES: usize = 32;
 /// big-endian word the probes and their tests read.
 const HEX_WORD_BYTES: usize = 4;
 
-/// The lowercase hex digits, indexed by value.
 const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
 
 /// A named memory region snapshot taken at end of run.
 ///
-/// All observed regions must be test-owned and write-complete: the test
-/// allocates the region, fully initializes it to a known value, and
-/// writes its result before terminating. Comparison must not depend on
-/// uninitialized or partially-written memory.
+/// The test owns each region and initializes every byte before it terminates.
 ///
 /// [Martignoni2009 p:131 s:3.2.1] The final-state comparison does not
 /// cover the whole address space; only the memory the run wrote is
 /// fetched and compared.
 ///
-/// In JSON the bytes are `data_hex`: one string per 32 bytes, in
-/// lowercase hex, in space-separated 4-byte groups. The last line and
-/// its last group are shorter when the length requires. A reader also
-/// accepts `data`, one number per byte, which files from before
-/// `data_hex` hold, and refuses a region that carries both.
+/// JSON uses `data_hex`, with up to 32 bytes per line in lowercase, four-byte groups.
+/// Readers also accept legacy `data` as an array of byte values. A region uses exactly one form.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamedMemoryRegion {
     /// Region name from the manifest.
@@ -84,7 +76,6 @@ enum RegionDataError {
     },
 }
 
-/// `data` as `data_hex` lines.
 fn hex_lines(data: &[u8]) -> Vec<String> {
     data.chunks(HEX_LINE_BYTES)
         .map(|line| {
@@ -104,7 +95,6 @@ fn hex_lines(data: &[u8]) -> Vec<String> {
         .collect()
 }
 
-/// The value of one lowercase hex digit.
 fn hex_digit(c: u8) -> Option<u8> {
     HEX_DIGITS
         .iter()

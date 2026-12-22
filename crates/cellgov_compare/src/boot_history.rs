@@ -1,11 +1,7 @@
-//! Append-only record of every time a title's baseline moved.
+//! Append-only history of changes to a title's boot baseline.
 //!
-//! `dev record-anchors` appends one JSON object per line to one cell's
-//! `boot_history.jsonl`. Nothing reads the file at runtime; it exists
-//! so a reader can answer "when did this anchor change, and to what".
-//! Lines carry no timestamp or commit id, so a re-record is
-//! byte-reproducible: same code, same line. A run that changes nothing
-//! appends nothing, so every line in the file is a real move.
+//! `dev record-anchors` appends one JSON object to `boot_history.jsonl`
+//! when the steps, outcome, witness values, or run identity change.
 
 use std::collections::BTreeMap;
 
@@ -13,7 +9,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::identity::RunIdentity;
 
-/// The `changed` name a move of the identity triple is recorded under.
 const IDENTITY_FIELD: &str = "identity";
 
 /// One recorded move.
@@ -25,29 +20,19 @@ pub struct BootHistoryEntry {
     pub outcome: String,
     /// Every witness value measured on this run.
     pub witnesses: BTreeMap<String, u64>,
-    /// Fields recorded or moved on this line, sorted. Never empty --
-    /// an unchanged run is not appended.
+    /// Sorted, nonempty list of fields that changed.
     pub changed: Vec<String>,
-    /// Which firmware and title version this measurement was taken
-    /// against. Empty on a line written before the store carried
-    /// versions.
+    /// Run identity. Older entries may have no identity.
     #[serde(flatten)]
     pub identity: RunIdentity,
 }
 
 impl BootHistoryEntry {
-    /// Build an entry, or `None` when nothing moved.
+    /// Build an entry for changes against the last history entry.
+    /// Return `None` when the steps, outcome, witnesses, and identity agree.
     ///
-    /// `previous` is the last entry in the file, if any. With no
-    /// `previous`, the result is always an entry. Its `changed` names:
-    ///
-    /// - the step count;
-    /// - the outcome;
-    /// - every witness;
-    /// - a non-empty identity as `identity (first recorded)`.
-    ///
-    /// An identity triple that differs from the previous line's is a
-    /// move on its own, even when every witness and the step count hold.
+    /// With no `previous` entry, record every measured field.
+    /// A changed identity counts even if the measurements agree.
     pub fn new_if_changed(
         previous: Option<&Self>,
         steps: u64,
@@ -78,8 +63,6 @@ impl BootHistoryEntry {
                         names.push(name.clone());
                     }
                 }
-                // A witness the boot path stopped emitting is a move
-                // in its own right.
                 for name in prev.witnesses.keys() {
                     if !witnesses.contains_key(name) {
                         names.push(format!("{name} (no longer emitted)"));
@@ -105,13 +88,7 @@ impl BootHistoryEntry {
     }
 }
 
-/// How this run's identity triple differs from the one the previous
-/// line names, or `None` when it does not.
-///
-/// The caller appends only when something moved, so a first identity
-/// triple over a pre-versioning line counts as a move. Without that
-/// move, the last line keeps an empty identity and the axis never
-/// moves again.
+/// A first known identity counts as a change so it enters the history.
 fn identity_move(previous: &RunIdentity, current: &RunIdentity) -> Option<String> {
     match (previous.is_empty(), current.is_empty()) {
         (true, true) => None,

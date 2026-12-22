@@ -1,6 +1,4 @@
-//! The verdicts a run set reaches over its own runs: what the runs
-//! must reproduce of each other, and the order the gate ranks its
-//! failures in.
+//! Compare repeated bench runs and rank the resulting gate failures.
 
 use crate::witness_parse::parse_witness_lines;
 
@@ -25,9 +23,8 @@ pub enum BenchGate {
 
 /// Every way the runs of a set failed to reproduce each other.
 ///
-/// `streams[i]` is the stderr run `i` printed. Run 1 is the reference
-/// for every comparison, so one counter that moves yields one finding
-/// per run that moved. A run with no stream is itself a disagreement.
+/// Pass stderr streams in run order. Compare each later run against the first.
+/// A missing stream on either side of a comparison is a disagreement.
 pub fn determinism_disagreements(runs: &[BenchBootResult], streams: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     let Some(first) = runs.first() else {
@@ -44,11 +41,7 @@ pub fn determinism_disagreements(runs: &[BenchBootResult], streams: &[String]) -
                 run.outcome,
             ));
         }
-        // Each child re-resolves its own composition, so the budget is
-        // a per-run result. Only run 1's budget reaches the anchor
-        // check. A budget that moves between runs is otherwise
-        // invisible: it retires a different trajectory under an
-        // unmoved step count.
+        // The anchor check sees only the first run's budget.
         if run.budget != first.budget {
             out.push(format!(
                 "run 1 ran at budget {}, run {} ran at budget {}",
@@ -73,12 +66,6 @@ pub fn determinism_disagreements(runs: &[BenchBootResult], streams: &[String]) -
     out
 }
 
-/// Witness-level disagreements between two runs of a set.
-///
-/// The steps/outcome comparison cannot see a counter that moved
-/// without changing either, and the anchor check reads one run's
-/// stream; without this, a witness that is nondeterministic across
-/// runs passes the gate whenever it happens to match the anchor.
 fn witness_disagreements(
     a_label: &str,
     a_stderr: &str,
@@ -136,13 +123,8 @@ fn witness_disagreements(
 
 /// The gate a run set reaches.
 ///
-/// Order matters. A determinism break makes the witness stream
-/// meaningless. An anchor disagreement outranks the throughput
-/// verdict, so a contended host cannot mask a real regression behind a
-/// timing failure.
-///
-/// Throughput reaches the gate only when `strict_throughput` is set: a
-/// busy host inflates the spread of a run that regressed nothing.
+/// Determinism failures outrank anchor drift, which outranks throughput.
+/// Set `strict_throughput` to include the throughput verdict.
 pub fn classify_runs(
     determinism_failures: &[String],
     anchor: &AnchorVerdict,

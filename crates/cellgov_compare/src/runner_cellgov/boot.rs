@@ -6,11 +6,7 @@ use crate::observation::{Observation, ObservationMetadata, ObservedOutcome};
 
 use super::region::{extract_regions, RegionDescriptor, RegionExtractError};
 
-/// How a boot run terminated. Maps to [`ObservedOutcome`] via
-/// [`observe_from_boot`]; variants here carry more detail than the
-/// shared observation enum so the caller can distinguish between
-/// step-budget vs internal-time-counter stops, and between an
-/// RSX-write checkpoint vs a generic PC checkpoint.
+/// Boot stop reason before normalization by [`observe_from_boot`].
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, thiserror::Error,
 )]
@@ -24,17 +20,13 @@ pub enum BootOutcome {
     /// Step budget exhausted before any other stop condition fired.
     #[error("MaxSteps")]
     MaxSteps,
-    /// First PPU write into the RSX command region. Used as a
-    /// cross-runner checkpoint for titles whose attract-mode loops
-    /// never exit on their own.
+    /// First PPU write into the RSX command region, a checkpoint for titles that keep running.
     #[error("RsxWriteCheckpoint")]
     RsxWriteCheckpoint,
     /// A step retired with its PC equal to a caller-supplied PC.
     #[error("PcReached(0x{0:x})")]
     PcReached(u64),
-    /// Internal time counter overflowed; distinct from `Fault` so a
-    /// `TimeOverflow` / `Fault` cross-runner pair is not
-    /// miscategorized as "both faulted".
+    /// The internal time counter overflowed.
     #[error("TimeOverflow")]
     TimeOverflow,
 }
@@ -78,21 +70,10 @@ impl std::str::FromStr for BootOutcome {
 
 /// Build an `Observation` from a completed boot run.
 ///
-/// State hashes are `None`: the boot path does not retain the per-step
-/// hashes the scenario runner accumulates.
+/// The boot does not retain state hashes. Pass an empty `tty_log` slice if no TTY capture exists.
 ///
-/// `tty_log` is the captured `sys_tty_write` byte stream from the
-/// boot's `Lv2Host`; pass an empty slice when the caller has no TTY
-/// data to record.
-///
-/// Outcome mapping:
-/// - `ProcessExit` -> `ProcessExit` (the title called sys_process_exit;
-///   may be a legitimate title-side shutdown or a synthesized exit
-///   from a fault path, e.g. an unresolved import returning EINVAL).
-/// - `RsxWriteCheckpoint`, `PcReached` -> `Completed` (the harness
-///   stopped the run at a designated checkpoint).
-/// - `MaxSteps`, `TimeOverflow` -> `Timeout`.
-/// - `Fault` -> `Fault`.
+/// The observation uses `Completed` for a reached checkpoint and `Timeout` when the step budget
+/// runs out or the internal time counter overflows.
 ///
 /// # Errors
 ///

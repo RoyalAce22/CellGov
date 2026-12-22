@@ -1,4 +1,4 @@
-//! The reason and kind enums each record carries, mirrored by raw value from their source enums.
+//! Reason and kind values stored as discriminants in trace records.
 
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 
@@ -6,9 +6,8 @@ use super::error::DecodeError;
 
 /// Mirror of `cellgov_exec::YieldReason` for the trace stream.
 ///
-/// Discriminants must match the source enum: the trace crate cannot depend on
-/// `cellgov_exec` (DAG: effects -> exec, effects -> trace), so the bridge maps
-/// by raw value.
+/// The trace bridge matches `YieldReason` variants by name.
+/// These discriminants form the wire encoding.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
@@ -33,9 +32,7 @@ pub enum TracedYieldReason {
     Fault = 7,
     /// Unit reached its terminal state.
     Finished = 8,
-    /// A request with nonzero LEV: a hypercall.
-    ///
-    /// Every PPU thread yields it for `sc` with LEV = 1.
+    /// A syscall yield with a nonzero decoded LEV.
     Hypercall = 9,
     /// Unit parked on a blocking channel whose count was zero; the
     /// stalled instruction runs again when the unit wakes.
@@ -102,11 +99,7 @@ pub enum TracedWakeReason {
 
 /// Mirror of `cellgov_effects::Effect` for the trace stream.
 ///
-/// A recorded trace holds these as raw bytes, so a discriminant that
-/// moves changes what an existing stream decodes to. A variant
-/// `cellgov_effects::Effect` gains belongs at the end of this list.
-/// `cellgov_core::runtime::trace_bridge` pairs the two enums by name,
-/// so the order answers to the wire format alone.
+/// The discriminants are part of the wire format. The trace bridge pairs variants by name.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
@@ -159,26 +152,21 @@ pub enum TracedEffectKind {
     RsxReportTimerWrite = 21,
 }
 
-/// Reason a host-side invariant break was recorded into the trace
-/// stream. The bridge in `cellgov_core::runtime::trace_bridge` maps
-/// the lv2-owned source enum onto this mirror by exhaustive match.
+/// Host invariant break during LV2 dispatch, mapped by the trace bridge.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
 #[repr(u8)]
 #[num_enum(error_type(name = DecodeError, constructor = DecodeError::UnknownInvariantBreakReason))]
 pub enum TracedInvariantBreakReason {
-    /// Catch-all placeholder emitted for every host invariant break
-    /// observed during dispatch.
+    /// The category used for every host invariant break during dispatch.
     Unspecified = 0,
 }
 
 /// Which host mechanism produced a [`TraceRecord::HostWrite`](super::TraceRecord::HostWrite).
 ///
-/// A host write is a write to guest memory by the runtime itself,
-/// outside any execution unit's committed effects. The stream has no
-/// `UnitId` for such a write, so this enum names the mechanism in
-/// that slot.
+/// The runtime writes directly to guest memory, so the record names the mechanism
+/// in place of a `UnitId`.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
@@ -224,9 +212,8 @@ pub enum HostWriter {
 
 /// Mirror of `cellgov_exec::BarrierKind` for the trace stream.
 ///
-/// The discriminants are the wire encoding and equal the source enum's,
-/// so a new kind goes at the end of the list.
-/// `cellgov_core::runtime::trace_bridge` pairs the two enums by name.
+/// The discriminants match the source enum and form the wire encoding.
+/// The trace bridge pairs variants by name.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
@@ -263,33 +250,27 @@ pub enum TracedBarrierKind {
     MfcBarrier = 13,
 }
 
-/// Which dispatch arm a [`TraceRecord::SyscallEntered`](super::TraceRecord::SyscallEntered) record was
-/// classified into. Pure function of `(lev, num, args)`; derived by
-/// the runtime before `Lv2Host::dispatch` runs.
+/// Classifies a [`TraceRecord::SyscallEntered`](super::TraceRecord::SyscallEntered)
+/// from `(lev, num, args)` before LV2 dispatch.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
 #[repr(u8)]
 #[num_enum(error_type(name = DecodeError, constructor = DecodeError::UnknownSyscallDisposition))]
 pub enum TracedSyscallDisposition {
-    /// Typed `Lv2Request::*` variant other than the catch-alls; a
-    /// modeled syscall.
+    /// A modeled LV2 syscall.
     Implemented = 0,
-    /// `Lv2Request::Unsupported`: classifier recognized the number but
-    /// no handler is wired; routes to `dispatch_unsupported_default`.
+    /// The classifier recognized the number. The default unsupported handler answers.
     Unsupported = 1,
-    /// `Lv2Request::UnresolvedImport`: HLE trampoline fired for a NID
-    /// the workspace has not bound.
+    /// An HLE trampoline for a NID with no binding.
     UnresolvedImport = 2,
-    /// `Lv2Request::Malformed`: classifier rejected the request shape
-    /// (bad argument-register read, narrowing, etc.).
+    /// The classifier rejected the request shape.
     Malformed = 3,
     /// `Lv2Request::Hypercall`: nonzero LEV; only a hand-built request
     /// carries one.
     Hypercall = 4,
-    /// `TIMER_USLEEP` or `TIMER_SLEEP` short-circuit: bypasses
-    /// `Lv2Host::dispatch` entirely; the caller parks on the runtime's
-    /// timer-wake queue until guest time reaches its deadline.
+    /// A sleep syscall handled by the runtime. A zero interval yields immediately.
+    /// A positive interval parks the caller until its guest-time deadline.
     TimerFastPath = 5,
     /// `Lv2Request::NoSuchSyscall`: `r11` is outside the LV2 syscall table.
     NoSuchSyscall = 6,
@@ -306,15 +287,12 @@ pub enum TracedSyscallDisposition {
 pub enum TracedHypercallDisposition {
     /// A handler answered it.
     Answered = 0,
-    /// No handler exists for the number: the null backend refused it,
-    /// and the run stops.
+    /// The null backend refused the number and the run stops.
     Unmodelled = 1,
     /// A handler refused inputs the model does not cover, and the run
     /// stops.
     Refused = 2,
-    /// A handler accepted a request to end the caller's partition, and
-    /// the run stops. The caller gets no return, so no
-    /// [`TraceRecord::HypercallReturned`](super::TraceRecord::HypercallReturned)
-    /// record follows.
+    /// The call ends the caller's partition and stops the run.
+    /// The runtime emits no [`TraceRecord::HypercallReturned`](super::TraceRecord::HypercallReturned).
     PartitionShutdown = 3,
 }

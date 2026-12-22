@@ -1,16 +1,5 @@
-//! A microtest capture taken on a PS3 and committed beside the test.
-//!
-//! `tests/micro/<subsystem>/<name>/ps3/<profile>/` holds four files the console
-//! runner wrote under the console profile the run claimed (for a family
-//! case, `ps3/<profile>/<case ID>/` in the family's directory):
-//! `observation.json` (an [`Observation`] whose runner is
-//! [`RUNNER_PS3_CEX`]), `cgov_frame.bin` (the bytes fetched from the
-//! console, with each identity range of the manifest zeroed),
-//! `provenance.json` (a [`CaptureProvenance`]) and
-//! `transcript.log`. The capture under the reference profile is the
-//! reference for that test; where there is none, the emulator
-//! observations stand alone. A capture under another profile is never
-//! the reference.
+//! Loads console captures from `ps3/<profile>/` under each microtest.
+//! Family cases use `ps3/<profile>/<case ID>/`. See [`microtest_reference`] for reference selection.
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -25,11 +14,8 @@ use cellgov_micro_suite::SuiteEntry;
 use crate::console_profile::{ConsoleProfileError, ConsoleProfiles};
 use crate::observation::{Observation, ObservedOutcome};
 
-/// The runner string a console capture carries in its observation.
-///
-/// The compare driver checks state hashes only between observations of
-/// one runner string, and a console capture carries no hashes, so the
-/// string must differ from every emulator's.
+/// Runner identifier for console captures. It must differ from emulator identifiers
+/// because comparison uses state hashes only when runner identifiers match.
 pub const RUNNER_PS3_CEX: &str = "ps3-cex";
 
 /// The one `provenance.json` layout this crate reads.
@@ -49,7 +35,6 @@ pub const PROVENANCE_FILE: &str = "provenance.json";
 /// The redacted exchange with the console.
 pub const TRANSCRIPT_FILE: &str = "transcript.log";
 
-/// How many leading hex digits of the frame hash the capture id carries.
 const CAPTURE_ID_HASH_DIGITS: usize = 12;
 
 /// Where, when and from what the runner took a capture.
@@ -74,19 +59,14 @@ pub struct CaptureProvenance {
     pub artifacts: ArtifactHashes,
     /// The frame as committed.
     pub frame: FrameFacts,
-    /// One line in the shape of a parity digest row,
-    /// `<sha256>  <key>  <bytes>`, so an archive row can cite the
-    /// capture.
+    /// Parity digest row in `<sha256>  <key>  <bytes>` format for archive citations.
     pub digest: String,
     /// Why this capture replaced an earlier one, when it did.
     #[serde(default)]
     pub recapture_reason: Option<String>,
 }
 
-/// The public facts about the console; no identifier of the unit.
-///
-/// Every observed value is kept, hard and soft; which fields are hard is
-/// the [`crate::console_profile`] module's to say.
+/// Public console observations. See [`crate::console_profile`] for the fields that determine a match.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ConsoleFacts {
@@ -107,9 +87,7 @@ pub struct ConsoleFacts {
     pub webman: Option<String>,
     /// Whether a debugger held the console during the run.
     pub debugger_attached: bool,
-    /// The console's temperatures and fan when the capture started, so a
-    /// capture taken from a warm console shows it; absent from a record
-    /// that predates the reading, and from every report but a capture's.
+    /// Start-of-capture temperatures and fan speed, when the runner records them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub load_at_start: Option<LoadReading>,
 }
@@ -155,9 +133,8 @@ pub struct MicrotestFacts {
     pub name: String,
     /// SHA-256 of the manifest.
     pub manifest_sha256: String,
-    /// SHA-256 of each source file, by path relative to the test; the
-    /// shared build inputs sit under `../../support/common/`, or under
-    /// `../common/` in a capture taken before the subsystem directories.
+    /// SHA-256 by path relative to the test. Shared inputs use `../../support/common/`.
+    /// Older captures use `../common/`.
     pub sources: BTreeMap<String, String>,
 }
 
@@ -200,10 +177,7 @@ impl CaptureProvenance {
         format!("micro:{name}#{digits}")
     }
 
-    /// The record's own consistency: the schema this crate reads, a
-    /// frame hash of 64 lowercase hex digits, a capture id derived from
-    /// the test name and that hash, and a frame file named
-    /// [`FRAME_FILE`].
+    /// Validate the schema, frame file name, hash format, and derived capture ID.
     pub fn check(&self) -> Result<(), HardwareCaptureError> {
         if self.schema != CAPTURE_PROVENANCE_SCHEMA {
             return Err(HardwareCaptureError::Schema {
@@ -343,8 +317,7 @@ pub enum HardwareCaptureError {
         /// The profile the provenance records.
         profile: String,
     },
-    /// The recorded console fails its own profile, or the profile is not
-    /// tracked.
+    /// The console fails its claimed profile or claims an unknown profile.
     #[error("capture console: {0}")]
     Profile(#[from] ConsoleProfileError),
     /// The recorded kernel is not the one the runner string names.
@@ -402,17 +375,12 @@ fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, HardwareCap
     })
 }
 
-/// Load the capture in `dir` (a `ps3/<profile>/` directory, or a
-/// family case's `ps3/<profile>/<case ID>/`) and check it:
+/// Load a capture from `ps3/<profile>/` or a family case's `ps3/<profile>/<case ID>/`.
 ///
-/// - the provenance record's own consistency;
-/// - a case directory's name against the recorded test;
-/// - its profile against the profile directory's name and against the
-///   tracked profile's hard fields;
-/// - the kernel the runner string implies;
-/// - the frame's length and hash;
-/// - the observation's runner, firmware and console-only shape;
-/// - the transcript's presence.
+/// # Errors
+///
+/// Returns [`HardwareCaptureError`] on missing or malformed files, inconsistent provenance,
+/// a profile mismatch, a frame mismatch, or an invalid console observation.
 pub fn load(
     dir: &Path,
     profiles: &ConsoleProfiles,
@@ -428,9 +396,7 @@ pub fn load(
     };
     let mut directory = leaf(dir);
     let parent = dir.parent().map(leaf).unwrap_or_default();
-    // A family case's capture sits in the directory named for its case
-    // under the profile directory. A case directory under the right
-    // profile that names another test is refused for its test name.
+    // A family case adds its own directory under the profile directory.
     if directory == provenance.microtest.name {
         directory = parent;
     } else if directory != console.profile && parent == console.profile {
@@ -478,9 +444,6 @@ pub fn load(
     })
 }
 
-/// The observation a console capture converts to: the console's runner
-/// string and firmware, a completed outcome, and no events, TTY log,
-/// step count, state hashes or run identity.
 fn check_observation(
     observation: &Observation,
     console: &ConsoleFacts,
@@ -519,8 +482,7 @@ fn check_observation(
     Ok(())
 }
 
-/// Whether `path` is a directory: `Ok(false)` only when nothing is
-/// there. A link whose target is gone is something there, not absence.
+/// Treat an absent path as `Ok(false)` and a dangling link as an error.
 fn directory_present(path: &Path) -> Result<bool, HardwareCaptureError> {
     match std::fs::metadata(path) {
         Ok(meta) if meta.is_dir() => Ok(true),
@@ -598,11 +560,11 @@ pub fn capture_directories(entry: &SuiteEntry) -> Result<Vec<PathBuf>, HardwareC
     Ok(dirs)
 }
 
-/// The reference for the microtest in `test_dir`: its capture under the
-/// reference profile when that directory exists, the emulator
-/// observations when nothing is there. A directory that exists but does
-/// not load, or names another test, and a file directly in `ps3/`, are
-/// errors, never [`MicrotestReference::EmulatorOnly`].
+/// Use the capture under the reference profile, or emulator observations if that capture is absent.
+///
+/// # Errors
+///
+/// A malformed capture, mismatched test name, or file directly in `ps3/` is an error.
 pub fn microtest_reference(
     test_dir: &Path,
     profiles: &ConsoleProfiles,

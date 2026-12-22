@@ -17,9 +17,7 @@ pub use cellgov_ps3_abi::format::elf::ELF_HEADER_SIZE;
 /// implementation-defined; the non-semantic classes below name the
 /// byte ranges where that holds for the two runners.
 ///
-/// Display strings are part of the on-disk fixture wire form
-/// (`compare_report.txt`, `NOTES.md`); pinned by
-/// `divergence_class_display_strings_are_stable`.
+/// Display strings form part of the on-disk fixture format.
 #[derive(
     Debug,
     Clone,
@@ -44,36 +42,19 @@ pub enum DivergenceClass {
     /// state, not by re-reading the loaded bytes.
     #[error("SysProcParam")]
     SysProcParam,
-    /// Bytes inside an HLE OPD trampoline slot. Non-semantic: the two
-    /// backends resolve the same import to different code addresses,
-    /// so the slot values cannot agree byte-for-byte. Every touched
-    /// 4-byte slot must hold, in both observations, a pointer inside
-    /// [`HLE_OPD_POINTER_WINDOW`]; anything else classifies
-    /// `Unclassified`.
-    ///
-    /// Not verified: that each slot's pointer targets the
-    /// functionally-equivalent import on both sides. That attestation
-    /// belongs to the import-binding layer, which the byte comparison
-    /// cannot see.
+    /// Bytes in an imported function's HLE trampoline slot.
+    /// Each touched slot must contain a pointer inside [`HLE_OPD_POINTER_WINDOW`] on both sides.
+    /// Checking whether the pointers resolve to the same import requires inspecting
+    /// the import bindings.
     #[error("HleOpdSlot")]
     HleOpdSlot,
-    /// Bytes of an LV2 sync-primitive kernel handle. The value is an
-    /// ABI-opaque kernel-allocated id consumed only through
-    /// sync-primitive syscalls, so per-runner values differ (the two
-    /// kernels run independent allocators) while every read resolves
-    /// to the same logical sync object. A handle is recognised two
-    /// ways: by a struct layout that proves the slot holds one
-    /// (`sys_lwmutex_t::sleep_queue`, `sys_lwcond_t::lwcond_queue`,
-    /// populated into `sync_primitive_id_ranges`), or by the 4-byte
-    /// word carrying each runner's allocator shape on its side
-    /// ([`kernel_handle_pair`](crate::sync_primitive_scan::kernel_handle_pair)),
-    /// which covers the by-value handles a title stores anywhere.
+    /// Bytes of an ABI-opaque LV2 sync-primitive handle.
+    ///
+    /// - Known struct fields come from `sync_primitive_id_ranges`.
+    /// - Other aligned words must match [`kernel_handle_pair`](crate::sync_primitive_scan::kernel_handle_pair).
     #[error("SyncPrimitiveId")]
     SyncPrimitiveId,
-    /// Bytes that derive from the console identity, such as the served
-    /// MAC address or the dispatcher identity data. Two runs that serve
-    /// different identities hold different bytes here. The class is not
-    /// non-semantic: guest code can branch on an identity value.
+    /// Console-identity bytes. Guest code can branch on these values.
     #[error("Identity")]
     Identity,
     /// No populated context range contained this divergence run.
@@ -117,37 +98,23 @@ pub(crate) enum ParityBucket {
     Unclassified,
 }
 
-/// Pre-computed guest-address ranges the classifier checks for
-/// containment.
-///
-/// All entries must be pairwise non-overlapping;
-/// [`debug_assert_disjoint`](Self::debug_assert_disjoint) checks this
-/// in debug builds only. [`classify`] does not depend on that check for
-/// the identity ranges.
+/// Guest address ranges for classifying divergences by containment.
+/// Keep the ranges pairwise disjoint. Identity ranges take precedence.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ClassifierContext {
-    /// Guest-address range of the loaded ELF header, or `None` until
-    /// a populator slice supplies it.
+    /// Guest-address range of the loaded ELF header.
     pub elf_header_range: Option<Range<u64>>,
-    /// Guest-address range of the `sys_process_param_t` struct's load
-    /// location, or `None` until a populator slice supplies it.
+    /// Guest-address range of the loaded `sys_process_param_t`.
     pub sys_proc_param_range: Option<Range<u64>>,
-    /// Guest-address ranges of HLE OPD trampoline slots (primary
-    /// table, variable stubs, FNID-walker-patched sibling tables).
-    /// Empty until a populator slice fills them in.
+    /// Guest-address ranges of HLE OPD trampoline slots, including sibling tables.
     pub hle_opd_ranges: Vec<Range<u64>>,
-    /// Guest-address ranges of LV2 sync-primitive handle slots. Each
-    /// range covers exactly the 4-byte handle field, never the rest
-    /// of the sync-primitive struct. Empty until a populator slice
-    /// fills it in.
+    /// Guest-address ranges of the four-byte handle fields in LV2 sync primitives.
     pub sync_primitive_id_ranges: Vec<Range<u64>>,
     /// Guest-address ranges that hold console-identity bytes.
     pub identity_ranges: Vec<Range<u64>>,
 }
 
-/// Errors from [`ClassifierContext::from_observation`]. Only fires
-/// on synthetic / malformed observations; real PRX/ELF inputs
-/// satisfy the size and overflow preconditions.
+/// Errors from [`ClassifierContext::from_observation`].
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ClassifierContextError {
     /// Observation has no region named `CODE_REGION_NAME`.
@@ -171,9 +138,7 @@ pub enum ClassifierContextError {
 }
 
 impl ClassifierContext {
-    /// Build a context with only `elf_header_range` populated from
-    /// the observation's `"code"` region; the fuller context is
-    /// built from EBOOT bytes by real boots.
+    /// Populate only the ELF header range from the observation's `code` region.
     ///
     /// # Errors
     ///
@@ -248,21 +213,12 @@ impl ClassifierContext {
     }
 }
 
-/// Guest-pointer window an HLE OPD slot value must stay inside: user
-/// memory above the 64 KiB floor and below the 1 GiB user boundary.
-/// The test reads slot bytes out of two runners' memory dumps, so the
-/// upper bound admits both placements. CellGov trampolines sit low
-/// (0x01xx_xxxx). The comparison runner resolves its imports into
-/// segments mapped at the 0x3000_0000 user window. The window still
-/// refuses zero, kernel-space values, and non-pointer data.
+/// Guest user address window that holds HLE OPD pointers from either runner.
 pub const HLE_OPD_POINTER_WINDOW: Range<u32> = 0x0001_0000..0x4000_0000;
 
-/// True iff every 4-byte slot overlapping `[start, end)` carries, in
-/// both regions' bytes, a pointer inside [`HLE_OPD_POINTER_WINDOW`].
-/// Slots that fall outside either region's data refuse rather than
-/// waive, as does an empty range (a zero-length divergence is a
-/// caller bug and must not classify as anything waivable). See
-/// [`DivergenceClass::HleOpdSlot`] for what this does not attest.
+/// Both captures must hold a value inside [`HLE_OPD_POINTER_WINDOW`] in every
+/// slot that intersects `[start, end)`. Empty ranges or slots outside either
+/// capture fail the check.
 fn hle_opd_slots_equivalent(start: u64, end: u64, region_addr: u64, a: &[u8], b: &[u8]) -> bool {
     if start >= end {
         return false;
@@ -322,9 +278,6 @@ pub fn classify(
         .checked_add(div.length)
         .expect("div range end overflows u64");
 
-    // Identity ranges go first, so an overlap that the debug-only
-    // disjointness check misses never counts identity bytes as
-    // non-semantic.
     if ctx
         .identity_ranges
         .iter()
@@ -371,13 +324,7 @@ pub fn classify(
     DivergenceClass::Unclassified
 }
 
-/// The aligned 4-byte word `[start, end)` lies inside, read from both
-/// regions, or `None` when the run crosses a word boundary or either
-/// region does not hold the word.
-///
-/// A run is a maximal span of differing bytes, so one differing word
-/// whose middle byte happens to agree arrives as two runs; both land
-/// on the same word and classify alike.
+/// Read the same aligned word on both sides for any differing run it contains.
 fn word_pair_containing(
     start: u64,
     end: u64,

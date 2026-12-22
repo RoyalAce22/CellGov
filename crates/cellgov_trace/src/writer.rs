@@ -1,12 +1,9 @@
-//! Binary trace writer: append-only `Vec<u8>` of encoded [`TraceRecord`]s.
-//!
-//! Records are appended in emission order; replay relies on this. The writer
-//! buffers in memory with no file I/O and no flushing policy.
+//! In-memory trace serialization.
 
 use crate::level::TraceLevel;
 use crate::record::TraceRecord;
 
-/// Binary trace writer.
+/// Binary trace writer that preserves emission order for replay.
 #[derive(Debug, Clone, Default)]
 pub struct TraceWriter {
     buf: Vec<u8>,
@@ -38,10 +35,10 @@ impl TraceWriter {
         }
     }
 
-    /// Append `record` if its level passes the filter; returns whether it was written.
+    /// Append a record that passes the level filter.
     ///
-    /// Refuses [`TraceRecord::RunIdentity`], which enters the stream only
-    /// through [`Self::record_header`].
+    /// Returns `false` for a filtered record or a [`TraceRecord::RunIdentity`] header.
+    /// Use [`Self::record_header`] for the header.
     pub fn record(&mut self, record: &TraceRecord) -> bool {
         if matches!(record, TraceRecord::RunIdentity { .. }) {
             return false;
@@ -95,8 +92,7 @@ impl TraceWriter {
         std::mem::take(&mut self.buf)
     }
 
-    /// Drop accumulated records, preserving allocator capacity and
-    /// level-filter mask (unlike [`Self::take_bytes`]).
+    /// Clear records and keep the buffer capacity and level filter.
     #[inline]
     pub fn clear(&mut self) {
         self.buf.clear();

@@ -4,9 +4,8 @@ use super::sink::ProgressSink;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-/// Shared task state: written by the worker through the sink trait,
-/// read by the render thread. Counters are `Relaxed`; nothing orders
-/// on them.
+/// Shares progress counters between the worker and renderer.
+/// The counters use `Relaxed` atomics because they do not order other operations.
 #[derive(Debug)]
 pub struct ProgressState {
     phase: AtomicU8,
@@ -61,11 +60,7 @@ impl ProgressSink for ProgressState {
         self.total_amount.store(amount, Ordering::Relaxed);
     }
     fn preset_done(&self, amount: u64) {
-        // Both counters take the high-water mark, so a repeated or
-        // lowered preset cannot leave `preset_amount` under a
-        // `done_amount` it already raised. The preset is raised first
-        // so a reader that catches the pair mid-update lands on the
-        // understating side.
+        // Keep the maximum in both counters. Update the preset before the completed amount.
         self.preset_amount.fetch_max(amount, Ordering::Relaxed);
         self.done_amount.fetch_max(amount, Ordering::Relaxed);
     }

@@ -1,44 +1,20 @@
-//! Shared test scaffolding: world builders, scenario fixtures, the canonical
-//! runner, assertion helpers, and golden-trace comparisons.
-//!
-//! Tests build a [`ScenarioFixture`], hand it to [`run`], and assert on the
-//! returned [`ScenarioResult`]. No test drives a `Runtime` directly.
-//!
-//! The scratch directories come from `tempfile`, behind the default-off
-//! `scratch` feature, so `tempfile` stays out of a binary that depends
-//! on this crate at run time, such as `cellgov_cli`.
+//! Tests build a [`ScenarioFixture`], call [`run`], and assert on the [`ScenarioResult`].
+//! The `scratch` feature adds temporary directories for filesystem tests.
 //!
 //! # Test policy
 //!
-//! - Assertions run against structured trace records and state hashes,
-//!   never against text logs.
-//! - A suite that needs local PS3 data (a firmware image, an owned title
-//!   dump, compiled microtest ELFs) sits behind a cargo feature. No
-//!   environment variable selects it. With the feature off, the target is not
-//!   built. With it on, a missing fixture is a hard error.
-//! - Nothing skips silently, so `cargo test` on a fresh clone reports
-//!   green only for the gates that ran.
-//! - An external-data feature whose inputs are SCE-wrapped implies
-//!   `decrypt`. The decrypt pipeline's own synthetic-fixture tests run
-//!   with `cargo test -p cellgov_install --features decrypt`.
+//! - Assert on structured trace records and state hashes.
+//! - Gate each suite that needs local PS3 data on a Cargo feature.
+//!   With the feature enabled, fail the test if a required fixture is missing.
+//! - Make a feature that needs SCE-wrapped data imply `decrypt`.
 //!
 //! # Property tests
 //!
-//! A property is a `proptest` test over generated input. The workspace
-//! keeps one convention for them:
-//!
-//! - A property lives beside the unit tests of the module it covers, in
-//!   `src/tests/<subject>_proptests.rs`. The module declares it as
-//!   `#[cfg(test)] #[path = "tests/<subject>_proptests.rs"] mod proptests;`.
-//! - The crate takes `proptest.workspace = true` as a dev-dependency.
-//! - The default case count (256) runs in the per-commit gate. A soak
-//!   run sets `PROPTEST_CASES=<n>` in the environment.
-//! - A failed property writes its minimised counterexample under the
-//!   crate's `proptest-regressions/` directory. Commit that file: it
-//!   replays the counterexample first on every later run.
-//! - Before the fix lands, pin the minimised counterexample as a named
-//!   unit test in the sibling `<subject>_tests.rs` file. The property
-//!   finds the defect; the unit test records it.
+//! - Put property tests in `src/tests/<subject>_proptests.rs` and declare the module with `#[cfg(test)]` and `#[path]`.
+//! - Use `proptest.workspace = true` under dev-dependencies.
+//! - The per-commit gate uses the default 256 cases. Set `PROPTEST_CASES` for longer runs.
+//! - Commit the counterexample in `proptest-regressions/` so later runs replay it first.
+//! - Pin the minimized counterexample in the sibling `<subject>_tests.rs` file.
 
 #![allow(
     clippy::unwrap_used,

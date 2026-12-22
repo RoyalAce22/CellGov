@@ -75,9 +75,7 @@ impl ExecutionUnit for CountingUnit {
             marker: n as u32,
             source: self.id,
         });
-        // The runtime adds any cost to the clock without holding it
-        // against the budget, so a fixture asking for more than a step
-        // was given advances guest time in a way no unit can.
+        // A cost over budget would advance guest time beyond what the scheduler granted.
         debug_assert!(
             self.cost.is_none_or(|c| c <= budget.raw()),
             "counting unit {:?} spends {:?} ticks against a budget of {}",
@@ -97,9 +95,7 @@ impl ExecutionUnit for CountingUnit {
 
 /// Reads one byte per step and finishes once it reads a non-zero.
 ///
-/// Another unit writes that byte, so the schedule decides how many
-/// steps the poller retires. Every step emits a `SharedReadIntent` for
-/// the byte, so the independence relation sees the pair.
+/// The schedule decides when another unit writes the byte. The read intent lets the independence relation see the conflict.
 #[derive(Clone)]
 pub struct PollingUnit {
     id: UnitId,

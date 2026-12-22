@@ -1,14 +1,6 @@
-//! The LV1 archive: the text tables under `docs/reference/lv1/` that describe the
-//! lv1 hypercalls each LV2 kernel makes and the repository nodes it
-//! reads, and the rules they obey.
-//!
-//! Text in, text out: nothing here opens a file. The `lv1_archive`
-//! integration test does the I/O for the generated files: it fails when
-//! they drift, and writes them under `CELLGOV_REGENERATE=1`.
-//!
-//! The table machinery and the firmware, PUP and kernel tables come
-//! from `cellgov_lv2_archive`. That crate never depends on this one.
-//! The runtime never calls this crate.
+//! Parses and renders the LV1 archive of hypercall sites and repository reads.
+//! The `lv1_archive` integration test checks the generated files and rewrites
+//! them under `CELLGOV_REGENERATE=1`.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

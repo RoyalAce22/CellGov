@@ -10,8 +10,7 @@ use std::cell::Cell;
 
 use super::step::step;
 
-/// Two-stage DMA block/unblock probe: seed source, submit Put, block;
-/// then on wake emit a `TraceMarker` and finish.
+/// Blocks after submitting a Put and emits a `TraceMarker` once it wakes.
 #[derive(Clone)]
 pub struct DmaSubmitter {
     id: UnitId,

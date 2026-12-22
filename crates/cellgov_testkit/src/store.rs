@@ -1,10 +1,5 @@
-//! A synthetic content store built in a scratch directory, so a test
-//! states what is installed rather than reading what the machine holds.
-//!
-//! The fixture writes the records and `firmware.toml` files as text,
-//! in the schema the installers write; `cellgov_install`'s own tests read them
-//! back through the store inventory and pin the two format versions
-//! below against its constants.
+//! Creates synthetic store entries in scratch directories.
+//! Installer tests verify the fixture's records against the inventory parser and schema versions.
 
 use std::path::{Path, PathBuf};
 
@@ -73,24 +68,18 @@ impl SyntheticStore {
         self
     }
 
-    /// Installs a title's base tree; `disc` selects which mount it
-    /// backs. The tree's PARAM.SFO declares `version` under `APP_VER`,
-    /// the shape a real install leaves, and no `PS3_SYSTEM_VER`.
+    /// Installs a base tree under the selected mount with `APP_VER` and no `PS3_SYSTEM_VER`.
     pub fn add_base(&self, title_id: &str, version: &str, disc: bool) -> &Self {
         self.write_base(title_id, version, disc, None, None)
     }
 
-    /// Installs a disc title's base tree whose record names `shipped`
-    /// as the firmware its disc shipped, as a disc install that
-    /// registered its PUP writes it. The test adds the firmware entry
-    /// itself, or leaves it out.
+    /// Installs a disc base tree whose record names `shipped` as the disc firmware.
+    /// Callers add the firmware entry separately when they need it.
     pub fn add_disc_base_shipping(&self, title_id: &str, version: &str, shipped: &str) -> &Self {
         self.write_base(title_id, version, true, None, Some(shipped))
     }
 
-    /// Installs a title's base tree whose PARAM.SFO declares
-    /// `system_ver` under `PS3_SYSTEM_VER`, recorded as `[title]
-    /// system_ver` the way the installer writes it.
+    /// Installs a base tree with `PS3_SYSTEM_VER` in its PARAM.SFO and `[title].system_ver` in its record.
     pub fn add_base_declaring(
         &self,
         title_id: &str,
@@ -189,9 +178,7 @@ impl SyntheticStore {
         self.write_update(title_id, version, min_system_ver, None)
     }
 
-    /// Installs one update version whose own PARAM.SFO declares
-    /// `system_ver` under `PS3_SYSTEM_VER`, recorded as `[title]
-    /// system_ver`, beside whatever the publisher metadata declares.
+    /// Installs an update with `PS3_SYSTEM_VER` in its PARAM.SFO and `[title].system_ver` in its record.
     pub fn add_update_declaring(
         &self,
         title_id: &str,
@@ -202,8 +189,7 @@ impl SyntheticStore {
         self.write_update(title_id, version, min_system_ver, Some(system_ver))
     }
 
-    /// The record names the entry directory; the tree sits under its
-    /// `game/` child, the shape the update installer writes.
+    /// Writes the entry directory to the record. The update tree is its `game/` child.
     fn write_update(
         &self,
         title_id: &str,
@@ -294,15 +280,12 @@ impl SyntheticStore {
     }
 }
 
-/// A distinct 64-char digest per artifact kind, so a banner test can
-/// tell which record a rendered digest came from.
+/// A 64-character digest distinct per artifact kind, for tests that distinguish records.
 fn digest(fill: char) -> String {
     std::iter::repeat_n(fill, 64).collect()
 }
 
-/// The `image_version` a synthetic `firmware.toml` declares for one
-/// firmware version. Distinct per version, so a test can tell two
-/// entries apart.
+/// The synthetic `image_version`, distinct for each firmware version.
 #[must_use]
 pub fn image_version(version: &str) -> String {
     format!("0x{}", version.replace('.', ""))

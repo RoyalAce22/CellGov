@@ -1,22 +1,6 @@
-//! Named console profiles: the hardware class a console capture assumes.
-//!
-//! One file holds every profile, at [`console_profiles_path`] under the
-//! workspace root. A profile
-//! names a class of console, never a unit: it carries only the hard
-//! fields, the ones that can change what a microtest observes (the
-//! board family, the kernel, the system software version, the CFW and
-//! Cobra, which both patch LV2, and whether a debugger holds the
-//! console). Every other console fact, such as the exact model string,
-//! the webMAN version or the CFW build string, is soft: the runner
-//! records it in the transcript and the provenance and never refuses on
-//! it.
-//!
-//! The operator claims one profile per run; [`ConsoleProfiles::check`]
-//! refuses a console that does not satisfy every hard field of the
-//! claim, and names any other tracked profile it does satisfy.
-//!
-//! The same file holds the [`LoadLimits`] the runner's thermal and
-//! capacity interlock holds every console to.
+//! Named hardware classes for matching console captures.
+//! [`ConsoleProfiles::check`] matches the observed console against its claimed profile.
+//! The file at [`console_profiles_path`] also supplies [`LoadLimits`] for every console.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -34,8 +18,7 @@ pub fn console_profiles_path(root: &Path) -> PathBuf {
     root.join(MICRO_DIR).join(CONSOLE_PROFILES_FILE)
 }
 
-/// Every tracked profile, the one the committed assertions are held to,
-/// and the load limits the runner holds every console to.
+/// Profiles by name, the reference profile, and the limits that apply to every console.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ConsoleProfiles {
@@ -47,13 +30,9 @@ pub struct ConsoleProfiles {
     pub profile: BTreeMap<String, ConsoleProfile>,
 }
 
-/// The thermal and capacity interlock's limits: operator policy, not a
-/// console fact, so no profile carries them.
+/// Temperature, capacity, and wait limits for console runs.
 ///
-/// A console is hot from the moment its hotter chip reads `hot_c` or
-/// more, and cool again only once it reads below `cool_c`; between the
-/// two it keeps the state it had, so a run does not flap on the
-/// boundary.
+/// The console becomes hot when either chip reaches `hot_c`. It remains hot until both read below `cool_c`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LoadLimits {
@@ -126,12 +105,10 @@ pub enum ConsoleProfileError {
     /// `reference` names no profile in the file.
     #[error("console profiles: the reference {0:?} names no profile")]
     UnknownReference(String),
-    /// A profile lists no model prefix, so no console can satisfy it, or
-    /// an empty one, which every console would satisfy.
+    /// A profile has no model prefixes or contains an empty prefix.
     #[error("console profile {0:?} lists no model, or an empty model prefix")]
     NoModels(String),
-    /// The `[load]` limits cannot hold: a floor not below the ceiling
-    /// leaves no band to cool into, and a zero wait never reads again.
+    /// The temperature thresholds leave no cooling band, or a wait value is zero.
     #[error(
         "console profiles [load]: {0}; the floor cool_c must be below the ceiling hot_c, and \
          wait_poll_s and wait_limit_s above zero"
@@ -233,10 +210,7 @@ impl ConsoleProfile {
     }
 }
 
-/// The CFW name matches when the observed string is the name, or the
-/// name followed by a separator and a build string. A separator is any
-/// character that is not a letter or a digit, so `EvilNAT 4.93`,
-/// `EvilNAT-4.93` and `EvilNAT\t4.93` match and `EvilNATX` does not.
+/// Match the name alone or with a build suffix that starts with a non-alphanumeric separator.
 fn cfw_matches(observed: &str, name: &str) -> bool {
     observed
         .strip_prefix(name)

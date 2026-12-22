@@ -1,6 +1,4 @@
-//! The `BENCH_RESULT` line: the one channel a measuring child has to
-//! its parent. The writer and the reader live here together, so they
-//! cannot disagree on the format.
+//! Shared `BENCH_RESULT` format for the measuring child and its parent.
 
 use std::fmt;
 use std::str::FromStr;
@@ -46,11 +44,7 @@ impl BenchBootResult {
 
 /// Render `r` as its `BENCH_RESULT` line.
 ///
-/// Wall time travels in nanoseconds, `Duration`'s own resolution, so
-/// the parent reconstructs exactly what the clock returned.
-/// `steps_per_sec` is redundant and carried for readers. `run_index`
-/// names the measurement a captured line came from, once several runs
-/// share one log.
+/// Wall time in nanoseconds preserves the clock's resolution. The rate is optional for readers.
 pub fn format_bench_result(r: &BenchBootResult) -> String {
     format!(
         "{BENCH_RESULT_PREFIX} run_index={} steps={} wall_ns={} steps_per_sec={} budget={} outcome={}",
@@ -113,12 +107,9 @@ pub enum ParseBenchError {
 /// Something the reader skipped on a line it still accepted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BenchLineWarning {
-    /// `steps_per_sec=` did not parse. The field is redundant, so the
-    /// line stands, but the reader skips the writer/reader agreement
-    /// check.
+    /// A `steps_per_sec=` token that the reader could not parse.
     MalformedStepsPerSec(String),
-    /// A token this reader does not know, so the writer is newer than
-    /// the reader.
+    /// Token this reader does not recognize.
     UnknownToken(String),
 }
 
@@ -147,13 +138,13 @@ pub struct ParsedBenchLine {
     pub warnings: Vec<BenchLineWarning>,
 }
 
-/// Parse the one `BENCH_RESULT run_index=I steps=N wall_ns=M
-/// steps_per_sec=X budget=B outcome=O` line out of captured stdout.
+/// Parse the only `BENCH_RESULT` line in captured stdout.
 ///
-/// The reader refuses a second result line: one boot prints the line once,
-/// so two lines mean two runs' output reached one pipe. `wall_ns` must
-/// fit a `u64` (about 584 years), and a larger value is malformed
-/// rather than clamped.
+/// # Errors
+///
+/// Returns [`ParseBenchError`] for a missing or duplicate result line or
+/// a missing or invalid required field. `wall_ns` must fit in a `u64`.
+/// Malformed rates and unrecognized tokens are returned as warnings.
 pub fn parse_bench_result(stdout: &str) -> Result<ParsedBenchLine, ParseBenchError> {
     let mut lines = stdout.lines().filter(|l| {
         l.strip_prefix(BENCH_RESULT_PREFIX)

@@ -1,6 +1,4 @@
-//! Normalized observation types for cross-runner comparison. The
-//! aggregate [`Observation`] / [`ObservationMetadata`] live here; the
-//! constituent types are decomposed across submodules by concern.
+//! Normalized observations for cross-runner comparison.
 
 mod event;
 mod hashes;

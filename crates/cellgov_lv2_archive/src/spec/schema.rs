@@ -83,11 +83,9 @@ pub enum ColumnKind {
     Hex64OrLabel(&'static str),
     /// One label from a fixed set.
     Enum(&'static [&'static str]),
-    /// One token of ASCII letters, digits and `_ . / : @ + -`, wide
-    /// enough for each locator the archive stores:
-    /// - a file path;
-    /// - a `path:function` witness;
-    /// - a `DOC-KEY:p:N` citation.
+    /// One token of ASCII letters, digits and `_ . / : @ + -`.
+    ///
+    /// The archive uses this kind for file paths, test witnesses and citation references.
     Locator,
     /// Printable ASCII with no space at either end.
     Text,

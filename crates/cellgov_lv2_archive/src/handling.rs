@@ -15,7 +15,7 @@ pub enum Route {
     Typed,
     /// Reaches a dedicated arm inside `Unsupported`.
     Routed,
-    /// The honest traced `CELL_ENOSYS` refusal.
+    /// The null backend traces a `CELL_ENOSYS` refusal.
     NullBackend,
     /// The runtime's timer path answers it before classification.
     RuntimeFastPath,
@@ -127,8 +127,6 @@ impl HandlingCounts {
 /// - `Malformed`
 /// - `Hypercall`
 /// - `UnresolvedImport`
-///
-/// Such a rejection would reduce the apparent typed-slot count.
 pub fn route_rows() -> Vec<RouteRow> {
     (0..SYSCALL_TABLE_SLOTS)
         .map(|ordinal| {

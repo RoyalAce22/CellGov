@@ -939,6 +939,7 @@ hw.ppu.ppuinterrupt_machinecheck.3	topic:hw.ppu.ppuinterrupt_machinecheck
 hw.ppu.ppuinterrupt_machinecheck.3	unit:ppu
 hw.ppu.ps3_process_ctrl.1	topic:hw.ppu.ps3_process_ctrl
 hw.ppu.ps3_process_ctrl.1	unit:ppu
+hw.ppu.real_mode_address_bits	unit:ppu_translation
 hw.ppu.reservation.caching_inhibited	unit:ppu
 hw.ppu.reservation_line_bytes.1	topic:hw.ppu.reservation_line_bytes
 hw.ppu.reservation_line_bytes.1	unit:ppu

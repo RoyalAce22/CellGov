@@ -61,9 +61,7 @@ impl FirmwareRole {
 pub struct FirmwareRow {
     /// Stores the version key with the store's spelling, such as `4.91`.
     pub fw: String,
-    /// Orders rows with an integer key that rises down the file.
-    ///
-    /// This key does not sort rows by release date.
+    /// The file order key, independent of the release date.
     pub order: u64,
     /// Stores the release date as `YYYY-MM-DD`, or `None` if no source states one.
     pub release_date: Option<String>,
@@ -174,9 +172,8 @@ const PRIORITIES: std::ops::RangeInclusive<u64> = 1..=3;
 
 /// Checks whether `fw` uses the store's version key spelling.
 ///
-/// The store uses the spelling from `version.txt`, such as `1.50` for
-/// PARAM.SFO's `01.5000`. It compares keys as strings, so `01.50` matches no
-/// entry.
+/// The store compares the spelling from `version.txt` as text. For example,
+/// `1.50` is the key for PARAM.SFO's `01.5000`.
 pub fn is_version_key(fw: &str) -> bool {
     let Some((major, minor)) = fw.split_once('.') else {
         return false;
@@ -188,16 +185,6 @@ pub fn is_version_key(fw: &str) -> bool {
 
 /// Checks the firmware-row invariants that the loader cannot verify.
 ///
-/// The check requires:
-///
-/// - Each `fw` uses the store's version key spelling.
-/// - Each `order` is greater than the value in the prior row.
-/// - Each date is a valid Gregorian date in `YYYY-MM-DD` form.
-/// - Each priority is in `1..=3`.
-/// - Only the `3.60` and `4.00` rows can have priority `2`.
-/// - Each non-null role occurs on exactly one required row.
-/// - The census-reference row has priority `1`.
-///
 /// # Errors
 ///
 /// Returns the first [`FirmwareTableError`] for an invalid row set.
@@ -208,13 +195,11 @@ pub fn check_firmware_rows(rows: &[FirmwareRow]) -> Result<(), FirmwareTableErro
         previous = Some(row.order);
     }
     check_era_rows(rows)?;
-    // `check_role_rows` expects each unique role on exactly one row, so
-    // the count check must run first.
+    // `check_role_rows` assumes that the count check already passed.
     check_role_counts(rows)?;
     check_role_rows(rows)
 }
 
-/// The per-row rules: version key, priority, rising order, then date.
 fn check_row(row: &FirmwareRow, previous: Option<u64>) -> Result<(), FirmwareTableError> {
     if !is_version_key(&row.fw) {
         return Err(FirmwareTableError::NotAVersionKey { fw: row.fw.clone() });
@@ -240,8 +225,6 @@ fn check_row(row: &FirmwareRow, previous: Option<u64>) -> Result<(), FirmwareTab
     Ok(())
 }
 
-/// The priority rules: the range, the census reference at `1`, and
-/// priority `2` on exactly the era-opening rows.
 fn check_priority(row: &FirmwareRow) -> Result<(), FirmwareTableError> {
     let refuse = |expected| {
         Err(FirmwareTableError::Priority {
@@ -266,7 +249,6 @@ fn check_priority(row: &FirmwareRow) -> Result<(), FirmwareTableError> {
     Ok(())
 }
 
-/// The archive's priority contract names both era-opening rows.
 fn check_era_rows(rows: &[FirmwareRow]) -> Result<(), FirmwareTableError> {
     for fw in ["3.60", "4.00"] {
         if !rows.iter().any(|row| row.fw == fw) {
@@ -279,7 +261,6 @@ fn check_era_rows(rows: &[FirmwareRow]) -> Result<(), FirmwareTableError> {
     Ok(())
 }
 
-/// Each unique role sits on exactly one row.
 fn check_role_counts(rows: &[FirmwareRow]) -> Result<(), FirmwareTableError> {
     for role in [
         FirmwareRole::Baseline,
@@ -304,8 +285,6 @@ fn check_role_counts(rows: &[FirmwareRow]) -> Result<(), FirmwareTableError> {
 /// Panics if a unique role is on no row; [`check_role_counts`] refuses
 /// that first.
 fn check_role_rows(rows: &[FirmwareRow]) -> Result<(), FirmwareTableError> {
-    // The archive's role contract fixes the first two versions and
-    // defines final as the last retail release in the 4.9x line.
     for (role, expected) in [
         (FirmwareRole::Baseline, "1.00"),
         (FirmwareRole::CensusReference, "3.55"),
@@ -352,8 +331,7 @@ pub(super) fn is_date(text: &str) -> bool {
     else {
         return false;
     };
-    // docs/reference/lv2/README.md defines release_date as a calendar day, so a
-    // digit-shaped but impossible date is malformed too.
+    // The release date must name a real calendar day.
     if year == 0 {
         return false;
     }

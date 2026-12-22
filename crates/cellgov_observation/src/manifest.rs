@@ -1,8 +1,4 @@
-//! Microtest manifest parsing.
-//!
-//! A manifest is a TOML file that ties a CellGov scenario to an RPCS3
-//! test binary, declares memory regions to observe, and specifies the
-//! expected outcome. One manifest per microtest.
+//! TOML manifests declare each microtest's runner inputs, observations, and expected outcome.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -26,16 +22,13 @@ pub struct Manifest {
     pub observe: ObserveSection,
     /// Expected outcome.
     pub expect: ExpectSection,
-    /// What the console runner needs. Every field has a default, so a
-    /// manifest without the table is complete.
+    /// Console runner settings. If the table is absent, the parser supplies defaults.
     #[serde(default)]
     pub ps3: Ps3Section,
 }
 
 impl Manifest {
-    /// The file name the PPU program writes its CGOV frame to on the
-    /// console: `[ps3] result_file`, or `cgov_<name>.bin` from the test
-    /// name.
+    /// Console frame filename from `[ps3] result_file`, or `cgov_<name>.bin` by default.
     pub fn result_file_name(&self) -> String {
         result_file_name(&self.test, &self.ps3)
     }
@@ -43,9 +36,7 @@ impl Manifest {
 
 /// The tables the console runner reads from a microtest manifest.
 ///
-/// The parse skips a `[cellgov]` table whatever its shape, so a
-/// manifest that also drives `boot run --title-manifest` parses here
-/// while [`Manifest`] refuses it for its missing `scenario`.
+/// The console parser ignores `[cellgov]` and accepts manifests without a scenario.
 #[derive(Debug, Clone, Deserialize)]
 pub struct ConsoleManifest {
     /// Test identity.
@@ -60,9 +51,7 @@ pub struct ConsoleManifest {
 }
 
 impl ConsoleManifest {
-    /// The guest addresses of each `[ps3] identity` range, in manifest
-    /// order. The parse checked that each one fits in `u64` and that no
-    /// two overlap.
+    /// Identity ranges in manifest order. The parser validates their bounds and disjointness.
     pub fn identity_guest_ranges(&self) -> Vec<Range<u64>> {
         self.ps3
             .identity
@@ -71,9 +60,7 @@ impl ConsoleManifest {
             .collect()
     }
 
-    /// The file name the PPU program writes its CGOV frame to on the
-    /// console: `[ps3] result_file`, or `cgov_<name>.bin` from the test
-    /// name.
+    /// Console frame filename. See [`Manifest::result_file_name`] for its default.
     pub fn result_file_name(&self) -> String {
         result_file_name(&self.test, &self.ps3)
     }
@@ -85,22 +72,11 @@ fn result_file_name(test: &TestSection, ps3: &Ps3Section) -> String {
         .unwrap_or_else(|| format!("cgov_{}.bin", test.name))
 }
 
-/// Whether `value` names one file or directory entry: not empty, not
-/// `.` or `..`, and free of path separators. The runner joins each
-/// name under a directory of its own, so anything else would reach
-/// outside it.
+/// The runner joins each name under its own directory, so names must be single path components.
 fn is_bare_name(value: &str) -> bool {
     !value.is_empty() && value != "." && value != ".." && !value.contains(['/', '\\'])
 }
 
-/// The `[ps3]` refusals:
-/// - a zero budget,
-/// - a name that is not a bare file name,
-/// - a non-portable test with no reason,
-/// - a volatile or identity range that names no declared region,
-///   covers no bytes, or runs past its region,
-/// - an identity range that another observed region also covers,
-/// - two identity ranges that overlap.
 fn check_ps3(observe: &ObserveSection, ps3: &Ps3Section) -> Result<(), ManifestError> {
     if ps3.timeout_ms == 0 {
         return Err(ManifestError::ZeroTimeout);
@@ -129,8 +105,6 @@ const VOLATILE_LIST: &str = "volatile";
 /// The `[ps3]` key of the identity ranges, as a refusal names it.
 const IDENTITY_LIST: &str = "identity";
 
-/// Refuse a range of `list` that names no declared region, covers no
-/// bytes, or runs past its region.
 fn check_ranges(
     observe: &ObserveSection,
     list: &'static str,
@@ -172,14 +146,8 @@ fn check_ranges(
     Ok(())
 }
 
-/// Refuse an identity range that:
-/// - has guest addresses that do not fit in `u64`,
-/// - lies in another observed region, in any space, or
-/// - overlaps another identity range.
-///
-/// The compare step needs disjoint ranges and waives a difference by
-/// guest address alone. The console runner zeroes only the bytes of the
-/// declaring region.
+/// Comparison classifies byte differences by guest address. The console runner zeros bytes
+/// only in the named region, so identity ranges must also be disjoint from other regions.
 fn check_identity_disjoint(
     observe: &ObserveSection,
     identity: &[RegionRange],
@@ -282,13 +250,7 @@ pub struct ExpectSection {
     pub outcome: OutcomeField,
 }
 
-/// What the console runner needs to run one microtest on a PS3.
-///
-/// [`parse`] refuses a table that names a field this struct does not
-/// have, gives no time, names a file by anything but a bare name,
-/// turns portability off without a reason, declares a volatile or
-/// identity range outside its region, or declares two identity ranges
-/// that overlap.
+/// Console runner settings for one microtest. [`parse`] validates the fields.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Ps3Section {
@@ -300,12 +262,9 @@ pub struct Ps3Section {
     /// console's result directory. `None` derives it from the test
     /// name; see [`Manifest::result_file_name`].
     pub result_file: Option<String>,
-    /// Whether the PPU program writes its CGOV frame under its own
-    /// `USRDIR` instead of the console's result directory. A process
-    /// without root permission must: the `lv2_fs_user_write` capture
-    /// refuses its create under `/dev_hdd0/tmp` with `CELL_EACCES`.
-    /// The build sets the same choice (`package_ps3.sh`,
-    /// `CGOV_PS3_RESULT_IN_USRDIR`).
+    /// Write the CGOV frame under the program's `USRDIR`. Set this for tests
+    /// that lack permission to create files under `/dev_hdd0/tmp`.
+    /// The package build uses `CGOV_PS3_RESULT_IN_USRDIR` for the same choice.
     pub result_in_usrdir: bool,
     /// Whether the test should run on a retail console at all.
     pub portable: bool,
@@ -314,14 +273,10 @@ pub struct Ps3Section {
     /// Files deployed beside the EBOOT, by name under `build/ps3/`:
     /// the programs the PPU opens under `/app_home/`.
     pub files: Vec<String>,
-    /// Bytes a hardware run legitimately varies. A comparison blanks
-    /// them on both sides first.
+    /// Bytes that can vary across hardware runs. Comparison zeros them on both sides.
     pub volatile: Vec<RegionRange>,
-    /// Bytes the console derives from its own identity, such as the
-    /// MAC address or IDPS-derived data. The console runner zeroes them
-    /// in the frame before it writes the capture, so no console
-    /// identity enters a committed file. A comparison classifies a
-    /// difference inside one as identity.
+    /// Bytes derived from console identity. The runner zeros them before writing the capture.
+    /// Comparison classifies a differing run as identity only if these ranges cover it in full.
     pub identity: Vec<RegionRange>,
 }
 
@@ -370,10 +325,7 @@ pub struct MemoryRegionSpec {
     pub addr: u64,
     /// Size in bytes.
     pub size: u64,
-    /// Where the region's bytes sit in the CGOV frame payload, for the
-    /// console runner, which reads the frame instead of guest memory.
-    /// `None` takes [`Self::addr`], the shape of a test that emits its
-    /// result struct from guest address 0.
+    /// Payload byte offset for the console runner. `None` uses [`Self::addr`].
     #[serde(default)]
     pub payload_offset: Option<u64>,
 }
@@ -399,9 +351,7 @@ pub enum DecoderField {
 
 /// Expected-outcome field (lowercase string in TOML).
 ///
-/// Variant set must be in 1:1 correspondence with [`ObservedOutcome`];
-/// `tests::outcome_field_and_observed_outcome_are_isomorphic` pins
-/// the contract.
+/// Variants correspond one-to-one with [`ObservedOutcome`].
 ///
 /// `ProcessExit` accepts `process_exit` and `process-exit` aliases in
 /// addition to the canonical lowercase `processexit`.
@@ -458,7 +408,7 @@ pub enum ManifestError {
     /// TOML parse error.
     #[error("manifest parse: {0}")]
     Parse(#[from] toml::de::Error),
-    /// `[ps3] timeout_ms = 0`, which would time every run out at once.
+    /// A zero `[ps3] timeout_ms`.
     #[error("manifest [ps3]: timeout_ms must be greater than zero")]
     ZeroTimeout,
     /// A `[ps3]` value that must be one file or directory name is empty,
@@ -568,12 +518,8 @@ pub fn parse_console(text: &str) -> Result<ConsoleManifest, ManifestError> {
     Ok(manifest)
 }
 
-/// Load the console runner's view of the manifest of a suite entry, as
-/// the test that the entry names.
-///
-/// A family case reads the family's manifest with the case ID as its
-/// test name. Its result file, its package and its capture then name the
-/// case.
+/// Load a suite entry's console manifest.
+/// A family case uses the family manifest, with the case ID as the test name.
 pub fn load_console_entry(entry: &SuiteEntry) -> Result<ConsoleManifest, ManifestError> {
     let mut manifest = load_console(&entry.manifest_path())?;
     if entry.row.is_some() {

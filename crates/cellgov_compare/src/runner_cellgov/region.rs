@@ -26,8 +26,7 @@ pub struct RegionDescriptor {
     pub size: u64,
 }
 
-/// A microtest manifest's `[observe]` regions as the extractor consumes
-/// them: each at its guest address, in its address space.
+/// Convert `[observe]` manifest regions to extractor inputs.
 pub fn region_descriptors(observe: &ObserveSection) -> Vec<RegionDescriptor> {
     observe
         .memory_regions
@@ -42,9 +41,6 @@ pub fn region_descriptors(observe: &ObserveSection) -> Vec<RegionDescriptor> {
 }
 
 /// Why the extractor refused a region descriptor.
-///
-/// Every variant names the region so the operator can find its line
-/// in the manifest that declared it.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RegionExtractError {
     /// The descriptor repeats the name of an earlier descriptor.
@@ -129,10 +125,7 @@ pub enum RegionExtractError {
 
 /// Read each region through its own space.
 ///
-/// The extractor refuses a repeated name, then a descriptor of zero
-/// bytes, before it resolves the space. It refuses a range with a byte
-/// in a `ReservedZeroReadable` region before any read, so the snapshot's
-/// provisional-read counter does not change.
+/// Reject ranges with provisional zero bytes before reading to preserve the provisional-read counter.
 ///
 /// # Errors
 ///
@@ -200,12 +193,8 @@ pub(super) fn extract_regions(
         .collect()
 }
 
-/// The label of the first `ReservedZeroReadable` region that holds a
-/// byte of `[addr, addr + size)`, when every byte of the range is held.
-///
-/// A range may run across regions that sit end to end, so a range that
-/// starts in user memory can still reach provisional bytes. A range with
-/// a byte in no region is left to the read, which refuses it as unmapped.
+/// Find the first provisional region in a fully mapped range, including across adjacent regions.
+/// The memory read reports unmapped bytes.
 fn provisional_region(memory: &GuestMemory, addr: u64, size: u64) -> Option<&'static str> {
     if !memory.holds(addr, size) {
         return None;

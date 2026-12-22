@@ -1,9 +1,5 @@
-//! Trace divergence scanner and zoom-lookup.
+//! Find divergence in per-step state hashes and look up full-state snapshots for field-level comparison.
 //!
-//! [`diverge`] is the streaming scanner over the per-step hash
-//! records; [`zoom_lookup`] and [`spu_zoom_lookup`] are the linear
-//! lookups into the full-state snapshots for register-level
-//! investigation once a divergence step is known.
 //!
 //! [Wang2024 p:340:17 s:3.9] Compare a hash of the state first; when
 //! the hashes differ, run again with the full state exposed to see

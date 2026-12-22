@@ -1,7 +1,4 @@
-//! Byte masking over declared ranges: the volatile bytes a hardware run
-//! legitimately varies, zeroed on each side before two observations are
-//! compared, and the identity bytes a committed capture must hold as
-//! zeros.
+//! Byte masking for volatile and identity ranges in observations.
 
 use crate::manifest::RegionRange;
 
@@ -9,11 +6,8 @@ use super::Observation;
 
 /// Zero every byte `ranges` declare in `observation`'s regions.
 ///
-/// Each range names a region and a byte span from the region start. A
-/// range whose region the observation lacks, or the part of a range
-/// past the end of a region's data, blanks nothing: the comparison that
-/// follows already reports a missing region or a length difference,
-/// and blanking never hides one.
+/// The mask skips missing regions and clips ranges to the bytes present.
+/// Comparison still reports missing regions and lengths.
 pub fn blank_volatile(observation: &mut Observation, ranges: &[RegionRange]) {
     for range in ranges {
         for region in observation
@@ -30,12 +24,8 @@ pub fn blank_volatile(observation: &mut Observation, ranges: &[RegionRange]) {
     }
 }
 
-/// The first nonzero byte that `ranges` declare in `observation`'s
-/// regions, as the region name and the byte's offset from the region
-/// start. `None` when each such byte is zero.
-///
-/// The part of a range past the end of a region's data holds no byte,
-/// so it holds no nonzero byte.
+/// Find the first nonzero byte in the declared ranges by region name and byte offset.
+/// Only bytes present in the observation can match.
 pub fn first_unblanked(observation: &Observation, ranges: &[RegionRange]) -> Option<(String, u64)> {
     for range in ranges {
         for region in observation

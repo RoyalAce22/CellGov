@@ -4,13 +4,8 @@ use crate::observation::NamedMemoryRegion;
 
 use super::types::MemoryDivergence;
 
-/// Regions match by name; a region in one side but not the other diverges at offset 0.
-///
-/// A region present on both sides diverges on its first differing byte
-/// or, failing that, on a length disagreement: the walk reads a short
-/// side as zeros past its end, so an all-zero surplus produces no
-/// differing byte even though the two sides describe different amounts
-/// of guest state.
+/// Pair regions by name. A missing region diverges at offset zero.
+/// Zero padding lets the scan find differing bytes in the surplus. A length mismatch always diverges.
 pub(super) fn find_memory_divergence(
     expected: &[NamedMemoryRegion],
     actual: &[NamedMemoryRegion],
@@ -61,8 +56,6 @@ fn region_divergence(exp: &NamedMemoryRegion, act: &NamedMemoryRegion) -> Option
             });
         }
     }
-    // Every byte agreed under zero padding, so the only thing left to
-    // report is where the shorter side ran out.
     let (exp_len, act_len) = lengths?;
     let offset = exp_len.min(act_len);
     Some(MemoryDivergence {

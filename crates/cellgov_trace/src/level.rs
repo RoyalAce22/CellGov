@@ -1,11 +1,8 @@
-//! Categorical filter tag attached to every trace record.
-//!
-//! Variants and their `#[repr(u8)]` discriminants are part of the binary trace
-//! contract: do not reorder, do not insert in the middle, do not change values.
-//! New levels append with discriminants strictly greater than
-//! [`TraceLevel::Hashes`].
+//! Categories that filter trace records.
 
 /// Category of a structured trace record.
+///
+/// Each discriminant indexes a bit in the writer's eight-bit level filter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[repr(u8)]
 pub enum TraceLevel {

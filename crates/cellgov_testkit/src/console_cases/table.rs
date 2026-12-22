@@ -22,12 +22,11 @@ pub fn reference_profile() -> String {
         .clone()
 }
 
-/// The GPRs a case may load or record; r0, r11 and r12 are the
-/// routine's own, and r10 holds the memory buffer's address in a case
-/// that has one.
+/// GPRs available to a case. The routine uses r0, r11 and r12.
+/// A memory case also reserves r10 for the buffer address.
 const GPRS: std::ops::RangeInclusive<u8> = 3..=10;
 
-/// The FPRs a case may load or record; f0 is the routine's own.
+/// FPRs available to a case. The routine uses f0.
 const FPRS: std::ops::RangeInclusive<u8> = 1..=13;
 
 /// The VRs a case may load or record.
@@ -127,9 +126,7 @@ pub struct Case {
 }
 
 impl Case {
-    /// The value a recorded register holds before the words when no
-    /// input names it: distinct per case and register, so an unchanged
-    /// register shows.
+    /// Gives each case and register a distinct preset so the capture can show unchanged registers.
     fn preset(&self, index: usize, reg: Reg) -> u128 {
         let tag = match reg {
             Reg::Gpr(n) => u64::from(n),
@@ -256,7 +253,6 @@ fn parse_rows(text: &str) -> Result<Vec<Case>, String> {
     Ok(cases)
 }
 
-/// One row as a case, checked on its own.
 fn parse_row(line: &str) -> Result<Case, String> {
     let fields: Vec<&str> = line.split('\t').collect();
     let [id, asm, words, inputs, record, fatal] = fields[..] else {
@@ -298,7 +294,6 @@ fn parse_row(line: &str) -> Result<Case, String> {
     Ok(case)
 }
 
-/// Applies one `key=value` input to the case.
 fn load_input(case: &mut Case, item: &str) -> Result<(), String> {
     let (key, value) = item
         .split_once('=')
@@ -322,7 +317,6 @@ fn load_input(case: &mut Case, item: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Applies one register input to the case.
 fn load_reg(case: &mut Case, key: &str, value: u128) -> Result<(), String> {
     let reg = Reg::parse(key)?;
     if matches!(reg, Reg::Mem(_)) {
@@ -343,7 +337,6 @@ fn narrow<T: TryFrom<u128>>(key: &str, value: u128) -> Result<T, String> {
     T::try_from(value).map_err(|_| format!("{key} {value:#x}"))
 }
 
-/// Refuses a case whose memory or records the probe routine cannot place.
 fn check_layout(case: &Case) -> Result<(), String> {
     if case.mem.is_none() && case.record.iter().any(|r| matches!(r, Reg::Mem(_))) {
         return Err("a memory record needs mem=".into());

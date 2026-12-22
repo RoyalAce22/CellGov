@@ -1,20 +1,6 @@
-//! The LV2 archive: the text tables under `docs/reference/lv2/`, the rules they
-//! obey, and the text form of the operator-local oracle-gap overlay.
-//!
-//! Text in, text out: nothing here opens a file. The `lv2_archive`
-//! integration test does the I/O for the generated files: it fails when
-//! they drift, and writes them under `CELLGOV_REGENERATE=1`.
-//!
-//! The runtime never calls this crate. It reads the kernel model's
-//! request classification and fidelity map from `cellgov_lv2`, and
-//! nothing in `cellgov_lv2` depends on it.
-//!
-//! The lv1 hypercall and repository censuses are in `cellgov_lv1_archive`.
-//! That crate uses this crate's table machinery and firmware tables, and
-//! this crate never depends on it.
-//!
-//! Of the PUP material, this crate holds only the `pup.tsv` rows. The
-//! PUP container layout stays in `cellgov_ps3_abi::format::pup`.
+//! Parses and renders the LV2 archive tables and the operator-local oracle-gap overlay.
+//! The `lv2_archive` integration test checks the generated files and rewrites
+//! them under `CELLGOV_REGENERATE=1`.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

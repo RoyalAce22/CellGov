@@ -449,6 +449,7 @@ hw.ppu.ppuinterrupt_machinecheck.1	[OFW-4.93 lv1 a:0x2C7664-0x2C766C]
 hw.ppu.ppuinterrupt_machinecheck.2	[CBE-Handbook p:305 s:10.4.2]
 hw.ppu.ppuinterrupt_machinecheck.3	[CBE-Handbook p:248 s:9.5.2]
 hw.ppu.ps3_process_ctrl.1	`ppu_ctrl_threads`
+hw.ppu.real_mode_address_bits	[CBE-Handbook p:98 s:4.2.8]
 hw.ppu.reservation.caching_inhibited	[CBE-Handbook p:253 s:9.5.8]
 hw.ppu.reservation_line_bytes.1	`ppu_granule_nan`
 hw.ppu.reservation_line_bytes.2	`ppu_granule_nan`

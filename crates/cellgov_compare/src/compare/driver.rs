@@ -1,6 +1,4 @@
-//! Field-by-field driver functions: `compare` for a single pair and
-//! `compare_multi` for a single CellGov observation against multiple
-//! oracle baselines.
+//! Compare a CellGov observation against another observation or multiple baselines.
 
 use crate::compare::events::find_event_divergence;
 use crate::compare::memory::find_memory_divergence;
@@ -62,8 +60,6 @@ pub fn compare(expected: &Observation, actual: &Observation, mode: CompareMode) 
     }
 }
 
-/// The (expected, actual) scheme ids when a same-runner pair holds state
-/// hashes of two schemes.
 fn find_scheme_mismatch(expected: &Observation, actual: &Observation) -> Option<(u64, u64)> {
     let (e, a) = (expected.state_hashes?, actual.state_hashes?);
     (expected.metadata.runner == actual.metadata.runner && e.scheme != a.scheme)
@@ -99,8 +95,6 @@ pub fn compare_multi(
 
     for i in 1..baselines.len() {
         let oracle_cmp = compare(&baselines[0], &baselines[i], mode);
-        // The driver compares no hash between two baselines of two
-        // schemes, so the pair settles nothing.
         if matches!(
             oracle_cmp.classification,
             Classification::Divergence | Classification::SchemeMismatch

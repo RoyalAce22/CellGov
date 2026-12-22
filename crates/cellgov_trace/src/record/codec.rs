@@ -318,12 +318,11 @@ impl TraceRecord {
     ///
     /// # Errors
     ///
-    /// [`DecodeError::UnknownTag`] for a tag no variant owns,
-    /// [`DecodeError::UnsupportedFormatVersion`] for a header written
-    /// under another format, [`DecodeError::Truncated`] when `bytes` is
-    /// shorter than that tag's [`encoded_len`](Self::encoded_len), and
-    /// the per-field variants when a byte inside the record is out of
-    /// range.
+    /// - [`DecodeError::UnknownTag`] for an unrecognized tag.
+    /// - [`DecodeError::UnsupportedFormatVersion`] for a different header version.
+    /// - [`DecodeError::Truncated`] for an incomplete record. An unsupported header version
+    ///   takes precedence when its bytes are available.
+    /// - A field-specific error when a field has an invalid encoding.
     pub fn decode(bytes: &[u8]) -> Result<(Self, usize), DecodeError> {
         let mut pos = 0usize;
         let tag = read_u8(bytes, &mut pos)?;
@@ -331,10 +330,8 @@ impl TraceRecord {
             return Err(DecodeError::UnknownTag(tag));
         };
         if tag == TAG_RUN_IDENTITY {
-            // `len` is this format's header width, and a header of
-            // another format has another width. Decode reads the version
-            // first, so it reports an older, shorter header by its
-            // format, and it reads no record at the wrong offset.
+            // Check the version before the length. An older header can be shorter
+            // than this format's header.
             let mut version_pos = pos;
             let found = read_u32(bytes, &mut version_pos)?;
             if found != TRACE_FORMAT_VERSION {
@@ -444,8 +441,6 @@ impl TraceRecord {
                 let cr = read_u32(bytes, &mut pos)?;
                 let resv_tag = read_u8(bytes, &mut pos)?;
                 let resv_addr = read_u64(bytes, &mut pos)?;
-                // The tag precedes the address on the wire, and the tag is
-                // judged only after both reads.
                 let reservation_line = bool_from_byte(resv_tag)?.then_some(resv_addr);
                 let fpscr = read_u32(bytes, &mut pos)?;
                 let vrsave = read_u32(bytes, &mut pos)?;
@@ -665,7 +660,6 @@ pub(super) fn read_bool(bytes: &[u8], pos: &mut usize) -> Result<bool, DecodeErr
     bool_from_byte(read_u8(bytes, pos)?)
 }
 
-/// Decode a flag byte: 0 is `false` and 1 is `true`.
 fn bool_from_byte(byte: u8) -> Result<bool, DecodeError> {
     match byte {
         0 => Ok(false),
@@ -674,7 +668,6 @@ fn bool_from_byte(byte: u8) -> Result<bool, DecodeError> {
     }
 }
 
-/// Read the next `N` bytes and advance `pos` past them.
 fn read_array<const N: usize>(bytes: &[u8], pos: &mut usize) -> Result<[u8; N], DecodeError> {
     let array: [u8; N] = bytes
         .get(*pos..*pos + N)

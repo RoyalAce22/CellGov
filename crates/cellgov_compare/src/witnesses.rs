@@ -1,29 +1,13 @@
-//! Per-title witness baselines: the measured counters a boot must
-//! reproduce, and how strictly each is held.
-//!
-//! Recorded into `BootSummary` by the boot path and asserted against
-//! by the title-witness test suite. Both sides read this one file, so
-//! a recorded value and an asserted value cannot disagree.
+//! Per-title counters and the rules for checking them against a boot.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-/// Sentinel the boot path prints once the title's boot inputs
-/// (manifest + decrypted EBOOT image) resolve.
-///
-/// Beyond this line, a failing run is a boot failure, never a missing
-/// dump: the suites treat its absence together with
-/// [`TITLE_NOT_INSTALLED_SENTINEL`] to split "skip this title" from
-/// "the boot ran and broke".
+/// Marks successful input resolution. A failure after this marker belongs to the boot.
 pub const BOOT_STARTED_SENTINEL: &str = "BENCH_BOOT_INPUTS_RESOLVED:";
 
-/// Sentinel the boot path prints when a title's dump is absent from
-/// this machine: the EBOOT candidate walk found no file at all, or
-/// the title's directory does not exist.
-///
-/// Emitted only for missing-dump causes; a dump that exists but fails
-/// to decrypt or parse dies without this marker.
+/// Marks a missing title directory or EBOOT. A decryption or parse failure omits this marker.
 pub const TITLE_NOT_INSTALLED_SENTINEL: &str = "BENCH_TITLE_NOT_INSTALLED:";
 
 /// How strictly a recorded witness is held.
@@ -43,12 +27,7 @@ pub enum WitnessClass {
 }
 
 impl WitnessClass {
-    /// Class assigned when a witness is first recorded.
-    ///
-    /// Counters that fired become floors, silent ones become
-    /// `Absent`. Anything needing `Exact` is named by
-    /// [`Self::is_exact_by_default`]; other classes can be promoted
-    /// by hand-editing the committed baseline.
+    /// Assign a default class. A recorded baseline can specify a different class.
     pub fn classify_on_record(name: &str, observed: u64) -> Self {
         if Self::is_exact_by_default(name) {
             Self::Exact
@@ -59,14 +38,7 @@ impl WitnessClass {
         }
     }
 
-    /// Witnesses whose every movement is a finding.
-    ///
-    /// The unsupported-syscall count is the null-backend frontier row:
-    /// a new syscall reached and one newly modeled are both findings,
-    /// so neither direction may pass as growth. The PS3AV command
-    /// counts are the same row for the AV manager: the ids sent, and
-    /// the ids no handler answers -- a newly answered command shrinks
-    /// the second and is as much a finding as a new unanswered one.
+    /// Identify witnesses that require an exact match by default.
     pub fn is_exact_by_default(name: &str) -> bool {
         matches!(
             name,
@@ -113,11 +85,7 @@ pub struct Witness {
     pub class: WitnessClass,
 }
 
-/// A title's full witness baseline, keyed by witness name.
-///
-/// Names match the `BENCH_*` stderr keys the boot path emits, so a
-/// new witness needs no schema change here -- record it and it
-/// appears.
+/// A title's baseline keyed by the witness names from its `BENCH_*` output.
 pub type WitnessSet = BTreeMap<String, Witness>;
 
 /// A single witness that failed its class check.
@@ -140,9 +108,7 @@ pub enum WitnessFailure {
     /// The observed value violated the recorded class.
     #[error(transparent)]
     Mismatch(WitnessMismatch),
-    /// The recorded witness's emitting `BENCH_*` line never appeared
-    /// in the boot output; observed 0 and never-emitted are
-    /// indistinguishable at the value level.
+    /// The boot did not emit the `BENCH_*` line for the recorded witness.
     #[error("witness {name}: its line {line} never appeared in the boot output; the emitter is gone or the boot died before it")]
     LineAbsent {
         /// Witness name.
@@ -161,12 +127,8 @@ pub enum WitnessFailure {
 
 /// Compare observations against a baseline.
 ///
-/// Returns every failure rather than the first, so one run reports
-/// the whole delta. A witness present in `observed` but absent from
-/// `baseline` is reported via [`unrecorded`]. The reverse splits by
-/// cause: if the witness's emitting line appeared, the value check
-/// runs with `observed` 0; if the line never appeared, that is
-/// [`WitnessFailure::LineAbsent`] regardless of class.
+/// Return all failures. Call [`unrecorded`] for new witnesses.
+/// A missing value counts as zero only if the boot emitted its line.
 pub fn check_all(
     baseline: &WitnessSet,
     observed: &crate::witness_parse::ParsedWitnesses,
@@ -192,10 +154,7 @@ pub fn check_all(
         .collect()
 }
 
-/// Witness names this run produced that the baseline does not carry.
-///
-/// A new witness is not a failure -- it means the boot path grew one
-/// and the baseline needs re-recording.
+/// Report new witness names to record in the next baseline.
 pub fn unrecorded(baseline: &WitnessSet, observed: &BTreeMap<String, u64>) -> Vec<String> {
     observed
         .keys()
@@ -204,12 +163,8 @@ pub fn unrecorded(baseline: &WitnessSet, observed: &BTreeMap<String, u64>) -> Ve
         .collect()
 }
 
-/// Build a baseline from a run, preserving the class of any witness
-/// the previous baseline already carried.
-///
-/// Exception: an `Absent` witness measured nonzero reclassifies as if
-/// first recorded, since `Absent` means "observed == 0" and keeping
-/// it would write a baseline that fails its own check on every run.
+/// Preserve existing witness classes when re-recording a baseline.
+/// Reclassify an `Absent` witness if the new run observes a nonzero value.
 pub fn record(previous: Option<&WitnessSet>, observed: &BTreeMap<String, u64>) -> WitnessSet {
     observed
         .iter()

@@ -5,17 +5,12 @@ use super::types::{
     RegionPairOutcome, StateHashCompare, StepCompare,
 };
 
-/// Render the compare result to the stdout format the
-/// `diff observations` CLI emits.
+/// Format stdout for `diff observations`.
 ///
-/// Fields are walked in fixed order (outcome -> regions -> events ->
-/// state hashes -> steps); every divergent section emits its own
-/// DIVERGE line. The MATCH summary line at the end appears only when
-/// `has_divergence()` is false and the result holds no scheme mismatch.
-/// The caller is responsible for the stderr WARN / NOTE lines around
-/// vacuous comparisons and cross-runner notes; see
-/// [`ObservationCompareResult::is_vacuous`] and
-/// [`ObservationCompareResult::cross_runner_step_note`].
+/// A comparison with no divergence or hash scheme mismatch ends with a `MATCH` summary.
+///
+/// The caller emits stderr warnings and step notes. See [`ObservationCompareResult::is_vacuous`]
+/// and [`ObservationCompareResult::cross_runner_step_note`].
 pub fn format_observation_compare_human(result: &ObservationCompareResult) -> String {
     let mut out = String::new();
     push_outcome(&mut out, result);
@@ -79,7 +74,6 @@ fn push_regions(out: &mut String, regions: &RegionCompareSummary) {
     }
 }
 
-/// One DIVERGE line for a byte run in region `name` at guest `addr`.
 fn push_byte_divergence(out: &mut String, name: &str, addr: u64, div: &ByteDivergence) {
     debug_assert!(
         addr.checked_add(div.offset)
@@ -149,8 +143,6 @@ fn push_steps(out: &mut String, result: &ObservationCompareResult) {
     }
 }
 
-/// The MATCH summary, pushed only when no section diverged and the
-/// schemes agree.
 fn push_match_line(out: &mut String, result: &ObservationCompareResult) {
     if result.has_divergence() || result.scheme_mismatch().is_some() {
         return;
@@ -174,7 +166,6 @@ fn push_match_line(out: &mut String, result: &ObservationCompareResult) {
     ));
 }
 
-/// The MATCH line's words for the state-hash comparison.
 fn hash_label(hashes: &StateHashCompare) -> &'static str {
     match hashes {
         StateHashCompare::Equal => "state hashes equal",

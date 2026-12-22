@@ -1,17 +1,4 @@
-//! The canonical execution path. Build a runtime from a [`ScenarioFixture`],
-//! step it until stall or max-steps, capture the trace and final hashes,
-//! return a [`ScenarioResult`].
-//!
-//! Tests build a fixture and hand it to [`run`]; the result is the assertion
-//! surface. The loop calls `step()` then `commit_step()` each iteration.
-//! Stepping ends on the first of these:
-//!
-//! - a stall: the scheduler returns `NoRunnableUnit` or `AllBlocked`;
-//! - `MaxStepsExceeded`;
-//! - `TimeOverflow`;
-//! - a refused commit;
-//! - a refused hypercall;
-//! - a host write that a register file cannot settle.
+//! Runs scenario fixtures to a [`ScenarioOutcome`] and records their trace and final state.
 
 use std::collections::BTreeMap;
 
@@ -28,27 +15,18 @@ pub enum ScenarioOutcome {
     /// Scheduler empty: every unit finished or blocked, and none faulted.
     /// Expected terminal state for well-formed scenarios.
     Stalled,
-    /// Scheduler empty after a unit faulted. A faulted unit leaves the
-    /// runnable set, so without this outcome the run would read as a
-    /// stall; [`ScenarioResult::first_fault`] names the fault.
+    /// The scheduler emptied after a fault. [`ScenarioResult::first_fault`] names it.
     Faulted,
     /// Max-steps cap fired before the scheduler emptied. Treated as failure.
     MaxStepsExceeded,
     /// The guest clock overflowed, an invariant violation. The trace and
     /// hashes stay available for inspection.
     TimeOverflow,
-    /// The commit pipeline refused a step's batch. Its effects never
-    /// reached guest state, so every later step would run on a state the
-    /// schedule did not produce, and the run stops here. The step's system
-    /// call is not dispatched, and the end of the run lands no queued
-    /// transfer.
+    /// The commit pipeline refused a step. The runner dispatches no syscall from it and lands no queued transfer.
     CommitRefused(CommitError),
-    /// CellGov's hypervisor refused a hypercall, and the caller saw no
-    /// answer. The run stops here, and no queued transfer lands.
+    /// The caller received no answer to a refused hypercall. No queued transfer lands.
     HypercallRefused(cellgov_lv1::HypercallRefusal),
-    /// A host write changed a DMA window that a register file cannot
-    /// settle, and the write landed nothing. The run stops here, and no
-    /// queued transfer lands.
+    /// A register file refused to settle a DMA window change. The write and queued transfers do not land.
     HostWriteUnsettled(cellgov_core::UnsettledHostWrite),
 }
 
@@ -70,20 +48,13 @@ pub struct ScenarioResult {
     pub final_sync_hash: StateHash,
     /// Base-0 region bytes at end of run. Auxiliary regions not included.
     pub final_memory: Vec<u8>,
-    /// Every address space at end of run as independent copies; they
-    /// share no backing with the runtime's memory, so holding a result
-    /// never blocks a pooled memory's reset.
+    /// Independent copies of the final address spaces. Holding the copies never blocks a pooled memory reset.
     pub final_spaces: BTreeMap<AddressSpaceId, GuestMemory>,
-    /// The run's first host invariant break as one line, from
-    /// `Lv2Observability::first_invariant_break_line`. The runtime ends
-    /// here, so a driver that never sees it cannot report the break.
+    /// The first host invariant break recorded during the run, as one line.
     pub first_invariant_break: Option<String>,
     /// The unit that faulted first, and its fault.
     pub first_fault: Option<(UnitId, FaultKind)>,
-    /// The first MFC exception the run raised.
-    ///
-    /// A refused command suspends its SPU's command queue, and the run
-    /// then stalls like any other. Only this field names the cause.
+    /// The first MFC exception recorded for the host, regardless of the run outcome.
     pub mfc_exception: Option<MfcException>,
 }
 
@@ -107,9 +78,7 @@ fn deep_copy(mem: &GuestMemory) -> GuestMemory {
         GuestMemory::from_regions(regions).expect("copying non-overlapping regions cannot overlap");
     for r in mem.regions() {
         if r.access() != RegionAccess::ReadWrite {
-            // `apply_commit` refuses reserved regions, so their backing
-            // never left the zeros construction gave it; the copy's
-            // fresh zeros already match.
+            // The commit pipeline refuses writes here, so the destination's fresh zeros already match.
             debug_assert!(
                 r.bytes().iter().all(|&b| b == 0),
                 "reserved region {} holds non-zero bytes",
@@ -132,9 +101,8 @@ pub fn run(fixture: ScenarioFixture) -> ScenarioResult {
     result
 }
 
-/// One-`GuestMemory`-per-size cache for tests that run many
-/// scenarios at the same `memory_size`. Not thread-safe;
-/// instantiate per thread via `thread_local!`.
+/// Caches one `GuestMemory` for repeated runs at a single size.
+/// Use a separate pool per thread.
 #[derive(Debug, Default)]
 pub struct MemoryPool {
     cached: Option<GuestMemory>,
@@ -216,13 +184,8 @@ fn run_internal(fixture: ScenarioFixture, memory: GuestMemory) -> (ScenarioResul
         }
     };
 
-    // DMA completions still in flight at a stall land before the final
-    // memory snapshot. A run-stopping refusal is the run's last
-    // guest-visible event, so no transfer lands after one. These are the
-    // run-stopping refusals:
-    // - a refusal that the runtime latched;
-    // - a commit that the pipeline refused, which dispatches no system
-    //   call and latches nothing.
+    // Drain pending DMA before the snapshot unless a refusal stopped the run.
+    // A refused commit dispatches no syscall, so it leaves no latched refusal.
     let commit_refused = matches!(outcome, ScenarioOutcome::CommitRefused(_));
     if rt.landed_refusal().is_none() && !commit_refused {
         rt.drain_pending_dma();

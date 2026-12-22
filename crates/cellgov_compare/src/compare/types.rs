@@ -37,8 +37,6 @@ pub enum Classification {
 
 impl Classification {
     /// Whether this classification produces a non-zero CLI exit code.
-    ///
-    /// Exhaustive: every variant must declare its CI exit intent.
     pub fn exits_failure(&self) -> bool {
         match self {
             Classification::Divergence
@@ -60,13 +58,7 @@ pub struct MemoryDivergence {
     pub expected: u8,
     /// Byte in the actual observation, zero past that side's end.
     pub actual: u8,
-    /// `Some((expected_len, actual_len))` when the two sides declared
-    /// different byte lengths for this region.
-    ///
-    /// The byte walk reads a short side as zeros past its end, so a
-    /// length difference whose surplus is all zeros produces no
-    /// differing byte. Two runners that disagree on how much of a
-    /// region exists have diverged whatever the padding says.
+    /// Expected and actual lengths when they differ, including when the surplus contains only zero bytes.
     pub lengths: Option<(usize, usize)>,
 }
 
@@ -83,9 +75,7 @@ pub struct EventDivergence {
 
 /// Same-runner state hashes that disagree.
 ///
-/// Only a pair produced by the same runner is comparable: the hash
-/// layout is CellGov-defined, so a cross-runner pair (or a side without
-/// hashes, as the RPCS3 adapter records none) is never reported here.
+/// Both observations must supply hashes from the same runner and scheme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StateHashDivergence {
     /// Hashes in the expected observation.
@@ -116,17 +106,16 @@ pub struct CompareResult {
 
 /// Result of comparing CellGov against multiple baselines.
 ///
-/// Unsettled when baselines disagree: if any two baselines differ under `mode`,
-/// classification is `UnsettledOracle` regardless of CellGov, and
-/// `cellgov_result` is `None`. Otherwise CellGov is compared against the first
-/// baseline (all baselines are equivalent under `mode` when the oracle settles).
+/// Each later baseline is compared with the first. A divergence or scheme
+/// mismatch returns `UnsettledOracle` before comparing the CellGov observation.
+/// Otherwise the CellGov observation is compared with the first baseline.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MultiCompareResult {
     /// Overall classification.
     pub classification: Classification,
     /// Mode used for every sub-comparison.
     pub mode: CompareMode,
-    /// First pairwise baseline disagreement, if oracles did not settle.
+    /// First disagreement with the first baseline, if oracles did not settle.
     pub oracle_divergence: Option<CompareResult>,
     /// CellGov vs. first baseline, if oracles settled.
     pub cellgov_result: Option<CompareResult>,

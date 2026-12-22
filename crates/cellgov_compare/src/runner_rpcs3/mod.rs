@@ -1,6 +1,4 @@
-//! RPCS3 runner adapter: invokes the patched RPCS3 binary headless,
-//! then extracts the microtest result from either a binary memory dump
-//! or the RPCS3 TTY log, and packs it into an `Observation`.
+//! Run a microtest headless and convert its memory dump or TTY log into an observation.
 
 mod config;
 mod dump;

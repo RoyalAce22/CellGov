@@ -58,9 +58,8 @@ pub struct RepositoryRow {
     /// The value a read returns in r5, or `None` when the source does not
     /// observe it.
     pub v2: Option<u64>,
-    /// The firmware versions CellGov serves the node's values to,
-    /// ascending. The boot of each logged one reads the node. The source
-    /// can be of another firmware: the psdevwiki dump is of 3.41.
+    /// The firmware versions that receive these values, in ascending order.
+    /// Each logged version reads the node. The values can come from another version.
     pub fw: Vec<String>,
     /// The class of the values' source.
     pub source: &'static str,
@@ -267,8 +266,7 @@ pub fn repository_read_rows_of(
     Ok(rows.into_values().collect())
 }
 
-/// Checks that the read at position `at`, answered with `values`, agrees
-/// with `row`, the row of the key's first read.
+/// Checks whether a later read agrees with the first read.
 ///
 /// # Errors
 ///
@@ -365,20 +363,12 @@ fn check_absent(absent: &[AbsentNode]) -> Result<(), RepositoryTableError> {
     Ok(())
 }
 
-/// One row per node of `nodes`, and one row per node that a storage
-/// registration writes and a read answered. The rows are ascending by key
-/// and then by firmware.
+/// Builds repository rows and checks them against the read log.
 ///
-/// The hypervisor answers a key of `absent` with lv1's no-node status, so
-/// an answered read of that key needs no row of `nodes`.
-///
-/// The hypervisor answers a key that neither `nodes` nor `absent` lists
-/// only after lv1's storage registration wrote it. So the hypervisor
-/// answers a read of that key only when the registration of the read's
-/// firmware writes the key. The row takes the values after the
-/// registrations of the devices that the read logs as registered. Before
-/// a device registers, those values are the initializer's placeholders. A
-/// refused read of that key is a read before the first registration.
+/// Rows sort by key and then by firmware. An answered key in `absent` needs no row.
+/// For nodes from storage registration, each row uses the device mask of
+/// the answered read. This can include initializer values for devices that
+/// have yet to register.
 ///
 /// # Errors
 ///
@@ -493,21 +483,12 @@ pub fn repository_rows(
     Ok(rows)
 }
 
-/// The basis that CellGov's hypervisor gives `read` at the firmware `fw`
-/// now.
+/// Chooses a read basis in priority order.
 ///
-/// The hypervisor takes the first of these that holds:
-/// - `served`, the node that `nodes` serves: [`ReadBasis::Node`] for a
-///   given second value, and otherwise [`ReadBasis::Site`] or
-///   [`ReadBasis::UnlistedSite`] by the read's site;
-/// - `shown_absent`, a key of `absent`: [`ReadBasis::Absent`];
-/// - `written`, the values of the storage registration after the
-///   registrations of the devices that the read logs:
-///   [`ReadBasis::Registration`];
-/// - else [`ReadBasis::Unsourced`].
-///
-/// The answer for a logged [`ReadBasis::ReturnRefused`] is the basis of
-/// the hypervisor's answer before lv1's return path refused the call.
+/// - Served node: a known second value or a read-site check.
+/// - Known absent key.
+/// - Storage registration at the read's device mask.
+/// - No source.
 fn basis_now(
     read: &RepositoryReadRow,
     fw: &str,
@@ -533,8 +514,7 @@ fn basis_now(
     }
 }
 
-/// Checks the logged basis of `read` against `now`, the basis that the
-/// hypervisor gives the read now.
+/// Checks a logged read basis against the current model.
 ///
 /// # Errors
 ///
@@ -577,16 +557,8 @@ fn check_basis(read: &RepositoryReadRow, now: ReadBasis) -> Result<(), Repositor
     })
 }
 
-/// The r4 and r5 that the hypervisor answers a read of a key with, when
-/// it answers.
-///
-/// The answer takes these values:
-/// - the values of `served`, the node that `nodes` serves, with 0 for a
-///   second value no source observes: the hypervisor answers that node
-///   only at a site that discards r5, and gives r5 0 there;
-/// - `written`, the values of the storage registration, when no node is
-///   served;
-/// - 0 and 0 for an absent key.
+/// Returns the answer registers after the caller checks the read basis.
+/// A node with an unknown second value requires an allowed site that discards r5.
 fn answer_of(served: Option<&RepositoryNode>, written: Option<(u64, u64)>) -> (u64, u64) {
     match served {
         Some(node) => (
@@ -742,14 +714,12 @@ pub fn repository_read_rows(table: &Table) -> Result<Vec<RepositoryReadRow>, Arc
         .map(|row| {
             let hex_or_none = |index| row.optional(index)?.map(|_| row.hex64(index)).transpose();
             let (v1, v2) = (hex_or_none(13)?, hex_or_none(14)?);
-            // An answered row holds both values and a refused row neither,
-            // so a state that disagrees with its values is a bad state cell.
+            // Answered rows hold both registers. Refused rows use `none` for both.
             let values = row.label(11, |state| match (state, v1, v2) {
                 ("answered", Some(v1), Some(v2)) => Some(Some((v1, v2))),
                 ("refused", None, None) => Some(None),
                 _ => None,
             })?;
-            // A basis that disagrees with the state is a bad basis cell.
             let basis = row.label(12, |label| {
                 basis_of_label(label).filter(|basis| basis.answered() == values.is_some())
             })?;

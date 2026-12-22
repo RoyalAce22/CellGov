@@ -1,10 +1,4 @@
-//! Pre-built scenario fixtures plus the [`ScenarioFixture`] value object
-//! feeding the runner.
-//!
-//! A fixture carries runtime construction inputs (memory size, per-step
-//! budget, max-steps cap) plus one-shot callbacks for seeding memory and
-//! registering units. The runner consumes the fixture; tests never touch
-//! `Runtime` directly.
+//! Builds scenario fixtures with one-shot callbacks for memory and unit setup.
 //!
 //! # Examples
 //!
@@ -67,9 +61,7 @@ impl ScenarioFixture {
         ScenarioFixtureBuilder::default()
     }
 
-    /// Build a ready-to-step `Runtime`, consuming the fixture.
-    ///
-    /// The caller is responsible for stepping.
+    /// Builds the runtime for a caller that drives the steps itself.
     pub fn build_runtime(self) -> Runtime {
         let mut memory = GuestMemory::new(self.memory_size);
         (self.seed_memory)(&mut memory);
@@ -140,7 +132,7 @@ impl ScenarioFixtureBuilder {
         self
     }
 
-    /// Finalize into a [`ScenarioFixture`].
+    /// Builds a fixture without creating a runtime.
     pub fn build(self) -> ScenarioFixture {
         ScenarioFixture {
             memory_size: self.memory_size,
@@ -222,18 +214,10 @@ pub fn write_conflict_scenario(steps_per_unit: u64) -> ScenarioFixture {
         .build()
 }
 
-/// Two [`WritingUnit`]s over one word, each with a fixed value of its
-/// own.
+/// Two [`WritingUnit`]s write fixed, distinct values to the same word.
 ///
-/// The order decides which value lands last, so a complete schedule
-/// reaches one of two final memories. A search that drops an
-/// equivalence class reaches fewer. [`write_conflict_scenario`] cannot
-/// witness that, because its units write their own step numbers and
-/// end on the same byte whatever the order.
-///
-/// The outcome count holds at two for every `steps_per_unit`. The
-/// classes number `C(2n, n)` -- 2, 6, 20 and 70 for one through four
-/// steps a unit -- which is what an optimal search costs here.
+/// The last writer determines which of two final memories the schedule reaches.
+/// For `n` steps per unit, an optimal search explores `C(2n, n)` classes.
 pub fn store_order_scenario(steps_per_unit: u64) -> ScenarioFixture {
     assert!(
         steps_per_unit > 0,
@@ -255,13 +239,9 @@ pub fn store_order_scenario(steps_per_unit: u64) -> ScenarioFixture {
         .build()
 }
 
-/// A [`PollingUnit`] whose step count the schedule decides, beside the
-/// [`WritingUnit`] that releases it.
+/// Pairs a [`PollingUnit`] with the [`WritingUnit`] that releases it.
 ///
-/// The poller finishes once it reads a non-zero byte. So a schedule
-/// that runs the writer first costs one poll step, and one that polls
-/// first costs `poll_limit` of them. That gap drives a replay onto a
-/// cap its own baseline fit inside.
+/// Running the writer first costs one poll step. Running the poller first can cost `poll_limit` steps.
 pub fn schedule_dependent_length_scenario(poll_limit: u64) -> ScenarioFixture {
     assert!(
         poll_limit > 1,
@@ -383,15 +363,11 @@ fn process_exit_stub() -> [u8; 8] {
 /// An LV2-driven microtest: a PPU ELF that creates its SPU threads
 /// through syscalls.
 ///
-/// The PPU image loads into a 256 MiB-plus-128 KiB memory with its
-/// stack pointer 4 KiB below the top and LR 0, where a
-/// `li r11, sys_process_exit; sc` stub sits. The fixture registers
-/// `spu_elf` under `/app_home/spu_main.elf` for the PPU to load, and
-/// `spu_factory` materializes each SPU thread the guest creates.
-///
-/// A PPU image that does not load registers no unit, so the runtime
-/// this fixture builds has an empty registry; the caller checks it. A
-/// debug build names the loader's refusal first.
+/// The PPU loads `spu_elf` from `/app_home/spu_main.elf`.
+/// The `spu_factory` creates each requested SPU thread.
+/// The fixture puts the stack pointer 4 KiB below the top of guest memory.
+/// The initial LR points to the process exit stub at address zero.
+/// If the PPU image fails to load, a debug build reports the refusal. A release caller checks for an empty registry.
 pub fn lv2_driven_scenario(
     ppu_elf: Vec<u8>,
     spu_elf: Vec<u8>,
@@ -410,9 +386,6 @@ pub fn lv2_driven_scenario(
         .max_steps(max_steps)
         .seed_memory(move |mem| {
             let stub = process_exit_stub();
-            // A refusal here cannot leave the callback, so it names its
-            // cause in a debug build; the empty registry it leaves is
-            // what a release caller checks.
             let Some(stub_range) = ByteRange::new(GuestAddr::new(0), stub.len() as u64) else {
                 debug_assert!(false, "the exit stub's range does not fit guest memory");
                 return;

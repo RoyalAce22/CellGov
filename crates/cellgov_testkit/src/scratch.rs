@@ -1,14 +1,8 @@
-//! Scratch directories for filesystem tests.
-//!
-//! This module is the workspace's only source of temporary test paths.
-//! `scratch_dir_guard` refuses a raw `std::env::temp_dir()` call
-//! elsewhere under `apps/`, `bridges/` and `crates/`, except at the
-//! sites its own allowance table names.
-//!
-//! A [`ScratchDir`] removes its tree when it drops, including while a
-//! panic unwinds, so a red test leaves nothing behind. Each name
-//! carries a random suffix, so two runs of one test never resolve to
-//! the same path.
+//! Provides scratch directories for filesystem tests.
+//! Use [`ScratchDir`] for unique temporary paths. The scratch directory guard
+//! checks for direct calls to `std::env::temp_dir()` outside its allowlist.
+//! [`ScratchDir`] attempts cleanup on drop, including during panic unwinding.
+//! Set `CELLGOV_RETAIN_SCRATCH` to keep the directory and print its path.
 
 use std::ops::Deref;
 use std::path::Path;
@@ -55,14 +49,11 @@ impl Drop for ScratchDir {
             return;
         };
         if std::env::var_os(RETAIN_VAR).is_some() {
-            // `keep` releases the directory without removing it.
             let path = dir.keep();
             eprintln!("{RETAIN_VAR}: retained {}", path.display());
             return;
         }
-        // `TempDir`'s own `Drop` discards the removal error; `close`
-        // returns it. A panic out of `drop` aborts the process, so this
-        // prints the refusal on stderr.
+        // Report the removal error to stderr because a destructor can run during panic unwinding.
         let path = dir.path().to_path_buf();
         if let Err(e) = dir.close() {
             eprintln!("scratch dir {} not removed on drop: {e}", path.display());

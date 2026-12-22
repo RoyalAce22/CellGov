@@ -1,9 +1,4 @@
-//! The RPCS3 TTY log as a CGOV frame source.
-//!
-//! The test writes its CGOV frame via `sys_tty_write`, so the frame
-//! sits in RPCS3's TTY log among other output. The frame format and its
-//! parser are [`cellgov_observation::frame`]'s; this module reads the
-//! log and states the parser's refusals as [`Rpcs3Error`]s.
+//! Read CGOV frames from the TTY log with [`cellgov_observation::frame`].
 
 use std::path::Path;
 

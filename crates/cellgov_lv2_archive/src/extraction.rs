@@ -1,14 +1,5 @@
-//! The rules that fold one PUP's extracted kernel rows into the archive,
-//! and the check that holds a kernel ELF to its PUP's kernel row.
-//!
-//! `cellgov_ppu` classifies a kernel; the caller maps that
-//! classification into the row types in [`super::census`] and hands them
-//! here. The archive does not depend on `cellgov_ppu`, so the caller
-//! does the mapping. The archive's own encodings of a classification,
-//! such as a gate's `reads` cell, are [`selector_slot_name`] and
-//! [`control_flags1_read`].
-//!
-//! The caller supplies the SHA-256 function every digest uses.
+//! Merges kernel census rows and checks the kernel identity for their source PUP.
+//! The caller maps the kernel classification to [`super::census`] rows and supplies SHA-256.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -228,9 +219,7 @@ pub enum KernelElfError {
 
 /// Refuses an ELF digest that the kernel row of `pup_sha256` does not record.
 ///
-/// The caller hashes the ELF and passes the lowercase hex digest as
-/// `elf_sha256`. The check keeps the rows of a PUP tied to the kernel
-/// of that PUP.
+/// The caller hashes the ELF and passes the lowercase hex digest as `elf_sha256`.
 ///
 /// # Errors
 ///
@@ -257,12 +246,7 @@ pub fn check_kernel_elf(
     Ok(())
 }
 
-/// Check the held rows before a merge.
-///
-/// - Every kernel row names a PUP in `pup.tsv`.
-/// - Every stub, subentry and gate row names a PUP with a kernel row.
-/// - Each PUP's gate rows, as rendered, hash to its kernel row's gate
-///   digest.
+/// Validates archived references and gate digests before a merge.
 ///
 /// # Errors
 ///
@@ -451,15 +435,12 @@ fn refuse_digest_conflict(kernels: &[KernelRow], pups: &[PupRow]) -> Result<(), 
 /// Fold one PUP's extraction into `existing` and report how many other
 /// same-version kernel rows a replacement removed.
 ///
-/// In order: `refuse_extraction_conflict`; with `replace_version`,
-/// `remove_version_rows`; the new rows replace the PUP's old rows; then
-/// `refuse_digest_conflict` over the result. On a refusal, `existing`
-/// can hold part of the fold: the caller discards it and writes
-/// nothing.
+/// On error, discard `existing`. It may contain part of the merge.
 ///
 /// # Errors
 ///
-/// Any refusal of those rules.
+/// Returns [`ExtractionError`] if the replacement conflicts with held rows,
+/// a kernel row names an unknown PUP, or one firmware has conflicting census digests.
 pub fn merge_extraction(
     existing: &mut ExtractedRows,
     new: PupExtraction,

@@ -1,9 +1,4 @@
-//! What a bench run set decides without knowing which title it ran:
-//! the result line a measuring child prints, the comparison against a
-//! cell's committed anchor, and the gate over the set's own runs.
-//!
-//! The throughput verdict stays with the caller: it reasons in
-//! fractions of a second, and this crate carries no floating point.
+//! Bench result transport, anchor comparison, and the verdict over repeat runs. The caller computes throughput.
 
 mod anchor;
 mod result_line;

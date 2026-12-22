@@ -1,6 +1,4 @@
-//! Free-function entry points: invoke RPCS3 and pack the extracted
-//! regions into an [`Observation`], plus a non-invoking variant that
-//! reads a saved TTY log.
+//! Build observations from microtest runs and saved TTY logs.
 
 use std::path::Path;
 
@@ -15,9 +13,7 @@ use crate::runner_rpcs3::tty::parse_tty_log;
 
 /// Invoke RPCS3 headless, then extract regions via the configured method.
 ///
-/// `metadata.runner` is stamped from [`Rpcs3Config::decoder`], which
-/// the caller attests to rather than the launch selecting; see that
-/// field.
+/// The caller supplies the configured decoder through [`Rpcs3Config::decoder`].
 pub fn observe(config: &Rpcs3Config, test: &Rpcs3TestConfig) -> Result<Observation, Rpcs3Error> {
     let outcome = invoke(config, test)?;
     let memory_regions = match &test.extraction {
@@ -35,11 +31,8 @@ pub fn observe(config: &Rpcs3Config, test: &Rpcs3TestConfig) -> Result<Observati
             steps: None,
         },
         tty_log: Vec::new(),
-        // Neither the memory dump nor the CGOV frame in the TTY log
-        // carries a version.
+        // The capture formats carry no version.
         identity: crate::identity::RunIdentity::default(),
-        // `config` does not name the runner's installation directory,
-        // so this function cannot read the firmware version from it.
         runner_firmware: None,
     })
 }
@@ -62,8 +55,6 @@ pub fn observe_from_tty(
             steps: None,
         },
         tty_log: Vec::new(),
-        // The CGOV frame in the TTY log carries no version, and this
-        // function takes no installation directory; see `observe`.
         identity: crate::identity::RunIdentity::default(),
         runner_firmware: None,
     })

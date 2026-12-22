@@ -1,6 +1,4 @@
-//! Boot-side summary written by `boot run --save-boot-summary` and
-//! consumed by `dev titles-gen` for the title matrix's
-//! checkpoint / step / instruction-count columns.
+//! Boot summaries for the title matrix. `boot run --save-boot-summary` writes them.
 
 use cellgov_mem::GuestAddr;
 use cellgov_time::Budget;
@@ -15,12 +13,7 @@ use std::collections::BTreeMap;
 /// One cell's run-side summary, JSON-serialized under
 /// `tests/fixtures/<id>/cellgov/anchors/` by convention.
 ///
-/// `checkpoint`/`outcome` consistency is enforced on deserialize
-/// via [`BootSummary::validate`]: outcomes that name a checkpoint
-/// kind (`RsxWriteCheckpoint`, `PcReached`) must pair with the
-/// matching `CheckpointKind`, and `PcReached(a)` must address-match
-/// `Pc { addr }`. Pre-checkpoint outcomes (`ProcessExit`, `Fault`,
-/// `MaxSteps`, `TimeOverflow`) admit any `CheckpointKind`.
+/// Deserialization checks the requested checkpoint and outcome with [`BootSummary::validate`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "BootSummaryShadow")]
 pub struct BootSummary {
@@ -34,10 +27,8 @@ pub struct BootSummary {
     /// Per-step instruction budget; `steps * budget` is the total
     /// guest instructions retired.
     pub budget: Budget,
-    /// Count of host-side invariant breaks observed during the
-    /// boot (`Lv2Host::invariant_break_count`). Always serialized;
-    /// deserialization defaults to 0 if absent. Measurement-only:
-    /// nonzero counts do not drive a non-zero exit code.
+    /// Count of host invariant breaks. Missing counts deserialize as zero.
+    /// A nonzero count does not change the exit status.
     pub host_invariant_breaks: u64,
     /// Per-witness baseline for this title, keyed by the `BENCH_*`
     /// name the boot path emits. Empty until the title is recorded.
@@ -46,9 +37,7 @@ pub struct BootSummary {
     /// Per-ordinal null-backend evidence collected by the bench run.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub unsupported_syscalls: BTreeMap<u64, UnsupportedSyscallWitness>,
-    /// The firmware, title version and boot overrides the measurement
-    /// ran under. Empty in a summary recorded before the store carried
-    /// versions.
+    /// Run identity. Older summaries may have no identity.
     #[serde(flatten)]
     pub identity: RunIdentity,
 }
@@ -69,9 +58,7 @@ impl BootSummary {
         Self::new_with_breaks(checkpoint, outcome, steps, budget, 0)
     }
 
-    /// Construct with validation, carrying the host-invariant-break
-    /// count. The count is not validated against checkpoint/outcome
-    /// -- it is a side-channel diagnostic.
+    /// Construct a validated summary with a separate diagnostic count.
     ///
     /// # Errors
     ///
@@ -159,9 +146,7 @@ impl BootSummary {
     }
 }
 
-/// Serde shim so `try_from` runs [`BootSummary::validate`] on every
-/// load; `deny_unknown_fields` rejects fixtures with stale or
-/// invented keys.
+/// Apply validation on load and reject unknown fixture fields.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BootSummaryShadow {
@@ -242,8 +227,7 @@ pub enum BootSummaryError {
     },
 }
 
-/// 1:1 mirror of `cellgov_cli`'s `CheckpointTrigger`; the CLI-side
-/// `boot_summary_cross_check` test pins the cross-crate wire shape.
+/// Checkpoint kind with the same JSON representation as the CLI's `CheckpointTrigger`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum CheckpointKind {
@@ -259,12 +243,7 @@ pub enum CheckpointKind {
 }
 
 impl CheckpointKind {
-    /// PascalCase form used in the title matrix row's
-    /// `checkpoint -> outcome` cell. Distinct from the snake_case
-    /// JSON form and the kebab CLI form on `cellgov_cli`'s
-    /// `CheckpointTrigger`. The exhaustive match makes a new
-    /// variant break the build here rather than fall through to
-    /// Debug.
+    /// PascalCase label for the title matrix.
     pub fn as_markdown_label(&self) -> String {
         match self {
             Self::ProcessExit => "ProcessExit".to_string(),

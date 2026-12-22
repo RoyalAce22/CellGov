@@ -11,11 +11,7 @@ pub const NONE: &str = "none";
 
 /// Why the loader refuses a table text, or [`checked_rows`] a parsed table.
 ///
-/// Where a variant carries them:
-///
-/// - `table` is the table's name
-/// - `line` is the 1-based line of the text
-/// - `column` is the name of the cell's column
+/// The line number is 1-based and includes the header.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ArchiveError {
     /// The text does not end in a line feed.
@@ -333,12 +329,11 @@ fn key_of<S: AsRef<str>>(spec: &TableSpec, cells: &[S]) -> Vec<KeyPart> {
         .collect()
 }
 
-/// Parse one table's text against `spec` and refuse at the first rule the text breaks.
+/// Parses text against `spec` and returns the first error.
 ///
 /// # Errors
 ///
-/// Every [`ArchiveError`] variant except the two reference variants,
-/// which [`check_references`] reports.
+/// Returns [`ArchiveError`] for local validation. Use [`check_references`] for foreign keys.
 pub fn parse(spec: &'static TableSpec, text: &str) -> Result<Table, ArchiveError> {
     let table = spec.name;
     if !text.ends_with('\n') {
@@ -383,8 +378,7 @@ pub fn parse(spec: &'static TableSpec, text: &str) -> Result<Table, ArchiveError
 
 /// The rows of `table`, checked against `spec`.
 ///
-/// It makes the header and row checks of [`parse`], and does not check
-/// the key order.
+/// This check covers columns and cells only. Use [`parse`] to validate key order.
 ///
 /// # Errors
 ///
@@ -395,8 +389,7 @@ pub fn checked_rows<'t>(
     spec: &'static TableSpec,
     table: &'t Table,
 ) -> Result<Vec<CheckedRow<'t>>, ArchiveError> {
-    // `Table` has public fields, so its spec and its rows are not proof
-    // that `parse` checked them against `spec`.
+    // A caller can construct `Table` directly without calling `parse`.
     let names = |spec: &TableSpec| spec.columns.iter().map(|c| c.name).collect::<Vec<_>>();
     if names(table.spec) != names(spec) {
         return Err(ArchiveError::Header {
@@ -410,7 +403,7 @@ pub fn checked_rows<'t>(
         .iter()
         .enumerate()
         .map(|(index, cells)| {
-            // Line 1 is the header.
+            // Line 1 holds the header.
             let line = index + 2;
             check_row(spec, line, cells)?;
             Ok(CheckedRow { spec, line, cells })
@@ -517,8 +510,7 @@ impl<'t> CheckedRow<'t> {
     }
 }
 
-/// Render `rows` under `spec`'s header, then parse the result so a
-/// generator cannot write a table the loader would refuse.
+/// Renders rows and revalidates the output with [`parse`].
 ///
 /// # Errors
 ///

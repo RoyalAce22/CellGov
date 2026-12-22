@@ -1,7 +1,4 @@
-//! Typed assertion helpers for scenario traces and state hashes.
-//!
-//! Assertions consume structured trace records and hashes; never human-readable
-//! logs.
+//! Assertions for structured scenario traces and state hashes.
 
 use crate::fixtures::ScenarioFixture;
 use crate::runner::{run, ScenarioResult};
@@ -14,7 +11,7 @@ use cellgov_trace::{TraceReader, TraceRecord};
 ///
 /// # Panics
 ///
-/// Panics if `runs < 2` (no comparison possible), or on any cross-run mismatch.
+/// Panics when `runs < 2` or whenever a run differs from the first.
 pub fn assert_deterministic_replay<F>(mut factory: F, runs: usize) -> ScenarioResult
 where
     F: FnMut() -> ScenarioFixture,
@@ -108,9 +105,7 @@ pub fn assert_epoch_strictly_increasing(trace_bytes: &[u8]) {
 /// Assert no `UnitScheduled` record names a unit whose last `StepCompleted`
 /// yield was `Finished`.
 ///
-/// Approximate: only catches the most obvious reschedule-after-finish
-/// violations, since the trace does not record explicit wake events as
-/// separate records.
+/// The trace has no separate wake records, so this check detects only rescheduling visible in the trace.
 pub fn assert_finished_units_not_rescheduled(trace_bytes: &[u8]) {
     use cellgov_trace::TracedYieldReason;
     use std::collections::BTreeMap;

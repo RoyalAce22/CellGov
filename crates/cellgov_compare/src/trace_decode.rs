@@ -1,14 +1,11 @@
-//! Position-carrying wrapper for a trace-stream decode failure, shared
-//! by every reader in this crate that walks a binary trace end to end.
+//! Shared location information for binary trace decode failures.
 
 use cellgov_trace::DecodeError;
 
 /// A record in a run's own trace stream failed to decode.
 ///
-/// The stream is this workspace's encoder's output, so a bad record
-/// is a host invariant break: the records before it are a prefix, and
-/// a comparison over that prefix could mask or fabricate a divergence
-/// at the cut.
+/// The records before the error form a prefix. They can show a disagreement
+/// but cannot establish that the full traces agree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("trace record {index} at byte offset {offset} failed to decode: {source}")]
 pub struct TraceDecodeError {

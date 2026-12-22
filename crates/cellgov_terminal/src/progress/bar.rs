@@ -1,5 +1,4 @@
-//! The live display: a render thread that owns stderr, and the
-//! teardown paths that leave the screen sane however the run ends.
+//! Owns the render thread and restores stderr when the display stops.
 
 use super::frame::{
     compose_frame, counting, osc_progress, plain_counting_line, plain_indeterminate_line,
@@ -15,15 +14,11 @@ use std::time::{Duration, Instant};
 
 /// EWMA time constant for the rate, in seconds.
 const RATE_TAU_SECS: f64 = 2.0;
-/// Render tick. 10 Hz: comfortably under the 20 Hz convention ceiling,
-/// invisible as latency.
+/// Time between frames.
 const TICK: Duration = Duration::from_millis(100);
-/// How long the panic hook waits for the render thread to stop before
-/// restoring the terminal anyway. Long enough for a thread mid-tick,
-/// short enough not to stall a crash.
+/// Maximum wait for the render thread before the panic hook restores the terminal.
 const PANIC_DRAIN: Duration = Duration::from_millis(250);
 
-/// Hides the cursor for the in-place frame; every restore answers it.
 const HIDE_CURSOR: &[u8] = b"\x1b[?25l";
 /// The restore the non-unwinding paths write: cursor back, taskbar
 /// state cleared, and a newline off the frame's last line.
@@ -61,9 +56,7 @@ impl BarStop {
     /// this is the last tick.
     fn wait_tick(&self) -> bool {
         let mut guard = self.lock();
-        // A notify that lands before the wait is not queued (std
-        // Condvar), so a stop signalled before this thread reaches its
-        // first tick would otherwise cost a full extra tick.
+        // Check the stop flag before waiting because a condition variable does not queue notifications.
         if !guard.stop {
             guard = self
                 .cv
@@ -81,9 +74,7 @@ impl BarStop {
 
     /// Wait up to `timeout` for the render thread to leave its loop.
     ///
-    /// Runs inside the panic hook, where a second panic aborts the
-    /// process, so the deadline is elapsed-time arithmetic: `Instant +
-    /// Duration` panics on an unrepresentable sum.
+    /// An elapsed-time check avoids overflow in the panic hook.
     fn wait_for_exit(&self, timeout: Duration) {
         let mut guard = self.lock();
         let start = Instant::now();
@@ -101,20 +92,12 @@ impl BarStop {
     }
 }
 
-/// The terminal owes a restore: an `Ansi` bar hid the cursor and set a
-/// taskbar state.
-///
-/// Whoever swaps it false claims the restore. The panic hook and the
-/// [`Drop`] that follows it both run on the way out of a panicking
-/// command, and the Ctrl-C handler runs beside whatever the main
-/// thread is doing; only one of them may write.
+/// Marks a cursor and taskbar restore as pending.
+/// The first thread that swaps this to `false` owns the restore.
 static BAR_ACTIVE: AtomicBool = AtomicBool::new(false);
 
-/// The live bar's handshake, for the panic hook to reach.
-///
-/// One live bar per process, so one slot. Nothing that can panic runs
-/// while this lock is held -- a panic there would deadlock the hook
-/// against itself.
+/// Lets the panic hook signal the one live render thread.
+/// A panic while the caller holds this lock would deadlock the hook.
 static LIVE_BAR: Mutex<Option<Arc<BarStop>>> = Mutex::new(None);
 
 fn live_bar_slot() -> std::sync::MutexGuard<'static, Option<Arc<BarStop>>> {
@@ -123,8 +106,7 @@ fn live_bar_slot() -> std::sync::MutexGuard<'static, Option<Arc<BarStop>>> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Install the cursor/OSC-restoring panic hook once, chained in front
-/// of the previous hook so the panic message lands on a sane screen.
+/// Restores the terminal before the previous panic hook prints.
 fn install_panic_hook() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
@@ -136,15 +118,8 @@ fn install_panic_hook() {
     });
 }
 
-/// Install the Ctrl-C handler once; it runs
-/// [`crate::interrupt::exit_interrupted`].
-///
-/// The handler runs on the signal crate's own thread while the render
-/// thread may be mid-tick. [`quiesce_for_panic`] bounds the wait for
-/// that thread, and the stderr handle locks per write, so a tick in
-/// flight delays the restore by one write. The hook reports a handler
-/// the OS refuses once, before the render thread starts; the bar then
-/// owes its restore to the unwinding paths alone.
+/// Registers the non-unwinding Ctrl-C cleanup.
+/// The handler can run during a render tick, so [`quiesce_for_panic`] bounds its wait.
 fn install_interrupt_hook() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
@@ -162,14 +137,8 @@ fn install_interrupt_hook() {
 
 /// Stop the live bar and restore the terminal.
 ///
-/// This serves the exit paths that do not unwind -- `process::exit`
-/// after a refusal, and the Ctrl-C handler -- where [`ProgressBar`]'s
-/// [`Drop`] never runs and the cursor stays hidden for the shell that
-/// follows.
-///
-/// The call is safe with no bar running, and safe to repeat. It
-/// deregisters the bar without joining it, so the owning
-/// [`ProgressBar`] still completes its own teardown.
+/// Call before an exit that skips [`ProgressBar`]'s destructor.
+/// Repeated calls are safe. The bar's owner still joins the render thread.
 pub fn release_terminal() {
     quiesce_for_panic();
 }
@@ -177,9 +146,7 @@ pub fn release_terminal() {
 /// Stop the render thread and restore the terminal, before the
 /// previous hook prints.
 ///
-/// The hook waits for the thread to leave its loop, so a tick in
-/// flight cannot cursor-up over the panic message. The wait is
-/// bounded: the panicking thread may be the render thread itself.
+/// The wait is bounded because the render thread itself can panic.
 fn quiesce_for_panic() {
     let live = live_bar_slot().take();
     let stalled = live.is_some_and(|stop| {
@@ -191,8 +158,6 @@ fn quiesce_for_panic() {
     if BAR_ACTIVE.swap(false, Ordering::Relaxed) {
         let _ = err.write_all(RESTORE);
     }
-    // A drain that spent its whole budget leaves a render thread free
-    // to cursor-up over whatever prints next.
     if stalled {
         let _ = writeln!(
             err,
@@ -204,14 +169,9 @@ fn quiesce_for_panic() {
     let _ = err.flush();
 }
 
-/// The live progress display: owns the render thread and stderr while
-/// running.
+/// A live progress display that owns stderr until teardown.
 ///
-/// A Ctrl-C runs [`release_terminal`] on the handler's thread, then
-/// ends the process as the default action would. The shell that
-/// follows gets its cursor back, and a loop that drives the command
-/// sees the interrupt. A kill that runs no handler, or a crash past
-/// the panic hook, still leaves the cursor hidden.
+/// Termination that bypasses the interrupt and panic hooks can leave the cursor hidden.
 pub struct ProgressBar {
     state: Arc<ProgressState>,
     stop: Arc<BarStop>,
@@ -220,18 +180,14 @@ pub struct ProgressBar {
     /// [`Self::finish`] or [`Self::abort`] already ran, so [`Drop`]
     /// has nothing left to do.
     torn_down: bool,
-    /// The stream that receives the restore sequence: the process
-    /// stderr, except in a test that captures it.
+    /// Restore output, separate so tests can capture it.
     restore_out: Box<dyn Write + Send + Sync>,
 }
 
 impl ProgressBar {
-    /// Start rendering `task` for `label` (a no-op shell in
-    /// [`RenderMode::Off`]).
+    /// Starts a progress display, or returns a bar without a render thread in [`RenderMode::Off`].
     ///
-    /// A [`Task::streaming`] task caps the mode at [`RenderMode::Plain`]:
-    /// its own lines would scroll the terminal out from under the
-    /// in-place frame's cursor arithmetic.
+    /// A [`Task::streaming`] task caps the mode at [`RenderMode::Plain`].
     pub fn start(caps: TermCaps, task: &'static Task, label: &str) -> Self {
         let caps = if task.streaming {
             caps.capped_at_plain()
@@ -247,26 +203,17 @@ impl ProgressBar {
                 if mode == RenderMode::Ansi {
                     install_interrupt_hook();
                     BAR_ACTIVE.store(true, Ordering::Relaxed);
-                    // The hide goes out on the thread that claimed the
-                    // restore, so a restore that finds the claim finds
-                    // the hide ahead of it on the stream, whether or
-                    // not the render thread has started.
                     let mut err = std::io::stderr();
                     let _ = err.write_all(HIDE_CURSOR);
                     let _ = err.flush();
                 }
-                // The assert reads the slot without claiming it, so a
-                // debug build's panic leaves the live bar registered
-                // and joinable instead of a handshake no thread
-                // answers. The slot lock is released before the
-                // assert: the panic hook takes that same lock.
+                // Release the slot lock before asserting so the panic hook can signal the current bar.
                 debug_assert!(
                     live_bar_slot().is_none(),
                     "one live bar per process: a second bar leaves the first's \
                      render thread unreachable from the panic hook"
                 );
-                // Registered before the spawn, so a panic between the
-                // two still finds a handshake to signal.
+                // Register the stop flag before spawn so the panic hook can find it.
                 live_bar_slot().replace(Arc::clone(&stop));
                 let st = Arc::clone(&state);
                 let sp = Arc::clone(&stop);
@@ -286,11 +233,9 @@ impl ProgressBar {
         }
     }
 
-    /// Run `work` under a bar that is down before this returns.
+    /// Runs `work` and joins any render thread before returning.
     ///
-    /// The bar finishes when `work` returns `Ok` and aborts when it
-    /// returns `Err`. The render thread owns stderr while it runs, so
-    /// the caller prints a report or an error only after this returns.
+    /// Wait until this returns to write the result or error to stderr.
     ///
     /// # Errors
     ///
@@ -304,8 +249,6 @@ impl ProgressBar {
         Self::start(caps, task, label).run_work(work)
     }
 
-    /// Run `work` against this bar's sink, then finish the bar on `Ok`
-    /// or abort it on `Err`.
     fn run_work<T, E>(self, work: impl FnOnce(&ProgressState) -> Result<T, E>) -> Result<T, E> {
         let sink = self.sink();
         let result = work(&sink);
@@ -327,18 +270,13 @@ impl ProgressBar {
             self.stop.request_stop();
             let _ = h.join();
         }
-        // Runs whether or not a thread was started, so the slot never
-        // outlives the bar that owns it.
         let mut slot = live_bar_slot();
         if slot.as_ref().is_some_and(|s| Arc::ptr_eq(s, &self.stop)) {
             *slot = None;
         }
     }
 
-    /// The sequence that restores the cursor and clears the
-    /// terminal-native progress state, optionally flashing the error
-    /// state first -- or `None` when this teardown does not own the
-    /// restore (see [`BAR_ACTIVE`]).
+    /// Claims the ANSI restore sequence through [`BAR_ACTIVE`], if it is pending.
     fn restore_sequence(&self, error: bool) -> Option<String> {
         if self.caps.mode != RenderMode::Ansi || !BAR_ACTIVE.swap(false, Ordering::Relaxed) {
             return None;
@@ -378,9 +316,6 @@ impl ProgressBar {
 }
 
 impl Drop for ProgressBar {
-    /// Insurance for an early return that drops the bar without
-    /// [`ProgressBar::finish`] or [`ProgressBar::abort`]: leaving the
-    /// render thread alive and the cursor hidden outlives the command.
     fn drop(&mut self) {
         if self.torn_down {
             return;
@@ -406,7 +341,7 @@ struct PlainDue {
     since_last: Duration,
 }
 
-/// How long a plain-mode task may run without saying anything.
+/// Maximum silence between plain-mode lines.
 const PLAIN_SILENCE: Duration = Duration::from_secs(10);
 
 /// Whether this tick writes a plain-mode threshold line.
@@ -439,9 +374,7 @@ fn render_loop(state: &ProgressState, stop: &BarStop, caps: TermCaps, task: &Tas
 
     loop {
         let stopped = stop.wait_tick();
-        // Sampled before the snapshot: the tick that draws the closing
-        // line must not read counters from before the finish it acts
-        // on.
+        // Check for completion first so the closing frame samples counters after the check.
         let ending = stopped || state.finished.load(Ordering::Relaxed);
         let snap = state.snapshot();
         let now = Instant::now();
@@ -458,7 +391,6 @@ fn render_loop(state: &ProgressState, stop: &BarStop, caps: TermCaps, task: &Tas
         }
     }
 
-    // Final frame so a finished bar reads 100%, then leave the lines.
     if caps.mode == RenderMode::Ansi && state.finished.load(Ordering::Relaxed) {
         lp.write_final_frame(&mut err, &state.snapshot());
     }
@@ -515,9 +447,7 @@ impl<'a> RenderLoop<'a> {
     /// Fold this tick's snapshot into the rate and the ratio; returns the
     /// time since the bar started and the ETA.
     fn sample(&mut self, snap: &Snapshot, now: Instant) -> (Duration, Option<u64>) {
-        // Time-based EWMA over the deltas the ticks observe, measured
-        // on what this run moved so a resumed transfer's preset does
-        // not register as an opening burst.
+        // Exclude a resumed transfer's preset from the rate sample.
         let dt = now.duration_since(self.prev_t).as_secs_f64().max(1e-3);
         let advanced = snap.advanced();
         let inst = (advanced.saturating_sub(self.prev_advanced)) as f64 / dt;
@@ -526,7 +456,6 @@ impl<'a> RenderLoop<'a> {
         self.prev_advanced = advanced;
         self.prev_t = now;
 
-        // Monotonic ratio: totals are a ceiling, never render backwards.
         let ratio = if snap.total_amount > 0 {
             (snap.done_amount as f64 / snap.total_amount as f64).clamp(0.0, 1.0)
         } else {
@@ -615,8 +544,8 @@ impl<'a> RenderLoop<'a> {
         self.last_plain_decile = decile;
     }
 
-    /// The frame that leaves a finished bar at 100%. The phase is past
-    /// the measured one by now, so `done` is what keeps line 2 a bar.
+    /// Shows the completed bar when the total is known, even after the measured phase.
+    /// Without a total, line 2 reads `= done`.
     fn write_final_frame(&self, err: &mut std::io::Stderr, snap: &Snapshot) {
         let frame = compose_frame(
             snap,

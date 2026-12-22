@@ -16,8 +16,7 @@ use crate::{compare, compare_multi, Classification, CompareMode, CompareResult};
 /// capture must match, in its scenario directory.
 const EMULATOR_BASELINES: [&str; 2] = ["rpcs3_interpreter.json", "rpcs3_llvm.json"];
 
-/// Why a microtest's CellGov run does not meet its reference. Each
-/// message names the microtest and the reference it was held to.
+/// Failure to load or match a microtest reference.
 #[derive(Debug, thiserror::Error)]
 pub enum ReferenceCheckError {
     /// The console profiles file does not load.
@@ -183,9 +182,6 @@ fn check_emulators(
     judge_emulators(name, &observations, cellgov)
 }
 
-/// Hold `cellgov` to the loaded emulator `baselines`. Baselines that
-/// disagree with each other give `UnsettledOracle`. The run is then
-/// not compared, and the error keeps the baseline comparison.
 fn judge_emulators(
     name: &str,
     baselines: &[Observation],

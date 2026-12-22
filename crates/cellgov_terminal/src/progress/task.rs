@@ -55,10 +55,7 @@ impl Unit {
         }
     }
 
-    /// Rate below which an ETA is noise rather than a prediction.
-    ///
-    /// A byte rate under a kibibyte per second predicts nothing; one
-    /// step or file per second is a real measurement.
+    /// Rate floor below which the display omits the ETA.
     pub(crate) const fn eta_rate_floor(self) -> f64 {
         match self {
             Self::Bytes => 1024.0,
@@ -85,9 +82,6 @@ fn fmt_bytes(n: u64) -> String {
 }
 
 /// `12.4M` / `1.2k` / `947`.
-///
-/// Like [`fmt_bytes`], the column just below a multiple rounds up into
-/// an extra digit: `999_999` formats as `1000.0k`.
 fn fmt_count(n: u64) -> String {
     const G: f64 = 1e9;
     const M: f64 = 1e6;
@@ -133,9 +127,7 @@ pub struct Task {
 impl Task {
     /// Label for phase code `code`.
     pub(crate) fn phase_label(&self, code: u8) -> &'static str {
-        // A code past a populated table means the caller's phase enum
-        // and its label table have drifted; an empty table is not
-        // drift and answers `FALLBACK_STATUS`.
+        // An empty table is valid and uses `FALLBACK_STATUS`.
         debug_assert!(
             self.phases.is_empty() || (code as usize) < self.phases.len(),
             "phase code {code} is past the {} label(s) of the {} task",
@@ -152,8 +144,6 @@ impl Task {
     /// Longest status text line 1 can show, so its label budget does
     /// not change as phases advance.
     pub(crate) fn max_status_len(&self) -> usize {
-        // `phase_label(0)` is the empty-table fallback, which is longer
-        // than `DONE_STATUS`.
         self.phases
             .iter()
             .map(|l| l.len())

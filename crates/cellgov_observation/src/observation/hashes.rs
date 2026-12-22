@@ -16,10 +16,7 @@ mod state_hash_serde {
     }
 }
 
-/// CellGov-side state hashes for replay comparison (CellGov-vs-CellGov).
-///
-/// The RPCS3 adapter sets this to `None`; cross-runner comparison does
-/// not use these hashes.
+/// CellGov state hashes for comparison between runs from the same runner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ObservedHashes {
     /// Hash of committed guest memory.
@@ -31,20 +28,14 @@ pub struct ObservedHashes {
     /// Hash of sync primitive state.
     #[serde(with = "state_hash_serde")]
     pub sync: StateHash,
-    /// Scheme id of the three hashes above. Deserialization supplies
-    /// [`LEGACY_CHECKPOINT_HASH_SCHEME`] when an observation omits the
-    /// field: such an observation predates the stamp.
+    /// Scheme for all three hashes. The reader uses [`LEGACY_CHECKPOINT_HASH_SCHEME`]
+    /// when an observation lacks this field.
     #[serde(default = "legacy_checkpoint_hash_scheme")]
     pub scheme: u64,
 }
 
-/// Scheme id of the commit-checkpoint hashes: FNV-1a over a tag.
-///
-/// The id covers the three hashes above and the runnable-queue hash,
-/// which only a trace's `StateHashCheckpoint` records carry. The PPU
-/// per-step hash is not one of these, so a change to the PPU scheme
-/// leaves this id as it is. The tag, and the rule for when its version
-/// moves, are in [`cellgov_mem::scheme`].
+/// Commit-checkpoint scheme ID for observation hashes and the trace's runnable-queue hash.
+/// This scheme varies independently from instruction-level hashes. See [`cellgov_mem::scheme`].
 pub const CHECKPOINT_HASH_SCHEME: u64 = {
     let mut h = cellgov_mem::Fnv1aHasher::new();
     h.write(cellgov_mem::scheme::CHECKPOINT_TAG);
@@ -59,7 +50,6 @@ pub const LEGACY_CHECKPOINT_HASH_SCHEME: u64 = {
     h.finish()
 };
 
-/// The scheme of an observation that names none.
 fn legacy_checkpoint_hash_scheme() -> u64 {
     LEGACY_CHECKPOINT_HASH_SCHEME
 }

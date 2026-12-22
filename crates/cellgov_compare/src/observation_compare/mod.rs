@@ -1,8 +1,4 @@
-//! Observation-vs-observation comparator. Walks outcome, memory
-//! regions (with per-region byte-divergence coalescing into
-//! [`ByteDivergence`] runs), events, state hashes, and steps. A
-//! region pair's identity / length mismatch short-circuits the
-//! pair but not subsequent pairs.
+//! Compare observations and group contiguous differing bytes into [`ByteDivergence`] runs.
 
 mod compare;
 mod format;

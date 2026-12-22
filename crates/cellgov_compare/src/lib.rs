@@ -1,10 +1,6 @@
 //! Microtest comparison harness.
 //!
-//! Collects observable outcomes from CellGov and an external oracle
-//! (RPCS3), normalizes them into a shared [`Observation`] schema, and
-//! reports agreement or classifiable divergence. Each runner's adapter
-//! coalesces raw outputs into the shared schema; the comparison layer
-//! never touches runner-specific internals.
+//! Each runner converts raw outputs into the shared [`Observation`] schema before comparison.
 //!
 //! [McKeeman1998 p:100 s:Differential Testing] Two or more comparable
 //! systems run the same input; a differing result is a candidate for
@@ -34,9 +30,7 @@ pub mod trace_decode;
 pub mod witness_parse;
 pub mod witnesses;
 
-// The observation schema and its records live in `cellgov_observation`,
-// which the PS3 runner depends on without the runtime; every module is
-// re-exported here under its old path.
+// Keep the original import paths for types shared with the PS3 runner.
 pub use cellgov_observation::{
     console_profile, hardware_capture, identity, manifest, micro_suite, observation,
 };

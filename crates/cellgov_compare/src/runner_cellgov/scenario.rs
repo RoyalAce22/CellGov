@@ -38,12 +38,6 @@ pub fn observe(
 ) -> Result<Observation, ObserveError> {
     let outcome = match result.outcome {
         ScenarioOutcome::Stalled => ObservedOutcome::Completed,
-        // Each of these ends the run, so each reads as a fault:
-        // - a clock overflow or a refused commit, on an invariant
-        //   violation;
-        // - a refused hypercall, on a call the model does not answer;
-        // - a refused host write, on a change a register file cannot
-        //   settle.
         ScenarioOutcome::Faulted
         | ScenarioOutcome::TimeOverflow
         | ScenarioOutcome::CommitRefused(_)
@@ -73,14 +67,11 @@ pub fn observe(
         },
         // Scenario runner has no LV2 host with a TTY surface.
         tty_log: Vec::new(),
-        // A synthetic scenario composes no firmware and no title.
         identity: crate::identity::RunIdentity::default(),
         runner_firmware: None,
     })
 }
 
-/// Decode the binary trace and coalesce into semantic events, stopping
-/// at the first record that does not decode.
 fn extract_events(trace_bytes: &[u8]) -> Result<Vec<ObservedEvent>, TraceDecodeError> {
     let mut events = Vec::new();
     let mut seq: u32 = 0;
@@ -155,11 +146,7 @@ fn extract_events(trace_bytes: &[u8]) -> Result<Vec<ObservedEvent>, TraceDecodeE
     Ok(events)
 }
 
-/// How the two runs of a determinism check disagreed on whether an
-/// observation exists at all.
-///
-/// Most refusals read run state, so two runs of one factory can
-/// refuse differently. Such a refusal is a determinism break.
+/// Disagreement about the presence of an observation or the reason for refusal.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ObserveDisagreement {
     /// The first run refused to observe; the second observed.
@@ -204,22 +191,17 @@ pub enum DeterminismError {
     HashMismatch,
 }
 
-/// A determinism-checked scenario run: what the comparison reads, and
-/// what the host recorded about itself while producing it.
+/// Determinism-checked observation and the first run's separate diagnostic.
 #[derive(Debug, Clone)]
 pub struct CheckedRun {
     /// The observation both runs agreed on, as the first run produced
     /// it.
     pub observation: Observation,
-    /// The first host invariant break of the run [`Self::observation`]
-    /// came from, ready for the driver to report. Diagnostic only: it
-    /// stays out of [`Observation`], whose fields a cross-runner
-    /// comparison reads.
+    /// The first host invariant break. Display this separately from the comparison.
     pub first_invariant_break: Option<String>,
 }
 
-/// Run a scenario factory twice and verify both observations match;
-/// returns the observation, or the first field that diverged.
+/// Return the first observation only if both runs agree.
 ///
 /// Use [`observe_checked`] where the caller reports the run's first host
 /// invariant break.

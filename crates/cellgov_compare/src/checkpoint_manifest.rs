@@ -1,7 +1,4 @@
-//! Checkpoint region manifest shared by every producer of a boot
-//! observation: the CellGov `boot run --observation-manifest` path
-//! and the RPCS3 dump bridge read the same file, so the regions they
-//! capture pair by name.
+//! Shared manifest for matching checkpoint memory captures by region name.
 
 use std::fmt;
 use std::path::Path;
@@ -12,8 +9,8 @@ use serde::Deserialize;
 use crate::runner_cellgov::RegionDescriptor;
 use crate::AddressSpaceId;
 
-/// Region list in declaration order, which is also the order the
-/// RPCS3 dump hook writes them.
+/// Regions in declaration order. The dump bridge reads the captured bytes
+/// in this same order.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct CheckpointManifest {
     /// Regions to capture.
@@ -25,8 +22,8 @@ pub struct CheckpointManifest {
 pub struct CheckpointRegion {
     /// Name the comparison pairs regions by.
     pub name: String,
-    /// Address space the region lives in; 0 (the default) is the boot
-    /// process's, a spawned child's is numbered from 1 in spawn order.
+    /// Address space index. The default is zero for the boot process.
+    /// Child indexes start at one in spawn order.
     #[serde(default)]
     pub space: u32,
     /// Guest address of the first byte, as a hex string (`"0x10000"`,

@@ -18,11 +18,9 @@ pub struct HypercallSiteRow {
     pub pup_sha256: String,
     /// The constant the sites load into r11.
     pub number: u64,
-    /// The real addresses of the `sc` instructions, ascending; never
-    /// empty. Real mode ignores EA bits 0 and 1, so a kernel address
-    /// `0x8000_0000_xxxx_xxxx` is the real address `0x0000_0000_xxxx_xxxx`.
+    /// The real addresses of the `sc` instructions in ascending order. The list is nonempty.
     ///
-    /// [CBE-Handbook p:98 s:4.2.8] Real mode ignores the EA bits above the real address range when it forms the RA.
+    /// Facts: `hw.ppu.real_mode_address_bits`.
     pub sites: Vec<u64>,
 }
 
@@ -199,10 +197,8 @@ pub struct HypercallRow {
     pub state: HypercallState,
 }
 
-/// The family and owning work item of hypercall `number`.
-///
-/// The family is CellGov's grouping, read from the name that
-/// [`hypercall_name`] gives the number.
+/// Returns the family and owning work item for hypercall `number`, using
+/// the name from [`hypercall_name`].
 pub fn hypercall_family(number: u64) -> (&'static str, &'static str) {
     match hypercall_name(number) {
         Some(name) => name_family(name.text),
@@ -322,7 +318,6 @@ pub fn hypercall_rows(
 /// Returns the [`archive::checked_rows`] refusal when `table` does not
 /// hold the columns and the cell kinds of [`HYPERCALL`].
 pub fn census_answered(table: &Table) -> Result<BTreeSet<u64>, ArchiveError> {
-    // The column indexes of `number` and `state` in `HYPERCALL`.
     const NUMBER: usize = 0;
     const STATE: usize = 10;
     let mut answered = BTreeSet::new();
@@ -337,10 +332,8 @@ pub fn census_answered(table: &Table) -> Result<BTreeSet<u64>, ArchiveError> {
 /// The numbers `census` gives the state `answered` that no handler in
 /// `registered` answers, ascending.
 ///
-/// The census may lag the registrations: a newly registered number
-/// keeps its old state until the census is regenerated. A number the
-/// census calls answered and no registration answers is no lag. It is a
-/// fact the registrations contradict.
+/// A newly registered number may be absent or still marked `null_backend`
+/// in the census until the next regeneration.
 pub fn census_contradictions(census: &BTreeSet<u64>, registered: &BTreeSet<u64>) -> Vec<u64> {
     census.difference(registered).copied().collect()
 }

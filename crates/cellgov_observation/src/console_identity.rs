@@ -1,20 +1,15 @@
-//! The console identity an operator serves in place of CellGov's
-//! committed synthetic identity.
+//! Operator-supplied console identity.
 
 use std::fmt;
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
-/// A console identity that a run serves in place of the committed
-/// synthetic identity.
+/// Replaces the synthetic identity for byte parity with the operator's console.
 ///
-/// The operator gives it for byte parity with their own console. A run
-/// under it retires another instruction stream, so no anchor gates the
-/// run. Its text form is
-/// `<product code>,<product sub code>,<MAC address>`, for example
-/// `0x84,0x8,02:00:00:00:00:01`. The MAC address in that form is
-/// MAC-shaped, so the identifier scan of a committed capture finds it.
+/// An override disables the anchor check because it changes the instruction stream.
+/// The text form is `<product code>,<product sub code>,<MAC address>`, for example
+/// `0x84,0x8,02:00:00:00:00:01`. The identifier scan recognizes the MAC address.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct ConsoleIdentityOverride {

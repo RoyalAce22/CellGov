@@ -94,10 +94,7 @@ impl ExecutionUnit for WritingUnit {
     }
 }
 
-/// Writes the guest tick count it read into `range`, once, then
-/// finishes.
-///
-/// The stand-in for a guest that reads the time base and stores it.
+/// Models a guest that reads the clock and stores its value once.
 #[derive(Clone)]
 pub struct ClockWriter {
     id: UnitId,
@@ -158,9 +155,8 @@ impl ExecutionUnit for ClockWriter {
 /// Parks on `sys_timer_usleep`, then writes `value` over `range` once
 /// the deadline fires and finishes.
 ///
-/// The wake waits until no runnable unit's clock is below the deadline.
-/// A unit whose clock lags holds the wake back. A store that another
-/// unit makes past the deadline can run before or after the wake.
+/// A runnable unit whose clock is below the deadline delays the wake.
+/// Another unit's stores past the deadline can land before or after the wake.
 #[derive(Clone)]
 pub struct SleepingWriter {
     id: UnitId,

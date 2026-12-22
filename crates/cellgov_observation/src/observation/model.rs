@@ -1,6 +1,4 @@
-//! Aggregate [`Observation`] and [`ObservationMetadata`] structs.
-//! Constituent types live in sibling submodules ([`super::event`],
-//! [`super::hashes`], [`super::memory`], [`super::outcome`]).
+//! The observation record and its metadata.
 
 use serde::{Deserialize, Serialize};
 
@@ -13,9 +11,7 @@ use crate::observation::outcome::ObservedOutcome;
 /// Per-run metadata recorded alongside an [`Observation`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ObservationMetadata {
-    /// Runner identifier (e.g. `"cellgov"`, `"cellgov-boot"`,
-    /// `"rpcs3-interpreter"`). Compared verbatim in cross-runner
-    /// diffs, so do not include host-environment noise.
+    /// Stable runner identifier, compared verbatim across runs.
     pub runner: String,
     /// `None` when the runner does not expose a step count.
     pub steps: Option<usize>,
@@ -31,8 +27,7 @@ pub struct Observation {
     pub memory_regions: Vec<NamedMemoryRegion>,
     /// Observable events emitted during the run, in dispatch order.
     pub events: Vec<ObservedEvent>,
-    /// `None` for runners that do not expose internal state hashes
-    /// (e.g., RPCS3).
+    /// `None` when the runner supplies no internal state hashes.
     pub state_hashes: Option<ObservedHashes>,
     /// Per-run metadata: runner identity and optional step count.
     pub metadata: ObservationMetadata,
@@ -44,11 +39,7 @@ pub struct Observation {
     /// [`RunIdentity`] for when it is empty.
     #[serde(flatten)]
     pub identity: RunIdentity,
-    /// Firmware version of a runner whose firmware CellGov does not
-    /// manage.
-    ///
-    /// A CellGov run names its firmware in [`Self::identity`], so the
-    /// two are never both set.
+    /// Firmware version for unmanaged firmware. A managed version appears in [`Self::identity`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runner_firmware: Option<String>,
 }
