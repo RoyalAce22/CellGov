@@ -427,11 +427,12 @@ pub(super) fn doubleword0_at(
 /// `table` is the real address of the table, or `None` when the table
 /// has no storage. See [`duplicates`].
 ///
-/// lv1 searches the entry's own group and then the other group. It loads
-/// only doubleword 0 of one entry at a time, skips the written slot, and
-/// stops at the first duplicate [OFW-4.93 lv1 a:0x2D2F48-0x2D2FC4]. So the
-/// search here reads no doubleword 1, no byte of the written slot and no
+/// The search follows lv1's order: the entry's own group, then the other
+/// group. It reads no doubleword 1, no byte of the written slot and no
 /// entry after the first duplicate.
+///
+/// Facts: `docs/reference/facts/lv1/memory.md`, section
+/// `The duplicate search of write_htab_entry`.
 ///
 /// # Errors
 ///
@@ -482,9 +483,8 @@ struct Regions<'a> {
 
 /// The real address of `page`, or why the entry gets none.
 ///
-/// lv1 looks the logical partition address up in the partition's memory
-/// regions and maps the page there [OFW-4.93 lv1 a:0x2D2510]
-/// [OFW-4.93 lv1 a:0x2D30C4]. CellGov models five kinds of region:
+/// lv1 maps the page in the partition's memory region that holds its
+/// logical partition address. CellGov models five kinds of region:
 /// - the mapping of a page table that `regions` holds, whose page lies in
 ///   the table's storage at the same offset;
 /// - a region of a logical SPE, as [`region_page`] answers it for
@@ -499,6 +499,11 @@ struct Regions<'a> {
 /// The page of an MMIO mapping lies in a device's MMIO, which no CellGov
 /// storage holds. Each other page must lie in CellGov's storage. CellGov
 /// refuses a page that lies in an MMIO mapping and in another region.
+///
+/// Facts: `docs/reference/facts/lv1/memory.md`, sections
+/// `write_htab_entry` and `The region function`;
+/// `docs/reference/facts/lv1/device_bus.md`, section
+/// `The MMIO address function`.
 fn real_page(
     firmware: &str,
     regions: Regions<'_>,
@@ -520,12 +525,9 @@ fn real_page(
     let spe = region_page(regions.spes, page.address, page.shift, doubleword1);
     let allocated = storage::region_page(regions.allocated, page.address, page.shift);
     let mmio = mmio_page::mapping_page(firmware, regions.device_bus, page.address, page.shift);
-    // lv1's region function never gives an address that a region of the
-    // partition holds [OFW-4.93 lv1 a:0x2CEDE4-0x2CEDEC], and the region
-    // of each address lies in the 2^e-byte block at that address. So no
-    // two lv1 regions share a page. The MMIO map handler places each
-    // mapping as lv1's allocator does [OFW-4.93 lv1 a:0x2CED84-0x2CED94],
-    // so a page in two regions is a break of the model's own state.
+    // No two lv1 regions share a page, and the MMIO map handler places
+    // each mapping as lv1's allocator does. A page in two regions breaks
+    // the model's own state.
     if mmio.is_some() && (in_mapping.is_some() || spe.is_some() || allocated.is_some()) {
         return Err(NoRealPage::Refused(
             "a valid entry whose page lies in an MMIO mapping and in another region",

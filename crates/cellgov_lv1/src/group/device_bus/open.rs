@@ -138,6 +138,8 @@ const UNREAD_FIRMWARE: UnmodelledError =
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - the call names another device of a bus that passes the checks.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `open_device`, `The open function`, `The open of bus 1 device 0`, `The open hook of bus 1 device 0`, `The open of bus 1 device 1`, `The open of bus 1 device 2`, `The busy answer of the open function` and `The storage bus lookup`.
 pub(crate) fn open_device(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -191,6 +193,8 @@ pub(crate) fn open_device(
 ///
 /// The model assumes that lv1's checks pass and that its allocation
 /// succeeds, as the capture of the 4.93 boot shows.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `The storage bus open method` and `The storage partition check`.
 fn open_storage_bus(r5: u64, state: &DeviceBusState) -> HypercallDisposition {
     if state.storage_bus_open().is_some() {
         return HypercallDisposition::Answered(HypercallAnswer::lv1_status(
@@ -212,6 +216,8 @@ fn open_storage_bus(r5: u64, state: &DeviceBusState) -> HypercallDisposition {
 ///
 /// The model assumes that the partition check passes and that a slot of
 /// the device is free, as the capture of the 4.93 boot shows.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `The open of a storage device` and `The storage partition check`.
 fn open_storage_device(device: u64, r5: u64, state: &DeviceBusState) -> HypercallDisposition {
     if state.storage_device_open(device).is_some() {
         return HypercallDisposition::Answered(HypercallAnswer::lv1_status(

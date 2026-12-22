@@ -82,14 +82,13 @@ pub(crate) struct RaiseState<'a> {
 
 /// Adds lv1's event on the port or irq outlet `id` to `answer`.
 ///
-/// The event function [OFW-4.93 lv1 a:0x2DF808] does these steps:
-/// 1. It returns at once while the object's pending byte is set
-///    [OFW-4.93 lv1 a:0x2DF864-0x2DF86C].
-/// 2. It sets the pending byte [OFW-4.93 lv1 a:0x2DF87C].
-/// 3. For a connected object, it raises the plug's bit in the shadow of
-///    the plug's thread [OFW-4.93 lv1 a:0x2DF8BC-0x2DF8C8]; see [`raise`].
+/// An object with a pending event gets no change. Otherwise the answer
+/// sets the pending byte and, for a connected object, carries the
+/// [`raise`] of its plug.
 ///
 /// The caller gives an `id` that names an object the hypervisor holds.
+///
+/// Facts: `docs/reference/facts/lv1/interrupt.md`, section `The event function`.
 ///
 /// # Errors
 ///
@@ -117,22 +116,17 @@ pub(crate) fn event(
 
 /// Adds lv1's raise of the plug `plug` of the thread `key` to `answer`.
 ///
-/// The raise function [OFW-4.93 lv1 a:0x2C65B8] does these steps:
-/// 1. It changes nothing for a bit that the shadow holds
-///    [OFW-4.93 lv1 a:0x2C65F8-0x2C661C].
-/// 2. It sets the bit in the shadow, and stores the shadow doubleword in
-///    the thread's bitmap [OFW-4.93 lv1 a:0x2C6620-0x2C6634].
-/// 3. For a paused thread, it ANDs the bit with the mask doubleword
-///    [OFW-4.93 lv1 a:0x2C6628] [OFW-4.93 lv1 a:0x2C6680-0x2C6690]. A
-///    nonzero result clears the pause flag and runs the wake list
-///    [OFW-4.93 lv1 a:0x2C6694-0x2C66DC]. The answer then carries the
-///    wake.
-/// 4. For a thread other than the caller, it sends the thread an
-///    interprocessor interrupt [OFW-4.93 lv1 a:0x2C663C-0x2C6650]
-///    [OFW-4.93 lv1 a:0x2C6720-0x2C672C]. For a running thread, the
-///    answer carries [`InterruptChange::ThreadSignalled`]; see
+/// A bit that the shadow holds gets no change. Otherwise the answer
+/// carries these changes:
+/// 1. the shadow doubleword with the bit set, which it also writes to
+///    the thread's bitmap;
+/// 2. for a paused thread whose mask holds the bit, the wake;
+/// 3. for a running thread other than the caller,
+///    [`InterruptChange::ThreadSignalled`]; see
 ///    [`crate::interprocessor`]. A device interrupt has no caller, so a
 ///    running thread of its plug gets the signal.
+///
+/// Facts: `docs/reference/facts/lv1/interrupt.md`, section `The raise function`.
 ///
 /// # Errors
 ///
@@ -203,14 +197,12 @@ pub(crate) fn raise(
 
 /// Adds lv1's clear of the plug `plug` of the thread `key` to `answer`.
 ///
-/// The clear function [OFW-4.93 lv1 a:0x2C3794] does these steps:
-/// 1. It clears the plug's bit in the shadow
-///    [OFW-4.93 lv1 a:0x2C37C0-0x2C37D4]. The answer carries the cleared
-///    doubleword when the bit was set.
-/// 2. It stores the shadow doubleword through +1728 of the thread's
-///    context [OFW-4.93 lv1 a:0x2C37D8]. The answer writes it to the
-///    thread's registered bitmap. For a thread with no bitmap, lv1 stores
-///    it in its own doublewords, and the answer writes nothing.
+/// The answer carries the cleared shadow doubleword when the bit was
+/// set. It writes the doubleword to the thread's registered bitmap. For
+/// a thread with no bitmap, lv1 stores it in its own doublewords, and
+/// the answer writes nothing.
+///
+/// Facts: `docs/reference/facts/lv1/interrupt.md`, section `The clear function`.
 ///
 /// # Errors
 ///
@@ -256,14 +248,12 @@ pub(crate) fn clear(
 /// Whether the status shadow of the thread `key` holds a bit that the
 /// thread's mask holds.
 ///
-/// lv1 makes this test in these places:
-/// - its return [OFW-4.93 lv1 a:0x0FC4-0x1010];
-/// - its pause step [OFW-4.93 lv1 a:0x2C6930-0x2C695C];
-/// - its wake check [OFW-4.93 lv1 a:0x2C6B40-0x2C6B70].
-///
+/// lv1 makes this test in its return, its pause step and its wake check.
 /// The mask doublewords follow the status doublewords of the thread's
 /// bitmap; see [`cellgov_ps3_abi::lv1::interrupt`]. A shadow of 0 holds
 /// no such bit, and the test reads no mask.
+///
+/// Facts: `docs/reference/facts/lv1/interrupt.md`, section `The test of the shadow against the mask`.
 ///
 /// # Errors
 ///

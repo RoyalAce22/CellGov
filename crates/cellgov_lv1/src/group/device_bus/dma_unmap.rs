@@ -61,10 +61,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// mapping of the device gets 0 in r3 and r4 to r10 cleared. The answer
 /// carries the removal of the mapping and of its DMA window.
 ///
-/// lv1 finds the mapping in each region of the device and checks no
-/// partition. The regions of the partition and lv1's own regions hold
-/// distinct bus addresses. So a mapping of the partition that holds r5 is
-/// the mapping that lv1 finds.
+/// A mapping of the partition that holds r5 is the mapping that lv1
+/// finds. lv1's lookup checks no partition, and lv1's own regions hold
+/// other bus addresses.
 ///
 /// The model makes these assumptions:
 /// - The device's region list holds lv1's own captured regions of the
@@ -80,6 +79,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - r4 names a device of bus 1 other than devices 0, 1 and 2;
 /// - no mapping of the partition holds r5, and r5 is in lv1's own region
 ///   of the device.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `unmap_device_dma_region`, `The DMA unmap function`, `The device's DMA unmap function`, `The DMA mapping lookup at +208` and `Device 0's DMA unmap entry at +184`.
 pub(crate) fn unmap_region(
     request: &HypercallRequest,
     firmware: Option<&str>,

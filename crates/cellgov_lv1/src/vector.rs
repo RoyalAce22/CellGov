@@ -13,6 +13,8 @@
 //!   [`table::HYPERCALL_TABLE_SITES`].
 //! - CellGov reads which entries are invalid, and which are
 //!   problem-state callable, only from the live 4.93 table.
+//!
+//! Facts: `docs/reference/facts/lv1/dispatch.md`, sections `The sc vector` and `The rfid return`.
 
 use cellgov_ps3_abi::lv1::dispatch::{PROBLEM_STATE_DENIED_R3, UNKNOWN_HYPERCALL_R3};
 use cellgov_ps3_abi::lv1::table::{self, TableEntry, HYPERCALL_TABLE_ENTRIES};

@@ -2,27 +2,16 @@
 //! `destruct_event_receive_port`, and the event receive ports that the
 //! hypervisor keeps for the partition.
 //!
-//! lv1 frees the id of a destroyed port at a time that CellGov does not
-//! know. So the hypervisor keeps that id as released, and hashes it.
-//!
-//! lv1 reads no input register, and keeps no thread in the port it
-//! constructs. So the hypervisor keys each port by its id alone.
-//!
-//! lv1 takes the port id from the partition's object table, and later
-//! interrupt calls look the port up by that id; see
-//! [`cellgov_ps3_abi::lv1::event_port`]. So the hypervisor keeps each
-//! port, and hashes it.
-//!
-//! lv1 constructs each irq outlet of a logical SPE with the port
-//! constructor, and `connect_irq_plug_ext` connects an outlet as it
-//! connects a port; see [`cellgov_ps3_abi::lv1::spe`]. So the state also
-//! keeps the outlets, apart from the ports, and hashes them.
-//!
-//! An event sets the pending byte of a port or irq outlet, and a later
-//! call reads it; see [`cellgov_ps3_abi::lv1::send_event`].
-//! `end_of_interrupt_ext` clears it; see
-//! [`cellgov_ps3_abi::lv1::end_of_interrupt`]. So the state keeps the
-//! ports and irq outlets with a pending event, and hashes them.
+//! The state keeps each port by its id alone, because lv1 keeps no
+//! thread in the port that it constructs; see
+//! [`cellgov_ps3_abi::lv1::event_port`]. The state also keeps these:
+//! - the irq outlets, apart from the ports; lv1 constructs an outlet with
+//!   the port constructor; see [`cellgov_ps3_abi::lv1::spe`];
+//! - the ports and outlets with a pending event; see
+//!   [`cellgov_ps3_abi::lv1::send_event`] and
+//!   [`cellgov_ps3_abi::lv1::end_of_interrupt`];
+//! - the released ids, which lv1 frees at a time that CellGov does not
+//!   know.
 //!
 //! Console captures give the port id of each call of the GameOS kernel's
 //! boot, by the call's hardware thread, its `sc` address and its place

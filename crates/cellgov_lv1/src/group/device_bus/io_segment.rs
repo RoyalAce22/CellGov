@@ -81,15 +81,16 @@ const NO_PAGE: UnmodelledError = UnmodelledError::new(
 ///   shows.
 /// - lv1's allocations of the segment object and its page table succeed.
 ///
-/// When the partition holds segments 0 to 7, lv1's first free segment is
-/// above 7 or there is none. Both paths give back -1, and the call gets
-/// `LV1_BUSY`, zero-extended, before lv1 sizes the page table
+/// When the partition holds segments 0 to 7, the call gets `LV1_BUSY`,
+/// zero-extended, before lv1 sizes the page table
 /// [OFW-4.93 lv1 a:0x2D954C-0x2D9550] [OFW-4.93 lv1 a:0x2D960C-0x2D9610]
 /// [OFW-4.93 lv1 a:0x2D9974-0x2D9980] [OFW-4.93 lv1 a:0x2DA198-0x2DA1A4].
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the worker for `firmware`;
 /// - the size is below one page.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `allocate_io_segment`, `The I/O segment function` and `The kernel's I/O segment call`.
 pub(crate) fn allocate_segment(
     request: &HypercallRequest,
     firmware: Option<&str>,

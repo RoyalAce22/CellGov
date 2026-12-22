@@ -54,9 +54,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - lv1 holds no segment up to 7 for itself, as the capture after boot
 ///   shows.
 /// - lv1 finds the partition's record in the address space, so the
-///   release marks the segment free [OFW-4.93 lv1 a:0x2D8C20-0x2D8C44].
-///   When lv1 does not find the record, it answers 0 and leaves the
-///   segment held [OFW-4.93 lv1 a:0x2D8F60-0x2D8F64].
+///   release marks the segment free. When lv1 does not find the record,
+///   it answers 0 and leaves the segment held.
 ///
 /// lv1 removes the segment's I/O page table entries in the release, and
 /// so does the change.
@@ -64,6 +63,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the worker for `firmware`;
 /// - the segment is above 7.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `release_io_segment` and `The I/O segment release function`.
 pub(crate) fn release_segment(
     request: &HypercallRequest,
     firmware: Option<&str>,

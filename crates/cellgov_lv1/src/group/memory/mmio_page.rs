@@ -7,6 +7,9 @@
 //! [`WRITE_HTAB_MMIO_PAGE_SIZE_R3`]. CellGov holds no storage for that
 //! address.
 //!
+//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections
+//! `The MMIO memory region` and `The page size check of an MMIO page`.
+//!
 //! [`STORED_MEMORY_LIMIT`]: cellgov_ps3_abi::lv1::page_table::STORED_MEMORY_LIMIT
 
 use cellgov_ps3_abi::lv1::device_bus::{

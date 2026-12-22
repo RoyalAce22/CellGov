@@ -166,6 +166,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - the partition holds each captured region of the device;
 /// - no console capture gives the size and the page shift of the
 ///   device's next region.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `allocate_device_dma_region`, `The DMA region allocate path`, `The DMA region pool`, `The DMA region slots of devices 1 and 2` and `The order of the DMA regions`.
 pub(crate) fn allocate_region(
     request: &HypercallRequest,
     firmware: Option<&str>,

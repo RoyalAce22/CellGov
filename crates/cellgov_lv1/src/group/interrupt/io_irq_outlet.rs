@@ -5,24 +5,17 @@
 //! - `destruct_io_irq_outlet` (121) removes the outlet's binding and its
 //!   plug connection, and destroys it.
 //!
-//! lv1 frees the id of a destroyed outlet at a time that CellGov does not
-//! know. So the hypervisor keeps that id as released, and hashes it.
+//! The hypervisor keeps the outlet with the other irq outlets, and keeps
+//! each binding of an interrupt id to its outlet. A device interrupt
+//! reaches the outlet through that binding. lv1 frees the id of a
+//! destroyed outlet at a time that CellGov does not know, so the
+//! hypervisor keeps that id as released.
 //!
-//! lv1 takes the outlet's id from the partition's object table, so the
-//! partition's other objects decide it; see
+//! lv1 takes the outlet's id from the partition's object table; see
 //! [`cellgov_ps3_abi::lv1::io_irq_outlet`]. A console capture gives the
 //! id of each call of the GameOS kernel's boot, by the call's `sc`
 //! address and its interrupt id. So the handler reads
 //! [`HypercallRequest::pc`], although lv1 does not read it.
-//!
-//! lv1 constructs the outlet with the port constructor's object
-//! constructor, and `connect_irq_plug_ext` connects it as it connects an
-//! outlet of a logical SPE. So the hypervisor keeps the outlet with the
-//! other irq outlets, and hashes it.
-//!
-//! lv1 binds the outlet to the interrupt id in a table that the id
-//! indexes, and a device interrupt reaches the outlet through that table.
-//! So the hypervisor keeps each binding, and hashes it.
 
 use std::collections::BTreeMap;
 
@@ -97,13 +90,9 @@ impl LaneValue for IoIrqBinding {
 
 /// The irq outlet that hypercall 120 bound to each device interrupt id.
 ///
-/// The handler binds the outlet to the interrupt id
-/// [OFW-4.93 lv1 a:0x2C0760-0x2C0778]. lv1's io irq table holds the
-/// outlet in its entry at +40 + 24 * id, and the bind fails while that
-/// entry holds an outlet whose word at +8, shifted right by 2, is not 0
-/// [OFW-4.93 lv1 a:0x2C03F8-0x2C0424]. The console capture
-/// [`cellgov_ps3_abi::lv1::io_irq_outlet::IO_IRQ_OUTLET_CAPTURE`] finds 4
-/// in that word of each bound outlet. So one id holds one outlet.
+/// One interrupt id holds one outlet.
+///
+/// Facts: `docs/reference/facts/lv1/interrupt.md`, section `construct_io_irq_outlet`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct IoIrqBindingState {
     outlets: BTreeMap<u64, u64>,
@@ -160,22 +149,15 @@ impl IoIrqBindingState {
 /// the new outlet to the interrupt id r3.
 ///
 /// The call is a refusal when `bindings` already binds an outlet to r3.
-/// lv1 loads its io irq table from one global word, so every partition
-/// shares it [OFW-4.93 lv1 a:0x2C06AC-0x2C06B8].
+/// Every partition shares lv1's io irq table, and the bind also depends
+/// on words that CellGov does not hold.
 ///
-/// Whether the bind fails also depends on two more words:
-/// - the word at +8 of the bound outlet
-///   [OFW-4.93 lv1 a:0x2C03F8-0x2C0424];
-/// - a second word of that table [OFW-4.93 lv1 a:0x2C0428-0x2C0438].
+/// A failed lv1 bind returns
+/// [`cellgov_ps3_abi::lv1::io_irq_outlet::IO_IRQ_OUTLET_BUSY_R3`] and
+/// keeps the new outlet's object id. No object of the hypervisor holds
+/// that id, and it changes the ids of later objects.
 ///
-/// CellGov holds neither word. When lv1's bind fails, the handler returns
-/// [`cellgov_ps3_abi::lv1::io_irq_outlet::IO_IRQ_OUTLET_BUSY_R3`]
-/// [OFW-4.93 lv1 a:0x2C0770-0x2C0778] [OFW-4.93 lv1 a:0x2C0940-0x2C0950].
-/// That path does not destroy the outlet that the handler constructed
-/// before the bind. The constructor took the outlet's id from the
-/// partition's free-id bitmap [OFW-4.93 lv1 a:0x2CA3DC-0x2CA3EC]. So a
-/// failed call keeps an object id that no object of the hypervisor holds.
-/// That id changes the ids of later objects.
+/// Facts: `docs/reference/facts/lv1/interrupt.md`, section `construct_io_irq_outlet`.
 pub(crate) fn construct_and_bind(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -291,7 +273,6 @@ pub(crate) fn construct_outlet(
 ///
 /// The answer carries no change for the two words that lv1's unbind writes
 /// in its io irq table and in the window of the BE's I/O interface 1. The
-/// hypervisor models neither lv1's heap nor a register of that window. The
 /// binding and the plug's bit hold the routing that those words record.
 ///
 /// See [`cellgov_ps3_abi::lv1::io_irq_outlet`] for lv1's steps. r3 gets
@@ -309,6 +290,10 @@ pub(crate) fn construct_outlet(
 /// - no storage holds the status doubleword of the plug.
 ///
 /// `uart_outlet` is the virtual UART's irq outlet, which r3 can name too.
+///
+/// Facts: `docs/reference/facts/lv1/interrupt.md`, section
+/// `destruct_io_irq_outlet`; `docs/reference/facts/lv1/uart.md`, section
+/// `The irq outlet`.
 pub(crate) fn destruct_outlet(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -323,20 +308,9 @@ pub(crate) fn destruct_outlet(
         );
     };
     let id = request.r(3);
-    // [OFW-4.93 lv1 a:0x315A64-0x315A70] [OFW-4.93 lv1 a:0x315BE8-0x315BF0]
-    // The worker of `construct_logical_spe` gives the object constructor
-    // [OFW-4.93 lv1 a:0x3192C0] the word 0 for +136 of the outlets of
-    // classes 0 and 1, and the word of TOC slot r2 - 488 for class 2
-    // [OFW-4.93 lv1 a:0x319310]. Neither is the word of slot r2 - 10536
-    // [OFW-4.93 lv1 a:0x359E54] [OFW-4.93 lv1 a:0x357714], so each outlet of
-    // a logical SPE fails the handler's check of +136.
+    // Each outlet of a logical SPE fails the handler's check of +136.
     let spe_outlet = state.spes.owns_outlet(firmware, id);
-    // [OFW-4.93 lv1 a:0x2F14AC] The virtual UART's configure step gives the
-    // outlet constructor the word of TOC slot r2 - 6032, which the
-    // constructor stores at +136 [OFW-4.93 lv1 a:0x2DF710]. That slot
-    // [OFW-4.93 lv1 a:0x3588A8] holds another word than slot r2 - 10536
-    // [OFW-4.93 lv1 a:0x357710], so the UART's outlet fails the handler's
-    // check of +136 [OFW-4.93 lv1 a:0x2BFF54-0x2BFF60].
+    // The virtual UART's outlet fails the handler's check of +136.
     if state.ports.port(id).is_some()
         || state.spes.spe(id).is_some()
         || state.spaces.space(id).is_some()

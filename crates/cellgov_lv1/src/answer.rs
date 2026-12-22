@@ -137,22 +137,16 @@ impl HypercallAnswer {
     /// The exact `r3` and the `outputs` from r4 that lv1 returns, with no
     /// memory write.
     ///
-    /// Each register after `outputs`, up to r10, gets 0:
-    /// - The vector's entry `dcbz` [OFW-4.93 lv1 a:0x0C00-0x0C08] zeroes
-    ///   the 128-byte block at HSPRG0 - 0x6A80, which holds the return
-    ///   slots of r3 to r10 where HSPRG0 is 128-byte aligned.
-    /// - The return path [OFW-4.93 lv1 a:0x1040-0x1068] loads r3 to r10
-    ///   from those slots.
-    /// - A handler that lv1 calls directly writes only the slots of its
-    ///   outputs, as hypercall 74 does [OFW-4.93 lv1 a:0x2EBDA8-0x2EBDC4].
-    /// - The `lv1_problem_state_sc` capture shows r4 to r10 at 0 after an
-    ///   answer that writes only the r3 slot.
+    /// Each register after `outputs`, up to r10, gets 0. The vector's
+    /// entry zeroes the return slots, and a handler that lv1 calls
+    /// directly writes only the slots of its outputs.
     ///
-    /// lv1 sends some numbers to a service through its dispatcher. The
-    /// dispatcher copies seven reply words into the slots
-    /// [OFW-4.93 lv1 a:0x2C8B14-0x2C8B34]. A service that writes fewer
-    /// words leaves lv1's own stack data in the rest, and CellGov does not
-    /// model that data.
+    /// lv1 sends some numbers to a service through its dispatcher, which
+    /// copies seven reply words into the slots. A service that writes
+    /// fewer words leaves lv1's own stack data in the rest, and CellGov
+    /// does not model that data.
+    ///
+    /// Facts: `docs/reference/facts/lv1/dispatch.md`, sections `The sc vector` and `The hrfid return`; `docs/reference/facts/lv1/device_bus.md`, section `allocate_io_segment`.
     pub fn lv1_status<const N: usize>(r3: u64, outputs: [u64; N]) -> Self {
         const { assert!(N <= MAX_OUTPUTS as usize, "more outputs than r4 to r10") };
         let mut registers = OutputRegisters::default();

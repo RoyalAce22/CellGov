@@ -108,6 +108,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - r5 lies in a mapping of the device past the mapping's start;
 /// - a valid entry of a page table in `storage` maps a page of the
 ///   mapping's MMIO; see [`maps_mmio`].
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `unmap_device_mmio_region`, `The MMIO unmap function`, `The device's MMIO unmap function`, `The MMIO mapping find function` and `The MMIO free`.
 pub(crate) fn unmap_mmio(
     request: &HypercallRequest,
     firmware: Option<&str>,

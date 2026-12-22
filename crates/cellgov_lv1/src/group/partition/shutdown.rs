@@ -1,17 +1,14 @@
 //! Hypercall 44, `shutdown_logical_partition`: the end of the caller's
 //! partition.
 //!
-//! lv1's handler [OFW-4.93 lv1 a:0x2EBF5C-0x2EC080] passes the command in
-//! r3 to the partition's state change [OFW-4.93 lv1 a:0x2CBCBC-0x2CBF68].
-//! That routine does these steps for a running partition, state 0:
-//! 1. It keeps the command, and does not check it.
-//! 2. It moves the partition to an ending state.
-//! 3. It tells each listener of the partition.
+//! For a running partition, state 0, lv1 keeps the command from r3
+//! without a check, starts the end of the partition, and returns
+//! `LV1_SUCCESS`. A partition in a later state gets `LV1_WRONG_STATE` or
+//! `LV1_SUCCESS`, and its state does not change. The partition that
+//! CellGov runs is in state 0 at every call, because the first call ends
+//! the run.
 //!
-//! The handler then returns `LV1_SUCCESS`. A partition in a later state
-//! gets `LV1_WRONG_STATE` or `LV1_SUCCESS`, and its state does not
-//! change. The partition that CellGov runs is in state 0 at every call,
-//! because the first call ends the run.
+//! Facts: `docs/reference/facts/lv1/partition.md`, section `shutdown_logical_partition`.
 
 use cellgov_ps3_abi::lv1::call::SHUTDOWN_LOGICAL_PARTITION;
 

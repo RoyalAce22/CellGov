@@ -11,22 +11,24 @@
 //! - a device MMIO mapping.
 //!
 //! The set also holds these regions, which CellGov does not hold:
-//! - The region at address 0 that the function's fixed path inserts
-//!   [OFW-4.93 lv1 a:0x2CEC88-0x2CEC94] [OFW-4.93 lv1 a:0x2CED2C-0x2CED30]
-//!   [OFW-4.93 lv1 a:0x2CEE3C-0x2CEE84]. A counter address holds an
-//!   exponent of 12 or more in bits 42 to 47, so it never equals 0.
+//! - The region at address 0 that the function's fixed path inserts. A
+//!   counter address holds an exponent of 12 or more in bits 42 to 47,
+//!   so it never equals 0.
 //! - The regions that lv1 made before the partition's kernel started,
 //!   with the counter values below the boot value. No source gives their
-//!   sizes. So CellGov refuses a counter value whose address field holds
+//!   sizes, so CellGov refuses a counter value whose address field holds
 //!   one of those values.
 //!
 //! No read shows whether lv1's teardown of a logical SPE takes its area
-//! and shadow address out of the set. So CellGov refuses a counter value
+//! and shadow address out of the set, so CellGov refuses a counter value
 //! whose address is one of them.
 //!
 //! Each call that creates a region draws from one [`CounterDraw`], so
 //! every such call shares the counter and its value at the partition's
 //! start.
+//!
+//! Facts: `docs/reference/facts/lv1/memory.md`, sections
+//! `The region function` and `The region teardown`.
 
 use std::collections::BTreeSet;
 
@@ -43,12 +45,12 @@ use crate::group::state::GroupStates;
 pub(crate) struct HeldRegions {
     /// The address of each region that lv1's set holds.
     held: BTreeSet<u64>,
-    /// The area and shadow address of each destroyed logical SPE. lv1's
-    /// teardown clears the region that a region map holds at each
-    /// address, and the map entry stays
-    /// [OFW-4.93 lv1 a:0x2D06FC-0x2D0710] [OFW-4.93 lv1 a:0x2CF208-0x2CF234].
-    /// No read shows whether that map is the set that an allocation
-    /// searches, or whether an allocation finds such an entry.
+    /// The area and shadow address of each destroyed logical SPE.
+    ///
+    /// No read shows whether lv1's set still holds these addresses.
+    ///
+    /// Facts: `docs/reference/facts/lv1/memory.md`, section
+    /// `The region teardown`.
     destroyed: BTreeSet<u64>,
 }
 

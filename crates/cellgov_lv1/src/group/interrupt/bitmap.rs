@@ -9,14 +9,10 @@
 //! own [`IrqStateBitmapKey`].
 //!
 //! lv1 sets a bit in a registered bitmap for an interrupt on a plug
-//! connected to the thread; see [`cellgov_ps3_abi::lv1::interrupt`]. So
-//! a later interrupt call reads the bitmaps, and the hypervisor hashes
-//! them.
-//!
+//! connected to the thread; see [`cellgov_ps3_abi::lv1::interrupt`].
 //! lv1 keeps that bit in the status shadow of the thread's lv1 context
 //! too, and copies the shadow to each bitmap that the thread registers.
-//! So the hypervisor keeps each thread's shadow beside its bitmap, and
-//! hashes it.
+//! So the hypervisor keeps each thread's shadow beside its bitmap.
 
 use std::collections::BTreeMap;
 

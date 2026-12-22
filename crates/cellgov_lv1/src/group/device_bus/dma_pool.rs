@@ -4,44 +4,12 @@
 //! - after a first region that no console capture gives;
 //! - while the partition holds no region of the device.
 //!
-//! After a first region of the empty-pool answer and no free, a region of
-//! the partition made each block, so the search runs on the same rebuilt
-//! blocks as after a free.
-//!
-//! A close of the device and `free_device_dma_region` reach the same free
-//! method. lv1's free calls the device's method at +112 with the region's
-//! address [OFW-4.93 lv1 a:0x2276C8-0x2276E4]. That method reaches the
-//! pool's release [OFW-4.93 lv1 a:0x22D918-0x22D924]
-//! [OFW-4.93 lv1 a:0x22CEE0-0x22CEE4]. The release passes the address to
-//! the free function of the allocator that the pool's word at +160
-//! selects [OFW-4.93 lv1 a:0x22CA78-0x22CB08]. That function removes the
-//! region's entry from its block [OFW-4.93 lv1 a:0x22AB28-0x22AB70]:
-//! - A block that keeps another entry stays in the allocator, with a gap
-//!   where the entry was. The next search tries that gap
-//!   [OFW-4.93 lv1 a:0x22ADC4-0x22AE34], unless the entry was the
-//!   block's head. The search starts at the end of the head entry
-//!   [OFW-4.93 lv1 a:0x22AD74-0x22ADC0].
-//! - An emptied block leaves the allocator and gives back its segment
-//!   [OFW-4.93 lv1 a:0x22AC18-0x22AC3C] [OFW-4.93 lv1 a:0x2D8AA8-0x2D8AB4].
-//!   The free's two checks fail only after lv1 destroys the owner of the
-//!   partition's blocks [OFW-4.93 lv1 a:0x2D7658-0x2D7680]
-//!   [OFW-4.93 lv1 a:0x2CBF6C-0x2CC0FC] [OFW-4.93 lv1 a:0x3049C8].
-//!
-//! So lv1's blocks of the device are the blocks that hold the partition's
-//! regions, and each block's entries are those regions. The model
-//! rebuilds those blocks from the partition's regions and runs lv1's
-//! search on them; see [`cellgov_ps3_abi::lv1::device_bus`]. A new block
-//! takes the first free segment of the device's own range in ascending
-//! order [OFW-4.93 lv1 a:0x2D9634-0x2D96A8].
-//!
-//! The answer holds for the device of the freed region alone. lv1's init
-//! gives the pool's word at +160 the value 2 for device 0, 8 for device 1
-//! and 9 for device 2 [OFW-4.93 lv1 a:0x3A9924-0x3A9938]
-//! [OFW-4.93 lv1 a:0x3A9A4C-0x3A9A5C] [OFW-4.93 lv1 a:0x3A9AA0-0x3A9AB0].
-//! Each value selects an allocator with ranges of its own
-//! [OFW-4.93 lv1 a:0x22CD58-0x22CD90] [OFW-4.93 lv1 a:0x22A1F0-0x22A214],
-//! and the ranges of two devices do not overlap. A free gives back only
-//! the segment of the freed address [OFW-4.93 lv1 a:0x2D8974-0x2D8990].
+//! In the first two states, lv1's blocks of the device are the blocks
+//! that hold the partition's regions, and each block's entries are those
+//! regions. The model rebuilds those blocks from the partition's regions
+//! and runs lv1's search on them; see [`cellgov_ps3_abi::lv1::device_bus`].
+//! Each device has an allocator with ranges of its own, so the answer
+//! holds for the device of the freed region alone.
 //!
 //! The model makes these assumptions:
 //! - No other caller claims a segment of the device's range. The I/O
@@ -50,6 +18,8 @@
 //!   the block entries shows that after boot.
 //! - Each block takes one segment. The model answers no region of more
 //!   than a segment, which would make a larger block.
+//!
+//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections `The bus address release of the close entry`, `The segment give-back of the close entry`, `The segment owner`, `The owner's event 3`, `The DMA region pool of each device`, `The I/O segments of the DMA region allocators` and `The DMA block search`.
 
 use cellgov_ps3_abi::lv1::device_bus::{
     dma_block_size, dma_page_size, dma_region_rounded_size, DmaAllocator, DMA_BLOCK_SIZE_MAX,
@@ -116,9 +86,9 @@ struct Block {
 impl Block {
     /// The block's size, when its region at offset 0 holds.
     ///
-    /// lv1 places a region at offset 0 only when it makes the block, and
-    /// the search never tries the gap before the head entry. So the
-    /// region at offset 0 made the block.
+    /// The region at offset 0 is the region that made the block.
+    ///
+    /// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `The DMA block search` and `A new DMA block`.
     fn size(&self, scale: u64) -> Option<u64> {
         match self.entries.first() {
             Some(&(0, size)) => dma_block_size(size, self.page_shift, scale),
@@ -257,17 +227,11 @@ pub(crate) fn refill_address(
 /// 2^`page_shift` bytes, while the partition holds no region of the
 /// device of `allocator`.
 ///
-/// The allocator then holds no block of the partition:
-/// - lv1 makes the partition's allocator on its first call, with an empty
-///   block list [OFW-4.93 lv1 a:0x22CCA8-0x22CCB0]
-///   [OFW-4.93 lv1 a:0x22CD88-0x22CD90] [OFW-4.93 lv1 a:0x22A204].
-/// - A free or a close of the last region empties each block, and lv1
-///   gives back its segment; see the module documentation.
+/// The allocator then holds no block of the partition, and the search
+/// makes a new block at the first segment of the range, whatever the
+/// size.
 ///
-/// So the search makes a new block of the first free segment of the
-/// range. The console capture of lv1's segment bitmap after boot holds a
-/// segment of each range only where a block of the partition lies. So
-/// the new block takes the range's first segment, whatever the size.
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `The first use of a DMA allocator`, `A new DMA block` and `The I/O segments of the DMA region allocators`.
 ///
 /// # Errors
 ///

@@ -2,29 +2,21 @@
 //! bound to it. No hypercall gives this event.
 //!
 //! A device interrupt reaches lv1 through the IIC of a PPE thread. lv1's
-//! external interrupt handler drains the thread's interrupt pending port
-//! [OFW-4.93 lv1 a:0x2C2E84-0x2C2EBC]. For each entry, it takes bits 52
-//! to 55 [OFW-4.93 lv1 a:0x2C2F18], the low four bits of the interrupt
-//! source field, which names the unit that sent the interrupt
-//! [CBEA p:260 s:21.3]. It then calls the function that a table of the
-//! IIC object gives for that source [OFW-4.93 lv1 a:0x2C2F24-0x2C2F50].
-//!
-//! lv1's poll of the device interrupt controller gives a bound outlet
-//! its event [OFW-4.93 lv1 a:0x2C0CBC-0x2C0CF4]; see
-//! [`cellgov_ps3_abi::lv1::end_of_interrupt`]. lv1's setup registers the
-//! poll, with the system's device interrupt table, as the function for
-//! source 11 in an interrupt object of each of the two hardware threads
-//! [OFW-4.93 lv1 a:0x3155AC-0x315620]. The registration writes the entry
-//! layout that the call above reads [OFW-4.93 lv1 a:0x3AE968-0x3AE98C].
-//! No image read gives these facts:
+//! external interrupt handler calls the function that the IIC object
+//! gives for the interrupt's source. lv1's poll of the device interrupt
+//! controller, the function for source 11, gives a bound outlet its
+//! event; see [`cellgov_ps3_abi::lv1::end_of_interrupt`]. No image read
+//! gives these facts:
 //! - the source that a device interrupt has at the IIC, and so which
-//!   function the table gives for it;
+//!   function the IIC object gives for it;
 //! - which hardware thread the IIC sends a device interrupt to.
 //!
 //! So CellGov runs lv1's event on the bound outlet, as a hypercall's
 //! event runs it; see [`crate::group::interrupt::raise::event`]. The
 //! event has no caller, so a running thread of the outlet's plug gets an
 //! interprocessor interrupt; see [`crate::interprocessor`].
+//!
+//! Facts: `docs/reference/facts/lv1/dispatch.md`, section `The device interrupt`.
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;

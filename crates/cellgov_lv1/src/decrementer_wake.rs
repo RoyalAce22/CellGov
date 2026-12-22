@@ -1,29 +1,17 @@
 //! The decrementer wake of a thread that lv1 paused in mode 0.
 //!
-//! lv1 arms a timer for the paused thread as it saves the thread. The
-//! deadline is the time base plus the decrementer, sign-extended
-//! [OFW-4.93 lv1 a:0x2C6110-0x2C613C]. lv1 arms it only while the pause
-//! flag and the wake flag are both set [OFW-4.93 lv1 a:0x2C6264-0x2C629C].
-//! When the timer fires with the pause flag set, lv1 does these steps
-//! under the PPE lock [OFW-4.93 lv1 a:0x2C5CC8-0x2C5D3C]:
-//! - it sets the byte at +1830, the pending decrementer interrupt;
-//! - it clears the pause flag;
-//! - it runs the wake list.
+//! lv1's timer ends the pause at the thread's deadline, the time base
+//! plus the decrementer. It sets the byte at +1830, the pending
+//! decrementer interrupt. The `pause` handler returns r3 = 0 whatever
+//! ended the pause, so the answer that the call gave when the thread
+//! paused is the answer of the wake.
 //!
-//! The thread then returns from `pause`. The handler returns r3 = 0
-//! whatever ended the pause: it sets r31 to 0 before it calls the pause
-//! step [OFW-4.93 lv1 a:0x2EB6F8], and returns r31 as r3
-//! [OFW-4.93 lv1 a:0x2EB76C]. So the answer of the call, given when the
-//! thread paused, is the answer of the wake.
+//! The [`ThreadResume`] of the wake sets
+//! [`ThreadResume::clears_decrementer`], so the thread reads DEC = 0 at
+//! its resume. This holds also after a pause whose decrementer was
+//! already negative.
 //!
-//! On the return, lv1 clears the byte at +1830 and writes DEC = 0
-//! [OFW-4.93 lv1 a:0x2C425C-0x2C4274]. So the [`ThreadResume`] of the
-//! wake sets [`ThreadResume::clears_decrementer`], and the thread reads
-//! DEC = 0 at its resume. This holds also after a pause whose decrementer
-//! was already negative.
-//!
-//! [CBE-Handbook p:321 s:10.8.2.1] A suspended PPE thread resumes on a
-//! decrementer interrupt when TSCR enables that wake for the thread.
+//! Facts: `docs/reference/facts/lv1/dispatch.md`, section `The decrementer wake`.
 
 use cellgov_event::UnitId;
 use cellgov_mem::GuestMemory;

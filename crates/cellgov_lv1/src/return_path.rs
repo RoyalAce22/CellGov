@@ -1,31 +1,20 @@
 //! What lv1's two returns from its `sc` vector leave in r0, r11, r12,
 //! CR, LR and CTR, beside r3 to r10.
 //!
-//! The vector returns one of two ways:
-//! - A number past the end of the table returns through `rfid`
-//!   [OFW-4.93 lv1 a:0x0C44-0x0C58].
-//! - Every number in the table returns through `hrfid`
-//!   [OFW-4.93 lv1 a:0x1038-0x107C], after its handler or the vector's
-//!   problem-state refusal.
-//!
-//! The `hrfid` return writes HSRR0 and HSRR1 [OFW-4.93 lv1 a:0x1070-0x1074].
-//! Only a return that delivers an external interrupt writes SRR0 and
-//! SRR1: the raise writes the pc and MSR that the vector saved from them
-//! at entry [OFW-4.93 lv1 a:0x18F0-0x18F8]. So the caller keeps the SRR0
-//! and SRR1 that its `sc` set.
-//!
-//! The `lv1_sc_return_registers` capture shows both returns from a
-//! problem-state caller. CellGov's hypervisor gives no decrementer
-//! request, so the `hrfid` values here assume that the return does not
-//! call the function that sets the decrementer to 0
-//! [OFW-4.93 lv1 a:0x104C-0x1050].
+//! A number past the end of the table returns through `rfid`. Every
+//! number in the table returns through `hrfid`. Unless the return
+//! delivers an external interrupt, the caller keeps the SRR0 and SRR1
+//! that its `sc` set. CellGov's hypervisor gives no decrementer request,
+//! so the `hrfid` values here assume that the return does not set the
+//! decrementer to 0.
 //!
 //! The `hrfid` return raises the caller's external interrupt when the
-//! caller's status shadow and mask share a bit
-//! [OFW-4.93 lv1 a:0x1010-0x101C]; see
+//! caller's status shadow and mask share a bit; see
 //! [`cellgov_ps3_abi::lv1::interrupt_mask`]. [`external_raise`] gives
 //! what the raise does, and [`delivering_table`] gives the registers that
 //! the return leaves after a delivery.
+//!
+//! Facts: `docs/reference/facts/lv1/dispatch.md`, sections `The rfid return`, `The hrfid return` and `The external interrupt raise`.
 
 use cellgov_ps3_abi::hw::ppu_interrupt::SRR1_INTERRUPT_INFO;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_EE, MSR_INTERRUPT_CLEARED};
@@ -253,10 +242,10 @@ pub(crate) fn table(
 /// The registers that the return through `hrfid` gives a caller whose
 /// external interrupt lv1 raises with `delivery`.
 ///
-/// The registers are those of [`table`], except r11 and r12. lv1 loads
-/// them from the saved pc and MSR [OFW-4.93 lv1 a:0x1038-0x103C] after the
-/// raise replaced those two values [OFW-4.93 lv1 a:0x190C-0x1914]. So r11
-/// is the vector, and r12 is the new MSR.
+/// The registers are those of [`table`], except that r11 is the vector
+/// and r12 is the new MSR.
+///
+/// Facts: `docs/reference/facts/lv1/dispatch.md`, sections `The hrfid return` and `The external interrupt raise`.
 pub(crate) fn delivering_table(
     problem_state: bool,
     firmware: Option<&str>,

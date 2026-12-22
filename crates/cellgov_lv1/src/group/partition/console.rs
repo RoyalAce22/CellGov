@@ -9,6 +9,10 @@
 //! the reference console; see [`cellgov_ps3_abi::lv1::console`]. With the
 //! gate off, lv1 keeps no console state, so no call here keeps state.
 //! The sink is CellGov's own: lv1 drops the bytes of a send.
+//!
+//! Facts: `docs/reference/facts/lv1/partition.md`, sections
+//! `comm_dev_logical_console_construct`, `comm_dev_logical_console_send`
+//! and `comm_dev_logical_console_flush`.
 
 use cellgov_ps3_abi::lv1::call::{
     LOGICAL_CONSOLE_CONSTRUCT, LOGICAL_CONSOLE_DESTRUCT, LOGICAL_CONSOLE_FLUSH,

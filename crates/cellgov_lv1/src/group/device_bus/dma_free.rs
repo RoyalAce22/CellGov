@@ -60,10 +60,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// partition that holds no mapping gets 0 in r3 and r4 to r10 cleared.
 /// The answer carries the free of the region.
 ///
-/// lv1 finds the region in the device's list and checks no partition. The
-/// regions of the partition and lv1's own regions hold distinct bus
-/// addresses. So a region of the partition that holds r5 is the region
-/// that lv1 finds.
+/// A region of the partition that holds r5 is the region that lv1 finds.
+/// lv1's find checks no partition, and lv1's own regions hold other bus
+/// addresses.
 ///
 /// After a free that leaves the partition another region of the device,
 /// the next allocate for the device gets the address that lv1's search
@@ -86,6 +85,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - no region of the partition holds r5, and r5 is the address of lv1's
 ///   own region of the device. Another address in that region gets
 ///   lv1's r3 for an address other than the region's address.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `free_device_dma_region`, `The DMA region free path`, `The DMA region free function of a device` and `The DMA region free method`.
 pub(crate) fn free_region(
     request: &HypercallRequest,
     firmware: Option<&str>,

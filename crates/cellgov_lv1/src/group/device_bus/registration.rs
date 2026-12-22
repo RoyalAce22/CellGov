@@ -405,11 +405,10 @@ impl DeviceBusState {
     /// Removes the partition's open of the storage bus or storage device
     /// `device`, and the port that lv1 connected to that slot.
     ///
-    /// lv1's storage connect takes only a used slot that holds the
-    /// caller's partition. It gives -9 only while the slot's handle holds
-    /// a port with a reference [OFW-4.93 lv1 a:0x2554F0-0x25551C]
-    /// [OFW-4.93 lv1 a:0x255520-0x255548]. A kept port after a close would
-    /// thus give a busy answer that lv1 cannot give.
+    /// A port kept after a close would give the next storage connect of
+    /// the slot a busy answer that lv1 cannot give.
+    ///
+    /// Facts: `docs/reference/facts/lv1/network.md`, section `The storage connect`.
     fn release_storage_slot(&mut self, device: OpenDevice) {
         if opens_storage_bus(device.bus, device.device) {
             self.storage_bus = None;

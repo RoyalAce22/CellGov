@@ -1182,3 +1182,24 @@ is in [network.md](network.md), section `The access check`.
 | --- | --- |
 | The kernel's device object opens the device whose id is at +152 of the object, on the bus whose id is at +144, with r5 = 0x8000000000000000. | [OFW-4.93 lv2_kernel a:0x80000000000ac0fc-0x80000000000ac120] |
 | The object's constructor copies the bus id and the device id from +0 and +8 of the kernel's device record. | [OFW-4.93 lv2_kernel a:0x80000000000a98c8-0x80000000000a98e8] |
+
+## The first use of a DMA allocator
+
+| Fact | Citation |
+| --- | --- |
+| lv1 makes the partition's allocator on its first call, with an empty block list. | [OFW-4.93 lv1 a:0x22CCA8-0x22CCB0] [OFW-4.93 lv1 a:0x22CD88-0x22CD90] [OFW-4.93 lv1 a:0x22A204] |
+
+## The MMIO region counter after a close
+
+| Fact | Citation |
+| --- | --- |
+| The region function increments the counter at the allocator's base plus 8. | [OFW-4.93 lv1 a:0x2CED64] [OFW-4.93 lv1 a:0x2CED84-0x2CED94] |
+| The close entry's MMIO step frees the mapping's address. | [OFW-4.93 lv1 a:0x229420-0x229434] |
+| The MMIO free and the MMIO address function use the same allocator base. | [OFW-4.93 lv1 a:0x229AC0-0x229AF0] [OFW-4.93 lv1 a:0x229E40-0x229E78] |
+| The free of the address reads the word at the base and finds the address in the set at the base plus 16. | [OFW-4.93 lv1 a:0x2CE5E4-0x2CE710] [OFW-4.93 lv1 a:0x2CE38C-0x2CE5E0] |
+| The code of the free of the address and of the find stores only to the stack, to the lock of the region object and to links of the set's nodes. | [OFW-4.93 lv1 a:0x2CE5E4-0x2CE710] [OFW-4.93 lv1 a:0x2CE38C-0x2CE5E0] |
+| The free of the address calls the method at +16 of the region object's class. | [OFW-4.93 lv1 a:0x2CE6AC-0x2CE6C8] [OFW-4.93 lv1 a:0x35C6D0] [OFW-4.93 lv1 a:0x32D6D8] |
+| The method at +16 reads the live byte at +164 and stores nothing. | [OFW-4.93 lv1 a:0x229820-0x229828] |
+| One function that the free of the address and the find call directly works on the region object. | [OFW-4.93 lv1 a:0x2CE674-0x2CE67C] |
+| The close calls that same function on the region object. | [OFW-4.93 lv1 a:0x229B78-0x229B84] |
+| The close then calls the release of the region object. | [OFW-4.93 lv1 a:0x229BF0-0x229BF8] [OFW-4.93 lv1 a:0x2D07B8-0x2D07D0] [OFW-4.93 lv1 a:0x2D0810-0x2D0824] |
