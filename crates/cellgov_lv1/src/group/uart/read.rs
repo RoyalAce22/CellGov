@@ -3,7 +3,9 @@
 //!
 //! lv1's answer to a call that passes its checks depends on the bytes in
 //! the buffer. lv1's services write those bytes; see
-//! [`cellgov_ps3_abi::lv1::uart`]. CellGov answers these calls:
+//! `docs/reference/facts/lv1/uart.md`, sections `The read function`,
+//! `The dispatcher manager` and `The system manager`.
+//! CellGov answers these calls:
 //! - a call that fails a check;
 //! - a read of a service port. The hypervisor holds the bytes of the
 //!   port's receive buffer: the replies to the requests that the

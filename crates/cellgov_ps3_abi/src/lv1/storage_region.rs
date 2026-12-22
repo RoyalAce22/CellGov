@@ -2,108 +2,12 @@
 //! makes before it writes a device's region table, and the statuses of
 //! the calls that it refuses.
 //!
-//! The facts come from the 4.93 `lv1.self`, decrypted offline and read
-//! with `cellgov dev disasm`, and from the console capture
-//! [`CREATE_REGION_CAPTURE`]. The repository holds no byte of lv1, only
-//! these facts. The path of a call:
-//! 1. The handler, at [OFW-4.93 lv1 a:0x3090F4] in the live table,
-//!    zeroes the return slots of r4 and r5, HSPRG0 - 0x6A38 and the
-//!    doubleword after it. It calls the create core with the caller's
-//!    partition, r3 to r7 and the two slots' addresses
-//!    [OFW-4.93 lv1 a:0x3091A8-0x3091D8]. It returns the core's r3
-//!    zero-extended [OFW-4.93 lv1 a:0x309240].
-//! 2. The core [OFW-4.93 lv1 a:0x251A4C] returns
-//!    [`CREATE_REGION_NO_DEVICE_STATUS`] for a device id above 6 other
-//!    than -1, and for a device whose object pointer at +3816 of the
-//!    storage bus object is null [OFW-4.93 lv1 a:0x251A50-0x251AC0]
-//!    [OFW-4.93 lv1 a:0x251B60-0x251B64]. For device -1 it uses the
-//!    storage bus object [OFW-4.93 lv1 a:0x251BD8-0x251BDC].
-//! 3. The core asks the device's ready method, slot 6 of its virtual
-//!    table. A false answer gives [`CREATE_REGION_NOT_READY_STATUS`]
-//!    [OFW-4.93 lv1 a:0x251AC4-0x251AF8].
-//! 4. The core asks lv1's policy check with index
-//!    [`CREATE_REGION_POLICY_INDEX`], command
-//!    [`CREATE_REGION_POLICY_COMMAND`] and right
-//!    [`CREATE_REGION_POLICY_RIGHT`]. A refusal gives
-//!    [`CREATE_REGION_DENIED_STATUS`]
-//!    [OFW-4.93 lv1 a:0x251ADC-0x251B28]. The capture README of
-//!    `lv1_storage_controller_query` gives the steps of the check.
-//! 5. The create method [OFW-4.93 lv1 a:0x254A3C] asks slot 42 of the
-//!    device's virtual table whether the device takes a new region. A
-//!    false answer gives [`CREATE_REGION_NOT_CREATABLE_STATUS`]
-//!    [OFW-4.93 lv1 a:0x254A88-0x254AB4].
-//! 6. The method takes the lock at +136 of the device, and stores 5 at
-//!    +3456. It calls the region manager's create function with the
-//!    manager at +144 of the device [OFW-4.93 lv1 a:0x254AB8-0x254B0C].
-//!    On a failure it stores the old word at +3456 again
-//!    [OFW-4.93 lv1 a:0x254B1C]. On success it keeps the partition at
-//!    +3504 and the tag at +3512 [OFW-4.93 lv1 a:0x254B6C-0x254B74].
+//! No read covers the write methods of slot 41, which write the region
+//! table to the device.
 //!
-//! # The region manager's create function
-//!
-//! The function [OFW-4.93 lv1 a:0x25C584] makes these checks. The first
-//! failure is the answer:
-//! 1. A start sector below [`REGION_TABLE_BYTES`] divided by the device's
-//!    block size gives [`CREATE_REGION_BAD_RANGE_STATUS`]
-//!    [OFW-4.93 lv1 a:0x25C598-0x25C5DC]. The block size is at +3464 of
-//!    the device.
-//! 2. A start sector at or past the size of the first region of the
-//!    manager's list gives the same status
-//!    [OFW-4.93 lv1 a:0x25C5E0-0x25C5F8].
-//! 3. A sector count above that size less the start sector gives the
-//!    same status [OFW-4.93 lv1 a:0x25C600-0x25C610].
-//! 4. An r6 other than 0 gives the same status
-//!    [OFW-4.93 lv1 a:0x25C614-0x25C618].
-//! 5. An empty list of free region objects gives
-//!    [`CREATE_REGION_NO_FREE_REGION_STATUS`]
-//!    [OFW-4.93 lv1 a:0x25C61C-0x25C66C] [OFW-4.93 lv1 a:0x25C788-0x25C78C].
-//! 6. A new region that overlaps a region of the list after the first
-//!    gives [`CREATE_REGION_OVERLAP_STATUS`], and the function gives the
-//!    region object back to the free list
-//!    [OFW-4.93 lv1 a:0x25C688-0x25C6D4] [OFW-4.93 lv1 a:0x25C818-0x25C8A4].
-//!    The test [OFW-4.93 lv1 a:0x25D434-0x25D474] counts a region that
-//!    ends at the start of the other region as an overlap; see
-//!    [`regions_overlap`].
-//!
-//! A region object keeps its start sector at +64 and its sector count
-//! at +72 [OFW-4.93 lv1 a:0x25D600] [OFW-4.93 lv1 a:0x25D618]. Its eight
-//! access entries start at +88. The new region's first entry gives the
-//! call's r7 the rights 3 [OFW-4.93 lv1 a:0x25C6D8-0x25C6E4]
-//! [OFW-4.93 lv1 a:0x25D500-0x25D544].
-//!
-//! After the checks, the function links the region into the list. It
-//! builds the device's region table, at most 8 regions under the magic
-//! words 0x0FACE0FF and 0xDEADFACE [OFW-4.93 lv1 a:0x25AC5C-0x25AC7C]
-//! [OFW-4.93 lv1 a:0x25AE2C-0x25AE30]. It writes the table to the
-//! device's first sectors through slot 41 of the device's virtual
-//! table [OFW-4.93 lv1 a:0x25AE34-0x25AE9C]. That write gives the
-//! request its tag. On success the function stores the region's index
-//! in the list in the return slot of r4 [OFW-4.93 lv1 a:0x25C8F4-0x25C938].
-//! No read covers the write methods of slot 41.
-//!
-//! # The state after boot
-//!
-//! The capture [`CREATE_REGION_CAPTURE`] reads the lv1 state that
-//! decides the checks for the game OS partition. [`REGION_MANAGERS`]
-//! gives that state:
-//! - The policy passes the call: the first record of the table's entry 4
-//!   matches the partition's `ss.laid` value and passes command 1.
-//! - Slot 42 answers false for devices 0 and 2. It answers true for
-//!   devices 1, 3 and 4. For device 3 the method tests the byte at
-//!   +7904, which is 0.
-//! - Each device's region list and its count of free region objects.
-//! - The storage bus object's region list is empty, and its block size
-//!   at +3464 is 0.
-//!
-//! The 4.93 kernel's call [OFW-4.93 lv2_kernel a:0x80000000000aa7b0]
-//! passes these inputs
-//! [OFW-4.93 lv2_kernel a:0x80000000000aa798-0x80000000000aa7ac]:
-//! - r3 = the device id at +152 of the kernel's device object;
-//! - r4 to r7 = the r4 to r7 of the kernel function's own caller
-//!   [OFW-4.93 lv2_kernel a:0x80000000000aa63c-0x80000000000aa648].
-//!
-//! On r3 = 0 it keeps r4 as the region id and r5 as the tag
-//! [OFW-4.93 lv2_kernel a:0x80000000000aa7b4-0x80000000000aa7c8].
+//! Facts: `docs/reference/facts/lv1/storage.md`, sections
+//! `storage_create_region`, `The region manager's create function` and
+//! `The region table write`.
 
 use super::status::{
     LV1_CONDITION_NOT_SATISFIED, LV1_DENIED_BY_POLICY, LV1_DUPLICATE_ENTRY,
@@ -319,14 +223,10 @@ const DEVICE_4_REGIONS: &[ManagedRegion] = &[
 /// The region managers whose state a source gives.
 ///
 /// At 4.93 the files of [`CREATE_REGION_CAPTURE`] give each value. Slot
-/// 42 is the method 0x2747F4 for device 0 and 0x2718AC for device 2,
-/// which return 0 [OFW-4.93 lv1 a:0x35E668-0x35E66C]
-/// [OFW-4.93 lv1 a:0x2747F4] [OFW-4.93 lv1 a:0x35E4C0-0x35E4C4]
-/// [OFW-4.93 lv1 a:0x2718AC]. It is 0x2532D0 for devices 1 and 4, which
-/// returns 1 [OFW-4.93 lv1 a:0x35E838-0x35E83C]
-/// [OFW-4.93 lv1 a:0x35E148-0x35E14C] [OFW-4.93 lv1 a:0x2532D0]. For
-/// device 3 it is 0x26D9E8, which returns 1 while the byte at +7904 is 0
-/// [OFW-4.93 lv1 a:0x35E318-0x35E31C] [OFW-4.93 lv1 a:0x26D9E8-0x26D9EC].
+/// 42 answers false for devices 0 and 2, and true for devices 1, 3 and 4.
+///
+/// Facts: `docs/reference/facts/lv1/storage.md`, section
+/// `The region managers after boot`.
 pub const REGION_MANAGERS: &[RegionManagers] = &[RegionManagers {
     firmware: &["4.93"],
     game_os_policy_passes: true,

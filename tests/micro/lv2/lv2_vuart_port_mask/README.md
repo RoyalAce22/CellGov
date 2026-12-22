@@ -7,7 +7,7 @@ at +400 of the port record, and then sends it to lv1 with
 `set_virtual_uart_param` (hypercall 164), parameter 2.
 
 lv1 can raise the port's interrupt for a mask other than 0
-(`cellgov_ps3_abi::lv1::uart`). CellGov's hypervisor answers a 164 call
+(`docs/reference/facts/lv1/uart.md`). CellGov's hypervisor answers a 164 call
 with such a mask only on a service port whose status shares no bit with
 the mask. This capture shows that the kernel sets the mask 2 on each
 port. The test `uart_set_param_console_tests` holds that to this

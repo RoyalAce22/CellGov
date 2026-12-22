@@ -3,7 +3,8 @@
 //!
 //! The two handlers look up the region of r4 with one function, and check
 //! its class, its bytes from r4 and its page array in one order; see
-//! [`cellgov_ps3_abi::lv1::uart`].
+//! `docs/reference/facts/lv1/uart.md`, sections `read_virtual_uart` and
+//! `write_virtual_uart`.
 
 use cellgov_ps3_abi::lv1::interrupt::region_lookup_base;
 

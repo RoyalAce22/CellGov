@@ -4,7 +4,8 @@
 //!
 //! lv1 keeps the three values in the port's endpoint. After each call it
 //! computes the port's interrupt status, and sets or clears the port's
-//! shadow bit; see [`cellgov_ps3_abi::lv1::uart`] and [`super::shadow`].
+//! shadow bit; see `docs/reference/facts/lv1/uart.md`, section
+//! `The interrupt status`, and [`super::shadow`].
 //! The hypervisor keeps and hashes the values of each port.
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};

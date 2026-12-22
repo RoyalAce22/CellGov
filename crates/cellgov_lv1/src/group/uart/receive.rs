@@ -2,8 +2,9 @@
 //! did not read yet.
 //!
 //! The dispatcher manager writes a service's reply to its port; see
-//! [`cellgov_ps3_abi::lv1::uart`]. `read_virtual_uart` reads the bytes in
-//! the order that they came, and lv1's status function counts them.
+//! `docs/reference/facts/lv1/uart.md`, section `The dispatcher manager`.
+//! `read_virtual_uart` reads the bytes in the order that they came, and
+//! lv1's status function counts them.
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 

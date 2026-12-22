@@ -9,7 +9,7 @@
 ///
 /// Linux `drivers/ps3/ps3-vuart.c` makes the call in this form. The lv1
 /// handler [OFW-4.93 lv1 a:0x2F429C] reads the inputs in this form; see
-/// [`crate::lv1::uart`].
+/// `docs/reference/facts/lv1/uart.md`, section `read_virtual_uart`.
 pub const READ_VIRTUAL_UART: u64 = 162;
 
 /// `write_virtual_uart`: three inputs and one output.
@@ -20,7 +20,7 @@ pub const READ_VIRTUAL_UART: u64 = 162;
 ///
 /// Linux `drivers/ps3/ps3-vuart.c` makes the call in this form. The lv1
 /// handler [OFW-4.93 lv1 a:0x2F2AF4] reads the inputs in this form; see
-/// [`crate::lv1::uart`].
+/// `docs/reference/facts/lv1/uart.md`, section `write_virtual_uart`.
 pub const WRITE_VIRTUAL_UART: u64 = 163;
 
 /// `set_virtual_uart_param`: three inputs and no output.
@@ -30,7 +30,7 @@ pub const WRITE_VIRTUAL_UART: u64 = 163;
 ///
 /// Linux `drivers/ps3/ps3-vuart.c` makes the call in this form. The lv1
 /// handler [OFW-4.93 lv1 a:0x2F4100] reads the inputs in this form; see
-/// [`crate::lv1::uart`].
+/// `docs/reference/facts/lv1/uart.md`, section `set_virtual_uart_param`.
 pub const SET_VIRTUAL_UART_PARAM: u64 = 164;
 
 /// `get_virtual_uart_param`: two inputs and one output.
@@ -41,7 +41,7 @@ pub const SET_VIRTUAL_UART_PARAM: u64 = 164;
 /// Linux `drivers/ps3/ps3-vuart.c` makes the call in this form, and its
 /// `enum vuart_param` names the ids. The lv1 handler
 /// [OFW-4.93 lv1 a:0x2F3A68] reads the inputs in this form; see
-/// [`crate::lv1::uart`].
+/// `docs/reference/facts/lv1/uart.md`, section `get_virtual_uart_param`.
 pub const GET_VIRTUAL_UART_PARAM: u64 = 165;
 
 /// `configure_virtual_uart_irq`: one input and one output.
@@ -52,5 +52,7 @@ pub const GET_VIRTUAL_UART_PARAM: u64 = 165;
 ///
 /// Linux `arch/powerpc/platforms/ps3/interrupt.c`, `ps3_vuart_irq_setup`,
 /// makes the call in this form. The lv1 handler [OFW-4.93 lv1 a:0x2F2810]
-/// reads the input in this form; see [`crate::lv1::uart`].
+/// reads the input in this form; see
+/// `docs/reference/facts/lv1/uart.md`, section
+/// `configure_virtual_uart_irq`.
 pub const CONFIGURE_VIRTUAL_UART_IRQ: u64 = 166;

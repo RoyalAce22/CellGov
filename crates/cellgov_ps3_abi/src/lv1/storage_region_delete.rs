@@ -2,75 +2,12 @@
 //! makes before it deletes a region and writes the device's region
 //! table, and the statuses of the calls that it refuses.
 //!
-//! The facts come from the 4.93 `lv1.self`, decrypted offline and read
-//! with `cellgov dev disasm`. The regions and their access entries come
-//! from the console capture
-//! [`super::storage_region_acl::REGION_ACL_CAPTURE`], and the
-//! protection word comes from [`DELETE_REGION_CAPTURE`]. The repository
-//! holds no byte of lv1, only these facts. The path of a call:
-//! 1. The handler, at [OFW-4.93 lv1 a:0x308FB4] in the live table,
-//!    zeroes the return slot of r4, HSPRG0 - 0x6A38. It calls the core
-//!    with the caller's partition, r3, r4 and the slot's address
-//!    [OFW-4.93 lv1 a:0x309040-0x30906C]. It returns the core's r3
-//!    zero-extended [OFW-4.93 lv1 a:0x3090D4].
-//! 2. The core [OFW-4.93 lv1 a:0x251918] makes the device, ready and
-//!    policy checks of `storage_create_region`'s core, in the same order
-//!    and with the same statuses [OFW-4.93 lv1 a:0x25191C-0x2519C4]
-//!    [OFW-4.93 lv1 a:0x2519EC-0x2519F0]. The policy query is the same:
-//!    entry 4, command 1, right 1 [OFW-4.93 lv1 a:0x251988-0x251998].
-//! 3. The method [OFW-4.93 lv1 a:0x254920] asks slot 42 of the device's
-//!    virtual table, the method that `storage_create_region` asks. A
-//!    false answer gives [`DELETE_REGION_NOT_ACCESSIBLE_STATUS`]
-//!    [OFW-4.93 lv1 a:0x254958-0x254978].
-//! 4. The method takes the lock at +136 of the device and stores 5 at
-//!    +3456. It calls the delete function of the region manager at +144
-//!    [OFW-4.93 lv1 a:0x25497C-0x2549C0]. On a failure it stores the old
-//!    word at +3456 again [OFW-4.93 lv1 a:0x2549D0]. On success it keeps
-//!    the partition at +3504 and the tag at +3512
-//!    [OFW-4.93 lv1 a:0x254A10-0x254A18].
+//! A call for region 0 unlinks the regions after the first. When the
+//! manager's word at +16 is not 0, the second region stays too. No read
+//! covers that word.
 //!
-//! # The region manager's delete function
-//!
-//! The function [OFW-4.93 lv1 a:0x25CA88] makes these checks. The first
-//! failure is the answer:
-//! 1. A region id above [`DELETE_REGION_ID_MAX`] gives
-//!    [`DELETE_REGION_BAD_REGION_STATUS`]
-//!    [OFW-4.93 lv1 a:0x25CA8C-0x25CAB8].
-//! 2. Region 0 makes no other check. The function unlinks each region
-//!    after the first, or after the second when the manager's word at
-//!    +16 is not 0 [OFW-4.93 lv1 a:0x25CEE4-0x25CF34]. No read covers
-//!    that word.
-//! 3. For another region id, the function walks its region list that
-//!    number of links from the head. A list that ends first, or a link
-//!    with no region object, gives [`DELETE_REGION_NO_REGION_STATUS`]
-//!    [OFW-4.93 lv1 a:0x25CAD4-0x25CAF4] [OFW-4.93 lv1 a:0x25CCCC-0x25CCD0].
-//! 4. The protection word is at +3976 of the storage bus object. The
-//!    device's bus object is at +128 of the device, and the device is at
-//!    +8 of the manager [OFW-4.93 lv1 a:0x25CAF8-0x25CB08]. When the
-//!    word is [`PROTECTION_ON`], a region whose entry 0 holds rights
-//!    other than -1 with [`PROTECTED_RIGHT`] set gives
-//!    [`DELETE_REGION_PROTECTED_STATUS`]
-//!    [OFW-4.93 lv1 a:0x25CD00-0x25CD1C]. The rights of entry 0 are at
-//!    +96 of the region object.
-//!
-//! After the checks, the function unlinks the region
-//! [OFW-4.93 lv1 a:0x25CB0C-0x25CB98]. It then writes the device's
-//! region table, the write of `storage_create_region`
-//! [OFW-4.93 lv1 a:0x25CBA0-0x25CBB4]. The write puts its request's tag
-//! in the return slot of r4. When the write succeeds, the function gives
-//! each unlinked region object back to the free list
-//! [OFW-4.93 lv1 a:0x25CC30-0x25CC74]. When it fails, the function links
-//! each region into the list again [OFW-4.93 lv1 a:0x25CD20-0x25CD24].
-//!
-//! The 4.93 kernel's call [OFW-4.93 lv2_kernel a:0x80000000000aafe0]
-//! passes these inputs
-//! [OFW-4.93 lv2_kernel a:0x80000000000aafd4-0x80000000000aafdc]:
-//! - r3 = the device id at +152 of the kernel's device object;
-//! - r4 = the r4 of the kernel function's own caller
-//!   [OFW-4.93 lv2_kernel a:0x80000000000aae94].
-//!
-//! On r3 = 0 it keeps r4 as the tag
-//! [OFW-4.93 lv2_kernel a:0x80000000000aafe4-0x80000000000aaff0].
+//! Facts: `docs/reference/facts/lv1/storage.md`, sections
+//! `storage_delete_region` and `The region manager's delete function`.
 
 use super::status::{LV1_CONDITION_NOT_SATISFIED, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 use super::storage_region_acl::DeviceAccess;

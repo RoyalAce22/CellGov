@@ -34,7 +34,8 @@
 //!
 //! So a port of `construct_event_receive_port` passes each check; see
 //! [`super::event_port`]. An irq outlet holds another word at +136, so it
-//! fails; see [`super::spe`] and [`super::uart`]. A logical SPE fails the
+//! fails; see [`super::spe`] and `docs/reference/facts/lv1/uart.md`,
+//! section `The irq outlet`. A logical SPE fails the
 //! class check: the SPE constructor gives the object constructor the
 //! class in the TOC slot at r2 - 5008 [OFW-4.93 lv1 a:0x2FA634]
 //! [OFW-4.93 lv1 a:0x2CC6A8], and that slot holds another class

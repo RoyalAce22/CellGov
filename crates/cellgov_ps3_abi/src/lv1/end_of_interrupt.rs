@@ -93,7 +93,8 @@
 //!   [`super::spe`]. So the list holds a node.
 //! - The irq outlet of the virtual UART: the configure step of
 //!   `configure_virtual_uart_irq` links one 88-byte node to +104 of the
-//!   outlet [OFW-4.93 lv1 a:0x2F14C0-0x2F151C]; see [`super::uart`].
+//!   outlet [OFW-4.93 lv1 a:0x2F14C0-0x2F151C]; see
+//!   `docs/reference/facts/lv1/uart.md`, section `The configure step`.
 //! - The irq outlet of a device interrupt: the bind step of
 //!   `construct_io_irq_outlet` links one 96-byte node to +104 of the
 //!   outlet [OFW-4.93 lv1 a:0x2C04C4-0x2C0528]; see

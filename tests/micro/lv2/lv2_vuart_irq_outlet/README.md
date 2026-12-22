@@ -73,7 +73,7 @@ record) and `outlet` (+0x08 of the record).
   is at the address that the image gives.
 - The outlet id is 18 (0x12). It is not 0, so the call returned r3 = 0.
 - lv1 gives the outlet the first free id of the partition's object
-  table; see `cellgov_ps3_abi::lv1::uart`. The captures
+  table; see `docs/reference/facts/lv1/uart.md`. The captures
   `lv2_event_port_ids`, `lv2_record_port_ids` and
   `lv2_logical_spe_object` give ids 3 to 17 to the kernel's event
   receive ports, its boot logical SPE and that SPE's outlets. The logical

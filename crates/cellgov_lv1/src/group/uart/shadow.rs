@@ -1,6 +1,7 @@
 //! The virtual UART's interrupt shadow: one bit for each port, which lv1's
 //! status function sets while the port's status and mask share a bit and
-//! clears otherwise; see [`cellgov_ps3_abi::lv1::uart`].
+//! clears otherwise; see `docs/reference/facts/lv1/uart.md`, sections
+//! `The shadow` and `The interrupt status`.
 //!
 //! lv1 keeps the shadow at +56 of the partition's virtual UART object. It
 //! stores each changed doubleword at the address in +48: the bitmap of

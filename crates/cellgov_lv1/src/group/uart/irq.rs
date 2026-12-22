@@ -3,9 +3,11 @@
 //!
 //! lv1 constructs the outlet with a copy of the event receive port
 //! constructor. `connect_irq_plug_ext` connects it as it connects an irq
-//! outlet of a logical SPE; see [`cellgov_ps3_abi::lv1::uart`]. So the
-//! answer gives the outlet to the interrupt group's irq outlets. The
-//! virtual UART group keeps the outlet id and the bitmap address, and
+//! outlet of a logical SPE; see
+//! `docs/reference/facts/lv1/uart.md`, sections `The configure step` and
+//! `The irq outlet`.
+//! So the answer gives the outlet to the interrupt group's irq outlets.
+//! The virtual UART group keeps the outlet id and the bitmap address, and
 //! hashes them.
 //!
 //! A console capture gives the outlet id of the GameOS kernel's call by
@@ -191,7 +193,7 @@ fn configure_irq_with(
     };
     // The outlet takes its id from the object table of the ports, the
     // other outlets, the logical SPEs and the address spaces; see
-    // [`cellgov_ps3_abi::lv1::uart`].
+    // `docs/reference/facts/lv1/uart.md`, section `The configure step`.
     match state.objects.check_captured(firmware, outlet) {
         Ok(()) => {}
         Err(CapturedIdRefusal::NoHeldIdSource) => {

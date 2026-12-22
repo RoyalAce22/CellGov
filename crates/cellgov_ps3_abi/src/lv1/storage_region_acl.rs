@@ -2,60 +2,12 @@
 //! the regions of a storage device, and the statuses of the calls that
 //! lv1 refuses.
 //!
-//! The facts come from the 4.93 `lv1.self`, decrypted offline and read
-//! with `cellgov dev disasm`, and from the console captures
-//! [`REGION_ACL_CAPTURE`] and [`super::storage_region::CREATE_REGION_CAPTURE`].
-//! The repository holds no byte of lv1, only these facts. The path of a
-//! call:
-//! 1. The handler, at [OFW-4.93 lv1 a:0x308E5C] in the live table,
-//!    zeroes the return slots of r4 and r5. It calls the core with the
-//!    caller's partition, r3 to r5 and the two slots' addresses
-//!    [OFW-4.93 lv1 a:0x308EF0-0x308F28]. It returns the core's r3
-//!    zero-extended [OFW-4.93 lv1 a:0x308F90].
-//! 2. The core [OFW-4.93 lv1 a:0x251650] makes the device, ready and
-//!    policy checks of `storage_create_region`'s core, in the same
-//!    order and with the same statuses
-//!    [OFW-4.93 lv1 a:0x251654-0x251748]. The policy query is the same:
-//!    entry 4, command 1, right 1 [OFW-4.93 lv1 a:0x2516D0-0x2516E0].
-//! 3. The method [OFW-4.93 lv1 a:0x2538B0] asks slot 42 of the device's
-//!    virtual table, the method that `storage_create_region` asks. A
-//!    false answer gives [`REGION_ACL_NOT_ACCESSIBLE_STATUS`]
-//!    [OFW-4.93 lv1 a:0x2538EC-0x253928]. The method takes no lock and
-//!    calls the region manager at +144 of the device
-//!    [OFW-4.93 lv1 a:0x253954-0x253978].
-//! 4. The manager's function [OFW-4.93 lv1 a:0x25B54C] refuses a region
-//!    id above [`REGION_ID_MAX`] with [`REGION_ACL_BAD_REGION_STATUS`]
-//!    [OFW-4.93 lv1 a:0x25B54C-0x25B560]. It walks its region list
-//!    that number of links from the head. A list that ends after the
-//!    head gives [`REGION_ACL_NO_ENTRY_STATUS`]
-//!    [OFW-4.93 lv1 a:0x25B564-0x25B5A0]. The function does not check
-//!    the head for zero, and an empty list gives the same status; see
-//!    [`region_acl`].
-//!    The function does not pass the caller's partition on.
-//! 5. The entry function [OFW-4.93 lv1 a:0x25D478] refuses an entry
-//!    index above [`ACCESS_ENTRIES`] - 1, and an entry whose used byte is
-//!    0, with [`REGION_ACL_NO_ENTRY_STATUS`]. Otherwise it stores the
-//!    entry's `ss.laid` value in the return slot of r4 and its rights in
-//!    the return slot of r5, and returns 0
-//!    [OFW-4.93 lv1 a:0x25D478-0x25D4B8].
-//!
-//! A region object holds [`ACCESS_ENTRIES`] access entries of 24 bytes
-//! from +88. An entry holds its `ss.laid` value at +0, its rights at +8
-//! and its used byte at +16 [OFW-4.93 lv1 a:0x25D478-0x25D4AC].
-//!
 //! The region id is the index of the region in lv1's list. On device 3
 //! that index is not the region number of the game OS partition's
-//! repository nodes: lv1's list holds a region at sector 8 that those
-//! nodes do not give, at index 1.
+//! repository nodes.
 //!
-//! The 4.93 kernel's call [OFW-4.93 lv2_kernel a:0x80000000000a80c8]
-//! passes these inputs
-//! [OFW-4.93 lv2_kernel a:0x80000000000a80b8-0x80000000000a80c4]:
-//! - r3 = the device id at +152 of the kernel's device object;
-//! - r4 and r5 = the r4 and r5 of the kernel function's own caller.
-//!
-//! On r3 = 0 it stores r4 and r5 at the addresses in its caller's r6
-//! and r7 [OFW-4.93 lv2_kernel a:0x80000000000a80e8-0x80000000000a80f0].
+//! Facts: `docs/reference/facts/lv1/storage.md`, section
+//! `storage_get_region_acl`.
 
 use super::status::{LV1_CONDITION_NOT_SATISFIED, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 
@@ -347,13 +299,12 @@ pub enum RegionAcl {
 
 /// The answer for the entry `index` of the region `region` of `device`.
 ///
-/// The manager's function does not check the list head for zero. For
-/// region 0 it loads the region object from +24 of the head. For the
-/// other regions it loads the next link from +8 of the head. A load of 0
-/// gives [`REGION_ACL_NO_ENTRY_STATUS`] [OFW-4.93 lv1 a:0x25B564-0x25B5A0].
-/// The file `empty_list.tsv` of [`REGION_ACL_CAPTURE`] shows 0 at lv1
-/// addresses 8 and 24. So an empty list gives that status for each region
-/// id up to [`REGION_ID_MAX`].
+/// An empty list gives [`REGION_ACL_NO_ENTRY_STATUS`] for each region id
+/// up to [`REGION_ID_MAX`]. The manager's function then loads 0 through
+/// the empty head [OFW-4.93 lv1 a:0x25B564-0x25B5A0].
+///
+/// Facts: `docs/reference/facts/lv1/storage.md`, section
+/// `storage_get_region_acl`.
 pub fn region_acl(device: &DeviceAccess, region: u64, index: u64) -> RegionAcl {
     if region > REGION_ID_MAX {
         return RegionAcl::Refused(REGION_ACL_BAD_REGION_STATUS);

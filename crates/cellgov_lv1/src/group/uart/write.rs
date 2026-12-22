@@ -3,8 +3,10 @@
 //!
 //! lv1's answer to a call that passes its checks depends on the free bytes
 //! in the peer's buffer. The service that holds the peer replies to a
-//! complete request; see [`cellgov_ps3_abi::lv1::uart`]. CellGov answers
-//! these calls:
+//! complete request; see
+//! `docs/reference/facts/lv1/uart.md`, sections `The write function`,
+//! `The dispatcher manager's requests` and `The system manager's requests`.
+//! CellGov answers these calls:
 //! - a call that fails a check;
 //! - a call that writes no byte;
 //! - a write to the dispatcher manager's port whose bytes complete no

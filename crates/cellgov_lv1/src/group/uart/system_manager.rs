@@ -3,7 +3,8 @@
 //!
 //! The system manager's receive function reads a header and the payload
 //! bytes that the header counts, and only then runs a request handler;
-//! see [`cellgov_ps3_abi::lv1::uart`]. CellGov answers these writes:
+//! see `docs/reference/facts/lv1/uart.md`, section `The system manager`.
+//! CellGov answers these writes:
 //! - a write that ends inside the payload of a request;
 //! - a write that completes a request whose header counts 0 payload
 //!   bytes. The receive function runs no handler for it.

@@ -2,30 +2,15 @@
 //! that lv1 writes for a storage device before it reports the device to
 //! the game OS partition.
 //!
-//! The facts come from the 4.93 `lv1.self`, decrypted offline and read
-//! with `cellgov dev disasm`, and from the console capture
-//! [`REGISTRATION_CAPTURE`]. Its README gives the whole path. In short:
-//! - The read method of the notification device calls the registration
-//!   0x2524A4 for a game OS record before it reports a device
-//!   [OFW-4.93 lv1 a:0x259540-0x25955C].
-//! - lv1's device-ready event calls it for each game OS record before
-//!   it completes a waiting read [OFW-4.93 lv1 a:0x258F80-0x258F94]
-//!   [OFW-4.93 lv1 a:0x259004-0x259040].
-//! - The registration first calls a one-time initializer, which writes
-//!   the placeholder nodes of [`placeholder_nodes`]
-//!   [OFW-4.93 lv1 a:0x25201C-0x2523AC].
-//! - Then it writes the nodes of [`registration_nodes`] for the device
-//!   [OFW-4.93 lv1 a:0x2524A4-0x2526E4].
+//! The registration first runs a one-time initializer, which writes
+//! [`placeholder_nodes`], then writes [`registration_nodes`] for the
+//! device. No read covers the check 0x2E49E8 that selects the ids of
+//! the placeholders, or the region access check's ACL comparison
+//! [OFW-4.93 lv1 a:0x25B6F0-0x25B7C8], which no path of the registration
+//! enters.
 //!
-//! Each node write overwrites the node, or makes it when lpar 1's
-//! repository holds no node of the key [OFW-4.93 lv1 a:0x237BDC-0x237C54].
-//!
-//! No read covers these parts:
-//! - the check 0x2E49E8 that selects the ids of the placeholders; the
-//!   capture shows nodes for each id from 0 to 6;
-//! - the body of the region access check's ACL comparison, from
-//!   [OFW-4.93 lv1 a:0x25B6F0-0x25B7C8]. No path of the registration
-//!   enters it.
+//! Facts: `docs/reference/facts/lv1/storage.md`, section
+//! `The registration`.
 
 use super::partition::LPAR_ID_PME;
 use super::repository::{field, first_field, RepositoryKey};
@@ -445,10 +430,11 @@ const fn node(key: RepositoryKey, v1: u64, v2: u64) -> WrittenNode {
 
 /// The three bus nodes that the registration and the initializer write.
 ///
-/// `num_dev` is v1 of `bus.4.num_dev`. Both writers call the entry
-/// 0x2380B8. It moves the bus id, the type and `num_dev` into place with
-/// v2 = 0, and then branches to the writer
-/// [OFW-4.93 lv1 a:0x2380B8-0x2380C4] [OFW-4.93 lv1 a:0x237E8C-0x2380B4].
+/// `num_dev` is v1 of `bus.4.num_dev`. Each node holds v2 = 0
+/// [OFW-4.93 lv1 a:0x2380B8-0x2380C4].
+///
+/// Facts: `docs/reference/facts/lv1/storage.md`, section
+/// `The registration`.
 fn bus_nodes(num_dev: u64) -> [WrittenNode; 3] {
     [
         node(bus_key(b"id"), STORAGE_BUS_ID, 0),

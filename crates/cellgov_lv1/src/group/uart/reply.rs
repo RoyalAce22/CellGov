@@ -3,8 +3,9 @@
 //!
 //! The service writes its reply fields over the request bytes, so each
 //! other byte of the reply is the request byte at the same offset; see
-//! [`cellgov_ps3_abi::lv1::uart`]. CellGov builds the reply only for a
-//! request of one of these tables:
+//! `docs/reference/facts/lv1/uart.md`, section
+//! `The reply to the kernel's first request`. CellGov builds the reply
+//! only for a request of one of these tables:
 //! - [`cellgov_ps3_abi::lv1::uart::GAME_OS_DISPATCHER_REPLIES`], with the
 //!   status and the data bytes of its row;
 //! - [`cellgov_ps3_abi::lv1::uart::GAME_OS_RANDOM_DISPATCHER_REQUESTS`],

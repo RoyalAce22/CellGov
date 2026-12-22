@@ -90,7 +90,7 @@ const REQUEST_ADDRESS: u64 = 0x0049_7940;
 /// The header that the 4.93 kernel sends first in CellGov's boot: tag 0,
 /// service 0x19000, 0x38 request bytes and 0x38 reply bytes. The kernel's
 /// header function builds it [OFW-4.93 lv2_kernel a:0x80000000002121f4];
-/// see `cellgov_ps3_abi::lv1::uart`.
+/// see `docs/reference/facts/lv1/uart.md`, section `The kernel's first dispatcher request`.
 const KERNEL_HEADER: [u8; 16] = header(0x19000, 0x38);
 
 /// A header with tag 0 for `service`, with `request_bytes` request bytes
@@ -328,11 +328,11 @@ fn a_header_sent_in_two_writes_is_answered_twice_and_kept_whole() {
     );
 }
 
-/// The peer's buffer holds at most the bytes of the request that is not
-/// complete, and lv1 copies only the free bytes
-/// [OFW-4.93 lv1 a:0x2F0290-0x2F02BC].
 #[test]
 fn a_write_is_answered_only_while_its_bytes_fit_with_the_request_s_bytes_in_the_peer_s_buffer() {
+    // The peer's buffer holds at most the bytes of the request that is not
+    // complete, and lv1 copies only the free bytes
+    // [OFW-4.93 lv1 a:0x2F0290-0x2F02BC].
     let peer_buffer = peer_buffer();
     let pending = PendingRequest {
         sent: 16 + 4000,
@@ -379,11 +379,11 @@ fn a_buffer_in_a_region_with_no_storage_is_a_refusal() {
     );
 }
 
-/// lv1 calls the port's status function after the write
-/// [OFW-4.93 lv1 a:0x2F0548-0x2F059C], and the status has the transmit bit
-/// when the peer holds no byte.
 #[test]
 fn a_kept_mask_with_the_transmit_bit_is_a_refusal_of_the_write() {
+    // lv1 calls the port's status function after the write
+    // [OFW-4.93 lv1 a:0x2F0548-0x2F059C], and the status has the transmit
+    // bit when the peer holds no byte.
     let mut uart = UartState::default();
     uart.apply(UartChange::PortParamsSet(VirtualUartPortParams {
         port: PORT,
@@ -403,12 +403,12 @@ fn a_kept_mask_with_the_transmit_bit_is_a_refusal_of_the_write() {
     );
 }
 
-/// A write of 0 bytes never calls the write function
-/// [OFW-4.93 lv1 a:0x2F2DE4-0x2F2DF0], and the write function calls the
-/// port's listeners only after it copies a byte
-/// [OFW-4.93 lv1 a:0x2F053C-0x2F0544].
 #[test]
 fn a_write_of_0_bytes_is_answered_under_a_kept_mask_with_the_transmit_bit() {
+    // A write of 0 bytes never calls the write function
+    // [OFW-4.93 lv1 a:0x2F2DE4-0x2F2DF0], and the write function calls the
+    // port's listeners only after it copies a byte
+    // [OFW-4.93 lv1 a:0x2F053C-0x2F0544].
     let mut uart = UartState::default();
     uart.apply(UartChange::PortParamsSet(VirtualUartPortParams {
         port: PORT,

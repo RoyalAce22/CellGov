@@ -6,8 +6,9 @@
 //!
 //! lv1 sets the port's bit in the virtual UART's shadow while the status
 //! and the mask share a bit, and clears it otherwise; see
-//! [`cellgov_ps3_abi::lv1::uart`] and [`super::shadow`]. CellGov decides
-//! the step only when it holds each field that the status reads:
+//! `docs/reference/facts/lv1/uart.md`, section `The interrupt status`,
+//! and [`super::shadow`]. CellGov decides the step only when it holds
+//! each field that the status reads:
 //! - for a service port, the receive bit follows the port's own receive
 //!   buffer, which the hypervisor holds;
 //! - the transmit bit follows the bytes in the peer's buffer, which the
