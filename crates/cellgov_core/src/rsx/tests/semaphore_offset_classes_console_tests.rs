@@ -1,13 +1,4 @@
-//! The semaphore offset registers of the channel class and the 3D class,
-//! held against the reference console.
-//!
-//! The `rsx_semaphore_offset_classes` probe
-//! (`tests/micro/rsx/rsx_semaphore_offset_classes/ppu/main.c`) writes the
-//! offset and release methods of both classes by hand into libgcm's
-//! command buffer, in both orders, and reads which label took which
-//! value. This file lays the same words into guest memory, drains each
-//! step with `rsx_advance` and the default handler table, and compares
-//! every label with the capture.
+//! Replays the `rsx_semaphore_offset_classes` capture for the channel and 3D classes.
 
 use crate::rsx::advance::{rsx_advance, RsxAdvanceStop};
 use crate::rsx::method::{
@@ -39,7 +30,6 @@ const W_DIST: usize = 3;
 const W_FINAL: usize = 31;
 const W_DRAIN_SEEN: usize = 35;
 
-/// The first word of step `k`'s record.
 fn w_step(k: usize) -> usize {
     7 + 8 * k
 }
@@ -97,7 +87,6 @@ impl Step {
     }
 }
 
-/// The probe's three steps, word for word.
 fn probe_steps() -> [Step; 3] {
     [
         Step::default()
@@ -119,7 +108,6 @@ fn probe_steps() -> [Step; 3] {
     ]
 }
 
-/// What CellGov holds after each step's drain.
 struct StepResult {
     stop: RsxAdvanceStop,
     reference: u32,

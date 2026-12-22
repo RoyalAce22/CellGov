@@ -21,7 +21,6 @@ const KERNEL_SC: u64 = 0x8000_0000_000A_E250;
 /// The address of the request's buffer, in the real mode region.
 const BUFFER_ADDRESS: u64 = 0x1_0000;
 
-/// The bytes of the caller's real address space in these tests.
 const MEMORY_BYTES: usize = 0x2_0000;
 
 /// The kernel's r3 to r8: device -1, region 0, start sector 0, one
@@ -288,11 +287,11 @@ fn a_buffer_in_an_allocated_region_is_read_from_the_region_storage() {
     }
 }
 
-/// The first region fills the storage, so the second gets none. A buffer
-/// in the second region is unheld; it never takes the storage of the
-/// first.
 #[test]
 fn a_buffer_in_an_allocated_region_with_no_storage_is_unheld() {
+    // The first region fills the storage, so the second gets none. A buffer
+    // in the second region is unheld; it never takes the storage of the
+    // first.
     let stored = MemoryRegion {
         lpar_address: 0x0000_5000_0030_0000,
         size: ALLOCATED_STORAGE_BYTES,
@@ -333,12 +332,12 @@ fn a_buffer_in_an_allocated_region_with_no_storage_is_unheld() {
     );
 }
 
-/// The first address past the allocated region lies in no region of the
-/// partition and above the real mode region. The region storage just past
-/// the region's range holds a buffer, so a lookup that takes the address
-/// into the region gets an answer.
 #[test]
 fn a_buffer_that_starts_at_its_allocated_region_end_is_a_refusal() {
+    // The first address past the allocated region lies in no region of the
+    // partition and above the real mode region. The region storage just past
+    // the region's range holds a buffer, so a lookup that takes the address
+    // into the region gets an answer.
     let (mut hv, lpar, memory) = allocated(REGION_SIZE);
     let mut inputs = KERNEL_INPUTS;
     inputs[5] = lpar + REGION_SIZE;
@@ -376,10 +375,10 @@ fn a_buffer_that_ends_at_its_allocated_region_end_is_read() {
     assert_eq!(hv.groups().storage().notify_event_mask(), Some(KERNEL_MASK));
 }
 
-/// CellGov's storage of the allocated regions lies above the real mode
-/// region, and no allocated region gives the partition its address.
 #[test]
 fn a_buffer_above_the_real_mode_region_in_no_allocated_region_is_a_refusal() {
+    // CellGov's storage of the allocated regions lies above the real mode
+    // region, and no allocated region gives the partition its address.
     let rm_size = real_mode_size("4.93").expect("the 4.93 real mode size");
     assert!(ALLOCATED_STORAGE_BASE >= rm_size);
     let mut hv = hypervisor(true);

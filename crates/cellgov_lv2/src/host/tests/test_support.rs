@@ -21,7 +21,6 @@ pub(crate) struct FakeRuntime {
     /// Per-address `writable()` override; takes precedence over
     /// `writable_override`.
     writable_at: std::collections::BTreeMap<u64, bool>,
-    /// Each SPU unit's local store, for `read_local_store`.
     local_stores: std::collections::BTreeMap<UnitId, Vec<u8>>,
 }
 
@@ -161,7 +160,6 @@ impl Lv2Runtime for FakeRuntime {
     }
 }
 
-/// Extract the big-endian u32 payload from a `SharedWriteIntent`.
 pub(super) fn extract_write_u32(effect: &Effect) -> u32 {
     match effect {
         Effect::SharedWriteIntent { bytes, .. } => {
@@ -213,7 +211,6 @@ pub(super) fn seed_primary_ppu(host: &mut Lv2Host, unit_id: UnitId) {
 /// the pointer.
 pub(super) const VALID_SYNC_ATTR_PTR: u32 = 0x800;
 
-/// Bytes of a `sys_semaphore_attribute_t` / `sys_event_flag_attribute_t`.
 pub(super) const SYNC_ATTR_SIZE: usize =
     cellgov_ps3_abi::lv2::sync::semaphore_attribute::SIZE as usize;
 
@@ -290,7 +287,6 @@ fn seed_private_cond_attr(memory: &mut GuestMemory) {
 /// `sys_mutex_attribute_t` that `sys_mutex_create` accepts.
 pub(super) const VALID_MUTEX_ATTR_PTR: u32 = 0x40;
 
-/// Bytes of a `sys_mutex_attribute_t`.
 pub(super) const MUTEX_ATTR_SIZE: usize =
     cellgov_ps3_abi::lv2::sync::mutex_attribute::SIZE as usize;
 
@@ -313,8 +309,6 @@ pub(super) fn valid_mutex_attr_bytes() -> [u8; MUTEX_ATTR_SIZE] {
     attr
 }
 
-/// Build a `FakeRuntime` whose guest memory carries
-/// [`valid_sync_attr_bytes`] at [`VALID_SYNC_ATTR_PTR`].
 pub(super) fn fake_runtime_with_valid_sync_attr(size: usize) -> FakeRuntime {
     let mut mem = GuestMemory::new(size);
     mem.apply_commit(
@@ -429,7 +423,6 @@ pub(super) fn create_mutex_host(host: &mut Lv2Host, src: UnitId, rt: &FakeRuntim
     create_mutex_from(host, src, rt.clone().with_valid_mutex_attr())
 }
 
-/// The key [`create_shared_mutex_host`] gives its mutex.
 pub(super) const SHARED_MUTEX_KEY: u64 = 0x4347_4F56_0000_0001;
 
 /// Create a process-shared mutex: [`valid_mutex_attr_bytes`] with
@@ -447,7 +440,6 @@ pub(super) fn create_shared_mutex_host(host: &mut Lv2Host, src: UnitId, rt: &Fak
     create_mutex_from(host, src, rt.clone().with_mutex_attr(attr))
 }
 
-/// Create a mutex from the block `rt` holds at [`VALID_MUTEX_ATTR_PTR`].
 fn create_mutex_from(host: &mut Lv2Host, src: UnitId, rt: FakeRuntime) -> u32 {
     let created = host.dispatch(
         Lv2Request::MutexCreate {

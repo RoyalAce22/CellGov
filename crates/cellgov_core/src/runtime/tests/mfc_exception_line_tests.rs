@@ -4,11 +4,11 @@ use cellgov_mem::{GuestMemory, PageSize, Region};
 
 use super::line_inhibited;
 
-/// A lock line is caching-inhibited when any of its 128 bytes lies in a
-/// caching-inhibited region, whatever byte of the line the address names,
-/// as the SPU's issue check reads it.
 #[test]
 fn a_line_is_inhibited_when_it_touches_a_caching_inhibited_region() {
+    // A lock line is caching-inhibited when any of its 128 bytes lies in a
+    // caching-inhibited region, whatever byte of the line the address names,
+    // as the SPU's issue check reads it.
     const CACHED: u64 = 0x1000_0000;
     const INHIBITED: u64 = 0x1001_0000;
     let memory = GuestMemory::from_regions(vec![

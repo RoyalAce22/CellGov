@@ -7,11 +7,11 @@ fn torn_down() -> NetworkState {
     state
 }
 
-/// The list holds every nonzero lane of a torn-down state: the mask 0
-/// that the teardown stored [OFW-4.93 lv1 a:0x23E048-0x23E060] and the
-/// state word 3 [OFW-4.93 lv1 a:0x23E0F8-0x23E108].
 #[test]
 fn torn_down_sync_term_lane_vector_golden() {
+    // The list holds every nonzero lane of a torn-down state: the mask 0
+    // that the teardown stored [OFW-4.93 lv1 a:0x23E048-0x23E060] and the
+    // state word 3 [OFW-4.93 lv1 a:0x23E0F8-0x23E108].
     let mask = |field, value| contribution(LaneIndex::new(234, 0, field, 0), value);
     let word = |field, value| contribution(LaneIndex::new(235, 0, field, 0), value);
     let sum = [mask(0, 1), word(0, 1), word(1, 3)]
@@ -38,10 +38,10 @@ fn the_state_word_adds_its_own_term_and_a_set_up_removes_it() {
     assert_eq!(first_open.sync_term(), 0);
 }
 
-/// The stamp is pending until the scheme's tag moves, and then a version
-/// after the one that first covered the mask.
 #[test]
 fn the_torn_down_surface_is_newer_than_the_mask_surface() {
+    // The stamp is pending until the scheme's tag moves, and then a version
+    // after the one that first covered the mask.
     let stamp_of = |source: u8| {
         let surfaces: Vec<_> = GROUP
             .hashed_surfaces

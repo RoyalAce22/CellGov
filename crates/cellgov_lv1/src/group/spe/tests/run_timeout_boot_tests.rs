@@ -11,7 +11,6 @@ use cellgov_ps3_abi::lv1::spe::game_os_spe_call;
 use cellgov_ps3_abi::lv1::spe::GAME_OS_SPE_CALLS;
 use cellgov_time::GuestTicks;
 
-/// A thread 0 call of hypercall `number` at the `sc` address `pc`.
 fn call(number: u64, pc: u64, inputs: [u64; 8]) -> HypercallRequest {
     HypercallRequest {
         unit: UnitId::new(1),
@@ -116,12 +115,12 @@ fn the_hypervisor_answers_the_boot_call_and_keeps_the_limit() {
     assert_eq!(hv.refusal(), None);
 }
 
-/// The limit 0, which the kernel passes when `sys.flash.ext` bit 1 is
-/// clear and `sys.flash.boot` is 1
-/// [OFW-4.93 lv2_kernel a:0x800000000004f23c-0x800000000004f25c], leaves
-/// the state as the construct left it.
 #[test]
 fn the_limit_0_answers_success_and_leaves_the_state_of_the_construct() {
+    // The limit 0, which the kernel passes when `sys.flash.ext` bit 1 is
+    // clear and `sys.flash.boot` is 1
+    // [OFW-4.93 lv2_kernel a:0x800000000004f23c-0x800000000004f25c], leaves
+    // the state as the construct left it.
     let mut hv = booted();
     let before = hv.sync_term();
     let HypercallDisposition::Answered(answer) = hv.dispatch(&boot_call(0)) else {

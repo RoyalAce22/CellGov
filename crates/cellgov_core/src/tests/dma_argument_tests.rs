@@ -49,11 +49,9 @@ fn refused(effects: Vec<Effect>) -> (CommitError, Option<UnitStatus>) {
     (err, bed.units.effective_status(issuer))
 }
 
-/// The completion writes the payload over the whole destination, so any
-/// other length reaches the memory layer as a mismatch it has no
-/// refusal for.
 #[test]
 fn a_payload_that_is_not_the_destination_length_is_refused() {
+    // An inline payload must match the destination's byte length exactly.
     for bytes in [vec![1, 2, 3], vec![1, 2, 3, 4, 5]] {
         let len = bytes.len();
         let err = refusal_of(vec![enqueue(range(0, 4), range(4, 4), Some(bytes))]);
@@ -65,8 +63,6 @@ fn a_payload_that_is_not_the_destination_length_is_refused() {
     }
 }
 
-/// Every refusal marks the issuer, so it cannot poll a tag bit that
-/// will never arrive.
 #[test]
 fn each_refused_enqueue_faults_the_issuer() {
     let shapes = [
@@ -84,8 +80,6 @@ fn each_refused_enqueue_faults_the_issuer() {
     }
 }
 
-/// A get reads its source when it completes, so an inline payload is
-/// refused by name.
 #[test]
 fn a_get_with_an_inline_payload_is_refused_by_name() {
     let err = refusal_of(vec![request(
@@ -127,12 +121,6 @@ fn bed_with_reserved_regions() -> CommitTestBed {
     bed
 }
 
-/// The shapes cover each way an address does not translate:
-///
-/// - no region;
-/// - a region the read may not use;
-/// - a region the write may not use.
-///
 /// [CBEA p:118 s:9.1.6] the address's validity is checked asynchronous to the instruction stream, during the transfer.
 #[test]
 fn an_address_that_does_not_translate_reaches_the_queue() {
@@ -158,8 +146,6 @@ fn an_address_that_does_not_translate_reaches_the_queue() {
     }
 }
 
-/// The enqueue reads nothing: the transfer's own read happens when the
-/// queue reaches it.
 #[test]
 fn an_enqueue_reports_no_provisional_read() {
     let mut bed = bed_with_reserved_regions();

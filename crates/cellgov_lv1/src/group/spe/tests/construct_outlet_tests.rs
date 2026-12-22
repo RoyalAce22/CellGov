@@ -9,7 +9,6 @@ use cellgov_ps3_abi::lv1::call::{CONSTRUCT_VIRTUAL_ADDRESS_SPACE, SET_SPE_TRANSI
 use cellgov_ps3_abi::lv1::spe::GAME_OS_SPE_CALLS;
 use cellgov_time::GuestTicks;
 
-/// A thread 0 call of hypercall `number` at the `sc` address `pc`.
 fn call(number: u64, pc: u64, inputs: [u64; 8]) -> HypercallRequest {
     HypercallRequest {
         unit: UnitId::new(1),
@@ -53,7 +52,6 @@ fn constructed() -> Hypervisor {
     hv
 }
 
-/// The ids of the boot SPE's three outlets in the capture.
 fn captured_outlets() -> [u64; 3] {
     ["outlet_0", "outlet_1", "outlet_2"].map(super::capture_tests::captured)
 }
@@ -78,12 +76,12 @@ fn the_hypervisor_keeps_the_boot_spe_s_three_outlets_unconnected_and_adds_no_por
     );
 }
 
-/// An outlet holds the port's class at +48 but another word at +136. So
-/// it fails the worker's +136 check [OFW-4.93 lv1 a:0x2FCE28-0x2FCE34],
-/// which returns `LV1_NO_ENTRY` marked for r5
-/// [OFW-4.93 lv1 a:0x2FCD78-0x2FCD88].
 #[test]
 fn the_transition_notifier_call_answers_no_entry_for_an_outlet_as_its_port() {
+    // An outlet holds the port's class at +48 but another word at +136. So
+    // it fails the worker's +136 check [OFW-4.93 lv1 a:0x2FCE28-0x2FCE34],
+    // which returns `LV1_NO_ENTRY` marked for r5
+    // [OFW-4.93 lv1 a:0x2FCD78-0x2FCD88].
     let (spe, outlets) = (super::capture_tests::captured("spe_id"), captured_outlets());
     let mut hv = constructed();
     for outlet in outlets {

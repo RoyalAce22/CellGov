@@ -164,7 +164,6 @@ fn child_exit_finishes_only_the_child_process() {
     );
     assert_eq!(rt.lv2_host().process_exit_status(EXPECTED_PID), Some(42));
 
-    // Liveness poll flips live -> CELL_ESRCH across the exit.
     let status = classify(
         cellgov_ps3_abi::lv2::syscall::PROCESS_GET_STATUS,
         &[u64::from(EXPECTED_PID), 0, 0, 0, 0, 0, 0, 0],
@@ -222,7 +221,6 @@ fn spawn_loader_failure_rolls_back_space_and_pid() {
         Some(errno::CELL_EFAULT.into())
     );
     assert!(rt.space_memory(AddressSpaceId::new(1)).is_err());
-    // The minted pid was rolled back: a status poll sees ESRCH.
     let status = classify(
         cellgov_ps3_abi::lv2::syscall::PROCESS_GET_STATUS,
         &[u64::from(EXPECTED_PID), 0, 0, 0, 0, 0, 0, 0],
@@ -250,7 +248,6 @@ fn spawn_with_max_space_id_in_use_fails_enomem_and_rolls_back() {
             .invariant_break_site_count("runtime.process_spawn_space_ids_exhausted"),
         1
     );
-    // No child unit was registered and the minted pid was rolled back.
     assert!(rt.registry().effective_status(UnitId::new(1)).is_none());
     let status = classify(
         cellgov_ps3_abi::lv2::syscall::PROCESS_GET_STATUS,
@@ -294,7 +291,6 @@ fn nested_spawn_writes_pid_into_the_childs_space() {
     assert_eq!(rt.unit_space(grandchild), AddressSpaceId::new(2));
     assert_eq!(rt.lv2_host().process_of_unit(grandchild), grandchild_pid);
 
-    // The grandchild pid landed in the CHILD's space...
     let read_pid = |mem: &GuestMemory| {
         let bytes = mem
             .read(ByteRange::new(GuestAddr::new(PID_OUT), 4).unwrap())
@@ -306,7 +302,6 @@ fn nested_spawn_writes_pid_into_the_childs_space() {
         read_pid(rt.space_memory(child_space).unwrap()),
         grandchild_pid
     );
-    // ...while the boot space still holds the first spawn's pid.
     assert_eq!(read_pid(rt.memory()), EXPECTED_PID);
 }
 
@@ -342,13 +337,10 @@ fn a_thread_created_by_a_child_process_inherits_its_space_and_pid() {
     rt.dispatch_lv2_request(create, child);
     assert_eq!(rt.registry_mut().drain_syscall_return(child), Some(0));
 
-    // The new thread runs in the creator's space and pid...
     let thread = UnitId::new(2);
     assert_eq!(rt.unit_space(thread), child_space);
     assert_eq!(rt.lv2_host().process_of_unit(thread), EXPECTED_PID);
 
-    // ...and the tid writeback landed in the creator's space, not
-    // the boot space.
     let read_u64 = |mem: &GuestMemory| {
         let bytes = mem
             .read(ByteRange::new(GuestAddr::new(TID_OUT), 8).unwrap())
@@ -359,7 +351,6 @@ fn a_thread_created_by_a_child_process_inherits_its_space_and_pid() {
     assert_ne!(read_u64(rt.space_memory(child_space).unwrap()), 0);
     assert_eq!(read_u64(rt.memory()), 0);
 
-    // The child's exit sweep now covers the thread it created.
     let exit = classify(
         cellgov_ps3_abi::lv2::syscall::PROCESS_EXIT,
         &[0, 0, 0, 0, 0, 0, 0, 0],
@@ -374,10 +365,7 @@ fn a_thread_created_by_a_child_process_inherits_its_space_and_pid() {
 
 #[test]
 fn a_child_process_out_pointer_effect_lands_in_its_own_space() {
-    // sys_process_get_sdk_version answers through a SharedWriteIntent
-    // on the dispatch's effects -- the apply_lv2_effects direct-commit
-    // path. Called by a child-process unit, the write must land in
-    // the CHILD's space, not corrupt the boot space.
+    // `apply_lv2_effects` commits this out-parameter directly in the caller's space.
     let mut rt = build_spawn_ready();
     rt.dispatch_lv2_request(spawn_request(), UnitId::new(0));
     let child = UnitId::new(1);
@@ -417,16 +405,12 @@ fn a_child_process_out_pointer_effect_lands_in_its_own_space() {
 
 #[test]
 fn a_join_inside_a_child_process_writes_status_into_its_own_space() {
-    // The PpuThreadJoin status writeback goes through commit_bytes_at;
-    // with the joiner in a child process it must resolve the joiner's
-    // space, not the boot space.
+    // `commit_bytes_at` uses the joiner's space for the status pointer.
     let mut rt = build_spawn_ready();
     rt.dispatch_lv2_request(spawn_request(), UnitId::new(0));
     let child = UnitId::new(1);
     let child_space = AddressSpaceId::new(1);
 
-    // Stage ppu_thread_param_t {entry_opd_ptr, tls} + OPD in the
-    // child's space, as in the inheritance test above.
     {
         let mem = rt.space_memory_mut(child_space).unwrap();
         let mut write = |addr: u64, bytes: &[u8]| {
@@ -439,13 +423,8 @@ fn a_join_inside_a_child_process_writes_status_into_its_own_space() {
         write(0x214, &0x400u32.to_be_bytes()); // OPD toc
     }
     const TID_OUT: u64 = 0x30;
-    // Clear of everything staged at fixed addresses: PID_OUT (0x20),
-    // TID_OUT (0x30), the boot-space marshal block (0x40..0xA0), and
-    // the child-space param/OPD staging (0x200..0x218) -- so the
-    // boot-space zero check below cannot pass or fail off pre-staged
-    // bytes.
+    // This address avoids the fixture data in both spaces, so the boot word starts at zero.
     const STATUS_OUT: u64 = 0x600;
-    // A join collects only a thread created joinable.
     const JOINABLE: u64 = cellgov_ps3_abi::lv2::ppu_thread::SYS_PPU_THREAD_CREATE_JOINABLE;
     let create = classify(
         cellgov_ps3_abi::lv2::syscall::PPU_THREAD_CREATE,
@@ -465,7 +444,6 @@ fn a_join_inside_a_child_process_writes_status_into_its_own_space() {
     };
     assert_ne!(tid, 0);
 
-    // Child parks on the join, then the thread exits with 0x77.
     let join = classify(
         cellgov_ps3_abi::lv2::syscall::PPU_THREAD_JOIN,
         &[tid, STATUS_OUT, 0, 0, 0, 0, 0, 0],
@@ -572,7 +550,6 @@ fn snapshot_after_spawn_restores_child_space_and_process_state() {
     let snap = rt.snapshot();
     let hashes_at_snap = (rt.sync_state_hash(), rt.committed_memory_hash());
 
-    // Mutate past the snapshot: the child exits.
     let exit = classify(
         cellgov_ps3_abi::lv2::syscall::PROCESS_EXIT,
         &[9, 0, 0, 0, 0, 0, 0, 0],
@@ -656,8 +633,6 @@ fn spawn_then_exit_hash_stream_is_deterministic() {
     assert_eq!(run(), run());
 }
 
-/// The exit purge unqueues the waiter host-side before any later
-/// send can reach it.
 #[test]
 fn a_send_after_child_exit_buffers_instead_of_resurrecting_the_dead_waiter() {
     let mut rt = build_spawn_ready();
@@ -755,7 +730,6 @@ fn a_send_after_child_exit_buffers_instead_of_resurrecting_the_dead_waiter() {
         "the exit must purge the parked waiter from the queue",
     );
 
-    // Boot side: port -> connect -> send into the purged queue.
     let port_id_ptr: u64 = 0x34;
     rt.dispatch_lv2_request(
         classify(
@@ -792,8 +766,7 @@ fn a_send_after_child_exit_buffers_instead_of_resurrecting_the_dead_waiter() {
         Some(0)
     );
 
-    // The dead waiter stayed dead, silently: no wake reached it, so
-    // the Finished guard in resolve_sync_wakes never had to fire.
+    // The exit removes the waiter before `resolve_sync_wakes` can see it.
     assert_eq!(
         rt.registry().effective_status(waiter),
         Some(UnitStatus::Finished)
@@ -805,7 +778,6 @@ fn a_send_after_child_exit_buffers_instead_of_resurrecting_the_dead_waiter() {
         "the purge must remove the waiter before any wake can target it",
     );
 
-    // The event went to the buffer: the boot process receives it.
     rt.dispatch_lv2_request(
         classify(
             cellgov_ps3_abi::lv2::syscall::EVENT_QUEUE_RECEIVE,
@@ -820,8 +792,6 @@ fn a_send_after_child_exit_buffers_instead_of_resurrecting_the_dead_waiter() {
     );
 }
 
-/// The canceller's own effects (the num_ptr count write) stay in the
-/// canceller's space.
 #[test]
 fn event_flag_cancel_stores_the_pattern_in_the_waiters_space() {
     let mut rt = build_spawn_ready();
@@ -917,7 +887,6 @@ fn event_flag_cancel_stores_the_pattern_in_the_waiters_space() {
         Some(UnitStatus::Blocked)
     );
 
-    // Boot cancels; count lands at num_ptr in BOOT's memory.
     let num_ptr: u64 = 0x58;
     rt.dispatch_lv2_request(
         classify(
@@ -931,7 +900,6 @@ fn event_flag_cancel_stores_the_pattern_in_the_waiters_space() {
         Some(0)
     );
 
-    // The waiter woke with ECANCELED and the pattern in ITS space.
     assert_eq!(
         rt.registry().effective_status(waiter),
         Some(UnitStatus::Runnable)
@@ -1007,7 +975,6 @@ fn a_child_process_thread_gets_a_stack_region_in_its_own_space() {
         .expect("created thread has a record")
         .attrs
         .stack_base as u64;
-    // The whole block is readable through the child's space...
     assert!(
         rt.space_memory(child_space)
             .unwrap()
@@ -1015,8 +982,6 @@ fn a_child_process_thread_gets_a_stack_region_in_its_own_space() {
             .is_some(),
         "the child's space must map the new thread's stack block",
     );
-    // ...and the boot space never grew a region for it (its layout
-    // is the 0x1000-byte test arena).
     assert!(
         rt.memory()
             .read(ByteRange::new(GuestAddr::new(stack_base), 16).unwrap())
@@ -1044,14 +1009,11 @@ fn a_refused_thread_create_returns_its_stack_block_to_the_arena() {
         cellgov_ps3_abi::lv2::syscall::PPU_THREAD_CREATE,
         &[0x30, 0x200, 0, 0, 1000, 0x4000, 0, 0],
     );
-    // No factory installed: the runtime refuses with E2BIG.
     rt.dispatch_lv2_request(create, UnitId::new(0));
     assert_eq!(
         rt.registry_mut().drain_syscall_return(UnitId::new(0)),
         Some(errno::CELL_E2BIG.into())
     );
-    // No thread holds the refused create's block: the next block
-    // starts at the arena base.
     let next = rt
         .lv2_host_mut()
         .allocate_child_stack(0x4000, 0x10)

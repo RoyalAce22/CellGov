@@ -6,9 +6,7 @@ use super::*;
 
 #[test]
 fn apply_lv2_effects_direct_commits_shared_write_intents() {
-    // Tripwire for the LV2-effects-bypass-StagingMemory contract
-    // documented on Runtime::apply_lv2_effects: FIFO_SETUP emits two
-    // SharedWriteIntents that must land via the direct-commit path.
+    // `Runtime::apply_lv2_effects` commits the two FIFO_SETUP writes directly.
     use crate::rsx::control_register;
     use cellgov_mem::{ByteRange, GuestAddr};
     use cellgov_ps3_abi::lv2::rsx::package;
@@ -190,9 +188,6 @@ fn apply_lv2_effects_loud_rejects_every_unsupported_effect_variant() {
 
 #[test]
 fn lv2_apply_rolls_back_count_when_idlist_target_is_reserved() {
-    // Exercises the ReservedWrite branch of validate_write (a write
-    // into a backed but non-ReadWrite region); the _unmapped variant
-    // covers the Unmapped branch.
     use cellgov_mem::{PageSize, Region, RegionAccess};
     let mem = cellgov_mem::GuestMemory::from_regions(vec![
         Region::new(0, 0x10000, "rw", PageSize::Page64K),
@@ -261,9 +256,7 @@ fn lv2_apply_rolls_back_count_when_idlist_target_is_reserved() {
 
 #[test]
 fn lv2_apply_rolls_back_count_when_idlist_target_is_unmapped() {
-    // Count slot is pre-filled with a non-zero sentinel: asserting
-    // against 0 wouldn't distinguish rollback from "the write
-    // committed a value of 0."
+    // A nonzero sentinel distinguishes a rollback from a committed zero.
     let mut rt = build(0x10000, 1, 100);
     let source = rt
         .registry_mut()
@@ -322,9 +315,7 @@ pub(super) fn range4(addr: u64) -> cellgov_mem::ByteRange {
     cellgov_mem::ByteRange::new(cellgov_mem::GuestAddr::new(addr), 4).unwrap()
 }
 
-/// Emitter for write intents whose source these tests do not care
-/// about. Outside the range the registry allocates from, so it cannot
-/// coincide with a unit a test registers and start meaning something.
+/// This emitter id is outside the registry's allocation range.
 const UNSPECIFIED_SOURCE: UnitId = UnitId::new(0xD0);
 
 fn write_intent(addr: u64, value: u32) -> Effect {
@@ -362,11 +353,7 @@ pub(super) fn reserve_mmapper_areas(rt: &mut Runtime, unit: UnitId, out_ptr: u64
 
 #[test]
 fn mmapper_map_installs_the_window_in_the_callers_space() {
-    // A child-process caller's sys_mmapper_map_shared_memory window
-    // must appear in the CALLER's space. The syscall takes no process
-    // argument, so the caller's space is the only one it can name. The
-    // handler validated the window against the caller's view, and the
-    // caller's own loads/stores resolve through that space.
+    // The map call has no process argument. Its caller supplies the address space.
     use cellgov_ps3_abi::lv2::syscall::{
         MMAPPER_ALLOCATE_SHARED_MEMORY, MMAPPER_MAP_SHARED_MEMORY,
     };
@@ -443,15 +430,8 @@ fn mmapper_map_installs_the_window_in_the_callers_space() {
 
 #[test]
 fn a_map_over_the_callers_own_layout_is_refused_with_ebusy() {
-    // The mmapper window table is host-global and cannot see regions the
-    // spawn loader installed in the caller's space, so a guest can ask
-    // sys_mmapper_map_shared_memory (334) for a window its own layout
-    // already occupies. The handler checks the caller's committed
-    // layout and refuses with CELL_EBUSY before staging anything; the
-    // runtime's install-overlap witness stays as defense in depth and
-    // must not fire on this path. The `lv2_mmapper_map_64k` capture
-    // shows the console answering CELL_EBUSY for a map over a window
-    // already mapped.
+    // The caller's layout can contain regions that the global mmapper table cannot see.
+    // `lv2_mmapper_map_64k` records CELL_EBUSY for an occupied window.
     use cellgov_ps3_abi::lv2::syscall::{
         MMAPPER_ALLOCATE_SHARED_MEMORY, MMAPPER_MAP_SHARED_MEMORY,
     };
@@ -498,7 +478,6 @@ fn a_map_over_the_callers_own_layout_is_refused_with_ebusy() {
         mem_id_bytes[3],
     ]);
 
-    // Occupy the window in the caller's own space before mapping.
     const MAP_ADDR: u64 = 0x5000_0000;
     rt.space_memory_mut(space)
         .unwrap()
@@ -532,10 +511,7 @@ fn a_map_over_the_callers_own_layout_is_refused_with_ebusy() {
 
 #[test]
 fn lv2_memory_validation_and_commit_resolve_the_same_space() {
-    // The intent's address is mapped in boot memory but not in the
-    // target space: validation must fail against the target space
-    // (named invariant break, memory subset rolled back) and never
-    // fall through to a commit against boot memory.
+    // The address maps in boot memory alone, so a commit to the wrong space would succeed.
     let mut rt = build(0x10000, 1, 100);
     let space = crate::runtime::spaces::AddressSpaceId::new(1);
     rt.create_address_space(space).unwrap();

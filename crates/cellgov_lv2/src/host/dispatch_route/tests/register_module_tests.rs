@@ -8,7 +8,6 @@ const STUB_TABLE: u32 = 0x3000;
 const NIDS: u32 = 0x3100;
 const SLOTS: u32 = 0x3200;
 const LIB_NAME: u32 = 0x3300;
-/// Library name the fixture's import entry asks for.
 const LIB: &str = "testlib";
 const ELF_IS_REGISTERED: u64 = 0xFFFF_FFFF_8001_1910;
 /// A CoreOS authority id: `>> 36 == 0x0107_0000`.
@@ -71,7 +70,6 @@ fn memory_with_name(
     mem
 }
 
-/// Firmware-export map holding `nids` under library `lib`.
 fn exports_under(
     lib: &str,
     nids: &[(u32, u32)],
@@ -142,8 +140,6 @@ fn unrecognised_option_size_is_einval() {
         call(&mut host, &rt, OPT.into()),
         Lv2Dispatch::immediate(cellgov_ps3_abi::lv2::errno::CELL_EINVAL.into())
     );
-    // The declared size is the witness that would fix this layout, so
-    // the refusal names it.
     assert_eq!(
         host.invariant_break_site_count("dispatch.prx_register_module_unknown_struct_size"),
         1
@@ -309,9 +305,6 @@ fn an_unreadable_library_name_is_a_named_refusal_not_a_bind() {
 
 #[test]
 fn an_unterminated_library_name_within_the_cap_is_unreadable() {
-    // 256 non-NUL bytes exhaust the read cap without a terminator;
-    // the whole entry resolves under no library and the refusal is
-    // named.
     let mut host = Lv2Host::new();
     host.set_program_authority_id(COREOS_AUTHID);
     host.set_firmware_exports(exports_under(LIB, &[(0xDEAD_BEEF, 0x0080_1234)]));
@@ -336,9 +329,7 @@ fn an_unterminated_library_name_within_the_cap_is_unreadable() {
 
 #[test]
 fn a_255_byte_library_name_still_resolves() {
-    // The loader-side parsers accept names up to PRX_NAME_MAX_LEN
-    // (256) bytes; the runtime lookup must accept the same length or
-    // a name the loader keyed can never match.
+    // The runtime lookup and loader must accept the same maximum library-name length.
     let name: String = "a".repeat(255);
     let mut name_bytes = name.clone().into_bytes();
     name_bytes.push(0);
@@ -362,9 +353,7 @@ fn a_255_byte_library_name_still_resolves() {
 
 #[test]
 fn a_non_utf8_library_name_matches_its_lossy_decoded_key() {
-    // The firmware-export keys are minted by the loader's lossy
-    // decoder, so a non-UTF-8 guest name must look up under the same
-    // lossy decoding rather than being rejected outright.
+    // The runtime lookup must use the loader's lossy UTF-8 decoding for library names.
     let raw = [0xFFu8, b'l', b'i', b'b'];
     let key = String::from_utf8_lossy(&raw).into_owned();
     let mut name_bytes = raw.to_vec();
@@ -389,9 +378,6 @@ fn a_non_utf8_library_name_matches_its_lossy_decoded_key() {
 
 #[test]
 fn an_unresolved_nid_leaves_its_slot_alone() {
-    // With no export registered the slot keeps what the guest put
-    // there -- its own stub address -- so the failure stays visible
-    // rather than being papered over with a fabricated target.
     let mut host = Lv2Host::new();
     host.set_program_authority_id(COREOS_AUTHID);
     let rt = FakeRuntime::with_memory(memory_with(1, 0x30, &[0xDEAD_BEEF]));

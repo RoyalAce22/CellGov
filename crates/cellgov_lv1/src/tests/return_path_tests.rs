@@ -24,8 +24,6 @@ fn request(number: u64, problem_state: bool) -> HypercallRequest {
     }
 }
 
-/// The registers that the answer to `request` leaves, from a hypervisor
-/// for the firmware version `firmware`.
 fn returned_at(firmware: &str, request: &HypercallRequest) -> ReturnRegisters {
     let mut hv = Hypervisor::new();
     hv.set_firmware(firmware);

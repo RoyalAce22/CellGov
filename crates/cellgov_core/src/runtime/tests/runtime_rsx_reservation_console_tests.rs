@@ -1,24 +1,6 @@
-//! What an RSX write does to a guest reservation, held to the reference
-//! console's captures.
-//!
-//! `rsx_driver_queue_reservation` reserves head 0's flag word in the
-//! driver-info block with `lwarx`, sends a driver-queue method, and
-//! issues `stwcx.` to the word. On the console a method on head 0 fails
-//! the `stwcx.` and leaves the RSX's bits, and a method on head 2, whose
-//! word is 128 bytes above, leaves the reservation. CellGov must give
-//! the same words.
-//!
-//! `rsx_label_write_reservation` runs the same pair on a label word. The
-//! console stops the thread at the `lwarx`, so no guest holds a
-//! reservation there. `rsx_label_caching_inhibited` shows that the label
-//! area is caching-inhibited, so the stop is the alignment interrupt.
-//! CellGov maps the area caching-inhibited, and its PPU takes the same
-//! interrupt. After the interrupt, the console removes only the thread,
-//! and CellGov ends the run at any PPU fault.
-//!
-//! `rsx_label_caching_extent` and `rsx_window_block_end` show where the
-//! console backs the driver-info and reports blocks. CellGov backs each
-//! block from the same start to the same end.
+//! Replays console captures of RSX writes, reservations, and mapped block boundaries.
+//! `rsx_label_write_reservation` stops at `lwarx` on a label word.
+//! The load results in `rsx_label_caching_inhibited` support a caching-inhibited mapping.
 
 use super::driver_queue_flags::{fifo_ready, fifo_stores, hdr, slot_addr, slot_word};
 use super::rsx_write_reservation::{read_word, AtomicWordUnit};
@@ -64,7 +46,6 @@ const LABEL_FIRST_SKIPPED: usize = 10;
 /// The probe's marker for a stage that did not run.
 const SKIP: u32 = 0x5C1F_5C1F;
 
-/// `CELL_ESRCH`: the thread does not exist.
 const ESRCH: u32 = 0x8001_0005;
 
 /// Runs the probe's `lwarx` on head 0's flag word, a driver-queue method
@@ -74,7 +55,6 @@ const ESRCH: u32 = 0x8001_0005;
 fn reserve_then_method(head: u16, arg: u32, guest: u32) -> (usize, u32, u32) {
     let mut rt = fifo_ready();
     let word = u64::from(slot_addr(&rt, 0));
-    // The probe clears both words with plain stores first.
     for slot in [0, 2] {
         let addr = u64::from(slot_addr(&rt, slot));
         let range = ByteRange::new(GuestAddr::new(addr), 4).unwrap();
@@ -157,7 +137,6 @@ fn caching_inhibited_at(rt: &Runtime, addr: u32) -> bool {
         .caching_inhibited
 }
 
-/// Whether a region of CellGov's memory covers the byte at `addr`.
 fn backed_at(rt: &Runtime, addr: u32) -> bool {
     let addr = u64::from(addr);
     rt.memory()
@@ -219,9 +198,6 @@ fn a_label_word_is_caching_inhibited_and_a_driver_info_word_is_not_as_on_the_con
         "a lwarx and stwcx. pair on a driver-info word stores"
     );
 
-    // The PPU refuses each access the console stops in a
-    // caching-inhibited view, so CellGov grants no reservation on a
-    // label word.
     let rt = fifo_ready();
     let label = rt.lv2_host().sys_rsx_context().reports_addr;
     assert!(caching_inhibited_at(&rt, label), "the label area");
@@ -263,16 +239,12 @@ fn the_window_blocks_start_and_end_as_on_the_console() {
     let reports = rt.lv2_host().sys_rsx_context().reports_addr;
     let driver_info = reports - cellgov_ps3_abi::lv2::rsx::region::REPORTS_OFFSET
         + cellgov_ps3_abi::lv2::rsx::region::DRIVER_INFO_OFFSET;
-    // The two starts: the console runs the unaligned lwz in driver-info
-    // storage and stops it in reports storage, as CellGov's views do.
     assert!(
         !caching_inhibited_at(&rt, driver_info),
         "the driver-info start"
     );
     assert!(caching_inhibited_at(&rt, reports), "the reports start");
 
-    // The ends: the console faults on the last word of each block, and
-    // CellGov leaves it unbacked.
     let block = 0x10_0000;
     assert!(!backed_at(&rt, reports - 4), "the driver-info end");
     assert!(!backed_at(&rt, reports + block - 4), "the reports end");

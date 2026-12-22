@@ -52,7 +52,6 @@ fn map_device(
     disposition
 }
 
-/// The r3 and r4 of an answer, or `None` for a refusal.
 fn r3_r4(disposition: &HypercallDisposition) -> Option<(u64, u64)> {
     match disposition {
         HypercallDisposition::Answered(answer) => {
@@ -95,7 +94,6 @@ fn device_2_maps_before_device_1_and_a_repeat_take_the_next_values_of_the_one_co
         ]
     );
 
-    // A close of device 2 removes its mappings and keeps device 1's.
     groups.apply(DeviceBusChange::Closed(OpenDevice { bus: 1, device: 2 }).into());
     let kept: Vec<(u64, u64)> = groups
         .device_bus()
@@ -131,7 +129,6 @@ fn a_device_2_call_that_fails_a_check_gets_lv1s_r3_and_takes_no_counter_value() 
     assert_eq!(groups.memory().regions().next_counter(), Some(7));
     assert_eq!(groups.device_bus().mmio_mappings().count(), 0);
 
-    // The first call that passes the checks takes value 7.
     let answer = map_device(&mut groups, 2, 0x302_0000, 0x1_0000, 16);
     assert_eq!(r3_r4(&answer), Some((0, 0x4000_0007_0000)));
 }

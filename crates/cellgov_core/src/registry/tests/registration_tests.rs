@@ -22,12 +22,9 @@ fn factory_id_mismatch_panics() {
     r.register_with(|_assigned| LyingUnit);
 }
 
-/// AssertUnwindSafe holds only while `register_with` performs no
-/// `&mut self` mutation before `factory(id)` returns. Adding any
-/// such mutation before the factory call regresses this test's
-/// soundness silently.
 #[test]
 fn factory_panic_does_not_burn_next_id() {
+    // `AssertUnwindSafe` relies on `register_with` calling the factory before it mutates the registry.
     let mut r = UnitRegistry::new();
 
     let id0 = r.register_with(|id| CountingUnit { id, steps: 0 });

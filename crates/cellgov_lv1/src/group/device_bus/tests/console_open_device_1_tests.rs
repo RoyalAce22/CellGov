@@ -1,6 +1,5 @@
-//! The hypervisor leaves device 1 of bus 1 open after the 4.93 kernel's
-//! open, as lv1 does on the reference console, read from the committed
-//! capture `tests/micro/lv1/lv1_device_bus_open`.
+//! Checks device 1 open against the console capture
+//! `tests/micro/lv1/lv1_device_bus_open`.
 
 use super::console_tests::{
     captured, kernel_request, one, DEVICE_METHOD_TABLE, OPEN_FLAG, PARTITION,
@@ -95,11 +94,11 @@ const DEVICE_1: ControllerPath = ControllerPath {
     array_slot: 0,
 };
 
-/// The kernel opens device 1 of bus 1 with r5 = 0, after device 0
-/// [OFW-4.93 lv2_kernel a:0x8000000000093634-0x8000000000093664]
-/// [OFW-4.93 lv2_kernel a:0x8000000000095704-0x8000000000095718].
 #[test]
 fn the_kernel_open_leaves_bus_1_device_1_open_for_its_partition_as_lv1_does() {
+    // The kernel opens device 1 of bus 1 with r5 = 0, after device 0
+    // [OFW-4.93 lv2_kernel a:0x8000000000093634-0x8000000000093664]
+    // [OFW-4.93 lv2_kernel a:0x8000000000095704-0x8000000000095718].
     let (flag, partition, state) = controller_capture(&DEVICE_1);
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");

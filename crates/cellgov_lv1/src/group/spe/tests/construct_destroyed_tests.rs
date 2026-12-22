@@ -56,8 +56,6 @@ fn a_destroyed_spe_keeps_its_page_so_the_next_page_does_not_reuse_a_live_one() {
     assert_eq!(spes.spe(second().id), Some(&second()));
 }
 
-/// The shadow page that the boot call's construct gives with the state
-/// `spes`.
 fn constructed_shadow_real(spes: &LogicalSpeState) -> Option<u64> {
     let HypercallDisposition::Answered(answer) = construct(
         &request(),
@@ -127,8 +125,6 @@ fn a_page_in_a_destroyed_spes_shadow_page_or_area_gets_the_dead_region_r3() {
     }
 }
 
-/// The list holds every nonzero lane of a state whose only SPE the boot
-/// SPE is, destroyed.
 #[test]
 fn destroyed_spe_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(196, 0, field, 0), value);

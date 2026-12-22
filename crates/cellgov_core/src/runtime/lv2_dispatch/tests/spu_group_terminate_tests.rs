@@ -1,6 +1,4 @@
-//! `sys_spu_thread_group_terminate` through the runtime: the group's
-//! SPUs finish, a parked join wakes with the terminate cause and value,
-//! and the caller reads 0.
+//! SPU group termination and the result delivered to a parked joiner.
 
 use cellgov_event::UnitId;
 use cellgov_exec::{FakeIsaUnit, UnitStatus};

@@ -153,7 +153,6 @@ pub(super) fn fifo_ready() -> Runtime {
     rt
 }
 
-/// A one-argument method header.
 pub(super) fn hdr(method: u16) -> u32 {
     (1 << NV_COUNT_SHIFT) | u32::from(method)
 }

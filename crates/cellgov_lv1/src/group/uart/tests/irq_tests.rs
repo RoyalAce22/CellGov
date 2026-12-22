@@ -86,7 +86,6 @@ fn storage() -> GuestMemory {
     GuestMemory::new(0x0038_0000)
 }
 
-/// A thread 0 call of hypercall `number` at the `sc` address `pc`.
 fn call(number: u64, pc: u64, args: &[u64]) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..args.len()].copy_from_slice(args);
@@ -103,7 +102,6 @@ fn call(number: u64, pc: u64, args: &[u64]) -> HypercallRequest {
     }
 }
 
-/// The kernel's call with the bitmap address `bitmap`.
 fn request(bitmap: u64) -> HypercallRequest {
     call(CONFIGURE_VIRTUAL_UART_IRQ, KERNEL_SC, &[bitmap])
 }
@@ -189,10 +187,10 @@ fn a_second_call_gets_lv1_s_wrong_state_r3() {
     );
 }
 
-/// lv1 checks r3 before it reads the virtual UART's outlet
-/// [OFW-4.93 lv1 a:0x2F289C-0x2F2950] [OFW-4.93 lv1 a:0x2F1474-0x2F1480].
 #[test]
 fn a_second_call_that_fails_a_region_check_gets_that_check_s_r3() {
+    // lv1 checks r3 before it reads the virtual UART's outlet
+    // [OFW-4.93 lv1 a:0x2F289C-0x2F2950] [OFW-4.93 lv1 a:0x2F1474-0x2F1480].
     let (outlet, rm_size) = (kernel_outlet(), rm_size());
     let mut uart = UartState::default();
     uart.apply(UartChange::IrqConfigured(VirtualUartIrq {
@@ -216,11 +214,11 @@ fn a_second_call_that_fails_a_region_check_gets_that_check_s_r3() {
     }
 }
 
-/// The handler checks the address bound before the region lookup
-/// [OFW-4.93 lv1 a:0x2F289C-0x2F28A8], and the real mode region holds
-/// the addresses below `rm_size`.
 #[test]
 fn an_address_in_no_region_gets_lv1_s_no_region_r3() {
+    // The handler checks the address bound before the region lookup
+    // [OFW-4.93 lv1 a:0x2F289C-0x2F28A8], and the real mode region holds
+    // the addresses below `rm_size`.
     let rm_size = rm_size();
     for address in [
         VIRTUAL_UART_IRQ_ADDRESS_MAX + 1,
@@ -236,10 +234,10 @@ fn an_address_in_no_region_gets_lv1_s_no_region_r3() {
     }
 }
 
-/// lv1 refuses a region with 31 bytes or fewer from r3 to its end
-/// [OFW-4.93 lv1 a:0x2F2914-0x2F2924].
 #[test]
 fn a_bitmap_past_the_real_mode_region_s_end_gets_lv1_s_region_r3() {
+    // lv1 refuses a region with 31 bytes or fewer from r3 to its end
+    // [OFW-4.93 lv1 a:0x2F2914-0x2F2924].
     let rm_size = rm_size();
     for address in [rm_size - 31, rm_size - 8, rm_size - 1] {
         assert_eq!(
@@ -342,10 +340,10 @@ fn a_bitmap_with_no_storage_is_a_refusal() {
     );
 }
 
-/// The kernel gives the outlet to its connect step after r3 = 0
-/// [OFW-4.93 lv2_kernel a:0x8000000000017b2c-0x8000000000017b38].
 #[test]
 fn the_kernel_s_outlet_connects_to_a_plug_of_thread_0() {
+    // The kernel gives the outlet to its connect step after r3 = 0
+    // [OFW-4.93 lv2_kernel a:0x8000000000017b2c-0x8000000000017b38].
     let outlet = kernel_outlet();
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");

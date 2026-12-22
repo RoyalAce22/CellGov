@@ -69,7 +69,6 @@ fn remove_child_drops_the_entry_and_only_its_unit_bindings() {
     assert!(t.remove_child(child).is_some());
     assert!(t.get(child).is_none());
     assert!(t.units_of(child).is_empty());
-    // A unit whose binding is gone reads as the boot process again.
     assert_eq!(t.process_of_unit(UnitId::new(3)), BOOT_PROCESS_PID);
     assert_eq!(t.units_of(other), vec![UnitId::new(7)]);
 }
@@ -114,8 +113,6 @@ fn next_child_pid_saturates_and_then_collides_with_the_occupant() {
     assert!(t.insert_child(u32::MAX - 0x80, child_entry()));
     assert_eq!(t.next_child_pid(), u32::MAX);
     assert!(t.insert_child(u32::MAX, child_entry()));
-    // Saturated: the mint now names an occupied pid and insert_child
-    // refuses it; dispatch must surface this instead of spawning.
     assert_eq!(t.next_child_pid(), u32::MAX);
     assert!(!t.insert_child(t.next_child_pid(), child_entry()));
 }

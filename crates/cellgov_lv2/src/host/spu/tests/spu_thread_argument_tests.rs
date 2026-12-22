@@ -37,7 +37,6 @@ fn host_with_group() -> (Lv2Host, FakeRuntime) {
         path,
     )
     .unwrap();
-    // Kernel-shaped record: type KERNEL, image id 1 in entry_point.
     mem.apply_commit(
         ByteRange::new(GuestAddr::new(u64::from(IMG_PTR)), 8).unwrap(),
         &[0, 0, 0, 1, 0, 0, 0, 1],

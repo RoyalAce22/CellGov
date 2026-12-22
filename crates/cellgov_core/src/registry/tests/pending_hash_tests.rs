@@ -2,7 +2,6 @@ use super::*;
 use crate::registry::test_fixtures::CountingUnit;
 use cellgov_exec::CompareFields;
 
-/// A registry with units 0, 1 and 2.
 fn registry() -> UnitRegistry {
     let mut r = UnitRegistry::new();
     for _ in 0..3 {
@@ -15,7 +14,6 @@ fn unit(raw: u64) -> UnitId {
     UnitId::new(raw)
 }
 
-/// CR fields with `result` in field `index` and every other field kept.
 fn one_field(index: usize, result: CompareResult) -> CompareFields {
     let mut fields = CompareFields::default();
     fields.0[index] = Some(result);
@@ -27,8 +25,6 @@ fn a_registry_with_no_pending_input_adds_no_term() {
     assert_eq!(registry().pending_inputs_sync_term(), 0);
 }
 
-/// The list holds every nonzero lane of unit 1 with each kind of input
-/// queued.
 #[test]
 fn pending_inputs_sync_term_lane_vector_golden() {
     let mut r = registry();
@@ -65,8 +61,6 @@ fn pending_inputs_sync_term_lane_vector_golden() {
     assert_eq!(r.pending_inputs_sync_term(), sum);
 }
 
-/// Each case queues one input from `k`; `k` = 1 and `k` = 2 differ only
-/// in that input.
 #[test]
 fn each_pending_input_moves_the_term_alone() {
     type Queue = fn(&mut UnitRegistry, u64);

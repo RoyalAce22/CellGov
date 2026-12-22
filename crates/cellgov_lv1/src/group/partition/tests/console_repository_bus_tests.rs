@@ -1,6 +1,4 @@
-//! The hypervisor answers the 4.93 kernel's bus reads with the nodes that
-//! lv1 holds on the reference console, read from the committed capture
-//! `tests/micro/lv1/lv1_repository_bus`.
+//! Replays kernel bus reads from `tests/micro/lv1/lv1_repository_bus`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::repository::{field, first_field};
@@ -8,14 +6,12 @@ use cellgov_time::GuestTicks;
 
 use crate::{HypercallDisposition, HypercallRequest, Hypervisor};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "lv1_repository_bus";
 
 /// The `sc` of the 4.93 kernel's repository read wrapper
 /// [OFW-4.93 lv2_kernel a:0x80000000000922fc].
 const WRAPPER_SC: u64 = 0x8000_0000_0009_22fc;
 
-/// The data rows of the capture's `node.tsv`, each split into its cells.
 fn captured_nodes() -> Vec<Vec<String>> {
     let path = cellgov_micro_suite::required_peek!(PROBE, "node.tsv");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -60,12 +56,12 @@ fn dispatch_4_93(request: &HypercallRequest) -> HypercallDisposition {
     hv.dispatch(request)
 }
 
-/// The bus search reads `bus.0.type` first
-/// [OFW-4.93 lv2_kernel a:0x8000000000277804-0x800000000027780c]. lv1
-/// returns status 0 with v1 and v2 when it finds the node
-/// [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
 #[test]
 fn the_bus_0_type_read_answers_status_0_and_the_captured_node_values() {
+    // The bus search reads `bus.0.type` first
+    // [OFW-4.93 lv2_kernel a:0x8000000000277804-0x800000000027780c]. lv1
+    // returns status 0 with v1 and v2 when it finds the node
+    // [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
     let n = [first_field(b"bus", 0), field(b"type", 0), 0, 0];
     let rows = captured_nodes();
     let row = rows

@@ -34,7 +34,6 @@ const DATA_PTR: u32 = 0x800;
 const PRODUCT_PTR: u32 = 0xC00;
 const UNKNOWN: u32 = 0xDEAD_BEEF;
 
-/// The probe's payload words.
 fn words(probe: &str) -> Vec<u64> {
     console_payload(probe)
         .as_chunks::<8>()
@@ -175,13 +174,13 @@ fn the_queue_handle_and_listener_ids_match_the_console() {
     assert_eq!(u64::from(listener), w[5], "listener");
 }
 
-/// The console's first `sys_usbd_initialize` also holds the slot above
-/// its handle until the handles are finalized: the second handle skips
-/// it, and the config handle made after the finalizes takes it at
-/// generation 1. CellGov holds no such slot, so its second handle is
-/// one slot lower; every other id matches.
 #[test]
 fn usbd_handles_and_the_ids_after_their_finalize_match_the_console_but_the_second_handle() {
+    // The console's first `sys_usbd_initialize` also holds the slot above
+    // its handle until the handles are finalized: the second handle skips
+    // it, and the config handle made after the finalizes takes it at
+    // generation 1. CellGov holds no such slot, so its second handle is
+    // one slot lower; every other id matches.
     let w = words("lv2_usbd_config_hid");
     let rt = runtime();
     let mut host = host_from(w[4]);

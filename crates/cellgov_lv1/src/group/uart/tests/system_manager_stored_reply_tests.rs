@@ -63,17 +63,17 @@ fn a_stored_bytes_reply_past_the_free_bytes_of_the_receive_buffer_is_a_refusal()
     );
 }
 
-/// A request of service id 0x0A in the shape of the 4.93 kernel's
-/// `sys_sm_shutdown` path, with 4 bytes to store
-/// [OFW-4.93 lv2_kernel a:0x8000000000264830-0x8000000000264858]:
-/// - the header counts 8 + 4 payload bytes;
-/// - payload byte 1 is 1, and the halfword at payload byte 2 is 4;
-/// - the 4 bytes follow the 8 payload bytes.
-///
-/// The kernel stores no other payload byte, and this request holds 0 in
-/// each of them.
 #[test]
 fn a_request_of_service_0x0a_that_stores_bytes_is_the_refusal_that_names_service_0x000a() {
+    // A request of service id 0x0A in the shape of the 4.93 kernel's
+    // `sys_sm_shutdown` path, with 4 bytes to store
+    // [OFW-4.93 lv2_kernel a:0x8000000000264830-0x8000000000264858]:
+    // - the header counts 8 + 4 payload bytes;
+    // - payload byte 1 is 1, and the halfword at payload byte 2 is 4;
+    // - the 4 bytes follow the 8 payload bytes.
+    //
+    // The kernel stores no other payload byte, and this request holds 0 in
+    // each of them.
     let mut bytes = vec![1, 0x10, 0, 0, 0, 0, 0, 12, 0, 0x0A, 0, 0, 0, 0, 0, 0];
     bytes.extend_from_slice(&[0, 1, 0, 4, 0, 0, 0, 0, 0xAA, 0xBB, 0xCC, 0xDD]);
     assert_eq!(
@@ -95,7 +95,6 @@ fn dispatch(hv: &mut Hypervisor, r: &HypercallRequest, bytes: &[u8]) -> Hypercal
     }
 }
 
-/// The bytes that a kernel read of `size` bytes takes from the port.
 fn read(hv: &mut Hypervisor, size: u64) -> Vec<u8> {
     let read_at = 0x0010_0000;
     let mut r = request(READ_VIRTUAL_UART, KERNEL_READ_SC, size);

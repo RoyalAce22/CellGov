@@ -11,10 +11,8 @@ use cellgov_ps3_abi::lv1::memory::{game_os_region_counter_at_boot, region_addres
 use cellgov_ps3_abi::lv1::page_table::PTE_M;
 use cellgov_time::GuestTicks;
 
-/// The size of a page table of size exponent 18: 256 KB.
 const TABLE_BYTES: u64 = 0x4_0000;
 
-/// The number of 256 KB page tables that the storage holds.
 const TABLES_IN_STORAGE: u64 = PAGE_TABLE_STORAGE_BYTES / TABLE_BYTES;
 
 /// A valid doubleword 0 for a small page.
@@ -40,7 +38,6 @@ fn space(vas_id: u64) -> AddressSpace {
     }
 }
 
-/// A state with `count` constructed address spaces of 256 KB tables.
 fn spaces(count: u64) -> AddressSpaceState {
     let mut spaces = AddressSpaceState::default();
     for index in 0..count {
@@ -90,7 +87,6 @@ fn refusal_what(d: &HypercallDisposition) -> Option<&'static str> {
     }
 }
 
-/// The range of the one write that `d` carries.
 fn written_range(d: &HypercallDisposition) -> ByteRange {
     let HypercallDisposition::Answered(answer) = d else {
         panic!("{d:?}");

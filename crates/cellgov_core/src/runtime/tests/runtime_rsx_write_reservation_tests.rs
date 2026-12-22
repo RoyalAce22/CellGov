@@ -89,7 +89,6 @@ pub(super) fn read_word(rt: &Runtime, addr: u64) -> u32 {
 
 #[test]
 fn a_fifo_write_the_pass_parses_fails_a_later_stwcx_on_its_word() {
-    /// Which word the guest atomic targets.
     #[derive(Debug, Clone, Copy)]
     enum Target {
         /// Head slot 3's flag word, which a driver-queue method behind a
@@ -100,8 +99,6 @@ fn a_fifo_write_the_pass_parses_fails_a_later_stwcx_on_its_word() {
     }
     const LABEL: u32 = 0x1111_1111;
     const GUEST: u32 = 0x0000_0001;
-    // A semaphore release, then a driver-queue method on slot 3 with
-    // bit 13, then the set reference that ends the walk.
     let words = [
         hdr(NV406E_SEMAPHORE_RELEASE),
         LABEL,
@@ -150,16 +147,12 @@ fn a_fifo_write_the_pass_parses_fails_a_later_stwcx_on_its_word() {
     }
 }
 
-/// The flip pending when a commit begins completes before the pass, so
-/// a flip that the pass of that commit parses stays WAITING for the
-/// next step to observe.
 #[test]
 fn a_flip_parsed_while_one_is_pending_stays_waiting_until_the_next_commit() {
     use crate::rsx::flip::CELL_GCM_DISPLAY_FLIP_STATUS_WAITING;
     const FIFO_BASE: u32 = 0x200;
     let mut rt = build_with_rsx_and_label_region(0x4000);
     rt.set_rsx_mirror_writes(true);
-    // Each unit stores one 8-byte flip command where the last one ended.
     for (fifo_base, buffer_index) in [(FIFO_BASE, 1), (FIFO_BASE + 8, 2)] {
         rt.registry_mut()
             .register_with(|id| RsxFlipCommandEmitterUnit {
@@ -185,11 +178,9 @@ fn a_flip_parsed_while_one_is_pending_stays_waiting_until_the_next_commit() {
     }
 }
 
-/// With no label base the offset is absolute, so a guest can name a
-/// label that no region backs. The pass then counts the write, drops
-/// it, logs a named invariant break and still consumes the stream.
 #[test]
 fn an_rsx_label_outside_guest_memory_is_dropped_and_named() {
+    // Without a label base the absolute offset can name an unbacked address.
     const FIFO_BASE: u32 = 0x200;
     // Past the flat region, below the RSX region and the window.
     const UNBACKED: u32 = 0x0002_0000;

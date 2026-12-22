@@ -29,13 +29,13 @@ fn entry(laid: u64, rights: u64) -> HypercallDisposition {
     ))
 }
 
-/// Each answer of a call after the kernel opened devices 0 to 4, in
-/// lv1's order of checks. The entries come from the capture
-/// `lv1_storage_get_region_acl`. lv1 compares all 64 bits of r3, r4
-/// and r5 [OFW-4.93 lv1 a:0x251654-0x251688] [OFW-4.93 lv1 a:0x25B54C]
-/// [OFW-4.93 lv1 a:0x25D480].
 #[test]
 fn each_check_and_each_entry_gets_lv1s_answer_in_lv1s_order() {
+    // Each answer of a call after the kernel opened devices 0 to 4, in
+    // lv1's order of checks. The entries come from the capture
+    // `lv1_storage_get_region_acl`. lv1 compares all 64 bits of r3, r4
+    // and r5 [OFW-4.93 lv1 a:0x251654-0x251688] [OFW-4.93 lv1 a:0x25B54C]
+    // [OFW-4.93 lv1 a:0x25D480].
     let memory = GuestMemory::new(0x1000);
     let mut hv = opened(true, &[0, 1, 2, 3, 4], &memory);
     let cases: &[(&str, [u64; 3], HypercallDisposition)] = &[

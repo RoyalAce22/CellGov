@@ -55,7 +55,6 @@ fn spaces() -> AddressSpaceState {
     spaces
 }
 
-/// The state after the boot SPE is destroyed.
 fn destroyed_boot_spe() -> LogicalSpeState {
     let mut spes = LogicalSpeState::default();
     spes.construct(LogicalSpe {

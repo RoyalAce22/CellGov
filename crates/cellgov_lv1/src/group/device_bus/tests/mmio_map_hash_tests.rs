@@ -20,8 +20,6 @@ fn mapped(mappings: &[MmioMapping]) -> DeviceBusState {
     state
 }
 
-/// The list holds every nonzero lane of a state with two mappings, given
-/// out of bus address order.
 #[test]
 fn mmio_mapping_sync_term_lane_vector_golden() {
     let lane = |object, field, value| contribution(LaneIndex::new(183, object, field, 0), value);

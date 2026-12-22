@@ -7,7 +7,6 @@ fn set(address: u64) -> NetworkState {
     state
 }
 
-/// The list holds every nonzero lane of a state with the indicator set.
 #[test]
 fn status_indicator_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(232, 0, field, 0), value);

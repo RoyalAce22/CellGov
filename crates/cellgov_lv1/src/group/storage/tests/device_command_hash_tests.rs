@@ -19,7 +19,6 @@ fn query(device: u64, tag: u8) -> DeviceCommand {
     }
 }
 
-/// The list holds every nonzero lane of a state with one command.
 #[test]
 fn device_command_sync_term_lane_vector_golden() {
     let lane = |object, field, value| contribution(LaneIndex::new(213, object, field, 0), value);

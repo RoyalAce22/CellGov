@@ -17,10 +17,8 @@ const UNMAP_ID_PTR: u64 = 0x4010;
 const MAP_ADDR: u64 = 0x5000_0000;
 const SIZE: u64 = 0x1_0000;
 
-/// The `(addr, len)` of every `invalidate_code` call a recorder saw.
 type Calls = Rc<RefCell<Vec<(u64, u64)>>>;
 
-/// Never runs; records every `invalidate_code` call it receives.
 #[derive(Clone)]
 struct InvalidationRecorder {
     id: UnitId,

@@ -8,7 +8,6 @@ use super::*;
 /// One registration as the guard reads it: its group, number and name.
 type Entry = (&'static str, u64, &'static str);
 
-/// A rule a set of registrations breaks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum RegistrationFault {
     /// More than one registration declares the number; the groups that

@@ -13,12 +13,12 @@ use super::{
     BITMAP, EE_OFF_MSR, KERNEL_MSR, PLUG_BIT, PORT, SEND_SC, STEP_CAP,
 };
 
-/// lv1's return writes DEC = 0 after a timer wake
-/// [OFW-4.93 lv1 a:0x2C425C-0x2C4274], whose timer sets the byte that the
-/// return tests [OFW-4.93 lv1 a:0x2C5D2C]. The only thread pauses at tick
-/// 4, so the run moves guest time to the deadline at tick 50.
 #[test]
 fn a_decrementer_wake_writes_dec_0_at_its_deadline() {
+    // lv1's return writes DEC = 0 after a timer wake
+    // [OFW-4.93 lv1 a:0x2C425C-0x2C4274], whose timer sets the byte that the
+    // return tests [OFW-4.93 lv1 a:0x2C5D2C]. The only thread pauses at tick
+    // 4, so the run moves guest time to the deadline at tick 50.
     let mut rt = runtime(PLUG_BIT);
     let mut script = setup();
     script.push(call(SEND_SC, PAUSE, &[0]));
@@ -30,19 +30,19 @@ fn a_decrementer_wake_writes_dec_0_at_its_deadline() {
     assert_eq!(thread_1.interrupts, 0);
 }
 
-/// Thread 1 pauses at tick 4 with its deadline at tick 8. Thread 0's send
-/// runs from tick 4 to tick 14. lv1's timer ends the pause at tick 8
-/// [OFW-4.93 lv1 a:0x2C5CC8-0x2C5D3C], so the send at tick 14 raises the
-/// plug of a thread that is no longer paused. That thread has not run
-/// from tick 8, so it is still in lv1. lv1 sends the interprocessor
-/// interrupt [OFW-4.93 lv1 a:0x2C6720-0x2C672C], and the thread takes it
-/// only at its return, where it runs with EE set and its mask holds the
-/// bit. CellGov does not record what that return raised, so the send is a
-/// refusal.
-///
-/// [CBEA p:311 s:E.2] In hypervisor state, a thread takes a direct external interrupt only with MSR\[EE\] = 1.
 #[test]
 fn a_decrementer_deadline_inside_a_raising_step_wakes_the_thread_before_the_raise() {
+    // Thread 1 pauses at tick 4 with its deadline at tick 8. Thread 0's send
+    // runs from tick 4 to tick 14. lv1's timer ends the pause at tick 8
+    // [OFW-4.93 lv1 a:0x2C5CC8-0x2C5D3C], so the send at tick 14 raises the
+    // plug of a thread that is no longer paused. That thread has not run
+    // from tick 8, so it is still in lv1. lv1 sends the interprocessor
+    // interrupt [OFW-4.93 lv1 a:0x2C6720-0x2C672C], and the thread takes it
+    // only at its return, where it runs with EE set and its mask holds the
+    // bit. CellGov does not record what that return raised, so the send is a
+    // refusal.
+    //
+    // [CBEA p:311 s:E.2] In hypervisor state, a thread takes a direct external interrupt only with MSR\[EE\] = 1.
     let mut rt = runtime(PLUG_BIT);
     let mut script = setup();
     script.push(call(SEND_SC, PAUSE, &[0]));
@@ -73,15 +73,15 @@ fn a_decrementer_deadline_inside_a_raising_step_wakes_the_thread_before_the_rais
     assert_eq!(thread_1.interrupts, 0);
 }
 
-/// The same send to a thread whose return keeps EE clear. lv1's handler
-/// sets LPCR\[MER\] for it [OFW-4.93 lv1 a:0x187C]
-/// [OFW-4.93 lv1 a:0x18D0-0x18DC]. The thread takes the mediated
-/// interrupt once its MSR\[EE\] is set; the scripted thread sets it again
-/// at the step that lands its `pause` return, so that step takes it.
-///
-/// [CBEA p:311 s:E.2] Outside hypervisor state, a thread takes a mediated external interrupt only with MSR\[EE\] = 1.
 #[test]
 fn a_send_to_a_returning_thread_with_ee_clear_gives_it_the_mediated_exception() {
+    // The same send to a thread whose return keeps EE clear. lv1's handler
+    // sets LPCR\[MER\] for it [OFW-4.93 lv1 a:0x187C]
+    // [OFW-4.93 lv1 a:0x18D0-0x18DC]. The thread takes the mediated
+    // interrupt once its MSR\[EE\] is set; the scripted thread sets it again
+    // at the step that lands its `pause` return, so that step takes it.
+    //
+    // [CBEA p:311 s:E.2] Outside hypervisor state, a thread takes a mediated external interrupt only with MSR\[EE\] = 1.
     let mut rt = runtime(PLUG_BIT);
     let mut script = setup();
     script.push(call(SEND_SC, PAUSE, &[0]));

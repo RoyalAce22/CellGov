@@ -58,7 +58,6 @@ fn a_refused_time_overflow_leaves_the_unit_and_its_inputs_unchanged() {
 
     assert_eq!(rt.step().unwrap_err(), StepError::TimeOverflow);
 
-    // A second run would have finished the unit.
     assert_eq!(
         rt.registry().effective_status(id),
         Some(UnitStatus::Runnable)

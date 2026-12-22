@@ -13,14 +13,12 @@ use crate::host::test_support::{console_payload, extract_write_u32, FakeRuntime}
 use crate::request::Lv2Request;
 use crate::Lv2Dispatch;
 
-/// Where the guest's two out-slots sit.
 const SLOT_A: u32 = 0x100;
 const SLOT_B: u32 = 0x108;
 
 /// The unmapped buffer the probe passes to `sys_tty_write`.
 const UNMAPPED: u32 = 0xDEAD_0000;
 
-/// The probe's payload words.
 fn console() -> Vec<u64> {
     console_payload("lv2_timer_time_tty")
         .as_chunks::<8>()

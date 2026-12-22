@@ -282,8 +282,6 @@ fn thread_initialize_records_slot() {
     let mut host = Lv2Host::new();
     host.content_store_mut().register(b"/spu.elf", vec![0xAA]);
 
-    // img_ptr at 0x200: the kernel-shaped record image_open writes,
-    // type KERNEL with image id 1 in entry_point.
     let mut mem = GuestMemory::new(0x4000);
     let img_range = ByteRange::new(GuestAddr::new(0x200), 8).unwrap();
     mem.apply_commit(img_range, &[0, 0, 0, 1, 0, 0, 0, 1])
@@ -501,7 +499,6 @@ fn group_start_returns_register_spu_with_inits() {
     let path = b"/spu.elf\0";
     let path_range = ByteRange::new(GuestAddr::new(0x100), path.len() as u64).unwrap();
     mem.apply_commit(path_range, path).unwrap();
-    // Kernel-shaped record: type KERNEL, image id 1 in entry_point.
     let img_range = ByteRange::new(GuestAddr::new(0x300), 8).unwrap();
     mem.apply_commit(img_range, &[0, 0, 0, 1, 0, 0, 0, 1])
         .unwrap();
@@ -1046,10 +1043,10 @@ fn write_snr(host: &mut Lv2Host, thread_id: u32, number: u32, value: u32) -> (u6
     ))
 }
 
-/// The register number is 0-based and checked before the thread, as
-/// the spu_signal_mbox_edges capture shows.
 #[test]
 fn a_signal_write_refuses_a_register_number_past_1_before_the_thread() {
+    // The register number is 0-based and checked before the thread, as
+    // the spu_signal_mbox_edges capture shows.
     let mut host = Lv2Host::new();
     assert_eq!(
         write_snr(&mut host, 999, 2, 1),
@@ -1105,11 +1102,11 @@ fn set_cfg(host: &mut Lv2Host, thread_id: u32, value: u64) -> u64 {
     .0
 }
 
-/// A configuration above the two mode bits is EINVAL before the arm
-/// looks up the thread, and an initialized thread takes one before its
-/// group starts.
 #[test]
 fn the_signal_configuration_checks_its_bits_then_the_thread_and_holds_before_start() {
+    // A configuration above the two mode bits is EINVAL before the arm
+    // looks up the thread, and an initialized thread takes one before its
+    // group starts.
     let mut host = host_with_thread(false);
     assert_eq!(set_cfg(&mut host, 999, 4), errno::CELL_EINVAL.into());
     assert_eq!(set_cfg(&mut host, 999, 2), errno::CELL_ESRCH.into());

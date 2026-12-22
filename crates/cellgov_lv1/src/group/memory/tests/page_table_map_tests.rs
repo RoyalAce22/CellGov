@@ -20,7 +20,6 @@ fn vas_id() -> u64 {
     game_os_boot_vas_id("4.93").expect("the 4.93 boot vas id")
 }
 
-/// The size of the 4.93 kernel's page table: 256 KB.
 const TABLE_BYTES: u64 = 0x4_0000;
 
 fn call(number: u64, inputs: [u64; 4]) -> HypercallRequest {

@@ -1,16 +1,9 @@
-//! The 4.93 hypervisor's answers to the kernel's plug connections, held
-//! to the `lv2_irq_plug_map` capture of the kernel's used-plug maps and
-//! interrupt state bitmaps on the reference console after boot.
+//! Checks reconstructed boot plug connections against `lv2_irq_plug_map`.
 //!
-//! The kernel takes the first clear bit of the map at +0xE0 of the
-//! thread's record for each call, most significant bit first, and sets
-//! it [OFW-4.93 lv2_kernel a:0x8000000000007ae0-0x8000000000007b08]. So
-//! the kernel's n calls on one thread name plugs 0 to n - 1.
+//! The test counts each thread's connected plugs in the captured map and uses
+//! consecutive plugs starting at 0. It supplies a port for each plug.
 //!
-//! The hypervisor constructs only the ports whose ids a console capture
-//! gives, and the kernel connects a port to each plug. So the test gives
-//! the connect step a port state that holds a port for each plug, and
-//! keeps each port that an answer carries, as the hypervisor does.
+//! Facts: `lv1.interrupt.plug_map.first_clear_bit`.
 
 use super::*;
 use crate::{Hypervisor, StateChange};
@@ -28,7 +21,6 @@ const PROBE: &str = "lv2_irq_plug_map";
 /// doublewords.
 const READS: usize = 30;
 
-/// The reads before the first record's.
 const RECORD_READS_START: usize = 4;
 
 /// The doublewords of one used-plug map that the probe reads.

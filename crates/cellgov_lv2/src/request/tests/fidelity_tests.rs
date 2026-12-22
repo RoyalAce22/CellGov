@@ -31,10 +31,10 @@ fn routed_unsupported_numbers_are_unique() {
     }
 }
 
-/// Only the abi crate's routed list gives a routed number its name. An
-/// arm on a number outside that list would render no name row.
 #[test]
 fn routed_arms_are_exactly_the_abi_routed_numbers() {
+    // Only the abi crate's routed list gives a routed number its name. An
+    // arm on a number outside that list would render no name row.
     let mut arms: Vec<u64> = ROUTED_UNSUPPORTED_ARMS.iter().map(|(n, ..)| *n).collect();
     arms.sort_unstable();
     let mut abi = cellgov_ps3_abi::lv2::syscall::ALL_LV2_UNSUPPORTED_ROUTED_NUMBERS.to_vec();

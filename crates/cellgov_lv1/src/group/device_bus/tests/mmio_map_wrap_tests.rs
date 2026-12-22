@@ -27,10 +27,10 @@ fn address(counter: u64) -> u64 {
     region_address(0x1_0000, counter).expect("a 64 KB address")
 }
 
-/// lv1 skips an address that a region of the partition holds
-/// [OFW-4.93 lv1 a:0x2CEDE4-0x2CEDEC].
 #[test]
 fn a_wrapped_address_that_a_held_mapping_takes_is_skipped_to_the_next_value() {
+    // lv1 skips an address that a region of the partition holds
+    // [OFW-4.93 lv1 a:0x2CEDE4-0x2CEDEC].
     let next = VALUES + 7;
     let mut groups = GroupStates::default();
     groups.apply(DeviceBusChange::Opened(OpenDevice { bus: 1, device: 1 }).into());

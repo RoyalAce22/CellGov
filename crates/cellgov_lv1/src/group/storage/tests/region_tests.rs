@@ -83,11 +83,11 @@ pub(in crate::group::storage) fn status(status: i64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(zero_extended(status), []))
 }
 
-/// Each answer of a call after the kernel opened devices 0 to 4, in
-/// lv1's order of checks. Device 1 holds 512-byte blocks and 0x8000
-/// sectors, and its regions end at sector 0x7E00.
 #[test]
 fn each_check_gets_lv1s_status_in_lv1s_order() {
+    // Each answer of a call after the kernel opened devices 0 to 4, in
+    // lv1's order of checks. Device 1 holds 512-byte blocks and 0x8000
+    // sectors, and its regions end at sector 0x7E00.
     let memory = GuestMemory::new(0x1000);
     let mut hv = opened(true, &[0, 1, 2, 3, 4], &memory);
     let cases: &[(&str, [u64; 5], i64)] = &[
@@ -171,10 +171,10 @@ fn a_device_that_the_partition_did_not_open_is_not_ready() {
     );
 }
 
-/// Device 4 holds one free region object, so a free gap passes the
-/// manager's checks there.
 #[test]
 fn a_call_past_the_checks_or_for_the_open_storage_bus_is_a_refusal() {
+    // Device 4 holds one free region object, so a free gap passes the
+    // manager's checks there.
     let memory = GuestMemory::new(0x1000);
     let mut hv = opened(true, &[1, 4], &memory);
     let request = create([1, 0x7E01, 1, 0, LAID]);

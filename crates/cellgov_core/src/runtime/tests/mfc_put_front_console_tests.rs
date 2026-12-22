@@ -1,12 +1,5 @@
-//! Puts whose read-only page starts inside a line of the put, as the
-//! `spu_mfc_put_partial_rodata` capture shows them.
-//!
-//! The console lands each byte in front of the read-only page, also when
-//! the page boundary falls inside a 128-byte line, and raises the
-//! data-storage cause with MFC_DAR at the first byte of the page.
-//!
-//! The front lands as a completed put lands: in queue order among the
-//! drain's completions, and only when the register files settle it.
+//! Replays `spu_mfc_put_partial_rodata` to check which bytes land before the fault.
+//! Separate drain tests check queue order and settlement of device-owned bytes.
 
 use cellgov_dma::{DmaCompletion, DmaDirection, DmaRequest, MfcCommandError, TransferReach};
 use cellgov_event::UnitId;
@@ -119,13 +112,11 @@ fn a_put_whose_read_only_page_starts_inside_a_line_lands_each_byte_in_front_of_t
 /// The first byte of the protected read-only page in [`front_memory`].
 const PAGE: u64 = 0x1_0000;
 
-/// The unmodelled span that holds the owning device's register word.
 const REGISTERS: (u64, u64) = (0x240_0381_0000, 0x1_0000);
 
 /// The register word whose value names the device's 8 owned bytes.
 const REGISTER: u64 = REGISTERS.0 + 0x10;
 
-/// The unit that issues each put.
 const ISSUER: UnitId = UnitId::new(0);
 
 fn refuse(_: &mut [RegisterWord], _: usize, _: RegisterStore, _: DmaView<'_>) -> bool {
@@ -167,16 +158,16 @@ fn put(ea: u64, len: u64) -> DmaCompletion {
     DmaCompletion::new(request, GuestTicks::ZERO)
 }
 
-/// A put that the read-only page refuses as a data-storage fault lands
-/// its front, unless the front holds a byte a device owns, which holds
-/// the put as a completed put over that byte is. A device byte past the
-/// front changes nothing. A put that an MFC-unmapped span refuses as a
-/// data-segment fault first lands no front. A put that also runs past
-/// the region into unbacked bytes lands only the front of the read-only
-/// page, its first refused byte.
 #[test]
 fn a_refused_put_lands_its_front_only_as_a_data_storage_fault_and_holds_it_when_a_register_file_cannot_settle_it(
 ) {
+    // A put that the read-only page refuses as a data-storage fault lands
+    // its front, unless the front holds a byte a device owns, which holds
+    // the put as a completed put over that byte is. A device byte past the
+    // front changes nothing. A put that an MFC-unmapped span refuses as a
+    // data-segment fault first lands no front. A put that also runs past
+    // the region into unbacked bytes lands only the front of the read-only
+    // page, its first refused byte.
     let front = TransferReach::RefuseAfterFront {
         error: MfcCommandError::DataStorage { ea: PAGE - 64 },
         front: 64,
@@ -208,14 +199,12 @@ fn a_refused_put_lands_its_front_only_as_a_data_storage_fault_and_holds_it_when_
     }
 }
 
-/// A drain of the runtime's DMA queue.
 type Drain = fn(&mut Runtime);
 
-/// A put that the read-only page refuses lands its front after a put
-/// queued before it over the same bytes, on both drains.
 #[test]
 fn a_refused_put_lands_its_front_after_the_completions_queued_before_it() {
-    // (the drain, by name). Sorted by name.
+    // A put that the read-only page refuses lands its front after a put
+    // queued before it over the same bytes, on both drains.
     let drains: [(&str, Drain); 2] = [
         ("at step entry", |rt| {
             rt.fire_dma_completions();
@@ -245,15 +234,15 @@ fn a_refused_put_lands_its_front_after_the_completions_queued_before_it() {
     }
 }
 
-/// The console lands each byte in front of a page that nothing maps when
-/// a put runs into it, as it does in front of a read-only page, and
-/// raises the data-storage cause with MFC_DAR at the first byte of the
-/// page, as the `spu_mfc_put_crosses_unmapped` capture shows. CellGov
-/// refuses the put and lands its front as the console does. The group's
-/// exception event differs.
 #[test]
 fn a_put_that_runs_into_an_unmapped_page_lands_its_front_as_on_the_console_but_sends_no_group_event(
 ) {
+    // The console lands each byte in front of a page that nothing maps when
+    // a put runs into it, as it does in front of a read-only page, and
+    // raises the data-storage cause with MFC_DAR at the first byte of the
+    // page, as the `spu_mfc_put_crosses_unmapped` capture shows. CellGov
+    // refuses the put and lands its front as the console does. The group's
+    // exception event differs.
     let (line, cases) = records("spu_mfc_put_crosses_unmapped", 3, 96, 4);
     let regions = || {
         vec![
@@ -285,8 +274,6 @@ fn a_put_that_runs_into_an_unmapped_page_lands_its_front_as_on_the_console_but_s
             assert_ne!(console.received, 0, "case {k}: no event");
             assert_eq!(console.marker, EXIT_DONE, "case {k}: the put completed");
         }
-        // The words a put leaves: each one the put covers in front of the
-        // page holds the put's data.
         let landed: Vec<u32> = watch
             .iter()
             .enumerate()

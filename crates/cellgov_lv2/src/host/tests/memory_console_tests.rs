@@ -25,7 +25,6 @@ const INFO_PTR: u64 = 0x108;
 const MIB: u64 = 0x10_0000;
 const PAGE_1M: u64 = 0x400;
 
-/// The probe's payload words.
 fn console() -> Vec<u64> {
     console_payload("lv2_memory_free_container")
         .as_chunks::<8>()
@@ -137,7 +136,6 @@ fn memory_allocate_free_and_containers_answer_as_on_the_console() {
     const FREE: u64 = syscall::MEMORY_FREE;
     const FROM: u64 = syscall::MEMORY_ALLOCATE_FROM_CONTAINER;
 
-    // B. 324.
     p.rc(3, CREATE_324, [0, 0x8_0000, 0, 0]);
     p.rc(4, CREATE_324, [0, MIB, 0, 0]);
     if let Some(c) = p.minted(5, CREATE_324, [CID_PTR, 0x8_0000, 0, 0]) {
@@ -151,7 +149,6 @@ fn memory_allocate_free_and_containers_answer_as_on_the_console() {
     p.rc(9, DESTROY, [c, 0, 0, 0]);
     p.avail_at(10);
 
-    // B. 341.
     p.rc(11, CREATE, [0, 0x8_0000, 0, 0]);
     p.rc(12, CREATE, [0, MIB, 0, 0]);
     if let Some(c) = p.minted(13, CREATE, [CID_PTR, 0x8_0000, 0, 0]) {
@@ -172,7 +169,6 @@ fn memory_allocate_free_and_containers_answer_as_on_the_console() {
     p.rc(19, DESTROY, [c, 0, 0, 0]);
     p.rc(20, DESTROY, [0xDEAD_BEEF, 0, 0, 0]);
 
-    // C. 348.
     for (slot, size, flags) in [(21, 0, PAGE_1M), (23, 0x1000, PAGE_1M), (25, MIB, 0x999)] {
         if let Some(a) = p.minted(slot, ALLOCATE, [size, flags, ADDR_PTR, 0]) {
             sc(&mut p.host, &p.rt, FREE, [a, 0, 0, 0]);
@@ -182,7 +178,6 @@ fn memory_allocate_free_and_containers_answer_as_on_the_console() {
     p.rc(28, ALLOCATE, [MIB, PAGE_1M, 0, 0]);
     p.avail_at(29);
 
-    // D. 349.
     let a1 = p
         .minted(30, ALLOCATE, [MIB, PAGE_1M, ADDR_PTR, 0])
         .expect("slot 30");
@@ -197,7 +192,6 @@ fn memory_allocate_free_and_containers_answer_as_on_the_console() {
     p.rc(39, FREE, [a2 + 0x1_0000, 0, 0, 0]);
     p.rc(40, FREE, [a2, 0, 0, 0]);
 
-    // E. 350.
     let c = p.minted(41, CREATE, [CID_PTR, MIB, 0, 0]).expect("slot 41");
     assert_eq!(
         c.wrapping_sub(before),

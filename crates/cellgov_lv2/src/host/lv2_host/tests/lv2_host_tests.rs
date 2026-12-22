@@ -303,7 +303,6 @@ fn mmapper_alloc_rejects_zero_size() {
         host.mmapper_alloc(cellgov_ps3_abi::lv2::process::BOOT_PROCESS_PID, 0, 0x1_0000),
         None
     );
-    // Nothing reserved after rejection.
     assert_eq!(
         host.mmapper_alloc(
             cellgov_ps3_abi::lv2::process::BOOT_PROCESS_PID,
@@ -831,7 +830,6 @@ mod process_identity_bookkeeping {
         }
         host.bind_unit_process(UnitId::new(5), BOOT_PROCESS_PID + 0x100);
         assert_eq!(host.invariant_break_site_count("process.unit_rebound"), 0);
-        // Re-binding to the same pid is idempotent, not a break.
         host.bind_unit_process(UnitId::new(5), BOOT_PROCESS_PID + 0x100);
         assert_eq!(host.invariant_break_site_count("process.unit_rebound"), 0);
         host.bind_unit_process(UnitId::new(5), BOOT_PROCESS_PID + 0x200);
@@ -858,7 +856,6 @@ mod privilege_predicates {
         // bit29 is in the debug and debug-or-root masks but not root:
         // the one value that separates debug from root.
         (0x2000_0000, false, true, true),
-        // Low bits carry no privilege.
         (0x0FFF_FFFF, false, false, false),
         (0xFFFF_FFFF, true, true, true),
     ];
@@ -1155,7 +1152,6 @@ mod process_exit_waiter_purge {
             host.invariant_break_site_count("process.exit_retained_mutex_owner"),
             1,
         );
-        // Still locked: a survivor cannot acquire it.
         let boot = host.ppu_thread_id_for_unit(UnitId::new(0)).unwrap();
         assert_eq!(
             host.state.mutexes.try_acquire(owned, boot),

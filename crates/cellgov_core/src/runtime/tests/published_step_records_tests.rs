@@ -175,8 +175,6 @@ fn a_rolled_back_lv2_memory_subset_publishes_neither_record() {
     let mut rt = build();
     let caller = UnitId::new(0);
 
-    // The subset commits all-or-none, and the second intent cannot
-    // land.
     rt.apply_lv2_effects(
         &[
             write_intent(range(MAIN, 4), caller),

@@ -143,8 +143,7 @@ fn the_record_holds_the_devices_registered_at_the_read() {
     // The initializer's placeholder of port is (0, 0xDEADBEEF)
     // [OFW-4.93 lv1 a:0x252130-0x25238C].
     let dev_3_port = bus(4, field(b"dev", 3), field(b"port", 0));
-    // The port of device 3 comes from the 4.93 registration source, which
-    // the console capture of the registration gives.
+    // The registration table uses device 3's port from the post-boot console capture.
     let device_3_port = registration("4.93")
         .and_then(|source| source.device(3))
         .expect("device 3 of the 4.93 table")

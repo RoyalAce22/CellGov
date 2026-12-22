@@ -220,10 +220,10 @@ fn a_write_past_the_end_of_a_request_is_a_refusal() {
     }
 }
 
-/// The peer's buffer is 2048 bytes [OFW-4.93 lv1 a:0x44CF04-0x44CF24], so
-/// the largest request that it holds counts 2032 payload bytes.
 #[test]
 fn a_request_of_2032_payload_bytes_is_open_one_byte_short_and_complete_at_2048_bytes() {
+    // The peer's buffer is 2048 bytes [OFW-4.93 lv1 a:0x44CF04-0x44CF24], so
+    // the largest request that it holds counts 2032 payload bytes.
     let head = header(2032, GAME_OS_FIRST_SYSTEM_MANAGER_SERVICE);
     let mut bytes = head.to_vec();
     bytes.resize(2047, 0);

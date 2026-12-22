@@ -151,10 +151,9 @@ fn the_kernels_entry_in_its_second_boot_region_maps_the_regions_storage() {
     );
 }
 
-/// The 4.93 address space's large page index 1 is the 1 MB page; see
-/// [`large_page_bits`].
 #[test]
 fn a_1_mb_page_in_the_64_kb_page_region_gets_lv1s_page_size_r3() {
+    // For this address space, large page index 1 selects a 1 MB page.
     let d1 = SECOND.lpar_address | large_page_bits(1) | PTE_M;
     assert_eq!(
         write(KERNEL_D0 | PTE_L, d1, &storage()),
@@ -176,11 +175,11 @@ fn a_page_of_a_region_past_the_storage_is_refused_for_want_of_storage() {
     );
 }
 
-/// lv1's writer searches for a duplicate before it translates the page
-/// [OFW-4.93 lv1 a:0x2D2F20-0x2D3038], so the missing storage does not
-/// decide the answer.
 #[test]
 fn a_duplicate_entry_for_a_page_with_no_storage_answers_duplicate_entry() {
+    // lv1's writer searches for a duplicate before it translates the page
+    // [OFW-4.93 lv1 a:0x2D2F20-0x2D3038], so the missing storage does not
+    // decide the answer.
     let mut storage = storage();
     let other = (KERNEL_INDEX & !7) + 2;
     let range = ByteRange::new(

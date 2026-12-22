@@ -13,7 +13,6 @@ use cellgov_time::GuestTicks;
 /// [OFW-4.93 lv2_kernel a:0x800000000009585C].
 const KERNEL_SC: u64 = 0x8000_0000_0009_585C;
 
-/// The size of the kernel's call: 1 MB.
 const KERNEL_SIZE: u64 = 0x10_0000;
 
 /// The page shift of the kernel's call: pages of 1 MB.
@@ -95,12 +94,10 @@ fn request(bus: u64, device: u64, size: u64, page_shift: u64, flags: u64) -> Hyp
     }
 }
 
-/// The kernel's call: bus 1, device 0, 1 MB, pages of 1 MB and flags 0.
 fn kernel_call() -> HypercallRequest {
     request(1, 0, KERNEL_SIZE, KERNEL_PAGE_SHIFT, 0)
 }
 
-/// The region that the kernel's call gets.
 fn kernel_region() -> DmaRegion {
     DmaRegion {
         bus: 1,
@@ -111,14 +108,12 @@ fn kernel_region() -> DmaRegion {
     }
 }
 
-/// The state with the network device open.
 fn opened() -> DeviceBusState {
     let mut state = DeviceBusState::default();
     state.apply(DeviceBusChange::Opened(NETWORK_DEVICE));
     state
 }
 
-/// The state after the kernel's call.
 fn allocated() -> DeviceBusState {
     let mut state = opened();
     state.apply(DeviceBusChange::DmaRegionAllocated(kernel_region()));
@@ -198,11 +193,11 @@ fn flags_from_1_to_3_get_r7_marked_before_the_size_checks() {
     }
 }
 
-/// lv1 checks the size and the page shift at
-/// [OFW-4.93 lv1 a:0x226848-0x22688C] and then at
-/// [OFW-4.93 lv1 a:0x22D4B8-0x22D4D0].
 #[test]
 fn each_size_and_page_shift_check_gets_its_status_and_no_change() {
+    // lv1 checks the size and the page shift at
+    // [OFW-4.93 lv1 a:0x226848-0x22688C] and then at
+    // [OFW-4.93 lv1 a:0x22D4B8-0x22D4D0].
     let cases = [
         (request(1, 0, 0, 13, 0), DMA_REGION_SIZE_R3),
         (request(1, 0, KERNEL_SIZE, 13, 0), DMA_REGION_PAGE_SHIFT_R3),
@@ -228,12 +223,12 @@ fn a_second_region_of_the_device_is_a_refusal() {
     );
 }
 
-/// lv1 makes the partition's allocator on its first call with no block
-/// [OFW-4.93 lv1 a:0x22CCA8-0x22CCB0] [OFW-4.93 lv1 a:0x22A204]. So the
-/// first region takes the range's first segment, whatever its size and
-/// page shift, up to a segment.
 #[test]
 fn a_first_region_of_any_size_up_to_a_segment_gets_the_first_segment() {
+    // lv1 makes the partition's allocator on its first call with no block
+    // [OFW-4.93 lv1 a:0x22CCA8-0x22CCB0] [OFW-4.93 lv1 a:0x22A204]. So the
+    // first region takes the range's first segment, whatever its size and
+    // page shift, up to a segment.
     let shapes = [
         (0x20_0000, KERNEL_PAGE_SHIFT),
         (KERNEL_SIZE, 16),

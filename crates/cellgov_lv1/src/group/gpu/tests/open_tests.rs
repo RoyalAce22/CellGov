@@ -61,10 +61,10 @@ fn the_kernels_open_gets_0_and_carries_the_open() {
     assert_eq!(open(DEFAULT_SETTINGS, &state, 0), opened_answer(0));
 }
 
-/// The constructor keeps r3 at +8 [OFW-4.93 lv1 a:0x20BE2C], and no
-/// check reads it.
 #[test]
 fn the_open_keeps_r3_and_answers_each_r3_alike() {
+    // The constructor keeps r3 at +8 [OFW-4.93 lv1 a:0x20BE2C], and no
+    // check reads it.
     let state = GpuState::default();
     for r3 in [1, 0x8000_0000_0000_0000, u64::MAX] {
         assert_eq!(open(DEFAULT_SETTINGS, &state, r3), opened_answer(r3));

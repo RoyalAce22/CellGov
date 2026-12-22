@@ -66,7 +66,6 @@ fn ends(words: &[RegisterWord], slot: usize, ended: &[u64]) -> bool {
     words[slot].value != 0 && ended.contains(&u64::from(words[slot].value))
 }
 
-/// Settles no write into a recorded window.
 pub(super) fn refuse_any(
     words: &mut [RegisterWord],
     change: &cellgov_mem::RegisterChange<'_>,
@@ -123,7 +122,6 @@ pub(super) fn bytes_in(rt: &Runtime, space: AddressSpaceId, addr: u64) -> Vec<u8
         .to_vec()
 }
 
-/// Commits one batch of a 4-byte write of 7 at each address of `to`.
 #[derive(Clone)]
 struct Writer {
     id: UnitId,
@@ -161,7 +159,6 @@ impl ExecutionUnit for Writer {
     fn snapshot(&self) {}
 }
 
-/// Steps the one writer of `to` and commits its batch.
 pub(super) fn commit_writes(rt: &mut Runtime, to: Vec<u64>) -> Result<(), CommitError> {
     rt.register_unit_with(|id| Writer { id, to });
     let mut step = rt.step().expect("the writer's step");

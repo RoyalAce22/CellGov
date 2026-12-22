@@ -82,13 +82,13 @@ fn set_param(
     crate::group::uart::set_param::set_param(r, firmware, &input)
 }
 
-/// The kernel's open sets each trigger to the buffer size less 1, then
-/// the mask 0 [OFW-4.93 lv2_kernel a:0x80000000000177bc-0x80000000000177ec].
-/// After an empty read it adds 2 to the mask
-/// [OFW-4.93 lv2_kernel a:0x8000000000016bbc-0x8000000000016bc4]
-/// [OFW-4.93 lv2_kernel a:0x8000000000016aa8-0x8000000000016ac8].
 #[test]
 fn the_kernel_s_mask_2_on_each_service_port_after_its_open_raises_nothing_and_is_kept() {
+    // The kernel's open sets each trigger to the buffer size less 1, then
+    // the mask 0 [OFW-4.93 lv2_kernel a:0x80000000000177bc-0x80000000000177ec].
+    // After an empty read it adds 2 to the mask
+    // [OFW-4.93 lv2_kernel a:0x8000000000016bbc-0x8000000000016bc4]
+    // [OFW-4.93 lv2_kernel a:0x8000000000016aa8-0x8000000000016ac8].
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let storage = GuestMemory::new(0x1000);
@@ -129,10 +129,10 @@ fn mask_2_on_an_empty_service_port_raises_the_shadow_bit_only_once_the_receive_t
     }
 }
 
-/// The traffic gives the peer's receive buffer no byte, which is not above
-/// any transmit trigger.
 #[test]
 fn the_transmit_bit_on_a_service_port_gets_the_transmit_refusal_for_each_transmit_trigger() {
+    // The traffic gives the peer's receive buffer no byte, which is not above
+    // any transmit trigger.
     for (port, size) in SERVICE_PORTS {
         for mask in [1, 3, 5, 7] {
             for tx in [0, size - 1, u64::MAX] {
@@ -146,10 +146,10 @@ fn the_transmit_bit_on_a_service_port_gets_the_transmit_refusal_for_each_transmi
     }
 }
 
-/// A service port's peer has a reference, so the status has no
-/// disconnect bit.
 #[test]
 fn the_disconnect_bit_on_a_service_port_raises_nothing() {
+    // A service port's peer has a reference, so the status has no
+    // disconnect bit.
     for (port, size) in SERVICE_PORTS {
         for mask in [4, 6] {
             assert_eq!(
@@ -174,7 +174,6 @@ fn a_mask_of_0_raises_nothing_on_any_port_for_any_trigger() {
     }
 }
 
-/// No source gives the service ports at another firmware.
 #[test]
 fn mask_2_on_a_service_port_at_a_firmware_with_no_port_rows_is_a_traffic_refusal() {
     assert_eq!(
@@ -183,10 +182,10 @@ fn mask_2_on_a_service_port_at_a_firmware_with_no_port_rows_is_a_traffic_refusal
     );
 }
 
-/// lv1 computes the status after a trigger call too
-/// [OFW-4.93 lv1 a:0x2F3D70-0x2F3DC4].
 #[test]
 fn a_receive_trigger_call_on_a_service_port_with_mask_2_raises_only_at_the_size() {
+    // lv1 computes the status after a trigger call too
+    // [OFW-4.93 lv1 a:0x2F3D70-0x2F3DC4].
     let mut uart = UartState::default();
     uart.apply(UartChange::PortParamsSet(params(10, 0xfff, 0xfff, 2)));
     let r = request(10, 1, 0x1000);

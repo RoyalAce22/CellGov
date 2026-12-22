@@ -13,7 +13,6 @@ const BITMAP: u64 = 0x0036_9200;
 const PLUG: u8 = 9;
 const PLUG_BIT: u64 = 1 << 54;
 
-/// A port id that the tests construct.
 const PORT: u64 = 4;
 
 fn key(thread: u8) -> IrqStateBitmapKey {
@@ -64,10 +63,10 @@ fn a_shadow_of_0_holds_no_unmasked_bit_and_reads_no_mask() {
     assert_eq!(unmasked(&bitmaps, key(0), &GuestMemory::new(0)), Ok(false));
 }
 
-/// The test ANDs each shadow doubleword with the mask doubleword of the
-/// same index [OFW-4.93 lv1 a:0x0FD8-0x0FF8].
 #[test]
 fn the_test_pairs_each_shadow_doubleword_with_its_own_mask_doubleword() {
+    // The test ANDs each shadow doubleword with the mask doubleword of the
+    // same index [OFW-4.93 lv1 a:0x0FD8-0x0FF8].
     let mut bitmaps = registered(0);
     bitmaps.write_shadow(StatusShadowWrite {
         key: key(0),
@@ -99,10 +98,10 @@ fn a_raised_bit_of_a_thread_with_no_bitmap_is_a_refusal() {
     );
 }
 
-/// A bitmap registration checks only the status doublewords, so the
-/// mask doublewords of a registered bitmap can lie past the storage.
 #[test]
 fn a_raised_bit_whose_mask_doublewords_lie_past_storage_is_a_refusal() {
+    // Bitmap registration checks the status doublewords. The registered
+    // bitmap can therefore have mask doublewords past storage.
     let mut bitmaps = registered(0);
     bitmaps.write_shadow(StatusShadowWrite {
         key: key(0),
@@ -119,11 +118,11 @@ fn a_raised_bit_whose_mask_doublewords_lie_past_storage_is_a_refusal() {
     );
 }
 
-/// The raise on the caller sets the bit and stores the doubleword
-/// [OFW-4.93 lv1 a:0x2C6620-0x2C6634], and wakes nothing: the caller is
-/// not paused.
 #[test]
 fn a_raise_on_the_caller_writes_its_status_doubleword_and_wakes_nothing() {
+    // The raise on the caller sets the bit and stores the doubleword
+    // [OFW-4.93 lv1 a:0x2C6620-0x2C6634], and wakes nothing: the caller is
+    // not paused.
     let bitmaps = registered(0);
     let ports = EventReceivePortState::default();
     let paused = PausedThreadState::default();
@@ -154,11 +153,11 @@ fn a_raise_on_the_caller_writes_its_status_doubleword_and_wakes_nothing() {
     assert_eq!(answer, expected);
 }
 
-/// The raise on another running thread sets the bit and stores the
-/// doubleword [OFW-4.93 lv1 a:0x2C6620-0x2C6634], then sends the thread
-/// an interprocessor interrupt [OFW-4.93 lv1 a:0x2C6720-0x2C672C].
 #[test]
 fn a_raise_on_a_running_thread_other_than_the_caller_writes_its_status_and_signals_it() {
+    // The raise on another running thread sets the bit and stores the
+    // doubleword [OFW-4.93 lv1 a:0x2C6620-0x2C6634], then sends the thread
+    // an interprocessor interrupt [OFW-4.93 lv1 a:0x2C6720-0x2C672C].
     let bitmaps = registered(1);
     let ports = EventReceivePortState::default();
     let paused = PausedThreadState::default();
@@ -241,10 +240,10 @@ fn a_raise_writes_its_status_doubleword_with_the_origin_s_unit_and_tick() {
     assert_eq!(answer, expected);
 }
 
-/// The event function returns while the pending byte is set
-/// [OFW-4.93 lv1 a:0x2DF864-0x2DF86C].
 #[test]
 fn an_event_on_a_pending_port_changes_nothing() {
+    // The event function returns while the pending byte is set
+    // [OFW-4.93 lv1 a:0x2DF864-0x2DF86C].
     let bitmaps = registered(0);
     let mut ports = EventReceivePortState::default();
     ports.construct(EventReceivePort::new(PORT));

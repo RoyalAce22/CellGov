@@ -7,8 +7,7 @@ use cellgov_time::GuestTicks;
 /// [OFW-4.93 lv2_kernel a:0x8000000000022F74].
 const KERNEL_GET_RTC_PC: u64 = 0x8000_0000_0002_2F74;
 
-/// The last guest tick whose time base is in lv1's millisecond 99: the
-/// time base 100 * 79,800 - 1, at 40 guest ticks a time-base tick.
+/// The last guest tick in lv1's millisecond 99, at 40 guest ticks per time-base tick.
 const LAST_KEPT_TICK: u64 = (100 * 79_800) * 40 - 1;
 
 /// The last time base in lv1's millisecond 99.
@@ -18,7 +17,6 @@ fn request(tick: u64) -> HypercallRequest {
     request_after(tick, 0)
 }
 
-/// [`request`] after some unit read `time_base`.
 fn request_after(tick: u64, time_base: u64) -> HypercallRequest {
     HypercallRequest {
         unit: UnitId::new(1),
@@ -42,11 +40,11 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     })
 }
 
-/// lv1's kept pair and the clock of its last read are zero
-/// [OFW-4.93 lv1 a:0x373E28-0x373E3F], so a call in the first 100
-/// milliseconds takes the kept path [OFW-4.93 lv1 a:0x2F7670-0x2F7684].
 #[test]
 fn a_call_in_lv1s_first_100_milliseconds_answers_0_in_r3_to_r10() {
+    // lv1's kept pair and the clock of its last read are zero
+    // [OFW-4.93 lv1 a:0x373E28-0x373E3F], so a call in the first 100
+    // milliseconds takes the kept path [OFW-4.93 lv1 a:0x2F7670-0x2F7684].
     let rows = [
         (0, 0),
         (0, LAST_KEPT_TIME_BASE),
@@ -66,8 +64,8 @@ fn a_call_in_lv1s_first_100_milliseconds_answers_0_in_r3_to_r10() {
 
 #[test]
 fn a_later_call_or_one_at_an_unread_firmware_is_refused() {
-    // A time base that a unit read past millisecond 99 holds the call
-    // there, as lv1's `mftb` never reads below a read before it.
+    // An earlier read past millisecond 99 keeps the modeled call past that boundary
+    // even when the guest tick alone falls within the first 100 milliseconds.
     let rows = [
         (0, LAST_KEPT_TIME_BASE + 1),
         (LAST_KEPT_TICK, LAST_KEPT_TIME_BASE + 1),
@@ -87,8 +85,6 @@ fn a_later_call_or_one_at_an_unread_firmware_is_refused() {
             "tick {tick} time base {time_base}"
         );
     }
-    // The firmware check comes first: a late call at an unread firmware
-    // gets the firmware refusal.
     for firmware in [None, Some("4.92"), Some("")] {
         for tick in [0, LAST_KEPT_TICK + 1] {
             let r = request(tick);

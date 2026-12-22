@@ -104,11 +104,11 @@ fn uncaptured(request: &HypercallRequest) -> HypercallDisposition {
     UNCAPTURED_MAP.refusal(request)
 }
 
-/// The capture `lv1_device_dma_map` holds device 0's one mapping, and the
-/// capture `lv1_device_dma_mappings` holds the 20 mappings of devices 1
-/// and 2.
 #[test]
 fn each_captured_mapping_of_devices_0_1_and_2_maps_in_the_order_of_the_rows() {
+    // The capture `lv1_device_dma_map` holds device 0's one mapping, and the
+    // capture `lv1_device_dma_mappings` holds the 20 mappings of devices 1
+    // and 2.
     let rows: Vec<_> = GAME_OS_DMA_MAPPINGS
         .iter()
         .filter(|row| row.firmware == "4.93")

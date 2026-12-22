@@ -1,6 +1,5 @@
-//! The hypervisor holds the storage bus open after the 4.93 kernel's
-//! open, as lv1 does on the reference console. The committed capture
-//! `tests/micro/lv1/lv1_storage_bus_open` gives the console's state.
+//! Checks the storage bus open against the console capture
+//! `tests/micro/lv1/lv1_storage_bus_open`.
 
 use super::*;
 use crate::Hypervisor;
@@ -64,8 +63,6 @@ fn hex(cell: &str) -> u64 {
     u64::from_str_radix(digits, 16).unwrap_or_else(|e| panic!("{cell}: {e}"))
 }
 
-/// The storage bus object, after a check that it holds the constructor's
-/// method table.
 fn storage_bus_object() -> u64 {
     let walk = captured("walk.tsv", "doubleword");
     let [(global, object), (object_at, table)] = walk[..] else {
@@ -120,10 +117,10 @@ fn the_capture_shows_the_checks_passed_for_the_game_os_partition() {
     assert_eq!(partition, LPAR_ID_GAME_OS, "the record's partition");
 }
 
-/// The kernel opens the storage bus with r3 = 4, r4 = -1 and r5 = 0
-/// [OFW-4.93 lv2_kernel a:0x80000000000ae100-0x80000000000ae110].
 #[test]
 fn the_kernel_open_leaves_the_storage_bus_open_with_the_captured_r5() {
+    // The kernel opens the storage bus with r3 = 4, r4 = -1 and r5 = 0
+    // [OFW-4.93 lv2_kernel a:0x80000000000ae100-0x80000000000ae110].
     let r5 = game_os_slot_r5(storage_bus_object());
     let mut inputs = [0; 8];
     inputs[..3].copy_from_slice(&[4, u64::MAX, 0]);

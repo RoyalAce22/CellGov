@@ -79,11 +79,11 @@ fn an_open_of_the_held_storage_bus_gets_busy_and_no_change() {
     }
 }
 
-/// The bus 4 lookup reads devices 0 to 6 from the storage bus object's
-/// device table [OFW-4.93 lv1 a:0x2365E4-0x2365EC]
-/// [OFW-4.93 lv1 a:0x236604-0x23661C].
 #[test]
 fn device_minus_1_of_another_bus_and_bus_4_devices_off_the_table_stay_refusals() {
+    // The bus 4 lookup reads devices 0 to 6 from the storage bus object's
+    // device table [OFW-4.93 lv1 a:0x2365E4-0x2365EC]
+    // [OFW-4.93 lv1 a:0x236604-0x23661C].
     let what = "an open of a device of buses 1 to 3 other than devices 0, 1 and 2 of bus 1, or \
                 of a device 0 to 6 of bus 4 that the firmware's storage bus table holds no entry \
                 for, which lv1 finds through state that CellGov does not model";

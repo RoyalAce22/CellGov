@@ -23,10 +23,9 @@ const ENTRY_2_0: IoPageTableEntry = IoPageTableEntry {
     flags: 0x4000_0000_0000_0800,
 };
 
-/// The list holds every nonzero lane of a state with the entries of
-/// segment 2 page 0 and segment 0 page 1, written in that order.
 #[test]
 fn io_page_table_sync_term_lane_vector_golden() {
+    // Write segment 2 page 0 first to check that lane order is by segment id.
     let lane = |object, field, value| contribution(LaneIndex::new(187, object, field, 0), value);
     let sum = [
         lane(0, 0, 1),

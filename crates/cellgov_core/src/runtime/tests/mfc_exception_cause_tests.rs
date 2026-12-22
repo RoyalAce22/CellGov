@@ -35,17 +35,17 @@ fn refused_moving(word: u32, error: MfcCommandError, size: u32) -> InvalidMfcCom
 /// An exception event's cause and its MFC_DAR word.
 type Cause = (u32, u64);
 
-/// The `spu_list_bad_size`, `spu_ea_bound`, `spu_rsx_label_atomic`,
-/// `spu_rsx_label_putqlluc` and `spu_mfc_storage_exception` console
-/// captures read the three causes, and the last four read MFC_DAR. No
-/// capture reads the event of a data-storage refusal of a get from main
-/// storage, of a put into the thread window, of an access to a held
-/// window slot, or of a putqlluc on a cacheable line, so those stay with
-/// the host. A put to caching-inhibited main storage stays with the host
-/// too: in CellGov only a page the console maps read-write or not at all
-/// refuses it.
 #[test]
 fn each_captured_refusal_names_its_cause_and_an_uncaptured_one_names_none() {
+    // The `spu_list_bad_size`, `spu_ea_bound`, `spu_rsx_label_atomic`,
+    // `spu_rsx_label_putqlluc` and `spu_mfc_storage_exception` console
+    // captures read the three causes, and the last four read MFC_DAR. No
+    // capture reads the event of a data-storage refusal of a get from main
+    // storage, of a put into the thread window, of an access to a held
+    // window slot, or of a putqlluc on a cacheable line, so those stay with
+    // the host. A put to caching-inhibited main storage stays with the host
+    // too: in CellGov only a page the console maps read-write or not at all
+    // refuses it.
     const LINE: u64 = 0x6030_0400;
     const HELD: WindowSlot = WindowSlot::Held(UnitId::new(2));
     const INHIBITED: Page = Page::Inhibited;
@@ -54,9 +54,8 @@ fn each_captured_refusal_names_its_cause_and_an_uncaptured_one_names_none() {
     let storage = MfcCommandError::DataStorage { ea: LINE };
     let stored = Some((event::EXCEPTION_MFC_STORAGE, LINE));
     let outside = WindowSlot::Outside;
-    // (command, refusal, the address's window slot, the kind of its page,
-    // cause and MFC_DAR). Sorted by cause, uncaptured
-    // last.
+    // Rows give the command, refusal, window slot, page kind, cause, and MFC_DAR.
+    // Rows without captures follow the rows grouped by cause.
     let rows: [(u32, MfcCommandError, WindowSlot, Page, Option<Cause>); 20] = [
         (
             MFC_PUT,
@@ -129,13 +128,13 @@ fn each_captured_refusal_names_its_cause_and_an_uncaptured_one_names_none() {
     }
 }
 
-/// The `spu_mfc_put_forms_rodata` capture: every form of put, the signal
-/// writes and the lock-line writes raise the storage cause on a
-/// read-only page. MFC_DAR is the first byte that the page refuses,
-/// which is the command's address when the page holds it
-/// (`spu_mfc_put_crosses_rodata`).
 #[test]
 fn every_write_form_on_a_read_only_page_names_the_storage_cause_and_the_first_refused_byte() {
+    // The `spu_mfc_put_forms_rodata` capture: every form of put, the signal
+    // writes and the lock-line writes raise the storage cause on a
+    // read-only page. MFC_DAR is the first byte that the page refuses,
+    // which is the command's address when the page holds it
+    // (`spu_mfc_put_crosses_rodata`).
     const LINE: u64 = 0x6030_0400;
     // The bytes the page check covers: a lock-line command moves its whole
     // 128-byte line whatever its size parameter holds, and any other
@@ -165,7 +164,6 @@ fn every_write_form_on_a_read_only_page_names_the_storage_cause_and_the_first_re
         (MFC_PUTLLUC, IGNORED_SIZE, LINE_BYTES),
         (MFC_PUTQLLUC, IGNORED_SIZE, LINE_BYTES),
     ] {
-        // The first byte the page refuses is the DAR.
         for first in [LINE, LINE + 0x80] {
             assert_eq!(
                 group_exception_cause(
@@ -194,12 +192,10 @@ fn every_write_form_on_a_read_only_page_names_the_storage_cause_and_the_first_re
     }
 }
 
-/// The kind of page that holds a refused address.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Page {
     /// A cacheable page that takes writes.
     Cached,
-    /// A caching-inhibited page.
     Inhibited,
     /// A read-only page of the program.
     ReadOnly,

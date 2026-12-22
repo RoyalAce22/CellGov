@@ -15,7 +15,6 @@ fn no_store(_: &mut [RegisterWord], _: usize, _: RegisterStore, _: DmaView<'_>) 
     false
 }
 
-/// The line of a one-word register file: the state of bit 0.
 fn bit_0(words: &[RegisterWord]) -> Line {
     match words {
         [word] if word.known & 1 == 0 => Line::Unknown,

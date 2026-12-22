@@ -148,13 +148,13 @@ fn counts_other_than_the_reply_s_are_a_refusal() {
     }
 }
 
-/// The kernel compares the reply's device type with the product codes
-/// [OFW-4.93 lv2_kernel a:0x8000000000229fb0-0x800000000022a008], so a
-/// console identity whose product code is not that device type gets no
-/// reply to request 0x19002. Keep the cases sorted by firmware, service,
-/// request id and product code.
 #[test]
 fn a_request_with_no_source_for_its_reply_gets_the_reason_for_its_service() {
+    // The kernel compares the reply's device type with the product codes
+    // [OFW-4.93 lv2_kernel a:0x8000000000229fb0-0x800000000022a008], so a
+    // console identity whose product code is not that device type gets no
+    // reply to request 0x19002. Keep the cases sorted by firmware, service,
+    // request id and product code.
     let product_0x82 = ConsoleIdentity {
         product_code: 0x82,
         ..SYNTHETIC_CONSOLE_IDENTITY

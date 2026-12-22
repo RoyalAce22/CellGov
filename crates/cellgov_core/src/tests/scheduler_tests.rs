@@ -222,7 +222,6 @@ fn round_robin_visits_each_runnable_in_id_order() {
     assert_eq!(s.select_next(&r), Some(UnitId::new(0)));
     assert_eq!(s.select_next(&r), Some(UnitId::new(1)));
     assert_eq!(s.select_next(&r), Some(UnitId::new(2)));
-    // Wraps.
     assert_eq!(s.select_next(&r), Some(UnitId::new(0)));
     assert_eq!(s.select_next(&r), Some(UnitId::new(1)));
 }

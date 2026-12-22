@@ -28,7 +28,6 @@ const TEARDOWN_SC: u64 = 0x8000_0000_0009_639C;
 const INTERRUPT: u64 = 16;
 const OUTLET: u64 = 30;
 
-/// Thread 0 of the logical PPE 1.
 const KEY: IrqStateBitmapKey = IrqStateBitmapKey {
     ppe_id: 1,
     thread: 0,
@@ -145,11 +144,11 @@ fn a_released_id_gets_no_entry_with_r3_marked_and_changes_nothing() {
     assert_eq!(hv.sync_term(), before);
 }
 
-/// A port fails the check of +136, and a logical SPE and an address
-/// space fail the class check; see
-/// [`cellgov_ps3_abi::lv1::io_irq_outlet`].
 #[test]
 fn a_port_a_logical_spe_and_an_address_space_get_no_entry_and_change_nothing() {
+    // A port fails the check of +136, and a logical SPE and an address
+    // space fail the class check; see
+    // [`cellgov_ps3_abi::lv1::io_irq_outlet`].
     let mut hv = bound();
     let before = hv.sync_term();
     let port = *hv
@@ -166,11 +165,11 @@ fn a_port_a_logical_spe_and_an_address_space_get_no_entry_and_change_nothing() {
     assert_eq!(hv.refusal(), None);
 }
 
-/// Each irq outlet of a logical SPE holds 0 or the word of another TOC
-/// slot at +136. It fails the handler's check of +136; see
-/// [`destruct_outlet`].
 #[test]
 fn each_irq_outlet_of_a_logical_spe_gets_no_entry_and_changes_nothing() {
+    // Each irq outlet of a logical SPE holds 0 or the word of another TOC
+    // slot at +136. It fails the handler's check of +136; see
+    // [`destruct_outlet`].
     let mut hv = bound();
     let before = hv.sync_term();
     let spe = boot_spes()
@@ -237,11 +236,11 @@ fn a_firmware_whose_handler_is_not_read_is_refused() {
     }
 }
 
-/// lv1 clears the plug's bit through the function
-/// [OFW-4.93 lv1 a:0x2C3794] after the unbind and before it clears the
-/// object table's slot [OFW-4.93 lv1 a:0x2DFF3C-0x2E00DC].
 #[test]
 fn a_connected_outlet_has_its_plug_bit_cleared_between_the_unbind_and_the_destroy() {
+    // lv1 clears the plug's bit through the function
+    // [OFW-4.93 lv1 a:0x2C3794] after the unbind and before it clears the
+    // object table's slot [OFW-4.93 lv1 a:0x2DFF3C-0x2E00DC].
     let mut ports = EventReceivePortState::default();
     ports.construct_outlet(EventReceivePort {
         id: OUTLET,
@@ -338,10 +337,10 @@ fn a_destroyed_outlet_leaves_a_hash_term_for_its_released_id_that_differs_by_id(
     assert_ne!(released.sync_term(), other.sync_term());
 }
 
-/// The virtual UART's outlet holds another word at +136, so it fails the
-/// handler's check of +136; see [`destruct_outlet`].
 #[test]
 fn the_virtual_uarts_outlet_gets_no_entry_and_changes_nothing() {
+    // The virtual UART's outlet holds another word at +136, so it fails the
+    // handler's check of +136; see [`destruct_outlet`].
     let mut hv = bound();
     let uart = GAME_OS_VIRTUAL_UART_IRQ_CALLS[0].outlet;
     hv.apply_change_unchecked(

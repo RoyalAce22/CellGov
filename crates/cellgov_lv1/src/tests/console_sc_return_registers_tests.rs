@@ -26,7 +26,6 @@ const XER_SO: u64 = 0x8000_0000;
 /// and CTR.
 const CASE_BYTES: usize = 88;
 
-/// One case as the console ran it.
 #[derive(Debug)]
 struct ConsoleCase {
     number: u64,
@@ -47,11 +46,7 @@ fn mark(reg: u64, case: usize) -> u64 {
     0xC0DE_0000_0000_0000 | reg << 8 | case as u64
 }
 
-/// The payload of the frame the reference console wrote for [`PROBE`]:
-/// the bytes after the `CGOV` magic and the big-endian length.
-///
-/// The `ps3_captures` guard in `cellgov_compare` holds each committed
-/// frame to its observation and provenance.
+/// The console frame payload follows the `CGOV` magic and the big-endian length.
 fn console_payload() -> Vec<u8> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     cellgov_micro_suite::frame_payload(&path)
@@ -61,7 +56,6 @@ fn word(payload: &[u8], at: usize) -> u64 {
     u64::from_be_bytes(payload[at..at + 8].try_into().expect("8 bytes"))
 }
 
-/// The console's ten cases.
 fn console_cases() -> Vec<ConsoleCase> {
     let payload = console_payload();
     let count = 2 * NUMBERS.len();

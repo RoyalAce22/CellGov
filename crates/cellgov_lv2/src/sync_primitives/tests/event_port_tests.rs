@@ -44,7 +44,6 @@ fn a_second_connect_keeps_the_first_binding() {
         t.connect(P, Q + 1, SYS_EVENT_PORT_IPC),
         Err(EventPortConnectError::AlreadyConnected)
     );
-    // The refusal must not have retargeted the port.
     assert_eq!(t.lookup(P).unwrap().queue(), Some(Q));
 }
 

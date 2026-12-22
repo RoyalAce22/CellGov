@@ -130,8 +130,6 @@ fn constructed(id: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(answer)
 }
 
-/// A 4.93 hypervisor after the network device's call and the storage
-/// bus's call.
 fn after_storage_bus_call() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");

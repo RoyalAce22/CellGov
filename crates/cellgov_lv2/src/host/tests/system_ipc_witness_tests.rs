@@ -1,6 +1,4 @@
-//! Non-vacuity for the two-channel system-IPC namespace witnesses:
-//! each counter increments on a namespace key and stays zero on a
-//! neighbouring key one namespace over.
+//! System IPC counters track one key namespace. The tests compare keys inside it with keys outside it.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -132,7 +130,6 @@ fn a_committed_write_inside_the_mapping_bumps_the_shm_write_witness() {
     let mem_id = alloc_shm(&mut host, &rt, NS_KEY);
     map_shm(&mut host, &rt, mem_id, 0x5000_0000);
 
-    // Inside, straddling the low edge, and the last byte of the range.
     host.note_committed_effects(
         BOOT_PROCESS_PID,
         &[
@@ -151,7 +148,6 @@ fn a_committed_write_outside_the_mapping_does_not_bump_the_shm_write_witness() {
     let mem_id = alloc_shm(&mut host, &rt, NS_KEY);
     map_shm(&mut host, &rt, mem_id, 0x5000_0000);
 
-    // One byte short of the base, and one byte past the end.
     host.note_committed_effects(
         BOOT_PROCESS_PID,
         &[write_effect(0x4fff_fffc, 4), write_effect(0x5001_0000, 4)],
@@ -352,13 +348,13 @@ fn a_namespace_event_queue_create_and_enqueue_bump_channel_two() {
     );
 }
 
-/// A keyed create always asks for a newly created queue, so a
-/// duplicate key is refused rather than resolved. libaudio.prx never
-/// reuses a key: every queue it creates carries the same fixed upper
-/// half with a distinct counter in the low 16 bits. The witness still
-/// records the attempt.
 #[test]
 fn a_second_keyed_create_on_the_same_key_is_eexist() {
+    // A keyed create always asks for a newly created queue, so a
+    // duplicate key is refused rather than resolved. libaudio.prx never
+    // reuses a key: every queue it creates carries the same fixed upper
+    // half with a distinct counter in the low 16 bits. The witness still
+    // records the attempt.
     let mut host = Lv2Host::new();
     let rt = fake_runtime_with_valid_sync_attr(0x10000);
     create_event_queue(&mut host, &rt, NS_KEY);
@@ -377,8 +373,6 @@ fn a_second_keyed_create_on_the_same_key_is_eexist() {
     assert_eq!((w.event_queue_creates, w.event_queue_references), (1, 1));
 }
 
-/// Connecting by key is how a second referent reaches the queue --
-/// the path a duplicate create does not provide.
 #[test]
 fn connect_ipc_resolves_a_namespace_key_and_bumps_the_connect_witness() {
     let mut host = Lv2Host::new();
@@ -471,7 +465,6 @@ fn a_refused_send_is_not_counted_as_an_enqueue() {
             &rt,
         )
     };
-    // Depth 4 with no receiver: the fifth send is refused.
     for _ in 0..4 {
         send(&mut host);
     }

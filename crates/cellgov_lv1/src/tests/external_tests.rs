@@ -114,11 +114,11 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     })
 }
 
-/// The return of a call that raises an unmasked bit of its caller enters
-/// the vector, with the vector in r11 and the new MSR in r12
-/// [OFW-4.93 lv1 a:0x1038-0x103C].
 #[test]
 fn a_raise_on_the_caller_s_unmasked_plug_delivers_its_external_interrupt() {
+    // The return of a call that raises an unmasked bit of its caller enters
+    // the vector, with the vector in r11 and the new MSR in r12
+    // [OFW-4.93 lv1 a:0x1038-0x103C].
     let storage = storage(PLUG_BIT);
     let mut hv = booted(&storage);
     let send = call(SEND_EVENT_LOCALLY, &[PORT], 1);
@@ -148,11 +148,11 @@ fn a_raise_on_a_masked_plug_of_the_caller_delivers_nothing() {
     assert_eq!(hv.irq_state_bitmaps().shadow(thread_1())[0], PLUG_BIT);
 }
 
-/// With `MSR[EE]` = 0 lv1 sets LPCR\[MER\] [OFW-4.93 lv1 a:0x191C-0x1928]
-/// and changes no saved register, so r11 and r12 hold the saved SRR0 and
-/// SRR1.
 #[test]
 fn a_raise_on_a_caller_with_ee_clear_sets_the_mediated_request() {
+    // With `MSR[EE]` = 0 lv1 sets LPCR\[MER\] [OFW-4.93 lv1 a:0x191C-0x1928]
+    // and changes no saved register, so r11 and r12 hold the saved SRR0 and
+    // SRR1.
     let storage = storage(PLUG_BIT);
     let mut hv = booted(&storage);
     let send = call(SEND_EVENT_LOCALLY, &[PORT], 1);
@@ -202,11 +202,11 @@ fn a_delivery_to_a_caller_with_me_set_is_a_refusal() {
     );
 }
 
-/// lv1 gives SRR1 the whole saved MSR, and the PPU's interrupt entry
-/// loads SRR1 bits 33 to 36 and 42 to 47 with its own information
-/// [PPC-Book3 p:62 s:5.4]. A saved MSR with bit 33 set is a refusal.
 #[test]
 fn a_delivery_to_a_caller_whose_msr_holds_an_srr1_information_bit_is_a_refusal() {
+    // lv1 gives SRR1 the whole saved MSR, and the PPU's interrupt entry
+    // loads SRR1 bits 33 to 36 and 42 to 47 with its own information
+    // [PPC-Book3 p:62 s:5.4]. A saved MSR with bit 33 set is a refusal.
     let storage = storage(PLUG_BIT);
     let mut hv = booted(&storage);
     let send = call(SEND_EVENT_LOCALLY, &[PORT], 1);
@@ -221,11 +221,11 @@ fn a_delivery_to_a_caller_whose_msr_holds_an_srr1_information_bit_is_a_refusal()
     );
 }
 
-/// The `rfid` return for a number past the table makes no shadow test
-/// [OFW-4.93 lv1 a:0x0C44-0x0C58], so an unmasked raised bit stays
-/// undelivered.
 #[test]
 fn a_return_for_a_number_past_the_table_delivers_no_external_interrupt() {
+    // The `rfid` return for a number past the table makes no shadow test
+    // [OFW-4.93 lv1 a:0x0C44-0x0C58], so an unmasked raised bit stays
+    // undelivered.
     let storage = storage(PLUG_BIT);
     let mut hv = booted(&storage);
     let saved = msrs(None, Some(KERNEL_MSR));
@@ -277,11 +277,11 @@ fn a_repository_read_whose_return_is_refused_is_logged_as_a_return_refusal() {
     );
 }
 
-/// The raise on a paused thread whose mask holds the bit wakes it
-/// [OFW-4.93 lv1 a:0x2C6680-0x2C66DC]. The thread returns from `pause`
-/// through lv1's vector, which delivers the interrupt.
 #[test]
 fn a_raise_that_wakes_a_paused_thread_ends_its_pause_and_delivers_its_interrupt() {
+    // The raise on a paused thread whose mask holds the bit wakes it
+    // [OFW-4.93 lv1 a:0x2C6680-0x2C66DC]. The thread returns from `pause`
+    // through lv1's vector, which delivers the interrupt.
     let storage = storage(PLUG_BIT);
     let mut hv = booted(&storage);
     answered(hv.dispatch_with(&call(PAUSE, &[0], 1), &storage));
@@ -301,10 +301,10 @@ fn a_raise_that_wakes_a_paused_thread_ends_its_pause_and_delivers_its_interrupt(
     assert_eq!(hv.groups().interrupt().paused().thread(1), None);
 }
 
-/// lv1's pause step ends with no pause for an unmasked shadow bit
-/// [OFW-4.93 lv1 a:0x2C6930-0x2C695C], and the return delivers it.
 #[test]
 fn a_pause_with_an_unmasked_shadow_bit_returns_at_once_into_the_interrupt() {
+    // lv1's pause step ends with no pause for an unmasked shadow bit
+    // [OFW-4.93 lv1 a:0x2C6930-0x2C695C], and the return delivers it.
     let masked = storage(0);
     let mut hv = booted(&masked);
     let send = call(SEND_EVENT_LOCALLY, &[PORT], 1);

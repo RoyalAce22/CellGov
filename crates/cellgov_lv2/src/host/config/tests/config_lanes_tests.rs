@@ -76,10 +76,10 @@ fn a_config_change_reaches_the_host_partial() {
     assert_eq!(host.sync_partial(), host.sync_partial_from_scratch());
 }
 
-/// Computed outside the crate from the SplitMix64 key stream of the
-/// sync-state lanes.
 #[test]
 fn config_partial_wire_format_golden() {
+    // Computed outside the crate from the SplitMix64 key stream of the
+    // sync-state lanes.
     let mut t = ConfigTable::new();
     t.insert_handle(1, 2);
     assert_eq!(t.sync_partial(), 0x7372_44b6_6b65_c3f9_3ea9_67f8_8a39_1abb);

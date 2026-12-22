@@ -1,7 +1,4 @@
-//! `sys_spu_thread_group_suspend` and `sys_spu_thread_group_resume`
-//! through the runtime: a suspended group's units leave the runnable set
-//! whatever their status, a wake that lands while they are held shows
-//! once they are released, and a terminate ends a suspended group.
+//! Runnable status and pending wakes across SPU group suspend, resume, and terminate.
 
 use cellgov_event::UnitId;
 use cellgov_exec::{FakeIsaUnit, UnitStatus};

@@ -387,7 +387,6 @@ fn event_flag_clear_does_not_wake_anyone() {
             effects: _,
         }
     ));
-    // sys_event_flag_clear masks AND: 0b1111 & 0b0101 -> 0b0101.
     assert_eq!(host.event_flags().lookup(id).unwrap().bits(), 0b0101);
 }
 

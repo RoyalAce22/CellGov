@@ -1,18 +1,4 @@
-//! The channel's reference and semaphore methods, held against the
-//! reference console.
-//!
-//! The `rsx_channel_semaphore_methods` probe
-//! (`tests/micro/rsx/rsx_channel_semaphore_methods/ppu/main.c`) writes
-//! command words by hand into libgcm's command buffer in eleven steps.
-//! After each flush it polls the reference word or a label, and it reads
-//! every label it uses. This file lays the same words into guest memory
-//! at the IO offsets the console recorded, drains each step with
-//! `rsx_advance` and the default handler table, and compares the labels
-//! and the reference with the capture.
-//!
-//! The `rsx_channel_semaphore_rw_select` probe sends a read-write select
-//! and then methods in later flushes. The same replay holds CellGov to
-//! that capture.
+//! Replays the `rsx_channel_semaphore_methods` and read-write select captures.
 
 use super::*;
 use crate::rsx::method::{
@@ -147,7 +133,6 @@ impl Step {
     }
 }
 
-/// The probe's eleven steps, word for word.
 fn probe_steps() -> Vec<Step> {
     vec![
         Step::new(&[]).set_ref(0x1234_5678),
@@ -194,7 +179,6 @@ fn probe_steps() -> Vec<Step> {
     ]
 }
 
-/// What CellGov holds after each step's drain.
 struct StepResult {
     outcome: RsxAdvanceOutcome,
     put: u32,
@@ -375,10 +359,7 @@ fn each_label_lies_its_index_times_the_stride_from_label_0() {
 
 #[test]
 fn only_the_acquire_is_unknown_and_the_read_write_select_skips_the_three_methods_behind_it() {
-    // The console's acquire found its label already at the value, so the
-    // capture shows only that the stream went on past it. CellGov
-    // registers no handler for the acquire; it counts one unknown method
-    // and the drain goes on. Both semaphore DMA selects dispatch.
+    // The label already held the expected value, so the capture does not show a wait.
     let results = drain_steps(&probe_steps());
     let unknown: Vec<u32> = results.iter().map(|r| r.outcome.methods_unknown).collect();
     assert_eq!(unknown, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]);
@@ -548,8 +529,6 @@ fn no_3d_class_or_driver_queue_method_after_the_read_write_select_takes_effect_a
         assert_eq!(r.put, words[6 + 6 * k + 4], "step {k} put");
         assert_eq!(r.outcome.stop, RsxAdvanceStop::Reached, "step {k}");
     }
-    // The driver-queue method emits no effect, so the head word keeps the
-    // value the console read before and after the flush.
     assert_eq!(words[6 + 6 * 3 + 1], words[6 + 6 * 3 + 2]);
     let skipped: Vec<u32> = results.iter().map(|r| r.outcome.methods_skipped).collect();
     assert_eq!(skipped, [0, 1, 2, 1]);
@@ -595,11 +574,11 @@ fn the_channel_stays_stopped_in_later_flushes_after_the_read_write_select_as_on_
     assert_eq!(results[3].put, words[26]);
 }
 
-/// The three DMA object handles libgcm keeps in the driver-info block
-/// the `lv2_rsx_answers` capture read, as the values the methods that
-/// select them are held to.
 #[test]
 fn the_dma_object_handles_are_the_ones_the_console_keeps_in_the_driver_info_block() {
+    // The three DMA object handles libgcm keeps in the driver-info block
+    // the `lv2_rsx_answers` capture read, as the values the methods that
+    // select them are held to.
     // The probe's payload holds the block from 0x1100; the semaphore
     // read-write, semaphore read-only and local report handles sit at
     // block offsets 0x64, 0x68 and 0x6C.

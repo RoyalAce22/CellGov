@@ -1,6 +1,6 @@
-//! The close of device 0 of bus 1, held to the DMA region and mapping
-//! that the console captures `tests/micro/lv1/lv1_device_dma_region` and
-//! `tests/micro/lv1/lv1_device_dma_map` read.
+//! Tests closing device 0 of bus 1 with the DMA region and mapping from
+//! `tests/micro/lv1/lv1_device_dma_region` and
+//! `tests/micro/lv1/lv1_device_dma_map`.
 
 use super::*;
 use crate::group::device_bus::{DmaMapping, DmaRegion};
@@ -52,7 +52,6 @@ fn hex(cell: &str) -> u64 {
     u64::from_str_radix(digits, 16).unwrap_or_else(|e| panic!("{cell}: {e}"))
 }
 
-/// The value of the row `field`, after a check that it is at `address`.
 fn at(rows: &[(String, u64, u64)], field: &str, address: u64) -> u64 {
     let (_, row_at, value) = rows
         .iter()
@@ -93,13 +92,10 @@ fn r3_of(disposition: &HypercallDisposition) -> u64 {
     }
 }
 
-/// lv1's unmap step removes the captured mapping, and the free step then
-/// frees the region, because the mapping meets these conditions:
-/// - it is the one mapping of the game OS partition's region;
-/// - its partition is the caller's;
-/// - its word at +88 is 0.
 #[test]
 fn the_close_removes_the_captured_mapping_and_region_as_lv1_does() {
+    // The captured region has one mapping. It belongs to the caller, and its
+    // word at +88 is zero, so close can unmap it before freeing the region.
     let (regions, maps) = (
         rows(DMA_REGION_CAPTURE, "dma_region.tsv"),
         rows(DMA_MAP_CAPTURE, "dma_map.tsv"),

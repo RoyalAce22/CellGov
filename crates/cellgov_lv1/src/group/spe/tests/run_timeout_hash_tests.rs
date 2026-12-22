@@ -16,7 +16,6 @@ fn timeouts(list: &[RunTimeout]) -> RunTimeoutState {
     state
 }
 
-/// The list holds every nonzero lane of a state with `timeout(11)`.
 #[test]
 fn run_timeout_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(194, 0, field, 0), value);
@@ -47,8 +46,6 @@ fn each_limit_and_each_field_moves_the_term() {
     }
 }
 
-/// Calls that set spe 12 and then spe 11 give spe 11 the object 0 and
-/// spe 12 the object 1.
 #[test]
 fn run_timeout_sync_term_keys_each_limit_by_its_spe_id_order() {
     let lane = |object, field, value| contribution(LaneIndex::new(194, object, field, 0), value);
@@ -77,10 +74,10 @@ fn a_new_limit_replaces_only_the_limit_of_its_spe() {
     assert_eq!(replaced.timeouts()[&12], timeout(12));
 }
 
-/// The type 1 worker of `construct_logical_spe` sets +584 to 0
-/// [OFW-4.93 lv1 a:0x315958].
 #[test]
 fn a_limit_of_0_leaves_the_state_and_term_of_no_limit() {
+    // The type 1 worker of `construct_logical_spe` sets +584 to 0
+    // [OFW-4.93 lv1 a:0x315958].
     let mut state = timeouts(&[timeout(11), timeout(12)]);
     state.set(RunTimeout { spe: 11, limit: 0 });
     assert_eq!(state, timeouts(&[timeout(12)]));

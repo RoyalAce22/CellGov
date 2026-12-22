@@ -27,7 +27,6 @@ const OUT: u64 = 0x100;
 const ENTRIES: u64 = 0x200;
 const SKIP: u64 = 0xDEAD_D00D;
 
-/// The probe's payload words.
 fn console() -> Vec<u64> {
     console_payload("lv2_mmapper_allocate")
         .as_chunks::<8>()
@@ -202,7 +201,6 @@ fn mmapper_allocate_answers_as_on_the_console_for_a_game_process() {
         );
     }
 
-    // D. 362.
     p.segment(64, &rt, FROM, [KEYLESS, K64, 0xDEAD_BEEF, FLAG_64K, OUT, 0]);
 }
 

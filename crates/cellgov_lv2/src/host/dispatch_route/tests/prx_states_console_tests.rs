@@ -12,7 +12,6 @@ use crate::host::test_support::console_payload;
 use cellgov_ps3_abi::lv2::prx::start_stop_option::NO_ENTRY;
 use cellgov_ps3_abi::lv2::syscall;
 
-/// Where each raw call's option struct sits.
 const OPT: u32 = 0x4000;
 /// The probes seed `entry` and `entry2` so a write to either shows.
 const ENTRY_SEED: u64 = 0x1111_1111_1111_1111;
@@ -21,7 +20,6 @@ const START: u64 = syscall::SYS_PRX_START_MODULE;
 const STOP: u64 = syscall::SYS_PRX_STOP_MODULE;
 const UNLOAD: u64 = syscall::SYS_PRX_UNLOAD_MODULE;
 
-/// One capture's payload and the CellGov host replaying its calls.
 struct Replay {
     payload: Vec<u8>,
     host: Lv2Host,
@@ -29,7 +27,6 @@ struct Replay {
 }
 
 impl Replay {
-    /// The replay of `probe`.
     fn new(probe: &str, slots: usize) -> Self {
         let payload = console_payload(probe);
         assert_eq!(payload.len(), 8 * slots, "{probe}");
@@ -40,7 +37,6 @@ impl Replay {
         }
     }
 
-    /// The console's u64 at `slot`.
     fn word(&self, slot: usize) -> u64 {
         u64::from_be_bytes(
             self.payload[8 * slot..8 * slot + 8]
@@ -128,7 +124,6 @@ impl Replay {
         }
     }
 
-    /// CellGov's answer at `slot` is the console's.
     fn check(&self, slot: usize, cellgov: u64) {
         assert_eq!(cellgov, self.word(slot), "slot {slot}");
     }
@@ -154,8 +149,6 @@ fn the_state_and_command_answers_match_the_first_state_capture() {
         r.check(at + 1, rc);
         r.check(at + 3, entry2);
         if cmd & 0xF != 1 {
-            // An unknown phase writes nothing and leaves the module
-            // unloadable.
             r.check(at + 2, entry);
             let rc = r.unload(b);
             r.check(at + 4, rc);
@@ -267,11 +260,11 @@ fn the_state_answers_match_the_third_state_capture() {
     r.check(18, rc);
 }
 
-/// Only a module just loaded starts, and a refused unload of a started
-/// or starting module still withdraws it.
 #[test]
 fn a_start_needs_a_fresh_module_and_a_refused_unload_withdraws_as_on_the_console() {
-    // Each block replays its own capture.
+    // Only a module just loaded starts, and a refused unload of a started
+    // or starting module still withdraws it.
+
     // A start after a stop report to a never-started module.
     {
         let mut r = Replay::new("lv2_prx_states", 71);
@@ -317,12 +310,11 @@ fn a_start_needs_a_fresh_module_and_a_refused_unload_withdraws_as_on_the_console
     }
 }
 
-/// The console's start and stop phase 1 hand back the module's own
-/// `module_start` and `module_stop` entries; CellGov runs every firmware
-/// module's `module_start` itself and hands back none.
 #[test]
 fn the_console_hands_back_entries_cellgov_does_not_run() {
-    // Each block replays its own capture.
+    // The console's start and stop phase 1 hand back the module's own
+    // `module_start` and `module_stop` entries; CellGov runs every firmware
+    // module's `module_start` itself and hands back none.
     {
         let mut r = Replay::new("lv2_prx_states", 71);
         let b = r.load();

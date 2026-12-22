@@ -1,5 +1,4 @@
-//! A return tells "the caller keeps CTR" from "CellGov does not know
-//! CTR".
+//! Distinguishes a return that preserves CTR from one whose CTR value is unknown.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::table::return_ctr;

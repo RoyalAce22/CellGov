@@ -31,7 +31,6 @@ fn request(spe_id: u64, class: u64) -> HypercallRequest {
     }
 }
 
-/// A state that holds one SPE with the id `id`.
 fn spes(id: u64) -> LogicalSpeState {
     let mut spes = LogicalSpeState::default();
     spes.construct(LogicalSpe {
@@ -92,10 +91,10 @@ fn a_class_above_2_is_refused() {
     }
 }
 
-/// lv1 checks the class before it looks up the SPE
-/// [OFW-4.93 lv1 a:0x2FC738-0x2FC768].
 #[test]
 fn the_class_check_comes_before_the_spe_lookup() {
+    // lv1 checks the class before it looks up the SPE
+    // [OFW-4.93 lv1 a:0x2FC738-0x2FC768].
     let r = request(BOOT_SPE_ID + 1, 3);
     assert_eq!(
         irq_outlet(&r, Some("4.93"), &spes(BOOT_SPE_ID)),
@@ -106,10 +105,10 @@ fn the_class_check_comes_before_the_spe_lookup() {
     );
 }
 
-/// The ids 3 and 2 name an event receive port and the boot address
-/// space, which are objects of other classes.
 #[test]
 fn an_spe_id_that_names_no_constructed_spe_is_refused() {
+    // The ids 3 and 2 name an event receive port and the boot address
+    // space, which are objects of other classes.
     let what = "an SPE irq outlet call on an spe id that the hypervisor did not construct";
     for id in [BOOT_SPE_ID + 1, 3, 2, 0] {
         let r = request(id, 0);

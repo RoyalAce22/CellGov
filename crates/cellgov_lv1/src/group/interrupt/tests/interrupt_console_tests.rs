@@ -1,10 +1,7 @@
-//! The 4.93 hypervisor's registration of the kernel's interrupt state
-//! bitmaps, held to the `lv2_irq_state_bitmaps` capture of those bitmaps
-//! on the reference console after boot.
+//! Checks interrupt state bitmap registration against `lv2_irq_state_bitmaps`.
 //!
-//! The status words agree with the registration's write while no
-//! interrupt on a connected plug is pending. The kernel writes the mask
-//! words, and the registration writes none of them.
+//! The capture's status words are comparable while no connected plug has a
+//! pending interrupt. Registration leaves the mask words for the kernel.
 
 use super::*;
 use crate::Hypervisor;
@@ -18,7 +15,6 @@ const PROBE: &str = "lv2_irq_state_bitmaps";
 /// each record the thread word and the bitmap's doublewords.
 const READS: usize = 22;
 
-/// The reads before the first record's.
 const RECORD_READS_START: usize = 4;
 
 /// The doublewords of one bitmap that the probe reads.
@@ -67,8 +63,6 @@ fn console_bitmap(reads: &[(u64, u64)], record: usize) -> (u64, u64, Vec<u8>) {
     (thread, words[0].0, bytes)
 }
 
-/// The kernel's call on the logical PPE `ppe_id` for thread `thread`
-/// with the bitmap at `lpar`.
 fn kernel_call(ppe_id: u64, thread: u64, lpar: u64) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..3].copy_from_slice(&[ppe_id, thread, lpar]);

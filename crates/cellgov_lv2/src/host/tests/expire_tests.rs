@@ -196,7 +196,6 @@ fn event_flag_timeout_writes_current_pattern() {
         &rt,
     );
     let id = extract_created_id(&created);
-    // AND-wait on a pattern the current bits cannot satisfy.
     let block = host.dispatch(
         Lv2Request::EventFlagWait {
             id,
@@ -223,7 +222,6 @@ fn event_flag_timeout_writes_current_pattern() {
         out.response_updates,
         vec![(src, PendingResponse::ReturnCode { code: etimedout() })]
     );
-    // The current pattern (still 0b101) lands at result_ptr.
     assert_eq!(out.effects.len(), 1);
     match &out.effects[0] {
         cellgov_effects::Effect::SharedWriteIntent { range, bytes, .. } => {
@@ -292,7 +290,6 @@ fn event_flag_matched_wait_with_null_result_ptr_writes_nothing() {
         &rt,
     );
     let id = extract_created_id(&created);
-    // OR-wait the current bits satisfy immediately, result ptr null.
     let matched = host.dispatch(
         Lv2Request::EventFlagWait {
             id,
@@ -351,7 +348,6 @@ fn event_flag_error_and_busy_exits_zero_a_nonnull_result_ptr() {
     );
     let id = extract_created_id(&created);
 
-    // Bad mode on a live id: EINVAL stores 0.
     let bad_mode = host.dispatch(
         Lv2Request::EventFlagWait {
             id,
@@ -436,9 +432,7 @@ fn event_flag_cancel_reports_the_pattern_through_each_result_ptr() {
             effects,
         } => {
             assert_eq!(woken_unit_ids, vec![src]);
-            // The pattern rides the wake channel so it resolves in
-            // the WAITER's space; the canceller's effects carry only
-            // its own count write.
+            // The wake carries the pattern into the waiter's address space. The canceller receives its own count write.
             assert_eq!(
                 response_updates,
                 vec![(
@@ -514,12 +508,12 @@ fn event_flag_cancel_esrch_zeroes_a_nonnull_num_ptr() {
     }
 }
 
-// Release-only: the duplicate-park refusal fires a debug_assert in
-// EventFlagTable::enqueue_waiter, so the EFAULT exit shape is only
-// observable without debug assertions.
 #[cfg(not(debug_assertions))]
 #[test]
 fn a_duplicate_event_flag_park_zeroes_the_result_and_returns_efault() {
+    // Release-only: the duplicate-park refusal fires a debug_assert in
+    // EventFlagTable::enqueue_waiter, so the EFAULT exit shape is only
+    // observable without debug assertions.
     let mut host = Lv2Host::new();
     let rt = fake_runtime_with_valid_sync_attr(0x10000);
     let src = UnitId::new(0);
@@ -662,7 +656,6 @@ fn cond_timeout_with_contended_mutex_reparks_untimed() {
         sleeper,
         &rt,
     );
-    // The peer takes the freed mutex before the timeout fires.
     let acquired = host.dispatch(
         Lv2Request::MutexLock {
             mutex_id,

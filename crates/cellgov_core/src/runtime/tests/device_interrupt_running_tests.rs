@@ -1,25 +1,10 @@
-//! A device answer interrupts the plug thread that runs when the line is
-//! high, as the hypervisor's answer to a raised line names it.
+//! Facts: `lv1.interrupt.raise_function.6`, `topic:lv1.dispatch.external_interrupt_handler`, `topic:lv1.interrupt.mediated_external_interrupt_take`, `topic:hw.ppu_interrupt.mediated_external_interrupt`.
 
 use super::*;
 
-/// Thread 1 runs with EE set when the line is high, so the hypervisor's
-/// answer interrupts it and resumes no paused thread: a resume would make
-/// a unit runnable, and the scheduler would hear that the step woke
-/// others. The thread takes the external interrupt at its next step,
-/// once: the outlet stays pending, so no later sample raises it again.
-///
-/// lv1 does these steps:
-/// - It sends a running thread other than its own an interprocessor
-///   interrupt [OFW-4.93 lv1 a:0x2C663C-0x2C6650]
-///   [OFW-4.93 lv1 a:0x2C6720-0x2C672C].
-/// - Its handler enters the external interrupt vector when the mask and
-///   the status shadow share a bit [OFW-4.93 lv1 a:0x1A84-0x1AD4] and
-///   MSR\[EE\] is set [OFW-4.93 lv1 a:0x1870-0x187C]
-///   [OFW-4.93 lv1 a:0x188C-0x18BC] [OFW-4.93 lv1 a:0x1AF8-0x1B10]
-///   [OFW-4.93 lv1 a:0x1B3C-0x1B84].
 #[test]
 fn a_high_line_interrupts_the_running_plug_thread_once() {
+    // The scheduler records a thread resume as a wake. The outlet stays pending after the take.
     let mut rt = runtime_with(&[(DEVICE, HIGH)]);
     let steps = Rc::new(RefCell::new(Vec::new()));
     rt.set_scheduler(WakeLog {

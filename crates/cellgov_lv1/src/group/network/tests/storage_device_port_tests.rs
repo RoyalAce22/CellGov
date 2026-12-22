@@ -29,7 +29,6 @@ const KERNEL_OPEN_R5: u64 = 0x8000_0000_0000_0000;
 /// reads in the game OS slot of device 0.
 const DEVICE_0_PORT: u64 = 21;
 
-/// A second port of the hypervisor.
 const OTHER_PORT: u64 = 22;
 
 /// The logical PPE id of the 4.93 GameOS partition.
@@ -41,7 +40,6 @@ const OUTLET_ID: u64 = 12;
 /// An id that names no object of the hypervisor.
 const UNKNOWN: u64 = 0x41;
 
-/// The call for device `device` of bus 4, with the port `port` and `r6`.
 fn request(device: u64, port: u64, r6: u64) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..4].copy_from_slice(&[4, device, port, r6]);
@@ -58,7 +56,6 @@ fn request(device: u64, port: u64, r6: u64) -> HypercallRequest {
     }
 }
 
-/// The hypervisor's state at a storage device's call.
 struct Held {
     devices: DeviceBusState,
     ports: EventReceivePortState,
@@ -84,7 +81,6 @@ impl Held {
         Self { devices, ports }
     }
 
-    /// The state with device 0 open and its port connected.
     fn connected() -> Self {
         let mut held = Self::opened(&[0]);
         held.devices

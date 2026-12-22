@@ -247,10 +247,10 @@ fn every_cond_port_queue_and_flag_field_moves_the_partial() {
     ]);
 }
 
-/// Computed outside the crate from the SplitMix64 key stream of the
-/// sync-state lanes.
 #[test]
 fn lwmutex_partial_wire_format_golden() {
+    // Computed outside the crate from the SplitMix64 key stream of the
+    // sync-state lanes.
     let mut t = LwMutexTable::new();
     assert!(t.create_with_id(1));
     assert!(t.create_with_id(2));
@@ -260,10 +260,10 @@ fn lwmutex_partial_wire_format_golden() {
     assert_eq!(t.sync_partial(), 0xd487_9dde_1d12_fa7d_1611_a55e_cda3_8e61);
 }
 
-/// Computed outside the crate from the SplitMix64 key stream of the
-/// sync-state lanes.
 #[test]
 fn event_queue_partial_wire_format_golden() {
+    // Computed outside the crate from the SplitMix64 key stream of the
+    // sync-state lanes.
     let mut t = EventQueueTable::new();
     t.create_with_id(0x40, 4);
     let _ = t.send_and_wake_or_enqueue(

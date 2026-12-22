@@ -127,12 +127,12 @@ fn a_free_of_the_unmapped_network_region_gets_0_and_carries_the_free() {
     );
 }
 
-/// The free of the partition's only region of the device gives back the
-/// segments of its emptied block [OFW-4.93 lv1 a:0x22AC18-0x22AC3C], and
-/// the pick takes the first free segment in ascending order
-/// [OFW-4.93 lv1 a:0x2D9634-0x2D96A8].
 #[test]
 fn after_a_free_of_the_only_region_the_next_allocate_gets_it_again() {
+    // The free of the partition's only region of the device gives back the
+    // segments of its emptied block [OFW-4.93 lv1 a:0x22AC18-0x22AC3C], and
+    // the pick takes the first free segment in ascending order
+    // [OFW-4.93 lv1 a:0x2D9634-0x2D96A8].
     let mut state = held(&[]);
     state.apply(DeviceBusChange::DmaRegionFreed(network_region()));
     assert_eq!(state.regions_of(NETWORK).count(), 0);
@@ -204,11 +204,11 @@ fn each_captured_region_with_no_mapping_frees_and_leaves_the_others() {
     assert_eq!(state.freed_pools().count(), 0);
 }
 
-/// The free method reads the mapping list at +72 of the region
-/// [OFW-4.93 lv1 a:0x2276B8-0x2276C4], so a mapping of the device that
-/// lies just below the region or at its end leaves the region free.
 #[test]
 fn a_mapping_just_outside_the_region_leaves_it_free() {
+    // The free method reads the mapping list at +72 of the region
+    // [OFW-4.93 lv1 a:0x2276B8-0x2276C4], so a mapping of the device that
+    // lies just below the region or at its end leaves the region free.
     let r = network_region();
     for bus_address in [r.address - 0x1000, r.address + r.size] {
         let mut state = held(&[]);
@@ -343,12 +343,12 @@ fn a_call_outside_the_read_paths_is_a_named_refusal() {
     }
 }
 
-/// lv1's find checks no partition [OFW-4.93 lv1 a:0x22799C-0x2279C0], so
-/// it returns lv1's own region, and the address check at +48 runs before
-/// the free method reads that region's mappings
-/// [OFW-4.93 lv1 a:0x2262AC-0x2262B4].
 #[test]
 fn an_address_past_the_first_byte_of_lv1s_own_region_gets_r5_marked() {
+    // lv1's find checks no partition [OFW-4.93 lv1 a:0x22799C-0x2279C0], so
+    // it returns lv1's own region, and the address check at +48 runs before
+    // the free method reads that region's mappings
+    // [OFW-4.93 lv1 a:0x2262AC-0x2262B4].
     let state = held(&[]);
     let cases = [
         free_call(1, 0, 0xA000_0001),
@@ -366,12 +366,12 @@ fn an_address_past_the_first_byte_of_lv1s_own_region_gets_r5_marked() {
     }
 }
 
-/// The free method reads the mapping list at +72 of the region that the
-/// device's own find returns [OFW-4.93 lv1 a:0x2276B8-0x2276C4], so a
-/// mapping of device 2 does not make device 1's region at the same
-/// address busy.
 #[test]
 fn a_mapping_of_another_device_at_the_same_address_leaves_the_region_free() {
+    // The free method reads the mapping list at +72 of the region that the
+    // device's own find returns [OFW-4.93 lv1 a:0x2276B8-0x2276C4], so a
+    // mapping of device 2 does not make device 1's region at the same
+    // address busy.
     let device_2_row = GAME_OS_DMA_MAPPINGS
         .iter()
         .find(|row| row.device == 2 && row.bus_address == 0xD000_0000)

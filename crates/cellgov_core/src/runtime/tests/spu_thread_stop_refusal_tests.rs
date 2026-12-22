@@ -24,7 +24,6 @@ const WINDOW: DmaWindow = DmaWindow {
     length: 0x1000,
 };
 
-/// A real address inside [`WINDOW`].
 const INSIDE: u64 = WINDOW.real + 0x100;
 
 /// A rule that takes a store of 1 only: it makes the register word a known
@@ -46,7 +45,6 @@ fn record(
     true
 }
 
-/// Settles no change that the record names.
 fn refuse(words: &mut [RegisterWord], change: &cellgov_mem::RegisterChange<'_>) -> bool {
     let ended = change.ended;
     !(words[1].value != 0 && ended.contains(&u64::from(words[1].value)))

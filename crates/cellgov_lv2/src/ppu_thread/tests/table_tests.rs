@@ -443,7 +443,6 @@ fn alias_unit_routes_unit_id_to_existing_primary() {
         t.thread_id_for_unit(UnitId::new(7)),
         Some(PpuThreadId::PRIMARY),
     );
-    // Underlying thread record is unchanged.
     let p = t.get(PpuThreadId::PRIMARY).unwrap();
     assert_eq!(p.unit_id, UnitId::new(0));
 }
@@ -469,7 +468,6 @@ fn drop_alias_restores_strict_esrch_for_unit() {
     assert!(t.alias_unit(UnitId::new(7), PpuThreadId::PRIMARY));
     assert!(t.drop_alias(UnitId::new(7)));
     assert!(t.thread_id_for_unit(UnitId::new(7)).is_none());
-    // Drop is idempotent at the no-op shape: second call returns false.
     assert!(!t.drop_alias(UnitId::new(7)));
 }
 

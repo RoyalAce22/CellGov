@@ -89,7 +89,6 @@ fn constructed(id: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(answer)
 }
 
-/// The port id of the call at `pc` on `thread`.
 fn port_id(thread: u8, pc: u64) -> u64 {
     game_os_port_id("4.93", thread, pc)
         .unwrap_or_else(|| panic!("the port id of thread {thread} at {pc:#018x}"))
@@ -114,7 +113,6 @@ fn after_per_thread_calls_holding_below(id: u64) -> Hypervisor {
     hv
 }
 
-/// A 4.93 hypervisor after the boot's calls up to the boot SPE's call.
 fn after_boot_spe_call() -> Hypervisor {
     let spe_port = port_id(0, SPE);
     let mut hv = after_per_thread_calls_holding_below(spe_port);

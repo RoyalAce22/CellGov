@@ -1,6 +1,5 @@
-//! The kernel's MMIO map of device 1 of bus 1 through the hypervisor,
-//! held to the mapping that the console capture
-//! `tests/micro/lv1/lv1_device_mmio_map` reads.
+//! Checks the kernel's device 1 MMIO map against
+//! `tests/micro/lv1/lv1_device_mmio_map`.
 
 use super::*;
 use crate::{answered_numbers, Hypervisor};
@@ -25,7 +24,6 @@ fn captured(path: &std::path::Path, field: &str) -> u64 {
     u64::from_str_radix(digits, 16).expect("a doubleword")
 }
 
-/// The kernel's call `number` with r3 onwards from `registers`.
 fn kernel_request(number: u64, registers: &[u64]) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..registers.len()].copy_from_slice(registers);
@@ -42,7 +40,6 @@ fn kernel_request(number: u64, registers: &[u64]) -> HypercallRequest {
     }
 }
 
-/// The r3 and r4 of an answer, or `None` for a refusal.
 fn r3_r4(disposition: &HypercallDisposition) -> Option<(u64, u64)> {
     match disposition {
         HypercallDisposition::Answered(answer) => {
@@ -71,9 +68,6 @@ fn the_hypervisor_answers_the_census_call_with_the_captured_lpar_and_the_close_c
     assert_eq!(hv.groups().memory().regions().next_counter(), Some(7));
     let opened = hv.sync_term();
 
-    // The game OS mapping is the one of partition 2, in the region of
-    // device slot 1; the region's address and the mapping's length are
-    // the call's bus address and size.
     assert_eq!(captured(&path, "mapping_1_partition"), 2);
     assert_eq!(
         captured(&path, "mapping_1_region"),

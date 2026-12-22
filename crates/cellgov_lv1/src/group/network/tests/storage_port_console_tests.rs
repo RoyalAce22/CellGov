@@ -1,7 +1,5 @@
-//! The 4.93 hypervisor's answer to the kernel's
-//! `connect_interrupt_event_receive_port` for the storage bus, held to the
-//! `lv1_storage_port_id` capture of the port that lv1 connected to the
-//! storage bus on the reference console after boot.
+//! Checks the storage bus interrupt port connection against the console
+//! capture `lv1_storage_port_id`.
 
 use super::*;
 use crate::Hypervisor;
@@ -80,7 +78,6 @@ fn console_slot_1_port(dir: &std::path::Path) -> u64 {
     captured(dir, "bus_port.tsv", bus + SLOT_1_PORT_OFFSET)
 }
 
-/// The kernel's call `number` from the `sc` at `pc` with r3 to r6.
 fn kernel_call(number: u64, pc: u64, r3_to_r6: [u64; 4]) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..4].copy_from_slice(&r3_to_r6);
@@ -105,12 +102,12 @@ fn answer(hv: &mut Hypervisor, request: &HypercallRequest) -> HypercallAnswer {
     }
 }
 
-/// The kernel opens the storage bus, makes the port with hypercall 18 and
-/// gives that id to hypercall 197
-/// [OFW-4.93 lv2_kernel a:0x80000000000AE100-0x80000000000AE118]
-/// [OFW-4.93 lv2_kernel a:0x8000000000096490-0x80000000000964CC].
 #[test]
 fn the_kernel_call_connects_the_port_that_the_console_storage_bus_slot_holds() {
+    // The kernel opens the storage bus, makes the port with hypercall 18 and
+    // gives that id to hypercall 197
+    // [OFW-4.93 lv2_kernel a:0x80000000000AE100-0x80000000000AE118]
+    // [OFW-4.93 lv2_kernel a:0x8000000000096490-0x80000000000964CC].
     let dir = cellgov_micro_suite::required_peek_dir!(STORAGE_PORT_CAPTURE);
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
@@ -141,10 +138,10 @@ fn the_kernel_call_connects_the_port_that_the_console_storage_bus_slot_holds() {
     );
 }
 
-/// The segment shape is the word at +32 of the table
-/// [OFW-4.93 lv1 a:0x255348-0x255370].
 #[test]
 fn the_segment_0_limit_is_the_captured_shape_of_the_partition_table() {
+    // The segment shape is the word at +32 of the table
+    // [OFW-4.93 lv1 a:0x255348-0x255370].
     let dir = cellgov_micro_suite::required_peek_dir!(STORAGE_PORT_CAPTURE);
     let port = console_slot_1_port(&dir);
     let table = captured(&dir, "port.tsv", port + PARTITION_OFFSET) + TABLE_OFFSET;

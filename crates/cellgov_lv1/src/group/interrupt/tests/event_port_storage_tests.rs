@@ -41,7 +41,6 @@ fn capture_file(dir: &std::path::Path, name: &str, header: &str) -> (String, Str
     (file, text)
 }
 
-/// The value of the `0x` hex cell `cell` of the file `file`.
 fn hex(file: &str, cell: &str) -> u64 {
     let digits = cell
         .strip_prefix("0x")
@@ -142,7 +141,6 @@ fn after_network_call(network: u64) -> Hypervisor {
     hv
 }
 
-/// The ids of the ports that `hv` holds at or above `lowest`.
 fn ports_from(hv: &Hypervisor, lowest: u64) -> Vec<u64> {
     let ports = hv.event_receive_ports().ports().keys().copied();
     ports.filter(|&id| id >= lowest).collect()

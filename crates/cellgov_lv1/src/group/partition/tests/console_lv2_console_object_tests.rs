@@ -1,6 +1,5 @@
-//! The hypervisor answers the 4.93 kernel's boot-time console calls on
-//! the console id that the reference console's kernel holds, read from
-//! the committed capture `tests/micro/lv2/lv2_console_object`.
+//! Replays the kernel's boot calls with the console id from
+//! `tests/micro/lv2/lv2_console_object`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{LOGICAL_CONSOLE_CONSTRUCT, LOGICAL_CONSOLE_DESTRUCT};
@@ -8,7 +7,6 @@ use cellgov_time::GuestTicks;
 
 use crate::{HypercallDisposition, HypercallRequest, Hypervisor};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "lv2_console_object";
 
 /// The kernel's `sc` for hypercall 105 [OFW-4.93 lv2_kernel a:0x800000000000fc54].
@@ -17,8 +15,7 @@ const CONSTRUCT_PC: u64 = 0x8000_0000_0000_fc54;
 /// The kernel's `sc` for hypercall 106 [OFW-4.93 lv2_kernel a:0x80000000000104e8].
 const DESTRUCT_PC: u64 = 0x8000_0000_0001_04e8;
 
-/// The value of the field `field` in the capture. Both reads of the
-/// field must agree.
+/// Reads a capture field and checks that both reads agree.
 fn captured(field: &str) -> u64 {
     let path = cellgov_micro_suite::required_peek!(PROBE, "console_object.tsv");
     let name = path.display().to_string();

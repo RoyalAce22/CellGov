@@ -17,7 +17,6 @@ const BOOT_VAS_ID: u64 = 2;
 /// thread's record [OFW-4.93 lv2_kernel a:0x8000000000007d8c].
 const RECORD: u64 = 0x8000_0000_0000_7d8c;
 
-/// Thread 0's port call at `RECORD`.
 fn record_call() -> HypercallRequest {
     HypercallRequest {
         unit: UnitId::new(1),

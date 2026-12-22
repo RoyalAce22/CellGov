@@ -33,10 +33,10 @@ fn a_counter_past_the_field_takes_the_wrapped_low_address() {
     );
 }
 
-/// lv1 takes a further counter value when the insert finds an equal
-/// address [OFW-4.93 lv1 a:0x2CEDE4-0x2CEDEC].
 #[test]
 fn a_wrapped_address_that_a_held_region_takes_is_skipped_to_the_next_value() {
+    // lv1 takes a further counter value when the insert finds an equal
+    // address [OFW-4.93 lv1 a:0x2CEDE4-0x2CEDEC].
     let first = (1 << 22) + 5;
     let taken = held(&[address(MB, 5), address(MB, 6), address(0x1000, 7)]);
     assert_eq!(
@@ -64,8 +64,6 @@ fn a_wrapped_value_below_the_boot_value_is_refused() {
     );
 }
 
-/// The handler tests build their expected refusal from `what`, so this
-/// test holds each reason's text to the reason it names.
 #[test]
 fn each_reason_for_no_address_names_itself_in_its_refusal_text() {
     let cases = [
@@ -87,12 +85,12 @@ fn each_reason_for_no_address_names_itself_in_its_refusal_text() {
     }
 }
 
-/// lv1 fails after 2^(42 - e) attempts that each find a taken address
-/// [OFW-4.93 lv1 a:0x2CEDE8] [OFW-4.93 lv1 a:0x2CEE08-0x2CEE24]. A
-/// 2^41-byte region's address holds 2 counter values and a 2^42-byte
-/// region's holds 1.
 #[test]
 fn a_size_whose_every_address_is_held_ends_with_every_address_taken() {
+    // lv1 fails after 2^(42 - e) attempts that each find a taken address
+    // [OFW-4.93 lv1 a:0x2CEDE8] [OFW-4.93 lv1 a:0x2CEE08-0x2CEE24]. A
+    // 2^41-byte region's address holds 2 counter values and a 2^42-byte
+    // region's holds 1.
     let half = 1 << 41;
     let both = held(&[address(half, 0), address(half, 1)]);
     assert_eq!(

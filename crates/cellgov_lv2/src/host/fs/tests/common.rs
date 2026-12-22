@@ -53,7 +53,6 @@ impl PathRuntime {
 
 impl Lv2Runtime for PathRuntime {
     fn committed_overlap_end(&self, _addr: u64, _size: u64) -> Option<u64> {
-        // No region model; every window reads as free.
         None
     }
 
@@ -298,7 +297,6 @@ pub(super) fn extract_stat(d: Lv2Dispatch, expected_addr: u64) -> Vec<u8> {
     }
 }
 
-/// Read mode / size / blksize out of a CellFsStat blob.
 pub(super) fn parse_stat(blob: &[u8]) -> (u32, u64, u64) {
     let mode = u32::from_be_bytes(blob[0..4].try_into().unwrap());
     let size = u64::from_be_bytes(blob[36..44].try_into().unwrap());
@@ -432,7 +430,6 @@ impl MountFiles for StdMountFiles {
     }
 }
 
-/// Install `StdMountFiles` on `host`'s mount table, and return the table.
 pub(super) fn host_mounts(host: &mut Lv2Host) -> &mut FsMountTable {
     let mounts = host.fs_mounts_mut();
     mounts.set_files(std::rc::Rc::new(StdMountFiles));

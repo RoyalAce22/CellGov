@@ -1,11 +1,4 @@
-//! A put to read-only data and a get at an empty thread-window slot, as
-//! the `spu_mfc_storage_exception` capture shows them, and commands on
-//! each kind of program segment, as `spu_mfc_segment_access` shows them.
-//!
-//! On the console each command raises the MFC data-storage interrupt.
-//! The kernel sends the group's exception queue the data-storage cause,
-//! with MFC_DAR at the command's address, and the read-only line keeps
-//! its value. CellGov sends the same event for each.
+//! Replays `spu_mfc_storage_exception` and `spu_mfc_segment_access` to check MFC exceptions.
 
 use cellgov_dma::{DmaDirection, DmaRequest};
 use cellgov_effects::Effect;
@@ -19,7 +12,6 @@ use cellgov_time::Budget;
 use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::state::Runtime;
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "spu_mfc_storage_exception";
 
 /// The bytes each command of the probe moves.
@@ -37,19 +29,13 @@ pub(super) const EXIT_DONE: u32 = 0x600D;
 /// The exception queue the tests connect.
 const QUEUE: u32 = 0x8500_0001;
 
-/// One case's answers.
 struct Case {
     /// The receive's answer: 0 when the event came.
     received: u32,
-    /// The event's source.
     source: u64,
-    /// The event's cause.
     cause: u32,
-    /// MFC_DAR.
     dar: u64,
-    /// How the group's join ended.
     join_cause: u32,
-    /// The SPU's report marker.
     marker: u32,
     /// The target line's first word after the case.
     target_after: u32,
@@ -85,13 +71,10 @@ fn console() -> (u64, Vec<Case>) {
 /// The events a queue holds, as source, data word 2 and data word 3.
 pub(super) type Events = Vec<(u64, u64, u64)>;
 
-/// One transfer to queue.
 #[derive(Clone, Copy)]
 pub(super) struct Issue {
     direction: DmaDirection,
-    /// The main-storage address.
     ea: u64,
-    /// The bytes moved.
     len: u64,
     /// The MFC command word the transfer stands for, if any.
     word: Option<u32>,
@@ -108,7 +91,6 @@ impl Issue {
         }
     }
 
-    /// The same transfer as the command `word`.
     fn command(self, word: u32) -> Self {
         Self {
             word: Some(word),
@@ -116,7 +98,6 @@ impl Issue {
         }
     }
 
-    /// The same transfer of `len` bytes.
     pub(super) fn of(self, len: u64) -> Self {
         Self { len, ..self }
     }
@@ -313,12 +294,12 @@ fn segment_access() -> Vec<(u32, u32, u64, u32, u64)> {
         .collect()
 }
 
-/// The console maps the text and the PPU data segments, which carry no
-/// SPU flags, at no address the MFC translates: a command there raises
-/// the data-segment cause. The read-only data page refuses a put past
-/// the segment's end, over the whole 64 KiB page.
 #[test]
 fn spu_commands_on_each_kind_of_segment_answer_as_on_the_console() {
+    // The console maps the text and the PPU data segments, which carry no
+    // SPU flags, at no address the MFC translates: a command there raises
+    // the data-segment cause. The read-only data page refuses a put past
+    // the segment's end, over the whole 64 KiB page.
     let cases = segment_access();
     let read_only = cases[5].4;
     let page = read_only & !0xFFFF;
@@ -383,8 +364,6 @@ fn a_put_to_read_only_data_and_a_get_at_an_empty_window_slot_send_the_storage_ev
 ) {
     let (read_only, cases) = console();
 
-    // Case 0: the put to program data completed and landed. No event
-    // came, and the group ended with its thread.
     assert_ne!(cases[0].received, 0, "case 0: no exception event");
     assert_eq!(cases[0].join_cause, group_join_cause::ALL_THREADS_EXIT);
     assert_eq!(cases[0].marker, EXIT_DONE, "case 0: the report landed");
@@ -432,16 +411,12 @@ fn a_put_to_read_only_data_and_a_get_at_an_empty_window_slot_send_the_storage_ev
 pub(super) struct Record {
     /// The receive's answer: 0 when the event came.
     pub(super) received: u32,
-    /// The event's cause.
     pub(super) cause: u32,
-    /// MFC_DAR.
     pub(super) dar: u64,
-    /// The SPU's report marker.
     pub(super) marker: u32,
     /// The words the PPU read after the case, from the 60th byte of the
     /// record on, as the probe's header lists them.
     pub(super) after: Vec<u32>,
-    /// The target address.
     pub(super) target: u64,
 }
 
@@ -535,12 +510,12 @@ fn every_form_of_put_to_read_only_data_sends_the_storage_event_as_on_the_console
     }
 }
 
-/// A put that starts in a read-write page and runs into the read-only
-/// page raises the storage event at the first byte of the read-only page,
-/// and lands the bytes before the page.
 #[test]
 fn a_put_that_runs_into_read_only_data_sends_the_storage_event_and_lands_the_bytes_before_the_page_as_on_the_console(
 ) {
+    // A put that starts in a read-write page and runs into the read-only
+    // page raises the storage event at the first byte of the read-only page,
+    // and lands the bytes before the page.
     let (page, cases) = records("spu_mfc_put_crosses_rodata", 3, 80, 2);
     let below = page - 128;
     let regions = || {
@@ -550,7 +525,6 @@ fn a_put_that_runs_into_read_only_data_sends_the_storage_event_and_lands_the_byt
             Region::new(page, 0x1_0000, "main", PageSize::Page64K),
         ]
     };
-    // The words the probe fills the 128 bytes below the page with.
     const FIRST: u32 = 0x7A11_0000;
     const LAST: u32 = 0x7A11_001F;
     let seeded = [(below, FIRST), (page - 4, LAST)];

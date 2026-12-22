@@ -34,10 +34,10 @@ fn read(lpar: u64, second: &[u8], index: u64) -> HypercallRequest {
 /// values.
 const DUMP_FW: Option<&str> = Some("1.50");
 
-/// The repository dump [PS3DEVWIKI-REPO s:3.41_GameOS] gives
-/// `bi.pun` = 1.
 #[test]
 fn a_read_of_bi_pun_in_lpar_2_answers_1_in_r4_and_0_in_r5() {
+    // The repository dump [PS3DEVWIKI-REPO s:3.41_GameOS] gives
+    // `bi.pun` = 1.
     assert_eq!(
         read_node(&read(2, b"pun", 0), DUMP_FW),
         HypercallDisposition::Answered(HypercallAnswer::success([1, 0]))
@@ -62,10 +62,10 @@ fn a_read_with_no_firmware_or_an_unnamed_firmware_is_a_refusal_that_names_the_ke
     assert_eq!(read_node(&r, Some("3.41")), refused);
 }
 
-/// The repository dump [PS3DEVWIKI-REPO s:3.41_GameOS] gives `bi.pu` at
-/// index 0 = 1.
 #[test]
 fn bi_pu_index_0_and_index_1_are_two_keys() {
+    // The repository dump [PS3DEVWIKI-REPO s:3.41_GameOS] gives `bi.pu` at
+    // index 0 = 1.
     assert_eq!(
         read_node(&read(2, b"pu", 0), DUMP_FW),
         HypercallDisposition::Answered(HypercallAnswer::success([1, 0]))

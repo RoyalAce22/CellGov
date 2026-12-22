@@ -19,7 +19,6 @@ use super::*;
 const SPAN: (u64, u64) = (0x240_0381_0000, 0x1_0000);
 const WORD: u64 = SPAN.0 + 0x10;
 
-/// The word in the state of its declaration.
 const DECLARED: RegisterWord = RegisterWord {
     value: 0x10,
     known: 0xF0,

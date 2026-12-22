@@ -78,11 +78,11 @@ fn with_boot_spe() -> Hypervisor {
     hv
 }
 
-/// lv1 reads the SPE class at +48 of the object, which is not the port
-/// class, and returns the r6-marked -6
-/// [OFW-4.93 lv1 a:0x2EA18C-0x2EA198] [OFW-4.93 lv1 a:0x2EA19C-0x2EA1A8].
 #[test]
 fn the_dispatcher_answers_a_held_spe_id_with_lv1_s_port_r3_and_changes_nothing() {
+    // lv1 reads the SPE class at +48 of the object, which is not the port
+    // class, and returns the r6-marked -6
+    // [OFW-4.93 lv1 a:0x2EA18C-0x2EA198] [OFW-4.93 lv1 a:0x2EA19C-0x2EA1A8].
     let mut hv = with_boot_spe();
     let spe_id = game_os_spe_call("4.93", SPE_CONSTRUCT_SC)
         .expect("the boot SPE's ids")

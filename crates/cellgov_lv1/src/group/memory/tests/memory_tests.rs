@@ -211,10 +211,10 @@ fn an_allocation_with_no_firmware_or_a_floor_firmware_is_refused() {
     }
 }
 
-/// A 1 MB region's address holds 2^22 counter values, so the counter
-/// value 2^22 wraps to the value 0, below the boot value.
 #[test]
 fn an_allocation_whose_counter_wraps_below_the_boot_value_is_refused() {
+    // At 2^22, the counter field of a 1 MB region address wraps to 0,
+    // below the boot counter.
     let memory = MemoryState {
         next_counter: Some(1 << 22),
         ..MemoryState::default()

@@ -97,13 +97,13 @@ fn status_hash_is_id_position_sensitive() {
     assert_ne!(a.status_hash(), b.status_hash());
 }
 
-/// Pins the `status_hash` wire format; catches reorders within the
-/// status-code mapping that the exhaustive match cannot.
-///
-/// Lanes 1, 2 and 4 (Runnable, Blocked, Finished, each code + 1) at ids
-/// 0, 1 and 2, under the unit-status keys; computed outside the crate.
 #[test]
 fn status_hash_wire_format_golden() {
+    // Pins the `status_hash` wire format; catches reorders within the
+    // status-code mapping that the exhaustive match cannot.
+    //
+    // Lanes 1, 2 and 4 (Runnable, Blocked, Finished, each code + 1) at ids
+    // 0, 1 and 2, under the unit-status keys; computed outside the crate.
     let mut r = UnitRegistry::new();
     let (_h0, f0) = status_unit(UnitStatus::Runnable);
     let (_h1, f1) = status_unit(UnitStatus::Blocked);
@@ -120,10 +120,10 @@ fn status_hash_wire_format_golden() {
     );
 }
 
-/// Pins the `runnable_queue_hash` wire format: the runnable set {0, 2}
-/// under the runnable-set keys, computed outside the crate.
 #[test]
 fn runnable_queue_hash_wire_format_golden() {
+    // Pins the `runnable_queue_hash` wire format: the runnable set {0, 2}
+    // under the runnable-set keys, computed outside the crate.
     let mut r = UnitRegistry::new();
     let (_h0, f0) = status_unit(UnitStatus::Runnable);
     let (_h1, f1) = status_unit(UnitStatus::Blocked);

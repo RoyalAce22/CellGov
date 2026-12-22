@@ -227,7 +227,6 @@ fn sent(bytes: &[u8]) -> PendingRequest {
     }
 }
 
-/// The request after the header alone.
 fn header_sent(header: [u8; 16]) -> PendingRequest {
     sent(&header)
 }

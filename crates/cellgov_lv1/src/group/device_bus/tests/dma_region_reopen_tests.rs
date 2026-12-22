@@ -1,5 +1,6 @@
-//! `allocate_device_dma_region` after a close and a new open of the
-//! device, through the hypervisor's own handlers.
+//! Checks DMA allocation after the device closes and reopens.
+//!
+//! Facts: `topic:lv1.device_bus.dma_region_pool_of_each_device`, `topic:lv1.device_bus.owner_s_event_3`.
 
 use super::*;
 use crate::Hypervisor;
@@ -18,7 +19,6 @@ const DEVICE_2: OpenDevice = OpenDevice { bus: 1, device: 2 };
 /// The flags of the kernel's device 1 and device 2 calls.
 const SLOT_FLAGS: u64 = 1;
 
-/// The call `number` with `registers` as r3 onward.
 fn call(number: u64, registers: &[u64]) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..registers.len()].copy_from_slice(registers);
@@ -66,7 +66,6 @@ fn allocate(device: OpenDevice, region: DmaRegion) -> HypercallRequest {
     )
 }
 
-/// The r3 of an answered `disposition`.
 fn r3_of(disposition: &HypercallDisposition) -> u64 {
     match disposition {
         HypercallDisposition::Answered(answer) => answer.r3,
@@ -74,7 +73,6 @@ fn r3_of(disposition: &HypercallDisposition) -> u64 {
     }
 }
 
-/// Sends `request` and asserts that the answer's r3 is 0.
 fn dispatch_ok(hv: &mut Hypervisor, request: &HypercallRequest) {
     assert_eq!(r3_of(&hv.dispatch(request)), 0, "{request:?}");
 }
@@ -121,13 +119,9 @@ fn reopened_after_allocating(device: OpenDevice, count: usize) -> Hypervisor {
     hv
 }
 
-/// The close frees each region of the partition, and only lv1's destroy
-/// of the blocks' owner keeps the free from giving back a segment
-/// [OFW-4.93 lv1 a:0x2CBF6C-0x2CC0FC] [OFW-4.93 lv1 a:0x3049C8]. The pick
-/// of a new range takes the first free segment in ascending order
-/// [OFW-4.93 lv1 a:0x2D9634-0x2D96A8].
 #[test]
 fn a_reopened_device_gets_its_captured_regions_again_in_order() {
+    // Allocation picks the first free segment [OFW-4.93 lv1 a:0x2D9634-0x2D96A8].
     for (device, allocated, count) in [(NETWORK_DEVICE, 1, 1), (DEVICE_1, 2, 5)] {
         let mut hv = reopened_after_allocating(device, allocated);
         assert_eq!(hv.groups().device_bus().dma_regions().count(), 0);
@@ -148,9 +142,7 @@ fn a_reopened_device_gets_its_captured_regions_again_in_order() {
 /// How a case leaves the partition no region of the device.
 #[derive(Debug, Clone, Copy)]
 enum Emptied {
-    /// A close of the device, then a new open.
     Closed,
-    /// A free of each region of the device.
     Freed,
 }
 
@@ -177,13 +169,13 @@ fn emptied_after_allocating_each(device: OpenDevice, emptied: Emptied) -> Hyperv
     hv
 }
 
-/// The search of an allocator with no block makes a new block of the
-/// first free segment of the range, whatever the size
-/// [OFW-4.93 lv1 a:0x22B0B8-0x22B0E8] [OFW-4.93 lv1 a:0x2D9634-0x2D96A8].
-/// The kernel's own first call of each device took that segment in the
-/// captures, so the address is the first captured region's.
 #[test]
 fn an_allocate_of_another_shape_after_the_last_region_leaves_takes_the_first_segment() {
+    // The search of an allocator with no block makes a new block of the
+    // first free segment of the range, whatever the size
+    // [OFW-4.93 lv1 a:0x22B0B8-0x22B0E8] [OFW-4.93 lv1 a:0x2D9634-0x2D96A8].
+    // The kernel's own first call of each device took that segment in the
+    // captures, so the address is the first captured region's.
     let cases = [
         (NETWORK_DEVICE, Emptied::Closed, 0x4_0000, 16),
         (NETWORK_DEVICE, Emptied::Freed, 0x200_0000, 24),
@@ -218,11 +210,11 @@ fn an_allocate_of_another_shape_after_the_last_region_leaves_takes_the_first_seg
     }
 }
 
-/// A free that leaves the partition another region of the device leaves
-/// a gap that the next search tries [OFW-4.93 lv1 a:0x22ADC4-0x22AE34].
-/// A free of the last region gives back the emptied blocks.
 #[test]
 fn a_free_with_another_region_held_refills_its_gap_and_a_free_of_the_last_clears_the_record() {
+    // A free that leaves the partition another region of the device leaves
+    // a gap that the next search tries [OFW-4.93 lv1 a:0x22ADC4-0x22AE34].
+    // A free of the last region gives back the emptied blocks.
     let mut hv = hypervisor();
     open(&mut hv, DEVICE_1);
     let rows = captured(DEVICE_1);
@@ -255,14 +247,10 @@ fn a_free_with_another_region_held_refills_its_gap_and_a_free_of_the_last_clears
     );
 }
 
-/// The pool function takes each device's pool by the device's index
-/// [OFW-4.93 lv1 a:0x22D3B0-0x22D3F0]. The free and the search use the
-/// allocator that the pool's word at +160 selects. lv1's init gives that
-/// word 8 for device 1 and 9 for device 2
-/// [OFW-4.93 lv1 a:0x3A9A4C-0x3A9A5C] [OFW-4.93 lv1 a:0x3A9AA0-0x3A9AB0].
-/// So a close that freed device 1's regions leaves device 2's answers.
 #[test]
 fn a_close_that_freed_device_1_regions_leaves_device_2_its_first_captured_region() {
+    // Devices 1 and 2 use separate DMA allocators, so closing device 1
+    // leaves device 2's first allocation address available.
     let mut hv = reopened_after_allocating(DEVICE_1, 1);
     open(&mut hv, DEVICE_2);
     let first = captured(DEVICE_2)[0];
@@ -273,11 +261,11 @@ fn a_close_that_freed_device_1_regions_leaves_device_2_its_first_captured_region
     assert_eq!(hv.groups().device_bus().freed_pools().count(), 0);
 }
 
-/// The close calls the free method only for each region of the caller
-/// [OFW-4.93 lv1 a:0x2295E8-0x22960C], so a close with no region held
-/// frees nothing.
 #[test]
 fn a_close_with_no_region_held_leaves_the_first_captured_region() {
+    // The close calls the free method only for each region of the caller
+    // [OFW-4.93 lv1 a:0x2295E8-0x22960C], so a close with no region held
+    // frees nothing.
     let mut hv = reopened_after_allocating(DEVICE_1, 0);
     assert!(!hv.groups().device_bus().pool_freed(DEVICE_1));
     let first = captured(DEVICE_1)[0];

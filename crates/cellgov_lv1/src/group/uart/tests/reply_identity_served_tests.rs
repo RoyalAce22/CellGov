@@ -10,7 +10,6 @@ const IDENTITY_BYTES: usize = 0x30;
 
 const TAG: u32 = 3;
 
-/// The offset of the reply bytes after the reply header.
 const BODY: usize = DISPATCHER_HEADER_BYTES as usize;
 
 /// A complete request 0x19004 of service 0x19000 with 0x30 request and

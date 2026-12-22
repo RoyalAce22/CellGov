@@ -5,7 +5,6 @@ use super::*;
 use crate::group::spe::TransitionNotifier;
 use crate::Hypervisor;
 
-/// The boot SPE's notifier, with the port id 4 and the mask 1.
 fn boot_notifier() -> TransitionNotifier {
     TransitionNotifier {
         spe: boot_spe().id,
@@ -14,7 +13,6 @@ fn boot_notifier() -> TransitionNotifier {
     }
 }
 
-/// A notifier of an SPE that the hypervisor does not destroy.
 fn other_notifier() -> TransitionNotifier {
     TransitionNotifier {
         spe: 0x99,
@@ -31,12 +29,12 @@ fn with_notifiers(notifiers: &[TransitionNotifier]) -> Hypervisor {
     hv
 }
 
-/// lv1's type 1 teardown drops the port reference at +144 and stores 0
-/// there [OFW-4.93 lv1 a:0x315DD0-0x315DE4], before the steps of the SPE's
-/// removal [OFW-4.93 lv1 a:0x315DE8-0x315E24] and the outlets'
-/// [OFW-4.93 lv1 a:0x2FB17C-0x2FB194].
 #[test]
 fn an_spe_with_a_notifier_answers_0_with_the_notifier_cleared_before_its_removal() {
+    // lv1's type 1 teardown drops the port reference at +144 and stores 0
+    // there [OFW-4.93 lv1 a:0x315DD0-0x315DE4], before the steps of the SPE's
+    // removal [OFW-4.93 lv1 a:0x315DE8-0x315E24] and the outlets'
+    // [OFW-4.93 lv1 a:0x2FB17C-0x2FB194].
     let mut hv = with_notifiers(&[boot_notifier()]);
     let mut expected = HypercallAnswer::lv1_status(0, []);
     expected.push_change(SpeChange::NotifierCleared(boot_spe().id));

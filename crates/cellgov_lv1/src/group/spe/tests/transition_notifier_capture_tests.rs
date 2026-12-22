@@ -1,7 +1,5 @@
-//! The hypervisor answers the 4.93 kernel's boot call of hypercall 64
-//! after its construct of the boot SPE and its port. The spe id and the
-//! port id are the values that the reference console's kernel holds, read
-//! from the committed capture `tests/micro/lv2/lv2_logical_spe_object`.
+//! Replays the boot SPE transition notifier call with the ids from
+//! `tests/micro/lv2/lv2_logical_spe_object`.
 
 use super::*;
 use crate::{answered_numbers, Hypervisor};
@@ -10,8 +8,7 @@ use cellgov_ps3_abi::lv1::call::{CONSTRUCT_EVENT_RECEIVE_PORT, CONSTRUCT_LOGICAL
 use cellgov_ps3_abi::lv1::spe::{GAME_OS_SPE_CALLS, LOGICAL_SPE_OBJECT_CAPTURE};
 use cellgov_time::GuestTicks;
 
-/// The value of the field `field` in the capture. Both reads of the word
-/// must agree.
+/// Reads a capture field and checks that both console reads agree.
 fn captured(field: &str) -> u64 {
     let path = cellgov_micro_suite::required_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv");
     let name = path.display().to_string();
@@ -31,7 +28,6 @@ fn captured(field: &str) -> u64 {
         .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
 }
 
-/// A thread 0 call of hypercall `number` at the `sc` address `pc`.
 fn call(number: u64, pc: u64, inputs: [u64; 8]) -> HypercallRequest {
     HypercallRequest {
         unit: UnitId::new(1),

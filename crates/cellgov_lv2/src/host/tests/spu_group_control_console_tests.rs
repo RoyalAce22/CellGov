@@ -45,7 +45,6 @@ fn put(mem: &mut GuestMemory, addr: u32, bytes: &[u8]) {
     .unwrap();
 }
 
-/// The answer the guest reads in r3.
 fn code(d: &Lv2Dispatch) -> u32 {
     match d {
         Lv2Dispatch::Immediate { code, .. } => *code as u32,
@@ -159,7 +158,6 @@ fn terminate_exit_status_and_set_argument_answer_as_the_console_does() {
     });
     assert_eq!(code(&opened), 0);
 
-    // Group A, initialized and not started.
     let (group, thread) = p.create_group();
     let mut answers = vec![
         p.terminate(NO_SUCH_ID, 0),
@@ -172,7 +170,6 @@ fn terminate_exit_status_and_set_argument_answer_as_the_console_does() {
         p.set_argument(thread, 0),
     ];
 
-    // Group A running, then terminated.
     let started = p.call(Lv2Request::SpuThreadGroupStart { group_id: group });
     assert!(matches!(started, Lv2Dispatch::RegisterSpu { code: 0, .. }));
     p.host.record_spu(UnitId::new(10), group, 0).unwrap();

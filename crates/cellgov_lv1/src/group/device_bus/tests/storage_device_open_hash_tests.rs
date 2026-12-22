@@ -12,8 +12,6 @@ fn held(opens: &[(u64, u64)]) -> DeviceBusState {
     state
 }
 
-/// The list holds every nonzero lane of a state with storage devices 3
-/// and 4 open.
 #[test]
 fn storage_device_open_sync_term_lane_vector_golden() {
     let lane = |object, field, value| contribution(LaneIndex::new(181, object, field, 0), value);

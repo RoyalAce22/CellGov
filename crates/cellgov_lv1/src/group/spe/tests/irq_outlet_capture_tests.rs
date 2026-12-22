@@ -1,6 +1,5 @@
-//! The hypervisor answers the 4.93 kernel's three calls for its boot SPE
-//! with the outlet ids that the reference console's kernel holds. The ids
-//! come from the committed capture `tests/micro/lv2/lv2_logical_spe_object`.
+//! Checks the three boot SPE IRQ outlet ids against
+//! `tests/micro/lv2/lv2_logical_spe_object`.
 
 use super::*;
 use crate::group::spe::LogicalSpe;
@@ -8,8 +7,7 @@ use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_OBJECT_CAPTURE;
 use cellgov_time::GuestTicks;
 
-/// The value of the field `field` in the capture. Both reads of the word
-/// must agree.
+/// Reads a capture field and checks that both console reads agree.
 fn captured(field: &str) -> u64 {
     let path = cellgov_micro_suite::required_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv");
     let name = path.display().to_string();

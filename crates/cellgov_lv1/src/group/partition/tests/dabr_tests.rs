@@ -44,10 +44,10 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     })
 }
 
-/// lv1 does not check r3 [OFW-4.93 lv1 a:0x2EB550-0x2EB568], and accepts
-/// each DABRX of BTI, PNH and PRO with a PRIVM bit.
 #[test]
 fn an_accepted_dabrx_sets_the_callers_values_and_answers_r3_0() {
+    // lv1 does not check r3 [OFW-4.93 lv1 a:0x2EB550-0x2EB568], and accepts
+    // each DABRX of BTI, PNH and PRO with a PRIVM bit.
     let dabrxes = [
         DABRX_PRO,
         DABRX_PNH,
@@ -107,20 +107,20 @@ fn a_call_at_an_unread_firmware_or_from_no_thread_is_refused() {
     );
 }
 
-/// The handler checks r4 before it gives the calling thread's context to
-/// the set routine [OFW-4.93 lv1 a:0x2EB550-0x2EB56C].
 #[test]
 fn a_failed_check_from_no_thread_answers_the_status() {
+    // The handler checks r4 before it gives the calling thread's context to
+    // the set routine [OFW-4.93 lv1 a:0x2EB550-0x2EB56C].
     assert_eq!(
         set_dabr(&request(None, DABR, 0), Some("4.93")),
         HypercallDisposition::Answered(HypercallAnswer::lv1_status(SET_DABR_DABRX_R3, [0; 7]))
     );
 }
 
-/// Each thread has its own DABR [CBE-Handbook p:250 s:9.5.3.1]: a call
-/// replaces its caller's values and leaves the other thread's.
 #[test]
 fn the_hypervisor_keeps_the_last_values_of_each_thread() {
+    // Each thread has its own DABR [CBE-Handbook p:250 s:9.5.3.1]: a call
+    // replaces its caller's values and leaves the other thread's.
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     for (thread, dabr) in [(0, DABR), (1, 0), (0, 0x2000_0003)] {

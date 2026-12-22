@@ -70,8 +70,6 @@ fn write(d1: u64, mappings: &[MmioMapping]) -> HypercallDisposition {
     )
 }
 
-/// The real page number that the answer stores, or `None` when it stores
-/// no entry.
 fn stored_rpn(d: &HypercallDisposition) -> Option<u64> {
     let HypercallDisposition::Answered(answer) = d else {
         return None;
@@ -82,10 +80,10 @@ fn stored_rpn(d: &HypercallDisposition) -> Option<u64> {
     }
 }
 
-/// lv1 refuses only a page shift above the shift that the mapping's
-/// region keeps [OFW-4.93 lv1 a:0x2298A4-0x2298B8].
 #[test]
 fn a_4_kb_page_in_a_mapping_of_page_shift_16_maps_the_devices_mmio() {
+    // lv1 refuses only a page shift above the shift that the mapping's
+    // region keeps [OFW-4.93 lv1 a:0x2298A4-0x2298B8].
     let first = mapping(0, 16);
     for offset in [0, 0x1000, 0xF000] {
         let d1 = (first.lpar_address + offset) | PTE_I | PTE_G;

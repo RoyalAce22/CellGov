@@ -98,7 +98,6 @@ fn readdir_walks_entries_lexicographically() {
     let fd = opendir_path(&mut host, b"/app_home");
     read_dots(&mut host, fd);
 
-    // Byte-order: 'B' (0x42) < 'a' (0x61) < 'm' (0x6d) < 'z' (0x7a).
     let expected_order = ["B.xml", "a.xml", "middle.xml", "zzz.xml"];
     for expected in expected_order {
         let rt = PathRuntime::empty(0x40000);
@@ -180,7 +179,6 @@ fn readdir_eof_then_close_clean() {
         0x21000,
     );
     assert_eq!(nread, 0);
-    // Invariant: snapshot stays drained across repeated post-EOF reads.
     let rt = PathRuntime::empty(0x40000);
     let (_blob, nread) = extract_readdir(
         run(&mut host, &rt, fs_readdir(fd, 0x20000, 0x21000)),

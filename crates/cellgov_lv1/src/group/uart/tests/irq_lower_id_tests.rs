@@ -15,7 +15,6 @@ const LOWER_FREE: &str =
 /// capture `lv2_vuart_irq_outlet` places at 0x800000000037dc40.
 const KERNEL_BITMAP: u64 = 0x0037_dc68;
 
-/// The 4.93 kernel's call.
 fn request() -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[0] = KERNEL_BITMAP;

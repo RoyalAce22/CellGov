@@ -16,10 +16,8 @@ use crate::runtime::Runtime;
 /// The end of the one region; a write here is outside every region.
 const REGION_END: u64 = 0x4000;
 
-/// The source of the put.
 const SOURCE: u64 = 0x100;
 
-/// The destination of the put.
 const DESTINATION: u64 = 0x3000;
 
 /// A write address inside the region that the put does not touch.

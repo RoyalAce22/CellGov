@@ -17,8 +17,6 @@ const MASK_UPDATE_SC: u64 = 0x8000_0000_0000_807c;
 /// 0x8000000000368f80.
 const THREAD_0_BITMAP: u64 = 0x0036_9140;
 
-/// The kernel's call from hardware thread `caller`, with the logical PPE
-/// id and the thread `named` from a thread's record.
 fn request(caller: Option<u8>, named: u64) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..2].copy_from_slice(&[PPE_ID, named]);

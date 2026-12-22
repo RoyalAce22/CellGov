@@ -18,7 +18,6 @@ const KERNEL_SC: u64 = 0x8000_0000_000A_568C;
 /// [OFW-4.93 lv2_kernel a:0x80000000000A5668-0x80000000000A5680].
 const KERNEL_MASK: u64 = 0x1002_0000_0000_6000;
 
-/// The call for device `device` of bus `bus`, with `mask` in r5 and `r6`.
 fn request(bus: u64, device: u64, mask: u64, r6: u64) -> HypercallRequest {
     let mut registers = [0; 8];
     registers[..4].copy_from_slice(&[bus, device, mask, r6]);
@@ -41,7 +40,6 @@ fn kernel_call() -> HypercallRequest {
     request(1, 0, KERNEL_MASK, 0)
 }
 
-/// The device bus state with the network device open.
 fn open() -> DeviceBusState {
     let mut devices = DeviceBusState::default();
     devices.apply(DeviceBusChange::Opened(NETWORK_DEVICE));
@@ -78,13 +76,13 @@ fn the_kernel_call_gets_r3_0_cleared_r4_to_r10_and_sets_its_mask() {
     assert_eq!(set_mask(&kernel_call(), &open()), mask_set(KERNEL_MASK));
 }
 
-/// The handler checks no bit of r5 [OFW-4.93 lv1 a:0x307FE0-0x308200].
-/// The masks are each kernel call's bits over a record doubleword of 0
-/// [OFW-4.93 lv2_kernel a:0x80000000000A3160-0x80000000000A37A0]
-/// [OFW-4.93 lv2_kernel a:0x80000000000A49B8-0x80000000000A4A00]
-/// [OFW-4.93 lv2_kernel a:0x80000000000A7FCC-0x80000000000A7FEC].
 #[test]
 fn each_mask_is_set_as_given() {
+    // The handler checks no bit of r5 [OFW-4.93 lv1 a:0x307FE0-0x308200].
+    // The masks are each kernel call's bits over a record doubleword of 0
+    // [OFW-4.93 lv2_kernel a:0x80000000000A3160-0x80000000000A37A0]
+    // [OFW-4.93 lv2_kernel a:0x80000000000A49B8-0x80000000000A4A00]
+    // [OFW-4.93 lv2_kernel a:0x80000000000A7FCC-0x80000000000A7FEC].
     let masks = [
         0,
         0x0C51_A00C,

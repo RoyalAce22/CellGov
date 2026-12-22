@@ -388,7 +388,6 @@ fn semaphore_post_multi_increments_count_when_room() {
 
 #[test]
 fn semaphore_post_unknown_id_returns_esrch_even_for_invalid_val() {
-    // Pins error order: id lookup precedes val validation.
     let mut host = Lv2Host::new();
     let rt = fake_runtime_with_valid_sync_attr(0x10000);
     let r = host.dispatch(

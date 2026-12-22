@@ -118,8 +118,6 @@ fn a_refused_step_closes_the_step_before_it() {
     assert_eq!(rt.commit_step(&mut step), Err(CommitError::StaleStep));
 }
 
-/// A syscall yield, which the slow path dispatches on behalf of the unit
-/// it attributes the batch to.
 fn syscall_result() -> ExecutionStepResult {
     ExecutionStepResult {
         yield_reason: YieldReason::Syscall,

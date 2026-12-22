@@ -1,10 +1,5 @@
-//! A refused DMA enqueue leaves its issuer faulted, not parked.
-//!
-//! One batch can carry both a `DmaEnqueue` and the tag-status read
-//! that waits on it. The unit a refused enqueue marks `Faulted` is then
-//! the same unit the `DmaWait` park reaches. The mark has to win: a
-//! refused enqueue queues no completion, so nothing wakes a parked
-//! issuer.
+//! A refused DMA enqueue faults its issuer even when the same batch waits on its tag.
+//! The refusal queues no completion, so parking the issuer would strand it.
 
 use cellgov_dma::{DmaDirection, DmaRequest};
 use cellgov_effects::Effect;
@@ -17,7 +12,6 @@ use crate::commit::{BlockReason, CommitError};
 use crate::runtime::state::Runtime;
 use crate::runtime::StepError;
 
-/// Inside the runtime's only region.
 const SRC: u64 = 0x20;
 const MAPPED_DST: u64 = 0x40;
 
@@ -27,9 +21,6 @@ fn range(addr: u64) -> ByteRange {
     ByteRange::new(GuestAddr::new(addr), LEN).expect("a 4-byte range")
 }
 
-/// Enqueues one `DmaPut` and waits on its tag in the same step.
-///
-/// That is what puts the refusal and the park on one unit.
 #[derive(Clone)]
 struct WaitingEmitter {
     id: UnitId,
@@ -113,12 +104,12 @@ fn a_refused_enqueue_leaves_its_waiting_issuer_faulted() {
     );
 }
 
-/// The enqueue itself passes its checks, so nothing marks the issuer
-/// `Faulted`.
-/// The refusal discards the whole batch, so the queue holds no
-/// completion to wake a park with.
 #[test]
 fn a_batch_refused_after_a_valid_enqueue_does_not_park_its_issuer() {
+    // The enqueue itself passes its checks, so nothing marks the issuer
+    // `Faulted`.
+    // The refusal discards the whole batch, so the queue holds no
+    // completion to wake a park with.
     let (mut rt, unit) = runtime_with_emitter(MAPPED_DST, None);
     let mut step = rt.step().expect("the emitter runs");
     // An unregistered wake target refuses the batch without touching the

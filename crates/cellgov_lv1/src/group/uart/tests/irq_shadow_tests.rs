@@ -20,12 +20,12 @@ const KERNEL_BITMAP: u64 = 0x0037_dc68;
 /// [OFW-4.93 lv1 a:0x2F2214-0x2F2248].
 const PORT_10_BIT: u64 = 1 << 53;
 
-/// lv1 copies its shadow to the bitmap [OFW-4.93 lv1 a:0x2F15FC-0x2F1620],
-/// and gives the outlet to the event function while the count of set
-/// shadow bits is above 0 [OFW-4.93 lv1 a:0x2F16F4-0x2F1708]. The new
-/// outlet has no plug, so the event only marks it pending.
 #[test]
 fn a_configuration_after_a_raised_port_bit_copies_the_bit_and_gives_the_outlet_an_event() {
+    // lv1 copies its shadow to the bitmap [OFW-4.93 lv1 a:0x2F15FC-0x2F1620],
+    // and gives the outlet to the event function while the count of set
+    // shadow bits is above 0 [OFW-4.93 lv1 a:0x2F16F4-0x2F1708]. The new
+    // outlet has no plug, so the event only marks it pending.
     let mut uart = UartState::default();
     uart.apply(UartChange::ShadowSet(VirtualUartShadowWrite {
         index: 0,

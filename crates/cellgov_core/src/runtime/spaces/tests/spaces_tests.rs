@@ -300,12 +300,10 @@ fn shared_mapping_replicates_writes_both_directions() {
     let mut s = rt.step().unwrap();
     rt.commit_step(&mut s).unwrap();
 
-    // Space-0 write visible in space 1's view.
     assert_eq!(
         read4(rt.space_memory(S1).unwrap(), 0x3010).unwrap(),
         vec![0x5A; 4]
     );
-    // Space-1 write visible in space 0's view.
     assert_eq!(read4(rt.memory(), 0x2020).unwrap(), vec![0xC3; 4]);
 }
 
@@ -534,7 +532,6 @@ fn sync_state_hash_folds_child_space_reservations() {
     rt.space_reservations_mut(S1)
         .unwrap()
         .remove_if_present(UnitId::new(0));
-    // Empty tables gate out entirely, restoring the pre-entry hash.
     assert_eq!(pre, rt.sync_state_hash());
 }
 
@@ -607,8 +604,6 @@ fn a_rejected_view_leaves_no_partial_regions_behind() {
         read4(rt.memory(), 0x2000).is_none(),
         "the boot view must not be installed by a failed registration",
     );
-    // The key and the boot range are both free: a corrected
-    // registration under the same key succeeds.
     rt.register_shared_mapping(5, 0x40, &[(AddressSpaceId::BOOT, 0x2000), (S1, 0x4000)])
         .unwrap();
 }
@@ -664,11 +659,11 @@ fn two_process_run_is_deterministic() {
     assert_eq!(a, b, "two-process schedule must be bit-identical");
 }
 
-/// The first view's pre-attach content seeds the attaching view, and
-/// post-attach stores replicate both directions through the commit
-/// pipeline's fanout.
 #[test]
 fn keyed_shm_views_cohere_across_address_spaces() {
+    // The first view's pre-attach content seeds the attaching view, and
+    // post-attach stores replicate both directions through the commit
+    // pipeline's fanout.
     use cellgov_lv2::request::classify;
     const KEY: u64 = 0x8006_0100_0000_0010;
     const BOOT_VIEW: u64 = 0x5000_0000;
@@ -761,14 +756,12 @@ fn keyed_shm_views_cohere_across_address_spaces() {
         Some(0)
     );
 
-    // The attach observed the pre-attach content.
     assert_eq!(
         read4(rt.space_memory(S1).unwrap(), CHILD_VIEW + 0x100).unwrap(),
         vec![0xAB; 4],
         "the attaching view must be seeded with the segment's current bytes",
     );
 
-    // Post-attach stores replicate both directions.
     let mut s = rt.step().unwrap();
     rt.commit_step(&mut s).unwrap();
     let mut s = rt.step().unwrap();
@@ -785,11 +778,11 @@ fn keyed_shm_views_cohere_across_address_spaces() {
     );
 }
 
-/// Boundary case: keyed maps confined to one address space never
-/// register a shared mapping, so single-process boots keep their
-/// hash channels untouched.
 #[test]
 fn single_space_keyed_maps_do_not_register_a_mapping() {
+    // Boundary case: keyed maps confined to one address space never
+    // register a shared mapping, so single-process boots keep their
+    // hash channels untouched.
     use cellgov_lv2::request::classify;
     let mut rt = build(0x1000);
     rt.registry_mut()
@@ -835,9 +828,6 @@ fn single_space_keyed_maps_do_not_register_a_mapping() {
     );
 }
 
-/// The 334 occupancy check reads the CALLER's space. A window
-/// occupied in the child's layout but free in the boot layout is
-/// EBUSY for the child and OK for boot.
 #[test]
 fn map_occupancy_is_judged_in_the_callers_space() {
     use cellgov_lv2::request::classify;
@@ -883,7 +873,6 @@ fn map_occupancy_is_judged_in_the_callers_space() {
         read4(rt.memory(), 0x20).unwrap().try_into().unwrap(),
     ));
 
-    // Child: EBUSY, its own layout occupies the window.
     rt.dispatch_lv2_request(
         classify(
             cellgov_ps3_abi::lv2::syscall::MMAPPER_MAP_SHARED_MEMORY,
@@ -903,7 +892,6 @@ fn map_occupancy_is_judged_in_the_callers_space() {
         "the refusal happens at dispatch, before any install is staged",
     );
 
-    // Boot: same window, free in ITS layout -- the map succeeds.
     rt.dispatch_lv2_request(
         classify(
             cellgov_ps3_abi::lv2::syscall::MMAPPER_MAP_SHARED_MEMORY,
@@ -921,11 +909,11 @@ fn map_occupancy_is_judged_in_the_callers_space() {
     );
 }
 
-/// A shared segment is one backing store seen through each of its
-/// windows. A repeat map inside the first space must not keep its own
-/// zero-filled bytes once the segment becomes shared.
 #[test]
 fn a_repeat_map_in_one_space_is_seeded_when_the_segment_becomes_shared() {
+    // A shared segment is one backing store seen through each of its
+    // windows. A repeat map inside the first space must not keep its own
+    // zero-filled bytes once the segment becomes shared.
     use cellgov_lv2::request::classify;
     const KEY: u64 = 0x8006_0100_0000_0030;
     const VIEW_A: u64 = 0x5000_0000;
@@ -1112,11 +1100,9 @@ fn seeding_an_attaching_view_clears_that_spaces_reservations() {
         .is_held_by(UnitId::new(8)));
 }
 
-/// A view whose length is not the live mapping's length is not a view
-/// of that segment: appending it would make every later offset
-/// translation in the fanout resolve against the wrong size.
 #[test]
 fn a_keyed_view_of_a_different_size_is_refused_against_a_live_mapping() {
+    // Every view must have the segment's length for the commit to translate writes between views.
     use cellgov_lv2::request::classify;
     const KEY: u64 = 0x8006_0100_0000_0050;
     const FLAGS_64K: u64 = cellgov_ps3_abi::lv2::memory::page_size::FLAG_64K;
@@ -1165,7 +1151,6 @@ fn a_keyed_view_of_a_different_size_is_refused_against_a_live_mapping() {
         .is_empty(),
         "the mismatched view must not join the mapping",
     );
-    // The pre-existing views are untouched.
     assert_eq!(
         rt.shared_alias_ranges(
             UnitId::new(0),

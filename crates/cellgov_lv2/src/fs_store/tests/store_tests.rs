@@ -254,7 +254,6 @@ fn sync_partial_changes_on_open_close_pair() {
     assert_ne!(h0, h1);
     s.close_fd(fd).unwrap();
     let h2 = s.sync_partial();
-    // The closed fd is free again, so the store is back where it was.
     assert_eq!(h0, h2);
 }
 

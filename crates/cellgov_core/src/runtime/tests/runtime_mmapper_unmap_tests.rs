@@ -162,11 +162,11 @@ fn remap_console_words() -> Vec<u64> {
         .collect()
 }
 
-/// The `lv2_mmapper_remap` probe through the runtime, its guest store a
-/// direct memory write. Slot 3 holds an id and slot 11 an address, so
-/// those two compare as the segment and as an offset from the area.
 #[test]
 fn a_segment_keeps_its_contents_across_an_unmap_as_on_the_console() {
+    // The `lv2_mmapper_remap` probe through the runtime, its guest store a
+    // direct memory write. Slot 3 holds an id and slot 11 an address, so
+    // those two compare as the segment and as an offset from the area.
     const MARK: u32 = 0x1234_5678;
     const SKIP: u64 = 0xDEAD_D00D;
     let console = remap_console_words();

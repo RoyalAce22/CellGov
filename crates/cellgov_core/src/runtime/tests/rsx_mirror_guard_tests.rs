@@ -1,9 +1,4 @@
-//! A batch that did not apply moves no RSX cursor.
-//!
-//! The mirror reads committed memory rather than the effect payload, so
-//! a discarded batch that covers a control-register slot would project
-//! whatever already sat there. The cursor would then advance on a step
-//! whose writes never landed.
+//! The RSX mirror reads committed memory. A discarded batch must leave the cursor unchanged.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -16,10 +11,8 @@ use cellgov_time::{Budget, GuestTicks, InstructionCost};
 use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::state::Runtime;
 
-/// Where these tests open the RSX context window.
 const WINDOW: u32 = 0x6010_0000;
 
-/// The window's put slot.
 const PUT_ADDR: u32 = WINDOW + crate::rsx::control_register::PUT_OFFSET;
 
 /// What committed memory already holds at the put slot, and what the
@@ -101,7 +94,6 @@ fn runtime_with_stale_put(reason: YieldReason) -> Runtime {
     rt
 }
 
-/// The premise: the slot and the cursor disagree before the step.
 #[test]
 fn the_put_slot_and_the_cursor_start_apart() {
     let rt = runtime_with_stale_put(YieldReason::Finished);
@@ -115,8 +107,6 @@ fn the_put_slot_and_the_cursor_start_apart() {
     );
 }
 
-/// A faulting batch is discarded, so its write never lands and the
-/// cursor keeps its own value.
 #[test]
 fn a_discarded_batch_leaves_the_cursor_alone() {
     let mut rt = runtime_with_stale_put(YieldReason::Fault);
@@ -138,10 +128,6 @@ fn a_discarded_batch_leaves_the_cursor_alone() {
     );
 }
 
-/// The same write in a batch that applies does move the cursor.
-///
-/// Without this the case above would pass against a mirror that never
-/// runs at all.
 #[test]
 fn an_applied_batch_moves_the_cursor() {
     let mut rt = runtime_with_stale_put(YieldReason::Finished);

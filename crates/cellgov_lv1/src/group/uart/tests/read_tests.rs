@@ -89,10 +89,10 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     })
 }
 
-/// A size of 0 passes lv1's checks, and lv1 still calls the read function
-/// [OFW-4.93 lv1 a:0x2F447C-0x2F44F4].
 #[test]
 fn a_read_of_the_non_service_port_that_passes_the_checks_is_a_refusal_for_each_size() {
+    // A size of 0 passes lv1's checks, and lv1 still calls the read function
+    // [OFW-4.93 lv1 a:0x2F447C-0x2F44F4].
     for (address, size) in [(BUFFER, HEADER_BYTES), (BUFFER, 0), (RM_SIZE - 16, 16)] {
         let r = request(non_service_port(), address, size);
         assert_eq!(at_4_93(&r), refused(&r, READ_WHAT), "{address:#x} {size}");
@@ -111,11 +111,11 @@ fn a_port_above_255_gets_lv1_s_no_port_r3() {
     }
 }
 
-/// lv1 checks the address bound before it reads the port's slot
-/// [OFW-4.93 lv1 a:0x2F4344-0x2F4354], so a port that no source gives
-/// still gets lv1's r3.
 #[test]
 fn an_address_above_the_bound_gets_lv1_s_no_region_r3_before_the_port_lookup() {
+    // lv1 checks the address bound before it reads the port's slot
+    // [OFW-4.93 lv1 a:0x2F4344-0x2F4354], so a port that no source gives
+    // still gets lv1's r3.
     for port in [SYSTEM_MANAGER_PORT, 1] {
         for address in [VIRTUAL_UART_READ_ADDRESS_MAX + 1, u64::MAX] {
             assert_eq!(
@@ -127,10 +127,10 @@ fn an_address_above_the_bound_gets_lv1_s_no_region_r3_before_the_port_lookup() {
     }
 }
 
-/// lv1 refuses only an r4 above the bound [OFW-4.93 lv1 a:0x2F434C-0x2F4350],
-/// so an r4 at the bound reaches the port's slot.
 #[test]
 fn an_address_at_the_bound_passes_the_bound_check_to_the_port_lookup() {
+    // lv1 refuses only an r4 above the bound [OFW-4.93 lv1 a:0x2F434C-0x2F4350],
+    // so an r4 at the bound reaches the port's slot.
     let r = request(1, VIRTUAL_UART_READ_ADDRESS_MAX, HEADER_BYTES);
     assert_eq!(
         at_4_93(&r),
@@ -156,10 +156,10 @@ fn a_port_that_no_source_gives_is_a_refusal() {
     }
 }
 
-/// The real mode region holds the addresses below `rm_size`, and lv1's
-/// lookup finds no region for the others [OFW-4.93 lv1 a:0x2F4440-0x2F4444].
 #[test]
 fn a_buffer_in_no_region_gets_lv1_s_no_region_r3() {
+    // The real mode region holds the addresses below `rm_size`, and lv1's
+    // lookup finds no region for the others [OFW-4.93 lv1 a:0x2F4440-0x2F4444].
     for address in [RM_SIZE, RM_SIZE + 0x1000] {
         assert_eq!(
             at_4_93(&request(SYSTEM_MANAGER_PORT, address, HEADER_BYTES)),
@@ -169,10 +169,10 @@ fn a_buffer_in_no_region_gets_lv1_s_no_region_r3() {
     }
 }
 
-/// lv1 refuses a region with fewer than r5 bytes from r4 to its end
-/// [OFW-4.93 lv1 a:0x2F445C-0x2F446C].
 #[test]
 fn a_buffer_past_the_real_mode_region_s_end_gets_lv1_s_region_r3() {
+    // lv1 refuses a region with fewer than r5 bytes from r4 to its end
+    // [OFW-4.93 lv1 a:0x2F445C-0x2F446C].
     for (address, size) in [(RM_SIZE - 15, 16), (RM_SIZE - 1, 2), (0, RM_SIZE + 1)] {
         assert_eq!(
             at_4_93(&request(SYSTEM_MANAGER_PORT, address, size)),
@@ -215,11 +215,11 @@ fn a_read_of_the_non_service_port_into_an_allocated_region_that_passes_the_check
     }
 }
 
-/// lv1's lookup finds no region at or past the region's end
-/// [OFW-4.93 lv1 a:0x2CE798-0x2CE7A8], and refuses a region with fewer
-/// than r5 bytes from r4 to its end [OFW-4.93 lv1 a:0x2F445C-0x2F446C].
 #[test]
 fn a_buffer_at_or_past_an_allocated_region_s_end_gets_lv1_s_region_r3s() {
+    // lv1's lookup finds no region at or past the region's end
+    // [OFW-4.93 lv1 a:0x2CE798-0x2CE7A8], and refuses a region with fewer
+    // than r5 bytes from r4 to its end [OFW-4.93 lv1 a:0x2F445C-0x2F446C].
     let end = ALLOCATED.lpar_address + ALLOCATED.size;
     for (address, size, r3) in [
         (end, HEADER_BYTES, READ_VIRTUAL_UART_NO_REGION_R3),

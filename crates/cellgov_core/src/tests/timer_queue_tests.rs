@@ -167,12 +167,12 @@ fn sync_partial_covers_deadline_unit_and_count() {
     assert_ne!(two.sync_partial(), base_hash);
 }
 
-/// The sequence number is the lane object of each wake.
-///
-/// Fire order among equal deadlines depends on the sequence, so two
-/// histories that reach one (deadline, unit) set hash differently.
 #[test]
 fn sync_partial_covers_sequence_history() {
+    // The sequence number is the lane object of each wake.
+    //
+    // Fire order among equal deadlines depends on the sequence, so two
+    // histories that reach one (deadline, unit) set hash differently.
     let mut fresh = TimerWakeQueue::new();
     fresh.insert(tick(100), UnitId::new(1), TimerWakeKind::Sleep);
 
@@ -190,9 +190,7 @@ fn sync_partial_stable_after_cancel_roundtrip_from_empty() {
     let h_empty = q.sync_partial();
     q.insert(tick(100), UnitId::new(1), TimerWakeKind::Sleep);
     assert_ne!(q.sync_partial(), h_empty);
-    // Cancel returns the ENTRY SET to empty but next_seq advanced;
-    // the hash covers only live entries, so it returns to the empty
-    // value -- entry-set equality is what replay comparison needs.
+    // The hash covers live entries. The sequence counter can advance while the hash returns to empty.
     q.cancel(UnitId::new(1));
     assert_eq!(q.sync_partial(), h_empty);
 }
@@ -226,13 +224,13 @@ fn sync_partial_distinguishes_wake_kind_and_block_reason() {
     }
 }
 
-/// Literal pin over both kind tags and every block reason except
-/// `Uart` and `UsbdEvent`.
-///
-/// The literal comes from the SplitMix64 key stream of the sync-state
-/// lanes, computed outside the crate.
 #[test]
 fn sync_partial_wire_format_golden() {
+    // Literal pin over both kind tags and every block reason except
+    // `Uart` and `UsbdEvent`.
+    //
+    // The literal comes from the SplitMix64 key stream of the sync-state
+    // lanes, computed outside the crate.
     let mut q = TimerWakeQueue::new();
     q.insert(tick(1_000_000), UnitId::new(0), TimerWakeKind::Sleep);
     q.insert(

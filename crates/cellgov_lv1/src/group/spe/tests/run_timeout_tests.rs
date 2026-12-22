@@ -88,10 +88,10 @@ fn the_boot_call_keeps_the_limit_with_r3_to_r10_cleared() {
     assert_eq!(d, kept(boot_spe_id(), BOOT_LIMIT));
 }
 
-/// lv1's method stores r4 with no check
-/// [OFW-4.93 lv1 a:0x3156B0-0x3156B8].
 #[test]
 fn each_limit_is_kept_as_r4_gives_it() {
+    // lv1's method stores r4 with no check
+    // [OFW-4.93 lv1 a:0x3156B0-0x3156B8].
     let limits = [0, 1, BOOT_LIMIT, i64::MAX as u64, 1 << 63, u64::MAX];
     for limit in limits {
         assert_eq!(
@@ -106,10 +106,10 @@ fn each_limit_is_kept_as_r4_gives_it() {
     }
 }
 
-/// lv1's handler gives only r3 and r4 to the worker
-/// [OFW-4.93 lv1 a:0x31BDDC-0x31BDE4].
 #[test]
 fn r5_to_r10_do_not_change_the_answer() {
+    // lv1's handler gives only r3 and r4 to the worker
+    // [OFW-4.93 lv1 a:0x31BDDC-0x31BDE4].
     let mut r = request(boot_spe_id(), BOOT_LIMIT);
     r.inputs[2..].copy_from_slice(&[u64::MAX, 1, 2, 3, 4, 0x8000_0000_0000_0000]);
     assert_eq!(
@@ -118,8 +118,6 @@ fn r5_to_r10_do_not_change_the_answer() {
     );
 }
 
-/// The state holds only the boot SPE, so CellGov knows no object at
-/// these ids.
 #[test]
 fn an_spe_id_that_names_no_held_object_is_refused() {
     let what = "an SPE run timeout call whose spe id names no object CellGov holds";

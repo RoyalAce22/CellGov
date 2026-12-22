@@ -1,5 +1,4 @@
-//! Readers of the lv1 repository node captures that the console
-//! repository tests replay.
+//! Reads console captures for the lv1 repository tests.
 
 /// Parses a capture cell in `0x` hex form.
 pub(super) fn hex(cell: &str) -> u64 {

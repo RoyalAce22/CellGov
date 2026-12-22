@@ -21,7 +21,6 @@ fn spes(list: &[LogicalSpe]) -> LogicalSpeState {
     state
 }
 
-/// The list holds every nonzero lane of a state with the SPE `spe(11)`.
 #[test]
 fn logical_spe_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(LOGICAL_SPE_SOURCE, 0, field, 0), value);

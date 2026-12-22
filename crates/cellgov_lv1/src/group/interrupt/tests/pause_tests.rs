@@ -50,7 +50,6 @@ fn masked(mask: u64) -> GuestMemory {
 /// [OFW-4.93 lv2_kernel a:0x8000000000265184].
 const IDLE_SC: u64 = 0x8000_0000_0026_5184;
 
-/// The call from hardware thread `caller` in mode `mode`.
 fn request(caller: Option<u8>, mode: u64) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[0] = mode;
@@ -234,8 +233,6 @@ fn a_shadow_bit_that_the_mask_holds_ends_the_call_with_r3_0_and_no_pause() {
     }
 }
 
-/// The test reads the caller's own shadow and mask. So the caller pauses
-/// for a masked bit of its own and for a bit of another thread.
 #[test]
 fn a_masked_shadow_bit_or_a_bit_of_another_thread_lets_the_caller_pause() {
     let r = request(Some(0), PAUSE_MODE_DECREMENTER_WAKES);
@@ -255,10 +252,10 @@ fn a_masked_shadow_bit_or_a_bit_of_another_thread_lets_the_caller_pause() {
     );
 }
 
-/// A bitmap registration checks only the status doublewords, so the
-/// mask doublewords of a registered bitmap can lie past the storage.
 #[test]
 fn a_raised_bit_whose_mask_doublewords_lie_past_storage_is_a_refusal() {
+    // Bitmap registration checks the status doublewords. The registered
+    // bitmap can therefore have mask doublewords past storage.
     let r = request(Some(0), PAUSE_MODE_DECREMENTER_WAKES);
     let storage = GuestMemory::new((BITMAP + IRQ_MASK_OFFSET) as usize);
     assert_eq!(
@@ -289,8 +286,6 @@ fn a_paused_thread_state_with_no_thread_adds_no_term() {
     assert_eq!(PausedThreadState::default().sync_term(), 0);
 }
 
-/// The list holds every nonzero lane of a state with thread 0 paused in
-/// mode 0 and thread 1 in mode 1, at the fixed lane source 145.
 #[test]
 fn paused_thread_sync_term_lane_vector_golden() {
     let mut state = PausedThreadState::default();

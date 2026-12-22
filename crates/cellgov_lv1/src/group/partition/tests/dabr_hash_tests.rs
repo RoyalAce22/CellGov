@@ -1,8 +1,6 @@
 use super::*;
 use cellgov_mem::lanes::{contribution, LaneIndex};
 
-/// Thread 1 set DABR 0x1003 and DABRX 1. The sum holds every nonzero lane
-/// of that state.
 #[test]
 fn dabr_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(160, 1, field, 0), value);

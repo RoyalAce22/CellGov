@@ -122,10 +122,10 @@ fn a_release_above_segment_7_or_at_an_unread_firmware_is_a_refusal() {
     );
 }
 
-/// The release marks the segment free, so the next allocate gets it
-/// again [OFW-4.93 lv1 a:0x2D8C84-0x2D8D6C].
 #[test]
 fn the_hypervisor_answers_117_and_frees_the_segment_for_the_next_allocate() {
+    // The release marks the segment free, so the next allocate gets it
+    // again [OFW-4.93 lv1 a:0x2D8C84-0x2D8D6C].
     assert!(answered_numbers().contains(&RELEASE_IO_SEGMENT));
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");

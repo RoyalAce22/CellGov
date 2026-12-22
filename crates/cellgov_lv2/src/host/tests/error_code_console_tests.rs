@@ -88,7 +88,6 @@ fn file_system_codes_are_the_tables_values_sign_extended() {
     assert_codes("lv2_error_codes_fs", &FS_CASES, FS_SETUP);
 }
 
-/// Where the protocol-0 mutex attribute block sits.
 const BAD_MUTEX_ATTR_PTR: u32 = 0x200;
 
 fn immediate(host: &mut Lv2Host, request: Lv2Request, rt: &FakeRuntime) -> u64 {

@@ -18,7 +18,6 @@ use crate::host::test_support::{seed_primary_ppu, FakeRuntime};
 use crate::host::Lv2Host;
 use crate::request::Lv2Request;
 
-/// Bytes the create gates on.
 const ATTR_LEN: usize = mutex_attribute::SIZE as usize;
 
 const MEM_SIZE: usize = 0x10000;

@@ -31,13 +31,13 @@ fn get(args: [u64; 3]) -> HypercallRequest {
     call(STORAGE_GET_REGION_ACL, KERNEL_GET_SC, &args)
 }
 
-/// Each answer of a call after the kernel opened devices 0 to 4, in
-/// lv1's order of checks. The regions come from the capture
-/// `lv1_storage_get_region_acl`, and the protection word from
-/// `lv1_storage_delete_region`. lv1 compares all 64 bits of r3 and r4
-/// [OFW-4.93 lv1 a:0x25191C-0x251954] [OFW-4.93 lv1 a:0x25CA8C].
 #[test]
 fn each_check_of_a_delete_gets_lv1s_answer_in_lv1s_order() {
+    // Each answer of a call after the kernel opened devices 0 to 4, in
+    // lv1's order of checks. The regions come from the capture
+    // `lv1_storage_get_region_acl`, and the protection word from
+    // `lv1_storage_delete_region`. lv1 compares all 64 bits of r3 and r4
+    // [OFW-4.93 lv1 a:0x25191C-0x251954] [OFW-4.93 lv1 a:0x25CA8C].
     let memory = GuestMemory::new(0x1000);
     let mut hv = opened(true, &[0, 1, 2, 3, 4], &memory);
     let cases: &[(&str, [u64; 2], i64)] = &[

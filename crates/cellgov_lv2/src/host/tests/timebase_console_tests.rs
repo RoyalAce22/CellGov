@@ -10,7 +10,6 @@ use crate::host::test_support::{console_payload, FakeRuntime};
 use crate::request::Lv2Request;
 use crate::Lv2Dispatch;
 
-/// The probe's payload words.
 fn console() -> Vec<u64> {
     console_payload("lv2_timer_time_tty")
         .as_chunks::<8>()

@@ -88,7 +88,6 @@ fn sys_rsx_context_attribute_flip_direct_path_resolves_index_by_offset_match() {
     allocate_context(&mut host, source);
 
     let rt = FakeRuntime::new(0x1_0000);
-    // Register slot 0 with offset 0x10_0000, slot 1 with offset 0x20_0000.
     for (id, off) in [(0u64, 0x10_0000u32), (1u64, 0x20_0000u32)] {
         host.dispatch(
             Lv2Request::SysRsxContextAttribute {
@@ -464,15 +463,8 @@ fn sys_rsx_context_attribute_fifo_setup_records_get_and_put() {
 
 #[test]
 fn sys_rsx_context_attribute_fifo_setup_emits_mmio_writes_when_writable() {
-    // 40F honest-consumer companion: when the MMIO control-
-    // register slots ARE writable (rsx_mirror=true title that
-    // re-maps the control block writable), FIFO_SETUP emits two
-    // SharedWriteIntent effects -- a4 (put) -> the put slot,
-    // a3 (get) -> the get slot -- so the engine-side cursor
-    // sees the initial pointers from syscall return without
-    // waiting for the title's first store. The effect
-    // ordering (put first, then get) matches the cursor->MMIO
-    // writeback in commit_step::mirror_rsx_cursor_to_mmio.
+    // FIFO_SETUP seeds the writable control slots with the initial pointers.
+    // The PUT write effect precedes the GET write effect.
     let mut host = Lv2Host::new();
     let source = UnitId::new(1);
     allocate_context(&mut host, source);
@@ -500,7 +492,6 @@ fn sys_rsx_context_attribute_fifo_setup_emits_mmio_writes_when_writable() {
         "writable MMIO path must emit exactly the put and get writebacks",
     );
 
-    // Effect 0: put -> the put slot, value = a4.
     let Effect::SharedWriteIntent {
         range: range0,
         bytes: bytes0,
@@ -527,7 +518,6 @@ fn sys_rsx_context_attribute_fifo_setup_emits_mmio_writes_when_writable() {
         "PUT slot must carry a4 (the put pointer), not a3",
     );
 
-    // Effect 1: get -> the get slot, value = a3.
     let Effect::SharedWriteIntent {
         range: range1,
         bytes: bytes1,
@@ -559,14 +549,9 @@ fn sys_rsx_context_attribute_fifo_setup_emits_mmio_writes_when_writable() {
     assert_eq!(ctx.fifo_put, 0x2200);
 }
 
-/// F5 witness: the FIFO_SETUP writability gate is the conjunction
-/// `put_writable && get_writable`. Today's tests cover both
-/// writable (emit) and both non-writable (skip), but a refactor
-/// that drops the get-side check would pass both. These two
-/// asymmetric-writability tests prove each side independently
-/// gates the emit.
 #[test]
 fn sys_rsx_context_attribute_fifo_setup_skips_emit_when_only_put_writable() {
+    // A write to either slot requires both slots to be writable.
     let mut host = Lv2Host::new();
     let source = UnitId::new(0);
     allocate_context(&mut host, source);
@@ -633,10 +618,6 @@ fn sys_rsx_context_attribute_fifo_setup_skips_emit_when_only_get_writable() {
 
 #[test]
 fn sys_rsx_context_attribute_after_free_still_dispatches() {
-    // Pins the noop-free contract: allocate -> free ->
-    // context_attribute(same id) succeeds. If a future multi-
-    // context model lands, free must clear `allocated` and this
-    // test gets inverted.
     let mut host = Lv2Host::new();
     let source = UnitId::new(0);
     allocate_context(&mut host, source);

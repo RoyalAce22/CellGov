@@ -19,7 +19,6 @@ fn request(number: u64) -> HypercallRequest {
     }
 }
 
-/// The 4.93 kernel's address space, constructed and not selected.
 fn unselected() -> AddressSpaceState {
     let mut spaces = AddressSpaceState::default();
     spaces.apply(AddressSpaceChange::Constructed(AddressSpace {

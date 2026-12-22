@@ -1,8 +1,4 @@
-//! A write that no unit commits as a store neither adds nor clears a
-//! record of an unsynchronized code fetch. These writes are:
-//!
-//! - the loader's writes into the image before the first step;
-//! - the host's placements during the run.
+//! Loader writes and host placements leave unsynchronized code fetch records as they are.
 
 use std::collections::VecDeque;
 

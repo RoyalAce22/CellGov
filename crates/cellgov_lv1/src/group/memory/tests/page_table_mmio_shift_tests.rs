@@ -70,8 +70,6 @@ fn write(d0: u64, d1: u64, mapping: MmioMapping) -> HypercallDisposition {
     )
 }
 
-/// The real page number that the answer stores, or `None` when it stores
-/// no entry.
 fn stored_rpn(d: &HypercallDisposition) -> Option<u64> {
     let HypercallDisposition::Answered(answer) = d else {
         return None;
@@ -96,10 +94,9 @@ fn the_second_kernel_mapping_maps_its_pages_to_the_third_regions_real_address() 
     }
 }
 
-/// The 4.93 address space's page size index 0 is the 64 KB page; see
-/// [`large_page_bits`].
 #[test]
 fn a_64_kb_page_passes_in_a_mapping_of_page_shift_16_and_fails_in_one_of_12() {
+    // For this address space, large page index 0 selects a 64 KB page.
     let first = mapping(0, 16);
     let d1 = first.lpar_address | large_page_bits(0) | PTE_I | PTE_G;
     assert_eq!(

@@ -37,8 +37,6 @@ fn grants(host: &mut Lv2Host) -> Vec<u64> {
     bases
 }
 
-/// Before rsxInit every granule is granted, the one a window would
-/// open in included.
 #[test]
 fn without_a_context_the_grants_are_the_console_s() {
     let w = words();
@@ -55,11 +53,11 @@ fn without_a_context_the_grants_are_the_console_s() {
     assert_eq!(grants(&mut Lv2Host::new()), console);
 }
 
-/// After rsxInit the console skips the window's granule, and also the
-/// lowest one, which the 1 MiB-page host area the probe hands rsxInit
-/// holds.
 #[test]
 fn with_a_context_the_window_s_granule_is_skipped_as_on_the_console() {
+    // After rsxInit the console skips the window's granule, and also the
+    // lowest one, which the 1 MiB-page host area the probe hands rsxInit
+    // holds.
     let w = words();
     assert_eq!(w[0], 0, "rsxInit succeeded on the console");
     let console: Vec<u64> = w[AFTER_BASES..AFTER_BASES + TRIES]
@@ -90,12 +88,12 @@ fn with_a_context_the_window_s_granule_is_skipped_as_on_the_console() {
     assert_eq!(grants(&mut host), console);
 }
 
-/// The window opens in the lowest granule the process holds nothing
-/// in: with two areas and a 1 MiB-page host area holding the three
-/// lowest, the console opens it in the fourth, and later grants skip
-/// it.
 #[test]
 fn the_window_opens_in_the_lowest_free_granule_as_on_the_console() {
+    // The window opens in the lowest granule the process holds nothing
+    // in: with two areas and a 1 MiB-page host area holding the three
+    // lowest, the console opens it in the fourth, and later grants skip
+    // it.
     let payload = console_payload("lv2_rsx_window_held");
     let w: Vec<u64> = payload
         .as_chunks::<8>()

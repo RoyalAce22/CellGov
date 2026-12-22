@@ -145,7 +145,6 @@ fn unknown_path_still_enoents_when_other_paths_are_registered() {
         errno::CELL_ENOENT.code,
         0,
     );
-    // Invariant: failed lookup must not burn an fd id.
     assert_eq!(host.fs_store().open_fd_count(), 0);
 }
 
@@ -216,7 +215,6 @@ fn fs_open_resolves_via_mount_and_caches_blob() {
         other => panic!("expected SharedWriteIntent, got {other:?}"),
     }
 
-    // Invariant: second open re-uses the cache; no second blob.
     assert_eq!(host.fs_store().blob_count(), baseline_blobs + 1);
     assert!(host.fs_store().has_path("/app_home/Data/level.xml"));
     let effects2 = assert_immediate(run(&mut host, &rt, fs_open(0x10000, 0x20000, 0, 0)), 0, 1);

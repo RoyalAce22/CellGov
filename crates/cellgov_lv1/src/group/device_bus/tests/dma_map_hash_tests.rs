@@ -25,7 +25,6 @@ fn state(mappings: &[DmaMapping]) -> DeviceBusState {
     state
 }
 
-/// The list holds every nonzero lane of a state with one mapping.
 #[test]
 fn dma_mapping_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(178, 0, field, 0), value);

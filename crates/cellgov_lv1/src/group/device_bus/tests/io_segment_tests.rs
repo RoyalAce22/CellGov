@@ -73,10 +73,10 @@ fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDispositi
     })
 }
 
-/// The capture `lv1_io_segment` shows the kernel's segment as segment 0,
-/// whose bus address is 0.
 #[test]
 fn the_kernel_call_gets_segment_0_at_bus_address_0() {
+    // The capture `lv1_io_segment` shows the kernel's segment as segment 0,
+    // whose bus address is 0.
     assert_eq!(
         allocate(&DeviceBusState::default(), &kernel_call()),
         given(segment(0))
@@ -103,12 +103,12 @@ fn a_call_gets_the_least_segment_that_the_partition_does_not_hold() {
     }
 }
 
-/// [OFW-4.93 lv1 a:0x2D9D38-0x2D9E90] checks the address space, the size
-/// and the page shift before it takes a segment. With segments 0 to 7
-/// held, the pick gets `LV1_BUSY` before lv1 sizes the page table
-/// [OFW-4.93 lv1 a:0x2D9974-0x2D9980] [OFW-4.93 lv1 a:0x2DA198-0x2DA1A4].
 #[test]
 fn each_check_gets_its_marked_status_before_the_segment_pick() {
+    // [OFW-4.93 lv1 a:0x2D9D38-0x2D9E90] checks the address space, the size
+    // and the page shift before it takes a segment. With segments 0 to 7
+    // held, the pick gets `LV1_BUSY` before lv1 sizes the page table
+    // [OFW-4.93 lv1 a:0x2D9974-0x2D9980] [OFW-4.93 lv1 a:0x2DA198-0x2DA1A4].
     let full = holding(0..=7);
     let busy = 0xFFFF_FFF7;
     let cases = [

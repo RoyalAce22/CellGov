@@ -189,8 +189,6 @@ fn advance_preserves_fifo_address_order_in_emitted_effects() {
 #[test]
 fn advance_counts_unknown_methods_and_keeps_draining() {
     let mut memory = make_memory();
-    // 2-arg Increment at an unregistered address counts as two
-    // unknown dispatches (one per sub-method address).
     let unknown_method: u16 = 0x0200;
     let words = [
         encode_header(unknown_method, 2),
@@ -225,11 +223,6 @@ fn advance_counts_unknown_methods_and_keeps_draining() {
 
 #[test]
 fn advance_honors_jump_redirect_and_reaches_put_via_target() {
-    // Jump redirects the walker to the target offset rather than
-    // parking. Layout: OFFSET=0x10 at base,
-    // JUMP to base+0x20, RELEASE=0x99 at base+0x20. put sits
-    // just past RELEASE so the walker reaches put cleanly via
-    // the jump target.
     let mut memory = make_memory();
     let jump_target = FIFO_BASE + 0x20;
     let jump_header = NV_FLAG_JUMP | jump_target;
@@ -296,7 +289,6 @@ fn advance_stops_on_out_of_range_header_read() {
 #[test]
 fn advance_stops_on_arg_out_of_range() {
     let mut memory = make_memory();
-    // Header sits at the last word; its arg would fall off.
     let header_addr = 0x4000 - 4;
     let header = encode_header(NV406E_SEMAPHORE_OFFSET, 1);
     memory
@@ -562,13 +554,6 @@ fn advance_handles_zero_count_header() {
 
 #[test]
 fn return_on_empty_stack_emits_underflow_raw_not_overflow_raw() {
-    // Locks the wire-level raw byte the Return arm emits on
-    // an empty stack. The pop's typed Err(CallStackUnderflow)
-    // and the push's typed Err(CallStackOverflow) cannot
-    // unify, but the raw u32 they each map to in the
-    // Malformed { raw } can be silently swapped -- this test
-    // catches that swap. Single Return header at FIFO_BASE,
-    // empty stack, asserts Malformed { raw: 0x4000_02FF }.
     let mut memory = make_memory();
     write_fifo_words(&mut memory, FIFO_BASE, &[NV_FLAG_RETURN]);
     let put = FIFO_BASE + 4;
@@ -600,18 +585,8 @@ fn return_on_empty_stack_emits_underflow_raw_not_overflow_raw() {
 
 #[test]
 fn call_overflow_emits_overflow_raw_not_underflow_raw() {
-    // Symmetric to the Return-underflow test. Build a FIFO of
-    // CALL_STACK_DEPTH + 1 Call headers each redirecting to
-    // itself, so the walker pushes CAP times successfully and
-    // the (CAP + 1)th push fails. Asserts the failed-push
-    // Malformed carries CALL_STACK_OVERFLOW_RAW, not
-    // RSX_ADVANCE_UNDERFLOW_RAW. A swap of the two raw
-    // constants between push's err-arm and pop's err-arm
-    // type-checks cleanly; only this assertion catches it.
     let mut memory = make_memory();
-    // Self-pointing Call at FIFO_BASE: each iteration pushes
-    // (FIFO_BASE + 4) and resets cursor.get to FIFO_BASE. After
-    // CAP successful pushes the (CAP + 1)th overflows.
+    // Each call jumps to its own header, so one word can fill the stack.
     let call_header = NV_FLAG_CALL | FIFO_BASE;
     write_fifo_words(&mut memory, FIFO_BASE, &[call_header]);
     let put = FIFO_BASE + 4;
@@ -650,10 +625,6 @@ fn call_overflow_emits_overflow_raw_not_underflow_raw() {
         },
         "redundant anti-aliasing assert: push-overflow must not surface as underflow",
     );
-    // Call stack should have CAP successful pushes recorded
-    // before the failure; not zero (would mean we tripped
-    // before any push) and not CAP + 1 (the failed push must
-    // not have mutated state).
     assert_eq!(
         call_stack.depth() as usize,
         CALL_STACK_DEPTH,
@@ -664,14 +635,6 @@ fn call_overflow_emits_overflow_raw_not_underflow_raw() {
 
 #[test]
 fn jump_target_past_put_surfaces_wrapped_cursor_not_silent_drift() {
-    // F1: a Jump that lands `get` past `put` must surface
-    // WrappedCursor on the next iteration. Without the in-loop
-    // `get > put` check the walker would read whatever bytes
-    // live at the target until malformed / unmapped / cap fires
-    // -- a silent desynchronization the entry-only check
-    // couldn't catch. Layout: Jump at FIFO_BASE pointing at
-    // FIFO_BASE + 0x100; put = FIFO_BASE + 4 (one word past the
-    // Jump header), so the redirect lands well past put.
     let mut memory = make_memory();
     let jump_target = FIFO_BASE + 0x100;
     let jump_header = NV_FLAG_JUMP | jump_target;
@@ -700,19 +663,8 @@ fn jump_target_past_put_surfaces_wrapped_cursor_not_silent_drift() {
 
 #[test]
 fn self_pointing_jump_terminates_at_iteration_cap() {
-    // F2: a self-pointing Jump pushes nothing onto the call
-    // stack, so the stack-depth cap can never catch it. Only
-    // the iteration cap terminates the walk. This test pins
-    // that termination: a single Jump at FIFO_BASE whose target
-    // is FIFO_BASE itself spins until RSX_ADVANCE_ITERATION_CAP
-    // fires. Mirrors the call_overflow arm-swap canary --
-    // asserts the cap raw, asserts-ne the two control-flow
-    // raws, so a future raw-constant swap is caught.
-    //
-    // With get = put = FIFO_BASE + 4, the Jump's target is
-    // FIFO_BASE itself (back to the header), so after
-    // every redirect get == FIFO_BASE < put. The loop never
-    // hits the break condition; only the cap saves it.
+    // A jump to its own header leaves the call stack and cursor unchanged.
+    // The iteration cap ends the walk.
     let mut memory = make_memory();
     let self_jump = NV_FLAG_JUMP | FIFO_BASE;
     write_fifo_words(&mut memory, FIFO_BASE, &[self_jump]);
@@ -764,13 +716,6 @@ fn self_pointing_jump_terminates_at_iteration_cap() {
 
 #[test]
 fn advance_honors_new_jump_redirect_and_reaches_put_via_target() {
-    // F3: NewJump and Jump arms collapse in rsx_advance, but
-    // their headers carry the offset in different bit fields
-    // (NV_OLD_JUMP_OFFSET_MASK is 29-bit, NV_NEW_JUMP_OFFSET_MASK
-    // is 30-bit). decode_header normalizes them; this integration
-    // test pins that the rsx_advance + decode_header pipeline
-    // correctly extracts the NewJump target. Mirrors the existing
-    // Jump redirect test layout.
     use crate::rsx::method::NV_FLAG_NEW_JUMP;
     let mut memory = make_memory();
     let jump_target = FIFO_BASE + 0x20;
@@ -821,20 +766,6 @@ fn advance_honors_new_jump_redirect_and_reaches_put_via_target() {
 
 #[test]
 fn partial_increment_dispatches_known_and_counts_unknown_per_sub_method() {
-    // F4: an Increment with N args dispatches each sub-method
-    // (method+0, method+4, ..., method+4*(N-1)) independently.
-    // The mixed case -- method_a registered, method_a+4 not --
-    // must produce (dispatched=1, unknown=1). Without this test
-    // a future decoder change that mis-shifts the sub-method
-    // computation could silently flip the dispatched/unknown
-    // split.
-    //
-    // Asserting which arg the dispatched handler received
-    // (args == &[0x11], the i=0 arg) is what makes this
-    // self-contained: a swap that dispatched method_a for i=1
-    // and treated method_a as unknown for i=0 would still
-    // produce (dispatched=1, unknown=1) and would pass without
-    // this check.
     use std::sync::Mutex;
     static SEEN_ARGS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
     fn record(_ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
@@ -856,7 +787,6 @@ fn partial_increment_dispatches_known_and_counts_unknown_per_sub_method() {
     let mut sem_offsets = RsxSemaphoreOffsets::default();
     let mut table = NvMethodTable::new();
     table.register_unique(method_a, record).unwrap();
-    // method_a + 4 (= 0x0504) is not registered.
     let mut emitted: Vec<Effect> = Vec::new();
     let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert!(outcome.reached_put());
@@ -880,18 +810,7 @@ fn partial_increment_dispatches_known_and_counts_unknown_per_sub_method() {
 
 #[test]
 fn unpaired_release_emits_label_write_at_offset_zero() {
-    // F6: NV406E_SEMAPHORE_RELEASE without a preceding
-    // NV406E_SEMAPHORE_OFFSET uses whatever the channel-class offset holds.
-    // For a fresh drain that value is 0; the handler doc
-    // (method.rs nv406e_semaphore_release) explicitly accepts
-    // this as the CPU-visible outcome of a guest-side bug.
-    //
-    // The authoritative policy lives in method.rs; this test is
-    // the integration-level corroboration that rsx_advance
-    // plumbs the offset through without imposing its own
-    // filtering. If the handler policy ever flips to a loud
-    // fault, the fix lands in method.rs and this test must be
-    // replaced with one that asserts the new fault path.
+    // The drain passes the channel offset to the release handler in `method.rs`.
     let mut memory = make_memory();
     let words = [encode_header(NV406E_SEMAPHORE_RELEASE, 1), 0xFEEDu32];
     write_fifo_words(&mut memory, FIFO_BASE, &words);
@@ -916,9 +835,6 @@ fn unpaired_release_emits_label_write_at_offset_zero() {
     );
 }
 
-/// The walker hands its label base to the handlers, so a
-/// `NV4097_GET_REPORT` drained under a base emits into the report
-/// block rather than onto the semaphore slot the bare offset names.
 #[test]
 fn a_drain_under_a_label_base_emits_a_report_into_the_report_block() {
     use cellgov_ps3_abi::lv2::rsx::driver_info_init::REPORTS_REPORT_OFFSET;

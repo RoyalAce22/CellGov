@@ -31,7 +31,6 @@ const WRITE_BUFFER: u64 = 0x1_0000;
 /// The address of the read's buffer, in the real mode region.
 const READ_BUFFER: u64 = 0x1_1000;
 
-/// The bytes of the caller's real address space in these tests.
 const MEMORY_BYTES: usize = 0x2_0000;
 
 /// The kernel's r3 to r8 for the read: device -1, region 0, start sector
@@ -106,7 +105,6 @@ fn after_write(mask: u64, memory: &GuestMemory) -> Hypervisor {
     hv
 }
 
-/// The status call that takes the lowest completed request.
 fn take_completed(hv: &mut Hypervisor, memory: &GuestMemory) {
     let status = call(STORAGE_GET_ASYNC_STATUS, KERNEL_WRITE_SC, &[u64::MAX]);
     assert_eq!(answered(hv.dispatch_with(&status, memory)).r3, 0, "status");

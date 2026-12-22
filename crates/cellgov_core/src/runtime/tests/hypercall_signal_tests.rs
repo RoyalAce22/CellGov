@@ -64,10 +64,8 @@ const EE_CLEAR_MSR: u64 = EE_SET_MSR & !MSR_EE;
 /// and counts one tick as one time base step.
 const DEC_AT_ZERO: u32 = 0x7FFF_0000;
 
-/// The runtime's step cap, which bounds every run here.
 const STEP_CAP: usize = 200;
 
-/// One step of a scripted thread.
 #[derive(Clone, Copy)]
 enum Step {
     /// A hypercall from `sc` at the address, with r11 and r3 onward.
@@ -78,30 +76,24 @@ enum Step {
     AwaitReady,
 }
 
-/// One entry of the order in which the threads stepped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Entry {
     /// Thread 0 yielded its send.
     Sent,
     /// Thread 1 began a step with these exceptions.
     Step {
-        /// Whether the external exception existed.
+        /// The external exception is pending at entry to the step.
         external: bool,
-        /// Whether the mediated external exception existed.
         mediated: bool,
     },
 }
 
-/// What a scripted thread holds, which the test reads.
 #[derive(Default)]
 struct Seen {
-    /// Whether the thread's external exception exists.
     external: bool,
-    /// Whether the thread's mediated external exception exists.
     mediated: bool,
     /// Whether the thread finished a step with no hypercall.
     ready: bool,
-    /// The steps that took the direct external interrupt.
     interrupts: u32,
 }
 
@@ -356,10 +348,10 @@ const QUIET: Entry = Entry::Step {
     mediated: false,
 };
 
-/// Thread 1 runs with EE clear, so lv1's handler sets LPCR\[MER\]
-/// [OFW-4.93 lv1 a:0x187C].
 #[test]
 fn a_send_to_a_thread_with_ee_clear_gives_it_the_mediated_exception_at_its_next_step() {
+    // Thread 1 runs with EE clear, so lv1's handler sets LPCR\[MER\]
+    // [OFW-4.93 lv1 a:0x187C].
     let (thread_1, entries) = send_to_spinning_thread(EE_CLEAR_MSR);
     let (before, after) = around_send(&entries);
     assert!(!before.is_empty());
@@ -374,10 +366,10 @@ fn a_send_to_a_thread_with_ee_clear_gives_it_the_mediated_exception_at_its_next_
     assert_eq!(thread_1.borrow().interrupts, 0);
 }
 
-/// Thread 1 runs with EE set, so lv1's handler enters its vector
-/// [OFW-4.93 lv1 a:0x188C-0x18C0].
 #[test]
 fn a_send_to_a_thread_with_ee_set_makes_its_next_step_take_the_interrupt() {
+    // Thread 1 runs with EE set, so lv1's handler enters its vector
+    // [OFW-4.93 lv1 a:0x188C-0x18C0].
     let (thread_1, entries) = send_to_spinning_thread(EE_SET_MSR);
     let (_, after) = around_send(&entries);
     assert_eq!(
@@ -393,12 +385,12 @@ fn a_send_to_a_thread_with_ee_set_makes_its_next_step_take_the_interrupt() {
     assert!(!thread_1.external);
 }
 
-/// The handler's LPCR reload clears only LPCR\[MER\]
-/// [OFW-4.93 lv1 a:0x1A40] [OFW-4.93 lv1 a:0x1A5C]. So a send whose
-/// handler raises nothing keeps an external exception that thread 1 did
-/// not take yet.
 #[test]
 fn a_send_that_raises_nothing_clears_the_mediated_exception_and_keeps_an_untaken_external_one() {
+    // The handler's LPCR reload clears only LPCR\[MER\]
+    // [OFW-4.93 lv1 a:0x1A40] [OFW-4.93 lv1 a:0x1A5C]. So a send whose
+    // handler raises nothing keeps an external exception that thread 1 did
+    // not take yet.
     let mut rt = runtime();
     let thread_1 = Shared::default();
     let seen = Rc::clone(&thread_1);
@@ -469,10 +461,10 @@ fn each_runnable_thread_gives_its_registers() {
     );
 }
 
-/// A unit that holds a syscall return still stands at its `sc`, and
-/// lv1's return takes it to the `sc`'s SRR0.
 #[test]
 fn a_thread_that_holds_a_syscall_return_gives_the_registers_of_its_return() {
+    // A unit that holds a syscall return still stands at its `sc`, and
+    // lv1's return takes it to the `sc`'s SRR0.
     let (mut registry, ids) = registry();
     registry.set_syscall_return(ids[1], 0);
     let returning = RunningThread {
@@ -486,11 +478,11 @@ fn a_thread_that_holds_a_syscall_return_gives_the_registers_of_its_return() {
     );
 }
 
-/// Thread 1's clock is past the call's tick, so its pc is that of a later
-/// boundary, and its decrementer reads that boundary's tick. Thread 0's
-/// clock is behind the call's tick, so its decrementer reads the call's.
 #[test]
 fn a_thread_whose_clock_is_past_the_call_reads_its_decrementer_at_its_own_clock() {
+    // Thread 1's clock is past the call's tick, so its pc is that of a later
+    // boundary, and its decrementer reads that boundary's tick. Thread 0's
+    // clock is behind the call's tick, so its decrementer reads the call's.
     let (mut registry, ids) = registry();
     registry.set_clock(ids[0], GuestTicks::new(0x8));
     registry.set_clock(ids[1], GuestTicks::new(0x100));

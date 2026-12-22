@@ -11,7 +11,6 @@ fn state(devices: &[OpenDevice]) -> DeviceBusState {
 
 const BUS_1_DEVICE_0: OpenDevice = OpenDevice { bus: 1, device: 0 };
 
-/// The list holds every nonzero lane of a state with bus 1 device 0 open.
 #[test]
 fn open_device_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(176, 0, field, 0), value);

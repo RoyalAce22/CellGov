@@ -95,7 +95,6 @@ fn initialize_thread_rejects_duplicate_slot() {
         t.initialize_thread(gid, 0, img(2), [2, 0, 0, 0]),
         Err(InitializeThreadError::SlotAlreadyInitialized),
     );
-    // Previous values preserved.
     let slot = &t.get(gid).unwrap().slots[&0];
     assert_eq!(slot.image_handle, img(1));
     assert_eq!(slot.args[0], 1);
@@ -347,7 +346,6 @@ fn record_spu_rejects_slot_out_of_range() {
 #[test]
 fn record_spu_rejects_thread_id_overflow() {
     let mut t = ThreadGroupTable::new();
-    // group_id * 256 must overflow u32.
     t.next_id = 0x0100_0000;
     let gid = t.create(1).unwrap();
     t.get_mut(gid).unwrap().state = GroupState::Running;
@@ -385,8 +383,6 @@ fn notify_unknown_unit_returns_err() {
 
 #[test]
 fn notify_double_finish_on_live_group_is_rejected() {
-    // Regression: double-notify on unit 10 must not decrement
-    // the counter twice or flip the group early.
     let mut t = ThreadGroupTable::new();
     let gid = t.create(3).unwrap();
     t.get_mut(gid).unwrap().state = GroupState::Running;
@@ -437,8 +433,6 @@ fn record_spu_rejects_re_registering_finished_unit() {
 
 #[test]
 fn sync_partial_folds_finished_units() {
-    // Regression: post-move vs never-populated must hash apart
-    // even though unit_to_group is empty in both.
     let mut a = ThreadGroupTable::new();
     let mut b = ThreadGroupTable::new();
     let ga = a.create(1).unwrap();
@@ -470,9 +464,7 @@ fn notify_on_created_group_is_rejected() {
 
 #[test]
 fn notify_counter_underflow_is_explicit() {
-    // Counter=0 + Running is only reachable via direct harness
-    // manipulation; surfacing it as CounterUnderflow (rather
-    // than a saturating_sub) guards against future regressions.
+    // The test sets the count directly because a running group cannot reach zero through a normal transition.
     let mut t = ThreadGroupTable::new();
     let gid = t.create(1).unwrap();
     t.record_spu(UnitId::new(10), gid, 0).unwrap();

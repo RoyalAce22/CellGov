@@ -30,7 +30,6 @@ const PRIO_PTR: u32 = 0x2000;
 const VALUE_PTR: u32 = 0x2010;
 const JOINABLE: u64 = 1;
 const JOINABLE_AND_INTERRUPT: u64 = 3;
-/// The priority the probes create their threads at.
 const CHILD_PRIO: i32 = 1000;
 
 struct Probe {
@@ -234,11 +233,11 @@ fn set_priority_window_and_created_priorities_answer_as_on_the_console() {
     }
 }
 
-/// A join of a thread that already finished collects it too, so a
-/// second join answers CELL_ESRCH, as the console's second join of a
-/// collected thread does in the `lv2_ppu_thread_answers` capture.
 #[test]
 fn a_join_of_a_finished_thread_collects_it() {
+    // A join of a thread that already finished collects it too, so a
+    // second join answers CELL_ESRCH, as the console's second join of a
+    // collected thread does in the `lv2_ppu_thread_answers` capture.
     let mut p = Probe::new();
     let child = p
         .host

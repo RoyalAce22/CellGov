@@ -23,7 +23,6 @@ fn classify_hypercall_routes_distinctly_for_lev_1() {
     );
 }
 
-/// The decoder passes no nonzero LEV other than 1.
 #[test]
 fn lev_one_routes_to_hypercall_whatever_r11_names() {
     for r11 in [22, 0x10005, 0x80000] {

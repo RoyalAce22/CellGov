@@ -50,7 +50,6 @@ const THREAD_1_BITMAP: u64 = 0x0036_9200;
 /// A 32-byte UART bitmap in the real mode region.
 const UART_BITMAP: u64 = 0x0036_1000;
 
-/// The plug that the tests connect the object to.
 const PLUG: u8 = 9;
 
 /// Plug 9 is bit 63 - 9 of status doubleword 0 (`plug_status_bit`).
@@ -96,7 +95,6 @@ fn eoi(ppe: u64, thread: u64, plug: u64) -> HypercallRequest {
     call(END_OF_INTERRUPT_EXT, &[ppe, thread, plug], EOI_SC)
 }
 
-/// Storage whose thread 1 bitmap holds `mask` in mask doubleword 0.
 fn storage(mask: u64) -> GuestMemory {
     let mut storage = GuestMemory::new(0x0037_0000);
     let address = THREAD_1_BITMAP + IRQ_MASK_OFFSET;
@@ -241,10 +239,10 @@ fn the_hypervisor_answers_30() {
     assert!(answered_numbers().contains(&END_OF_INTERRUPT_EXT));
 }
 
-/// The handler checks r3, then r4, then r5
-/// [OFW-4.93 lv1 a:0x2E98CC-0x2E98D8] [OFW-4.93 lv1 a:0x2E99B4-0x2E99C8].
 #[test]
 fn each_failed_check_gets_the_r3_of_the_first_failure_and_clears_r4_to_r10() {
+    // The handler checks r3, then r4, then r5
+    // [OFW-4.93 lv1 a:0x2E98CC-0x2E98D8] [OFW-4.93 lv1 a:0x2E99B4-0x2E99C8].
     let state = interrupt(PORT, false, true, PLUG_BIT);
     let uart = UartState::default();
     let cases = [
@@ -285,10 +283,10 @@ fn a_plug_that_holds_no_object_gets_wrong_state_with_r5_marked() {
     }
 }
 
-/// A pending byte of 0 returns 0x96095A05 before the clear
-/// [OFW-4.93 lv1 a:0x2DFCCC-0x2DFCD4].
 #[test]
 fn a_connected_port_with_no_pending_raise_gets_unmarked_wrong_state_and_no_change() {
+    // A pending byte of 0 returns 0x96095A05 before the clear
+    // [OFW-4.93 lv1 a:0x2DFCCC-0x2DFCD4].
     let state = interrupt(PORT, false, false, PLUG_BIT);
     assert_eq!(
         end(&eoi(PPE, 1, 9), "4.93", &state, &UartState::default()),
@@ -309,13 +307,13 @@ fn a_pending_port_clears_its_pending_byte_and_only_its_plug_bit() {
     );
 }
 
-/// The UART's node gives the outlet to the event function while the
-/// count of set shadow bits is above 0 [OFW-4.93 lv1 a:0x2F11D0-0x2F11E0].
-/// The count covers the whole shadow, so a bit in any doubleword counts.
-/// The event sets the pending byte and raises the bit that the clear
-/// cleared [OFW-4.93 lv1 a:0x2DF87C] [OFW-4.93 lv1 a:0x2C6620-0x2C6634].
 #[test]
 fn the_uart_outlet_raises_its_plug_again_while_any_uart_shadow_doubleword_holds_a_bit() {
+    // The UART's node gives the outlet to the event function while the
+    // count of set shadow bits is above 0 [OFW-4.93 lv1 a:0x2F11D0-0x2F11E0].
+    // The count covers the whole shadow, so a bit in any doubleword counts.
+    // The event sets the pending byte and raises the bit that the clear
+    // cleared [OFW-4.93 lv1 a:0x2DF87C] [OFW-4.93 lv1 a:0x2C6620-0x2C6634].
     let state = interrupt(UART_OUTLET, true, true, PLUG_BIT);
     let mut expected = cleared(UART_OUTLET, 0);
     expected.push_change(InterruptChange::EventPending(UART_OUTLET));
@@ -341,10 +339,10 @@ fn the_uart_outlet_stays_cleared_when_the_uart_shadow_is_0() {
     );
 }
 
-/// The SPE outlet constructor links a node to the outlet's list
-/// [OFW-4.93 lv1 a:0x2CB274-0x2CB2A4].
 #[test]
 fn a_pending_irq_outlet_of_a_logical_spe_is_a_refusal() {
+    // The SPE outlet constructor links a node to the outlet's list
+    // [OFW-4.93 lv1 a:0x2CB274-0x2CB2A4].
     let state = interrupt(SPE_OUTLET, true, true, PLUG_BIT);
     let r = eoi(PPE, 1, 9);
     assert_eq!(
@@ -356,10 +354,10 @@ fn a_pending_irq_outlet_of_a_logical_spe_is_a_refusal() {
     );
 }
 
-/// The pending byte of 0 returns before the node list runs
-/// [OFW-4.93 lv1 a:0x2DFCCC-0x2DFCD4] [OFW-4.93 lv1 a:0x2DFD88-0x2DFDDC].
 #[test]
 fn an_irq_outlet_of_a_logical_spe_with_no_pending_event_gets_unmarked_wrong_state() {
+    // The pending byte of 0 returns before the node list runs
+    // [OFW-4.93 lv1 a:0x2DFCCC-0x2DFCD4] [OFW-4.93 lv1 a:0x2DFD88-0x2DFDDC].
     let state = interrupt(SPE_OUTLET, true, false, PLUG_BIT);
     assert_eq!(
         end(&eoi(PPE, 1, 9), "4.93", &state, &UartState::default()),
@@ -370,10 +368,10 @@ fn an_irq_outlet_of_a_logical_spe_with_no_pending_event_gets_unmarked_wrong_stat
     );
 }
 
-/// The plug check refuses only an r5 above 0xFF
-/// [OFW-4.93 lv1 a:0x2E99C4-0x2E99C8], so plug 0xFF reaches the slot.
 #[test]
 fn plug_0xff_passes_the_plug_check_and_reaches_its_empty_slot() {
+    // The plug check refuses only an r5 above 0xFF
+    // [OFW-4.93 lv1 a:0x2E99C4-0x2E99C8], so plug 0xFF reaches the slot.
     let state = interrupt(PORT, false, true, PLUG_BIT);
     assert_eq!(
         end(&eoi(PPE, 1, 0xFF), "4.93", &state, &UartState::default()),
@@ -400,11 +398,11 @@ fn a_firmware_whose_handler_is_not_read_is_a_refusal() {
     }
 }
 
-/// After the clear, the return ANDs the shadow with the mask again
-/// [OFW-4.93 lv1 a:0x0FC4-0x101C]. The UART's raise sets the bit again,
-/// so the return raises the external interrupt again.
 #[test]
 fn the_return_after_a_uart_raise_again_raises_the_external_interrupt() {
+    // After the clear, the return ANDs the shadow with the mask again
+    // [OFW-4.93 lv1 a:0x0FC4-0x101C]. The UART's raise sets the bit again,
+    // so the return raises the external interrupt again.
     let mut groups = GroupStates::default();
     let state = interrupt(UART_OUTLET, true, true, PLUG_BIT);
     for change in [
@@ -490,8 +488,6 @@ fn dispatch(hv: &mut Hypervisor, r: &HypercallRequest, storage: &GuestMemory) ->
     answered(hv.dispatch_returning(r, storage, &SavedMsrs([Some(KERNEL_MSR); 2])))
 }
 
-/// The send's return raises the interrupt for the bit that the mask
-/// holds. The end of interrupt clears the bit, so its return raises none.
 #[test]
 fn the_return_after_a_port_s_end_of_interrupt_raises_no_external_interrupt() {
     let storage = storage(PLUG_BIT);
@@ -505,10 +501,10 @@ fn the_return_after_a_port_s_end_of_interrupt_raises_no_external_interrupt() {
     assert_eq!(hv.irq_state_bitmaps().shadow(thread_1())[0], 0);
 }
 
-/// While the pending byte is set, the event function returns early
-/// [OFW-4.93 lv1 a:0x2DF864-0x2DF86C]. The end of interrupt clears it.
 #[test]
 fn the_end_of_interrupt_lets_the_next_event_raise_the_plug_again() {
+    // While the pending byte is set, the event function returns early
+    // [OFW-4.93 lv1 a:0x2DF864-0x2DF86C]. The end of interrupt clears it.
     let storage = storage(0);
     let mut hv = booted(&storage);
     let send = call(SEND_EVENT_LOCALLY, &[PORT], SEND_SC);

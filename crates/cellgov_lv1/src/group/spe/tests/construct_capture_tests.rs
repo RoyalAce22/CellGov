@@ -1,6 +1,5 @@
-//! The hypervisor answers the 4.93 kernel's boot call with the spe id and
-//! the shadow page that the reference console's kernel holds, read from
-//! the committed capture `tests/micro/lv2/lv2_logical_spe_object`.
+//! Checks the boot SPE's returned id and shadow address against
+//! `tests/micro/lv2/lv2_logical_spe_object`.
 
 use super::tests::after_boot_ports;
 use super::*;
@@ -14,14 +13,12 @@ use cellgov_time::GuestTicks;
 /// capture `lv2_vas_boot_record` reads.
 const VAS_ID: u64 = 2;
 
-/// The value of the field `field` in the capture. Both reads of the word
-/// must agree.
+/// Reads a capture field and checks that both console reads agree.
 pub(super) fn captured(field: &str) -> u64 {
     peek_field(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv", field)
 }
 
-/// The value of the field `field` in the file `file` of the peek capture
-/// `capture`. The two reads of the word in the file must agree.
+/// Checks that both console reads of `field` in `file` agree.
 pub(super) fn peek_field(capture: &str, file: &str, field: &str) -> u64 {
     let path = cellgov_micro_suite::required_peek!(capture, file);
     let name = path.display().to_string();

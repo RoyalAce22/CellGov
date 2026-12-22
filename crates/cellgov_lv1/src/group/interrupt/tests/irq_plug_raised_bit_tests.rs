@@ -1,8 +1,6 @@
-//! Hypercall 12 on a plug whose bit the status shadow holds: the connect
-//! step clears that bit and keeps every other bit.
+//! Checks plug connection with a pre-set interrupt status bit.
 //!
-//! No answered call leaves a raised bit on a plug that no port or outlet
-//! holds, so these tests build that state directly.
+//! The tests set the shadow directly to give an unconnected plug a set bit.
 
 use super::*;
 use crate::group::interrupt::bitmap::StatusShadowWrite;

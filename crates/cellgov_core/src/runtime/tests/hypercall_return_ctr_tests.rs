@@ -15,16 +15,13 @@ use cellgov_time::{Budget, InstructionCost};
 
 use crate::runtime::Runtime;
 
-/// The site the runtime records a return with an unknown CTR at.
 const SITE: &str = "dispatch.hypervisor_return_ctr_unknown";
 
 /// get_logical_partition_id, which answers at every firmware.
 const TABLE_NUMBER: u64 = 74;
 
-/// A number past the end of the 256-entry table.
 const PAST_THE_TABLE: u64 = 256;
 
-/// The register writes the caller's step after the hypercall received.
 type Received = Rc<RefCell<Option<Vec<(u8, u64)>>>>;
 
 /// A privileged unit that yields one hypercall, then records the

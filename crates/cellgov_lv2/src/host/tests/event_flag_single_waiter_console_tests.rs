@@ -35,7 +35,6 @@ use cellgov_ps3_abi::lv2::sync::{
 
 const PROBE: &str = "lv2_event_flag_single_waiter";
 
-/// The probe that waits on a single-waiter flag a thread is parked on.
 const MATCH_PROBE: &str = "lv2_event_flag_single_waiter_match";
 
 /// The word the match probe sets its result word to before each wait.
@@ -214,7 +213,6 @@ fn a_second_wait_on_a_multiple_waiter_flag_answers_as_the_console_does() {
     assert_case_matches_console(1);
 }
 
-/// Whether waiter A is still the one waiter parked on flag `id`.
 fn a_still_parked(host: &Lv2Host, id: u32) -> bool {
     host.event_flags().lookup(id).map(|e| e.waiters().len()) == Some(1)
 }
@@ -300,13 +298,13 @@ fn cellgov_match_record() -> [u32; 12] {
     ]
 }
 
-/// A wait on a single-waiter flag that already has a parked waiter
-/// answers EPERM for a pattern the flag does not hold, and stores 0
-/// through the result pointer. A pattern the flag holds matches first,
-/// and the parked waiter stays parked through both
-/// [OFW-4.93 lv2_kernel a:0x80000000000334C0-0x80000000000336AC].
 #[test]
 fn a_wait_on_a_taken_single_waiter_flag_answers_as_the_console_does() {
+    // A wait on a single-waiter flag that already has a parked waiter
+    // answers EPERM for a pattern the flag does not hold, and stores 0
+    // through the result pointer. A pattern the flag holds matches first,
+    // and the parked waiter stays parked through both
+    // [OFW-4.93 lv2_kernel a:0x80000000000334C0-0x80000000000336AC].
     let payload = console_payload(MATCH_PROBE);
     assert_eq!(
         (payload_u32(&payload, 0), payload_u32(&payload, 4)),

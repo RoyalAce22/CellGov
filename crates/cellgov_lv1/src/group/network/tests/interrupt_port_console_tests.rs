@@ -1,7 +1,4 @@
-//! The 4.93 hypervisor's answer to the kernel's
-//! `connect_interrupt_event_receive_port`, held to the
-//! `lv1_network_port_id` capture of the port that lv1 connected to the
-//! network device's interrupt on the reference console after boot.
+//! Checks the kernel's interrupt port connection against `lv1_network_port_id`.
 
 use super::*;
 use crate::Hypervisor;
@@ -71,7 +68,6 @@ fn console_connected_port_id() -> u64 {
     id
 }
 
-/// The kernel's call `number` from the `sc` at `pc` with r3 to r6.
 fn kernel_call(number: u64, pc: u64, r3_to_r6: [u64; 4]) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..4].copy_from_slice(&r3_to_r6);
@@ -96,11 +92,11 @@ fn answer(hv: &mut Hypervisor, request: &HypercallRequest) -> HypercallAnswer {
     }
 }
 
-/// The kernel opens the network device, makes its port with hypercall
-/// 18 and gives that id to hypercall 197
-/// [OFW-4.93 lv2_kernel a:0x80000000000A291C-0x80000000000A292C].
 #[test]
 fn the_kernel_call_connects_the_port_that_the_console_connection_holds() {
+    // The kernel opens the network device, makes its port with hypercall
+    // 18 and gives that id to hypercall 197
+    // [OFW-4.93 lv2_kernel a:0x80000000000A291C-0x80000000000A292C].
     let console_port = console_connected_port_id();
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");

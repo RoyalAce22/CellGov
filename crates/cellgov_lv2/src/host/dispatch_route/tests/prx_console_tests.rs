@@ -6,18 +6,13 @@ use super::*;
 use crate::host::test_support::console_payload;
 use cellgov_ps3_abi::lv2::syscall;
 
-/// Where each replay seeds its option struct, and the id array the
-/// module-list replay points at.
 const OPT: u32 = 0x4000;
 const IDLIST: u32 = 0x4100;
 
-/// The answer word at payload offset `at`.
 fn word(payload: &[u8], at: usize) -> u64 {
     u64::from_be_bytes(payload[at..at + 8].try_into().expect("8 bytes"))
 }
 
-/// A runtime whose memory holds `image` at [`OPT`] and, when given,
-/// `idlist` at [`IDLIST`].
 fn runtime_with(image: &[u8], idlist: &[u8]) -> FakeRuntime {
     let mut mem = cellgov_mem::GuestMemory::new(0x10000);
     for (at, bytes) in [(OPT, image), (IDLIST, idlist)] {
@@ -69,7 +64,6 @@ fn host_with_modules(count: usize) -> Lv2Host {
     host
 }
 
-/// One raw call with `args`, answering immediately.
 fn call(host: &mut Lv2Host, rt: &FakeRuntime, number: u64, args: [u64; 8]) -> (u64, Vec<Effect>) {
     match host.dispatch(Lv2Request::Unsupported { number, args }, UnitId::new(0), rt) {
         Lv2Dispatch::Immediate { code, effects } => (code, effects),
@@ -171,7 +165,6 @@ const LIST_SIZE_CASES: [(u64, u64); 7] = [
     (2, 0x40),
     (0, 0x28),
 ];
-/// Bytes per module-list case: r3, the 0x28-byte struct, 16 id slots.
 const LIST_CASE_BYTES: usize = 8 + 0x28 + 16 * 4;
 const LIST_FILL: u32 = 0xCCCC_CCCC;
 
@@ -241,19 +234,17 @@ fn replay_module_list(probe: &str, cases: &[(u64, u64)]) {
         if console_filled > 0 {
             assert_eq!(count, Some(console_count), "case {k}: count");
         } else {
-            // No fill: the console's count word kept the zero the probe
-            // seeded, and CellGov writes none.
             assert_eq!(console_count, 0, "case {k}");
             assert_eq!(count, None, "case {k}: no count write");
         }
     }
 }
 
-/// The console lists its own ids, class 0x23 in the kernel id table;
-/// CellGov's registry keeps its own id form, so the replay above
-/// compares how many slots are written and not the ids in them.
 #[test]
 fn the_console_lists_ids_in_the_kernel_table_form_cellgov_does_not_keep() {
+    // The console lists its own ids, class 0x23 in the kernel id table;
+    // CellGov's registry keeps its own id form, so the replay above
+    // compares how many slots are written and not the ids in them.
     let payload = console_payload("lv2_prx_module_list");
     let first = u32::from_be_bytes(payload[8 + 0x28..8 + 0x28 + 4].try_into().expect("4 bytes"));
     let start_gate = console_payload("lv2_prx_start_gate");
@@ -301,11 +292,11 @@ fn replay_register(probe: &str, first: usize, cases: &[(u64, u64)]) {
     }
 }
 
-/// A running game process gets `CELL_EAGAIN` from the console for any
-/// non-null option, whatever size it declares; only the null option is
-/// refused ahead of that.
 #[test]
 fn the_register_call_answers_each_size_as_the_console_does() {
+    // A running game process gets `CELL_EAGAIN` from the console for any
+    // non-null option, whatever size it declares; only the null option is
+    // refused ahead of that.
     let payload = console_payload("lv2_prx_register");
     // Case 0 puts the option in r3, leaving pOpt (r4) null.
     let mut host = started_game();
@@ -323,8 +314,6 @@ fn the_register_call_answers_each_size_as_the_console_does() {
     replay_register("lv2_prx_register", 1, &cases);
 }
 
-/// The same refusal for every module type, the bind liblv2.sprx's start
-/// makes among them.
 #[test]
 fn the_register_call_answers_each_type_as_the_console_does() {
     replay_register(

@@ -17,7 +17,6 @@ fn state(regions: &[DmaRegion]) -> DeviceBusState {
     state
 }
 
-/// The list holds every nonzero lane of a state with one region.
 #[test]
 fn dma_region_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(177, 0, field, 0), value);

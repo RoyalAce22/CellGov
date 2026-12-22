@@ -44,8 +44,6 @@ fn call(number: u64, inputs: [u64; 4]) -> HypercallRequest {
     }
 }
 
-/// The disposition from the handler that the table registers for the
-/// request's number.
 fn dispatch(groups: &GroupStates, request: &HypercallRequest) -> HypercallDisposition {
     crate::handlers::answer(
         request,

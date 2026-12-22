@@ -16,9 +16,8 @@ fn check_response_updates_rejects_update_for_unit_neither_woken_nor_parked() {
 
 #[test]
 fn check_response_updates_accepts_restage_for_parked_unit() {
-    // The cond two-hop: signal moves a contended waiter to the mutex
-    // waiter list without waking it, restaging its parked cond-wait
-    // response as the eventual mutex-grant response.
+    // A signal moves a waiter to the contended mutex and stages its response.
+    // The waiter stays parked until it acquires the mutex.
     let mut table = SyscallResponseTable::new();
     let waiter = UnitId::new(42);
     let _ = table.insert(waiter, PendingResponse::ReturnCode { code: 0 });
@@ -29,9 +28,7 @@ fn check_response_updates_accepts_restage_for_parked_unit() {
 #[test]
 #[should_panic(expected = "variant mismatch")]
 fn check_response_updates_rejects_variant_mismatch_for_parked_unit() {
-    // The parked-restage arm must not bypass the variant check: a
-    // restage that changes a parked waiter's payload shape would owe
-    // out-pointer writes the wake path cannot honor.
+    // An event-queue wait cannot turn into an event-flag wait with a different output layout.
     let mut table = SyscallResponseTable::new();
     let waiter = UnitId::new(7);
     let _ = table.insert(

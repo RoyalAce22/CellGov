@@ -127,7 +127,6 @@ fn runtime_with(
     (rt, received)
 }
 
-/// Runs one step and commits it.
 fn step(rt: &mut Runtime) -> Result<(), StepError> {
     let mut s = rt.step()?;
     rt.commit_step(&mut s).expect("commit");

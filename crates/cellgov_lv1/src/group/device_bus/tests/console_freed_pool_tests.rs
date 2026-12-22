@@ -1,5 +1,4 @@
-//! The scope of a close's free of a device's DMA regions, held to the
-//! console captures of the pools of devices 0, 1 and 2 of bus 1.
+//! Tests DMA region reuse after closing each of devices 0, 1 and 2 of bus 1.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -178,8 +177,6 @@ fn first_region(device: OpenDevice) -> DmaRegion {
     }
 }
 
-/// The kernel's allocate call for `region` of `device`: flags 0 for
-/// device 0 and 1 for devices 1 and 2.
 fn allocate(device: OpenDevice, region: DmaRegion) -> HypercallRequest {
     let flags = u64::from(device != NETWORK_DEVICE);
     call(
@@ -203,12 +200,9 @@ fn address_of(disposition: &HypercallDisposition) -> Option<u64> {
     }
 }
 
-/// The three captured pools share one backend and hold three different
-/// allocator words, so each takes an allocator of its own. A close gives
-/// the closed device its first captured region again and leaves the
-/// other devices' regions.
 #[test]
 fn a_close_resets_its_own_device_alone_as_the_captured_allocator_words_differ() {
+    // The captures show one backend with a distinct allocator word for each pool.
     let pools = captured_pools();
     let backends: BTreeSet<u64> = pools.iter().map(|&(_, backend, _)| backend).collect();
     assert_eq!(backends.len(), 1, "{pools:X?}");

@@ -3,13 +3,9 @@
 use super::*;
 use cellgov_ps3_abi::lv2::process::ALL_PROCESS_OBJECT_CLASS_IDS;
 
-/// Drives off [`ALL_PROCESS_OBJECT_CLASS_IDS`] so a new constant
-/// landing in `cellgov_ps3_abi::lv2::process` without a
-/// `count_for_class` arm shows up as a test failure rather than
-/// as a silent zero forever. Empty host: every documented class
-/// reports 0.
 #[test]
 fn count_for_class_covers_every_documented_class_id() {
+    // A new class id needs a `count_for_class` arm even when its count starts at zero.
     let host = Lv2Host::new();
     let counts = ProcessCounts::new();
     for &class in ALL_PROCESS_OBJECT_CLASS_IDS {
@@ -33,14 +29,9 @@ fn two_live_rwlock_sets_of_one_size_hash_apart() {
     assert_eq!(a.sync_term(), b.sync_term());
 }
 
-/// Catches the strongest realistic regression: someone adds a
-/// constant to [`ALL_PROCESS_OBJECT_CLASS_IDS`] (so the coverage
-/// test passes vacuously) but forgets to add a `count_for_class`
-/// arm. Bumping each counter and asserting at least one class
-/// becomes nonzero exercises the wiring beyond the empty-host
-/// case.
 #[test]
 fn each_counter_bump_moves_a_documented_class() {
+    // A zero count alone cannot distinguish an empty class from a missing dispatch arm.
     let host = Lv2Host::new();
     let mut counts = ProcessCounts::new();
     for (label, bump, expected_class) in [

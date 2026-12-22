@@ -16,38 +16,29 @@ use cellgov_time::GuestTicks;
 
 use super::mfc_exception_console_tests::{run_on, Issue, EXIT_DONE, FILL};
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "spu_mfc_segment_edges";
 
 /// The bytes before the case records, and each record's length.
 const HEADER: usize = 80;
 const RECORD: usize = 72;
 
-/// The case count of the capture.
 const CASES: usize = 8;
 
 /// The first word of the stack line that the probe marks before a case.
 const STACK_MARK: u32 = 0x5EED_0006;
 
-/// One case's answers.
 struct Case {
     /// The receive's answer: 0 when the event came.
     received: u32,
-    /// The event's cause.
     cause: u32,
-    /// MFC_DAR.
     dar: u64,
-    /// How the group's join ended.
     join_cause: u32,
-    /// The SPU's report marker.
     marker: u32,
     /// The line's first word after the case, for the cases that read it.
     after: u32,
-    /// The line's address.
     target: u64,
 }
 
-/// The cases of the capture.
 fn console() -> Vec<Case> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let p = cellgov_micro_suite::frame_payload(&path);
@@ -89,13 +80,13 @@ fn refusal(memory: &GuestMemory, direction: DmaDirection, ea: u64) -> Option<(u3
     }
 }
 
-/// CellGov's MFC raises the console's cause and MFC_DAR for each case
-/// but the PPU thread's stack, whose region CellGov backs. The group's
-/// exception event differs on the unmapped pages: the kernel's answer to
-/// a data-storage refusal there is not modelled, so the runtime keeps
-/// the refusal for the host.
 #[test]
 fn spu_commands_beyond_the_program_segments_are_refused_as_on_the_console_but_on_the_stack() {
+    // CellGov's MFC raises the console's cause and MFC_DAR for each case
+    // but the PPU thread's stack, whose region CellGov backs. The group's
+    // exception event differs on the unmapped pages: the kernel's answer to
+    // a data-storage refusal there is not modelled, so the runtime keeps
+    // the refusal for the host.
     let cases = console();
     let anchor = 0x3000_0000;
     let region_of =

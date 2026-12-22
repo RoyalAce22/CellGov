@@ -33,7 +33,6 @@ fn kernel_call() -> HypercallRequest {
     }
 }
 
-/// A 4.93 hypervisor that holds the object that `change` constructs.
 fn holding(change: impl Into<StateChange>) -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
@@ -41,19 +40,16 @@ fn holding(change: impl Into<StateChange>) -> Hypervisor {
     hv
 }
 
-/// A 4.93 hypervisor that holds a port with the id `id`.
 fn holding_port(id: u64) -> Hypervisor {
     holding(InterruptChange::PortConstructed(EventReceivePort::new(id)))
 }
 
-/// A 4.93 hypervisor that holds an irq outlet with the id `id`.
 fn holding_outlet(id: u64) -> Hypervisor {
     holding(InterruptChange::OutletConstructed(EventReceivePort::new(
         id,
     )))
 }
 
-/// A 4.93 hypervisor that holds a logical SPE with the spe id `id`.
 fn holding_spe(id: u64) -> Hypervisor {
     holding(SpeChange::Constructed(LogicalSpe {
         id,
@@ -100,12 +96,12 @@ fn layout(first_object_id: u64) -> Option<HeldIdLayout> {
     })
 }
 
-/// lv1 gives a new object the lowest free id of the table
-/// [OFW-4.93 lv1 a:0x2CA3DC-0x2CA42C]. The boot vas id 2 is its answer
-/// only while ids 0 and 1 are held. A port holds an id here, or an
-/// object below the first port call's id.
 #[test]
 fn the_boot_vas_id_is_the_answer_only_while_each_lower_id_is_held() {
+    // lv1 gives a new object the lowest free id of the table
+    // [OFW-4.93 lv1 a:0x2CA3DC-0x2CA42C]. The boot vas id 2 is its answer
+    // only while ids 0 and 1 are held. A port holds an id here, or an
+    // object below the first port call's id.
     // (first_object_id, held port ids, expected refusal)
     let rows: [(u64, &[u64], Option<&str>); 7] = [
         (0, &[], Some(LOWER_FREE)),

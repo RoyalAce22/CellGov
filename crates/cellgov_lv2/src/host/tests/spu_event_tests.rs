@@ -43,7 +43,6 @@ fn host_with_group(declared: u32, initialized: u32) -> Lv2Host {
     host
 }
 
-/// A new event queue's id.
 fn queue(host: &mut Lv2Host) -> u32 {
     let rt = FakeRuntime::new(RT_BYTES);
     match host.dispatch(
@@ -284,7 +283,6 @@ fn a_thread_port_connect_checks_the_ids_then_the_arguments_then_the_port() {
         ),
         errno::CELL_EINVAL.into()
     );
-    // An unknown queue with bad arguments is still ESRCH: ids first.
     assert_eq!(
         thread_connect(&mut host, thread(0), 999, 2, event::PORT_COUNT),
         errno::CELL_ESRCH.into()
@@ -315,7 +313,6 @@ fn a_thread_port_disconnect_removes_the_queue_and_refuses_an_unconnected_port() 
         thread_disconnect(&mut host, 999, event::THREAD_USER, 5),
         errno::CELL_ESRCH.into()
     );
-    // The thread check beats bad arguments.
     assert_eq!(
         thread_disconnect(&mut host, 999, 2, event::PORT_COUNT),
         errno::CELL_ESRCH.into()
@@ -406,7 +403,6 @@ fn an_all_threads_connect_takes_the_lowest_free_requested_port_on_every_thread()
         connect_all(&mut host, 1, q, 0, PORT_PTR).0,
         errno::CELL_EINVAL.into()
     );
-    // The zero-mask check beats an unknown group.
     assert_eq!(
         connect_all(&mut host, 999, q, 0, PORT_PTR).0,
         errno::CELL_EINVAL.into()
@@ -419,7 +415,6 @@ fn an_all_threads_connect_takes_the_lowest_free_requested_port_on_every_thread()
         connect_all(&mut host, 1, 999, 1, PORT_PTR).0,
         errno::CELL_ESRCH.into()
     );
-    // An unknown queue beats the null-pointer check.
     assert_eq!(
         connect_all(&mut host, 1, 999, 1, 0).0,
         errno::CELL_ESRCH.into()
@@ -428,7 +423,6 @@ fn an_all_threads_connect_takes_the_lowest_free_requested_port_on_every_thread()
         connect_all(&mut host, 1, q, 1, 0),
         (errno::CELL_EFAULT.into(), vec![])
     );
-    // The refused call connected nothing.
     assert_eq!(host.thread_groups().thread_port_queue(thread(0), 0), None);
     assert_eq!(host.thread_groups().thread_port_queue(thread(1), 0), None);
     // Port 1 is taken on one thread, so the mask 0b0110 lands on port 2.
@@ -462,7 +456,6 @@ fn an_all_threads_connect_needs_every_declared_slot_initialized() {
         connect_all(&mut host, 1, q, 1, PORT_PTR).0,
         errno::CELL_ESTAT.into()
     );
-    // The state check beats the null-pointer check.
     assert_eq!(
         connect_all(&mut host, 1, q, 1, 0).0,
         errno::CELL_ESTAT.into()
@@ -479,7 +472,6 @@ fn an_all_threads_disconnect_clears_the_port_on_every_thread() {
         disconnect_all(&mut host, 1, event::PORT_COUNT),
         errno::CELL_EINVAL.into()
     );
-    // The port check beats an unknown group.
     assert_eq!(
         disconnect_all(&mut host, 999, event::PORT_COUNT),
         errno::CELL_EINVAL.into()

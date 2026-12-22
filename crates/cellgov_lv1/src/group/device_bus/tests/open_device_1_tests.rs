@@ -82,10 +82,10 @@ fn an_open_of_bus_1_device_1_that_is_open_gets_busy_and_no_change() {
     );
 }
 
-/// Each device keeps its own open flag at +108
-/// [OFW-4.93 lv1 a:0x2280A0-0x2280BC].
 #[test]
 fn an_open_of_device_0_or_device_1_does_not_depend_on_the_other_one() {
+    // Each device keeps its own open flag at +108
+    // [OFW-4.93 lv1 a:0x2280A0-0x2280BC].
     assert_eq!(
         open_device(&kernel_call(), Some("4.93"), &opened(&[BUS_1_DEVICE_0])),
         opens(BUS_1_DEVICE_1)
@@ -119,11 +119,11 @@ fn the_device_1_answer_ignores_r5() {
     }
 }
 
-/// The 4.93 kernel opens device 0 of bus 1 and then device 1
-/// [OFW-4.93 lv2_kernel a:0x80000000000936cc-0x80000000000936ec]
-/// [OFW-4.93 lv2_kernel a:0x8000000000093634-0x8000000000093664].
 #[test]
 fn the_hypervisor_opens_device_0_then_device_1_as_the_kernel_does() {
+    // The 4.93 kernel opens device 0 of bus 1 and then device 1
+    // [OFW-4.93 lv2_kernel a:0x80000000000936cc-0x80000000000936ec]
+    // [OFW-4.93 lv2_kernel a:0x8000000000093634-0x8000000000093664].
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     assert_eq!(r3_of(&hv.dispatch(&request(0, 0))), Some(0));

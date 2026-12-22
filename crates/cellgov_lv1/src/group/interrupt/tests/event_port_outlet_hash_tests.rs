@@ -1,6 +1,4 @@
-//! The state keeps the irq outlets apart from the ports and hashes them
-//! under a lane source of their own. A port call does not take the id of
-//! an outlet.
+//! The state hashes IRQ outlets under their own lane source.
 
 use super::*;
 use crate::group::interrupt::object_table::support::boot_space_and_ports;
@@ -17,12 +15,9 @@ fn outlets(outlets: &[EventReceivePort]) -> EventReceivePortState {
     state
 }
 
-/// The list holds every nonzero lane of a state with one outlet, of id
-/// 13, connected to plug 9 of thread 7 of the logical PPE 5. Each field
-/// has a different value, so a field that moves to another lane changes
-/// the sum.
 #[test]
 fn connected_outlet_sync_term_lane_vector_golden() {
+    // Use distinct values for the outlet ID, PPE ID, thread and plug to catch field swaps.
     let lane = |field, value| contribution(LaneIndex::new(144, 0, field, 0), value);
     let state = outlets(&[EventReceivePort {
         id: 13,
@@ -45,8 +40,6 @@ fn connected_outlet_sync_term_lane_vector_golden() {
     assert_eq!(state.sync_term(), sum);
 }
 
-/// The list holds every nonzero lane of a state with the outlets 15 and
-/// 13, constructed in that order: id 13 is object 0 and id 15 is object 1.
 #[test]
 fn two_outlets_take_objects_0_and_1_in_id_order_golden() {
     let lane = |object, field, value| contribution(LaneIndex::new(144, object, field, 0), value);
@@ -98,11 +91,11 @@ fn a_connect_step_replaces_the_outlet_moves_its_term_and_adds_no_port() {
     assert_eq!(state.ports(), &BTreeMap::new());
 }
 
-/// The 4.93 kernel's port call in the setup of the record of thread 0
-/// [OFW-4.93 lv2_kernel a:0x8000000000007d8c], with an outlet that holds
-/// the id that the capture gives that call.
 #[test]
 fn a_port_call_whose_id_an_outlet_holds_is_refused() {
+    // The 4.93 kernel's port call in the setup of the record of thread 0
+    // [OFW-4.93 lv2_kernel a:0x8000000000007d8c], with an outlet that holds
+    // the id that the capture gives that call.
     let r = HypercallRequest {
         unit: UnitId::new(1),
         number: CONSTRUCT_EVENT_RECEIVE_PORT,

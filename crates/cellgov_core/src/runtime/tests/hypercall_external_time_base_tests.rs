@@ -60,13 +60,13 @@ impl ExecutionUnit for Sibling {
     fn snapshot(&self) {}
 }
 
-/// [PPC-Book3 p:81 s:6.3] The decrementer counts down at the time base
-/// rate. At the take, the decrementer is positive at the thread's own
-/// clock and negative at the sibling's later read. The thread's next read
-/// gets the later time base, so lv1's handler finds the decrementer
-/// negative [OFW-4.93 lv1 a:0x2C632C-0x2C6334].
 #[test]
 fn a_take_after_a_sibling_read_a_later_time_base_reads_the_decrementer_there() {
+    // [PPC-Book3 p:81 s:6.3] The decrementer counts down at the time base
+    // rate. At the take, the decrementer is positive at the thread's own
+    // clock and negative at the sibling's later read. The thread's next read
+    // gets the later time base, so lv1's handler finds the decrementer
+    // negative [OFW-4.93 lv1 a:0x2C632C-0x2C6334].
     let mut rt = runtime(PLUG_BIT);
     rt.register_unit_with(|id| Sibling { id, stepped: false });
     let mut script = setup();

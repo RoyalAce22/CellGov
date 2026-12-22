@@ -75,7 +75,6 @@ fn cond(case: usize, pshared: u32) -> Vec<u32> {
     vec![pshared, flags, hi, lo, 0, 0]
 }
 
-/// The probe's 84 cases, in payload order.
 fn cases() -> Vec<Create> {
     let mut out: Vec<Create> = Vec::new();
     let push = |out: &mut Vec<Create>, number, destroy, words: Vec<u32>| {
@@ -177,7 +176,6 @@ fn cases() -> Vec<Create> {
         at: None,
         mapped: 0,
     });
-    // The swaps.
     let k = out.len();
     let w = m(
         k,

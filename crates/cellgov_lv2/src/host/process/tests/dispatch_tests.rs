@@ -101,8 +101,6 @@ fn set_title_id_keeps_the_first_nine_bytes_and_cuts_the_rest() {
     }
 }
 
-// ---- spawn / exit / exit2 / get_status ----
-
 const PID_OUT: u32 = 0x20;
 const BLOCK: u32 = 0x40;
 const PATH_STR: u64 = 0x200;
@@ -218,7 +216,6 @@ fn spawn_with_table_off_at_block_size_returns_efault() {
 fn spawn_with_empty_pointer_table_returns_efault() {
     let mut host = spawn_host();
     let mut mem = spawn_memory();
-    // argv[0] slot NULLed: zero entries before the terminator.
     commit(&mut mem, u64::from(BLOCK) + 16, &0u64.to_be_bytes());
     let rt = FakeRuntime::with_memory(mem);
     assert_eq!(
@@ -352,7 +349,6 @@ fn exit2_with_non_empty_argv_witnesses_the_unmodeled_exitspawn() {
 fn exit2_with_an_unreadable_param_block_exits_but_is_not_silent() {
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x1000);
-    // Param block entirely outside guest memory.
     let d = host.dispatch_process_exit2(0, 0x2000, 0x30, 0, UnitId::new(0), &rt);
     assert_eq!(d, Lv2Dispatch::immediate(0));
     assert_eq!(
@@ -434,7 +430,6 @@ fn getpid_and_getppid_answer_for_the_calling_process() {
         .insert_child(FIRST_CHILD_PID, child_entry()));
     host.bind_unit_process(child_unit, FIRST_CHILD_PID);
 
-    // Boot-bound units keep the pre-spawn constants byte-identically.
     assert_eq!(
         host.dispatch_process_get_pid(boot_unit),
         Lv2Dispatch::immediate(cellgov_ps3_abi::lv2::process::BOOT_PROCESS_PID.into())

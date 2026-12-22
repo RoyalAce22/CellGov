@@ -334,7 +334,6 @@ fn commit_validation_failure_traces_as_fault_discarded() {
             assert_eq!(*writes_committed, 0);
             assert_eq!(*effects_deferred, 0);
             assert!(*fault_discarded);
-            // Invariant: epoch advances on every commit boundary, including faults.
             assert_eq!(*epoch_after, Epoch::new(1));
         }
         _ => unreachable!(),
@@ -343,11 +342,6 @@ fn commit_validation_failure_traces_as_fault_discarded() {
 
 #[test]
 fn commit_reserved_write_traces_as_fault_discarded() {
-    // Staging-path counterpart to commit_validation_failure_traces_as_fault_discarded:
-    // covers the ReservedWrite branch of the shared validate_write
-    // predicate, where the unmapped test only covers the Unmapped
-    // branch. Together they ensure both branches of the shared
-    // predicate gate the staging-path commit.
     use cellgov_effects::WritePayload;
     use cellgov_mem::{ByteRange, GuestAddr, PageSize, Region, RegionAccess};
     use cellgov_trace::{TraceReader, TraceRecord};
@@ -978,7 +972,6 @@ fn a_blocked_syscall_traces_its_return_at_wake_time_not_at_dispatch() {
     assert_eq!(code, 0, "usleep completes with CELL_OK");
     assert_eq!(
         time,
-        // 50 us.
         park_time.raw() + 159_600,
         "delivered at the deadline the time-warp jumped to"
     );

@@ -160,10 +160,10 @@ fn sync_term_distinguishes_raw_put_from_masked_equivalent() {
     assert_ne!(raw.sync_term(), masked.sync_term());
 }
 
-/// Computed outside the crate from the SplitMix64 key stream of the
-/// sync-state lanes.
 #[test]
 fn cursor_term_wire_format_golden() {
+    // Computed outside the crate from the SplitMix64 key stream of the
+    // sync-state lanes.
     assert_eq!(
         RsxFifoCursor::new().sync_term(),
         0x5ca5_cf3e_1811_cddb_b6b9_c23d_789c_9c53

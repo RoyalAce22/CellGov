@@ -151,7 +151,6 @@ fn a_root_only_type_needs_root_permission_and_its_single_thread() {
 fn a_container_type_takes_a_container_that_exists() {
     let mut host = Lv2Host::new();
     let rt = rt_with_type(spu::group_type::MEMORY_FROM_CONTAINER);
-    // The attribute's container word reads 0.
     assert_eq!(
         create(&mut host, &rt, 1, ATTR_PTR),
         errno::CELL_ESRCH.into()

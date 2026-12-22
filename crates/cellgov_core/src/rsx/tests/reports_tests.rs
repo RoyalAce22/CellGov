@@ -3,14 +3,14 @@
 use super::*;
 use core::mem::offset_of;
 
-/// 0x9400 is the sum of the three blocks: 1024 u32 semaphore slots
-/// (0x1000), then 64 notify and 2048 report entries at a 16-byte
-/// stride (0x400 and 0x8000). Notify therefore starts at 0x1000 and
-/// report at 0x1400. libgcm_sys.sprx confirms the semaphore span and
-/// the report stride: its label-address getter masks the index into a
-/// 0x1000-byte window, and its report-address getter scales by 16.
 #[test]
 fn rsx_reports_size_is_9400() {
+    // 0x9400 is the sum of the three blocks: 1024 u32 semaphore slots
+    // (0x1000), then 64 notify and 2048 report entries at a 16-byte
+    // stride (0x400 and 0x8000). Notify therefore starts at 0x1000 and
+    // report at 0x1400. libgcm_sys.sprx confirms the semaphore span and
+    // the report stride: its label-address getter masks the index into a
+    // 0x1000-byte window, and its report-address getter scales by 16.
     assert_eq!(reports::SIZE, 0x9400);
 }
 
@@ -50,13 +50,13 @@ fn rsx_dma_control_total_size() {
     assert_eq!(RSX_DMA_CONTROL_SIZE, 0x58);
 }
 
-/// The `lv2_rsx_answers` capture reads libgcm's control register at the
-/// block's base plus `0x40`. The `rsx_channel_semaphore_methods`
-/// capture reads `ref` 8 bytes past that register and finds the value
-/// each SET_REFERENCE wrote. Every read of `put` and `get` it takes
-/// finds the two equal, so it does not tell those two slots apart.
 #[test]
 fn rsx_dma_control_put_get_ref_offsets() {
+    // The `lv2_rsx_answers` capture reads libgcm's control register at the
+    // block's base plus `0x40`. The `rsx_channel_semaphore_methods`
+    // capture reads `ref` 8 bytes past that register and finds the value
+    // each SET_REFERENCE wrote. Every read of `put` and `get` it takes
+    // finds the two equal, so it does not tell those two slots apart.
     assert_eq!(offset_of!(RsxDmaControl, put), 0x40);
     assert_eq!(offset_of!(RsxDmaControl, get), 0x44);
     assert_eq!(offset_of!(RsxDmaControl, ref_value), 0x48);
@@ -68,12 +68,9 @@ fn rsx_dma_control_reserved_tail_offsets() {
     assert_eq!(offset_of!(RsxDmaControl, unk1), 0x54);
 }
 
-/// Not independently attested. The driver-info block is written by the
-/// kernel, which is not in the readable firmware set, and libgcm only
-/// reads individual fields out of it -- never its length. A dump of the
-/// region from a console would settle the total.
 #[test]
 fn rsx_driver_info_size_is_12f8() {
+    // The `lv2_rsx_answers` probe read a fixed 0x12F8-byte span. The total size is unverified.
     assert_eq!(driver_info::SIZE, 0x12F8);
 }
 
@@ -136,18 +133,10 @@ fn rsx_context_new_is_pristine() {
     assert_eq!(ctx.mem_addr, 0);
 }
 
-/// Not independently attested. These are the offsets from the RSX
-/// memory base at which `sys_rsx_context_allocate`'s OUT pointers
-/// land. The kernel that picks them is not in the readable firmware
-/// set, and libgcm takes the pointers as given. A console probe of
-/// the syscall's OUT values would settle them.
-///
-/// These constants are offsets in the context window, which the
-/// `lv2_rsx_answers` capture places. The `rsx_driver_queue_flags`
-/// capture reads the driver-info block 1 MiB below label 0, which fits
-/// the distance between the two region offsets but pins neither base.
 #[test]
 fn reservation_region_bases_are_pinned_and_do_not_overlap() {
+    // The `rsx_driver_queue_flags` probe checks driver-info fields 1 MiB below label 0.
+    // The individual offsets from the RSX memory base still need direct evidence.
     assert_eq!(region::DRIVER_INFO_OFFSET, 0x0010_0000);
     assert_eq!(region::REPORTS_OFFSET, 0x0020_0000);
     assert_eq!(region::CONTEXT_RESERVATION, 0x0030_0000);

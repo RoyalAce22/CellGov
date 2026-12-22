@@ -58,11 +58,11 @@ fn every_selector_gets_minus_6_zero_extended_with_the_console_fields() {
     }
 }
 
-/// [OFW-4.93 lv1 a:0x244EC8-0x244EE0] with the case at
-/// [OFW-4.93 lv1 a:0x244E88-0x244E94]. The capability check keeps bit 63
-/// alone, so a doubleword with every other bit set also gives the case.
 #[test]
 fn selector_5_gets_294_or_296_from_the_flag_byte_when_bit_63_is_clear() {
+    // [OFW-4.93 lv1 a:0x244EC8-0x244EE0] with the case at
+    // [OFW-4.93 lv1 a:0x244E88-0x244E94]. The capability check keeps bit 63
+    // alone, so a doubleword with every other bit set also gives the case.
     let cases = [(0, 294), (1, 296), (0xFF, 296)];
     let capabilities = [0, 0xFFFF_FFFF_FFFF_FFFE];
     assert_eq!(cases.len() * capabilities.len(), 6);
@@ -81,10 +81,10 @@ fn selector_5_gets_294_or_296_from_the_flag_byte_when_bit_63_is_clear() {
     }
 }
 
-/// The kernel's first request 4 has the selector 1
-/// [OFW-4.93 lv2_kernel a:0x80000000000A384C-0x80000000000A385C].
 #[test]
 fn the_hypervisor_fails_the_kernels_first_request_4_with_minus_6_without_a_state_change() {
+    // The kernel's first request 4 has the selector 1
+    // [OFW-4.93 lv2_kernel a:0x80000000000A384C-0x80000000000A385C].
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let open = HypercallRequest {

@@ -63,7 +63,6 @@ fn sc(host: &mut Lv2Host, unit: UnitId, number: u64, args: [u64; 4]) -> (u64, Op
     }
 }
 
-/// Create through `number` from `unit` and return the id it writes.
 fn create(host: &mut Lv2Host, unit: UnitId, number: u64, args: [u64; 4]) -> u32 {
     let (code, id) = sc(host, unit, number, args);
     assert_eq!(code, 0, "create {number}");

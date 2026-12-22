@@ -1,6 +1,4 @@
-//! The hypervisor answers the 4.93 kernel's six type 0 calls with the spe
-//! ids, the areas and the second areas that the reference console's
-//! kernel holds, read from the committed capture
+//! Checks the six type 0 SPE constructs against the console object fields in
 //! `tests/micro/lv2/lv2_logical_spe_type_0_objects`.
 
 use super::capture_tests::peek_field;
@@ -139,12 +137,12 @@ fn a_type_0_call_after_the_six_is_refused_for_a_held_spe_id() {
     );
 }
 
-/// The kernel destroys a type 0 SPE with hypercall 54 on its id
-/// [OFW-4.93 lv2_kernel a:0x80000000000362d4-0x8000000000036324], and
-/// lv1 releases the id. A construct after the six then checks the
-/// destroyed call, whose released id gives the released refusal.
 #[test]
 fn a_type_0_call_after_a_destroy_checks_the_destroyed_call() {
+    // The kernel destroys a type 0 SPE with hypercall 54 on its id
+    // [OFW-4.93 lv2_kernel a:0x80000000000362d4-0x8000000000036324], and
+    // lv1 releases the id. A construct after the six then checks the
+    // destroyed call, whose released id gives the released refusal.
     let mut spes = LogicalSpeState::default();
     let calls: Vec<&GameOsSpeCall> = game_os_spe_calls_at("4.93", TYPE_0_SC).collect();
     assert_eq!(calls.len(), 6);
@@ -157,9 +155,6 @@ fn a_type_0_call_after_a_destroy_checks_the_destroyed_call() {
     assert_eq!(next_call("4.93", TYPE_0_SC, &spes), Some(calls[1]));
 }
 
-/// A destroyed call is not the next call while a later call is still
-/// unmade: the next call is the first that the hypervisor neither holds
-/// nor destroyed.
 #[test]
 fn a_type_0_call_after_a_destroy_with_a_call_unmade_gets_the_first_unmade_call() {
     let mut spes = LogicalSpeState::default();
@@ -171,10 +166,10 @@ fn a_type_0_call_after_a_destroy_with_a_call_unmade_gets_the_first_unmade_call()
     assert_eq!(next_call("4.93", TYPE_0_SC, &spes), Some(calls[2]));
 }
 
-/// The kernel's io irq outlets hold ids 28 to 31, below the first type 0
-/// spe id. Without them, lv1 would give the SPE a lower id.
 #[test]
 fn a_type_0_call_before_the_io_irq_outlets_is_refused_for_a_free_lower_id() {
+    // The kernel's io irq outlets hold ids 28 to 31, below the first type 0
+    // spe id. Without them, lv1 would give the SPE a lower id.
     let mut hv = before_the_type_0_calls(false);
     let r = type_0_call();
     assert_eq!(

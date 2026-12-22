@@ -98,7 +98,6 @@ impl ExecutionUnit for WriteThenCall {
     fn snapshot(&self) {}
 }
 
-/// Steps the one unit that writes at `to` and calls, and commits its step.
 fn commit_write_then_call(rt: &mut Runtime, to: u64) -> Result<(), CommitError> {
     rt.register_unit_with(|id| WriteThenCall { id, to });
     let mut step = rt.step().expect("the unit's step");

@@ -7,7 +7,6 @@ fn masked(mask: u64) -> NetworkState {
     state
 }
 
-/// The list holds every nonzero lane of a state with a mask set.
 #[test]
 fn interrupt_mask_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(234, 0, field, 0), value);

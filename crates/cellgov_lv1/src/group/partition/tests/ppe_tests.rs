@@ -31,8 +31,8 @@ fn record_id_address(thread: u64) -> u64 {
     0x8000_0000_0036_8f80 + 640 * thread + 0x08
 }
 
-/// The logical PPE id that the capture [`LOGICAL_PPE_RECORD_CAPTURE`]
-/// reads in the record of each hardware thread. Both reads must agree.
+/// Reads the logical PPE id from each hardware thread's record in
+/// [`LOGICAL_PPE_RECORD_CAPTURE`] and checks that the ids agree.
 fn captured_id() -> u64 {
     let path = cellgov_micro_suite::required_capture!(LOGICAL_PPE_RECORD_CAPTURE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);

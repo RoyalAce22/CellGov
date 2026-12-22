@@ -75,12 +75,12 @@ fn a_first_open_of_each_table_device_answers_0_and_keeps_r5() {
     }
 }
 
-/// The partition check returns -9 for a used slot that holds the caller's
-/// partition [OFW-4.93 lv1 a:0x254734], sign-extended
-/// [OFW-4.93 lv1 a:0x254678], and the open function clears the high word
-/// [OFW-4.93 lv1 a:0x237630].
 #[test]
 fn an_open_of_a_held_table_device_gets_busy_and_no_change() {
+    // The partition check returns -9 for a used slot that holds the caller's
+    // partition [OFW-4.93 lv1 a:0x254734], sign-extended
+    // [OFW-4.93 lv1 a:0x254678], and the open function clears the high word
+    // [OFW-4.93 lv1 a:0x237630].
     let busy =
         HypercallDisposition::Answered(HypercallAnswer::lv1_status(0x0000_0000_FFFF_FFF7, [0; 7]));
     for device in table_devices() {

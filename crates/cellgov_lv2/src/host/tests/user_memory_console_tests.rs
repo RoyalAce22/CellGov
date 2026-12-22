@@ -20,7 +20,6 @@ const INFO_PTR: u64 = 0x100;
 const CID_PTR: u64 = 0x108;
 const MIB: u64 = 0x10_0000;
 
-/// The probe's payload words.
 fn words(probe: &str) -> Vec<u64> {
     console_payload(probe)
         .as_chunks::<8>()

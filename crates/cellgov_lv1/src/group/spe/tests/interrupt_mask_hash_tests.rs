@@ -18,7 +18,6 @@ fn masks(list: &[InterruptMask]) -> InterruptMaskState {
     state
 }
 
-/// The list holds every nonzero lane of a state with `mask(11, 2)`.
 #[test]
 fn interrupt_mask_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(195, 0, field, 0), value);
@@ -28,7 +27,6 @@ fn interrupt_mask_sync_term_lane_vector_golden() {
     assert_eq!(masks(&[mask(11, 2)]).sync_term(), sum);
 }
 
-/// The state sets the mask of spe 12 first.
 #[test]
 fn interrupt_mask_sync_term_numbers_the_masks_in_spe_id_and_class_order() {
     let lane = |object, field, value| contribution(LaneIndex::new(195, object, field, 0), value);
@@ -91,10 +89,10 @@ fn a_new_mask_replaces_only_the_mask_of_its_spe_and_class() {
     assert_eq!(replaced.masks()[&(11, 1)].mask, 7);
 }
 
-/// The base constructor of each interrupt object stores 0 at +112
-/// [OFW-4.93 lv1 a:0x2FC3B8].
 #[test]
 fn a_mask_of_0_leaves_the_state_and_term_of_no_mask() {
+    // The base constructor of each interrupt object stores 0 at +112
+    // [OFW-4.93 lv1 a:0x2FC3B8].
     let mut state = masks(&[mask(11, 0), mask(11, 2)]);
     state.set(InterruptMask {
         mask: 0,

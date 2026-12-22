@@ -71,10 +71,10 @@ fn kept(spe: u64, class: u64, mask: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(answer)
 }
 
-/// The kernel's first call of its boot loop passes the class 0 and the
-/// mask 0 [OFW-4.93 lv2_kernel a:0x800000000004f820-0x800000000004f834].
 #[test]
 fn the_first_boot_call_keeps_the_mask_0_with_r3_to_r10_cleared() {
+    // The kernel's first call of its boot loop passes the class 0 and the
+    // mask 0 [OFW-4.93 lv2_kernel a:0x800000000004f820-0x800000000004f834].
     let d = set_interrupt_mask(
         &request(boot_spe_id(), 0, 0),
         Some("4.93"),
@@ -88,12 +88,12 @@ fn the_first_boot_call_keeps_the_mask_0_with_r3_to_r10_cleared() {
     assert_eq!(d, kept(boot_spe_id(), 0, 0));
 }
 
-/// lv1's method ANDs r5 with the class's doubleword of its table, which
-/// is 0xFFFFFFFE_FFFFFFF7 for class 0 and has each bit set for classes 1
-/// and 2 [OFW-4.93 lv1 a:0x2FA24C-0x2FA25C]
-/// [OFW-4.93 lv1 a:0x329A98-0x329AAC].
 #[test]
 fn each_class_keeps_the_bits_of_r5_that_lv1_keeps_for_the_class() {
+    // lv1's method ANDs r5 with the class's doubleword of its table, which
+    // is 0xFFFFFFFE_FFFFFFF7 for class 0 and has each bit set for classes 1
+    // and 2 [OFW-4.93 lv1 a:0x2FA24C-0x2FA25C]
+    // [OFW-4.93 lv1 a:0x329A98-0x329AAC].
     let cases = [
         (0, 7, 7),
         (0, u64::MAX, 0xFFFF_FFFE_FFFF_FFF7),
@@ -119,10 +119,10 @@ fn each_class_keeps_the_bits_of_r5_that_lv1_keeps_for_the_class() {
     }
 }
 
-/// lv1's worker checks the class before it looks up r3
-/// [OFW-4.93 lv1 a:0x2FE340] [OFW-4.93 lv1 a:0x2FE36C].
 #[test]
 fn a_class_above_2_gets_minus_17_marked_for_r4_whatever_r3_names() {
+    // lv1's worker checks the class before it looks up r3
+    // [OFW-4.93 lv1 a:0x2FE340] [OFW-4.93 lv1 a:0x2FE36C].
     let class_refusal = HypercallDisposition::Answered(HypercallAnswer::lv1_status(
         SET_SPE_INTERRUPT_MASK_CLASS_R3,
         [],
@@ -143,10 +143,10 @@ fn a_class_above_2_gets_minus_17_marked_for_r4_whatever_r3_names() {
     }
 }
 
-/// lv1's handler gives only r3 to r5 to the worker
-/// [OFW-4.93 lv1 a:0x2FE600-0x2FE60C].
 #[test]
 fn r6_to_r10_do_not_change_the_answer() {
+    // lv1's handler gives only r3 to r5 to the worker
+    // [OFW-4.93 lv1 a:0x2FE600-0x2FE60C].
     let mut r = request(boot_spe_id(), 1, 3);
     r.inputs[3..].copy_from_slice(&[u64::MAX, 1, 2, 3, 0x8000_0000_0000_0000]);
     assert_eq!(
@@ -155,8 +155,6 @@ fn r6_to_r10_do_not_change_the_answer() {
     );
 }
 
-/// The state holds only the boot SPE, so CellGov knows no object at
-/// these ids.
 #[test]
 fn an_spe_id_that_names_no_held_object_is_refused() {
     let what = "an SPE interrupt mask call whose spe id names no object CellGov holds";

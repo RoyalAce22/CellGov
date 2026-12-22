@@ -19,7 +19,6 @@ use strum::VariantArray;
 use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::state::Runtime;
 
-/// The `(addr, len)` of every `invalidate_code` call the unit saw.
 type Calls = Rc<RefCell<Vec<(u64, u64)>>>;
 
 /// Emits `effects` on its one step, and records every
@@ -88,7 +87,6 @@ fn build(effects: Vec<Effect>) -> (Runtime, Calls) {
     (rt, calls)
 }
 
-/// Runs the writer's one step and commits it.
 fn step_and_commit(rt: &mut Runtime) {
     let mut step = rt.step().expect("the writer runs");
     rt.commit_step(&mut step).expect("the batch commits");

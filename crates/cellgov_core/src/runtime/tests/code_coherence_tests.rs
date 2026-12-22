@@ -16,9 +16,7 @@ use cellgov_trace::{SEQUENCE_DCBST, SEQUENCE_ICBI, SEQUENCE_SYNC};
 use super::{code_lines, is_patch_word, touches_code};
 use crate::runtime::{AddressSpaceId, Runtime, UnsyncedCodeFetch};
 
-/// The code word the programs rewrite.
 pub(super) const X: u64 = 0x144;
-/// A word on another code line.
 const Y: u64 = 0x1C0;
 const B_8: u32 = 0x4800_0008;
 pub(super) const NOP: u32 = 0x6000_0000;
@@ -116,7 +114,6 @@ pub(super) fn step(events: &[CodeEvent]) -> Step {
     }
 }
 
-/// The full sequence on the line of `addr`.
 fn sequence(addr: u64) -> [CodeEvent; 4] {
     [
         CodeEvent::Dcbst { addr },

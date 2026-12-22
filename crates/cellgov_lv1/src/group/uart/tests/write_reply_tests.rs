@@ -68,10 +68,7 @@ fn rx_buffer_size() -> u64 {
         .rx_buffer_size
 }
 
-/// The interrupt mask that the 4.93 kernel keeps for [`PORT`].
-///
-/// The value is the mask of [`PORT`]'s record in the committed file of
-/// the capture `lv2_vuart_port_mask`.
+/// Reads the port mask from the `lv2_vuart_port_mask` capture.
 fn kernel_mask() -> u64 {
     let path =
         cellgov_micro_suite::required_peek!(VIRTUAL_UART_PORT_MASK_CAPTURE, "vuart_masks.tsv");
@@ -209,21 +206,21 @@ fn the_kernel_s_completing_write_writes_0x38_bytes_and_queues_the_reply_under_ma
     assert_eq!(complete(&uart), queued(0x38, kernel_reply()));
 }
 
-/// The kernel's read sets the mask 2 after a read of 0 bytes
-/// [OFW-4.93 lv2_kernel a:0x8000000000016b9c-0x8000000000016bc4], and its
-/// open sets the receive trigger to the buffer size less 1. The test reads
-/// the mask of port 10 from the console capture `lv2_vuart_port_mask`.
 #[test]
 fn the_kernel_s_captured_mask_makes_the_completing_write_raise_the_port_s_shadow_bit() {
+    // The kernel's read sets the mask 2 after a read of 0 bytes
+    // [OFW-4.93 lv2_kernel a:0x8000000000016b9c-0x8000000000016bc4], and its
+    // open sets the receive trigger to the buffer size less 1. The test reads
+    // the mask of port 10 from the console capture `lv2_vuart_port_mask`.
     let mask = kernel_mask();
     let uart = after_header(params(rx_buffer_size() - 1, mask), &[]);
     assert_eq!(complete(&uart), raised(queued(0x38, kernel_reply())));
 }
 
-/// The status has the receive bit only when the free bytes are not above
-/// the receive trigger [OFW-4.93 lv1 a:0x2F2208-0x2F2210].
 #[test]
 fn the_captured_mask_raises_the_shadow_bit_only_once_the_free_bytes_reach_the_receive_trigger() {
+    // The status has the receive bit only when the free bytes are not above
+    // the receive trigger [OFW-4.93 lv1 a:0x2F2208-0x2F2210].
     let mask = kernel_mask();
     let free = rx_buffer_size() - kernel_reply().len() as u64;
     let below = after_header(params(free - 1, mask), &[]);
@@ -272,7 +269,6 @@ fn a_reply_past_the_free_bytes_of_the_receive_buffer_is_a_refusal() {
     );
 }
 
-/// The write of `bytes` from [`REQUEST_ADDRESS`] on `uart`.
 fn write_after(uart: &UartState, bytes: &[u8]) -> HypercallDisposition {
     let r = write_request(REQUEST_ADDRESS, bytes.len() as u64);
     let storage = storage(&[(REQUEST_ADDRESS, bytes)]);

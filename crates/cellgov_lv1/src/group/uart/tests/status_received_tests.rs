@@ -38,10 +38,10 @@ fn params(rx: u64, mask: u64) -> VirtualUartPortParams {
     }
 }
 
-/// The status has the receive bit when the buffer size less the count is
-/// not above the receive trigger [OFW-4.93 lv1 a:0x2F2208-0x2F2210].
 #[test]
 fn mask_2_raises_once_the_received_bytes_bring_the_free_bytes_to_the_receive_trigger() {
+    // The status has the receive bit when the buffer size less the count is
+    // not above the receive trigger [OFW-4.93 lv1 a:0x2F2208-0x2F2210].
     let rx = size() - 1;
     let step = |rx, received| shadow_step("4.93", &params(rx, 2), received, false);
     assert_eq!(step(rx, 0), Ok(ShadowStep::Keep));
@@ -51,41 +51,41 @@ fn mask_2_raises_once_the_received_bytes_bring_the_free_bytes_to_the_receive_tri
     assert_eq!(step(rx, 0x48), Ok(ShadowStep::Raise));
 }
 
-/// A set bit stays while the status shares it, and clears once the
-/// status no longer does [OFW-4.93 lv1 a:0x2F2250-0x2F2258]
-/// [OFW-4.93 lv1 a:0x2F2308-0x2F2334].
 #[test]
 fn a_raised_bit_stays_while_shared_and_clears_once_the_bytes_are_read() {
+    // A set bit stays while the status shares it, and clears once the
+    // status no longer does [OFW-4.93 lv1 a:0x2F2250-0x2F2258]
+    // [OFW-4.93 lv1 a:0x2F2308-0x2F2334].
     let rx = size() - 1;
     let step = |received| shadow_step("4.93", &params(rx, 2), received, true);
     assert_eq!(step(0x48), Ok(ShadowStep::Keep));
     assert_eq!(step(0), Ok(ShadowStep::Clear));
 }
 
-/// The receive bit decides the step when the mask holds the transmit bit
-/// too: any shared bit sets the port's one shadow bit
-/// [OFW-4.93 lv1 a:0x2F221C-0x2F224C].
 #[test]
 fn a_reply_under_the_receive_and_transmit_bits_raises_the_shadow_bit() {
+    // The receive bit decides the step when the mask holds the transmit bit
+    // too: any shared bit sets the port's one shadow bit
+    // [OFW-4.93 lv1 a:0x2F221C-0x2F224C].
     assert_eq!(
         shadow_step("4.93", &params(size() - 1, 3), 0x48, false),
         Ok(ShadowStep::Raise)
     );
 }
 
-/// The peer holds no byte, which is not above the transmit trigger 0.
 #[test]
 fn a_reply_under_the_transmit_bit_alone_gets_the_transmit_refusal() {
+    // The peer holds no byte, which is not above the transmit trigger 0.
     assert_eq!(
         shadow_step("4.93", &params(size() - 1, 1), 0x48, false),
         Err(UnmodelledError::new(TX_RAISE))
     );
 }
 
-/// lv1 computes the status after the mask call
-/// [OFW-4.93 lv1 a:0x2F3FB0-0x2F4008].
 #[test]
 fn a_mask_call_on_a_port_whose_buffer_holds_bytes_raises_its_shadow_bit() {
+    // lv1 computes the status after the mask call
+    // [OFW-4.93 lv1 a:0x2F3FB0-0x2F4008].
     let request = |mask| {
         let mut inputs = [0; 8];
         inputs[..3].copy_from_slice(&[PORT, 2, mask]);

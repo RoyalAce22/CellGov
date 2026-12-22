@@ -70,11 +70,10 @@ fn captured_words() -> Vec<(String, u64)> {
 ///
 /// The header is the header of service id 0x0B with 16 payload bytes
 /// [OFW-4.93 lv1 a:0x44BA78-0x44BAA8] [OFW-4.93 lv1 a:0x44DF18-0x44DF24].
-/// The function reads the payload from the console capture: the kernel keeps payload
-/// bytes 1 and 2 at +2032 of its object, the doubleword at payload byte 8
-/// at +2040, and the word at payload byte 4 at +2048
-/// [OFW-4.93 lv2_kernel a:0x8000000000261a94-0x8000000000261ab8]. lv1
-/// sets payload byte 0 to 2 and byte 3 to 0 [OFW-4.93 lv1 a:0x44BAF4-0x44BB14].
+/// The `lv2_system_manager_reply` capture supplies the variable payload bytes.
+/// [OFW-4.93 lv1 a:0x44BAF4-0x44BB14] sets payload byte 0 to 2 and byte 3 to 0.
+///
+/// Facts: `lv1.uart.system_manager.reply_payload_stores`.
 pub(super) fn kernel_reply() -> [u8; 32] {
     let words = captured_words();
     let word = |field: &str| {
@@ -239,11 +238,11 @@ fn rx_params(rx_trigger: u64) -> VirtualUartPortParams {
     }
 }
 
-/// The status has the receive bit only when the free bytes are not above
-/// the receive trigger [OFW-4.93 lv1 a:0x2F2208-0x2F2210]. Port 2's bit
-/// is bit 63 - 2 of shadow doubleword 0 [OFW-4.93 lv1 a:0x2F2214-0x2F2248].
 #[test]
 fn the_reply_raises_the_port_s_shadow_bit_only_once_the_free_bytes_reach_the_receive_trigger() {
+    // The status has the receive bit only when the free bytes are not above
+    // the receive trigger [OFW-4.93 lv1 a:0x2F2208-0x2F2210]. Port 2's bit
+    // is bit 63 - 2 of shadow doubleword 0 [OFW-4.93 lv1 a:0x2F2214-0x2F2248].
     let reply = kernel_reply();
     let free = (rx_buffer_size() - reply.len()) as u64;
     let write_under = |rx_trigger: u64| {

@@ -135,10 +135,10 @@ fn sync_term_distinguishes_entry_values() {
     assert_ne!(a.sync_term(), b.sync_term());
 }
 
-/// Computed outside the crate from the SplitMix64 key stream of the
-/// sync-state lanes.
 #[test]
 fn call_stack_term_wire_format_golden() {
+    // Computed outside the crate from the SplitMix64 key stream of the
+    // sync-state lanes.
     assert_eq!(
         RsxCallStack::new().sync_term(),
         0xd772_3413_58b5_c5e0_85ef_bbc5_0f63_7587

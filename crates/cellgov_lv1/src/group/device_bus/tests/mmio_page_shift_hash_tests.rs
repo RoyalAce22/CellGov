@@ -20,11 +20,10 @@ fn mapped(mappings: &[MmioMapping]) -> DeviceBusState {
     state
 }
 
-/// The list holds every nonzero lane of a state with two mappings, given
-/// out of bus address order: the mapping lanes on source 183 and the page
-/// shift lanes on source 184, both keyed by the mapping's index.
 #[test]
 fn mmio_page_shift_sync_term_lane_vector_golden() {
+    // The mapping lanes and page shift lanes use the same mapping index.
+    // Supply the mappings out of bus address order.
     let lane = |source, object, field, value| {
         contribution(LaneIndex::new(source, object, field, 0), value)
     };

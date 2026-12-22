@@ -473,9 +473,6 @@ fn an_unreadable_mutex_attr_ptr_is_efault_not_default() {
 
 #[test]
 fn a_recursive_relock_returns_ok_and_needs_matching_unlocks_before_the_waiter_wakes() {
-    // Each recursive hold needs a matching unlock: the mutex is
-    // released, and granted to a waiter, only once the count is back
-    // at zero.
     let rt = mutex_attr_runtime(0x1, 0x10, 0x200, 0, 0);
     let mut host = Lv2Host::new();
     let owner_unit = UnitId::new(0);
@@ -546,8 +543,6 @@ fn a_recursive_relock_returns_ok_and_needs_matching_unlocks_before_the_waiter_wa
 
 #[test]
 fn a_saturated_recursive_lock_count_returns_ekresource() {
-    // The recursive lock count is capped at 2^32 - 1, and a mutex
-    // whose count saturates stays owned.
     let rt = mutex_attr_runtime(0x1, 0x10, 0x200, 0, 0);
     let mut host = Lv2Host::new();
     let src = UnitId::new(0);
@@ -755,7 +750,6 @@ fn mutex_lock_from_transient_unit_without_alias_returns_esrch() {
         } => extract_write_u32(&e[0]),
         other => panic!("expected Immediate(0), got {other:?}"),
     };
-    // Transient UnitId not in ppu_threads -> strict ESRCH.
     let transient = UnitId::new(99);
     let r = host.dispatch(
         Lv2Request::MutexLock {
@@ -813,8 +807,6 @@ fn mutex_lock_from_aliased_transient_unit_acquires_as_primary() {
         host.mutexes().lookup(id).unwrap().owner(),
         Some(PpuThreadId::PRIMARY),
     );
-    // Dropping the alias restores the strict ESRCH path for the
-    // retired UnitId.
     let other_transient = UnitId::new(100);
     assert!(host.alias_unit_to_primary(other_transient));
     assert!(host.drop_ppu_thread_alias(other_transient));

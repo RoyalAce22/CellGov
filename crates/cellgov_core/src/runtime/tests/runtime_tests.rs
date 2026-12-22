@@ -520,9 +520,7 @@ fn build_with_rsx_writable() -> Runtime {
     ];
     let mem = GuestMemory::from_regions(regions).expect("regions non-overlapping");
     let mut rt = Runtime::new(mem, Budget::new(1), 100);
-    // Identity iomap over the flat region: IoMap::translate returns
-    // None for un-iomapped offsets, so the FIFO pass needs a seeded
-    // mapping.
+    // The FIFO walker needs an IO map to find the command words.
     rt.lv2_host_mut().seed_rsx_iomap(0, 0, 0x1000);
     rt.lv2_host_mut().seed_rsx_window(TEST_WINDOW);
     rt
@@ -630,11 +628,7 @@ fn build_with_rsx_and_label_region(label_base: u32) -> Runtime {
     let mut rt = Runtime::new(mem, Budget::new(1), 100);
     rt.set_rsx_label_base(cellgov_mem::GuestAddr::new(label_base as u64));
     rt.lv2_host_mut().seed_rsx_window(TEST_WINDOW);
-    // Identity iomap over the flat region so the FIFO advance pass
-    // can translate IO offsets back to EAs. Production records this
-    // via dispatch_sys_rsx_context_iomap; tests record it directly.
-    // IoMap::translate returns None on a miss, so without it the
-    // consumer surfaces HeaderOutOfRange.
+    // The fixture installs the IO map that `sys_rsx_context_iomap` supplies in a guest run.
     rt.lv2_host_mut().seed_rsx_iomap(0, 0, 0x10000);
     rt
 }

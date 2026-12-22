@@ -15,11 +15,11 @@ fn with_shadow(thread: u8, value: u64) -> IrqStateBitmapState {
     bitmaps
 }
 
-/// The raise changes nothing for a bit that the shadow holds
-/// [OFW-4.93 lv1 a:0x2C65F8-0x2C661C]. The thread is running and is not the
-/// caller, yet the raise writes no doubleword and sends no signal.
 #[test]
 fn a_raise_of_a_bit_the_shadow_holds_changes_nothing() {
+    // The raise changes nothing for a bit that the shadow holds
+    // [OFW-4.93 lv1 a:0x2C65F8-0x2C661C]. The thread is running and is not the
+    // caller, yet the raise writes no doubleword and sends no signal.
     let bitmaps = with_shadow(1, PLUG_BIT);
     let ports = EventReceivePortState::default();
     let paused = PausedThreadState::default();
@@ -70,11 +70,11 @@ fn a_raise_of_a_bit_the_shadow_lacks_keeps_the_bits_it_holds() {
     assert_eq!(answer, expected);
 }
 
-/// The event function sets the pending byte before it raises
-/// [OFW-4.93 lv1 a:0x2DF87C], so an event on a connected port whose plug bit
-/// the shadow holds sets the pending byte and changes nothing else.
 #[test]
 fn an_event_on_a_port_whose_plug_bit_the_shadow_holds_only_sets_the_pending_byte() {
+    // The event function sets the pending byte before it raises
+    // [OFW-4.93 lv1 a:0x2DF87C], so an event on a connected port whose plug bit
+    // the shadow holds sets the pending byte and changes nothing else.
     let bitmaps = with_shadow(1, PLUG_BIT);
     let mut ports = EventReceivePortState::default();
     ports.construct(EventReceivePort::new(PORT));

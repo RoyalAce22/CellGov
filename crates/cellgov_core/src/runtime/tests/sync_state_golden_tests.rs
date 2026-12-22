@@ -12,16 +12,15 @@ fn fresh() -> Runtime {
     Runtime::new(GuestMemory::new(16), Budget::new(4), 100)
 }
 
-/// Computed outside the crate from the SplitMix64 key streams of the
-/// sync-state lanes and the mixer digest.
 #[test]
 fn fresh_runtime_sync_state_hash_wire_format_golden() {
+    // Computed outside the crate from the SplitMix64 key streams of the
+    // sync-state lanes and the mixer digest.
     let rt = fresh();
     assert_eq!(rt.sync_state_hash(), 0xd302_d330_741c_40eb);
     assert_eq!(rt.sync_state_hash_from_scratch(), 0xd302_d330_741c_40eb);
 }
 
-/// The list holds every nonzero lane of a fresh runtime.
 #[test]
 fn fresh_runtime_sync_state_lane_vector_golden() {
     let lane = |src, object, field, slot, value| {

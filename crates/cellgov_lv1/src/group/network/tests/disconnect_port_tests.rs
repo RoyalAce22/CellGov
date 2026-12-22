@@ -27,8 +27,6 @@ const DEVICE_0_PORT: u64 = 21;
 /// An id that names no port that lv1 connected.
 const OTHER: u64 = 22;
 
-/// The call for device `device` of bus `bus`, with the port `port` and
-/// the interrupt id `interrupt`.
 fn request(bus: u64, device: u64, port: u64, interrupt: u64) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..4].copy_from_slice(&[bus, device, port, interrupt]);
@@ -45,7 +43,6 @@ fn request(bus: u64, device: u64, port: u64, interrupt: u64) -> HypercallRequest
     }
 }
 
-/// The hypervisor's state at the call.
 #[derive(Default)]
 struct Held {
     devices: DeviceBusState,
@@ -157,12 +154,12 @@ fn a_call_for_a_storage_object_and_its_port_gets_0_and_disconnects_it() {
     assert!(devices.storage_device_open(0).is_some());
 }
 
-/// The device object is the one that r4 names, at +3816 + 8 x id of the
-/// storage bus object [OFW-4.93 lv1 a:0x2366E0-0x2366F8], so a device other
-/// than 0 takes its own open and its own port.
 #[test]
 fn a_storage_device_other_than_0_takes_its_own_open_and_port() {
     const DEVICE_1_PORT: u64 = 23;
+    // The device object is the one that r4 names, at +3816 + 8 x id of the
+    // storage bus object [OFW-4.93 lv1 a:0x2366E0-0x2366F8], so a device other
+    // than 0 takes its own open and its own port.
     let mut held = Held::connected(20);
     held.devices
         .apply(DeviceBusChange::StorageDeviceOpened(StorageDeviceOpen {
@@ -197,13 +194,13 @@ fn a_storage_device_other_than_0_takes_its_own_open_and_port() {
     );
 }
 
-/// [OFW-4.93 lv1 a:0x245E74-0x245E94] and
-/// [OFW-4.93 lv1 a:0x2559C4-0x2559F0] give -6 for a port other than the
-/// connected one, and for no connected port;
-/// [OFW-4.93 lv1 a:0x2368F4-0x236900] and
-/// [OFW-4.93 lv1 a:0x236820-0x23684C] mark r5.
 #[test]
 fn an_id_other_than_the_connected_port_gets_r5_marked() {
+    // [OFW-4.93 lv1 a:0x245E74-0x245E94] and
+    // [OFW-4.93 lv1 a:0x2559C4-0x2559F0] give -6 for a port other than the
+    // connected one, and for no connected port;
+    // [OFW-4.93 lv1 a:0x2368F4-0x236900] and
+    // [OFW-4.93 lv1 a:0x236820-0x23684C] mark r5.
     let connected = Held::connected(20);
     let opened = Held::opened();
     let cases = [
@@ -230,11 +227,11 @@ fn an_id_other_than_the_connected_port_gets_r5_marked() {
     );
 }
 
-/// [OFW-4.93 lv1 a:0x236750-0x236754] and
-/// [OFW-4.93 lv1 a:0x2366D8-0x2366DC] check all 64 bits of r6 before the
-/// port.
 #[test]
 fn an_r6_other_than_0_gets_r6_marked_before_the_port_check() {
+    // [OFW-4.93 lv1 a:0x236750-0x236754] and
+    // [OFW-4.93 lv1 a:0x2366D8-0x2366DC] check all 64 bits of r6 before the
+    // port.
     let held = Held::connected(20);
     for interrupt in [1, 1 << 32, u64::MAX] {
         for call in [
@@ -251,10 +248,10 @@ fn an_r6_other_than_0_gets_r6_marked_before_the_port_check() {
     }
 }
 
-/// The access check [OFW-4.93 lv1 a:0x2366A4-0x2366AC] runs before the
-/// r6 check, so a device that the partition did not open gets -11.
 #[test]
 fn a_call_for_a_device_the_partition_did_not_open_gets_wrong_state_before_r6() {
+    // The access check [OFW-4.93 lv1 a:0x2366A4-0x2366AC] runs before the
+    // r6 check, so a device that the partition did not open gets -11.
     let held = Held::default();
     let cases = [
         (request(1, 0, NETWORK_PORT, 1), INTERRUPT_PORT_NOT_OPEN_R3),
@@ -267,12 +264,12 @@ fn a_call_for_a_device_the_partition_did_not_open_gets_wrong_state_before_r6() {
     }
 }
 
-/// The access check calls the method of the object that r4 names
-/// [OFW-4.93 lv1 a:0x2364E8-0x236530]. So the open of the storage bus does
-/// not pass the check for a storage device, and the open of a storage
-/// device does not pass the check for the storage bus.
 #[test]
 fn the_open_of_one_storage_object_does_not_pass_the_check_of_another() {
+    // The access check calls the method of the object that r4 names
+    // [OFW-4.93 lv1 a:0x2364E8-0x236530]. So the open of the storage bus does
+    // not pass the check for a storage device, and the open of a storage
+    // device does not pass the check for the storage bus.
     let mut bus_only = Held::default();
     bus_only
         .devices

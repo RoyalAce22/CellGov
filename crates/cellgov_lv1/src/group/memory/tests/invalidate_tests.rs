@@ -71,8 +71,6 @@ fn storage() -> GuestMemory {
     .expect("storage")
 }
 
-/// Writes the doublewords `entry` at entry `index` of the table at the
-/// storage base.
 fn put(storage: &mut GuestMemory, index: u64, entry: [u64; 2]) {
     let range = ByteRange::new(
         GuestAddr::new(entry_address(PAGE_TABLE_STORAGE_BASE, index)),
@@ -101,7 +99,6 @@ fn invalidate(storage: &GuestMemory, request: &HypercallRequest) -> HypercallDis
     invalidate_entries(request, Some("4.93"), &spaces(true), storage)
 }
 
-/// The answer that clears doubleword 0 of each entry of `indices`.
 fn cleared(indices: &[u64]) -> HypercallDisposition {
     let mut answer = HypercallAnswer::lv1_status(0, []);
     for &index in indices {

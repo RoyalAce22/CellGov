@@ -77,11 +77,11 @@ fn kernel_memory() -> GuestMemory {
     memory
 }
 
-/// The test connects the port after the write, so the write's event
-/// leaves the port idle. The report's event is then the first event on
-/// the port.
 #[test]
 fn a_device_report_sends_an_event_on_the_connected_storage_port() {
+    // The test connects the port after the write, so the write's event
+    // leaves the port idle. The report's event is then the first event on
+    // the port.
     let memory = kernel_memory();
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");

@@ -27,10 +27,10 @@ fn what(disposition: &HypercallDisposition) -> &'static str {
     }
 }
 
-/// lv1's handler has no worker above type 2
-/// [OFW-4.93 lv1 a:0x31A684-0x31A6B4].
 #[test]
 fn a_type_with_no_lv1_worker_is_refused_for_the_unread_checks() {
+    // lv1's handler has no worker above type 2
+    // [OFW-4.93 lv1 a:0x31A684-0x31A6B4].
     for spe_type in [3, u64::MAX] {
         assert_eq!(
             what(&refusal_of(spe_type)),

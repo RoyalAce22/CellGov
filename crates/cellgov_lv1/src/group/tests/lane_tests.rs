@@ -13,7 +13,6 @@ struct Lanes<'a> {
     sources: &'a [(&'a str, u8)],
 }
 
-/// A rule the groups' lane sources break.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum LaneFault<'a> {
     /// A group's range reaches past the hypervisor's reserved tags.
@@ -84,7 +83,6 @@ fn lane_faults<'a>(groups: &[Lanes<'a>], reserved: &[RangeInclusive<u8>]) -> Vec
     faults
 }
 
-/// A case: what it shows, the groups, and the faults.
 type Case<'a> = (&'a str, &'a [Lanes<'a>], &'a [LaneFault<'a>]);
 
 #[test]

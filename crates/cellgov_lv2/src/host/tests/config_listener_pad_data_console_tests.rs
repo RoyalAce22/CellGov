@@ -27,7 +27,6 @@ const LEADS: [u8; 4] = [0x01, 0x02, 0x04, 0x00];
 /// The probe's SKIP word.
 const SKIP: u64 = 0xDEAD_D00D;
 
-/// The probe's payload words.
 fn words() -> Vec<u64> {
     console_payload("lv2_config_listener_pad_data")
         .as_chunks::<8>()

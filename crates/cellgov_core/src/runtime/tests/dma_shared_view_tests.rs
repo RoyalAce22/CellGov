@@ -1,9 +1,4 @@
 //! A DMA landing inside a shared view reaches the sibling views.
-//!
-//! The transfer writes space 0, and a shared segment's views name those
-//! same bytes from other spaces. A landing that replicated nothing
-//! would leave a sibling view holding what the transfer replaced, with
-//! no record that a replication was owed.
 
 use cellgov_dma::{DmaDirection, DmaRequest};
 use cellgov_effects::Effect;
@@ -35,7 +30,6 @@ const OFFSET: u64 = 0x10;
 
 const LEN: u64 = 4;
 
-/// The bytes the transfer moves, so each view says whether it saw them.
 const PAYLOAD: [u8; 4] = [0xDE, 0xAD, 0xBE, 0xEF];
 
 fn range(addr: u64) -> ByteRange {
@@ -137,7 +131,6 @@ fn shared_segment_with_same_space_alias() -> Runtime {
     rt
 }
 
-/// Runs until the completion has fired.
 fn run_to_completion(rt: &mut Runtime) {
     for _ in 0..4 {
         let Ok(mut step) = rt.step() else { break };
@@ -150,8 +143,6 @@ fn run_to_completion(rt: &mut Runtime) {
     );
 }
 
-/// The premise: the two views start holding zero, and the segment
-/// registration put a region in each space.
 #[test]
 fn both_views_start_zeroed() {
     let rt = shared_segment_with_emitter();
@@ -172,7 +163,6 @@ fn both_views_start_zeroed() {
     );
 }
 
-/// The landing reaches the sibling view at its own base.
 #[test]
 fn a_dma_landing_in_a_view_replicates_to_its_sibling() {
     let mut rt = shared_segment_with_emitter();
@@ -195,15 +185,9 @@ fn a_dma_landing_in_a_view_replicates_to_its_sibling() {
     );
 }
 
-/// The replicated write reaches the sibling space's reservation table,
-/// not only its memory.
-///
-/// `other` stands for a unit of that space holding the replicated
-/// bytes. The issuer's own reservation is the case below, because a space-0
-/// unit cannot hold a reservation in a child space's table and this
-/// fixture could only name that state by building it by hand.
 #[test]
 fn a_replicated_write_sweeps_the_sibling_space_table() {
+    // `other` represents a holder in the child space. The issuer belongs to space 0.
     let mut rt = shared_segment_with_emitter();
     let other = UnitId::new(9);
     rt.space_reservations_mut(S1)
@@ -220,14 +204,14 @@ fn a_replicated_write_sweeps_the_sibling_space_table() {
     );
 }
 
-/// The issuer's own reservation, over a repeat map inside its own space.
-///
-/// The issuer holds the reservation in the one table it can hold one
-/// in, over an alias of the bytes its transfer writes. The
-/// `spu_own_put_timing` console capture: the issuer's own put resets
-/// the issuer's reservation when it lands.
 #[test]
 fn a_landing_over_a_same_space_alias_sweeps_every_holder_the_issuer_included() {
+    // The issuer's own reservation, over a repeat map inside its own space.
+    //
+    // The issuer holds the reservation in the one table it can hold one
+    // in, over an alias of the bytes its transfer writes. The
+    // `spu_own_put_timing` console capture: the issuer's own put resets
+    // the issuer's reservation when it lands.
     let mut rt = shared_segment_with_same_space_alias();
     let issuer = UnitId::new(0);
     let other = UnitId::new(9);

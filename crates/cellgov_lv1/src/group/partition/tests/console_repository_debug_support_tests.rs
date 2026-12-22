@@ -1,6 +1,5 @@
-//! The hypervisor answers the 4.93 kernel's `ss.param.debug.support`
-//! read with the node that lv1 holds on the reference console, read from
-//! the committed capture `tests/micro/lv1/lv1_repository_debug_support`.
+//! Replays the `ss.param.debug.support` read from
+//! `tests/micro/lv1/lv1_repository_debug_support`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::repository::{field, first_field};
@@ -9,15 +8,14 @@ use cellgov_time::GuestTicks;
 use super::capture_support::{captured_node, hex};
 use crate::{HypercallAnswer, HypercallDisposition, HypercallRequest, Hypervisor};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "lv1_repository_debug_support";
 
-/// The kernel builds lpar 1 and these key words in r3 to r7 before its
-/// `sc` [OFW-4.93 lv2_kernel a:0x8000000000050a08-0x8000000000050a48];
-/// lv1 returns status 0 with v1 and v2 when it finds the node
-/// [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
 #[test]
 fn the_debug_support_read_answers_status_0_and_the_captured_node_values() {
+    // The kernel builds lpar 1 and these key words in r3 to r7 before its
+    // `sc` [OFW-4.93 lv2_kernel a:0x8000000000050a08-0x8000000000050a48];
+    // lv1 returns status 0 with v1 and v2 when it finds the node
+    // [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
     let row = captured_node(PROBE);
     let inputs = [
         1,

@@ -30,10 +30,10 @@ fn bi(second: &[u8], index: u64) -> [u64; 8] {
     ]
 }
 
-/// The repository dump [PS3DEVWIKI-REPO s:3.41_GameOS] gives
-/// `bi.pun` = 1 and holds no `bi.pu` at index 1.
 #[test]
 fn the_log_holds_each_repository_read_in_order_with_its_answer_or_refusal() {
+    // The repository dump [PS3DEVWIKI-REPO s:3.41_GameOS] gives
+    // `bi.pun` = 1 and holds no `bi.pu` at index 1.
     let mut hv = Hypervisor::new();
     hv.set_firmware("1.50");
     hv.dispatch(&request(91, 0x10, bi(b"pun", 0)));

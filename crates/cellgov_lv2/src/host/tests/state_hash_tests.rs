@@ -4,7 +4,6 @@ use super::*;
 use crate::host::test_support::primary_attrs;
 use cellgov_event::UnitId;
 
-/// The host's whole sync-state contribution.
 trait Fingerprint {
     fn fingerprint(&self) -> u128;
 }
@@ -420,7 +419,6 @@ fn fingerprint_distinguishes_boot_identity_fields_from_a_unit_binding() {
 
 #[test]
 fn fingerprint_changes_when_the_boot_ppid_deviates() {
-    // Every ProcessEntry field has a lane, the boot ppid included.
     let pre = Lv2Host::new().fingerprint();
     let mut host = Lv2Host::new();
     host.state.processes.boot_mut().ppid = 0x0100_0301;

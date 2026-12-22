@@ -39,14 +39,11 @@ const PLUG_BIT: u64 = 1 << 54;
 /// thread 0, took id 3.
 const PORT: u64 = 4;
 
-/// The tick at which each wake of the test is due.
 const TICK: GuestTicks = GuestTicks::new(5);
 
-/// A unit that starts parked and never runs.
 #[derive(Clone)]
 struct Parked {
     id: UnitId,
-    /// The PPE thread of the unit, or `None` for a unit that is not one.
     thread: Option<u8>,
     /// Whether the unit gives the SRR0 and SRR1 of its `sc`, which hold
     /// the saved MSR that lv1's return reads.
@@ -183,7 +180,6 @@ fn a_decrementer_wake_that_refuses_after_a_fired_sleep_restores_only_the_later_w
     ] {
         assert_eq!(rt.timer_wakes.insert(TICK, unit, kind), None);
     }
-    // A timer sleep parks with a pending return code of 0.
     for sleeper in [fired_first, restored[0], restored[1]] {
         let parked = rt
             .syscall_responses

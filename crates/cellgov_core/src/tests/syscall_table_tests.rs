@@ -292,7 +292,6 @@ fn sync_partial_thread_group_join_distinguishes_every_field() {
     }
 }
 
-/// Per-field mutation coverage for the remaining variants.
 #[test]
 fn sync_partial_covers_every_variant_and_field() {
     use cellgov_event::UnitId;
@@ -591,7 +590,6 @@ fn sync_partial_distinguishes_entry_counts() {
         PendingResponse::ReturnCode { code: 0 },
     );
 
-    // All three counts must produce distinct hashes.
     let h0 = empty.sync_partial();
     let h1 = one.sync_partial();
     let h2 = two.sync_partial();
@@ -676,18 +674,14 @@ fn sync_partial_every_variant_tag_is_unique() {
     assert_eq!(variants.len(), PendingResponse::VARIANT_COUNT);
 }
 
-/// Independent reconstruction of each response's lanes.
-///
-/// Field 1 is the variant tag plus 1, and fields 2 to 7 are the
-/// payload.
-///
-/// `encode` is wildcard-free, so a new `PendingResponse` or
-/// `CondMutexKind` variant -- or a new `EventPayload` field -- stops
-/// compiling until its tag and field order are written down a second
-/// time. That force reaches `encode` only; `cases` below stays
-/// hand-maintained.
 #[test]
 fn sync_partial_matches_the_documented_lanes() {
+    // Independent reconstruction of each response's lanes.
+    //
+    // Field 1 is the variant tag plus 1, and fields 2 to 7 are the
+    // payload.
+    //
+    // The exhaustive `encode` match checks new variants. Add their cases separately.
     use cellgov_event::UnitId;
     use cellgov_lv2::CondMutexKind;
     use cellgov_mem::lanes::{contribution, source, LaneIndex};
@@ -734,8 +728,7 @@ fn sync_partial_matches_the_documented_lanes() {
                 mutex_id,
                 mutex_kind,
             } => {
-                // Pins the impl's `mutex_kind as u64 + 1`: prepending a
-                // CondMutexKind variant would silently renumber it.
+                // `CondMutexKind` discriminants are part of the format.
                 let kind = match mutex_kind {
                     CondMutexKind::LwMutex => 1,
                     CondMutexKind::Mutex => 2,
@@ -831,12 +824,12 @@ fn sync_partial_matches_the_documented_lanes() {
     assert_eq!(tags, expected, "lane cases do not cover every variant tag");
 }
 
-/// Literal pin over every variant except the cancel wake (tag 7).
-///
-/// The literal comes from the SplitMix64 key stream of the sync-state
-/// lanes, computed outside the crate.
 #[test]
 fn sync_partial_wire_format_golden() {
+    // Literal pin over every variant except the cancel wake (tag 7).
+    //
+    // The literal comes from the SplitMix64 key stream of the sync-state
+    // lanes, computed outside the crate.
     use cellgov_event::UnitId;
     use cellgov_lv2::CondMutexKind;
     let mut t = SyscallResponseTable::new();
@@ -905,11 +898,11 @@ fn sync_partial_wire_format_golden() {
     assert_eq!(t.sync_partial(), 0xce75_21d0_bfde_4d17_257f_ee0f_6c85_9d2d);
 }
 
-/// Golden for the cancel-wake variant (tag 7), separate from
-/// [`sync_partial_wire_format_golden`] so adding a variant leaves that
-/// golden's pin untouched.
 #[test]
 fn sync_partial_wire_format_golden_event_flag_cancel_wake() {
+    // Golden for the cancel-wake variant (tag 7), separate from
+    // [`sync_partial_wire_format_golden`] so adding a variant leaves that
+    // golden's pin untouched.
     use cellgov_event::UnitId;
     let mut t = SyscallResponseTable::new();
     ins(

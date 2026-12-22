@@ -144,8 +144,6 @@ fn stat_answers_the_console_s_block_size_on_each_mounted_device() {
     }
 }
 
-/// With no `/app_home` mount, a stat under it and of it answers the
-/// console's refusal and writes no record.
 #[test]
 fn stat_under_an_unmounted_app_home_answers_the_console_s_refusal() {
     let console = console();
@@ -168,19 +166,16 @@ fn stat_under_an_unmounted_app_home_answers_the_console_s_refusal() {
     }
 }
 
-/// On the read-only disc the whole record agrees: the read-only mode
-/// bits CellGov stands in with are the disc's own, and a directory's
-/// size is one disc block.
 #[test]
 fn stat_on_the_disc_answers_the_console_s_whole_record() {
+    // Compare the return code and the mode, size, and block size from the capture.
+    // The disc reports read-only mode bits and a size of one block for its root.
     let console = console();
     for i in DISC {
         assert_eq!(cellgov(PROBE_PATHS[i]), console[i], "{}", PROBE_PATHS[i]);
     }
 }
 
-/// `fstat` of a file opened on the disc answers the disc's block, as
-/// `stat` of its path does.
 #[test]
 fn fstat_of_a_disc_file_answers_the_disc_s_block() {
     let dir = TempMountDir::new("fs_blksize_fstat");

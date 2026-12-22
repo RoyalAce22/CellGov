@@ -28,7 +28,6 @@ const TEARDOWN_SC: u64 = 0x8000_0000_0009_63D4;
 /// [OFW-4.93 lv2_kernel a:0x8000000000007d8c].
 const RECORD_SC: u64 = 0x8000_0000_0000_7d8c;
 
-/// Thread 0 of the logical PPE 1.
 const KEY: IrqStateBitmapKey = IrqStateBitmapKey {
     ppe_id: 1,
     thread: 0,
@@ -111,11 +110,11 @@ fn first_port(hv: &Hypervisor) -> u64 {
         .expect("a boot port")
 }
 
-/// lv1 clears the object table's slot of the port
-/// [OFW-4.93 lv1 a:0x2E003C-0x2E00F0]. lv1 frees the id at a time that
-/// CellGov does not know, so the hypervisor keeps the id as released.
 #[test]
 fn the_hypervisor_destroys_the_port_and_keeps_its_id_released() {
+    // lv1 clears the object table's slot of the port
+    // [OFW-4.93 lv1 a:0x2E003C-0x2E00F0]. lv1 frees the id at a time that
+    // CellGov does not know, so the hypervisor keeps the id as released.
     let mut hv = booted();
     let port = first_port(&hv);
     let before = hv.sync_term();
@@ -126,10 +125,10 @@ fn the_hypervisor_destroys_the_port_and_keeps_its_id_released() {
     assert_ne!(hv.sync_term(), before);
 }
 
-/// The pending byte is a field of the port, and the destroy releases the
-/// port [OFW-4.93 lv1 a:0x2E003C-0x2E00F0].
 #[test]
 fn a_destroyed_port_loses_its_pending_event() {
+    // The pending byte is a field of the port, and the destroy releases the
+    // port [OFW-4.93 lv1 a:0x2E003C-0x2E00F0].
     let mut hv = booted();
     let port = first_port(&hv);
     hv.apply_change_unchecked(InterruptChange::EventPending(port).into());
@@ -138,11 +137,11 @@ fn a_destroyed_port_loses_its_pending_event() {
     assert!(!hv.event_receive_ports().is_pending(port));
 }
 
-/// The destroy cleared the id's slot, so the lookup of the next call finds
-/// a cleared slot [OFW-4.93 lv1 a:0x2E2274-0x2E227C]. lv1 then answers
-/// with the no-entry status [OFW-4.93 lv1 a:0x2E22A0-0x2E22AC].
 #[test]
 fn a_released_id_gets_no_entry_with_r3_marked_and_changes_nothing() {
+    // The destroy cleared the id's slot, so the lookup of the next call finds
+    // a cleared slot [OFW-4.93 lv1 a:0x2E2274-0x2E227C]. lv1 then answers
+    // with the no-entry status [OFW-4.93 lv1 a:0x2E22A0-0x2E22AC].
     let mut hv = booted();
     let port = first_port(&hv);
     assert_eq!(hv.dispatch(&destruct(port)), destroyed(port));
@@ -151,11 +150,11 @@ fn a_released_id_gets_no_entry_with_r3_marked_and_changes_nothing() {
     assert_eq!(hv.sync_term(), before);
 }
 
-/// An irq outlet fails the check of +136, and the logical PPE, a logical
-/// SPE and an address space fail the class check; see
-/// [`cellgov_ps3_abi::lv1::event_port`].
 #[test]
 fn an_outlet_the_logical_ppe_a_logical_spe_and_an_address_space_get_no_entry() {
+    // An irq outlet fails the check of +136, and the logical PPE, a logical
+    // SPE and an address space fail the class check; see
+    // [`cellgov_ps3_abi::lv1::event_port`].
     let mut hv = booted();
     let uart = GAME_OS_VIRTUAL_UART_IRQ_CALLS[0].outlet;
     hv.apply_change_unchecked(
@@ -176,11 +175,11 @@ fn an_outlet_the_logical_ppe_a_logical_spe_and_an_address_space_get_no_entry() {
     assert_eq!(hv.refusal(), None);
 }
 
-/// An irq outlet that no logical SPE owns, such as the outlet of a device
-/// interrupt, fails the check of +136 as well; see
-/// [`cellgov_ps3_abi::lv1::event_port`].
 #[test]
 fn an_irq_outlet_that_no_logical_spe_owns_gets_no_entry() {
+    // An irq outlet that no logical SPE owns, such as the outlet of a device
+    // interrupt, fails the check of +136 as well; see
+    // [`cellgov_ps3_abi::lv1::event_port`].
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let id = 40;
@@ -308,11 +307,11 @@ fn a_firmware_whose_handler_is_not_read_is_refused() {
     }
 }
 
-/// lv1 clears the plug's bit through the function
-/// [OFW-4.93 lv1 a:0x2C3794] before it clears the object table's slot
-/// [OFW-4.93 lv1 a:0x2DFF94-0x2E00DC].
 #[test]
 fn a_plug_connected_port_has_its_plug_bit_cleared_before_the_destroy() {
+    // lv1 clears the plug's bit through the function
+    // [OFW-4.93 lv1 a:0x2C3794] before it clears the object table's slot
+    // [OFW-4.93 lv1 a:0x2DFF94-0x2E00DC].
     let mut ports = EventReceivePortState::default();
     ports.construct(EventReceivePort {
         id: 7,
@@ -397,12 +396,9 @@ fn a_released_port_id_leaves_a_hash_term_that_an_empty_state_lacks() {
     );
 }
 
-/// The list holds every nonzero lane of a state after a destruct of
-/// ports 9 and 7, in that order. In lane source 149, id 7 is object 0
-/// and id 9 is object 1. Each object has its presence lane and its id in
-/// field 1.
 #[test]
 fn released_ids_sync_term_lane_vector_golden() {
+    // Destroy ports 9 and 7 in that order to check that object indices follow port IDs.
     let lane = |object, field, value| contribution(LaneIndex::new(149, object, field, 0), value);
     let mut state = EventReceivePortState::default();
     for id in [9, 7] {
@@ -418,11 +414,11 @@ fn released_ids_sync_term_lane_vector_golden() {
     assert_eq!(state.sync_term(), sum);
 }
 
-/// The capture gives the kernel's call the id of a port that a destruct
-/// released. lv1 frees that id at a time that CellGov does not know, so
-/// CellGov refuses the call and no port takes the id.
 #[test]
 fn a_port_call_whose_captured_id_a_destruct_released_is_refused() {
+    // The capture gives the kernel's call the id of a port that a destruct
+    // released. lv1 frees that id at a time that CellGov does not know, so
+    // CellGov refuses the call and no port takes the id.
     let mut hv = booted();
     let id = game_os_port_id("4.93", 0, RECORD_SC).expect("thread 0's record call");
     assert!(hv.event_receive_ports().port(id).is_some());

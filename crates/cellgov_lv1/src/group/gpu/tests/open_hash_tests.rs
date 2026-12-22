@@ -1,8 +1,6 @@
 use super::*;
 use cellgov_mem::lanes::{contribution, LaneIndex};
 
-/// The list holds every nonzero lane of a state that holds an open with
-/// r3 = 5.
 #[test]
 fn gpu_open_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(216, 0, field, 0), value);

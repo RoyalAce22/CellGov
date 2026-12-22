@@ -35,17 +35,14 @@ fn captured_id(thread: u8, pc: u64) -> u64 {
         .unwrap_or_else(|| panic!("no 4.93 port id for thread {thread} at {pc:#018x}"))
 }
 
-/// The id of thread 0's record call.
 fn thread_0_record_id() -> u64 {
     captured_id(0, RECORD)
 }
 
-/// The ids of thread 0's calls A, B and C.
 fn thread_0_start_ids() -> [u64; 3] {
     START.map(|pc| captured_id(0, pc))
 }
 
-/// The ids of thread 1's record call and its calls A, B and C.
 fn thread_1_ids() -> [u64; 4] {
     [RECORD, START[0], START[1], START[2]].map(|pc| captured_id(1, pc))
 }
@@ -85,7 +82,6 @@ fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDispositi
     })
 }
 
-/// A 4.93 hypervisor after thread 0's record call.
 fn after_thread_0_record() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.hold_boot_address_space();
@@ -97,8 +93,6 @@ fn after_thread_0_record() -> Hypervisor {
     hv
 }
 
-/// A 4.93 hypervisor after thread 0's record call and thread 1's record
-/// and start calls, in the order of the boot.
 fn after_thread_1_calls() -> Hypervisor {
     let mut hv = after_thread_0_record();
     for (pc, id) in [RECORD].into_iter().chain(START).zip(thread_1_ids()) {
@@ -107,7 +101,6 @@ fn after_thread_1_calls() -> Hypervisor {
     hv
 }
 
-/// A 4.93 hypervisor after the boot's calls up to thread 0's start calls.
 fn after_thread_0_start() -> Hypervisor {
     let mut hv = after_thread_1_calls();
     for (pc, id) in START.into_iter().zip(thread_0_start_ids()) {

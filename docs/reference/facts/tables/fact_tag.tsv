@@ -2416,6 +2416,8 @@ lv1.device_bus.close_function.4	topic:lv1.device_bus.close_function
 lv1.device_bus.close_function.5	image:lv1
 lv1.device_bus.close_function.5	topic:lv1.device_bus
 lv1.device_bus.close_function.5	topic:lv1.device_bus.close_function
+lv1.device_bus.close_function.access_refusal	hcall:close_device
+lv1.device_bus.close_function.success_status	hcall:close_device
 lv1.device_bus.close_hook_of_the_network_device.1	image:lv1
 lv1.device_bus.close_hook_of_the_network_device.1	topic:lv1.device_bus
 lv1.device_bus.close_hook_of_the_network_device.1	topic:lv1.device_bus.close_hook_of_the_network_device
@@ -4488,6 +4490,7 @@ lv1.dispatch.problem_state_refusal.8	topic:lv1.dispatch.problem_state_refusal
 lv1.dispatch.problem_state_refusal.9	image:lv1
 lv1.dispatch.problem_state_refusal.9	topic:lv1.dispatch
 lv1.dispatch.problem_state_refusal.9	topic:lv1.dispatch.problem_state_refusal
+lv1.dispatch.return.reload_lpcr	topic:lv1.interrupt.return_s_external_interrupt_raise
 lv1.dispatch.rfid_return.1	image:lv1
 lv1.dispatch.rfid_return.1	topic:lv1.dispatch
 lv1.dispatch.rfid_return.1	topic:lv1.dispatch.rfid_return
@@ -5781,6 +5784,8 @@ lv1.interrupt.pause_step.7	topic:lv1.interrupt.pause_step
 lv1.interrupt.pause_step.8	image:lv1
 lv1.interrupt.pause_step.8	topic:lv1.interrupt
 lv1.interrupt.pause_step.8	topic:lv1.interrupt.pause_step
+lv1.interrupt.plug_map.first_clear_bit	image:lv2_kernel
+lv1.interrupt.plug_map.first_clear_bit	topic:lv1.interrupt.4_93_kernel_s_call_of_connect_irq_plug_ext
 lv1.interrupt.plug_s_status_bit.1	image:lv1
 lv1.interrupt.plug_s_status_bit.1	topic:lv1.interrupt
 lv1.interrupt.plug_s_status_bit.1	topic:lv1.interrupt.plug_s_status_bit
@@ -6588,6 +6593,8 @@ lv1.network.net_control.8	topic:lv1.network
 lv1.network.net_control.9	hcall:net_control
 lv1.network.net_control.9	image:lv1
 lv1.network.net_control.9	topic:lv1.network
+lv1.network.net_control.return_register	hcall:net_control
+lv1.network.net_control.return_status	hcall:net_control
 lv1.network.net_set_interrupt_mask.1	hcall:net_set_interrupt_mask
 lv1.network.net_set_interrupt_mask.1	image:lv1
 lv1.network.net_set_interrupt_mask.1	topic:lv1.network
@@ -6615,6 +6622,8 @@ lv1.network.net_set_interrupt_mask.8	topic:lv1.network
 lv1.network.net_set_interrupt_mask.9	hcall:net_set_interrupt_mask
 lv1.network.net_set_interrupt_mask.9	image:lv1
 lv1.network.net_set_interrupt_mask.9	topic:lv1.network
+lv1.network.net_set_interrupt_mask.return_register	hcall:net_set_interrupt_mask
+lv1.network.net_set_interrupt_mask.return_status	hcall:net_set_interrupt_mask
 lv1.network.net_set_interrupt_status_indicator.1	hcall:net_set_interrupt_status_indicator
 lv1.network.net_set_interrupt_status_indicator.1	image:lv1
 lv1.network.net_set_interrupt_status_indicator.1	topic:lv1.network
@@ -7360,6 +7369,8 @@ lv1.spe.an_irq_outlet_in_connect_irq_plug_ext.8	topic:lv1.spe.an_irq_outlet_in_c
 lv1.spe.an_irq_outlet_in_connect_irq_plug_ext.9	image:lv1
 lv1.spe.an_irq_outlet_in_connect_irq_plug_ext.9	topic:lv1.spe
 lv1.spe.an_irq_outlet_in_connect_irq_plug_ext.9	topic:lv1.spe.an_irq_outlet_in_connect_irq_plug_ext
+lv1.spe.boot_interrupt_mask.index_three	image:lv2_kernel
+lv1.spe.boot_interrupt_mask.index_three	topic:lv1.spe.worker_of_set_spe_interrupt_mask
 lv1.spe.clear_spe_interrupt_status.1	hcall:clear_spe_interrupt_status
 lv1.spe.clear_spe_interrupt_status.1	image:lv1
 lv1.spe.clear_spe_interrupt_status.1	topic:lv1.spe
@@ -9741,6 +9752,8 @@ lv1.uart.system_manager.8	topic:lv1.uart.system_manager
 lv1.uart.system_manager.9	image:lv1
 lv1.uart.system_manager.9	topic:lv1.uart
 lv1.uart.system_manager.9	topic:lv1.uart.system_manager
+lv1.uart.system_manager.reply_payload_stores	image:lv2_kernel
+lv1.uart.system_manager.reply_payload_stores	topic:lv1.uart.system_manager_s_replies
 lv1.uart.system_manager_s_replies.1	image:lv1
 lv1.uart.system_manager_s_replies.1	topic:lv1.uart
 lv1.uart.system_manager_s_replies.1	topic:lv1.uart.system_manager_s_replies

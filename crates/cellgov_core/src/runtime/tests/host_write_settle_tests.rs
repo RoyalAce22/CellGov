@@ -26,11 +26,9 @@ const WINDOW: DmaWindow = DmaWindow {
     length: 0x1000,
 };
 
-/// A real address inside [`WINDOW`], and one beside it.
 const INSIDE: u64 = WINDOW.real + 0x100;
 const BESIDE: u64 = WINDOW.real + WINDOW.length;
 
-/// The source of the DMA put, outside [`WINDOW`].
 const SOURCE: u64 = 0x100;
 
 fn range(addr: u64, len: u64) -> ByteRange {
@@ -137,7 +135,6 @@ fn stop(writer: HostWriter, addr: u64) -> Option<UnsettledHostWrite> {
     })
 }
 
-/// Runs without effects.
 #[derive(Clone)]
 struct Idle {
     id: UnitId,

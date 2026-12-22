@@ -1,7 +1,6 @@
 use super::*;
 use crate::group::memory::storage::{ALLOCATED_STORAGE_BASE, ALLOCATED_STORAGE_BYTES};
 
-/// The DMA window changes of the answer to `disposition`.
 fn windows(disposition: &HypercallDisposition) -> Vec<DmaWindowChange> {
     match disposition {
         HypercallDisposition::Answered(answer) => answer.dma_windows.clone(),

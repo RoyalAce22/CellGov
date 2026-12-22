@@ -87,7 +87,6 @@ fn read_with_zero_nbytes_returns_ok_with_only_nread_write() {
     );
     assert_eq!(n, 0);
     assert!(b.is_none());
-    // Invariant: zero-byte read does not advance the offset.
     let (n2, b2) = extract_read(
         run(&mut host, &rt, fs_read(fd, 0x30000, 3, 0x30100)),
         0x30000,
@@ -124,7 +123,6 @@ fn read_bad_buffer_pointer_returns_efault_and_does_not_advance_offset() {
         errno::CELL_EFAULT.code,
         1,
     );
-    // Invariant: EFAULT must not advance the offset.
     let (n, b) = extract_read(
         run(&mut host, &rt, fs_read(fd, 0x40010, 6, 0x40000)),
         0x40010,

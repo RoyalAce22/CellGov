@@ -35,10 +35,10 @@ fn sent_then_masked(mask_at_take: u64) -> (Runtime, Shared) {
     (rt, seen)
 }
 
-/// lv1's handler skips the vector entry when the shadow and the mask
-/// share no bit [OFW-4.93 lv1 a:0x1A84-0x1AD4].
 #[test]
 fn a_mediated_take_after_the_guest_cleared_its_mask_resumes_the_thread() {
+    // lv1's handler skips the vector entry when the shadow and the mask
+    // share no bit [OFW-4.93 lv1 a:0x1A84-0x1AD4].
     let (mut rt, seen) = sent_then_masked(0);
     run(&mut rt);
     assert_eq!(rt.hypervisor().refusal(), None);

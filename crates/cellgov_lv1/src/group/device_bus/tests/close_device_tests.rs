@@ -1,3 +1,5 @@
+//! Facts: `lv1.device_bus.close_function.success_status`, `lv1.device_bus.close_function.access_refusal`, `topic:lv1.device_bus.close_entry_of_bus_1_device_0`, `topic:lv1.device_bus.teardown_steps_of_the_network_device`, `topic:lv1.network.storage_bus_s_interrupt_port`.
+
 use super::*;
 use crate::answer::HypercallRefusal;
 use crate::group::device_bus::{DmaMapping, DmaRegion, StorageBusOpen};
@@ -88,10 +90,8 @@ fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDispositi
     })
 }
 
-/// [OFW-4.93 lv1 a:0x23E0F8-0x23E108] ends the teardown with 0;
-/// [OFW-4.93 lv1 a:0x22968C-0x2296A0] returns 0 from the close entry;
-/// [OFW-4.93 lv1 a:0x237564-0x237570] gives 0; the handler writes no
-/// return slot [OFW-4.93 lv1 a:0x0C08].
+/// [OFW-4.93 lv1 a:0x237564-0x237570] gives 0.
+/// [OFW-4.93 lv1 a:0x0C08] clears the return slots on entry.
 #[test]
 fn the_close_of_the_open_network_device_gets_0_closes_it_and_tears_it_down() {
     let state = state_with(&[DeviceBusChange::Opened(NETWORK_DEVICE)]);
@@ -104,12 +104,12 @@ fn the_close_of_the_open_network_device_gets_0_closes_it_and_tears_it_down() {
     );
 }
 
-/// [OFW-4.93 lv1 a:0x23757C-0x23758C] and
-/// [OFW-4.93 lv1 a:0x237508-0x237518] call the controller's close, which
-/// returns the close entry's 0 [OFW-4.93 lv1 a:0x23D8A4-0x23D8D4]. No
-/// teardown of the network object runs on that path.
 #[test]
 fn the_close_of_open_device_1_or_2_gets_0_and_only_closes_it() {
+    // [OFW-4.93 lv1 a:0x23757C-0x23758C] and
+    // [OFW-4.93 lv1 a:0x237508-0x237518] call the controller's close, which
+    // returns the close entry's 0 [OFW-4.93 lv1 a:0x23D8A4-0x23D8D4]. No
+    // teardown of the network object runs on that path.
     for device in [DEVICE_1, DEVICE_2] {
         let state = state_with(&[
             DeviceBusChange::Opened(NETWORK_DEVICE),
@@ -125,8 +125,7 @@ fn the_close_of_open_device_1_or_2_gets_0_and_only_closes_it() {
     }
 }
 
-/// [OFW-4.93 lv1 a:0x2364B8-0x236538] gives -11 for a clear open flag;
-/// [OFW-4.93 lv1 a:0x2373EC] returns before the hook and the close entry.
+/// [OFW-4.93 lv1 a:0x2364B8-0x236538] gives -11 for a clear open flag.
 #[test]
 fn the_close_of_a_device_of_bus_1_that_is_not_open_gets_wrong_state_and_no_change() {
     let others_open = state_with(&[
@@ -144,10 +143,10 @@ fn the_close_of_a_device_of_bus_1_that_is_not_open_gets_wrong_state_and_no_chang
     }
 }
 
-/// The access check gives -11 for device 1 on the terms of device 0
-/// [OFW-4.93 lv1 a:0x2364B8-0x236538].
 #[test]
 fn the_close_of_device_1_that_is_not_open_gets_wrong_state_and_no_change() {
+    // The access check gives -11 for device 1 on the terms of device 0
+    // [OFW-4.93 lv1 a:0x2364B8-0x236538].
     let others_open = state_with(&[
         DeviceBusChange::Opened(NETWORK_DEVICE),
         DeviceBusChange::Opened(DEVICE_2),
@@ -157,10 +156,10 @@ fn the_close_of_device_1_that_is_not_open_gets_wrong_state_and_no_change() {
     }
 }
 
-/// A close takes the device out of the open set, so a second close fails
-/// the access check [OFW-4.93 lv1 a:0x236534-0x236538].
 #[test]
 fn a_second_close_gets_wrong_state() {
+    // A close takes the device out of the open set, so a second close fails
+    // the access check [OFW-4.93 lv1 a:0x236534-0x236538].
     let mut state = state_with(&[DeviceBusChange::Opened(NETWORK_DEVICE)]);
     let HypercallDisposition::Answered(first) = close(&state, 1, 0) else {
         panic!("the first close is answered");
@@ -170,11 +169,11 @@ fn a_second_close_gets_wrong_state() {
     assert_eq!(close(&state, 1, 0), answered(0x0000_0000_FFFF_FFF5));
 }
 
-/// The handler [OFW-4.93 lv1 a:0x30701C-0x30702C] and the access check
-/// [OFW-4.93 lv1 a:0x236420-0x236428] [OFW-4.93 lv1 a:0x236554-0x236558]
-/// answer these calls before they read any state.
 #[test]
 fn each_check_that_reads_no_state_gets_its_marked_status() {
+    // The handler [OFW-4.93 lv1 a:0x30701C-0x30702C] and the access check
+    // [OFW-4.93 lv1 a:0x236420-0x236428] [OFW-4.93 lv1 a:0x236554-0x236558]
+    // answer these calls before they read any state.
     let open = state_with(&[DeviceBusChange::Opened(NETWORK_DEVICE)]);
     let cases = [
         (5, 0, 0x0000_0001_FFFF_FFEF),
@@ -196,11 +195,9 @@ fn each_check_that_reads_no_state_gets_its_marked_status() {
     }
 }
 
-/// The storage bus object's method at +48 returns 0 for a partition that
-/// holds no slot [OFW-4.93 lv1 a:0x25477C-0x2547FC], so the access check
-/// gives -11 [OFW-4.93 lv1 a:0x23650C-0x236538].
 #[test]
 fn the_close_of_a_storage_bus_that_is_not_open_gets_wrong_state() {
+    // A partition with no slot gets -11 [OFW-4.93 lv1 a:0x23650C-0x236538].
     assert_eq!(
         close(&DeviceBusState::default(), 4, u64::MAX),
         answered(0x0000_0000_FFFF_FFF5)
@@ -244,10 +241,10 @@ fn a_close_at_a_firmware_whose_handler_is_not_read_is_a_refusal() {
     }
 }
 
-/// The close entry returns 0 after the free step whatever the regions
-/// gave [OFW-4.93 lv1 a:0x229610-0x229614] [OFW-4.93 lv1 a:0x22968C-0x2296A0].
 #[test]
 fn a_held_mapping_adds_only_the_removal_of_the_devices_windows_to_the_close_answer() {
+    // The close entry returns 0 after the free step whatever the regions
+    // gave [OFW-4.93 lv1 a:0x229610-0x229614] [OFW-4.93 lv1 a:0x22968C-0x2296A0].
     let state = state_with(&[
         DeviceBusChange::Opened(NETWORK_DEVICE),
         DeviceBusChange::DmaRegionAllocated(REGION),

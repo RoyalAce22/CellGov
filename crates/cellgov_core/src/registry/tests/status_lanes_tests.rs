@@ -12,9 +12,9 @@ const ALL: [UnitStatus; 4] = [
     UnitStatus::Finished,
 ];
 
-/// `key(S, 0) >> 64`: the hash of an all-zero lane vector.
 #[test]
 fn empty_registry_hashes_to_the_additive_key() {
+    // `key(S, 0) >> 64`: the hash of an all-zero lane vector.
     assert_eq!(UnitRegistry::new().status_hash(), 0x39D1_9DE9_68E7_3B36);
     assert_eq!(
         UnitRegistry::new().status_hash(),
@@ -78,8 +78,6 @@ fn two_units_that_exchange_statuses_hash_differently() {
     }
 }
 
-/// Every path that changes an effective status keeps the accumulator
-/// equal to a rebuild from every unit, in both build profiles.
 #[test]
 fn the_accumulator_tracks_every_status_path() {
     let mut r = UnitRegistry::new();

@@ -55,7 +55,6 @@ const SEND_SC: u64 = 0x8000_0000_0002_5a34;
 /// A bitmap address in the real mode region, 8-byte aligned.
 const THREAD_1_BITMAP: u64 = 0x0036_9200;
 
-/// The plug that the tests connect the port to.
 const PLUG: u64 = 9;
 
 /// Plug 9 is bit 63 - 9 of status doubleword 0 (`plug_status_bit`).
@@ -85,7 +84,6 @@ fn storage(mask: u64) -> GuestMemory {
     storage_at(0, mask)
 }
 
-/// Storage whose thread 1 bitmap holds `mask` in mask doubleword `index`.
 fn storage_at(index: u64, mask: u64) -> GuestMemory {
     let mut storage = GuestMemory::new(0x0037_0000);
     let address = THREAD_1_BITMAP + IRQ_MASK_OFFSET + index * 8;
@@ -222,10 +220,10 @@ fn a_send_on_a_pending_port_gets_r3_0_and_changes_nothing() {
     assert_eq!(hv, once);
 }
 
-/// The wake clears the pause flag [OFW-4.93 lv1 a:0x2C669C], so the
-/// thread is no longer paused.
 #[test]
 fn an_unmasked_raise_on_a_paused_thread_writes_its_status_and_ends_its_pause() {
+    // The wake clears the pause flag [OFW-4.93 lv1 a:0x2C669C], so the
+    // thread is no longer paused.
     let storage = storage(PLUG_BIT);
     let mut hv = booted(true, true, &storage);
     assert_eq!(dispatch(&mut hv, &send(PORT, 0), &storage), raised(true));
@@ -284,11 +282,11 @@ fn a_raise_on_a_set_shadow_bit_keeps_only_the_pending_event() {
     );
 }
 
-/// lv1 signals a running thread on another CPU with an interprocessor
-/// interrupt [OFW-4.93 lv1 a:0x2C663C-0x2C6650]. `dispatch_returning`
-/// gives no thread's running registers.
 #[test]
 fn a_raise_on_a_running_thread_with_no_running_registers_is_a_refusal_and_changes_nothing() {
+    // lv1 signals a running thread on another CPU with an interprocessor
+    // interrupt [OFW-4.93 lv1 a:0x2C663C-0x2C6650]. `dispatch_returning`
+    // gives no thread's running registers.
     let storage = storage(PLUG_BIT);
     let mut hv = booted(true, false, &storage);
     let before = hv.clone();
@@ -303,10 +301,10 @@ fn a_raise_on_a_running_thread_with_no_running_registers_is_a_refusal_and_change
     assert_eq!(hv.groups(), before.groups());
 }
 
-/// The raise on the calling thread sets its bit, and the return of the
-/// call delivers the unmasked bit [OFW-4.93 lv1 a:0x0FC4-0x101C].
 #[test]
 fn a_raise_on_the_calling_thread_writes_its_status_and_delivers_on_the_return() {
+    // The raise on the calling thread sets its bit, and the return of the
+    // call delivers the unmasked bit [OFW-4.93 lv1 a:0x0FC4-0x101C].
     let storage = storage(PLUG_BIT);
     let mut hv = booted(true, false, &storage);
     let HypercallDisposition::Answered(mut expected) = raised(false) else {
@@ -368,10 +366,10 @@ fn paused_on(plugs: &[u64], bitmap: bool, storage: &GuestMemory) -> (Hypervisor,
     (hv, ids)
 }
 
-/// Plug 200 is bit 63 - 8 of status doubleword 3 (`plug_status_bit`), so
-/// lv1 stores at +24 of the bitmap and reads the mask at +56.
 #[test]
 fn a_raise_on_a_plug_past_doubleword_0_writes_and_masks_its_own_doubleword() {
+    // Plug 200 is bit 63 - 8 of status doubleword 3 (`plug_status_bit`), so
+    // lv1 stores at +24 of the bitmap and reads the mask at +56.
     const PLUG_200_BIT: u64 = 1 << 55;
     for (mask_index, woken) in [(3, true), (0, false)] {
         let storage = storage_at(mask_index, PLUG_200_BIT);
@@ -389,13 +387,13 @@ fn a_raise_on_a_plug_past_doubleword_0_writes_and_masks_its_own_doubleword() {
     }
 }
 
-/// The first wake clears the pause flag, and the thread runs again. lv1
-/// signals a raise on it with an interprocessor interrupt
-/// [OFW-4.93 lv1 a:0x2C663C-0x2C6650]. lv1's handler reads the running
-/// registers, and `dispatch_returning` gives none.
 #[test]
 fn a_second_raise_after_a_wake_is_the_no_running_registers_refusal() {
     const PLUG_10_BIT: u64 = 1 << 53;
+    // The first wake clears the pause flag, and the thread runs again. lv1
+    // signals a raise on it with an interprocessor interrupt
+    // [OFW-4.93 lv1 a:0x2C663C-0x2C6650]. lv1's handler reads the running
+    // registers, and `dispatch_returning` gives none.
     let storage = storage(PLUG_BIT | PLUG_10_BIT);
     let (mut hv, ids) = paused_on(&[PLUG, 10], true, &storage);
     assert_eq!(
@@ -412,13 +410,13 @@ fn a_second_raise_after_a_wake_is_the_no_running_registers_refusal() {
     );
 }
 
-/// lv1 wakes the thread only for a set mask bit of the raised plug
-/// [OFW-4.93 lv1 a:0x2C6694-0x2C66DC]. A bit that an earlier raise left
-/// in the shadow gives no wake. The kernel can unmask plug 9 between the
-/// two sends.
 #[test]
 fn a_masked_raise_carries_no_wake_for_an_unmasked_bit_already_in_the_shadow() {
     const PLUG_10_BIT: u64 = 1 << 53;
+    // lv1 wakes the thread only for a set mask bit of the raised plug
+    // [OFW-4.93 lv1 a:0x2C6694-0x2C66DC]. A bit that an earlier raise left
+    // in the shadow gives no wake. The kernel can unmask plug 9 between the
+    // two sends.
     let masked = storage(0);
     let (mut hv, ids) = paused_on(&[PLUG, 10], true, &masked);
     assert_eq!(
@@ -474,11 +472,11 @@ fn the_logical_ppe_id_gets_no_entry_and_an_unknown_id_is_a_refusal() {
     );
 }
 
-/// lv1 reads the SPE class at +48 of a logical SPE, and refuses it as a
-/// port [OFW-4.93 lv1 a:0x2E27CC-0x2E27D8].
 #[test]
 fn a_logical_spe_id_gets_no_entry_and_no_change() {
     const BOOT_SPE_ID: u64 = 11;
+    // lv1 reads the SPE class at +48 of a logical SPE, and refuses it as a
+    // port [OFW-4.93 lv1 a:0x2E27CC-0x2E27D8].
     let storage = storage(0);
     let hv = booted(true, true, &storage);
     let interrupt = hv.groups().interrupt();
@@ -507,13 +505,13 @@ fn a_logical_spe_id_gets_no_entry_and_no_change() {
     );
 }
 
-/// An irq outlet holds another word at +136, so lv1 finds no port at its
-/// id [OFW-4.93 lv1 a:0x2E27DC-0x2E27E8]. An address space is an object
-/// of another class.
 #[test]
 fn an_irq_outlet_id_and_an_address_space_id_get_no_entry() {
     const OUTLET_ID: u64 = 0x30;
     const VAS_ID: u64 = 2;
+    // An irq outlet holds another word at +136, so lv1 finds no port at its
+    // id [OFW-4.93 lv1 a:0x2E27DC-0x2E27E8]. An address space is an object
+    // of another class.
     let storage = storage(0);
     let hv = booted(false, false, &storage);
     let interrupt = hv.groups().interrupt();
@@ -666,8 +664,6 @@ fn each_new_surface_moves_the_term_and_an_empty_one_adds_none() {
     assert_ne!(paused.sync_term(), asleep);
 }
 
-/// The list holds every nonzero lane of a shadow of thread 7 of the
-/// logical PPE 5 with 0xAB in doubleword 2, at the fixed lane source 147.
 #[test]
 fn status_shadow_sync_term_lane_vector_golden() {
     let mut bitmaps = IrqStateBitmapState::default();
@@ -686,8 +682,6 @@ fn status_shadow_sync_term_lane_vector_golden() {
     assert_eq!(bitmaps.sync_term(), sum);
 }
 
-/// The list holds every nonzero lane of a pending event on port 3, at the
-/// fixed lane source 146.
 #[test]
 fn pending_event_sync_term_lane_vector_golden() {
     let mut ports = EventReceivePortState::default();

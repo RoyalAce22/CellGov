@@ -13,17 +13,13 @@ use crate::group::uart::UartState;
 struct Surface {
     /// The name that a failing row prints.
     name: &'static str,
-    /// The group that declares the surface.
     group: Group,
-    /// The lane source of the surface.
     source: u8,
     /// The stamp of the surface, when the row pins it.
     stamp: Option<Stamp>,
 }
 
-/// The surfaces that each have one lane source. The list is explicit, so
-/// that the check of exactly one surface for each source does not read
-/// its expectations from the groups.
+/// The explicit expectations let the test check the groups' declarations.
 const SURFACES: &[Surface] = &[
     Surface {
         name: "device_bus DMA region",

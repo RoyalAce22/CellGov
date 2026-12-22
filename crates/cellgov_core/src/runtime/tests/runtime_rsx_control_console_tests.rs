@@ -1,12 +1,4 @@
-//! The caching attribute of the RSX context window's control block, held
-//! to the `spu_rsx_control_getllar` console capture.
-//!
-//! On the console an SPU getllar on the control register's line raises
-//! the MFC data-storage interrupt, and MFC_DAR names the line's first
-//! byte. The kernel stops the group's SPU and sends its exception queue
-//! the event. The group stays running until the PPU terminates it. A
-//! getllar on program data completes. So the console maps the
-//! control block caching-inhibited, and CellGov maps it the same way.
+//! Checks the RSX control block against `spu_rsx_control_getllar` and `spu_rsx_control_block_getllar`.
 
 use super::driver_queue_flags::fifo_ready;
 use crate::rsx::control_register;
@@ -14,10 +6,8 @@ use cellgov_ps3_abi::lv2::rsx::region;
 use cellgov_ps3_abi::lv2::spu::{event, group_join_cause};
 use cellgov_sync::{ReservedLine, RESERVATION_LINE_BYTES};
 
-/// The probe whose capture this file reads.
 const PROBE: &str = "spu_rsx_control_getllar";
 
-/// The bytes of one case record in the capture.
 const RECORD: usize = 124;
 
 /// The value of word `i` of the probe's program-data line is this value
@@ -30,24 +20,18 @@ const EXIT_DONE: u32 = 0x600D;
 /// The atomic status of a getllar that completed.
 const GETLLAR_DONE: u32 = 4;
 
-/// One case's answers.
 struct Case {
     /// The receive's answer: 0 when the event came.
     received: u32,
-    /// The event's source.
     source: u64,
-    /// The event's cause.
     cause: u32,
-    /// MFC_DAR.
     dar: u64,
-    /// How the group's join ended.
     join_cause: u32,
     /// The SPU's report: marker, atomic status, local-store line words
     /// 0, 1 and 16 to 19.
     report: [u32; 8],
     /// The put, get and reference words before the case.
     control_before: [u32; 3],
-    /// The same words after the case.
     control_after: [u32; 3],
 }
 
@@ -80,28 +64,26 @@ fn console_at(path: &std::path::Path, count: usize) -> (u32, Vec<Case>) {
     (word(12), cases)
 }
 
-/// The capture: the control register's address and the three cases.
 fn console() -> (u32, Vec<Case>) {
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     console_at(&path, 3)
 }
 
-/// The probe whose capture holds the block-wide cases.
 const BLOCK_PROBE: &str = "spu_rsx_control_block_getllar";
 
 /// The offset from the control block's base of the line each case of
 /// [`BLOCK_PROBE`] names. Case 0 is program data and has no offset.
 const BLOCK_LINE_OFFSETS: [u64; 5] = [0x80, 0x1000, 0x1_0000, 0x8_0000, 0xF_FF80];
 
-/// On the console a getllar on each probed line across the control block
-/// raises the MFC data-storage interrupt, as the one on the control
-/// register's line does. A getllar cannot tell a caching-inhibited page
-/// from an unbacked one, and both refuse it. CellGov maps the whole block
-/// caching-inhibited, so the same getllar is refused on each line.
-///
-/// [CBE-Handbook p:284 s:9.8.3.1 Table 9-36] An atomic access to a caching-inhibited page raises the MFC data-storage interrupt.
 #[test]
 fn every_probed_line_of_the_control_block_refuses_a_getllar_as_on_the_console() {
+    // On the console a getllar on each probed line across the control block
+    // raises the MFC data-storage interrupt, as the one on the control
+    // register's line does. A getllar cannot tell a caching-inhibited page
+    // from an unbacked one, and both refuse it. CellGov maps the whole block
+    // caching-inhibited, so the same getllar is refused on each line.
+    //
+    // [CBE-Handbook p:284 s:9.8.3.1 Table 9-36] An atomic access to a caching-inhibited page raises the MFC data-storage interrupt.
     let path = cellgov_micro_suite::required_capture!(BLOCK_PROBE, "cgov_frame.bin");
     let (control, cases) = console_at(&path, 1 + BLOCK_LINE_OFFSETS.len());
     let block = u64::from(control) - u64::from(control_register::PUT_OFFSET);

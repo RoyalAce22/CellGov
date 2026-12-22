@@ -1,6 +1,5 @@
-//! The 4.93 hypervisor's answer to the kernel's notification write, held
-//! to the `lv1_storage_notify_request` capture of the storage bus's
-//! requests on the reference console after boot.
+//! Checks the kernel's notification write against the
+//! `lv1_storage_notify_request` console capture.
 
 use super::*;
 use crate::group::interrupt::InterruptChange;
@@ -76,19 +75,19 @@ const BUFFER_ADDRESS: u64 = 0x1_0000;
 /// An 8-byte aligned address for thread 0's interrupt state bitmap.
 const THREAD_0_BITMAP: u64 = 0x0036_9000;
 
-/// The bytes of the caller's real address space in this test.
 const MEMORY_BYTES: usize = 0x0037_0000;
 
-/// The plug that the test connects the port to.
 const PLUG: u64 = 9;
 
 /// The event mask that the kernel stores at +8 of its buffer
 /// [OFW-4.93 lv2_kernel a:0x80000000000AE1F4-0x80000000000AE200].
 const KERNEL_MASK: u64 = 2;
 
-/// The value of the doubleword at `address` in the file `name` of the
-/// capture directory `dir`. Panics unless both reads of the doubleword
-/// agree.
+/// Reads the doubleword at `address` from capture file `name`.
+///
+/// # Panics
+///
+/// Panics unless both reads of the doubleword agree.
 fn captured(dir: &Path, name: &str, address: u64) -> u64 {
     let path = dir.join(name);
     let file = path.display().to_string();
@@ -194,11 +193,11 @@ fn kernel_memory() -> GuestMemory {
     memory
 }
 
-/// The kernel's storage bus steps on thread 0: the open, the port, its
-/// connect to the bus and to a plug, then the notification write
-/// [OFW-4.93 lv2_kernel a:0x80000000000AE100-0x80000000000AE250].
 #[test]
 fn the_kernel_notify_write_gets_the_console_tag_and_sends_an_event_on_the_storage_port() {
+    // The kernel's storage bus steps on thread 0: the open, the port, its
+    // connect to the bus and to a plug, then the notification write
+    // [OFW-4.93 lv2_kernel a:0x80000000000AE100-0x80000000000AE250].
     let dir = cellgov_micro_suite::required_peek_dir!(NOTIFY_REQUEST_CAPTURE);
     assert_ne!(
         console_slot_1_port_references(&dir),

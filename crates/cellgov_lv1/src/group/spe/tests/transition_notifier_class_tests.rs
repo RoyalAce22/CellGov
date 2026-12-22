@@ -108,10 +108,10 @@ fn a_released_spe_id_gets_no_entry_for_r3() {
     );
 }
 
-/// The mask u64::MAX would fail the method's mask check, which comes
-/// after the port's class check [OFW-4.93 lv1 a:0x2FA4FC-0x2FA52C].
 #[test]
 fn a_port_id_of_another_class_gets_no_entry_for_r5_and_keeps_the_notifier() {
+    // The mask u64::MAX would fail the method's mask check, which comes
+    // after the port's class check [OFW-4.93 lv1 a:0x2FA4FC-0x2FA52C].
     let mut hv = held();
     let vas_id = game_os_boot_vas_id("4.93").expect("the boot vas id");
     let ppe_id = game_os_logical_ppe_id("4.93").expect("the logical PPE id");

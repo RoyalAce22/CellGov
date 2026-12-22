@@ -120,7 +120,6 @@ fn write_to_dir_fd_returns_ebadf_not_ok_for_both_zero_and_nonzero_size() {
 fn zero_size_with_bad_fd_returns_ebadf_not_ok() {
     let mut host = Lv2Host::new();
     let rt = PathRuntime::empty(0x10000);
-    // fd=99 is not registered; FsStore::fstat returns Err.
     let d = run(&mut host, &rt, fs_write(99, 0x1000, 0, 0x2000));
     let Lv2Dispatch::Immediate { code, effects } = d else {
         panic!("expected Immediate, got {d:?}");
@@ -136,7 +135,6 @@ fn zero_size_with_bad_fd_returns_ebadf_not_ok() {
 
 #[test]
 fn nonzero_size_with_valid_fd_returns_ebadf_and_zeros_nwrite() {
-    // The fd is registered, so this exercises the access-mode arm.
     let mut host = Lv2Host::new();
     host.fs_store_mut()
         .register_blob("/foo".into(), b"hello".to_vec())

@@ -1,14 +1,4 @@
-//! Runs of driver-queue methods into one cleared flag word, held against
-//! the reference console.
-//!
-//! The `rsx_driver_queue_chain` probe
-//! (`tests/micro/rsx/rsx_driver_queue_chain/ppu/main.c`) clears each head
-//! slot's flag word once and sends every argument 0..31 in turn, each in
-//! its own flush with a set reference behind it. Then it clears the word
-//! and sends arguments 32 and 0xFFFFFFFF back to back in one flush. This
-//! file lays the same words into guest memory, drains each flush with
-//! `rsx_advance` and the default handler table, and compares the word
-//! CellGov holds with the capture.
+//! Replays the `rsx_driver_queue_chain` capture for consecutive writes to the same flag word.
 
 use super::*;
 use crate::rsx::method::{GCM_DRIVER_QUEUE as DRIVER_QUEUE, NV406E_SET_REFERENCE, NV_COUNT_SHIFT};
@@ -21,8 +11,7 @@ const PAIR_ARGS: [u32; 2] = [32, 0xFFFF_FFFF];
 const FLUSHES_PER_HEAD: usize = CHAIN + 1;
 const FLUSHES: usize = HEADS * FLUSHES_PER_HEAD;
 
-/// The IO offset of the first command word. The drain does not depend
-/// on it.
+/// The replay starts at this word-aligned IO offset.
 const FIFO_BASE: u32 = 0x1000;
 
 // Frame word indices, from the probe's manifest.
@@ -76,7 +65,6 @@ fn console_words() -> Vec<u32> {
     words
 }
 
-/// Every flush, in the order the probe sent them.
 fn flushes(words: &[u32]) -> Vec<Flush> {
     let mut out = Vec::with_capacity(FLUSHES);
     for h in 0..HEADS {
@@ -108,7 +96,6 @@ fn hdr(method: u16, count: u32) -> u32 {
     (count << NV_COUNT_SHIFT) | method as u32
 }
 
-/// What CellGov holds after one flush's drain.
 struct Drained {
     outcome: RsxAdvanceOutcome,
     reference: u32,
@@ -185,21 +172,10 @@ fn cellgov_words(flushes: &[Flush], drained: &[Drained]) -> Vec<u32> {
     out
 }
 
-/// The flushes whose flag word CellGov holds wrong.
+/// Lists readings where CellGov keeps the pending bit set and the console reads it clear.
 ///
-/// CellGov has no display-refresh clock. The console clears the flip
-/// head's driver-queue pending bit about once a display refresh, and
-/// CellGov keeps the bit set. At each listed flush and reading, CellGov
-/// holds that bit set where the console holds it clear. The check fails
-/// on these differences:
-///
-/// - a difference at a flush and reading that this list does not hold
-/// - a difference in any other bit at a listed flush and reading
-/// - a listed flush and reading whose word now matches the console
-///
-/// A fix removes its entries from the list. Each entry is a flush index
-/// and `true` for the reading after the sleep, `false` for the reading as
-/// soon as the reference landed.
+/// The console clears the bit around display refresh. CellGov has no display-refresh clock.
+/// Each entry holds the flush index and whether the probe read the word after the sleep.
 const KNOWN_PENDING_BIT_DEFECT: &[(usize, bool)] =
     &[(34, true), (43, true), (51, true), (59, true)];
 

@@ -41,8 +41,6 @@ const STRADDLING_ATTR_PTR: u32 = (MEM_SIZE - (SYNC_ATTR_SIZE - STRADDLE_TAIL)) a
 /// Highest attribute address whose whole struct still fits the arena.
 const LAST_FITTING_ATTR_PTR: u32 = (MEM_SIZE - SYNC_ATTR_SIZE) as u32;
 
-/// Builds a [`MEM_SIZE`]-byte arena that holds the first `mapped`
-/// bytes of [`valid_sync_attr_bytes`] at `attr_ptr`.
 fn runtime_with_attr(attr_ptr: u32, mapped: usize) -> FakeRuntime {
     let mut mem = GuestMemory::new(MEM_SIZE);
     mem.apply_commit(

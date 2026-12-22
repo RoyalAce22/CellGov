@@ -21,11 +21,7 @@ fn mark(reg: u64, case: u64) -> u64 {
     0xC0DE_0000_0000_0000 | (reg << 8) | case
 }
 
-/// The payload of the frame the reference console wrote for [`PROBE`]:
-/// the bytes after the `CGOV` magic and the big-endian length.
-///
-/// The `ps3_captures` guard in `cellgov_compare` holds each committed
-/// frame to its observation and provenance.
+/// The console frame payload follows the `CGOV` magic and the big-endian length.
 fn console_payload() -> Vec<u8> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     cellgov_micro_suite::frame_payload(&path)

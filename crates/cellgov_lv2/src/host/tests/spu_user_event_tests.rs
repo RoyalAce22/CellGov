@@ -21,8 +21,7 @@ const UNCONNECTED_PORT: u32 = 4;
 /// The port the probe asks the group connect for.
 const GROUP_PORT: u32 = 10;
 
-/// Group 1 with one initialized thread, not yet started.
-/// Ports connect only before the group starts.
+/// Sets up one initialized thread and leaves its group unstarted so callers can connect ports.
 fn initialized_group() -> (Lv2Host, FakeRuntime) {
     const IMG_PTR: u32 = 0x300;
     let mut host = Lv2Host::new();

@@ -26,10 +26,10 @@ const CALL_TICK: u64 = 0x10;
 /// [`CALL_TICK`].
 const RUN_TIME_BASE: u64 = 0x40;
 
-/// A thread's next read gets no less than the run's time base, so its
-/// decrementer in the snapshot reads that time base.
 #[test]
 fn a_thread_reads_its_decrementer_at_the_run_s_time_base_where_that_one_is_later() {
+    // A thread's next read gets no less than the run's time base, so its
+    // decrementer in the snapshot reads that time base.
     let (registry, _) = registry();
     let at_run_time_base = registers_at(RUN_TIME_BASE as u32);
     assert_eq!(
@@ -77,12 +77,12 @@ impl ExecutionUnit for Reader {
     fn snapshot(&self) {}
 }
 
-/// The runtime hands the signalling hypercall the run's time base. The
-/// reader's read puts that time base past the target's decrementer, so
-/// the target's next read finds the decrementer negative and lv1's
-/// handler resets it [OFW-4.93 lv1 a:0x2C636C-0x2C637C].
 #[test]
 fn a_send_after_another_unit_read_a_later_time_base_reads_the_target_s_decrementer_there() {
+    // The runtime hands the signalling hypercall the run's time base. The
+    // reader's read puts that time base past the target's decrementer, so
+    // the target's next read finds the decrementer negative and lv1's
+    // handler resets it [OFW-4.93 lv1 a:0x2C636C-0x2C637C].
     let mut rt = runtime();
     rt.register_unit_with(|id| Reader { id, stepped: false });
     let thread_1 = Shared::default();

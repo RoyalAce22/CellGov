@@ -14,7 +14,6 @@ fn vas_id() -> u64 {
     game_os_boot_vas_id("4.93").expect("the 4.93 boot vas id")
 }
 
-/// The bytes of real mode memory the test storage holds.
 const REAL_MODE_HELD: u64 = 0x20_0000;
 
 /// A valid doubleword 0 with software bit 0x40 set, as the 4.93 kernel's
@@ -60,7 +59,6 @@ fn storage() -> GuestMemory {
     .expect("storage")
 }
 
-/// `storage` with doubleword 0 `d0` at entry `index`.
 fn with_entry(mut storage: GuestMemory, index: u64, d0: u64) -> GuestMemory {
     let range = ByteRange::new(
         GuestAddr::new(entry_address(PAGE_TABLE_STORAGE_BASE, index)),
@@ -85,8 +83,6 @@ fn write(d0: u64, d1: u64, index: u64, storage: &GuestMemory) -> HypercallDispos
     )
 }
 
-/// The answer that writes doubleword 0 `d0` and doubleword 1 `stored`
-/// at entry `index`.
 fn written(index: u64, d0: u64, stored: u64) -> HypercallDisposition {
     let mut bytes = d0.to_be_bytes().to_vec();
     bytes.extend_from_slice(&stored.to_be_bytes());
@@ -163,14 +159,13 @@ fn each_failed_check_answers_its_marked_r3_in_lv1_order() {
     }
 }
 
-/// A 1 in bit 15, the first AVPN bit [CBE-Handbook p:86 s:4.2.6.2],
-/// gives a count of 15, and 79 less 15 is below 65
-/// [OFW-4.93 lv1 a:0x2ED4A8-0x2ED4BC].
 #[test]
 fn a_small_page_with_the_large_page_field_full_or_doubleword_0_bit_15_set_passes_its_checks() {
+    // A 1 in bit 15, the first AVPN bit [CBE-Handbook p:86 s:4.2.6.2],
+    // gives a count of 15, and 79 less 15 is below 65
+    // [OFW-4.93 lv1 a:0x2ED4A8-0x2ED4BC].
     let d1 = 0x0000_0000_0007_F000;
     let bit_15_d0 = D0 | doubleword_bit(15);
-    // (doubleword 0, doubleword 1)
     let cases = [(D0, d1), (bit_15_d0, d1)];
     assert_eq!(cases.len(), 2);
     for (d0, d1) in cases {

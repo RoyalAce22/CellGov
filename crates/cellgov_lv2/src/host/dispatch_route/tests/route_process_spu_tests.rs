@@ -46,10 +46,9 @@ fn syscall_48_writes_tracked_priority_to_priop() {
     }
 }
 
-// Effects are the only write channel (hard rule 1), so an empty effects
-// vec IS the proof that nothing lands at priop.
 #[test]
 fn syscall_48_unknown_id_returns_esrch_without_writing_priop() {
+    // The commit pipeline publishes only the writes in the effects list.
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
     let result = host.dispatch(

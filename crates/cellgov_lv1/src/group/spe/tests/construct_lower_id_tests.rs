@@ -33,8 +33,6 @@ fn refused(what: &'static str) -> HypercallDisposition {
     })
 }
 
-/// The answer to the boot call with the ports `ports`, the boot address
-/// space and no logical SPE.
 fn answer(ports: &EventReceivePortState) -> HypercallDisposition {
     construct(
         &request(),

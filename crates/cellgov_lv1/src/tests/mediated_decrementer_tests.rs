@@ -10,10 +10,10 @@ fn take_with(decrementer: Option<u32>) -> MediatedTake {
     }
 }
 
-/// lv1's handler tests the decrementer with a signed word compare
-/// [OFW-4.93 lv1 a:0x2C632C-0x2C6334].
 #[test]
 fn a_take_whose_decrementer_is_negative_is_a_refusal() {
+    // lv1's handler tests the decrementer with a signed word compare
+    // [OFW-4.93 lv1 a:0x2C632C-0x2C6334].
     for decrementer in [0x8000_0000, 0xFFFF_FFFF] {
         let mut hv = requested();
         assert_eq!(
@@ -24,10 +24,10 @@ fn a_take_whose_decrementer_is_negative_is_a_refusal() {
     }
 }
 
-/// The compare branches only on less than zero, so a decrementer of 0 is
-/// not negative [OFW-4.93 lv1 a:0x2C632C-0x2C6334].
 #[test]
 fn a_take_whose_decrementer_is_0_or_0x7fffffff_is_answered() {
+    // The compare branches only on less than zero, so a decrementer of 0 is
+    // not negative [OFW-4.93 lv1 a:0x2C632C-0x2C6334].
     for decrementer in [0, 0x7FFF_FFFF] {
         let mut hv = requested();
         assert_eq!(

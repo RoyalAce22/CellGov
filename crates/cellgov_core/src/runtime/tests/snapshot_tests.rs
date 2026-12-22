@@ -127,12 +127,8 @@ fn make_runtime_with_dma_drivers() -> Runtime {
 
 #[test]
 fn dma_queue_aliasing_canary_two_directions() {
-    // DMAs complete after DEFAULT_DMA_LATENCY_TICKS (32), so
-    // driving 1 step keeps the enqueued completion in queue
-    // while step 2 would advance time past the completion and
-    // fire it. We need the queue non-empty when we observe.
+    // One step leaves the transfer queued. A second step crosses its completion tick.
 
-    // Direction 1: original mutates after snapshot.
     let mut rt = make_runtime_with_dma_drivers();
     let snap = rt.snapshot();
     let snap_len_pre = snap.dma_queue.len();
@@ -148,8 +144,6 @@ fn dma_queue_aliasing_canary_two_directions() {
          enqueue leaked into the captured queue",
     );
 
-    // Direction 2: restored runtime mutates, separate snapshot
-    // held by the test stays put.
     let mut rt2 = make_runtime_with_dma_drivers();
     let snap2 = rt2.snapshot();
     let snap2_len_pre = snap2.dma_queue.len();
@@ -245,12 +239,7 @@ fn snapshot_captures_rsx_label_base_and_restore_overwrites_it() {
 
 #[test]
 fn a_pending_timer_wake_alone_shifts_sync_state_hash() {
-    // Isolated membership witness for the timer_wakes term of
-    // sync_state_hash. The replay-level test
-    // (runtime_timer_tests::snapshot_restores_pending_timer_wake)
-    // fires a real sleeper, which also mutates syscall_responses --
-    // its hash asserts stay green if the timer term is dropped from
-    // the fold. Here the queue is the only mutated source.
+    // Only the timer queue changes here. Waking a real sleeper also changes its syscall response.
     let mut rt = make_runtime_with_two_writers();
     let snap = rt.snapshot();
     let h_no_wake = rt.sync_state_hash();

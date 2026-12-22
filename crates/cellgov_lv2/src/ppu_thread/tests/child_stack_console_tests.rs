@@ -8,7 +8,6 @@ use super::*;
 
 const SIZES: [u64; 4] = [0x4000, 0x8000, 0x1_0000, 0x4_0000];
 
-/// The probe's payload, as big-endian u32 words.
 fn words() -> Vec<u32> {
     let path = cellgov_micro_suite::required_capture!("lv2_address_space", "cgov_frame.bin");
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -48,12 +47,12 @@ fn a_child_stack_is_the_size_asked_for_and_starts_r1_one_minimum_frame_below_its
     }
 }
 
-/// The console gives each of the four threads the same stack address,
-/// 0x2000 above the end of the default 64 KiB primary stack: the next
-/// thread takes a joined thread's stack. CellGov reuses the slot too, at
-/// the base of its own child region.
 #[test]
 fn the_console_and_cellgov_each_reuse_one_child_stack_slot_at_different_addresses() {
+    // The console gives each of the four threads the same stack address,
+    // 0x2000 above the end of the default 64 KiB primary stack: the next
+    // thread takes a joined thread's stack. CellGov reuses the slot too, at
+    // the base of its own child region.
     let w = words();
     let console: Vec<u64> = (0..SIZES.len()).map(|n| console_child(&w, n).1).collect();
     assert!(

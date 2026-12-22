@@ -152,13 +152,13 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     })
 }
 
-/// The census case. lv1 sets the bit in thread 1's shadow and bitmap
-/// [OFW-4.93 lv1 a:0x2C6620-0x2C6634], and sends thread 1 an
-/// interprocessor interrupt [OFW-4.93 lv1 a:0x2C6720-0x2C672C]. Thread 1
-/// runs with EE clear, so lv1's handler sets LPCR\[MER\]
-/// [OFW-4.93 lv1 a:0x187C]. The caller's return raises nothing.
 #[test]
 fn a_send_on_a_running_thread_s_unmasked_plug_signals_it_and_its_handler_sets_mer() {
+    // The census case. lv1 sets the bit in thread 1's shadow and bitmap
+    // [OFW-4.93 lv1 a:0x2C6620-0x2C6634], and sends thread 1 an
+    // interprocessor interrupt [OFW-4.93 lv1 a:0x2C6720-0x2C672C]. Thread 1
+    // runs with EE clear, so lv1's handler sets LPCR\[MER\]
+    // [OFW-4.93 lv1 a:0x187C]. The caller's return raises nothing.
     let storage = storage(PLUG_BIT);
     let mut hv = booted(&storage);
     let answer = send_to_running(&mut hv, &storage, EE_CLEAR_MSR);
@@ -198,10 +198,10 @@ fn a_send_on_a_running_thread_s_unmasked_plug_signals_it_and_its_handler_sets_me
     );
 }
 
-/// With EE set, lv1's handler enters the vector with the guest's SRR0 and
-/// SRR1 from HSRR0 and HSRR1 [OFW-4.93 lv1 a:0x188C-0x18C0].
 #[test]
 fn a_send_on_a_running_thread_with_ee_set_enters_its_vector() {
+    // With EE set, lv1's handler enters the vector with the guest's SRR0 and
+    // SRR1 from HSRR0 and HSRR1 [OFW-4.93 lv1 a:0x188C-0x18C0].
     let storage = storage(PLUG_BIT);
     let mut hv = booted(&storage);
     let answer = send_to_running(&mut hv, &storage, EE_SET_MSR);
@@ -214,10 +214,10 @@ fn a_send_on_a_running_thread_with_ee_set_enters_its_vector() {
     );
 }
 
-/// A masked bit still costs the interrupt, and the handler's shadow test
-/// finds no bit [OFW-4.93 lv1 a:0x1A84-0x1AD4].
 #[test]
 fn a_send_on_a_running_thread_s_masked_plug_signals_it_and_its_handler_raises_nothing() {
+    // A masked bit still costs the interrupt, and the handler's shadow test
+    // finds no bit [OFW-4.93 lv1 a:0x1A84-0x1AD4].
     let storage = storage(0);
     let mut hv = booted(&storage);
     let answer = send_to_running(&mut hv, &storage, EE_SET_MSR);
@@ -238,12 +238,6 @@ fn a_send_on_a_running_thread_s_masked_plug_signals_it_and_its_handler_raises_no
 /// of [`a_send_on_a_thread_outside_the_partition_waits_for_its_return_or_is_a_refusal`].
 const OTHER_PLUG_BIT: u64 = 1 << 53;
 
-/// lv1 sends the interrupt with no test of where the thread runs
-/// [OFW-4.93 lv1 a:0x2C663C-0x2C6650] [OFW-4.93 lv1 a:0x2C2D24-0x2C2D44].
-/// A returning thread takes it at its return. With EE clear, or with no
-/// bit that its mask holds, the handler's answer is the same whatever its
-/// own return raised, whose shadow may hold [`OTHER_PLUG_BIT`]. With EE
-/// set and a bit, it is a refusal. A refused send changes nothing.
 #[test]
 fn a_send_on_a_thread_outside_the_partition_waits_for_its_return_or_is_a_refusal() {
     const NO_REGISTERS: &str =
@@ -251,9 +245,13 @@ fn a_send_on_a_thread_outside_the_partition_waits_for_its_return_or_is_a_refusal
     const OWN_RETURN_UNRECORDED: &str = "an interprocessor interrupt that raises an external \
                                          interrupt on a returning thread with EE set, whose \
                                          own return CellGov does not record";
+    // lv1 sends the interrupt with no test of where the thread runs
+    // [OFW-4.93 lv1 a:0x2C663C-0x2C6650] [OFW-4.93 lv1 a:0x2C2D24-0x2C2D44].
+    // A returning thread takes it at its return. With EE clear, or with no
+    // bit that its mask holds, the handler's answer is the same whatever its
+    // own return raised, whose shadow may hold [`OTHER_PLUG_BIT`]. With EE
+    // set and a bit, it is a refusal. A refused send changes nothing.
     let both = PLUG_BIT | OTHER_PLUG_BIT;
-    // Thread 1's registers, its mask, whether its shadow held a bit before
-    // the send, and the handler's raise or the refusal.
     type Row = (
         RunningThreads,
         u64,
@@ -325,10 +323,10 @@ fn a_send_on_a_thread_outside_the_partition_waits_for_its_return_or_is_a_refusal
     }
 }
 
-/// lv1 compares the plug's thread with the thread that runs the call
-/// [OFW-4.93 lv1 a:0x2C663C-0x2C664C], which CellGov cannot name here.
 #[test]
 fn a_send_on_a_running_thread_from_a_unit_with_no_thread_is_a_refusal() {
+    // lv1 compares the plug's thread with the thread that runs the call
+    // [OFW-4.93 lv1 a:0x2C663C-0x2C664C], which CellGov cannot name here.
     let storage = storage(PLUG_BIT);
     let mut hv = booted(&storage);
     let send = call(SEND_EVENT_LOCALLY, &[PORT], None);
@@ -361,10 +359,10 @@ fn handler(msr: u64, pc: u64, decrementer: u32) -> Result<Option<ExternalRaise>,
     handler_raise(&after, thread_1(), &storage, Some(running))
 }
 
-/// For a thread in hypervisor state with PR clear, the handler returns
-/// with no shadow test [OFW-4.93 lv1 a:0x1A48-0x1A60].
 #[test]
 fn the_handler_refuses_a_thread_in_hypervisor_state() {
+    // For a thread in hypervisor state with PR clear, the handler returns
+    // with no shadow test [OFW-4.93 lv1 a:0x1A48-0x1A60].
     let hv_msr = EE_SET_MSR | MSR_HV;
     assert_eq!(
         handler(hv_msr, TARGET_PC, DEC),
@@ -375,11 +373,11 @@ fn the_handler_refuses_a_thread_in_hypervisor_state() {
     );
 }
 
-/// lv1's handler tests the decrementer with a signed word compare
-/// [OFW-4.93 lv1 a:0x2C632C-0x2C6334], and resets a negative one to
-/// 0x7FFFFFFF [OFW-4.93 lv1 a:0x2C636C-0x2C637C].
 #[test]
 fn the_handler_refuses_a_thread_whose_decrementer_is_negative() {
+    // lv1's handler tests the decrementer with a signed word compare
+    // [OFW-4.93 lv1 a:0x2C632C-0x2C6334], and resets a negative one to
+    // 0x7FFFFFFF [OFW-4.93 lv1 a:0x2C636C-0x2C637C].
     let error = Err(UnmodelledError::new(
         "an interprocessor interrupt to a thread whose decrementer is negative, which lv1's \
          handler resets",
@@ -393,10 +391,10 @@ fn the_handler_refuses_a_thread_whose_decrementer_is_negative() {
     }
 }
 
-/// The compare branches only on less than zero, so a decrementer of 0 is
-/// not negative [OFW-4.93 lv1 a:0x2C632C-0x2C6334].
 #[test]
 fn the_handler_enters_the_vector_of_a_thread_whose_decrementer_is_0_or_0x7fffffff() {
+    // The compare branches only on less than zero, so a decrementer of 0 is
+    // not negative [OFW-4.93 lv1 a:0x2C632C-0x2C6334].
     for decrementer in [0, 0x7FFF_FFFF] {
         assert_eq!(
             handler(EE_SET_MSR, TARGET_PC, decrementer),
@@ -406,11 +404,11 @@ fn the_handler_enters_the_vector_of_a_thread_whose_decrementer_is_0_or_0x7ffffff
     }
 }
 
-/// lv1 enters no vector for a saved pc of 0x28B8
-/// [OFW-4.93 lv1 a:0x188C-0x18A8]. With EE clear, it sets LPCR\[MER\]
-/// first [OFW-4.93 lv1 a:0x187C].
 #[test]
 fn the_handler_refuses_a_thread_with_ee_set_at_lv1_s_trampoline_slot() {
+    // lv1 enters no vector for a saved pc of 0x28B8
+    // [OFW-4.93 lv1 a:0x188C-0x18A8]. With EE clear, it sets LPCR\[MER\]
+    // first [OFW-4.93 lv1 a:0x187C].
     assert_eq!(
         handler(EE_SET_MSR, MEDIATED_UNDELIVERED_PC, DEC),
         Err(UnmodelledError::new(
@@ -424,11 +422,11 @@ fn the_handler_refuses_a_thread_with_ee_set_at_lv1_s_trampoline_slot() {
     );
 }
 
-/// A second store to the generation port at the same priority merges
-/// with the pending interrupt [CBE-Handbook p:268 s:9.6.2.4], so a call
-/// that signals one thread twice gives it one interrupt.
 #[test]
 fn two_signals_of_one_thread_in_one_call_give_it_one_interrupt() {
+    // A second store to the generation port at the same priority merges
+    // with the pending interrupt [CBE-Handbook p:268 s:9.6.2.4], so a call
+    // that signals one thread twice gives it one interrupt.
     let storage = storage(PLUG_BIT);
     let hv = booted(&storage);
     let send = call(SEND_EVENT_LOCALLY, &[PORT], Some(0));

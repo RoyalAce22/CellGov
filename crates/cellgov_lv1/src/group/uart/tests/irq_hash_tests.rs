@@ -10,8 +10,6 @@ fn configured(outlet: u64, bitmap: u64) -> UartState {
     state
 }
 
-/// The list holds every nonzero lane of the kernel's configuration:
-/// outlet 18 and the bitmap at 0x37dc68.
 #[test]
 fn configured_irq_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(240, 0, field, 0), value);

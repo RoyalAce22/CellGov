@@ -53,11 +53,11 @@ fn no_entry() -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(0x0000_0001_FFFF_FFFA, []))
 }
 
-/// lv1's handler fails the +192 step for a type 1 SPE
-/// [OFW-4.93 lv1 a:0x2FD63C-0x2FD64C] [OFW-4.93 lv1 a:0x2FA6B4] and returns
-/// `LV1_NO_ENTRY` marked for r3 [OFW-4.93 lv1 a:0x2FD548-0x2FD554].
 #[test]
 fn a_type_1_spe_answers_no_entry_marked_for_r3_with_r4_to_r10_cleared() {
+    // lv1's handler fails the +192 step for a type 1 SPE
+    // [OFW-4.93 lv1 a:0x2FD63C-0x2FD64C] [OFW-4.93 lv1 a:0x2FA6B4] and returns
+    // `LV1_NO_ENTRY` marked for r3 [OFW-4.93 lv1 a:0x2FD548-0x2FD554].
     let mut hv = held();
     let before = hv.clone();
     let d = hv.dispatch(&request(boot_spe().id, 0));
@@ -70,11 +70,11 @@ fn a_type_1_spe_answers_no_entry_marked_for_r3_with_r4_to_r10_cleared() {
     assert_eq!(hv, before);
 }
 
-/// lv1 keeps r4 at entry [OFW-4.93 lv1 a:0x2FD3C0] and uses it only
-/// after the +192 step [OFW-4.93 lv1 a:0x2FD63C-0x2FD65C]; it reads no
-/// other input.
 #[test]
 fn r4_to_r10_do_not_change_the_answer() {
+    // lv1 keeps r4 at entry [OFW-4.93 lv1 a:0x2FD3C0] and uses it only
+    // after the +192 step [OFW-4.93 lv1 a:0x2FD63C-0x2FD65C]; it reads no
+    // other input.
     let mut hv = held();
     for resource in [0, 1, 6, u64::MAX] {
         let mut r = request(boot_spe().id, resource);
@@ -83,12 +83,12 @@ fn r4_to_r10_do_not_change_the_answer() {
     }
 }
 
-/// Each id fails the handler's object or class step
-/// [OFW-4.93 lv1 a:0x2FD538-0x2FD544] and gets `LV1_NO_ENTRY` marked for
-/// r3 [OFW-4.93 lv1 a:0x2FD548-0x2FD554]; so does the id of an SPE that
-/// hypercall 54 destroyed, and the id of a destroyed port.
 #[test]
 fn an_id_of_a_port_an_outlet_an_address_space_or_a_released_id_gets_no_entry() {
+    // Each id fails the handler's object or class step
+    // [OFW-4.93 lv1 a:0x2FD538-0x2FD544] and gets `LV1_NO_ENTRY` marked for
+    // r3 [OFW-4.93 lv1 a:0x2FD548-0x2FD554]; so does the id of an SPE that
+    // hypercall 54 destroyed, and the id of a destroyed port.
     id_checks::assert_non_spe_ids_get_no_entry(held, |id| request(id, 0), true);
 }
 
@@ -131,8 +131,6 @@ fn a_firmware_whose_handler_is_not_read_is_refused() {
     }
 }
 
-/// The hypervisor's dispatch reaches the handler through the group's
-/// registration: an empty partition gets the handler's spe id refusal.
 #[test]
 fn the_hypervisor_dispatches_207_to_the_spe_group() {
     assert!(answered_numbers().contains(&ENABLE_LOGICAL_SPE));

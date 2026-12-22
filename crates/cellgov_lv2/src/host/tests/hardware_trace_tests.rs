@@ -66,7 +66,6 @@ fn immediate_effects(d: &Lv2Dispatch) -> &[Effect] {
     }
 }
 
-/// The big-endian u64 a `SharedWriteIntent` stores.
 fn extract_write_u64(effect: &Effect) -> u64 {
     match effect {
         Effect::SharedWriteIntent { bytes, .. } => {
@@ -131,10 +130,7 @@ fn fresh_host() -> (Lv2Host, FakeRuntime, UnitId) {
     (host, rt, src)
 }
 
-// ---------------------------------------------------------------
-// lv2_semaphore_refusals_wakes: u32 payload words, from its
-// `ppu/layout.h`
-// ---------------------------------------------------------------
+// `lv2_semaphore_refusals_wakes` payload indices follow its `ppu/layout.h`.
 
 const SEM_PROBE: &str = "lv2_semaphore_refusals_wakes";
 
@@ -438,10 +434,7 @@ fn semaphore_post_wakes_and_counts_as_on_the_console() {
     }
 }
 
-// ---------------------------------------------------------------
-// lv2_event_flag_answers and lv2_event_flag_wake_order: u64 payload
-// slots, from their `ppu/slots.h`
-// ---------------------------------------------------------------
+// The event flag payload indices follow each probe's `ppu/slots.h`.
 
 const FLAG_ANSWERS_PROBE: &str = "lv2_event_flag_answers";
 const FLAG_WAKE_PROBE: &str = "lv2_event_flag_wake_order";
@@ -1113,9 +1106,7 @@ fn event_flag_one_set_bit_satisfies_only_the_first_of_two_clearing_trywaits() {
     assert_eq!(flag_value(&mut host, &rt, src, id), slots[164]);
 }
 
-// ---------------------------------------------------------------
-// lv2_process_object_counts: byte offsets, from its `ppu/layout.h`
-// ---------------------------------------------------------------
+// `lv2_process_object_counts` payload offsets follow its `ppu/layout.h`.
 
 const COUNTS_PROBE: &str = "lv2_process_object_counts";
 
@@ -1151,7 +1142,6 @@ struct ParamsfoProbe {
     buf: usize,
 }
 
-/// The probes, sorted by name.
 const PARAMSFO_PROBES: [ParamsfoProbe; 2] = [
     ParamsfoProbe {
         probe: PSFO_FIELDS_PROBE,
@@ -1190,7 +1180,6 @@ fn process_get_paramsfo_writes_the_console_record_for_the_title() {
             panic!("{}: one shared write, got {r:?}", case.probe);
         };
         assert_eq!(written, 64, "{}", case.probe);
-        // The record starts at the first byte of the caller's buffer.
         assert_eq!(
             *range,
             ByteRange::contiguous_u32(OUT_PTR, 64),

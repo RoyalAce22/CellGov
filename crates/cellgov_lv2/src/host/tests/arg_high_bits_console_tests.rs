@@ -18,7 +18,6 @@ use crate::Lv2Dispatch;
 /// The guest slot `sys_ppu_thread_get_priority` writes.
 const PRIO_PTR: u64 = 0x2000;
 
-/// The probe's payload words.
 fn console() -> Vec<u64> {
     console_payload("lv2_arg_high_bits")
         .as_chunks::<8>()

@@ -47,7 +47,6 @@ const NAMED_DIFFERENCES: [usize; 3] = [1, 12, 13];
 const PATH_AT: u32 = 0x1_0000;
 const FD_WORD: u32 = 0x2_0000;
 
-/// The probe's payload words.
 fn words(probe: &str) -> Vec<u64> {
     console_payload(probe)
         .as_chunks::<8>()
@@ -138,9 +137,9 @@ fn the_named_differences_still_differ() {
     }
 }
 
-/// `lv2_error_codes_fs_more` cases 0 to 2: the unmounted devices.
 #[test]
 fn open_on_an_unmounted_device_answers_the_console_s_code() {
+    // `lv2_error_codes_fs_more` cases 0 to 2: the unmounted devices.
     let console = words("lv2_error_codes_fs_more");
     let dir = TempMountDir::new("fs_more_unmounted");
     for (i, (path, is_dir)) in [
@@ -156,10 +155,10 @@ fn open_on_an_unmounted_device_answers_the_console_s_code() {
     }
 }
 
-/// `lv2_error_codes_fs_more` cases 6 to 9: opens of one file until the
-/// first refusal, that refusal, and the first and last fd handed out.
 #[test]
 fn the_open_file_limit_matches_the_console() {
+    // `lv2_error_codes_fs_more` cases 6 to 9: opens of one file until the
+    // first refusal, that refusal, and the first and last fd handed out.
     let console = words("lv2_error_codes_fs_more");
     let dir = TempMountDir::new("fs_more_limit");
     dir.write("hdd0/tmp/file", b"");

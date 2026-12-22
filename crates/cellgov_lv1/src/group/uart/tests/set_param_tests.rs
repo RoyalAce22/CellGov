@@ -163,12 +163,12 @@ fn params(port: u64, tx: u64, rx: u64, mask: u64) -> VirtualUartPortParams {
     }
 }
 
-/// The kernel registered each port, so lv1 answered each 164 call of the
-/// open with r3 = 0; see the capture `lv2_vuart_port_params`. The open
-/// sends each buffer size less 1, then the mask 0
-/// [OFW-4.93 lv2_kernel a:0x80000000000177bc-0x80000000000177ec].
 #[test]
 fn the_hypervisor_answers_the_kernel_s_open_of_each_port_and_keeps_its_triggers() {
+    // The kernel registered each port, so lv1 answered each 164 call of the
+    // open with r3 = 0; see the capture `lv2_vuart_port_params`. The open
+    // sends each buffer size less 1, then the mask 0
+    // [OFW-4.93 lv2_kernel a:0x80000000000177bc-0x80000000000177ec].
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let storage = GuestMemory::new(0x1000);
@@ -206,10 +206,10 @@ fn each_trigger_call_carries_the_port_s_values_with_that_trigger_set() {
     );
 }
 
-/// The worker checks the port bound before the parameter
-/// [OFW-4.93 lv1 a:0x2F3C30] [OFW-4.93 lv1 a:0x2F3CFC-0x2F3D08].
 #[test]
 fn a_port_above_255_gets_lv1_s_no_port_r3_whatever_the_parameter() {
+    // The worker checks the port bound before the parameter
+    // [OFW-4.93 lv1 a:0x2F3C30] [OFW-4.93 lv1 a:0x2F3CFC-0x2F3D08].
     let uart = UartState::default();
     for port in [256, 0x1_0000_0000, u64::MAX] {
         for (param, value) in [(0, 1), (2, 8), (3, 0)] {
@@ -222,10 +222,10 @@ fn a_port_above_255_gets_lv1_s_no_port_r3_whatever_the_parameter() {
     }
 }
 
-/// lv1 checks the parameter before the mask's value
-/// [OFW-4.93 lv1 a:0x2F3DF0-0x2F3E04] [OFW-4.93 lv1 a:0x2F3F40-0x2F3F48].
 #[test]
 fn a_parameter_above_2_of_a_kernel_port_gets_lv1_s_no_param_r3() {
+    // lv1 checks the parameter before the mask's value
+    // [OFW-4.93 lv1 a:0x2F3DF0-0x2F3E04] [OFW-4.93 lv1 a:0x2F3F40-0x2F3F48].
     let uart = UartState::default();
     let ports = kernel_ports();
     for (port, ..) in ports {
@@ -251,10 +251,10 @@ fn a_mask_above_7_gets_lv1_s_mask_r3() {
     }
 }
 
-/// The kernel sets the mask 2 on each port after the open; see the
-/// capture `lv2_vuart_port_mask`.
 #[test]
 fn a_mask_other_than_0_on_port_0_is_a_refusal_that_names_its_lowest_bit() {
+    // The kernel sets the mask 2 on each port after the open; see the
+    // capture `lv2_vuart_port_mask`.
     let uart = UartState::default();
     for (mask, bit) in [(1, 1), (2, 2), (3, 1), (4, 4), (5, 1), (6, 2), (7, 1)] {
         let r = request(0, 2, mask);
@@ -266,10 +266,10 @@ fn a_mask_other_than_0_on_port_0_is_a_refusal_that_names_its_lowest_bit() {
     }
 }
 
-/// lv1 computes the status after a trigger call too
-/// [OFW-4.93 lv1 a:0x2F3D70-0x2F3DC4].
 #[test]
 fn a_trigger_call_on_port_0_whose_mask_is_not_0_is_a_refusal() {
+    // lv1 computes the status after a trigger call too
+    // [OFW-4.93 lv1 a:0x2F3D70-0x2F3DC4].
     let mut uart = UartState::default();
     uart.apply(UartChange::PortParamsSet(params(0, 0, 0, 2)));
     for param in [0, 1] {
@@ -292,10 +292,10 @@ fn a_mask_of_0_clears_the_mask_the_state_holds() {
     );
 }
 
-/// lv1 looks the port up before it checks the parameter
-/// [OFW-4.93 lv1 a:0x2F3C34-0x2F3D08].
 #[test]
 fn a_port_that_no_source_gives_is_a_refusal_whatever_the_parameter() {
+    // lv1 looks the port up before it checks the parameter
+    // [OFW-4.93 lv1 a:0x2F3C34-0x2F3D08].
     let uart = UartState::default();
     let what = "a virtual UART port that no source shows lv1 holds or lacks";
     for port in [1, 3, 11, 255] {
@@ -310,7 +310,6 @@ fn a_port_that_no_source_gives_is_a_refusal_whatever_the_parameter() {
     }
 }
 
-/// The answer reads no register but r3 to r5, so it is the same at any pc.
 #[test]
 fn the_answer_is_the_same_at_any_pc() {
     let uart = UartState::default();

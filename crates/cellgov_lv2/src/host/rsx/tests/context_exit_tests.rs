@@ -74,7 +74,6 @@ fn a_childs_exit_leaves_a_context_the_parent_allocated() {
         allocate(&mut host, PARENT_UNIT),
         Lv2Dispatch::Immediate { code: 0, .. }
     ));
-    // The child's own queue is the one its exit drops.
     let child_queue = host.dispatch(
         crate::request::classify(
             cellgov_ps3_abi::lv2::syscall::EVENT_QUEUE_CREATE,

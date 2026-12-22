@@ -55,8 +55,6 @@ const GATED_CALLS: [u64; 5] = [
     LOGICAL_CONSOLE_TRY_FLUSH,
 ];
 
-/// The disposition of the call `number` with r3 = `console`, through the
-/// registration, at the firmware `firmware`.
 fn dispatch_at(firmware: Option<&str>, number: u64, console: u64) -> HypercallDisposition {
     let mut hv = Hypervisor::new();
     if let Some(firmware) = firmware {

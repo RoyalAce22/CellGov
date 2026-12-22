@@ -272,29 +272,29 @@ fn spu_image_content_and_placement_move_the_partial() {
     }
 }
 
-/// Computed outside the crate from the SplitMix64 key stream of the
-/// sync-state lanes.
 #[test]
 fn ppu_thread_partial_wire_format_golden() {
+    // Computed outside the crate from the SplitMix64 key stream of the
+    // sync-state lanes.
     let mut t = PpuThreadTable::new();
     t.insert_primary(UnitId::new(0), primary_attrs());
     assert_eq!(t.sync_partial(), 0x84df_5bbc_03e2_ded1_01b9_5706_dd47_c3e0);
 }
 
-/// Computed outside the crate from the SplitMix64 key stream of the
-/// sync-state lanes.
 #[test]
 fn process_partial_wire_format_golden() {
+    // Computed outside the crate from the SplitMix64 key stream of the
+    // sync-state lanes.
     assert_eq!(
         ProcessTable::new_boot().sync_partial(),
         0xecd5_2fc6_3095_7ec2_92a8_c17b_9619_a593
     );
 }
 
-/// Computed outside the crate from the SplitMix64 key streams of the
-/// sync-state lanes and the mixer digest.
 #[test]
 fn thread_group_partial_wire_format_golden() {
+    // Computed outside the crate from the SplitMix64 key streams of the
+    // sync-state lanes and the mixer digest.
     let mut t = crate::thread_group::ThreadGroupTable::new();
     let gid = t.create(1).unwrap();
     t.initialize_thread(gid, 0, SpuImageHandle::new(5).unwrap(), [1, 2, 3, 4])
@@ -309,11 +309,11 @@ fn thread_group_partial_wire_format_golden() {
     assert_eq!(t.sync_partial(), 0xbffd_4bf8_38e0_6cb0_52d5_1aaa_2cfd_9c3b);
 }
 
-/// The difference the counters, the lwmutex holds and the firmware
-/// identity make to a fresh host's partial, computed outside the crate
-/// from the SplitMix64 key stream of the sync-state lanes.
 #[test]
 fn counters_holds_and_firmware_wire_format_golden() {
+    // The difference the counters, the lwmutex holds and the firmware
+    // identity make to a fresh host's partial, computed outside the crate
+    // from the SplitMix64 key stream of the sync-state lanes.
     let mut host = Lv2Host::new();
     let fresh = host.sync_partial();
     host.state.process_counts.timer_insert(0x1100_0100);

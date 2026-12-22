@@ -32,10 +32,10 @@ fn rc(host: &mut Lv2Host, rt: &FakeRuntime, request: Lv2Request) -> u32 {
     }
 }
 
-/// The console's process already held the slots below its first
-/// create's when the probe ran; the test fills them first.
 #[test]
 fn every_create_mints_the_consoles_id_and_a_freed_slot_comes_back_one_generation_up() {
+    // The console's process already held the slots below its first
+    // create's when the probe ran; the test fills them first.
     let p = console_payload(PROBE);
     let word = |i: usize| payload_u32(&p, 4 * i);
     assert_eq!(word(18), 0, "the console ran every step");

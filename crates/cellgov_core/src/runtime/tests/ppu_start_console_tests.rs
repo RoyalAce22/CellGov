@@ -31,7 +31,6 @@ fn write(rt: &mut Runtime, addr: u64, bytes: &[u8]) {
         .expect("the write");
 }
 
-/// Run one step and name the unit it scheduled.
 fn step(rt: &mut Runtime) -> UnitId {
     let mut step = rt.step().expect("a unit runs");
     rt.commit_step(&mut step).expect("the step commits");

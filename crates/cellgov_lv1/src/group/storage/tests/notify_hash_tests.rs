@@ -10,8 +10,6 @@ fn requested(tag: u8, completion: Option<u64>) -> StorageState {
     state
 }
 
-/// The list holds every nonzero lane of a state with one request,
-/// completed or waiting. An empty state has no lane.
 #[test]
 fn notify_request_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(208, 3, field, 0), value);
@@ -26,7 +24,6 @@ fn notify_request_sync_term_lane_vector_golden() {
     assert_eq!(StorageState::default().sync_term(), 0);
 }
 
-/// The list holds every nonzero lane of a state with an event mask.
 #[test]
 fn notify_event_mask_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(209, 0, field, 0), value);

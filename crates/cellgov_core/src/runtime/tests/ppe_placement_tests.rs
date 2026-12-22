@@ -107,11 +107,11 @@ fn a_unit_with_no_lv2_thread_is_outside_the_rule() {
     assert_eq!(taken, vec![33, 33, 33]);
 }
 
-/// The runnable set a caller reads between a commit and the next step,
-/// as the explorer does to choose a branch, is the one that step
-/// chooses from.
 #[test]
 fn every_commit_leaves_the_placement_current() {
+    // The runnable set a caller reads between a commit and the next step,
+    // as the explorer does to choose a branch, is the one that step
+    // chooses from.
     let (mut rt, ids) = runtime(&[Some(1500), Some(1500), Some(1500), Some(1500)], 6);
     let mut commits = 0;
     while let Ok(mut step) = rt.step() {
@@ -134,10 +134,10 @@ fn every_commit_leaves_the_placement_current() {
     assert_eq!(commits, 4 * 7, "every thread ran to its end");
 }
 
-/// The placement's sync-state terms are a wire format: a change to
-/// which lanes it writes moves every recorded checkpoint hash.
 #[test]
 fn ppe_placement_sync_term_wire_format_golden() {
+    // The placement's sync-state terms are a wire format: a change to
+    // which lanes it writes moves every recorded checkpoint hash.
     let mut p = PpePlacement::default();
     assert_eq!(p.sync_term(), 0, "an empty placement adds no term");
     p.on_core = vec![UnitId::new(3)];
@@ -165,7 +165,6 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Spinner `k` of phase `p`'s round count on the console.
 fn console_rounds(words: &[u64], p: usize, k: usize) -> u64 {
     let at = 8 * (3 * p + k);
     assert_eq!(
@@ -213,7 +212,6 @@ fn a_thread_that_yields_waits_behind_the_one_that_was_waiting() {
     );
     let (mut rt, ids) = runtime(&[Some(1500), Some(1500), Some(1500)], 1000);
     steps_taken(&mut rt, &ids, 10);
-    // Spinner 0's sys_ppu_thread_yield, through the syscall dispatch.
     let mut args = [0u64; 9];
     args[0] = cellgov_ps3_abi::lv2::syscall::PPU_THREAD_YIELD;
     let yield_call = cellgov_exec::ExecutionStepResult {

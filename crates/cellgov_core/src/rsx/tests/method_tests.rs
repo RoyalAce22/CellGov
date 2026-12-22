@@ -282,9 +282,6 @@ fn trun_b_handler(_ctx: &mut NvDispatchContext<'_>, _args: &[u32]) {
 
 #[test]
 fn table_register_unique_does_not_overwrite_on_failure() {
-    // Side-channel check: a lookup-returns-Some assertion would
-    // pass even if the overwrite had succeeded, so observe which
-    // handler actually fires via its counter.
     TRUN_A_CALLS.store(0, Ordering::SeqCst);
     TRUN_B_CALLS.store(0, Ordering::SeqCst);
 
@@ -466,8 +463,6 @@ fn nv406e_release_without_prior_offset_writes_at_offset_zero() {
     );
 }
 
-// --- NV406E_SET_REFERENCE handler ---
-
 #[test]
 fn nv406e_set_reference_stores_arg_into_cursor_current_reference() {
     let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
@@ -497,8 +492,6 @@ fn nv406e_set_reference_overwrites_prior_reference() {
     );
 }
 
-// --- NV4097 GCM_FLIP_COMMAND handler ---
-
 #[test]
 fn nv4097_flip_buffer_emits_rsx_flip_request_with_buffer_index() {
     let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
@@ -520,8 +513,6 @@ fn nv4097_flip_buffer_truncates_large_arg_to_buffer_index_byte() {
         &[Effect::RsxFlipRequest { buffer_index: 0xFF }]
     );
 }
-
-// --- NV4097 GET_REPORT handler ---
 
 fn ctx_with_time<'a>(
     cursor: &'a mut RsxFifoCursor,
@@ -590,7 +581,6 @@ fn nv4097_get_report_writes_guest_time_in_nanoseconds() {
     }
     assert_eq!(emit_with_time(0), 0);
     assert_eq!(emit_with_time(3_192), 1_000);
-    // A partial nanosecond rounds down.
     assert_eq!(emit_with_time(3), 0);
     assert_eq!(emit_with_time(4), 1);
     // Truncation to low 32 bits is the oracle's timestamp-slot contract.
@@ -617,11 +607,9 @@ fn nv4097_get_report_passes_full_u32_as_offset() {
     );
 }
 
-/// The argument's offset field is relative to the report block, so a
-/// base-relative dispatch has to clear the semaphore and notify
-/// blocks in front of it.
 #[test]
 fn a_report_offset_lands_in_the_report_block_under_a_label_base() {
+    // The report block starts after the semaphore and notify blocks.
     use cellgov_ps3_abi::lv2::rsx::driver_info_init::REPORTS_REPORT_OFFSET;
     let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
     let mut ctx = ctx_with_time_and_label_base(
@@ -647,10 +635,10 @@ fn a_report_offset_lands_in_the_report_block_under_a_label_base() {
     );
 }
 
-/// Under a label base the argument's top byte is the report type, as
-/// libgcm's SetReport packs it; the record lands at the low 24 bits.
 #[test]
 fn a_report_type_in_the_top_byte_does_not_move_the_record() {
+    // Under a label base the argument's top byte is the report type, as
+    // libgcm's SetReport packs it; the record lands at the low 24 bits.
     use cellgov_ps3_abi::lv2::rsx::driver_info_init::REPORTS_REPORT_OFFSET;
     let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
     let mut ctx = ctx_with_time_and_label_base(
@@ -674,8 +662,6 @@ fn a_report_type_in_the_top_byte_does_not_move_the_record() {
     );
 }
 
-/// Report entry 0 must not resolve onto semaphore slot 0, which is
-/// what an unbased offset of zero would hit.
 #[test]
 fn report_entry_zero_does_not_alias_semaphore_slot_zero() {
     use cellgov_ps3_abi::lv2::rsx::driver_info_init::REPORTS_REPORT_OFFSET;
@@ -695,8 +681,6 @@ fn report_entry_zero_does_not_alias_semaphore_slot_zero() {
     assert_ne!(offset, 0);
 }
 
-/// No other test varies the selected report DMA object, so this table
-/// cannot join one. The refusal holds in the absolute regime too.
 #[test]
 fn a_report_through_a_non_local_report_dma_is_refused_in_either_regime() {
     // (what, label base, handle selected before the report, refused).
@@ -745,10 +729,10 @@ fn a_report_through_a_non_local_report_dma_is_refused_in_either_regime() {
     }
 }
 
-/// The semaphore families stay base-relative with no block offset --
-/// only the report block sits behind one.
 #[test]
 fn a_semaphore_release_under_a_label_base_carries_the_bare_offset() {
+    // The semaphore families stay base-relative with no block offset --
+    // only the report block sits behind one.
     let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
     let mut ctx = ctx_with_time_and_label_base(
         &mut cursor,
@@ -776,14 +760,8 @@ enum LabelFate {
     Unaligned,
 }
 
-/// Handler, argument, semaphore offset, label base, and the fate of the
-/// write. Each refused case counts one refusal on its own counter.
-///
-/// No console capture holds an unaligned semaphore release: it can
-/// raise an RSX exception that wedges the shared GPU channel, so no
-/// probe sends one. The `Unaligned` rows hold CellGov's refusal, which
-/// writes no guest bytes; what the console's channel does after such a
-/// release is not modeled.
+/// The unaligned rows check CellGov's refusal. The console probes omit unaligned
+/// releases because an RSX exception can stop the shared channel.
 const LABEL_BLOCK_BOUNDS: &[(&str, NvMethodHandler, u32, u32, u32, LabelFate)] = &[
     (
         "nv406e last semaphore word",
@@ -970,8 +948,6 @@ fn handlers_ignore_empty_args() {
     }
 }
 
-// --- NV4097 back-end semaphore handlers ---
-
 #[test]
 fn back_end_semaphore_value_swap_is_its_own_inverse() {
     for sample in [
@@ -1113,8 +1089,6 @@ fn a_registrar_inserts_each_address() {
     }
 }
 
-/// A registrar is not all-or-nothing: the addresses before the
-/// collision stay registered and the addresses after it stay absent.
 #[test]
 fn a_registrar_refuses_each_preregistered_address() {
     assert_eq!(REGISTRARS.len(), 7);
@@ -1135,10 +1109,10 @@ fn a_registrar_refuses_each_preregistered_address() {
     }
 }
 
-/// libgcm_sys.sprx's `cellGcmSetFlip` sends head 1's flip method with
-/// `0x8000_0000 | buffer_id`; the low byte is the buffer.
 #[test]
 fn the_head_one_flip_method_requests_a_flip_of_its_buffer() {
+    // libgcm_sys.sprx's `cellGcmSetFlip` sends head 1's flip method with
+    // `0x8000_0000 | buffer_id`; the low byte is the buffer.
     let t = NvMethodTable::with_default_handlers();
     let handler = t.lookup(GCM_FLIP_HEAD + 4).expect("registered");
     let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
@@ -1152,23 +1126,23 @@ fn the_head_one_flip_method_requests_a_flip_of_its_buffer() {
     );
 }
 
-/// The envytools / nouveau project documents the NV4-family DMA
-/// pusher header encoding -- method count at bit 18, plus the jump,
-/// call, return and non-increment flag bits -- and the NV406E and
-/// NV4097 class method addresses. libgcm_sys.sprx corroborates two of
-/// them: it emits `0x0004_0064` and `0x0004_006C` headers for the
-/// NV406E semaphore offset / release pair. `GCM_FLIP_COMMAND` is
-/// libgcm's own extension method, outside the NV class set; the
-/// firmware's libgcm emits `0x0004_E920 + 4 * head` for a head's flip
-/// instead. The semaphore DMA select method and its two handles, and
-/// the driver-queue method, are the values the console probes under
-/// `tests/micro/rsx` send, so the replay tests of their captures never
-/// take them from the code they hold to the console. The report DMA
-/// select method is nouveau's `NV40TCL_DMA_QUERY`, and the reference
-/// console's `lv2_rsx_answers` capture holds the local report handle in
-/// the driver-info block after the two semaphore handles.
 #[test]
 fn nv_constant_values_pin_the_pusher_encoding_and_class_method_addresses() {
+    // The envytools / nouveau project documents the NV4-family DMA
+    // pusher header encoding -- method count at bit 18, plus the jump,
+    // call, return and non-increment flag bits -- and the NV406E and
+    // NV4097 class method addresses. libgcm_sys.sprx corroborates two of
+    // them: it emits `0x0004_0064` and `0x0004_006C` headers for the
+    // NV406E semaphore offset / release pair. `GCM_FLIP_COMMAND` is
+    // libgcm's own extension method, outside the NV class set; the
+    // firmware's libgcm emits `0x0004_E920 + 4 * head` for a head's flip
+    // instead. The semaphore DMA select method and its two handles, and
+    // the driver-queue method, are the values the console probes under
+    // `tests/micro/rsx` send, so the replay tests of their captures never
+    // take them from the code they hold to the console. The report DMA
+    // select method is nouveau's `NV40TCL_DMA_QUERY`, and the reference
+    // console's `lv2_rsx_answers` capture holds the local report handle in
+    // the driver-info block after the two semaphore handles.
     assert_eq!(NV406E_SET_REFERENCE, 0x0050);
     assert_eq!(NV406E_SET_CONTEXT_DMA_SEMAPHORE, 0x0060);
     assert_eq!(CONTEXT_DMA_SEMAPHORE_R, 0x6661_6661);

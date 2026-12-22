@@ -82,10 +82,10 @@ fn commit_fast_path_defers_to_slow_path_when_dma_pending() {
     assert_eq!(rt.epoch().raw(), epoch_before.raw() + 1);
 }
 
-// Invariant: status_overrides survives the fast path, so a DMA wake on a
-// blocked unit stays observable through another unit's silent steps.
 #[test]
 fn commit_fast_path_preserves_wake_visibility_through_silent_steps() {
+    // Invariant: status_overrides survives the fast path, so a DMA wake on a
+    // blocked unit stays observable through another unit's silent steps.
     use cellgov_dma::{DmaCompletion, DmaDirection, DmaRequest};
     use cellgov_mem::{ByteRange, GuestAddr};
 
@@ -142,10 +142,7 @@ fn commit_fast_path_preserves_wake_visibility_through_silent_steps() {
 
 /// Two silent units, unit 0 holding an lwmutex it never releases.
 ///
-/// Every step is trivial, so under `FaultDriven` the whole run goes
-/// through the fast path and only the arguments it passes to
-/// `notify_yielded` decide the rotation. Any other mode takes the slow
-/// path, which makes `mode` the A/B lever.
+/// `FaultDriven` sends these steps through the fast path. Other modes use the slow path.
 fn rotation_holding_lwmutex(mode: RuntimeMode, steps: usize) -> Vec<UnitId> {
     use cellgov_lv2::ppu_thread::PpuThreadAttrs;
 
@@ -188,9 +185,6 @@ fn rotation_holding_lwmutex(mode: RuntimeMode, steps: usize) -> Vec<UnitId> {
     selected
 }
 
-// F-01: the fast path passes `holds_critical_section` from the lwmutex
-// table rather than a hardcoded false. Hardcoding it rotates 0,1,0,1
-// where the scheduler should stick.
 #[test]
 fn fast_path_reports_held_lwmutex_to_the_scheduler() {
     let selected = rotation_holding_lwmutex(RuntimeMode::FaultDriven, 32);
@@ -201,12 +195,9 @@ fn fast_path_reports_held_lwmutex_to_the_scheduler() {
     );
 }
 
-// F-01: the streak counter advances on the fast path too. The run
-// crosses STICKY_STREAK_LIMIT, so a fast path that skipped the
-// increment would hold unit 0 past the point where the slow path
-// releases it.
 #[test]
 fn fast_path_rotation_matches_slow_path_across_the_sticky_limit() {
+    // The run exceeds `STICKY_STREAK_LIMIT`, so it checks when the scheduler releases unit 0.
     let fast = rotation_holding_lwmutex(RuntimeMode::FaultDriven, 200);
     let slow = rotation_holding_lwmutex(RuntimeMode::FullTrace, 200);
     assert_eq!(

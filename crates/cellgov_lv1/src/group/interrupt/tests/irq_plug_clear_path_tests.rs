@@ -7,7 +7,6 @@ use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_time::GuestTicks;
 
-/// Thread 0 of the logical PPE 1.
 const KEY: IrqStateBitmapKey = IrqStateBitmapKey {
     ppe_id: 1,
     thread: 0,
@@ -22,7 +21,6 @@ const SHADOW: u64 = 0x8200_0000_0000_0000;
 /// The same doubleword after lv1 clears the bit of plug 70.
 const CLEARED: u64 = 0x8000_0000_0000_0000;
 
-/// The bitmap address of thread 0.
 const BITMAP: u64 = 0x1000;
 
 fn request() -> HypercallRequest {

@@ -292,7 +292,6 @@ fn cellgov_words() -> (Vec<u64>, u64) {
     (w, rdwr_rc)
 }
 
-/// The probe's payload words.
 fn console_words() -> Vec<u64> {
     let payload = console_payload("lv2_fs_answers");
     assert_eq!(payload.len(), WORDS * 8, "payload size");

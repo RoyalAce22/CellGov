@@ -11,9 +11,7 @@ use cellgov_ps3_abi::lv2::syscall;
 /// high word is set.
 const HIGH: u64 = 0x1_0000_2000;
 const LOW: u64 = 0x0000_2000;
-/// The largest register the gate owes an arm.
 const AT_CEILING: u64 = u32::MAX as u64;
-/// The smallest register the gate refuses.
 const ABOVE_CEILING: u64 = AT_CEILING + 1;
 
 /// Each `Unsupported` syscall and the argument slots it binds as u32.
@@ -64,8 +62,6 @@ const UNSUPPORTED_U32_SLOTS: &[(u64, &[usize])] = &[
 /// below. A sweep that covers fewer slots is otherwise silent.
 const GATED_SLOTS: usize = 30;
 
-/// Calls `f` for every slot in `table`, then checks the count against
-/// `expected`.
 fn for_each_slot_of(table: &[(u64, &[usize])], expected: usize, mut f: impl FnMut(u64, usize)) {
     let mut seen = 0;
     for (number, slots) in table {

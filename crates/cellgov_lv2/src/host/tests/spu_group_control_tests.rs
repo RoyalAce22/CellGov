@@ -168,7 +168,6 @@ fn terminate_refuses_an_unknown_group_then_a_group_that_is_not_running() {
 #[test]
 fn terminate_finishes_the_live_threads_and_a_join_reads_terminated_with_the_value() {
     let (mut host, rt) = running_group();
-    // Slot 0 exits first, so only slot 1 is still live.
     assert_eq!(host.spu_thread_exit(UNIT_0, 7), Ok(None));
     let before = host.sync_partial();
     let d = terminate(&mut host, &rt, GROUP, -2);

@@ -26,7 +26,6 @@ const KERNEL_PORT_SC: u64 = 0x8000_0000_0009_6494;
 /// `tests/micro/lv1/lv1_storage_port_id` reads for the port lv1 connected.
 const KERNEL_PORT: u64 = 20;
 
-/// A second port of the hypervisor.
 const OTHER_PORT: u64 = 21;
 
 /// A port id outside segment 0 of the object table.
@@ -35,8 +34,6 @@ const HIGH_PORT: u64 = STORAGE_PORT_ID_LIMIT;
 /// The logical PPE id of the 4.93 GameOS partition.
 const PPE_ID: u64 = 1;
 
-/// The vas id that the 4.93 kernel's boot `construct_virtual_address_space`
-/// gets.
 const VAS_ID: u64 = 2;
 
 /// The spe id of the 4.93 kernel's boot SPE in the capture
@@ -49,7 +46,6 @@ const OUTLET_ID: u64 = 12;
 /// An id that names no object of the hypervisor.
 const UNKNOWN: u64 = 0x41;
 
-/// The call for device `device` of bus 4, with the port `port` and `r6`.
 fn request(device: u64, port: u64, r6: u64) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..4].copy_from_slice(&[4, device, port, r6]);
@@ -72,7 +68,6 @@ fn kernel_call() -> HypercallRequest {
     request(u64::MAX, KERNEL_PORT, 0)
 }
 
-/// The hypervisor's state at the kernel's call.
 struct Held {
     devices: DeviceBusState,
     network: NetworkState,
@@ -118,7 +113,6 @@ impl Held {
         }
     }
 
-    /// The boot state after the kernel's call connected its port.
     fn connected() -> Self {
         let mut held = Self::boot();
         held.devices

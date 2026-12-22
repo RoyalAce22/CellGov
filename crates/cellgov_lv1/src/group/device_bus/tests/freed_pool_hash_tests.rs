@@ -14,14 +14,10 @@ fn region(device: OpenDevice, address: u64) -> DmaRegion {
     }
 }
 
-/// The region that the partition keeps of each device.
 const KEPT: u64 = 0xC000_0000;
 
-/// The region that lv1 frees of each device.
 const FREED: u64 = 0xC004_0000;
 
-/// The state after the partition opened each of `devices` and allocated
-/// the kept region of each.
 fn kept(devices: &[OpenDevice]) -> DeviceBusState {
     let mut state = DeviceBusState::default();
     for &device in devices {
@@ -31,8 +27,6 @@ fn kept(devices: &[OpenDevice]) -> DeviceBusState {
     state
 }
 
-/// The state after the partition opened each of `devices`, allocated two
-/// regions of each and freed the second region of each.
 fn freed(devices: &[OpenDevice]) -> DeviceBusState {
     let mut state = DeviceBusState::default();
     for &device in devices {
@@ -44,10 +38,9 @@ fn freed(devices: &[OpenDevice]) -> DeviceBusState {
     state
 }
 
-/// The list holds every nonzero lane of the record of a state whose frees
-/// left devices 2 and 1 a region each, in that order.
 #[test]
 fn freed_pool_sync_term_lane_vector_golden() {
+    // Free a DMA region of device 2 first. The lanes follow device ID order.
     let lane = |object, field, value| contribution(LaneIndex::new(185, object, field, 0), value);
     let sum = [
         lane(0, 0, 1),

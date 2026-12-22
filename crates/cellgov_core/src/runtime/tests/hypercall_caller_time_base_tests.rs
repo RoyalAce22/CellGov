@@ -14,12 +14,12 @@ use crate::runtime::types::StepError;
 /// which `get_rtc` gives its kept pair.
 const LAST_KEPT_TIME_BASE: u64 = 100 * 79_800 - 1;
 
-/// The call's tick, 3, is in millisecond 0. lv1 compares its millisecond
-/// clock with 99 [OFW-4.93 lv1 a:0x2F7670-0x2F7684]. A time base that the
-/// caller read in millisecond 100 makes lv1 ask the system controller
-/// [OFW-4.93 lv1 a:0x2F7688-0x2F77AC].
 #[test]
 fn a_get_rtc_is_answered_to_the_callers_millisecond_99_and_refused_from_its_millisecond_100() {
+    // The call's tick, 3, is in millisecond 0. lv1 compares its millisecond
+    // clock with 99 [OFW-4.93 lv1 a:0x2F7670-0x2F7684]. A time base that the
+    // caller read in millisecond 100 makes lv1 ask the system controller
+    // [OFW-4.93 lv1 a:0x2F7688-0x2F77AC].
     assert_eq!(lv1_milliseconds(LAST_KEPT_TIME_BASE), GET_RTC_KEPT_MS);
     assert_eq!(
         lv1_milliseconds(LAST_KEPT_TIME_BASE + 1),

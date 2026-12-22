@@ -17,7 +17,6 @@ use crate::runtime::StepError;
 
 const SPAN: (u64, u64) = (0x240_0381_0000, 0x1_0000);
 const WORD: u64 = SPAN.0 + 0x10;
-/// The 8 bytes that the device owns.
 const OWNED: u64 = 0x1080;
 const OWNED_LEN: u64 = 8;
 /// A main-storage range beside the owned bytes.
@@ -37,7 +36,6 @@ fn at_word(words: &[RegisterWord]) -> OwnedBytes {
         .map_or(OwnedBytes::Unnamed, OwnedBytes::Range)
 }
 
-/// A runtime whose device owns [`OWNED`].
 fn owning() -> Runtime {
     let mut mem = GuestMemory::from_regions(vec![Region::new(0, 0x4000, "main", PageSize::Page4K)])
         .expect("one region");

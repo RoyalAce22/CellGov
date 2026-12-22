@@ -27,16 +27,11 @@ fn new_store_is_empty() {
 
 #[test]
 fn register_invocations_counter_increments_per_call() {
-    // Liveness witness: register_invocations counts every
-    // register() call, regardless of whether the registration
-    // was novel or matched an existing path. Proves the path-
-    // shape debug_assert!s' silence is non-vacuous when > 0.
+    // The counter records calls even when a path is already registered.
     let mut s = ContentStore::new();
     assert_eq!(s.register_invocations(), 0);
     s.register(b"/spu_a.elf", vec![1]);
     assert_eq!(s.register_invocations(), 1);
-    // Idempotent registration still counts as a register call --
-    // the guards still ran on the path-shape check.
     s.register(b"/spu_a.elf", vec![1]);
     assert_eq!(s.register_invocations(), 2);
     s.register(b"/spu_b.elf", vec![2]);

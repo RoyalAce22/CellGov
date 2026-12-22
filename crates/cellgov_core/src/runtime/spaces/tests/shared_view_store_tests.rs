@@ -1,11 +1,5 @@
-//! A store through one view reaches every view of its segment, and a
-//! shared write spares its own reservation over the others.
-//!
-//! Every view of a shared segment names one reservation granule, so the
-//! split the commit pipeline applies in the view a store lands in is
-//! the split the replicated writes carry into the siblings: the storing
-//! unit keeps its reservation, every other holder loses theirs. A label
-//! write spares no unit.
+//! Shared stores invalidate overlapping reservations across all views of the segment.
+//! The commit keeps the storing unit's reservation. RSX label writes spare no unit.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -30,13 +24,11 @@ const VIEW0_BASE: u64 = 0x2000;
 const ALIAS_BASE: u64 = 0x2100;
 const VIEW1_BASE: u64 = 0x3000;
 
-/// Where in the segment the store lands.
 const OFFSET: u64 = 0x10;
 
 const LEN: u64 = 4;
 const MARK: u8 = 0xC7;
 
-/// The storing unit, and two other holders.
 const WRITER: UnitId = UnitId::new(0);
 const OTHER_SAME_SPACE: UnitId = UnitId::new(8);
 const OTHER_CHILD_SPACE: UnitId = UnitId::new(9);
@@ -134,8 +126,6 @@ fn commit_the_store(rt: &mut Runtime) -> CommitOutcome {
         .expect("the view is mapped and writable")
 }
 
-/// The premise: the store reaches all three views, so a reservation
-/// over any of them covers bytes the store replaced.
 #[test]
 fn each_store_kind_reaches_every_view_of_the_segment() {
     for store in [Store::Label, Store::ReportTimer, Store::Shared] {
@@ -175,10 +165,10 @@ struct SpareCase {
     kept: bool,
 }
 
-/// A shared write spares its emitter over every view. A label write spares
-/// no unit, because the RSX has no `UnitId`.
 #[test]
 fn only_a_shared_write_spares_the_committing_units_reservation_over_a_sibling_view() {
+    // A shared write spares its emitter over every view. A label write spares
+    // no unit, because the RSX has no `UnitId`.
     let cases = [
         SpareCase {
             store: Store::Label,
@@ -213,10 +203,6 @@ fn only_a_shared_write_spares_the_committing_units_reservation_over_a_sibling_vi
     }
 }
 
-/// Every other holder loses theirs, in both spaces.
-///
-/// Without this the case above could pass against a replication that
-/// swept nothing at all.
 #[test]
 fn a_store_sweeps_every_other_holder_over_every_view() {
     let mut rt = segment_with_writer(Store::Shared);
@@ -244,8 +230,6 @@ fn a_store_sweeps_every_other_holder_over_every_view() {
             .is_none(),
         "and so does one over the child space's view",
     );
-    // The fanout's clears reach the outcome through `commit_step`; a
-    // count short of two would mean a sweep the witness never saw.
     assert_eq!(
         outcome.reservations_cleared, 2,
         "both holders are counted, one per view's space",

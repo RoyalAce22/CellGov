@@ -128,10 +128,10 @@ fn each_kernel_port_gets_its_captured_receive_and_transmit_buffer_sizes() {
     }
 }
 
-/// The worker checks the port bound before the parameter bound
-/// [OFW-4.93 lv1 a:0x2F34F8] [OFW-4.93 lv1 a:0x2F35C4-0x2F35C8].
 #[test]
 fn a_port_above_255_gets_lv1_s_no_port_r3_whatever_the_parameter() {
+    // The worker checks the port bound before the parameter bound
+    // [OFW-4.93 lv1 a:0x2F34F8] [OFW-4.93 lv1 a:0x2F35C4-0x2F35C8].
     for port in [256, 0x1_0000_0000, u64::MAX] {
         for param in [3, 8] {
             assert_eq!(
@@ -157,11 +157,11 @@ fn a_parameter_above_7_of_a_kernel_port_gets_lv1_s_no_param_r3() {
     }
 }
 
-/// lv1 looks the port up before it checks the parameter
-/// [OFW-4.93 lv1 a:0x2F34FC-0x2F35C8], so a port that no source gives is
-/// a refusal even with a parameter above 7.
 #[test]
 fn a_port_that_no_source_gives_is_a_refusal() {
+    // lv1 looks the port up before it checks the parameter
+    // [OFW-4.93 lv1 a:0x2F34FC-0x2F35C8], so a port that no source gives is
+    // a refusal even with a parameter above 7.
     let what = "a virtual UART port that no source shows lv1 holds or lacks";
     for port in [1, 3, 11, 255] {
         for param in [3, 5, 8] {
@@ -180,12 +180,12 @@ fn a_parameter_other_than_a_buffer_size_or_the_interrupt_status_is_a_refusal() {
     }
 }
 
-/// lv1's code can link a port to another peer or replace its endpoint
-/// while the partition runs [OFW-4.93 lv1 a:0x2EFE6C-0x2EFEC0]
-/// [OFW-4.93 lv1 a:0x2F1A0C-0x2F1A1C], and the capture holds only the
-/// answers to the kernel's two calls.
 #[test]
 fn a_buffer_size_call_at_a_pc_other_than_the_kernel_s_is_a_refusal() {
+    // lv1's code can link a port to another peer or replace its endpoint
+    // while the partition runs [OFW-4.93 lv1 a:0x2EFE6C-0x2EFEC0]
+    // [OFW-4.93 lv1 a:0x2F1A0C-0x2F1A1C], and the capture holds only the
+    // answers to the kernel's two calls.
     let what = "a virtual UART buffer size call other than the GameOS kernel's";
     let calls = [
         (3, KERNEL_TX_SC),
@@ -207,7 +207,6 @@ fn a_buffer_size_call_at_a_pc_other_than_the_kernel_s_is_a_refusal() {
     }
 }
 
-/// The port and parameter checks read no state, so they answer at any pc.
 #[test]
 fn the_port_and_parameter_checks_answer_at_any_pc() {
     for pc in [0, KERNEL_RX_SC + 4] {
@@ -237,11 +236,11 @@ fn a_param_call_at_a_firmware_whose_handler_is_not_read_is_a_refusal() {
     }
 }
 
-/// The kernel's open function sends 165 for the receive buffer size, then
-/// for the transmit buffer size
-/// [OFW-4.93 lv2_kernel a:0x8000000000017714-0x8000000000017750].
 #[test]
 fn the_hypervisor_answers_the_kernel_s_two_calls_through_the_group_and_keeps_its_state() {
+    // The kernel's open function sends 165 for the receive buffer size, then
+    // for the transmit buffer size
+    // [OFW-4.93 lv2_kernel a:0x8000000000017714-0x8000000000017750].
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let storage = GuestMemory::new(0x1000);

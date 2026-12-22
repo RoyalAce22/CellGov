@@ -121,7 +121,6 @@ impl World {
         })
     }
 
-    /// `unit` locks the mutex and parks on the cond.
     fn park_on_cond(&mut self, unit: UnitId, mutex_id: u32, cond_id: u32) {
         let lock = Lv2Request::MutexLock {
             mutex_id,
@@ -158,7 +157,6 @@ fn lwmutex_rwlock_and_mutex_answers_match_the_console() {
         assert_eq!(rc, word(&p, 6 + i), "lwmutex destroy {i}");
     }
 
-    // B: rwlock.
     assert_eq!(
         w.rc(MAIN, Lv2Request::RwlockDestroy { id: 0xDEAD_BEEF }),
         word(&p, 9),
@@ -315,10 +313,10 @@ fn code_or_zero(d: &Lv2Dispatch) -> u32 {
     }
 }
 
-/// The console's process already held the slots below its first
-/// lwmutex's when the probe ran; the test fills them first.
 #[test]
 fn object_ids_match_the_consoles_and_a_freed_slot_comes_back_one_generation_up() {
+    // The console's process already held the slots below its first
+    // lwmutex's when the probe ran; the test fills them first.
     let p = console_payload(PROBE);
     let mut w = World::new(0);
     for _ in 0..cellgov_ps3_abi::lv2::kernel_id::slot_of(word(&p, 3)) {

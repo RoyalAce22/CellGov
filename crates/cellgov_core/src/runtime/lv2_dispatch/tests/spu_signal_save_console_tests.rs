@@ -1,9 +1,4 @@
-//! The signal-notification values the kernel keeps for an SPU thread,
-//! held to the `spu_snr_outside_run` and `spu_snr_run_save` captures
-//! from the reference console. Each test makes the probe's calls, in
-//! its order, through the runtime's dispatch; each start builds a fresh
-//! stand-in SPU, and the test reads the registers the runtime gave it
-//! as the probe's SPU program reports them.
+//! Replays the `spu_snr_outside_run` and `spu_snr_run_save` captures through runtime dispatch.
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
@@ -164,7 +159,6 @@ impl Probe {
         }
     }
 
-    /// The code the PPU reads back from `request`.
     fn call(&mut self, request: Lv2Request) -> u32 {
         self.rt.dispatch_lv2_request(request, self.caller);
         self.rt
@@ -196,7 +190,6 @@ impl Probe {
         })
     }
 
-    /// Start the group; returns its SPU.
     fn start(&mut self) -> UnitId {
         let code = self.call(Lv2Request::SpuThreadGroupStart {
             group_id: self.group,
@@ -218,16 +211,12 @@ impl Probe {
             .report()
     }
 
-    /// The SPU exits its thread, which ends the one-thread group.
     fn exit(&mut self, spu: UnitId) {
         let stopped = self.rt.registry.get(spu).and_then(|u| u.stop_registers());
         self.rt.settle_finished_unit(spu, stopped);
     }
 }
 
-/// Signal writes before the first start, and one between two runs, are
-/// kept and loaded by the next start, in the mode the configuration
-/// gives each register.
 #[test]
 fn signal_writes_outside_a_run_reach_the_next_start_as_on_the_console() {
     let console = console_words("spu_snr_outside_run");
@@ -252,8 +241,6 @@ fn signal_writes_outside_a_run_reach_the_next_start_as_on_the_console() {
     assert_eq!(got, console[..16], "words 0 to 15");
 }
 
-/// A start loads nothing into a register no write reached, and a write
-/// during a run reaches that run's SPU but not the next start.
 #[test]
 fn a_start_loads_no_unwritten_register_and_no_write_from_a_run_as_on_the_console() {
     let console = console_words("spu_snr_run_save");

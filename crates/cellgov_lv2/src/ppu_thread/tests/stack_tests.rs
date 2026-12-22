@@ -4,7 +4,6 @@
 
 use super::*;
 
-/// Place a block against the stacks in `live`.
 fn place(live: &[ThreadStack], size: u64, align: u64) -> Option<ThreadStack> {
     place_child_stack(live.iter().map(|s| (s.base, s.size)), size, align)
 }

@@ -82,11 +82,11 @@ fn a_released_id_gets_no_entry() {
     assert_eq!(hv.dispatch(&request(outlet, 1_000)), no_entry());
 }
 
-/// lv1's worker tests a flag of a global object before its lookup
-/// [OFW-4.93 lv1 a:0x31BB30-0x31BB40], and only an SPE construct answer
-/// shows that the flag is set.
 #[test]
 fn another_class_before_any_spe_construct_is_refused() {
+    // lv1's worker tests a flag of a global object before its lookup
+    // [OFW-4.93 lv1 a:0x31BB30-0x31BB40], and only an SPE construct answer
+    // shows that the flag is set.
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     hv.hold_boot_address_space();
@@ -97,11 +97,11 @@ fn another_class_before_any_spe_construct_is_refused() {
     assert_eq!(hv.dispatch(&r), refuse(&r, what));
 }
 
-/// A destruct removes the SPE but not the fact that a construct answer
-/// passed the worker's flag check [OFW-4.93 lv1 a:0x31BB30-0x31BB40], so
-/// another class gets its no-entry answer once no SPE is held.
 #[test]
 fn another_class_after_the_only_spe_was_destructed_gets_no_entry() {
+    // A destruct removes the SPE but not the fact that a construct answer
+    // passed the worker's flag check [OFW-4.93 lv1 a:0x31BB30-0x31BB40], so
+    // another class gets its no-entry answer once no SPE is held.
     let mut hv = held();
     hv.apply_change_unchecked(SpeChange::Destructed(boot_spe().id).into());
     assert!(hv.groups().spe().spes().spes().is_empty());

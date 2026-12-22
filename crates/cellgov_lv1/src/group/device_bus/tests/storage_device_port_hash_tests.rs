@@ -11,8 +11,6 @@ fn connected(ports: &[(u64, u64)]) -> DeviceBusState {
     state
 }
 
-/// The list holds every nonzero lane of a state with ports connected to
-/// storage devices 1 and 3.
 #[test]
 fn storage_device_port_sync_term_lane_vector_golden() {
     let lane = |object, field, value| contribution(LaneIndex::new(182, object, field, 0), value);

@@ -101,7 +101,6 @@ impl ExecutionUnit for OnceWriter {
     fn snapshot(&self) {}
 }
 
-/// Emits nothing; records every `invalidate_code` call it receives.
 #[derive(Clone)]
 struct InvalidationRecorder {
     id: UnitId,
@@ -227,8 +226,6 @@ fn a_child_space_write_at_the_put_register_address_leaves_the_cursor_alone() {
 
     let mut s = rt.step().unwrap();
     rt.commit_step(&mut s).unwrap();
-    // Equal numeric addresses in different spaces never alias: the
-    // child wrote its own memory, not the RSX control register.
     assert_eq!(rt.rsx_cursor().put(), 0);
     assert_eq!(
         read4(rt.memory(), u64::from(PUT_ADDR)).unwrap(),

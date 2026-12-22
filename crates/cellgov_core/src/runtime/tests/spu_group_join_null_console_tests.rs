@@ -1,9 +1,4 @@
-//! A group join with a NULL cause or status pointer, held to the
-//! `spu_group_join_null` capture from the reference console. Each case
-//! parks a join on a running one-thread group, as the probe's join
-//! waited on a spinning SPU, and wakes it with the group exit the
-//! probe's SPU makes; the code and the words the wake wrote are
-//! compared with the captured ones.
+//! Replays the `spu_group_join_null` capture for joins with null output pointers.
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
@@ -26,7 +21,6 @@ const SENTINEL: u32 = 0xFFFF_FFFF;
 const CASES: [(u32, u32); 4] = [(CAUSE, STATUS), (0, STATUS), (CAUSE, 0), (0, 0)];
 const CASE_WORDS: usize = 8;
 
-/// The captured payload as big-endian words.
 fn console_words() -> Vec<u32> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);

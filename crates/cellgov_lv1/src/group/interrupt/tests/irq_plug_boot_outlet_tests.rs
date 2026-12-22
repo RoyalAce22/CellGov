@@ -41,7 +41,6 @@ fn storage() -> GuestMemory {
     GuestMemory::new(0x0037_0000)
 }
 
-/// A thread 0 call of hypercall `number` at the `sc` address `pc`.
 fn call(number: u64, pc: u64, args: &[u64]) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..args.len()].copy_from_slice(args);

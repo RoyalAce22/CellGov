@@ -27,11 +27,11 @@ fn a_queue_holding_one_side_or_none_reports_no_break() {
     assert_eq!(t.mutual_exclusion_break(3), None);
 }
 
-/// The setup trips a debug assertion in `enqueue_waiter`, so this test
-/// compiles in a release build only.
 #[cfg(not(debug_assertions))]
 #[test]
 fn a_queue_holding_both_sides_reports_both_counts() {
+    // The setup trips a debug assertion in `enqueue_waiter`, so this test
+    // compiles in a release build only.
     let mut t = EventQueueTable::new();
     assert!(t.create_with_id(1, 4));
     t.send_and_wake_or_enqueue(1, payload());

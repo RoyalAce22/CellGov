@@ -113,7 +113,6 @@ fn park(priorities: &[i32], root: bool) -> Parked {
 }
 
 impl Parked {
-    /// `sys_ppu_thread_set_priority` on parked waiter `k`: its return code.
     fn set_priority(&mut self, k: usize, prio: i64) -> u32 {
         let mut args = [0u64; 8];
         args[0] = self.threads[k].raw();
@@ -132,8 +131,6 @@ impl Parked {
         }
     }
 
-    /// `sys_ppu_thread_get_priority` on parked waiter `k`: the word it
-    /// writes.
     fn priority(&mut self, k: usize) -> u32 {
         let mut args = [0u64; 8];
         args[0] = self.threads[k].raw();
@@ -187,7 +184,6 @@ impl Parked {
 
 #[test]
 fn a_negative_priority_waiter_wakes_first_on_a_priority_flag() {
-    // (priority of each park index, park index the one set wakes).
     for (priorities, expected) in [([1000, 999], 1), ([1000, -1], 1), ([-1, 1000], 0)] {
         let mut parked = park(&priorities, false);
         let (_, woken) = parked.set();

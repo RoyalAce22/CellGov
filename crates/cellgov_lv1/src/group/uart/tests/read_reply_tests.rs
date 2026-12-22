@@ -41,7 +41,6 @@ fn request(address: u64, size: u64) -> HypercallRequest {
     }
 }
 
-/// Real mode storage of `size` bytes.
 fn storage(size: usize) -> GuestMemory {
     GuestMemory::from_regions(vec![Region::new(0, size, "real mode", PageSize::Page64K)])
         .expect("one region")
@@ -163,14 +162,14 @@ fn a_read_whose_buffer_the_storage_does_not_hold_is_a_refusal() {
     );
 }
 
-/// lv1 computes the port's status after it copies a byte
-/// [OFW-4.93 lv1 a:0x2F0830-0x2F0940]. With the receive trigger at the
-/// size less 1, the status has the receive bit while a byte stays. The
-/// reply that filled the buffer raised port 10's shadow bit, bit 63 - 10
-/// of doubleword 0 [OFW-4.93 lv1 a:0x2F2214-0x2F2248]. The read that takes
-/// the last byte clears it [OFW-4.93 lv1 a:0x2F2308-0x2F2334].
 #[test]
 fn under_mask_2_a_read_that_leaves_bytes_keeps_the_shadow_bit_and_a_read_of_each_byte_clears_it() {
+    // lv1 computes the port's status after it copies a byte
+    // [OFW-4.93 lv1 a:0x2F0830-0x2F0940]. With the receive trigger at the
+    // size less 1, the status has the receive bit while a byte stays. The
+    // reply that filled the buffer raised port 10's shadow bit, bit 63 - 10
+    // of doubleword 0 [OFW-4.93 lv1 a:0x2F2214-0x2F2248]. The read that takes
+    // the last byte clears it [OFW-4.93 lv1 a:0x2F2308-0x2F2334].
     let mut uart = holding(&HELD, 2);
     uart.apply(UartChange::ShadowSet(crate::VirtualUartShadowWrite {
         index: 0,
@@ -195,7 +194,6 @@ fn under_mask_2_a_read_that_leaves_bytes_keeps_the_shadow_bit_and_a_read_of_each
     );
 }
 
-/// Applies each virtual UART change of `disposition` to `uart`.
 fn apply_answer(uart: &mut UartState, disposition: &HypercallDisposition) {
     let HypercallDisposition::Answered(answer) = disposition else {
         panic!("{disposition:?} is no answer");
@@ -251,9 +249,6 @@ const SECOND: MemoryRegion = MemoryRegion {
     counter: 3,
 };
 
-/// The second region's storage starts after the first region's storage.
-/// So the bytes go to that address plus the buffer's offset in the
-/// region.
 #[test]
 fn a_read_into_an_allocated_region_writes_the_bytes_at_the_region_s_storage() {
     let mut memory = MemoryState::default();
@@ -280,12 +275,12 @@ const TX_RAISE: &str = "the transmit bit 1 of a virtual UART interrupt mask on a
                         holds no more bytes than the transmit trigger, with which lv1 raises the \
                         port's interrupt";
 
-/// Mask 3 stays on the port while the buffer holds a byte, because the
-/// receive bit decides the step. Once the read takes each byte, the
-/// status and the mask share only the transmit bit, whose step depends on
-/// the peer's bytes.
 #[test]
 fn under_mask_3_a_read_of_each_byte_gets_the_transmit_refusal_of_the_status_step() {
+    // Mask 3 stays on the port while the buffer holds a byte, because the
+    // receive bit decides the step. Once the read takes each byte, the
+    // status and the mask share only the transmit bit, whose step depends on
+    // the peer's bytes.
     let mut uart = holding(&HELD, 3);
     uart.apply(UartChange::ShadowSet(crate::VirtualUartShadowWrite {
         index: 0,

@@ -74,11 +74,11 @@ fn a_held_type_1_spe_answers_0_with_r4_to_r10_cleared_and_no_change_for_each_cla
     assert_eq!(hv, before);
 }
 
-/// lv1 compares the class with 2 before it reads r3
-/// [OFW-4.93 lv1 a:0x2FDFC8] [OFW-4.93 lv1 a:0x2FDFFC]
-/// [OFW-4.93 lv1 a:0x2FE194-0x2FE1A4].
 #[test]
 fn a_class_above_2_answers_illegal_parameter_value_whatever_r3_names() {
+    // lv1 compares the class with 2 before it reads r3
+    // [OFW-4.93 lv1 a:0x2FDFC8] [OFW-4.93 lv1 a:0x2FDFFC]
+    // [OFW-4.93 lv1 a:0x2FE194-0x2FE1A4].
     let mut hv = held();
     let before = hv.clone();
     let ids = [
@@ -99,11 +99,11 @@ fn a_class_above_2_answers_illegal_parameter_value_whatever_r3_names() {
     assert_eq!(hv, before);
 }
 
-/// Each id fails the handler's object or class step
-/// [OFW-4.93 lv1 a:0x2FE120-0x2FE134]; so does the id of an SPE that
-/// hypercall 54 destroyed.
 #[test]
 fn an_id_of_a_port_an_outlet_an_address_space_or_a_released_id_gets_no_entry() {
+    // Each id fails the handler's object or class step
+    // [OFW-4.93 lv1 a:0x2FE120-0x2FE134]; so does the id of an SPE that
+    // hypercall 54 destroyed.
     for class in 0..3 {
         id_checks::assert_non_spe_ids_get_no_entry(held, |id| request(id, class, 1), true);
     }
@@ -150,11 +150,11 @@ fn a_firmware_whose_handler_is_not_read_is_refused() {
     }
 }
 
-/// The handler passes r3 to r6 to its worker
-/// [OFW-4.93 lv1 a:0x2FE2A0-0x2FE2B0], and on this path the method reads
-/// neither r5 nor r6; nothing reads r7 to r10.
 #[test]
 fn r5_to_r10_do_not_change_the_answer() {
+    // The handler passes r3 to r6 to its worker
+    // [OFW-4.93 lv1 a:0x2FE2A0-0x2FE2B0], and on this path the method reads
+    // neither r5 nor r6; nothing reads r7 to r10.
     let mut hv = held();
     let mut r = request(boot_spe().id, 1, u64::MAX);
     r.inputs[3..].copy_from_slice(&[u64::MAX, 1, 2, 3, 1 << 63]);

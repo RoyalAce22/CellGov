@@ -28,11 +28,9 @@ const WINDOW: DmaWindow = DmaWindow {
     length: 0x1000,
 };
 
-/// A real address inside [`WINDOW`], and one beside it.
 const INSIDE: u64 = WINDOW.real + 0x100;
 const BESIDE: u64 = WINDOW.real + WINDOW.length;
 
-/// The source of the DMA put, outside [`WINDOW`].
 const SOURCE: u64 = 0x100;
 
 fn range(addr: u64, len: u64) -> ByteRange {
@@ -58,7 +56,6 @@ fn record(
     true
 }
 
-/// Settles no change that the record names.
 fn refuse(words: &mut [RegisterWord], change: &cellgov_mem::RegisterChange<'_>) -> bool {
     let ended = change.ended;
     !(words[1].value != 0 && ended.contains(&u64::from(words[1].value)))
@@ -124,7 +121,6 @@ fn dma_wakes(rt: &Runtime) -> usize {
         .count()
 }
 
-/// Runs without effects.
 #[derive(Clone)]
 struct Idle {
     id: UnitId,

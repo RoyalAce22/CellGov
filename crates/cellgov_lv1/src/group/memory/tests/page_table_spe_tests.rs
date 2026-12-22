@@ -85,7 +85,6 @@ fn spes() -> LogicalSpeState {
     spes
 }
 
-/// The page table storage and the shadow page storage.
 fn storage() -> GuestMemory {
     GuestMemory::from_regions(vec![page_table_storage(), shadow_storage()]).expect("storage")
 }
@@ -109,8 +108,6 @@ fn refusal_what(d: &HypercallDisposition) -> Option<&'static str> {
     }
 }
 
-/// The answer that writes doubleword 0 `KERNEL_D0` and doubleword 1
-/// `stored` at `KERNEL_INDEX`.
 fn written(stored: u64) -> HypercallDisposition {
     let mut bytes = KERNEL_D0.to_be_bytes().to_vec();
     bytes.extend_from_slice(&stored.to_be_bytes());
@@ -136,11 +133,11 @@ fn the_kernels_boot_entry_maps_the_shadow_page_at_its_storage_page() {
     );
 }
 
-/// lv1's translation checks the page's size before the read only flag
-/// [OFW-4.93 lv1 a:0x2FF7C0-0x2FF7E0], and lv1's writer sets that flag
-/// for PP = 0b11 alone [OFW-4.93 lv1 a:0x2D308C-0x2D30B0].
 #[test]
 fn shadow_page_entries_that_lv1s_translation_refuses_get_its_r3() {
+    // lv1's translation checks the page's size before the read only flag
+    // [OFW-4.93 lv1 a:0x2FF7C0-0x2FF7E0], and lv1's writer sets that flag
+    // for PP = 0b11 alone [OFW-4.93 lv1 a:0x2D308C-0x2D30B0].
     let cases = [
         (
             KERNEL_D0,
@@ -173,10 +170,10 @@ fn shadow_page_entries_that_lv1s_translation_refuses_get_its_r3() {
     }
 }
 
-/// lv1's writer searches for a duplicate before it translates the page
-/// [OFW-4.93 lv1 a:0x2D2F20-0x2D3038].
 #[test]
 fn a_writable_shadow_page_entry_that_duplicates_another_answers_duplicate_entry() {
+    // lv1's writer searches for a duplicate before it translates the page
+    // [OFW-4.93 lv1 a:0x2D2F20-0x2D3038].
     let mut storage = storage();
     let other = (KERNEL_INDEX & !7) + 2;
     let range = ByteRange::new(
@@ -193,12 +190,12 @@ fn a_writable_shadow_page_entry_that_duplicates_another_answers_duplicate_entry(
     );
 }
 
-/// lv1 finds the region by the page's address alone
-/// [OFW-4.93 lv1 a:0x2D2510] [OFW-4.93 lv1 a:0x2D2614-0x2D262C]. So a
-/// 64 KB page that starts below the boot SPE's shadow page and covers it
-/// is not a shadow page. CellGov holds no region for it.
 #[test]
 fn a_large_page_that_covers_a_shadow_page_from_below_is_refused() {
+    // lv1 finds the region by the page's address alone
+    // [OFW-4.93 lv1 a:0x2D2510] [OFW-4.93 lv1 a:0x2D2614-0x2D262C]. So a
+    // 64 KB page that starts below the boot SPE's shadow page and covers it
+    // is not a shadow page. CellGov holds no region for it.
     let below = SHADOW & !0xFFFF;
     let d1 = below | PTE_M | PTE_PP;
     let d = write(KERNEL_INDEX, KERNEL_D0 | PTE_L, d1, &storage());
@@ -221,8 +218,6 @@ fn an_area_page_or_a_shadow_page_with_no_storage_is_refused() {
     );
 }
 
-/// A page outside every region of an SPE lies in the real mode region
-/// when it ends at or below the region's size, `bi.pu.rm_size`.
 #[test]
 fn a_page_that_ends_at_the_real_mode_size_is_written_and_the_next_is_refused() {
     let rm_size = memory::real_mode_size("4.93").expect("4.93 real mode size");

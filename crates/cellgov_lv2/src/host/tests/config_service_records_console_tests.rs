@@ -30,7 +30,6 @@ const OWN_USER: u64 = SYS_CONFIG_SERVICE_USER_BASE + 0x4347;
 const PAD_KEPT: usize =
     SYS_CONFIG_SERVICE_EVENT_HEAD_LEN + SYS_CONFIG_PADMANAGER_DS3_DESCRIPTOR_CAPTURED;
 
-/// The probe's payload words.
 fn words() -> Vec<u64> {
     console_payload("lv2_config_service_records")
         .as_chunks::<8>()
@@ -255,11 +254,11 @@ fn every_no_data_listener_registers_and_the_pad_services_and_type_two_queue_as_o
     }
 }
 
-/// The console holds system services CellGov does not register: one on
-/// id 0x10 and thirteen on id 0x01. A listener on either hears them
-/// there and nothing here.
 #[test]
 fn services_0x10_and_0x01_answer_a_listener_on_the_console_and_are_absent_here() {
+    // The console holds system services CellGov does not register: one on
+    // id 0x10 and thirteen on id 0x01. A listener on either hears them
+    // there and nothing here.
     let w = words();
     let cases = run_cases(&w);
     assert_eq!(w[37 + 4 * 2 + 3], 1, "the console: 0x10");

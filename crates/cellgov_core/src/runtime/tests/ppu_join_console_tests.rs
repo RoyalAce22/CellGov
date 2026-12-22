@@ -21,8 +21,6 @@ fn console_words() -> Vec<u32> {
 fn a_join_with_a_null_vptr_collects_the_thread_as_on_the_console() {
     let console = console_words();
     assert_eq!((console[0], console[1]), (0, 0), "the probe ran every step");
-    // The console's NULL-vptr join took timebase ticks: it waited for
-    // the sleeping thread.
     assert!(console[28] > 0, "the console's join waited");
 
     let mut rt = build(0x1000, 1, 100);

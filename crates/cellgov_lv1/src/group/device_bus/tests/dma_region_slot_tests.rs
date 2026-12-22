@@ -12,13 +12,10 @@ use cellgov_time::GuestTicks;
 /// [OFW-4.93 lv2_kernel a:0x800000000009585C].
 const KERNEL_SC: u64 = 0x8000_0000_0009_585C;
 
-/// Device 1 of bus 1.
 const DEVICE_1: OpenDevice = OpenDevice { bus: 1, device: 1 };
 
-/// Device 2 of bus 1.
 const DEVICE_2: OpenDevice = OpenDevice { bus: 1, device: 2 };
 
-/// The size of the kernel's device 1 call: 256 KB.
 const KERNEL_SIZE: u64 = 0x4_0000;
 
 /// The page shift of the kernel's device 1 call: pages of 64 KB.
@@ -47,8 +44,6 @@ fn request(bus: u64, device: u64, size: u64, page_shift: u64, flags: u64) -> Hyp
     }
 }
 
-/// The kernel's device 1 call: bus 1, device 1, 256 KB, pages of 64 KB
-/// and flags 1.
 fn kernel_call() -> HypercallRequest {
     request(1, 1, KERNEL_SIZE, KERNEL_PAGE_SHIFT, KERNEL_FLAGS)
 }
@@ -94,21 +89,21 @@ fn kernel_answer() -> HypercallDisposition {
     HypercallDisposition::Answered(expected)
 }
 
-/// The slot path joins device 0's store of the address
-/// [OFW-4.93 lv1 a:0x237140-0x237144].
 #[test]
 fn the_kernels_device_1_call_gets_the_captured_address_and_carries_its_region() {
+    // The slot path joins device 0's store of the address
+    // [OFW-4.93 lv1 a:0x237140-0x237144].
     assert_eq!(
         allocate(&opened(&[DEVICE_1]), &kernel_call()),
         kernel_answer()
     );
 }
 
-/// The slot path has no flags check [OFW-4.93 lv1 a:0x237108-0x23713C],
-/// so the size check of the device's allocate function answers
-/// [OFW-4.93 lv1 a:0x226848-0x22684C].
 #[test]
 fn devices_1_and_2_take_flags_from_1_to_3_to_the_size_checks() {
+    // The slot path has no flags check [OFW-4.93 lv1 a:0x237108-0x23713C],
+    // so the size check of the device's allocate function answers
+    // [OFW-4.93 lv1 a:0x226848-0x22684C].
     let state = opened(&[DEVICE_1, DEVICE_2]);
     let flags = [1, 2, 3];
     assert_eq!(flags.len(), 3);

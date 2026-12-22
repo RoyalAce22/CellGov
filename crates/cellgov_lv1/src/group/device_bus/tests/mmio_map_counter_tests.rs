@@ -1,6 +1,4 @@
-//! The logical partition address of `map_device_mmio_region`: the address
-//! of the region of the call's size at the next value of the partition's
-//! region counter.
+//! Checks how the region counter determines the address of an MMIO mapping.
 
 use super::*;
 use crate::group::memory::allocator::NoPlacement;
@@ -10,7 +8,6 @@ use cellgov_ps3_abi::lv1::device_bus::GAME_OS_MMIO_MAPPINGS;
 use cellgov_ps3_abi::lv1::memory::region_address;
 use cellgov_time::GuestTicks;
 
-/// Device 1 of bus 1.
 const DEVICE_1: OpenDevice = OpenDevice { bus: 1, device: 1 };
 
 /// The call with r3 to r7, from the `sc` of the 4.93 kernel's wrapper
@@ -50,7 +47,6 @@ fn map(groups: &GroupStates, request: &HypercallRequest) -> HypercallDisposition
     )
 }
 
-/// The r3, the r4 and the changes of an answer.
 fn answer_parts(d: HypercallDisposition) -> (u64, u64, Vec<StateChange>) {
     let HypercallDisposition::Answered(answer) = d else {
         panic!("not answered: {d:?}");
@@ -137,10 +133,10 @@ fn a_second_map_of_a_mapped_region_takes_the_next_counter_value() {
     assert_eq!(groups.memory().regions().next_counter(), Some(9));
 }
 
-/// A 64 KB region's address holds 2^26 counter values, so the counter
-/// value 2^26 wraps to the value 0, below the boot value.
 #[test]
 fn a_counter_value_that_wraps_below_the_boot_value_is_a_refusal() {
+    // At 2^26, the counter field of a 64 KB region address wraps to 0,
+    // below the boot counter.
     let call = request(0x301_0000, 0x1_0000, 12);
     assert_eq!(
         map(&groups(Some(1 << 26)), &call),

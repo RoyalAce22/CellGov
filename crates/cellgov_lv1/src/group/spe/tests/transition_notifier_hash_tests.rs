@@ -18,7 +18,6 @@ fn notifiers(list: &[TransitionNotifier]) -> TransitionNotifierState {
     state
 }
 
-/// The list holds every nonzero lane of a state with `notifier(11)`.
 #[test]
 fn transition_notifier_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(193, 0, field, 0), value);

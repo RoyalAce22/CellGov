@@ -141,11 +141,11 @@ fn a_decrementer_wake_leaves_a_mode_1_pause_and_an_unpaused_thread_as_they_are()
     assert_eq!(hv.groups(), &before);
 }
 
-/// The woken thread returns through the vector of its call, which raises
-/// the external interrupt for a shadow bit that the mask holds
-/// [OFW-4.93 lv1 a:0x0FC4-0x101C].
 #[test]
 fn a_decrementer_wake_raises_the_external_interrupt_of_an_unmasked_shadow_bit() {
+    // The woken thread returns through the vector of its call, which raises
+    // the external interrupt for a shadow bit that the mask holds
+    // [OFW-4.93 lv1 a:0x0FC4-0x101C].
     let msrs = SavedMsrs([None, Some(KERNEL_MSR)]);
     let resume = wake_entry(
         &wake(1),
@@ -192,7 +192,6 @@ const RECORD_SC: u64 = 0x8000_0000_0000_7d8c;
 /// The port of thread 1's record setup.
 const PORT: u64 = 4;
 
-/// The plug of [`PLUG_BIT`].
 const PLUG: u64 = 9;
 
 fn call(number: u64, args: &[u64], thread: u8, pc: u64) -> HypercallRequest {

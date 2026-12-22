@@ -2,7 +2,6 @@
 
 use super::*;
 
-/// Mint an mmapper handle via sc 332 and return the assigned `mem_id`.
 fn mint_mmapper_handle(host: &mut Lv2Host, rt: &FakeRuntime, size: u64, flags: u64) -> u32 {
     let result = host.dispatch(
         Lv2Request::Unsupported {
@@ -100,8 +99,6 @@ fn syscall_324_writes_fresh_cid_to_out_ptr() {
     }
 }
 
-/// The size rounds down to the 1 MiB granule first, so a sub-granule
-/// container has nothing left to allocate.
 #[test]
 fn syscall_324_sub_granule_size_returns_enomem_and_mints_no_id() {
     let mut host = Lv2Host::new();
@@ -128,11 +125,11 @@ fn syscall_324_sub_granule_size_returns_enomem_and_mints_no_id() {
     );
 }
 
-/// Pins the order CellGov chose: the size refusal lands before the
-/// `cid` write, so a call wrong in both ways answers for its size.
-/// The kernel's own precedence between the two is unestablished.
 #[test]
 fn syscall_324_sub_granule_size_outranks_a_null_cid() {
+    // Pins the order CellGov chose: the size refusal lands before the
+    // `cid` write, so a call wrong in both ways answers for its size.
+    // The kernel's own precedence between the two is unestablished.
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
     let result = host.dispatch(
@@ -181,11 +178,9 @@ fn syscall_324_exactly_one_granule_is_accepted() {
     assert!(matches!(result, Lv2Dispatch::Immediate { code: 0, .. }));
 }
 
-/// A misaligned reservation is refused, not silently rounded up to
-/// the next 256 MiB area -- the granule liblv2.sprx names explicitly
-/// on its own reservation.
 #[test]
 fn syscall_330_size_off_the_area_granule_returns_ealign() {
+    // liblv2.sprx requests a 256 MiB granule for its own reservation.
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
     for size in [1u64, 0x1000_0001, 0x0FFF_FFFF] {
@@ -205,7 +200,6 @@ fn syscall_330_size_off_the_area_granule_returns_ealign() {
     }
 }
 
-/// A `size` past `u32::MAX` must not narrow into an accepted request.
 #[test]
 fn syscall_330_size_beyond_u32_returns_enomem() {
     let mut host = Lv2Host::new();
@@ -246,15 +240,14 @@ fn syscall_330_rejects_an_alignment_outside_the_area_sizes() {
     }
 }
 
-/// Pins the order CellGov chose: `size`, then `alignment`, and only
-/// then the `alloc_addr` write, so a call wrong in two ways answers
-/// for its arguments first. The kernel's own precedence is
-/// unestablished.
 #[test]
 fn syscall_330_argument_refusals_outrank_a_null_alloc_addr() {
+    // Pins the order CellGov chose: `size`, then `alignment`, and only
+    // then the `alloc_addr` write, so a call wrong in two ways answers
+    // for its arguments first. The kernel's own precedence is
+    // unestablished.
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
-    // Bad size, null out-pointer.
     assert_eq!(
         host.dispatch(
             Lv2Request::Unsupported {
@@ -266,7 +259,6 @@ fn syscall_330_argument_refusals_outrank_a_null_alloc_addr() {
         ),
         Lv2Dispatch::immediate(errno::CELL_EALIGN.into()),
     );
-    // Bad alignment, null out-pointer.
     assert_eq!(
         host.dispatch(
             Lv2Request::Unsupported {
@@ -278,7 +270,6 @@ fn syscall_330_argument_refusals_outrank_a_null_alloc_addr() {
         ),
         Lv2Dispatch::immediate(errno::CELL_EALIGN.into()),
     );
-    // Everything valid but the out-pointer.
     assert_eq!(
         host.dispatch(
             Lv2Request::Unsupported {
@@ -292,10 +283,10 @@ fn syscall_330_argument_refusals_outrank_a_null_alloc_addr() {
     );
 }
 
-/// A zero alignment is the documented PSL1GHT allowance: the kernel
-/// reads it as the default area size.
 #[test]
 fn syscall_330_accepts_a_zero_alignment_and_the_four_area_sizes() {
+    // A zero alignment is the documented PSL1GHT allowance: the kernel
+    // reads it as the default area size.
     let rt = FakeRuntime::new(0x10000);
     for alignment in [0u64, 0x1000_0000, 0x2000_0000, 0x4000_0000, 0x8000_0000] {
         let mut host = Lv2Host::new();
@@ -605,7 +596,6 @@ fn syscall_337_rejects_out_of_range_start_addr() {
     let rt = FakeRuntime::new(0x10000);
     crate::host::test_support::reserve_mmapper_areas(&mut host, &rt);
     let mem_id = mint_mmapper_handle(&mut host, &rt, 0x0010_0000, 0x400);
-    // Below MMAPPER_REGION_START.
     let below = host.dispatch(
         Lv2Request::Unsupported {
             number: 337,
@@ -615,7 +605,6 @@ fn syscall_337_rejects_out_of_range_start_addr() {
         &rt,
     );
     assert_eq!(below, Lv2Dispatch::immediate(errno::CELL_EINVAL.into()));
-    // At MMAPPER_REGION_END (exclusive).
     let above = host.dispatch(
         Lv2Request::Unsupported {
             number: 337,
@@ -669,18 +658,17 @@ fn syscall_337_exhausted_window_returns_enomem() {
     assert_eq!(r, Lv2Dispatch::immediate(errno::CELL_ENOMEM.into()));
 }
 
-/// Non-vacuous coverage for the sc 337 / sc 334 coherence witness: the
-/// dispatch's `debug_assert!` body reconstructed against a state that
-/// violates it (a window with `pending_region_installs` empty),
-/// with the same panic message the dispatch carries.
 #[test]
 #[cfg(debug_assertions)]
 #[should_panic(expected = "sc 337 coherence")]
 fn mmapper_coherence_witness_panic_message_matches_dispatch() {
+    // Non-vacuous coverage for the sc 337 / sc 334 coherence witness: the
+    // dispatch's `debug_assert!` body reconstructed against a state that
+    // violates it (a window with `pending_region_installs` empty),
+    // with the same panic message the dispatch carries.
     let host = Lv2Host::new();
     let pretend_found_addr: u32 = 0x5000_0000;
     let pretend_size: u32 = 0x0010_0000;
-    // pending_region_installs is empty; the witness predicate fails.
     debug_assert!(
         host.drain_pending_region_installs_inspect()
             .iter()
@@ -817,7 +805,6 @@ fn syscall_332_writes_fresh_mem_id_to_mem_id_ptr() {
     );
 }
 
-/// Run sc 332 with `ipc_key` and return the mem_id written to `*0x9000`.
 fn dispatch_332_keyed(host: &mut Lv2Host, rt: &FakeRuntime, ipc_key: u64, size: u64) -> u32 {
     let result = host.dispatch(
         Lv2Request::Unsupported {
@@ -1213,9 +1200,6 @@ fn syscall_334_partial_overlap_is_ebusy_too() {
     assert_eq!(result, Lv2Dispatch::immediate(errno::CELL_EBUSY.into()));
 }
 
-/// The interface carries a hint in and a separate address out. The
-/// search skips an occupied window; it does not return one and then
-/// refuse it.
 #[test]
 fn syscall_337_search_skips_caller_occupied_windows() {
     let mut host = Lv2Host::new();
@@ -1260,11 +1244,11 @@ fn syscall_337_search_skips_caller_occupied_windows() {
     );
 }
 
-/// The host window table records a map the runtime has not committed yet,
-/// and outlives an install the drain refused, so 334 must consult it
-/// as well as the caller's committed layout.
 #[test]
 fn syscall_334_over_a_window_the_host_already_mapped_returns_ebusy() {
+    // The host window table records a map the runtime has not committed yet,
+    // and outlives an install the drain refused, so 334 must consult it
+    // as well as the caller's committed layout.
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
     crate::host::test_support::reserve_mmapper_areas(&mut host, &rt);
@@ -1321,11 +1305,11 @@ fn syscall_334_partially_overlapping_a_prior_337_map_returns_ebusy() {
     assert_eq!(result, Lv2Dispatch::immediate(errno::CELL_EBUSY.into()));
 }
 
-/// The gates keep the ledger non-overlapping, so a nested entry is not
-/// reachable through 334 / 337; seeding one directly pins that the busy
-/// test surveys every entry rather than the nearest one.
 #[test]
 fn syscall_334_over_a_window_nested_in_a_longer_ledger_entry_returns_ebusy() {
+    // The gates keep the ledger non-overlapping, so a nested entry is not
+    // reachable through 334 / 337; seeding one directly pins that the busy
+    // test surveys every entry rather than the nearest one.
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
     crate::host::test_support::reserve_mmapper_areas(&mut host, &rt);
@@ -1387,11 +1371,11 @@ fn syscall_334_immediately_after_a_prior_map_is_not_busy() {
     );
 }
 
-/// A zero-size shm is refused outright; rounding it into a zero-size
-/// handle would stage a zero-byte region install downstream. Which
-/// code the kernel answers with is unestablished.
 #[test]
 fn syscall_332_zero_size_returns_ealign_and_mints_no_handle() {
+    // A zero-size shm is refused outright; rounding it into a zero-size
+    // handle would stage a zero-byte region install downstream. Which
+    // code the kernel answers with is unestablished.
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
     let result = host.dispatch(
@@ -1436,9 +1420,6 @@ fn syscall_362_zero_size_returns_ealign() {
     assert!(host.state.mmapper_handles.is_empty());
 }
 
-/// The granularity field is an encoding, not a size: 64 KiB and 1 MiB
-/// are the only values it defines, so anything outside {unset, 64K,
-/// 1M} is refused rather than resolved to a granule.
 #[test]
 fn syscall_332_unencodable_granularity_field_returns_einval() {
     let mut host = Lv2Host::new();
@@ -1486,7 +1467,6 @@ fn syscall_362_unencodable_granularity_field_returns_einval() {
     assert_eq!(result, Lv2Dispatch::immediate(errno::CELL_EINVAL.into()));
 }
 
-/// Bits above the granularity field are not part of the encoding.
 #[test]
 fn syscall_332_accepts_a_valid_granularity_beside_unrelated_flag_bits() {
     let mut host = Lv2Host::new();
@@ -1514,11 +1494,11 @@ fn syscall_332_accepts_a_valid_granularity_beside_unrelated_flag_bits() {
     );
 }
 
-/// Pins the order CellGov chose: `size` and `flags` are refused
-/// before the `mem_id` write, so a call wrong in two ways answers for
-/// its arguments first. The kernel's own precedence is unestablished.
 #[test]
 fn syscall_332_argument_refusals_outrank_a_null_mem_id() {
+    // Pins the order CellGov chose: `size` and `flags` are refused
+    // before the `mem_id` write, so a call wrong in two ways answers for
+    // its arguments first. The kernel's own precedence is unestablished.
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
     let call = |host: &mut Lv2Host, size: u64, flags: u64| {
@@ -1584,8 +1564,6 @@ fn syscall_362_argument_refusals_outrank_a_null_mem_id() {
     assert!(host.state.mmapper_handles.is_empty());
 }
 
-/// An unset granularity field means 1 MiB, so a 64 KiB size is
-/// misaligned rather than accepted.
 #[test]
 fn syscall_332_unset_granularity_field_means_the_1m_granule() {
     let mut host = Lv2Host::new();

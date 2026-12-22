@@ -235,19 +235,19 @@ fn a_user_image_partial_follows_segment_order_and_count() {
     assert_ne!(build(vec![]), build(vec![seg(0, vec![])]));
 }
 
-/// Computed outside the crate from the SplitMix64 key streams of the
-/// sync-state lanes and the mixer digest.
 #[test]
 fn fs_blob_partial_wire_format_golden() {
+    // Computed outside the crate from the SplitMix64 key streams of the
+    // sync-state lanes and the mixer digest.
     let mut s = FsStore::new();
     s.register_blob("/a".into(), vec![1, 2, 3]).unwrap();
     assert_eq!(s.sync_partial(), 0xff55_48a6_ba64_3d98_135c_9062_9758_d770);
 }
 
-/// Computed outside the crate from the SplitMix64 key streams of the
-/// sync-state lanes and the mixer digest.
 #[test]
 fn prx_partial_wire_format_golden() {
+    // Computed outside the crate from the SplitMix64 key streams of the
+    // sync-state lanes and the mixer digest.
     let mut r = LoadedPrxRegistry::new();
     r.register(
         "libfoo".into(),

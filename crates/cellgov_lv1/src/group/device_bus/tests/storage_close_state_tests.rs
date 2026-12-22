@@ -1,13 +1,11 @@
 use super::*;
 use cellgov_ps3_abi::lv1::device_bus::STORAGE_BUS_DEVICE;
 
-/// The storage bus object: device -1 of bus 4.
 const STORAGE_BUS_OBJECT: OpenDevice = OpenDevice {
     bus: STORAGE_BUS,
     device: STORAGE_BUS_DEVICE,
 };
 
-/// The port id of the storage bus slot.
 const BUS_PORT: u64 = 20;
 
 fn storage_device(device: u64) -> OpenDevice {

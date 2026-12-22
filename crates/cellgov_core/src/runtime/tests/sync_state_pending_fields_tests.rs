@@ -17,8 +17,6 @@ fn fresh() -> Runtime {
     Runtime::new(GuestMemory::new(16), Budget::new(4), 100)
 }
 
-/// Each case sets one field of a fresh runtime from `k`; `k` = 1 and
-/// `k` = 2 differ only in that field's value.
 #[test]
 fn every_pending_runtime_field_moves_the_hash_alone() {
     fn dma(rt: &mut Runtime, time: u64) {

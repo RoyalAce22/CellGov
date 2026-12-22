@@ -60,14 +60,12 @@ impl Probe {
         self.immediate(request, (0, 0)).0
     }
 
-    /// The return code, and the id a successful create wrote.
     fn container_create(&mut self, size: u64) -> (u32, Option<u32>) {
         let request = Lv2Request::MemoryContainerCreate { cid_ptr: OUT, size };
         let (code, effects) = self.immediate(request, (0, 0));
         (code, (code == 0).then(|| Self::written(&effects)))
     }
 
-    /// The return code, and the id a successful create wrote.
     fn create(&mut self, ty: u32, container: u32, num_threads: u32) -> (u32, Option<u32>) {
         let request = Lv2Request::SpuThreadGroupCreate {
             id_ptr: OUT,

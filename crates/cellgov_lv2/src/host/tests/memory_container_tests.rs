@@ -93,10 +93,10 @@ fn a_container_id_the_process_minted_allocates_at_the_page_size_named() {
     assert_eq!(code_of(&d), 0, "flags 0 is the 1 MiB default");
 }
 
-/// The console capture of `tests/micro/spu/spu_group_container_shared` shows
-/// a container allocation taking the container's memory.
 #[test]
 fn an_allocation_takes_the_container_memory_it_names() {
+    // The console capture of `tests/micro/spu/spu_group_container_shared` shows
+    // a container allocation taking the container's memory.
     let rt = FakeRuntime::with_memory(GuestMemory::new(0x10000));
     let mut host = Lv2Host::new();
     let cid = create_container_of(&mut host, &rt, 0x10_0000);

@@ -58,10 +58,10 @@ fn an_open_of_bus_1_device_2_that_is_open_gets_busy_and_no_change() {
     );
 }
 
-/// Devices 1 and 2 have controllers and open flags of their own
-/// [OFW-4.93 lv1 a:0x23DA60-0x23DB54].
 #[test]
 fn an_open_of_device_1_or_device_2_does_not_depend_on_the_other_one() {
+    // Devices 1 and 2 have controllers and open flags of their own
+    // [OFW-4.93 lv1 a:0x23DA60-0x23DB54].
     assert_eq!(
         open_device(&request(2), Some("4.93"), &opened(&[BUS_1_DEVICE_1])),
         opens(BUS_1_DEVICE_2)

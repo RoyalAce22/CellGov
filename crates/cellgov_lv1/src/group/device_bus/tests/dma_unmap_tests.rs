@@ -169,10 +169,10 @@ fn after_the_unmap_the_same_range_maps_again() {
     assert_eq!(r3_of(&remap), Some(0));
 }
 
-/// The kernel's unmap wrapper sends one call for each page
-/// [OFW-4.93 lv2_kernel a:0x800000000007d470-0x800000000007d4c4].
 #[test]
 fn each_captured_page_of_devices_1_and_2_unmaps_and_leaves_the_others() {
+    // The kernel's unmap wrapper sends one call for each page
+    // [OFW-4.93 lv2_kernel a:0x800000000007d470-0x800000000007d4c4].
     let pages: Vec<_> = GAME_OS_DMA_MAPPINGS
         .iter()
         .filter(|row| row.device != 0 && row.length == 0x1_0000)

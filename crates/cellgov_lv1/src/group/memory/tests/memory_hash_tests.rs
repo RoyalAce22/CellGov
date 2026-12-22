@@ -16,7 +16,6 @@ fn a_memory_state_with_no_region_adds_no_term() {
     assert_eq!(MemoryState::default().sync_term(), 0);
 }
 
-/// The list holds every nonzero lane of a state with two regions.
 #[test]
 fn memory_sync_term_lane_vector_golden() {
     let mut memory = MemoryState::default();

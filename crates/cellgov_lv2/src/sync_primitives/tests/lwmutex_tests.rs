@@ -58,7 +58,6 @@ fn purge_waiters_of_reports_every_lwmutex_in_id_order() {
         t.purge_waiters_of(&dead),
         vec![(a, dead_b), (a, dead_a), (b, dead_b), (b, dead_a)],
     );
-    // With the queue drained, an unlock has to fall back to the flag.
     assert_eq!(t.release_and_wake_next(a, dead_a), LwMutexRelease::Signaled);
 }
 
@@ -252,7 +251,6 @@ fn release_with_waiters_transfers_to_head() {
         t.release_and_wake_next(id, owner),
         LwMutexRelease::Transferred { new_owner: w1 },
     );
-    // Transfer does not signal; the wake hands off directly.
     assert!(!t.lookup(id).unwrap().signaled());
     let remaining: Vec<_> = t.lookup(id).unwrap().waiters().iter().collect();
     assert_eq!(remaining, vec![w2]);

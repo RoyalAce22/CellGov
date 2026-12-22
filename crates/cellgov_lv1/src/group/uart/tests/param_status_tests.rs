@@ -54,7 +54,6 @@ fn status_call(port: u64, pc: u64) -> HypercallRequest {
     }
 }
 
-/// The state after these changes, in order.
 fn state(changes: impl IntoIterator<Item = UartChange>) -> UartState {
     let mut uart = UartState::default();
     for change in changes {
@@ -115,10 +114,10 @@ fn a_service_port_with_no_traffic_has_the_connected_and_transmit_bits_at_any_pc(
     }
 }
 
-/// lv1 sets the receive bit when the buffer size less the count is not
-/// above the receive trigger [OFW-4.93 lv1 a:0x2F0D58-0x2F0D64].
 #[test]
 fn a_reply_that_brings_the_free_bytes_to_the_receive_trigger_adds_the_receive_bit() {
+    // lv1 sets the receive bit when the buffer size less the count is not
+    // above the receive trigger [OFW-4.93 lv1 a:0x2F0D58-0x2F0D64].
     let rx = size(DISPATCHER_PORT) - 0x48;
     let below = state([
         triggers(DISPATCHER_PORT, 0, rx),
@@ -135,11 +134,11 @@ fn a_reply_that_brings_the_free_bytes_to_the_receive_trigger_adds_the_receive_bi
     );
 }
 
-/// The peer holds the request bytes that the service did not read. So
-/// CellGov knows the transmit bit only when that count is not above the
-/// transmit trigger [OFW-4.93 lv1 a:0x2F0D48-0x2F0D54].
 #[test]
 fn unread_request_bytes_above_the_transmit_trigger_are_a_refusal() {
+    // The peer holds the request bytes that the service did not read. So
+    // CellGov knows the transmit bit only when that count is not above the
+    // transmit trigger [OFW-4.93 lv1 a:0x2F0D48-0x2F0D54].
     let sent = 16;
     for tx in [0, sent as u64 - 1] {
         let uart = state([
@@ -171,12 +170,12 @@ fn the_status_of_a_kernel_port_that_is_not_a_service_port_is_a_refusal() {
     assert_eq!(at_4_93(0, &UartState::default()), refused(what));
 }
 
-/// The kernel's interrupt function sends 165 with r4 = 7 and the port of
-/// its record [OFW-4.93 lv2_kernel a:0x80000000000174CC-0x80000000000174E4].
-/// A receive trigger of the buffer size, which 164 sets before the call,
-/// adds the receive bit to an empty buffer's status.
 #[test]
 fn the_hypervisor_answers_the_kernel_s_status_call_from_the_group_s_state_and_keeps_it() {
+    // The kernel's interrupt function sends 165 with r4 = 7 and the port of
+    // its record [OFW-4.93 lv2_kernel a:0x80000000000174CC-0x80000000000174E4].
+    // A receive trigger of the buffer size, which 164 sets before the call,
+    // adds the receive bit to an empty buffer's status.
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let storage = GuestMemory::new(0x1000);

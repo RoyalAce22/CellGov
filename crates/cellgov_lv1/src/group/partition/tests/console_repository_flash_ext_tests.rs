@@ -1,6 +1,5 @@
-//! The hypervisor answers the 4.93 kernel's `sys.flash.ext` read with the
-//! node that lv1 holds on the reference console, read from the committed
-//! capture `tests/micro/lv1/lv1_repository_flash`.
+//! Replays the `sys.flash.ext` read from
+//! `tests/micro/lv1/lv1_repository_flash`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::repository::{field, first_field};
@@ -9,16 +8,15 @@ use cellgov_time::GuestTicks;
 use super::capture_support::{captured_node, hex};
 use crate::{HypercallDisposition, HypercallRequest, Hypervisor};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "lv1_repository_flash";
 
-/// The kernel builds lpar 1 and these key words in r3 to r7 before its
-/// `sc` [OFW-4.93 lv2_kernel a:0x8000000000050ddc-0x8000000000050e14]. Its
-/// boot SPE create function calls the reader from
-/// [OFW-4.93 lv2_kernel a:0x800000000004f23c]. lv1 returns status 0 with
-/// v1 and v2 when it finds the node [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
 #[test]
 fn the_flash_ext_read_answers_status_0_and_the_captured_node_values() {
+    // The kernel builds lpar 1 and these key words in r3 to r7 before its
+    // `sc` [OFW-4.93 lv2_kernel a:0x8000000000050ddc-0x8000000000050e14]. Its
+    // boot SPE create function calls the reader from
+    // [OFW-4.93 lv2_kernel a:0x800000000004f23c]. lv1 returns status 0 with
+    // v1 and v2 when it finds the node [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
     let row = captured_node(PROBE);
     let inputs = [
         1,

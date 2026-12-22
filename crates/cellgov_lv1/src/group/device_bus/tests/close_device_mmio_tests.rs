@@ -18,7 +18,6 @@ const DEVICE_2: OpenDevice = OpenDevice { bus: 1, device: 2 };
 /// CellGov's run of the 4.93 kernel.
 const KERNEL_COUNTER: u64 = 7;
 
-/// The vas id of the 4.93 kernel's address space.
 const VAS_ID: u64 = 2;
 
 /// Doubleword 0 of a valid entry: the kernel's entry for the first page
@@ -43,8 +42,6 @@ fn call(number: u64, registers: &[u64]) -> HypercallRequest {
     }
 }
 
-/// Applies the changes of the answer `disposition` to `groups` and
-/// returns its r3.
 fn apply(groups: &mut GroupStates, disposition: HypercallDisposition) -> u64 {
     let HypercallDisposition::Answered(answer) = disposition else {
         panic!("not answered: {disposition:?}");
@@ -103,7 +100,6 @@ fn kernel_mapping() -> MmioMapping {
     }
 }
 
-/// The real address of the kernel mapping's MMIO.
 fn kernel_real() -> u64 {
     let mapping = kernel_mapping();
     let MmioRealAddress::Real(real) =

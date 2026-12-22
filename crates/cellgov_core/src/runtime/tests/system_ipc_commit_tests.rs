@@ -36,7 +36,6 @@ fn call(rt: &mut Runtime, unit: UnitId, number: u64, args: [u64; 4]) -> u32 {
     u32::from_be_bytes(bytes[..].try_into().unwrap())
 }
 
-/// Commit one 4-byte store at `addr` as `unit`'s batch.
 fn commit_store(rt: &mut Runtime, unit: UnitId, addr: u64) {
     rt.last_scheduled_unit = Some(unit);
     let result =

@@ -19,8 +19,6 @@ const KERNEL_SC: u64 = 0x8000_0000_000A_369C;
 /// A MAC address that differs from the synthetic one.
 const OTHER_MAC: u64 = 0x0200_0000_0002;
 
-/// The call for device `device` of bus `bus`, with the request `code`
-/// and the inputs `inputs` in r6 to r8.
 fn request(bus: u64, device: u64, code: u64, inputs: [u64; 3]) -> HypercallRequest {
     let mut registers = [0; 8];
     registers[..6].copy_from_slice(&[bus, device, code, inputs[0], inputs[1], inputs[2]]);
@@ -43,7 +41,6 @@ fn kernel_call() -> HypercallRequest {
     request(1, 0, 1, [0; 3])
 }
 
-/// The device bus state with the network device open.
 fn open() -> DeviceBusState {
     let mut devices = DeviceBusState::default();
     devices.apply(DeviceBusChange::Opened(NETWORK_DEVICE));
@@ -108,10 +105,10 @@ fn request_1_gives_the_mac_address_of_the_identity_that_the_hypervisor_serves() 
     );
 }
 
-/// The request switch's path for request 1 reads no input past r5
-/// [OFW-4.93 lv1 a:0x244F9C-0x244FA8].
 #[test]
 fn request_1_ignores_r6_to_r8() {
+    // The request switch's path for request 1 reads no input past r5
+    // [OFW-4.93 lv1 a:0x244F9C-0x244FA8].
     let inputs = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [u64::MAX; 3]];
     assert_eq!(inputs.len(), 4);
     for r6_to_r8 in inputs {
@@ -210,11 +207,11 @@ fn a_call_before_the_partition_opened_the_network_device_is_a_refusal() {
     }
 }
 
-/// The state word check [OFW-4.93 lv1 a:0x307E2C-0x307E40] comes before
-/// the request check [OFW-4.93 lv1 a:0x307F40-0x307F48]. So a closed
-/// device gives the refusal for every request code.
 #[test]
 fn the_open_check_comes_before_the_request_check() {
+    // The state word check [OFW-4.93 lv1 a:0x307E2C-0x307E40] comes before
+    // the request check [OFW-4.93 lv1 a:0x307F40-0x307F48]. So a closed
+    // device gives the refusal for every request code.
     let codes = [
         0,
         2,

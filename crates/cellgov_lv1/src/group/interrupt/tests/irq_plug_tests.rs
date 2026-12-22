@@ -15,8 +15,6 @@ const PPE_ID: u64 = 1;
 /// thread 0 in the capture `lv2_logical_ppe_record`.
 const FIRST_PORT_ID: u64 = 3;
 
-/// The vas id that the 4.93 kernel's boot `construct_virtual_address_space`
-/// gets.
 const VAS_ID: u64 = 2;
 
 /// The spe id of the 4.93 kernel's boot SPE in the capture
@@ -60,8 +58,6 @@ fn with(r: &HypercallRequest, reg: usize, value: u64) -> HypercallRequest {
     changed
 }
 
-/// The hypervisor's state when the kernel's first connect step runs on
-/// thread 0: the vas, the bitmap of thread 0 and the ports `ports`.
 struct Held {
     spaces: AddressSpaceState,
     spes: LogicalSpeState,
@@ -329,10 +325,10 @@ fn a_port_id_that_names_no_held_object_is_refused() {
     }
 }
 
-/// lv1 reads the SPE class at +48 of a logical SPE, and refuses it as a
-/// port [OFW-4.93 lv1 a:0x2EA18C-0x2EA198].
 #[test]
 fn a_logical_spe_id_gets_lv1_s_port_r3_and_no_change() {
+    // lv1 reads the SPE class at +48 of a logical SPE, and refuses it as a
+    // port [OFW-4.93 lv1 a:0x2EA18C-0x2EA198].
     let r = with(&request(), 6, BOOT_SPE_ID);
     let mut held = first_port();
     held.spes.construct(LogicalSpe {

@@ -1,3 +1,5 @@
+//! Facts: `lv1.network.net_set_interrupt_mask.return_status`, `lv1.network.net_control.return_status`, `lv1.network.net_set_interrupt_status_indicator.return_slot`, `lv1.device_bus.close_device.5`.
+
 use crate::answer::{HypercallDisposition, HypercallRefusal};
 use crate::identity::SYNTHETIC_CONSOLE_IDENTITY;
 use crate::request::HypercallRequest;
@@ -26,7 +28,6 @@ const INDICATOR: u64 = 0x0087_B3D0;
 /// [OFW-4.93 lv2_kernel a:0x80000000000A5668-0x80000000000A5680].
 const MASK: u64 = 0x1002_0000_0000_6000;
 
-/// The call `number` with `registers` as r3 onward.
 fn call(number: u64, registers: &[u64]) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..registers.len()].copy_from_slice(registers);
@@ -43,7 +44,6 @@ fn call(number: u64, registers: &[u64]) -> HypercallRequest {
     }
 }
 
-/// The r3 and r4 to r10 of the answer to `number` with `registers`.
 fn answer(hv: &mut Hypervisor, number: u64, registers: &[u64]) -> (u64, [u64; 7]) {
     match hv.dispatch(&call(number, registers)) {
         HypercallDisposition::Answered(answer) => (
@@ -77,15 +77,12 @@ fn opened_and_closed() -> Hypervisor {
     hv
 }
 
-/// The state word check comes before r6, the address and the indicator
-/// check of 191 [OFW-4.93 lv1 a:0x3082F4-0x308308], before r6 of 193
-/// [OFW-4.93 lv1 a:0x3080C8-0x3080DC], and before the request code of
-/// `net_control` [OFW-4.93 lv1 a:0x307E2C-0x307E40]. Each exit returns
-/// r31 [OFW-4.93 lv1 a:0x3083A8] [OFW-4.93 lv1 a:0x30817C]
-/// [OFW-4.93 lv1 a:0x307EE0], and the vector's entry zeroes the return
-/// slots [OFW-4.93 lv1 a:0x0C08].
 #[test]
 fn after_a_close_each_network_call_gets_wrong_state_with_r4_to_r10_cleared_and_no_change() {
+    // The state word check comes before r6, the address and the indicator
+    // check of 191 [OFW-4.93 lv1 a:0x3082F4-0x308308], before r6 of 193
+    // [OFW-4.93 lv1 a:0x3080C8-0x3080DC], and before the request code of
+    // `net_control` [OFW-4.93 lv1 a:0x307E2C-0x307E40].
     let mut hv = opened_and_closed();
     let closed = hv.clone();
     let calls: [(u64, &[u64]); 10] = [
@@ -113,11 +110,11 @@ fn after_a_close_each_network_call_gets_wrong_state_with_r4_to_r10_cleared_and_n
     }
 }
 
-/// The bus and device checks come before the state word
-/// [OFW-4.93 lv1 a:0x30829C-0x3082B0] [OFW-4.93 lv1 a:0x308070-0x308084]
-/// [OFW-4.93 lv1 a:0x307DD4-0x307DE8].
 #[test]
 fn after_a_close_the_bus_and_device_checks_still_come_first() {
+    // The bus and device checks come before the state word
+    // [OFW-4.93 lv1 a:0x30829C-0x3082B0] [OFW-4.93 lv1 a:0x308070-0x308084]
+    // [OFW-4.93 lv1 a:0x307DD4-0x307DE8].
     let mut hv = opened_and_closed();
     let calls: [(u64, &[u64], u64); 4] = [
         (
@@ -146,11 +143,11 @@ fn after_a_close_the_bus_and_device_checks_still_come_first() {
     }
 }
 
-/// The reopen's setup stores 2 in the state word and leaves the mask 0
-/// and the indicator -1 that the teardown stored
-/// [OFW-4.93 lv1 a:0x23E174-0x23E1F8] [OFW-4.93 lv1 a:0x23E048-0x23E060].
 #[test]
 fn after_a_close_and_a_reopen_each_network_call_works_again_with_no_indicator_and_mask_0() {
+    // The reopen's setup stores 2 in the state word and leaves the mask 0
+    // and the indicator -1 that the teardown stored
+    // [OFW-4.93 lv1 a:0x23E174-0x23E1F8] [OFW-4.93 lv1 a:0x23E048-0x23E060].
     let mut hv = opened_and_closed();
     ok(&mut hv, OPEN_DEVICE, &[1, 0, 0]);
     let network = hv.groups().network();
@@ -181,9 +178,9 @@ fn after_a_close_and_a_reopen_each_network_call_works_again_with_no_indicator_an
     );
 }
 
-/// No source gives the state word before the first open.
 #[test]
 fn before_the_first_open_each_network_call_stays_a_refusal() {
+    // No source gives the state word before the first open.
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     for (number, registers) in [

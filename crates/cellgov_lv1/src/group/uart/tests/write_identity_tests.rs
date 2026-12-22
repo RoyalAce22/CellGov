@@ -14,11 +14,8 @@ const PORT: u64 = 10;
 /// [OFW-4.93 lv2_kernel a:0x8000000000229f34].
 const IDENTITY_BYTES: usize = 0x30;
 
-/// The real address of the request bytes.
 const REQUEST_ADDRESS: u64 = 0x0049_7940;
 
-/// The header of a request 0x19004 of service 0x19000, with 0x30 request
-/// and reply bytes.
 fn header() -> [u8; 16] {
     let mut header = [0u8; 16];
     header[4..8].copy_from_slice(&0x19000u32.to_be_bytes());
@@ -27,7 +24,6 @@ fn header() -> [u8; 16] {
     header
 }
 
-/// The request bytes: the request id and the service id, then 0.
 fn body() -> Vec<u8> {
     let mut body = vec![0u8; IDENTITY_BYTES];
     body[..8].copy_from_slice(&0x19004u64.to_be_bytes());
@@ -37,9 +33,6 @@ fn body() -> Vec<u8> {
 
 /// The bytes that the port's receive buffer holds after the write that
 /// completes the request, from a hypervisor that serves `identity`.
-///
-/// The write goes through [`Hypervisor::dispatch_with`], so the identity
-/// that the hypervisor holds reaches the write handler.
 fn received_after_write(identity: &ConsoleIdentity) -> Vec<u8> {
     let rx_buffer_size = game_os_virtual_uart_port("4.93", PORT)
         .expect("a row for the port")

@@ -11,9 +11,9 @@ const NOT_RUNNABLE: [UnitStatus; 3] = [
     UnitStatus::Finished,
 ];
 
-/// `key(R, 0) >> 64`: the hash of the empty runnable set.
 #[test]
 fn an_empty_runnable_set_hashes_to_the_additive_key() {
+    // `key(R, 0) >> 64`: the hash of the empty runnable set.
     assert_eq!(
         UnitRegistry::new().runnable_queue_hash(),
         0x355F_A152_B0A0_34EF
@@ -43,8 +43,6 @@ fn entering_or_leaving_runnable_moves_the_hash() {
     }
 }
 
-/// Membership alone: a unit moving between two non-Runnable statuses
-/// leaves the set, and so the hash, as it was.
 #[test]
 fn a_change_between_two_non_runnable_statuses_keeps_the_hash() {
     let mut r = UnitRegistry::new();
@@ -62,8 +60,6 @@ fn a_change_between_two_non_runnable_statuses_keeps_the_hash() {
     });
 }
 
-/// The order in which units enter and leave the set does not matter,
-/// only the set they end in.
 #[test]
 fn the_hash_is_independent_of_the_order_of_changes() {
     fn registry() -> (
@@ -115,8 +111,6 @@ fn two_sets_that_differ_by_one_unit_hash_differently() {
     assert_ne!(set(&[true, false, false]), set(&[false, true, false]));
 }
 
-/// Every path that changes an effective status keeps the runnable-set
-/// accumulator equal to a rebuild, in both build profiles.
 #[test]
 fn the_runnable_accumulator_tracks_every_status_path() {
     let mut r = UnitRegistry::new();

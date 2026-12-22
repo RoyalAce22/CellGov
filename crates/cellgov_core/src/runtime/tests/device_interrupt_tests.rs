@@ -21,24 +21,20 @@ const OUTLET: u64 = 30;
 const OTHER_INTERRUPT: u64 = 10;
 const OTHER_OUTLET: u64 = 28;
 
-/// Plug 9 of thread 1, whose status bit is [`PLUG_BIT`].
 const THREAD_1_PLUG: u8 = 9;
 const _: () = assert!(THREAD_1_PLUG as u64 == PLUG);
 
 /// Plug 10 is bit 63 - 10 of status doubleword 0 (`plug_status_bit`).
 const OTHER_PLUG: u8 = 10;
 
-/// A device register page past the real memory of [`runtime`].
 const DEVICE: u64 = 0x0100_0000;
 
 /// What the hypervisor refuses for an unknown line on a bound outlet.
 const UNKNOWN_LINE: &str =
     "an unknown request line of a device interrupt whose irq outlet is bound";
 
-/// A register word whose bit 0 is a known 1.
 const HIGH: RegisterWord = RegisterWord { value: 1, known: 1 };
 
-/// A register word whose bit 0 is a known 0.
 const LOW: RegisterWord = RegisterWord { value: 0, known: 1 };
 
 /// The rule of a test register file: it refuses every store.
@@ -112,10 +108,10 @@ fn pending(rt: &Runtime, outlet: u64) -> bool {
         .is_pending(outlet)
 }
 
-/// Thread 1's mask holds plug 9, so lv1 wakes it
-/// [OFW-4.93 lv1 a:0x2C6680-0x2C66DC].
 #[test]
 fn a_high_line_raises_its_bound_outlet_and_wakes_the_paused_plug_thread() {
+    // Thread 1's mask holds plug 9, so lv1 wakes it
+    // [OFW-4.93 lv1 a:0x2C6680-0x2C66DC].
     let mut rt = runtime_with(&[(DEVICE, HIGH)]);
     rt.route_register_line(DEVICE, INTERRUPT);
     bind(&mut rt, INTERRUPT, OUTLET, THREAD_1_PLUG);
@@ -195,10 +191,10 @@ fn a_refused_line_ends_the_sample_before_a_line_at_a_higher_address() {
     assert!(!pending(&rt, OTHER_OUTLET));
 }
 
-/// The poll gives the outlet its event only while the device still
-/// requests [OFW-4.93 lv1 a:0x2C0CBC-0x2C0CF4].
 #[test]
 fn a_low_line_raises_nothing_on_its_bound_outlet() {
+    // The poll gives the outlet its event only while the device still
+    // requests [OFW-4.93 lv1 a:0x2C0CBC-0x2C0CF4].
     let mut rt = runtime_with(&[(DEVICE, LOW)]);
     rt.route_register_line(DEVICE, INTERRUPT);
     bind(&mut rt, INTERRUPT, OUTLET, THREAD_1_PLUG);

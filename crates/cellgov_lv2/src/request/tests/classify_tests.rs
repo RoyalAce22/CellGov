@@ -225,7 +225,6 @@ fn classify_process_exit_accepts_sign_extended_negative() {
 
 #[test]
 fn classify_process_exit_rejects_non_i32_range() {
-    // 2^32 + 1: not a clean sign extension; cannot represent as i32.
     let args = [0x1_0000_0001, 0, 0, 0, 0, 0, 0, 0];
     match classify(syscall::PROCESS_EXIT, &args) {
         Lv2Request::Malformed { number, reason, .. } => {
@@ -586,19 +585,19 @@ fn classify_event_queue_create_destroy() {
     );
 }
 
-/// Register positions as libio.prx sets them at its sys_config call
-/// sites:
-///
-/// - two arguments for open,
-/// - one for close,
-/// - four for get_service_event,
-/// - seven each for add_service_listener and register_service,
-/// - two for remove_service_listener and unregister_service.
-///
-/// Wide slots carry values above `u32::MAX`, and the slot past each
-/// prototype's last argument is non-zero.
 #[test]
 fn classify_config_family_reads_each_register_position() {
+    // Register positions as libio.prx sets them at its sys_config call
+    // sites:
+    //
+    // - two arguments for open,
+    // - one for close,
+    // - four for get_service_event,
+    // - seven each for add_service_listener and register_service,
+    // - two for remove_service_listener and unregister_service.
+    //
+    // Wide slots carry values above `u32::MAX`, and the slot past each
+    // prototype's last argument is non-zero.
     use cellgov_ps3_abi::lv2::config::SYS_CONFIG_SERVICE_USER_LIBPAD;
     assert_eq!(
         classify(syscall::CONFIG_OPEN, &[0x11, 0x2000, 0x77, 0, 0, 0, 0, 0]),
@@ -863,7 +862,6 @@ fn narrow_i32_rejects_values_outside_i32_range() {
 
 #[test]
 fn narrow_i32_rejects_large_positive() {
-    // 2^31 fits u32 but not i32; an `as i32` cast wraps to i32::MIN.
     let args = [0x5000, 0x6000, 0x8000_0000, 10, 0, 0, 0, 0];
     assert!(matches!(
         classify(syscall::SEMAPHORE_CREATE, &args),
@@ -1032,14 +1030,14 @@ const U32_SLOTS_BY_SYSCALL: &[(u64, &[usize])] = &[
     (syscall::SYS_RSX_DEVICE_MAP, &[0, 1, 2]),
 ];
 
-/// Register positions as vsh sets them: `(buffer, size u64, mode
-/// u32)` for receive and send, and none at all for initialize. Its
-/// receive wrapper pins mode 1 and its send wrapper pins mode 2. vsh
-/// retries initialize with no argument register touched. No firmware
-/// module calls get_params, so its single `(buffer)` slot has no
-/// witness.
 #[test]
 fn classify_uart_family_reads_each_register_position() {
+    // Register positions as vsh sets them: `(buffer, size u64, mode
+    // u32)` for receive and send, and none at all for initialize. Its
+    // receive wrapper pins mode 1 and its send wrapper pins mode 2. vsh
+    // retries initialize with no argument register touched. No firmware
+    // module calls get_params, so its single `(buffer)` slot has no
+    // witness.
     assert_eq!(
         classify(syscall::UART_INITIALIZE, &[0x11, 0x22, 0x33, 0, 0, 0, 0, 0]),
         Lv2Request::UartInitialize,
@@ -1438,11 +1436,7 @@ fn every_lv2_syscall_with_narrowing_appears_in_a_table() {
 
 #[test]
 fn every_s32_slot_rejects_out_of_range() {
-    // 0x1_0000_0000: positive, doesn't fit i32 and fails the
-    // i64-as-i32 narrowing. 0x8000_0000: fits u32 but is 2^31,
-    // outside i32's positive range; `as i32` would wrap to
-    // i32::MIN. The s! macro uses `i32::try_from` and rejects
-    // both.
+    // Both values exceed `i32::MAX`. A cast to `i32` would wrap them.
     for &probe in &[0x1_0000_0000u64, 0x8000_0000u64] {
         for &(num, slots) in S32_SLOTS_BY_SYSCALL {
             for &slot in slots {
@@ -1512,7 +1506,6 @@ fn classify_with_lev_hypercall_preserves_high_bits_without_narrowing() {
     );
 }
 
-/// The decoder passes the LEV from bit 26 alone, so LEV is 0 or 1.
 #[test]
 fn classify_with_lev_zero_runs_the_syscall_r11_names() {
     let args = [0; 8];

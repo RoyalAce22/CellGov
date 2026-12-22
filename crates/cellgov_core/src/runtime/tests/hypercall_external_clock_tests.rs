@@ -17,14 +17,12 @@ use super::{
 use crate::runtime::types::StepError;
 use crate::runtime::Runtime;
 
-/// The time base ticks that each step of a [`Clocked`] thread lasts.
 const STEP_TB: u64 = 0x10;
 
 /// The steps up to the end of the take: three setup calls, the send, and
 /// the take.
 const STEPS_TO_TAKE: u64 = 5;
 
-/// The time base of the taking unit's clock at the end of its take.
 const TAKE_TB: u64 = STEP_TB * STEPS_TO_TAKE;
 
 /// A [`Thread`] whose steps each last [`STEP_TB`] time base ticks, and
@@ -113,12 +111,12 @@ fn spawn_sender(rt: &mut Runtime, dec_at_zero: u32) -> (UnitId, Shared) {
     (unit, seen)
 }
 
-/// The decrementer is positive at every clock before the take's step
-/// ends, and negative at the end of the take. lv1's handler tests it with
-/// a signed compare [OFW-4.93 lv1 a:0x2C632C-0x2C6334], so the hypervisor
-/// refuses the take.
 #[test]
 fn a_take_whose_decrementer_goes_negative_at_the_unit_s_clock_stops_the_run() {
+    // The decrementer is positive at every clock before the take's step
+    // ends, and negative at the end of the take. lv1's handler tests it with
+    // a signed compare [OFW-4.93 lv1 a:0x2C632C-0x2C6334], so the hypervisor
+    // refuses the take.
     let mut rt = runtime(PLUG_BIT);
     let dec_at_zero = u32::try_from(TAKE_TB - STEP_TB / 2).expect("a decrementer");
     let (unit, seen) = spawn_sender(&mut rt, dec_at_zero);
@@ -140,12 +138,12 @@ fn a_take_whose_decrementer_goes_negative_at_the_unit_s_clock_stops_the_run() {
     );
 }
 
-/// The decrementer reaches 0 at the end of the take. lv1's signed compare
-/// [OFW-4.93 lv1 a:0x2C632C-0x2C6334] finds it not negative, so the take
-/// enters the vector and the thread finishes: four calls, the take, and
-/// the finish.
 #[test]
 fn a_take_whose_decrementer_reaches_zero_at_the_unit_s_clock_is_accepted() {
+    // The decrementer reaches 0 at the end of the take. lv1's signed compare
+    // [OFW-4.93 lv1 a:0x2C632C-0x2C6334] finds it not negative, so the take
+    // enters the vector and the thread finishes: four calls, the take, and
+    // the finish.
     let mut rt = runtime(PLUG_BIT);
     let dec_at_zero = u32::try_from(TAKE_TB).expect("a decrementer");
     let (_, seen) = spawn_sender(&mut rt, dec_at_zero);

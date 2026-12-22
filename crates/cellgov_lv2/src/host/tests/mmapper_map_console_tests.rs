@@ -29,7 +29,6 @@ const SEARCH: u64 = syscall::MMAPPER_SEARCH_AND_MAP;
 const FREE_SHM: u64 = syscall::MMAPPER_FREE_SHARED_MEMORY;
 const FREE_ADDR: u64 = syscall::MMAPPER_FREE_ADDRESS;
 
-/// The probe's payload words.
 fn console(name: &str) -> Vec<u64> {
     console_payload(name)
         .as_chunks::<8>()
@@ -117,11 +116,11 @@ impl Setup {
     }
 }
 
-/// The `lv2_mmapper_map_edges` capture, in an area of 64 KiB pages: a
-/// map past the area's end, a search behind a 64 KiB map, the area free
-/// at a non-base address and twice, and an area reserved after a free.
 #[test]
 fn mmapper_edges_answer_as_on_the_console() {
+    // The `lv2_mmapper_map_edges` capture, in an area of 64 KiB pages: a
+    // map past the area's end, a search behind a 64 KiB map, the area free
+    // at a non-base address and twice, and an area reserved after a free.
     let words = console("lv2_mmapper_map_edges");
     let rt = FakeRuntime::new(0x1000);
     let fresh = || setup(&words, &rt, FLAG_64K);
@@ -192,10 +191,10 @@ fn the_area_lookup_stops_at_the_area_end() {
     );
 }
 
-/// CellGov's choice: neither probe fills an area. A search stays inside
-/// the area it starts at and answers CELL_ENOMEM when that area is full.
 #[test]
 fn a_search_stays_inside_its_area() {
+    // CellGov's choice: neither probe fills an area. A search stays inside
+    // the area it starts at and answers CELL_ENOMEM when that area is full.
     let words = console("lv2_mmapper_map_64k");
     let rt = FakeRuntime::new(0x1000);
     let mut s = setup(&words, &rt, FLAG_64K);

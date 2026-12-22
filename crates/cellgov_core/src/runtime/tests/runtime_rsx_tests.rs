@@ -120,8 +120,7 @@ fn rsx_flip_status_mirror_failure_preserves_model_and_surfaces_break() {
 
 #[test]
 fn rsx_flip_request_applied_same_batch_does_not_immediately_transition() {
-    // Invariant: RsxFlipRequest applied in batch N waits one boundary; DONE
-    // fires in N+1 only when pending_at_entry was true at the start of N+1.
+    // A flip can complete only if it was pending at the start of this commit.
     use crate::rsx::flip::CELL_GCM_DISPLAY_FLIP_STATUS_WAITING;
     let mut rt = build(4096, 1, 100);
     rt.registry_mut()
@@ -248,16 +247,7 @@ fn rsx_mirror_writes_on_routes_put_to_cursor() {
 
 #[test]
 fn rsx_mirror_writes_does_not_route_get_to_cursor() {
-    // Spec: `get` is engine-side state advanced only by the
-    // method-advance pass. libgcm's published control structure keeps
-    // `put`, `get` and `ref` as three separate words. In the
-    // NV4-family DMA pusher the envytools / nouveau project documents,
-    // the CPU advances `put` and the engine advances `get` as it
-    // consumes commands. The mirror must not pull a guest
-    // SharedWriteIntent to GET_ADDR into rsx_cursor; doing so would
-    // let the guest desynchronize the walker (the advance pass reads
-    // `get` as its start cursor). The memory write still applies; the
-    // cursor stays at whatever the walker last set it to.
+    // The FIFO walker owns its get cursor. A guest store can change the GET word in memory.
     use crate::rsx::control_register;
     let mut rt = build_with_rsx_writable();
     rt.set_rsx_mirror_writes(true);
@@ -318,7 +308,6 @@ fn rsx_label_write_round_trip_drives_label_memory_end_to_end() {
         FIFO_BASE + 16,
         "drain must consume the full FIFO"
     );
-    // The label write lands in the advance pass that parses it.
     use cellgov_mem::{ByteRange, GuestAddr};
     let bytes = rt
         .memory()
@@ -362,7 +351,6 @@ fn rsx_label_write_round_trip_is_deterministic_across_runs() {
 
 #[test]
 fn rsx_label_write_round_trip_same_final_state_at_two_budgets() {
-    // Invariant: commit-pipeline final state is independent of per-step budget.
     fn run_with_budget(budget: u64) -> Vec<u8> {
         use cellgov_mem::{GuestMemory, PageSize, Region};
         const FIFO_BASE: u32 = 0x200;
@@ -437,7 +425,6 @@ fn rsx_label_writes_committed_counter_increments_on_label_write() {
 
 #[test]
 fn rsx_mirror_writes_fires_fifo_advance_in_same_batch() {
-    // Invariant: mirror runs before rsx_advance within the same commit_step.
     use crate::rsx::control_register;
     let mut rt = build_with_rsx_writable();
     rt.set_rsx_mirror_writes(true);
@@ -520,8 +507,7 @@ fn a_label_write_resolves_against_the_base_sys_rsx_context_allocate_published() 
     const VALUE: u32 = 0xCAFE_BABE;
 
     let mut rt = build_with_sys_rsx_reservation();
-    // Seeded base a scenario might have set before GCM ran; the
-    // published context base has to win over it.
+    // The context allocation replaces any label base that a scenario seeded.
     rt.set_rsx_label_base(GuestAddr::new(0x4000));
 
     let mut syscall_args = [0u64; 9];

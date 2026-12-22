@@ -1,9 +1,5 @@
-//! The 4.93 hypervisor's answers to the kernel's notification reads.
-//!
-//! The tests hold the answers to two console captures:
-//! - `lv1_storage_registration`, of the game OS record and the bus table;
-//! - `lv1_storage_notify_request`, which names the record's partition and
-//!   event mask.
+//! Checks notification reads against the `lv1_storage_registration`
+//! and `lv1_storage_notify_request` console captures.
 
 use super::*;
 use crate::Hypervisor;
@@ -76,8 +72,6 @@ const READ_BUFFER: u64 = 0x1_1000;
 /// [OFW-4.93 lv2_kernel a:0x80000000000AE1F4-0x80000000000AE200].
 const KERNEL_MASK: u64 = 2;
 
-/// The bound on the kernel's reads in the test, above the table's five
-/// devices.
 const MAX_READS: usize = 16;
 
 /// The doubleword at `address` in the file `name` of the peek directory
@@ -172,11 +166,11 @@ fn kernel_memory() -> GuestMemory {
     memory
 }
 
-/// The kernel's open, its notification write, and then a status call
-/// and a read for each event, until a read waits
-/// [OFW-4.93 lv2_kernel a:0x80000000000AE100-0x80000000000AE408].
 #[test]
 fn the_kernel_reads_get_the_captured_reports_and_wait_under_the_captured_tag() {
+    // The kernel's open, its notification write, and then a status call
+    // and a read for each event, until a read waits
+    // [OFW-4.93 lv2_kernel a:0x80000000000AE100-0x80000000000AE408].
     let (registration, request) = (
         cellgov_micro_suite::required_peek_dir!(REGISTRATION_CAPTURE),
         cellgov_micro_suite::required_peek_dir!(NOTIFY_REQUEST_CAPTURE),

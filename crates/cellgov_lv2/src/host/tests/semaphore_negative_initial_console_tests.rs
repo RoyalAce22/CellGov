@@ -98,7 +98,6 @@ fn cellgov_records() -> Vec<(u32, u32)> {
                 (code_of(&r), 0)
             }
             Step::TimedWait => {
-                // The wait parks; the runtime's timer then expires it.
                 let r = host.dispatch(Lv2Request::SemaphoreWait { id, timeout: 1000 }, src, &rt);
                 let Lv2Dispatch::Block { reason, .. } = r else {
                     panic!("timed wait: expected Block, got {r:?}");
@@ -145,11 +144,12 @@ fn a_semaphore_with_a_negative_initial_count_answers_as_the_console_does() {
     );
 }
 
-/// A post to a negative count under the largest maximum is accepted:
-/// the room `max - count` there exceeds `i32::MAX`, and the check does
-/// not wrap it.
 #[test]
 fn a_post_to_a_negative_count_under_the_largest_maximum_is_accepted() {
+    // A post to a negative count under the largest maximum is accepted:
+    // the room `max - count` there exceeds `i32::MAX`, and the check does
+    // not wrap it.
+
     // (initial, post, value read back); the maximum is i32::MAX.
     let rows: [(i32, i32, u32); 3] = [
         (i32::MIN, i32::MAX, u32::MAX),
@@ -344,7 +344,6 @@ fn cellgov_wake_slots() -> Vec<(usize, u32)> {
         (s::GV2_VAL, val),
     ]);
 
-    // No release post is needed once the waiter has returned.
     slots.push((s::EXTRA, 0));
     slots.push((s::WAIT_RC3, if returned { wake_code } else { PENDING }));
     let (rc, val) = get_value(&mut host);
@@ -371,14 +370,15 @@ fn a_post_wakes_a_waiter_parked_on_a_negative_count_as_the_console_does() {
     }
 }
 
-/// A create answers `CELL_EINVAL` for a maximum of 0 or below and for an
-/// initial count above the maximum, and accepts an initial count up to
-/// the maximum, a negative one included. The first two refusals and the
-/// acceptance of a negative count under a positive maximum are the
-/// capture of `lv2_semaphore_refusals_wakes`; `initial == max` is the
-/// edge of its refusal of `initial > max`.
 #[test]
 fn a_semaphore_create_refuses_a_zero_maximum_and_an_initial_above_it() {
+    // A create answers `CELL_EINVAL` for a maximum of 0 or below and for an
+    // initial count above the maximum, and accepts an initial count up to
+    // the maximum, a negative one included. The first two refusals and the
+    // acceptance of a negative count under a positive maximum are the
+    // capture of `lv2_semaphore_refusals_wakes`; `initial == max` is the
+    // edge of its refusal of `initial > max`.
+
     // (initial, max, accepted), sorted by initial.
     for (initial, max, accepted) in [
         (-2, -1, false),
@@ -411,9 +411,6 @@ fn a_semaphore_create_refuses_a_zero_maximum_and_an_initial_above_it() {
     }
 }
 
-/// A post to a semaphore at -1 under a maximum of 4 is accepted up to
-/// the maximum, where the count reaches 4, and answers `CELL_EBUSY` past
-/// it, which leaves the count at -1.
 #[test]
 fn a_post_to_a_negative_count_stops_at_the_maximum() {
     // (post, answer, value read back), sorted by post.

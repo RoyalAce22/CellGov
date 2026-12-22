@@ -3,6 +3,8 @@
 //! paused thread whose plug a call raised. A return to a thread whose
 //! `sc` saved EE = 0 raises the mediated external exception, and the
 //! hypervisor tests the thread's take of it.
+//!
+//! Facts: `lv1.dispatch.return.reload_lpcr`.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -77,7 +79,6 @@ const KERNEL_MSR: u64 = 0x8000_0000_0000_8032;
 /// The kernel's MSR at a hypercall it makes with EE clear.
 const EE_OFF_MSR: u64 = KERNEL_MSR & !MSR_EE;
 
-/// The runtime's step cap, which bounds every run here.
 const STEP_CAP: usize = 200;
 
 /// lv1's raise enters 0x500 [OFW-4.93 lv1 a:0x2C3DB8] with bits 48 to 63
@@ -91,7 +92,6 @@ const RAISED_MSR: u64 = 0x8000_0000_0000_0000;
 const SRR1_EXTERNAL: u64 = 1 << (63 - 33);
 const _: () = assert!(SRR1_MEDIATED_EXTERNAL & SRR1_EXTERNAL == SRR1_EXTERNAL);
 
-/// One step of a scripted thread.
 #[derive(Clone, Copy)]
 enum Step {
     /// A hypercall from `sc` at the address, with r11 and r3 onward.
@@ -104,30 +104,20 @@ enum Step {
     Decrementer,
 }
 
-/// What a scripted thread saw, which the test reads.
 #[derive(Default)]
 struct Seen {
     /// The register writes of each step, in step order.
     writes: Vec<Vec<(u8, u64)>>,
-    /// Whether the thread's external exception exists.
     external: bool,
-    /// Whether the thread's mediated external exception exists.
     mediated: bool,
-    /// The steps that took the direct external interrupt.
     interrupts: u32,
-    /// The steps that took the mediated external interrupt.
     mediated_takes: u32,
-    /// The mediated takes that the runtime moved to the vector.
     vector_entries: u32,
-    /// The mediated takes that the runtime returned to the interrupted
-    /// instruction.
     resumes: u32,
-    /// Whether the thread yielded its `pause`.
     paused: bool,
     /// The decrementer that the thread's boundary registers give at time
     /// base 0. It counts down by one for each time base tick.
     decrementer: u32,
-    /// The `pause` calls that the thread yielded.
     pauses: usize,
     /// The tick at which the decrementer reaches 0 for each `pause`, in
     /// call order. A `pause` with no entry gives no deadline.
@@ -161,9 +151,7 @@ struct Thread {
     next: usize,
     seen: Shared,
     other: Option<Shared>,
-    /// The MSR that the thread's `sc` saves in SRR1.
     msr: u64,
-    /// The SRR0 of the thread's take of an external interrupt.
     take_srr0: u64,
 }
 
@@ -330,8 +318,6 @@ fn result(
     }
 }
 
-/// A step that took the interrupt at `vector` with SRR0 `srr0` and SRR1
-/// `srr1`.
 fn interrupt(vector: u64, srr0: u64, srr1: u64) -> ExecutionStepResult {
     let interrupt = InterruptRecord {
         vector,
@@ -430,17 +416,16 @@ fn run_to_error(rt: &mut Runtime) -> StepError {
     panic!("no step error within {STEP_CAP} steps");
 }
 
-/// Steps `rt` until every unit finished.
 fn run(rt: &mut Runtime) {
     assert_eq!(run_to_error(rt), StepError::NoRunnableUnit);
 }
 
-/// The send on the caller's own unmasked plug delivers the interrupt on
-/// its return: r11 and r12 hold the vector and the new MSR
-/// [OFW-4.93 lv1 a:0x1038-0x103C], and the unit takes the direct
-/// interrupt once: four calls, the take, and the finish.
 #[test]
 fn a_return_with_an_unmasked_bit_raises_the_caller_s_exception_until_it_takes_it() {
+    // The send on the caller's own unmasked plug delivers the interrupt on
+    // its return: r11 and r12 hold the vector and the new MSR
+    // [OFW-4.93 lv1 a:0x1038-0x103C], and the unit takes the direct
+    // interrupt once: four calls, the take, and the finish.
     let mut rt = runtime(PLUG_BIT);
     let mut script = setup();
     script.push(call(SEND_SC, SEND_EVENT_LOCALLY, &[PORT]));
@@ -458,11 +443,11 @@ fn a_return_with_an_unmasked_bit_raises_the_caller_s_exception_until_it_takes_it
     );
 }
 
-/// The step that takes the interrupt carries no effect, so in the
-/// fault-driven mode it commits on the fast path. That path ends the
-/// exception too, and the unit takes the interrupt once.
 #[test]
 fn a_taken_interrupt_ends_on_the_fast_commit_path() {
+    // The step that takes the interrupt carries no effect, so in the
+    // fault-driven mode it commits on the fast path. That path ends the
+    // exception too, and the unit takes the interrupt once.
     let mut rt = runtime(PLUG_BIT);
     rt.set_mode(RuntimeMode::FaultDriven);
     let mut script = setup();
@@ -475,8 +460,6 @@ fn a_taken_interrupt_ends_on_the_fast_commit_path() {
     assert_eq!(seen.writes.len(), 6);
 }
 
-/// lv1's return reloads the LPCR from the context [OFW-4.93 lv1 a:0x1008]
-/// and raises nothing for a masked bit.
 #[test]
 fn a_return_with_a_masked_bit_raises_nothing() {
     let mut rt = runtime(0);
@@ -490,11 +473,11 @@ fn a_return_with_a_masked_bit_raises_nothing() {
     assert_eq!(seen.writes.len(), 5);
 }
 
-/// The direct and the mediated exception that earlier raises left end at
-/// the next return that finds no shared bit, before the unit's next step
-/// takes either.
 #[test]
 fn a_later_return_with_no_shared_bit_ends_an_earlier_raise() {
+    // The direct and the mediated exception that earlier raises left end at
+    // the next return that finds no shared bit, before the unit's next step
+    // takes either.
     let mut rt = runtime(0);
     let script = vec![call(SEND_SC, CONFIGURE_IRQ_STATE_BITMAP, &[1, 1, BITMAP])];
     let seen = register(&mut rt, 1, script, None);
@@ -510,12 +493,12 @@ fn a_later_return_with_no_shared_bit_ends_an_earlier_raise() {
     assert!(!seen.mediated);
 }
 
-/// The send from thread 0 raises plug 9 of paused thread 1, whose mask
-/// holds the bit, so lv1 wakes it [OFW-4.93 lv1 a:0x2C6680-0x2C66DC].
-/// Thread 1 runs again, and its return from `pause` delivers the
-/// interrupt.
 #[test]
 fn a_raise_that_wakes_a_paused_thread_makes_it_run_into_its_interrupt() {
+    // The send from thread 0 raises plug 9 of paused thread 1, whose mask
+    // holds the bit, so lv1 wakes it [OFW-4.93 lv1 a:0x2C6680-0x2C66DC].
+    // Thread 1 runs again, and its return from `pause` delivers the
+    // interrupt.
     let mut rt = runtime(PLUG_BIT);
     let mut script = setup();
     script.push(call(SEND_SC, PAUSE, &[0]));
@@ -560,9 +543,6 @@ impl Scheduler for WakeLog {
     }
 }
 
-/// The send of thread 0 that wakes paused thread 1 makes another unit
-/// runnable, so the scheduler hears that the sender's step woke others.
-/// No other step wakes a unit.
 #[test]
 fn a_hypercall_that_wakes_a_paused_thread_tells_the_scheduler_it_woke_others() {
     let mut rt = runtime(PLUG_BIT);
@@ -586,14 +566,14 @@ fn a_hypercall_that_wakes_a_paused_thread_tells_the_scheduler_it_woke_others() {
     assert_eq!(woke, vec![(sender, YieldReason::Syscall)]);
 }
 
-/// A return to a thread whose `sc` saved EE = 0, with a bit that the
-/// status shadow and the mask share, sets LPCR\[MER\]; see
-/// `cellgov_lv1::ExternalRaise::Mediated`. The runtime raises the
-/// mediated exception and no direct one. The take sets SRR1 bits 33 and
-/// 42, lv1's handler finds the bit again, and the take ends the
-/// exception: four calls, the take, and the finish.
 #[test]
 fn a_return_with_ee_off_raises_the_mediated_exception_until_the_take_ends_it() {
+    // A return to a thread whose `sc` saved EE = 0, with a bit that the
+    // status shadow and the mask share, sets LPCR\[MER\]; see
+    // `cellgov_lv1::ExternalRaise::Mediated`. The runtime raises the
+    // mediated exception and no direct one. The take sets SRR1 bits 33 and
+    // 42, lv1's handler finds the bit again, and the take ends the
+    // exception: four calls, the take, and the finish.
     let mut rt = runtime(PLUG_BIT);
     let mut script = setup();
     script.push(call(SEND_SC, SEND_EVENT_LOCALLY, &[PORT]));
@@ -607,13 +587,13 @@ fn a_return_with_ee_off_raises_the_mediated_exception_until_the_take_ends_it() {
     assert_eq!(seen.writes.len(), 6);
 }
 
-/// lv1's handler enters no vector for a take at its trampoline slot
-/// (`MEDIATED_UNDELIVERED_PC`). The hypervisor keeps the refusal, which
-/// names the unit and the SRR0 of the take, and the run stops at the
-/// step after the take: four calls and the take. The runtime moves the
-/// thread of the refused take to the vector.
 #[test]
 fn a_refused_mediated_take_stops_the_run_at_the_next_step() {
+    // lv1's handler enters no vector for a take at its trampoline slot
+    // (`MEDIATED_UNDELIVERED_PC`). The hypervisor keeps the refusal, which
+    // names the unit and the SRR0 of the take, and the run stops at the
+    // step after the take: four calls and the take. The runtime moves the
+    // thread of the refused take to the vector.
     let mut rt = runtime(PLUG_BIT);
     let mut script = setup();
     script.push(call(SEND_SC, SEND_EVENT_LOCALLY, &[PORT]));
@@ -644,8 +624,6 @@ fn a_refused_mediated_take_stops_the_run_at_the_next_step() {
     assert_eq!(seen.writes.len(), 5);
 }
 
-/// Only a take at the external vector ends the external exceptions: a
-/// step that takes the decrementer interrupt leaves both.
 #[test]
 fn a_taken_decrementer_interrupt_leaves_both_external_exceptions() {
     let mut rt = runtime(0);

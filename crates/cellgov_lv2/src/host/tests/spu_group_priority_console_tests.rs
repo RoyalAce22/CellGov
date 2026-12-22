@@ -108,11 +108,11 @@ fn group_priority_answers_as_the_console_does() {
     answers_as_the_console_does(PROBE, PROBE_CONTROL_FLAGS1);
 }
 
-/// The same calls from a process without root permission, as the
-/// `spu_group_priority_user` probe makes them: its EBOOT is signed with
-/// control_flags1 0, as a retail title is, so priority 15 is refused.
 #[test]
 fn group_priority_answers_a_process_without_root_as_the_console_does() {
+    // The same calls from a process without root permission, as the
+    // `spu_group_priority_user` probe makes them: its EBOOT is signed with
+    // control_flags1 0, as a retail title is, so priority 15 is refused.
     answers_as_the_console_does(USER_PROBE, 0);
 }
 

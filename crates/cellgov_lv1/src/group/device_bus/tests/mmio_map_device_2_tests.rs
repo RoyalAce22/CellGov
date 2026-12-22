@@ -1,6 +1,5 @@
-//! The kernel's MMIO maps of device 2 of bus 1 through the hypervisor,
-//! after its maps of device 1, held to the rows that the console
-//! captures of both devices read.
+//! Checks the kernel's MMIO maps of device 2 against the console captures of
+//! devices 1 and 2.
 
 use super::*;
 use crate::Hypervisor;
@@ -9,7 +8,6 @@ use cellgov_ps3_abi::lv1::call::{ALLOCATE_MEMORY, OPEN_DEVICE};
 use cellgov_ps3_abi::lv1::device_bus::GAME_OS_MMIO_MAPPINGS;
 use cellgov_time::GuestTicks;
 
-/// The kernel's call `number` with r3 onwards from `registers`.
 fn kernel_request(number: u64, registers: &[u64]) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..registers.len()].copy_from_slice(registers);
@@ -26,7 +24,6 @@ fn kernel_request(number: u64, registers: &[u64]) -> HypercallRequest {
     }
 }
 
-/// The r3 and r4 of an answer, or `None` for a refusal.
 fn r3_r4(disposition: &HypercallDisposition) -> Option<(u64, u64)> {
     match disposition {
         HypercallDisposition::Answered(answer) => {

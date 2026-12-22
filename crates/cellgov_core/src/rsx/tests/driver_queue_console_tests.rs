@@ -1,13 +1,4 @@
-//! The eight driver-queue methods, held against the reference console.
-//!
-//! The `rsx_driver_queue_flags` probe
-//! (`tests/micro/rsx/rsx_driver_queue_flags/ppu/main.c`) sends 552
-//! driver-queue methods (method `0xE940 + 4 * h` for head slot `h`), each
-//! followed by a set reference of a fresh value. It reads the head's flag
-//! word in the driver-info block before each method, as soon as the
-//! reference lands, and again after a sleep. This file lays the same
-//! words into guest memory, drains each record with `rsx_advance` and the
-//! default handler table, and compares the result with the capture.
+//! Replays the `rsx_driver_queue_flags` capture for all eight driver-queue methods.
 
 use super::*;
 use crate::rsx::method::{
@@ -103,7 +94,6 @@ fn hdr(method: u16, count: u32) -> u32 {
     (count << NV_COUNT_SHIFT) | method as u32
 }
 
-/// What CellGov holds after one record's drain.
 struct Drained {
     outcome: RsxAdvanceOutcome,
     reference: u32,
@@ -164,19 +154,9 @@ fn console_records(words: &[u32]) -> Vec<Record> {
     (0..METHODS).map(|m| record(words, m)).collect()
 }
 
-/// The records whose flag word CellGov holds wrong after the sleep.
+/// Lists records where CellGov keeps the pending bit set and the console reads it clear after sleep.
 ///
-/// CellGov has no display-refresh clock. The console clears the flip
-/// head's driver-queue pending bit about once a display refresh, and
-/// CellGov keeps the bit set. At each listed record, CellGov holds that
-/// bit set where the console holds it clear. The check fails on these
-/// differences:
-///
-/// - a difference at a record that this list does not hold
-/// - a difference in any other bit of a listed record
-/// - a listed record whose word now matches the console
-///
-/// A fix removes its records from the list.
+/// CellGov has no display-refresh clock, so it leaves the bit set.
 const KNOWN_AFTER_SLEEP_DEFECT: &[usize] = &[76, 84, 92, 100, 108, 116, 124];
 
 #[test]

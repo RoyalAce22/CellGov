@@ -9,10 +9,8 @@ use cellgov_time::GuestTicks;
 /// [OFW-4.93 lv2_kernel a:0x800000000009585C].
 const KERNEL_SC: u64 = 0x8000_0000_0009_585C;
 
-/// Device 1 of bus 1.
 const DEVICE_1: OpenDevice = OpenDevice { bus: 1, device: 1 };
 
-/// Device 2 of bus 1.
 const DEVICE_2: OpenDevice = OpenDevice { bus: 1, device: 2 };
 
 /// Flags 1, the flags of the kernel's device 1 call. The slot path of

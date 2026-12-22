@@ -24,7 +24,6 @@ const PROBE: &str = "lv2_semaphore_gates";
 /// The guest memory size; its end stands for the probe's page end.
 const MEM_SIZE: u32 = 0x10000;
 
-/// Where the semaphore block of steps A and B sits.
 const SEM_ATTR_PTR: u32 = 0x800;
 
 const ID_PTR: u32 = 0x100;
@@ -41,7 +40,6 @@ enum Create {
 }
 
 impl Create {
-    /// Distance from the block's start to its name.
     fn name_offset(self) -> u32 {
         match self {
             Create::Semaphore | Create::EventFlag => 24,

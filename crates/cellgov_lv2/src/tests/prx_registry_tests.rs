@@ -2,8 +2,6 @@
 
 use super::*;
 
-// -- extract_stem --
-
 #[test]
 fn extract_stem_strips_directory_and_sprx() {
     assert_eq!(
@@ -40,8 +38,6 @@ fn extract_stem_is_case_sensitive() {
     assert_eq!(extract_stem("libaudio.SPRX"), "libaudio.SPRX");
     assert_eq!(extract_stem("libaudio.Prx"), "libaudio.Prx");
 }
-
-// -- register / lookup happy path --
 
 fn register_libaudio(reg: &mut LoadedPrxRegistry) -> u32 {
     reg.register(
@@ -129,8 +125,6 @@ fn round_trip_preserves_every_field() {
     assert_eq!(entry.stop_opd(), Some(0x1111_2000));
 }
 
-// -- ids / counters --
-
 #[test]
 fn first_kernel_id_is_named_constant() {
     let mut reg = LoadedPrxRegistry::new();
@@ -173,8 +167,6 @@ fn ids_iterates_in_monotonic_order() {
     assert!(ids[0] < ids[1]);
     assert!(ids[1] < ids[2]);
 }
-
-// -- lifecycle state machine --
 
 #[test]
 fn register_starts_in_initialized() {
@@ -246,8 +238,6 @@ fn withdraw_removable_accepts_initialized_and_stopped_only() {
     );
 }
 
-// -- duplicate registration --
-
 #[test]
 #[should_panic(expected = "already registered")]
 fn register_same_stem_twice_panics() {
@@ -255,8 +245,6 @@ fn register_same_stem_twice_panics() {
     reg.register("libaudio".into(), "A".into(), 0, 0, 0, None, None);
     reg.register("libaudio".into(), "B".into(), 0, 0, 0, None, None);
 }
-
-// -- precondition guards (debug-only) --
 
 #[cfg(debug_assertions)]
 #[test]

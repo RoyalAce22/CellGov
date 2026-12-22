@@ -30,7 +30,6 @@ fn boot_call() -> HypercallRequest {
     }
 }
 
-/// A memory state that holds the boot address space.
 fn memory() -> MemoryGroupState {
     let mut memory = MemoryGroupState::default();
     memory.apply(MemoryChange::AddressSpace(AddressSpaceChange::Constructed(
@@ -45,7 +44,7 @@ fn memory() -> MemoryGroupState {
     memory
 }
 
-/// A state that holds `count` SPEs whose ids are not the boot call's 11.
+/// Builds `count` SPEs with ids distinct from the boot SPE id.
 fn held(count: u64) -> LogicalSpeState {
     let mut spes = LogicalSpeState::default();
     for index in 0..count {

@@ -14,7 +14,6 @@ const SEG_SIZE: u64 = 0x40;
 /// An unmodelled span in boot memory.
 const SPAN: (u64, u64) = (0x8000, 0x1000);
 
-/// The base of a view in S1.
 const CHILD_VIEW: u64 = 0x3000;
 
 /// A boot region below the span, so boot memory holds a region and a span.

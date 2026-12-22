@@ -21,7 +21,6 @@ const KERNEL_OPEN_R5: u64 = 0x8000_0000_0000_0000;
 /// region.
 const DATA: u64 = 0x4D_0160;
 
-/// The bytes of the caller's real address space in these tests.
 const MEMORY_BYTES: usize = 0x50_0000;
 
 /// The r3 to r8 of the 4.93 kernel's first device command in CellGov's
@@ -49,7 +48,6 @@ fn command(args: &[u64]) -> HypercallRequest {
     call(STORAGE_SEND_DEVICE_COMMAND, KERNEL_COMMAND_SC, args)
 }
 
-/// Memory whose data buffer holds nonzero bytes.
 fn memory() -> GuestMemory {
     let mut memory = GuestMemory::new(MEMORY_BYTES);
     let range = ByteRange::new(GuestAddr::new(DATA), 12).expect("the data words");
@@ -59,8 +57,6 @@ fn memory() -> GuestMemory {
     memory
 }
 
-/// A 4.93 hypervisor after the kernel's opens of each device of
-/// `devices`.
 fn opened(devices: &[u64], memory: &GuestMemory) -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
@@ -84,14 +80,14 @@ fn status(status: i64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(zero_extended(status), []))
 }
 
-/// The request function stores the lowest free tag, 0 for a device that
-/// holds no tag, in the return slot of r4
-/// [OFW-4.93 lv1 a:0x25398C-0x253A04]. The request method returns 0 when
-/// the command method succeeds [OFW-4.93 lv1 a:0x256E10-0x256E58]. The
-/// query function stores 0 in each of the three words of the data buffer
-/// [OFW-4.93 lv1 a:0x25F984-0x25F98C].
 #[test]
 fn the_kernel_query_gets_tag_0_zeroes_the_three_words_and_waits() {
+    // The request function stores the lowest free tag, 0 for a device that
+    // holds no tag, in the return slot of r4
+    // [OFW-4.93 lv1 a:0x25398C-0x253A04]. The request method returns 0 when
+    // the command method succeeds [OFW-4.93 lv1 a:0x256E10-0x256E58]. The
+    // query function stores 0 in each of the three words of the data buffer
+    // [OFW-4.93 lv1 a:0x25F984-0x25F98C].
     let memory = memory();
     let mut hv = opened(&[2], &memory);
     let answer = answered(hv.dispatch_with(&command(&KERNEL_QUERY), &memory));
@@ -139,12 +135,12 @@ fn a_query_while_a_command_of_the_device_waits_is_a_refusal() {
     );
 }
 
-/// The request function stores tag 1 in the return slot of r4
-/// [OFW-4.93 lv1 a:0x253A04]. The dispatcher refuses command id 3
-/// [OFW-4.93 lv1 a:0x272CAC], and the request method frees the tag with
-/// no write to the slot [OFW-4.93 lv1 a:0x256E5C-0x256EF0].
 #[test]
 fn an_unaccepted_command_while_tag_0_is_held_gets_minus_17_with_tag_1_in_r4() {
+    // The request function stores tag 1 in the return slot of r4
+    // [OFW-4.93 lv1 a:0x253A04]. The dispatcher refuses command id 3
+    // [OFW-4.93 lv1 a:0x272CAC], and the request method frees the tag with
+    // no write to the slot [OFW-4.93 lv1 a:0x256E5C-0x256EF0].
     let memory = memory();
     let mut hv = opened(&[2], &memory);
     answered(hv.dispatch_with(&command(&KERNEL_QUERY), &memory));
@@ -160,11 +156,11 @@ fn an_unaccepted_command_while_tag_0_is_held_gets_minus_17_with_tag_1_in_r4() {
     assert_eq!(hv.groups().storage().device_held_tags(2), 0b1);
 }
 
-/// [OFW-4.93 lv1 a:0x251CD8] gives -6, [OFW-4.93 lv1 a:0x251C98] -11 and
-/// [OFW-4.93 lv1 a:0x272CAC] -17. The registration capture reads no
-/// object for devices 5 and 6.
 #[test]
 fn absent_unopened_and_unaccepted_commands_get_lv1_statuses() {
+    // [OFW-4.93 lv1 a:0x251CD8] gives -6, [OFW-4.93 lv1 a:0x251C98] -11 and
+    // [OFW-4.93 lv1 a:0x272CAC] -17. The registration capture reads no
+    // object for devices 5 and 6.
     let memory = memory();
     let mut hv = opened(&[2], &memory);
     let cases = [
@@ -188,10 +184,10 @@ fn absent_unopened_and_unaccepted_commands_get_lv1_statuses() {
     assert_eq!(hv.groups().storage().device_commands().count(), 0);
 }
 
-/// The request function checks the data buffer for the full r8 before
-/// the dispatcher reads the command id [OFW-4.93 lv1 a:0x2539D0-0x2539D4].
 #[test]
 fn a_data_buffer_past_its_region_is_a_refusal_before_the_command_id() {
+    // The request function checks the data buffer for the full r8 before
+    // the dispatcher reads the command id [OFW-4.93 lv1 a:0x2539D0-0x2539D4].
     let memory = memory();
     let mut hv = opened(&[2], &memory);
     let rm_size = real_mode_size("4.93").expect("the 4.93 real mode size");
@@ -211,11 +207,11 @@ fn a_data_buffer_past_its_region_is_a_refusal_before_the_command_id() {
     assert_eq!(hv.groups().storage().device_commands().count(), 0);
 }
 
-/// CellGov holds no storage for a command buffer that ends past the real
-/// mode region. A command length of 0 leaves the command buffer
-/// untranslated, so its address has no effect.
 #[test]
 fn a_command_buffer_with_no_storage_is_a_refusal_and_one_of_no_bytes_is_not_translated() {
+    // CellGov holds no storage for a command buffer that ends past the real
+    // mode region. A command length of 0 leaves the command buffer
+    // untranslated, so its address has no effect.
     let memory = memory();
     let mut hv = opened(&[2], &memory);
     let rm_size = real_mode_size("4.93").expect("the 4.93 real mode size");

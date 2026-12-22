@@ -9,9 +9,6 @@ fn mem() -> GuestMemory {
 
 #[test]
 fn zoom_trace_inherits_main_trace_level_filter() {
-    // Two-direction canary against a Hashes-only filter: feed an
-    // excluded Scheduling record and an admitted Hashes record;
-    // both arms must give the same verdict on main and zoom.
     use cellgov_trace::hash::StateHash;
     use cellgov_trace::TraceRecord;
     let trace = TraceWriter::with_levels(&[TraceLevel::Hashes]);

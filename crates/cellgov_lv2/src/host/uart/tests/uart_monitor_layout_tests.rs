@@ -37,7 +37,6 @@ fn pkt(cid: u32, body: &[u8]) -> Vec<u8> {
     p
 }
 
-/// The descriptor a GET_MONITOR_INFO on `avport` replies with.
 fn descriptor(avport: u8) -> Vec<u8> {
     let packets = pkt(av::PS3AV_CID_AV_GET_MONITOR_INFO, &[0, avport, 0, 0]);
     let mut mem = GuestMemory::new(0x10000);
@@ -140,7 +139,6 @@ fn hdmi_pairs_each_resolution_table_with_its_native_word() {
     assert_eq!(res_bits(&m, 1), av::PS3AV_RESBIT_720X576P | hd);
     assert_eq!(res_bits(&m, 2), 0, "res_other");
     assert_eq!(res_bits(&m, 3), 0, "a TV carries no VESA mode");
-    // The native timing is 60 Hz, so only the 60 Hz table names one.
     assert_eq!(res_native(&m, 0), av::PS3AV_RESBIT_1920X1080P);
     assert_eq!(res_native(&m, 1), 0);
 }

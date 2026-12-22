@@ -13,8 +13,6 @@ fn fresh(firmware: &str) -> Runtime {
     rt
 }
 
-/// Constructs an event receive port through `rt`'s hypervisor, and
-/// returns the disposition.
 fn construct(rt: &mut Runtime) -> HypercallDisposition {
     let request = HypercallRequest {
         unit: UnitId::new(0),

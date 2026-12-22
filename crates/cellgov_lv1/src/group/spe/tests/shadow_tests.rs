@@ -53,9 +53,9 @@ fn a_shadow_page_entry_that_is_not_read_only_gets_lv1s_access_violation() {
     assert_eq!(WRITE_HTAB_SHADOW_WRITABLE_R3, 0x0000_0000_FFFF_FFFB);
 }
 
-/// lv1 checks the page's size before the read only flag.
 #[test]
 fn a_page_larger_than_the_shadow_page_gets_lv1s_marked_access_violation() {
+    // lv1 checks the page's size before the read only flag.
     let cases = [(16, KERNEL_D1), (16, KERNEL_D1 & !PTE_PP), (20, KERNEL_D1)];
     assert_eq!(cases.len(), 3);
     for (shift, d1) in cases {

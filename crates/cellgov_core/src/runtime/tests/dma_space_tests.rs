@@ -1,12 +1,4 @@
-//! A DMA's ends translate in the memory the transfer reads and writes.
-//!
-//! A transfer stays in space 0 end to end, whatever space its issuer
-//! runs in, so the queue resolves its ends there when it reaches the
-//! transfer.
-//! Against the issuer's own space that check has two failures:
-//!
-//! - it raises a transfer whose ends resolve in space 0;
-//! - it completes one whose ends do not.
+//! The DMA queue resolves both ends of a transfer in space 0 when it reaches the transfer.
 
 use cellgov_dma::{DmaDirection, DmaRequest};
 use cellgov_effects::Effect;
@@ -29,8 +21,6 @@ const CHILD_ONLY: u64 = 0x2000;
 
 const LEN: u64 = 4;
 
-/// The bytes the transfer moves, so the destination says whether it
-/// ran.
 const PAYLOAD: [u8; 4] = [0xDE, 0xAD, 0xBE, 0xEF];
 
 fn range(addr: u64) -> ByteRange {
@@ -40,11 +30,8 @@ fn range(addr: u64) -> ByteRange {
 /// Enqueues one payload-less put, parks on it, and finishes once the
 /// completion wakes it.
 ///
-/// Payload-less puts the source end under test. An inline payload
-/// never reads guest memory, so only a payload-less transfer has a
-/// source range to resolve. The destination check is the same for
-/// both. The park gives the warp a unit to wake, so the completion
-/// fires inside the run, not at a final drain.
+/// The test omits an inline payload to exercise source address translation.
+/// The park gives the runtime a unit to wake so the completion fires during the run.
 #[derive(Clone)]
 struct DmaEmitter {
     id: UnitId,
@@ -97,9 +84,7 @@ impl ExecutionUnit for DmaEmitter {
 /// space 0 maps only the low region holding [`SPACE0_SRC`] and
 /// [`SPACE0_DST`].
 ///
-/// The two region sets are disjoint, so each address resolves in
-/// exactly one space. That is what makes a check against the wrong
-/// space fail.
+/// The two spaces have disjoint mappings.
 fn child_space_emitter(src: u64, dst: u64) -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(0x100), Budget::new(4), 100);
     rt.create_address_space(S1).expect("a fresh space id");
@@ -118,9 +103,6 @@ fn child_space_emitter(src: u64, dst: u64) -> Runtime {
     rt
 }
 
-/// Without this premise the cases below could pass against a runtime
-/// whose spaces map the same bytes. That is the one shape that would
-/// hide the defect.
 #[test]
 fn the_two_spaces_map_disjoint_addresses() {
     let rt = child_space_emitter(SPACE0_SRC, SPACE0_DST);
@@ -150,10 +132,7 @@ fn a_child_space_transfer_over_space_zero_ends_is_accepted_and_completes() {
     let mut step = rt.step().expect("the emitter runs");
     rt.commit_step(&mut step)
         .expect("the enqueue passes its checks");
-    // The enqueue queues a completion and writes nothing, so the
-    // destination is still zero here. The payload read below is
-    // therefore evidence of a completion, not of the placement or of a
-    // write by the issuer.
+    // The enqueue writes no bytes, so the result must come from the completion.
     assert_eq!(
         rt.memory()
             .read(range(SPACE0_DST))
@@ -183,7 +162,6 @@ fn a_child_space_transfer_over_space_zero_ends_is_accepted_and_completes() {
     );
 }
 
-/// Runs every step until the runtime stops.
 fn run_out(rt: &mut Runtime) {
     for _ in 0..8 {
         let Ok(mut step) = rt.step() else { break };
@@ -192,8 +170,6 @@ fn run_out(rt: &mut Runtime) {
     }
 }
 
-/// The source resolves only in the child, so space 0 has nothing to
-/// read.
 #[test]
 fn a_child_space_transfer_over_a_child_only_source_raises_in_space_zero() {
     let mut rt = child_space_emitter(CHILD_ONLY, SPACE0_DST);
@@ -212,8 +188,6 @@ fn a_child_space_transfer_over_a_child_only_source_raises_in_space_zero() {
     );
 }
 
-/// The destination is the end a completion writes, so it is the one an
-/// accepted transfer cannot land in.
 #[test]
 fn a_child_space_transfer_over_a_child_only_destination_raises_in_space_zero() {
     let mut rt = child_space_emitter(SPACE0_SRC, CHILD_ONLY + 0x80);

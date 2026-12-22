@@ -26,11 +26,9 @@ const MIB: u64 = 0x10_0000;
 const K64: u64 = 0x1_0000;
 const OUT: u64 = 0x100;
 const TABLE: u64 = 0x200;
-/// The end of the test's guest memory: the end of a mapped page.
 const END: u64 = 0x2000;
 const SKIP: u64 = 0xDEAD_D00D;
 
-/// The probe's payload words.
 fn console() -> Vec<u64> {
     console_payload("lv2_memory_constants")
         .as_chunks::<8>()

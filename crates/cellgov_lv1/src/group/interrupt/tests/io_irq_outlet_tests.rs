@@ -52,7 +52,6 @@ pub(super) fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisp
     })
 }
 
-/// The 4.93 rows as (interrupt id, outlet id).
 fn rows_4_93() -> Vec<(u64, u64)> {
     GAME_OS_IO_IRQ_OUTLETS
         .iter()

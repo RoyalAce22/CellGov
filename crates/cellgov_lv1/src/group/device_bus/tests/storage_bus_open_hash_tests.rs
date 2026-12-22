@@ -7,7 +7,6 @@ fn held(r5: u64) -> DeviceBusState {
     state
 }
 
-/// The list holds every nonzero lane of a state with the storage bus open.
 #[test]
 fn storage_bus_open_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(179, 0, field, 0), value);

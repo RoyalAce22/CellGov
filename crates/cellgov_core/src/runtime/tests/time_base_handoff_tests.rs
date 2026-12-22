@@ -90,8 +90,6 @@ fn a_step_is_handed_the_highest_time_base_an_earlier_step_read() {
 
 #[test]
 fn a_restore_takes_back_the_time_base_read_since_the_snapshot() {
-    // The snapshot holds a time base above zero, so a restore that
-    // resets the value instead of taking the captured one fails too.
     let (mut rt, seen) = build(&[Some(300), Some(700)]);
     run(&mut rt, 1);
     let snap = rt.snapshot();

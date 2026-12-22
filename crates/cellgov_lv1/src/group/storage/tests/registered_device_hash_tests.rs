@@ -9,8 +9,6 @@ fn registered(devices: &[u64]) -> StorageState {
     state
 }
 
-/// The list holds every nonzero lane of a state with one registered
-/// device.
 #[test]
 fn registered_device_sync_term_lane_vector_golden() {
     let lane = |object, field, value| contribution(LaneIndex::new(210, object, field, 0), value);

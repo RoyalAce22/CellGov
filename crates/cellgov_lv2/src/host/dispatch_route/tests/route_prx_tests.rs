@@ -52,8 +52,6 @@ fn syscall_494_flags_with_bit2_writes_zero_count_at_offset_0x10() {
     }
 }
 
-/// Each load of a registered module answers a fresh instance: a new
-/// id, `Initialized`, sharing the image.
 #[test]
 fn syscall_480_loads_a_fresh_instance_of_a_registered_module() {
     let mut host = Lv2Host::new();
@@ -130,8 +128,6 @@ fn syscall_480_non_firmware_unknown_path_returns_enoent() {
     );
     assert_eq!(host.observability().prx_load_not_found_count, 1);
 
-    // A path the resolver refused must not start: ESRCH, so the
-    // sentinel write is never reached.
     let p_opt: u32 = 0x4000;
     let rt = runtime_with(p_opt, &start_stop_option(0x20, 1, 0));
     let start = start_module(&mut host, 0x5000, p_opt, &rt);
@@ -180,7 +176,6 @@ fn syscall_480_firmware_miss_registers_stub_and_start_reaches_sentinel() {
     };
     assert_eq!(host.observability().prx_load_hle_stub_count, 1);
 
-    // A re-load instances the stub: a new id, no second stub.
     match load(&mut host, &rt) {
         Lv2Dispatch::Immediate { code, .. } => {
             assert_ne!(code, u64::from(id));
@@ -194,7 +189,6 @@ fn syscall_480_firmware_miss_registers_stub_and_start_reaches_sentinel() {
     }
     assert_eq!(host.observability().prx_load_hle_stub_count, 1);
 
-    // The stub id starts like any loaded module: NO_ENTRY sentinel.
     let p_opt: u32 = 0x4000;
     let rt = runtime_with(p_opt, &start_stop_option(0x20, 1, 0));
     let start = start_module(&mut host, id, p_opt, &rt);
@@ -204,11 +198,11 @@ fn syscall_480_firmware_miss_registers_stub_and_start_reaches_sentinel() {
     }
 }
 
-/// The miss-stub path is gated on the retail firmware module set: a
-/// made-up name under `/dev_flash/sys/external/` names nothing any
-/// console serves, so minting a success id for it would fabricate.
 #[test]
 fn syscall_480_unknown_firmware_name_returns_enoent_not_a_stub() {
+    // The miss-stub path is gated on the retail firmware module set: a
+    // made-up name under `/dev_flash/sys/external/` names nothing any
+    // console serves, so minting a success id for it would fabricate.
     let mut host = Lv2Host::new();
     let mut mem = cellgov_mem::GuestMemory::new(0x10000);
     let path = b"/dev_flash/sys/external/libnotfound.sprx\0";
@@ -294,9 +288,6 @@ fn syscall_494_walks_registry_writing_ids_and_count() {
         None,
         None,
     );
-    // pInfo struct at 0x4000:
-    //   size@0 = 0x20, pad@8 = 0, max@0xC = 8,
-    //   count@0x10 (out), idlist@0x14 = 0x4040, unk@0x18 = 0
     let mut mem = cellgov_mem::GuestMemory::new(0x10000);
     let mut p_info = [0u8; 0x20];
     p_info[0..8].copy_from_slice(&0x20u64.to_be_bytes());
@@ -342,11 +333,11 @@ fn syscall_494_walks_registry_writing_ids_and_count() {
     );
 }
 
-/// A CoreOS 484 whose import table wraps `u32` links nothing; the
-/// walk that never ran must name itself rather than look like an
-/// empty table.
 #[test]
 fn syscall_484_import_table_wrapping_u32_links_nothing_and_names_the_break() {
+    // A CoreOS 484 whose import table wraps `u32` links nothing; the
+    // walk that never ran must name itself rather than look like an
+    // empty table.
     use cellgov_mem::{ByteRange as R, GuestAddr};
     let mut host = Lv2Host::new();
     // Authority id whose `>> 36` marks the process as CoreOS.
@@ -470,7 +461,6 @@ fn syscall_462_returns_enosys() {
     assert_eq!(result, Lv2Dispatch::immediate(errno::CELL_ENOSYS.into()));
 }
 
-/// Register one module and return `(host, its kernel id)`.
 fn host_with_one_prx() -> (Lv2Host, u32) {
     let mut host = Lv2Host::new();
     let id = host.prx_registry_mut().register(
@@ -547,8 +537,6 @@ fn prx_start_module_cmd1_writes_no_entry_sentinel() {
     }
 }
 
-/// The size field is a `be_t<u64>`: its low 4 bytes at offset 0 are the
-/// high half, zero for every realistic size.
 #[test]
 fn prx_start_module_reads_size_as_a_full_be_u64() {
     let (mut host, id) = host_with_one_prx();
@@ -616,10 +604,10 @@ fn prx_start_module_cmd2_non_resident_echoes_res_and_logs_break() {
     assert_eq!(host.observability().invariant_break_count - before, 1);
 }
 
-/// `res` carries the `s32` a module entry returned, sign-extended to
-/// 64 bits, so a negative result arrives with every high bit set.
 #[test]
 fn prx_start_module_cmd2_echoes_a_sign_extended_negative_res_as_its_low_word() {
+    // `res` carries the `s32` a module entry returned, sign-extended to
+    // 64 bits, so a negative result arrives with every high bit set.
     for (res, expected) in [
         (0xFFFF_FFFF_8001_0002u64, 0x8001_0002u64),
         (0xFFFF_FFFF_8000_0000, 0x8000_0000),
@@ -642,11 +630,11 @@ fn prx_start_module_cmd2_echoes_a_sign_extended_negative_res_as_its_low_word() {
     }
 }
 
-/// A nonzero high word over a zero low word is not a sign-extended
-/// `s32`, so the break is the only record of the collapse. The report
-/// is not `SYS_PRX_RESIDENT`, so the module is withdrawn.
 #[test]
 fn prx_start_module_cmd2_res_with_only_a_high_word_collapses_to_ok_with_a_break() {
+    // A nonzero high word over a zero low word is not a sign-extended
+    // `s32`, so the break is the only record of the collapse. The report
+    // is not `SYS_PRX_RESIDENT`, so the module is withdrawn.
     let (mut host, id) = host_with_one_prx();
     let p_opt: u32 = 0x4000;
     let rt = runtime_with(p_opt, &start_stop_option(0x20, 2, 0x0000_0001_0000_0000));
@@ -733,9 +721,6 @@ fn prx_unload_module_started_returns_not_removable_counts_and_withdraws() {
     );
 }
 
-/// LV2 withdraws an INITIALIZED (never-started) module: a stub the
-/// guest loaded and abandoned unloads with CELL_OK, and the id is
-/// freed for a later lookup to miss.
 #[test]
 fn prx_unload_module_unstarted_withdraws_with_ok() {
     let (mut host, id) = host_with_one_prx();
@@ -753,8 +738,6 @@ fn prx_unload_module_unstarted_withdraws_with_ok() {
     );
 }
 
-/// Completing the sc 481 handshake (cmd=2, res=SYS_PRX_RESIDENT)
-/// moves the module to STARTED, which unload then refuses.
 #[test]
 fn prx_start_handshake_marks_started_and_blocks_unload() {
     use cellgov_ps3_abi::lv2::prx::CELL_PRX_ERROR_NOT_REMOVABLE;
@@ -792,10 +775,10 @@ fn prx_unload_rejection_witness_starts_at_zero() {
     assert_eq!(host.observability().prx_unload_rejections, 0);
 }
 
-/// `pOpt->size` is never validated. The arm compares it against
-/// `MIN_SIZE` only to decide whether `entry2` exists.
 #[test]
 fn syscall_481_accepts_size_below_the_minimum_as_an_extended_struct() {
+    // `pOpt->size` is never validated. The arm compares it against
+    // `MIN_SIZE` only to decide whether `entry2` exists.
     let (mut host, id) = host_with_one_prx();
     let p_opt: u32 = 0x4000;
     let rt = runtime_with(p_opt, &start_stop_option(0x1F, 1, 0));
@@ -866,8 +849,6 @@ fn syscall_481_rejects_zero_p_opt_with_einval() {
     assert_eq!(result, Lv2Dispatch::immediate(errno::CELL_EINVAL.into()));
 }
 
-// -- _sys_prx_stop_module (482) --
-
 fn stop_module(host: &mut Lv2Host, id: u32, p_opt: u32, rt: &FakeRuntime) -> Lv2Dispatch {
     let mut args = [0u64; 8];
     args[0] = u64::from(id);
@@ -879,16 +860,15 @@ fn stop_module(host: &mut Lv2Host, id: u32, p_opt: u32, rt: &FakeRuntime) -> Lv2
     )
 }
 
-/// Register one started module and return `(host, its kernel id)`.
 fn host_with_one_started_prx() -> (Lv2Host, u32) {
     let (mut host, id) = host_with_one_prx();
     host.prx_registry_mut().mark_started(id);
     (host, id)
 }
 
-/// A null option is refused before the id is looked up, as on sc 481.
 #[test]
 fn syscall_482_null_option_precedes_the_id_lookup() {
+    // A null option is refused before the id is looked up, as on sc 481.
     let (mut host, id) = host_with_one_started_prx();
     let rt = FakeRuntime::new(0x1000);
     assert_eq!(
@@ -978,10 +958,10 @@ fn syscall_482_cmd1_wrong_states_report_their_codes() {
     );
 }
 
-/// Phase 1 hands back NO_ENTRY, so the guest calls nothing between
-/// the two phases.
 #[test]
 fn syscall_482_full_handshake_unblocks_unload() {
+    // Phase 1 hands back NO_ENTRY, so the guest calls nothing between
+    // the two phases.
     let (mut host, id) = host_with_one_started_prx();
     let p_opt: u32 = 0x4000;
     let rt = runtime_with(p_opt, &start_stop_option(0x20, 1, 0));
@@ -1024,10 +1004,10 @@ fn syscall_482_stopping_module_still_refuses_unload() {
     );
 }
 
-/// No firmware caller issues the report phase without an accepted
-/// phase 1, so no established kernel answer covers this case.
 #[test]
 fn syscall_482_cmd2_without_phase1_logs_break_and_keeps_state() {
+    // No firmware caller issues the report phase without an accepted
+    // phase 1, so no established kernel answer covers this case.
     use crate::prx_registry::PrxState;
     let (mut host, id) = host_with_one_started_prx();
     let p_opt: u32 = 0x4000;
@@ -1091,7 +1071,6 @@ fn syscall_482_cmd2_other_res_returns_ok_without_transition() {
     );
 }
 
-/// Repeating cmd=4 still succeeds, since it never transitions.
 #[test]
 fn syscall_482_cmd4_writes_entries_and_keeps_started() {
     use crate::prx_registry::PrxState;
@@ -1113,10 +1092,10 @@ fn syscall_482_cmd4_writes_entries_and_keeps_started() {
     ));
 }
 
-/// cmd=8 is the teardown handshake's report phase, which CellGov does
-/// not consume. Any nibble-8 value takes the same arm.
 #[test]
 fn syscall_482_cmd8_is_a_no_op_stub_that_logs_break() {
+    // cmd=8 is the teardown handshake's report phase, which CellGov does
+    // not consume. Any nibble-8 value takes the same arm.
     use crate::prx_registry::PrxState;
     for cmd in [8u64, 0x18] {
         let (mut host, id) = host_with_one_started_prx();
@@ -1270,11 +1249,11 @@ fn syscall_494_unreadable_size_field_returns_efault_and_logs_break() {
     );
 }
 
-/// `size` selects the layout, so the offsets name real fields only in
-/// a struct that declares an accepted size. Any other size is refused,
-/// as the console refuses each it was sent.
 #[test]
 fn syscall_494_unknown_struct_size_is_einval_and_fills_nothing() {
+    // `size` selects the layout, so the offsets name real fields only in
+    // a struct that declares an accepted size. Any other size is refused,
+    // as the console refuses each it was sent.
     for size in [0u64, 0x1C, 0x21, 0x28, 0x30, u64::MAX] {
         let mut host = Lv2Host::new();
         host.prx_registry_mut().register(
@@ -1464,7 +1443,6 @@ fn prx_start_module_wrapping_p_opt_returns_efault_and_emits_no_writes() {
     }
     impl Lv2Runtime for WrapMock {
         fn committed_overlap_end(&self, _addr: u64, _size: u64) -> Option<u64> {
-            // No region model; every window reads as free.
             None
         }
 
@@ -1528,7 +1506,6 @@ fn prx_get_module_list_wrapping_p_info_returns_efault_and_emits_no_writes() {
     }
     impl Lv2Runtime for ZeroReadMock {
         fn committed_overlap_end(&self, _addr: u64, _size: u64) -> Option<u64> {
-            // No region model; every window reads as free.
             None
         }
 

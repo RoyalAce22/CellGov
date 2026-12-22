@@ -20,7 +20,6 @@ fn received(port: u64, bytes: &[u8]) -> ReceivedBytes {
     }
 }
 
-/// The list holds every nonzero lane of port 10 with 10 bytes.
 #[test]
 fn received_sync_term_lane_vector_golden() {
     let lane = |field, slot, value| contribution(LaneIndex::new(243, 0, field, slot), value);
@@ -46,10 +45,10 @@ fn a_buffer_with_no_byte_removes_the_entry_and_adds_no_term() {
     assert!(state.received(10).is_empty());
 }
 
-/// Both buffers give the same bytes lane, so only the count lane tells
-/// them apart.
 #[test]
 fn a_trailing_zero_byte_changes_the_count_lane() {
+    // Both buffers give the same bytes lane, so only the count lane tells
+    // them apart.
     let short = with_received(&[received(10, &[7])]).sync_term();
     let long = with_received(&[received(10, &[7, 0])]).sync_term();
     let lane = |value| contribution(LaneIndex::new(243, 0, 2, 0), value);

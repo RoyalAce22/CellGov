@@ -288,7 +288,6 @@ fn a_record_at_the_top_of_the_address_space_is_efault() {
         };
         assert_eq!(code, u64::from(errno::CELL_EFAULT), "img_ptr {img_ptr:#x}");
     }
-    // A table row at the top of the space is refused the same way.
     let rt = record_runtime(ENTRY, u32::MAX - 0x17, 1);
     let mut host = host_with_group(&rt, 1);
     assert_eq!(

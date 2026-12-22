@@ -14,7 +14,6 @@ use cellgov_effects::Effect;
 
 const PARAMS_PTR: u32 = 0x100;
 
-/// The probe's payload words.
 fn console() -> Vec<u64> {
     console_payload("lv2_uart_get_params")
         .as_chunks::<8>()

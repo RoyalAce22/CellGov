@@ -98,12 +98,12 @@ fn root_only_group_types_answer_as_the_console_does() {
     }
 }
 
-/// The same creates from a process without root permission, as the
-/// `spu_group_root_types_user` probe makes them: its EBOOT is signed with
-/// control_flags1 0, as a retail title is, and every root-only type is
-/// refused.
 #[test]
 fn root_only_group_types_refuse_a_process_without_root_as_the_console_does() {
+    // The same creates from a process without root permission, as the
+    // `spu_group_root_types_user` probe makes them: its EBOOT is signed with
+    // control_flags1 0, as a retail title is, and every root-only type is
+    // refused.
     let payload = console_payload(USER_PROBE);
     let word = |w: usize| payload_u32(&payload, 4 * w);
     assert_eq!((word(0), word(1)), (0, 0), "the probe ran every step");

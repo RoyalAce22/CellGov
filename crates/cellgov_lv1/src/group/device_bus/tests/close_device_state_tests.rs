@@ -38,8 +38,7 @@ const MAPPING: DmaMapping = {
     }
 };
 
-/// A region and a mapping of device 1, which no answer gives; the state
-/// tests use them to show that a close keeps another device's entries.
+/// Synthetic region and mapping for device 1. The console capture covers device 0.
 const DEVICE_1_REGION: DmaRegion = DmaRegion {
     device: 1,
     address: 0xD000_0000,
@@ -74,13 +73,13 @@ fn state_with(changes: &[DeviceBusChange]) -> DeviceBusState {
     state
 }
 
-/// The close frees each region of the partition
-/// [OFW-4.93 lv1 a:0x2295E8-0x22960C], and the free gives back each
-/// segment of an emptied block while the owner lives
-/// [OFW-4.93 lv1 a:0x22AC18-0x22AC3C] [OFW-4.93 lv1 a:0x2CBF6C-0x2CC0FC].
-/// So the close leaves no record of the device's pool.
 #[test]
 fn a_close_removes_the_device_and_its_regions_and_mappings_and_keeps_the_rest() {
+    // The close frees each region of the partition
+    // [OFW-4.93 lv1 a:0x2295E8-0x22960C], and the free gives back each
+    // segment of an emptied block while the owner lives
+    // [OFW-4.93 lv1 a:0x22AC18-0x22AC3C] [OFW-4.93 lv1 a:0x2CBF6C-0x2CC0FC].
+    // So the close leaves no record of the device's pool.
     let others = [
         DeviceBusChange::Opened(DEVICE_1),
         DeviceBusChange::DmaRegionAllocated(DEVICE_1_REGION),
@@ -115,12 +114,12 @@ fn the_close_of_a_device_with_nothing_held_leaves_a_state_with_no_term() {
     assert_eq!(state.sync_term(), 0);
 }
 
-/// [OFW-4.93 lv1 a:0x23E048-0x23E060] stores 0 in the mask and -1 in the
-/// indicator; [OFW-4.93 lv1 a:0x23E0F8-0x23E108] stores 3 in the state
-/// word. The reopen's setup stores only the state word 2 and +24
-/// [OFW-4.93 lv1 a:0x23E1C8-0x23E1D4] [OFW-4.93 lv1 a:0x23E1F4].
 #[test]
 fn the_teardown_clears_indicator_and_port_stores_mask_0_and_state_word_3_and_setup_keeps_mask_0() {
+    // [OFW-4.93 lv1 a:0x23E048-0x23E060] stores 0 in the mask and -1 in the
+    // indicator; [OFW-4.93 lv1 a:0x23E0F8-0x23E108] stores 3 in the state
+    // word. The reopen's setup stores only the state word 2 and +24
+    // [OFW-4.93 lv1 a:0x23E1C8-0x23E1D4] [OFW-4.93 lv1 a:0x23E1F4].
     let mut network = NetworkState::default();
     network.apply(NetworkChange::SetUp);
     assert_eq!(network, NetworkState::default());
@@ -145,7 +144,6 @@ fn the_teardown_clears_indicator_and_port_stores_mask_0_and_state_word_3_and_set
     assert_eq!(network, mask_0);
 }
 
-/// The call `number` with `registers` as r3 onward.
 fn call(number: u64, registers: &[u64]) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..registers.len()].copy_from_slice(registers);
@@ -169,7 +167,6 @@ fn r3_of(disposition: &HypercallDisposition) -> u64 {
     }
 }
 
-/// Sends `number` with `registers` and asserts that the answer's r3 is 0.
 fn dispatch_ok(hv: &mut Hypervisor, number: u64, registers: &[u64]) -> HypercallDisposition {
     let disposition = hv.dispatch(&call(number, registers));
     assert_eq!(r3_of(&disposition), 0, "hypercall {number}");
@@ -215,7 +212,6 @@ fn set_up_network_device(hv: &mut Hypervisor, port: u64) {
     );
 }
 
-/// Constructs an event receive port and returns its id.
 fn construct_port(hv: &mut Hypervisor) -> u64 {
     let construct = HypercallRequest {
         pc: KERNEL_PORT_SC,
@@ -230,18 +226,18 @@ fn construct_port(hv: &mut Hypervisor) -> u64 {
     }
 }
 
-/// [OFW-4.93 lv1 a:0x306F98] returns the close function's r3 and
-/// [OFW-4.93 lv1 a:0x0C08] zeroes r4 to r10; a second close gets -11,
-/// zero-extended [OFW-4.93 lv1 a:0x236534-0x236538]
-/// [OFW-4.93 lv1 a:0x237520-0x23752C]; the teardown stores 0 in the mask
-/// and 3 in the state word [OFW-4.93 lv1 a:0x23E048-0x23E060]
-/// [OFW-4.93 lv1 a:0x23E0F8-0x23E108]. The close frees the partition's
-/// only region, and the free gives back the segments of its emptied block
-/// [OFW-4.93 lv1 a:0x22AC18-0x22AC3C] [OFW-4.93 lv1 a:0x2CBF6C-0x2CC0FC].
-/// So the reopen's allocate gets the captured region again.
 #[test]
 fn the_hypervisor_close_tears_the_network_device_down_and_a_reopen_gets_the_captured_region_again()
 {
+    // [OFW-4.93 lv1 a:0x306F98] returns the close function's r3 and
+    // [OFW-4.93 lv1 a:0x0C08] zeroes r4 to r10; a second close gets -11,
+    // zero-extended [OFW-4.93 lv1 a:0x236534-0x236538]
+    // [OFW-4.93 lv1 a:0x237520-0x23752C]; the teardown stores 0 in the mask
+    // and 3 in the state word [OFW-4.93 lv1 a:0x23E048-0x23E060]
+    // [OFW-4.93 lv1 a:0x23E0F8-0x23E108]. The close frees the partition's
+    // only region, and the free gives back the segments of its emptied block
+    // [OFW-4.93 lv1 a:0x22AC18-0x22AC3C] [OFW-4.93 lv1 a:0x2CBF6C-0x2CC0FC].
+    // So the reopen's allocate gets the captured region again.
     assert!(answered_numbers().contains(&CLOSE_DEVICE));
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");

@@ -155,11 +155,11 @@ fn the_run_timeout_and_masks_of_another_spe_are_kept_by_a_destruct() {
     );
 }
 
-/// A second call finds the id released, which fails the handler's object
-/// step [OFW-4.93 lv1 a:0x2FD7C4-0x2FD7E8]; so does a call on one of the
-/// destroyed outlets.
 #[test]
 fn a_second_call_on_the_destroyed_spe_or_its_outlet_gets_no_entry() {
+    // A second call finds the id released, which fails the handler's object
+    // step [OFW-4.93 lv1 a:0x2FD7C4-0x2FD7E8]; so does a call on one of the
+    // destroyed outlets.
     let mut hv = held();
     hv.dispatch(&request(boot_spe().id));
     let before = hv.clone();
@@ -168,13 +168,13 @@ fn a_second_call_on_the_destroyed_spe_or_its_outlet_gets_no_entry() {
     assert_eq!(hv, before);
 }
 
-/// lv1's outlet destroy clears the plug's bit of a connected outlet
-/// [OFW-4.93 lv1 a:0x2DFECC], as hypercall 121 does.
 #[test]
 fn a_connected_outlet_has_its_plugs_bit_cleared_before_its_removal() {
     const BITMAP: u64 = 0x0036_9200;
     const PLUG: u8 = 9;
     const PLUG_BIT: u64 = 1 << 54;
+    // lv1's outlet destroy clears the plug's bit of a connected outlet
+    // [OFW-4.93 lv1 a:0x2DFECC], as hypercall 121 does.
     let key = IrqStateBitmapKey {
         ppe_id: 1,
         thread: 1,
@@ -226,12 +226,12 @@ fn a_connected_outlet_has_its_plugs_bit_cleared_before_its_removal() {
     );
 }
 
-/// lv1 destroys the outlets one after another
-/// [OFW-4.93 lv1 a:0x2FB17C-0x2FB194], so the second clear keeps the bit
-/// that the first one cleared in their shared status doubleword.
 #[test]
 fn two_outlets_on_one_threads_plugs_both_have_their_bits_cleared() {
     const BITMAP: u64 = 0x0036_9200;
+    // lv1 destroys the outlets one after another
+    // [OFW-4.93 lv1 a:0x2FB17C-0x2FB194], so the second clear keeps the bit
+    // that the first one cleared in their shared status doubleword.
     let key = IrqStateBitmapKey {
         ppe_id: 1,
         thread: 1,

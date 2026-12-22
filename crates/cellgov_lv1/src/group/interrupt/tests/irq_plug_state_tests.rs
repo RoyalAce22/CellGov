@@ -155,13 +155,9 @@ fn the_plug_of_an_unconnected_port_moves_the_hash() {
     assert_eq!(ports.port_on_plug(thread_0(), 5), None);
 }
 
-/// The list holds every nonzero lane of a state with one port, of id 3,
-/// connected to plug 9 of thread 7 of the logical PPE 5. Each field has
-/// a different value, so a field that moves to another lane changes the
-/// sum. The lane source is the fixed 82, so a moved source changes it
-/// too.
 #[test]
 fn connected_port_sync_term_lane_vector_golden() {
+    // Use distinct values for the port ID, PPE ID, thread and plug to catch field swaps.
     let lane = |field, value| contribution(LaneIndex::new(82, 0, field, 0), value);
     let mut ports = EventReceivePortState::default();
     ports.construct(EventReceivePort {

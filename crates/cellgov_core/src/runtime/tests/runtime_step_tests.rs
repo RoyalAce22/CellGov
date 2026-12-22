@@ -20,18 +20,12 @@ fn step_with_no_units_returns_no_runnable() {
     assert_eq!(rt.steps_taken(), 0);
 }
 
-/// `can_take_another_step` is a second reading of what `step` decides,
-/// and a wake source added to one and not the other makes it lie. The
-/// direction that matters is a false `false`: a caller bounding a run
-/// would report a finish where work remained.
 #[test]
 fn the_step_predicate_answers_false_only_where_step_refuses() {
-    // Nothing registered: no unit, no queue entry.
     let mut empty = build(16, 5, 100);
     assert!(!empty.can_take_another_step());
     assert_eq!(empty.step().unwrap_err(), StepError::NoRunnableUnit);
 
-    // A runnable unit.
     let mut runnable = build(16, 5, 100);
     runnable
         .registry_mut()

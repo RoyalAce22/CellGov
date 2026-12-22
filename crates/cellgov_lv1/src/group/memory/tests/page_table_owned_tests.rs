@@ -11,7 +11,6 @@ use cellgov_time::GuestTicks;
 /// The real address of the device's one register word, outside every
 /// region of [`storage`].
 const FILE: u64 = 0x240_0381_0010;
-/// The bytes the device owns from the address its word holds.
 const OWNED_LEN: u64 = 8;
 /// A valid doubleword 0 with software bit 0x40 set, as the 4.93 kernel's
 /// insert routine can build it [OFW-4.93 lv2_kernel a:0x800000000005d58c-0x800000000005d5b0].
@@ -57,7 +56,6 @@ fn refuse_stores(_: &mut [RegisterWord], _: usize, _: RegisterStore, _: DmaView<
     false
 }
 
-/// The 8 bytes at the value of the file's one word.
 fn at_word(words: &[RegisterWord]) -> OwnedBytes {
     ByteRange::new(GuestAddr::new(u64::from(words[0].value)), OWNED_LEN)
         .map_or(OwnedBytes::Unnamed, OwnedBytes::Range)
@@ -79,7 +77,6 @@ fn storage(owned: u64) -> GuestMemory {
     mem
 }
 
-/// Makes `d0` doubleword 0 of entry `index` of the table in `storage`.
 fn put(storage: &mut GuestMemory, index: u64, d0: u64) {
     let range = ByteRange::new(
         GuestAddr::new(entry_address(PAGE_TABLE_STORAGE_BASE, index)),
@@ -112,8 +109,6 @@ fn write(d0: u64, storage: &GuestMemory) -> HypercallDisposition {
     )
 }
 
-/// The refusal of `number` whose access `what` reaches the owned byte at
-/// real `addr`.
 fn owned(number: u64, what: &'static str, addr: u64) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::DeviceOwnedByte {
         number,
@@ -234,7 +229,6 @@ fn a_write_whose_searched_groups_are_bordered_by_an_owned_byte_writes_the_entry(
     }
 }
 
-/// Refusals at a byte that two register files own.
 mod two_owners {
     use super::*;
 

@@ -25,11 +25,9 @@ const WINDOW: DmaWindow = DmaWindow {
     length: 0x1000,
 };
 
-/// A real address inside [`WINDOW`], and one outside every window.
 const INSIDE: u64 = WINDOW.real + 0x100;
 const PLAIN: u64 = 0x3000;
 
-/// The source of the put, outside [`WINDOW`].
 const SOURCE: u64 = 0x100;
 
 const ISSUER: UnitId = UnitId::new(0);
@@ -69,7 +67,6 @@ fn record(
     true
 }
 
-/// Settles no change that the record names.
 fn refuse(words: &mut [RegisterWord], change: &cellgov_mem::RegisterChange<'_>) -> bool {
     let ended = change.ended;
     !(words[1].value != 0 && ended.contains(&u64::from(words[1].value)))

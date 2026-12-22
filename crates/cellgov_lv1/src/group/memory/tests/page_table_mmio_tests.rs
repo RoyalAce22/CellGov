@@ -95,8 +95,6 @@ fn refusal_what(d: &HypercallDisposition) -> Option<&'static str> {
     }
 }
 
-/// lv1 translates the page to the region's real address, 0x24003010000,
-/// and stores I and G for that address in place of the caller's WIMG.
 #[test]
 fn the_kernels_entry_in_its_mmio_mapping_maps_the_devices_real_address() {
     let row = GAME_OS_MMIO_MAPPINGS[0];
@@ -143,10 +141,9 @@ fn a_page_past_the_first_maps_the_same_offset_of_the_devices_mmio() {
     assert_eq!(stored & PTE_RPN, MMIO_REAL_BASE + 0x301_1000);
 }
 
-/// The 4.93 address space's page size index 0 is the 64 KB page, above
-/// the mapping's 4 KB page shift; see [`large_page_bits`].
 #[test]
 fn a_64_kb_page_in_the_4_kb_page_mapping_gets_lv1s_page_size_r3() {
+    // For this address space, large page index 0 selects a 64 KB page.
     let d1 = MAPPING.lpar_address | large_page_bits(0) | PTE_I | PTE_G;
     assert_eq!(
         write(KERNEL_D0 | PTE_L, d1, &mapped(MAPPING)),

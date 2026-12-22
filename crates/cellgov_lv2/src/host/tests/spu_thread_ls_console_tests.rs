@@ -40,7 +40,6 @@ struct Probe {
 impl Probe {
     fn new() -> Self {
         let mut mem = GuestMemory::new(0x4000);
-        // The kernel record image open writes: type KERNEL, image id 1.
         mem.apply_commit(
             ByteRange::new(GuestAddr::new(u64::from(IMG_PTR)), 8).unwrap(),
             &[0, 0, 0, 1, 0, 0, 0, 1],
@@ -172,7 +171,6 @@ fn write_ls_and_read_ls_answer_as_the_console_does() {
         0
     );
     p.register(SPU, gid, 0);
-    // The thread fills its buffer with 0x00..0x1F before it reports.
     for (i, byte) in p.rt.local_store_mut(SPU)[BUF as usize..][..32]
         .iter_mut()
         .enumerate()

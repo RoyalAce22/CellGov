@@ -13,12 +13,9 @@ fn a_bitmap_state_with_no_bitmap_adds_no_term() {
     assert_eq!(IrqStateBitmapState::default().sync_term(), 0);
 }
 
-/// The list holds every nonzero lane of a state with one bitmap, of
-/// thread 1 of logical PPE 5, at the fixed lane source 81. The PPE id
-/// and the thread differ, so a field that moves to another lane changes
-/// the sum.
 #[test]
 fn irq_state_bitmap_sync_term_lane_vector_golden() {
+    // Use different PPE and thread ids so exchanged fields change the sum.
     let mut bitmaps = IrqStateBitmapState::default();
     bitmaps.register(IrqStateBitmapRegistration {
         key: IrqStateBitmapKey {

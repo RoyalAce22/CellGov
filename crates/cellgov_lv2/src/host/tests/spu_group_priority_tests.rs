@@ -7,7 +7,6 @@ use crate::host::test_support::FakeRuntime;
 use crate::host::Lv2Host;
 use crate::request::Lv2Request;
 
-/// The answer of a call, as the guest reads it in r3.
 fn call(host: &mut Lv2Host, request: Lv2Request) -> u64 {
     match host.dispatch(request, UnitId::new(0), &FakeRuntime::new(0x4000)) {
         Lv2Dispatch::Immediate { code, .. } => code,
@@ -47,7 +46,6 @@ fn a_user_process_takes_priorities_from_sixteen() {
     assert_eq!(host.thread_groups().priority(1), Some(group_priority::MAX));
 }
 
-/// Create a group of `group_type` with `num_threads` threads.
 fn create_typed(host: &mut Lv2Host, group_type: u32, num_threads: u32, priority: i32) -> u64 {
     let mut mem = cellgov_mem::GuestMemory::new(0x4000);
     let at = 0x800 + u64::from(cellgov_ps3_abi::lv2::spu::group_attr::TYPE_OFFSET);

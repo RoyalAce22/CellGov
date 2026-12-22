@@ -7,7 +7,6 @@ fn connected(id: u64) -> NetworkState {
     state
 }
 
-/// The list holds every nonzero lane of a state with a connected port.
 #[test]
 fn interrupt_port_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(233, 0, field, 0), value);

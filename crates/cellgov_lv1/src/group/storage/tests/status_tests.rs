@@ -97,11 +97,11 @@ fn answered(disposition: HypercallDisposition) -> HypercallAnswer {
     }
 }
 
-/// lv1 stores the tag in r4 and the status in r5
-/// [OFW-4.93 lv1 a:0x255E9C-0x255EAC], and frees the entry
-/// [OFW-4.93 lv1 a:0x255EB4-0x255F00].
 #[test]
 fn the_kernels_status_call_takes_the_completed_request_of_tag_1_and_frees_the_tag() {
+    // lv1 stores the tag in r4 and the status in r5
+    // [OFW-4.93 lv1 a:0x255E9C-0x255EAC], and frees the entry
+    // [OFW-4.93 lv1 a:0x255EB4-0x255F00].
     let mut hv = hypervisor(Some(0), 1);
     assert_eq!(hv.groups().storage().held_tags(), 0b10);
     let answer = answered(hv.dispatch(&get_status(NOTIFICATION_DEVICE)));
@@ -131,10 +131,10 @@ fn the_kernels_next_status_call_with_no_completed_request_gets_no_entry() {
     assert_eq!(answer.changes, vec![]);
 }
 
-/// lv1 walks the request entries from tag 0
-/// [OFW-4.93 lv1 a:0x255E48-0x255E70].
 #[test]
 fn each_status_call_takes_the_lowest_completed_tag_first() {
+    // lv1 walks the request entries from tag 0
+    // [OFW-4.93 lv1 a:0x255E48-0x255E70].
     let mut hv = hypervisor(Some(0), 3);
     for tag in 1..=3u64 {
         let answer = answered(hv.dispatch(&get_status(NOTIFICATION_DEVICE)));
@@ -154,10 +154,10 @@ fn a_freed_tag_is_the_next_notification_writes_tag() {
     assert_eq!(written.outputs().map(|o| o[0]), Some(1));
 }
 
-/// lv1 takes only an entry whose completed byte is set
-/// [OFW-4.93 lv1 a:0x255E74-0x255E7C].
 #[test]
 fn a_waiting_request_is_not_taken() {
+    // lv1 takes only an entry whose completed byte is set
+    // [OFW-4.93 lv1 a:0x255E74-0x255E7C].
     let hv = hypervisor(Some(0), 0);
     let mut requests = StorageState::default();
     requests.apply(StorageChange::NotifyRequested(NotifyRequest {
@@ -191,11 +191,11 @@ fn the_completed_request_past_a_waiting_one_gives_its_tag_and_status() {
     assert_eq!(answer.outputs(), Some([5, 0x1234, 0, 0, 0, 0, 0]));
 }
 
-/// lv1 asks the ready method before the status method
-/// [OFW-4.93 lv1 a:0x251EF4-0x251F30], so a completed request does not
-/// change the answer.
 #[test]
 fn a_partition_that_did_not_open_the_bus_gets_wrong_state() {
+    // lv1 asks the ready method before the status method
+    // [OFW-4.93 lv1 a:0x251EF4-0x251F30], so a completed request does not
+    // change the answer.
     let mut hv = hypervisor(None, 0);
     let request = get_status(NOTIFICATION_DEVICE);
     assert_eq!(
@@ -213,14 +213,14 @@ fn a_partition_that_did_not_open_the_bus_gets_wrong_state() {
     );
 }
 
-/// lv1 compares the whole doubleword of the device id: unsigned with 6
-/// [OFW-4.93 lv1 a:0x251EAC] and signed with -1 [OFW-4.93 lv1 a:0x251EB8].
-/// So a low word of -1 and the sign bit alone are devices above 6. The
-/// compares come before the ready check
-/// [OFW-4.93 lv1 a:0x251EF4-0x251F30], so a partition that did not open
-/// the bus gets the same answer.
 #[test]
 fn a_device_above_6_other_than_minus_1_gets_no_entry() {
+    // lv1 compares the whole doubleword of the device id: unsigned with 6
+    // [OFW-4.93 lv1 a:0x251EAC] and signed with -1 [OFW-4.93 lv1 a:0x251EB8].
+    // So a low word of -1 and the sign bit alone are devices above 6. The
+    // compares come before the ready check
+    // [OFW-4.93 lv1 a:0x251EF4-0x251F30], so a partition that did not open
+    // the bus gets the same answer.
     let mut hv = hypervisor(Some(0), 1);
     for device in [
         STORAGE_DEVICE_ID_MAX + 1,

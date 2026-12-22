@@ -1,11 +1,4 @@
-//! Each RSX command header form, held against the reference console.
-//!
-//! The `rsx_fifo_forms` probe (`tests/micro/rsx/rsx_fifo_forms/ppu/main.c`)
-//! writes command words by hand into libgcm's command buffer, one step
-//! at a time, and polls the reference register or a label after each
-//! flush. This file lays the same words into guest memory, drains each
-//! step with `rsx_advance` and the default handler table, and compares
-//! what CellGov leaves behind with what the console read back.
+//! Replays the `rsx_fifo_forms` capture for each command header form.
 
 use super::*;
 use crate::rsx::method::{
@@ -53,14 +46,12 @@ impl Stream {
         self.words.push(word);
     }
 
-    /// The probe's `rsxFlushBuffer`: the put pointer moves to `here`.
     fn flush(&mut self) {
         let end = self.here();
         self.step_ends.push(end);
     }
 }
 
-/// The probe's eight steps, word for word.
 fn probe_stream() -> Stream {
     let mut s = Stream {
         words: Vec::new(),
@@ -137,7 +128,6 @@ fn probe_stream() -> Stream {
     s
 }
 
-/// What CellGov holds after each step's drain.
 struct StepResult {
     outcome: RsxAdvanceOutcome,
     reference: u32,
@@ -243,11 +233,7 @@ fn the_back_end_release_lands_byte_swapped_in_label_66_as_on_the_console() {
 
 #[test]
 fn the_acquire_and_the_no_op_take_the_unknown_method_fallback() {
-    // The console's acquire found label 65 already at its value, so the
-    // capture shows only that the stream went on past it. CellGov
-    // registers no handler for the acquire or the no-op; each counts one
-    // unknown method and the drain goes on, which the reference words
-    // above match.
+    // Label 65 already held the expected value, so the capture does not show an acquire wait.
     let results = drain_steps(&probe_stream());
     assert_eq!(results[5].outcome.methods_unknown, 1);
     assert_eq!(results[6].outcome.methods_unknown, 1);

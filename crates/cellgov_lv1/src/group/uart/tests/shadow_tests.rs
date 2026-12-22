@@ -149,11 +149,11 @@ fn shadow_set(value: u64) -> UartChange {
     UartChange::ShadowSet(VirtualUartShadowWrite { index: 0, value })
 }
 
-/// The first raised bit gives the outlet an event, and the event raises
-/// plug 0 of thread 0, the caller [OFW-4.93 lv1 a:0x2F227C-0x2F2280]
-/// [OFW-4.93 lv1 a:0x2DF8BC-0x2DF8C8].
 #[test]
 fn the_first_raised_port_bit_raises_the_outlet_s_plug() {
+    // The first raised bit gives the outlet an event, and the event raises
+    // plug 0 of thread 0, the caller [OFW-4.93 lv1 a:0x2F227C-0x2F2280]
+    // [OFW-4.93 lv1 a:0x2DF8BC-0x2DF8C8].
     let mut expected = HypercallAnswer::lv1_status(0, []);
     expected.push_change(shadow_set(PORT_BIT));
     expected.effects.push(write(UART_BITMAP, PORT_BIT));
@@ -167,11 +167,11 @@ fn the_first_raised_port_bit_raises_the_outlet_s_plug() {
     assert_eq!(step(&uart(true, 0), 0x48), Ok(expected));
 }
 
-/// lv1 calls the event function only when the count becomes 1
-/// [OFW-4.93 lv1 a:0x2F2270]. The count covers each doubleword of the
-/// shadow, so a set bit in the last doubleword also stops the event.
 #[test]
 fn a_raise_beside_another_set_bit_gives_no_event() {
+    // lv1 calls the event function only when the count becomes 1
+    // [OFW-4.93 lv1 a:0x2F2270]. The count covers each doubleword of the
+    // shadow, so a set bit in the last doubleword also stops the event.
     let mut expected = HypercallAnswer::lv1_status(0, []);
     expected.push_change(shadow_set(PORT_BIT | 1));
     expected.effects.push(write(UART_BITMAP, PORT_BIT | 1));
@@ -188,38 +188,37 @@ fn a_raise_beside_another_set_bit_gives_no_event() {
     assert_eq!(step(&last_doubleword_set, 0x48), Ok(expected));
 }
 
-/// lv1 clears the bit and stores the doubleword
-/// [OFW-4.93 lv1 a:0x2F2308-0x2F2334].
 #[test]
 fn an_empty_receive_buffer_clears_a_set_port_bit() {
+    // lv1 clears the bit and stores the doubleword
+    // [OFW-4.93 lv1 a:0x2F2308-0x2F2334].
     let mut expected = HypercallAnswer::lv1_status(0, []);
     expected.push_change(shadow_set(0));
     expected.effects.push(write(UART_BITMAP, 0));
     assert_eq!(step(&uart(true, PORT_BIT), 0), Ok(expected));
 }
 
-/// lv1 changes nothing for a bit that the status gives
-/// [OFW-4.93 lv1 a:0x2F2250-0x2F2258].
 #[test]
 fn a_set_bit_that_the_status_still_shares_stays() {
+    // lv1 changes nothing for a bit that the status gives
+    // [OFW-4.93 lv1 a:0x2F2250-0x2F2258].
     assert_eq!(
         step(&uart(true, PORT_BIT), 0x48),
         Ok(HypercallAnswer::lv1_status(0, []))
     );
 }
 
-/// Before `configure_virtual_uart_irq`, +48 names the object's own
-/// doublewords and +16 holds no outlet [OFW-4.93 lv1 a:0x2F1270]
-/// [OFW-4.93 lv1 a:0x2F12AC-0x2F12BC]
-/// [OFW-4.93 lv1 a:0x2F2394-0x2F2398].
 #[test]
 fn a_raise_before_the_irq_configuration_keeps_the_bit_only() {
+    // Before `configure_virtual_uart_irq`, +48 names the object's own
+    // doublewords and +16 holds no outlet [OFW-4.93 lv1 a:0x2F1270]
+    // [OFW-4.93 lv1 a:0x2F12AC-0x2F12BC]
+    // [OFW-4.93 lv1 a:0x2F2394-0x2F2398].
     let mut expected = HypercallAnswer::lv1_status(0, []);
     expected.push_change(shadow_set(PORT_BIT));
     assert_eq!(step(&uart(false, 0), 0x48), Ok(expected));
 }
 
-/// The storage ends at the first byte of the UART bitmap.
 #[test]
 fn a_raise_into_a_bitmap_that_the_storage_does_not_hold_is_a_refusal() {
     assert_eq!(
@@ -230,11 +229,11 @@ fn a_raise_into_a_bitmap_that_the_storage_does_not_hold_is_a_refusal() {
     );
 }
 
-/// A first raised bit from thread 1 gives the outlet an event on plug 0
-/// of thread 0, which runs. lv1 signals that thread with an
-/// interprocessor interrupt [OFW-4.93 lv1 a:0x2C663C-0x2C6650].
 #[test]
 fn a_raise_on_the_plug_of_another_running_thread_signals_that_thread() {
+    // A first raised bit from thread 1 gives the outlet an event on plug 0
+    // of thread 0, which runs. lv1 signals that thread with an
+    // interprocessor interrupt [OFW-4.93 lv1 a:0x2C663C-0x2C6650].
     let uart = uart(true, 0);
     let interrupt = interrupt();
     let storage = GuestMemory::new(0x0037_0000);

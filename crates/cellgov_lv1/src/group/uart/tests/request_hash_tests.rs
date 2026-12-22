@@ -19,7 +19,6 @@ fn with_requests(requests: &[PendingRequest]) -> UartState {
     state
 }
 
-/// The list holds every nonzero lane of port 10 after the kernel's header.
 #[test]
 fn request_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(242, 0, field, 0), value);
@@ -63,7 +62,6 @@ fn the_count_sent_and_each_prefix_doubleword_take_their_own_lanes() {
     );
 }
 
-/// The second port is the object with key 1 of the lane source.
 #[test]
 fn each_request_is_one_object_keyed_by_its_index_in_port_order() {
     let state = with_requests(&[

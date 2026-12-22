@@ -66,7 +66,6 @@ fn a_context_allocate_maps_its_window_past_the_held_granule() {
         ),
         "the control block takes the host's window access"
     );
-    // (address, region label). Sorted by address.
     let rows = [
         (
             control + u64::from(region::DRIVER_INFO_OFFSET),

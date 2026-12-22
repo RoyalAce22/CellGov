@@ -30,7 +30,6 @@ fn held_mapping(address: u64, size: u64) -> HeldRegions {
     HeldRegions::of(&groups_with_mapping(address, size))
 }
 
-/// The counter values that the answer's changes record.
 fn taken_counters(answer: &HypercallAnswer) -> Vec<u64> {
     answer
         .changes
@@ -45,12 +44,12 @@ fn taken_counters(answer: &HypercallAnswer) -> Vec<u64> {
         .collect()
 }
 
-/// The area's address holds 2^23 counter values and the shadow page's
-/// 2^30. So from the counter value 2^30 + 5 the area takes the address
-/// of value 5, and the shadow page's first address is that of value 6.
-/// lv1 skips a taken address [OFW-4.93 lv1 a:0x2CEDE4-0x2CEDEC].
 #[test]
 fn a_shadow_page_whose_wrapped_address_a_held_region_takes_takes_the_next_value() {
+    // The area's address holds 2^23 counter values and the shadow page's
+    // 2^30. So from the counter value 2^30 + 5 the area takes the address
+    // of value 5, and the shadow page's first address is that of value 6.
+    // lv1 skips a taken address [OFW-4.93 lv1 a:0x2CEDE4-0x2CEDEC].
     let next = (1 << 30) + 5;
     let taken = region_address(0x1000, 6).expect("a 4 KB address");
     let d = construct(
@@ -77,12 +76,12 @@ fn a_shadow_page_whose_wrapped_address_a_held_region_takes_takes_the_next_value(
     assert_eq!(taken_counters(&answer), [next + 2]);
 }
 
-/// From the counter value 2^23 + 5 the area's first address is that of
-/// value 5. A held region takes it, so the area takes the value 2^23 + 6,
-/// and the shadow page starts at the value after the area's last attempt
-/// [OFW-4.93 lv1 a:0x2CED84-0x2CED94].
 #[test]
 fn a_held_area_address_moves_the_area_and_the_shadow_page_to_later_values() {
+    // From the counter value 2^23 + 5 the area's first address is that of
+    // value 5. A held region takes it, so the area takes the value 2^23 + 6,
+    // and the shadow page starts at the value after the area's last attempt
+    // [OFW-4.93 lv1 a:0x2CED84-0x2CED94].
     let next = (1 << 23) + 5;
     let taken = region_address(0x8_0000, 5).expect("a 512 KB address");
     let d = construct(
@@ -109,12 +108,12 @@ fn a_held_area_address_moves_the_area_and_the_shadow_page_to_later_values() {
     assert_eq!(taken_counters(&answer), [next + 2]);
 }
 
-/// From the counter value 2^30 - 1 the area takes that value, and the
-/// shadow page's value 2^30 wraps to 0, below the boot value. From
-/// 2^30 - 2 the shadow page takes 2^30 - 1, the last value its address
-/// holds.
 #[test]
 fn a_shadow_page_whose_counter_wraps_below_the_boot_value_is_refused() {
+    // From the counter value 2^30 - 1 the area takes that value, and the
+    // shadow page's value 2^30 wraps to 0, below the boot value. From
+    // 2^30 - 2 the shadow page takes 2^30 - 1, the last value its address
+    // holds.
     let r = request();
     let construct_from = |next: u64| {
         construct(
@@ -141,9 +140,6 @@ fn a_shadow_page_whose_counter_wraps_below_the_boot_value_is_refused() {
     assert_eq!(taken_counters(&answer), [(1u64 << 30) - 1]);
 }
 
-/// From the counter value 5 the area takes value 5, and the shadow page's
-/// first address is that of value 6. A device MMIO mapping in the group
-/// states holds that address, so the shadow page takes value 7.
 #[test]
 fn the_dispatched_call_skips_a_shadow_page_address_that_a_mapping_in_the_group_states_holds() {
     let taken = region_address(0x1000, 6).expect("a 4 KB address");

@@ -39,7 +39,6 @@ fn captured_state_word() -> u32 {
         .unwrap_or_else(|e| panic!("{name}: {row:?}: {e}"))
 }
 
-/// The call `number` with `registers` as r3 onward.
 fn call(number: u64, registers: &[u64]) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..registers.len()].copy_from_slice(registers);
@@ -56,7 +55,6 @@ fn call(number: u64, registers: &[u64]) -> HypercallRequest {
     }
 }
 
-/// The r3 of the answer to `number` with `registers`.
 fn r3(hv: &mut Hypervisor, number: u64, registers: &[u64]) -> u64 {
     match hv.dispatch(&call(number, registers)) {
         HypercallDisposition::Answered(answer) => answer.r3,
@@ -90,11 +88,11 @@ fn assert_holds(hv: &mut Hypervisor, captured: u32, after: &str) {
     );
 }
 
-/// The kernel's boot open of device 0 of bus 1 is the last call to the
-/// device before the capture's read. A close and a reopen run the open's
-/// setup again [OFW-4.93 lv1 a:0x23E1C8-0x23E1D4].
 #[test]
 fn an_open_network_device_holds_the_captured_state_word_after_an_open_and_after_a_reopen() {
+    // The kernel's boot open of device 0 of bus 1 is the last call to the
+    // device before the capture's read. A close and a reopen run the open's
+    // setup again [OFW-4.93 lv1 a:0x23E1C8-0x23E1D4].
     let captured = captured_state_word();
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");

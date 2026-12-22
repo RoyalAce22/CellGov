@@ -9,11 +9,12 @@
 //! - after the connect, with the mask that the step stores at +16 of its
 //!   object [OFW-4.93 lv2_kernel a:0x800000000004f794-0x800000000004f7a8].
 //!
-//! The step for the index 3 makes no call
-//! [OFW-4.93 lv2_kernel a:0x800000000004f83c-0x800000000004f854].
+//! Index 3 makes no call of hypercall 61.
 //!
-//! The capture `lv2_boot_spe_interrupt_masks` gives the last mask of each
-//! class that the console's kernel passed.
+//! The capture `lv2_boot_spe_interrupt_masks` gives the last mask
+//! that the kernel passes for each class.
+//!
+//! Facts: `lv1.spe.boot_interrupt_mask.index_three`.
 
 use super::*;
 use crate::{answered_numbers, Hypervisor};
@@ -23,7 +24,6 @@ use cellgov_ps3_abi::lv1::spe::game_os_spe_call;
 use cellgov_ps3_abi::lv1::spe::GAME_OS_SPE_CALLS;
 use cellgov_time::GuestTicks;
 
-/// A thread 0 call of hypercall `number` at the `sc` address `pc`.
 fn call(number: u64, pc: u64, inputs: [u64; 8]) -> HypercallRequest {
     HypercallRequest {
         unit: UnitId::new(1),
@@ -82,7 +82,6 @@ fn boot_call(class: u64, mask: u64) -> HypercallRequest {
     )
 }
 
-/// A 4.93 hypervisor after the kernel's calls that make the boot SPE.
 fn booted() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
@@ -111,11 +110,9 @@ fn held(hv: &Hypervisor) -> Vec<InterruptMask> {
         .collect()
 }
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "lv2_boot_spe_interrupt_masks";
 
-/// The value of the field `field` in the capture
-/// `lv2_boot_spe_interrupt_masks`. Both reads of the word must agree.
+/// Reads `field` from `lv2_boot_spe_interrupt_masks` and checks that both reads agree.
 fn captured(field: &str) -> u64 {
     let path = cellgov_micro_suite::required_peek!(PROBE, "interrupt_masks.tsv");
     let name = path.display().to_string();
@@ -140,12 +137,12 @@ fn captured(field: &str) -> u64 {
         .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
 }
 
-/// The console's kernel stores the mask of each call at +56 + 8 * class
-/// of its SPE object
-/// [OFW-4.93 lv2_kernel a:0x8000000000034c4c-0x8000000000034c60]. So its
-/// words hold the last mask of each class.
 #[test]
 fn the_kept_masks_are_the_last_masks_that_the_console_kernel_holds() {
+    // The console's kernel stores the mask of each call at +56 + 8 * class
+    // of its SPE object
+    // [OFW-4.93 lv2_kernel a:0x8000000000034c4c-0x8000000000034c60]. So its
+    // words hold the last mask of each class.
     let [spe_id, mask_0, mask_1, mask_2] = ["spe_id", "mask_0", "mask_1", "mask_2"].map(captured);
     assert_eq!(spe_id, boot_spe_id());
     let mut hv = booted();

@@ -130,13 +130,8 @@ pub(super) fn range(start: u64, length: u64) -> ByteRange {
     ByteRange::new(GuestAddr::new(start), length).unwrap()
 }
 
-/// Emitter for write intents whose source the test does not care
-/// about.
-///
-/// Sits outside the range [`UnitRegistry`] allocates from, so it never
-/// matches a registered unit and never takes the same-processor branch
-/// of the reservation sweep. Tests that care about the source pass
-/// their own id to [`write_intent_from`].
+/// This emitter id is outside the registry's allocation range.
+/// Use [`write_intent_from`] when the reservation sweep must recognize the source.
 const UNSPECIFIED_SOURCE: UnitId = UnitId::new(0xD0);
 
 fn write_intent(start: u64, bytes: Vec<u8>) -> Effect {
@@ -229,11 +224,11 @@ fn non_write_effects_are_deferred() {
     assert_eq!(bed.mem.read(range(0, 2)).as_deref().unwrap(), &[9, 9]);
 }
 
-/// `ClockRead` and `SharedReadIntent` exist for the dependency
-/// relation, so a deferred count is the whole of what the pipeline may
-/// do with them.
 #[test]
 fn a_batch_of_declarations_alone_commits_nothing() {
+    // `ClockRead` and `SharedReadIntent` exist for the dependency
+    // relation, so a deferred count is the whole of what the pipeline may
+    // do with them.
     let mut bed = CommitTestBed::new(8);
     let before = bed.mem.read(range(0, 8)).unwrap().to_vec();
     let (r, e) = step_with(
@@ -507,12 +502,9 @@ fn receive_from_non_empty_mailbox_pops_and_delivers() {
     let outcome = bed.process(&r, &e).unwrap();
     assert_eq!(outcome.mailbox_receives_committed, 1);
     assert_eq!(outcome.mailbox_receives_blocked, 0);
-    // One message popped (0xdead), one remains (0xbeef).
     assert_eq!(bed.mailboxes.get(mb).unwrap().len(), 1);
-    // Delivered to unit's pending receives.
     let delivered = bed.units.drain_receives(receiver_id);
     assert_eq!(delivered, vec![0xdead]);
-    // Unit still runnable (not blocked).
     assert_eq!(
         bed.units.effective_status(receiver_id),
         Some(UnitStatus::Runnable)
@@ -524,7 +516,6 @@ fn receive_from_empty_mailbox_blocks_unit() {
     let mut bed = CommitTestBed::new(8);
     let receiver_id = bed.units.register_with(DummyUnit::runnable);
     let mb = bed.mailboxes.register(4);
-    // Mailbox is empty.
     let (r, e) = step_with(
         YieldReason::MailboxAccess,
         vec![mailbox_receive(mb, receiver_id)],
@@ -609,7 +600,6 @@ fn a_pop_that_names_the_wrong_message_refuses_the_whole_batch() {
         }
     );
     assert_eq!(bed.mailboxes.get(mb).unwrap().len(), 2, "no pop applied");
-    // A pop from an empty mailbox names a message that is not there.
     let empty = bed.mailboxes.register(4);
     let (r, e) = step_with(
         YieldReason::MailboxAccess,
@@ -670,16 +660,13 @@ fn barrier_wait(source: UnitId, barrier: u64) -> Effect {
     }
 }
 
-/// A wait blocks its own source and frees nobody, whatever it names.
-///
-/// Schedule exploration depends on this: it prunes two units that wait
-/// on different barriers as independent, which holds only while no
-/// barrier releases a waiter.
 #[test]
 fn a_wait_names_a_target_the_pipeline_never_reads() {
-    // Each commit carries one wait, so the two steps make the shape
-    // the prune reasons about. A barrier that released its waiters
-    // would appear as the second commit that frees the first unit.
+    // A wait blocks its own source and frees nobody, whatever it names.
+    //
+    // Schedule exploration depends on this: it prunes two units that wait
+    // on different barriers as independent, which holds only while no
+    // barrier releases a waiter.
     let statuses = |barriers: [u64; 2]| {
         let mut bed = CommitTestBed::new(8);
         let first = bed.units.register_with(DummyUnit::runnable);
@@ -702,7 +689,6 @@ fn a_wait_names_a_target_the_pipeline_never_reads() {
 #[test]
 fn wait_on_event_blocks_the_source_unit() {
     let mut bed = CommitTestBed::new(8);
-    // Register a unit that self-reports Runnable.
     let id = bed.units.register_with(DummyUnit::runnable);
     assert_eq!(bed.units.effective_status(id), Some(UnitStatus::Runnable));
     let (r, e) = step_with(YieldReason::WaitingSync, vec![wait_effect(id)]);
@@ -721,15 +707,12 @@ fn fault_step_discards_wait_effects() {
     let outcome = bed.process(&r, &e).unwrap();
     assert!(outcome.fault_discarded);
     assert_eq!(outcome.waits_committed, 0);
-    // Still self-reports Runnable -- fault discarded the wait.
     assert_eq!(bed.units.effective_status(id), Some(UnitStatus::Runnable));
 }
 
 #[test]
 fn wait_then_wake_restores_runnable() {
-    // A single commit with both WaitOnEvent and WakeUnit on the
-    // same target. Effects apply in emission order: wait blocks,
-    // then wake unblocks. Net result is Runnable.
+    // The wait and wake share a target so the final status depends on emission order.
     let mut bed = CommitTestBed::new(8);
     let id = bed.units.register_with(DummyUnit::runnable);
     let (r, e) = step_with(
@@ -739,7 +722,6 @@ fn wait_then_wake_restores_runnable() {
     let outcome = bed.process(&r, &e).unwrap();
     assert_eq!(outcome.waits_committed, 1);
     assert_eq!(outcome.wakes_committed, 1);
-    // Wait set Blocked, then Wake set Runnable. Net: Runnable.
     assert_eq!(bed.units.effective_status(id), Some(UnitStatus::Runnable));
 }
 
@@ -754,7 +736,6 @@ fn wake_effect(target: UnitId) -> Effect {
 fn wake_unit_sets_status_override_to_runnable() {
     let mut bed = CommitTestBed::new(8);
     let target = bed.units.register_with(DummyUnit::blocked);
-    // Before commit: effective status is Blocked (self-reported).
     assert_eq!(
         bed.units.effective_status(target),
         Some(UnitStatus::Blocked)
@@ -763,7 +744,6 @@ fn wake_unit_sets_status_override_to_runnable() {
     let outcome = bed.process(&r, &e).unwrap();
     assert_eq!(outcome.wakes_committed, 1);
     assert_eq!(outcome.effects_deferred, 0);
-    // After commit: override set to Runnable.
     assert_eq!(
         bed.units.effective_status(target),
         Some(UnitStatus::Runnable)
@@ -796,7 +776,6 @@ fn fault_step_discards_wake_effects() {
     let outcome = bed.process(&r, &e).unwrap();
     assert!(outcome.fault_discarded);
     assert_eq!(outcome.wakes_committed, 0);
-    // No override set -- still self-reports Blocked.
     assert_eq!(
         bed.units.effective_status(UnitId::new(0)),
         Some(UnitStatus::Blocked)
@@ -857,8 +836,6 @@ fn unknown_signal_aborts_batch_atomically() {
             signal: unknown
         }
     );
-    // The valid first update must not have been applied -- the
-    // batch is atomic, all-or-nothing.
     assert_eq!(bed.signals.get(known).unwrap().value(), 0);
 }
 
@@ -915,9 +892,7 @@ fn two_receives_same_mailbox_first_pops_second_blocks() {
     let mut bed = CommitTestBed::new(8);
     let receiver_id = bed.units.register_with(DummyUnit::runnable);
     let mb = bed.mailboxes.register(4);
-    // Put exactly one message in the mailbox.
     bed.mailboxes.get_mut(mb).unwrap().force_send(42);
-    // Two receives from the same mailbox in one step.
     let (r, e) = step_with(
         YieldReason::MailboxAccess,
         vec![
@@ -926,12 +901,9 @@ fn two_receives_same_mailbox_first_pops_second_blocks() {
         ],
     );
     let outcome = bed.process(&r, &e).unwrap();
-    // First receive pops the message, second blocks.
     assert_eq!(outcome.mailbox_receives_committed, 1);
     assert_eq!(outcome.mailbox_receives_blocked, 1);
 }
-
-// Reservation-model helpers + tests.
 
 fn reservation_acquire(line_addr: u64, source: UnitId) -> Effect {
     Effect::ReservationAcquire { line_addr, source }
@@ -983,8 +955,7 @@ fn reservation_acquire_replaces_prior_entry() {
     let outcome = bed.process(&r, &e).unwrap();
     assert_eq!(outcome.reservation_acquires_committed, 2);
     assert_eq!(bed.reservations.get(u).unwrap().addr(), 0x200);
-    // Replacing an existing entry counts as a clear under the new
-    // outcome invariant (replay tooling sees the entry dropped).
+    // A replaced entry counts as a clear in the commit outcome.
     assert_eq!(outcome.reservations_cleared, 1);
     assert_eq!(bed.reservations.len(), 1);
 }
@@ -992,7 +963,6 @@ fn reservation_acquire_replaces_prior_entry() {
 #[test]
 fn shared_write_clears_reservation_covering_line() {
     let mut bed = CommitTestBed::new(4096);
-    // Pre-populate the table: unit 1 has a reservation on 0x100.
     bed.reservations.insert_or_replace(
         UnitId::new(1),
         cellgov_sync::ReservedLine::containing(0x100),
@@ -1036,10 +1006,8 @@ fn conditional_store_applies_bytes_and_retires_own_reservation() {
     );
     let outcome = bed.process(&r, &e).unwrap();
     assert_eq!(outcome.conditional_stores_committed, 1);
-    // Emitter's own entry counts as one cleared reservation.
     assert_eq!(outcome.reservations_cleared, 1);
     assert!(!bed.reservations.is_held_by(u));
-    // Bytes landed.
     let read = bed.mem.read(range(0x100, 4)).unwrap();
     assert_eq!(*read, [1, 2, 3, 4]);
 }
@@ -1058,19 +1026,14 @@ fn conditional_store_also_clears_other_units_reservations_on_same_line() {
         vec![conditional_store(0x140, vec![9; 4], winner)],
     );
     let outcome = bed.process(&r, &e).unwrap();
-    // Winner's own entry + loser's overlapping entry = 2 cleared.
     assert_eq!(outcome.reservations_cleared, 2);
     assert!(bed.reservations.is_empty());
 }
 
-/// [`UNSPECIFIED_SOURCE`] is only a don't-care while it cannot equal
-/// an id the registry assigns. If allocation ever starts elsewhere or
-/// reuses ids, the write intents in this file silently become
-/// same-processor stores and the reservation sweeps stop running.
 #[test]
 fn the_unspecified_source_is_not_an_id_the_registry_assigns() {
+    // A write from [`UNSPECIFIED_SOURCE`] must not match a registered unit.
     let mut units = UnitRegistry::new();
-    // Comfortably above the handful any test here registers.
     for _ in 0..64 {
         let id = units.register_with(DummyUnit::runnable);
         assert_ne!(
@@ -1105,9 +1068,6 @@ fn same_unit_acquire_then_own_store_preserves_reservation() {
 
 #[test]
 fn other_unit_store_clears_reservation_on_same_line() {
-    // Cross-unit store DOES invalidate: the write's source is a
-    // different unit from the one holding the reservation, so the
-    // clear sweep takes effect.
     let mut bed = CommitTestBed::new(4096);
     let holder = UnitId::new(99);
     let writer = UnitId::new(7);
@@ -1137,7 +1097,6 @@ fn conditional_store_payload_length_mismatch_rejects_batch() {
     let u = UnitId::new(8);
     bed.reservations
         .insert_or_replace(u, cellgov_sync::ReservedLine::containing(0x100));
-    // Range length 4 but payload is 2 bytes -> validation error.
     let bad = Effect::ConditionalStore {
         range: range(0x100, 4),
         bytes: WritePayload::new(vec![0, 0]),
@@ -1150,7 +1109,6 @@ fn conditional_store_payload_length_mismatch_rejects_batch() {
         err,
         Err(CommitError::PayloadLengthMismatch { effect_index: 0 })
     ));
-    // Reservation still present; batch aborted atomically.
     assert!(bed.reservations.is_held_by(u));
 }
 
@@ -1168,11 +1126,8 @@ fn fault_step_discards_reservation_effects() {
     r.fault = Some(FaultKind::Validation);
     let outcome = bed.process(&r, &e).unwrap();
     assert!(outcome.fault_discarded);
-    // The fault path reports how many effects were dropped so
-    // trace/replay tooling can correlate the outcome record with
-    // the per-effect TraceRecord::EffectEmitted stream.
+    // Replay tools correlate the dropped count with `TraceRecord::EffectEmitted`.
     assert_eq!(outcome.effects_discarded_on_fault, 2);
-    // Nothing applied.
     assert!(bed.reservations.is_empty());
     assert!(bed
         .mem
@@ -1198,7 +1153,6 @@ fn reservation_acquire_with_unregistered_source_rejects_batch() {
             source_unit
         }) if source_unit == ghost
     ));
-    // Nothing pollutes the table on rejection.
     assert!(bed.reservations.is_empty());
 }
 
@@ -1218,7 +1172,6 @@ fn conditional_store_with_unregistered_source_rejects_batch() {
             source_unit
         }) if source_unit == ghost
     ));
-    // Store did not commit to memory on rejection.
     assert!(bed
         .mem
         .read(range(0x100, 4))
@@ -1229,14 +1182,9 @@ fn conditional_store_with_unregistered_source_rejects_batch() {
 
 #[test]
 fn conditional_store_without_prior_reservation_bumps_counter() {
-    // Emitter-side LL/SC bug surface: a ConditionalStore reaches
-    // apply with no reservation entry for the source. The pipeline
-    // still commits the store (soft contract) but increments the
-    // observability counter so real-emitter CI can assert it stays
-    // zero across whole scenarios.
+    // The pipeline commits a conditional store without an entry but counts the missing reservation.
     let mut bed = CommitTestBed::new(4096);
     let u = bed.units.register_with(DummyUnit::runnable);
-    // Note: no reservation is inserted for `u` before the store.
     let (r, e) = step_with(
         YieldReason::BudgetExhausted,
         vec![conditional_store(0x100, vec![1, 2, 3, 4], u)],
@@ -1245,7 +1193,6 @@ fn conditional_store_without_prior_reservation_bumps_counter() {
     assert_eq!(outcome.conditional_stores_committed, 1);
     assert_eq!(outcome.conditional_stores_without_prior_reservation, 1);
     assert_eq!(outcome.reservations_cleared, 0);
-    // Store still committed.
     let read = bed.mem.read(range(0x100, 4)).unwrap();
     assert_eq!(*read, [1, 2, 3, 4]);
 }
@@ -1283,11 +1230,11 @@ fn dma_enqueue_to_an_unmapped_destination_reaches_the_queue() {
     assert_eq!(bed.dma_queue.len(), 1);
 }
 
-/// A guest that never reached GCM init has no label base, so the
-/// offset it emits is the absolute address it wants written. The
-/// RSX microtests under `tests/micro/` do exactly this.
 #[test]
 fn rsx_label_write_past_the_label_area_commits_when_no_label_base_exists() {
+    // A guest that never reached GCM init has no label base, so the
+    // offset it emits is the absolute address it wants written. The
+    // RSX microtests under `tests/micro/` do exactly this.
     let mut bed = CommitTestBed::new(0x2_0000);
     let effect = Effect::RsxLabelWrite {
         offset: 0x1_0000,
@@ -1305,8 +1252,6 @@ fn rsx_label_write_past_the_label_area_commits_when_no_label_base_exists() {
 #[test]
 fn rsx_label_write_leaving_the_label_area_is_refused_under_a_label_base() {
     use cellgov_ps3_abi::lv2::rsx::reports::SIZE;
-    // The last word inside the area commits; a word that starts inside
-    // it and ends past it, or starts at its end, is refused.
     let cases: [(u32, bool); 3] = [
         (SIZE as u32 - 4, true),
         (SIZE as u32 - 2, false),
@@ -1344,11 +1289,9 @@ fn rsx_label_write_inside_the_semaphore_region_commits_relative_to_the_label_bas
     );
 }
 
-/// The label base addresses the whole `RsxReports` area, so the report
-/// entries at 0x1400 are a destination `NV4097_GET_REPORT` legitimately
-/// names -- not a write past the end of the semaphore block.
 #[test]
 fn rsx_label_write_into_the_report_region_commits_without_tripping_the_guard() {
+    // The label base covers all of `RsxReports`. The report block starts at `0x1400`.
     let mut bed = CommitTestBed::new(0x1_0000);
     bed.label_base = 0x2000;
     let offset = cellgov_ps3_abi::lv2::rsx::driver_info_init::REPORTS_REPORT_OFFSET;

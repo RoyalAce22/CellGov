@@ -1,20 +1,5 @@
-//! Stores through two views of one segment, held to the
-//! `ppu_shm_alias_order` console capture.
-//!
-//! The console probe maps one shared-memory segment at X and at Y. Each
-//! trial writes a fill through X, then stores in program order through
-//! the two mappings, then reads the word back through X and through Y.
-//! The replay commits those stores as one batch of shared writes into two
-//! views of one segment in one space, and reads the word in each view.
-//!
-//! - case 0: a word through X, a word through Y;
-//! - case 1: a word through Y, a word through X;
-//! - case 2: a word through X, a word through Y, a word through X;
-//! - case 3: a word through X, a halfword through Y over its low half.
-//!
-//! Each case counts the trials whose word through X, and then through Y,
-//! holds what the stores leave: the bytes of the last store over each
-//! byte.
+//! Replays the `ppu_shm_alias_order` capture with one batch of shared writes per trial.
+//! The last store to each byte determines the value that both views must return.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -25,7 +10,6 @@ use cellgov_time::{Budget, GuestTicks};
 use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::state::Runtime;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_shm_alias_order";
 
 const CASES: usize = 4;
@@ -90,7 +74,6 @@ fn trial_stores(c: usize, i: u32) -> (Vec<Store>, u32) {
     }
 }
 
-/// The captured payload as big-endian words.
 fn console_words() -> Vec<u32> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
@@ -149,8 +132,6 @@ impl ExecutionUnit for Emitter {
     fn snapshot(&self) {}
 }
 
-/// Runs case `c`'s trial `i`, and returns whether the word reads as the
-/// stores leave it through X and through Y.
 fn run_trial(c: usize, i: u32) -> [bool; 2] {
     let (stores, want) = trial_stores(c, i);
     let view = |via_y: bool| (if via_y { Y } else { X }) + line(c);

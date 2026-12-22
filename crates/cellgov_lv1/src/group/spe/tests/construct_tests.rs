@@ -14,9 +14,8 @@ use cellgov_time::GuestTicks;
 /// capture `lv2_vas_boot_record` reads.
 const VAS_ID: u64 = 2;
 
-/// The object table of `spes` and the 4.93 kernel's boot address space and
-/// ports below the boot SPE's captured id, which the boot holds before its
-/// SPE call.
+/// Includes the address space and ports that the kernel holds before
+/// it constructs the boot SPE.
 pub(super) fn after_boot_ports(spes: &LogicalSpeState) -> ObjectTable<'_> {
     static BOOT: OnceLock<BootObjects> = OnceLock::new();
     let boot = BOOT.get_or_init(|| boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id));
@@ -52,8 +51,7 @@ pub(super) fn request() -> HypercallRequest {
     }
 }
 
-/// A memory state that holds the boot address space and whose next
-/// region counter value is `next_counter`, or the boot value for `None`.
+/// Uses the boot region counter when `next_counter` is `None`.
 pub(super) fn memory(next_counter: Option<u64>) -> MemoryGroupState {
     let mut memory = MemoryGroupState::default();
     memory.apply(MemoryChange::AddressSpace(AddressSpaceChange::Constructed(
@@ -94,13 +92,13 @@ fn answered(outputs: [u64; 7], spe: LogicalSpe, last_counter: u64) -> HypercallD
     HypercallDisposition::Answered(answer)
 }
 
-/// The area is the 512 KB region of counter value 5 and the shadow page
-/// the 4 KB region of value 6, in the encoding of
-/// `cellgov_ps3_abi::lv1::memory`. lv1 puts the problem state area at
-/// +0x40000 and the priv2 area at +0x60000 of the area; see
-/// `cellgov_ps3_abi::lv1::spe`.
 #[test]
 fn the_kernels_boot_call_gets_the_area_the_shadow_page_and_the_captured_id() {
+    // The area is the 512 KB region of counter value 5 and the shadow page
+    // the 4 KB region of value 6, in the encoding of
+    // `cellgov_ps3_abi::lv1::memory`. lv1 puts the problem state area at
+    // +0x40000 and the priv2 area at +0x60000 of the area; see
+    // `cellgov_ps3_abi::lv1::spe`.
     let area = 0x0000_4c00_0028_0000;
     let shadow = 0x0000_3000_0000_6000;
     let spe_id = boot_spe_id();
@@ -326,10 +324,10 @@ fn a_second_boot_call_is_refused() {
     );
 }
 
-/// A 512 KB region's address holds 2^(42 - 19) counter values, so the
-/// counter value 2^23 wraps to the value 0, below the boot value.
 #[test]
 fn an_area_counter_value_that_wraps_below_the_boot_value_is_refused() {
+    // A 512 KB region's address holds 2^(42 - 19) counter values, so the
+    // counter value 2^23 wraps to the value 0, below the boot value.
     let r = request();
     assert_eq!(
         construct(

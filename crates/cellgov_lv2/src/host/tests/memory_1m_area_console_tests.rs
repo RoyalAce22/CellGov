@@ -74,12 +74,12 @@ fn free(host: &mut Lv2Host, rt: &FakeRuntime, addr: u64) -> u64 {
     .0
 }
 
-/// Every 1 MiB-page block and area the probe asked for lands where the
-/// console put it, the area staying held after its blocks are freed.
-/// The 64 KiB-page block (record 5) is placed by CellGov's own user
-/// region and is not compared.
 #[test]
 fn the_1m_page_area_answers_as_the_console_does() {
+    // Every 1 MiB-page block and area the probe asked for lands where the
+    // console put it, the area staying held after its blocks are freed.
+    // The 64 KiB-page block (record 5) is placed by CellGov's own user
+    // region and is not compared.
     let console = records_of("lv2_memory_1m_area", 16);
     let rt = FakeRuntime::new(0x1000);
     let mut host = Lv2Host::new();
@@ -105,8 +105,6 @@ fn the_1m_page_area_answers_as_the_console_does() {
     assert_eq!(f, console[11], "F lands at the area's base again");
 }
 
-/// A block whose flags name no page size takes 1 MiB pages and lands in
-/// the 1 MiB-page area, beside a block that names 1 MiB pages.
 #[test]
 fn a_block_naming_no_page_size_lands_in_the_1m_page_area() {
     let console = records_of("lv2_memory_default_page", 4);

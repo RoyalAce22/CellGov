@@ -34,7 +34,6 @@ const HANDLER_74: u64 = 0x2E_BD38;
 /// register write, and the CR fields.
 type Inputs = (Option<u64>, Vec<(u8, u64)>, Option<CompareFields>);
 
-/// Where the caller keeps its [`Inputs`].
 type Received = Rc<RefCell<Option<Inputs>>>;
 
 /// A unit that yields one hypercall, then records what its next step

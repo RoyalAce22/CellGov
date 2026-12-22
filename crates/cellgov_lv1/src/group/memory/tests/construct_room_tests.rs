@@ -3,10 +3,8 @@ use super::*;
 use cellgov_event::UnitId;
 use cellgov_time::GuestTicks;
 
-/// The size of a page table of size exponent 18: 256 KB.
 const TABLE_BYTES: u64 = 0x4_0000;
 
-/// The number of 256 KB page tables that the storage holds.
 const TABLES_IN_STORAGE: u64 = page_table::PAGE_TABLE_STORAGE_BYTES / TABLE_BYTES;
 
 const NO_ROOM_REFUSAL: &str =
@@ -34,7 +32,6 @@ fn kernel_call() -> HypercallRequest {
     }
 }
 
-/// A state with `count` constructed address spaces of 256 KB tables.
 fn spaces(count: u64) -> AddressSpaceState {
     let mut spaces = AddressSpaceState::default();
     for vas_id in 2..2 + count {

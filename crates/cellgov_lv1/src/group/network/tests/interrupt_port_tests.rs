@@ -23,8 +23,6 @@ const KERNEL_PORT: u64 = 19;
 /// The logical PPE id of the 4.93 GameOS partition.
 const PPE_ID: u64 = 1;
 
-/// The vas id that the 4.93 kernel's boot `construct_virtual_address_space`
-/// gets.
 const VAS_ID: u64 = 2;
 
 /// The spe id of the 4.93 kernel's boot SPE in the capture
@@ -37,8 +35,6 @@ const OUTLET_ID: u64 = 12;
 /// An id that names no object of the hypervisor.
 const UNKNOWN: u64 = 0x40;
 
-/// The call for device `device` of bus `bus`, with the port `port` and
-/// `r6`.
 fn request(bus: u64, device: u64, port: u64, r6: u64) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..4].copy_from_slice(&[bus, device, port, r6]);
@@ -61,7 +57,6 @@ fn kernel_call() -> HypercallRequest {
     request(1, 0, KERNEL_PORT, 0)
 }
 
-/// The hypervisor's state at the kernel's call.
 struct Held {
     devices: DeviceBusState,
     network: NetworkState,
@@ -105,7 +100,6 @@ impl Held {
         }
     }
 
-    /// The boot state after the kernel's call connected its port.
     fn connected() -> Self {
         let mut held = Self::boot();
         held.network
@@ -275,11 +269,11 @@ fn an_irq_outlet_or_an_unknown_id_is_a_refusal() {
     assert_eq!(held.connect(&unknown), refused(&unknown, UNKNOWN_ID.what));
 }
 
-/// The object table lookup reads all 64 bits of the id
-/// [OFW-4.93 lv1 a:0x246040] [OFW-4.93 lv1 a:0x2460B4], so a high word
-/// above the kernel's port id does not name that port.
 #[test]
 fn a_port_id_with_a_high_word_does_not_name_the_port_of_its_low_word() {
+    // The object table lookup reads all 64 bits of the id
+    // [OFW-4.93 lv1 a:0x246040] [OFW-4.93 lv1 a:0x2460B4], so a high word
+    // above the kernel's port id does not name that port.
     let held = Held::boot();
     let dirty = request(1, 0, (1 << 32) | KERNEL_PORT, 0);
     assert_eq!(held.connect(&dirty), refused(&dirty, UNKNOWN_ID.what));

@@ -14,8 +14,6 @@ fn after(changes: &[StorageChange]) -> StorageState {
     state
 }
 
-/// The list holds every nonzero lane of a state with two reported
-/// devices, and of a state with one waiting read.
 #[test]
 fn notify_read_sync_term_lane_vector_golden() {
     let lane = |source, field, value| contribution(LaneIndex::new(source, 0, field, 0), value);
@@ -64,12 +62,6 @@ fn each_report_and_each_waiting_read_moves_the_term() {
     assert_ne!(other_buffer, waiting);
 }
 
-/// The list holds every nonzero lane of a state that holds all of these:
-/// - a request;
-/// - an event mask;
-/// - a registered device;
-/// - two reports;
-/// - a waiting read.
 #[test]
 fn every_storage_surface_adds_its_lanes_to_one_term() {
     let lane = |source, object, field, value| {

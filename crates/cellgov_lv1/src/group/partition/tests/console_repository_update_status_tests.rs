@@ -1,6 +1,5 @@
-//! The hypervisor answers the 4.93 kernel's `ss.param.update.status` read
-//! with the node that lv1 holds on the reference console, read from the
-//! committed capture `tests/micro/lv1/lv1_repository_list`.
+//! Replays the `ss.param.update.status` read from
+//! `tests/micro/lv1/lv1_repository_list`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, LIST_CAPTURE};
@@ -15,8 +14,6 @@ fn hex(cell: &str) -> u64 {
     u64::from_str_radix(digits, 16).unwrap_or_else(|e| panic!("{cell}: {e}"))
 }
 
-/// The row of the capture's `node.tsv` whose key words are `key`, split
-/// into its cells.
 fn captured_node(key: [u64; 4]) -> Vec<String> {
     let path = cellgov_micro_suite::required_peek!(LIST_CAPTURE, "node.tsv");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -39,14 +36,14 @@ fn captured_node(key: [u64; 4]) -> Vec<String> {
     row
 }
 
-/// The kernel's reader puts lpar 1 in r3 and the four key words in r4 to
-/// r7 before its `sc`
-/// [OFW-4.93 lv2_kernel a:0x8000000000050ab4-0x8000000000050b24]. The
-/// constructor that the 4.93 boot runs calls it from
-/// [OFW-4.93 lv2_kernel a:0x80000000000a1f84]. lv1 returns status 0 with
-/// v1 and v2 when it finds the node [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
 #[test]
 fn the_update_status_read_answers_status_0_and_the_captured_node_values() {
+    // The kernel's reader puts lpar 1 in r3 and the four key words in r4 to
+    // r7 before its `sc`
+    // [OFW-4.93 lv2_kernel a:0x8000000000050ab4-0x8000000000050b24]. The
+    // constructor that the 4.93 boot runs calls it from
+    // [OFW-4.93 lv2_kernel a:0x80000000000a1f84]. lv1 returns status 0 with
+    // v1 and v2 when it finds the node [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
     let key = [
         first_field(b"ss", 0),
         field(b"param", 0),

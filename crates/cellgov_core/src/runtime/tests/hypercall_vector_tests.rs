@@ -25,7 +25,6 @@ use crate::runtime::Runtime;
 /// register writes to r4 to r10.
 type Inputs = (Option<u64>, Vec<(u8, u64)>);
 
-/// Where the caller keeps its [`Inputs`].
 type Received = Rc<RefCell<Option<Inputs>>>;
 
 /// A unit that yields one hypercall from the processor state it names,
@@ -107,7 +106,6 @@ fn runtime_with(firmware: Option<&str>, number: u64, problem_state: bool) -> (Ru
     (rt, received)
 }
 
-/// Runs one step and commits it.
 fn step(rt: &mut Runtime) -> Result<(), StepError> {
     let mut s = rt.step()?;
     rt.commit_step(&mut s).expect("commit");

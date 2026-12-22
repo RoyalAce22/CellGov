@@ -140,7 +140,6 @@ fn signal_configuration_and_mailbox_calls_answer_as_on_the_console() {
         .0,
     );
 
-    // Group running.
     let started = p.call(Lv2Request::SpuThreadGroupStart { group_id: group });
     assert!(matches!(started, Lv2Dispatch::RegisterSpu { code: 0, .. }));
     p.host
@@ -185,7 +184,6 @@ fn signal_configuration_and_mailbox_calls_answer_as_on_the_console() {
             .expect("4 bytes"),
     ));
 
-    // Group ended.
     got.push(p.write_snr(thread, 0, snr));
     let (code, cfg) = p.get_cfg(thread, CFG_PTR);
     got.extend([code, cfg.expect("the configuration")[1]]);

@@ -206,11 +206,11 @@ fn a_put_with_another_io_id_segment_memory_or_firmware_is_a_refusal() {
     }
 }
 
-/// The kernel's audio driver maps each page of its segment, and the
-/// release of the segment removes the entries
-/// [OFW-4.93 lv1 a:0x2D5DF4-0x2D5F40].
 #[test]
 fn the_hypervisor_answers_15_for_each_kernel_page_and_the_release_removes_the_entries() {
+    // The kernel's audio driver maps each page of its segment, and the
+    // release of the segment removes the entries
+    // [OFW-4.93 lv1 a:0x2D5DF4-0x2D5F40].
     assert!(answered_numbers().contains(&PUT_IOPTE));
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");

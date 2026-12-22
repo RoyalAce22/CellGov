@@ -35,12 +35,12 @@ fn resolve_sync_wakes_with_missing_pending_response_debug_panics() {
     rt.resolve_sync_wakes_for_test(&[waiter]);
 }
 
-/// Release counterpart to the debug-panic test above: the
-/// `debug_assert!` compiles out in release, so the release-active
-/// `log_invariant_break` counter is the observable.
 #[cfg(not(debug_assertions))]
 #[test]
 fn resolve_sync_wakes_with_missing_pending_response_logs_in_release() {
+    // Release counterpart to the debug-panic test above: the
+    // `debug_assert!` compiles out in release, so the release-active
+    // `log_invariant_break` counter is the observable.
     let mut rt = build(16, 1, 100);
     let waiter = rt
         .registry_mut()
@@ -154,8 +154,6 @@ fn resolve_join_wakes_wakes_every_joiner_on_a_finished_group() {
             Some(code),
             "{waiter:?} must receive its per-pending code",
         );
-        // The group's recorded cause and status replace the parked
-        // placeholders.
         assert_eq!(
             read_guest_u32_be(&rt, cause_ptr),
             cellgov_ps3_abi::lv2::spu::group_join_cause::ALL_THREADS_EXIT
@@ -385,10 +383,7 @@ fn a_break_logged_during_a_commit_traces_before_that_commits_checkpoints() {
     rt.registry_mut()
         .register_with(|id| CountingUnit::new(id, 10));
     let mut s = rt.step().unwrap();
-    // A break buffered mid-commit (the shape apply_lv2_effects and the
-    // RSX mirror paths produce) with an empty timer queue: without the
-    // commit-boundary drain it would only trace at the NEXT dispatch,
-    // and never at all on a process-exit final commit.
+    // The commit must drain reports even with no timers or a later dispatch.
     rt.lv2_host_mut().log_invariant_break(
         "test.commit_boundary_attribution",
         format_args!("buffered before commit_step"),
@@ -448,8 +443,6 @@ fn lwmutex_wake_raw_syscall_path_writes_no_user_struct_and_increments_holds() {
     );
     rt.resolve_sync_wakes_for_test(&[waiter]);
 
-    // No writes happened: memory at every addr that the user-struct
-    // branch would have touched stays zero.
     let mem = rt.memory().as_bytes();
     assert!(
         mem[..16].iter().all(|&b| b == 0),

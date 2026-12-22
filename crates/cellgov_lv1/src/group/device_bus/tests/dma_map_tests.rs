@@ -36,7 +36,6 @@ const OTHER_REGION: DmaRegion = DmaRegion {
     ..KERNEL_REGION
 };
 
-/// The call with r3 to r8.
 fn request(
     bus: u64,
     device: u64,
@@ -89,21 +88,18 @@ fn network(lpar_address: u64, bus_address: u64, length: u64) -> HypercallRequest
     request(1, 0, lpar_address, bus_address, length, KERNEL_FLAGS)
 }
 
-/// The state with the network device open.
 fn opened() -> DeviceBusState {
     let mut state = DeviceBusState::default();
     state.apply(DeviceBusChange::Opened(NETWORK_DEVICE));
     state
 }
 
-/// The state after the kernel's allocate call.
 fn allocated() -> DeviceBusState {
     let mut state = opened();
     state.apply(DeviceBusChange::DmaRegionAllocated(KERNEL_REGION));
     state
 }
 
-/// The state after the kernel's map call.
 fn mapped() -> DeviceBusState {
     let mut state = allocated();
     state.apply(DeviceBusChange::DmaRegionMapped(kernel_mapping()));

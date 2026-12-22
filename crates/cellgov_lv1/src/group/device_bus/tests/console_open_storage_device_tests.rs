@@ -1,6 +1,5 @@
-//! The hypervisor holds each storage device open after the 4.93 kernel's
-//! opens, as lv1 does on the reference console. The committed capture
-//! `tests/micro/lv1/lv1_storage_device_open` gives the console's state.
+//! Checks the storage device opens against the console capture
+//! `tests/micro/lv1/lv1_storage_device_open`.
 
 use super::*;
 use crate::Hypervisor;
@@ -177,12 +176,12 @@ fn a_second_game_os_open_meets_its_own_slot_first() {
     }
 }
 
-/// The check takes a free slot and returns 0
-/// [OFW-4.93 lv1 a:0x254710-0x25472C]. A second open meets the caller's
-/// own slot and gets -9 [OFW-4.93 lv1 a:0x254734] with the high word
-/// cleared [OFW-4.93 lv1 a:0x237630].
 #[test]
 fn the_kernel_opens_leave_each_device_open_with_the_captured_r5() {
+    // The check takes a free slot and returns 0
+    // [OFW-4.93 lv1 a:0x254710-0x25472C]. A second open meets the caller's
+    // own slot and gets -9 [OFW-4.93 lv1 a:0x254734] with the high word
+    // cleared [OFW-4.93 lv1 a:0x237630].
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let call = |device: u64| {

@@ -22,8 +22,6 @@ fn params(port: u64, tx: u64, rx: u64) -> VirtualUartPortParams {
     }
 }
 
-/// The list holds every nonzero lane of the kernel's port 10 after its
-/// open: triggers 0xfff and 0xfff.
 #[test]
 fn port_params_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(241, 0, field, 0), value);
@@ -60,7 +58,6 @@ fn the_interrupt_mask_takes_its_own_lane() {
     );
 }
 
-/// The second port is the object with key 1 of the lane source.
 #[test]
 fn each_port_is_one_object_keyed_by_its_index_in_port_order() {
     let state = with_ports(&[params(10, 1, 1), params(0, 2, 2)]);

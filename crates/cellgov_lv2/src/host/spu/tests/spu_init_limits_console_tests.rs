@@ -254,10 +254,10 @@ fn close(host: &mut Lv2Host, rt: &FakeRuntime, img: u32) -> u32 {
     .0
 }
 
-/// The raw 157 / 158 run: the first import, its refusals, a thread
-/// initialized from the imported record, and the closes.
 #[test]
 fn raw_image_import_and_close_answer_as_on_the_console() {
+    // The raw 157 / 158 run: the first import, its refusals, a thread
+    // initialized from the imported record, and the closes.
     let words = console_payload("spu_image_import_raw");
     let w = |slot: usize| payload_u32(&words, 4 * slot);
     let elf_size = w(18);
@@ -344,10 +344,10 @@ fn a_negative_segment_count_is_refused_as_on_the_console() {
     assert_eq!(destroys, w(2), "slot 2: the first destroy that failed");
 }
 
-/// Two imports of one ELF, the close of one, and the close of a user
-/// record, in the probe's order.
 #[test]
 fn image_close_edges_answer_as_on_the_console() {
+    // Two imports of one ELF, the close of one, and the close of a user
+    // record, in the probe's order.
     const REC_B: u32 = 0x240;
     const USER: u32 = 0x280;
     let payload = console_payload("spu_image_close_edges");

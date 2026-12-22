@@ -21,7 +21,6 @@ const RECORD_SC: u64 = 0x8000_0000_0000_7d8c;
 /// 0x8000000000368f80.
 const THREAD_0_BITMAP: u64 = 0x0036_9140;
 
-/// Thread 0 of the logical PPE 1.
 const KEY: IrqStateBitmapKey = IrqStateBitmapKey {
     ppe_id: 1,
     thread: 0,
@@ -140,12 +139,12 @@ fn a_free_plug_gets_wrong_state_with_r5_marked_and_changes_nothing() {
     assert_eq!(hv.sync_term(), before);
 }
 
-/// lv1 checks r3, then r4, then r5
-/// [OFW-4.93 lv1 a:0x2E9D0C-0x2E9D14] [OFW-4.93 lv1 a:0x2E9D18-0x2E9D24]
-/// [OFW-4.93 lv1 a:0x2E9D28-0x2E9D2C]; a value above 8 bits fails its
-/// check, as in the connect call.
 #[test]
 fn the_checks_run_in_lv1s_order_and_each_failure_changes_nothing() {
+    // lv1 checks r3, then r4, then r5
+    // [OFW-4.93 lv1 a:0x2E9D0C-0x2E9D14] [OFW-4.93 lv1 a:0x2E9D18-0x2E9D24]
+    // [OFW-4.93 lv1 a:0x2E9D28-0x2E9D2C]; a value above 8 bits fails its
+    // check, as in the connect call.
     let mut hv = connected();
     let before = hv.sync_term();
     for (args, r3) in [
@@ -223,11 +222,11 @@ fn the_hypervisor_keeps_a_disconnected_irq_outlet_an_outlet_with_its_plug() {
     );
 }
 
-/// lv1 clears the plug's set bit in the status shadow
-/// [OFW-4.93 lv1 a:0x2E02C4-0x2E02D4], as the connect step's clear path
-/// does [OFW-4.93 lv1 a:0x2DFB78-0x2DFB84].
 #[test]
 fn a_set_plug_bit_is_cleared_in_the_shadow_before_the_port_is_disconnected() {
+    // lv1 clears the plug's set bit in the status shadow
+    // [OFW-4.93 lv1 a:0x2E02C4-0x2E02D4], as the connect step's clear path
+    // does [OFW-4.93 lv1 a:0x2DFB78-0x2DFB84].
     let port = EventReceivePort {
         id: FIRST_PORT_ID,
         connection: Some(KEY),

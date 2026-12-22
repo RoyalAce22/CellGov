@@ -186,8 +186,6 @@ fn a_child_that_exited_during_its_init_pass_is_not_resumed_by_release() {
         panic!("exactly one child parked");
     };
 
-    // A unit bound to the child's pid exits the process while the
-    // primary is still parked; the exit sweep finishes the primary.
     let exit = classify(
         cellgov_ps3_abi::lv2::syscall::PROCESS_EXIT,
         &[7, 0, 0, 0, 0, 0, 0, 0],

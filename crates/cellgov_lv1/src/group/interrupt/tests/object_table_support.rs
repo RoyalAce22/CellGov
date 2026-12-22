@@ -13,16 +13,12 @@ use crate::Hypervisor;
 /// state.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct BootObjects {
-    /// The event receive ports and the irq outlets.
     pub ports: EventReceivePortState,
-    /// The logical SPEs.
     pub spes: LogicalSpeState,
-    /// The virtual address spaces.
     pub spaces: AddressSpaceState,
 }
 
 impl BootObjects {
-    /// The object table of these objects.
     pub(crate) fn table(&self) -> ObjectTable<'_> {
         ObjectTable {
             ports: &self.ports,
@@ -59,7 +55,6 @@ pub(crate) fn boot_space_and_ports(ports: &EventReceivePortState) -> ObjectTable
     }
 }
 
-/// The object table of `spes`, with no port, irq outlet or address space.
 pub(crate) fn only_spes(spes: &LogicalSpeState) -> ObjectTable<'_> {
     static NO_PORTS: OnceLock<EventReceivePortState> = OnceLock::new();
     static NO_SPACES: OnceLock<AddressSpaceState> = OnceLock::new();

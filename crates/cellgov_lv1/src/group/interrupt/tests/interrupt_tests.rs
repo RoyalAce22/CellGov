@@ -15,7 +15,6 @@ const THREAD_1_BITMAP: u64 = 0x0036_93c0;
 /// The 4.93 GameOS partition's real mode size, `bi.pu.1.rm_size`.
 const RM_SIZE: u64 = 0x0800_0000;
 
-/// Real storage at address 0 that holds both kernel bitmaps.
 fn storage() -> GuestMemory {
     GuestMemory::new(0x0037_0000)
 }

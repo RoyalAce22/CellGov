@@ -1,6 +1,5 @@
-//! The hypervisor leaves device 0 of bus 1 open after the 4.93 kernel's
-//! open, as lv1 does on the reference console, read from the committed
-//! capture `tests/micro/lv1/lv1_device_bus_open`.
+//! Checks device 0 open against the console capture
+//! `tests/micro/lv1/lv1_device_bus_open`.
 
 use super::*;
 use crate::Hypervisor;
@@ -91,10 +90,10 @@ fn device_capture() -> (u64, u64) {
     (flag, partition)
 }
 
-/// The kernel opens device 0 of bus 1 with r5 = 0
-/// [OFW-4.93 lv2_kernel a:0x8000000000095704-0x8000000000095718].
 #[test]
 fn the_kernel_open_leaves_bus_1_device_0_open_for_its_partition_as_lv1_does() {
+    // The kernel opens device 0 of bus 1 with r5 = 0
+    // [OFW-4.93 lv2_kernel a:0x8000000000095704-0x8000000000095718].
     let (flag, partition) = device_capture();
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");

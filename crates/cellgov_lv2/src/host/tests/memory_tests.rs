@@ -49,7 +49,6 @@ fn memory_allocate_aligns_to_the_page_size_its_flags_name() {
     let mut host = Lv2Host::new();
     host.set_mem_alloc_base(0x008A_0000);
     let rt = FakeRuntime::new(0x10000);
-    // One page of the size the flags name.
     let mut alloc = |flags: u64| match host.dispatch(
         Lv2Request::MemoryAllocate {
             size: if flags == 0x200 { 0x1_0000 } else { 0x10_0000 },
@@ -247,10 +246,10 @@ fn memory_container_create_writes_monotonic_id() {
     assert_ne!(id1, id2, "IDs must be monotonic across create calls");
 }
 
-/// Syscalls 324 and 341 are one kernel entry point, so the sub-granule
-/// refusal cannot depend on which number the guest used.
 #[test]
 fn memory_container_create_sub_granule_size_is_enomem_on_both_syscall_numbers() {
+    // Syscalls 324 and 341 are one kernel entry point, so the sub-granule
+    // refusal cannot depend on which number the guest used.
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x10000);
     let source = UnitId::new(0);

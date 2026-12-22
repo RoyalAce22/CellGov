@@ -13,10 +13,10 @@ fn with_shadow(index: u8, value: u64) -> UartState {
     state
 }
 
-/// The list holds every nonzero lane of the shadow with port 10's bit,
-/// bit 63 - 10 of doubleword 0, which is field 1.
 #[test]
 fn shadow_sync_term_lane_vector_golden() {
+    // The list holds every nonzero lane of the shadow with port 10's bit,
+    // bit 63 - 10 of doubleword 0, which is field 1.
     let lane = |field, value| contribution(LaneIndex::new(244, 0, field, 0), value);
     let sum = lane(0, 1).wrapping_add(lane(1, 1 << 53));
     assert_eq!(with_shadow(0, 1 << 53).sync_term(), sum);
@@ -27,7 +27,6 @@ fn a_shadow_with_no_set_bit_adds_no_term() {
     assert_eq!(with_shadow(0, 0).sync_term(), 0);
 }
 
-/// Doubleword 3 is field 4 of the one object with key 0.
 #[test]
 fn each_shadow_doubleword_takes_its_own_lane() {
     let lane = |field, value| contribution(LaneIndex::new(244, 0, field, 0), value);

@@ -83,7 +83,6 @@ impl Guest {
         }
     }
 
-    /// Put `path` and its NUL at PATH.
     fn path(&mut self, path: &str) -> u64 {
         let at = PATH as usize;
         self.mem.bytes[at..at + path.len()].copy_from_slice(path.as_bytes());
@@ -218,7 +217,6 @@ fn cellgov_words() -> Vec<u64> {
     w
 }
 
-/// The probe's payload words.
 fn console_words() -> Vec<u64> {
     let payload = console_payload("lv2_fs_constants");
     assert_eq!(payload.len(), WORDS * 8, "payload size");
@@ -237,11 +235,11 @@ const COMPARED: [usize; 41] = [
     42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 60,
 ];
 
-/// The `lv2_fs_path_limit` and `lv2_fs_path_limit_mount` captures:
-/// `sys_fs_stat` of a path naming nothing, built as the probes build
-/// it, at each length they send.
 #[test]
 fn a_long_path_is_taken_or_too_long_as_on_the_console() {
+    // The `lv2_fs_path_limit` and `lv2_fs_path_limit_mount` captures:
+    // `sys_fs_stat` of a path naming nothing, built as the probes build
+    // it, at each length they send.
     let words = |probe: &str| -> Vec<u64> {
         console_payload(probe)
             .as_chunks::<8>()
@@ -296,8 +294,6 @@ fn a_long_path_is_taken_or_too_long_as_on_the_console() {
     assert!(differing.is_empty(), "differs:\n{}", differing.join("\n"));
 }
 
-/// The console refuses an `O_MSELF` open of a file that is not an MSELF
-/// archive; CellGov reads no MSELF header and opens it.
 #[test]
 fn an_mself_open_of_a_plain_file_is_refused_on_the_console_and_opens_in_cellgov() {
     use cellgov_ps3_abi::lv2::{errno, fs::CELL_FS_O_MSELF};

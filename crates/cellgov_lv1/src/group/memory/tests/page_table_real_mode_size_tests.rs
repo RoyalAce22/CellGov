@@ -3,7 +3,6 @@ use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::address_space::game_os_boot_vas_id;
 use cellgov_time::GuestTicks;
 
-/// The bytes of real mode memory the test storage holds.
 const REAL_MODE_HELD: u64 = 0x20_0000;
 
 /// A valid doubleword 0 with software bit 0x40 set, as the 4.93 kernel's
@@ -83,7 +82,6 @@ fn a_valid_real_mode_entry_gets_r3_0_with_the_repository_real_mode_size() {
         matches!(&disposition, HypercallDisposition::Answered(answer) if answer.r3 == 0),
         "{disposition:?}"
     );
-    // The shipped entry point passes the repository source.
     assert_eq!(
         write_entry(
             &request(),

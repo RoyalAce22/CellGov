@@ -1,6 +1,4 @@
-//! The hypervisor answers the 4.93 kernel's device reads on bus 1 with the
-//! nodes that lv1 holds on the reference console, read from the committed
-//! capture `tests/micro/lv1/lv1_repository_bus`.
+//! Replays bus 1 device reads from `tests/micro/lv1/lv1_repository_bus`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::repository::{field, first_field};
@@ -49,17 +47,17 @@ pub(super) fn answered(n: [u64; 4]) -> (u64, u64, u64) {
     (answer.r3, outputs[0], outputs[1])
 }
 
-/// The capture's `node.tsv` holds v1 = 2 and v2 = 0 for
-/// `bus.1.dev.0.intr.0`. lv1 returns status 0 with v1 and v2 when it finds
-/// the node [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
 #[test]
 fn the_interrupt_0_read_of_device_0_answers_status_0_with_2_and_0() {
+    // The capture's `node.tsv` holds v1 = 2 and v2 = 0 for
+    // `bus.1.dev.0.intr.0`. lv1 returns status 0 with v1 and v2 when it finds
+    // the node [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
     assert_eq!(answered(device(0, [field(b"intr", 0), 0])), (0, 2, 0));
 }
 
-/// The capture's `node.tsv` holds type 4 and id 1 for device 1 of bus 1.
 #[test]
 fn the_type_and_id_reads_of_device_1_answer_status_0_with_4_and_1() {
+    // The capture's `node.tsv` holds type 4 and id 1 for device 1 of bus 1.
     assert_eq!(answered(device(1, [field(b"type", 0), 0])), (0, 4, 0));
     assert_eq!(answered(device(1, [field(b"id", 0), 0])), (0, 1, 0));
 }

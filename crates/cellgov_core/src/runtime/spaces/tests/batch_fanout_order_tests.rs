@@ -21,7 +21,6 @@ use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::state::Runtime;
 use crate::runtime::{RuntimeTap, UnsettledHostWrite};
 
-/// The shape of one effect of the batch [`Emitter`] commits.
 #[derive(Clone, Copy)]
 enum Store {
     /// A 4-byte `SharedWriteIntent` of 7 at the address.
@@ -44,7 +43,6 @@ impl Store {
     }
 }
 
-/// Commits one batch of the stores in `stores`, in order.
 #[derive(Clone)]
 struct Emitter {
     id: UnitId,
@@ -94,7 +92,6 @@ impl ExecutionUnit for Emitter {
     fn snapshot(&self) {}
 }
 
-/// Steps the one emitter of `stores` and commits its batch.
 fn commit_stores(rt: &mut Runtime, stores: Vec<Store>) -> Result<(), CommitError> {
     rt.register_unit_with(|id| Emitter { id, stores });
     let mut step = rt.step().expect("the emitter's step");
@@ -222,7 +219,6 @@ fn record_if_sibling_written(
     record_or_clear(words, index, RegisterStore { value, ..store }, dma)
 }
 
-/// One batch through [`VIEW`] whose sibling a file refuses.
 struct RefusedSiblingCase {
     name: &'static str,
     rule: RegisterRule,
@@ -295,11 +291,9 @@ fn a_same_space_sibling_a_file_refuses_where_the_drain_lands_it_lands_no_write()
     }
 }
 
-/// Keeps the address and the bytes of each write that the runtime
-/// reports to the tap, in report order.
+/// Records writes in tap report order.
 struct Tapped(Rc<RefCell<Vec<TappedWrite>>>);
 
-/// The space, the address and the bytes of one write that the tap got.
 type TappedWrite = (u32, u64, Vec<u8>);
 
 impl RuntimeTap for Tapped {
@@ -314,9 +308,7 @@ struct LandedSiblingCase {
     name: &'static str,
     rule: RegisterRule,
     stores: Vec<Store>,
-    /// The byte that both views hold after the batch.
     byte: u8,
-    /// The value of the register word after the batch.
     word: u32,
     /// The address and the byte of each 4-byte write in space 0 that
     /// the tap gets, in the order that the writes land.

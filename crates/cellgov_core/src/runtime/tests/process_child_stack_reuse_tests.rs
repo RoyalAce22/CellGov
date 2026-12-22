@@ -119,7 +119,6 @@ fn a_create_refused_at_stack_install_frees_its_block() {
     let (tid, base) = create(&mut rt, first, 0x4000);
     join(&mut rt, tid, first);
 
-    // Put a region that is not a thread stack where the next block goes.
     let mem = rt.space_memory_mut(CHILD_SPACE).unwrap();
     mem.remove_region(base, 0x4000).unwrap();
     mem.install_region(base, 0x1000, "blocker", PageSize::Page4K)
@@ -152,7 +151,6 @@ fn a_create_refused_at_stack_install_frees_its_block() {
         "the refused thread leaves the table",
     );
 
-    // The refused thread holds no block, so the next create gets it.
     rt.space_memory_mut(CHILD_SPACE)
         .unwrap()
         .remove_region(base, 0x1000)

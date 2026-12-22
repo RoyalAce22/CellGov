@@ -74,7 +74,6 @@ impl ExecutionUnit for Writer {
     fn snapshot(&self) {}
 }
 
-/// Steps the one unit that writes at `to`, and commits its step.
 fn commit_write(rt: &mut Runtime, to: u64) -> Result<(), CommitError> {
     rt.register_unit_with(|id| Writer { id, to });
     let mut step = rt.step().expect("the unit's step");

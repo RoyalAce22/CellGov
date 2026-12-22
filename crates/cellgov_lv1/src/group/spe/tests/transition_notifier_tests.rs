@@ -66,7 +66,6 @@ fn spes(id: u64) -> LogicalSpeState {
     spes
 }
 
-/// A state that holds the port `id`.
 fn ports(id: u64) -> EventReceivePortState {
     let mut ports = EventReceivePortState::default();
     ports.construct(EventReceivePort::new(id));
@@ -132,10 +131,10 @@ fn the_boot_call_keeps_the_notifier_with_r3_to_r10_cleared() {
     );
 }
 
-/// The worker's r5 = 0 path passes the mask 0 to the method
-/// [OFW-4.93 lv1 a:0x2FCF38-0x2FCF64].
 #[test]
 fn port_0_removes_the_notifier_whatever_the_mask() {
+    // The worker's r5 = 0 path passes the mask 0 to the method
+    // [OFW-4.93 lv1 a:0x2FCF38-0x2FCF64].
     for mask in [0, BOOT_MASK, 0b1000, u64::MAX] {
         assert_eq!(
             call(
@@ -150,11 +149,11 @@ fn port_0_removes_the_notifier_whatever_the_mask() {
     }
 }
 
-/// The +184 doubleword of a new type 0 or type 2 SPE passes lv1's call
-/// function [OFW-4.93 lv1 a:0x2FB7B8-0x2FB7D8]
-/// [OFW-4.93 lv1 a:0x318750-0x318770] [OFW-4.93 lv1 a:0x2F9A98-0x2F9AE8].
 #[test]
 fn port_0_on_a_type_0_or_type_2_spe_removes_the_notifier() {
+    // The +184 doubleword of a new type 0 or type 2 SPE passes lv1's call
+    // function [OFW-4.93 lv1 a:0x2FB7B8-0x2FB7D8]
+    // [OFW-4.93 lv1 a:0x318750-0x318770] [OFW-4.93 lv1 a:0x2F9A98-0x2F9AE8].
     for spe_type in [LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_2] {
         let mut held = LogicalSpeState::default();
         held.construct(spe(boot_spe_id(), spe_type));
@@ -171,12 +170,12 @@ fn port_0_on_a_type_0_or_type_2_spe_removes_the_notifier() {
     }
 }
 
-/// lv1 has no worker for a type above 2, so no read gives the +184
-/// doubleword of such an SPE. lv1 checks r5 before its call function
-/// tests +184 [OFW-4.93 lv1 a:0x2FCC60-0x2FCEC4], so an r5 that names the
-/// SPE itself still gets -6 marked for r5.
 #[test]
 fn an_spe_of_a_type_with_no_read_flags_is_refused_after_the_port_checks() {
+    // lv1 has no worker for a type above 2, so no read gives the +184
+    // doubleword of such an SPE. lv1 checks r5 before its call function
+    // tests +184 [OFW-4.93 lv1 a:0x2FCC60-0x2FCEC4], so an r5 that names the
+    // SPE itself still gets -6 marked for r5.
     let what =
         "an SPE transition notifier call on an SPE whose type's +184 doubleword no read gives clear of the call function's busy bits";
     let mut held = LogicalSpeState::default();
@@ -257,10 +256,10 @@ fn an_spe_id_that_names_no_held_object_is_refused() {
     }
 }
 
-/// lv1 looks up the SPE before it reads r5
-/// [OFW-4.93 lv1 a:0x2FCAC0-0x2FCC5C].
 #[test]
 fn the_spe_lookup_comes_before_the_port_and_the_mask() {
+    // lv1 looks up the SPE before it reads r5
+    // [OFW-4.93 lv1 a:0x2FCAC0-0x2FCC5C].
     let what = "an SPE transition notifier call whose spe id names no object CellGov holds";
     for (mask, port) in [(BOOT_MASK, 0), (BOOT_MASK, 17), (u64::MAX, boot_port_id())] {
         let r = request(boot_spe_id() + 1, mask, port);
@@ -277,10 +276,10 @@ fn the_spe_lookup_comes_before_the_port_and_the_mask() {
     }
 }
 
-/// The first id names the class 0 irq outlet of the boot SPE, which this
-/// table does not hold, and 12 names an object that no read gives.
 #[test]
 fn a_port_id_that_names_no_held_object_is_refused() {
+    // The first id names the class 0 irq outlet of the boot SPE, which this
+    // table does not hold, and 12 names an object that no read gives.
     let what = "an SPE transition notifier call whose port id names no object CellGov holds";
     let outlet_0 = boot_spe().outlets[0];
     for port in [outlet_0, 12, boot_port_id() + 1, u64::MAX] {
@@ -298,10 +297,10 @@ fn a_port_id_that_names_no_held_object_is_refused() {
     }
 }
 
-/// lv1 looks up the port before its method checks the mask
-/// [OFW-4.93 lv1 a:0x2FCC60-0x2FCEC0] [OFW-4.93 lv1 a:0x2FA4FC-0x2FA52C].
 #[test]
 fn the_port_lookup_comes_before_the_mask_check() {
+    // lv1 looks up the port before its method checks the mask
+    // [OFW-4.93 lv1 a:0x2FCC60-0x2FCEC0] [OFW-4.93 lv1 a:0x2FA4FC-0x2FA52C].
     let r = request(boot_spe_id(), u64::MAX, boot_port_id() + 1);
     assert_eq!(
         call(

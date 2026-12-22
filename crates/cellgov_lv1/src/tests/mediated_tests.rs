@@ -121,10 +121,10 @@ fn refusal(pc: u64, what: &'static str) -> HypercallRefusal {
     }
 }
 
-/// lv1's handler finds the bit again and enters the vector
-/// [OFW-4.93 lv1 a:0x1A84-0x1AD4] [OFW-4.93 lv1 a:0x188C-0x18C0].
 #[test]
 fn a_take_whose_shadow_and_mask_share_a_bit_is_answered() {
+    // lv1's handler finds the bit again and enters the vector
+    // [OFW-4.93 lv1 a:0x1A84-0x1AD4] [OFW-4.93 lv1 a:0x188C-0x18C0].
     let mut hv = requested();
     assert_eq!(
         hv.take_mediated_external(&take(TAKE_PC, TAKE_MSR), &storage(PLUG_BIT)),
@@ -195,10 +195,10 @@ fn a_take_on_a_unit_with_no_hardware_thread_is_a_refusal() {
     );
 }
 
-/// lv1 keeps LPCR\[MER\] for a saved pc of 0x28B8
-/// [OFW-4.93 lv1 a:0x188C-0x18A8].
 #[test]
 fn a_take_at_lv1_s_trampoline_slot_is_a_refusal() {
+    // lv1 keeps LPCR\[MER\] for a saved pc of 0x28B8
+    // [OFW-4.93 lv1 a:0x188C-0x18A8].
     let mut hv = requested();
     assert_eq!(
         hv.take_mediated_external(&take(0x28B8, TAKE_MSR), &storage(PLUG_BIT)),
@@ -224,10 +224,10 @@ fn a_take_whose_msr_holds_a_bit_that_lv1_clears_is_a_refusal() {
     );
 }
 
-/// Hypervisor state is `MSR[HV]` = 1 with `MSR[PR]` = 0
-/// [PPC-Book3 p:10 s:2.2.3]. [`TAKE_MSR`] holds PR = 0.
 #[test]
 fn a_take_in_hypervisor_state_is_a_refusal() {
+    // Hypervisor state is `MSR[HV]` = 1 with `MSR[PR]` = 0
+    // [PPC-Book3 p:10 s:2.2.3]. [`TAKE_MSR`] holds PR = 0.
     let mut hv = requested();
     let msr = TAKE_MSR | MSR_HV;
     assert_eq!(

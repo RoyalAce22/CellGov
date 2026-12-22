@@ -86,7 +86,6 @@ impl Probe {
         ] {
             put(&mut mem, attr + group_attr::TYPE_OFFSET, &ty.to_be_bytes());
         }
-        // The kernel record image open writes: type KERNEL, image id 1.
         put(&mut mem, IMG_PTR, &[0, 0, 0, 1, 0, 0, 0, 1]);
         let mut host = Lv2Host::new();
         host.set_control_flags1(PROBE_CONTROL_FLAGS1);
@@ -144,7 +143,6 @@ impl Probe {
         [words[0], words[1]]
     }
 
-    /// `sys_spu_thread_write_spu_mb`'s answer.
     fn write_mb(&mut self, thread_id: u32, value: u32) -> u32 {
         self.call(Lv2Request::SpuThreadWriteMb { thread_id, value })
             .0

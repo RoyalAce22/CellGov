@@ -88,7 +88,6 @@ fn runtime_putting_len(destinations: Vec<u64>, len: u64) -> Runtime {
     rt
 }
 
-/// Runs every step, then drains the queue.
 fn run_out(rt: &mut Runtime) {
     while let Ok(mut step) = rt.step() {
         rt.commit_step(&mut step)
@@ -97,18 +96,18 @@ fn run_out(rt: &mut Runtime) {
     rt.drain_pending_dma();
 }
 
-/// A put past the space or into an effective segment that holds no region
-/// is a segment fault, as the `spu_ea_bound` console capture shows for an
-/// SPU thread. A put to an unbacked page of a segment that holds a region
-/// is a storage fault (`spu_mfc_segment_edges`), and so is one to a
-/// region the put may not write.
-///
-/// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt; a mapping fault or a protection violation raises the MFC data-storage interrupt.
 #[test]
 fn a_put_into_an_empty_segment_is_a_segment_fault_and_one_to_an_unbacked_or_read_only_page_a_storage_fault(
 ) {
     const READ_ONLY: u64 = 0x10000;
     const EMPTY_SEGMENT: u64 = 0x2000_0000;
+    // A put past the space or into an effective segment that holds no region
+    // is a segment fault, as the `spu_ea_bound` console capture shows for an
+    // SPU thread. A put to an unbacked page of a segment that holds a region
+    // is a storage fault (`spu_mfc_segment_edges`), and so is one to a
+    // region the put may not write.
+    //
+    // [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt; a mapping fault or a protection violation raises the MFC data-storage interrupt.
     for (dst, want) in [
         (
             CELL_EA_LIMIT - 1,
@@ -160,7 +159,6 @@ fn an_address_mapped_before_the_queue_reaches_the_put_translates() {
     );
 }
 
-/// The raised put suspends its issuer's queue.
 #[test]
 fn a_raised_put_moves_nothing_and_holds_the_issuers_later_puts() {
     let mut rt = runtime_putting(vec![0x1000, 0x40]);
@@ -176,11 +174,11 @@ fn a_raised_put_moves_nothing_and_holds_the_issuers_later_puts() {
     assert_eq!(rt.dma_queue().len(), 2, "both commands stay queued");
 }
 
-/// A put of no bytes touches no address, whatever address it names.
-///
-/// [CBEA p:116 s:9.1.4 MFC Transfer Size or List Size Channel] Zero is a valid MFC transfer size.
 #[test]
 fn a_zero_byte_put_to_an_address_no_region_backs_completes() {
+    // A put of no bytes touches no address, whatever address it names.
+    //
+    // [CBEA p:116 s:9.1.4 MFC Transfer Size or List Size Channel] Zero is a valid MFC transfer size.
     let mut rt = runtime_putting_len(vec![0x1000, CELL_EA_LIMIT + 1], 0);
     run_out(&mut rt);
     assert_eq!(rt.take_mfc_exception(), None);

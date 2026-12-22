@@ -104,10 +104,10 @@ fn sync_term_distinguishes_each_field() {
     );
 }
 
-/// Computed outside the crate from the SplitMix64 key stream of the
-/// sync-state lanes.
 #[test]
 fn flip_term_wire_format_golden() {
+    // Computed outside the crate from the SplitMix64 key stream of the
+    // sync-state lanes.
     assert_eq!(
         RsxFlipState::new().sync_term(),
         0x4e7e_4ff1_bb1f_4aad_66be_3e92_de27_9cc5

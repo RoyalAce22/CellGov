@@ -173,12 +173,12 @@ fn an_r6_other_than_0_gets_r6_marked_before_the_address_checks() {
     }
 }
 
-/// [OFW-4.93 lv1 a:0x3083FC-0x308414] refuses an address with one of its
-/// low 3 bits set;
-/// [OFW-4.93 lv1 a:0x308450-0x308458] refuses an address that no region
-/// holds. Both come before the indicator check.
 #[test]
 fn a_misaligned_or_regionless_address_gets_r5_marked_before_the_indicator_check() {
+    // [OFW-4.93 lv1 a:0x3083FC-0x308414] refuses an address with one of its
+    // low 3 bits set;
+    // [OFW-4.93 lv1 a:0x308450-0x308458] refuses an address that no region
+    // holds. Both come before the indicator check.
     let r5_marked = (4 << 32) | zero_extended(LV1_ILLEGAL_PARAMETER_VALUE);
     let cases = [
         KERNEL_INDICATOR + 1,

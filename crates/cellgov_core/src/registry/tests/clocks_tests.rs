@@ -7,8 +7,7 @@ fn at(tick: u64) -> GuestTicks {
     GuestTicks::new(tick)
 }
 
-/// Change `id`'s status the way a real unit's does: through a mutable
-/// borrow, which marks it for the next sync.
+/// The mutable borrow marks the unit for the next sync.
 fn set_status(r: &mut UnitRegistry, handle: &StatusHandle, id: UnitId, status: UnitStatus) {
     handle.set(status);
     let _ = r.get_mut(id);

@@ -34,7 +34,6 @@ fn request(number: u64, inputs: [u64; 3]) -> HypercallRequest {
     }
 }
 
-/// The object table of `spaces` with no port, irq outlet or logical SPE.
 pub(super) fn no_objects(spaces: &AddressSpaceState) -> ObjectTable<'_> {
     static NO_PORTS: OnceLock<EventReceivePortState> = OnceLock::new();
     static NO_SPES: OnceLock<LogicalSpeState> = OnceLock::new();
@@ -96,7 +95,6 @@ const UNCONSTRUCTED_SELECTION_REFUSAL: &str =
 const SELECT_FIRMWARE_REFUSAL: &str =
     "an address space selection at a firmware whose lv1 handler is not read";
 
-/// Whether `disposition` is the unmodelled-input refusal `expected`.
 fn refused_for(disposition: &HypercallDisposition, expected: &str) -> bool {
     matches!(
         disposition,

@@ -1,6 +1,4 @@
-//! `allocate_device_dma_region` after a free that leaves the partition
-//! another region of the device, or after a first region that no capture
-//! gives, through the hypervisor's own handlers.
+//! Checks DMA allocation after a free or after an uncaptured first region.
 
 use super::*;
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
@@ -19,15 +17,11 @@ const KERNEL_SC: u64 = 0x8000_0000_0009_585C;
 /// The flags of the kernel's device 1 and device 2 calls.
 const SLOT_FLAGS: u64 = 1;
 
-/// What a call of a case gets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Outcome {
-    /// The answer gives this bus address.
     Address(u64),
-    /// The model refuses the call for this reason.
     Refused(UnmodelledError),
-    /// The model refuses a call that is not the next captured region of a
-    /// device that no free touched. The search never sees the call.
+    /// The request is refused before the allocator search runs.
     NotTheNextCapturedRegion,
 }
 
@@ -173,7 +167,6 @@ const CASES: &[Case] = &[
     },
 ];
 
-/// The call `number` with `registers` as r3 onward.
 fn call(number: u64, registers: &[u64]) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..registers.len()].copy_from_slice(registers);
@@ -190,7 +183,6 @@ fn call(number: u64, registers: &[u64]) -> HypercallRequest {
     }
 }
 
-/// What `disposition` gives a case.
 fn outcome(disposition: &HypercallDisposition) -> Outcome {
     match disposition {
         HypercallDisposition::Answered(answer) => {

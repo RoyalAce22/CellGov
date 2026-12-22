@@ -1,5 +1,4 @@
-//! `map_device_mmio_region` after a close and a new open of the device:
-//! the close leaves the region counter, so the map takes its next value.
+//! Checks that the MMIO region counter survives a device close and reopen.
 
 use super::super::close::close_device;
 use super::super::open::open_device;
@@ -23,7 +22,6 @@ const fn region_address(counter: u64) -> u64 {
     (16 << 42) | (counter << 16)
 }
 
-/// The address of the 64 KB region at the counter value 8.
 const NEXT_LPAR_ADDRESS: u64 = region_address(KERNEL_COUNTER + 1);
 
 /// The call `number` with `registers` as r3 onward, from the `sc` of the
@@ -60,8 +58,6 @@ fn kernel_map() -> HypercallRequest {
     )
 }
 
-/// Applies the changes of `disposition` to `groups`, then returns its r3,
-/// its r4 and its changes.
 fn apply(
     groups: &mut GroupStates,
     disposition: HypercallDisposition,

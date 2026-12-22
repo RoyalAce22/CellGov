@@ -38,7 +38,6 @@ fn boot_regions() -> MemoryState {
     memory
 }
 
-/// Removes `region` and its storage from `memory`, as a release does.
 fn release(memory: &mut MemoryState, region: &MemoryRegion) {
     memory.regions.retain(|r| r != region);
     memory.storage.remove(&region.counter);

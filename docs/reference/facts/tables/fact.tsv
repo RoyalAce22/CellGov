@@ -1076,6 +1076,8 @@ lv1.device_bus.close_function.2	4.93	lv1	0x237520-0x237540	disasm	current	none	T
 lv1.device_bus.close_function.3	4.93	lv1	0x2373f0-0x237408	disasm	current	none	The close function then looks up the device, and the lookup finds the device that the access check found.
 lv1.device_bus.close_function.4	4.93	lv1	0x23740c-0x237410	disasm	current	none	For bus 1, the close function takes a path of its own for each of the devices 0, 1 and 2.
 lv1.device_bus.close_function.5	4.93	lv1	0x237414-0x237434	disasm	current	none	For each other device, the close function calls the close entry at +32 of the device's method table with the partition, and returns its r3 zero-extended.
+lv1.device_bus.close_function.access_refusal	4.93	lv1	0x2373ec	disasm	current	none	The close function returns an access refusal before the close hook and the device's close entry.
+lv1.device_bus.close_function.success_status	4.93	lv1	0x237564-0x237570	disasm	current	none	The close function returns a status of zero on the successful close path.
 lv1.device_bus.close_hook_of_the_network_device.1	4.93	lv1	0x23e240-0x23e264	disasm	current	none	An absent object at +16 gives -6.
 lv1.device_bus.close_hook_of_the_network_device.2	4.93	lv1	0x23e268-0x23e278	disasm	current	none	A state word at +8 other than 2 gives 0 and changes nothing.
 lv1.device_bus.close_hook_of_the_network_device.3	4.93	lv1	0x23dfa8	disasm	current	none	A state word of 2 leads to the teardown at 0x23DFA8 on each path.
@@ -1781,6 +1783,7 @@ lv1.dispatch.problem_state_refusal.6	1.50	lv1	0x9b0	disasm	current	none	The 1.50
 lv1.dispatch.problem_state_refusal.7	1.50	lv1	0x9b4	disasm	current	none	The 1.50 SRR1 read is at 0x09b4.
 lv1.dispatch.problem_state_refusal.8	1.50	lv1	0x9e0	disasm	current	none	The 1.50 `MSR[PR]` extract is at 0x09e0.
 lv1.dispatch.problem_state_refusal.9	1.50	lv1	0xad0	disasm	current	none	The 1.50 status is at 0x0ad0.
+lv1.dispatch.return.reload_lpcr	4.93	lv1	0xfe8-0x1008	disasm	current	none	The hypervisor return path reloads LPCR from the thread context.
 lv1.dispatch.rfid_return.1	4.93	lv1	0xc44-0xc58	disasm	current	none	A number past the end of the table returns through `rfid`, which loads no register of r4 to r10 and writes no LR or CTR.
 lv1.dispatch.rfid_return.2	4.93	lv1	0xc30	disasm	current	none	The vector puts the table base in r12 before the return.
 lv1.dispatch.rfid_return.3	4.93	lv1	0xc34	disasm	current	none	The vector compares the number with the entry count, unsigned, in CR0.
@@ -2217,6 +2220,7 @@ lv1.interrupt.pause_step.5	4.93	lv1	0x2c6960-0x2c696c	disasm	current	none	After 
 lv1.interrupt.pause_step.6	4.93	lv1	0x2c6970-0x2c69cc	disasm	current	none	The step then runs the pause list at +1816 when the flag was 0.
 lv1.interrupt.pause_step.7	4.93	lv1	0x2c69d0-0x2c69f0	disasm	current	none	The step then releases the lock.
 lv1.interrupt.pause_step.8	4.93	lv1	0x2c6aec	disasm	current	none	The wake check at 0x2C6AEC clears the pause flag when a status shadow doubleword, ANDed with its mask doubleword, is nonzero.
+lv1.interrupt.plug_map.first_clear_bit	4.93	lv2_kernel	0x8000000000007ae0-0x8000000000007b08	disasm	current	none	The kernel takes and sets the first clear bit, most significant bit first, in the plug map at +0xE0 of the thread record.
 lv1.interrupt.plug_s_status_bit.1	4.93	lv1	0x2c37c0-0x2c37d8	disasm	current	none	The clear function clears the plug's bit in the status shadow at +1696 of the thread's lv1 context. It then stores the shadow doubleword in the status doubleword that +1728 of the context names.
 lv1.interrupt.plug_s_status_bit.2	4.93	lv1	0x2c3f88	disasm	current	none	The status doubleword that +1728 names is in the thread's registered bitmap, or in lv1's own doublewords when the thread registered none.
 lv1.interrupt.plug_table.1	4.93	lv1	0x2e10e8-0x2e1134	disasm	current	none	The logical PPE constructor gives each hardware thread a 4120-byte plug table, and keeps its address at +144 + 8 x thread of the PPE object.
@@ -2489,6 +2493,8 @@ lv1.network.net_control.6	4.93	lv1	0x307e2c-0x307e40	disasm	current	none	A state
 lv1.network.net_control.7	4.93	lv1	0x245108	disasm	current	none	The request function starts at 0x245108.
 lv1.network.net_control.8	4.93	lv1	0x307f4c-0x307f78	disasm	current	none	The handler passes the request function the object of the TOC slot at r2 - 1824, the object at +16 of the global object, the request code and r6 to r8.
 lv1.network.net_control.9	4.93	lv1	0x307f4c-0x307f78	disasm	current	none	The handler passes the request function the return slots of r4 and r5, HSPRG0 - 0x6A38 and HSPRG0 - 0x6A30.
+lv1.network.net_control.return_register	4.93	lv1	0x307ee0	disasm	withdrawn	lv1.network.net_control.return_status	The `net_control` function returns the status in r31.
+lv1.network.net_control.return_status	4.93	lv1	0x307ee0	disasm	current	none	The `net_control` function copies the status from r31 to its return register r3.
 lv1.network.net_set_interrupt_mask.1	4.93	lv1	0x307fe0	disasm	current	none	The 4.93 row of `INTERRUPT_MASK_HANDLERS` holds the handler's address.
 lv1.network.net_set_interrupt_mask.2	4.93	lv1	0x307fec	disasm	current	none	The handler keeps r3 to r6.
 lv1.network.net_set_interrupt_mask.3	4.93	lv1	0x308070-0x308084	disasm	current	none	The handler checks the bus range (`INTERRUPT_MASK_BUS_MAX`), the bus id (`INTERRUPT_MASK_BUS`), the device id (`INTERRUPT_MASK_DEVICE`), the state word and r6, in this order. The first failure is the answer.
@@ -2498,6 +2504,8 @@ lv1.network.net_set_interrupt_mask.6	4.93	lv1	0x3080c8-0x3080dc	disasm	current	n
 lv1.network.net_set_interrupt_mask.7	4.93	lv1	0x3081cc	disasm	current	none	A call that passes every check stores r5 at +32 of the object at +16.
 lv1.network.net_set_interrupt_mask.8	4.93	lv1	0x3081c8	disasm	current	none	The call then returns 0.
 lv1.network.net_set_interrupt_mask.9	4.93	lv1	0xc08	disasm	current	none	The handler writes no return slot, and the vector's entry zeroes the return slots.
+lv1.network.net_set_interrupt_mask.return_register	4.93	lv1	0x30817c	disasm	withdrawn	lv1.network.net_set_interrupt_mask.return_status	The `net_set_interrupt_mask` function returns the status in r31.
+lv1.network.net_set_interrupt_mask.return_status	4.93	lv1	0x30817c	disasm	current	none	The `net_set_interrupt_mask` function copies the status from r31 to its return register r3.
 lv1.network.net_set_interrupt_status_indicator.1	4.93	lv1	0x308204	disasm	current	none	The 4.93 row of `STATUS_INDICATOR_HANDLERS` holds the handler's address.
 lv1.network.net_set_interrupt_status_indicator.2	4.93	lv1	0x308218	disasm	current	none	The handler keeps r3 to r6.
 lv1.network.net_set_interrupt_status_indicator.3	4.93	lv1	0x30829c-0x3082b0	disasm	current	none	The handler checks the bus range (`STATUS_INDICATOR_BUS_MAX`), the bus id (`STATUS_INDICATOR_BUS`), the device id (`STATUS_INDICATOR_DEVICE`), the state word, r6, the address in r5 and a set indicator, in this order. The first failure is the answer.
@@ -2753,6 +2761,7 @@ lv1.spe.an_irq_outlet_in_connect_irq_plug_ext.6	4.93	lv1	0x2ff958-0x2ff968	disas
 lv1.spe.an_irq_outlet_in_connect_irq_plug_ext.7	4.93	lv1	0x2cb224	disasm	current	none	The function that the outlet constructor calls next links the outlet to the 152-byte object through the list at +104 of the outlet.
 lv1.spe.an_irq_outlet_in_connect_irq_plug_ext.8	4.93	lv1	0x315c90-0x315cac	disasm	current	none	The type 1 worker puts each outlet, and then the SPE, in the partition's object table.
 lv1.spe.an_irq_outlet_in_connect_irq_plug_ext.9	4.93	lv1	0x2cb6b8-0x2cb758	disasm	current	none	The function stores an object in the slot that its id at +72 names.
+lv1.spe.boot_interrupt_mask.index_three	4.93	lv2_kernel	0x800000000004f83c-0x800000000004f854	disasm	current	none	The boot SPE interrupt-mask loop skips `set_spe_interrupt_mask` at index 3.
 lv1.spe.clear_spe_interrupt_status.1	4.93	lv1	0x315928-0x315948	disasm	current	none	The type 1 worker passes the SPE constructor `LOGICAL_SPE_TYPE_1_FLAGS`, a value without `CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`, for +184.
 lv1.spe.clear_spe_interrupt_status.2	4.93	lv1	0x3164cc-0x3164e0	disasm	current	none	Of the type 1 writers of +184, only the SPE scheduler stores a value with `CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`, `LOGICAL_SPE_TYPE_1_RUNNING_FLAGS`.
 lv1.spe.clear_spe_interrupt_status.3	4.93	lv1	0x317cc0-0x317ce4	disasm	current	none	The scheduler stores `LOGICAL_SPE_TYPE_1_RUNNING_FLAGS` only on an SPE from one of its two run lists.
@@ -3558,6 +3567,7 @@ lv1.uart.system_manager.6	none	none	none	image_search	current	none	Four function
 lv1.uart.system_manager.7	4.93	lv1	0x44c4c4	disasm	current	none	The send function writes a 16-byte header and a payload.
 lv1.uart.system_manager.8	4.93	lv1	0x44cd54	disasm	current	none	The receive function reads a header and a payload. It then calls the request handler of the header's service id through a table.
 lv1.uart.system_manager.9	4.93	lv1	0x44df70-0x44df7c	disasm	current	none	One request handler writes more bytes after its reply.
+lv1.uart.system_manager.reply_payload_stores	4.93	lv2_kernel	0x8000000000261a94-0x8000000000261ab8	disasm	current	none	The kernel stores reply payload bytes 1 and 2 at offsets +2032 and +2033, the doubleword at byte 8 at +2040, and the word at byte 4 at +2048.
 lv1.uart.system_manager_s_replies.1	4.93	lv1	0x46fda8-0x46fdac	disasm	current	none	Entry 9 of the table holds the descriptor of the handler at 0x44DE84.
 lv1.uart.system_manager_s_replies.10	4.93	lv1	0x4547e8-0x454810	disasm	current	none	The word is bytes 4 to 7 of a reply of the system controller on `/dev/sc1`.
 lv1.uart.system_manager_s_replies.11	4.93	lv1	0x4501bc-0x4501fc	disasm	current	none	The partition's constructor sets +96 to 7 when a byte of system manager state is 0.

@@ -241,7 +241,6 @@ fn snapshot_restores_pending_timer_wake() {
 
     let snap = rt.snapshot();
 
-    // Fire the wake, mutating queue + response table.
     rt.step().unwrap();
     assert_ne!(
         rt.sync_state_hash(),
@@ -430,12 +429,7 @@ fn post_before_deadline_cancels_timer_entry() {
 
 #[test]
 fn process_exit_with_a_due_sleep_does_not_resurrect_the_sleeper() {
-    // The sleeper's deadline (park time 4000 + 3192 ticks) falls due
-    // inside the same commit that dispatches PROCESS_EXIT: the exiter's
-    // own 4000-tick step pushes time to 8000 first. The exit sweep
-    // finishes every unit and drops the sleeper's parked response; the
-    // due timer entry must be dropped, not fired -- a process exit
-    // deallocates its threads, so a due sleep never resumes one.
+    // The exiting step crosses the deadline. Exit removes the response before the timer can wake it.
     let budget = 4000u64;
     let mut rt = build(4096, budget, 100);
     let sleeper = rt
@@ -467,9 +461,7 @@ fn process_exit_with_a_due_sleep_does_not_resurrect_the_sleeper() {
 
 #[test]
 fn all_blocked_time_warp_expires_semaphore_wait_with_etimedout() {
-    // The timed waiter is the only unit: expiry cannot ride a busy
-    // peer's commit boundary and must come from the all-blocked
-    // time-warp in Runtime::step.
+    // The only unit is parked, so `Runtime::step` must advance to its deadline.
     const SEMA_ID: u32 = 11;
     let budget = 16u64;
     let mut rt = build(4096, budget, 100);
@@ -552,10 +544,7 @@ fn sleep_seconds_argument_reads_only_the_low_32_bits() {
 fn process_exit_drops_pending_timer_wakes() {
     use cellgov_ps3_abi::lv2::syscall::PROCESS_EXIT;
 
-    // The exiting step itself crosses the sleeper's deadline, so
-    // without the exit-sweep cancel the same commit's timer firing
-    // would wake a unit the sweep just finished. A 4000-tick step
-    // passes the 3192-tick deadline of a 1 us sleep.
+    // The exiting step crosses the sleeper's deadline within the same commit.
     let budget = 4000u64;
     let mut rt = build(4096, budget, 100);
     let sleeper = rt
@@ -685,7 +674,6 @@ fn contended_cond_expiry_reparks_without_phantom_timer_wake_record() {
         "a fired deadline that re-parked the unit must not record UnitWoken"
     );
 
-    // The unlock hands the mutex over; the sleeper returns ETIMEDOUT.
     rt.dispatch_lv2_request(
         cellgov_lv2::Lv2Request::MutexUnlock { mutex_id: MUTEX_ID },
         holder,
@@ -710,9 +698,7 @@ fn contended_cond_expiry_reparks_without_phantom_timer_wake_record() {
 
 #[test]
 fn a_huge_usleep_deadline_saturates_at_the_tick_ceiling() {
-    // u64::MAX usec * 3192 overflows u64; the conversion must clamp
-    // to the tick ceiling. Wrapping would fabricate an in-the-past
-    // deadline and fire a spurious wake at this same commit.
+    // The tick conversion clamps on overflow so the timer cannot fire in this commit.
     let budget = 16u64;
     let mut rt = build(4096, budget, 100);
     let unit_id = rt
@@ -739,12 +725,7 @@ fn a_huge_usleep_deadline_saturates_at_the_tick_ceiling() {
 fn a_due_wake_for_a_finished_unit_is_dropped_unfired() {
     use cellgov_trace::{TraceReader, TraceRecord, TracedWakeReason};
 
-    // Exit-sweep residue reaching the firing pass directly: a due
-    // entry whose unit is already Finished and whose parked response
-    // is gone. Without the Finished guard the firing would resurrect
-    // the unit (Runnable override replaces Finished) and log the
-    // missing-response invariant break. A process exit deallocates its
-    // threads, so a due sleep never resumes one.
+    // Mark the unit finished and take its response by hand to leave a stale timer entry.
     let budget = 4000u64;
     let mut rt = build(4096, budget, 100);
     let finished = rt
@@ -806,8 +787,7 @@ fn all_blocked_without_timer_or_dma_still_errors() {
     let mut s = rt.step().unwrap();
     rt.commit_step(&mut s).unwrap();
 
-    // Cancel the timer entry out from under the parked unit; the
-    // runtime now has a Blocked unit and no wake source.
+    // Cancel leaves a parked unit with no wake source.
     rt.timer_wakes_cancel_for_test(unit_id);
     let err = rt.step().unwrap_err();
     assert_eq!(err, StepError::AllBlocked);
@@ -815,11 +795,8 @@ fn all_blocked_without_timer_or_dma_still_errors() {
 
 #[test]
 fn a_no_wake_expiry_warps_again_instead_of_reporting_all_blocked() {
-    // The earliest deadline is a timed cond wait whose mutex the peer
-    // holds: its expiry re-parks the waiter untimed and wakes nobody.
-    // The time-warp must continue to the peer's later semaphore
-    // deadline instead of reporting a terminal AllBlocked while a
-    // live wake source remains queued.
+    // The condition wait expires first but parks again on the mutex.
+    // The runtime must then advance to the peer's later semaphore deadline.
     const MUTEX_ID: u32 = 31;
     const COND_ID: u32 = 32;
     const SEMA_ID: u32 = 33;

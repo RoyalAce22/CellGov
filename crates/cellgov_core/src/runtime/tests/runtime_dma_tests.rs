@@ -105,11 +105,11 @@ fn an_untagged_completion_wakes_its_issuer_with_no_tag_bit() {
     );
 }
 
-/// Uses tag 5 because at tag 0 the shift `1 << 0` equals the constant 1.
-///
-/// [CBEA p:126 s:9.3.4 MFC Read Tag-Group Query Mask Channel] the mask's bit positions run g1F..g0, so tag group n is the bit of weight 2^n.
 #[test]
 fn a_queued_tagged_transfer_holds_that_tag_groups_bit_until_it_completes() {
+    // Uses tag 5 because at tag 0 the shift `1 << 0` equals the constant 1.
+    //
+    // [CBEA p:126 s:9.3.4 MFC Read Tag-Group Query Mask Channel] the mask's bit positions run g1F..g0, so tag group n is the bit of weight 2^n.
     use cellgov_dma::{DmaCompletion, DmaDirection, DmaRequest};
     use cellgov_mem::{ByteRange, GuestAddr};
     use cellgov_ps3_abi::hw::spu::MfcTagId;
@@ -236,7 +236,6 @@ fn a_dma_completion_for_a_finished_issuer_does_not_resurrect_it() {
     assert_eq!(s.unit, UnitId::new(0));
     let outcome = rt.commit_step(&mut s).unwrap();
     assert_eq!(outcome.dma_completions_fired, 1);
-    // The in-flight payload still lands in the terminal memory image.
     assert_eq!(
         rt.memory()
             .read(ByteRange::new(GuestAddr::new(128), 4).unwrap())
@@ -249,8 +248,6 @@ fn a_dma_completion_for_a_finished_issuer_does_not_resurrect_it() {
         Some(cellgov_exec::UnitStatus::Finished),
         "a finished issuer must not be overridden back to Runnable by a late completion"
     );
-    // No status transition happened, so no UnitWoken record either:
-    // tracing one would fabricate a wake the guard suppressed.
     let bytes = rt.trace().bytes().to_vec();
     let woke_finished = cellgov_trace::TraceReader::new(&bytes)
         .map(|r| r.expect("decode"))
@@ -393,8 +390,6 @@ fn dma_completion_does_not_fire_before_its_time() {
     assert_eq!(rt.dma_queue().len(), 1);
 }
 
-/// The raised put writes nothing, so another unit's reservation over the
-/// line survives.
 #[test]
 fn a_put_to_a_reserved_destination_raises_and_preserves_reservation() {
     use cellgov_exec::fake_isa::{FakeIsaUnit, FakeOp};
@@ -585,10 +580,7 @@ fn dma_wait_same_commit_completion_overrides_blocked_to_runnable() {
     use cellgov_mem::{ByteRange, GuestAddr};
 
     fn run() -> (UnitStatus, bool, Option<UnitStatus>, Vec<u8>) {
-        // Budget 40 > FixedLatency(32): step 1's DmaWait yield consumes
-        // 40 ticks. So the PUT that step 0 issues (completion_time = 1 + 32)
-        // is already due when step 1's commit_step runs
-        // fire_dma_completions.
+        // The wait step runs past the transfer's completion tick before it commits.
         let mut rt = build(0x1000, 40, 200);
         rt.memory_mut()
             .apply_commit(ByteRange::new(GuestAddr::new(0x80), 4).unwrap(), &[0x11; 4])
@@ -640,8 +632,6 @@ fn dma_wait_same_commit_completion_overrides_blocked_to_runnable() {
         parked_a,
         "the premise is a DmaWait park on the queued transfer"
     );
-    // A completion that came due only later would leave the unit Blocked
-    // here and reach Finished through the time warp instead.
     assert_eq!(
         after_wait,
         Some(UnitStatus::Runnable),
@@ -658,8 +648,6 @@ fn dma_wait_same_commit_completion_overrides_blocked_to_runnable() {
     assert_eq!(trace_a, trace_b, "trace bytes byte-identical across runs");
 }
 
-/// A put the queue raises keeps its tag outstanding, so nothing wakes the
-/// issuer that waits on the tag.
 #[test]
 fn a_raised_put_holds_its_tag_and_its_waiting_issuer_stays_parked() {
     use crate::runtime::StepError;

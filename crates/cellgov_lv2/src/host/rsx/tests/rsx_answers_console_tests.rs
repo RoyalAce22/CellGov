@@ -40,7 +40,6 @@ fn u64_at(payload: &[u8], at: usize) -> u64 {
     u64::from_be_bytes(payload[at..at + 8].try_into().expect("8 bytes"))
 }
 
-/// The `lv2_rsx_answers` payload.
 fn payload() -> Vec<u8> {
     let payload = console_payload("lv2_rsx_answers");
     assert_eq!(payload.len(), DRIVER + driver_info::SIZE);
@@ -48,9 +47,6 @@ fn payload() -> Vec<u8> {
     payload
 }
 
-/// The driver-info words the kernel stamps at context allocation, and
-/// that CellGov models, agree word for word with the block the console
-/// handed libgcm.
 #[test]
 fn the_driver_info_block_carries_the_console_words() {
     let payload = payload();
@@ -83,7 +79,6 @@ fn the_driver_info_block_carries_the_console_words() {
     // The handler queue is a kernel id whose value differs between the
     // two; both put one at the same offset.
     assert_ne!(u32_at(console, driver_info::HANDLER_QUEUE_OFFSET), 0);
-    // libgcm reads its configuration from the same words.
     assert_eq!(u32_at(&payload, LOCAL_SIZE), driver_info_init::MEMORY_SIZE);
     assert_eq!(
         u32_at(&payload, MEMORY_FREQ),
@@ -95,8 +90,6 @@ fn the_driver_info_block_carries_the_console_words() {
     );
 }
 
-/// The driver-info block sits one megabyte below the reports block, and
-/// the first report entry sits at the published report offset.
 #[test]
 fn the_reports_block_sits_where_the_driver_info_says() {
     let payload = payload();
@@ -108,11 +101,11 @@ fn the_reports_block_sits_where_the_driver_info_says() {
     );
 }
 
-/// The semaphore block holds the kernel's fill everywhere libgcm has
-/// not set a label. libgcm's bring-up writes the first word of labels
-/// 0 to 2.
 #[test]
 fn the_semaphore_block_carries_the_console_fill() {
+    // The semaphore block holds the kernel's fill everywhere libgcm has
+    // not set a label. libgcm's bring-up writes the first word of labels
+    // 0 to 2.
     let payload = payload();
     let console = &payload[LABELS..LABELS + driver_info_init::REPORTS_NOTIFY_OFFSET as usize];
     let mut cellgov = vec![0u8; reports::SIZE];
@@ -201,11 +194,11 @@ fn the_free_and_allocate_refusals_answer_as_the_console_does() {
     assert!(effects.is_empty(), "CellGov writes neither");
 }
 
-/// The context window: the DMA control block, driver info and reports
-/// one megabyte apart, at the addresses the console hands libgcm once
-/// the probe's 1 MiB-page host area holds the lowest granule.
 #[test]
 fn the_context_window_sits_where_the_console_opens_it() {
+    // The context window: the DMA control block, driver info and reports
+    // one megabyte apart, at the addresses the console hands libgcm once
+    // the probe's 1 MiB-page host area holds the lowest granule.
     let payload = payload();
     let control = u32_at(&payload, CONTROL_REGISTER)
         - cellgov_ps3_abi::lv2::rsx::control_register::PUT_OFFSET;
@@ -246,11 +239,11 @@ fn the_context_window_sits_where_the_console_opens_it() {
     );
 }
 
-/// A game's own raw iomap and flip calls get `CELL_EPERM` from the
-/// console, even with a mapping libgcm would make. CellGov answers the
-/// context id it hands out, so these paths stay unprobed from a game.
 #[test]
 fn the_console_refuses_a_game_s_raw_iomap_and_flip_that_cellgov_answers() {
+    // A game's own raw iomap and flip calls get `CELL_EPERM` from the
+    // console, even with a mapping libgcm would make. CellGov answers the
+    // context id it hands out, so these paths stay unprobed from a game.
     let payload = payload();
     let eperm: u64 = errno::CELL_EPERM.into();
     assert_eq!(u64_at(&payload, IOMAP_VALID), eperm, "the valid iomap");
@@ -279,11 +272,11 @@ fn the_console_refuses_a_game_s_raw_iomap_and_flip_that_cellgov_answers() {
     );
 }
 
-/// The console refuses `sys_rsx_attribute` with a first argument of 0 or
-/// `0xDEAD`; CellGov answers every call CELL_OK, because the packages
-/// firmware sends are unprobed.
 #[test]
 fn the_console_refuses_rsx_attribute_shapes_cellgov_answers() {
+    // The console refuses `sys_rsx_attribute` with a first argument of 0 or
+    // `0xDEAD`; CellGov answers every call CELL_OK, because the packages
+    // firmware sends are unprobed.
     let payload = console_payload("lv2_rsx_attribute");
     assert_eq!(payload.len(), 24);
     assert_eq!(u64_at(&payload, 0), 0, "rsxInit succeeded on the console");

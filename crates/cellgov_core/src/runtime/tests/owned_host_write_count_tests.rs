@@ -16,9 +16,7 @@ use super::*;
 use crate::runtime::StepError;
 
 const SPAN: (u64, u64) = (0x240_0381_0000, 0x1_0000);
-/// The lower file, which owns `[0x1080, 0x1088)`.
 const WORD_A: u64 = SPAN.0 + 0x10;
-/// The higher file, which owns `[0x1084, 0x108C)`.
 const WORD_B: u64 = SPAN.0 + 0x100;
 const OWNED_LEN: u64 = 8;
 /// The first byte that both files own.

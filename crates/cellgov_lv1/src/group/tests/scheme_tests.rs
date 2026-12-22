@@ -4,7 +4,6 @@ use cellgov_mem::scheme::{
 
 use super::*;
 
-/// A rule the hashed surfaces break against the checkpoint tag.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum SchemeFault {
     /// A surface's stamp is newer than the tag: the tag did not move.
@@ -18,8 +17,7 @@ enum SchemeFault {
     PendingInStrictRun { name: &'static str },
 }
 
-/// Whether the run refuses a pending surface, which
-/// `CELLGOV_SCHEME_STRICT=1` asks for: the run that moves the tag.
+/// `CELLGOV_SCHEME_STRICT=1` makes the guard reject pending surfaces.
 fn strict() -> bool {
     std::env::var_os("CELLGOV_SCHEME_STRICT").is_some_and(|v| v == "1")
 }

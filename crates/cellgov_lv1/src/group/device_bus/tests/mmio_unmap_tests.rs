@@ -15,7 +15,6 @@ const DEVICE_1: OpenDevice = OpenDevice { bus: 1, device: 1 };
 /// CellGov's run of the 4.93 kernel.
 const KERNEL_COUNTER: u64 = 7;
 
-/// The vas id of the 4.93 kernel's address space.
 const VAS_ID: u64 = 2;
 
 /// Doubleword 0 of a valid entry: the kernel's entry for the first page
@@ -57,8 +56,6 @@ fn kernel_mapping() -> MmioMapping {
     }
 }
 
-/// Applies the changes of `disposition` to `groups`, then returns its r3,
-/// its outputs and its changes.
 fn apply(
     groups: &mut GroupStates,
     disposition: HypercallDisposition,
@@ -158,7 +155,6 @@ fn unmap_applied(
     apply(groups, disposition)
 }
 
-/// The real address of the kernel mapping's MMIO.
 fn kernel_real() -> u64 {
     let mapping = kernel_mapping();
     let MmioRealAddress::Real(real) =
@@ -239,10 +235,10 @@ fn an_unmap_for_open_device_0_gets_the_device_0_r3() {
     );
 }
 
-/// lv1's access check runs before its device 0 check
-/// [OFW-4.93 lv1 a:0x2371A8-0x2371B8].
 #[test]
 fn an_unmap_for_device_0_that_the_partition_did_not_open_gets_the_not_open_r3() {
+    // lv1's access check runs before its device 0 check
+    // [OFW-4.93 lv1 a:0x2371A8-0x2371B8].
     let groups = GroupStates::default();
     assert_eq!(
         unmap(&groups, &unmap_call(1, 0, 0x4000_0007_0000)),

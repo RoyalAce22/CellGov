@@ -7,14 +7,10 @@ use cellgov_ps3_abi::lv2::errno::CELL_EFAULT;
 
 use super::*;
 
-/// Two writable words.
 const RW_A: u32 = 0x1000;
 const RW_B: u32 = 0x1010;
-/// A word in the read-only page.
 const RO: u32 = 0x1_0000;
-/// An address that no region holds.
 const UNMAPPED: u32 = 0x8_0000;
-/// The value of each word before the call.
 const FILL: u64 = 0xEEEE_EEEE_EEEE_EEEE;
 
 /// A runtime whose memory refuses writes to the page at `RO`, and the

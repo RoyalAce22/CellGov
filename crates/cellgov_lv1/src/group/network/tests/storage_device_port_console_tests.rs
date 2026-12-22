@@ -1,7 +1,5 @@
-//! The 4.93 hypervisor's answers to the kernel's
-//! `connect_interrupt_event_receive_port` for the storage devices, held to
-//! the `lv1_storage_device_port_ids` capture of the port that lv1
-//! connected to each device's game OS slot on the reference console.
+//! Checks the storage device interrupt port connections against the console
+//! capture `lv1_storage_device_port_ids`.
 
 use super::*;
 use crate::Hypervisor;
@@ -124,7 +122,6 @@ fn console_device_port_id(dir: &std::path::Path, device: u64) -> u64 {
     captured(dir, "port.tsv", port + ID_OFFSET)
 }
 
-/// The kernel's call `number` from the `sc` at `pc` with r3 to r6.
 fn kernel_call(number: u64, pc: u64, r3_to_r6: [u64; 4]) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..4].copy_from_slice(&r3_to_r6);

@@ -1,8 +1,4 @@
-//! A DMA landing invalidates predecoded code where its bytes land.
-//!
-//! The destination and every shared-view alias the fanout replicated
-//! into hold new bytes, so a unit caching decoded instructions there
-//! has to re-decode, the way it does after a committed store.
+//! A DMA landing invalidates predecoded code at the destination and its shared-view aliases.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -81,10 +77,8 @@ impl ExecutionUnit for DmaEmitter {
     fn snapshot(&self) {}
 }
 
-/// The `(addr, len)` of every `invalidate_code` call a recorder saw.
 type Calls = Rc<RefCell<Vec<(u64, u64)>>>;
 
-/// Emits nothing; records every `invalidate_code` call it receives.
 #[derive(Clone)]
 struct InvalidationRecorder {
     id: UnitId,
@@ -163,7 +157,6 @@ fn build(shared: bool) -> (Runtime, Calls) {
     (rt, calls)
 }
 
-/// Runs until the completion fires.
 fn run_to_completion(rt: &mut Runtime) {
     for _ in 0..6 {
         let Ok(mut step) = rt.step() else { break };
@@ -201,8 +194,6 @@ fn a_landing_in_a_shared_view_invalidates_every_alias() {
     );
 }
 
-/// The premise of the landing tests: the enqueue commit writes no
-/// bytes, so only the landing reaches the recorder.
 #[test]
 fn nothing_invalidates_before_the_completion_lands() {
     let (mut rt, calls) = build(false);

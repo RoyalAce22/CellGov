@@ -96,7 +96,6 @@ impl<'a> Probe<'a> {
     }
 }
 
-/// The capture's payload words.
 fn console(name: &str) -> Vec<u64> {
     console_payload(name)
         .as_chunks::<8>()

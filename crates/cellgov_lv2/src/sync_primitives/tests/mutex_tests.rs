@@ -240,7 +240,6 @@ fn a_release_of_a_singly_held_mutex_is_not_a_recursion_discard() {
     assert!(t.unlock_decrement(1, a), "drain the one recursive hold");
     assert_eq!(t.release_and_wake_next(1, a), MutexRelease::Freed);
     assert_eq!(t.recursion_discards_count(), 0);
-    // A refused release must not count either.
     assert_eq!(
         t.release_and_wake_next(99, a),
         MutexRelease::Unknown,
@@ -337,7 +336,6 @@ fn ids_owned_by_lists_only_the_mutexes_a_named_thread_holds() {
     t.try_acquire(3, dead);
     t.try_acquire(1, alive);
     t.try_acquire(2, dead);
-    // Mutex 4 stays unowned.
     let set: std::collections::BTreeSet<_> = [dead].into_iter().collect();
     assert_eq!(t.ids_owned_by(&set), vec![2, 3], "ascending id order");
 }
