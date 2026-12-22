@@ -1,4 +1,4 @@
-//! Effect-building primitives shared across the dispatch_route arms.
+//! Builds syscall effects and decodes raw argument registers.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -11,29 +11,14 @@ use crate::host::{Lv2Host, Lv2Runtime};
 use cellgov_time::GuestTicks;
 
 impl Lv2Host {
-    /// Bind `N` u32-typed guest fields out of the 64-bit argument
-    /// registers that carry them, or `None` when a register carries
-    /// high bits.
+    /// Reads unsigned 32-bit fields from raw syscall arguments.
     ///
-    /// [`crate::request::classify`] gates every u32 slot it binds, so a
-    /// typed request never carries a narrowed field. An arm that reads
-    /// `Lv2Request::Unsupported`'s raw arguments has no such gate ahead
-    /// of it. Every such arm binds its u32 fields here, before its own
-    /// argument tests. That is the position the classifier's gate holds.
+    /// Check width before testing any syscall-specific argument. Return
+    /// `CELL_EINVAL` if this helper returns `None`, as
+    /// [`crate::request::classify`] does for typed requests.
     ///
-    /// The kernel answers a u32 field with high bits per call, not by
-    /// one rule: `_sys_prx_get_module_id_by_name` reads the low word of
-    /// its name pointer (`lv2_prx_module_id_by_name`), and
-    /// `sys_ppu_thread_get_priority` answers CELL_EFAULT for an out
-    /// pointer with bit 32 set (`lv2_arg_high_bits`). Neither arm binds
-    /// through here. For every arm that does, the console's answer is
-    /// unestablished.
-    ///
-    /// # Cross-module contract
-    ///
-    /// A caller answers `None` with `CELL_EINVAL`, the answer the
-    /// classifier gives a malformed request. This method records each
-    /// occurrence under `dispatch.arg_high_bits`.
+    /// This policy applies to these CellGov handlers. The kernel handles
+    /// high bits differently across syscalls.
     pub(in crate::host) fn narrow_u32_args<const N: usize>(
         &mut self,
         number: u64,
@@ -57,33 +42,26 @@ impl Lv2Host {
         Some(narrowed)
     }
 
-    /// Bind `N` `int`-typed guest fields out of the 64-bit argument
-    /// registers that carry them: each field is its register's low word.
+    /// Reads each signed 32-bit field from the low word of its register.
     ///
-    /// The `lv2_arg_high_bits` capture reads CELL_OK and priority 3000
-    /// back for `sys_ppu_thread_set_priority` with `0x1_0000_0BB8` and
-    /// with `0xFFFF_FFFF_0000_0BB8`. That call is the only `int` the
-    /// console has answered; for every other caller the low-word
-    /// reading is CellGov's, unestablished.
+    /// CellGov applies this rule to all callers of this helper. The capture
+    /// establishes it for `sys_ppu_thread_set_priority`.
+    ///
+    /// Facts: `lv2.ppu_thread.priority_low_word`.
     pub(in crate::host::dispatch_route) fn low_i32_args<const N: usize>(
         fields: [u64; N],
     ) -> [i32; N] {
         fields.map(|value| value as i32)
     }
 
-    /// Append the TTY buffer into the observability `tty_log` and
-    /// write `nwritten` back.
+    /// Records TTY bytes and reports the requested byte count.
     ///
-    /// An unmapped buffer skips the append and still reports `len`
-    /// written through `pwritelen` with CELL_OK. No established kernel
-    /// behaviour decides that answer: it is CellGov's own choice.
-    /// `dispatch.tty_write_buffer_unmapped` records each occurrence.
-    /// The arm reads no `fd`: every descriptor appends to the one log.
+    /// CellGov uses one log for all descriptors. For an unreadable buffer,
+    /// it records a diagnostic and still reports success with `len` bytes.
     ///
     /// # Errors
     ///
-    /// - `CELL_EFAULT` for a null `nwritten_ptr`. The append precedes
-    ///   this check.
+    /// - `CELL_EFAULT` for a null `nwritten_ptr`. The append precedes this check.
     pub(super) fn dispatch_tty_write(
         &mut self,
         buf_ptr: u32,
@@ -109,44 +87,23 @@ impl Lv2Host {
         self.immediate_write_u32(len, nwritten_ptr, requester, tick)
     }
 
-    /// Resolve the path at `path_ptr` against [`Self::prx_registry`]
-    /// for `_sys_prx_load_module` (480) and
-    /// `_sys_prx_load_module_on_memcontainer` (497).
+    /// Loads a fresh PRX instance for `sys_prx_load_module` or `sys_prx_load_module_on_memcontainer`.
     ///
-    /// Both syscalls share this arm. The arm does not read 497's
-    /// container argument.
+    /// Each instance starts in `Initialized`. Instances of a loaded firmware module
+    /// share its boot-linked image. CellGov ignores the container argument to syscall 497.
     ///
-    /// A registered path loads a fresh instance of the module, with a
-    /// new kernel id in the `Initialized` state, and answers that id as
-    /// the syscall code. The console loads a fresh instance on every
-    /// call: the `lv2_prx_load_cycle` and `lv2_prx_states*` captures get
-    /// a new id for each load of `libadec.sprx`. CellGov's instance
-    /// shares the image the boot loaded, since the boot already linked
-    /// every import against it.
-    ///
-    /// Miss handling: a `/dev_flash/sys/external/` path whose stem
-    /// names a module retail firmware ships (see
-    /// `firmware_modules::FIRMWARE_MODULE_STEMS`) but is absent from
-    /// the loaded firmware registers a stub entry under a real kernel
-    /// id, and a repeat load instances that stub as above. Any other
-    /// miss is `CELL_ENOENT`.
-    ///
-    /// The stub models no kernel behaviour. A console's `dev_flash`
-    /// always holds the module, so the case cannot arise there. The
-    /// stub keeps a boot moving when CellGov's installed firmware lacks the
-    /// module, and `prx_load_hle_stub_count` counts each one.
+    /// For a missing retail module under `/dev_flash/sys/external/`, CellGov
+    /// registers a stub with its own module ID. A repeat load creates an
+    /// instance of that stub.
     ///
     /// # Errors
     ///
-    /// - `CELL_EFAULT` when the pointer is unreadable or no NUL
-    ///   terminator appears within the 256-byte cap.
-    /// - `CELL_ENOMEM` when the registry has no kernel id left for a
-    ///   fresh instance. CellGov chose this answer; no capture spends
-    ///   the id space.
-    /// - `CELL_ENOENT` for non-UTF-8 path bytes (CellGov-side
-    ///   narrowing: such a path cannot name anything in the installed firmware).
-    /// - `CELL_EINVAL` when `path_arg` carries high bits, per
-    ///   [`Self::narrow_u32_args`].
+    /// - `CELL_EFAULT` for an unreadable path or no NUL within 256 bytes.
+    /// - `CELL_ENOMEM` if the registry has no ID for a fresh instance.
+    /// - `CELL_ENOENT` for a missing path or a path that is not UTF-8.
+    /// - `CELL_EINVAL` if `path_arg` has high bits.
+    ///
+    /// Facts: `lv2.prx.load_fresh_id`.
     pub(super) fn resolve_prx_load(
         &mut self,
         number: u64,
@@ -196,8 +153,11 @@ impl Lv2Host {
         Lv2Dispatch::immediate(errno::CELL_ENOENT.into())
     }
 
-    /// Immediate dispatch writing `value` (BE u32) to `ptr` with
-    /// `CELL_EFAULT` on null `ptr`.
+    /// Stages a big-endian 32-bit write.
+    ///
+    /// # Errors
+    ///
+    /// Returns `CELL_EFAULT` if `ptr` is null.
     pub(in crate::host) fn immediate_write_u32(
         &self,
         value: u32,

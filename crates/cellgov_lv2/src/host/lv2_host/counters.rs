@@ -12,10 +12,8 @@ impl Lv2Host {
         self.state.lwmutex_holds.get(tid).copied().unwrap_or(0)
     }
 
-    /// Bumps the count for a first-acquire (FREE -> tid) or a
-    /// kernel-side transfer. Recursive re-acquires (tid already
-    /// the owner) are tracked elsewhere and must not pass through
-    /// this entry.
+    /// Count a first acquisition or kernel transfer of an lwmutex.
+    /// The user-space lock record holds the recursion count.
     pub fn lwmutex_holds_inc(&mut self, tid: PpuThreadId) {
         let count = self.lwmutex_holds_for(tid);
         debug_assert!(count < u32::MAX, "lwmutex hold count overflow on {tid:?}",);
@@ -24,8 +22,7 @@ impl Lv2Host {
             .insert(tid, count.saturating_add(1));
     }
 
-    /// Release builds saturate at 0 so a leak does not corrupt
-    /// downstream counters.
+    /// In release builds the count saturates at zero.
     pub fn lwmutex_holds_dec(&mut self, tid: PpuThreadId) {
         if let Some(&count) = self.state.lwmutex_holds.get(tid) {
             debug_assert!(count > 0, "lwmutex hold count underflow on {tid:?}",);
@@ -59,8 +56,8 @@ impl Lv2Host {
         }
     }
 
-    /// See [`process::ProcessCounts::fs_fd_inc`](crate::host::process::ProcessCounts::fs_fd_inc) for the no-decrement
-    /// contract.
+    /// See [`ProcessCounts::fs_fd_inc`](crate::host::process::ProcessCounts::fs_fd_inc) for the
+    /// count across closes.
     pub(in crate::host) fn fs_fd_count_inc(&mut self) {
         self.state.process_counts.fs_fd_inc();
     }

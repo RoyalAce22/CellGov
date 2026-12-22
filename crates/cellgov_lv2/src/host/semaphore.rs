@@ -1,18 +1,7 @@
-//! LV2 dispatch for counting semaphores.
+//! LV2 dispatch for counting semaphores. The count cannot exceed the maximum.
+//! A post gives permits to parked waiters before it adds any remaining permits to the count.
 //!
-//! Invariant: count never exceeds `max`. A post with a parked waiter hands
-//! off directly without incrementing; over-max post with no waiter is EBUSY.
-//!
-//! The console capture of `tests/micro/lv2/lv2_semaphore_refusals_wakes`
-//! pins the count ranges create refuses, the answer on id 0 and a
-//! destroyed id for every call that takes an id, and the waiters a post
-//! wakes.
-//! The console capture of `tests/micro/lv2/lv2_semaphore_gates` settles the
-//! create order of a null attribute block, the bounds and a null id
-//! pointer, the get_value order of the id and the out-pointer, and the
-//! zero-count post refusal. Every other gate order below is CellGov's
-//! own. The console capture of `tests/micro/lv2/lv2_destroy_parked` settles
-//! destroy's `CELL_EBUSY` with a parked waiter, who stays parked.
+//! Facts: `topic:lv2.semaphore.host_dispatch`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
@@ -39,10 +28,8 @@ impl Lv2Host {
         rt: &dyn Lv2Runtime,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
-        // The console capture of tests/micro/lv2/lv2_semaphore_gates fixes
-        // the order: a null attribute block is EFAULT before the
-        // bounds are checked, and out-of-range bounds are EINVAL
-        // before a null id pointer is EFAULT.
+        // An unreadable attribute block takes precedence over invalid bounds.
+        // Invalid bounds take precedence over a null ID pointer.
         if attr_ptr == 0 {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         }
@@ -54,20 +41,13 @@ impl Lv2Host {
         use cellgov_ps3_abi::lv2::sync::{
             SYS_SYNC_FIFO, SYS_SYNC_NOT_PROCESS_SHARED, SYS_SYNC_PRIORITY, SYS_SYNC_PROCESS_SHARED,
         };
-        // A memset-zero block fails this check: no protocol value is 0.
         if protocol != SYS_SYNC_FIFO && protocol != SYS_SYNC_PRIORITY {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
-        // The console capture of tests/micro/lv2/lv2_sync_attr_values creates
-        // a semaphore for the two pshared enumerants alone.
         let pshared = attr.u32_at(attr_layout::PSHARED_OFFSET);
         if pshared != SYS_SYNC_PROCESS_SHARED && pshared != SYS_SYNC_NOT_PROCESS_SHARED {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
-        // The console capture of
-        // tests/micro/lv2/lv2_semaphore_refusals_wakes refuses
-        // `max == 0`, `max < 0` and `initial > max`. It accepts a
-        // negative initial count under a positive maximum.
         if max <= 0 || initial > max {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
@@ -80,8 +60,7 @@ impl Lv2Host {
         match self.state.semaphores.create_with_id(id, initial, max) {
             Ok(()) => {}
             Err(crate::sync_primitives::SemaphoreCreateError::IdCollision(_)) => {
-                // Host-invariant break; ENOMEM is the best-effort errno
-                // (no Cell OS code maps to "allocator handed me a live id").
+                // The semaphore table asserts in debug builds if the allocator returns a live ID.
                 self.release_id(id);
                 return Lv2Dispatch::immediate(errno::CELL_ENOMEM.into());
             }
@@ -113,15 +92,9 @@ impl Lv2Host {
             None => Lv2Dispatch::immediate(errno::CELL_ESRCH.into()),
             Some(crate::sync_primitives::SemaphoreWait::Acquired) => Lv2Dispatch::immediate(0),
             Some(crate::sync_primitives::SemaphoreWait::Empty) => {
-                // A finite timeout parks like any wait; the runtime's
-                // timer-wake queue expires it with ETIMEDOUT at the
-                // deadline.
                 match self.state.semaphores.enqueue_waiter(id, caller) {
                     Ok(()) => {}
-                    // Both branches are host-invariant breaks (try_wait
-                    // confirmed the id; a blocked caller cannot re-enter
-                    // wait). ESRCH because real sys_semaphore_wait never
-                    // returns EDEADLK.
+                    // The preceding check establishes that the ID exists. A parked caller cannot call wait again.
                     Err(
                         crate::sync_primitives::SemaphoreEnqueueError::UnknownId
                         | crate::sync_primitives::SemaphoreEnqueueError::DuplicateWaiter,
@@ -155,9 +128,7 @@ impl Lv2Host {
         requester: UnitId,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
-        // The id is checked before the out-pointer: the console
-        // capture of tests/micro/lv2/lv2_semaphore_gates answers ESRCH
-        // for a stale id with a null out-pointer.
+        // An unknown ID takes precedence over a null output pointer.
         let Some(entry) = self.state.semaphores.lookup(id) else {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         };
@@ -169,26 +140,14 @@ impl Lv2Host {
     }
 
     pub(super) fn dispatch_semaphore_post(&mut self, id: u32, val: i32) -> Lv2Dispatch {
-        // Error order: id lookup, then val<=0, then overflow-vs-max.
-        // The console capture of
-        // tests/micro/lv2/lv2_semaphore_refusals_wakes posts 1, 0 and -1
-        // to id 0 and to a destroyed id and gets ESRCH each time. The
-        // console capture of tests/micro/lv2/lv2_semaphore_gates posts 0
-        // and -1 to a live id and gets EINVAL for both, with the count
-        // unchanged.
-        //
-        // The overflow check folds in waiters: post(N) wakes up to N
-        // waiters and only the leftover counts toward `max`. The
-        // refusals-and-wakes capture settles that half -- see
-        // `post_and_wake_n`.
+        // Check the ID before the post count. Only permits that exceed the waiter count add to the semaphore count.
         let Some(entry) = self.state.semaphores.lookup(id) else {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         };
         if val <= 0 {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
-        // In i64: a negative count from a negative initial count would
-        // overflow `max - count` in i32.
+        // The count can be negative, so compute `max - count` in i64.
         let waiters_len = entry.waiters().len() as i64;
         let leftover = (i64::from(val) - waiters_len).max(0);
         if leftover > i64::from(entry.max()) - i64::from(entry.count()) {

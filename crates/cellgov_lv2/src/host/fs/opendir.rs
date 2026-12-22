@@ -13,33 +13,26 @@ use super::ptr::out_ptr_writable;
 use cellgov_time::GuestTicks;
 
 impl Lv2Host {
-    /// `sys_fs_opendir` -- snapshot a host-mounted directory and
-    /// allocate a directory fd over its entries. Directories come from
-    /// the mount table alone, so a manifest path never names one. Every
-    /// root that holds the directory contributes to one listing. A name
-    /// several roots hold takes its entry from the earliest root.
-    ///
-    /// The listing starts with `.` and `..`, both directories, as the
-    /// `lv2_fs_answers` capture reads them. The console then lists the
-    /// other entries in the order they were created; a host directory
-    /// keeps no such order, so CellGov lists them in lexicographic
-    /// byte order.
+    /// Opens a snapshot of a mounted directory.
+    /// The listing starts with `.` and `..`, then uses UTF-8 byte order. The console probe lists
+    /// the remaining entries in creation order.
     ///
     /// # Errors
     ///
     /// In precedence order:
-    /// 1. `fd_out_ptr` NULL / misaligned / unwritable -> CELL_EFAULT.
-    /// 2. `path_ptr` unmapped -> CELL_EFAULT; a path or a name in it
-    ///    over the limit -> CELL_ENAMETOOLONG.
-    /// 3. Non-UTF-8 path -> CELL_ENOENT.
-    /// 4. No matching mount prefix -> CELL_ENOTMOUNTED, or CELL_ENOENT
-    ///    when the root is one a game process finds mounted
-    ///    (`unmounted_answer`).
-    /// 5. Host path not-a-directory -> CELL_ENOTDIR; missing ->
-    ///    CELL_ENOENT; IO error -> CELL_EIO; `..` traversal ->
-    ///    CELL_EACCES.
-    /// 6. Otherwise CELL_OK with one fd-write effect, or CELL_EMFILE
-    ///    when the fd allocator is exhausted.
+    ///
+    /// 1. `CELL_EFAULT` if the descriptor output pointer is invalid or misaligned.
+    /// 2. `CELL_EFAULT` if the path is unreadable, or `CELL_ENAMETOOLONG` if a path limit is exceeded.
+    /// 3. `CELL_ENOENT` if the path is invalid UTF-8.
+    /// 4. [`unmounted_answer`] supplies the error if no mount matches.
+    /// 5. Host lookup failures:
+    ///    - `CELL_ENOTDIR` if the first matching path names a file.
+    ///    - `CELL_ENOENT` if the directory is absent.
+    ///    - `CELL_EACCES` for path traversal or a host permission error.
+    ///    - `CELL_EIO` for other host lookup errors.
+    /// 6. `CELL_EMFILE` if the allocator has no descriptors left.
+    ///
+    /// Facts: `lv2.fs.directory_entry_order`.
     pub(in crate::host) fn dispatch_fs_opendir(
         &mut self,
         path_ptr: u32,

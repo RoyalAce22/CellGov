@@ -1,7 +1,4 @@
-//! Top-level dispatch routing for [`Lv2Host`].
-//!
-//! Per-arm shape and citations live with the extracted `dispatch_*`
-//! methods; shared helpers live in [`super::helpers`].
+//! Routes syscall requests for [`Lv2Host`].
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::{
@@ -15,16 +12,8 @@ use crate::request::Lv2Request;
 use crate::host::{Lv2Host, Lv2Runtime};
 
 impl Lv2Host {
-    /// Dispatch one syscall request.
-    ///
-    /// # Cross-module contract
-    ///
-    /// Called once per PPU syscall yield, synchronously inside the
-    /// runtime's `step()`. The returned [`Lv2Dispatch`] is the
-    /// host's complete response; guest-memory writes ride as
-    /// `Effect`s the runtime feeds into the commit pipeline.
-    /// `rt.current_tick()` is snapshotted on entry so every effect
-    /// is stamped at the triggering syscall's tick.
+    /// Dispatch one syscall request when the caller has no source ordinal.
+    /// The returned [`Lv2Dispatch`] carries the effects for the caller to apply.
     pub fn dispatch(
         &mut self,
         request: Lv2Request,
@@ -59,8 +48,7 @@ impl Lv2Host {
         let census_refuses = self.census_refuses(&request, ordinal);
         let arm: &'static str = crate::request::Lv2RequestKind::from(&request).into();
         let wait_timeout = request.wait_timeout_usec();
-        // Census refusals still pass the common observation point below:
-        // Lv2Observability promises to count every non-zero immediate return.
+        // Census refusals pass the same observation point as handler returns.
         let out = if census_refuses {
             Lv2Dispatch::immediate(errno::CELL_ENOSYS.into())
         } else {
@@ -77,10 +65,8 @@ impl Lv2Host {
                     .entry((arm, *code))
                     .or_insert(0) += 1;
             }
-            // Both park shapes register a wake deadline (the runtime's
-            // `register_wait_deadline` covers `Block` and `BlockAndWake`);
-            // `sys_cond_wait` parks via `BlockAndWake` when releasing the
-            // mutex transfers ownership.
+            // Both park results can carry a wake deadline. A condition-variable
+            // wait can also wake the thread that receives the mutex.
             Lv2Dispatch::Block { .. } | Lv2Dispatch::BlockAndWake { .. } => {
                 if let Some(timeout) = wait_timeout {
                     *self.obs.park_timeouts.entry((arm, timeout)).or_insert(0) += 1;
@@ -91,9 +77,9 @@ impl Lv2Host {
         out
     }
 
-    /// Whether the firmware's syscall census has no entry at `ordinal`,
-    /// so the call answers `CELL_ENOSYS`. A hypercall, a call with no
-    /// ordinal, and a host with no firmware identity are never refused.
+    /// Returns whether the firmware census omits `ordinal`.
+    ///
+    /// The census applies to a syscall with a known ordinal and firmware.
     fn census_refuses(&self, request: &Lv2Request, ordinal: Option<usize>) -> bool {
         if matches!(request, Lv2Request::Hypercall { .. }) {
             return false;
@@ -107,8 +93,6 @@ impl Lv2Host {
         )
     }
 
-    /// Split from [`Self::dispatch`] so every arm's return passes one
-    /// observation point.
     fn dispatch_routed(
         &mut self,
         request: Lv2Request,
@@ -650,11 +634,7 @@ impl Lv2Host {
             Lv2Request::SsAccessControlEngine { pkg_id, a2, .. } => {
                 self.dispatch_ss_access_control_engine(pkg_id, a2, requester, tick)
             }
-            // Both signatures place `path` at arg 0. liblv2.sprx's
-            // wrappers for 480 and 497 each forward their own first
-            // argument, the module path, into arg 0 unchanged. 497
-            // carries an extra memory container, but it does not
-            // shift that slot.
+            // Both liblv2.sprx wrappers pass the path in argument 0.
             Lv2Request::Unsupported {
                 number: syscall::SYS_PRX_LOAD_MODULE,
                 args,

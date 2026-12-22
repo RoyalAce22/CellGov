@@ -1,10 +1,5 @@
-//! LV2 dispatch for condition variables.
-//!
-//! Two-hop cond-wake protocol: `cond_wait` drops the caller's mutex
-//! and parks on the cond; `cond_signal*` moves the waker off the
-//! cond, tries to reacquire the mutex, and either wakes with
-//! `ReturnCode{0}` or re-parks on the mutex waiter list so the next
-//! unlock-wake resolves it. Signals are non-sticky.
+//! LV2 dispatch for condition variables. A signal applies only to current waiters.
+//! Before a signaled waiter resumes, it acquires the mutex or waits on that mutex for ownership.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
@@ -32,13 +27,9 @@ impl Lv2Host {
         rt: &dyn Lv2Runtime,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
-        // The kernel reads the whole attribute block before it looks at
-        // the mutex id. The console captures of
-        // tests/micro/lv2/lv2_semaphore_gates (name bytes unmapped) and
-        // tests/micro/lv2/lv2_cond_create_gates (null block, null id pointer,
-        // stale mutex) show each answer and that order. A null id pointer
-        // is EFAULT, but no capture orders it against a stale mutex, so
-        // its place last is unestablished.
+        // Read the entire attribute block before the mutex lookup.
+        // The null id pointer check follows the mutex lookup in CellGov.
+        // Facts: `lv2.cond.create_attribute_order`, `lv2.cond.create_null_output`.
         use cellgov_ps3_abi::lv2::sync::cond_attribute as attr_layout;
         let attr = match attr_ptr {
             0 => None,
@@ -51,12 +42,7 @@ impl Lv2Host {
         let Some(attr) = attr else {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         };
-        // The console capture of tests/micro/lv2/lv2_sync_attr_values refuses
-        // every pshared value outside the two enumerants. The capture of
-        // tests/micro/lv2/lv2_cond_pshared shows a process-shared cond held to
-        // the mutex's rules -- a nonzero key and an attach flag of 1 to 3
-        // -- and refused on a mutex that is not process-shared. No capture
-        // orders the key and flag checks against a stale mutex.
+        // Facts: `lv2.cond.create_pshared_values`, `lv2.cond.create_shared_key`, `lv2.cond.create_shared_flags`, `lv2.cond.create_shared_mutex`.
         let pshared = attr.u32_at(attr_layout::PSHARED_OFFSET);
         if pshared != SYS_SYNC_PROCESS_SHARED
             && pshared != cellgov_ps3_abi::lv2::sync::SYS_SYNC_NOT_PROCESS_SHARED
@@ -94,9 +80,6 @@ impl Lv2Host {
         }
         let bound = self.state.mutexes.bind_cond(mutex_id, shared);
         debug_assert!(bound, "mutex 0x{mutex_id:08x} vanished after its lookup");
-        // The attribute's key field carries meaning only when
-        // attr_pshared selects a process-shared cond. A
-        // process-private cond has no key, so its effective key is 0.
         if let Some(ipc_key) = cond_attr_ipc_key(attr_ptr, rt) {
             if ipc_key != 0 {
                 self.derived.cond_ipc_keys.insert(id, ipc_key);
@@ -131,12 +114,8 @@ impl Lv2Host {
         Lv2Dispatch::immediate(0)
     }
 
-    /// Ring-state-aware wake for the cellSysutil cond\[1\]
-    /// (mid-record refill) waits: a wait on a cond whose create-time
-    /// ipc_key is `CELLSYSUTIL_COND1_IPC_KEY_BASE + slot` returns
-    /// CELL_OK immediately when that slot's seeded ring still has
-    /// unconsumed data (cursor < limit). cond\[0\] record-finish waits
-    /// are producer-fed and not synthesized here.
+    /// Checks whether the seeded cellSysutil ring can satisfy a mid-record refill wait immediately.
+    /// Record-finish waits still require a signal from the producer.
     fn cond_ring_wake_check(&mut self, id: u32, rt: &dyn Lv2Runtime) -> bool {
         let Some(&ipc_key) = self.derived.cond_ipc_keys.get(&id) else {
             return false;
@@ -163,7 +142,6 @@ impl Lv2Host {
         false
     }
 
-    /// Bump the namespace wait / signal witness for a keyed cond.
     fn note_system_ipc_cond_event(&mut self, id: u32, signal: bool) {
         let Some(&ipc_key) = self.derived.cond_ipc_keys.get(&id) else {
             return;
@@ -179,9 +157,7 @@ impl Lv2Host {
         self.obs.system_ipc_witness.note_key(ipc_key);
     }
 
-    /// Bump the producer-wait witness when a park lands on a
-    /// cellSysutil cond\[0\] (record-finish wait for the next
-    /// producer record).
+    /// Counts record-finish waits by cellSysutil ring slot.
     fn note_cond_park_after_seed(&mut self, id: u32) {
         let Some(&ipc_key) = self.derived.cond_ipc_keys.get(&id) else {
             return;
@@ -274,9 +250,7 @@ impl Lv2Host {
         }
     }
 
-    /// Put `caller` on cond `id`'s waiter list, or answer the errno the
-    /// wait returns. `duplicate_site` names the invariant break for a
-    /// caller already on the list.
+    /// Uses `duplicate_site` to identify an invariant break if `caller` already waits on the condition variable.
     fn cond_park_caller(
         &mut self,
         id: u32,
@@ -355,10 +329,7 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EPERM.into());
         }
         let target = PpuThreadId::new(target_thread as u64);
-        // A thread id that names no thread is ESRCH, as the console
-        // capture of tests/micro/lv2/lv2_mutex_cond_rwlock_rows answers for
-        // a live cond. A live thread that is not waiting on this cond
-        // stays EPERM; no capture settles that row.
+        // Facts: `lv2.cond.signal_to_unknown_thread`.
         if self.state.ppu_threads.get(target).is_none() {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         }
@@ -420,12 +391,10 @@ impl Lv2Host {
         cond_wake_dispatch(waker_unit, code, woken)
     }
 
-    /// Re-acquire mutex `mutex_id` for the signalled cond waiter `waker`.
+    /// Reports the wait result and whether the waiter can resume after a signal.
     ///
-    /// Returns the code the wait returns and whether the waiter wakes
-    /// now. A waiter that does not wake waits on the mutex. A waiter
-    /// that the mutex cannot take wakes with ESRCH, so no waiter stays
-    /// asleep with no wake to come.
+    /// The caller stages the result even when the waiter moves to the mutex queue.
+    /// If the mutex cannot accept the waiter, the caller wakes it with `CELL_ESRCH`.
     fn cond_reacquire_outcome(
         &mut self,
         waker: PpuThreadId,
@@ -458,22 +427,15 @@ impl Lv2Host {
     }
 }
 
-/// The invariant-break labels one cond re-acquire site reports under.
 struct ReacquireSites {
-    /// A contended mutex that refused the waiter.
     enqueue: &'static str,
-    /// A mutex that no longer exists.
     destroyed: &'static str,
 }
 
-/// Effective ipc_key from a [`cond_attribute`] block: its `ipc_key`
-/// when `pshared` selects a process-shared cond, and 0 otherwise.
+/// Reads the effective IPC key from the condition variable attributes.
 ///
-/// Returns `None` when a word this read needs is unmapped. The read
-/// takes the two fields separately, so a process-private block
-/// returns 0 even when the `ipc_key` word is unmapped.
-///
-/// [`cond_attribute`]: cellgov_ps3_abi::lv2::sync::cond_attribute
+/// A process-private attribute block returns 0 even if the IPC key word is unmapped.
+/// The function returns `None` if it needs to read an unmapped word.
 fn cond_attr_ipc_key(attr_ptr: u32, rt: &dyn Lv2Runtime) -> Option<u64> {
     use cellgov_ps3_abi::lv2::sync::cond_attribute as attr_layout;
     let base = u64::from(attr_ptr);
@@ -493,10 +455,7 @@ fn wake_with(
     response_updates.push((unit, PendingResponse::ReturnCode { code }));
 }
 
-/// Single-target `Lv2Dispatch::WakeAndReturn` with one `ReturnCode`.
-///
-/// `woken=true` places `unit` in `woken_unit_ids`; `false` records
-/// only a `response_updates` entry (re-parked on a mutex).
+/// Stages the waiter response and wakes the waiter if it acquired the mutex.
 fn cond_wake_dispatch(unit: UnitId, code: u64, woken: bool) -> Lv2Dispatch {
     Lv2Dispatch::WakeAndReturn {
         code: 0u64,

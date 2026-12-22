@@ -1,26 +1,17 @@
-//! Shared-memory handle table backing 332 / 362 / 334.
-//!
-//! # Cross-module contract
-//!
-//! 332 / 362 mint a fresh `mem_id` and record `(size, align)` here;
-//! 334 looks the entry up and emits a pending region-install request
-//! the runtime drains after dispatch, and 335 emits the matching
-//! removal. Dispatch handlers live in
-//! `host::dispatch_route::unsupported_arms::memory`; this module is
-//! data only.
+//! Records the shared-memory segments and address windows that the mmapper dispatch handlers
+//! use.
+//! The runtime drains the pending installs and removals after dispatch.
 
 use cellgov_mem::lanes::{source, LaneMap, LaneValue, ObjectLanes};
 
-/// One shared-memory handle recorded by 332 or 362.
+/// A shared-memory handle from syscall 332 or 362.
+/// The page granule `align` comes from the caller's flags.
+/// A syscall 337 that fails after claiming a map increments `stuck_maps` and keeps the segment
+/// busy.
 ///
-/// `align` is the page granule the caller's `flags` name: libaudio.prx
-/// rounds its request up to 64 KiB and passes 0x200 in the same
-/// `sys_mmapper_allocate_shared_memory` call.
+/// libaudio.prx uses the 64 KiB flag and rounds its request to that page size.
 ///
-/// `stuck_maps` counts the maps a 337 refused with `CELL_EFAULT` after
-/// after it took them: the `lv2_mmapper_unmap` capture shows such a
-/// segment answering `CELL_EBUSY` to every later free, with no window
-/// left to unmap.
+/// Facts: `lv2.mmapper.failed_map_busy`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct MmapperHandle {
     pub size: u32,
@@ -51,10 +42,9 @@ impl LaneValue for ParkedContents {
 #[derive(Debug, Clone)]
 pub(crate) struct MmapperHandleTable {
     handles: LaneMap<u32, MmapperHandle>,
-    /// The contents of each segment an unmap left with no window, until
-    /// a map takes them back: the `lv2_mmapper_remap` capture shows a
-    /// word written through one window read back through a later map of
-    /// the segment, by 334 at another address and by 337.
+    /// Contents of segments with no mapped window, retained until the next map.
+    ///
+    /// Facts: `lv2.mmapper.remap_retains_bytes`.
     parked: LaneMap<u32, ParkedContents>,
 }
 
@@ -130,12 +120,11 @@ impl MmapperHandleTable {
     }
 }
 
-/// An address area `sys_mmapper_allocate_address` (330) reserved: its
-/// size and the page size its `flags` named.
+/// An address area reserved by `sys_mmapper_allocate_address`.
+/// A map must start at a multiple of the area's page size. The segment's granule must be at
+/// least that large.
 ///
-/// The `lv2_mmapper_map` and `lv2_mmapper_map_64k` captures show the page
-/// size deciding a map: the base a 334 names must be a multiple of it,
-/// and a segment whose own granule is finer than it is refused.
+/// Facts: `lv2.mmapper.map_base_alignment`, `lv2.mmapper.map_segment_granule`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct MmapperArea {
     pub size: u32,
@@ -149,15 +138,13 @@ impl LaneValue for MmapperArea {
     }
 }
 
-/// The lane object of a `(pid, base)` key: the pid in the high word.
-/// Every pid is nonzero, so the object needs more than the 32 packed
-/// object bits and each entry's lanes take the mixer term.
+/// The lane object packs the pid above the base in the `(pid, base)` key.
+/// Every pid is nonzero, so each entry's lanes use the mixer term.
 pub(crate) fn pid_base_object((pid, base): (u32, u32)) -> u64 {
     u64::from(pid) << 32 | u64::from(base)
 }
 
-/// A window 334 or 337 mapped and no 335 unmapped: the segment it views
-/// and the window's length, the segment's size.
+/// A mapped window holds the segment id and the segment's size in bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct MmapperWindow {
     pub mem_id: u32,
@@ -200,11 +187,8 @@ pub(crate) struct PendingRegionInstall {
     pub ipc_key: Option<u64>,
 }
 
-/// Deterministic boot-state writes applied when the shm registered
-/// under `shm_ipc_key` is first mapped into guest memory (334 / 337).
-///
-/// Models system state an external firmware producer would have
-/// established before the title ran.
+/// Writes that model firmware state at boot.
+/// The host applies them at the first map of the segment under `shm_ipc_key`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SystemStateSeed {
     /// Must match a key later passed to a keyed 332.

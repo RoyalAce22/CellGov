@@ -1,22 +1,9 @@
-//! LV2's answer to a write to an SPU thread's outbound interrupt
-//! mailbox: a user event on the queue connected to one of the thread's
-//! event ports.
+//! Delivers user events from the outbound interrupt mailbox to a thread's connected queue.
 //!
-//! The `spu_intr_mbox_to_event_queue` console capture shows LV2 read
-//! the word as [`user_event`] lays it out. The event carries:
+//! A send returns an LV2 code to the inbound mailbox. A [`user_event::THROW`]
+//! sends without a mailbox reply.
 //!
-//! - source [`event::THREAD_USER_KEY`];
-//! - data1: the thread id;
-//! - data2: the port in the high word, data0 in the low;
-//! - data3: the word the thread wrote to `SPU_WrOutMbox`.
-//!
-//! A send reads one answer from its inbound mailbox:
-//!
-//! - `CELL_OK`: the queue takes the event;
-//! - `CELL_EBUSY`: the queue is full;
-//! - `CELL_ENOTCONN`: the port has no queue.
-//!
-//! [`user_event::THROW`] says what a throw gets.
+//! Facts: `lv2.spu.user_event.layout`, `lv2.spu.user_event.send_ok`, `lv2.spu.user_event.send_busy`, `lv2.spu.user_event.send_not_connected`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
@@ -42,9 +29,7 @@ impl Lv2Host {
     /// `data3` is the word the thread wrote to `SPU_WrOutMbox` before
     /// it, or `None` when that mailbox is empty.
     ///
-    /// A send to a destroyed queue gets `CELL_ENOTCONN`, as if the port
-    /// had no queue. The `spu_intr_mbox_edges` console capture destroys
-    /// a connected queue and reads that answer.
+    /// A send to a destroyed queue returns `CELL_ENOTCONN`, as in `spu_intr_mbox_edges`.
     ///
     /// # Errors
     ///

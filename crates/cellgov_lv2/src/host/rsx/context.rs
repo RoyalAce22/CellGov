@@ -15,26 +15,19 @@ use super::state::{SysRsxContext, RSX_CONTEXT_ID};
 use cellgov_time::GuestTicks;
 
 impl Lv2Host {
-    /// `sys_rsx_context_allocate` (670): open the context window, create
-    /// the handler event-queue/port pair, and hand the guest the window's
-    /// three blocks (libgcm adds `control_register::PUT_OFFSET` to
-    /// `dma_control` for the put slot).
+    /// Opens the RSX context window and returns the addresses of its three blocks.
     ///
-    /// The window opens `region::WINDOW_OFFSET` into the lowest area
-    /// granule the caller's process holds nothing in, as the
-    /// `lv2_rsx_answers` and `lv2_rsx_window_held` captures read it:
-    /// the DMA control block at its base, the driver-info block one
-    /// megabyte above it and the reports block two. The runtime maps the
-    /// window in the caller's space before the batch commits, so the
-    /// reports and driver-info init fills go out as effects in the same
-    /// batch as the four out-pointer writes.
+    /// The window starts in the lowest free area granule of the caller's process.
+    /// The runtime maps it before commit so the initial block contents and the
+    /// four output writes commit in the same batch.
     ///
     /// # Errors
     ///
-    /// `CELL_EINVAL` on double-allocate (single-context invariant);
-    /// `CELL_ENOMEM` when no area granule is free, which no capture
-    /// shows; `CELL_EAGAIN` when the kernel-id table has no id for the
-    /// queue.
+    /// - `CELL_EINVAL` if the context already exists.
+    /// - `CELL_ENOMEM` if no area granule is free.
+    /// - `CELL_EAGAIN` if the kernel cannot allocate a queue id.
+    ///
+    /// Facts: `lv2.rsx.window_held_first`, `lv2.rsx.window_held_multiple`.
     #[allow(clippy::too_many_arguments)]
     pub(in crate::host) fn dispatch_sys_rsx_context_allocate(
         &mut self,
@@ -55,8 +48,7 @@ impl Lv2Host {
         let Some(granule_base) = self.free_area_base(pid, granule) else {
             return Lv2Dispatch::immediate(errno::CELL_ENOMEM.into());
         };
-        // port_id == queue_id: single kernel id for the 1:1 port/queue
-        // binding driver_info.handler_queue exposes.
+        // The driver exposes this id for the handler queue and its paired port.
         let Some(queue_id) = self.alloc_id(requester, SYS_EVENT_QUEUE_OBJECT) else {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         };
@@ -141,13 +133,11 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_rsx_context_free` (671): no-op in the single-context model;
-    /// logs an invariant break so a free-then-realloc caller is traceable.
+    /// Checks the context id and leaves the context allocated.
     ///
     /// # Errors
     ///
-    /// `CELL_EINVAL` for an id that names no allocated context, as the
-    /// `lv2_rsx_answers` capture reads for `0xDEAD`.
+    /// `CELL_EINVAL` if the id names no allocated context, as in `lv2_rsx_answers`.
     pub(in crate::host) fn dispatch_sys_rsx_context_free(
         &mut self,
         context_id: u32,

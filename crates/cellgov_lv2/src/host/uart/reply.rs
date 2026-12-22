@@ -2,11 +2,10 @@
 
 use cellgov_ps3_abi::lv2::uart as av;
 
-/// Replies staged while one send's packets execute. The AV manager
-/// keeps two staging buffers and commits the plain one before the
-/// system-controller one; events go straight to the stream after
-/// both. The overflow checks every command makes look at the plain
-/// buffer only.
+/// Stages replies during one send.
+///
+/// The AV manager commits plain replies, system-controller replies, then events.
+/// Command overflow checks use the plain reply buffer.
 #[derive(Debug, Default)]
 pub(super) struct ReplyBatch {
     pub(super) plain: Vec<u8>,

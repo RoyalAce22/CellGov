@@ -17,16 +17,16 @@ const _: () = assert!(
 );
 
 impl Lv2Host {
-    /// `sys_rsx_device_map` (675): write [`device_map::ADDR`] as 8-byte BE u64
-    /// into `dev_addr` OUT for `dev_id == 8`. `a2` is documented unused and
-    /// left untouched. Idempotent across repeated calls.
+    /// Writes [`device_map::ADDR`] as a big-endian u64 for device 8.
+    ///
+    /// Repeated calls return the same address. The syscall ignores `a2`.
     ///
     /// # Errors
     ///
-    /// Both paths record an invariant break.
+    /// - `CELL_EINVAL` if `dev_id` is outside the supported set.
+    /// - `CELL_EFAULT` if `dev_addr` is null.
     ///
-    /// - `CELL_EINVAL` for any `dev_id` other than `8`.
-    /// - `CELL_EFAULT` for a null `dev_addr` pointer.
+    /// Both errors record an invariant break.
     pub(in crate::host) fn dispatch_sys_rsx_device_map(
         &mut self,
         dev_addr_ptr: u32,

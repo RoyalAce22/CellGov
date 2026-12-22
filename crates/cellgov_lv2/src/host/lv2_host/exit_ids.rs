@@ -13,7 +13,6 @@ use crate::ppu_thread::PpuThreadId;
 
 use super::model::Lv2Host;
 
-/// Whether sync table `$table` holds `$id` with a thread waiting on it.
 macro_rules! has_waiters {
     ($table:expr, $id:expr) => {
         $table
@@ -23,24 +22,17 @@ macro_rules! has_waiters {
 }
 
 impl Lv2Host {
-    /// Release the kernel ids process `pid` held, which exited, and
-    /// drop the object behind each. The console keeps one id table per
-    /// process, so no id of an exited process stays live.
+    /// Release the kernel ids of an exited process and remove their objects.
     ///
-    /// An object another process can still reach keeps its id and
-    /// stays: one registered under an IPC key, a shared-memory segment
-    /// a window still holds busy, and an object a thread outside `pid`
-    /// waits on or holds. Config and usbd handles stay too, since
-    /// closing them notifies other processes. `process_exit_retained_ids`
-    /// counts each kept id. What the console does with such
-    /// an object is unestablished: a game process cannot run beside a
-    /// second process of its own.
+    /// The following objects keep their ids:
     ///
-    /// The RSX context goes with the process whose id names its event
-    /// queue, which is the process that allocated it: an exit that drops
-    /// that queue tears the context down, its window closes and the
-    /// area search grants the window's granule again. No capture shows
-    /// what the console does to a context a process leaves behind.
+    /// - An object under an IPC key or a shared-memory segment that a window still maps.
+    /// - An object that a thread from another process holds or waits on.
+    /// - A configuration or USB handle, since closure notifies other processes.
+    ///
+    /// The host counts retained ids in `process_exit_retained_ids`.
+    /// If exit removes the RSX context's event queue, it also releases the context and its
+    /// window.
     pub(in crate::host) fn release_process_ids(&mut self, pid: u32) {
         let threads = self.threads_of_process(pid);
         let rsx_queue = self
@@ -60,12 +52,9 @@ impl Lv2Host {
         }
     }
 
-    /// Drop the object `id` names, which an exited process whose
-    /// threads are `threads` created; `false` when it stays.
-    ///
-    /// Every create that mints one of these classes records its object,
-    /// so a live id that names no object is an invariant break. The id
-    /// is still released.
+    /// Remove the object that `id` names, if no surviving process still needs it.
+    /// Every live id of these classes has an object. If one is absent, the caller still releases
+    /// the id.
     fn drop_exited_object(&mut self, id: u32, threads: &BTreeSet<PpuThreadId>) -> bool {
         let state = &mut self.state;
         let derived = &mut self.derived;
@@ -161,11 +150,9 @@ impl Lv2Host {
         true
     }
 
-    /// Drop the shared-memory handle `id` names.
-    ///
-    /// Returns `None` when the handle stays: an ipc key still names it,
-    /// or its segment is busy. Otherwise returns whether a handle was
-    /// there to drop.
+    /// Remove the shared-memory handle that `id` names.
+    /// Returns `None` if an IPC key names the handle or a window still holds the segment.
+    /// Otherwise the result indicates whether a handle was present.
     fn drop_exited_shared_memory(&mut self, id: u32) -> Option<bool> {
         if self
             .state

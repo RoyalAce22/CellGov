@@ -13,32 +13,23 @@ use crate::host::Lv2Host;
 pub(super) enum MountResolution {
     /// No mount prefix matched.
     Unmounted,
-    /// Bytes were read from the host file and registered as a blob
-    /// under the original guest path; caller should re-query the
-    /// in-memory FS.
+    /// The file store now holds the host bytes under the original guest path. The caller can retry the store lookup.
     Cached,
     /// Mount matched but the host-side lookup failed.
     Failed(cellgov_ps3_abi::lv2::errno::Lv2ErrCode),
 }
 
-/// Outcome of a host-side mount-table lookup for a directory path.
-///
-/// Each `sys_fs_opendir` snapshots the host directory fresh; nothing
-/// is pre-cached in `FsStore`.
+/// Result of a directory lookup. Each `sys_fs_opendir` requests a fresh snapshot.
 pub(super) enum DirMountResolution {
     Unmounted,
-    /// Entries sorted lexicographically; symlinks, special files, and
-    /// non-UTF-8 names dropped.
+    /// Entries in UTF-8 byte order. See [`Lv2Host::try_mount_resolve_dir`] for merge rules.
     Snapshot(Vec<DirEntry>),
     Failed(cellgov_ps3_abi::lv2::errno::Lv2ErrCode),
 }
 
 impl Lv2Host {
-    /// Try to satisfy a guest path via the mount table, caching the
-    /// host file's bytes as a blob keyed on the guest path.
-    ///
-    /// Determinism contract: a single host read per guest path; the
-    /// cached content is immutable thereafter.
+    /// Caches a mounted file under its guest path.
+    /// A successful lookup reads the host file once. Later opens use the immutable cached bytes.
     pub(super) fn try_mount_resolve_and_cache(&mut self, path: &str) -> MountResolution {
         let candidates = match resolve_candidates(self, path) {
             Ok(c) => c,
@@ -49,8 +40,7 @@ impl Lv2Host {
         let files = self.fs_mounts().files();
         let host_path = match first_existing(files, &candidates) {
             Ok(Some((host_path, HostEntryKind::File))) => host_path.to_path_buf(),
-            // A shadowing root that holds a directory under this name
-            // hides whatever a later root holds there.
+            // An earlier directory hides a file under the same name in a later root.
             Ok(Some(_)) | Ok(None) => return MountResolution::Failed(errno::CELL_ENOENT),
             Err((candidate, kind)) => {
                 let code = self.mount_candidate_unreadable(path, candidate, kind);
@@ -60,9 +50,7 @@ impl Lv2Host {
 
         let bytes = match files.read(&host_path) {
             Ok(b) => b,
-            // The probe found the file under this root, so a refused
-            // read counts as an unreadable root, the same as a refused
-            // probe.
+            // A read failure on this root stops the lookup just like a failed metadata probe.
             Err(kind) => {
                 let code = self.mount_candidate_unreadable(path, &host_path, kind);
                 return MountResolution::Failed(code);
@@ -93,9 +81,8 @@ impl Lv2Host {
         }
     }
 
-    /// Whether the earliest root that holds `path` holds a directory
-    /// there. A path no root holds, or one a root will not describe,
-    /// is not a directory; the file lookup that follows answers it.
+    /// Tests whether the earliest matching root holds a directory.
+    /// If a root is unreadable, the file lookup that follows reports the error.
     pub(super) fn mount_holds_directory(&mut self, path: &str) -> bool {
         let Ok(candidates) = resolve_candidates(self, path) else {
             return false;
@@ -106,15 +93,13 @@ impl Lv2Host {
         )
     }
 
-    /// Try to satisfy a guest directory path via the mount table,
-    /// merged across every root that holds the directory.
+    /// Takes a directory snapshot across the mount roots.
     ///
-    /// Determinism contract:
-    /// - Entries sorted by `name` in lexicographic byte order.
-    /// - The earliest root that holds a name supplies its entry;
-    ///   later roots do not change its type.
-    /// - Symlinks, special files, and non-UTF-8 names are dropped.
-    /// - A root the host will not describe fails the whole listing.
+    /// - The earliest root with the directory name determines whether it names a directory.
+    /// - The earliest contributing root with an entry name supplies that entry.
+    /// - The listing uses UTF-8 byte order.
+    /// - The listing omits symbolic links, special files, and names that are invalid UTF-8.
+    /// - An unreadable root fails the lookup.
     pub(super) fn try_mount_resolve_dir(&mut self, path: &str) -> DirMountResolution {
         let candidates = match resolve_candidates(self, path) {
             Ok(c) => c,
@@ -122,17 +107,12 @@ impl Lv2Host {
             Err(MountResolveErr::Failed(code)) => return DirMountResolution::Failed(code),
         };
 
-        // One probe pass over the roots. The same answer decides the
-        // type of the hit and which roots contribute entries, so the
-        // listing cannot straddle two disk states.
+        // Use the same metadata probe to decide the type and identify which roots supply entries.
         let files = self.fs_mounts().files();
         let mut present: Vec<(&Path, HostEntryKind)> = Vec::new();
         for candidate in &candidates {
             match probe(files, candidate) {
                 Ok(kind) => {
-                    // The earliest root that holds this name decides
-                    // the type; a file there hides every later
-                    // root's directory.
                     if present.is_empty() && kind != HostEntryKind::Directory {
                         return DirMountResolution::Failed(errno::CELL_ENOTDIR);
                     }
@@ -149,8 +129,6 @@ impl Lv2Host {
             return DirMountResolution::Failed(errno::CELL_ENOENT);
         }
 
-        // The `String` key gives the UTF-8 byte order the contract
-        // names, and `or_insert` keeps the earliest root's entry.
         let mut merged: BTreeMap<String, DirEntry> = BTreeMap::new();
         for (candidate, kind) in &present {
             if *kind != HostEntryKind::Directory {
@@ -164,8 +142,6 @@ impl Lv2Host {
         DirMountResolution::Snapshot(merged.into_values().collect())
     }
 
-    /// Log a candidate root the host would not read, and map its
-    /// error kind to the errno the guest sees.
     fn mount_candidate_unreadable(
         &mut self,
         path: &str,
@@ -187,13 +163,11 @@ impl Lv2Host {
     }
 }
 
-/// Read one host directory into `merged`; a repeated name keeps the
-/// entry already there.
+/// Adds directory entries and keeps any entry already present under the same name.
 ///
 /// # Errors
 ///
-/// Returns the host error kind if the host will not enumerate the
-/// directory. The caller maps that kind to a guest errno.
+/// Returns the host error kind if directory enumeration fails. The caller maps it to a guest error.
 fn collect_dir_entries(
     files: &dyn MountFiles,
     host_path: &Path,
@@ -224,17 +198,13 @@ enum CandidateMiss {
     Unreadable(ErrorKind),
 }
 
-/// Probe one candidate and tell an absent name apart from an
-/// unreadable root.
+/// Distinguishes an absent path from an unreadable mount root.
 ///
-/// Three host error kinds report one fact -- nothing is under this
-/// root at that name:
+/// The following errors all permit a lookup in the next root:
+///
 /// - `NotFound`.
-/// - `NotADirectory`, from a host family where a path component is
-///   a regular file.
-/// - `InvalidFilename`, from a host that cannot express the name.
-///
-/// Every other kind leaves the root's contents unknown.
+/// - `NotADirectory`, when a path component is a regular file.
+/// - `InvalidFilename`, when the host cannot represent the name.
 fn probe(files: &dyn MountFiles, candidate: &Path) -> Result<HostEntryKind, CandidateMiss> {
     match files.kind(candidate) {
         Ok(kind) => Ok(kind),
@@ -245,7 +215,7 @@ fn probe(files: &dyn MountFiles, candidate: &Path) -> Result<HostEntryKind, Cand
     }
 }
 
-/// First candidate that exists on the host, with what it names.
+/// Finds the first existing candidate in mount order.
 ///
 /// # Errors
 ///
@@ -272,7 +242,6 @@ enum MountResolveErr {
     Failed(cellgov_ps3_abi::lv2::errno::Lv2ErrCode),
 }
 
-/// Shared prefix-resolution step for the file and directory surfaces.
 fn resolve_candidates(host: &mut Lv2Host, path: &str) -> Result<Vec<PathBuf>, MountResolveErr> {
     match host.fs_mounts().resolve_candidates(path) {
         Ok(Some(c)) => Ok(c),

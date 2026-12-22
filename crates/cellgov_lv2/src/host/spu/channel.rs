@@ -44,21 +44,17 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_spu_thread_write_snr`
-    /// ([`cellgov_ps3_abi::lv2::syscall::SPU_THREAD_WRITE_SNR`]): write
-    /// signal-notification register `number + 1` of the thread
-    /// `thread_id` names. A running SPU takes the value in the mode its
-    /// live configuration gives that register. A thread with no running
-    /// SPU, before its group starts or after it ends, has the value kept
-    /// in the mode its kept configuration gives, and its next start loads
-    /// it; the `spu_snr_outside_run` capture shows both runs reading the
-    /// kept values.
+    /// Handles [`crate::Lv2Request::SpuThreadWriteSnr`] by writing register `number + 1`.
+    ///
+    /// A running SPU applies its live signal mode. Outside a run, the thread
+    /// applies its stored mode and keeps the result for its next start.
+    /// The `spu_snr_outside_run` capture covers writes before the first start and between runs.
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` when `number` is neither 0 nor 1. This check
-    ///   comes first, as the `spu_signal_mbox_edges` capture shows.
-    /// - `CELL_ESRCH` when no initialized thread has `thread_id`.
+    /// - `CELL_EINVAL` if `number` is neither 0 nor 1. This check comes first,
+    ///   as in `spu_signal_mbox_edges`.
+    /// - `CELL_ESRCH` if the thread is unknown.
     pub(in crate::host) fn dispatch_write_snr(
         &mut self,
         thread_id: u32,
@@ -86,20 +82,16 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_spu_thread_set_spu_cfg`
-    /// ([`cellgov_ps3_abi::lv2::syscall::SPU_THREAD_SET_SPU_CFG`]): set
-    /// the signal configuration of an initialized thread. Bit 0 puts
-    /// signal-notification register 1 in OR mode, bit 1 register 2.
-    /// While the thread's group runs, the value holds for that run only:
-    /// the `spu_signal_mbox_edges` capture reads it back during the run
-    /// and the configuration set before the start after it.
+    /// Sets an initialized thread's signal modes for [`crate::Lv2Request::SpuThreadSetSpuCfg`].
+    ///
+    /// Bit 0 selects OR mode for register 1. Bit 1 selects OR mode for register 2.
+    /// A change during a run lasts for that run only, as in `spu_signal_mbox_edges`.
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` when `value` sets a bit above the two register
-    ///   modes. This check comes first, as the `spu_signal_mbox_edges`
-    ///   capture shows.
-    /// - `CELL_ESRCH` when no initialized thread has `thread_id`.
+    /// - `CELL_EINVAL` if `value` sets any higher bit. This check comes first,
+    ///   as in `spu_signal_mbox_edges`.
+    /// - `CELL_ESRCH` if the thread is unknown.
     pub(in crate::host) fn dispatch_set_spu_cfg(
         &mut self,
         thread_id: u32,
@@ -114,19 +106,17 @@ impl Lv2Host {
         Lv2Dispatch::immediate(0)
     }
 
-    /// `sys_spu_thread_get_spu_cfg`
-    /// ([`cellgov_ps3_abi::lv2::syscall::SPU_THREAD_GET_SPU_CFG`]): store
-    /// the signal configuration of an initialized thread at `value_ptr`
-    /// as a u64: the running SPU's while its group runs, the kept one
-    /// otherwise.
+    /// Writes a u64 of signal modes for [`crate::Lv2Request::SpuThreadGetSpuCfg`].
+    ///
+    /// The call reads the live configuration during a run and the stored
+    /// configuration outside a run.
     ///
     /// # Errors
     ///
-    /// As the `spu_signal_mbox_edges` capture shows:
+    /// The `spu_signal_mbox_edges` capture shows this order:
     ///
-    /// - `CELL_ESRCH` when no initialized thread has `thread_id`. This
-    ///   check comes first.
-    /// - `CELL_EFAULT` when `value_ptr` is null.
+    /// - `CELL_ESRCH` if the thread is unknown.
+    /// - `CELL_EFAULT` if `value_ptr` is null.
     pub(in crate::host) fn dispatch_get_spu_cfg(
         &self,
         thread_id: u32,

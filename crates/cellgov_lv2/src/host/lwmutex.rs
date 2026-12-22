@@ -1,10 +1,5 @@
-//! LV2 dispatch for lightweight mutexes.
-//!
-//! The kernel side is a signal flag plus a FIFO sleep queue; owner,
-//! recursion, and waiter count live in the user-space `sys_lwmutex_t`
-//! and only invoke the kernel for contention. `lwmutex_lock` consumes
-//! a pending signal or parks; `lwmutex_unlock` wakes the head of the
-//! sleep queue or sets the signal for the next acquirer.
+//! LV2 dispatch for lightweight mutexes. The kernel tracks a signal flag and a FIFO sleep queue.
+//! The `sys_lwmutex_t` in user space holds the owner, recursion count, and waiter count.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
@@ -83,9 +78,7 @@ impl Lv2Host {
 
     /// `sys_lwmutex_unlock` (98).
     ///
-    /// The kernel entry records no owner, so any thread's unlock wakes
-    /// the head of the sleep queue, or sets the signal when the queue
-    /// is empty.
+    /// The kernel accepts an unlock from any thread because the kernel entry has no owner.
     pub(super) fn dispatch_lwmutex_unlock(&mut self, id: u32, requester: UnitId) -> Lv2Dispatch {
         let Some(caller) = self.state.ppu_threads.thread_id_for_unit(requester) else {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
@@ -113,8 +106,7 @@ impl Lv2Host {
         let Some(entry) = self.state.lwmutexes.lookup(id) else {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         };
-        // Only parked waiters block destroy; the signal flag does
-        // not (user-space ownership is invisible to the kernel).
+        // Destroy checks the sleep queue. User-space ownership does not block it.
         if !entry.waiters().is_empty() {
             return Lv2Dispatch::immediate(errno::CELL_EBUSY.into());
         }

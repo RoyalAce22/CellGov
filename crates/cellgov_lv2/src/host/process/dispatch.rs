@@ -16,21 +16,15 @@ const SYS_MEMORY_ACCESS_RIGHT_RAW_SPU: u64 = 0x0000_0000_0000_0001;
 /// `sys_memory_access_right_spu_thr` flag bit.
 const SYS_MEMORY_ACCESS_RIGHT_SPU_THR: u64 = 0x0000_0000_0000_0002;
 
-/// Cap on marshalled-block pointer-table entries walked per list;
-/// bounds the walk over an oversized block (the block itself already
-/// bounds it for ordinary sizes).
+/// Maximum number of argv entries read from the marshalled table, including its null terminator.
 const SPAWN_TABLE_MAX_ENTRIES: usize = 256;
 /// Cap on a marshalled path/argv string read.
 const SPAWN_STRING_MAX_LEN: usize = 1024;
 
 impl Lv2Host {
-    /// `sys_process_exit` from a boot-process unit reports CELL_OK so
-    /// the calling unit's commit batch lands; termination is handled
-    /// by the runtime. A unit bound to a spawned child instead
-    /// finishes only that process. The runtime cascades Finished to
-    /// every unit of the process that exits and records a child's exit
-    /// status for `sys_process_get_status` polls. A child's exit leaves
-    /// the boot process untouched.
+    /// Report `CELL_OK` so the calling unit's commit batch lands.
+    /// The runtime finishes every unit of the process that exits and records a child's status
+    /// for later polls.
     pub(in crate::host) fn dispatch_process_exit(&self, code: i32, source: UnitId) -> Lv2Dispatch {
         let pid = self.state.processes.process_of_unit(source);
         if pid == cellgov_ps3_abi::lv2::process::BOOT_PROCESS_PID {
@@ -43,22 +37,12 @@ impl Lv2Host {
         }
     }
 
-    /// `_sys_process_exit2`: exit carrying a `sys_exit2_param` block.
-    ///
-    /// The argv walk follows the block liblv2's
-    /// `sys_game_process_exitspawn` builds before it issues sc 26; its
-    /// layout is [`cellgov_ps3_abi::lv2::process::exit2_param`]. Empty
-    /// argv is a plain `sys_process_exit`. Non-empty argv
-    /// requests exitspawn -- reboot into `argv[0]` with argv/envp/data
-    /// carried over. The re-spawn itself is not modeled yet (the
-    /// kernel-side spawn-request queue vsh's sc-23 service consumes is
-    /// the natural carrier; its record format is undecoded). One
-    /// handoff rule is settled: a memory container the process holds
-    /// is released on an ordinary exit but survives an exitspawn. How
-    /// the default container's capacity is renegotiated across the
-    /// handoff is unestablished.
-    ///
-    /// The call reads no fourth argument; it logs a nonzero `arg4`.
+    /// Handle an exit request with arguments in [`cellgov_ps3_abi::lv2::process::exit2_param`].
+    /// An empty argv requests ordinary exit. A nonempty argv requests exitspawn into `argv[0]`.
+    /// CellGov records an exitspawn request in the trace and handles it as an ordinary exit.
+    /// Ordinary exit releases a held memory container. The kernel's exitspawn path keeps it
+    /// across the handoff.
+    /// The fourth argument is unused. A nonzero value records a diagnostic.
     pub(in crate::host) fn dispatch_process_exit2(
         &mut self,
         code: i32,
@@ -79,10 +63,7 @@ impl Lv2Host {
         let argv0 = read_be_u64(rt, argv_slot).and_then(|args_array| read_be_u64(rt, args_array));
         match argv0 {
             None => {
-                // The param block is read unconditionally, so an
-                // unreadable one is a guest fault, not the empty-argv
-                // arm. Keep the plain-exit outcome but do not decide
-                // it silently.
+                // Record a fault when the parameter block is unreadable. The call still exits.
                 self.log_invariant_break(
                     "process.exit2_param_unreadable",
                     format_args!(
@@ -92,18 +73,13 @@ impl Lv2Host {
                     ),
                 );
             }
-            // Empty argv is the plain-exit arm: nothing to reboot
-            // into, so this degenerates to `sys_process_exit`.
             Some(0) => {}
             Some(path_ptr) => {
                 let path = rt
                     .read_committed_until(path_ptr, SPAWN_STRING_MAX_LEN, 0)
                     .map(|b| String::from_utf8_lossy(&b).into_owned())
                     .unwrap_or_else(|| String::from("<unreadable>"));
-                // An `arg_size` past `exit2_param::DATA_BLOB_THRESHOLD`
-                // additionally carries the caller's data blob at the
-                // block's tail. Recorded here so the trace shows what
-                // the unmodeled re-spawn dropped.
+                // A size above the threshold also requests a data blob at the end of the block.
                 self.log_invariant_break(
                     "process.exitspawn_not_modeled",
                     format_args!(
@@ -118,50 +94,30 @@ impl Lv2Host {
         self.dispatch_process_exit(code, source)
     }
 
-    /// `_sys_process_spawn` / `sys_process_spawns_a_self2`: parse the
-    /// marshalled block, resolve the SELF image, mint the child's
-    /// process entry.
-    ///
-    /// Block layout decoded from vsh 0x608950: `{ u64 table_off,
-    /// u64, ptr table [8B entries], packed strings }`; the table is
-    /// argv (`argv[0]` = SELF path), NULL, envp, NULL.
-    ///
-    /// [CBE-Handbook p:397 s:14.3.1.3] The OS hands a program an
-    /// argument-pointer array and an environment-pointer array, each
-    /// terminated by a NULL pointer.
-    ///
-    /// Only `argv[0]` is consumed here; argv/envp delivery to the
-    /// child's entry is not modeled yet.
-    ///
-    /// `block_size` and [`SPAWN_TABLE_MAX_ENTRIES`] bound the
-    /// pointer-table walk. The path resolves through the content
-    /// store. The runtime hands the image to the injected spawn
-    /// loader, which installs it into a fresh child address space.
+    /// Start a child process from a SELF image in the content store.
+    /// The vsh caller at `0x608950` supplies a table offset followed by a second 64-bit word,
+    /// the pointer table and packed strings.
+    /// The table holds 8-byte pointers for argv and envp. A null entry terminates each list.
+    /// The dispatch uses `argv[0]` as the SELF path. CellGov does not pass argv or envp to the
+    /// child yet.
+    /// The runtime loads the image in a fresh child address space.
     ///
     /// # Errors
     ///
-    /// - `CELL_EFAULT` when `pid_out_ptr` is not writable, or the
-    ///   block's table offset or a table entry is unreadable.
-    /// - `CELL_EFAULT` when `table_off` is at or past `block_size`.
-    /// - `CELL_EFAULT` when the walked bound holds no argv terminator;
-    ///   a named break records it.
-    /// - `CELL_EFAULT` when argv is empty or `argv[0]` is unreadable.
-    /// - `CELL_ENOENT` when the content store holds no image at
-    ///   `argv[0]`.
-    /// - `CELL_EAGAIN` when the child pid space is exhausted. The code
-    ///   is CellGov's: a game process has no spawn call, so no console
-    ///   probe reaches the exhausted case.
-    /// - `CELL_EFAULT` from the runtime when the spawn loader refuses
-    ///   the image. The runtime unwinds the pid this arm minted and
-    ///   the child space under a
-    ///   `runtime.process_spawn_image_load_failed` break.
-    /// - `CELL_ENOSYS` from the runtime when no spawn loader or PPU
-    ///   factory is installed.
-    /// - `CELL_ENOMEM` from the runtime when no address-space id is
-    ///   free for the child.
+    /// - `CELL_EFAULT` if the pid output or a required pointer-table read is inaccessible.
+    /// - `CELL_EFAULT` if the table offset is outside `block_size` or the bounded walk lacks an
+    ///   argv terminator.
+    /// - `CELL_EFAULT` if argv is empty or `argv[0]` is unreadable.
+    /// - `CELL_ENOENT` if the content store lacks the image at `argv[0]`.
+    /// - `CELL_EAGAIN` if CellGov exhausts its child pids. The console error is unknown.
+    /// - `CELL_EFAULT` if the runtime spawn loader refuses the image. The runtime removes the
+    ///   new pid and address space.
+    /// - `CELL_ENOSYS` if the runtime lacks a spawn loader or PPU factory.
+    /// - `CELL_ENOMEM` if the runtime has no free address-space id.
     ///
-    /// The call reads neither trailing argument in `unconsumed`; it logs
-    /// a nonzero one.
+    /// The dispatch logs nonzero trailing arguments in `unconsumed`.
+    ///
+    /// Facts: `hw.ppu.process_pointer_arrays`.
     #[allow(clippy::too_many_arguments)]
     pub(in crate::host) fn dispatch_process_spawn(
         &mut self,
@@ -188,10 +144,8 @@ impl Lv2Host {
             );
         }
         if flags != 0 {
-            // The spawn flags word carries the child's
-            // primary-stack-size selection; the spawn loader currently
-            // sizes the child stack itself, so a nonzero request is
-            // dropped -- witnessed, never silent.
+            // The loader sets the child stack size. The trace records any nonzero selection in
+            // the spawn flags.
             self.log_invariant_break(
                 "process.spawn_flags_not_modeled",
                 format_args!(
@@ -219,10 +173,7 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         }
         let table_base = u64::from(block_ptr) + table_off;
-        // `block_size` is the caller-declared extent of the marshalled
-        // block; the pointer table and its argv NULL terminator must
-        // sit inside it, so the walk never reads bytes the caller did
-        // not marshal.
+        // The caller's block extent must contain the pointer table and the argv terminator.
         let in_block_entries = (u64::from(block_size) - table_off) / 8;
         let walk_limit = in_block_entries.min(SPAWN_TABLE_MAX_ENTRIES as u64);
         let mut path: Option<Vec<u8>> = None;
@@ -272,11 +223,8 @@ impl Lv2Host {
             },
         );
         if !inserted {
-            // `next_child_pid` saturates at u32::MAX, so an occupied
-            // pid means the mint space is exhausted. Nothing pins what
-            // the kernel returns here, so the errno is CellGov's
-            // choice: the resource-exhaustion code, never a spawn
-            // against the occupant.
+            // At the saturated child pid, an occupied entry means the pid allocator is
+            // exhausted.
             self.log_invariant_break(
                 "process.spawn_pid_space_exhausted",
                 format_args!("next_child_pid returned occupied pid {pid:#x}; spawn rejected"),
@@ -293,17 +241,15 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_process_get_status`: the status is the return value.
+    /// Return the process status as the syscall result.
     ///
-    /// - [`SYS_PROCESS_STATUS_LIVE`] while `pid` names a live process
-    ///   or the boot process's parent, as the `lv2_process_queries`
-    ///   capture reads for a process and its parent.
-    /// - CELL_ESRCH for a pid that never existed, as the same capture
-    ///   reads.
-    /// - CELL_ESRCH after a child exits. What the console returns for
-    ///   an exited child is unestablished.
+    /// - [`SYS_PROCESS_STATUS_LIVE`] for a live process or the boot process's parent.
+    /// - `CELL_ESRCH` for a pid that never existed.
+    /// - `CELL_ESRCH` for an exited child. The console answer for this case is unknown.
     ///
     /// [`SYS_PROCESS_STATUS_LIVE`]: cellgov_ps3_abi::lv2::process::SYS_PROCESS_STATUS_LIVE
+    ///
+    /// Facts: `lv2.process.status_live`, `lv2.process.status_unknown_pid`.
     pub(in crate::host) fn dispatch_process_get_status(&self, pid: u32) -> Lv2Dispatch {
         let live = match self.state.processes.get(pid) {
             Some(entry) => entry.exit_status.is_none(),
@@ -317,9 +263,7 @@ impl Lv2Host {
         Lv2Dispatch::immediate(code)
     }
 
-    /// `sys_process_getpid`: the calling process's pid, consistent
-    /// with the pid the spawn wrote to the parent's `pid_out`.
-    /// Unbound units are the boot process.
+    /// Return the pid of the caller's process. An unbound unit belongs to the boot process.
     pub(in crate::host) fn dispatch_process_get_pid(&self, source: UnitId) -> Lv2Dispatch {
         Lv2Dispatch::immediate(self.state.processes.process_of_unit(source).into())
     }
@@ -331,9 +275,8 @@ impl Lv2Host {
         let ppid = match self.state.processes.get(pid) {
             Some(entry) => entry.ppid,
             None => {
-                // Reachable only through a unit binding naming a pid
-                // the table never held; the boot ppid served here is a
-                // fabricated answer, so it never passes silently.
+                // A binding to an unknown pid records a diagnostic before the call returns the
+                // boot parent pid.
                 self.log_invariant_break(
                     "process.ppid_of_unknown_pid",
                     format_args!(
@@ -347,11 +290,10 @@ impl Lv2Host {
         Lv2Dispatch::immediate(ppid.into())
     }
 
-    /// `sys_process_get_ppu_guid`: 0, the answer for an image that
-    /// embeds no PPU GUID, as the `lv2_process_queries` capture reads.
+    /// Return zero for the PPU GUID.
+    /// CellGov returns the same answer for images with an embedded GUID.
     ///
-    /// CellGov does not look for an embedded GUID, so an image that
-    /// carries one also reads 0.
+    /// Facts: `lv2.process.guid_absent`.
     pub(in crate::host) fn dispatch_process_get_ppu_guid(&self) -> Lv2Dispatch {
         Lv2Dispatch::immediate(0)
     }
@@ -370,17 +312,14 @@ impl Lv2Host {
         Lv2Dispatch::immediate(if on_stack { 1 } else { 0 })
     }
 
-    /// `sys_process_is_spu_lock_line_reservation_address`: flags must
-    /// be non-zero and only carry SPU_THR / RAW_SPU bits; the address's
-    /// top nibble selects the verdict.
+    /// Check whether an address accepts an SPU lock-line reservation.
+    /// `flags` must specify RAW_SPU, SPU_THR, or both. The high nibble of the address selects
+    /// the result:
     ///
-    /// - `0x0`, `0x1`, `0x2`, `0xC` and `0xE` (main memory, user, RSX
-    ///   and RawSPU MMIO): CELL_OK.
-    /// - `0xD` (PPU stack): CELL_EPERM.
-    /// - `0xF` (private SPU MMIO): CELL_EPERM under the RAW_SPU flag,
-    ///   CELL_OK otherwise.
-    /// - Any other nibble: CELL_EINVAL. A verdict there needs the
-    ///   per-region sys_vm / sys_mmapper state CellGov does not track.
+    /// - `0x0`, `0x1`, `0x2`, `0xC` and `0xE`: `CELL_OK`.
+    /// - `0xD`: `CELL_EPERM` for the PPU stack.
+    /// - `0xF`: `CELL_EPERM` with RAW_SPU, and `CELL_OK` otherwise.
+    /// - Other values: `CELL_EINVAL`. CellGov lacks the region state for these addresses.
     pub(in crate::host) fn dispatch_process_is_spu_lock_line_reservation_address(
         &self,
         addr: u32,
@@ -408,17 +347,15 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_spu_initialize`: set aside `max_raw_spu` physical SPUs for
-    /// the calling process's Raw SPUs, leaving the rest of its pool to
-    /// its SPU thread groups. Each process has its own split.
-    /// `max_usable_spu` is not checked: the reference console accepts
-    /// `(0, 0)` (`tests/micro/spu/spu_group_limits`).
+    /// Reserve `max_raw_spu` physical SPUs from the caller's process pool for Raw SPUs.
+    /// The rest of the pool serves SPU thread groups. The call accepts zero as `max_usable_spu`.
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` when `max_raw_spu` exceeds the Raw SPU maximum.
-    /// - `CELL_EBUSY` when the process's thread groups or the Raw SPUs
-    ///   that exist do not fit the new split.
+    /// - `CELL_EINVAL` if `max_raw_spu` exceeds the Raw SPU maximum.
+    /// - `CELL_EBUSY` if existing Raw SPUs or thread groups exceed their share of the new split.
+    ///
+    /// Facts: `lv2.process.spu_initialize_zero`.
     pub(in crate::host) fn dispatch_spu_initialize(
         &mut self,
         _max_usable_spu: u32,
@@ -436,10 +373,9 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_process_get_number_of_object`: writes the per-class active
-    /// count as a 32-bit value (PS3 PPU64 ILP32). A class the console
-    /// does not count is EINVAL; a counted class CellGov keeps no count
-    /// for reports zero.
+    /// Write the class's active-object count as a 32-bit value.
+    /// An unsupported class returns `CELL_EINVAL`. A supported class with no CellGov count
+    /// reports zero.
     pub(in crate::host) fn dispatch_process_get_number_of_object(
         &self,
         class_id: u32,
@@ -454,16 +390,11 @@ impl Lv2Host {
         self.immediate_write_u32(count, count_out_ptr, source, tick)
     }
 
-    /// `sys_process_get_sdk_version`: writes the title's recorded
-    /// SDK version. The value is read from the title ELF's
-    /// `process_param_t` at boot
-    /// (`cellgov_ppu::loader::find_sys_process_param`) and plumbed
-    /// through via [`Lv2Host::set_sdk_version`]. Callers that never
-    /// invoke the setter retain `0xFFFFFFFF`
-    /// (`SYS_PROCESS_PARAM_SDK_VERSION_UNKNOWN`). The reference console
-    /// answers that sentinel for a process linked without a record, and
-    /// the record's own word for one with a record: 0x00192001 for a
-    /// PSL1GHT record (`elf_no_process_param`, `elf_process_param`).
+    /// Write the version value from the ELF's `process_param_t` record.
+    /// If boot does not call [`Lv2Host::set_sdk_version`], the value stays at
+    /// `SYS_PROCESS_PARAM_SDK_VERSION_UNKNOWN`.
+    ///
+    /// Facts: `lv2.process.sdk_version_absent`, `lv2.process.sdk_version_record`.
     pub(in crate::host) fn dispatch_process_get_sdk_version(
         &self,
         version_out_ptr: u32,
@@ -483,22 +414,15 @@ impl Lv2Host {
         }
     }
 
-    /// `_sys_process_get_paramsfo`: writes the 64-byte PARAM.SFO record
-    /// of the booted title.
-    ///
-    /// The record holds these bytes, and every other byte is zero:
-    ///
-    /// - 0x01 at offset 0;
-    /// - the title id from [`Lv2Host::set_title_id`], from offset 1.
-    ///
-    /// The console captures of `tests/micro/lv2/lv2_process_object_counts`
-    /// and `tests/micro/lv2/lv2_paramsfo_fields` show this record. The
-    /// second title's PARAM.SFO sets `PARENTAL_LEVEL`, `ATTRIBUTE`,
-    /// `APP_VER` and `VERSION`, and the console writes none of them.
+    /// Write a 64-byte record for the boot title's PARAM.SFO.
+    /// Byte zero is `0x01`. The title id from [`Lv2Host::set_title_id`] starts at byte one. The
+    /// rest is zero.
     ///
     /// # Errors
     ///
-    /// `CELL_EFAULT`, with nothing written, for a null buffer.
+    /// `CELL_EFAULT` if the buffer is null. The call writes nothing.
+    ///
+    /// Facts: `lv2.process.paramsfo_title_id`, `lv2.process.paramsfo_extra_fields`.
     pub(in crate::host) fn dispatch_process_get_paramsfo(
         &self,
         buf_ptr: u32,

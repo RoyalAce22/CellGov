@@ -1,10 +1,4 @@
-//! LV2 dispatch for SPU thread-group control:
-//!
-//! - terminate a running group;
-//! - suspend, resume and yield a group;
-//! - set and read a group's priority;
-//! - read the exit status of a thread;
-//! - replace the argument block of a thread.
+//! Handles LV2 calls for SPU run control, priority, exit status, and thread arguments.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -93,16 +87,14 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_spu_thread_group_yield`
-    /// ([`cellgov_ps3_abi::lv2::syscall::SPU_THREAD_GROUP_YIELD`]): change
-    /// nothing. Every SPU thread runs as its own unit, so no group waits
-    /// for the SPUs a yield would give up. A group that takes no run
-    /// control answers OK.
+    /// Checks whether the group can yield for [`crate::Lv2Request::SpuThreadGroupYield`].
+    ///
+    /// Each SPU thread runs as its own unit. A successful yield does not change the schedule.
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` when no group has `group_id`.
-    /// - `CELL_ESTAT` when the group is not running, or is suspended.
+    /// - `CELL_ESRCH` if the group is unknown.
+    /// - `CELL_ESTAT` if the group is outside a run or is suspended.
     pub(super) fn dispatch_group_yield(&self, group_id: u32) -> Lv2Dispatch {
         match self.state.groups.check_yield(group_id) {
             Ok(()) => Lv2Dispatch::immediate(0),
@@ -110,18 +102,15 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_spu_thread_group_set_priority`
-    /// ([`cellgov_ps3_abi::lv2::syscall::SPU_THREAD_GROUP_SET_PRIORITY`]):
-    /// store a group's priority. The priority is served back by
-    /// `sys_spu_thread_group_get_priority` and is not a scheduling input;
-    /// see [`crate::thread_group::ThreadGroupTable::set_priority`].
+    /// Records the priority from [`crate::Lv2Request::SpuThreadGroupSetPriority`].
+    ///
+    /// The scheduler does not use this value. See [`crate::thread_group::ThreadGroupTable::set_priority`].
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` when no group has `group_id`, checked first.
-    /// - `CELL_EINVAL` when the group has no scheduler context or shares
-    ///   an SPU with the system, or the priority is out of range for the
-    ///   process.
+    /// - `CELL_ESRCH` if the group is unknown. This check comes first.
+    /// - `CELL_EINVAL` if the group lacks a scheduler context or shares an SPU with the system.
+    /// - `CELL_EINVAL` if the priority is outside the process's range.
     pub(super) fn dispatch_group_set_priority(
         &mut self,
         group_id: u32,
@@ -212,19 +201,15 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_spu_thread_set_argument`
-    /// ([`cellgov_ps3_abi::lv2::syscall::SPU_THREAD_SET_ARGUMENT`]):
-    /// replace the argument block of an initialized thread with the 32
-    /// bytes at `arg_ptr`. The group's next start passes the new block,
-    /// so the call succeeds in every group state.
+    /// Handles [`crate::Lv2Request::SpuThreadSetArgument`] by saving 32 bytes for the group's next start.
+    ///
+    /// The call accepts a thread in any group state.
     ///
     /// # Errors
     ///
-    /// - `CELL_EFAULT` when `arg_ptr` is null or the block is
-    ///   unreadable. The dispatch reads the block first: the reference
-    ///   console answers EFAULT for a null block on an unknown thread
-    ///   (`tests/micro/spu/spu_group_control`).
-    /// - `CELL_ESRCH` when no initialized thread has `thread_id`.
+    /// - `CELL_EFAULT` if `arg_ptr` is null or unreadable. The pointer check comes
+    ///   first, as in `tests/micro/spu/spu_group_control`.
+    /// - `CELL_ESRCH` if the thread is unknown.
     pub(super) fn dispatch_set_argument(
         &mut self,
         thread_id: u32,

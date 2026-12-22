@@ -1,6 +1,4 @@
-//! Per-arm dispatch helpers for [`Lv2Host::dispatch`](crate::host::Lv2Host::dispatch)'s typed
-//! [`Lv2Request`](crate::request::Lv2Request) variants plus the `Unsupported` / `Malformed` /
-//! `Hypercall` catch-alls.
+//! Handles typed syscall requests and fallback cases for [`Lv2Host::dispatch`](crate::host::Lv2Host::dispatch).
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -16,24 +14,18 @@ use crate::host::{Lv2Host, Lv2Runtime};
 use cellgov_time::GuestTicks;
 
 impl Lv2Host {
-    /// `sys_ppu_thread_yield`: returns CELL_OK with no effects.
-    ///
-    /// The runtime sees the request and sends the yielding thread to the
-    /// back of its priority's queue for the PPE's hardware threads.
+    /// The runtime sends the yielding thread to the back of its priority queue.
     pub(super) fn dispatch_ppu_thread_yield(&self) -> Lv2Dispatch {
         Lv2Dispatch::immediate(0)
     }
 
-    /// `sys_ppu_thread_start`: lets a thread `sys_ppu_thread_create`
-    /// made run. The `lv2_ppu_thread_answers` capture shows a created
-    /// thread that does not run until this call names it.
+    /// Makes a newly created PPU thread runnable, as the
+    /// `lv2_ppu_thread_answers` capture shows.
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` when `target` names no thread, as the join and
-    ///   priority arms answer it.
-    /// - `CELL_EBUSY` when a start already named the thread, whether it
-    ///   still runs or exited, as the same capture reads.
+    /// - `CELL_ESRCH` if `target` names no thread.
+    /// - `CELL_EBUSY` if the thread already started, even if it exited.
     pub(super) fn dispatch_ppu_thread_start(&mut self, target: u64) -> Lv2Dispatch {
         use crate::ppu_thread::{PpuThreadId, StartThread};
         match self.state.ppu_threads.start(PpuThreadId::new(target)) {
@@ -43,22 +35,17 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_time_get_timebase_frequency`: the fixed
-    /// `CELL_PPU_TIMEBASE_HZ`, with no effects.
     pub(super) fn dispatch_time_get_timebase_frequency(&self) -> Lv2Dispatch {
         Lv2Dispatch::immediate(cellgov_time::CELL_PPU_TIMEBASE_HZ)
     }
 
-    /// `sys_time_get_timezone`: writes a 4-byte zero through each
-    /// out-pointer, UTC with no daylight saving. The arm reads no host
-    /// clock; a console writes its own timezone setting instead.
+    /// Reports UTC with daylight saving off, independent of the host timezone.
     ///
     /// # Errors
     ///
-    /// - `CELL_EFAULT`, with nothing written, for a null timezone
-    ///   pointer.
-    /// - `CELL_EFAULT` for a null summer-time pointer, after the
-    ///   timezone write, as the `lv2_timer_time_tty` capture reads.
+    /// - `CELL_EFAULT` for a null timezone pointer. The call writes nothing.
+    /// - `CELL_EFAULT` for a null summer-time pointer. The timezone write
+    ///   precedes this check, as the `lv2_timer_time_tty` capture shows.
     pub(super) fn dispatch_time_get_timezone(
         &self,
         timezone_ptr: u32,
@@ -94,16 +81,15 @@ impl Lv2Host {
         }
     }
 
-    /// Writes `(total, available)` to `*mem_info_ptr`; EFAULT on null.
+    /// Reports the total and available user memory in bytes.
     ///
-    /// `total` is [`Lv2Host::user_memory_total`]; `available` is
-    /// [`Lv2Host::user_memory_available`].
+    /// The kernel charges the loaded image and thread stacks to the same
+    /// container. CellGov counts neither here, so it reports more available
+    /// memory.
     ///
-    /// `available` over-reports. Real LV2 charges the loaded image and
-    /// every thread stack to the same container, so its first read is
-    /// already below `total`. CellGov's counter leaves out the image and
-    /// holds thread stacks in a separate region, so the gap is the image
-    /// size plus the stack usage.
+    /// # Errors
+    ///
+    /// Returns `CELL_EFAULT` if `mem_info_ptr` is null.
     pub(super) fn dispatch_memory_get_user_memory_size(
         &self,
         mem_info_ptr: u32,
@@ -130,8 +116,11 @@ impl Lv2Host {
         }
     }
 
-    /// Writes `(sec, nsec)` derived from the dispatch-entry tick
-    /// snapshot; EFAULT on null.
+    /// Reports elapsed time as seconds and nanoseconds at dispatch entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns `CELL_EFAULT` for a null out-pointer.
     pub(super) fn dispatch_time_get_current_time(
         &self,
         sec_ptr: u32,
@@ -155,8 +144,7 @@ impl Lv2Host {
             requester,
             tick,
         );
-        // The kernel writes the seconds before the nanoseconds, and the
-        // dispatch applies the effects in this order
+        // Commit seconds before nanoseconds to match kernel write order
         // (tests/micro/lv2/lv2_time_out_read_only).
         Lv2Dispatch::Immediate {
             code: 0,
@@ -164,10 +152,13 @@ impl Lv2Host {
         }
     }
 
-    /// Wraps `dispatch_ppu_thread_create`: EPERM on JOINABLE+INTERRUPT
-    /// together, the JOINABLE bit passed on, and a log on any other
-    /// nonzero bit (INTERRUPT alone is not modeled). `threadname_ptr` is
-    /// unconsumed: thread names have no modeled guest-visible surface.
+    /// Handles the raw flags for `sys_ppu_thread_create`.
+    ///
+    /// CellGov uses the JOINABLE bit and records other set bits.
+    ///
+    /// # Errors
+    ///
+    /// Returns `CELL_EPERM` if both JOINABLE and INTERRUPT are set.
     #[allow(clippy::too_many_arguments, reason = "mirrors the Lv2Request variant")]
     pub(super) fn dispatch_ppu_thread_create_with_flag_log(
         &mut self,
@@ -183,21 +174,15 @@ impl Lv2Host {
         rt: &dyn Lv2Runtime,
     ) -> Lv2Dispatch {
         let _ = threadname_ptr;
-        // liblv2.sprx's `sys_ppu_thread_create` wrapper loads 0 into
-        // the fourth syscall slot on every path, so no firmware caller
-        // ever presents a value here. A nonzero `unk` is decode
-        // evidence worth keeping loud.
+        // The liblv2.sprx wrapper passes zero in argument 3.
         if unk != 0 {
             self.log_invariant_break(
                 "dispatch.ppu_thread_create_unconsumed_unk",
                 format_args!("sys_ppu_thread_create unk=0x{unk:x} carries a nonzero value"),
             );
         }
-        // The interface defines `flags` as an OR over the JOINABLE and
-        // INTERRUPT bits taken singly. A caller that sets both is
-        // refused with CELL_EPERM before any other check, as the
-        // lv2_ppu_thread_answers capture shows against a bad priority
-        // and a null id pointer.
+        // This refusal precedes the priority and pointer checks, as the
+        // `lv2_ppu_thread_answers` capture shows.
         if flags & SYS_PPU_THREAD_CREATE_JOINABLE != 0
             && flags & SYS_PPU_THREAD_CREATE_INTERRUPT != 0
         {
@@ -276,10 +261,10 @@ impl Lv2Host {
         }
     }
 
-    /// The program authority id of `requester`'s process.
+    /// Returns the program authority ID of the requester's process.
     ///
-    /// A unit bound to a pid the process table never held is an
-    /// invariant break; the boot process's id answers for it.
+    /// If the unit names a process that never existed, the boot process
+    /// supplies the ID.
     fn authority_id_of(&mut self, requester: UnitId) -> u64 {
         let pid = self.state.processes.process_of_unit(requester);
         if let Some(entry) = self.state.processes.get(pid) {
@@ -296,8 +281,7 @@ impl Lv2Host {
         self.state.processes.boot().authority_id
     }
 
-    /// `sys_timer_create` stub: records the new id as live, with no
-    /// timer state behind it.
+    /// Reserves a timer ID without timer state.
     pub(super) fn dispatch_timer_create(
         &mut self,
         id_ptr: u32,
@@ -312,12 +296,11 @@ impl Lv2Host {
         self.immediate_write_u32(id, id_ptr, requester, tick)
     }
 
-    /// `sys_timer_destroy` stub: forgets a live id.
+    /// Releases a timer ID.
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` for an id no create returned, or one already
-    ///   destroyed, as the `lv2_timer_time_tty` capture reads.
+    /// Returns `CELL_ESRCH` for an absent ID (`lv2_timer_time_tty`).
     pub(super) fn dispatch_timer_destroy(&mut self, id: u32) -> Lv2Dispatch {
         if self.state.process_counts.timer_remove(id) {
             self.release_id(id);
@@ -327,8 +310,7 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_rwlock_create` stub: records the new id as live, with no
-    /// lock state behind it.
+    /// Reserves a read-write lock ID without lock state.
     pub(super) fn dispatch_rwlock_create(
         &mut self,
         id_ptr: u32,
@@ -343,9 +325,11 @@ impl Lv2Host {
         self.immediate_write_u32(id, id_ptr, requester, tick)
     }
 
-    /// `sys_rwlock_destroy`: ESRCH for an id no create returned or
-    /// that a destroy already freed, as the console capture of
-    /// `tests/micro/lv2/lv2_mutex_cond_rwlock_rows` answers.
+    /// Releases a read-write lock ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns `CELL_ESRCH` for an absent ID (`lv2_mutex_cond_rwlock_rows`).
     pub(super) fn dispatch_rwlock_destroy(&mut self, id: u32) -> Lv2Dispatch {
         if !self.state.process_counts.rwlock_remove(id) {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
@@ -354,8 +338,8 @@ impl Lv2Host {
         Lv2Dispatch::immediate(0)
     }
 
-    /// Answers a hand-built request with nonzero LEV with CELL_EINVAL;
-    /// the runtime sends a guest `sc` with LEV = 1 to the hypervisor.
+    /// Refuses a host request with nonzero LEV. The runtime routes a guest
+    /// `sc` with LEV 1 to the hypervisor.
     pub(super) fn dispatch_hypercall_rejection(
         &mut self,
         lev: u8,
@@ -386,7 +370,6 @@ impl Lv2Host {
         Lv2Dispatch::immediate(errno::CELL_ENOSYS.into())
     }
 
-    /// `Unsupported` catch-all: CELL_ENOSYS.
     pub(super) fn dispatch_unsupported_default(
         &mut self,
         number: u64,
@@ -411,8 +394,6 @@ impl Lv2Host {
         Lv2Dispatch::immediate(errno::CELL_ENOSYS.into())
     }
 
-    /// `Malformed` rejection: the classifier could not bind the
-    /// request's fields; CELL_EINVAL.
     pub(super) fn dispatch_malformed_rejection(
         &mut self,
         number: u64,
@@ -430,18 +411,13 @@ impl Lv2Host {
         Lv2Dispatch::immediate(errno::CELL_EINVAL.into())
     }
 
-    /// `UnresolvedImport`: a trampoline in an unpatched GOT slot
-    /// fired; CELL_EINVAL.
     pub(super) fn dispatch_unresolved_import(
         &mut self,
         nid: u32,
         _requester: cellgov_event::UnitId,
     ) -> Lv2Dispatch {
-        // The trampoline carries only the NID, so the library comes
-        // from the requester map the GOT patcher installed. More than
-        // one library can appear when two import tables both failed to
-        // resolve the same NID; an absent entry and an empty set both
-        // mean "no recorded library".
+        // The trampoline carries only the NID. The GOT patcher records the
+        // libraries per requester, including multiple libraries for a shared NID.
         let requested_from = match self.obs.unresolved_import_requesters.get(&nid) {
             Some(libs) if !libs.is_empty() => {
                 let list = libs.iter().map(String::as_str).collect::<Vec<_>>();

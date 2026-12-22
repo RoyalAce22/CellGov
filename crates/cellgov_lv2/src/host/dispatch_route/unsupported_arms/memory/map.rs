@@ -21,17 +21,10 @@ impl Lv2Host {
             .map(|(k, _)| k)
     }
 
-    /// Seed effects for the first map of an ipc-keyed shm with a
-    /// registered [`crate::SystemStateSeed`]; empty for keyless shms,
-    /// unseeded keys, and already-applied seeds.
+    /// Builds the initial writes for a keyed segment with a registered [`crate::SystemStateSeed`].
     ///
-    /// # Cross-module contract
-    ///
-    /// The caller (334 / 337) must co-emit these in the same
-    /// `Lv2Dispatch::Immediate` as its own writes so the commit
-    /// pipeline applies the seed atomically with the map: the shm is
-    /// guest-observable from that dispatch's return forward, so the
-    /// seed must be present by then.
+    /// Return the seed writes in the map's dispatch result. The runtime installs the queued
+    /// window before applying these writes.
     fn system_seed_effects(
         &mut self,
         mem_id: u32,
@@ -79,13 +72,9 @@ impl Lv2Host {
     /// the caller's committed layout, then pushes a pending region
     /// install.
     ///
-    /// The install carries the handle's ipc key, so the runtime keeps
-    /// every view of one keyed segment coherent. The window also enters
-    /// the host window table that sc 337's search and sc 335 consult. The first map of
-    /// a seeded key co-emits its `SystemStateSeed` writes in the same
-    /// effect batch. The occupancy test reads the caller's committed
-    /// layout as well as that table, because the table alone cannot
-    /// see regions the boot pipeline or the spawn loader installed.
+    /// The runtime uses the IPC key to keep views of the same segment
+    /// coherent. The window table records maps before commit. The occupancy
+    /// check also reads the committed layout for ranges installed by a loader.
     ///
     /// # Errors
     ///
@@ -152,15 +141,9 @@ impl Lv2Host {
         if end > u64::from(area_base) + u64::from(area.size) {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
-        // A window the caller's 334 / 337 already mapped is
-        // claimed even before the runtime commits its region, and the
-        // window outlives an install the drain refused. Consulting the
-        // window table alongside the caller's layout is what keeps
-        // windows non-overlapping, which `mmapper_window_insert`'s
-        // freshness assertion depends on. The test is the furthest end
-        // over every window starting before this one: a shorter window
-        // can start later than -- and sit wholly inside -- a longer one,
-        // so the nearest window alone would report a nested one as free.
+        // The window table includes pending windows and windows whose installs
+        // failed. Its freshness assertion needs the overlap check to include
+        // all earlier starts. A shorter window can lie inside a longer one.
         let ledger_busy = self
             .mmapper_window_ends_below(pid, end as u32)
             .max()
@@ -180,11 +163,8 @@ impl Lv2Host {
                 mem_id,
                 ipc_key: self.ipc_key_of_mem_id(mem_id),
             });
-        // Record the window so sc 337's search sees this range as
-        // occupied and sc 335 finds it. `addr` lies inside a 330 area
-        // per the area test above, so the u32 narrow is lossless.
+        // The area check bounds `addr` to a 32-bit guest address.
         self.mmapper_window_insert(pid, addr as u32, handle.size, mem_id);
-        // Coherence witness: same property as sc 337.
         debug_assert!(
             self.derived
                 .pending_region_installs
@@ -207,16 +187,9 @@ impl Lv2Host {
     /// `PendingRegionInstall`, and write the mapped address back to
     /// `*alloc_addr_ptr`.
     ///
-    /// The interface carries `start_addr` in and `alloc_addr` out as
-    /// separate arguments. The out-pointer receives the address the
-    /// search settled on, not the caller's hint.
-    ///
-    /// An occupied window advances the candidate; the call does not
-    /// fail on it. Occupied means a window of the caller's in the
-    /// window table, or a range in the caller's committed layout. The kernel's search over
-    /// the caller's VM area behaves the same way. A successful map
-    /// records the window in the window table and co-emits any registered
-    /// seed for a keyed segment, as sc 334 does.
+    /// The output is the address the search selects. The search checks both
+    /// the window table and the caller's committed layout. As in syscall 334,
+    /// the runtime installs the queued window before applying any seed writes.
     ///
     /// # Errors
     ///
@@ -239,6 +212,8 @@ impl Lv2Host {
     /// - `CELL_EINVAL` when `start_addr`, `mem_id` or `alloc_addr`
     ///   carries high bits, per [`Lv2Host::narrow_u32_args`]. That gate
     ///   precedes the rest.
+    ///
+    /// Facts: `lv2.mmapper.search_area_page_size`.
     pub(in crate::host::dispatch_route) fn dispatch_mmapper_search_and_map(
         &mut self,
         args: [u64; 8],
@@ -279,19 +254,14 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
         if let Some(d) = self.efault_if_null(&[alloc_addr_ptr]) {
-            // The `lv2_mmapper_map_64k` and `lv2_mmapper_unmap` captures
-            // show this refusal leaving no window, yet the segment answers
-            // CELL_EBUSY to every later free while its area frees: the
-            // segment's map is counted before the address write faults,
-            // and never uncounted.
+            // The kernel counts the map before it writes the address. A null
+            // out-pointer leaves the segment busy and the area free
+            // (`lv2_mmapper_map_64k`, `lv2_mmapper_unmap`).
             self.state.mmapper_handles.note_stuck_map(mem_id);
             return d;
         }
         let limit = start_addr.saturating_add(area.size);
-        // The `lv2_mmapper_map_edges` capture places a 1 MiB segment
-        // 64 KiB above a 64 KiB map in an area of 64 KiB pages: the
-        // search steps on the area's page size, not the segment's
-        // granule.
+        // The search steps by the area's page size.
         let Some(found_addr) =
             self.mmapper_search_free_range(pid, start_addr, handle.size, area.page, limit, rt)
         else {
@@ -306,9 +276,8 @@ impl Lv2Host {
                 ipc_key: self.ipc_key_of_mem_id(mem_id),
             });
         self.mmapper_window_insert(pid, found_addr, handle.size, mem_id);
-        // Coherence witness: on success, the install must be pending
-        // AND the window table must contain the address we are writing
-        // back.
+        // A successful map needs both a pending install and a window table
+        // entry for the address returned to the caller.
         debug_assert!(
             self.derived
                 .pending_region_installs
@@ -343,12 +312,8 @@ impl Lv2Host {
     /// Listed in the order they fire, as the `lv2_mmapper_map_64k` and
     /// `lv2_mmapper_unmap` captures show. A refusal writes nothing.
     ///
-    /// - `CELL_EINVAL` when no window of the caller's starts at `addr`
-    ///   (another process's window there included): an address
-    ///   inside a window, an address outside every area, and a window
-    ///   already unmapped alike, with a null `mem_id_ptr` too.
-    /// - `CELL_EFAULT` when `mem_id_ptr` is null. The window stays
-    ///   mapped.
+    /// - `CELL_EINVAL` if no window of the caller's starts at `addr`.
+    /// - `CELL_EFAULT` if `mem_id_ptr` is null. The window stays mapped.
     ///
     /// `CELL_EINVAL` also answers an `addr` or `mem_id_ptr` register
     /// that carries high bits, per [`Lv2Host::narrow_u32_args`]. That

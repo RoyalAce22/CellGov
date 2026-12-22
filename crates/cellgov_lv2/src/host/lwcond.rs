@@ -1,9 +1,5 @@
-//! LV2 dispatch for lightweight condition variables.
-//!
-//! An lwcond is bound to one lwmutex. A wait releases that lwmutex in
-//! the kernel and parks; a signal hands the woken waiter the lwmutex in
-//! the way its `mode` names. The owner word and waiter count live in the
-//! user-space `sys_lwmutex_t`, which liblv2.prx's wrappers keep.
+//! LV2 dispatch for lightweight condition variables. Each lightweight condition variable uses one lightweight mutex.
+//! The kernel controls the wait queues. The `liblv2.prx` wrappers update the owner and waiter count in user space.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
@@ -17,16 +13,15 @@ use crate::ppu_thread::PpuThreadId;
 use crate::sync_primitives::LwMutexRelease;
 
 impl Lv2Host {
-    /// `_sys_lwcond_create` (111): bind a new lwcond to the lwmutex
-    /// `lwmutex_id` and write its id to `*id_ptr`.
+    /// Creates a lightweight condition variable bound to `lwmutex_id`.
     ///
     /// # Errors
     ///
-    /// Listed in the order they fire.
+    /// The handler checks these conditions in order.
     ///
-    /// - `CELL_ESRCH` when no lwmutex has the id.
-    /// - `CELL_EFAULT` when `id_ptr` is null. The gate is CellGov's own.
-    /// - `CELL_EAGAIN` when the process holds the most kernel ids it may.
+    /// - `CELL_ESRCH` when no lightweight mutex has the ID.
+    /// - `CELL_EFAULT` when `id_ptr` is null. CellGov adds this check.
+    /// - `CELL_EAGAIN` when the process reaches its kernel ID limit.
     pub(super) fn dispatch_lwcond_create(
         &mut self,
         id_ptr: u32,
@@ -67,22 +62,18 @@ impl Lv2Host {
         Lv2Dispatch::immediate(0)
     }
 
-    /// `_sys_lwcond_queue_wait` (113): park the caller on the lwcond,
-    /// then release the lwmutex as `sys_lwmutex_unlock` does, which wakes
-    /// the head of its sleep queue or sets its signal.
+    /// Parks the caller on the lightweight condition variable, then releases its lightweight mutex.
     ///
-    /// The parked caller later returns one of these:
+    /// The caller resumes with one of these results.
     ///
-    /// - 0 when a signal gives it the lwmutex.
-    /// - `CELL_EBUSY` when the signaller could not take the lwmutex.
-    /// - `CELL_ETIMEDOUT` when the timeout ends the wait.
+    /// - 0 when a signal gives the caller the lightweight mutex.
+    /// - `CELL_EBUSY` when the signaling thread could not take the lightweight mutex.
+    /// - `CELL_ETIMEDOUT` when the deadline expires.
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` when the caller is no PPU thread, or when no
-    ///   lwcond or no lwmutex has the id.
-    /// - `CELL_EDEADLK` when the caller already waits on the lwcond,
-    ///   recorded as an invariant break.
+    /// - `CELL_ESRCH` if the caller has no PPU thread or either object ID is unknown.
+    /// - `CELL_EDEADLK` if the caller already waits on the condition variable. This indicates an invariant break.
     pub(super) fn dispatch_lwcond_queue_wait(
         &mut self,
         id: u32,
@@ -105,8 +96,8 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EDEADLK.into());
         }
         let reason = Lv2BlockReason::LwCond { id, lwmutex_id };
-        // Every wake that gives the caller the lwmutex resolves this
-        // response; a refused or timed-out wait overrides it.
+        // Stage success for the wake that gives the caller the lightweight mutex.
+        // A refusal or timeout replaces this response.
         let pending = PendingResponse::LwMutexWake {
             mutex_ptr: 0,
             caller: caller.raw() as u32,
@@ -137,32 +128,24 @@ impl Lv2Host {
         }
     }
 
-    /// `_sys_lwcond_signal` (115): wake the waiter `ppu_thread_id` names,
-    /// or the head of the waiter list for [`LWCOND_SIGNAL_ANY_THREAD`], and
-    /// hand it the lwmutex the way [`lwcond_signal_mode`] `mode` names.
+    /// Signals the named waiter or the first waiter if `ppu_thread_id` is [`LWCOND_SIGNAL_ANY_THREAD`].
     ///
-    /// With no waiter to wake, the call answers:
+    /// For [`LWCOND_SIGNAL_ANY_THREAD`] on an empty queue, the result depends on [`lwcond_signal_mode`].
     ///
-    /// - 0 for [`lwcond_signal_mode::NOT_OWNED`] with
-    ///   [`LWCOND_SIGNAL_ANY_THREAD`].
-    /// - `CELL_ENOENT` for [`lwcond_signal_mode::FORCED`] with
-    ///   [`LWCOND_SIGNAL_ANY_THREAD`].
-    /// - `CELL_EPERM` for [`lwcond_signal_mode::OWNED`] with
-    ///   [`LWCOND_SIGNAL_ANY_THREAD`], or for a named thread that does not
-    ///   wait.
+    /// - 0 for [`lwcond_signal_mode::NOT_OWNED`].
+    /// - `CELL_ENOENT` for [`lwcond_signal_mode::FORCED`].
+    /// - `CELL_EPERM` for [`lwcond_signal_mode::OWNED`].
     ///
-    /// liblv2.prx's wrapper reads each of these answers as "nothing woken".
+    /// The `liblv2.prx` wrapper treats each result as a signal that wakes no waiter.
     ///
     /// # Errors
     ///
-    /// Listed in the order they fire.
-    ///
-    /// - `CELL_EINVAL` for a `mode` outside the three. The oracle stops
-    ///   on it instead; the answer is CellGov's own.
-    /// - `CELL_ESRCH` in these cases:
-    ///   - No lwcond has the id.
+    /// - `CELL_EINVAL` for an invalid mode. CellGov supplies this return code.
+    /// - `CELL_ESRCH` in these cases, checked in order:
+    ///   - The condition variable ID is unknown.
     ///   - `ppu_thread_id` names no thread.
-    ///   - `mode` is not `NOT_OWNED` and no lwmutex has `lwmutex_id`.
+    ///   - The mode requires a lightweight mutex and `lwmutex_id` is unknown.
+    /// - `CELL_EPERM` if the named thread does not wait on the condition variable.
     pub(super) fn dispatch_lwcond_signal(
         &mut self,
         id: u32,
@@ -214,21 +197,14 @@ impl Lv2Host {
         }
     }
 
-    /// `_sys_lwcond_signal_all` (116): wake every waiter the way
-    /// [`lwcond_signal_mode`] `mode` names.
-    ///
-    /// For [`lwcond_signal_mode::OWNED`] the call returns the number of
-    /// waiters it moved onto the lwmutex's sleep queue.
+    /// Signals all waiters. In [`lwcond_signal_mode::OWNED`] mode, the result counts the waiters that move to the lightweight mutex queue.
     ///
     /// # Errors
     ///
-    /// Listed in the order they fire.
-    ///
-    /// - `CELL_EINVAL` for a `mode` other than `OWNED` or `NOT_OWNED`.
-    ///   The oracle stops on it instead; the answer is CellGov's own.
-    /// - `CELL_ESRCH` in these cases:
-    ///   - No lwcond has the id.
-    ///   - `mode` is `OWNED` and no lwmutex has `lwmutex_id`.
+    /// - `CELL_EINVAL` for a mode other than `OWNED` or `NOT_OWNED`. CellGov supplies this return code.
+    /// - `CELL_ESRCH` in these cases, checked in order:
+    ///   - The condition variable ID is unknown.
+    ///   - The mode is `OWNED` and `lwmutex_id` is unknown.
     pub(super) fn dispatch_lwcond_signal_all(
         &mut self,
         id: u32,
@@ -263,11 +239,9 @@ impl Lv2Host {
         coded_wake(stranded, errno::CELL_ESRCH.into(), moved)
     }
 
-    /// Park `waiter` on the lwmutex's sleep queue: the signaller owns
-    /// the lwmutex, and its unlock wakes the waiter as the new owner.
+    /// Queues `waiter` on the lightweight mutex that the signaling thread owns.
     ///
-    /// When the enqueue fails, this records an invariant break and
-    /// returns `false`.
+    /// A failed enqueue returns `false` and records an invariant break.
     fn lwcond_move_to_lwmutex(&mut self, waiter: PpuThreadId, lwmutex_id: u32) -> bool {
         let Err(err) = self.state.lwmutexes.enqueue_waiter(lwmutex_id, waiter) else {
             return true;
@@ -282,11 +256,10 @@ impl Lv2Host {
         false
     }
 
-    /// Hand off the lwmutex the signaller took for a forced signal.
+    /// Transfers the lightweight mutex after a forced signal.
     ///
-    /// - With a sleeper, the lwmutex passes to its oldest sleeper and the
-    ///   waiter queues behind it.
-    /// - With no sleeper, the lwmutex passes to the waiter.
+    /// - If the mutex queue has a sleeper, its head acquires the mutex and `waiter` joins the queue.
+    /// - If the mutex queue is empty, `waiter` acquires the mutex.
     fn lwcond_forced_hand_off(
         &mut self,
         waiter: PpuThreadId,
@@ -329,11 +302,9 @@ impl Lv2Host {
     }
 }
 
-/// Wake each of `units` with the return code `waiter_code`; the
-/// signaller returns `code`.
+/// Stages separate return codes for the signaling thread and the waiters.
 ///
-/// `CELL_EBUSY` tells a waiter that the signaller could not take the
-/// lwmutex, so the waiter locks it itself.
+/// `CELL_EBUSY` tells a waiter to acquire the lightweight mutex itself.
 fn coded_wake(units: Vec<UnitId>, waiter_code: u64, code: u64) -> Lv2Dispatch {
     let response_updates = units
         .iter()

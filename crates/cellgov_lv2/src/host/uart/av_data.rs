@@ -4,12 +4,10 @@ use cellgov_ps3_abi::lv2::uart as av;
 
 use super::packet::{put_bytes, rd16, rd32};
 
-/// Video-mode bounds table indexed by the vid map below:
-/// `(width_div, width, height)`.
+/// Video-mode bounds indexed by the row that `video_sce_index` selects.
+/// Each row holds `(width_div, width, height)`.
 ///
-/// No dev_flash module carries this table; the ladder belongs to the
-/// system controller. Its contents and its order are CellGov's own,
-/// and both are unestablished against hardware.
+/// CellGov supplies the bounds and order. Both are unestablished against the system controller.
 const VIDEO_SCE_PARAMS: [(u32, u32, u32); 28] = [
     (0, 0, 0),
     (4, 2880, 480),
@@ -73,10 +71,9 @@ fn video_sce_index(vid: u32) -> Option<usize> {
     })
 }
 
-/// Validate one `ps3av_pkt_video_mode`.
+/// Checks a `ps3av_pkt_video_mode` against [`cellgov_ps3_abi::lv2::uart::video_mode`].
 ///
-/// The bounds are [`cellgov_ps3_abi::lv2::uart::video_mode`]. None of
-/// them has a witness, so a rejection here is a guess.
+/// The console's bounds are unestablished.
 pub(super) fn video_mode_status(v: &[u8]) -> u32 {
     use cellgov_ps3_abi::lv2::uart::video_mode as vm;
     let head = rd32(v, vm::HEAD_OFFSET);
@@ -116,37 +113,24 @@ pub(super) fn video_mode_status(v: &[u8]) -> u32 {
 const MONITOR_NAME: &[u8] = b"CellGov HDMI";
 const _: () = assert!(MONITOR_NAME.len() <= av::monitor_info::MONITOR_NAME_LEN);
 
-/// `monitor_id` for the synthesised HDMI sink.
-///
-/// On a console this is the attached display's EDID identification
-/// block. CellGov has no display, so the bytes are its own pick.
-/// Nothing here holds them against the EDID vendor registry.
+/// Fixed `monitor_id` for the simulated HDMI monitor.
 const MONITOR_ID: [u8; av::monitor_info::MONITOR_ID_LEN] =
     [0x4A, 0x13, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x15];
 
-/// `speaker_info` for the synthesised HDMI sink.
-///
-/// How the byte encodes a speaker layout is unestablished, so the
-/// value is CellGov's pick like the rest of the descriptor.
+/// Fixed `speaker_info` for HDMI. The field's bit layout is unestablished.
 const HDMI_SPEAKER_INFO: u8 = 0x4F;
 
 /// `speaker_info` for the AV-multi port: one bit, against the one
 /// stereo audio block that port reports.
 const AVMULTI_SPEAKER_INFO: u8 = 1;
 
-/// `gamma` the HDMI descriptor reports.
-///
-/// The field's scale is unestablished, so the value is CellGov's pick
-/// like the rest of the descriptor.
+/// Fixed `gamma` for HDMI. The field's scale is unestablished.
 const HDMI_GAMMA: u32 = 100;
 
-/// The fixed HDMI 0 monitor: a 27-inch 16:9 1080p panel.
+/// Describes a fixed 27-inch 16:9 HDMI 0 monitor with 1080p60 native timing.
 ///
-/// CellGov synthesises these bytes; on a console they come from the
-/// EDID of the attached display. The descriptor names an ordinary
-/// HDTV: the CEA modes and nothing else, 1080p60 native, Rec.709
-/// colour. An EDID pass-through behaviour mode reports only the
-/// monitor type.
+/// A console reads these details from the attached display's EDID. The
+/// EDID pass-through mode reports only the monitor type.
 pub(super) fn hdmi_monitor_info(avport: u8, behavior: u8) -> [u8; av::PS3AV_MONITOR_INFO_LEN] {
     use av::monitor_info as mi;
     let mut m = [0u8; av::PS3AV_MONITOR_INFO_LEN];
@@ -164,13 +148,10 @@ pub(super) fn hdmi_monitor_info(avport: u8, behavior: u8) -> [u8; av::PS3AV_MONI
     put_bytes(&mut m, mi::MONITOR_ID_OFFSET, &MONITOR_ID);
     m[mi::MONITOR_TYPE_OFFSET] = av::PS3AV_MONITOR_TYPE_HDMI;
     put_bytes(&mut m, mi::MONITOR_NAME_OFFSET, MONITOR_NAME);
-    // The CEA modes an HDTV carries, per refresh table. 480p and 576p
-    // share a bit position, read against whichever table holds it.
+    // 480p and 576p use the same bit in separate refresh tables.
     let hd = av::PS3AV_RESBIT_1280X720P | av::PS3AV_RESBIT_1920X1080I | av::PS3AV_RESBIT_1920X1080P;
     let native = av::PS3AV_RESBIT_1920X1080P;
-    // res_60, res_50, res_other, res_vesa: (res_bits, native) each.
-    // The native timing is 60 Hz, so the 50 Hz table lists modes with
-    // no native entry; a TV carries no VESA mode.
+    // Each refresh table has a mode mask and a native mask. The native entry is in the 60 Hz table.
     for (i, (bits, nat)) in [
         (av::PS3AV_RESBIT_720X480P | hd, native),
         (av::PS3AV_RESBIT_720X576P | hd, 0),
@@ -228,13 +209,12 @@ pub(super) fn hdmi_monitor_info(avport: u8, behavior: u8) -> [u8; av::PS3AV_MONI
         let at = mi::AUDIO_BLOCK_OFFSET + i * mi::AUDIO_BLOCK_SIZE;
         put_bytes(&mut m, at, &[ty, ch, fs, sbit]);
     }
-    // 60 cm by 34 cm: a 27-inch panel at 16:9.
+    // Panel dimensions in centimeters for the 27-inch 16:9 monitor.
     put_bytes(&mut m, mi::HOR_SCREEN_SIZE_OFFSET, &60u16.to_be_bytes());
     put_bytes(&mut m, mi::VER_SCREEN_SIZE_OFFSET, &34u16.to_be_bytes());
     m[mi::CONTENT_TYPES_OFFSET] = 0b1111;
 
-    // The 3D blocks at `RES_3D_OFFSET` stay zero: a plain HDTV carries
-    // no 3D timing.
+    // The fixed monitor advertises no 3D timing.
     m
 }
 
@@ -245,9 +225,7 @@ pub(super) fn avmulti_monitor_info() -> [u8; av::PS3AV_MONITOR_INFO_LEN] {
     let mut m = [0u8; av::PS3AV_MONITOR_INFO_LEN];
     m[mi::AVPORT_OFFSET] = av::PS3AV_AVPORT_AVMULTI_0 as u8;
     m[mi::MONITOR_TYPE_OFFSET] = av::PS3AV_MONITOR_TYPE_AVMULTI;
-    // res_60, res_50 and res_vesa carry every bit; res_other stays
-    // zero. The loop fills only the bit words, so no table names a
-    // native timing.
+    // The AV-multi descriptor marks no timing as native.
     for table in [0, 1, 3] {
         let at = mi::RES_TABLE_OFFSET + table * mi::RES_TABLE_SIZE;
         put_bytes(&mut m, at, &u32::MAX.to_be_bytes());

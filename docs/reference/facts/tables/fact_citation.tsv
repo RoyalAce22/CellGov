@@ -17,6 +17,8 @@ format.dev_flash.console_version	`vsh/etc/version.txt` read over FTP from the re
 format.dev_flash.version_102	`vsh/etc/version.txt` in the retail 1.02 image
 format.elf.lv2_ppc64_descriptor	`lv2_kernel.self` in retail firmware 4.93, SHA-256 e5253ec74b5fc2a05ee16c68e6b6f85dfa192482eef9fe6614eb86e92ea28a9e
 format.elf.process_entry_descriptor	`elf_process_param`
+format.elf.process_param_prefix	`elf_process_param`
+format.elf.process_param_segment	`elf_process_param`
 format.elf.shell_packed_descriptor	`vsh.self` in retail firmware 4.93, SHA-256 1a25157ad4cfd9e480f427e9bfa27b60bd784e1f2c08c387061fd9edc1b5dfa1
 format.elf.spu_mfc_get	`spu_mfc_segment_access`
 format.elf.spu_mfc_put	`spu_mfc_segment_access`
@@ -481,6 +483,7 @@ hw.ppu.ppu_time_base_origin.2	`ppu_timebase_reads`
 hw.ppu.ppuinterrupt_machinecheck.1	[OFW-4.93 lv1 a:0x2C7664-0x2C766C]
 hw.ppu.ppuinterrupt_machinecheck.2	[CBE-Handbook p:305 s:10.4.2]
 hw.ppu.ppuinterrupt_machinecheck.3	[CBE-Handbook p:248 s:9.5.2]
+hw.ppu.process_pointer_arrays	[CBE-Handbook p:397 s:14.3.1.3]
 hw.ppu.ps3_process_ctrl.1	`ppu_ctrl_threads`
 hw.ppu.real_mode_address_bits	[CBE-Handbook p:98 s:4.2.8]
 hw.ppu.reservation.caching_inhibited	[CBE-Handbook p:253 s:9.5.8]
@@ -5026,24 +5029,112 @@ lv1.uart.write_virtual_uart.6	[OFW-4.93 lv1 a:0x2F2C6C-0x2F2C98]
 lv1.uart.write_virtual_uart.7	[OFW-4.93 lv1 a:0x2F2C9C-0x2F2CAC]
 lv1.uart.write_virtual_uart.8	[OFW-4.93 lv1 a:0x2F2CB0-0x2F2CC0]
 lv1.uart.write_virtual_uart.9	[OFW-4.93 lv1 a:0x2F2CC4-0x2F2CCC]
+lv2.cond.create_attribute_order	`tests/micro/lv2/lv2_cond_create_gates`
+lv2.cond.create_null_output	`tests/micro/lv2/lv2_cond_create_gates`
+lv2.cond.create_pshared_values	`tests/micro/lv2/lv2_sync_attr_values`
+lv2.cond.create_shared_flags	`tests/micro/lv2/lv2_cond_pshared`
+lv2.cond.create_shared_key	`tests/micro/lv2/lv2_cond_pshared`
+lv2.cond.create_shared_mutex	`tests/micro/lv2/lv2_cond_pshared`
+lv2.cond.signal_to_unknown_thread	`tests/micro/lv2/lv2_mutex_cond_rwlock_rows`
+lv2.config.libio_listener_524c	[OFW-4.93 sys/external/libio.sprx a:0x524C]
+lv2.config.libio_listener_8fe0	[OFW-4.93 sys/external/libio.sprx a:0x8FE0]
+lv2.config.libio_listener_b1a4	[OFW-4.93 sys/external/libio.sprx a:0xB1A4]
 lv2.config.listener_buffer_size	`lv2_config_listener_pad_data`
 lv2.config.listener_buffer_size	`lv2_config_listener_shapes`
+lv2.config.own_listener_notifications	`lv2_config_service_records`
+lv2.config.pad_listener_buffer_prefix	`lv2_config_listener_pad_data`
 lv2.config.secondary_pad_event	`lv2_config_service_records`
 lv2.config.unknown_listener_type	`lv2_config_service_records`
 lv2.config.user_service	`lv2_config_service_records`
+lv2.event_flag.busy_destroy	`tests/micro/lv2/lv2_destroy_parked`
+lv2.event_flag.cancel_count	`tests/micro/lv2/lv2_event_flag_answers`
+lv2.event_flag.clear_all_match	`tests/micro/lv2/lv2_event_flag_clear_all`
+lv2.event_flag.clear_bits_conflict	`tests/micro/lv2/lv2_event_flag_clear_all`
+lv2.event_flag.clear_pattern	`tests/micro/lv2/lv2_event_flag_answers`
+lv2.event_flag.create_invalid_attribute	`tests/micro/lv2/lv2_event_flag_answers`
+lv2.event_flag.create_pshared_values	`tests/micro/lv2/lv2_sync_attr_values`
+lv2.event_flag.fifo_wake	`tests/micro/lv2/lv2_event_flag_wake_order`
+lv2.event_flag.get_unknown_id_result	`tests/micro/lv2/lv2_event_flag_answers`
+lv2.event_flag.negative_priority	`tests/micro/lv2/lv2_event_flag_wake_negative`
+lv2.event_flag.park_result	`tests/micro/lv2/lv2_event_flag_park_result`
+lv2.event_flag.priority_at_set	`tests/micro/lv2/lv2_event_flag_wake_negative`
+lv2.event_flag.priority_at_set	`tests/micro/lv2/lv2_event_flag_wake_ties`
+lv2.event_flag.priority_tie	`tests/micro/lv2/lv2_event_flag_wake_ties`
+lv2.event_flag.priority_wake	`tests/micro/lv2/lv2_event_flag_wake_order`
+lv2.event_flag.set_pattern	`tests/micro/lv2/lv2_event_flag_answers`
+lv2.event_flag.single_waiter	`tests/micro/lv2/lv2_event_flag_single_waiter`
+lv2.event_flag.single_waiter_match	`tests/micro/lv2/lv2_event_flag_single_waiter_match`
+lv2.event_flag.single_waiter_refusal_result	`tests/micro/lv2/lv2_event_flag_single_waiter_match`
+lv2.event_flag.trywait_check_order	`tests/micro/lv2/lv2_event_flag_check_order`
+lv2.event_flag.trywait_mode_word	[OFW-4.93 lv2_kernel a:0x8000000000034724]
+lv2.event_flag.trywait_null_result	`tests/micro/lv2/lv2_event_flag_answers`
+lv2.event_flag.trywait_unmet_pattern	`tests/micro/lv2/lv2_event_flag_answers`
+lv2.event_flag.wait_check_order	`tests/micro/lv2/lv2_event_flag_check_order`
+lv2.event_flag.wait_mode_word	[OFW-4.93 lv2_kernel a:0x80000000000348C8]
+lv2.event_flag.wait_null_result	`tests/micro/lv2/lv2_event_flag_answers`
+lv2.event_queue.destroy_busy	`tests/micro/lv2/lv2_destroy_parked`
+lv2.event_queue.destroy_force	`tests/micro/lv2/lv2_destroy_parked`
+lv2.event_queue.destroy_mode_order	`tests/micro/lv2/lv2_event_queue_destroy_mode`
+lv2.event_queue.ipc_connect_already_bound	`tests/micro/lv2/lv2_event_port_answers`
+lv2.event_queue.ipc_connect_type	`tests/micro/lv2/lv2_event_port_answers`
+lv2.event_queue.ipc_connect_unknown	`tests/micro/lv2/lv2_event_port_answers`
+lv2.event_queue.port_create_types	`tests/micro/lv2/lv2_event_port_answers`
+lv2.fs.created_file_permissions	`lv2_fs_answers`
 lv2.fs.descriptor_reuse	`lv2_fs_answers`
 lv2.fs.descriptor_sequence	`lv2_fs_answers`
+lv2.fs.directory_entry_order	`lv2_fs_answers`
+lv2.fs.name_limit	`lv2_fs_constants`
 lv2.fs.no_disc	`lv2_error_codes_fs_more`
+lv2.fs.path_limit_flash	`lv2_fs_path_limit_mount`
+lv2.fs.path_limit_hdd	`lv2_fs_path_limit_mount`
+lv2.fs.path_limit_probe	`lv2_fs_path_limit`
+lv2.fs.retail_app_home	`lv2_fs_blksize`
+lv2.fs.retail_app_home	`lv2_fs_unmounted_paths`
+lv2.fs.root_open	`lv2_fs_unmounted_paths`
+lv2.fs.root_opendir	`lv2_fs_unmounted_paths`
 lv2.fs.unmounted_absolute_path	`lv2_fs_unmounted_paths`
 lv2.kernel_id.mixed_sync_classes	`lv2_process_queries`
 lv2.kernel_id.reuse_lwmutex_slot	`lv2_mutex_cond_rwlock_rows`
 lv2.kernel_id.reuse_shared_memory_slot	`lv2_mmapper_allocate`
 lv2.kernel_id.reuse_usb_slots	`lv2_usbd_config_hid`
+lv2.memory.allocate_alignment	`lv2_error_codes_sync`
+lv2.memory.allocate_size_order	`lv2_memory_allocate_order`
 lv2.memory.area_size	`lv2_memory_constants`
 lv2.memory.area_size	`lv2_mmapper_allocate`
+lv2.memory.available_allocations	`lv2_memory_free_container`
+lv2.memory.available_containers	`lv2_memory_free_container`
+lv2.memory.container_324_destroy	`lv2_memory_free_container`
+lv2.memory.container_busy_allocation	`lv2_memory_free_container`
+lv2.memory.container_destroy_range	`lv2_memory_free_container`
+lv2.memory.container_id_ranges	`lv2_memory_free_container`
 lv2.memory.container_rounding	`lv2_memory_constants`
+lv2.memory.container_spu_contention	`spu_group_container_shared`
+lv2.memory.default_page	`lv2_memory_default_page`
 lv2.memory.keyless_allocation	`lv2_memory_constants`
 lv2.memory.keyless_allocation	`lv2_mmapper_allocate`
+lv2.memory.page_1m_area_exclusion	`lv2_memory_1m_area`
+lv2.memory.page_1m_first_block	`lv2_memory_1m_area`
+lv2.memory.page_1m_next_block	`lv2_memory_1m_area`
+lv2.memory.page_1m_reuses_block	`lv2_memory_1m_area`
+lv2.memory.total_containers	`lv2_user_memory_big_image`
+lv2.memory.total_containers	`lv2_user_memory_stack_1m`
+lv2.mmapper.area_alignment	`lv2_memory_constants`
+lv2.mmapper.failed_map_busy	`lv2_mmapper_unmap`
+lv2.mmapper.first_area	`lv2_mmapper_map_64k`
+lv2.mmapper.first_area	`lv2_mmapper_map`
+lv2.mmapper.freed_area_reuse	`lv2_mmapper_map_edges`
+lv2.mmapper.map_base_alignment	`lv2_mmapper_map_64k`
+lv2.mmapper.map_base_alignment	`lv2_mmapper_map`
+lv2.mmapper.map_segment_granule	`lv2_mmapper_map_64k`
+lv2.mmapper.map_segment_granule	`lv2_mmapper_map`
+lv2.mmapper.remap_retains_bytes	`lv2_mmapper_remap`
+lv2.mmapper.rsx_window_exclusion	`lv2_mmapper_rsx_window`
+lv2.mmapper.rsx_window_placement	`lv2_rsx_window_held`
+lv2.mmapper.search_area_page_size	`lv2_mmapper_map_edges`
+lv2.mmapper.search_next_range	`lv2_mmapper_map_64k`
+lv2.mutex.create_adaptive_word	`tests/micro/lv2/lv2_mutex_create_attr`
+lv2.mutex.destroy_shared_cond_binding	`tests/micro/lv2/lv2_mutex_shared_cond_destroy`
+lv2.mutex.trylock_nonrecursive_owner	`tests/micro/lv2/lv2_error_codes_sync`
 lv2.ohci.sf.empty_list	[OFW-4.93 lv2_kernel a:0x800000000024F6CC-0x800000000024F6E4]
 lv2.ohci.sf.empty_list	[OFW-4.93 lv2_kernel a:0x800000000024F6E4]
 lv2.ohci.sf.register_base	[OFW-4.93 lv2_kernel a:0x800000000024F6C4]
@@ -5052,8 +5143,24 @@ lv2.ppu_placement.equal_priority_wait	`ppu_sched_third`
 lv2.ppu_placement.higher_priority	`ppu_sched_third`
 lv2.ppu_placement.runnable_order	`ppu_sched_third`
 lv2.ppu_placement.yield_or_wake	`ppu_sched_third`
+lv2.ppu_thread.create_param_check_order	`lv2_ppu_thread_answers`
+lv2.ppu_thread.create_privileged_priority	`lv2_ppu_thread_priority_bounds`
+lv2.ppu_thread.join_fault_reaps	`lv2_ppu_thread_answers`
+lv2.ppu_thread.join_refuses_nonjoinable	`lv2_ppu_thread_joinable`
+lv2.ppu_thread.joined_stack_reuse	`lv2_address_space`
+lv2.ppu_thread.priority_low_word	`lv2_arg_high_bits`
+lv2.process.fd_count_after_close	`lv2_process_object_counts`
+lv2.process.guid_absent	`lv2_process_queries`
 lv2.process.paramsfo_extra_fields	`lv2_paramsfo_fields`
 lv2.process.paramsfo_title_id	`lv2_process_object_counts`
+lv2.process.sdk_version_absent	`elf_no_process_param`
+lv2.process.sdk_version_record	`elf_process_param`
+lv2.process.spu_initialize_zero	`spu_group_limits`
+lv2.process.status_live	`lv2_process_queries`
+lv2.process.status_unknown_pid	`lv2_process_queries`
+lv2.prx.load_fresh_id	`lv2_prx_load_cycle`
+lv2.prx.start_command_nibble	`lv2_prx_states`
+lv2.rsx.attribute_unknown_package	`lv2_rsx_attribute`
 lv2.rsx.control_block_atomic_fault	`spu_rsx_control_block_getllar`
 lv2.rsx.control_block_atomic_fault	`spu_rsx_control_getllar`
 lv2.rsx.driver_info_reservation	`rsx_driver_queue_reservation`
@@ -5063,6 +5170,22 @@ lv2.rsx.label_unaligned_load	`rsx_label_caching_inhibited`
 lv2.rsx.label_word_load	`rsx_label_caching_inhibited`
 lv2.rsx.window_held_first	`lv2_rsx_answers`
 lv2.rsx.window_held_multiple	`lv2_rsx_window_held`
+lv2.semaphore.create_attr_before_bounds	`tests/micro/lv2/lv2_semaphore_gates`
+lv2.semaphore.create_bounds_before_output	`tests/micro/lv2/lv2_semaphore_gates`
+lv2.semaphore.create_initial_above_max	`tests/micro/lv2/lv2_semaphore_refusals_wakes`
+lv2.semaphore.create_negative_initial	`tests/micro/lv2/lv2_semaphore_refusals_wakes`
+lv2.semaphore.create_nonpositive_max	`tests/micro/lv2/lv2_semaphore_refusals_wakes`
+lv2.semaphore.create_pshared_values	`tests/micro/lv2/lv2_sync_attr_values`
+lv2.semaphore.destroy_busy	`tests/micro/lv2/lv2_destroy_parked`
+lv2.semaphore.get_value_id_order	`tests/micro/lv2/lv2_semaphore_gates`
+lv2.semaphore.post_id_order	`tests/micro/lv2/lv2_semaphore_refusals_wakes`
+lv2.semaphore.post_nonpositive_count	`tests/micro/lv2/lv2_semaphore_gates`
+lv2.semaphore.post_waiters	`tests/micro/lv2/lv2_semaphore_refusals_wakes`
+lv2.spu.exception.data_segment	`spu_ea_bound`
+lv2.spu.exception.event_layout	`spu_list_bad_ea`
+lv2.spu.exception.event_layout	`spu_list_bad_size`
+lv2.spu.exception.terminate	`spu_list_bad_ea`
+lv2.spu.exception.terminate	`spu_list_bad_size`
 lv2.spu.fill_reads_zero	`spu_image_segments`
 lv2.spu.group_container_cooperative	`spu_group_container_coop`
 lv2.spu.group_container_release	`spu_group_container`
@@ -5079,6 +5202,10 @@ lv2.spu.stop_tryreceive_unbound	`spu_stop_service_codes`
 lv2.spu.stop_yield	`spu_thread_window_slots`
 lv2.spu.thread_window_local_store	`spu_thread_window_slots`
 lv2.spu.thread_window_signal	`spu_thread_window_slots`
+lv2.spu.user_event.layout	`spu_intr_mbox_to_event_queue`
+lv2.spu.user_event.send_busy	`spu_intr_mbox_to_event_queue`
+lv2.spu.user_event.send_not_connected	`spu_intr_mbox_to_event_queue`
+lv2.spu.user_event.send_ok	`spu_intr_mbox_to_event_queue`
 lv2.uart.command_length	`vsh/module/vshmw.sprx` (2.17) and `vsh/module/vsh.self` (4.93), PS3AV command header builder
 lv2.uart.monitor_audio_count	`vsh/module/vshmw.sprx` (2.17) and `vsh/module/vsh.self` (4.93), PS3AV monitor-info reader
 lv2.uart.monitor_descriptor_size	`vsh/module/vshmw.sprx` (2.17) and `vsh/module/vsh.self` (4.93), PS3AV monitor-info reader

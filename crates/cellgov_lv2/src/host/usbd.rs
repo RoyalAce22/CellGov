@@ -1,16 +1,5 @@
-//! `sys_usbd` (530-541): the USB host driver as the guest sees it --
-//! driver handles and the event wait -- on a bus with no device.
-//!
-//! Nothing ever attaches: an event reader parks until
-//! `sys_usbd_finalize` wakes every reader with the terminate triple,
-//! and every device- or pipe-scoped call answers the refusal an empty
-//! bus gives.
-//!
-//! `libusbd.sprx` is the firmware side of this surface: it issues 530
-//! through 540 from its own wrappers, and the audio server reaches the
-//! same set. Nothing in dev_flash issues 541. The `lv2_usbd_config_hid`
-//! capture settles 530, 531, 536 and 541 for a game process. The
-//! device- and pipe-scoped refusals are the model's own.
+//! Models the guest USB driver on a bus with no attached devices. Event readers park until a driver handle finalizes.
+//! The `lv2_usbd_config_hid` capture covers initialize, finalize, unregister, and event detection.
 
 use std::collections::{BTreeSet, VecDeque};
 
@@ -30,21 +19,12 @@ use crate::ppu_thread::PpuThreadId;
 pub(crate) struct UsbdWaiter {
     pub thread: PpuThreadId,
     pub handle: u32,
-    /// `arg1`, `arg2`, `arg3` out pointers, each a u64.
+    /// Guest addresses for the three 64-bit event values.
     pub out_ptrs: [u32; 3],
 }
 
-/// Lane layout of the USB driver:
-///
-/// - Field 1 is the handle count.
-/// - Field 2 is handle `i`, at slot `i`.
-/// - Field 3 is the product-string count.
-/// - Field 4 is product string `i`, under key `i`.
-/// - Field 5 is the reader count.
-/// - Fields 6 to 10 are parked reader `i`, at slot `i`.
-///
-/// The exhaustive destructure makes a new field without a lane a
-/// compile error.
+/// Uses fixed field numbers for the USB driver's sync-state hash.
+/// The destructure requires the hash implementation to account for every state field.
 impl cellgov_mem::lanes::LaneValue for UsbdState {
     fn lanes(&self, lanes: &mut cellgov_mem::lanes::ObjectLanes) {
         let Self {
@@ -72,17 +52,13 @@ impl cellgov_mem::lanes::LaneValue for UsbdState {
     }
 }
 
-/// Driver handles, registered logical device drivers, and parked
-/// event readers.
+/// Stores USB driver handles, registered logical device drivers, and parked readers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct UsbdState {
     handles: BTreeSet<u32>,
-    /// Product strings `sys_usbd_register_ldd` recorded; unregister
-    /// answers `SYS_USBD_ERROR_PRODUCT_NOT_REGISTERED` for one that is
-    /// absent.
+    /// The guest's registered product strings. Duplicate registrations share one entry.
     ldds: BTreeSet<Vec<u8>>,
-    /// Parked readers in park order; finalize wakes them in this
-    /// order.
+    /// Readers in the order that finalize wakes them, across all handles.
     waiters: VecDeque<UsbdWaiter>,
 }
 
@@ -100,13 +76,13 @@ impl UsbdState {
         &self.ldds
     }
 
-    /// True until `sys_usbd_initialize`.
+    /// Checks whether the driver state still matches its initial state.
     #[cfg(test)]
     pub(crate) fn is_pristine(&self) -> bool {
         *self == Self::new()
     }
 
-    /// The driver's term of the sync-state sum, computed on read.
+    /// Computes the USB driver's term of the sync-state sum on read.
     pub(crate) fn sync_term(&self) -> u128 {
         cellgov_mem::lanes::value_term(cellgov_mem::lanes::source::USBD, 0, self)
     }
@@ -121,9 +97,8 @@ impl UsbdState {
         &self.waiters
     }
 
-    /// Remove every parked reader whose thread is in `threads`,
-    /// preserving the order of survivors; returns the removed
-    /// records. Process-exit purge.
+    /// Removes and returns readers for threads that exit.
+    /// Readers that remain keep their wake order.
     #[must_use = "the purged readers are the only witness that these wakes were cancelled"]
     pub(crate) fn purge_waiters_of(&mut self, threads: &BTreeSet<PpuThreadId>) -> Vec<UsbdWaiter> {
         let mut removed = Vec::new();
@@ -140,9 +115,7 @@ impl UsbdState {
 }
 
 impl Lv2Host {
-    /// `sys_usbd_initialize` (530): mints a driver handle. Every call
-    /// mints a fresh one and all of them stay live; whether the kernel
-    /// caps the count is unestablished.
+    /// Allocates a fresh driver handle (530). Earlier handles stay live until finalize.
     ///
     /// # Errors
     ///
@@ -167,12 +140,8 @@ impl Lv2Host {
         self.immediate_write_u32(handle, handle_ptr, requester, tick)
     }
 
-    /// `sys_usbd_finalize` (531): drops the handle and wakes every
-    /// parked event reader with `(SYS_USBD_TERMINATE, 0, 0)`, in park
-    /// order.
-    ///
-    /// Readers parked on another handle wake too. Park order is
-    /// CellGov's own; the kernel's drain order has no witness here.
+    /// Finalizes a driver handle and wakes readers across all handles (531).
+    /// CellGov wakes them in park order and writes `(SYS_USBD_TERMINATE, 0, 0)` to each reader.
     ///
     /// # Errors
     ///
@@ -221,9 +190,7 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_usbd_get_device_list` (532): the attached-device count,
-    /// which is always 0 on this empty bus, so the arm writes nothing. The
-    /// console answers the count of its own devices.
+    /// Returns zero attached devices without writing to guest memory (532).
     ///
     /// # Errors
     ///
@@ -235,8 +202,6 @@ impl Lv2Host {
         Lv2Dispatch::immediate(0)
     }
 
-    /// Read the product string an LDD call names; `Err` carries the
-    /// arm's answer.
     fn usbd_product(
         &self,
         handle: u32,
@@ -257,17 +222,11 @@ impl Lv2Host {
             .ok_or(errno::CELL_EFAULT)
     }
 
-    /// `sys_usbd_register_ldd` (535): records the product string so a
-    /// later unregister can find it. Registering a product twice is
-    /// acknowledged like the first time. No device ever matches it
-    /// here, so the record is only ever read by
-    /// `sys_usbd_unregister_ldd`.
+    /// Registers a product string (535). A duplicate registration succeeds.
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` for a handle no initialize minted. The model
-    ///   reuses the unregister gate; the console's 535 answer is not
-    ///   captured.
+    /// - `CELL_ESRCH` if the handle is unknown. CellGov uses the same check as unregister.
     /// - `CELL_EFAULT` for an unreadable product string.
     pub(super) fn dispatch_usbd_register_ldd(
         &mut self,
@@ -284,8 +243,7 @@ impl Lv2Host {
         Lv2Dispatch::immediate(0)
     }
 
-    /// `sys_usbd_unregister_ldd` (536): forgets a product
-    /// `sys_usbd_register_ldd` recorded.
+    /// Removes a registered product string (536).
     ///
     /// # Errors
     ///
@@ -310,15 +268,11 @@ impl Lv2Host {
         Lv2Dispatch::immediate(0)
     }
 
-    /// `sys_usbd_get_descriptor` (534): a null descriptor pointer is
-    /// an argument fault, so it is refused ahead of the device gate.
-    /// It stays out of `usbd_no_device_refusals`, which counts only
-    /// the empty bus.
+    /// Checks the descriptor pointer before counting an empty-bus refusal (534).
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` always: an unminted handle, a null descriptor
-    ///   pointer, or the empty bus.
+    /// - `CELL_EINVAL` if the handle is unknown, the pointer is null, or the bus is empty.
     pub(super) fn dispatch_usbd_get_descriptor(
         &mut self,
         handle: u32,
@@ -330,21 +284,19 @@ impl Lv2Host {
         self.dispatch_usbd_no_device(handle)
     }
 
-    /// The empty-bus refusal the device- and pipe-scoped arms share:
+    /// Refuses device and pipe requests on an empty bus.
+    /// Only a call with a valid driver handle counts as an empty-bus refusal.
     ///
-    /// - `sys_usbd_get_descriptor_size` (533)
-    /// - the device gate of `sys_usbd_get_descriptor` (534)
-    /// - `sys_usbd_open_pipe` (537)
-    /// - `sys_usbd_open_default_pipe` (538)
-    /// - `sys_usbd_close_pipe` (539)
+    /// These requests share this handler:
     ///
-    /// No device ever attaches, so no device or pipe handle exists and
-    /// every one answers `CELL_EINVAL`. Counted in
-    /// `usbd_no_device_refusals`.
+    /// - [`crate::Lv2Request::UsbdGetDescriptorSize`]
+    /// - [`crate::Lv2Request::UsbdOpenPipe`]
+    /// - [`crate::Lv2Request::UsbdOpenDefaultPipe`]
+    /// - [`crate::Lv2Request::UsbdClosePipe`]
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` always; the handle gate fires first.
+    /// Returns `CELL_EINVAL`.
     pub(super) fn dispatch_usbd_no_device(&mut self, handle: u32) -> Lv2Dispatch {
         if self.state.usbd.handles.contains(&handle) {
             self.obs.usbd_no_device_refusals += 1;
@@ -352,14 +304,13 @@ impl Lv2Host {
         Lv2Dispatch::immediate(errno::CELL_EINVAL.into())
     }
 
-    /// `sys_usbd_receive_event` (540): parks the caller until
-    /// `sys_usbd_finalize`; an empty bus never queues an event.
+    /// Parks the event reader until a driver handle finalizes (540).
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` for a handle no initialize minted.
-    /// - `CELL_EFAULT` for a null or unwritable out pointer.
-    /// - `CELL_ESRCH` for a caller with no PPU thread record.
+    /// - `CELL_EINVAL` if the handle is unknown.
+    /// - `CELL_EFAULT` if an output pointer is null or unwritable.
+    /// - `CELL_ESRCH` if the caller has no PPU thread record or already has a parked reader.
     pub(super) fn dispatch_usbd_receive_event(
         &mut self,
         handle: u32,
@@ -384,8 +335,7 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         };
         if self.state.usbd.waiters.iter().any(|w| w.thread == thread) {
-            // A parked thread cannot dispatch; two records for one
-            // thread would wake it twice.
+            // A second record would wake the thread twice.
             self.log_invariant_break(
                 "dispatch.usbd_reader_reparked",
                 format_args!(
@@ -406,8 +356,7 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_usbd_detect_event` (541): `CELL_ENOSYS`, as the console
-    /// answers a game process. No dev_flash module issues it.
+    /// Returns `CELL_ENOSYS` for event detection (541), as in `lv2_usbd_config_hid`.
     pub(super) fn dispatch_usbd_detect_event(&self) -> Lv2Dispatch {
         Lv2Dispatch::immediate(errno::CELL_ENOSYS.into())
     }

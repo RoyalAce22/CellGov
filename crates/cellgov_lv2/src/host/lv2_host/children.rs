@@ -5,17 +5,13 @@ use crate::ppu_thread::{place_child_stack, ThreadStack};
 use super::model::Lv2Host;
 
 impl Lv2Host {
-    /// Place a child-thread stack of `size` bytes at `align` in the
-    /// lowest range no thread in the table holds; `None` when no range
-    /// of the child-stack arena fits.
+    /// Find the lowest free stack range of `size` bytes at alignment `align`.
+    /// Returns `None` if no range in the child-stack arena fits.
     ///
     /// # Cross-module contract
     ///
-    /// Only a thread in the thread table holds a block.
-    /// `sys_ppu_thread_create` enters the thread in the same step that
-    /// places the block, so two creates never get one block. A refused
-    /// create enters no thread, and its block is free again with no
-    /// call.
+    /// A stack range is in use while its thread has a table entry.
+    /// `sys_ppu_thread_create` records the thread in the same step that selects the range.
     pub fn allocate_child_stack(&self, size: u64, align: u64) -> Option<ThreadStack> {
         place_child_stack(self.state.ppu_threads.stacks(), size, align)
     }
@@ -35,8 +31,7 @@ impl Lv2Host {
         self.state.groups.cancel_unregistered_start(group_id)
     }
 
-    /// `Ok(Some(group_id))` when this notify drove the group to
-    /// `Finished`.
+    /// Returns `Ok(Some(group_id))` when the notification finishes the group.
     pub fn notify_spu_finished(
         &mut self,
         unit_id: cellgov_event::UnitId,

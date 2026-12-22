@@ -22,8 +22,7 @@ impl Privilege {
         self.0 & CTRL_FLAGS1_ROOT_MASK != 0
     }
 
-    /// Whether the process holds debug or root privilege; the widest of
-    /// the three masks.
+    /// Whether the process holds either debug or root privilege.
     pub fn debug_or_root(self) -> bool {
         self.0 & CTRL_FLAGS1_DEBUG_OR_ROOT_MASK != 0
     }

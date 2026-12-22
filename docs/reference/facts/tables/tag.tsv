@@ -63,8 +63,15 @@ hcall:write_htab_entry	The write_htab_entry hypercall.
 hcall:write_virtual_uart	The write_virtual_uart hypercall.
 image:lv1	The lv1.self image, the hypervisor.
 image:lv2_kernel	The lv2_kernel.self image, the LV2 kernel.
+syscall:128	LV2 syscall 128.
+syscall:324	LV2 syscall 324.
+syscall:337	LV2 syscall 337.
 syscall:368	The virtual UART syscall 368.
 syscall:369	The virtual UART syscall 369.
+syscall:47	LV2 syscall 47.
+syscall:480	LV2 syscall 480.
+syscall:481	LV2 syscall 481.
+syscall:677	LV2 syscall 677.
 topic:core_os_file_table	CoreOS package file table and kernel ELF layout.
 topic:dev_flash_layout	Retail firmware directory layout and version records.
 topic:differential_testing	Differential testing.
@@ -473,6 +480,9 @@ topic:lv1.uart.system_manager_s_replies	The system manager's replies
 topic:lv1.uart.system_manager_s_requests	The system manager's requests
 topic:lv1.uart.tag_of_a_system_manager_reply	The tag of a system manager reply
 topic:lv1.uart.write_function	The write function
+topic:lv2.config.libio_listeners	Configuration listeners registered by the libio module.
+topic:lv2.event_flag.host_dispatch	Event flag syscall results and waiter ordering.
+topic:lv2.semaphore.host_dispatch	Semaphore syscall results and waiter delivery.
 topic:lv2_config_events	LV2 configuration service event and listener behavior.
 topic:lv2_file_descriptors	LV2 file descriptors and filesystem errors.
 topic:lv2_memory_geometry	LV2 address area and memory container granules.

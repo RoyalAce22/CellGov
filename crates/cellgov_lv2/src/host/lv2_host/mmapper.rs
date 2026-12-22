@@ -1,13 +1,13 @@
-//! Memory allocation: the allocation base, the RSX seeds, the id allocator and the mmapper handout, search and ledger.
+//! Allocates memory addresses and kernel ids and provides RSX seeding hooks.
 
 use crate::host::rsx::SysRsxContext;
 
 use super::model::Lv2Host;
 
 impl Lv2Host {
-    /// Callers that load a real ELF must set this to the
-    /// 64KB-aligned address above the ELF's highest PT_LOAD end;
-    /// the default (`0x0001_0000`) overwrites the image otherwise.
+    /// After loading an ELF, set the cursor to the first 64 KiB-aligned address above its
+    /// highest `PT_LOAD` segment.
+    /// The default cursor can overlap the image.
     pub fn set_mem_alloc_base(&mut self, base: u32) {
         debug_assert!(
             base & 0xFFFF == 0,
@@ -32,44 +32,30 @@ impl Lv2Host {
         &self.state.rsx_context
     }
 
-    /// Record an iomap mapping without going through 672.
-    ///
-    /// Unvalidated seeding hook for synthetic scenarios;
-    /// `dispatch_sys_rsx_context_iomap` is the path that checks the
-    /// 672 contract.
+    /// Seed an RSX I/O mapping for a synthetic scenario.
+    /// The iomap dispatch handler performs the checks that this hook skips.
     pub fn seed_rsx_iomap(&mut self, io: u32, ea: u32, size: u32) {
         self.state.rsx_context.iomap_io = io;
         self.state.rsx_context.iomap_ea = ea;
         self.state.rsx_context.iomap_size = size;
     }
 
-    /// Record the control block of an RSX context window at `base`
-    /// without going through 670, so its control slots resolve.
-    ///
-    /// Unvalidated seeding hook for synthetic scenarios that drive the
-    /// control slots; the caller maps the block's memory, and no
-    /// reports base is published, so a seeded label base stands.
-    /// `dispatch_sys_rsx_context_allocate` is the path that places the
-    /// whole window.
+    /// Seed an RSX control block for a synthetic scenario.
+    /// The caller maps the block at `base`. The label base remains in use until the host
+    /// publishes a reports base.
     pub fn seed_rsx_window(&mut self, base: u32) {
         self.state.rsx_context.dma_control_addr = base;
     }
 
-    /// Mark the sys_rsx context as allocated under `context_id`
-    /// without going through 670.
-    ///
-    /// Satisfies the `allocated && matching id` guard at the top of
-    /// `sys_rsx_context_attribute` (674) without the OUT-pointer
-    /// memory plumbing 670 requires;
-    /// `dispatch_sys_rsx_context_allocate` is the validated path.
+    /// Mark a synthetic RSX context as allocated under `context_id`.
+    /// This lets `sys_rsx_context_attribute` resolve the context without an allocation syscall.
     pub fn seed_rsx_context_allocated(&mut self, context_id: u32) {
         self.state.rsx_context.allocated = true;
         self.state.rsx_context.context_id = context_id;
     }
 
-    /// Mint a kernel id of `class` for the process `requester` runs in;
-    /// `None` once that process holds the most ids it may, which the
-    /// create answers with `CELL_EAGAIN`.
+    /// Allocate an id of `class` for the process that owns `requester`.
+    /// If the id table is full, the caller returns `CELL_EAGAIN`.
     pub(in crate::host) fn alloc_id(
         &mut self,
         requester: cellgov_event::UnitId,
@@ -79,10 +65,8 @@ impl Lv2Host {
         self.state.kernel_ids.alloc(pid, class)
     }
 
-    /// Return `id` to the slot table once a destroy removes its object.
-    ///
-    /// Every id a destroy path frees came from [`Self::alloc_id`], so
-    /// an unknown id is an invariant break, not a guest error.
+    /// Return `id` to the slot table after the caller removes its object.
+    /// The caller must use an id from [`Self::alloc_id`]. An unknown id is an invariant break.
     pub(in crate::host) fn release_id(&mut self, id: u32) {
         if !self.state.kernel_ids.release(id) {
             self.log_invariant_break(
@@ -92,8 +76,8 @@ impl Lv2Host {
         }
     }
 
-    /// Mint a memory container id: 324's or 341's base plus the next
-    /// serial, skipping a serial a live container still holds.
+    /// Allocate a container id in the range of syscall 324 or 341.
+    /// A serial that a live container holds stays reserved.
     pub(in crate::host) fn alloc_container_id(&mut self, from_324: bool) -> u32 {
         use cellgov_ps3_abi::lv2::kernel_id::{
             MEMORY_CONTAINER_324_BASE, MEMORY_CONTAINER_BASE, MEMORY_CONTAINER_SERIAL_MASK,
@@ -124,28 +108,15 @@ impl Lv2Host {
         )
     }
 
-    /// Reserve the lowest range of `size`, rounded up to the 256 MiB
-    /// granule, in `[MMAPPER_REGION_START, MMAPPER_REGION_END)` whose
-    /// base is a multiple of `alignment` and that process `pid` holds no
-    /// area in, record it as an area of `page`-byte pages, and return
-    /// its base. `alignment` is a power of two; one below the granule
-    /// counts as the granule.
+    /// Reserve the lowest aligned range available to process `pid` and return its base.
+    /// The size rounds up to a 256 MiB granule. The caller supplies a power-of-two `alignment`.
+    /// An alignment below one granule counts as one granule. The area records `page` as its page
+    /// size.
     ///
-    /// Each process has its own areas: both `lv2_mmapper_map` captures,
-    /// one game process each, get the region start as their first base,
-    /// whatever another process holds. A base that 331 freed is free for
-    /// the next 330: the `lv2_mmapper_map_edges` capture shows a 330
-    /// after a 331 getting the freed base back. The
-    /// `lv2_memory_constants` capture shows a 256 MiB area asked for
-    /// with a 512 MiB alignment at 0x60000000 and with a 1 GiB alignment
-    /// at 0x80000000, where the granule alignment gives 0x50000000.
+    /// See [`Self::free_area_base`] for ranges that the search excludes across processes.
+    /// Returns `None` for zero size, a rounded size outside `u32`, or no free range.
     ///
-    /// A range never overlaps an open RSX context window or a 1 MiB-page
-    /// area, as [`Self::free_area_base`] describes.
-    ///
-    /// Returns `None` for `size == 0`, when the rounding would overflow
-    /// `u32`, or when no free range below
-    /// [`Self::MMAPPER_REGION_END`] holds the request.
+    /// Facts: `lv2.mmapper.freed_area_reuse`, `lv2.mmapper.area_alignment`, `lv2.mmapper.first_area`.
     pub(in crate::host) fn mmapper_alloc_aligned(
         &mut self,
         pid: u32,
@@ -169,20 +140,15 @@ impl Lv2Host {
         Some(base)
     }
 
-    /// The lowest base in `[MMAPPER_REGION_START, MMAPPER_REGION_END)`
-    /// where `rounded` bytes (a granule multiple) overlap none of
-    /// process `pid`'s areas, no process's 1 MiB-page area, and the
-    /// granule of an open RSX context window.
+    /// Find the lowest free base for `rounded` bytes in the mmapper region.
+    /// The search excludes the following ranges:
     ///
-    /// The `lv2_mmapper_rsx_window` capture shows the console granting
-    /// every granule until `rsxInit` opens a context and skipping the
-    /// window's granule after; the `lv2_rsx_window_held` capture shows
-    /// the window opening in the lowest granule left free.
+    /// - Address areas of process `pid`.
+    /// - Every process's 1 MiB-page areas, since the block table uses address keys without a
+    ///   pid.
+    /// - The granule of an open RSX context window.
     ///
-    /// The `lv2_memory_1m_area` capture shows 330 skipping the granule
-    /// a process's 1 MiB-page blocks sit in. The search skips every
-    /// process's such area, not only `pid`'s, so the block table, keyed by
-    /// address alone, never holds two processes' blocks at one base.
+    /// Facts: `lv2.mmapper.rsx_window_exclusion`, `lv2.mmapper.rsx_window_placement`, `lv2.memory.page_1m_area_exclusion`.
     pub(in crate::host) fn free_area_base(&self, pid: u32, rounded: u32) -> Option<u32> {
         self.free_area_base_aligned(pid, rounded, cellgov_ps3_abi::lv2::memory::VM_AREA_GRANULE)
     }
@@ -255,11 +221,9 @@ impl Lv2Host {
             .map(|((_, base), window)| (base, window))
     }
 
-    /// Drop the areas and windows of process `pid`, which exited: the
-    /// kernel tears a process's address space down with it, so its
-    /// windows no longer hold a segment against a free. Each window
-    /// joins `released_process_windows` for the runtime to remove, its
-    /// segment keeping the bytes as after a 335.
+    /// Release the areas and windows of the exited process `pid`.
+    /// The runtime drains `released_process_windows` to remove the mappings. Each segment
+    /// retains its bytes.
     pub(in crate::host) fn release_process_mmapper(&mut self, pid: u32) {
         let released: Vec<crate::host::mmapper::PendingRegionRemoval> = self
             .mmapper_windows_of(pid)
@@ -277,25 +241,16 @@ impl Lv2Host {
         self.obs.system_ipc_mappings.retain(|&(p, _), _| p != pid);
     }
 
-    /// Search for the first free, `align`-aligned range of `size`
-    /// bytes inside `[MMAPPER_REGION_START, MMAPPER_REGION_END)` at
-    /// or after `hint` and ending at or below `limit`, skipping every
-    /// window of process `pid` in
-    /// [`mmapper_windows`](crate::host::state::Lv2State::mmapper_windows)
-    /// and every range occupied in the caller's committed layout.
-    /// Loader regions are invisible to the window table, so an occupied
-    /// range is skipped rather than refused -- `sys_mmapper_search_and_map` searches, it does not
-    /// place.
+    /// Find the first available range of `size` bytes for process `pid` at alignment `align`.
+    /// The search rounds `hint` up to `align` and starts at or above the mmapper region's lower
+    /// bound.
+    /// It ends at `limit` or the region's upper bound, whichever is lower.
+    /// The alignment must be a nonzero power of two.
+    /// The search also checks the committed layout because loader regions have no window-table
+    /// entry.
+    /// Returns `None` if no range fits. The caller returns `CELL_ENOMEM`.
     ///
-    /// `hint` is rounded UP to `align`; misaligned hints do not fail.
-    /// The scan begins at that rounded hint, clamped up to
-    /// `MMAPPER_REGION_START`. A caller's `start_addr` therefore
-    /// is the base of the area the search stays inside. The
-    /// `lv2_mmapper_map_64k` capture shows two searches from one base
-    /// landing at the base and one segment above it.
-    ///
-    /// Returns `None` on exhaustion, which the caller answers with
-    /// `CELL_ENOMEM`.
+    /// Facts: `lv2.mmapper.search_next_range`.
     pub(in crate::host) fn mmapper_search_free_range(
         &self,
         pid: u32,
@@ -334,9 +289,7 @@ impl Lv2Host {
                  {committed_skip_to:?}, which does not lie past the window it \
                  claims to overlap",
             );
-            // Both arms are filtered to ends strictly above
-            // `candidate`, so the re-aligned candidate strictly
-            // increases every step and the loop terminates.
+            // Each conflicting range ends above the candidate, so every retry advances.
             match ledger_skip_to
                 .into_iter()
                 .chain(committed_skip_to.filter(|&e| e > candidate))
@@ -350,8 +303,7 @@ impl Lv2Host {
         }
     }
 
-    /// The area process `pid`'s 330 reserved that holds `addr`: its base
-    /// and record.
+    /// Return the base and record of the address area that contains `addr` in process `pid`.
     pub(in crate::host) fn mmapper_area_of(
         &self,
         pid: u32,
@@ -365,16 +317,11 @@ impl Lv2Host {
             .map(|(base, &area)| (base, area))
     }
 
-    /// The end of every window of process `pid` that starts below
-    /// `end`.
-    ///
-    /// Every such window is a possible overlap, not only the nearest
-    /// one: a map whose runtime `install_region` was refused still
-    /// left its window behind, so a later map can record a range nested
-    /// inside a longer one. O(windows), one per live shm map. A window
-    /// whose end overflows u32 covers the rest of the address space;
-    /// saturating keeps it an obstacle instead of letting the overflow
-    /// read as free.
+    /// Return the ends of all windows of process `pid` that start below `end`.
+    /// A refused runtime install can leave a window record. A later window can lie inside that
+    /// range.
+    /// The search examines every window of the process. A window whose end overflows `u32`
+    /// remains an obstacle.
     pub(in crate::host) fn mmapper_window_ends_below(
         &self,
         pid: u32,
@@ -385,8 +332,8 @@ impl Lv2Host {
             .map(|(start, w)| start.saturating_add(w.size))
     }
 
-    /// Record a window process `pid`'s 334 or 337 mapped. Paired with a
-    /// `PendingRegionInstall` push by the same dispatch.
+    /// Record a window that syscall 334 or 337 maps for process `pid`.
+    /// The same dispatch must enqueue the matching `PendingRegionInstall`.
     pub(in crate::host) fn mmapper_window_insert(
         &mut self,
         pid: u32,
@@ -404,8 +351,7 @@ impl Lv2Host {
         );
     }
 
-    /// Whether a window of any process maps `mem_id`, or a refused 337
-    /// left a map of it behind: what holds the segment against a free.
+    /// Whether a mapping or a refused syscall 337 keeps `mem_id` busy.
     pub(in crate::host) fn mmapper_segment_busy(
         &self,
         mem_id: u32,
@@ -419,8 +365,7 @@ impl Lv2Host {
                 .any(|w| w.mem_id == mem_id)
     }
 
-    /// Whether a window of process `pid` lies in its area at `base`:
-    /// what holds the area against a free.
+    /// Whether a window of process `pid` prevents it from freeing the area at `base`.
     pub(in crate::host) fn mmapper_area_busy(
         &self,
         pid: u32,

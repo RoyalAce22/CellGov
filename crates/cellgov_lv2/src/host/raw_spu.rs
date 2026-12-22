@@ -1,16 +1,11 @@
-//! LV2 dispatch for the Raw SPU calls: create and destroy (160, 161),
-//! the interrupt tag, mask and status (150-154), the PU interrupt
-//! mailbox (163), `SPU_Cfg` (196, 197) and page-fault recovery (199).
+//! Handles LV2 calls for Raw SPU lifecycle, interrupts, mailboxes, signal configuration,
+//! and page-fault recovery.
 //!
-//! A call that takes an interrupt class checks it first (`CELL_EINVAL`
-//! for any class but 0 and 2), then the id (`CELL_ESRCH`), then its out
-//! pointer (`CELL_EFAULT` when the call cannot write the word there,
-//! null included). Create checks the pool before the pointer: `CELL_EAGAIN`
-//! once the Raw SPUs that exist take the limit `sys_spu_initialize` set,
-//! then `CELL_EFAULT` for an id pointer it cannot write, which creates
-//! nothing. Every out word is 32 bits except the mask and the status,
-//! which are 64. The spu_raw_lifecycle console capture fixes each
-//! answer, each order and each width.
+//! The `spu_raw_lifecycle` capture shows the order of the interrupt checks:
+//!
+//! 1. `CELL_EINVAL` for a class other than 0 or 2.
+//! 2. `CELL_ESRCH` for an unknown id.
+//! 3. `CELL_EFAULT` if the call cannot write its output word.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -22,7 +17,6 @@ use crate::dispatch::Lv2Dispatch;
 use crate::host::{Lv2Host, Lv2Runtime};
 use crate::raw_spu::RawSpuError;
 
-/// The errno a Raw SPU call answers for `err`.
 fn errno_of(err: RawSpuError) -> Lv2ErrCode {
     match err {
         RawSpuError::Unknown => errno::CELL_ESRCH,
@@ -31,17 +25,14 @@ fn errno_of(err: RawSpuError) -> Lv2ErrCode {
     }
 }
 
-/// `Lv2Dispatch::Immediate` answering `err`.
 fn refuse(err: RawSpuError) -> Lv2Dispatch {
     Lv2Dispatch::immediate(errno_of(err).into())
 }
 
-/// Whether a call can write a `len`-byte out word at `ptr`.
 fn out_writable(rt: &dyn Lv2Runtime, ptr: u32, len: usize) -> bool {
     ptr != 0 && rt.writable(u64::from(ptr), len)
 }
 
-/// Where a call writes its out word, and how it stamps the write.
 #[derive(Clone, Copy)]
 struct Out<'a> {
     rt: &'a dyn Lv2Runtime,
@@ -50,8 +41,7 @@ struct Out<'a> {
 }
 
 impl Out<'_> {
-    /// A write of `bytes` at `ptr`, or `CELL_EFAULT` when they cannot be
-    /// written there.
+    /// Stages an output write after checking that the whole word is writable.
     fn write(self, ptr: u32, bytes: &[u8]) -> Lv2Dispatch {
         if !out_writable(self.rt, ptr, bytes.len()) {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
@@ -81,9 +71,14 @@ impl Lv2Host {
         self.state.raw_spus.get(id).ok().map(|spu| spu.unit())
     }
 
-    /// `sys_raw_spu_create`
-    /// ([`cellgov_ps3_abi::lv2::syscall::RAW_SPU_CREATE`]): choose the
-    /// lowest free id and hand the runtime the unit to register.
+    /// Selects the lowest free id for the runtime to register as a Raw SPU.
+    ///
+    /// # Errors
+    ///
+    /// The `spu_raw_lifecycle` capture shows this order:
+    ///
+    /// - `CELL_EAGAIN` when existing Raw SPUs reach the `sys_spu_initialize` limit.
+    /// - `CELL_EFAULT` if the call cannot write the 32-bit id. The call creates nothing.
     pub(in crate::host) fn dispatch_raw_spu_create(
         &self,
         id_ptr: u32,
@@ -127,13 +122,10 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_raw_spu_create_interrupt_tag`
-    /// ([`cellgov_ps3_abi::lv2::syscall::RAW_SPU_CREATE_INTERRUPT_TAG`]):
-    /// create the tag of `class` and write it as a 32-bit word. The
-    /// call ignores the hardware thread, as the kernel does.
+    /// Creates the interrupt tag for `class` and writes its 32-bit id.
     ///
-    /// The call refuses a tag pointer it cannot write before it creates
-    /// the tag, and so creates none, as the console creates none.
+    /// The kernel ignores the hardware-thread argument. An unwritable tag pointer
+    /// creates no tag, as in the `spu_raw_lifecycle` capture.
     pub(in crate::host) fn dispatch_raw_spu_create_interrupt_tag(
         &mut self,
         id: u32,
@@ -235,11 +227,9 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_raw_spu_read_puint_mb`
-    /// ([`cellgov_ps3_abi::lv2::syscall::RAW_SPU_READ_PUINT_MB`]): check
-    /// the id and the out pointer, then hand the runtime
-    /// [`Lv2Dispatch::RawSpuReadPuintMb`]. The call answers `CELL_OK`
-    /// whether or not the mailbox holds a message.
+    /// Requests a PU interrupt mailbox read from the runtime.
+    ///
+    /// The call returns `CELL_OK` even if the mailbox holds no message.
     pub(in crate::host) fn dispatch_raw_spu_read_puint_mb(
         &self,
         id: u32,
@@ -260,10 +250,9 @@ impl Lv2Host {
         }
     }
 
-    /// The signal-notification modes of the SPU `unit` runs: its thread's
-    /// signal configuration, or a Raw SPU's `SPU_Cfg` word. Bit 0 is the
-    /// mode of signal 1, and bit 1 is the mode of signal 2. A set bit
-    /// selects logical OR.
+    /// Returns the signal-notification modes for `unit`.
+    ///
+    /// Bit 0 selects OR mode for signal 1. Bit 1 selects OR mode for signal 2.
     ///
     /// [CBEA p:239 s:16.4] SPU_Cfg bit 63 sets signal notification 1's mode and bit 62 signal notification 2's; 1 is logical OR.
     pub fn signal_config_of_spu(&self, unit: UnitId) -> Option<u64> {
@@ -287,11 +276,10 @@ impl Lv2Host {
         self.state.raw_spus.raise_int_stat(id, class, stat).is_ok()
     }
 
-    /// Load `word` into the PU interrupt mailbox register of Raw SPU `id`.
+    /// Returns the Raw SPU's PU interrupt mailbox word.
     ///
-    /// `word` is the message a read took from the interrupt mailbox. A
-    /// `None` word leaves the register unchanged. Returns the register's
-    /// word, or `None` when no Raw SPU has the id.
+    /// A message from the last read replaces the word. `None` leaves the word
+    /// in place. An unknown Raw SPU id returns `None`.
     pub fn load_raw_spu_puint_mb(&mut self, id: u32, word: Option<u32>) -> Option<u32> {
         if let Some(word) = word {
             self.state.raw_spus.set_puint_mb(id, word).ok()?;

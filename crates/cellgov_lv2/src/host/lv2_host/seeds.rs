@@ -8,9 +8,8 @@ use crate::host::system_ipc_witness::SystemIpcMapping;
 use super::model::Lv2Host;
 
 impl Lv2Host {
-    /// Register a boot-state seed; a duplicate `shm_ipc_key` replaces
-    /// the prior entry (last-write-wins). Boot-only: registering
-    /// after the matching shm has been mapped has no effect.
+    /// Register or replace the boot-state seed for `shm_ipc_key`.
+    /// Register the seed before the first map of the matching shared-memory segment.
     pub fn register_system_seed(&mut self, seed: SystemStateSeed) {
         self.derived
             .system_state_seeds
@@ -22,8 +21,7 @@ impl Lv2Host {
         &self.derived.system_state_seeds
     }
 
-    /// `true` once the seed registered under `shm_ipc_key` has been
-    /// applied by a 334 / 337 map.
+    /// Whether syscall 334 or 337 applied the seed for `shm_ipc_key`.
     pub fn system_seed_applied(&self, shm_ipc_key: u64) -> bool {
         self.derived.system_seeds_applied.contains(&shm_ipc_key)
     }
@@ -38,18 +36,14 @@ impl Lv2Host {
         self.derived.event_queue_ipc.len()
     }
 
-    /// Count committed writes of process `pid` that land in a
-    /// namespace-keyed shm that process mapped.
+    /// Count committed writes to namespace-keyed shared memory that process `pid` maps.
     ///
     /// # Cross-module contract
     ///
-    /// The runtime must call this once per successful commit, with the
-    /// same effect slice the commit pipeline applied, and the process of
-    /// the unit whose batch it committed. Calling it before the commit
-    /// succeeds would count writes a fault discarded.
-    ///
-    /// O(writes * mappings), and returns on the first line for a boot
-    /// that mapped no namespace shm at all.
+    /// After a successful commit, the runtime calls this once with the applied effects and the
+    /// committing unit's process.
+    /// The count takes O(writes * mappings) time and returns immediately when no namespace
+    /// mappings exist.
     pub fn note_committed_effects(&mut self, pid: u32, effects: &[cellgov_effects::Effect]) {
         if self.obs.system_ipc_mappings.is_empty() {
             return;
@@ -77,8 +71,7 @@ impl Lv2Host {
         }
     }
 
-    /// Record process `pid`'s mapping of a namespace-keyed shm and bump
-    /// the map witness.
+    /// Record a namespace-keyed shared-memory mapping and count it in the map witness.
     pub(in crate::host) fn note_system_ipc_map(
         &mut self,
         pid: u32,
@@ -105,8 +98,7 @@ impl Lv2Host {
         self.obs.system_ipc_witness.note_key(ipc_key);
     }
 
-    /// Read-only `pending_region_installs` snapshot used by sibling
-    /// dispatch-arm tests; the runtime remains the drain consumer.
+    /// Read-only view for dispatch tests. The runtime drains the pending installs.
     #[cfg(all(test, debug_assertions))]
     pub(in crate::host) fn drain_pending_region_installs_inspect(
         &self,

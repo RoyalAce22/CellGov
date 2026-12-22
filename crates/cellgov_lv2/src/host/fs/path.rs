@@ -7,38 +7,28 @@ use cellgov_ps3_abi::lv2::fs::{
 
 use crate::host::Lv2Runtime;
 
-/// How many bytes the scan for a path's NUL reads before it calls the
-/// path too long: the longest path a capture refuses, and its NUL.
+/// Maximum number of bytes to scan, including the NUL terminator of the longest path in `lv2_fs_path_limit`.
 const PATH_SCAN_LIMIT: usize = 4097;
 
-/// Read a NUL-terminated guest path string from `path_ptr`.
+/// Reads a NUL-terminated guest path without requiring UTF-8.
+/// The device component does not count toward [`CELL_FS_MAX_PATH_LENGTH`].
 ///
-/// The path below its first component, the device it names, may be
-/// [`CELL_FS_MAX_PATH_LENGTH`] bytes long, and no name in it longer than
-/// [`CELL_FS_MAX_FS_FILE_NAME_LENGTH`]; either excess is
-/// `CELL_ENAMETOOLONG`. A path with no NUL within [`PATH_SCAN_LIMIT`]
-/// bytes is too long as well.
+/// # Errors
 ///
-/// The `lv2_fs_path_limit_mount` capture takes a path of 1033 bytes
-/// under `/dev_hdd0` and 1034 under `/dev_flash`, and refuses one byte
-/// more under each; the `lv2_fs_path_limit` capture refuses every
-/// length it sends from 1040 to 4096; the `lv2_fs_constants` capture refuses a name of
-/// 256 bytes and takes one of 255. Where a path that crosses into
-/// unmapped memory past the limit faults or is too long is unprobed.
+/// - `CELL_EFAULT` if the scan reaches unmapped memory.
+/// - `CELL_ENAMETOOLONG` if the scan reaches [`PATH_SCAN_LIMIT`] without a NUL.
+/// - `CELL_ENAMETOOLONG` if the path or one name exceeds its limit.
 ///
-/// # Cost
+/// The initial scan uses one read. A failed scan needs up to two additional reads.
 ///
-/// Happy path: one `read_committed_until` call. Failure path: up to
-/// two more `read_committed` probes to disambiguate EFAULT from
-/// ENAMETOOLONG.
+/// Facts: `lv2.fs.path_limit_hdd`, `lv2.fs.path_limit_flash`, `lv2.fs.path_limit_probe`, `lv2.fs.name_limit`.
 pub(super) fn read_path_bytes(
     rt: &dyn Lv2Runtime,
     path_ptr: u32,
 ) -> Result<Vec<u8>, cellgov_ps3_abi::lv2::errno::Lv2ErrCode> {
     let addr = u64::from(path_ptr);
     let Some(path) = rt.read_committed_until(addr, PATH_SCAN_LIMIT, 0) else {
-        // Disambiguate the None: (a) path_ptr unmapped, (b) full window
-        // mapped but no NUL, (c) first byte mapped, scan crossed unmapped.
+        // Distinguish a fully mapped window without a NUL from a scan that reaches unmapped memory.
         if rt.read_committed(addr, 1).is_none() {
             return Err(errno::CELL_EFAULT);
         }
@@ -57,15 +47,15 @@ pub(super) fn read_path_bytes(
     Ok(path.to_vec())
 }
 
-/// What `sys_fs_open` and `sys_fs_opendir` answer for a path no mount
-/// in CellGov's table holds: `CELL_ENOENT` when its root is one a game
-/// process finds mounted, when it has no leading `/`, or for `/`
-/// itself; `CELL_ENOTMOUNTED` for any other root. The console answers
-/// `/` with `CELL_EISDIR` from `sys_fs_open` and lists it from
-/// `sys_fs_opendir` (`lv2_fs_unmounted_paths`); CellGov mounts no `/`.
+/// Maps a path outside the mount table to a guest error.
+/// CellGov returns `CELL_ENOENT` for known game-process mount roots, relative paths, and `/`.
+/// Other roots return `CELL_ENOTMOUNTED`.
+///
+/// The console probe reports `CELL_EISDIR` for `open("/")` and succeeds for `opendir("/")`.
+///
+/// Facts: `lv2.fs.root_open`, `lv2.fs.root_opendir`.
 pub(super) fn unmounted_answer(path: &str) -> cellgov_ps3_abi::lv2::errno::Lv2ErrCode {
     let root = &path.as_bytes()[..device_len(path.as_bytes())];
-    // `/` alone names the root itself, which is no device's mount.
     if root.len() <= 1
         || GAME_PROCESS_MOUNTED_ROOTS
             .iter()
@@ -77,9 +67,8 @@ pub(super) fn unmounted_answer(path: &str) -> cellgov_ps3_abi::lv2::errno::Lv2Er
     }
 }
 
-/// The bytes of `path`'s first component with its leading `/`
-/// (`/dev_hdd0` of `/dev_hdd0/tmp`), or 0 for a path with no leading
-/// `/`.
+/// Returns the byte length of the first component, including its leading slash.
+/// A relative path returns zero.
 fn device_len(path: &[u8]) -> usize {
     match path.split_first() {
         Some((b'/', rest)) => 1 + rest.iter().position(|&b| b == b'/').unwrap_or(rest.len()),

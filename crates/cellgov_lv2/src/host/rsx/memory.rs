@@ -10,19 +10,15 @@ use crate::host::Lv2Host;
 use cellgov_time::GuestTicks;
 
 impl Lv2Host {
-    /// `sys_rsx_memory_allocate` (668): bump-allocate `size` bytes and write
-    /// `mem_handle` (u32 BE) and `mem_addr` (u64 BE) to the OUT pointers.
-    ///
-    /// The cursor starts at [`Lv2Host::SYS_RSX_MEM_BASE`] and handles
-    /// count up from 1. The bump allocator is CellGov's own. The arm
-    /// records the most recent allocation for `sys_rsx_context_allocate`
-    /// (670), which places the context inside it and leaves the cursor
-    /// alone.
+    /// Allocates RSX memory and writes a big-endian u32 handle and u64 address.
     ///
     /// # Errors
     ///
-    /// `CELL_ENOMEM` if `size == 0`, the cursor would wrap, or the end
-    /// address exceeds [`Lv2Host::SYS_RSX_MEM_END`].
+    /// `CELL_ENOMEM` for these requests:
+    ///
+    /// - A zero size.
+    /// - A size that would wrap the cursor.
+    /// - A range beyond [`Lv2Host::SYS_RSX_MEM_END`].
     pub(in crate::host) fn dispatch_sys_rsx_memory_allocate(
         &mut self,
         mem_handle_ptr: u32,
@@ -45,8 +41,6 @@ impl Lv2Host {
         let addr = self.state.rsx_mem_alloc_ptr;
         self.state.rsx_mem_alloc_ptr = end;
         self.state.rsx_mem_handle_counter = handle.wrapping_add(1);
-        // Subsequent sys_rsx_context_allocate consumes this reservation
-        // instead of bumping the cursor again.
         self.state.rsx_context.pending_mem_addr = addr;
 
         let handle_write = Effect::shared_write(
@@ -68,13 +62,11 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_rsx_memory_free` (669): no-op against the bump allocator; logs an
-    /// invariant break so a free-then-realloc caller is traceable.
+    /// Checks the handle and leaves the allocation in place.
     ///
     /// # Errors
     ///
-    /// `CELL_EINVAL` for a handle no `sys_rsx_memory_allocate` handed
-    /// out, as the `lv2_rsx_answers` capture reads for `0xDEAD`.
+    /// `CELL_EINVAL` if the handle is unknown, as in `lv2_rsx_answers`.
     pub(in crate::host) fn dispatch_sys_rsx_memory_free(&mut self, mem_handle: u32) -> Lv2Dispatch {
         if mem_handle == 0 || mem_handle >= self.state.rsx_mem_handle_counter {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());

@@ -14,19 +14,15 @@ use crate::dispatch::Lv2Dispatch;
 use crate::host::Lv2Host;
 
 impl Lv2Host {
-    /// `sys_ppu_thread_get_priority` (48): writes the target's
-    /// priority to `*priop`.
+    /// Writes the target thread's priority to `*priop`.
     ///
-    /// The id lookup precedes the `priop` gate, so an unknown id
-    /// answers ESRCH even when `priop` is null, as the
-    /// `lv2_ppu_thread_answers` capture shows.
+    /// The ID lookup precedes pointer validation (`lv2_ppu_thread_answers`).
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` when `thread_id` is absent from the thread table.
-    /// - `CELL_EFAULT`, with no write, when `priop` is null or carries
-    ///   high bits. The `lv2_arg_high_bits` capture reads CELL_EFAULT
-    ///   for a valid pointer with bit 32 set.
+    /// - `CELL_ESRCH` if `thread_id` names no thread.
+    /// - `CELL_EFAULT` if `priop` is null or carries high bits
+    ///   (`lv2_arg_high_bits`). This error leaves memory unchanged.
     pub(in crate::host::dispatch_route) fn dispatch_ppu_thread_get_priority(
         &mut self,
         args: [u64; 8],
@@ -56,26 +52,19 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_ppu_thread_set_priority` (47): stores `prio` in the
-    /// target's attrs, which rank it for the PPE's hardware threads from
-    /// the next step.
+    /// Sets the scheduling priority that takes effect at the next step.
     ///
-    /// A PPU thread priority runs 0 (highest) through 3071, and a
-    /// value outside that window is EINVAL. A debug-or-root process
-    /// has the wider window -512 through 3199 that the
-    /// `lv2_ppu_thread_priority_bounds` and
-    /// `lv2_ppu_thread_priority_ceiling` captures show.
+    /// Priority 0 is highest in the ordinary range of 0 through 3071. A
+    /// debug-or-root process may use -512 through 3199
+    /// (`lv2_ppu_thread_priority_bounds`, `lv2_ppu_thread_priority_ceiling`).
+    /// [`Lv2Host::low_i32_args`] reads `prio` from the low word.
     ///
     /// # Errors
     ///
-    /// Listed in the order they fire, as the `lv2_ppu_thread_answers`
-    /// capture shows.
+    /// In check order (`lv2_ppu_thread_answers`):
     ///
-    /// - `CELL_EINVAL` when `prio` is outside the window.
-    /// - `CELL_ESRCH` when `thread_id` is absent from the thread table.
-    ///
-    /// `prio` is the low word of its register, per
-    /// [`Lv2Host::low_i32_args`].
+    /// - `CELL_EINVAL` if `prio` is outside the caller's range.
+    /// - `CELL_ESRCH` if `thread_id` names no thread.
     pub(in crate::host::dispatch_route) fn dispatch_ppu_thread_set_priority(
         &mut self,
         args: [u64; 8],

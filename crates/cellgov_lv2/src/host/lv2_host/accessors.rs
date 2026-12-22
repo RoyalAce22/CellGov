@@ -74,26 +74,22 @@ impl Lv2Host {
         &mut self.state.ppu_threads
     }
 
-    /// Call exactly once after the primary PPU unit is registered.
+    /// Call this once after the runtime registers the primary PPU unit.
     pub fn seed_primary_ppu_thread(&mut self, unit_id: UnitId, attrs: PpuThreadAttrs) {
         self.state.ppu_threads.insert_primary(unit_id, attrs);
     }
 
-    /// Alias a transient unit (e.g. a per-module module_start unit)
-    /// to the primary thread so sync-syscall dispatch resolves the
-    /// caller. Mirrors real LV2's "module_start runs on the calling
-    /// thread" contract. See
-    /// [`PpuThreadTable::alias_unit`][crate::ppu_thread::PpuThreadTable::alias_unit].
+    /// Alias a module-start unit to the primary PPU thread.
+    /// Synchronization syscalls resolve the module-start caller through this alias.
+    /// See [`PpuThreadTable::alias_unit`][crate::ppu_thread::PpuThreadTable::alias_unit].
     pub fn alias_unit_to_primary(&mut self, unit_id: UnitId) -> bool {
         self.state
             .ppu_threads
             .alias_unit(unit_id, PpuThreadId::PRIMARY)
     }
 
-    /// Alias a transient unit (a spawned child's module_start unit) to
-    /// the PPU thread `owner` runs as; see
-    /// [`Self::alias_unit_to_primary`]. `false` when `owner` has no
-    /// thread record or `unit_id` is already mapped.
+    /// Alias a unit to the PPU thread of `owner`.
+    /// Returns `false` if the owner has no thread record or the unit already has a mapping.
     pub fn alias_unit_to_thread_of(&mut self, unit_id: UnitId, owner: UnitId) -> bool {
         let Some(thread) = self.state.ppu_threads.thread_id_for_unit(owner) else {
             return false;

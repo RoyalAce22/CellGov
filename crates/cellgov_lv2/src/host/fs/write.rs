@@ -1,14 +1,5 @@
-//! `sys_fs_write` host dispatch.
-//!
-//! The `FsStore` model is read-only, so no fd in the store accepts a
-//! write. The `lv2_fs_answers` capture reads what the console answers
-//! a read-only fd: `CELL_EBADF` with a zero nwrite for a write of 4
-//! bytes, and `CELL_OK` with a zero nwrite for a write of 0 bytes.
-//! CellGov answers the same. A title that opens a file for writing
-//! diverges earlier, at the open, which CellGov refuses with
-//! `CELL_EROFS`. The one exception is a TTY-sink path
-//! (`super::flags::FS_TTY_SINK_PATHS`): its open accepts write
-//! access, but a write to that fd still answers `CELL_EBADF` here.
+//! Dispatches `sys_fs_write` against read-only files.
+//! The model returns the same count and status for read-only files as the `lv2_fs_answers` capture.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -20,20 +11,18 @@ use crate::dispatch::Lv2Dispatch;
 use crate::host::{Lv2Host, Lv2Runtime};
 
 impl Lv2Host {
-    /// `sys_fs_write` -- every fd in the FS model is read-only.
+    /// Writes a zero byte count once `nwrite_ptr` passes validation.
+    /// With a valid file descriptor and buffer pointer, a zero-length write succeeds.
     ///
     /// # Errors
     ///
-    /// 1. `nwrite_ptr` misaligned / unwritable -> `CELL_EFAULT`, no effects.
-    /// 2. `buf_ptr == 0` -> `CELL_EFAULT`, 8-byte zero write to `nwrite_ptr`.
-    /// 3. fd not in FsStore -> `CELL_EBADF`, 8-byte zero write to `nwrite_ptr`.
-    ///    The fd gate runs before the zero-size short-circuit, so a bad
-    ///    fd is EBADF even when `size == 0`.
-    /// 4. fd valid, `size == 0` -> `CELL_OK`, 8-byte zero write to `nwrite_ptr`.
-    /// 5. fd valid, `size > 0` -> `CELL_EBADF`, 8-byte zero write to
-    ///    `nwrite_ptr`: the answer to a fd opened without write access.
-    ///    A fd opened with write flags on a TTY-sink path also answers
-    ///    this, and the dropped write is logged as an invariant break.
+    /// In precedence order:
+    ///
+    /// 1. `CELL_EFAULT` if `nwrite_ptr` is invalid or misaligned.
+    /// 2. `CELL_EFAULT` if `buf_ptr` is null.
+    /// 3. `CELL_EBADF` if the file descriptor is unknown, even for a zero-length write.
+    /// 4. `CELL_EBADF` if the write size is nonzero. An open with write flags on a
+    ///    [`super::flags::FS_TTY_SINK_PATHS`] path still returns this error.
     pub(in crate::host) fn dispatch_fs_write(
         &mut self,
         fd: u32,
@@ -58,9 +47,6 @@ impl Lv2Host {
                 effects: vec![nwrite_zero],
             };
         }
-        // FsStore keeps file and dir fds in separate maps (`open_fds`
-        // vs `open_dirs`) and `fstat` looks up only the first, so a dir
-        // fd reads as UnknownFd here.
         if self.fs_store().fstat(fd).is_err() {
             return Lv2Dispatch::Immediate {
                 code: errno::CELL_EBADF.into(),

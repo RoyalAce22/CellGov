@@ -17,6 +17,8 @@ format.dev_flash.console_version	none	none	none	capture	current	none	The referen
 format.dev_flash.version_102	none	none	none	outside	current	none	The retail 1.02 version record omits the sub-revision digits.
 format.elf.lv2_ppc64_descriptor	none	none	none	outside	current	none	The inspected kernel's syscall table points to `ppc64_function_descriptor` records spaced by their size, with a common TOC and zero environment words.
 format.elf.process_entry_descriptor	none	none	none	capture	current	none	The console starts the process at the code address in its packed descriptor.
+format.elf.process_param_prefix	none	none	none	capture	current	none	The first four words of the process parameter record are size, magic, record version, and SDK version in that order.
+format.elf.process_param_segment	none	none	none	capture	current	none	The PS3 ELF program header with type `PT_PROC_PARAM` declares the process parameter segment.
 format.elf.shell_packed_descriptor	none	none	none	outside	current	none	The inspected shell's ELF entry points to a packed `function_descriptor`.
 format.elf.spu_mfc_get	none	none	none	capture	current	none	The MFC can get data from the read-only segment with `PF_SPU_R` set.
 format.elf.spu_mfc_put	none	none	none	capture	current	none	The MFC can put data to the uninitialized-data segment with both SPU access flags set.
@@ -431,6 +433,7 @@ hw.ppu.ppu_time_base_origin.2	none	none	none	capture	current	none	A title's firs
 hw.ppu.ppuinterrupt_machinecheck.1	4.93	lv1	0x2c7664-0x2c766c	disasm	current	none	lv1 sets HID0 with en_prec_mchk = 0.
 hw.ppu.ppuinterrupt_machinecheck.2	none	none	none	document	current	none	HID0 bit 26 is en_prec_mchk.
 hw.ppu.ppuinterrupt_machinecheck.3	none	none	none	document	current	none	With HID0\[en_prec_mchk\] = 0, both threads take the machine check, it is not recoverable, and the thread that issued the load sees it as instruction-caused.
+hw.ppu.process_pointer_arrays	none	none	none	document	current	none	The OS gives a program an argument-pointer array and an environment-pointer array, each with a null pointer as the last entry.
 hw.ppu.ps3_process_ctrl.1	none	none	none	capture	current	none	Three concurrent threads of one process read all four combinations of CTRL CT and TE.
 hw.ppu.real_mode_address_bits	none	none	none	document	current	none	When the physical address range is smaller than the effective address range, the PPE ignores the extra high bits of the effective address in real mode.
 hw.ppu.reservation.caching_inhibited	none	none	none	document	current	none	The PPE raises an alignment interrupt for lwarx, ldarx, stwcx., or stdcx. on caching-inhibited storage.
@@ -3845,21 +3848,104 @@ lv1.uart.write_virtual_uart.6	4.93	lv1	0x2ce74c	disasm	current	none	The handler 
 lv1.uart.write_virtual_uart.7	4.93	lv1	0x2f2c9c-0x2f2cac	disasm	current	none	The handler checks the region's class.
 lv1.uart.write_virtual_uart.8	4.93	lv1	0x2f2cb0-0x2f2cc0	disasm	current	none	The handler checks the r5 bytes from r4 to the region's end.
 lv1.uart.write_virtual_uart.9	4.93	lv1	0x2f2cc4-0x2f2ccc	disasm	current	none	The handler checks the page array at +176.
+lv2.cond.create_attribute_order	none	none	none	capture	current	none	`sys_cond_create` returns `CELL_EFAULT` for a null attribute pointer even if the mutex ID is stale.
+lv2.cond.create_null_output	none	none	none	capture	current	none	`sys_cond_create` returns `CELL_EFAULT` for a null output pointer when the mutex ID is valid.
+lv2.cond.create_pshared_values	none	none	none	capture	current	none	`sys_cond_create` rejects all tested `pshared` values outside the two defined values.
+lv2.cond.create_shared_flags	none	none	none	capture	current	none	`sys_cond_create` accepts attach flags 1 through 3 for a process-shared condition variable with a valid key and mutex.
+lv2.cond.create_shared_key	none	none	none	capture	current	none	`sys_cond_create` rejects a zero IPC key for a process-shared condition variable.
+lv2.cond.create_shared_mutex	none	none	none	capture	current	none	`sys_cond_create` rejects a process-shared condition variable on a process-private mutex.
+lv2.cond.signal_to_unknown_thread	none	none	none	capture	current	none	`sys_cond_signal_to` returns `CELL_ESRCH` for an unknown thread ID on a live condition variable.
+lv2.config.libio_listener_524c	4.93	sys/external/libio.sprx	0x524c	disasm	current	none	The `libio.sprx` call to `sys_config_add_service_listener` supplies no data buffer.
+lv2.config.libio_listener_8fe0	4.93	sys/external/libio.sprx	0x8fe0	disasm	current	none	The `libio.sprx` call to `sys_config_add_service_listener` supplies no data buffer.
+lv2.config.libio_listener_b1a4	4.93	sys/external/libio.sprx	0xb1a4	disasm	current	none	The `libio.sprx` call to `sys_config_add_service_listener` supplies no data buffer.
 lv2.config.listener_buffer_size	none	none	none	capture	current	none	The kernel requires a supplied pad-manager listener buffer to match the size of `SYS_CONFIG_PADMANAGER_DS3_DESCRIPTOR`.
+lv2.config.own_listener_notifications	none	none	none	capture	current	none	A game's listener for its own service receives neither a registration nor an unregistration event.
+lv2.config.pad_listener_buffer_prefix	none	none	none	capture	current	none	Of the tested prefixes `0x00`, `0x01`, `0x02` and `0x04`, only `0x01` receives an attached-pad event on the first pad-manager service.
 lv2.config.secondary_pad_event	none	none	none	capture	current	none	A listener with no data buffer receives an attached-pad event on the second pad-manager service.
 lv2.config.unknown_listener_type	none	none	none	capture	current	none	The kernel accepts a listener with type 2 without delivering an event to it.
 lv2.config.user_service	none	none	none	capture	current	none	A game can register both a service and a listener under the same user service id.
+lv2.event_flag.busy_destroy	none	none	none	capture	current	none	`sys_event_flag_destroy` returns `CELL_EBUSY` and leaves the waiter parked if a waiter is present.
+lv2.event_flag.cancel_count	none	none	none	capture	current	none	`sys_event_flag_cancel` reports how many waiters it cancels.
+lv2.event_flag.clear_all_match	none	none	none	capture	current	none	`CLEAR_ALL` clears all event flag bits on a match.
+lv2.event_flag.clear_bits_conflict	none	none	none	capture	current	none	`sys_event_flag_wait` rejects a mode that specifies both `CLEAR` and `CLEAR_ALL`.
+lv2.event_flag.clear_pattern	none	none	none	capture	current	none	`sys_event_flag_clear` keeps only the bits specified by its mask.
+lv2.event_flag.create_invalid_attribute	none	none	none	capture	current	none	An all-zero event flag attribute block causes `sys_event_flag_create` to refuse creation.
+lv2.event_flag.create_pshared_values	none	none	none	capture	current	none	`sys_event_flag_create` rejects all tested `pshared` values outside the two defined values.
+lv2.event_flag.fifo_wake	none	none	none	capture	current	none	A FIFO event flag wakes eligible waiters in park order.
+lv2.event_flag.get_unknown_id_result	none	none	none	capture	current	none	`sys_event_flag_get` writes zero through a non-null result pointer for an unknown ID.
+lv2.event_flag.negative_priority	none	none	none	capture	current	none	A priority event flag ranks a negative priority ahead of a nonnegative priority.
+lv2.event_flag.park_result	none	none	none	capture	current	none	A parked `sys_event_flag_wait` preserves the result word until wake.
+lv2.event_flag.priority_at_set	none	none	none	capture	current	none	A priority event flag uses the priority of each waiter at the time of the set.
+lv2.event_flag.priority_tie	none	none	none	capture	current	none	A priority event flag breaks priority ties in park order.
+lv2.event_flag.priority_wake	none	none	none	capture	current	none	A priority event flag wakes eligible waiters by priority.
+lv2.event_flag.set_pattern	none	none	none	capture	current	none	`sys_event_flag_set` sets the bits specified by its mask.
+lv2.event_flag.single_waiter	none	none	none	capture	current	none	An unmet second wait on a single-waiter event flag returns `CELL_EPERM`.
+lv2.event_flag.single_waiter_match	none	none	none	capture	current	none	A matching second wait on a single-waiter event flag succeeds.
+lv2.event_flag.single_waiter_refusal_result	none	none	none	capture	current	none	An unmet second wait on a single-waiter event flag writes zero through the result pointer.
+lv2.event_flag.trywait_check_order	none	none	none	capture	current	none	`sys_event_flag_trywait` reports `CELL_ESRCH` for an unknown ID with an invalid mode.
+lv2.event_flag.trywait_mode_word	4.93	lv2_kernel	0x8000000000034724	disasm	current	none	`sys_event_flag_trywait` uses the low word of the mode register.
+lv2.event_flag.trywait_null_result	none	none	none	capture	current	none	`sys_event_flag_trywait` returns `CELL_OK` on a match with a null result pointer.
+lv2.event_flag.trywait_unmet_pattern	none	none	none	capture	current	none	`sys_event_flag_trywait` returns `CELL_EBUSY` when the pattern does not match.
+lv2.event_flag.wait_check_order	none	none	none	capture	current	none	`sys_event_flag_wait` reports `CELL_ESRCH` for an unknown ID with an invalid mode.
+lv2.event_flag.wait_mode_word	4.93	lv2_kernel	0x80000000000348c8	disasm	current	none	`sys_event_flag_wait` uses the low word of the mode register.
+lv2.event_flag.wait_null_result	none	none	none	capture	current	none	`sys_event_flag_wait` returns `CELL_OK` on an immediate match with a null result pointer.
+lv2.event_queue.destroy_busy	none	none	none	capture	current	none	`sys_event_queue_destroy` with mode 0 returns `CELL_EBUSY` while a receiver waits on the queue.
+lv2.event_queue.destroy_force	none	none	none	capture	current	none	`sys_event_queue_destroy` with force mode wakes a parked receiver with `CELL_ECANCELED`.
+lv2.event_queue.destroy_mode_order	none	none	none	capture	current	none	`sys_event_queue_destroy` rejects an invalid mode before it checks the queue ID.
+lv2.event_queue.ipc_connect_already_bound	none	none	none	capture	current	none	`sys_event_port_connect_ipc` returns `CELL_EISCONN` for an already connected port.
+lv2.event_queue.ipc_connect_type	none	none	none	capture	current	none	`sys_event_port_connect_ipc` returns `CELL_EINVAL` for a local port.
+lv2.event_queue.ipc_connect_unknown	none	none	none	capture	current	none	`sys_event_port_connect_ipc` returns `CELL_ESRCH` for an unregistered IPC key.
+lv2.event_queue.port_create_types	none	none	none	capture	current	none	`sys_event_port_create` accepts types 1 and 3 and rejects types 0 and 2.
+lv2.fs.created_file_permissions	none	none	none	capture	current	none	The console reports the `0o600` permission bits supplied when the probe creates a file.
 lv2.fs.descriptor_reuse	none	none	none	capture	current	none	The console reuses a descriptor after a file closes.
 lv2.fs.descriptor_sequence	none	none	none	capture	current	none	A directory open after four file opens takes the next descriptor in the same sequence.
+lv2.fs.directory_entry_order	none	none	none	capture	current	none	The console lists the probed directory's entries after `.` and `..` in creation order.
+lv2.fs.name_limit	none	none	none	capture	current	none	The console accepts a 255-byte filename and refuses a 256-byte filename.
 lv2.fs.no_disc	none	none	none	capture	current	none	Opening a path under `/dev_bdvd` without a disc gives `CELL_ENOTMOUNTED`.
+lv2.fs.path_limit_flash	none	none	none	capture	current	none	The console accepts a 1034-byte path under `/dev_flash` and refuses a 1035-byte path.
+lv2.fs.path_limit_hdd	none	none	none	capture	current	none	The console accepts a 1033-byte path under `/dev_hdd0` and refuses a 1034-byte path.
+lv2.fs.path_limit_probe	none	none	none	capture	current	none	The console refuses every tested path length from 1040 to 4096 bytes.
+lv2.fs.retail_app_home	none	none	none	capture	current	none	The console returns `CELL_ENOENT` for the probe's `/app_home` lookup.
+lv2.fs.root_open	none	none	none	capture	current	none	The console returns `CELL_EISDIR` from `sys_fs_open` for `/`.
+lv2.fs.root_opendir	none	none	none	capture	current	none	The console accepts `/` in `sys_fs_opendir`.
 lv2.fs.unmounted_absolute_path	none	none	none	capture	current	none	An absolute path under an unmounted root gives `CELL_ENOTMOUNTED`.
+lv2.ipc.system_event_queue_key	none	none	none	outside	stated	none	The firmware system-IPC event queue uses key `0x8006_0100_0000_0100`.
 lv2.kernel_id.mixed_sync_classes	none	none	none	capture	current	none	A mutex, a semaphore, an event flag and an event queue occupy consecutive entries of the same id table.
 lv2.kernel_id.reuse_lwmutex_slot	none	none	none	capture	current	none	An rwlock reuses the first slot freed by three lwmutexes with the generation incremented.
 lv2.kernel_id.reuse_shared_memory_slot	none	none	none	capture	current	none	Successive shared-memory allocations reuse one slot across two allocation classes and advance its generation.
 lv2.kernel_id.reuse_usb_slots	none	none	none	capture	current	none	An event queue and a configuration handle take the first two freed USB slots at generation 1.
+lv2.memory.allocate_alignment	none	none	none	capture	current	none	A memory request whose size is not a page multiple returns `CELL_EALIGN`.
+lv2.memory.allocate_size_order	none	none	none	capture	current	none	A memory request that exceeds available memory and has a nonaligned size returns `CELL_ENOMEM`.
 lv2.memory.area_size	none	none	none	capture	current	none	The kernel rejects address allocations whose size is not a whole multiple of its area granule.
+lv2.memory.available_allocations	none	none	none	capture	current	none	A user allocation reduces available user memory by its size until the process frees it.
+lv2.memory.available_containers	none	none	none	capture	current	none	A memory container reduces available user memory by its capacity until the process destroys it.
+lv2.memory.container_324_destroy	none	none	none	capture	current	none	Syscall 342 returns `CELL_ESRCH` for a container that syscall 324 created.
+lv2.memory.container_busy_allocation	none	none	none	capture	current	none	Syscall 342 returns `CELL_EBUSY` while a block holds memory from the container.
+lv2.memory.container_destroy_range	none	none	none	capture	current	none	`sys_memory_container_destroy` finds a container created by syscall 341 and does not find one created by syscall 324.
+lv2.memory.container_id_ranges	none	none	none	capture	current	none	Syscalls 324 and 341 allocate container IDs from distinct ranges.
 lv2.memory.container_rounding	none	none	none	capture	current	none	A memory-container request of one byte below two granules consumes one granule.
+lv2.memory.container_spu_contention	none	none	none	capture	current	none	An allocation from a memory container can leave too little capacity in that container for an SPU thread group.
+lv2.memory.default_page	none	none	none	capture	current	none	A memory allocation with no page-size flag uses the 1 MiB-page area.
 lv2.memory.keyless_allocation	none	none	none	capture	current	none	A game can create multiple independent shared-memory segments using the keyless sentinel.
+lv2.memory.page_1m_area_exclusion	none	none	none	capture	current	none	An address-area reservation skips the process's 1 MiB-page area even after the process frees its last block there.
+lv2.memory.page_1m_first_block	none	none	none	capture	current	none	The process's first 1 MiB-page block starts at the lowest available area granule.
+lv2.memory.page_1m_next_block	none	none	none	capture	current	none	Subsequent 1 MiB-page blocks in the probe occupy higher addresses in the same area.
+lv2.memory.page_1m_reuses_block	none	none	none	capture	current	none	A 1 MiB-page allocation reuses the base of a freed block.
+lv2.memory.total_containers	none	none	none	capture	current	none	A memory container reduces reported total user memory by its capacity until the process destroys it.
+lv2.mmapper.area_alignment	none	none	none	capture	current	none	An address-area reservation with alignment above the area granule starts at a multiple of the requested alignment.
+lv2.mmapper.failed_map_busy	none	none	none	capture	current	none	A map search that faults after claiming a segment leaves the segment busy with no window to unmap.
+lv2.mmapper.first_area	none	none	none	capture	current	none	The first address-area reservation in each sampled game process starts at the region base.
+lv2.mmapper.freed_area_reuse	none	none	none	capture	current	none	An address-area reservation after a free reuses the freed base.
+lv2.mmapper.map_base_alignment	none	none	none	capture	current	none	Syscall 334 refuses a map whose base is not a multiple of its area's page size.
+lv2.mmapper.map_segment_granule	none	none	none	capture	current	none	Syscall 334 refuses a segment whose page granule is smaller than the area's page size.
+lv2.mmapper.remap_retains_bytes	none	none	none	capture	current	none	A word written through one window persists across the last unmap and a later map of the segment at a different address.
+lv2.mmapper.rsx_window_exclusion	none	none	none	capture	current	none	An address-area reservation skips the granule that holds an open RSX context window.
+lv2.mmapper.rsx_window_placement	none	none	none	capture	current	none	An RSX context window opens in the lowest available granule.
+lv2.mmapper.search_area_page_size	none	none	none	capture	current	none	`sys_mmapper_search_and_map` places a 1 MiB segment 64 KiB above a 64 KiB window in an area of 64 KiB pages.
+lv2.mmapper.search_next_range	none	none	none	capture	current	none	Two map searches from one area base return the area base and then the address one segment above it.
+lv2.mutex.create_adaptive_word	none	none	none	capture	current	none	`sys_mutex_create` accepts each adaptive value that the console capture tests.
+lv2.mutex.destroy_shared_cond_binding	none	none	none	capture	current	none	`sys_mutex_destroy` returns `CELL_EPERM` when a shared condition variable binding remains on an unowned mutex.
+lv2.mutex.trylock_nonrecursive_owner	none	none	none	capture	current	none	`sys_mutex_trylock` returns `CELL_EDEADLK` when the caller owns a non-recursive mutex.
 lv2.ohci.sf.empty_list	4.93	lv2_kernel	0x800000000024f6cc-0x800000000024f6e4	disasm	current	none	The interrupt handler branches to the SF disable store when the list head at byte offset 208 of the controller record is null.
 lv2.ohci.sf.register_base	4.93	lv2_kernel	0x800000000024f6c4	disasm	current	none	The interrupt handler loads the register base from byte offset 136 of the controller record.
 lv2.ppu.descriptor_call_layout	4.93	lv2_kernel	0x80000000002765e4-0x8000000000276600	disasm	current	none	The kernel loads LR from the first doubleword of the function descriptor and r2 from the second.
@@ -3867,8 +3953,27 @@ lv2.ppu_placement.equal_priority_wait	none	none	none	capture	current	none	A thir
 lv2.ppu_placement.higher_priority	none	none	none	capture	current	none	In the graded-priority phase, the two highest-priority spinners complete rounds and the third completes none.
 lv2.ppu_placement.runnable_order	none	none	none	capture	current	none	At equal priority without yields or sleeps, the first two spinners created complete rounds while the main thread sleeps.
 lv2.ppu_placement.yield_or_wake	none	none	none	capture	current	none	The third spinner begins completing rounds after the first spinner yields or sleeps.
+lv2.ppu_thread.create_param_check_order	none	none	none	capture	current	none	The thread-create call checks the parameter block before it checks priority.
+lv2.ppu_thread.create_privileged_priority	none	none	none	capture	current	none	A privileged process creates PPU threads at priorities rejected for an unprivileged process.
+lv2.ppu_thread.join_fault_reaps	none	none	none	capture	current	none	A join with a null status pointer waits for the target and reaps it before returning `CELL_EFAULT`.
+lv2.ppu_thread.join_refuses_nonjoinable	none	none	none	capture	current	none	A join on a non-joinable thread returns `CELL_EINVAL` whether the target runs or waits to start.
+lv2.ppu_thread.joined_stack_reuse	none	none	none	capture	current	none	Four PPU threads created and joined in succession use the same stack address.
+lv2.ppu_thread.priority_low_word	none	none	none	capture	current	none	`sys_ppu_thread_set_priority` uses the low word of the priority register for both tested nonzero high words.
+lv2.process.fd_count_after_close	none	none	none	capture	current	none	The file-descriptor object count remains one after the probe closes its one descriptor.
+lv2.process.guid_absent	none	none	none	capture	current	none	The PPU GUID query returns zero for the probe image that has no embedded GUID.
 lv2.process.paramsfo_extra_fields	none	none	none	capture	current	none	The returned record does not include the parental level, attributes or version strings set in the probe's `PARAM.SFO`.
 lv2.process.paramsfo_title_id	none	none	none	capture	current	none	`_sys_process_get_paramsfo` writes the title id immediately after the first byte of its record.
+lv2.process.sdk_version_absent	none	none	none	capture	current	none	The SDK version query returns the unknown-version sentinel for an ELF with no `process_param_t`.
+lv2.process.sdk_version_record	none	none	none	capture	current	none	The SDK version query returns the word held in the ELF's `process_param_t`.
+lv2.process.spu_initialize_zero	none	none	none	capture	current	none	The console accepts zero for both arguments of `sys_spu_initialize`.
+lv2.process.status_live	none	none	none	capture	current	none	A process status query returns the live sentinel for the caller and for its parent.
+lv2.process.status_unknown_pid	none	none	none	capture	current	none	A process status query for a pid that never existed returns `CELL_ESRCH`.
+lv2.prx.load_fresh_id	none	none	none	capture	current	none	Successive loads of `libadec.sprx` return distinct module IDs.
+lv2.prx.start_command_nibble	none	none	none	capture	current	none	`_sys_prx_start_module` treats commands `0x11` and `0x21` as phase 1.
+lv2.rsx.attribute.flip_buffer_callers	none	none	none	image_search	stated	none	Firmware callers set bit 31 of the flip target and mask the buffer id to three bits.
+lv2.rsx.attribute.unsupported_cursor	none	none	none	image_search	stated	none	Firmware sends cursor package ids `0x10B` through `0x10D`.
+lv2.rsx.attribute.unsupported_tile	none	none	none	image_search	stated	none	Firmware sends tile package ids `0x300` through `0x302`.
+lv2.rsx.attribute_unknown_package	none	none	none	capture	current	none	`sys_rsx_attribute` returns `CELL_EINVAL` for the tested package IDs 0 and `0xDEAD`.
 lv2.rsx.control_block_atomic_fault	none	none	none	capture	current	none	An SPU `getllar` on a sampled control-block line raises a data-storage interrupt.
 lv2.rsx.driver_info_reservation	none	none	none	capture	current	none	A `lwarx` and `stwcx.` pair stores a value to a driver-info flag word.
 lv2.rsx.label_halfword_load	none	none	none	capture	current	none	A PPU thread ends on an aligned `lha` of an RSX label word.
@@ -3877,6 +3982,20 @@ lv2.rsx.label_unaligned_load	none	none	none	capture	current	none	A PPU thread en
 lv2.rsx.label_word_load	none	none	none	capture	current	none	An aligned `lwz` of the label word completes.
 lv2.rsx.window_held_first	none	none	none	capture	current	none	The RSX context window opens in the next granule when the game already holds the first candidate granule.
 lv2.rsx.window_held_multiple	none	none	none	capture	current	none	The RSX context window skips every occupied granule when the game holds several contiguous candidates.
+lv2.semaphore.create_attr_before_bounds	none	none	none	capture	current	none	`sys_semaphore_create` returns `CELL_EFAULT` for a null attribute block even when its bounds are invalid.
+lv2.semaphore.create_bounds_before_output	none	none	none	capture	current	none	`sys_semaphore_create` returns `CELL_EINVAL` for invalid bounds even when the output pointer is null.
+lv2.semaphore.create_initial_above_max	none	none	none	capture	current	none	`sys_semaphore_create` rejects an initial count above the maximum.
+lv2.semaphore.create_negative_initial	none	none	none	capture	current	none	`sys_semaphore_create` accepts a negative initial count with a positive maximum.
+lv2.semaphore.create_nonpositive_max	none	none	none	capture	current	none	`sys_semaphore_create` rejects a nonpositive maximum.
+lv2.semaphore.create_pshared_values	none	none	none	capture	current	none	`sys_semaphore_create` rejects all tested `pshared` values outside the two defined values.
+lv2.semaphore.destroy_busy	none	none	none	capture	current	none	`sys_semaphore_destroy` returns `CELL_EBUSY` and leaves a parked waiter in place.
+lv2.semaphore.get_value_id_order	none	none	none	capture	current	none	`sys_semaphore_get_value` returns `CELL_ESRCH` for a stale ID even when the output pointer is null.
+lv2.semaphore.post_id_order	none	none	none	capture	current	none	`sys_semaphore_post` returns `CELL_ESRCH` for zero or destroyed semaphore IDs with each tested post count.
+lv2.semaphore.post_nonpositive_count	none	none	none	capture	current	none	`sys_semaphore_post` returns `CELL_EINVAL` and preserves the semaphore count for a zero or negative post to a live semaphore.
+lv2.semaphore.post_waiters	none	none	none	capture	current	none	`sys_semaphore_post` satisfies parked waiters before increasing the count.
+lv2.spu.exception.data_segment	none	none	none	capture	current	none	The group exception event for a data-segment fault carries the cause and the faulting effective address.
+lv2.spu.exception.event_layout	none	none	none	capture	current	none	The group exception event carries `GROUP_EXCEPTION_KEY`, the group and thread ids in the high and low words of `data1`, the SPU program counter and cause in the high and low words of `data2`, and zero in `data3` for an alignment fault.
+lv2.spu.exception.terminate	none	none	none	capture	current	none	After an SPU alignment fault, group terminate succeeds and group join returns the terminate result.
 lv2.spu.fill_reads_zero	none	none	none	capture	current	none	Both FILL segments read as zero when the probe supplies a nonzero fill word.
 lv2.spu.group_container_cooperative	none	none	none	capture	current	none	An SPU group that cooperates with the system consumes one local-store save area.
 lv2.spu.group_container_release	none	none	none	capture	current	none	Destroying a four-thread group returns the occupied local-store save space to its container.
@@ -3891,11 +4010,21 @@ lv2.spu.stop_tryreceive_unbound	none	none	none	capture	current	none	The try-rece
 lv2.spu.stop_yield	none	none	none	capture	current	none	The SPU thread runs again after its yield service.
 lv2.spu.thread_window_local_store	none	none	none	capture	current	none	An SPU thread reaches the local store of every thread in its group through the group window.
 lv2.spu.thread_window_signal	none	none	none	capture	current	none	A thread sends a signal to another thread in its group through the recipient's problem-state window.
+lv2.spu.user_event.layout	none	none	none	capture	current	none	The user event carries `THREAD_USER_KEY`, the thread id in `data1`, the port in the high word and data0 in the low word of `data2`, and the outbound mailbox word in `data3`.
+lv2.spu.user_event.send_busy	none	none	none	capture	current	none	A send returns `CELL_EBUSY` via the inbound mailbox when the queue is full.
+lv2.spu.user_event.send_not_connected	none	none	none	capture	current	none	A send returns `CELL_ENOTCONN` via the inbound mailbox when the port has no queue.
+lv2.spu.user_event.send_ok	none	none	none	capture	current	none	A send returns `CELL_OK` via the inbound mailbox when the queue accepts the event.
 lv2.uart.command_length	none	none	none	outside	current	none	The PS3AV header builder stores the payload size plus the command id width as the packet length.
 lv2.uart.monitor_audio_count	none	none	none	outside	current	none	The shell reads the audio block count as a big-endian 16-bit word.
 lv2.uart.monitor_descriptor_size	none	none	none	outside	current	none	The shell copies the first 88 bytes of the monitor descriptor plus four bytes per audio block.
+lv2.uart.receive_lock_contention	none	none	none	image_search	stated	none	A non-blocking `sys_uart_receive` returns `CELL_EBUSY` only while another reader holds the receive lock during a copy.
 lv2.uart.shell_send_buffer	none	none	none	outside	current	none	The shell gathers AV commands in a 4096-byte buffer before sending it in one call.
 lv2.uart.video_mode_layout	none	none	none	outside	current	none	The PS3AV video-mode builder writes consecutive 32-bit words from the head through the output-order fields.
+lv2.uart.vsh_caller	none	none	none	image_search	stated	none	`vsh.self` is the only dev_flash module that calls the AV manager UART syscalls.
+lv2.uart.vsh_init_delay	none	none	none	image_search	stated	none	`vsh.self` sleeps 100 ms between attempts to call `sys_uart_initialize`.
+lv2.uart.vsh_init_retries	none	none	none	image_search	stated	none	`vsh.self` retries `sys_uart_initialize` up to ten times.
+lv2.uart.vsh_receive_mode	none	none	none	image_search	stated	none	The receive wrapper in `vsh.self` uses mode 1.
+lv2.uart.vsh_send_mode	none	none	none	image_search	stated	none	The send wrapper in `vsh.self` uses mode 2.
 lv2.usbd.short_device_list	none	none	none	capture	current	none	The USB device-list call returns a device count of three while filling an eight-byte buffer with two records.
 math.multilinear.key_independence	none	none	none	document	current	none	Choosing the input after the hash function preserves the error bound when the choice of input is independent of the function.
 math.multilinear.output_subset	none	none	none	document	current	none	Strong universality over an output also holds for any subset of its bits.

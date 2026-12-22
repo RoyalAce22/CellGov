@@ -1,11 +1,5 @@
-//! Timed-wait expiry: unqueue a parked waiter and deliver
-//! `CELL_ETIMEDOUT`, per primitive.
-//!
-//! The runtime calls [`Lv2Host::expire_wait`] when a timed wait's
-//! guest-tick deadline fires. The wake-vs-timeout race cannot occur
-//! here: any wake or response restage cancels the unit's timer entry
-//! first, so a missing waiter record at expiry time is a host
-//! invariant break, not a lost race.
+//! Timed-wait expiry for LV2 synchronization objects. The runtime calls [`Lv2Host::expire_wait`] at the guest-tick deadline.
+//! A wake or response update cancels the unit's deadline first, so expiry requires a waiter record.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -18,18 +12,12 @@ use crate::host::Lv2Host;
 use crate::ppu_thread::PpuThreadId;
 
 impl Lv2Host {
-    /// Expire `requester`'s timed wait on the primitive named by
-    /// `reason`, removing its waiter record and staging
-    /// `CELL_ETIMEDOUT` delivery.
+    /// Expires a timed wait and stages `CELL_ETIMEDOUT` for the requester.
     ///
-    /// Per-primitive semantics:
-    ///
-    /// - The mutex family takes no ownership.
-    /// - The event queue writes nothing.
-    /// - The event flag writes the current pattern.
-    /// - Cond re-acquires the companion mutex. A contended re-acquire
-    ///   re-parks the unit UNTIMED with r3 already staged, so it
-    ///   returns ETIMEDOUT holding the mutex once the unlock arrives.
+    /// - A mutex timeout leaves ownership unchanged.
+    /// - An event queue timeout writes no event.
+    /// - An event flag timeout writes its current pattern through a non-null result pointer.
+    /// - A condition variable timeout returns after the waiter reacquires the mutex.
     pub fn expire_wait(
         &mut self,
         reason: Lv2BlockReason,
@@ -44,43 +32,26 @@ impl Lv2Host {
             return ExpiredWait::default();
         };
         match reason {
-            // Timeout unqueues the sleeper without transferring
-            // ownership. There is no guest-side control block for this
-            // primitive, so the whole answer is the ETIMEDOUT return.
             Lv2BlockReason::Mutex { id } => {
                 let removed = self.state.mutexes.remove_waiter(id, thread);
                 self.expire_unqueued(removed, "mutex", id, requester)
             }
-            // Same shape, and the syscall side writes no
-            // sys_lwmutex_t fields on timeout. liblv2.prx's lock
-            // wrapper owns that bookkeeping. It spins on the owner
-            // word, bumps the waiter count with ldarx/stdcx., and
-            // stores the owner only after a zero return. A non-zero
-            // return undoes the waiter count.
+            // The `liblv2.prx` lock wrapper undoes the user-space waiter count when the syscall returns a timeout.
             Lv2BlockReason::LwMutex { id } => {
                 let removed = self.state.lwmutexes.remove_waiter(id, thread);
                 self.expire_unqueued(removed, "lwmutex", id, requester)
             }
-            // Unqueue plus ETIMEDOUT. The count never decrements for a
-            // waiter here, so a timeout leaves nothing to repair.
+            // A parked waiter holds no semaphore count to restore.
             Lv2BlockReason::Semaphore { id } => {
                 let removed = self.state.semaphores.remove_waiter(id, thread);
                 self.expire_unqueued(removed, "semaphore", id, requester)
             }
-            // Timeout writes nothing: the event payload comes back in
-            // r4-r7, never through the caller's pointer. libaudio.prx's
-            // receive wrapper passes a scratch pointer it ignores. It
-            // builds its event record out of the returned registers.
             Lv2BlockReason::EventQueue { id } => {
                 let removed = self.state.event_queues.remove_waiter(id, thread).is_some();
                 self.expire_unqueued(removed, "equeue", id, requester)
             }
-            // Timeout writes the flag's current pattern through the
-            // result pointer (cancel does the same alongside
-            // ECANCELED).
             Lv2BlockReason::EventFlag { id } => {
-                // Bits first: a missing flag entry implies a missing
-                // waiter record, so it routes to the same refusal.
+                // A missing flag also means the waiter record is missing.
                 let Some(bits) = self.state.event_flags.lookup(id).map(|e| e.bits()) else {
                     return self.expire_missing_waiter("eflag", id, requester);
                 };
@@ -89,8 +60,6 @@ impl Lv2Host {
                 };
                 self.note_expiry("eflag");
                 let mut out = timed_out_wake(requester);
-                // The result is written only through a non-null
-                // pointer; a null result pointer is legal and skipped.
                 if waiter.result_ptr != 0 {
                     out.effects.push(Effect::shared_write(
                         ByteRange::contiguous_u32(waiter.result_ptr, 8),
@@ -106,12 +75,8 @@ impl Lv2Host {
                 mutex_id,
                 mutex_kind,
             } => self.expire_cond_wait(id, mutex_id, mutex_kind, requester, thread),
-            // The waiter is on one of two lists:
-            // - the lwcond's waiter list;
-            // - the lwmutex's sleep queue, after an owner's signal moved it.
-            // The timeout removes it and returns ETIMEDOUT without the
-            // lwmutex. liblv2.prx's wait wrapper then locks the lwmutex
-            // itself before it returns ETIMEDOUT.
+            // An owner's signal can move the waiter from the lightweight condition variable to the lightweight mutex queue.
+            // After a timeout, the `liblv2.prx` wait wrapper reacquires the lightweight mutex.
             Lv2BlockReason::LwCond { id, lwmutex_id } => {
                 let removed = self.state.lwconds.remove_waiter(id, thread)
                     || self.state.lwmutexes.remove_waiter(lwmutex_id, thread);
@@ -134,15 +99,9 @@ impl Lv2Host {
         }
     }
 
-    /// Timeout unqueues from the cond and stages ETIMEDOUT, then tries
-    /// to own the mutex.
+    /// Stages the timeout result before the waiter reacquires the companion mutex.
     ///
-    /// A held mutex re-parks the thread untimed, so it returns
-    /// ETIMEDOUT holding the mutex once the unlock transfers
-    /// ownership. liblv2.prx's condition wait wrapper shows the same
-    /// contract from user mode: on an ETIMEDOUT return it re-locks the
-    /// companion lwmutex with an infinite timeout, then hands
-    /// ETIMEDOUT back.
+    /// A contended mutex parks the waiter without another deadline. Its next acquisition lets the waiter return `CELL_ETIMEDOUT`.
     fn expire_cond_wait(
         &mut self,
         id: u32,
@@ -152,8 +111,7 @@ impl Lv2Host {
         thread: PpuThreadId,
     ) -> ExpiredWait {
         if mutex_kind == CondMutexKind::LwMutex {
-            // Cond-over-lwmutex is rejected with EPERM at every
-            // dispatch site, so no waiter can carry this kind.
+            // The condition variable dispatch refuses a wait on a lightweight mutex.
             self.record_invariant_break(
                 "expire_wait.cond_lwmutex",
                 format_args!("cond {id} timed out with lwmutex companion (unreachable kind)"),
@@ -177,8 +135,6 @@ impl Lv2Host {
                     );
                     return coded_wake(requester, errno::CELL_ESRCH.into());
                 }
-                // Response staged, no wake: the next mutex unlock
-                // resolves it through the ordinary sync-wake path.
                 ExpiredWait {
                     woken_unit_ids: vec![],
                     response_updates: vec![(
@@ -200,9 +156,9 @@ impl Lv2Host {
         }
     }
 
-    /// The cancel invariant failed: the unit's timer entry outlived
-    /// its waiter record. Refuse the expiry so a resolved wait is not
-    /// clobbered; the unit's real wake already happened or is staged.
+    /// Reports an expiry after the unit's waiter record disappears.
+    ///
+    /// The real wake owns the response, so expiry leaves it intact.
     fn expire_missing_waiter(
         &mut self,
         primitive: &'static str,
@@ -224,9 +180,6 @@ impl Lv2Host {
         *self.obs.wait_timeout_expiries.entry(primitive).or_insert(0) += 1;
     }
 
-    /// Finish a timed wait whose expiry only unqueues the waiter:
-    /// ETIMEDOUT when `removed`, and the missing-waiter refusal
-    /// otherwise.
     fn expire_unqueued(
         &mut self,
         removed: bool,

@@ -1,6 +1,4 @@
-//! SPU-lifecycle LV2 dispatch: image open, thread-group
-//! create/start/initialize/join, mailbox and signal writes, and the
-//! signal configuration.
+//! Handles LV2 calls for SPU images, thread groups, mailboxes, and signals.
 
 mod channel;
 mod group;

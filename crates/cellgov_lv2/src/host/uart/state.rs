@@ -22,9 +22,7 @@ pub(crate) struct UartState {
     pub(super) initialized: bool,
     /// Undelivered reply and event bytes, oldest first.
     pub(super) rx: Vec<u8>,
-    /// Blocking readers in park order; the front takes the next
-    /// bytes. Which of several parked readers wins a send is a race on
-    /// a console, so park order here is CellGov's own.
+    /// Blocking readers in park order. The first reader takes the next bytes.
     pub(super) readers: VecDeque<UartReader>,
     /// Version the last AV_INIT carried; events echo it.
     pub(super) av_cmd_ver: u16,
@@ -34,9 +32,7 @@ pub(crate) struct UartState {
     pub(super) head_b_initialized: bool,
     pub(super) hdmi_res_set: [bool; 2],
     pub(super) hdcp_first_auth: [bool; 2],
-    /// Last state the HDMI 0 event script was driven to; the next
-    /// script starts one step below its own first state or here,
-    /// whichever is lower.
+    /// Last HDMI 0 target state, even if its event was disabled. A later sequence can resume here.
     pub(super) hdmi_to_state: u8,
 }
 
@@ -72,11 +68,9 @@ impl UartState {
         &self.readers
     }
 
-    /// Remove every parked reader whose thread is in `threads`,
-    /// preserving the order of survivors; returns the removed
-    /// records. Process-exit purge: a reader of an exited process
-    /// would otherwise be served first and its bytes dropped with
-    /// the wake, ahead of a live reader behind it.
+    /// Removes and returns parked readers of the specified threads.
+    ///
+    /// Process exit removes these readers before delivery can consume bytes for a dead thread.
     #[must_use = "the purged readers are the only witness that these wakes were cancelled"]
     pub(crate) fn purge_readers_of(
         &mut self,

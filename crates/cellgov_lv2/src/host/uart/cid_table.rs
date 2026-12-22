@@ -18,8 +18,6 @@ pub(super) enum SizeRule {
 
 pub(super) type CidHandler = fn(&mut Lv2Host, u32, &[u8], &mut ReplyBatch);
 
-/// One row per command the AV manager answers: the size rule the
-/// parser applies and the handler that runs when it passes.
 pub(super) struct CidSpec {
     pub(super) cid: u32,
     pub(super) size: SizeRule,
@@ -211,13 +209,10 @@ pub(super) fn cid_spec(cid: u32) -> Option<&'static CidSpec> {
 /// A size no packet can declare; a computed rule returns it to refuse.
 const IMPOSSIBLE_PKT_SIZE: usize = usize::MAX;
 
-/// Size of an AVB_PARAM packet from its sub-packet counts and each
-/// sub-packet's own header. A packet too short to hold the counts, an
-/// over-count, or a sub-packet header past the declared end reads as
-/// an impossible size so the parser refuses it.
+/// Computes the size of an AVB_PARAM packet from its sub-packet counts and headers.
 ///
-/// What the system controller does with an over-count has no witness
-/// here.
+/// The parser refuses an over-count or a header outside the declared length.
+/// Console behavior for an over-count is unestablished.
 fn inc_avset_size(pkt: &[u8]) -> usize {
     if pkt.len() < av::PS3AV_PKT_INC_AVSET_LEN {
         return IMPOSSIBLE_PKT_SIZE;

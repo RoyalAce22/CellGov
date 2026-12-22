@@ -21,15 +21,10 @@ impl Lv2Host {
     /// CELL_PRX_ERROR_ELF_IS_REGISTERED, the one refusal liblv2.sprx's
     /// own bind call during process start accepts as success.
     ///
-    /// The first CELL_OK with no binding marks a process that is not
-    /// CoreOS as registered, and every later call it makes gets
-    /// CELL_EAGAIN. A running game process gets CELL_EAGAIN from the
-    /// reference console for any non-null option, whatever its size or
-    /// type (the `lv2_prx_register` and `lv2_prx_register_type`
-    /// captures). liblv2.sprx's start makes its bind call and then its
-    /// one call with no binding, and no other register call comes
-    /// before the game's code runs. The answers during start are
-    /// unprobed: no probe code runs before liblv2.sprx's start.
+    /// The first successful call without binding marks a non-CoreOS process
+    /// as registered. Further calls with a non-null option return
+    /// `CELL_EAGAIN`. The `lv2_prx_register` and `lv2_prx_register_type`
+    /// captures establish this answer after process startup.
     ///
     /// The struct layout is
     /// [`cellgov_ps3_abi::lv2::prx::register_module_option`]. `size`
@@ -40,12 +35,8 @@ impl Lv2Host {
     /// - `0x30` carries the module type and the caller's stub table as
     ///   `(ea, size)`.
     ///
-    /// [`Self::link_manual_imports`] binds a CoreOS caller's stub table
-    /// against the resolved firmware exports, each entry under the
-    /// library name it carries. A NID that library does not export
-    /// stays unresolved and counts once in
-    /// `prx_register_module_unresolved`; the counter does not record
-    /// which library missed.
+    /// [`Self::link_manual_imports`] resolves each NID under the library name
+    /// in its import entry. The diagnostic counter totals unresolved NIDs.
     ///
     /// # Errors
     ///
@@ -89,9 +80,7 @@ impl Lv2Host {
             self.obs.prx_register_module_count += 1;
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         }
-        // The gate covers the whole read reach, so every field address
-        // below is sound without a per-field check. The sc 481 / 482 /
-        // 494 arms bound their option structs the same way.
+        // The whole-struct bound covers all field addresses below.
         if opt.checked_add(opt_layout::TOUCHED_LEN).is_none() {
             self.log_invariant_break(
                 "dispatch.prx_register_module_p_opt_wraps",
@@ -107,8 +96,6 @@ impl Lv2Host {
         let Some(size) = read_be_u64(rt, u64::from(opt)) else {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         };
-        // A legacy form carries no type word; treating it as type = 0
-        // skips the branch entirely, so it needs no field reads here.
         let (module_type, stub_ea, stub_size) = match size {
             s if opt_layout::LEGACY_SIZES.contains(&s) => (0u64, 0u32, 0u32),
             opt_layout::SIZE => {
@@ -124,9 +111,7 @@ impl Lv2Host {
                 (t, ea, sz)
             }
             _ => {
-                // The ABI module records this layout as unestablished.
-                // A fourth form is the witness that would fix it, so
-                // the break record keeps the size the caller declared.
+                // The diagnostic records the declared size of the unknown option form.
                 self.log_invariant_break(
                     "dispatch.prx_register_module_unknown_struct_size",
                     format_args!(
@@ -149,7 +134,6 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(0);
         }
         if !coreos {
-            // Only a CoreOS process may hand the kernel its own tables.
             return Lv2Dispatch::immediate(cellgov_ps3_abi::lv2::prx::return_code(
                 CELL_PRX_ERROR_ELF_IS_REGISTERED,
             ));
@@ -159,17 +143,11 @@ impl Lv2Host {
         Lv2Dispatch::Immediate { code: 0, effects }
     }
 
-    /// Bind the import table at `[stub_ea, stub_ea + stub_size)` against
-    /// the firmware export map, returning one `SharedWriteIntent` per
-    /// resolved GOT slot.
+    /// Builds one write per resolved slot in a manual import table.
     ///
-    /// The caller-supplied table is guest data and may be uninitialised
-    /// -- a CoreOS module can reach this arm with a garbage pointer and
-    /// a huge size. Every read is bounds-checked through the runtime and
-    /// a failed read ends the walk rather than faulting the host; an
-    /// unresolved NID is left alone so the guest's own stub address
-    /// stays in the slot. Each way the walk can stop early names its
-    /// own invariant break.
+    /// Read through the runtime because the table belongs to the guest. An
+    /// unreadable entry ends the walk. A NID with no export retains its
+    /// original stub address.
     fn link_manual_imports(
         &mut self,
         stub_ea: u32,
@@ -263,24 +241,20 @@ impl Lv2Host {
         })
     }
 
-    /// The `firmware_exports` key `entry`'s library name reads as, or
-    /// `None` when the name is unreadable.
+    /// Reads the library's key in `firmware_exports`.
     ///
-    /// The cap and the lossy decode mirror the loader-side decoders
-    /// that mint the `firmware_exports` keys
-    /// (`cellgov_ppu::prx::read_cstring`,
-    /// `cellgov_ppu::sprx::parse::read_cstring`): a name the loader
-    /// accepted must produce the identical lookup key here, or the
-    /// library silently never resolves.
+    /// Use the same length cap and lossy decoding as the loader's
+    /// `cellgov_ppu::prx::read_cstring` and
+    /// `cellgov_ppu::sprx::parse::read_cstring`. Otherwise the same name can
+    /// produce different keys.
     fn import_library_name(&mut self, entry: &ImportEntry, rt: &dyn Lv2Runtime) -> Option<String> {
         use cellgov_ps3_abi::format::elf::PRX_NAME_MAX_LEN;
         let name_ptr = entry.name_ptr;
         if let Some(bytes) = rt.read_committed_until(u64::from(name_ptr), PRX_NAME_MAX_LEN, 0) {
             return Some(String::from_utf8_lossy(&bytes).into_owned());
         }
-        // An unreadable name resolves under no library: the entry's
-        // NIDs still walk (so the witness counts them) but every
-        // lookup misses.
+        // Continue reading NIDs so the diagnostic counts unresolved imports
+        // even when the library name is unreadable.
         let (cursor, func_count) = (entry.at, entry.func_count);
         self.log_invariant_break(
             "dispatch.prx_register_module_name_unreadable",
@@ -294,7 +268,6 @@ impl Lv2Host {
         None
     }
 
-    /// Log where `entry`'s NID walk stopped short of its count.
     fn log_nid_stop(&mut self, entry: &ImportEntry, stop: NidStop) {
         let ImportEntry {
             at: cursor,
@@ -339,21 +312,15 @@ impl Lv2Host {
         next
     }
 
-    /// `_sys_prx_register_library` (486): gates the library
-    /// descriptor, then returns CELL_OK (the kernel's no-match
-    /// success path).
+    /// Validates the library descriptor for `_sys_prx_register_library` (486).
     ///
-    /// Associating the descriptor with a loaded module's export table
-    /// is not modelled; CellGov publishes every firmware module's
-    /// exports at boot, so a caller-registered library adds no
-    /// resolvable symbol.
+    /// The boot loader publishes the firmware exports. This call does not
+    /// add exports or attach the descriptor to a loaded module.
     ///
     /// # Errors
     ///
-    /// - `CELL_EFAULT` when `library` is null or unmapped; the address
-    ///   is checked before the descriptor is touched.
-    /// - `CELL_EINVAL` when `library` carries high bits, per
-    ///   [`Lv2Host::narrow_u32_args`].
+    /// - `CELL_EFAULT` if `library` is null or unmapped.
+    /// - `CELL_EINVAL` if `library` carries high bits.
     pub(in crate::host::dispatch_route) fn dispatch_prx_register_library(
         &mut self,
         args: [u64; 8],

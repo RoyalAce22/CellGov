@@ -10,8 +10,7 @@ use cellgov_ps3_abi::lv2::config::{
 
 use crate::sync_primitives::EventPayload;
 
-/// Largest listener or service data buffer accepted; longer buffers
-/// are refused with `CELL_EINVAL` and a named diagnostic.
+/// Maximum size in bytes of a listener or service buffer.
 pub(crate) const SYS_CONFIG_DATA_CAP: u64 = 0x1000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,12 +30,8 @@ pub(crate) struct ConfigService {
 }
 
 impl ConfigService {
-    /// Buffer a `sys_config_get_service_event` call must offer, and the
-    /// bytes it writes for a registered service; reported in the
-    /// queued event's `data3`. An unregistered service's record is
-    /// shorter (see [`SYS_CONFIG_SERVICE_EVENT_UNREGISTERED_LEN`]); what
-    /// its event announces is not captured, and CellGov announces the
-    /// same length.
+    /// Length that the queued event reports in `data3`, even after unregistration.
+    /// A read of an unregistered service returns the shorter [`SYS_CONFIG_SERVICE_EVENT_UNREGISTERED_LEN`] record.
     pub(super) fn announced_len(&self) -> usize {
         SYS_CONFIG_SERVICE_EVENT_HEAD_LEN + self.data.len()
     }
@@ -45,27 +40,23 @@ impl ConfigService {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ConfigListener {
     pub handle: u32,
-    /// Captured at add time: a closed handle's listeners keep
-    /// delivering to the queue it was bound to.
+    /// Queue that the handle names at registration. The listener keeps it after the handle closes.
     pub queue_id: u32,
     pub service_id: u64,
     pub min_verbosity: u64,
     pub listener_type: u32,
     pub data: Vec<u8>,
-    /// Events created for this listener so far.
+    /// Number of events sent to this listener, including records the guest already read.
     pub delivered: u32,
 }
 
 impl ConfigListener {
-    /// A once listener fires a single time, a listener of a type other
-    /// than once or repeating never fires, and the id and verbosity must
-    /// fit. A [`SYS_CONFIG_SERVICE_PADMANAGER`] listener with a data
-    /// buffer matches only when the buffer leads with `0x01`: on the
-    /// reference console one leading with `0x01` hears the attached
-    /// pad's service, and ones leading with `0x00`, `0x02` or `0x04`
-    /// register and hear nothing (`lv2_config_listener_pad_data`). No
-    /// capture sends the second pad-manager service a buffer leading
-    /// with another byte.
+    /// Tests whether this listener can receive an event for the service.
+    ///
+    /// A once listener stops after its first delivery. A nonempty buffer for
+    /// [`SYS_CONFIG_SERVICE_PADMANAGER`] must start with `0x01`.
+    ///
+    /// Facts: `lv2.config.pad_listener_buffer_prefix`.
     pub(super) fn matches(&self, service: &ConfigService) -> bool {
         match self.listener_type {
             SYS_CONFIG_SERVICE_LISTENER_ONCE if self.delivered > 0 => return false,
@@ -89,9 +80,7 @@ pub(crate) struct ConfigEvent {
     pub handle: u32,
     pub listener: u32,
     pub service: u32,
-    /// Registration state the queued event's `data2` announced. The
-    /// record read back later reports the service's live state
-    /// instead.
+    /// Registration state announced in the event's `data2`. The record reports the service's state at read time.
     pub registered: bool,
 }
 
@@ -153,11 +142,10 @@ pub(in crate::host) struct ServiceSpec {
     pub size: u64,
 }
 
-/// Handles, services, listeners, and the events a listener has been
-/// sent and may still read back.
+/// Stores handles, services, listeners, and queued service records.
 ///
-/// A service stays while it is registered or any event still refers
-/// to it; an event stays until a read consumes it or its listener goes.
+/// The table retains a service while it is registered or an event refers to it.
+/// It retains an event until a read consumes it or the listener is removed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ConfigTable {
     pub(super) handles: LaneMap<u32, ConfigHandle>,
@@ -166,7 +154,7 @@ pub(crate) struct ConfigTable {
     pub(super) events: LaneMap<u32, ConfigEvent>,
     next_event_id: u32,
     next_order: u64,
-    /// The pad-manager services have been registered (first open).
+    /// Tracks whether the first open registered the pad-manager services.
     pub(super) seeded: bool,
 }
 
@@ -189,7 +177,7 @@ impl ConfigTable {
         Self::default()
     }
 
-    /// True until the first `sys_config_open`.
+    /// Checks whether this table still has its initial state.
     #[cfg(test)]
     pub(crate) fn is_pristine(&self) -> bool {
         *self == Self::default()
@@ -249,12 +237,8 @@ impl ConfigTable {
         debug_assert!(prior.is_none(), "config listener {id:#x} minted twice");
     }
 
-    /// Registered services `listener` matches, oldest registration
-    /// first.
-    ///
-    /// An unregistered service is never replayed, even while another
-    /// listener still holds events for it. Unregistering withdraws the
-    /// service before any notification goes out.
+    /// Returns matching registered services in registration order.
+    /// An unread event can keep an unregistered service in the table.
     pub(super) fn matching_services(&self, listener: u32) -> Vec<u32> {
         let Some(l) = self.listeners.get(listener) else {
             return vec![];
@@ -269,7 +253,7 @@ impl ConfigTable {
         hits.into_iter().map(|(_, id)| id).collect()
     }
 
-    /// Listeners `service` matches, in listener-id order.
+    /// Returns matching listeners in listener ID order.
     pub(super) fn matching_listeners(&self, service: u32) -> Vec<u32> {
         let Some(s) = self.services.get(service) else {
             return vec![];
@@ -281,9 +265,8 @@ impl ConfigTable {
             .collect()
     }
 
-    /// Mint the event for `(listener, service)` and return the queue
-    /// and payload the host must send. A once listener that already
-    /// fired, or a match that no longer holds, returns `None`.
+    /// Creates an event and returns its ID, queue and payload for the caller to send.
+    /// If the queue refuses the send, call [`Self::discard_event`].
     pub(super) fn stage_event(
         &mut self,
         listener: u32,
@@ -314,12 +297,12 @@ impl ConfigTable {
                 registered,
             },
         );
-        // The event counter wrapped onto an id a listener still holds.
+        // A live event ID can recur only if the counter wraps.
         debug_assert!(prior.is_none(), "config event {id:#x} minted twice");
         if let Some(mut l) = self.listeners.get_mut(listener) {
             l.delivered += 1;
         } else {
-            // The lookup at the top found the listener, and nothing since removes one.
+            // The lookup above found the listener. Event insertion leaves the listener table unchanged.
             debug_assert!(
                 false,
                 "config listener {listener:#x} vanished while staging"
@@ -338,7 +321,7 @@ impl ConfigTable {
         }
     }
 
-    /// Drop an unregistered service nothing refers to any more.
+    /// Drops an unregistered service after its last event goes away.
     pub(super) fn collect_service(&mut self, service: u32) {
         let unreferenced = !self.events.values().any(|e| e.service == service);
         if unreferenced && self.services.get(service).is_some_and(|s| !s.registered) {
@@ -350,15 +333,14 @@ impl ConfigTable {
         self.handles.remove(id).is_some()
     }
 
-    /// Drop `event` once a `sys_config_get_service_event` call has read
-    /// it, whatever the read answered.
+    /// Consumes the event even if the guest read returns a size or destination error.
     pub(super) fn consume_event(&mut self, event: u32) {
         if let Some(ev) = self.events.remove(event) {
             self.collect_service(ev.service);
         }
     }
 
-    /// Removing a listener drops every event it was sent.
+    /// Removes a listener and discards its unread events.
     pub(super) fn remove_listener(&mut self, id: u32) -> bool {
         if self.listeners.remove(id).is_none() {
             return false;
@@ -376,9 +358,8 @@ impl ConfigTable {
         true
     }
 
-    /// Flip a service to unregistered; it is collected once no event
-    /// refers to it. `false` for an unknown or already-unregistered
-    /// service.
+    /// Marks a service unregistered and keeps its record in the table.
+    /// Returns `false` if the service is absent or already unregistered.
     pub(super) fn unregister(&mut self, id: u32) -> bool {
         match self.services.get_mut(id) {
             Some(mut s) if s.registered => {
@@ -389,11 +370,7 @@ impl ConfigTable {
         }
     }
 
-    /// `sys_config_service_event_t` for `event`, `None` when either
-    /// side of the event is gone.
-    ///
-    /// The `registered` field and the record's length follow the
-    /// service's state at read time; see `ConfigEvent::registered`.
+    /// Builds the record from the service's current state. See [`ConfigEvent::registered`] for the queued state.
     pub(super) fn record(&self, event: u32) -> Option<Vec<u8>> {
         let ev = self.events.get(event)?;
         let s = self.services.get(ev.service)?;
@@ -414,8 +391,7 @@ impl ConfigTable {
         Some(out)
     }
 
-    /// The table's partial of the sync-state sum: the handles, services,
-    /// listeners and events, plus the two counters and the seed flag.
+    /// Returns the config table's partial of the sync-state sum.
     pub(crate) fn sync_partial(&self) -> u128 {
         self.handles
             .partial()
@@ -425,7 +401,7 @@ impl ConfigTable {
             .wrapping_add(self.counters_term())
     }
 
-    /// [`Self::sync_partial`] computed from every entry.
+    /// Recomputes [`Self::sync_partial`] without the cached map partials.
     pub(crate) fn sync_partial_from_scratch(&self) -> u128 {
         self.handles
             .partial_from_scratch()
@@ -435,7 +411,6 @@ impl ConfigTable {
             .wrapping_add(self.counters_term())
     }
 
-    /// The counters and the seed flag, objects 0 to 2.
     fn counters_term(&self) -> u128 {
         lanes::value_term(source::CONFIG_COUNTERS, 0, &self.next_event_id)
             .wrapping_add(lanes::value_term(

@@ -1,13 +1,13 @@
-//! LV2 dispatch for a PPU's access to an SPU thread's local store:
-//! `sys_spu_thread_write_ls` and `sys_spu_thread_read_ls`.
+//! Handles PPU access to an SPU thread's local store.
 //!
-//! Both check, in order: the size is 1, 2, 4 or 8 bytes and the
-//! address is inside local store and aligned to it (`CELL_EINVAL`),
-//! then that an initialized thread has the id (`CELL_ESRCH`), then that
-//! its group runs (`CELL_ESTAT`); a suspended group runs, and so does a
-//! group one of whose threads exited. The kernel reads the low 32
-//! bits of the address. The spu_thread_ls console capture fixes the
-//! order and each answer.
+//! Both syscalls use the low 32 bits of the address. The `spu_thread_ls`
+//! console capture shows this error order:
+//!
+//! 1. `CELL_EINVAL` for an invalid size, address, or alignment. Valid sizes
+//!    are 1, 2, 4, and 8 bytes.
+//! 2. `CELL_ESRCH` if the thread is unknown.
+//! 3. `CELL_ESTAT` if the group is outside a run. A suspended group or a
+//!    group with an exited thread can still be in a run.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -19,9 +19,7 @@ use crate::dispatch::Lv2Dispatch;
 use crate::host::{Lv2Host, Lv2Runtime};
 use crate::thread_group::{GroupState, MAX_SLOTS_PER_GROUP};
 
-/// The size in bytes of an access of `size` at `lsa`, or `None` when
-/// the size is not 1, 2, 4 or 8, or the address is outside local store
-/// or not aligned to the size.
+/// Checks the access against local-store size and alignment rules.
 fn access_len(lsa: u32, size: u64) -> Option<u32> {
     let len @ (1 | 2 | 4 | 8) = size else {
         return None;
@@ -32,10 +30,8 @@ fn access_len(lsa: u32, size: u64) -> Option<u32> {
 }
 
 impl Lv2Host {
-    /// The unit of `thread_id`, or the errno the access answers:
-    /// `CELL_ESRCH` when no initialized thread has the id, `CELL_ESTAT`
-    /// when its group does not run. A thread that exited while its
-    /// group runs keeps its local store.
+    /// Finds the live unit for `thread_id`. A thread that exits before its group
+    /// finishes retains its local store.
     fn local_store_target(&self, thread_id: u32) -> Result<UnitId, Lv2ErrCode> {
         let groups = &self.state.groups;
         if groups.signal_config(thread_id).is_none() {

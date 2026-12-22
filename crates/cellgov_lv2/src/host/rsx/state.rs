@@ -1,10 +1,8 @@
-//! Per-context bookkeeping for `sys_rsx`: [`SysRsxContext`], its per-slot
-//! [`RsxDisplayBuffer`] payload, and the [`RSX_CONTEXT_ID`] sentinel.
+//! Tracks the RSX context, display buffers, and context id.
 
 use cellgov_ps3_abi::lv2::rsx::display_buffer;
 
-/// Fixed `context_id` returned from `sys_rsx_context_allocate`. CellGov
-/// sentinel; the PS3 ABI does not pin a value.
+/// CellGov's fixed context id for `sys_rsx_context_allocate`.
 pub const RSX_CONTEXT_ID: u32 = 0x5555_5555;
 
 /// Per-slot display buffer metadata decoded from a `SET_DISPLAY_BUFFER` payload.
@@ -20,11 +18,10 @@ pub struct RsxDisplayBuffer {
     pub height: u32,
 }
 
-/// Per-context bookkeeping. Single-instance per [`crate::host::Lv2Host`];
-/// multi-context support would require keying by `context_id`.
+/// The single RSX context of a [`crate::host::Lv2Host`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SysRsxContext {
-    /// True once `sys_rsx_context_allocate` has fired.
+    /// True after a successful `sys_rsx_context_allocate`.
     pub allocated: bool,
     /// Context id returned to the guest ([`RSX_CONTEXT_ID`] when set).
     pub context_id: u32,
@@ -42,8 +39,7 @@ pub struct SysRsxContext {
     pub mem_ctx: u64,
     /// System-mode flag word passed in by the caller.
     pub system_mode: u64,
-    /// Base reserved by the most recent `sys_rsx_memory_allocate`; zero
-    /// means memory_allocate has not fired.
+    /// Base of the most recent `sys_rsx_memory_allocate` allocation. Zero means no allocation.
     pub pending_mem_addr: u32,
     /// Flip-handler callback OPD address (0 = unregistered).
     pub flip_handler_addr: u32,
@@ -51,29 +47,27 @@ pub struct SysRsxContext {
     pub vblank_handler_addr: u32,
     /// User-handler callback OPD address (0 = unregistered).
     pub user_handler_addr: u32,
-    /// Display-buffer metadata. Slots `0..display_buffers_count` are populated.
+    /// Display-buffer slots, including gaps below `display_buffers_count`.
     pub display_buffers: [RsxDisplayBuffer; display_buffer::COUNT_MAX],
-    /// Count of populated display-buffer slots (monotonic).
+    /// Highest registered slot index plus one, or zero before registration.
     pub display_buffers_count: u32,
-    /// Flip mode flag (1 = hsync, 2 = vsync). 0 until FLIP_MODE fires.
+    /// Flip mode (1 for hsync, 2 for vsync). Zero before `FLIP_MODE`.
     pub flip_mode: u32,
-    /// Most recent `sys_rsx_context_iomap` mapping; `iomap_size == 0` means
-    /// no mapping has been recorded.
+    /// I/O address of the most recent mapping. `iomap_size == 0` means no mapping.
     pub iomap_io: u32,
     /// EA the most recent iomap call mapped to (see [`Self::iomap_io`]).
     pub iomap_ea: u32,
     /// Size in bytes of the most recent iomap mapping; see [`Self::iomap_io`].
     pub iomap_size: u32,
-    /// FIFO GET pointer; zero until `sys_rsx_context_attribute(FIFO_SETUP)` fires.
+    /// FIFO GET pointer. Zero before `FIFO_SETUP`.
     pub fifo_get: u32,
-    /// FIFO PUT pointer; zero until `sys_rsx_context_attribute(FIFO_SETUP)` fires.
+    /// FIFO PUT pointer. Zero before `FIFO_SETUP`.
     pub fifo_put: u32,
 }
 
 impl SysRsxContext {
-    /// The guest address of the control-register slot `offset` bytes
-    /// into the DMA control block, or `None` before a window opens or
-    /// past the end of the address space.
+    /// Returns the guest address of the DMA control slot at byte offset `offset`.
+    /// Returns `None` before the window opens or if the address overflows.
     #[inline]
     pub const fn control_slot(&self, offset: u32) -> Option<u32> {
         match self.dma_control_addr {

@@ -1,19 +1,8 @@
-//! The kernel's answer to an MFC exception on an SPU thread: the
-//! group's exception event.
+//! Delivers MFC exception events to the queue connected to an SPU thread's group.
 //!
-//! In the `spu_list_bad_size` and `spu_list_bad_ea` console captures, a
-//! thread's list put raises an MFC DMA alignment interrupt in a group
-//! that connects its exception event to a PPU event queue. The kernel
-//! stops the group's SPUs and sends the queue one event:
+//! The runtime stops the SPUs while the group stays eligible for terminate.
 //!
-//! - source [`event::GROUP_EXCEPTION_KEY`];
-//! - data1: the group id in the high word, the thread id in the low;
-//! - data2: the thread's SPU_NPC in the high word, the cause in the low;
-//! - data3: MFC_DAR for an address fault, 0 for an alignment fault.
-//!
-//! The group stays running: a terminate answers OK and the join reads
-//! the terminate. The `spu_ea_bound` capture reads the data-segment
-//! cause and its DAR the same way.
+//! Facts: `lv2.spu.exception.event_layout`, `lv2.spu.exception.terminate`, `lv2.spu.exception.data_segment`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::spu::event;
@@ -41,14 +30,11 @@ impl Lv2Host {
         Some((group, queue))
     }
 
-    /// Send the exception event SPU thread `unit` raised with `cause` to
-    /// its group's exception queue. `npc` is the thread's SPU_NPC once
-    /// stopped, and `dar` the faulting effective address, 0 for an
-    /// alignment fault.
+    /// Sends an MFC exception event to the SPU thread's group queue.
     ///
-    /// `None` when the thread's group has no exception queue. A full or
-    /// vanished queue drops the event under a named invariant break: no
-    /// capture shows what the kernel does then.
+    /// `npc` is the stopped thread's SPU_NPC. `dar` is the faulting effective
+    /// address, or zero for an alignment fault. With no connected queue, returns
+    /// `None`. A full or vanished queue drops the event and records a break.
     pub fn raise_spu_group_exception(
         &mut self,
         unit: UnitId,

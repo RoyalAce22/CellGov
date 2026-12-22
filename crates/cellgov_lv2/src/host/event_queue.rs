@@ -1,10 +1,6 @@
-//! LV2 dispatch for event queues.
-//!
-//! A queue buffers up to `size` events of four u64 words, in FIFO
-//! order. Waiters are FIFO. Receive parks with `payload = None`; send
-//! installs `Some(payload)` through response_updates at wake time.
-//! The wake path panics on `None` so a missing update surfaces
-//! rather than delivering four zero u64s.
+//! LV2 dispatch for event queues. Each queue buffers four-word events in FIFO order.
+//! A send must stage the event payload before it wakes a parked receiver.
+//! The wake path requires a payload.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -20,19 +16,13 @@ use crate::sync_primitives::EventPayload;
 use cellgov_time::GuestTicks;
 
 impl Lv2Host {
-    /// A non-zero `ipc_key` registers the queue under that key so
-    /// `sys_event_port_connect_ipc` (140) can find it.
-    ///
-    /// A key already in use is `CELL_EEXIST`. Unlike the shm path
-    /// there is no resolve-or-create: a second referent reaches the
-    /// queue through 140, never through a second create. The create
-    /// always carries `SYS_SYNC_NEWLY_CREATED`.
+    /// Registers a queue by its nonzero IPC key for `sys_event_port_connect_ipc`.
     ///
     /// # Errors
     ///
-    /// - `CELL_ENOMEM` when the queue table rejects the id.
+    /// - `CELL_ENOMEM` when the queue table rejects the ID.
     /// - `CELL_EEXIST` when `ipc_key` is already registered.
-    /// - `CELL_EAGAIN` when the kernel-id table is full.
+    /// - `CELL_EAGAIN` when the kernel ID table is full.
     pub(super) fn dispatch_event_queue_create(
         &mut self,
         id_ptr: u32,
@@ -48,7 +38,6 @@ impl Lv2Host {
             }
             return Lv2Dispatch::immediate(errno::CELL_EEXIST.into());
         }
-        // size == 0 defaults to EQUEUE_MAX_RECV_EVENT (127).
         let effective_size = if size == 0 { 127 } else { size };
         let Some(id) = self.alloc_id(requester, SYS_EVENT_QUEUE_OBJECT) else {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
@@ -68,19 +57,14 @@ impl Lv2Host {
         self.immediate_write_u32(id, id_ptr, requester, tick)
     }
 
-    /// `sys_event_port_create` (134).
-    ///
-    /// A new port has no binding; `sys_event_port_connect_local` (136)
-    /// or `sys_event_port_connect_ipc` (140) binds it to one queue.
+    /// Creates an event port with no queue binding.
     ///
     /// # Errors
     ///
-    /// `CELL_EINVAL` for a `port_type` outside
-    /// {`SYS_EVENT_PORT_LOCAL`, `SYS_EVENT_PORT_IPC`}. The console
-    /// capture of `tests/micro/lv2/lv2_event_port_answers` creates types 1
-    /// and 3 and refuses types 0 and 2.
+    /// - `CELL_EINVAL` for a type outside `SYS_EVENT_PORT_LOCAL` and `SYS_EVENT_PORT_IPC`.
+    /// - `CELL_EAGAIN` when the kernel ID table is full.
     ///
-    /// `CELL_EAGAIN` when the kernel-id table is full.
+    /// Facts: `lv2.event_queue.port_create_types`.
     pub(super) fn dispatch_event_port_create(
         &mut self,
         id_ptr: u32,
@@ -119,21 +103,15 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_event_port_connect_local` (136) and
-    /// `sys_event_port_connect_ipc` (140).
-    ///
-    /// A port binds to at most one queue, and its type must match the
-    /// connect form. The two forms differ only in how the queue is
-    /// named, so they share one body. The console capture of
-    /// `tests/micro/lv2/lv2_event_port_answers` shows each refusal below
-    /// for the IPC form.
+    /// Binds an event port to a single queue.
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` when 140 is given `ipc_key == 0`, or the port's
-    ///   type does not match the connect form.
-    /// - `CELL_ESRCH` when either the port or the queue is absent.
+    /// - `CELL_EINVAL` when the port type does not match the connect call.
+    /// - `CELL_ESRCH` when the port or the queue is absent.
     /// - `CELL_EISCONN` when the port already has a binding.
+    ///
+    /// Facts: `lv2.event_queue.ipc_connect_type`, `lv2.event_queue.ipc_connect_unknown`, `lv2.event_queue.ipc_connect_already_bound`.
     fn dispatch_event_port_connect(
         &mut self,
         port_id: u32,
@@ -169,8 +147,7 @@ impl Lv2Host {
         self.dispatch_event_port_connect(port_id, Some(queue_id), SYS_EVENT_PORT_LOCAL)
     }
 
-    /// Resolves the key in `args[1]` through the keyed-queue registry a
-    /// keyed `sys_event_queue_create` populated.
+    /// Connects a port to a queue by the nonzero IPC key in `args[1]`.
     pub(super) fn dispatch_event_port_connect_ipc(&mut self, args: [u64; 8]) -> Lv2Dispatch {
         let Some([port_id]) = self.narrow_u32_args(
             syscall::EVENT_PORT_CONNECT_IPC,
@@ -214,22 +191,15 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_event_queue_destroy` (129).
-    ///
-    /// A queue with parked receivers is EBUSY unless `mode` is
-    /// [`SYS_EVENT_QUEUE_DESTROY_FORCE`], which destroys it and wakes
-    /// each receiver with `CELL_ECANCELED`.
+    /// Destroys a queue. In [`SYS_EVENT_QUEUE_DESTROY_FORCE`] mode, each parked receiver wakes with `CELL_ECANCELED`.
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` for a `mode` other than 0 or
-    ///   [`SYS_EVENT_QUEUE_DESTROY_FORCE`], checked before the id.
+    /// - `CELL_EINVAL` for a mode other than 0 or [`SYS_EVENT_QUEUE_DESTROY_FORCE`], before the ID check.
     /// - `CELL_ESRCH` for an unknown queue.
     /// - `CELL_EBUSY` for mode 0 while a receiver waits on the queue.
     ///
-    /// The console captures of `tests/micro/lv2/lv2_destroy_parked` and
-    /// `tests/micro/lv2/lv2_event_queue_destroy_mode` show each answer and
-    /// the mode-before-id order.
+    /// Facts: `lv2.event_queue.destroy_mode_order`, `lv2.event_queue.destroy_busy`, `lv2.event_queue.destroy_force`.
     ///
     /// [`SYS_EVENT_QUEUE_DESTROY_FORCE`]: cellgov_ps3_abi::lv2::sync::SYS_EVENT_QUEUE_DESTROY_FORCE
     pub(super) fn dispatch_event_queue_destroy(&mut self, id: u32, mode: u32) -> Lv2Dispatch {
@@ -265,10 +235,9 @@ impl Lv2Host {
         wake_or_ok(woken, vec![])
     }
 
-    /// Log an invariant break if queue `id` holds payloads and parked waiters at once.
+    /// Checks that a queue does not hold buffered events and parked receivers at the same time.
     ///
-    /// A receive runs this check before it drains the queue, because the
-    /// drain can hide the break.
+    /// Call before a receive drains the queue and can hide the invariant break.
     fn note_event_queue_mutual_exclusion(&mut self, id: u32) {
         if let Some((payloads, waiters)) = self.state.event_queues.mutual_exclusion_break(id) {
             self.log_invariant_break(
@@ -281,13 +250,9 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_event_queue_receive` (130): answers a buffered event at
-    /// once through `ImmediateRegisters`, or parks the caller until a
-    /// send delivers the same four registers through the wake channel.
+    /// Delivers the event in `r4` through `r7`, immediately or at wake.
     ///
-    /// `libaudio.prx` is the witness for the register form: its
-    /// receive wrapper passes a scratch pointer it never reads and
-    /// builds its event record from r4..=r7.
+    /// The receive wrapper in `libaudio.prx` builds its event from those registers and ignores the scratch pointer.
     pub(super) fn dispatch_event_queue_receive(
         &mut self,
         id: u32,
@@ -296,8 +261,6 @@ impl Lv2Host {
         _tick: GuestTicks,
     ) -> Lv2Dispatch {
         let Some(caller) = self.state.ppu_threads.thread_id_for_unit(requester) else {
-            // A unit without a PPU thread record is a host bookkeeping
-            // gap; the ESRCH alone would read as an unknown queue id.
             self.log_invariant_break(
                 "dispatch.event_queue_receive_caller_without_thread_record",
                 format_args!("equeue 0x{id:08x}: unit {requester:?} has no PPU thread record"),
@@ -308,10 +271,6 @@ impl Lv2Host {
         match self.state.event_queues.try_receive(id) {
             None => Lv2Dispatch::immediate(errno::CELL_ESRCH.into()),
             Some(crate::sync_primitives::EventQueueReceive::Delivered(payload)) => {
-                // The kernel returns the event's four words in
-                // r4..=r7, and the guest's own stub stores them into
-                // its `sys_event_t`. The pointer argument is a dummy
-                // the kernel never writes.
                 Lv2Dispatch::ImmediateRegisters {
                     code: 0,
                     effects: vec![],
@@ -349,8 +308,7 @@ impl Lv2Host {
         requester: UnitId,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
-        // try_receive_batch drains destructively; every output
-        // ByteRange is validated up front.
+        // Check that each output byte range is representable before removing events.
         if ByteRange::new(GuestAddr::new(count_out as u64), 4).is_none() {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         }
@@ -409,8 +367,6 @@ impl Lv2Host {
         data2: u64,
         data3: u64,
     ) -> Lv2Dispatch {
-        // The event's `source` is the port, but delivery goes to the
-        // queue the port is connected to.
         let Some(port) = self.state.event_ports.lookup(port_id) else {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         };
@@ -427,7 +383,6 @@ impl Lv2Host {
             .state
             .event_queues
             .send_and_wake_or_enqueue(queue_id, payload);
-        // A refused send (unknown queue, full queue) is not a delivery.
         if matches!(
             sent,
             crate::sync_primitives::EventQueueSend::Enqueued

@@ -6,26 +6,14 @@ use cellgov_ps3_abi::lv2::fs::{
     CELL_FS_O_TRUNC, CELL_FS_O_WRONLY,
 };
 
-/// Paths whose `sys_fs_open` accepts write flags. No write path
-/// carries their bytes yet: `sys_fs_write` on such a fd answers
-/// `CELL_EBADF` and names the dropped write as an invariant break.
+/// Paths that accept write flags at open. A nonempty write still returns `CELL_EBADF`.
 ///
-/// # Cross-module contract
-///
-/// Each path in this list must also be registered as a synthetic
-/// zero-byte blob in [`crate::host::Lv2Host::new`] so existence
-/// checks succeed. The `tty_sink_paths_are_pre_registered`
-/// regression test in `super::tests` pins this.
+/// [`crate::host::Lv2Host::new`] must register each path as an empty blob so the existence check succeeds.
 pub(super) const FS_TTY_SINK_PATHS: &[&str] = &["/app_home/output.txt"];
 
-/// Returns `Some(errno)` if the open-flag combination is refused for a
-/// path that exists or is unsupportable against a read-only blob store,
-/// `None` otherwise. Paths in [`FS_TTY_SINK_PATHS`] bypass the flag
-/// check.
-///
-/// An exclusive create of a path that exists is `CELL_EEXIST` before
-/// the read-only refusal: the `lv2_fs_constants` capture answers EEXIST
-/// for `O_CREAT | O_EXCL` on an existing file.
+/// Checks open flags for an existing path, except for [`FS_TTY_SINK_PATHS`].
+/// Exclusive creation of an existing file returns `CELL_EEXIST` ahead of `CELL_EROFS`
+/// (`lv2_fs_constants`).
 pub(super) fn validate_open_flags(
     flags: u32,
     path: &str,

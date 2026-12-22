@@ -45,14 +45,12 @@ impl Lv2Host {
     /// - `CELL_EBUSY` when the groups that exist leave no room for it.
     /// - `CELL_EAGAIN` when the group allocator is exhausted.
     ///
-    /// The reference console answers each of these in this order
-    /// (`tests/micro/spu/spu_group_limits`, `tests/micro/spu/spu_pool_edges`,
-    /// `tests/micro/spu/spu_group_priority`, `tests/micro/spu/spu_group_container`),
-    /// except that no capture places `CELL_ENOMEM` against `CELL_EBUSY`.
-    /// A container-type group takes its memory from the container the
-    /// attribute names (see [`GroupKind::container_memory`]), and its
-    /// destroy returns it. A group of any other type takes nothing from
-    /// the process's own budget, which CellGov does not track.
+    /// The captures in `tests/micro/spu` establish the error order except for
+    /// `CELL_ENOMEM` versus `CELL_EBUSY`. See `spu_group_limits`, `spu_pool_edges`,
+    /// `spu_group_priority`, and `spu_group_container`.
+    ///
+    /// A container-type group reserves memory in its named container and returns
+    /// it at destroy. See [`GroupKind::container_memory`].
     pub(in crate::host) fn dispatch_group_create(
         &mut self,
         args: GroupCreateArgs,
@@ -79,10 +77,7 @@ impl Lv2Host {
         } else {
             None
         };
-        // A zero-thread group is refused before anything is
-        // allocated: a slotless group could never reach the
-        // fully-initialized state `sys_spu_thread_group_start`
-        // requires.
+        // A group with no slots cannot reach the initialized state that start requires.
         if num_threads == 0 {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
@@ -113,8 +108,7 @@ impl Lv2Host {
                 return Lv2Dispatch::immediate(errno::CELL_ENOMEM.into());
             }
         }
-        // The pool holds at most `pool::USABLE_SPUS` threads per group,
-        // well under the `MAX_SLOTS_PER_GROUP` thread-id encoding.
+        // The pool limit `pool::USABLE_SPUS` fits inside the `MAX_SLOTS_PER_GROUP` encoding.
         let group_id = match self.state.groups.create_typed(request, root, pid) {
             Ok(id) => id,
             Err(CreateGroupError::Invalid) => {
@@ -150,16 +144,14 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_spu_thread_group_destroy`: withdraw a group whose state is
-    /// not [`GroupState::Running`]. Unknown id -> CELL_ESRCH; running
-    /// group -> CELL_EBUSY (the title must terminate or join first).
-    /// Destroy clears the group's unit and thread maps and withdraws
-    /// the user images its slots registered.
+    /// Handles [`crate::Lv2Request::SpuThreadGroupDestroy`] and releases the group's user images.
+    ///
+    /// # Errors
+    ///
+    /// - `CELL_ESRCH` if the group is unknown.
+    /// - `CELL_EBUSY` if the group is running.
     pub(in crate::host) fn dispatch_group_destroy(&mut self, group_id: u32) -> Lv2Dispatch {
-        // A user image lives as long as the group whose slot
-        // registered it, so its segments go when the group does.
-        // Kernel handles are not in the user map and pass through
-        // untouched.
+        // The group owns its user images. Kernel images have a separate lifetime.
         let slot_handles: Vec<_> = self
             .state
             .groups
@@ -175,8 +167,6 @@ impl Lv2Host {
                 for handle in slot_handles {
                     self.content_store_mut().withdraw_user_image(handle);
                 }
-                // The memory goes back to the container the group took
-                // it from.
                 if let Some((ct, bytes)) = charge {
                     if let Some(mut c) = self.state.memory_containers.get_mut(ct) {
                         debug_assert!(
@@ -197,12 +187,15 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_spu_thread_group_start`: register every initialized slot's
-    /// SPU and move the group to [`GroupState::Running`]. Unknown id ->
-    /// CELL_ESRCH; a running group -> CELL_ESTAT; a finished group
-    /// starts again.
-    /// The runtime creates the SPUs from the returned init states.
-    /// Each slot enters at the entry [`Self::load_image_for`] reports.
+    /// Builds SPU states for the runtime to register on [`crate::Lv2Request::SpuThreadGroupStart`].
+    ///
+    /// A finished group can start again without a join, as in `tests/micro/spu/spu_group_suspend`.
+    /// Each slot starts at the entry that [`Self::load_image_for`] returns.
+    ///
+    /// # Errors
+    ///
+    /// - `CELL_ESRCH` if the group is unknown.
+    /// - `CELL_ESTAT` if the group is running.
     pub(in crate::host) fn dispatch_group_start(&mut self, group_id: u32) -> Lv2Dispatch {
         let group = match self.state.groups.get(group_id) {
             Some(g) => g,
@@ -211,19 +204,13 @@ impl Lv2Host {
             }
         };
 
-        // Group start leaves the initialized state and answers
-        // CELL_ESTAT while the group runs. A finished group is
-        // initialized again, whether or not a join has read it: its
-        // previous run's units are dropped and it starts afresh
-        // (tests/micro/spu/spu_group_suspend).
         let restart = group.state == GroupState::Finished;
         if group.state != GroupState::Created && !restart {
             return Lv2Dispatch::immediate(errno::CELL_ESTAT.into());
         }
 
-        // Two-pass: validate every handle, then build `inits`. The second
-        // pass's `expect` requires the lookups to be pure reads. A
-        // refusal comes before the restart reset, so it changes nothing.
+        // Validate every image handle before the restart reset. The second pass
+        // expects the same lookups to succeed because the first pass only reads.
         let slot_entries: Vec<_> = group.slots.iter().map(|(&k, v)| (k, v.clone())).collect();
         for (_slot_idx, slot) in &slot_entries {
             if self.load_image_for(slot.image_handle).is_none() {
@@ -257,8 +244,7 @@ impl Lv2Host {
             .get_mut(group_id)
             .expect("group existed above");
         group.state = GroupState::Running;
-        // Each run starts from the configuration the kernel keeps
-        // (tests/micro/spu/spu_signal_mbox_edges).
+        // Each run starts from the stored configuration (`tests/micro/spu/spu_signal_mbox_edges`).
         for slot in group.slots.values_mut() {
             slot.live_signal_config = None;
         }
@@ -271,23 +257,21 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_spu_thread_group_join`: park the caller on a running group
-    /// until every SPU in it finishes; a finished group answers at
-    /// once. The cause and status are the ones the group finished
-    /// with: `ALL_THREADS_EXIT` and 0 when every thread exited, or
-    /// `GROUP_EXIT` and the status a `sys_spu_thread_group_exit` gave.
+    /// Handles [`crate::Lv2Request::SpuThreadGroupJoin`]. The caller waits only if the group is running.
+    ///
+    /// The cause and status describe how the group finished:
+    ///
+    /// - `ALL_THREADS_EXIT` and 0 after all threads exit separately.
+    /// - `GROUP_EXIT` and the status from `sys_spu_thread_group_exit` after a group exit.
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` when `group_id` is unknown.
-    /// - `CELL_EINVAL` when the group is not yet started.
-    /// - `CELL_EFAULT` when `cause_ptr` is null; the arm writes
-    ///   nothing.
-    /// - `CELL_EFAULT` when `status_ptr` alone is null; the arm still
-    ///   writes the cause.
+    /// - `CELL_ESRCH` if the group is unknown.
+    /// - `CELL_EINVAL` if the group has not started.
+    /// - `CELL_EFAULT` if `cause_ptr` is null. The call writes neither output.
+    /// - `CELL_EFAULT` if `status_ptr` alone is null. The call still writes the cause.
     ///
-    /// Both null screens run after the wait. The `spu_group_join_null`
-    /// capture shows the three null cases on a running group.
+    /// If the group is running, the caller waits before the null checks, as in `spu_group_join_null`.
     pub(in crate::host) fn dispatch_group_join(
         &self,
         group_id: u32,
@@ -320,13 +304,7 @@ impl Lv2Host {
                 effects: vec![],
             },
             GroupState::Finished => {
-                // NULL out-pointer contract, screened after the wait
-                // so it applies even when the group already finished:
-                // a NULL cause writes nothing -- not even a
-                // non-NULL status -- and returns CELL_EFAULT; a NULL
-                // status alone still writes cause and returns
-                // CELL_EFAULT. Mirrors resolve_join_wakes in
-                // cellgov_core so the immediate and parked paths agree.
+                // `resolve_join_wakes` in `cellgov_core` applies the same checks to parked callers.
                 if cause_ptr == 0 {
                     return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
                 }

@@ -1,10 +1,6 @@
-//! SPU event-binding LV2 dispatch: the event queues a thread group or
-//! one of its threads connects to, and the queues an SPU thread binds
-//! under numbers of its own.
+//! Tracks event queue bindings for SPU threads and thread groups.
 //!
-//! The arms keep the connections; nothing here delivers an event. A
-//! thread's port event comes from its outbound interrupt mailbox, which
-//! `spu_user_event` serves.
+//! `spu_user_event` serves port events from the outbound interrupt mailbox.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -23,9 +19,8 @@ impl Lv2Host {
     /// connect `queue_id` as the queue the group's `event_type` events
     /// reach.
     ///
-    /// The group type is not modeled, so every group counts as a plain
-    /// group. The arm refuses the system-module type with a named
-    /// invariant break. The gate order is unestablished.
+    /// CellGov uses plain group rules for the connection. It refuses system-module
+    /// events and records a break. The console's check order is unestablished.
     ///
     /// # Errors
     ///
@@ -80,9 +75,8 @@ impl Lv2Host {
     /// ([`cellgov_ps3_abi::lv2::syscall::SPU_THREAD_GROUP_DISCONNECT_EVENT`]):
     /// drop the queue connected to the group's `event_type`.
     ///
-    /// An event type the group never connected, or one outside the three
-    /// group types, answers `CELL_OK`. The arm checks only the group.
-    /// Whether the kernel checks more is unestablished.
+    /// An unconnected or unknown event type returns `CELL_OK` for a known group.
+    /// The console's checks on the event type are unestablished.
     ///
     /// # Errors
     ///
@@ -183,8 +177,7 @@ impl Lv2Host {
     /// ([`cellgov_ps3_abi::lv2::syscall::SPU_THREAD_BIND_QUEUE`]): bind
     /// `queue_id` under `queue_number` on an initialized thread.
     ///
-    /// The queue type is not modeled, so a queue created for PPU
-    /// receivers binds like an SPU queue.
+    /// CellGov accepts a PPU queue as well as an SPU queue.
     ///
     /// # Errors
     ///
@@ -248,9 +241,7 @@ impl Lv2Host {
     /// and write that port number to `port_ptr` as one byte. The port is
     /// the lowest one `request_mask` requests that no thread connected.
     ///
-    /// The null-pointer check runs before any port changes, so a refused
-    /// call connects nothing. Where the kernel places that check is
-    /// unestablished.
+    /// A null `port_ptr` leaves all ports unchanged. The console's check order is unestablished.
     ///
     /// # Errors
     ///

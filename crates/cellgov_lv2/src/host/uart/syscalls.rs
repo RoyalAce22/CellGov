@@ -33,13 +33,11 @@ impl Lv2Host {
         Lv2Dispatch::immediate(0)
     }
 
-    /// `sys_uart_get_params` (370): the two ring sizes, u64 BE each.
+    /// Writes the two ring sizes as big-endian u64 values.
     ///
-    /// The `lv2_uart_get_params` capture shows a game process, which has
-    /// no root privilege, reading both sizes; so privilege does not gate
-    /// this call. On the console vsh had already claimed the UART, so the
-    /// answer before any `sys_uart_initialize` is unestablished. A title
-    /// here boots with no vsh to claim it, so no initialize gate applies.
+    /// A game process can read them, as in `lv2_uart_get_params`. CellGov allows
+    /// the read before initialization. The capture covers only the case after vsh
+    /// claims the UART.
     ///
     /// # Errors
     ///
@@ -68,27 +66,20 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_uart_receive` (368): pops up to `size` bytes of the reply
-    /// stream into `buf_ptr` and returns the count. An empty stream
-    /// returns 0 in non-blocking mode and parks a blocking caller
-    /// behind any readers already parked, until sends stage enough
-    /// bytes to reach it. A process exit purges the readers its
-    /// threads parked.
+    /// Copies up to `size` bytes from the reply stream to `buf_ptr`.
     ///
-    /// The kernel's non-blocking arm answers `CELL_EBUSY` only while
-    /// another reader holds the receive lock mid-copy; a dispatch
-    /// here is atomic, so that window does not exist and no arm
-    /// returns `CELL_EBUSY`.
+    /// With an empty stream, a non-blocking caller reads zero bytes. A blocking
+    /// caller joins the parked readers in park order. Process exit removes its readers.
+    /// A dispatch cannot overlap a receive copy, so CellGov has no lock-contention refusal.
     ///
     /// # Errors
     ///
-    /// - `CELL_ENOSYS` without root privilege.
-    /// - `CELL_EINVAL` for a mode other than 0 / 1, or a transfer over
-    ///   [`av::SYS_UART_MAX_TRANSFER`], which draws a named break.
-    /// - `CELL_ESRCH` before `sys_uart_initialize`, or for a caller
-    ///   with no PPU thread record.
-    /// - `CELL_EFAULT` for an unwritable buffer, checked before any
-    ///   byte leaves the stream.
+    /// - `CELL_ENOSYS` if the caller lacks root privilege.
+    /// - `CELL_EINVAL` if the mode exceeds 1 or the transfer exceeds [`av::SYS_UART_MAX_TRANSFER`].
+    /// - `CELL_ESRCH` before initialization or if the caller has no PPU thread record.
+    /// - `CELL_EFAULT` if the buffer is unwritable. The stream keeps all bytes.
+    ///
+    /// Facts: `lv2.uart.receive_lock_contention`.
     pub(in crate::host) fn dispatch_uart_receive(
         &mut self,
         buf_ptr: u32,
@@ -136,8 +127,7 @@ impl Lv2Host {
                 return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
             }
             if self.state.uart.readers.iter().any(|r| r.thread == thread) {
-                // A parked thread cannot dispatch; two records for
-                // one thread would wake it twice.
+                // A parked thread cannot dispatch. Two reader records would wake it twice.
                 self.log_invariant_break(
                     "dispatch.uart_reader_reparked",
                     format_args!(
@@ -177,24 +167,19 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_uart_send` (369): parses every packet in the buffer,
-    /// stages the replies and any events they trigger, and hands the
-    /// stream to the parked readers in park order, each taking up to
-    /// its own size while bytes remain. The walk advances by each
-    /// header's u16 length plus the four bytes before it, in 16-bit
-    /// arithmetic. An `AVB_PARAM` shorter than its own sub-packet
-    /// counts is a size mismatch. A mode-0 send larger than the TX
-    /// ring reports its first chunk, [`av::SYS_UART_CHUNK`] bytes at
-    /// most.
+    /// Parses a send buffer and delivers staged bytes to readers in park order.
+    ///
+    /// The parser adds four to the header length with 16-bit arithmetic.
+    /// `AVB_PARAM` must contain the sub-packets that its counts name. If a mode-0
+    /// send exceeds the TX ring, it reports at most [`av::SYS_UART_CHUNK`] bytes.
     ///
     /// # Errors
     ///
-    /// - `CELL_ENOSYS` without root privilege.
-    /// - `CELL_EINVAL` for a mode above 3, or a transfer over
-    ///   [`av::SYS_UART_MAX_TRANSFER`], which draws a named break.
-    /// - `CELL_ESRCH` before `sys_uart_initialize`.
-    /// - `CELL_EFAULT` for an unreadable buffer.
-    /// - `CELL_EAGAIN` in mode 2 when the buffer exceeds the TX ring.
+    /// - `CELL_ENOSYS` if the caller lacks root privilege.
+    /// - `CELL_EINVAL` if the mode exceeds 3 or the transfer exceeds [`av::SYS_UART_MAX_TRANSFER`].
+    /// - `CELL_ESRCH` before initialization.
+    /// - `CELL_EFAULT` if the buffer is unreadable.
+    /// - `CELL_EAGAIN` in mode 2 if the buffer exceeds the TX ring.
     pub(in crate::host) fn dispatch_uart_send(
         &mut self,
         buf_ptr: u32,
@@ -237,12 +222,8 @@ impl Lv2Host {
         if mode == av::SYS_UART_MODE_NOT_BLOCKING_OP && size > av::PS3AV_TX_BUF_SIZE as u64 {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         }
-        // Mode 0 pushes its first chunk and, when the ring cannot take
-        // that chunk whole, reports the chunk's size rather than the
-        // ring's; the bytes past the ring are dropped either way. No
-        // firmware caller reaches this arm -- vsh.self sends in mode 2
-        // only -- so the count the kernel really returns is
-        // unestablished.
+        // Mode 0 reports the size of the first chunk even if the ring accepts fewer
+        // bytes. The console's return count for mode 0 is unestablished.
         let sent = if mode == av::SYS_UART_MODE_NOT_BLOCKING_BIG_OP
             && size > av::PS3AV_TX_BUF_SIZE as u64
         {
@@ -286,10 +267,9 @@ impl Lv2Host {
         }
     }
 
-    /// Hand the stream to the parked readers, front first, while
-    /// bytes remain: one `(unit, write, count)` per reader served.
-    /// A reader whose thread record is gone is dropped from the
-    /// queue (named break) without consuming bytes.
+    /// Delivers the reply stream to parked readers in park order.
+    ///
+    /// If a reader's thread record is gone, remove the reader without consuming bytes.
     fn uart_deliver_to_readers(
         &mut self,
         requester: UnitId,
@@ -319,7 +299,6 @@ impl Lv2Host {
         served
     }
 
-    /// Walk the packets in one send.
     fn uart_parse(&mut self, tx: &[u8], batch: &mut ReplyBatch) {
         if tx.len() >= av::PS3AV_TX_BUF_SIZE {
             // An overfull ring draws one overflow reply, addressed
@@ -334,9 +313,7 @@ impl Lv2Host {
             let version = rd16(&hdr, 0);
             let length = rd16(&hdr, 2);
             let cid = rd32(&hdr, 4);
-            // The AV manager sizes a packet in 16-bit arithmetic and
-            // walks by that size however small it is; the poison
-            // length is the one value that would walk zero bytes.
+            // The packet stride can wrap to zero. A zero stride would prevent the parser from advancing.
             let pkt_size = usize::from(length.wrapping_add(4));
             if length == av::PS3AV_LENGTH_POISON {
                 batch.reply(
@@ -351,8 +328,7 @@ impl Lv2Host {
                 batch.reply(false, cid & 0xFFFF, av::PS3AV_STATUS_INVALID_COMMAND, &[]);
                 return;
             }
-            // The handler's view always covers a header; the walk
-            // does not.
+            // The handler requires a full header even for a shorter packet stride.
             let pkt = padded(tx, off, pkt_size.max(av::PS3AV_HEADER_LEN));
             off += pkt_size;
             *self.obs.uart_cids.entry(cid).or_insert(0) += 1;

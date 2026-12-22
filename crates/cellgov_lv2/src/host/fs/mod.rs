@@ -1,12 +1,4 @@
-//! `sys_fs_*` host dispatch.
-//!
-//! Each handler lives in its own submodule; shared constants and
-//! helpers (open-flag family, stat wire format, path scan, mount
-//! resolver, NULL/alignment guard) live in their typed homes below.
-//!
-//! The `Lv2Host` type itself stays in `crate::host`; this directory
-//! only contributes additional `impl Lv2Host { ... }` blocks scoped
-//! to the FS surface.
+//! Dispatches `sys_fs_*` calls and shares path, mount, and record handling across their handlers.
 
 mod close;
 mod closedir;

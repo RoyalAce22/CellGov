@@ -13,8 +13,7 @@ use crate::host::Lv2Host;
 
 use super::state::RsxDisplayBuffer;
 
-/// CellGov-internal package id for the flip-handler callback. High bit set so
-/// CellGov-internal ids stay disjoint from guest-visible PS3 package ids.
+/// Flip-handler callback id. The high bit separates internal ids from guest package ids.
 pub const PACKAGE_CELLGOV_SET_FLIP_HANDLER: u32 = 0x8000_0108;
 /// CellGov-internal package id for the vblank-handler callback.
 pub const PACKAGE_CELLGOV_SET_VBLANK_HANDLER: u32 = 0x8000_010C;
@@ -22,29 +21,17 @@ pub const PACKAGE_CELLGOV_SET_VBLANK_HANDLER: u32 = 0x8000_010C;
 pub const PACKAGE_CELLGOV_SET_USER_HANDLER: u32 = 0x8000_010D;
 
 impl Lv2Host {
-    /// `sys_rsx_context_attribute` (674): dispatches on `package_id`.
+    /// Applies a context attribute package.
+    ///
+    /// Handlers can update `Lv2Host` directly. The runtime updates `RsxFlipState`
+    /// when it applies the emitted flip effect. Both updates survive a later batch validation failure.
+    /// See `cellgov_core::runtime::Runtime::apply_lv2_effects`.
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` when no context is allocated or `context_id` is
-    ///   not the live context's id; this check precedes the package
-    ///   dispatch.
-    /// - `CELL_EINVAL` from `SET_DISPLAY_BUFFER` when the slot id in
-    ///   `a3` is at or past `display_buffer::COUNT_MAX`; the arm
-    ///   writes no slot.
-    /// - `CELL_EINVAL` for a `package_id` with no arm, under a
-    ///   `dispatch.sys_rsx_context_attribute_unsupported_package`
-    ///   break.
-    ///
-    /// # Cross-module contract
-    ///
-    /// Every package arm here commits on dispatch -- the mutation
-    /// lands on `Lv2Host` / `RsxFlipState` at syscall-dispatch time,
-    /// not through the commit pipeline's staging buffer. See
-    /// `cellgov_core::runtime::Runtime::apply_lv2_effects` for the
-    /// direct-commit contract. None of these mutations roll back if
-    /// the containing batch's staged effects fail validation; the
-    /// syscall has already returned to the guest.
+    /// - `CELL_EINVAL` if the context id is invalid. This check comes first.
+    /// - `CELL_EINVAL` if `SET_DISPLAY_BUFFER` names a slot outside the table.
+    /// - `CELL_EINVAL` if the package id has no handler. The dispatcher records a break.
     #[allow(
         clippy::too_many_arguments,
         reason = "Mirrors the syscall ABI surface (context_id + package_id + four \
@@ -64,12 +51,7 @@ impl Lv2Host {
         tick: GuestTicks,
         rt: &dyn Lv2Runtime,
     ) -> Lv2Dispatch {
-        // `allocated && matching id` is a validity gate, not a
-        // use-after-free check: `sys_rsx_context_free` (671) is a
-        // noop and does not clear `allocated`, so a freed-then-
-        // reallocated context re-attributing under the same id
-        // passes here. Pinned by
-        // sys_rsx_context_attribute_after_free_still_dispatches.
+        // A successful `sys_rsx_context_free` leaves the id valid.
         if !self.state.rsx_context.allocated || context_id != self.state.rsx_context.context_id {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
@@ -100,10 +82,9 @@ impl Lv2Host {
         }
     }
 
-    /// FIFO_SETUP (0x001): records the initial FIFO get / put pointers
-    /// and, when the MMIO control-register slots are guest-writable,
-    /// emits the matching `SharedWriteIntent` effects. Reserved-
-    /// region titles (mmio non-writable) skip the emit.
+    /// Sets the initial FIFO get and put pointers.
+    ///
+    /// When the control slots are guest-writable, the handler also emits writes to them.
     fn sys_rsx_attribute_fifo_setup(
         &mut self,
         a3: u64,
@@ -135,13 +116,10 @@ impl Lv2Host {
         Lv2Dispatch::Immediate { code: 0, effects }
     }
 
-    /// SET_DISPLAY_BUFFER (0x104): records slot `id`; `display_buffers_count`
-    /// only advances (monotonic to `id + 1`).
+    /// Registers a display buffer without requiring earlier slots to be registered.
     ///
-    /// Sparse registration is guest-legal: writing id=3 then id=1
-    /// leaves `count == 4` with slots 0/2 holding their init-fill
-    /// values. The sync-state hash covers every slot, including the
-    /// uninitialized entries.
+    /// The count tracks the highest registered index plus one. The sync-state hash
+    /// includes slots that still hold their initial values.
     fn sys_rsx_attribute_set_display_buffer(&mut self, a3: u64, a4: u64, a5: u64) -> Lv2Dispatch {
         let id = (a3 & 0xFF) as usize;
         if id >= display_buffer::COUNT_MAX {
@@ -164,19 +142,12 @@ impl Lv2Host {
         Lv2Dispatch::immediate(0)
     }
 
-    /// FLIP_BUFFER (0x102): emits [`Effect::RsxFlipRequest`].
+    /// Emits [`Effect::RsxFlipRequest`] for the requested buffer.
     ///
-    /// Firmware always sets bit 31 and masks the buffer id to three
-    /// bits. Both clamp-to-0 fallbacks below are CellGov's own answer
-    /// for a guest that builds `flip_target` itself.
+    /// Bit 31 selects a queued index. CellGov selects slot 0 if that index is out of range
+    /// or a direct offset matches no slot.
     ///
-    /// - Queued path (`flip_target & 0x8000_0000` set): the low nibble
-    ///   carries the buffer index. Values at or above `COUNT_MAX`
-    ///   clamp to 0 with a `log_invariant_break`.
-    /// - Direct path: `flip_target` is a display-buffer offset; the
-    ///   first slot in `display_buffers[0..display_buffers_count]`
-    ///   whose `offset == flip_target` wins. No match clamps to 0
-    ///   with a log.
+    /// Facts: `lv2.rsx.attribute.flip_buffer_callers`.
     fn sys_rsx_attribute_flip(&mut self, _head: u64, flip_target: u64) -> Lv2Dispatch {
         let buffer_index: u8 = if (flip_target & 0x8000_0000) != 0 {
             self.resolve_queued_flip_buffer_index((flip_target & 0x0F) as u8)
@@ -189,13 +160,12 @@ impl Lv2Host {
         }
     }
 
-    /// FLIP_STATUS (0x10A): rewrites head `a3`'s flip-flags word in the
-    /// driver-info block as `(word & a4) | a5`, the arithmetic
-    /// libgcm_sys.sprx's set and reset calls ask for.
+    /// Applies the mask and bits from libgcm's set and reset calls to one head's flip flags.
     ///
-    /// A head past the block's two answers `CELL_EINVAL` under a named
-    /// break: no firmware caller sends one, so the kernel's answer is
-    /// unprobed. An unreadable word answers `CELL_EFAULT`.
+    /// # Errors
+    ///
+    /// - `CELL_EINVAL` if the head index exceeds the block's bounds. CellGov records a break.
+    /// - `CELL_EFAULT` if the flags word is unreadable.
     fn sys_rsx_attribute_flip_status(
         &mut self,
         head: u64,
@@ -237,8 +207,6 @@ impl Lv2Host {
         }
     }
 
-    /// Returns `nibble` if it indexes a valid display-buffer slot
-    /// (`< COUNT_MAX`), else 0 with a `log_invariant_break`.
     fn resolve_queued_flip_buffer_index(&mut self, nibble: u8) -> u8 {
         if (nibble as usize) < display_buffer::COUNT_MAX {
             return nibble;
@@ -257,8 +225,7 @@ impl Lv2Host {
         0
     }
 
-    /// Returns the first display-buffer slot whose recorded `offset`
-    /// equals `target_offset`, else 0 with a `log_invariant_break`.
+    /// Resolves duplicate offsets to the lowest matching slot.
     fn resolve_direct_flip_buffer_index(&mut self, target_offset: u32) -> u8 {
         let count = self.state.rsx_context.display_buffers_count as usize;
         for (i, slot) in self.state.rsx_context.display_buffers[..count]
@@ -280,13 +247,9 @@ impl Lv2Host {
         0
     }
 
-    /// Fallback for a `package_id` with no arm: logs once via
-    /// [`Lv2Host::log_invariant_break`], returns `CELL_EINVAL`.
+    /// Records an unsupported package, then returns `CELL_EINVAL`.
     ///
-    /// Firmware sends package ids that have no arm here, among them
-    /// the cursor set (`0x10B`-`0x10D`) and the tile set
-    /// (`0x300`-`0x302`). The errno stands in for behaviour CellGov
-    /// does not implement.
+    /// Facts: `lv2.rsx.attribute.unsupported_cursor`, `lv2.rsx.attribute.unsupported_tile`.
     fn sys_rsx_attribute_unknown(&mut self, package_id: u32) -> Lv2Dispatch {
         self.log_invariant_break(
             "dispatch.sys_rsx_context_attribute_unsupported_package",
@@ -300,14 +263,10 @@ impl Lv2Host {
     }
 }
 
-/// FIFO_SETUP control-block initialiser: write `put` and then `get`
-/// into the context's control slots, so the engine-side slots reflect
-/// FIFO_SETUP's a3/a4 from the moment the syscall returns.
+/// Stages writes to the FIFO control slots in put-then-get order.
 ///
-/// # Cross-module contract
-///
-/// These writes retain the unit that requested FIFO setup. The commit
-/// pipeline clears reservations held by other units, not the emitter.
+/// The emitter is the unit that requested FIFO setup. The commit pipeline
+/// uses it to identify the unit whose reservations survive these writes.
 fn mmio_init_effects(slots: [(u32, u32); 2], requester: UnitId, now: GuestTicks) -> Vec<Effect> {
     let make = |addr: u32, value: u32| {
         let range = ByteRange::new(GuestAddr::new(addr as u64), 4)

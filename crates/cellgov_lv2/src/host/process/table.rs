@@ -1,7 +1,4 @@
-//! Process identity table.
-//!
-//! One entry per guest process. Boots start with exactly the boot
-//! process; `sys_process_spawns_a_self2` inserts children.
+//! Tracks guest processes and their runtime unit bindings.
 
 use cellgov_event::UnitId;
 use cellgov_mem::lanes::{source, LaneEntryMut, LaneMap, LaneValue, ObjectLanes};
@@ -13,20 +10,16 @@ use cellgov_ps3_abi::lv2::process::{BOOT_PROCESS_PID, BOOT_PROCESS_PPID};
 pub struct ProcessEntry {
     /// Parent pid.
     pub ppid: u32,
-    /// SELF program authority id; the retail-application fallback
-    /// for raw-ELF input. Served by `sys_ss_access_control_engine`
-    /// pkg 2 and consulted by firmware to classify the caller.
+    /// Program authority id from the SELF, or the retail-application fallback for a raw ELF.
+    /// The kernel reports it through package 2 of `sys_ss_access_control_engine`.
     pub authority_id: u64,
-    /// `ctrl_flags1` from the SELF's plaintext capability header;
-    /// 0 without the record. Source of the root/debug predicates.
+    /// Capability word `ctrl_flags1` from the SELF header, or zero without a header record.
+    /// This word controls the root and debug predicates.
     pub control_flags1: u32,
-    /// `Some(status)` once the process has exited. The entry stays
-    /// in the table so `sys_process_get_status` polls resolve
-    /// deterministically after the exit.
+    /// Exit status, retained so later `sys_process_get_status` polls resolve deterministically.
     pub exit_status: Option<i32>,
-    /// Set by the process's first `_sys_prx_register_module` call that
-    /// asks for no import bind and gets CELL_OK. A process that is not
-    /// CoreOS gets CELL_EAGAIN from every later call.
+    /// Whether `_sys_prx_register_module` succeeded without an import bind request.
+    /// After that call a non-CoreOS process receives `CELL_EAGAIN` on later calls.
     pub module_registered: bool,
 }
 
@@ -50,8 +43,8 @@ impl LaneValue for ProcessEntry {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProcessTable {
     entries: LaneMap<u32, ProcessEntry>,
-    /// Unit -> owning pid; absent means the boot process. Populated
-    /// by the runtime after it registers a spawned child's units.
+    /// Map from each bound unit to its pid. An unbound unit belongs to the boot process.
+    /// The runtime binds a child process's units after registration.
     unit_processes: LaneMap<UnitId, u32>,
 }
 
@@ -75,19 +68,18 @@ impl ProcessTable {
         }
     }
 
-    /// The boot process entry.
+    /// Read the boot process entry.
     ///
     /// # Panics
-    /// If the boot entry is absent; [`Self::remove_child`] refuses
-    /// the boot pid, so this cannot fire.
+    ///
+    /// Panics if the table lacks the boot entry. [`Self::remove_child`] keeps that entry.
     pub fn boot(&self) -> &ProcessEntry {
         self.entries
             .get(BOOT_PROCESS_PID)
             .expect("boot process entry always present")
     }
 
-    /// Mutable view of [`Self::boot`], through a guard that keeps the
-    /// table's partial.
+    /// Mutably borrow the boot entry through a guard that maintains the table's sync-state sum.
     pub fn boot_mut(&mut self) -> LaneEntryMut<'_, u32, ProcessEntry> {
         self.entries
             .get_mut(BOOT_PROCESS_PID)
@@ -99,8 +91,8 @@ impl ProcessTable {
         self.entries.get(pid)
     }
 
-    /// Insert a child process entry. Returns `false` (no overwrite)
-    /// when the pid is already present.
+    /// Insert a child process entry if the pid is free.
+    /// Returns `false` and preserves the existing entry if the pid is in use.
     pub fn insert_child(&mut self, pid: u32, entry: ProcessEntry) -> bool {
         if self.entries.contains_key(pid) {
             return false;
@@ -109,13 +101,12 @@ impl ProcessTable {
         true
     }
 
-    /// Number of table entries; exited children stay counted because
-    /// their entries are retained for `sys_process_get_status`.
+    /// Number of table entries, including exited children retained for `sys_process_get_status`.
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
-    /// Whether the table is empty (never true in practice).
+    /// Whether the table is empty. The boot entry normally keeps it nonempty.
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
@@ -125,14 +116,13 @@ impl ProcessTable {
         self.entries.iter()
     }
 
-    /// Mutable lookup by pid, through a guard that keeps the table's
-    /// partial.
+    /// Mutably borrow an entry through a guard that maintains the table's sync-state sum.
     pub fn get_mut(&mut self, pid: u32) -> Option<LaneEntryMut<'_, u32, ProcessEntry>> {
         self.entries.get_mut(pid)
     }
 
-    /// Remove a child entry and its unit bindings; spawn-failure
-    /// rollback. The boot entry is never removed.
+    /// Remove a child entry and its unit bindings after a spawn failure.
+    /// The boot entry stays in the table.
     pub fn remove_child(&mut self, pid: u32) -> Option<ProcessEntry> {
         if pid == BOOT_PROCESS_PID {
             return None;
@@ -141,9 +131,7 @@ impl ProcessTable {
         self.entries.remove(pid)
     }
 
-    /// Next unused child pid. LV2's real allocation pattern is not
-    /// decoded; a deterministic `max + 0x100` in the boot pid's
-    /// numbering style stands in until a capture pins it.
+    /// Next child pid under CellGov's deterministic numbering rule.
     pub fn next_child_pid(&self) -> u32 {
         let max = self.entries.keys().next_back().unwrap_or(BOOT_PROCESS_PID);
         max.saturating_add(0x100)

@@ -8,8 +8,7 @@ use super::av_data::{hdmi_monitor_info, ksv_list_body, video_mode_status};
 use super::packet::{padded, rd16, rd32};
 use super::reply::ReplyBatch;
 
-/// HDMI link states the event script walks, in order; 0 is the
-/// "before any state" floor the script can start from.
+/// HDMI link states in event order. State 0 precedes the first event.
 pub(super) const HDMI_STATE_UNPLUGGED: u8 = 1;
 pub(super) const HDMI_STATE_PLUGGED: u8 = 2;
 pub(super) const HDMI_STATE_HDCP_DONE: u8 = 3;
@@ -77,9 +76,9 @@ impl Lv2Host {
         batch.reply(ack, cid, status, &[]);
     }
 
-    /// Drive the HDMI 0 link from one step below `first` (or the last
-    /// scripted state, whichever is lower) up to `last`, staging one
-    /// event per step the guest has enabled.
+    /// Advances HDMI 0 to `last` and stages one event per enabled step.
+    ///
+    /// Starts at the lower of the preceding step of `first` and the last recorded state.
     pub(super) fn uart_hdmi_script(&mut self, first: u8, last: u8, batch: &mut ReplyBatch) {
         let base = (first - 1).min(self.state.uart.hdmi_to_state);
         self.state.uart.hdmi_to_state = last;
@@ -145,8 +144,7 @@ impl Lv2Host {
         }
     }
 
-    /// Whether the guest enabled the event `bit` names in `enabled`;
-    /// a gated event counts in the observability record.
+    /// Checks the event mask and records each event that it suppresses.
     fn uart_event_enabled(&mut self, enabled: u32, bit: u32) -> bool {
         if enabled & bit == 0 {
             self.obs.uart_events_gated += 1;
@@ -156,18 +154,16 @@ impl Lv2Host {
     }
 }
 
-/// The AVB_PARAM section at `at`, padded to its declared length and at
-/// least a video-mode section's length.
+/// Pads an AVB_PARAM section to its declared length or the minimum video-mode length, whichever is greater.
 fn avset_section(pkt: &[u8], at: usize) -> Vec<u8> {
     let len = usize::from(rd16(&padded(pkt, at, 4), 2)) + 4;
     padded(pkt, at, len.max(av::PS3AV_PKT_VIDEO_MODE_LEN))
 }
 
-/// Validate the `n` AV-video sections from `at`.
+/// Validates the `n` AV-video sections from `at`.
 ///
-/// Returns the offset after them, whether syscon still answers, and
-/// which HDMI ports finished HDCP; `None` when a section names an
-/// invalid port or video id.
+/// Returns the next offset, the system controller's reply state, and the set
+/// of ports that finished HDCP. Returns `None` for an invalid port or video id.
 fn avset_check_av_video(pkt: &[u8], mut at: usize, n: usize) -> Option<(usize, bool, [bool; 2])> {
     let mut syscon_ok = true;
     let mut hdcp_done = [false; 2];

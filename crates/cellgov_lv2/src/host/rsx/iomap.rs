@@ -8,21 +8,19 @@ use crate::dispatch::Lv2Dispatch;
 use crate::host::Lv2Host;
 
 impl Lv2Host {
-    /// Record the io -> ea mapping on the live `SysRsxContext`.
+    /// Records the I/O address to effective address mapping for the fixed RSX context ID.
     ///
-    /// # Cross-module contract
-    ///
-    /// Only the most recent mapping is retained; a second call overwrites
-    /// the first. A single triple covers every modeled title (each issues
-    /// one window through `_cellGcmInitBody`).
+    /// A second call replaces the first mapping.
     ///
     /// # Errors
     ///
-    /// `CELL_EINVAL` for: `context_id != 0x5555_5555`, `size == 0`, any of
-    /// `io`/`ea`/`size` not 1 MiB-aligned, `ea + size` crossing into
-    /// [`PS3_RSX_BASE`], or `io + size` exceeding the baked iomap region.
-    /// Only the io-over-cap path logs
-    /// `dispatch.sys_rsx_context_iomap_oversized`.
+    /// `CELL_EINVAL` for these requests:
+    ///
+    /// - An invalid context id.
+    /// - A zero size.
+    /// - An address or size that is not a multiple of 1 MiB.
+    /// - An effective address range that crosses into [`PS3_RSX_BASE`].
+    /// - An I/O range beyond the context's mapping region. This error records a break.
     pub(in crate::host) fn dispatch_sys_rsx_context_iomap(
         &mut self,
         context_id: u32,
@@ -41,14 +39,11 @@ impl Lv2Host {
         {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
-        // An iomap `ea` names main storage, and the RSX MMIO window
-        // opens at PS3_RSX_BASE. The mapped range must therefore end
-        // at or below that base. u64 catches u32 wrap.
+        // The effective address range stays in main storage. Use u64 so an end
+        // past the 32-bit range cannot wrap into main storage.
         if u64::from(ea) + u64::from(size) > PS3_RSX_BASE {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
-        // u64 catches u32 wrap (e.g. io=0xFFF0_0000+size=0x10_0000
-        // wraps to 0).
         const BAKED_IOMAP_SIZE: u64 = PS3_RSX_IOMAP_SIZE as u64;
         if u64::from(io) + u64::from(size) > BAKED_IOMAP_SIZE {
             self.log_invariant_break(

@@ -3,13 +3,9 @@
 use super::model::Lv2Host;
 
 impl Lv2Host {
-    /// Bind `unit` to a spawned process; called by the runtime after
-    /// registering a child's primary-thread unit.
-    ///
-    /// A pid outside the table or a rebind to a different pid is a
-    /// runtime sequencing bug (spawn rollback racing registration);
-    /// both are logged, and the binding still lands so the caller's
-    /// view stays consistent with what it asked for.
+    /// Bind a unit to a spawned process after the runtime registers its primary thread.
+    /// An unknown pid or a rebind to a different pid records a sequencing error and keeps the
+    /// new binding.
     pub fn bind_unit_process(&mut self, unit: cellgov_event::UnitId, pid: u32) {
         if self.state.processes.get(pid).is_none() {
             self.log_invariant_break(
@@ -50,18 +46,11 @@ impl Lv2Host {
         self.state.processes.units_of(pid)
     }
 
-    /// Remove every waiter record owned by `pid`'s threads from every
-    /// LV2 waiter list: the six sync-primitive tables, per-thread
-    /// join-waiter lists, the virtual UART's reader queue, and the USB
-    /// driver's event readers.
-    ///
-    /// The runtime finishes every one of the pid's units at the same
-    /// exit, so a grant handed to a parked thread of an exited process
-    /// is a resource no thread will ever consume or release.
-    ///
-    /// A dead thread keeps the mutexes it holds that its process did
-    /// not create, and `witness_retained_mutex_owners` counts them in
-    /// `process_exit_retained_mutex_owners`.
+    /// Remove the exited process's waiters from all LV2 queues.
+    /// The runtime finishes those threads at exit. A later grant to one would leave the resource
+    /// held.
+    /// An exited thread can still own a mutex from another process. See
+    /// `witness_retained_mutex_owners`.
     fn purge_exited_process_waiters(&mut self, pid: u32) {
         let threads = self.threads_of_process(pid);
         if threads.is_empty() {
@@ -121,11 +110,8 @@ impl Lv2Host {
             .collect()
     }
 
-    /// Witness the mutexes a thread of `pid`, which exited, still holds.
-    /// The exit already dropped each mutex `pid` created that no other
-    /// process reaches, so each one left is a mutex the exit kept. To
-    /// reclaim it needs creator attribution the shared object namespace
-    /// does not record.
+    /// Count mutexes still owned by threads of the exited process `pid`.
+    /// The object namespace does not record the creator for the retained mutexes.
     fn witness_retained_mutex_owners(&mut self, pid: u32) {
         let threads = self.threads_of_process(pid);
         if threads.is_empty() {
@@ -134,8 +120,7 @@ impl Lv2Host {
         let orphaned = self.state.mutexes.ids_owned_by(&threads);
         if !orphaned.is_empty() {
             self.obs.process_exit_retained_mutex_owners += orphaned.len() as u64;
-            // Guest-reachable (a process may exit holding a mutex), so
-            // log-only: the witness names the ids without asserting.
+            // The guest can exit with a mutex held.
             self.log_invariant_break(
                 "process.exit_retained_mutex_owner",
                 format_args!(
@@ -147,18 +132,9 @@ impl Lv2Host {
         }
     }
 
-    /// Record `pid`'s exit; the entry is retained so later
-    /// `sys_process_get_status` polls resolve deterministically.
-    ///
-    /// A process exits once; a second call for the same pid keeps the
-    /// first status (overwriting it would retroactively change what
-    /// `sys_process_get_status` and the sync-state hash already served)
-    /// and is logged as a runtime sequencing bug.
-    ///
-    /// A fresh exit also purges the pid's threads from every LV2
-    /// waiter list (see `purge_exited_process_waiters`), and releases
-    /// the kernel ids the pid held with their objects (see
-    /// `release_process_ids`).
+    /// Record the first exit status of `pid` for later `sys_process_get_status` polls.
+    /// A second call records a sequencing error and keeps the first status.
+    /// The first exit purges the process's waiters and releases its kernel ids.
     pub fn mark_process_exited(&mut self, pid: u32, status: i32) {
         match self.state.processes.get(pid).map(|entry| entry.exit_status) {
             None => self.log_invariant_break(
@@ -189,8 +165,8 @@ impl Lv2Host {
         }
     }
 
-    /// Spawn-failure rollback: drop the child entry minted by
-    /// `dispatch_process_spawn` when the runtime's image load fails.
+    /// Remove the child entry from `dispatch_process_spawn` if the runtime cannot load the
+    /// image.
     pub fn unbind_spawned_process(&mut self, pid: u32) {
         if self.state.processes.remove_child(pid).is_none() {
             self.log_invariant_break(
@@ -203,8 +179,7 @@ impl Lv2Host {
         }
     }
 
-    /// `Some(status)` once `pid` has exited; `None` while alive or
-    /// unknown.
+    /// Returns `Some(status)` for an exited process and `None` for a live or unknown process.
     pub fn process_exit_status(&self, pid: u32) -> Option<i32> {
         self.state
             .processes

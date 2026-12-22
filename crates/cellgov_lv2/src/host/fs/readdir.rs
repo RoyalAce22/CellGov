@@ -16,19 +16,16 @@ use crate::host::{Lv2Host, Lv2Runtime};
 use super::ptr::out_ptr_writable;
 
 impl Lv2Host {
-    /// `sys_fs_readdir` -- copy the next snapshotted entry into a
-    /// 258-byte `CellFsDirent` and write the byte count to
-    /// `nread_out_ptr`.
-    ///
-    /// At EOF the dirent is all zeros and nread = 0; on a real entry,
-    /// nread = 258.
+    /// Writes the next entry from the directory snapshot.
+    /// At end of directory the call writes a zeroed `CellFsDirent` and a zero byte count.
     ///
     /// # Errors
     ///
     /// In precedence order:
-    /// 1. `nread_out_ptr` NULL / misaligned / unwritable -> CELL_EFAULT.
-    /// 2. `dirent_out_ptr` NULL / unwritable for 258 bytes -> CELL_EFAULT.
-    /// 3. Unknown directory `fd` -> CELL_EBADF.
+    ///
+    /// 1. `CELL_EFAULT` if the count output pointer is invalid or misaligned.
+    /// 2. `CELL_EFAULT` if the entry output pointer cannot receive 258 bytes.
+    /// 3. `CELL_EBADF` if the directory descriptor is unknown.
     pub(in crate::host) fn dispatch_fs_readdir(
         &mut self,
         fd: u32,
@@ -40,7 +37,7 @@ impl Lv2Host {
         if !out_ptr_writable(rt, nread_out_ptr, 8, 8) {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         }
-        // CellFsDirent's leading field is u8-> 1-byte alignment.
+        // `CellFsDirent` requires only byte alignment.
         if !out_ptr_writable(rt, dirent_out_ptr, CELL_FS_DIRENT_SIZE as usize, 1) {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         }
@@ -87,11 +84,8 @@ impl Lv2Host {
     }
 }
 
-/// Build the 258-byte `CellFsDirent` payload for `entry`.
-///
-/// Names longer than [`CELL_FS_MAX_FS_FILE_NAME_LENGTH`] are truncated
-/// at BYTE boundaries (not codepoint boundaries); `d_namlen` reports
-/// the truncated length and `d_name` is zero-padded out to 256 bytes.
+/// Encodes a 258-byte `CellFsDirent`.
+/// The name limit applies to bytes and can truncate a UTF-8 character.
 fn build_dirent(entry: &DirEntry) -> Vec<u8> {
     let mut buf = vec![0u8; CELL_FS_DIRENT_SIZE as usize];
     let d_type = if entry.is_directory {

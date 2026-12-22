@@ -26,10 +26,7 @@ impl<'a> GuestStruct<'a> {
     ///
     /// # Panics
     ///
-    /// Debug builds panic when the runtime breaks the `read_committed`
-    /// contract and answers `Some` with fewer than `len` bytes. Callers
-    /// use this read as the gate that `len` bytes are mapped. A short
-    /// answer passes that gate on too few bytes.
+    /// Debug builds panic if `read_committed` returns a different length.
     pub(crate) fn read(rt: &'a dyn Lv2Runtime, addr: u64, len: usize) -> Option<Self> {
         let bytes = rt.read_committed(addr, len)?;
         debug_assert_eq!(

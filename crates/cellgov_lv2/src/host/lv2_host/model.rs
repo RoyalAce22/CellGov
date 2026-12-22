@@ -22,21 +22,16 @@ use crate::host::{derived, observability, state};
 /// LV2 host model driven by [`Self::dispatch`].
 #[derive(Debug, Clone)]
 pub struct Lv2Host {
-    /// Hashed guest-visible state: every field enters
-    /// [`Self::sync_partial`].
+    /// Every field enters [`Self::sync_partial`].
     pub(in crate::host) state: state::Lv2State,
-    /// Unhashed guest-visible state; each field's doc names where a
-    /// divergence in it is caught instead.
+    /// Each field documents where CellGov detects divergence in its value.
     pub(in crate::host) derived: derived::Lv2Derived,
-    /// Instruments and diagnostics; inert with respect to
-    /// guest-visible execution.
+    /// Instruments and diagnostics with no effect on guest-visible execution.
     pub(in crate::host) obs: observability::Lv2Observability,
 }
 
-/// Captured at boot via the verified `firmware.toml` manifest.
-///
-/// `image_version_hash` and `pup_sha256_bytes` together identify the
-/// PUP the install came from; both enter `Lv2Host::sync_partial`.
+/// Identity of the installed firmware from the verified `firmware.toml` manifest.
+/// Both fields enter `Lv2Host::sync_partial`.
 #[derive(Debug, Clone)]
 pub struct FirmwareIdentity {
     /// Digest of the verified `image_version` string.
@@ -71,26 +66,21 @@ impl Lv2Host {
     /// Upper bound (exclusive) of the sys_rsx memory region.
     pub const SYS_RSX_MEM_END: u32 = Self::SYS_RSX_MEM_BASE + 0x1000_0000;
 
-    /// Lower bound (inclusive) of the `sys_mmapper_allocate_address`
-    /// handout window. Set 256 MiB above `SYS_RSX_MEM_END` so the
-    /// reserved `[0x4000_0000, 0x5000_0000)` rsx_context window
-    /// (covering `sys_rsx::device::RSX_DEVICE_ADDR`) cannot alias an
-    /// mmapper handout.
+    /// Lower bound (inclusive) of the address range for `sys_mmapper_allocate_address`.
+    /// The bound keeps those addresses above the reserved RSX context window.
     pub const MMAPPER_REGION_START: u32 = 0x5000_0000;
 
-    /// Upper bound (exclusive) of the `sys_mmapper_allocate_address`
-    /// region. Capped below the RSX MMIO region at `PS3_RSX_BASE`.
+    /// Upper bound (exclusive) of the address range for `sys_mmapper_allocate_address`.
+    /// The range ends below the RSX MMIO region at `PS3_RSX_BASE`.
     pub const MMAPPER_REGION_END: u32 = 0xC000_0000;
 
     /// Construct an empty host with default tables and id allocators.
     ///
     /// # Cross-module contract
     ///
-    /// `/app_home/output.txt` also appears in
-    /// `host::fs::FS_TTY_SINK_PATHS`; the open-flag validator
-    /// exempts it from the EROFS branch. The two sites must agree;
-    /// the `tty_sink_paths_are_pre_registered` regression in
-    /// `host::fs::tests` pins this.
+    /// The initial filesystem must include `/app_home/output.txt` from
+    /// `host::fs::FS_TTY_SINK_PATHS`.
+    /// The open-flag validator exempts this path from `CELL_EROFS`.
     pub fn new() -> Self {
         let mut fs_store = FsStore::new();
         fs_store
@@ -183,21 +173,14 @@ impl Lv2Host {
         }
     }
 
-    /// Set the title's recorded SDK version (the value read from the
-    /// title ELF's `process_param_t`).
-    ///
-    /// Callers that omit this leave the PS3 absent-case sentinel
-    /// `0xFFFFFFFF` in place.
+    /// Record the boot title's version value from the ELF's `process_param_t` record.
+    /// The default is the PS3 sentinel `0xFFFFFFFF` for a missing record.
     pub fn set_sdk_version(&mut self, sdk_version: u32) {
         self.derived.sdk_version = sdk_version;
     }
 
-    /// Set the title id that `_sys_process_get_paramsfo` writes: the
-    /// `TITLE_ID` of the booted title's PARAM.SFO.
-    ///
-    /// The record holds at most 9 bytes of the id, so the setter drops
-    /// any byte past the ninth. Callers that omit this leave the field
-    /// zero.
+    /// Record the `TITLE_ID` from the boot title's PARAM.SFO for `_sys_process_get_paramsfo`.
+    /// The host stores at most nine bytes. The title ID field starts at zero.
     pub fn set_title_id(&mut self, title_id: &str) {
         let mut field = [0; cellgov_ps3_abi::lv2::process::paramsfo::TITLE_ID_LEN];
         let bytes = title_id.as_bytes();
@@ -213,9 +196,9 @@ impl Lv2Host {
         self.derived.sdk_version
     }
 
-    /// Set the boot process's program authority id (from the
-    /// title SELF's identification header). Callers with raw-ELF
-    /// input leave the retail-application fallback in place.
+    /// Record the boot process's program authority id from the title SELF's identification
+    /// header.
+    /// A raw ELF uses the retail-application fallback.
     pub fn set_program_authority_id(&mut self, authority_id: u64) {
         self.state.processes.boot_mut().authority_id = authority_id;
     }
@@ -238,8 +221,8 @@ impl Lv2Host {
         self.state.processes.boot_mut().control_flags1 = flags;
     }
 
-    /// Install the firmware library -> NID -> OPD map the sc 484
-    /// CoreOS branch resolves against.
+    /// Install the firmware export map for CoreOS calls to syscall 484.
+    /// The map resolves a library and NID to an OPD.
     pub fn set_firmware_exports(
         &mut self,
         map: std::collections::BTreeMap<String, std::collections::BTreeMap<u32, u32>>,
@@ -247,8 +230,7 @@ impl Lv2Host {
         self.derived.firmware_exports = map;
     }
 
-    /// Install the unresolved-import NID -> requesting-libraries map
-    /// the trampoline diagnostic names libraries from.
+    /// Record the libraries that requested each unresolved import for the trampoline diagnostic.
     pub fn set_unresolved_import_requesters(
         &mut self,
         map: std::collections::BTreeMap<u32, std::collections::BTreeSet<String>>,
@@ -256,16 +238,13 @@ impl Lv2Host {
         self.obs.unresolved_import_requesters = map;
     }
 
-    /// The host's instruments and diagnostics, read-only; the witness
-    /// surface `BENCH_*` emitters and tests walk.
+    /// Instruments and diagnostics read by the `BENCH_*` emitters and tests.
     pub fn observability(&self) -> &observability::Lv2Observability {
         &self.obs
     }
 
-    /// Reset every instrument to its boot state.
-    ///
-    /// `pending_invariant_breaks` is carried over; the field's doc on
-    /// [`observability::Lv2Observability`] names the contract.
+    /// Reset the instruments to their boot state except for `pending_invariant_breaks`.
+    /// See [`observability::Lv2Observability`] for the retained field's contract.
     pub fn clear_observability(&mut self) {
         let pending = std::mem::take(&mut self.obs.pending_invariant_breaks);
         self.obs = observability::Lv2Observability::default();
@@ -284,9 +263,8 @@ impl Lv2Host {
         crate::host::Privilege::from_control_flags1(self.control_flags1())
     }
 
-    /// Whether the process `requester` belongs to is a CoreOS SELF.
-    ///
-    /// A unit bound to a process the table no longer holds is not.
+    /// Whether the process that owns `requester` is a CoreOS SELF.
+    /// Returns `false` if the table has no entry for the process.
     pub fn is_coreos_process_of(&self, requester: cellgov_event::UnitId) -> bool {
         let pid = self.state.processes.process_of_unit(requester);
         self.state.processes.get(pid).is_some_and(|entry| {
@@ -294,10 +272,8 @@ impl Lv2Host {
         })
     }
 
-    /// The privilege of the process `requester` belongs to.
-    ///
-    /// A unit bound to a process the table no longer holds has no
-    /// privilege.
+    /// The privilege of the process that owns `requester`.
+    /// A process with no table entry has no privilege.
     pub fn privilege_of(&self, requester: cellgov_event::UnitId) -> crate::host::Privilege {
         let pid = self.state.processes.process_of_unit(requester);
         let flags = self
@@ -308,22 +284,19 @@ impl Lv2Host {
         crate::host::Privilege::from_control_flags1(flags)
     }
 
-    /// Whether the booting process is a CoreOS SELF (vsh and the other
-    /// system executables).
-    ///
-    /// A CoreOS SELF is not necessarily root-capable: firmware
-    /// libraries carry a CoreOS authority id with `ctrl_flags1 == 0`.
+    /// Whether boot loads a CoreOS SELF, such as vsh.
+    /// A firmware library can carry a CoreOS authority id with `ctrl_flags1 == 0`.
     #[inline]
     pub fn is_coreos(&self) -> bool {
         self.program_authority_id() >> 36
             == cellgov_ps3_abi::format::sce::COREOS_AUTHORITY_ID_PREFIX
     }
 
-    /// Record the verified-firmware identity.
+    /// Record the verified firmware identity.
     ///
     /// # Panics
-    /// Debug-only if an identity is already recorded; boot is
-    /// one-shot.
+    ///
+    /// Panics in debug builds if boot already recorded an identity.
     pub fn set_firmware_identity(&mut self, image_version: &str, pup_sha256_bytes: [u8; 32]) {
         debug_assert!(
             self.state.firmware_identity.is_none(),

@@ -54,11 +54,9 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         };
         if !self.state.config.seeded {
-            // The pad-manager services belong to another process on
-            // the console, so they take no entry of this process's id
-            // table: the `lv2_config_listener_shapes` capture reads the
-            // handle and the listener in consecutive entries. Their
-            // ids carry a nonzero low byte, which no table id does.
+            // Keep the seeded services outside the kernel ID table.
+            // `lv2_config_listener_shapes` records consecutive slots for the handle and listener.
+            // The seeded IDs use a nonzero low byte to distinguish them from table IDs.
             for (seed, service_id) in [
                 SYS_CONFIG_SERVICE_PADMANAGER,
                 SYS_CONFIG_SERVICE_PADMANAGER2,
@@ -85,9 +83,8 @@ impl Lv2Host {
         self.immediate_write_u32(id, out_handle_ptr, requester, tick)
     }
 
-    /// `sys_config_close` (517). Listeners outlive the handle and keep
-    /// delivering to its queue; only record reads through the closed
-    /// handle stop.
+    /// Closes a `sys_config` handle (517).
+    /// Listeners keep their queue, but the closed handle cannot read records.
     ///
     /// # Errors
     ///
@@ -101,23 +98,18 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_config_get_service_event` (518): writes the
-    /// `sys_config_service_event_t` record behind a queued event. The
-    /// record's `registered` field and its length follow the service's
-    /// state at read time, whatever the queued event announced.
+    /// Reads the record for a queued service event (518).
+    /// The record's `registered` field and length reflect the service's state at read time.
     ///
-    /// A read consumes the event whether it writes the record or is
-    /// refused for its size or destination; a second read of the same
-    /// event answers `CELL_ESRCH`. The `lv2_config_event_read` and
-    /// `lv2_config_event_consume` captures show both.
+    /// A valid event ID for this handle is single-use, even if the call refuses its size or destination.
+    /// The `lv2_config_event_read` and `lv2_config_event_consume` captures cover these cases.
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` for an unknown handle, an unknown or already-read
-    ///   event, or an event sent through a different handle.
-    /// - `CELL_EINVAL` when `size` is below the length the queued
-    ///   event's `data3` announced.
-    /// - `CELL_EFAULT` for a null destination.
+    /// - `CELL_ESRCH` if the handle is unknown.
+    /// - `CELL_ESRCH` if the event is unknown, consumed, or belongs to another handle.
+    /// - `CELL_EINVAL` if `size` is smaller than the length announced in `data3`.
+    /// - `CELL_EFAULT` if the destination is null.
     pub(in crate::host) fn dispatch_config_get_service_event(
         &mut self,
         handle: u32,
@@ -161,32 +153,20 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_config_add_service_listener` (519): registers the listener
-    /// and replays every matching service already registered, oldest
-    /// first, to the handle's queue.
+    /// Registers a service listener and replays matching services in registration order (519).
     ///
-    /// A pad-manager listener carries no data buffer or one of
-    /// [`SYS_CONFIG_PADMANAGER_LISTENER_DATA_LEN`] bytes. The kernel
-    /// refuses any other length on both pad-manager services and writes
-    /// no listener id (`lv2_config_listener_shapes`,
-    /// `lv2_config_listener_pad_data`). vsh's pad-manager listeners carry
-    /// that length; libio's listeners name the user services
-    /// `0x8000000000000001` to `...03` with no buffer (the call sites of
-    /// the `libio.sprx` `sys_config_add_service_listener` export
-    /// [OFW-4.93 sys/external/libio.sprx a:0x524C]
-    /// [OFW-4.93 sys/external/libio.sprx a:0x8FE0]
-    /// [OFW-4.93 sys/external/libio.sprx a:0xB1A4]). The kernel accepts a
-    /// user-service listener with a buffer.
+    /// A pad-manager listener accepts an empty buffer or one of
+    /// [`SYS_CONFIG_PADMANAGER_LISTENER_DATA_LEN`] bytes. User-service listeners can also supply a buffer.
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` for an unknown handle.
-    /// - `CELL_EFAULT` for a null out-pointer or an unreadable data
-    ///   buffer.
-    /// - `CELL_EINVAL` when the buffer exceeds [`SYS_CONFIG_DATA_CAP`].
-    /// - `CELL_ENOMEM` for a pad-manager listener whose buffer is not
-    ///   [`SYS_CONFIG_PADMANAGER_LISTENER_DATA_LEN`] bytes.
-    /// - `CELL_EAGAIN` when the kernel-id table is full.
+    /// - `CELL_ESRCH` if the handle is unknown.
+    /// - `CELL_EFAULT` if the output pointer is null or the data buffer is unreadable.
+    /// - `CELL_EINVAL` if the buffer exceeds [`SYS_CONFIG_DATA_CAP`].
+    /// - `CELL_ENOMEM` if a nonempty pad-manager buffer has the wrong length.
+    /// - `CELL_EAGAIN` if the kernel ID table is full.
+    ///
+    /// Facts: `lv2.config.listener_buffer_size`, `topic:lv2.config.libio_listeners`.
     pub(in crate::host) fn dispatch_config_add_service_listener(
         &mut self,
         handle: u32,
@@ -237,8 +217,7 @@ impl Lv2Host {
         self.config_complete(id, out_listener_ptr, wakes, requester, tick)
     }
 
-    /// `sys_config_remove_service_listener` (520). The handle is not
-    /// consulted; the listener's undelivered records go with it.
+    /// Removes a listener and drops its unread records (520). The call ignores the handle.
     ///
     /// # Errors
     ///
@@ -256,13 +235,9 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_config_register_service` (521): registers a service and
-    /// notifies every listener that matches it.
+    /// Registers a service and notifies matching listeners (521). CellGov includes listeners in the caller's process.
     ///
-    /// On the reference console a game's own listener on the service
-    /// hears neither this registration nor its unregistration
-    /// (`lv2_config_service_records`); which listeners the console
-    /// notifies is not captured.
+    /// Facts: `lv2.config.own_listener_notifications`.
     ///
     /// # Errors
     ///
@@ -298,9 +273,8 @@ impl Lv2Host {
         self.config_complete(id, out_service_ptr, wakes, requester, tick)
     }
 
-    /// `sys_config_unregister_service` (522): flips the service to
-    /// unregistered and notifies matching listeners with a
-    /// `registered = 0` event. The handle is not consulted.
+    /// Unregisters a service and notifies matching listeners with `registered = 0` (522).
+    /// The call ignores the handle.
     ///
     /// # Errors
     ///
@@ -322,8 +296,6 @@ impl Lv2Host {
         self.config_finish(0, wakes, vec![])
     }
 
-    /// Read a listener or service data buffer; `Err` carries the
-    /// `CELL_*` code the arm returns.
     fn config_read_data(
         &mut self,
         arm: &str,
@@ -349,8 +321,7 @@ impl Lv2Host {
         }
     }
 
-    /// Send one event for `(listener, service)`; `Some` when the send
-    /// handed the payload to a parked receiver.
+    /// Stages and sends a service event. Returns a wake only when a parked receiver gets the payload.
     fn config_deliver(&mut self, listener: u32, service: u32) -> Option<ConfigWake> {
         let (event, queue_id, payload) = self.state.config.stage_event(listener, service)?;
         match self
@@ -370,8 +341,7 @@ impl Lv2Host {
                     out_ptr,
                     payload,
                 }),
-            // A refused send is not a delivery: the event is dropped
-            // rather than leaving a record no queue announced.
+            // Discard the record if no receiver can learn its event ID.
             EventQueueSend::Unknown | EventQueueSend::Full => {
                 self.obs.config_events_dropped += 1;
                 self.state.config.discard_event(event);
@@ -388,8 +358,6 @@ impl Lv2Host {
         wakes
     }
 
-    /// Write the minted `id` to `out_ptr` and resolve any receivers
-    /// the deliveries woke.
     fn config_complete(
         &mut self,
         id: u32,

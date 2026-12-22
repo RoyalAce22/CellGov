@@ -1,6 +1,4 @@
-//! `sys_memory_allocate` and `sys_memory_free`, and the memory
-//! containers `sys_memory_container_create` mints and
-//! `sys_memory_container_destroy` removes.
+//! Dispatches user memory allocation and memory container syscalls.
 
 use cellgov_event::UnitId;
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
@@ -17,13 +15,12 @@ use cellgov_time::GuestTicks;
 pub(in crate::host) struct MemoryContainer {
     /// The size the create asked for, rounded down to the 1 MiB granule.
     pub(in crate::host) size: u64,
-    /// The memory the container's SPU thread groups and allocations
-    /// hold.
+    /// Memory held by allocations and SPU thread groups.
     pub(in crate::host) taken: u64,
-    /// Whether syscall 324 minted it. The `lv2_memory_free_container`
-    /// capture shows `sys_memory_container_destroy` answering
-    /// `CELL_ESRCH` for such a container: 324 mints its ids from a
-    /// different range than 341, and the destroy does not find them.
+    /// Whether syscall 324 created this container. Syscall 342 only accepts ids from syscall
+    /// 341.
+    ///
+    /// Facts: `lv2.memory.container_324_destroy`.
     pub(in crate::host) from_324: bool,
 }
 
@@ -70,12 +67,10 @@ impl LaneValue for MemoryBlock {
 }
 
 impl Lv2Host {
-    /// The user memory `sys_memory_get_user_memory_size` reports
-    /// available: the total less every live block outside a container
-    /// and every container's size. The `lv2_memory_free_container`
-    /// capture shows both: a 1 MiB container create and a 1 MiB
-    /// allocation each take 1 MiB from it, and a free or a destroy gives
-    /// it back.
+    /// Available user memory excludes live blocks outside containers and the full size of each
+    /// live container.
+    ///
+    /// Facts: `lv2.memory.available_allocations`, `lv2.memory.available_containers`.
     pub(in crate::host) fn user_memory_available(&self) -> u32 {
         let blocks: u64 = self
             .state
@@ -88,21 +83,18 @@ impl Lv2Host {
         self.user_memory_total().saturating_sub(held)
     }
 
-    /// The user memory `sys_memory_get_user_memory_size` reports in
-    /// total: [`USER_MEMORY_TOTAL`] less every live container's size. The
-    /// `lv2_user_memory_stack_1m` and `lv2_user_memory_big_image`
-    /// captures show a 1 MiB container create taking 1 MiB from the
-    /// total, and its destroy giving it back.
+    /// Total user memory equals [`USER_MEMORY_TOTAL`] minus the full size of each live
+    /// container.
+    ///
+    /// Facts: `lv2.memory.total_containers`.
     pub(in crate::host) fn user_memory_total(&self) -> u32 {
         let containers: u64 = self.state.memory_containers.values().map(|c| c.size).sum();
         let held = u32::try_from(containers).unwrap_or(u32::MAX);
         USER_MEMORY_TOTAL.saturating_sub(held)
     }
 
-    /// Where a block of `size` bytes aligned to `align` goes: at the
-    /// cursor while the user region has room past it, otherwise in the
-    /// lowest hole a free left. A boot that never frees places every
-    /// block where a plain bump allocator would.
+    /// Find space after the cursor for a block of `size` bytes aligned to `align`.
+    /// If the region has no room after the cursor, use the lowest free range that fits.
     fn place_memory_block(&self, size: u32, align: u32) -> Option<u32> {
         let region_end = self
             .derived
@@ -149,15 +141,11 @@ impl Lv2Host {
         }
     }
 
-    /// Where a 1 MiB-page block of `size` bytes goes for process `pid`:
-    /// the lowest place in its 1 MiB-page area no live block holds,
-    /// with the area's base when the process has none yet.
+    /// Find the lowest free range for `size` bytes in process `pid`'s 1 MiB-page area.
+    /// The first allocation uses the base of a new area. The process keeps the area after its
+    /// last block is free.
     ///
-    /// The `lv2_memory_1m_area` capture places the first such block at
-    /// the lowest free area granule (`0x5000_0000`), the next ones
-    /// above it, and a block after a free at the freed base. The area
-    /// stays the process's after its blocks are freed: a later 330
-    /// still skips it, and a later block lands at its base again.
+    /// Facts: `lv2.memory.page_1m_first_block`, `lv2.memory.page_1m_next_block`, `lv2.memory.page_1m_reuses_block`, `lv2.memory.page_1m_area_exclusion`.
     fn place_large_page_block(&self, pid: u32, size: u32) -> Option<(u32, bool)> {
         let granule = u32::try_from(cellgov_ps3_abi::lv2::memory::VM_AREA_GRANULE).ok()?;
         if size > granule {
@@ -183,37 +171,21 @@ impl Lv2Host {
         (cursor.checked_add(size)? <= area_end).then_some((cursor, new))
     }
 
-    /// `sys_memory_allocate` (348): places a block aligned to the page
-    /// size `flags` names and writes its base to `*alloc_addr_ptr`.
-    ///
-    /// The page size is the granule of `flags`: 64 KiB for
-    /// `SYS_MEMORY_PAGE_SIZE_64K`, 1 MiB for `SYS_MEMORY_PAGE_SIZE_1M`
-    /// or a word naming none. A 1 MiB-page block goes in the process's
-    /// 1 MiB-page area, where the `lv2_memory_1m_area` capture places
-    /// it; a word naming no page size goes there too, as the
-    /// `lv2_memory_default_page` capture shows. A 64 KiB-page block goes in the user region above the
-    /// loaded image. That placement is CellGov's own: the base differs
-    /// from the console's, and the console reuses a freed base at once
-    /// where CellGov reuses one only when the region past the cursor is
-    /// full.
+    /// Allocate a block with the page size in `flags` and write its base to `alloc_addr_ptr`.
+    /// A 1 MiB-page block uses the process's 1 MiB-page area. An absent page size selects 1 MiB.
+    /// A 64 KiB-page block uses CellGov's user region above the image. See
+    /// [`Self::place_memory_block`] for placement.
     ///
     /// # Errors
     ///
-    /// The list is in firing order. The `lv2_memory_allocate_order`
-    /// capture shows that a size that is too large and no page multiple
-    /// answers `CELL_ENOMEM`; the `lv2_memory_free_container` capture
-    /// shows the zero size, the flags and the null pointer each refused
-    /// alone. No capture combines bad flags with a size too large, so
-    /// the flags gate leading is CellGov's choice.
+    /// The checks run in this order:
     ///
-    /// - `CELL_EINVAL` when the granularity field of `flags` holds an
-    ///   encoding other than zero, 64 KiB or 1 MiB.
-    /// - `CELL_ENOMEM` when `size` does not fit in `u32`, is more than
-    ///   the available user memory, or no place in the user region
-    ///   holds it.
-    /// - `CELL_EALIGN` when `size` is zero or no multiple of the page
-    ///   size, as the `lv2_error_codes_sync` capture shows.
-    /// - `CELL_EFAULT` for a null `alloc_addr_ptr`, with nothing taken.
+    /// - `CELL_EINVAL` for a page-size field other than zero, 64 KiB or 1 MiB.
+    /// - `CELL_ENOMEM` if the size exceeds `u32`, exceeds available memory or has no free range.
+    /// - `CELL_EALIGN` if the size is zero or is not a multiple of the page size.
+    /// - `CELL_EFAULT` if `alloc_addr_ptr` is null. The host takes no memory.
+    ///
+    /// Facts: `lv2.memory.default_page`, `lv2.memory.allocate_size_order`, `lv2.memory.allocate_alignment`.
     pub(super) fn dispatch_memory_allocate(
         &mut self,
         size: u64,
@@ -258,31 +230,23 @@ impl Lv2Host {
         self.immediate_write_u32(addr, alloc_addr_ptr, requester, tick)
     }
 
-    /// `sys_memory_allocate_from_container`: a `sys_memory_allocate`
-    /// block taken from a container this process minted.
-    ///
-    /// The allocation takes `size` from the container, which an SPU
-    /// thread group then cannot take, and nothing from the available
-    /// user memory, which the container's size already left. A
-    /// `sys_memory_free` of the block gives it back to the container.
-    /// The console capture of `tests/micro/spu/spu_group_container_shared`
-    /// shows a container allocation leaving no room for a group.
+    /// Allocate a block from a container that the current process created.
+    /// The charge reduces the memory available to an SPU thread group in that container.
+    /// Freeing the block returns the charge to the container.
     ///
     /// # Errors
     ///
-    /// Listed in the order they fire, as the `lv2_memory_free_container`
-    /// capture shows. `flags` names the page granule: libaudio.prx
-    /// passes 0x200 here and rounds its request up to a 64 KiB multiple
-    /// in the same call.
+    /// The checks run in this order:
     ///
-    /// - `CELL_ESRCH` for a container id no create minted.
-    /// - `CELL_EINVAL` for `flags` other than 0, 64 KiB (0x200) or
-    ///   1 MiB (0x400).
-    /// - `CELL_EALIGN` when `size` is zero or not a multiple of the page
-    ///   size.
-    /// - `CELL_ENOMEM` when the container has no room for `size`, or no
-    ///   place in the user region holds it.
-    /// - `CELL_EFAULT` for a null `alloc_addr_ptr`.
+    /// - `CELL_ESRCH` for an unknown container id.
+    /// - `CELL_EINVAL` for `flags` other than zero, 64 KiB (0x200) or 1 MiB (0x400).
+    /// - `CELL_EALIGN` if the size is zero or is not a multiple of the page size.
+    /// - `CELL_ENOMEM` if the container lacks capacity or no free range fits.
+    /// - `CELL_EFAULT` if `alloc_addr_ptr` is null.
+    ///
+    /// libaudio.prx uses the 64 KiB flag and rounds its request to that page size.
+    ///
+    /// Facts: `lv2.memory.container_spu_contention`.
     pub(super) fn dispatch_memory_allocate_from_container(
         &mut self,
         size: u64,
@@ -322,15 +286,12 @@ impl Lv2Host {
         self.immediate_write_u32(addr, alloc_addr_ptr, requester, tick)
     }
 
-    /// `sys_memory_free` (349): returns the block at `addr` to the user
-    /// memory or to its container.
+    /// Return the block at `addr` to user memory or to its container.
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` when `addr` is not the base of a live block: an
-    ///   address no allocation returned, one already freed, or one
-    ///   inside a block, as the `lv2_memory_free_container` capture
-    ///   shows.
+    /// `CELL_EINVAL` if `addr` is not the base of a live block. Evidence:
+    /// `lv2_memory_free_container`.
     pub(super) fn dispatch_memory_free(&mut self, addr: u32) -> Lv2Dispatch {
         let Some(block) = self.state.memory_blocks.remove(addr) else {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
@@ -343,19 +304,14 @@ impl Lv2Host {
         Lv2Dispatch::immediate(0)
     }
 
-    /// `sys_memory_container_destroy` (342): removes a container that
-    /// nothing holds memory from.
+    /// Remove an unused container from syscall 341.
     ///
     /// # Errors
     ///
-    /// Listed in the order they fire, as the `lv2_memory_free_container`
-    /// capture shows.
+    /// - `CELL_ESRCH` for a missing container or a container from syscall 324.
+    /// - `CELL_EBUSY` if an allocation or SPU thread group holds memory from the container.
     ///
-    /// - `CELL_ESRCH` for an id no 341 create minted, one already
-    ///   destroyed, or one syscall 324 minted.
-    /// - `CELL_EBUSY` while an allocation or an SPU thread group holds
-    ///   memory from the container. The capture shows the allocation;
-    ///   the thread group is CellGov's reading of the same rule.
+    /// Facts: `lv2.memory.container_324_destroy`, `lv2.memory.container_busy_allocation`.
     pub(super) fn dispatch_memory_container_destroy(&mut self, args: [u64; 8]) -> Lv2Dispatch {
         let Some([cid]) =
             self.narrow_u32_args(syscall::MEMORY_CONTAINER_DESTROY, [("cid", args[0])])

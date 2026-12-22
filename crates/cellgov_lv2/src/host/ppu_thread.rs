@@ -12,20 +12,18 @@ use crate::ppu_thread::{AddJoinWaiter, PpuThreadId};
 use cellgov_time::GuestTicks;
 
 impl Lv2Host {
-    /// `sys_ppu_thread_join`: writes a finished target's exit value to
-    /// `status_out_ptr` at once. Otherwise it parks the caller on the
-    /// target until `sys_ppu_thread_exit` wakes it.
+    /// Join a PPU thread and write its exit value to `status_out_ptr`.
+    /// The caller waits on a live target until the target exits.
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` when `target` names no thread, or the caller has
-    ///   no thread-table entry.
-    /// - `CELL_EFAULT` when the target is finished and
-    ///   `status_out_ptr` is null; the arm drops the exit value.
+    /// - `CELL_ESRCH` if either thread has no table entry.
+    /// - `CELL_EFAULT` for a null status pointer after the target exits. The join consumes the
+    ///   exit value.
     /// - `CELL_EDEADLK` on a self-join.
-    /// - `CELL_EINVAL`, at once, when the target is not joinable, as the
-    ///   `lv2_ppu_thread_joinable` capture reads for a running thread and
-    ///   for one waiting for its start.
+    /// - `CELL_EINVAL` immediately if the target is not joinable.
+    ///
+    /// Facts: `lv2.ppu_thread.join_refuses_nonjoinable`, `lv2.ppu_thread.join_fault_reaps`.
     pub(super) fn dispatch_ppu_thread_join(
         &mut self,
         target: u64,
@@ -39,11 +37,7 @@ impl Lv2Host {
         };
         if target_thread.state.is_finished() {
             let exit_value = target_thread.exit_value.unwrap_or(0);
-            // The join completes, then the status pointer is checked:
-            // a null pointer is EFAULT and the exit status is
-            // dropped, not written. The `lv2_ppu_thread_answers`
-            // capture shows the join waiting for the thread and
-            // reaping it before the EFAULT.
+            // Reap the target before the null status pointer check.
             self.state.ppu_threads.reap(target_id);
             if status_out_ptr == 0 {
                 return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
@@ -90,36 +84,23 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_ppu_thread_create`: reads the thread param and its entry
-    /// descriptor, places a stack block in the child-stack arena, and
-    /// hands the runtime a seeded init state. The runtime installs the
-    /// block as a region in the creator's address space and registers
-    /// the unit through the PPU factory.
-    ///
-    /// The arm floors the requested size at 0x4000 and places the block
-    /// at the lowest range no thread in the table holds. A joined or
-    /// exited thread leaves the table, so its range is free for the next
-    /// create, as the `lv2_address_space` capture shows four threads,
-    /// created and joined in turn, getting one address.
+    /// Create a PPU thread with a stack block in the creator's address space.
+    /// The runtime installs the stack region and registers the unit through the PPU factory.
+    /// The stack uses the lowest free range and has a minimum size of 16 KiB.
+    /// A non-joinable thread's exit releases its entry and stack.
     ///
     /// # Errors
     ///
-    /// Listed in the order they fire. The `lv2_ppu_thread_answers`
-    /// capture shows each refusal, and that the arm reads the param
-    /// block before it checks the priority.
+    /// The checks run in this order:
     ///
-    /// - `CELL_EFAULT` when `id_ptr` is null, the param block is
-    ///   unreadable or its entry descriptor pointer is null.
-    /// - `CELL_EINVAL` when a non-root process names a `priority`
-    ///   outside the window `sys_ppu_thread_set_priority` enforces. A
-    ///   debug-or-root process creates at any priority: the
-    ///   `lv2_ppu_thread_priority_bounds` capture reads back 9999,
-    ///   0x7FFFFFFF and -1000 as created.
-    /// - `CELL_EFAULT` when the entry descriptor is unreadable.
-    /// - `CELL_ENOMEM` when no free range of the arena holds the stack.
+    /// - `CELL_EFAULT` for a null `id_ptr`, an unreadable param block or a null entry descriptor
+    ///   pointer.
+    /// - `CELL_EINVAL` if a process without debug or root privilege requests a priority outside
+    ///   the set-priority range.
+    /// - `CELL_EFAULT` if the entry descriptor is unreadable.
+    /// - `CELL_ENOMEM` if no free range in the stack arena fits.
     ///
-    /// `joinable` is the create's JOINABLE flag: a join refuses a thread
-    /// created without it, and the thread's exit collects it.
+    /// Facts: `lv2.ppu_thread.joined_stack_reuse`, `lv2.ppu_thread.create_param_check_order`, `lv2.ppu_thread.create_privileged_priority`.
     #[allow(
         clippy::too_many_arguments,
         reason = "the Lv2Request fields the arm reads, plus the caller"
@@ -147,7 +128,6 @@ impl Lv2Host {
         let entry_opd_ptr = param.u32_at(thread_param::ENTRY_OFFSET);
         let param_tls = param.u32_at(thread_param::TLS_OFFSET);
 
-        // A null entry descriptor is EFAULT, before the priority test.
         if entry_opd_ptr == 0 {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         }
@@ -168,7 +148,7 @@ impl Lv2Host {
         let entry_code = u64::from(opd.u32_at(function_descriptor::CODE_OFFSET));
         let entry_toc = u64::from(opd.u32_at(function_descriptor::TOC_OFFSET));
 
-        // 0x4000 floor covers the ABI back-chain + register save area.
+        // The minimum stack size covers the ABI back-chain and register save area.
         let size = stacksize.max(0x4000);
         let stack = match self.allocate_child_stack(size, 0x10) {
             Some(s) => s,
@@ -185,15 +165,10 @@ impl Lv2Host {
                 arg,
                 extra_args: [0; 7],
                 stack_top: stack.initial_sp(),
-                // r13 is the PPU thread's TLS base: liblv2 reaches a
-                // thread's own id through an r13-relative TLS slot in
-                // sys_lwmutex_lock. The kernel installs the param's
-                // tls field there verbatim and unvalidated; the
-                // caller's wrapper allocated and initialized the
-                // block before the syscall.
+                // The caller supplies an initialized TLS block. The dispatch copies its base to
+                // r13 without validation.
                 tls_base: param_tls as u64,
-                // LR=0 traps a fallthrough return; guests exit via
-                // sys_ppu_thread_exit.
+                // A return through zero traps a thread that fails to call sys_ppu_thread_exit.
                 lr_sentinel: 0,
             },
             stack_base: stack.base,
@@ -204,19 +179,14 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_ppu_thread_exit`: marks the caller's thread Finished with
-    /// `exit_value` and names every joiner to wake with it.
-    ///
-    /// The arm also clears the caller's lwmutex hold count and hands
-    /// every waited-on kernel lwmutex to its next waiter (see
-    /// [`Self::release_held_lwmutexes_on_exit`]).
+    /// Finish the calling PPU thread and return its joiner wakeups.
+    /// See [`Self::release_held_lwmutexes_on_exit`] for lwmutex transfers.
     pub(super) fn dispatch_ppu_thread_exit(
         &mut self,
         exit_value: u64,
         requester: UnitId,
     ) -> Lv2Dispatch {
-        // Abnormal exit paths skip the HLE unlock wrapper, so clear
-        // the hold count here.
+        // An abnormal exit can skip the user-space unlock wrapper.
         if let Some(tid) = self.state.ppu_threads.thread_id_for_unit(requester) {
             self.lwmutex_holds_clear(tid);
         }
@@ -229,9 +199,8 @@ impl Lv2Host {
                     .collect()
             }
             None => {
-                // Empty table is a legitimate testkit pre-seed; a
-                // non-empty table with no caller entry would strand
-                // joiners.
+                // Test fixtures can leave the table empty. A missing caller in a populated table
+                // can strand joiners.
                 if !self.state.ppu_threads.is_empty() {
                     self.record_invariant_break(
                         "ppu_thread_exit.unknown_caller",
@@ -254,11 +223,9 @@ impl Lv2Host {
         }
     }
 
-    /// Transfer one waiter from each non-empty kernel lwmutex queue.
-    ///
-    /// Kernel lwmutex entries carry no owner record; each woken thread
-    /// fixes up user-space owner / waiter / recursive_count via its
-    /// `LwMutexWake` pending response.
+    /// Transfer one waiter from each nonempty kernel lwmutex queue.
+    /// On each transfer, the woken thread updates the user-space lock record through
+    /// `LwMutexWake`.
     fn release_held_lwmutexes_on_exit(&mut self) -> Vec<UnitId> {
         let ids: Vec<u32> = self
             .state

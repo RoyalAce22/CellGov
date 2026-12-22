@@ -15,17 +15,14 @@ use super::stat_layout::{
 };
 
 impl Lv2Host {
-    /// `sys_fs_fstat` -- populate a `CellFsStat` (52 bytes) for an
-    /// open fd's backing blob. [`cell_fs_stat_write`] fixes the record:
-    /// mode `S_IFREG | 0o444`, the blob's size, the block size of the
-    /// device the fd was opened on ([`block_size_of`]), and zero for
-    /// uid, gid and the three timestamps.
+    /// Writes a regular-file record for an open descriptor. See [`cell_fs_stat_write`] for the record format.
     ///
     /// # Errors
     ///
     /// In precedence order:
-    /// 1. `stat_out_ptr` misaligned / unwritable for 52 bytes -> CELL_EFAULT.
-    /// 2. Unknown `fd` -> CELL_EBADF.
+    ///
+    /// 1. `CELL_EFAULT` if the output pointer cannot receive an aligned 52-byte record.
+    /// 2. `CELL_EBADF` if the file descriptor is unknown.
     pub(in crate::host) fn dispatch_fs_fstat(
         &mut self,
         fd: u32,
@@ -66,23 +63,18 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_fs_stat` -- path-keyed variant of `sys_fs_fstat`.
+    /// Writes a file or directory record for a path.
+    /// A directory reports a size of one block of its device (`lv2_fs_answers`, `lv2_fs_blksize`).
     ///
     /// # Errors
     ///
     /// In precedence order:
-    /// 1. `stat_out_ptr` misaligned / unwritable for 52 bytes -> CELL_EFAULT.
-    /// 2. `path_ptr` unmapped -> CELL_EFAULT; a path or a name in it
-    ///    over the limit -> CELL_ENAMETOOLONG.
-    /// 3. Non-UTF-8 path -> CELL_ENOENT, with no mount probe.
-    /// 4. Path in neither the store nor the mount table -> CELL_ENOENT.
-    ///    The store caches a mount hit; a root the host declines to
-    ///    read answers CELL_EACCES or CELL_EIO.
-    /// 5. A directory under a mount -> CELL_OK with a directory record:
-    ///    mode `S_IFDIR | 0o555`, one block of its device for its size,
-    ///    as the `lv2_fs_answers` and `lv2_fs_blksize` captures read it.
-    /// 6. Otherwise CELL_OK with the same 52-byte record as
-    ///    `sys_fs_fstat`.
+    ///
+    /// 1. `CELL_EFAULT` if the output pointer cannot receive an aligned 52-byte record.
+    /// 2. `CELL_EFAULT` if the path is unreadable, or `CELL_ENAMETOOLONG` if a path limit is exceeded.
+    /// 3. `CELL_ENOENT` if the path is invalid UTF-8 or the lookup finds no entry.
+    /// 4. `CELL_EACCES` for path traversal or a host permission error.
+    /// 5. `CELL_EIO` for other host lookup errors.
     pub(in crate::host) fn dispatch_fs_stat(
         &mut self,
         path_ptr: u32,

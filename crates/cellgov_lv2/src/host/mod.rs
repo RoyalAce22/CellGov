@@ -1,12 +1,7 @@
-//! LV2 model the runtime calls into.
+//! Handles PPU syscalls for the runtime.
 //!
-//! # Cross-module contract
-//!
-//! The runtime calls [`Lv2Host::dispatch`] once per PPU syscall yield,
-//! synchronously inside the same `step()` that observed the yield.
-//! The host reads guest memory through [`Lv2Runtime`] and returns an
-//! [`crate::dispatch::Lv2Dispatch`]; every guest-visible write travels
-//! back to the runtime as an `Effect` so the commit pipeline orders it.
+//! The runtime dispatches host-handled syscalls in the step that receives them.
+//! The host reads through [`Lv2Runtime`] and returns writes as effects for the commit pipeline.
 
 mod cond;
 mod config;

@@ -34,27 +34,20 @@ impl Lv2Host {
         self.dispatch_memory_container_create(cid_ptr, args[1], true, requester, tick)
     }
 
-    /// `sys_memory_container_create`: mints a container id and writes
-    /// it to `*cid`.
+    /// Creates a memory container for syscall 324 or 341.
     ///
-    /// Serves syscalls 324 and 341. Firmware publishes a wrapper for
-    /// each: libsysmodule.sprx carries both in its syscall thunk
-    /// table. The `lv2_memory_free_container` capture shows the two
-    /// answering alike here, minting ids from different ranges, and
-    /// `sys_memory_container_destroy` finding only a 341 container;
-    /// `from_324` marks the other. The container records `size`
-    /// rounded down to the 1 MiB granule, and takes that much from the
-    /// available user memory, as the same capture shows.
+    /// The container takes its size from available user memory after the
+    /// handler rounds the request down to a multiple of 1 MiB. The registry
+    /// keeps the 324 and 341 ID ranges distinct for destruction.
     ///
     /// # Errors
     ///
-    /// Listed in the order they fire.
+    /// In check order (`lv2_memory_free_container`):
     ///
-    /// - `CELL_ENOMEM` when `size` rounds down to zero, ahead of a null
-    ///   `cid`, as the `lv2_memory_free_container` capture shows. A
-    ///   sub-granule request has nothing left after truncation to the
-    ///   1 MiB granule.
-    /// - `CELL_EFAULT` when `cid` is null.
+    /// - `CELL_ENOMEM` if the size rounds down to zero.
+    /// - `CELL_EFAULT` if `cid` is null.
+    ///
+    /// Facts: `lv2.memory.container_id_ranges`, `lv2.memory.container_destroy_range`.
     pub(in crate::host::dispatch_route) fn dispatch_memory_container_create(
         &mut self,
         cid_ptr: u32,
@@ -92,14 +85,10 @@ impl Lv2Host {
     /// and the page size its `flags` name, and writes its base to
     /// `*alloc_addr`.
     ///
-    /// liblv2.sprx's own reservation asks for 256 MiB at an alignment
-    /// of 256 MiB, so areas step in the granule firmware uses.
+    /// The liblv2.sprx reservation requests 256 MiB with 256 MiB alignment.
     ///
-    /// Areas lie in `[MMAPPER_REGION_START, MMAPPER_REGION_END)`.
-    /// The start sits 256 MiB above `SYS_RSX_MEM_END`, so the reserved
-    /// rsx_context window below it cannot alias a handout. The end is
-    /// the RSX region's base itself; the exclusive bound keeps it out
-    /// of every handout.
+    /// The allocation range lies between the end of the RSX context window
+    /// and the start of the RSX region.
     ///
     /// # Errors
     ///
@@ -140,11 +129,7 @@ impl Lv2Host {
         let Ok(size) = u32::try_from(size) else {
             return Lv2Dispatch::immediate(errno::CELL_ENOMEM.into());
         };
-        // A zero alignment is outside the accepted set, but it is
-        // taken as the default area size: the lv2_mmapper_allocate
-        // capture grants it. No firmware caller relies on that:
-        // liblv2.sprx always names 256 MiB explicitly; PSL1GHT's sbrk
-        // does.
+        // Zero selects the default area size (`lv2_mmapper_allocate`).
         let alignment = if alignment == 0 {
             VM_AREA_GRANULE
         } else {
@@ -182,22 +167,14 @@ impl Lv2Host {
     /// `sys_mmapper_allocate_shared_memory` (332): mints a shm id and
     /// writes it to `*mem_id_ptr`.
     ///
-    /// An `ipc_key` (`args[0]`) other than `SYS_MMAPPER_NO_SHM_KEY`
-    /// attaches: a registered key returns the existing `mem_id` with
-    /// `size` / `flags` ignored. The `lv2_mmapper_allocate` capture
-    /// shows a game process's 332 under key 0, which no one created,
-    /// answering `CELL_ESRCH`: for a game process 332 attaches and never
-    /// creates, and zero is a key. A key in the system-IPC namespace,
-    /// and any key a root or debug process names, still mints and
-    /// registers when nothing here registered it. That stands in for the
-    /// system processes that create those segments on a console, which
-    /// CellGov does not run: a vsh boot names keys outside the namespace
-    /// that nothing in the boot creates first.
+    /// CellGov validates `size` and `flags` before looking up the key. If the key
+    /// is registered, the call returns the existing ID. Zero is a key (`lv2_mmapper_allocate`).
     ///
-    /// liblv2.sprx's `sys_mmapper_allocate_shared_memory` wrapper
-    /// takes `(size, flags, mem_id)`, shifts them into args 1..=3, and
-    /// loads the keyless sentinel into arg 0. Firmware therefore
-    /// presents both the four-slot shape and the sentinel value.
+    /// CellGov can create a missing segment for a system IPC key or for a
+    /// debug-or-root caller. On a console, system processes can create these
+    /// segments before the caller attaches.
+    ///
+    /// The liblv2.sprx wrapper supplies the keyless sentinel in argument 0.
     ///
     /// # Errors
     ///
@@ -322,8 +299,7 @@ impl Lv2Host {
         if let Some(d) = self.efault_if_null(&[mem_id_ptr]) {
             return d;
         }
-        // No capture reads a 362 id; it takes 332's class, the call
-        // it is the container variant of.
+        // CellGov uses the same ID class as syscall 332.
         let Some(mem_id) = self.mint_shared_memory(requester, handle, SHARED_MEMORY_CLASS) else {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         };
@@ -334,17 +310,10 @@ impl Lv2Host {
     /// variant of 332 with a per-entry attribute table at r6/r7 and
     /// the `mem_id` out-pointer at r8.
     ///
-    /// A key already registered answers `CELL_EEXIST` where 332 would
-    /// attach; callers probe a key range on that answer. Zero and
-    /// `SYS_MMAPPER_NO_SHM_KEY` are not keys, so they register nothing
-    /// and every keyless call mints a fresh id. Eleven installed modules
-    /// issue 339 across fourteen sites -- twelve inline calls plus two
-    /// exported wrappers -- so firmware does exercise the call. Those
-    /// sites fix the argument shape: the ones that build the word
-    /// inline pass the 64 KiB granularity flag in r5, one or two
-    /// entries in r7, and an out-pointer in r8. None of them fixes
-    /// what the kernel answers for a key it already holds, so the
-    /// exclusive-create rule is CellGov's.
+    /// An existing key returns `CELL_EEXIST`. Zero and
+    /// `SYS_MMAPPER_NO_SHM_KEY` each request a fresh ID. The firmware call
+    /// sites establish the argument positions. CellGov supplies the
+    /// exclusive-create rule.
     ///
     /// # Errors
     ///
@@ -366,14 +335,11 @@ impl Lv2Host {
     /// - `CELL_EEXIST` when a keyed `ipc_key` is already registered.
     /// - `CELL_EAGAIN` when the kernel-id table is full.
     ///
-    /// `CELL_EINVAL` when a `flags`, `entries` or `mem_id` register
-    /// carries high bits, per [`Lv2Host::narrow_u32_args`], precedes
-    /// the list above. `entry_count` is the low word of its register,
-    /// per [`Lv2Host::low_i32_args`]; the console has not answered this
-    /// call with a high word, so that reading is CellGov's.
+    /// The width check for `flags`, `entries` and `mem_id` runs first.
+    /// [`Lv2Host::low_i32_args`] takes `entry_count` from its low word. The
+    /// console's answer for high bits in that field remains unknown.
     ///
-    /// This arm's `flags` is a 32-bit word, unlike the 64-bit one 332
-    /// and 362 take.
+    /// This arm uses 32-bit flags. Syscalls 332 and 362 use 64-bit flags.
     pub(in crate::host::dispatch_route) fn dispatch_mmapper_allocate_shared_memory_ext(
         &mut self,
         args: [u64; 8],
@@ -560,7 +526,6 @@ fn shared_memory_handle(size: u64, flags: u64) -> Result<MmapperHandle, Lv2ErrCo
     })
 }
 
-/// Success with `mem_id` written to `*mem_id_ptr`.
 fn mem_id_written(
     mem_id_ptr: u32,
     mem_id: u32,
@@ -579,13 +544,10 @@ fn mem_id_written(
     }
 }
 
-/// Whether a 339 `ipc_key` names a process-shared segment.
+/// Returns whether syscall 339 treats `ipc_key` as an IPC key.
 ///
-/// A key that names no segment registers nothing, so it cannot collide
-/// with itself. `SYS_MMAPPER_NO_SHM_KEY` is the sentinel the interface
-/// names. 339 reads a zero key as an unset field, which is CellGov's
-/// own reading; 332 treats zero as a key, as the `lv2_mmapper_allocate`
-/// capture shows.
+/// CellGov treats zero as unset here. Syscall 332 accepts zero as a key
+/// (`lv2_mmapper_allocate`).
 fn names_shared_segment(ipc_key: u64) -> bool {
     ipc_key != 0 && ipc_key != SYS_MMAPPER_NO_SHM_KEY
 }

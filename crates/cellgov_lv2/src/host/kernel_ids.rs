@@ -1,5 +1,4 @@
-//! [`KernelIdTable`]: the slot table every class-tagged kernel id
-//! comes from, in the form `cellgov_ps3_abi::lv2::kernel_id` gives.
+//! Slot and generation storage for class-tagged kernel IDs.
 
 use cellgov_mem::lanes::{source, LaneMap, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv2::kernel_id::{
@@ -9,11 +8,10 @@ use cellgov_ps3_abi::lv2::kernel_id::{
 
 use cellgov_ps3_abi::lv2::process::BOOT_PROCESS_PID;
 
-/// The bits of an id under its class byte: which slot, at which
-/// generation.
+/// Mask for the combined slot and generation below the class byte.
 const SLOT_GENERATION_MASK: u32 = (1 << CLASS_SHIFT) - 1;
 
-/// One slot that has held an id.
+/// A slot retained even after its last ID is released.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Slot {
     /// The generation the slot's next id takes.
@@ -29,23 +27,11 @@ impl LaneValue for Slot {
     }
 }
 
-/// The live class-tagged ids, and each used slot's generation.
+/// Tracks live kernel IDs and their slot generations across all host processes.
 ///
-/// A create takes the lowest slot no live id holds, at that slot's
-/// current generation; a release moves the slot to the generation
-/// after the released id's. The captures the `kernel_id` module names
-/// show both.
-///
-/// Only once every slot holds a live id does a create share a slot:
-/// it takes the lowest slot with the fewest live ids, at the first
-/// generation from the slot's current one that no live id there
-/// holds. That rule is CellGov's choice: no capture holds this many
-/// objects in one process at once.
-///
-/// The console keeps one table per process. This table serves every
-/// process on the host, and records which process holds each id, so
-/// the [`MAX_LIVE_IDS`] limit counts one process's ids and an exit
-/// hands back the ids its process held.
+/// Allocation takes the lowest free slot. Release advances its generation. The `kernel_id` captures show both.
+/// If all slots are occupied, allocation takes the least occupied slot, breaking ties by slot number.
+/// Each process has its own [`MAX_LIVE_IDS`] limit.
 #[derive(Debug, Clone)]
 pub(in crate::host) struct KernelIdTable {
     /// Each live id's class, keyed by the id's slot and generation bits.
@@ -144,7 +130,6 @@ impl KernelIdTable {
             .collect()
     }
 
-    /// How many live ids process `owner` holds.
     fn count_held_by(&self, owner: u32) -> usize {
         if owner == BOOT_PROCESS_PID {
             self.live.len().saturating_sub(self.owners.len())
@@ -153,7 +138,6 @@ impl KernelIdTable {
         }
     }
 
-    /// Whether `id` is live.
     pub(in crate::host) fn is_live(&self, id: u32) -> bool {
         self.live.get(id & SLOT_GENERATION_MASK).copied() == Some(class_of(id))
     }

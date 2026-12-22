@@ -26,14 +26,8 @@ impl Lv2Host {
     ///    unload then answers `NOT_REMOVABLE`. Any other report
     ///    withdraws the module.
     ///
-    /// The `lv2_prx_states` capture reads the phase from the low
-    /// nibble: 0x11 and 0x21 answer as 1, and 3, 0x10 and 0 answer
-    /// `CELL_PRX_ERROR_ERROR` with nothing written.
-    ///
-    /// `pOpt->size` is never validated. The arm compares it against
-    /// `MIN_SIZE` only to decide whether `entry2` exists. liblv2.sprx
-    /// always declares the extended `0x28` form, so a firmware caller
-    /// always has both slots.
+    /// The caller's size field selects whether the option has `entry2`.
+    /// The liblv2.sprx wrapper uses the extended form.
     ///
     /// # Errors
     ///
@@ -50,6 +44,8 @@ impl Lv2Host {
     /// - The low word of `pOpt->res` when a phase-2 report carries a
     ///   value other than `SYS_PRX_RESIDENT`, as the console answers 1
     ///   and 5. A zero low word answers CELL_OK.
+    ///
+    /// Facts: `lv2.prx.start_command_nibble`.
     pub(in crate::host::dispatch_route) fn dispatch_prx_start_module(
         &mut self,
         args: [u64; 8],
@@ -75,8 +71,8 @@ impl Lv2Host {
         if self.state.prx_registry.lookup_by_id(id).is_none() {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         }
-        // The base struct (through `res`) must fit below the 4 GiB
-        // boundary; `entry2`'s reach is gated after `size` is known.
+        // Check the base fields before reading `size` to decide whether to
+        // check the reach of `entry2`.
         if p_opt.checked_add(opt::MIN_SIZE as u32).is_none() {
             self.log_invariant_break(
                 "dispatch.prx_start_module_p_opt_wraps",
@@ -98,7 +94,6 @@ impl Lv2Host {
             );
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         };
-        // Extended struct: entry2 at +0x20 must also fit.
         if size != opt::MIN_SIZE && p_opt.checked_add(opt::ENTRY2_OFFSET + 8).is_none() {
             self.log_invariant_break(
                 "dispatch.prx_start_module_entry2_wraps",
@@ -136,7 +131,6 @@ impl Lv2Host {
                     opt::NO_ENTRY,
                     tick,
                 )];
-                // entry2 exists only in the extended struct.
                 if size != opt::MIN_SIZE {
                     effects.push(self.write_be_u64(
                         requester,
@@ -159,18 +153,12 @@ impl Lv2Host {
                     return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
                 };
                 if res == SYS_PRX_RESIDENT {
-                    // LV2's STARTING -> STARTED transition: the module
-                    // is now resident and refuses unload.
                     self.state.prx_registry.mark_started(id);
                     return Lv2Dispatch::immediate(0);
                 }
-                // Phase 1 handed back NO_ENTRY. liblv2.sprx reports
-                // res = 0 when it finds neither entry callable, so no
-                // firmware caller arrives here with another value.
-                // `res` carries the sign-extended s32 a module_start
-                // returned, so its low 32 bits are that code. The
-                // console answers a report of 1 or 5 with that value
-                // and withdraws the module (`lv2_prx_states_more`,
+                // The low word of `res` holds the signed 32-bit module result. The
+                // liblv2.sprx wrapper reports zero after `NO_ENTRY`. The kernel returns
+                // a nonresident result and withdraws the module (`lv2_prx_states_more`,
                 // `lv2_prx_states_last`).
                 self.log_invariant_break(
                     "dispatch.prx_start_module_unexpected_res",
@@ -261,8 +249,8 @@ impl Lv2Host {
         if self.state.prx_registry.lookup_by_id(id).is_none() {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         }
-        // The base struct (through `res`) must fit below the 4 GiB
-        // boundary; `entry2`'s reach is gated after `size` is known.
+        // Check the base fields before reading `size` to decide whether to
+        // check the reach of `entry2`.
         if p_opt.checked_add(opt::MIN_SIZE as u32).is_none() {
             self.log_invariant_break(
                 "dispatch.prx_stop_module_p_opt_wraps",
@@ -284,7 +272,6 @@ impl Lv2Host {
             );
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         };
-        // Extended struct: entry2 at +0x20 must also fit.
         if size != opt::MIN_SIZE && p_opt.checked_add(opt::ENTRY2_OFFSET + 8).is_none() {
             self.log_invariant_break(
                 "dispatch.prx_stop_module_entry2_wraps",
@@ -306,8 +293,6 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         };
 
-        // Write NO_ENTRY to `entry` (and `entry2` for the extended
-        // struct); shared by the cmd 1 and cmd 4 arms.
         let no_entry_effects = |host: &Self| {
             let mut effects =
                 vec![host.write_be_u64(requester, p_opt + opt::ENTRY_OFFSET, opt::NO_ENTRY, tick)];
@@ -321,8 +306,7 @@ impl Lv2Host {
             }
             effects
         };
-        // No capture stops a module between its two start phases;
-        // CellGov answers it as one that never started.
+        // CellGov treats a module between start phases as one that never started.
         let wrong_state = |state: PrxState| match state {
             PrxState::Initialized | PrxState::Starting => Some(CELL_PRX_ERROR_NOT_STARTED),
             PrxState::Stopped => Some(CELL_PRX_ERROR_ALREADY_STOPPED),
@@ -364,13 +348,8 @@ impl Lv2Host {
                         if !self.state.prx_registry.finish_stop(id)
                             && !self.state.prx_registry.stop_unstarted(id)
                         {
-                            // liblv2.sprx issues phase 2 only straight
-                            // after an accepted phase 1, so no
-                            // firmware caller produces this and the
-                            // kernel's answer for a started or stopped
-                            // module is unknown. CELL_OK without a
-                            // transition leaves the registry
-                            // consistent.
+                            // The liblv2.sprx wrapper reports phase 2 after phase 1 succeeds. The
+                            // kernel's answer without a matching phase 1 remains unknown.
                             self.log_invariant_break(
                                 "dispatch.prx_stop_module_unexpected_state",
                                 format_args!(
@@ -383,11 +362,8 @@ impl Lv2Host {
                         Lv2Dispatch::immediate(0)
                     }
                     1 => {
-                        // Phase 1 handed back NO_ENTRY, so the guest
-                        // called nothing; a can-not-stop report is a
-                        // gap signal even though the code is faithful.
-                        // The console puts a stopping module back to
-                        // started (`lv2_prx_states_more`).
+                        // A refusal restores the started state (`lv2_prx_states_more`).
+                        // CellGov records the report because phase 1 returned `NO_ENTRY`.
                         self.log_invariant_break(
                             "dispatch.prx_stop_module_unexpected_res",
                             format_args!(
@@ -400,11 +376,8 @@ impl Lv2Host {
                         Lv2Dispatch::immediate(return_code(CELL_PRX_ERROR_CAN_NOT_STOP))
                     }
                     other => {
-                        // `res` carries the sign-extended s32 a
-                        // module_stop returned, so any value can
-                        // arrive here. Only 0 and 1 have a known
-                        // meaning. CELL_OK for the rest is CellGov's
-                        // own answer.
+                        // The low word of `res` holds the signed 32-bit module result.
+                        // CellGov returns `CELL_OK` for unrecognized results.
                         self.log_invariant_break(
                             "dispatch.prx_stop_module_unexpected_res",
                             format_args!(
@@ -424,16 +397,12 @@ impl Lv2Host {
                     .lookup_by_id(id)
                     .expect("id lookup succeeded above")
                     .state();
-                // The console answers a stopped module ALREADY_STOPPING
-                // here, not ALREADY_STOPPED (`lv2_prx_states_more`).
                 if state == PrxState::Stopped {
                     return Lv2Dispatch::immediate(return_code(CELL_PRX_ERROR_ALREADY_STOPPING));
                 }
                 if let Some(err) = wrong_state(state) {
                     return Lv2Dispatch::immediate(return_code(err));
                 }
-                // The nibble selects the arm: the console answers 0x14
-                // as it answers 4 (`lv2_prx_states`).
                 Lv2Dispatch::Immediate {
                     code: 0,
                     effects: no_entry_effects(self),
@@ -511,8 +480,6 @@ impl Lv2Host {
                     Lv2Dispatch::immediate(0)
                 }
                 PrxState::Started | PrxState::Starting | PrxState::Stopping => {
-                    // The refusal still withdraws the module: every later
-                    // call on the id answers ESRCH (`lv2_prx_states_last`).
                     self.obs.prx_unload_rejections += 1;
                     self.state.prx_registry.withdraw(id);
                     Lv2Dispatch::immediate(return_code(CELL_PRX_ERROR_NOT_REMOVABLE))

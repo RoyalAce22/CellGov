@@ -1,31 +1,7 @@
-//! LV2 dispatch for event flags.
+//! LV2 dispatch for event flags. The flag protocol selects FIFO or priority wake order.
+//! Priority order uses each waiter's current signed priority and breaks ties in park order.
 //!
-//! A FIFO flag wakes its waiters in park order; a priority flag wakes
-//! them by thread priority, and in park order among equal priorities.
-//! A waiter names a bit pattern, an AND or OR match rule, and whether
-//! a match clears its pattern. `set` delivers the observed bit pattern
-//! through each woken waiter's recorded
-//! `result_ptr`; a missing thread-table entry discards its wake.
-//!
-//! The console captures of `tests/micro/lv2/lv2_event_flag_answers` and
-//! `tests/micro/lv2/lv2_event_flag_wake_order` pin the refusal codes
-//! for a null pointer, an all-zero attribute block, a bad mode, an
-//! unmet trywait and a dead id on every call but wait and trywait, the
-//! set / clear arithmetic, both wake orders and the count cancel
-//! reports. Neither presents two faults at once.
-//! The console capture of `tests/micro/lv2/lv2_event_flag_check_order`
-//! does: wait and trywait check the id before the mode. The console
-//! capture of `tests/micro/lv2/lv2_destroy_parked` settles destroy's
-//! `CELL_EBUSY` with a parked waiter, who stays parked.
-//! The console captures of `tests/micro/lv2/lv2_event_flag_wake_ties`
-//! and `tests/micro/lv2/lv2_event_flag_wake_negative` pin the park-order
-//! tie-break, the rank by the priority at the time of the set, and a
-//! negative priority as the most urgent. The console capture of
-//! `tests/micro/lv2/lv2_event_flag_single_waiter` pins EPERM for a
-//! second wait on a single-waiter flag. The capture of
-//! `tests/micro/lv2/lv2_event_flag_single_waiter_match` pins that a
-//! pattern the flag holds matches first, and that the refusal stores 0
-//! through the result pointer.
+//! Facts: `topic:lv2.event_flag.host_dispatch`.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -41,23 +17,14 @@ use crate::sync_primitives::{EventFlagWaiterType, EventFlagWakeOrder};
 use cellgov_time::GuestTicks;
 
 impl Lv2Host {
-    /// Decode a `sys_event_flag_wait` mode register; `None` when either
-    /// nibble of its low word is out of range, both clear bits included.
-    /// The high word does not change the mode.
+    /// Decodes the low 32 bits of the wait mode register.
     ///
-    /// [`CLEAR_ALL`] clears every bit of the flag on a match, where
-    /// [`CLEAR`] clears only the waited bits. The console capture of
-    /// `tests/micro/lv2/lv2_event_flag_clear_all` shows the `CLEAR_ALL`
-    /// arms, and EINVAL for the two clear bits together.
+    /// The function returns `None` if either mode nibble is invalid.
     ///
-    /// [`CLEAR`]: cellgov_ps3_abi::lv2::sync::event_flag_wait_mode::CLEAR
-    /// [`CLEAR_ALL`]: cellgov_ps3_abi::lv2::sync::event_flag_wait_mode::CLEAR_ALL
+    /// Facts: `lv2.event_flag.wait_mode_word`, `lv2.event_flag.trywait_mode_word`, `lv2.event_flag.clear_all_match`, `lv2.event_flag.clear_bits_conflict`.
     fn decode_event_flag_mode(raw: u64) -> Option<crate::ppu_thread::EventFlagWaitMode> {
         use crate::ppu_thread::EventFlagWaitMode as Mode;
         use cellgov_ps3_abi::lv2::sync::event_flag_wait_mode as wait_mode;
-        // Wait and trywait both clear the high word of the mode register
-        // before the decode [OFW-4.93 lv2_kernel a:0x80000000000348C8]
-        // [OFW-4.93 lv2_kernel a:0x8000000000034724].
         let raw = raw as u32;
         let or_match = match raw & wait_mode::MATCH_MASK {
             wait_mode::AND => false,
@@ -100,8 +67,7 @@ impl Lv2Host {
         if protocol != SYS_SYNC_FIFO && protocol != SYS_SYNC_PRIORITY {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
-        // The console capture of tests/micro/lv2/lv2_sync_attr_values creates
-        // an event flag for the two pshared enumerants alone.
+        // Facts: `lv2.event_flag.create_pshared_values`.
         let pshared = attr.u32_at(attr_layout::PSHARED_OFFSET);
         if pshared != SYS_SYNC_PROCESS_SHARED && pshared != SYS_SYNC_NOT_PROCESS_SHARED {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
@@ -158,15 +124,12 @@ impl Lv2Host {
         let Some(caller) = self.state.ppu_threads.thread_id_for_unit(requester) else {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         };
-        // Every non-park exit stores through a non-null result
-        // pointer: an error exit stores 0, and only a satisfied wait
-        // stores the observed pattern.
+        // Every immediate answer writes through a non-null result pointer.
+        // An error writes zero. A match writes the observed pattern.
         let mode = match self.event_flag_poll(id, bits, mode_raw) {
             Ok(mode) => mode,
             Err(answer) => return answer.dispatch(result_ptr, requester, tick),
         };
-        // A finite timeout parks like any wait; the runtime's
-        // timer-wake queue expires it with ETIMEDOUT at the deadline.
         match self
             .state
             .event_flags
@@ -177,18 +140,14 @@ impl Lv2Host {
                 return flag_refusal(errno::CELL_ESRCH.into(), result_ptr, requester, tick);
             }
             Err(crate::sync_primitives::EventFlagEnqueueError::DuplicateWaiter) => {
-                // Host-side refusal, but the store-result contract
-                // above covers every non-park exit, so this one zeroes
-                // the result too.
                 return flag_refusal(errno::CELL_EFAULT.into(), result_ptr, requester, tick);
             }
             Err(crate::sync_primitives::EventFlagEnqueueError::SingleWaiterTaken) => {
                 return flag_refusal(errno::CELL_EPERM.into(), result_ptr, requester, tick);
             }
         }
-        // The park stores nothing: the result word keeps its old value
-        // until the wake. The console capture of
-        // tests/micro/lv2/lv2_event_flag_park_result shows this.
+        // The result word retains its value until the waiter wakes.
+        // Facts: `lv2.event_flag.park_result`.
         Lv2Dispatch::Block {
             reason: crate::dispatch::Lv2BlockReason::EventFlag { id },
             pending: PendingResponse::EventFlagWake {
@@ -199,14 +158,11 @@ impl Lv2Host {
         }
     }
 
-    /// The part of a wait that does not park: the id and mode checks and
-    /// one match attempt.
+    /// Returns the decoded mode if the caller still needs to wait.
     ///
-    /// Returns the decoded mode when the pattern does not match yet, and
-    /// otherwise the call's answer: ESRCH, EINVAL, or the match with its
-    /// observed pattern. The id comes before the mode, so an unknown id
-    /// answers ESRCH whatever the mode; the console capture of
-    /// tests/micro/lv2/lv2_event_flag_check_order shows this order.
+    /// An unknown flag ID takes precedence over an invalid mode.
+    ///
+    /// Facts: `lv2.event_flag.wait_check_order`, `lv2.event_flag.trywait_check_order`.
     fn event_flag_poll(
         &mut self,
         id: u32,
@@ -237,9 +193,7 @@ impl Lv2Host {
         requester: UnitId,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
-        // Every exit stores through a non-null result pointer:
-        // EINVAL, ESRCH, and the no-match EBUSY all store 0; only a
-        // match stores the observed pattern.
+        // As with wait, an error stores zero through a non-null result pointer.
         let answer = match self.event_flag_poll(id, bits, mode_raw) {
             Ok(_) => FlagAnswer::refusal(errno::CELL_EBUSY.into()),
             Err(answer) => answer,
@@ -249,10 +203,8 @@ impl Lv2Host {
 
     pub(super) fn dispatch_event_flag_set(&mut self, id: u32, bits: u64) -> Lv2Dispatch {
         let threads = &self.state.ppu_threads;
-        // `attrs.priority` holds the signed priority bit for bit: a root
-        // process may set -512..-1, the most urgent. Read it back signed,
-        // as the PPE placement ranks it. A waiter with no thread-table
-        // entry sorts last; its wake is discarded below.
+        // Read the priority as signed so negative priorities rank before nonnegative priorities.
+        // An unresolved waiter ranks last and cannot receive a wake.
         let priority_of = |t| {
             threads
                 .get(t)
@@ -271,14 +223,10 @@ impl Lv2Host {
             };
             (wake.thread, Some(pending))
         });
-        // A set whose wakers all fail to resolve still answers through
-        // the wake path, with no unit to wake.
         wake_and_return(self.collect_wakes("event_flag_set.waker", woken), vec![])
     }
 
-    /// `sys_event_flag_clear` (118).
-    ///
-    /// The flag keeps only the bits `bits` names; no waiter wakes.
+    /// Keeps the bits in `bits` without a waiter wake.
     pub(super) fn dispatch_event_flag_clear(&mut self, id: u32, bits: u64) -> Lv2Dispatch {
         if !self.state.event_flags.clear_bits(id, bits) {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
@@ -286,8 +234,7 @@ impl Lv2Host {
         Lv2Dispatch::immediate(0)
     }
 
-    /// `sys_event_flag_cancel` (132): wakes every parked waiter with
-    /// `CELL_ECANCELED` and reports the count through `num_ptr`.
+    /// Cancels every parked waiter with `CELL_ECANCELED` and writes the count through a non-null `num_ptr`.
     pub(super) fn dispatch_event_flag_cancel(
         &mut self,
         id: u32,
@@ -295,10 +242,7 @@ impl Lv2Host {
         requester: UnitId,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
-        // Pattern snapshot before the drain: a cancelled waiter
-        // reports the captured pattern through its own result
-        // pointer, alongside ECANCELED. Cancel also stores 0 through
-        // a non-null num pointer on the ESRCH exit.
+        // Each cancelled waiter receives the same pattern snapshot through its result pointer.
         let Some(bits) = self.state.event_flags.lookup(id).map(|e| e.bits()) else {
             return Lv2Dispatch::Immediate {
                 code: errno::CELL_ESRCH.into(),
@@ -312,10 +256,7 @@ impl Lv2Host {
             };
         };
         let count = waiters.len() as u32;
-        // Each result_ptr was decoded from the WAITER's park-time
-        // syscall, so it must resolve in the waiter's space; the
-        // canceller's effects commit into the canceller's. Hence the
-        // store rides the wake channel.
+        // Send the result write with the wake so it commits in the waiter's address space.
         let waiters = waiters.into_iter().map(|w| {
             let pending = PendingResponse::EventFlagCancelWake {
                 result_ptr: w.result_ptr,
@@ -328,13 +269,14 @@ impl Lv2Host {
         wake_or_ok(woken, effects)
     }
 
-    /// `sys_event_flag_get` (139): writes the flag's current bits
-    /// through `flags_ptr` as a big-endian u64.
+    /// Writes the flag's current bits as a big-endian u64.
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` for an unknown id.
-    /// - `CELL_EFAULT` for a null `flags_ptr`; the id gate fires first.
+    /// - `CELL_ESRCH` for an unknown ID. A non-null `flags_ptr` receives zero.
+    /// - `CELL_EFAULT` for a null `flags_ptr` after the ID check.
+    ///
+    /// Facts: `lv2.event_flag.get_unknown_id_result`.
     pub(super) fn dispatch_event_flag_get(
         &mut self,
         id: u32,
@@ -342,9 +284,6 @@ impl Lv2Host {
         requester: UnitId,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
-        // An unknown id stores 0 through a non-null value pointer, as the
-        // console capture of `tests/micro/lv2/lv2_event_flag_answers`
-        // shows.
         let Some(entry) = self.state.event_flags.lookup(id) else {
             return flag_refusal(errno::CELL_ESRCH.into(), flags_ptr, requester, tick);
         };
@@ -365,21 +304,17 @@ impl Lv2Host {
     }
 }
 
-/// A wait or trywait answer that does not park: the return code and
-/// the pattern the call stores as its result.
+/// An immediate wait result. `observed` holds zero if there was no match.
 struct FlagAnswer {
     code: u64,
     observed: u64,
 }
 
 impl FlagAnswer {
-    /// A refusal: `code`, with 0 stored as the result.
     fn refusal(code: u64) -> Self {
         Self { code, observed: 0 }
     }
 
-    /// The dispatch that returns the code and stores the pattern
-    /// through `result_ptr`.
     fn dispatch(self, result_ptr: u32, requester: UnitId, tick: GuestTicks) -> Lv2Dispatch {
         Lv2Dispatch::Immediate {
             code: self.code,
@@ -388,18 +323,13 @@ impl FlagAnswer {
     }
 }
 
-/// A wait, trywait or get that returns `code` and stores 0 as the result.
 fn flag_refusal(code: u64, result_ptr: u32, requester: UnitId, tick: GuestTicks) -> Lv2Dispatch {
     FlagAnswer::refusal(code).dispatch(result_ptr, requester, tick)
 }
 
-/// The observed-pattern write for a satisfied wait/trywait.
+/// A null result pointer is legal and produces no write.
 ///
-/// A null result pointer is legal: the caller passes 0 when it does
-/// not want the pattern back, and the host stores nothing. The console
-/// capture of `tests/micro/lv2/lv2_event_flag_answers` shows a wait
-/// and a trywait that pass 0 and are met at once: each returns
-/// CELL_OK.
+/// Facts: `lv2.event_flag.wait_null_result`, `lv2.event_flag.trywait_null_result`.
 fn event_flag_result_write(
     result_ptr: u32,
     observed: u64,
@@ -417,11 +347,8 @@ fn event_flag_result_write(
     )]
 }
 
-/// The cancelled-waiter count write for `sys_event_flag_cancel`.
-///
-/// A null num pointer is legal: the caller passes 0 when it does not
-/// want the woken-thread count back, and nothing is stored. The ESRCH
-/// exit writes 0 through a non-null one.
+/// A null `num_ptr` is legal and produces no write.
+/// On `CELL_ESRCH`, a non-null `num_ptr` receives zero.
 fn event_flag_count_write(
     num_ptr: u32,
     count: u32,

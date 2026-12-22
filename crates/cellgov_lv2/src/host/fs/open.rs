@@ -14,29 +14,25 @@ use super::ptr::out_ptr_writable;
 use cellgov_time::GuestTicks;
 
 impl Lv2Host {
-    /// `sys_fs_open` -- allocate a read-only fd against either a
-    /// pre-registered manifest blob or a path resolved through the
-    /// mount table. The store caches a mount hit, so a second open of
-    /// the path is a blob hit. Host construction registers
-    /// `/app_home/PARAM.SFO` and `/app_home/output.txt` as empty blobs;
-    /// both open through this arm, and only `/app_home/output.txt`
-    /// passes the write-flag check.
+    /// Opens a file from the manifest or the mount table.
+    /// A successful mount lookup caches the file. See [`super::flags::FS_TTY_SINK_PATHS`] for write flags.
     ///
     /// # Errors
     ///
     /// In precedence order:
-    /// 1. `fd_out_ptr` NULL / misaligned / unwritable -> CELL_EFAULT.
-    /// 2. `path_ptr` unmapped -> CELL_EFAULT; a path or a name in it
-    ///    over the limit -> CELL_ENAMETOOLONG.
-    /// 3. Path exists AND flags ask an exclusive create -> CELL_EEXIST;
-    ///    path exists AND flags request write semantics -> CELL_EROFS.
-    /// 4. Path exists, flags OK -> CELL_OK with one fd-write effect,
-    ///    or CELL_EMFILE when the fd allocator is exhausted.
-    /// 5. Path missing or non-UTF-8 -> CELL_ENOENT; a path no mount
-    ///    holds -> CELL_ENOTMOUNTED unless its root is one a game
-    ///    process finds mounted (`unmounted_answer`). A `..` traversal
-    ///    under a mount is CELL_EACCES. A mount root the host declines
-    ///    to read stops the lookup with CELL_EACCES or CELL_EIO.
+    ///
+    /// 1. `CELL_EFAULT` if the descriptor output pointer is invalid or misaligned.
+    /// 2. `CELL_EFAULT` if the path is unreadable, or `CELL_ENAMETOOLONG` if a path limit is exceeded.
+    /// 3. `CELL_ENOENT` if the path is invalid UTF-8.
+    /// 4. If the file exists, the call checks flags before it allocates a descriptor.
+    ///    - `CELL_EEXIST` for exclusive creation.
+    ///    - `CELL_EROFS` for unsupported write flags.
+    ///    - `CELL_EMFILE` if the allocator has no descriptors left.
+    /// 5. If the file lookup fails, the error depends on the mount.
+    ///    - `CELL_ENOENT` if the file is absent.
+    ///    - [`unmounted_answer`] supplies the error if no mount matches.
+    ///    - `CELL_EACCES` for path traversal or a host permission error.
+    ///    - `CELL_EIO` for other host lookup errors.
     #[allow(
         clippy::too_many_arguments,
         reason = "request payload plus the dispatch tick"
@@ -68,8 +64,7 @@ impl Lv2Host {
 
         let flag_err = validate_open_flags(flags, p);
 
-        // Existence-then-flag: a write-flag error wins only when the
-        // path exists. Probe manifest before mount-table cache.
+        // Defer flag errors until the lookup confirms that the file exists.
         if self.fs_store().has_path(p) {
             if let Some(err) = flag_err {
                 return Lv2Dispatch::immediate(err.into());
@@ -89,13 +84,8 @@ impl Lv2Host {
         }
     }
 
-    /// Allocate an fd against a path that was just confirmed to
-    /// exist in [`Self::fs_store`].
-    ///
-    /// Caller invariant: `has_path(path)` returned true, so
-    /// `open_fd` may return only `Ok(fd)` or `FdExhausted`; any
-    /// other variant is internal-state drift and surfaces as an
-    /// invariant break + EFAULT.
+    /// Call after the file store confirms that it holds `path`.
+    /// A missing path at this point indicates a file store invariant violation.
     fn open_existing_blob(
         &mut self,
         path: &str,

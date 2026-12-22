@@ -35,8 +35,7 @@ const EXTRA_IMAGE_ID_BASE: u32 = 0x8000_0000;
 fn image_path(rt: &dyn Lv2Runtime, path_ptr: u32) -> Result<Cow<'_, [u8]>, errno::Lv2ErrCode> {
     let addr = u64::from(path_ptr);
     let Some(path) = rt.read_committed_until(addr, spu::IMAGE_PATH_MAX, 0) else {
-        // No NUL sits within the window. If the whole window reads, the
-        // kernel does not find the path; if it does not, the read faults.
+        // Without a NUL, an unreadable window faults and a readable window returns `CELL_ENOENT`.
         return Err(if rt.read_committed(addr, spu::IMAGE_PATH_MAX).is_some() {
             errno::CELL_ENOENT
         } else {
@@ -95,18 +94,14 @@ fn read_segment_row(
     })
 }
 
-/// Refuse a segment of `size` bytes at `ls` that breaks the
-/// local-store bounds or overlaps a segment in `placed`.
 fn check_segment_placement(
     ls: u32,
     size: u32,
     placed: &[(u32, u32)],
 ) -> Result<(), UserImageRefusal> {
     use spu::{segment, LS_SIZE};
-    // `ls + size > LS_SIZE` is this model's own end check: bounding
-    // `ls` and `size` separately still admits a segment that runs off
-    // the end of local store. Group start has no way to answer the
-    // guest.
+    // The combined bound prevents a segment from extending past local store.
+    // Group start cannot report the bad range to the guest.
     if size == 0
         || !(ls | size).is_multiple_of(segment::LOAD_ALIGN)
         || ls >= LS_SIZE
@@ -143,19 +138,16 @@ fn snapshot_segment(rt: &dyn Lv2Runtime, row: &SegRow) -> Result<Vec<u8>, UserIm
 }
 
 impl Lv2Host {
-    /// Parse a user-type `sys_spu_image` into its entry and local-store segments.
+    /// Reads the entry and copies the local-store segments from a user image.
     ///
-    /// Segment bytes are snapshotted here rather than at group start,
-    /// which has no guest-memory access.
+    /// Group start has no access to guest memory.
     pub(super) fn parse_user_image(
         &self,
         img_ptr: u32,
         rt: &dyn Lv2Runtime,
     ) -> Result<(u32, Vec<LsSegment>), UserImageRefusal> {
         use spu::{image, segment};
-        // Field addresses are formed in u64: a record or table row at
-        // the top of the 32-bit space reads as unmapped (CELL_EFAULT)
-        // instead of wrapping the guest pointer.
+        // Use u64 field addresses so an overrun faults instead of wrapping.
         let word = |addr: u64| read_be_u32(rt, addr).ok_or(UserImageRefusal::Unreadable);
         let record = u64::from(img_ptr);
         let entry = word(record + u64::from(image::ENTRY_OFFSET))?;
@@ -212,10 +204,7 @@ impl Lv2Host {
         Ok((entry, segments))
     }
 
-    /// `sys_spu_image_import` (157): register `size` bytes at `img_ptr`
-    /// in [`crate::image::ContentStore`] under a synthetic path, mint a
-    /// kernel image id for it, and write the kernel record naming that
-    /// id into the SPU image struct at `handle_out`.
+    /// Registers the input as a kernel image and writes its record to `handle_out`.
     ///
     /// # Errors
     ///
@@ -240,8 +229,6 @@ impl Lv2Host {
         rt: &dyn Lv2Runtime,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
-        // > usize image cannot satisfy a read; reject as CELL_EINVAL
-        // alongside the out-of-bounds branch.
         let Ok(size) = usize::try_from(size) else {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         };
@@ -260,11 +247,9 @@ impl Lv2Host {
         if !rt.writable(u64::from(handle_out), 16) {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         }
-        // Synthetic path keys every (type_id, img_ptr) pair to a distinct
-        // entry; ELF parsing is deferred to sys_spu_thread_initialize. A
-        // guest can import other bytes from an address it imported from
-        // before, so a path that holds other bytes takes the next numeric
-        // suffix: the store refuses to re-register a path with new bytes.
+        // The content store refuses new bytes at an existing path. If the guest
+        // reuses `(type_id, img_ptr)` with different bytes, choose the next suffix.
+        // Thread initialization resolves the handle. The SPU loader parses the ELF at group start.
         let base = format!("/:import:{type_id:#x}:{img_ptr:#x}");
         let mut path = base.clone();
         let mut suffix = 0u32;
@@ -296,12 +281,11 @@ impl Lv2Host {
         }
     }
 
-    /// Mint a kernel image id for one open or import of `handle`.
-    /// The first live id of an image is its content-store handle;
-    /// an image that already has a live id gets the next id from
-    /// [`EXTRA_IMAGE_ID_BASE`]. The `spu_image_close_edges` capture
-    /// shows two imports of one ELF getting two ids, one closable
-    /// without the other.
+    /// Allocates a kernel image id for an open or import of `handle`.
+    ///
+    /// The first live id uses the content-store handle. Additional live ids use
+    /// [`EXTRA_IMAGE_ID_BASE`]. The `spu_image_close_edges` capture shows that
+    /// closing one of two ids for the same image leaves the other open.
     fn mint_image_id(&mut self, handle: crate::image::SpuImageHandle) -> u32 {
         let first = handle.raw();
         let id = if self
@@ -324,23 +308,18 @@ impl Lv2Host {
         id
     }
 
-    /// `sys_spu_image_close` (158): close the kernel image id the
-    /// record at `args[0]` names.
+    /// Closes the kernel image id in the record at `args[0]`.
     ///
-    /// The id stays in the table, closed, and the image's bytes stay in
-    /// the content store: a later open of the same path finds them
-    /// again, and a kernel record naming the closed id initializes no
-    /// thread.
+    /// A closed id cannot initialize a thread. The content store keeps the image
+    /// bytes for later opens.
     ///
     /// # Errors
     ///
-    /// As the `spu_image_import_raw` and `spu_image_close_edges`
-    /// captures show:
+    /// The `spu_image_import_raw` and `spu_image_close_edges` captures show these errors:
     ///
-    /// - `CELL_EFAULT` when the record is unreadable.
-    /// - `CELL_EINVAL` when the record is not a kernel record.
-    /// - `CELL_ESRCH` when the record names a closed or unknown id; a
-    ///   second close of one record is this case.
+    /// - `CELL_EFAULT` if the record is unreadable.
+    /// - `CELL_EINVAL` if the record is not a kernel record.
+    /// - `CELL_ESRCH` if the id is closed or unknown.
     pub(in crate::host) fn dispatch_spu_image_close(
         &mut self,
         args: [u64; 8],
@@ -419,15 +398,11 @@ impl Lv2Host {
         }
     }
 
-    /// Resolve an image handle to what group start loads and where it
-    /// enters.
+    /// Returns the image data and entry for group start.
     ///
-    /// A kernel image enters at its own `e_entry`; a user image has no
-    /// header, so it enters where its record says. This function does
-    /// not bound the entry. The SPU loader refuses an image shorter
-    /// than an ELF32 header, and refuses an entry with no whole
-    /// instruction word left in local store, so the 0 this reports for
-    /// a truncated header never reaches a fetch.
+    /// A kernel image uses `e_entry`. A user image uses the record's entry.
+    /// The SPU loader rejects truncated ELF32 headers and entries without a
+    /// complete instruction word in local store before the SPU can fetch.
     ///
     /// [CBE-Handbook p:421 s:14.6.3.3] control is transferred to the entry-point address the image's parameter area names.
     pub(super) fn load_image_for(

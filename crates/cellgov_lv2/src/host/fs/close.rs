@@ -7,19 +7,12 @@ use crate::fs_store::FsError;
 use crate::host::Lv2Host;
 
 impl Lv2Host {
-    /// `sys_fs_close` -- release an fd allocated via the FS layer.
-    /// Later reads, seeks and fstats on the fd answer CELL_EBADF.
-    ///
-    /// `fs_fd_count` stays unchanged: real PS3 keeps the kernel-side
-    /// fs-object count untouched across `sys_fs_close`, and the console
-    /// capture of `tests/micro/lv2/lv2_process_object_counts` pins the
-    /// count across a close.
+    /// Releases a file descriptor without decrementing the kernel's file-object count.
+    /// The `lv2_process_object_counts` capture records the same count before and after close.
     ///
     /// # Errors
     ///
-    /// CELL_EBADF for an fd the open-file table does not hold. A
-    /// directory fd lives in a distinct store, so it answers CELL_EBADF
-    /// here too.
+    /// `CELL_EBADF` if the file table lacks the descriptor. Directory descriptors belong to a separate table.
     pub(in crate::host) fn dispatch_fs_close(&mut self, fd: u32) -> Lv2Dispatch {
         match self.fs_store_mut().close_fd(fd) {
             Ok(()) => Lv2Dispatch::immediate(0),

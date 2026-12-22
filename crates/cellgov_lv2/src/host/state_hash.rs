@@ -1,5 +1,4 @@
-//! The sync-state partial of [`Lv2Host`]: the Multilinear-128 sum of
-//! the partials and terms of every `Lv2State` field.
+//! Combines the sync-state contributions of every `Lv2State` field.
 
 use cellgov_mem::lanes::{self, source};
 
@@ -80,8 +79,7 @@ impl Lv2State {
             processes,
             process_counts,
         } = self;
-        // Object 2 was the mmapper address cursor, which the area
-        // table replaced. Object 0 is the container serial.
+        // Object 2 stays reserved for the retired address cursor.
         let cursors = [
             (next_container_serial, 0u64),
             (mem_alloc_ptr, 1),

@@ -11,20 +11,16 @@ use crate::host::{Lv2Host, Lv2Runtime};
 use super::ptr::out_ptr_writable;
 
 impl Lv2Host {
-    /// `sys_fs_read` -- read up to `nbytes` from `fd`'s current
-    /// offset into `buf_ptr`, advance the offset by the actual count
-    /// returned, and write that count to `nread_out_ptr`.
+    /// Reads from the descriptor's current offset and advances it by the byte count returned.
     ///
     /// # Errors
     ///
     /// In precedence order:
-    /// 1. `nread_out_ptr` misaligned / unwritable -> CELL_EFAULT.
-    /// 2. Unknown `fd` -> CELL_EBADF.
-    /// 3. `nbytes > 0` and `buf_ptr` unwritable -> CELL_EFAULT, with a
-    ///    zero written to `nread_out_ptr` and the offset unchanged, as
-    ///    the `lv2_fs_answers` capture reads.
-    /// 4. Otherwise CELL_OK with up to two effects (buffer write only
-    ///    if bytes were returned, plus the nread write).
+    ///
+    /// 1. `CELL_EFAULT` if the count output pointer is invalid or misaligned.
+    /// 2. `CELL_EBADF` if the file descriptor is unknown.
+    /// 3. `CELL_EFAULT` if `nbytes > 0` and the buffer is unwritable.
+    ///    The call writes a zero count and leaves the offset unchanged (`lv2_fs_answers`).
     pub(in crate::host) fn dispatch_fs_read(
         &mut self,
         fd: u32,
@@ -38,15 +34,14 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         }
 
-        // Peek fd validity (offset unchanged) before any buffer check.
+        // Check the descriptor without advancing its offset.
         if self.fs_store().fstat(fd).is_err() {
             return Lv2Dispatch::immediate(errno::CELL_EBADF.into());
         }
 
         let nbytes_usize = usize::try_from(nbytes).unwrap_or(usize::MAX);
 
-        // A refused read leaves the offset where it was, so the buffer
-        // check runs before read_at advances it.
+        // Validate the buffer before the read can advance the offset.
         if nbytes > 0 && !rt.writable(buf_ptr as u64, nbytes_usize) {
             return Lv2Dispatch::Immediate {
                 code: errno::CELL_EFAULT.into(),

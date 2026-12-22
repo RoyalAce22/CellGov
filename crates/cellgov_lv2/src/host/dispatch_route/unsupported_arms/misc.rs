@@ -35,15 +35,10 @@ impl Lv2Host {
         Lv2Dispatch::immediate(u64::from(pid as u32 as u64 == own))
     }
 
-    /// `sys_gamepad_ycon_if` (621): stub returning CELL_OK.
+    /// Reports `CELL_OK` without performing the YCON operation.
     ///
-    /// CELL_OK reports success for a YCON operation this arm never
-    /// performs. Nothing establishes what the kernel answers instead.
-    /// The break records each call. libgem.sprx, libio.sprx and
-    /// vsh.self call it, so the fabricated success reaches firmware.
-    /// Its subcommands reach controller hardware, so no probe sends it
-    /// and the runner refuses one that names it; only a passive capture
-    /// of what firmware sends can settle the answer.
+    /// CellGov records each call. The kernel's answer to firmware calls
+    /// remains unknown.
     pub(in crate::host::dispatch_route) fn dispatch_gamepad_ycon_if(&mut self) -> Lv2Dispatch {
         self.log_invariant_break(
             "dispatch.gamepad_ycon_if_stub",
@@ -55,11 +50,10 @@ impl Lv2Host {
         Lv2Dispatch::immediate(0)
     }
 
-    /// `sys_rsx_attribute` (677): returns CELL_OK without state change
-    /// and logs an invariant break per call. The `lv2_rsx_attribute`
-    /// capture refuses a first argument of 0 or `0xDEAD` with
-    /// `CELL_EINVAL`; what the kernel answers the packages firmware
-    /// sends is unprobed, so CellGov keeps CELL_OK for every call.
+    /// Records each call and returns `CELL_OK` without changing RSX state.
+    /// The console capture reports `CELL_EINVAL` for package IDs 0 and `0xDEAD`.
+    ///
+    /// Facts: `lv2.rsx.attribute_unknown_package`.
     pub(in crate::host::dispatch_route) fn dispatch_rsx_attribute(&mut self) -> Lv2Dispatch {
         self.log_invariant_break(
             "dispatch.rsx_attribute_stub",

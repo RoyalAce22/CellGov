@@ -1,5 +1,4 @@
-//! The `_sys_prx_get_module_list` and `_sys_prx_get_module_id_by_name`
-//! arms, and the big-endian write the first stages.
+//! Handles PRX module list and name queries.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -32,17 +31,10 @@ impl Lv2Host {
     /// writes `pInfo->count`. liblv2.sprx is listed like any other
     /// module: the `lv2_prx_module_list` capture reads its id first.
     ///
-    /// The struct layout is
-    /// [`cellgov_ps3_abi::lv2::prx::get_module_list_option`]. A caller
-    /// that clears the fill-list flag gets CELL_OK. The arm reads no
-    /// field of `pInfo` on that path, so a null pointer gets CELL_OK
-    /// too.
-    ///
-    /// `size` must be one of
-    /// [`get_module_list_option::ACCEPTED_SIZES`], which share one
-    /// layout. Any other declared size answers `CELL_EINVAL` and fills
-    /// nothing, as the `lv2_prx_module_list_sizes` capture reads for
-    /// every other size it sends.
+    /// The fill-list flag controls whether the call reads the option struct.
+    /// A clear flag permits a null option. The layout and supported sizes
+    /// are in [`cellgov_ps3_abi::lv2::prx::get_module_list_option`] and
+    /// [`get_module_list_option::ACCEPTED_SIZES`].
     ///
     /// [`get_module_list_option::ACCEPTED_SIZES`]:
     ///     cellgov_ps3_abi::lv2::prx::get_module_list_option::ACCEPTED_SIZES
@@ -52,18 +44,12 @@ impl Lv2Host {
     /// reference console (`tests/micro/console_crashes.md`). CellGov
     /// answers the first `CELL_EFAULT` and ignores the unnamed words.
     ///
-    /// The fill stops at `pInfo->max` slots, or at the first slot that
-    /// leaves the 32-bit guest address space; that slot names its own
-    /// invariant break. `count` reports the slots written. A null
-    /// `idlist` skips the slot writes and still writes `count`. The
-    /// walk follows the registry's `BTreeMap` key order, so the bytes
-    /// written do not depend on registration order.
+    /// The fill writes IDs in registry key order, up to `pInfo->max` or the
+    /// 32-bit address limit. A null `idlist` skips the ID writes and keeps
+    /// the count write.
     ///
-    /// # Cross-module contract
-    ///
-    /// Slot writes and the trailing count write are co-emitted in one
-    /// `Lv2Dispatch::Immediate` batch so `apply_lv2_effects` can
-    /// commit them all-or-none.
+    /// The slot writes and count share one `Lv2Dispatch::Immediate` so
+    /// `apply_lv2_effects` can commit them together.
     ///
     /// # Errors
     ///
@@ -148,9 +134,6 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         };
         let mut count: u32 = 0;
-        // `idlist` is a guest pointer read out of the option struct, so
-        // an array near the top of the address space cannot hold every
-        // slot.
         let mut wrapped_slot: Option<u32> = None;
         if idlist_ptr != 0 {
             for kid in self.state.prx_registry.ids() {
@@ -197,11 +180,10 @@ impl Lv2Host {
     /// `_sys_prx_get_module_id_by_name` (496): the id of the loaded
     /// module whose module-info name is the string at `args[0]`.
     ///
-    /// The call reads at most [`MODULE_NAME_MAX`] bytes and compares
-    /// them with each name up to a NUL. It reads only the low word of
-    /// the name pointer. The `lv2_prx_module_id_by_name` console capture
-    /// shows this: a pointer with bit 32 set finds the module its low
-    /// word names. The call ignores `flags` and the option pointer.
+    /// The call reads the low word of the name pointer
+    /// (`lv2_prx_module_id_by_name`). It reads up to [`MODULE_NAME_MAX`]
+    /// bytes or a NUL, whichever comes first. It ignores `flags` and the
+    /// option pointer.
     ///
     /// libsre.sprx asks for a module that is not loaded, and takes only
     /// `CELL_PRX_ERROR_UNKNOWN_MODULE` as "not loaded". Any other error

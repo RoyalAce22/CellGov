@@ -12,21 +12,17 @@ use crate::host::{Lv2Host, Lv2Runtime};
 use super::ptr::out_ptr_writable;
 
 impl Lv2Host {
-    /// `sys_fs_lseek` -- move `fd`'s offset to a new absolute
-    /// position under SEEK_SET / SEEK_CUR / SEEK_END semantics and
-    /// write that position to `pos_out_ptr`.
+    /// Writes the resulting absolute file offset as a big-endian `u64`.
     ///
     /// # Errors
     ///
     /// In precedence order:
-    /// 1. `pos_out_ptr` misaligned / unwritable -> CELL_EFAULT.
-    /// 2. `whence` not in `{0, 1, 2}` -> CELL_EINVAL.
-    /// 3. Unknown `fd` -> CELL_EBADF.
-    /// 4. Seek lands outside `[0, u64::MAX]` -> CELL_EINVAL; the fd's
-    ///    offset is unchanged and is written to `pos_out_ptr`, as the
-    ///    `lv2_fs_answers` capture reads after a seek to -1.
-    /// 5. Otherwise CELL_OK with one effect writing the new position
-    ///    as a big-endian u64 at `pos_out_ptr`.
+    ///
+    /// 1. `CELL_EFAULT` if `pos_out_ptr` is invalid or misaligned.
+    /// 2. `CELL_EINVAL` if `whence` is outside `0..=2`.
+    /// 3. `CELL_EBADF` if the file descriptor is unknown.
+    /// 4. `CELL_EINVAL` if the resulting offset is outside `0..=u64::MAX`.
+    ///    The call writes the unchanged offset, as captured by `lv2_fs_answers`.
     pub(in crate::host) fn dispatch_fs_lseek(
         &mut self,
         fd: u32,
