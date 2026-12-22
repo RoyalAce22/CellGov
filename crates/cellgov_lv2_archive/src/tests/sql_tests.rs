@@ -1,4 +1,15 @@
+use cellgov_archive::ColumnKind;
+
 use super::*;
+
+fn quoted(column: &str) -> String {
+    format!("\"{column}\"")
+}
+
+fn quoted_list(columns: &[&str]) -> String {
+    let quoted: Vec<String> = columns.iter().map(|c| quoted(c)).collect();
+    quoted.join(", ")
+}
 
 /// The `CREATE TABLE` statement for `table`, so a check on one table
 /// cannot match a same-named column of another.
@@ -34,12 +45,8 @@ fn the_schema_creates_every_table_strict_with_its_checks_keys_and_references() {
         );
         for column in table.columns {
             if let ColumnKind::Enum(labels) = column.kind {
-                let quoted: Vec<String> = labels.iter().map(|l| format!("'{l}'")).collect();
-                let check = format!(
-                    "CHECK ({} IN ({}))",
-                    super::quoted(column.name),
-                    quoted.join(", ")
-                );
+                let labels: Vec<String> = labels.iter().map(|l| format!("'{l}'")).collect();
+                let check = format!("CHECK ({} IN ({}))", quoted(column.name), labels.join(", "));
                 assert!(
                     schema.contains(&check),
                     "{}.{} has no {check}",
@@ -50,10 +57,10 @@ fn the_schema_creates_every_table_strict_with_its_checks_keys_and_references() {
             if let Some((target_table, target_column)) = column.references {
                 let reference = format!(
                     "{} {}{} REFERENCES {target_table} ({})",
-                    super::quoted(column.name),
+                    quoted(column.name),
                     column.kind.sql_type(),
                     if column.nullable { "" } else { " NOT NULL" },
-                    super::quoted(target_column)
+                    quoted(target_column)
                 );
                 assert!(
                     schema.contains(&reference),
@@ -64,7 +71,7 @@ fn the_schema_creates_every_table_strict_with_its_checks_keys_and_references() {
             }
             let not_null = format!(
                 "    {} {} NOT NULL",
-                super::quoted(column.name),
+                quoted(column.name),
                 column.kind.sql_type()
             );
             assert_eq!(

@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use cellgov_archive::{PupRow, TableSpec, PUP};
 use cellgov_install::manifest::{sha256_of, Sha256};
 use cellgov_install::store::{ArtifactKind, InstallRecord, StoreLayout, DEFAULT_VFS_ROOT};
 use cellgov_lv1_archive::{
@@ -27,8 +28,8 @@ use cellgov_lv1_archive::{
     HYPERCALL_UNRESOLVED,
 };
 use cellgov_lv2_archive::{
-    self as archive, ExtractedRows, KernelRow, PupExtraction, PupRow, TableSpec, CAPABILITY_GATE,
-    KERNEL, PUP, STUB, SUBENTRY,
+    self as archive, ExtractedRows, KernelRow, PupExtraction, CAPABILITY_GATE, KERNEL, STUB,
+    SUBENTRY,
 };
 use cellgov_testkit::scratch::scratch_labeled;
 
@@ -236,10 +237,10 @@ fn run_child(root: &Path, command: &str, child: &Child) -> Option<String> {
 fn rows<T>(
     dir: &Path,
     spec: &'static TableSpec,
-    parse: fn(&archive::Table) -> Result<Vec<T>, archive::ArchiveError>,
+    parse: fn(&cellgov_archive::Table) -> Result<Vec<T>, cellgov_archive::ArchiveError>,
 ) -> Vec<T> {
     let path = dir.join(spec.file());
-    archive::parse(spec, &read(&path))
+    cellgov_archive::parse(spec, &read(&path))
         .and_then(|table| parse(&table))
         .unwrap_or_else(|e| panic!("parse {}: {e}", path.display()))
 }
@@ -324,14 +325,14 @@ fn merge_hypercall_census(children: &[Child]) -> HypercallCensus {
 fn firmware_reextracts_byte_identical_census_rows() {
     let root = workspace_root();
     let committed = root.join("docs/reference/lv2");
-    let pup_table = archive::parse(&PUP, &read(&committed.join(PUP.file())))
+    let pup_table = cellgov_archive::parse(&PUP, &read(&committed.join(PUP.file())))
         .expect("parse committed PUP table");
-    let pups = archive::pup_rows(&pup_table);
+    let pups = cellgov_archive::pup_rows(&pup_table);
     let firmware_by_pup: BTreeMap<String, String> = pups
         .iter()
         .map(|row| (row.pup_sha256.clone(), row.fw.clone()))
         .collect();
-    let kernel_table = archive::parse(&KERNEL, &read(&committed.join(KERNEL.file())))
+    let kernel_table = cellgov_archive::parse(&KERNEL, &read(&committed.join(KERNEL.file())))
         .expect("parse committed kernel table");
     let kernels = archive::kernel_rows(&kernel_table).expect("read committed kernel rows");
     let stored = stored_kernels(root);
@@ -434,13 +435,13 @@ fn firmware_reextracts_byte_identical_hypercall_rows() {
     let root = workspace_root();
     let lv2 = root.join("docs/reference/lv2");
     let committed = root.join("docs/reference/lv1");
-    let pup_table =
-        archive::parse(&PUP, &read(&lv2.join(PUP.file()))).expect("parse committed PUP table");
-    let firmware_by_pup: BTreeMap<String, String> = archive::pup_rows(&pup_table)
+    let pup_table = cellgov_archive::parse(&PUP, &read(&lv2.join(PUP.file())))
+        .expect("parse committed PUP table");
+    let firmware_by_pup: BTreeMap<String, String> = cellgov_archive::pup_rows(&pup_table)
         .into_iter()
         .map(|row| (row.pup_sha256, row.fw))
         .collect();
-    let kernel_table = archive::parse(&KERNEL, &read(&lv2.join(KERNEL.file())))
+    let kernel_table = cellgov_archive::parse(&KERNEL, &read(&lv2.join(KERNEL.file())))
         .expect("parse committed kernel table");
     let kernels = archive::kernel_rows(&kernel_table).expect("read committed kernel rows");
     let stored = stored_kernels(root);

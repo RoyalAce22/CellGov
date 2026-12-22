@@ -7,7 +7,7 @@ use cellgov_lv1::{ReadBasis, RepositoryRead};
 use cellgov_ps3_abi::lv1::repository::{AbsentNode, RepositoryKey, RepositoryNode, SecondValue};
 use cellgov_ps3_abi::lv1::storage_registration::{mask_devices, registration};
 
-use cellgov_lv2_archive::{self as archive, ArchiveError, PupRow, Table, NONE};
+use cellgov_archive::{checked_rows, render, ArchiveError, PupRow, Table, NONE};
 
 use super::spec::{REPOSITORY, REPOSITORY_READ, REPOSITORY_UNOBSERVED};
 
@@ -674,7 +674,7 @@ pub fn repository_read_tsv(rows: &[RepositoryReadRow]) -> Result<String, Archive
             cells
         })
         .collect();
-    archive::render(&REPOSITORY_READ, &cells)
+    render(&REPOSITORY_READ, &cells)
 }
 
 /// Renders `repository.tsv`.
@@ -700,17 +700,17 @@ pub fn repository_tsv(rows: &[RepositoryRow]) -> Result<String, ArchiveError> {
             cells
         })
         .collect();
-    archive::render(&REPOSITORY, &cells)
+    render(&REPOSITORY, &cells)
 }
 
 /// The typed rows of a parsed `repository_read.tsv`.
 ///
 /// # Errors
 ///
-/// Returns the [`archive::checked_rows`] refusal when `table` does not
+/// Returns the [`checked_rows`] refusal when `table` does not
 /// hold the columns and the cell kinds of [`REPOSITORY_READ`].
 pub fn repository_read_rows(table: &Table) -> Result<Vec<RepositoryReadRow>, ArchiveError> {
-    archive::checked_rows(&REPOSITORY_READ, table)?
+    checked_rows(&REPOSITORY_READ, table)?
         .iter()
         .map(|row| {
             let hex_or_none = |index| row.optional(index)?.map(|_| row.hex64(index)).transpose();

@@ -4,12 +4,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use cellgov_archive::{OwnerClass, FIRMWARE};
 use cellgov_facts_archive::{
     self as archive, FactTables, TableTexts, TagKind, EVIDENCE, FACT, FACT_CITATION, FACT_TAG,
     GATE, REGENERATE, ROW_GATE, SCHEMA_VERSION, STATUSES, TAG, TAG_KINDS,
 };
 use cellgov_lv1_archive::HYPERCALL;
-use cellgov_lv2_archive::{self as lv2_archive, OwnerClass, FIRMWARE, PRESENCE};
+use cellgov_lv2_archive::PRESENCE;
 
 const README_TEMPLATE: &str = include_str!("templates/README.md.template");
 
@@ -51,7 +52,7 @@ fn committed_tables() -> FactTables {
 
 fn hypercall_names() -> BTreeSet<String> {
     let text = read(&reference_dir("lv1").join(HYPERCALL.file()));
-    let table = lv2_archive::parse(&HYPERCALL, &text).unwrap_or_else(|e| panic!("{e}"));
+    let table = cellgov_archive::parse(&HYPERCALL, &text).unwrap_or_else(|e| panic!("{e}"));
     let name = HYPERCALL
         .columns
         .iter()
@@ -61,13 +62,13 @@ fn hypercall_names() -> BTreeSet<String> {
         .rows
         .iter()
         .map(|row| row[name].clone())
-        .filter(|cell| cell != lv2_archive::NONE)
+        .filter(|cell| cell != cellgov_archive::NONE)
         .collect()
 }
 
 fn syscall_numbers() -> BTreeSet<u64> {
     let text = read(&reference_dir("lv2").join(PRESENCE.file()));
-    let table = lv2_archive::parse(&PRESENCE, &text).unwrap_or_else(|e| panic!("{e}"));
+    let table = cellgov_archive::parse(&PRESENCE, &text).unwrap_or_else(|e| panic!("{e}"));
     table
         .rows
         .iter()
@@ -133,7 +134,10 @@ fn readme() -> String {
             ("evidence", label_list(EVIDENCE)),
             ("statuses", label_list(STATUSES)),
             ("tag_kinds", label_list(TAG_KINDS)),
-            ("sqlite_version", lv2_archive::SQLITE_VERSION.to_string()),
+            (
+                "sqlite_version",
+                cellgov_archive::SQLITE_VERSION.to_string(),
+            ),
             ("shared_table_dir", archive::SHARED_TABLE_DIR.to_string()),
             ("schema_version", SCHEMA_VERSION.to_string()),
             ("manifest_rows", manifest_rows.join("\n")),

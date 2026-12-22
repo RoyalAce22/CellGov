@@ -37,7 +37,7 @@ fn refs_sets_the_reference_and_keeps_the_other_fields() {
 }
 
 #[test]
-fn the_shared_foreign_keys_reference_their_target_tables() {
+fn the_pup_foreign_key_references_the_pup_table() {
     assert_eq!(
         PUP_SHA256_FK,
         Column {
@@ -45,15 +45,6 @@ fn the_shared_foreign_keys_reference_their_target_tables() {
             kind: ColumnKind::Sha256,
             nullable: false,
             references: Some(("pup", "pup_sha256")),
-        }
-    );
-    assert_eq!(
-        ORDINAL_ROUTE_FK,
-        Column {
-            name: "ordinal",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: Some(("route", "ordinal")),
         }
     );
 }

@@ -1,7 +1,7 @@
 //! The LV1 hypercall tables: `hypercall_site.tsv`,
 //! `hypercall_unresolved.tsv` and `hypercall.tsv`.
 
-use cellgov_lv2_archive::{Column, ColumnKind, OwnerClass, TableSpec, PUP_SHA256_FK};
+use cellgov_archive::{Column, ColumnKind, OwnerClass, TableSpec, PUP_SHA256_FK};
 
 use super::schema::{GATE, REGENERATE};
 

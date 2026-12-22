@@ -1,5 +1,5 @@
 use super::*;
-use cellgov_lv2_archive::{ArchiveError, Column, ColumnKind, Table, TableSpec};
+use cellgov_archive::{ArchiveError, Column, ColumnKind, Table, TableSpec};
 
 type Read = fn(&Table) -> Result<usize, ArchiveError>;
 

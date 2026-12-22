@@ -7,6 +7,10 @@ can skip them. A drift test keeps each generated table equal to the
 command that writes it, so regenerate a table with its command and
 never edit it by hand.
 
+The LV1, LV2 and facts archives are text tables in one format. The
+`cellgov_archive` crate holds that format and the firmware and PUP
+tables that more than one archive refers to.
+
 ## titles/
 
 [titles/README.md](titles/README.md) is the compatibility matrix: one

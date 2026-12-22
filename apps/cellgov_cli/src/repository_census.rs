@@ -52,12 +52,12 @@ enum RepositoryCensusError {
     #[error("parse existing {}: {source}", REPOSITORY_READ.name)]
     Parse {
         #[source]
-        source: archive::ArchiveError,
+        source: cellgov_archive::ArchiveError,
     },
     #[error("render {}: {source}", REPOSITORY_READ.name)]
     Render {
         #[source]
-        source: archive::ArchiveError,
+        source: cellgov_archive::ArchiveError,
     },
     #[error("create output directory {}: {source}", path.display())]
     CreateOutput {
@@ -295,7 +295,7 @@ fn load_existing(path: &Path) -> Result<Vec<RepositoryReadRow>, RepositoryCensus
             })
         }
     };
-    archive::parse(&REPOSITORY_READ, &text)
+    cellgov_archive::parse(&REPOSITORY_READ, &text)
         .and_then(|table| lv1_archive::repository_read_rows(&table))
         .map_err(|source| RepositoryCensusError::Parse { source })
 }

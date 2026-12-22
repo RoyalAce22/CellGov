@@ -1,6 +1,7 @@
 //! Joins syscall names from the sources in `name.tsv`. [`conflict_rows`]
 //! keeps all names when sources disagree.
 
+use cellgov_archive::{render, ArchiveError, Table, NONE};
 use std::collections::{BTreeMap, BTreeSet};
 
 use cellgov_ps3_abi::lv2::syscall::{
@@ -8,7 +9,6 @@ use cellgov_ps3_abi::lv2::syscall::{
 };
 
 use super::spec::{CONFLICTS, NAME};
-use super::table::{render, ArchiveError, Table, NONE};
 
 /// The citation alias of the psdevwiki page every `psdevwiki` row refers
 /// to, [PS3DEVWIKI-LV2-SYSCALLS s:LV2_Syscalls].

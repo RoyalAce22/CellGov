@@ -1,8 +1,9 @@
 //! The committed `pup.tsv` and `kernel.tsv`, compiled in once for every
 //! command that reads them.
 
+use cellgov_archive::{PupRow, PupTsvError};
 use cellgov_install::manifest::{sha256_of, Sha256};
-use cellgov_lv2_archive::{self as archive, PupRow, PupTsvError};
+use cellgov_lv2_archive::{self as archive};
 
 const PUP_TSV: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -25,7 +26,7 @@ pub(crate) struct CommittedPupError(#[from] PupTsvError);
 ///
 /// Returns [`CommittedPupError`] if the table fails to parse or breaks a row invariant.
 pub(crate) fn committed_pup_rows() -> Result<Vec<PupRow>, CommittedPupError> {
-    Ok(archive::checked_pup_rows(PUP_TSV)?)
+    Ok(cellgov_archive::checked_pup_rows(PUP_TSV)?)
 }
 
 /// Why [`check_committed_kernel`] refuses a kernel ELF.
@@ -34,7 +35,7 @@ pub(crate) enum CommittedKernelError {
     #[error("parse compiled kernel.tsv: {source}")]
     KernelTable {
         #[source]
-        source: archive::ArchiveError,
+        source: cellgov_archive::ArchiveError,
     },
     #[error(transparent)]
     Verdict(#[from] archive::KernelElfError),
@@ -51,7 +52,7 @@ pub(crate) fn check_committed_kernel(
     pup_sha256: &str,
     elf: &[u8],
 ) -> Result<(), CommittedKernelError> {
-    let kernels = archive::parse(&archive::KERNEL, KERNEL_TSV)
+    let kernels = cellgov_archive::parse(&archive::KERNEL, KERNEL_TSV)
         .and_then(|table| archive::kernel_rows(&table))
         .map_err(|source| CommittedKernelError::KernelTable { source })?;
     let elf_sha256 = Sha256(sha256_of(elf)).to_hex();

@@ -1,10 +1,10 @@
+use cellgov_archive::{check_references, parse};
 use std::collections::BTreeSet;
 
 use cellgov_ps3_abi::lv2::syscall;
 use strum::VariantArray;
 
 use super::*;
-use crate::table::{check_references, parse};
 use cellgov_lv2::request::Lv2RequestKind;
 
 #[test]

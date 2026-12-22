@@ -1,12 +1,13 @@
 //! Shared arrange and assert steps for the census emitter tests.
 
-use cellgov_lv2_archive::{self as archive, KernelElfError, PupRow};
+use cellgov_archive::PupRow;
+use cellgov_lv2_archive::{self as archive, KernelElfError};
 
 use crate::lv2_tables::CommittedKernelError;
 
 /// A committed `pup.tsv` row that `kernel.tsv` holds no row for.
 pub(crate) fn pup_with_no_kernel_row() -> PupRow {
-    let table = archive::parse(&archive::KERNEL, crate::lv2_tables::KERNEL_TSV)
+    let table = cellgov_archive::parse(&archive::KERNEL, crate::lv2_tables::KERNEL_TSV)
         .expect("compiled kernel table");
     let kernels = archive::kernel_rows(&table).expect("compiled kernel rows");
     crate::lv2_tables::committed_pup_rows()

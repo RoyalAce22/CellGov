@@ -13,14 +13,15 @@ workspace = true
 
 [dependencies]
 cellgov_lv1 = { path = "../cellgov_lv1" }
-# The table machinery and the shared firmware tables. One way only:
-# cellgov_lv2_archive never depends on this crate.
-cellgov_lv2_archive = { path = "../cellgov_lv2_archive" }
+# The table format, its SQL, and the shared firmware tables.
+cellgov_archive = { path = "../cellgov_archive" }
 cellgov_ps3_abi = { path = "../cellgov_ps3_abi" }
 thiserror = "2"
 
 [dev-dependencies]
 cellgov_event = { path = "../cellgov_event" }
+# The kernel table that the hypercall census refers to.
+cellgov_lv2_archive = { path = "../cellgov_lv2_archive" }
 # Finds each microtest and its reference capture by ID.
 cellgov_micro_suite = { path = "../cellgov_micro_suite" }
 # The drift tests' write mode (`CELLGOV_REGENERATE=1`).

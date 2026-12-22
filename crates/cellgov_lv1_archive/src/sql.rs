@@ -3,7 +3,7 @@
 //! The database holds the shared firmware and PUP tables too, so each
 //! reference resolves inside it.
 
-use cellgov_lv2_archive::{create_table_sql, import_sql, sql_banner};
+use cellgov_archive::{create_table_sql, import_sql, sql_banner};
 
 use super::spec::{GATE, REGENERATE, SCHEMA_VERSION, SHARED_TABLES, TABLES};
 

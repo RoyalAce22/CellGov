@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use cellgov_ps3_abi::lv1::call::{self, AliasSource};
 use cellgov_ps3_abi::lv1::table::{self as lv1_table, TableEntry};
 
-use cellgov_lv2_archive::{self as archive, ArchiveError, ExtractionError, PupRow, Table, NONE};
+use cellgov_archive::{checked_rows, render, ArchiveError, PupRow, Table, NONE};
 
 use super::spec::{HYPERCALL, HYPERCALL_SITE, HYPERCALL_UNRESOLVED};
 
@@ -247,6 +247,14 @@ fn name_family(name: &str) -> (&'static str, &'static str) {
     }
 }
 
+/// A row of `hypercall_site.tsv` names a PUP that `pup.tsv` does not record.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("existing {}.tsv row names PUP {pup_sha256}, which is absent from pup.tsv", HYPERCALL_SITE.name)]
+pub struct UnknownSitePup {
+    /// The PUP digest the row names.
+    pub pup_sha256: String,
+}
+
 /// One row per number that a scanned kernel calls or that `answered`
 /// holds, ascending by number. A number in `answered` has the state
 /// [`HypercallState::Answered`].
@@ -257,13 +265,12 @@ fn name_family(name: &str) -> (&'static str, &'static str) {
 ///
 /// # Errors
 ///
-/// [`ExtractionError::ExistingPupReference`] when a site row names a PUP
-/// that `pups` does not hold.
+/// [`UnknownSitePup`] when a site row names a PUP that `pups` does not hold.
 pub fn hypercall_rows(
     sites: &[HypercallSiteRow],
     pups: &[PupRow],
     answered: &BTreeSet<u64>,
-) -> Result<Vec<HypercallRow>, ExtractionError> {
+) -> Result<Vec<HypercallRow>, UnknownSitePup> {
     let fw_of: BTreeMap<&str, &str> = pups
         .iter()
         .map(|row| (row.pup_sha256.as_str(), row.fw.as_str()))
@@ -271,12 +278,11 @@ pub fn hypercall_rows(
     // number -> fw -> the most sites one PUP of that version holds.
     let mut called: BTreeMap<u64, BTreeMap<&str, usize>> = BTreeMap::new();
     for row in sites {
-        let fw = fw_of.get(row.pup_sha256.as_str()).ok_or_else(|| {
-            ExtractionError::ExistingPupReference {
-                table: HYPERCALL_SITE.name,
+        let fw = fw_of
+            .get(row.pup_sha256.as_str())
+            .ok_or_else(|| UnknownSitePup {
                 pup_sha256: row.pup_sha256.clone(),
-            }
-        })?;
+            })?;
         let count = called.entry(row.number).or_default().entry(fw).or_default();
         *count = (*count).max(row.sites.len());
     }
@@ -315,13 +321,13 @@ pub fn hypercall_rows(
 ///
 /// # Errors
 ///
-/// Returns the [`archive::checked_rows`] refusal when `table` does not
+/// Returns the [`checked_rows`] refusal when `table` does not
 /// hold the columns and the cell kinds of [`HYPERCALL`].
 pub fn census_answered(table: &Table) -> Result<BTreeSet<u64>, ArchiveError> {
     const NUMBER: usize = 0;
     const STATE: usize = 10;
     let mut answered = BTreeSet::new();
-    for row in archive::checked_rows(&HYPERCALL, table)? {
+    for row in checked_rows(&HYPERCALL, table)? {
         if row.text(STATE)? == HypercallState::Answered.label() {
             answered.insert(row.integer(NUMBER)?);
         }
@@ -367,17 +373,17 @@ pub fn hypercall_tsv(rows: &[HypercallRow]) -> Result<String, ArchiveError> {
             ]
         })
         .collect();
-    archive::render(&HYPERCALL, &cells)
+    render(&HYPERCALL, &cells)
 }
 
 /// The typed rows of a parsed `hypercall_site.tsv`.
 ///
 /// # Errors
 ///
-/// Returns the [`archive::checked_rows`] refusal when `table` does not
+/// Returns the [`checked_rows`] refusal when `table` does not
 /// hold the columns and the cell kinds of [`HYPERCALL_SITE`].
 pub fn hypercall_site_rows(table: &Table) -> Result<Vec<HypercallSiteRow>, ArchiveError> {
-    archive::checked_rows(&HYPERCALL_SITE, table)?
+    checked_rows(&HYPERCALL_SITE, table)?
         .iter()
         .map(|row| {
             Ok(HypercallSiteRow {
@@ -393,12 +399,12 @@ pub fn hypercall_site_rows(table: &Table) -> Result<Vec<HypercallSiteRow>, Archi
 ///
 /// # Errors
 ///
-/// Returns the [`archive::checked_rows`] refusal when `table` does not
+/// Returns the [`checked_rows`] refusal when `table` does not
 /// hold the columns and the cell kinds of [`HYPERCALL_UNRESOLVED`].
 pub fn hypercall_unresolved_rows(
     table: &Table,
 ) -> Result<Vec<HypercallUnresolvedRow>, ArchiveError> {
-    archive::checked_rows(&HYPERCALL_UNRESOLVED, table)?
+    checked_rows(&HYPERCALL_UNRESOLVED, table)?
         .iter()
         .map(|row| {
             Ok(HypercallUnresolvedRow {
@@ -427,7 +433,7 @@ pub fn hypercall_site_tsv(rows: &[HypercallSiteRow]) -> Result<String, ArchiveEr
             ]
         })
         .collect();
-    archive::render(&HYPERCALL_SITE, &cells)
+    render(&HYPERCALL_SITE, &cells)
 }
 
 /// Renders `hypercall_unresolved.tsv`, sorted by PUP.
@@ -451,7 +457,7 @@ pub fn hypercall_unresolved_tsv(rows: &[HypercallUnresolvedRow]) -> Result<Strin
             ]
         })
         .collect();
-    archive::render(&HYPERCALL_UNRESOLVED, &cells)
+    render(&HYPERCALL_UNRESOLVED, &cells)
 }
 
 fn list_cell(values: &[u64]) -> String {

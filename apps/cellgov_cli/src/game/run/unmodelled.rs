@@ -1,8 +1,9 @@
 //! Reports unsupported syscalls with data from the LV2 archive as one JSON line.
 
+use cellgov_archive::parse;
 use cellgov_core::Runtime;
 use cellgov_lv2_archive::{
-    caller_rows, census_class_label, gate_rows, name_rows, parse, takes_caller_evidence,
+    caller_rows, census_class_label, gate_rows, name_rows, takes_caller_evidence,
     unmodelled_syscalls, UnmodelledSyscall, CALLER, CAPABILITY_GATE, NAME,
 };
 use serde::Serialize;

@@ -1,9 +1,9 @@
 //! This module defines the archive rows extracted from LV2 kernels.
 
+use cellgov_archive::{checked_rows, render_sorted, ArchiveError, Table, NONE};
 use std::collections::BTreeMap;
 
 use super::spec::{CAPABILITY_GATE, CENSUS, KERNEL, PRESENCE, STUB, SUBENTRY};
-use super::table::{self, ArchiveError, Table, NONE};
 
 /// Records the extraction class of an ordinal or packet dispatch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -394,10 +394,10 @@ pub fn presence_rows(
 ///
 /// # Errors
 ///
-/// Returns the [`table::checked_rows`] refusal when `table` does not
+/// Returns the [`checked_rows`] refusal when `table` does not
 /// hold the columns and the cell kinds of [`KERNEL`].
 pub fn kernel_rows(table: &Table) -> Result<Vec<KernelRow>, ArchiveError> {
-    table::checked_rows(&KERNEL, table)?
+    checked_rows(&KERNEL, table)?
         .iter()
         .map(|row| {
             Ok(KernelRow {
@@ -421,10 +421,10 @@ pub fn kernel_rows(table: &Table) -> Result<Vec<KernelRow>, ArchiveError> {
 ///
 /// # Errors
 ///
-/// Returns the [`table::checked_rows`] refusal when `table` does not
+/// Returns the [`checked_rows`] refusal when `table` does not
 /// hold the columns and the cell kinds of [`STUB`].
 pub fn stub_rows(table: &Table) -> Result<Vec<StubRow>, ArchiveError> {
-    table::checked_rows(&STUB, table)?
+    checked_rows(&STUB, table)?
         .iter()
         .map(|row| {
             Ok(StubRow {
@@ -444,10 +444,10 @@ pub fn stub_rows(table: &Table) -> Result<Vec<StubRow>, ArchiveError> {
 ///
 /// # Errors
 ///
-/// Returns the [`table::checked_rows`] refusal when `table` does not
+/// Returns the [`checked_rows`] refusal when `table` does not
 /// hold the columns and the cell kinds of [`CENSUS`].
 pub fn census_rows(table: &Table) -> Result<Vec<CensusRow>, ArchiveError> {
-    table::checked_rows(&CENSUS, table)?
+    checked_rows(&CENSUS, table)?
         .iter()
         .map(|row| {
             Ok(CensusRow {
@@ -465,10 +465,10 @@ pub fn census_rows(table: &Table) -> Result<Vec<CensusRow>, ArchiveError> {
 ///
 /// # Errors
 ///
-/// Returns the [`table::checked_rows`] refusal when `table` does not
+/// Returns the [`checked_rows`] refusal when `table` does not
 /// hold the columns and the cell kinds of [`SUBENTRY`].
 pub fn subentry_rows(table: &Table) -> Result<Vec<SubentryRow>, ArchiveError> {
-    table::checked_rows(&SUBENTRY, table)?
+    checked_rows(&SUBENTRY, table)?
         .iter()
         .map(|row| {
             Ok(SubentryRow {
@@ -487,10 +487,10 @@ pub fn subentry_rows(table: &Table) -> Result<Vec<SubentryRow>, ArchiveError> {
 ///
 /// # Errors
 ///
-/// Returns the [`table::checked_rows`] refusal when `table` does not
+/// Returns the [`checked_rows`] refusal when `table` does not
 /// hold the columns and the cell kinds of [`CAPABILITY_GATE`].
 pub fn gate_rows(table: &Table) -> Result<Vec<GateRow>, ArchiveError> {
-    table::checked_rows(&CAPABILITY_GATE, table)?
+    checked_rows(&CAPABILITY_GATE, table)?
         .iter()
         .map(|row| {
             Ok(GateRow {
@@ -510,7 +510,7 @@ pub fn gate_rows(table: &Table) -> Result<Vec<GateRow>, ArchiveError> {
 ///
 /// Returns [`ArchiveError`] when a row violates the frozen schema.
 pub fn kernel_tsv(rows: &[KernelRow]) -> Result<String, ArchiveError> {
-    table::render_sorted(&KERNEL, rows.iter().map(KernelRow::cells).collect())
+    render_sorted(&KERNEL, rows.iter().map(KernelRow::cells).collect())
 }
 
 /// Canonicalizes stub rows by source PUP and descriptor.
@@ -519,7 +519,7 @@ pub fn kernel_tsv(rows: &[KernelRow]) -> Result<String, ArchiveError> {
 ///
 /// Returns [`ArchiveError`] when a row violates the frozen schema.
 pub fn stub_tsv(rows: &[StubRow]) -> Result<String, ArchiveError> {
-    table::render_sorted(&STUB, rows.iter().map(StubRow::cells).collect())
+    render_sorted(&STUB, rows.iter().map(StubRow::cells).collect())
 }
 
 /// Canonicalizes census rows by firmware version and ordinal.
@@ -528,7 +528,7 @@ pub fn stub_tsv(rows: &[StubRow]) -> Result<String, ArchiveError> {
 ///
 /// Returns [`ArchiveError`] when a row violates the frozen schema.
 pub fn census_tsv(rows: &[CensusRow]) -> Result<String, ArchiveError> {
-    table::render_sorted(&CENSUS, rows.iter().map(CensusRow::cells).collect())
+    render_sorted(&CENSUS, rows.iter().map(CensusRow::cells).collect())
 }
 
 /// Canonicalizes subentry rows by PUP, ordinal, and packet.
@@ -537,7 +537,7 @@ pub fn census_tsv(rows: &[CensusRow]) -> Result<String, ArchiveError> {
 ///
 /// Returns [`ArchiveError`] when a row violates the frozen schema.
 pub fn subentry_tsv(rows: &[SubentryRow]) -> Result<String, ArchiveError> {
-    table::render_sorted(&SUBENTRY, rows.iter().map(SubentryRow::cells).collect())
+    render_sorted(&SUBENTRY, rows.iter().map(SubentryRow::cells).collect())
 }
 
 /// Canonicalizes capability-gate rows by PUP and ordinal.
@@ -546,7 +546,7 @@ pub fn subentry_tsv(rows: &[SubentryRow]) -> Result<String, ArchiveError> {
 ///
 /// Returns [`ArchiveError`] when a row violates the frozen schema.
 pub fn gate_tsv(rows: &[GateRow]) -> Result<String, ArchiveError> {
-    table::render_sorted(&CAPABILITY_GATE, rows.iter().map(GateRow::cells).collect())
+    render_sorted(&CAPABILITY_GATE, rows.iter().map(GateRow::cells).collect())
 }
 
 /// Canonicalizes ordinal presence rows by ordinal.
@@ -555,7 +555,7 @@ pub fn gate_tsv(rows: &[GateRow]) -> Result<String, ArchiveError> {
 ///
 /// Returns [`ArchiveError`] when a row violates the frozen schema.
 pub fn presence_tsv(rows: &[PresenceRow]) -> Result<String, ArchiveError> {
-    table::render_sorted(&PRESENCE, rows.iter().map(PresenceRow::cells).collect())
+    render_sorted(&PRESENCE, rows.iter().map(PresenceRow::cells).collect())
 }
 
 fn hex32(value: u32) -> String {

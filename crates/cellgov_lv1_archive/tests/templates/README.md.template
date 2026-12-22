@@ -269,7 +269,7 @@ values, because one row holds one state and one answer per key.
 
 ## Table rules
 
-The loader in `cellgov_lv2_archive` refuses a table of this archive on
+The loader in `cellgov_archive` refuses a table of this archive on
 the rules the LV2 archive's [table rules](../lv2/README.md#table-rules)
 list.
 

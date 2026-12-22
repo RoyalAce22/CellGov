@@ -1,8 +1,7 @@
 //! The handling tables: `arm.tsv`, `route.tsv` and the curated `behavior.tsv`, with their label sets.
 
-use super::schema::{
-    Column, ColumnKind, OwnerClass, TableSpec, GATE, ORDINAL_ROUTE_FK, REGENERATE,
-};
+use super::schema::{GATE, ORDINAL_ROUTE_FK, REGENERATE};
+use cellgov_archive::{Column, ColumnKind, OwnerClass, TableSpec};
 
 /// Labels of `route.route`; [`Route::label`](crate::Route::label) pins the order.
 pub const ROUTE_LABELS: &[&str] = &["typed", "routed", "null_backend", "runtime_fast_path"];

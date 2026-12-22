@@ -1,7 +1,7 @@
 //! The LV1 repository tables: `repository_read.tsv` and
 //! `repository.tsv`.
 
-use cellgov_lv2_archive::{Column, ColumnKind, OwnerClass, TableSpec, PUP_SHA256_FK};
+use cellgov_archive::{Column, ColumnKind, OwnerClass, TableSpec, PUP_SHA256_FK};
 
 use super::schema::{GATE, REGENERATE};
 

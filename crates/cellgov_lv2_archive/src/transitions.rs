@@ -1,10 +1,10 @@
 //! Cross-version LV2 census transitions.
 
+use cellgov_archive::{render, ArchiveError, FirmwareRow, NONE};
 use std::collections::BTreeMap;
 
 use super::spec::TRANSITIONS;
-use super::table::{self, ArchiveError, NONE};
-use super::{CensusClass, CensusRow, FirmwareRow, GateRow, GateState};
+use super::{CensusClass, CensusRow, GateRow, GateState};
 
 /// Classifies whether an adjacent firmware pair has source data on both sides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,7 +123,7 @@ pub fn transitions_tsv(rows: &[TransitionRow]) -> Result<String, ArchiveError> {
         .enumerate()
         .map(|(record, row)| row.cells(record))
         .collect();
-    table::render(&TRANSITIONS, &cells)
+    render(&TRANSITIONS, &cells)
 }
 
 fn compare_pair(

@@ -1,10 +1,10 @@
 //! CellGov's handling of every LV2 ordinal: the rows of `route.tsv` and `arm.tsv`.
 
+use cellgov_archive::{render, ArchiveError, NONE};
 use cellgov_ps3_abi::lv2::syscall::SYSCALL_TABLE_SLOTS;
 use strum::VariantArray;
 
 use super::spec::{ARM, ROUTE};
-use super::table::{render, ArchiveError, NONE};
 use cellgov_lv2::request::fidelity::{ArmFidelity, ROUTED_UNSUPPORTED_ARMS};
 use cellgov_lv2::request::{classify, Lv2Request, Lv2RequestKind, RUNTIME_FAST_PATH};
 

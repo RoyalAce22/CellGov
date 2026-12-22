@@ -1,3 +1,4 @@
+use cellgov_archive::{parse, render, ArchiveError, NONE};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -10,7 +11,7 @@ use cellgov_mem::GuestMemory;
 use cellgov_time::GuestTicks;
 
 use super::*;
-use crate::{parse, render, route_rows, ArchiveError, Route, RouteRow, BEHAVIOR, NONE};
+use crate::{route_rows, Route, RouteRow, BEHAVIOR};
 
 /// The guest the zero probe dispatches against: flat zeroed memory from
 /// address 0, every in-bounds range writable, the clock at zero.

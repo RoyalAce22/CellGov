@@ -2,8 +2,7 @@
 //! The `lv2_archive` integration test checks the generated files and rewrites
 //! them under `CELLGOV_REGENERATE=1`.
 //!
-//! Nothing here opens a file, and the runtime never calls this crate. `cellgov_lv1_archive` uses
-//! this crate, and this crate never depends on it.
+//! Nothing here opens a file, and the runtime never calls this crate.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(
@@ -22,14 +21,11 @@ mod caller;
 mod census;
 mod coverage;
 mod extraction;
-mod firmware;
 mod handling;
 mod name;
 mod oracle_gap;
-mod pup;
 mod spec;
 mod sql;
-mod table;
 mod transitions;
 mod unmodelled;
 
@@ -57,10 +53,6 @@ pub use extraction::{
     select_pup, selector_slot_name, subentry_digest, validate_existing, ExtractedRows,
     ExtractionError, KernelElfError, PupExtraction,
 };
-pub use firmware::{
-    check_firmware_rows, firmware_rows, is_version_key, FirmwareRole, FirmwareRow,
-    FirmwareTableError,
-};
 pub use handling::{
     arm_rows, arm_tsv, route_rows, route_tsv, ArmRow, HandlingCounts, Route, RouteRow,
 };
@@ -72,22 +64,17 @@ pub use oracle_gap::{
     overlay_text, parse_overlay, unbound_ordinals, OverlayParseError, OVERLAY_ORDINAL_HEADER,
     OVERLAY_REVISION_KEY,
 };
-pub use pup::{check_pup_rows, checked_pup_rows, pup_rows, PupRow, PupTableError, PupTsvError};
 pub use spec::{
-    files, manifest, Column, ColumnKind, ManifestRow, OwnerClass, TableSpec, View, ARM, BEHAVIOR,
-    BEHAVIOR_GATE, CALLER, CALLER_GATE, CALLER_REGENERATE, CALLER_UNRESOLVED, CAPABILITY_GATE,
-    CENSUS, CENSUS_CLASSES, CENSUS_GATE, CENSUS_REGENERATE, COMPARISON_STATES, CONFLICTS, COVERAGE,
-    COVERAGE_SCOPES, DISAGREEMENTS, DISCOVERY_CONFIDENCE, DISCOVERY_METHODS, DISPATCH_SHAPES,
-    ENTRY_FORMATS, EXCEPTIONS, FIDELITY_LABELS, FIRMWARE, FIRMWARE_GATE, FIRMWARE_ROLES, GATE,
+    files, manifest, ARM, BEHAVIOR, BEHAVIOR_GATE, CALLER, CALLER_GATE, CALLER_REGENERATE,
+    CALLER_UNRESOLVED, CAPABILITY_GATE, CENSUS, CENSUS_CLASSES, CENSUS_GATE, CENSUS_REGENERATE,
+    COMPARISON_STATES, CONFLICTS, COVERAGE, COVERAGE_SCOPES, DISAGREEMENTS, DISCOVERY_CONFIDENCE,
+    DISCOVERY_METHODS, DISPATCH_SHAPES, ENTRY_FORMATS, EXCEPTIONS, FIDELITY_LABELS, GATE,
     GATE_STATES, KERNEL, NAME, NAME_GATE, NAME_REGENERATE, NAME_SOURCES, ORDINAL_ROUTE_FK,
-    PRESENCE, PRIMARY_LABELS, PRIORITY, PROVENANCE_KINDS, PUP, PUP_GATE, PUP_SHA256_FK, REACH,
-    REGENERATE, ROUTE, ROUTE_LABELS, SCHEMA_VERSION, SELECTOR_SLOTS, STUB, SUBENTRY,
-    SUBENTRY_ATTRIBUTION, SUBENTRY_SOURCES, TABLES, TRANSITIONS, TRANSITION_KINDS, VIEWS,
+    PRESENCE, PRIMARY_LABELS, PRIORITY, PROVENANCE_KINDS, REACH, REGENERATE, ROUTE, ROUTE_LABELS,
+    SCHEMA_VERSION, SELECTOR_SLOTS, STUB, SUBENTRY, SUBENTRY_ATTRIBUTION, SUBENTRY_SOURCES, TABLES,
+    TRANSITIONS, TRANSITION_KINDS, VIEWS,
 };
-pub use sql::{build_sql, create_table_sql, import_sql, schema_sql, sql_banner, SQLITE_VERSION};
-pub use table::{
-    check_references, checked_rows, parse, render, ArchiveError, CheckedRow, Table, NONE,
-};
+pub use sql::{build_sql, schema_sql};
 pub use transitions::{
     transitions, transitions_tsv, ComparisonState, TransitionKind, TransitionRow,
 };

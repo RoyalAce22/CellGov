@@ -1,6 +1,7 @@
 //! The firmware caller tables: `caller.tsv`, `caller_unresolved.tsv` and `reach.tsv`.
 
-use super::schema::{Column, ColumnKind, OwnerClass, TableSpec, ORDINAL_ROUTE_FK, PUP_SHA256_FK};
+use super::schema::ORDINAL_ROUTE_FK;
+use cellgov_archive::{Column, ColumnKind, OwnerClass, TableSpec, PUP_SHA256_FK};
 
 /// Refreshes the firmware caller tables from installed modules.
 pub const CALLER_REGENERATE: &str =

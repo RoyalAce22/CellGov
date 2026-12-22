@@ -1,3 +1,4 @@
+use cellgov_archive::parse;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, RepositoryKey};
 
 use super::*;
@@ -34,7 +35,7 @@ fn every_basis_has_its_spec_label_and_round_trips_through_the_read_log() {
     for basis in BASES {
         let row = read_row(basis);
         let text = repository_read_tsv(std::slice::from_ref(&row)).unwrap();
-        let table = archive::parse(&REPOSITORY_READ, &text).unwrap();
+        let table = parse(&REPOSITORY_READ, &text).unwrap();
         assert_eq!(
             repository_read_rows(&table),
             Ok(vec![row]),

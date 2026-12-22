@@ -16,10 +16,10 @@ workspace = true
 test-support = []
 
 [dependencies]
+# The table format and its SQL.
+cellgov_archive = { path = "../cellgov_archive" }
 cellgov_facts_archive = { path = "../cellgov_facts_archive" }
 cellgov_lv1_archive = { path = "../cellgov_lv1_archive" }
-# The table machinery, the shared firmware and PUP tables and the
-# census table.
 cellgov_lv2_archive = { path = "../cellgov_lv2_archive" }
 cellgov_ps3_abi = { path = "../cellgov_ps3_abi" }
 # `bundled` compiles SQLite into the crate, so no host library is needed.

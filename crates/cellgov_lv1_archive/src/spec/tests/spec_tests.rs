@@ -1,5 +1,5 @@
 use super::*;
-use cellgov_lv2_archive::TableSpec;
+use cellgov_archive::TableSpec;
 
 /// The shared tables, then this archive's tables, in reference order.
 fn all_specs() -> Vec<&'static TableSpec> {

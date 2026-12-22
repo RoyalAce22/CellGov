@@ -1,9 +1,9 @@
 //! Coverage denominators over the extracted LV2 census.
 
+use cellgov_archive::{render, ArchiveError, NONE};
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::spec::COVERAGE;
-use super::table::{self, ArchiveError, NONE};
 use super::{CensusClass, CensusRow, Route, RouteRow};
 
 /// One extracted-surface coverage denominator.
@@ -111,7 +111,7 @@ pub fn coverage_rows(
 pub fn coverage_tsv(rows: &[CoverageRow]) -> Result<String, ArchiveError> {
     let mut cells: Vec<Vec<String>> = rows.iter().map(CoverageRow::cells).collect();
     cells.sort();
-    table::render(&COVERAGE, &cells)
+    render(&COVERAGE, &cells)
 }
 
 #[cfg(test)]

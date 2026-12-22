@@ -1,5 +1,5 @@
 use super::*;
-use cellgov_lv2_archive::TableSpec;
+use cellgov_archive::TableSpec;
 
 fn all_specs() -> Vec<&'static TableSpec> {
     SHARED_TABLES.iter().chain(TABLES).collect()

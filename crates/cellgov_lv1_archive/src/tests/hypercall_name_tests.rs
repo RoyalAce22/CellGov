@@ -1,7 +1,7 @@
 //! The source of each hypercall name, and the `name_source` column.
 
 use super::*;
-use cellgov_lv2_archive::parse;
+use cellgov_archive::parse;
 
 use NameSource::{CellGov, Header, Psdevwiki};
 

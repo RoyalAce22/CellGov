@@ -1,7 +1,7 @@
 use super::*;
-use crate::firmware::FirmwareRole;
 use crate::handling::Route;
 use crate::name::{Disagreement, NameSource};
+use cellgov_archive::{Column, ColumnKind, TableSpec};
 use cellgov_lv2::request::fidelity::ArmFidelity;
 
 fn all_specs() -> Vec<&'static TableSpec> {
@@ -62,14 +62,6 @@ fn the_enum_labels_are_the_code_labels_in_order() {
     assert_eq!(sources, NAME_SOURCES);
     let disagreements: Vec<&str> = Disagreement::ALL.iter().map(|d| d.label()).collect();
     assert_eq!(disagreements, DISAGREEMENTS);
-    // The null cell means no role, so it is not an enum label.
-    let roles: Vec<&str> = FirmwareRole::ALL
-        .iter()
-        .filter(|r| **r != FirmwareRole::None)
-        .map(|r| r.label())
-        .collect();
-    assert_eq!(roles, FIRMWARE_ROLES);
-    assert_eq!(FirmwareRole::None.label(), crate::NONE);
 }
 
 #[test]
@@ -112,7 +104,14 @@ fn the_manifest_lists_every_table_and_the_fixed_files_once() {
 }
 
 #[test]
-fn every_class_has_a_distinct_label() {
-    let labels: Vec<&str> = OwnerClass::ALL.iter().map(|c| c.label()).collect();
-    assert_eq!(labels, ["extracted", "generated", "curated", "attributed"]);
+fn the_ordinal_foreign_key_references_the_route_table() {
+    assert_eq!(
+        ORDINAL_ROUTE_FK,
+        Column {
+            name: "ordinal",
+            kind: ColumnKind::Integer,
+            nullable: false,
+            references: Some(("route", "ordinal")),
+        }
+    );
 }

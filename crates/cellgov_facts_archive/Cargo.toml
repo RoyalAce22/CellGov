@@ -12,13 +12,14 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-# The table machinery and the shared firmware table. One way only:
-# cellgov_lv2_archive never depends on this crate.
-cellgov_lv2_archive = { path = "../cellgov_lv2_archive" }
+# The table format, its SQL, and the shared firmware table.
+cellgov_archive = { path = "../cellgov_archive" }
 thiserror = "2"
 
 [dev-dependencies]
 # The hypercall table that an `hcall:` tag names a row of.
 cellgov_lv1_archive = { path = "../cellgov_lv1_archive" }
+# The syscall table that a `syscall:` tag names a row of.
+cellgov_lv2_archive = { path = "../cellgov_lv2_archive" }
 # The drift tests' write mode (`CELLGOV_REGENERATE=1`).
 cellgov_testkit = { path = "../cellgov_testkit" }

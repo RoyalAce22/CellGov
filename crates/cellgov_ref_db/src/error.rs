@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use cellgov_lv2_archive::ArchiveError;
+use cellgov_archive::ArchiveError;
 
 /// Why a build, a staleness check or a query fails.
 #[derive(Debug, thiserror::Error)]

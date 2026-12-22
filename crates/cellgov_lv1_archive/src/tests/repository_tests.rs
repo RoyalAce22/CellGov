@@ -1,3 +1,4 @@
+use cellgov_archive::parse;
 use cellgov_event::UnitId;
 use cellgov_lv1::RepositoryRead;
 use cellgov_ps3_abi::lv1::repository::{
@@ -289,7 +290,7 @@ fn bi_pu_index_0_and_index_1_are_two_read_rows_that_round_trip() {
         read_row(1, bi(b"pu", 0), 1, true),
     ];
     let text = repository_read_tsv(&rows).unwrap();
-    let parsed = repository_read_rows(&archive::parse(&REPOSITORY_READ, &text).unwrap()).unwrap();
+    let parsed = repository_read_rows(&parse(&REPOSITORY_READ, &text).unwrap()).unwrap();
     assert_eq!(parsed.len(), 2);
     assert_eq!(parsed[0], rows[1]);
     assert_eq!(parsed[1], rows[0]);
@@ -305,12 +306,12 @@ fn a_partition_id_with_bit_63_set_round_trips_through_both_tables() {
     };
     let reads = vec![read_row(1, key, 0, true)];
     let text = repository_read_tsv(&reads).unwrap();
-    let parsed = repository_read_rows(&archive::parse(&REPOSITORY_READ, &text).unwrap()).unwrap();
+    let parsed = repository_read_rows(&parse(&REPOSITORY_READ, &text).unwrap()).unwrap();
     assert_eq!(parsed, reads);
 
     let rows = repository_rows(&[node(key, 1)], &[], &reads, &[pup_row(1, "1.50")]).unwrap();
     let text = repository_tsv(&rows).unwrap();
-    let table = archive::parse(&REPOSITORY, &text).unwrap();
+    let table = parse(&REPOSITORY, &text).unwrap();
     assert_eq!(table.rows.len(), 1);
     assert_eq!(table.rows[0][0], "0x8000000000000001");
 }

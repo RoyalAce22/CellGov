@@ -12,6 +12,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# The table format, its SQL, and the shared firmware tables.
+cellgov_archive = { path = "../cellgov_archive" }
 cellgov_lv2 = { path = "../cellgov_lv2" }
 cellgov_ps3_abi = { path = "../cellgov_ps3_abi" }
 thiserror = "2"

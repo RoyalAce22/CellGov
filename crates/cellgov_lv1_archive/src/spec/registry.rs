@@ -1,6 +1,6 @@
 //! The table list and the manifest of every archive file.
 
-use cellgov_lv2_archive::{ManifestRow, OwnerClass, TableSpec, FIRMWARE, PUP};
+use cellgov_archive::{ManifestRow, OwnerClass, TableSpec, FIRMWARE, PUP};
 
 use super::hypercall::{HYPERCALL, HYPERCALL_SITE, HYPERCALL_UNRESOLVED};
 use super::repository::{REPOSITORY, REPOSITORY_READ};

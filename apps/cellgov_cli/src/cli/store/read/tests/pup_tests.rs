@@ -15,10 +15,10 @@ fn archive_row(hash: &str, fw: &str) -> ArchivePup {
 
 #[test]
 fn an_empty_archive_and_empty_data_verify_cleanly() {
-    use cellgov_lv2_archive::{self as archive, PUP};
+    use cellgov_archive::PUP;
 
-    let empty = archive::render(&PUP, &[]).expect("render a zero-row PUP table");
-    let rows = archive::checked_pup_rows(&empty).expect("a zero-row PUP table is valid");
+    let empty = cellgov_archive::render(&PUP, &[]).expect("render a zero-row PUP table");
+    let rows = cellgov_archive::checked_pup_rows(&empty).expect("a zero-row PUP table is valid");
     assert!(rows.is_empty());
     assert!(pup_set_is_clean(&[], &[], &[]));
 }

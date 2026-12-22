@@ -1,7 +1,7 @@
 //! Tests hypercall classification, joins, rendering and replacement of rows for a PUP.
 
 use super::*;
-use cellgov_lv2_archive::parse;
+use cellgov_archive::parse;
 
 fn pup(n: u8) -> String {
     format!("{n:02x}").repeat(32)
@@ -123,12 +123,14 @@ fn a_number_row_joins_the_call_table_the_kernels_and_the_hypervisor() {
 fn a_site_row_that_names_no_pup_is_refused() {
     let pups = [pup_row(1, "4.93")];
     let sites = [site(1, 74, &[0x10]), site(2, 91, &[0x20])];
+    let refused = hypercall_rows(&sites, &pups, &BTreeSet::new()).unwrap_err();
+    assert_eq!(refused, UnknownSitePup { pup_sha256: pup(2) });
     assert_eq!(
-        hypercall_rows(&sites, &pups, &BTreeSet::new()),
-        Err(ExtractionError::ExistingPupReference {
-            table: "hypercall_site",
-            pup_sha256: pup(2),
-        })
+        refused.to_string(),
+        format!(
+            "existing hypercall_site.tsv row names PUP {}, which is absent from pup.tsv",
+            pup(2)
+        )
     );
 }
 

@@ -1,10 +1,10 @@
 //! The caller tables for PPU syscall sites in firmware: `caller.tsv`,
 //! `caller_unresolved.tsv` and `reach.tsv`.
 
+use cellgov_archive::{checked_rows, render_sorted, ArchiveError, Table, NONE};
 use std::collections::BTreeSet;
 
 use super::spec::{CALLER, CALLER_UNRESOLVED, REACH};
-use super::table::{self, ArchiveError, Table, NONE};
 
 /// One module's resolved syscall sites for one ordinal.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,10 +97,10 @@ impl CallerCensus {
 ///
 /// # Errors
 ///
-/// Returns the [`table::checked_rows`] refusal when `table` does not
+/// Returns the [`checked_rows`] refusal when `table` does not
 /// hold the columns and the cell kinds of [`CALLER`].
 pub fn caller_rows(table: &Table) -> Result<Vec<CallerRow>, ArchiveError> {
-    table::checked_rows(&CALLER, table)?
+    checked_rows(&CALLER, table)?
         .iter()
         .map(|row| {
             Ok(CallerRow {
@@ -117,10 +117,10 @@ pub fn caller_rows(table: &Table) -> Result<Vec<CallerRow>, ArchiveError> {
 ///
 /// # Errors
 ///
-/// Returns the [`table::checked_rows`] refusal when `table` does not
+/// Returns the [`checked_rows`] refusal when `table` does not
 /// hold the columns and the cell kinds of [`CALLER_UNRESOLVED`].
 pub fn caller_unresolved_rows(table: &Table) -> Result<Vec<CallerUnresolvedRow>, ArchiveError> {
-    table::checked_rows(&CALLER_UNRESOLVED, table)?
+    checked_rows(&CALLER_UNRESOLVED, table)?
         .iter()
         .map(|row| {
             Ok(CallerUnresolvedRow {
@@ -136,10 +136,10 @@ pub fn caller_unresolved_rows(table: &Table) -> Result<Vec<CallerUnresolvedRow>,
 ///
 /// # Errors
 ///
-/// Returns the [`table::checked_rows`] refusal when `table` does not
+/// Returns the [`checked_rows`] refusal when `table` does not
 /// hold the columns and the cell kinds of [`REACH`].
 pub fn reach_rows(table: &Table) -> Result<Vec<ReachRow>, ArchiveError> {
-    table::checked_rows(&REACH, table)?
+    checked_rows(&REACH, table)?
         .iter()
         .map(|row| {
             Ok(ReachRow {
@@ -169,7 +169,7 @@ pub fn caller_tsv(rows: &[CallerRow]) -> Result<String, ArchiveError> {
             ]
         })
         .collect();
-    table::render_sorted(&CALLER, cells)
+    render_sorted(&CALLER, cells)
 }
 
 /// Canonicalizes unresolved rows by PUP and module.
@@ -192,7 +192,7 @@ pub fn caller_unresolved_tsv(rows: &[CallerUnresolvedRow]) -> Result<String, Arc
             ]
         })
         .collect();
-    table::render_sorted(&CALLER_UNRESOLVED, cells)
+    render_sorted(&CALLER_UNRESOLVED, cells)
 }
 
 /// Canonicalizes reach rows by PUP, module, export NID and ordinal.
@@ -212,7 +212,7 @@ pub fn reach_tsv(rows: &[ReachRow]) -> Result<String, ArchiveError> {
             ]
         })
         .collect();
-    table::render_sorted(&REACH, cells)
+    render_sorted(&REACH, cells)
 }
 
 fn list_cell(values: &[u64]) -> String {

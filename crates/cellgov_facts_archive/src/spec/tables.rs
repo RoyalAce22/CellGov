@@ -1,7 +1,7 @@
 //! The facts tables: `tag.tsv`, `fact.tsv`, `fact_citation.tsv` and
 //! `fact_tag.tsv`.
 
-use cellgov_lv2_archive::{Column, ColumnKind, OwnerClass, TableSpec};
+use cellgov_archive::{Column, ColumnKind, OwnerClass, TableSpec};
 
 use super::schema::ROW_GATE;
 

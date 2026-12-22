@@ -173,7 +173,7 @@ fn a_single_firmware_refresh_preserves_other_pup_rows() {
     merge_existing(&root, &mut refreshed).expect("merge existing tables");
     write_tables(&root, &refreshed).expect("write merged tables");
     let read = |spec| {
-        archive::parse(
+        cellgov_archive::parse(
             spec,
             &std::fs::read_to_string(root.join(spec.file())).expect("read table"),
         )

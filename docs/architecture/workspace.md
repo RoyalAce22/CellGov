@@ -25,11 +25,11 @@ graph BT
   subgraph Runtime
     core
   end
-  subgraph Offline analysis
-    lv2_archive
+  subgraph Archive format
+    archive
   end
-  subgraph LV1 and facts offline analysis
-    lv1_archive; facts_archive
+  subgraph Offline analysis
+    lv2_archive; lv1_archive; facts_archive
   end
   subgraph Host tooling
     ref_db; micro_suite; terminal; testkit; observation; compare; explore; fuzz; install; runner_ps3; boot
@@ -58,12 +58,15 @@ graph BT
   lv1 --> core
   lv2 --> core
   trace --> core
+  ps3_abi --> archive
+  archive --> lv2_archive
   lv2 --> lv2_archive
+  archive --> lv1_archive
   lv1 --> lv1_archive
-  lv2_archive --> lv1_archive
-  lv2_archive --> facts_archive
+  archive --> facts_archive
   facts_archive --> ref_db
   lv1_archive --> ref_db
+  lv2_archive --> ref_db
   core --> testkit
   micro_suite --> testkit
   ppu --> testkit
@@ -152,7 +155,13 @@ Eight structural rules:
   `cellgov_lv2` or `cellgov_testkit`. `cellgov_cli` depends on it for `cellgov ps3`.
   *Why:* the runner sits beside a console and runs no guest code.
 
-### The LV2 archive crate
+### The archive crates
+
+`cellgov_archive` holds the table format that every reference archive
+uses: the table specs, the loader, the renderer and the SQL. It also
+holds the firmware table, which every archive refers to, and the PUP
+table, which only the LV1 and LV2 archives refer to. Each archive crate
+depends on it, and it depends on none of them.
 
 The LV2 archive is its own crate, `cellgov_lv2_archive`. It reads
 `cellgov_lv2`'s request classification and fidelity map, and nothing
@@ -165,17 +174,17 @@ classifications into those rows sits above both crates, in the
 commands that extract them.
 
 The lv1 hypercall and repository censuses are a second archive crate,
-`cellgov_lv1_archive`, over `docs/reference/lv1/`. It depends on
-`cellgov_lv2_archive` for the table loader and the firmware, PUP and
-kernel tables, and `cellgov_lv2_archive` never depends on it: the
-generator's layers place it above the LV2 archive. It reads
+`cellgov_lv1_archive`, over `docs/reference/lv1/`. It reads
 `cellgov_lv1`'s answered numbers, and nothing in `cellgov_lv1` depends
 on it.
 
 The reverse-engineered facts are a third archive crate,
 `cellgov_facts_archive`, over `docs/reference/facts/`. It depends on
-`cellgov_lv2_archive` alone, for the table loader and the firmware
-table, and no runtime crate depends on it.
+`cellgov_archive` alone, and no runtime crate depends on it.
+
+The three archives are siblings: none has a normal dependency on
+another. Their drift tests read each other's tables through
+dev-dependencies.
 
 `cellgov_ref_db` builds `docs/reference/ref.db` from all three archives.
 Only `cellgov_cli` may use the database crate. Its query connections
@@ -244,8 +253,9 @@ dependencies are intentionally absent. The workspace lints set
 | `cellgov_spu`           | strum, thiserror                                                           |
 | `cellgov_explore`       | serde, serde_json, strum, thiserror                                        |
 | `cellgov_facts_archive` | thiserror                                                                  |
-| `cellgov_lv2_archive`   | strum, thiserror                                                           |
+| `cellgov_archive`       | thiserror                                                                  |
 | `cellgov_lv1_archive`   | thiserror                                                                  |
+| `cellgov_lv2_archive`   | strum, thiserror                                                           |
 | `cellgov_boot`          | serde, serde_json, strum, thiserror, toml                                  |
 | `cellgov_install`       | aes, cbc, ctr, flate2, hmac, serde, sha1, sha2, thiserror, toml            |
 | `cellgov_terminal`      | ctrlc, terminal_size                                                       |
@@ -273,6 +283,7 @@ dependencies are intentionally absent. The workspace lints set
 | `cellgov_trace` | Binary trace records with a strict tag and layout contract. |
 | `cellgov_lv1` | CellGov's hypervisor: answers LV1 hypercalls in lv1's place, without running lv1. |
 | `cellgov_lv2` | LV2 model: registries, thread tables, sync primitives, filesystem store and syscall dispatch. |
+| `cellgov_archive` | The table format, its SQL, and the firmware and PUP tables that the archives share; text only. |
 | `cellgov_lv2_archive` | The LV2 syscall archive tables under `docs/reference/lv2/` and their rules; text only. |
 | `cellgov_lv1_archive` | The LV1 hypercall and repository censuses under `docs/reference/lv1/`; text only. |
 | `cellgov_facts_archive` | The fact, citation and tag tables under `docs/reference/facts/` and their rules; text only. |

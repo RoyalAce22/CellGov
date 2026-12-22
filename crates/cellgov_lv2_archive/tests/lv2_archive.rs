@@ -15,13 +15,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use cellgov_archive::{
+    FirmwareRole, FirmwareRow, OwnerClass, PupRow, FIRMWARE, FIRMWARE_GATE, PUP, PUP_GATE,
+};
 use cellgov_lv2::request::fidelity::ArmFidelity;
 use cellgov_lv2_archive::{
-    self as archive, CensusClass, ConflictRow, DispatchShape, FirmwareRole, FirmwareRow, GateRow,
-    GateState, HandlingCounts, KernelRow, NameRow, NameSource, OwnerClass, PupRow, Route, RouteRow,
-    StubRow, SubentryRow, CALLER, CALLER_GATE, CALLER_UNRESOLVED, CAPABILITY_GATE, CENSUS,
-    CENSUS_GATE, FIRMWARE, FIRMWARE_GATE, GATE, KERNEL, NAME, NAME_GATE, NAME_REGENERATE, PRIORITY,
-    PUP, PUP_GATE, REACH, REGENERATE, SCHEMA_VERSION, STUB, SUBENTRY, SUBENTRY_ATTRIBUTION, TABLES,
+    self as archive, CensusClass, ConflictRow, DispatchShape, GateRow, GateState, HandlingCounts,
+    KernelRow, NameRow, NameSource, Route, RouteRow, StubRow, SubentryRow, CALLER, CALLER_GATE,
+    CALLER_UNRESOLVED, CAPABILITY_GATE, CENSUS, CENSUS_GATE, GATE, KERNEL, NAME, NAME_GATE,
+    NAME_REGENERATE, PRIORITY, REACH, REGENERATE, SCHEMA_VERSION, STUB, SUBENTRY,
+    SUBENTRY_ATTRIBUTION, TABLES,
 };
 use cellgov_ps3_abi::lv2::census::{lookup, PupCensusClass};
 use cellgov_ps3_abi::lv2::syscall::SYSCALL_TABLE_SLOTS;
@@ -37,56 +40,56 @@ fn archive_dir() -> PathBuf {
 /// `conflicts.tsv` and the document's name sections from it.
 fn committed_names() -> Vec<NameRow> {
     let text = read(&archive_dir().join(NAME.file()));
-    let table = archive::parse(&NAME, &text).unwrap_or_else(|e| panic!("{e}"));
+    let table = cellgov_archive::parse(&NAME, &text).unwrap_or_else(|e| panic!("{e}"));
     archive::name_rows(&table)
 }
 
 fn committed_firmware() -> Vec<FirmwareRow> {
     let text = read(&archive_dir().join(FIRMWARE.file()));
-    let table = archive::parse(&FIRMWARE, &text).unwrap_or_else(|e| panic!("{e}"));
-    let rerendered =
-        archive::render(&FIRMWARE, &table.rows).unwrap_or_else(|e| panic!("firmware.tsv: {e}"));
+    let table = cellgov_archive::parse(&FIRMWARE, &text).unwrap_or_else(|e| panic!("{e}"));
+    let rerendered = cellgov_archive::render(&FIRMWARE, &table.rows)
+        .unwrap_or_else(|e| panic!("firmware.tsv: {e}"));
     assert_eq!(
         rerendered, text,
         "the firmware loader does not re-render firmware.tsv byte-identically"
     );
-    archive::firmware_rows(&table)
+    cellgov_archive::firmware_rows(&table)
 }
 
 fn committed_pups() -> Vec<PupRow> {
     let text = read(&archive_dir().join(PUP.file()));
-    let table = archive::parse(&PUP, &text).unwrap_or_else(|error| panic!("{error}"));
-    let rerendered =
-        archive::render(&PUP, &table.rows).unwrap_or_else(|error| panic!("pup.tsv: {error}"));
+    let table = cellgov_archive::parse(&PUP, &text).unwrap_or_else(|error| panic!("{error}"));
+    let rerendered = cellgov_archive::render(&PUP, &table.rows)
+        .unwrap_or_else(|error| panic!("pup.tsv: {error}"));
     assert_eq!(
         rerendered, text,
         "the archive loader does not re-render pup.tsv byte-identically"
     );
-    archive::pup_rows(&table)
+    cellgov_archive::pup_rows(&table)
 }
 
 fn committed_kernels() -> Vec<KernelRow> {
     let text = read(&archive_dir().join(KERNEL.file()));
-    let table = archive::parse(&KERNEL, &text).unwrap_or_else(|error| panic!("{error}"));
-    let rerendered =
-        archive::render(&KERNEL, &table.rows).unwrap_or_else(|error| panic!("kernel.tsv: {error}"));
+    let table = cellgov_archive::parse(&KERNEL, &text).unwrap_or_else(|error| panic!("{error}"));
+    let rerendered = cellgov_archive::render(&KERNEL, &table.rows)
+        .unwrap_or_else(|error| panic!("kernel.tsv: {error}"));
     assert_eq!(rerendered, text, "kernel.tsv is not byte-canonical");
     archive::kernel_rows(&table).unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn committed_stubs() -> Vec<StubRow> {
     let text = read(&archive_dir().join(STUB.file()));
-    let table = archive::parse(&STUB, &text).unwrap_or_else(|error| panic!("{error}"));
-    let rerendered =
-        archive::render(&STUB, &table.rows).unwrap_or_else(|error| panic!("stub.tsv: {error}"));
+    let table = cellgov_archive::parse(&STUB, &text).unwrap_or_else(|error| panic!("{error}"));
+    let rerendered = cellgov_archive::render(&STUB, &table.rows)
+        .unwrap_or_else(|error| panic!("stub.tsv: {error}"));
     assert_eq!(rerendered, text, "stub.tsv is not byte-canonical");
     archive::stub_rows(&table).unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn committed_subentries() -> Vec<SubentryRow> {
     let text = read(&archive_dir().join(SUBENTRY.file()));
-    let table = archive::parse(&SUBENTRY, &text).unwrap_or_else(|error| panic!("{error}"));
-    let rerendered = archive::render(&SUBENTRY, &table.rows)
+    let table = cellgov_archive::parse(&SUBENTRY, &text).unwrap_or_else(|error| panic!("{error}"));
+    let rerendered = cellgov_archive::render(&SUBENTRY, &table.rows)
         .unwrap_or_else(|error| panic!("subentry.tsv: {error}"));
     assert_eq!(rerendered, text, "subentry.tsv is not byte-canonical");
     archive::subentry_rows(&table).unwrap_or_else(|e| panic!("{e}"))
@@ -94,8 +97,9 @@ fn committed_subentries() -> Vec<SubentryRow> {
 
 fn committed_gates() -> Vec<GateRow> {
     let text = read(&archive_dir().join(CAPABILITY_GATE.file()));
-    let table = archive::parse(&CAPABILITY_GATE, &text).unwrap_or_else(|error| panic!("{error}"));
-    let rerendered = archive::render(&CAPABILITY_GATE, &table.rows)
+    let table =
+        cellgov_archive::parse(&CAPABILITY_GATE, &text).unwrap_or_else(|error| panic!("{error}"));
+    let rerendered = cellgov_archive::render(&CAPABILITY_GATE, &table.rows)
         .unwrap_or_else(|error| panic!("gate.tsv: {error}"));
     assert_eq!(rerendered, text, "gate.tsv is not byte-canonical");
     archive::gate_rows(&table).unwrap_or_else(|e| panic!("{e}"))
@@ -157,7 +161,7 @@ fn generated_presence(census_files: &[String]) -> Vec<archive::PresenceRow> {
                 .strip_prefix("census/fw-")
                 .and_then(|value| value.strip_suffix(".tsv"))
                 .expect("census file follows the archive path convention");
-            let table = archive::parse(&CENSUS, &read(&archive_dir().join(file)))
+            let table = cellgov_archive::parse(&CENSUS, &read(&archive_dir().join(file)))
                 .unwrap_or_else(|error| panic!("{file}: {error}"));
             (
                 fw.to_string(),
@@ -177,7 +181,7 @@ fn generated_coverage(routes: &[RouteRow], census_files: &[String]) -> Vec<archi
                 .strip_prefix("census/fw-")
                 .and_then(|value| value.strip_suffix(".tsv"))
                 .expect("census file follows the archive path convention");
-            let table = archive::parse(&CENSUS, &read(&archive_dir().join(file)))
+            let table = cellgov_archive::parse(&CENSUS, &read(&archive_dir().join(file)))
                 .unwrap_or_else(|error| panic!("{file}: {error}"));
             (
                 fw.to_string(),
@@ -307,7 +311,7 @@ fn generated_priority() -> Vec<Vec<String>> {
         .map(|row| row.ordinal)
         .collect();
     for spec in [&CALLER, &REACH] {
-        let table = archive::parse(spec, &read(&archive_dir().join(spec.file())))
+        let table = cellgov_archive::parse(spec, &read(&archive_dir().join(spec.file())))
             .unwrap_or_else(|error| panic!("{}: {error}", spec.file()));
         for row in table.rows {
             let ordinal = row[if spec.name == "caller" { 2 } else { 3 }]
@@ -372,7 +376,7 @@ fn generated_transitions(
                 .strip_prefix("census/fw-")
                 .and_then(|value| value.strip_suffix(".tsv"))
                 .expect("census file follows the archive path convention");
-            let table = archive::parse(&CENSUS, &read(&archive_dir().join(file)))
+            let table = cellgov_archive::parse(&CENSUS, &read(&archive_dir().join(file)))
                 .unwrap_or_else(|error| panic!("{file}: {error}"));
             (
                 fw.to_string(),
@@ -436,7 +440,10 @@ fn conflict_markdown(conflicts: &[ConflictRow]) -> Vec<String> {
     let mut slots: BTreeMap<(u64, &str), (&ConflictRow, NamesBySource)> = BTreeMap::new();
     for row in conflicts {
         slots
-            .entry((row.ordinal, row.packet.as_deref().unwrap_or(archive::NONE)))
+            .entry((
+                row.ordinal,
+                row.packet.as_deref().unwrap_or(cellgov_archive::NONE),
+            ))
             .or_insert_with(|| (row, BTreeMap::new()))
             .1
             .entry(&row.name)
@@ -575,7 +582,10 @@ fn readme(data: ReadmeData<'_>) -> String {
             ("slots", SYSCALL_TABLE_SLOTS.to_string()),
             ("route_rows", route_rows.join("\n")),
             ("fidelity_rows", fidelity_rows.join("\n")),
-            ("sqlite_version", archive::SQLITE_VERSION.to_string()),
+            (
+                "sqlite_version",
+                cellgov_archive::SQLITE_VERSION.to_string(),
+            ),
             ("behavior_gate", archive::BEHAVIOR_GATE.to_string()),
             ("firmware_rows", data.firmware.len().to_string()),
             (
@@ -691,7 +701,7 @@ fn rendered() -> BTreeMap<String, String> {
     );
     files.insert(
         PRIORITY.file(),
-        archive::render(&PRIORITY, &priority)
+        cellgov_archive::render(&PRIORITY, &priority)
             .unwrap_or_else(|error| panic!("priority.tsv: {error}")),
     );
     let names: Vec<&String> = files.keys().collect();
@@ -835,13 +845,14 @@ fn archive_paths(root: &Path, directory: &Path) -> Vec<String> {
 #[test]
 fn committed_tables_load_and_reference_each_other() {
     let dir = archive_dir();
-    let tables: Vec<archive::Table> = TABLES
+    let tables: Vec<cellgov_archive::Table> = TABLES
         .iter()
         .map(|spec| {
-            archive::parse(spec, &read(&dir.join(spec.file()))).unwrap_or_else(|e| panic!("{e}"))
+            cellgov_archive::parse(spec, &read(&dir.join(spec.file())))
+                .unwrap_or_else(|e| panic!("{e}"))
         })
         .collect();
-    archive::check_references(&tables).unwrap_or_else(|e| panic!("{e}"));
+    cellgov_archive::check_references(&tables).unwrap_or_else(|e| panic!("{e}"));
     // The check above covers the whole set. The loop checks each census
     // against only the tables it references, directly or through them:
     // the full set is about 70 MB of cells, too much to copy per census.
@@ -849,18 +860,21 @@ fn committed_tables_load_and_reference_each_other() {
     let kernels = committed_kernels();
     let pups = committed_pups();
     for file in census_files(&kernels, &pups) {
-        let census = archive::parse(&CENSUS, &read(&dir.join(file)))
+        let census = cellgov_archive::parse(&CENSUS, &read(&dir.join(file)))
             .unwrap_or_else(|error| panic!("{error}"));
         targets.push(census);
-        archive::check_references(&targets).unwrap_or_else(|error| panic!("{error}"));
+        cellgov_archive::check_references(&targets).unwrap_or_else(|error| panic!("{error}"));
         targets.pop();
     }
 }
 
 /// The tables `spec` references, and every table those reference in turn.
-fn referenced_tables(spec: &archive::TableSpec, tables: &[archive::Table]) -> Vec<archive::Table> {
+fn referenced_tables(
+    spec: &cellgov_archive::TableSpec,
+    tables: &[cellgov_archive::Table],
+) -> Vec<cellgov_archive::Table> {
     let mut names: BTreeSet<&str> = BTreeSet::new();
-    let mut pending: Vec<&archive::TableSpec> = vec![spec];
+    let mut pending: Vec<&cellgov_archive::TableSpec> = vec![spec];
     while let Some(next) = pending.pop() {
         for (target, _) in next.columns.iter().filter_map(|column| column.references) {
             if names.insert(target) {
@@ -889,21 +903,21 @@ fn firmware_rows_are_well_formed() {
         "the retail line has more than {} versions",
         rows.len()
     );
-    archive::check_firmware_rows(&rows).unwrap_or_else(|e| panic!("{e}"));
+    cellgov_archive::check_firmware_rows(&rows).unwrap_or_else(|e| panic!("{e}"));
 }
 
 #[test]
 fn pup_rows_are_well_formed() {
-    archive::check_pup_rows(&committed_pups()).unwrap_or_else(|error| panic!("{error}"));
+    cellgov_archive::check_pup_rows(&committed_pups()).unwrap_or_else(|error| panic!("{error}"));
     let dir = archive_dir();
-    let tables: Vec<archive::Table> = [FIRMWARE, PUP]
+    let tables: Vec<cellgov_archive::Table> = [FIRMWARE, PUP]
         .iter()
         .map(|spec| {
-            archive::parse(spec, &read(&dir.join(spec.file())))
+            cellgov_archive::parse(spec, &read(&dir.join(spec.file())))
                 .unwrap_or_else(|error| panic!("{error}"))
         })
         .collect();
-    archive::check_references(&tables).unwrap_or_else(|error| panic!("{error}"));
+    cellgov_archive::check_references(&tables).unwrap_or_else(|error| panic!("{error}"));
 }
 
 #[test]
@@ -1024,7 +1038,8 @@ fn kernel_census_rows_are_well_formed() {
             "{} names the wrong census digest",
             kernel.pup_sha256
         );
-        let table = archive::parse(&CENSUS, &text).unwrap_or_else(|error| panic!("{error}"));
+        let table =
+            cellgov_archive::parse(&CENSUS, &text).unwrap_or_else(|error| panic!("{error}"));
         let rows = archive::census_rows(&table).unwrap_or_else(|e| panic!("{e}"));
         let pup_subentries = subentries_by_pup
             .get(kernel.pup_sha256.as_str())
@@ -1166,7 +1181,7 @@ fn kernel_census_rows_are_well_formed() {
         "ordinal 871 must retain an observed capability gate"
     );
 
-    let attributed = archive::parse(
+    let attributed = cellgov_archive::parse(
         &SUBENTRY_ATTRIBUTION,
         &read(&archive_dir().join(SUBENTRY_ATTRIBUTION.file())),
     )
@@ -1197,7 +1212,7 @@ fn modelled_ordinals_are_not_absent_from_every_extracted_census() {
     let census: Vec<Vec<_>> = census_files
         .iter()
         .map(|file| {
-            let table = archive::parse(&CENSUS, &read(&archive_dir().join(file)))
+            let table = cellgov_archive::parse(&CENSUS, &read(&archive_dir().join(file)))
                 .unwrap_or_else(|error| panic!("{file}: {error}"));
             archive::census_rows(&table).unwrap_or_else(|e| panic!("{e}"))
         })
@@ -1244,12 +1259,12 @@ fn nonimplemented_modelled_ordinals_have_behavior_rows() {
     let census: Vec<Vec<_>> = census_files
         .iter()
         .map(|file| {
-            let table = archive::parse(&CENSUS, &read(&archive_dir().join(file)))
+            let table = cellgov_archive::parse(&CENSUS, &read(&archive_dir().join(file)))
                 .unwrap_or_else(|error| panic!("{file}: {error}"));
             archive::census_rows(&table).unwrap_or_else(|e| panic!("{e}"))
         })
         .collect();
-    let behavior = archive::parse(
+    let behavior = cellgov_archive::parse(
         &archive::BEHAVIOR,
         &read(&archive_dir().join(archive::BEHAVIOR.file())),
     )
@@ -1289,14 +1304,14 @@ fn caller_rows_are_well_formed() {
     assert_eq!(CALLER_UNRESOLVED.gate, CALLER_GATE);
     assert_eq!(REACH.gate, CALLER_GATE);
     let dir = archive_dir();
-    let caller = archive::parse(&CALLER, &read(&dir.join(CALLER.file())))
+    let caller = cellgov_archive::parse(&CALLER, &read(&dir.join(CALLER.file())))
         .unwrap_or_else(|error| panic!("{error}"));
-    let unresolved = archive::parse(
+    let unresolved = cellgov_archive::parse(
         &CALLER_UNRESOLVED,
         &read(&dir.join(CALLER_UNRESOLVED.file())),
     )
     .unwrap_or_else(|error| panic!("{error}"));
-    let reach = archive::parse(&REACH, &read(&dir.join(REACH.file())))
+    let reach = cellgov_archive::parse(&REACH, &read(&dir.join(REACH.file())))
         .unwrap_or_else(|error| panic!("{error}"));
     assert!(!caller.rows.is_empty(), "caller.tsv has no resolved site");
     assert!(

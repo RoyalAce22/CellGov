@@ -2,7 +2,8 @@
 
 use std::path::Path;
 
-use cellgov_lv2_archive::{TableSpec, View, CENSUS};
+use cellgov_archive::{TableSpec, View};
+use cellgov_lv2_archive::CENSUS;
 
 use crate::error::RefDbError;
 

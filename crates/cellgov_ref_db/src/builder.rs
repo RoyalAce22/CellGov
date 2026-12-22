@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use cellgov_archive::{create_table_sql, parse, NONE};
 use cellgov_facts_archive::{TagKind, FACT, FACT_TAG};
-use cellgov_lv2_archive::{create_table_sql, parse, NONE};
 use rusqlite::{params, params_from_iter, Connection, Statement};
 
 use crate::keys::{fact_tag_keys, resolve_tag, row_key, row_keys, tag_text, KeyKind};

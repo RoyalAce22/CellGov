@@ -108,7 +108,7 @@ fn the_emitter_refuses_a_pup_missing_from_the_archive_before_scanning() {
 
 #[test]
 fn the_emitter_refuses_an_elf_that_is_not_its_pups_committed_kernel() {
-    let table = archive::parse(&archive::KERNEL, crate::lv2_tables::KERNEL_TSV)
+    let table = cellgov_archive::parse(&archive::KERNEL, crate::lv2_tables::KERNEL_TSV)
         .expect("compiled kernel table");
     let kernel = archive::kernel_rows(&table)
         .expect("compiled kernel rows")

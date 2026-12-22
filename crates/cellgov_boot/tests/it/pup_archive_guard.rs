@@ -4,8 +4,8 @@ use cellgov_testkit::paths::workspace_root;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use cellgov_archive::PUP;
 use cellgov_compare::BootSummary;
-use cellgov_lv2_archive::{self as archive, PUP};
 
 fn find_anchor_summaries(dir: &Path, out: &mut Vec<PathBuf>) {
     let entries =
@@ -31,8 +31,8 @@ fn committed_anchors_name_a_pup_row_with_the_same_firmware() {
     let root = workspace_root();
     let text = std::fs::read_to_string(root.join("docs/reference/lv2").join(PUP.file()))
         .unwrap_or_else(|error| panic!("read {}: {error}", PUP.file()));
-    let table = archive::parse(&PUP, &text).unwrap_or_else(|error| panic!("{error}"));
-    let pups: BTreeMap<String, (String, String)> = archive::pup_rows(&table)
+    let table = cellgov_archive::parse(&PUP, &text).unwrap_or_else(|error| panic!("{error}"));
+    let pups: BTreeMap<String, (String, String)> = cellgov_archive::pup_rows(&table)
         .into_iter()
         .map(|row| (row.pup_sha256, (row.fw, row.image_version)))
         .collect();

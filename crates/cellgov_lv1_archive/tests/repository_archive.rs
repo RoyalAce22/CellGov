@@ -7,11 +7,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use cellgov_archive::PUP;
 use cellgov_lv1_archive::{
     self as archive, REPOSITORY_GATE, REPOSITORY_LOGGED_FIRMWARE, REPOSITORY_READ,
     REPOSITORY_SOURCES,
 };
-use cellgov_lv2_archive::{self as lv2_archive, KERNEL, PUP};
+use cellgov_lv2_archive::{self as lv2_archive, KERNEL};
 use cellgov_ps3_abi::lv1::repository::{NodeSource, ABSENT_NODES, NODES};
 
 fn archive_dir() -> PathBuf {
@@ -32,19 +33,19 @@ fn read_in(dir: &Path, file: &str) -> String {
 fn repository_rows_are_well_formed() {
     assert_eq!(REPOSITORY_READ.gate, REPOSITORY_GATE);
     let reads = archive::repository_read_rows(
-        &lv2_archive::parse(
+        &cellgov_archive::parse(
             &REPOSITORY_READ,
             &read_in(&archive_dir(), &REPOSITORY_READ.file()),
         )
         .unwrap_or_else(|e| panic!("{e}")),
     )
     .unwrap_or_else(|e| panic!("{e}"));
-    let pups = lv2_archive::pup_rows(
-        &lv2_archive::parse(&PUP, &read_in(&lv2_archive_dir(), &PUP.file()))
+    let pups = cellgov_archive::pup_rows(
+        &cellgov_archive::parse(&PUP, &read_in(&lv2_archive_dir(), &PUP.file()))
             .unwrap_or_else(|e| panic!("{e}")),
     );
     let kernel_pups: BTreeSet<String> = lv2_archive::kernel_rows(
-        &lv2_archive::parse(&KERNEL, &read_in(&lv2_archive_dir(), &KERNEL.file()))
+        &cellgov_archive::parse(&KERNEL, &read_in(&lv2_archive_dir(), &KERNEL.file()))
             .unwrap_or_else(|e| panic!("{e}")),
     )
     .unwrap_or_else(|e| panic!("{e}"))

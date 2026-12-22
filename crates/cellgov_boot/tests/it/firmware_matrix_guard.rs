@@ -6,8 +6,8 @@
 use cellgov_testkit::paths::workspace_root;
 use std::collections::BTreeMap;
 
+use cellgov_archive::{FirmwareRole, FIRMWARE};
 use cellgov_boot::manifest::{TitleRegistry, REFERENCE_FIRMWARE};
-use cellgov_lv2_archive::{self as archive, FirmwareRole, FIRMWARE};
 
 /// The priority-1 rows that are neither the reference firmware nor the
 /// census reference.
@@ -26,9 +26,9 @@ fn the_reference_firmware_and_the_census_are_exactly_the_priority_one_rows() {
     let root = workspace_root();
     let text = std::fs::read_to_string(root.join("docs/reference/lv2").join(FIRMWARE.file()))
         .unwrap_or_else(|e| panic!("read {}: {e}", FIRMWARE.file()));
-    let table = archive::parse(&FIRMWARE, &text).unwrap_or_else(|e| panic!("{e}"));
-    let rows = archive::firmware_rows(&table);
-    archive::check_firmware_rows(&rows).unwrap_or_else(|e| panic!("{e}"));
+    let table = cellgov_archive::parse(&FIRMWARE, &text).unwrap_or_else(|e| panic!("{e}"));
+    let rows = cellgov_archive::firmware_rows(&table);
+    cellgov_archive::check_firmware_rows(&rows).unwrap_or_else(|e| panic!("{e}"));
     let firmware: BTreeMap<String, (u64, FirmwareRole)> = rows
         .into_iter()
         .map(|row| (row.fw, (row.priority, row.role)))

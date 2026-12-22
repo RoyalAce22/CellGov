@@ -1,3 +1,4 @@
+use cellgov_archive::parse;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, RepositoryKey};
 
 use super::*;
@@ -68,7 +69,7 @@ fn a_read_row_whose_state_or_basis_disagrees_with_its_values_is_refused() {
     ];
     assert_eq!(cases.len(), 6);
     for (case, text, column, cell) in cases {
-        let table = archive::parse(&REPOSITORY_READ, &text).unwrap();
+        let table = parse(&REPOSITORY_READ, &text).unwrap();
         let kind = REPOSITORY_READ
             .columns
             .iter()

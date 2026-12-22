@@ -2,7 +2,6 @@
 
 mod caller;
 mod census;
-mod firmware;
 mod handling;
 mod naming;
 mod registry;
@@ -10,7 +9,6 @@ mod schema;
 
 pub use caller::*;
 pub use census::*;
-pub use firmware::*;
 pub use handling::*;
 pub use naming::*;
 pub use registry::*;

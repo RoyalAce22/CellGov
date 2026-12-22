@@ -45,13 +45,13 @@ enum HypercallCensusError {
     Parse {
         table: &'static str,
         #[source]
-        source: archive::ArchiveError,
+        source: cellgov_archive::ArchiveError,
     },
     #[error("render {table}: {source}")]
     Render {
         table: &'static str,
         #[source]
-        source: archive::ArchiveError,
+        source: cellgov_archive::ArchiveError,
     },
     #[error("create output directory {}: {source}", path.display())]
     CreateOutput {
@@ -189,8 +189,8 @@ fn census_of(pup_sha256: &str, sites: &[CallerSite]) -> HypercallCensus {
 
 /// One table's rendered text, or the render error naming the table.
 fn render(
-    table: &archive::TableSpec,
-    rendered: Result<String, archive::ArchiveError>,
+    table: &cellgov_archive::TableSpec,
+    rendered: Result<String, cellgov_archive::ArchiveError>,
 ) -> Result<String, HypercallCensusError> {
     rendered.map_err(|source| HypercallCensusError::Render {
         table: table.name,
@@ -223,14 +223,14 @@ fn load_existing(output_dir: &Path) -> Result<HypercallCensus, HypercallCensusEr
 
 fn read_rows<T>(
     path: &Path,
-    spec: &'static archive::TableSpec,
-    rows: fn(&archive::Table) -> Result<Vec<T>, archive::ArchiveError>,
+    spec: &'static cellgov_archive::TableSpec,
+    rows: fn(&cellgov_archive::Table) -> Result<Vec<T>, cellgov_archive::ArchiveError>,
 ) -> Result<Vec<T>, HypercallCensusError> {
     let text = std::fs::read_to_string(path).map_err(|source| HypercallCensusError::Read {
         path: path.to_path_buf(),
         source,
     })?;
-    archive::parse(spec, &text)
+    cellgov_archive::parse(spec, &text)
         .and_then(|table| rows(&table))
         .map_err(|source| HypercallCensusError::Parse {
             table: spec.name,

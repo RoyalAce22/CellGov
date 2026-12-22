@@ -1,7 +1,7 @@
 //! Converts source table cells to rows in `ref_key`.
 
+use cellgov_archive::{TableSpec, NONE};
 use cellgov_facts_archive::{Address, Tag, TagKind};
-use cellgov_lv2_archive::{TableSpec, NONE};
 
 use crate::error::RefDbError;
 

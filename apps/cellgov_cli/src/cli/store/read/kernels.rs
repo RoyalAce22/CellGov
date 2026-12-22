@@ -118,12 +118,12 @@ pub(crate) fn firmware_kernels(
 
 #[cfg(feature = "decrypt")]
 fn archive_versions() -> Result<Vec<String>, CommandError> {
-    use cellgov_lv2_archive::{self as archive, FIRMWARE};
+    use cellgov_archive::FIRMWARE;
 
-    let table = archive::parse(&FIRMWARE, FIRMWARE_TSV)
+    let table = cellgov_archive::parse(&FIRMWARE, FIRMWARE_TSV)
         .map_err(|error| CommandError::failed(format!("compiled firmware.tsv: {error}")))?;
-    let rows = archive::firmware_rows(&table);
-    archive::check_firmware_rows(&rows)
+    let rows = cellgov_archive::firmware_rows(&table);
+    cellgov_archive::check_firmware_rows(&rows)
         .map_err(|error| CommandError::failed(format!("compiled firmware.tsv: {error}")))?;
     Ok(rows.into_iter().map(|row| row.fw).collect())
 }

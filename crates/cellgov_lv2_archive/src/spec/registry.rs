@@ -5,10 +5,10 @@ use super::census::{
     CAPABILITY_GATE, CENSUS_GATE, CENSUS_REGENERATE, COVERAGE, KERNEL, PRESENCE, STUB, SUBENTRY,
     SUBENTRY_ATTRIBUTION, TRANSITIONS,
 };
-use super::firmware::{FIRMWARE, PUP};
 use super::handling::{ARM, BEHAVIOR, ROUTE};
 use super::naming::{CONFLICTS, NAME, PRIORITY};
-use super::schema::{OwnerClass, TableSpec, View, GATE, REGENERATE};
+use super::schema::{GATE, REGENERATE};
+use cellgov_archive::{ManifestRow, OwnerClass, TableSpec, View, FIRMWARE, PUP};
 
 /// Every table, a referenced table before the table that references it.
 pub const TABLES: &[TableSpec] = &[
@@ -36,19 +36,6 @@ pub const TABLES: &[TableSpec] = &[
 /// The files under `docs/reference/lv2/` that are not tables; the one regenerate
 /// command writes all of them.
 const FIXED_FILES: &[&str] = &["README.md", "sql/schema.sql", "sql/build.sql"];
-
-/// One row of the archive document's manifest.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ManifestRow {
-    /// The file name under the archive directory.
-    pub file: String,
-    /// Who writes it.
-    pub owner: OwnerClass,
-    /// The command that rewrites it; `None` for a file written by hand.
-    pub regenerate: Option<&'static str>,
-    /// The test that fails when the committed copy is stale or wrong.
-    pub gate: &'static str,
-}
 
 /// Lists every archive file in file-name order.
 ///

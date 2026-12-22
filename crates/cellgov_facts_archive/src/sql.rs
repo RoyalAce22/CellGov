@@ -1,7 +1,7 @@
 //! Renders the SQL for the facts archive. The database includes the shared
 //! firmware table so it can resolve each `fact.fw` reference.
 
-use cellgov_lv2_archive::{create_table_sql, import_sql, sql_banner};
+use cellgov_archive::{create_table_sql, import_sql, sql_banner};
 
 use super::spec::{GATE, REGENERATE, SCHEMA_VERSION, SHARED_TABLES, TABLES};
 

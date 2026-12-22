@@ -1,6 +1,6 @@
 //! The table list and the manifest of every archive file.
 
-use cellgov_lv2_archive::{ManifestRow, OwnerClass, TableSpec, FIRMWARE};
+use cellgov_archive::{ManifestRow, OwnerClass, TableSpec, FIRMWARE};
 
 use super::schema::{GATE, REGENERATE};
 use super::tables::{FACT, FACT_CITATION, FACT_TAG, TAG};

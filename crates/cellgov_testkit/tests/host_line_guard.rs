@@ -38,6 +38,7 @@ const RUNTIME: &[&str] = &[
     "crates/cellgov_core",
     "crates/cellgov_lv1",
     "crates/cellgov_lv2",
+    "crates/cellgov_archive",
     "crates/cellgov_lv2_archive",
     "crates/cellgov_lv1_archive",
     "crates/cellgov_facts_archive",

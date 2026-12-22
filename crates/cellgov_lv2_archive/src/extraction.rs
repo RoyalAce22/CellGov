@@ -1,12 +1,11 @@
 //! Merges kernel census rows and checks the kernel identity for their source PUP.
 //! The caller maps the kernel classification to [`super::census`] rows and supplies SHA-256.
 
+use cellgov_archive::{ArchiveError, PupRow};
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::census::{gate_tsv, subentry_tsv, GateRow, KernelRow, StubRow, SubentryRow};
-use super::pup::PupRow;
 use super::spec::{CAPABILITY_GATE, KERNEL, SUBENTRY};
-use super::table::ArchiveError;
 
 /// The extracted kernel rows the archive holds, across every PUP.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

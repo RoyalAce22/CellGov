@@ -1,9 +1,8 @@
 //! The extracted kernel census tables and the generated reductions over them.
 
 use super::handling::SELECTOR_SLOTS;
-use super::schema::{
-    Column, ColumnKind, OwnerClass, TableSpec, GATE, ORDINAL_ROUTE_FK, PUP_SHA256_FK, REGENERATE,
-};
+use super::schema::{GATE, ORDINAL_ROUTE_FK, REGENERATE};
+use cellgov_archive::{Column, ColumnKind, OwnerClass, TableSpec, PUP_SHA256_FK};
 
 /// Provides the command that refreshes extracted rows for one kernel.
 pub const CENSUS_REGENERATE: &str =

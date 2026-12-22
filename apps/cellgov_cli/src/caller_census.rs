@@ -3,14 +3,15 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use cellgov_archive::{ArchiveError, FIRMWARE};
 use cellgov_boot::manifest::TitleRegistry;
 use cellgov_install::firmware_verify::{
     self, FirmwareVerifyError, ModuleDivergence, ModuleFault, ModuleImage,
 };
 use cellgov_install::keys::{KeyVault, KeyVaultError};
 use cellgov_lv2_archive::{
-    self as archive, ArchiveError, CallerCensus, CallerRow, CallerUnresolvedRow, ReachRow, CALLER,
-    CALLER_UNRESOLVED, FIRMWARE, REACH,
+    self as archive, CallerCensus, CallerRow, CallerUnresolvedRow, ReachRow, CALLER,
+    CALLER_UNRESOLVED, REACH,
 };
 use cellgov_ppu::caller_census::{
     module_callers, CallerScanError, ModuleCallers, ModuleCallersError,
@@ -90,7 +91,7 @@ enum CallerCensusError {
     #[error("compiled firmware.tsv: {0}")]
     FirmwareTable(#[source] ArchiveError),
     #[error("compiled firmware.tsv: {0}")]
-    FirmwareRows(#[source] cellgov_lv2_archive::FirmwareTableError),
+    FirmwareRows(#[source] cellgov_archive::FirmwareTableError),
     #[error(transparent)]
     PupTable(#[from] crate::lv2_tables::CommittedPupError),
     #[error("read existing {}: {source}", path.display())]
@@ -220,10 +221,11 @@ fn selected_entries(
         .iter()
         .flat_map(|manifest| manifest.matrix.iter().map(|cell| cell.key.fw.as_str()))
         .collect();
-    let table =
-        archive::parse(&FIRMWARE, FIRMWARE_TSV).map_err(CallerCensusError::FirmwareTable)?;
-    let firmware_rows = archive::firmware_rows(&table);
-    archive::check_firmware_rows(&firmware_rows).map_err(CallerCensusError::FirmwareRows)?;
+    let table = cellgov_archive::parse(&FIRMWARE, FIRMWARE_TSV)
+        .map_err(CallerCensusError::FirmwareTable)?;
+    let firmware_rows = cellgov_archive::firmware_rows(&table);
+    cellgov_archive::check_firmware_rows(&firmware_rows)
+        .map_err(CallerCensusError::FirmwareRows)?;
     let mut ordered = Vec::new();
     let mut seen = BTreeSet::new();
     for title_first in [true, false] {
@@ -347,13 +349,13 @@ fn merge_existing(output_dir: &Path, tables: &mut CensusTables) -> Result<(), Ca
 
 fn read_existing<T>(
     output_dir: &Path,
-    spec: &'static archive::TableSpec,
-    rows: fn(&archive::Table) -> Result<Vec<T>, archive::ArchiveError>,
+    spec: &'static cellgov_archive::TableSpec,
+    rows: fn(&cellgov_archive::Table) -> Result<Vec<T>, cellgov_archive::ArchiveError>,
 ) -> Result<Vec<T>, CallerCensusError> {
     let path = output_dir.join(spec.file());
     let text = std::fs::read_to_string(&path)
         .map_err(|source| CallerCensusError::ExistingRead { path, source })?;
-    archive::parse(spec, &text)
+    cellgov_archive::parse(spec, &text)
         .and_then(|table| rows(&table))
         .map_err(|source| CallerCensusError::ExistingParse {
             table: spec.name,

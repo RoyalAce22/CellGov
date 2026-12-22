@@ -1,8 +1,7 @@
 //! The naming tables: `name.tsv`, `conflicts.tsv` and `priority.tsv`.
 
-use super::schema::{
-    Column, ColumnKind, OwnerClass, TableSpec, GATE, ORDINAL_ROUTE_FK, REGENERATE,
-};
+use super::schema::{GATE, ORDINAL_ROUTE_FK, REGENERATE};
+use cellgov_archive::{Column, ColumnKind, OwnerClass, TableSpec};
 
 /// Labels of `name.source`; `NameSource::label` pins the order.
 pub const NAME_SOURCES: &[&str] = &["psdevwiki", "psl1ght", "cellgov", "non_public"];

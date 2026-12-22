@@ -161,10 +161,10 @@ const LAYERS: &[(&str, &[&str])] = &[
     ("Execution boundary", &["exec", "trace"]),
     ("Models and interpreters", &["lv1", "lv2", "ppu", "spu"]),
     ("Runtime", &["core"]),
-    ("Offline analysis", &["lv2_archive"]),
+    ("Archive format", &["archive"]),
     (
-        "LV1 and facts offline analysis",
-        &["lv1_archive", "facts_archive"],
+        "Offline analysis",
+        &["lv2_archive", "lv1_archive", "facts_archive"],
     ),
     (
         "Host tooling",

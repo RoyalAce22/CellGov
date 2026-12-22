@@ -4,9 +4,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use cellgov_lv2_archive::{
-    check_references, parse, ArchiveError, ColumnKind, Table, FIRMWARE, NONE,
-};
+use cellgov_archive::{check_references, parse, ArchiveError, ColumnKind, Table, FIRMWARE, NONE};
 
 use super::facts_line::tag_mentions;
 use super::spec::{Status, TagKind, FACT, FACT_CITATION, FACT_TAG, STATUSES, TAG};

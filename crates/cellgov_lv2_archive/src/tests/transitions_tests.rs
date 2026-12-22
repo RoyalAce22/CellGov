@@ -1,5 +1,6 @@
 use super::*;
-use crate::{DispatchShape, FirmwareRole};
+use crate::DispatchShape;
+use cellgov_archive::{FirmwareRole, FirmwareRow};
 
 fn firmware(fw: &str, order: u64) -> FirmwareRow {
     FirmwareRow {

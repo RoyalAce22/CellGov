@@ -14,13 +14,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use cellgov_archive::{OwnerClass, PupRow, PUP};
 use cellgov_lv1_archive::{
     self as archive, GATE, HYPERCALL, HYPERCALL_GATE, HYPERCALL_REGENERATE, HYPERCALL_SITE,
     HYPERCALL_UNRESOLVED, REGENERATE, REPOSITORY, REPOSITORY_GATE, REPOSITORY_LOGGED_FIRMWARE,
     REPOSITORY_READ, REPOSITORY_REGENERATE, REPOSITORY_UNOBSERVED, SCHEMA_VERSION, SHARED_TABLES,
     TABLES,
 };
-use cellgov_lv2_archive::{self as lv2_archive, KernelRow, OwnerClass, PupRow, KERNEL, PUP};
+use cellgov_lv2_archive::{self as lv2_archive, KernelRow, KERNEL};
 use cellgov_ps3_abi::lv1::call::UNLISTED_ALIASES;
 use cellgov_ps3_abi::lv1::repository::{ABSENT_NODES, NODES};
 use cellgov_ps3_abi::lv1::table::{HYPERCALL_TABLE_ENTRIES, HYPERCALL_TABLE_SITES};
@@ -38,26 +39,26 @@ fn lv2_archive_dir() -> PathBuf {
 
 fn committed_pups() -> Vec<PupRow> {
     let text = read(&lv2_archive_dir().join(PUP.file()));
-    let table = lv2_archive::parse(&PUP, &text).unwrap_or_else(|error| panic!("{error}"));
-    lv2_archive::pup_rows(&table)
+    let table = cellgov_archive::parse(&PUP, &text).unwrap_or_else(|error| panic!("{error}"));
+    cellgov_archive::pup_rows(&table)
 }
 
 fn committed_kernels() -> Vec<KernelRow> {
     let text = read(&lv2_archive_dir().join(KERNEL.file()));
-    let table = lv2_archive::parse(&KERNEL, &text).unwrap_or_else(|error| panic!("{error}"));
+    let table = cellgov_archive::parse(&KERNEL, &text).unwrap_or_else(|error| panic!("{error}"));
     lv2_archive::kernel_rows(&table).unwrap_or_else(|error| panic!("{error}"))
 }
 
 fn committed_hypercall_sites() -> Vec<archive::HypercallSiteRow> {
     let text = read(&archive_dir().join(HYPERCALL_SITE.file()));
-    let table = lv2_archive::parse(&HYPERCALL_SITE, &text).unwrap_or_else(|e| panic!("{e}"));
+    let table = cellgov_archive::parse(&HYPERCALL_SITE, &text).unwrap_or_else(|e| panic!("{e}"));
     archive::hypercall_site_rows(&table).unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn committed_repository_reads() -> Vec<archive::RepositoryReadRow> {
     let text = read(&archive_dir().join(REPOSITORY_READ.file()));
-    let table = lv2_archive::parse(&REPOSITORY_READ, &text).unwrap_or_else(|e| panic!("{e}"));
-    let rerendered = lv2_archive::render(&REPOSITORY_READ, &table.rows)
+    let table = cellgov_archive::parse(&REPOSITORY_READ, &text).unwrap_or_else(|e| panic!("{e}"));
+    let rerendered = cellgov_archive::render(&REPOSITORY_READ, &table.rows)
         .unwrap_or_else(|e| panic!("repository_read.tsv: {e}"));
     assert_eq!(
         rerendered, text,
@@ -197,7 +198,10 @@ fn readme(
             ("shared_table_dir", archive::SHARED_TABLE_DIR.to_string()),
             ("manifest_rows", manifest_rows.join("\n")),
             ("owner_rows", owner_rows.join("\n")),
-            ("sqlite_version", lv2_archive::SQLITE_VERSION.to_string()),
+            (
+                "sqlite_version",
+                cellgov_archive::SQLITE_VERSION.to_string(),
+            ),
             ("hypercall_numbers", hypercalls.len().to_string()),
             (
                 "hypercall_answered",
@@ -286,7 +290,7 @@ fn registered_numbers() -> BTreeSet<u64> {
 /// The numbers the committed `hypercall.tsv` calls answered.
 fn committed_census_answered() -> BTreeSet<u64> {
     let text = read(&archive_dir().join(HYPERCALL.file()));
-    let table = lv2_archive::parse(&HYPERCALL, &text).unwrap_or_else(|e| panic!("{e}"));
+    let table = cellgov_archive::parse(&HYPERCALL, &text).unwrap_or_else(|e| panic!("{e}"));
     archive::census_answered(&table).unwrap_or_else(|e| panic!("{e}"))
 }
 
@@ -489,15 +493,15 @@ fn archive_paths(root: &Path, directory: &Path) -> Vec<String> {
 fn committed_tables_load_and_reference_each_other() {
     let shared = SHARED_TABLES.iter().map(|spec| (spec, lv2_archive_dir()));
     let own = TABLES.iter().map(|spec| (spec, archive_dir()));
-    let tables: Vec<lv2_archive::Table> = shared
+    let tables: Vec<cellgov_archive::Table> = shared
         .chain(own)
         .map(|(spec, dir)| {
-            lv2_archive::parse(spec, &read(&dir.join(spec.file())))
+            cellgov_archive::parse(spec, &read(&dir.join(spec.file())))
                 .unwrap_or_else(|e| panic!("{e}"))
         })
         .collect();
     assert_eq!(tables.len(), SHARED_TABLES.len() + TABLES.len());
-    lv2_archive::check_references(&tables).unwrap_or_else(|e| panic!("{e}"));
+    cellgov_archive::check_references(&tables).unwrap_or_else(|e| panic!("{e}"));
 }
 
 #[test]
@@ -509,7 +513,7 @@ fn hypercall_site_rows_are_well_formed() {
     let dir = archive_dir();
     let sites = committed_hypercall_sites();
     let unresolved = archive::hypercall_unresolved_rows(
-        &lv2_archive::parse(
+        &cellgov_archive::parse(
             &HYPERCALL_UNRESOLVED,
             &read(&dir.join(HYPERCALL_UNRESOLVED.file())),
         )

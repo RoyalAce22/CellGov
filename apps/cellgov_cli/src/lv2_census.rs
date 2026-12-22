@@ -41,13 +41,13 @@ enum Lv2CensusError {
     Parse {
         table: &'static str,
         #[source]
-        source: archive::ArchiveError,
+        source: cellgov_archive::ArchiveError,
     },
     #[error("render {table}: {source}")]
     Render {
         table: &'static str,
         #[source]
-        source: archive::ArchiveError,
+        source: cellgov_archive::ArchiveError,
     },
     #[error("firmware {fw} census differs from the existing {}", path.display())]
     CensusConflict { fw: String, path: PathBuf },
@@ -163,8 +163,8 @@ fn emit(args: &Lv2CensusArgs, elf: &[u8]) -> Result<EmitSummary, Lv2CensusError>
 
 /// One table's rendered text, or the render error naming the table.
 fn render(
-    table: &archive::TableSpec,
-    rendered: Result<String, archive::ArchiveError>,
+    table: &cellgov_archive::TableSpec,
+    rendered: Result<String, cellgov_archive::ArchiveError>,
 ) -> Result<String, Lv2CensusError> {
     rendered.map_err(|source| Lv2CensusError::Render {
         table: table.name,
@@ -332,14 +332,14 @@ fn load_existing(output_dir: &Path) -> Result<ExtractedRows, Lv2CensusError> {
 
 fn read_rows<T>(
     path: &Path,
-    spec: &'static archive::TableSpec,
-    rows: fn(&archive::Table) -> Result<Vec<T>, archive::ArchiveError>,
+    spec: &'static cellgov_archive::TableSpec,
+    rows: fn(&cellgov_archive::Table) -> Result<Vec<T>, cellgov_archive::ArchiveError>,
 ) -> Result<Vec<T>, Lv2CensusError> {
     let text = std::fs::read_to_string(path).map_err(|source| Lv2CensusError::Read {
         path: path.to_path_buf(),
         source,
     })?;
-    archive::parse(spec, &text)
+    cellgov_archive::parse(spec, &text)
         .and_then(|table| rows(&table))
         .map_err(|source| Lv2CensusError::Parse {
             table: spec.name,

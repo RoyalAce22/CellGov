@@ -1,0 +1,16 @@
+[package]
+name = "cellgov_archive"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cellgov_ps3_abi = { path = "../cellgov_ps3_abi" }
+thiserror = "2"
