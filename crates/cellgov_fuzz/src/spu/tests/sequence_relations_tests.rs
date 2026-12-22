@@ -18,8 +18,6 @@ fn draw(relation: &SpuSequenceRelation, index: u64) -> RelationInstance {
     instantiate(relation, &mut rng).expect("instantiation draws")
 }
 
-/// Whether the row's first word is an equality compare of symbolic
-/// registers 1 and 2.
 fn compares_for_equality(relation: &SpuSequenceRelation) -> bool {
     use cellgov_spu::instruction::SpuInstructionKind as K;
     let first = relation.sequence[0];
@@ -27,7 +25,6 @@ fn compares_for_equality(relation: &SpuSequenceRelation) -> bool {
         && (first.ra, first.rb) == (1, 2)
 }
 
-/// Whether A's preferred word equals B's in `instance`: the compare holds.
 fn preferred_words_equal(instance: &RelationInstance) -> bool {
     let (a, b) = (instance.assignment[1], instance.assignment[2]);
     instance.start.regs[usize::from(a)][0..4] == instance.start.regs[usize::from(b)][0..4]
@@ -91,7 +88,6 @@ fn every_row_holds_over_aliased_and_equal_lane_instantiations() {
     }
 }
 
-/// The fused compare with RT's word 1 left as it was.
 fn wrong_lane(state: &mut SpuState, assignment: &[u8]) -> SpuFusedFlow {
     let rt = usize::from(assignment[3]);
     let kept = state.regs[rt];
@@ -146,12 +142,10 @@ fn a_fused_reference_that_writes_the_wrong_lane_names_the_registers_component() 
     );
 }
 
-/// Admits a start state whose A preferred word is even.
 fn a_is_even(state: &SpuState, assignment: &[u8]) -> bool {
     state.regs[usize::from(assignment[1])][3] & 1 == 0
 }
 
-/// The fused compare, wrong in every lane when A's preferred word is odd.
 fn wrong_when_odd(state: &mut SpuState, assignment: &[u8]) -> SpuFusedFlow {
     let odd = !a_is_even(state, assignment);
     let SpuSequencePartner::Fused(fused) = row(SpuSequenceRelationId::CeqNotEqualFused).partner
@@ -233,7 +227,6 @@ fn each_spu_sequence_smoke_campaign_executes_every_relation_row_and_finds_nothin
     }
 }
 
-/// The result-only row with the dead set `dead` in place of its own.
 fn result_only(dead: &'static [u8]) -> SpuSequenceRelation {
     SpuSequenceRelation {
         dead,
@@ -265,7 +258,6 @@ fn a_result_only_partner_fails_with_no_dead_set_and_holds_with_its_intermediate_
                 divergence.bit_distance
             );
         }
-        // With `c` dead, the same draw matches.
         let row = row(SpuSequenceRelationId::CeqNotEqualResultOnly);
         assert_eq!(
             compare_relation(&row, &instance, index).expect("the row encodes"),
@@ -335,7 +327,6 @@ fn a_reader_tail_makes_every_dead_set_row_diverge_on_the_register_it_read() {
                 continue;
             }
             compared += 1;
-            // Without the tail the same draw matches: the read is what exposes it.
             assert_eq!(
                 verdict,
                 RelationVerdict::Match,
@@ -359,7 +350,6 @@ fn a_reader_tail_makes_every_dead_set_row_diverge_on_the_register_it_read() {
     }
 }
 
-/// The preferred word of symbolic register `symbolic` at the start.
 fn preferred(instance: &RelationInstance, symbolic: usize) -> u32 {
     let value = instance.start.regs[usize::from(instance.assignment[symbolic])];
     u32::from_be_bytes([value[0], value[1], value[2], value[3]])
@@ -416,8 +406,6 @@ fn the_branch_rows_match_in_both_directions_and_the_split_rows_across_the_limit(
     }
 }
 
-/// A seeded partner defect for `relation`: the change it makes, as a hook
-/// on the partner's observation.
 /// A partner defect a test seeds.
 type Defect = Box<dyn Fn(&mut SpuObservation, &RelationInstance)>;
 
@@ -432,7 +420,6 @@ fn defect(relation: &SpuSequenceRelation) -> Defect {
         _ if relation.float_class == SpuFloatClass::Inexact { ulp: None } => {
             Box::new(|partner, _| partner.state.fpscr |= 1)
         }
-        // A fused partner that forgets to write its first intermediate.
         (_, SpuSequencePartner::Fused(fused)) => {
             let first = fused.writes[0];
             Box::new(move |partner, instance| {
@@ -456,7 +443,6 @@ fn defect(relation: &SpuSequenceRelation) -> Defect {
                 partner.state.ls[at..at + 16].copy_from_slice(&instance.start.ls[at..at + 16]);
             }
         }),
-        // A guest partner whose result has one wrong lane.
         (Id::CeqNotEqualNor, _) => Box::new(move |partner, instance| {
             partner.state.regs[real(instance, 3)][4] ^= 0x5A;
         }),
@@ -610,7 +596,6 @@ fn every_precondition_is_drawn_on_both_sides_and_needed() {
     assert_eq!(check_preconditions(1449, DRAWS * 4).expect("draws run"), []);
 }
 
-/// The word `lane` of symbolic register `symbolic` at the start.
 fn start_word(instance: &RelationInstance, symbolic: usize, lane: usize) -> u32 {
     lanes(&instance.start.regs[usize::from(instance.assignment[symbolic])])[lane]
 }
@@ -761,7 +746,6 @@ fn a_relation_check_is_named_by_its_row_and_no_other_check_shares_the_name() {
         C::ProgramCounter,
         C::ExternalReference,
     ];
-    // A new check fails this match until the list above names it.
     for check in others {
         match check {
             C::SpuSequenceRelation(_) => panic!("the list holds only the other checks"),

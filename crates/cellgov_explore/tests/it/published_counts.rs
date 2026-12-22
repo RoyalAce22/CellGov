@@ -1,11 +1,6 @@
-//! Benchmarks from the partial-order-reduction literature, held
-//! against the counts their papers state.
+//! Partial-order-reduction workloads with externally published counts.
 //!
-//! Every other count in this crate is one we derived, so it checks the
-//! search against our own reading of the algorithm. A reading that is
-//! wrong twice in the same way passes all of them. These come from
-//! outside the project, so a mismatch here is a defect in our
-//! implementation rather than a new result.
+//! Facts: `dpor.observers.two_unread_writes`.
 
 #![allow(
     clippy::unwrap_used,
@@ -17,8 +12,7 @@ use cellgov_core::Runtime;
 use cellgov_exec::fake_isa::FakeOp;
 use cellgov_explore::{explore_optimal, ExplorationConfig};
 
-/// One shared variable per address, spaced past the four bytes each
-/// access touches so distinct variables never overlap.
+/// Space variables more than four bytes apart to prevent overlap between accesses.
 const X: u64 = 0;
 const Y: u64 = 8;
 const Z: u64 = 16;
@@ -32,8 +26,6 @@ fn load(addr: u64) -> Vec<FakeOp> {
     vec![FakeOp::SharedLoad { addr, len: 4 }]
 }
 
-/// A runtime that runs each access list as one unit that ends with
-/// `FakeOp::End`.
 fn program(mut programs: Vec<Vec<FakeOp>>) -> Runtime {
     for ops in &mut programs {
         ops.push(FakeOp::End);
@@ -63,11 +55,10 @@ fn writer_readers() -> Runtime {
     ])
 }
 
-/// Three accesses to `x` order six ways, and the two that differ only
-/// in the order of the reads are the same trace, so four remain
 /// [Abdulla2017 p:42:5 s:2].
 #[test]
 fn the_writer_readers_program_has_the_published_four_classes() {
+    // Swapping two reads within the same order of writer conflicts adds no class.
     assert_eq!(classes(writer_readers), 4);
 }
 
@@ -79,9 +70,7 @@ fn writers() -> Runtime {
     ])
 }
 
-/// The order of the two writes to `x` and the order of the two writes
-/// to `y` are independent choices, so four of the six interleavings
-/// are distinct traces [Aronis2018 p:231 s:2].
+/// [Aronis2018 p:231 s:2] Independent write orders for the two variables give four traces.
 #[test]
 fn the_writers_program_has_the_published_four_classes() {
     assert_eq!(classes(writers), 4);
@@ -92,15 +81,7 @@ fn two_writers_and_a_reader() -> Runtime {
     program(vec![store(X, 1), store(X, 2), load(X)])
 }
 
-/// Every pair of the three accesses interferes, so all `3! = 6`
-/// interleavings are distinct traces [Aronis2018 p:231 s:2].
-///
-/// With observers, which decide interference by whether a write is
-/// ever read, the paper merges the schedulings that start with the
-/// read, since neither written value is observed after it
-/// [Aronis2018 p:232 s:2]. This search has no observer reduction, so
-/// six is the number to expect, and it is the number that moves if
-/// one ever lands.
+/// [Aronis2018 p:231 s:2] Each pair of accesses interferes, giving six traces.
 #[test]
 fn the_two_writers_and_a_reader_program_has_the_published_six_classes() {
     assert_eq!(classes(two_writers_and_a_reader), 6);
@@ -116,14 +97,6 @@ fn four_units_over_four_variables() -> Runtime {
     ])
 }
 
-/// The paper states no class count for this program -- it uses it to
-/// draw an exploration tree -- so the number here is ours, recorded as
-/// a regression pin rather than an external check.
-///
-/// Its evaluation benchmarks are the external numbers, and those are
-/// not portable: they are parametric C programs over a shared-memory
-/// model with read-modify-writes and locks, which the fake ISA has no
-/// opcode for.
 #[test]
 fn the_four_unit_program_is_ported_without_a_published_count() {
     assert_eq!(classes(four_units_over_four_variables), 32);

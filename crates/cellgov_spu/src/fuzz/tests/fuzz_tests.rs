@@ -755,12 +755,10 @@ fn outcome_and_effect_contracts_are_instruction_specific() {
 }
 
 /// [SPU-ISA p:220 s:9] and [SPU-ISA p:221 s:9]: a conversion's scale outside 0..=127 is undefined.
-/// The `spu_convert_sweep` capture answers every conversion scale, so every
-/// I8 is a defined operand except where cflts and cfltu can refuse an
-/// input 256 past saturation; those stay out of generation and out of
-/// the metamorphic relations.
 #[test]
 fn a_conversion_is_generated_at_every_scale_it_cannot_refuse() {
+    // The `spu_convert_sweep` capture shows where cflts and cfltu can refuse inputs.
+    // The generator and the metamorphic relations exclude scales that can produce a refusal.
     use crate::fuzz::types::SpuOutcomeClass;
     for descriptor in generation_descriptors() {
         let refusing_below = match descriptor.kind {

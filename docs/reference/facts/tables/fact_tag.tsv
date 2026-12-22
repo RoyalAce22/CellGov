@@ -1,4 +1,7 @@
 fact_id	tag
+dpor.counterexample.source_dpor_growth	topic:dpor
+dpor.epoch.fasttrack_overhead	topic:happens_before
+dpor.observers.two_unread_writes	topic:dpor
 hw.address_space.primary_stack_size.1	topic:hw.address_space.primary_stack_size
 hw.address_space.primary_stack_size.1	unit:address_space
 hw.address_space.primary_stack_size.2	topic:hw.address_space.primary_stack_size
@@ -907,6 +910,15 @@ hw.ppu.usermsr.4	topic:hw.ppu.usermsr
 hw.ppu.usermsr.4	unit:ppu
 hw.ppu.usermsr.5	topic:hw.ppu.usermsr
 hw.ppu.usermsr.5	unit:ppu
+hw.ppu.vmx.dss.prefetch_stop	topic:vmx.stream_operations
+hw.ppu.vmx.dssall.prefetch_stop	topic:vmx.stream_operations
+hw.ppu.vmx.dst.prefetch_start	topic:vmx.stream_operations
+hw.ppu.vmx.vaddfp.lane_sum	topic:vmx.float_operations
+hw.ppu.vmx.vexptefp.lane_exponential	topic:vmx.float_operations
+hw.ppu.vmx.vmaddfp.lane_product_sum	topic:vmx.float_operations
+hw.ppu.vmx.vmaxfp.lane_comparison	topic:vmx.float_operations
+hw.ppu.vmx.vrefp.lane_reciprocal	topic:vmx.float_operations
+hw.ppu.vmx.vrfin.lane_rounding	topic:vmx.float_operations
 hw.ppu.vscr_defined_bits.1	topic:hw.ppu.vscr_defined_bits
 hw.ppu.vscr_defined_bits.1	unit:ppu
 hw.ppu.vscr_defined_bits.2	topic:hw.ppu.vscr_defined_bits
@@ -2078,6 +2090,8 @@ hw.spu.conversion_scales.1	topic:hw.spu.conversion_scales
 hw.spu.conversion_scales.1	unit:spu
 hw.spu.conversion_scales.2	topic:hw.spu.conversion_scales
 hw.spu.conversion_scales.2	unit:spu
+hw.spu.decode.lqx_opcode_prefix	unit:spu
+hw.spu.decode.stqx_stopd_opcode_prefix	unit:spu
 hw.spu.fpscr_defined.1	topic:hw.spu.fpscr_defined
 hw.spu.fpscr_defined.1	unit:spu
 hw.spu.fpscr_defined.2	topic:hw.spu.fpscr_defined
@@ -9972,3 +9986,4 @@ lv1.uart.write_virtual_uart.9	image:lv1
 lv1.uart.write_virtual_uart.9	topic:lv1.uart
 lv2.ppu.descriptor_call_layout	image:lv2_kernel
 lv2.ppu.descriptor_call_layout	unit:ppu
+testing.differential.allowed_disagreements	topic:differential_testing

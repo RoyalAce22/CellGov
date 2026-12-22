@@ -7,7 +7,6 @@
 
 use crate::support::{assert_cases, assert_console_stop, console_end, run_probe_program};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_carry_reserved_bits";
 
 /// `tests/micro/spu/spu_carry_reserved_bits/spu/main.S` as the SPU assembler
@@ -131,8 +130,6 @@ const INSTRUCTIONS: [&str; 4] = ["addx", "sfx", "cgx", "bgx"];
 fn the_carry_instructions_end_each_reserved_bit_case_as_on_the_console() {
     let console = console_end(PROBE, CASES * 4);
     assert_console_stop(&console);
-    // addx on input set 0: the RT words 0xFFFFFFFE and 0x00000002 carry
-    // nothing, 0xFFFFFFFF and 0x80000001 carry one.
     assert_eq!(console.results[..4], [8, 9, 8, 9], "addx, input set 0");
 
     let (stop, cellgov) = run_probe_program(&PROGRAM, &INPUTS, CASES * 4);

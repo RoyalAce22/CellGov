@@ -46,14 +46,12 @@ fn spu_same_kind(left: u32, right: u32) -> bool {
     kind(left) == kind(right)
 }
 
-/// One interpreter's simplifier and two words whose operand bits it clears.
 struct ShrinkCase {
     isa: &'static str,
     simplify: fn(u32) -> Vec<u32>,
     same_kind: fn(u32, u32) -> bool,
     first: u32,
     second: u32,
-    /// The operand bits of `first` that clear to the same kind.
     first_bits: &'static [u32],
 }
 

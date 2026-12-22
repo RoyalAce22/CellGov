@@ -25,7 +25,6 @@ fn wrch(s: &mut SpuState, channel: u8, value: u32) {
     assert_eq!(out, SpuStepOutcome::Continue, "wrch {channel}");
 }
 
-/// The guest tick at which the time base reads `tb`.
 fn at_tb(tb: u64) -> cellgov_time::GuestTicks {
     cellgov_time::GuestTicks::new(tb * cellgov_time::TICKS_PER_TB_TICK)
 }
@@ -225,7 +224,6 @@ fn the_inbound_mailbox_count_is_the_runtime_occupancy_up_to_the_depth() {
     use cellgov_mem::GuestMemory;
     use cellgov_time::Budget;
 
-    /// `rchcnt r3, SPU_RdInMbox` then `stop`.
     const PROGRAM: [u32; 2] = [(0x00F << 21) | ((spu::SPU_RD_IN_MBOX as u32) << 7) | 3, 0];
     for (occupancy, want) in [(0, 0), (2, 2), (9, 4)] {
         let mut unit = crate::SpuExecutionUnit::new(UnitId::new(1));

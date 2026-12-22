@@ -15,7 +15,6 @@ const DFA: u32 = 0x2CC;
 const DFS: u32 = 0x2CD;
 const DFM: u32 = 0x2CE;
 
-/// The oracle's result for one slot.
 fn oracle(op: u32, a: u64, b: u64, mode: Mode) -> (u64, DFlags) {
     let mut flags = DFlags::default();
     let x = decode(a, &mut flags);
@@ -152,8 +151,6 @@ fn check(op: u32, a: [u64; 2], b: [u64; 2], modes: [Mode; 2]) {
     assert_eq!(fpscr, fpscr_of(expected.map(|(_, f)| f)), "{context}");
 }
 
-/// Zeros, denormals, the normal range's ends, ordinary values, infinities
-/// and both NaN kinds.
 const CLASSES: [u64; 14] = [
     0x0000_0000_0000_0000,
     0x0000_0000_0000_0001,
@@ -185,10 +182,10 @@ fn every_class_pair_matches_the_oracle_in_every_mode() {
     }
 }
 
-/// Host `f64` as a second vote in round to nearest, the CBE's flushed
-/// denormal operands and default NaN applied on top.
 #[test]
 fn round_to_nearest_agrees_with_the_host() {
+    // Host `f64` as a second vote in round to nearest, the CBE's flushed
+    // denormal operands and default NaN applied on top.
     let signed: Vec<u64> = CLASSES.iter().flat_map(|&c| [c, c | 1 << 63]).collect();
     let flush = |bits: u64| {
         if bits >> 52 & 0x7FF == 0 {
@@ -322,7 +319,6 @@ fn underflow_is_tininess_before_rounding() {
         );
         assert_eq!((got[0], fpscr), (want, unf | inx), "{mode:?}");
     }
-    // Exactly the smallest normal: neither.
     let (_, fpscr) = run(
         DFM,
         [0x3FF0_0000_0000_0000, 0],
@@ -347,7 +343,6 @@ fn underflow_is_tininess_before_rounding() {
 fn the_special_cases_follow_the_cbe() {
     let slice = |offset: u32| fpscr_field(FPSCR_DOUBLE_FIRST[0] + offset, 1);
     let (inv, nan, denorm) = (slice(3), slice(4), slice(5));
-    // x + (-x): +0, except -0 when rounding toward -inf.
     for mode in MODES {
         let (got, _) = run(
             DFA,
@@ -358,7 +353,6 @@ fn the_special_cases_follow_the_cbe() {
         let want = if mode == Mode::Down { 1 << 63 } else { 0 };
         assert_eq!(got, [want; 2], "{mode:?}");
     }
-    // Infinity less infinity, and infinity times zero.
     let (got, fpscr) = run(
         DFS,
         [0x7FF0_0000_0000_0000, 0],
@@ -373,8 +367,6 @@ fn the_special_cases_follow_the_cbe() {
         [Mode::Nearest; 2],
     );
     assert_eq!((got[0], fpscr), (DEFAULT_NAN, inv));
-    // An SNaN raises INV and NaN; a QNaN raises NaN. Neither propagates,
-    // and negative NaN operands still give the positive default QNaN.
     let (got, fpscr) = run(
         DFA,
         [0xFFF0_0000_0000_0001, 0],
@@ -389,7 +381,6 @@ fn the_special_cases_follow_the_cbe() {
         [Mode::Nearest; 2],
     );
     assert_eq!((got[0], fpscr), (DEFAULT_NAN, nan));
-    // A denormal operand is a zero of its sign and raises DENORM only.
     let (got, fpscr) = run(
         DFM,
         [0x800F_FFFF_FFFF_FFFF, 0],
@@ -409,7 +400,6 @@ fn the_special_cases_follow_the_cbe() {
 /// [SPU-ISA p:197 s:9.2] slice 0 rounds by RN0 and slice 1 by RN1; [SPU-ISA p:200 s:9.3] each slice has its own flags.
 #[test]
 fn each_slice_rounds_by_its_own_mode_and_keeps_its_own_flags() {
-    // 1 + 2^-60 rounds up toward +inf and down toward -inf.
     let (got, fpscr) = run(
         DFA,
         [0x3FF0_0000_0000_0000; 2],
@@ -419,7 +409,6 @@ fn each_slice_rounds_by_its_own_mode_and_keeps_its_own_flags() {
     assert_eq!(got, [0x3FF0_0000_0000_0001, 0x3FF0_0000_0000_0000]);
     let inx = |slice: usize| fpscr_field(FPSCR_DOUBLE_FIRST[slice] + 2, 1);
     assert_eq!(fpscr, inx(0) | inx(1));
-    // Only slice 1 is inexact.
     let (_, fpscr) = run(
         DFA,
         [0x3FF0_0000_0000_0000; 2],

@@ -22,7 +22,6 @@ fn get(s: &SpuState, r: u8) -> [u32; 4] {
     [0, 1, 2, 3].map(|slot| s.reg_word_slot(r, slot))
 }
 
-/// Runs `op rt=3, ra=1, rb=2` with RT's input words `t`.
 fn run(op: u32, a: [u32; 4], b: [u32; 4], t: [u32; 4]) -> [u32; 4] {
     let mut s = SpuState::new();
     set(&mut s, 1, a);

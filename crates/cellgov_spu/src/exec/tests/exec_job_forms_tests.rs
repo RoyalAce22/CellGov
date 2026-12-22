@@ -75,7 +75,6 @@ fn chd_marks_the_aligned_halfword() {
 #[test]
 fn chx_marks_the_aligned_halfword() {
     let mut s = SpuState::new();
-    // 0x1005 + 0x0006 = 0x100B -> halfword 10, same as the d-form.
     s.set_reg_word_splat(4, 0x1005);
     s.set_reg_word_splat(5, 0x0006);
     run(
@@ -407,11 +406,11 @@ fn rchcnt_on_a_decrementer_channel_reads_one() {
     }
 }
 
-/// A unit's rdch of SPU_RdDec reads the count at the instruction's own
-/// tick: the step's start plus the cycle it issues in, one cycle after
-/// each of the 999 nops before it.
 #[test]
 fn a_unit_reads_the_decrementer_at_the_tick_of_the_read() {
+    // A unit's rdch of SPU_RdDec reads the count at the instruction's own
+    // tick: the step's start plus the cycle it issues in, one cycle after
+    // each of the 999 nops before it.
     use crate::SpuExecutionUnit;
     use cellgov_exec::{ExecutionContext, ExecutionUnit};
     use cellgov_mem::GuestMemory;

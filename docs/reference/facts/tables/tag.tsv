@@ -65,6 +65,9 @@ image:lv1	The lv1.self image, the hypervisor.
 image:lv2_kernel	The lv2_kernel.self image, the LV2 kernel.
 syscall:368	The virtual UART syscall 368.
 syscall:369	The virtual UART syscall 369.
+topic:differential_testing	Differential testing.
+topic:dpor	Dynamic partial-order reduction.
+topic:happens_before	The happens-before relation.
 topic:hw.address_space.primary_stack_size	The primary stack size
 topic:hw.address_space.ps3_child_stacks_base	`PS3_CHILD_STACKS_BASE`
 topic:hw.address_space.ps3_image_page_size	`PS3_IMAGE_PAGE_SIZE`
@@ -464,6 +467,8 @@ topic:lv1.uart.system_manager_s_requests	The system manager's requests
 topic:lv1.uart.tag_of_a_system_manager_reply	The tag of a system manager reply
 topic:lv1.uart.write_function	The write function
 topic:time_base	The time base and its frequency.
+topic:vmx.float_operations	Vector floating-point operations.
+topic:vmx.stream_operations	Vector data stream operations.
 unit:address_space	The PS3 user-process address space.
 unit:audio_output	The audio output device.
 unit:controller_input	The controller input path.

@@ -22,16 +22,12 @@ use cellgov_time::Budget;
 use crate::asm::{rdch, stop, wrch};
 use crate::support::loaded_spu;
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "spu_mfc_sdcrz_edges";
 
-/// The bytes of the capture's header.
 const HEADER: usize = 32;
 
-/// The bytes of one case record in the capture.
 const RECORD: usize = 64;
 
-/// The case count of the capture.
 const CASES: usize = 15;
 
 /// The words of the buffer.
@@ -46,7 +42,6 @@ const BUFFER_FILL: u32 = 0x5A00_0000;
 /// The value the probe fills line word `i` with is this plus `i`.
 const LINE_FILL: u32 = 0x7A11_0000;
 
-/// The local-store line the command names.
 const LS_LINE: u32 = 0x400;
 
 /// The tag group the command uses.
@@ -67,13 +62,9 @@ struct Case {
     received: u32,
     /// The event's cause.
     cause: u32,
-    /// MFC_DAR.
     dar: u64,
-    /// The SPU's report marker.
     marker: u32,
-    /// The sdcrz's address.
     target: u64,
-    /// The sdcrz's size.
     size: u32,
     /// Bit q is set when quadword q of the buffer reads zero.
     zeroed: u32,
@@ -120,7 +111,6 @@ fn console() -> (u64, u64, u64, Vec<Case>) {
     )
 }
 
-/// What one sdcrz did in CellGov.
 #[derive(Debug, PartialEq, Eq)]
 struct Outcome {
     /// The events the exception queue holds: cause and MFC_DAR.
@@ -181,7 +171,6 @@ fn run(base: u64, line: u64, ea: u64, size: u32) -> Outcome {
         (13, size),
         (14, TAG),
         (15, 1 << TAG),
-        // Wait for every group the mask names.
         (16, 2),
         (20, MFC_SDCRZ),
     ];
@@ -231,12 +220,11 @@ fn run(base: u64, line: u64, ea: u64, size: u32) -> Outcome {
 }
 
 /// [CBEA p:62 s:7.7] the storage control commands affect the bytes the transfer size names.
-/// The `spu_mfc_sdcrz_sizes` capture settles the sizes that are multiples
-/// of 16; this capture adds the sizes that are not, and the sizes below
-/// one block at an address no transfer can reach.
 #[test]
 fn an_sdcrz_counts_whole_blocks_of_any_size_and_completes_below_one_block_anywhere_as_on_the_console(
 ) {
+    // The `spu_mfc_sdcrz_sizes` capture covers multiples of 16 bytes. These cases use
+    // intermediate sizes.
     let (base, line, page, cases) = console();
     assert_eq!(base % 128, 0, "the buffer starts on a block");
     assert_eq!(page, line + 128, "the page follows the last line");
@@ -315,13 +303,10 @@ fn an_sdcrz_of_a_block_past_the_limit_raises_the_segment_event_as_on_the_console
 }
 
 /// [CBEA p:120 s:9.1.7] a mapping fault raises the MFC data-storage interrupt.
-/// The console refuses an sdcrz of a block at an unmapped page with the
-/// data-storage cause, MFC_DAR at the address, and the SPU waits on its
-/// tag. CellGov refuses it at the same address and class, keeps the
-/// refusal for the host and sends the group no event.
 #[test]
 fn a_refused_sdcrz_at_an_unmapped_page_sends_the_group_no_event_where_the_console_sends_the_storage_event(
 ) {
+    // The console sends the group's data-storage event. CellGov keeps the exception for the host.
     let (base, line, page, cases) = console();
     let case = &cases[11];
     assert_eq!(case.target, page, "the address");

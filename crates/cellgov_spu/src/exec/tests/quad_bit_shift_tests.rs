@@ -17,8 +17,6 @@ const ROTQMBII: u32 = 0x1F9;
 /// one-bit move crosses a byte, a word and the register's ends.
 const A: [u8; 16] = [0x80, 0, 0, 0, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01];
 
-/// Runs `raw` with `a` in r1, `count` in r2's preferred slot beside junk
-/// slots, and junk in r3, and returns r3.
 fn run(raw: u32, a: [u8; 16], count: u32) -> [u8; 16] {
     let mut s = SpuState::new();
     s.set_reg(1, a);
@@ -43,7 +41,6 @@ fn a_one_bit_move_crosses_bytes_words_and_the_register_ends() {
     let mut right = [0u8; 16];
     right[0] = 0x40;
     right[4] = 0x40;
-    // A rotate-and-mask count of -1 is a right shift by 1.
     assert_eq!(run(rr(ROTQMBI, 3, 1, 2), A, u32::MAX), right);
 }
 

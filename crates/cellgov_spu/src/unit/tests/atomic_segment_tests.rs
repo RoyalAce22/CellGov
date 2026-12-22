@@ -14,16 +14,12 @@ use cellgov_time::Budget;
 
 use crate::test_asm::{il, wrch};
 
-/// The first effective address past the Cell's real-address bound.
 const PAST_THE_SPACE: u64 = CELL_EA_LIMIT + 1;
 
-/// Issues `cmd` with its effective address at `ea`, and returns the unit,
-/// the step's yield and its effects.
 fn issue(cmd: u32, ea: u64) -> (SpuExecutionUnit, YieldReason, Vec<Effect>) {
     issue_in(cmd, ea, &GuestMemory::new(0x1000))
 }
 
-/// As [`issue`], over `mem`.
 fn issue_in(cmd: u32, ea: u64, mem: &GuestMemory) -> (SpuExecutionUnit, YieldReason, Vec<Effect>) {
     let mut unit = SpuExecutionUnit::new(UnitId::new(3));
     let s = unit.state_mut();
@@ -35,8 +31,7 @@ fn issue_in(cmd: u32, ea: u64, mem: &GuestMemory) -> (SpuExecutionUnit, YieldRea
     let ctx = ExecutionContext::new(mem);
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(100), &ctx, &mut effects);
-    // The first step anchors the decrementer, a clock read the
-    // clock-read tests cover; these tests read the transfers.
+    // Step entry reads the clock to anchor the decrementer.
     effects.retain(|e| !matches!(e, cellgov_effects::Effect::ClockRead { .. }));
     (unit, result.yield_reason, effects)
 }
@@ -62,10 +57,10 @@ fn an_atomic_command_past_the_address_space_queues_a_data_segment_exception() {
     }
 }
 
-/// The last line below the real-address bound names a segment: with a
-/// region there, the getllar reads it and queues no exception.
 #[test]
 fn the_last_line_of_the_space_is_no_segment_fault() {
+    // The last line below the real-address bound names a segment: with a
+    // region there, the getllar reads it and queues no exception.
     let mut mem = GuestMemory::new(0x1000);
     mem.install_region(
         CELL_EA_LIMIT + 1 - 0x10000,

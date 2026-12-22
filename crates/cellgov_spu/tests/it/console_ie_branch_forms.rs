@@ -8,7 +8,6 @@ use cellgov_mem::GuestMemory;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_ie_branch_forms";
 
 const SLOTS_AT: u32 = 0x1000;

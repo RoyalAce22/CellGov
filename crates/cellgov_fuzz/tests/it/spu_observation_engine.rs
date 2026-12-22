@@ -1,5 +1,3 @@
-//! SPU fuzz footprint conformance checks.
-
 use cellgov_fuzz::{
     spu, CampaignSchedule, CaseRange, CheckIdentity, FindingKind, FuzzConfig, RunOutcome,
 };

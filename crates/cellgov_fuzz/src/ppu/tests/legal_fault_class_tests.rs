@@ -1,6 +1,4 @@
-//! The legal-outcome check reads the class of a fault. A fault whose
-//! class the descriptor leaves out is a finding, even when the
-//! descriptor admits a fault outcome.
+//! Descriptor checks for fault classes outside the legal outcome set.
 
 use super::*;
 use cellgov_ppu::instruction::fuzz::PpuFuzzDescriptor;
@@ -11,8 +9,6 @@ use crate::case::EligibilityReason;
 /// `tw 31,r0,r0`: a trap whose condition always holds.
 const TW_ALWAYS: u32 = (31 << 26) | (31 << 21) | (4 << 1);
 
-/// Checks the always-taken `tw` against `descriptor`, and returns the
-/// asymmetry and the report the check wrote.
 fn check(descriptor: PpuFuzzDescriptor) -> (CrossReferenceAsymmetry, FuzzReport) {
     let instruction = cellgov_ppu::decode::decode(TW_ALWAYS).unwrap();
     let initial = PpuState::new();

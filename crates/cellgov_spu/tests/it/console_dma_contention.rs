@@ -15,10 +15,8 @@ use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_time::{tb_to_ticks, GuestTicks};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_dma_contention";
 
-/// The transfer counts each queue and list row times.
 const COUNTS: [u64; 5] = [1, 2, 4, 8, 16];
 
 /// The probe's 384-byte payload as big-endian words.

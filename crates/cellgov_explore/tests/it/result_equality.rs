@@ -1,10 +1,4 @@
-//! Whole-struct equality over an [`ExplorationResult`].
-//!
-//! An outcome alone hides a field that moved: two runs can classify a
-//! workload the same way while disagreeing on which schedules they
-//! reached, what each one hashed, or how many classes they covered. A
-//! search is a pure function of its workload, so two runs give one
-//! whole struct, and the cases below name every field of it.
+//! Equal verdicts can hide a difference in schedules, hashes, or class counts. Compare the entire result.
 
 #![allow(
     clippy::unwrap_used,
@@ -20,8 +14,6 @@ use cellgov_explore::{
 use cellgov_mem::GuestMemory;
 use cellgov_time::Budget;
 
-/// Three units over one address and one over its own, so a result has
-/// several schedules, more than one hash, and a class count to compare.
 fn mixed() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 200);
     for value in [0xAAu32, 0xBB, 0xCC] {
@@ -67,11 +59,9 @@ fn the_backtrack_search_gives_one_answer() {
     );
 }
 
-/// The scaffold can reach one class more than once, so its execution
-/// count is no class count and it claims none; the optimal search's
-/// count over the same workload is the control.
 #[test]
 fn the_backtrack_search_claims_no_class_count() {
+    // Backtrack can revisit a class, so its execution count does not establish a class count.
     let config = ExplorationConfig::default();
     let scaffold = explore_backtrack(mixed, &config);
     assert!(!scaffold.bounds_hit);
@@ -79,10 +69,9 @@ fn the_backtrack_search_claims_no_class_count() {
     assert!(explore_window(mixed, &config).classes_explored.is_some());
 }
 
-/// The destructure is the guard: a field added to the struct stops this
-/// compiling until someone decides what it should say here.
 #[test]
 fn every_field_of_a_finished_result_is_named() {
+    // The exhaustive destructure requires an expected value for every new field.
     let result = explore_window(mixed, &ExplorationConfig::default());
     let ExplorationResult {
         baseline_hash,
@@ -134,9 +123,6 @@ fn every_field_of_a_finished_result_is_named() {
     );
 }
 
-/// A driver that explores a window of a longer run hands over a runtime
-/// it already advanced to the window's start; it has nothing to build a
-/// second one from.
 #[test]
 fn the_search_builds_one_runtime() {
     let mut once = Some(mixed());

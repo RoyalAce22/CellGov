@@ -1,8 +1,4 @@
-//! The PPU state generator draws the control state of the FPSCR and the
-//! VSCR. The cases of one smoke campaign start under:
-//! - every rounding mode;
-//! - every exception enable;
-//! - each NJ and SAT value.
+//! Smoke coverage for the FPSCR and VSCR inputs of the PPU generator.
 
 use super::*;
 

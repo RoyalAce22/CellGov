@@ -21,10 +21,8 @@ use cellgov_time::Budget;
 use crate::asm::{rdch, stop, wrch};
 use crate::support::loaded_spu;
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "spu_mfc_put_forms_rodata";
 
-/// The bytes of one case record in the capture.
 const RECORD: usize = 72;
 
 /// The value in the first word of the probe's read-only line.
@@ -33,7 +31,6 @@ const READ_ONLY_VALUE: u32 = 0x5EED_0001;
 /// The words the probe's SPU program puts in its local-store line.
 const FILL: u32 = 0xA5A5_A5A5;
 
-/// The local-store line the commands move.
 const LS_LINE: usize = 0x400;
 
 /// Where the list of the putl case sits in local store.
@@ -48,9 +45,7 @@ const QUEUE: u32 = 0x8500_0001;
 /// How the SPU waits after a command, as the probe's program does.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Wait {
-    /// For its tag group.
     Tag,
-    /// For the atomic status.
     Atomic,
 }
 
@@ -60,11 +55,9 @@ struct Case {
     received: u32,
     /// The event's cause.
     cause: u32,
-    /// MFC_DAR.
     dar: u64,
     /// The SPU's report marker: 0x600D when the report landed, else 0.
     marker: u32,
-    /// The line's first word after the case.
     line_after: u32,
 }
 
@@ -93,7 +86,6 @@ fn console() -> (u32, Vec<Case>) {
     (word(12), cases)
 }
 
-/// What one command did in CellGov.
 #[derive(Debug, PartialEq, Eq)]
 struct Outcome {
     /// The events the exception queue holds: cause and MFC_DAR.
@@ -161,7 +153,6 @@ fn run(commands: &[u32], wait: Wait, ea: u64, size: u32, read_only: bool) -> Out
         (13, if list { 8 } else { size }),
         (14, TAG),
         (15, 1 << TAG),
-        // Wait for every group the mask names.
         (16, 2),
     ];
     regs.extend(
@@ -252,8 +243,6 @@ fn every_form_of_put_to_a_read_only_line_sends_the_group_the_console_storage_eve
     }
 }
 
-/// The same putlluc and putr on a line that takes writes complete, and
-/// land.
 #[test]
 fn a_putlluc_and_a_putr_on_a_writable_line_complete_and_land() {
     let (line, _) = console();

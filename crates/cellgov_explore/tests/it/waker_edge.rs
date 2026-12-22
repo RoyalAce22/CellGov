@@ -1,19 +1,5 @@
-//! Only a wake that ended a park is ordered before the step it
-//! released.
-//!
-//! No footprint pair orders those two: the wake carries a target and
-//! the released step emits no wait. Happens-before joins the waker's
-//! clock into the released step's clock instead.
-//!
-//! The two directions cost different things:
-//!
-//! - A missing edge lets a race ask for a reversal whose sequence names
-//!   the woken unit where it is still parked. The search drops that
-//!   branch and withdraws its class count, so the same executions run
-//!   and the claim over them goes.
-//! - An edge from a wake that released nothing orders a pair the
-//!   schedule leaves free, which removes a race and the reversal it
-//!   owed.
+//! A wake that ends a park orders the released step through a clock join.
+//! An absent edge can request a reversal before the unit wakes. A spurious edge can hide a real race.
 
 #![allow(
     clippy::unwrap_used,
@@ -32,12 +18,9 @@ use cellgov_time::Budget;
 
 const PARKED: UnitId = UnitId::new(0);
 const WAKER: UnitId = UnitId::new(1);
-/// Unit 0 of the second workload below, which parks on nothing.
 const RUNNING: UnitId = UnitId::new(0);
 
-/// One word, three writers, and a park in the middle of them: the races
-/// between unit 1 and unit 2 ask for reversals whose sequences run
-/// through the write unit 0 makes once the wake releases it.
+/// Reversals between units 1 and 2 can require unit 0's write after its wake.
 fn wake_between_writers() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 400);
     rt.register_unit_with(|id| {
@@ -103,16 +86,10 @@ fn the_wake_precedes_the_step_it_enabled() {
     );
 }
 
-/// Eleven classes: one order over the four writes, times where the park
-/// falls against the wake.
-///
-/// Park before wake: unit 1's first write leads its own second and unit
-/// 0's, those two fall either way, and unit 2's write takes any of four
-/// slots -- 2 x 4 = 8. Wake before park: the wake releases nothing,
-/// unit 0 parks for good and never writes, and unit 2's write takes any
-/// of three slots -- 3.
 #[test]
 fn the_search_drops_no_branch_over_a_workload_with_a_park() {
+    // Park before wake gives two write orders and four slots for unit 2 (eight classes).
+    // Wake before park leaves unit 0 parked and gives unit 2 three slots (three more classes).
     let config = ExplorationConfig {
         max_schedules: 5_000,
         max_steps_per_run: 500,
@@ -130,8 +107,6 @@ fn the_search_drops_no_branch_over_a_workload_with_a_park() {
     );
 }
 
-/// A wake that names a unit no park holds; unit 1 writes nothing, so the
-/// wake is the only thing that could order the two units.
 fn wake_a_running_unit() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 400);
     rt.register_unit_with(|id| {

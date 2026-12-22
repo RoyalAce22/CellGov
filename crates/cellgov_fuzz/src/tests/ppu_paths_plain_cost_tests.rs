@@ -4,8 +4,6 @@ fn li(rt: u32, value: u16) -> u32 {
     (14 << 26) | (rt << 21) | u32::from(value)
 }
 
-/// A plain run over two `li`s, with the forwarded run in place of its
-/// pricing run.
 fn plain_and_priced() -> (PpuPathRun, PpuPathRun) {
     let words = [li(3, 1), li(4, 2)];
     let runs = run_all_paths(&words, &PpuState::new(), &[0; 64]).expect("the case runs");

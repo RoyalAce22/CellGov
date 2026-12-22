@@ -15,7 +15,6 @@ use crate::test_asm::{il, wrch};
 
 const TAG: u32 = 3;
 
-/// A unit about to issue `cmd` over `size` bytes at `ea` under `tag`.
 fn unit_issuing(cmd: u32, ea: u32, size: u32, tag: u32) -> SpuExecutionUnit {
     let mut unit = SpuExecutionUnit::new(UnitId::new(9));
     let program = [il(11, cmd), wrch(MFC_CMD, 11)];
@@ -31,15 +30,12 @@ fn unit_issuing(cmd: u32, ea: u32, size: u32, tag: u32) -> SpuExecutionUnit {
     unit
 }
 
-/// Runs `unit` to its first yield under per-step tracing, and returns the
-/// yield, the effects and the barriers the step retired.
 fn run(unit: &mut SpuExecutionUnit) -> (YieldReason, Vec<Effect>, Vec<RetiredBarrier>) {
     let mem = GuestMemory::new(0x4000);
     let ctx = ExecutionContext::new(&mem).with_trace_per_step(true);
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(100), &ctx, &mut effects);
-    // The first step anchors the decrementer, a clock read the
-    // clock-read tests cover; these tests read the transfers.
+    // Step entry reads the clock to anchor the decrementer.
     effects.retain(|e| !matches!(e, Effect::ClockRead { .. }));
     (result.yield_reason, effects, unit.drain_barriers())
 }
@@ -48,7 +44,6 @@ fn run(unit: &mut SpuExecutionUnit) -> (YieldReason, Vec<Effect>, Vec<RetiredBar
 /// ordering.
 type Request = (DmaDirection, u64, u64, Option<u8>, MfcOrdering);
 
-/// The one queued request, and its payload.
 fn queued(cmd: u32, ea: u32, size: u32) -> (Request, Vec<u8>) {
     let (reason, effects, _) = run(&mut unit_issuing(cmd, ea, size, TAG));
     assert_eq!(reason, YieldReason::DmaSubmitted, "0x{cmd:02x}");
@@ -95,11 +90,9 @@ fn each_command_but_sdcrz_queues_a_tag_barrier_of_no_bytes() {
 
 /// [CBEA p:64 s:7.7.3] sdcrz sets to zero every byte of the data block that holds the byte the effective address names.
 /// [CBE-Handbook p:149 s:6.2.2] the CBE's blocks are the atomic cache's 128-byte lines.
-/// The `spu_mfc_sdcrz_sizes` console capture shows the zeroed blocks of
-/// these offsets and sizes. It departs from the CBEA page for a size
-/// below one block: the block of the address keeps its bytes.
 #[test]
 fn sdcrz_queues_zeros_over_the_whole_blocks_its_size_counts_from_the_block_of_its_address() {
+    // In the `spu_mfc_sdcrz_sizes` console capture, sizes below one block leave it intact.
     // (address, size, the zeroed range's start and length). Sorted by
     // address, then size.
     let rows = [
@@ -137,10 +130,9 @@ fn sdcrz_of_no_bytes_zeroes_nothing() {
 }
 
 /// [CBEA p:65 s:7.8] a store by the issuer to its reserved line clears its reservation.
-/// The `spu_own_put_timing` console capture: the store clears it when it
-/// lands, so issuing sdcrz over the reserved block keeps it.
 #[test]
 fn sdcrz_keeps_a_reservation_on_a_block_it_zeroes_until_the_zeros_land() {
+    // The `spu_own_put_timing` console capture clears the reservation when the store lands.
     for line in [0x2080, 0x2100] {
         let mut unit = unit_issuing(MFC_SDCRZ, 0x2010, 0x80, TAG);
         unit.state_mut()
@@ -160,7 +152,6 @@ fn sdcrz_keeps_a_reservation_on_a_block_it_zeroes_until_the_zeros_land() {
 }
 
 /// [CBEA p:57 s:7.2 Table 7-6] a transfer size above 16 KB is an alignment error.
-/// The touch forms check only their tag.
 #[test]
 fn a_storage_control_command_over_16_kb_is_refused_unless_it_is_a_touch() {
     for cmd in [MFC_SDCRZ, MFC_SDCRST, MFC_SDCRF] {

@@ -105,7 +105,6 @@ fn reasons_do_not_make_different_statuses_equal() {
     assert_ne!(undefined, unsupported);
 }
 
-/// Records each verdict as a line, in call order.
 #[derive(Default)]
 struct Log(Vec<String>);
 

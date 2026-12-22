@@ -9,7 +9,6 @@ use cellgov_exec::fake_isa::{FakeIsaUnit, FakeOp};
 use cellgov_mem::{GuestMemory, PageSize, Region};
 use cellgov_time::Budget;
 
-/// Two units that write disjoint ranges, so the workload branches.
 fn branching_runtime() -> Runtime {
     writers_runtime(&[(0xAA, 0), (0xBB, 8)])
 }
@@ -41,14 +40,11 @@ fn a_result_carries_the_exploration_s_first_invariant_break_for_its_driver_to_re
     );
 }
 
-/// Two units that write the same range, so their stores conflict and
-/// the search runs both orders.
 fn contending_runtime() -> Runtime {
     writers_runtime(&[(0xAA, 0), (0xBB, 0)])
 }
 
-/// [`contending_runtime`] under a cap of 4 steps. Its two 3-op units
-/// need 6 steps, so the cap refuses the 5th.
+/// A four-step cap leaves two of the six operations unexecuted.
 fn contending_runtime_capped_at_4() -> Runtime {
     fake_isa_runtime(
         64,
@@ -82,11 +78,9 @@ fn a_replay_restore_rewinds_the_host_break_record() {
     );
 }
 
-/// Blind to the read point: the factory records the break before the
-/// snapshot, so every replay restores it.
-/// [`a_replay_restore_rewinds_the_host_break_record`] pins that half.
 #[test]
 fn the_break_line_reaches_the_result_through_a_run_that_replays() {
+    // Every replay restores a break recorded before the snapshot.
     let result = explore(
         || {
             let mut rt = contending_runtime();
@@ -108,13 +102,11 @@ fn the_break_line_reaches_the_result_through_a_run_that_replays() {
     );
 }
 
-/// One writer workload and the exploration result it must produce.
 struct WriterCase {
     name: &'static str,
-    /// One store-then-end unit for each `(imm, addr)` pair.
     writers: &'static [(u32, u64)],
     outcome: OutcomeClass,
-    /// True when the search must run at least one alternate schedule.
+    /// True when the fixture requires at least one alternate.
     runs_alternates: bool,
     classes_explored: Option<usize>,
     schedules_pruned: usize,
@@ -268,10 +260,7 @@ fn explore_two_unit_atomic_same_value_is_stable() {
 
 #[test]
 fn explore_cross_space_same_address_is_stable() {
-    // The overlapping-writes fixture that classifies sensitive in one
-    // space: with the second unit in its own address space, the equal
-    // numeric addresses name different memory and every interleaving
-    // commits the same final state.
+    // The equal numeric addresses name distinct memory in separate spaces.
     let result = explore(
         || {
             let mem = GuestMemory::new(64);
@@ -296,9 +285,7 @@ fn explore_cross_space_same_address_is_stable() {
 
 #[test]
 fn explore_child_space_only_divergence_is_sensitive() {
-    // Both racers live in the child space and boot memory never
-    // changes, so only the multi-space committed hash can witness the
-    // last-writer split.
+    // Both stores land in the child space, so boot memory cannot witness the race.
     let result = explore(
         || {
             let mem = GuestMemory::new(64);
@@ -325,9 +312,7 @@ fn explore_child_space_only_divergence_is_sensitive() {
 
 #[test]
 fn explore_shared_view_cross_space_is_sensitive() {
-    // Different numeric addresses, same shared bytes: the alias
-    // expansion must keep the pair from being pruned as independent,
-    // and the multi-space hash must witness the last-writer split.
+    // Distinct addresses alias the same bytes, so the footprints must conflict.
     let result = explore(
         || {
             let mem = GuestMemory::new(64);
@@ -385,7 +370,6 @@ fn a_window_with_no_branching_point_still_reports_what_the_baseline_did() {
 #[test]
 fn a_window_with_no_branching_point_that_stopped_short_is_inconclusive() {
     let r = explore_window(
-        // One 3-op unit needs 3 steps; the cap refuses the 3rd.
         || fake_isa_runtime(64, 100, 2, &[store_then_end(0xAA, 0)]),
         &ExplorationConfig::default(),
     );
@@ -409,10 +393,7 @@ fn max_schedules_bound_produces_inconclusive() {
         max_steps_per_run: 10_000,
     };
     let result = explore(
-        // Three units race on one word (so the alternate is not
-        // footprint-pruned) but store the same value, so no ordering
-        // can change the final memory: the only verdict the bound can
-        // produce is an inconclusive one.
+        // Equal stores preserve memory, but their conflict prevents footprint pruning.
         || writers_runtime(&[(0xAA, 0); 3]),
         &config,
     );
@@ -436,9 +417,7 @@ fn a_replay_cut_short_by_the_step_bound_is_inconclusive_not_a_divergence() {
         r.bounds_hit,
         "a replay stopped by max_steps_per_run must not read as a completed exploration",
     );
-    // One step in, the alternate has not reached its store, so its
-    // hash differs from the completed baseline's for a reason that has
-    // nothing to do with the schedule.
+    // The replay stops before its store, so its hash differs even without a race.
     assert_eq!(
         r.outcome,
         OutcomeClass::Inconclusive,
@@ -471,7 +450,6 @@ fn a_truncated_replay_with_no_divergence_is_inconclusive_not_stable() {
     assert_eq!(unbounded.outcome, OutcomeClass::ScheduleStable);
     assert!(!unbounded.bounds_hit);
 
-    // Same workload, replays cut one step short of the stall.
     let truncated = explore(
         make,
         &ExplorationConfig {
@@ -486,8 +464,6 @@ fn a_truncated_replay_with_no_divergence_is_inconclusive_not_stable() {
 
 #[test]
 fn a_baseline_stopped_by_the_runtime_step_cap_forces_inconclusive() {
-    // The cap leaves the baseline hash over only a prefix of the
-    // default schedule.
     let r = explore(
         contending_runtime_capped_at_4,
         &ExplorationConfig::default(),
@@ -509,8 +485,7 @@ fn a_baseline_stopped_by_the_runtime_step_cap_forces_inconclusive() {
 
 #[test]
 fn a_truncated_baseline_with_nothing_left_to_compare_is_not_stable() {
-    // Disjoint writers race over nothing, so the search owes no second
-    // execution and the verdict rests entirely on the baseline rule.
+    // Disjoint writers yield no alternates, isolating the baseline rule.
     let r = explore(
         || {
             fake_isa_runtime(
@@ -543,8 +518,6 @@ fn a_baseline_that_ran_itself_out_leaves_no_truncation_witness() {
 
 #[test]
 fn a_truncated_baseline_withdraws_a_divergence_that_was_already_found() {
-    // Hashes recorded against a prefix baseline are not evidence of
-    // schedule sensitivity, whatever they compared as.
     let mut iter = crate::util::AlternateIteration {
         schedules: vec![crate::classify::ScheduleRecord {
             branch_step: 0,

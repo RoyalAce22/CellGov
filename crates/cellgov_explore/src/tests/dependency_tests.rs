@@ -214,8 +214,6 @@ fn write_vs_dma_overlapping_conflicts() {
 
 #[test]
 fn dma_over_reserved_line_conflicts_without_byte_overlap() {
-    // Reservation on line 0x1000 with a conditional store touching
-    // only bytes 0x1000..0x1008.
     let a = StepFootprint::from_effects(&[
         Effect::ReservationAcquire {
             line_addr: 0x1000,
@@ -228,9 +226,7 @@ fn dma_over_reserved_line_conflicts_without_byte_overlap() {
             source_time: GuestTicks::new(0),
         },
     ]);
-    // DMA put landing at 0x1040..0x1080: inside line 0x1000 but
-    // disjoint from the store's bytes. Completion clears the
-    // reservation, so the pair is order-dependent.
+    // The DMA writes outside the store's byte range but clears its reservation.
     let req = DmaRequest::new(
         DmaDirection::Put,
         range(0x8000, 0x40),
@@ -329,16 +325,12 @@ fn the_top_line_ends_at_the_last_byte_without_saturating() {
         source: UnitId::new(0),
     }]);
     assert_eq!(reserver.reservation_lines, vec![TOP_LINE]);
-    // The line comparison adds the granule to the masked address, so
-    // assert on the value the mask produced.
     assert_eq!(
         reserver.reservation_lines[0].checked_add(RESERVATION_LINE_BYTES - 1),
         Some(u64::MAX),
     );
 }
 
-/// The highest write a `ByteRange` can represent ends one byte short
-/// of saturation, and it still covers the top line.
 #[test]
 fn a_write_over_the_top_line_covers_it() {
     let reserver = StepFootprint::from_effects(&[Effect::ReservationAcquire {
@@ -353,7 +345,6 @@ fn a_write_over_the_top_line_covers_it() {
     )]);
     assert!(reserver.conflicts(&last_byte));
 
-    // One byte below the line still misses it.
     let below = StepFootprint::from_effects(&[Effect::shared_write(
         range(TOP_LINE - 1, 1),
         WritePayload::new(vec![0; 1]),
@@ -363,8 +354,6 @@ fn a_write_over_the_top_line_covers_it() {
     assert!(!reserver.conflicts(&below));
 }
 
-/// Pins the first bullet of `write_covers_any_line`: no wrapped range
-/// reaches the line comparison.
 #[test]
 fn a_write_that_would_wrap_is_unrepresentable() {
     assert!(ByteRange::new(GuestAddr::new(u64::MAX), 1).is_none());
@@ -405,8 +394,7 @@ fn signal_write(target: u64) -> StepFootprint {
     }])
 }
 
-/// A step of `unit` that touches nothing a footprint records, as an SPU
-/// step that reads its signal register is.
+/// Models an SPU signal-register read, which the footprint does not record.
 fn quiet_step_of(unit: u64) -> StepFootprint {
     StepFootprint {
         local_store_owner: Some(UnitId::new(unit)),
@@ -421,7 +409,6 @@ fn a_signal_write_conflicts_with_every_step_of_its_target_and_no_other() {
     assert!(!signal_write(7).conflicts(&quiet_step_of(8)));
 }
 
-/// A register that overwrites keeps the later of two writes.
 #[test]
 fn two_signal_writes_to_one_unit_conflict() {
     assert!(signal_write(7).conflicts(&signal_write(7)));
@@ -456,8 +443,6 @@ fn a_local_store_access_conflicts_with_every_step_of_its_owner_and_no_other() {
     }
 }
 
-/// A step during which a transfer into unit 7's local store at
-/// 0x100..0x104 was in flight.
 fn during_landing_in(unit: u64) -> StepFootprint {
     StepFootprint {
         inflight_local_stores: vec![(
@@ -494,9 +479,10 @@ fn local_store_accesses_conflict_on_shared_bytes_of_one_owner() {
     assert!(!local_store_write(7, 0x100).conflicts(&local_store_read(8, 0x100)));
 }
 
-/// [CBEA p:148 s:9.11.1] Lr: an outside store resets the reservation. The holder's step emits nothing naming the line, and the store before or after it decides whether the step raises the event.
+/// [CBEA p:148 s:9.11.1] An external write that clears the reservation raises Lr.
 #[test]
 fn a_write_to_a_line_a_step_began_holding_conflicts_and_a_second_holder_does_not() {
+    // The holder emits no effect for the reserved line.
     let holder = StepFootprint {
         held_reservation_lines: vec![0x100],
         ..StepFootprint::default()

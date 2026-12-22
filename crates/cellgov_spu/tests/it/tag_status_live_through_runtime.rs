@@ -14,13 +14,11 @@ use cellgov_time::Budget;
 
 const TAG: u32 = 1;
 
-/// `wrch MFC_Cmd, r2`: RR opcode 0x10D.
 const PUT: u32 = (0x10D << 21) | ((MFC_CMD as u32) << 7) | 2;
 /// `wrch MFC_WrTagUpdate, r7`: request an update once all masked groups complete.
 const REQUEST_ALL: u32 = (0x10D << 21) | ((MFC_WR_TAG_UPDATE as u32) << 7) | 7;
 /// `rdch r5, MFC_RdTagStat`: RR opcode 0x00D.
 const WAIT_R5: u32 = (0x00D << 21) | ((MFC_RD_TAG_STAT as u32) << 7) | 5;
-/// `rdch r6, MFC_RdTagStat`.
 const WAIT_R6: u32 = (0x00D << 21) | ((MFC_RD_TAG_STAT as u32) << 7) | 6;
 
 #[test]
@@ -79,7 +77,6 @@ fn a_reused_tag_waits_for_its_second_transfer() {
         1 << TAG,
         "the reused group reads complete after its second transfer lands",
     );
-    // Each woken read ran again and took the status it waited for.
     assert_eq!(spu.state().reg_word(5), 1 << TAG, "the first wait's read");
     assert_eq!(spu.state().reg_word(6), 1 << TAG, "the second wait's read");
 }

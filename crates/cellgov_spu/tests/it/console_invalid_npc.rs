@@ -1,13 +1,5 @@
-//! Where an SPU resumes after an invalid word, held to the
-//! `spu_invalid_npc` probe's committed capture. The probe runs fifteen
-//! invalid words, each in five arrangements, twice per case on a raw SPU.
-//!
-//! The console stops each one with I set and latches the class 0 SPU
-//! error status. A word that issues alone resumes 4 bytes past it: the
-//! word before it ran and the word after it did not. A word that issues
-//! together with the next word resumes 8 bytes past it, and the next word
-//! does not run. CellGov does not model issue pairs and resumes 4 bytes
-//! past every invalid word.
+//! Replays `spu_invalid_npc` on a raw SPU. CellGov resumes 4 bytes past each
+//! invalid word. A console issue pair can resume 8 bytes past the word.
 
 use cellgov_exec::{ExecutionContext, ExecutionUnit, YieldReason};
 use cellgov_mem::GuestMemory;
@@ -22,7 +14,6 @@ use crate::raw_spu_window::{
     create_ops, poll_stopped, read, register, run_ops, runtime, Op, OUT_PTR, WINDOW,
 };
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_invalid_npc";
 
 /// The probe's fifteen words, in case order.
@@ -66,7 +57,6 @@ struct Record {
     npc2: u32,
 }
 
-/// The capture.
 fn console() -> Vec<Record> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -96,7 +86,6 @@ fn console() -> Vec<Record> {
         .collect()
 }
 
-/// An RI16 instruction word: opcode, 16-bit immediate, RT.
 fn ri16(opcode: u32, imm: i32, rt: u32) -> u32 {
     opcode << 23 | (imm as u32 & 0xFFFF) << 7 | rt
 }
@@ -109,7 +98,6 @@ fn relative(opcode: u32, rt: u32, pc: u32, target: u32) -> u32 {
 const STQR: u32 = 0b0_0100_0111;
 const LQR: u32 = 0b0_0110_0111;
 const IL: u32 = 0b0_1000_0001;
-/// `ai $6, $6, 1`.
 const AI_R6_1: u32 = 0x1C00_4306;
 
 /// Case `k`'s five words, as `spu/main.S` places them at `k * 0x40`.
@@ -204,9 +192,6 @@ fn a_word_that_issues_alone_resumes_past_it_with_the_consoles_neighbours() {
     assert_eq!(held, 14 * 4 + 5);
 }
 
-/// The console issues an even-pipe word at an even address together with
-/// a ready odd-pipe word after it. It resumes past both and runs neither.
-/// CellGov models no issue pairs: it resumes past the invalid word alone.
 #[test]
 fn a_word_issued_with_the_next_one_resumes_past_both_on_the_console_only() {
     let console = console();
@@ -228,8 +213,6 @@ fn a_word_issued_with_the_next_one_resumes_past_both_on_the_console_only() {
     }
 }
 
-/// `0x01000000` names no opcode row. The console runs it as a no-op;
-/// CellGov stops on it.
 #[test]
 fn the_console_runs_one_unassigned_word_that_cellgov_stops_on() {
     let console = console();
@@ -251,11 +234,9 @@ fn the_console_runs_one_unassigned_word_that_cellgov_stops_on() {
     }
 }
 
-/// A raw SPU that stops on an invalid word latches class 0 SE, as the
-/// console did with the class 0 mask at 0, and shows the stop in its
-/// window. The program is the probe's case for `0x90000000` after `il`.
 #[test]
 fn a_raw_spu_stopped_on_an_invalid_word_latches_class_0_se() {
+    // The probe ran this `0x90000000` word after `il` with the class 0 mask clear.
     let k = 5 * ARRANGEMENTS;
     let console = console();
     let record = console[k];

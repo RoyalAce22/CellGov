@@ -18,8 +18,6 @@ const A: [u8; 16] = [
     0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
 ];
 
-/// Runs `op` with `A` in r1, `count` in r2's preferred slot beside junk
-/// slots, and junk in r3, and returns r3.
 fn run(op: u32, count: u32) -> [u8; 16] {
     let mut s = SpuState::new();
     s.set_reg(1, A);
@@ -33,12 +31,10 @@ fn run(op: u32, count: u32) -> [u8; 16] {
     s.regs[3]
 }
 
-/// `A` moved left `n` bytes with zero fill.
 fn left(n: usize) -> [u8; 16] {
     std::array::from_fn(|i| A.get(i + n).copied().unwrap_or(0))
 }
 
-/// `A` moved right `n` bytes with zero fill.
 fn right(n: usize) -> [u8; 16] {
     std::array::from_fn(|i| if i >= n { A[i - n] } else { 0 })
 }

@@ -1,16 +1,6 @@
-//! The program that separates source-DPOR from optimal DPOR
-//! [Nguyen2018 p:2 s:1].
+//! The counter-and-writers workload from [Nguyen2018 p:2 s:1].
 //!
-//! `n` writers each store to their own address. A counter unit writes
-//! `1..n` to one shared cell. A master reads that cell and stores to
-//! the writer address the value it read names. So the counter decides
-//! which writer the master interferes with, and the two interferences
-//! are entangled: the order that reverses the first decides the second.
-//!
-//! The program has `2n` equivalence classes. A search that reverses
-//! each race on its own, without carrying the sequence that reached it,
-//! tries the master against every writer and explores `O(2^n)`
-//! executions.
+//! Facts: `dpor.counterexample.source_dpor_growth`.
 
 #![allow(
     clippy::unwrap_used,
@@ -23,9 +13,8 @@ use cellgov_explore::{explore_backtrack, explore_optimal, ExplorationConfig};
 use cellgov_mem::GuestMemory;
 use cellgov_time::Budget;
 
-/// Where the counter cell lives, clear of the writer addresses.
 const COUNTER: u64 = 0;
-/// First writer address; writer `k` owns `WRITERS + k * STRIDE`.
+/// Writer `k` uses `WRITERS + k * STRIDE`.
 const WRITERS: u64 = 64;
 const STRIDE: u64 = 8;
 
@@ -80,7 +69,6 @@ fn entangled(n: u32) -> Runtime {
     rt
 }
 
-/// Executions each search costs, baseline included.
 fn cost(n: u32) -> (usize, usize) {
     let config = ExplorationConfig {
         max_schedules: 100_000,
@@ -95,8 +83,6 @@ fn cost(n: u32) -> (usize, usize) {
     (optimal.schedules.len() + 1, scaffold.schedules.len() + 1)
 }
 
-/// The optimal search costs one execution per class, and the paper
-/// gives the class count: `2n`, six for three writers
 /// [Nguyen2018 p:2 s:1].
 #[test]
 fn the_optimal_search_costs_the_published_class_count() {
@@ -110,15 +96,9 @@ fn the_optimal_search_costs_the_published_class_count() {
     }
 }
 
-/// The scaffold pays for the entanglement and the optimal search does
-/// not.
-///
-/// `Nguyen2018` states the gap as `O(2^n)` against source-DPOR, which
-/// is `Abdulla2017`'s Algorithm 1. The scaffold here is the older
-/// backtrack-set algorithm and it dedupes the prefixes it owes, so on
-/// this program it costs `7n` rather than `2^n`.
 #[test]
 fn the_scaffold_costs_more_than_the_optimal_search_on_every_size() {
+    // The local backtrack-set search deduplicates pending prefixes, so this fixture costs `7n` executions.
     let mut optimal_costs = Vec::new();
     let mut scaffold_costs = Vec::new();
     for n in 2..=5 {

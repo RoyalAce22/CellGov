@@ -13,7 +13,6 @@ const FSMH: u32 = 0x1B5;
 const FSM: u32 = 0x1B4;
 const GBB: u32 = 0x1B2;
 
-/// Runs `op` with `a` in r1 and junk in r3, and returns r3.
 fn run(op: u32, a: [u8; 16]) -> [u8; 16] {
     let mut s = SpuState::new();
     s.set_reg(1, a);
@@ -45,10 +44,10 @@ fn cntb_counts_each_byte() {
     );
 }
 
-// Each mask source carries set bits above the field the form reads, and a
-// field that is not a palindrome, so a reversed or widened read differs.
 #[test]
 fn fsmb_reads_the_low_16_bits_leftmost_to_byte_0() {
+    // Each mask source carries set bits above the field the form reads, and a
+    // field that is not a palindrome, so a reversed or widened read differs.
     let mut want = [0u8; 16];
     for byte in [0, 1, 15] {
         want[byte] = 0xFF;

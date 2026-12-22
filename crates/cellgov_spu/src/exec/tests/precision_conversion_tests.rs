@@ -225,10 +225,10 @@ fn frds_rounds_every_position_like_the_oracle() {
     }
 }
 
-/// Host `as f32` rounds to nearest, so it is a second vote there, the
-/// CBE's flushed denormal inputs and default NaN applied on top.
 #[test]
 fn frds_agrees_with_the_host_to_nearest() {
+    // Host `as f32` rounds to nearest, so it is a second vote there, the
+    // CBE's flushed denormal inputs and default NaN applied on top.
     for &d in &DOUBLES {
         for d in [d, d | 1 << 63] {
             let x = if d >> 52 & 0x7FF == 0 {
@@ -251,11 +251,11 @@ fn frds_agrees_with_the_host_to_nearest() {
     }
 }
 
-/// Host `as f32` again, stepped one ulp where a directed mode differs
-/// from nearest: a vote for every mode that shares no code with the
-/// oracle's rounder.
 #[test]
 fn frds_agrees_with_the_host_in_every_directed_mode() {
+    // Host `as f32` again, stepped one ulp where a directed mode differs
+    // from nearest: a vote for every mode that shares no code with the
+    // oracle's rounder.
     let kept = [0u64, 1, 0x7F_FFFF];
     let dropped = [0u64, 1, 0x1000_0000, 0x1FFF_FFFF];
     let mut doubles: Vec<u64> = DOUBLES
@@ -386,11 +386,11 @@ fn fesd_matches_the_oracle_on(evens: impl IntoIterator<Item = u32>) {
     }
 }
 
-/// Each sign at every exponent edge with every fraction edge, then 65536
-/// singles from a fixed-seed xorshift32: the bounded form of
-/// [`fesd_matches_the_oracle_for_every_single`].
 #[test]
 fn fesd_matches_the_oracle_on_every_edge_single_and_a_fixed_sample() {
+    // Each sign at every exponent edge with every fraction edge, then 65536
+    // singles from a fixed-seed xorshift32: the bounded form of
+    // [`fesd_matches_the_oracle_for_every_single`].
     let mut edges = Vec::new();
     for sign in [0u32, 1 << 31] {
         for exponent in [0u32, 1, 2, 126, 127, 128, 253, 254, 255] {
@@ -410,10 +410,10 @@ fn fesd_matches_the_oracle_on_every_edge_single_and_a_fixed_sample() {
     }));
 }
 
-/// CI runs [`fesd_matches_the_oracle_on_every_edge_single_and_a_fixed_sample`];
-/// the scheduled `sweeps` workflow runs this one.
 #[test]
 #[ignore = "exhaustive over 2^32 single inputs; the scheduled sweeps workflow runs it"]
 fn fesd_matches_the_oracle_for_every_single() {
+    // CI runs [`fesd_matches_the_oracle_on_every_edge_single_and_a_fixed_sample`];
+    // the scheduled `sweeps` workflow runs this one.
     fesd_matches_the_oracle_on((0..=u32::MAX).step_by(2));
 }

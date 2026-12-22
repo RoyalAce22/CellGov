@@ -30,7 +30,6 @@ fn an_update_form_in_an_invalid_form_is_no_finding() {
             "case {index}"
         );
         assert_eq!(run.report.eligible_cases, 1, "case {index}");
-        // No write reaches the commit.
         assert!(
             run.report.effect_classes.is_empty(),
             "case {index}: {:?}",

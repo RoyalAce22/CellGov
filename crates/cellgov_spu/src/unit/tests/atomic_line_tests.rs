@@ -22,13 +22,9 @@ const MEM_BYTES: usize = 0x2000;
 /// A second region past the one `GuestMemory::new` installs.
 const AUX_BASE: u64 = 0x10000;
 const AUX_LEN: u64 = 0x1000;
-/// The one line of the auxiliary region the fixtures fill.
 const LINE_EA: u64 = AUX_BASE + 0x80;
-/// An address inside that line, 0x30 past its start.
 const INSIDE_EA: u64 = LINE_EA + 0x30;
-/// An address no region backs.
 const UNMAPPED_EA: u64 = 0x9_0000;
-/// An effective segment that holds no region.
 const EMPTY_SEGMENT: u64 = 0x2000_0000;
 
 const LINE: usize = RESERVATION_LINE_BYTES as usize;
@@ -59,8 +55,6 @@ fn unit_issuing(cmd: u32, ea: u64) -> SpuExecutionUnit {
     unit
 }
 
-/// Guest memory whose auxiliary region holds [`counted_line`] at
-/// [`LINE_EA`] and zeros elsewhere.
 fn memory_with_counted_line() -> GuestMemory {
     let mut mem = GuestMemory::new(MEM_BYTES);
     mem.install_region(AUX_BASE, AUX_LEN as usize, "aux", PageSize::Page64K)
@@ -161,14 +155,11 @@ fn a_misaligned_getllar_near_the_region_end_reads_its_line_whole() {
     );
 }
 
-/// A page that no region holds, in a segment that holds regions, raises
-/// the data-storage fault, as the `spu_mfc_getllar_unmapped` console
-/// capture shows. A segment that holds no region raises the data-segment
-/// fault, as the `spu_ea_bound` capture shows.
-///
 /// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt; a mapping fault raises the MFC data-storage interrupt.
 #[test]
 fn a_refused_getllar_names_the_line_with_the_fault_of_the_failing_translation_step() {
+    // `spu_mfc_getllar_unmapped` captures an unmapped page in a populated segment.
+    // `spu_ea_bound` captures an address outside populated segments.
     use cellgov_dma::MfcCommandError::{DataSegment, DataStorage};
     let mem = memory_with_counted_line();
     // (the line, the fault). Sorted by line.
@@ -210,9 +201,9 @@ fn a_refused_getllar_leaves_the_atomic_status_alone() {
     assert!(unit.state().reservation().is_none());
 }
 
-/// G is bit 29 of the status word, so the channel reads `0x4`.
 #[test]
 fn a_completed_getllar_reports_the_getllar_bit() {
+    // G is bit 29 of the status word, so the channel reads `0x4`.
     let mem = memory_with_counted_line();
     let ctx = ExecutionContext::new(&mem);
     let mut unit = unit_issuing(MFC_GETLLAR, LINE_EA);
@@ -294,7 +285,6 @@ fn stored_bytes_from_a_misaligned_lsa(cmd: u32) -> Vec<u8> {
 }
 
 /// [CBEA p:57 s:7.2] alignment is not checked for the atomic commands, so a misaligned MFC_LSA refuses nothing.
-/// A putllc or putlluc stores the local-store line that contains MFC_LSA, from its first byte.
 #[test]
 fn a_misaligned_lsa_putllc_and_putlluc_store_the_containing_local_store_line() {
     for cmd in [MFC_PUTLLC, MFC_PUTLLUC] {

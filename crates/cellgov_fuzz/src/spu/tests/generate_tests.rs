@@ -50,8 +50,6 @@ fn structured_generation_selects_every_interaction_with_bounded_linked_parameter
             assert!(data_base >= STRUCTURED_LS_DATA_BASE);
             assert!(data_base as usize + RESERVATION_LINE_BYTES as usize <= SPU_LS_SIZE);
             assert_eq!(data_base as usize % RESERVATION_LINE_BYTES as usize, 0);
-            // Shrinking removes the trailing decoys one at a time and stops
-            // at the interaction's own program.
             let recipe = interaction.words(&descriptors).expect("the recipe encodes");
             let mut words = generated.words.clone();
             while let Some(shorter) = interaction.shrink_words(&words) {

@@ -68,7 +68,6 @@ impl U256 {
     pub(super) fn is_zero(self) -> bool {
         self.hi == 0 && self.lo == 0
     }
-    /// The index of the top set bit.
     fn top(self) -> i32 {
         if self.hi != 0 {
             255 - self.hi.leading_zeros() as i32
@@ -83,7 +82,6 @@ impl U256 {
             self.lo >> i & 1 == 1
         }
     }
-    /// Any bit below `n` set.
     fn any_below(self, n: u32) -> bool {
         match n {
             0 => false,

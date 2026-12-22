@@ -19,7 +19,6 @@ fn the_partner_lane_defect_is_caught_by_a_sequence_relation_and_nothing_else() {
     caught_by_a_sequence_relation_and_nothing_else(SeededDefect::SequencePartnerLane);
 }
 
-/// Runs every SPU sequence smoke campaign with `defect` seeded.
 fn caught_by_a_sequence_relation_and_nothing_else(defect: SeededDefect) {
     let _guard = seed(defect);
     let mut campaigns = 0;

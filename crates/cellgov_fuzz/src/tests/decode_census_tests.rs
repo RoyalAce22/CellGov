@@ -99,12 +99,9 @@ fn a_seeded_decoder_panic_is_a_panic_class_and_a_sampled_finding() {
     );
 }
 
-/// A seeded encoder that returns the canonical word with bit 0 flipped
-/// breaks the round trip two ways: the nop's flipped word decodes to
-/// another instruction, and mflr's flipped word decodes to the same
-/// instruction but differs from the original outside its reserved bits.
 #[test]
 fn a_seeded_encoder_mismatch_is_a_round_trip_failure_and_a_sampled_finding() {
+    // Flipping bit 0 makes the nop decode to a different kind. It changes a nonreserved bit of mflr without changing its kind.
     let _guard = seed(SeededDefect::EncoderMismatch);
     assert_eq!(classify(NOP), WordClass::RoundTripFailure);
     assert_eq!(classify(MFLR_R0_WITH_RC & !1), WordClass::RoundTripFailure);
@@ -427,7 +424,6 @@ fn error_display_names_every_refusal() {
     );
 }
 
-/// Every worker's share, merged, is the one census of the interval.
 #[test]
 fn the_shares_of_a_census_merge_into_the_whole_interval() {
     let domain = RawDecodeDomain::new(0x7c00_0000, 5_000).expect("domain");

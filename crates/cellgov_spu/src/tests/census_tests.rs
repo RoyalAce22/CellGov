@@ -66,8 +66,6 @@ fn a_merge_adds_every_count() {
     assert_eq!(a.unassigned(), 1);
 }
 
-// -- images in a file: each counted once, executable segments only --
-
 /// A one-segment SPU ELF whose PT_LOAD, with `flags`, holds `words`.
 fn spu_elf(words: &[u32], flags: u32) -> Vec<u8> {
     let code: Vec<u8> = words.iter().flat_map(|w| w.to_be_bytes()).collect();
@@ -99,7 +97,6 @@ fn an_image_held_twice_counts_once() {
     let mut seen = BTreeSet::new();
     let mut total = SpuCensus::new();
     assert_eq!(total.add_new_images(&host, &mut seen), (1, 2));
-    // A second file holding the same image adds nothing.
     assert_eq!(total.add_new_images(&image, &mut seen), (0, 0));
     assert_eq!(total.words(), 2);
 }

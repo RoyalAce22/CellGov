@@ -1,10 +1,4 @@
-//! An SPU get across the edge between two 64 KiB shared-memory segments
-//! mapped end to end, as the `spu_get_shm_seam` capture shows it, run
-//! through the runtime.
-//!
-//! On the console a 32-byte get that takes 16 bytes from each segment
-//! completes with no exception, and the local store holds the bytes of
-//! both segments in address order, as a get inside one segment does.
+//! Replays `spu_get_shm_seam`, with a get across adjacent 64 KiB shared-memory segments.
 
 use cellgov_core::Runtime;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region};
@@ -16,22 +10,17 @@ use cellgov_ps3_abi::lv2::spu::group_join_cause;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_get_shm_seam";
 
 /// The get's start below the edge per case: inside the low segment, then
 /// across the edge.
 const OFFSET: [u64; 2] = [48, 16];
-/// The get's size.
 const BYTES: usize = 32;
-/// One segment.
 const K64: u64 = 0x1_0000;
-/// Where the get lands in local store.
 const LSA: usize = 0x400;
 /// A bound on the run's steps: the get, the tag wait and the stop.
 const STEPS: usize = 64;
 
-/// The capture as big-endian u32 words.
 fn console() -> Vec<u32> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)

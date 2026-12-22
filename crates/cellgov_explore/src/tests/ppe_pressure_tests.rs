@@ -10,7 +10,6 @@ use cellgov_exec::PpeIssuePressure;
 use cellgov_mem::GuestMemory;
 use cellgov_time::Budget;
 
-/// A divide sibling's pressure.
 const DIVIDES: PpeIssuePressure = PpeIssuePressure {
     cycles: 13,
     vsu_cycles: 13,
@@ -31,7 +30,6 @@ const DIVIDES: PpeIssuePressure = PpeIssuePressure {
     derat_source: None,
 };
 
-/// A footprint of a step PPE thread `unit` took.
 fn read_by(unit: u64) -> StepFootprint {
     StepFootprint {
         ppe_sibling_reader: Some(UnitId::new(unit)),
@@ -39,7 +37,6 @@ fn read_by(unit: u64) -> StepFootprint {
     }
 }
 
-/// A footprint of a step that changed PPE thread `unit`'s pressure.
 fn pressed_by(unit: u64) -> StepFootprint {
     StepFootprint {
         ppe_sibling_reader: Some(UnitId::new(unit)),

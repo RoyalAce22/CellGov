@@ -41,13 +41,11 @@ fn a_store_that_wraps_the_address_space_is_no_finding() {
             BTreeSet::from([InstructionIdentity::Ppu(PpuFuzzKind::Ordinary(kind))]),
             "case {index}"
         );
-        // The store faulted: no write effect reached the commit.
         assert!(
             run.report.effect_classes.is_empty(),
             "case {index}: {:?}",
             run.report.effect_classes
         );
-        // A structured case that faults did not meet its mapped-memory precondition.
         let (eligible, unsupported) = match strategy {
             GenerationStrategy::Structured => (0, 1),
             GenerationStrategy::RawWords => (1, 0),

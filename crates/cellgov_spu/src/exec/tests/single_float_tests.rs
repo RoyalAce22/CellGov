@@ -92,7 +92,6 @@ pub(super) fn truncate(
     )
 }
 
-/// The oracle's result for one slot of `op` on `a` and `b`.
 fn oracle(op: u32, a: u32, b: u32) -> (u32, SpFlags) {
     let (an, am, ae, ad) = decode_operand(a);
     let (bn, bm, be, bd) = decode_operand(b);
@@ -144,7 +143,6 @@ fn oracle(op: u32, a: u32, b: u32) -> (u32, SpFlags) {
     )
 }
 
-/// Runs `op` over the four slot pairs and returns RT's words and the FPSCR.
 fn run(op: u32, a: [u32; 4], b: [u32; 4]) -> ([u32; 4], u128) {
     let mut s = SpuState::new();
     s.set_reg(1, from_words(a));
@@ -174,7 +172,6 @@ pub(super) fn fpscr_of(flags: [SpFlags; 4]) -> u128 {
         })
 }
 
-/// Checks all four slots of `op` against the oracle.
 fn check(op: u32, a: [u32; 4], b: [u32; 4]) {
     let expected: [(u32, SpFlags); 4] = std::array::from_fn(|i| oracle(op, a[i], b[i]));
     let (words, fpscr) = run(op, a, b);
@@ -268,7 +265,6 @@ fn overflow_saturates_and_underflow_flushes_in_their_own_slot() {
         [0x3F80_0000, 0x3F80_0000, 0x7F00_0000, 0x0080_0000],
     );
     assert_eq!(words, [0x3F80_0000, 0x3F80_0000, 0xFFFF_FFFF, 0]);
-    // Slot 2 overflows (OVF, DIFF), slot 3 underflows (UNF, DIFF).
     assert_eq!(
         fpscr,
         fpscr_field(93, 1) | fpscr_field(95, 1) | fpscr_field(126, 2)
@@ -308,7 +304,6 @@ fn fm_matches_the_exact_host_product_on(firsts: impl IntoIterator<Item = u32>) {
             let product = value(a) * value(b);
             let (_, _, _, a_diff) = decode_operand(a);
             let (_, _, _, b_diff) = decode_operand(b);
-            // Decompose the exact f64 product back into an integer and a power.
             let (bits, flags) = if product == 0.0 {
                 (0, SpFlags::default())
             } else {
@@ -338,11 +333,11 @@ fn fm_matches_the_exact_host_product_on(firsts: impl IntoIterator<Item = u32>) {
     }
 }
 
-/// [`CLASSES`] of both signs, then 65536 first operands from a
-/// fixed-seed xorshift32: the bounded form of
-/// [`fm_over_every_first_operand_matches_the_exact_host_product`].
 #[test]
 fn fm_over_every_class_and_a_fixed_sample_matches_the_exact_host_product() {
+    // [`CLASSES`] of both signs, then 65536 first operands from a
+    // fixed-seed xorshift32: the bounded form of
+    // [`fm_over_every_first_operand_matches_the_exact_host_product`].
     fm_matches_the_exact_host_product_on(
         CLASSES.iter().flat_map(|&bits| [bits, bits | 0x8000_0000]),
     );
@@ -355,11 +350,11 @@ fn fm_over_every_class_and_a_fixed_sample_matches_the_exact_host_product() {
     }));
 }
 
-/// CI runs
-/// [`fm_over_every_class_and_a_fixed_sample_matches_the_exact_host_product`];
-/// the scheduled `sweeps` workflow runs this one.
 #[test]
 #[ignore = "exhaustive over 2^32 first operands; the scheduled sweeps workflow runs it"]
 fn fm_over_every_first_operand_matches_the_exact_host_product() {
+    // CI runs
+    // [`fm_over_every_class_and_a_fixed_sample_matches_the_exact_host_product`];
+    // the scheduled `sweeps` workflow runs this one.
     fm_matches_the_exact_host_product_on(0..=u32::MAX);
 }

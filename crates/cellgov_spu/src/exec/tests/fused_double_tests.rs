@@ -51,7 +51,6 @@ fn round_sum(p: (bool, u128, i32), z: (bool, u128, i32), mode: Mode) -> (u64, DF
     round(value_neg, value, exp, sticky, mode)
 }
 
-/// The oracle's result for one slot.
 fn oracle(op: u32, a: u64, b: u64, c: u64, mode: Mode) -> (u64, DFlags) {
     let mut flags = DFlags::default();
     let x = decode(a, &mut flags);
@@ -153,7 +152,6 @@ fn fused(x: Val, y: Val, z: Val, mode: Mode) -> (u64, DFlags) {
     }
 }
 
-/// Runs `op` with RA = `a`, RB = `b`, RT = `c`; returns RT and the flag bits.
 fn run(op: u32, a: [u64; 2], b: [u64; 2], c: [u64; 2], modes: [Mode; 2]) -> ([u64; 2], u128) {
     let mut s = SpuState::new();
     s.set_fpscr(rounding_fields(modes));
@@ -208,10 +206,10 @@ fn every_class_triple_matches_the_oracle_in_every_mode() {
     }
 }
 
-/// Host `f64::mul_add` rounds once, so it is a second vote in round to
-/// nearest, the CBE's flushed denormals and default NaN applied on top.
 #[test]
 fn round_to_nearest_agrees_with_the_host_fused_multiply_add() {
+    // Host `f64::mul_add` rounds once, so it is a second vote in round to
+    // nearest, the CBE's flushed denormals and default NaN applied on top.
     let values: Vec<u64> = CLASSES
         .iter()
         .flat_map(|&c| [c, c | 1 << 63])
@@ -285,7 +283,6 @@ fn the_negated_forms_round_before_they_negate() {
     assert_eq!(got, [0xBFF0_0000_0000_0003, 0xBFF0_0000_0000_0002]);
     let (got, _) = run(DFNMS, a, a, [0; 2], [Mode::Zero, Mode::Nearest]);
     assert_eq!(got, [0xBFF0_0000_0000_0002, 0xBFF0_0000_0000_0002]);
-    // A zero result negates too: -(+0) is -0.
     let (got, _) = run(
         DFNMA,
         [0x3FF0_0000_0000_0000; 2],
@@ -313,7 +310,6 @@ fn a_nan_result_keeps_sign_0_through_the_negated_forms() {
 
 #[test]
 fn rt_is_read_before_it_is_written() {
-    // RT is also RA: 2 x 3 + 2 = 8.
     let mut s = SpuState::new();
     s.set_reg(5, from_doublewords([0x4000_0000_0000_0000; 2]));
     s.set_reg(6, from_doublewords([0x4008_0000_0000_0000; 2]));

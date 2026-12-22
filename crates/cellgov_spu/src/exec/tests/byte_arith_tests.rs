@@ -10,7 +10,6 @@ const AVGB: u32 = 0x0D3;
 const ABSDB: u32 = 0x053;
 const SUMB: u32 = 0x253;
 
-/// Runs `op` with `a` in r1, `b` in r2 and junk in r3, and returns r3.
 fn run(op: u32, a: [u8; 16], b: [u8; 16]) -> [u8; 16] {
     let mut s = SpuState::new();
     s.set_reg(1, a);

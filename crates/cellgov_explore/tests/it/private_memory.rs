@@ -1,9 +1,4 @@
-//! A divergence confined to a unit's private memory is a divergence.
-//!
-//! An SPU computes in its local store, and a schedule can leave that
-//! store different with committed memory the same. The observable the
-//! verdict compares folds every unit's private memory beside the
-//! committed memory, so such a pair of schedules is schedule-sensitive.
+//! The observable includes private memory even when committed memory matches across schedules.
 
 #![allow(
     clippy::unwrap_used,
@@ -18,14 +13,12 @@ use cellgov_explore::{explore_window, ExplorationConfig, OutcomeClass};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_time::{Budget, GuestTicks};
 
-/// The word the writer stores and the reader copies.
 const WORD: u64 = 0x40;
 
 fn word() -> ByteRange {
     ByteRange::new(GuestAddr::new(WORD), 4).unwrap()
 }
 
-/// Stores one value to [`WORD`] and finishes.
 #[derive(Clone)]
 struct Writer {
     id: UnitId,
@@ -66,14 +59,12 @@ impl ExecutionUnit for Writer {
     fn snapshot(&self) {}
 }
 
-/// Copies [`WORD`] into its private memory and finishes. It writes no
-/// committed memory, so only its private memory says which order ran.
+/// Writes only private memory, so committed memory cannot distinguish the two orders.
 #[derive(Clone)]
 struct Reader {
     id: UnitId,
     done: bool,
     local: [u8; 4],
-    /// Whether the unit reports its private memory to the observable.
     reports: bool,
 }
 
@@ -140,8 +131,6 @@ fn config() -> ExplorationConfig {
     }
 }
 
-/// The premise: the two orders leave the same committed memory, so only
-/// the private memory can separate them.
 #[test]
 fn a_reader_that_reports_no_private_memory_reads_stable() {
     let result = explore_window(workload(false), &config());

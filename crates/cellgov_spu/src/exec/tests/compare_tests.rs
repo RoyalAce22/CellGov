@@ -20,7 +20,6 @@ const CLGTH: u32 = 0x2C8;
 const CLGTHI: u32 = 0x5D;
 const CLGTI: u32 = 0x5C;
 
-/// Runs `raw` with `a` in r1, `b` in r2 and junk in r3, and returns r3.
 fn run(raw: u32, a: [u8; 16], b: [u8; 16]) -> [u8; 16] {
     let mut s = SpuState::new();
     s.set_reg(1, a);

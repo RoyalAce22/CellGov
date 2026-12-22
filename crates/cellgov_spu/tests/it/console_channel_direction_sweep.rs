@@ -1,9 +1,4 @@
-//! Every channel instruction in the wrong direction, held to the
-//! `spu_channel_direction_sweep` probe's committed capture: an rdch of
-//! each of the 16 write channels and a wrch to each of the 12 read
-//! channels, in one run on a raw SPU. On the console each read returns
-//! zero, no write changes a nonblocking read channel, and the SPU runs on
-//! to its closing stop.
+//! Replays the wrong-direction channel accesses from `spu_channel_direction_sweep`.
 
 use cellgov_exec::{ExecutionContext, ExecutionUnit, YieldReason};
 use cellgov_mem::GuestMemory;
@@ -13,7 +8,6 @@ use cellgov_time::Budget;
 
 use crate::asm::{il, rdch, wrch};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_channel_direction_sweep";
 
 /// The write channels the program reads, in slot order.
@@ -35,7 +29,6 @@ const STOP_CODE: u32 = 0x2222;
 /// (SPU_Status, SPU_NPC, slot words).
 type Run = (u32, u32, [u32; SLOTS]);
 
-/// The probe's answers.
 fn console() -> Run {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)

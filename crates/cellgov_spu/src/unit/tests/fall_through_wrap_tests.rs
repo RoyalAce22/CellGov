@@ -24,7 +24,6 @@ fn a_non_branch_at_the_last_local_store_word_falls_through_to_word_0() {
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(2), &ctx, &mut effects);
 
-    // Both nops retired: the one at the last word and the one at word 0.
     assert_eq!(result.yield_reason, YieldReason::BudgetExhausted);
     assert_eq!(result.fault, None);
     assert_eq!(unit.state().pc, 4);

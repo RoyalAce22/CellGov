@@ -23,7 +23,6 @@ fn value(bits: u32) -> f64 {
     }
 }
 
-/// The oracle's answer for one slot.
 fn holds(op: u32, a: u32, b: u32) -> bool {
     let (x, y) = (value(a), value(b));
     match op {
@@ -108,7 +107,6 @@ fn every_zero_is_equal_and_never_greater() {
             assert_eq!(run(op, zeros, [b; 4]).0, [0; 4], "op {op:#x} {b:08x}");
         }
     }
-    // A denormal is below Smin.
     assert_eq!(
         run(FCGT, [0x0080_0000; 4], [0x007F_FFFF; 4]).0,
         [u32::MAX; 4]
@@ -124,7 +122,6 @@ fn exponent_255_orders_as_a_number() {
         [0x7F7F_FFFF, 0x7FFF_FFFE, 0x7F7F_FFFF, 0x7FFF_FFFF],
     );
     assert_eq!(got, [u32::MAX, u32::MAX, 0, 0]);
-    // The magnitude forms ignore the sign.
     let (got, _) = run(
         FCMGT,
         [0xFF80_0000, 0x3F80_0001, 0xBF80_0000, 0x3F80_0000],
@@ -164,11 +161,11 @@ fn orders_first_operands<I: Iterator<Item = u32>>(firsts: impl Fn() -> I) {
     }
 }
 
-/// 65536 first operands from a fixed-seed xorshift32: the bounded form
-/// of [`every_first_operand_orders_as_its_value`].
-/// [`every_value_pair_orders_as_its_value`] covers the operand classes.
 #[test]
 fn a_fixed_sample_of_first_operands_orders_as_its_value() {
+    // 65536 first operands from a fixed-seed xorshift32: the bounded form
+    // of [`every_first_operand_orders_as_its_value`].
+    // [`every_value_pair_orders_as_its_value`] covers the operand classes.
     orders_first_operands(|| {
         let mut state = 0x2545_F491_u32;
         (0..65536).map(move |_| {
@@ -180,10 +177,10 @@ fn a_fixed_sample_of_first_operands_orders_as_its_value() {
     });
 }
 
-/// CI runs [`a_fixed_sample_of_first_operands_orders_as_its_value`]; the
-/// scheduled `sweeps` workflow runs this one.
 #[test]
 #[ignore = "exhaustive over 2^32 first operands; the scheduled sweeps workflow runs it"]
 fn every_first_operand_orders_as_its_value() {
+    // CI runs [`a_fixed_sample_of_first_operands_orders_as_its_value`]; the
+    // scheduled `sweeps` workflow runs this one.
     orders_first_operands(|| 0..=u32::MAX);
 }

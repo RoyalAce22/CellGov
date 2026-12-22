@@ -79,7 +79,6 @@ fn rejects_segment_past_the_end_of_local_store() {
 #[test]
 fn rejects_segment_whose_file_image_runs_past_the_file() {
     let mut s = SpuState::new();
-    // filesz 0x100 from offset 0x380 needs 0x480 bytes of file.
     let data = mk_spu_elf(0x380, 0, 0x100, 0x100, 0x400);
     assert_eq!(
         load_spu_elf(&data, &mut s),
@@ -206,7 +205,6 @@ fn the_elf_entry_parameter_becomes_the_initial_pc() {
     // the first loaded segment's vaddr -- is where execution starts.
     let mut s = SpuState::new();
     s.pc = 0xDEAD;
-    // Segment at vaddr 0x200; the entry sits below it.
     let entry: u32 = 0x160;
     let mut data = mk_spu_elf(0x100, 0x200, 0x10, 0x10, 0x400);
     set_entry(&mut data, entry);

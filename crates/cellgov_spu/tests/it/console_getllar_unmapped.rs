@@ -17,14 +17,12 @@ use cellgov_time::Budget;
 use crate::asm::{rdch, stop, wrch};
 use crate::support::loaded_spu;
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "spu_mfc_getllar_unmapped";
 
 /// The bytes before the case records, and each record's length.
 const HEADER: usize = 80;
 const RECORD: usize = 72;
 
-/// The case count of the capture.
 const CASES: usize = 6;
 
 /// The report marker of a command that completed.
@@ -33,25 +31,18 @@ const EXIT_DONE: u32 = 0x600D;
 /// The local-store line the command names.
 const LS_LINE: u32 = 0x400;
 
-/// The exception queue the test connects.
 const QUEUE: u32 = 0x8500_0001;
 
 /// The PPU program's 64 KiB pages, which carry no SPU flag.
 const PPU_PAGES: (u64, u64) = (0x1_0000, 0x2_0000);
 
-/// One case's answers on the console.
 struct Case {
     /// The receive's answer: 0 when the event came.
     received: u32,
-    /// The event's cause.
     cause: u32,
-    /// MFC_DAR.
     dar: u64,
-    /// How the group's join ended.
     join_cause: u32,
-    /// The SPU's report marker.
     marker: u32,
-    /// The address the command names.
     target: u64,
 }
 
@@ -100,7 +91,6 @@ fn memory(spu_segments: [(u64, u64); 2]) -> GuestMemory {
     memory
 }
 
-/// What one getllar did in CellGov.
 #[derive(Debug, PartialEq, Eq)]
 struct Outcome {
     /// The events the exception queue holds: cause and MFC_DAR.
@@ -154,11 +144,6 @@ fn run(memory: GuestMemory, ea: u64) -> Outcome {
     }
 }
 
-/// CellGov's MFC refuses each command with the console's cause and
-/// MFC_DAR. The group's exception event differs for a refused getllar:
-/// the kernel's answer to a data-storage refusal on a cacheable page is
-/// not modelled, so the runtime keeps the refusal for the host.
-///
 /// [CBEA p:120 s:9.1.7] a mapping fault raises the MFC data-storage interrupt.
 #[test]
 fn a_getllar_on_an_unmapped_page_of_the_spu_segments_segment_is_refused_as_on_the_console() {

@@ -1,4 +1,7 @@
 id	fw	image	address	evidence	status	replaced_by	text
+dpor.counterexample.source_dpor_growth	none	none	none	document	current	none	Source-DPOR can explore exponentially many schedules in the counter-and-writers program, which has two Mazurkiewicz traces per writer.
+dpor.epoch.fasttrack_overhead	none	none	none	document	current	none	FASTTRACK uses epochs in place of vector clocks for ordered accesses to reduce analysis overhead and storage.
+dpor.observers.two_unread_writes	none	none	none	document	current	none	Observers can merge the schedules that start with a read followed by two writes to the same address when the final memory value is unobserved.
 hw.address_space.primary_stack_size.1	none	none	none	capture	current	none	The reference console gives a declared 0x800 or 0xC00 the `PS3_PRIMARY_STACK_SIZE_DEFAULT`.
 hw.address_space.primary_stack_size.2	none	none	none	capture	current	none	The reference console gives a declared 0x1800 a 0x2000 stack.
 hw.address_space.primary_stack_size.3	none	none	none	capture	current	none	A declared 0x10, which some tables read as a 32 KiB size code, gets a 64 KiB stack.
@@ -361,6 +364,15 @@ hw.ppu.usermsr.2	none	none	none	capture	current	none	On the main thread and on a
 hw.ppu.usermsr.3	none	none	none	capture	current	none	With FPSCR VE = 1, an `fdiv` of 0 / 0 on either thread sets FEX.
 hw.ppu.usermsr.4	none	none	none	capture	current	none	With FPSCR VE = 1, an `fdiv` of 0 / 0 on either thread leaves its target unchanged.
 hw.ppu.usermsr.5	none	none	none	capture	current	none	With FPSCR VE = 1, the thread continues after an `fdiv` of 0 / 0.
+hw.ppu.vmx.dss.prefetch_stop	none	none	none	document	current	none	`dss` stops prefetch for the data stream that STRM names.
+hw.ppu.vmx.dssall.prefetch_stop	none	none	none	document	current	none	`dssall` stops prefetch for every data stream.
+hw.ppu.vmx.dst.prefetch_start	none	none	none	document	current	none	`dst` starts prefetch for the data stream that STRM names.
+hw.ppu.vmx.vaddfp.lane_sum	none	none	none	document	current	none	`vaddfp` adds the corresponding floating-point elements of vA and vB.
+hw.ppu.vmx.vexptefp.lane_exponential	none	none	none	document	current	none	`vexptefp` estimates two raised to the power of each floating-point element of vB.
+hw.ppu.vmx.vmaddfp.lane_product_sum	none	none	none	document	current	none	`vmaddfp` multiplies each vA element by the corresponding vC element and adds the corresponding vB element before rounding.
+hw.ppu.vmx.vmaxfp.lane_comparison	none	none	none	document	current	none	`vmaxfp` compares corresponding floating-point elements of vA and vB.
+hw.ppu.vmx.vrefp.lane_reciprocal	none	none	none	document	current	none	`vrefp` estimates the reciprocal of each floating-point element of vB.
+hw.ppu.vmx.vrfin.lane_rounding	none	none	none	document	current	none	`vrfin` rounds each floating-point element of vB to the nearest integer.
 hw.ppu.vscr_defined_bits.1	none	none	none	capture	current	none	After a write of all ones to the VSCR, the reference console reads every reserved bit as 0.
 hw.ppu.vscr_defined_bits.2	none	none	none	capture	current	none	After a write of 0xA5A5A5A5 to the VSCR, the reference console reads every reserved bit as 0.
 hw.ppu.xer_clear_summary_overflow	none	none	none	document	current	none	An `mtspr` to XER or an `mcrxr` can clear the summary overflow bit.
@@ -951,6 +963,8 @@ hw.spu.channels.6	none	none	none	capture	current	none	An access to a reserved ch
 hw.spu.channels.7	none	none	none	capture	current	none	The `rchcnt` of each reserved channel is 0, except for the channels in `SPU_RESERVED_CHANNELS_COUNTING_ONE`.
 hw.spu.conversion_scales.1	none	none	none	capture	current	none	csflt and cuflt follow the scale `TO_FLOAT_SCALE_BIAS` minus I8 at every I8.
 hw.spu.conversion_scales.2	none	none	none	capture	current	none	cflts and cfltu follow the scale `TO_INTEGER_SCALE_BIAS` minus I8 at every I8, apart from the exponent edges far past saturation.
+hw.spu.decode.lqx_opcode_prefix	none	none	none	document	current	none	Of the SPU instructions enumerated in ISA Table A-1, only `lqx` has opcode prefix `00111000`.
+hw.spu.decode.stqx_stopd_opcode_prefix	none	none	none	document	current	none	Of the SPU instructions enumerated in ISA Table A-1, only `stqx` and `stopd` have opcode prefix `00101000`.
 hw.spu.fpscr_defined.1	none	none	none	capture	current	none	After `fscrwr` of all ones, `fscrrd` reads back `FPSCR_DEFINED`.
 hw.spu.fpscr_defined.2	none	none	none	capture	current	none	An overflow sets the flags of each single-precision slice.
 hw.spu.fpscr_defined.3	none	none	none	capture	current	none	The double-precision flags and rounding fields follow each double operation.
@@ -3642,3 +3656,4 @@ lv1.uart.write_virtual_uart.7	4.93	lv1	0x2f2c9c-0x2f2cac	disasm	current	none	The
 lv1.uart.write_virtual_uart.8	4.93	lv1	0x2f2cb0-0x2f2cc0	disasm	current	none	The handler checks the r5 bytes from r4 to the region's end.
 lv1.uart.write_virtual_uart.9	4.93	lv1	0x2f2cc4-0x2f2ccc	disasm	current	none	The handler checks the page array at +176.
 lv2.ppu.descriptor_call_layout	4.93	lv2_kernel	0x80000000002765e4-0x8000000000276600	disasm	current	none	The kernel loads LR from the first doubleword of the function descriptor and r2 from the second.
+testing.differential.allowed_disagreements	none	none	none	document	current	none	Two implementations can produce different results for a differential test and both meet their requirements.

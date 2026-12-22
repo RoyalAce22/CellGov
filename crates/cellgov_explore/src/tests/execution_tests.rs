@@ -1,5 +1,6 @@
-//! Happens-before and the race query over hand-computed executions,
-//! each fixture asserting the whole race set.
+//! Happens-before and race detection on executions with known race sets.
+//!
+//! Facts: `dpor.epoch.fasttrack_overhead`.
 
 use super::*;
 use crate::observer::observe_decisions;
@@ -91,8 +92,7 @@ fn two_units_writing_separate_words_race_over_nothing() {
 
 #[test]
 fn a_conflict_ordered_through_a_third_event_is_not_a_race() {
-    // 0 -> 1 and 1 -> 2 are adjacent; 0 -> 2 reaches through 1, so
-    // reversing that pair is not a choice the schedule holds.
+    // The 0 -> 2 edge follows from transitivity and cannot be reversed.
     assert_eq!(
         races_of(&three_writers_of_one_word()),
         BTreeSet::from([race((0, 0), (1, 1)), race((1, 1), (2, 2))]),
@@ -101,8 +101,7 @@ fn a_conflict_ordered_through_a_third_event_is_not_a_race() {
 
 #[test]
 fn the_event_between_a_pair_may_belong_to_the_later_event_s_own_unit() {
-    // Unit 1 writes the word twice. Its second write reaches unit 0's
-    // write through its own first one, so only the first is a race.
+    // Unit 1's second write reaches unit 0's through its own first write.
     let mut execution = Execution::new();
     execution.push(unit(0), writes(0));
     execution.push(unit(1), writes(0));
@@ -112,9 +111,7 @@ fn the_event_between_a_pair_may_belong_to_the_later_event_s_own_unit() {
 
 #[test]
 fn only_the_latest_conflicting_event_of_a_unit_races_with_a_later_one() {
-    // Unit 0 writes the word twice before unit 1 writes it. The first
-    // write reaches unit 1's write through the second one, so the pair
-    // the schedule holds apart is the second write against unit 1's.
+    // Unit 0's first write reaches unit 1's through its own second write.
     let mut execution = Execution::new();
     execution.push(unit(0), writes(0));
     execution.push(unit(0), writes(0));
@@ -124,9 +121,7 @@ fn only_the_latest_conflicting_event_of_a_unit_races_with_a_later_one() {
 
 #[test]
 fn a_later_event_of_the_earlier_unit_that_conflicts_with_nothing_hides_no_race() {
-    // Unit 0 writes one word then another; unit 1 writes the first.
-    // The clock of unit 1's event names unit 0's first write, not its
-    // second, so the second is no event between the pair.
+    // Unit 1's clock includes only unit 0's first write.
     let mut execution = Execution::new();
     execution.push(unit(0), writes(0));
     execution.push(unit(0), writes(8));
@@ -166,7 +161,6 @@ fn a_local_only_step_orders_nothing_and_hides_no_race_across_itself() {
     assert_eq!(execution.races(&hb), BTreeSet::from([race((0, 0), (2, 1))]));
 }
 
-/// A footprint whose step writes the bytes of a transfer in flight.
 fn rides_a_landing(addr: u64) -> StepFootprint {
     let mut fp = writes(addr);
     fp.inflight_dma_ranges.push(range(addr, 4));
@@ -195,8 +189,7 @@ fn a_step_riding_a_landing_races_with_one_that_touched_nothing() {
 
 #[test]
 fn two_steps_that_touched_nothing_are_still_independent() {
-    // The conflict scan visits every event, so the footprint test is
-    // the whole of what prunes this pair.
+    // The scan visits every event, so only the footprint can prune this pair.
     let mut execution = Execution::new();
     execution.push(unit(0), local());
     execution.push(unit(1), local());
@@ -227,8 +220,7 @@ fn a_conflict_orders_its_two_events_and_nothing_orders_a_disjoint_pair() {
 
 #[test]
 fn the_closure_carries_an_order_through_a_third_unit() {
-    // 0 conflicts with 1, 1 conflicts with 2, and 0 touches nothing 2
-    // touches -- so only the closure puts 0 before 2.
+    // The 0 -> 2 edge comes only from transitive closure.
     let mut execution = Execution::new();
     execution.push(unit(0), writes(0));
     execution.push(unit(1), writes(0));
@@ -278,8 +270,7 @@ fn a_relation_built_over_another_execution_is_refused() {
 #[test]
 #[should_panic(expected = "the relation covers a different execution at event 0")]
 fn a_relation_built_over_another_unit_order_is_refused() {
-    // Same event count, the two units swapped. A length check alone
-    // lets this answer every race out of the wrong clocks.
+    // The swap preserves the event count, so length alone cannot validate the clocks.
     let mut swapped = Execution::new();
     swapped.push(unit(1), writes(0));
     swapped.push(unit(0), writes(0));
@@ -367,11 +358,6 @@ fn disjoint_writers(steps_per_unit: u64) -> Runtime {
     rt
 }
 
-/// The cost an epoch representation shrinks [FlanaganFreund2009 p:2 s:1] is
-/// the clock-vector width and the join count. Neither grows with the
-/// run: a clock vector holds one entry per unit, and a run has a
-/// handful of units. The conflict scan does grow, and no clock-vector
-/// representation touches it.
 #[test]
 fn every_step_conflicting_costs_one_conflict_test_and_one_join_per_event() {
     let mut rt = write_conflict_scenario(MEASURED_STEPS_PER_UNIT).build_runtime();
@@ -388,9 +374,7 @@ fn every_step_conflicting_costs_one_conflict_test_and_one_join_per_event() {
 
 #[test]
 fn a_conflict_the_clock_already_carries_costs_no_footprint_test() {
-    // Unit 1's second event reaches unit 0's write through its own
-    // first event, so the backward scan stops before testing it: one
-    // test for the whole execution, not two.
+    // The second event on unit 1 orders through its first, so the scan stops before testing it.
     let mut execution = Execution::new();
     execution.push(unit(0), writes(0));
     execution.push(unit(1), writes(0));
@@ -419,8 +403,6 @@ fn a_run_whose_units_never_conflict_scans_every_earlier_event_of_every_other_uni
     );
 }
 
-/// Gated on `debug_assertions`: the guard compiles out under release,
-/// where the call answers instead of a panic.
 #[test]
 #[cfg(debug_assertions)]
 #[should_panic(expected = "units_independent pairs two units")]

@@ -7,7 +7,6 @@ use crate::observation::SpuObservation;
 use crate::state::SpuState;
 use cellgov_event::UnitId;
 
-/// The RRR word `shufb rt, ra, rb, rc`: opcode 0b1011, then RT, RB, RA, RC.
 fn shufb_word(rt: u32, ra: u32, rb: u32, rc: u32) -> u32 {
     0xB000_0000 | rt << 21 | rb << 14 | ra << 7 | rc
 }

@@ -85,8 +85,6 @@ fn shadow_of(words: &[u32]) -> PredecodedShadow {
     PredecodedShadow::build(0, &code)
 }
 
-/// Runs `words` on every path and asserts that the pair before `second`
-/// fused and that no path differs from the plain one.
 fn assert_entry_matches(words: &[u32], second: u64, state: &PpuState) {
     assert_eq!(
         shadow_of(words).get(second),
@@ -173,8 +171,6 @@ fn a_register_jump_into_the_second_slot_runs_it() {
     }
 }
 
-/// SplitMix64: a fixed-seed generator, so every run checks the same
-/// cases.
 struct Cases(u64);
 
 impl Cases {

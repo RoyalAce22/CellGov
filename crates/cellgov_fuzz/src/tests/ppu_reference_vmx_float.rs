@@ -1,12 +1,7 @@
-//! The vector floating-point units' sets and the floor of each set: the
-//! arithmetic, compares, conversions, rounds and estimates.
+//! Builds vector floating-point reference sets from console captures.
 //!
-//! A feature names one thing a vector shows. It comes from the vector's
-//! first word of the unit, its start VRs and its VSCR before that word.
-//! An operand's class comes from its bit pattern alone. The
-//! `ppu_vscr_mode` capture found the graphics rounding mode off and fixed,
-//! so the floor has one rounding state to show. Every expected value comes
-//! from the console capture; no host floating-point operation computes one.
+//! The `ppu_vscr_mode` capture found the graphics rounding mode off and fixed.
+//! Coverage checks classify operands from their bits.
 
 #![deny(clippy::float_arithmetic)]
 
@@ -19,7 +14,6 @@ use crate::ppu_reference::{
     PPU_REFERENCE_SET_SCHEMA_VERSION,
 };
 
-/// The vector floating-point units this module fills.
 pub(super) const VMX_FLOAT_UNITS: [&str; 22] = [
     "vaddfp",
     "vsubfp",
@@ -45,7 +39,6 @@ pub(super) const VMX_FLOAT_UNITS: [&str; 22] = [
     "vrsqrtefp",
 ];
 
-/// The single-precision classes an operand lane can hold.
 const CLASSES: [&str; 5] = ["zero", "denormal", "normal", "infinity", "nan"];
 
 /// The class of single-precision `bits`.
@@ -67,7 +60,7 @@ fn class(bits: u32) -> &'static str {
 /// operand's classes under NJ clear and set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum FloatFloor {
-    /// Nothing more.
+    /// Requires operand classes alone.
     Classes,
     /// The plain form, and the record form with each CR6 outcome.
     Compare,
@@ -85,9 +78,6 @@ enum FloatFloor {
 /// Each vector floating-point unit's floor, and the word fields of its
 /// float operands.
 ///
-/// [AltiVec-PEM p:6-31 s:6.2] `vaddfp` adds vA and vB.
-/// [AltiVec-PEM p:6-71 s:6.2] `vmaddfp` multiplies vA by vC and adds vB.
-/// [AltiVec-PEM p:6-72 s:6.2] `vmaxfp` compares vA and vB.
 /// [AltiVec-PEM p:6-51 s:6.2] `vcmpbfp` sets CR6 when Rc = 1.
 /// [AltiVec-PEM p:6-49 s:6.2] `vcfsx` converts each signed word of vB and
 /// divides it by 2 to the power UIMM.
@@ -95,10 +85,8 @@ enum FloatFloor {
 /// the power UIMM, saturates it to a signed word and sets SAT when one
 /// saturates.
 /// [AltiVec-PEM p:6-66 s:6.2] `vctuxs` saturates to an unsigned word.
-/// [AltiVec-PEM p:6-126 s:6.2] `vrfin` rounds each vB element.
-/// [AltiVec-PEM p:6-123 s:6.2] `vrefp` estimates each vB reciprocal.
-/// [AltiVec-PEM p:6-67 s:6.2] `vexptefp` estimates 2 to the power of each
-/// vB element.
+///
+/// Facts: `topic:vmx.float_operations`.
 ///
 /// # Panics
 ///
@@ -122,7 +110,7 @@ fn float_floor(unit: &str) -> (FloatFloor, &'static [(&'static str, u32)]) {
     }
 }
 
-/// The words of a VR, high word first.
+/// Lists the words of a VR from most to least significant.
 fn words(v: u128) -> Vec<u32> {
     lanes(v, 4, false).into_iter().map(|x| x as u32).collect()
 }
@@ -152,7 +140,6 @@ fn to_integer_class(bits: u32, scale: u32, signed: bool) -> &'static str {
     }
 }
 
-/// The classes of integer lane `x` for an integer to float conversion.
 fn from_integer_class(x: u32, signed: bool) -> Vec<&'static str> {
     let mut out = Vec::new();
     if x == 0 {
@@ -242,7 +229,6 @@ fn float_features(unit: &str, v: &PpuReferenceVector) -> BTreeSet<String> {
     out
 }
 
-/// The features the set of `unit` must show.
 fn float_required(unit: &str) -> BTreeSet<String> {
     let (floor, operands) = float_floor(unit);
     let mut out: BTreeSet<String> = operands
@@ -290,7 +276,6 @@ fn float_required(unit: &str) -> BTreeSet<String> {
     out
 }
 
-/// The features of `unit` its set lacks.
 pub(super) fn float_missing(unit: &str, set: &PpuReferenceSet) -> Vec<String> {
     let shown: BTreeSet<String> = set
         .vectors
@@ -300,8 +285,6 @@ pub(super) fn float_missing(unit: &str, set: &PpuReferenceSet) -> Vec<String> {
     float_required(unit).difference(&shown).cloned().collect()
 }
 
-/// The set written for vector floating-point `unit`, from the converter's
-/// candidates.
 pub(super) fn vmx_float_set(unit: &str, conversion: &Conversion) -> PpuReferenceSet {
     let candidates = conversion.candidates.get(unit).cloned().unwrap_or_default();
     let shown: Vec<BTreeSet<String>> = candidates.iter().map(|v| float_features(unit, v)).collect();

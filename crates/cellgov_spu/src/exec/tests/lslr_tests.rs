@@ -1,7 +1,4 @@
-//! Every local-store address and link goes through the limit register.
-//!
-//! Each case runs under a 32 KB limit, so an address the full 256 KB
-//! limit would leave alone wraps here.
+//! The 32 KB limit makes addresses wrap that fit in the full 256 KB local store.
 
 use super::*;
 use crate::state::{SpuObservableSnapshot, SpuState, SPU_LSLR_FULL};

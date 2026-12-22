@@ -33,8 +33,6 @@ fn spu_state(rt: &Runtime, unit: UnitId) -> cellgov_spu::state::SpuState {
         .clone()
 }
 
-/// A loop that polls the `SPU_RdEventStat` count sees Tm at the poll
-/// after the crossing, inside the step, not at the next step's start.
 #[test]
 fn a_poll_of_the_event_count_sees_tm_at_the_crossing() {
     // A step long enough to run past the crossing: 50 time-base ticks

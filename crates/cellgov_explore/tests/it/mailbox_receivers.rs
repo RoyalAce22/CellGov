@@ -1,9 +1,4 @@
-//! Two units that receive from one mailbox race for the message.
-//!
-//! The commit pipeline hands a queued message to whichever receiver
-//! commits first and blocks the other when the queue comes back empty.
-//! So the pair is order-dependent with no send anywhere near it, and
-//! the exploration has to replay it rather than prune it.
+//! Two receivers can conflict without a concurrent send because the first commit removes a queued message.
 
 use cellgov_core::Runtime;
 use cellgov_event::UnitId;
@@ -23,19 +18,10 @@ const FIRST: UnitId = UnitId::new(1);
 const SECOND: UnitId = UnitId::new(2);
 const STEP_CAP: usize = 200;
 
-/// Where each receiver stores the byte it took, so the final memory
-/// names which one won.
 const FIRST_ADDR: u64 = 0;
 const SECOND_ADDR: u64 = 8;
 
-/// One sender queues two distinct messages, then two receivers take
-/// one each.
-///
-/// Each receiver idles through three steps first, so the default
-/// schedule queues both messages before either receive attempt and
-/// every unit finishes. Which receiver takes which message is the only
-/// thing that schedule decides, and each one writes what it took to
-/// its own address.
+/// Three idle steps let the baseline sender queue both messages before either receiver runs.
 fn workload() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), STEP_CAP);
     let queue = rt.mailbox_registry_mut().register(4);
@@ -91,13 +77,9 @@ fn the_two_receivers_conflict() {
     );
 }
 
-/// A relation that called the pair independent reports no race, so the
-/// search never owes their reversal and both counts below shrink.
-///
-/// One order deadlocks, and its memory is the fifth: a receiver parked
-/// for good stored nothing.
 #[test]
 fn the_search_runs_both_orders_of_the_two_receivers() {
+    // A deadlock supplies the fifth outcome because one parked receiver never stores.
     let mut rt = workload();
     let (log, stop) = observe_decisions(&mut rt);
     assert_eq!(stop, StopReason::Stalled);

@@ -16,7 +16,6 @@ fn seq(pairs: &[(u64, usize)]) -> Vec<SeqEvent> {
         .collect()
 }
 
-/// Nothing orders any pair.
 fn free(_: usize, _: usize) -> bool {
     false
 }
@@ -35,8 +34,6 @@ fn a_single_sequence_tree_branches_once() {
     assert!(tree.subtree(unit(3)).is_empty());
 }
 
-/// `inherit` hands the next depth `subtree(chosen)`, so the tree below
-/// the kept branch is what that depth is owed.
 #[test]
 fn keeping_a_branch_keeps_the_tree_below_it() {
     let mut tree = WakeupTree::new();
@@ -160,7 +157,6 @@ fn sequences_are_the_root_to_leaf_paths_in_branch_order() {
 
     tree.insert(&seq(&[(7, 0), (4, 1), (5, 2)]), &free);
     tree.insert(&seq(&[(2, 3)]), &free);
-    // Walks the 7 branch, then grafts 6 beside 4: a fan under one head.
     tree.insert(&seq(&[(7, 0), (6, 4)]), &free);
 
     assert_eq!(
@@ -228,8 +224,7 @@ fn initials_name_every_unit_nothing_holds_back() {
     );
 }
 
-/// The descent consumed an equivalent prefix, so the tree already holds
-/// a sequence equivalent to this one [Abdulla2017 p:42:23 s:6.2].
+/// [Abdulla2017 p:42:23 s:6.2] A matching leaf already represents an equivalent sequence.
 #[test]
 fn a_sequence_reaching_a_leaf_leaves_the_tree_unchanged() {
     let mut tree = WakeupTree::new();

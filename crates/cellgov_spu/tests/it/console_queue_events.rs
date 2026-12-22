@@ -22,7 +22,6 @@ use cellgov_time::Budget;
 
 use crate::asm::{rchcnt, rdch, wrch};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_events";
 
 /// The probe's tag groups for the two phases.
@@ -79,8 +78,6 @@ fn run(program: &[u32], setup: impl FnOnce(&mut cellgov_spu::state::SpuState)) -
         .apply_commit(source, &[0xA5; 0x40])
         .expect("writable");
     let mut rt = Runtime::new(memory, Budget::new(100), 400);
-    // The transfers take the times the console measures, against SPU
-    // instructions that take the console's cycles.
     rt.use_measured_dma_latency();
     let unit = rt.register_unit_with(|id| {
         let mut spu = SpuExecutionUnit::new(id);

@@ -1,14 +1,5 @@
-//! A list put with a bad second element, as the `spu_list_bad_size` and
-//! `spu_list_bad_ea` captures show it, run through the runtime.
-//!
-//! On the console each list's first element lands and the next two do
-//! not, the kernel reports an MFC DMA alignment interrupt through the
-//! group's exception event, and the list's tag never completes: the SPU
-//! waits on it until the PPU terminates the group. CellGov moves the same
-//! bytes, raises the same class, and parks the SPU on the tag.
-//!
-//! CellGov does not yet deliver the exception event or stop the group;
-//! the boot ends on the exception instead.
+//! Replays `spu_list_bad_size` and `spu_list_bad_ea`. CellGov ends the run on the
+//! exception. The console delivers an exception event to the group.
 
 use cellgov_core::Runtime;
 use cellgov_exec::YieldReason;
@@ -20,29 +11,21 @@ use cellgov_ps3_abi::lv2::spu::{event, group_join_cause};
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// The probe's tag group.
 const TAG: u32 = 1;
-/// Where the list sits in local store.
 const LIST: usize = 0x3800;
-/// The buffer the list puts to, in CellGov's guest memory.
 const BUFFER: u32 = 0x1000;
 /// The buffer offsets the probe reads: element 1's destination, the bad
 /// element's two destinations, and element 3's.
 const READ_AT: [u32; 4] = [0x100, 0x180, 0x184, 0x200];
 
-/// The capture's answers.
 struct Console {
-    /// The exception event's source.
     event_source: u64,
-    /// The cause in the event's second data word.
     cause: u32,
-    /// How the group's join ended.
     join_cause: u32,
     /// The buffer's words at [`READ_AT`].
     landed: [u32; 4],
 }
 
-/// The capture of `probe`.
 fn console(probe: &str) -> Console {
     let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)

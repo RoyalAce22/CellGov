@@ -8,7 +8,6 @@ use cellgov_ps3_abi::hw::spu::SPU_STATUS_P;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// The SPU execution unit that `rt` registers as `unit`.
 pub(crate) fn spu(rt: &Runtime, unit: UnitId) -> &SpuExecutionUnit {
     rt.registry()
         .get(unit)
@@ -60,11 +59,8 @@ pub(crate) fn words(probe: &str) -> Vec<u32> {
 
 /// The end of a probe program as the console records it.
 pub(crate) struct ConsoleEnd {
-    /// SPU_Status at the stop.
     pub(crate) status: u32,
-    /// SPU_NPC at the stop.
     pub(crate) npc: u32,
-    /// The class 0 interrupt status.
     pub(crate) class0: u64,
     /// The result words that the program stores.
     pub(crate) results: Vec<u32>,
@@ -152,7 +148,6 @@ pub(crate) fn run_probe_program(
     ((stop.status, stop.npc), words)
 }
 
-/// Writes `words` big-endian into `ls` from address `at`.
 fn put_words(ls: &mut [u8], at: usize, words: &[u32]) {
     for (i, w) in words.iter().enumerate() {
         ls[at + i * 4..at + i * 4 + 4].copy_from_slice(&w.to_be_bytes());
@@ -183,7 +178,6 @@ pub(crate) fn slots(bytes: [u8; 16]) -> [u32; 4] {
     std::array::from_fn(|i| u32::from_be_bytes(bytes[i * 4..i * 4 + 4].try_into().expect("4")))
 }
 
-/// Asserts that CellGov has no difference from the console.
 #[track_caller]
 pub(crate) fn assert_no_differences(diffs: &[String]) {
     assert!(

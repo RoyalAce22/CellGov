@@ -16,8 +16,6 @@ const EAL: u32 = 0x2000;
 const SIZE: u32 = 16;
 const TAG: u32 = 3;
 
-/// A unit that writes `cmd` to `MFC_Cmd` twice, with its parameters
-/// staged once and `MFC_EAH` at `eah`.
 fn unit_issuing_twice(cmd: u32, eah: u32) -> SpuExecutionUnit {
     let mut unit = SpuExecutionUnit::new(UnitId::new(5));
     let program = [il(11, cmd), wrch(MFC_CMD, 11), wrch(MFC_CMD, 11)];
@@ -39,13 +37,11 @@ fn step(unit: &mut SpuExecutionUnit) -> (YieldReason, Vec<Effect>) {
     let ctx = ExecutionContext::new(&mem);
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(100), &ctx, &mut effects);
-    // The first step anchors the decrementer, a clock read the
-    // clock-read tests cover; these tests read the transfers.
+    // Step entry reads the clock to anchor the decrementer.
     effects.retain(|e| !matches!(e, Effect::ClockRead { .. }));
     (result.yield_reason, effects)
 }
 
-/// The main-storage start of the one transfer `effects` enqueues.
 fn put_destination(effects: &[Effect]) -> u64 {
     match effects {
         [Effect::DmaEnqueue { request, .. }] => request.destination().start().raw(),
@@ -68,8 +64,6 @@ fn a_command_leaves_the_required_parameters_and_clears_the_high_word() {
     assert_eq!(c.mfc_eah, 0);
 }
 
-/// A second command that rewrites nothing reuses the first one's
-/// required parameters, and names the high word 0.
 #[test]
 fn a_second_command_reuses_the_parameters_it_did_not_rewrite() {
     let eah = 0x0000_0001;
@@ -88,8 +82,6 @@ fn a_second_command_reuses_the_parameters_it_did_not_rewrite() {
     );
 }
 
-/// A write that stalls on a full queue used nothing, so the high word
-/// waits for the write that runs.
 #[test]
 fn a_command_that_stalls_on_a_full_queue_keeps_the_high_word() {
     let mut unit = unit_issuing_twice(MFC_PUT, 1);
@@ -100,8 +92,6 @@ fn a_command_that_stalls_on_a_full_queue_keeps_the_high_word() {
     assert_eq!(unit.state().channels.mfc_eah, 1);
 }
 
-/// A refused getllar's record names the line it moves, in its parameters
-/// as in its error.
 #[test]
 fn a_refused_getllar_records_its_line() {
     let mut unit = unit_issuing_twice(MFC_GETLLAR, 1);

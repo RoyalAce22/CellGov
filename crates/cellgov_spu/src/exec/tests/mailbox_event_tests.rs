@@ -48,7 +48,6 @@ fn take_status(s: &mut SpuState) -> u32 {
     status
 }
 
-/// The probe's `quiet()`: every event masked and acknowledged.
 fn quiet(s: &mut SpuState) {
     wrch(s, spu::SPU_WR_EVENT_MASK, 0);
     wrch(s, spu::SPU_WR_EVENT_ACK, u32::MAX);

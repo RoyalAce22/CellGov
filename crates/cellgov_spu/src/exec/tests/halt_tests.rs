@@ -21,8 +21,6 @@ fn ri10(op8: u32, imm: i16) -> u32 {
     (op8 << 24) | ((imm as u32 & 0x3FF) << 14) | (1 << 7) | 3
 }
 
-/// The outcome of `word` with r1 = `a` and r2 = `b`. RT, r3, must not
-/// change.
 fn run(word: u32, a: u32, b: u32) -> SpuStepOutcome {
     let insn = decode(word).expect("a halt decodes");
     let mut s = SpuState::new();

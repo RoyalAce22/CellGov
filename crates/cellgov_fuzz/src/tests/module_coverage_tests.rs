@@ -39,7 +39,6 @@ fn module_file(stem: &str) -> PathBuf {
     }
 }
 
-/// Test files a module file declares, as names under a `tests/` directory.
 fn declared_test_files(module: &Path) -> Vec<String> {
     let text = std::fs::read_to_string(module).expect("readable module");
     text.lines()
@@ -82,7 +81,6 @@ fn submodules(stem: &str) -> Vec<(String, PathBuf)> {
     files
 }
 
-/// Files under `tests_dir` that no `#[path]` line in `declared` names.
 fn undeclared_in(tests_dir: &Path, declared: &[String]) -> Vec<String> {
     let mut orphans: Vec<String> = std::fs::read_dir(tests_dir)
         .expect("tests directory")

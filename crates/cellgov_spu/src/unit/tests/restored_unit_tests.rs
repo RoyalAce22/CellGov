@@ -1,5 +1,3 @@
-//! A unit built from a snapshot is the unit `new` then `restore` builds.
-
 use crate::state::{SpuState, SPU_REG_COUNT};
 use crate::SpuExecutionUnit;
 use cellgov_event::UnitId;

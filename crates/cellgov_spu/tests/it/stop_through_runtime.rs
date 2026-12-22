@@ -10,9 +10,7 @@ use cellgov_trace::{TraceReader, TraceRecord};
 
 /// `stop 0x102`: RR opcode 0 with the signal in bits 18:31.
 const STOP_0X102: u32 = 0x0000_0102;
-/// `il r3, 7`: RI16 opcode 0x081.
 const IL_R3_7: u32 = (0x081 << 23) | (7 << 7) | 3;
-/// `stop 0x2105`.
 const STOP_0X2105: u32 = 0x0000_2105;
 
 fn stopped_records(rt: &Runtime) -> Vec<TraceRecord> {

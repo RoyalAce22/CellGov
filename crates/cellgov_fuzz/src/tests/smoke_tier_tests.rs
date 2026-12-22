@@ -88,8 +88,6 @@ fn a_sequence_campaign_fails_its_floor_when_a_facility_goes_unreached() {
         .check_coverage(&report)
         .unwrap_or_else(|error| panic!("{error}"));
     let facilities = &report.spu_facilities;
-    // The world serviced a get, a put and both atomic commands, and the
-    // signal, mailbox and lock-line lost events went pending.
     for opcode in [0x20, 0x40, 0xb4, 0xd0] {
         assert!(facilities.mfc_opcodes.contains(&opcode), "{opcode:#x}");
     }

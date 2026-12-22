@@ -1,5 +1,4 @@
-//! Each shared encoder decodes to the instruction it names, with every
-//! operand in its own field. The operands are distinct, so a swap shows.
+//! The encoder cases use distinct operands so a field swap changes the result.
 
 use super::*;
 use cellgov_spu::decode::decode;
@@ -102,10 +101,9 @@ fn the_immediate_encoders_decode_to_their_constant_formation_instructions() {
     );
 }
 
-/// The console probes pass `il rt, u32::MAX` for an all-ones tag mask, so
-/// the 16-bit mask must keep the high bits out of the opcode field.
 #[test]
 fn the_load_immediate_encoder_drops_the_bits_above_sixteen() {
+    // Console probes use `u32::MAX` as an all-ones tag mask.
     assert_eq!(
         decode(il(15, u32::MAX)),
         Ok(SpuInstruction::Il { rt: 15, imm: -1 })
@@ -175,10 +173,9 @@ fn the_stop_encoder_keeps_the_signal_type_in_the_low_fourteen_bits() {
     assert_eq!(decode(stop(0)), Ok(SpuInstruction::Stop { signal: 0 }));
 }
 
-/// A caller may pass a negative immediate as `u32`; the 10-bit and 18-bit
-/// fields must keep the high bits out of the opcode.
 #[test]
 fn the_ten_and_eighteen_bit_immediate_encoders_drop_the_bits_above_their_field() {
+    // Callers can pass a negative immediate as `u32`.
     assert_eq!(
         decode(ai(3, 4, u32::MAX)),
         Ok(SpuInstruction::Ai {

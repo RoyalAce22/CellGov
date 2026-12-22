@@ -15,8 +15,6 @@ const ROTHMI: u32 = 0x07D;
 const ROTMAH: u32 = 0x05E;
 const ROTMAHI: u32 = 0x07E;
 
-/// Runs `raw` with `a` in r1, `b` in r2 and junk in r3, and returns r3's
-/// halfwords.
 fn run(raw: u32, a: u16, b: [u16; 8]) -> [u16; 8] {
     let mut s = SpuState::new();
     s.set_reg(1, from_halfwords([a; 8]));
@@ -43,7 +41,6 @@ fn shlh_and_roth_use_each_halfwords_own_count() {
         run(rr(SHLH, 3, 1, 2), 0x8001, LEFT),
         [0x8001, 0x0002, 0x8000, 0, 0, 0x0020, 0x0008, 0x0002]
     );
-    // roth keeps only the low 4 bits: 0, 1, 15, 0, 15, 5, 3, 1.
     assert_eq!(
         run(rr(ROTH, 3, 1, 2), 0x8001, LEFT),
         [0x8001, 0x0003, 0xC000, 0x8001, 0xC000, 0x0030, 0x000C, 0x0003]

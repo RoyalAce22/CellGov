@@ -1,11 +1,4 @@
-//! A unit run ahead of the lowest clock runs before the events between.
-//!
-//! An event fires once no runnable unit's clock is below its tick. A
-//! schedule that forces a unit past an event's tick while another unit
-//! lags therefore runs that unit's steps before the event: the transfer
-//! stays in flight until the lagging unit's clock reaches the completion
-//! tick. No step sees an event early, and the step run ahead sees it
-//! late.
+//! A forced step can pass an event's tick while another unit's lower clock still holds the event back.
 
 use cellgov_core::Runtime;
 use cellgov_event::UnitId;
@@ -45,7 +38,6 @@ fn workload() -> Runtime {
     rt
 }
 
-/// Run one step under the installed scheduler and commit it.
 fn step(rt: &mut Runtime) {
     let mut step = rt.step().expect("a unit of this workload is runnable");
     rt.commit_step(&mut step)
@@ -59,8 +51,6 @@ fn destination_bytes(rt: &Runtime) -> Vec<u8> {
         .to_vec()
 }
 
-/// The submitter, then every store of the writer, before the counter
-/// takes a step.
 fn writer_ahead() -> Runtime {
     let mut prefix = vec![Some(SUBMITTER)];
     prefix.extend(std::iter::repeat_n(Some(WRITER), WRITER_STEPS as usize));
@@ -104,7 +94,6 @@ fn the_transfer_lands_once_the_lagging_clock_reaches_its_tick() {
         .dma_queue()
         .next_event_time()
         .expect("the transfer is still queued");
-    // Past the prescription the lowest clock runs, which is the counter.
     for _ in 0..COUNTER_STEPS {
         if rt.dma_queue().is_empty() {
             break;

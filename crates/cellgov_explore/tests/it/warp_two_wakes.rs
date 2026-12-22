@@ -1,14 +1,5 @@
-//! A warp that wakes two units is an ordinary branching point.
-//!
-//! Where no unit is runnable the runtime warps guest time and fires
-//! everything due at the tick it lands on. Two waits that expire at the
-//! same tick therefore wake together. Which of the two runs first is a
-//! choice, and the search owes an execution for it.
-//!
-//! The deadlines meet by arithmetic. A wait's deadline is the tick its
-//! syscall committed at plus its timeout. Each unit keeps its own clock,
-//! so both park at the end of their own first step, at the tick one
-//! step costs (`BUDGET`). Equal timeouts then give equal deadlines.
+//! Equal timeouts and equal first-step costs give two waits the same deadline.
+//! A warp fires both wakes at that tick, leaving the scheduler a choice.
 
 #![allow(
     clippy::unwrap_used,
@@ -30,25 +21,17 @@ use cellgov_time::{Budget, GuestTicks, InstructionCost};
 
 /// One step costs this many ticks: one microsecond.
 const BUDGET: u64 = cellgov_time::TICKS_PER_USEC;
-/// Both waits ask for this timeout.
 const TIMEOUT_USEC: u64 = 1;
 const STEP_CAP: usize = 200;
 const FLAG_ID: u32 = 1;
-/// A null result pointer, which the kernel skips.
-///
-/// The expiry then writes no guest memory. A write there would make the
-/// warp step a clock reader, which conflicts with every step, and the
-/// parked waits below it would ask for reversals no state reaches.
+/// The null result pointer keeps the expiry from writing memory and adding a clock-read dependency.
 const RESULT_PTR: u32 = 0;
-/// The word both units write when they wake, so the committed memory
-/// shows the waking order.
 const SHARED: u64 = 0x100;
 
 const FIRST: UnitId = UnitId::new(0);
 const SECOND: UnitId = UnitId::new(1);
 
-/// Waits on a flag whose bits never arrive, then writes `mark`; the wait
-/// ends in the warp, so the write is this unit's first step after it.
+/// The flag's bits never arrive, so after the warp the unit's first step writes `mark`.
 #[derive(Clone)]
 struct Waker {
     id: UnitId,
@@ -110,7 +93,6 @@ impl ExecutionUnit for Waker {
     }
 }
 
-/// Two waits that land on one tick, so one warp wakes both.
 fn two_waits_one_tick() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(BUDGET), STEP_CAP);
     let first = rt.register_unit_with(|id| Waker {

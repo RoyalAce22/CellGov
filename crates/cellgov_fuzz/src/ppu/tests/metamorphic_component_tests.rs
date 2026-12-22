@@ -56,7 +56,6 @@ fn add_baseline() -> ObservedStep {
 
 #[test]
 fn a_relation_finding_names_the_component_that_decided_its_class() {
-    // Premise: an unperturbed baseline executes both relations cleanly.
     let clean = add_baseline();
     let (report, asymmetry) = add_run(&clean);
     assert_eq!(asymmetry, CrossReferenceAsymmetry::None);
@@ -64,7 +63,6 @@ fn a_relation_finding_names_the_component_that_decided_its_class() {
     assert!(executed > 0, "{:?}", report.metamorphic_executions);
     assert!(report.findings.is_empty());
 
-    // A register the relation never permits to move is a State difference.
     let mut state = clean.clone();
     state.observation.state.gpr[0] ^= 1;
     let (report, asymmetry) = add_run(&state);
@@ -88,7 +86,6 @@ fn a_relation_finding_names_the_component_that_decided_its_class() {
         );
     }
 
-    // A differing terminal outcome names Outcome, not the state fallback.
     let mut outcome = clean;
     outcome.observation.outcome = PpuObservedOutcome::Execution(ExecuteVerdict::Branch);
     let (report, asymmetry) = add_run(&outcome);

@@ -1,19 +1,6 @@
-//! The scalar floating-point units' vector sets and the floor of each set.
+//! Builds scalar floating-point reference sets from table-probe captures.
 //!
-//! The sets come from the table-probe captures that the converter reads.
-//!
-//! A feature names one thing a vector exercises:
-//!
-//! - a source operand in one class;
-//! - a rounding mode that left the result inexact;
-//! - an FPSCR exception bit the word set;
-//! - the record form or the plain form;
-//! - a compare's outcome;
-//! - the FPSCR field, bit or field mask an FPSCR move names.
-//!
-//! A unit's floor is the features its set must show. No expected
-//! value comes from a host floating-point operation: the module reads
-//! operand classes from bit patterns only.
+//! The coverage check classifies operands from their bit patterns.
 
 #![deny(clippy::float_arithmetic)]
 
@@ -25,8 +12,6 @@ use crate::ppu_reference::{
     ReferenceField, PPU_REFERENCE_SET_SCHEMA_VERSION,
 };
 
-/// The scalar floating-point units this module fills: the arithmetic,
-/// round, convert, compare and move units, then the FPSCR moves.
 pub(super) const FP_UNITS: [&str; 38] = [
     "fadd", "fadds", "fsub", "fsubs", "fmul", "fmuls", "fdiv", "fdivs", "fmadd", "fmadds", "fmsub",
     "fmsubs", "fnmadd", "fnmadds", "fnmsub", "fnmsubs", "fsqrt", "fsqrts", "fres", "frsqrte",
@@ -54,10 +39,8 @@ const VXSQRT: u32 = 0x0000_0200;
 const VXCVI: u32 = 0x0000_0100;
 const RN: u32 = 0x0000_0003;
 
-/// An FPSCR exception bit and its name.
 type Flag = (&'static str, u32);
 
-/// A word field that names a source FPR.
 #[derive(Debug, Clone, Copy)]
 enum Source {
     /// Bits 11-15: FRA.
@@ -87,7 +70,6 @@ impl Source {
     }
 }
 
-/// The format a unit reads its operands in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Format {
     Double,
@@ -98,7 +80,6 @@ enum Format {
     Integer,
 }
 
-/// What a floating-point unit's floor asks of its set.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct FpFloor {
     /// The source fields; the set shows each in every operand class.
@@ -114,11 +95,9 @@ pub(super) struct FpFloor {
     /// Whether the unit compares into a CR field; the set shows each
     /// outcome.
     compare: bool,
-    /// The FPSCR move the unit is, if it is one.
     moves: Option<Move>,
 }
 
-/// An FPSCR move, and what its set shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Move {
     /// `mcrfs`: each source field, and a copied exception bit cleared.
@@ -137,7 +116,6 @@ enum Move {
 /// VXSOFT, VXSQRT and VXCVI.
 const EXCEPTION_BITS: u32 = 0x9ff8_0700;
 
-/// The FPSCR move floors.
 ///
 /// [PPC-Book1 p:120 s:4.6.8] `mcrfs` copies FPSCR field BFA into CR field
 /// BF and clears the exception bits it copied; `mffs` places the FPSCR in
@@ -221,8 +199,7 @@ const fn plain(sources: &'static [Source], flags: &'static [Flag]) -> FpFloor {
     }
 }
 
-/// Each floating-point unit's floor, from the exception bits each
-/// instruction alters.
+/// Defines the coverage floor for each floating-point unit.
 ///
 /// [PPC-Book1 p:110 s:4.6.4] The moves alter no FPSCR bit.
 /// [PPC-Book1 p:111 s:4.6.5.1] `fadd` and `fsub` set OX, UX, XX, VXSNAN
@@ -294,8 +271,6 @@ pub(super) fn fp_floor(unit: &str) -> FpFloor {
     }
 }
 
-/// The operand classes every source must take in a double or single
-/// format.
 pub(super) const CLASSES: [&str; 10] = [
     "pzero", "nzero", "pden", "nden", "pnorm", "nnorm", "pinf", "ninf", "qnan", "snan",
 ];
@@ -309,7 +284,6 @@ const INTEGER_CLASSES: [&str; 6] = ["zero", "one", "m1", "smax64", "smin64", "in
 /// which the double format biases to 897.
 const SINGLE_NORMAL_EXP: u64 = 897;
 
-/// The class of a single-format word.
 pub(super) fn single_class(w: u32) -> &'static str {
     let negative = w >> 31 == 1;
     let exp = (w >> 23) & 0xff;
@@ -343,7 +317,6 @@ pub(super) fn class(v: u64, single: bool) -> &'static str {
     }
 }
 
-/// The class of a doubleword integer operand.
 fn integer_class(v: u64) -> &'static str {
     match v {
         0 => "zero",
@@ -471,7 +444,6 @@ fn move_feature(moves: Move, word: u32, start: u32) -> String {
     }
 }
 
-/// The features an FPSCR move's set must show.
 fn move_required(moves: Move) -> Vec<String> {
     match moves {
         Move::Mcrfs => (0..8)
@@ -487,7 +459,6 @@ fn move_required(moves: Move) -> Vec<String> {
     }
 }
 
-/// The features a floating-point unit's set must show.
 pub(super) fn fp_required(floor: &FpFloor) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     if let Some(moves) = floor.moves {

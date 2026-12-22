@@ -50,8 +50,6 @@ fn fused_at(words: &[u32], pc: u64) -> Option<PpuInstruction> {
     PredecodedShadow::build(0, &code).get(pc)
 }
 
-/// Runs `words` on every path and returns each path's cost, after it
-/// checks that no path differs from another.
 fn costs(words: &[u32], state: &PpuState) -> Vec<(PpuExecutionPath, Option<u64>)> {
     let runs = run_all_paths(words, state, &[0; 64]).expect("the case runs");
     assert!(
@@ -64,10 +62,9 @@ fn costs(words: &[u32], state: &PpuState) -> Vec<(PpuExecutionPath, Option<u64>)
         .collect()
 }
 
-/// A taken `beq .` spins on its own slot and uses the whole budget. The
-/// fused path runs the pair once, then the `beq` alone.
 #[test]
 fn a_fused_compare_and_branch_to_its_own_slot_costs_what_the_plain_path_costs() {
+    // The taken `beq .` uses the whole budget. The fused path runs the pair once and then runs the branch alone.
     for first in [cmpwi(3, 0), cmpw(3, 5)] {
         let words = [first, beq(0), NOP, NOP, NOP, NOP, NOP, NOP];
         assert!(matches!(

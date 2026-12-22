@@ -1,17 +1,4 @@
-//! A fault's detail cannot name a different class.
-//!
-//! A code is a class in the high half and a detail in the low. Each
-//! detail these paths carry is a value the guest picked or influenced --
-//! a program counter, a channel number, an MFC command word --
-//! so a detail wide enough to set a class bit would make the code decode
-//! as some other fault.
-//!
-//! The layout itself -- local store wider than the detail half, no class
-//! reaching into that half, no two classes sharing a code -- is a
-//! compile-time check beside `EVERY_FAULT_CLASS`, so it holds in every
-//! profile. What is left for a test is the mapping: that each raised
-//! class survives the widest detail its field allows, and that the list
-//! the check reads names the classes the code actually raises.
+//! Fault code tests for the classes in `EVERY_FAULT_CLASS`, which the compile-time layout check uses.
 
 use super::{
     guest_fault_for, EVERY_FAULT_CLASS, FAULT_DETAIL_MASK, FAULT_LS_OUT_OF_RANGE,
@@ -37,18 +24,8 @@ fn code_for(fault: SpuFault) -> u32 {
     }
 }
 
-/// Each [`SpuFault`] variant at the widest detail its own field allows,
-/// and the class that detail must leave alone.
-///
-/// One reaches the class field from a guest: the MFC command word is a
-/// whole 32-bit channel write. `UnsupportedChannel` and
-/// `UnsupportedChannelCount` read a channel out of a 7-bit
-/// instruction field, so `u8::MAX` is past anything a program produces
-/// and stands here for the field's own bound. `LsOutOfRange` carries the
-/// raw address operand, which a guest picks freely, but `exec::ls_addr`
-/// masks that operand with the limit register before its bounds test, so
-/// a whole local store never raises the variant; the fetch path raises
-/// that class instead, which the last test walks to.
+/// The MFC command word spans 32 bits. The 7-bit channel operand cannot reach `u8::MAX`.
+/// With a full-size local store, the limit mask keeps `exec::ls_addr` within bounds.
 fn every_variant_at_its_widest_detail() -> Vec<(SpuFault, u32)> {
     vec![
         (SpuFault::LsOutOfRange(u32::MAX), FAULT_LS_OUT_OF_RANGE),
@@ -86,8 +63,6 @@ fn no_class_is_impersonated_by_its_detail() {
     }
 }
 
-/// The compile-time layout check reads `EVERY_FAULT_CLASS`, so nothing
-/// covers a class the code raises and the list omits.
 #[test]
 fn every_raised_class_is_in_the_checked_list() {
     for (fault, _) in every_variant_at_its_widest_detail() {
@@ -99,15 +74,10 @@ fn every_raised_class_is_in_the_checked_list() {
     }
 }
 
-/// The fetch path's detail is the raw `pc`.
-///
-/// The fetch masks `pc` with the limit register, so only a `ls` shorter
-/// than the limit reaches this path. `LS_END` is the smallest PC whose
-/// value reaches the class field. Without `FAULT_DETAIL_MASK`, that value
-/// ORs into the class field, and the code reads as
-/// `FAULT_UNSUPPORTED_CHANNEL`.
 #[test]
 fn a_fetch_past_local_store_keeps_its_own_class() {
+    // The fetch masks its address, so the store must be shorter than the limit.
+    // `LS_END` sets the first class bit if the fault uses the raw PC as its detail.
     const LS_END: usize = SPU_LS_SIZE / 4;
     let mut unit = SpuExecutionUnit::new(UnitId::new(UNIT));
     unit.state_mut().ls.truncate(LS_END);

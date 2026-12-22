@@ -1,7 +1,5 @@
-//! A PPU's access to a Raw SPU's problem-state window reaches the Raw
-//! SPU's own state: the runtime routes a store into its local store or
-//! a register. The Raw SPU's steps read that state and emit no effect
-//! that names it, so the access conflicts with every step of the Raw SPU.
+//! A PPU store to a Raw SPU's problem-state window changes local store or registers.
+//! The Raw SPU can read that state without a recorded effect, so the store conflicts with any of its steps.
 
 #![allow(
     clippy::unwrap_used,
@@ -23,7 +21,6 @@ use cellgov_ps3_abi::lv2::spu::raw_window;
 use cellgov_ps3_abi::lv2::syscall::{RAW_SPU_CREATE, SPU_INITIALIZE};
 use cellgov_time::{Budget, GuestTicks};
 
-/// A syscall, or a word store.
 #[derive(Clone, Copy)]
 enum Op {
     Call([u64; 3]),
@@ -86,7 +83,6 @@ impl ExecutionUnit for Ppu {
     }
 }
 
-/// The footprint of each of the PPU's steps, in order.
 fn ppu_footprints(ops: Vec<Op>) -> (Vec<StepFootprint>, UnitId) {
     let memory = GuestMemory::from_regions(vec![
         Region::new(0, 0x1000, "main", PageSize::Page64K),

@@ -10,7 +10,6 @@ use crate::report::{DivergenceClass, FindingKind, FuzzReport};
 use crate::retention::RetentionConfig;
 use crate::GenerationStrategy;
 
-/// A footprint that allows no write, so every changed component is a violation.
 fn sealed() -> SpuAllowedFootprint {
     SpuAllowedFootprint {
         registers: BTreeSet::new(),

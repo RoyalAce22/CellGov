@@ -35,7 +35,6 @@ use crate::raw_spu_window::{
     create_ops, poll_stopped, read, register, run_ops, runtime, Op, WINDOW,
 };
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_tables";
 
 /// Where each part of `spu/main.S` starts.
@@ -234,7 +233,6 @@ fn cellgov_count(channel: u8) -> Result<u32, SpuFault> {
     }
 }
 
-/// Every channel counts what it counted on the console.
 #[test]
 fn every_channel_count_at_idle_is_the_console_s() {
     let w = words();
@@ -272,9 +270,6 @@ fn local(rt: &Runtime, at: u32) -> u32 {
     read(rt, WINDOW + u64::from(at))
 }
 
-/// The inbound mailbox holds four entries and a fifth store replaces the
-/// last; the outbound mailbox holds one. `SPU_Mbox_Stat` and the SPU's
-/// counts follow each step as they did on the console.
 #[test]
 fn the_mailboxes_fill_and_drain_as_on_the_console() {
     let w = words();
@@ -411,10 +406,6 @@ fn run_mfc() -> MfcRun {
     )
 }
 
-/// Each put moved its local line out and each get moved the buffer's line
-/// in, every tag wait saw all groups complete, the ordering commands moved
-/// nothing, and the atomic commands left the statuses and the lines the
-/// console left.
 #[test]
 fn the_mfc_commands_move_and_report_as_on_the_console() {
     let w = words();

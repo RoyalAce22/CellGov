@@ -15,9 +15,7 @@ use cellgov_spu::state::SpuState;
 use crate::asm::rr_named;
 use crate::support::{quad, slots, words};
 
-/// The probe whose console capture this file replays.
 const READOUT: &str = "spu_estimate_readout";
-/// Another probe whose console capture this file replays.
 const SWEEP: &str = "spu_estimate_sweep";
 
 /// The scan block: a count, a past-the-cap count, two zero words, then
@@ -147,9 +145,6 @@ fn zero_and_denormal_inputs_match_the_console_result_and_fpscr() {
     }
 }
 
-/// The console found no input where the model and either instruction
-/// differ, and its control sweep, with one entry changed, found exactly
-/// that entry's 2^18 inputs.
 #[test]
 fn the_console_sweep_proves_the_model_over_every_input() {
     let w = words(SWEEP);

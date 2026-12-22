@@ -18,7 +18,6 @@ use cellgov_time::Budget;
 use crate::asm::{rdch, stqd, wrch};
 
 const TAG: u32 = 4;
-/// The local-store buffer both tests move.
 const BUFFER: u32 = 0x400;
 
 /// The tail every program ends with: wait for the tag group, then stop.

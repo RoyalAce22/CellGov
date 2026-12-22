@@ -45,11 +45,8 @@ fn an_even_then_odd_pair_at_a_doubleword_dual_issues() {
 
 #[test]
 fn an_instruction_waits_for_the_latency_of_the_result_it_reads() {
-    // ai has a latency of 2: the next ai on its result issues 2 later.
     assert_eq!(issue_run(0, &[AI, AI]), vec![0, 2]);
-    // An independent one issues at once.
     assert_eq!(issue_run(0, &[AI, AI_OTHER]), vec![0, 1]);
-    // rchcnt has a latency of 6.
     assert_eq!(issue_run(4, &[RCHCNT, A_ON_COUNT]), vec![0, 6]);
 }
 
@@ -97,7 +94,6 @@ fn a_hinted_branch_taken_to_its_target_costs_nothing() {
     let insn = decode(hbrr).expect("hbrr");
     let slot = pipeline.plan(&state, hbrr, &insn);
     pipeline.retire(slot, None);
-    // The branch, long after the hint is ready.
     pipeline.charge(100);
     state.pc = 0x40;
     let br = 0x3200_0000 | (((0x100 - 0x40) >> 2) << 7);
@@ -105,7 +101,6 @@ fn a_hinted_branch_taken_to_its_target_costs_nothing() {
     let slot = pipeline.plan(&state, br, &insn);
     pipeline.retire(slot, Some(0x100));
     assert_eq!(pipeline.next_issue(), slot.cycle + 1);
-    // A second pass of the same branch still finds the hint.
     let again = pipeline.plan(&state, br, &insn);
     pipeline.retire(again, None);
     assert_eq!(
@@ -155,7 +150,6 @@ fn a_sync_holds_the_next_issue_and_drops_the_hint() {
     assert_eq!(pipeline.next_issue(), slot.cycle + 18, "the hint is gone");
 }
 
-/// Issue the hint `raw` at `pc`, then let `gap` cycles pass.
 fn hint_then_wait(pipeline: &mut SpuPipeline, state: &mut SpuState, pc: u32, raw: u32, gap: u64) {
     state.pc = pc;
     let insn = decode(raw).expect("a hint");

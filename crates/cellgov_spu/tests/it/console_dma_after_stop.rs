@@ -12,7 +12,6 @@ use cellgov_time::Budget;
 
 use crate::asm::{a, il, ila, lqa, wrch};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_dma_after_stop";
 
 const CHUNK: u32 = 0x4000;
@@ -20,7 +19,6 @@ const CHUNKS: u32 = 4;
 const DATA_AT: u32 = 0x4000;
 const DATA_WORD: u32 = 0x5A5A_5A5A;
 const BUFFER_EA_AT: usize = 0x1F00;
-/// Where the buffer sits in CellGov's guest memory.
 const BUFFER_EA: u32 = 0x1_0000;
 const TAG: u32 = 1;
 
@@ -149,8 +147,6 @@ fn run() -> Answers {
     (stop.status, stop.npc, tag, last, first)
 }
 
-/// The MFC finishes the puts an SPU queued before it stopped: the tag
-/// group completes and every 16 KB lands in main storage.
 #[test]
 fn transfers_queued_before_a_stop_complete_as_on_the_console() {
     let console = console();

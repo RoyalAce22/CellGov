@@ -1,12 +1,8 @@
-//! The `spu_float_edges` microtest's cases run on CellGov's SPU in the gate.
+//! `tests/micro/spu/spu_float_edges/cases.tsv` defines the test inputs and expected
+//! results. Set `CELLGOV_REGENERATE=1` to render the probe's SPU program or refresh
+//! the expected values from its console capture.
 //!
-//! `tests/micro/spu/spu_float_edges/cases.tsv` is the one source: each case's
-//! instructions, inputs and expected `$3` and FPSCR. This test assembles
-//! each case, runs `fscrwr`, the case and `fscrrd` on a fresh SPU state,
-//! and compares. Under `CELLGOV_REGENERATE=1`, the drift test of the
-//! SPU program the hardware and RPCS3 runs build from writes it, and
-//! the capture test fills the expected columns with the console's
-//! answers and marks each row `measured`.
+//! Facts: `testing.differential.allowed_disagreements`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::hw::spu_isa::{
@@ -15,13 +11,10 @@ use cellgov_ps3_abi::hw::spu_isa::{
 use cellgov_spu::exec::{execute, SpuStepOutcome};
 use cellgov_spu::state::SpuState;
 
-/// The microtest whose cases this file runs.
 const PROBE: &str = "spu_float_edges";
 
-/// The case table's file name under the microtest's directory.
 const CASES: &str = "cases.tsv";
 
-/// The path of `file` under the microtest's directory.
 fn microtest_file(file: &str) -> std::path::PathBuf {
     cellgov_micro_suite::microtest_dir!(PROBE).join(file)
 }
@@ -159,7 +152,6 @@ fn run(case: &Case) -> (u128, u128) {
 /// defect with the issue that owns it.
 const DEFECTS: &str = "defects.tsv";
 
-/// `defects.tsv`'s rows: CellGov's own value, keyed by case and field.
 fn read_defects() -> std::collections::BTreeMap<(String, String), String> {
     let text = std::fs::read_to_string(microtest_file(DEFECTS)).expect("defects.tsv");
     let mut rows = std::collections::BTreeMap::new();
@@ -179,9 +171,6 @@ fn read_defects() -> std::collections::BTreeMap<(String, String), String> {
     rows
 }
 
-/// CellGov answers what `cases.tsv` expects, `$3` and the FPSCR both,
-/// for every case but those `defects.tsv` lists, and each of those
-/// still differs with the value the row records.
 #[test]
 fn every_case_matches_its_expected_result_or_names_its_defect() {
     let cases = read_cases(&std::fs::read_to_string(microtest_file(CASES)).expect("cases.tsv"));
@@ -281,10 +270,9 @@ fn generated(cases: &[Case]) -> [(std::path::PathBuf, String); 2] {
     ]
 }
 
-/// `spu/cases.S` and `cases.h` are the rendering of `cases.tsv`.
-/// `CELLGOV_REGENERATE=1` writes them instead.
 #[test]
 fn the_generated_program_matches_cases_tsv() {
+    // Set `CELLGOV_REGENERATE=1` to write the generated files.
     let cases = read_cases(&std::fs::read_to_string(microtest_file(CASES)).expect("cases.tsv"));
     for (path, text) in generated(&cases) {
         if cellgov_testkit::regenerate::write_if_asked(&path, &text) {
@@ -302,8 +290,6 @@ fn the_generated_program_matches_cases_tsv() {
     }
 }
 
-/// The built program, run on CellGov's SPU from `main`, DMAs out exactly
-/// the table's expected results.
 #[test]
 #[cfg_attr(
     not(feature = "spu-microtests"),
@@ -413,10 +399,6 @@ fn console_results(cases: &[Case]) -> Vec<(u128, u128)> {
     console
 }
 
-/// Every row is `measured`, now that a capture exists: it holds the
-/// console's own answer, `$3` and the FPSCR both, and cites the capture
-/// it came from. `CELLGOV_REGENERATE=1` writes those columns from the
-/// capture instead.
 #[test]
 fn hardware_capture_agrees_with_every_measured_row() {
     let text = std::fs::read_to_string(microtest_file(CASES)).expect("cases.tsv");
@@ -444,12 +426,8 @@ fn hardware_capture_agrees_with_every_measured_row() {
     }
 }
 
-/// `cases.tsv` with every row's expected columns from the console
-/// capture `console` and its source from `documented` to [`measured`], keeping
-/// the citation after it. Copying the console's answer is the measurement,
-/// so this is how a row leaves `documented`. A row whose value changes
-/// is then either a CellGov defect or an implementation-defined choice
-/// the console made.
+/// Refreshes expected values and their source from `console` and preserves each
+/// row's citation.
 fn adopted(text: &str, console: &[(u128, u128)]) -> String {
     let measured = measured();
     let mut console = console.iter();
@@ -492,11 +470,6 @@ fn rpcs3_results(decoder: &str) -> Vec<(u128, u128)> {
         .collect()
 }
 
-/// RPCS3 is a differential peer, not the reference: every case where it
-/// disagrees with the expected result has a row in peer.tsv with its
-/// class, and every row still disagrees.
-///
-/// [McKeeman1998 p:101 s:Differential Testing] two implementations can differ and both stay within the documents, so a disagreement is classified, not failed on.
 #[test]
 fn every_rpcs3_disagreement_is_classified() {
     let cases = read_cases(&std::fs::read_to_string(microtest_file(CASES)).expect("cases.tsv"));

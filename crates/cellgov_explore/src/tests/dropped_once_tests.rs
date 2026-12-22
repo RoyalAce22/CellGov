@@ -6,12 +6,10 @@ fn unit(raw: u64) -> UnitId {
     UnitId::new(raw)
 }
 
-/// Nothing orders any pair.
 fn free(_: usize, _: usize) -> bool {
     false
 }
 
-/// One depth that holds one branch its runnable set cannot take.
 fn frame_owing(branch: UnitId, chosen: UnitId) -> Frame {
     Frame {
         chosen,
@@ -23,7 +21,6 @@ fn frame_owing(branch: UnitId, chosen: UnitId) -> Frame {
     }
 }
 
-/// [`Frame::dropped`] says why a head lost once is lost on every visit.
 #[test]
 fn a_frame_gives_up_a_re_grafted_branch_once() {
     let here = unit(1);
@@ -36,8 +33,6 @@ fn a_frame_gives_up_a_re_grafted_branch_once() {
         choose(&mut frames[0], &runnable, &mut dropped).expect("a runnable unit is left to take");
     assert_eq!(dropped, 1, "the premise: a branch this depth cannot take");
 
-    // What a later execution's races do when one of them asks again for
-    // the reversal this depth could not deliver.
     frames[0].wut.insert(
         &[SeqEvent {
             unit: absent,
@@ -90,8 +85,7 @@ fn an_extension_of_a_lost_sequence_costs_nothing() {
         choose(&mut frames[0], &runnable, &mut dropped).expect("a runnable unit is left to take");
     assert_eq!(dropped, 1, "the premise: a branch this depth cannot take");
 
-    // A two-event sequence, so the branch this graft leaves is not the
-    // one-event branch the frame already lost.
+    // The two-event graft differs from the single event already lost.
     frames[0].wut.insert(
         &[
             SeqEvent {
@@ -125,9 +119,7 @@ fn two_sequences_under_one_head_dropped_together_count_two() {
     let here = unit(1);
     let absent = unit(9);
     let mut frame = frame_owing(absent, here);
-    // The tree starts empty: a tail under the leaf `frame_owing` built
-    // would graft nowhere. Two tails under one head then fan out,
-    // since neither leads the other.
+    // An empty tree has no tail to graft beneath the old leaf.
     frame.wut = WakeupTree::new();
     for tail in [5u64, 6] {
         frame.wut.insert(

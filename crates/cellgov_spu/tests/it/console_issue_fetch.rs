@@ -1,8 +1,4 @@
-//! CellGov's SPU issue timing against the `spu_issue_fetch` probe's
-//! console capture: sixteen loops of 65536 iterations of lqa or stqa,
-//! each timed with the decrementer, run through the execution unit.
-//! Each loop must take the console's cycles an iteration. Every build runs
-//! the loops at 1024 iterations; a release build also runs them at 8192.
+//! Replays the timed load and store loops from the `spu_issue_fetch` console capture.
 
 use crate::console_issue_runout::{
     console_slots, cycles_per_iteration, run_blocks, tail, Block, CHECK_ITERATIONS,
@@ -153,11 +149,9 @@ const BLOCKS: [Block; 34] = [
     (0x6400, &[(&[0x0000_2000], 1)]),
 ];
 
-/// The loops the probe times, and the iterations of each.
 const CASES: usize = 16;
 const ITERATIONS: u64 = 65536;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_issue_fetch";
 
 /// The loop whose target lies 64 bytes into its fetch line.
@@ -190,18 +184,12 @@ fn every_aligned_fetch_loop_takes_the_consoles_cycles_an_iteration() {
     assert_eq!(cellgov, console, "cycles an iteration, loop by loop");
 }
 
-/// The console takes one cycle more an iteration for the runout of the
-/// loop whose target lies 64 bytes into its line. Whether its prefetch
-/// holds lines or instructions from the target, the capture has one loop
-/// to tell by, so the model keeps whole lines.
 #[test]
 fn a_runout_after_a_mid_line_target_takes_one_cycle_more_on_the_console() {
     let (cellgov, console) = cycles();
     assert_eq!(console[MID_LINE], cellgov[MID_LINE] + 1);
 }
 
-/// Eight times the short run's iterations: too slow for a debug build, so
-/// only the release run holds it.
 #[test]
 #[cfg_attr(
     debug_assertions,

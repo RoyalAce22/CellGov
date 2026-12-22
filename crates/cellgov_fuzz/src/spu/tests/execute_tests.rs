@@ -79,10 +79,8 @@ fn a_faulting_spu_sequence_discards_the_stores_the_world_committed() {
     let faulted = run_sequence_with_limit(&initial, &world, 2, None, &Cell::new(None), &pool)
         .expect("the world builds");
 
-    // The put alone lands in main storage.
     assert_eq!(put_only.observed.memory[0].1[..16], [0xAA; 16]);
     assert!(!put_only.observed.effects.is_empty());
-    // A fault later in the batch discards it with everything else.
     assert!(matches!(
         faulted.observed.terminal_outcome,
         Some(SpuStepOutcome::Fault(_))
@@ -277,10 +275,8 @@ fn spu_observation_preserves_the_first_executed_kind() {
 /// The message the recipe world delivers to a drained inbound mailbox.
 const RECIPE_MESSAGE: u32 = 0x0BAD_F00D;
 
-/// Bytes in one lock line.
 const LINE: usize = RESERVATION_LINE_BYTES as usize;
 
-/// The main-storage line the recipe world holds at the data base.
 fn recipe_line() -> Vec<u8> {
     (0..LINE as u8).collect()
 }
@@ -482,9 +478,7 @@ fn every_spu_interaction_recipe_executes_its_dependency_and_detects_seeded_leaks
             SpuSequenceInteraction::TagWait => {
                 assert_eq!(first.decoded_kinds.len(), 5);
                 let base = STRUCTURED_LS_DATA_BASE as usize;
-                // The get landed the main-storage line in local store.
                 assert_eq!(first.observed.state.ls[base..base + LINE], recipe_line());
-                // Tag group 0 reads complete once the get lands.
                 assert_eq!(first.observed.state.regs[3][..4], 1u32.to_be_bytes());
                 assert!(!first.observed.stalled);
                 // Every get completes in the step that queued it, so the
@@ -513,7 +507,6 @@ fn every_spu_interaction_recipe_executes_its_dependency_and_detects_seeded_leaks
             }
             SpuSequenceInteraction::EventWait => {
                 assert_eq!(first.decoded_kinds.len(), 3);
-                // The wait parked until the scripted signal write landed.
                 assert_eq!(
                     first.observed.ppu_results,
                     [crate::spu_reference::SpuReferencePpuResult::Done]
@@ -548,19 +541,15 @@ fn every_spu_interaction_recipe_executes_its_dependency_and_detects_seeded_leaks
                 );
                 assert_eq!(first.observed.state.channels.out_mbox, Some(MESSAGE ^ 2));
                 assert_eq!(first.observed.state.regs[3][..4], MESSAGE.to_be_bytes());
-                // The second inbound read parked until the scripted message landed.
                 assert_eq!(
                     first.observed.state.regs[6][..4],
                     RECIPE_MESSAGE.to_be_bytes()
                 );
                 assert!(!first.observed.stalled);
-                // The second outbound write and the second inbound read each
-                // parked once.
                 assert_eq!(first.observed.parks, 2);
             }
             SpuSequenceInteraction::Stop => {
                 assert_eq!(first.decoded_kinds.len(), 2);
-                // STOP's outcome carries its signal, so the campaign models the case.
                 assert!(!first.observed.has_unmodeled_execution);
                 assert_eq!(
                     assess_sequence_case(

@@ -1,18 +1,5 @@
-//! Whether a pending timer deadline is a dependency the relation sees.
-//!
-//! Each unit keeps its own clock. A unit parked on `sys_timer_usleep`
-//! wakes once no runnable unit's clock is below its deadline, so a unit
-//! whose clock lags holds the wake back. A store another unit makes past
-//! the deadline lands before the sleeper's own when it runs ahead of the
-//! lagging unit, and after it otherwise.
-//!
-//! The relation still calls the sleeper and the lagging unit
-//! independent, and the cover is complete anyway. A timer wake publishes
-//! nothing. It changes which unit is runnable, and every effect the
-//! woken unit then commits is an event the relation already holds
-//! against the other writers. A DMA landing differs (`shared_clock.rs`):
-//! it writes guest memory on no unit's account, so no event carries it
-//! and the landing clause has to.
+//! A lagging clock can delay a timer wake, but the wake publishes no memory.
+//! The woken unit's own writes already conflict with peer writers, unlike a DMA completion's writes.
 
 #![allow(
     clippy::unwrap_used,
@@ -35,16 +22,10 @@ use std::collections::BTreeSet;
 const STEP_CAP: usize = 200;
 const DEPTH: usize = 7;
 
-/// Budget in ticks per step, against a one-microsecond sleep.
-///
-/// 1 usec is 3192 ticks. The sleeper parks at its tick 958, so the
-/// deadline is tick 4150, inside the writer's fifth step (ticks 3832 to
-/// 4790). The writer's sixth store starts past it, which is what gives
-/// the workload two outcomes.
+/// One microsecond is 3192 ticks. Parking at tick 958 sets a deadline at tick 4150.
+/// The sixth store starts after this deadline, so either writer can finish last.
 const BUDGET: u64 = 958;
-/// Stores the writer makes; the last starts at tick 4790.
 const WRITER_STEPS: u64 = 6;
-/// A cheap counter's step, about a fifteenth of the budget.
 const CHEAP: u64 = 64;
 
 const SLEEPER: UnitId = UnitId::new(0);
@@ -154,9 +135,7 @@ fn search_reach_of(build: fn() -> Runtime) -> (BTreeSet<u64>, bool) {
 #[test]
 fn a_store_run_ahead_of_the_lagging_counter_lands_under_the_sleeper() {
     let baseline = run_prefix_of(workload, &[]);
-    // The sleeper parks first, so its deadline is pending under every
-    // store. Without it every store runs before the park, and the
-    // sleeper writes last whatever the counter's clock does.
+    // Park the sleeper first so the deadline can affect the order of the writes.
     let mut prefix = vec![SLEEPER];
     prefix.extend([WRITER; WRITER_STEPS as usize]);
     let writer_first = run_prefix_of(workload, &prefix);
@@ -166,8 +145,6 @@ fn a_store_run_ahead_of_the_lagging_counter_lands_under_the_sleeper() {
     );
 }
 
-/// The relation does not see the tick dependency and does not need to;
-/// the module doc says why.
 #[test]
 fn the_relation_calls_the_counter_and_the_sleeper_independent() {
     let mut rt = workload();
@@ -195,9 +172,7 @@ fn the_workload_reports_schedule_sensitive() {
 
 #[test]
 fn a_deadline_no_step_can_move_across_a_write_still_prunes() {
-    // The sleeper writes a range nothing else touches, so its wake
-    // position changes no committed memory; a blunt rule holding every
-    // step against a pending deadline would still refuse to prune here.
+    // The sleeper writes disjoint memory, so its wake timing cannot change the final memory.
     let build = || {
         let mut rt = Runtime::new(GuestMemory::new(256), Budget::new(BUDGET), STEP_CAP);
         let elsewhere = ByteRange::new(GuestAddr::new(0), 4).unwrap();

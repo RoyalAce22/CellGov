@@ -2,7 +2,6 @@ use serde_json::{json, Value};
 
 use super::*;
 
-/// One `stop` vector whose components are all unsupported for `reason`.
 fn set_with_reason(reason: &str) -> Value {
     let expected: serde_json::Map<String, Value> = [
         "end",

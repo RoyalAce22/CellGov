@@ -8,11 +8,8 @@ use cellgov_ps3_abi::hw::spu::{
     MFC_PUT, MFC_PUTLLC, MFC_RD_ATOMIC_STAT, MFC_SIZE, MFC_TAG_ID,
 };
 
-/// The reserved lock line in main storage.
 const LINE: u32 = 0x4000;
-/// The local-store buffer the getllar fills and the putllc stores from.
 const LINE_BUFFER: u32 = 0x2000;
-/// The local-store source of the plain put.
 const PUT_BUFFER: u32 = 0x3000;
 
 /// The words that issue one MFC command with tag 0.
@@ -47,8 +44,6 @@ fn reserve_then_store(between: &[u32]) -> (u32, u32, u32) {
     // The program is 57 words at most; the bound leaves room past the stop.
     vector["step_limit"] = json!(256);
     let replay = replay_one(vector);
-    // The run reaches the stop, so the putllc status read ran and no
-    // store was refused.
     assert_eq!(replay.end, SpuReferenceEnd::Stopped);
     let word = |reg: usize| {
         let bytes = &replay.snapshot.state.regs[reg];

@@ -52,20 +52,17 @@ fn unit(cmd: u32, elements: &[(u32, u32)], program: &[u32]) -> SpuExecutionUnit 
     unit
 }
 
-/// Runs one step. The context reports `stall_tags` as the tag groups
-/// with a queued stall-and-notify element.
+/// Each bit in `stall_tags` names a queued stall-and-notify element.
 fn step(unit: &mut SpuExecutionUnit, stall_tags: u32) -> (YieldReason, Vec<Effect>) {
     let mem = GuestMemory::new(0x4000);
     let ctx = ExecutionContext::new(&mem).with_list_stall_tags(stall_tags);
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(1), &ctx, &mut effects);
-    // The first step anchors the decrementer, a clock read the
-    // clock-read tests cover; these tests read the transfers.
+    // Step entry reads the clock to anchor the decrementer.
     effects.retain(|e| !matches!(e, Effect::ClockRead { .. }));
     (result.yield_reason, effects)
 }
 
-/// Each queued request, in order.
 fn requests(effects: &[Effect]) -> Vec<DmaRequest> {
     effects
         .iter()
@@ -76,7 +73,6 @@ fn requests(effects: &[Effect]) -> Vec<DmaRequest> {
         .collect()
 }
 
-/// (local-store address, effective address, size) of a get.
 fn get_shape(r: &DmaRequest) -> (u64, u64, u64) {
     (
         r.destination().start().raw(),
@@ -189,7 +185,6 @@ fn a_list_stops_at_a_stall_element_and_resumes_on_acknowledgment() {
         "a read clears it"
     );
 
-    // Software rewrites the element the stall held back.
     unit.state_mut().ls[LIST as usize + 20..LIST as usize + 24]
         .copy_from_slice(&0x1300u32.to_be_bytes());
     let (reason, effects) = step(&mut unit, 0);
@@ -228,7 +223,6 @@ fn an_empty_list_holds_a_slot_and_its_tag_and_moves_nothing() {
     assert_eq!(queued[0].command_word(), Some(MFC_GETL));
 }
 
-/// The refusal of the one invalid command in `effects`.
 fn refusal(effects: &[Effect]) -> MfcCommandError {
     match effects {
         [Effect::MfcInvalidCommand { command, .. }] => command.error,
@@ -269,7 +263,6 @@ fn a_refused_element_ends_the_list_as_an_invalid_command_in_its_slot() {
     assert!(unit.state().channels.lists.is_empty());
 }
 
-/// A read with no list that has a stall still to come never completes.
 #[test]
 fn a_stall_read_with_no_list_is_refused_and_an_acknowledgment_restarts_nothing() {
     let mut ack = unit(MFC_GETL, &[], &[wrch(MFC_WR_LIST_STALL_ACK, 9)]);
@@ -341,10 +334,9 @@ fn a_zero_size_element_moves_nothing_and_leaves_the_next_transfer_in_place() {
 }
 
 /// [CBEA p:61 s:7.5.3] a list whose transfer overwrites list elements not yet started gives unpredictable results.
-/// The model reads a segment's elements when the segment starts, so a
-/// get over them changes only elements after a stall.
 #[test]
 fn a_list_that_gets_over_its_own_elements_queues_the_elements_it_read_first() {
+    // CellGov reads each segment's elements when that segment starts.
     let mut unit = unit(
         MFC_GETL,
         &[(0x20, 0x1000), (0x10, 0x2000), (0x10, 0x3000)],

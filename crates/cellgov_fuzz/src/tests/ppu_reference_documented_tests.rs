@@ -49,8 +49,6 @@ fn the_branch_model_follows_the_cited_rules_on_fixed_words() {
     );
 }
 
-/// What a branch vector shows: its BO class taken or not, its LK and its
-/// AA.
 fn branch_features(v: &PpuReferenceVector) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     let word = *v.words.last().expect("a vector has words");
@@ -70,7 +68,6 @@ fn branch_features(v: &PpuReferenceVector) -> BTreeSet<String> {
     out
 }
 
-/// The features a branch unit's set must show.
 fn branch_floor(unit: &str) -> BTreeSet<String> {
     let mut out: BTreeSet<String> = ["lk0", "lk1"].map(String::from).into();
     // Branch always is taken every time. Each BO2 = 0 bcctr form has one

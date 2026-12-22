@@ -15,9 +15,7 @@ use cellgov_spu::state::SpuState;
 use crate::asm::{rr_named, rrr_named};
 use crate::support::{quad, slots, words};
 
-/// The probe whose console capture this file replays.
 const DATAPATH: &str = "spu_fi_datapath";
-/// Another probe whose console capture this file replays.
 const ZERO_OPERAND: &str = "spu_fi_zero_operand";
 
 /// Section offsets of the datapath capture, in words.
@@ -53,7 +51,6 @@ fn read_fpscr(state: &mut SpuState) -> [u32; 4] {
     slots(state.regs[21])
 }
 
-/// fi on four slots, without touching the FPSCR.
 fn fi(state: &mut SpuState, ra: [u32; 4], rb: [u32; 4]) -> [u32; 4] {
     state.set_reg(1, quad(ra));
     state.set_reg(2, quad(rb));
@@ -129,15 +126,13 @@ fn fi_matches_the_formula_on_every_table_entry_at_sampled_y() {
     check_entries((0..1u32 << 19).step_by(4 * 127).chain(ends));
 }
 
-/// About two seconds in a release build, so the release test run holds
-/// it; a debug build runs the bounded form,
-/// `fi_matches_the_formula_on_every_table_entry_at_sampled_y`.
 #[test]
 #[cfg_attr(
     debug_assertions,
     ignore = "every Y against every entry, 2^25 fi; the release test run holds it"
 )]
 fn fi_matches_the_formula_on_every_table_entry_at_every_y() {
+    // Debug builds sample Y values for each table entry.
     check_entries((0..1u32 << 19).step_by(4));
 }
 
@@ -180,15 +175,13 @@ fn fi_matches_the_formula_on_the_first_random_pairs() {
     check_random_pairs(1 << 14);
 }
 
-/// About a second in a release build, so the release test run holds it;
-/// a debug build runs the bounded form,
-/// `fi_matches_the_formula_on_the_first_random_pairs`.
 #[test]
 #[cfg_attr(
     debug_assertions,
     ignore = "all 2^22 random pairs; the release test run holds it"
 )]
 fn fi_matches_the_formula_on_every_random_pair() {
+    // Debug builds run the first random pairs.
     check_random_pairs(usize::MAX);
 }
 
@@ -268,13 +261,10 @@ fn both_sequences_match_the_console_at_the_sampled_fractions() {
     }
 }
 
-/// CI runs the bounded form,
-/// `both_sequences_match_the_console_at_the_sampled_fractions`, which
-/// holds 256 fractions a sweep against the console value by value. The
-/// scheduled `sweeps` workflow runs this one.
 #[test]
 #[ignore = "both sequences over all 2^23 fractions at both parities; the scheduled sweeps workflow runs it"]
 fn both_sequences_match_the_console_digest_over_every_fraction() {
+    // The scheduled `sweeps` workflow runs the full fraction sweep.
     let w = words(DATAPATH);
     let mut state = SpuState::new();
     for (s, (sqrt, exponent)) in SWEEPS.into_iter().enumerate() {

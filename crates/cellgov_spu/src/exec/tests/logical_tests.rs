@@ -20,7 +20,6 @@ const XORBI: u32 = 0x46;
 const XORHI: u32 = 0x45;
 const XORI: u32 = 0x44;
 
-/// Runs `raw` with `a` in r1, `b` in r2 and junk in r3, and returns r3's words.
 fn run(raw: u32, a: [u32; 4], b: [u32; 4]) -> [u32; 4] {
     let mut s = SpuState::new();
     s.set_reg(1, from_words(a));

@@ -1,10 +1,4 @@
-//! Declared regions never narrow the verdict.
-//!
-//! The verdict compares one observable, the committed memory of every
-//! address space and every SPU's local store at the end of the run.
-//! `explore_with_regions` adds a second comparison against an oracle.
-//! Whatever regions a caller declares, and whether it declares any, the
-//! verdict is the one `explore_window` gives for the same workload.
+//! Declared regions add an oracle comparison. The verdict still uses committed memory across all address spaces and SPU local stores.
 
 #![allow(
     clippy::unwrap_used,
@@ -22,18 +16,12 @@ use cellgov_time::Budget;
 
 const STEP_CAP: usize = 200;
 
-/// The one range two schedules leave different: the transfer's
-/// destination, which the writer also stores to.
 fn destination() -> ByteRange {
     ByteRange::new(GuestAddr::new(128), 4).unwrap()
 }
 
-/// A transfer in flight, a writer over its destination, and a unit that
-/// only spends ticks; the order of the writer's last store against the
-/// landing decides the outcome. Budget 7 lands the 32-tick transfer at
-/// tick 39, before the writer's last store starts at tick 42. When the
-/// writer runs ahead of the counter, the counter's clock holds the
-/// landing back past that store.
+/// The transfer can land at tick 39. The last store starts at tick 42.
+/// A counter can hold the landing back until after that store.
 fn workload() -> Runtime {
     let src = ByteRange::new(GuestAddr::new(0), 4).unwrap();
     let mut rt = Runtime::new(GuestMemory::new(256), Budget::new(7), STEP_CAP);
@@ -52,16 +40,13 @@ fn config() -> ExplorationConfig {
     }
 }
 
-/// The whole result: an outcome alone hides a field that moved
-/// (`result_equality.rs`), so a region that changed which schedules ran
-/// or what they hashed could still read as the same verdict.
+/// Whole-result equality detects changes in schedules or hashes that leave the verdict equal.
 fn exploration_with(regions: &[MemoryRegionSpec]) -> ExplorationResult {
     explore_with_regions(workload, &config(), regions)
         .expect("the workload holds a branching point")
         .exploration
 }
 
-/// The premise: a narrowed observable would have something to hide.
 #[test]
 fn the_workload_is_schedule_sensitive_on_the_whole_memory() {
     let result = explore_window(workload, &config());
@@ -73,8 +58,6 @@ fn no_declared_region_gives_the_whole_memory_verdict() {
     assert_eq!(exploration_with(&[]), explore_window(workload, &config()));
 }
 
-/// The region is an oracle comparison; the observable stays the whole
-/// memory.
 #[test]
 fn a_region_clear_of_the_divergence_leaves_the_verdict_sensitive() {
     let source_only = MemoryRegionSpec {

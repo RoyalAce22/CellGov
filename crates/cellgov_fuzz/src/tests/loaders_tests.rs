@@ -167,7 +167,6 @@ fn a_sweep_replays_the_same_counts_for_the_same_seed() {
     let first = sweep(LoaderTarget::ParsePrx, &seeds, config).unwrap();
     let second = sweep(LoaderTarget::ParsePrx, &seeds, config).unwrap();
     assert_eq!(first, second);
-    // Another seed draws other mutations from the same base.
     let base = &seeds[0];
     let mut seven = Rng::for_case(CAMPAIGN_VERSION, 7, 0);
     let mut eight = Rng::for_case(CAMPAIGN_VERSION, 8, 0);
@@ -242,10 +241,9 @@ fn generated_seeds() -> BTreeMap<String, Vec<u8>> {
 const REGENERATE_SEEDS: &str =
     "run `CELLGOV_REGENERATE=1 cargo test -p cellgov_fuzz --lib the_committed_seeds_match_the_generator`";
 
-/// `fuzz/seeds` holds exactly the generator's images. With
-/// `CELLGOV_REGENERATE=1` the test rewrites the directory instead.
 #[test]
 fn the_committed_seeds_match_the_generator() {
+    // Set `CELLGOV_REGENERATE=1` to rewrite `fuzz/seeds`.
     let generated = generated_seeds();
     if cellgov_testkit::regenerate::asked() {
         let dir = seed_dir();

@@ -1,6 +1,3 @@
-//! A stop leaves the unit restartable at the next word, and a restart
-//! resumes it there.
-
 use crate::stop::{SpuStop, SpuStopKind};
 use crate::SpuExecutionUnit;
 use cellgov_event::UnitId;

@@ -1,10 +1,4 @@
-//! A command word carries an opcode and two class ids, and only the
-//! opcode names the operation.
-//!
-//! [`MfcCmd`] holds the field layout of the word the guest writes to
-//! `MFC_Cmd`. A model that matches the word whole refuses every command
-//! that carries a class id, which is what the channel exists to let a
-//! guest set.
+//! Command-word tests with independent opcode, transfer-class and replacement-class fields.
 
 use crate::SpuExecutionUnit;
 use cellgov_effects::Effect;
@@ -20,7 +14,6 @@ use crate::test_asm::{ilhu, iohl, wrch};
 const UNIT: u64 = 7;
 const MEM_BYTES: usize = 0x2000;
 
-/// The transfer every case below performs.
 const TRANSFER_BYTES: u32 = 4;
 const TRANSFER_EAL: u32 = 0x40;
 
@@ -29,8 +22,6 @@ const TCLASS: u32 = 0x03;
 /// A replacement class id the guest sets, in bits 8:15.
 const RCLASS: u32 = 0x02;
 
-/// A unit whose local store holds a program that writes `word` to
-/// `MFC_Cmd`, with the transfer parameters the cases share staged.
 fn unit_issuing(word: u32) -> SpuExecutionUnit {
     let mut unit = SpuExecutionUnit::new(UnitId::new(UNIT));
     let program = [
@@ -52,19 +43,13 @@ fn run_once(unit: &mut SpuExecutionUnit) -> (cellgov_exec::ExecutionStepResult, 
     let ctx = ExecutionContext::new(&mem);
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(100), &ctx, &mut effects);
-    // The first step anchors the decrementer, a clock read the
-    // clock-read tests cover; these tests read the transfers.
+    // Step entry reads the clock to anchor the decrementer.
     effects.retain(|e| !matches!(e, Effect::ClockRead { .. }));
     (result, effects)
 }
 
-/// Like [`run_once`], with the committed table naming this unit as
-/// holding `line`.
-///
-/// A conditional store succeeds only where the unit's own reservation
-/// register and the committed table agree. The entry check drops the
-/// register when the table does not name the unit. A case that stages
-/// the register alone therefore never reaches the store.
+/// Runs a step with the committed reservation table naming this unit as the owner.
+/// Step entry clears the unit's reservation if the table names a different owner.
 fn run_once_holding(
     unit: &mut SpuExecutionUnit,
     line: ReservedLine,
@@ -79,8 +64,6 @@ fn run_once_holding(
     (result, effects)
 }
 
-/// Without this premise a case could pass because the word degenerates
-/// to the bare opcode it carries.
 #[test]
 fn the_program_builds_the_command_word_it_was_given() {
     let word = TCLASS << 24 | RCLASS << 16 | MFC_PUT;
@@ -99,9 +82,6 @@ fn the_program_builds_the_command_word_it_was_given() {
     );
 }
 
-/// The model reads past both class ids, so no other case in this file
-/// catches a swap of the two. The two constants differ so that a swap
-/// shows here.
 #[test]
 fn each_field_reads_its_own_bits_of_the_word() {
     let raw = TCLASS << 24 | RCLASS << 16 | MFC_PUT;
@@ -117,8 +97,6 @@ fn each_field_reads_its_own_bits_of_the_word() {
     assert_eq!(word.raw(), raw, "the word keeps what it was given");
 }
 
-/// The class ids change how fast a command runs, never what it does, so
-/// a model with neither to steer reads past them.
 #[test]
 fn a_put_carrying_class_ids_is_still_a_put() {
     let word = TCLASS << 24 | RCLASS << 16 | MFC_PUT;
@@ -136,8 +114,6 @@ fn a_put_carrying_class_ids_is_still_a_put() {
     );
 }
 
-/// The bare opcode still enqueues, so the field decode kept the word
-/// this model started from.
 #[test]
 fn a_put_carrying_no_class_id_is_unchanged() {
     let mut unit = unit_issuing(MFC_PUT);
@@ -146,7 +122,6 @@ fn a_put_carrying_no_class_id_is_unchanged() {
     assert_eq!(result.yield_reason, YieldReason::DmaSubmitted);
 }
 
-/// The refusal names the opcode alone; the class ids sit above it.
 #[test]
 fn an_illegal_opcode_is_refused_whatever_its_class_ids() {
     let illegal: u32 = 0xD8;
@@ -176,12 +151,10 @@ fn mark_the_wrap(unit: &mut SpuExecutionUnit, len: usize) -> Vec<u8> {
     wrapped
 }
 
-/// `MFC_LSA` and `MFC_Size` arrive on separate channels and neither
-/// write bounds the pair, so the range is the guest's to choose.
-///
 /// [CBEA p:221 s:15.6] the MFC's local-store accesses take the SPU Local Storage Limit Register wrap.
 #[test]
 fn a_put_reaching_past_local_store_wraps_to_its_start() {
+    // Neither channel write bounds the combined address and size.
     let lsa = (SPU_LS_SIZE - 16) as u32;
     let mut unit = unit_issuing(TCLASS << 24 | RCLASS << 16 | MFC_PUT);
     let want = mark_the_wrap(&mut unit, 64);
@@ -211,8 +184,6 @@ fn a_put_reaching_past_local_store_wraps_to_its_start() {
     );
 }
 
-/// The conditional store moves the local-store line containing
-/// `MFC_LSA`, so an address near the end never wraps to the start.
 #[test]
 fn a_putllc_stores_the_local_store_line_containing_its_address() {
     let lsa = (SPU_LS_SIZE - 16) as u32;

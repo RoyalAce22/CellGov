@@ -1,14 +1,5 @@
-//! Whether a label the RSX FIFO advance pass lands reaches the
-//! footprint as a clock read.
-//!
-//! `NV4097_GET_REPORT` writes the guest time of the commit that runs
-//! the FIFO advance pass into the report record's timer. A step that
-//! puts such a report reads the clock as surely as `mftb` does: a
-//! step of another unit that spends ticks first moves the value the
-//! timer holds. So the putting step must conflict with any step,
-//! however little that step touches. A semaphore release carries the
-//! value from its FIFO argument, which no tick moves, so its label is a
-//! write and not a clock read.
+//! `NV4097_GET_REPORT` saves the commit's guest time, which another unit's ticks can change.
+//! A semaphore release takes its value from the FIFO argument and has no clock dependency.
 
 #![allow(
     clippy::unwrap_used,
@@ -33,12 +24,10 @@ const FIFO_BASE: u32 = 0x200;
 const RECORD: u32 = 0x30;
 const SEMAPHORE: u32 = 0x10;
 
-/// The header word of a one-argument NV method.
 fn one_arg(method: u16) -> u32 {
     (1u32 << NV_COUNT_SHIFT) | u32::from(method)
 }
 
-/// Puts its FIFO words on its first step, then finishes.
 #[derive(Clone)]
 struct FifoPutter {
     id: UnitId,
@@ -90,9 +79,7 @@ impl cellgov_exec::ExecutionUnit for FifoPutter {
     }
 }
 
-/// A runtime whose FIFO consumer reads the flat region through an
-/// identity iomap, with the label area at `label_base` (zero leaves it
-/// unset, the absolute-offset regime), and one unit that puts `fifo`.
+/// A zero label base leaves FIFO label offsets absolute.
 fn rsx_workload(label_base: u32, fifo: Vec<u32>) -> Runtime {
     let regions = vec![
         Region::new(0, 0x10000, "flat", PageSize::Page4K),
@@ -116,8 +103,7 @@ fn rsx_workload(label_base: u32, fifo: Vec<u32>) -> Runtime {
 
 #[test]
 fn a_label_the_advance_pass_lands_reads_the_clock_only_when_it_holds_a_timer() {
-    // (case, label base, FIFO words, guest address of the checked word,
-    // whether the step reads the clock), sorted by case.
+    // The cases distinguish relative label offsets from absolute offsets.
     let rows: [(&str, u32, Vec<u32>, u32, bool); 3] = [
         (
             "report timer, absolute offset",

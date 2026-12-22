@@ -325,7 +325,6 @@ fn promotion_matches_by_kind_and_fingerprint_in_the_running_build() {
         Some("seeded"),
         "the promoted finding covers its own class"
     );
-    // Every seeded finding of another instruction kind is another class.
     let mut other_classes = 0;
     for candidate in seeded
         .iter()

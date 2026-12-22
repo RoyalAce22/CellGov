@@ -25,7 +25,6 @@ use crate::support::loaded_spu;
 
 const PROBE: &str = "spu_rsx_label_putqlluc";
 
-/// The bytes of one case record in the capture.
 const RECORD: usize = 84;
 
 /// The value the probe stores in each case's target word, ORed with the
@@ -35,10 +34,8 @@ const TARGET_VALUE: u32 = 0x5EED_0000;
 /// The words the probe's SPU program puts in its local-store line.
 const FILL: u32 = 0xA5A5_A5A5;
 
-/// The tag group the probe's putqlluc uses.
 const TAG: u32 = 1;
 
-/// The local-store line the putqlluc moves.
 const LS_LINE: usize = 0x400;
 
 /// The local-store address of the tag-status read in the probe's SPU
@@ -50,34 +47,23 @@ const TAG_READ: u32 = 0x104;
 /// caching-inhibited.
 const BLOCK: u64 = 0x1_0000;
 
-/// The exception queue the group-level test connects.
 const QUEUE: u32 = 0x8500_0001;
 
-/// One case's answers.
 struct Case {
     /// The receive's answer: 0 when the event came.
     received: u32,
-    /// The event's source.
     source: u64,
-    /// The event's first data word.
     data1: u64,
     /// The high word of the event's second data word: SPU_NPC.
     npc: u32,
-    /// The event's cause.
     cause: u32,
-    /// MFC_DAR.
     dar: u64,
-    /// How the group's join ended.
     join_cause: u32,
     /// The SPU's report marker: 0x600D when the report landed, else 0.
     marker: u32,
-    /// The tag status the SPU read.
     tag_status: u32,
-    /// The target word after the case.
     target_after: u32,
-    /// The group id the PPU got.
     group: u32,
-    /// The thread id the PPU got.
     thread: u32,
 }
 
@@ -116,7 +102,6 @@ fn console() -> (u32, Vec<Case>) {
     (word(12), cases)
 }
 
-/// What one putqlluc did in CellGov.
 #[derive(Debug, PartialEq, Eq)]
 struct Outcome {
     /// The refusal the runtime kept for the host.
@@ -181,7 +166,6 @@ fn putqlluc_spu(id: cellgov_event::UnitId, ea: u64) -> SpuExecutionUnit {
             (13, MFC_PUTQLLUC),
             (14, TAG),
             (15, 1 << TAG),
-            // Wait for every group the mask names.
             (16, 2),
         ],
     );
@@ -259,8 +243,6 @@ fn run(ea: u64, label: u32, value: u32, in_group: bool) -> (Outcome, Option<(u32
 fn a_putqlluc_on_a_label_line_is_a_data_storage_fault_at_the_line_as_on_the_console() {
     let (label, cases) = console();
 
-    // Case 0: the putqlluc on program data completed and wrote its line.
-    // No event came, and the group ended with its thread.
     assert_ne!(cases[0].received, 0, "case 0: no exception event");
     assert_eq!(cases[0].join_cause, group_join_cause::ALL_THREADS_EXIT);
     assert_eq!(cases[0].marker, 0x600D, "case 0: the report landed");

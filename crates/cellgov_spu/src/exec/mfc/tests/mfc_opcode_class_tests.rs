@@ -16,7 +16,6 @@ use crate::test_asm::{ilhu, iohl, wrch};
 
 const UNIT: u64 = 7;
 
-/// Writes `word` to `MFC_Cmd` with a valid 16-byte transfer staged.
 fn issue(word: u32) -> (SpuExecutionUnit, ExecutionStepResult, Vec<Effect>) {
     let mut unit = SpuExecutionUnit::new(UnitId::new(UNIT));
     let program = [
@@ -35,13 +34,11 @@ fn issue(word: u32) -> (SpuExecutionUnit, ExecutionStepResult, Vec<Effect>) {
     let ctx = ExecutionContext::new(&mem);
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(100), &ctx, &mut effects);
-    // The first step anchors the decrementer, a clock read the
-    // clock-read tests cover; these tests read the transfers.
+    // Step entry reads the clock to anchor the decrementer.
     effects.retain(|e| !matches!(e, Effect::ClockRead { .. }));
     (unit, result, effects)
 }
 
-/// The error of the one invalid command `effects` queues, carrying `word`.
 fn queued_error(word: u32, effects: &[Effect]) -> MfcCommandError {
     match effects {
         [Effect::MfcInvalidCommand { command, .. }] => {

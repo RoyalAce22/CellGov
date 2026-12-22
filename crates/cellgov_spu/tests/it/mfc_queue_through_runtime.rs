@@ -25,10 +25,8 @@ const UNMAPPED_EA: u64 = 0x2000_0000;
 const TRANSFER_BYTES: u32 = 64;
 const LSA: u32 = 0x200;
 const TAG: u32 = 3;
-/// The byte that fills the get's source.
 const MARK: u8 = 0xA7;
 
-/// Guest memory with the second region, its transfer bytes set to MARK.
 fn memory() -> GuestMemory {
     let mut mem = GuestMemory::new(0x2000);
     mem.install_region(AUX_BASE, 0x1000, "aux", PageSize::Page64K)
@@ -65,7 +63,6 @@ fn runtime_with(program: &[u32], command: u32, ea: u64, lsa: u32, size: u32) -> 
     (rt, unit)
 }
 
-/// Steps and commits until nothing is runnable; returns every yield.
 fn run(rt: &mut Runtime) -> Vec<YieldReason> {
     let mut reasons = Vec::new();
     while let Ok(mut step) = rt.step() {
@@ -111,8 +108,6 @@ fn a_get_lands_when_it_completes_and_its_tag_reads_complete_then() {
     assert_eq!(spu(&rt, unit).state().reg_word(5), 1 << TAG);
 }
 
-/// A get's source is read when it completes, so a store committed while
-/// it was in flight is what lands.
 #[test]
 fn a_get_reads_its_source_when_it_completes() {
     let (mut rt, unit) = runtime_with(&get_and_wait(), MFC_GET, AUX_EA, LSA, TRANSFER_BYTES);
@@ -142,14 +137,10 @@ fn a_zero_byte_get_completes_where_no_region_backs_its_address() {
     assert_eq!(spu(&rt, unit).state().reg_word(5), 1 << TAG);
 }
 
-/// The queue raises a get from an effective segment that holds no region
-/// when it reaches the get, with the data-segment class the
-/// `spu_ea_bound` console capture shows. Its bytes never land, and its
-/// tag never reads complete.
-///
 /// [CBEA p:120 s:9.1.7] a segment fault suspends the queue and raises the MFC data-segment interrupt.
 #[test]
 fn a_get_from_an_empty_effective_segment_raises_a_data_segment_exception() {
+    // The `spu_ea_bound` console capture establishes the data-segment cause.
     let (mut rt, unit) = runtime_with(&get_and_wait(), MFC_GET, UNMAPPED_EA, LSA, TRANSFER_BYTES);
     assert_eq!(
         run(&mut rt).last(),
@@ -165,9 +156,6 @@ fn a_get_from_an_empty_effective_segment_raises_a_data_segment_exception() {
     assert_eq!(spu(&rt, unit).state().reg_word(5), 0, "the wait never ends");
 }
 
-/// A get that ends at the last byte of local store lands there, and one
-/// that runs past it wraps its tail to the start.
-///
 /// [CBEA p:221 s:15.6] the MFC's local-store accesses take the SPU Local Storage Limit Register wrap.
 #[test]
 fn a_get_past_the_end_of_local_store_wraps_to_its_start() {
@@ -185,7 +173,6 @@ fn a_get_past_the_end_of_local_store_wraps_to_its_start() {
     assert!(ls[..16].iter().all(|&b| b == MARK), "the tail wrapped to 0");
 }
 
-/// A get queued before its SPU stops still lands.
 #[test]
 fn a_get_issued_before_a_stop_still_lands() {
     let (mut rt, unit) = runtime_with(&[wrch(MFC_CMD, 2), 0], MFC_GET, AUX_EA, LSA, TRANSFER_BYTES);

@@ -107,9 +107,6 @@ fn json_report_parses_correctly() {
 
 #[test]
 fn both_reports_say_whether_the_search_covered_every_class() {
-    // Absence is a reading of its own: a verdict backed by no class
-    // count answers for the schedules the search sampled, and an empty
-    // row is how a reader sees that.
     let covered = ExplorationResult {
         classes_explored: Some(6),
         ..sample_result()
@@ -123,8 +120,7 @@ fn both_reports_say_whether_the_search_covered_every_class() {
     assert_eq!(v["classes_explored"], 6);
 
     let uncovered = sample_result();
-    // Both readings run to the end of the line. A drop count renders as
-    // a suffix, so a prefix match would pass either rendering.
+    // A prefix comparison misses the drop-count suffix.
     assert!(
         format_human(&uncovered).contains("classes_explored: not covered\n"),
         "{}",
@@ -152,10 +148,9 @@ fn a_withdrawn_count_names_the_reversals_that_withdrew_it() {
     assert_eq!(v["reversals_dropped"], 3);
 }
 
-/// A count beside a drop is a state the type allows and no search
-/// produces.
 #[test]
 fn a_count_beside_a_drop_reads_as_a_contradiction_in_both_reports() {
+    // The type permits a class count beside a dropped reversal, although the search never produces both.
     let contradictory = ExplorationResult {
         classes_explored: Some(6),
         reversals_dropped: 2,
@@ -201,8 +196,7 @@ fn a_capped_replay_row_reads_as_a_bound_and_not_as_a_refusal() {
 
 #[test]
 fn a_record_the_baseline_withdrew_does_not_read_as_a_replay_that_stopped_short() {
-    // What `AlternateIteration::mark_baseline_truncated` leaves behind:
-    // the flag set on a record whose own replay ran the workload out.
+    // Baseline truncation sets the flag even when this replay finished.
     let r = ExplorationResult {
         baseline_stop: StopReason::StepBound,
         schedules: vec![ScheduleRecord {

@@ -27,7 +27,6 @@ use cellgov_time::{Budget, InstructionCost};
 
 use crate::asm::rdch;
 
-/// Issues one syscall per step from a fixed list, then finishes.
 #[derive(Clone)]
 struct Caller {
     id: UnitId,

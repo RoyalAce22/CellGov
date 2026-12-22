@@ -207,7 +207,6 @@ fn rotmi_is_a_logical_right_shift_by_the_negated_immediate() {
         uid(),
     );
     assert_eq!(s.reg_word(4), 0);
-    // I7 = 0 gives count 0: unchanged.
     execute(
         &SpuInstruction::Rotmi {
             rt: 5,

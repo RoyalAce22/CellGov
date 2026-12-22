@@ -86,7 +86,6 @@ fn a_vector_whose_instruction_does_not_run_is_stopped_and_not_clean() {
     for value in faulting.registers.values_mut() {
         *value = 0x7FFF_FFFF_7FFF_FFFF_7FFF_FFFF_7FFF_FFFF;
     }
-    // Word 0 is stop, which does not continue.
     let mut stopping = template.clone();
     stopping.id = "stop".to_owned();
     stopping.words = vec![0];
@@ -111,7 +110,6 @@ fn every_overflow_band_slot_has_its_exact_result_in_the_open_band() {
         for slot in 0..4 {
             let name = format!("fpscr.s{slot}.ovf");
             let ovf = vector.expected.iter().find(|c| c.name == name).unwrap();
-            // A flag set before the instruction stays set: no question.
             let sticky = vector.fpscr & ovf.mask != 0;
             assert!(
                 sticky || ovf.verdict == open,
@@ -147,7 +145,6 @@ fn every_exact_zero_slot_has_a_zero_result() {
             checked += 1;
         }
     }
-    // Single: five forms, eight slots. Double: six forms, sixteen slots.
     assert_eq!(checked, 5 * 8 + 6 * 16);
 }
 
@@ -205,7 +202,6 @@ fn every_cell_of_the_coverage_model_has_a_vector() {
         .iter()
         .flat_map(|v| v.cells.iter().map(String::as_str))
         .collect();
-    // A fused double cell carries the one mode it was drawn with.
     let unmoded: BTreeSet<&str> = cells.iter().map(|c| c.split('@').next().unwrap()).collect();
     let mut expected: Vec<String> = Vec::new();
     let mut expected_unmoded: Vec<String> = Vec::new();
@@ -388,7 +384,6 @@ fn single_precision_follows_the_pages() {
         [out.overflow, out.underflow, out.diff],
         [Known::Value(false); 3]
     );
-    // 1.5 x 1.5 = 2.25.
     let product = single(0x3FC0_0000).mul(&single(0x3FC0_0000));
     assert_eq!(
         word_value(extended_result(&product, false).bits),
@@ -406,7 +401,6 @@ fn single_precision_follows_the_pages() {
     let out = extended_result(&Dyadic::new(true, 1, -127), false);
     assert_eq!(word_value(out.bits), 0);
     assert_eq!([out.underflow, out.diff], [Known::Value(true); 2]);
-    // x + (-x) is +0.
     let sum = single(0xC040_0000).add(&single(0x4040_0000));
     assert_eq!(word_value(extended_result(&sum, false).bits), 0);
 }
@@ -500,7 +494,6 @@ fn double_special_values_follow_the_pages() {
     let out = double_slot(Op::Dfnms, [0xFFF8_0000_0000_0001, one, one], Mode::Nearest);
     assert_eq!(out.pieces[0].1, 0xFFF8_0000_0000_0000);
     assert_eq!(out.pieces[1].2, Known::Open(Question::DoubleNanResult));
-    // dfnma negates the rounded sum: -(1 x 1 + 1) = -2.
     let out = double_slot(Op::Dfnma, [one, one, one], Mode::Nearest);
     assert_eq!(out.pieces[0].2, Known::Value(0xC000_0000_0000_0000));
 }

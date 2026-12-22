@@ -98,11 +98,9 @@ fn a_relative_branch_to_the_landing_targets_it_from_its_own_slot() {
 
 #[test]
 fn single_precision_order_treats_every_zero_exponent_as_zero() {
-    // A denorm, positive zero and negative zero are all zero.
     assert_eq!(float_key(0x0000_0001), 0);
     assert_eq!(float_key(0x8000_0000), 0);
     assert_eq!(float_key(0x807F_FFFF), 0);
-    // Exponent 255 is an ordinary number in the extended range.
     assert!(float_key(0x7F80_0000) > float_key(0x7F00_0000));
     assert!(float_key(0xBF80_0000) < 0);
     let words = |values: [u32; 4]| -> [u8; 16] {
@@ -145,13 +143,11 @@ fn the_fused_compare_writes_the_mask_and_its_complement_from_the_start_values() 
 fn a_dead_register_stays_compared_when_it_shares_a_live_result_register() {
     let row = relation(SpuSequenceRelationId::CeqNotEqualResultOnly);
     assert_eq!(row.dead, [C]);
-    // Distinct registers: c is left out.
     assert_eq!(row.excluded_registers(&[9, 4, 5, 70], row.dead), [9]);
     // c aliases the input A: after the sequence that register holds c.
     assert_eq!(row.excluded_registers(&[4, 4, 5, 70], row.dead), [4]);
     // c aliases RT, a live result: the register stays compared.
     assert_eq!(row.excluded_registers(&[70, 4, 5, 70], row.dead), [0u8; 0]);
-    // An empty dead set leaves nothing out.
     assert_eq!(row.excluded_registers(&[9, 4, 5, 70], &[]), [0u8; 0]);
 }
 

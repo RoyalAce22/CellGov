@@ -1,12 +1,9 @@
-//! The long SPU sweep, run by the scheduled fuzz workflow.
-
 use std::path::Path;
 
 use cellgov_fuzz::regression;
 use cellgov_fuzz::spu_sweep::{SweepCampaign, SPU_SWEEP};
 use cellgov_fuzz::{FindingKind, RunOutcome};
 
-/// Holds each campaign of `sweep` to its smoke floor and the promoted regressions.
 pub(crate) fn hold_to_the_smoke_floors(sweep: &[SweepCampaign]) {
     let regressions = regression::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("regressions"))
         .expect("the tracked regressions load");

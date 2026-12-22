@@ -1,16 +1,4 @@
-//! The vector floor a converted unit's set must meet, and the features a
-//! vector shows towards it.
-//!
-//! A feature names one thing a vector exercises:
-//!
-//! - a form of the word;
-//! - an operand at one of its typed boundaries;
-//! - an XER bit the word reads or writes;
-//! - the values of the CR bits the word reads;
-//! - whether the word's CR target is also a source;
-//! - the field-mask count or SPR number the word names.
-//!
-//! A unit's floor is the set of features its set must show.
+//! Maps converted PPU reference vectors to the features each set must cover.
 
 use std::collections::BTreeSet;
 
@@ -24,7 +12,6 @@ const XER_OV: u64 = 0x4000_0000;
 /// XER bit 34, CA.
 const XER_CA: u64 = 0x2000_0000;
 
-/// A word field that names a source register.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Field {
     /// Bits 6-10: RS, or RT as a source.
@@ -46,18 +33,13 @@ impl Field {
     }
 }
 
-/// The immediate field a unit takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Imm {
-    /// No immediate operand.
     None,
-    /// A 16-bit signed immediate.
     Signed,
-    /// A 16-bit unsigned immediate.
     Unsigned,
 }
 
-/// What a unit's floor asks of its set.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Floor {
     /// The source register fields; the set shows each at every operand boundary.
@@ -92,25 +74,18 @@ pub(super) struct Floor {
     pub(super) access: Option<Access>,
 }
 
-/// The storage access of a load or store unit.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Access {
-    /// The bytes the access moves.
     pub(super) size: u64,
-    /// How the word forms the address.
     pub(super) form: AddressForm,
-    /// Whether the unit writes the address back to RA.
     pub(super) update: bool,
     pub(super) store: bool,
-    /// Whether the unit reverses the bytes it moves.
     pub(super) reverse: bool,
     pub(super) data: Data,
 }
 
-/// The register and format a load or store moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Data {
-    /// A GPR's bytes.
     Int,
     /// A single-format value, widened into or narrowed from an FPR.
     Single,
@@ -120,7 +95,6 @@ pub(super) enum Data {
     FprWord,
 }
 
-/// How a load or store word forms its effective address.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum AddressForm {
     /// `(RA|0)` plus a 16-bit displacement, or a DS displacement.
@@ -129,10 +103,8 @@ pub(super) enum AddressForm {
     Index,
 }
 
-/// The field mask counts a CR move's set shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Fxm {
-    /// The unit has no field mask.
     None,
     /// `mtcrf`: no field, one field and every field.
     Crf,
@@ -163,7 +135,6 @@ const fn access(size: u64, form: AddressForm, update: bool, store: bool, reverse
     moves(size, form, update, store, reverse, Data::Int)
 }
 
-/// The floor of a load or store unit that moves `data`.
 const fn moves(
     size: u64,
     form: AddressForm,
@@ -186,7 +157,6 @@ const fn moves(
     }
 }
 
-/// The floor of a floating-point load or store unit.
 const fn float(data: Data, form: AddressForm, update: bool, store: bool) -> Floor {
     let size = match data {
         Data::Double => 8,
@@ -209,7 +179,6 @@ const RS: &[Field] = &[Field::Rs];
 const RS_RB: &[Field] = &[Field::Rs, Field::Rb];
 const RS_RA: &[Field] = &[Field::Rs, Field::Ra];
 
-/// An XO-form arithmetic unit with Rc and OE.
 const fn xo(sources: &'static [Field], ca_in: bool, ca_out: bool) -> Floor {
     Floor {
         sources,
@@ -221,7 +190,6 @@ const fn xo(sources: &'static [Field], ca_in: bool, ca_out: bool) -> Floor {
     }
 }
 
-/// An X-form or rotate unit with Rc.
 const fn x(sources: &'static [Field]) -> Floor {
     Floor {
         sources,
@@ -230,7 +198,6 @@ const fn x(sources: &'static [Field]) -> Floor {
     }
 }
 
-/// A D-form unit.
 const fn d(sources: &'static [Field], imm: Imm) -> Floor {
     Floor {
         sources,
@@ -322,7 +289,6 @@ pub(super) fn floor(unit: &str) -> Floor {
     }
 }
 
-/// The floor of a load or store unit, or `None` for any other unit.
 fn memory_floor(unit: &str) -> Option<Floor> {
     use AddressForm::{Displacement as D, Index as X};
     Some(match unit {
@@ -403,7 +369,6 @@ fn float_floor(unit: &str) -> Option<Floor> {
     })
 }
 
-/// A sign-extended 16-bit value.
 fn exts16(v: u32) -> u64 {
     i64::from(v as u16 as i16) as u64
 }
@@ -513,7 +478,6 @@ fn access_features(a: &Access, v: &PpuReferenceVector, at: usize, out: &mut BTre
     }
 }
 
-/// The features a load or store unit's set must show.
 fn access_required(a: &Access, out: &mut BTreeSet<String>) {
     let mut add = |names: &[&str]| out.extend(names.iter().map(|n| (*n).to_owned()));
     match (a.form, a.update) {
@@ -547,12 +511,10 @@ fn spr_number(word: u32) -> u16 {
     (((word >> 16) & 0x1f) | (((word >> 11) & 0x1f) << 5)) as u16
 }
 
-/// The CR bit `n` of `cr`, bit 0 the most significant.
 fn cr_bit(cr: u32, n: u32) -> u32 {
     (cr >> (31 - n)) & 1
 }
 
-/// The count class of a CR move's field mask.
 fn fxm_class(word: u32) -> &'static str {
     match ((word >> 12) & 0xff).count_ones() {
         0 => "none",
@@ -562,7 +524,6 @@ fn fxm_class(word: u32) -> &'static str {
     }
 }
 
-/// The boundary class of a 64-bit operand.
 fn operand_class(v: u64) -> &'static str {
     match v {
         0 => "zero",
@@ -577,12 +538,10 @@ fn operand_class(v: u64) -> &'static str {
     }
 }
 
-/// The operand classes every source register must take.
 const OPERAND_CLASSES: [&str; 8] = [
     "zero", "one", "m1", "smax32", "smin32", "smax64", "smin64", "hi",
 ];
 
-/// The boundary class of a 16-bit immediate.
 fn imm_class(imm: Imm, v: u16) -> &'static str {
     match (imm, v) {
         (_, 0) => "zero",
@@ -690,7 +649,6 @@ pub(super) fn features(floor: &Floor, unit: &str, v: &PpuReferenceVector) -> BTr
     out
 }
 
-/// The features a unit's set must show.
 pub(super) fn required(floor: &Floor) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for i in 0..floor.sources.len() {

@@ -1,6 +1,6 @@
-//! The x-form quadword load and store decode on their whole 11-bit
-//! opcode, so their unassigned neighbours and `stopd` are not loads or
-//! stores.
+//! X-form quadword loads and stores decode on their full 11-bit opcodes.
+//!
+//! Facts: `hw.spu.decode.lqx_opcode_prefix`, `hw.spu.decode.stqx_stopd_opcode_prefix`.
 
 use super::*;
 
@@ -17,7 +17,6 @@ fn under_prefix(prefix: u32) -> Vec<(u32, Result<SpuInstruction, SpuDecodeError>
 }
 
 /// [SPU-ISA p:33 s:3] lqx is 00111000100.
-/// [SPU-ISA p:259 s:A] Table A-1 starts the list of every SPU instruction; checked entry by entry, only lqx starts 00111000.
 #[test]
 fn only_lqx_decodes_under_its_prefix() {
     for (op11, decoded) in under_prefix(0x38) {
@@ -40,7 +39,6 @@ fn only_lqx_decodes_under_its_prefix() {
 }
 
 /// [SPU-ISA p:37 s:3] stqx is 00101000100; [SPU-ISA p:239 s:10] stopd is 00101000000.
-/// [SPU-ISA p:259 s:A] Table A-1 starts the list of every SPU instruction; checked entry by entry, only stqx and stopd start 00101000.
 #[test]
 fn only_stqx_and_stopd_decode_under_their_prefix() {
     for (op11, decoded) in under_prefix(0x28) {

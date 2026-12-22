@@ -6,7 +6,6 @@ use super::*;
 use crate::fake_isa_support::fake_isa_runtime;
 use cellgov_exec::fake_isa::FakeOp;
 
-/// The word every unit writes, so each pair of writes conflicts.
 const SHARED: u64 = 0;
 const DMA_SRC: u64 = 64;
 const DMA_DST: u64 = 128;
@@ -22,11 +21,7 @@ fn store() -> FakeOp {
     }
 }
 
-/// Enqueues a transfer, parks until it lands, then writes the shared
-/// word.
-///
-/// Nothing is runnable while the transfer is outstanding, so the runtime
-/// warps to it and the step that warp schedules is this unit's write.
+/// The unit parks until DMA completion. No other unit can run, so a warp starts this unit's store.
 fn waiter(barrier: u64, destination: u64) -> Vec<FakeOp> {
     vec![
         FakeOp::DmaPut {
@@ -52,8 +47,6 @@ fn drops_over(programs: &[Vec<FakeOp>]) -> Drops {
     .1
 }
 
-/// `dropped_reversals.rs`'s workload, which that file says drops at
-/// `choose` and not at the warp depth its transfer produces.
 fn warp_then_contend() -> Vec<Vec<FakeOp>> {
     let mut programs = vec![vec![
         FakeOp::DmaPut {
@@ -92,8 +85,7 @@ fn the_contending_workload_drops_only_at_choose() {
 
 #[test]
 fn no_warp_workload_gives_up_a_branch_at_its_warp_depth() {
-    // Waiters alone give up nothing: each unit keeps its own clock, so
-    // they race only at the one warp that lands every transfer.
+    // The waiters use separate clocks and race only when one warp completes every transfer.
     let cases: Vec<(&str, Vec<Vec<FakeOp>>)> = vec![
         (
             "two waiters and a writer",

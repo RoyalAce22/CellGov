@@ -20,11 +20,9 @@ const CFLTU: u32 = 0x1D9;
 const CSFLT: u32 = 0x1DA;
 const CUFLT: u32 = 0x1DB;
 
-/// The I8 of scale 0 for each direction.
 const TO_FLOAT_BIAS: u32 = TO_FLOAT_SCALE_BIAS as u32;
 const TO_INTEGER_BIAS: u32 = TO_INTEGER_SCALE_BIAS as u32;
 
-/// The oracle for one slot: the result word and its flags.
 fn oracle(op: u32, word: u32, scale: i32) -> (u32, SpFlags) {
     match op {
         CSFLT => {
@@ -90,7 +88,6 @@ fn check(op: u32, scale: i32, a: [u32; 4]) {
     assert_eq!(s.fpscr(), fpscr_of(expected.map(|(_, f)| f)), "{context}");
 }
 
-/// Integers at the edges of both ranges, and small values.
 const INTEGERS: [u32; 16] = [
     0x0000_0000,
     0x0000_0001,
@@ -173,14 +170,12 @@ fn the_integer_conversions_saturate_at_their_documented_borders() {
         [0x4F7F_FFFF, 0x4F80_0000, 0xBF00_0000, 0x8000_0000],
     );
     assert_eq!(words(s.regs[3]), [0xFFFF_FF00, 0xFFFF_FFFF, 0, 0]);
-    // Exponent 255 is a number and saturates; a denormal reads as zero.
     let (_, s) = run(
         CFLTS,
         TO_INTEGER_BIAS,
         [0x7F80_0000, 0xFFFF_FFFF, 0x0000_0001, 0x3FFF_FFFF],
     );
     assert_eq!(words(s.regs[3]), [0x7FFF_FFFF, 0x8000_0000, 0, 1]);
-    // Truncation, not rounding: 1.99... and -1.99... give 1 and -1.
     let (_, s) = run(CFLTS, TO_INTEGER_BIAS, [0x3FFF_FFFF, 0xBFFF_FFFF, 0, 0]);
     assert_eq!(words(s.regs[3]), [1, 0xFFFF_FFFF, 0, 0]);
     assert_eq!(s.fpscr(), 0, "the integer conversions set no flag");
@@ -239,11 +234,11 @@ fn an_undefined_scale_follows_the_formula() {
     }
 }
 
-/// The `spu_convert_sweep` capture: at an undefined scale that brings the
-/// biased exponent plus the scale to the saturation point (2^31 for
-/// cflts, 2^32 for cfltu), a zero-exponent slot saturates by its sign.
 #[test]
 fn a_zero_exponent_saturates_once_its_exponent_reaches_the_saturation_point() {
+    // The `spu_convert_sweep` capture: at an undefined scale that brings the
+    // biased exponent plus the scale to the saturation point (2^31 for
+    // cflts, 2^32 for cfltu), a zero-exponent slot saturates by its sign.
     let zeros = [0x0000_0000, 0x8000_0000, 0x0000_0001, 0x807F_FFFF];
     // Scale 158 = TO_INTEGER_BIAS - 15.
     let (_, s) = run(CFLTS, 15, zeros);
@@ -259,11 +254,11 @@ fn a_zero_exponent_saturates_once_its_exponent_reaches_the_saturation_point() {
     assert_eq!(words(s.regs[3]), [0; 4], "one scale short of the point");
 }
 
-/// The `spu_convert_sweep` capture: 256 or more past the saturation
-/// point, the console's result depends on more than the slot's input,
-/// so CellGov refuses the instruction.
 #[test]
 fn a_slot_far_past_the_saturation_point_is_a_named_refusal() {
+    // The `spu_convert_sweep` capture: 256 or more past the saturation
+    // point, the console's result depends on more than the slot's input,
+    // so CellGov refuses the instruction.
     // Biased exponent 255 at scale 159 (cflts) or 160 (cfltu) is 256 past
     // the point; at one scale less it saturates.
     for (op, refusing, running) in [(CFLTS, 14, 15), (CFLTU, 13, 14)] {
@@ -293,7 +288,6 @@ fn a_slot_far_past_the_saturation_point_is_a_named_refusal() {
     );
 }
 
-/// Every operand at scale 0, four at a time, against the oracle.
 fn exhaustive(op: u32) {
     let insn = crate::decode::decode(ri8(op, 3, 1, bias(op))).expect("decodes");
     let mut s = SpuState::new();
@@ -316,14 +310,11 @@ fn exhaustive(op: u32) {
     }
 }
 
-/// CI runs the bounded forms: `every_defined_scale_matches_the_oracle`
-/// holds the operand classes at every scale, 0 among them, and the
-/// `spu_convert_scales` integration test holds a fixed-seed xorshift32
-/// sample against the console. The scheduled `sweeps` workflow runs
-/// this one.
 #[test]
 #[ignore = "exhaustive over 2^32 operands; the scheduled sweeps workflow runs it"]
 fn every_operand_at_scale_0_matches_the_oracle() {
+    // CI checks operand classes in `every_defined_scale_matches_the_oracle`.
+    // `spu_convert_scales` compares a fixed sample to the console capture.
     for op in [CSFLT, CUFLT, CFLTS, CFLTU] {
         exhaustive(op);
     }

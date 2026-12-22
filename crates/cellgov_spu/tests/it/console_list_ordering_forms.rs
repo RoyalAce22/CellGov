@@ -25,22 +25,15 @@ use cellgov_time::Budget;
 
 use crate::asm::wrch;
 
-/// The probe's block in CellGov's guest memory.
 const BLOCK: u32 = 0x1000;
-/// Where the lists sit in local store.
 const LIST: u32 = 0x3800;
-/// Where the first list get moves its bytes in local store.
 const DST: u32 = 0x3900;
-/// Where the second list get moves its bytes in local store.
 const DST2: u32 = 0x3A00;
-/// Where a putb writes local store back.
 const OUT: u32 = 0x2000;
-/// Where a plain put writes local store back.
 const OUT2: u32 = 0x2100;
 /// The first register a command's five channel operands occupy.
 const FIRST_REG: u32 = 20;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_list_ordering_forms";
 
 /// The capture's result words, in this order:
@@ -63,8 +56,6 @@ fn console() -> [u32; 6] {
     std::array::from_fn(|i| word(32 + 4 * i))
 }
 
-/// One MFC command: local store address, effective address, size, tag
-/// and opcode.
 #[derive(Clone, Copy)]
 struct Command {
     lsa: u32,
@@ -96,7 +87,6 @@ fn list(opcode: u32, dst: u32, list: u32, tag: u32) -> Command {
     }
 }
 
-/// What a run leaves behind.
 struct Outcome {
     dst: u32,
     dst2: u32,
@@ -165,8 +155,6 @@ fn run(commands: &[Command], elements: &[(u32, u8)], stale: [u8; 2]) -> Outcome 
         state.channels.tag_mask = tags;
         spu
     });
-    // The bound is well past the probe's few steps, so a run that never
-    // reaches the stop ends here and does not spin.
     let mut reasons = Vec::new();
     let mut held = 0;
     for _ in 0..400 {
@@ -263,12 +251,9 @@ fn a_plain_list_behind_a_barrier_list_of_its_group_reads_the_new_list_as_on_the_
 }
 
 /// [CBEA p:69 s:7.9] a barrier orders the command and every later command of its tag group after the preceding commands of the group.
-///
-/// The putb's barrier orders it behind the getlb. The getlb's barrier
-/// orders the plain put only behind the get, so either the gathered bytes or the buffer before the
-/// gather is a legal answer for it.
 #[test]
 fn a_putb_behind_a_barrier_list_writes_what_the_list_brought_in_as_on_the_console() {
+    // The putb waits for the getlb. The plain put can read either buffer version.
     let [.., putb, plain] = console();
     let got = run(
         &[

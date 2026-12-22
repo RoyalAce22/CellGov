@@ -125,8 +125,6 @@ fn draw_registers(rng: &mut Lcg, zero: Option<u8>, state: &mut SpuState) {
     }
 }
 
-/// The observation of `instruction` from `initial`, run in `run`, whose
-/// local store the observation takes.
 fn observe(instruction: &SpuInstruction, initial: &SpuState, run: &mut SpuState) -> SpuObservation {
     run.clone_from(initial);
     let outcome = crate::exec::execute(instruction, run, UnitId::new(0));

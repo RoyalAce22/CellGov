@@ -23,7 +23,6 @@ use cellgov_time::Budget;
 
 use crate::asm::{ai, il, rchcnt, rdch, wrch};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_event_edges";
 
 /// The probe's tag groups: lists A and B, and the lone get.

@@ -613,8 +613,6 @@ impl RawScanHost for StopAfterOne {
     }
 }
 
-/// The host's deadline ends a scan between batches, and a scan that
-/// stops short reports itself cancelled, not complete.
 #[test]
 fn a_host_that_stops_the_scan_leaves_it_cancelled_at_a_batch_boundary() {
     let domain = RawDecodeDomain::new(0, 300).expect("domain");

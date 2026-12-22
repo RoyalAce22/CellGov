@@ -1,11 +1,5 @@
-//! The SPU's instruction decode, held to the `spu_opcode_sweep` probe's
-//! committed capture: each of the 2048 11-bit opcode prefixes, with every
-//! other field zero, run once on a raw SPU and followed by a stop.
-//!
-//! Every row of `SPU_OPCODE_MAP` the CBE provides decodes on the console,
-//! and the five it does not stop the SPU as invalid instructions. CellGov
-//! ends every block as the console does, apart from four named
-//! differences.
+//! Replays `spu_opcode_sweep`, which runs each 11-bit opcode prefix followed by
+//! a stop, with every other instruction field zero.
 
 use cellgov_exec::{ExecutionContext, ExecutionUnit, YieldReason};
 use cellgov_mem::GuestMemory;
@@ -17,13 +11,11 @@ use cellgov_ps3_abi::lv2::spu::raw_spu::INT_STAT_SPU_ERROR;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_opcode_sweep";
 
 const PREFIXES: usize = 2048;
 const BLOCKS_AT: u32 = 0x1000;
 const BLOCK: u32 = 16;
-/// `il $0, 0`.
 const IL_R0_0: u32 = 0x4080_0000;
 /// What the PPU fills the local store with before it loads the image.
 const FILL: u32 = 0x0000_3FF0;
@@ -74,8 +66,6 @@ fn halts(p: u32) -> bool {
             "heqi" => imm == 0,
             // [SPU-ISA p:153 s:7] hgti compares algebraically against the sign-extended I10.
             "hgti" => 0 > imm,
-            // hgt and hlgt compare 0 with 0, and hlgti compares 0 unsigned:
-            // none is met.
             _ => false,
         })
 }
@@ -102,12 +92,10 @@ fn block_at(p: u32) -> u32 {
     BLOCKS_AT + p * BLOCK
 }
 
-/// Whether block `p` ran on to its own stop on the console.
 fn ran(record: [u32; 3], p: u32) -> bool {
     record[0] == (0x2000 + p) << 16 | SPU_STATUS_P && record[1] == block_at(p) + 12
 }
 
-/// Whether block `p` stopped on its word as an invalid instruction.
 fn invalid(record: [u32; 3]) -> bool {
     record[0] == SPU_STATUS_I && u64::from(record[2]) == INT_STAT_SPU_ERROR
 }
@@ -200,19 +188,9 @@ fn an_unassigned_prefix_stops_as_invalid_unless_the_console_runs_it() {
     }
 }
 
-/// Every block ends on CellGov as it did on the console, apart from four
-/// named differences:
-///
-/// - the unassigned prefixes the console runs;
-/// - a met halt, after which the console runs on into the block's stop
-///   while CellGov halts at once;
-/// - the `stqr` over its own block;
-/// - the stop of an SPU waiting on channel 0.
-///
-/// An invalid word resumes 4 bytes past it on both: it sits in a block's
-/// odd word slot, so it cannot issue as the first of a pair.
 #[test]
 fn every_block_ends_as_on_the_console_apart_from_four_named_differences() {
+    // An invalid word occupies the odd slot, so it cannot start an issue pair.
     let console = console();
     let runs = cellgov();
     assert_eq!((0..PREFIXES as u32).filter(|&p| halts(p)).count(), 6);

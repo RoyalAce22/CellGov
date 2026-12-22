@@ -32,14 +32,11 @@ const AUX_LEN: usize = 0x1000;
 /// The line the commands name, and an address inside it.
 const LINE_EA: u64 = AUX_BASE + 0x80;
 const INSIDE_EA: u64 = LINE_EA + 0x10;
-/// The first owned byte, inside the line.
 const OWNED: u64 = LINE_EA + 0x40;
 const OWNED_LEN: u64 = 8;
-/// The register file of the device that owns the bytes.
 const SPAN: u64 = 0x4_0000;
 const LSA: u32 = 0x200;
 const LINE: usize = RESERVATION_LINE_BYTES as usize;
-/// The last line inside the effective-address space.
 const TOP_LINE: u64 = CELL_EA_LIMIT + 1 - RESERVATION_LINE_BYTES;
 
 fn refuse(_: &mut [RegisterWord], _: usize, _: RegisterStore, _: DmaView<'_>) -> bool {
@@ -59,7 +56,6 @@ fn at_top(_: &[RegisterWord]) -> OwnedBytes {
         .map_or(OwnedBytes::Unnamed, OwnedBytes::Range)
 }
 
-/// Guest memory with a device that owns the bytes [`at_top`] names.
 fn memory_owning_top() -> GuestMemory {
     let mut mem = GuestMemory::new(MEM_BYTES);
     mem.declare_unmodelled(SPAN, 0x1000).unwrap();
@@ -107,7 +103,6 @@ fn run(unit: &mut SpuExecutionUnit, mem: &GuestMemory) -> (ExecutionStepResult, 
     (r, effects)
 }
 
-/// The run's fault code, faulting EA, faulting real address and pc.
 fn stop(r: &ExecutionStepResult) -> (Option<FaultKind>, Option<u64>, Option<u64>, Option<u64>) {
     let d = &r.local_diagnostics;
     (r.fault, d.faulting_ea, d.faulting_ra, d.pc)
@@ -124,8 +119,6 @@ fn owned_stop() -> (Option<FaultKind>, Option<u64>, Option<u64>, Option<u64>) {
     )
 }
 
-/// The number of stores, refused commands and reservation acquires in
-/// `effects`.
 fn stores_or_refusals(effects: &[Effect]) -> usize {
     effects
         .iter()
@@ -291,10 +284,10 @@ fn the_owned_line_code_names_its_class_and_the_address_low_half() {
     );
 }
 
-/// The guest picks the line's address, so every bit of the field can be
-/// set. The detail keeps only the low half, and the class stays the same.
 #[test]
 fn an_owned_byte_address_with_every_bit_set_keeps_its_class() {
+    // The guest picks the line's address, so every bit of the field can be
+    // set. The detail keeps only the low half, and the class stays the same.
     let code = match guest_fault_for(SpuFault::DeviceOwnedLine(u64::MAX)) {
         FaultKind::Guest(code) => code,
         other => panic!("expected a guest fault, got {other:?}"),

@@ -1,11 +1,5 @@
-//! A list get issued straight after a get of its own list, in one tag
-//! group, as the `spu_list_ordered_read` capture shows it, run through
-//! the runtime.
-//!
-//! On the console the getlb moves what the new list names: its barrier
-//! holds it until the get lands. The getl's read is unordered against the
-//! get, and the capture leaves its word volatile. CellGov holds the getlb
-//! and reads the getl's list at issue.
+//! Replays `spu_list_ordered_read`. A get writes the list into local store. The
+//! plain getl can read either version of the list, so its console word is volatile.
 
 use cellgov_core::Runtime;
 use cellgov_exec::YieldReason;
@@ -19,16 +13,11 @@ use cellgov_time::Budget;
 
 use crate::asm::wrch;
 
-/// The probe's block in CellGov's guest memory.
 const BLOCK: u32 = 0x1000;
-/// Where the list sits in local store.
 const LIST: u32 = 0x3800;
-/// Where the list get moves its bytes in local store.
 const DST: u32 = 0x3900;
-/// The tag group of both commands.
 const TAG: u32 = 1;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_list_ordered_read";
 
 /// The capture's first words of the getlb and the getl.
@@ -88,20 +77,17 @@ fn run_with_put(
         let mut spu = SpuExecutionUnit::new(id);
         let state = spu.state_mut();
         let mut program = vec![
-            // The get of the list.
             wrch(MFC_LSA, 11),
             wrch(MFC_EAL, 12),
             wrch(MFC_SIZE, 13),
             wrch(MFC_TAG_ID, 14),
             wrch(MFC_CMD, 10),
-            // The list get, in the same tag group, with no wait between.
             wrch(MFC_LSA, 15),
             wrch(MFC_EAL, 11),
             wrch(MFC_SIZE, 16),
             wrch(MFC_CMD, 17),
         ];
         if put_back {
-            // The put of the list's destination, again with no wait.
             program.extend([wrch(MFC_EAL, 18), wrch(MFC_SIZE, 13), wrch(MFC_CMD, 19)]);
         }
         program.extend([
@@ -129,8 +115,6 @@ fn run_with_put(
         state.channels.tag_mask = 1 << TAG;
         spu
     });
-    // The bound is well past the probe's few steps, so a run that never
-    // reaches the stop ends here and does not spin.
     let mut reasons = Vec::new();
     let mut held = false;
     for _ in 0..400 {
@@ -185,15 +169,11 @@ fn a_plain_list_reads_the_list_local_store_held_at_issue_as_on_the_console() {
     assert_eq!(run(MFC_GETL, 0x10, 0x90, 0xD0), (0x5A5A_5A5A, false));
 }
 
-/// The getlb's barrier orders a later plain put of its group behind the
-/// get only, so the put may read its buffer before or after the list
-/// lands. CellGov stalls the put until the held list starts. That is one
-/// of the legal orders, and the put then writes back the bytes the list
-/// brought in.
-///
 /// [CBEA p:69 s:7.9] a barrier orders the command and every later command of its tag group after the preceding commands of the group.
 #[test]
 fn a_put_behind_a_held_barrier_list_writes_what_the_list_brought_in() {
+    // The console permits either buffer version for the plain put. CellGov holds the put until
+    // the list starts.
     assert_eq!(
         run_with_put(MFC_GETLB, 0x00, 0x80, 0xC0, true),
         (0xF1F1_F1F1, 0xF1F1_F1F1, true)

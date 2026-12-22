@@ -7,7 +7,6 @@ use super::Verdict;
 use crate::ppu_reference::PPU_REFERENCE_DOCUMENTS;
 use crate::reference::valid_citation;
 
-/// The citations `open_places` attaches to an open place.
 const OPEN_PLACE_CITATIONS: [&str; 20] = [
     MULH, DIV, DIVU, MTOCRF, MFOCRF, LSWX, RESERVED, FCTIW, MFFS, FP59, OVERFLOW, STFS, NI, STCX,
     DCBF, LVEBX, LVEHX, LVEWX, VSL, VSR,

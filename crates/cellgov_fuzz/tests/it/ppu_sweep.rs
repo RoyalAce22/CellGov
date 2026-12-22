@@ -1,5 +1,3 @@
-//! The long PPU sweep, run by the scheduled fuzz workflow.
-
 use cellgov_fuzz::ppu_sweep::PPU_SWEEP;
 
 use super::spu_sweep::hold_to_the_smoke_floors;

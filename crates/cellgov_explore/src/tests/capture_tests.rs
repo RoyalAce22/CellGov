@@ -4,8 +4,7 @@ use crate::fake_isa_support::writers_runtime;
 
 #[test]
 fn an_unmapped_region_spec_is_captured_unresolved_not_zero_filled() {
-    // The 64-byte fixture memory ends well before 0x1_0000, so the
-    // spec's range cannot be read from any run's committed memory.
+    // The shared writer fixture maps only 64 bytes.
     let specs = vec![MemoryRegionSpec {
         name: "outside".into(),
         space: AddressSpaceId::BOOT,

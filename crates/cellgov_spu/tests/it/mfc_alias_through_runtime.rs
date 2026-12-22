@@ -32,13 +32,11 @@ fn a_put_and_a_signal_through_the_window_reach_the_peer_thread() {
         let mut unit = loaded_spu(
             id,
             &[
-                // put 16 bytes from 0x400 to the peer's 0x800
                 wrch(MFC_LSA, 10),
                 wrch(MFC_EAL, 11),
                 wrch(MFC_SIZE, 12),
                 wrch(MFC_TAG_ID, 13),
                 wrch(MFC_CMD, 14),
-                // sndsigf the word at 0x50C to the peer's signal 1
                 wrch(MFC_LSA, 15),
                 wrch(MFC_EAL, 16),
                 wrch(MFC_SIZE, 17),

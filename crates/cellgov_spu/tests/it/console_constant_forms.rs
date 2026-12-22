@@ -9,7 +9,6 @@ use cellgov_spu::state::SpuState;
 
 use crate::support::words;
 
-/// The header words before the first record.
 const HEADER_WORDS: usize = 32;
 
 /// The quadword the insertion-control probe loads into RT before each
@@ -17,7 +16,6 @@ const HEADER_WORDS: usize = 32;
 /// shuffle control byte a created mask holds.
 const INSERT_RT_POISON: [u32; 4] = [0xa1a2_a3a4, 0xb1b2_b3b4, 0xc1c2_c3c4, 0xd1d2_d3d4];
 
-/// How a probe's records place their inputs.
 #[derive(Clone, Copy)]
 enum Layout {
     /// 12 words: the instruction word, the case ordinal and two zero
@@ -116,8 +114,6 @@ fn differences(probe: &str, layout: Layout, cases: usize) -> Vec<String> {
     out
 }
 
-/// One row per probe: its capture name, its record layout and its
-/// record count, sorted by capture name.
 const PROBES: &[(&str, Layout, usize)] = &[
     ("spu_constant_forms", Layout::Constant, 285),
     ("spu_insert_control_forms", Layout::Insert, 2584),

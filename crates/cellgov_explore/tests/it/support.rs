@@ -14,23 +14,16 @@ mod fake_isa;
 
 pub(crate) use fake_isa::{fake_isa_runtime, store_then_end};
 
-/// Two units and the reason the relation must answer for them as it does.
 pub(crate) type UnitPair = (UnitId, UnitId, &'static str);
 
-/// Observes one run of `rt` and checks the relation over its execution.
-///
-/// Each `conflicts` pair must be dependent, and the `control` pair must be
-/// independent. The control pair is a parameter of its own, so no call can
-/// omit it: without it, a relation that pairs every step with every other
-/// passes every conflict row. Each unit of a conflict pair must also have
-/// run a step, because [`Execution::units_independent`] reads a unit with
-/// no step as dependent.
+/// Checks relation pairs in one execution of `rt`.
+/// The independent control detects an always-dependent relation.
+/// A unit in each conflict pair must run because [`Execution::units_independent`] treats an unobserved unit as dependent.
 ///
 /// # Panics
 ///
-/// Panics when `conflicts` is empty, when the run stops on a prefix, when
-/// a conflict unit ran no step, or when a pair has the wrong answer. The
-/// message names the pair and its reason.
+/// Panics if the conflict list is empty, the run stops on a prefix, or a conflict unit never runs.
+/// Panics if any pair gives the wrong answer.
 pub(crate) fn assert_relation(rt: &mut Runtime, conflicts: &[UnitPair], control: UnitPair) {
     assert!(!conflicts.is_empty(), "the check needs a conflict pair");
     let (log, stop) = observe_decisions(rt);

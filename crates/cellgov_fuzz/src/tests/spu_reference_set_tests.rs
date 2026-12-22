@@ -17,32 +17,26 @@ pub(super) const STOP: u32 = 0;
 /// `br 0`: a branch to itself.
 const BR_SELF: u32 = 0x3200_0000;
 
-/// `il rt, imm`.
 fn il(rt: u32, imm: u16) -> u32 {
     (0x081 << 23) | (u32::from(imm) << 7) | rt
 }
 
-/// `ilhu rt, imm`.
 fn ilhu(rt: u32, imm: u16) -> u32 {
     (0x082 << 23) | (u32::from(imm) << 7) | rt
 }
 
-/// `iohl rt, imm`.
 fn iohl(rt: u32, imm: u16) -> u32 {
     (0x0C1 << 23) | (u32::from(imm) << 7) | rt
 }
 
-/// `wrch channel, rt`.
 pub(super) fn wrch(channel: u8, rt: u32) -> u32 {
     (0x10D << 21) | (u32::from(channel) << 7) | rt
 }
 
-/// `rdch rt, channel`.
 pub(super) fn rdch(rt: u32, channel: u8) -> u32 {
     (0x00D << 21) | (u32::from(channel) << 7) | rt
 }
 
-/// Loads a 32-bit value into `rt`.
 pub(super) fn load(rt: u32, value: u32) -> [u32; 2] {
     [ilhu(rt, (value >> 16) as u16), iohl(rt, value as u16)]
 }
@@ -189,8 +183,6 @@ fn a_set_round_trips_through_json() {
     assert_eq!(parse_reference_set_json(&text).expect("text parses"), set);
 }
 
-/// Every check a new field carries refuses its malformed value, and names
-/// the field.
 #[test]
 fn every_new_field_refuses_a_malformed_value_by_name() {
     type Edit = fn(&mut Value);
@@ -472,7 +464,6 @@ fn a_sndsig_through_the_window_writes_the_peer_signal_register() {
     let replay = replay_one(sndsig.clone());
     assert!(replay.comparison.is_match(), "{:?}", replay.comparison);
 
-    // With no SPU in slot 1, the window refuses the put.
     sndsig["world"] = json!({});
     sndsig["expected"]["peer"] = unsupported();
     let replay = replay_one(sndsig);
@@ -531,8 +522,6 @@ fn the_step_bound_ends_a_loop() {
     assert_eq!(replay.steps, 5);
 }
 
-/// A result in the legal set but not CellGov's documented choice is
-/// named apart from a result outside the set.
 #[test]
 fn a_legal_result_other_than_the_documented_choice_is_named_apart_from_a_difference() {
     let one_of = |values: Value, chosen: usize| json!({"status": "one_of", "values": values, "chosen": chosen, "reason": "left open"});
@@ -560,8 +549,6 @@ fn a_legal_result_other_than_the_documented_choice_is_named_apart_from_a_differe
     }
 }
 
-/// The whole-state expectation of a stop: every component compared, and
-/// each one named when its expected value changes.
 #[test]
 fn every_component_is_compared_and_named_alone_when_it_differs() {
     let mut stop = vector(&[STOP]);

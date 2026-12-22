@@ -1,5 +1,4 @@
-//! A replay record names the generator revision of its target and
-//! strategy, and the engine refuses a revision it no longer runs.
+//! Replay checks for the generator revision of each target and strategy.
 
 use super::*;
 
@@ -20,9 +19,6 @@ const TARGETS: [FuzzTarget; 4] = [
 ];
 
 /// The revision each mapping runs under; see [`generator_revision`] for why.
-///
-/// The match has no wildcard arm, so a new target or strategy fails to
-/// compile here.
 fn expected_revision(target: FuzzTarget, strategy: GenerationStrategy) -> GeneratorRevision {
     use FuzzTarget::{PpuInstruction, PpuSequence, SpuInstruction, SpuSequence};
     use GenerationStrategy::{RawWords, Structured};

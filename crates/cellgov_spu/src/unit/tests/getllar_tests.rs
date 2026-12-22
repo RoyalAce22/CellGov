@@ -1,10 +1,4 @@
-//! `getllar` reads its line or takes no reservation.
-//!
-//! The atomic path loads a line and acquires a reservation over it. The
-//! reservation is the guest's evidence that it holds those bytes, so a
-//! line that never arrived must leave no reservation behind: a later
-//! `putllc` would otherwise succeed against a comparison the guest made
-//! on stale local store.
+//! A reservation is valid only if the corresponding line arrived in local store.
 
 use crate::SpuExecutionUnit;
 use cellgov_effects::Effect;
@@ -30,11 +24,9 @@ const UNMAPPED_EA: u64 = 0x9_0000;
 /// whole as a positive immediate.
 const UNMAPPED_NEAR_EA: u32 = 0x7F00;
 
-/// `getllar` always moves a cache line.
 const LINE_BYTES: u32 = 128;
 const LSA: u32 = 0x200;
 
-/// The byte filling the line, so local store says whether it arrived.
 const MARK: u8 = 0x5C;
 
 fn line_range(ea: u64) -> ByteRange {
@@ -99,8 +91,6 @@ fn acquired_lines(effects: &[Effect]) -> Vec<u64> {
         .collect()
 }
 
-/// The premise: the auxiliary address resolves and sits past the base
-/// region, so the old slice could not have reached it.
 #[test]
 fn the_auxiliary_line_resolves_and_sits_past_the_base_region() {
     let mem = memory_with_marked_aux();
@@ -118,7 +108,6 @@ fn the_auxiliary_line_resolves_and_sits_past_the_base_region() {
     );
 }
 
-/// A line in another region arrives, and its reservation is acquired.
 #[test]
 fn getllar_from_an_auxiliary_region_reads_its_line_and_acquires() {
     let mem = memory_with_marked_aux();
@@ -144,7 +133,6 @@ fn getllar_from_an_auxiliary_region_reads_its_line_and_acquires() {
     );
 }
 
-/// The error of the one invalid command `effects` queues, if any.
 fn queued_error(effects: &[Effect]) -> Option<cellgov_dma::MfcCommandError> {
     effects.iter().find_map(|e| match e {
         Effect::MfcInvalidCommand { command, .. } => Some(command.error),
@@ -152,13 +140,10 @@ fn queued_error(effects: &[Effect]) -> Option<cellgov_dma::MfcCommandError> {
     })
 }
 
-/// A line on a page that no region backs, in a segment that holds
-/// regions, raises the MFC data-storage exception and takes no
-/// reservation.
-///
 /// [CBEA p:120 s:9.1.7] a mapping fault raises the MFC data-storage interrupt.
 #[test]
 fn getllar_from_an_unmapped_page_of_a_translated_segment_queues_a_data_storage_exception() {
+    // This address is on an unmapped page in a populated segment.
     let mem = memory_with_marked_aux();
     let mut unit = unit_getllar(UNMAPPED_EA);
     let free = unit.state().channels.cmd_queue_free;
@@ -188,8 +173,6 @@ fn getllar_from_an_unmapped_page_of_a_translated_segment_queues_a_data_storage_e
     assert_ne!(unit.status(), UnitStatus::Faulted, "the SPU runs on");
 }
 
-/// The destination boundary: the last [`LINE_BYTES`] of local store
-/// hold the line exactly.
 #[test]
 fn a_getllar_ending_at_the_last_byte_of_local_store_lands() {
     let mem = memory_with_marked_aux();
@@ -212,8 +195,6 @@ fn a_getllar_ending_at_the_last_byte_of_local_store_lands() {
     );
 }
 
-/// One byte further and the address sits inside the last line of the
-/// store: the line containing it lands, and nothing wraps to the start.
 #[test]
 fn a_getllar_takes_the_local_store_line_containing_its_address() {
     let mem = memory_with_marked_aux();
@@ -235,11 +216,11 @@ fn a_getllar_takes_the_local_store_line_containing_its_address() {
     );
 }
 
-/// A refused getllar leaves the reservation an earlier getllar in the
-/// same step took, so the register a putllc reads and the table that
-/// step's acquire commits to name the same line.
 #[test]
 fn a_refused_getllar_keeps_the_reservation_the_same_step_acquired() {
+    // A refused getllar leaves the reservation an earlier getllar in the
+    // same step took, so the register a putllc reads and the table that
+    // step's acquire commits to name the same line.
     let mem = memory_with_marked_aux();
     let mut unit = unit_getllar_twice(UNMAPPED_NEAR_EA);
     let mut effects = Vec::new();

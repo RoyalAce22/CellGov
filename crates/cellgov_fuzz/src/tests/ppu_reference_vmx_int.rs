@@ -1,18 +1,6 @@
-//! The vector integer units' sets and the floor of each set: the adds and
-//! subtracts, averages, maximums and minimums, compares, rotates and
-//! shifts, multiplies and sums across.
+//! Builds vector integer reference sets from console captures.
 //!
-//! A feature names one thing a vector shows. The module reads each feature
-//! from these parts of the vector:
-//!
-//! - the first word of the vector that decodes as the unit;
-//! - the start VRs;
-//! - the VSCR before and after that word;
-//! - the expected CR.
-//!
-//! The floor computes each lane's exact result from the start VRs, and the
-//! lane's class comes from that result. Every expected value comes from the
-//! console capture.
+//! Coverage checks classify exact results before wrap or saturation. Expected values come from the console.
 
 use std::collections::BTreeSet;
 
@@ -23,7 +11,6 @@ use crate::ppu_reference::{
     PPU_REFERENCE_SET_SCHEMA_VERSION,
 };
 
-/// The vector integer units this module fills.
 pub(super) const VMX_INT_UNITS: [&str; 80] = [
     "vaddcuw",
     "vaddsbs",
@@ -107,7 +94,6 @@ pub(super) const VMX_INT_UNITS: [&str; 80] = [
     "vsumsws",
 ];
 
-/// A lane: its width in bytes and whether it holds a signed value.
 #[derive(Debug, Clone, Copy)]
 struct Shape {
     width: u32,
@@ -132,7 +118,6 @@ impl Shape {
         8 * self.width
     }
 
-    /// The least and the greatest value the lane holds.
     fn range(self) -> (i64, i64) {
         let bits = self.bits();
         if self.signed {
@@ -172,7 +157,6 @@ const S32: Shape = Shape {
     signed: true,
 };
 
-/// What a vector integer unit's floor asks of its set.
 #[derive(Debug, Clone, Copy)]
 enum IntFloor {
     /// A modulo result: a lane whose exact result fits and one whose
@@ -376,7 +360,6 @@ fn pair_features(s: Shape, a: u128, b: u128, out: &mut BTreeSet<String>) {
     }
 }
 
-/// CR field 6 of `cr`.
 fn cr6(cr: u32) -> u32 {
     (cr >> 4) & 0xf
 }
@@ -471,7 +454,6 @@ fn int_features(unit: &str, v: &PpuReferenceVector) -> BTreeSet<String> {
     out
 }
 
-/// The features the set of `unit` must show.
 fn int_required(unit: &str) -> BTreeSet<String> {
     let mut out: Vec<&str> = match int_floor(unit) {
         IntFloor::Modulo => vec!["lane:fits", "lane:wraps", "sat:00", "sat:11"],
@@ -520,7 +502,6 @@ fn int_required(unit: &str) -> BTreeSet<String> {
     out.into_iter().map(str::to_owned).collect()
 }
 
-/// The features of `unit` its set lacks.
 pub(super) fn int_missing(unit: &str, set: &PpuReferenceSet) -> Vec<String> {
     let shown: BTreeSet<String> = set
         .vectors
@@ -530,8 +511,6 @@ pub(super) fn int_missing(unit: &str, set: &PpuReferenceSet) -> Vec<String> {
     int_required(unit).difference(&shown).cloned().collect()
 }
 
-/// The set written for vector integer `unit`, from the converter's
-/// candidates.
 pub(super) fn vmx_int_set(unit: &str, conversion: &Conversion) -> PpuReferenceSet {
     let candidates = conversion.candidates.get(unit).cloned().unwrap_or_default();
     let shown: Vec<BTreeSet<String>> = candidates.iter().map(|v| int_features(unit, v)).collect();

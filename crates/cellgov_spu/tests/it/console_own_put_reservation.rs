@@ -142,8 +142,6 @@ impl Program {
         self.stqa(27, at);
     }
 
-    /// Issues `op` of `size` bytes between 0x3000 and the address in `ea`,
-    /// under tag 1.
     fn issue(&mut self, ea: u32, size: u32, op: u32) {
         self.il(23, 0x3000);
         self.wrch(MFC_LSA, 23);
@@ -189,7 +187,6 @@ fn timing_slot(k: u32, n: u32) -> u32 {
     SLOTS_AT + k * 0x100 + n * 0x10
 }
 
-/// The `spu_own_put_reservation` probe's program.
 fn reservation_program() -> Vec<u32> {
     let mut p = Program::default();
     p.prelude();
@@ -237,7 +234,6 @@ fn reservation_program() -> Vec<u32> {
     p.0
 }
 
-/// The `spu_own_put_timing` probe's program.
 fn timing_program() -> Vec<u32> {
     let mut p = Program::default();
     p.prelude();
@@ -317,11 +313,9 @@ fn run(program: Vec<u32>, blocks: usize, slots: usize) -> (u32, u32, Vec<u32>) {
 }
 
 /// [CBEA p:148 s:9.11.1] Lr is set when a snoop external to the MFC resets the reservation, and never for a local action.
-/// On the console the SPU's own put, sdcrz and list put over the line
-/// reset the reservation and raise Lr; a put to the next line, sdcrf,
-/// sdcrst and a get keep it.
 #[test]
 fn an_spu_own_store_over_its_reservation_line_loses_it_as_on_the_console() {
+    // The console raises Lr for the SPU's own put, sdcrz and list put over the reservation line.
     let (status, npc, slots) = console(RESERVATION, CASES * 8);
     let lost = [1, 3, 6];
     for k in 0..CASES {
@@ -352,9 +346,6 @@ fn an_spu_own_store_over_its_reservation_line_loses_it_as_on_the_console() {
     );
 }
 
-/// The SPU's own put and sndsig reset its reservation when they land:
-/// right after the put issues no Lr is pending, and a getllar taken
-/// before the put lands is lost too.
 #[test]
 fn an_spu_own_put_takes_its_reservation_when_it_lands_as_on_the_console() {
     let (status, npc, slots) = console(TIMING, TIMING_SLOTS);

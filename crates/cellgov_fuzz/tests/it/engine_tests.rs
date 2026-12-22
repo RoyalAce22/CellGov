@@ -11,7 +11,6 @@ fn small_config() -> FuzzConfig {
     config_with_cases(16)
 }
 
-/// The small campaign over cases `0..count`.
 fn config_with_cases(count: u64) -> FuzzConfig {
     FuzzConfig {
         seed: 7,
@@ -25,11 +24,9 @@ fn config_with_cases(count: u64) -> FuzzConfig {
     }
 }
 
-/// At 2,048 cases the rarest typed relation, `shufb`'s control class, which
-/// one descriptor declares, runs 7 times (2026-10-21, 194 descriptors).
-/// The smoke tier and the scheduled campaigns hold the larger runs.
 #[test]
 fn structured_spu_campaign_executes_every_typed_relation() {
+    // The 2,048-case budget reaches the `shufb` control-class relation, which only one descriptor declares.
     let config = config_with_cases(2_048);
     let run = spu::run_instructions(config);
     assert!(
@@ -63,12 +60,9 @@ fn structured_spu_campaign_executes_every_typed_relation() {
     }
 }
 
-/// The claim is that 4,096 sequence cases raise no finding, so the
-/// campaign keeps its size. Its time, about 1.4 s on a workstation in a
-/// debug build, is mostly each case's draw of a random 256 KiB local
-/// store, which the campaign seeds and the stored regressions pin.
 #[test]
 fn structured_spu_sequences_keep_complete_footprints_and_fault_discard() {
+    // Each case draws 256 KiB of local store. The seed and stored regressions fix these inputs.
     let config = FuzzConfig {
         sequence_words: 4,
         ..config_with_cases(4_096)
@@ -195,9 +189,6 @@ fn raw_spu_unmodeled_channels_are_unsupported_not_named_faults() {
     }
 }
 
-/// The seed draws an indirect branch with one interrupt-control option
-/// set, which the executor applies to the interrupt-enable state.
-///
 /// [SPU-ISA p:251 s:12] a taken indirect branch with D or E set disables or enables interrupts at the target.
 #[test]
 fn raw_spu_interrupt_options_execute_as_modeled() {
@@ -417,21 +408,12 @@ fn raw_words_carry_no_state_bias_feature() {
     }
 }
 
-/// The SPU DMA put and conditional store need a scaled campaign, so this
-/// test runs on the scheduled fuzz workflow, not in the gate.
-///
-/// The generator draws kinds uniformly, so the case count grows with the
-/// number of SPU descriptors. Each kind then keeps the same expected
-/// number of draws. A put needs all of these:
-/// - a wrch kind
-/// - the MFC_Cmd channel
-/// - a put command
-///
-/// About one case in 128 per kind meets them and enqueues, so 768 per
-/// kind expects six. A conditional store is rarer still.
 #[test]
 #[ignore = "scales with the SPU descriptor count; the scheduled fuzz workflow runs it"]
 fn structured_spu_state_bias_reaches_a_dma_put_and_a_conditional_store() {
+    // The uniform generator keeps expected draws per kind constant when the budget scales with the descriptor count.
+    // A put needs a `wrch` to `MFC_Cmd` with a put opcode, about one in 128 draws of that kind.
+    // The conditional store is rarer.
     let spu_kinds = cellgov_spu::fuzz::generation_descriptors().len() as u64;
     let run = spu::run_instructions(state_bias_config(
         GenerationStrategy::Structured,

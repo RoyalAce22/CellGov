@@ -36,7 +36,6 @@ fn new_unit_is_runnable() {
 #[test]
 fn stop_instruction_yields_finished() {
     let mut unit = SpuExecutionUnit::new(UnitId::new(1));
-    // LS is zeroed; 0x00000000 decodes to stop.
     let mem = GuestMemory::new(16);
     let ctx = ExecutionContext::new(&mem);
     let result = unit.run_until_yield(Budget::new(100), &ctx, &mut Vec::new());
@@ -47,7 +46,6 @@ fn stop_instruction_yields_finished() {
 #[test]
 fn il_then_stop_executes_two_instructions() {
     let mut unit = SpuExecutionUnit::new(UnitId::new(2));
-    // il $3, 42: op9=0x081, rt=3, imm=42
     let il_raw: u32 = 0x081 << 23 | (42u32 << 7) | 3;
     let il_bytes = il_raw.to_be_bytes();
     unit.state_mut().ls[0..4].copy_from_slice(&il_bytes);
@@ -71,8 +69,6 @@ fn budget_exhaustion_yields() {
     let ctx = ExecutionContext::new(&mem);
     let result = unit.run_until_yield(Budget::new(5), &ctx, &mut Vec::new());
     assert_eq!(result.yield_reason, YieldReason::BudgetExhausted);
-    // The budget bounds the instructions; the five nops take one cycle
-    // each.
     assert_eq!(unit.state().pc, 20);
     assert_eq!(
         result.consumed_cost,
@@ -80,10 +76,10 @@ fn budget_exhaustion_yields() {
     );
 }
 
-/// The mask confines every address to a full-size local store, so a
-/// short `ls` is the only shape that reaches the bound in `ls_addr`.
 #[test]
 fn lqa_past_a_short_local_store_faults() {
+    // The mask confines every address to a full-size local store, so a
+    // short `ls` is the only shape that reaches the bound in `ls_addr`.
     // lqa rt=3, imm=0x7FFE: offset 0x7FFE << 2 = 0x1FFF8, masked to
     // 0x1FFF0; with LS at 0x1_0000, 0x1FFF0 + 16 > 0x1_0000.
     let raw = (0x061u32 << 23) | 3 | ((0x7FFEu32 & 0xFFFF) << 7);
@@ -97,10 +93,7 @@ fn lqa_past_a_short_local_store_faults() {
     assert_eq!(result.yield_reason, YieldReason::Fault);
     assert_eq!(unit.status(), UnitStatus::Faulted);
     if let Some(FaultKind::Guest(code)) = result.fault {
-        // The whole class field, not one bit of it. Before the detail
-        // was masked this path produced 0x0003_FFF8, whose class field
-        // reads as FAULT_UNSUPPORTED_CHANNEL, and a one-bit test passed
-        // against it anyway.
+        // An unmasked detail can set the expected class bit and still name a different class.
         assert_eq!(code & !FAULT_DETAIL_MASK, FAULT_LS_OUT_OF_RANGE);
     } else {
         panic!(
@@ -290,10 +283,10 @@ fn mfc_putllc_with_reservation_on_different_line_fails() {
     assert!(unit.state().reservation().is_none());
 }
 
-/// The `spu_own_put_timing` console capture: the put resets the
-/// reservation when it lands, not when it issues.
 #[test]
 fn mfc_put_overlapping_reserved_line_keeps_the_reservation_until_it_lands() {
+    // The `spu_own_put_timing` console capture: the put resets the
+    // reservation when it lands, not when it issues.
     let mut unit = unit_issuing(
         11,
         &MfcIssue {
@@ -342,8 +335,7 @@ fn wrch_mfc_cmd_yields_dma_submitted() {
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(100), &ctx, &mut effects);
     assert_eq!(result.yield_reason, YieldReason::DmaSubmitted);
-    // The first step anchors the decrementer, a clock read the
-    // clock-read tests cover.
+    // Step entry reads the clock to anchor the decrementer.
     effects.retain(|e| !matches!(e, cellgov_effects::Effect::ClockRead { .. }));
     assert_eq!(effects.len(), 1);
     assert!(matches!(
@@ -447,7 +439,6 @@ fn run_spu_fixed_value_binary() {
     ignore = "needs the built microtests (tests/micro/*/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn mailbox_roundtrip_matches_its_reference() {
-    // The SPU XORs the inbound 0x42 with 0xFFFFFFFF -> 0xFFFFFFBD.
     run_spu_microtest(
         "mailbox_roundtrip",
         10_000,
@@ -658,14 +649,12 @@ fn dma_completion_payloads_are_correct() {
     assert_eq!(unit.status(), UnitStatus::Finished);
     assert_eq!(dma_payloads.len(), 2, "expected 2 DMA puts");
 
-    // DMA #1: 128 bytes of [DE AD BE EF] pattern to EA+16.
     let (dest1, len1, pay1) = &dma_payloads[0];
     assert_eq!(*dest1, 0x1_0010);
     assert_eq!(*len1, 128);
     let data1 = pay1.as_ref().unwrap();
     assert_eq!(data1[0..4], [0xDE, 0xAD, 0xBE, 0xEF]);
 
-    // DMA #2: 16-byte status header to EA: [status=0, pattern_size=128, 0, 0] BE u32s.
     let (dest2, len2, pay2) = &dma_payloads[1];
     assert_eq!(*dest2, 0x1_0000);
     assert_eq!(*len2, 16);
@@ -783,7 +772,6 @@ fn spu_in_mbox_overrun_matches_its_reference() {
 
 /// [CBEA p:57 s:7.2] alignment is not checked for the atomic commands.
 /// [CBEA p:66 s:7.8.1] the getllar transfer is one cache line placed in local storage.
-/// getllar, putllc and putlluc each take the local-store line that contains a misaligned MFC_LSA.
 #[test]
 #[cfg_attr(
     not(feature = "spu-microtests"),

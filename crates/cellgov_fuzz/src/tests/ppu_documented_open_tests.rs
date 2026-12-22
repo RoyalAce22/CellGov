@@ -9,7 +9,6 @@ use crate::ppu_documented::replay::{initial_state, MEM_BYTES, REPLAY_MEM_BASE};
 use crate::ppu_documented::vector::{Component, DocumentedVector, Location, Verdict};
 use crate::ppu_documented::{documented_vectors, Set};
 
-/// The state before `vector`'s last word and the state after it.
 fn around_last_word(vector: &DocumentedVector) -> (PpuStateSnapshot, PpuStateSnapshot) {
     let mut state = initial_state(vector, REPLAY_MEM_BASE);
     let mut mem = vector.mem.clone().unwrap_or_default();
@@ -23,7 +22,6 @@ fn around_last_word(vector: &DocumentedVector) -> (PpuStateSnapshot, PpuStateSna
     (state, after)
 }
 
-/// Whether `places` hold every bit of `component`.
 fn covers(places: &[OpenPlace], component: &Component) -> bool {
     let mask = component.mask;
     let held = |test: &dyn Fn(OpenAt) -> u128| places.iter().fold(0u128, |acc, p| acc | test(p.at));
@@ -81,7 +79,6 @@ fn covers(places: &[OpenPlace], component: &Component) -> bool {
     }
 }
 
-/// Whether `places` hold any bit of `component`.
 fn touches(places: &[OpenPlace], component: &Component) -> bool {
     let bits = |c: &Component| -> Vec<Component> {
         (0..128)
@@ -111,8 +108,6 @@ fn every_undefined_component_of_a_single_step_set_is_open_and_no_fixed_one_is() 
         }
         let (pre, post) = around_last_word(&vector);
         let word = *vector.words.last().expect("a vector runs a word");
-        // The trace replay reads the open places of every set, so the
-        // test holds a fixed component against all of them.
         let all = open_places(word, &pre, [&post, &post]);
         let places: Vec<OpenPlace> = all
             .iter()

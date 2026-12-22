@@ -1,16 +1,5 @@
-//! Whether a step that reads the guest clock is a dependency the
-//! relation sees.
-//!
-//! A unit that reads the time base reads its own clock, which only its
-//! own steps and the tick of a wake move. Two counters that never wake
-//! it therefore cannot move the count it stores, whatever they spend
-//! and whichever runs first. The relation pairs on the read itself, so
-//! it still holds the reader against both counters. That is sound, and
-//! wider than this workload needs.
-//!
-//! The clock's other readers have their own witnesses: the DMA landing
-//! `shared_clock.rs` covers and the timer deadline `timer_deadline.rs`
-//! covers.
+//! A time-base read uses the reader's own clock. The two counters never wake it and cannot move that clock.
+//! The relation still pairs the reader with each counter because it records the read itself.
 
 #![allow(
     clippy::unwrap_used,
@@ -33,8 +22,6 @@ use std::collections::{BTreeMap, BTreeSet};
 const STEP_CAP: usize = 200;
 const DEPTH: usize = 6;
 const BUDGET: u64 = 64;
-/// Ticks the cheap counter spends per step; the expensive one spends
-/// the whole budget.
 const CHEAP_COST: u64 = 8;
 
 const READER: UnitId = UnitId::new(0);
@@ -45,11 +32,7 @@ fn destination() -> ByteRange {
     ByteRange::new(GuestAddr::new(128), 8).unwrap()
 }
 
-/// One clock reader against two counters that spend different ticks.
-///
-/// The counters touch no shared resource, so the relation calls them
-/// independent of each other. The clock clause alone holds either of
-/// them against the reader.
+/// The counters touch no shared resource, so only the clock clause pairs each of them with the reader.
 fn workload() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(256), Budget::new(BUDGET), STEP_CAP);
     let reader = rt.register_unit_with(|id| ClockWriter::new(id, destination()));
@@ -83,12 +66,11 @@ fn run_prefix(prefix: &[UnitId]) -> (u64, u64) {
     (rt.committed_memory_hash(), stored_ticks(&rt))
 }
 
-/// The little-endian tick count the reader left at `destination`.
+/// Reads the little-endian tick count at `destination`.
 ///
 /// # Panics
 ///
-/// Panics when the destination is unreadable, which no schedule of this
-/// workload produces.
+/// Panics if the destination is unreadable.
 fn stored_ticks(rt: &Runtime) -> u64 {
     let bytes = rt
         .memory()
@@ -144,8 +126,6 @@ fn memories_the_search_reaches() -> (BTreeSet<u64>, Option<usize>, bool) {
     (reached, result.classes_explored, result.bounds_hit)
 }
 
-/// One outcome: the reader's one step starts at its own tick 0 however
-/// many counter steps run before it.
 #[test]
 fn the_reader_stores_its_own_clock_whatever_the_counters_spend() {
     let reachable = every_reachable_memory();
@@ -188,8 +168,6 @@ fn the_verdict_reads_schedule_stable() {
     );
 }
 
-/// The clause pairs on the read itself: no footprint tracks the value
-/// from the register that received it to a store.
 #[test]
 fn a_reader_whose_store_nothing_else_reaches_still_conflicts() {
     let build = || {
@@ -221,11 +199,9 @@ fn a_reader_whose_store_nothing_else_reaches_still_conflicts() {
     );
 }
 
-/// The clause holds the reader against each counter, so the search
-/// still runs nine classes: every placement of the read among the two
-/// counters' two steps each. All nine hold the one memory.
 #[test]
 fn the_search_reaches_the_outcome_and_runs_every_class_the_clause_makes() {
+    // Nine classes arise from the reader's three positions relative to each of the two counters.
     let reachable = every_reachable_memory();
     let (reached, classes, bounds_hit) = memories_the_search_reaches();
     assert!(!bounds_hit, "no bound stopped the search");

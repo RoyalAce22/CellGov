@@ -16,7 +16,6 @@ use cellgov_sync::ReservedLine;
 
 const UNIT: UnitId = UnitId::new(0);
 
-/// `state` after `instruction` runs as one step runs it.
 fn executed(instruction: &SpuInstruction, state: &SpuState) -> (SpuState, SpuStepOutcome) {
     let mut after = state.clone();
     let outcome = step::execute_instruction(instruction, &mut after, UNIT, &Cacheable);

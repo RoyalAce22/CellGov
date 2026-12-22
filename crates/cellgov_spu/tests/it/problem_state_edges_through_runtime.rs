@@ -51,7 +51,6 @@ fn occupancy(rt: &mut Runtime, unit: UnitId) -> usize {
         .len()
 }
 
-/// A read of a waiting message writes its register and keeps it taken.
 #[test]
 fn a_completed_mailbox_read_writes_rt_and_keeps_the_message() {
     let (mut rt, unit) = runtime_with_spu();

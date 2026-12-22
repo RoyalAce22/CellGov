@@ -1,10 +1,4 @@
-//! The bytes an sdcrz zeroes for each address offset and size in a
-//! writable buffer, as the `spu_mfc_sdcrz_sizes` capture shows them, run
-//! through the runtime.
-//!
-//! The console zeroes whole data blocks from the block that holds the
-//! address. Their count is the size divided by the block size, rounded
-//! down.
+//! Replays the writable-buffer cases from the `spu_mfc_sdcrz_sizes` capture.
 
 use cellgov_core::Runtime;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region};
@@ -17,13 +11,10 @@ use cellgov_time::Budget;
 use crate::asm::{rdch, stop, wrch};
 use crate::support::loaded_spu;
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "spu_mfc_sdcrz_sizes";
 
-/// The bytes of one case record in the capture.
 const RECORD: usize = 48;
 
-/// The case count of the capture.
 const CASES: usize = 12;
 
 /// The words of the buffer.
@@ -32,7 +23,6 @@ const WORDS: u32 = 128;
 /// The value the probe fills buffer word `i` with is this plus `i`.
 const FILL: u32 = 0x5A00_0000;
 
-/// The local-store line the command names.
 const LS_LINE: u32 = 0x400;
 
 /// The tag group the command uses.
@@ -45,11 +35,8 @@ const EXIT_DONE: u32 = 0x600D;
 struct Case {
     /// The receive's answer: 0 when the event came.
     received: u32,
-    /// The SPU's report marker.
     marker: u32,
-    /// The sdcrz's address.
     target: u64,
-    /// The sdcrz's size.
     size: u32,
     /// Bit q is set when quadword q of the buffer reads zero.
     zeroed: u32,
@@ -118,7 +105,6 @@ fn run(base: u64, ea: u64, size: u32) -> u32 {
         (13, size),
         (14, TAG),
         (15, 1 << TAG),
-        // Wait for every group the mask names.
         (16, 2),
         (20, MFC_SDCRZ),
     ];

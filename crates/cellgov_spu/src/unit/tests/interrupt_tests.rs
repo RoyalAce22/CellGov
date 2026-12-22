@@ -51,7 +51,6 @@ fn run(unit: &mut SpuExecutionUnit) -> YieldReason {
         .yield_reason
 }
 
-/// Enable S1, raise it, and turn interrupts on.
 fn interrupt_pending(unit: &mut SpuExecutionUnit) {
     let state = unit.state_mut();
     state.channels.set_event_state(0, S1);
@@ -137,11 +136,10 @@ fn the_d_and_e_bits_act_only_on_a_taken_branch() {
     );
 }
 
-/// [SPU-ISA p:251 s:12] D = E = 1 causes undefined behavior. The
-/// `spu_run_control` console capture shows that a taken branch with both
-/// bits set disables interrupts.
+/// [SPU-ISA p:251 s:12] D = E = 1 causes undefined behavior.
 #[test]
 fn a_taken_branch_with_d_and_e_disables_interrupts() {
+    // The `spu_run_control` console capture shows that a taken branch with both bits set disables interrupts.
     let mut unit = unit_with(&[(0, &[bi(12) | D | E, 0, 0, 0, STOP])]);
     let state = unit.state_mut();
     state.set_reg_word_splat(12, 0x10);

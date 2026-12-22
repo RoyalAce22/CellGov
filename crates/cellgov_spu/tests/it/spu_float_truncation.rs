@@ -10,7 +10,6 @@ use cellgov_spu::state::SpuState;
 use crate::asm::{opcode, rr_named, rrr_named};
 use crate::support::{assert_no_differences, words};
 
-/// The probe whose console capture this file replays.
 const CAPTURE: &str = "spu_float_truncation";
 
 /// Cases 1-3 in the probe's order: 480 sums, 720 fused, 72 overflow.

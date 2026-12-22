@@ -64,8 +64,6 @@ fn a_structured_campaign_reaches_each_facility_pattern_and_finds_nothing() {
         "{:?}",
         facilities.event_sources
     );
-    // The campaign sees the effects of the steps after the first yield:
-    // a putllc comes after the getllar's read.
     for kind in [EffectKind::DmaEnqueue, EffectKind::ConditionalStore] {
         assert!(
             report.effect_classes.contains_key(&kind),

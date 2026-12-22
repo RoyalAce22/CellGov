@@ -21,7 +21,6 @@ fn issue_from_zero(words: &[u32], mut between: impl FnMut(usize, &mut SpuPipelin
         .collect()
 }
 
-/// The first instruction of the fourth fetch line from 0.
 const FOURTH_LINE: usize = 3 * SPU_FETCH_LINE_BYTES as usize / 4;
 
 const LNOP: u32 = 0x0020_0000;
@@ -29,8 +28,6 @@ const NOP: u32 = 0x4020_007F;
 /// lqa $10,0x9000
 const LQA: u32 = 0x3092_000A;
 
-/// The extra cycles the first instruction of the fourth line takes past
-/// the one before it.
 fn fourth_line_delay(cycles: &[u64]) -> u64 {
     cycles[FOURTH_LINE] - cycles[FOURTH_LINE - 1] - 1
 }

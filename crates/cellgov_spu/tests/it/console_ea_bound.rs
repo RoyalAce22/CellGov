@@ -17,7 +17,6 @@ use cellgov_ps3_abi::lv2::spu::{event, group_join_cause};
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_ea_bound";
 
 /// The probe's access per case: 0 a get, 1 a getllar.

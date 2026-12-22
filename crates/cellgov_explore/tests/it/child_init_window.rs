@@ -1,12 +1,5 @@
-//! A window that spans a spawn refuses instead of pruning.
-//!
-//! The host's child-init pass holds every other runnable unit `Blocked`
-//! across the child's `module_start` and restores them after, through
-//! no effect. No footprint records either half, so a relation would
-//! call two steps the pass separated independent. That is a false
-//! independence, which is the silent direction. No explorer runs the
-//! pass, so the search cannot model the window either way. It stops and
-//! says so.
+//! A child-init pass blocks other runnable units outside the commit pipeline.
+//! No footprint records those parks, so the window driver refuses the pass.
 
 #![allow(
     clippy::unwrap_used,
@@ -34,10 +27,7 @@ const BLOCK: u64 = 0x40;
 const PATH_STR: u64 = 0x80;
 const TOKEN: u64 = 0x00C0_FFEE;
 
-/// Spawns a child on its second step, then finishes.
-///
-/// The first step is an ordinary one, so the window has a step before
-/// the spawn and the refusal is not the very first thing it meets.
+/// An ordinary first step lets the window advance before the spawn stages child init.
 #[derive(Clone)]
 struct SpawningUnit {
     id: UnitId,
@@ -90,7 +80,6 @@ impl ExecutionUnit for SpawningUnit {
     }
 }
 
-/// A second unit, so the window holds a branching point of its own.
 #[derive(Clone)]
 struct Idle {
     id: UnitId,
@@ -138,8 +127,6 @@ fn spawns_a_child() -> Runtime {
         steps: Cell::new(0),
     });
 
-    // `place_bytes` is the one host write a driving program makes on
-    // its own account, which is what this fixture is.
     let write = |rt: &mut Runtime, addr: u64, bytes: &[u8]| {
         let range = ByteRange::new(GuestAddr::new(addr), bytes.len() as u64).unwrap();
         rt.place_bytes(AddressSpaceId::BOOT, range, bytes).unwrap();
@@ -225,8 +212,6 @@ fn the_observer_refuses_it_the_same_way() {
     );
 }
 
-/// The same workload, advanced to its spawn by hand, which is the shape
-/// a driver hands over when it opens a window past one.
 fn staged_child_init() -> Runtime {
     let mut rt = spawns_a_child();
     while !rt.has_pending_child_init() {
@@ -236,8 +221,6 @@ fn staged_child_init() -> Runtime {
     rt
 }
 
-/// The parks are in force before the window's first step, so no
-/// relation covers a pass already pending either.
 #[test]
 fn a_pass_pending_at_entry_refuses_before_a_step_runs() {
     let mut rt = staged_child_init();
@@ -264,8 +247,6 @@ fn a_pass_pending_at_entry_refuses_before_a_step_runs() {
     );
 }
 
-/// The window driver refuses a pass the way [`run_to_stall`] does:
-/// one pending at entry before any step, and one a step stages mid-drive.
 #[test]
 fn a_window_drive_across_a_pending_child_init_is_refused_as_unserved() {
     let mut rt = staged_child_init();
@@ -275,14 +256,12 @@ fn a_window_drive_across_a_pending_child_init_is_refused_as_unserved() {
     assert_eq!(e.steps, at);
     assert_eq!(rt.steps_taken(), at, "no step ran under the parks");
 
-    // The pass outranks a start that already holds: a window opened
-    // here would hand the search a runtime it refuses at entry.
+    // Pending child init takes precedence over a window start that already holds.
     let mut rt = staged_child_init();
     let e = open_window(&mut rt, WindowStart::Step(at)).unwrap_err();
     assert_eq!(e.stop.reason, StopReason::ChildInitUnserved);
 
-    // Both units stay runnable up to the spawn, so a step-count start
-    // past it is the one that reaches the staging step.
+    // Both units stay runnable until the spawn, so only the step-count start reaches it.
     let mut rt = spawns_a_child();
     let e = open_window(&mut rt, WindowStart::Step(100)).unwrap_err();
     assert_eq!(e.stop.reason, StopReason::ChildInitUnserved);

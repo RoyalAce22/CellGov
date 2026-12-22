@@ -12,7 +12,6 @@ use cellgov_ps3_abi::hw::spu;
 const RT: u8 = 9;
 const PATTERN: [u8; 16] = [0xA5; 16];
 
-/// Asserts `value` in the preferred slot of RT and zero in the rest.
 fn assert_preferred_only(state: &SpuState, value: u32) {
     let mut expected = [0u8; 16];
     expected[..4].copy_from_slice(&value.to_be_bytes());

@@ -1,15 +1,5 @@
-//! A depth with one runnable unit drops the reversals naming another.
-//!
-//! `choose` walks the branches a depth holds and takes the least one
-//! whose unit can run there. Where the depth has a single runnable unit,
-//! it retires and counts every branch naming another unit, and one
-//! counted drop withdraws the run's class total.
-//!
-//! `warp_then_contend` reaches such a depth. No assertion here turns on
-//! the warp after it: `warp_two_wakes.rs` covers the warp depth, where
-//! the search delivers its alternate, and the crate's
-//! `warp_retire_tests` reads the two sites apart over this same
-//! workload.
+//! `choose` drops reversals that name a parked unit at a depth with one runnable unit.
+//! `warp_two_wakes.rs` covers the separate choice that a warp can produce.
 
 #![allow(
     clippy::unwrap_used,
@@ -23,22 +13,13 @@ use cellgov_explore::{explore_optimal, ExplorationConfig};
 use cellgov_mem::GuestMemory;
 use cellgov_time::Budget;
 
-/// The word every unit writes, so each pair of writes conflicts.
 const SHARED: u64 = 0;
 
-/// The transfer's two ends, both clear of [`SHARED`].
 const DMA_SRC: u64 = 64;
 const DMA_DST: u64 = 128;
 
-/// One unit parks until a transfer completes, then writes the shared
-/// word and releases two writers that write it too.
-///
-/// Nothing is runnable while the transfer is outstanding, so the
-/// runtime warps to it, and the step that warp schedules is the parked
-/// unit's write. Each wake that write makes releases a writer, so it
-/// races with the wait that parked that writer. The last of those waits
-/// took its depth's only runnable unit, with the other two parked on
-/// their own barriers. The reversal its race asks for names one of them.
+/// DMA completion starts the first write, which releases two writers.
+/// The later wait took the only runnable unit, so its reversal names a parked unit.
 pub(crate) fn warp_then_contend() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(256), Budget::new(1), 400);
     rt.register_unit_with(|id| {
@@ -80,12 +61,10 @@ pub(crate) fn warp_then_contend() -> Runtime {
     rt
 }
 
-/// A depth left alone because the other units finished would say
-/// nothing, so the parked count carries the premise beside the runnable
-/// one. Both are read before the step, so a warp, where nothing is
-/// runnable, is not one of these.
 #[test]
 fn a_depth_holds_one_runnable_unit_with_the_rest_parked() {
+    // A parked count distinguishes this depth from one left alone after other units finish.
+    // Both counts precede the step and exclude a warp.
     let mut rt = warp_then_contend();
     let mut singleton_depths = 0usize;
     for _ in 0..64 {
@@ -150,8 +129,7 @@ fn a_depth_with_one_runnable_unit_drops_what_it_cannot_deliver() {
         result.classes_explored, None,
         "a reversal the search dropped is cover it cannot claim",
     );
-    // Without this the empty class total above reads the same as a
-    // bound's.
+    // Drops and a schedule bound both suppress the class total.
     assert!(
         result.reversals_dropped > 0,
         "the depth dropped a branch, and the count is what says so",

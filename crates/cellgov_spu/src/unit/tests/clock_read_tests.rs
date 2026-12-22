@@ -29,8 +29,6 @@ fn unit_with(words: &[u32]) -> SpuExecutionUnit {
     unit
 }
 
-/// Counts the `ClockRead` effects that one step of `budget` instructions
-/// publishes at tick `at`.
 fn clock_reads_of_step(unit: &mut SpuExecutionUnit, budget: u64, at: u64) -> usize {
     let mem = GuestMemory::new(16);
     let ctx = ExecutionContext::new(&mem).with_current_tick(GuestTicks::new(at));
@@ -81,13 +79,10 @@ fn a_load_of_the_count_reads_the_clock() {
 #[test]
 fn a_read_of_a_stopped_count_does_not_read_the_clock() {
     let mut unit = unit_with(&[rdch(2, SPU_RD_DEC), STOP]);
-    // A stop at time base 0 anchors the count and freezes it.
     unit.state_mut().channels.decrementer.stop(0);
     assert_eq!(clock_reads_of_step(&mut unit, 2, 2_000), 0);
 }
 
-/// Checks that a channel-count read of the event status under `mask` publishes
-/// `expected` clock reads.
 fn event_status_look_reads(mask: u32, expected: usize) {
     let mut unit = anchored(&[rchcnt(2, SPU_RD_EVENT_STAT), STOP]);
     unit.state_mut().channels.event_mask = mask;
@@ -146,8 +141,6 @@ fn an_acknowledgment_that_stops_the_count_reads_the_clock_with_tm_pending() {
     assert!(!unit.state_mut().channels.decrementer.running());
 }
 
-/// Checks that a step with interrupts enabled under `mask` publishes
-/// `expected` clock reads.
 fn interrupt_check_reads(mask: u32, expected: usize) {
     let mut unit = anchored(&[NOP, STOP]);
     let state = unit.state_mut();

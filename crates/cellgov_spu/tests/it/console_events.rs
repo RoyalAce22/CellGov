@@ -16,7 +16,6 @@ use cellgov_spu::instruction::SpuInstruction;
 use cellgov_spu::state::SpuState;
 use cellgov_time::GuestTicks;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_events";
 
 /// The probe's poll bound: a count that never rose reads this.
@@ -276,11 +275,6 @@ const PHASE_5: [u32; 13] = [
 ];
 const RECORD: usize = 0x2000;
 
-/// Phase 5: the decrementer loaded with 50000 and Tm enabled, and the
-/// compiled poll loop run through the execution unit. Tm fires as the
-/// count passes zero, after the console's poll count to one part in a
-/// thousand. Tm reads back as exactly its own bit and counts no more
-/// once acknowledged. The decrementer then reads just below zero.
 #[test]
 fn cellgov_raises_tm_after_the_consoles_poll_count() {
     let capture = Capture::load();
@@ -330,9 +324,6 @@ fn cellgov_raises_tm_after_the_consoles_poll_count() {
     );
 }
 
-/// Phase 10: phase 9 acknowledged every event with the mask clear, so
-/// the decrementer holds across a spin; a write of 0x7FFFFFFF reads
-/// back at once and then counts down.
 #[test]
 fn cellgov_stops_the_decrementer_on_a_masked_tm_acknowledgment_as_the_console_does() {
     let capture = Capture::load();

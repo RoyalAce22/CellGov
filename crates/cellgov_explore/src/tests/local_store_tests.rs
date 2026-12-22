@@ -1,7 +1,4 @@
-//! The local-store side of a transfer in the dependency relation: a
-//! transfer reads or writes local store when it completes, so a step of
-//! the unit that owns those bytes, taken while the transfer is in flight,
-//! falls on one side of the landing or the other.
+//! DMA completion orders against steps of the SPU that owns the affected local store.
 
 use crate::dependency::StepFootprint;
 use cellgov_core::Runtime;
@@ -16,8 +13,6 @@ fn range(start: u64, len: u64) -> ByteRange {
     ByteRange::new(GuestAddr::new(start), len).unwrap()
 }
 
-/// A get of 16 bytes from main storage into `issuer`'s local store at
-/// `lsa`.
 fn get(issuer: UnitId, lsa: u64) -> Effect {
     Effect::DmaEnqueue {
         request: DmaRequest::new(DmaDirection::Get, range(0x80, 16), range(lsa, 16), issuer)
@@ -55,7 +50,6 @@ fn an_enqueue_pairs_with_a_flight_into_the_same_local_store_bytes_only() {
     assert!(!during.conflicts(&StepFootprint::from_effects(&[get(UnitId::new(4), 0x400)])));
 }
 
-/// A footprint of a step `owner` took, touching nothing shared.
 fn stepped(owner: u64) -> StepFootprint {
     StepFootprint {
         local_store_owner: Some(UnitId::new(owner)),
@@ -63,8 +57,6 @@ fn stepped(owner: u64) -> StepFootprint {
     }
 }
 
-/// A footprint of a step `unit` took while a transfer into unit 3's
-/// local store was in flight.
 fn during_flight(unit: u64) -> StepFootprint {
     StepFootprint {
         inflight_local_stores: vec![(UnitId::new(3), range(0x400, 16))],
@@ -81,15 +73,13 @@ fn a_step_of_the_owner_during_its_landing_conflicts_with_every_step() {
 
 #[test]
 fn a_step_of_the_owner_pairs_with_another_unit_step_during_its_landing() {
-    // The landing can fire in the other unit's step, so the owner's later
-    // loads fall on one side of it or the other.
+    // Another unit can advance time enough to complete the transfer.
     assert!(during_flight(5).conflicts(&stepped(3)));
     assert!(stepped(3).conflicts(&during_flight(5)));
     assert!(!during_flight(5).conflicts(&stepped(6)));
 }
 
-/// Step `unit` once and commit `effects` in place of what it emitted,
-/// then return the footprint of that step.
+/// Commits `effects` in place of the effects emitted by `unit`.
 fn step_with(rt: &mut Runtime, effects: &[Effect]) -> (UnitId, StepFootprint) {
     let step = rt.step().expect("a runnable unit");
     rt.commit_unchecked(&step.result, effects)

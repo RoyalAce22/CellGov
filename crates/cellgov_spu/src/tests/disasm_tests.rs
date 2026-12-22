@@ -5,14 +5,12 @@ use cellgov_ps3_abi::hw::spu_isa::{row_named, SPU_OPCODE_MAP};
 
 #[test]
 fn a_word_names_its_mnemonic_and_its_forms_fields() {
-    // il $3,0x5
     let il = SpuWord::of((0x081 << 23) | (5 << 7) | 3);
     assert_eq!(il.to_string(), "il       $3,0x5");
     assert_eq!(il.class, SpuWordClass::Implemented);
     // shufb $4,$1,$2,$3: RT in the high field, RC in the low one.
     let shufb = SpuWord::of(0xB000_0000 | (4 << 21) | (2 << 14) | (1 << 7) | 3);
     assert_eq!(shufb.to_string(), "shufb    $4,$1,$2,$3");
-    // a $5,$6,$7
     let a = SpuWord::of((0b00011000000 << 21) | (7 << 14) | (6 << 7) | 5);
     assert_eq!(a.to_string(), "a        $5,$6,$7");
 }

@@ -1,13 +1,4 @@
-//! A transfer in flight does not make every step conflict.
-//!
-//! A step taken while a transfer is in flight decides where that
-//! transfer lands. That matters to a step which accesses the bytes the
-//! transfer reads or writes, and to nothing else. So the rule names
-//! the transfer's ranges against the other step's accesses.
-//!
-//! The workload here has a transfer in flight over the whole run and
-//! no other unit that touches either end of it. Nothing extra
-//! conflicts, and the search keeps its reduction.
+//! A pending transfer orders only the steps whose accesses conflict with its ranges.
 
 #![allow(
     clippy::unwrap_used,
@@ -26,12 +17,10 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_testkit::world::DmaSubmitter;
 use cellgov_time::Budget;
 
-/// The transfer's two ends. Neither writer below reads or writes
-/// either, and the submitter's own seed write is outside the window.
+/// Neither writer touches these ends, and the submitter's seed write precedes the window.
 const DMA_SRC: u64 = 0;
 const DMA_DST: u64 = 128;
 
-/// Each writer's own word, clear of the transfer and of each other.
 const FIRST_WORD: u64 = 32;
 const SECOND_WORD: u64 = 64;
 
@@ -50,13 +39,7 @@ fn writer(id: UnitId, addr: u64) -> FakeIsaUnit {
     )
 }
 
-/// One transfer in flight, and two writers that share nothing.
-///
-/// The window opens after the submitter's enqueue step, which is why
-/// the builder takes that step itself. That step records the
-/// transfer's source and destination, so it conflicts with every step
-/// of the flight. Its position stamps the landing tick, so that
-/// dependency is real. The cases below measure the other steps.
+/// Open the window after the enqueue step, which sets the landing tick and legitimately conflicts with the flight.
 fn two_writers_beside_a_transfer() -> Runtime {
     let src = ByteRange::new(GuestAddr::new(DMA_SRC), 4).unwrap();
     let dst = ByteRange::new(GuestAddr::new(DMA_DST), 4).unwrap();
@@ -84,8 +67,7 @@ fn a_transfer_in_flight_does_not_make_disjoint_writers_conflict() {
     let (log, stop) = observe_decisions(&mut rt);
     assert_eq!(stop, StopReason::Stalled);
 
-    // Without this the case passes on a workload where the rule was
-    // never asked.
+    // Verify a transfer remains pending so the workload exercises in-flight pruning.
     assert!(
         log.points()
             .iter()
@@ -100,8 +82,6 @@ fn a_transfer_in_flight_does_not_make_disjoint_writers_conflict() {
     );
 }
 
-/// Two independent writers offer one class, and a rule that made
-/// every step of a flight conflict would offer two.
 #[test]
 fn the_search_runs_one_class_over_the_disjoint_writers() {
     let result = explore_optimal(two_writers_beside_a_transfer, &ExplorationConfig::default());
@@ -113,10 +93,9 @@ fn the_search_runs_one_class_over_the_disjoint_writers() {
     );
 }
 
-/// The landing sweeps every other unit's entry on that line, so where
-/// it lands decides the next conditional store's verdict.
 #[test]
 fn an_inflight_landing_pairs_with_a_reservation_on_the_line_it_covers() {
+    // A completion clears other units' reservations on the line, so its order can decide a conditional store.
     let dst = ByteRange::new(GuestAddr::new(DMA_DST), 4).unwrap();
     let during = StepFootprint {
         inflight_dma_ranges: vec![dst],

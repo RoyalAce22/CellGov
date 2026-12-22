@@ -6,8 +6,6 @@
 use super::*;
 use crate::state::SpuState;
 
-/// Runs shufb with every RC byte set to `control`, over RA = 0x00..0x0F and
-/// RB = 0x10..0x1F, and returns RT.
 fn shufb_all(control: u8) -> [u8; 16] {
     let mut s = SpuState::new();
     s.set_reg(1, std::array::from_fn(|i| i as u8));

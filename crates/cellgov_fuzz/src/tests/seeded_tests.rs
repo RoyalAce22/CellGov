@@ -137,7 +137,6 @@ fn clean_baseline(target: FuzzTarget, strategy: GenerationStrategy) -> FuzzRun {
     run
 }
 
-/// Runs `target` with `defect` seeded and returns the run beside its clean baseline.
 fn seeded_run(target: FuzzTarget, strategy: GenerationStrategy, defect: SeededDefect) -> FuzzRun {
     clean_baseline(target, strategy);
     let _guard = seed(defect);
@@ -146,7 +145,6 @@ fn seeded_run(target: FuzzTarget, strategy: GenerationStrategy, defect: SeededDe
     run
 }
 
-/// The first generated case below the search limit whose single-case run satisfies `wanted`.
 fn find_case(
     target: FuzzTarget,
     strategy: GenerationStrategy,
@@ -217,7 +215,6 @@ fn spu_bi_word() -> u32 {
         .canonical_word
 }
 
-/// A case index and its words, a label, and the outcome a plain run reports.
 type InapplicableCase = ((u64, Vec<u32>), &'static str, RunOutcome);
 
 /// One undefined and one unsupported case for `target`. The structured SPU
@@ -677,8 +674,6 @@ fn a_common_mode_defect_is_invisible_to_every_self_differential_check() {
             "{target:?}: the metamorphic tier did not run, so its silence is not evidence"
         );
     }
-    // The defect reached the engines: a state-preserving instruction now
-    // changes architectural state, and only the seeding differs between runs.
     let strategy = GenerationStrategy::Structured;
     for (target, word) in [
         (FuzzTarget::PpuInstruction, PPU_NOP),

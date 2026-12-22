@@ -16,10 +16,8 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region};
 use cellgov_testkit::world::DmaSubmitter;
 use cellgov_time::{Budget, GuestTicks};
 
-/// Address unit 0 writes and unit 1 reads.
 const RACED: u64 = 0x20;
-/// Address unit 1 stores the value it read to. Disjoint from
-/// [`RACED`], so the write-write clause alone proves independence.
+/// This destination must be disjoint from [`RACED`] to isolate read-write dependence.
 const STEERED: u64 = 0x30;
 
 fn range(start: u64, len: u64) -> ByteRange {
@@ -42,7 +40,6 @@ fn writes(start: u64, len: u64) -> StepFootprint {
     )])
 }
 
-/// The footprint of the one step in which `unit` touched shared state.
 fn shared_footprint(execution: &Execution, unit: UnitId) -> StepFootprint {
     let shared: Vec<_> = execution
         .events_of(unit)
@@ -92,16 +89,12 @@ fn two_reads_of_the_same_bytes_are_independent() {
 
 #[test]
 fn a_read_pairs_with_the_destination_a_transfer_writes() {
-    // The landing writes the destination, so the order decides which
-    // value a read of those bytes sees.
     assert!(reads(0, 8).conflicts(&dma(0x100, 4, 8)));
     assert!(dma(0x100, 4, 8).conflicts(&reads(0, 8)));
 }
 
 #[test]
 fn a_read_prunes_against_the_source_a_transfer_reads() {
-    // Both steps read the same bytes, and one of the reads is the
-    // completion's. Neither changes what the other sees.
     assert!(!reads(0x100, 8).conflicts(&dma(0x100, 4, 8)));
     assert!(!dma(0x100, 4, 8).conflicts(&reads(0x100, 8)));
 }
@@ -112,7 +105,6 @@ fn a_write_pairs_with_either_end_of_a_transfer() {
     assert!(writes(0x100, 8).conflicts(&dma(0x100, 4, 8)));
 }
 
-/// The payloaded case: see [`StepFootprint::dma_reads`].
 #[test]
 fn a_payloaded_transfer_records_no_source() {
     let request = DmaRequest::new(
@@ -132,7 +124,6 @@ fn a_payloaded_transfer_records_no_source() {
     assert!(!carried.conflicts(&reads(0x100, 8)));
 }
 
-/// The queue is where `note_inflight` takes the payload flag.
 #[test]
 fn an_unpayloaded_flight_records_both_of_its_ends() {
     let source = range(0, 4);
@@ -157,13 +148,10 @@ fn an_unpayloaded_flight_records_both_of_its_ends() {
     );
 }
 
-/// Pins the order inside [`StepFootprint::note_commit`]: widened first,
-/// the flight stays unwidened.
 #[test]
 fn an_inflight_landing_reaches_the_sibling_view() {
     let mut rt = runtime_with_two_views_of_one_mapping(0x40);
     let source = range(0, 4);
-    // Into the first view, whose sibling sits at 0x5000.
     let destination = range(0x2010, 4);
     rt.register_unit_with(|id| {
         DmaSubmitter::new(id, source, destination, vec![0xde, 0xad, 0xbe, 0xef])
@@ -201,8 +189,6 @@ fn a_read_does_not_conflict_with_a_reservation_on_the_bytes_it_reads() {
     }]);
     assert!(!reads(0, 8).conflicts(&held));
     assert!(!held.conflicts(&reads(0, 8)));
-    // A write to the same line conflicts, so only the read side
-    // prunes.
     assert!(writes(0, 8).conflicts(&held));
 }
 
@@ -211,8 +197,6 @@ fn a_footprint_holding_only_a_read_is_not_local_only() {
     assert!(!reads(0, 4).is_local_only());
 }
 
-/// Two views of one shared mapping, `size` bytes each, at
-/// `0x2000` and `0x5000` in the boot space.
 fn runtime_with_two_views_of_one_mapping(size: u64) -> Runtime {
     let mem = GuestMemory::from_regions(vec![Region::new(0, 0x1000, "low", PageSize::Page64K)])
         .expect("one region at zero installs");
@@ -232,7 +216,6 @@ fn runtime_with_two_views_of_one_mapping(size: u64) -> Runtime {
 #[test]
 fn a_read_through_one_view_of_a_shared_mapping_conflicts_with_a_write_through_its_sibling() {
     let mut rt = runtime_with_two_views_of_one_mapping(0x40);
-    // Nothing pairs the two view addresses but the alias expansion.
     rt.register_unit_with(|id| {
         FakeIsaUnit::new(
             id,
@@ -269,8 +252,7 @@ fn a_read_through_one_view_of_a_shared_mapping_conflicts_with_a_write_through_it
 
 #[test]
 fn the_read_set_of_a_shared_view_carries_its_sibling_view_range() {
-    // The previous case also conflicts through the writer's own alias
-    // expansion, so this one reads the reader's set directly.
+    // Inspect the read set directly because the writer's alias expansion can also create the conflict.
     let mut rt = runtime_with_two_views_of_one_mapping(0x40);
     rt.register_unit_with(|id| {
         FakeIsaUnit::new(
@@ -332,8 +314,6 @@ fn a_read_of_one_view_alone_does_not_conflict_with_a_write_outside_the_mapping()
     );
 }
 
-/// Unit 0 writes [`RACED`]; unit 1 reads it and stores what it read
-/// to [`STEERED`].
 fn write_read_race_runtime() -> Runtime {
     let mem = GuestMemory::new(0x100);
     let mut rt = Runtime::new(mem, Budget::new(1), 64);

@@ -1,15 +1,8 @@
-//! The documented PPU reference sets of the load and store multiple and
-//! string instructions. A table-probe case cannot run them: their
-//! register ranges reach the probe routine's own registers, and they move
-//! more bytes than a case records.
+//! Builds reference sets for multiple and string instructions.
 //!
-//! Each vector's expected end follows from the rule its citation names,
-//! through the small model below. The console settles three things the
-//! document leaves open, and those vectors carry its capture:
-//!
-//! - a misaligned `lmw` or `stmw` ends the process;
-//! - each invalid string form the captures send ends the process;
-//! - `lswx` with a zero count reads one byte.
+//! Their register ranges overlap the probe routine's registers, and they move more
+//! bytes than the probe records. The model supplies expected values. Console
+//! captures cover misaligned or invalid forms and `lswx` with a zero count.
 
 use super::capture::{
     capture_source, convert, unobserved_stop, unsupported, value, ENTRY_VSCR, MEMORY_BASE,
@@ -36,10 +29,8 @@ const LOAD_STRING: &str = "PPC-Book1 p:48 s:3.3.6";
 /// nothing.
 const STORE_STRING: &str = "PPC-Book1 p:49 s:3.3.6";
 
-/// The units this module fills.
 pub(super) const MULTIPLE_UNITS: [&str; 6] = ["lmw", "stmw", "lswi", "lswx", "stswi", "stswx"];
 
-/// The bytes each vector's data window holds.
 const WINDOW: usize = 128;
 
 /// The base register each modelled vector names, apart from the RA = 0
@@ -83,7 +74,6 @@ const LSWX: u32 = 533;
 const STSWI: u32 = 725;
 const STSWX: u32 = 661;
 
-/// The registers and data a model step reads and writes.
 struct Machine {
     gpr: [u64; 32],
     data: Vec<u8>,
@@ -91,7 +81,6 @@ struct Machine {
 }
 
 impl Machine {
-    /// The window offset of an effective address.
     fn at(&self, ea: u64) -> usize {
         let at = ea.wrapping_sub(MEMORY_BASE) as usize;
         assert!(
@@ -109,7 +98,6 @@ impl Machine {
         }
     }
 
-    /// Runs one word by the cited rules.
     fn step(&mut self, word: u32) {
         let rt = ((word >> 21) & 31) as usize;
         let ra = ((word >> 16) & 31) as usize;
@@ -349,12 +337,10 @@ pub(super) fn fault_only_vector(
     }
 }
 
-/// The address `off` bytes into the window.
 fn addr(off: u64) -> u64 {
     MEMORY_BASE + off
 }
 
-/// The primary opcode and the mnemonic of `lmw` or `stmw`.
 fn multiple_form(store: bool) -> (u32, &'static str) {
     if store {
         (47, "stmw")

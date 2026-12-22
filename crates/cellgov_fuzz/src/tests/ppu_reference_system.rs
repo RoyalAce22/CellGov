@@ -1,14 +1,6 @@
-//! The PPU reference sets of the cache, synchronization and reservation
-//! instructions, the three instruction groups and the six facilities.
+//! Builds cache, synchronization, reservation, and other PPU reference sets.
 //!
-//! Each vector's expected end follows from the rule its citation names,
-//! through the small model below, or carries the console capture that
-//! answers it. A cache or barrier instruction changes no register and no
-//! data byte. A load and reserve holds the 128-byte line of its address. A
-//! store conditional writes only while the unit holds that line, and drops
-//! the line either way. A word of a group and an unassigned word stop the
-//! reference on a fault. A console run that ended the process gives the
-//! same shape.
+//! Expected results come from the cited model rules or a console capture.
 
 use super::capture::{
     capture_source, unobserved_stop, unsupported, value, ENTRY_VSCR, MEMORY_BASE,
@@ -82,7 +74,6 @@ const PROGRAM_ORDER: &str = "PPC-Book1 p:17 s:2.2";
 /// address after another, across a page as anywhere else.
 const STRING: &str = "PPC-Book1 p:48 s:3.3.6";
 
-/// The instruction units this module fills.
 pub(super) const SYSTEM_INSTRUCTIONS: [&str; 13] = [
     "dcbf", "dcbst", "dcbt", "dcbtst", "dcbz", "eieio", "icbi", "isync", "sync", "lwarx", "ldarx",
     "stwcx.", "stdcx.",
@@ -94,7 +85,6 @@ pub(super) const SYSTEM_INSTRUCTIONS: [&str; 13] = [
 /// [CBE-Handbook p:578 s:20.2] The PPE reservation granule is 128 bytes.
 const BLOCK: u64 = 128;
 
-/// The unit the reference runs.
 const UNIT: u64 = 0;
 
 fn x(xo: u32, rt: usize, ra: usize, rb: usize) -> u32 {
@@ -127,7 +117,6 @@ fn stdcx(rs: usize, ra: usize, rb: usize) -> u32 {
 /// `ori r0, r0, 0`.
 const NOP: u32 = 24 << 26;
 
-/// The address `off` bytes into the data.
 fn addr(off: u64) -> u64 {
     MEMORY_BASE + off
 }
@@ -140,7 +129,6 @@ fn pattern(len: usize) -> Vec<u8> {
         .collect()
 }
 
-/// The registers and data a model step reads and writes.
 #[derive(Debug, Clone)]
 struct Machine {
     gpr: [u64; 32],
@@ -197,7 +185,6 @@ impl Machine {
         self.data[at..at + len as usize].copy_from_slice(&bytes[8 - len as usize..]);
     }
 
-    /// Runs one word by the cited rules.
     fn step(&mut self, word: u32) {
         let rt = ((word >> 21) & 31) as usize;
         let ra = ((word >> 16) & 31) as usize;
@@ -266,7 +253,6 @@ fn input(m: &Machine) -> PpuReferenceInputState {
 
 const RUNTIME: &str = "the vector does not represent the runtime's effect pipeline";
 
-/// The expected end of `words` run to completion from a start, as `m`.
 fn expected(m: &Machine, words: usize) -> PpuReferenceObservation {
     PpuReferenceObservation {
         state: PpuReferenceState {
@@ -315,7 +301,6 @@ fn captured(probe: &str) -> PpuReferenceProvenance {
     }
 }
 
-/// A vector of `words` from `start`, its end by the model.
 fn model_vector(
     name: String,
     provenance: PpuReferenceProvenance,
@@ -421,13 +406,7 @@ fn dcbz_vectors(unit_name: &str) -> Vec<PpuReferenceVector> {
     out
 }
 
-/// The documented `dcbz` vectors over 512 bytes of 0xee. They read no
-/// console capture.
-///
-/// The vectors run `dcbz`:
-///
-/// - at the first or the last byte of each of the four blocks;
-/// - with RA and RB both naming registers.
+/// The `dcbz` inputs cover both edges of each block and the indexed address form.
 pub(super) fn dcbz_model_vectors(unit_name: &str) -> Vec<PpuReferenceVector> {
     let mut out: Vec<PpuReferenceVector> = [0, 255, 256, 511]
         .into_iter()
@@ -453,13 +432,6 @@ pub(super) fn dcbz_model_vectors(unit_name: &str) -> Vec<PpuReferenceVector> {
 
 /// The load and reserve vectors by the rules, then the misaligned console
 /// capture, which ended the child thread.
-///
-/// The documented vectors run the word:
-///
-/// - at the first, second and last element of the first line;
-/// - at the first and last element of the next line;
-/// - in the RA = 0 form;
-/// - over a reservation the unit already holds for another line.
 fn load_reserve_vectors(unit: &str, xo: u32, len: u64) -> Vec<PpuReferenceVector> {
     let offsets = [0, len, BLOCK - len, BLOCK, 256 - len];
     let mut out: Vec<PpuReferenceVector> = offsets
@@ -508,13 +480,6 @@ fn load_reserve_vectors(unit: &str, xo: u32, len: u64) -> Vec<PpuReferenceVector
 }
 
 /// The store conditional vectors by the rules, then the console's pairs.
-///
-/// The documented vectors run the store:
-///
-/// - under a reservation for its line, at the line's start and end;
-/// - under a reservation for another line;
-/// - with no reservation;
-/// - with SO set.
 fn store_conditional_vectors(
     unit: &str,
     store: fn(usize, usize, usize) -> u32,
@@ -739,9 +704,7 @@ fn unassigned_vectors() -> Vec<PpuReferenceVector> {
     out
 }
 
-/// The `ppu_entry_state` capture's two save areas: each thread's
-/// registers at its first instruction, run through one no-op. Each
-/// vector holds what a new thread starts with on the console.
+/// Uses the `ppu_entry_state` capture as the authority for each thread's initial registers.
 ///
 /// # Panics
 ///
@@ -765,7 +728,6 @@ fn thread_entry_vectors() -> Vec<PpuReferenceVector> {
         .collect()
 }
 
-/// One entry save area as a vector that runs a no-op.
 fn entry_vector(
     name: String,
     provenance: PpuReferenceProvenance,
@@ -951,7 +913,6 @@ fn set(unit: PpuReferenceUnit, vectors: Vec<PpuReferenceVector>) -> PpuReference
     }
 }
 
-/// The set this module writes for an instruction unit.
 pub(super) fn instruction_set(unit: &str) -> PpuReferenceSet {
     let vectors = match unit {
         "dcbf" => [
@@ -997,7 +958,6 @@ pub(super) fn instruction_set(unit: &str) -> PpuReferenceSet {
     )
 }
 
-/// The group, unassigned and facility sets, each with its file name.
 pub(super) fn other_sets() -> Vec<(&'static str, PpuReferenceSet)> {
     use PpuReferenceFacility as F;
     let facility = |name| PpuReferenceUnit::Facility { name };

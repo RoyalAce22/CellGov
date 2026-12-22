@@ -1,4 +1,7 @@
 fact_id	citation
+dpor.counterexample.source_dpor_growth	[Nguyen2018 p:2 s:1]
+dpor.epoch.fasttrack_overhead	[FlanaganFreund2009 p:2 s:1]
+dpor.observers.two_unread_writes	[Aronis2018 p:232 s:2]
 hw.address_space.primary_stack_size.1	`tests/micro/lv2/lv2_process_stack_*`
 hw.address_space.primary_stack_size.2	`tests/micro/lv2/lv2_process_stack_*`
 hw.address_space.primary_stack_size.3	`lv2_process_stack_sentinel`
@@ -412,6 +415,15 @@ hw.ppu.usermsr.2	`ppu_user_msr`
 hw.ppu.usermsr.3	`ppu_user_msr`
 hw.ppu.usermsr.4	`ppu_user_msr`
 hw.ppu.usermsr.5	`ppu_user_msr`
+hw.ppu.vmx.dss.prefetch_stop	[AltiVec-PEM p:6-9 s:6.2]
+hw.ppu.vmx.dssall.prefetch_stop	[AltiVec-PEM p:6-9 s:6.2]
+hw.ppu.vmx.dst.prefetch_start	[AltiVec-PEM p:6-10 s:6.2]
+hw.ppu.vmx.vaddfp.lane_sum	[AltiVec-PEM p:6-31 s:6.2]
+hw.ppu.vmx.vexptefp.lane_exponential	[AltiVec-PEM p:6-67 s:6.2]
+hw.ppu.vmx.vmaddfp.lane_product_sum	[AltiVec-PEM p:6-71 s:6.2]
+hw.ppu.vmx.vmaxfp.lane_comparison	[AltiVec-PEM p:6-72 s:6.2]
+hw.ppu.vmx.vrefp.lane_reciprocal	[AltiVec-PEM p:6-123 s:6.2]
+hw.ppu.vmx.vrfin.lane_rounding	[AltiVec-PEM p:6-126 s:6.2]
 hw.ppu.vscr_defined_bits.1	`ppu_vscr_sat`
 hw.ppu.vscr_defined_bits.2	`ppu_vscr_sat`
 hw.ppu.xer_clear_summary_overflow	[PPC-Book1 p:32 s:3.2.2]
@@ -1039,6 +1051,11 @@ hw.spu.channels.6	`spu_reserved_access`
 hw.spu.channels.7	`spu_tables`
 hw.spu.conversion_scales.1	`spu_convert_scales`
 hw.spu.conversion_scales.2	`spu_convert_scales`
+hw.spu.decode.lqx_opcode_prefix	[SPU-ISA p:259 s:A]
+hw.spu.decode.lqx_opcode_prefix	[SPU-ISA p:33 s:3]
+hw.spu.decode.stqx_stopd_opcode_prefix	[SPU-ISA p:239 s:10]
+hw.spu.decode.stqx_stopd_opcode_prefix	[SPU-ISA p:259 s:A]
+hw.spu.decode.stqx_stopd_opcode_prefix	[SPU-ISA p:37 s:3]
 hw.spu.fpscr_defined.1	`spu_float_truncation`
 hw.spu.fpscr_defined.2	`spu_float_truncation`
 hw.spu.fpscr_defined.3	`spu_double_policy`
@@ -4812,3 +4829,4 @@ lv1.uart.write_virtual_uart.7	[OFW-4.93 lv1 a:0x2F2C9C-0x2F2CAC]
 lv1.uart.write_virtual_uart.8	[OFW-4.93 lv1 a:0x2F2CB0-0x2F2CC0]
 lv1.uart.write_virtual_uart.9	[OFW-4.93 lv1 a:0x2F2CC4-0x2F2CCC]
 lv2.ppu.descriptor_call_layout	[OFW-4.93 lv2_kernel a:0x80000000002765e4-0x8000000000276600]
+testing.differential.allowed_disagreements	[McKeeman1998 p:101 s:Differential Testing]

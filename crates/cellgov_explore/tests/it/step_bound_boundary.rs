@@ -1,14 +1,4 @@
-//! The step cap at the exact length of a maximal execution.
-//!
-//! A cap refuses to start a step. An execution that retires exactly
-//! `max_steps_per_run` steps and then has nothing left to run finished;
-//! the cap did not stop it. Reporting a bound there withdraws a
-//! complete answer, because `StopReason::is_truncated` holds for
-//! `StepBound` and the run's committed hash leaves the outcome set.
-//!
-//! Three step loops read a cap -- the observer, the optimal search's
-//! own, and `run_to_stall` -- and all three are held here. So is the
-//! predicate they ask, against the `Runtime::step` that follows it.
+//! The step cap refuses a new step. A run that reaches the cap with no remaining work is complete.
 
 #![allow(
     clippy::unwrap_used,
@@ -25,12 +15,9 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_testkit::world::{CountingUnit, DmaSubmitter, SleepingWriter, WritingUnit};
 use cellgov_time::Budget;
 
-/// Two units of three steps, so every maximal execution is six steps
-/// and no schedule is shorter.
 const MAXIMAL_STEPS: usize = 6;
 
-/// A park and the step the warp lets the unit take once what it waits on
-/// fires. Two, for either queue that holds a wake.
+/// Both wake sources need one park step and one step after the warp.
 const WARP_STEPS: usize = 2;
 
 fn workload() -> Runtime {
@@ -44,8 +31,6 @@ fn destination() -> ByteRange {
     ByteRange::new(GuestAddr::new(0), 4).unwrap()
 }
 
-/// `workload`'s length with a conflict in it, so the search has
-/// alternates to replay against the same cap.
 fn conflicting_workload() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(4), 200);
     rt.register_unit_with(|id| WritingUnit::of_value(id, 3, destination(), 0xaa));
@@ -53,17 +38,13 @@ fn conflicting_workload() -> Runtime {
     rt
 }
 
-/// One unit that parks on a sleep and needs the time warp to finish:
-/// between its two steps no unit is runnable and one is parked with a
-/// queued deadline, the state a cap reads as work left.
+/// A queued deadline counts as work even with no runnable units.
 fn warping_workload() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(4), 200);
     rt.register_unit_with(|id| SleepingWriter::new(id, 1, destination(), 0xbb));
     rt
 }
 
-/// One unit that parks on a transfer it put, so the wake source in the
-/// queue is a DMA completion rather than a deadline.
 fn dma_workload() -> Runtime {
     let source = ByteRange::new(GuestAddr::new(0), 4).unwrap();
     let landing = ByteRange::new(GuestAddr::new(128), 4).unwrap();
@@ -74,8 +55,6 @@ fn dma_workload() -> Runtime {
     rt
 }
 
-/// One unit that waits for a message nobody sends, so its park has no
-/// wake source and the second step deadlocks.
 fn parked_for_good() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(4), 200);
     let mailbox = rt.mailbox_registry_mut().register(4);
@@ -138,9 +117,6 @@ fn the_observer_one_step_short_reports_the_bound() {
     assert!(stop.is_truncated());
 }
 
-/// The cap lands where no unit is runnable and a wake is still coming; a
-/// predicate that read the runnable set alone would let this run past
-/// the cap.
 #[test]
 fn the_observer_at_a_wakeable_park_reports_the_bound() {
     let mut rt = warping_workload();
@@ -158,8 +134,6 @@ fn the_observer_at_the_warping_length_reports_the_stall_it_reached() {
     assert_eq!(stop, StopReason::Stalled);
 }
 
-/// Both stops leave no unit runnable; the queues separate them, and an
-/// empty queue makes the execution maximal.
 #[test]
 fn the_observer_at_an_unwakeable_park_reports_the_deadlock() {
     let mut rt = parked_for_good();
@@ -182,10 +156,9 @@ fn run_to_stall_at_the_exact_length_reports_the_stall_it_reached() {
     );
 }
 
-/// Nothing else ties the two together: the predicate reads the registry
-/// and the two wake queues, while `step` asks the scheduler and warps.
 #[test]
 fn the_predicate_answers_for_the_step_that_follows_it() {
+    // The predicate reads the registry and wake queues, while `step` uses the scheduler and warp.
     let cases: [(fn() -> Runtime, usize); 5] = [
         (workload, MAXIMAL_STEPS),
         (conflicting_workload, MAXIMAL_STEPS),
@@ -232,9 +205,7 @@ fn the_search_at_the_exact_length_hits_no_bound() {
         !result.bounds_hit,
         "the cap matched the workload, so nothing was cut short",
     );
-    // Counting units touch nothing shared, so the baseline is the only
-    // execution; the alternates meet the cap in
-    // `every_alternate_at_the_exact_length_hits_no_bound`.
+    // No alternate exists because the counting units touch no shared state.
     assert_eq!(
         result.classes_explored,
         Some(1),
@@ -243,8 +214,6 @@ fn the_search_at_the_exact_length_hits_no_bound() {
     assert!(result.schedules.is_empty());
 }
 
-/// The cap over a replay, where the scheduler left installed is the
-/// previous step's prescribed choice.
 #[test]
 fn every_alternate_at_the_exact_length_hits_no_bound() {
     let result = explore_window(

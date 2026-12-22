@@ -1,10 +1,5 @@
-//! A wake conflicts with the step that parked its unit on a transfer.
-//!
-//! Two of the commit pipeline's three `BlockReason` parks emit an
-//! effect. The third does not: the pipeline parks a unit that yields
-//! `DmaWait` from the step result alone. A footprint built from the
-//! effect list alone therefore records no park. A wake that names
-//! that unit then reads as independent of the step that parked it.
+//! The pipeline can park a unit on `DmaWait` from the step result alone.
+//! A footprint that reads only effects misses the park and its conflict with a later wake.
 
 #![allow(
     clippy::unwrap_used,
@@ -26,16 +21,11 @@ use cellgov_time::Budget;
 const PARKER: UnitId = UnitId::new(0);
 const WAKER: UnitId = UnitId::new(1);
 
-/// The transfer's two ends, clear of the word the parker stores.
 const DMA_SRC: u64 = 64;
 const DMA_DST: u64 = 128;
 const STORED: u64 = 0;
 
-/// One unit puts a transfer and parks on it; another wakes that unit.
-///
-/// The wake lands before or after the park, depending on the
-/// schedule. That decides whether the parker resumes off the wake or
-/// off the transfer's completion.
+/// The order determines whether the explicit wake or DMA completion releases the parked unit.
 fn park_against_a_wake() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(256), Budget::new(1), 200);
     rt.register_unit_with(|id| {
@@ -62,11 +52,9 @@ fn park_against_a_wake() -> Runtime {
     rt
 }
 
-/// The exhaustive match in `parks_without_an_effect` makes a new
-/// variant pick a side. A wrong side prunes the step that parked a
-/// unit, and nothing else reports it.
 #[test]
 fn a_dma_wait_and_a_channel_stall_are_the_yields_that_park_with_no_effect() {
+    // The exhaustive match forces each new park reason to declare whether it emits an effect.
     use strum::VariantArray;
     let parking: Vec<YieldReason> = YieldReason::VARIANTS
         .iter()
@@ -136,12 +124,9 @@ fn the_run_orders_the_wake_against_the_park() {
     );
 }
 
-/// The optimal search is the second driver that builds a footprint;
-/// `observe_decisions` above covers the first. Without the park
-/// recorded, the search reads no race between the wake and the park,
-/// so the two classes below collapse into one.
 #[test]
 fn the_optimal_search_covers_both_orders_of_the_wake_and_the_park() {
+    // The observer and optimal search build footprints separately. If the search misses the park, two classes collapse.
     let result = explore_optimal(
         park_against_a_wake,
         &ExplorationConfig {

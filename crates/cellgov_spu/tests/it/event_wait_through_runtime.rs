@@ -21,16 +21,12 @@ use cellgov_time::Budget;
 
 use crate::asm::{rchcnt, rdch, wrch};
 
-/// A runtime holding one SPU that runs `program` with `regs` set, and
-/// an inbound mailbox beside it.
 fn runtime(program: &[u32], regs: &[(u8, u32)]) -> (Runtime, UnitId) {
     let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(100), 200);
     let unit = add_spu(&mut rt, program, regs);
     (rt, unit)
 }
 
-/// Registers an SPU that runs `program` with `regs` set, and its
-/// inbound mailbox.
 fn add_spu(rt: &mut Runtime, program: &[u32], regs: &[(u8, u32)]) -> UnitId {
     let mailbox = rt
         .mailbox_registry_mut()
@@ -54,7 +50,6 @@ fn step(rt: &mut Runtime) {
     rt.commit_step(&mut step).expect("the step commits");
 }
 
-/// Steps until the SPU stops and returns its register 5.
 fn finish(rt: &mut Runtime, unit: UnitId) -> u32 {
     for _ in 0..40 {
         if rt.registry().effective_status(unit) == Some(UnitStatus::Finished) {
@@ -85,7 +80,6 @@ fn parked_on_an_event(rt: &Runtime, unit: UnitId) -> bool {
             == Some(StallWake::Event)
 }
 
-/// Enable the events in register 10, wait, stop.
 const WAIT: [u32; 3] = [wrch(SPU_WR_EVENT_MASK, 10), rdch(5, SPU_RD_EVENT_STAT), 0];
 
 /// [CBEA p:150 s:9.11.1] Mb is set when the SPU_RdInMbox count changes from 0 to nonzero.

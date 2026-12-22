@@ -1,43 +1,8 @@
-//! The converter from a table-probe console capture to PPU reference
-//! vector sets: one set per unit, each vector one captured case.
+//! Converts table-probe console captures into PPU reference vectors.
 //!
-//! A vector starts from the state the case loads, with the FPSCR as the
-//! probe routine's `mtfsf 0xFF` leaves it. Its expected end takes
-//! each recorded slot, CR, XER and FPSCR from the capture, and every
-//! other GPR at its start value: the case's words write only the
-//! registers the case records. LR, CTR and VRSAVE end at their start
-//! values. The exception is one the words change: the case's last word
-//! reads it back into a recorded GPR, and that read is its end value. A
-//! case of a floating-point unit also expects the FPR bank: each recorded
-//! FPR has the console's value, and every other FPR keeps its start value.
-//! A case of a vector unit expects the VR bank the same way. A vector
-//! starts from the VSCR a new thread starts with. The probe routine loads
-//! no VSCR, so the converter skips a case whose recorded end moves under
-//! another start VSCR. A case that writes the VSCR ends at the value that
-//! its last word, an `mfvscr`, reads back.
-//!
-//! A vector's data is the first [`DATA_BYTES`] bytes of the case's memory
-//! buffer, at [`MEMORY_BASE`]. Its expected data takes each recorded
-//! doubleword from the capture. Every other byte keeps its start value.
-//!
-//! CellGov runs each case for three checks:
-//!
-//! - its recorded result reads no register the routine keeps;
-//! - its words write no GPR, FPR, VR or data byte the case leaves unrecorded;
-//! - its words change no LR, CTR or VRSAVE they do not read back.
-//!
-//! The converter also skips each case of these kinds:
-//!
-//! - its words branch;
-//! - it records memory past the data;
-//! - its words store and it leaves a data doubleword unrecorded.
-//!
-//! A probe whose console run ended the process gives no vector. The
-//! exception is a one-case probe of a floating-point load or store: its
-//! vector expects a fault stop and nothing else.
-//!
-//! No expected value comes from CellGov, and none from host floating-point
-//! arithmetic.
+//! The capture supplies expected values for recorded fields. The converter uses
+//! CellGov to reject unrecorded writes and dependencies on the probe's registers.
+//! A one-case floating-point memory probe that ends the process records only the fault.
 
 #![deny(clippy::float_arithmetic)]
 
@@ -60,7 +25,6 @@ use crate::ppu_reference::{
     PPU_REFERENCE_SET_SCHEMA_VERSION,
 };
 
-/// The address of the data bytes every reference vector names.
 pub(super) const MEMORY_BASE: u64 = 0x1000_0000;
 
 /// The count of data bytes each vector names. A case with no memory buffer
@@ -74,9 +38,6 @@ pub(super) const ENTRY_VSCR: u32 = 0x0001_0000;
 /// and r12 its data and result pointers.
 const ROUTINE_GPRS: [usize; 3] = [0, 11, 12];
 
-/// The units this converter fills: the fixed-point instructions, the
-/// condition-register logical instructions and moves, then the
-/// special-purpose register moves.
 pub(super) const UNITS: [&str; 85] = [
     "add", "addc", "adde", "addic", "addic.", "addis", "addme", "addze", "and", "andc", "andi.",
     "andis.", "cmp", "cmpi", "cmpl", "cmpli", "cntlzd", "cntlzw", "divd", "divdu", "divw", "divwu",
@@ -88,7 +49,6 @@ pub(super) const UNITS: [&str; 85] = [
     "crorc", "crxor", "mcrf", "mfcr", "mfocrf", "mtcrf", "mtocrf", "mfspr", "mtspr",
 ];
 
-/// The integer and floating-point loads and stores this converter fills.
 pub(super) const MEMORY_UNITS: [&str; 62] = [
     "lbz", "lbzu", "lbzux", "lbzx", "lhz", "lhzu", "lhzux", "lhzx", "lha", "lhau", "lhaux", "lhax",
     "lwz", "lwzu", "lwzux", "lwzx", "lwa", "lwaux", "lwax", "ld", "ldu", "ldux", "ldx", "lhbrx",
@@ -98,7 +58,6 @@ pub(super) const MEMORY_UNITS: [&str; 62] = [
     "stfd", "stfdu", "stfdux", "stfdx", "stfiwx",
 ];
 
-/// Whether a load or store unit moves a floating-point register.
 pub(super) fn is_float_access(unit: &str) -> bool {
     unit.starts_with("lf") || unit.starts_with("stf")
 }
@@ -110,12 +69,10 @@ pub(super) const FACILITY_PROBES: [&str; 2] = ["ppu_fpscr_rules", "ppu_vscr_rule
 /// console settles the form the document leaves undefined.
 pub(super) const FED_UNITS: [&str; 1] = ["lswx"];
 
-/// Every unit the converter writes a file for.
 pub(super) fn units() -> impl Iterator<Item = &'static str> {
     UNITS.into_iter().chain(MEMORY_UNITS)
 }
 
-/// Whether a load or store unit writes memory.
 pub(super) fn is_store(unit: &str) -> bool {
     unit.starts_with("st") || unit == "sdbrx"
 }
@@ -125,7 +82,6 @@ pub(super) fn is_store(unit: &str) -> bool {
 /// case that holds one.
 const FLOW_UNITS: [&str; 5] = ["b", "bc", "bclr", "bcctr", "sc"];
 
-/// Why the converter left a captured case out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Skip {
     /// The case's unit is not one this converter fills.
@@ -150,7 +106,6 @@ pub(super) enum Skip {
     Flow,
 }
 
-/// What the converter made of every committed capture.
 #[derive(Debug, Default)]
 pub(super) struct Conversion {
     /// Each unit's candidate vectors, in probe and case order.
@@ -215,7 +170,6 @@ pub(super) fn reference_has_captures() -> bool {
     false
 }
 
-/// The console fields of a capture's `provenance.json`.
 pub(super) struct CaptureSource {
     pub(super) device: String,
     pub(super) environment: String,
@@ -298,15 +252,12 @@ fn case_units(case: &Case) -> Vec<String> {
     units
 }
 
-/// The case's data: the first [`DATA_BYTES`] bytes of its memory buffer,
-/// or zeros.
 fn data(case: &Case) -> Vec<u8> {
     case.mem
         .as_ref()
         .map_or_else(|| vec![0; DATA_BYTES], |m| m[..DATA_BYTES].to_vec())
 }
 
-/// The doubleword offsets of the data the case records.
 fn recorded_data(case: &Case) -> Vec<usize> {
     case.record
         .iter()
@@ -317,8 +268,6 @@ fn recorded_data(case: &Case) -> Vec<usize> {
         .collect()
 }
 
-/// Whether a word of the case moves the PC somewhere other than the next
-/// word.
 fn has_flow(case: &Case) -> bool {
     case.words
         .iter()
@@ -326,7 +275,6 @@ fn has_flow(case: &Case) -> bool {
         .any(|m| FLOW_UNITS.contains(&m.as_str()))
 }
 
-/// A special-purpose register a case may move a value to and read back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Spr {
     Lr,
@@ -345,7 +293,6 @@ impl Spr {
         }
     }
 
-    /// The GPR a word moves this register into, when it is that move.
     fn read_into(self, word: u32) -> Option<u8> {
         match (self, cellgov_ppu::decode::decode(word).ok()?) {
             (Self::Lr, I::Mflr { rt })
@@ -381,7 +328,6 @@ fn spr_readbacks(
     Some(out)
 }
 
-/// CellGov's state and data after the case's words from `start`.
 fn cellgov_end(case: &Case, start: &PpuStateSnapshot) -> Option<(PpuStateSnapshot, Vec<u8>)> {
     let mut s = start.clone();
     let mut bytes = data(case);
@@ -391,7 +337,6 @@ fn cellgov_end(case: &Case, start: &PpuStateSnapshot) -> Option<(PpuStateSnapsho
     Some((s, bytes))
 }
 
-/// The big-endian doubleword at `off` of `bytes`.
 fn doubleword(bytes: &[u8], off: usize) -> u64 {
     u64::from_be_bytes(bytes[off..off + 8].try_into().expect("8 bytes"))
 }
@@ -415,16 +360,12 @@ fn recorded(case: &Case, (s, bytes): &(PpuStateSnapshot, Vec<u8>)) -> Vec<u64> {
     out
 }
 
-/// Whether the case covers a floating-point unit, so its vector expects
-/// the whole FPR bank.
 fn floating(case: &Case) -> bool {
     case_units(case)
         .iter()
         .any(|u| FP_UNITS.contains(&u.as_str()) || is_float_access(u))
 }
 
-/// Whether the case covers a vector unit, so its vector expects the whole
-/// VR bank.
 fn vector_case(case: &Case) -> bool {
     case_units(case).iter().any(|u| {
         let u = u.as_str();
@@ -525,8 +466,6 @@ fn perturbed(start: &PpuStateSnapshot) -> PpuStateSnapshot {
     s
 }
 
-/// The expected GPR bank: the start values, with each recorded GPR the
-/// console's.
 fn expected_gprs(case: &Case, start: &PpuStateSnapshot, run: &Run) -> Vec<u64> {
     let mut gpr = start.gpr.to_vec();
     for (r, slot) in case.slots() {
@@ -537,8 +476,6 @@ fn expected_gprs(case: &Case, start: &PpuStateSnapshot, run: &Run) -> Vec<u64> {
     gpr
 }
 
-/// The expected FPR bank: the start values, with each recorded FPR set to
-/// the console's value.
 fn expected_fprs(case: &Case, start: &PpuStateSnapshot, run: &Run) -> Vec<u64> {
     let mut fpr = start.fpr.to_vec();
     for (r, slot) in case.slots() {
@@ -549,8 +486,6 @@ fn expected_fprs(case: &Case, start: &PpuStateSnapshot, run: &Run) -> Vec<u64> {
     fpr
 }
 
-/// The expected data: the start bytes, with each recorded doubleword set
-/// to the console's value.
 fn expected_data(case: &Case, run: &Run) -> Vec<u8> {
     let mut bytes = data(case);
     for (r, slot) in case.slots() {
@@ -562,8 +497,6 @@ fn expected_data(case: &Case, run: &Run) -> Vec<u8> {
     bytes
 }
 
-/// The expected VR bank: the start values, with each recorded VR set to
-/// the console's value.
 fn expected_vrs(case: &Case, start: &PpuStateSnapshot, run: &Run) -> Vec<String> {
     let mut vr = start.vr;
     for (r, slot) in case.slots() {
@@ -575,8 +508,6 @@ fn expected_vrs(case: &Case, start: &PpuStateSnapshot, run: &Run) -> Vec<String>
     vr.iter().map(|v| format!("{v:032x}")).collect()
 }
 
-/// Whether CellGov's end leaves every unrecorded GPR, FPR, VR and data
-/// byte at its start value.
 fn writes_only_recorded(
     case: &Case,
     start: &PpuStateSnapshot,
@@ -609,7 +540,6 @@ fn stores_unrecorded(case: &Case) -> bool {
             .any(|off| !recorded.contains(&off))
 }
 
-/// Why the converter leaves the case out, or `Ok` when it converts it.
 pub(super) fn skip_reason(
     case: &Case,
     start: &PpuStateSnapshot,
@@ -618,10 +548,7 @@ pub(super) fn skip_reason(
     convertible(&case_units(case), case, start, runs).map(|_| ())
 }
 
-/// The register values a converted case ends with that no recorded slot
-/// holds.
 struct Ends {
-    /// Each special-purpose register the words change, with its end value.
     sprs: Vec<(Spr, u64)>,
     vscr: u32,
 }
@@ -679,7 +606,6 @@ pub(super) fn unsupported<T>(reason: &str) -> ReferenceField<T> {
     }
 }
 
-/// The vector's start: the state the case loads.
 fn input_state(case: &Case, start: &PpuStateSnapshot) -> PpuReferenceInputState {
     let nonzero = |bank: &[u64]| {
         bank.iter()
@@ -727,7 +653,6 @@ pub(super) fn unobserved_stop() -> PpuReferenceStop {
     }
 }
 
-/// The expected end of a case the console ran as `run`.
 fn expected(
     case: &Case,
     start: &PpuStateSnapshot,
@@ -808,7 +733,6 @@ fn vector(
     }
 }
 
-/// Every probe's cases, as candidate vectors per unit.
 pub(super) fn convert(probes: &[String]) -> Conversion {
     convert_in(probes, Scope::All)
 }
@@ -829,7 +753,6 @@ pub(super) fn skips(probes: &[String]) -> BTreeMap<Skip, usize> {
     convert_in(probes, Scope::Skips).skipped
 }
 
-/// What a conversion keeps.
 #[derive(Clone, Copy)]
 enum Scope<'a> {
     /// Every candidate and every skip.
@@ -853,7 +776,6 @@ impl Scope<'_> {
         !matches!(self, Self::Units(_))
     }
 
-    /// Whether a case that covers `units` adds to the conversion.
     fn takes(self, units: &[String]) -> bool {
         self.counts_skips() || units.iter().any(|u| self.keeps(u))
     }
@@ -1115,7 +1037,6 @@ fn spread<'a, T>(items: &[&'a T]) -> Vec<&'a T> {
     order.into_iter().map(|i| items[i]).collect()
 }
 
-/// The set the converter writes for `unit`.
 pub(super) fn unit_set(unit: &str, candidates: &[PpuReferenceVector]) -> PpuReferenceSet {
     PpuReferenceSet {
         schema_version: PPU_REFERENCE_SET_SCHEMA_VERSION,

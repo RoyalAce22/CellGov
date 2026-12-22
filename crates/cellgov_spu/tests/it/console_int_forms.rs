@@ -9,7 +9,6 @@ use cellgov_spu::state::SpuState;
 
 use crate::support::words;
 
-/// The header words before the first record.
 const HEADER_WORDS: usize = 16;
 /// The words of one record: the instruction word, three zero words,
 /// then the RA, RB, RC, RT input and result quadwords.
@@ -84,8 +83,6 @@ fn differences(probe: &str, cases: usize) -> Vec<String> {
     out
 }
 
-/// One row per probe: its capture name and its record count, sorted by
-/// capture name.
 const PROBES: &[(&str, usize)] = &[
     ("spu_int_add_forms", 1024),
     ("spu_int_carry_forms", 2480),

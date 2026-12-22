@@ -1,11 +1,4 @@
-//! A put or get whose parameters the MFC refuses still retires: it joins
-//! the command queue as an invalid command, and the queue suspends when
-//! it reaches it.
-//!
-//! The architecture checks the staged parameters asynchronous to the
-//! instruction stream, so the `wrch` retires and the MFC command queue
-//! suspends. A staged tag id past 31 sets a reserved bit above the tag
-//! field, so it never reaches a transfer.
+//! An invalid DMA command can retire from the SPU before it suspends the MFC command queue.
 
 // [CBEA p:115 s:9.1.3 MFC Command Tag Identification Channel] the identification tag is any value between x'0' and x'1F'.
 
@@ -23,8 +16,6 @@ use crate::test_asm::{il, wrch};
 const UNIT: u64 = 7;
 const MEM_BYTES: usize = 0x2000;
 
-/// The highest tag id the architecture allows, and the first one past
-/// it.
 const LAST_VALID_TAG: u32 = 31;
 const FIRST_INVALID_TAG: u32 = 32;
 
@@ -44,13 +35,10 @@ fn unit_running(words: &[u32]) -> SpuExecutionUnit {
     unit
 }
 
-/// A unit that writes `tag` to `MFC_TagID` and stops, naming no command.
 fn unit_writing_tag(tag: u32) -> SpuExecutionUnit {
     unit_running(&[il(10, tag), wrch(MFC_TAG_ID, 10)])
 }
 
-/// A unit that writes `tag` to `MFC_TagID` and then enqueues a get
-/// carrying it, which is the command under test.
 fn unit_getting_with_tag(tag: u32) -> SpuExecutionUnit {
     let mut unit = unit_running(&[
         il(10, tag),
@@ -72,7 +60,6 @@ fn run_once(unit: &mut SpuExecutionUnit) -> (cellgov_exec::ExecutionStepResult, 
     (result, effects)
 }
 
-/// The tag of the get the step enqueued, or `None` when it enqueued none.
 fn enqueued_tag(effects: &[Effect]) -> Option<u32> {
     effects.iter().find_map(|effect| match effect {
         Effect::DmaEnqueue { request, .. } => request.tag_id().map(|tag| u32::from(tag.raw())),
@@ -80,8 +67,6 @@ fn enqueued_tag(effects: &[Effect]) -> Option<u32> {
     })
 }
 
-/// The premise: the encoding puts the value on the channel, so the
-/// cases below differ by the tag id and nothing else.
 #[test]
 fn the_program_writes_the_tag_id_it_was_built_with() {
     let mut unit = unit_writing_tag(LAST_VALID_TAG);
@@ -93,14 +78,9 @@ fn the_program_writes_the_tag_id_it_was_built_with() {
     );
 }
 
-/// The write of an out-of-range tag id is not itself refused.
-///
-/// The architecture checks the staged parameter asynchronous to the
-/// instruction stream, so a program that writes a wide value and names
-/// no command runs on. Refusing here would stop a program the hardware
-/// keeps running.
 #[test]
 fn the_channel_write_is_not_where_a_wide_tag_id_is_checked() {
+    // The MFC checks the staged tag when it processes a command.
     let mut unit = unit_writing_tag(FIRST_INVALID_TAG);
     let (result, _) = run_once(&mut unit);
 
@@ -116,10 +96,6 @@ fn the_channel_write_is_not_where_a_wide_tag_id_is_checked() {
     );
 }
 
-/// The last valid tag id issues its command.
-///
-/// Without this the refusal below could pass against a gate that
-/// refused every tag id.
 #[test]
 fn the_highest_architected_tag_id_issues_its_command() {
     let mut unit = unit_getting_with_tag(LAST_VALID_TAG);
@@ -137,7 +113,6 @@ fn the_highest_architected_tag_id_issues_its_command() {
     );
 }
 
-/// The error of the invalid command the step queued.
 fn invalid_error(effects: &[Effect]) -> Option<MfcCommandError> {
     effects.iter().find_map(|effect| match effect {
         Effect::MfcInvalidCommand { command, .. } => Some(command.error),

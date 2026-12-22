@@ -17,19 +17,15 @@ use cellgov_time::Budget;
 
 use crate::asm::{a, il, ila, wrch};
 
-/// The probe whose console capture covers a thread exit.
 const THREAD_EXIT: &str = "spu_dma_after_exit";
-/// The probe whose console capture covers a group exit.
 const GROUP_EXIT: &str = "spu_dma_after_group_exit";
 
 const CHUNK: u32 = 0x4000;
 const CHUNKS: u32 = 16;
 const DATA_AT: u32 = 0x4000;
 const DATA_WORD: u32 = 0x5A5A_5A5A;
-/// Where the buffer sits in CellGov's guest memory.
 const BUFFER_EA: u32 = 0x1_0000;
 const TAG: u32 = 1;
-/// Where the join writes its cause and status.
 const CAUSE_AT: u32 = 0x100;
 const STATUS_AT: u32 = 0x104;
 
@@ -141,8 +137,6 @@ fn run(exit_code: u32) -> Answers {
     for _ in 0..2000 {
         let mut step = rt.step().expect("a unit to step");
         if step.unit == joiner {
-            // The join has returned: what the joiner reads now is what
-            // its first instruction after the syscall would read.
             let first = (0..CHUNKS)
                 .map(|k| word_at(&rt, BUFFER_EA + k * CHUNK))
                 .collect();
@@ -166,16 +160,12 @@ fn holds_to_the_console(probe: &str, exit_code: u32) {
     assert_eq!(run(exit_code), console);
 }
 
-/// A thread exit does not cut off the transfers the thread queued: by
-/// the time the group's join returns, every 16 KB has landed.
 #[test]
 fn transfers_queued_before_a_thread_exit_land_before_the_join_returns() {
     // stop 0x102: sys_spu_thread_exit.
     holds_to_the_console(THREAD_EXIT, 0x102);
 }
 
-/// A group exit does not cut off the transfers the exiting thread
-/// queued either.
 #[test]
 fn transfers_queued_before_a_group_exit_land_before_the_join_returns() {
     // stop 0x101: sys_spu_thread_group_exit.

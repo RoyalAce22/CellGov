@@ -1,18 +1,5 @@
-//! `bisled` with D and E both set, held to the `spu_bisled_d_and_e`
-//! probe's committed capture. The PPU leaves one word unread in the
-//! inbound mailbox, so the Mb event stays pending. Each of four cases
-//! stores the SPU_RdEventStat count before the branch, then
-//! SPU_RdMachStat, the link register and the path after it:
-//!
-//! - From the disabled and the enabled state with the event mask at 0,
-//!   the count is 0, the branch is not taken, and the interrupt-enable
-//!   state does not change.
-//! - From the disabled state with Mb in the mask, the count is 1 and
-//!   the branch is taken with interrupts disabled.
-//! - With the mask cleared again, the count stays 1 and the branch is
-//!   taken.
-//!
-//! The link register takes the address after the branch in every case.
+//! Replays `spu_bisled_d_and_e`. The PPU leaves an inbound mailbox word unread so
+//! the mailbox event stays pending even as the event mask changes.
 
 use cellgov_core::Runtime;
 use cellgov_exec::{ExecutionUnit, UnitStatus};
@@ -98,10 +85,8 @@ const PROGRAM: [u32; 70] = [
 const SLOTS_AT: usize = 0x1000;
 const SLOT_WORDS: usize = 64;
 const UNSTORED: u32 = 0xEEEE_EEEE;
-/// The word the PPU writes to SPU_In_Mbox before the run.
 const IN_MBOX_WORD: u32 = 0x2075_B15D;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_bisled_d_and_e";
 
 /// (SPU_Status, SPU_NPC, class 0 status, result words) from the capture.
@@ -125,8 +110,6 @@ fn console() -> (u32, u32, u64, Vec<u32>) {
 fn bisled_with_d_and_e_ends_each_case_as_on_the_console() {
     let (status, npc, class0, console_words) = console();
     assert_eq!(class0, 0, "the console latched no SPU error");
-    // Case 1 runs from the enabled state, the branch is not taken, and
-    // the console reads the state as still enabled.
     assert_eq!(console_words[20], 1, "case 1: SPU_RdMachStat IE");
 
     let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(100), 100);

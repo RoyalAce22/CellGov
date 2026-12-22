@@ -57,7 +57,6 @@ fn the_rounding_fields_decode_all_four_modes_for_both_slices() {
     }
 }
 
-/// Flags with only `slice` set to `set`, the rest clear.
 fn only<const N: usize>(slice: usize, set: Flags) -> [Flags; N] {
     let mut flags = [Flags::default(); N];
     flags[slice] = set;

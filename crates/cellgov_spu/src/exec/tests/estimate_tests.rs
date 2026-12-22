@@ -84,7 +84,6 @@ fn fi_matches_its_formula() {
         [0x0000_0000, 0x1234_5678, 0x0004_0000, 0xFFFF_FFFF],
         [0xC0FF_E155, 0x7FFF_FC00, 0x7F80_03FF, 0x00FF_FFFF],
     );
-    // A spread of pseudo-random pairs.
     let mut state = 0x2545_F491_4F6C_DD1Du64;
     let mut next = || {
         state ^= state << 13;
@@ -194,7 +193,6 @@ fn check_reciprocal(e: u32, fractions: impl Iterator<Item = u32>) {
     }
 }
 
-/// Checks the reciprocal-square-root sequence likewise.
 fn check_reciprocal_sqrt(e: u32, fractions: impl Iterator<Item = u32>) {
     let fractions: Vec<u32> = fractions.collect();
     for chunk in fractions.chunks(4) {
@@ -226,7 +224,6 @@ fn sampled() -> impl Iterator<Item = u32> {
 fn the_reciprocal_sequence_meets_its_bound() {
     for e in [1, 64, 127, 128, 200, 252] {
         check_reciprocal(e, sampled());
-        // The same magnitudes, negative.
         check_reciprocal(e | 0x100, sampled());
     }
 }
@@ -238,13 +235,13 @@ fn the_reciprocal_sqrt_sequence_meets_its_bound() {
     }
 }
 
-/// CI runs the bounded forms, `the_reciprocal_sequence_meets_its_bound`
-/// and `the_reciprocal_sqrt_sequence_meets_its_bound`: a fixed stride of
-/// fractions and both ends of every table segment, at the exponent
-/// edges and both signs. The scheduled `sweeps` workflow runs this one.
 #[test]
 #[ignore = "exhaustive over 2^23 fractions per exponent parity; the scheduled sweeps workflow runs it"]
 fn both_sequences_meet_their_bounds_for_every_fraction() {
+    // CI runs the bounded forms, `the_reciprocal_sequence_meets_its_bound`
+    // and `the_reciprocal_sqrt_sequence_meets_its_bound`: a fixed stride of
+    // fractions and both ends of every table segment, at the exponent
+    // edges and both signs. The scheduled `sweeps` workflow runs this one.
     check_reciprocal(127, 0..1 << 23);
     check_reciprocal(128, 0..1 << 23);
     check_reciprocal_sqrt(127, 0..1 << 23);
@@ -296,12 +293,12 @@ fn the_frsqest_zero_threshold_falls_at_0x000ff53c() {
     check_zero_threshold((0x000F_F530..0x000F_F550).chain(sampled()));
 }
 
-/// CI runs the bounded form, `the_frsqest_zero_threshold_falls_at_0x000ff53c`:
-/// every fraction around the threshold and the fixed sample. The
-/// scheduled `sweeps` workflow runs this one.
 #[test]
 #[ignore = "exhaustive over 2^23 zero-exponent fractions; the scheduled sweeps workflow runs it"]
 fn the_frsqest_zero_threshold_holds_for_every_fraction() {
+    // CI runs the bounded form, `the_frsqest_zero_threshold_falls_at_0x000ff53c`:
+    // every fraction around the threshold and the fixed sample. The
+    // scheduled `sweeps` workflow runs this one.
     check_zero_threshold(0..1 << 23);
 }
 

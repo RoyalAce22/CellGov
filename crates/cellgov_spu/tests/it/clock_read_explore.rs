@@ -1,14 +1,7 @@
-//! An SPU read of `SPU_RdDec` is a clock read the schedule explorer
-//! sees.
-//!
-//! The SPU looks at its decrementer in one step, which anchors the
-//! count, and reads it in the next. The count it stores into local
-//! store is the time base that passed between the two on the SPU's own
-//! clock, so no other unit's steps between them move it. Two counter
-//! units spend time and share no state with the SPU. The independence
-//! relation pairs the read itself with each counter's step, so it still
-//! holds the reader against both counters. That pairing is sound, and
-//! wider than this workload needs.
+//! Exercises decrementer reads in schedule exploration. The first step anchors the
+//! count, and the second reads the elapsed time on the SPU's own clock. The
+//! counter units share no state with the SPU. The independence relation still
+//! pairs their steps with the clock read.
 
 // [CBEA p:139 s:9.7] the SPU decrementer runs at the time-base frequency.
 // [CBEA p:140 s:9.7.2] SPU_RdDec returns the current count.
@@ -32,7 +25,6 @@ use crate::asm::{rdch, stqd};
 
 const STEP_CAP: usize = 64;
 const DEPTH: usize = 8;
-/// Instructions per step: the SPU's first step runs this many nops.
 const BUDGET: u64 = 4096;
 /// Ticks each counter spends in its one step. Both are more than one
 /// time-base tick, so either would change the count the SPU stores if
@@ -112,7 +104,6 @@ fn runnable_after(prefix: &[UnitId]) -> Vec<UnitId> {
     rt.registry().runnable_ids().collect()
 }
 
-/// Every observable the choice tree reaches.
 fn every_reachable_observable() -> BTreeSet<u64> {
     fn walk(prefix: &mut Vec<UnitId>, depth: usize, seen: &mut BTreeSet<u64>) {
         let runnable = runnable_after(prefix);

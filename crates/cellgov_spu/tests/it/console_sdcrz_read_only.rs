@@ -22,17 +22,14 @@ use cellgov_time::Budget;
 use crate::asm::{rdch, stop, wrch};
 use crate::support::loaded_spu;
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "spu_mfc_sdcrz_rodata";
 
-/// The bytes of one case record in the capture.
 const RECORD: usize = 96;
 
 /// The words the probe fills the 128 bytes in front of the page with
 /// start at this value and count up.
 const BELOW_FILL: u32 = 0x7A11_0000;
 
-/// The local-store line the command names.
 const LS_LINE: u32 = 0x400;
 
 /// The tag group the command uses.
@@ -54,15 +51,12 @@ struct Case {
     received: u32,
     /// The event's cause.
     cause: u32,
-    /// MFC_DAR.
     dar: u64,
     /// The SPU's report marker: 0x600D when the report landed, else 0.
     marker: u32,
-    /// The size the SPU reported.
     size: u32,
     /// The words at [`WATCH`] afterwards.
     words: Vec<u32>,
-    /// The sdcrz's address.
     target: u64,
 }
 
@@ -95,7 +89,6 @@ fn console() -> (u64, Vec<Case>) {
     (u64::from(word(12)), cases)
 }
 
-/// What one sdcrz did in CellGov.
 #[derive(Debug, PartialEq, Eq)]
 struct Outcome {
     /// The events the exception queue holds: cause and MFC_DAR.
@@ -146,7 +139,6 @@ fn run(page: u64, ea: u64, size: u32) -> Outcome {
         (13, size),
         (14, TAG),
         (15, 1 << TAG),
-        // Wait for every group the mask names.
         (16, 2),
         (20, MFC_SDCRZ),
     ];
@@ -207,12 +199,12 @@ fn words_after(zeroed: u64) -> Vec<u32> {
 
 /// [CBEA p:62 s:7.7] the storage control commands affect the bytes the transfer size names.
 /// [CBEA p:64 s:7.7.3] sdcrz sets to zero every byte of the data block that holds the byte the effective address names.
-/// The capture departs from that page in case 2: a size below one block
-/// leaves the block of the address unchanged.
 /// [CBEA p:120 s:9.1.7] a protection violation raises the MFC data-storage interrupt.
 #[test]
 fn an_sdcrz_in_front_of_read_only_data_zeroes_its_whole_blocks_and_is_refused_at_the_page_as_on_the_console(
 ) {
+    // Case 2 in the capture leaves the addressed block unchanged when the size is less than one
+    // block.
     // (case, bytes in front of the page where the sdcrz starts, its size,
     // the bytes in front of the page the console zeroes, whether the
     // console refused it). Sorted by case.
@@ -253,9 +245,6 @@ fn an_sdcrz_in_front_of_read_only_data_zeroes_its_whole_blocks_and_is_refused_at
     }
 }
 
-/// The console sends the group the data-storage event for an sdcrz that
-/// the read-only page refuses, as it does for a put. CellGov keeps the
-/// refusal for the host and sends the group nothing.
 #[test]
 fn a_refused_sdcrz_sends_the_group_no_event_where_the_console_sends_the_storage_event() {
     // The cases the console refused. Sorted by case.

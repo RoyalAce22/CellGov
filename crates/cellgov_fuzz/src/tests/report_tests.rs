@@ -836,8 +836,6 @@ fn fingerprints_order_by_target_before_check() {
     assert!(earlier_target < later_target);
 }
 
-/// The one findings rule: a case the target classified as unsupported or
-/// undefined was not checked, so it fails nothing.
 #[test]
 fn only_a_checked_kind_fails_the_run() {
     let unchecked = [FindingKind::Unsupported, FindingKind::Undefined];

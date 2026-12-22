@@ -11,7 +11,6 @@ use crate::raw_spu_window::{
     create_ops, poll_stopped, program_stores, read, register, run_ops, runtime, Op, OUT_PTR,
 };
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_raw_status";
 
 /// `tests/micro/spu/spu_raw_status/spu/main.S` as the SPU assembler encodes
@@ -35,9 +34,6 @@ fn console() -> (u32, u32, [u64; 3]) {
     (word(8), word(12), [dword(40), dword(48), dword(56)])
 }
 
-/// The class 2 status holds the stop-and-signal S beside the mailbox
-/// threshold B, class 0 holds nothing, and the refused class 1 read
-/// leaves its zeroed word alone.
 #[test]
 fn a_stopped_raw_spu_reports_the_consoles_status_and_interrupts() {
     let (status, npc, stats) = console();

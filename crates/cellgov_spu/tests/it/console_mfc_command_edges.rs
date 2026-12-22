@@ -16,21 +16,18 @@ use cellgov_time::Budget;
 
 use crate::asm::{il, lqa, rchcnt, rdch, stqa, wrch};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_mfc_command_edges";
 
 const SLOTS: usize = 8;
 const SLOTS_AT: u32 = 0x2000;
 const UNSTORED: u32 = 0xEEEE_EEEE;
 const BUFFER_EA_AT: usize = 0x1F00;
-/// Where the buffer sits in CellGov's guest memory.
 const BUFFER_EA: u32 = 0x1000;
 
 /// One run's answers: (SPU_Status, SPU_NPC, slots, buffer words at +0
 /// and +0x10).
 type Answers = (u32, u32, Vec<u32>, [u32; 2]);
 
-/// The probe's answers.
 fn console() -> Answers {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -95,7 +92,6 @@ fn program() -> Vec<u32> {
     p.il(16, u32::MAX);
     p.il(17, MFC_TAG_UPDATE_ALL);
 
-    // A put with every parameter, then one that writes only MFC_Cmd.
     p.il(3, 0x1111);
     p.stqa(3, 0x3000);
     p.il(4, 0x3000);
@@ -112,7 +108,6 @@ fn program() -> Vec<u32> {
     p.wrch(MFC_CMD, 6);
     p.wait_all(1);
 
-    // A stall ack with no list stalled, then a get on that tag.
     p.il(7, 5);
     p.wrch(MFC_WR_LIST_STALL_ACK, 7);
     p.rchcnt(8, MFC_RD_LIST_STALL_STAT);
@@ -126,7 +121,6 @@ fn program() -> Vec<u32> {
     p.wrch(MFC_CMD, 6);
     p.wait_all(3);
 
-    // The reserved update condition, then a wait for all tags.
     p.il(10, MFC_TAG_UPDATE_RESERVED);
     p.wrch(MFC_WR_TAG_UPDATE, 10);
     p.rchcnt(12, MFC_RD_TAG_STAT);
@@ -188,10 +182,6 @@ fn run() -> Answers {
     (stop.status, stop.npc, slots, [buffer(0), buffer(0x10)])
 }
 
-/// A second put that writes only MFC_Cmd reuses the last LSA, EAL and
-/// size; a stall ack with no list stalled changes nothing; and the
-/// reserved tag-update condition requests no update, so the
-/// MFC_RdTagStat count stays 0 and a later wait still completes.
 #[test]
 fn mfc_command_edges_answer_as_on_the_console() {
     let console = console();

@@ -1,12 +1,5 @@
-//! What the narrowed wake rule buys, measured.
-//!
-//! A wake enables only the unit it names, so a wake and a wait by any
-//! other unit are independent. A rule that pairs any wake with any wait
-//! makes `n * n` conflicting pairs of `n` wakes and `n` waits, where
-//! `n` are real. The false pairs produce races whose reversals no state
-//! can reach; the search drops those branches, and a single drop
-//! withdraws the class count. The workload here is that shape: several
-//! units that wait, and one waker whose every wake names one of them.
+//! A wake enables only its named unit. Pairing every wake with every wait creates false edges.
+//! Undeliverable reversals on those edges withdraw the class count.
 
 #![allow(
     clippy::unwrap_used,
@@ -22,14 +15,9 @@ use cellgov_mem::GuestMemory;
 use cellgov_sync::{BarrierId, MailboxId};
 use cellgov_time::Budget;
 
-/// One waker that wakes each waiter in turn, and `waiters` units that
-/// each wait on their own barrier and then store to their own address.
 fn one_waker_many_waiters(waiters: u64) -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(256), Budget::new(1), 400);
-    // Waiters first, so the search's default descent parks each of
-    // them before it reaches the waker. An order that wakes a waiter
-    // before it parks wastes that wake, and the waiter never runs
-    // again.
+    // Lower waiter ids make the baseline park them first. A wake before a park leaves no wake source.
     for index in 0..waiters {
         rt.register_unit_with(|id| {
             FakeIsaUnit::new(
@@ -54,8 +42,6 @@ fn one_waker_many_waiters(waiters: u64) -> Runtime {
     rt
 }
 
-/// Executions the search runs, baseline included, and the class count
-/// it reports.
 fn measure(waiters: u64) -> (usize, Option<usize>) {
     let result = explore_optimal(
         || one_waker_many_waiters(waiters),
@@ -67,13 +53,9 @@ fn measure(waiters: u64) -> (usize, Option<usize>) {
     (result.schedules.len() + 1, result.classes_explored)
 }
 
-/// Each waiter decides one thing on its own: whether its wake lands
-/// before it parks, which wastes the wake and leaves it parked for
-/// good. Those decisions are independent, so the workload holds two to
-/// the power of the waiters. The counts below are that number twice:
-/// executions on the left, the classes they cover on the right.
 #[test]
 fn the_narrowed_rule_covers_every_class_it_explores() {
+    // Each waiter independently parks before or after its wake, so `n` waiters give `2^n` classes.
     let measured: Vec<(usize, Option<usize>)> = (1..=4).map(measure).collect();
     assert_eq!(
         measured,
@@ -81,7 +63,6 @@ fn the_narrowed_rule_covers_every_class_it_explores() {
     );
 }
 
-/// The rule the narrowing replaced: any wake against any wait.
 fn blanket(wake: &StepFootprint, wait: &StepFootprint) -> bool {
     let waits_on_anything = !wait.wait_mailboxes.is_empty()
         || !wait.wait_signals.is_empty()
@@ -117,14 +98,9 @@ fn the_narrowing_drops_every_pair_but_the_one_the_wake_names() {
     assert_eq!(dropped, 3, "one waiter of four is the one the wake names");
 }
 
-/// A receive attempt is the other step that parks its own unit: the
-/// commit pipeline blocks the source when the mailbox comes back
-/// empty, and nothing auto-wakes it on a later send. So the wake that
-/// names the receiver decides whether it ends runnable or parked with
-/// no wake source left, and the pair is order-dependent even though
-/// the wake touches no mailbox.
 #[test]
 fn a_wake_conflicts_with_the_receive_attempt_that_parks_the_same_unit() {
+    // An empty receive parks the unit. A later send does not wake it, so only the named wake can release it.
     let receiver = UnitId::new(1);
     let wake = StepFootprint::from_effects(&[Effect::WakeUnit {
         target: receiver,

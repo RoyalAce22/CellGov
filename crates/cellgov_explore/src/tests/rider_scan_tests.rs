@@ -1,7 +1,4 @@
-//! What a step that rides a landing costs the relation and the race
-//! scan. Such a step conflicts with every step, so it is the shape a
-//! title window most often holds; `benches/explore_bench.rs` times the
-//! same two shapes.
+//! Race-scan cost when a step that carries a transfer conflicts with every other step.
 
 use super::*;
 use cellgov_mem::{ByteRange, GuestAddr};
@@ -13,9 +10,7 @@ fn word(slot: u64) -> ByteRange {
     ByteRange::new(GuestAddr::new(slot * 8), 4).expect("a 4-byte word")
 }
 
-/// `EVENTS` steps round-robin over `UNITS` units, each unit writing its
-/// own word. With `rider` a step in the middle also carries a transfer
-/// in flight over the word it writes.
+/// With `rider` set, a mid-run step carries a transfer over the same word it writes.
 fn round_robin_writers(rider: bool) -> Execution {
     let mut execution = Execution::new();
     let rider_at = EVENTS / 2;
@@ -68,7 +63,6 @@ fn a_rider_cuts_the_scan_short_and_races_with_its_neighbours() {
     );
 }
 
-/// Regression witnesses: the scan's own counts over `round_robin_writers`.
 const RIDERLESS_CONFLICT_TESTS: usize = 24_576;
 const RIDER_CONFLICT_TESTS: usize = 12_198;
 const RIDER_JOINS: usize = 6;

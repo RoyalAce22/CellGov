@@ -66,9 +66,6 @@ fn pending_except(covered: &[&str]) -> String {
         .collect()
 }
 
-/// The units come from their sources, one key each: 199 opcode-map rows
-/// and the unassigned words, 28 defined channels and the reserved
-/// numbers, 33 SPU-queue commands and the rest, and 13 facilities.
 #[test]
 fn the_units_are_every_row_channel_command_and_facility_once() {
     let units = all_units();
@@ -138,15 +135,12 @@ fn a_complete_directory_replays_every_file_and_reports_no_gap() {
     assert_eq!(completeness.pending, completeness.units - 2);
 }
 
-/// Each way a directory can disagree with the units is named.
 #[test]
 fn each_gap_in_a_directory_is_named() {
     let scratch = cellgov_testkit::scratch::scratch_labeled("spu_reference_gaps");
     let dir: &Path = &scratch;
-    // Two files for one unit.
     write(dir, "a.json", ROTATION);
     write(dir, "b.json", ROTATION);
-    // A file for no unit.
     let mut two = serde_json::from_str::<serde_json::Value>(ROTATION).expect("JSON");
     two["words"] = serde_json::json!([0, 0]);
     write(dir, "c.json", &two.to_string());

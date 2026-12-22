@@ -1,5 +1,4 @@
-//! Fixture access and the gate checks that the PPU reference-set test
-//! files share.
+//! Shared fixture access and checks for PPU reference sets.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -15,12 +14,10 @@ use cellgov_testkit::regenerate::write_if_asked;
 /// refuse.
 pub(super) type Change = (&'static str, fn(&mut PpuReferenceVector));
 
-/// The directory that holds the committed reference files.
 pub(super) fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ppu_reference")
 }
 
-/// The committed set in the reference file `file`.
 pub(super) fn committed(file: &str) -> PpuReferenceSet {
     let path = fixtures().join(file);
     let json = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -30,7 +27,6 @@ pub(super) fn committed(file: &str) -> PpuReferenceSet {
     }
 }
 
-/// The committed set of the instruction unit `unit`.
 pub(super) fn committed_set(unit: &str) -> PpuReferenceSet {
     committed(&file_name(unit))
 }
@@ -67,13 +63,11 @@ where
     );
 }
 
-/// Returns `(name, set)` and asserts that the set has a vector.
 pub(super) fn captured(name: String, set: PpuReferenceSet) -> (String, PpuReferenceSet) {
     assert!(!set.vectors.is_empty(), "{name}: no captured case");
     (name, set)
 }
 
-/// The features in `required` that no vector of `set` shows.
 pub(super) fn missing<F, S>(
     required: BTreeSet<String>,
     set: &PpuReferenceSet,
@@ -88,8 +82,6 @@ where
 }
 
 /// Asserts that `missing` finds no missing feature for any of `units`.
-///
-/// The failure message names each short unit and its missing features.
 pub(super) fn assert_floor<'a>(
     units: impl IntoIterator<Item = &'a str>,
     missing: impl Fn(&str) -> Vec<String>,
@@ -107,7 +99,6 @@ pub(super) fn assert_floor<'a>(
     assert!(short.is_empty(), "{}", short.join("\n"));
 }
 
-/// Asserts that `pending.txt` lists no instruction of `units`.
 pub(super) fn assert_pending_lacks<'a>(units: impl IntoIterator<Item = &'a str>) {
     let pending =
         std::fs::read_to_string(fixtures().join("pending.txt")).expect("pending.txt reads");
@@ -144,8 +135,6 @@ pub(super) fn assert_changes_fail(name: &str, vector: &PpuReferenceVector, chang
     }
 }
 
-/// Asserts [`assert_changes_fail`] for the first vector of each
-/// committed file in `files`.
 pub(super) fn assert_one_bit_change_fails(
     files: impl IntoIterator<Item = String>,
     changes: &[Change],
@@ -159,7 +148,6 @@ pub(super) fn assert_one_bit_change_fails(
     assert!(checked > 0, "gate went vacuous: no file was checked");
 }
 
-/// The last hex digit of the expected VR 3 changed.
 pub(super) const VR: Change = ("VR", |v| {
     let ReferenceField::Value { value } = &mut v.expected.state.vr_hex else {
         panic!("the expected VRs are a value");
@@ -169,7 +157,6 @@ pub(super) const VR: Change = ("VR", |v| {
     vr.push(if last == '0' { '1' } else { '0' });
 });
 
-/// The low bit of the expected VSCR flipped.
 pub(super) const VSCR: Change = ("VSCR", |v| {
     let ReferenceField::Value { value } = &mut v.expected.state.vscr else {
         panic!("the expected VSCR is a value");

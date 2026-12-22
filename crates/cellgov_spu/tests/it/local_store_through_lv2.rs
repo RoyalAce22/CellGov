@@ -23,7 +23,6 @@ use cellgov_ps3_abi::lv2::syscall::{SPU_THREAD_READ_LS, SPU_THREAD_WRITE_LS};
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::{Budget, InstructionCost};
 
-/// Issues one syscall per step from a fixed list, then finishes.
 #[derive(Clone)]
 struct Caller {
     id: UnitId,

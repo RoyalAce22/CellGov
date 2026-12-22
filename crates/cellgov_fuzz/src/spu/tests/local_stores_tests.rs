@@ -1,6 +1,5 @@
 use super::*;
 
-/// A state whose registers, local store and PC differ from a new one's.
 fn varied() -> SpuState {
     let mut state = SpuState::new();
     state.set_reg(3, [0x3c; 16]);

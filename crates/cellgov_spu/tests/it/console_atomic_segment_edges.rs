@@ -1,10 +1,5 @@
-//! A getllar on a line of the PPU data segment and one on a line of the
-//! uninitialized data, as the `spu_mfc_segment_edges` capture shows
-//! them, run through the runtime.
-//!
-//! The console refuses the first with the data-segment cause, MFC_DAR at
-//! the line, because the segment carries no SPU flag. The second
-//! completes, because the uninitialized data carries both SPU flags.
+//! Replays getllar cases from `spu_mfc_segment_edges` on PPU data and uninitialized
+//! data. The two regions differ in the SPU flags that the loader gives them.
 
 use cellgov_core::Runtime;
 use cellgov_exec::YieldReason;
@@ -17,14 +12,12 @@ use cellgov_time::Budget;
 use crate::asm::{rdch, stop, wrch};
 use crate::support::loaded_spu;
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "spu_mfc_segment_edges";
 
 /// The bytes before the case records, and each record's length.
 const HEADER: usize = 80;
 const RECORD: usize = 72;
 
-/// The case count of the capture.
 const CASES: usize = 8;
 
 /// The report marker of a command that completed.
@@ -33,26 +26,18 @@ const EXIT_DONE: u32 = 0x600D;
 /// The local-store line the command names.
 const LS_LINE: u32 = 0x400;
 
-/// The exception queue the tests connect.
 const QUEUE: u32 = 0x8500_0001;
 
-/// One case's answers on the console.
 struct Case {
     /// The receive's answer: 0 when the event came.
     received: u32,
-    /// The event's cause.
     cause: u32,
-    /// MFC_DAR.
     dar: u64,
-    /// How the group's join ended.
     join_cause: u32,
-    /// The SPU's report marker.
     marker: u32,
-    /// The line's address.
     target: u64,
 }
 
-/// The cases of the capture.
 fn console() -> Vec<Case> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let p = cellgov_micro_suite::frame_payload(&path);
@@ -76,7 +61,6 @@ fn console() -> Vec<Case> {
         .collect()
 }
 
-/// What one getllar did in CellGov.
 #[derive(Debug, PartialEq, Eq)]
 struct Outcome {
     /// The events the exception queue holds: cause and MFC_DAR.

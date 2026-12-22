@@ -109,7 +109,6 @@ fn an_image_two_files_hold_counts_once() {
 #[test]
 fn an_unreadable_image_two_files_hold_is_refused_for_each() {
     let mut elf = image(&[ADDI], &[]);
-    // e_phnum 0: no program-header table.
     elf[ELF_PHNUM_OFFSET..ELF_PHNUM_OFFSET + 2].copy_from_slice(&0u16.to_be_bytes());
     let mut census = PpuCensus::new();
     let mut seen = BTreeSet::new();

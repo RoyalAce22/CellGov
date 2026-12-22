@@ -7,7 +7,6 @@ use crate::seeded::{seed, SeededDefect};
 use crate::spu::sequence_relations::instantiate;
 use crate::CAMPAIGN_VERSION;
 
-/// The seeded counterexample the committed store holds.
 const SEEDED: &str = "seeded-partner-write";
 
 fn row(id: SpuSequenceRelationId) -> &'static SpuSequenceRelation {
@@ -82,7 +81,6 @@ fn every_observation_component_round_trips_by_name() {
     assert_eq!(names.len(), COMPONENTS.len());
 }
 
-/// Whether a parse refusal is the one a case expects.
 type Refusal = fn(&CounterexampleError) -> bool;
 
 #[test]

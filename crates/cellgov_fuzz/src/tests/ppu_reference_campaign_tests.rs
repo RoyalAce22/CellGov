@@ -70,9 +70,7 @@ fn the_unit_list_names_each_unit_once() {
 
 #[test]
 fn a_change_to_each_vectors_expected_pc_lr_or_stop_reason_fails_its_replay() {
-    // The files are read here and not through `run_reference_directory`:
-    // the sibling test already replays every unchanged vector, and a second
-    // pass over all of them doubles this test's time for no new check.
+    // The sibling test replays the unchanged vectors.
     let mut files: Vec<String> = std::fs::read_dir(fixtures())
         .expect("the directory reads")
         .map(|entry| entry.expect("an entry reads").file_name())

@@ -43,7 +43,6 @@ fn brasl_links_the_next_address_in_the_preferred_slot_only() {
     s.set_reg(5, [0xAA; 16]);
     assert_eq!(step(&mut s, ri16(BRASL, 5, 0x0040)), SpuStepOutcome::Branch);
     assert_eq!(s.pc, 0x100);
-    // PC + 4 wraps through the limit register to zero.
     assert_eq!(s.regs[5], [0; 16]);
     s.pc = 0x200;
     step(&mut s, ri16(BRASL, 5, 0x8000));

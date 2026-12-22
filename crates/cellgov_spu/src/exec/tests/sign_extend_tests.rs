@@ -9,7 +9,6 @@ use crate::test_asm::rr;
 const XSHW: u32 = 0x2AE;
 const XSWD: u32 = 0x2A6;
 
-/// Runs `op` with `a` in r1 and junk in r3, and returns r3's words.
 fn run(op: u32, a: [u32; 4]) -> [u32; 4] {
     let mut s = SpuState::new();
     s.set_reg(1, from_words(a));

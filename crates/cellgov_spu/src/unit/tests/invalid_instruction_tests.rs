@@ -24,10 +24,9 @@ fn run_word_at_0x20(word: u32) -> (SpuExecutionUnit, ExecutionStepResult) {
 
 /// [CBEA p:33 s:2.1.2] an SPU that meets an invalid instruction halts and records it in its status register.
 /// [CBEA p:93 s:8.5.2] I (bit 26): invalid instruction detected, SPU stopped.
-// The `spu_invalid_npc` console capture resumes 4 bytes past a word that
-// issues alone.
 #[test]
 fn an_unassigned_word_stops_the_unit_as_an_invalid_instruction_resuming_past_it() {
+    // The `spu_invalid_npc` console capture resumes 4 bytes past a word that issues alone.
     let (unit, result) = run_word_at_0x20(0x9000_0000);
     assert_eq!(result.yield_reason, YieldReason::Finished);
     assert_eq!(result.fault, None);

@@ -15,7 +15,6 @@ use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::hw::mfc_timing;
 use cellgov_time::{tb_to_ticks, GuestTicks};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_dma_timing";
 
 /// The probe's sizes: 16 << i bytes for i in 0..SIZES.
@@ -86,7 +85,6 @@ fn dma_time_on_the_console_grows_with_size_and_a_get_outlasts_a_put() {
     }
 }
 
-/// The tables CellGov's model reads are the capture's words.
 #[test]
 fn the_measured_tables_are_the_captures() {
     let capture = Capture::load();
@@ -120,11 +118,9 @@ fn request(direction: DmaDirection, main: u64, ls: u64, size: u64) -> DmaRequest
         .with_command_word(0x20)
 }
 
-/// A boot's latency model charges each transfer the capture measured:
-/// its run mean less the bare tag wait, in guest ticks at one
-/// nanosecond each.
 #[test]
 fn cellgov_charges_each_transfer_the_time_the_console_measures() {
+    // The transfer time excludes the bare tag wait.
     let capture = Capture::load();
     let wait = capture.word(20);
     let runs = u64::from(capture.reps());
@@ -149,8 +145,6 @@ fn cellgov_charges_each_transfer_the_time_the_console_measures() {
     }
 }
 
-/// A putllc that keeps its reservation and a putlluc each charge their
-/// unit the round trip the console measures, in SPU cycles.
 #[test]
 fn an_atomic_store_takes_the_round_trip_the_console_measures() {
     use cellgov_exec::{ExecutionContext, ExecutionUnit};
@@ -251,8 +245,6 @@ fn an_atomic_store_takes_the_round_trip_the_console_measures() {
     }
 }
 
-/// A getllar charges its unit the round trip the console measures, in
-/// SPU cycles, whatever budget its step has left.
 #[test]
 fn a_getllar_takes_the_round_trip_the_console_measures() {
     use cellgov_exec::{ExecutionContext, ExecutionUnit};

@@ -129,7 +129,6 @@ fn the_placeholder_remap_resolves_the_opd_relocation_to_the_same_word() {
 
 #[test]
 fn the_entry_opd_seed_yields_a_function_anchor_and_the_text_only_seed_none() {
-    // The entry descriptor and the one after it in the same table.
     let anchored = funcmap::build(&seed("exec_entry_opd")).unwrap();
     let starts: Vec<u32> = anchored.functions.iter().map(|f| f.start).collect();
     assert_eq!(

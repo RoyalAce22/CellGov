@@ -422,7 +422,6 @@ const PPU_NOP: u32 = 0x6000_0000;
 /// Opcode zero: the decoder refuses it.
 const PPU_UNDECODABLE: u32 = 0;
 
-/// The structured plan's trials with every generated word replaced by `word`.
 fn degraded(word: u32) -> EvaluationResults {
     let plan = plan(FuzzTarget::PpuInstruction, GenerationStrategy::Structured);
     let trials = plan
@@ -487,8 +486,6 @@ fn a_worse_generator_is_not_ranked_better() {
     assert_eq!(better.verdict(), ComparisonVerdict::Improved);
     assert!(better.regressions().is_empty());
 
-    // A generator that makes every case eligible but reaches one kind wins
-    // on eligibility and still ranks as a regression.
     let narrow = compare(&structured, &nop_only).expect("comparable");
     assert_eq!(
         metric(&narrow, Metric::Eligible).verdict,
@@ -649,7 +646,6 @@ fn a_reduction_request_records_its_cost_on_every_trial() {
 
 #[test]
 fn seeded_defects_populate_findings_and_time_to_defect() {
-    // A small budget: every seeded case is a finding.
     let plan = EvaluationPlan {
         budget: TrialBudget { cases: 8 },
         ..plan(FuzzTarget::PpuInstruction, GenerationStrategy::Structured)
@@ -691,7 +687,6 @@ fn seeded_defects_populate_findings_and_time_to_defect() {
     );
 }
 
-/// The report of a campaign whose harness failed after `reached` cases.
 fn harness_failed_run(plan: &EvaluationPlan, reached: u64) -> FuzzRun {
     let mut report = FuzzReport::new(
         plan.target,

@@ -86,7 +86,6 @@ const BLOCKS: [(usize, &[u32]); 3] = [
 const WORDS_LS: usize = 0x2000;
 const SPU_WORDS: usize = 11;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_raw_mailbox_events";
 
 /// The capture as big-endian words.

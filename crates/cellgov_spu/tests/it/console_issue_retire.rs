@@ -128,7 +128,6 @@ const BLOCKS: [(u32, &[u32]); 12] = [
     (0x0e00, &[0x0000_2000]),
 ];
 
-/// The loops the probe times, and the iterations of each.
 const CASES: usize = 5;
 const ITERATIONS: u64 = 65536;
 
@@ -136,7 +135,6 @@ const ITERATIONS: u64 = 65536;
 /// slot of the quadword at `SLOTS_LS + 16 k`.
 const SLOTS_LS: usize = 0x8000;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_issue_retire";
 
 /// The console's decrementer delta for each loop: the payload's slots

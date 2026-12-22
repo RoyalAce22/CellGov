@@ -40,7 +40,6 @@ const TARGET_VALUE: u32 = 0x5EED_0000;
 /// line before a putlluc.
 const FILL: u32 = 0xA5A5_A5A5;
 
-/// The local-store line the commands here move.
 const LS_LINE: usize = 0x400;
 
 /// The size of the block that holds the label, which the console maps
@@ -56,17 +55,13 @@ struct Case {
     received: u32,
     /// The event's cause.
     cause: u32,
-    /// MFC_DAR.
     dar: u64,
-    /// How the group's join ended.
     join_cause: u32,
     /// The SPU's report marker: 0x600D when the report landed, else 0.
     marker: u32,
-    /// The atomic status the SPU reported.
     status: u32,
     /// The first word of the SPU's local-store line after the command.
     line_first: u32,
-    /// The target word after the case.
     target_after: u32,
 }
 
@@ -107,7 +102,6 @@ fn console(probe: &str) -> (u32, Vec<Case>) {
     (word(12), cases)
 }
 
-/// What one atomic command did in CellGov.
 #[derive(Debug, PartialEq, Eq)]
 struct Outcome {
     /// The refusal the runtime raised.
@@ -205,9 +199,6 @@ fn an_atomic_command_on_a_label_word_is_a_data_storage_fault_as_on_the_console()
         assert_eq!(case.target_after, TARGET_VALUE | k as u32, "case {k}");
     }
 
-    // Case 0: the getllar on program data completed and read the word,
-    // and the report landed. No event came, and the group ended with its
-    // thread.
     assert_ne!(cases[0].received, 0, "case 0: no exception event");
     assert_eq!(cases[0].join_cause, group_join_cause::ALL_THREADS_EXIT);
     assert_eq!(cases[0].marker, 0x600D, "case 0: the report landed");
@@ -247,15 +238,11 @@ fn an_atomic_command_on_a_label_word_is_a_data_storage_fault_as_on_the_console()
     }
 }
 
-/// Held to the `spu_rsx_label_atomic_edges` capture.
-///
 /// [CBEA p:66 s:7.8] a putlluc on caching-inhibited storage is undefined, as a getllar or putllc is, and it can raise a class 1 MFC interrupt.
 #[test]
 fn a_putlluc_and_a_mid_line_getllar_on_a_label_line_fault_at_the_line_as_on_the_console() {
     let (label, cases) = console(EDGES_PROBE);
 
-    // Case 0: the putlluc on program data completed and wrote its line.
-    // No event came, and the group ended with its thread.
     assert_ne!(cases[0].received, 0, "case 0: no exception event");
     assert_eq!(cases[0].join_cause, group_join_cause::ALL_THREADS_EXIT);
     assert_eq!(cases[0].marker, 0x600D, "case 0: the report landed");
@@ -295,7 +282,6 @@ fn a_putlluc_and_a_mid_line_getllar_on_a_label_line_fault_at_the_line_as_on_the_
     }
 }
 
-/// An SPU that issues a getllar at the label word and stops.
 fn getllar_on_label(label: u32) -> SpuExecutionUnit {
     loaded_spu(
         UnitId::new(0),
@@ -310,9 +296,6 @@ fn getllar_on_label(label: u32) -> SpuExecutionUnit {
     )
 }
 
-/// The capture holds the label word only, so these rows have no console
-/// case.
-///
 /// [CBEA p:66 s:7.8] an atomic update command is defined only on memory that is not caching inhibited.
 #[test]
 fn a_getllar_is_refused_only_for_a_line_inside_the_label_block() {
@@ -362,8 +345,6 @@ fn a_getllar_on_the_label_word_waits_while_the_queue_is_full() {
     assert_eq!(spu.state().pc, 0xC, "the SPU waits at the command write");
 }
 
-/// The capture has no Qv case, so this row has no console case.
-///
 /// [CBEA p:149 s:9.11.1] Qv is the MFC SPU command queue going from full to not full.
 #[test]
 fn a_refused_atomic_command_on_the_last_slot_lets_the_freed_slot_raise_qv() {
@@ -371,7 +352,6 @@ fn a_refused_atomic_command_on_the_last_slot_lets_the_freed_slot_raise_qv() {
     let (label, _) = console(PROBE);
     let memory = memory_around(label);
     let mut spu = getllar_on_label(label);
-    // One slot is free, and the refused getllar takes it.
     let one_free = ExecutionContext::new(&memory).with_dma_queue_occupancy(MFC_SPU_QUEUE_DEPTH - 1);
     let mut effects = Vec::new();
     spu.run_until_yield(Budget::new(100), &one_free, &mut effects);
@@ -387,7 +367,6 @@ fn a_refused_atomic_command_on_the_last_slot_lets_the_freed_slot_raise_qv() {
         0,
         "the queue is full"
     );
-    // An earlier command completes, so one slot is free again.
     spu.run_until_yield(Budget::new(100), &one_free, &mut effects);
     assert_eq!(
         spu.state().channels.pending_events & QV,

@@ -9,7 +9,6 @@ use cellgov_exec::fake_isa::{FakeIsaUnit, FakeOp};
 use cellgov_mem::GuestMemory;
 use cellgov_time::Budget;
 
-/// A footprint of a step PPE thread `unit` took.
 fn read_by(unit: u64) -> StepFootprint {
     StepFootprint {
         ppe_sibling_reader: Some(UnitId::new(unit)),
@@ -17,8 +16,6 @@ fn read_by(unit: u64) -> StepFootprint {
     }
 }
 
-/// A footprint of a step that moved PPE thread `unit` into or out of the
-/// runnable set.
 fn moved(unit: u64) -> StepFootprint {
     StepFootprint {
         ppe_status_changes: vec![UnitId::new(unit)],

@@ -1,12 +1,7 @@
-//! The documented PPU reference sets: the branches, `sc` and `mftb`,
-//! whose ends a table-probe capture cannot record. A branch's end is its
-//! new PC, LR and CTR, which the probe routine's own addresses would
-//! carry. `sc` stops at the system call.
+//! Builds reference sets for instructions whose end state the table probe cannot capture.
 //!
-//! Each vector's expected end follows from the rule its citation names,
-//! through the small model below. Every register a rule leaves alone
-//! keeps its start value. Two `bcctr` vectors follow the console instead,
-//! where the document leaves the form invalid.
+//! The probe cannot record its own branch targets or the stop at `sc`.
+//! Two invalid `bcctr` forms use console captures.
 
 use super::capture::{
     capture_source, unobserved_stop, unsupported, value, DATA_BYTES, ENTRY_VSCR, MEMORY_BASE,
@@ -41,7 +36,6 @@ const SC: &str = "PPC-Book1 p:26 s:2.4.2";
 /// with TBR 269 the time base's upper word, zero-extended.
 const MFTB: &str = "PPC-Book2 p:30 s:4.1";
 
-/// The units this module fills.
 pub(super) const DOCUMENTED_UNITS: [&str; 6] = ["b", "bc", "bclr", "bcctr", "sc", "mftb"];
 
 /// `ori r0, r0, 0`, the word before a branch that starts at PC 4.
@@ -50,7 +44,6 @@ const NOP: u32 = 24 << 26;
 /// The CR with bit 2 set: the BI every vector tests.
 const CR_EQ: u32 = 0x2000_0000;
 
-/// The start a vector's words run from.
 #[derive(Debug, Clone, Copy)]
 struct Start {
     pc: u64,
@@ -59,7 +52,6 @@ struct Start {
     ctr: u64,
 }
 
-/// What a branch leaves: its new PC, LR and CTR.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct End {
     pub(super) pc: u64,
@@ -77,8 +69,6 @@ fn exts(v: u64, bits: u32) -> u64 {
     (((v << shift) as i64) >> shift) as u64
 }
 
-/// The end of one branch word from the given PC, CR, LR and CTR, by the
-/// cited rules.
 pub(super) fn branch_end(word: u32, pc: u64, cr: u32, lr: u64, ctr: u64) -> End {
     let primary = word >> 26;
     let lk = word & 1 == 1;
@@ -265,7 +255,6 @@ fn branch_vector(
     }
 }
 
-/// The end of `word` from `start` by the model, and the steps that ran.
 fn model_end(name: &str, word: u32, start: Start) -> (End, u64) {
     let first = branch_end(word, start.pc, start.cr, start.lr, start.ctr);
     if start.pc == 0 {
@@ -549,7 +538,6 @@ fn mftb_vectors() -> Vec<PpuReferenceVector> {
     out
 }
 
-/// The set this module writes for `unit`.
 pub(super) fn documented_set(unit: &str) -> PpuReferenceSet {
     let vectors = match unit {
         "b" => b_vectors(),

@@ -1,8 +1,4 @@
-//! CellGov's SPU issue timing against the `spu_issue_timing` probe's
-//! console capture: forty-three loops of 65536 iterations, each timed
-//! with the decrementer, run through the execution unit. Each loop must
-//! take the console's cycles an iteration. Every build runs the loops at
-//! 2048 iterations; a release build also runs them at 65536.
+//! Replays the decrementer-timed loops from the `spu_issue_timing` console capture.
 
 use cellgov_core::Runtime;
 use cellgov_mem::GuestMemory;
@@ -754,7 +750,6 @@ const BLOCKS: [(u32, &[u32]); 94] = [
     (0x5a00, &[0x0000_2000]),
 ];
 
-/// The loops the probe times, and the iterations of each on the console.
 const CASES: usize = 43;
 const ITERATIONS: u64 = 65536;
 
@@ -780,7 +775,6 @@ fn il(ilhu: u32, imm: u16) -> u32 {
 /// slot of the quadword at `SLOTS_LS + 16 k`.
 const SLOTS_LS: usize = 0x8000;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_issue_timing";
 
 /// The console's decrementer delta for each loop: the payload's slots
@@ -871,14 +865,13 @@ fn every_loop_takes_the_consoles_cycles_an_iteration() {
     );
 }
 
-/// The probe's own iteration counts: under a second in a release build
-/// and up to 18 s in a debug one, so only the release run holds it.
 #[test]
 #[cfg_attr(
     debug_assertions,
     ignore = "the full-length run; the release test run holds it"
 )]
 fn the_full_length_run_gives_the_short_runs_cycles_an_iteration() {
+    // The full loop can take 18 seconds in a debug build.
     let full = cellgov_cycles(None);
     assert_eq!(
         full,

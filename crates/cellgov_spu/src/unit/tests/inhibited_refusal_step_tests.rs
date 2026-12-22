@@ -16,16 +16,12 @@ use cellgov_ps3_abi::hw::spu::{
 
 const UNIT: UnitId = UnitId::new(0);
 
-/// The caching-inhibited block.
 const INHIBITED: u64 = 0x1_0000;
 
-/// The time base at which the program loads the decrementer.
 const LOAD_TB: u64 = 1_000;
 
-/// The count the program loads.
 const COUNT: u32 = 500;
 
-/// The guest tick at which the time base reads `tb`.
 fn at_tb(tb: u64) -> cellgov_time::GuestTicks {
     cellgov_time::GuestTicks::new(tb * cellgov_time::TICKS_PER_TB_TICK)
 }
@@ -41,7 +37,6 @@ fn memory() -> GuestMemory {
     memory
 }
 
-/// Runs a write of `value` to `channel` from r4 through the step.
 fn write(state: &mut SpuState, memory: &GuestMemory, channel: u8, value: u32) -> SpuStepOutcome {
     state.set_reg_word_splat(4, value);
     step::execute_instruction(
@@ -109,7 +104,6 @@ fn a_refused_atomic_write_past_the_decrementer_zero_raises_tm_and_reads_the_cloc
     }
 }
 
-/// A device register file that refuses every store.
 fn refuse(
     _: &mut [cellgov_mem::RegisterWord],
     _: usize,
@@ -128,11 +122,11 @@ fn owned_in_the_inhibited_line(_: &[cellgov_mem::RegisterWord]) -> cellgov_mem::
     )
 }
 
-/// The refusal of a line on caching-inhibited storage outranks the stop
-/// at a device-owned byte in the same line: the MFC moves no byte of a
-/// refused line, so no owned byte is read or written.
 #[test]
 fn an_atomic_command_on_an_inhibited_line_with_an_owned_byte_is_refused_not_stopped() {
+    // The refusal of a line on caching-inhibited storage outranks the stop
+    // at a device-owned byte in the same line: the MFC moves no byte of a
+    // refused line, so no owned byte is read or written.
     use crate::SpuExecutionUnit;
     use cellgov_exec::{ExecutionContext, ExecutionUnit, YieldReason};
     let span = 0x4_0000;

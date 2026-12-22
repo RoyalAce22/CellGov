@@ -80,8 +80,7 @@ fn overlapping_writes_regions_differ_across_schedules() {
     assert!(any_different, "at least one alternate should differ");
 }
 
-/// Two units in a child space race on one word; boot memory never
-/// changes.
+/// The race changes child-space memory while boot memory stays fixed.
 fn child_space_racers() -> Runtime {
     let mem = GuestMemory::new(64);
     let mut rt = Runtime::new(mem, Budget::new(100), 100);
@@ -144,8 +143,6 @@ fn captured(name: &str, data: &[u8]) -> CapturedRegion {
     }
 }
 
-/// One observation has to carry every captured region; matching each
-/// region against a different observation is not a match.
 #[test]
 fn a_schedule_matches_only_when_one_observation_carries_every_region() {
     let regions = [captured("a", &[1]), captured("b", &[2])];
@@ -160,8 +157,6 @@ fn a_schedule_matches_only_when_one_observation_carries_every_region() {
     );
 }
 
-/// A race whose two answers the oracle holds one of: some schedule
-/// matches and not every one does.
 #[test]
 fn the_verdict_over_a_race_matches_some_schedules_and_not_all() {
     let specs = vec![spec("shared", AddressSpaceId::BOOT, 0, 4)];

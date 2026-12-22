@@ -1,12 +1,5 @@
-//! Reserved channels and the storage control commands, held to the
-//! `spu_reserved_access` probe's committed capture from a raw SPU on the
-//! reference console.
-//!
-//! An `rdch` of each of eight reserved channels reads zero and a `wrch`
-//! to each has no effect; neither stops the SPU or latches a class 0
-//! status. The `rchcnt` after the write is the channel's idle count. The
-//! five storage control commands each complete under their tag, `sdcrz`
-//! zeroes its 128-byte line, and the other four change no byte.
+//! Replays `spu_reserved_access` on a raw SPU for reserved channels and storage
+//! control commands.
 
 use cellgov_core::{AddressSpaceId, Runtime};
 use cellgov_event::UnitId;
@@ -22,7 +15,6 @@ use cellgov_time::Budget;
 
 use crate::asm::{a, il, lqa, rchcnt, rdch, stqa, wrch};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_reserved_access";
 
 /// The reserved channels the probe reads and writes, in case order.
@@ -93,9 +85,6 @@ fn run_case(n: usize) -> (u32, u32, u32) {
     (stop.status, stop.npc, slot)
 }
 
-/// Each reserved access runs on to its case's stop: the read stores 0,
-/// and the count after the write is the idle count, 1 on the three
-/// channels the console counts as 1 and 0 on the rest.
 #[test]
 fn a_reserved_channel_access_runs_on_as_on_the_console() {
     let w = words();
@@ -225,8 +214,6 @@ fn run_sl1() -> Sl1Run {
     (stop.status, stop.npc, tags, lines)
 }
 
-/// Every storage control command completes under its tag; `sdcrz`
-/// zeroes its line and the other four leave theirs as they were.
 #[test]
 fn the_storage_control_commands_complete_and_zero_as_on_the_console() {
     let w = words();

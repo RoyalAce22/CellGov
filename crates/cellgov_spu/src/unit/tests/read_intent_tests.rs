@@ -18,7 +18,6 @@ const TRANSFER_BYTES: u32 = 128;
 const MEM_BYTES: usize = 0x2000;
 const LAST_LINE_EA: u64 = MEM_BYTES as u64 - TRANSFER_BYTES as u64;
 
-/// Each `SharedReadIntent`'s start, length and source.
 fn read_ranges(effects: &[Effect]) -> Vec<(u64, u64, UnitId)> {
     effects
         .iter()
@@ -31,8 +30,6 @@ fn read_ranges(effects: &[Effect]) -> Vec<(u64, u64, UnitId)> {
         .collect()
 }
 
-/// A unit that issues `cmd` for a `TRANSFER_BYTES` transfer from
-/// [`SOURCE_EA`].
 fn unit_issuing(cmd: u32) -> SpuExecutionUnit {
     mfc_issue_support::unit_issuing(
         UNIT,
@@ -101,8 +98,6 @@ fn a_getllar_whose_line_does_not_translate_records_no_read() {
     );
 }
 
-/// An `MFC_LSA` in the last half-line takes the line that contains it,
-/// so nothing wraps and the read is recorded.
 #[test]
 fn a_getllar_near_the_end_of_local_store_records_its_read() {
     let mut unit = unit_issuing(MFC_GETLLAR);
@@ -133,9 +128,6 @@ fn a_step_with_no_transfer_records_no_read() {
     assert!(read_ranges(&effects).is_empty(), "{effects:?}");
 }
 
-/// A get's source is read when the transfer completes, not when the
-/// unit issues it, so the issuing step records the queued transfer and
-/// no read.
 #[test]
 fn a_queued_get_records_its_transfer_and_no_read_at_issue() {
     let mut unit = unit_issuing(MFC_GET);
@@ -146,8 +138,7 @@ fn a_queued_get_records_its_transfer_and_no_read_at_issue() {
     let mut effects = Vec::new();
     let issuing = unit.run_until_yield(Budget::new(100), &ctx, &mut effects);
     assert_eq!(issuing.yield_reason, YieldReason::DmaSubmitted);
-    // The first step anchors the decrementer, a clock read the
-    // clock-read tests cover.
+    // Step entry reads the clock to anchor the decrementer.
     effects.retain(|e| !matches!(e, Effect::ClockRead { .. }));
     assert!(read_ranges(&effects).is_empty(), "{effects:?}");
     assert!(

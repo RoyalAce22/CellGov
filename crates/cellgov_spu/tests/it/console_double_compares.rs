@@ -10,7 +10,6 @@ use cellgov_ps3_abi::hw::spu::SPU_STATUS_I;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_double_compares";
 
 /// `tests/micro/spu/spu_double_compares/spu/main.S` as the SPU assembler
@@ -149,12 +148,6 @@ fn each_optional_compare_stops_the_spu_as_an_invalid_instruction_before_its_stor
     }
 }
 
-/// Each compare writes `$3`, which the store after it reads, so the two
-/// issue apart and the console resumes 4 bytes past the compare, as
-/// CellGov does. The unassigned word writes no register the store reads:
-/// the console issues the two together and resumes past both, and CellGov,
-/// which models no issue pairs, resumes 4 bytes past the word. Every entry
-/// latches the class 0 SPU error status.
 #[test]
 fn the_resume_address_after_an_invalid_word_matches_the_console_unless_it_pairs() {
     let console = console();

@@ -20,10 +20,7 @@ use cellgov_explore::{explore_backtrack, explore_window, ExplorationConfig, Expl
 use cellgov_testkit::fixtures;
 use std::collections::BTreeSet;
 
-/// Every final memory hash a search reached and can answer for.
-///
-/// A truncated execution's hash covers a prefix of the workload, so it
-/// is not an outcome either search claims.
+/// Collects final memory hashes. A truncated run contributes no hash because it covered only a prefix.
 fn outcomes(result: &ExplorationResult) -> BTreeSet<u64> {
     let mut set = BTreeSet::new();
     if !result.baseline_stop.is_truncated() {
@@ -37,19 +34,8 @@ fn outcomes(result: &ExplorationResult) -> BTreeSet<u64> {
     set
 }
 
-/// Run both searches over `make_runtime` and hold their outcome sets
-/// equal, at `expected` hashes each.
-///
-/// The count keeps the comparison from passing on two sets that
-/// collapsed the same way:
-///
-/// - a truncated baseline withdraws every record, which leaves both
-///   searches with the empty set;
-/// - a reduction both searches share leaves both with the baseline
-///   hash alone.
-///
-/// Returns the executions each one cost, baseline included, so a caller
-/// can record the gap.
+/// Both searches must reach `expected` hashes.
+/// Equality alone could hide a shared truncation or a reduction that leaves only the baseline.
 fn agree_on(name: &str, expected: usize, make_runtime: fn() -> Runtime) -> (usize, usize) {
     let config = ExplorationConfig::default();
     let enumerated = explore_window(make_runtime, &config);
@@ -111,11 +97,6 @@ fn reader_and_writer() -> Runtime {
     ])
 }
 
-/// Where the expected hash counts come from:
-///
-/// - the store order decides the last writer over one address;
-/// - disjoint stores both land, whatever the order;
-/// - the reader takes the writer's byte or the zero before it.
 #[test]
 fn the_two_searches_agree_on_the_fake_isa_workloads() {
     agree_on("two writers, one address", 2, two_writers_one_address);
@@ -124,15 +105,9 @@ fn the_two_searches_agree_on_the_fake_isa_workloads() {
     agree_on("reader and writer", 2, reader_and_writer);
 }
 
-/// Every fixture here reaches one final memory hash. Five hold one
-/// unit, or units whose footprints never conflict, so neither search
-/// replays anything. The two that race reach the same memory by every
-/// order, because `WritingUnit` writes its own step number. So this
-/// case checks only that neither search invents an outcome;
-/// `the_two_searches_agree_where_the_order_decides_the_outcome` holds
-/// the fixture that can witness a dropped class.
 #[test]
 fn the_two_searches_agree_on_the_testkit_fixtures() {
+    // The two racing fixtures store the same values in every order, so they cannot detect a missing outcome.
     agree_on("round robin", 1, || {
         fixtures::round_robin_fairness_scenario(3, 3).build_runtime()
     });
@@ -168,12 +143,9 @@ fn the_two_searches_agree_on_the_testkit_fixtures() {
     );
 }
 
-/// Three writers over one address commit three conflicting stores. The
-/// other six steps touch no shared state, so the equivalence classes
-/// are the orders of those three stores. That gives `3! = 6` classes
-/// and three outcomes, one per unit that can commit the last write.
 #[test]
 fn the_cost_of_three_writers_is_recorded() {
+    // Only the three stores touch shared state, so their six permutations reach three last-writer outcomes.
     let (enumerated, backtracked) = agree_on("three writers", 3, three_writers_one_address);
     assert_eq!(
         (enumerated, backtracked),
@@ -182,14 +154,8 @@ fn the_cost_of_three_writers_is_recorded() {
     );
 }
 
-/// A workload longer than the cap below, and small enough that the
-/// uncapped run enumerates it whole.
-///
-/// Two units of six steps each. Two steps of each store over one shared
-/// word and the rest are local, so the classes are the orders of the
-/// four stores: `C(4,2) = 6` of them, reaching two final bytes. Twelve
-/// steps outruns a cap of four without putting the uncapped run near
-/// `max_schedules`.
+/// Four conflicting stores produce six classes and two final values.
+/// The twelve steps exceed the cap of four.
 fn longer_than_the_cap() -> Runtime {
     let programs: Vec<Vec<FakeOp>> = (0..2u32)
         .map(|value| {
@@ -206,11 +172,6 @@ fn longer_than_the_cap() -> Runtime {
     fake_isa_runtime(64, 1, 400, &programs)
 }
 
-/// Both searches take the same bound from the same origin.
-///
-/// A workload that outruns the cap separates a shared bound from two
-/// that never bite. One search answering here while the other withdrew
-/// would read as a lost equivalence class in `agree_on`.
 #[test]
 fn both_searches_truncate_a_baseline_at_the_same_step() {
     let config = ExplorationConfig {
@@ -239,11 +200,6 @@ fn both_searches_truncate_a_baseline_at_the_same_step() {
     );
 }
 
-/// The differential property holds over a workload the cap truncates.
-///
-/// Both searches withdraw everything, so the agreed set is empty. That
-/// is the shape `agree_on` cannot distinguish from a shared reduction,
-/// which is why the case above pins the bound directly.
 #[test]
 fn a_capped_workload_leaves_both_searches_answering_for_nothing() {
     let config = ExplorationConfig {
@@ -257,12 +213,6 @@ fn a_capped_workload_leaves_both_searches_answering_for_nothing() {
     assert!(enumerated.bounds_hit && backtracked.bounds_hit);
 }
 
-/// The positive control for the two capped cases above, which would
-/// both pass for searches that truncated everything.
-///
-/// Six is the workload's class count, so a search that reaches six
-/// enumerated the whole of it. Two searches that both stopped at
-/// `max_schedules` would agree on their hashes and fail here.
 #[test]
 fn the_same_workload_within_the_cap_reaches_the_same_hashes() {
     let (optimal_cost, scaffold_cost) =
@@ -277,13 +227,9 @@ fn the_same_workload_within_the_cap_reaches_the_same_hashes() {
     );
 }
 
-/// The fixture half of the comparison, over a fixture that can fail it.
-///
-/// `store_order_scenario` reaches two final memory hashes, so a search
-/// that drops an equivalence class reaches fewer than the other. Every
-/// other `cellgov_testkit` fixture reaches one, which hides that loss.
 #[test]
 fn the_two_searches_agree_where_the_order_decides_the_outcome() {
+    // Among these testkit fixtures only `store_order_scenario` reaches two hashes and can detect a lost outcome.
     let (optimal, scaffold) = agree_on("store order, two steps each", 2, || {
         fixtures::store_order_scenario(2).build_runtime()
     });
@@ -297,14 +243,9 @@ fn the_two_searches_agree_where_the_order_decides_the_outcome() {
     );
 }
 
-/// A replay that needs more steps than the baseline, under a cap the
-/// baseline fit inside.
-///
-/// Both searches test the cap before the step that would report the
-/// stall, so the replay that polls before the write stops on the bound
-/// at four steps.
 #[test]
 fn a_replay_that_outruns_the_baseline_truncates_in_both_searches() {
+    // Both drivers check the cap before the step that detects the stall. The alternate polls before the writer commits.
     let config = ExplorationConfig {
         max_schedules: 256,
         max_steps_per_run: 4,
@@ -328,8 +269,7 @@ fn a_replay_that_outruns_the_baseline_truncates_in_both_searches() {
             result.schedules_truncated, 1,
             "{name}: the order that polls before the write needs the whole cap",
         );
-        // A refused commit and a fault truncate too, so the count alone
-        // would read the same for a replay the model refused.
+        // The stop reason distinguishes a step cap from a refusal or fault, which also truncate the run.
         let stops: Vec<_> = result
             .schedules
             .iter()

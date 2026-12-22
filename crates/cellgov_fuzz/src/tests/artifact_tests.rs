@@ -221,7 +221,6 @@ fn decoded_words_are_bounded_per_case_by_the_engine() {
             "finding or coverage context is inconsistent"
         ))
     ));
-    // A sequence engine decodes up to `sequence_words` words per case.
     let mut sequence = artifact;
     sequence.original.replay.target = FuzzTarget::PpuSequence;
     sequence.fingerprint.target = FuzzTarget::PpuSequence;
@@ -371,11 +370,9 @@ fn artifact_key_order_is_pinned() {
     );
 }
 
-/// The path is portable text: trailing separators of either kind are
-/// trimmed and one forward slash joins the file. The comparison reads
-/// the text, since a Windows path compares `\` and `/` as one separator.
 #[test]
 fn an_artifact_path_joins_the_directory_with_one_forward_slash() {
+    // Compare the text because Windows path equality treats `/` and `\` as the same separator.
     for dir in ["out", "out/", "out\\", "out//"] {
         assert_eq!(
             artifact_path(dir, "PpuSequence-Structured-7", 12, 3).to_str(),

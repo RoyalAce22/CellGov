@@ -1,10 +1,5 @@
-//! Whether a step that reads its own mailbox's occupancy reaches the
-//! relation.
-//!
-//! The runtime hands every step of a unit the occupancy of the mailbox
-//! that shares its id, and an SPU's `rchcnt SPU_RdInMbox` returns it.
-//! The step emits no effect naming the mailbox, so a send to it and the
-//! read meet only in the runtime's record of the read.
+//! An SPU mailbox count emits no effect for the read.
+//! The relation needs the runtime's read record to detect the conflict with a send.
 
 #![allow(
     clippy::unwrap_used,
@@ -44,8 +39,7 @@ fn elsewhere_range() -> ByteRange {
     ByteRange::new(GuestAddr::new(64), 8).unwrap()
 }
 
-/// Stores the occupancy of its own mailbox once, then finishes: the
-/// read an SPU's `rchcnt SPU_RdInMbox` makes.
+/// Models an SPU `rchcnt SPU_RdInMbox` by storing the unit's mailbox occupancy.
 #[derive(Clone)]
 struct Counter {
     id: UnitId,
@@ -88,7 +82,6 @@ impl ExecutionUnit for Counter {
     }
 }
 
-/// Sends one message to the counter's mailbox, then finishes.
 #[derive(Clone)]
 struct Sender {
     id: UnitId,
@@ -130,8 +123,6 @@ impl ExecutionUnit for Sender {
     }
 }
 
-/// The counter, the unit that fills its mailbox, and one unit that
-/// shares nothing with either.
 fn workload() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(256), Budget::new(BUDGET), STEP_CAP);
     let counter = rt.register_unit_with(|id| Counter {

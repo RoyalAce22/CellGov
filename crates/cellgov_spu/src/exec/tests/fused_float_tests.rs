@@ -12,7 +12,6 @@ const FMA: u32 = 0xE;
 const FMS: u32 = 0xF;
 const FNMS: u32 = 0xD;
 
-/// Bits in `m`.
 fn width(m: i128) -> i32 {
     128 - m.leading_zeros() as i32
 }
@@ -71,7 +70,6 @@ fn oracle(op: u32, a: u32, b: u32, c: u32) -> (u32, SpFlags) {
     )
 }
 
-/// Runs `op` over four slots and returns RT's words and the FPSCR.
 fn run(op: u32, a: [u32; 4], b: [u32; 4], c: [u32; 4]) -> ([u32; 4], u128) {
     let mut s = SpuState::new();
     s.set_reg(1, from_words(a));
@@ -86,7 +84,6 @@ fn run(op: u32, a: [u32; 4], b: [u32; 4], c: [u32; 4]) -> ([u32; 4], u128) {
     (words(s.regs[3]), s.fpscr())
 }
 
-/// Checks all four slots of `op` against the oracle.
 fn check(op: u32, a: [u32; 4], b: [u32; 4], c: [u32; 4]) {
     let expected: [(u32, SpFlags); 4] = std::array::from_fn(|i| oracle(op, a[i], b[i], c[i]));
     let (words, fpscr) = run(op, a, b, c);
@@ -127,12 +124,10 @@ fn every_exponent_gap_between_product_and_addend_matches_the_oracle() {
         for exponent in 0..=255u32 {
             let c = exponent << 23 | 1;
             check(op, a, b, [c, c | 0x8000_0000, c, c | 0x8000_0000]);
-            // A power of two cancels the product's top bits from above.
             let c = exponent << 23;
             check(op, a, b, [c, c | 0x8000_0000, c, c | 0x8000_0000]);
         }
     }
-    // The product moves through every binade against a fixed addend.
     for op in [FMA, FMS, FNMS] {
         for exponent in 1..=255u32 {
             let a = [exponent << 23 | 0x7F_FFFF; 4];
@@ -173,7 +168,6 @@ fn a_product_out_of_range_is_not_saturated_or_flushed_before_the_add() {
 /// [SPU-ISA p:195 s:9.1] every zero result is +0.
 #[test]
 fn a_product_that_cancels_the_addend_gives_positive_zero() {
-    // 3 x 2 against 6 in each sign arrangement that cancels.
     for (op, a, c) in [
         (FMA, 0x4040_0000, 0xC0C0_0000),
         (FMA, 0xC040_0000, 0x40C0_0000),
@@ -185,7 +179,6 @@ fn a_product_that_cancels_the_addend_gives_positive_zero() {
         let (words, fpscr) = run(op, [a; 4], [0x4000_0000; 4], [c; 4]);
         assert_eq!((words, fpscr), ([0; 4], 0), "op {op:#x} {a:08x} {c:08x}");
     }
-    // Both the product and the addend zero, in every sign combination.
     for op in [FMA, FMS, FNMS] {
         let (words, _) = run(
             op,

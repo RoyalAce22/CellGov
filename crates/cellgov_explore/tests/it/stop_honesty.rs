@@ -1,13 +1,4 @@
-//! A schedule that did not finish does not report as one that did.
-//!
-//! `Runtime::step` decides when a run is over, and an empty runnable
-//! set is not that decision; `run_to_stall` carries the rule. These
-//! workloads catch two ways a driver breaks it:
-//!
-//! - It answers for the empty set itself, and calls a parked schedule
-//!   finished.
-//! - It ignores a fault, and calls a faulted schedule finished two
-//!   steps later.
+//! `Runtime::step` decides whether a run is over. An empty runnable set can still have a pending wake.
 
 #![allow(
     clippy::unwrap_used,
@@ -23,8 +14,7 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_testkit::world::DmaSubmitter;
 use cellgov_time::Budget;
 
-/// One unit that puts a DMA and parks until it completes. Nothing else
-/// is runnable, so the runtime must warp to fire the transfer.
+/// The only unit parks on its transfer, so only a warp can complete it.
 fn parked_on_a_transfer() -> Runtime {
     let src = ByteRange::new(GuestAddr::new(0), 4).unwrap();
     let dst = ByteRange::new(GuestAddr::new(128), 4).unwrap();
@@ -33,7 +23,6 @@ fn parked_on_a_transfer() -> Runtime {
     rt
 }
 
-/// A unit that faults on its second step, and one that finishes.
 fn one_unit_faults() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 200);
     rt.register_unit_with(|id| FakeIsaUnit::new(id, vec![FakeOp::LoadImm(1), FakeOp::Fault]));
@@ -100,9 +89,7 @@ fn a_fault_stops_the_run_and_is_not_a_stall() {
 
 #[test]
 fn a_fault_reads_as_a_fault_wherever_a_report_prints_it() {
-    // The CLI's drive to a window's start prints "fault" from a stop
-    // enum of its own, so one boot carries two names for one stop unless
-    // the class label is the same word.
+    // The CLI's window-start driver has its own stop type and must use the same fault label.
     assert_eq!(StopClass::Fault.label(), "fault");
     assert_ne!(StopClass::Fault.label(), StopClass::Refusal.label());
 }
@@ -114,7 +101,6 @@ fn the_observer_stops_on_a_fault_too() {
     assert_eq!(stop, StopReason::Faulted(FaultKind::Guest(FAKE_FAULT_CODE)));
 }
 
-/// One unit that waits for a message nobody sends.
 fn parked_for_good() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 200);
     let mailbox = rt.mailbox_registry_mut().register(4);
@@ -172,8 +158,6 @@ fn a_faulted_baseline_answers_for_nothing() {
     assert_eq!(result.classes_explored, None);
 }
 
-/// A point built from the set read before a warp names a unit the
-/// scheduler did not offer, at a step where a choice existed.
 #[test]
 fn every_point_records_a_set_its_choice_belongs_to() {
     for make in [parked_on_a_transfer, one_unit_faults] {

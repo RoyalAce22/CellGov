@@ -12,9 +12,7 @@ use cellgov_spu::state::SpuState;
 use crate::asm::opcode;
 use crate::support::{assert_no_differences, quad, slots, words};
 
-/// The probe whose console capture this file replays.
 const SCALES: &str = "spu_convert_scales";
-/// Another probe whose console capture this file replays.
 const SWEEP: &str = "spu_convert_sweep";
 const OPS: [&str; 4] = ["cflts", "cfltu", "csflt", "cuflt"];
 /// The scales probe's inputs, four per vector in order.
@@ -160,9 +158,6 @@ fn digest(state: &mut SpuState, op: &str, i8: u32, inputs: &[u32]) -> Option<u32
     Some(h)
 }
 
-/// Every (opcode, I8) CellGov never refuses over the sweep matches the
-/// console's digest; each one it refuses somewhere is a cflts or cfltu at
-/// I8 0..15, which the next test checks on the 1024 structured inputs.
 #[test]
 fn every_never_refusing_conversion_matches_the_console_digest() {
     let w = words(SWEEP);
@@ -188,9 +183,6 @@ fn every_never_refusing_conversion_matches_the_console_digest() {
     );
 }
 
-/// cflts and cfltu at I8 0..15, input by input over the 1024 structured
-/// inputs: every input CellGov does not refuse matches the console, and
-/// CellGov refuses exactly the inputs far past saturation.
 #[test]
 fn the_low_i8_float_to_integer_conversions_match_the_console_input_by_input() {
     let w = words(SWEEP);
@@ -217,9 +209,6 @@ fn the_low_i8_float_to_integer_conversions_match_the_console_input_by_input() {
     assert!(refused > 0);
 }
 
-/// The reason CellGov refuses far past saturation: there the two probes
-/// got different answers for the same instruction and input, so the
-/// result depends on more than the slot's input and the scale.
 #[test]
 fn far_past_saturation_the_two_probes_disagree() {
     let scales = words(SCALES);

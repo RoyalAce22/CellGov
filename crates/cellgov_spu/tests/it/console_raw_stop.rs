@@ -14,7 +14,6 @@ use cellgov_time::Budget;
 /// `stop 0x1234`, `stop 0x2222`.
 const PROGRAM: [u32; 4] = [0x4080_2a83, 0x4020_007f, 0x0000_1234, 0x0000_2222];
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_raw_status";
 
 /// The console's stop registers.

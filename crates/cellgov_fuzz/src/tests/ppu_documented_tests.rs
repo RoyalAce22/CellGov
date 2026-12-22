@@ -6,8 +6,6 @@ use cellgov_testkit::regenerate::write_if_asked;
 
 use super::*;
 
-/// The digest of the rendered list. A change to the generator or the
-/// wire format moves it.
 const GOLDEN: u64 = 0xbd51_9025_a5cc_95b6;
 
 pub(super) fn list() -> &'static [DocumentedVector] {
@@ -107,7 +105,6 @@ fn the_replay_against_the_documents_finds_only_the_known_gaps() {
     check_known("documented difference", &differences, KNOWN_DIFFERENCES);
 }
 
-/// Vectors CellGov does not run, by id prefix, and why.
 const KNOWN_STOPPED: &[(&str, &str)] = &[];
 
 /// Documented components CellGov does not reproduce, as a vector id
@@ -192,7 +189,6 @@ fn a_one_bit_change_to_a_documented_value_is_a_difference() {
     );
 }
 
-/// The `ppu_reference_vectors` capture.
 fn capture() -> ConsoleCapture {
     let path = cellgov_micro_suite::required_capture!("ppu_reference_vectors", "cgov_frame.bin");
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));

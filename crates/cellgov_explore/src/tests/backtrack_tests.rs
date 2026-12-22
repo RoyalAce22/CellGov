@@ -11,8 +11,6 @@ use cellgov_time::Budget;
 use std::cell::Cell;
 use std::collections::BTreeSet;
 
-/// Two writers over the same four bytes, so the order decides the
-/// final contents.
 fn overlapping_writers() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 100);
     for value in [0xAAu32, 0xBB] {
@@ -73,11 +71,9 @@ fn a_workload_with_no_race_explores_one_execution() {
     assert!(result.schedules.is_empty());
 }
 
-/// The baseline retires six steps and its only race holds the two
-/// stores apart, at steps 2 and 3. So both backtrack points sit at step
-/// 2, and the two replays force one unit each.
 #[test]
 fn every_replay_records_the_step_it_forced() {
+    // The stores retire at steps 2 and 3, so both reversals start at step 2.
     let result = explore_backtrack(overlapping_writers, &ExplorationConfig::default());
     assert_eq!(result.baseline_steps, 6);
     assert_eq!(result.schedules.len(), 2);
@@ -105,9 +101,9 @@ fn a_step_bound_on_the_baseline_withdraws_the_verdict() {
     assert!(result.bounds_hit);
 }
 
-/// Two steps end before either store, so the baseline holds no race.
 #[test]
 fn a_truncated_baseline_names_no_backtrack_point() {
+    // A cap of two steps stops the baseline before either store.
     let config = ExplorationConfig {
         max_schedules: 256,
         max_steps_per_run: 2,
@@ -120,8 +116,6 @@ fn a_truncated_baseline_names_no_backtrack_point() {
 
 #[test]
 fn a_break_only_a_replay_found_reaches_the_result() {
-    // A logged break changes no guest state, so every run steps the
-    // same workload in the same order.
     let runs = Cell::new(0usize);
     let result = explore_backtrack(
         || {

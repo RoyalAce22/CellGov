@@ -1,15 +1,5 @@
-//! Whether a write an LV2 handler commits reaches the relation.
-//!
-//! The runtime applies a handler's effects at dispatch rather than
-//! through the commit pipeline, so the calling unit's own step carries
-//! an empty effect list. A relation that reads the effect list alone
-//! sees a step that touched nothing. It then calls that step
-//! independent of a unit that writes the very bytes the handler landed.
-//! That is a false independence.
-//!
-//! `sys_time_get_current_time` is the smallest arm that shows it. It
-//! writes both out parameters itself, from the caller's own clock at
-//! dispatch.
+//! LV2 dispatch commits out-parameter writes while the calling step has an empty effect list.
+//! The relation needs the dispatch record to detect a peer's write over that output.
 
 #![allow(
     clippy::unwrap_used,
@@ -40,10 +30,8 @@ const BUDGET: u64 = 16;
 
 const SEC_OUT: u64 = 128;
 const NSEC_OUT: u64 = 136;
-/// Nothing the caller or the peer touches, so a pair over it states
-/// that the recording is range-precise.
+/// Neither unit touches this range, so the control checks the precision of the recorded range.
 const ELSEWHERE: u64 = 64;
-/// The byte the peer lays over the handler's output.
 const PEER_BYTE: u8 = 0xAA;
 
 const CALLER: UnitId = UnitId::new(0);
@@ -58,10 +46,7 @@ fn elsewhere_range() -> ByteRange {
     ByteRange::new(GuestAddr::new(ELSEWHERE), 8).unwrap()
 }
 
-/// Calls `sys_time_get_current_time` once, then finishes.
-///
-/// It emits no effect of its own: everything this step lands on guest
-/// memory, the handler lands.
+/// The unit emits no effects; the syscall handler writes both out parameters.
 #[derive(Clone)]
 struct TimeCaller {
     id: UnitId,
@@ -108,8 +93,6 @@ impl ExecutionUnit for TimeCaller {
     }
 }
 
-/// The caller against a unit that writes the same bytes, plus one that
-/// writes bytes nobody else touches.
 fn workload() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(256), Budget::new(BUDGET), STEP_CAP);
     let caller = rt.register_unit_with(|id| TimeCaller {
@@ -212,7 +195,6 @@ fn every_reachable_memory() -> BTreeSet<u64> {
     seen
 }
 
-/// The peer's position decides whether the handler's stamp survives.
 #[test]
 fn the_out_parameter_gives_the_workload_more_than_one_outcome() {
     assert!(

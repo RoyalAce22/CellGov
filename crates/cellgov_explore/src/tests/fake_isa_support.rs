@@ -1,9 +1,7 @@
 //! Fake-ISA runtime builders that the explore tests share.
 //!
-//! The unit tests mount this file as `crate::fake_isa_support`. The
-//! integration tests mount the same file through their `support`
-//! module. Each item therefore names other crates by their external
-//! paths and never through `crate::`.
+//! Unit and integration tests mount this file under different crate roots.
+//! Shared items refer to other crates by external paths.
 
 use cellgov_core::Runtime;
 use cellgov_exec::fake_isa::{FakeIsaUnit, FakeOp};
@@ -17,8 +15,6 @@ const WRITERS_BUDGET: u64 = 100;
 /// Step cap of a [`writers_runtime`].
 const WRITERS_MAX_STEPS: usize = 100;
 
-/// A program that loads `imm`, stores it over the four bytes at `addr`,
-/// and then ends.
 pub(crate) fn store_then_end(imm: u32, addr: u64) -> Vec<FakeOp> {
     vec![
         FakeOp::LoadImm(imm),
@@ -29,9 +25,6 @@ pub(crate) fn store_then_end(imm: u32, addr: u64) -> Vec<FakeOp> {
 
 /// A runtime that registers one fake-ISA unit for each program, in
 /// slice order.
-///
-/// The runtime has `memory` bytes of committed memory, a per-step
-/// `budget` and a cap of `max_steps` steps.
 pub(crate) fn fake_isa_runtime(
     memory: usize,
     budget: u64,
@@ -54,9 +47,6 @@ pub(crate) fn fake_isa_runtime(
 
 /// A runtime with one [`store_then_end`] unit for each `(imm, addr)`
 /// writer, in slice order.
-///
-/// The runtime has 64 bytes of memory, a per-step budget of 100 and a
-/// cap of 100 steps. Use [`fake_isa_runtime`] for other settings.
 pub(crate) fn writers_runtime(writers: &[(u32, u64)]) -> Runtime {
     let programs: Vec<Vec<FakeOp>> = writers
         .iter()

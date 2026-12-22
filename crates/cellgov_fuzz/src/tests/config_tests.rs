@@ -489,8 +489,6 @@ fn only_a_sequence_target_generates_sequences() {
     assert!(!FuzzTarget::SpuInstruction.generates_sequences());
 }
 
-/// The library refuses a retention limit past its maximum on its own,
-/// whatever a caller checked first.
 #[test]
 fn the_retained_finding_limit_holds_at_its_maximum_and_refuses_past_it() {
     let at = FuzzConfig {

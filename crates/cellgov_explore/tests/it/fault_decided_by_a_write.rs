@@ -1,16 +1,5 @@
-//! A schedule that decides whether a unit faults claims nothing.
-//!
-//! One unit's fault turns on a byte another unit writes, so the order
-//! of the two decides whether the fault happens. The commit pipeline
-//! discards the faulted batch, the read that decided the fault goes
-//! with it, and the driver records no event for the step. A faulted run is
-//! truncated, and that withdraws every claim measured against it. So
-//! the search reports no verdict over the orders it did reach.
-//!
-//! Two search workloads are here, because which order a search reaches
-//! first is no part of the argument. Where the read commits, the
-//! relation owes the reversal that reaches the fault. Where every order
-//! the search reaches faults, the truncation carries the whole answer.
+//! A fault discards the read that caused it, so the relation never sees the conflict in that execution.
+//! A workload whose read commits on the baseline can demand the faulting reversal.
 
 #![allow(
     clippy::unwrap_used,
@@ -27,15 +16,11 @@ use cellgov_explore::{explore_optimal, ExplorationConfig};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_time::Budget;
 
-/// The byte the fault turns on. Guest memory starts zeroed, so the
-/// faulter faults unless the writer went first.
+/// Memory starts at zero, so the fault persists until the writer sets this byte.
 const GATE: u64 = 0;
 
-/// The unit whose fault the gate byte decides, in the workloads that
-/// register it second.
 const FAULTER: cellgov_event::UnitId = cellgov_event::UnitId::new(1);
 
-/// One unit writes the gate byte; another faults while it reads zero.
 fn a_write_decides_a_fault() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 200);
     rt.register_unit_with(|id| {
@@ -54,10 +39,7 @@ fn a_write_decides_a_fault() -> Runtime {
     rt
 }
 
-/// The faulter reads the gate one tick into its run.
-///
-/// Both units reach tick 1 together and the writer holds the lower id,
-/// so the lowest-clock order runs the writer's store before the read.
+/// Both units reach tick 1 together. The writer has the lower id and stores before the read.
 fn the_faulter_reads_a_tick_later() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 200);
     rt.register_unit_with(|id| {
@@ -83,12 +65,7 @@ fn the_faulter_reads_a_tick_later() -> Runtime {
     rt
 }
 
-/// The same two programs with the faulter holding the lower unit id.
-///
-/// The search takes the runnable unit with the lowest clock at each
-/// depth of its first execution, and a tie goes to the lower id. The
-/// faulter therefore goes first and reads the gate at zero. No order the
-/// search reaches commits the read.
+/// The faulting unit has the lower id, so the baseline reads zero and discards the read.
 fn the_faulter_holds_the_lower_id() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 200);
     rt.register_unit_with(|id| {
@@ -107,7 +84,6 @@ fn the_faulter_holds_the_lower_id() -> Runtime {
     rt
 }
 
-/// The gate byte already set, so no order faults.
 fn the_same_workload_past_the_gate() -> Runtime {
     let mut rt = a_write_decides_a_fault();
     rt.place_bytes(
@@ -222,8 +198,6 @@ fn a_baseline_that_faults_first_leaves_the_relation_nothing_to_read() {
     assert_eq!(result.classes_explored, None);
 }
 
-/// The positive control: without it, every case above passes for a
-/// search that calls everything inconclusive.
 #[test]
 fn the_same_workload_past_the_gate_reaches_a_verdict() {
     let result = explore_optimal(

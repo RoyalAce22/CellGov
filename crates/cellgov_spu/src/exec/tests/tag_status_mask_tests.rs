@@ -24,7 +24,6 @@ fn read_tag_status(mask: u32, status: u32) -> (SpuStepOutcome, u32) {
 
 #[test]
 fn a_completed_group_outside_the_mask_reads_zero() {
-    // Groups 1 and 2 have completed; the query enables group 1 only.
     let (out, value) = read_tag_status(1 << 1, (1 << 1) | (1 << 2));
     assert_eq!(out, SpuStepOutcome::Continue);
     assert_eq!(value, 1 << 1);

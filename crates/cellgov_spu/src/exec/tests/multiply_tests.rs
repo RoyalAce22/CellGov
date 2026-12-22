@@ -32,7 +32,6 @@ fn step(s: &mut SpuState, raw: u32) {
     assert_eq!(execute(&insn, s, UnitId::new(0)), SpuStepOutcome::Continue);
 }
 
-/// Runs `raw` with `a` in r1, `b` in r2 and `t` in r3, and returns r3.
 fn run(raw: u32, a: [u32; 4], b: [u32; 4], t: [u32; 4]) -> [u32; 4] {
     let mut s = SpuState::new();
     set(&mut s, 1, a);

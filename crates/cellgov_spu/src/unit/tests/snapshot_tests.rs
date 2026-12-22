@@ -35,7 +35,6 @@ impl Rng {
     }
 }
 
-/// A unit with every part of its context set from `seed`.
 fn random_unit(seed: u64) -> SpuExecutionUnit {
     let mut r = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
     let mut unit = SpuExecutionUnit::new(UnitId::new(3));
@@ -143,7 +142,6 @@ fn the_comparison_view_and_the_local_memory_hash_derive_from_the_snapshot() {
     }
 }
 
-/// A unit restored mid-program runs the rest of it as the original does.
 #[test]
 fn a_restored_unit_continues_as_the_original() {
     // il r3, 1; ai r3, r3, 1 (x3); stop.

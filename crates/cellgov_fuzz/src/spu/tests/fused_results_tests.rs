@@ -44,7 +44,6 @@ fn lines(state: &SpuState) -> Value {
     Value::Object(map)
 }
 
-/// The state the row's own fused reference leaves from `start`.
 fn fused(
     relation: &SpuSequenceRelation,
     assignment: &[u8],

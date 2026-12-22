@@ -26,7 +26,6 @@ fn corruption_stops_when_the_stream_says_zero_rounds() {
     let before = bytes.clone();
     corrupt(&mut bytes, &mut FieldStream::new(&[]));
     assert_eq!(bytes, before);
-    // One truncation round at position 10.
     corrupt(
         &mut bytes,
         &mut FieldStream::new(&[1, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0]),

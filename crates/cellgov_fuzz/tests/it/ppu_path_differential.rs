@@ -1,5 +1,3 @@
-//! Tests PPU optimization consistency across paths.
-
 use cellgov_exec::YieldReason;
 use cellgov_fuzz::ppu_paths::{first_path_divergence, run_all_paths, PpuExecutionPath};
 use cellgov_ppu::state::PpuState;

@@ -9,7 +9,6 @@ use crate::ppu_reference::{
     word_unit, PpuReferenceSet, PpuReferenceVector, PpuReferenceYieldReason, ReferenceField,
 };
 
-/// Every set the system model writes, with its file name.
 fn all_sets() -> Vec<(String, PpuReferenceSet)> {
     let mut out: Vec<(String, PpuReferenceSet)> = SYSTEM_INSTRUCTIONS
         .iter()
@@ -143,8 +142,6 @@ fn each_reservation_edges_vector_stores_and_sets_eq_as_the_console_did() {
     assert_eq!(stored_cases, 13);
 }
 
-/// Asserts that `v` zeroes the 128-byte block that holds its address and
-/// changes no other byte.
 fn assert_zeroes_one_aligned_block(v: &PpuReferenceVector) {
     let after = value_of(&v.expected.memory);
     let zeroed: Vec<usize> = (0..after.len())

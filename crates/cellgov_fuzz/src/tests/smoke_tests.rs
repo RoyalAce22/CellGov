@@ -143,8 +143,6 @@ fn every_campaign_reaches_its_floor_and_every_finding_is_promoted() {
 
 #[test]
 fn every_campaign_detects_a_seeded_defect_at_its_budget() {
-    // Every engine and strategy checks for a replay that disagrees with its
-    // first run, and no campaign of the set reports one otherwise.
     let _guard = seed(SeededDefect::Nondeterministic);
     for campaign in &SMOKE_CAMPAIGNS {
         let run = campaign.run();

@@ -1,14 +1,5 @@
-//! Whether a guest write the time warp lands reaches the relation.
-//!
-//! The warp runs inside `Runtime::step`, before it picks a unit. It
-//! fires the timer wakes itself, and a timed wait's expiry writes the
-//! observed bits back through the waiter's result pointer. Those bytes
-//! belong to the step the warp then picked. A relation that never saw
-//! them would call that step independent of another step that writes
-//! the same address.
-//!
-//! Two waiters on one flag, with different deadlines and one result
-//! pointer between them, is the smallest workload that shows it.
+//! A warp applies a timed wait's result-pointer write before choosing the next unit.
+//! The chosen step owns that write for conflict detection.
 
 #![allow(
     clippy::unwrap_used,
@@ -32,8 +23,6 @@ use cellgov_time::{Budget, InstructionCost};
 const STEP_CAP: usize = 200;
 const BUDGET: u64 = 4;
 const FLAG_ID: u32 = 1;
-/// Both waiters report through this one pointer, so their expiries
-/// write the same bytes.
 const SHARED_RESULT: u32 = 0x300;
 
 const EARLY: UnitId = UnitId::new(0);
@@ -43,8 +32,7 @@ fn shared_range() -> ByteRange {
     ByteRange::new(GuestAddr::new(u64::from(SHARED_RESULT)), 8).unwrap()
 }
 
-/// Waits on a flag whose bits never arrive, with a finite timeout, so
-/// the wait can only end in the warp and its expiry is what writes.
+/// The flag never receives its bits, so only the warp's expiry can end the wait and write the result.
 #[derive(Clone)]
 struct FlagWaiter {
     id: UnitId,
@@ -116,8 +104,7 @@ fn workload() -> Runtime {
     assert_eq!(early, EARLY, "registration order moved the early waiter");
     assert_eq!(late, LATE, "registration order moved the late waiter");
 
-    // `expire_wait` resolves the waiter through its PPU thread record,
-    // and writes nothing without one.
+    // `expire_wait` needs the waiter's PPU thread record to write a result.
     let attrs = PpuThreadAttrs {
         entry: 0,
         arg: 0,
@@ -182,9 +169,7 @@ fn the_relation_holds_the_two_steps_the_warp_wrote_for() {
     assert!(!stop.is_truncated(), "a prefix answers for no pair: {stop}");
     let execution = Execution::from_log(&log);
 
-    // `units_independent` answers `false` for a unit that ran no step,
-    // so the verdict below stands on nothing until both units are in
-    // the execution with their wait and their wake.
+    // Both waiters must run because `units_independent` treats an unobserved unit as dependent.
     assert_eq!(execution.events_of(EARLY).count(), 2);
     assert_eq!(execution.events_of(LATE).count(), 2);
 

@@ -19,7 +19,6 @@ const NOP: u32 = 0x201 << 21;
 const D: u32 = 1 << (31 - 12);
 const E: u32 = 1 << (31 - 13);
 
-/// The (d, e) pair a branch-indirect variant carries.
 fn interrupt_bits(raw: u32) -> (bool, bool) {
     match decode(raw).expect("decodes") {
         SpuInstruction::Bi { d, e, .. }

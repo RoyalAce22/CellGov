@@ -1,11 +1,5 @@
-//! A PPU drives a Raw SPU through its problem-state window:
-//!
-//! - plain stores load the program and start it
-//! - plain loads read its state back
-//! - the Raw SPU syscalls read the interrupts and the interrupt mailbox
-//!   message that the run left
-//!
-//! The expected words come from the spu_raw_lifecycle console capture.
+//! Drives a Raw SPU through its problem-state window using the expected values
+//! from the `spu_raw_lifecycle` console capture.
 
 #![allow(
     clippy::unwrap_used,
@@ -35,7 +29,6 @@ use cellgov_time::{Budget, GuestTicks};
 
 use crate::asm::{il, rdch, wrch};
 
-/// One step of the scripted PPU.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Op {
     Call([u64; 4]),
@@ -51,7 +44,6 @@ pub(crate) fn poll_stopped() -> Op {
     Op::Poll(register(SPU_STATUS_OFFSET), 1, 0)
 }
 
-/// Runs one [`Op`] per step, then finishes.
 #[derive(Clone)]
 struct Ppu {
     id: UnitId,
@@ -149,8 +141,6 @@ const PROGRAM: [u32; 7] = [
     0x0000_2222,
 ];
 
-/// A runtime with main memory, the reserved SPU range, and one PPU that
-/// runs `ops`.
 pub(crate) fn runtime(ops: Vec<Op>) -> (Runtime, UnitId) {
     let memory = GuestMemory::from_regions(vec![
         Region::new(0, 0x1000, "main", PageSize::Page64K),
@@ -173,13 +163,11 @@ pub(crate) fn runtime(ops: Vec<Op>) -> (Runtime, UnitId) {
     (rt, ppu)
 }
 
-/// The number of ops the PPU finished.
 fn ops_done(rt: &Runtime, ppu: UnitId) -> usize {
     let unit = rt.registry().get(ppu).unwrap().as_any();
     unit.downcast_ref::<Ppu>().unwrap().steps.get()
 }
 
-/// Step and commit until the PPU finishes `n` more ops.
 pub(crate) fn run_ops(rt: &mut Runtime, ppu: UnitId, n: usize) {
     let target = ops_done(rt, ppu) + n;
     for _ in 0..200 {
@@ -192,7 +180,6 @@ pub(crate) fn run_ops(rt: &mut Runtime, ppu: UnitId, n: usize) {
     panic!("the PPU finished {} of {target} ops", ops_done(rt, ppu));
 }
 
-/// Step and commit until no unit can step.
 fn run_out(rt: &mut Runtime) {
     for _ in 0..200 {
         let Ok(mut step) = rt.step() else {
@@ -214,8 +201,6 @@ pub(crate) fn create_ops() -> Vec<Op> {
     ]
 }
 
-/// The stores that write `program` through the window, from local store
-/// address 0.
 pub(crate) fn program_stores(program: &[u32]) -> impl Iterator<Item = Op> + '_ {
     program
         .iter()
@@ -328,7 +313,6 @@ fn the_run_latches_s_and_m_and_the_puint_read_takes_the_message() {
 
 #[test]
 fn a_raw_spu_step_projects_its_local_store_writes() {
-    // il r3, 0x77; stqd r3, 0x100(r0); stop.
     let program = [0x4080_3b83u32, 0x2404_0003, 0x0000_0000];
     let mut ops = create_ops();
     ops.extend(program_stores(&program));
@@ -338,11 +322,10 @@ fn a_raw_spu_step_projects_its_local_store_writes() {
     assert_eq!(read(&rt, WINDOW + 0x100), 0x77);
 }
 
-/// Boot runs in FaultDriven mode, whose fast commit path must still
-/// project a Raw SPU step that emits no effect.
 #[test]
 fn a_raw_spu_that_spins_after_a_store_shows_it_in_fault_driven_mode() {
-    // il r3, 0x77; stqd r3, 0x100(r0); br self.
+    // Boot uses fault-driven mode. Its fast commit path still projects a Raw SPU step with no
+    // effect.
     let program = [0x4080_3b83u32, 0x2404_0003, 0x3200_0000];
     let mut ops = create_ops();
     ops.extend(program_stores(&program));

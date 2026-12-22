@@ -67,7 +67,6 @@ fn parked_on_an_event(rt: &Runtime, unit: UnitId) -> bool {
             == Some(StallWake::Event)
 }
 
-/// Steps until the SPU stops and returns its register 5.
 fn finish(rt: &mut Runtime, unit: UnitId) -> u32 {
     for _ in 0..40 {
         if rt.registry().effective_status(unit) == Some(UnitStatus::Finished) {

@@ -28,8 +28,6 @@ fn only_a_stall_reads_as_a_finished_run() {
 
 #[test]
 fn a_cap_the_caller_set_is_a_bound_and_not_a_refusal() {
-    // Both caps are the caller's own: the exploration's per-replay
-    // cap, and the runtime's step cap.
     assert_eq!(StopReason::StepBound.class(), StopClass::Bound);
     assert_eq!(
         StopReason::StepError(StepError::MaxStepsExceeded).class(),
@@ -51,9 +49,7 @@ fn a_refused_commit_or_step_is_a_refusal() {
 
 #[test]
 fn the_guest_time_ceiling_is_a_refusal_rather_than_a_cap_to_raise() {
-    // `max_steps_per_run` and the runtime's step cap are the caller's
-    // to widen; u64::MAX guest ticks is not, so reading it as a bound
-    // sends a reader after a ceiling no flag reaches.
+    // The caller can raise a step cap, but the guest-tick ceiling has no option.
     assert_eq!(
         StopReason::StepError(StepError::TimeOverflow).class(),
         StopClass::Refusal
@@ -72,8 +68,6 @@ fn a_run_with_nothing_to_schedule_is_blocked() {
     );
 }
 
-/// The tally a search keeps for `count` alternates that each stopped
-/// for `reason`.
 fn tally(count: usize, reason: StopReason) -> AlternateIteration {
     let truncated = reason.is_truncated();
     let schedules: Vec<crate::classify::ScheduleRecord> = (0..count)
@@ -137,8 +131,7 @@ fn a_withdrawn_baseline_taints_every_record_without_inventing_a_refusal() {
 
 #[test]
 fn a_baseline_that_committed_no_step_measured_nothing() {
-    // Every tally is empty and the run hit no bound, so the arithmetic
-    // alone reads as stable. An empty window checked nothing.
+    // The empty tally could look stable even though the window ran nothing.
     let empty = AlternateIteration {
         schedules: Vec::new(),
         bounds_hit: false,

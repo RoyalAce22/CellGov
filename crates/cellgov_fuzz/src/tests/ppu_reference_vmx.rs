@@ -1,10 +1,6 @@
-//! The vector units' sets, the floor of each set, and the `vscr` and
-//! `vrsave` facility sets.
+//! Builds VMX reference sets and checks their coverage.
 //!
-//! The sets come from the table-probe captures that the converter reads.
-//! A feature names one thing a vector exercises, read from the vector's
-//! first word of the unit and the bit patterns of its start and expected
-//! state. A unit's floor is the features its set must show.
+//! Each check uses the first word of the unit and the vector's start and expected state.
 
 use std::collections::BTreeSet;
 
@@ -18,14 +14,6 @@ use crate::ppu_reference::{
     PpuReferenceUnit, PpuReferenceVector, ReferenceField, PPU_REFERENCE_SET_SCHEMA_VERSION,
 };
 
-/// The vector units this module fills that move no memory:
-///
-/// - the shift controls;
-/// - the data-stream instructions;
-/// - the permutes, merges, splats and whole-register shifts;
-/// - the logical instructions;
-/// - the packs and unpacks;
-/// - the VSCR moves.
 pub(super) const VMX_UNITS: [&str; 49] = [
     "lvsl", "lvsr", "dss", "dssall", "dst", "dstst", "dststt", "dstt", "vperm", "vsel", "vsldoi",
     "vmrghb", "vmrghh", "vmrghw", "vmrglb", "vmrglh", "vmrglw", "vspltb", "vsplth", "vspltw",
@@ -35,23 +23,19 @@ pub(super) const VMX_UNITS: [&str; 49] = [
     "mfvscr", "mtvscr",
 ];
 
-/// The vector loads and stores this module fills.
 pub(super) const VMX_MEMORY_UNITS: [&str; 18] = [
     "lvebx", "lvehx", "lvewx", "lvlx", "lvlxl", "lvrx", "lvrxl", "lvx", "lvxl", "stvebx", "stvehx",
     "stvewx", "stvlx", "stvlxl", "stvrx", "stvrxl", "stvx", "stvxl",
 ];
 
-/// A pack that saturates, and the range it saturates to.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Saturate {
-    /// The source lane width in bytes.
     width: u32,
     signed: bool,
     lo: i64,
     hi: i64,
 }
 
-/// What a vector unit's floor asks of its set.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum VmxFloor {
     /// Each byte offset of the effective address within a quadword.
@@ -86,7 +70,7 @@ pub(super) enum VmxFloor {
     Mtvscr,
     /// `mfvscr`: NJ and SAT each clear and set.
     Mfvscr,
-    /// No feature: the set needs one vector.
+    /// Requires one vector without an additional coverage condition.
     Plain,
 }
 
@@ -101,9 +85,6 @@ const fn pack(width: u32, signed: bool, lo: i64, hi: i64) -> VmxFloor {
 
 /// Each vector unit's floor.
 ///
-/// [AltiVec-PEM p:6-9 s:6.2] `dss` stops a data stream, and `dssall`
-/// every stream.
-/// [AltiVec-PEM p:6-10 s:6.2] `dst` starts the data stream STRM names.
 /// [AltiVec-PEM p:6-14 s:6.2] An element load reads the element at EA.
 /// [AltiVec-PEM p:6-21 s:6.2] `lvsl` reads the low four bits of EA.
 /// [CBE-Handbook p:710 s:24.9] The left and right loads and stores move
@@ -130,6 +111,8 @@ const fn pack(width: u32, signed: bool, lo: i64, hi: i64) -> VmxFloor {
 /// [AltiVec-PEM p:6-23 s:6.2] `mfvscr` reads the VSCR.
 /// [AltiVec-PEM p:6-24 s:6.2] `mtvscr` writes the VSCR from vB bits
 /// 96:127.
+///
+/// Facts: `topic:vmx.stream_operations`.
 ///
 /// # Panics
 ///
@@ -182,20 +165,17 @@ pub(super) fn vmx_floor(unit: &str) -> VmxFloor {
     }
 }
 
-/// A word field: the five bits at `shift`.
 pub(super) fn field(word: u32, shift: u32) -> u8 {
     ((word >> shift) & 31) as u8
 }
 
-/// The start value of VR `n`, or zero when the vector loads none.
 pub(super) fn start_vr(v: &PpuReferenceVector, n: u8) -> u128 {
     v.initial_state.vr_hex.get(&n).map_or(0, |h| {
         u128::from_str_radix(h, 16).unwrap_or_else(|e| panic!("{}: v{n} {h:?}: {e}", v.name))
     })
 }
 
-/// The VSCR `v` expects.
-///
+/// Requires a recorded VSCR value.
 /// # Panics
 ///
 /// Panics if the vector does not expect a VSCR value.
@@ -404,7 +384,6 @@ pub(super) fn vmx_features(
     out
 }
 
-/// The class of a source lane against a saturating pack's range.
 fn lane_class(s: Saturate, lane: i64) -> &'static str {
     match lane {
         l if l > s.hi => "lane:above",
@@ -420,7 +399,6 @@ pub(super) fn sat_feature(v: &PpuReferenceVector, at: usize) -> String {
     format!("sat:{}{}", sat_before(v, at), expected_vscr(v) & SAT)
 }
 
-/// The features a vector unit's set must show.
 pub(super) fn vmx_required(floor: VmxFloor) -> BTreeSet<String> {
     let range = |name: &str, n: u32| (0..n).map(|k| format!("{name}:{k}")).collect::<Vec<_>>();
     let words = |w: &[&str]| w.iter().map(|&s| s.to_owned()).collect::<Vec<_>>();
@@ -471,7 +449,6 @@ pub(super) fn vmx_required(floor: VmxFloor) -> BTreeSet<String> {
     .collect()
 }
 
-/// The set written for vector `unit`, from the converter's candidates.
 pub(super) fn vmx_set(unit: &str, conversion: &Conversion) -> PpuReferenceSet {
     let candidates = conversion.candidates.get(unit).cloned().unwrap_or_default();
     let floor = vmx_floor(unit);

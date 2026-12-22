@@ -20,7 +20,6 @@ fn rchcnt_reads_the_messages_waiting_in_the_units_mailbox() {
             .expect("registered mailbox")
             .force_send(message);
     }
-    // `rchcnt r3, SPU_RdInMbox` then `stop`.
     let program = [((0x00F << 21) | (u32::from(SPU_RD_IN_MBOX) << 7) | 3), 0];
     let unit = rt.register_unit_with(|id| {
         assert_eq!(

@@ -73,7 +73,6 @@ fn a_local_store_write_and_mailbox_yield_have_typed_footprints() {
     assert!(footprint.registers.contains(&3));
     assert!(!footprint.local_store);
 
-    // An empty mailbox stalls the read: no effect, and no register.
     let mut state = initial.clone();
     let outcome = execute(&mailbox, &mut state, UnitId::new(0));
     let stalled = SpuObservation::capture(&state, &outcome);
@@ -92,7 +91,6 @@ fn a_local_store_write_and_mailbox_yield_have_typed_footprints() {
         .violations(&initial, &premature_write)
         .contains(&SpuObservationComponent::Registers));
 
-    // A waiting message is read into RT and popped by one effect.
     let mut waiting = initial.clone();
     waiting.channels.in_mbox = vec![0x0000_0007];
     let mut state = waiting.clone();

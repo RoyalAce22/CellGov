@@ -27,8 +27,7 @@ const THREE_OPS: [FakeOp; 3] = [
 
 const GUEST_FAULT_CODE: u32 = 0x0000_0700;
 
-/// A unit that yields a discarded batch every time it runs, and stays
-/// runnable so a driver that absorbs the fault spins to the step cap.
+/// The unit stays runnable after a discarded batch, so ignoring the fault reaches the step cap.
 #[derive(Clone)]
 struct FaultingUnit {
     id: UnitId,
@@ -64,7 +63,6 @@ impl ExecutionUnit for FaultingUnit {
     fn snapshot(&self) {}
 }
 
-/// A unit parked with nothing queued to wake it.
 #[derive(Clone)]
 struct ParkedUnit {
     id: UnitId,
@@ -132,8 +130,6 @@ fn a_single_unit_workload_never_opens_a_branching_point_window() {
 
 #[test]
 fn the_step_cap_closes_a_window_that_never_opened_and_names_itself_a_bound() {
-    // The single unit needs 3 steps and never branches; the cap refuses
-    // the 3rd.
     let mut rt = runtime(1, 2, &THREE_OPS);
     let e = open_window(&mut rt, WindowStart::FirstBranchingPoint)
         .expect_err("a single-unit workload has no branching point");
@@ -187,9 +183,6 @@ fn a_faulting_unit_stops_the_drive_at_the_step_its_batch_was_discarded_on() {
     );
 }
 
-/// Nothing is runnable and nothing is queued to wake the unit. The
-/// drive reports the deadlock [`run_to_stall`] reports, not a refused
-/// step.
 #[test]
 fn a_parked_boot_is_a_deadlock_as_run_to_stall_reads_it() {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(100), 100);

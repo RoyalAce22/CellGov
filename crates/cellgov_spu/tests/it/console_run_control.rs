@@ -1,10 +1,5 @@
-//! SPU run control held to the `spu_run_control` probe's committed
-//! capture: a met halt, a store over instructions ahead of it, branches
-//! that set the interrupt-enable bit, and the SPRs, each run once on a
-//! raw SPU. Where CellGov models the console's answer, the tests assert
-//! agreement. They name the two answers it does not model: the
-//! instructions a halt lets run before it stops the SPU, and the fetched
-//! lines a store does not reach.
+//! Replays `spu_run_control`, including cases whose console results depend on
+//! instruction fetch or halt timing.
 
 use cellgov_exec::{ExecutionContext, ExecutionUnit, YieldReason};
 use cellgov_mem::GuestMemory;
@@ -14,7 +9,6 @@ use cellgov_time::Budget;
 
 use crate::asm::{ai, il, rdch};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_run_control";
 
 const ENTRIES: usize = 21;
@@ -25,7 +19,6 @@ const PATCH_AT: u32 = 0xF000;
 const UNSTORED: u32 = 0xEEEE_EEEE;
 /// The stop code of the quadword the prefetch entries store over X.
 const PATCH_STOP: u32 = 0x3100;
-/// The bytes of one fetched line.
 const LINE: u32 = 0x80;
 
 /// One entry's record: (SPU_Status, SPU_NPC, class 0 status, slots).
@@ -58,7 +51,6 @@ fn console() -> Vec<Record> {
         .collect()
 }
 
-/// Words placed at increasing addresses from an entry's base.
 struct Code {
     pc: u32,
     words: Vec<(u32, u32)>,
@@ -298,13 +290,9 @@ fn mfspr_reads_zero_and_mtspr_has_no_effect_as_on_the_console() {
     assert_eq!(slot, record.slot);
 }
 
-/// The console's fetch holds the line of the store and the line after it:
-/// a store to X in either runs the old X, a store past them or behind
-/// `sync` runs the new X, and `dsync` leaves the old one. CellGov's
-/// fetch sees every store, so it runs the new X where the console ran
-/// the old one.
 #[test]
 fn a_store_over_the_next_fetched_line_is_not_seen_on_the_console_only() {
+    // The console can run a fetched copy of X after a store changes X in local store.
     let console = console();
     let mut held = 0;
     for (k, d, fence) in PREFETCH {
@@ -336,9 +324,6 @@ fn a_store_over_the_next_fetched_line_is_not_seen_on_the_console_only() {
     assert_eq!(held, 5, "16, 32, 64 and 15 quadwords ahead, and sync");
 }
 
-/// The console lets a met halt run on before it stops: in both slots the
-/// SPU ran three more instructions and stopped with SPU_NPC 16 bytes past
-/// the halt. CellGov stops at the halt, 4 bytes past it.
 #[test]
 fn a_met_halt_runs_on_before_it_stops_on_the_console_only() {
     let console = console();

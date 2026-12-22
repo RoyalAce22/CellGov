@@ -1,11 +1,5 @@
-//! CellGov's SPU issue timing against the `spu_issue_runout` probe's
-//! console capture: ten loops timed with the decrementer, run through
-//! the execution unit. Six run lnop, lqa or stqa, alone or paired with
-//! nop; four run lnop or lqa with and without sixteen 16 KB gets in
-//! flight. Each loop must take the console's cycles an iteration, except
-//! the lqa loop beside the gets, which the model times as without them.
-//! Every build runs the 65536-iteration loops at 1024 iterations; a
-//! release build also runs them at 8192.
+//! Replays `spu_issue_runout` loops, including loops with DMA in flight. CellGov's
+//! model omits local-store contention between DMA and the SPU.
 
 use cellgov_core::Runtime;
 use cellgov_mem::GuestMemory;
@@ -15,10 +9,8 @@ use cellgov_time::Budget;
 
 use crate::support::run_to_stop;
 
-/// One run of a block: `words` repeated `times` times.
 pub(crate) type Run = (&'static [u32], usize);
 
-/// A program block: its local-store address and its runs.
 pub(crate) type Block = (u32, &'static [Run]);
 
 /// `tests/micro/spu/spu_issue_runout/spu/main.S` as the SPU assembler
@@ -200,7 +192,6 @@ const fn tail_wait(store: u32, wait_store: u32, next: u32) -> [u32; 12] {
     ]
 }
 
-/// The loops the probe times, and the iterations of each.
 const CASES: usize = 10;
 const ITERATIONS: [u64; CASES] = [65536, 65536, 65536, 65536, 65536, 65536, 512, 512, 512, 512];
 
@@ -212,7 +203,6 @@ const LQA_ALONE: usize = 9;
 /// wait.
 const WAIT_SLOTS: [(usize, usize); 2] = [(6, 10), (8, 11)];
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_issue_runout";
 
 /// The console's decrementer count in each of `slots` slots, from a
@@ -314,7 +304,6 @@ pub(crate) fn run_blocks(
         .collect()
 }
 
-/// The cases that run 65536 iterations on the console.
 const LONG_CASES: usize = 6;
 
 /// CellGov's cycles an iteration of each case, with each 65536-iteration
@@ -370,8 +359,6 @@ fn every_runout_loop_takes_the_consoles_cycles_an_iteration() {
     );
 }
 
-/// The model leaves out local-store contention with DMA: on the console
-/// the gets slow a loop of loads, and in CellGov they do not.
 #[test]
 fn the_model_times_loads_beside_gets_as_loads_alone() {
     let (cellgov, console) = cycles();
@@ -382,8 +369,6 @@ fn the_model_times_loads_beside_gets_as_loads_alone() {
     assert_eq!(cellgov[LQA_BESIDE_GETS], cellgov[LQA_ALONE]);
 }
 
-/// Eight times the short run's iterations: too slow for a debug build, so
-/// only the release run holds it.
 #[test]
 #[cfg_attr(
     debug_assertions,

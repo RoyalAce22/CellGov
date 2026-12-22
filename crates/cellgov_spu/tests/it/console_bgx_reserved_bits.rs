@@ -5,7 +5,6 @@
 
 use crate::support::{assert_cases, assert_console_stop, console_end, run_probe_program};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_bgx_reserved_bits";
 
 /// `tests/micro/spu/spu_bgx_reserved_bits/spu/main.S` as the SPU assembler

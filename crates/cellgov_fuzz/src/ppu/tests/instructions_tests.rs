@@ -265,7 +265,6 @@ fn undeclared_descriptor_relation_is_a_visible_finding() {
         DivergenceClass::ReferenceDisagreement
     );
     assert_eq!(report.findings[0].fingerprint.outcome, None);
-    // Nothing was compared, so no component is named.
     assert_eq!(report.findings[0].fingerprint.component, None);
 }
 

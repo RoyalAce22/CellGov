@@ -81,7 +81,6 @@ fn a_second_outbound_message_waits_for_the_first_to_be_read() {
 /// [CBE-Handbook p:447 s:17.1.6] a blocked access stalls until the channel changes.
 #[test]
 fn a_dma_completion_does_not_wake_a_mailbox_read() {
-    // A put, then a read of the empty inbound mailbox.
     let program = [wrch(MFC_CMD, 2), rdch(5, SPU_RD_IN_MBOX), 0];
     let (mut rt, unit) = runtime_with(&program, RuntimeMode::FullTrace);
     assert_eq!(step(&mut rt), Some(YieldReason::DmaSubmitted));
@@ -119,7 +118,6 @@ fn a_mailbox_message_does_not_wake_a_tag_status_read() {
         Some(UnitStatus::Blocked),
         "a message is not the tag status the read waits for"
     );
-    // The put's completion ends the wait, and the read runs again.
     let mut last = None;
     while let Some(reason) = step(&mut rt) {
         last = Some(reason);
@@ -128,7 +126,6 @@ fn a_mailbox_message_does_not_wake_a_tag_status_read() {
     assert_eq!(spu(&rt, unit).state().reg_word(5), 1 << 1);
 }
 
-/// Two waiting messages leave in order, one read per step.
 #[test]
 fn two_reads_take_two_messages_in_order() {
     let program = [rdch(5, SPU_RD_IN_MBOX), rdch(6, SPU_RD_IN_MBOX), 0];
@@ -142,10 +139,9 @@ fn two_reads_take_two_messages_in_order() {
     assert_eq!((state.reg_word(5), state.reg_word(6)), (0xA, 0xB));
 }
 
-/// The fault-driven mode skips per-step arbitration for most yields; a
-/// channel stall still parks the unit.
 #[test]
 fn a_channel_stall_parks_in_the_fault_driven_mode() {
+    // Fault-driven mode skips per-step arbitration for most yields.
     let program = [rdch(5, SPU_RD_IN_MBOX), 0];
     let (mut rt, unit) = runtime_with(&program, RuntimeMode::FaultDriven);
     assert_eq!(step(&mut rt), Some(YieldReason::ChannelStall));

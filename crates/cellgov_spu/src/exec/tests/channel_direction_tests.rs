@@ -11,7 +11,6 @@ use cellgov_ps3_abi::hw::spu::{channel_direction, ChannelDirection};
 const READ: [u8; 12] = [
     0x00, 0x03, 0x04, 0x08, 0x0B, 0x0C, 0x0D, 0x0F, 0x18, 0x19, 0x1B, 0x1D,
 ];
-/// The write and write-blocking channels.
 const WRITE: [u8; 16] = [
     0x01, 0x02, 0x07, 0x09, 0x0E, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x1A, 0x1C, 0x1E,
 ];
@@ -96,11 +95,8 @@ const RDCH_R7_MFC_LSA: u32 = (0x00D << 21) | (0x10 << 7) | 7;
 /// `nop`: RR opcode 0x201.
 const NOP: u32 = 0x201 << 21;
 
-/// `stop 0x123`.
 const STOP_0X123: u32 = 0x123;
 
-/// A wrong-direction rdch does not stop the unit: it runs on to the next
-/// stop, with the read's zeros in its register.
 #[test]
 fn a_unit_that_meets_a_wrong_direction_rdch_runs_on() {
     use crate::SpuExecutionUnit;

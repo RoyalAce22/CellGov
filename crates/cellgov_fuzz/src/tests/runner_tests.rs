@@ -1,5 +1,4 @@
-//! The campaign runner, driven through a sequential host that records
-//! what the run asked of it.
+//! Campaign runner tests with a sequential host that records calls.
 
 use super::*;
 
@@ -71,8 +70,6 @@ fn request(artifacts_dir: &std::path::Path) -> CampaignRequest {
     }
 }
 
-/// A 100-case range is two batches, and the two together count what one
-/// engine run over the whole range counts.
 #[test]
 fn a_two_batch_campaign_runs_through_the_library_and_adds_up_to_one_run() {
     let scratch = cellgov_testkit::scratch::scratch_labeled("runner_two_batches");
@@ -109,8 +106,6 @@ fn a_two_batch_campaign_runs_through_the_library_and_adds_up_to_one_run() {
     );
 }
 
-/// The run asks the deadline before each batch, and a run it ends reports
-/// itself cancelled.
 #[test]
 fn a_deadline_before_the_second_batch_leaves_the_run_cancelled() {
     let scratch = cellgov_testkit::scratch::scratch_labeled("runner_deadline");
@@ -125,8 +120,6 @@ fn a_deadline_before_the_second_batch_leaves_the_run_cancelled() {
     assert_eq!(run.outcome(), CampaignOutcome::Cancelled);
 }
 
-/// A store failure reaches the host once per finding, leaves each record
-/// unstored, and does not stop the run.
 #[test]
 fn every_unstored_finding_is_told_to_the_host_and_ranks_the_run() {
     let scratch = cellgov_testkit::scratch::scratch_labeled("runner_unstored");
@@ -243,8 +236,6 @@ fn host_workers_preserve_the_selected_shard_across_batches() {
     assert_eq!(observed, expected);
 }
 
-/// A sequence campaign writes one fixture per retained relation finding,
-/// and each fixture parses back and still separates its row.
 #[test]
 fn a_sequence_campaign_stores_each_relation_finding_as_a_replayable_fixture() {
     use crate::seeded::{seed, SeededDefect};
@@ -274,8 +265,6 @@ fn a_sequence_campaign_stores_each_relation_finding_as_a_replayable_fixture() {
         .stored_reproduced
         .iter()
         .any(|replay| replay.name == "seeded-partner-write"));
-    // Two runs of the same campaign write the same fixtures, and the
-    // second finds each already in place.
     let mut again = RecordingHost::default();
     run_campaign(&plan, &mut again).expect("runs");
     assert!(again.failures.is_empty(), "{:?}", again.failures);

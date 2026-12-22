@@ -1,22 +1,10 @@
-//! Collision-quality tests for the SPU multilinear construction:
-//!
-//! - the side conditions of its proof
-//! - the one-bit flips of every lane, and the two-bit flips of a named
-//!   lane subset
-//! - the lane and register swaps
-//! - the structured input shapes
-//!
-//! The PPU's tests flip every pair of bits over its 40 lanes. The SPU
-//! has 263 lanes, about 1.4 * 10^8 bit pairs, so the pairwise tests run
-//! over [`PAIR_LANES`]: the first and last registers, which hold every
-//! position a register lane takes, and every lane that is not a register.
+//! State-hash tests for the SPU. The pairwise tests sample lanes because a full sweep covers about 140 million bit pairs.
 
 use super::*;
 use crate::state::SpuState;
 use cellgov_sync::ReservedLine;
 use std::collections::BTreeSet;
 
-/// One bit of one lane.
 #[derive(Clone, Copy, Debug)]
 struct Flip {
     lane: usize,
@@ -48,7 +36,6 @@ fn pair_flips() -> Vec<Flip> {
         .collect()
 }
 
-/// SplitMix64 over `state`.
 fn splitmix64(state: &mut u64) -> u64 {
     *state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
     let mut z = *state;
@@ -71,8 +58,6 @@ fn patterned() -> [u64; LANE_COUNT] {
 fn bases() -> Vec<[u64; LANE_COUNT]> {
     vec![[0u64; LANE_COUNT], [u64::MAX; LANE_COUNT], patterned()]
 }
-
-// --- Part 1: the side conditions of the collision bound ---
 
 #[test]
 fn keys_are_the_indexed_key_stream_from_the_seed() {
@@ -114,7 +99,6 @@ fn no_two_multiplier_keys_cancel_modulo_2_pow_65() {
     }
 }
 
-/// The number of states [`for_each_single_bit_state`] visits.
 const SINGLE_BIT_STATES: usize = 128 * (SPU_REG_COUNT + 1) + 2 * 32 + 1 + (42 - 7) + 1 + 1;
 
 /// Visits every state that sets one bit of one hashed field, plus the two
@@ -206,8 +190,6 @@ fn lanes_place_each_field_at_its_index() {
     assert_eq!(l[256..], [7, 9, 0x3_ffff, 1, 0x40, 1, 0x3000_1080]);
 }
 
-// --- Part 2: structural tests over every base ---
-
 #[test]
 fn every_single_bit_flip_changes_the_hash() {
     for (b, base) in bases().iter().enumerate() {
@@ -218,8 +200,6 @@ fn every_single_bit_flip_changes_the_hash() {
     }
 }
 
-/// The accumulator change of each flip in `flips` over `base`, as
-/// [`accumulate`] computes it.
 fn deltas(base: &[u64; LANE_COUNT], flips: &[Flip]) -> Vec<u128> {
     let acc = accumulate(base);
     flips
@@ -335,8 +315,6 @@ fn every_register_swap_of_a_state_changes_the_hash() {
     assert_eq!(swaps, 128 * 127 / 2);
 }
 
-// --- Part 3: structured shapes, pairwise ---
-
 fn assert_pairwise_distinct(mut hashes: Vec<u64>, what: &str) {
     let n = hashes.len();
     hashes.sort_unstable();
@@ -386,8 +364,6 @@ fn state_hash_is_the_multilinear_hash_of_its_lanes() {
     });
     assert_eq!(states, SINGLE_BIT_STATES);
 }
-
-// --- The scheme id ---
 
 #[test]
 fn scheme_id_wire_format_golden() {

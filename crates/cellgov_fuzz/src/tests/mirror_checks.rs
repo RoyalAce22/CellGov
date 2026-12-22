@@ -1,5 +1,4 @@
-//! Checks that the PPU and SPU tests share: each ISA's named test calls one
-//! of these with its own engine, so a failure still names the ISA.
+//! Shared PPU and SPU campaign checks.
 
 use std::collections::BTreeSet;
 
@@ -12,13 +11,10 @@ use crate::{
     GenerationStrategy, InstructionIdentity, RunOutcome,
 };
 
-/// An instruction engine's entry point with its default words.
 pub(crate) type RunInstructions = fn(FuzzConfig) -> FuzzRun;
 
-/// An instruction engine's entry point with substituted case words.
 pub(crate) type RunInstructionsWith = fn(FuzzConfig, Option<&[u32]>) -> FuzzRun;
 
-/// An instruction engine's per-case word draw.
 pub(crate) type InstructionCaseWords = fn(FuzzConfig, u64) -> Result<Vec<u32>, FuzzError>;
 
 fn schedule(count: u64) -> CampaignSchedule {
@@ -28,8 +24,6 @@ fn schedule(count: u64) -> CampaignSchedule {
     }
 }
 
-/// Asserts that `word` replaces the generated word of every case, and that
-/// the generator's own draw for those cases is not `word`'s kind alone.
 pub(crate) fn assert_substituted_word_replaces_every_case(
     run: RunInstructions,
     run_with: RunInstructionsWith,
@@ -51,8 +45,6 @@ pub(crate) fn assert_substituted_word_replaces_every_case(
     assert_eq!(substituted.report.instruction_kinds, only);
 }
 
-/// Asserts that a raw-word case is the generator's draw and that every
-/// structured case is one word that `decodes` accepts.
 pub(crate) fn assert_raw_case_words_draw_and_structured_words_decode(
     case_words: InstructionCaseWords,
     decodes: fn(u32) -> bool,
@@ -81,8 +73,6 @@ pub(crate) fn assert_raw_case_words_draw_and_structured_words_decode(
     }
 }
 
-/// Asserts that a campaign of zero cases is a typed configuration refusal
-/// that runs no case.
 pub(crate) fn assert_zero_case_campaign_refused(run: RunInstructions) {
     let refused = run(FuzzConfig {
         schedule: schedule(0),
@@ -136,7 +126,6 @@ pub(crate) fn assert_sweep_covers(
     }
 }
 
-/// Returns the smoke campaign called `name`.
 pub(crate) fn smoke_campaign(name: &str) -> SmokeCampaign {
     *SMOKE_CAMPAIGNS
         .iter()
@@ -163,8 +152,6 @@ pub(crate) fn assert_structured_floor(
     campaign
         .check_coverage(&report)
         .unwrap_or_else(|error| panic!("{error}"));
-    // A kind no case runs is under the floor: a kind the registry gains
-    // fails the set until a case reaches it.
     let kind = *report.instruction_kinds.first().expect("a kind ran");
     report.instruction_kinds.remove(&kind);
     assert!(
@@ -179,7 +166,6 @@ pub(crate) fn assert_structured_floor(
         ),
         "{name}: one kind removed"
     );
-    // A kind outside the registry does not count toward the registry's kinds.
     report.instruction_kinds.insert(foreign);
     assert!(
         matches!(
@@ -206,7 +192,6 @@ pub(crate) fn assert_structured_floor(
         ),
         "{name}: {dropped:?} removed"
     );
-    // A relation the run records with a zero count did not execute.
     report.metamorphic_executions.insert(dropped, 0);
     assert!(
         matches!(

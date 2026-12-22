@@ -1,6 +1,4 @@
-//! An exploration names the MFC exception a run raised: the run stalls
-//! like any other, so the result's line is the only place the cause
-//! survives.
+//! The exploration report preserves the cause of an MFC exception after the run stalls.
 
 use crate::backtrack::explore_backtrack;
 use crate::config::ExplorationConfig;
@@ -14,8 +12,6 @@ use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitSta
 use cellgov_mem::GuestMemory;
 use cellgov_time::{Budget, InstructionCost};
 
-/// Spends `wait` one-tick steps, queues one command the MFC refuses,
-/// then finishes.
 #[derive(Clone)]
 struct RefusedCommandUnit {
     id: UnitId,
@@ -71,11 +67,8 @@ impl ExecutionUnit for RefusedCommandUnit {
     }
 }
 
-/// Two writers over disjoint bytes, so the workload branches, and a unit
-/// that queues a refused command once both finish.
-///
-/// Every step costs one tick, so the run stops with nothing runnable
-/// before the queue reaches the refused command: only a drain reaches it.
+/// The last unit queues the refused command after both writers finish.
+/// The run stalls before the queue reaches the command, so the driver must drain it.
 fn refusing_runtime() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 100);
     for (imm, addr) in [(0xAA, 0), (0xBB, 8)] {

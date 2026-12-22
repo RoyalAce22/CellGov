@@ -25,38 +25,10 @@ fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
         reference_has_captures(),
         "no PPU probe has a capture under the reference profile"
     );
+    // The older vector probes omit a destination VR or VSCR read-back.
+    // The older float probes omit the second data word.
+    // The probe tables show which addresses exceed the vector window.
     let skipped: Vec<(Skip, usize)> = skips(&captured_probes()).into_iter().collect();
-    // - WritesUnrecorded: the lswx case that copies the buffer's address
-    //   into a register it does not record, and the 14 stfs cases of the
-    //   older float probes that record one data doubleword of the region.
-    //   The other 219 are cases of the older vector probes: a vspltisw
-    //   that fills a VR the case does not record, or an mtvscr with no
-    //   mfvscr read-back after the words.
-    // - Ended: the tdi and twi cases that trapped; the lq and lswi cases,
-    //   whose address move is an `or`; the four invalid or unmapped lswx
-    //   forms; and the lwz and stw cases at a null or low address. Each
-    //   one ended the console run.
-    // - OtherUnit: among others, the three cases of the branch probe whose
-    //   one word is a branch, the 1153 b and bc cases of the condition
-    //   bit probe, whose first word is a branch, the 95 addi cases of
-    //   the add and subtract sweep, since addi is not one of its units,
-    //   and for the same reason the 48 addi cases of the first fixed-point
-    //   edge-cross probe.
-    // - Memory: the 144 store cases of the vector load and store sweep,
-    //   which record the doublewords around a block past the data region.
-    //   Also the 128 floating-point store cases of the store offset and
-    //   FPSCR-state probe that record a doubleword past the data region,
-    //   and the 64 cases of the floating-point store edge-cross probe,
-    //   which store into the buffer past the data region.
-    // - Refused: the 142 load cases of that sweep whose address lies past
-    //   the data region; its lvsl and lvsr cases and its two aligned right
-    //   loads touch no storage and convert. Also the 22 doubleword-misaligned
-    //   floating-point load cases whose doubleword ends past the data
-    //   region, and the 56 cases of the floating-point load edge-cross
-    //   probe, whose address lies past the data region.
-    // - Flow: the two bcctr probes that move SPRs around a branch, the six
-    //   cases of the branch probe that move LR or CTR around a branch, and
-    //   the bl case of the condition bit probe, which moves LR around it.
     assert_eq!(
         skipped,
         [

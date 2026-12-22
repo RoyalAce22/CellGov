@@ -1,11 +1,4 @@
-//! `schedules_refused` against the `schedules_truncated` it sits inside.
-//!
-//! Both tallies answer for alternates. A refusal is one way an alternate
-//! truncates, so the refused count is a subset of the truncated one, and
-//! neither can exceed the number of alternates the search recorded.
-//! `report.rs` prints the two numbers and nothing recomputes them, so a
-//! baseline counted into one tally and not the other breaks no exit
-//! code.
+//! Refusals are a subset of alternate truncations. Baseline stops never enter either count.
 
 #![allow(
     clippy::unwrap_used,
@@ -23,12 +16,9 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_testkit::world::{CountingUnit, WritingUnit};
 use cellgov_time::Budget;
 
-/// The byte the order of two units decides the value of. Guest memory
-/// starts zeroed, so a unit reads zero here unless the writer went
-/// first.
+/// Memory starts at zero, so the read changes only if the writer runs first.
 const GATE: u64 = 32;
 
-/// A baseline that faults on its first step, with no alternate to run.
 fn baseline_faults_alone() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(4), 200);
     rt.register_unit_with(|id| {
@@ -37,11 +27,7 @@ fn baseline_faults_alone() -> Runtime {
     rt
 }
 
-/// A baseline that finishes and an alternate that faults.
-///
-/// The writer holds the lower id, so the baseline sets the gate before
-/// the faulter reads it and runs itself out. Reversing the pair is the
-/// alternate, and it faults.
+/// The writer's lower id puts its store before the read in the baseline.
 fn an_alternate_faults() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(4), 200);
     let gate = ByteRange::new(GuestAddr::new(GATE), 1).unwrap();
@@ -52,19 +38,10 @@ fn an_alternate_faults() -> Runtime {
     rt
 }
 
-/// The indexed store below strides by the memory size, so any index
-/// past zero addresses memory the commit pipeline refuses.
+/// A stride of one full memory size makes any nonzero index invalid.
 const MEMORY: usize = 64;
 
-/// A baseline that finishes and an alternate the commit pipeline
-/// refuses.
-///
-/// The indexed store takes its address from the gate byte, so the order
-/// of the two units decides whether that address is inside guest
-/// memory. The reader holds the lower id, so the baseline reads a zero
-/// gate and stores at `base`. The reversal reads `0xaa` first, indexes
-/// past the end of memory, and the commit refuses the write as out of
-/// range.
+/// The reader's lower id makes the baseline index zero. The reversal reads `0xaa` and stores out of range.
 fn an_alternate_is_refused() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(MEMORY), Budget::new(4), 200);
     rt.register_unit_with(|id| {
@@ -86,7 +63,6 @@ fn an_alternate_is_refused() -> Runtime {
     rt
 }
 
-/// No refusal anywhere, as the control.
 fn nothing_refuses() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(4), 200);
     rt.register_unit_with(|id| CountingUnit::new(id, 2));
@@ -94,8 +70,6 @@ fn nothing_refuses() -> Runtime {
     rt
 }
 
-/// What the two tallies promise each other, and what each promises the
-/// records it summarizes.
 fn hold_the_tally(name: &str, result: &ExplorationResult) {
     assert!(
         result.schedules_refused <= result.schedules_truncated,
@@ -116,8 +90,7 @@ fn hold_the_tally(name: &str, result: &ExplorationResult) {
         result.schedules_truncated, recorded,
         "{name}: the tally and the records disagree",
     );
-    // Derived from the records: the first assertion above holds for a
-    // count stuck at zero, and this one does not.
+    // Comparing against the records detects a tally stuck at zero.
     let refused = result
         .schedules
         .iter()
@@ -170,8 +143,6 @@ fn a_faulting_baseline_with_no_alternate_counts_neither() {
     }
 }
 
-/// The case that keeps the ones above from passing on a tally stuck at
-/// zero.
 #[test]
 fn a_faulting_alternate_truncates_without_refusing() {
     let result = explore_window(an_alternate_faults, &ExplorationConfig::default());
@@ -194,9 +165,6 @@ fn a_faulting_alternate_truncates_without_refusing() {
     );
 }
 
-/// The one case that moves the refused count: the others leave it at
-/// zero, so without this one a search that never counted a refusal
-/// would satisfy the file.
 #[test]
 fn a_refused_alternate_raises_the_refused_count() {
     let result = explore_window(an_alternate_is_refused, &ExplorationConfig::default());

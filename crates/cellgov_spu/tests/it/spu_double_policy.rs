@@ -10,7 +10,6 @@ use cellgov_spu::state::SpuState;
 use crate::asm::rr_named;
 use crate::support::{assert_no_differences, quad, slots, words};
 
-/// The probe whose console capture this file replays.
 const CAPTURE: &str = "spu_double_policy";
 
 /// The probe's case count; each case is 16 words.

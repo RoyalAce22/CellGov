@@ -1,17 +1,5 @@
-//! Whether a host write resolves against the space it landed in.
-//!
-//! Equal numeric addresses in two spaces are different memory, and a
-//! shared mapping is how one span of bytes shows up in both. The
-//! runtime lands some host writes outside the space of the unit whose
-//! step they belong to: a wake continuation lands in the waiter's
-//! space, and a timer expiry's repair write in the expiring waiter's
-//! space. A widening of such a write through the stepping unit's space
-//! looks for the range in the wrong views and finds none. A unit's own
-//! access to the sibling view still meets the write, because
-//! `expand_aliases` widens that access from the unit's own space. Two
-//! host writes in two spaces have no second chance: they prune, and
-//! that is a false independence. So `StepFootprint::note_host_writes`
-//! widens each entry through the space the record carries.
+//! Host writes can land outside the stepping unit's address space.
+//! Using the step's space for alias expansion can miss a conflict between two such writes.
 
 #![allow(
     clippy::unwrap_used,
@@ -31,8 +19,6 @@ const MAPPING_ID: u64 = 4;
 
 /// One span of bytes mapped into both spaces, at different addresses.
 fn two_spaces_sharing_a_mapping() -> Runtime {
-    // The boot region stops well below both view bases, so neither
-    // view overlaps it.
     let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(4), 100);
     rt.create_address_space(CHILD).unwrap();
     // `register_shared_mapping` installs each view's region itself.
@@ -95,11 +81,9 @@ fn a_units_own_range_still_widens_through_the_units_space() {
     );
 }
 
-/// Both sides are built by hand, so one widened side is enough for the
-/// pair to meet; in a run `expand_aliases` widens a unit's side from its
-/// own space.
 #[test]
 fn one_span_through_two_views_conflicts() {
+    // Widen one side to isolate alias expansion from a match on the raw addresses.
     let rt = two_spaces_sharing_a_mapping();
 
     let mut writer = StepFootprint {
@@ -132,10 +116,7 @@ fn one_span_through_two_views_conflicts() {
 const SEC_OUT: u64 = 0x100;
 const NSEC_OUT: u64 = 0x108;
 
-/// Calls `sys_time_get_current_time` once, then finishes.
-///
-/// It emits no effect of its own, so the out parameters reach the
-/// footprint through the published host writes or not at all.
+/// The unit emits no effects. Only host-write records can carry the syscall's out parameters.
 #[derive(Clone)]
 struct TimeCaller {
     id: cellgov_event::UnitId,
@@ -182,8 +163,6 @@ impl cellgov_exec::ExecutionUnit for TimeCaller {
     }
 }
 
-/// The consumer half: the other cases read
-/// `Runtime::shared_alias_ranges_in` directly.
 #[test]
 fn a_published_host_write_reaches_the_footprint_with_its_space() {
     let mut rt = two_spaces_sharing_a_mapping();

@@ -142,7 +142,6 @@ fn a_long_random_instruction_stream_keeps_the_accumulator_current() {
         let Ok(insn) = crate::decode::decode(raw) else {
             continue;
         };
-        // Each instruction runs from a fresh PC with any stop cleared.
         s.pc = (next(&mut rng) as u32) & 0x3_fffc;
         s.stop = None;
         let _ = crate::exec::execute(&insn, &mut s, UnitId::new(0));

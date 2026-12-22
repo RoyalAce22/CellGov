@@ -1,15 +1,5 @@
-//! Whether a wake an LV2 handler performs reaches the relation.
-//!
-//! The write half of this lives in `lv2_out_param.rs`. A handler can
-//! also send a mailbox message, which lands no guest byte and releases
-//! a parked unit. `sys_spu_thread_write_in_mbox` is the one arm that
-//! does. A record of the writes alone cannot see it.
-//!
-//! Both halves ride the same record of what the dispatch applied. The
-//! send answers to the mailbox clause every unit-emitted send already
-//! answers to, and to the wake clause as well. The handler's send reads
-//! the target's status alone and releases its park, so a park no
-//! mailbox pairs ends with that send.
+//! LV2 mailbox sends release parks without a guest write.
+//! The handler checks the target's status, so it can wake a unit parked for another reason.
 
 #![allow(
     clippy::unwrap_used,
@@ -41,21 +31,17 @@ const RECEIVER: UnitId = UnitId::new(0);
 const SENDER: UnitId = UnitId::new(1);
 const LONER: UnitId = UnitId::new(2);
 
-/// The control pair of both relation tests.
 const LONER_CONTROL: UnitPair = (
     RECEIVER,
     LONER,
     "the loner writes bytes the receiver never reads, and sends nothing",
 );
 
-/// The handler sends to the mailbox keyed by the target unit's id.
 fn receiver_mailbox() -> MailboxId {
     MailboxId::new(RECEIVER.raw())
 }
 
-/// A second mailbox, which no handler fills. The receiver parks on this
-/// one in the workload that shows how the release ignores the park's
-/// reason. Its raw value is the registry's next sequential id.
+/// This mailbox has the next registry id. The handler never fills it.
 fn spare_mailbox() -> MailboxId {
     MailboxId::new(1)
 }
@@ -64,7 +50,6 @@ fn elsewhere_range() -> ByteRange {
     ByteRange::new(GuestAddr::new(64), 8).unwrap()
 }
 
-/// Waits on `wait_on`, then finishes once it runs again.
 #[derive(Clone)]
 struct Waiter {
     id: UnitId,
@@ -110,9 +95,7 @@ impl ExecutionUnit for Waiter {
     }
 }
 
-/// Calls `sys_spu_thread_write_in_mbox` once, then finishes.
-///
-/// It emits no effect of its own: the send is the handler's.
+/// The unit emits no send effect of its own: the LV2 handler sends the message.
 #[derive(Clone)]
 struct MbSender {
     id: UnitId,
@@ -160,8 +143,6 @@ impl ExecutionUnit for MbSender {
     }
 }
 
-/// A waiter parked on its mailbox, the unit whose syscall fills it, and
-/// one unit that shares nothing with either.
 fn workload() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(256), Budget::new(BUDGET), STEP_CAP);
     let receiver = rt.register_unit_with(|id| Waiter {
@@ -178,9 +159,7 @@ fn workload() -> Runtime {
         "the handler sends to the mailbox keyed by the receiver's id",
     );
 
-    // `dispatch_write_mb` sends only for a thread whose group is
-    // running. The arm refuses with ESRCH at `Created`, so this
-    // workload puts the group in `Running`.
+    // The LV2 handler returns ESRCH until the thread group is running.
     let groups = rt.lv2_host_mut().thread_groups_mut();
     let group = groups.create(1).unwrap();
     groups.get_mut(group).unwrap().state = GroupState::Running;
@@ -198,11 +177,7 @@ fn workload() -> Runtime {
     rt
 }
 
-/// The same three units, with the receiver parked on a mailbox no
-/// handler fills.
-///
-/// `Runtime::apply_lv2_effects` reads the target's status alone, so this
-/// park ends too, and no mailbox pairs the two steps.
+/// The receiver waits on a different mailbox to isolate the wake dependency.
 fn workload_parked_elsewhere() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(256), Budget::new(BUDGET), STEP_CAP);
     let receiver = rt.register_unit_with(|id| Waiter {
@@ -335,8 +310,6 @@ fn the_release_ends_a_park_on_a_mailbox_the_handler_never_fills() {
     );
 }
 
-/// The mailbox clause alone would call these two steps independent, and
-/// prune the order where the receiver never runs again.
 #[test]
 fn the_relation_holds_the_sender_against_a_park_no_mailbox_pairs() {
     let mut rt = workload_parked_elsewhere();

@@ -1,5 +1,3 @@
-//! Tests committed-memory read footprints across PPU execution paths.
-
 use cellgov_fuzz::ppu_paths::{first_path_divergence, run_all_paths, PpuExecutionPath};
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ppu::state::PpuState;

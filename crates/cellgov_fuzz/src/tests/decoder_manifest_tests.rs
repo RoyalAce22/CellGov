@@ -52,10 +52,9 @@ fn sample_manifest() -> DecoderCampaignManifest {
     manifest
 }
 
-/// The committed manifest is byte for byte the one the sample campaign
-/// serializes. `CELLGOV_REGENERATE=1` writes it instead.
 #[test]
 fn the_committed_decoder_manifest_matches_the_sample_campaign() {
+    // Set `CELLGOV_REGENERATE=1` to write the manifest.
     let rendered = format!(
         "{}\n",
         serde_json::to_string(&sample_manifest()).expect("manifest serializes")

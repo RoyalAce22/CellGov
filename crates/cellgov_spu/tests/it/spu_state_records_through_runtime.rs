@@ -80,7 +80,6 @@ fn each_retired_spu_instruction_traces_its_state_hash() {
         placed,
         [(unit, 0, 0), (unit, 1, 4), (unit, 2, 8), (unit, 3, 12)]
     );
-    // Each load writes a hashed register.
     assert_ne!(h[0].3, h[1].3);
     assert_ne!(h[1].3, h[2].3);
     // The stop writes only the stopped state and the PC, which no lane
@@ -152,7 +151,6 @@ fn a_fault_driven_run_traces_no_spu_state() {
 #[test]
 fn an_instruction_that_ends_the_step_is_traced_as_retired() {
     use cellgov_ps3_abi::hw::spu::{MFC_CMD, MFC_EAL, MFC_LSA, MFC_PUT, MFC_SIZE, MFC_TAG_ID};
-    // The `MFC_Cmd` write queues a put and ends the step.
     let program = [
         il(3, 0x100),
         wrch(MFC_LSA, 3),

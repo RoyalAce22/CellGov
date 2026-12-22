@@ -42,7 +42,6 @@ fn state(mask: u32, status: u32) -> SpuState {
 
 #[test]
 fn an_immediate_request_reads_the_masked_status_without_waiting() {
-    // Groups 1 and 2 are enabled; only group 1 is complete.
     let mut s = state(0b110, 0b010);
     request(&mut s, spu::MFC_TAG_UPDATE_IMMEDIATE);
     assert_eq!(read(&mut s), SpuStepOutcome::Continue);
@@ -115,7 +114,6 @@ fn a_new_request_replaces_an_unread_result() {
 /// [CBEA p:128 s:9.3.5] an immediate request cancels a waiting conditional request.
 #[test]
 fn an_immediate_request_cancels_a_waiting_conditional_one() {
-    // Group 1 is enabled and still queued.
     let mut s = state(0b010, 0);
     request(&mut s, spu::MFC_TAG_UPDATE_ALL);
     assert_eq!(s.channels.tag_update, Some(TagUpdateCondition::All));
@@ -123,7 +121,6 @@ fn an_immediate_request_cancels_a_waiting_conditional_one() {
     assert_eq!(s.channels.tag_update, None);
     assert_eq!(read(&mut s), SpuStepOutcome::Continue);
     assert_eq!(s.reg_word(4), 0);
-    // The group completes later; the cancelled request latches nothing.
     s.channels.tag_status = 0b010;
     s.channels.settle_tag_update();
     assert_eq!(s.channels.tag_status_read, None);
@@ -138,10 +135,10 @@ fn a_read_with_no_request_is_refused_by_name() {
     );
 }
 
-/// The `spu_mfc_command_edges` console capture: TS 11 requests no update
-/// and raises no error.
 #[test]
 fn a_reserved_update_condition_requests_no_update() {
+    // The `spu_mfc_command_edges` console capture: TS 11 requests no update
+    // and raises no error.
     let mut s = state(0b010, 0b010);
     s.set_reg_word_splat(7, spu::MFC_TAG_UPDATE_RESERVED);
     let out = execute(
@@ -190,8 +187,6 @@ fn a_request_that_never_reaches_the_channel_leaves_no_state() {
     );
 }
 
-/// Runs one step of a unit whose first word is `stop`, with `outstanding`
-/// tag groups still queued, and returns its latched status.
 fn step_entry(condition: TagUpdateCondition, mask: u32, outstanding: u32) -> Option<u32> {
     use crate::SpuExecutionUnit;
     use cellgov_exec::{ExecutionContext, ExecutionUnit};
@@ -209,7 +204,6 @@ fn step_entry(condition: TagUpdateCondition, mask: u32, outstanding: u32) -> Opt
 
 #[test]
 fn a_waiting_request_settles_at_step_entry_from_the_outstanding_groups() {
-    // Group 2 is still queued; group 1 landed.
     assert_eq!(
         step_entry(TagUpdateCondition::Any, 0b110, 0b100),
         Some(0b010)

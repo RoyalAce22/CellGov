@@ -1,10 +1,4 @@
-//! A prefix hash never reads as a divergence. Three pieces carry that
-//! rule, and each case below fails when one of them alone stops
-//! working:
-//!
-//! - [`StopReason::is_truncated`];
-//! - [`AlternateIteration::mark_baseline_truncated`];
-//! - the `DIVERGED` suppression both report formatters apply.
+//! A prefix hash cannot establish divergence.
 
 use crate::classify::{BaselineRun, ExplorationResult, OutcomeClass, ScheduleRecord};
 use crate::config::ExplorationConfig;
@@ -22,15 +16,10 @@ use strum::VariantArray;
 
 const BASELINE_HASH: u64 = 0x1111_1111_1111_1111;
 
-/// A hash that differs from [`BASELINE_HASH`], so a record carrying it
-/// reads as a divergence wherever nothing withdraws it.
 const OTHER_HASH: u64 = 0x2222_2222_2222_2222;
 
-/// One refused commit, which stands for every shape the pipeline
-/// gives. `a_refusal_of_any_shape_truncates` is what earns that.
 const REFUSED_COMMIT: CommitError = CommitError::OutOfRange { effect_index: 0 };
 
-/// Every stop reason that leaves a prefix of the schedule.
 fn every_truncating_reason() -> Vec<StopReason> {
     std::iter::once(StopReason::StepBound)
         .chain(std::iter::once(StopReason::ChildInitUnserved))
@@ -57,11 +46,7 @@ fn every_truncating_reason() -> Vec<StopReason> {
         .collect()
 }
 
-/// Whether a reason leaves a prefix, by an exhaustive match.
-///
-/// A variant added to `StopReason` inherits "truncates" from
-/// `is_truncated` and does not compile here until it names its own
-/// answer; the sweep holds the two readings together.
+/// An exhaustive match requires an explicit answer for each new stop reason.
 fn declares_a_prefix(reason: StopReason) -> bool {
     match reason {
         StopReason::Stalled | StopReason::Deadlocked => false,
@@ -104,11 +89,8 @@ fn every_reason_the_sweep_names_declares_the_same_truncation() {
     }
 }
 
-/// The two stops that end a maximal execution.
 const MAXIMAL_STOPS: [StopReason; 2] = [StopReason::Stalled, StopReason::Deadlocked];
 
-/// `count` units that all write the same word, so every pair of them
-/// conflicts and a search has alternates to record.
 fn contending_runtime(count: u32) -> Runtime {
     let mem = GuestMemory::new(64);
     let mut rt = Runtime::new(mem, Budget::new(1), 100);
@@ -127,11 +109,6 @@ fn contending_runtime(count: u32) -> Runtime {
     rt
 }
 
-/// The tally a search keeps for `count` alternates that each committed
-/// `hash` and stopped for `reason`.
-///
-/// Every search hands this shape to [`classify_iteration`], so the
-/// rules below are the ones the live searches run.
 fn tally(count: usize, hash: u64, reason: StopReason) -> AlternateIteration {
     let truncated = reason.is_truncated();
     let schedules: Vec<ScheduleRecord> = (0..count)
@@ -157,8 +134,6 @@ fn tally(count: usize, hash: u64, reason: StopReason) -> AlternateIteration {
     }
 }
 
-/// A baseline that ran the workload out, which every alternate below is
-/// measured against.
 const COMPLETE_BASELINE: BaselineRun = BaselineRun {
     hash: BASELINE_HASH,
     steps: 6,
@@ -168,8 +143,6 @@ const COMPLETE_BASELINE: BaselineRun = BaselineRun {
 #[test]
 fn no_stop_short_of_a_stall_can_contribute_a_divergence() {
     for reason in every_truncating_reason() {
-        // Each replay reports a hash the baseline did not, which is
-        // what a divergence looks like when the run finished.
         let iter = tally(2, OTHER_HASH, reason);
         assert!(
             !iter.schedules.is_empty(),
@@ -213,9 +186,7 @@ fn a_truncated_alternate_against_a_finished_baseline_is_inconclusive() {
 
 #[test]
 fn a_baseline_that_stopped_short_withdraws_a_record_it_had_already_cleared() {
-    // Each record is written while the baseline still reads as
-    // finished, and the baseline's own stop is applied after the last
-    // one. A record cleared earlier is withdrawn with the rest.
+    // Apply the baseline stop only after all replay records exist, including the one already cleared.
     let mut iter = tally(2, OTHER_HASH, StopReason::Stalled);
     assert!(
         iter.schedules.len() > 1,
@@ -244,11 +215,8 @@ fn a_baseline_that_stopped_short_withdraws_a_record_it_had_already_cleared() {
 
 #[test]
 fn a_bound_hit_with_every_explored_schedule_in_agreement_is_still_inconclusive() {
-    // The claim that an exploration ruled divergence out holds only
-    // over a complete enumeration. Three contending units offer more
-    // alternates than this cap admits.
+    // Three contending units produce more alternates than the cap permits.
     let mut iter = tally(1, BASELINE_HASH, StopReason::Stalled);
-    // The cap stopped the search, not any replay.
     iter.bounds_hit = true;
     assert_eq!(iter.schedules.len(), 1, "the cap must cut the search");
     assert!(!iter.found_divergence);
@@ -267,8 +235,6 @@ fn a_bound_hit_with_every_explored_schedule_in_agreement_is_still_inconclusive()
     );
 }
 
-/// A result holding one record whose hash differs from the baseline's,
-/// withdrawn by `truncated_by`.
 fn withdrawn_record(replay_stop: StopReason) -> ExplorationResult {
     ExplorationResult {
         baseline_hash: BASELINE_HASH,
@@ -296,8 +262,6 @@ fn withdrawn_record(replay_stop: StopReason) -> ExplorationResult {
 
 #[test]
 fn neither_formatter_calls_a_withdrawn_record_a_divergence() {
-    // One record per thing that can withdraw it: the replay's own stop,
-    // and a baseline whose stop the record cannot report.
     for (replay_stop, by) in [
         (StopReason::StepBound, "replay"),
         (StopReason::Stalled, "baseline"),
@@ -326,8 +290,7 @@ fn neither_formatter_calls_a_withdrawn_record_a_divergence() {
 
 #[test]
 fn a_finished_record_that_disagrees_is_the_divergence_the_others_withhold() {
-    // Positive control over the formatters: without it, a suppression
-    // that labelled nothing DIVERGED would pass every case above.
+    // Require an unsuppressed divergence so unconditional label suppression fails.
     let result = ExplorationResult {
         schedules: vec![ScheduleRecord {
             truncated: false,
@@ -352,9 +315,7 @@ fn a_finished_record_that_disagrees_is_the_divergence_the_others_withhold() {
 
 #[test]
 fn a_tally_that_reports_no_bound_and_no_divergence_is_the_one_stable_reading() {
-    // Positive control: `classify_iteration` reaches `ScheduleStable`
-    // where nothing was withdrawn and no bound was hit, so an
-    // `Inconclusive` elsewhere is the rule's doing.
+    // Without a bound or withdrawn result, the same workload can establish stability.
     let clean = AlternateIteration {
         schedules: vec![ScheduleRecord {
             branch_step: 0,
@@ -457,9 +418,7 @@ fn a_refusal_of_any_shape_truncates() {
         CommitError::StaleStep,
         CommitError::NoStep,
     ];
-    // The count stands in for exhaustiveness only over a list that
-    // names each shape once: a repeat would hold the length up while a
-    // commit refusal went unlisted.
+    // Duplicate entries could mask a missing refusal variant in the count check.
     for (index, shape) in shapes.iter().enumerate() {
         assert!(
             !shapes[..index].contains(shape),

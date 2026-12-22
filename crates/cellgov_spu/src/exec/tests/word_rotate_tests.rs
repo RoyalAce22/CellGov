@@ -12,7 +12,6 @@ const ROTM: u32 = 0x059;
 const ROTMA: u32 = 0x05A;
 const SFI: u32 = 0x0C;
 
-/// Runs `raw` with `a` in r1, `b` in r2 and junk in r3, and returns r3's words.
 fn run(raw: u32, a: u32, b: [u32; 4]) -> [u32; 4] {
     let mut s = SpuState::new();
     s.set_reg(1, from_words([a; 4]));

@@ -51,12 +51,10 @@ pub(crate) const fn wrch(ch: u8, rt: u32) -> u32 {
     rr(0x10D, rt, ch as u32, 0)
 }
 
-/// `rdch rt, $ch<ch>`.
 pub(crate) const fn rdch(rt: u32, ch: u8) -> u32 {
     rr(0x00D, rt, ch as u32, 0)
 }
 
-/// `rchcnt rt, $ch<ch>`.
 pub(crate) const fn rchcnt(rt: u32, ch: u8) -> u32 {
     rr(0x00F, rt, ch as u32, 0)
 }
@@ -71,22 +69,18 @@ pub(crate) const fn ila(rt: u32, imm: u32) -> u32 {
     0x21 << 25 | (imm & 0x3_FFFF) << 7 | rt
 }
 
-/// `ilhu rt, imm` -- the immediate lands in the upper halfword.
 pub(crate) const fn ilhu(rt: u32, imm: u32) -> u32 {
     ri16(0x082, rt, imm)
 }
 
-/// `iohl rt, imm` -- OR the immediate into the lower halfword.
 pub(crate) const fn iohl(rt: u32, imm: u32) -> u32 {
     ri16(0x0C1, rt, imm)
 }
 
-/// `a rt, ra, rb`.
 pub(crate) const fn a(rt: u32, ra: u32, rb: u32) -> u32 {
     rr(0x0C0, rt, ra, rb)
 }
 
-/// `ai rt, ra, imm`.
 pub(crate) const fn ai(rt: u32, ra: u32, imm: u32) -> u32 {
     ri10(0x1C, rt, ra, imm)
 }

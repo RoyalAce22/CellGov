@@ -49,7 +49,6 @@ fn single_unit_no_branching() {
 #[test]
 fn a_runtime_step_cap_stops_the_observer_with_a_named_reason() {
     let mem = GuestMemory::new(64);
-    // Two 3-op units need 6 steps; the cap refuses the 5th.
     let mut rt = Runtime::new(mem, Budget::new(100), 4);
     for imm in [0xAAu32, 0xBB] {
         rt.register_unit_with(|id| {
@@ -79,8 +78,7 @@ fn a_runtime_step_cap_stops_the_observer_with_a_named_reason() {
 
 #[test]
 fn a_refused_commit_stops_the_observer_and_names_itself() {
-    // The commit refuses a store into a reserved region, so the step's
-    // effects never reach guest state.
+    // Reserved memory keeps the rejected store out of guest state.
     let mem = GuestMemory::from_regions(vec![
         Region::new(0, 0x10000, "rw", PageSize::Page64K),
         Region::with_access(

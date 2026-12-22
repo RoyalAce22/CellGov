@@ -13,28 +13,20 @@ use cellgov_time::Budget;
 
 use crate::test_asm::wrch;
 
-/// The caching-inhibited block.
 const INHIBITED: u64 = 0x1_0000;
 
-/// The size of each block.
 const BLOCK: u64 = 0x1_0000;
 
 const TAG: u32 = 3;
 
-/// What one putqlluc did.
 #[derive(Debug, PartialEq, Eq)]
 enum Issued {
-    /// It queued a put of the line at this address.
     Queued(u64),
-    /// The MFC refused it with this error.
     Refused(MfcCommandError),
-    /// It waits on MFC_Cmd.
     Stalled,
 }
 
-/// Issues a putqlluc at `ea` under the tag `tag`, with a held list of
-/// tag `TAG` when `held` is set. A plain block lies on each side of the
-/// caching-inhibited block.
+/// A plain block borders each side of the caching-inhibited block.
 fn putqlluc(ea: u64, tag: u32, held: bool) -> Issued {
     let mut unit = SpuExecutionUnit::new(UnitId::new(9));
     let s = unit.state_mut();

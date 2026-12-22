@@ -17,15 +17,11 @@ use crate::test_asm::{il, wrch};
 
 const TAG: u32 = 3;
 
-/// Issues `cmd` with a `size`-byte transfer staged under `tag`, and
-/// returns the step's yield and effects.
 fn issue(cmd: u32, size: u32, tag: u32) -> (YieldReason, Vec<Effect>) {
     let (reason, effects, _) = issue_traced(cmd, size, tag, false);
     (reason, effects)
 }
 
-/// As [`issue`], with per-step tracing set by `per_step`, and also
-/// returns the barriers the step retired.
 fn issue_traced(
     cmd: u32,
     size: u32,
@@ -47,8 +43,7 @@ fn issue_traced(
     let ctx = ExecutionContext::new(&mem).with_trace_per_step(per_step);
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(100), &ctx, &mut effects);
-    // The first step anchors the decrementer, a clock read the
-    // clock-read tests cover; these tests read the transfers.
+    // Step entry reads the clock to anchor the decrementer.
     effects.retain(|e| !matches!(e, Effect::ClockRead { .. }));
     (result.yield_reason, effects, unit.drain_barriers())
 }
@@ -228,7 +223,6 @@ fn each_result_hint_form_queues_what_its_plain_form_queues() {
     }
 }
 
-/// The command word each queued transfer of `effects` carries.
 fn command_words(effects: &[Effect]) -> Vec<Option<u32>> {
     effects
         .iter()

@@ -1,11 +1,5 @@
-//! A channel instruction in the wrong direction, held to the
-//! `spu_invalid_channel` probe's committed capture: a read of the
-//! write-only SPU_WrOutMbox and a write to the read-only SPU_RdInMbox, in
-//! the even and the odd slot, twice per case on a raw SPU.
-//!
-//! The console does not stop on either. The read returns zero, the write
-//! has no effect, the SPU runs on to its closing stop, and the SPU
-//! latches no class 0 status.
+//! Replays `spu_invalid_channel`, which runs wrong-direction mailbox accesses in
+//! both issue slots on a raw SPU.
 
 use cellgov_exec::{ExecutionContext, ExecutionUnit, YieldReason};
 use cellgov_mem::GuestMemory;
@@ -22,7 +16,6 @@ use crate::raw_spu_window::{
     create_ops, poll_stopped, read, register, run_ops, runtime, Op, OUT_PTR, WINDOW,
 };
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "spu_invalid_channel";
 
 const CASES: usize = 4;
@@ -52,7 +45,6 @@ struct Record {
     npc2: u32,
 }
 
-/// The capture.
 fn console() -> Vec<Record> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -127,8 +119,6 @@ fn run(k: usize) -> (u32, u32, u32) {
     (stop.status, stop.npc, mark)
 }
 
-/// Each case runs on to its closing stop: the read returns zero, the
-/// write has no effect, and the store after the access runs.
 #[test]
 fn a_wrong_direction_channel_instruction_runs_on_as_on_the_console() {
     let records = console();
@@ -150,9 +140,6 @@ fn a_wrong_direction_channel_instruction_runs_on_as_on_the_console() {
     }
 }
 
-/// A raw SPU that reads a write channel or writes a read channel latches
-/// no class 0 status, and class 2 holds B and the stop-and-signal S, as
-/// on the console.
 #[test]
 fn a_raw_spu_wrong_direction_access_latches_no_spu_error() {
     let records = console();

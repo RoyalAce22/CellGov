@@ -15,14 +15,10 @@ fn sync_sync_c_and_dsync_decode_apart() {
     assert_eq!(decode(0x003 << 21), Ok(SpuInstruction::Dsync));
 }
 
-/// A store into the instruction stream runs as the stored instruction,
-/// with no barrier after the store or with any of the three: CellGov
-/// picks the outcome in which the fetch sees the store.
-///
 /// [SPU-ISA p:255 s:13.3] without a sync the SPU might or might not execute the newly stored instruction.
 #[test]
 fn a_store_into_the_instruction_stream_is_fetched_with_or_without_a_barrier() {
-    /// `sync`, `sync.c` and `dsync`.
+    // CellGov selects the permitted outcome in which the fetch sees the store.
     const BARRIERS: [u32; 3] = [0x002 << 21, (0x002 << 21) | 0x0010_0000, 0x003 << 21];
     for barrier in [0x201 << 21].into_iter().chain(BARRIERS) {
         run_stored_instruction(barrier);

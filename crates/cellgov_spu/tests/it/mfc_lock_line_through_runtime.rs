@@ -22,7 +22,6 @@ use crate::asm::{rdch, wrch};
 use crate::support::loaded_spu;
 
 const TAG: u32 = 6;
-/// The line both SPUs name.
 const LINE: u32 = 0x100;
 /// Slot 0's SPU_Sig_Notify_1 in the thread window.
 const HOLDER_SIGNAL_1: u32 = 0xF000_0000 + 0x4_0000 + 0x1_400C;
