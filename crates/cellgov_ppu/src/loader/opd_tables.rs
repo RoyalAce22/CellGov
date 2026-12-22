@@ -7,11 +7,10 @@ use super::process_param::pt_load_file_to_guest;
 
 /// Secondary OPD pointer table located by 8-byte header signature.
 ///
-/// The tables sit in the title's `.data`, outside the PRX_PARAM
-/// `lib_stub_start..lib_stub_end` import area, so no header locates
-/// them. The CRT0 walker patches each slot with an HLE OPD address at
-/// runtime; the cross-runner classifier covers them under the same
-/// `HleOpdSlot` rule as the primary table.
+/// The tables sit in `.data`, outside the PRX_PARAM import area, so no
+/// header locates them. The CRT0 walker patches each slot with an HLE
+/// OPD address at runtime. The cross-runner classifier covers them
+/// under the `HleOpdSlot` rule.
 ///
 /// Observed layout in two retail title executables: header
 /// `04 02 NN 00  00 NN 00 00` with NN a sequence-number byte, then
@@ -28,14 +27,13 @@ pub struct SecondaryOpdTable {
 pub const SECONDARY_OPD_TABLE_SIZE: u64 = 0x68;
 
 /// Locate every secondary OPD table in `data` by header-signature
-/// scan over the EBOOT file. Candidates outside any PT_LOAD file
-/// range are rejected via the same filter [`find_sys_process_param`](super::find_sys_process_param)
-/// uses, so stray byte sequences in section-header strings or
-/// embedded assets cannot masquerade as real tables. Returns tables
-/// in file-order; caller is responsible for merging adjacent extents
-/// into a single classifier range if desired.
+/// scan over the EBOOT file, in file order.
 ///
-/// The scan stride is 4 bytes, the PPC OPD-pointer natural alignment.
+/// A candidate outside every PT_LOAD file range is refused, by the
+/// filter that [`find_sys_process_param`](super::find_sys_process_param)
+/// uses. The caller merges adjacent tables into one classifier range
+/// when it needs one. The scan stride is 4 bytes, the alignment of an
+/// OPD pointer.
 pub fn find_secondary_opd_tables(data: &[u8]) -> Vec<SecondaryOpdTable> {
     let mut out = Vec::new();
     if data.len() < 8 {
@@ -73,13 +71,10 @@ pub fn find_secondary_opd_tables(data: &[u8]) -> Vec<SecondaryOpdTable> {
 /// - Bytes 0..4: caller-side identifier (counter, opcode, etc.).
 /// - Bytes 4..8: pointer into the title's executable text segment.
 /// - Bytes 8..12: OPD pointer slot. The CRT0 / PRX-link walker
-///   rewrites this with an HLE OPD address at runtime; per-runner
-///   addresses differ but the resolved function is equivalent.
+///   rewrites this with an HLE OPD address at runtime. The address
+///   differs per runner; the resolved function is the same.
 ///
-/// Found by [`find_indirect_opd_tables`]: a run of consecutive
-/// 12-byte rows where column 1 sits inside the executable PT_LOAD
-/// range. WipEout's table at `data@0xc1110` is the driving
-/// observation; SSHD-shaped titles may have a sibling table.
+/// [`find_indirect_opd_tables`] finds it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IndirectOpdTable {
     /// Guest virtual address of the table's first row's first byte.
@@ -95,20 +90,18 @@ pub const INDIRECT_OPD_TABLE_STRIDE: u64 = 12;
 pub const INDIRECT_OPD_TABLE_SLOT_OFFSET: u64 = 8;
 
 /// Minimum consecutive rows required to claim an indirect-OPD-table
-/// extent. Four rows is enough to suppress two-pointer coincidences
-/// (a 16-byte block of identical structure) while still catching small
-/// tables. WipEout's table is ~60 rows; far above threshold.
+/// extent. Four rows suppress two-pointer coincidences and still catch
+/// small tables.
 const INDIRECT_OPD_TABLE_MIN_ROWS: usize = 4;
 
 /// Locate every indirect-OPD table in `data` by scanning for runs of
 /// 12-byte rows whose column-1 (bytes 4..8) is a pointer into the
-/// title's executable PT_LOAD range. Each detected run that meets the
-/// internal row-count threshold is emitted as a single
-/// [`IndirectOpdTable`]; callers derive the per-row OPD slot positions
-/// at offset [`INDIRECT_OPD_TABLE_SLOT_OFFSET`].
+/// title's executable PT_LOAD range. Each run that meets the row-count
+/// threshold is one [`IndirectOpdTable`]. Callers find each row's OPD
+/// slot at [`INDIRECT_OPD_TABLE_SLOT_OFFSET`].
 ///
-/// The scan is 4-byte aligned and rejects matches outside any PT_LOAD
-/// file range so stray byte sequences cannot masquerade as real tables.
+/// The scan is 4-byte aligned and refuses a match outside every
+/// PT_LOAD file range.
 pub fn find_indirect_opd_tables(data: &[u8]) -> Vec<IndirectOpdTable> {
     let mut out = Vec::new();
     let Ok(segs) = pt_load_segments(data) else {

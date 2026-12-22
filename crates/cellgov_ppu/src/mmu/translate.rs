@@ -163,14 +163,11 @@ pub fn translate_entry(
 
 /// The unmodelled stop of a real mode access with MSR\[HV\] = 1.
 ///
-/// The PPU runs no hypervisor code, because CellGov is the hypervisor. So
-/// the model holds no HRMOR and does not model the two hypervisor real
-/// modes. The model also holds no HID6\[RMSC\] and no LPCR\[RMI\], which
-/// set the guarded and caching-inhibited attributes only in these modes.
+/// The PPU runs no hypervisor code, because CellGov is the hypervisor.
+/// The model holds no HRMOR, HID6\[RMSC\] or LPCR\[RMI\], and does not
+/// model the two hypervisor real modes.
 ///
-/// [PPC-Book3 p:90 s:8.2] The Real Mode Storage Control facility marks storage as non-Guarded only in hypervisor real addressing mode.
-/// [PPC-Book3 p:29 s:4.2.6] With MSR\[HV\] = 1, the HRMOR offsets an access with EA bit 0 = 0, and an access with EA bit 0 = 1 uses EA bits 2:63 as the real address.
-/// [CBE-Handbook p:99 s:4.2.8.1] Table 4-8: the PPE's hypervisor offset mode ORs the HRMOR into the EA, and its hypervisor real mode uses EA bits 22:63 as the real address.
+/// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `HYPERVISOR_REAL_MODE`.
 pub(crate) const HYPERVISOR_REAL_MODE: &str = "real addressing mode in hypervisor state";
 
 /// The unmodelled stop of a page table search while the partition holds

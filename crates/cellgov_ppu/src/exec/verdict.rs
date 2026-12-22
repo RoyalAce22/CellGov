@@ -39,10 +39,7 @@ pub enum ExecuteVerdict {
 
 impl ExecuteVerdict {
     /// Whether the verdict permits a store-with-update RA writeback or
-    /// fused store-pair second-half execution. Only `Continue` does.
-    ///
-    /// Exhaustive: a new variant must explicitly declare its policy or
-    /// risk corrupting RA on deferred-success / failure paths.
+    /// fused store-pair second-half execution.
     pub fn allows_writeback(&self) -> bool {
         match self {
             ExecuteVerdict::Continue => true,

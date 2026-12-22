@@ -19,8 +19,6 @@ pub(super) const MAX_DISCOVERED_SLOTS: usize = 1 << 16;
 
 /// Discover the LV2 dispatch table in a decrypted kernel ELF.
 ///
-/// Discovery returns only a unique, high-confidence table.
-///
 /// # Errors
 ///
 /// Returns [`Lv2TableDiscoveryError`] if discovery cannot produce one unique,

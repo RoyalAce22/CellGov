@@ -1,17 +1,13 @@
 //! Op enums for the family-dispatch decode variants
 //! (`Vx` / `Va` / `Fp59` / `Fp63`).
 //!
-//! Each enum carries the documented extended opcodes as explicit
-//! discriminants; the variant name doubles as the mnemonic via
-//! `strum::IntoStaticStr` with lowercase serialization, so there is
-//! no separate string table to scramble. Any edit must keep the
-//! encoding-law tests in this module green; they re-derive the
-//! AltiVec opcode-map geometry (width stride, signedness offset,
-//! saturate offset, VXR pairing) in a second, independent shape.
+//! Each enum holds the documented extended opcodes as explicit
+//! discriminants. The lowercase variant name is the mnemonic, through
+//! `strum::IntoStaticStr`.
 //!
-//! VX / VA discriminants transcribed from AltiVec-PEM Appendix A.5;
-//! opcode-59 / opcode-63 discriminants from the PPC v2.02 Book I
-//! floating-point chapters.
+//! The VX and VA discriminants come from AltiVec-PEM Appendix A.5. The
+//! opcode-59 and opcode-63 discriminants come from the floating-point
+//! chapter of PPC Book I.
 // [AltiVec-PEM p:A-21 s:A.5] primary-4 opcode tables (VA 6-bit XO,
 // VX 11-bit XO, VXR 10-bit XO + Rc).
 // [PPC-Book1 p:84 s:4.6] floating-point instruction set, primary
@@ -19,10 +15,9 @@
 
 /// VX-form (and VXR-form compare) extended opcodes under primary 4.
 ///
-/// VXR compares appear once, as their Rc=0 base XO; a word carrying
-/// `1024 | base` decodes as the base op with `rc: true` via
-/// [`VxOp::decode`]. Non-compare ops whose discriminant has bit 10
-/// set (`vand`, `vor`, ...) are ordinary VX ops and never carry Rc.
+/// A VXR compare appears once, as its Rc = 0 base XO. [`VxOp::decode`]
+/// reads `1024 | base` as the base op with `rc: true`. A non-compare op
+/// whose discriminant has bit 10 set, such as `vand`, has no Rc.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::EnumIter, strum::FromRepr,
 )]
@@ -163,24 +158,22 @@ pub enum VxOp {
 /// Operand layout of a VX-form op, keyed for the formatter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VxShape {
-    /// `vD, vA, vB` -- the standard three-register form.
+    /// `vD, vA, vB`.
     VdVaVb,
-    /// `vD, vB` -- unary ops with the vA slot reserved.
+    /// `vD, vB`: a unary op, with the vA slot reserved.
     VdVb,
-    /// `vD, vB, UIMM` -- splat / convert ops carrying an unsigned
-    /// immediate in the vA slot.
+    /// `vD, vB, UIMM`: an unsigned immediate in the vA slot.
     VdVbUimm,
-    /// `vD, SIMM` -- splat-immediate ops carrying a sign-extended
-    /// 5-bit immediate in the vA slot.
+    /// `vD, SIMM`: a sign-extended 5-bit immediate in the vA slot.
     VdSimm,
 }
 
 impl VxOp {
     /// Resolve an 11-bit primary-4 extended opcode to `(op, rc)`.
     ///
-    /// Direct discriminant hits win (so `vand` at 1028 is never
-    /// misread as an Rc form); otherwise bit 10 is stripped and the
-    /// remainder accepted only if it names a VXR compare base.
+    /// An exact discriminant match wins, so `vand` at 1028 has no Rc
+    /// form. Otherwise the remainder after bit 10 must name a VXR
+    /// compare.
     pub fn decode(xo: u16) -> Option<(VxOp, bool)> {
         if let Some(op) = VxOp::from_repr(xo) {
             return Some((op, false));
@@ -215,8 +208,7 @@ impl VxOp {
         )
     }
 
-    /// Operand layout for rendering. Exhaustive: a newly added op
-    /// fails compilation here until its shape is decided.
+    /// Operand layout for rendering.
     pub fn shape(self) -> VxShape {
         match self {
             Self::Vrefp
@@ -351,10 +343,9 @@ impl VxOp {
 
 /// VA-form 6-bit extended opcodes under primary 4.
 ///
-/// `vsldoi` decodes to the typed
-/// [`PpuInstruction::Vsldoi`](super::PpuInstruction::Vsldoi)
-/// before this enum is consulted; the variant exists so formatter
-/// and executor matches stay total.
+/// The decoder gives `vsldoi` the typed
+/// [`PpuInstruction::Vsldoi`](super::PpuInstruction::Vsldoi) before it
+/// reads this enum.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::EnumIter, strum::FromRepr,
 )]
@@ -413,10 +404,8 @@ impl VaOp {
 
 /// Primary-63 (double-precision FP and FPSCR) extended opcodes.
 ///
-/// A-form arithmetic ops store their 5-bit XO (the FRC field rides
-/// above it in the 10-bit extraction); X-form ops store the full
-/// 10-bit XO. The two ranges are disjoint, so one repr space works;
-/// [`Fp63Op::from_xo`] resolves the split.
+/// An A-form op holds its 5-bit XO, and an X-form op holds its full
+/// 10-bit XO. [`Fp63Op::from_xo`] resolves the two.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::EnumIter, strum::FromRepr,
 )]
@@ -501,10 +490,9 @@ impl Fp63Op {
 
     /// Resolve a 10-bit primary-63 extended opcode.
     ///
-    /// A-form ops match on the low 5 bits (the upper 5 carry FRC);
-    /// everything else matches the full 10-bit value. Safe because
-    /// no X-form discriminant's low 5 bits collide with an A-form
-    /// discriminant.
+    /// An A-form op matches on the low 5 bits, because the upper 5 hold
+    /// FRC. Any other op matches the full 10-bit value. No X-form
+    /// discriminant has the low 5 bits of an A-form discriminant.
     pub fn from_xo(xo: u16) -> Option<Fp63Op> {
         if let Some(op) = Fp63Op::from_repr(xo & 0x1F) {
             if op.is_a_form() {

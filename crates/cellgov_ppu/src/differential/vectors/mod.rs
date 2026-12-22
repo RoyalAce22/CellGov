@@ -1,11 +1,8 @@
 //! Spec-derived vectors for the differential harness.
 //!
-//! Each generator returns a `Vec<InstructionCase>` keyed off the
-//! PowerPC / Cell spec definition of its target class. The expected
-//! post-state is computed from the spec, not from CellGov, so a
-//! vector run that passes confirms the executor matches the spec
-//! transcription. The [`super::OracleSource::Spec`] tag carries the
-//! per-instruction citation.
+//! Each generator returns the cases of one instruction family. The
+//! expected post-state comes from the PowerPC and Cell specs, and the
+//! [`super::OracleSource::Spec`] tag of each case carries its citation.
 //! [McKeeman1998 p:101 s:Seeking an Oracle] A check that a result has
 //! not changed proves nothing unless the result is known to be
 //! correct, so the expected state comes from outside the executor.

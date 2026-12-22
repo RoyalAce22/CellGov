@@ -1,7 +1,7 @@
-//! [`PredecodedShadow`] state and per-method impls.
+//! The [`PredecodedShadow`] type and its slot state.
 //!
-//! Quickening + super-pair passes live in [`super::quicken`] and
-//! [`super::superpair`] respectively.
+//! The quickening and super-pair passes are in [`super::quicken`] and
+//! [`super::superpair`].
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -58,10 +58,10 @@ struct Decoded {
 impl PredecodedShadow {
     /// Build a shadow from raw guest memory bytes.
     ///
-    /// `base` is the guest address of `bytes[0]`. Decode is followed
-    /// by a quickening pass and a super-pairing pass. Any PC outside
-    /// `[base, base + bytes.len())` falls back to live decode +
-    /// `refresh` on the hot path.
+    /// `base` is the guest address of `bytes[0]`. A quickening pass and a
+    /// super-pairing pass follow the decode. A PC outside
+    /// `[base, base + bytes.len())` falls back to a live decode on the
+    /// hot path.
     pub fn build(base: u64, bytes: &[u8]) -> Self {
         Self::build_with_fusion(base, bytes, true)
     }
@@ -165,10 +165,6 @@ impl PredecodedShadow {
         let mut last_slot = ((clamp_hi - base) as usize).div_ceil(4);
         last_slot = last_slot.min(self.len());
 
-        // Super-pair partner widening. A super-pair has its head at
-        // index k and a `Consumed` placeholder at k+1; the two slots
-        // must transition to stale together or the fused dispatch and
-        // the freshly-written byte at the partner slot disagree.
         if first_slot > 0 && matches!(self.content(first_slot), Some(PpuInstruction::Consumed)) {
             first_slot -= 1;
         }
@@ -192,12 +188,11 @@ impl PredecodedShadow {
     /// `Some(None)` means decode failed (same slot state as the
     /// build-time decode-error path).
     ///
-    /// Quickening is re-applied; super-pairing is not. Two slots
-    /// whose refreshed content forms a fusable pair will run as
-    /// separate dispatches until the next full shadow rebuild. When the
-    /// slot is one half of a fused pair, the other half goes stale. Thus
-    /// no fresh `Consumed` outlives its head, and no fresh head fuses a
-    /// rewritten second instruction.
+    /// The refresh quickens the slot but fuses no pair. Two refreshed
+    /// slots that could fuse run as separate dispatches until the next
+    /// full build. When the slot is one half of a fused pair, the other
+    /// half goes stale. Thus no fresh `Consumed` outlives its head, and
+    /// no fresh head fuses a rewritten second instruction.
     ///
     /// The new decode belongs to this shadow alone. The slot goes stale
     /// in each sharing shadow that did not refresh it.

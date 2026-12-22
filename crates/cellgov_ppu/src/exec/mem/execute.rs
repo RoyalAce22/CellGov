@@ -88,8 +88,7 @@ pub(crate) fn execute(
     }
     match *insn {
         // [PPC-Book1 p:46 s:3.3.5] lmw D-form: for r=RT..31, GPR[r] =
-        // zero-extend(MEM(EA,4)); EA += 4. Invalid form if RA is in
-        // (RT..=31) or RA==0.
+        // zero-extend(MEM(EA,4)); EA += 4.
         PpuInstruction::Lmw { rt, ra, imm } => {
             let ea = state.ea_d_form(ra, imm);
             // [CBE-Handbook p:254 s:9.5.9] For an RA in the range, the PPE completes the loads up to the colliding register, then takes the illegal-instruction interrupt.
@@ -136,10 +135,6 @@ pub(crate) fn execute(
             ExecuteVerdict::Continue
         }
         // [PPC-Book1 p:46 s:3.3.5] stmw D-form: for r=RS..31, MEM(EA,4) = low32(GPR[r]); EA += 4.
-        // A misaligned EA takes the alignment interrupt, as for lmw.
-        // Capacity is pre-checked so a mid-instruction BufferFull
-        // cannot leave a partially-committed multi-store; retry
-        // would duplicate the earlier word writes.
         PpuInstruction::Stmw { rs, ra, imm } => {
             let first = rs as usize;
             let ea = state.ea_d_form(ra, imm);
@@ -164,7 +159,6 @@ pub(crate) fn execute(
         // low 32 bits of each GPR the same way, and stswi and stswx take
         // N as the loads do. A count of 0 stores nothing.
         // [PPC-Book1 p:48 s:3.3.6] A load string with RA in the range of registers it loads, RA=0 included, is invalid; for lswx so is RB in the range, or RT=RA or RT=RB.
-        // [CBE-Handbook p:254 s:9.5.9] The PPE takes the illegal-instruction interrupt for a load string invalid form.
         // The reference console ends the process on lswi with RA in the
         // range and on lswx with RA or RB in the range.
         PpuInstruction::Lswi { rt, ra, nb } => {
@@ -188,10 +182,8 @@ pub(crate) fn execute(
                 let ahead = bytes_before_collision(rt, n, &[ra, rb]);
                 return invalid_string_load(region_views, base, ahead, "lswx");
             }
-            // [PPC-Book1 p:48 s:3.3.6] With a zero count the contents of RT are undefined.
-            // The reference console loads one byte, as a count of 1 does, and an
-            // unmapped EA ends the process (probes ppu_reference_vectors and
-            // ppu_may_trap_lswx_n0_null).
+            // A zero count loads one byte, as a count of 1 does.
+            // Facts: `docs/reference/facts/hw/ppu_load_store.md`, section `lswx`.
             let n = n.max(1);
             if caching_inhibited(region_views, base, n as u64) {
                 return inhibited_load(region_views, base, base, n as u64);
@@ -312,12 +304,9 @@ pub(crate) fn execute(
         // [AltiVec-PEM p:6-21 s:6.2] Load Vector Indexed (lvx, X-form): EA = ((RA|0)+(RB)) & ~0xF; MEM(EA,16) -> vT.
         // [AltiVec-PEM p:6-23 s:6.2] lvxl: same semantics as lvx; the "Last" suffix is a cache LRU
         // hint that CellGov's no-cache model ignores.
-        // [AltiVec-PEM p:6-14 s:6.2] lvebx loads the byte at EA into byte EA[60:63] of VRT.
-        // [AltiVec-PEM p:6-16 s:6.2] lvehx loads the halfword at EA & ~1 into its slot of VRT.
-        // [AltiVec-PEM p:6-17 s:6.2] lvewx loads the word at EA & ~3 into its slot of VRT.
-        // The other lanes are undefined. The `ppu_lve_lanes` capture shows that the console
-        // fills them from the aligned quadword at every offset. Each element load is thus an
-        // lvx of EA & ~15.
+        // The console fills every lane of an lvebx, lvehx or lvewx from the aligned
+        // quadword, so each element load is an lvx of EA & ~15.
+        // Facts: `docs/reference/facts/hw/ppu_vector.md`, section `The vector element loads`.
         PpuInstruction::Lvx { vt, ra, rb }
         | PpuInstruction::Lvxl { vt, ra, rb }
         | PpuInstruction::Lvebx { vt, ra, rb }
@@ -333,7 +322,6 @@ pub(crate) fn execute(
             ExecuteVerdict::Continue
         }
         // [AltiVec-PEM p:6-21 s:6.2] lvsl: VRT[i] = sh + i for i in 0..16, where sh = EA[60:63].
-        // Memory is not read; the result is a permute control vector derived from the low 4 bits of EA.
         PpuInstruction::Lvsl { vt, ra, rb } => {
             let sh = (state.ea_x_form(ra, rb) & 0xF) as u8;
             let mut bytes = [0u8; 16];
@@ -344,7 +332,6 @@ pub(crate) fn execute(
             ExecuteVerdict::Continue
         }
         // [AltiVec-PEM p:6-22 s:6.2] lvsr: VRT[i] = 16 + i - sh for i in 0..16, where sh = EA[60:63].
-        // Memory is not read; symmetric companion to lvsl.
         PpuInstruction::Lvsr { vt, ra, rb } => {
             let sh = (state.ea_x_form(ra, rb) & 0xF) as u8;
             let mut bytes = [0u8; 16];
@@ -379,8 +366,7 @@ pub(crate) fn execute(
         }
         // [CBE-Handbook p:744 s:A.3.3] stvlx / stvrx: partial-vector stores. stvlx writes
         // the high `16 - (EA & 0xF)` bytes at EA; stvrx writes the low `EA & 0xF` bytes
-        // at the aligned line below EA. Capacity pre-check prevents partial commit on
-        // mid-instruction BufferFull (retry would duplicate prior bytes' SharedWriteIntent).
+        // at the aligned line below EA.
         // [CBE-Handbook p:744 s:A.3.3] stvlxl / stvrxl: identical to stvlx / stvrx; the
         // "Last" suffix is an LRU cache hint CellGov's no-cache model ignores.
         PpuInstruction::Stvlx { vs, ra, rb } | PpuInstruction::Stvlxl { vs, ra, rb } => {
@@ -413,8 +399,7 @@ pub(crate) fn execute(
         PpuInstruction::Stvx { vs, ra, rb } | PpuInstruction::Stvxl { vs, ra, rb } => {
             let ea = state.ea_x_form(ra, rb) & !15u64;
             // Split into two 8-byte halves so the reservation
-            // clear-sweep in buffer_store covers both. Capacity
-            // pre-check prevents partial commit on `BufferFull`.
+            // clear-sweep in buffer_store covers both.
             let v = state.vr[vs as usize];
             let halves = [(ea, 8, (v >> 64) as u64), (ea + 8, 8, v as u64)];
             store_prechecked(store_buf, region_views, 2, halves.into_iter(), "stvx half")
@@ -435,8 +420,6 @@ pub(crate) fn execute(
             if let Err(e) = check_store(region_views, ea, DCBZ_BLOCK_BYTES as u64) {
                 return ExecuteVerdict::StoreFault(e);
             }
-            // Capacity pre-check prevents a partial block from
-            // committing on `BufferFull` mid-loop.
             const DCBZ_STORES: usize = DCBZ_BLOCK_BYTES / 8;
             let zeros = (0..DCBZ_STORES).map(|i| (ea + (i as u64) * 8, 8, 0));
             let v = store_prechecked(store_buf, region_views, DCBZ_STORES, zeros, "dcbz");

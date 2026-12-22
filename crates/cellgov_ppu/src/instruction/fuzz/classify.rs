@@ -171,7 +171,7 @@ pub(super) fn effect_and_outcome(
     } else {
         ((NO_EFFECTS, FAULT), (NO_EFFECTS, FAULT))
     };
-    // A misaligned EA takes the alignment interrupt: see `word_aligned` in the scalar model, and the lmw arm.
+    // A misaligned EA takes the alignment interrupt (`word_aligned` in the scalar model, and the lmw arm).
     // In a caching-inhibited view, the PPE also takes it for:
     // - an unaligned load or store wider than a byte;
     // - a string, lha / lwa or VSU left / right form at any EA.

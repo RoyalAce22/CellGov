@@ -1,9 +1,8 @@
 //! Typed PPU instruction forms.
 //!
-//! Variants carry decoded register indices, immediates, and flags.
-//! Decode produces these; execute consumes them. Encodings the
-//! decoder rejects resolve through [`known_encodings`] to a
-//! spec-named [`PpuDecodeError::DecoderArmUnimplemented`] or to
+//! Decode produces these forms and execute consumes them. A word that
+//! the decoder refuses resolves through [`known_encodings`] to
+//! [`PpuDecodeError::DecoderArmUnimplemented`] or to
 //! [`PpuDecodeError::EncodingNotRecognized`].
 
 mod branch;

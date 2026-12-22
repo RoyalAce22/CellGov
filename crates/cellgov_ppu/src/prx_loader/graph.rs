@@ -1,13 +1,9 @@
 //! Dependency graph + Kahn topological sort over `BTreeSet`.
 //!
-//! The graph itself is built inline in
-//! [`super::load_firmware_set`]; this module owns only the
-//! per-module identity ([`PrxModuleId`], [`module_id_from_name`]),
-//! the graph type ([`DependencyGraph`]), and the sort
-//! ([`topological_sort`]). Cycle attribution uses Tarjan's
-//! strongly-connected-components pass so the
-//! `CyclicDependency.involved` field names only nodes that are
-//! actually in a cycle, never their innocent downstream consumers.
+//! This module owns the per-module identity ([`PrxModuleId`],
+//! [`module_id_from_name`]), the graph type ([`DependencyGraph`]), and
+//! the sort ([`topological_sort`]). [`super::load_firmware_set`] builds
+//! the edges.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -15,12 +11,11 @@ use super::PrxLoaderError;
 
 /// Stable per-module identity derived from PRX-header module-name bytes
 /// via FNV-1a-32. Two runs over the same firmware install produce the
-/// same ids; cross-build-stable contributors to `sync_state_hash`
-/// must read the `pub u32` field and feed `to_be_bytes()` into the
-/// workspace FNV-1a routine rather than `std::hash::Hash`.
+/// same ids. A contributor to `sync_state_hash` feeds the field's
+/// `to_be_bytes()` into the workspace FNV-1a routine; `std::hash::Hash`
+/// is not stable across builds.
 ///
-/// `Display` renders as `mod#0xHHHHHHHH` -- compact, sortable, and
-/// distinguishable from a raw u32 in error messages.
+/// `Display` renders as `mod#0xHHHHHHHH`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, derive_more::Display)]
 #[display("mod#{_0:#010x}")]
 pub struct PrxModuleId(pub u32);
@@ -50,11 +45,8 @@ pub struct DependencyGraph {
 ///
 /// # Self-imports
 ///
-/// Self-imports must be filtered by the graph builder before they
-/// reach this function -- a self-edge here is treated as a cycle.
-/// [`super::load_firmware_set`] applies this filter; the test
-/// `topological_sort_self_loop_is_a_cycle` documents the policy at
-/// the sort layer.
+/// A self-edge is a cycle. The graph builder removes self-imports
+/// before the sort.
 pub fn topological_sort(
     edges: &BTreeMap<PrxModuleId, BTreeSet<PrxModuleId>>,
 ) -> Result<DependencyGraph, PrxLoaderError> {
@@ -88,9 +80,8 @@ pub fn topological_sort(
     }
 
     if order.len() != in_degree.len() {
-        // Some nodes never reached in-degree zero. Run a Tarjan SCC
-        // pass and pick out the actual cycle participants: SCCs of
-        // size >= 2, plus singletons that loop back to themselves.
+        // Some nodes never reached in-degree zero: report the cycle
+        // members only.
         let sccs = strongly_connected_components(edges);
         let cycle_members: BTreeSet<PrxModuleId> = sccs
             .iter()
@@ -200,17 +191,9 @@ fn strongly_connected_components(
 /// FNV-1a-32 over the UTF-8 bytes of `name`. Empty input returns the
 /// FNV offset basis `0x811c9dc5`.
 ///
-/// # Collision note
-///
-/// FNV-1a-32's codomain is the full `u32`, so a non-empty input can
-/// statistically collide with the offset basis (a 1-in-2^32 event).
-/// Code that relies on "the offset basis means no name" must enforce
-/// non-emptiness at parse time (see `parse_prx`'s
-/// `PrxParseError::NoModuleInfo` on an empty module-name field) --
-/// the hash output alone is not a structural sentinel. The
-/// [`super::SYNTHETIC_GAME_ELF_ID`] constant uses the offset basis
-/// because `parse_prx` rejects empty names, not because the hash
-/// function reserves it.
+/// A non-empty name can hash to the offset basis (1 in 2^32).
+/// [`super::SYNTHETIC_GAME_ELF_ID`] uses the offset basis, and only
+/// `parse_prx`'s refusal of an empty module name keeps it distinct.
 pub fn module_id_from_name(name: &str) -> PrxModuleId {
     const FNV_OFFSET: u32 = 0x811c_9dc5;
     const FNV_PRIME: u32 = 0x0100_0193;

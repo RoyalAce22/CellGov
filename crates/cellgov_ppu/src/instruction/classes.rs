@@ -94,9 +94,9 @@ impl PpuInstruction {
         )
     }
 
-    /// Whether this instruction is a fused 2-instruction super-pair
-    /// requiring a [`PpuInstruction::Consumed`] placeholder at PC+4.
-    /// One-instruction quickenings are not super-pairs.
+    /// Whether this instruction is a fused 2-instruction super-pair,
+    /// which needs a [`PpuInstruction::Consumed`] placeholder at PC+4.
+    /// A one-instruction quickening is not a super-pair.
     #[inline]
     pub fn is_super_pair(&self) -> bool {
         matches!(self, PpuInstruction::Fused(_))
@@ -161,16 +161,11 @@ impl PpuInstruction {
         }
     }
 
-    /// Whether this variant is a decode-only stub: the decoder
-    /// produced it (so the scan counts it as "accepted") but the
-    /// executor will fault via `UnimplementedInstruction` for at
-    /// least some sub-opcodes. New typed variants are not stubs by
-    /// default; the predicate names the catch-all family-dispatch
-    /// variants explicitly.
+    /// Whether this variant is a decode-only stub: the decoder produces
+    /// it, but the executor faults with `UnimplementedInstruction` for
+    /// some sub-opcodes.
     ///
-    /// Used by the prescan to keep stubs out of `words_accepted` --
-    /// counting a "decodes but doesn't execute" word as accepted
-    /// under-reports the gap surface. See
+    /// The prescan counts a stub in
     /// [`crate::prescan::PrescanReport::words_stubbed`].
     pub fn is_stub_variant(&self) -> bool {
         matches!(

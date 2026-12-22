@@ -138,11 +138,8 @@ fn read_export_entries(
     num_func: usize,
     total: usize,
 ) -> Result<(Vec<PrxExport>, Vec<PrxExport>), PrxParseError> {
-    // Short-circuit on nid_ptr == 0 OR stub_ptr == 0; the latter
-    // would otherwise resolve `v2f(0)` to the text segment's file
-    // offset (when text vaddr starts at 0) and read instruction
-    // bytes as stub vaddrs, binding exports to spurious in-text
-    // addresses.
+    // A zero pointer resolves to the text segment when text starts at
+    // vaddr 0, and would read instruction bytes as table entries.
     if total == 0 || nid_ptr == 0 || stub_ptr == 0 {
         return Ok((Vec::new(), Vec::new()));
     }
@@ -208,10 +205,7 @@ pub(super) fn find_system_opd(
         let num_func = loader::read_u16(data, entry + 6) as usize;
         let nid_table_ptr = loader::read_u32(data, entry + 20);
         let stub_table_ptr = loader::read_u32(data, entry + 24);
-        // Same hole as `read_export_entries`: a system export
-        // entry with stub_table_ptr = 0 would resolve stub_foff
-        // to the text segment's file offset and read instruction
-        // bytes as OPD vaddrs.
+        // A zero table pointer is skipped, as in `read_export_entries`.
         if attrs & EXPORT_ATTR_SYSTEM == 0 || nid_table_ptr == 0 || stub_table_ptr == 0 {
             continue;
         }
@@ -253,13 +247,8 @@ fn read_system_opd(
     }
     let code = loader::read_u32(data, opd_foff);
     let toc = loader::read_u32(data, opd_foff + 4);
-    // Shipping firmware allows code = 0 (entry at
-    // start of text) but always sets toc. toc = 0
-    // is the corrupt-OPD signature; accepting it
-    // would publish an entry whose first
-    // GOT-relative load faults. `parse_real_liblv2`
-    // (code=0, toc=0x1c620) is the regression
-    // anchor for this branch.
+    // Firmware OPDs may have code = 0 (entry at the start of text),
+    // and always set toc. A toc of 0 marks a corrupt OPD.
     if toc == 0 {
         return Ok(None);
     }

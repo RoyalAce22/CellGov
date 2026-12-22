@@ -409,14 +409,13 @@ fn parse_firmware_modules(
         }
         check_relocations_addressable(&parsed)?;
         let mut parsed = parsed;
-        // First module to publish a namespace owns it; a later module
-        // that publishes the same name keeps loading but loses that one
-        // export library. The installed firmware forces the choice:
-        // `libfs` and `libfs_155` both publish `sys_fs`, and `libadec`,
-        // `libadec2` and `libadec_internal` all publish `cellAdec`. The
-        // `lv2_prx_load_cycle` capture loads and starts all three without
-        // a refusal; which export a later import binds is unprobed, so
-        // keeping the first is CellGov's own policy.
+        // The first module to publish a namespace owns it. A later
+        // publisher keeps loading but loses that export library. For
+        // example, `libfs` and `libfs_155` both publish `sys_fs`, and
+        // `libadec`, `libadec2` and `libadec_internal` all publish
+        // `cellAdec`. The `lv2_prx_load_cycle` capture loads and starts
+        // those three without a refusal. Which export an import binds
+        // is unprobed, so the first-publisher rule is CellGov's own.
         parsed.exports.retain(|lib| {
             let ns_id = graph::module_id_from_name(&lib.name);
             match provider_of_namespace.get(&ns_id) {
@@ -477,10 +476,8 @@ fn resolve_import_targets(
 
 /// The reversed dependency edges: provider -> the modules importing it.
 ///
-/// Self-imports are already gone, so they never reach
-/// topological_sort, which treats a self-edge as a cycle. The
-/// `entry(*importer).or_default()` outside the inner loop ensures
-/// every parsed module is a graph key even if it has zero imports.
+/// The input holds no self-imports; topological_sort treats a self-edge
+/// as a cycle. Every importer is a graph key, with or without imports.
 fn dependency_edges(
     import_targets_by_id: &BTreeMap<PrxModuleId, BTreeSet<PrxModuleId>>,
 ) -> BTreeMap<PrxModuleId, BTreeSet<PrxModuleId>> {
@@ -529,19 +526,15 @@ fn patch_firmware_imports(
         let Some(imports) = imports_by_id.get(id) else {
             continue;
         };
-        // Drop imports from permitted-missing namespaces so
-        // patch_imports_against does not surface UnresolvedImport
-        // for their NIDs; the matching dependency check above
-        // already skipped these.
+        // Permitted-missing namespaces have no exports to bind; their
+        // slots keep the pre-load values.
         let filtered: Vec<crate::prx::ImportedModule> = imports
             .iter()
             .filter(|m| !is_permitted_missing(&m.name))
             .cloned()
             .collect();
-        // f.stub_addr from parse_imports is the link-time vaddr,
-        // which for a PIC firmware PRX needs the runtime load base
-        // added; passing `loaded[id].base` rebases each slot to its
-        // post-load_prx address.
+        // A firmware PRX is position-independent: its link-time
+        // stub_addr plus the load base is the runtime slot.
         let load_base = loaded
             .get(id)
             .map(|l| l.base)
@@ -582,9 +575,8 @@ fn patch_imports_against(
     load_base: u64,
     memory: &mut cellgov_mem::GuestMemory,
 ) -> Result<(), PrxLoaderError> {
-    // Phase 1: resolve every (nid, stub_addr) without touching
-    // memory or staging. Any failure here returns early with no
-    // side effects.
+    // Phase 1: resolve every (nid, stub_addr). A failure here writes
+    // nothing.
     let mut resolved: Vec<(cellgov_mem::ByteRange, [u8; 4])> = Vec::new();
     for imp in imports {
         for f in &imp.functions {
@@ -616,10 +608,8 @@ fn patch_imports_against(
     if resolved.is_empty() {
         return Ok(());
     }
-    // Phase 2: stage every resolved write, then drain as one batch.
-    // `StagingMemory::drain_into` validates against the region map
-    // once and applies in stage order; a region-map failure leaves
-    // both the buffer and `memory` untouched, preserving atomicity.
+    // Phase 2: drain every resolved write as one batch. A region-map
+    // failure leaves `memory` untouched.
     let count = resolved.len();
     let mut staging = cellgov_mem::StagingMemory::new();
     for (range, bytes) in resolved {

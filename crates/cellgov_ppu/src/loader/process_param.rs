@@ -39,11 +39,9 @@ pub(super) fn pt_load_file_to_guest(data: &[u8], file_off: usize) -> Option<u64>
     })
 }
 
-/// Locate `.sys_proc_param` by scanning for its magic (avoids parsing
-/// section headers). `None` if the magic is absent. Matches outside any
-/// PT_LOAD file range are rejected so a stray byte sequence in a string
-/// table, debug section, or embedded asset cannot masquerade as a real
-/// `sys_process_param_t`.
+/// Locate `.sys_proc_param` by scanning for its magic. `None` if the
+/// magic is absent. A match outside every PT_LOAD file range is
+/// refused.
 pub fn find_sys_process_param(data: &[u8]) -> Option<SysProcessParam> {
     let magic_bytes = SYS_PROCESS_PARAM_MAGIC.to_be_bytes();
     // Struct: { u32 size, magic, version, sdk_version, i32 primary_prio,

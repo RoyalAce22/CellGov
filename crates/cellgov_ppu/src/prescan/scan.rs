@@ -125,10 +125,10 @@ pub fn scan_be_bytes(bytes: &[u8]) -> PrescanReport {
 /// scanned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CoverageMode {
-    /// Scan did not run: zero PF_X segments, or `scan_elf_text`
-    /// returned `Err`. The two are told apart by the returned
-    /// `Result`, not by this variant; the other `ElfTextCoverage`
-    /// fields may still be populated on the zero-PF_X path.
+    /// The scan did not run: the ELF has no PF_X segment, or
+    /// `scan_elf_text` returned `Err`. The returned `Result` tells the
+    /// two apart. With no PF_X segment, the other `ElfTextCoverage`
+    /// fields can still be nonzero.
     #[default]
     NotRun,
     /// Qualifying executable section exists with a non-empty name
@@ -155,12 +155,12 @@ pub struct ElfTextCoverage {
     /// Number of `SHT_PROGBITS + SHF_ALLOC + SHF_EXECINSTR` sections
     /// the section walk yielded. Zero on a stripped binary.
     pub sections_scanned: u32,
-    /// Bytes handed to the decoder walk, post-merge across
-    /// (section ∩ segment) intersections; overlapping PT_LOADs counted
+    /// Bytes handed to the decoder walk, after the merge of the
+    /// section and segment intersections. Overlapping PT_LOADs count
     /// once. A segment whose declared file range runs past the end of
     /// the image is clamped to the image, so this can undercount what
-    /// the headers claimed. The sub-word tail of each range is counted
-    /// here but produces no `words_scanned`.
+    /// the headers claim. The sub-word tail of each range counts here
+    /// but adds no `words_scanned`.
     pub bytes_scanned: u64,
     /// Which precision the scan achieved.
     pub mode: CoverageMode,
@@ -169,19 +169,15 @@ pub struct ElfTextCoverage {
 /// Walk every executable PT_LOAD segment in a PPU ELF and return
 /// the gap report plus coverage stats.
 ///
+/// Trailing bytes that do not form a full 32-bit word are ignored, as
+/// in [`scan_be_bytes`].
+///
 /// # Errors
 ///
 /// Returns [`PrescanError::Loader`] when the input is not a parseable
 /// PPU ELF (bad magic, wrong ELF class, wrong endianness, malformed
 /// program-header table). A valid ELF with zero PF_X segments returns
-/// `Ok` with an empty report and [`CoverageMode::NotRun`]; the `Ok`
-/// return, not the coverage mode, is what separates "found nothing to
-/// walk" from "could not run."
-///
-/// The scan reads program-header offsets out of the loader-validated
-/// `LoadSegment` list; it does not need guest memory or a runtime.
-/// Trailing bytes that don't form a full 32-bit word are ignored per
-/// [`scan_be_bytes`].
+/// `Ok` with an empty report and [`CoverageMode::NotRun`].
 pub fn scan_elf_text(elf_data: &[u8]) -> Result<(PrescanReport, ElfTextCoverage), PrescanError> {
     let (ranges, coverage) = elf_text_ranges(elf_data)?;
     let mut accum: BTreeMap<GapKey, PrescanGap> = BTreeMap::new();
@@ -246,8 +242,7 @@ pub fn elf_text_ranges(
         push_section_intersections(&mut intersections, segment, &sections);
     }
 
-    // If we never saw an executable segment, leave coverage_mode at
-    // NotRun (the Default) rather than claiming a fallback walk ran.
+    // With no executable segment, the mode stays `NotRun`.
     if had_exec_seg {
         coverage.mode = mode;
     }
@@ -263,10 +258,8 @@ pub fn elf_text_ranges(
 /// bytes covers in an image of `len` bytes, or `None` when it covers
 /// none.
 fn segment_file_range(file_offset: u64, filesz: u64, len: usize) -> Option<(usize, usize)> {
-    // The two `try_from` casts guard 32-bit hosts where a u64
-    // segment value can exceed `usize::MAX`. A truncating
-    // `as usize` would silently shrink the scanned range and
-    // break determinism. Unreachable on 64-bit hosts.
+    // On a 32-bit host, `try_from` refuses a segment value above
+    // `usize::MAX` instead of truncating it.
     let lo = usize::try_from(file_offset).ok()?;
     let size = usize::try_from(filesz).ok()?;
     let hi = lo.checked_add(size)?.min(len);

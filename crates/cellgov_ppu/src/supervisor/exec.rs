@@ -99,10 +99,10 @@ fn moves_hypervisor_spr(raw: u32) -> bool {
 /// The stop for an `mfspr` or `mtspr` of a reserved SPR with MSR\[PR\] = 0,
 /// or `None` for any other word or state.
 ///
-/// [CBEA p:312 s:Appendix E] E.4: in privileged state an mtspr or mfspr of an inaccessible SPR runs as a no-op.
-/// [CBE-Handbook p:254 s:9.5.9] An mtspr or mfspr of a reserved SPR takes an illegal-instruction interrupt.
+/// The CBEA and the CBE handbook disagree on this move, so CellGov
+/// refuses it.
 ///
-/// The documents disagree, so CellGov refuses the move.
+/// Facts: `docs/reference/facts/hw/ppu_supervisor.md`, section `reserved_spr_move`, and `docs/reference/facts/hw/ppu.md`, section `PPU_SPR_MAP`.
 pub(crate) fn reserved_spr_move(raw: u32, state: &PpuState) -> Option<ExecuteVerdict> {
     if state.supervisor().is_none_or(|s| s.problem_state()) || raw >> 26 != 31 {
         return None;
@@ -175,9 +175,12 @@ enum MtMsr {
 /// [PPC-Book3 p:22 s:3.4] mtmsrd, L = 0: SF from RS bits 0 and 1; EE, IR and DR each ORed with RS bit 49; bits 1:2, 4:47, 49:50, 52:57 and 60:63 from RS; HV and ME unchanged. L = 1: only EE and RI.
 /// [PPC-Book3 p:91 s:8.3] mtmsr, L = 0: EE, IR and DR as mtmsrd; bits 32:47, 49:50, 52:57 and 60:63 from RS; the high 32 bits and ME unchanged. L = 1 as mtmsrd.
 ///
-/// [CBE-Handbook p:257 s:9.5.14] The PPE decides the trace after an mtmsrd from MSR\[SE\] after the move, the opposite of the architecture. The documents give no PPE rule for mtmsr, so CellGov refuses an mtmsr that changes SE.
+/// The documents give no PPE rule for the trace after an mtmsr, so
+/// CellGov refuses an mtmsr that changes SE.
 ///
 /// [`PpuState::update_supervisor`] keeps MSR\[ILE\] and MSR\[LE\] at 0 whatever RS holds.
+///
+/// Facts: `docs/reference/facts/hw/ppu_supervisor.md`, section `move_to_msr`.
 fn move_to_msr(state: &mut PpuState, rs: usize, l: bool, form: MtMsr) -> ExecuteVerdict {
     let v = state.gpr[rs];
     let changes_se = state

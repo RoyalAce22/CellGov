@@ -121,7 +121,8 @@ fn retain_generation_word(raw: u32, words: &mut BTreeMap<PpuFuzzKind, u32>) {
     if descriptor.form != PpuEncodingForm::Synthetic && generation_operands_are_valid(instruction) {
         let canonical = words.entry(descriptor.kind).or_insert(raw);
         // [PPC-Book1 p:66 s:3.3.11] ori is primary-24 D-form. The cache
-        // hints decode as ori and must not hide its operands.
+        // hints also decode as ori, so the canonical ori word is a
+        // primary-24 word, which shows its operands.
         if descriptor.kind == PpuFuzzKind::Ordinary(PpuInstructionKind::Ori) && raw >> 26 == 24 {
             *canonical = raw;
         }

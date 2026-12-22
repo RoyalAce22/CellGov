@@ -206,13 +206,8 @@ pub(super) fn scalar(insn: &PpuInstruction) -> Option<Scalar> {
         PpuInstruction::Stfd { frs, ra, imm } => Store(D(ra, imm), B8, Src::Fpr(frs), No),
         PpuInstruction::Stfsu { frs, ra, imm } => Store(D(ra, imm), B4, Src::Fpr(frs), Ra("stfsu")),
         PpuInstruction::Stfdu { frs, ra, imm } => Store(D(ra, imm), B8, Src::Fpr(frs), Ra("stfdu")),
-        // Unlike stfs, stfiwx stores the low 32 FPR bits verbatim
-        // (no round-convert to single precision).
         // [PPC-Book1 p:109 s:4.6] Store Floating-Point as Integer Word Indexed (stfiwx): FRS[32:63] -> MEM(EA,4) without conversion.
         PpuInstruction::Stfiwx { frs, ra, rb } => Store(X(ra, rb), B4, Src::FprBits(frs), No),
-        // X-form FP indexed loads / stores. EA = (RA == 0 ? 0 : GPR[RA]) + GPR[RB].
-        // The `u` (update) variants write EA back into GPR[RA] iff the
-        // memory access succeeded, matching the D-form Stfsu/Stfdu policy.
         // [PPC-Book1 p:104 s:4.6] lfsx / lfsux: X-form single-precision load with DOUBLE() conversion.
         // [PPC-Book1 p:105 s:4.6] lfdx / lfdux: X-form double-precision load.
         // [PPC-Book1 p:107 s:4.6] stfsx / stfsux: X-form single-precision store via SINGLE() conversion.

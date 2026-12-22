@@ -15,15 +15,13 @@ use std::ops::Range;
 
 use super::error::PrescanError;
 
-// Range guarantee: the caller's runtime bounds checks combine with
-// the `const _: () = ...` field-offset assertions in
-// `cellgov_ps3_abi::format::elf` to prove every read in this module is in
-// range. A future edit that breaks either coupling fails compilation
-// at the const_assert before any read can fall out of range.
+// Range guarantee: the runtime bounds checks of `SectionTable` and the
+// `const _: () = ...` field-offset assertions in
+// `cellgov_ps3_abi::format::elf` keep every read in this module in range.
 use cellgov_mem::be::{read_u16, read_u32, read_u64};
 
-/// The "executable program-bits section" predicate. Shared between
-/// [`executable_progbits_ranges`] and [`executable_sections_anonymous`].
+/// Whether a section is a nonzero-size `SHT_PROGBITS` section with both
+/// `SHF_ALLOC` and `SHF_EXECINSTR`.
 fn is_executable_progbits(sh_type: u32, sh_flags: u64, sh_size: u64) -> bool {
     sh_type == SHT_PROGBITS
         && (sh_flags & (SHF_ALLOC | SHF_EXECINSTR)) == (SHF_ALLOC | SHF_EXECINSTR)
@@ -34,15 +32,15 @@ fn is_executable_progbits(sh_type: u32, sh_flags: u64, sh_size: u64) -> bool {
 /// executable program bits (`SHT_PROGBITS` with both `SHF_ALLOC`
 /// and `SHF_EXECINSTR`), sorted ascending by start and deduped.
 ///
+/// A stripped binary (`e_shoff == 0`) returns `Ok(vec![])`; callers
+/// then fall back to the segment walk.
+///
 /// # Errors
 ///
 /// Returns [`PrescanError::MalformedSectionTable`] when the section
 /// header table is present (`e_shoff != 0`) but malformed --
 /// out-of-range entries, undersized `e_shentsize`, or a section
 /// header whose `sh_offset + sh_size` exceeds the file.
-///
-/// A stripped binary (`e_shoff == 0`) returns `Ok(vec![])`; callers
-/// then fall back to the segment walk.
 pub fn executable_progbits_ranges(elf_data: &[u8]) -> Result<Vec<(usize, usize)>, PrescanError> {
     let Some(table) = SectionTable::read(elf_data)? else {
         return Ok(Vec::new());
@@ -73,16 +71,14 @@ pub fn executable_progbits_ranges(elf_data: &[u8]) -> Result<Vec<(usize, usize)>
 /// the indexed `.shstrtab` is missing / wrong type / empty, or every
 /// `sh_name` points at a zero byte).
 ///
+/// A stripped binary (`e_shoff == 0`) returns `Ok(false)`.
+///
 /// # Errors
 ///
 /// Returns [`PrescanError::MalformedSectionTable`] when the section
 /// table is present but a parser bound fails (undersized
 /// `e_shentsize`, out-of-range section / strtab entry, payload past
 /// end of file).
-///
-/// Returns `Ok(false)` when `e_shoff == 0` so the caller's
-/// `SegmentFallback` decision in [`super::scan::scan_elf_text`]
-/// stays the single source of truth.
 pub fn executable_sections_anonymous(elf_data: &[u8]) -> Result<bool, PrescanError> {
     let Some(table) = SectionTable::read(elf_data)? else {
         return Ok(false);
@@ -97,7 +93,6 @@ pub fn executable_sections_anonymous(elf_data: &[u8]) -> Result<bool, PrescanErr
         return Err(PrescanError::MalformedSectionTable);
     }
 
-    // Resolve the .shstrtab entry's payload range.
     let str_base = table.header(strndx)?;
     let str_sh_type = read_u32(elf_data, str_base + ELF64_SH_TYPE);
     let str_sh_offset = read_u64(elf_data, str_base + ELF64_SH_OFFSET);
@@ -108,9 +103,6 @@ pub fn executable_sections_anonymous(elf_data: &[u8]) -> Result<bool, PrescanErr
     }
     let strtab = &elf_data[table.payload(str_sh_offset, str_sh_size)?];
 
-    // Walk every qualifying executable section; return false the
-    // first time we find a non-empty name. If we scan every
-    // qualifying section without finding one, anonymous.
     let mut saw_qualifying = false;
     for i in 0..table.shnum {
         let base = table.header(i)?;
@@ -134,11 +126,8 @@ pub fn executable_sections_anonymous(elf_data: &[u8]) -> Result<bool, PrescanErr
         }
     }
 
-    // No qualifying section was found -- defer to the caller.
-    // Returning `false` here means the mode logic won't flag the
-    // file as anonymous when no qualifying section exists; the
-    // caller is already in the `sections.is_empty()` SegmentFallback
-    // branch by then so this fallback is unreachable in practice.
+    // `false` when no section qualifies: the caller then takes the
+    // segment fallback before it asks.
     Ok(saw_qualifying)
 }
 

@@ -1,7 +1,6 @@
-//! Quickening pass: rewrite a single decoded instruction into a
-//! specialized variant when an idiom is recognized. Pure function;
-//! the shadow's `quicken` method walks slots and applies this in
-//! place.
+//! Quickening pass: rewrite one decoded instruction into a specialized
+//! variant when it matches an idiom. The shadow's `quicken` function
+//! applies it to each slot in place.
 //!
 //! The idioms are the ones that instruction profiling data showed above
 //! a 0.5% frequency.
@@ -23,14 +22,7 @@ pub(super) fn quicken_insn(insn: PpuInstruction) -> Option<PpuInstruction> {
         // [CBE-Handbook p:316 s:Table 10-7] or N,N,N where N in {1,2,3,28..31}
         // are PPE thread-priority / dispatch-stall nops, not register copies.
         //
-        // The ra==rs case is the CBE PPE thread-priority and dispatch-stall
-        // hint family: `or 1,1,1` / `or 2,2,2` / `or 3,3,3` are cctpl /
-        // cctpm / cctph; `or 28..31, ...` are db8cyc / db10cyc / db12cyc /
-        // db16cyc. Quickening these to `Mr { ra: N, rs: N }` would erase the
-        // architectural side effect; leaving them as raw `Or` keeps the
-        // information visible to any later analysis pass that wants to
-        // recognize them. Compiler-emitted register copies always have
-        // ra != rs, so the guard does not regress the common case.
+        // An `or` with ra == rs stays a raw `Or` and keeps the hint.
         PpuInstruction::Or {
             ra,
             rs,
@@ -40,9 +32,8 @@ pub(super) fn quicken_insn(insn: PpuInstruction) -> Option<PpuInstruction> {
         // rlwinm rA, rS, sh, 0, 31-sh => Slwi (only when sh != 0).
         // [PPC-Book1 p:160 s:B.7.2 Table 10] slwi ra,rs,n (n<32) == rlwinm ra,rs,n,0,31-n.
         //
-        // The sh=0 case is `rlwinm rA, rS, 0, 0, 31` -- a 32-bit zero-extend,
-        // not a left shift. It is canonically Clrlwi { n: 0 }, which the
-        // arm below handles. Mirrors the sh != 0 guard on Srwi / Sldi / Srdi.
+        // With sh = 0 the form is a 32-bit zero-extend, which the Clrlwi arm
+        // below handles.
         PpuInstruction::Rlwinm {
             ra,
             rs,

@@ -1,11 +1,9 @@
 //! Branch dispatch: `b`/`bc`/`bclr`/`bcctr` and the BO/BI condition
 //! evaluator they share.
 //!
-//! Every branch form's pseudocode is (1) optional CTR decrement,
-//! (2) condition evaluation, (3) target write, (4) LR write if LK.
-//! The dispatch arms below preserve that ordering so adding a side
-//! effect to `branch_condition` cannot accidentally observe a
-//! half-updated LR.
+//! Each conditional arm calls `branch_condition`, which can decrement
+//! CTR, before it writes LR. So the condition never sees a half-updated
+//! LR.
 // [PPC-Book1 p:20 s:2.4] Branch Processor Instructions overview.
 
 use crate::exec::ExecuteVerdict;
@@ -43,11 +41,9 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             }
         }
         PpuInstruction::Bclr { bo, bi, link } => {
-            // Capture target before LR is overwritten so `blrl`
-            // returns to the *old* LR while the new LR points at the
-            // following instruction. The architectural BH operand is
-            // dropped at decode -- it is a predictor hint only and
-            // does not affect results.
+            // The target is read before the LR write, so `blrl`
+            // branches to the old LR. Decode drops the BH operand,
+            // which is a hint and does not change the result.
             // [PPC-Book1 p:25 s:2.4] bclr XL-form: NIA <- LR[0:61]||0b00; CTR decremented when BO_2=0.
             // [PPC-Book1 p:21 s:2.4.1 Figure 23] BH field encodings; BH is independent of BO "at" hints and does not affect execution.
             let target = state.lr() & !3;

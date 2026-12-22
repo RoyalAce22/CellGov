@@ -1,12 +1,8 @@
 //! [`PpuInstruction`] variants.
 //!
-//! **DS-form immediates** (`Ld`, `Ldu`, `Std`, `Stdu`, `Lwa`) are
-//! stored as byte offsets with the low 2 bits always zero, not the
-//! raw 14-bit DS field. The decoder produces them via
-//! `(raw & 0xFFFC) as i16`, which keeps the field shifted into bits
-//! 2:15 and sign-extended via the `i16` representation. Executors
-//! can consume `imm` directly as a signed byte offset; no further
-//! shift is needed.
+//! The `imm` of a DS-form variant (`Ld`, `Ldu`, `Std`, `Stdu`, `Lwa`)
+//! is the signed byte offset, with the low 2 bits zero. An executor
+//! uses it with no further shift.
 
 #![allow(missing_docs)]
 
@@ -26,8 +22,6 @@ const _: () = assert!(core::mem::align_of::<FusedPair>() == 2);
 ///
 /// `<&'static str>::from(&insn)` gives the variant identifier, and for
 /// [`PpuInstruction::Fused`] the identifier of the [`FusedPair`] variant.
-/// Consumers (e.g. `PpuExecutionUnit::profile_prev`) store the name in
-/// `&'static str` fields.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::EnumDiscriminants)]
 #[strum_discriminants(
     name(PpuInstructionKind),
@@ -92,23 +86,19 @@ pub enum PpuInstruction {
         imm: i16,
     },
     /// Load doubleword with update (DS-form). Requires
-    /// `ra != 0 && ra != rt`; `imm` is a byte offset with low 2
-    /// bits zero.
+    /// `ra != 0 && ra != rt`.
     Ldu {
         rt: u8,
         ra: u8,
         imm: i16,
     },
-    /// Load doubleword (DS-form). `imm` is a byte offset with low
-    /// 2 bits zero.
+    /// Load doubleword (DS-form).
     Ld {
         rt: u8,
         ra: u8,
         imm: i16,
     },
-    /// Load word algebraic (DS-form, primary 58 sub=2). Sign-extends
-    /// the 32-bit value into the 64-bit RT. `imm` is a byte offset
-    /// with low 2 bits zero.
+    /// Load word algebraic (DS-form, primary 58 sub=2).
     Lwa {
         rt: u8,
         ra: u8,
@@ -122,17 +112,16 @@ pub enum PpuInstruction {
         ra: u8,
         imm: i16,
     },
-    /// Store word with update. Requires `ra != 0`. (Unlike load
-    /// with update, the ISA permits `rs == ra` here -- the store
-    /// happens first, then EA is written to RA.)
+    /// Store word with update. Requires `ra != 0`.
+    ///
+    /// `rs == ra` is valid: the store happens first, then RA gets EA.
     Stwu {
         rs: u8,
         ra: u8,
         imm: i16,
     },
     /// Store doubleword with update (DS-form). Requires `ra != 0`;
-    /// `rs == ra` is permitted (see `Stwu`). `imm` is a byte offset
-    /// with low 2 bits zero.
+    /// `rs == ra` is valid, as for `Stwu`.
     Stdu {
         rs: u8,
         ra: u8,
@@ -169,8 +158,7 @@ pub enum PpuInstruction {
         ra: u8,
         imm: i16,
     },
-    /// Store doubleword (DS-form). `imm` is a byte offset with low
-    /// 2 bits zero.
+    /// Store doubleword (DS-form).
     Std {
         rs: u8,
         ra: u8,
@@ -209,9 +197,8 @@ pub enum PpuInstruction {
         ra: u8,
         imm: i16,
     },
-    /// `addic.` (primary 13). Same arithmetic as `Addic` but
-    /// always records to CR0; the ISA exposes the dot form as a
-    /// distinct primary opcode rather than an Rc bit.
+    /// `addic.` (primary 13): the arithmetic of `Addic`, with a CR0
+    /// record. The dot form has its own primary opcode and no Rc bit.
     AddicDot {
         rt: u8,
         ra: u8,
@@ -352,8 +339,7 @@ pub enum PpuInstruction {
         oe: bool,
         rc: bool,
     },
-    /// Load-doubleword-and-reserve. Under the single-threaded model
-    /// this is equivalent to `Ldx`.
+    /// Load-doubleword-and-reserve.
     ///
     /// [PPC-Book2 p:24 s:3.3 Atomic Update Primitives] lwarx / ldarx X-form; stwcx. / stdcx. at p:25.
     Ldarx {
@@ -361,22 +347,19 @@ pub enum PpuInstruction {
         ra: u8,
         rb: u8,
     },
-    /// Store-doubleword-conditional. Under the single-threaded model
-    /// this always succeeds and sets CR0 EQ.
+    /// Store-doubleword-conditional.
     Stdcx {
         rs: u8,
         ra: u8,
         rb: u8,
     },
-    /// Load-word-and-reserve. Under the single-threaded model this
-    /// is equivalent to `Lwzx`.
+    /// Load-word-and-reserve.
     Lwarx {
         rt: u8,
         ra: u8,
         rb: u8,
     },
-    /// Store-word-conditional. Under the single-threaded model this
-    /// always succeeds and sets CR0 EQ.
+    /// Store-word-conditional.
     Stwcx {
         rs: u8,
         ra: u8,
@@ -471,9 +454,8 @@ pub enum PpuInstruction {
         rs: u8,
         imm: u16,
     },
-    /// `andis.` (primary 29). ANDs RS with `(imm as u32) << 16`
-    /// and always records to CR0. The decoder stores the raw 16-bit
-    /// UI; the executor handles the shift.
+    /// `andis.` (primary 29), with a CR0 record. `imm` is the raw
+    /// 16-bit UI; the executor shifts it left by 16.
     AndisDot {
         ra: u8,
         rs: u8,
@@ -542,9 +524,8 @@ pub enum PpuInstruction {
         rs: u8,
         rc: bool,
     },
-    /// Population Count Bytes. For each of the 8 bytes of RS,
-    /// count the number of 1-bits and place the count
-    /// (0..=8) into the corresponding byte of RA.
+    /// Population Count Bytes: each byte of RA gets the 1-bit count of
+    /// the same byte of RS.
     ///
     /// [PPC-Book1 p:70 s:3.3.13 Fixed-Point Logical Instructions] popcntb X-form, primary 31 XO 122; no Rc.
     Popcntb {
@@ -709,8 +690,8 @@ pub enum PpuInstruction {
 
     // -- Branch --
     // [PPC-Book1 p:24 s:2.4.1 Branch Instructions] b I-form / bc B-form; bclr / bcctr XL-form at p:25.
-    /// `offset` is the already-sign-extended 26-bit LI field in bytes.
-    /// `aa` selects absolute (target = offset) vs relative (PC + offset).
+    /// `offset` is the sign-extended 26-bit LI field in bytes;
+    /// [`super::branch_target`] gives the target.
     B {
         offset: i32,
         aa: bool,
@@ -965,9 +946,7 @@ pub enum PpuInstruction {
         ra: u8,
         rb: u8,
     },
-    /// Store Doubleword Byte Reverse Indexed. The Handbook's
-    /// definition page uses the `sdbrx` spelling; the same encoding
-    /// is also spelled `stdbrx` elsewhere in upstream PPC literature.
+    /// Store Doubleword Byte Reverse Indexed.
     ///
     /// [CBE-Handbook p:734 s:A.2.1] sdbrx (Cell PPE name; the spec also writes `stdbrx`): little-endian 8-byte store from RS low 64.
     Sdbrx {
@@ -1157,9 +1136,7 @@ pub enum PpuInstruction {
     },
 
     // -- Vector (AltiVec / VMX) --
-    /// Generic VX-form (and VXR-form with `rc`). Execution
-    /// dispatches on [`op`](crate::instruction::ops::VxOp) rather
-    /// than opening a new variant per VMX op.
+    /// Generic VX-form (and VXR-form with `rc`).
     ///
     /// [AltiVec-PEM p:6-1 s:6.1 Instruction Formats] VX/VA-form encoding under primary opcode 4.
     Vx {
@@ -1178,7 +1155,7 @@ pub enum PpuInstruction {
         vb: u8,
         vc: u8,
     },
-    /// Vector XOR. Also decodable as `Vx { xo: 0x4c4, .. }`.
+    /// Vector XOR. `Vx` with `VxOp::Vxor` holds the same word.
     ///
     /// [AltiVec-PEM p:6-177 s:6.2 AltiVec Instruction Set] vxor VX-form (XO=1220 / 0x4c4).
     Vxor {
@@ -1493,9 +1470,7 @@ pub enum PpuInstruction {
         rb: u8,
     },
 
-    /// Generic double-precision FP (primary 63). `rc` is preserved
-    /// at decode but not yet honored by the executor (FPSCR/CR1
-    /// plumbing pending).
+    /// Generic double-precision FP (primary 63).
     ///
     /// [PPC-Book1 p:111 s:4.6.5 Floating-Point Arithmetic Instructions] primary 63 / 59 dispatch (fadd / fsub / fmul / fdiv / fmadd at p:111-113).
     Fp63 {
@@ -1506,9 +1481,7 @@ pub enum PpuInstruction {
         frc: u8,
         rc: bool,
     },
-    /// Generic single-precision FP (primary 59). `rc` is preserved
-    /// at decode but not yet honored by the executor (FPSCR/CR1
-    /// plumbing pending).
+    /// Generic single-precision FP (primary 59).
     Fp59 {
         op: crate::instruction::ops::Fp59Op,
         frt: u8,
@@ -1622,10 +1595,8 @@ pub enum PpuInstruction {
     Consumed,
 
     // -- Cache block management --
-    /// Data cache block set to zero. The 128-byte block containing
-    /// `(RA|0)+(RB)` is written with zeros. No cache modelling is
-    /// implied; under the deterministic model the visible effect is
-    /// a 128-byte zero store at the aligned EA.
+    /// Data cache block set to zero: a 128-byte zero store to the block
+    /// that holds `(RA|0)+(RB)`.
     ///
     /// [PPC-Book2 p:20 s:3.2.1 Cache Management Instructions] dcbz X-form (block-set-to-zero, no caching modeled).
     Dcbz {
@@ -1708,8 +1679,7 @@ pub enum PpuInstruction {
     },
 
     // -- System --
-    /// System call. LV2 convention: syscall number in r11. `lev` is
-    /// bit 26 of the word, so it is 0 or 1.
+    /// System call. `lev` is bit 26 of the word, so it is 0 or 1.
     ///
     /// [PPC-Book1 p:26 s:2.4.2 System Linkage Instructions] sc SC-form; LEV field selects hypervisor (1) vs kernel (0).
     Sc {

@@ -1,37 +1,26 @@
-//! [`PpuDecodeError`] -- raised by the decoder when a 32-bit word
-//! either has no decoder arm or matches no documented Cell BE PPU
-//! encoding.
+//! [`PpuDecodeError`]: the decoder's error for a 32-bit word that has
+//! no decoder arm or matches no documented Cell BE PPU encoding.
 //!
-//! Two failure modes are distinguished at the rejection site so the
-//! reader can act on each: hits in the spec-citation directory in
-//! [`super::known_encodings`] produce
-//! [`PpuDecodeError::DecoderArmUnimplemented`] with the canonical
-//! mnemonic and a [`Locator`] discriminating between an opcode gap
-//! and an SPR / TBR operand gap; both-tables-miss produces
-//! [`PpuDecodeError::EncodingNotRecognized`] carrying the raw word
-//! only, because naming a non-existent instruction would be a lie.
+//! A word that [`super::known_encodings`] lists gives
+//! [`PpuDecodeError::DecoderArmUnimplemented`] with its mnemonic. Any
+//! other word gives [`PpuDecodeError::EncodingNotRecognized`] with the
+//! raw word only.
 
-/// What was looked up to produce a
-/// [`PpuDecodeError::DecoderArmUnimplemented`].
-///
-/// Discriminates Table 1 (opcode gap, keyed `(primary, xo)`) from
-/// Table 2 (SPR / TBR operand gap, keyed on the post-half-swap
-/// register number and tagged with the XFX direction).
+/// The table row behind a [`PpuDecodeError::DecoderArmUnimplemented`]:
+/// an opcode gap or an SPR / TBR operand gap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Locator {
     /// The encoding's `(primary, xo)` pair has no decoder arm.
     Opcode {
         /// Primary opcode (top 6 bits).
         primary: u8,
-        /// Extended opcode (form-dependent width, packed into 16
-        /// bits).
+        /// Extended opcode, of a width that the form sets, held in 16 bits.
         xo: u16,
     },
-    /// `mfspr` / `mftb` / `mtspr` decoded; the named register
-    /// number after the XFX half-swap has no decoder handling.
+    /// The SPR or TBR number of an `mfspr`, `mftb` or `mtspr` has no
+    /// decoder handling.
     Spr {
-        /// Direction-tagged opcode name: `"mfspr"`, `"mftb"`, or
-        /// `"mtspr"`.
+        /// The opcode name: `"mfspr"`, `"mftb"`, or `"mtspr"`.
         op_mnemonic: &'static str,
         /// 10-bit SPR / TBR number after the half-swap is undone.
         spr: u16,
@@ -41,31 +30,23 @@ pub enum Locator {
 /// Why decoding failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum PpuDecodeError {
-    /// The encoding (or SPR / TBR selector) is documented per the
-    /// `known_encodings` directory but has no decoder
-    /// implementation.
-    ///
-    /// Display reads `missing <mnemonic> (primary <p>, xo <x>)`
-    /// for opcode gaps and
-    /// `missing <mnemonic> (<op_mnemonic>, SPR <n>)` for SPR /
-    /// TBR gaps. No spec citation is appended.
+    /// The `known_encodings` tables list the encoding or SPR / TBR
+    /// selector, but the decoder has no arm for it.
     #[error("{}", display_arm_unimplemented(*locator, mnemonic))]
     DecoderArmUnimplemented {
         /// What the lookup returned.
         locator: Locator,
-        /// Canonical mnemonic the spec defines for the looked-up
-        /// key.
+        /// The mnemonic that the specification gives the looked-up key.
         mnemonic: &'static str,
-        /// The raw 32-bit word the rejection fired on.
+        /// The raw 32-bit word.
         raw: u32,
     },
-    /// Neither Table 1 nor Table 2 matched. The encoding may be
-    /// garbage, a mis-aligned execution point, or a Cell encoding
-    /// the spec-derived vector set omits; the rejection carries the raw word
-    /// only.
+    /// No `known_encodings` table lists the word. The word may be data,
+    /// a misaligned execution point, or a Cell encoding that the tables
+    /// omit.
     #[error("no documented encoding for raw 0x{raw:08x}")]
     EncodingNotRecognized {
-        /// The raw 32-bit word the rejection fired on.
+        /// The raw 32-bit word.
         raw: u32,
     },
 }
@@ -81,10 +62,7 @@ impl PpuDecodeError {
     }
 }
 
-/// Render the Display body for
-/// [`PpuDecodeError::DecoderArmUnimplemented`]. Kept as a free
-/// function so the `#[error("{}", ...)]` attribute can call it
-/// without a turbofish on the closure argument.
+/// The Display text of [`PpuDecodeError::DecoderArmUnimplemented`].
 fn display_arm_unimplemented(locator: Locator, mnemonic: &str) -> String {
     match locator {
         Locator::Opcode { primary, xo } => {

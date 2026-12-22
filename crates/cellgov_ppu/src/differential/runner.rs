@@ -79,8 +79,7 @@ pub enum CaseOutcome {
     Pass,
     /// The decoder rejected the raw instruction.
     DecodeError(PpuDecodeError),
-    /// Executor returned a non-`Continue` verdict; the harness treats
-    /// any non-`Continue` outcome as a divergence.
+    /// The executor returned a verdict other than `Continue`.
     UnexpectedVerdict(ExecuteVerdict),
     /// Register state diverged from the expected snapshot.
     StateMismatch(StateDiff),
@@ -312,10 +311,9 @@ pub fn run_vectors(cases: &[InstructionCase]) -> VectorReport {
 /// [`Effect::ConditionalStore`], in vector order as the commit
 /// pipeline stages them, that falls inside the
 /// `[base, base + memory.len())` window to `memory`.
-/// Writes straddling the window edge are clamped to the
-/// in-window portion; out-of-window writes are silently dropped so
-/// the harness stays robust to executors that touch addresses the
-/// case did not map.
+///
+/// A write that straddles the window edge is clamped to the window. A
+/// write outside the window is dropped.
 fn apply_shared_writes(memory: &mut [u8], base: u64, effects: &[Effect]) {
     let mem_end = base.saturating_add(memory.len() as u64);
     for effect in effects {

@@ -1,9 +1,5 @@
 //! Shared load / store helpers used by the per-form execute arms.
 //!
-//! `load_ze` / `load_se` overlay buffered stores onto the region view
-//! so multi-store stitching (eight `stb`s read as one `ld`) and partial
-//! overlaps with pre-block memory both resolve correctly.
-//!
 //! An access of `len` bytes at `ea` covers the bytes `ea`, `ea + 1`, and
 //! so on, modulo 2^64. A view of a translating thread can end at 2^64, so
 //! the helpers measure a view from its base and never form its end.
@@ -20,11 +16,11 @@ use cellgov_mem::{ByteRange, GuestAddr, RegionView};
 /// The number of bytes `view` holds from `addr` to its end, or `None`
 /// when `view` does not hold `addr`.
 ///
-/// A view holds no byte at real address 2^64 - 1: no [`ByteRange`]
-/// holds that byte, so no effect can name it. Each run of held bytes
-/// thus has a [`ByteRange`] at its real address. A region ends
-/// below 2^64, so only a view a caller builds over its own addresses,
-/// such as a captured memory window, reaches that byte.
+/// A view holds no byte at real address 2^64 - 1, because no
+/// [`ByteRange`] holds that byte. So each run of held bytes has a
+/// [`ByteRange`] at its real address. Only a view that a caller builds
+/// over its own addresses, such as a captured memory window, reaches
+/// that byte.
 #[inline]
 fn held_from(view: &RegionView<'_>, addr: u64) -> Option<u64> {
     let len = view.bytes.len() as u64;
@@ -43,11 +39,8 @@ pub(crate) fn view_holding_all(views: &[RegionView<'_>], ea: u64, len: u64) -> O
 
 /// Linear search for the `len` bytes at `ea` in one region view.
 ///
-/// O(n) over `region_views`; n is small (single-digit) per dispatch.
-/// The PS3 layout keeps the count that low: the boot regions plus one
-/// for each shared-memory mapping. At that count a linear scan is faster
-/// than a `BTreeMap` lookup. A hit on a provisional view logs that
-/// view's memory.
+/// O(n) over `region_views`; n is single-digit per dispatch. A hit on a
+/// provisional view logs that view's memory.
 #[inline]
 fn load_slice<'v, 'a>(
     region_views: &'v [RegionView<'a>],

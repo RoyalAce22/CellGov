@@ -200,10 +200,9 @@ fn bench_execute_rlwinm(c: &mut Criterion) {
     });
 }
 
-// Budget=1: single-step mode, matching `boot run`'s per-call pattern.
-// Plain `iter()` keeps PPU construction + context inside the timed
-// region because `boot run` pays that construction cost on every
-// single-step iteration.
+// Budget 1 matches the single-step pattern of `boot run`. `boot run`
+// builds the PPU and its context on every step, so plain `iter()`
+// times that construction too.
 fn bench_run_until_yield_budget_1(c: &mut Criterion) {
     let addi_word: u32 = (14 << 26) | (3 << 21) | (3 << 16) | 1;
     let addi_bytes = addi_word.to_be_bytes();
@@ -284,9 +283,8 @@ fn bench_run_until_yield_per_step_on(c: &mut Criterion) {
     });
 }
 
-// Inline raw-instruction encoders. Mirror the `pub(super)` helpers
-// in `shadow::test_support`; the bench crate has no access to
-// module-private helpers.
+// Raw-instruction encoders. They copy the helpers in
+// `shadow::test_support`, which a bench cannot reach.
 
 /// [PPC-Book1 p:51 s:3.3.8] addi: RT <- (RA|0) + EXTS(SI); RA=0 yields the
 /// `li RT,simm` extended mnemonic that the quickening pass rewrites to `Li`.
@@ -307,29 +305,23 @@ fn enc_lwz(rt: u32, ra: u32, off: i16) -> u32 {
     (32 << 26) | ((rt & 0x1F) << 21) | ((ra & 0x1F) << 16) | (off as u16 as u32)
 }
 
-/// [PPC-Book1 p:82 s:3.3.13] mflr = mfspr RT,LR (SPR=8). The 10-bit
-/// encoded SPR field is split with halves swapped relative to the SPR
-/// number: instruction bits 11:15 hold the LOW 5 bits of the SPR
-/// number, instruction bits 16:20 hold the HIGH 5 bits, so decode
-/// reassembles SPR# = (`inst[16:20]` << 5) | `inst[11:15]`.
-/// SPR=8 = 0b00000_01000 -- low half 0b01000 = 8 at PPC bits 11:15,
-/// high half 0 at PPC bits 16:20. `(8 << 16)` writes that bits-11:15
-/// field (same instruction-bit position as RA in X-form).
+/// [PPC-Book1 p:82 s:3.3.13] mflr = mfspr RT,LR (SPR=8).
+/// Instruction bits 11:15 hold the low five bits of the SPR number, so
+/// `(8 << 16)` encodes SPR 8.
 /// [PPC-Book1 p:9 s:1.7.8 XFX-Form] OPCD=31, XO(21:30)=339.
 fn enc_mflr(rt: u32) -> u32 {
     (31 << 26) | ((rt & 0x1F) << 21) | (8 << 16) | (339 << 1)
 }
 
-/// [PPC-Book1 p:81 s:3.3.13] mtlr = mtspr LR,RS (SPR=8); same XFX-form
-/// SPR-field half-swap as mflr above. XO(21:30)=467.
+/// [PPC-Book1 p:81 s:3.3.13] mtlr = mtspr LR,RS (SPR=8); the SPR field
+/// is encoded as in `enc_mflr`. XO(21:30)=467.
 fn enc_mtlr(rs: u32) -> u32 {
     (31 << 26) | ((rs & 0x1F) << 21) | (8 << 16) | (467 << 1)
 }
 
 /// [PPC-Book1 p:39 s:3.3.2] ld: RT <- MEM(EA,8); EA = (RA|0)+EXTS(DS||0b00).
 /// [PPC-Book1 p:8 s:1.7.5 DS-Form] OPCD=58, DS(16:29) || 0b00, XO(30:31)=00.
-/// `& 0xFFFC` clears the low 2 bits of the encoded offset (keeping DS aligned
-/// to 4 bytes) and the XO field (selecting plain ld, not ldu/lwa).
+/// `& 0xFFFC` clears XO, so the word is a plain `ld` at a multiple of 4.
 fn enc_ld(rt: u32, ra: u32, off: i16) -> u32 {
     (58 << 26) | ((rt & 0x1F) << 21) | ((ra & 0x1F) << 16) | ((off as u16 as u32) & 0xFFFC)
 }
@@ -341,8 +333,7 @@ fn enc_std(rs: u32, ra: u32, off: i16) -> u32 {
 }
 
 /// [PPC-Book1 p:60 s:3.3.9] cmpi (cmpwi when L=0): signed compare of (RA)32:63
-/// against EXTS(SI); `CR[BF]` <- c || `XER[SO]`. The L bit at PPC bit 10 stays
-/// zero by virtue of no operand occupying that position.
+/// against EXTS(SI); `CR[BF]` <- c || `XER[SO]`. No operand sets L, so L is 0.
 /// [PPC-Book1 p:8 s:1.7.4 D-Form] OPCD=11, BF(6:8), L(10), RA(11:15), SI(16:31).
 fn enc_cmpwi(bf: u32, ra: u32, imm: i16) -> u32 {
     (11 << 26) | ((bf & 0x7) << 23) | ((ra & 0x1F) << 16) | (imm as u16 as u32)
@@ -356,29 +347,26 @@ fn enc_cmpw(bf: u32, ra: u32, rb: u32) -> u32 {
 }
 
 /// [PPC-Book1 p:24 s:2.4] bc BO,BI,target: branch B-form, non-linking with
-/// AA=LK=0. `& 0xFFFC` clears AA(30) and LK(31) regardless of caller bits and
-/// forces BD to 4-byte alignment; without it a non-aligned offset would
-/// silently flip AA/LK and produce a different branch class.
+/// AA=LK=0. `& 0xFFFC` keeps AA and LK at 0 for any `offset`.
 /// [PPC-Book1 p:8 s:1.7.2 B-Form] OPCD=16, BO(6:10), BI(11:15), BD(16:29).
 fn enc_bc(bo: u32, bi: u32, offset: i16) -> u32 {
     (16 << 26) | ((bo & 0x1F) << 21) | ((bi & 0x1F) << 16) | ((offset as u16 as u32) & 0xFFFC)
 }
 
-/// 18-instruction tile hitting each of the nine super-pair fused
-/// variants exactly once: LiStw, MflrStw, LwzMtlr, MflrStd, LdMtlr,
-/// StdStd, LwzCmpwi, CmpwBc, CmpwiBc. Pair membership requirements
-/// per `shadow::superpair::make_super_pair`.
+/// 18-instruction tile that hits each of the nine super-pair fused
+/// variants once: LiStw, MflrStw, LwzMtlr, MflrStd, LdMtlr, StdStd,
+/// LwzCmpwi, CmpwBc, CmpwiBc. `shadow::superpair::make_super_pair`
+/// holds the pair rules.
 ///
-/// Both bc forms use BO=12 BI=2 and comparisons set EQ=false, so every
+/// Both bc forms use BO=12 BI=2, and each compare clears EQ, so every
 /// conditional branch falls through.
 /// [PPC-Book1 p:20 s:2.4.1 Figure 21] BO=12 (0b01100) is "branch if
 /// `CR[BI]`==1" with the BO_4 software hint clear.
 /// [PPC-Book1 p:18 s:2.3.1] CR0 bit assignments are LT(0), GT(1), EQ(2),
 /// SO(3); BI=2 indexes the EQ bit of CR0.
 ///
-/// r1 stays at 0 (PpuState::new zeros GPRs), so every load/store
-/// aliases the instruction bytes in mem and forwards through the
-/// store buffer.
+/// r1 stays 0, so every load and store aliases the instruction bytes
+/// and forwards through the store buffer.
 fn mixed100_tile() -> [u32; 18] {
     [
         enc_li(3, 10),       // 0x00: addi r3, 0, 10 -- quickens to Li
@@ -471,10 +459,9 @@ fn assert_pc_bound(mem: &GuestMemory, shadow: &PredecodedShadow, trace_on: bool)
     );
 }
 
-// Shadowed `run_until_yield`, trace OFF, addi100. Quickening-guard
-// arm: homogeneous addi stream has no fusable pairs, so the delta
-// vs `run_until_yield/per_step_off_addi100` isolates the quickening
-// rule plus shadow-fast-path dispatch.
+// Shadowed, trace off, addi100. An addi stream has no fusable pair,
+// so the delta against `run_until_yield/per_step_off_addi100` is the
+// quickening rule and the shadow fast-path dispatch.
 fn bench_run_until_yield_shadowed_off_addi100(c: &mut Criterion) {
     let pattern = [enc_li(3, 1)];
     let mem = fill_mem_with_pattern(&pattern);

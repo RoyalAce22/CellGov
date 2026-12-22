@@ -46,11 +46,8 @@ pub struct ImportedFunction {
 /// One imported variable: VNID and the address of the slot the binder
 /// patches to point at the exporter's storage.
 ///
-/// The variable section has the same shape as the function section: an
-/// id array paired with a parallel array of 4-byte slots. The
-/// installed firmware witnesses that shape on its function half, where
-/// `cellSysutil_Library` binds `sysPrxForUser` NIDs against
-/// consecutive 4-byte GOT slots.
+/// The variable section has the shape of the function section: an id
+/// array and a parallel array of 4-byte slots.
 #[derive(Debug, Clone, Copy)]
 pub struct ImportedVariable {
     /// Variable NID (hashed name).
@@ -106,8 +103,7 @@ pub enum ImportParseError {
         declared: u8,
     },
     /// The current entry's bounds (`entry_start + entry_size`) extend
-    /// past the declared `imports_table_end`. Either the entry is
-    /// corrupt or the table's `end` field is wrong; both surface here.
+    /// past the declared `imports_table_end`.
     #[error(
         "import entry at 0x{entry_start:08x} ({entry_size} bytes) extends past imports_table_end 0x{imports_table_end:08x}"
     )]
@@ -147,8 +143,7 @@ pub enum ImportParseError {
     },
     /// An import entry's NID array (`nid_ptr` plus
     /// `function_count * 4`) straddles a segment boundary or extends
-    /// past the file. The trailing entries would otherwise read
-    /// bytes from an unrelated segment or zero-padding.
+    /// past the file.
     #[error(
         "import nid_ptr 0x{vaddr:08x} unmapped, or NID table \
          ({function_count} * 4 bytes) crosses a PT_LOAD segment boundary"
@@ -454,9 +449,8 @@ enum PrxParamLocation {
     /// falls back to the `ppu_prx_library_info` locator.
     Absent,
     /// A LOOS+2 segment is present but carries no body. The image
-    /// declares no imports; the caller must not fall back, because
-    /// segment 0's `p_paddr` is a valid load address on such images
-    /// and the fallback would parse it as a library-info pointer.
+    /// declares no imports, and the caller skips the fallback: segment
+    /// 0's `p_paddr` on such an image is a load address.
     Empty,
     /// Imports table `(start, end)` v-addrs.
     Table(u32, u32),
@@ -535,11 +529,8 @@ fn locate_imports_via_prx_param(
 /// either no segments are present or segment 0's `p_paddr` is zero
 /// (the "no library info" signal).
 ///
-/// This is the only locator the installed firmware exercises. No
-/// module under `dev_flash/sys/external` carries a `PT_PRX_PARAM`
-/// segment; every one resolves its import table through segment 0's
-/// `p_paddr`. No module declares the zero sentinel, so that arm stays
-/// unexercised.
+/// Every module under `dev_flash/sys/external` resolves its import
+/// table through this locator. None declares the zero sentinel.
 fn locate_imports_via_library_info(
     data: &[u8],
     phoff: usize,
@@ -562,15 +553,9 @@ fn locate_imports_via_library_info(
         return Ok(None);
     }
 
-    // Sony repurposes `p_paddr` as a file offset. The struct sits at
-    // runtime address `segs[0].addr + p_paddr - p_offset`, so the
-    // offset within segment 0 is `p_paddr - p_offset` and the file
-    // offset is plain `p_paddr`. That holds whether or not p_vaddr
-    // equals p_offset, and every installed firmware module locates its
-    // import table this way. We bound only against the file end; PS3
-    // segments are runtime-contiguous so `library_info` may
-    // legitimately live in a later PT_LOAD than segment 0 (matches
-    // what `parse_prx` accepts on the same field for `module_info`).
+    // `p_paddr` holds the file offset of `library_info`. Only the file
+    // end bounds it: the struct may lie in a later PT_LOAD than segment
+    // 0, as `parse_prx` accepts for `module_info`.
     let lib_info_foff = usize::try_from(p_paddr).map_err(|_| ImportParseError::OutOfBounds)?;
     if lib_info_foff
         .checked_add(PRX_LIB_INFO_SIZE)
@@ -683,10 +668,8 @@ fn read_cstring(data: &[u8], segments: &[Segment], vaddr: u32) -> Result<String,
     if foff >= data.len() {
         return Err(ImportParseError::InvalidNamePtr { vaddr });
     }
-    // Cap the walk at the smaller of: the containing segment's
-    // remaining bytes, the file's remaining bytes, and the hard
-    // PRX_NAME_MAX_LEN. Names longer than the cap are rejected; a
-    // missing NUL within bounds is also rejected.
+    // The walk stops at the segment end, the file end or
+    // PRX_NAME_MAX_LEN, whichever comes first.
     let max_walk = remainder.min(data.len() - foff).min(PRX_NAME_MAX_LEN);
     let window = &data[foff..foff + max_walk];
     let nul_pos = window

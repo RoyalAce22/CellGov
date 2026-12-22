@@ -16,16 +16,12 @@ use super::load::{check_ppu_elf_header, validate_load_segment_sizes, LoadError, 
 /// overflow or when the slot would extend past `data_len`.
 ///
 /// [CBE-Handbook p:392 s:14.2.1] a loader builds the process image
-/// from the program header table, whose slot layout comes from the
-/// base ELF definition that the PPE-ELF ABI extends -- so exactly one
-/// slot size is valid here, not a range.
+/// from the program header table. The base ELF definition fixes the
+/// slot layout, so one slot size is valid.
 ///
-/// The check is a refusal rather than a clamp because `e_phentsize` is
-/// attacker-supplied and every reader below indexes the slot at fixed
-/// ELF64 offsets -- `p_memsz` at 40, `p_align` at 48. A narrower
-/// declared slot puts those reads outside the validated window, and a
-/// wider or zero one makes the stride disagree with the layout the
-/// readers assume.
+/// Every reader indexes the slot at fixed ELF64 offsets. A narrower
+/// slot puts those reads outside the checked window, and a wider or
+/// zero one gives a stride that the readers do not assume.
 pub(super) fn ph_slot_base(
     data_len: usize,
     phoff: usize,
@@ -124,9 +120,8 @@ pub fn program_header_table(data: &[u8]) -> Result<ProgramHeaderTable, LoadError
     if count == ELF_PN_XNUM {
         return Err(LoadError::PhdrCountExtended);
     }
-    // A file with no program-header table writes e_phnum = 0, and a
-    // zero count locates no entries for e_phentsize to size, so the
-    // count is read first: an absent table gets its own refusal.
+    // The count is checked before the slot size, so an absent table
+    // (e_phnum = 0) gets its own refusal.
     if count == 0 {
         return Err(LoadError::NoProgramHeaders);
     }

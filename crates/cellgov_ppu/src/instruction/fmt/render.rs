@@ -21,8 +21,8 @@ macro_rules! cmp {
     };
 }
 
-/// Render `insn` at `addr` into `f`. The single exhaustive match
-/// that defines the canonical operand layout for every variant.
+/// Render `insn` at `addr` into `f`, in the canonical operand layout
+/// of its variant.
 pub(super) fn render(
     insn: &PpuInstruction,
     addr: u64,
@@ -670,9 +670,8 @@ pub(super) fn render(
         I::CmpwZero { bf, ra } => cmp!(f, "cmpwi", bf, "r{}, {}", ra, 0),
         I::CmpdZero { bf, ra } => cmp!(f, "cmpdi", bf, "r{}, {}", ra, 0),
 
-        // -- Superinstructions (shadow-builder only). Rendered as the
-        //    two fused halves joined with `; ` so the reader sees real
-        //    assembly, not an internal codename. --
+        // -- Superinstructions (shadow-builder only): the two fused
+        //    halves, joined with `; `. --
         I::Fused(pair) => match pair {
             FusedPair::LwzCmpwi {
                 rt,

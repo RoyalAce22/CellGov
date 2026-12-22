@@ -1,12 +1,5 @@
 //! Spec-derived vectors for the byte-reverse indexed family
 //! (`ldbrx`, `lwbrx`, `lhbrx`, `sdbrx`, `stwbrx`, `sthbrx`).
-//!
-//! The cases verify CellGov's executor against the PowerPC
-//! definition of each op: a `(RA|0) + RB` effective address, a
-//! little-endian load of N bytes (zero-extended to RT for the load
-//! variants), and a little-endian store of the low N bytes of RS
-//! for the store variants. Citations on each case route through the
-//! [`super::super::OracleSource::Spec`] `rationale` field.
 
 use super::super::InstructionCase;
 use super::{
@@ -26,16 +19,13 @@ pub fn cases() -> Vec<InstructionCase> {
     v
 }
 
-/// `ldbrx`: 8-byte big-endian-on-disk load that the executor must
-/// byte-reverse into RT.
+/// `ldbrx`: 8-byte little-endian load into RT.
 ///
 /// [CBE-Handbook p:733 s:A.2.1] ldbrx RT, RA, RB: MEM(EA,8) byte-reversed -> RT.
 fn ldbrx_cases() -> Vec<InstructionCase> {
     let raw = xform(/*rt*/ 3, /*ra*/ 4, /*rb*/ 5, 532);
     let mut cases = Vec::new();
 
-    // Case 1: pattern 00..07 at offset 0; expected RT is the
-    // little-endian read = 0x0706050403020100.
     let mem = padded(0, &[0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07], 32);
     let initial = state_with_two_gprs(4, BASE_ADDR, 5, 0);
     let mut expected = initial.clone();
@@ -50,7 +40,6 @@ fn ldbrx_cases() -> Vec<InstructionCase> {
         "[CBE-Handbook p:733 s:A.2.1] little-endian 8-byte load -> RT",
     ));
 
-    // Case 2: same pattern at EA = base + 8 via RB.
     let mut mem_bytes = vec![0u8; 32];
     mem_bytes[8..16].copy_from_slice(&[0xDE, 0xAD, 0xBE, 0xEF, 0xCA, 0xFE, 0xBA, 0xBE]);
     let mem2 = memory_with(mem_bytes);
@@ -67,7 +56,6 @@ fn ldbrx_cases() -> Vec<InstructionCase> {
         "[CBE-Handbook p:733 s:A.2.1] EA = (RA|0)+RB; little-endian 8-byte load",
     ));
 
-    // Case 3: RA=0, EA = RB. We re-encode with RA=0.
     let raw_ra0 = xform(3, 0, 5, 532);
     let mut mem_bytes = vec![0u8; 32];
     mem_bytes[16..24].copy_from_slice(&[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]);
@@ -95,7 +83,6 @@ fn lwbrx_cases() -> Vec<InstructionCase> {
     let raw = xform(7, 8, 9, 534);
     let mut cases = Vec::new();
 
-    // Aligned 4-byte at offset 4, pattern 0x11_22_33_44.
     let mut mem_bytes = vec![0u8; 32];
     mem_bytes[4..8].copy_from_slice(&[0x11, 0x22, 0x33, 0x44]);
     let mem = memory_with(mem_bytes);
@@ -112,7 +99,6 @@ fn lwbrx_cases() -> Vec<InstructionCase> {
         "[PPC-Book1 p:44 s:3.3.4] little-endian 4-byte load, zero-extended into RT",
     ));
 
-    // Mid-region misalignment: EA at offset 5.
     let mut mem_bytes = vec![0u8; 32];
     mem_bytes[5..9].copy_from_slice(&[0xAB, 0xCD, 0xEF, 0x01]);
     let mem2 = memory_with(mem_bytes);

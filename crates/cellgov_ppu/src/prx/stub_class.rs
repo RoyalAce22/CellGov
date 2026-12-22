@@ -121,11 +121,8 @@ pub fn reviewed_stub_classification(nid: u32) -> Option<StubClass> {
         | spurs::SET_GLOBAL_EXCEPTION_EVENT_HANDLER
         | spurs::UNSET_GLOBAL_EXCEPTION_EVENT_HANDLER
         | spurs::ENABLE_EXCEPTION_EVENT_HANDLER => StubClass::Stateful,
-        // sys_fs HLE wrappers: every entry forwards to the LV2
-        // sys_fs_* surface and mutates fd-table / blob state. A
-        // 0-returning stub would let the title proceed with an
-        // uninitialized fd or a skipped read and corrupt downstream
-        // state.
+        // sys_fs: every entry mutates fd-table state. A 0-returning
+        // stub hands the title an uninitialized fd or a skipped read.
         fs::OPEN
         | fs::READ
         | fs::CLOSE
@@ -135,10 +132,8 @@ pub fn reviewed_stub_classification(nid: u32) -> Option<StubClass> {
         | fs::OPENDIR
         | fs::READDIR
         | fs::CLOSEDIR => StubClass::Stateful,
-        // cellSaveData autoload: the stub returns the no-save
-        // sentinel (sign-extended NODATA) before any title callback
-        // fires. A blanket 0 return would hand back CELL_OK and let
-        // the title proceed as if it loaded save data.
+        // cellSaveData autoload: a 0 return is CELL_OK, and the title
+        // proceeds as if it loaded save data.
         savedata::AUTO_LOAD | savedata::AUTO_LOAD_2 => StubClass::Stateful,
         _ => return None,
     };

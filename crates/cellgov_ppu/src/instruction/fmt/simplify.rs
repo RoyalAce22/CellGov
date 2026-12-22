@@ -83,8 +83,8 @@ enum BranchKind {
     CtrCond { nz: bool, wanted: bool },
 }
 
-/// Classify BO, requiring `bi == 0` for the kinds whose BI field is
-/// architecturally ignored (never guess on nonstandard encodings).
+/// Classify BO. A kind whose BI field the architecture ignores
+/// classifies only when `bi == 0`.
 fn branch_kind(bo: u8, bi: u8) -> Option<BranchKind> {
     if bo & 0b10100 == 0b10100 {
         return (bi == 0).then_some(BranchKind::Always);
@@ -232,11 +232,11 @@ fn simplify_bcctr(bo: u8, bi: u8, link: bool) -> Option<Simplified> {
 }
 
 /// Extended-mnemonic table, consulted before canonical rendering.
-/// Each arm's gate is exact; anything outside the table returns
-/// `None` and renders canonically. Quickened variants that carry
-/// their extended form (`Li`, `Mr`, ...) return `None`. The quickened
-/// branches keep BO and BI and simplify as the `bc` or `bclr` they
-/// replace.
+///
+/// Each arm's gate is exact. An instruction outside the table returns
+/// `None` and renders canonically. A quickened variant that carries its
+/// extended form (`Li`, `Mr`, ...) returns `None`. A quickened branch
+/// keeps BO and BI, and simplifies as the `bc` or `bclr` it replaces.
 pub(super) fn simplify(insn: &PpuInstruction, addr: u64) -> Option<Simplified> {
     use PpuInstruction as I;
     match *insn {
@@ -379,7 +379,7 @@ pub(super) fn simplify(insn: &PpuInstruction, addr: u64) -> Option<Simplified> {
         I::Blr { bo, bi } => simplify_bclr(bo, bi, false),
         // [PPC-Book1 p:152 s:B.2.2] Table 3, bcctr column: bctr and
         // b<cond>ctr only; CTR-decrement forms have no bcctr
-        // mnemonic (and are architecturally invalid).
+        // mnemonic.
         I::Bcctr { bo, bi, link } => simplify_bcctr(bo, bi, link),
 
         I::Lwz { .. }

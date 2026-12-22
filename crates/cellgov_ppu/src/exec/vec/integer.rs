@@ -73,8 +73,7 @@ pub(super) fn vcmpgtsw(a: u128, b: u128) -> u128 {
     map_u32(a, b, |x, y| if x as i32 > y as i32 { u32::MAX } else { 0 })
 }
 
-/// `vsububs`: each byte of vA minus vB, clamped at 0. The flag is set
-/// when an element clamps.
+/// `vsububs`: each byte of vA minus vB, clamped at 0.
 ///
 /// [AltiVec-PEM p:6-161 s:6.2] vsububs clamps each byte of vA minus vB at 0 and sets SAT when it clamps.
 /// [AltiVec-PEM p:4-4 s:4.2.1.1] A result equal to the bound without clamping is not saturation.

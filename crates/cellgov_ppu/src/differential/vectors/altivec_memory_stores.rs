@@ -1,12 +1,7 @@
 //! Spec-derived vectors for the AltiVec-memory store family (`stvebx`,
 //! `stvehx`, `stvewx`, `stvxl`).
 //!
-//! Symmetric to the load family at
-//! [`super::altivec_memory_loads`]: element-indexed stores derive
-//! the source byte / halfword / word from a fixed-position lane of
-//! VS (selected by EA mod 16), and EA itself is aligned down to the
-//! element size before the store. `stvxl` is identical to `stvx`;
-//! the LRU "Last" hint is a cache directive CellGov ignores.
+//! `stvxl` stores as `stvx` does; CellGov ignores its LRU hint.
 
 use super::super::InstructionCase;
 use super::{memory_with, spec_case, state_with_ra_rb_vs, xform, zero_memory, BASE_ADDR};

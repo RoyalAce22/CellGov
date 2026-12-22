@@ -2,9 +2,8 @@
 //! [`crate::sprx::LoadedPrx::exports`] source of truth.
 //!
 //! An import names the library it wants, so the library name is half
-//! the key. Two modules exporting one NID under different library
-//! names each resolve to their own exporter; the installed firmware
-//! relies on this, and a NID-only key cannot express it.
+//! the key. Two modules that export one NID under different library
+//! names each resolve to their own exporter.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -14,9 +13,6 @@ use super::{PrxLoaderError, PrxModuleId};
 
 /// Library name -> NID -> (relocated OPD guest address, originating
 /// module).
-///
-/// Nested rather than keyed on a `(String, u32)` tuple so a lookup
-/// can borrow the namespace as `&str` without allocating a key.
 #[derive(Debug, Default)]
 pub struct FirmwareExportTable {
     entries: BTreeMap<String, BTreeMap<u32, (u64, PrxModuleId)>>,
@@ -38,9 +34,8 @@ impl FirmwareExportTable {
     ///   `loaded.keys()` are not the same set.
     /// - [`PrxLoaderError::ConflictingExport`] if two modules export
     ///   the same NID *under the same library name* to different OPD
-    ///   addresses. The same NID under two different library names is
-    ///   not a conflict. Same name, same NID, same address is treated
-    ///   as agreement and silently kept.
+    ///   addresses. Two exports with the same name, NID and address
+    ///   agree, and the first is kept.
     pub fn build(
         loaded: &BTreeMap<PrxModuleId, LoadedPrx>,
         order: &[PrxModuleId],
@@ -80,9 +75,7 @@ impl FirmwareExportTable {
                             slot.insert(nid, (opd, *module_id));
                         }
                         Some(&(existing, _)) if existing == opd => {
-                            // Defensive: shipping SPRX doesn't produce
-                            // this, but two modules pointing at the same
-                            // OPD is logically agreement, not a conflict.
+                            // Two exporters of one OPD agree.
                         }
                         Some(&(_, first)) => {
                             return Err(PrxLoaderError::ConflictingExport {

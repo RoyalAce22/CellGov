@@ -1,13 +1,8 @@
-//! CR-logical XL-form dispatch: `mcrf` plus the eight one-bit
-//! Boolean ops on CR bits (`crand`, `crandc`, `cror`, `crorc`,
-//! `crxor`, `crnand`, `crnor`, `creqv`).
+//! CR-logical XL-form dispatch: `mcrf` and the eight Boolean
+//! instructions on CR bits.
 // [PPC-Book1 p:28 s:2.4.3] CR-logical XL-form: crand/cror/crxor/crnand.
 // [PPC-Book1 p:29 s:2.4.3] CR-logical XL-form: crnor/creqv/crandc/crorc.
 // [PPC-Book1 p:30 s:2.4.4] mcrf XL-form: copy CR field BFA into BF.
-//!
-//! Each handler reads up to two source CR bits, computes the
-//! Boolean op, writes one destination CR bit, and returns
-//! `ExecuteVerdict::Continue`. PC, LR, CTR are untouched.
 
 use crate::exec::ExecuteVerdict;
 use crate::instruction::PpuInstruction;

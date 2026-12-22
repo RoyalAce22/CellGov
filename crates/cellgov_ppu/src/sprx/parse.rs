@@ -168,18 +168,15 @@ pub enum PrxParseError {
 /// The module identity a PPU object carries, or `None` for a title
 /// executable.
 ///
-/// `Ok(None)` is the title-executable case: `e_type` is `ET_EXEC`, so
-/// no `sys_prx_module_info_t` exists and none is expected. A PPU
-/// object on this platform carries one of exactly two ELF types, both
-/// in [`cellgov_ps3_abi::format::elf`]. `ET_EXEC` names a title
-/// executable. The PS3 relocatable-module type names every firmware
-/// module under `dev_flash/sys/external`.
+/// A PPU object carries one of two ELF types, both in
+/// [`cellgov_ps3_abi::format::elf`]: `ET_EXEC` for a title executable,
+/// which has no `sys_prx_module_info_t`, and the relocatable-module
+/// type for every firmware module under `dev_flash/sys/external`.
 ///
 /// # Errors
 ///
 /// Any [`parse_prx`] refusal of a file whose type is not `ET_EXEC`.
-/// Every other `e_type` is a structural anomaly, so it answers
-/// [`PrxParseError::NotPrx`] rather than reading as an executable.
+/// Every other `e_type` answers [`PrxParseError::NotPrx`].
 pub fn module_identity(data: &[u8]) -> Result<Option<ParsedPrx>, PrxParseError> {
     match parse_prx(data) {
         Ok(parsed) => Ok(Some(parsed)),
@@ -344,13 +341,10 @@ pub(super) fn parse_relocations(
 }
 
 pub(super) fn read_cstring(data: &[u8], seg_map: &[SegEntry], vaddr: usize) -> String {
-    // 256 is comfortably above any real PRX library / module name
-    // and consistent with ELF SHT_STRTAB conventions. A corrupt
-    // name pointer that aims at unterminated bytes would otherwise
-    // return hundreds of KB of segment content as a "name".
+    // The cap bounds the name that a corrupt pointer at unterminated
+    // bytes returns.
     const MAX_CSTRING_LEN: usize = 256;
-    // Failed lookups embed the vaddr so corrupt name pointers stay
-    // distinguishable from legitimately-empty strings downstream.
+    // A failed lookup names the vaddr, so it differs from an empty name.
     let foff = match v2f(seg_map, vaddr) {
         Some(o) => o,
         None => return format!("<unmapped:0x{vaddr:x}>"),

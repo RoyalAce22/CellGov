@@ -3,15 +3,11 @@
 //!
 //! `stvlx` writes the high `16 - (EA & 0xF)` bytes of VS starting at
 //! EA; `stvrx` writes the low `EA & 0xF` bytes of VS at the aligned
-//! line below EA. Used together at EA and EA+16, they store a full
-//! unaligned 16-byte vector without crossing the 16-byte aligned
-//! line boundary mid-instruction (the architectural property that
-//! gives the Cell PPE unaligned vector access without the AltiVec
-//! `lvsl`/`vperm` shuffle).
+//! line below EA.
 //!
-//! The "Last" suffixed twins (`stvlxl` / `stvrxl`) carry an LRU
-//! cache hint that CellGov's no-cache model ignores; the vectors
-//! treats them as direct aliases of `stvlx` / `stvrx`.
+//! The "Last" twins (`stvlxl` / `stvrxl`) carry an LRU cache hint
+//! that CellGov ignores, so their vectors match those of `stvlx` /
+//! `stvrx`.
 
 use super::super::InstructionCase;
 use super::{memory_with, spec_case, state_with_ra_rb_vs, xform, zero_memory, BASE_ADDR};
@@ -23,7 +19,6 @@ const XO_STVRX: u32 = 679;
 const XO_STVLXL: u32 = 903;
 const XO_STVRXL: u32 = 935;
 
-// Register assignments used throughout the vectors.
 const RA_IDX: u8 = 4;
 const RB_IDX: u8 = 5;
 const VS_IDX_STVLX: u8 = 11;
@@ -91,10 +86,8 @@ fn stvrxl_cases() -> Vec<InstructionCase> {
     stvr_cases_for_xo(raw, "stvrxl", VS_PATTERN, VS_IDX_STVRXL as usize)
 }
 
-/// Shared case generator for stvlx / stvlxl. Covers EA offsets 0,
-/// 4, 8, and 15 within the page -- the first three exercise common
-/// alignments and the last tests the smallest possible count (1
-/// byte).
+/// Shared case generator for stvlx / stvlxl. EA offsets 0, 4 and 8
+/// cover common alignments, and offset 15 covers the one-byte store.
 fn stvl_cases_for_xo(
     raw: u32,
     prefix: &'static str,
@@ -112,7 +105,6 @@ fn stvl_cases_for_xo(
             vs_index,
             vs_pattern,
         );
-        // Stores have no register side effects; only memory changes.
         let expected_state = initial.clone();
         let (_, count, _) = ea_decompose(ea_offset);
         let mut expected_bytes = vec![0u8; 32];
@@ -153,7 +145,6 @@ fn stvr_cases_for_xo(
             vs_index,
             vs_pattern,
         );
-        // Stores have no register side effects; only memory changes.
         let expected_state = initial.clone();
         let (m, _, aligned_offset) = ea_decompose(ea_offset);
         let mut expected_bytes = vec![0u8; 48];

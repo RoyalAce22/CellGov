@@ -2,22 +2,19 @@
 
 use crate::loader::LoadError;
 
-/// Why the ELF-text walk could not run. Distinct from gap-report
-/// content: an `Err` here means the input wasn't a parseable PPU ELF
-/// at all (or its program-header table was malformed), so the scan
-/// could not begin. A valid ELF with zero PF_X segments returns an
-/// `Ok` empty report.
+/// Why the ELF-text walk could not run.
+///
+/// A valid ELF with no PF_X segment is not an error: it returns an
+/// empty report.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PrescanError {
-    /// Loader could not parse the ELF program-header table; the
-    /// inner error carries the specific reason.
+    /// The loader could not parse the ELF program-header table.
     #[error("prescan: ELF parse failed: {0}")]
     Loader(#[from] LoadError),
-    /// Section-header table is present (`e_shoff != 0`) but
-    /// malformed: undersized entries, out-of-range slot, or a
+    /// The section-header table is present (`e_shoff != 0`) but
+    /// malformed: undersized entries, an out-of-range slot, or a
     /// section whose `sh_offset + sh_size` exceeds the file. A
-    /// stripped binary (`e_shoff == 0`) does not take this path --
-    /// it routes through the segment-walk fallback.
+    /// stripped binary (`e_shoff == 0`) takes the segment walk instead.
     #[error("prescan: ELF section-header table malformed")]
     MalformedSectionTable,
 }

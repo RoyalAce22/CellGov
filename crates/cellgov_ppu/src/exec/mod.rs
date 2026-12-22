@@ -1,11 +1,11 @@
-//! PPU instruction dispatch: decodes [`crate::instruction::PpuInstruction`]
-//! variants to per-unit submodules, mutating [`crate::state::PpuState`]
-//! and staging memory [`cellgov_effects::Effect`]s. Syscalls escape
-//! via [`ExecuteVerdict::Syscall`].
+//! PPU instruction dispatch: sends each [`crate::instruction::PpuInstruction`]
+//! to its unit submodule, which changes [`crate::state::PpuState`]
+//! and stages memory [`cellgov_effects::Effect`]s. A syscall leaves
+//! through [`ExecuteVerdict::Syscall`].
 //!
-//! Memory-touching vector ops (`lvx`, `lvlx`, `lvrx`, `stvx`) route
-//! through `mem` rather than `vec` so every load / store shares
-//! one store-buffer-forward / region-view path.
+//! The `mem` module runs the vector loads and stores (`lvx`, `lvlx`,
+//! `lvrx`, `stvx`), so that all loads and stores share one
+//! store-buffer forward path.
 
 mod alu;
 mod branch;

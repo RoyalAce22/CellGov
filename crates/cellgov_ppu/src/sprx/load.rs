@@ -40,9 +40,8 @@ const fn is_applier_supported(rtype: u32) -> bool {
 /// PRX module loaded into guest memory with relocations applied.
 ///
 /// Every address is post-relocation (already includes `base`). `module_start`
-/// and `module_stop` are derived from the parsed OPD plus `base` rather than
-/// read back from guest memory: not every OPD field has a relocation entry,
-/// so a post-relocation read is unreliable.
+/// and `module_stop` are the parsed OPD plus `base`. Not every OPD field
+/// has a relocation entry, so a read back from guest memory is unreliable.
 #[derive(Debug, Clone)]
 pub struct LoadedPrx {
     /// Module name from `sys_prx_module_info_t`.
@@ -259,12 +258,9 @@ pub fn load_prx(
     let (text_start, text_end) = segment_extent(base, &prx.text, "text")?;
     let (data_start, data_end) = segment_extent(base, &prx.data, "data")?;
 
-    // Reject content (filesz) overlap. Real PS3 PRXes routinely
-    // have text.memsz extending into BSS that data.vaddr overlaps
-    // -- that's benign because data overwrites BSS zeros, not text
-    // content. The dangerous case is text.filesz > data.vaddr,
-    // where data overwrites actual instruction bytes; that's what
-    // this check rejects. Symmetric form covers either ordering.
+    // Refuse an overlap of file bytes in either order. A text BSS tail
+    // under the data segment is common and harmless: data overwrites
+    // only zeros there.
     let text_content_end =
         text_start
             .checked_add(prx.text.filesz)
@@ -326,9 +322,8 @@ pub fn load_prx(
         }
     }
 
-    // opd.code/toc are absolute PRX vaddrs; add base only. Per-OPD toc is
-    // honored rather than collapsed onto module_info.toc -- shipping firmware
-    // keeps them equal but the OPD field is authoritative if it diverges.
+    // opd.code/toc are absolute PRX vaddrs; add base only. The OPD's own
+    // toc is used; firmware keeps it equal to module_info.toc.
     let module_start = prx.module_start.map(|opd| LoadedOpd {
         code: base + opd.code as u64,
         toc: base + opd.toc as u64,
@@ -402,8 +397,8 @@ fn validate_segment_region(
 }
 
 /// Stage one segment's content bytes plus BSS zero-fill into the
-/// shared staging buffer. Region availability is the caller's
-/// responsibility (see [`validate_segment_region`]).
+/// shared staging buffer. The caller checks the region first with
+/// [`validate_segment_region`].
 fn stage_segment(
     staging: &mut cellgov_mem::StagingMemory,
     seg: &PrxSegment,
@@ -551,10 +546,8 @@ fn apply_relocations(
         staging.stage(cellgov_mem::StagedWrite::new(range, &bytes));
     }
 
-    // No-overlap precondition: PRX vectors don't produce
-    // overlapping read-modify-write relocations. Scoped to the
-    // reloc range list because segment writes legitimately overlap
-    // with reloc patches in the full staging buffer.
+    // Relocation patches never overlap one another. Segment writes in
+    // the same buffer do overlap them, so only the patches are checked.
     #[cfg(debug_assertions)]
     {
         for i in 0..staged_ranges.len() {
@@ -635,10 +628,8 @@ fn check_patch_bounds(
         });
     }
 
-    // Offset + write_size must fit inside the target segment.
-    // The spill case (aligned offset + write_size > memsz) is
-    // only reachable with non-write-width-aligned memsz --
-    // synthetic PRXes; real segments are page-aligned.
+    // An aligned patch spills past memsz only when memsz is not
+    // aligned to the write width.
     let out_of_segment = PrxLoadError::RelocOffsetOutOfSegment {
         rtype: r.rtype,
         offset: r.offset,
@@ -659,9 +650,8 @@ fn encode_reloc_patch(
     target: u64,
     target_content: &PrxSegment,
 ) -> Result<Vec<u8>, PrxLoadError> {
-    // ADDR32 / ADDR16 family encode the bottom 32 bits of the
-    // resolved value; `value >> 32 != 0` means the `as u32`
-    // truncation below would silently drop bits 32..63.
+    // ADDR32 / ADDR16 encode the low 32 bits; a higher bit would be
+    // lost in the `as u32` below.
     if matches!(
         r.rtype,
         R_PPC64_ADDR32
@@ -684,10 +674,8 @@ fn encode_reloc_patch(
         R_PPC64_ADDR64 => value.to_be_bytes().to_vec(),
         R_PPC64_ADDR16_LO => (value32 as u16).to_be_bytes().to_vec(),
         R_PPC64_ADDR16_LO_DS => {
-            // ELFv1 PPC64 ABI: ADDR16_LO_DS computes `(S+A) &
-            // 0xFFFC`; the encoded DS field requires the value
-            // be 4-byte-aligned, so the low two bits of (S+A)
-            // must be zero.
+            // ELFv1 PPC64 ABI: ADDR16_LO_DS computes `(S+A) & 0xFFFC`,
+            // and the DS field holds only a 4-byte-aligned value.
             if value32 & 0x3 != 0 {
                 return Err(PrxLoadError::RelocMisaligned {
                     rtype: r.rtype,
@@ -695,9 +683,8 @@ fn encode_reloc_patch(
                     value: value as i64,
                 });
             }
-            // DS-form instructions reserve the low 2 bits of
-            // the 16-bit halfword for the XO subfield; the
-            // relocation must not disturb them.
+            // The low 2 bits of a DS-form halfword are the XO subfield,
+            // which the patch keeps.
             let existing = read_seg_u16(target_content, r.offset);
             let patched = ((value32 as u16) & 0xFFFC) | (existing & 0x0003);
             patched.to_be_bytes().to_vec()

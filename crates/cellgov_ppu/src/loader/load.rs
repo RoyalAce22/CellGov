@@ -224,10 +224,8 @@ pub fn load_ppu_elf(
 
     let mem_size = memory.as_bytes().len();
     let mut max_addr: u64 = 0;
-    // Address ranges this call actually committed. The entry
-    // descriptor is only read from one of these: guest memory outside
-    // them is zero-filled, and eight zero bytes there would otherwise
-    // read back as a perfectly plausible descriptor naming pc 0.
+    // The entry descriptor is read only from these committed ranges.
+    // Zero-filled memory elsewhere reads as a descriptor naming pc 0.
     let mut loaded: Vec<Range<u64>> = Vec::new();
 
     for seg in &segments {
@@ -252,10 +250,8 @@ pub fn load_ppu_elf(
         None => state.pc = entry,
     }
 
-    // A wrapping end would invert the range into an empty one, and an
-    // empty range silently classifies nothing -- the divergences this
-    // range exists to attribute would fall through unlabelled. Drop the
-    // range instead, so the classifier reports them as unattributed.
+    // A wrapping end drops the range, so the classifier reports its
+    // divergences as unattributed instead of classifying nothing.
     let sys_proc_param_range = find_sys_process_param(data).and_then(|p| {
         let end = p.guest_addr.checked_add(u64::from(p.struct_size))?;
         Some(p.guest_addr..end)
@@ -374,19 +370,15 @@ fn commit_segment(
     let p_filesz = seg.filesz;
     let p_memsz = seg.memsz;
 
-    // `checked_pt_loads` refused p_filesz > p_memsz, which the ELF format
-    // forbids for loadable segments: the bounds check below is
-    // memsz-derived, so a header claiming extra file bytes would
-    // route an oversized copy into apply_commit and panic instead
-    // of erroring. It also refused file bytes past the end of the
-    // file.
+    // `checked_pt_loads` refused p_filesz > p_memsz and file bytes past
+    // the end of the file. The bounds check below uses memsz only, so
+    // the copy depends on that refusal not to panic.
     if p_memsz == 0 {
         return Ok(None);
     }
 
-    // PS3 effective addresses are 32-bit; reject anything that would
-    // wrap on add or land above the 4 GiB EA ceiling before we cast
-    // to usize for the apply_commit call below.
+    // PS3 effective addresses are 32-bit. Refuse an end that wraps or
+    // lies above the 4 GiB ceiling before the usize casts below.
     let placement = SegmentPlacement {
         addr: p_vaddr,
         size: p_memsz,
@@ -438,13 +430,9 @@ fn entry_from_descriptor(
     use cellgov_ps3_abi::format::elf::function_descriptor;
     let entry_off = entry as usize;
     let mem_bytes = memory.as_bytes();
-    // checked_add: a hostile e_entry near u64::MAX would wrap the
-    // end-of-descriptor sum and either panic (debug) or index out of
-    // bounds (release); an out-of-range entry takes the raw-entry
-    // fallback instead. The descriptor must also lie inside a
-    // segment this call committed -- an e_entry that merely fits in
-    // guest memory reads eight zero bytes and would set pc 0 with no
-    // TOC, which is indistinguishable from a successful load.
+    // An e_entry near u64::MAX or outside a committed segment takes
+    // the raw-entry fallback. Uncommitted memory reads as zero, and a
+    // zero descriptor sets pc 0 with no TOC.
     let descriptor_loaded = entry
         .checked_add(function_descriptor::SIZE as u64)
         .is_some_and(|end| loaded.iter().any(|r| r.start <= entry && end <= r.end));

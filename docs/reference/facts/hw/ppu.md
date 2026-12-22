@@ -3,14 +3,16 @@
 The facts of the PPE core that CellGov models: the time base, the
 processor version, the reservation and cache granules, the VSCR, the
 user MSR, the SPR privilege classes, the page table match, the
-floating-point results and some instruction encodings. They come from
+floating-point results, the machine check and some instruction
+encodings. They come from
 the PowerPC books, the CBEA, the CBE handbook and the AltiVec PEM, and
 from captures of the reference console. The items that point here are
 in `cellgov_ps3_abi::hw::ppu`, `cellgov_ps3_abi::hw::ppu_supervisor`,
 `cellgov_ps3_abi::hw::ppu_mmu`, `cellgov_ps3_abi::hw::ppu_spr` and
 `cellgov_ps3_abi::hw::ppc_isa`, in the kernel run and the guest
-argument block of `cellgov_boot`, and in the decoder, the state and the
-floating-point arms of `cellgov_ppu`.
+argument block of `cellgov_boot`, and in the decoder, the state, the
+floating-point arms, the `exec::fault` module and the `supervisor`
+module of `cellgov_ppu`.
 [../README.md](../README.md) gives the form of a page.
 
 ## `CELL_PPU_TIMEBASE_HZ`
@@ -188,3 +190,11 @@ floating-point arms of `cellgov_ppu`.
 | --- | --- |
 | Table A-9 lists `lvlx` and `stvlx` as the VXU load and store left and `lvrx` and `stvrx` as the VXU load and store right, each with an `l` form. | [CBE-Handbook p:744 s:A.3.3] |
 | On the reference console, the primary-31 words with the extended opcodes 583, 711, 839 and 967 end the process. | `ppu_may_trap_vxo583` `ppu_may_trap_vxo711` `ppu_may_trap_vxo839` `ppu_may_trap_vxo967` |
+
+## `PpuInterrupt::MachineCheck`
+
+| Fact | Citation |
+| --- | --- |
+| lv1 sets HID0 with en_prec_mchk = 0. | [OFW-4.93 lv1 a:0x2C7664-0x2C766C] |
+| HID0 bit 26 is en_prec_mchk. | [CBE-Handbook p:305 s:10.4.2] |
+| With HID0\[en_prec_mchk\] = 0, both threads take the machine check, it is not recoverable, and the thread that issued the load sees it as instruction-caused. | [CBE-Handbook p:248 s:9.5.2] |

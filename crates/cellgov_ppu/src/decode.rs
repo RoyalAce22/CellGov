@@ -103,10 +103,10 @@ fn x_form(raw: u32) -> (u8, u8, u8) {
 /// # Errors
 ///
 /// Returns [`PpuDecodeError::DecoderArmUnimplemented`] when the
-/// encoding hits the spec-citation directory in
+/// encoding is in the tables of
 /// [`crate::instruction::known_encodings`] but has no decoder arm;
 /// returns [`PpuDecodeError::EncodingNotRecognized`] when the
-/// directory misses (garbage data, mis-aligned execution, or an
+/// tables miss it (garbage data, mis-aligned execution, or an
 /// out-of-scope encoding).
 pub fn decode(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
     // [PPC-Book1 p:7 s:1.7 Instruction formats] Bits 0:5 always specify OPCD; shift 26 isolates them.

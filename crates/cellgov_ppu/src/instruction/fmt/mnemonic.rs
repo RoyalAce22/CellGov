@@ -7,9 +7,8 @@ const MNEMONIC_COL: usize = 10;
 
 /// Fixed-capacity mnemonic compositor (`addo.`, `bdnzlrl`).
 ///
-/// 23 bytes covers every mnemonic this module emits; overflow is a
-/// programming error surfaced via `debug_assert!` and silent
-/// truncation in release.
+/// 23 bytes hold every mnemonic that this module writes. An overflow
+/// fails a `debug_assert!`; a release build truncates it silently.
 pub(super) struct Mn {
     buf: [u8; 23],
     len: usize,
@@ -33,7 +32,7 @@ impl Mn {
     }
 
     pub(super) fn as_str(&self) -> &str {
-        // SAFETY-free: buf is only ever filled from &str bytes.
+        // `push` fills `buf` from `&str` bytes alone.
         core::str::from_utf8(&self.buf[..self.len]).unwrap_or("")
     }
 }

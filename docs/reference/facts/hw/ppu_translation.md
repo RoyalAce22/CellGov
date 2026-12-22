@@ -4,9 +4,10 @@ The facts of PPE address translation that the translating thread of
 `cellgov_ppu` rests on: the order of the storage interrupts that
 translation and caching-inhibited storage raise, storage protection,
 the reference and change bits that a table lookup writes, the cache
-management instructions, and aliases. They come from the PowerPC books
-and from the Cell Broadband Engine Programming Handbook. The items that
-point here are in the `unit::translation` module of `cellgov_ppu`. The
+management instructions, aliases, and the hypervisor real modes that
+the model leaves out. They come from the PowerPC books and from the
+Cell Broadband Engine Programming Handbook. The items that point here
+are in the `unit::translation` and `mmu` modules of `cellgov_ppu`. The
 page table entry match is on [ppu.md](ppu.md), section `PPE_PTE_AVPN`.
 [../README.md](../README.md) gives the form of a page.
 
@@ -53,3 +54,11 @@ page table entry match is on [ppu.md](ppu.md), section `PPE_PTE_AVPN`.
 | --- | --- |
 | Two effective addresses of one storage location are aliases of it. | [PPC-Book2 p:7 s:1.7] |
 | An access through one alias invalidates and reloads a data cache line held under the other alias. | [CBE-Handbook p:138 s:6.1.3.10] |
+
+## `HYPERVISOR_REAL_MODE`
+
+| Fact | Citation |
+| --- | --- |
+| The Real Mode Storage Control facility marks storage as non-Guarded only in hypervisor real addressing mode. | [PPC-Book3 p:90 s:8.2] |
+| With MSR\[HV\] = 1, the HRMOR offsets an access with EA bit 0 = 0, and an access with EA bit 0 = 1 uses EA bits 2:63 as the real address. | [PPC-Book3 p:29 s:4.2.6] |
+| Table 4-8: the PPE's hypervisor offset mode ORs the HRMOR into the EA, and its hypervisor real mode uses EA bits 22:63 as the real address. | [CBE-Handbook p:99 s:4.2.8.1] |

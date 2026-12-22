@@ -92,16 +92,13 @@ fn find_in_symtab(data: &[u8], strtab: &[u8], symtab: SymbolTable, name: &str) -
     }
     let count = symtab.size / symtab.entsize;
     for j in 0..count {
-        // sh_offset and sh_size are 64-bit header fields: a hostile
-        // pair near usize::MAX wraps this sum, and a wrapped index
-        // passes the length check below while reading the wrong
-        // bytes. Stop the section walk instead.
+        // A hostile sh_offset near usize::MAX wraps this sum, and a
+        // wrapped index passes the length check below. Stop the walk.
         let entry = j
             .checked_mul(symtab.entsize)
             .and_then(|off| symtab.offset.checked_add(off))?;
-        // st_value lives at entry offset 8..16, so the validated
-        // window never shrinks below 16 bytes however small
-        // `sh_entsize` claims the entries are.
+        // st_value lives at entry offset 8..16, so the checked window
+        // is at least 16 bytes whatever `sh_entsize` declares.
         match entry.checked_add(symtab.entsize.max(16)) {
             Some(end) if end <= data.len() => {}
             _ => return None,

@@ -1,7 +1,7 @@
-//! Super-pairing pass: fuse adjacent decoded instructions into a
-//! single super-instruction variant when an idiom matches. Called by
-//! the shadow's `super_pair` walk, which is left-to-right and
-//! first-pair-wins: `lwz; cmpwi; bc` fuses to `LwzCmpwi + bc`, never
+//! Super-pairing pass: fuse adjacent decoded instructions into one
+//! super-instruction variant when an idiom matches. The shadow's
+//! `super_pair` walk calls it from left to right, and the first pair
+//! wins: `lwz; cmpwi; bc` fuses to `LwzCmpwi + bc`, and not to
 //! `lwz + CmpwiBc`.
 //!
 //! The pairs are the ones that adjacent-pair profiling data showed above
@@ -82,10 +82,8 @@ fn fuse(a: PpuInstruction, b: PpuInstruction) -> Option<FusedPair> {
             })
         }
         // std rS1, off1(rA) + std rS2, off2(rA) where off2 = off1 + 8.
-        // checked_add (not wrapping_add) rejects a near-i16::MAX off1
-        // whose +8 would wrap to a negative offset and falsely match a
-        // distant store -- the two stores would not actually be
-        // accessing adjacent doublewords.
+        // checked_add refuses an off1 whose +8 wraps to a negative offset,
+        // which would match a store that is not the next doubleword.
         (
             PpuInstruction::Std {
                 rs: rs1,

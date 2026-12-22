@@ -8,9 +8,8 @@
 //! Viability is a fixpoint: a module whose import names a namespace
 //! with no surviving provider (and not on the permitted-missing list)
 //! is dropped, and its own exports stop providing, which can cascade.
-//! Pruning is reported, never silent -- a pruned module is a module
-//! the boot will not have, and the caller decides whether that is
-//! acceptable.
+//! Each pruned module is reported, and the caller decides whether the
+//! boot can go without it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -20,8 +19,7 @@ use super::PrxLoaderError;
 /// Why a candidate was dropped from the selection.
 ///
 /// The four relocation reasons are the shapes the relocation applier
-/// refuses. So the selection prunes a module that the load would reject,
-/// and the module does not take the firmware set down with it.
+/// refuses, so a module the load would refuse is pruned.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PruneReason {
     /// The module imports a namespace with no surviving provider.
@@ -58,8 +56,7 @@ pub enum PruneReason {
     },
     /// Another candidate carries the same file-level module name.
     /// Retail firmware ships such alternates (`libac3dec.sprx` /
-    /// `libac3dec2.sprx`); a title loads one or the other by path,
-    /// never both, so selection keeps the first in path order.
+    /// `libac3dec2.sprx`). Selection keeps the first in path order.
     #[error("module identity already provided by {kept}")]
     DuplicateModuleIdentity {
         /// Candidate that owns the identity.
@@ -88,9 +85,8 @@ struct Candidate {
 ///
 /// `roots` is the set of namespaces the title's own import table
 /// names; the selection is their provider closure. `None` selects
-/// every viable candidate -- the policy for a firmware executable,
-/// whose import tables are built at runtime and name no roots
-/// statically.
+/// every viable candidate, for a firmware executable whose import
+/// tables name no roots statically.
 ///
 /// # Errors
 ///
@@ -153,10 +149,8 @@ fn parse_candidates<'a>(
             ));
             continue;
         }
-        // Known-deferred loader gap, not a corrupt file: the module
-        // parses but the loader would reject it, so it is dropped the
-        // same way an unsatisfiable import drops a module. Any other
-        // loadability failure stays a hard error.
+        // A relocation shape the loader refuses prunes the module.
+        // Any other loadability failure is a hard error.
         if let Err(error) = super::body::check_loadable(bytes) {
             pruned.push((path.clone(), prune_reason_for(error)?));
             continue;
@@ -214,10 +208,9 @@ fn prune_unprovided<'a>(
     parsed: &'a BTreeMap<&'a str, Candidate>,
     pruned: &mut Vec<(String, PruneReason)>,
 ) -> BTreeSet<&'a str> {
-    // Viability fixpoint. Providers are recomputed per round so a
-    // pruned provider hands the namespace to the next exporter in
-    // path order, mirroring what load-order shadowing would have done
-    // had the pruned module never been present.
+    // Providers are recomputed each round, so a pruned provider hands
+    // the namespace to the next exporter in path order, as load-order
+    // shadowing does.
     let mut viable: BTreeSet<&str> = parsed.keys().copied().collect();
     loop {
         let provider = provider_index(parsed, &viable);

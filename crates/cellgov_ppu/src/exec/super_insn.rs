@@ -1,10 +1,6 @@
 //! Predecoded shadow output: quickened single-instruction rewrites
-//! and super-paired 2-instruction fusions. The shadow build rewrites
-//! a fixed set of patterns into these specialized variants; the set
-//! was chosen offline from the frequency of the patterns in traced
-//! titles. None of these arms is ISA-native; they all decompose into
-//! one or two real PPC instructions whose execution semantics they
-//! replicate.
+//! and super-paired 2-instruction fusions. Each arm runs as the one
+//! or two PPC instructions that it replaces.
 //!
 //! [Brunthaler2010 p:2 s:2] dispatch for quickened arms.
 //! [ErtlGregg2003 p:20 s:6.3] dispatch for super-instruction arms.
@@ -57,8 +53,7 @@ pub(crate) fn execute(
         PpuInstruction::Nop => ExecuteVerdict::Continue,
         PpuInstruction::CmpwZero { bf, ra } => {
             // [PPC-Book1 p:60 s:3.3.9] CR[4*BF .. 4*BF+3] <- c ||
-            // XER[SO]. The SO bit is sticky and must be reflected in
-            // every compare result.
+            // XER[SO].
             cmpw(state, bf, state.gpr[ra as usize] as i32, 0);
             ExecuteVerdict::Continue
         }
@@ -277,11 +272,8 @@ fn execute_pair(
             ra,
             offset1,
         } => {
-            // The shadow pairing pass only emits this variant when
-            // `off2 == off1 + 8` and the two stores share RA (see
-            // shadow::fuse_pair). EA2 = EA1 + 8 is correct by
-            // construction; if that constraint is ever relaxed,
-            // StdStd needs an `offset2` field.
+            // `shadow::superpair` emits this pair only when the two
+            // stores share RA and the second offset is the first plus 8.
             let ea1 = state.ea_d_form(ra, offset1);
             let ea2 = ea1.wrapping_add(8);
             let stores = [
@@ -339,9 +331,8 @@ fn execute_pair(
         }
         // [PPC-Book1 p:37 s:3.3.2 Load Word and Zero] lwz (x2): RT <- 32 zeros || MEM(EA,4); EA = (RA|0)+EXTS(D).
         // The fuser keeps RA2 off RT1, so both EAs come from the starting state.
-        // The pair writes neither register until both loads pass. A refused
-        // pair thus leaves its start state, and the split rerun reads the
-        // same bases.
+        // The pair writes neither register until both loads pass, so the split
+        // rerun of a refused pair reads the same bases.
         FusedPair::LwzLwz {
             rt1,
             ra1,
@@ -772,9 +763,8 @@ fn execute_pair(
         }
         // [PPC-Book1 p:67 s:3.3.11 OR] or: RA <- (RS) | (RB).
         // [PPC-Book1 p:37 s:3.3.2 Load Word and Zero] lwz: RT <- 32 zeros || MEM(EA,4); EA = (RA|0)+EXTS(D), read after the or.
-        // The pair writes no register until the load passes. A refused pair
-        // thus leaves its start state, and the split rerun reads the same
-        // operands.
+        // The pair writes no register until the load passes, so the split
+        // rerun of a refused pair reads the same operands.
         FusedPair::OrLwz {
             ra,
             rs,

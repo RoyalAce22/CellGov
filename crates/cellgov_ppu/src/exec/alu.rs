@@ -1,6 +1,5 @@
 //! Arithmetic, logical, shift, rotate, compare, CR/SPR-move dispatch.
-//! Every arm here is a pure register-to-register or register-to-CR
-//! operation; nothing in this module touches memory or emits effects.
+//! No arm in this module touches memory or emits effects.
 
 use cellgov_ps3_abi::hw::ppu::PPU_USER_MSR;
 use cellgov_ps3_abi::hw::ppu_spr::{PS3_PROCESS_SPRG3, XER_IMPLEMENTED_BITS};
@@ -60,8 +59,6 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
         }
         // [PPC-Book1 p:51 s:3.3.8] addic.: addic with implicit Rc=1 updating CR0 from result.
         PpuInstruction::AddicDot { rt, ra, imm } => {
-            // Same arithmetic as Addic; ISA exposes the dot form as
-            // primary 13 with implicit Rc=1 (CR0 always updated).
             let a = state.gpr[ra as usize];
             let b = imm as i64 as u64;
             let (result, carry) = a.overflowing_add(b);
@@ -316,8 +313,6 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
         }
         // [PPC-Book1 p:65 s:3.3.11] andis.: RA <- (RS) & (UI << 16); always updates CR0.
         PpuInstruction::AndisDot { ra, rs, imm } => {
-            // andis. masks RS with (UI << 16); UI is zero-extended,
-            // so high bits of the result above bit 31 stay clear.
             let result = state.gpr[rs as usize] & ((imm as u64) << 16);
             retire(state, ra, result, None, true)
         }
@@ -328,11 +323,8 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             let shift = state.gpr[rb as usize] & 0x3F;
             let val = state.gpr[rs as usize] as u32;
             let result = if shift < 32 { val << shift } else { 0 } as u64;
-            // slw clears RA[0:31], so the 64-bit value CR0
-            // compares is never negative: a word result with bit
-            // 31 set reads GT. Srw has the same shape. The rlw*
-            // mask is 64 bits wide and reaches the high half (see
-            // the Rlwinm arm).
+            // slw clears RA[0:31], so CR0 never reads LT: a word
+            // result with bit 31 set reads GT.
             // [PPC-Book1 p:77 s:3.3.12.2] slw places the word result in RA[32:63] and sets RA[0:31] to zero.
             // [PPC-Book1 p:71 s:3.3.12] Rotate/Shift Rc=1: first three CR0 bits set per 3.3.7 result test.
             // [PowerISA-3.1 p:I34 s:2.3.1] the result CR0 compares is the entire 64-bit value placed in the target register.
@@ -525,10 +517,7 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             ExecuteVerdict::Continue
         }
 
-        // Compare CR-field write: CR[4*BF .. 4*BF+3] <- c || XER_SO,
-        // i.e. the SO bit is concatenated as the LSB of every compare
-        // result. Without it, code that branches on SO after a
-        // compare sees stale data.
+        // Each compare writes c || XER[SO] into CR field BF.
         // [PPC-Book1 p:60 s:3.3.9] cmpi/cmpwi (L=0): signed compare 32-bit RA vs SI into CR field BF.
         PpuInstruction::Cmpwi { bf, ra, imm } => {
             let a = state.gpr[ra as usize] as i32;
@@ -607,9 +596,6 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
         }
         // [PPC-Book1 p:83 s:3.3.13] mtcrf: write CR fields selected by FXM mask from RS[32:63].
         PpuInstruction::Mtcrf { rs, crm } => {
-            // Bits 32:63 of RS (the low 32 bits in little-endian
-            // Rust terms) are placed into selected CR fields. Each
-            // bit in CRM selects a 4-bit CR field.
             let val = state.gpr[rs as usize] as u32;
             for i in 0..8u8 {
                 if crm & (1 << (7 - i)) != 0 {
@@ -678,10 +664,8 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             ExecuteVerdict::Continue
         }
         // [AltiVec-PEM p:2-6 s:2.3.3 VRSAVE Register] mfvrsave:
-        // extended mnemonic for mfspr RT, VRSAVE (SPR 256). Reads
-        // the 32-bit VR-usage mask into rT; the upper 32 bits of
-        // rT are zero (standard widening for a 32-bit SPR read).
-        // A read before any write is legal and returns the reset value.
+        // mfspr RT,VRSAVE (SPR 256) zero-extends the 32-bit VRSAVE
+        // into RT. A read before any write returns the reset value.
         PpuInstruction::Mfvrsave { rt } => {
             state.mfvrsave_executed = state.mfvrsave_executed.wrapping_add(1);
             state.set_gpr(rt as usize, u64::from(state.vrsave()));
@@ -702,9 +686,7 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             ExecuteVerdict::Continue
         }
         // [AltiVec-PEM p:2-6 s:2.3.3 VRSAVE Register] mtvrsave:
-        // extended mnemonic for mtspr VRSAVE, RS (SPR 256). Writes
-        // the low 32 bits of rS into VRSAVE; the upper 32 bits of
-        // rS are architecturally ignored (VRSAVE is 32-bit).
+        // mtspr VRSAVE,RS (SPR 256) writes the low 32 bits of RS.
         PpuInstruction::Mtvrsave { rs } => {
             state.set_vrsave(state.gpr[rs as usize] as u32);
             state.vrsave_written = true;
@@ -833,10 +815,12 @@ fn retire(
 /// AND each TO bit against its corresponding `tw`/`td` comparison
 /// outcome and return whether any condition fires.
 ///
-/// TO bits per PPC numbering (MSB-first within the 5-bit field):
-/// bit 0 = signed less, bit 1 = signed greater, bit 2 = equal,
-/// bit 3 = unsigned less, bit 4 = unsigned greater. Our `to: u8`
-/// holds the field with bit 4 (the MSB) = signed-less.
+/// `to` holds the 5-bit TO field, PPC bit 0 in `to >> 4`:
+/// - bit 0: signed less;
+/// - bit 1: signed greater;
+/// - bit 2: equal;
+/// - bit 3: unsigned less;
+/// - bit 4: unsigned greater.
 ///
 /// [PPC-Book1 p:62 s:3.3.10] TO-bit-to-condition mapping for tw / td.
 fn trap_condition_matches(
