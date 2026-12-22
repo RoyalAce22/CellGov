@@ -2,8 +2,7 @@
 //! system manager's port.
 //!
 //! The system manager's receive function reads a header and the payload
-//! bytes that the header counts, and only then runs a request handler;
-//! see `docs/reference/facts/lv1/uart.md`, section `The system manager`.
+//! bytes that the header counts, and only then runs a request handler.
 //! CellGov answers these writes:
 //! - a write that ends inside the payload of a request;
 //! - a write that completes a request whose header counts 0 payload
@@ -14,6 +13,8 @@
 //! [`cellgov_ps3_abi::lv1::uart::GAME_OS_SYSTEM_MANAGER_REPLIES`]. For
 //! each other request, the write is a refusal that names the request's
 //! service id.
+//!
+//! Facts: `docs/reference/facts/lv1/uart.md`, section `The system manager`.
 
 use cellgov_ps3_abi::lv1::uart::{
     game_os_system_manager_reply, system_manager_header_payload_bytes,
@@ -200,10 +201,10 @@ fn completing_write(
 /// The handler reads the payload byte at [`SYSTEM_MANAGER_SELECTOR_OFFSET`]
 /// from the bytes that the receive function read. So the value is `None`
 /// when `read` does not reach that byte. The reply's header carries the
-/// request's tag: the receive function gives it to the handler, and the
-/// handler of service id 9 gives it to the send function
-/// [OFW-4.93 lv1 a:0x44CE30] [OFW-4.93 lv1 a:0x44DEA8]
-/// [OFW-4.93 lv1 a:0x44DF10].
+/// request's tag.
+///
+/// Facts: `docs/reference/facts/lv1/uart.md`, section
+/// `The tag of a system manager reply`.
 fn reply_bytes(
     firmware: &str,
     complete: &PendingRequest,

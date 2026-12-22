@@ -2,8 +2,7 @@
 //! that the hypervisor keeps for each logical SPE.
 //!
 //! lv1 keeps the limit at +584 of the SPE object, and the SPE's start
-//! step arms a timer from it; see [`cellgov_ps3_abi::lv1::spe`]. So the
-//! hypervisor keeps the limit of each SPE, and hashes it.
+//! step arms a timer from it; see [`cellgov_ps3_abi::lv1::spe`].
 
 use std::collections::BTreeMap;
 
@@ -114,12 +113,11 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// Hypercall 138: the SPE r3 keeps the run time limit r4, with r4 to r10
 /// cleared.
 ///
-/// The hypervisor holds only SPEs that its `construct_logical_spe`
-/// answer made. That answer passed the partition check and the flag
-/// check that come first in lv1's worker. No call that CellGov answers
-/// changes the doubleword at +184 of an SPE. So a type 1 SPE passes each
-/// check of lv1's worker, call function and method, and the call
-/// succeeds.
+/// A type 1 SPE that the hypervisor holds passes each check of lv1's
+/// worker, call function and method, and the call succeeds:
+/// - its `construct_logical_spe` answer passed the worker's partition
+///   check and flag check;
+/// - no call that CellGov answers changes its doubleword at +184.
 ///
 /// r3 gets [`SPE_RUN_TIMEOUT_NO_ENTRY_R3`], with r4 to r10 cleared, when
 /// r3 names a port, an irq outlet, an address space, the logical PPE or a

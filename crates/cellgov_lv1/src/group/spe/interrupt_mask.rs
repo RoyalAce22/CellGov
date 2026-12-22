@@ -2,8 +2,7 @@
 //! hypervisor keeps for each class of each logical SPE.
 //!
 //! lv1 keeps the mask at +112 of the interrupt object of the class's irq
-//! outlet; see [`cellgov_ps3_abi::lv1::spe`]. So the hypervisor keeps the
-//! mask of each class of each SPE, and hashes it.
+//! outlet; see [`cellgov_ps3_abi::lv1::spe`].
 
 use std::collections::BTreeMap;
 

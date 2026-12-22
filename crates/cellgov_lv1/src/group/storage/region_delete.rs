@@ -2,10 +2,12 @@
 //! region of a storage device, unlinks the region, and writes the
 //! device's region table.
 //!
-//! The facts are in [`cellgov_ps3_abi::lv1::storage_region_delete`].
 //! The model answers each check that comes before the deletion. No read
 //! covers the write of the region table, so a call that passes each
 //! check is a refusal, and the model deletes no region.
+//!
+//! Facts: `docs/reference/facts/lv1/storage.md`, sections
+//! `storage_delete_region` and `The region manager's delete function`.
 
 use cellgov_ps3_abi::lv1::call::STORAGE_DELETE_REGION;
 use cellgov_ps3_abi::lv1::storage::{STORAGE_DEVICE_ID_MAX, STORAGE_NOTIFICATION_DEVICE_ID};

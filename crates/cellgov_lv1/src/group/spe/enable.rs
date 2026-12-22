@@ -1,11 +1,8 @@
 //! Hypercall 207, `enable_logical_spe`.
 //!
-//! lv1 enables only an SPE whose doubleword at +192 is
-//! [`ENABLE_LOGICAL_SPE_STATE`]. A type 1 SPE holds
-//! [`LOGICAL_SPE_TYPE_1_STATE`] there, so lv1 refuses to enable it, and
-//! the answer changes no state.
+//! lv1 does not enable a type 1 SPE, whose doubleword at +192 holds
+//! [`LOGICAL_SPE_TYPE_1_STATE`], so the answer changes no state.
 //!
-//! [`ENABLE_LOGICAL_SPE_STATE`]: cellgov_ps3_abi::lv1::spe::ENABLE_LOGICAL_SPE_STATE
 //! [`LOGICAL_SPE_TYPE_1_STATE`]: cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_TYPE_1_STATE
 
 use cellgov_ps3_abi::lv1::call::ENABLE_LOGICAL_SPE;

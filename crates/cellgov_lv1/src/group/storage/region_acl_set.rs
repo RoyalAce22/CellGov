@@ -2,10 +2,12 @@
 //! access entry of a region of a storage device, changes the entry, and
 //! writes the device's region table.
 //!
-//! The facts are in [`cellgov_ps3_abi::lv1::storage_region_acl_set`].
 //! The model answers each check that comes before the change. No read
 //! covers the write of the region table, so a call that passes each
 //! check is a refusal, and the model changes no entry.
+//!
+//! Facts: `docs/reference/facts/lv1/storage.md`, sections
+//! `storage_set_region_acl` and `The region manager's set function`.
 
 use cellgov_ps3_abi::lv1::call::STORAGE_SET_REGION_ACL;
 use cellgov_ps3_abi::lv1::storage::{STORAGE_DEVICE_ID_MAX, STORAGE_NOTIFICATION_DEVICE_ID};

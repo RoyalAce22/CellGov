@@ -2,7 +2,8 @@
 //! lv1 gives the partition a completed notification request and frees
 //! its tag.
 //!
-//! The facts are in [`cellgov_ps3_abi::lv1::storage_status`].
+//! Facts: `docs/reference/facts/lv1/storage.md`, sections
+//! `storage_get_async_status` and `The status method of the storage bus`.
 
 use cellgov_ps3_abi::lv1::call::STORAGE_GET_ASYNC_STATUS;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};

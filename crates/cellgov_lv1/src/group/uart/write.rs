@@ -3,10 +3,7 @@
 //!
 //! lv1's answer to a call that passes its checks depends on the free bytes
 //! in the peer's buffer. The service that holds the peer replies to a
-//! complete request; see
-//! `docs/reference/facts/lv1/uart.md`, sections `The write function`,
-//! `The dispatcher manager's requests` and `The system manager's requests`.
-//! CellGov answers these calls:
+//! complete request. CellGov answers these calls:
 //! - a call that fails a check;
 //! - a call that writes no byte;
 //! - a write to the dispatcher manager's port whose bytes complete no
@@ -20,6 +17,9 @@
 //! request that is not complete, and the hypervisor keeps them. The answer
 //! to a write that completes a request puts the service's reply, if any,
 //! in the port's receive buffer.
+//!
+//! Facts: `docs/reference/facts/lv1/uart.md`, sections `The write function`,
+//! `The dispatcher manager's requests` and `The system manager's requests`.
 
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::lv1::call::WRITE_VIRTUAL_UART;
@@ -148,6 +148,9 @@ pub(super) fn written_answer(written: u64) -> HypercallAnswer {
 ///   size for `firmware`;
 /// - the call passes the checks for a port that is not a service port,
 ///   because no source gives the port's peer.
+///
+/// Facts: `docs/reference/facts/lv1/uart.md`, sections `write_virtual_uart`
+/// and `The kernel's reads of a service port`.
 pub(crate) fn write(request: &HypercallRequest, input: &WriteInput<'_>) -> HypercallDisposition {
     write_with(request, input, memory::real_mode_size)
 }
@@ -344,12 +347,10 @@ fn dispatcher_write(
 ///
 /// The dispatcher manager writes its reply to the port after the service
 /// answers, at a time that no image read gives. CellGov puts the reply in
-/// the port's receive buffer at this write. lv1's endpoint write function
-/// calls the port's listeners after it
-/// copies bytes to the port's receive buffer
-/// [OFW-4.93 lv1 a:0x2F0324-0x2F03AC]. A raise of the port's shadow bit
-/// can give the irq outlet an event, which raises the plug's bit of the
-/// outlet's thread.
+/// the port's receive buffer at this write. lv1 calls the port's listeners
+/// after it copies bytes to the port's receive buffer. So a raise of the
+/// port's shadow bit can give the irq outlet an event, which raises the
+/// plug's bit of the outlet's thread.
 ///
 /// The answer is r3 = 0 with the bytes written in r4. It carries these
 /// changes:
@@ -361,6 +362,8 @@ fn dispatcher_write(
 /// - [`reply::dispatcher_reply_with`] gives no reply;
 /// - the reply is more than the free bytes of the port's receive buffer;
 /// - the status step refuses.
+///
+/// Facts: `docs/reference/facts/lv1/uart.md`, section `The write function`.
 fn completing_write(
     request: &HypercallRequest,
     input: &WriteInput<'_>,

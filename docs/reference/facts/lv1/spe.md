@@ -2,8 +2,9 @@
 
 The facts of the logical SPE hypercalls of `cellgov_lv1` and of their
 ABI facts in `cellgov_ps3_abi::lv1::spe`. They come from the decrypted
-4.93 `lv1.self`, read with `cellgov dev disasm`. One section covers
-one hypercall. [../README.md](../README.md) gives the form of a page.
+4.93 `lv1.self`, read with `cellgov dev disasm`, and from captures of
+the reference console. One section covers one hypercall or one handler
+path. [../README.md](../README.md) gives the form of a page.
 
 ## `destruct_logical_spe`
 
@@ -52,3 +53,62 @@ one hypercall. [../README.md](../README.md) gives the form of a page.
 | lv1 puts the Invalid HV Call function in the slots of 140 to 157 and 243. | [OFW-4.93 lv1 a:0x3152D8-0x315388] |
 | lv1 makes that store when its one-time switch gets r3 0 and the check that the switch calls fails. | [OFW-4.93 lv1 a:0x30174C-0x301770] |
 | The live table holds the Invalid HV Call function for 145 and 156. | `LIVE_TABLE_HANDLERS` |
+
+## `clear_spe_interrupt_status`
+
+| Fact | Citation |
+| --- | --- |
+| The type 1 worker passes the SPE constructor `LOGICAL_SPE_TYPE_1_FLAGS`, a value without `CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`, for +184. | [OFW-4.93 lv1 a:0x315928-0x315948] |
+| Of the type 1 writers of +184, only the SPE scheduler stores a value with `CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`, `LOGICAL_SPE_TYPE_1_RUNNING_FLAGS`. | [OFW-4.93 lv1 a:0x3164CC-0x3164E0] |
+| The scheduler stores `LOGICAL_SPE_TYPE_1_RUNNING_FLAGS` only on an SPE from one of its two run lists. | [OFW-4.93 lv1 a:0x317CC0-0x317CE4] [OFW-4.93 lv1 a:0x31808C-0x318098] [OFW-4.93 lv1 a:0x317FBC-0x317FC4] |
+| Only the start method adds an SPE to the two run lists. | [OFW-4.93 lv1 a:0x315794] [OFW-4.93 lv1 a:0x315854] [OFW-4.93 lv1 a:0x317B40] |
+| Only the worker of hypercall 99 calls the start method. | [OFW-4.93 lv1 a:0x31C43C-0x31C460] |
+| The worker of hypercall 99 has four callers: hypercall 99 and three other functions. | [OFW-4.93 lv1 a:0x31C53C] [OFW-4.93 lv1 a:0x31CB60] [OFW-4.93 lv1 a:0x31CC50] [OFW-4.93 lv1 a:0x31CD28] |
+| Only handlers of lv1's service requests call the three other functions. | [OFW-4.93 lv1 a:0x2B7F6C] [OFW-4.93 lv1 a:0x2B81D8] [OFW-4.93 lv1 a:0x2B8378] |
+
+## `get_spe_irq_outlet`
+
+| Fact | Citation |
+| --- | --- |
+| The worker of hypercall 78 calls the SPE's method through the lock helper of hypercall 54. | [OFW-4.93 lv1 a:0x2FC928-0x2FC964] |
+| The lock helper calls the method only when the doubleword at +184 holds no bit of `SPE_CALL_BUSY_BITS`. | [OFW-4.93 lv1 a:0x2F9A98-0x2F9AA8] |
+| Of the bits of `SPE_CALL_BUSY_BITS`, only `DESTRUCT_LOGICAL_SPE_BUSY_BIT` makes the lock helper return without the call. | [OFW-4.93 lv1 a:0x2F9B48-0x2F9B58] |
+| The worker returns 0x0000_0002_FFFF_FFEF in r3 for a class above 2. | [OFW-4.93 lv1 a:0x2FC8F8-0x2FC908] |
+| The worker returns 0x0000_0001_FFFF_FFFA in r3 for an id that names no SPE. | [OFW-4.93 lv1 a:0x2FC880-0x2FC8A0] |
+| No failure path of the handler or the worker writes the outlet slot that the handler gives the worker. | [OFW-4.93 lv1 a:0x2FC968-0x2FCA94] [OFW-4.93 lv1 a:0x2FC738-0x2FC8BC] [OFW-4.93 lv1 a:0x2FC8F8-0x2FC908] |
+| The outlet slot is the first local of the handler's 160-byte frame. | [OFW-4.93 lv1 a:0x2FC968] |
+| The handler copies the outlet slot into the r4 of the reply. | [OFW-4.93 lv1 a:0x2FC968] [OFW-4.93 lv1 a:0x2FCA04-0x2FCA14] |
+| Before the worker, the handler calls only code that writes below r1. | [OFW-4.93 lv1 a:0x27CC-0x27E0] |
+| The hypercall vector loads each handler's stack from a word of the thread's area. | [OFW-4.93 lv1 a:0x0F94] |
+| The hypercall vector opens one frame on that stack before it calls the handler. | [OFW-4.93 lv1 a:0x0FB4-0x0FB8] |
+| Only the setup of the thread's area stores to the stack word of the area. | a search of the image for stores to the stack word of the thread's area |
+| The setup of the thread's area clears the stack word. | [OFW-4.93 lv1 a:0x2C3D10] [OFW-4.93 lv1 a:0x2C3EA4] |
+| The setup of the thread's area then stores a new stack in the stack word. | [OFW-4.93 lv1 a:0x2C4008-0x2C4034] |
+
+## `construct_logical_spe`
+
+| Fact | Citation |
+| --- | --- |
+| On the console, thread 1's record port takes id 12 while thread 0 is in hypercall 57. | `RECORD_PORT_CAPTURE` |
+| The SPE takes id 11 before that port, and its three irq outlets take ids 13 to 15 after it. | `RECORD_PORT_CAPTURE` `LOGICAL_SPE_OBJECT_CAPTURE` |
+
+## `set_spe_transition_notifier`
+
+| Fact | Citation |
+| --- | --- |
+| The handler of hypercall 64 makes two state checks on the event receive port in r5. | [OFW-4.93 lv1 a:0x2FCDE4-0x2FCE34] |
+| The port construct stores the port's word at +136. | [OFW-4.93 lv1 a:0x2E2538-0x2E2540] [OFW-4.93 lv1 a:0x2DF664] |
+| The word that the port construct stores at +136 is 0x3298D2. | [OFW-4.93 lv1 a:0x358164] |
+| The state check compares the word at +136 with 0x3298D2. | [OFW-4.93 lv1 a:0x358DF4] |
+| No other port path stores the word at +136. | a search of the image for stores to +136 of a port |
+| The port construct sets the byte at +148 to 1 when the object constructor gives the port its id. | [OFW-4.93 lv1 a:0x2DF680-0x2DF694] |
+| Only the port destroy clears the byte at +148, and the destroy also frees the port's id. | [OFW-4.93 lv1 a:0x2E003C-0x2E00F0] |
+
+## The type 1 teardown's regions
+
+| Fact | Citation |
+| --- | --- |
+| The type 1 teardown tears down the shadow page's region at +416 and the region at +408. | [OFW-4.93 lv1 a:0x315E0C-0x315E24] |
+| The type 1 worker gets the shadow page's region from the region constructor at the construct. | [OFW-4.93 lv1 a:0x2FF4EC] [OFW-4.93 lv1 a:0x3159FC-0x315A08] |
+| The type 1 teardown tears down the region at +416 through the function at 0x2FF390. | [OFW-4.93 lv1 a:0x2FF390] |
+| The type 1 teardown tears down the region at +408 through the function at 0x2FF23C. | [OFW-4.93 lv1 a:0x2FF23C] |

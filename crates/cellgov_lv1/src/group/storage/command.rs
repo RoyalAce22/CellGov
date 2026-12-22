@@ -2,10 +2,13 @@
 //! a storage device, and completes it when the device's controller
 //! replies.
 //!
-//! The facts are in [`cellgov_ps3_abi::lv1::storage_command`]. lv1
-//! answers the call before the controller replies. The reply's status
+//! lv1 answers the call before the controller replies. The reply's status
 //! and data come from the controller, and no read of lv1 gives them. So
 //! the request waits, and the model sends no completion event.
+//!
+//! Facts: `docs/reference/facts/lv1/storage.md`, sections
+//! `storage_send_device_command`, `The request method`,
+//! `The command dispatcher` and `The controller query`.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -95,14 +98,11 @@ const DATA_BUFFER: UnmodelledError = UnmodelledError::new(
 /// The call whose data buffer ends past the memory region that holds its
 /// first byte.
 ///
-/// For a data length other than 0 in the full r8, the request function
-/// checks the data buffer before it gives the tag
-/// [OFW-4.93 lv1 a:0x2539D0-0x2539D4]. When the list of the device that
-/// [OFW-4.93 lv1 a:0x2284C8] walks does not hold the address, the
-/// function returns -6 for a region with too few bytes
-/// [OFW-4.93 lv1 a:0x253B34-0x253B48] [OFW-4.93 lv1 a:0x253BC0].
-/// Otherwise the dispatcher takes the buffer. CellGov models no such
-/// list.
+/// lv1 refuses the buffer only when a list of addresses of the device
+/// does not hold its address. CellGov models no such list.
+///
+/// Facts: `docs/reference/facts/lv1/storage.md`, section
+/// `The request method`.
 const DATA_PAST_REGION: UnmodelledError = UnmodelledError::new(
     "a storage_send_device_command whose data buffer ends past its memory region",
 );
@@ -140,12 +140,11 @@ fn low_word(value: u64) -> u32 {
 /// lv1's `status`, zero-extended, for a request that the request
 /// function gave `tag`: r4 holds the tag, and r5 to r10 are 0.
 ///
-/// The request function stores the tag in the return slot of r4
-/// [OFW-4.93 lv1 a:0x253A04]. The command method gives the dispatcher
-/// the slot's value [OFW-4.93 lv1 a:0x273038]. On the command method's
-/// failure the request method frees the tag and does not write the slot
-/// [OFW-4.93 lv1 a:0x256E5C-0x256EF0], and the vector loads r4 from the
-/// slot [OFW-4.93 lv1 a:0x1044].
+/// On a failure after the request function gives the tag, the return
+/// slot of r4 still holds the tag, and lv1 loads r4 from the slot.
+///
+/// Facts: `docs/reference/facts/lv1/storage.md`, sections
+/// `The request method` and `The command dispatcher`.
 fn tagged_answer(status: i64, tag: u8) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(
         zero_extended(status),

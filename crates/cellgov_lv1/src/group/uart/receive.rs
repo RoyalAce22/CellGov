@@ -1,10 +1,11 @@
 //! The bytes in the receive buffer of a service port that the partition
 //! did not read yet.
 //!
-//! The dispatcher manager writes a service's reply to its port; see
-//! `docs/reference/facts/lv1/uart.md`, section `The dispatcher manager`.
+//! The dispatcher manager writes a service's reply to its port.
 //! `read_virtual_uart` reads the bytes in the order that they came, and
 //! lv1's status function counts them.
+//!
+//! Facts: `docs/reference/facts/lv1/uart.md`, section `The dispatcher manager`.
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 

@@ -1,10 +1,13 @@
 //! Hypercall 250, `storage_create_region`: lv1 checks a new region of a
 //! storage device, and writes the device's region table.
 //!
-//! The facts are in [`cellgov_ps3_abi::lv1::storage_region`]. The model
-//! answers each check that comes before the write of the region table.
-//! No read covers the write methods, so a call that passes each check is
-//! a refusal, and the model keeps no new region.
+//! The model answers each check that comes before the write of the region
+//! table. No read covers the write methods, so a call that passes each
+//! check is a refusal, and the model keeps no new region.
+//!
+//! Facts: `docs/reference/facts/lv1/storage.md`, sections
+//! `storage_create_region`, `The region manager's create function` and
+//! `The region managers after boot`.
 
 use cellgov_ps3_abi::lv1::call::STORAGE_CREATE_REGION;
 use cellgov_ps3_abi::lv1::storage::{STORAGE_DEVICE_ID_MAX, STORAGE_NOTIFICATION_DEVICE_ID};
@@ -44,9 +47,11 @@ const UNSOURCED_STATE: UnmodelledError = UnmodelledError::new(
 /// The call for device -1, from a partition that opened the storage
 /// bus.
 ///
-/// The storage bus object's block size is 0 and its region list is
-/// empty. So lv1's create function divides by 0 and reads a region at
-/// address 0 [OFW-4.93 lv1 a:0x25C5D4] [OFW-4.93 lv1 a:0x25C5F0].
+/// lv1's create function divides by the bus object's block size of 0,
+/// and reads a region at address 0 from the bus object's empty list.
+///
+/// Facts: `docs/reference/facts/lv1/storage.md`, section
+/// `The region managers after boot`.
 const NOTIFICATION_DEVICE: UnmodelledError = UnmodelledError::new(
     "a storage_create_region for the notification device, whose region manager holds no region",
 );

@@ -6,7 +6,8 @@
 //!   holds;
 //! - `connect_interrupt_event_receive_port`, whose port the state holds;
 //! - `disconnect_interrupt_event_receive_port`, which removes that port;
-//! - `net_control`, for the request that gives the MAC address;
+//! - `net_control`, for the requests that give the MAC address and a VLAN
+//!   id;
 //! - `net_set_interrupt_mask`, whose mask the state holds.
 //!
 //! `connect_interrupt_event_receive_port` also connects a port to the
@@ -19,8 +20,11 @@
 //! [`NetworkChange::SetUp`]. After that close, the indicator, `net_control`
 //! and mask calls get lv1's wrong state r3.
 //!
-//! CellGov models a network device with no link. So no answer raises a
+//! CellGov models a network device with no link. No answer raises a
 //! device interrupt, sends an event on the port or writes the indicator.
+//!
+//! Facts: `docs/reference/facts/lv1/network.md`, sections
+//! `The state word` and `The teardown and the reopen`.
 
 mod control;
 mod disconnect_port;

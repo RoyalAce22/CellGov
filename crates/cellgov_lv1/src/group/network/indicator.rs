@@ -72,24 +72,27 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// of bus r3.
 ///
 /// The answer clears r4 to r10. A call that fails one of lv1's checks
-/// gets lv1's own r3; see `docs/reference/facts/lv1/network.md`, section
-/// `net_set_interrupt_status_indicator`, for the checks and their order.
-/// A call that passes them gets 0, and the answer carries the
-/// indicator's address.
+/// gets lv1's own r3. A call that passes them gets 0, and the answer
+/// carries the indicator's address.
 ///
-/// After a close of the network device, the state word is 3, so the call
-/// gets [`STATUS_INDICATOR_WRONG_STATE_R3`] and changes no state.
+/// After a close of the network device, the state word is 3. The call
+/// then gets [`STATUS_INDICATOR_WRONG_STATE_R3`] and changes no state.
 ///
 /// The model treats the real mode region as a region that passes lv1's
-/// class check and its page object check. The kernel closes the network
-/// device when this call fails. The network device of the reference
-/// console works, so the console's call passes both checks.
+/// class check and its page object check. The reference console's call
+/// passes both checks: its network device works after the call.
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - the partition never opened the network device;
 /// - no source gives the real mode size for `firmware`;
 /// - r5 is outside the real mode region.
+///
+/// Facts: `docs/reference/facts/lv1/network.md`, sections
+/// `net_set_interrupt_status_indicator`, `The state word`,
+/// `The teardown and the reopen`, `The indicator address`,
+/// `The registration` and
+/// ``The 4.93 kernel's call of `net_set_interrupt_status_indicator` ``.
 pub(crate) fn set_status_indicator(
     request: &HypercallRequest,
     firmware: Option<&str>,

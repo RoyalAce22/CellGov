@@ -2,14 +2,14 @@
 //! while they do not hold the whole request.
 //!
 //! The service reads a header and the bytes that the header counts, and
-//! only then replies; see
-//! `docs/reference/facts/lv1/uart.md`, sections
-//! `The dispatcher manager's requests` and `The system manager's requests`.
-//! The hypervisor keeps the bytes of the request that is not complete, so
-//! that it knows which write completes it. The methods that decode the
-//! header read the dispatcher manager's header. The system manager's
-//! header has the same size and different fields; see
+//! only then replies. The hypervisor keeps the bytes of the request that
+//! is not complete, so that it knows which write completes it. The methods
+//! that decode the header read the dispatcher manager's header. The system
+//! manager's header has the same size and different fields; see
 //! `super::system_manager`.
+//!
+//! Facts: `docs/reference/facts/lv1/uart.md`, sections
+//! `The dispatcher manager's requests` and `The system manager's requests`.
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::uart::{

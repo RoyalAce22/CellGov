@@ -3,16 +3,16 @@
 //!
 //! lv1 constructs the outlet with a copy of the event receive port
 //! constructor. `connect_irq_plug_ext` connects it as it connects an irq
-//! outlet of a logical SPE; see
-//! `docs/reference/facts/lv1/uart.md`, sections `The configure step` and
-//! `The irq outlet`.
-//! So the answer gives the outlet to the interrupt group's irq outlets.
-//! The virtual UART group keeps the outlet id and the bitmap address, and
-//! hashes them.
+//! outlet of a logical SPE. So the answer gives the outlet to the
+//! interrupt group's irq outlets. The virtual UART group keeps the outlet
+//! id and the bitmap address, and hashes them.
 //!
 //! A console capture gives the outlet id of the GameOS kernel's call by
 //! the call's `sc` address. So the handler reads
 //! [`HypercallRequest::pc`], although lv1 does not.
+//!
+//! Facts: `docs/reference/facts/lv1/uart.md`, sections
+//! `The configure step` and `The irq outlet`.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
@@ -133,6 +133,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///   lower id; see [`ObjectTable::check_captured`];
 /// - a destruct call released that id or a lower id;
 /// - no storage holds the bitmap.
+///
+/// Facts: `docs/reference/facts/lv1/uart.md`, sections
+/// `configure_virtual_uart_irq` and `The configure step`.
 pub(crate) fn configure_irq(
     request: &HypercallRequest,
     firmware: Option<&str>,

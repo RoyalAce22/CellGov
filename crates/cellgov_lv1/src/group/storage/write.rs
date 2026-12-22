@@ -1,10 +1,12 @@
 //! Hypercall 246, `storage_write`, to the notification device: lv1 takes
 //! a request for the device events of the storage bus.
 //!
-//! The facts are in [`cellgov_ps3_abi::lv1::storage`]. lv1 completes the
-//! request in the call. It then sends an event on the port that the
-//! partition connected to the storage bus. The event itself is the
-//! interrupt group's [`raise::event`].
+//! lv1 completes the request in the call. It then sends an event on the
+//! port that the partition connected to the storage bus. The event itself
+//! is the interrupt group's [`raise::event`].
+//!
+//! Facts: `docs/reference/facts/lv1/storage.md`, sections `storage_write`
+//! and `The notification write`.
 
 use cellgov_mem::{be::read_u64, ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::lv1::call::STORAGE_WRITE;
@@ -117,10 +119,6 @@ pub(super) enum BufferPlace {
 /// Where CellGov finds the `bytes` bytes at the logical partition address
 /// `address`.
 ///
-/// lv1's translation finds the partition's memory region that holds the
-/// address [OFW-4.93 lv1 a:0x2544D4-0x2544E8]. It checks that the bytes
-/// end in the region [OFW-4.93 lv1 a:0x254520-0x254538], and adds the
-/// offset to the page's address [OFW-4.93 lv1 a:0x25453C-0x25457C].
 /// CellGov keeps the pages of an allocated region in one range of
 /// storage. It keeps a real mode address at the same real address.
 ///
@@ -132,6 +130,9 @@ pub(super) enum BufferPlace {
 ///   the `real_mode_size` bytes from address 0;
 /// - [`BufferPlace::Unheld`] for each other buffer, and for each buffer
 ///   outside every allocated region when `real_mode_size` is `None`.
+///
+/// Facts: `docs/reference/facts/lv1/storage.md`, section
+/// `The buffer translation`.
 pub(super) fn buffer_real(
     regions: &MemoryState,
     real_mode_size: Option<u64>,

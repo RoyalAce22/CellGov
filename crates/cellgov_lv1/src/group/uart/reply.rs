@@ -2,16 +2,17 @@
 //! complete request: a reply header, then the service's reply bytes.
 //!
 //! The service writes its reply fields over the request bytes, so each
-//! other byte of the reply is the request byte at the same offset; see
-//! `docs/reference/facts/lv1/uart.md`, section
-//! `The reply to the kernel's first request`. CellGov builds the reply
-//! only for a request of one of these tables:
+//! other byte of the reply is the request byte at the same offset. CellGov
+//! builds the reply only for a request of one of these tables:
 //! - [`cellgov_ps3_abi::lv1::uart::GAME_OS_DISPATCHER_REPLIES`], with the
 //!   status and the data bytes of its row;
 //! - [`cellgov_ps3_abi::lv1::uart::GAME_OS_RANDOM_DISPATCHER_REQUESTS`],
 //!   with the status of its row and [`SYNTHETIC_RANDOM_DATA`];
 //! - [`cellgov_ps3_abi::lv1::uart::GAME_OS_IDENTITY_DISPATCHER_REQUESTS`],
 //!   with the status of its row and the data bytes of a console identity.
+//!
+//! Facts: `docs/reference/facts/lv1/uart.md`, section
+//! `The reply to the kernel's first request`.
 
 use cellgov_ps3_abi::lv1::uart::{
     dispatcher_header_reply_bytes, dispatcher_header_request_bytes, dispatcher_header_service,

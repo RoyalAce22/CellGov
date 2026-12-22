@@ -1,13 +1,16 @@
 //! Hypercall 198, `disconnect_interrupt_event_receive_port`: lv1
 //! disconnects the event receive port that hypercall 197 connected.
 //!
-//! Facts: `docs/reference/facts/lv1/network.md`, sections
-//! `disconnect_interrupt_event_receive_port`,
-//! `The port disconnect function` and `The storage disconnect`. The
-//! network state holds the network device's port, and the device bus
+//! The network state holds the network device's port, and the device bus
 //! state holds the port of the storage bus and of each storage device.
-//! lv1 gives -6 for each id other than the connected port, so the handler
+//! lv1 gives -6 for each id other than the connected port. The handler
 //! compares r5 with that port alone.
+//!
+//! Facts: `docs/reference/facts/lv1/network.md`, sections
+//! `disconnect_interrupt_event_receive_port`, `The state word`,
+//! `The access check`, `The port disconnect function`,
+//! `The storage disconnect` and
+//! ``The 4.93 kernel's call of `disconnect_interrupt_event_receive_port` ``.
 
 use cellgov_ps3_abi::lv1::call::DISCONNECT_INTERRUPT_EVENT_RECEIVE_PORT;
 use cellgov_ps3_abi::lv1::device_bus::{STORAGE_BUS, STORAGE_BUS_DEVICE};
@@ -91,10 +94,9 @@ fn disconnected(change: impl Into<StateChange>) -> HypercallDisposition {
 /// A call that passes them gets 0, and the answer removes the port.
 ///
 /// The model makes these assumptions:
-/// - An open network device has the state word 2, because the open sets
-///   it.
-/// - The connected port has the byte 1 at +148 and holds a reference,
-///   because its constructor succeeded and no answered call drops them.
+/// - An open network device has the state word 2.
+/// - The connected port has the byte 1 at +148 and holds a reference.
+///   Its constructor succeeded, and no answered call drops them.
 /// - The partition's slot of a storage object is the slot that its open
 ///   took.
 ///

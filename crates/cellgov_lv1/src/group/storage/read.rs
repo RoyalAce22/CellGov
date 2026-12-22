@@ -1,11 +1,13 @@
 //! Hypercall 245, `storage_read`, of the notification device: lv1 reports
 //! the storage bus's devices to the partition, one device for each read.
 //!
-//! The facts are in [`cellgov_ps3_abi::lv1::storage_read`]. lv1
-//! registers each device before it reports it; see
+//! lv1 registers each device before it reports it; see
 //! [`super::device_registration`]. It completes the read through the
 //! storage write's completion function, which sends the event on the
 //! partition's port. When no device is left to report, the read waits.
+//!
+//! Facts: `docs/reference/facts/lv1/storage.md`, sections `storage_read`,
+//! `The notification read` and `The device report`.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::{ByteRange, GuestAddr};
@@ -135,9 +137,8 @@ const UNSOURCED_TABLE: UnmodelledError = UnmodelledError::new(
 ///   the registration before each report.
 /// - The storage bus is in
 ///   [`cellgov_ps3_abi::lv1::storage::STORAGE_BUS_COMPLETING_STATE`], as
-///   the storage write assumes. So the completion function completes the
-///   report's request in the call, and sends the event
-///   [OFW-4.93 lv1 a:0x256464-0x256470].
+///   the storage write assumes. The completion function then completes
+///   the report's request in the call, and sends the event.
 /// - The partition's open record holds the event mask of the
 ///   partition's last notification write, or 0 before the first write.
 /// - lv1's device-ready event ran for each device of the bus table

@@ -3,16 +3,12 @@
 //!
 //! lv1 gives a new SPE an id in the partition's object table and two
 //! regions: an area and a shadow page; see [`cellgov_ps3_abi::lv1::spe`].
-//! Later SPE calls find the SPE by its id, so the hypervisor keeps each
-//! SPE and hashes it. lv1 also gives a type 0 or type 1 SPE three irq
-//! outlets, which `connect_irq_plug_ext` connects as ports. So the answer
-//! gives the interrupt group each outlet, and that group keeps it.
+//! A type 0 or type 1 SPE also gets three irq outlets, which the interrupt
+//! group keeps.
 //!
-//! lv1 gives the SPE the first free id of the partition's object table,
-//! so the partition's other objects decide that id. Console captures give
-//! the spe ids of the GameOS kernel's boot calls by their `sc` address.
-//! So the handler reads [`HypercallRequest::pc`], although lv1 does not
-//! read it.
+//! The partition's other objects decide the spe id. Console captures give
+//! the spe ids of the GameOS kernel's boot calls by their `sc` address, so
+//! the handler reads [`HypercallRequest::pc`]. lv1 does not read it.
 
 use std::collections::BTreeMap;
 
@@ -196,11 +192,11 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// [`ObjectTable::check_captured`]. Each outlet id must be free, and not
 /// released.
 ///
-/// The outlet ids get no lower-id check. On the console, thread 1's record
-/// port took id 12 while thread 0 was in this hypercall. The SPE took id 11
-/// before that port, and the outlets took ids 13 to 15 after it (capture
-/// `lv2_record_port_ids`). CellGov answers the call whole, before that port
-/// call, so id 12 is free at the answer.
+/// The outlet ids get no lower-id check. On the console, another thread's
+/// port can take an id between the spe id and the outlet ids. CellGov
+/// answers the call before that port call, so that id is free here.
+///
+/// Facts: `docs/reference/facts/lv1/spe.md`, section `construct_logical_spe`.
 fn object_id_refusal(
     table: ObjectTable<'_>,
     firmware: &str,
@@ -292,10 +288,10 @@ fn kernel_inputs(request: &HypercallRequest, spe_type: u64) -> bool {
 ///
 /// The area takes the partition's next free region address, and the
 /// shadow page takes the next free one after it. Each address skips the
-/// addresses in `held`; see [`CounterDraw`]. The area's size exponent is 19
-/// and the shadow page's is 12, so their addresses never match. The
-/// shadow page gets the next page of CellGov's shadow page storage. The
-/// answer carries these changes, and the hypervisor keeps each:
+/// addresses in `held`; see [`CounterDraw`]. The area and the shadow page
+/// have different sizes, so their addresses never match. The shadow page
+/// gets the next page of CellGov's shadow page storage. The answer carries
+/// these changes, and the hypervisor keeps each:
 /// - the SPE;
 /// - the shadow page's counter value;
 /// - the SPE's irq outlets of classes 0 to 2, unconnected, with the ids

@@ -1,7 +1,6 @@
 //! The virtual UART's interrupt shadow: one bit for each port, which lv1's
 //! status function sets while the port's status and mask share a bit and
-//! clears otherwise; see `docs/reference/facts/lv1/uart.md`, sections
-//! `The shadow` and `The interrupt status`.
+//! clears otherwise.
 //!
 //! lv1 keeps the shadow at +56 of the partition's virtual UART object. It
 //! stores each changed doubleword at the address in +48: the bitmap of
@@ -9,6 +8,9 @@
 //! that call. When a raise takes the count of set bits from 0 to
 //! 1, lv1 gives the irq outlet to the event function. So a port's
 //! interrupt reaches the thread that the outlet's plug names.
+//!
+//! Facts: `docs/reference/facts/lv1/uart.md`, sections `The shadow` and
+//! `The interrupt status`.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};

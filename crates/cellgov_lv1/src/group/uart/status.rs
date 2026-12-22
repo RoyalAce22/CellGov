@@ -6,13 +6,14 @@
 //!
 //! lv1 sets the port's bit in the virtual UART's shadow while the status
 //! and the mask share a bit, and clears it otherwise; see
-//! `docs/reference/facts/lv1/uart.md`, section `The interrupt status`,
-//! and [`super::shadow`]. CellGov decides the step only when it holds
-//! each field that the status reads:
+//! [`super::shadow`]. CellGov decides the step only when it holds each
+//! field that the status reads:
 //! - for a service port, the receive bit follows the port's own receive
 //!   buffer, which the hypervisor holds;
 //! - the transmit bit follows the bytes in the peer's buffer, which the
 //!   service reads at a time that no image read gives.
+//!
+//! Facts: `docs/reference/facts/lv1/uart.md`, section `The interrupt status`.
 
 use cellgov_ps3_abi::lv1::uart::{
     game_os_service_port, game_os_virtual_uart_port, virtual_uart_status, VirtualUartTraffic,
@@ -100,22 +101,21 @@ fn raised(firmware: &str, params: &VirtualUartPortParams, received: u64) -> Opti
 ///   open; see [`game_os_virtual_uart_port`].
 /// - The receive buffer holds the bytes of the service's replies that the
 ///   partition did not read, and the byte at +128 of the endpoint is 0.
-///   `read_virtual_uart` reads those bytes from the port on the same
-///   facts.
 /// - The port has a peer with a reference. The capture gives the port a
 ///   transmit buffer size other than 0; see
 ///   [`cellgov_ps3_abi::lv1::uart::VIRTUAL_UART_PARAM_TX_BUFFER_SIZE`].
-/// - lv1's write function puts the bytes that the port sends in the
-///   peer's receive buffer [OFW-4.93 lv1 a:0x2F04E4-0x2F0530]. The
-///   service reads them at a time that no image read gives. It reads each
-///   byte of a request before it replies. So the peer's receive buffer
-///   holds 0 bytes, or at most the bytes of a request that is not
-///   complete.
+/// - The peer's receive buffer holds 0 bytes, or at most the bytes of a
+///   request that is not complete. The service reads each byte of a
+///   request before it replies, at a time that no image read gives.
 ///
 /// The traffic gives the peer 0 bytes. lv1 sets the transmit bit for 0
 /// bytes, so a mask with the transmit bit and no shared receive bit gets a
 /// refusal; see [`shadow_step`]. A peer with more bytes changes only the
 /// transmit bit.
+///
+/// Facts: `docs/reference/facts/lv1/uart.md`, sections `The write function`,
+/// `The kernel's reads of a service port`,
+/// `The dispatcher manager's requests` and `The system manager's requests`.
 fn service_port_traffic(firmware: &str, port: u64, received: u64) -> Option<VirtualUartTraffic> {
     game_os_service_port(firmware, port)?;
     let row = game_os_virtual_uart_port(firmware, port)?;

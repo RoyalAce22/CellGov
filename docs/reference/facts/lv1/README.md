@@ -10,6 +10,6 @@ hypercalls. [../README.md](../README.md) gives the form of a page.
 | Page | Hypercall group |
 | --- | --- |
 | [network.md](network.md) | The network device: `net_set_interrupt_status_indicator`, `net_control`, `net_set_interrupt_mask`, and the interrupt event port calls. |
-| [spe.md](spe.md) | The logical SPEs: `destruct_logical_spe`. |
+| [spe.md](spe.md) | The logical SPEs: `destruct_logical_spe`, `clear_spe_interrupt_status`, `get_spe_irq_outlet`, `construct_logical_spe`, `set_spe_transition_notifier`, and the type 1 teardown's regions. |
 | [storage.md](storage.md) | The storage devices: `storage_read`, `storage_write`, `storage_send_device_command`, `storage_get_async_status`, the region calls, and the storage device registration. |
 | [uart.md](uart.md) | The virtual UART: `read_virtual_uart`, `write_virtual_uart`, `set_virtual_uart_param`, `get_virtual_uart_param`, `configure_virtual_uart_irq`, and the dispatcher manager and system manager services. |

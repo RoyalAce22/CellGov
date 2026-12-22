@@ -3,10 +3,12 @@
 //! port to the partition's slot of the storage bus object or of a storage
 //! device object.
 //!
-//! The facts are in `docs/reference/facts/lv1/network.md`, sections
-//! `The storage bus's interrupt port`, `A storage device's interrupt port`
-//! and `The storage connect`. lv1 keeps the port in the slot's
-//! handle of the object, and the device bus state holds its id.
+//! lv1 keeps the port in the slot's handle of the object, and the device
+//! bus state holds its id.
+//!
+//! Facts: `docs/reference/facts/lv1/network.md`, sections
+//! `The storage bus's interrupt port`, `A storage device's interrupt port`,
+//! `The storage connect` and `The port connect function`.
 
 use cellgov_ps3_abi::lv1::device_bus::STORAGE_BUS_DEVICE;
 use cellgov_ps3_abi::lv1::network::{
@@ -50,9 +52,8 @@ const STORAGE_DEVICE: UnmodelledError = UnmodelledError::new(
 /// The model makes these assumptions:
 /// - Each port of the hypervisor has the byte 1 at +148, because its
 ///   constructor succeeded.
-/// - Each port of the hypervisor holds a reference, because
-///   `construct_event_receive_port` takes one and no answered call drops
-///   it.
+/// - Each port of the hypervisor holds a reference, and no answered call
+///   drops it.
 /// - The partition's slot is the slot that its open took.
 ///
 /// The call is a refusal in these cases:
@@ -95,9 +96,10 @@ pub(super) fn connect_storage_port(
 /// Hypercall 197 for storage device `device` of the firmware's storage
 /// bus table.
 ///
-/// lv1 runs the checks of the storage bus on the device object, so the
-/// answers and their order are those of [`connect_storage_port`]. The
-/// model makes these assumptions:
+/// lv1 runs the checks of the storage bus on the device object. The
+/// answers and their order are those of [`connect_storage_port`].
+///
+/// The model makes these assumptions:
 /// - The partition holds the device open while the device bus state holds
 ///   its open.
 /// - The partition's slot holds a port while that state holds a port for

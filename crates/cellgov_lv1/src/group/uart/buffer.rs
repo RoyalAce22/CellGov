@@ -2,9 +2,10 @@
 //! `write_virtual_uart` make on the buffer of a call.
 //!
 //! The two handlers look up the region of r4 with one function, and check
-//! its class, its bytes from r4 and its page array in one order; see
-//! `docs/reference/facts/lv1/uart.md`, sections `read_virtual_uart` and
-//! `write_virtual_uart`.
+//! its class, its bytes from r4 and its page array in one order.
+//!
+//! Facts: `docs/reference/facts/lv1/uart.md`, sections `read_virtual_uart`
+//! and `write_virtual_uart`.
 
 use cellgov_ps3_abi::lv1::interrupt::region_lookup_base;
 
@@ -100,15 +101,9 @@ pub(super) fn real_address(
 /// The region that `allocate_memory` created at `base`.
 ///
 /// Such a region passes the class check and the page array check of both
-/// handlers:
-/// - The constructor that the worker calls [OFW-4.93 lv1 a:0x2DF244]
-///   stores the word of the TOC slot at r2 - 8096 at +72
-///   [OFW-4.93 lv1 a:0x2DEA48] [OFW-4.93 lv1 a:0x2DEAAC]
-///   [OFW-4.93 lv1 a:0x2CF474] [OFW-4.93 lv1 a:0x2CF4C4]. That word
-///   [OFW-4.93 lv1 a:0x358098] is the word of the slot at r2 - 5872 that
-///   the handlers check [OFW-4.93 lv1 a:0x358948].
-/// - The constructor stores the region's page object at +176
-///   [OFW-4.93 lv1 a:0x2DEAE0-0x2DEAE8].
+/// handlers.
+///
+/// Facts: `docs/reference/facts/lv1/uart.md`, section `The allocated region`.
 fn allocated_region(regions: &[MemoryRegion], base: u64) -> Option<&MemoryRegion> {
     regions.iter().find(|region| region.lpar_address == base)
 }

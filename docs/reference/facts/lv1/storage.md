@@ -49,6 +49,14 @@ the storage group of `cellgov_lv1`.
 | For a port with a reference in the partition's slot, the completion function then calls the event function with that port. | [OFW-4.93 lv1 a:0x256498-0x25654C] |
 | The method then returns the request function's r3, which is 0. | [OFW-4.93 lv1 a:0x25A810-0x25A83C] [OFW-4.93 lv1 a:0x25A6BC-0x25A6C0] |
 
+## The buffer translation
+
+| Fact | Citation |
+| --- | --- |
+| The translation finds the partition's memory region that holds the address. | [OFW-4.93 lv1 a:0x2544D4-0x2544E8] |
+| The translation checks that the bytes end in the region. | [OFW-4.93 lv1 a:0x254520-0x254538] |
+| The translation finds the page of the address's offset in the region, and adds the offset in that page to the page's address. | [OFW-4.93 lv1 a:0x25453C-0x25457C] |
+
 ## The 4.93 kernel's call of `storage_write`
 
 | Fact | Citation |
@@ -98,6 +106,7 @@ the storage group of `cellgov_lv1`.
 | The report writes `NOTIFY_READ_DEVICE_EVENT` at +0 of the buffer, and the four doublewords of the 32-byte table entry at +3592 of the bus object from `NOTIFY_READ_ENTRY_OFFSET`. | [OFW-4.93 lv1 a:0x259560-0x2595CC] |
 | The report stores 0 at +72 of the record, and adds 1 to the index at +64. | [OFW-4.93 lv1 a:0x25957C] [OFW-4.93 lv1 a:0x2595D0-0x2595D8] |
 | The report completes the request with `NOTIFY_READ_COMPLETION_STATUS` through the storage write's completion function, which also sends the event on the partition's port. The report then returns 0. | [OFW-4.93 lv1 a:0x259588] [OFW-4.93 lv1 a:0x2595DC-0x2595E4] |
+| While the bus is in `STORAGE_BUS_COMPLETING_STATE`, the completion function completes the request in the call, and sends the event. | [OFW-4.93 lv1 a:0x256464-0x256470] [OFW-4.93 lv1 a:0x256484-0x256494] [OFW-4.93 lv1 a:0x256498-0x25654C] |
 
 ## The 4.93 kernel's call of `storage_read`
 
@@ -139,6 +148,7 @@ the storage group of `cellgov_lv1`.
 | Under the lock at +2672 of the object, the request method first gives the request a tag through the request function of the storage write. | [OFW-4.93 lv1 a:0x256D2C-0x256D6C] |
 | The request function keeps one bit for each tag at +2680 of the object. | [OFW-4.93 lv1 a:0x25398C-0x253A04] |
 | The request function returns `SEND_COMMAND_TAGS_FULL_STATUS` when each of the `SEND_COMMAND_TAGS` tags is held. Otherwise it stores the lowest free tag in the return slot of r4. | [OFW-4.93 lv1 a:0x25398C-0x253A04] |
+| The request function stores the tag in the return slot of r4. | [OFW-4.93 lv1 a:0x253A04] |
 | The request method returns the function's failure status. | [OFW-4.93 lv1 a:0x256D84-0x256DC8] |
 | Before it gives the tag, for a full r8 other than 0, the request function checks the data buffer. | [OFW-4.93 lv1 a:0x2539D0-0x2539D4] [OFW-4.93 lv1 a:0x251D14-0x251D18] |
 | The function at 0x2284C8 walks a list of addresses for the device. | [OFW-4.93 lv1 a:0x2284C8] |
@@ -156,6 +166,7 @@ the storage group of `cellgov_lv1`.
 | Fact | Citation |
 | --- | --- |
 | The command method passes the tag and the mode 0 to the command dispatcher 0x272BE4. | [OFW-4.93 lv1 a:0x273038-0x273044] |
+| The command method loads the tag from the return slot of r4. | [OFW-4.93 lv1 a:0x273038] |
 | The dispatcher first returns `SEND_COMMAND_BAD_REQUEST_STATUS` for a command id that `command_accepted` refuses. | [OFW-4.93 lv1 a:0x272C7C-0x272CAC] |
 | For a command length other than 0, the dispatcher then translates the command buffer through the storage write's translation. A failure gives `SEND_COMMAND_BAD_REQUEST_STATUS`. | [OFW-4.93 lv1 a:0x272DD0-0x272DF4] |
 | For a data length other than 0, the dispatcher then translates the data buffer. A failure leaves the data buffer's real address 0. | [OFW-4.93 lv1 a:0x272DF8-0x272E1C] |
@@ -300,6 +311,9 @@ the storage group of `cellgov_lv1`.
 | The byte at +7904 of device 3 is 0. | `CREATE_REGION_CAPTURE` |
 | The capture gives each device's region list and its count of free region objects. | `CREATE_REGION_CAPTURE` |
 | The storage bus object's region list is empty, and its block size at +3464 is 0. | `CREATE_REGION_CAPTURE` |
+| The create function divides by the device's block size. | [OFW-4.93 lv1 a:0x25C5D4] |
+| The create function reads the size of the first region of the manager's list. | [OFW-4.93 lv1 a:0x25C5F0] |
+| For a list whose head is 0, the create function takes 0 as the first region's address. | [OFW-4.93 lv1 a:0x25C5E4-0x25C5E8] [OFW-4.93 lv1 a:0x25C7C4-0x25C7C8] |
 
 ## The 4.93 kernel's call of `storage_create_region`
 
@@ -325,6 +339,7 @@ the storage group of `cellgov_lv1`.
 | The function then walks its region list that number of links from the head. A list that ends after the head gives `REGION_ACL_NO_ENTRY_STATUS`. | [OFW-4.93 lv1 a:0x25B564-0x25B5A0] |
 | The function does not check the head for zero. For region 0 it loads the region object from +24 of the head, and for the other regions it loads the next link from +8 of the head. | [OFW-4.93 lv1 a:0x25B564-0x25B5A0] |
 | A load of 0 gives `REGION_ACL_NO_ENTRY_STATUS`. | [OFW-4.93 lv1 a:0x25B564-0x25B5A0] |
+| For a list whose head is 0, the function loads from the address 24 for region 0, and from the address 8 for each other region. | [OFW-4.93 lv1 a:0x25B564-0x25B598] |
 | lv1 holds 0 at the addresses 8 and 24. | `REGION_ACL_CAPTURE`, file `empty_list.tsv` |
 | The function does not pass the caller's partition on. | [OFW-4.93 lv1 a:0x25B564-0x25B5A0] |
 | The entry function starts at 0x25D478. It refuses an entry index above `ACCESS_ENTRIES` - 1, and an entry whose used byte is 0, with `REGION_ACL_NO_ENTRY_STATUS`. | [OFW-4.93 lv1 a:0x25D478] [OFW-4.93 lv1 a:0x25D478-0x25D4B8] |

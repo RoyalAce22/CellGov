@@ -3,16 +3,21 @@
 //! other inputs.
 //!
 //! lv1 keeps the word at +8 of the object at +16 of the network device's
-//! global object; see `docs/reference/facts/lv1/network.md`, section
-//! `The state word`. The answers of
-//! `net_set_interrupt_status_indicator`, `net_control` and
-//! `net_set_interrupt_mask` read it through [`state_word`].
+//! global object. The answers of `net_set_interrupt_status_indicator`,
+//! `net_control` and `net_set_interrupt_mask` read it through
+//! [`state_word`].
+//!
+//! Facts: `docs/reference/facts/lv1/network.md`, sections
+//! `The state word` and `The teardown and the reopen`.
 
 use super::indicator::NETWORK_DEVICE;
 use super::NetworkState;
 use crate::group::device_bus::DeviceBusState;
 
 /// The network device's state word as the model knows it.
+///
+/// Facts: `docs/reference/facts/lv1/network.md`, section
+/// `The teardown and the reopen`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum StateWord {
     /// The word is 2: the partition holds the device open, and the open's

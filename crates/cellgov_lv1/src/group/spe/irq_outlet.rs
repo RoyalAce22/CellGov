@@ -1,11 +1,9 @@
 //! Hypercall 78, `get_spe_irq_outlet`: the call gives the id of the irq
 //! outlet of one interrupt class of a logical SPE.
 //!
-//! lv1 makes the three outlets of a type 1 SPE in
-//! `construct_logical_spe`, and each takes an id from the partition's
-//! object table; see [`cellgov_ps3_abi::lv1::spe`]. The partition's other
-//! objects decide those ids. So the handler answers the ids that a
-//! console capture gives for the SPE's id, and changes no state.
+//! Each outlet id comes from the partition's object table, so the
+//! handler answers the ids that a console capture gives for the SPE's
+//! id, and changes no state; see [`cellgov_ps3_abi::lv1::spe`].
 
 use cellgov_ps3_abi::lv1::call::GET_SPE_IRQ_OUTLET;
 use cellgov_ps3_abi::lv1::spe::{game_os_spe_by_id, spe_irq_outlet_handler, SPE_IRQ_CLASSES};
@@ -37,37 +35,28 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// r5 to r10 cleared.
 ///
 /// lv1's worker calls the SPE's method through the lock helper of
-/// hypercall 54 [OFW-4.93 lv1 a:0x2FC928-0x2FC964], which calls it only
-/// when the busy bits of the doubleword at +184 are clear
-/// [OFW-4.93 lv1 a:0x2F9A98-0x2F9AA8]. Only bit 36 makes the helper
-/// return without the call [OFW-4.93 lv1 a:0x2F9B48-0x2F9B58], and no
-/// SPE that the hypervisor holds has it. For bits 37 and 38 the helper
-/// waits, then tests the bits again (see `docs/reference/facts/lv1/spe.md`,
-/// section `destruct_logical_spe`). So the answer does not test them.
+/// hypercall 54, which returns without the call for an SPE with
+/// [`DESTRUCT_LOGICAL_SPE_BUSY_BIT`]. No SPE that the hypervisor holds
+/// has that bit, so the answer does not test it.
 ///
-/// When the call fails, lv1 returns a status in r3: 0x0000_0002_FFFF_FFEF
-/// for a class above 2 [OFW-4.93 lv1 a:0x2FC8F8-0x2FC908], and
-/// 0x0000_0001_FFFF_FFFA for an id that names no SPE
-/// [OFW-4.93 lv1 a:0x2FC880-0x2FC8A0]. But no failure path writes the
-/// outlet slot that the handler gives the worker
-/// [OFW-4.93 lv1 a:0x2FC968-0x2FCA94] [OFW-4.93 lv1 a:0x2FC738-0x2FC8BC].
-/// The handler copies that slot, the first local of its 160-byte frame,
-/// into the r4 of the reply [OFW-4.93 lv1 a:0x2FC968]
-/// [OFW-4.93 lv1 a:0x2FCA04-0x2FCA14]. Before the worker, the handler
-/// calls only code that writes below r1 [OFW-4.93 lv1 a:0x27CC-0x27E0].
-/// The vector loads each handler's stack from the thread's area and
-/// opens one frame [OFW-4.93 lv1 a:0x0F94] [OFW-4.93 lv1 a:0x0FB4-0x0FB8].
-/// A search of the image finds stores to that word only in the setup of
-/// the thread's area. That setup clears the word
-/// [OFW-4.93 lv1 a:0x2C3D10] [OFW-4.93 lv1 a:0x2C3EA4] and then gives it
-/// a new stack [OFW-4.93 lv1 a:0x2C4008-0x2C4034]. So on a failure, r4 is
-/// the doubleword that the last code at that depth on that thread left
-/// there. An example is the outlet id of an earlier 78. CellGov does not
-/// hold lv1's stack, so the call is a refusal in these cases:
+/// [`DESTRUCT_LOGICAL_SPE_BUSY_BIT`]: cellgov_ps3_abi::lv1::spe::DESTRUCT_LOGICAL_SPE_BUSY_BIT
+///
+/// When the call fails, lv1 returns one of these statuses in r3:
+/// - 0x0000_0002_FFFF_FFEF for a class above 2
+///   [OFW-4.93 lv1 a:0x2FC8F8-0x2FC908];
+/// - 0x0000_0001_FFFF_FFFA for an id that names no SPE
+///   [OFW-4.93 lv1 a:0x2FC880-0x2FC8A0].
+///
+/// On a failure, r4 is the doubleword that earlier code on that thread
+/// left in a slot of lv1's stack. CellGov does not hold lv1's stack, so
+/// the call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r4 is above 2, which lv1 refuses;
 /// - r3 names no SPE that the hypervisor holds;
 /// - no source gives the outlet ids of the SPE at `firmware`.
+///
+/// Facts: `docs/reference/facts/lv1/spe.md`, sections
+/// `get_spe_irq_outlet` and `destruct_logical_spe`.
 pub(crate) fn irq_outlet(
     request: &HypercallRequest,
     firmware: Option<&str>,

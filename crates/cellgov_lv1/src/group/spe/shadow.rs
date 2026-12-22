@@ -6,9 +6,8 @@
 //! [`cellgov_ps3_abi::lv1::spe`]. CellGov keeps the pages in guest
 //! storage at [`SHADOW_STORAGE_BASE`], so that the PPU reads them
 //! through the page table. Each SPE gets the next page of the storage,
-//! and no two SPEs get the same page, also after a destruct: a destroyed
-//! SPE keeps its page. So each page that an SPE gets holds 0, as lv1's
-//! page does after the construct.
+//! and a destroyed SPE keeps its page. So each page that an SPE gets
+//! holds 0, as lv1's page does after the construct.
 
 use cellgov_mem::{PageSize, Region};
 use cellgov_ps3_abi::lv1::page_table::{read_only, STORED_MEMORY_LIMIT};
@@ -86,13 +85,10 @@ pub(crate) fn region_page(
 ) -> Option<SpeRegionPage> {
     let inside = |base: u64, size: u64| address >= base && address - base < size;
     let shadow_size = 1u64 << SHADOW_PAGE_SHIFT;
-    // [OFW-4.93 lv1 a:0x315E0C-0x315E24] A destroyed type 1 SPE's
-    // teardown tears down both its regions: the shadow page's region at
-    // +416, which the region constructor [OFW-4.93 lv1 a:0x2FF4EC] gave
-    // at the construct [OFW-4.93 lv1 a:0x3159FC-0x315A08], through
-    // [OFW-4.93 lv1 a:0x2FF390], and the region at +408 through
-    // [OFW-4.93 lv1 a:0x2FF23C]. Each teardown kills its region, and
+    // The teardown of a destroyed type 1 SPE kills both its regions, and
     // lv1's lookup then gives the dead region's r3.
+    // Facts: `docs/reference/facts/lv1/spe.md`, section
+    // `The type 1 teardown's regions`.
     if spes
         .destroyed()
         .values()

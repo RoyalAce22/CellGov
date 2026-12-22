@@ -5,9 +5,12 @@
 //! [`cellgov_ps3_abi::lv1::network`]:
 //! - request 1, which gives the device's MAC address. CellGov serves the
 //!   MAC address of the console identity that the hypervisor serves. By
-//!   default that is the synthetic identity, so no answer holds a
-//!   console's address.
+//!   default that is the synthetic identity. With that identity, no
+//!   answer holds a console's address.
 //! - request 4, which gives the VLAN id of a selector.
+//!
+//! Facts: `docs/reference/facts/lv1/network.md`, sections
+//! `Request 1, the MAC address` and `Request 4, the VLAN id`.
 
 use cellgov_ps3_abi::lv1::call::NET_CONTROL;
 use cellgov_ps3_abi::lv1::network::{
@@ -72,22 +75,19 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// of bus r3.
 ///
 /// A call that fails one of lv1's checks gets lv1's own r3 with r4 to
-/// r10 cleared; see `docs/reference/facts/lv1/network.md`, section
-/// `net_control`, for the checks and their order. A call that passes
-/// them gets these answers:
+/// r10 cleared. A call that passes them gets these answers:
 /// - Request 1 gets 0 in r3, the MAC address of `identity` in r4, and 0
 ///   in r5 to r10.
 /// - Request 4 gets the answer of [`net_control_vlan_id`] for the selector
 ///   in r6 and `vlan_fields`. An id is r4, with 0 in r3 and in r5 to r10.
 ///   A failure is r3, with r4 to r10 cleared.
 ///
-/// After a close of the network device, the state word is 3, so the call
-/// gets [`NET_CONTROL_WRONG_STATE_R3`] with r4 to r10 cleared, and changes
-/// no state.
+/// After a close of the network device, the state word is 3. The call
+/// then gets [`NET_CONTROL_WRONG_STATE_R3`] with r4 to r10 cleared, and
+/// changes no state.
 ///
 /// The model makes these assumptions:
-/// - An open network device has the state word 2, because the open sets
-///   it.
+/// - An open network device has the state word 2.
 /// - The device's flag byte at +0 is not 0, as the console capture reads
 ///   it. No image read shows a store to that byte.
 /// - The doubleword that request 1 reads is the device's MAC address.
@@ -101,6 +101,10 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - the partition never opened the network device;
 /// - r5 is a code that only the privilege bit passes;
 /// - r5 is a code from 2 to 11 other than 4.
+///
+/// Facts: `docs/reference/facts/lv1/network.md`, sections `net_control`,
+/// `The request function`, `The state word` and
+/// `The teardown and the reopen`.
 pub(crate) fn net_control(
     request: &HypercallRequest,
     firmware: Option<&str>,

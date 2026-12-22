@@ -4,10 +4,11 @@
 //! The answer carries no change. A console capture gives lv1's answers to
 //! the GameOS kernel's calls for the buffer sizes of its ports. lv1's own
 //! code can change those sizes while the partition runs, so CellGov gives
-//! them only at those calls; see
-//! `docs/reference/facts/lv1/uart.md`, section `The endpoint and its peer`.
-//! The interrupt status of a service port comes from the group's state;
-//! see [`super::status`].
+//! them only at those calls. The interrupt status of a service port comes
+//! from the group's state; see [`super::status`].
+//!
+//! Facts: `docs/reference/facts/lv1/uart.md`, sections
+//! `get_virtual_uart_param` and `The endpoint and its peer`.
 
 use cellgov_ps3_abi::lv1::call::GET_VIRTUAL_UART_PARAM;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};

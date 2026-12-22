@@ -2,10 +2,7 @@
 //! receive buffer of a port of the partition's virtual UART.
 //!
 //! lv1's answer to a call that passes its checks depends on the bytes in
-//! the buffer. lv1's services write those bytes; see
-//! `docs/reference/facts/lv1/uart.md`, sections `The read function`,
-//! `The dispatcher manager` and `The system manager`.
-//! CellGov answers these calls:
+//! the buffer, which lv1's services write. CellGov answers these calls:
 //! - a call that fails a check;
 //! - a read of a service port. The hypervisor holds the bytes of the
 //!   port's receive buffer: the replies to the requests that the
@@ -13,6 +10,9 @@
 //!
 //! The answer to a read of one or more bytes writes them to the caller's
 //! buffer, and carries the bytes that the receive buffer still holds.
+//!
+//! Facts: `docs/reference/facts/lv1/uart.md`, sections `The read function`,
+//! `The dispatcher manager` and `The system manager`.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -133,9 +133,10 @@ struct Checked<'a> {
 ///
 /// This function answers a call whose port's receive buffer holds no
 /// byte. A call that passes the checks for a service port gets r3 = 0 and
-/// r4 = 0. lv1's read function reads 0 bytes from an empty buffer with a
-/// live peer [OFW-4.93 lv1 a:0x2F09F8-0x2F0A64]. The handler stores the
-/// sum, 0, in r4 [OFW-4.93 lv1 a:0x2F452C-0x2F4538].
+/// r4 = 0.
+///
+/// Facts: `docs/reference/facts/lv1/uart.md`, sections `read_virtual_uart`
+/// and `The read function`.
 fn read_with(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -266,26 +267,21 @@ fn empty_read(request: &HypercallRequest, checked: &Checked<'_>) -> HypercallDis
 /// receive buffer holds the bytes `held`.
 ///
 /// lv1's read function copies the lesser of the bytes asked for and the
-/// bytes in the buffer, in the order that they came
-/// [OFW-4.93 lv1 a:0x2F0750-0x2F07F0]. The handler stores the sum in r4
-/// [OFW-4.93 lv1 a:0x2F452C-0x2F4538]. A call with r5 = 0 still gives one
-/// page with 0 bytes to the read function
-/// [OFW-4.93 lv1 a:0x2F447C-0x2F4528]. The read function copies no byte
-/// [OFW-4.93 lv1 a:0x2F0798]. It then takes the path of an empty buffer,
-/// which returns 0 for a port with a live peer
-/// [OFW-4.93 lv1 a:0x2F07F4-0x2F07F8] [OFW-4.93 lv1 a:0x2F09F8-0x2F0A64],
-/// and it calls no listener [OFW-4.93 lv1 a:0x2F0830]. So the call gets
-/// r3 = 0 and r4 = 0, and the buffer keeps its bytes.
+/// bytes in the buffer, in the order that they came. The handler stores
+/// the sum in r4. A call with r5 = 0 gets r3 = 0 and r4 = 0, and the
+/// buffer keeps its bytes.
 ///
 /// The answer to a read of one or more bytes writes them to the caller's
 /// buffer, and carries the bytes that the receive buffer still holds.
-/// lv1 computes the status after the copy of each page
-/// [OFW-4.93 lv1 a:0x2F0830-0x2F0940]. Each copy only adds free bytes,
-/// so the receive bit can only go from set to clear. The answer carries
-/// the step for the bytes left after the read, which can clear the port's
-/// shadow bit. The call is a refusal in these cases:
+/// lv1 computes the status after the copy of each page. Each copy only
+/// adds free bytes, so the receive bit can only go from set to clear. The
+/// answer carries the step for the bytes left after the read, which can
+/// clear the port's shadow bit. The call is a refusal in these cases:
 /// - CellGov's storage does not hold the caller's buffer;
 /// - the status step after the read refuses; see [`shadow::status_step`].
+///
+/// Facts: `docs/reference/facts/lv1/uart.md`, sections `read_virtual_uart`,
+/// `The read function`, `A read of 0 bytes` and `The interrupt status`.
 fn received_read(
     request: &HypercallRequest,
     input: &ReadInput<'_>,

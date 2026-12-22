@@ -196,6 +196,7 @@ and the handlers are in the virtual UART group of `cellgov_lv1`.
 | The read function returns 7 when the byte at +128 of the endpoint is not 0. | [OFW-4.93 lv1 a:0x2F0740-0x2F074C] |
 | The function copies the lesser of the bytes asked for and the doubleword at +120, the count of bytes that the buffer holds. | [OFW-4.93 lv1 a:0x2F0750-0x2F0770] |
 | The function copies from the read pointer at +96, which wraps in the buffer at +104 of the size at +112. | [OFW-4.93 lv1 a:0x2F06D8-0x2F0710] [OFW-4.93 lv1 a:0x2F0780-0x2F07F0] |
+| The function copies the bytes in the order that they came. | [OFW-4.93 lv1 a:0x2F0750-0x2F07F0] |
 | After it copies one or more bytes, the function stores the new read pointer and count. | [OFW-4.93 lv1 a:0x2F07FC-0x2F0810] |
 | After it copies one or more bytes, the function also calls the listeners of the endpoint and of its peer. | [OFW-4.93 lv1 a:0x2F0830-0x2F0940] |
 | When the buffer holds no byte and the endpoint has a peer with a reference, the function returns 0 with 0 bytes read, and changes nothing. | [OFW-4.93 lv1 a:0x2F09F8-0x2F0A64] [OFW-4.93 lv1 a:0x2F0944-0x2F0948] |
@@ -204,6 +205,15 @@ and the handlers are in the virtual UART group of `cellgov_lv1`.
 | `write_virtual_uart` calls the endpoint write function. | [OFW-4.93 lv1 a:0x2F2D90] |
 | Four functions of lv1's own code call the endpoint write function. | [OFW-4.93 lv1 a:0x2F31B4] [OFW-4.93 lv1 a:0x2F53F0] [OFW-4.93 lv1 a:0x2F59DC] [OFW-4.93 lv1 a:0x2F775C] |
 | One of these functions serves a write whose buffer lv1 translates through the function at 0x29D074. | [OFW-4.93 lv1 a:0x2F30A0] [OFW-4.93 lv1 a:0x29D074] [OFW-4.93 lv1 a:0x2A9DB8] [OFW-4.93 lv1 a:0x2A9E20] |
+
+## A read of 0 bytes
+
+| Fact | Citation |
+| --- | --- |
+| For r5 = 0, the handler gives one page with 0 bytes to the read function. | [OFW-4.93 lv1 a:0x2F447C-0x2F4528] |
+| For 0 bytes, the read function copies no byte. | [OFW-4.93 lv1 a:0x2F0798] |
+| After it copies no byte, the read function takes the path of an empty buffer. | [OFW-4.93 lv1 a:0x2F07F4-0x2F07F8] |
+| After it copies no byte, the read function calls no listener. | [OFW-4.93 lv1 a:0x2F0830] |
 
 ## `write_virtual_uart`
 
@@ -239,6 +249,16 @@ and the handlers are in the virtual UART group of `cellgov_lv1`.
 | After it copies one or more bytes, the function also calls the listeners of the peer. | [OFW-4.93 lv1 a:0x2F0354] [OFW-4.93 lv1 a:0x2F0358-0x2F03AC] |
 | When the function at 0x2F00F4 writes one or more bytes, the write function then calls the listeners of the endpoint. | [OFW-4.93 lv1 a:0x2F053C-0x2F0544] [OFW-4.93 lv1 a:0x2F0548-0x2F059C] |
 | When the endpoint has no such peer, or the function at 0x2F00F4 fails, the write function returns 7 when the byte at +128 of the endpoint is not 0, and 0x9FE5F901 when that byte is 0. | [OFW-4.93 lv1 a:0x2F0534-0x2F0538] [OFW-4.93 lv1 a:0x2F062C-0x2F0644] |
+| The function at 0x2F00F4 calls the listeners of the peer after it copies bytes to the peer's receive buffer. | [OFW-4.93 lv1 a:0x2F0324-0x2F03AC] |
+
+## The allocated region
+
+| Fact | Citation |
+| --- | --- |
+| The worker of `allocate_memory` calls the region constructor. | [OFW-4.93 lv1 a:0x2DF244] |
+| The region constructor stores the word of the TOC slot at r2 - 8096 at +72 of the region. | [OFW-4.93 lv1 a:0x2DEA48] [OFW-4.93 lv1 a:0x2DEAAC] [OFW-4.93 lv1 a:0x2CF474] [OFW-4.93 lv1 a:0x2CF4C4] |
+| The TOC slot at r2 - 8096 holds the class that the slot at r2 - 5872 holds, which `read_virtual_uart` and `write_virtual_uart` check. | [OFW-4.93 lv1 a:0x358098] [OFW-4.93 lv1 a:0x358948] |
+| The region constructor stores the region's page object at +176. | [OFW-4.93 lv1 a:0x2DEAE0-0x2DEAE8] |
 
 ## The service ports
 
@@ -430,3 +450,13 @@ and the handlers are in the virtual UART group of `cellgov_lv1`.
 | The kernel sends that request from `sys_sm_shutdown`. | [OFW-4.93 lv2_kernel a:0x800000000000aae8] |
 | The reply takes each byte that it writes from the count. | [OFW-4.93 lv1 a:0x44DFA4-0x44DFAC] |
 | On the console, the count that the kernel kept is 1536. | `SYSTEM_MANAGER_REPLY_CAPTURE` |
+
+## The tag of a system manager reply
+
+| Fact | Citation |
+| --- | --- |
+| The receive function gives the request's tag to the request handler. | [OFW-4.93 lv1 a:0x44CE30] |
+| The handler of service id 9 gives the tag to the send function for its reply. | [OFW-4.93 lv1 a:0x44DEA8] [OFW-4.93 lv1 a:0x44DF10] |
+| For the value 1 of payload byte 1, the handler gives the tag in its r4 to the send function. | [OFW-4.93 lv1 a:0x44DF34] [OFW-4.93 lv1 a:0x44DF60] |
+| The send function gives the tag to the header function at 0x44BA78. | [OFW-4.93 lv1 a:0x44BA78] [OFW-4.93 lv1 a:0x44C4E0] [OFW-4.93 lv1 a:0x44C510] |
+| The header function stores the tag in the word at +12 of the header. | [OFW-4.93 lv1 a:0x44BA88] |
