@@ -3,9 +3,9 @@
 
 use serde::Serialize;
 
-/// One open question: a component of a result that no document fixes.
+/// A result component that the architecture leaves open.
 ///
-/// [SPU-ISA p:195 s:9] the architecture lets implementations produce different floating-point results; matching one takes more than compliance.
+/// Facts: `hw.spu.float.implementation_variance`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Question {

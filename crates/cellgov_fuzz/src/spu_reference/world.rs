@@ -1,20 +1,7 @@
-//! The scripted outside world around one SPU. The vector-set replay and
-//! the SPU sequence campaign run against it. It holds:
-//!
-//! - main storage;
-//! - a second SPU in the thread window;
-//! - the reservation table;
-//! - the MFC queue;
-//! - the inbound mailbox.
-//!
-//! It also carries out the problem-state operations the PPU performs.
-//!
-//! The world completes each MFC command in the step that queued it, so
-//! a run sees one legal completion order. Guest time advances by each
-//! step's cost, or by the ticks a caller passes to [`World::advance`]
-//! when it executes instructions itself. The SPU's outbound interrupt
-//! mailbox has a reader: LV2 reads it for an SPU thread, and the PPU
-//! for a raw SPU.
+//! The scripted world for SPU vector replay and sequence campaigns.
+//! A replay step advances guest time by its cost and services queued
+//! MFC work in a fixed order. Callers that execute instructions directly
+//! advance guest time with [`World::advance`].
 
 use cellgov_dma::{
     classify_window_offset, translation_fault, DmaCompletion, DmaDirection, MfcCommandError,
@@ -63,11 +50,14 @@ enum WindowTarget {
     InboundMailbox { unit: UnitId },
 }
 
-/// Where `c` lands in the window, or `None` outside it. A slot with no
-/// SPU, or an offset no transfer reaches, refuses the transfer.
+/// Resolves an MFC transfer in the thread window.
 ///
-/// [CBEA p:37 s:3.2] a local store can be aliased into the main storage domain.
-/// [CBEA p:38 s:3.2.1] an MFC effective address can name an aliased local store, its own included.
+/// A zero-length transfer or a transfer outside the window returns `None`.
+/// An empty slot or an unsupported offset refuses the transfer.
+///
+/// [CBEA p:38 s:3.2.1] The effective address can map the issuing SPU's own local store.
+///
+/// Facts: `hw.spu.storage.local_store_alias`.
 fn window_target(
     has_peer: bool,
     c: &DmaCompletion,

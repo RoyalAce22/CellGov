@@ -138,8 +138,7 @@ fn line_ok(addr: u64) -> bool {
     cellgov_sync::ReservedLine::containing(addr).addr() == addr
 }
 
-/// Whether a reason is nonblank and names no tracker issue: `#` and a
-/// digit, a pointer that goes stale once its issue closes.
+/// Checks for nonblank text with no `#` followed by an ASCII digit.
 fn reason_ok(reason: &str) -> bool {
     !reason.trim().is_empty()
         && !reason

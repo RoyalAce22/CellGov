@@ -1,9 +1,5 @@
-//! The PPU and SPU descriptor registries, built once per process.
-//!
-//! Each registry is a pure function of the build, and one build takes
-//! tens of milliseconds in a debug build. Every campaign reads a
-//! registry, and so does the one-case campaign of each replay, reduction
-//! step and case-word lookup.
+//! Shared PPU and SPU descriptor registries. Each registry is built on first
+//! use to avoid rebuilding it for every replay or reduction step.
 
 use std::sync::OnceLock;
 

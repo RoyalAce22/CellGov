@@ -13,9 +13,9 @@ use super::types::{
     SPU_REFERENCE_SCHEMA_VERSION,
 };
 
-/// Parses and validates a bounded repository reference artifact.
+/// Parses and validates a reference artifact.
 ///
-/// [Jiang2022 p:4 s:3] Cases come from the machine-readable specification, and a separate engine compares them on real devices and emulators.
+/// Facts: `testing.differential.generated_cases`.
 pub fn parse_reference_json(json: &str) -> Result<SpuReferenceArtifact, SpuReferenceError> {
     let artifact: SpuReferenceArtifact = serde_json::from_str(json)?;
     artifact.validate()?;

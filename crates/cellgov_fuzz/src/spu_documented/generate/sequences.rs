@@ -20,14 +20,9 @@ pub(crate) const SEQUENCE_KINDS: [&str; 5] = [
     "convert-chain",
 ];
 
-/// The two-instruction sequences.
+/// Stimulates result dependencies and sticky flags across instruction pairs.
 ///
-/// In each sequence one of these holds:
-/// - a result feeds the next instruction;
-/// - the two instructions raise flags in different slices;
-/// - both instructions raise the same sticky flag.
-///
-/// [SPU-ISA p:200 s:9.3] the status bits are sticky and each slice has its own fields.
+/// Facts: `hw.spu.float.sticky_slice_flags`.
 pub(super) fn sequences(b: &mut Builder) {
     for kind in SEQUENCE_KINDS {
         let mut made = 0;
@@ -39,7 +34,6 @@ pub(super) fn sequences(b: &mut Builder) {
             let mut fpscr =
                 (u128::from(r.next_u64()) << 64 | u128::from(r.next_u64())) & FPSCR_DEFINED;
             if r.bit() {
-                // Half the sequences start with no sticky flag.
                 fpscr &= !FPSCR_DEFINED | with_mode(0, 0, Mode::Down) | with_mode(0, 1, Mode::Down);
             }
             let id = format!("seq/{kind}/{made:04}");

@@ -10,9 +10,9 @@ use crate::{
     GenerationStrategy, RetentionConfig, CAMPAIGN_VERSION,
 };
 
-/// Fewest trials an evaluation runs; one trial gives no distribution.
+/// Minimum number of trials needed to record a distribution.
 ///
-/// [Klees2018 p:2127 s:4 Statistically Sound Comparisons] A randomized fuzzer run once per side supports no ranking; both sides need many trials, and two is only the floor.
+/// Facts: `testing.evaluation.trial_distribution`.
 pub const MIN_TRIALS: usize = 2;
 
 /// Cases every trial attempts.
@@ -25,9 +25,7 @@ pub struct TrialBudget {
 
 /// One engine and generator, run once per listed seed at one budget.
 ///
-/// The plan fixes every seed before the first trial runs. A result reports
-/// all of them, so a trial nobody liked cannot drop out of the sample.
-/// [Klees2018 p:2128 s:4 Statistically Sound Comparisons]
+/// The plan fixes every seed before trials run. Results include every listed trial.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EvaluationPlan {

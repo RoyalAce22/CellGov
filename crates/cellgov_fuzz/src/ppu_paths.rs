@@ -1,6 +1,7 @@
-//! Runs internal PPU paths for differential optimization-consistency checks. Agreement does not establish hardware accuracy.
+//! Compares internal PPU execution paths on the same inputs. Use an
+//! independent reference to judge hardware accuracy.
 //!
-//! [Jiang2022 p:12 s:6.1] Agreement with a trusted emulator proves nothing about hardware unless something else shows that emulator follows the specification.
+//! Facts: `testing.differential.emulator_authority`.
 
 use std::collections::BTreeSet;
 use std::{cell::RefCell, rc::Rc};

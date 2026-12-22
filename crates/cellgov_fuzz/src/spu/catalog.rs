@@ -1,14 +1,9 @@
-//! The sequence-relation catalog as a generated reference: one entry per
-//! row, written as Markdown and as JSON, with the stored counterexamples as
-//! start states.
+//! Renders the sequence-relation catalog as Markdown and JSON.
+//! The comparison leaves out a dead register unless it shares a real
+//! register with a live output of the original sequence. The checks cover
+//! the tested start states.
 //!
-//! [Necula2000 p:1 s:1] Translation validation checks each translation
-//! against its source program. [Necula2000 p:2 s:1] A test runs a program
-//! on a few inputs whose output is known. A row is a test: it holds on the
-//! start states the campaigns ran.
-//! [Lopes2021 p:65 s:1] A target refines a source when, for every input
-//! state, it shows a subset of the source's behaviors. A row with a dead set
-//! claims refinement, since its partner may leave any value there.
+//! Facts: `testing.translation.validation`, `testing.translation.sampled_test`, `testing.translation.refinement`.
 
 use std::fmt::Write as _;
 

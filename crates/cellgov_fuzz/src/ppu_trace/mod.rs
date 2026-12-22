@@ -1,17 +1,8 @@
-//! Replay of an RPCS3 per-instruction PPU trace through CellGov, with a
-//! report per decoded kind and a class for every failing record.
+//! Compares single-instruction PPU trace records with CellGov replay.
+//! Reports disagreements by decoded kind and explains when the console
+//! or architecture documents can settle them.
 //!
-//! RPCS3 is a peer, so a record CellGov disagrees with is not a CellGov
-//! defect by that fact alone. Each failure takes the first class that
-//! fits:
-//! - the documents leave every differing bit undefined;
-//! - a console vector with the record's inputs decides which side is
-//!   wrong;
-//! - the record depends on state one instruction's replay cannot
-//!   restore;
-//! - none of these, left for a person to triage.
-//!
-//! [McKeeman1998 p:101 s:Seeking an Oracle] A check that a result is unchanged serves no purpose unless the result is known to be correct.
+//! Facts: `testing.differential.known_answer`.
 
 mod console;
 mod replay;

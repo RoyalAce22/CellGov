@@ -1,25 +1,8 @@
-//! Promoted findings: the tracked, minimized regressions a finding becomes
-//! before its fix lands.
+//! Tracks minimized findings and replays them against their declared status.
+//! Mark an open entry fixed in the same change that fixes its defect.
+//! The loader refuses a directory whose artifacts and manifest disagree.
 //!
-//! [`promote`] stores a finding's minimized artifact under a name in the
-//! regression directory and lists it in the manifest as `open`. From then
-//! on the tree carries the witness: the test that loads the directory
-//! replays every entry and holds it to its status.
-//!
-//! - An open entry reproduces in the profile it names. A fix flips the
-//!   entry to `fixed` in the same change; a fix that lands without the
-//!   flip fails the entry as stale.
-//! - A fixed entry, or an open entry in the other profile, does not
-//!   reproduce. A defect that returns fails the entry as regressed.
-//! - An unlisted artifact, or a listed name with no artifact, refuses the
-//!   whole directory, so nothing skips.
-//!
-//! Identity is the artifact's semantic fingerprint and finding kind, never
-//! its rendered text. The defect itself is not observable, so two records
-//! name one defect when the features that estimate it agree.
-//! [Chen2013 p:2 s:2.1 Definitions] The stored case is the reducer's
-//! fixpoint, the case left when no transform yields a variant that keeps
-//! the fingerprint. [Regehr2012 p:6 s:6.3 A Modular Reducer]
+//! Facts: `testing.reduction.defect_identity`, `testing.reduction.modular_fixpoint`.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -196,6 +179,8 @@ pub fn promoted<'a>(regressions: &'a [Regression], finding: &Finding) -> Option<
 /// - a finding already promoted;
 /// - an empty summary;
 /// - a write the file system refused.
+///
+/// Facts: `testing.reduction.trigger_isolation`, `testing.reduction.report_deduplication`.
 pub fn promote(
     dir: &Path,
     name: &str,
@@ -220,9 +205,6 @@ pub fn promote(
             name: name.to_owned(),
         });
     }
-    // [Chen2013 p:8 s:4.5 The Importance of Test-Case Reduction] Unreduced
-    // cases bury the trigger in unrelated content. A reduced case is a
-    // canonical witness, so the store takes nothing else.
     if !matches!(
         artifact.reduction,
         ArtifactReduction::Reduced { .. } | ArtifactReduction::Irreducible
@@ -231,8 +213,6 @@ pub fn promote(
             name: name.to_owned(),
         });
     }
-    // [Manes2021 p:13 s:6.3.1 Deduplication] One record per defect: a second
-    // case with the same identity is a duplicate.
     if let Some(other) = existing.iter().find(|other| {
         other.artifact.finding_kind == artifact.finding_kind
             && other.artifact.fingerprint == artifact.fingerprint

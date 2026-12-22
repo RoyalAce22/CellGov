@@ -159,11 +159,11 @@ enum SessionState {
     Settled,
 }
 
-/// Round-driven reducer that a sequential or parallel driver advances.
+/// Advances reduction by rounds driven by the caller.
 ///
-/// The session runs pluggable transforms against the current case until a
-/// round accepts no variant, the global fixpoint of a modular reducer.
-/// [Regehr2012 p:6 s:6.3 A Modular Reducer]
+/// The session stops when a round accepts no candidate or the evaluation
+/// budget prevents another round.
+/// Facts: `testing.reduction.modular_fixpoint`.
 #[derive(Debug, Clone)]
 pub struct ReductionSession {
     request: ReductionRequest,
@@ -265,13 +265,11 @@ impl ReductionSession {
         Ok(&self.candidates)
     }
 
-    /// Applies the policy to verdicts reported in the driver's completion order.
+    /// Applies the selection policy to verdicts from the open round.
     ///
-    /// Each pair names a candidate index from the open round. A sequential
-    /// driver that stops at the first reproduced candidate reports fewer
-    /// pairs. Under [`ReductionPolicy::Deterministic`] a parallel driver
-    /// reports every candidate ordered before the one it accepts, or its
-    /// result depends on completion order.
+    /// Each pair names a candidate index. Under [`ReductionPolicy::Greedy`],
+    /// report verdicts in completion order. Under [`ReductionPolicy::Deterministic`],
+    /// report a verdict for each candidate ordered before the accepted candidate.
     ///
     /// # Errors
     ///

@@ -1,14 +1,5 @@
-//! The architectural units a PPU reference file covers, listed from the
-//! documents, and the unit each decoded kind belongs to.
-//!
-//! An instruction unit is one mnemonic, and its record and OE forms
-//! share it. Three group units hold the words with no instruction unit:
-//!
-//! - the instructions the PPE does not implement;
-//! - the Book III instructions;
-//! - the words no instruction selects.
-//!
-//! A facility unit covers a behaviour no single instruction exercises.
+//! Maps decoded instructions to PPU reference units. Record and OE forms
+//! share a unit with the base mnemonic. Facilities can have units of their own.
 
 use serde::{Deserialize, Serialize};
 

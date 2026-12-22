@@ -1,10 +1,5 @@
-//! A count of PPU instruction words by architectural unit, and by what
-//! CellGov does with each word: execute it, refuse it, or not
-//! recognize it.
-//!
-//! The units are the reference units of [`crate::ppu_reference`]. A
-//! census of a title's code is the measure of which units the title
-//! exercises.
+//! Counts PPU instruction words by reference unit and execution support,
+//! using the decoder and instruction descriptors.
 
 use std::collections::{BTreeMap, BTreeSet};
 

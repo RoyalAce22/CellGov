@@ -15,9 +15,9 @@ use super::types::{
     SpuReferenceError, SpuReferenceExpected, SpuReferenceOutcome, SpuReferenceReplay,
 };
 
-/// Replays a reference without a device, network, or external runner.
+/// Replays the reference offline.
 ///
-/// [Martignoni2009 p:127 s:2.3] Both CPUs start from the same synthetic state and execute the case; the comparison reads only their final states.
+/// Facts: `testing.differential.shared_initial_state`.
 pub fn replay_reference(
     artifact: &SpuReferenceArtifact,
 ) -> Result<SpuReferenceReplay, SpuReferenceError> {
@@ -67,10 +67,13 @@ pub fn replay_reference(
     })
 }
 
-/// Compares the independent source against the complete internal observation.
+/// Compares represented fields against the replay's final state and outcome.
 ///
-/// [Watt2023 p:110:2 s:1] A reference earns its trust from its proven correspondence to the specification, independent of the implementation it checks.
-/// [Martignoni2009 p:127 s:2.2] The compared state is the program counter, the registers, the memory, and the exception. After an exception the other three stay as they were.
+/// Register and local-store expectations override the loaded state.
+/// The comparison checks the whole register bank or local store for each
+/// of those fields that the reference represents.
+///
+/// Facts: `testing.seeded.reference`, `testing.differential.machine_state`, `testing.differential.machine_exception`.
 pub fn compare_reference(
     expected: &SpuReferenceExpected,
     loaded: &SpuObservableSnapshot,

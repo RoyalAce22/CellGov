@@ -169,23 +169,22 @@ pub enum ComparisonError {
     },
 }
 
-/// Checks that a comparison can rank the results of two plans.
+/// Checks whether two plans support a ranking of their generators.
 ///
-/// The plans agree on:
+/// The plans must agree on:
 ///
-/// - the engine
-/// - the budget
-/// - the words per sequence case, on a sequence engine
-/// - the trial count
+/// - engine
+/// - budget
+/// - words per sequence case, for sequence engines
+/// - trial count
 ///
-/// A ranking between their results
-/// then ranks the generators and nothing else. [Klees2018 p:2126 s:3 Overview and Experimental Setup]
-/// A caller with a baseline in hand calls this before it runs the
-/// candidate's trials. A plan the baseline can never rank then costs no trial.
+/// Call this before running a candidate against an existing baseline.
 ///
 /// # Errors
 ///
-/// Names the first parameter the plans disagree on.
+/// Names the first parameter on which the plans disagree.
+///
+/// Facts: `testing.evaluation.report_parameters`.
 pub fn comparable(
     baseline: &EvaluationPlan,
     candidate: &EvaluationPlan,
@@ -202,9 +201,7 @@ pub fn comparable(
             candidate: candidate.budget.cases,
         });
     }
-    // Words per case bound the instructions a sequence trial can execute. Two
-    // lengths are two budgets, and every coverage metric would rank the
-    // length. [Klees2018 p:2130 s:6 Timeouts]
+    // Sequence length limits the number of instructions each trial can execute.
     if matches!(
         baseline.target,
         crate::FuzzTarget::PpuSequence | crate::FuzzTarget::SpuSequence
@@ -224,16 +221,15 @@ pub fn comparable(
     Ok(())
 }
 
-/// Ranks `candidate` against `baseline` on every metric both sampled.
-///
-/// The plans pass [`comparable`] first: a comparison at unequal budgets
-/// ranks the budget. [Klees2018 p:2130 s:6 Timeouts] A trial the harness did
-/// not finish measured nothing, so `compare` refuses a side that holds one.
+/// Ranks the candidate against the baseline on metrics that both sampled.
 ///
 /// # Errors
 ///
 /// Refuses an incomplete result, a side with a harness-failed trial, or
-/// unequal engines, budgets, sequence lengths, or trial counts.
+/// unequal engines, budgets, or trial counts. For sequence engines, it
+/// also refuses unequal sequence lengths.
+///
+/// Facts: `testing.evaluation.run_duration`.
 pub fn compare(
     baseline: &EvaluationResults,
     candidate: &EvaluationResults,

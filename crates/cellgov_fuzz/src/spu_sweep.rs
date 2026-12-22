@@ -1,11 +1,6 @@
-//! The long SPU sweep: the campaigns the scheduled fuzz workflow runs over
-//! every SPU engine and strategy. [`crate::ppu_sweep`] holds the PPU sweep.
-//!
-//! A campaign's budget is a count of cases per registry kind. The sweep
-//! then grows with the registry, and each kind keeps the same expected
-//! number of draws. A sweep run must reach at least the floor of the smoke
-//! campaign with its engine and strategy. Its seeds differ from the smoke
-//! set's, so a sweep reaches cases the smoke set never runs.
+//! Scheduled SPU campaigns with budgets in cases per registry kind.
+//! Each campaign uses a different seed from its smoke counterpart and must
+//! reach that counterpart's coverage floor. See [`crate::ppu_sweep`] for PPU campaigns.
 
 use crate::report::FuzzRun;
 use crate::smoke::{registry_kinds, SmokeCampaign, SMOKE_CAMPAIGNS};

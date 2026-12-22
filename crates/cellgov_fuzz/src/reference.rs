@@ -13,9 +13,7 @@ pub enum ReferenceField<T> {
         /// Expected value.
         value: T,
     },
-    /// The architecture leaves this field undefined.
-    ///
-    /// [Jiang2022 p:7 s:4.2] Most device and emulator inconsistencies trace to behaviour the manual leaves undefined, so the comparison skips such a field.
+    /// Excluded from comparisons because the architecture leaves the field undefined.
     Undefined {
         /// Source-specific reason.
         reason: String,
@@ -228,11 +226,9 @@ pub(crate) trait ReferenceComparison {
     fn omitted(&mut self, component: Self::Component, omission: ReferenceOmission, reason: &str);
 }
 
-/// Records one field: compared, and checked with `difference`, when the
-/// source represents it; omitted with its reason otherwise.
+/// Compares a field that the source represents, or records why it is omitted.
 ///
-/// [Jiang2022 p:7 s:4.2] Most device and emulator inconsistencies trace to behaviour the manual leaves undefined, so a component the documentation marks undefined is excluded rather than counted as a difference.
-/// [McKeeman1998 p:101 s:Differential Testing] Two results can differ and both be correct where the standard leaves a construct undefined, so a field the documentation marks undefined is excluded from the comparison.
+/// Facts: `testing.differential.allowed_disagreements`, `testing.differential.undefined_results`.
 pub(crate) fn compare_field<C: ReferenceComparison, T>(
     comparison: &mut C,
     component: C::Component,

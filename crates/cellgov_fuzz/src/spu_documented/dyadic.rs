@@ -1,10 +1,6 @@
-//! Exact binary values for the document model: an unbounded integer
-//! significand times a power of two, and the rounding of such a value
-//! into a binary format.
-//!
-//! The model shares no code with `cellgov_float`. Its values come from
-//! the documents' definitions, computed with unbounded integers, so a
-//! defect in the engine cannot also hide in the expected value.
+//! Exact binary arithmetic for the documented SPU model. Each finite value
+//! uses an unbounded integer significand and a power of two. The model
+//! computes expected results independently of `cellgov_float`.
 
 use std::cmp::Ordering;
 

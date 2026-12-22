@@ -228,25 +228,16 @@ impl ConsoleVector {
             == Some(bytes)
     }
 
-    /// The side the console supports when RPCS3 ended in `rpcs3` and
-    /// CellGov in `cellgov`, or `None` when the console decides nothing.
+    /// Identifies the side supported by the console result.
     ///
-    /// The console decides nothing when it:
-    /// - agrees with both sides or with neither;
-    /// - does not judge every field the two sides differ on.
+    /// Returns `None` when the console agrees with both sides or neither.
+    /// Before supporting CellGov, it also checks that the two sides agree on
+    /// the fields the vector cannot judge.
     ///
-    /// The console judges a register only when the vector holds it: the
-    /// vector loads it, or an operand field of the word names it.
-    /// [`Self::matches`] leaves every other register free, so the
-    /// console's end there says nothing about the record.
-    ///
-    /// The console judges RPCS3's end only on the control-register bits
-    /// the trace holds from RPCS3's own model, per `control`: the other
-    /// bits keep their values from before the word, so a console end
-    /// that sets them says nothing about RPCS3.
-    ///
-    /// The storage arguments are each side's bytes of the record's window
-    /// at `addr`.
+    /// The vector judges reported registers that it loads or that an operand
+    /// names. `control` limits the control-register fields and bits compared
+    /// on the traced side. The CellGov side is judged on every reported bit.
+    /// Each storage argument holds that side's bytes for the window at `addr`.
     pub fn decide(
         &self,
         rpcs3: (&PpuStateSnapshot, &[u8]),

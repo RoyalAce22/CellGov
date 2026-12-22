@@ -1,10 +1,5 @@
-//! One campaign over a directory of SPU reference files: each file's
-//! replay, and whether every architectural unit has exactly one file or
-//! a pending entry.
-//!
-//! The units come from their sources: the SPU opcode map, the channel
-//! map, the MFC command table and the facility list. A pending list in
-//! the directory names each unit that has no file yet.
+//! Replays a directory of SPU reference files. Each architectural unit
+//! needs one reference file or one entry in the pending list.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

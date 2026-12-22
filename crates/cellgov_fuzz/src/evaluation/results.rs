@@ -15,9 +15,9 @@ pub const EVALUATION_SCHEMA_VERSION: u32 = 1;
 /// Version of this crate, for a caller that records the library that ran.
 pub const CRATE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// The host that ran the trials, as the caller describes it.
+/// Records the library version, host platform, and trial concurrency.
 ///
-/// [Klees2018 p:2126 s:3 Overview] The paper pins each benchmark to one machine across every fuzzer it compares, and records the platform and the trials run in parallel. This record keeps the same facts, so a comparison can tell a same-host pair from a cross-host one.
+/// Facts: `testing.evaluation.machine_controls`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EvaluationEnvironment {

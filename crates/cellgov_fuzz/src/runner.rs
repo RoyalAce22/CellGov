@@ -1,11 +1,5 @@
-//! The multi-batch campaign runner. It plans one generated campaign,
-//! schedules it over bounded batches of worker shards, reduces and
-//! stores each retained finding, and classifies the whole run.
-//!
-//! The caller owns the host: it runs each batch's worker configurations
-//! (in parallel or not), keeps the clock that ends a run early, shows
-//! progress, and decides when a failure line prints. It sees all of it
-//! through [`CampaignHost`].
+//! Runs a campaign in bounded batches and stores the retained findings.
+//! [`CampaignHost`] supplies worker scheduling, timing, and progress reports.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -231,13 +225,13 @@ pub struct CampaignPlan {
 }
 
 impl CampaignRequest {
-    /// Refuses or accepts this request before the run schedules a case.
-    ///
-    /// [Manes2021 p:3 s:2.3 Fuzz Testing Algorithm] The model fuzzer runs one preprocessing step before its iteration loop. Every refusal below lands in that step, before the loop schedules the first case.
+    /// Validates the request before the host schedules its first case.
     ///
     /// # Errors
     ///
-    /// [`CampaignError`] for every request no run could serve.
+    /// Returns [`CampaignError`] when the request is invalid.
+    ///
+    /// Facts: `testing.campaign.preprocess`.
     pub fn plan(self) -> Result<CampaignPlan, CampaignError> {
         if self.reduction.is_some_and(|request| request.budget == 0) {
             return Err(CampaignError::ReductionBudget);
@@ -597,7 +591,6 @@ fn drive(
     let target = request.target;
     let mut artifact_index = 0u64;
     host.planned(plan.limit);
-    // [Manes2021 p:3 s:2.3 Fuzz Testing Algorithm] The model loop iterates until its time limit passes or its continue check says stop; this loop keeps both exits.
     while run.offset < plan.limit {
         if host.expired() {
             break;

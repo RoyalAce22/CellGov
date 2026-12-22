@@ -1195,9 +1195,11 @@ hw.spu.events.thread_attention	`spu_mailbox_events`
 hw.spu.float.compare_values	[SPU-ISA p:233 s:9]
 hw.spu.float.denormal_capture	`spu_double_policy`
 hw.spu.float.denormal_results	[SPU-ISA p:198 s:9.2]
+hw.spu.float.implementation_variance	[SPU-ISA p:195 s:9]
 hw.spu.float.overflow_capture	`spu_float_truncation`
 hw.spu.float.overflow_exponent	[Mueller2005 p:64 s:4.4]
 hw.spu.float.overflow_isa	[SPU-ISA p:196 s:9.1]
+hw.spu.float.sticky_slice_flags	[SPU-ISA p:200 s:9.3]
 hw.spu.float_rewrites.denormal_operand	[Mueller2005 p:61 s:3.1]
 hw.spu.float_rewrites.equivalence_classes	[Menendez2016 p:318 s:1]
 hw.spu.float_rewrites.exponent_255	[Mueller2005 p:61 s:3.1]
@@ -1248,6 +1250,7 @@ hw.spu.spu_opcode_map.3	`spu_opcode_sweep`
 hw.spu.spu_opcode_map.4	`spu_opcode_sweep`
 hw.spu.stop.invalid_npc_plus_eight	`spu_invalid_npc`
 hw.spu.stop.invalid_npc_plus_four	`spu_invalid_npc`
+hw.spu.storage.local_store_alias	[CBEA p:37 s:3.2]
 hw.spu.storage_control.read_only_no_blocks	`spu_mfc_sdcrz_rodata`
 hw.spu.storage_control.round_down	`spu_mfc_sdcrz_edges`
 hw.spu.storage_control.unmapped_no_blocks	`spu_mfc_sdcrz_edges`
@@ -5091,4 +5094,42 @@ nid.exports.curated_coverage	`crates/cellgov_ps3_abi/src/nid/exports_493.tsv`
 nid.exports.entry_descriptor	4.93 export tables and function descriptors in `dev_flash/sys/external` modules
 nid.exports.module_info_record	4.93 export tables and library-information records in `dev_flash/sys/external` modules
 nid.exports.rudp_prologue_epilogue	`crates/cellgov_ps3_abi/src/nid/exports_493.tsv`
+testing.campaign.preprocess	[Manes2021 p:3 s:2.3 Fuzz Testing Algorithm]
 testing.differential.allowed_disagreements	[McKeeman1998 p:101 s:Differential Testing]
+testing.differential.distinct_failure_ranking	[Chen2013 p:3 s:2.2 Ranking Test Cases]
+testing.differential.emulator_authority	[Jiang2022 p:12 s:6.1]
+testing.differential.failure_classes	[McKeeman1998 p:105 s:Test Analysis]
+testing.differential.generated_cases	[Jiang2022 p:4 s:3]
+testing.differential.known_answer	[McKeeman1998 p:101 s:Seeking an Oracle]
+testing.differential.machine_exception	[Martignoni2009 p:127 s:2.2]
+testing.differential.machine_state	[Martignoni2009 p:127 s:2.2]
+testing.differential.output_tuples	[Petsios2017 p:619 s:III.A Guidance Engines]
+testing.differential.shared_initial_state	[Martignoni2009 p:127 s:2.3]
+testing.differential.undefined_results	[Jiang2022 p:7 s:4.2]
+testing.differential.written_memory	[Jiang2022 p:5 s:3.2.1]
+testing.evaluation.machine_controls	[Klees2018 p:2126 s:3 Overview]
+testing.evaluation.rank_comparison	[Klees2018 p:2128 s:4 Statistically Sound Comparisons]
+testing.evaluation.report_parameters	[Klees2018 p:2126 s:3 Overview and Experimental Setup]
+testing.evaluation.run_duration	[Klees2018 p:2130 s:6 Timeouts]
+testing.evaluation.seeded_bugs	[Klees2018 p:2132 s:7.1 Ground Truth: Bugs Found]
+testing.evaluation.trial_distribution	[Klees2018 p:2127 s:4 Statistically Sound Comparisons]
+testing.float.model_coverage	[Aharoni2003 p:21 s:4.2]
+testing.float.operand_classes	[Aharoni2003 p:18 s:2.1]
+testing.generation.interesting_values	[Padhye2019 p:331 s:2.2 Coverage-Guided Fuzzing]
+testing.generation.valid_inputs	[Yang2011 p:3 s:2.3 Randomly Generating Programs]
+testing.reduction.defect_identity	[Chen2013 p:2 s:2.1 Definitions]
+testing.reduction.failure_identity	[Regehr2012 p:10 s:7.7 When Does Reduction Fail?]
+testing.reduction.modular_fixpoint	[Regehr2012 p:6 s:6.3 A Modular Reducer]
+testing.reduction.report_deduplication	[Manes2021 p:13 s:6.3.1 Deduplication]
+testing.reduction.trigger_isolation	[Chen2013 p:8 s:4.5 The Importance of Test-Case Reduction]
+testing.retention.bounded_corpus	[Manes2021 p:15 s:7.2 Maintaining a Minset]
+testing.retention.scheduling	[Manes2021 p:8 s:4.1 The Fuzz Configuration Scheduling Problem]
+testing.seeded.common_result	[McKeeman1998 p:101 s:Differential Testing]
+testing.seeded.ground_truth	[Watt2023 p:110:20 s:5.2]
+testing.seeded.mutation_score	[JiaHarman2011 p:4 s:II.B]
+testing.seeded.reference	[Watt2023 p:110:2 s:1]
+testing.seeded.relation_faults	[Chen2018 p:4:8 s:4.1]
+testing.translation.counterexample	[Schkufza2013 p:308 s:4.1]
+testing.translation.refinement	[Lopes2021 p:65 s:1]
+testing.translation.sampled_test	[Necula2000 p:2 s:1]
+testing.translation.validation	[Necula2000 p:1 s:1]

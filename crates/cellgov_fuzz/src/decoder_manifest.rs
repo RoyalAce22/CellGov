@@ -557,13 +557,13 @@ fn canonical_reference(decoder: RawDecoder, json: &str) -> Result<String, Decode
 }
 
 impl DecoderCampaignManifest {
-    /// Whether every row of the SPU opcode map has its witness, in map
-    /// order:
+    /// Checks the manifest's witnesses against the SPU opcode map in map order.
     ///
-    /// - a row the CBE provides is a decoded kind the manifest witnesses;
-    /// - a row the CBE lacks is an invalid-instruction stop;
-    /// - the unassigned witness selects no row and is an
-    ///   invalid-instruction stop.
+    /// The manifest needs:
+    ///
+    /// - a decoded kind witnessed by the SPU campaign for each row marked present on the CBE
+    /// - an invalid-instruction stop for each row marked absent on the CBE
+    /// - an invalid-instruction stop for a word that selects no row
     fn spu_rows_are_complete(&self) -> bool {
         use cellgov_ps3_abi::hw::spu_isa::{row_for, SPU_OPCODE_MAP};
         self.spu_rows.len() == SPU_OPCODE_MAP.len()
@@ -706,8 +706,6 @@ fn rank_failures(failures: Vec<DecoderFailure>) -> Vec<DecoderFailure> {
 /// samples agree with the whole domain.
 fn raw_artifact_is_well_formed(artifact: &RawDecodeArtifact) -> bool {
     let domain = &artifact.domain;
-    // A complete artifact processed the whole domain, so the prefix rules
-    // in `counts_and_samples_consistent` cover the whole domain.
     let complete = artifact.schema_version == RAW_DECODE_SCHEMA_VERSION
         && artifact.status == RawDecodeStatus::Complete
         && artifact.processed == domain.count;

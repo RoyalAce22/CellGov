@@ -25,10 +25,7 @@ pub struct DocumentedDifference {
     pub observed: u128,
 }
 
-/// A vector whose instructions did not all run.
-///
-/// Its end state is not CellGov's answer, so the replay compares no
-/// component of it.
+/// A vector that stops before the replay can compare its end state.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StoppedVector {
     /// The vector's id.
@@ -68,10 +65,10 @@ impl DocumentedReplay {
 ///
 /// # Errors
 ///
-/// Returns the [`StoppedVector`] for the first instruction that did not
-/// run to its end:
-/// - a failed fetch or decode;
-/// - a fault, or any other outcome than `Continue`.
+/// Returns [`StoppedVector`] on the first instruction that:
+///
+/// - fails to fetch or decode
+/// - faults or returns any outcome other than `Continue`
 pub fn run_vector(vector: &DocumentedVector) -> Result<SpuState, StoppedVector> {
     let mut state = SpuState::new();
     for (&register, &value) in &vector.registers {
@@ -100,11 +97,11 @@ pub fn run_vector(vector: &DocumentedVector) -> Result<SpuState, StoppedVector> 
     Ok(state)
 }
 
-/// Replays every vector and compares each documented component.
+/// Replays each vector and compares the masked, documented components of
+/// its final state. Counts skipped undefined components by question and
+/// records stopped vectors separately.
 ///
-/// The replay skips each undefined component and counts it by question.
-///
-/// [Martignoni2009 p:127 s:2.3] both sides start from the same synthetic state and the comparison reads only the final state.
+/// Facts: `testing.differential.shared_initial_state`.
 pub fn replay_documented(vectors: &[DocumentedVector]) -> DocumentedReplay {
     let mut replay = DocumentedReplay {
         vectors: vectors.len(),

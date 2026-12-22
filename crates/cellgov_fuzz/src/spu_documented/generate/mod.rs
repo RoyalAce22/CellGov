@@ -1,11 +1,6 @@
-//! The deterministic generator of the documented floating-point list.
+//! Generates vectors for every combination of operand classes in the model.
 //!
-//! The generator draws each operand from a class of the operand-class
-//! model and emits every combination of classes per operand. A boundary
-//! that random inputs rarely reach still gets a vector.
-//!
-//! [Aharoni2003 p:18 s:2.1] a floating-point test is a set of operands chosen from classes, with constraints on the intermediate result.
-//! [Aharoni2003 p:21 s:4.2] a generator that solves for every task covers the whole model, where random inputs leave part of it unreached.
+//! Facts: `testing.float.operand_classes`, `testing.float.model_coverage`.
 
 mod builder;
 mod classes;

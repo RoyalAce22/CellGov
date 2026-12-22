@@ -1,11 +1,5 @@
-//! The local-store buffers one SPU campaign reuses from case to case.
-//!
-//! A case builds and drops several 256 KiB local stores. glibc returns a
-//! freed run that large to the system, and the next case faults the pages
-//! back in, so on Linux the faults cost more than the cases. A campaign
-//! takes each local store from one pool and gives it back when the case
-//! ends. The pool overwrites every buffer it hands out in full, so the
-//! reuse changes no result.
+//! Reuses 256 KiB local-store buffers across SPU cases to avoid page faults
+//! on Linux. The pool overwrites each buffer in full before reuse.
 
 use std::cell::RefCell;
 use std::ops::{Deref, DerefMut};

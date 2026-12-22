@@ -83,10 +83,8 @@ pub(super) fn interpolate(b: &mut Builder) {
 /// A pair of extended-range operands whose exact product lies in
 /// (Smax, 2^129).
 fn band_product(rng: &mut Rng) -> (u32, u32) {
-    // A 47-bit significand product above (2^24 - 1) x 2^23: its top 24
-    // bits are all ones and a lower bit is set. With a just above 2^23
-    // and c = floor((2^47 - 1) / a), the product is 2^47 - 1 less the
-    // remainder, which is below 2^23 - 1 for most a.
+    // Above the cutoff, the 47-bit product has 24 leading ones and at
+    // least one of its lower 23 bits set.
     let threshold = ((1u64 << 24) - 1) << 23;
     let mut pair = (1 << 23, (1 << 24) - 1);
     for _ in 0..64 {
@@ -97,9 +95,7 @@ fn band_product(rng: &mut Rng) -> (u32, u32) {
             break;
         }
     }
-    // Smax is (2^24 - 1) x 2^105, so the 47-bit product needs the scale
-    // 2^82: leading exponents 64 and 64, less 46 for the two 23-bit
-    // fractions.
+    // Two unbiased exponents of 64 give the integer product a scale of 2^82.
     let encode = |m: u64| (127 + 64) << 23 | (m as u32 & 0x7F_FFFF);
     (encode(pair.0), encode(pair.1))
 }

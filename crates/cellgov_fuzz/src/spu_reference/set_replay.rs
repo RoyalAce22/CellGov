@@ -1,10 +1,6 @@
-//! Replay of a vector set: each vector runs one step at a time against
-//! the scripted [`World`], which services every transfer, store,
-//! reservation and mailbox read the SPU makes.
-//!
-//! The world completes each MFC command in the step that queued it, so
-//! a vector sees one legal completion order. A vector that depends on
-//! another order states the choices as a set of legal values.
+//! Replays each SPU vector against the scripted [`World`]. That world
+//! completes each MFC command in the step that queues it. A vector that
+//! permits other completion orders lists the legal results.
 
 use cellgov_effects::FaultKind;
 use cellgov_exec::{ExecutionUnit, UnitStatus};
@@ -45,10 +41,9 @@ pub struct SpuVectorReplay {
     pub comparison: SpuVectorComparison,
 }
 
-/// Replays every vector of a set without a device, network or external
-/// runner.
+/// Replays every vector of a set offline.
 ///
-/// [Martignoni2009 p:127 s:2.3] Both CPUs start from the same synthetic state and execute the case; the comparison reads only their final states.
+/// Facts: `testing.differential.shared_initial_state`.
 pub fn replay_reference_set(
     set: &SpuReferenceSet,
 ) -> Result<Vec<SpuVectorReplay>, SpuReferenceError> {

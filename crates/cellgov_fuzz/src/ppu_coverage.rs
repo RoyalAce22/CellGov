@@ -1,17 +1,5 @@
-//! The PPU coverage table: one row per reference unit, with each kind
-//! of evidence CellGov holds for the unit beside it.
-//!
-//! The evidence:
-//! - what CellGov does with the unit's words, from the decoder and the
-//!   fuzz descriptors;
-//! - the unit's reference file;
-//! - the console-captured probe cases that run one of its words;
-//! - the documented open-result sets whose vectors run one of its words;
-//! - how many of the installed titles' words it holds, from a census
-//!   record.
-//!
-//! The renderer reads tracked inputs only, so a drift test can
-//! regenerate the table on a fresh clone.
+//! Renders one coverage row per PPU reference unit from tracked inputs.
+//! A fresh clone can regenerate the table without a new console capture.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;

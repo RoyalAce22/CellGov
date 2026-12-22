@@ -1100,9 +1100,11 @@ hw.spu.events.thread_attention	none	none	none	capture	current	none	The privilege
 hw.spu.float.compare_values	none	none	none	document	current	none	The SPU `fcgt` instruction compares single-precision operands by value for each slot.
 hw.spu.float.denormal_capture	none	none	none	capture	current	none	The reference console returns double-precision denormals from `dfm` and `dfs` in all four rounding modes and sets UNF and INX only for the inexact results.
 hw.spu.float.denormal_results	none	none	none	document	current	none	The SPU ISA permits support for double-precision denormals as results only.
+hw.spu.float.implementation_variance	none	none	none	document	current	none	The SPU architecture permits implementations to produce different floating-point results.
 hw.spu.float.overflow_capture	none	none	none	capture	current	none	The reference console truncates a sum between Smax and 2^129 to Smax and sets DIFF alone.
 hw.spu.float.overflow_exponent	none	none	none	document	current	none	The CBE single-precision exponent rounder detects overflow when the result exponent exceeds the maximum exponent.
 hw.spu.float.overflow_isa	none	none	none	document	current	none	The SPU ISA defines extended-range overflow as an exact magnitude above Smax.
+hw.spu.float.sticky_slice_flags	none	none	none	document	current	none	Each FPSCR slice has sticky status flags that retain their state until software clears them.
 hw.spu.float_rewrites.denormal_operand	none	none	none	document	current	none	SPU single precision reads denormal operands as zero.
 hw.spu.float_rewrites.equivalence_classes	none	none	none	document	current	none	A floating-point rewrite can be bit-exact, bit-exact on a restricted domain, or inexact.
 hw.spu.float_rewrites.exponent_255	none	none	none	document	current	none	SPU single precision treats exponent 255 as an ordinary exponent.
@@ -1153,6 +1155,7 @@ hw.spu.spu_opcode_map.3	none	none	none	capture	current	none	Each 11-bit prefix o
 hw.spu.spu_opcode_map.4	none	none	none	capture	current	none	Most 11-bit prefixes that match no row stop with the invalid-instruction stop. 65 of them do not, and the `console_opcode_sweep` test of `cellgov_spu` names them.
 hw.spu.stop.invalid_npc_plus_eight	none	none	none	capture	current	none	Nine cases in the raw SPU probe after two loads report a next PC eight bytes past the invalid word.
 hw.spu.stop.invalid_npc_plus_four	none	none	none	capture	current	none	Sixty-five invalid-instruction cases in the raw SPU probe report a next PC four bytes past the invalid word.
+hw.spu.storage.local_store_alias	none	none	none	document	current	none	Main storage can include an alias of an SPU local store.
 hw.spu.storage_control.read_only_no_blocks	none	none	none	capture	current	none	An sdcrz of 32 bytes starting 16 bytes before a read-only page completes without changing the checked words.
 hw.spu.storage_control.round_down	none	none	none	capture	current	none	An sdcrz accepts a size that is not a multiple of 16 and rounds down to a whole number of blocks.
 hw.spu.storage_control.unmapped_no_blocks	none	none	none	capture	current	none	An sdcrz with zero whole blocks completes at an unmapped page or past the effective-address limit.
@@ -3903,4 +3906,42 @@ nid.exports.curated_coverage	none	none	none	census	current	none	The 4.93 export 
 nid.exports.entry_descriptor	none	none	none	outside	current	none	The nameless `module_start`, `module_stop` and `module_exit` exports are functions with packed descriptors where present.
 nid.exports.module_info_record	none	none	none	outside	current	none	`module_info` is a nameless export whose address names the same record as segment zero's `p_paddr`.
 nid.exports.rudp_prologue_epilogue	none	none	none	census	current	none	Only `librudp` has the `module_prologue` and `module_epilogue` exports in the census.
+testing.campaign.preprocess	none	none	none	document	current	none	The model fuzzing loop preprocesses inputs before it runs iterations and stops when its time limit or continuation check ends the run.
 testing.differential.allowed_disagreements	none	none	none	document	current	none	Two implementations can produce different results for a differential test and both meet their requirements.
+testing.differential.distinct_failure_ranking	none	none	none	document	current	none	Chen et al. rank failing cases to put evidence of different defects early.
+testing.differential.emulator_authority	none	none	none	document	current	none	Agreement with an emulator establishes hardware fidelity only if separate evidence establishes the emulator's fidelity.
+testing.differential.failure_classes	none	none	none	document	current	none	The test analyzer distinguishes crashes, abnormal termination and output differences.
+testing.differential.generated_cases	none	none	none	document	current	none	Jiang et al. generate cases from a machine-readable specification and compare results on hardware and on emulators.
+testing.differential.known_answer	none	none	none	document	current	none	A regression check that expects the same result relies on authority for that result.
+testing.differential.machine_exception	none	none	none	document	current	none	The abstract machine changes only the exception state when an instruction raises an exception.
+testing.differential.machine_state	none	none	none	document	current	none	The simulator experiment compares the program counter, registers, memory and exception status.
+testing.differential.output_tuples	none	none	none	document	current	none	Output delta-diversity uses tuples of results from the compared implementations.
+testing.differential.shared_initial_state	none	none	none	document	current	none	Martignoni et al. start both CPUs from the same generated state and compare their states after execution.
+testing.differential.undefined_results	none	none	none	document	current	none	Most inconsistencies in the reported device and emulator comparison concern behavior that the manual leaves undefined.
+testing.differential.written_memory	none	none	none	document	current	none	Jiang et al. compare final processor state and restrict their memory comparison to the locations that the case can write.
+testing.evaluation.machine_controls	none	none	none	document	current	none	Klees et al. use the same machine for all fuzzers on each benchmark and report the platform and trial concurrency.
+testing.evaluation.rank_comparison	none	none	none	document	current	none	A rank statistic compares the sampled outcome distributions of two fuzz configurations.
+testing.evaluation.report_parameters	none	none	none	document	current	none	A fuzzing evaluation reports its configuration parameters so readers can interpret the results.
+testing.evaluation.run_duration	none	none	none	document	current	none	The relative performance of fuzzers can change with the duration of the trial.
+testing.evaluation.seeded_bugs	none	none	none	document	current	none	Seeded bugs give a known set of bugs for measuring detection in fuzzing trials.
+testing.evaluation.trial_distribution	none	none	none	document	current	none	Repeated trials sample the distribution of outcomes for a fuzz configuration.
+testing.float.model_coverage	none	none	none	document	current	none	Aharoni et al. generate a test for each task in the model to cover cases that random generation misses.
+testing.float.operand_classes	none	none	none	document	current	none	The floating-point test model selects operands by class and constrains the intermediate result.
+testing.generation.interesting_values	none	none	none	document	current	none	Coverage-guided fuzzers can substitute values that exercise common boundary cases.
+testing.generation.valid_inputs	none	none	none	document	current	none	Csmith avoids undefined behavior by generating programs that meet its validity constraints.
+testing.reduction.defect_identity	none	none	none	document	current	none	Chen et al. group reports by features that estimate whether the same defect caused them.
+testing.reduction.failure_identity	none	none	none	document	current	none	Reduction fails when the smaller case triggers a different defect.
+testing.reduction.modular_fixpoint	none	none	none	document	current	none	A modular reducer reaches a fixpoint once none of its transforms can make the case smaller and keep the failure.
+testing.reduction.report_deduplication	none	none	none	document	current	none	Deduplication groups finding reports that appear to identify the same defect.
+testing.reduction.trigger_isolation	none	none	none	document	current	none	Test case reduction removes unrelated content that can obscure the cause of a failure.
+testing.retention.bounded_corpus	none	none	none	document	current	none	Corpus minimization keeps a subset of inputs that represents the corpus coverage.
+testing.retention.scheduling	none	none	none	document	current	none	A fuzz configuration scheduler trades exploration of less tested cases against more trials on cases likely to yield findings.
+testing.seeded.common_result	none	none	none	document	current	none	A differential test detects a defect only when its implementations give different results.
+testing.seeded.ground_truth	none	none	none	document	current	none	Watt et al. validate a fuzz configuration by checking that it detects bugs seeded in the implementation.
+testing.seeded.mutation_score	none	none	none	document	current	none	Mutation testing measures a test set by how many faulty variants it detects.
+testing.seeded.reference	none	none	none	document	current	none	Watt et al. use an implementation checked against the specification as the reference for differential testing.
+testing.seeded.relation_faults	none	none	none	document	current	none	Chen et al. measure the fault detection of metamorphic relations with seeded faults.
+testing.translation.counterexample	none	none	none	document	current	none	A failed equivalence check produces a counterexample that subsequent tests can replay.
+testing.translation.refinement	none	none	none	document	current	none	A target refines a source when its behavior for each input is a subset of the source's possible behaviors.
+testing.translation.sampled_test	none	none	none	document	current	none	Testing compares the program's results against known answers for selected inputs.
+testing.translation.validation	none	none	none	document	current	none	Translation validation checks each translation against its source program.

@@ -22,9 +22,9 @@ pub(crate) const PPU_REFERENCE_DOCUMENTS: [(&str, PageForm); 5] = [
     ("PowerISA-3.1", PageForm::BookPage),
 ];
 
-/// Parses and validates a repository-data artifact.
+/// Parses and validates a reference artifact.
 ///
-/// [Jiang2022 p:4 s:3] Cases come from the machine-readable specification, and a separate engine compares them on real devices and emulators.
+/// Facts: `testing.differential.generated_cases`.
 pub fn parse_reference_json(json: &str) -> Result<PpuReferenceArtifact, PpuReferenceError> {
     let artifact: PpuReferenceArtifact = serde_json::from_str(json)?;
     artifact.validate()?;

@@ -209,17 +209,12 @@ impl RawDecodeArtifact {
         Ok(artifact)
     }
 
-    /// Returns true when the counts and samples agree with the `processed`
-    /// prefix of the domain.
+    /// Checks that the counts and samples describe the processed prefix.
     ///
-    /// The rules are:
-    ///
-    /// - `accepted`, `refused` and `panics` add up to `processed`.
-    /// - `disagreements` is not more than `accepted`.
-    /// - Each sample list holds `min(count, cap)` words, in strictly
-    ///   ascending order.
-    /// - Each sample word is inside the first `processed` words of the
-    ///   domain.
+    /// `accepted`, `refused` and `panics` must add up to `processed`.
+    /// `disagreements` must be at most `accepted`.
+    /// Each sample list contains `min(count, cap)` words in strictly ascending order.
+    /// All sample words must lie within the processed prefix.
     pub(crate) fn counts_and_samples_consistent(&self) -> bool {
         let processed_word = |raw: u32| {
             u64::from(raw)

@@ -55,11 +55,9 @@ impl Rng {
         Ok(self.below(den)? < num)
     }
 
-    /// Draws values that emphasize arithmetic edge cases.
+    /// Draws values from a mix that emphasizes arithmetic edge cases.
     ///
-    /// Zero, the extremes and single set bits are the values byte-level
-    /// fuzzers substitute as interesting.
-    /// [Padhye2019 p:331 s:2.2 Coverage-Guided Fuzzing]
+    /// Facts: `testing.generation.interesting_values`.
     pub fn interesting_u64(&mut self) -> Result<u64, GeneratorError> {
         Ok(match self.below(8)? {
             0 => 0,
@@ -102,11 +100,9 @@ impl Rng {
         }
     }
 
-    /// Limits candidate generation to preserve deterministic case size.
+    /// Bounds the number of attempts to find a word the decoder accepts.
     ///
-    /// The method discards a draw the decoder refuses and redraws a bounded
-    /// number of times, so an accepted word is valid by construction.
-    /// [Yang2011 p:3 s:2.3 Randomly Generating Programs]
+    /// Facts: `testing.generation.valid_inputs`.
     pub(crate) fn decoder_accepted_words(
         &mut self,
         count: usize,

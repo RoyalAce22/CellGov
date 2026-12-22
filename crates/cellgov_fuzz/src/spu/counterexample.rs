@@ -1,9 +1,7 @@
-//! Stored sequence-relation counterexamples: a start state that separates a
-//! row's sequence from its partner, kept as a fixture and replayed first.
+//! Stores failing sequence-relation start states as fixtures. The sequence
+//! engine loads its replay fixtures from the committed store.
 //!
-//! [Schkufza2013 p:308 s:4.1] A failed equivalence check produces a
-//! counterexample testcase, and the testcase set that later checks run
-//! grows by it.
+//! Facts: `testing.translation.counterexample`.
 
 use std::collections::BTreeMap;
 

@@ -1,4 +1,4 @@
-//! The serialized records an artifact is made of, and their conversions from the engine's types.
+//! Serialized finding artifacts and their engine conversions.
 
 use std::collections::BTreeMap;
 

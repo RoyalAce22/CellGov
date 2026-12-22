@@ -1,41 +1,8 @@
-//! The bounded smoke set: the fixed campaigns every continuous build runs.
+//! Fixed campaigns for continuous builds. Each campaign fails if its
+//! coverage falls below its floor or its registry size differs from the
+//! pinned size.
 //!
-//! One list names every campaign, its seed, its budget, and the coverage it
-//! must reach; the command that runs the set and the tests that prove it
-//! read the same list. A smoke campaign is deterministic and bounded, so a
-//! continuous build runs it in seconds on every platform. The long runs
-//! stay in the sweep, explicit and scheduled. A short run understates what
-//! a fuzzer finds and can invert a comparison, so the smoke set gates only
-//! determinism and coverage.
-//! [Klees2018 p:2130 s:6 Timeouts]
-//!
-//! A bounded campaign that reaches nothing proves nothing. Every campaign
-//! carries a coverage floor pinned from a measured run; a run under the floor
-//! is a vacuous run and fails the set. The seeded-defect tests prove each
-//! campaign still detects a defect at its budget: an injected defect is
-//! ground truth, since the run knows which defect a finding hit.
-//! [Klees2018 p:2132 s:7.1 Ground Truth: Bugs Found]
-//!
-//! Each floor also names the registry size of the run that measured it. A
-//! registry that grows or shrinks fails the set until a run measures the
-//! floor again. The SPU part of the smoke set has five tiers:
-//!
-//! - the structured instruction campaign;
-//! - the raw-word instruction campaign;
-//! - the sequence campaigns against the scripted world;
-//! - the metamorphic relations those campaigns check;
-//! - the replay of the committed reference fixtures ([`SMOKE_REFERENCE`]).
-//!
-//! The PPU part has four campaigns:
-//!
-//! - the structured instruction campaign, which executes every registry
-//!   kind and every relation a kind declares;
-//! - the raw-word instruction campaign;
-//! - the structured sequence campaign;
-//! - the raw-word sequence campaign.
-//!
-//! The PPU sequence engine checks deterministic replay and no metamorphic
-//! relation, so its campaigns carry no relation floor.
+//! Facts: `testing.evaluation.run_duration`, `testing.evaluation.seeded_bugs`.
 
 use std::path::Path;
 
@@ -151,10 +118,7 @@ pub struct SmokeCampaign {
 /// deterministic, so it reaches each floor exactly, and any loss fails the
 /// set.
 pub const SMOKE_CAMPAIGNS: [SmokeCampaign; 8] = [
-    // A structured case draws its kind uniformly, so the budget is the
-    // least that reaches every kind. At that budget every declared relation
-    // also runs. A release run of the whole smoke set takes 1.08 s at this
-    // budget and 0.95 s at 300 cases (one workstation, 2026-10-29).
+    // This budget is the first that reaches every registered kind.
     SmokeCampaign {
         name: "ppu-instruction-structured",
         target: FuzzTarget::PpuInstruction,
@@ -170,9 +134,7 @@ pub const SMOKE_CAMPAIGNS: [SmokeCampaign; 8] = [
             facilities: NO_FACILITIES,
         },
     },
-    // A raw word reaches a kind in proportion to its share of the word
-    // space, so no small budget reaches the vector compares or the OE
-    // forms. The structured campaign holds the relation catalog.
+    // Rare encodings have a lower chance of appearing in the raw-word budget.
     SmokeCampaign {
         name: "ppu-instruction-raw-words",
         target: FuzzTarget::PpuInstruction,
@@ -188,9 +150,7 @@ pub const SMOKE_CAMPAIGNS: [SmokeCampaign; 8] = [
             facilities: NO_FACILITIES,
         },
     },
-    // A structured sequence draws only kinds whose flow is linear or a
-    // control transfer, so no budget reaches more than 291 registry kinds.
-    // The structured instruction campaign holds every kind.
+    // This generator only includes linear instructions and control transfers.
     SmokeCampaign {
         name: "ppu-sequence-structured",
         target: FuzzTarget::PpuSequence,
@@ -221,8 +181,7 @@ pub const SMOKE_CAMPAIGNS: [SmokeCampaign; 8] = [
             facilities: NO_FACILITIES,
         },
     },
-    // A structured case draws its kind uniformly, so the budget is the
-    // least that reaches every kind and the one shufb relation.
+    // This budget reaches every kind and every declared instruction relation.
     SmokeCampaign {
         name: "spu-instruction-structured",
         target: FuzzTarget::SpuInstruction,
@@ -357,7 +316,6 @@ impl SmokeCampaign {
                 registry,
             });
         }
-        // `EveryKind` counts only the registry's own kinds the run reached.
         let (kinds, kinds_floor) = match self.floor.instruction_kinds {
             KindFloor::AtLeast(floor) => (report.instruction_kinds.len() as u64, floor),
             KindFloor::EveryKind => (registry_kinds_reached(self.target, report), registry),

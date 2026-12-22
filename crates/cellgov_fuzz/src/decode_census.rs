@@ -627,18 +627,15 @@ pub fn census_workers(domain: RawDecodeDomain, workers: usize) -> usize {
     usize::try_from(domain.count.min(workers as u64)).unwrap_or(workers)
 }
 
-/// Classifies one worker's share of `domain`, split `workers` ways.
+/// Classifies one worker's share of the domain.
 ///
-/// The split assigns every word to a worker before any runs, so the
-/// merged shares do not depend on the worker count. The share runs in
-/// batches of [`CENSUS_PROGRESS_BATCH`] words, and `progress` hears each
-/// batch's word count; it answers `false` once the caller stops
-/// listening.
+/// Merging all completed shares gives the same census regardless of worker count.
+/// `progress` receives each batch's word count after a batch of at most [`CENSUS_PROGRESS_BATCH`].
+/// If `progress` returns `false`, the share returns [`CensusShareError::ProgressClosed`].
 ///
 /// # Errors
 ///
-/// [`CensusShareError`] when the split, a batch interval, a batch's
-/// classification, or the progress report fails.
+/// Returns [`CensusShareError`] if partitioning, classification, or progress reporting fails.
 pub fn census_share(
     domain: RawDecodeDomain,
     workers: usize,

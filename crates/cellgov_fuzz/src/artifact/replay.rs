@@ -17,11 +17,16 @@ impl FuzzFindingArtifact {
         self.replay_with(|config| self.original.replay.target.run(config))
     }
 
-    /// Replays through a caller-supplied runner, behind the validation gate of [`Self::replay`].
+    /// Replays the original case through a caller-supplied runner.
+    ///
+    /// Checks the artifact and any independent reference before calling `run`.
     ///
     /// # Errors
     ///
-    /// Refuses incompatible versions or a missing original fingerprint.
+    /// Refuses invalid artifacts, failed reference checks, harness failures,
+    /// or a replay that fails to reproduce the original finding.
+    ///
+    /// Facts: `testing.reduction.failure_identity`.
     pub fn replay_with(
         &self,
         run: impl FnOnce(FuzzConfig) -> FuzzRun,
@@ -34,11 +39,7 @@ impl FuzzFindingArtifact {
         if let RunOutcome::HarnessFailure(source) = replay.outcome {
             return Err(ArtifactReplayError::HarnessFailure { source });
         }
-        // [Regehr2012 p:10 s:7.7 When Does Reduction Fail?] A crash's identifying
-        // string tells one defect from another.
-        // A target panic with a changed message is a different finding, so the payload compares
-        // like the fingerprint. Engines never reduce, so the comparison skips the reduction and a
-        // reduced artifact still replays its original case.
+        // A panic must keep its identifying payload to count as the same finding.
         for finding in replay.report.findings {
             if finding.replay == self.original.replay
                 && finding.original_words == self.original.words

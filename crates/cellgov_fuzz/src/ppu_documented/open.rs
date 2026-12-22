@@ -1,10 +1,5 @@
-//! The places one instruction leaves open from a given start state, as
-//! the documented sets name them.
-//!
-//! The sets enumerate inputs. This module takes one observed step and
-//! names the end-state bits that the documents leave undefined for that
-//! word and those inputs. A disagreement that falls only on those bits
-//! is no defect of either side.
+//! Identifies undefined end-state bits covered by the documented vector sets.
+//! The check uses the instruction, its start state, and the observed end states.
 
 use cellgov_ppu::decode::decode;
 use cellgov_ppu::differential::PpuStateSnapshot;

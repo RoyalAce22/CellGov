@@ -374,19 +374,14 @@ fn record_coverage(
     }
 }
 
-/// Runs a sequence against `script`'s world and keeps `executing` at the
-/// instruction the executor is inside. A panic that unwinds out of the run
-/// then still names the instruction that raised it.
+/// Runs a sequence against the scripted world.
 ///
-/// Each instruction runs as one step of the execution unit runs it:
-///
-/// 1. The world refreshes the SPU's view.
-/// 2. The instruction executes.
-/// 3. The world commits and completes the transfers and stores a yield
-///    emits, and lands an atomic read in local store.
-///
-/// A blocked channel access parks. It runs again when the next scripted
-/// operation lands. If no operation is left, the run ends there.
+/// Each step refreshes the SPU's view before execution, then settles any
+/// emitted effects or completes a memory read.
+/// `executing` names the active instruction if that instruction panics.
+/// A blocked channel access retries after the next scripted operation
+/// unless an interrupt redirects execution.
+/// If no operation remains, the sequence ends at the blocked access.
 fn run_sequence_with_limit(
     initial: &SpuState,
     script: &SequenceWorld,

@@ -119,11 +119,13 @@ pub enum ArtifactReplayError {
 }
 
 impl FuzzFindingArtifact {
-    /// Captures one finding and its containing run without replacing the original case.
+    /// Captures one finding with its campaign settings and preserves the original case.
     ///
     /// # Errors
     ///
     /// Refuses an incompatible configuration, source, or replay path.
+    ///
+    /// Facts: `testing.evaluation.report_parameters`.
     pub fn from_finding(
         campaign: FuzzConfig,
         execution: ArtifactExecutionPolicy,
@@ -132,9 +134,6 @@ impl FuzzFindingArtifact {
         reference: ArtifactReference,
         artifact_path: &Path,
     ) -> Result<Self, ArtifactError> {
-        // [Klees2018 p:2126 s:3 Overview and Experimental Setup] A result is
-        // interpretable only with its parameters stated, so the artifact keeps
-        // them beside the finding.
         let path = artifact_path.to_str().ok_or(ArtifactError::NonUtf8Path)?;
         let artifact = Self {
             schema_version: FINDING_ARTIFACT_VERSION,

@@ -174,13 +174,13 @@ pub enum FiniteSweepError<E: Error + 'static, S: Error + 'static> {
     },
 }
 
-/// Executes a finite domain once per case and reduces results in input order.
+/// Evaluates the domain or its cancellation prefix once per case.
 ///
-/// Evaluates partitions sequentially. A host may schedule partitions itself
-/// and pass its results to [`reduce_finite_results`].
+/// This function evaluates partitions in sequence. For caller-scheduled
+/// partitions, pass results to [`reduce_finite_results`] in worker index order.
+/// The sink receives cases in domain order regardless of completion order.
 ///
-/// The results merge in domain order, so the report is the same whatever the
-/// completion order. [Krook2023 p:5 s:4 Design and Implementation (parallel shrinking)]
+/// [Krook2023 p:5 s:4 Design and Implementation (parallel shrinking)] Giving earlier candidates priority preserves the result in parallel shrinking.
 ///
 /// # Errors
 ///

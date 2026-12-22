@@ -182,13 +182,10 @@ pub(crate) fn spu_observed(
     spu_relation_defect(instruction, outcome, state);
 }
 
-/// Applies a relation defect: a wrong result that only the partner of one
-/// metamorphic relation computes differently.
+/// Changes the result of one partner in the selected SPU relation.
 ///
-/// Each defect writes only a register the instruction writes, and the same
-/// way on every run of the same input, so the footprint, outcome and replay
-/// checks stay clean. The whole-register corruptions leave every byte slot
-/// the same, so a slot permutation carries them through unchanged.
+/// The corruption stays within the instruction's write footprint.
+/// A whole-register change treats every byte slot alike.
 fn spu_relation_defect(
     instruction: &SpuInstruction,
     outcome: SpuOutcomeClass,
@@ -223,14 +220,9 @@ fn spu_relation_defect(
     }
 }
 
-/// Applies a PPU relation defect: a wrong result in one instruction form.
+/// Changes an instruction form's result for the selected PPU relation.
 ///
-/// Only the partner of one metamorphic relation computes the result
-/// differently. Each defect writes only the register the instruction
-/// writes, the same way on every run of the same input, so the outcome,
-/// effect and replay
-/// checks stay clean. A partner that keeps the form, as the `add.`
-/// overflow partner keeps Rc, carries the same wrong value.
+/// A partner with the same form receives the same corruption.
 pub(crate) fn ppu_relation_defect(instruction: &PpuInstruction, state: &mut PpuState) {
     let corrupt = u64::from(CORRUPTION);
     match (active(), *instruction) {

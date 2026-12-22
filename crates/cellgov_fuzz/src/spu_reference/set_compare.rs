@@ -135,9 +135,9 @@ pub(super) struct SpuVectorObservation<'a> {
     pub mfc_exceptions: &'a [SpuReferenceInvalidCommand],
 }
 
-/// Compares every component of `observed` the expected end names.
+/// Compares each component named in the expected end.
 ///
-/// [Martignoni2009 p:127 s:2.2] The compared state is the program counter, the registers, the memory, and the exception. After an exception the other three stay as they were.
+/// Facts: `testing.differential.machine_state`.
 pub(super) fn compare_vector(
     expected: &SpuReferenceFinal,
     observed: &SpuVectorObservation<'_>,

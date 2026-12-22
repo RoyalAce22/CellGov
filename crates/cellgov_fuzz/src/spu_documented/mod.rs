@@ -1,13 +1,6 @@
-//! The SPU floating-point list built from the documents alone.
-//!
-//! The module owns:
-//! - input vectors that reach every result the documents fix or leave open;
-//! - for each component, the page that fixes it or the question that
-//!   leaves it open;
-//! - a replay of the list through the interpreter.
-//!
-//! No expected value comes from a console, an emulator or a host
-//! floating-point unit. This module does not run the list on a console.
+//! Builds SPU floating-point vectors from the architecture documents and
+//! replays them through the interpreter. Each expected result names the
+//! authority that defines it or the question that leaves it open.
 
 mod dyadic;
 mod generate;

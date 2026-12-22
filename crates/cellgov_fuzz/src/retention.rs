@@ -7,11 +7,9 @@ use cellgov_effects::EffectKind;
 
 use crate::{CaseEligibility, CaseFeature, InstructionIdentity, OutcomeIdentity};
 
-/// Policy used to order retained semantic cases.
+/// Selects how retention ranks novelty and cross-reference disagreement.
 ///
-/// Every scheduler chooses between cases it knows little about and cases it
-/// believes productive. The policy names which side wins a tie.
-/// [Manes2021 p:8 s:4.1 The Fuzz Configuration Scheduling Problem]
+/// Facts: `testing.retention.scheduling`.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
 )]
@@ -334,10 +332,9 @@ pub struct CampaignDistribution {
     pub retention: BTreeMap<RetentionClass, u64>,
 }
 
-/// Deterministic bounded set of retained cases.
+/// Keeps a bounded selection of cases to limit memory use.
 ///
-/// A campaign that keeps every interesting case grows without bound, so the
-/// set holds a bounded selection. [Manes2021 p:15 s:7.2 Maintaining a Minset]
+/// Facts: `testing.retention.bounded_corpus`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RetainedCases {
     config: RetentionConfig,
@@ -689,14 +686,12 @@ pub struct EvaluationDistribution {
 impl EvaluationDistribution {
     /// Builds distributions from repeated equal-budget trials.
     ///
-    /// [Klees2018 p:2127 s:4 Statistically Sound Comparisons] A single run is
-    /// not evidence; a claim needs many trials and a comparison of their
-    /// distributions.
-    ///
     /// # Errors
     ///
     /// Returns [`EvaluationError`] for fewer than two trials, repeated seeds,
     /// or unequal attempted-case budgets.
+    ///
+    /// Facts: `testing.evaluation.trial_distribution`, `testing.evaluation.run_duration`.
     pub fn from_trials(
         trials: impl IntoIterator<Item = TrialMetrics>,
     ) -> Result<Self, EvaluationError> {
@@ -710,8 +705,6 @@ impl EvaluationDistribution {
         if trials.windows(2).any(|pair| pair[0].seed == pair[1].seed) {
             return Err(EvaluationError::RepeatedSeed);
         }
-        // [Klees2018 p:2130 s:6 Timeouts] Relative performance changes over the
-        // course of a run, so trials compare only at one attempted-case budget.
         let attempted_budget = trials[0].attempted;
         if let Some(trial) = trials
             .iter()

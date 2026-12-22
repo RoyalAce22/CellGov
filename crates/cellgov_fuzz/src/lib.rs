@@ -1,17 +1,7 @@
-//! Deterministic fuzz engines for the PPU and SPU interpreters, and the
-//! loader fuzz harness. Callers provide host policy and campaign
-//! configuration.
-//!
-//! The interpreter crates own these facts, and the engines read them
-//! from there:
-//! - ISA identity and encoding fields;
-//! - observable state and legal outcomes;
-//! - effect footprints and shrink rules.
-//!
-//! The caller owns the console, the clock, the environment, the process
-//! and the parallel execution policy. A campaign reaches them through
-//! [`runner::CampaignHost`], so this crate does not depend on
-//! `cellgov_terminal`.
+//! Deterministic test campaigns for the PPU and SPU interpreters and loaders.
+//! The engines use interpreter-owned instruction descriptors. Callers
+//! supply timing and worker scheduling through [`runner::CampaignHost`].
+//! The campaign writes artifacts to the caller's chosen directory.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 

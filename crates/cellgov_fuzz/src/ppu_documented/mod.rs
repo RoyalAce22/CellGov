@@ -1,15 +1,6 @@
-//! The PPU list built from the documents alone.
-//!
-//! The module owns:
-//! - input vectors that reach every result the documents leave open,
-//!   with controls the documents fix beside them;
-//! - for each component, the page that fixes it or leaves it open;
-//! - the probe's case table, a replay of the list through the
-//!   interpreter, and the comparison of a console capture with both;
-//! - the places one instruction leaves open from a given start state.
-//!
-//! No expected value comes from a console, an emulator or a host
-//! floating-point unit.
+//! Builds PPU vectors with expected values and open results from the
+//! architecture documents. Compares console captures with documented values
+//! and compares repeatable open results with interpreter replay.
 
 mod capture;
 mod encode;
