@@ -2,12 +2,16 @@
 //! descriptor walking.
 //!
 //! PPC64 ELFv1 reaches every function through an 8-byte OPD
-//! descriptor `{ u32 code, u32 toc }`. Starts are discovered in
-//! confidence order: anchor OPDs (the entry descriptor for a main
-//! ELF; every export descriptor for a PRX), a bidirectional grow
-//! scan around each anchor, then a sweep of all non-executable
-//! file-backed bytes validated against the anchor TOC set. Embedded
-//! SPU ELFs in non-exec segments are not mapped.
+//! descriptor `{ u32 code, u32 toc }`. The map finds starts in
+//! confidence order:
+//! 1. the anchor OPDs: the entry descriptor of a main ELF, or every
+//!    export descriptor of a PRX;
+//! 2. a grow scan in both directions around each anchor;
+//! 3. a sweep of all non-executable file-backed bytes, checked against
+//!    the anchor TOC set.
+//!
+//! The map does not hold the functions of an SPU ELF that a
+//! non-executable segment embeds.
 
 use core::fmt;
 
@@ -193,8 +197,8 @@ fn collect_anchors(
         ET_EXEC => {
             let e_entry = u64::from_be_bytes(data[24..32].try_into().expect("8 bytes"));
             if let Some((code, toc)) = deref_opd(data, segments, e_entry) {
-                // Corrupt-OPD rule carried over from the PRX parser:
-                // toc == 0 rejects; code == 0 is legal.
+                // As in the PRX parser, toc == 0 marks a corrupt
+                // descriptor; code == 0 is legal.
                 if toc != 0 {
                     toc_set.insert(toc);
                     anchors.push(Anchor {

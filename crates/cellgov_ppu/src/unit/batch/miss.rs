@@ -135,9 +135,8 @@ impl PpuExecutionUnit {
             // batch. Each other access keeps its R writes, because its
             // table lookups are nonspeculative.
             // `store_alignment_ahead` reads the table writes that publish
-            // with this batch, so the unit drops the C writes before the
-            // call. The R writes of the attempts stay during the call, and
-            // no R bit changes a translation.
+            // with this batch, so the C writes go before the call. No R
+            // bit changes a translation, so the R writes stay.
             MissStep::EndBatch => {
                 self.drop_change_writes(attempt.searches_before.0);
                 if store_miss
@@ -157,15 +156,13 @@ impl PpuExecutionUnit {
                 self.drop_searches(attempt.searches_before);
             }
             // [CBE-Handbook p:90 s:4.2.6.8] The MMU does not update C when the store takes a storage exception.
-            // [PPC-Book3 p:26 s:4.2.1] A storage exception is one that causes, among others, a Data Storage, a Data Segment or an Alignment interrupt.
-            // [PPC-Book3 p:43 s:4.9] The part of a crossing operand in each page is a separate access for R and C, and C may be set for a permitted store that is not performed.
-            // [PPC-Book3 p:44 s:4.9] Figure 29 lets an in-order store that is not performed set C, so the PPE handbook decides.
             // The unit reads the handbook's storage access as the whole
             // store, so a page whose part of the operand the table
             // permitted keeps no C write either.
             // A store that caching-inhibited storage refuses at any
             // alignment reaches this arm at the alignment interrupt. It is
             // not misaligned, so its searches keep their R writes.
+            // Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Reference and change bits`.
             Some(
                 PpuInterrupt::Alignment { store: true, .. }
                 | PpuInterrupt::DataStorage { store: true, .. }
@@ -193,22 +190,19 @@ impl PpuExecutionUnit {
         // A translating thread's access that no view holds is a miss:
         // the unit translates the address, and the instruction runs
         // again against the new views. A translation that refuses
-        // the access is the instruction's interrupt.
+        // the access is the instruction's interrupt. A store to a
+        // writable page whose entry has C = 0 writes C and runs again.
         //
-        // A fault at an address the cache translates already is no miss.
-        // The views hold each piece of storage the cached translations
-        // reach. A refusal names the first byte no view holds. So an
-        // address that the cache translates and no view holds has no
-        // storage at its real address. A hit and a miss of the cache then
+        // The views hold each piece of storage that the cached
+        // translations reach. So an address that the cache translates and
+        // no view holds has no storage, and a hit and a miss of the cache
         // give one stop.
-        //
-        // A store to a writable page whose entry has C = 0 is no fault
-        // either: the unit writes C and the store runs again.
         //
         // A store to a page that refuses it can take the alignment
         // interrupt first. The refusal then waits until the unit knows
         // whether the store reaches a caching-inhibited page that the
         // cache does not hold. A refused load waits in the same way.
+        //
         // A thread that does not translate meets an owned or unmodelled
         // byte as a byte that no view holds, at its own address. A
         // cache-block instruction runs again with the view of that byte,

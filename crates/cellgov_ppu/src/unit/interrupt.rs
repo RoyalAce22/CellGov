@@ -35,12 +35,10 @@ use crate::instruction::PpuInstruction;
 
 /// The MSR at the vector of an interrupt taken with MSR `msr`.
 ///
-/// CellGov declares LPCR\[LPES\] = 0b11 for the interrupts the kernel
-/// takes at its own vectors. So such an interrupt does not change
-/// MSR\[HV\]. ME does not change either. A mediated external interrupt
-/// differs: on the console it enters lv1 (LPES bit 0 = 0), and lv1 can
-/// pass it to the kernel's external vector. CellGov models only that
-/// second step, with the SRR1 bits that lv1 passes to the kernel.
+/// CellGov declares LPCR\[LPES\] = 0b11 for the interrupts that the
+/// kernel takes at its own vectors, so such an interrupt keeps MSR\[HV\]
+/// and ME. A mediated external interrupt enters lv1 on the console.
+/// CellGov models only lv1's pass of it to the kernel's external vector.
 ///
 /// [CBE-Handbook p:292 s:9.12] Table 9-40: an interrupt clears BE, EE, FE0, FE1, FP, PR, SE, DR, IR and RI, sets SF, keeps ME, and keeps HV when LPCR\[LPES\] bits 0 and 1 are 1.
 fn entry_msr(msr: u64) -> u64 {
@@ -134,11 +132,11 @@ impl BoundaryInterrupt {
     /// [PPC-Book3 p:69 s:5.5.7] An external interrupt sets SRR0 to the instruction the processor would execute next, and SRR1 bits 33:36 and 42:47 to 0.
     /// [CBE-Handbook p:255 s:9.5.11] A decrementer interrupt sets SRR0 to the instruction the processor would execute next.
     ///
-    /// A mediated external interrupt enters lv1, which passes it to the
-    /// kernel's own external vector with SRR0 = the interrupted address
-    /// and SRR1 = lv1's saved HSRR1. That SRR1 holds bits 33 and 42.
+    /// A mediated external interrupt reaches the kernel's external vector
+    /// with SRR0 = the interrupted address and the SRR1 bits
+    /// [`SRR1_MEDIATED_EXTERNAL`] of the HSRR1 that lv1 saved.
     ///
-    /// [OFW-4.93 lv1 a:0x18AC-0x18C0] lv1 sets the guest's SRR0 and SRR1 from the saved HSRR0 and HSRR1 and enters the vector at +496 of the thread's context.
+    /// Facts: `docs/reference/facts/hw/ppu_interrupt.md`, section `Mediated external interrupt`.
     fn record(self, pc: u64) -> InterruptRecord {
         InterruptRecord {
             vector: match self {
@@ -242,17 +240,18 @@ impl PpuExecutionUnit {
     /// thread takes a waiting exception ahead of the first instruction of
     /// the next batch.
     ///
-    /// When both exceptions exist, the thread takes the external one
-    /// first, as the PPE does. A mediated external exception also waits
-    /// while the thread is in hypervisor state with MSR\[PR\] = 0. CellGov
-    /// takes a direct external exception before a mediated one; the PPE
-    /// may take either. A thread that waits for the decrementer
-    /// does not wake at its deadline: CellGov's hypervisor owns that wait.
+    /// The thread takes the exceptions in this order:
+    /// 1. a direct external exception;
+    /// 2. a mediated external exception, which also waits while the
+    ///    thread is in hypervisor state with MSR\[PR\] = 0;
+    /// 3. a decrementer exception.
     ///
-    /// [PPC-Book3 p:76 s:5.8] External, decrementer and hypervisor decrementer exceptions have equal priority, and the processor may take any one of them.
-    /// [CBE-Handbook p:291 s:9.10] Table 9-39: the PPE ranks the external interrupt above the decrementer interrupt.
+    /// A thread that waits for the decrementer does not wake at its
+    /// deadline: CellGov's hypervisor owns that wait.
+    ///
     /// [PPC-Book3 p:81 s:6.3] A decrementer exception exists while DEC bit 0 is 1.
-    /// [CBE-Handbook p:276 s:9.7] Mediated external interrupts are enabled when MSR\[EE\] & (^(MSR\[HV\]) | MSR\[PR\]) is 1, and there is no relative priority between direct and mediated external exceptions.
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu_interrupt.md`, section `Interrupt priority`.
     pub(super) fn boundary_interrupt(
         &mut self,
         ctx: &ExecutionContext<'_>,
@@ -334,11 +333,10 @@ impl PpuExecutionUnit {
     /// Returns `false`, and changes nothing, when the thread has no
     /// supervisor registers.
     ///
-    /// lv1 reloads HSRR0 and HSRR1 from the values that the take saved
-    /// [OFW-4.93 lv1 a:0x1AF8-0x1B10], and reloads SRR0 and SRR1 from the
-    /// values that they held before the take [OFW-4.93 lv1 a:0x1B2C-0x1B40].
-    /// So the thread keeps its pc, SRR0 and SRR1, and takes the MSR that
+    /// The thread keeps its pc, SRR0 and SRR1, and takes the MSR that
     /// `hrfid` gives for the take's SRR1.
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu_interrupt.md`, section `Mediated external interrupt`.
     #[must_use]
     pub fn resume_from_mediated_take(&mut self) -> bool {
         self.state
@@ -352,9 +350,10 @@ impl PpuExecutionUnit {
     /// the interrupt boundary.
     ///
     /// The interrupt sets SRR0 to `srr0`. The instruction and the
-    /// instructions the batch retired before it commit.
+    /// instructions the batch retired before it commit. The thread takes
+    /// the trace interrupt ahead of an external or decrementer interrupt.
     ///
-    /// [CBE-Handbook p:291 s:9.10] Table 9-39: the PPE ranks the trace interrupt above the external and decrementer interrupts.
+    /// Facts: `docs/reference/facts/hw/ppu_interrupt.md`, section `Interrupt priority`.
     pub(super) fn trace_yield(
         &mut self,
         entry: &BatchEntry,

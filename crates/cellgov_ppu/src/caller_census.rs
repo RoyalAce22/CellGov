@@ -5,25 +5,21 @@
 //! that the scan models from an entry it records to the `sc`, r11 holds
 //! N at the `sc`. The fact rests on these assumptions:
 //! - the indirect-entry bound holds each word that control can enter
-//!   other than by a fall-through or a direct branch. The word after a
-//!   branch that links is an exception. The walk ends at that word,
-//!   because the routine that the branch calls can change r11;
+//!   other than by a fall-through or a direct branch, except the word
+//!   after a branch that links, where the walk ends;
 //! - the scan reads the effect of each word as the executor does,
 //!   invalid forms included;
 //! - an `sc` service can change any GPR and returns to the next word.
-//!   lv1's return from each hypercall in its table puts the handler in
-//!   CTR [OFW-4.93 lv1 a:0x0F80] and an address in its own code in LR
-//!   [OFW-4.93 lv1 a:0x1050]. After an `sc` with LEV = 1, the scan keeps
-//!   the CTR and the LR of the caller. It adds a CTR that it cannot prove
-//!   and each such address of lv1. The scan keeps CTR across each other
-//!   `sc`, so a path through an `sc` with LEV = 0 can bring a CTR that the
+//!   After an `sc` with LEV = 1, the scan keeps the CTR and the LR of the
+//!   caller, and adds a CTR that it cannot prove and each address that
+//!   the lv1 return puts in LR. After each other `sc` the scan keeps CTR,
+//!   so a path through an `sc` with LEV = 0 can bring a CTR that the
 //!   service changed;
 //! - an interrupt enters only at its vector, and its handler returns
 //!   with the CTR, LR and GPRs that the interrupt found.
 //!
-//! When the scan cannot prove the fact, the site stays unresolved. A
-//! kernel can then hold the calls of a number only at unresolved sites.
-//! That loss is correct behaviour. These are defects:
+//! When the scan cannot prove the fact, the site stays unresolved. These
+//! are defects:
 //! - a resolved site that a modelled path reaches with r11 unset or
 //!   other than N;
 //! - a word outside the bound that control can enter other than by a
@@ -35,6 +31,8 @@
 //! The scan does not state that a resolved site is reachable. It states
 //! nothing about paths that no recorded entry reaches, or about code
 //! outside the scanned segments.
+//!
+//! Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Hypercall return and CTR` and `Hypercall return and LR`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -134,40 +132,16 @@ pub fn scan_syscalls(elf: &[u8]) -> Result<Vec<CallerSite>, CallerScanError> {
 ///
 /// A site resolves when every path to it loads the same non-negative
 /// constant into r11 with `li r11`. A path follows the direct branches
-/// and fall-throughs of all the executable segments, and a direct
-/// branch may cross segments. A branch may run in real mode when control
-/// can reach it from one of these:
+/// and fall-throughs of all the executable segments. A site stays
+/// unresolved when control can enter a word between the load and `sc` in
+/// one of these other ways:
 /// - the ELF entry or an interrupt vector;
-/// - an `rfid`, `mtmsr` or `mtmsrd` that can clear MSR\[IR\].
-///
-/// The path to the branch may cross an indirect branch whose CTR or LR
-/// the code builds as a constant. When an `rfid` can clear MSR\[IR\] at
-/// an SRR0 that the scan does not know, every branch may run in real
-/// mode. An absolute branch that may run in real mode also reaches the
-/// word at the real address of its target. A site stays unresolved when
-/// control can enter a word between the load and `sc` in one of these
-/// other ways:
-/// - the ELF entry;
-/// - an interrupt vector;
-/// - an indirect branch to an address that the image names, or to the
-///   constant that the code builds in its CTR or LR with its bits 62 and
-///   63 set to 0;
-/// - an indirect branch that may run in real mode, to the word at the
-///   real address of an address that the image names, of a constant that
-///   the code builds in its CTR or LR, or of the word after a branch that
-///   links;
-/// - an indirect branch that may run in 32-bit mode, to the word at the
-///   low-order 32 bits of each of those addresses. A branch may run in
-///   32-bit mode when control can reach it from an `rfid` or `mtmsrd`
-///   that can clear MSR\[SF\] and MSR bit 1;
-/// - an `rfid` that can clear MSR\[SF\] and MSR bit 1 at an SRR0 that the
-///   scan does not know, to the word at the low-order 32 bits of each of
-///   those addresses;
-/// - an `rfid`, `mtmsr` or `mtmsrd` that can clear MSR\[IR\], to the word
-///   at the real address where it puts control;
-/// - an `rfid` that can clear MSR\[IR\] at an SRR0 that the scan does not
-///   know, to the word at the real address of each address that the
-///   image names;
+/// - an indirect branch to an address that the image names, or to a
+///   constant that the code builds in its CTR or LR;
+/// - an indirect branch in real mode or in 32-bit mode, to the word at
+///   the real address or at the low-order 32 bits of such an address;
+/// - an `rfid`, `mtmsr` or `mtmsrd` that changes the translation or
+///   address mode, to the word where it puts control;
 /// - a `bcctr`, `bclr` or `rfid` that can reach an address that the scan
 ///   does not know, which can enter any word.
 ///
@@ -271,8 +245,8 @@ pub struct HypercallLosses {
     /// Guest address of each word whose built constant the scan takes to
     /// escape because its escape walk stopped at a step or call-depth
     /// limit before any stepped path let the constant escape. The scan
-    /// then enters the real-mode words of that constant, which is sound
-    /// but can be wider than needed.
+    /// then enters the real-mode words of that constant, which can be
+    /// wider than needed.
     pub cut_off_walks: Vec<u64>,
 }
 

@@ -210,8 +210,8 @@ fn jump_table_after(
 ) -> Option<Lv2Subdispatch> {
     let end = (compare_index + 64).min(decoded.len());
     for start in compare_index + 1..end.saturating_sub(6) {
-        // A word with no reachability flag reads as unreachable rather
-        // than panicking: `reachable` is a separate slice from `decoded`.
+        // `reachable` is a separate slice from `decoded`, so a word with
+        // no reachability flag reads as unreachable.
         if !reachable
             .get(start..start + 7)
             .is_some_and(|window| window.iter().all(|value| *value))

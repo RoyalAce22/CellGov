@@ -38,17 +38,17 @@ impl PpuExecutionUnit {
     /// Whether a PPE sibling is runnable and the batch reaches a multiple
     /// of [`SIBLING_LEAD_CYCLES`] on the thread's own clock.
     ///
-    /// A sibling's issue pressure and its view of memory hold as of its
-    /// own clock. A thread that runs past that clock has two errors:
+    /// A thread that runs past its sibling's clock has two errors:
     /// - it charges the sibling's old instruction mix;
     /// - the sibling sees this thread's stores only at its next step.
     ///
-    /// The runtime's default scheduler runs the thread with the lowest
-    /// clock, so the threads stay within about one grid step of each
-    /// other. A scheduler that prescribes the order, as the explorer's
-    /// does, can let one thread lead by more, at a cost in timing accuracy
-    /// only. The rule reads the thread's own clock and the sibling count,
-    /// and no sibling's clock. Two steps that the dependency relation calls
+    /// The default scheduler runs the thread with the lowest clock, so the
+    /// threads stay within about one grid step of each other. A scheduler
+    /// that sets the order, as the explorer's does, can let one thread lead
+    /// by more. That costs timing accuracy only.
+    ///
+    /// The rule reads the thread's own clock and the sibling count, and no
+    /// sibling's clock. Two steps that the dependency relation calls
     /// independent must commute [FlanaganGodefroid2005 p:3 s:2.2]. The
     /// relation records the sibling count, and no footprint records a
     /// clock of another thread.

@@ -19,17 +19,13 @@ const CAPACITY: usize = 64;
 /// `emit_at == Some(n)` marks a successful `stwcx`/`stdcx`, with `n`
 /// the effect-vector length when it executed. [`StoreBuffer::flush`]
 /// emits it as `ConditionalStore` at that slot, ahead of any
-/// `ReservationAcquire` or `SharedReadIntent` pushed straight into the
-/// vector afterwards:
-/// the commit pipeline drops the emitter's reservation when it
+/// `ReservationAcquire` or `SharedReadIntent` that the vector got after
+/// it. The commit pipeline drops the emitter's reservation when it
 /// applies a `ConditionalStore`, so an acquire that committed first
 /// would be lost before its own `stwcx` used it.
 ///
-/// `len` is the architectural store width in bytes and must satisfy
-/// `1 <= len <= 16`. The lower bound rules out zero-byte stores
-/// (no PPC store instruction has zero width); the upper bound is the
-/// `value: u128` payload's capacity (`stvx`/`dcbz`-by-granule peak at
-/// 16 bytes per entry).
+/// `len` is the store width in bytes, in `1..=16`. No store has zero
+/// width, and `value: u128` holds at most 16 bytes.
 ///
 /// [PPC-Book2 p:10 s:1.7.3.1 Reservations] a later lwarx/ldarx clears the earlier reservation and establishes a new one; a stwcx./stdcx. clears only the reservation that precedes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -230,10 +226,11 @@ impl StoreBuffer {
             .map(|e| (e.addr, e.len, e.value))
     }
 
-    /// Whether `n` more entries fit. Multi-store instructions
-    /// (`stvx`, `dcbz`) call this before staging any store so a
-    /// `BufferFull` mid-instruction does not leave a partial commit
-    /// the retry path would duplicate.
+    /// Whether `n` more entries fit.
+    ///
+    /// A multi-store instruction (`stvx`, `dcbz`) calls this before it
+    /// stages any store. A `BufferFull` inside the instruction would leave
+    /// a partial commit that the retry duplicates.
     #[inline]
     pub fn has_capacity_for(&self, n: usize) -> bool {
         self.entries.len() + n <= CAPACITY
@@ -395,11 +392,10 @@ impl StoreBuffer {
     ///
     /// # Panics
     ///
-    /// If `effects` was truncated below a recorded `emit_at` since
-    /// the conditional store executed. The caller keeps the vector
-    /// append-only between execute and flush; a fault clears both
-    /// the vector and this buffer together, or truncates both back to
-    /// the same instruction boundary.
+    /// Panics if `effects` is shorter than a recorded `emit_at`. The
+    /// caller keeps the vector append-only between execute and flush. A
+    /// fault clears the vector and this buffer together, or truncates both
+    /// to the same instruction boundary.
     pub fn flush(&mut self, effects: &mut Vec<Effect>, source: UnitId) {
         self.flush_pieces(effects, source, same_address);
     }
@@ -458,21 +454,15 @@ impl StoreBuffer {
     }
 
     /// Overlay every buffered store onto `output`, where `output`
-    /// starts at guest address `base`. Stores are applied in
-    /// program order, so a later store's bytes overwrite an earlier
-    /// store's bytes in the same overlapping window.
+    /// starts at guest address `base`.
     ///
-    /// Used by 16-byte aligned vector loads to merge a region read
-    /// with any partial-overlap stores in the buffer; the alternative
-    /// (yield + flush + retry on every partial overlap) collapses
-    /// batch size when scalar stores and vector loads share a line.
+    /// Stores apply in program order, so a later store's bytes overwrite
+    /// an earlier store's bytes. A 16-byte aligned vector load uses this
+    /// to merge a region read with the stores that overlap part of it.
     ///
-    /// Conditional entries are included because within a single step
-    /// the context is frozen, so committed memory still holds the
-    /// pre-batch bytes even after `stwcx`/`stdcx` emits a
-    /// `ConditionalStore` effect. The buffered conditional entry is
-    /// the only intra-step record of those bytes, and a vector load
-    /// that overlaps must observe them.
+    /// Conditional entries are included. Committed memory holds the
+    /// pre-batch bytes for the whole step, so the buffered entry is the
+    /// only record of a `stwcx`/`stdcx` that an overlapping load sees.
     pub fn overlay_range(&self, base: u64, output: &mut [u8]) {
         // The window wraps from 2^64 - 1 to 0, as the load that reads it
         // does: it is one or two spans, each at its offset into `output`.

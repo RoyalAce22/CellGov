@@ -1,14 +1,10 @@
 //! Pure 32-bit-word to `PpuInstruction` decoder.
 //!
-//! PPC instructions are fixed-width 32-bit big-endian. Primary opcode
-//! occupies bits 0-5; extended opcodes live at bits 21-30 (XO-form)
-//! or other positions depending on form. Encodings the decoder
-//! cannot turn into a variant are rejected via
-//! [`PpuDecodeError`]: hits in [`crate::instruction::known_encodings`]
-//! become [`PpuDecodeError::DecoderArmUnimplemented`] with the
-//! canonical mnemonic; misses become
-//! [`PpuDecodeError::EncodingNotRecognized`]. The decoder never
-//! panics.
+//! The decoder never panics. It refuses an encoding that it has no
+//! variant for with a [`PpuDecodeError`]. A hit in
+//! [`crate::instruction::known_encodings`] gives
+//! [`PpuDecodeError::DecoderArmUnimplemented`] with the canonical
+//! mnemonic; a miss gives [`PpuDecodeError::EncodingNotRecognized`].
 // [PPC-Book1 p:7 s:1.7 Instruction formats] OPCD at bits 0:5; XO is form-dependent.
 
 use crate::instruction::known_encodings::{self, SprDirection};
@@ -16,10 +12,8 @@ use crate::instruction::ops::{Fp59Op, Fp63Op, VaOp, VxOp};
 use crate::instruction::{ppe_illegal_mnemonic, Locator, PpuDecodeError, PpuInstruction};
 use cellgov_ps3_abi::hw::ppu_spr::{spr_read_class, spr_write_class, SprClass};
 
-/// Construct the appropriate `PpuDecodeError` for a `(primary, xo)`
-/// the decoder could not handle. Hits in [`known_encodings::opcode_gap`]
-/// produce `DecoderArmUnimplemented` with the canonical mnemonic;
-/// misses produce `EncodingNotRecognized`.
+/// The `PpuDecodeError` for a `(primary, xo)` that the decoder has no
+/// arm for, looked up in [`known_encodings::opcode_gap`].
 #[cold]
 fn reject_opcode(raw: u32, primary: u8, xo: u16) -> PpuDecodeError {
     match known_encodings::opcode_gap(primary, xo) {
@@ -192,10 +186,6 @@ pub fn decode(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
         }
         58 => {
             // [PPC-Book1 p:8 s:1.7.5 DS-Form] DS(16:29) || 0b00, sign-extended; XO(30:31) selects op.
-            // DS-form: low 2 bits select between ld/ldu/lwa.
-            // `raw & 0xFFFC` masks off bits 0,1 so the resulting i16
-            // has its low 2 bits zero by construction (DS-form is
-            // word-aligned).
             let sub = raw & 0x3;
             let (rt, ra, _) = d_form(raw);
             let imm = (raw & 0xFFFC) as i16;
@@ -233,9 +223,6 @@ pub fn decode(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
         }
         62 => {
             // [PPC-Book1 p:8 s:1.7.5 DS-Form] XO(30:31) selects std/stdu under primary 62.
-            // DS-form: low 2 bits select between std/stdu. `raw & 0xFFFC`
-            // masks off bits 0,1 so the resulting i16 has its low 2 bits
-            // zero by construction (DS-form is word-aligned).
             let sub = raw & 0x3;
             let (rs, ra, _) = d_form(raw);
             let imm = (raw & 0xFFFC) as i16;
@@ -303,12 +290,6 @@ pub fn decode(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
 
         18 => {
             // [PPC-Book1 p:8 s:1.7.1 I-Form] OPCD(0:5) LI(6:29) AA(30) LK(31); LI||0b00 sign-extended.
-            // The 24-bit LI field at bits 6..29, concatenated with 0b00,
-            // forms a 26-bit signed displacement. Mask off OPCD and the
-            // AA/LK bits to isolate it, then sign-extend by shifting it
-            // up to the MSB and arithmetic-shifting back. Arithmetic
-            // semantics are guaranteed by Rust's signed integer right
-            // shift on `i32`.
             let li = (raw & 0x03FF_FFFC) as i32;
             let offset = (li << 6) >> 6;
             let aa = raw & 2 != 0;
@@ -335,10 +316,7 @@ pub fn decode(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
         19 => decode_xl(raw),
 
         // [PPC-Book1 p:10 s:1.7.13 M-Form] OPCD RS RA RB/SH MB(21:25) ME(26:30) Rc.
-        // M-form (primaries 20, 21, 23): 5-bit MB at bits 21..=25 and
-        // 5-bit ME at bits 26..=30. Not to be confused with MD-form's
-        // 6-bit mask bound (primary 30, split across bits 21..=25 and
-        // bit 26).
+        // M-form MB and ME are 5 bits; the MD-form mask bound of primary 30 is 6 bits.
         20 => {
             let rs = ((raw >> 21) & 0x1F) as u8;
             let ra = ((raw >> 16) & 0x1F) as u8;
@@ -467,10 +445,9 @@ pub fn decode(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
 
         17 => {
             // [PPC-Book1 p:8 s:1.7.3 SC-Form] OPCD ///(6:10) ///(11:15) //(16:19) LEV(20:26) //(27:29) 1(30) /(31).
-            // [PPC-Book1 p:26 s:2.4.2 System Call Instruction] LEV occupies PPC bits 20..=26 (7 bits); LSB-0 that is bits 5..=11.
-            // [PPC-Book3 p:12 s:2.3.1] LEV values above 1 are reserved, and bits 0:5 of the LEV field are a reserved field.
-            // [PPC-Book1 p:3 s:1.5.2] The processor ignores a reserved field, so the PPE reads LEV as bit 26 alone and bit 31 changes nothing.
+            // The PPE reads LEV as bit 26 alone, and bit 31 changes nothing.
             // Bit 30 is the `sc` form marker; a word with bit 30 clear is not `sc`.
+            // Facts: `docs/reference/facts/hw/ppu.md`, section `sc`.
             if (raw & 0x2) != 0x2 {
                 return Err(reject_opcode(raw, 17, 0));
             }
@@ -479,28 +456,19 @@ pub fn decode(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
         }
 
         // [PPC-Book3 p:92 s:8.4] lq: DQ-form, privileged; RT = RA is an invalid form.
-        // A problem-state process cannot tell a privileged interrupt from an illegal one
-        // (probes ppu_may_trap_lq and ppu_may_trap_lq_rt_ra end the process).
-        // Book III gives only RT = RA its own handler: an odd RT (or odd stq RS) is an invalid
-        // form left privileged, and lq bits 28:31 are reserved and ignored on read.
+        // Book III gives only RT = RA its own handler. An odd RT, an odd stq RS
+        // and lq bits 28:31 leave the word privileged.
+        // Facts: `docs/reference/facts/hw/ppu.md`, section `lq`.
         56 if ppe_illegal_mnemonic(raw).is_some() => Ok(PpuInstruction::PpeIllegal { raw }),
         56 => Ok(PpuInstruction::PpePrivileged { raw }),
 
-        // Top-level primary opcode unhandled. Use xo=0 as the lookup
-        // key for primaries whose D / I / B forms have no extended
-        // opcode; a hit names the instruction, a miss surfaces as
-        // EncodingNotRecognized.
+        // A primary with no extended opcode is looked up with xo 0.
         _ => Err(reject_opcode(raw, primary as u8, 0)),
     }
 }
 
 /// Decode primary opcode 4: VA-form (XO bits 0..5 in 0x20..=0x2f) or
 /// VX-form (XO bits 21..31, four register operands).
-///
-/// Unknown encodings reject via [`reject_opcode`] -- the
-/// [`VxOp`] / [`VaOp`] directories gate the family variants so a
-/// primary-4 word whose XO is not documented in AltiVec-PEM cannot
-/// silently fabricate an opaque stub variant.
 fn decode_vx(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
     let vt = ((raw >> 21) & 0x1F) as u8;
     let va = ((raw >> 16) & 0x1F) as u8;
@@ -542,10 +510,6 @@ fn decode_vx(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
 }
 
 /// Decode primary opcode 30 (MD-form: rldicl, rldicr, rldic, rldimi).
-///
-/// MD-form splits the 6-bit SH across bits 16..20 (low) and bit 30
-/// (high); the 6-bit mask bound splits across bits 21..25 (low) and
-/// bit 26 (high). Sub-opcode lives in bits 27..29.
 ///
 /// [PPC-Book1 p:10 s:1.7.14 MD-Form] OPCD RS RA sh(16:20) mb(21:25,26) XO(27:29) sh(30) Rc.
 fn decode_md(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
@@ -590,11 +554,8 @@ fn decode_md(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
             rc,
         }),
         _ => {
-            // MDS-form rldcl (XO=8) / rldcr (XO=9) share primary
-            // 30 but key on the 4-bit field at PPC bits 27..30
-            // (LSB-0 bits 1..4), not the 3-bit MD-form XO. The
-            // MDS RB register lives in the slot MD-form uses for
-            // sh_lo (PPC bits 16..20).
+            // MDS-form rldcl (8) and rldcr (9) key on the 4-bit XO at bits 27:30,
+            // and RB sits in the MD-form sh_lo slot.
             let mds_xo = ((raw >> 1) & 0xF) as u16;
             // [PPC-Book1 p:75 s:3.3.12] rldcl: clear left from mb; ROTL64(RS, RB[58:63]).
             // [PPC-Book1 p:75 s:3.3.12] rldcr: clear right of me; ROTL64(RS, RB[58:63]).
@@ -620,9 +581,7 @@ fn decode_md(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
                 }
                 _ => {}
             }
-            // Unknown MDS XO: route through the directory; a miss
-            // falls back to the (primary, md_xo) pair so the error
-            // names what was actually decoded.
+            // An unknown MDS XO is looked up as (30, mds_xo); a miss reports the MD-form XO.
             if let Some(entry) = known_encodings::opcode_gap(30, mds_xo) {
                 return Err(PpuDecodeError::DecoderArmUnimplemented {
                     locator: Locator::Opcode {
@@ -739,10 +698,7 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
             return Ok(PpuInstruction::Srawi { ra, rs: rt, sh, rc });
         }
         // [PPC-Book1 p:9 s:1.7.10 XS-Form] sh(16:20) XO(21:29) sh(30) Rc(31).
-        // sradi is XS-form: XO(9)=413 occupies bits 21..29, raw bit 30
-        // holds the SH high bit, raw bit 31 is Rc. Extracting as a
-        // 10-bit XO captures (XO(9) << 1) | SH_hi, so both 826 (SH_hi=0)
-        // and 827 (SH_hi=1) are sradi.
+        // The 9-bit XO 413 and the SH high bit read as the 10-bit XO 826 or 827.
         826 | 827 => {
             let sh_hi = ((raw >> 1) & 0x1) as u8;
             let sh = rb | (sh_hi << 5);
@@ -798,10 +754,9 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
         533 => return Ok(PpuInstruction::Lswx { rt, ra, rb }),
         661 => return Ok(PpuInstruction::Stswx { rs: rt, ra, rb }),
 
-        // Cell BE PPU unaligned-vector loads and stores.
         // [CBE-Handbook p:744 s:A.3.3] PPE-only VMX misaligned helpers.
-        // The ppu_may_trap_vxo<XO> console captures give each extended
-        // opcode; XO 583, 711, 839 and 967 end the process.
+        // The ppu_may_trap_vxo<XO> console captures give each extended opcode.
+        // Facts: `docs/reference/facts/hw/ppu.md`, section `The unaligned vector accesses`.
         519 => return Ok(PpuInstruction::Lvlx { vt: rt, ra, rb }),
         551 => return Ok(PpuInstruction::Lvrx { vt: rt, ra, rb }),
         775 => return Ok(PpuInstruction::Lvlxl { vt: rt, ra, rb }),
@@ -828,12 +783,10 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
         487 => return Ok(PpuInstruction::Stvxl { vs: rt, ra, rb }),
 
         84 => return Ok(PpuInstruction::Ldarx { rt, ra, rb }),
-        // [PPC-Book2 p:25 s:3.3] stdcx. always has Rc=1 in the mnemonic; an
-        // encoding with XO=214 and Rc=0 is a reserved form and must reject.
+        // [PPC-Book2 p:25 s:3.3] stdcx. has Rc=1; XO 214 with Rc=0 is a reserved form.
         214 if rc => return Ok(PpuInstruction::Stdcx { rs: rt, ra, rb }),
         20 => return Ok(PpuInstruction::Lwarx { rt, ra, rb }),
-        // [PPC-Book2 p:25 s:3.3] stwcx. always has Rc=1; XO=150 with Rc=0
-        // is a reserved encoding.
+        // [PPC-Book2 p:25 s:3.3] stwcx. has Rc=1; XO 150 with Rc=0 is a reserved form.
         150 if rc => return Ok(PpuInstruction::Stwcx { rs: rt, ra, rb }),
 
         151 => return Ok(PpuInstruction::Stwx { rs: rt, ra, rb }),
@@ -889,11 +842,8 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
         }
 
         19 => {
-            // PPC bit 11 (raw bit 20) distinguishes `mfcr` (=0)
-            // from `mfocrf` (=1). The latter is optional in
-            // PowerPC and per CBE-Handbook p:738 s:A.2.3.1 it IS
-            // implemented on the Cell PPE (cellSync2 and friends).
-            // The CRM field sits at bits 12..19.
+            // PPC bit 11 (raw bit 20) selects `mfocrf` (1) over `mfcr` (0); CRM is bits 12:19.
+            // The Cell PPE implements the optional `mfocrf` (CBE-Handbook p:738 s:A.2.3.1).
             if (raw >> 20) & 1 == 1 {
                 let crm = ((raw >> 12) & 0xFF) as u8;
                 return Ok(PpuInstruction::Mfocrf { rt, crm });
@@ -902,13 +852,9 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
         }
         144 => {
             // [PPC-Book1 p:3 s:1.5.2 Reserved Fields and Reserved Values] reserved bits ignored on read.
-            // mtcrf CRM (FXM field) lives at bits 12..19. PPC bit 11
-            // (raw bit 20) distinguishes `mtcrf` (=0, full mask) from
-            // `mtocrf` (=1, single-field). [CBE-Handbook p:738 s:A.2.3.1]
-            // names mtocrf as a Book-I optional instruction the Cell
-            // PPE implements (cellSync2 and friends); both forms
-            // route to typed variants so neither silently masquerades
-            // as the other.
+            // PPC bit 11 (raw bit 20) selects `mtocrf` (1) over `mtcrf` (0); CRM is bits 12:19.
+            // [CBE-Handbook p:738 s:A.2.3.1] names mtocrf as a Book-I optional instruction the Cell
+            // PPE implements.
             let crm = ((raw >> 12) & 0xFF) as u8;
             if (raw >> 20) & 1 == 1 {
                 return Ok(PpuInstruction::Mtocrf { rs: rt, crm });
@@ -916,10 +862,7 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
             return Ok(PpuInstruction::Mtcrf { rs: rt, crm });
         }
         // [PPC-Book1 p:9 s:1.7.8 XFX-Form] OPCD RT/RS spr(11:20) XO(21:30) /(31).
-        // SPR / TBR half-swap. The encoded register number is split
-        // across the RA and RB slots, and the halves are reversed:
-        //   ra (bits 11..=15) = SPR/TBR low 5 bits
-        //   rb (bits 16..=20) = SPR/TBR high 5 bits
+        // The RA slot holds the low 5 bits of the SPR or TBR number, and RB the high 5 bits.
         339 => {
             let spr_raw = ((rb as u16) << 5) | (ra as u16);
             return match spr_raw {
@@ -929,18 +872,11 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
                 // [PPC-Book3 p:17 s:3.3.4] CTRL; [PPC-Book3 p:16 s:3.3.3] the SPRG3 read alias.
                 136 => Ok(PpuInstruction::Mfctrl { rt }),
                 259 => Ok(PpuInstruction::Mfsprg3 { rt }),
-                // [PPC-Book2 p:30 s:4.1] mftb names the time base as TBR 268 and 269; the
-                // v2.02 mfspr table does not list them. The reference console runs
-                // mfspr 268 and 269 as mftb and mftbu (probes ppu_may_trap_mfspr268, _269).
+                // The reference console runs mfspr 268 and 269 as mftb and mftbu.
+                // Facts: `docs/reference/facts/hw/ppu.md`, section `PPU_SPR_MAP`.
                 268 => Ok(PpuInstruction::Mftb { rt }),
                 269 => Ok(PpuInstruction::Mftbu { rt }),
-                // [AltiVec-PEM p:2-6 s:2.3.3 VRSAVE Register] VRSAVE
-                // is SPR 256, a 32-bit user-accessible register the
-                // compiler uses to mark which VRs need save/restore
-                // across function calls. Half-swap encoding for
-                // SPR 256 = 0x100: rb = 8 (high5), ra = 0 (low5),
-                // producing the raw word 0x7c0042a6 observed in
-                // retail EBOOTs.
+                // [AltiVec-PEM p:2-6 s:2.3.3 VRSAVE Register] VRSAVE is SPR 256, a user register.
                 256 => Ok(PpuInstruction::Mfvrsave { rt }),
                 _ => other_spr(raw, SprDirection::MfSpr, spr_raw),
             };
@@ -959,10 +895,7 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
                 1 => Ok(PpuInstruction::Mtxer { rs: rt }),
                 8 => Ok(PpuInstruction::Mtlr { rs: rt }),
                 9 => Ok(PpuInstruction::Mtctr { rs: rt }),
-                // [AltiVec-PEM p:2-6 s:2.3.3 VRSAVE Register]
-                // mtspr 256, rS writes the AltiVec save-mask SPR.
-                // Raw word 0x7c0043a6 observed in retail EBOOTs
-                // is mtvrsave with rS=0.
+                // [AltiVec-PEM p:2-6 s:2.3.3 VRSAVE Register] mtspr 256 writes VRSAVE.
                 256 => Ok(PpuInstruction::Mtvrsave { rs: rt }),
                 _ => other_spr(raw, SprDirection::MtSpr, spr_raw),
             };
@@ -1031,9 +964,7 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
         _ => {}
     }
 
-    // No 9-bit XO arm and no 10-bit XO arm matched. Report against
-    // the 10-bit XO -- the canonical encoding key for primary 31
-    // X-form / XO-form per Appendix I of PPC-Book1.
+    // A miss reports the 10-bit XO, the primary-31 key of the Book I opcode maps.
     Err(reject_opcode(raw, 31, xo_10 as u16))
 }
 

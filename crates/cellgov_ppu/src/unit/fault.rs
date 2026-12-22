@@ -50,14 +50,8 @@ impl PpuExecutionUnit {
     ///
     /// The rollback keeps the page table reads and the R and C writes of
     /// the batch's table searches. A search reads and writes the table
-    /// even when its access takes an interrupt.
-    ///
-    /// Retirements discarded by the rollback never reach the trace
-    /// stream: the rollback truncates their `PpuStateHash` /
-    /// `PpuStateFull` entries, barrier records and code events, and restores
-    /// `retirement_counter` and the issue model's scalar state. The caches
-    /// and the branch predictor keep the changes of the discarded
-    /// instructions.
+    /// even when its access takes an interrupt. The caches and the branch
+    /// predictor keep the changes of the discarded instructions.
     pub(super) fn rewind_batch(&mut self, entry: &BatchEntry, effects: &mut Vec<Effect>) {
         if let Some(snap) = entry.snapshot.as_ref() {
             self.state = snap.clone();
@@ -75,10 +69,8 @@ impl PpuExecutionUnit {
         self.retirement_counter = entry.retired;
     }
 
-    /// Roll the batch back and yield `fault` at `pc`.
-    ///
-    /// It takes the diagnostics before the rollback, which erases the
-    /// fault site's registers.
+    /// Roll the batch back and yield `fault` at `pc`, with the
+    /// diagnostics of the fault site's registers before the rollback.
     pub(super) fn fault_yield(
         &mut self,
         entry: &BatchEntry,

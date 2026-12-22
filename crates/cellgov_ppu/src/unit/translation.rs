@@ -81,11 +81,11 @@ pub(super) enum Unbacked<'m> {
 /// The view of the device-owned or unmodelled byte at `ea` that answers
 /// `insn`, or `None` when `insn` takes a value from the byte.
 ///
-/// dcbst, dcbf and icbi read and write no byte value, so no instruction
-/// reads the zero byte of the view. `ra` is the real address of `ea`.
+/// The PPE translates and protects dcbst, dcbf and icbi as loads. They
+/// read and write no byte value, so no instruction reads the zero byte
+/// of the view. `ra` is the real address of `ea`.
 ///
-/// [PPC-Book2 p:18 s:3.2] A cache management instruction is treated as a Load only for translation, program order, protection, R and C recording and access ordering.
-/// [PPC-Book2 p:21 s:3.2.2] dcbst writes modified locations of the block from the data cache to main storage.
+/// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Cache management instructions`.
 pub(in crate::unit) fn cache_block_view(
     insn: &PpuInstruction,
     (ea, ra): (u64, u64),
@@ -234,8 +234,7 @@ fn unread_half_fault(mem: &GuestMemory, addr: u64, half: PtegHalf) -> PpuFault {
 /// with the rule refuses a store before the store reaches the next page,
 /// so [`PpuExecutionUnit::unheld_past_refusal`] finds the operand's reach.
 ///
-/// [CBE-Handbook p:290 s:9.10] A store's alignment interrupt in caching-inhibited storage follows the page-protection data storage interrupt when C is 0, and precedes it when C is 1.
-/// [CBE-Handbook p:90 s:4.2.6.8] Footnote 4: a misaligned caching-inhibited store takes its alignment interrupt before its table lookup is performed.
+/// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Storage interrupt order`.
 fn store_alignment_first(t: &Translation) -> bool {
     !t.writable && t.changed
 }
@@ -393,8 +392,7 @@ impl PpuExecutionUnit {
     /// - Any other access to a real address no storage holds: the
     ///   checkstop.
     ///
-    /// [CBE-Handbook p:253 s:9.5.8] The alignment interrupt is taken when the data access cannot be performed in caching-inhibited storage.
-    /// [CBE-Handbook p:290 s:9.10] The data segment interrupt and the page-fault data storage interrupt outrank the alignment interrupt of caching-inhibited storage.
+    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Storage interrupt order`.
     pub(super) fn unbacked_access<'m>(
         &mut self,
         insn: &PpuInstruction,
@@ -612,10 +610,7 @@ impl PpuExecutionUnit {
     /// stands. The batch ends ahead of the access when a buffered store
     /// reaches a byte that the search writes.
     ///
-    /// [PPC-Book3 p:43 s:4.9] The pieces of an operand that crosses a page boundary are separate accesses for R and C.
-    /// [PPC-Book3 p:45 s:4.10.1] Figure 30 permits a store only on a read/write entry, so PP 00 and PP 11 both refuse it with key 1.
-    /// [PPC-Book3 p:67 s:5.5.3] A data storage interrupt of a store sets DAR in the first doubleword, in address order, that the store attempted in the page that caused it.
-    /// [CBE-Handbook p:290 s:9.10] A store's alignment interrupt in caching-inhibited storage precedes the page-protection data storage interrupt when C is 1, with no condition on PP.
+    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, sections `Storage interrupt order`, `Storage protection` and `Reference and change bits`.
     fn unperformed_refusal(
         &mut self,
         insn: &PpuInstruction,
@@ -874,7 +869,7 @@ impl PpuExecutionUnit {
     /// the groups with the bytes of `table` over them, and the unit keeps
     /// nothing of it.
     ///
-    /// [CBE-Handbook p:290 s:9.10] A fixed-point load's alignment interrupt in caching-inhibited storage precedes the page-protection data storage interrupt, with no condition on C.
+    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Storage interrupt order`.
     fn no_access_probe_page(
         &self,
         mem: &GuestMemory,
@@ -911,8 +906,7 @@ impl PpuExecutionUnit {
     /// misaligned caching-inhibited load or store takes its alignment
     /// interrupt there.
     ///
-    /// [CBE-Handbook p:290 s:9.10] A store's alignment interrupt in caching-inhibited storage precedes the page-protection data storage interrupt when C is 1.
-    /// [CBE-Handbook p:290 s:9.10] A word-aligned double-precision floating-point load that is not doubleword-aligned takes its alignment interrupt in caching-inhibited storage before the page-protection data storage interrupt.
+    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Storage interrupt order`.
     pub(super) fn refused_access(
         &mut self,
         insn: &PpuInstruction,
@@ -943,7 +937,7 @@ impl PpuExecutionUnit {
     /// runs into a caching-inhibited page thus takes the alignment
     /// interrupt, as it does when a load cached that page.
     ///
-    /// [CBE-Handbook p:290 s:9.10] A store's alignment interrupt in caching-inhibited storage precedes the page-protection data storage interrupt when C is 1.
+    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Storage interrupt order`.
     pub(super) fn protected_store(
         &mut self,
         insn: &PpuInstruction,
@@ -1122,7 +1116,7 @@ impl PpuExecutionUnit {
     ///
     /// When `change` is set, the translation has C set.
     ///
-    /// [CBE-Handbook p:90 s:4.2.6.8] A table lookup that matches an entry with R = 0 sets R regardless of any storage interrupt, and a store's lookup sets C = 0 to 1 unless the access takes a storage exception.
+    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Reference and change bits`.
     ///
     /// # Errors
     ///
@@ -1162,7 +1156,7 @@ impl PpuExecutionUnit {
     /// The writes publish ahead of the block's stores. So when a buffered
     /// store reaches a byte one of them writes, the unit keeps neither.
     ///
-    /// [CBE-Handbook p:90 s:4.2.6.8] The PPE performs every store in order, its page table entry updates included.
+    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Reference and change bits`.
     ///
     /// # Errors
     ///
@@ -1215,7 +1209,7 @@ impl PpuExecutionUnit {
     /// Its table searches are speculative, so the PPE performs none of
     /// their writes.
     ///
-    /// [CBE-Handbook p:90 s:4.2.6.8] Footnote 4: a misaligned caching-inhibited store is speculative, so its table lookup is not performed when it takes the alignment interrupt.
+    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Storage interrupt order`.
     pub(super) fn drop_searches(&mut self, (writes, reads): (usize, usize)) {
         self.table_writes.truncate(writes);
         self.table_reads.truncate(reads);
@@ -1236,7 +1230,7 @@ impl PpuExecutionUnit {
     /// of it. The instruction runs again in the next batch and writes C
     /// again.
     ///
-    /// [CBE-Handbook p:90 s:4.2.6.8] The MMU does not update C when the store takes a storage exception, and it sets R regardless of storage interrupts.
+    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Reference and change bits`.
     pub(super) fn drop_change_writes(&mut self, writes: usize) {
         let mut index = 0;
         self.table_writes.retain(|(range, _)| {
@@ -1250,17 +1244,14 @@ impl PpuExecutionUnit {
     /// block's stores.
     ///
     /// The PPE performs these writes in program order with the stores.
-    /// The unit publishes them ahead of the stores instead. This CellGov
-    /// convention gives the same storage:
+    /// The unit publishes them ahead of the stores instead, which gives the
+    /// same storage:
     /// - The commit pipeline makes all writes of a batch visible at one
-    ///   epoch boundary. No other unit, DMA transfer or hypercall sees
-    ///   their order in the batch.
-    /// - A search reads committed memory, so it reads none of the block's
-    ///   buffered stores. A buffered store to a byte that a write needs
-    ///   stops the refill ([`RefillStop::AfterStores`]). A store after
-    ///   the search comes after the write in both orders.
+    ///   epoch boundary, so no other unit sees their order in the batch.
+    /// - A buffered store to a byte that a write needs stops the refill
+    ///   ([`RefillStop::AfterStores`]).
     ///
-    /// [CBE-Handbook p:90 s:4.2.6.8] The PPE performs all stores in order, its page table entry updates included.
+    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Reference and change bits`.
     pub(super) fn publish_table_writes(&mut self, effects: &mut Vec<Effect>) {
         if self.table_writes.is_empty() {
             return;
@@ -1409,10 +1400,10 @@ impl PpuExecutionUnit {
     ///
     /// The buffer forwards by effective address, so a later load through
     /// the other alias does not see the store. The block ends after the
-    /// instruction, and the store commits first.
+    /// instruction, and the store commits first. On the PPE both aliases
+    /// see one copy of the data.
     ///
-    /// [PPC-Book2 p:7 s:1.7] Two effective addresses of one storage location are aliases of it.
-    /// [CBE-Handbook p:138 s:6.1.3.10] A DCache line held under one alias is invalidated and reloaded on an access through the other, so both aliases see one copy of the data.
+    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Aliases`.
     pub(super) fn buffered_store_aliased(&self, from: usize) -> bool {
         self.store_buf.stores_from(from).any(|(ea, len)| {
             let len = u64::from(len);

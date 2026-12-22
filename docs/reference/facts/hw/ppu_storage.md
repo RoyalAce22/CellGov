@@ -258,6 +258,15 @@ page.
 | A `dcbt` with TH = '0001' touches its line as TH = '0000' does. | `ppu_issue_touch_forms` |
 | A `dcbtst` with TH = '1010' touches its line as TH = '0000' does. | `ppu_issue_touch_forms` |
 
+## The table lookup of a touch
+
+| Fact | Citation |
+| --- | --- |
+| A touch acts like a load for the cache hierarchy and the TLB, with the exceptions in this section. | [CBE-Handbook p:145 s:6.1.6.2] |
+| A segment or page fault cancels a touch, and the touch takes no interrupt. | [CBE-Handbook p:145 s:6.1.6.2] |
+| A touch that misses the TLB in hardware table-lookup mode reloads the TLB and sets the R bit of the entry that the search matches. | [CBE-Handbook p:145 s:6.1.6.2] |
+| A page that the page protection refuses, a caching-inhibited page or a guarded page cancels a touch, and the touch reloads no cache. | [CBE-Handbook p:145 s:6.1.6.2] |
+
 ## Data-cache block flushes
 
 | Fact | Citation |

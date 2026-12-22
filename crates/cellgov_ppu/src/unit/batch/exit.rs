@@ -139,23 +139,18 @@ impl PpuExecutionUnit {
     /// Drops what a fused pair at `step_pc` staged before its second half
     /// refused, so the pair can run again split.
     ///
-    /// The first half may apply before the second refuses. It reruns alone
-    /// and leaves the same state. A first half that can write a register
-    /// it reads is one of these:
-    ///
-    /// - a load (`lwz rT,d(rT)`), which refuses before it writes
-    /// - the `or` of `or; lwz` (`or rA,rA,rB`)
-    ///
-    /// These fused pairs write no register until every load passes:
-    ///
-    /// - `ldu; ldu`
-    /// - `lwz; lwz`
-    /// - `ld; ld` outside the same-base pair
-    /// - `lbz; lbz`
-    /// - `or; lwz`
-    ///
     /// It takes back the provisional reads the pair logged, down to the
     /// count `reads`, so the split run logs each of its reads once.
+    ///
+    /// The first half may apply before the second refuses, and its rerun
+    /// alone leaves the same state. A first half that writes a register it
+    /// reads is one of these:
+    /// - a load (`lwz rT,d(rT)`), which refuses before it writes;
+    /// - the `or` of `or; lwz` (`or rA,rA,rB`).
+    ///
+    /// These fused pairs write no register until every load passes:
+    /// `ldu; ldu`, `lwz; lwz`, `lbz; lbz`, `or; lwz`, and `ld; ld` outside
+    /// the same-base pair.
     pub(super) fn undo_fused_attempt(
         &mut self,
         mem: &cellgov_mem::GuestMemory,
@@ -255,9 +250,9 @@ impl PpuExecutionUnit {
         if let Some(access) = result.local_diagnostics.data_access.as_mut() {
             access.refused_by = refused_by;
         }
-        // Incremented after the rollback: the counters are
-        // hash-excluded instruments, and restoring the entry
-        // snapshot must not erase the record of this fault.
+        // The counts go up after the rollback, so the restore of the
+        // entry snapshot keeps the record of this fault. The state hash
+        // excludes them.
         self.state.mem_fault_arm_entries = self.state.mem_fault_arm_entries.wrapping_add(1);
         if unmapped {
             self.state.mem_fault_unmapped_routed =

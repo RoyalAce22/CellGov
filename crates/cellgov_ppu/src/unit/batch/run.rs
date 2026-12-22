@@ -1,9 +1,6 @@
 //! The batch loop: its entry, its tap, and the order of its steps.
 //!
 //! The loop resolves one instruction per iteration from the current PC.
-//! It does not batch over precomputed basic-block lengths: the window
-//! state that such a batch carries from one iteration to the next costs
-//! more than the address resolution it removes.
 
 use super::decode::CodeBytes;
 use super::exit::{FaultExit, Retry};
@@ -363,9 +360,8 @@ impl PpuExecutionUnit {
             }
         }
 
-        // Diagnostics are taken before the rollback so they carry
-        // the registers at the break; the window's effects are
-        // discarded like any other mid-window fault.
+        // The fault yield takes its diagnostics before the rollback, so
+        // they carry the registers at the break.
         if self.break_pc == Some(step_pc) {
             if self.break_skip > 0 {
                 self.break_skip -= 1;

@@ -15,9 +15,11 @@ form of a page.
 | [ehci.md](ehci.md) | The EHCI USB host controllers. |
 | [mfc.md](mfc.md) | The MFC: its command queue, its commands and its transfer times. |
 | [ohci.md](ohci.md) | The OHCI USB host controllers. |
-| [ppu.md](ppu.md) | The PPE core: the time base, the MSR, the SPRs, the MMU and floating point. |
-| [ppu_branch.md](ppu_branch.md) | The PPE branch targets, real addressing mode, and the MSR and save-restore registers on an interrupt. |
+| [ppu.md](ppu.md) | The PPE core: the time base, the MSR, the SPRs, the MMU, floating point, and the `sc`, `lq` and unaligned vector encodings. |
+| [ppu_branch.md](ppu_branch.md) | The PPE branch targets, real and 32-bit addressing modes, the MSR on a mode switch, and the MSR and save-restore registers on an interrupt. |
+| [ppu_interrupt.md](ppu_interrupt.md) | The PPE interrupt priority and the mediated external interrupt that lv1 delivers. |
 | [ppu_storage.md](ppu_storage.md) | The PPE storage subsystem: the L1 and L2 caches, the ERAT, the prefetch engine, the store queues and the barriers. |
 | [ppu_timing.md](ppu_timing.md) | The PPE instruction pipeline: fetch, the execution units, microcode, the two threads and the system call path. |
+| [ppu_translation.md](ppu_translation.md) | The PPE address translation: the storage interrupt order, storage protection, the reference and change bits, and aliases. |
 | [rsx.md](rsx.md) | The RSX command stream: the command headers and the semaphore and report methods. |
 | [spu.md](spu.md) | The SPU core: the channels, the mailboxes, the ISA, the clock and the issue costs. |

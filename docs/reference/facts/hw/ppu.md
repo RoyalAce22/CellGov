@@ -2,13 +2,15 @@
 
 The facts of the PPE core that CellGov models: the time base, the
 processor version, the reservation and cache granules, the VSCR, the
-user MSR, the SPR privilege classes, the page table match and the
-floating-point results. They come from the PowerPC books, the CBEA, the
-CBE handbook and the AltiVec PEM, and from captures of the reference
-console. The items that point here are in `cellgov_ps3_abi::hw::ppu`,
-`cellgov_ps3_abi::hw::ppu_supervisor`, `cellgov_ps3_abi::hw::ppu_mmu`,
-`cellgov_ps3_abi::hw::ppu_spr` and `cellgov_ps3_abi::hw::ppc_isa`, and
-in the kernel run and the guest argument block of `cellgov_boot`.
+user MSR, the SPR privilege classes, the page table match, the
+floating-point results and some instruction encodings. They come from
+the PowerPC books, the CBEA, the CBE handbook and the AltiVec PEM, and
+from captures of the reference console. The items that point here are
+in `cellgov_ps3_abi::hw::ppu`, `cellgov_ps3_abi::hw::ppu_supervisor`,
+`cellgov_ps3_abi::hw::ppu_mmu`, `cellgov_ps3_abi::hw::ppu_spr` and
+`cellgov_ps3_abi::hw::ppc_isa`, in the kernel run and the guest
+argument block of `cellgov_boot`, and in the decoder, the state and the
+floating-point arms of `cellgov_ppu`.
 [../README.md](../README.md) gives the form of a page.
 
 ## `CELL_PPU_TIMEBASE_HZ`
@@ -159,3 +161,30 @@ in the kernel run and the guest argument block of `cellgov_boot`.
 | The reference console's `mffs` writes `PPE_MFFS_HIGH_WORD` with the FPSCR 0 and with the FPSCR 0x8000_0003. | `ppu_fpscr_moves` `ppu_fpscr_settle` |
 | `mffs` reads FPSCR bits 20 and 29 as 0 after `mtfsf`, `mtfsfi` or `mtfsb1` writes them. | `ppu_fpscr_ni_write` |
 | With NI written 1, the reference console gives IEEE results. | `ppu_reference_vectors` |
+| With an exception enable bit set, the reference console runs each enabled case of the floating-point instructions to completion. | `ppu_fp_enabled_results` |
+| The reference console runs to completion after an FPSCR move that sets an exception bit and its enable bit together. | `ppu_fpscr_enabled_moves` |
+
+## `sc`
+
+| Fact | Citation |
+| --- | --- |
+| `sc` holds LEV in instruction bits 20:26, bits 5:11 counted from the least significant bit. | [PPC-Book1 p:26 s:2.4.2 System Call Instruction] |
+| LEV values above 1 are reserved. | [PPC-Book3 p:12 s:2.3.1] |
+| Bits 0:5 of the LEV field are a reserved field. | [PPC-Book3 p:12 s:2.3.1] |
+| The processor ignores a reserved field. | [PPC-Book1 p:3 s:1.5.2] |
+| Bit 30 of `sc` is 1, and bit 31 is a reserved field. | [PPC-Book1 p:8 s:1.7.3 SC-Form] |
+
+## `lq`
+
+| Fact | Citation |
+| --- | --- |
+| `lq` is a privileged DQ-form instruction, and RT = RA is an invalid form. | [PPC-Book3 p:92 s:8.4] |
+| On the reference console, an `lq` in problem state ends the process. | `ppu_may_trap_lq` |
+| On the reference console, an `lq` with RT = RA in problem state ends the process. | `ppu_may_trap_lq_rt_ra` |
+
+## The unaligned vector accesses
+
+| Fact | Citation |
+| --- | --- |
+| Table A-9 lists `lvlx` and `stvlx` as the VXU load and store left and `lvrx` and `stvrx` as the VXU load and store right, each with an `l` form. | [CBE-Handbook p:744 s:A.3.3] |
+| On the reference console, the primary-31 words with the extended opcodes 583, 711, 839 and 967 end the process. | `ppu_may_trap_vxo583` `ppu_may_trap_vxo711` `ppu_may_trap_vxo839` `ppu_may_trap_vxo967` |

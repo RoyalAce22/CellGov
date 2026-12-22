@@ -24,10 +24,8 @@ impl PpuExecutionUnit {
     /// - the R and C writes of its table searches.
     ///
     /// The stores and the text reach the effect list once, at the block
-    /// boundary. That keeps apart the two orders a write to the text
-    /// region and a fetch of it can take, with no packet per fetch. A
-    /// thread that translates publishes the stores and the text at real
-    /// addresses.
+    /// boundary, with no packet per fetch. A thread that translates
+    /// publishes the stores and the text at real addresses.
     pub(super) fn close_block(&mut self, effects: &mut Vec<Effect>) {
         let translates = self.translates();
         if translates {
@@ -68,9 +66,6 @@ impl PpuExecutionUnit {
     /// there starts another run.
     #[inline(always)]
     pub(super) fn note_fetch(&mut self, pc: u64) {
-        // Every branch form writes a target with the low two bits
-        // clear, so the sentinel's odd address names no fetch. The
-        // assertion pins that rather than trusting it.
         debug_assert_ne!(pc, NO_FETCH_RUN, "a fetch at the no-run sentinel address");
         if self.fetch_last.checked_add(4) == Some(pc) {
             self.fetch_last = pc;
@@ -82,9 +77,8 @@ impl PpuExecutionUnit {
     /// Drop the runs the block recorded without publishing them.
     ///
     /// A discarded batch retired nothing, so the text it fetched
-    /// reaches no effect list. An open run left behind would instead
-    /// publish at the next block's boundary, naming addresses that
-    /// block never fetched.
+    /// reaches no effect list. An open run left behind would publish at
+    /// the next block's boundary.
     pub(super) fn drop_fetch_runs(&mut self) {
         self.fetch_last = NO_FETCH_RUN;
         self.fetch_runs.clear();
@@ -92,17 +86,13 @@ impl PpuExecutionUnit {
 
     /// Close the run in flight and open one at `pc`.
     ///
-    /// Cold: a block reaches it once, plus once per branch it takes.
-    /// Past [`FETCH_RUNS_MAX`] runs it stops tracking them apart and
-    /// keeps one span, which is what a loop body would otherwise cost
-    /// a run per iteration.
+    /// Cold: a block reaches it once, plus once for each branch that it
+    /// takes. Past [`FETCH_RUNS_MAX`] runs it keeps one span, so a loop
+    /// body costs no run per iteration.
     ///
     /// A translating thread keeps one span only when one fetch
-    /// translation holds all of it. A wider span names effective
-    /// addresses the block did not fetch, which have no real address,
-    /// and every address an effect carries is real. Otherwise its runs
-    /// stay apart and the block keeps each run once, so a loop body
-    /// costs no run per iteration.
+    /// translation holds all of it, because every address that an effect
+    /// carries is real. Otherwise the block keeps each run once.
     #[cold]
     fn start_fetch_run(&mut self, pc: u64) {
         if self.fetch_last == NO_FETCH_RUN {

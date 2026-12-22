@@ -130,15 +130,8 @@ impl PpuExecutionUnit {
         }
     }
 
-    /// Applies the runtime's committed inputs and clears the clock-read flag.
-    ///
-    /// The inputs the runtime committed since the last batch:
-    /// - the reservation clear
-    /// - a syscall return
-    /// - whether the unit left the PPE since its last step
-    /// - register writes
-    /// - the CR fields that the hypervisor's compares set
-    /// - the PPE sibling count
+    /// Applies the inputs the runtime committed since the last batch, and
+    /// clears the clock-read flag.
     #[inline]
     fn apply_committed_inputs(&mut self, ctx: &ExecutionContext<'_>) {
         // Cross-unit reservation clear: committed table is authoritative.
@@ -244,9 +237,8 @@ impl PpuExecutionUnit {
         self.drop_fetch_runs();
         self.apply_committed_inputs(ctx);
 
-        // Taken after the runtime's committed inputs (syscall return,
-        // register writes) are applied: a mid-batch rollback must not
-        // undo state the commit pipeline already owns.
+        // The entry comes after the committed inputs, so a rollback
+        // inside the batch keeps the state that the commit pipeline owns.
         let entry = BatchEntry {
             snapshot: (max_budget > 1).then(|| self.state.clone()),
             hashes: self.per_step_hashes.len(),

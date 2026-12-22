@@ -1,23 +1,18 @@
 //! Resolves the number of each LV1 hypercall site over the control-flow
 //! graph of all the executable segments of one ELF.
 //!
-//! The walk goes backward from `sc` along every path that can reach it.
-//! A path steps back over a fall-through or over a direct branch, and a
-//! direct branch may come from another segment. An absolute branch that
-//! may run in real mode also reaches the word at the real address of its
-//! target. A `bcctr` or `bclr` that may run in 32-bit mode also reaches
-//! the word at the low-order 32 bits of its target. Each path must end at
-//! an `li r11` that loads the same constant. Some paths end where the
-//! walk cannot see r11:
+//! The walk goes backward from `sc` over fall-throughs and direct
+//! branches, across segments. Each path must end at an `li r11` that
+//! loads the same constant. A path that ends at one of these words leaves
+//! the site unresolved:
 //! - a word that may write r11;
 //! - a call, which may change r11 before it returns;
 //! - a word that control can enter in another way, which
 //!   [`crate::indirect_entry`] bounds.
 //!
-//! Each of these leaves the site unresolved. A `bcctr`, `bclr` or `rfid`
-//! whose target the bound lost leaves every site unresolved. A path also
-//! ends at a word that nothing enters, such as a `nop` after `blr`. That
-//! path loads no constant.
+//! A `bcctr`, `bclr` or `rfid` whose target the bound lost leaves every
+//! site unresolved. A path that ends at a word that nothing enters, such
+//! as a `nop` after `blr`, loads no constant.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -93,8 +88,7 @@ impl Code {
     /// The real address of a word is its address without EA bits 0 and 1.
     /// The kernel run loads each kernel segment at that real address.
     ///
-    /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
-    /// [PPC-Book3 p:30 s:4.2.6.2] The offset real mode mechanism compares EA bits 2:63 with the RMLR limit and ORs them with the RMOR offset.
+    /// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Real addressing mode` and `Offset real mode`.
     pub(crate) fn real_aliases(&self, address: u64) -> impl Iterator<Item = u64> + '_ {
         real_forms(address).filter(|&alias| self.holds(alias))
     }
@@ -102,15 +96,11 @@ impl Code {
     /// The address of each word that a `bcctr` or `bclr` in real mode can
     /// enter with `target` in CTR or LR.
     ///
-    /// With MSR\[SF\] and MSR bit 1 at 0, the branch takes only the
-    /// low-order 32 bits of the target. So the words are these:
-    /// - each word at the real address of the target word;
-    /// - each word at the real address of its low word.
+    /// In 32-bit mode the branch takes only the low-order 32 bits of the
+    /// target. So the list holds each word at the real address of the
+    /// target word and of its low word, and can hold a word more than once.
     ///
-    /// The list can hold a word more than once.
-    ///
-    /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
-    /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
+    /// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Branch target address` and `Real addressing mode`.
     pub(crate) fn real_branch_aliases(&self, target: u64) -> impl Iterator<Item = u64> + '_ {
         self.real_aliases(target & !0b11)
             .chain(self.real_aliases(low_word(target)))
@@ -120,8 +110,7 @@ impl Code {
 /// The four addresses that have the real address of `address`: `address`
 /// with each value of EA bits 0 and 1.
 ///
-/// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
-/// [PPC-Book3 p:30 s:4.2.6.2] The offset real mode mechanism compares EA bits 2:63 with the RMLR limit and ORs them with the RMOR offset.
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Real addressing mode` and `Offset real mode`.
 pub(crate) fn real_forms(address: u64) -> impl Iterator<Item = u64> {
     let real = address & !REAL_MODE_IGNORED_EA;
     (0..4u64).map(move |bits| real | (bits << REAL_MODE_IGNORED_EA.trailing_zeros()))
@@ -146,17 +135,10 @@ enum Flow {
 /// `bound` holds the words that control may enter other than by a
 /// direct branch or a fall-through. `real_mode_starts` holds the words
 /// where control enters in real mode at the ELF entry or at an
-/// interrupt. The scan adds the words that the real-mode switches of
-/// `bound` enter.
+/// interrupt.
 ///
-/// An unbounded switch of `bound` can put control into real mode at any
-/// word, so then every word may run in real mode. A `bcctr` or `bclr`
-/// that may run in real mode can reach each word that
-/// [`real_indirect_words`] gives. A `bcctr` or `bclr` that may run in
-/// 32-bit mode, and an unbounded 32-bit switch of `bound`, can reach each
-/// word that [`low_indirect_words`] gives. A `bcctr`, `bclr` or `rfid`
-/// whose target `bound` lost can enter any word in either mode, so it
-/// leaves every site unresolved.
+/// An unbounded switch of `bound` makes every word a real-mode word. A
+/// lost target of `bound` leaves every site unresolved.
 pub(crate) fn scan(
     code: &Code,
     bound: &IndirectBound,
@@ -209,15 +191,10 @@ pub(crate) fn scan(
 /// - each word that [`return_aliases`] gives for a branch in
 ///   `real_mode`, where a `bclr` in real mode returns from that call.
 ///
-/// A real-mode switch reaches the word at the real address of its
-/// target, and an indirect branch in real mode reaches the words that
-/// [`Code::real_branch_aliases`] gives. The entries of `bound` miss those
-/// words when no segment holds the target address itself. They also miss
-/// some targets, such as the word after a call, where a `bclr` returns.
+/// The entries of `bound` miss these words when no segment holds the
+/// target address itself, and miss the word after a call.
 ///
-/// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00, and `bcctr` reaches CTR0:61 || 0b00.
-/// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
-/// [PPC-Book1 p:15 s:1.12] A change from 64-bit mode to 32-bit mode sets the high-order 32 bits of the next instruction address to 0.
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Indirect branches and LR`, `Real addressing mode` and `32-bit mode addresses`.
 fn entered(code: &Code, bound: &IndirectBound, real_mode: &RealMode) -> BTreeSet<u64> {
     let mut entries = bound.entries.clone();
     entries.extend(switched_words(code, bound));
@@ -357,9 +334,8 @@ pub(crate) fn low_word(address: u64) -> u64 {
 
 /// The address of the last word below 4 GiB.
 ///
-/// In 32-bit mode the effective address is the low-order 32 bits of the
-/// 64-bit result. So a word that runs in 32-bit mode has a fetch address
-/// at or below this address, and the word after it is the word at 0.
+/// A word that runs in 32-bit mode has a fetch address at or below this
+/// address, and the word after it is the word at 0.
 ///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
 pub(crate) const LAST_LOW_WORD: u64 = 0xFFFF_FFFC;
@@ -367,10 +343,9 @@ pub(crate) const LAST_LOW_WORD: u64 = 0xFFFF_FFFC;
 /// Whether the word at `address` lies above 4 GiB and has a real address
 /// at or below [`LAST_LOW_WORD`].
 ///
-/// With MSR\[IR\] at 0 such a word runs at its real address. So it can
-/// run in 32-bit mode, but only in real mode.
+/// Such a word can run in 32-bit mode only in real mode.
 ///
-/// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, section `Real addressing mode`.
 fn high_with_low_real(address: u64) -> bool {
     address > LAST_LOW_WORD && address & !REAL_MODE_IGNORED_EA <= LAST_LOW_WORD
 }
@@ -387,11 +362,7 @@ fn high_with_low_real(address: u64) -> bool {
 ///   [`real_forms`] gives for the low-order 32 bits of `target`, when
 ///   their real address is not the real address of `target`.
 ///
-/// Another word above 4 GiB runs only in 64-bit mode, so its branch
-/// reaches only `target`.
-///
-/// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
-/// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `32-bit mode addresses` and `Branch target address`.
 pub(crate) fn direct_reach(address: u64, target: u64) -> impl Iterator<Item = u64> {
     let low = low_word(target);
     let real = high_with_low_real(address) && low != target & !REAL_MODE_IGNORED_EA;
@@ -408,9 +379,7 @@ pub(crate) fn direct_reach(address: u64, target: u64) -> impl Iterator<Item = u6
 ///   after a word that [`high_with_low_real`] holds at the real address
 ///   [`LAST_LOW_WORD`].
 ///
-/// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
-/// [PPC-Book1 p:15 s:1.12] In 32-bit mode, a branch with LK = 1 places its effective address into LR with the high-order 32 bits at 0.
-/// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `32-bit mode addresses` and `Indirect branches and LR`.
 pub(crate) fn next_words(address: u64) -> impl Iterator<Item = u64> {
     let wraps_real =
         high_with_low_real(address) && address & !REAL_MODE_IGNORED_EA == LAST_LOW_WORD;
@@ -439,11 +408,8 @@ fn previous_words(address: u64) -> impl Iterator<Item = u64> {
 /// Whether the step from the word at `address` to `to` runs only in
 /// 32-bit real mode, where `step` is its step in 64-bit mode.
 ///
-/// A word above 4 GiB runs in 32-bit mode only in real mode. So each of
-/// its steps that [`direct_reach`] or [`next_words`] gives, other than
-/// `step`, goes to a real address. When no segment holds that address,
-/// control leaves the held code only if the word can run in 32-bit mode,
-/// as [`leaves_in_real_mode32`] finds it.
+/// Each step of a word above 4 GiB that [`direct_reach`] or
+/// [`next_words`] gives, other than `step`, goes to a real address.
 pub(crate) fn real_mode32_step(address: u64, step: u64, to: u64) -> bool {
     address > LAST_LOW_WORD && to != step
 }
@@ -457,15 +423,10 @@ pub(crate) fn real_mode32_step(address: u64, step: u64, to: u64) -> bool {
 /// walk reaches a `bcctr` or `bclr`, control can run any word in 32-bit
 /// mode.
 ///
-/// The walk also goes to each word at the real address of each step. An
-/// `mtmsr` can clear MSR\[IR\] and keep 32-bit mode. In real mode a step
-/// goes to its real address, also when no segment holds the step address
-/// itself.
+/// An `mtmsr` can clear MSR\[IR\] and keep 32-bit mode, so the walk also
+/// goes to each word at the real address of each step.
 ///
-/// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
-/// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
-/// [PPC-Book3 p:91 s:8.3] `mtmsr` with L = 0 sets MSR\[IR\] from RS and does not alter the high-order 32 bits of the MSR.
-/// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `32-bit mode addresses`, `Branch target address`, `MSR on a mode switch` and `Real addressing mode`.
 pub(crate) fn leaves_in_real_mode32(code: &Code, mode32: &BTreeSet<u64>, unbounded: bool) -> bool {
     let any_word = || {
         code.segments
@@ -522,30 +483,20 @@ fn leaves_in_real_mode32_at(code: &Code, address: u64, raw: u32) -> bool {
 /// Whether a `bcctr` or `bclr` of `code` may run in 32-bit mode, with
 /// MSR\[SF\] and MSR bit 1 at 0.
 ///
-/// Only an `rfid`, an `hrfid` or an `mtmsrd` can clear the two bits. The
-/// scan does not follow HSRR0 and HSRR1, so it takes each `hrfid` as an
-/// unbounded 32-bit switch. A branch, an `mtmsr`
-/// and the return of an `sc` keep the bits. An interrupt sets MSR\[SF\]
-/// to 1. The kernel run starts thread 0 with MSR\[SF\] at 1. So a branch
-/// may run in 32-bit mode in one of these cases:
+/// Only an `rfid`, an `hrfid` or an `mtmsrd` can clear the two bits, and
+/// the kernel run starts thread 0 with MSR\[SF\] at 1. The scan does not
+/// follow HSRR0 and HSRR1, so it takes each `hrfid` as an unbounded
+/// 32-bit switch. A branch may run in 32-bit mode in one of these cases:
 /// - control can reach it from a word of
 ///   [`IndirectBound::mode32_switches`] by fall-throughs and direct
 ///   branches;
 /// - an unbounded 32-bit switch of `bound` can put control at any word.
 ///
-/// A path from a switch word leaves the fall-throughs and direct
-/// branches only at a `bcctr` or `bclr`, so the walk stops at the first
-/// one.
+/// The walk stops at the first `bcctr` or `bclr`. It also goes to each
+/// word at the real address of each step, because an `mtmsr` can clear
+/// MSR\[IR\] and keep 32-bit mode.
 ///
-/// The walk also goes to each word at the real address of each step. An
-/// `mtmsr` can clear MSR\[IR\] and keep 32-bit mode. In real mode a step
-/// goes to its real address, which a segment can hold at another form.
-///
-/// [PPC-Book3 p:91 s:8.3] `mtmsr` with L = 0 sets MSR\[IR\] from RS and does not alter the high-order 32 bits of the MSR.
-/// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
-/// [PPC-Book3 p:13 s:2.3] `hrfid` places the OR of HSRR1 bits 0 and 1 into MSR\[SF\].
-/// [PPC-Book3 p:62 s:5.4] An interrupt sets MSR bits IR and DR to 0 and MSR bit SF to 1.
-/// [PPC-Book1 p:25 s:2.4] The registers that `bclr` and `bcctr` alter are CTR and LR, so the MSR at the target is the MSR at the branch.
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `MSR on a mode switch`, `Real addressing mode` and `Indirect branches and LR`.
 pub(crate) fn branches_in_mode32(code: &Code, bound: &IndirectBound) -> bool {
     if !bound.unbounded_mode32_switches.is_empty() {
         return code
@@ -578,8 +529,7 @@ pub(crate) fn branches_in_mode32(code: &Code, bound: &IndirectBound) -> bool {
 
 /// The address of the word after each branch of `code` that links.
 ///
-/// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
-/// [PPC-Book1 p:25 s:2.4] `bclr` and `bcctr` with LK = 1 also set LR to CIA + 4.
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, section `Indirect branches and LR`.
 fn return_points(code: &Code) -> impl Iterator<Item = u64> + '_ {
     code.segments
         .iter()
@@ -593,11 +543,9 @@ fn return_points(code: &Code) -> impl Iterator<Item = u64> + '_ {
 /// `calls` takes.
 ///
 /// A `bclr` in real mode that returns from such a call enters these
-/// words. The return point is the word after the branch.
+/// words.
 ///
-/// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
-/// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
-/// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Indirect branches and LR` and `Real addressing mode`.
 pub(crate) fn return_aliases<'a>(
     code: &'a Code,
     calls: impl Fn(u64) -> bool + 'a,
@@ -657,13 +605,10 @@ fn branch_sources(code: &Code, real_mode: &RealMode) -> BTreeMap<u64, Vec<u64>> 
 /// reach, or no words when `raw` is not a direct branch.
 ///
 /// The branch reaches each address that [`direct_reach`] gives. When
-/// `real_mode` is set, the branch may run in real mode. The branch there
-/// also reaches each word whose real address is the real address of one
-/// of those addresses. A relative target has the same real address at
-/// each form of the branch word.
+/// `real_mode` is set, it also reaches each word whose real address is
+/// the real address of one of those addresses.
 ///
-/// [PPC-Book1 p:24 s:2.4] `b` and `bc` reach CIA + EXTS(displacement), or EXTS(displacement) when AA = 1.
-/// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `CTR loop count` and `Real addressing mode`.
 fn direct_targets(code: &Code, address: u64, raw: u32, real_mode: bool) -> BTreeSet<u64> {
     let mut targets = BTreeSet::new();
     let reached = direct_target(address, raw)
@@ -683,12 +628,12 @@ fn direct_targets(code: &Code, address: u64, raw: u32, real_mode: bool) -> BTree
 /// Each word of `code` that a real-mode fall-through enters at another
 /// form of its address, with the words that fall through into it.
 ///
-/// A word in `real_mode` falls through to the real address of each of
-/// its [`next_words`]. A segment can hold that real address at another
-/// form, which [`previous_words`] does not give. A word that ends real
-/// mode, as [`real_mode_words`] finds it, falls through in another mode.
+/// A segment can hold the real address of a [`next_words`] address at
+/// another form, which [`previous_words`] does not give. A word that ends
+/// real mode, as [`real_mode_words`] finds it, falls through in another
+/// mode.
 ///
-/// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, section `Real addressing mode`.
 fn real_fall_sources(
     code: &Code,
     real_mode: &RealMode,
@@ -720,27 +665,17 @@ fn real_fall_sources(
 ///   [`IndirectBound::closed_branches`], an indirect branch to each word
 ///   that [`real_indirect_words`] gives.
 ///
-/// A closed branch reaches only the targets of the words that wrote its
-/// CTR or LR constants, and the walk takes those from the writers.
+/// The set does not hold a word that runs in real mode only after an
+/// unbounded switch, which [`scan`] handles. Each `hrfid` is such a
+/// switch, because the scan does not follow HSRR0 and HSRR1.
 ///
-/// An indirect branch reaches each word that [`Code::real_branch_aliases`]
-/// gives for its target. The set does not hold a word
-/// that runs in real mode only after an unbounded switch, which [`scan`]
-/// handles. The scan does not follow HSRR0 and HSRR1, so each `hrfid` is
-/// such a switch.
+/// The walk does not fall through an `rfid`, an `hrfid` or a word of
+/// [`IndirectBound::translation_on`]. Their next word runs in real mode
+/// only as the target of a real-mode switch, which `starts` holds.
 ///
-/// An `rfid` or an `hrfid` does not fall through. Its next word runs in
-/// real mode only as the target of a real-mode switch, which `starts`
-/// holds. The walk does not fall through a word of
-/// [`IndirectBound::translation_on`] either, because the next word runs
-/// with MSR\[IR\] at 1.
-///
-/// The walk also follows LR. After a real-mode branch that links, LR
-/// holds a return point: the word after a branch that links. The walk
-/// closes a `bclr` that each real-mode path reaches with a return point
-/// in LR. Such a `bclr` reaches only the words at the real address of a
-/// return point, and the walk reaches those words from the call. LR can
-/// hold any other value in these cases:
+/// The walk closes a `bclr` that each real-mode path reaches with a
+/// return point in LR, and reaches those return words from the call. LR
+/// can hold any other value in these cases:
 /// - at a word of `starts`, which an interrupt or a switch enters;
 /// - after an `mtlr`, an `sc`, a word that does not decode or a word
 ///   that the PPE does not implement;
@@ -749,15 +684,7 @@ fn real_fall_sources(
 ///   that target;
 /// - at a word that an open `bcctr` or `bclr` can reach.
 ///
-/// A routine that a real-mode call enters returns to the word after
-/// the call with that return point in LR, as the bound takes a call to
-/// return.
-///
-/// [PPC-Book1 p:25 s:2.4] The registers that `bclr` and `bcctr` alter are CTR and LR, so the MSR at the target is the MSR at the branch.
-/// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
-/// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
-/// [PPC-Book1 p:81 s:3.3.13] `mtlr` copies RS into LR.
-/// [PPC-Book3 p:4 s:1.6.1] `mtmsr` and `mtmsrd` with L = 0 are context synchronizing, so the words that follow them are fetched and run in the context that they establish.
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Indirect branches and LR`, `CTR loop count` and `MSR on a mode switch`.
 fn real_mode_words(code: &Code, starts: &BTreeSet<u64>, bound: &IndirectBound) -> RealMode {
     let mut reached = BTreeSet::new();
     let mut any_lr = BTreeSet::new();

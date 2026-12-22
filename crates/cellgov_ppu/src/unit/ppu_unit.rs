@@ -64,12 +64,9 @@ pub struct PpuExecutionUnit {
     pub(super) shadow_misses: u64,
     /// Start of the run of text the block is fetching from now.
     ///
-    /// A fetch reads the text region whether or not the shadow answers
-    /// it: a committed write there drives `invalidate_code` over the
-    /// slot, so the next fetch takes the new bytes. Fetch is the
-    /// highest-frequency read a boot has, so a straight run costs one
-    /// compare and one store per instruction here and one read intent at
-    /// the block boundary.
+    /// A fetch reads the text region also when the shadow answers it. A
+    /// straight run costs one compare and one store per instruction here,
+    /// and one read intent at the block boundary.
     pub(super) fetch_start: u64,
     /// Address of the last word of that run, or [`NO_FETCH_RUN`] when
     /// the block has none.
@@ -81,11 +78,8 @@ pub struct PpuExecutionUnit {
     /// `fetch_last` hold: the first byte and the last word of each.
     ///
     /// A branch closes a run and opens another. Past
-    /// [`FETCH_RUNS_MAX`](super::fetch::FETCH_RUNS_MAX) the block stops
-    /// tracking them apart and reports one span covering every address
-    /// it fetched, which is what a loop body would otherwise cost a run
-    /// per iteration. A translating thread keeps one span only inside
-    /// one fetch translation, and otherwise keeps each run once.
+    /// [`FETCH_RUNS_MAX`](super::fetch::FETCH_RUNS_MAX) runs the block
+    /// keeps one span or each run once, as `start_fetch_run` decides.
     pub(super) fetch_runs: Vec<(u64, u64)>,
     pub(super) store_buf: StoreBuffer,
     /// The translations a thread with supervisor registers made. A

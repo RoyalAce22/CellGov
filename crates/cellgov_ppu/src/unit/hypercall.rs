@@ -109,11 +109,8 @@ impl PpuExecutionUnit {
     /// The registers at the thread's next instruction boundary, or `None`
     /// for a thread with no supervisor registers.
     ///
-    /// The decrementer reads the latest of three time bases, as the
-    /// thread's own read at `tick` does:
-    /// - the time base of `tick`;
-    /// - the time base that the thread last read;
-    /// - `time_base`, the highest time base that any unit read.
+    /// The decrementer reads at the time base of
+    /// [`Self::boundary_read_time_base`].
     pub(super) fn registers_at_boundary(
         &self,
         tick: GuestTicks,
@@ -131,15 +128,13 @@ impl PpuExecutionUnit {
     /// The guest tick at which the thread's decrementer reaches 0, or
     /// `None` for a thread with no supervisor registers.
     ///
-    /// The decrementer reads at the time base of
-    /// [`Self::registers_at_boundary`]. The deadline is that time base plus
-    /// the decrementer, sign-extended, as lv1 arms the wake of a paused
+    /// The deadline is the time base of [`Self::boundary_read_time_base`]
+    /// plus the decrementer, sign-extended, as lv1 arms the wake of a paused
     /// thread [OFW-4.93 lv1 a:0x2C6110-0x2C613C]. The answer is the first
     /// tick whose time base reaches the deadline, and never before `tick`.
     ///
-    /// A decrementer that reads 0 or negative gives `tick`: the thread
-    /// already reads its time base at or past the deadline, also when that
-    /// time base leads the time base of `tick`.
+    /// A decrementer that reads 0 or negative gives `tick`, also when the
+    /// thread's time base leads the time base of `tick`.
     ///
     /// [PPC-Book3 p:80 s:6.3] The DEC counts down at the time-base frequency.
     pub(super) fn decrementer_zero_tick(

@@ -27,23 +27,18 @@
 //!
 //! # Collision bound
 //!
-//! [`cellgov_mem::hash`] holds the arithmetic, the 2^-64 bound for two
-//! distinct lane vectors and the conditions that the bound needs. For
-//! these lanes:
+//! [`cellgov_mem::hash`] holds the arithmetic and the 2^-64 bound for two
+//! distinct lane vectors. The bound for a pair of states is 2^-63,
+//! because the supervisor lane is itself a Multilinear-128 hash under
+//! its own keys. Every other lane encodes its field fixed-length and
+//! injectively; the reservation takes two lanes, so a state with no
+//! reservation and a reservation of line 0 give different vectors.
 //!
-//! - The lane encoding is fixed-length and injective, except for the
-//!   supervisor lane. The reservation takes two lanes, so no reservation
-//!   and a reservation of line 0 give different vectors. The supervisor
-//!   lane holds a Multilinear-128 hash of the supervisor block under its
-//!   own keys. Two distinct blocks give the same lane with a probability
-//!   of at most 2^-64, so the bound for a pair of states is 2^-63.
-//! - The keys are distinct and nonzero. [LemireKaser2014 p:4 s:3] The
-//!   theorem draws each key uniformly and does not need this; the check
-//!   rejects a fixed key that ignores a lane or makes two lanes
-//!   interchangeable. The tests also check that for each pair of
-//!   multiplier keys, the sum and the difference are nonzero modulo
-//!   2^65. This excludes, for these keys, the case where two lanes that
-//!   each change in bit 63 cancel.
+//! The tests check that the keys are distinct and nonzero, and that the
+//! sum and the difference of each pair of multiplier keys are nonzero
+//! modulo 2^65, so that no two lanes that each change in bit 63 cancel.
+//! [LemireKaser2014 p:4 s:3] The theorem draws each key uniformly and
+//! does not need these checks.
 
 use cellgov_exec::PpuFingerprint;
 use cellgov_ps3_abi::hw::ppu::{FPR_COUNT, GPR_COUNT, VR_COUNT};

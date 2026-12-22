@@ -180,11 +180,10 @@ pub struct PpuState {
     /// Instrument counter (hash-excluded): `stwcx.` retirements. A
     /// buffer-full retry or a fault does not count.
     pub stwcx_executed: u64,
-    /// Instrument counter (hash-excluded): every entry to the
-    /// `ExecuteVerdict::MemFault` arm. Paired with
-    /// [`Self::mem_fault_unmapped_routed`] to witness the catch-all
-    /// `debug_assert!` in `lib.rs` (`arm_entries == unmapped_routed`
-    /// proves the catch-all stayed silent).
+    /// Instrument counter (hash-excluded): entries to the
+    /// `ExecuteVerdict::MemFault` arm. It equals
+    /// [`Self::mem_fault_unmapped_routed`] while the catch-all
+    /// `debug_assert!` in `lib.rs` stays silent.
     pub mem_fault_arm_entries: u64,
     /// Instrument counter (hash-excluded): `MemError::Unmapped`
     /// discriminator, the path the catch-all `debug_assert!` protects.
@@ -211,10 +210,11 @@ pub struct PpuState {
     /// The MSR bits FP and VXU that a thread with no supervisor
     /// registers set by use of the unit.
     ///
-    /// In the `lv1_sc_unit_use` capture (CECH-2001A, 4.93 CEX), the SRR1
-    /// that lv1 returns in r12 for an `sc` with LEV = 1 holds each unit
-    /// bit after the thread's first instruction on that unit, until the
-    /// thread wakes from a blocking LV2 call.
+    /// lv1 returns each unit bit in the SRR1 of an `sc` with LEV = 1, from
+    /// the thread's first use of the unit until it wakes from a blocking
+    /// LV2 call.
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu.md`, section `GAME_THREAD_MSR`.
     units_used: u64,
     /// The Multilinear-128 accumulator of the hashed lanes outside the
     /// register banks, which keep their own. Each setter of a hashed lane adds

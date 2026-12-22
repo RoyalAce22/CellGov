@@ -1,18 +1,12 @@
 //! The table lookup of a touch (`dcbt` or `dcbtst`) on a translating
 //! thread.
 //!
-//! [CBE-Handbook p:145 s:6.1.6.2] A touch acts like a load for the cache hierarchy and the TLB, with the exceptions below.
-//!
-//! The exceptions are:
-//! - a segment or page fault cancels the touch, and the touch takes no
-//!   interrupt;
-//! - a TLB miss in hardware table-lookup mode reloads the TLB and sets
-//!   the R bit of the entry that the search matches;
-//! - a page that the page protection refuses, a caching-inhibited page or
-//!   a guarded page cancels the touch, and the touch reloads no cache.
-//!
+//! A touch looks up its page as a load does. A fault, a caching-inhibited
+//! page or a guarded page cancels the touch, which takes no interrupt.
 //! CellGov models hardware table-lookup mode only (LPCR\[TL\] = 0), so the
 //! software table-lookup case of the Handbook does not occur.
+//!
+//! Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The table lookup of a touch`.
 
 use super::regions::RegionTable;
 use crate::mmu::Access;
