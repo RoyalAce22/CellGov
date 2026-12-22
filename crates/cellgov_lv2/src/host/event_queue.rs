@@ -1,6 +1,5 @@
 //! LV2 dispatch for event queues. Each queue buffers four-word events in FIFO order.
 //! A send must stage the event payload before it wakes a parked receiver.
-//! The wake path requires a payload.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -17,11 +16,12 @@ use cellgov_time::GuestTicks;
 
 impl Lv2Host {
     /// Registers a queue by its nonzero IPC key for `sys_event_port_connect_ipc`.
+    /// A size of zero selects 127 entries.
     ///
     /// # Errors
     ///
     /// - `CELL_ENOMEM` when the queue table rejects the ID.
-    /// - `CELL_EEXIST` when `ipc_key` is already registered.
+    /// - `CELL_EEXIST` when another queue uses `ipc_key`.
     /// - `CELL_EAGAIN` when the kernel ID table is full.
     pub(super) fn dispatch_event_queue_create(
         &mut self,
@@ -191,11 +191,15 @@ impl Lv2Host {
         }
     }
 
-    /// Destroys a queue. In [`SYS_EVENT_QUEUE_DESTROY_FORCE`] mode, each parked receiver wakes with `CELL_ECANCELED`.
+    /// Destroys a queue.
+    ///
+    /// In [`SYS_EVENT_QUEUE_DESTROY_FORCE`] mode, each parked receiver wakes with `CELL_ECANCELED`.
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` for a mode other than 0 or [`SYS_EVENT_QUEUE_DESTROY_FORCE`], before the ID check.
+    /// The host checks `mode` before the queue ID.
+    ///
+    /// - `CELL_EINVAL` for a mode other than 0 or [`SYS_EVENT_QUEUE_DESTROY_FORCE`].
     /// - `CELL_ESRCH` for an unknown queue.
     /// - `CELL_EBUSY` for mode 0 while a receiver waits on the queue.
     ///
@@ -237,7 +241,7 @@ impl Lv2Host {
 
     /// Checks that a queue does not hold buffered events and parked receivers at the same time.
     ///
-    /// Call before a receive drains the queue and can hide the invariant break.
+    /// Call before draining the queue. A drain can hide an invariant break.
     fn note_event_queue_mutual_exclusion(&mut self, id: u32) {
         if let Some((payloads, waiters)) = self.state.event_queues.mutual_exclusion_break(id) {
             self.log_invariant_break(
@@ -252,7 +256,7 @@ impl Lv2Host {
 
     /// Delivers the event in `r4` through `r7`, immediately or at wake.
     ///
-    /// The receive wrapper in `libaudio.prx` builds its event from those registers and ignores the scratch pointer.
+    /// The host does not write to `out_ptr`.
     pub(super) fn dispatch_event_queue_receive(
         &mut self,
         id: u32,
@@ -308,7 +312,7 @@ impl Lv2Host {
         requester: UnitId,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
-        // Check that each output byte range is representable before removing events.
+        // Validate output ranges before draining the queue so invalid ranges leave its events intact.
         if ByteRange::new(GuestAddr::new(count_out as u64), 4).is_none() {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         }

@@ -26,10 +26,9 @@ impl BootSink for ConsoleSink {
     }
 }
 
-/// Warn with the first LV2 host invariant break of the boot.
+/// Reports the first LV2 host invariant break during the boot.
 ///
-/// The host records each break without printing it. The bench witness reader
-/// skips this line because it has no `BENCH_` prefix.
+/// The bench witness reader skips this warning because it has no `BENCH_` prefix.
 pub(crate) fn warn_first_invariant_break(rt: &cellgov_core::Runtime, sink: &dyn BootSink) {
     if let Some(line) = rt.lv2_host().observability().first_invariant_break_line() {
         sink.warn(&line);

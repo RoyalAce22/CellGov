@@ -15,11 +15,11 @@ const PROTECTED: DeleteRegion = DeleteRegion::Refused(DELETE_REGION_PROTECTED_ST
 /// A protection word other than [`PROTECTION_ON`].
 const OFF: u64 = 0;
 
-/// Device 1 lists 4 regions, and entry 0 of each holds the rights 3.
-/// Region 1 of device 3, at sector 8, holds the rights 0xB in entry 0.
-/// The entries come from `lv1_storage_get_region_acl`.
 #[test]
 fn delete_region_runs_the_managers_checks_in_lv1s_order() {
+    // Device 1 has four regions. Entry 0 of each region has access rights `3`.
+    // Entry 0 of device 3, region 1 (sector 8), has access rights `0xB`.
+    // The entries come from `lv1_storage_get_region_acl`.
     let cases: &[(&str, u64, u64, u64, DeleteRegion)] = &[
         ("region -1", 1, PROTECTION_ON, u64::MAX, BAD_REGION),
         (
@@ -118,11 +118,11 @@ fn delete_region_runs_the_managers_checks_in_lv1s_order() {
     }
 }
 
-/// The check tests entry 0 only, skips the rights -1 and region 0, and
-/// reads the rights of an unused entry 0 [OFW-4.93 lv1 a:0x25CAD0]
-/// [OFW-4.93 lv1 a:0x25CD00-0x25CD1C]. Both regions hold the entries.
 #[test]
 fn the_protection_check_reads_entry_0_of_a_region_other_than_0() {
+    // [OFW-4.93 lv1 a:0x25CAD0]
+    // [OFW-4.93 lv1 a:0x25CD00-0x25CD1C].
+    // The fixture gives both regions the same access list.
     let with = |entries: [Option<AccessEntry>; 2]| -> DeviceAccess {
         let mut list: AccessList = [None; 8];
         list[..2].copy_from_slice(&entries);

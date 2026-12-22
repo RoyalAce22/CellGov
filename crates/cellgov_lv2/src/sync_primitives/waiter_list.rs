@@ -21,12 +21,12 @@ impl WaiterList {
         }
     }
 
-    /// Append `id` to the waiter list.
+    /// Adds `id` to the waiter list.
     ///
     /// The duplicate check scans the list in O(n) time.
     ///
     /// # Errors
-    /// [`DuplicateEnqueue`] if `id` is already parked.
+    /// Returns [`DuplicateEnqueue`] if `id` is already in the list.
     #[must_use = "duplicate enqueue is a programming error; the caller must handle it"]
     pub fn enqueue(&mut self, id: PpuThreadId) -> Result<(), DuplicateEnqueue> {
         if self.queue.iter().any(|&existing| existing == id) {
@@ -36,7 +36,7 @@ impl WaiterList {
         Ok(())
     }
 
-    /// Remove the first waiter in FIFO order.
+    /// Removes and returns the first waiter.
     pub fn dequeue_one(&mut self) -> Option<PpuThreadId> {
         self.queue.pop_front()
     }
@@ -51,7 +51,7 @@ impl WaiterList {
         self.queue.iter().any(|&existing| existing == id)
     }
 
-    /// Remove the waiters in `threads` and return their ids in enqueue order.
+    /// Removes the waiters in `threads` and returns their IDs in enqueue order.
     ///
     /// The other waiters keep their order.
     #[must_use = "the removed ids are the only record that these waiters were unparked"]
@@ -71,7 +71,7 @@ impl WaiterList {
         removed
     }
 
-    /// Remove `id` and keep the other waiters in order.
+    /// Removes `id` and keeps the other waiters in order.
     pub fn remove(&mut self, id: PpuThreadId) -> bool {
         if let Some(pos) = self.queue.iter().position(|&existing| existing == id) {
             self.queue.remove(pos);
@@ -91,7 +91,7 @@ impl WaiterList {
         self.queue.is_empty()
     }
 
-    /// Iterate over waiters in enqueue order.
+    /// Iterates over waiters in enqueue order.
     pub fn iter(&self) -> impl Iterator<Item = PpuThreadId> + '_ {
         self.queue.iter().copied()
     }

@@ -15,18 +15,15 @@ impl Lv2Host {
     ///
     /// `pOpt->cmd & 0xF` selects the phase:
     ///
-    /// 1. Phase 1 moves an `Initialized` module to `Starting` and hands
-    ///    the caller the entry to invoke. CellGov runs every firmware
-    ///    module's `module_start` itself at boot, so this phase reports
-    ///    `NO_ENTRY`. A module in any other state answers
-    ///    `CELL_PRX_ERROR_ERROR`. No capture repeats phase 1 on a
-    ///    `Starting` module; CellGov refuses it as it does a started one.
-    /// 2. Phase 2 reports what that entry returned. A report of
+    /// 1. Phase 1 moves an `Initialized` module to `Starting` and writes `NO_ENTRY`.
+    ///    CellGov runs the firmware module's `module_start` at boot.
+    ///    A module in any other state returns `CELL_PRX_ERROR_ERROR`.
+    /// 2. Phase 2 reports a module start result. A report of
     ///    `SYS_PRX_RESIDENT` marks the module started, and a later
     ///    unload then answers `NOT_REMOVABLE`. Any other report
     ///    withdraws the module.
     ///
-    /// The caller's size field selects whether the option has `entry2`.
+    /// The option includes `entry2` unless `size` equals `MIN_SIZE`.
     /// The liblv2.sprx wrapper uses the extended form.
     ///
     /// # Errors
@@ -42,8 +39,8 @@ impl Lv2Host {
     /// - `CELL_EINVAL` when `id` or `pOpt` carries high bits, per
     ///   [`Lv2Host::narrow_u32_args`].
     /// - The low word of `pOpt->res` when a phase-2 report carries a
-    ///   value other than `SYS_PRX_RESIDENT`, as the console answers 1
-    ///   and 5. A zero low word answers CELL_OK.
+    ///   value other than `SYS_PRX_RESIDENT`. A zero low word answers `CELL_OK`.
+    ///   See the console captures `lv2_prx_states_more` and `lv2_prx_states_last`.
     ///
     /// Facts: `lv2.prx.start_command_nibble`.
     pub(in crate::host::dispatch_route) fn dispatch_prx_start_module(
@@ -71,8 +68,6 @@ impl Lv2Host {
         if self.state.prx_registry.lookup_by_id(id).is_none() {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         }
-        // Check the base fields before reading `size` to decide whether to
-        // check the reach of `entry2`.
         if p_opt.checked_add(opt::MIN_SIZE as u32).is_none() {
             self.log_invariant_break(
                 "dispatch.prx_start_module_p_opt_wraps",
@@ -156,10 +151,7 @@ impl Lv2Host {
                     self.state.prx_registry.mark_started(id);
                     return Lv2Dispatch::immediate(0);
                 }
-                // The low word of `res` holds the signed 32-bit module result. The
-                // liblv2.sprx wrapper reports zero after `NO_ENTRY`. The kernel returns
-                // a nonresident result and withdraws the module (`lv2_prx_states_more`,
-                // `lv2_prx_states_last`).
+                // The liblv2.sprx wrapper reports zero after `NO_ENTRY`.
                 self.log_invariant_break(
                     "dispatch.prx_start_module_unexpected_res",
                     format_args!(
@@ -249,8 +241,6 @@ impl Lv2Host {
         if self.state.prx_registry.lookup_by_id(id).is_none() {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         }
-        // Check the base fields before reading `size` to decide whether to
-        // check the reach of `entry2`.
         if p_opt.checked_add(opt::MIN_SIZE as u32).is_none() {
             self.log_invariant_break(
                 "dispatch.prx_stop_module_p_opt_wraps",
@@ -306,7 +296,6 @@ impl Lv2Host {
             }
             effects
         };
-        // CellGov treats a module between start phases as one that never started.
         let wrong_state = |state: PrxState| match state {
             PrxState::Initialized | PrxState::Starting => Some(CELL_PRX_ERROR_NOT_STARTED),
             PrxState::Stopped => Some(CELL_PRX_ERROR_ALREADY_STOPPED),
@@ -348,8 +337,8 @@ impl Lv2Host {
                         if !self.state.prx_registry.finish_stop(id)
                             && !self.state.prx_registry.stop_unstarted(id)
                         {
-                            // The liblv2.sprx wrapper reports phase 2 after phase 1 succeeds. The
-                            // kernel's answer without a matching phase 1 remains unknown.
+                            // The liblv2.sprx wrapper reports phase 2 after phase 1 succeeds.
+                            // For this registry state, the kernel's phase-2 response is unknown.
                             self.log_invariant_break(
                                 "dispatch.prx_stop_module_unexpected_state",
                                 format_args!(
@@ -363,7 +352,6 @@ impl Lv2Host {
                     }
                     1 => {
                         // A refusal restores the started state (`lv2_prx_states_more`).
-                        // CellGov records the report because phase 1 returned `NO_ENTRY`.
                         self.log_invariant_break(
                             "dispatch.prx_stop_module_unexpected_res",
                             format_args!(
@@ -377,7 +365,6 @@ impl Lv2Host {
                     }
                     other => {
                         // The low word of `res` holds the signed 32-bit module result.
-                        // CellGov returns `CELL_OK` for unrecognized results.
                         self.log_invariant_break(
                             "dispatch.prx_stop_module_unexpected_res",
                             format_args!(

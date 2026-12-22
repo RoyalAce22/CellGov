@@ -1,5 +1,5 @@
-//! Measures `boot bench` in subprocesses and gates their deterministic results.
-//! Throughput depends on host time and uses a separate comparison.
+//! Runs boot benchmarks in subprocesses and checks their deterministic results.
+//! The throughput comparison uses elapsed host time.
 
 mod anchor;
 mod divergence;

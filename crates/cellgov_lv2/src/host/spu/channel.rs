@@ -44,7 +44,7 @@ impl Lv2Host {
         }
     }
 
-    /// Handles [`crate::Lv2Request::SpuThreadWriteSnr`] by writing register `number + 1`.
+    /// Writes signal-notification register `number + 1` for [`crate::Lv2Request::SpuThreadWriteSnr`].
     ///
     /// A running SPU applies its live signal mode. Outside a run, the thread
     /// applies its stored mode and keeps the result for its next start.
@@ -89,7 +89,7 @@ impl Lv2Host {
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` if `value` sets any higher bit. This check comes first,
+    /// - `CELL_EINVAL` if `value` sets any bit above bit 1. This check comes first,
     ///   as in `spu_signal_mbox_edges`.
     /// - `CELL_ESRCH` if the thread is unknown.
     pub(in crate::host) fn dispatch_set_spu_cfg(
@@ -106,7 +106,7 @@ impl Lv2Host {
         Lv2Dispatch::immediate(0)
     }
 
-    /// Writes a u64 of signal modes for [`crate::Lv2Request::SpuThreadGetSpuCfg`].
+    /// Writes the signal modes as a `u64` for [`crate::Lv2Request::SpuThreadGetSpuCfg`].
     ///
     /// The call reads the live configuration during a run and the stored
     /// configuration outside a run.

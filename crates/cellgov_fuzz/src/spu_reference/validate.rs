@@ -13,7 +13,15 @@ use super::types::{
     SPU_REFERENCE_SCHEMA_VERSION,
 };
 
-/// Parses and validates a reference artifact.
+/// Parses and validates an SPU reference artifact.
+///
+/// # Errors
+///
+/// Returns an error in any of these cases:
+///
+/// - JSON decoding fails.
+/// - The schema version is unsupported.
+/// - An artifact field fails validation.
 ///
 /// Facts: `testing.differential.generated_cases`.
 pub fn parse_reference_json(json: &str) -> Result<SpuReferenceArtifact, SpuReferenceError> {

@@ -15,9 +15,9 @@ use super::state::{SysRsxContext, RSX_CONTEXT_ID};
 use cellgov_time::GuestTicks;
 
 impl Lv2Host {
-    /// Opens the RSX context window and returns the addresses of its three blocks.
+    /// Opens the RSX context window and writes the addresses of its three blocks to guest memory.
     ///
-    /// The window starts in the lowest free area granule of the caller's process.
+    /// The window starts at `region::WINDOW_OFFSET` in the lowest free area granule of the caller's process.
     /// The runtime maps it before commit so the initial block contents and the
     /// four output writes commit in the same batch.
     ///
@@ -48,7 +48,8 @@ impl Lv2Host {
         let Some(granule_base) = self.free_area_base(pid, granule) else {
             return Lv2Dispatch::immediate(errno::CELL_ENOMEM.into());
         };
-        // The driver exposes this id for the handler queue and its paired port.
+        // The guest reads the handler queue ID from driver info.
+        // The paired port uses the same ID.
         let Some(queue_id) = self.alloc_id(requester, SYS_EVENT_QUEUE_OBJECT) else {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         };
@@ -133,7 +134,7 @@ impl Lv2Host {
         }
     }
 
-    /// Checks the context id and leaves the context allocated.
+    /// Records a diagnostic for a valid ID and leaves the context allocated.
     ///
     /// # Errors
     ///

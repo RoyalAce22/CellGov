@@ -36,9 +36,8 @@ impl Lv2Host {
 
     /// Creates a memory container for syscall 324 or 341.
     ///
-    /// The container takes its size from available user memory after the
-    /// handler rounds the request down to a multiple of 1 MiB. The registry
-    /// keeps the 324 and 341 ID ranges distinct for destruction.
+    /// The handler rounds the request down to a multiple of 1 MiB. The container takes that amount
+    /// from available user memory. The registry keeps the 324 and 341 ID ranges distinct for destruction.
     ///
     /// # Errors
     ///
@@ -85,8 +84,6 @@ impl Lv2Host {
     /// and the page size its `flags` name, and writes its base to
     /// `*alloc_addr`.
     ///
-    /// The liblv2.sprx reservation requests 256 MiB with 256 MiB alignment.
-    ///
     /// The allocation range lies between the end of the RSX context window
     /// and the start of the RSX region.
     ///
@@ -129,7 +126,7 @@ impl Lv2Host {
         let Ok(size) = u32::try_from(size) else {
             return Lv2Dispatch::immediate(errno::CELL_ENOMEM.into());
         };
-        // Zero selects the default area size (`lv2_mmapper_allocate`).
+        // The `lv2_mmapper_allocate` capture accepts zero alignment.
         let alignment = if alignment == 0 {
             VM_AREA_GRANULE
         } else {
@@ -164,17 +161,12 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_mmapper_allocate_shared_memory` (332): mints a shm id and
-    /// writes it to `*mem_id_ptr`.
+    /// Allocates or attaches a shared-memory segment for syscall 332 and writes its ID to `*mem_id_ptr`.
     ///
-    /// CellGov validates `size` and `flags` before looking up the key. If the key
-    /// is registered, the call returns the existing ID. Zero is a key (`lv2_mmapper_allocate`).
+    /// The handler validates `size` and `flags` before it checks the key. If the registry holds
+    /// that key, the handler returns the existing ID. Zero is a key (`lv2_mmapper_allocate`).
     ///
-    /// CellGov can create a missing segment for a system IPC key or for a
-    /// debug-or-root caller. On a console, system processes can create these
-    /// segments before the caller attaches.
-    ///
-    /// The liblv2.sprx wrapper supplies the keyless sentinel in argument 0.
+    /// CellGov can create a missing segment for a system IPC key or for a debug-or-root caller.
     ///
     /// # Errors
     ///
@@ -306,19 +298,16 @@ impl Lv2Host {
         mem_id_written(mem_id_ptr, mem_id, requester, tick)
     }
 
-    /// `sys_mmapper_allocate_shared_memory_ext` (339): exclusive keyed
-    /// variant of 332 with a per-entry attribute table at r6/r7 and
-    /// the `mem_id` out-pointer at r8.
+    /// Allocates a shared-memory segment with an attribute table for syscall 339.
     ///
-    /// An existing key returns `CELL_EEXIST`. Zero and
-    /// `SYS_MMAPPER_NO_SHM_KEY` each request a fresh ID. The firmware call
-    /// sites establish the argument positions. CellGov supplies the
-    /// exclusive-create rule.
+    /// CellGov uses exclusive creation for keyed calls. See [`names_shared_segment`] for the keyless values.
+    /// The attribute table uses r6 and r7. The output pointer uses r8.
     ///
     /// # Errors
     ///
     /// Listed in the order they fire.
     ///
+    /// - `CELL_EINVAL` when `flags`, `entries` or `mem_id` exceeds 32 bits.
     /// - `CELL_EALIGN` when `size` is zero.
     /// - `CELL_EINVAL` when the `flags` granularity field carries an
     ///   encoding the kernel does not accept.
@@ -335,11 +324,8 @@ impl Lv2Host {
     /// - `CELL_EEXIST` when a keyed `ipc_key` is already registered.
     /// - `CELL_EAGAIN` when the kernel-id table is full.
     ///
-    /// The width check for `flags`, `entries` and `mem_id` runs first.
     /// [`Lv2Host::low_i32_args`] takes `entry_count` from its low word. The
     /// console's answer for high bits in that field remains unknown.
-    ///
-    /// This arm uses 32-bit flags. Syscalls 332 and 362 use 64-bit flags.
     pub(in crate::host::dispatch_route) fn dispatch_mmapper_allocate_shared_memory_ext(
         &mut self,
         args: [u64; 8],
@@ -544,8 +530,6 @@ fn mem_id_written(
     }
 }
 
-/// Returns whether syscall 339 treats `ipc_key` as an IPC key.
-///
 /// CellGov treats zero as unset here. Syscall 332 accepts zero as a key
 /// (`lv2_mmapper_allocate`).
 fn names_shared_segment(ipc_key: u64) -> bool {

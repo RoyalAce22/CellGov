@@ -1,5 +1,5 @@
 //! Renders `docs/reference/firmware.md` for titles that ship in a firmware image.
-//! The generator supplies titles in content ID order. Cells within each title follow its manifest.
+//! The generator supplies titles in content ID order. Cells within a title follow the title's manifest.
 
 use super::detail::detail_page_link;
 use super::index::{coverage_counts, data_cells};
@@ -7,8 +7,6 @@ use super::load::TitleDocs;
 
 const FIRMWARE_TEMPLATE: &str = include_str!("../templates/firmware.md.template");
 
-/// Render the whole `docs/reference/firmware.md` body from the
-/// firmware-shipped titles in `docs`.
 pub(crate) fn render(docs: &[TitleDocs<'_>]) -> String {
     let shipped: Vec<&TitleDocs<'_>> = docs.iter().filter(|d| d.ships_in_firmware()).collect();
     let rows: Vec<String> = shipped

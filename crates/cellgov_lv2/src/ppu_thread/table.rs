@@ -164,8 +164,7 @@ impl PpuThreadTable {
     }
 
     /// Start a thread from [`Self::create_unstarted`] at most once.
-    /// A started thread still in the table returns [`StartThread::AlreadyStarted`]
-    /// even after it finishes.
+    /// If a thread already started and still has a table entry, returns [`StartThread::AlreadyStarted`] even after exit.
     ///
     /// Facts: `lv2.ppu_thread.start_twice_running`, `lv2.ppu_thread.start_twice_finished`.
     pub fn start(&mut self, id: PpuThreadId) -> StartThread {
@@ -184,6 +183,7 @@ impl PpuThreadTable {
     /// The bootstrap loop uses this alias to attribute a PRX `module_start` syscall to the primary thread.
     ///
     /// # Errors
+    ///
     /// Returns `false` in either case:
     ///
     /// - `existing` names no thread.
@@ -201,8 +201,7 @@ impl PpuThreadTable {
 
     /// Remove the alias from [`Self::alias_unit`] after the transient unit retires.
     ///
-    /// Lookups by the retired unit fail. A later wake uses a remaining alias
-    /// or the thread's own unit.
+    /// Lookups by the retired unit fail. See [`Self::running_unit`] for later wake routing.
     pub fn drop_alias(&mut self, unit_id: UnitId) -> bool {
         self.unit_to_thread.remove(unit_id).is_some()
     }
@@ -235,8 +234,8 @@ impl PpuThreadTable {
 
     /// Return the unit that should receive a wake for thread `id`.
     ///
-    /// Use the thread's own unit until an alias is installed. With multiple
-    /// aliases, the highest `UnitId` wins because ids follow registration order.
+    /// The thread's own unit receives wakes when the thread has no alias.
+    /// Otherwise, the alias with the highest `UnitId` receives wakes because IDs follow registration order.
     pub fn running_unit(&self, id: PpuThreadId) -> Option<UnitId> {
         let thread = self.threads.get(id)?;
         let alias = self
@@ -255,7 +254,7 @@ impl PpuThreadTable {
 
     /// Remove matching join waiters and return `(target, waiter)` pairs.
     ///
-    /// Pairs follow ascending target id and park order within each target.
+    /// Pairs follow ascending target ID, then waiter arrival order for each target.
     /// This removes join records and leaves pending responses and wakeups
     /// to the caller.
     /// At process exit the runtime retires those waiters.
@@ -281,8 +280,8 @@ impl PpuThreadTable {
     ///
     /// The caller clears each returned waiter's block state and makes it runnable.
     /// The table removes a non-joinable thread on exit.
-    /// An unknown thread returns an empty list. A duplicate finish does the
-    /// same in release builds.
+    /// If the table has no entry for `id`, the method returns an empty list.
+    /// In release builds, it also returns an empty list for a duplicate finish.
     ///
     /// # Panics
     ///
@@ -313,8 +312,7 @@ impl PpuThreadTable {
         waiters
     }
 
-    /// Collect a finished thread by removing it from the table.
-    /// Returns `true` if the table removed the thread.
+    /// Remove a finished thread from the table after a join collects it.
     ///
     /// Facts: `lv2.ppu_thread.join_twice`.
     pub fn reap(&mut self, id: PpuThreadId) -> bool {

@@ -7,19 +7,19 @@ use cellgov_ps3_abi::lv2::fs::{
 
 use crate::host::Lv2Runtime;
 
-/// Maximum number of bytes to scan, including the NUL terminator of the longest path in `lv2_fs_path_limit`.
+/// Maximum number of bytes to scan, including the NUL terminator of the longest path that `lv2_fs_path_limit` probes.
 const PATH_SCAN_LIMIT: usize = 4097;
 
 /// Reads a NUL-terminated guest path without requiring UTF-8.
 /// The device component does not count toward [`CELL_FS_MAX_PATH_LENGTH`].
 ///
+/// The initial scan uses one read. A failed scan needs up to two additional reads.
+///
 /// # Errors
 ///
 /// - `CELL_EFAULT` if the scan reaches unmapped memory.
 /// - `CELL_ENAMETOOLONG` if the scan reaches [`PATH_SCAN_LIMIT`] without a NUL.
-/// - `CELL_ENAMETOOLONG` if the path or one name exceeds its limit.
-///
-/// The initial scan uses one read. A failed scan needs up to two additional reads.
+/// - `CELL_ENAMETOOLONG` if the path exceeds [`CELL_FS_MAX_PATH_LENGTH`] or one name exceeds [`CELL_FS_MAX_FS_FILE_NAME_LENGTH`].
 ///
 /// Facts: `lv2.fs.path_limit_hdd`, `lv2.fs.path_limit_flash`, `lv2.fs.path_limit_probe`, `lv2.fs.name_limit`.
 pub(super) fn read_path_bytes(
@@ -47,11 +47,12 @@ pub(super) fn read_path_bytes(
     Ok(path.to_vec())
 }
 
-/// Maps a path outside the mount table to a guest error.
-/// CellGov returns `CELL_ENOENT` for known game-process mount roots, relative paths, and `/`.
-/// Other roots return `CELL_ENOTMOUNTED`.
+/// Maps paths outside the mount table to guest errors.
 ///
-/// The console probe reports `CELL_EISDIR` for `open("/")` and succeeds for `opendir("/")`.
+/// - `/` returns `CELL_ENOENT`.
+/// - A relative path returns `CELL_ENOENT`.
+/// - A known game-process mount root returns `CELL_ENOENT`.
+/// - Other roots return `CELL_ENOTMOUNTED`.
 ///
 /// Facts: `lv2.fs.root_open`, `lv2.fs.root_opendir`.
 pub(super) fn unmounted_answer(path: &str) -> cellgov_ps3_abi::lv2::errno::Lv2ErrCode {
@@ -68,7 +69,7 @@ pub(super) fn unmounted_answer(path: &str) -> cellgov_ps3_abi::lv2::errno::Lv2Er
 }
 
 /// Returns the byte length of the first component, including its leading slash.
-/// A relative path returns zero.
+/// For a relative path, returns zero.
 fn device_len(path: &[u8]) -> usize {
     match path.split_first() {
         Some((b'/', rest)) => 1 + rest.iter().position(|&b| b == b'/').unwrap_or(rest.len()),

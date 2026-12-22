@@ -23,7 +23,7 @@ pub struct TrialBudget {
     pub cases: u64,
 }
 
-/// One engine and generator, run once per listed seed at one budget.
+/// Defines one trial per listed seed with a common engine, generator, and budget.
 ///
 /// The plan fixes every seed before trials run. Results include every listed trial.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -52,8 +52,6 @@ fn a_name_picks_one_of_several() {
     assert_eq!(selected.selected_by, FirmwareSelectedBy::Named);
 }
 
-/// A shipped version is the default, never an override: a name wins,
-/// and with no name the shipped version selects over the count.
 #[test]
 fn a_name_outranks_the_shipped_firmware_and_the_shipped_one_outranks_the_count() {
     let store = SyntheticStore::new("sel_fw_shipped");

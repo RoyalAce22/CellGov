@@ -27,9 +27,6 @@ fn version(s: &str) -> SystemVersion {
     SystemVersion::parse(s).unwrap_or_else(|| panic!("{s:?} names no version"))
 }
 
-/// The firmware floor and the store key read one ordering: a
-/// sub-revision orders above the version it revises, and still names
-/// that version's store entry.
 #[test]
 fn one_ordering_reads_both_spellings_and_keeps_the_sub_revision() {
     assert_eq!(version("4.93"), version("04.9300"));

@@ -190,16 +190,12 @@ fn expire_walk<const C: usize>(words: &mut [RegisterWord], change: &RegisterChan
     disabled(HC_INTERRUPT_MIE) || disabled(WALKED_SOURCES)
 }
 
-/// Makes the bits of [`WALKED_SOURCES`] unknown and empties the walk
-/// record. The functional state keeps its state.
+/// Clears the known status of [`WALKED_SOURCES`] and empties the walk record.
+/// The controller's functional state stays the same.
 ///
-/// The known 0s of those bits rest on a walk that found each ED of the
-/// periodic schedule idle. The expiry means that a guest write or the
-/// hypervisor changed the memory that the walk read. The controller can
-/// then retire a TD and write the done queue back, overrun a frame on a
-/// longer schedule, or fetch outside its windows and stop on a system
-/// error, before the next store. So a new walk does not show that the bits
-/// stayed 0, and the rule does not walk again.
+/// The known zeros depend on an idle periodic schedule. If a guest write or a DMA
+/// remap changes the bytes that the walk read, the controller can raise an interrupt
+/// before the next store. The model does not repeat the walk after expiry.
 ///
 /// [OHCI p:114 s:7.1.4] WDH is set after HC writes HcDoneHead to HccaDoneHead, SO when the schedule of a frame overruns, and UE when HC detects a system error not related to USB.
 fn forget_walk(words: &mut [RegisterWord; WORDS]) {

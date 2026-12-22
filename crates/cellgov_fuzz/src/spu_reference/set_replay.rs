@@ -44,6 +44,11 @@ pub struct SpuVectorReplay {
 /// Replays every vector of a set offline.
 ///
 /// Facts: `testing.differential.shared_initial_state`.
+///
+/// # Errors
+///
+/// - Returns a validation error if the set fails validation.
+/// - Returns a vector error if a vector cannot run.
 pub fn replay_reference_set(
     set: &SpuReferenceSet,
 ) -> Result<Vec<SpuVectorReplay>, SpuReferenceError> {

@@ -40,8 +40,6 @@ fn a_plaintext_image_is_given_an_empty_vault_without_reading_any_keys() {
     assert!(plain.sources().is_empty());
 }
 
-/// A stopped walk ends with the keys hint only when the vault refused;
-/// a refused RAP names the file, and a hint about keys would mislead.
 #[test]
 fn only_a_vault_refusal_that_stops_the_walk_carries_the_keys_hint() {
     let stopped = |source| EbootLoadError::Stopped {

@@ -23,13 +23,16 @@ pub(crate) fn run(args: &CliGenArgs) -> Result<(), CommandError> {
     Ok(())
 }
 
-/// Writes `pages` into `dir` and removes obsolete pages with the generated footer.
-/// It preserves other Markdown files and names them on stderr.
+/// Writes `pages` into `dir`.
+/// For other Markdown files, it removes files with the generated footer and reports the rest on stderr.
 ///
 /// # Errors
 ///
-/// Returns an error if the directory fails to create or list, or a page
-/// fails to write, read, or remove.
+/// Returns an error if it cannot:
+///
+/// - create or list the directory
+/// - write a new page
+/// - read a candidate or remove an obsolete page
 fn write_pages(dir: &Path, pages: &[Page]) -> Result<(), CommandError> {
     let fail = |what: &str, path: &Path, error: std::io::Error| {
         CommandError::failed(format!("cli-gen: {what} {}: {error}", path.display()))

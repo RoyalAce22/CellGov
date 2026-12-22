@@ -1,7 +1,6 @@
-//! Stores LV2 event queues and their waiters.
-//! An entry can be empty or hold buffered payloads or parked waiters.
-//! Payloads and waiters must never be present in the same entry.
-//! A send delivers the payload directly when a waiter exists.
+//! Stores LV2 event queues and their receivers.
+//! A queue never holds both buffered payloads and parked receivers.
+//! When a receiver waits, a send delivers the payload directly.
 
 use crate::ppu_thread::PpuThreadId;
 use std::collections::VecDeque;
@@ -56,7 +55,7 @@ pub enum EventQueueEnqueueError {
     /// No event queue with this id.
     #[error("event_queue enqueue: unknown id")]
     UnknownId,
-    /// The thread already waits on this queue. A debug build panics on this invariant break.
+    /// The thread already waits as a receiver on this queue.
     #[error("event_queue enqueue: duplicate waiter")]
     DuplicateWaiter,
 }
@@ -113,7 +112,7 @@ impl EventQueueEntry {
         self.waiters.is_empty()
     }
 
-    /// True when the queue has no payloads or waiters.
+    /// Checks whether the queue is empty enough to destroy without dropping payloads or stranding receivers.
     pub fn is_inert(&self) -> bool {
         self.payloads.is_empty() && self.waiters.is_empty()
     }
@@ -173,12 +172,9 @@ impl EventQueueTable {
         true
     }
 
-    /// Remove a queue or return `None` for an unknown id.
+    /// Removes a queue or returns `None` for an unknown ID.
     ///
-    /// The caller must refuse removal while receivers wait or use
-    /// [`Self::destroy_with_waiters`] and wake each receiver.
-    /// In a release build, callers that remove a queue with this method must
-    /// wake any receivers in the returned entry.
+    /// If receivers wait, use [`Self::destroy_with_waiters`] and wake each returned receiver.
     ///
     /// # Panics
     ///
@@ -195,7 +191,7 @@ impl EventQueueTable {
     }
 
     /// Remove a queue and return its parked receivers in FIFO order.
-    /// The caller wakes each returned receiver. An unknown ID returns `None`.
+    /// The caller wakes each returned receiver. Returns `None` for an unknown ID.
     pub fn destroy_with_waiters(&mut self, id: u32) -> Option<Vec<EventQueueWaiter>> {
         let entry = self.entries.remove(id)?;
         Some(entry.waiters.into_iter().collect())
@@ -216,7 +212,7 @@ impl EventQueueTable {
         self.entries.is_empty()
     }
 
-    /// Report `(payloads, waiters)` when an entry breaks the module's storage invariant.
+    /// Reports the payload and receiver counts if both are nonzero.
     /// A queue in that state can strand a parked receiver.
     pub fn mutual_exclusion_break(&self, id: u32) -> Option<(usize, usize)> {
         let entry = self.entries.get(id)?;
@@ -263,11 +259,15 @@ impl EventQueueTable {
     ///
     /// # Errors
     ///
-    /// See [`EventQueueEnqueueError`] for an unknown queue or a duplicate waiter.
+    /// - [`EventQueueEnqueueError::UnknownId`] if the queue is unknown.
+    /// - In release builds, [`EventQueueEnqueueError::DuplicateWaiter`] if the thread already waits on the queue.
     ///
     /// # Panics
     ///
-    /// A debug build panics if the queue holds a payload or already holds this waiter.
+    /// A debug build panics in either case:
+    ///
+    /// - The queue holds a payload.
+    /// - The queue already holds this receiver.
     pub fn enqueue_waiter(
         &mut self,
         id: u32,
@@ -300,7 +300,7 @@ impl EventQueueTable {
     }
 
     /// Remove a timed-out receiver without delivering an event.
-    /// This preserves the order of the remaining waiters.
+    /// The queue preserves the order of its other receivers.
     /// Returns `None` if the queue or receiver is absent.
     pub fn remove_waiter(&mut self, id: u32, thread: PpuThreadId) -> Option<EventQueueWaiter> {
         let mut entry = self.entries.get_mut(id)?;
@@ -309,8 +309,8 @@ impl EventQueueTable {
     }
 
     /// Cancel matching receivers on process exit without delivering events.
-    /// The result lists `(id, thread)` pairs by queue ID, then by waiter order.
-    /// Each queue preserves its other waiters and buffered payloads.
+    /// The result lists `(id, thread)` pairs by queue ID, then by receiver arrival order.
+    /// Each queue preserves its other receivers and buffered payloads.
     #[must_use = "the purged pairs are the only witness that these wakes were cancelled"]
     pub fn purge_waiters_of(
         &mut self,
@@ -330,8 +330,7 @@ impl EventQueueTable {
         removed
     }
 
-    /// Send a payload to the first parked receiver or the queue's payload buffer.
-    /// [`EventQueueSend`] names the outcome.
+    /// Sends a payload and reports its [outcome](EventQueueSend).
     pub fn send_and_wake_or_enqueue(&mut self, id: u32, payload: EventPayload) -> EventQueueSend {
         let Some(mut entry) = self.entries.get_mut(id) else {
             return EventQueueSend::Unknown;

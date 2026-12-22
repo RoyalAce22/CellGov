@@ -164,12 +164,9 @@ impl PpuExecutionUnit {
         self.hand_back_break_skip(step_pc);
     }
 
-    /// Puts back the `lwarx` and `ldarx` execution counts an attempt
-    /// changed before its access missed in the translation cache or
-    /// faulted.
+    /// Restores the `lwarx` and `ldarx` execution counts to their values before the attempt.
     ///
-    /// The attempt that runs again counts the instruction. So a miss
-    /// counts it once, as a hit does, and a faulted attempt counts nothing.
+    /// After a translation miss, only the successful retry counts. An attempt that ends in a fault does not count.
     pub(super) fn restore_witnesses(&mut self, witnesses: Option<(u64, u64)>) {
         if let Some((lwarx, ldarx)) = witnesses {
             self.state.lwarx_executed = lwarx;

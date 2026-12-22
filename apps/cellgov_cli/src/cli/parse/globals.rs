@@ -1,7 +1,6 @@
-//! Which commands each global flag applies to.
-//!
-//! Clap propagates flags from before the subcommand after it checks conflicts.
-//! Validate those flags against the parsed command tree.
+//! Validates which commands accept each global flag.
+//! Clap propagates flags that precede the subcommand after it checks conflicts.
+//! This module checks those flags on the parsed command tree.
 
 use super::dev::DevCommand;
 use super::diff::{DiffCommand, ExploreCommand, OutputFormat};
@@ -10,7 +9,6 @@ use super::ps3::Ps3Command;
 use super::store::{FirmwareCommand, KeysCommand, TitleCommand};
 use super::tree::{Cli, Command};
 
-/// Returns the reason the selected command refuses a global flag.
 pub(crate) fn global_refusal(cli: &Cli) -> Option<String> {
     let g = &cli.globals;
     if g.vfs_root.is_some() && !reads_vfs_root(&cli.command) {

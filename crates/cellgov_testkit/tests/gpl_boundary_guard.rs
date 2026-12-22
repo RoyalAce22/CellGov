@@ -225,8 +225,6 @@ fn no_source_includes_a_file_from_the_gpl_subtree() {
     );
 }
 
-/// A shipped patched binary would trigger GPLv2's section-3 source
-/// duty that a source-only patch does not.
 #[test]
 fn the_rpcs3_tool_tree_stays_ignored() {
     let gitignore = workspace_root().join(".gitignore");

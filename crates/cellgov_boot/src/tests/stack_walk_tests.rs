@@ -220,11 +220,10 @@ fn classify_call_at_debug_asserts_alignment() {
     let _ = classify_call_at(rt.memory(), 0x0010_0001);
 }
 
-/// Layout per [AltiVec-PIM p:3-4 s:3.3]:
-///   sp_a (innermost) -> sp_b -> sp_c -> NULL.
-/// sp_a's saved LR lives at sp_b+16; sp_b's saved LR at sp_c+16.
 #[test]
 fn back_chain_walk_recovers_callers_after_null_bcctr() {
+    // Layout per [AltiVec-PIM p:3-4 s:3.3]:
+    // Each frame saves its LR 16 bytes into its caller's frame.
     let mut rt = rt_with_layout();
     let inner_caller_pc = 0x0020_0000u64;
     let outer_caller_pc = 0x0020_1000u64;

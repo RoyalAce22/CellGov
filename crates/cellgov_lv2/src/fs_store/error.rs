@@ -15,7 +15,7 @@ pub enum FsError {
     /// Seek offset would land outside `[0, u64::MAX]`.
     #[error("seek offset out of range")]
     SeekOutOfRange,
-    /// The descriptor allocator has no free ids.
+    /// The allocator has no free file descriptors.
     #[error("fd allocator exhausted")]
     FdExhausted,
     /// The path already has an immutable blob.

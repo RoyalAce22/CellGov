@@ -1,5 +1,5 @@
-//! Replays a directory of PPU reference files. Each architectural unit
-//! needs one reference file or one entry in the pending list.
+//! This module replays the PPU reference files in a directory.
+//! A complete directory has exactly one reference file or pending entry per architectural unit.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

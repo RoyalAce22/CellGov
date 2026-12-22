@@ -30,16 +30,18 @@ pub struct ThreadSlot {
     pub init: Option<SpuInitState>,
     /// Signal configuration that the kernel keeps for the thread between runs.
     ///
-    /// Set bit 0 for OR mode on signal-notification register 1.
-    /// Set bit 1 for OR mode on register 2. Both registers start in overwrite mode.
+    /// - Bit 0 selects OR mode on signal-notification register 1.
+    /// - Bit 1 selects OR mode on register 2.
+    ///
+    /// Both registers start in overwrite mode.
     ///
     /// [CBEA p:239 s:16.4] each register either overwrites its contents or ORs the data written into them.
     ///
     /// A `sys_spu_thread_set_spu_cfg` call during a run changes
     /// [`Self::live_signal_config`] for that run (`spu_signal_mbox_edges`).
     pub signal_config: u64,
-    /// Overrides [`Self::signal_config`] for the current run after a configuration change.
-    /// Each start clears the override.
+    /// A configuration change during a run sets this override of [`Self::signal_config`].
+    /// Each start clears it.
     pub live_signal_config: Option<u64>,
     /// Signal-notification values that the kernel keeps between runs.
     /// A `sys_spu_thread_write_snr` call outside a run saves a value for later starts.
@@ -90,7 +92,7 @@ pub struct ThreadGroup {
     pub event_queues: BTreeMap<u32, u32>,
     /// The `type` word of the group's attribute at create.
     pub group_type: u32,
-    /// Priority that the group reports to the guest without using it for scheduling.
+    /// Guest-visible priority. The scheduler ignores this value.
     pub priority: i32,
     /// Whether `sys_spu_thread_group_suspend` holds the running group.
     pub suspended: bool,
@@ -100,7 +102,7 @@ pub struct ThreadGroup {
     /// The memory container the group's memory came from, for a type
     /// that takes it from one.
     pub container: Option<u32>,
-    /// Process that created the group and owns its SPU pool accounting.
+    /// Process that owns the SPU pool accounting for the group.
     pub pid: u32,
 }
 
@@ -115,7 +117,7 @@ pub struct GroupRequest {
     pub priority: i32,
 }
 
-/// Checks the priority range for a group with a scheduler context and the caller's root permission.
+/// Checks a scheduler-context group's priority range. Root permission lowers the minimum.
 pub(super) fn priority_in_range(priority: i32, root: bool) -> bool {
     let min = if root {
         group_priority::MIN_ROOT
@@ -141,9 +143,9 @@ pub enum GroupKind {
 impl GroupKind {
     /// Returns the bytes that this group takes from its memory container.
     ///
-    /// - A group with a scheduler context takes one local-store save area per thread (`spu_group_container`).
-    /// - A group that shares an SPU with the system takes one save area in total (`spu_group_container_coop`).
-    /// - A group without a scheduler context takes no space from a container.
+    /// - `Context` takes one local-store save area per thread (`spu_group_container`).
+    /// - `CooperateWithSystem` takes one save area in total (`spu_group_container_coop`).
+    /// - `NonContext` takes no space from a container.
     pub fn container_memory(self, num_threads: u32) -> u64 {
         match self {
             Self::Context => u64::from(num_threads) * GROUP_MEMORY_PER_THREAD,
@@ -205,7 +207,7 @@ impl PoolDemand {
         }
     }
 
-    /// Checks whether the demand fits the pool and leaves at least one SPU free of physical demand.
+    /// Tests whether the pool can meet the demand. At least one SPU must remain free of physical demand.
     pub(super) fn fits(self, spu_limit: u32) -> bool {
         self.physical < spu_limit && self.controllable <= spu_limit && self.cooperating <= 1
     }

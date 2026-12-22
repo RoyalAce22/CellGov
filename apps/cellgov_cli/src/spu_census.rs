@@ -28,7 +28,7 @@ struct TitleReport {
     files: usize,
     /// SPU images first found in this title.
     images: usize,
-    /// Instruction words in the images first found in this title.
+    /// Instruction words from the SPU images that the census first finds in this title.
     words: u64,
     /// Files that could not be read, and why.
     unreadable: Vec<(PathBuf, String)>,

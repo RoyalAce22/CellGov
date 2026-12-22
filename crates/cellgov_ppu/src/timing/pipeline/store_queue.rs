@@ -180,16 +180,11 @@ fn own_full(tables: &Tables, at: u64) -> bool {
     busy + usize::from(tables.spare_free > at) >= k::PPU_L2_RC_MACHINES
 }
 
-/// Holds this thread's next cacheable store, `dcbf` or `dcbz` to `start`, the
-/// cycle the task of a store or a `dcbf` starts, when `full`.
+/// Holds younger requests from this thread until the older request starts.
 ///
-/// `full` tells whether this thread's own tasks kept every machine busy
-/// at the cycle the task could first start. Then the request waits in
-/// the L2 store queue for a free machine, and the requests behind it wait
-/// too. So a thread that stores to missing lines and flushes with no
-/// `sync` keeps no more tasks than the machines take, and runs at their
-/// pace. A sibling's tasks hold no request here: the pressure gives them
-/// at most one task's length each.
+/// When `full` is true, this thread occupies all read-and-claim machines.
+/// The L2 store queue holds its younger cacheable stores and cache flush or
+/// zero requests until `start`. Sibling tasks do not extend this queue hold.
 ///
 /// [CBE-Handbook p:144 s:6.1.5.7] the L2 store queue unloads first in,
 /// first out, and gives each request to a read-and-claim machine.

@@ -6,14 +6,15 @@ use cellgov_ps3_abi::lv2::fs::{
     CELL_FS_O_TRUNC, CELL_FS_O_WRONLY,
 };
 
-/// Paths that accept write flags at open. A nonempty write still returns `CELL_EBADF`.
+/// Paths that accept write flags at open.
+/// If a guest writes a nonempty payload, `sys_fs_write` returns `CELL_EBADF`.
 ///
 /// [`crate::host::Lv2Host::new`] must register each path as an empty blob so the existence check succeeds.
 pub(super) const FS_TTY_SINK_PATHS: &[&str] = &["/app_home/output.txt"];
 
-/// Checks open flags for an existing path, except for [`FS_TTY_SINK_PATHS`].
-/// Exclusive creation of an existing file returns `CELL_EEXIST` ahead of `CELL_EROFS`
-/// (`lv2_fs_constants`).
+/// Returns `None` for paths in [`FS_TTY_SINK_PATHS`].
+/// For other existing paths, validates the open flags.
+/// For an existing file, `O_CREAT | O_EXCL` returns `CELL_EEXIST` before the read-only check (`lv2_fs_constants`).
 pub(super) fn validate_open_flags(
     flags: u32,
     path: &str,

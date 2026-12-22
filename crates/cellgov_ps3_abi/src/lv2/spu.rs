@@ -1,12 +1,12 @@
 //! Layouts, limits and event codes for LV2 SPU syscalls.
 
-/// The bytes `sys_spu_image_open` scans for the path's NUL. A path with
-/// no NUL in them is a path the kernel does not find: `CELL_ENOENT`.
+/// Maximum bytes that `sys_spu_image_open` scans for a NUL.
+/// The syscall returns `CELL_ENOENT` if the scan finds no NUL.
 // Source: `spu_image_segments`.
 pub const IMAGE_PATH_MAX: usize = 1024;
 
-/// The longest name in a path that `sys_spu_image_open` accepts; a
-/// longer one answers `CELL_ENAMETOOLONG`.
+/// Maximum bytes per path component.
+/// `sys_spu_image_open` returns `CELL_ENAMETOOLONG` for a longer component.
 // Source: `spu_image_segments`.
 pub const IMAGE_PATH_NAME_MAX: usize = 255;
 
@@ -24,9 +24,9 @@ pub const SPU_CFG_SIGNAL_MODE_BITS: u64 = 0b11;
 /// [CBE-Handbook p:64 s:3.1.1] each SPE local store is 256 KB.
 pub const LS_SIZE: u32 = crate::hw::spu::SPU_LS_SIZE as u32;
 
-/// The effective-address window in which LV2 maps each thread of an SPU
-/// thread group: slot `n` takes `STRIDE` bytes from `BASE + n * STRIDE`,
-/// its local store first and its problem-state area at `PROBLEM_STATE`.
+/// Effective-address window for the threads of an SPU thread group.
+/// Slot `n` takes `STRIDE` bytes from `BASE + n * STRIDE`.
+/// The local store starts at offset zero and the problem-state area starts at `PROBLEM_STATE`.
 ///
 /// Facts: `lv2.spu.thread_window_local_store`, `lv2.spu.thread_window_signal`.
 pub mod thread_window {
@@ -39,9 +39,9 @@ pub mod thread_window {
     pub const PROBLEM_STATE: u64 = 0x4_0000;
 }
 
-/// The effective-address window in which LV2 maps each Raw SPU: Raw SPU
-/// `id` takes `STRIDE` bytes from `BASE + id * STRIDE`, its local store
-/// first and its problem-state area at `PROBLEM_STATE`.
+/// Effective-address window for Raw SPUs.
+/// Raw SPU `id` takes `STRIDE` bytes from `BASE + id * STRIDE`.
+/// The local store starts at offset zero and the problem-state area starts at `PROBLEM_STATE`.
 ///
 /// Source: `spu_raw_status`.
 pub mod raw_window {
@@ -182,7 +182,7 @@ pub mod segment {
 /// Group event types, per-thread ports and queue bindings.
 ///
 /// Sources: `sys/spu.h` and the captures cited on the exception fields.
-/// The system-module type and queue count lack a console capture.
+/// The system-module type and queue binding count lack a console capture.
 pub mod event {
     /// `SYS_SPU_THREAD_GROUP_EVENT_RUN`: the group's threads started or
     /// stopped.
@@ -226,11 +226,9 @@ pub mod event {
     pub const QUEUE_BINDING_COUNT: usize = 32;
 }
 
-/// The word an SPU thread writes to `SPU_WrOutIntrMbox` to ask LV2 for a
-/// user event on one of its event ports, after it writes the event's
-/// last data word to `SPU_WrOutMbox`.
-///
-/// A send reads LV2's reply from `SPU_RdInMbox`.
+/// Mailbox word that requests an LV2 user event on an SPU event port.
+/// The SPU writes the last data word to `SPU_WrOutMbox` before it writes the request to `SPU_WrOutIntrMbox`.
+/// For a send, the SPU reads LV2's reply from `SPU_RdInMbox`.
 ///
 /// Source: `spu_intr_mbox_to_event_queue`.
 pub mod user_event {
@@ -371,7 +369,7 @@ pub mod group_attr {
 /// Facts: `lv2.spu.group_container_release`, `lv2.spu.group_container_cooperative`.
 pub const GROUP_MEMORY_PER_THREAD: u64 = 0x4_0000;
 
-/// `cause` enum returned by `sys_spu_thread_group_join`.
+/// Values that `sys_spu_thread_group_join` returns in `cause`.
 ///
 /// Facts: `topic:lv2_spu_group_join`.
 pub mod group_join_cause {

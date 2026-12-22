@@ -63,7 +63,7 @@ fn stop_clause(stop: DrivenStop) -> String {
     }
 }
 
-/// Rejects a window that would contain no steps and appear stable.
+/// Reports a refusal for a step-based start at or past the runtime step cap.
 /// The caller converts the `--max-steps` instruction cap to runtime steps for `max_steps`.
 pub(super) fn start_past_cap(start: WindowStart, max_steps: usize) -> Option<String> {
     let WindowStart::Step(n) = start else {

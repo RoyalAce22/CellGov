@@ -51,10 +51,9 @@ fn an_anchor_that_does_not_parse_is_no_finish_line() {
     assert_eq!(anchor_steps_under(&root, "CG_TEST", &cell()), None);
 }
 
-/// A directory at the anchor path is unreadable on every platform and
-/// absent on none.
 #[test]
 fn an_unreadable_anchor_is_no_finish_line() {
+    // Use a directory to force a read error on every supported host.
     let root = cellgov_testkit::scratch::scratch_labeled("finish_line_unreadable");
     let path = boot_anchor_path(&root, "CG_TEST", &cell());
     std::fs::create_dir_all(&path).expect("a directory at the anchor path");

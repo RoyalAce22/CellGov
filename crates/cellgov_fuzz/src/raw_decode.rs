@@ -211,10 +211,10 @@ impl RawDecodeArtifact {
 
     /// Checks that the counts and samples describe the processed prefix.
     ///
-    /// `accepted`, `refused` and `panics` must add up to `processed`.
-    /// `disagreements` must be at most `accepted`.
-    /// Each sample list contains `min(count, cap)` words in strictly ascending order.
-    /// All sample words must lie within the processed prefix.
+    /// - The sum of `accepted`, `refused` and `panics` equals `processed`.
+    /// - `disagreements` is at most `accepted`.
+    /// - Each sample list contains `min(count, cap)` words in strictly ascending order.
+    /// - Every sampled word lies within the processed prefix.
     pub(crate) fn counts_and_samples_consistent(&self) -> bool {
         let processed_word = |raw: u32| {
             u64::from(raw)

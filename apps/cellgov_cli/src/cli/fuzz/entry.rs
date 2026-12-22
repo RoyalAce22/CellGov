@@ -29,7 +29,7 @@ pub(crate) fn run_with_render(
     run_inner_with_render(args, render).map_err(CommandError::from)
 }
 
-/// In-process tests share the process and its single render thread slot.
+/// Tests disable progress so they can share a process with one render thread slot.
 #[cfg(test)]
 pub(super) const TEST_RENDER: RenderFlags = RenderFlags {
     no_progress: true,

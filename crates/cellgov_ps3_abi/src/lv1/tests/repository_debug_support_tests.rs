@@ -12,10 +12,10 @@ fn debug_support() -> RepositoryKey {
     }
 }
 
-/// The 4.93 kernel builds these words in r4 to r7 before its `sc`
-/// [OFW-4.93 lv2_kernel a:0x8000000000050a08-0x8000000000050a48].
 #[test]
 fn the_served_debug_support_key_is_the_words_the_4_93_kernel_builds() {
+    // Registers `r4` to `r7` carry the repository key at `sc`
+    // [OFW-4.93 lv2_kernel a:0x8000000000050a08-0x8000000000050a48].
     let served: Vec<RepositoryKey> = NODES
         .iter()
         .map(|node| node.key)
@@ -35,11 +35,11 @@ fn the_served_debug_support_key_is_the_words_the_4_93_kernel_builds() {
     );
 }
 
-/// lpar 1's update manager sets both values to all-ones on a unit whose
-/// target id is not 0x81 or 0x82 [OFW-4.93 lv1 a:0x4F4874-0x4F48E4], and
-/// the reference console is a retail unit.
 #[test]
 fn the_4_93_debug_support_node_answers_all_ones_in_both_values_cited_to_the_lv1_capture() {
+    // The update manager for LPAR 1 sets both values to all ones when the target ID differs
+    // from `0x81` and `0x82` [OFW-4.93 lv1 a:0x4F4874-0x4F48E4].
+    // The reference console is a retail unit.
     let row = captured_node(DEBUG_SUPPORT_CAPTURE);
     let node = assert_node_answers_capture(&row, &debug_support(), DEBUG_SUPPORT_CAPTURE);
     assert_eq!(node.v1, 0xffff_ffff_ffff_ffff);

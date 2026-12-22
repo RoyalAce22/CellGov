@@ -14,15 +14,18 @@ use cellgov_time::GuestTicks;
 
 impl Lv2Host {
     /// Opens a snapshot of a mounted directory.
-    /// The listing starts with `.` and `..`, then uses UTF-8 byte order. The console probe lists
-    /// the remaining entries in creation order.
+    /// Each mounted root that contains the directory contributes entries.
+    /// If several roots contain the same name, the earliest root supplies that entry.
+    /// The listing starts with `.` and `..`, then uses UTF-8 byte order.
     ///
     /// # Errors
     ///
     /// In precedence order:
     ///
-    /// 1. `CELL_EFAULT` if the descriptor output pointer is invalid or misaligned.
-    /// 2. `CELL_EFAULT` if the path is unreadable, or `CELL_ENAMETOOLONG` if a path limit is exceeded.
+    /// 1. `CELL_EFAULT` if the descriptor output pointer is null, misaligned or unwritable.
+    /// 2. Path read failures:
+    ///    - `CELL_EFAULT` if the runtime cannot read the path.
+    ///    - `CELL_ENAMETOOLONG` if the path or one component exceeds its length limit.
     /// 3. `CELL_ENOENT` if the path is invalid UTF-8.
     /// 4. [`unmounted_answer`] supplies the error if no mount matches.
     /// 5. Host lookup failures:

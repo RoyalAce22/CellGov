@@ -2,11 +2,10 @@ use super::*;
 use crate::hw::ppu_interrupt::VECTOR_EXTERNAL;
 use crate::hw::ppu_supervisor::{MSR_EE, MSR_ME, MSR_SF};
 
-/// lv1's raise keeps bits 0 to 47 and clears bits 48 to 63
-/// [OFW-4.93 lv1 a:0x1904]. The first MSR is the GameOS kernel's MSR at
-/// its first dispatcher manager write.
 #[test]
 fn the_raise_msr_clears_bits_48_to_63_and_keeps_the_rest() {
+    // [OFW-4.93 lv1 a:0x1904]
+    // The first input is the GameOS kernel's MSR at its first dispatcher manager write.
     assert_eq!(
         external_interrupt_msr(0x8000_0000_0000_8032),
         0x8000_0000_0000_0000

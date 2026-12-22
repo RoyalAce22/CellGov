@@ -58,8 +58,8 @@ pub(crate) enum PpuCoverageGenError {
     /// The reference directory could not be read.
     #[error(transparent)]
     Reference(#[from] PpuReferenceCampaignError),
-    /// A probe's case table does not parse. `case` names the test.
-    /// A family case uses its own one-row table, which starts at row 1.
+    /// A probe's case table does not parse. The `case` field names the test.
+    /// For a family case, row 1 means the first row of that case's own table.
     #[error("{} ({case}): {source}", path.display())]
     CaseTable {
         path: PathBuf,
@@ -126,7 +126,11 @@ fn captured_case_words(suite: &MicroSuite) -> Result<Vec<Vec<u32>>, PpuCoverageG
     Ok(words)
 }
 
-/// Checks for a probe observation. A directory listing error would otherwise hide cases.
+/// Checks for a probe observation.
+///
+/// # Errors
+///
+/// Returns a capture error if `capture_directories` fails to list the probe's captures.
 fn has_capture(entry: &SuiteEntry) -> Result<bool, PpuCoverageGenError> {
     Ok(capture_directories(entry)?
         .iter()

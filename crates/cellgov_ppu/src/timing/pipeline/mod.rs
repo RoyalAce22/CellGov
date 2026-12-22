@@ -978,8 +978,8 @@ impl PpeTiming {
         // [CBE-Handbook p:320 s:10.7.2.9] the FPU recycles a divide or
         // square root in its issue queue. [CBE-Handbook p:756 s:A.6.2] the
         // queue holds a VSU instruction at VQ8 until it can run, past IS2.
-        // So a VSU instruction that waits for a divide in progress waits in
-        // the queue, and the instructions after it continue to issue.
+        // While a divide holds a VSU instruction in the queue, younger instructions
+        // can continue to issue.
         let behind_divide = waits_in_queue(op) && {
             let wait = operands.max(vsu_busy);
             wait > t && wait <= c.divide_done

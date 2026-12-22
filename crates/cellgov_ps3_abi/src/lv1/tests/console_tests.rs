@@ -101,8 +101,6 @@ fn each_firmware_with_the_gate_off_has_its_workers_read() {
     }
 }
 
-/// The kernel's wrapper passes one input and reads no output; see
-/// [`LOGICAL_CONSOLE_DESTRUCT`].
 #[test]
 fn the_destruct_row_takes_one_input_and_gives_no_output() {
     let row = lookup(LOGICAL_CONSOLE_DESTRUCT).expect("a row for 106");

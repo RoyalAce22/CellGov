@@ -320,10 +320,9 @@ fn manifest_gates(root: &Path, file: &Path, features: &[String]) -> bool {
         .any(|t| t == target)
 }
 
-/// Spellings are assembled, never written literally: a literal would
-/// make this file a violation of the guard it defines.
 #[test]
 fn matcher_catches_every_spelling_of_the_install_tree() {
+    // Build the path from separate components so the guard can scan this file.
     let needle = banned_prefix();
     let install = ["tools", "rpcs3"].join("/");
     for spelling in [
@@ -564,7 +563,6 @@ fn ci_env_feature_list_reads_the_same_however_it_is_wrapped() {
     }
 }
 
-/// A refusal is a panic, so these rows cannot join the table above.
 #[test]
 fn ci_env_feature_list_assigned_a_second_time_is_refused() {
     for second in [

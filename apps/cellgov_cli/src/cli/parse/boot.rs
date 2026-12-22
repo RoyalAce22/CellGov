@@ -227,8 +227,8 @@ pub(crate) struct BootRunArgs {
     /// One guest argv entry; repeat for more. Values may spell a flag.
     #[arg(long, value_name = "VALUE", allow_hyphen_values = true, action = clap::ArgAction::Append)]
     pub guest_arg: Vec<String>,
-    /// Select predecode passes for the primary PPU thread and the PPU threads
-    /// the guest creates before its first process spawn.
+    /// Select predecode passes for the primary PPU thread and any PPU thread
+    /// that the guest creates before its first process spawn.
     #[arg(long, value_enum, value_name = "PASSES", default_value_t = PpuShadowArg::Fused)]
     pub ppu_shadow: PpuShadowArg,
     /// Commit every step through the full commit path.
@@ -299,8 +299,9 @@ pub(crate) struct BenchArgs {
     /// throughput measurement.
     #[arg(long, value_name = "PATH")]
     pub save_state_trace: Option<String>,
-    /// Write a JSON profile of the regions each load site reads and the loads
-    /// the store buffer answers. Profiling invalidates throughput measurements.
+    /// Write a JSON profile of the regions that each load site reads.
+    /// The profile also counts loads that the store buffer answers.
+    /// Profiling invalidates throughput measurements.
     #[arg(long, value_name = "PATH")]
     pub save_load_profile: Option<String>,
     /// Index this measurement reports on its `BENCH_RESULT` line. A
@@ -337,7 +338,7 @@ pub(crate) struct BenchGateArgs {
     pub strict_perf: bool,
     /// With `--all`, write the sweep's tally here as tab-separated
     /// rows: a `cells`, `verdict` header, then one count per verdict.
-    // Clap waives `requires = "all"` when a conflicting title selector is present.
+    // The required selector group and these conflicts limit the tally to `--all`.
     #[arg(long, value_name = "PATH", conflicts_with_all = ["title", "content_id", "title_manifest"], help_heading = None::<&'static str>)]
     pub save_tally: Option<PathBuf>,
 }

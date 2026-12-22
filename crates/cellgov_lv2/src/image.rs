@@ -88,7 +88,7 @@ impl LaneValue for UserSpuImage {
 pub struct ContentStore {
     /// Keyed by path; each image's lane object is the path's digest.
     by_path: LaneMap<Vec<u8>, SpuImageRecord>,
-    /// Derived handle index excluded from the sync-state sum.
+    /// Handle index that `by_path` supplies. The sync-state sum excludes this index.
     by_handle: BTreeMap<SpuImageHandle, Vec<u8>>,
     user_images: LaneMap<SpuImageHandle, UserSpuImage>,
     next_handle: u32,
@@ -151,10 +151,12 @@ impl ContentStore {
         self.user_images.get(handle)
     }
 
-    /// Removes a user image after refused thread initialization or when
-    /// its owning group is destroyed.
+    /// Removes a user image. The store never reuses the handle.
     ///
-    /// The store never reuses the handle.
+    /// The caller withdraws the image at either of these points:
+    ///
+    /// - After thread initialization fails.
+    /// - When the caller destroys the owning SPU thread group.
     pub fn withdraw_user_image(&mut self, handle: SpuImageHandle) -> Option<UserSpuImage> {
         self.user_images.remove(handle)
     }
@@ -176,7 +178,8 @@ impl ContentStore {
     ///
     /// - `path` already names a record with different `elf_bytes`.
     /// - A new registration exhausts the handle counter.
-    /// - In debug builds, `path` lacks a leading slash or contains two adjacent slashes.
+    /// - In debug builds, `path` lacks a leading slash.
+    /// - In debug builds, `path` contains two adjacent slashes.
     pub fn register(&mut self, path: &[u8], elf_bytes: Vec<u8>) -> SpuImageHandle {
         self.register_invocations = self.register_invocations.wrapping_add(1);
         debug_assert!(
@@ -202,7 +205,7 @@ impl ContentStore {
             return existing.handle;
         }
         let raw = self.next_handle;
-        // The counter starts at 1 and checks for overflow before each increment.
+        // A zero handle is unreachable from the normal counter seed.
         let handle =
             SpuImageHandle::new(raw).expect("ContentStore::register: next_handle reached 0");
         self.next_handle = raw

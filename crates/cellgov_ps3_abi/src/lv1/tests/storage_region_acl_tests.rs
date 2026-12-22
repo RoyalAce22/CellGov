@@ -30,14 +30,13 @@ fn device(id: u64) -> &'static DeviceAccess {
 const BAD_REGION: RegionAcl = RegionAcl::Refused(REGION_ACL_BAD_REGION_STATUS);
 const NO_ENTRY: RegionAcl = RegionAcl::Refused(REGION_ACL_NO_ENTRY_STATUS);
 
-/// Device 1 lists 4 regions. Its region 1 uses entry 0 only, and its
-/// region 2 uses all 8 entries. lv1 compares all 64 bits of the region
-/// id and the entry index [OFW-4.93 lv1 a:0x25B54C]
-/// [OFW-4.93 lv1 a:0x25D480]. For an empty list, lv1 loads 0 from the
-/// zero head [OFW-4.93 lv1 a:0x25B564-0x25B5A0], as `empty_list.tsv` of
-/// the console capture shows.
 #[test]
 fn region_acl_runs_the_managers_checks_in_lv1s_order() {
+    // lv1 compares all 64 bits of the region
+    // id and the entry index [OFW-4.93 lv1 a:0x25B54C]
+    // [OFW-4.93 lv1 a:0x25D480]. For an empty list, lv1 loads 0 from the
+    // zero head [OFW-4.93 lv1 a:0x25B564-0x25B5A0], as `empty_list.tsv` of
+    // the console capture shows.
     let cases: &[(&str, u64, [u64; 2], RegionAcl)] = &[
         (
             "region 0, entry 0",
@@ -127,8 +126,6 @@ fn each_device_with_a_region_manager_has_an_access_list_per_region() {
     }
 }
 
-/// The capture of `storage_create_region` decides this query for the
-/// game OS partition.
 #[test]
 fn the_policy_query_is_the_query_of_storage_create_region() {
     let cases: &[(&str, [u64; 3])] = &[

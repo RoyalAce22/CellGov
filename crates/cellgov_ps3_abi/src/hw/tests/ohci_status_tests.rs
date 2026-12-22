@@ -49,12 +49,9 @@ fn each_status_bit_constant_is_at_its_position_in_figure_7_4() {
     );
 }
 
-/// Each store is the `stw r0,12(rN)` of the kernel's interrupt handler
-/// that clears one status bit, in the order of the addresses:
-/// SF, OC, FNO, RD, SO, RHSC, UE and WDH. The disassembly of
-/// [OFW-4.93 lv2_kernel a:0x800000000024F62C] gives each address.
 #[test]
 fn the_status_stores_are_the_eight_handler_stores_at_their_disassembled_addresses() {
+    // [OFW-4.93 lv2_kernel a:0x800000000024F62C] gives each address.
     let mut stores: Vec<u64> = OHCI_STATUS_STORES.iter().map(|s| s.store).collect();
     stores.sort_unstable();
     assert_eq!(

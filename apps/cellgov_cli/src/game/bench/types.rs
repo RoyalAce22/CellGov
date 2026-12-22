@@ -10,8 +10,9 @@ pub struct BenchRunsOutcome {
     /// Every measurement taken, in the order they ran.
     pub runs: Vec<BenchBootResult>,
     pub throughput: ThroughputVerdict,
+    /// A [`BenchGate::DeterminismBreak`] takes precedence over [`BenchGate::AnchorDrift`].
     pub gate: BenchGate,
-    /// The first run's anchor verdict. A determinism break takes precedence over anchor drift.
+    /// The first run's anchor verdict.
     pub anchor: AnchorVerdict,
     /// Every way the runs failed to reproduce each other, empty unless
     /// `gate` is [`BenchGate::DeterminismBreak`].

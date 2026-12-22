@@ -144,11 +144,11 @@ fn device_2_has_index_4_and_each_regions_real_address_is_that_of_lv1s_own_mappin
     }
 }
 
-/// [OFW-4.93 lv1 a:0x3A9AB4-0x3A9AF0] `li r4, i` with
-/// `li r5, 9728; li r6, 512`, `lis r5, 0x302; lis r6, 1` and
-/// `lis r5, 0x382; lis r6, 1`.
 #[test]
 fn device_2s_slots_hold_the_three_regions_of_lv1s_init_and_no_other() {
+    // [OFW-4.93 lv1 a:0x3A9AB4-0x3A9AF0] `li r4, i` with
+    // `li r5, 9728; li r6, 512`, `lis r5, 0x302; lis r6, 1` and
+    // `lis r5, 0x382; lis r6, 1`.
     let words = mmio_words();
     let device = device_2(&words);
     let regions: Vec<_> = MMIO_REGIONS

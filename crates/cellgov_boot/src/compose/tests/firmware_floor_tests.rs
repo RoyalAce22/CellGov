@@ -4,10 +4,9 @@
 
 use super::*;
 
-/// Whether the console orders the two spellings this way is not known;
-/// the test pins CellGov's own reading.
 #[test]
 fn a_titles_sub_revision_digits_count_against_a_firmware_key_that_carries_none() {
+    // The console's version ordering for this pair is unestablished.
     assert_eq!(
         firmware_shortfall(GameVersion::Base, "04.9312", "4.93"),
         Some(UnderstatedFirmware {

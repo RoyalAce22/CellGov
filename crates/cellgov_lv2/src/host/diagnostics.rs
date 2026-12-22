@@ -9,8 +9,6 @@ use crate::ppu_thread::PpuThreadId;
 use super::Lv2Host;
 
 /// Category of a host-side invariant break.
-///
-/// The variant order must match `TracedInvariantBreakReason` in `cellgov_trace`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum InvariantBreakReason {
     /// A break with no specific category.
@@ -18,15 +16,16 @@ pub enum InvariantBreakReason {
 }
 
 impl Lv2Host {
-    /// Drain the entries for which the runtime emits one `HostInvariantBreak` trace record each.
+    /// Drains pending invariant breaks.
     pub fn drain_pending_invariant_breaks(&mut self) -> std::vec::Drain<'_, InvariantBreakReason> {
         self.obs.pending_invariant_breaks.drain(..)
     }
 
     /// Drain shared-memory region installs from syscalls 334 and 337.
     ///
-    /// Call `GuestMemory::install_region` before committing dispatch effects.
-    /// Restore the segment with [`Self::take_segment_contents`]. An IPC key identifies views that the runtime keeps coherent.
+    /// For each request, call `GuestMemory::install_region` before the dispatch effects commit.
+    /// Use [`Self::take_segment_contents`] to restore the segment.
+    /// If an IPC key is present, the runtime keeps its shared views coherent.
     pub fn drain_pending_region_installs(
         &mut self,
     ) -> impl Iterator<Item = (u64, usize, Option<u64>, u32)> + '_ {
@@ -36,24 +35,29 @@ impl Lv2Host {
             .map(|p| (p.addr, p.size, p.ipc_key, p.mem_id))
     }
 
-    /// Drain one-MiB page areas as `(base, size)`.
+    /// Drains areas with 1 MiB pages as `(base, size)`.
     ///
-    /// Install each area in the caller's address space before committing dispatch effects.
+    /// Install each area in the caller's address space before the dispatch effects commit.
     pub fn drain_pending_area_installs(&mut self) -> impl Iterator<Item = (u64, usize)> + '_ {
         self.derived.pending_area_installs.drain(..)
     }
 
     /// Take a newly opened RSX context window's base, if present.
     ///
-    /// Map the control, driver-info, and report blocks in the caller's space before committing dispatch effects.
+    /// Before the dispatch effects commit, map these blocks in the caller's address space:
+    ///
+    /// - Control block.
+    /// - Driver-info block.
+    /// - Report block.
     pub fn take_pending_window_install(&mut self) -> Option<u32> {
         self.derived.pending_window_install.take()
     }
 
     /// Drain shared-memory removals from syscall 335.
     ///
-    /// Park the window's bytes with [`Self::park_segment_contents`] if there is a memory ID.
-    /// Remove the region from the caller's space and unregister the keyed view if present.
+    /// If a memory ID is present, use [`Self::park_segment_contents`] to save the window bytes.
+    /// Remove the region from the caller's address space.
+    /// If an IPC key is present, unregister the shared view.
     pub fn drain_pending_region_removals(
         &mut self,
     ) -> impl Iterator<Item = (u64, usize, Option<u64>, Option<u32>)> + '_ {
@@ -65,7 +69,8 @@ impl Lv2Host {
 
     /// Drain the exited child's windows after [`Self::mark_process_exited`].
     ///
-    /// Remove the windows from the child's address space. A missing memory ID means the exit freed the segment.
+    /// Remove the windows from the child's address space.
+    /// If the exit freed the segment, the memory ID is `None`.
     pub fn drain_released_process_windows(
         &mut self,
     ) -> impl Iterator<Item = (u64, usize, Option<u64>, Option<u32>)> + '_ {
@@ -76,7 +81,8 @@ impl Lv2Host {
         })
     }
 
-    /// Save the bytes for the segment's next map. The ID must still name a live segment.
+    /// Use a memory ID that still names a live segment.
+    /// This saves the bytes for the segment's next map.
     pub fn park_segment_contents(&mut self, mem_id: u32, bytes: Vec<u8>) {
         if !self.state.mmapper_handles.park(mem_id, bytes) {
             self.log_invariant_break(
@@ -92,7 +98,11 @@ impl Lv2Host {
         self.state.mmapper_handles.take_parked(mem_id)
     }
 
-    /// Record an invariant break and panic in debug builds.
+    /// Records an invariant break in builds with debug assertions disabled.
+    ///
+    /// # Panics
+    ///
+    /// Panics when debug assertions are enabled.
     pub(super) fn record_invariant_break(
         &mut self,
         site: &'static str,
@@ -104,7 +114,7 @@ impl Lv2Host {
 
     /// Record an invariant break on a path reachable by ordinary guest input.
     ///
-    /// Only the first break formats `details`. Later breaks update the counts.
+    /// The first break formats `details`. Every break updates the counts.
     pub fn log_invariant_break(&mut self, site: &'static str, details: std::fmt::Arguments<'_>) {
         if self.obs.first_invariant_break.is_none() {
             self.obs.first_invariant_break = Some(format!("{site}: {details}"));
@@ -128,7 +138,11 @@ impl Lv2Host {
 
     /// Resolve the unit to wake for `thread`.
     ///
-    /// If this returns `None`, skip the wake. The host has recorded the missing unit as an invariant break.
+    /// If this returns `None`, skip the wake. The host records the missing unit as an invariant break.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the thread has no running unit and debug assertions are enabled.
     pub(super) fn resolve_wake_thread(
         &mut self,
         thread: PpuThreadId,

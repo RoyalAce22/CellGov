@@ -37,10 +37,10 @@ fn the_service_0x0a_reply_is_the_first_boot_reply_that_the_captured_word_gives()
     assert_eq!(reply.trailing, trailing.as_slice());
 }
 
-/// The kernel stores the count of its last 0x0A reply at +2024 of the
-/// object [OFW-4.93 lv2_kernel a:0x8000000000261ae4-0x8000000000261b04].
 #[test]
 fn the_console_kept_count_is_the_1536_of_a_store_above_the_init_s_largest_count() {
+    // The kernel stores the byte count of its last reply for service `0x0A` at offset 2024 in the
+    // system manager object [OFW-4.93 lv2_kernel a:0x8000000000261ae4-0x8000000000261b04].
     let rows = capture_rows("stored.tsv");
     assert_eq!(rows.len(), 7);
     assert_eq!(word(&rows, "toc", 0x8000_0000_0000_3000), KERNEL_TOC);

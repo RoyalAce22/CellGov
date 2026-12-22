@@ -1,7 +1,7 @@
 //! Holds committed reservations for PPU and SPU units.
 //! The commit pipeline clears reservations on overlapping writes from other units.
 //! At the start of a step, each unit uses the table to discard a lost local
-//! reservation. A conditional store checks the unit's local reservation.
+//! reservation.
 //! [PPC-Book2 p:10 s:1.7.3.1] PPU lwarx/stwcx reservation + granule semantics; "another processor" stores clear the reservation.
 //! [CBE-Handbook p:590 s:20.3] SPU getllar/putllc 128-byte lock-line atomics.
 
@@ -11,7 +11,6 @@ use cellgov_mem::lanes::{source, LaneMap, LaneValue, ObjectLanes};
 // [CBE-Handbook p:577 s:20.2] CBE reservation granule is 128 bytes = PPE cache line.
 pub use cellgov_ps3_abi::hw::ppu::RESERVATION_LINE_BYTES;
 
-// Line-mask alignment requires a power-of-two granule.
 const _: () = assert!(
     RESERVATION_LINE_BYTES.is_power_of_two(),
     "line mask arithmetic requires power-of-two granule"
@@ -56,7 +55,7 @@ impl ReservedLine {
 
     /// Checks whether this line overlaps the given byte range.
     ///
-    /// A zero-length range overlaps no line. The inclusive last byte saturates at `u64::MAX`.
+    /// A zero-length range overlaps no line. The inclusive last byte of the input range saturates at `u64::MAX`.
     #[inline]
     pub const fn overlaps_range(self, start: u64, len: u64) -> bool {
         if len == 0 {
@@ -156,7 +155,10 @@ impl ReservationTable {
     /// Removes overlapping reservations and returns the number removed.
     ///
     /// The scan takes O(n) time over the entries. `Some(writer)` preserves the writer's reservation.
-    /// Pass `None` for an external write or after the conditional store removes the writer's reservation.
+    /// Pass `None` in either case:
+    ///
+    /// - The write comes from an external source.
+    /// - The conditional store already removed the writer's reservation.
     ///
     /// [PPC-Book2 p:10 s:1.7.3.1] "some other processor executes a Store" -- own-unit stores do not clear.
     /// [CBE-Handbook p:589 s:20.3] MFC atomic unit clears reservation on cross-processor snoop of granule.

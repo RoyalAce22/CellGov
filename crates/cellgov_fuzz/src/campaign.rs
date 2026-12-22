@@ -30,8 +30,7 @@ impl std::fmt::Display for GeneratorRevision {
     }
 }
 
-/// Returns the generator revision for the target and strategy within
-/// [`CAMPAIGN_VERSION`].
+/// Selects the case-to-input mapping revision within [`CAMPAIGN_VERSION`].
 pub const fn generator_revision(
     target: FuzzTarget,
     strategy: GenerationStrategy,

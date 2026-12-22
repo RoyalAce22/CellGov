@@ -22,7 +22,7 @@ impl Privilege {
         self.0 & CTRL_FLAGS1_ROOT_MASK != 0
     }
 
-    /// Whether the process holds either debug or root privilege.
+    /// Tests the combined SELF capability mask for the debug-or-root check.
     pub fn debug_or_root(self) -> bool {
         self.0 & CTRL_FLAGS1_DEBUG_OR_ROOT_MASK != 0
     }

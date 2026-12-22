@@ -1,5 +1,4 @@
-//! Shared PPU and SPU descriptor registries. Each registry is built on first
-//! use to avoid rebuilding it for every replay or reduction step.
+//! Shared PPU and SPU descriptor registries. Each registry builds on first use so replays and reduction steps can reuse it.
 
 use std::sync::OnceLock;
 
@@ -8,8 +7,9 @@ use cellgov_spu::fuzz::SpuGenerationDescriptor;
 
 /// The PPU generation descriptors, built on first use.
 ///
-/// A panic while building leaves the registry unbuilt, so the next call
-/// builds again and meets the same panic at its own target boundary.
+/// # Panics
+///
+/// If descriptor construction panics, the registry stays empty. The next call retries construction.
 pub(crate) fn ppu_descriptors() -> Vec<PpuGenerationDescriptor> {
     static REGISTRY: OnceLock<Vec<PpuGenerationDescriptor>> = OnceLock::new();
     REGISTRY
@@ -19,8 +19,9 @@ pub(crate) fn ppu_descriptors() -> Vec<PpuGenerationDescriptor> {
 
 /// The SPU generation descriptors, built on first use.
 ///
-/// A panic while building leaves the registry unbuilt, so the next call
-/// builds again and meets the same panic at its own target boundary.
+/// # Panics
+///
+/// Uses the same panic and retry rules as [`ppu_descriptors`].
 pub(crate) fn spu_descriptors() -> Vec<SpuGenerationDescriptor> {
     static REGISTRY: OnceLock<Vec<SpuGenerationDescriptor>> = OnceLock::new();
     REGISTRY

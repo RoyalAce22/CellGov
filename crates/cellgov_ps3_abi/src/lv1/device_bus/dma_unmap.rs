@@ -18,9 +18,9 @@ use crate::lv1::status::{zero_extended, LV1_WRONG_STATE};
 ///   of lv1's own partition finds lv1's mapping.
 /// - For a mapping that `map_device_dma_region` made, the busy check and
 ///   the page check do not fail.
-/// - The IOPTE clear reads the IOMMU state that the IOPTE writes of
-///   `map_device_dma_region` read; see [`is_game_os_dma_mapping`].
-/// - A failed IOPTE clear unlinks the mapping and returns the failure.
+/// - The IOPTE clear uses the same IOMMU state as the IOPTE writes in
+///   `map_device_dma_region`. See [`is_game_os_dma_mapping`].
+/// - If the IOPTE clear fails, the handler unlinks the mapping and returns the failure.
 /// - The handler frees no logical partition address.
 ///
 /// Facts: `hcall:unmap_device_dma_region`, `topic:lv1.device_bus.dma_unmap_function`,

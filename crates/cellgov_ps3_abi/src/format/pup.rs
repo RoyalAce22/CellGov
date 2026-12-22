@@ -1,6 +1,4 @@
-//! PlayStation Update Package (PUP) container constants.
-//!
-//! Locate a payload by entry id. Entries do not have fixed positions.
+//! Defines PlayStation Update Package (PUP) constants. Locate each payload by its entry ID.
 //!
 //! Facts: `topic:pup_payload_layout`.
 
@@ -13,7 +11,7 @@ pub const PUP_RECORD_SIZE: usize = 0x20;
 /// `update_files.tar`, which holds the firmware packages.
 pub const ENTRY_ID_UPDATE_FILES: u64 = 0x300;
 
-/// `version.txt`, whose first line holds the firmware version displayed to the user.
+/// `version.txt`, whose first line gives the firmware version.
 pub const ENTRY_ID_VERSION_TXT: u64 = 0x100;
 
 /// The firmware version key a PUP's `version.txt` payload names.

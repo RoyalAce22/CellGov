@@ -1,13 +1,22 @@
-//! Allocates memory addresses and kernel ids and provides RSX seeding hooks.
+//! Allocates guest memory addresses and kernel IDs and provides RSX setup for synthetic scenarios.
 
 use crate::host::rsx::SysRsxContext;
 
 use super::model::Lv2Host;
 
 impl Lv2Host {
-    /// After loading an ELF, set the cursor to the first 64 KiB-aligned address above its
-    /// highest `PT_LOAD` segment.
-    /// The default cursor can overlap the image.
+    /// Sets the base for guest memory allocation.
+    ///
+    /// Set the cursor after you load an ELF. Use the first 64 KiB-aligned address
+    /// above its highest `PT_LOAD` segment. The default cursor can overlap the image.
+    ///
+    /// # Panics
+    ///
+    /// In debug builds, panics if `base`:
+    ///
+    /// - is not 64 KiB-aligned;
+    /// - is below `0x0001_0000`;
+    /// - is at or above `Self::SYS_RSX_MEM_BASE`.
     pub fn set_mem_alloc_base(&mut self, base: u32) {
         debug_assert!(
             base & 0xFFFF == 0,
@@ -33,7 +42,7 @@ impl Lv2Host {
     }
 
     /// Seed an RSX I/O mapping for a synthetic scenario.
-    /// The iomap dispatch handler performs the checks that this hook skips.
+    /// This hook skips the checks in `dispatch_sys_rsx_context_iomap`.
     pub fn seed_rsx_iomap(&mut self, io: u32, ea: u32, size: u32) {
         self.state.rsx_context.iomap_io = io;
         self.state.rsx_context.iomap_ea = ea;
@@ -47,15 +56,14 @@ impl Lv2Host {
         self.state.rsx_context.dma_control_addr = base;
     }
 
-    /// Mark a synthetic RSX context as allocated under `context_id`.
-    /// This lets `sys_rsx_context_attribute` resolve the context without an allocation syscall.
+    /// Lets `sys_rsx_context_attribute` resolve a synthetic context without an allocation syscall.
     pub fn seed_rsx_context_allocated(&mut self, context_id: u32) {
         self.state.rsx_context.allocated = true;
         self.state.rsx_context.context_id = context_id;
     }
 
     /// Allocate an id of `class` for the process that owns `requester`.
-    /// If the id table is full, the caller returns `CELL_EAGAIN`.
+    /// If the process has no free ID slots, this returns `None`. The caller returns `CELL_EAGAIN`.
     pub(in crate::host) fn alloc_id(
         &mut self,
         requester: cellgov_event::UnitId,
@@ -65,8 +73,8 @@ impl Lv2Host {
         self.state.kernel_ids.alloc(pid, class)
     }
 
-    /// Return `id` to the slot table after the caller removes its object.
-    /// The caller must use an id from [`Self::alloc_id`]. An unknown id is an invariant break.
+    /// Pass an ID from [`Self::alloc_id`] after you remove its object.
+    /// An unknown ID is an invariant break.
     pub(in crate::host) fn release_id(&mut self, id: u32) {
         if !self.state.kernel_ids.release(id) {
             self.log_invariant_break(
@@ -77,7 +85,7 @@ impl Lv2Host {
     }
 
     /// Allocate a container id in the range of syscall 324 or 341.
-    /// A serial that a live container holds stays reserved.
+    /// Live containers reserve their serials across both ranges.
     pub(in crate::host) fn alloc_container_id(&mut self, from_324: bool) -> u32 {
         use cellgov_ps3_abi::lv2::kernel_id::{
             MEMORY_CONTAINER_324_BASE, MEMORY_CONTAINER_BASE, MEMORY_CONTAINER_SERIAL_MASK,
@@ -109,12 +117,16 @@ impl Lv2Host {
     }
 
     /// Reserve the lowest aligned range available to process `pid` and return its base.
-    /// The size rounds up to a 256 MiB granule. The caller supplies a power-of-two `alignment`.
-    /// An alignment below one granule counts as one granule. The area records `page` as its page
-    /// size.
+    /// The allocator rounds `size` up to a 256 MiB granule. Use a power of two for
+    /// `alignment`. The minimum effective alignment is one granule. The area
+    /// records `page` as its page size.
     ///
     /// See [`Self::free_area_base`] for ranges that the search excludes across processes.
-    /// Returns `None` for zero size, a rounded size outside `u32`, or no free range.
+    /// Returns `None` in these cases:
+    ///
+    /// - `size` is zero.
+    /// - The rounded size does not fit in `u32`.
+    /// - No free range fits.
     ///
     /// Facts: `lv2.mmapper.freed_area_reuse`, `lv2.mmapper.area_alignment`, `lv2.mmapper.first_area`.
     pub(in crate::host) fn mmapper_alloc_aligned(
@@ -141,6 +153,7 @@ impl Lv2Host {
     }
 
     /// Find the lowest free base for `rounded` bytes in the mmapper region.
+    /// Pass `rounded` as a multiple of the area granule.
     /// The search excludes the following ranges:
     ///
     /// - Address areas of process `pid`.
@@ -242,9 +255,8 @@ impl Lv2Host {
     }
 
     /// Find the first available range of `size` bytes for process `pid` at alignment `align`.
-    /// The search rounds `hint` up to `align` and starts at or above the mmapper region's lower
-    /// bound.
-    /// It ends at `limit` or the region's upper bound, whichever is lower.
+    /// The search rounds `hint` up to `align` after it clamps `hint` to the region's lower bound.
+    /// The range must end at or below both `limit` and the region's upper bound.
     /// The alignment must be a nonzero power of two.
     /// The search also checks the committed layout because loader regions have no window-table
     /// entry.
@@ -303,7 +315,7 @@ impl Lv2Host {
         }
     }
 
-    /// Return the base and record of the address area that contains `addr` in process `pid`.
+    /// Searches the address areas of `pid` in base order.
     pub(in crate::host) fn mmapper_area_of(
         &self,
         pid: u32,
@@ -318,10 +330,9 @@ impl Lv2Host {
     }
 
     /// Return the ends of all windows of process `pid` that start below `end`.
-    /// A refused runtime install can leave a window record. A later window can lie inside that
-    /// range.
-    /// The search examines every window of the process. A window whose end overflows `u32`
-    /// remains an obstacle.
+    /// A later window can start inside a record left by a refused runtime install.
+    /// The search can therefore check every window of `pid`.
+    /// An end above `u32::MAX` counts as `u32::MAX`.
     pub(in crate::host) fn mmapper_window_ends_below(
         &self,
         pid: u32,
@@ -333,7 +344,7 @@ impl Lv2Host {
     }
 
     /// Record a window that syscall 334 or 337 maps for process `pid`.
-    /// The same dispatch must enqueue the matching `PendingRegionInstall`.
+    /// Enqueue the matching `PendingRegionInstall` in the same dispatch.
     pub(in crate::host) fn mmapper_window_insert(
         &mut self,
         pid: u32,
@@ -351,7 +362,7 @@ impl Lv2Host {
         );
     }
 
-    /// Whether a mapping or a refused syscall 337 keeps `mem_id` busy.
+    /// A window in any process can keep the segment busy. A refused syscall 337 can also keep it busy.
     pub(in crate::host) fn mmapper_segment_busy(
         &self,
         mem_id: u32,
@@ -365,7 +376,7 @@ impl Lv2Host {
                 .any(|w| w.mem_id == mem_id)
     }
 
-    /// Whether a window of process `pid` prevents it from freeing the area at `base`.
+    /// An area stays busy while a window of `pid` starts inside it.
     pub(in crate::host) fn mmapper_area_busy(
         &self,
         pid: u32,

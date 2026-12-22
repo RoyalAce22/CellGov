@@ -388,9 +388,7 @@ fn a_send_to_a_thread_with_ee_set_makes_its_next_step_take_the_interrupt() {
 #[test]
 fn a_send_that_raises_nothing_clears_the_mediated_exception_and_keeps_an_untaken_external_one() {
     // The handler's LPCR reload clears only LPCR\[MER\]
-    // [OFW-4.93 lv1 a:0x1A40] [OFW-4.93 lv1 a:0x1A5C]. So a send whose
-    // handler raises nothing keeps an external exception that thread 1 did
-    // not take yet.
+    // [OFW-4.93 lv1 a:0x1A40] [OFW-4.93 lv1 a:0x1A5C].
     let mut rt = runtime();
     let thread_1 = Shared::default();
     let seen = Rc::clone(&thread_1);

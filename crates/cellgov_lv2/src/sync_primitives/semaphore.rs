@@ -16,14 +16,14 @@ pub enum SemaphoreWait {
 /// Outcome of a `post_and_wake_n` call.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SemaphorePostN {
-    /// The post satisfies waiters and adds leftover slots to the count.
+    /// Success from [`SemaphoreTable::post_and_wake_n`].
     Posted {
-        /// FIFO-order thread ids that the dispatcher wakes.
+        /// The dispatcher must wake these threads in FIFO order.
         woken: Vec<PpuThreadId>,
         /// Number of slots that incremented the count.
         incremented: u32,
     },
-    /// Adding the leftover slots to the current count would exceed `max`.
+    /// The leftover slots would raise the count above `max`.
     /// The table stays unchanged.
     OverMax,
     /// Unknown id.
@@ -143,12 +143,13 @@ impl SemaphoreTable {
 
     /// Remove a semaphore or return `None` for an unknown id.
     ///
-    /// The caller must check that the waiter list is empty. Dispatch returns
-    /// `CELL_EBUSY` if waiters remain. If a release-build caller removes an
-    /// entry with waiters, it must wake them.
+    /// Check that the waiter list is empty before removal. Dispatch returns `CELL_EBUSY` if
+    /// waiters remain. If a release build removes a semaphore with waiters, drain the waiter
+    /// list and wake each thread.
     ///
     /// # Panics
-    /// Debug-only if the semaphore has waiters.
+    ///
+    /// Panics in debug builds if the semaphore has waiters.
     pub fn destroy(&mut self, id: u32) -> Option<SemaphoreEntry> {
         let entry = self.entries.remove(id)?;
         debug_assert!(
@@ -237,10 +238,10 @@ impl SemaphoreTable {
         entry.waiters.remove(waiter)
     }
 
-    /// Post slots to FIFO waiters before adding leftover slots to the count.
+    /// Posts slots to FIFO waiters. Adds any leftover slots to the count.
     ///
-    /// If adding the leftover slots to the current count would exceed `max`,
-    /// returns [`SemaphorePostN::OverMax`] and preserves the count and all waiters.
+    /// If the leftover slots would raise the count above `max`, returns [`SemaphorePostN::OverMax`].
+    /// The count and waiter list stay unchanged.
     ///
     /// Facts: `lv2.semaphore.post_waiters`, `lv2.semaphore.post_over_max_keeps_waiter`, `lv2.semaphore.post_satisfies_waiters_above_max`, `lv2.semaphore.post_wake_keeps_negative_count`, `lv2.semaphore.post_without_waiters_raises_negative_count`.
     pub fn post_and_wake_n(&mut self, id: u32, count: u32) -> SemaphorePostN {

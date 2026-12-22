@@ -82,10 +82,9 @@ fn the_regions_and_interrupts_of_device_1_answer_the_captured_values() {
     }
 }
 
-/// [OFW-4.93 lv1 a:0x2E3E9C-0x2E3EB8] `li r3, 30; sldi r3, r3, 32;
-/// oris r3, r3, 0xffff; ori r3, r3, 0xfffa`.
 #[test]
 fn the_no_node_r3_is_no_entry_with_0x1e_in_the_high_word() {
+    // [OFW-4.93 lv1 a:0x2E3E9C-0x2E3EB8]
     assert_eq!(NO_NODE_R3, (0x1E << 32) | zero_extended(LV1_NO_ENTRY));
 }
 
@@ -137,10 +136,10 @@ fn device_3(n: [u64; 2]) -> RepositoryKey {
     }
 }
 
-/// The handler of type 6 reads the id and interrupt 0 of device 3
-/// [OFW-4.93 lv2_kernel a:0x8000000000093318-0x80000000000933ac].
 #[test]
 fn device_3_of_bus_1_answers_its_type_id_and_interrupt_0_from_the_lv1_capture() {
+    // The handler of type 6 reads the id and interrupt 0 of device 3
+    // [OFW-4.93 lv2_kernel a:0x8000000000093318-0x80000000000933ac].
     let cases = [
         (device_3([field(b"type", 0), 0]), (6, 0, 0x0068_abf8)),
         (device_3([field(b"id", 0), 0]), (3, 0, 0x0068_ab78)),
@@ -175,10 +174,9 @@ fn the_absent_keys_are_the_loop_ends_of_devices_1_and_2_and_region_0_of_device_3
     }
 }
 
-/// [`BUS_WALK`] keeps every node of its buses in `node.tsv` or
-/// `unread_node.tsv`, so an absent key of those buses is in neither file.
 #[test]
 fn each_absent_key_is_in_its_walks_scope_and_no_captured_served_or_registered_node() {
+    // `BUS_WALK` records every node of its buses across `node.tsv` and `unread_node.tsv`.
     let mut walked = capture_keys("node.tsv");
     walked.extend(capture_keys("unread_node.tsv"));
     assert!(walked.len() > 30, "{} walked rows", walked.len());
@@ -224,11 +222,11 @@ fn lookup_absent_matches_only_a_listed_key_at_a_listed_firmware() {
     }
 }
 
-/// After device 1, the device loop reads the type of device 2, and the
-/// handler of a later device of type 4 reads its id
-/// [OFW-4.93 lv2_kernel a:0x8000000000093484-0x8000000000093490].
 #[test]
 fn device_2_of_bus_1_answers_type_4_and_id_2_from_the_lv1_capture() {
+    // After device 1, the device loop reads the type of device 2, and the
+    // handler of a later device of type 4 reads its id
+    // [OFW-4.93 lv2_kernel a:0x8000000000093484-0x8000000000093490].
     assert_eq!(
         served(&device_2([field(b"type", 0), 0])),
         (4, SecondValue::Given(0), bus_capture(0x0068_a7f8))

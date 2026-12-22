@@ -29,11 +29,12 @@ pub struct HostDirEntry {
 
 /// File source for a mount table's host roots.
 ///
-/// Install it with [`super::FsMountTable::set_files`]. LV2 dispatch maps host
-/// errors to guest error codes and caches successful file reads by guest path
-/// for the boot. Each directory open takes a fresh snapshot.
+/// Install it with [`super::FsMountTable::set_files`].
+/// LV2 dispatch maps host errors to guest error codes.
+/// For mounted paths, LV2 dispatch caches successful file reads by guest path for the boot.
+/// Each open of a mounted directory takes a fresh snapshot.
 pub trait MountFiles: std::fmt::Debug {
-    /// Identifies the entry at `path` and follows symlinks.
+    /// Follows symlinks when it identifies the entry at `path`.
     ///
     /// # Errors
     ///

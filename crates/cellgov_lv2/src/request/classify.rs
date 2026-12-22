@@ -29,10 +29,9 @@ const I32_RANGE_REASONS: [&str; 8] = [
 
 /// Syscalls that the runtime handles on its timer path.
 ///
-/// For a PPU `sc` with LEV 0, the runtime bypasses the classifier. A zero
-/// interval returns `CELL_OK` immediately. A nonzero interval parks the
-/// caller until guest time reaches the deadline, then returns `CELL_OK`.
-/// The archive marks these syscalls as `runtime_fast_path`.
+/// For a PPU `sc` with LEV 0, the runtime bypasses the classifier.
+/// If the interval is nonzero, the runtime parks the caller until the deadline.
+/// The runtime returns `CELL_OK` in both cases.
 pub const RUNTIME_FAST_PATH: &[u64] = &[syscall::TIMER_USLEEP, syscall::TIMER_SLEEP];
 
 /// Classify a synthetic syscall with LEV 0.
@@ -69,7 +68,6 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
         };
     }
     // A signed 32-bit argument must carry its sign through the high word.
-    // Otherwise, return `Lv2Request::Malformed`.
     macro_rules! s {
         ($idx:expr) => {
             match i32::try_from(args[$idx] as i64) {
@@ -85,7 +83,6 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
         };
     }
 
-    // The unresolved-import NID is in r4.
     match SyscallNamespace::of(syscall_num) {
         Some(SyscallNamespace::InvalidLv2) | None => {
             return Lv2Request::NoSuchSyscall {
@@ -249,8 +246,7 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
             nwritten_ptr: p!(3),
         },
         syscall::PROCESS_EXIT => Lv2Request::ProcessExit { code: s!(0) },
-        // The two spawn syscalls place their trailing words in different registers.
-        // Keep both sets for the dispatch diagnostic.
+        // Preserve trailing arguments for dispatch diagnostics.
         syscall::PROCESS_SPAWN => Lv2Request::ProcessSpawn {
             pid_out_ptr: p!(0),
             prio: s!(1),
@@ -426,7 +422,7 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
         syscall::LWMUTEX_DESTROY => Lv2Request::LwMutexDestroy { id: p!(0) },
         syscall::LWMUTEX_LOCK => Lv2Request::LwMutexLock {
             id: p!(0),
-            // A raw syscall has no user-space mutex pointer. See `Lv2Request::LwMutexLock`.
+            // A raw syscall has no user-space mutex pointer.
             mutex_ptr: 0,
             timeout: args[1],
         },
@@ -626,7 +622,6 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
         syscall::EVENT_FLAG_WAIT => Lv2Request::EventFlagWait {
             // LV2 reads the flag id from the low 32 bits.
             // [OFW-4.93 lv2_kernel a:0x8000000000034834]
-            // The `lv2_event_flag_id_high_word` capture also records this behavior.
             id: args[0] as u32,
             bits: args[1],
             mode: args[2],
@@ -636,7 +631,6 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
         syscall::EVENT_FLAG_TRY_WAIT => Lv2Request::EventFlagTryWait {
             // LV2 reads the flag id from the low 32 bits.
             // [OFW-4.93 lv2_kernel a:0x800000000003470C]
-            // The `lv2_event_flag_id_high_word` capture also records this behavior.
             id: args[0] as u32,
             bits: args[1],
             mode: args[2],

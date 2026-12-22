@@ -35,8 +35,8 @@ pub(crate) const EXIT_FRAME: i32 = exit_codes::command_specific(53);
 pub(crate) const EXIT_CLEANUP: i32 = exit_codes::command_specific(54);
 
 /// Runs the console command and prints its report in the selected format.
-/// `--reclaim` requires approval before clearing an occupied game directory.
-/// `--yes` approves it without a prompt and is required when the command cannot prompt.
+/// To clear an occupied game directory with `--reclaim`, approve the confirmation.
+/// If the run cannot prompt, pass `--yes` to approve it.
 ///
 /// # Errors
 ///
@@ -196,9 +196,7 @@ fn set_target(out: &mut RunnerCommand, target: &Ps3ManifestArgs) {
     out.case.clone_from(&target.case);
 }
 
-/// `cellgov`'s status for a runner failure.
-///
-/// Runner-specific outcomes use codes 50 through 54.
+/// Maps runner failures to CLI exit codes. Runner-specific failures use codes 50 through 54.
 pub(crate) fn exit_code(error: &RunnerPs3Error) -> i32 {
     match error {
         RunnerPs3Error::Usage(_)

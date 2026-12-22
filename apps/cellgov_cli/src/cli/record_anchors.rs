@@ -57,8 +57,8 @@ impl Measurement {
     }
 }
 
-/// Lists differences between the composed run and the destination cell.
-/// The child can ignore a selection flag, so use its reported identity to validate the cell.
+/// Uses the child's reported identity to validate the destination cell.
+/// The child can ignore a selection flag.
 fn cell_disagreements(identity: &RunIdentity, cell: &CellKey) -> Vec<String> {
     cell.disagreements(identity)
         .into_iter()
@@ -207,7 +207,7 @@ fn read_history(path: &Path) -> Result<String, CommandError> {
     }
 }
 
-/// Reads the committed anchor. An absent file returns `None`.
+/// Reads the committed anchor or returns `None` for an absent file.
 fn read_previous_anchor(job: &Job, path: &Path) -> Result<Option<BootSummary>, CommandError> {
     load_anchor(path).map_err(|error| match error {
         AnchorLoadError::Read { .. } => CommandError::failed(format!(
@@ -241,7 +241,7 @@ fn record_one(job: &Job, strict: bool) -> Result<bool, CommandError> {
     let path = boot_anchor_path(&root, &job.content_id, &job.cell);
     let previous = read_previous_anchor(job, &path)?;
 
-    // Parse history before writing the anchor so malformed history cannot leave an unlogged move.
+    // Parse history first. If it is malformed, an error leaves the anchor untouched.
     let hist_path = history_path(&root, &job.content_id, &job.cell);
     let existing_history = read_history(&hist_path)?;
     let history_entries = boot_history::parse(&existing_history)
@@ -305,8 +305,6 @@ fn write_anchor(path: &Path, summary: &BootSummary) -> Result<(), CommandError> 
         .map_err(|error| CommandError::failed(format!("write {}: {error}", path.display())))
 }
 
-/// Detects a change in measurement identity using the previous anchor.
-/// History rows do not carry the identity triple.
 fn report_identity_move(job: &Job, previous: Option<&RunIdentity>, current: &RunIdentity) {
     let Some(previous) = previous.filter(|p| !p.is_empty() && *p != current) else {
         return;
@@ -339,7 +337,12 @@ fn append_history(
         .map_err(|error| CommandError::failed(format!("write {}: {error}", path.display())))
 }
 
-/// Rejects an alternate registry because `boot bench-once --title` uses the compiled-in registry.
+/// Checks the requested registry for anchor measurement.
+///
+/// # Errors
+///
+/// If the registry differs from the default, returns an error.
+/// `boot bench-once --title` uses the compiled-in registry.
 fn reject_unforwardable_registry(registry: &Path, default: &Path) -> Result<(), CommandError> {
     let same = match (registry.canonicalize(), default.canonicalize()) {
         (Ok(a), Ok(b)) => a == b,
@@ -389,7 +392,7 @@ pub(crate) fn run(
         args.game_ver.as_deref(),
         "record-anchors",
     )?;
-    // A named selection can measure a pending cell before its pending marker is removed.
+    // An explicit `--fw` or `--game-ver` lets the command measure a pending cell.
     let narrowed = args.fw.is_some() || args.game_ver.is_some();
     let (jobs, pending) = split_pending(jobs, narrowed);
     for job in &pending {
@@ -426,7 +429,6 @@ pub(crate) fn run(
     }
     sink.finished();
     bar.finish();
-    // An all-title run with no installed titles cannot report success.
     if recorded == 0 {
         return Err(CommandError::failed(format!(
             "none of the {total} declared cell(s) is installed; nothing recorded"

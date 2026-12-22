@@ -230,8 +230,6 @@ fn block(kernel: Option<KernelRecord>, omission: Option<&str>) -> CoreOsRecord {
     }
 }
 
-/// An entry that stores no kernel says why, without a decrypt attempt;
-/// one that stores a kernel reports the decrypt's own state.
 #[test]
 fn an_entry_reports_why_it_stores_no_kernel_or_how_its_kernel_decrypted() {
     let entry = scratch();
@@ -262,9 +260,6 @@ fn an_entry_reports_why_it_stores_no_kernel_or_how_its_kernel_decrypted() {
     );
 }
 
-/// Archive versions come first, in archive order, each with its entry
-/// when one is installed; installed versions the archive does not name
-/// follow in version-key order.
 #[test]
 fn coverage_rows_follow_the_archive_then_the_unknown_installs() {
     let archive = ["1.00".to_string(), "1.02".to_string()];

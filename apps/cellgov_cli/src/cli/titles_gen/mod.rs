@@ -1,5 +1,5 @@
-//! Generates the title index, firmware table, and per-title grids.
-//! [`run()`] removes orphaned title pages. The drift gate compares the complete generated file set.
+//! Generates the title and firmware reference documents.
+//! [`run()`] removes orphaned title pages.
 
 mod cell;
 mod detail;

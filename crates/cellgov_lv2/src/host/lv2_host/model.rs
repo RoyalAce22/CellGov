@@ -22,9 +22,9 @@ use crate::host::{derived, observability, state};
 /// LV2 host model driven by [`Self::dispatch`].
 #[derive(Debug, Clone)]
 pub struct Lv2Host {
-    /// Every field enters [`Self::sync_partial`].
+    /// Guest-visible state. Every field in `Lv2State` enters [`Self::sync_partial`].
     pub(in crate::host) state: state::Lv2State,
-    /// Each field documents where CellGov detects divergence in its value.
+    /// Each field documents how CellGov detects divergence without hashing that field.
     pub(in crate::host) derived: derived::Lv2Derived,
     /// Instruments and diagnostics with no effect on guest-visible execution.
     pub(in crate::host) obs: observability::Lv2Observability,
@@ -78,9 +78,8 @@ impl Lv2Host {
     ///
     /// # Cross-module contract
     ///
-    /// The initial filesystem must include `/app_home/output.txt` from
-    /// `host::fs::FS_TTY_SINK_PATHS`.
-    /// The open-flag validator exempts this path from `CELL_EROFS`.
+    /// Register `/app_home/output.txt` in the initial filesystem.
+    /// The open-flag validator in `host::fs` exempts this path from `CELL_EROFS`.
     pub fn new() -> Self {
         let mut fs_store = FsStore::new();
         fs_store
@@ -180,7 +179,7 @@ impl Lv2Host {
     }
 
     /// Record the `TITLE_ID` from the boot title's PARAM.SFO for `_sys_process_get_paramsfo`.
-    /// The host stores at most nine bytes. The title ID field starts at zero.
+    /// The host stores at most nine bytes. Before boot sets the ID, all nine bytes are zero.
     pub fn set_title_id(&mut self, title_id: &str) {
         let mut field = [0; cellgov_ps3_abi::lv2::process::paramsfo::TITLE_ID_LEN];
         let bytes = title_id.as_bytes();
@@ -230,7 +229,7 @@ impl Lv2Host {
         self.derived.firmware_exports = map;
     }
 
-    /// Record the libraries that requested each unresolved import for the trampoline diagnostic.
+    /// Record which libraries requested each unresolved import. The trampoline diagnostic reads this map.
     pub fn set_unresolved_import_requesters(
         &mut self,
         map: std::collections::BTreeMap<u32, std::collections::BTreeSet<String>>,
@@ -238,7 +237,7 @@ impl Lv2Host {
         self.obs.unresolved_import_requesters = map;
     }
 
-    /// Instruments and diagnostics read by the `BENCH_*` emitters and tests.
+    /// The `BENCH_*` emitters and tests read these counters and diagnostics.
     pub fn observability(&self) -> &observability::Lv2Observability {
         &self.obs
     }

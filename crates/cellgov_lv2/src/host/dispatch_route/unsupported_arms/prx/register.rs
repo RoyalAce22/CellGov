@@ -13,41 +13,29 @@ use crate::host::guest_struct::{read_be_u32, read_be_u64, GuestStruct};
 use crate::host::{Lv2Host, Lv2Observability, Lv2Runtime};
 
 impl Lv2Host {
-    /// `_sys_prx_register_module` (484): binds a CoreOS caller's own
-    /// import tables against the firmware export map.
+    /// Models CoreOS manual imports against the firmware export map.
     ///
-    /// A caller that clears `type` bit 0 asks for no binding and gets
-    /// CELL_OK. A process that is not CoreOS and asks for one gets
-    /// CELL_PRX_ERROR_ELF_IS_REGISTERED, the one refusal liblv2.sprx's
-    /// own bind call during process start accepts as success.
+    /// After the caller and option pass validation, a clear bit 0 of `type` means success without binding.
+    /// The first such call marks a non-CoreOS process as registered. The
+    /// `lv2_prx_register` and `lv2_prx_register_type` captures establish the
+    /// `CELL_EAGAIN` refusal after process startup.
     ///
-    /// The first successful call without binding marks a non-CoreOS process
-    /// as registered. Further calls with a non-null option return
-    /// `CELL_EAGAIN`. The `lv2_prx_register` and `lv2_prx_register_type`
-    /// captures establish this answer after process startup.
-    ///
-    /// The struct layout is
-    /// [`cellgov_ps3_abi::lv2::prx::register_module_option`]. `size`
-    /// selects the form:
-    ///
-    /// - `0x1c` and `0x20` are the legacy forms: the arm takes
-    ///   `type = 0` and reads no further field.
-    /// - `0x30` carries the module type and the caller's stub table as
-    ///   `(ea, size)`.
-    ///
-    /// [`Self::link_manual_imports`] resolves each NID under the library name
-    /// in its import entry. The diagnostic counter totals unresolved NIDs.
+    /// See the [option layout](cellgov_ps3_abi::lv2::prx::register_module_option)
+    /// and [`Self::link_manual_imports`].
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` for a null `pOpt`, ahead of every other check.
-    /// - `CELL_EAGAIN` for a registered process that is not CoreOS.
-    /// - `CELL_EINVAL` for a `size` naming none of the three modelled
-    ///   forms.
-    /// - `CELL_EFAULT` when `pOpt` is unreadable or the struct would
-    ///   not fit inside the 32-bit guest address space.
-    /// - `CELL_EINVAL` when `pOpt` carries high bits, per
-    ///   [`Lv2Host::narrow_u32_args`].
+    /// In precedence order:
+    ///
+    /// 1. `CELL_EINVAL` if `pOpt` is null or does not fit in 32 bits.
+    ///    See [`Lv2Host::narrow_u32_args`] for the width check.
+    /// 2. `CELL_EAGAIN` for a registered process that is not CoreOS.
+    /// 3. Check the option structure.
+    ///    - `CELL_EFAULT` if `pOpt` plus the fixed option prefix length exceeds the 32-bit guest address range.
+    ///    - `CELL_EFAULT` if a required field is unreadable.
+    ///    - `CELL_EINVAL` if the size names none of the three modelled forms.
+    /// 4. `CELL_PRX_ERROR_ELF_IS_REGISTERED` when a non-CoreOS process requests binding.
+    ///    The startup binding call in `liblv2.sprx` accepts this refusal as success.
     pub(in crate::host::dispatch_route) fn dispatch_prx_register_module(
         &mut self,
         args: [u64; 8],
@@ -80,7 +68,7 @@ impl Lv2Host {
             self.obs.prx_register_module_count += 1;
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         }
-        // The whole-struct bound covers all field addresses below.
+        // This bound keeps every field address in the 32-bit guest address space.
         if opt.checked_add(opt_layout::TOUCHED_LEN).is_none() {
             self.log_invariant_break(
                 "dispatch.prx_register_module_p_opt_wraps",
@@ -111,7 +99,6 @@ impl Lv2Host {
                 (t, ea, sz)
             }
             _ => {
-                // The diagnostic records the declared size of the unknown option form.
                 self.log_invariant_break(
                     "dispatch.prx_register_module_unknown_struct_size",
                     format_args!(
@@ -145,9 +132,8 @@ impl Lv2Host {
 
     /// Builds one write per resolved slot in a manual import table.
     ///
-    /// Read through the runtime because the table belongs to the guest. An
-    /// unreadable entry ends the walk. A NID with no export retains its
-    /// original stub address.
+    /// Read the guest table through the runtime. An unreadable entry header ends
+    /// traversal. See [`link_entry_nids`] for NID failures and unresolved slots.
     fn link_manual_imports(
         &mut self,
         stub_ea: u32,
@@ -241,20 +227,17 @@ impl Lv2Host {
         })
     }
 
-    /// Reads the library's key in `firmware_exports`.
+    /// Decodes a guest library name into the key for `firmware_exports`.
     ///
-    /// Use the same length cap and lossy decoding as the loader's
-    /// `cellgov_ppu::prx::read_cstring` and
-    /// `cellgov_ppu::sprx::parse::read_cstring`. Otherwise the same name can
-    /// produce different keys.
+    /// Use the same length cap and lossy decoding as `cellgov_ppu::prx::read_cstring`
+    /// and `cellgov_ppu::sprx::parse::read_cstring` so both paths produce the same key.
+    /// If this method returns `None`, the caller still reads the NIDs to count unresolved imports.
     fn import_library_name(&mut self, entry: &ImportEntry, rt: &dyn Lv2Runtime) -> Option<String> {
         use cellgov_ps3_abi::format::elf::PRX_NAME_MAX_LEN;
         let name_ptr = entry.name_ptr;
         if let Some(bytes) = rt.read_committed_until(u64::from(name_ptr), PRX_NAME_MAX_LEN, 0) {
             return Some(String::from_utf8_lossy(&bytes).into_owned());
         }
-        // Continue reading NIDs so the diagnostic counts unresolved imports
-        // even when the library name is unreadable.
         let (cursor, func_count) = (entry.at, entry.func_count);
         self.log_invariant_break(
             "dispatch.prx_register_module_name_unreadable",
@@ -312,7 +295,7 @@ impl Lv2Host {
         next
     }
 
-    /// Validates the library descriptor for `_sys_prx_register_library` (486).
+    /// Checks the descriptor address for `_sys_prx_register_library` (486).
     ///
     /// The boot loader publishes the firmware exports. This call does not
     /// add exports or attach the descriptor to a loaded module.

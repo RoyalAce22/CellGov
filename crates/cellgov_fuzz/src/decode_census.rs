@@ -629,13 +629,13 @@ pub fn census_workers(domain: RawDecodeDomain, workers: usize) -> usize {
 
 /// Classifies one worker's share of the domain.
 ///
-/// Merging all completed shares gives the same census regardless of worker count.
-/// `progress` receives each batch's word count after a batch of at most [`CENSUS_PROGRESS_BATCH`].
-/// If `progress` returns `false`, the share returns [`CensusShareError::ProgressClosed`].
+/// The census stays the same across worker counts after [`merge`] combines all shares.
+/// After each batch, `progress` receives the number of words in that batch. Each batch has at most [`CENSUS_PROGRESS_BATCH`] words.
 ///
 /// # Errors
 ///
-/// Returns [`CensusShareError`] if partitioning, classification, or progress reporting fails.
+/// - [`CensusShareError::ProgressClosed`] if `progress` returns `false`.
+/// - Other errors report partitioning failure, word offset overflow, an invalid batch interval, or classification failure.
 pub fn census_share(
     domain: RawDecodeDomain,
     workers: usize,

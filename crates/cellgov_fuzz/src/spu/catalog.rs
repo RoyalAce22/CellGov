@@ -1,7 +1,4 @@
 //! Renders the sequence-relation catalog as Markdown and JSON.
-//! The comparison leaves out a dead register unless it shares a real
-//! register with a live output of the original sequence. The checks cover
-//! the tested start states.
 //!
 //! Facts: `testing.translation.validation`, `testing.translation.sampled_test`, `testing.translation.refinement`.
 

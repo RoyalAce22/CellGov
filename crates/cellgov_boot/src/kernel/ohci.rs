@@ -686,11 +686,8 @@ fn reset_seen(words: &[RegisterWord; WORDS]) -> bool {
     known_zero(words[COMMAND], HC_COMMAND_STATUS_HCR)
 }
 
-/// The bits of HcCommandStatus that let the controller start to process
-/// the Control list and the Bulk list: ControlListFilled and
-/// BulkListFilled. The controller does not start a list while its bit is
-/// 0, and sets the bit only while it processes that list. So a known 0
-/// from a software reset holds until a store sets it.
+/// The `HcCommandStatus` bits that let the controller process its Control and Bulk lists.
+/// A known 0 from a software reset holds until a store sets it.
 ///
 /// [OHCI p:112 s:7.1.3] As long as ControlListFilled is 0, HC does not start to process the Control list. HC sets it to 1 only when it finds a TD on the list.
 /// [OHCI p:113 s:7.1.3] As long as BulkListFilled is 0, HC does not start to process the Bulk list. HC sets it to 1 only when it finds a TD on the list.
@@ -1056,17 +1053,10 @@ fn store_pointer(words: &mut [RegisterWord; WORDS], index: usize, store: Registe
 ///   while HostControllerReset is a known 0;
 /// - each other bit that the store sets itself is 0.
 ///
-/// Each defined bit that the store sets itself becomes known, and each bit
-/// that the store passes back keeps its state. A reserved bit stays
-/// unknown. With every source disabled, no change of the word raises an
-/// interrupt. In USBRESET the controller keeps the content of each
-/// register except the Root Hub registers, and processes no list. So a
-/// store that sets USBRESET itself changes these words, and no other
-/// modelled word:
-/// - each writable Root Hub descriptor field becomes unknown
-///   ([`reset_root_hub`]);
-/// - the walk record becomes empty. The owned-range words keep their
-///   state.
+/// The store makes each defined bit that it sets known. Bits that the store passes back
+/// keep their state. Reserved bits stay unknown. If the store sets `USBRESET`, it clears
+/// the walk record and resets the writable Root Hub fields through [`reset_root_hub`].
+/// The owned-range words keep their state. With every source disabled, the store raises no interrupt.
 ///
 /// [OHCI p:110 s:7.1.2] When HCD clears a list enable, HC does not process that list after the next SOF.
 /// [OHCI p:111 s:7.1.2] HCD can read and write HCFS, and a write of it changes the functional state.

@@ -19,17 +19,16 @@ pub(super) enum MountResolution {
     Failed(cellgov_ps3_abi::lv2::errno::Lv2ErrCode),
 }
 
-/// Result of a directory lookup. Each `sys_fs_opendir` requests a fresh snapshot.
+/// Reports a fresh snapshot of the directories for one guest path.
 pub(super) enum DirMountResolution {
     Unmounted,
-    /// Entries in UTF-8 byte order. See [`Lv2Host::try_mount_resolve_dir`] for merge rules.
+    /// Directory entries in the order specified by [`Lv2Host::try_mount_resolve_dir`].
     Snapshot(Vec<DirEntry>),
     Failed(cellgov_ps3_abi::lv2::errno::Lv2ErrCode),
 }
 
 impl Lv2Host {
-    /// Caches a mounted file under its guest path.
-    /// A successful lookup reads the host file once. Later opens use the immutable cached bytes.
+    /// Reads a mounted file once per guest path. Later opens use the immutable cached bytes.
     pub(super) fn try_mount_resolve_and_cache(&mut self, path: &str) -> MountResolution {
         let candidates = match resolve_candidates(self, path) {
             Ok(c) => c,
@@ -82,7 +81,7 @@ impl Lv2Host {
     }
 
     /// Tests whether the earliest matching root holds a directory.
-    /// If a root is unreadable, the file lookup that follows reports the error.
+    /// If the host cannot read a root, the file lookup reports the error.
     pub(super) fn mount_holds_directory(&mut self, path: &str) -> bool {
         let Ok(candidates) = resolve_candidates(self, path) else {
             return false;
@@ -95,7 +94,7 @@ impl Lv2Host {
 
     /// Takes a directory snapshot across the mount roots.
     ///
-    /// - The earliest root with the directory name determines whether it names a directory.
+    /// - The first root with the guest path determines its type.
     /// - The earliest contributing root with an entry name supplies that entry.
     /// - The listing uses UTF-8 byte order.
     /// - The listing omits symbolic links, special files, and names that are invalid UTF-8.
@@ -163,7 +162,7 @@ impl Lv2Host {
     }
 }
 
-/// Adds directory entries and keeps any entry already present under the same name.
+/// Adds directory entries and keeps the existing entry for each duplicate name.
 ///
 /// # Errors
 ///
@@ -198,9 +197,7 @@ enum CandidateMiss {
     Unreadable(ErrorKind),
 }
 
-/// Distinguishes an absent path from an unreadable mount root.
-///
-/// The following errors all permit a lookup in the next root:
+/// Permits fallback to the next mount root on these host errors:
 ///
 /// - `NotFound`.
 /// - `NotADirectory`, when a path component is a regular file.

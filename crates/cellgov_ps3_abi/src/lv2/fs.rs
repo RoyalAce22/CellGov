@@ -2,19 +2,23 @@
 
 /// First file descriptor in the shared range for files and directories.
 ///
-/// Titles can store a descriptor in a byte, so the range must also end at [`LV2_FS_OBJECT_ID_LAST`].
+/// A title can store a descriptor in one byte. See [`LV2_FS_OBJECT_ID_LAST`] for the upper limit.
 ///
 /// Facts: `lv2.fs.descriptor_reuse`, `lv2.fs.descriptor_sequence`.
 pub const LV2_FS_OBJECT_ID_BASE: u32 = 3;
 
-/// The last fd the kernel hands out. One more open while every fd from
-/// [`LV2_FS_OBJECT_ID_BASE`] to this one is held is `CELL_EMFILE`.
-// Source: `lv2_error_codes_fs_more`.
+/// Last file descriptor in the shared range for files and directories.
+/// If every descriptor in the range is in use, another open returns `CELL_EMFILE`.
+///
+/// Source: `lv2_error_codes_fs_more`.
 pub const LV2_FS_OBJECT_ID_LAST: u32 = 255;
 
-/// Roots CellGov treats as mounted when `sys_fs_open` or `sys_fs_opendir`
-/// finds no matching mount. A missing path under a listed root gives
-/// `CELL_ENOENT`. A path that names another device gives `CELL_ENOTMOUNTED`.
+/// Fallback mount roots for `sys_fs_open` and `sys_fs_opendir`.
+///
+/// If no mount matches:
+///
+/// - A missing path under a listed root returns `CELL_ENOENT`.
+/// - A path under another device root returns `CELL_ENOTMOUNTED`.
 ///
 /// Facts: `lv2.fs.unmounted_absolute_path`, `lv2.fs.no_disc`.
 pub const GAME_PROCESS_MOUNTED_ROOTS: [&str; 6] = [

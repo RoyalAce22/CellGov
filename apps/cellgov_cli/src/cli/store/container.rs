@@ -6,7 +6,7 @@ use std::path::Path;
 
 use cellgov_terminal::caps::{RenderFlags, TermCaps};
 
-/// Uses plain output when the firmware section trace writes to stderr.
+/// Caps output at plain when the firmware section trace writes to stderr.
 /// An in-place progress bar would overwrite the trace.
 pub(crate) fn install_caps(render: RenderFlags) -> TermCaps {
     cap_for_trace(render.caps(), cellgov_install::sce::section_trace_enabled())
@@ -28,7 +28,7 @@ pub(crate) fn container_label(path: &Path) -> String {
 
 /// Maps a container for a sequential read.
 ///
-/// Sequential page access lets the host evict pages of an image larger than RAM.
+/// Read the mapped container in sequence so the host can evict pages as needed.
 ///
 /// # Errors
 ///

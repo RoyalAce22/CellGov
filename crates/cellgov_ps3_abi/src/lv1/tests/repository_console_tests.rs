@@ -54,9 +54,9 @@ fn bi(second: &[u8]) -> RepositoryKey {
     )
 }
 
-/// The README of [`BOOT_RECORD_CAPTURE`] gives the boot record offsets.
 #[test]
 fn the_4_93_boot_nodes_answer_the_captured_values_cited_to_the_capture() {
+    // The README of `BOOT_RECORD_CAPTURE` gives the boot record offsets.
     let expected = [
         (bi(b"pun"), 0x10),
         (bi(b"pu"), 0x18),
@@ -98,10 +98,10 @@ fn a_floor_read_of_a_node_only_the_4_93_capture_gives_is_refused() {
     }
 }
 
-/// The repository dump [PS3DEVWIKI-REPO s:3.41_GameOS] gives
-/// `bi.pu.1.rm_size` = 0x01000000.
 #[test]
 fn the_floors_keep_the_dump_real_mode_size_and_4_93_takes_the_captured_one() {
+    // The repository dump [PS3DEVWIKI-REPO s:3.41_GameOS] gives
+    // `bi.pu.1.rm_size` = 0x01000000.
     for fw in FLOORS {
         let node = lookup(&rm_size(), fw).unwrap_or_else(|| panic!("no rm_size at {fw}"));
         assert_eq!((node.v1, node.source.class()), (0x0100_0000, "psdevwiki"));
@@ -112,10 +112,10 @@ fn the_floors_keep_the_dump_real_mode_size_and_4_93_takes_the_captured_one() {
     assert_eq!((node.v1, node.source.class()), (captured, "console"));
 }
 
-/// The dump [PS3DEVWIKI-REPO s:3.41_GameOS] and the 4.93 console capture
-/// give the same values for these three nodes.
 #[test]
 fn the_pu_count_pu_id_and_rm_base_keep_one_value_cited_to_the_dump_then_the_4_93_capture() {
+    // The dump [PS3DEVWIKI-REPO s:3.41_GameOS] and the 4.93 console capture
+    // give the same values for these three nodes.
     for key in [bi(b"pun"), bi(b"pu"), rm(b"rm_addr")] {
         for fw in FLOORS {
             let node = lookup(&key, fw).unwrap_or_else(|| panic!("no {key} at {fw}"));

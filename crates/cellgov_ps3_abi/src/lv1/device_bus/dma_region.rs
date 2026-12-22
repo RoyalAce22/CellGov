@@ -290,10 +290,6 @@ pub const DMA_SLOT_DEVICES: [u64; 2] = [1, 2];
 /// The number of slots in the slot object of device 1 or 2
 /// [OFW-4.93 lv1 a:0x23D54C-0x23D578].
 ///
-/// When no slot is free, the slot function frees the new region and
-/// returns `LV1_RESOURCE_SHORTAGE` (-2). A failure of the pool comes
-/// first.
-///
 /// Facts: `topic:lv1.device_bus.dma_region_slots_of_devices_1_and_2`.
 pub const DMA_SLOT_COUNT: usize = 6;
 

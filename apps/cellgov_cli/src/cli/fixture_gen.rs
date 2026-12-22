@@ -84,7 +84,7 @@ pub(crate) fn apply_subs(template: &str, subs: &[(&str, &str)]) -> String {
     out
 }
 
-/// Refuses a capture with a boot override because the fixture identity has no override field.
+/// The fixture identity cannot represent boot overrides.
 fn overridden_capture_refusal(path: &str, overrides: &BootOverrides) -> Option<String> {
     if overrides.is_empty() {
         return None;
@@ -161,7 +161,7 @@ pub(crate) fn run(
          RPCS3 run was actually capped.",
     )?;
 
-    // Use the firmware from the capture. The other runner's installation may have changed.
+    // The other runner's installation may have changed since the capture.
     let rpcs3_firmware = rpcs3.runner_firmware.clone().ok_or_else(|| {
         CommandError::failed(format!(
             "fixture-gen: {rpcs3_path} names no runner firmware, so nothing says which \
@@ -237,7 +237,7 @@ struct FixtureInputs {
 }
 
 /// Resolves the cell and the EBOOT that the classifier reads.
-/// Warns if `--fixtures-dir` points away from the committed fixture tree.
+/// Prints a warning if `--fixtures-dir` names a different tree.
 fn resolve_fixture_inputs(
     args: &FixtureGenArgs,
     vfs_flag: Option<&Path>,
@@ -514,13 +514,12 @@ fn region_slice(obs: &Observation, region: &str, offset: u64, length: u64) -> Op
 }
 
 /// Checks whether `fixtures` names the tree that the reproduction links assume.
-/// Accepts the default path and its workspace-root spelling.
 fn is_committed_tree(fixtures: &Path) -> bool {
     fixtures == Path::new(crate::paths::DEFAULT_FIXTURES_DIR)
         || fixtures == crate::paths::fixtures_dir(&crate::paths::workspace_root()).as_path()
 }
 
-/// Returns relative links to the workspace root and the observation directory.
+/// Returns path prefixes for links to the workspace root and the observation directory.
 /// The workspace link assumes the committed tree.
 /// The observation link works under any `--fixtures-dir`.
 fn relative_prefixes(cell: &CellKey) -> (String, String) {

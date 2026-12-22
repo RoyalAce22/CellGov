@@ -12,7 +12,7 @@ use crate::host::{Lv2Host, Lv2Runtime};
 use super::ptr::out_ptr_writable;
 
 impl Lv2Host {
-    /// Writes the resulting absolute file offset as a big-endian `u64`.
+    /// Writes the resulting absolute file offset to `pos_out_ptr` as a big-endian `u64`.
     ///
     /// # Errors
     ///
@@ -22,7 +22,7 @@ impl Lv2Host {
     /// 2. `CELL_EINVAL` if `whence` is outside `0..=2`.
     /// 3. `CELL_EBADF` if the file descriptor is unknown.
     /// 4. `CELL_EINVAL` if the resulting offset is outside `0..=u64::MAX`.
-    ///    The call writes the unchanged offset, as captured by `lv2_fs_answers`.
+    ///    The call writes the unchanged offset to `pos_out_ptr`. The `lv2_fs_answers` capture shows this write.
     pub(in crate::host) fn dispatch_fs_lseek(
         &mut self,
         fd: u32,

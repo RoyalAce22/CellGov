@@ -9,9 +9,9 @@ use crate::lv1::table::{table_entry, TableEntry};
 /// 20.
 const KERNEL_PAGE_SHIFTS: u64 = 0x1014_0000_0000_0000;
 
-/// Hypercall 0 is `allocate_memory` in Linux `lv1call.h`.
 #[test]
 fn the_4_93_map_htab_and_allocate_memory_entries_share_the_memory_call_thunk() {
+    // Hypercall 0 is `allocate_memory` in Linux `lv1call.h`.
     assert_eq!(
         table_entry("4.93", 122),
         Some(TableEntry::Handler(0x2C89CC))
@@ -47,10 +47,10 @@ fn each_status_marks_the_argument_its_check_reads() {
     );
 }
 
-/// `LV1_DUPLICATE_ENTRY` is -7 and `LV1_RESOURCE_SHORTAGE` is -2 in Linux
-/// `asm/ps3.h`.
 #[test]
 fn the_duplicate_and_map_htab_shortage_statuses_are_zero_extended() {
+    // `LV1_DUPLICATE_ENTRY` is -7 and `LV1_RESOURCE_SHORTAGE` is -2 in Linux
+    // `asm/ps3.h`.
     assert_eq!(WRITE_HTAB_DUPLICATE_R3, 0x0000_0000_FFFF_FFF9);
     assert_eq!(MAP_HTAB_RESOURCE_SHORTAGE_R3, 0x0000_0000_FFFF_FFFE);
 }
@@ -61,11 +61,11 @@ fn the_doubleword_1_refusal_covers_both_reserved_fields() {
     assert_eq!(WRITE_HTAB_DOUBLEWORD1_RESERVED, reserved);
 }
 
-/// [CBE-Handbook p:86 s:4.2.6.2] Table 4-2: PTE bits 0:14 are reserved.
-/// lv1 refuses when `79 - cntlzd(doubleword 0 & !0x7F)` is signed
-/// greater than or equal to 65 [OFW-4.93 lv1 a:0x2ED4A8-0x2ED4BC].
 #[test]
 fn the_doubleword_0_refusal_covers_bits_0_to_14() {
+    // [CBE-Handbook p:86 s:4.2.6.2] Table 4-2: PTE bits 0:14 are reserved.
+    // If the signed result of `79 - cntlzd(doubleword 0 & !0x7F)` is at least 65,
+    // lv1 refuses the write [OFW-4.93 lv1 a:0x2ED4A8-0x2ED4BC].
     let mut reserved = 0;
     for bit in 0..=14 {
         reserved |= doubleword_bit(bit);

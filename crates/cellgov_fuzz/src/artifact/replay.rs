@@ -12,7 +12,7 @@ impl FuzzFindingArtifact {
     ///
     /// # Errors
     ///
-    /// Refuses incompatible versions or any changed original fingerprint.
+    /// See [`Self::replay_with`] for the error conditions.
     pub fn replay(&self) -> Result<Finding, ArtifactReplayError> {
         self.replay_with(|config| self.original.replay.target.run(config))
     }
@@ -23,8 +23,12 @@ impl FuzzFindingArtifact {
     ///
     /// # Errors
     ///
-    /// Refuses invalid artifacts, failed reference checks, harness failures,
-    /// or a replay that fails to reproduce the original finding.
+    /// Returns an error in these cases:
+    ///
+    /// - The artifact is invalid.
+    /// - The independent reference check fails.
+    /// - The harness fails.
+    /// - The replay fails to reproduce the original finding.
     ///
     /// Facts: `testing.reduction.failure_identity`.
     pub fn replay_with(

@@ -27,7 +27,7 @@ pub struct PpuThreadIdAllocator {
     next: Option<u64>,
 }
 
-/// Field 1 records whether another id exists. Field 2 records that id or zero.
+/// Encodes allocator state for the sync-state sum.
 impl cellgov_mem::lanes::LaneValue for PpuThreadIdAllocator {
     fn lanes(&self, lanes: &mut cellgov_mem::lanes::ObjectLanes) {
         lanes.lane(1, 0, u64::from(self.next.is_some()));
@@ -43,7 +43,7 @@ impl PpuThreadIdAllocator {
         }
     }
 
-    /// Allocates the next child id and returns `None` after it returns `u64::MAX`.
+    /// Returns the next child id. After it returns `u64::MAX`, the allocator returns `None`.
     pub fn allocate(&mut self) -> Option<PpuThreadId> {
         let cur = self.next?;
         self.next = cur.checked_add(1);

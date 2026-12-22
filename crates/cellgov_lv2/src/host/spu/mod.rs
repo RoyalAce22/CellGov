@@ -1,4 +1,4 @@
-//! Handles LV2 calls for SPU images, thread groups, mailboxes, and signals.
+//! Handles the LV2 syscalls for SPU thread groups and their resources.
 
 mod channel;
 mod group;

@@ -15,7 +15,6 @@ use super::compose::resolve_composition;
 
 pub(in crate::cli) struct BootInputs {
     pub(in crate::cli) title: cellgov_boot::manifest::TitleManifest,
-    /// Identifies the firmware, game version, and guest tree for this run.
     pub(in crate::cli) composition: BootComposition,
     pub(in crate::cli) elf_path: String,
     /// Supplies the loaded ELF bytes to `prepare()` to avoid loading the image twice.
@@ -66,8 +65,7 @@ pub(in crate::cli) fn resolve_boot_inputs(
     Ok(boot_inputs(title, composition, elf_path, image))
 }
 
-/// The inputs a sweep resolves for one declared cell, or the reason
-/// the title's dump is not on this machine.
+/// Resolves the executable for one composed cell.
 ///
 /// The caller supplies the composition and handles composition errors.
 ///
@@ -103,9 +101,7 @@ fn forwardable_eboot_path(path: &Path, subcmd: &str) -> Result<String, CommandEr
     })
 }
 
-/// Announce the loaded image and assemble the inputs.
-///
-/// The suites use the announcement to distinguish a boot failure from a missing dump.
+/// Prints the announcement that the suites use to distinguish a boot failure from a missing dump.
 fn boot_inputs(
     title: cellgov_boot::manifest::TitleManifest,
     composition: BootComposition,

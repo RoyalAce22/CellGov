@@ -23,7 +23,7 @@ const _: () = assert!(SIBLING_FLASH_MOUNTS.len() + 1 == FLASH_MOUNTS.len());
 /// The path the guest addresses flash 1 at.
 pub const GUEST_FLASH_MOUNT: &str = "/dev_flash";
 
-/// Path components of the displayed version file, relative to the `dev_flash` root.
+/// Path components for the version file, relative to the `dev_flash` root.
 pub const VERSION_TXT_COMPONENTS: [&str; 3] = ["vsh", "etc", "version.txt"];
 
 /// Slash-separated shell directory, relative to the `dev_flash` root.
@@ -42,7 +42,7 @@ pub const VERSION_TXT_MAJOR_DIGITS: usize = 2;
 /// sees; the rest are a sub-revision.
 pub const VERSION_TXT_MINOR_DIGITS: usize = 4;
 
-/// Leading minor digits shown to the user.
+/// Number of leading minor digits in the displayed firmware version.
 ///
 /// Facts: `format.dev_flash.version_102`.
 pub const VERSION_TXT_MINOR_DIGITS_SHOWN: usize = 2;

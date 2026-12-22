@@ -84,7 +84,7 @@ impl Lv2Host {
     }
 
     /// Closes a `sys_config` handle (517).
-    /// Listeners keep their queue, but the closed handle cannot read records.
+    /// Listeners keep their queue. The closed handle can no longer read records.
     ///
     /// # Errors
     ///
@@ -101,14 +101,15 @@ impl Lv2Host {
     /// Reads the record for a queued service event (518).
     /// The record's `registered` field and length reflect the service's state at read time.
     ///
-    /// A valid event ID for this handle is single-use, even if the call refuses its size or destination.
+    /// If the handle owns the event and the service still exists, the read consumes the event.
+    /// This applies even if the call refuses the size or destination.
     /// The `lv2_config_event_read` and `lv2_config_event_consume` captures cover these cases.
     ///
     /// # Errors
     ///
     /// - `CELL_ESRCH` if the handle is unknown.
     /// - `CELL_ESRCH` if the event is unknown, consumed, or belongs to another handle.
-    /// - `CELL_EINVAL` if `size` is smaller than the length announced in `data3`.
+    /// - `CELL_EINVAL` if `size` is smaller than the service record length at read time.
     /// - `CELL_EFAULT` if the destination is null.
     pub(in crate::host) fn dispatch_config_get_service_event(
         &mut self,
@@ -155,15 +156,15 @@ impl Lv2Host {
 
     /// Registers a service listener and replays matching services in registration order (519).
     ///
-    /// A pad-manager listener accepts an empty buffer or one of
-    /// [`SYS_CONFIG_PADMANAGER_LISTENER_DATA_LEN`] bytes. User-service listeners can also supply a buffer.
+    /// User-service listeners can also supply a buffer.
     ///
     /// # Errors
     ///
     /// - `CELL_ESRCH` if the handle is unknown.
-    /// - `CELL_EFAULT` if the output pointer is null or the data buffer is unreadable.
+    /// - `CELL_EFAULT` if the output pointer is null.
+    /// - `CELL_EFAULT` if the data buffer is unreadable.
     /// - `CELL_EINVAL` if the buffer exceeds [`SYS_CONFIG_DATA_CAP`].
-    /// - `CELL_ENOMEM` if a nonempty pad-manager buffer has the wrong length.
+    /// - `CELL_ENOMEM` if a nonempty pad-manager buffer differs in length from [`SYS_CONFIG_PADMANAGER_LISTENER_DATA_LEN`].
     /// - `CELL_EAGAIN` if the kernel ID table is full.
     ///
     /// Facts: `lv2.config.listener_buffer_size`, `topic:lv2.config.libio_listeners`.
@@ -321,7 +322,7 @@ impl Lv2Host {
         }
     }
 
-    /// Stages and sends a service event. Returns a wake only when a parked receiver gets the payload.
+    /// Returns a wake for a parked receiver that gets the service event.
     fn config_deliver(&mut self, listener: u32, service: u32) -> Option<ConfigWake> {
         let (event, queue_id, payload) = self.state.config.stage_event(listener, service)?;
         match self

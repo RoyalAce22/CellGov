@@ -41,11 +41,11 @@ fn bus_type(index: u64) -> RepositoryKey {
     bus(index, [field(b"type", 0), 0, 0])
 }
 
-/// The kernel builds these words in r3 to r7 before its `sc`
-/// [OFW-4.93 lv2_kernel a:0x80000000000922d4-0x80000000000922fc]: "bus"
-/// with index 0, then "type".
 #[test]
 fn the_served_bus_0_type_key_is_the_words_the_4_93_kernel_builds() {
+    // The kernel puts the key in `r3` through `r7` before `sc`
+    // [OFW-4.93 lv2_kernel a:0x80000000000922d4-0x80000000000922fc].
+    // The key names `bus` with index 0, then `type`.
     let key = bus_type(0);
     assert_eq!(
         (key.lpar, key.n1, key.n2, key.n3, key.n4),
@@ -116,11 +116,11 @@ fn every_4_93_bus_node_answers_the_values_of_the_lv1_capture_and_cites_it() {
     }
 }
 
-/// The kernel's bus search asks for type 4
-/// [OFW-4.93 lv2_kernel a:0x8000000000277910], and stops at the first bus
-/// of that type [OFW-4.93 lv2_kernel a:0x8000000000277818-0x8000000000277820].
 #[test]
 fn bus_1_is_the_first_4_93_bus_of_type_4() {
+    // The kernel's bus search asks for type 4
+    // [OFW-4.93 lv2_kernel a:0x8000000000277910], and stops at the first bus
+    // of that type [OFW-4.93 lv2_kernel a:0x8000000000277818-0x8000000000277820].
     let type_of = |index| {
         lookup(&bus_type(index), "4.93")
             .unwrap_or_else(|| panic!("no 4.93 row for bus {index}"))

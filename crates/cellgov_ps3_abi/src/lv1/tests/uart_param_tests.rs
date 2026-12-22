@@ -1,11 +1,9 @@
 use super::*;
 use crate::lv1::status::{zero_extended, LV1_NO_ENTRY};
 
-/// lv1 builds the port refusal as `(1 << 32) | 0xFFFFFFFA` and the
-/// parameter refusal as `(2 << 32) | 0xFFFFFFFA`
-/// [OFW-4.93 lv1 a:0x2F3958-0x2F3964] [OFW-4.93 lv1 a:0x2F35CC-0x2F35D8].
 #[test]
 fn the_port_refusal_marks_r3_and_the_parameter_refusal_marks_r4() {
+    // [OFW-4.93 lv1 a:0x2F3958-0x2F3964] [OFW-4.93 lv1 a:0x2F35CC-0x2F35D8].
     assert_eq!(
         GET_VIRTUAL_UART_PARAM_NO_PORT_R3,
         (1 << 32) | zero_extended(LV1_NO_ENTRY)
@@ -16,13 +14,12 @@ fn the_port_refusal_marks_r3_and_the_parameter_refusal_marks_r4() {
     );
 }
 
-/// lv1 refuses r3 above 255 [OFW-4.93 lv1 a:0x2F34E0]
-/// [OFW-4.93 lv1 a:0x2F34F8] and r4 above 7
-/// [OFW-4.93 lv1 a:0x2F35C4-0x2F35C8]. The ids 3 and 5 are
-/// `PARAM_RX_BUF_SIZE` and `PARAM_TX_BUF_SIZE` of Linux
-/// `drivers/ps3/ps3-vuart.c`.
 #[test]
 fn the_port_bound_is_255_the_parameter_bound_is_7_and_the_buffer_size_ids_are_3_and_5() {
+    // [OFW-4.93 lv1 a:0x2F34E0]
+    // [OFW-4.93 lv1 a:0x2F34F8]
+    // [OFW-4.93 lv1 a:0x2F35C4-0x2F35C8].
+    // Linux `drivers/ps3/ps3-vuart.c` names `PARAM_RX_BUF_SIZE` and `PARAM_TX_BUF_SIZE`.
     assert_eq!(VIRTUAL_UART_PORT_MAX, 255);
     assert_eq!(VIRTUAL_UART_PARAM_MAX, 7);
     assert_eq!(VIRTUAL_UART_PARAM_RX_BUFFER_SIZE, 3);
@@ -58,11 +55,10 @@ fn no_port_row_exists_for_another_port_or_firmware() {
     }
 }
 
-/// The 4.93 kernel's open function sends 165 for parameter 3 at its first
-/// `sc` and for parameter 5 at its second
-/// [OFW-4.93 lv2_kernel a:0x8000000000017714-0x8000000000017750].
 #[test]
 fn the_4_93_param_calls_are_the_open_function_s_two_sc_addresses() {
+    // The open function calls hypercall 165 twice, once for each buffer size.
+    // [OFW-4.93 lv2_kernel a:0x8000000000017714-0x8000000000017750].
     let rows: Vec<(&str, u64, u64)> = GAME_OS_VIRTUAL_UART_PARAM_CALLS
         .iter()
         .map(|call| (call.firmware, call.sc, call.param))

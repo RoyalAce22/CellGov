@@ -31,12 +31,11 @@ fn selector_5_depends_on_the_flag_byte() {
     assert_eq!(net_control_vlan_selector(5), VlanSelector::Flagged);
 }
 
-/// The table entries for selectors 0 and 6 to 15 are 0xFFFFFD10, the
-/// offset of the failure at 0x244B24
-/// [OFW-4.93 lv1 a:0x244E14] [OFW-4.93 lv1 a:0x244E2C-0x244E50].
-/// The range check [OFW-4.93 lv1 a:0x244DF0-0x244DF4] is unsigned.
 #[test]
 fn a_selector_without_a_table_case_is_illegal() {
+    // Selectors 0 and 6 through 15 use offset `0xFFFFFD10` for the failure case at `0x244B24`
+    // [OFW-4.93 lv1 a:0x244E14] [OFW-4.93 lv1 a:0x244E2C-0x244E50].
+    // The range check [OFW-4.93 lv1 a:0x244DF0-0x244DF4] is unsigned.
     let mut selectors: Vec<u64> = vec![0];
     selectors.extend(6..=15);
     selectors.extend([

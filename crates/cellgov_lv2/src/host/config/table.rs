@@ -46,15 +46,15 @@ pub(crate) struct ConfigListener {
     pub min_verbosity: u64,
     pub listener_type: u32,
     pub data: Vec<u8>,
-    /// Number of events sent to this listener, including records the guest already read.
+    /// Number of events sent to this listener. This count includes records that the guest already read.
     pub delivered: u32,
 }
 
 impl ConfigListener {
     /// Tests whether this listener can receive an event for the service.
     ///
-    /// A once listener stops after its first delivery. A nonempty buffer for
-    /// [`SYS_CONFIG_SERVICE_PADMANAGER`] must start with `0x01`.
+    /// A once listener stops after its first delivery. If the buffer for
+    /// [`SYS_CONFIG_SERVICE_PADMANAGER`] is nonempty, it must start with `0x01`.
     ///
     /// Facts: `lv2.config.pad_listener_buffer_prefix`.
     pub(super) fn matches(&self, service: &ConfigService) -> bool {
@@ -80,7 +80,8 @@ pub(crate) struct ConfigEvent {
     pub handle: u32,
     pub listener: u32,
     pub service: u32,
-    /// Registration state announced in the event's `data2`. The record reports the service's state at read time.
+    /// Registration state that the event reports in `data2`.
+    /// The record reports the service's state at read time.
     pub registered: bool,
 }
 
@@ -145,7 +146,7 @@ pub(in crate::host) struct ServiceSpec {
 /// Stores handles, services, listeners, and queued service records.
 ///
 /// The table retains a service while it is registered or an event refers to it.
-/// It retains an event until a read consumes it or the listener is removed.
+/// It retains an event until a read consumes it or the table removes the listener.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ConfigTable {
     pub(super) handles: LaneMap<u32, ConfigHandle>,
@@ -177,7 +178,6 @@ impl ConfigTable {
         Self::default()
     }
 
-    /// Checks whether this table still has its initial state.
     #[cfg(test)]
     pub(crate) fn is_pristine(&self) -> bool {
         *self == Self::default()
@@ -238,7 +238,6 @@ impl ConfigTable {
     }
 
     /// Returns matching registered services in registration order.
-    /// An unread event can keep an unregistered service in the table.
     pub(super) fn matching_services(&self, listener: u32) -> Vec<u32> {
         let Some(l) = self.listeners.get(listener) else {
             return vec![];
@@ -321,7 +320,7 @@ impl ConfigTable {
         }
     }
 
-    /// Drops an unregistered service after its last event goes away.
+    /// Drops an unregistered service when no event refers to it.
     pub(super) fn collect_service(&mut self, service: u32) {
         let unreferenced = !self.events.values().any(|e| e.service == service);
         if unreferenced && self.services.get(service).is_some_and(|s| !s.registered) {
@@ -333,7 +332,7 @@ impl ConfigTable {
         self.handles.remove(id).is_some()
     }
 
-    /// Consumes the event even if the guest read returns a size or destination error.
+    /// Consumes the event even if the guest read fails.
     pub(super) fn consume_event(&mut self, event: u32) {
         if let Some(ev) = self.events.remove(event) {
             self.collect_service(ev.service);
@@ -391,7 +390,6 @@ impl ConfigTable {
         Some(out)
     }
 
-    /// Returns the config table's partial of the sync-state sum.
     pub(crate) fn sync_partial(&self) -> u128 {
         self.handles
             .partial()

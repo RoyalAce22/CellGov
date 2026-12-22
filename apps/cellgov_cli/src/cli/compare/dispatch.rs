@@ -20,7 +20,7 @@ pub(crate) fn run(
     let save_path = args.save_baseline.clone();
     let against_path = args.against_baseline.clone();
 
-    // Clap checks conflicts before it copies a preceding global flag into the subcommand.
+    // Clap checks conflicts before it copies `--format` from before the subcommand.
     if save_path.is_some() && format != OutputFormat::Human {
         return Err(CommandError::status(
             exit_codes::USAGE,

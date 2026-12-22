@@ -10,7 +10,7 @@ use crate::host::Lv2Host;
 impl Lv2Host {
     /// Records the I/O address to effective address mapping for the fixed RSX context ID.
     ///
-    /// A second call replaces the first mapping.
+    /// Each successful call replaces the previous mapping.
     ///
     /// # Errors
     ///
@@ -19,7 +19,7 @@ impl Lv2Host {
     /// - An invalid context id.
     /// - A zero size.
     /// - An address or size that is not a multiple of 1 MiB.
-    /// - An effective address range that crosses into [`PS3_RSX_BASE`].
+    /// - An effective address range that ends above [`PS3_RSX_BASE`].
     /// - An I/O range beyond the context's mapping region. This error records a break.
     pub(in crate::host) fn dispatch_sys_rsx_context_iomap(
         &mut self,
@@ -39,8 +39,7 @@ impl Lv2Host {
         {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
-        // The effective address range stays in main storage. Use u64 so an end
-        // past the 32-bit range cannot wrap into main storage.
+        // Use `u64` for both range ends so a 32-bit sum cannot wrap below its limit.
         if u64::from(ea) + u64::from(size) > PS3_RSX_BASE {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }

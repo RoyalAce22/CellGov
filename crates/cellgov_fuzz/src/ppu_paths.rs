@@ -1,5 +1,4 @@
-//! Compares internal PPU execution paths on the same inputs. Use an
-//! independent reference to judge hardware accuracy.
+//! Compares internal PPU execution paths on the same inputs.
 //!
 //! Facts: `testing.differential.emulator_authority`.
 

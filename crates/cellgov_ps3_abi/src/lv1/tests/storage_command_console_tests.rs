@@ -217,11 +217,11 @@ fn device_2() -> u64 {
     device
 }
 
-/// The dispatcher passes the command id shifted left 32 in r5
-/// [OFW-4.93 lv1 a:0x272F94-0x272FA0].
 #[test]
 fn the_captured_policy_passes_the_controller_query_of_the_game_os_partition() {
     assert_ne!(captured("table.tsv", policy_table()), 0);
+    // The dispatcher puts the command ID in the high 32 bits of `r5`
+    // [OFW-4.93 lv1 a:0x272F94-0x272FA0].
     let command = u64::from(CONTROLLER_QUERY_COMMAND) << 32;
     assert_eq!(policy(LPAR_ID_GAME_OS, game_os_laid(), command), 0);
 }
@@ -249,20 +249,20 @@ fn the_captured_ring_slot_and_controller_of_device_2_start_the_query_in_the_call
     assert_eq!(ready, 16);
 }
 
-/// The request function gives the lowest clear bit of the bitmap as the
-/// tag [OFW-4.93 lv1 a:0x2539DC-0x253A04].
 #[test]
 fn device_2_holds_no_captured_request_tag_so_the_query_gets_tag_0() {
+    // The request function gives the lowest clear bit of the bitmap as the
+    // tag [OFW-4.93 lv1 a:0x2539DC-0x253A04].
     let bitmap = captured("object.tsv", device_2() + TAGS_OFFSET);
     assert_eq!(bitmap, 0);
     let tag = (0..SEND_COMMAND_TAGS).find(|&tag| bitmap & (1 << tag) == 0);
     assert_eq!(tag, Some(0));
 }
 
-/// The request method passes no word of the device object at +3464 to
-/// the request function [OFW-4.93 lv1 a:0x256D54-0x256D6C].
 #[test]
 fn the_captured_word_at_3464_of_device_2_is_its_registered_block_size() {
+    // The request method passes no word of the device object at +3464 to
+    // the request function [OFW-4.93 lv1 a:0x256D54-0x256D6C].
     let device = registration("4.93")
         .and_then(|table| table.device(DEVICE))
         .expect("the 4.93 registration of device 2");

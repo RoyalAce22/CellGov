@@ -164,7 +164,7 @@ impl ThreadGroupTable {
 
     /// Find the live unit for a thread in a [`GroupState::Running`] group.
     ///
-    /// Use this lookup for mailbox writes so the caller can return `ESRCH` for a thread that cannot receive them.
+    /// For mailbox writes, use this lookup. Return `ESRCH` if it returns `None`.
     pub fn running_unit_for_thread(&self, thread_id: u32) -> Option<UnitId> {
         let unit_id = self.unit_for_thread(thread_id)?;
         let group_id = self.unit_to_group.get(unit_id)?;

@@ -54,7 +54,7 @@ pub(crate) fn check(args: &RelationsCheckArgs) -> Result<CommandExitCode, Comman
     Ok(code)
 }
 
-/// Returns status 4 when any result diverges.
+/// Returns exit status 4 if any result diverges.
 fn outcome(results: &[FusedResult]) -> (String, CommandExitCode) {
     let mut out = String::new();
     let (mut matched, mut diverged, mut inapplicable) = (0, 0, 0);

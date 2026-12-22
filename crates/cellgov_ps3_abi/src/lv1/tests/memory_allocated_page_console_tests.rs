@@ -4,7 +4,6 @@
 
 const PROBE: &str = "lv1_allocated_page_translation";
 
-/// The archive topic for the construction and translation of allocated regions.
 const ALLOCATED_REGION_TOPIC: &str = "topic:lv1.memory.allocated_memory_region";
 
 /// The rows of the capture file `file`, after its header `header`, split
@@ -61,7 +60,9 @@ fn stock_ranges() -> Vec<(u64, u64, String)> {
         .collect()
 }
 
-/// The archived LV1 citation ranges for the allocated region.
+/// Returns the first and last instruction addresses of each archived citation
+/// for the allocated region. A single-address citation uses the same address
+/// for both bounds.
 fn allocated_region_cites() -> Vec<(u64, u64)> {
     let tags = include_str!("../../../../../docs/reference/facts/tables/fact_tag.tsv");
     let citations = include_str!("../../../../../docs/reference/facts/tables/fact_citation.tsv");
@@ -78,8 +79,7 @@ fn allocated_region_cites() -> Vec<(u64, u64)> {
             .collect::<String>();
         (hex(&digits), digits.len())
     };
-    // Built from two pieces so the citation guard does not read the
-    // search string itself as a malformed firmware tag.
+    // Split the prefix so the citation guard does not interpret it as a firmware citation.
     citations
         .lines()
         .filter_map(|row| row.split_once('\t'))
@@ -126,18 +126,32 @@ fn the_console_lv1_dispatches_an_allocated_page_to_the_cited_method() {
 
 #[test]
 fn the_console_lv1_runs_the_shipped_code_of_each_cite_of_the_allocated_page_r3() {
-    let data = [
-        word("toc_slot_allocated_region_class").0,
-        word("allocated_region_class_entry_24").0,
-        word("translate_method_descriptor").0,
+    // This fixed list detects a missing archive citation even if the archive
+    // no longer returns its range.
+    let required_code = [
+        (0x2C_14F8, 0x2C_1508),
+        (0x2C_F4C8, 0x2C_F4C8),
+        (0x2C_F4F8, 0x2C_F4F8),
+        (0x2D_DE54, 0x2D_DE80),
+        (0x2D_DFC0, 0x2D_E000),
+        (0x2D_E008, 0x2D_E01C),
+        (0x2D_E020, 0x2D_E050),
+        (0x2D_E080, 0x2D_E080),
+        (0x2D_EAC4, 0x2D_EACC),
+        (0x2D_EAE0, 0x2D_EAE8),
+        (0x2D_F05C, 0x2D_F0D4),
+        (0x2D_F0FC, 0x2D_F12C),
+        (0x2D_F244, 0x2D_F244),
+        (0x2E_D5C4, 0x2E_D5DC),
+        (0x2E_D60C, 0x2E_D618),
     ];
+    let cites = allocated_region_cites();
     let ranges = stock_ranges();
-    let code: Vec<(u64, u64)> = allocated_region_cites()
-        .into_iter()
-        .filter(|(first, _)| !data.contains(first))
-        .collect();
-    assert_eq!(code.len(), 15, "the allocated region's code citations");
-    for (first, last) in code {
+    for (first, last) in required_code {
+        assert!(
+            cites.contains(&(first, last)),
+            "{first:#x}-{last:#x}: missing allocated region code citation"
+        );
         assert!(
             ranges
                 .iter()

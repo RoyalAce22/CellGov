@@ -1,13 +1,9 @@
 use super::*;
 
-/// The 4.93 console capture reads back only the doubleword the kernel
-/// stores from each read's first output. The README of
-/// [`BOOT_RECORD_CAPTURE`] names the read sites.
-///
-/// A read reaches [`SecondValue::at`] only at a firmware of its node, so a
-/// site at another firmware never matches.
 #[test]
 fn a_boot_record_node_discards_v2_only_at_sites_of_its_firmware_and_a_dump_or_lv1_node_gives_it() {
+    // The 4.93 console capture contains the first output doubleword for each
+    // repository read. The README for `BOOT_RECORD_CAPTURE` names the read sites.
     let mut capture = 0;
     for node in NODES {
         match (node.source, node.v2) {

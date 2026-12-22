@@ -1,4 +1,4 @@
-//! Defines the `cellgov` command tree and the arguments handlers receive.
+//! Defines the `cellgov` command tree and the arguments that handlers receive.
 
 mod boot;
 mod dev;

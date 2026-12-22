@@ -13,7 +13,7 @@ pub(crate) fn die_usage(msg: &str) -> ! {
 
 /// Parse `argv` into the command tree.
 ///
-/// - A usage error exits [`crate::cli::exit_codes::USAGE`].
+/// - On a usage error, the process exits with [`crate::cli::exit_codes::USAGE`].
 /// - `--help` and `--version` print their text and exit 0.
 pub(crate) fn parse_or_exit(argv: &[String]) -> Cli {
     let cli = match try_parse(argv) {
@@ -30,7 +30,7 @@ pub(crate) fn parse_or_exit(argv: &[String]) -> Cli {
 /// `--help` and the `docs/cli/` pages show the same invocations.
 pub(crate) fn try_parse(argv: &[String]) -> Result<Cli, clap::Error> {
     let matches = crate::cli::reference::command_tree().try_get_matches_from(argv)?;
-    // `Cli::from_arg_matches` leaves the usage line and help hint to the caller.
+    // `Cli::from_arg_matches` omits the usage line and help hint from its errors.
     Cli::from_arg_matches(&matches)
         .map_err(|e| e.format(&mut crate::cli::reference::command_tree()))
 }

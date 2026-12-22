@@ -1,6 +1,6 @@
 //! Stores LV2 event ports and their queue bindings.
 //! A port starts unbound and can send only while connected to a queue.
-//! A local connection supplies a queue id. An IPC connection supplies the queue's registered key.
+//! The caller supplies a queue id for a local port and a registered key for an IPC port.
 
 use cellgov_mem::lanes::{source, LaneMap, LaneValue, ObjectLanes};
 
@@ -95,11 +95,11 @@ impl EventPortTable {
         Self::default()
     }
 
-    /// The caller supplies a unique id from `Lv2Host::alloc_id`.
+    /// Supply a unique id from `Lv2Host::alloc_id`.
     ///
     /// # Panics
     ///
-    /// In debug builds, panics if the id is already in the table.
+    /// Panics in debug builds if the id is already in the table.
     pub fn create_with_id(&mut self, id: u32, port_type: u64, name: u64) {
         let prior = self.ports.insert(
             id,
@@ -135,7 +135,8 @@ impl EventPortTable {
         self.ports.partial_from_scratch()
     }
 
-    /// Binds the port to a queue that the caller has already looked up.
+    /// Binds the port to an existing queue.
+    /// Resolve the queue id before calling this method.
     ///
     /// # Errors
     ///
@@ -202,7 +203,7 @@ impl EventPortTable {
 
     /// Drops every binding to `queue_id`.
     ///
-    /// Call this when removing a queue to clear any surviving references to its id.
+    /// The queue-destroy arm calls this to clear port references to the removed queue.
     /// This method scans the port table in O(n) time.
     pub fn unbind_queue(&mut self, queue_id: u32) {
         self.ports.for_each_mut(|_, port| {

@@ -21,11 +21,11 @@ fn the_contract_text_names_every_shared_code() {
     );
 }
 
-/// A const call fails the build, which no test can observe, so this
-/// drives the same argument through a runtime call.
 #[test]
 #[should_panic(expected = "command-specific exit status")]
 fn a_command_specific_status_may_not_take_a_shared_code() {
+    // In const evaluation, this shared code causes a build error.
+    // The runtime call exercises the panic instead.
     let _ = command_specific(DIVERGED);
 }
 

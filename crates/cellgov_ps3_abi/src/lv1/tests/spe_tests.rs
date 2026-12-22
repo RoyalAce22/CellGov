@@ -36,10 +36,10 @@ pub(super) fn peek_field(capture: &str, file: &str, field: &str) -> u64 {
         .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
 }
 
-/// The stock TOC slot holds the object's address
-/// [OFW-4.93 lv2_kernel a:0x8000000000348ae8].
 #[test]
 fn the_kernels_boot_call_has_the_captured_spe_id() {
+    // The kernel's TOC slot holds the object's address
+    // [OFW-4.93 lv2_kernel a:0x8000000000348ae8].
     assert_eq!(
         captured("object"),
         0x8000_0000_003d_df48,
@@ -78,10 +78,9 @@ fn each_call_with_an_spe_id_passes_type_0_or_type_1() {
     }
 }
 
-/// The partition's object table gives each object its own id, so no two
-/// SPEs or outlets of one boot share an id.
 #[test]
 fn each_firmwares_spe_and_outlet_ids_are_distinct() {
+    // SPEs and outlets in one partition share the object table's ID space.
     let mut firmwares: Vec<&str> = GAME_OS_SPE_CALLS.iter().map(|c| c.firmware).collect();
     firmwares.dedup();
     assert!(!firmwares.is_empty());

@@ -109,9 +109,8 @@ impl UnitRegistry {
     /// Mark the resuming `id` preempted when it is in `held`, woken
     /// otherwise.
     fn mark_resumed(&mut self, id: UnitId) {
-        // A commit syncs a wake before it places the PPE threads. So a
-        // woken unit can park again to wait for a hardware thread before
-        // its next step. Its mark stays woken.
+        // The commit runs clock sync for wakes before it places PPE threads. A unit can then
+        // park again to wait for a hardware thread. Its resume mark stays `ResumeKind::Woken`.
         if self.resumed.get(&id) == Some(&ResumeKind::Woken) {
             return;
         }

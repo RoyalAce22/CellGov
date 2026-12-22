@@ -144,8 +144,8 @@ pub(crate) fn run(
     }
 }
 
-/// Counts words classified as absent on the CBE or unassigned.
-/// The output marks the end if fewer than `count` words fit in the span.
+/// Returns the count of unassigned words and words absent on the CBE.
+/// If fewer than `count` words fit from `start`, this function writes an end marker.
 fn write_words<W: Write>(
     out: &mut W,
     span: &Span<'_>,

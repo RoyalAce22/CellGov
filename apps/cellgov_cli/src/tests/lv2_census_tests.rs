@@ -2,10 +2,9 @@ use super::*;
 use crate::cli::parse::{Command, DevCommand};
 use cellgov_testkit::scratch::scratch_labeled;
 
-/// The library names no flag; the command adds the one that accepts
-/// the movement.
 #[test]
 fn a_moved_re_extraction_names_the_flag_that_accepts_it() {
+    // The command adds the replacement flag to the library's conflict message.
     let moved = merge_refusal(ExtractionError::ExtractionConflict {
         pup_sha256: "pup-a".to_string(),
     });

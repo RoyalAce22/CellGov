@@ -112,9 +112,8 @@ pub fn run_game(
     })
 }
 
-/// Reports a mismatch between the state-trace path and capture flag.
-/// Capture selects `RuntimeMode::DeterminismCheck`, which adds a hash per step
-/// and changes the default budget.
+/// `capture_state_trace` selects `RuntimeMode::DeterminismCheck`.
+/// This mode adds one state hash per step and changes the default budget.
 fn state_trace_mismatch(state_trace: Option<&str>, capture_state_trace: bool) -> Option<String> {
     match (state_trace, capture_state_trace) {
         (Some(path), false) => Some(format!(
@@ -241,7 +240,7 @@ fn drive_step_loop(
         }
     };
     let t_loop = loop_start.elapsed();
-    // Request a clear terminal before the caller prints its result.
+    // End progress reporting before the caller prints its result.
     // See `ProgressSink::finished`.
     reporting.progress.finished();
     let tty_oob_dropped = ctx.tty_oob_count;

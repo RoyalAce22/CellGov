@@ -23,11 +23,8 @@ fn capture_rows(capture: &str, name: &str, header: &str) -> Vec<Vec<String>> {
     rows
 }
 
-/// The node rows of `capture`: the rows of its `node.tsv`, and then the
-/// rows of its `unread_node.tsv` when the capture has one.
-///
-/// A capture's files stay as the capture wrote them. So a node that a
-/// later boot came to read can keep its row in `unread_node.tsv`. The
+/// Reads the capture's node rows from `node.tsv` and optional `unread_node.tsv`.
+/// A row can stay in `unread_node.tsv` after a later boot starts reading its node.
 fn node_rows(capture: &str) -> Vec<Vec<String>> {
     const HEADER: &str = "fw\tlpar\tn1\tn2\tn3\tn4\taddress\treads\tagree\tv1\tv2";
     let mut rows = capture_rows(capture, "node.tsv", HEADER);

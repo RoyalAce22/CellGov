@@ -47,8 +47,9 @@ pub const SYS_PPU_THREAD_CREATE_INTERRUPT: u64 = 0x2;
 /// `entry` addresses a [`function_descriptor`]. The create
 /// dereferences it for the entry point's `code` and `toc`.
 ///
+/// Source: `lv2_ppu_thread_answers`.
+///
 /// [`function_descriptor`]: crate::format::elf::function_descriptor
-// Source: `lv2_ppu_thread_answers`.
 pub mod thread_param {
     /// `sizeof(ppu_thread_param_t)`.
     pub const SIZE: u32 = 0x08;
@@ -58,7 +59,7 @@ pub mod thread_param {
     /// `tls` -- the r13 value the new thread starts under.
     pub const TLS_OFFSET: usize = 0x04;
 
-    // A bounds check on `SIZE` covers both reads.
+    // A buffer of at least `SIZE` bytes contains both fields.
     const _: () = assert!(ENTRY_OFFSET + core::mem::size_of::<u32>() <= SIZE as usize);
     const _: () = assert!(TLS_OFFSET + core::mem::size_of::<u32>() <= SIZE as usize);
 }

@@ -18,12 +18,14 @@ pub const BOOT_PROCESS_PID: u32 = 0x0100_0500;
 // and not for a vsh boot, which has no captured parent.
 pub const BOOT_PROCESS_PPID: u32 = 0x0100_0300;
 
-/// r11 at a process's primary entry.
-// Sources: `ppu_entry_state` and `ppu_entry_tls`.
+/// `r11` at a process's primary entry.
+///
+/// Sources: `ppu_entry_state` and `ppu_entry_tls`.
 pub const PRIMARY_ENTRY_R11: u64 = 0x80;
 
-/// CR at a process's primary entry.
-// Sources: `ppu_entry_state` and `ppu_entry_tls`.
+/// `CR` at a process's primary entry.
+///
+/// Sources: `ppu_entry_state` and `ppu_entry_tls`.
 pub const PRIMARY_ENTRY_CR: u32 = 0x2200_0082;
 
 /// Return value that marks a process as live.
@@ -31,10 +33,10 @@ pub const PRIMARY_ENTRY_CR: u32 = 0x2200_0082;
 /// Source: `lv2_process_queries`.
 pub const SYS_PROCESS_STATUS_LIVE: u64 = 2;
 
-/// One past the highest `sys_process_param.primary_prio` the kernel
-/// adopts; a declaration at or above it leaves the default of 1001
-/// standing rather than failing the load.
-// Sources: `lv2_process_prio_3071` and `lv2_process_prio_3072`.
+/// Exclusive upper limit for `sys_process_param.primary_prio`.
+/// At or above the limit, LV2 uses the default priority of 1001.
+///
+/// Sources: `lv2_process_prio_3071` and `lv2_process_prio_3072`.
 pub const SYS_PROCESS_PARAM_PRIO_LIMIT: i32 = 3072;
 
 /// `sys_event_port` objects.
@@ -73,7 +75,7 @@ pub const SYS_EVENT_FLAG_OBJECT: ProcessObjectClassId = 0x98;
 /// - `flags@0x20`
 /// - `args@0x28`
 ///
-/// The kernel's treatment of the priority and flags has no console capture.
+/// The effects of priority and flags across process exit and spawn are unestablished.
 pub mod exit2_param {
     /// Bytes of header ahead of the marshalled strings.
     pub const HEADER_SIZE: u32 = 0x30;
@@ -105,9 +107,10 @@ pub mod paramsfo {
     const _: () = assert!(TITLE_ID_OFFSET + TITLE_ID_LEN <= RECORD_LEN);
 }
 
-/// Every class `sys_process_get_number_of_object` counts, in numeric
-/// order. Any other class is EINVAL.
-// Source: `lv2_process_classes`.
+/// Classes that `sys_process_get_number_of_object` counts, in numeric order.
+/// The syscall returns `CELL_EINVAL` for any class outside this list.
+///
+/// Source: `lv2_process_classes`.
 pub const COUNTED_PROCESS_OBJECT_CLASS_IDS: &[ProcessObjectClassId] = &[
     super::kernel_id::SHARED_MEMORY_CLASS,
     0x0A,

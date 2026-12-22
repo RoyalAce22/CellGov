@@ -1,4 +1,4 @@
-//! Gives the boot library, artifact writer and console report their `boot run` options.
+//! Defines the options for executing a boot, writing its artifacts and reporting its progress.
 
 use cellgov_boot::prepare::{DiagnosticOptions, ExecutionOptions, TitleOptions};
 
@@ -34,10 +34,11 @@ pub struct RunArtifacts<'a> {
     pub operand_profile: Option<&'a str>,
 }
 
-/// Captures one SPU unit's local store and PC.
+/// Selects the SPU unit and destination for a local-store capture.
 pub struct SpuLocalStoreRequest<'a> {
+    /// Destination path for the binary capture.
     pub path: &'a str,
-    /// The unit's id; `None` takes the run's only SPU unit.
+    /// SPU unit ID. Use `None` when the run has exactly one SPU unit.
     pub unit: Option<u64>,
 }
 

@@ -1,5 +1,5 @@
 //! LV2 dispatch for condition variables. A signal applies only to current waiters.
-//! Before a signaled waiter resumes, it acquires the mutex or waits on that mutex for ownership.
+//! After a signal, a waiter must reacquire the mutex to resume successfully.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
@@ -115,7 +115,6 @@ impl Lv2Host {
     }
 
     /// Checks whether the seeded cellSysutil ring can satisfy a mid-record refill wait immediately.
-    /// Record-finish waits still require a signal from the producer.
     fn cond_ring_wake_check(&mut self, id: u32, rt: &dyn Lv2Runtime) -> bool {
         let Some(&ipc_key) = self.derived.cond_ipc_keys.get(&id) else {
             return false;
@@ -250,7 +249,7 @@ impl Lv2Host {
         }
     }
 
-    /// Uses `duplicate_site` to identify an invariant break if `caller` already waits on the condition variable.
+    /// If `caller` already waits on the condition variable, report the invariant break at `duplicate_site`.
     fn cond_park_caller(
         &mut self,
         id: u32,
@@ -393,8 +392,7 @@ impl Lv2Host {
 
     /// Reports the wait result and whether the waiter can resume after a signal.
     ///
-    /// The caller stages the result even when the waiter moves to the mutex queue.
-    /// If the mutex cannot accept the waiter, the caller wakes it with `CELL_ESRCH`.
+    /// The caller records the result even when the waiter joins the mutex waiter list.
     fn cond_reacquire_outcome(
         &mut self,
         waker: PpuThreadId,
@@ -434,8 +432,8 @@ struct ReacquireSites {
 
 /// Reads the effective IPC key from the condition variable attributes.
 ///
-/// A process-private attribute block returns 0 even if the IPC key word is unmapped.
-/// The function returns `None` if it needs to read an unmapped word.
+/// For process-private attributes, returns `Some(0)` without reading the IPC key word.
+/// Returns `None` if a required read fails.
 fn cond_attr_ipc_key(attr_ptr: u32, rt: &dyn Lv2Runtime) -> Option<u64> {
     use cellgov_ps3_abi::lv2::sync::cond_attribute as attr_layout;
     let base = u64::from(attr_ptr);
@@ -455,7 +453,7 @@ fn wake_with(
     response_updates.push((unit, PendingResponse::ReturnCode { code }));
 }
 
-/// Stages the waiter response and wakes the waiter if it acquired the mutex.
+/// Records the wait result and includes a wake only when `woken` is true.
 fn cond_wake_dispatch(unit: UnitId, code: u64, woken: bool) -> Lv2Dispatch {
     Lv2Dispatch::WakeAndReturn {
         code: 0u64,

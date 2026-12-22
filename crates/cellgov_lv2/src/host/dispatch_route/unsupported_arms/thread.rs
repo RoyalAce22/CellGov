@@ -21,7 +21,7 @@ impl Lv2Host {
     /// # Errors
     ///
     /// - `CELL_ESRCH` if `thread_id` names no thread.
-    /// - `CELL_EFAULT` if `priop` is null or carries high bits
+    /// - `CELL_EFAULT` if `priop` is null or has any of bits 32 through 63 set
     ///   (`lv2_arg_high_bits`). This error leaves memory unchanged.
     pub(in crate::host::dispatch_route) fn dispatch_ppu_thread_get_priority(
         &mut self,
@@ -52,10 +52,10 @@ impl Lv2Host {
         }
     }
 
-    /// Sets the scheduling priority that takes effect at the next step.
+    /// Sets the thread priority for its next scheduling step.
     ///
-    /// Priority 0 is highest in the ordinary range of 0 through 3071. A
-    /// debug-or-root process may use -512 through 3199
+    /// Priority 0 is highest in the ordinary range of 0 through 3071. A caller with debug or
+    /// root privileges may use -512 through 3199
     /// (`lv2_ppu_thread_priority_bounds`, `lv2_ppu_thread_priority_ceiling`).
     /// [`Lv2Host::low_i32_args`] reads `prio` from the low word.
     ///

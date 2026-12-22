@@ -150,8 +150,8 @@ fn normal_dependencies(package: &Package) -> impl Iterator<Item = &Dependency> {
         .filter(|dependency| dependency.kind.is_none() && dependency.target.is_none())
 }
 
-/// Lists layers and their members in diagram order.
-/// Every new workspace member needs an entry here, and dependencies cannot point to higher layers.
+/// Lists layers and their crates in diagram order.
+/// Add each workspace member to exactly one layer. Dependencies cannot point to higher layers.
 const LAYERS: &[(&str, &[&str])] = &[
     ("ABI", &["ps3_abi"]),
     (
@@ -189,8 +189,8 @@ fn short_name(package: &str) -> &str {
     package.strip_prefix("cellgov_").unwrap_or(package)
 }
 
-/// Renders the layered Mermaid graph with transitive edges omitted.
-/// Edges list by dependent in layer order, then by dependency name.
+/// Renders the layered Mermaid graph and omits transitive edges.
+/// The diagram lists edges first by dependent in layer order, then by dependency name.
 fn render_dag(metadata: &Metadata, layers: Layers<'_>) -> Result<String, WorkspaceGenError> {
     // short name -> (layer index, position in the flattened listing)
     let mut placement: BTreeMap<&str, (usize, usize)> = BTreeMap::new();

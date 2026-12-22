@@ -1,6 +1,5 @@
 //! Delivers MFC exception events to the queue connected to an SPU thread's group.
-//!
-//! The runtime stops the SPUs while the group stays eligible for terminate.
+//! The runtime stops the SPUs and leaves the group eligible for termination.
 //!
 //! Facts: `lv2.spu.exception.event_layout`, `lv2.spu.exception.terminate`, `lv2.spu.exception.data_segment`.
 
@@ -32,9 +31,10 @@ impl Lv2Host {
 
     /// Sends an MFC exception event to the SPU thread's group queue.
     ///
-    /// `npc` is the stopped thread's SPU_NPC. `dar` is the faulting effective
-    /// address, or zero for an alignment fault. With no connected queue, returns
-    /// `None`. A full or vanished queue drops the event and records a break.
+    /// `npc` is the stopped thread's `SPU_NPC`. `dar` is the faulting effective address.
+    /// For an alignment fault, pass zero for `dar`.
+    /// If the thread lacks a live group or that group has no connected queue, returns `None`.
+    /// If the queue is full or absent, the host drops the event and records an invariant break.
     pub fn raise_spu_group_exception(
         &mut self,
         unit: UnitId,

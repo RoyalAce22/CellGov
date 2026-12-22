@@ -22,7 +22,7 @@ const SPAWN_TABLE_MAX_ENTRIES: usize = 256;
 const SPAWN_STRING_MAX_LEN: usize = 1024;
 
 impl Lv2Host {
-    /// Report `CELL_OK` so the calling unit's commit batch lands.
+    /// Returns `CELL_OK` for boot-process exit so the calling unit can commit its batch.
     /// The runtime finishes every unit of the process that exits and records a child's status
     /// for later polls.
     pub(in crate::host) fn dispatch_process_exit(&self, code: i32, source: UnitId) -> Lv2Dispatch {
@@ -37,12 +37,12 @@ impl Lv2Host {
         }
     }
 
-    /// Handle an exit request with arguments in [`cellgov_ps3_abi::lv2::process::exit2_param`].
+    /// Handles an exit request with arguments in [`cellgov_ps3_abi::lv2::process::exit2_param`].
     /// An empty argv requests ordinary exit. A nonempty argv requests exitspawn into `argv[0]`.
-    /// CellGov records an exitspawn request in the trace and handles it as an ordinary exit.
+    /// CellGov records an invariant break for exitspawn and handles it as ordinary exit.
     /// Ordinary exit releases a held memory container. The kernel's exitspawn path keeps it
     /// across the handoff.
-    /// The fourth argument is unused. A nonzero value records a diagnostic.
+    /// The dispatch logs a nonzero `arg4` for diagnostics.
     pub(in crate::host) fn dispatch_process_exit2(
         &mut self,
         code: i32,
@@ -63,7 +63,7 @@ impl Lv2Host {
         let argv0 = read_be_u64(rt, argv_slot).and_then(|args_array| read_be_u64(rt, args_array));
         match argv0 {
             None => {
-                // Record a fault when the parameter block is unreadable. The call still exits.
+                // The dispatch still exits if it cannot read the argv pointers.
                 self.log_invariant_break(
                     "process.exit2_param_unreadable",
                     format_args!(
@@ -79,7 +79,6 @@ impl Lv2Host {
                     .read_committed_until(path_ptr, SPAWN_STRING_MAX_LEN, 0)
                     .map(|b| String::from_utf8_lossy(&b).into_owned())
                     .unwrap_or_else(|| String::from("<unreadable>"));
-                // A size above the threshold also requests a data blob at the end of the block.
                 self.log_invariant_break(
                     "process.exitspawn_not_modeled",
                     format_args!(
@@ -95,19 +94,20 @@ impl Lv2Host {
     }
 
     /// Start a child process from a SELF image in the content store.
-    /// The vsh caller at `0x608950` supplies a table offset followed by a second 64-bit word,
-    /// the pointer table and packed strings.
-    /// The table holds 8-byte pointers for argv and envp. A null entry terminates each list.
+    /// The block begins with the table offset. Each pointer in the argv and envp lists
+    /// is 8 bytes. A null pointer ends each list.
     /// The dispatch uses `argv[0]` as the SELF path. CellGov does not pass argv or envp to the
     /// child yet.
     /// The runtime loads the image in a fresh child address space.
     ///
     /// # Errors
     ///
-    /// - `CELL_EFAULT` if the pid output or a required pointer-table read is inaccessible.
-    /// - `CELL_EFAULT` if the table offset is outside `block_size` or the bounded walk lacks an
-    ///   argv terminator.
-    /// - `CELL_EFAULT` if argv is empty or `argv[0]` is unreadable.
+    /// - `CELL_EFAULT` if the pid output is inaccessible.
+    /// - `CELL_EFAULT` if a required pointer-table read is inaccessible.
+    /// - `CELL_EFAULT` if the table offset is outside `block_size`.
+    /// - `CELL_EFAULT` if the bounded walk lacks an argv terminator.
+    /// - `CELL_EFAULT` if argv is empty.
+    /// - `CELL_EFAULT` if `argv[0]` is unreadable.
     /// - `CELL_ENOENT` if the content store lacks the image at `argv[0]`.
     /// - `CELL_EAGAIN` if CellGov exhausts its child pids. The console error is unknown.
     /// - `CELL_EFAULT` if the runtime spawn loader refuses the image. The runtime removes the
@@ -173,7 +173,7 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         }
         let table_base = u64::from(block_ptr) + table_off;
-        // The caller's block extent must contain the pointer table and the argv terminator.
+        // The caller's block extent must contain the argv pointers and their null terminator.
         let in_block_entries = (u64::from(block_size) - table_off) / 8;
         let walk_limit = in_block_entries.min(SPAWN_TABLE_MAX_ENTRIES as u64);
         let mut path: Option<Vec<u8>> = None;
@@ -263,7 +263,7 @@ impl Lv2Host {
         Lv2Dispatch::immediate(code)
     }
 
-    /// Return the pid of the caller's process. An unbound unit belongs to the boot process.
+    /// An unbound unit belongs to the boot process.
     pub(in crate::host) fn dispatch_process_get_pid(&self, source: UnitId) -> Lv2Dispatch {
         Lv2Dispatch::immediate(self.state.processes.process_of_unit(source).into())
     }
@@ -275,8 +275,6 @@ impl Lv2Host {
         let ppid = match self.state.processes.get(pid) {
             Some(entry) => entry.ppid,
             None => {
-                // A binding to an unknown pid records a diagnostic before the call returns the
-                // boot parent pid.
                 self.log_invariant_break(
                     "process.ppid_of_unknown_pid",
                     format_args!(
@@ -373,9 +371,12 @@ impl Lv2Host {
         }
     }
 
-    /// Write the class's active-object count as a 32-bit value.
-    /// An unsupported class returns `CELL_EINVAL`. A supported class with no CellGov count
-    /// reports zero.
+    /// Writes the class's active-object count as a 32-bit value.
+    /// A supported class with no CellGov count reports zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns `CELL_EINVAL` for an unsupported class.
     pub(in crate::host) fn dispatch_process_get_number_of_object(
         &self,
         class_id: u32,
@@ -415,8 +416,8 @@ impl Lv2Host {
     }
 
     /// Write a 64-byte record for the boot title's PARAM.SFO.
-    /// Byte zero is `0x01`. The title id from [`Lv2Host::set_title_id`] starts at byte one. The
-    /// rest is zero.
+    /// Byte zero is `0x01`. The title ID from [`Lv2Host::set_title_id`] starts at byte one.
+    /// The remaining bytes are zero.
     ///
     /// # Errors
     ///

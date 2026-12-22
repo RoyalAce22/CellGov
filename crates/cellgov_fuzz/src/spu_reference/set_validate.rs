@@ -138,7 +138,6 @@ fn line_ok(addr: u64) -> bool {
     cellgov_sync::ReservedLine::containing(addr).addr() == addr
 }
 
-/// Checks for nonblank text with no `#` followed by an ASCII digit.
 fn reason_ok(reason: &str) -> bool {
     !reason.trim().is_empty()
         && !reason

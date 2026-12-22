@@ -28,8 +28,7 @@ pub(super) const CELL_FS_S_IFDIR_R_ONLY_MODE: u32 = CELL_FS_S_IFDIR
     | CELL_FS_S_IROTH
     | CELL_FS_S_IXOTH;
 
-/// Returns the block size that `CellFsStat` reports for a path.
-/// Paths on the disc use its block size. All other paths, including `/app_home`, use 512 bytes.
+/// Reports the disc block size for paths under `CELL_FS_DISC_ROOT`, and 512 bytes for every other path.
 ///
 /// Facts: `lv2.fs.retail_app_home`.
 pub(super) fn block_size_of(path: &str) -> u64 {
@@ -43,13 +42,13 @@ pub(super) fn block_size_of(path: &str) -> u64 {
     }
 }
 
-/// Checks the 4-byte alignment and writable range for a packed `CellFsStat` record.
+/// Checks that a nonzero, 4-byte-aligned guest address starts a writable range for the full packed `CellFsStat`.
 pub(super) fn is_stat_ptr_writable(rt: &dyn Lv2Runtime, stat_out_ptr: u32) -> bool {
     out_ptr_writable(rt, stat_out_ptr, CELL_FS_STAT_SIZE as usize, 4)
 }
 
 /// Builds a write effect for the 52-byte big-endian `CellFsStat` record.
-/// The access, modification, and change timestamps are zero so host time cannot affect the record.
+/// The record uses zero for all timestamps so host time cannot affect it.
 pub(super) fn cell_fs_stat_write(
     mode: u32,
     size: u64,
@@ -60,7 +59,7 @@ pub(super) fn cell_fs_stat_write(
 ) -> Effect {
     let mut blob = [0u8; CELL_FS_STAT_SIZE as usize];
     blob[0..4].copy_from_slice(&mode.to_be_bytes());
-    // Leave uid, gid, and timestamps zero.
+    // The record uses zero for both `uid` and `gid`.
     blob[CELL_FS_STAT_SIZE_OFFSET..CELL_FS_STAT_SIZE_OFFSET + 8]
         .copy_from_slice(&size.to_be_bytes());
     blob[CELL_FS_STAT_BLKSIZE_OFFSET..CELL_FS_STAT_BLKSIZE_OFFSET + 8]

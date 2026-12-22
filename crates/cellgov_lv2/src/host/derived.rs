@@ -1,4 +1,4 @@
-//! Guest-visible state whose changes are captured elsewhere in the sync-state hash.
+//! Guest-visible LV2 state that the sync-state hash tracks through other state.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -8,14 +8,15 @@ use super::mmapper::{PendingRegionInstall, PendingRegionRemoval, SystemStateSeed
 
 /// Holds guest-visible state outside the host's sync partial.
 ///
-/// Each field identifies the state through which a divergence is detected.
+/// Each field names the state that accounts for its exclusion.
 #[derive(Debug, Clone)]
 pub(in crate::host) struct Lv2Derived {
     /// Initial address of the user allocator. The hash includes its cursor and live blocks.
     pub(in crate::host) mem_alloc_base: u32,
-    /// Boot seeds keyed by `shm_ipc_key`. A seed writes to hashed guest memory on the first map.
+    /// Boot seeds by IPC key. The first map of the matching segment writes the seed
+    /// to hashed guest memory.
     pub(in crate::host) system_state_seeds: BTreeMap<u64, SystemStateSeed>,
-    /// Keys whose seed writes are already in guest memory. Remapping does not apply them again.
+    /// IPC keys whose seeds already wrote to guest memory. A later map skips the seed.
     pub(in crate::host) system_seeds_applied: BTreeSet<u64>,
     /// Guest bases for the condition wait's ring check, indexed by seed key.
     /// The bases come from hashed map effects.
@@ -26,7 +27,8 @@ pub(in crate::host) struct Lv2Derived {
     pub(in crate::host) event_queue_ipc_keys: BTreeMap<u32, u64>,
     /// Event queue IDs by IPC key. The hashed port table records each resolved binding.
     pub(in crate::host) event_queue_ipc: BTreeMap<u64, u32>,
-    /// Shared-memory installs that the runtime applies to hashed guest memory before committing effects.
+    /// Shared-memory installs. The runtime applies them to hashed guest memory
+    /// before it commits the effects.
     pub(in crate::host) pending_region_installs: Vec<PendingRegionInstall>,
     /// Unmap requests that the runtime applies to hashed guest memory after dispatch.
     pub(in crate::host) pending_region_removals: Vec<PendingRegionRemoval>,
@@ -36,10 +38,10 @@ pub(in crate::host) struct Lv2Derived {
     pub(in crate::host) pending_window_install: Option<u32>,
     /// Windows awaiting removal from the exited child's hashed address space.
     pub(in crate::host) released_process_windows: Vec<PendingRegionRemoval>,
-    /// Immutable boot mounts consulted when the file store has no entry for a path.
+    /// Immutable boot mounts. The dispatcher consults them if the file store has no path entry.
     pub(in crate::host) fs_mounts: FsMountTable,
     /// Version value from the boot ELF's `sys_proc_param` record, or `0xFFFFFFFF` if absent.
-    /// The title image that supplies it is hashed in guest memory.
+    /// The sync-state hash covers the title image in guest memory.
     ///
     /// Facts: `format.elf.process_param_segment`, `format.elf.process_param_prefix`.
     pub(in crate::host) sdk_version: u32,

@@ -33,7 +33,7 @@ impl From<CompareModeArg> for cellgov_compare::CompareMode {
     }
 }
 
-/// The 0 and 1 rows follow `cellgov_compare::Classification::exits_failure`.
+/// Exit statuses 0 and 1 follow [`cellgov_compare::Classification::exits_failure`].
 const COMPARE_EXIT_CODES: &str = "Exit codes:
   0   the two runs agreed and no comparison diverged, or a plain run's
       manifest names no scenario this runner has (reported UNSUPPORTED)

@@ -76,7 +76,11 @@ pub(crate) fn checkpoint(
     cellgov_boot::manifest::CheckpointTrigger::parse_cli_value(value)
 }
 
-/// Clap passes an empty value for a leading, trailing or doubled comma.
+/// Clap passes an empty value in these cases:
+///
+/// - A leading comma.
+/// - A trailing comma.
+/// - Two consecutive commas.
 fn reject_empty_entry(entry: &str) -> Result<(), CliArgError> {
     if entry.is_empty() {
         return Err(CliArgError::EmptyCsvEntry);

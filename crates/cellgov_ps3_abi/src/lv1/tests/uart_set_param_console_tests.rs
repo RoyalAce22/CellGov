@@ -85,11 +85,11 @@ fn the_mask_capture_reads_the_stock_toc_slot_and_three_registered_ports() {
     assert_eq!(word(&rows, "count", RECORD + COUNT) >> 32, ports_4_93);
 }
 
-/// A nonzero mask lets lv1 raise the port's interrupt. The kernel's read
-/// function adds 2 to the mask when lv1 reads 0 bytes
-/// [OFW-4.93 lv2_kernel a:0x8000000000016b9c-0x8000000000016be0].
 #[test]
 fn the_kernel_sets_a_nonzero_accepted_mask_on_each_port_it_opens() {
+    // A nonzero mask lets lv1 raise the port's interrupt.
+    // If lv1 reads zero bytes, the kernel adds 2 to the mask
+    // [OFW-4.93 lv2_kernel a:0x8000000000016b9c-0x8000000000016be0].
     let rows = capture();
     let mut ports = Vec::new();
     for slot in 0..3u64 {

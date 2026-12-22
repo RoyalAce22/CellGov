@@ -283,10 +283,7 @@ const PAGE_LINES: usize = (1 << SMALL_PAGE_LOG2) / k::PPU_CACHE_LINE_BYTES as us
 ///
 /// [CBE-Handbook p:137 s:6.1.3.9] The L1 data cache is indexed with effective addresses.
 ///
-/// An effective address and its real address agree in the offset of a
-/// small page. So a real line can sit only in the sets that agree with
-/// it in the line bits of that offset: two of the 64 sets. The L1 holds
-/// at most one copy of a real line.
+/// A real line can appear in two of the 64 sets. The L1 holds at most one copy.
 ///
 /// [CBE-Handbook p:137 s:6.1.3.10] Data that two effective addresses alias can be in any of four ways at each of two congruence classes.
 ///

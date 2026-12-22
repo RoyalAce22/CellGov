@@ -43,8 +43,6 @@ fn the_reference_console_holds_the_4_93_globals_that_the_model_reads() {
     assert_eq!(get_rtc_handler("4.92"), None);
 }
 
-/// The millisecond clock counts 79,800 time-base ticks a millisecond at
-/// the captured clock of 798.
 #[test]
 fn the_millisecond_clock_steps_each_79800_time_base_ticks() {
     for (time_base, ms) in [

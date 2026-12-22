@@ -44,7 +44,7 @@ pub(super) fn require_determinism(
     Ok(run.observation)
 }
 
-/// Reports the first LV2 host invariant break to stderr so JSON stdout stays parseable.
+/// Writes the first LV2 host invariant break to stderr so callers can parse the JSON on stdout.
 pub(in crate::cli) fn report_first_invariant_break(line: Option<&str>) {
     if let Some(line) = line {
         eprintln!("warning: {line}");
@@ -71,8 +71,8 @@ pub(super) fn determinism_exit_status(e: &DeterminismError) -> i32 {
     }
 }
 
-/// Use the same region names, address spaces, addresses, and lengths as
-/// the `--against-baseline` invocation. Memory comparisons pair regions by name.
+/// Use the same region descriptors for the baseline save and comparison.
+/// Memory comparisons pair regions by name.
 pub(super) fn save_baseline(
     factory: &dyn Fn() -> ScenarioFixture,
     name: &str,

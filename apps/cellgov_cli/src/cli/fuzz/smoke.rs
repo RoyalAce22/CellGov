@@ -277,8 +277,7 @@ fn replay_reference_tier(
     if let Err(error) = &checked {
         eprintln!("fuzz smoke: {error}");
     }
-    // A replay that is not clean is a finding no regression covers,
-    // whatever error the check names first.
+    // Every failed replay counts as an unpromoted finding, regardless of which error the check reports first.
     if !replay.is_clean() {
         tally.add_unpromoted(1)?;
     }

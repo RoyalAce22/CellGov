@@ -1,4 +1,4 @@
-//! Runs repeated trials at equal budgets and compares the distributions.
+//! Runs repeated trials and compares distributions at equal budgets.
 //! The caller supplies the clock, storage, and the host description.
 //!
 //! Facts: `testing.evaluation.trial_distribution`, `testing.evaluation.rank_comparison`.

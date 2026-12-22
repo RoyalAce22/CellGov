@@ -45,19 +45,15 @@ pub(in crate::cli) fn resolve_composition(
     Ok(composition)
 }
 
-/// [`resolve_composition`] with the refusal returned, so a sweep can
-/// name the cell it stops and continue to the next.
+/// Resolves a boot selection and returns a typed refusal.
 ///
 /// The selection banner includes every override that the boot applies.
+/// The banner prints only after composition succeeds.
 ///
 /// # Errors
 ///
-/// Returns an error when:
-///
-/// - composition fails;
-/// - command input is invalid.
-///
-/// The banner prints only after composition succeeds.
+/// - Returns a composition error if composition fails.
+/// - Returns an input error if the command input is invalid.
 pub(in crate::cli) fn try_resolve_composition(
     selection: &BootSelection,
     vfs_root: &Path,
@@ -124,7 +120,7 @@ pub(in crate::cli) fn firmware_module_dir(
     Ok(Some(dir.to_string()))
 }
 
-/// Owns the selection arguments that the child invocation borrows.
+/// Owns the selection arguments for a child process.
 pub(in crate::cli) struct OwnedSelection {
     fw: Option<String>,
     game_ver: Option<String>,
@@ -178,7 +174,7 @@ pub(in crate::cli) fn anchor_plan(plan: &ResolvedPlan) -> game::AnchorPlan<'_> {
     }
 }
 
-/// Keeps the default step cap equal to the cap that the anchor records.
+/// Returns the default step cap as a step count for comparison with the boot anchor.
 ///
 /// # Errors
 ///

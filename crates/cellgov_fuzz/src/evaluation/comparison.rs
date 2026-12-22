@@ -178,7 +178,8 @@ pub enum ComparisonError {
 /// - words per sequence case, for sequence engines
 /// - trial count
 ///
-/// Call this before running a candidate against an existing baseline.
+/// Check the candidate plan before its trials to avoid a run that cannot rank
+/// against the baseline.
 ///
 /// # Errors
 ///
@@ -201,7 +202,7 @@ pub fn comparable(
             candidate: candidate.budget.cases,
         });
     }
-    // Sequence length limits the number of instructions each trial can execute.
+    // Words per case bound the instructions that a sequence case can execute.
     if matches!(
         baseline.target,
         crate::FuzzTarget::PpuSequence | crate::FuzzTarget::SpuSequence
@@ -225,9 +226,11 @@ pub fn comparable(
 ///
 /// # Errors
 ///
-/// Refuses an incomplete result, a side with a harness-failed trial, or
-/// unequal engines, budgets, or trial counts. For sequence engines, it
-/// also refuses unequal sequence lengths.
+/// Returns an error for any of these cases:
+///
+/// - An incomplete result.
+/// - A result with a failed harness trial.
+/// - Plans that [`comparable`] refuses.
 ///
 /// Facts: `testing.evaluation.run_duration`.
 pub fn compare(

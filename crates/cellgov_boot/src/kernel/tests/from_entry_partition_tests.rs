@@ -91,10 +91,10 @@ fn the_floor_kernel_partitions_keep_the_floor_rows_rm_size() {
     }
 }
 
-/// A CellGov real address is a partition address, so the offset 0 holds
-/// only while the region starts at partition address 0.
 #[test]
 fn each_served_real_mode_region_starts_at_partition_address_0() {
+    // The kernel model uses partition addresses as real addresses.
+    // Its zero offset requires the real-mode region to start at partition address zero.
     for fw in FLOORS.into_iter().chain(["4.93"]) {
         let node = lookup(&pu_1(b"rm_addr"), fw).unwrap_or_else(|| panic!("rm_addr at {fw}"));
         assert_eq!(node.v1, 0, "{fw}");

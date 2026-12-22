@@ -37,7 +37,7 @@ impl MailboxRegistry {
         self.inner.is_empty()
     }
 
-    /// Registers a mailbox with a capacity in words.
+    /// Registers a mailbox with `capacity` 32-bit words.
     ///
     /// [CBE-Handbook p:533 s:19.6 Mailboxes Table 19-15] Each SPU outbound mailbox holds one word.
     /// [CBE-Handbook p:533 s:19.6 Mailboxes Table 19-15] The SPU inbound mailbox holds four words.

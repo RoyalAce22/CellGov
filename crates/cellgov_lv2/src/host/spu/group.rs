@@ -36,21 +36,28 @@ impl Lv2Host {
     ///
     /// - `CELL_EFAULT` when the attribute is unreadable, its container
     ///   word included for a type that takes memory from a container.
-    /// - `CELL_EINVAL` when `num_threads` is zero, a group with a
-    ///   scheduler context has a priority out of range, or the group can
-    ///   never fit the pool.
+    /// - `CELL_EINVAL` for any of these invalid group requests:
+    ///   - The group type is unsupported, or the caller lacks root permission for a root-only type.
+    ///   - The thread count is zero or exceeds the limit for the group type.
+    ///   - A group that cooperates with the system has fewer than two threads.
+    ///   - A group with a scheduler context has a priority out of range.
+    ///   - The group can never fit in the process's SPU pool.
     /// - `CELL_ESRCH` when the attribute names no memory container that
     ///   exists.
     /// - `CELL_ENOMEM` when the container cannot hold the group's memory.
     /// - `CELL_EBUSY` when the groups that exist leave no room for it.
     /// - `CELL_EAGAIN` when the group allocator is exhausted.
     ///
-    /// The captures in `tests/micro/spu` establish the error order except for
-    /// `CELL_ENOMEM` versus `CELL_EBUSY`. See `spu_group_limits`, `spu_pool_edges`,
-    /// `spu_group_priority`, and `spu_group_container`.
+    /// The captures in `tests/micro/spu` establish this order except for
+    /// `CELL_ENOMEM` versus `CELL_EBUSY`. See these captures:
     ///
-    /// A container-type group reserves memory in its named container and returns
-    /// it at destroy. See [`GroupKind::container_memory`].
+    /// - `spu_group_limits`
+    /// - `spu_pool_edges`
+    /// - `spu_group_priority`
+    /// - `spu_group_container`
+    ///
+    /// A container-type group reserves memory in its named container.
+    /// Destroy returns the memory to the same container. See [`GroupKind::container_memory`].
     pub(in crate::host) fn dispatch_group_create(
         &mut self,
         args: GroupCreateArgs,
@@ -77,7 +84,7 @@ impl Lv2Host {
         } else {
             None
         };
-        // A group with no slots cannot reach the initialized state that start requires.
+        // A group with no slots cannot reach the initialized state that `sys_spu_thread_group_start` requires.
         if num_threads == 0 {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
@@ -108,7 +115,7 @@ impl Lv2Host {
                 return Lv2Dispatch::immediate(errno::CELL_ENOMEM.into());
             }
         }
-        // The pool limit `pool::USABLE_SPUS` fits inside the `MAX_SLOTS_PER_GROUP` encoding.
+        // The thread-id encoding has enough slots for the pool limit `pool::USABLE_SPUS`.
         let group_id = match self.state.groups.create_typed(request, root, pid) {
             Ok(id) => id,
             Err(CreateGroupError::Invalid) => {
@@ -194,8 +201,8 @@ impl Lv2Host {
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` if the group is unknown.
-    /// - `CELL_ESTAT` if the group is running.
+    /// - `CELL_ESRCH` if the group or an image handle is unknown.
+    /// - `CELL_ESTAT` if the group state is neither `Created` nor `Finished`.
     pub(in crate::host) fn dispatch_group_start(&mut self, group_id: u32) -> Lv2Dispatch {
         let group = match self.state.groups.get(group_id) {
             Some(g) => g,
@@ -209,8 +216,8 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_ESTAT.into());
         }
 
-        // Validate every image handle before the restart reset. The second pass
-        // expects the same lookups to succeed because the first pass only reads.
+        // Validate every image handle before the restart reset.
+        // The reset leaves the image table intact, so the second lookup succeeds.
         let slot_entries: Vec<_> = group.slots.iter().map(|(&k, v)| (k, v.clone())).collect();
         for (_slot_idx, slot) in &slot_entries {
             if self.load_image_for(slot.image_handle).is_none() {
@@ -257,7 +264,7 @@ impl Lv2Host {
         }
     }
 
-    /// Handles [`crate::Lv2Request::SpuThreadGroupJoin`]. The caller waits only if the group is running.
+    /// `sys_spu_thread_group_join` parks the caller until the running SPU thread group finishes.
     ///
     /// The cause and status describe how the group finished:
     ///
@@ -267,7 +274,7 @@ impl Lv2Host {
     /// # Errors
     ///
     /// - `CELL_ESRCH` if the group is unknown.
-    /// - `CELL_EINVAL` if the group has not started.
+    /// - `CELL_EINVAL` if the group is in `Created`.
     /// - `CELL_EFAULT` if `cause_ptr` is null. The call writes neither output.
     /// - `CELL_EFAULT` if `status_ptr` alone is null. The call still writes the cause.
     ///

@@ -25,12 +25,11 @@ fn the_device_1_rows_are_the_devices_listed_regions_in_list_order() {
     }
 }
 
-/// The slot function takes the first free slot of
-/// [`DMA_SLOT_COUNT`] [OFW-4.93 lv1 a:0x23D54C-0x23D578] and stores the
-/// partition and the low word of the address
-/// [OFW-4.93 lv1 a:0x23D5D0-0x23D5FC].
 #[test]
 fn each_device_1_row_holds_the_slot_of_its_place_and_the_next_slot_is_free() {
+    // The slot function uses the first free slot [OFW-4.93 lv1 a:0x23D54C-0x23D578].
+    // It stores the partition and the low word of the address
+    // [OFW-4.93 lv1 a:0x23D5D0-0x23D5FC].
     let rows = device_1_rows();
     let object = slot_object();
     let (valid, low, partitions) = (

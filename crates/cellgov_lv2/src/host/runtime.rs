@@ -7,21 +7,20 @@ use cellgov_time::GuestTicks;
 
 /// Read-only runtime view for one dispatch.
 pub trait Lv2Runtime {
-    /// The range may run across regions that sit end to end.
-    ///
-    /// Return exactly `len` bytes on success. Return `None` if the range is out of bounds.
+    /// Reads exactly `len` bytes of committed memory across adjacent regions if necessary.
+    /// Returns `None` if the range is out of bounds.
     fn read_committed(&self, addr: u64, len: usize) -> Option<Cow<'_, [u8]>>;
 
-    /// Guest tick of the syscall. LV2 effects use this tick for commit ordering.
+    /// Returns the syscall's guest tick. The LV2 host stamps effects with this tick for commit ordering.
     fn current_tick(&self) -> GuestTicks;
 
-    /// Read the prefix before `terminator`, excluding the terminator.
+    /// Reads from `addr` to the first terminator within `max_len` bytes. The result omits the terminator.
     ///
     /// Return `None` in any of these cases.
     ///
-    /// - The start address is unmapped.
+    /// - No region covers the start address.
     /// - The first `max_len` mapped bytes contain no terminator.
-    /// - The address is in a `ReservedStrict` region.
+    /// - The start address lies in a `ReservedStrict` region.
     fn read_committed_until(
         &self,
         addr: u64,
@@ -34,14 +33,19 @@ pub trait Lv2Runtime {
 
     /// Return the exclusive end of an intersecting region in the caller's address space.
     ///
-    /// Return `None` for a free window or when the implementation has no region model.
-    /// If `addr + size` overflows, return `Some(u64::MAX)`. For a search window, the returned end must exceed `addr`.
+    /// Return `None` in either case:
+    ///
+    /// - The window is free.
+    /// - The implementation has no region model.
+    ///
+    /// If `addr + size` overflows, return `Some(u64::MAX)`.
+    /// For a search window, return an end greater than `addr`.
     /// If several regions overlap, the largest end skips furthest.
     fn committed_overlap_end(&self, addr: u64, size: u64) -> Option<u64>;
 
-    /// Read `len` bytes from `lsa` in the unit's local store. Return `None` for a unit without local storage.
+    /// Reads `len` bytes from `lsa` in the unit's local store. Returns `None` if the unit has no local store.
     ///
-    /// The caller must keep the range inside local storage. Return exactly `len` bytes on success.
+    /// Keep `lsa + len` within the local store. Return exactly `len` bytes on success.
     fn read_local_store(&self, unit: UnitId, lsa: u32, len: u32) -> Option<Vec<u8>> {
         let _ = (unit, lsa, len);
         None

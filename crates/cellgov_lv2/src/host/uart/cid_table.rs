@@ -209,10 +209,13 @@ pub(super) fn cid_spec(cid: u32) -> Option<&'static CidSpec> {
 /// A size no packet can declare; a computed rule returns it to refuse.
 const IMPOSSIBLE_PKT_SIZE: usize = usize::MAX;
 
-/// Computes the size of an AVB_PARAM packet from its sub-packet counts and headers.
+/// Returns the expected length of an `AVB_PARAM` packet.
 ///
-/// The parser refuses an over-count or a header outside the declared length.
-/// Console behavior for an over-count is unestablished.
+/// Returns [`IMPOSSIBLE_PKT_SIZE`] in these cases.
+///
+/// - The packet is too short to hold the counts.
+/// - A count exceeds its limit.
+/// - The supplied packet slice ends before the full sub-packet header.
 fn inc_avset_size(pkt: &[u8]) -> usize {
     if pkt.len() < av::PS3AV_PKT_INC_AVSET_LEN {
         return IMPOSSIBLE_PKT_SIZE;

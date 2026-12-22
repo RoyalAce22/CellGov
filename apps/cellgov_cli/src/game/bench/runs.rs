@@ -46,7 +46,7 @@ pub fn bench_boot_runs(
     if policy.runs == 1 {
         println!("  determinism: NOT CHECKED -- a set of one run reproduces nothing");
     }
-    // The determinism check above already compares the other runs with run 1.
+    // The anchor check uses run 1 because the determinism check compares each later run with it.
     let first = runs[0];
     if let Some(line) = streams[0]
         .lines()

@@ -15,10 +15,9 @@ use cellgov_time::GuestTicks;
 pub(in crate::host) struct MemoryContainer {
     /// The size the create asked for, rounded down to the 1 MiB granule.
     pub(in crate::host) size: u64,
-    /// Memory held by allocations and SPU thread groups.
+    /// Bytes that allocations and SPU thread groups hold.
     pub(in crate::host) taken: u64,
-    /// Whether syscall 324 created this container. Syscall 342 only accepts ids from syscall
-    /// 341.
+    /// Records whether syscall 324 created the container. Syscall 342 refuses containers from syscall 324.
     ///
     /// Facts: `lv2.memory.container_324_destroy`.
     pub(in crate::host) from_324: bool,
@@ -67,8 +66,7 @@ impl LaneValue for MemoryBlock {
 }
 
 impl Lv2Host {
-    /// Available user memory excludes live blocks outside containers and the full size of each
-    /// live container.
+    /// Reports [`Self::user_memory_total`] minus the bytes in live blocks outside containers.
     ///
     /// Facts: `lv2.memory.available_allocations`, `lv2.memory.available_containers`.
     pub(in crate::host) fn user_memory_available(&self) -> u32 {
@@ -93,8 +91,7 @@ impl Lv2Host {
         USER_MEMORY_TOTAL.saturating_sub(held)
     }
 
-    /// Find space after the cursor for a block of `size` bytes aligned to `align`.
-    /// If the region has no room after the cursor, use the lowest free range that fits.
+    /// Tries the allocation cursor first. If the block cannot fit there, scans live blocks for the lowest aligned free range.
     fn place_memory_block(&self, size: u32, align: u32) -> Option<u32> {
         let region_end = self
             .derived
@@ -142,8 +139,7 @@ impl Lv2Host {
     }
 
     /// Find the lowest free range for `size` bytes in process `pid`'s 1 MiB-page area.
-    /// The first allocation uses the base of a new area. The process keeps the area after its
-    /// last block is free.
+    /// The first allocation uses the base of a new area. The process keeps the area after it frees its last block.
     ///
     /// Facts: `lv2.memory.page_1m_first_block`, `lv2.memory.page_1m_next_block`, `lv2.memory.page_1m_reuses_block`, `lv2.memory.page_1m_area_exclusion`.
     fn place_large_page_block(&self, pid: u32, size: u32) -> Option<(u32, bool)> {
@@ -181,7 +177,10 @@ impl Lv2Host {
     /// The checks run in this order:
     ///
     /// - `CELL_EINVAL` for a page-size field other than zero, 64 KiB or 1 MiB.
-    /// - `CELL_ENOMEM` if the size exceeds `u32`, exceeds available memory or has no free range.
+    /// - `CELL_ENOMEM` in these cases:
+    ///   - `size` does not fit in `u32`.
+    ///   - `size` exceeds available user memory.
+    ///   - No free range fits the block.
     /// - `CELL_EALIGN` if the size is zero or is not a multiple of the page size.
     /// - `CELL_EFAULT` if `alloc_addr_ptr` is null. The host takes no memory.
     ///
@@ -230,9 +229,8 @@ impl Lv2Host {
         self.immediate_write_u32(addr, alloc_addr_ptr, requester, tick)
     }
 
-    /// Allocate a block from a container that the current process created.
+    /// Allocates a block from the container with ID `cid`.
     /// The charge reduces the memory available to an SPU thread group in that container.
-    /// Freeing the block returns the charge to the container.
     ///
     /// # Errors
     ///
@@ -241,10 +239,11 @@ impl Lv2Host {
     /// - `CELL_ESRCH` for an unknown container id.
     /// - `CELL_EINVAL` for `flags` other than zero, 64 KiB (0x200) or 1 MiB (0x400).
     /// - `CELL_EALIGN` if the size is zero or is not a multiple of the page size.
-    /// - `CELL_ENOMEM` if the container lacks capacity or no free range fits.
+    /// - `CELL_ENOMEM` in these cases:
+    ///   - The container lacks capacity.
+    ///   - `size` does not fit in `u32`.
+    ///   - No free range fits the block.
     /// - `CELL_EFAULT` if `alloc_addr_ptr` is null.
-    ///
-    /// libaudio.prx uses the 64 KiB flag and rounds its request to that page size.
     ///
     /// Facts: `lv2.memory.container_spu_contention`.
     pub(super) fn dispatch_memory_allocate_from_container(
@@ -290,8 +289,8 @@ impl Lv2Host {
     ///
     /// # Errors
     ///
-    /// `CELL_EINVAL` if `addr` is not the base of a live block. Evidence:
-    /// `lv2_memory_free_container`.
+    /// `CELL_EINVAL` if `addr` is not the base of a live block.
+    /// Evidence from `lv2_memory_free_container`.
     pub(super) fn dispatch_memory_free(&mut self, addr: u32) -> Lv2Dispatch {
         let Some(block) = self.state.memory_blocks.remove(addr) else {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
@@ -308,6 +307,7 @@ impl Lv2Host {
     ///
     /// # Errors
     ///
+    /// - `CELL_EINVAL` if the container ID does not fit in `u32`.
     /// - `CELL_ESRCH` for a missing container or a container from syscall 324.
     /// - `CELL_EBUSY` if an allocation or SPU thread group holds memory from the container.
     ///

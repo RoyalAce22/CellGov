@@ -1,6 +1,9 @@
-//! Fixed campaigns for continuous builds. Each campaign fails if its
-//! coverage falls below its floor or its registry size differs from the
-//! pinned size.
+//! Runs the smoke set for continuous builds.
+//!
+//! A campaign fails in these cases:
+//!
+//! - Its coverage falls below the floor.
+//! - Its registry size differs from the pinned size.
 //!
 //! Facts: `testing.evaluation.run_duration`, `testing.evaluation.seeded_bugs`.
 
@@ -134,7 +137,7 @@ pub const SMOKE_CAMPAIGNS: [SmokeCampaign; 8] = [
             facilities: NO_FACILITIES,
         },
     },
-    // Rare encodings have a lower chance of appearing in the raw-word budget.
+    // A small raw-word budget may miss rare encodings.
     SmokeCampaign {
         name: "ppu-instruction-raw-words",
         target: FuzzTarget::PpuInstruction,
@@ -181,7 +184,6 @@ pub const SMOKE_CAMPAIGNS: [SmokeCampaign; 8] = [
             facilities: NO_FACILITIES,
         },
     },
-    // This budget reaches every kind and every declared instruction relation.
     SmokeCampaign {
         name: "spu-instruction-structured",
         target: FuzzTarget::SpuInstruction,

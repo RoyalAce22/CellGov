@@ -1,40 +1,11 @@
-//! Bounds the words of an ELF that control can enter in a way other than
-//! a direct branch or a fall-through.
+//! Bounds the ELF words that control can enter without a direct branch or fall-through.
+//! [`indirect_entries`] includes aliases that the scan admits for 32-bit and real-mode branches.
+//! [`crate::caller_census`] uses the bound to stop paths at potential entries.
 //!
-//! A word is in the bound when one of these can enter it:
-//! - the start of execution, at the ELF entry;
-//! - an interrupt, at a word whose real address is the address of an
-//!   interrupt vector;
-//! - an indirect branch (`bcctr`, `bclr`) or an `rfid`, at an address
-//!   that the image names.
-//!
-//! The image names an address in these ways:
-//! - a doubleword or a 32-bit word in the file bytes of a segment;
-//! - a constant that the code builds in a register on a path of
-//!   fall-throughs and direct branches;
-//! - an entry of a relative jump table.
-//!
-//! For each named address, the bound also holds the words that an
-//! indirect branch enters in 32-bit mode and in real mode.
-//! [`indirect_entries`] runs the scan, [`CtrFlow`] and [`JoinFlow`] give
-//! the constants that the paths bring to a branch, and [`Reach`] gives the
-//! words that control can reach.
-//!
-//! [`crate::caller_census`] runs the bound, and [`crate::hypercall_cfg`]
-//! walks the paths to each hypercall site. The bound can hold too many
-//! words, and it must not hold too few:
-//! - an extra word ends a path of the walk, so a site can stay
-//!   unresolved;
-//! - a missing word is a defect, because a site can then resolve on a
-//!   path that the scan does not model.
-//!
-//! So a flow that drops a constant of a GPR, LR or CTR marks the register
-//! as lost. A store and a load, or a call, can move a dropped constant
-//! without its mark. Each such move is a known defect.
-//!
-//! [`CtrFlow`]: ctr_flow::CtrFlow
-//! [`JoinFlow`]: join_flow::JoinFlow
-//! [`Reach`]: reach::Reach
+//! - An extra entry can leave a site unresolved.
+//! - A missing entry can let the scan resolve a site on a path that it does not model.
+//! - A store and load pair can move a dropped constant without its loss mark.
+//! - A call can also move a dropped constant without its loss mark.
 
 mod bound;
 mod cells;

@@ -90,7 +90,8 @@ pub(crate) enum ImageReadError {
 ///
 /// # Errors
 ///
-/// The [`TitleSkip`] reason when the census can read nothing of the title.
+/// - [`TitleSkip::ShipsInFirmware`] if the title ships in firmware.
+/// - [`TitleSkip::NotInstalled`] if no install directory exists.
 pub(crate) fn title_files(
     title: &TitleManifest,
     inventory: &StoreInventory,
@@ -123,7 +124,7 @@ pub(crate) fn title_files(
     Ok(found)
 }
 
-/// Records each directory whose contents it cannot list while descending `dir`.
+/// Records each directory that it cannot list within the supplied tree.
 fn walk(dir: &Path, files: &mut Vec<PathBuf>, unreadable: &mut Vec<(PathBuf, String)>) {
     let entries = match std::fs::read_dir(dir) {
         Ok(entries) => entries,

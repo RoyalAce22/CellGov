@@ -19,11 +19,11 @@ const GAME_OS: u64 = 0x1070_0000_0200_0001;
 /// An `ss.laid` value that no captured entry names.
 const OTHER: u64 = 0x1050_0000_0500_0001;
 
-/// Device 1 lists 4 regions. Its region 1 uses entry 0 only, and its
-/// regions 2 and 3 use all 8 entries, 6 of them blank. The captured
-/// entries come from `lv1_storage_get_region_acl`.
 #[test]
 fn set_region_acl_runs_the_managers_checks_in_lv1s_order() {
+    // The `lv1_storage_get_region_acl` capture shows four regions for device 1.
+    // Region 1 uses entry 0 alone. Regions 2 and 3 use all eight entries.
+    // Six entries in each of those regions are blank.
     let cases: &[(&str, u64, [u64; 3], SetRegionAcl)] = &[
         (
             "region 0, which the call never changes",

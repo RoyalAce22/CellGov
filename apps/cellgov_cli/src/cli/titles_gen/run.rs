@@ -171,16 +171,14 @@ fn ensure_table_safe(field: &str, value: &str) -> Result<(), SummaryLoadError> {
     }
 }
 
-/// Pages under the detail directory that no title in `docs` claims.
+/// Lists unclaimed Markdown pages in the detail directory.
 ///
-/// The generator owns the Markdown pages under the detail directory.
-/// Compare resolved paths so alternate capitalization cannot delete a live
-/// page on a case-folding filesystem.
+/// On a case-insensitive filesystem, compare resolved paths to avoid deleting a current page.
 ///
 /// # Errors
 ///
-/// The directory listing failure. A directory that does not exist
-/// holds no orphans.
+/// Returns an error if a directory entry or the directory listing cannot be read.
+/// A missing directory yields no orphans.
 fn orphaned_pages(out: &Path, docs: &[GeneratedDoc]) -> Result<Vec<PathBuf>, io::Error> {
     let dir = out.join(DETAIL_DIR);
     let entries = match std::fs::read_dir(&dir) {

@@ -1,7 +1,6 @@
 //! Deterministic test campaigns for the PPU and SPU interpreters and loaders.
-//! The engines use interpreter-owned instruction descriptors. Callers
-//! supply timing and worker scheduling through [`runner::CampaignHost`].
-//! The campaign writes artifacts to the caller's chosen directory.
+//! The campaigns use instruction descriptors from the interpreter crates. Callers supply timing
+//! and worker scheduling through [`runner::CampaignHost`].
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 

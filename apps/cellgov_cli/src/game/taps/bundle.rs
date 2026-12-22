@@ -85,7 +85,7 @@ const HLE_LABEL: &str = "hle-return-watch";
 const STORE_LABEL: &str = "store-watch";
 const SAMPLE_LABEL: &str = "value-sample";
 
-/// Refuses a shared capture path because each watch creates its own file handle.
+/// Separate watch handles to the same capture file can overwrite each other's records.
 fn refuse_shared_paths(paths: &[(&'static str, &Path)]) -> Result<(), TapError> {
     let resolved: Vec<PathBuf> = paths
         .iter()

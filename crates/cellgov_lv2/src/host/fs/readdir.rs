@@ -17,15 +17,21 @@ use super::ptr::out_ptr_writable;
 
 impl Lv2Host {
     /// Writes the next entry from the directory snapshot.
+    /// For an entry, the call writes a byte count of 258.
     /// At end of directory the call writes a zeroed `CellFsDirent` and a zero byte count.
     ///
     /// # Errors
     ///
     /// In precedence order:
     ///
-    /// 1. `CELL_EFAULT` if the count output pointer is invalid or misaligned.
-    /// 2. `CELL_EFAULT` if the entry output pointer cannot receive 258 bytes.
+    /// 1. `CELL_EFAULT` if the count pointer is null or does not allow an aligned 8-byte write.
+    /// 2. `CELL_EFAULT` if the entry pointer is null or does not allow a 258-byte write.
     /// 3. `CELL_EBADF` if the directory descriptor is unknown.
+    /// 4. `CELL_EFAULT` for an unexpected `FsStore::read_dir_entry` error when debug assertions are disabled.
+    ///
+    /// # Panics
+    ///
+    /// Panics on an unexpected `FsStore::read_dir_entry` error when debug assertions are enabled.
     pub(in crate::host) fn dispatch_fs_readdir(
         &mut self,
         fd: u32,
@@ -84,8 +90,7 @@ impl Lv2Host {
     }
 }
 
-/// Encodes a 258-byte `CellFsDirent`.
-/// The name limit applies to bytes and can truncate a UTF-8 character.
+/// Truncates names at the byte limit, even within a UTF-8 character.
 fn build_dirent(entry: &DirEntry) -> Vec<u8> {
     let mut buf = vec![0u8; CELL_FS_DIRENT_SIZE as usize];
     let d_type = if entry.is_directory {

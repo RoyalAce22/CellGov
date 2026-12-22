@@ -147,12 +147,8 @@ pub struct KernelRun {
 /// One hardware thread's unit when a run from its entry stops.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KernelPosition {
-    /// The address of the next instruction that the unit runs, or of the
-    /// `sc` of a hypercall before its answer reaches the unit. The PPU
-    /// keeps the `sc` as the pc until the answer moves it past the `sc`
-    /// (cellgov_ppu `unit/hypercall.rs` `hypercall_yield`). So a run that
-    /// a refused hypercall stops leaves the pc on that `sc`, and so does a
-    /// pause that no wake ends.
+    /// The address where the hardware thread stops.
+    /// An unanswered hypercall leaves the PC at its `sc` instruction.
     pub pc: u64,
     /// The unit's machine state register.
     pub msr: u64,
@@ -336,11 +332,8 @@ pub enum KernelRunError {
 /// Runs the kernel ELF `elf` of the firmware version `firmware` from its
 /// entry, on both PPE hardware threads, for at most `step_cap` steps.
 ///
-/// Each kernel segment lies at its real address. Real mode ignores the
-/// two high effective-address bits, so the link address loses its top
-/// bit. CellGov's hypervisor answers the kernel's repository reads with
-/// the values for `firmware`. [`KernelRunStop`] gives the reason the run
-/// stops.
+/// Each kernel segment lies at its real address. CellGov answers repository reads with firmware-specific values.
+/// [`KernelRunStop`] gives the reason the run stops.
 ///
 /// Each thread starts in supervisor state with 64-bit mode on, MSR\[SF\],
 /// and with every other register at 0:
@@ -350,10 +343,8 @@ pub enum KernelRunError {
 /// The MSR of thread 0 is the start MSR that lv1 gives the logical PPE
 /// of a partition [OFW-4.93 lv1 a:0x2E0EA0].
 ///
-/// Both threads hold the partition that [`kernel_partition`] gives for
-/// `firmware`. So a real-mode access at or past the partition's real
-/// mode size takes the storage interrupt. The region at real address 0
-/// ends at that size, so a real-mode access below it reads memory.
+/// Both threads use the partition from [`kernel_partition`].
+/// A real-mode access at or beyond the partition limit takes a storage interrupt.
 ///
 /// Each thread reads its own thread in CTRL CT, and both enabled threads
 /// in TE. While lv1 holds the other thread paused, TE holds only the
@@ -421,12 +412,7 @@ fn route_device_lines(rt: &mut Runtime, firmware: &str) -> Result<(), KernelRunE
 ///   `bi.pu.1.rm_addr` from the repository rows. A CellGov real address
 ///   is a partition address, so CellGov models only the offset 0.
 /// - HID6\[LB\] is that of [`Partition::INITIAL`].
-/// - The partition holds no page table. Until the kernel selects an
-///   address space, lv1's page table for the PPE is in lv1's own memory.
-///   No committed source gives its address or its entries. So a page
-///   table search in that time stops the run as unmodelled.
-///
-/// lv1 loads LPCR, RMOR and SDR1 when it switches a thread to the PPE.
+/// - The partition has no page table. A page-table search before the kernel selects an address space stops the run.
 ///
 /// [CBE-Handbook p:336 s:11.2] LPCR\[RMLS\] selects the real mode limit, from the sizes of Table 11-1.
 ///
@@ -489,9 +475,15 @@ pub(super) fn real_mode_offset(firmware: &str, addr: Option<u64>) -> Result<u64,
 /// The partition of [`kernel_partition`] with the real mode size `size`
 /// and the real mode offset `offset` at `firmware`.
 ///
-/// The region at real address 0 ends at `size`. So a size past
+/// The region at real address 0 ends at `size`. A size past
 /// [`HYPERVISOR_STORAGE_FLOOR`] would let a real mode store write the
 /// hypervisor's own storage, outside the effects path.
+///
+/// # Errors
+///
+/// - [`KernelRunError::RealModeSize`] if no RMLS value selects the limit.
+/// - [`KernelRunError::RealModeOverStorage`] if `size` extends into hypervisor storage.
+/// - [`KernelRunError::Partition`] if the PPU refuses the resources.
 pub(super) fn real_mode_partition(
     firmware: &str,
     size: u64,

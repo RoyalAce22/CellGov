@@ -34,7 +34,12 @@ pub(super) fn read_reference(
     })
 }
 
-/// A storage error includes the artifact, so it can name the case.
+/// Stores a finding artifact.
+///
+/// # Errors
+///
+/// A path without a parent returns `FuzzCliError::Invalid`.
+/// Other storage refusals retain the artifact so the caller can identify the case.
 pub(super) fn persist_finding(
     path: &Path,
     artifact: FuzzFindingArtifact,

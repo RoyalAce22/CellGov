@@ -36,7 +36,7 @@ impl Lv2Host {
     /// Writes the two ring sizes as big-endian u64 values.
     ///
     /// A game process can read them, as in `lv2_uart_get_params`. CellGov allows
-    /// the read before initialization. The capture covers only the case after vsh
+    /// the read before initialization. The console capture covers only the case after vsh
     /// claims the UART.
     ///
     /// # Errors
@@ -68,15 +68,23 @@ impl Lv2Host {
 
     /// Copies up to `size` bytes from the reply stream to `buf_ptr`.
     ///
-    /// With an empty stream, a non-blocking caller reads zero bytes. A blocking
-    /// caller joins the parked readers in park order. Process exit removes its readers.
+    /// A caller with root privilege can request zero bytes without a buffer or initialization.
+    /// If the stream is empty:
+    ///
+    /// - A non-blocking caller reads zero bytes.
+    /// - A blocking caller joins the parked readers in park order.
+    ///
+    /// Process exit removes its readers.
     /// A dispatch cannot overlap a receive copy, so CellGov has no lock-contention refusal.
     ///
     /// # Errors
     ///
     /// - `CELL_ENOSYS` if the caller lacks root privilege.
-    /// - `CELL_EINVAL` if the mode exceeds 1 or the transfer exceeds [`av::SYS_UART_MAX_TRANSFER`].
-    /// - `CELL_ESRCH` before initialization or if the caller has no PPU thread record.
+    /// - `CELL_EINVAL` if the mode exceeds 1.
+    /// - `CELL_EINVAL` if the transfer exceeds [`av::SYS_UART_MAX_TRANSFER`].
+    /// - `CELL_ESRCH` before initialization.
+    /// - `CELL_ESRCH` if a blocking caller finds an empty stream and has no PPU thread record.
+    /// - `CELL_ESRCH` if a blocking receive on an empty stream would park the same reader twice.
     /// - `CELL_EFAULT` if the buffer is unwritable. The stream keeps all bytes.
     ///
     /// Facts: `lv2.uart.receive_lock_contention`.
@@ -170,13 +178,17 @@ impl Lv2Host {
     /// Parses a send buffer and delivers staged bytes to readers in park order.
     ///
     /// The parser adds four to the header length with 16-bit arithmetic.
-    /// `AVB_PARAM` must contain the sub-packets that its counts name. If a mode-0
-    /// send exceeds the TX ring, it reports at most [`av::SYS_UART_CHUNK`] bytes.
+    /// `AVB_PARAM` must contain the sub-packets that its counts name.
+    /// If a mode-0 send exceeds the TX ring, the call reads the full buffer
+    /// and stages an overflow reply.
+    /// It reports at most [`av::SYS_UART_CHUNK`] bytes.
+    /// A zero-byte send returns zero as soon as the caller passes the root privilege check.
     ///
     /// # Errors
     ///
     /// - `CELL_ENOSYS` if the caller lacks root privilege.
-    /// - `CELL_EINVAL` if the mode exceeds 3 or the transfer exceeds [`av::SYS_UART_MAX_TRANSFER`].
+    /// - `CELL_EINVAL` if the mode exceeds 3.
+    /// - `CELL_EINVAL` if the transfer exceeds [`av::SYS_UART_MAX_TRANSFER`].
     /// - `CELL_ESRCH` before initialization.
     /// - `CELL_EFAULT` if the buffer is unreadable.
     /// - `CELL_EAGAIN` in mode 2 if the buffer exceeds the TX ring.
@@ -222,8 +234,7 @@ impl Lv2Host {
         if mode == av::SYS_UART_MODE_NOT_BLOCKING_OP && size > av::PS3AV_TX_BUF_SIZE as u64 {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         }
-        // Mode 0 reports the size of the first chunk even if the ring accepts fewer
-        // bytes. The console's return count for mode 0 is unestablished.
+        // The console's return count for mode 0 is unestablished.
         let sent = if mode == av::SYS_UART_MODE_NOT_BLOCKING_BIG_OP
             && size > av::PS3AV_TX_BUF_SIZE as u64
         {
@@ -269,7 +280,7 @@ impl Lv2Host {
 
     /// Delivers the reply stream to parked readers in park order.
     ///
-    /// If a reader's thread record is gone, remove the reader without consuming bytes.
+    /// If a reader has no thread record, this method removes the reader without consuming bytes.
     fn uart_deliver_to_readers(
         &mut self,
         requester: UnitId,
@@ -313,7 +324,8 @@ impl Lv2Host {
             let version = rd16(&hdr, 0);
             let length = rd16(&hdr, 2);
             let cid = rd32(&hdr, 4);
-            // The packet stride can wrap to zero. A zero stride would prevent the parser from advancing.
+            // Reject the length that wraps the packet stride to zero.
+            // A zero stride would prevent the parser from advancing.
             let pkt_size = usize::from(length.wrapping_add(4));
             if length == av::PS3AV_LENGTH_POISON {
                 batch.reply(

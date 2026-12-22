@@ -48,11 +48,9 @@ fn the_page_shifts_are_the_four_that_the_map_function_compares() {
     assert_eq!(MMIO_MAP_PAGE_SHIFTS, [12, 16, 20, 24]);
 }
 
-/// [OFW-4.93 lv1 a:0x3A9A60-0x3A9A9C] `li r4, i` with
-/// `li r5, 9216; li r6, 512`, `lis r5, 0x301; lis r6, 1` and
-/// `lis r5, 0x381; lis r6, 1`.
 #[test]
 fn device_1_has_the_three_regions_of_lv1s_init_in_slot_order() {
+    // [OFW-4.93 lv1 a:0x3A9A60-0x3A9A9C]
     let regions: Vec<_> = MMIO_REGIONS
         .iter()
         .filter(|r| r.device == 1)

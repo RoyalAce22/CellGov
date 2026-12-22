@@ -37,7 +37,7 @@ pub enum SpuThreadError {
     #[error("SPU_WrOutIntrMbox word 0x{0:08x} names no LV2 service CellGov serves")]
     UnservedInterruptMailbox(u32),
     /// A user event whose `SPU_WrOutMbox` held no data word.
-    /// The console behavior for this case is unestablished.
+    /// No console capture shows how LV2 handles this case.
     #[error("SPU_WrOutIntrMbox word 0x{0:08x} with an empty SPU_WrOutMbox")]
     InterruptMailboxWithoutData(u32),
     /// A halt instruction whose condition held.

@@ -66,10 +66,10 @@ fn registration_4_93() -> &'static StorageRegistration {
     registration("4.93").expect("the 4.93 registration")
 }
 
-/// The TOC slot of the storage bus global holds 0x368388
-/// [OFW-4.93 lv1 a:0x353818-0x35381C].
 #[test]
 fn the_registration_gets_the_storage_bus_object_itself() {
+    // The TOC slot of the storage bus global holds 0x368388
+    // [OFW-4.93 lv1 a:0x353818-0x35381C].
     let words = peek("bus.tsv");
     assert_eq!(words.len(), 3);
     let (bus_global, bus) = words[0];
@@ -96,11 +96,10 @@ fn the_captured_counts_give_five_devices_and_the_num_dev_word() {
     assert_eq!(words, [devices, devices, registration_4_93().num_dev]);
 }
 
-/// The registration reads the node index at +3536
-/// [OFW-4.93 lv1 a:0x252504-0x252534], and `blk_size` and `n_blocks` at
-/// +3464 and +3472 [OFW-4.93 lv1 a:0x252558-0x25266C].
 #[test]
 fn each_device_object_holds_its_id_as_the_node_index_and_its_block_words() {
+    // The registration reads the node index at offset 3536 [OFW-4.93 lv1 a:0x252504-0x252534].
+    // It reads `blk_size` at offset 3464 and `n_blocks` at offset 3472 [OFW-4.93 lv1 a:0x252558-0x25266C].
     let words = peek("device_fields.tsv");
     let devices = registration_4_93().devices;
     assert_eq!(words.len(), 4 * devices.len());

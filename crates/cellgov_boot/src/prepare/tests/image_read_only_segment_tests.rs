@@ -99,14 +99,10 @@ fn the_read_only_data_page_refuses_writes_in_cellgov_as_an_spu_put_on_the_consol
     );
 }
 
-/// The console refuses an SPU put at offset 0xFF80 of the page of a
-/// read-only segment of 0x1A0 bytes, in a program with a segment above it.
-/// The image here is the probe's with the uninitialized data left out, so
-/// the read-only segment is the top PT_LOAD; the next test holds that
-/// layout against a capture of its own. The boot's code floor is the next
-/// page.
 #[test]
 fn the_whole_page_of_a_read_only_top_segment_refuses_writes_as_an_spu_put_on_the_console() {
+    // The console probe has an uninitialized-data segment above its read-only segment.
+    // This test omits that segment to exercise the highest `PT_LOAD`.
     let path = cellgov_micro_suite::required_capture!("spu_mfc_segment_access", "cgov_frame.bin");
     let p = cellgov_micro_suite::frame_payload(&path);
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
@@ -168,13 +164,10 @@ fn the_whole_page_of_a_read_only_top_segment_refuses_writes_as_an_spu_put_on_the
     );
 }
 
-/// The console ends the process at a PPU store to offset 0xFF80 of the page
-/// of a read-only segment of 0x100 bytes that is the highest PT_LOAD of
-/// its program: the probe keeps every variable in the segment of the
-/// initialized data, so no uninitialized data segment lies above it.
 #[test]
 fn a_store_in_the_page_tail_of_a_read_only_top_segment_ends_the_process_on_the_console_and_refuses_in_cellgov(
 ) {
+    // The probe places all variables in initialized data to keep the read-only `PT_LOAD` highest.
     // The marker of a progress record, "PROG".
     const PROGRESS: u32 = 0x5052_4F47;
     let path =

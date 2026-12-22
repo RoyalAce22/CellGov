@@ -80,7 +80,7 @@ fn render_firmware(firmware: &FirmwareChoice) -> String {
     }
 }
 
-/// Renders each minimum-firmware warning.
+/// Returns one line per minimum-firmware warning.
 /// Print these lines on the same stream after the selection banner.
 pub(crate) fn render_firmware_notes(notes: &[UnderstatedFirmware]) -> Vec<String> {
     notes

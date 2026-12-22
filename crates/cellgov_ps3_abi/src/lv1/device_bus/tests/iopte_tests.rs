@@ -38,10 +38,15 @@ fn each_put_iopte_check_gets_its_marked_status_in_lv1_order() {
     }
 }
 
-/// The marked statuses: bit 33 marks r4, bit 35 r6 and bit 36 r7, over
-/// -17 and -6 zero-extended.
 #[test]
 fn the_put_iopte_statuses_mark_their_registers() {
+    // Each marked status combines a register bit with a zero-extended error code.
+    //
+    // - Bit 33 marks `r4`.
+    // - Bit 35 marks `r6`.
+    // - Bit 36 marks `r7`.
+    //
+    // The error code is `-17` or `-6`.
     assert_eq!(PUT_IOPTE_ADDRESS_R3, 0x0000_0002_FFFF_FFEF);
     assert_eq!(PUT_IOPTE_IO_ID_R3, 0x0000_0008_FFFF_FFEF);
     assert_eq!(PUT_IOPTE_FLAGS_R3, 0x0000_0010_FFFF_FFEF);

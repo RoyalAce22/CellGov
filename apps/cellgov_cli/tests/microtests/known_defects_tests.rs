@@ -4,14 +4,9 @@
 use super::hardware_match_tests::{capture_word_problems, unjudged_payload_ranges};
 use super::*;
 
-/// Each row names a case of the table, lists at least one word, and
-/// lists each word once, inside the payload. The issues of a row are
-/// sorted, so two fixes edit different lines. Each listed word is one a
-/// check can see right: the table pins it, or the case has a capture
-/// that judges it, because the word is not volatile and no identity
-/// range covers it whole.
 #[test]
 fn every_known_defect_lists_words_of_its_payload() {
+    // Each listed word needs a check that can tell when its defect is fixed.
     let suite = cellgov_micro_suite::micro_suite!();
     let mut names: Vec<&str> = Vec::new();
     for defect in KNOWN_DEFECTS {
@@ -29,6 +24,7 @@ fn every_known_defect_lists_words_of_its_payload() {
             });
         assert!(!defect.words.is_empty(), "{}: no listed word", case.name);
         let issues: Vec<u32> = defect.words.iter().map(|(issue, _)| *issue).collect();
+        // Keep issue lists sorted so separate fixes update separate lines.
         assert!(
             issues.is_sorted_by(|a, b| a < b),
             "{}: the issues {issues:?} are not sorted and unique",
@@ -80,12 +76,10 @@ fn every_known_defect_lists_words_of_its_payload() {
     );
 }
 
-/// A word the row does not list fails both checks, and so does a listed
-/// word that a check can see right and finds right. A listed word that a
-/// check cannot see right passes it: an `Any` or a `NonZero` word in the
-/// payload check, a volatile word in the capture check.
 #[test]
 fn an_unlisted_wrong_word_and_a_right_listed_word_are_reported() {
+    // The payload check cannot confirm a fix for an `Any` or `NonZero` field.
+    // The capture check cannot confirm a fix for a volatile word.
     static CASE: Case = Case {
         name: "hand_built",
         max_steps: 1,

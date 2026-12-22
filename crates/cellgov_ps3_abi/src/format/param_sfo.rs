@@ -1,6 +1,5 @@
 //! `PARAM.SFO` header keys, field formats and sizes.
-//!
-//! The format stores all multibyte fields little-endian.
+//! All multibyte fields use little-endian byte order.
 //!
 //! Facts: `topic:param_sfo_sample`.
 

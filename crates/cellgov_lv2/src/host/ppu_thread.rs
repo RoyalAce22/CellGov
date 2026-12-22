@@ -17,9 +17,8 @@ impl Lv2Host {
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` if either thread has no table entry.
-    /// - `CELL_EFAULT` for a null status pointer after the target exits. The join consumes the
-    ///   exit value.
+    /// - `CELL_ESRCH` if the target has no table entry or a live target's caller has no entry.
+    /// - `CELL_EFAULT` if the target has exited and the status pointer is null. The join consumes the exit value.
     /// - `CELL_EDEADLK` on a self-join.
     /// - `CELL_EINVAL` immediately if the target is not joinable.
     ///
@@ -37,7 +36,6 @@ impl Lv2Host {
         };
         if target_thread.state.is_finished() {
             let exit_value = target_thread.exit_value.unwrap_or(0);
-            // Reap the target before the null status pointer check.
             self.state.ppu_threads.reap(target_id);
             if status_out_ptr == 0 {
                 return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
@@ -93,12 +91,12 @@ impl Lv2Host {
     ///
     /// The checks run in this order:
     ///
-    /// - `CELL_EFAULT` for a null `id_ptr`, an unreadable param block or a null entry descriptor
+    /// - `CELL_EFAULT` for a null `id_ptr`, an unreadable parameter block or a null entry descriptor
     ///   pointer.
     /// - `CELL_EINVAL` if a process without debug or root privilege requests a priority outside
-    ///   the set-priority range.
+    ///   the range of `sys_ppu_thread_set_priority`.
     /// - `CELL_EFAULT` if the entry descriptor is unreadable.
-    /// - `CELL_ENOMEM` if no free range in the stack arena fits.
+    /// - `CELL_ENOMEM` if the stack fits in no free range of the stack arena.
     ///
     /// Facts: `lv2.ppu_thread.joined_stack_reuse`, `lv2.ppu_thread.create_param_check_order`, `lv2.ppu_thread.create_privileged_priority`.
     #[allow(
@@ -168,7 +166,7 @@ impl Lv2Host {
                 // The caller supplies an initialized TLS block. The dispatch copies its base to
                 // r13 without validation.
                 tls_base: param_tls as u64,
-                // A return through zero traps a thread that fails to call sys_ppu_thread_exit.
+                // If the thread returns through the zero link register, it traps.
                 lr_sentinel: 0,
             },
             stack_base: stack.base,
@@ -223,9 +221,8 @@ impl Lv2Host {
         }
     }
 
-    /// Transfer one waiter from each nonempty kernel lwmutex queue.
-    /// On each transfer, the woken thread updates the user-space lock record through
-    /// `LwMutexWake`.
+    /// Transfers one sleeper from each nonempty kernel lwmutex sleep queue.
+    /// Each woken thread updates the user-space lock record through `LwMutexWake`.
     fn release_held_lwmutexes_on_exit(&mut self) -> Vec<UnitId> {
         let ids: Vec<u32> = self
             .state

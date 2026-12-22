@@ -2,7 +2,7 @@
 //!
 //! Facts: `topic:title_tree_layout`.
 
-/// Directory that makes up the title tree in a disc image.
+/// The game directory relative to the disc root.
 pub const DISC_GAME_DIR: &str = "PS3_GAME";
 
 /// Path of the system software update relative to the disc root.

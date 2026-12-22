@@ -332,7 +332,7 @@ pub(crate) enum FuzzRawDecoder {
     Spu,
 }
 
-/// The bounds of the 32-bit word range a raw scan or a census covers.
+/// Bounds of the 32-bit word range that a raw scan or census covers.
 #[derive(Debug, Args)]
 pub(crate) struct WordScopeArgs {
     /// First bounded word, in hexadecimal.

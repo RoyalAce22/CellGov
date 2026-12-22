@@ -1,4 +1,4 @@
-//! Hooks that inject faults to exercise the fuzz checks. Outside tests,
+//! Hooks that inject defects to exercise the fuzz checks. Outside tests,
 //! the hooks leave normal execution unchanged.
 //!
 //! Facts: `testing.seeded.ground_truth`, `testing.seeded.common_result`, `testing.seeded.reference`, `testing.seeded.relation_faults`, `testing.seeded.mutation_score`.

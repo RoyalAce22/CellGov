@@ -1,35 +1,6 @@
-//! The facts of `gpu_open`: the handler and its checks.
-//!
-//! The handler keeps r3 and does these steps:
-//! 1. For a GPU state word above 1, it returns 0 and does nothing else.
-//! 2. It looks up `sys.boot.gos` in lv1's settings table
-//!    ([`settings`](super::settings)), with
-//!    [`DEFAULT_BOOT_MODE`](super::DEFAULT_BOOT_MODE) as the default. A
-//!    value above [`GPU_OPEN_BOOT_MODE_MAX`] gets
-//!    [`GPU_OPEN_BOOT_MODE_R3`]. The value 3 sets the state word to 1.
-//! 3. It takes a lock and calls the open function with r3 and a word of
-//!    the calling partition.
-//! 4. When the first-open byte is set, it clears the byte and starts the
-//!    GPU. The image sets the byte. An owner above 15 or an empty slot
-//!    goes to a print path, and lv1 does not return from that path. A
-//!    first call that fails the `sys.lv1.rsxenable` check goes to the
-//!    print path, because the owner word keeps [`GPU_NO_OWNER`].
-//! 5. It releases the lock and returns the open function's r3. r4 to r10
-//!    return 0.
-//!
-//! The open function does these steps and returns the first failure:
-//! 1. It looks up `sys.lv1.rsxenable` with no default. A value below
-//!    [`GPU_OPEN_RSX_ENABLE_MIN`] gets [`GPU_OPEN_DISABLED_R3`].
-//! 2. It looks up `sys.lv1.rsxdebug`, with 0 as the default.
-//! 3. An owner word other than [`GPU_NO_OWNER`] gets [`GPU_OPEN_BUSY_R3`].
-//! 4. It stores the partition's word as the owner before it can return
-//!    [`GPU_OPEN_SLOT_R3`].
-//! 5. It allocates a GPU object for the partition's slot.
-//! 6. It returns 0.
-//!
-//! No read shows a GPU state word other than 0 or 1. The answer does not
-//! depend on r3, because the owner word and the table slot do not depend
-//! on it.
+//! Records the lv1 handler and refusal codes for `gpu_open`.
+//! On the open path, lv1 stores the partition word as the owner before it checks the slot.
+//! A slot refusal can therefore leave the owner word set.
 //!
 //! Facts: `hcall:gpu_open`, `topic:lv1.gpu.open_function`, `topic:lv1.gpu.gpu_object_table`,
 //! `topic:lv1.gpu.gpu_state_word`, `topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_open`.

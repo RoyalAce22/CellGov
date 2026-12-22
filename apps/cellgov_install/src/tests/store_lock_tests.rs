@@ -222,9 +222,6 @@ fn a_held_base_refuses_a_second_install_and_stages_nothing() {
     );
 }
 
-/// The control for [`a_held_base_refuses_a_second_install_and_stages_nothing`]:
-/// with the claim free, the same PKG reaches the decrypt-proof, so the
-/// claim causes the refusal above.
 #[cfg(feature = "decrypt")]
 #[test]
 fn an_unheld_base_install_runs_past_the_claim() {
@@ -256,11 +253,10 @@ fn disc_image() -> Vec<u8> {
     )])
 }
 
-/// A disc base and an HDD base of one title share one record, so they
-/// share one claim, even though they commit to different mounts.
 #[cfg(feature = "decrypt")]
 #[test]
 fn a_held_base_refuses_a_disc_install_of_the_same_title() {
+    // HDD and disc installs of the same title share a claim because they share an install record.
     let out = scratch();
     let vfs = out.join("vfs");
     let layout = StoreLayout::new(&vfs);
@@ -287,7 +283,6 @@ fn a_held_base_refuses_a_disc_install_of_the_same_title() {
     );
 }
 
-/// The control for [`a_held_base_refuses_a_disc_install_of_the_same_title`].
 #[cfg(feature = "decrypt")]
 #[test]
 fn an_unheld_disc_install_runs_past_the_claim() {
@@ -424,9 +419,6 @@ fn a_held_firmware_staging_directory_refuses_an_install() {
     );
 }
 
-/// The control for
-/// [`a_held_firmware_staging_directory_refuses_an_install`]: with the
-/// claim free, the same PUP runs on into extraction.
 #[cfg(feature = "decrypt")]
 #[test]
 fn an_unheld_firmware_install_runs_past_the_claim() {
@@ -509,9 +501,6 @@ fn an_uninstall_releases_its_claims() {
     let _free = lock_artifact(&layout, &artifact).expect("the removal released its claim");
 }
 
-/// The window `recheck_under_claim` closes. A re-install onto another
-/// mount moves the tree while the record path stays put, so the plan
-/// and the record disagree.
 #[test]
 fn a_base_record_that_moved_between_the_plan_and_the_claim_is_refused() {
     let out = scratch();
@@ -551,10 +540,6 @@ fn a_base_record_that_moved_between_the_plan_and_the_claim_is_refused() {
     );
 }
 
-/// The control for
-/// [`a_base_record_that_moved_between_the_plan_and_the_claim_is_refused`]:
-/// an unmoved record still removes, so the re-read causes the refusal
-/// above rather than the split plan / execute call.
 #[test]
 fn a_base_record_that_stayed_put_between_the_plan_and_the_claim_removes() {
     let out = scratch();

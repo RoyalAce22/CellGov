@@ -1,6 +1,5 @@
-//! Events and buffer layouts used by `sys_usbd` (syscalls 530 through 541).
-//!
-//! The event codes and transfer-slot count lack a console capture.
+//! Defines events and buffer layouts for `sys_usbd` (syscalls 530 through 541).
+//! The event codes and per-handle transfer limit lack confirmation from a console capture.
 
 use super::errno::Lv2ErrCode;
 

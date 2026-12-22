@@ -130,7 +130,7 @@ impl EventFlagEntry {
         self.init
     }
 
-    /// Slice of parked waiters in park order.
+    /// Parked waiters in park order.
     pub fn waiters(&self) -> &[EventFlagWaiter] {
         &self.waiters
     }
@@ -243,11 +243,12 @@ impl EventFlagTable {
     /// Removes the flag or returns `None` for an unknown id.
     ///
     /// The caller must refuse removal while the flag has parked waiters.
-    /// In release builds, the caller must wake any waiters on a removed flag.
+    /// In release builds, if removal leaves parked waiters, the caller must drain
+    /// `entry.waiters()` and wake each thread.
     ///
     /// # Panics
     ///
-    /// In debug builds, panics if the flag has parked waiters.
+    /// Panics in debug builds if the flag has parked waiters.
     pub fn destroy(&mut self, id: u32) -> Option<EventFlagEntry> {
         let entry = self.entries.remove(id)?;
         debug_assert!(
@@ -339,11 +340,12 @@ impl EventFlagTable {
         Ok(())
     }
 
-    /// ORs `bits_to_set` into the flag and returns matching waiters in wake order.
+    /// Sets bits and returns matching waiters in wake order.
     /// Returns `None` if the flag id is unknown.
     ///
     /// Each wake applies its clear policy before the next waiter checks the bits.
-    /// Only priority flags call `priority_of`. Lower signed values have higher priority.
+    /// Only flags with [`EventFlagWakeOrder::Priority`] call `priority_of`.
+    /// A lower signed value means a higher priority.
     pub fn set_and_wake(
         &mut self,
         id: u32,
@@ -424,7 +426,7 @@ impl EventFlagTable {
 
     /// Clears each flag bit whose corresponding bit in the mask is zero.
     ///
-    /// Returns false if the flag id is unknown.
+    /// Returns `false` if the flag id is unknown.
     ///
     /// Facts: `lv2.event_flag.clear_pattern`.
     pub fn clear_bits(&mut self, id: u32, mask: u64) -> bool {

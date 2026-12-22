@@ -3,10 +3,7 @@
 use cellgov_mem::lanes::{self, source, LaneMap, LaneValue, ObjectLanes};
 use std::collections::BTreeMap;
 
-/// First kernel id assigned by CellGov's PRX registry.
-///
-/// The PRX ids in the console process-layout capture have high byte `0x23`.
-/// CellGov allocates ids from its own counter.
+/// First kernel id in the registry counter.
 ///
 /// Facts: `lv2.prx.captured_id_prefix`.
 pub const FIRST_KERNEL_ID: u32 = 0x4002_0000;
@@ -41,7 +38,7 @@ pub struct LoadedPrxEntry {
     toc: u32,
     start_opd: Option<u32>,
     stop_opd: Option<u32>,
-    /// Entries start in `Initialized`. Boot marks firmware modules `Started` after registration.
+    /// Boot marks firmware modules `Started` after registration.
     state: PrxState,
 }
 
@@ -131,7 +128,7 @@ impl LoadedPrxRegistry {
 
     /// Registers a PRX under a new kernel id.
     ///
-    /// Pass a non-empty `stem` without a directory prefix or a `.prx` or `.sprx` suffix.
+    /// Pass a non-empty `stem` that equals its [`extract_stem`] result.
     /// Each supplied OPD must fall in `[base, data_end)`. The base must not exceed the end.
     ///
     /// # Panics
@@ -305,7 +302,8 @@ impl LoadedPrxRegistry {
 
     /// Removes the module at `id` in any lifecycle state.
     ///
-    /// If path lookup points to `id`, it switches to the remaining instance with the lowest id, if any.
+    /// If path lookup points to `id`, it selects the remaining instance with the lowest id.
+    /// If none remains, lookup finds no module for that stem.
     pub fn withdraw(&mut self, id: u32) -> Option<LoadedPrxEntry> {
         let entry = self.entries.remove(id)?;
         if self.stem_to_id.get(&entry.stem) == Some(&id) {
@@ -397,7 +395,6 @@ impl Default for LoadedPrxRegistry {
 /// Removes the directory prefix and one trailing `.sprx` or `.prx` extension.
 ///
 /// Both forward and backward slashes separate path components. Extension matching is case-sensitive.
-/// [`LoadedPrxRegistry::lookup_by_path`] ignores an empty result.
 pub fn extract_stem(path: &str) -> String {
     let basename = path.rsplit(['/', '\\']).next().unwrap_or(path);
     if let Some(stem) = basename.strip_suffix(".sprx") {

@@ -62,14 +62,14 @@ fn each_check_r3_marks_the_argument_it_reads_over_its_status() {
     }
 }
 
-/// - [OFW-4.93 lv1 a:0x30829C-0x3082A0] `cmpldi cr7, r31, 4` refuses a
-///   bus above 4 over all 64 bits.
-/// - [OFW-4.93 lv1 a:0x3082A4-0x3082A8] `cmpdi cr7, r31, 1` refuses each
-///   other bus.
-/// - [OFW-4.93 lv1 a:0x3082AC-0x3082B0] `cmpdi cr7, r30, 0` refuses each
-///   other device.
 #[test]
 fn the_device_checks_pass_only_device_0_of_bus_1() {
+    // - [OFW-4.93 lv1 a:0x30829C-0x3082A0] `cmpldi cr7, r31, 4` refuses a
+    //   bus above 4 over all 64 bits.
+    // - [OFW-4.93 lv1 a:0x3082A4-0x3082A8] `cmpdi cr7, r31, 1` refuses each
+    //   other bus.
+    // - [OFW-4.93 lv1 a:0x3082AC-0x3082B0] `cmpdi cr7, r30, 0` refuses each
+    //   other device.
     let cases = [
         (1, 0, None),
         (0, 0, Some(STATUS_INDICATOR_NO_BUS_R3)),

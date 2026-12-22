@@ -686,14 +686,10 @@ fn expire_walk<const C: usize>(words: &mut [RegisterWord], change: &RegisterChan
 /// Makes the bits of [`WALKED_SOURCES`], HCHalted and Run/Stop unknown
 /// and empties the walk record.
 ///
-/// The known 0s of those bits rest on walks that found each element of
-/// the schedules idle. The expiry means that a guest write or the
-/// hypervisor changed the memory that the walk read. The controller can
-/// then execute an element, complete it and write it back as inactive
-/// before the next store. So a new walk does not show that the bits
-/// stayed 0, and the rule does not walk again. A changed schedule can
-/// also make the controller fetch outside its windows, and the host
-/// system error then halts it.
+/// Writes to recorded bytes or a remap of the controller's DMA windows invalidate the walk.
+/// The controller can complete a transfer and clear its Active bit before the next store.
+/// A second walk cannot establish that the controller stayed idle.
+/// A fetch outside a DMA window can also halt the controller with a host system error.
 ///
 /// [EHCI p:68 s:4.7.1] When a transaction of an iTD is complete, the host controller clears the Active bit and writes the status back.
 /// [EHCI p:21 s:2.3.2] On a host system error, the controller clears Run/Stop and then sets HCHalted when it stops.

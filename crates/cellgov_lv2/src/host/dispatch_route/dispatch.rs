@@ -65,8 +65,6 @@ impl Lv2Host {
                     .entry((arm, *code))
                     .or_insert(0) += 1;
             }
-            // Both park results can carry a wake deadline. A condition-variable
-            // wait can also wake the thread that receives the mutex.
             Lv2Dispatch::Block { .. } | Lv2Dispatch::BlockAndWake { .. } => {
                 if let Some(timeout) = wait_timeout {
                     *self.obs.park_timeouts.entry((arm, timeout)).or_insert(0) += 1;
@@ -77,9 +75,7 @@ impl Lv2Host {
         out
     }
 
-    /// Returns whether the firmware census omits `ordinal`.
-    ///
-    /// The census applies to a syscall with a known ordinal and firmware.
+    /// Applies absence checks only to syscalls with a known ordinal and firmware.
     fn census_refuses(&self, request: &Lv2Request, ordinal: Option<usize>) -> bool {
         if matches!(request, Lv2Request::Hypercall { .. }) {
             return false;

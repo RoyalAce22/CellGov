@@ -23,15 +23,18 @@ pub const PACKAGE_CELLGOV_SET_USER_HANDLER: u32 = 0x8000_010D;
 impl Lv2Host {
     /// Applies a context attribute package.
     ///
-    /// Handlers can update `Lv2Host` directly. The runtime updates `RsxFlipState`
-    /// when it applies the emitted flip effect. Both updates survive a later batch validation failure.
+    /// Handlers can update `Lv2Host` during dispatch. The runtime updates `RsxFlipState`
+    /// when it applies the emitted flip effect.
     /// See `cellgov_core::runtime::Runtime::apply_lv2_effects`.
+    /// The dispatcher checks the context before it selects a package handler.
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` if the context id is invalid. This check comes first.
+    /// - `CELL_EINVAL` if there is no live context.
+    /// - `CELL_EINVAL` if the context id differs from the live context id.
     /// - `CELL_EINVAL` if `SET_DISPLAY_BUFFER` names a slot outside the table.
     /// - `CELL_EINVAL` if the package id has no handler. The dispatcher records a break.
+    /// - For `FLIP_STATUS`, see the errors on [`Self::sys_rsx_attribute_flip_status`].
     #[allow(
         clippy::too_many_arguments,
         reason = "Mirrors the syscall ABI surface (context_id + package_id + four \
@@ -82,9 +85,7 @@ impl Lv2Host {
         }
     }
 
-    /// Sets the initial FIFO get and put pointers.
-    ///
-    /// When the control slots are guest-writable, the handler also emits writes to them.
+    /// Emits control-slot writes only when both slots are guest-writable.
     fn sys_rsx_attribute_fifo_setup(
         &mut self,
         a3: u64,
@@ -116,7 +117,7 @@ impl Lv2Host {
         Lv2Dispatch::Immediate { code: 0, effects }
     }
 
-    /// Registers a display buffer without requiring earlier slots to be registered.
+    /// Allows sparse display-buffer registration.
     ///
     /// The count tracks the highest registered index plus one. The sync-state hash
     /// includes slots that still hold their initial values.
@@ -144,8 +145,10 @@ impl Lv2Host {
 
     /// Emits [`Effect::RsxFlipRequest`] for the requested buffer.
     ///
-    /// Bit 31 selects a queued index. CellGov selects slot 0 if that index is out of range
-    /// or a direct offset matches no slot.
+    /// Bit 31 selects how the handler interprets the target:
+    ///
+    /// - Set: The low nibble is the queued index. An out-of-range index selects slot 0.
+    /// - Clear: The target is a direct offset. An offset with no match selects slot 0.
     ///
     /// Facts: `lv2.rsx.attribute.flip_buffer_callers`.
     fn sys_rsx_attribute_flip(&mut self, _head: u64, flip_target: u64) -> Lv2Dispatch {
@@ -164,8 +167,8 @@ impl Lv2Host {
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` if the head index exceeds the block's bounds. CellGov records a break.
-    /// - `CELL_EFAULT` if the flags word is unreadable.
+    /// - `CELL_EINVAL` if the head index is outside the block. CellGov records a break.
+    /// - `CELL_EFAULT` if the handler cannot read the flags word.
     fn sys_rsx_attribute_flip_status(
         &mut self,
         head: u64,
@@ -247,8 +250,6 @@ impl Lv2Host {
         0
     }
 
-    /// Records an unsupported package, then returns `CELL_EINVAL`.
-    ///
     /// Facts: `lv2.rsx.attribute.unsupported_cursor`, `lv2.rsx.attribute.unsupported_tile`.
     fn sys_rsx_attribute_unknown(&mut self, package_id: u32) -> Lv2Dispatch {
         self.log_invariant_break(
@@ -263,7 +264,7 @@ impl Lv2Host {
     }
 }
 
-/// Stages writes to the FIFO control slots in put-then-get order.
+/// Emits FIFO control writes in put-then-get order.
 ///
 /// The emitter is the unit that requested FIFO setup. The commit pipeline
 /// uses it to identify the unit whose reservations survive these writes.

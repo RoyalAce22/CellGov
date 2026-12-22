@@ -46,11 +46,10 @@ fn answered_at(fw: &str) -> Option<(u64, u64)> {
     read.values
 }
 
-/// At 1.50 CellGov serves the psdevwiki 3.41 dump, which gives both
-/// values. At 4.93 the console capture does not observe the second
-/// value, and this kernel's read site is not one that discards it.
 #[test]
 fn a_kernel_run_takes_its_repository_answers_from_the_firmware_it_names() {
+    // The 1.50 fixture supplies both values. The 4.93 fixture leaves the second value unknown.
+    // The synthetic read site requires it.
     let key = rm_size_key();
     let dump = lookup(&key, "1.50").expect("rm_size at 1.50");
     assert_eq!(dump.v2, SecondValue::Given(0));

@@ -17,7 +17,7 @@ use super::exit::{CommandError, CommandExitCode};
 use super::exit_codes;
 use super::parse::{OutputFormat, PpuTraceReplayArgs};
 
-/// Exit code when zero records reach replay.
+/// Exit code when the command replays zero records.
 pub(crate) const EXIT_NOTHING_REPLAYED: i32 = exit_codes::command_specific(10);
 
 /// Replays the trace and prints the report.

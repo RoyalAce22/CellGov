@@ -2,8 +2,8 @@
 
 use crate::host::Lv2Runtime;
 
-/// Checks whether an aligned, non-null guest pointer can receive `len` bytes.
-/// A null pointer fails even for an empty write because the runtime can accept an empty range at zero.
+/// Checks whether `ptr` meets `align` and can receive `len` bytes in guest memory.
+/// If `ptr` is null, the check fails even when `len` is zero.
 ///
 /// # Panics
 ///

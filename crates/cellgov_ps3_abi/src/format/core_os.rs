@@ -1,4 +1,4 @@
-//! Header and file-table layout of `CORE_OS_PACKAGE.pkg` inside a PUP's `update_files` payload.
+//! This module defines the header and file-table layout of `CORE_OS_PACKAGE.pkg`.
 //!
 //! Facts: `topic:core_os_file_table`.
 //!
@@ -64,10 +64,10 @@ pub const CORE_OS_ENTRY_NAME_SIZE: usize = 0x20;
 
 const _: () = assert!(CORE_OS_ENTRY_NAME_FIELD + CORE_OS_ENTRY_NAME_SIZE == CORE_OS_ENTRY_SIZE);
 
-/// The LV2 kernel, as the file table names it.
+/// File-table name of the LV2 kernel.
 pub const LV2_KERNEL_SELF: &str = "lv2_kernel.self";
 
-/// The hypervisor, as the file table names it.
+/// File-table name of the hypervisor.
 pub const LV1_SELF: &str = "lv1.self";
 
 /// The link address of the LV2 kernel's first PT_LOAD segment.

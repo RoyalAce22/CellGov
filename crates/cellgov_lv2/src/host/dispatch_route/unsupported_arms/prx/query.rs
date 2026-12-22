@@ -27,41 +27,30 @@ impl Lv2Host {
         )
     }
 
-    /// `_sys_prx_get_module_list` (494): fills `pInfo->idlist` and
-    /// writes `pInfo->count`. liblv2.sprx is listed like any other
-    /// module: the `lv2_prx_module_list` capture reads its id first.
+    /// Answers `_sys_prx_get_module_list` (494).
     ///
-    /// The fill-list flag controls whether the call reads the option struct.
-    /// A clear flag permits a null option. The layout and supported sizes
-    /// are in [`cellgov_ps3_abi::lv2::prx::get_module_list_option`] and
-    /// [`get_module_list_option::ACCEPTED_SIZES`].
+    /// With the fill-list flag clear, the call skips the option struct, which may be null.
+    /// The fill reads only `size`, `max` and `idlist` from the option struct.
+    /// It writes IDs in registry key order and stops at `pInfo->max` or before the first
+    /// slot outside the 32-bit guest address space. With a null `idlist`, the fill
+    /// writes a zero count to `pInfo->count`. The ID and count writes share one
+    /// `Lv2Dispatch::Immediate` for commit together.
     ///
-    /// [`get_module_list_option::ACCEPTED_SIZES`]:
-    ///     cellgov_ps3_abi::lv2::prx::get_module_list_option::ACCEPTED_SIZES
-    ///
-    /// On the console a null `pInfo` with the fill bit set, and a
-    /// struct whose unnamed words hold `0xAA` bytes, each stopped the
-    /// reference console (`tests/micro/console_crashes.md`). CellGov
-    /// answers the first `CELL_EFAULT` and ignores the unnamed words.
-    ///
-    /// The fill writes IDs in registry key order, up to `pInfo->max` or the
-    /// 32-bit address limit. A null `idlist` skips the ID writes and keeps
-    /// the count write.
-    ///
-    /// The slot writes and count share one `Lv2Dispatch::Immediate` so
-    /// `apply_lv2_effects` can commit them together.
+    /// See [`cellgov_ps3_abi::lv2::prx::get_module_list_option`] for the layout.
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` when `pInfo` carries high bits, per
-    ///   [`Lv2Host::narrow_u32_args`]. The check runs before the
-    ///   fill-list test, so it also answers a caller that asks for no
-    ///   fill.
-    /// - `CELL_EFAULT` for a null `pInfo`, for a struct that would not
-    ///   fit inside the 32-bit guest address space, and for an
-    ///   unreadable `size` / `max` / `idlist` field.
-    /// - `CELL_EINVAL` for a declared `size` the kernel does not
-    ///   accept.
+    /// - `CELL_EINVAL` if `pInfo` carries high bits, per [`Lv2Host::narrow_u32_args`].
+    ///   This check precedes the fill-list flag check.
+    /// - With the fill-list flag set, `CELL_EFAULT` in these cases:
+    ///   - `pInfo` is null.
+    ///   - `pInfo` plus the length of the accessed prefix exceeds the 32-bit guest address range.
+    ///   - A required field is unreadable.
+    /// - With the fill-list flag set, `CELL_EINVAL` for a `size` outside
+    ///   [`get_module_list_option::ACCEPTED_SIZES`].
+    ///
+    /// [`get_module_list_option::ACCEPTED_SIZES`]:
+    ///     cellgov_ps3_abi::lv2::prx::get_module_list_option::ACCEPTED_SIZES
     pub(in crate::host::dispatch_route) fn dispatch_prx_get_module_list(
         &mut self,
         args: [u64; 8],
@@ -185,14 +174,10 @@ impl Lv2Host {
     /// bytes or a NUL, whichever comes first. It ignores `flags` and the
     /// option pointer.
     ///
-    /// libsre.sprx asks for a module that is not loaded, and takes only
-    /// `CELL_PRX_ERROR_UNKNOWN_MODULE` as "not loaded". Any other error
-    /// stops its SPURS initialize.
-    ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` when the name pointer is NULL or names no
-    ///   readable byte.
+    /// - `CELL_EINVAL` for a null pointer or if neither a NUL-terminated name nor
+    ///   [`MODULE_NAME_MAX`] bytes are readable.
     /// - `CELL_PRX_ERROR_UNKNOWN_MODULE`, sign-extended like every
     ///   error code, when no loaded module has the name.
     ///

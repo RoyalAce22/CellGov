@@ -1,5 +1,5 @@
-//! Stores failing sequence-relation start states as fixtures. The sequence
-//! engine loads its replay fixtures from the committed store.
+//! Stores start states that make SPU sequence comparisons fail.
+//! Sequence campaigns replay the committed fixtures first.
 //!
 //! Facts: `testing.translation.counterexample`.
 

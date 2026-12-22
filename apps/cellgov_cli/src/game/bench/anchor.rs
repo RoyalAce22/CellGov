@@ -9,8 +9,8 @@ use super::options::BenchOptions;
 use crate::paths::{boot_anchor_path, workspace_root};
 use cellgov_boot::manifest::CellKey;
 
-/// Gives the reasons a run cannot use an anchor measured with the cell's manifest settings.
-/// See [`BenchOptions::trajectory_overrides`] for overrides that change those settings.
+/// Gives the reasons why a run cannot be compared with its cell's committed anchor.
+/// See [`BenchOptions::trajectory_overrides`] for overrides that change the manifest settings.
 pub(super) fn incomparable_reasons(opts: &BenchOptions<'_>) -> Vec<String> {
     let mut reasons = Vec::new();
     if let Some(dir) = opts.selection.firmware_dir {

@@ -8,7 +8,7 @@ use cellgov_mem::lanes::{source, LaneMap, LaneValue, ObjectLanes};
 /// Outcome of a `try_acquire` call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LwMutexAcquire {
-    /// The caller consumes the signal and proceeds without blocking.
+    /// Acquisition consumes the pending signal and lets the caller proceed.
     Acquired,
     /// No signal pending.
     Contended,
@@ -17,9 +17,9 @@ pub enum LwMutexAcquire {
 /// Outcome of an `acquire_or_enqueue` call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LwMutexAcquireOrEnqueue {
-    /// The caller consumes the signal and proceeds without blocking.
+    /// Acquisition consumes the pending signal and lets the caller proceed.
     Acquired,
-    /// The caller joins the sleep queue and must park.
+    /// Park the caller after it joins the sleep queue.
     Enqueued,
     /// Caller is already parked on this mutex; dispatch-layer bug.
     WouldDeadlock,
@@ -72,7 +72,7 @@ impl LwMutexEntry {
         self.signaled
     }
 
-    /// Threads in the kernel sleep queue.
+    /// The kernel sleep queue.
     pub fn waiters(&self) -> &WaiterList {
         &self.waiters
     }
@@ -137,8 +137,9 @@ impl LwMutexTable {
 
     /// Removes a mutex or returns `None` for an unknown id.
     ///
-    /// The caller must check that the sleep queue is empty. If a release-build
-    /// caller removes an entry with sleepers, it must wake them.
+    /// Check that the sleep queue is empty before calling.
+    /// In release builds, if you remove an entry with sleepers, drain its
+    /// queue and wake each sleeper.
     ///
     /// # Panics
     ///
@@ -188,7 +189,7 @@ impl LwMutexTable {
 
     /// Atomic acquire-or-park.
     ///
-    /// The duplicate check scans the sleep queue in O(n) time.
+    /// The duplicate check takes `O(n)` time.
     pub fn acquire_or_enqueue(&mut self, id: u32, caller: PpuThreadId) -> LwMutexAcquireOrEnqueue {
         self.acquires_count = self.acquires_count.wrapping_add(1);
         let Some(mut entry) = self.entries.get_mut(id) else {
@@ -216,11 +217,12 @@ impl LwMutexTable {
     /// # Errors
     ///
     /// Returns [`LwMutexEnqueueError::UnknownId`] if `id` is absent.
-    /// In release builds, returns [`LwMutexEnqueueError::DuplicateWaiter`] if `waiter` already waits.
+    /// In release builds, returns [`LwMutexEnqueueError::DuplicateWaiter`]
+    /// if `waiter` is already in the sleep queue.
     ///
     /// # Panics
     ///
-    /// In debug builds, panics if `waiter` already waits.
+    /// In debug builds, panics if `waiter` is already in the sleep queue.
     pub fn enqueue_waiter(
         &mut self,
         id: u32,
@@ -242,7 +244,7 @@ impl LwMutexTable {
         Ok(())
     }
 
-    /// Removes process-exit sleepers and returns `(id, thread)` pairs in table order.
+    /// Removes sleepers for process exit and returns `(id, thread)` pairs in table order.
     /// Each mutex keeps its signal and the order of its remaining sleepers.
     #[must_use = "the purged pairs are the only witness that these wakes were cancelled"]
     pub fn purge_waiters_of(
@@ -258,8 +260,9 @@ impl LwMutexTable {
         removed
     }
 
-    /// Removes a sleeper after a timeout without granting the lock or reordering the queue.
-    /// Returns `false` if the sleep queue has no matching thread, including for an unknown id.
+    /// Cancels a sleeper after a timeout.
+    /// The cancellation leaves the lock ungranted and the other sleepers in order.
+    /// Returns `false` if the mutex or sleeper is absent.
     pub fn remove_waiter(&mut self, id: u32, waiter: PpuThreadId) -> bool {
         let Some(mut entry) = self.entries.get_mut(id) else {
             return false;
@@ -268,8 +271,8 @@ impl LwMutexTable {
     }
 
     /// Returns the next sleeper to wake or leaves a signal for the next lock.
-    /// The user-space unlock wrapper checks ownership. This method ignores
-    /// `_caller` and also handles releases during a condition variable wait.
+    /// The user-space unlock wrapper checks ownership. The condition variable
+    /// wait path also calls this method.
     pub fn release_and_wake_next(&mut self, id: u32, _caller: PpuThreadId) -> LwMutexRelease {
         self.releases_count = self.releases_count.wrapping_add(1);
         let Some(mut entry) = self.entries.get_mut(id) else {

@@ -7,7 +7,7 @@ use cellgov_lv2_archive as archive;
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::paths::workspace_root;
 
-/// Shared path for writing the overlay and reading it from `dev fixture-gen`.
+/// Returns the same overlay path for the writer and `dev fixture-gen`.
 pub(crate) fn overlay_path(vfs_root: &Path) -> PathBuf {
     crate::cli::keys::install_root_of(vfs_root).join(".cellgov/oracle-gap.tsv")
 }

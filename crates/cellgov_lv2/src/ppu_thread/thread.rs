@@ -16,8 +16,7 @@ pub enum PpuThreadState {
 }
 
 impl PpuThreadState {
-    /// Returns whether the thread has yet to finish.
-    /// An unstarted thread counts as alive.
+    /// An unstarted or parked thread counts as alive.
     pub fn is_alive(&self) -> bool {
         match self {
             PpuThreadState::Runnable | PpuThreadState::Blocked(_) => true,
@@ -25,7 +24,7 @@ impl PpuThreadState {
         }
     }
 
-    /// Returns whether a thread reached the state that supplies an exit value to join.
+    /// Returns whether a join can read the exit value from [`Self::Finished`].
     pub fn is_finished(&self) -> bool {
         match self {
             PpuThreadState::Finished => true,
@@ -51,7 +50,8 @@ pub struct PpuThreadAttrs {
     pub priority: u32,
     /// The thread's TLS base.
     ///
-    /// - A child from `sys_ppu_thread_create` takes r13 from the guest's `tls` word without validation.
+    /// - For a child from `sys_ppu_thread_create`, the guest supplies `r13` in its `tls` word.
+    ///   The syscall uses the word without validation.
     /// - The boot primary records the ELF's `PT_TLS` address, or zero if it has no `PT_TLS` segment.
     /// - A spawned process's primary records zero.
     pub tls_base: u32,
@@ -85,9 +85,9 @@ pub struct PpuThread {
     pub attrs: PpuThreadAttrs,
     /// Exit value from `sys_ppu_thread_exit`.
     pub exit_value: Option<u64>,
-    /// `add_join_waiter` adds waiters. `mark_finished` drains them.
+    /// Waiters that `mark_finished` drains when the target exits.
     pub join_waiters: Vec<PpuThreadId>,
-    /// Whether the thread has started.
+    /// Start gate for the thread's execution unit.
     /// A child waits for `sys_ppu_thread_start`. A primary thread starts with its process.
     pub started: bool,
     /// Whether a join may collect the thread.

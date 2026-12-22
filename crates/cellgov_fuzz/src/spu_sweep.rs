@@ -1,6 +1,6 @@
-//! Scheduled SPU campaigns with budgets in cases per registry kind.
-//! Each campaign uses a different seed from its smoke counterpart and must
-//! reach that counterpart's coverage floor. See [`crate::ppu_sweep`] for PPU campaigns.
+//! Defines scheduled SPU campaigns with budgets in cases per registry kind. Each sweep
+//! campaign uses a different seed from its corresponding smoke campaign. The sweep must
+//! reach the coverage floor of that smoke campaign. See [`crate::ppu_sweep`] for PPU campaigns.
 
 use crate::report::FuzzRun;
 use crate::smoke::{registry_kinds, SmokeCampaign, SMOKE_CAMPAIGNS};

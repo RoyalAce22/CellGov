@@ -1,4 +1,4 @@
-//! Drives one measured boot and prints the result that its parent reads.
+//! Drives one measured boot and prints the result that the parent process reads.
 
 use std::time::Instant;
 

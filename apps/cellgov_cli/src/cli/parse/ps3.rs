@@ -1,6 +1,5 @@
-//! Arguments for the retail PS3 runner.
-//!
-//! The front-end parity test checks each verb against `runner_ps3::cli::Verb::flags`.
+//! Defines arguments for the retail PS3 runner. The front-end parity test checks each verb
+//! against `runner_ps3::cli::Verb::flags`.
 
 use std::path::PathBuf;
 

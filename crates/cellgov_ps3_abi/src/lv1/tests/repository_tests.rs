@@ -11,20 +11,19 @@ fn bi(second: &[u8], n3: u64, lpar: u64) -> RepositoryKey {
     }
 }
 
-/// The raw words are those of the repository dump
-/// [PS3DEVWIKI-REPO s:3.41_GameOS], `00 00 00 00 62 69 00 00` and
-/// `70 75 6e 00 00 00 00 00`.
 #[test]
 fn the_key_words_pack_text_from_the_high_byte() {
+    // The repository dump gives the expected words for `bi` and `pun`
+    // [PS3DEVWIKI-REPO s:3.41_GameOS].
     assert_eq!(first_field(b"bi", 0), 0x6269_0000);
     assert_eq!(field(b"pun", 0), 0x7075_6e00_0000_0000);
     assert_eq!(field(b"rgntotal", 0), 0x7267_6e74_6f74_616c);
 }
 
-/// Linux `make_field` and `make_first_field` copy at most 8 bytes of the
-/// text.
 #[test]
 fn a_key_word_keeps_only_the_first_8_bytes_of_its_text() {
+    // Linux `make_field` and `make_first_field` copy at most 8 bytes of the
+    // text.
     assert_eq!(field(b"rgntotalX", 0), 0x7267_6e74_6f74_616c);
     assert_eq!(first_field(b"rgntotalX", 0), 0x7267_6e74);
 }
@@ -81,22 +80,19 @@ fn lookup_finds_no_node_at_a_firmware_the_node_does_not_name() {
     assert!(lookup(&pun, "").is_none());
 }
 
-/// [`NODES`] holds `bi.pun` = 1 and `bi.pu` = 1, from the repository
-/// dump [PS3DEVWIKI-REPO s:3.41_GameOS].
 #[test]
 fn lookup_answers_the_game_os_pu_count_and_pu_id() {
+    // The repository dump gives the expected PU count and PU id [PS3DEVWIKI-REPO s:3.41_GameOS].
     let value = |k: RepositoryKey| lookup(&k, DUMP_FW).map(|n| (n.v1, n.v2));
     let given = |v1| Some((v1, SecondValue::Given(0)));
     assert_eq!(value(bi(b"pun", 0, LPAR_ID_GAME_OS)), given(1));
     assert_eq!(value(bi(b"pu", 0, LPAR_ID_GAME_OS)), given(1));
 }
 
-/// The repository dump [PS3DEVWIKI-REPO s:3.41_GameOS] gives
-/// `bi.pu.1.rm_addr` = 0 and `bi.pu.1.rm_size` = 0x01000000. PU id 1 is
-/// the third key word, as Linux `ps3_repository_read_rm_size` passes the
-/// PPE id.
 #[test]
 fn lookup_answers_the_real_mode_base_and_size_of_pu_1() {
+    // The repository dump gives the expected base and size [PS3DEVWIKI-REPO s:3.41_GameOS].
+    // Linux `ps3_repository_read_rm_size` passes the PPE id as the third key word.
     let rm = |name: &[u8]| RepositoryKey {
         n4: field(name, 0),
         ..bi(b"pu", 1, LPAR_ID_GAME_OS)

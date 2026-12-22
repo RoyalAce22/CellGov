@@ -1,6 +1,6 @@
 //! The one `dev disasm` input constraint the parser cannot express.
 
-/// Why a `dev disasm` address was rejected.
+/// Invalid `dev disasm` start address.
 ///
 /// [PPC-Book1 p:7 s:1.7 Instruction formats] Each instruction occupies a
 /// four-byte word on a four-byte boundary.

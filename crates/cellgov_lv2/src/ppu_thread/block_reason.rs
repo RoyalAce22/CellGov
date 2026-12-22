@@ -2,7 +2,7 @@
 
 use super::id::PpuThreadId;
 
-/// Reason a PPU thread is parked.
+/// Records why the commit pipeline parks a PPU thread.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GuestBlockReason {
     /// Waiting for `target` to call `sys_ppu_thread_exit`.
@@ -20,7 +20,7 @@ pub enum GuestBlockReason {
         /// Heavy mutex guest id.
         id: u32,
     },
-    /// Waiting for a slot from `sys_semaphore_post` on `id`.
+    /// A slot from `sys_semaphore_post` on `id` releases the thread.
     WaitingOnSemaphore {
         /// Semaphore guest id.
         id: u32,
@@ -31,7 +31,7 @@ pub enum GuestBlockReason {
         /// Event queue guest id.
         id: u32,
     },
-    /// Waiting for `sys_event_flag_set` on `id` to satisfy `mask` under `mode`.
+    /// A `sys_event_flag_set` call on `id` releases the thread when the bits match `mask` under `mode`.
     WaitingOnEventFlag {
         /// Event flag guest id.
         id: u32,
@@ -40,7 +40,7 @@ pub enum GuestBlockReason {
         /// Match plus clear-on-wake policy.
         mode: EventFlagWaitMode,
     },
-    /// Waiting for `sys_cond_signal` or `sys_cond_signal_all` on `cond_id`.
+    /// A `sys_cond_signal` or `sys_cond_signal_all` call on `cond_id` wakes the thread.
     /// On a wake, the thread must reacquire `mutex_id` before it can continue.
     WaitingOnCond {
         /// Cond guest id.
@@ -65,20 +65,26 @@ impl GuestBlockReason {
     }
 }
 
-/// Mask match and bit clear policy for an event flag wait.
+/// Match and clear rules for an event flag wait.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EventFlagWaitMode {
-    /// Match when every bit in `mask` is set. Keep the flag bits.
+    /// If every bit in `mask` has value 1, the flag matches.
+    /// A match leaves the flag unchanged.
     AndNoClear,
-    /// Match when every bit in `mask` is set. Clear the matched bits.
+    /// If every bit in `mask` has value 1, the flag matches.
+    /// A match clears the matched bits.
     AndClear,
-    /// Match when any bit in `mask` is set. Keep the flag bits.
+    /// If any bit in `mask` has value 1, the flag matches.
+    /// A match leaves the flag unchanged.
     OrNoClear,
-    /// Match when any bit in `mask` is set. Clear the matched bits.
+    /// If any bit in `mask` has value 1, the flag matches.
+    /// A match clears the matched bits.
     OrClear,
-    /// Match when every bit in `mask` is set. Clear the entire flag.
+    /// If every bit in `mask` has value 1, the flag matches.
+    /// A match clears the entire flag.
     AndClearAll,
-    /// Match when any bit in `mask` is set. Clear the entire flag.
+    /// If any bit in `mask` has value 1, the flag matches.
+    /// A match clears the entire flag.
     OrClearAll,
 }
 

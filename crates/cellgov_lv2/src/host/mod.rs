@@ -1,7 +1,7 @@
-//! Handles PPU syscalls for the runtime.
-//!
-//! The runtime dispatches host-handled syscalls in the step that receives them.
-//! The host reads through [`Lv2Runtime`] and returns writes as effects for the commit pipeline.
+//! Handles PPU syscalls for the runtime. For each syscall yield that it handles,
+//! the runtime calls [`Lv2Host::dispatch`] in the same step. The host reads guest
+//! memory through [`Lv2Runtime`]. The host returns guest writes as effects so the
+//! commit pipeline can order them.
 
 mod cond;
 mod config;

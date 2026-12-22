@@ -77,19 +77,19 @@ fn first_reply() -> &'static GameOsDispatcherReply {
     .expect("a source gives the reply")
 }
 
-/// The getter copies the 16 data bytes to +4 of the cache
-/// [OFW-4.93 lv2_kernel a:0x800000000022aaf0-0x800000000022ab0c].
 #[test]
 fn the_reply_s_data_bytes_are_the_bytes_the_kernel_keeps_at_4_of_its_cache() {
+    // The getter copies the 16 data bytes to +4 of the cache
+    // [OFW-4.93 lv2_kernel a:0x800000000022aaf0-0x800000000022ab0c].
     let cache = cache_bytes();
     assert_eq!(cache[4..20], first_reply().data);
 }
 
-/// The getter sets the byte at +0 of the cache to 1 only for status 0
-/// [OFW-4.93 lv2_kernel a:0x800000000022aad0]
-/// [OFW-4.93 lv2_kernel a:0x800000000022ab10-0x800000000022ab14].
 #[test]
 fn the_kernel_s_kept_flag_shows_status_0_which_the_reply_gives() {
+    // The getter sets the byte at +0 of the cache to 1 only for status 0
+    // [OFW-4.93 lv2_kernel a:0x800000000022aad0]
+    // [OFW-4.93 lv2_kernel a:0x800000000022ab10-0x800000000022ab14].
     let cache = cache_bytes();
     assert_eq!(cache[0], 1);
     assert_eq!(first_reply().status, 0);

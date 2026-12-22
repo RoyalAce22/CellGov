@@ -20,7 +20,8 @@ use super::outcome::{
 use crate::cli::exit::CommandExitCode;
 use crate::cli::parse::{FuzzCompareArgs, FuzzEvaluateArgs, FuzzReduction};
 
-/// Validates the evaluation request before the first trial.
+/// Runs the evaluation and writes its results.
+/// The command validates the request and any baseline before it starts the trials.
 ///
 /// Facts: `testing.campaign.algorithm_stages`.
 pub(super) fn run_evaluate(

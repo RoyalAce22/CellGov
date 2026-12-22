@@ -1,5 +1,5 @@
-//! Owns PPU threads and their guest block reasons for LV2.
-//! The runtime sees `UnitStatus::Blocked`. LV2 uses the reason to decide when the thread can run again.
+//! Stores LV2's PPU threads and their [`GuestBlockReason`] values.
+//! The runtime sees `UnitStatus::Blocked`. LV2 uses the block reason to decide when the thread can run again.
 
 mod block_reason;
 mod id;

@@ -236,15 +236,7 @@ pub const STORAGE_PORT_BUSY_R3: u64 = 0x0000_0008_FFFF_FFF7;
 /// [`NETWORK_PORT_CAPTURE`]: super::event_port::NETWORK_PORT_CAPTURE
 pub const STORAGE_PORT_ID_LIMIT: u64 = 64;
 
-/// Whether CellGov read the path of a storage device's interrupt port for
-/// device `device` of bus 4 at the firmware version `firmware`.
-///
-/// The read covers each device of the bus table of [`registration`] at
-/// `firmware`. The capture
-/// [`super::device_bus::STORAGE_DEVICE_OPEN_CAPTURE`] reads the method
-/// table of each 4.93 device. A storage device gets the answers of the
-/// storage bus, in the same order, for its slot that holds the caller's
-/// partition.
+/// Reports whether [`registration`] lists the bus 4 `device` with a recorded interrupt-port path for `firmware`.
 ///
 /// Facts: `topic:lv1.network.a_storage_device_s_interrupt_port`.
 pub fn storage_device_port_read(firmware: &str, device: u64) -> bool {

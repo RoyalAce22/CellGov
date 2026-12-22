@@ -1,5 +1,5 @@
-//! Tracks minimized findings and replays them against their declared status.
-//! Mark an open entry fixed in the same change that fixes its defect.
+//! Tracks regressions and replays them against their declared status.
+//! Mark an open entry `fixed` in the change that fixes the defect.
 //! The loader refuses a directory whose artifacts and manifest disagree.
 //!
 //! Facts: `testing.reduction.defect_identity`, `testing.reduction.modular_fixpoint`.
@@ -165,16 +165,18 @@ pub fn promoted<'a>(regressions: &'a [Regression], finding: &Finding) -> Option<
 
 /// Promotes `artifact` into `dir` under `name` as an open regression.
 ///
-/// The stored copy's replay command names the stored path, so it runs from
-/// the regression directory. The manifest gains the entry last, after the
-/// artifact is on disk.
+/// The replay command uses the stored artifact path. This function writes the
+/// artifact before it updates the manifest.
 ///
 /// # Errors
 ///
 /// Refuses:
 ///
 /// - a directory that does not load;
-/// - a name in use, or one that is not a file stem;
+/// - a name in use;
+/// - a name that is not a file stem;
+/// - invalid artifact data;
+/// - an artifact path that is not valid UTF-8;
 /// - an artifact that is not minimized;
 /// - a finding already promoted;
 /// - an empty summary;

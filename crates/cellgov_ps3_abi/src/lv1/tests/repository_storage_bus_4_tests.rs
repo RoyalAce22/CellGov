@@ -99,9 +99,6 @@ fn the_served_nodes_that_cite_the_storage_bus_capture_are_its_two_rows() {
     assert_eq!(served, captured);
 }
 
-/// The storage bus search stops at the first bus of type 5 and keeps v1
-/// of that bus's id
-/// [OFW-4.93 lv2_kernel a:0x8000000000287218-0x800000000028725c].
 #[test]
 fn bus_4_is_the_first_bus_of_type_5_in_the_captures_and_answers_its_captured_id() {
     const HEADER: &str = "fw\tlpar\tn1\tn2\tn3\tn4\taddress\treads\tagree\tv1\tv2";
@@ -132,6 +129,8 @@ fn bus_4_is_the_first_bus_of_type_5_in_the_captures_and_answers_its_captured_id(
         types, captured,
         "the served and captured types of buses 0 to 4"
     );
+    // The storage bus search stops at the first bus of type 5. It reads that bus's ID
+    // from `v1` [OFW-4.93 lv2_kernel a:0x8000000000287218-0x800000000028725c].
     assert_eq!(
         captured.iter().position(|&t| t == 5),
         Some(4),
@@ -141,10 +140,9 @@ fn bus_4_is_the_first_bus_of_type_5_in_the_captures_and_answers_its_captured_id(
     assert_eq!(id.v1, captured_v1(bus_field(4, b"id")));
 }
 
-/// lv1 keeps v1 at +104 of a node. The README of
-/// `tests/micro/lv1/lv1_repository_debug_support` gives the layout.
 #[test]
 fn each_bus_4_v1_address_is_its_list_node_address_plus_104() {
+    // The README for `tests/micro/lv1/lv1_repository_debug_support` documents the node layout.
     let list = capture_rows(
         LIST_CAPTURE,
         "list.tsv",

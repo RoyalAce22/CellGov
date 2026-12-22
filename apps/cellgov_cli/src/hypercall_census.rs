@@ -1,5 +1,5 @@
 //! Replaces one PUP's LV1 hypercall site rows using its kernel ELF from `kernel.tsv`.
-//! The report also lists escape walks that stop at the scan limit.
+//! The report also lists escape walks that reach a step or call-depth limit.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

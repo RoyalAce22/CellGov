@@ -157,8 +157,8 @@ pub(super) fn save_artifacts(
     sink: &dyn cellgov_boot::BootSink,
 ) -> Result<(), RunError> {
     if let Some(path) = artifacts.observation {
-        // Include child address spaces named by a checkpoint manifest.
-        // Cloning guest memory copies metadata and shares region bytes.
+        // Capture all address spaces so an observation can include a child process.
+        // A `GuestMemory` clone copies metadata and shares region bytes.
         let final_spaces: cellgov_compare::SpaceSnapshots = rt
             .address_spaces()
             .map(|(id, mem)| (id, mem.clone()))

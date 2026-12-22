@@ -39,7 +39,6 @@ impl Lv2BlockReason {
     }
 }
 
-/// Field 1 holds the variant tag. Fields 2 through 7 hold the payload.
 impl LaneValue for PendingResponse {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         let payload: [u64; 6] = match *self {

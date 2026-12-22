@@ -1,4 +1,4 @@
-//! Loads committed artifacts for declared title cells.
+//! Loads committed artefacts for declared title cells.
 //! A missing file leaves its cell unrecorded. Other read failures return typed errors.
 
 use std::collections::BTreeSet;
@@ -136,7 +136,7 @@ pub(crate) struct LoadedCell {
     pub(crate) artifacts: CellArtifacts,
 }
 
-/// Holds the artifacts for one title across all generated documents.
+/// The title artefacts that the generated documents share.
 /// `cells` follows the manifest's declaration order.
 #[derive(Debug)]
 pub(crate) struct TitleDocs<'a> {
@@ -152,7 +152,7 @@ impl TitleDocs<'_> {
     pub(crate) fn reference(&self) -> Option<&LoadedCell> {
         let key = self.title.reference_key()?;
         let found = self.cells.iter().find(|c| c.key == key);
-        // The manifest loader puts the reference cell first for titles with a firmware floor.
+        // The manifest loader adds the reference cell to every title with a firmware floor.
         debug_assert!(
             found.is_some() || self.title.ships_in_firmware(),
             "titles-gen: {} is a game title, but its matrix does not declare the reference cell {}",
@@ -378,8 +378,15 @@ fn dir_name(dir: &Path) -> Option<&str> {
 
 /// Checks a committed file against its cell directory.
 ///
-/// Older files may omit either version. A missing version raises no mismatch.
-/// Reports the first disagreement in firmware, game version, then override order.
+/// A missing version raises no mismatch.
+///
+/// # Errors
+///
+/// Returns the first disagreement in this order:
+///
+/// 1. Firmware version.
+/// 2. Game version.
+/// 3. Boot overrides.
 fn check_cell(path: &Path, cell: &CellKey, recorded: &RunIdentity) -> Result<(), SummaryLoadError> {
     let refusal = cell
         .disagreements(recorded)

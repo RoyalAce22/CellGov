@@ -39,7 +39,8 @@ pub const ELF32_E_SHNUM: usize = 48;
 /// `p_flags` field offset in an ELF32 program header.
 pub const ELF32_P_FLAGS: usize = 24;
 
-// Checking `ELF32_HEADER_SIZE` covers all the header reads below.
+// A bounds check on `ELF32_HEADER_SIZE` covers the file header fields below.
+// A check on `ELF32_PHDR_SIZE` covers `p_flags`.
 const _: () = assert!(ELF32_E_ENTRY + 4 <= ELF32_HEADER_SIZE);
 const _: () = assert!(ELF32_E_SHNUM + 2 <= ELF32_HEADER_SIZE);
 const _: () = assert!(ELF32_P_FLAGS + 4 <= ELF32_PHDR_SIZE);
@@ -415,7 +416,7 @@ pub const PHDR_P_FILESZ_OFFSET: usize = 32;
 /// `p_filesz` by the segment's zero-fill (`.bss`) tail.
 pub const PHDR_P_MEMSZ_OFFSET: usize = 40;
 
-// A bounds check on the header or program header covers all fields in that record.
+// Bounds checks on `ELF_HEADER_SIZE` and `ELF_PHENTSIZE` cover the fields of their respective records.
 const _: () = assert!(ELF_EI_CLASS < ELF_HEADER_SIZE);
 const _: () = assert!(ELF_EI_DATA < ELF_HEADER_SIZE);
 const _: () = assert!(ELF_EI_VERSION < ELF_HEADER_SIZE);

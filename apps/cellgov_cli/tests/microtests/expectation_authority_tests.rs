@@ -61,8 +61,6 @@ fn every_pinned_word_is_the_one_the_console_emitted() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// Anchors the comparison against a hand-built table, so a comparison
-/// that reports nothing cannot pass the capture walk.
 #[test]
 fn a_pinned_word_the_console_did_not_emit_is_reported() {
     static CASE: Case = Case {

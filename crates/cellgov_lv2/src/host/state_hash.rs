@@ -79,7 +79,7 @@ impl Lv2State {
             processes,
             process_counts,
         } = self;
-        // Object 2 stays reserved for the retired address cursor.
+        // Lane object 2 stays reserved for the retired address cursor.
         let cursors = [
             (next_container_serial, 0u64),
             (mem_alloc_ptr, 1),

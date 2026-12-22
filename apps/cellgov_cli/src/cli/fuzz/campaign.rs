@@ -56,7 +56,7 @@ impl PlannedCampaign {
     }
 }
 
-/// Validates the request before scheduling any cases.
+/// Builds a campaign plan before the CLI starts workers.
 pub(super) fn plan_campaign(
     args: &FuzzCampaignArgs,
     target: FuzzTarget,
@@ -64,7 +64,7 @@ pub(super) fn plan_campaign(
     if !matches!(args.check, FuzzCheck::All) {
         return Err(FuzzCliError::CheckUnavailable);
     }
-    // The plan controls which error takes precedence when several flags are invalid.
+    // After the CLI checks `--check`, `CampaignRequest::plan` controls error precedence for its flags.
     let plan = CampaignRequest {
         target,
         campaign_version: args.campaign_version,

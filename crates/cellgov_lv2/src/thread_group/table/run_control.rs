@@ -11,13 +11,18 @@ use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::spu::group_join_cause;
 
 impl ThreadGroupTable {
-    /// Record the finish of SPU `unit_id`.
+    /// Records the completion of SPU `unit_id`.
     ///
-    /// If this SPU finishes the group, return `Ok(Some(group_id))`.
-    /// If other SPUs are still unfinished, return `Ok(None)`.
+    /// - Returns `Ok(Some(group_id))` when this SPU finishes the group.
+    /// - Returns `Ok(None)` when other SPUs remain unfinished.
     ///
     /// # Errors
-    /// See [`NotifySpuFinishedError`]. Errors other than `UnknownUnit` indicate inconsistent dispatch state.
+    ///
+    /// See [`NotifySpuFinishedError`]. Calls for units outside this table return `UnknownUnit`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the unit's table entry names a missing group.
     pub fn notify_spu_finished(
         &mut self,
         unit_id: UnitId,
@@ -45,7 +50,7 @@ impl ThreadGroupTable {
         if terminal {
             group.state = GroupState::Finished;
         }
-        // The next notification must find this unit in `finished_units`.
+        // A second notification reads this index before it can change the unfinished count.
         self.unit_to_group.remove(unit_id);
         self.finished_units.insert(unit_id, group_id);
         if terminal {
@@ -157,7 +162,7 @@ impl ThreadGroupTable {
 
     /// Suspend the group for `sys_spu_thread_group_suspend`.
     ///
-    /// The runtime holds the returned units. Repeated suspension succeeds.
+    /// The runtime must hold the returned units. Repeated suspension succeeds.
     ///
     /// # Errors
     /// See [`RunControlError`]. An error changes nothing.
@@ -180,11 +185,11 @@ impl ThreadGroupTable {
 
     /// Resume the group for `sys_spu_thread_group_resume`.
     ///
-    /// The runtime releases the returned units.
+    /// The runtime must release the returned units.
     ///
     /// # Errors
     /// See [`RunControlError`]. An error changes nothing.
-    /// [`RunControlError::NotRunning`] also covers a running group with no suspension.
+    /// Returns [`RunControlError::NotRunning`] if the group is running without a suspension.
     pub fn resume(&mut self, group_id: u32) -> Result<Vec<UnitId>, RunControlError> {
         {
             let mut group = self
@@ -208,7 +213,9 @@ impl ThreadGroupTable {
     ///
     /// # Errors
     /// - [`RunControlError::Unknown`] if the group does not exist.
-    /// - [`RunControlError::NotRunning`] if a group with run control is suspended or does not run.
+    /// - [`RunControlError::NotRunning`] if a group with run control meets either condition:
+    ///   - The group is suspended.
+    ///   - Its state differs from `GroupState::Running`.
     pub fn check_yield(&self, group_id: u32) -> Result<(), RunControlError> {
         let group = self.groups.get(group_id).ok_or(RunControlError::Unknown)?;
         if !group.takes_run_control() {
@@ -220,11 +227,11 @@ impl ThreadGroupTable {
         Ok(())
     }
 
-    /// Return a finished group to [`GroupState::Created`] even before a join.
+    /// Returns a finished group to [`GroupState::Created`], even before a join.
     ///
-    /// The group keeps its slots and arguments. It retains each exit status in
-    /// [`ThreadGroup::previous_exit_status`] and clears the previous units and join result.
-    /// If the group does not exist or has not finished, return `false` and change nothing.
+    /// The group keeps its slots and arguments. It retains each thread's exit status in
+    /// [`ThreadGroup::previous_exit_status`]. The table removes the previous run's unit mappings and join result.
+    /// If the group is unknown or unfinished, returns `false` and changes nothing.
     pub(crate) fn reset_for_restart(&mut self, group_id: u32) -> bool {
         let units: Vec<(u32, u64)> = self
             .thread_id_to_unit
@@ -275,7 +282,8 @@ impl ThreadGroupTable {
             .ok_or(ExitStatusError::NoStatus)
     }
 
-    /// Read the join cause and status of a finished group.
+    /// Reads the join cause and status of a finished group.
+    /// Returns `None` if the group is unknown or its state differs from `GroupState::Finished`.
     pub fn join_result(&self, group_id: u32) -> Option<(u32, u32)> {
         let group = self.groups.get(group_id)?;
         (group.state == GroupState::Finished).then_some((group.join_cause, group.exit_status))

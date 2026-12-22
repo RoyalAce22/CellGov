@@ -22,7 +22,7 @@ impl Lv2Host {
     /// In precedence order:
     ///
     /// 1. `CELL_EFAULT` if the output pointer cannot receive an aligned 52-byte record.
-    /// 2. `CELL_EBADF` if the file descriptor is unknown.
+    /// 2. `CELL_EBADF` if `fd` names no open descriptor.
     pub(in crate::host) fn dispatch_fs_fstat(
         &mut self,
         fd: u32,
@@ -71,10 +71,14 @@ impl Lv2Host {
     /// In precedence order:
     ///
     /// 1. `CELL_EFAULT` if the output pointer cannot receive an aligned 52-byte record.
-    /// 2. `CELL_EFAULT` if the path is unreadable, or `CELL_ENAMETOOLONG` if a path limit is exceeded.
-    /// 3. `CELL_ENOENT` if the path is invalid UTF-8 or the lookup finds no entry.
-    /// 4. `CELL_EACCES` for path traversal or a host permission error.
-    /// 5. `CELL_EIO` for other host lookup errors.
+    /// 2. Read the path:
+    ///    - `CELL_EFAULT` if the path is unreadable.
+    ///    - `CELL_ENAMETOOLONG` if the path or a component exceeds its limit.
+    /// 3. `CELL_ENOENT` if the path is invalid UTF-8.
+    /// 4. Resolve the path:
+    ///    - `CELL_ENOENT` if the lookup finds no entry.
+    ///    - `CELL_EACCES` for path traversal or a host permission error.
+    ///    - `CELL_EIO` for other host lookup errors.
     pub(in crate::host) fn dispatch_fs_stat(
         &mut self,
         path_ptr: u32,

@@ -40,10 +40,9 @@ fn a_walk_covers_only_the_bus_keys_of_its_partition_from_its_first_to_its_last_b
     }
 }
 
-/// The capture holds the `type` node of each bus that it keeps, so the
-/// buses with a captured `type` node are the buses that the walk covers.
 #[test]
 fn the_bus_walk_covers_every_captured_node_and_each_bus_whose_type_the_capture_holds() {
+    // The capture records one `type` node for every bus it covers.
     let mut walked = capture_keys("node.tsv");
     walked.extend(capture_keys("unread_node.tsv"));
     assert!(walked.len() > 30, "{} walked rows", walked.len());

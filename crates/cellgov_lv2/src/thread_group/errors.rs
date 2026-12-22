@@ -12,7 +12,7 @@ pub enum BindQueueError {
     /// -> `CELL_ESRCH`: no initialized thread has the id.
     #[error("no initialized SPU thread with that id")]
     UnknownThread,
-    /// -> `CELL_EBUSY`: the thread already holds that queue number or queue.
+    /// -> `CELL_EBUSY`: the thread already binds the requested queue or uses the requested queue number.
     #[error("the queue number or the queue is already bound on the thread")]
     Busy,
     /// -> `CELL_EAGAIN`: the thread holds
@@ -65,10 +65,10 @@ pub enum RecordSpuError {
     /// No group with this id.
     #[error("unknown thread group")]
     UnknownGroup,
-    /// A finished group cannot count a new unit without losing its terminal state invariant.
+    /// A finished group cannot register another SPU unit.
     #[error("thread group already finished")]
     GroupAlreadyFinished,
-    /// A group already registered `unit_id`, including a group that later finishes.
+    /// A group already registered `unit_id`. This refusal includes a retained registration from a finished group.
     #[error("SPU unit already registered")]
     DuplicateUnit,
     /// `(group_id, slot)` already maps to a different unit.
@@ -88,7 +88,7 @@ pub enum NotifySpuFinishedError {
     /// No SPU registration exists for `unit_id`. A caller that visits all units can skip this refusal.
     #[error("unknown SPU unit")]
     UnknownUnit,
-    /// The registration for this SPU unit is already marked finished.
+    /// The table already recorded completion for this SPU unit.
     #[error("SPU notify already fired (group {group_id})")]
     AlreadyFinished {
         /// Group this unit belonged to.

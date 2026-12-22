@@ -1,4 +1,4 @@
-//! Prints one JSON line that joins unsupported syscalls with the LV2 archive.
+//! Reports unsupported syscalls with data from the LV2 archive as one JSON line.
 
 use cellgov_core::Runtime;
 use cellgov_lv2_archive::{
@@ -73,10 +73,9 @@ impl<'a> From<UnmodelledSyscall<'a>> for ReportRow<'a> {
     }
 }
 
-/// Prints the unsupported syscall inventory after the run ends.
 pub(super) fn print(rt: &Runtime) {
     let unsupported = &rt.lv2_host().observability().unsupported_syscalls;
-    // Skip parsing the several-megabyte gate table when there is no row to report.
+    // The gate table spans several megabytes.
     if unsupported.is_empty() {
         return;
     }

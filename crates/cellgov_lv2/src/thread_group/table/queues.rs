@@ -17,7 +17,7 @@ impl ThreadGroupTable {
     }
 
     /// Set the queue for a group event type.
-    /// Pass `None` to disconnect it. An unknown group ID returns `false`.
+    /// Pass `None` to disconnect the event queue. An unknown group ID returns `false`.
     pub fn set_group_event_queue(
         &mut self,
         group_id: u32,
@@ -47,7 +47,7 @@ impl ThreadGroupTable {
     }
 
     /// Set the queue for the event port of an initialized thread.
-    /// Pass `None` to disconnect it. An unknown thread ID returns `false`.
+    /// Pass `None` to disconnect the port. Returns `false` if no initialized thread has the ID.
     pub fn set_thread_port_queue(&mut self, thread_id: u32, port: u32, queue: Option<u32>) -> bool {
         let Some((group_id, slot)) = self.slot_of_thread(thread_id) else {
             return false;
@@ -80,7 +80,7 @@ impl ThreadGroupTable {
         true
     }
 
-    /// Queue IDs keyed by the numbers that an initialized thread binds.
+    /// Maps each bound queue number to its queue ID.
     pub fn thread_queue_bindings(&self, thread_id: u32) -> Option<&BTreeMap<u32, u32>> {
         let (group_id, slot) = self.slot_of_thread(thread_id)?;
         Some(&self.groups.get(group_id)?.slots.get(&slot)?.queue_bindings)
@@ -149,8 +149,8 @@ impl ThreadGroupTable {
 
     /// Remove all references to `queue_id` from the thread group table.
     ///
-    /// The queue destroy handler calls this to clear stale connections and bindings.
-    /// This scans every group and each initialized thread's connections and bindings.
+    /// Call this method when the queue destroy handler removes `queue_id`.
+    /// The method scans every group and each initialized thread's connections and bindings.
     pub fn unbind_event_queue(&mut self, queue_id: u32) {
         self.groups.for_each_mut(|_, group| {
             group.event_queues.retain(|_, &mut queue| queue != queue_id);

@@ -37,11 +37,14 @@ pub(crate) fn guarded_run(
     }
 }
 
-/// Selects a registry for generation.
+/// Loads descriptors for a structured campaign with at least one case.
 ///
-/// Returns an empty list unless a structured campaign has a first case.
-/// If registry construction panics, records a decoder finding for the first
-/// case and returns `None`. The caller then runs no cases.
+/// - For other campaigns, returns `Some` with an empty list.
+/// - If registry construction panics, records a target-panic finding at the decoder check and returns `None`. The caller then runs no cases.
+///
+/// # Errors
+///
+/// Returns an invariant error if the report cannot count the case or record the finding.
 pub(crate) fn load_descriptors<D>(
     strategy: GenerationStrategy,
     first_case: Option<u64>,

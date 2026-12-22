@@ -37,7 +37,7 @@ pub(crate) fn run(
                 scenarios_list.join(", ")
             ))),
         },
-        // Clap requires the positional unless a subcommand is present.
+        // Clap requires `SCENARIO` when the command has no subcommand.
         (None, None) => Err(CommandError::failed(
             "explore: no scenario, micro-test or title named",
         )),

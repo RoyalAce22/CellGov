@@ -6,19 +6,19 @@ use super::finding::FuzzFindingArtifact;
 use super::schema::ArtifactReduction;
 
 impl FuzzFindingArtifact {
-    /// Creates a file at `path` and creates its parent directory if needed.
+    /// Stores this artifact without replacing an existing file.
     ///
-    /// A file with the same finding stays in place. The finding identity
-    /// excludes the reduction, so an existing copy can lack that reduction.
+    /// The store creates the parent directory if needed. A file with the same
+    /// finding stays in place. Finding identity excludes reduction.
     ///
     /// # Errors
     ///
     /// Returns [`ArtifactStoreError`] for:
     ///
     /// - a path with no parent
-    /// - an encoding or write failure
-    /// - different evidence at the same path
-    /// - a reduction the stored file does not hold
+    /// - an encoding, filesystem write, or read-back failure
+    /// - a file that the store cannot parse as the same finding
+    /// - an existing copy of the same finding that lacks the requested reduction
     pub fn store(&self, path: &Path) -> Result<(), ArtifactStoreError> {
         let parent = path.parent().ok_or(ArtifactStoreError::NoParent)?;
         let write = |source| ArtifactStoreError::Write {

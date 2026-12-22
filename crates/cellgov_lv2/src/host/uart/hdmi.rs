@@ -8,7 +8,7 @@ use super::av_data::{hdmi_monitor_info, ksv_list_body, video_mode_status};
 use super::packet::{padded, rd16, rd32};
 use super::reply::ReplyBatch;
 
-/// HDMI link states in event order. State 0 precedes the first event.
+/// First HDMI event state. State 0 precedes the first event in the sequence.
 pub(super) const HDMI_STATE_UNPLUGGED: u8 = 1;
 pub(super) const HDMI_STATE_PLUGGED: u8 = 2;
 pub(super) const HDMI_STATE_HDCP_DONE: u8 = 3;
@@ -76,9 +76,10 @@ impl Lv2Host {
         batch.reply(ack, cid, status, &[]);
     }
 
-    /// Advances HDMI 0 to `last` and stages one event per enabled step.
+    /// Stages the enabled HDMI 0 events through `last`.
     ///
-    /// Starts at the lower of the preceding step of `first` and the last recorded state.
+    /// The sequence starts at the earlier of `first` and the state after the last recorded state.
+    /// The script sets its recorded state to `last` even if the mask disables an event.
     pub(super) fn uart_hdmi_script(&mut self, first: u8, last: u8, batch: &mut ReplyBatch) {
         let base = (first - 1).min(self.state.uart.hdmi_to_state);
         self.state.uart.hdmi_to_state = last;
@@ -144,7 +145,7 @@ impl Lv2Host {
         }
     }
 
-    /// Checks the event mask and records each event that it suppresses.
+    /// Counts each event that the guest disables in the event mask.
     fn uart_event_enabled(&mut self, enabled: u32, bit: u32) -> bool {
         if enabled & bit == 0 {
             self.obs.uart_events_gated += 1;
@@ -162,8 +163,13 @@ fn avset_section(pkt: &[u8], at: usize) -> Vec<u8> {
 
 /// Validates the `n` AV-video sections from `at`.
 ///
-/// Returns the next offset, the system controller's reply state, and the set
-/// of ports that finished HDCP. Returns `None` for an invalid port or video id.
+/// Returns these values:
+///
+/// - The offset after the last section.
+/// - Whether the system controller still answers.
+/// - Whether HDCP finished for each port.
+///
+/// If a section names an invalid port or video ID, returns `None`.
 fn avset_check_av_video(pkt: &[u8], mut at: usize, n: usize) -> Option<(usize, bool, [bool; 2])> {
     let mut syscon_ok = true;
     let mut hdcp_done = [false; 2];

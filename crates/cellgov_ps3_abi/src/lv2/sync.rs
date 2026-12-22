@@ -20,9 +20,7 @@ pub const SYS_SYNC_PRIORITY_INHERIT: u32 = 0x3;
 /// across processes; the attribute's `ipc_key` is meaningful.
 pub const SYS_SYNC_PROCESS_SHARED: u32 = 0x100;
 
-/// `pshared = SYS_SYNC_NOT_PROCESS_SHARED`: the primitive is visible
-/// to one process, and its `ipc_key` is not read. Any other `pshared`
-/// is EINVAL at create.
+/// Selects process-private synchronization. The kernel ignores the attribute's `ipc_key`.
 // Source: `lv2_sync_attr_values`.
 pub const SYS_SYNC_NOT_PROCESS_SHARED: u32 = 0x200;
 
@@ -30,7 +28,7 @@ pub const SYS_SYNC_NOT_PROCESS_SHARED: u32 = 0x200;
 /// bumping a recursion count.
 pub const SYS_SYNC_RECURSIVE: u32 = 0x10;
 
-/// `recursive = SYS_SYNC_NOT_RECURSIVE`: an owner re-lock is EDEADLK.
+/// If the owner re-locks a nonrecursive mutex, the lock returns `CELL_EDEADLK`.
 /// Any other `recursive` is EINVAL at create.
 // Source: `lv2_sync_attr_values`.
 pub const SYS_SYNC_NOT_RECURSIVE: u32 = 0x20;
@@ -52,13 +50,13 @@ pub const SYS_SYNC_ADAPTIVE: u32 = 0x1000;
 /// contending thread park at once.
 pub const SYS_SYNC_NOT_ADAPTIVE: u32 = 0x2000;
 
-/// With a waiter already parked, a single-waiter flag returns `CELL_EPERM`
-/// to a wait that would also park.
+/// If a waiter is already parked, a single-waiter flag returns `CELL_EPERM`
+/// to a second wait that would park.
 ///
 /// Sources: `lv2_event_flag_single_waiter` and `lv2_event_flag_single_waiter_match`.
 pub const SYS_SYNC_WAITER_SINGLE: u32 = 0x10000;
 
-/// `type = SYS_SYNC_WAITER_MULTIPLE`: any number of threads may park.
+/// Allows more than one waiter to park on the flag.
 /// Any other `type` is EINVAL at create.
 // Source: `lv2_sync_attr_values`.
 pub const SYS_SYNC_WAITER_MULTIPLE: u32 = 0x20000;
@@ -95,14 +93,13 @@ pub const LWCOND_SIGNAL_ANY_THREAD: u32 = u32::MAX;
 /// - the high nibble picks the post-match clear, and is empty or names
 ///   exactly one of [`CLEAR`] / [`CLEAR_ALL`].
 ///
-/// Any other value in either nibble is EINVAL at wait.
+/// Any other value in either nibble returns `CELL_EINVAL` at wait.
+/// Either clear gives the waiter the value that the flag held before the clear.
 ///
 /// [`AND`]: event_flag_wait_mode::AND
 /// [`OR`]: event_flag_wait_mode::OR
 /// [`CLEAR`]: event_flag_wait_mode::CLEAR
 /// [`CLEAR_ALL`]: event_flag_wait_mode::CLEAR_ALL
-///
-/// Either clear gives the waiter the flag value from before the clear.
 // Source: `lv2_event_flag_clear_all`.
 pub mod event_flag_wait_mode {
     /// Match when every requested bit is set.
@@ -260,9 +257,8 @@ pub mod cond_attribute {
     const _: () = assert!(IPC_KEY_OFFSET + core::mem::size_of::<u64>() <= SIZE as usize);
 }
 
-/// `mode = SYS_EVENT_QUEUE_DESTROY_FORCE` for `sys_event_queue_destroy`
-/// (129): destroy the queue even with receivers parked on it, and wake
-/// each of them with `CELL_ECANCELED`.
+/// Forces `sys_event_queue_destroy` to destroy a queue with parked receivers.
+/// Each parked receiver wakes with `CELL_ECANCELED`.
 // Source: `lv2_destroy_parked`.
 pub const SYS_EVENT_QUEUE_DESTROY_FORCE: u32 = 1;
 

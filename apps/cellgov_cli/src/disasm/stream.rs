@@ -9,7 +9,7 @@ use cellgov_ppu::loader::{address_source, AddressSource, LoadSegment};
 
 use crate::cli::parse::MAX_DISASM_COUNT as MAX_COUNT;
 
-/// Consecutive decode failures that trigger one suspected-data note per run.
+/// Number of consecutive decode failures that triggers a suspected-data note.
 const CONSECUTIVE_DECODE_NOTE_THRESHOLD: usize = 8;
 
 #[derive(Debug, thiserror::Error)]
@@ -63,7 +63,8 @@ fn render_vaddr_not_in_pt_load(vaddr: u64, segments: &[LoadSegment]) -> String {
     s
 }
 
-/// Uses the smallest file-backed match and reports multiple matches to stderr.
+/// Uses the smallest file-backed segment for the address.
+/// If multiple segments match, reports the overlap to stderr.
 /// See [`cellgov_ppu::loader::address_source`].
 fn select_segment(segments: &[LoadSegment], vaddr: u64) -> Result<LoadSegment, DisasmError> {
     match address_source(segments, vaddr, 1) {

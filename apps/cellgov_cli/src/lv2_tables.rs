@@ -19,11 +19,11 @@ pub(crate) const KERNEL_TSV: &str = include_str!(concat!(
 #[error("compiled pup.tsv: {0}")]
 pub(crate) struct CommittedPupError(#[from] PupTsvError);
 
-/// Validates the compiled-in `pup.tsv` on load.
+/// Loads and validates the compiled-in `pup.tsv` rows.
 ///
 /// # Errors
 ///
-/// [`CommittedPupError`] when the committed table is unusable.
+/// Returns [`CommittedPupError`] if the table fails to parse or breaks a row invariant.
 pub(crate) fn committed_pup_rows() -> Result<Vec<PupRow>, CommittedPupError> {
     Ok(archive::checked_pup_rows(PUP_TSV)?)
 }
@@ -45,7 +45,8 @@ pub(crate) enum CommittedKernelError {
 ///
 /// # Errors
 ///
-/// Returns the [`CommittedKernelError`] that applies.
+/// - Returns [`CommittedKernelError::KernelTable`] if the compiled table is invalid.
+/// - Returns [`CommittedKernelError::Verdict`] if the kernel does not match the archive entry for `pup_sha256`.
 pub(crate) fn check_committed_kernel(
     pup_sha256: &str,
     elf: &[u8],

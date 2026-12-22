@@ -96,7 +96,6 @@ impl LaneValue for DirSnapshot {
 /// [`LV2_FS_OBJECT_ID_BASE`] through [`LV2_FS_OBJECT_ID_LAST`] for both files
 /// and directories. The console's choice among several free descriptors is
 /// unestablished.
-/// Each close operation accepts only its own descriptor type.
 ///
 /// Facts: `lv2.fs.descriptor_reuse`, `lv2.fs.descriptor_sequence`.
 #[derive(Debug, Clone)]
@@ -130,7 +129,6 @@ impl FsStore {
     }
 
     /// Register an immutable blob at `path`.
-    /// Open descriptors read the same bytes for as long as they hold the path.
     ///
     /// # Errors
     ///
@@ -183,7 +181,7 @@ impl FsStore {
         self.open_dirs.len()
     }
 
-    /// Reserve the lowest free fd.
+    /// Reserves the lowest free descriptor.
     /// Every allocatable descriptor below `next_fd` is in use.
     ///
     /// # Errors
@@ -230,7 +228,7 @@ impl FsStore {
     /// Release a file descriptor for reuse.
     ///
     /// # Errors
-    /// Returns [`FsError::UnknownFd`] if `fd` is not an open file.
+    /// Returns [`FsError::UnknownFd`] if `fd` does not identify an open file.
     pub fn close_fd(&mut self, fd: u32) -> Result<(), FsError> {
         self.open_fds.remove(fd).ok_or(FsError::UnknownFd)?;
         self.release_fd(fd);
@@ -346,8 +344,7 @@ impl FsStore {
     ///
     /// # Errors
     ///
-    /// - [`FsError::UnknownDir`] if `fd` is not an open directory,
-    ///   including the case where `fd` is a file fd.
+    /// - [`FsError::UnknownDir`] if `fd` does not identify an open directory.
     pub fn close_dir(&mut self, fd: u32) -> Result<(), FsError> {
         self.open_dirs.remove(fd).ok_or(FsError::UnknownDir)?;
         self.release_fd(fd);

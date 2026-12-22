@@ -394,10 +394,10 @@ pub(crate) fn run(
     vfs_flag: Option<&Path>,
     render: RenderFlags,
 ) -> Result<CommandExitCode, CommandError> {
-    // A refused invocation must leave the store unread.
+    // Refuse unmanaged firmware before reading the store.
     refuse_firmware_dir(gate_args)?;
     let selection = &gate_args.bench.selection;
-    // Enumerate the same registry that the child resolves `--title` against.
+    // Use the same title registry as the child process.
     let titles = read_registry(Path::new(DEFAULT_TITLE_REGISTRY_DIR))?;
     if titles.is_empty() {
         return Err(CommandError::failed(format!(
@@ -453,7 +453,6 @@ pub(crate) fn run(
             ))
         })?;
     }
-    // A sweep with no available cells cannot report success.
     if !verdicts.iter().any(CellVerdict::ran) {
         return Err(CommandError::failed(nothing_ran_line(&verdicts)));
     }

@@ -1,6 +1,5 @@
-//! SPU instruction and sequence campaigns based on interpreter descriptors.
-//! The sequence engine replays committed relation counterexamples before
-//! case zero in runs that use generated words.
+//! This module runs SPU instruction and sequence campaigns from interpreter descriptors.
+//! If a run includes case zero and uses generated words, the sequence engine first replays committed relation counterexamples.
 
 mod assess;
 mod catalog;

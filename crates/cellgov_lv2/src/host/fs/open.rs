@@ -15,16 +15,20 @@ use cellgov_time::GuestTicks;
 
 impl Lv2Host {
     /// Opens a file from the manifest or the mount table.
-    /// A successful mount lookup caches the file. See [`super::flags::FS_TTY_SINK_PATHS`] for write flags.
+    /// If the mount table finds the file, the file store caches it.
+    /// See [`super::flags::FS_TTY_SINK_PATHS`] for write flags.
     ///
     /// # Errors
     ///
     /// In precedence order:
     ///
     /// 1. `CELL_EFAULT` if the descriptor output pointer is invalid or misaligned.
-    /// 2. `CELL_EFAULT` if the path is unreadable, or `CELL_ENAMETOOLONG` if a path limit is exceeded.
+    /// 2. Check the path bytes.
+    ///    - `CELL_EFAULT` if the call cannot read the path.
+    ///    - `CELL_ENAMETOOLONG` if the path or a path component exceeds its limit.
     /// 3. `CELL_ENOENT` if the path is invalid UTF-8.
     /// 4. If the file exists, the call checks flags before it allocates a descriptor.
+    ///    Paths in [`super::flags::FS_TTY_SINK_PATHS`] skip the flag checks.
     ///    - `CELL_EEXIST` for exclusive creation.
     ///    - `CELL_EROFS` for unsupported write flags.
     ///    - `CELL_EMFILE` if the allocator has no descriptors left.
@@ -84,8 +88,9 @@ impl Lv2Host {
         }
     }
 
+    /// Allocates a descriptor for a path already in the file store.
+    ///
     /// Call after the file store confirms that it holds `path`.
-    /// A missing path at this point indicates a file store invariant violation.
     fn open_existing_blob(
         &mut self,
         path: &str,

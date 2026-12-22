@@ -37,9 +37,9 @@ pub const SYS_UART_MODE_BLOCKING_BIG_OP: u32 = 1;
 /// failure.
 pub const SYS_UART_MODE_NOT_BLOCKING_OP: u32 = 2;
 
-/// Command header fields: `version u16`, `length u16` and `cid u32`.
+/// Size of the command header in bytes.
 ///
-/// The length excludes the first four bytes of the header.
+/// The command's encoded length excludes the first four bytes of the header.
 ///
 /// Facts: `lv2.uart.command_length`.
 pub const PS3AV_HEADER_LEN: usize = 8;
@@ -334,7 +334,7 @@ pub const PS3AV_MON_INFO_AUDIO_TYPE_DDP: u8 = 10;
 pub const PS3AV_MON_INFO_AUDIO_TYPE_DTS_HD: u8 = 11;
 /// Audio block type `DOLBY_THD` in a monitor descriptor.
 pub const PS3AV_MON_INFO_AUDIO_TYPE_DOLBY_THD: u8 = 12;
-/// Full size of the monitor descriptor in CellGov.
+/// Bytes in the full monitor descriptor that CellGov sends.
 ///
 /// The AV manager's descriptor lengths are unestablished.
 pub const PS3AV_MONITOR_INFO_LEN: usize = 208;
@@ -343,8 +343,8 @@ pub const PS3AV_MONITOR_INFO_HDMI_LEN: usize = 204;
 
 /// Field offsets and modelled limits for the `ps3av_pkt_video_mode` packet.
 ///
-/// The accepted ranges lack a direct AV manager observation. The 16-bit fields
-/// at `UNK2_OFFSET` and `ORDER_OFFSET` are inferred from 32-bit stores.
+/// The accepted ranges lack a direct AV manager observation.
+/// The 32-bit stores do not establish the widths at `UNK2_OFFSET` and `ORDER_OFFSET`.
 ///
 /// Facts: `lv2.uart.video_mode_layout`.
 pub mod video_mode {
@@ -394,7 +394,7 @@ pub mod video_mode {
 /// Descriptor layout in a `GET_MONITOR_INFO` reply or a plugged event.
 ///
 /// The descriptor starts at byte 12 of the reply or byte 8 of the event.
-/// Offsets for fields the shell only copies are unestablished.
+/// The shell copies some fields without reading them. Their offsets are unestablished.
 ///
 /// Facts: `lv2.uart.monitor_descriptor_size`, `lv2.uart.monitor_audio_count`.
 pub mod monitor_info {

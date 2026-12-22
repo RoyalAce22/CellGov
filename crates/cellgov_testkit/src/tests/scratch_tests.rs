@@ -41,8 +41,6 @@ fn a_label_that_is_not_a_plain_name_cannot_escape_the_directory() {
     assert_eq!(s.parent(), Some(std::env::temp_dir().as_path()));
 }
 
-/// The fold runs per character, so a label outside ASCII still leaves
-/// a name a Windows console can render.
 #[test]
 fn a_label_outside_ascii_folds_to_an_ascii_name() {
     let s = scratch_labeled("caf\u{e9}_\u{4e2d}");

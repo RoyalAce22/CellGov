@@ -11,13 +11,13 @@ use crate::host::{Lv2Host, Lv2Runtime};
 use super::ptr::out_ptr_writable;
 
 impl Lv2Host {
-    /// Reads from the descriptor's current offset and advances it by the byte count returned.
+    /// Reads from the descriptor's current offset and advances it by the number of bytes the call reads.
     ///
     /// # Errors
     ///
     /// In precedence order:
     ///
-    /// 1. `CELL_EFAULT` if the count output pointer is invalid or misaligned.
+    /// 1. `CELL_EFAULT` if `nread_out_ptr` is null, misaligned, or unwritable.
     /// 2. `CELL_EBADF` if the file descriptor is unknown.
     /// 3. `CELL_EFAULT` if `nbytes > 0` and the buffer is unwritable.
     ///    The call writes a zero count and leaves the offset unchanged (`lv2_fs_answers`).
@@ -34,14 +34,14 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         }
 
-        // Check the descriptor without advancing its offset.
+        // Check that `fd` exists before the buffer check so `CELL_EBADF` takes precedence.
         if self.fs_store().fstat(fd).is_err() {
             return Lv2Dispatch::immediate(errno::CELL_EBADF.into());
         }
 
         let nbytes_usize = usize::try_from(nbytes).unwrap_or(usize::MAX);
 
-        // Validate the buffer before the read can advance the offset.
+        // Check the buffer first so a refused read leaves the file offset unchanged.
         if nbytes > 0 && !rt.writable(buf_ptr as u64, nbytes_usize) {
             return Lv2Dispatch::Immediate {
                 code: errno::CELL_EFAULT.into(),

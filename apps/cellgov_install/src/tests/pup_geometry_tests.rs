@@ -204,11 +204,9 @@ fn a_hash_record_reads_its_index_hash_and_reserved_bytes_from_the_record() {
     assert_eq!(pup.hashes[0]._padding, [0xC1, 0xC2, 0xC3, 0xC4]);
 }
 
-/// A disc's update PUP sits in a file padded well past the header and
-/// payload regions it declares. The reference implementation refuses
-/// only a declared size past the file.
 #[test]
 fn a_file_longer_than_its_declared_regions_is_accepted() {
+    // Disc update files can contain padding after the PUP's declared payload.
     let mut data = one_entry(0x70, 0x10);
     data.resize(0x1000, 0);
     let pup = parse(&data).unwrap();

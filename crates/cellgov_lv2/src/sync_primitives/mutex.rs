@@ -1,7 +1,4 @@
-//! Heavy mutex table.
-//!
-//! The shared kernel-object allocator gives heavyweight and lightweight mutexes
-//! different class tags in their ids.
+//! Tracks heavyweight mutexes under a distinct class tag in the shared kernel-object allocator.
 
 use crate::ppu_thread::PpuThreadId;
 use crate::sync_primitives::WaiterList;
@@ -38,7 +35,7 @@ pub enum MutexAcquireOrEnqueue {
 #[must_use = "ignoring a MutexRelease drops the wake-up for any transferred owner"]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MutexRelease {
-    /// The mutex has no owner and the caller has no waiter to wake.
+    /// The mutex has no owner, and no waiter needs a wake.
     Freed,
     /// Wake `new_owner`, which now owns the mutex.
     Transferred {
@@ -186,9 +183,7 @@ impl MutexTable {
 
     /// Counts full releases that discard a nonzero recursive lock count.
     ///
-    /// A condition variable wait that parks the caller releases the mutex
-    /// fully. CellGov resets the recursive count on release, and the next
-    /// acquisition starts with a count of zero.
+    /// A condition variable wait that parks the caller can cause a full release.
     /// [`Self::sync_partial`] excludes this diagnostic counter.
     #[inline]
     pub fn recursion_discards_count(&self) -> u64 {
@@ -211,12 +206,15 @@ impl MutexTable {
 
     /// Removes a mutex or returns `None` for an unknown id.
     ///
-    /// The caller must check that the mutex is free and has no waiters. If a
-    /// release-build caller removes an entry with waiters, it must wake them.
+    /// Call only for a free mutex with an empty waiter list.
+    /// If a release build removes an entry with waiters, drain the list and wake each waiter.
     ///
     /// # Panics
     ///
-    /// In debug builds, panics for a held mutex or a nonempty waiter list.
+    /// In debug builds, panics if:
+    ///
+    /// - A thread holds the mutex.
+    /// - The waiter list is nonempty.
     pub fn destroy(&mut self, id: u32) -> Option<MutexEntry> {
         let entry = self.entries.remove(id)?;
         debug_assert!(
@@ -236,7 +234,10 @@ impl MutexTable {
 
     /// Removes a mutex after its process exits, or returns `None` for an unknown id.
     ///
-    /// Call this only when no thread holds the mutex for a live process and no thread waits on it.
+    /// Before calling, confirm both conditions:
+    ///
+    /// - No thread of a live process holds the mutex.
+    /// - No thread waits on the mutex.
     ///
     /// # Panics
     ///
@@ -252,13 +253,12 @@ impl MutexTable {
         Some(entry)
     }
 
-    /// Records a cond binding and returns `false` if `id` is unknown.
+    /// Records a condition variable binding and returns `false` if `id` is unknown.
     ///
-    /// A process-shared mutex retains a process-private condition variable's
-    /// binding after the condition variable is destroyed. The retained binding
-    /// prevents destruction of the mutex while leaving it usable. In the other
-    /// accepted sharing combinations, destroying the condition variable
-    /// releases its binding (`lv2_mutex_shared_cond_destroy`).
+    /// If the guest destroys a process-private condition variable on a process-shared mutex,
+    /// the mutex retains the binding. The guest can still lock and unlock the mutex.
+    /// The retained binding blocks mutex destruction. In every other accepted combination,
+    /// destroying the condition variable releases its binding (`lv2_mutex_shared_cond_destroy`).
     pub fn bind_cond(&mut self, id: u32, cond_process_shared: bool) -> bool {
         let Some(mut entry) = self.entries.get_mut(id) else {
             return false;
@@ -412,8 +412,11 @@ impl MutexTable {
             .collect()
     }
 
-    /// Consumes one recursive hold without releasing ownership or waking a waiter.
-    /// Returns `true` if `caller` owns the mutex and the recursive count exceeds zero.
+    /// Consumes one recursive hold. The owner keeps the mutex, and waiters remain parked.
+    /// Returns `true` if both conditions hold:
+    ///
+    /// - `caller` owns the mutex.
+    /// - The recursive count exceeds zero.
     pub fn unlock_decrement(&mut self, id: u32, caller: PpuThreadId) -> bool {
         let Some(mut entry) = self.entries.get_mut(id) else {
             return false;
@@ -433,7 +436,6 @@ impl MutexTable {
         if entry.owner != Some(caller) {
             return MutexRelease::NotOwner;
         }
-        // The next owner starts with no recursive holds.
         if entry.lock_count != 0 {
             self.recursion_discards_count = self.recursion_discards_count.wrapping_add(1);
         }

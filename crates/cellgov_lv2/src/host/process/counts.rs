@@ -9,7 +9,7 @@ use cellgov_ps3_abi::lv2::process::{
 
 use crate::host::Lv2Host;
 
-/// Counts and ids for object classes without a primary store.
+/// Tracks live IDs and counts for process object classes.
 /// The event-port count mirrors its primary table. The counters enter [`Lv2Host::sync_partial`].
 #[derive(Debug, Clone, Default)]
 pub(in crate::host) struct ProcessCounts {
@@ -20,7 +20,7 @@ pub(in crate::host) struct ProcessCounts {
     /// ESRCH for any other id.
     rwlocks: std::collections::BTreeSet<u32>,
     /// Mirrors the live count of the `event_ports` table.
-    /// Dispatch increments after create and decrements after successful destroy.
+    /// Update this count after each successful creation or destruction.
     event_port: u32,
     lwcond: u32,
     /// Live count of file descriptors opened via `sys_fs_open`;
@@ -28,8 +28,9 @@ pub(in crate::host) struct ProcessCounts {
     fs_fd: u32,
 }
 
-/// Each counter has one lane. Fields 6 and 7 hold the live rwlock and timer ids in ascending
-/// order.
+/// Each counter occupies one lane.
+/// Field 6 holds live rwlock IDs in ascending order.
+/// Field 7 holds live timer IDs in ascending order.
 impl cellgov_mem::lanes::LaneValue for ProcessCounts {
     fn lanes(&self, lanes: &mut cellgov_mem::lanes::ObjectLanes) {
         let Self {
@@ -104,8 +105,8 @@ impl ProcessCounts {
         self.fs_fd = self.fs_fd.saturating_add(1);
     }
 
-    /// Count active objects of a `SYS_*_OBJECT` class.
-    /// The host supplies counts for its primary tables. An unmodeled class reports zero.
+    /// Counts active objects of a `SYS_*_OBJECT` class.
+    /// Returns zero for an unmodeled class.
     pub(in crate::host) fn count_for_class(
         &self,
         class_id: ProcessObjectClassId,

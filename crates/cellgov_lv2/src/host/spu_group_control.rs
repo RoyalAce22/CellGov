@@ -87,14 +87,16 @@ impl Lv2Host {
         }
     }
 
-    /// Checks whether the group can yield for [`crate::Lv2Request::SpuThreadGroupYield`].
+    /// Handles [`crate::Lv2Request::SpuThreadGroupYield`] without changing the schedule.
     ///
-    /// Each SPU thread runs as its own unit. A successful yield does not change the schedule.
+    /// A group without run control can yield in any state.
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` if the group is unknown.
-    /// - `CELL_ESTAT` if the group is outside a run or is suspended.
+    /// - `CELL_ESRCH` if `group_id` names no group.
+    /// - `CELL_ESTAT` if a group with run control meets either condition:
+    ///   - The group is outside a run.
+    ///   - The group is suspended.
     pub(super) fn dispatch_group_yield(&self, group_id: u32) -> Lv2Dispatch {
         match self.state.groups.check_yield(group_id) {
             Ok(()) => Lv2Dispatch::immediate(0),
@@ -109,7 +111,8 @@ impl Lv2Host {
     /// # Errors
     ///
     /// - `CELL_ESRCH` if the group is unknown. This check comes first.
-    /// - `CELL_EINVAL` if the group lacks a scheduler context or shares an SPU with the system.
+    /// - `CELL_EINVAL` if the group lacks a scheduler context.
+    /// - `CELL_EINVAL` if the group shares an SPU with the system.
     /// - `CELL_EINVAL` if the priority is outside the process's range.
     pub(super) fn dispatch_group_set_priority(
         &mut self,
@@ -201,15 +204,18 @@ impl Lv2Host {
         }
     }
 
-    /// Handles [`crate::Lv2Request::SpuThreadSetArgument`] by saving 32 bytes for the group's next start.
+    /// Saves the 32-byte argument block for the group's next start.
     ///
     /// The call accepts a thread in any group state.
+    /// This applies to [`crate::Lv2Request::SpuThreadSetArgument`].
     ///
     /// # Errors
     ///
-    /// - `CELL_EFAULT` if `arg_ptr` is null or unreadable. The pointer check comes
-    ///   first, as in `tests/micro/spu/spu_group_control`.
+    /// - `CELL_EFAULT` if `arg_ptr` is null.
+    /// - `CELL_EFAULT` if the host cannot read the full block at `arg_ptr`.
     /// - `CELL_ESRCH` if the thread is unknown.
+    ///
+    /// The pointer check comes first, as in `tests/micro/spu/spu_group_control`.
     pub(super) fn dispatch_set_argument(
         &mut self,
         thread_id: u32,

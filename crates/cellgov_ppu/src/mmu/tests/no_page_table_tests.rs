@@ -26,7 +26,7 @@ fn thread(msr: u64) -> SupervisorState {
 
 #[test]
 fn a_translated_access_with_no_loaded_page_table_stops_unmodelled_and_reads_no_group() {
-    // Every group holds an entry for page 1 of VSID 0x123 with PP 10. So a
+    // Every group holds an entry for page 1 of VSID 0x123 with PP 10. A
     // search of a table at real address 0 would translate each access.
     let mut group = [0u8; PTEG_BYTES];
     group[..8].copy_from_slice(&((0x123u64 << 12) | PTE_V).to_be_bytes());

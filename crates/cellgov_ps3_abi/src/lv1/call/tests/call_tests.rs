@@ -27,10 +27,10 @@ fn lookup_finds_a_listed_number_and_misses_an_unlisted_one() {
     assert_eq!(lookup(0x1_0000 + 232), None);
 }
 
-/// The rows are the `LV1_CALL` rows of Linux `lv1call.h` (74, 91) and
-/// of its OtherOS++ copy (105, 107, 109).
 #[test]
 fn the_floor_boot_calls_carry_their_header_numbers_names_and_counts() {
+    // Linux `lv1call.h` supplies its `LV1_CALL` rows.
+    // The OtherOS++ copy supplies the other rows.
     assert_eq!(GET_LOGICAL_PARTITION_ID, 74);
     assert_eq!(READ_REPOSITORY_NODE, 91);
     assert_eq!(LOGICAL_CONSOLE_CONSTRUCT, 105);

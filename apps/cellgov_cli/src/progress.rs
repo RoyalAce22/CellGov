@@ -22,8 +22,8 @@ impl BootPhase {
     }
 }
 
-/// Starts the step phase with `finish_line` as its denominator.
-/// Without it, the sink counts retired steps and makes no prediction.
+/// Starts the step phase with `finish_line` as its step total.
+/// If the caller supplies no total, the sink reports only retired steps.
 pub(crate) fn enter_step_loop(progress: &dyn ProgressSink, finish_line: Option<u64>) {
     if let Some(steps) = finish_line {
         progress.totals(0, steps);
@@ -31,7 +31,7 @@ pub(crate) fn enter_step_loop(progress: &dyn ProgressSink, finish_line: Option<u
     progress.phase(BootPhase::Stepping.code());
 }
 
-/// Streams progress because boot output can reach stdout during both phases.
+/// Streams progress because the boot can write to stdout during loading and the step loop.
 pub(crate) const BENCH_TASK: Task = Task {
     verb: "Booting",
     tag: "bench",
@@ -70,7 +70,7 @@ impl BenchPairPhase {
     }
 }
 
-/// Counts completed subprocess runs and streams each result as it returns.
+/// Counts completed subprocess runs. The caller prints each result as soon as the subprocess returns.
 pub(crate) const BENCH_PAIR_TASK: Task = Task {
     verb: "Benchmarking",
     tag: "bench",
@@ -81,7 +81,7 @@ pub(crate) const BENCH_PAIR_TASK: Task = Task {
     streaming: true,
 };
 
-/// Reports one item per title and streams each verdict as it returns.
+/// Counts one item per title. The caller prints each verdict when that title finishes.
 pub(crate) const RECORD_ANCHORS_TASK: Task = Task {
     verb: "Recording",
     tag: "anchors",
@@ -92,7 +92,7 @@ pub(crate) const RECORD_ANCHORS_TASK: Task = Task {
     streaming: true,
 };
 
-/// Counts case indices considered by the schedule.
+/// Counts each case index that the schedule considers.
 /// The task owns the terminal because the loop defers stderr until progress ends.
 pub(crate) const FUZZ_CAMPAIGN_TASK: Task = Task {
     verb: "Fuzzing",

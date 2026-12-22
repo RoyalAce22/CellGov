@@ -10,7 +10,7 @@ use crate::host::Lv2Host;
 use cellgov_time::GuestTicks;
 
 impl Lv2Host {
-    /// Allocates RSX memory and writes a big-endian u32 handle and u64 address.
+    /// Allocates RSX memory and writes a big-endian `u32` handle and `u64` address.
     ///
     /// # Errors
     ///
@@ -66,7 +66,9 @@ impl Lv2Host {
     ///
     /// # Errors
     ///
-    /// `CELL_EINVAL` if the handle is unknown, as in `lv2_rsx_answers`.
+    /// `CELL_EINVAL` if the handle is zero or is outside the allocated range.
+    ///
+    /// Source: `lv2_rsx_answers`.
     pub(in crate::host) fn dispatch_sys_rsx_memory_free(&mut self, mem_handle: u32) -> Lv2Dispatch {
         if mem_handle == 0 || mem_handle >= self.state.rsx_mem_handle_counter {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());

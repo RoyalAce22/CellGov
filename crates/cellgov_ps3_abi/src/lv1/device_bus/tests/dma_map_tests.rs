@@ -46,10 +46,10 @@ fn each_dma_map_check_r3_puts_its_mark_over_its_status() {
     }
 }
 
-/// [OFW-4.93 lv1 a:0x306820-0x306824] `rldicl r0, r28, 52, 1;
-/// rldicl r0, r0, 12, 5` clears bits 0 to 4 and bit 52 of the flags.
 #[test]
 fn the_flags_mask_keeps_bits_0_to_4_and_bit_52() {
+    // [OFW-4.93 lv1 a:0x306820-0x306824] `rldicl r0, r28, 52, 1;
+    // rldicl r0, r0, 12, 5` clears bits 0 to 4 and bit 52 of the flags.
     let flags = 0xFFFF_FFFF_FFFF_FFFFu64;
     let cleared = flags.rotate_left(52) & (u64::MAX >> 1);
     let cleared = cleared.rotate_left(12) & (u64::MAX >> 5);
@@ -139,12 +139,11 @@ fn the_page_checks_run_in_lv1_order_and_pass_the_kernel_call() {
     }
 }
 
-/// The entry at +120 refuses a bus address outside the window
-/// [OFW-4.93 lv1 a:0x22D72C-0x22D760]. Devices 1 and 2 have device 0's
-/// method table in the captures, so the same entry answers for them. No
-/// region of any device that the model knows reaches that refusal.
 #[test]
 fn every_known_region_lies_in_the_io_bus_window() {
+    // The entry at offset 120 refuses addresses outside the I/O bus window
+    // [OFW-4.93 lv1 a:0x22D72C-0x22D760]. Devices 1 and 2 have device 0's
+    // method table in the captures, so the same entry answers for them.
     let regions = GAME_OS_DMA_REGIONS
         .iter()
         .map(|r| (r.device, r.address, r.size))

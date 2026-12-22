@@ -230,7 +230,7 @@ fn render_position(thread: u8, kernel: Option<&KernelPosition>) -> String {
     )
 }
 
-/// The recent PCs can be empty if the cap stops the boot before this thread steps.
+/// If the cap stops the boot before the thread takes a step, it has no recent PCs.
 fn recent_text(recent: &[u64]) -> String {
     let pcs = recent
         .iter()
@@ -259,13 +259,11 @@ fn emit(args: &RepositoryCensusArgs, elf: &[u8]) -> Result<KernelRun, Repository
     Ok(boot)
 }
 
-/// The rows of `boot`, a run of the kernel of the PUP `pup_sha256` capped
-/// at `max_steps`.
+/// Converts one kernel boot's repository reads into rows for `pup_sha256`.
 ///
 /// # Errors
 ///
-/// Returns [`RepositoryCensusError::StepCap`] if the cap stops the run.
-/// The archive records boots up to the hypervisor stop, so a capped run cannot replace one.
+/// If the boot reached its step cap, returns [`RepositoryCensusError::StepCap`].
 fn census_rows(
     pup_sha256: &str,
     max_steps: usize,

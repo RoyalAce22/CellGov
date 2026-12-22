@@ -49,14 +49,14 @@ fn the_kernel_s_first_request_has_a_reply_at_4_93_only() {
     );
 }
 
-/// lv1's reply class writes the status word at +16
-/// [OFW-4.93 lv1 a:0x58D684-0x58D6A8] and the 16 data bytes at +40
-/// [OFW-4.93 lv1 a:0x56D234-0x56D248]. The kernel reads the status at +16
-/// [OFW-4.93 lv2_kernel a:0x8000000000212d44-0x8000000000212d6c] and the
-/// 16 data bytes at +40
-/// [OFW-4.93 lv2_kernel a:0x8000000000229ab0-0x8000000000229b38].
 #[test]
 fn the_status_word_is_at_16_and_the_16_data_bytes_are_at_40() {
+    // lv1's reply class writes the status word at +16
+    // [OFW-4.93 lv1 a:0x58D684-0x58D6A8] and the 16 data bytes at +40
+    // [OFW-4.93 lv1 a:0x56D234-0x56D248]. The kernel reads the status at +16
+    // [OFW-4.93 lv2_kernel a:0x8000000000212d44-0x8000000000212d6c] and the
+    // 16 data bytes at +40
+    // [OFW-4.93 lv2_kernel a:0x8000000000229ab0-0x8000000000229b38].
     assert_eq!(DISPATCHER_REPLY_STATUS_OFFSET, 16);
     assert_eq!(DISPATCHER_REPLY_DATA_OFFSET, 40);
     assert_eq!(DISPATCHER_REPLY_DATA_BYTES, 16);

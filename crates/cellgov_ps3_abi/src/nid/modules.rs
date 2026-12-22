@@ -54,7 +54,7 @@ pub mod cell_sysutil {
     }
 }
 
-/// Save-data functions exported from the `cellSysutil` library.
+/// Save-data functions that `cellSysutil` exports.
 pub mod cell_save_data {
     crate::nid_module! {
         AUTO_LOAD = 0xc22c_79b5, "cellSaveDataAutoLoad";

@@ -1,5 +1,5 @@
 //! Shared confirmations for destructive commands.
-//! Each prompt has a flag that answers it. A run that cannot ask returns a usage error.
+//! Each prompt has a flag that answers it.
 
 use std::io::{BufRead, IsTerminal, Write};
 
@@ -20,9 +20,9 @@ pub(crate) struct Answers {
 #[error("{0}")]
 pub(crate) struct CannotAsk(String);
 
-/// Asks `question` on stderr and returns whether to proceed.
-/// `instead` names a flag besides `--yes` that the user can supply.
-/// If the run cannot ask, it exits with the usage status.
+/// Asks `question` on stderr and returns the decision.
+/// Pass the alternative flag as `instead`.
+/// If the run cannot ask, this function exits with the usage status.
 pub(crate) fn confirm(question: &str, answers: Answers, instead: &str) -> bool {
     decide(question, answers, instead).unwrap_or_else(|usage| die_usage(&usage.to_string()))
 }

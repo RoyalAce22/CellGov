@@ -172,7 +172,7 @@ pub enum ComponentIdentity {
     Spu(SpuObservationComponent),
 }
 
-/// Stable signature for grouping findings with the same observed failure.
+/// Stable fingerprint for findings with the same observed failure.
 ///
 /// Facts: `testing.differential.distinct_failure_ranking`, `testing.differential.output_tuples`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

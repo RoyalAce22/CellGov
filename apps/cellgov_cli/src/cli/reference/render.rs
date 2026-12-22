@@ -48,9 +48,8 @@ struct CommandPage<'a> {
 
 /// Every page of the reference, sorted by file name.
 ///
-/// The function builds the tree first. Before the build, a global flag
-/// lives only on the root, so a subcommand section misses the arguments
-/// it inherits.
+/// Build the command tree before rendering its pages.
+/// Clap propagates global arguments to subcommands during the build.
 pub(crate) fn render_pages(root: &Command) -> Vec<Page> {
     let mut root = root.clone();
     root.build();
@@ -61,7 +60,7 @@ pub(crate) fn render_pages(root: &Command) -> Vec<Page> {
     pages
 }
 
-/// Returns all command pages, including nested pages, and the command that heads each page.
+/// Collects pages for top-level commands and the nested commands selected by `push_sections`.
 fn command_pages(root: &Command) -> (Vec<Page>, Vec<CommandPage<'_>>) {
     let mut heads = Vec::new();
     for sub in visible_subcommands(root) {
@@ -140,7 +139,6 @@ fn page(name: &str, body: String) -> Page {
     }
 }
 
-/// Excludes hidden subcommands and the generated `help` subcommand.
 fn visible_subcommands(cmd: &Command) -> impl Iterator<Item = &Command> {
     cmd.get_subcommands()
         .filter(|sub| sub.get_name() != "help" && !sub.is_hide_set())
@@ -327,7 +325,7 @@ fn documented(cmd: &Command) -> impl Iterator<Item = &Arg> {
 
 /// Whether `arg` is the `--help` or `--version` clap adds itself.
 ///
-/// Check the action so a custom argument with the same name reaches the table.
+/// Checks the action so a custom flag with the same name stays in the reference.
 fn is_builtin(arg: &Arg) -> bool {
     matches!(
         arg.get_action(),
@@ -341,7 +339,6 @@ fn flag_spelling(arg: &Arg) -> String {
         (Some(short), Some(long)) => format!("-{short}, --{long}"),
         (Some(short), None) => format!("-{short}"),
         (None, Some(long)) => format!("--{long}"),
-        // A positional uses its ID as its only spelling.
         (None, None) => arg.get_id().to_string(),
     }
 }
@@ -389,7 +386,7 @@ fn describe(arg: &Arg) -> String {
     if !possible.is_empty() {
         s.push_str(&format!(" One of {}.", possible.join(", ")));
     }
-    // Clap assigns switches an implicit `false` default.
+    // Omit the implicit `false` default that Clap assigns to switches.
     let defaults: Vec<String> = match arg.get_action().takes_values() {
         true => arg
             .get_default_values()
@@ -416,7 +413,7 @@ fn usage_line(cmd: &Command) -> String {
 
 /// Escapes a Markdown table cell.
 ///
-/// Escape existing backslashes before adding the escapes for pipe characters.
+/// Escape existing backslashes before inserting pipe escapes.
 fn cell(text: &str) -> String {
     text.replace('\\', "\\\\")
         .replace(['\n', '\r'], " ")

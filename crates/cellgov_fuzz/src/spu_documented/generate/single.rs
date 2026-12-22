@@ -80,11 +80,9 @@ pub(super) fn interpolate(b: &mut Builder) {
     b.single_vectors("random", VectorClass::Interpolate, insn, random);
 }
 
-/// A pair of extended-range operands whose exact product lies in
-/// (Smax, 2^129).
+/// Searches for extended-range operands whose exact product lies between Smax and 2^129.
 fn band_product(rng: &mut Rng) -> (u32, u32) {
-    // Above the cutoff, the 47-bit product has 24 leading ones and at
-    // least one of its lower 23 bits set.
+    // The cutoff is the largest 24-bit significand followed by 23 zero bits.
     let threshold = ((1u64 << 24) - 1) << 23;
     let mut pair = (1 << 23, (1 << 24) - 1);
     for _ in 0..64 {

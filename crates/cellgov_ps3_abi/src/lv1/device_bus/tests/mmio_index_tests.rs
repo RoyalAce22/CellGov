@@ -60,10 +60,10 @@ fn each_device_index_is_the_r4_of_its_constructor_call_in_lv1s_init() {
     );
 }
 
-/// The constructor stores the index as the word at +128 of the device
-/// [OFW-4.93 lv1 a:0x22DDD8] `stw r26, 128(r31)`.
 #[test]
 fn each_device_index_is_the_word_at_128_of_its_device_in_the_console_capture() {
+    // The constructor stores the index as the word at +128 of the device
+    // [OFW-4.93 lv1 a:0x22DDD8].
     let words = mmio_words();
     let device_1 = slots("wrapper.tsv")[&(slot_object() + 24)];
     let device_1_word = slots("device.tsv")[&(device_1 + 128)];
@@ -97,11 +97,10 @@ fn each_device_of_the_mmio_regions_has_one_index_row() {
     assert_eq!(indexed.iter().copied().collect::<BTreeSet<_>>(), devices);
 }
 
-/// For index 6, lv1 adds the doubleword that `ld r9, 480(r3)` loads from
-/// the bus object
-/// [OFW-4.93 lv1 a:0x22BE4C-0x22BE60].
 #[test]
 fn a_device_of_index_6_gets_the_bus_doubleword_refusal() {
+    // For index 6, lv1 adds the doubleword at offset 480 in the bus object
+    // [OFW-4.93 lv1 a:0x22BE4C-0x22BE60].
     assert_eq!(MMIO_BUS_DOUBLEWORD_INDEX, 6);
     assert_eq!(
         test_answer(&[test_index(MMIO_BUS_DOUBLEWORD_INDEX)]),
@@ -119,11 +118,10 @@ fn a_device_with_no_index_row_gets_the_no_index_refusal() {
     assert_eq!(test_answer(&[other_device]), MmioRealAddress::NoIndex);
 }
 
-/// Index 14 branches to the path of every index other than 6
-/// [OFW-4.93 lv1 a:0x22BE1C-0x22BE24], which adds only
-/// [`MMIO_REAL_BASE`] [OFW-4.93 lv1 a:0x22BE2C-0x22BE44].
 #[test]
 fn indexes_3_4_and_14_take_the_real_base_plus_the_bus_address() {
+    // For index 14, lv1 adds `MMIO_REAL_BASE` to the bus address
+    // [OFW-4.93 lv1 a:0x22BE1C-0x22BE24] [OFW-4.93 lv1 a:0x22BE2C-0x22BE44].
     for index in [3, 4, 14] {
         assert_eq!(
             test_answer(&[test_index(index)]),

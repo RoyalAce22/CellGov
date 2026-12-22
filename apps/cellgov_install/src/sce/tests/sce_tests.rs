@@ -484,16 +484,14 @@ fn installed_vsh_selfs() -> Vec<(String, std::path::PathBuf)> {
         .collect()
 }
 
-/// Hand-verified ground truth (independent byte-level parse of the
-/// plaintext headers): flOw (NPDRM, program_type 8) and WipEout (disc
-/// APP, program_type 4) both carry the retail-application authority id
-/// `0x1010_0000_0100_0003`.
 #[test]
 #[cfg_attr(
     not(feature = "installed-title-tests"),
     ignore = "pins values read off installed titles under vfs/; run with --features installed-title-tests"
 )]
 fn parse_program_authority_id_matches_known_data_values() {
+    // An independent byte-level parse of the plaintext headers found the same retail application authority id in both fixtures.
+    // The NPDRM (`program_type` 8) and disc APP (`program_type` 4) fixtures both report `0x1010_0000_0100_0003`.
     let cases = [
         ("NPUA80001", "flOw (NPDRM SELF)"),
         ("BCES00664", "WipEout (disc SELF)"),
@@ -930,14 +928,14 @@ fn parse_control_flags1_rejects_non_sce_input() {
 /// The `ctrl_flags1` word a root-capable SELF carries.
 const CTRL_FLAGS1_ROOT: u32 = 0x4000_0000;
 
-/// Installed-data pin for the privilege split: vsh.self is root-capable,
-/// retail application SELFs are not.
 #[test]
 #[cfg_attr(
     not(feature = "installed-title-tests"),
     ignore = "pins values read off an installed vfs/; run with --features installed-title-tests"
 )]
 fn parse_control_flags1_matches_known_data_values() {
+    // The installed `vsh.self` fixture reports root capability.
+    // The installed retail application SELF fixtures report no root capability.
     let retail = [
         ("NPUA80001", "flOw (NPDRM SELF)"),
         ("NPUA80068", "Super Stardust HD (NPDRM SELF)"),

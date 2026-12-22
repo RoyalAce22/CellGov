@@ -17,8 +17,7 @@ impl Lv2Host {
     /// `CELL_EINVAL` if this helper returns `None`, as
     /// [`crate::request::classify`] does for typed requests.
     ///
-    /// This policy applies to these CellGov handlers. The kernel handles
-    /// high bits differently across syscalls.
+    /// The kernel result is unestablished for syscalls that use this helper.
     pub(in crate::host) fn narrow_u32_args<const N: usize>(
         &mut self,
         number: u64,
@@ -44,8 +43,7 @@ impl Lv2Host {
 
     /// Reads each signed 32-bit field from the low word of its register.
     ///
-    /// CellGov applies this rule to all callers of this helper. The capture
-    /// establishes it for `sys_ppu_thread_set_priority`.
+    /// The capture establishes this rule for `sys_ppu_thread_set_priority`.
     ///
     /// Facts: `lv2.ppu_thread.priority_low_word`.
     pub(in crate::host::dispatch_route) fn low_i32_args<const N: usize>(
@@ -61,7 +59,7 @@ impl Lv2Host {
     ///
     /// # Errors
     ///
-    /// - `CELL_EFAULT` for a null `nwritten_ptr`. The append precedes this check.
+    /// - `CELL_EFAULT` for a null `nwritten_ptr`. The helper appends readable bytes before it checks this pointer.
     pub(super) fn dispatch_tty_write(
         &mut self,
         buf_ptr: u32,
@@ -96,14 +94,14 @@ impl Lv2Host {
     /// registers a stub with its own module ID. A repeat load creates an
     /// instance of that stub.
     ///
+    /// Facts: `lv2.prx.load_fresh_id`.
+    ///
     /// # Errors
     ///
     /// - `CELL_EFAULT` for an unreadable path or no NUL within 256 bytes.
     /// - `CELL_ENOMEM` if the registry has no ID for a fresh instance.
     /// - `CELL_ENOENT` for a missing path or a path that is not UTF-8.
     /// - `CELL_EINVAL` if `path_arg` has high bits.
-    ///
-    /// Facts: `lv2.prx.load_fresh_id`.
     pub(super) fn resolve_prx_load(
         &mut self,
         number: u64,

@@ -6,10 +6,8 @@ use cellgov_mem::lanes::{source, LaneMap, LaneValue, ObjectLanes};
 
 /// A shared-memory handle from syscall 332 or 362.
 /// The page granule `align` comes from the caller's flags.
-/// A syscall 337 that fails after claiming a map increments `stuck_maps` and keeps the segment
-/// busy.
-///
-/// libaudio.prx uses the 64 KiB flag and rounds its request to that page size.
+/// If syscall 337 fails after claiming a map, it increments `stuck_maps`.
+/// `stuck_maps` keeps a segment busy.
 ///
 /// Facts: `lv2.mmapper.failed_map_busy`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,7 +40,7 @@ impl LaneValue for ParkedContents {
 #[derive(Debug, Clone)]
 pub(crate) struct MmapperHandleTable {
     handles: LaneMap<u32, MmapperHandle>,
-    /// Contents of segments with no mapped window, retained until the next map.
+    /// Holds a segment's bytes until its next map.
     ///
     /// Facts: `lv2.mmapper.remap_retains_bytes`.
     parked: LaneMap<u32, ParkedContents>,
@@ -138,13 +136,12 @@ impl LaneValue for MmapperArea {
     }
 }
 
-/// The lane object packs the pid above the base in the `(pid, base)` key.
-/// Every pid is nonzero, so each entry's lanes use the mixer term.
+/// Each entry uses the mixer term because the process ID is nonzero.
 pub(crate) fn pid_base_object((pid, base): (u32, u32)) -> u64 {
     u64::from(pid) << 32 | u64::from(base)
 }
 
-/// A mapped window holds the segment id and the segment's size in bytes.
+/// The window spans the segment's full size in bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct MmapperWindow {
     pub mem_id: u32,
@@ -188,7 +185,7 @@ pub(crate) struct PendingRegionInstall {
 }
 
 /// Writes that model firmware state at boot.
-/// The host applies them at the first map of the segment under `shm_ipc_key`.
+/// The host applies the writes when it first maps the segment under `shm_ipc_key`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SystemStateSeed {
     /// Must match a key later passed to a keyed 332.

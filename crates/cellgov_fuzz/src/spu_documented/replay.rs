@@ -25,7 +25,7 @@ pub struct DocumentedDifference {
     pub observed: u128,
 }
 
-/// A vector that stops before the replay can compare its end state.
+/// A vector for which the replay stops before the final-state comparison.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StoppedVector {
     /// The vector's id.
@@ -65,10 +65,15 @@ impl DocumentedReplay {
 ///
 /// # Errors
 ///
-/// Returns [`StoppedVector`] on the first instruction that:
+/// Returns [`StoppedVector`] for the first step that meets one of these conditions:
 ///
-/// - fails to fetch or decode
-/// - faults or returns any outcome other than `Continue`
+/// - The fetch is outside local store.
+/// - The instruction does not decode.
+/// - Execution returns an outcome other than `Continue`.
+///
+/// # Panics
+///
+/// Panics if the words exceed local store capacity or an initial register index is out of range.
 pub fn run_vector(vector: &DocumentedVector) -> Result<SpuState, StoppedVector> {
     let mut state = SpuState::new();
     for (&register, &value) in &vector.registers {
@@ -97,9 +102,8 @@ pub fn run_vector(vector: &DocumentedVector) -> Result<SpuState, StoppedVector> 
     Ok(state)
 }
 
-/// Replays each vector and compares the masked, documented components of
-/// its final state. Counts skipped undefined components by question and
-/// records stopped vectors separately.
+/// Compares documented, masked components of each completed vector's final state.
+/// The replay counts undefined components by question and records stopped vectors separately.
 ///
 /// Facts: `testing.differential.shared_initial_state`.
 pub fn replay_documented(vectors: &[DocumentedVector]) -> DocumentedReplay {

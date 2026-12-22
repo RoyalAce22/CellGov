@@ -90,14 +90,10 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// Hypercall 210: opens the GPU for the calling partition, with the
-/// settings values `settings`.
+/// Opens the GPU for the calling partition (hypercall 210).
 ///
-/// A call that fails one of lv1's checks gets lv1's own r3 and r4 to r10
-/// cleared. See [`cellgov_ps3_abi::lv1::gpu`] for the checks and their
-/// order. When the partition does not hold the GPU open, the call gets 0
-/// in r3 and r4 to r10 cleared. The answer carries the open with r3 of
-/// the call.
+/// The answer clears r4 through r10. On success, r3 is zero and the answer carries the calling partition's open.
+/// See [`cellgov_ps3_abi::lv1::gpu`] for the check order and r3 values.
 ///
 /// The model makes these assumptions:
 /// - lv1's settings table holds the values of lv1's default text. This
@@ -108,17 +104,18 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - The partition's word is less than 16, and its slot holds no object
 ///   until the first open.
 /// - The allocation of the GPU object gives an object.
-/// - The model holds no close. So a state with no open is a state before
-///   lv1's first open, while the first-open byte is set.
+/// - The first successful open establishes the GPU state. This model has no close operation.
 ///
 /// lv1's first open also runs the GPU start function. The model keeps no
 /// state of that function.
 ///
-/// The call is a refusal in these cases:
-/// - no lv1 image read shows the handler for `firmware`;
-/// - `sys.boot.gos` is 3;
-/// - `sys.lv1.rsxenable` is below 2 and the partition does not hold the
-///   GPU open. lv1 does not return from this call.
+/// # Errors
+///
+/// The call produces a refusal disposition in these cases:
+///
+/// - No lv1 image read shows the handler for `firmware`.
+/// - `sys.boot.gos` is 3.
+/// - `sys.lv1.rsxenable` is below 2 and the partition does not hold the GPU open. lv1 does not return from this call.
 pub(crate) fn open_gpu(
     request: &HypercallRequest,
     firmware: Option<&str>,

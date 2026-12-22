@@ -12,10 +12,10 @@ fn traffic(buffer_count: u64, peer_count: Option<u64>) -> VirtualUartTraffic {
     }
 }
 
-/// The kernel's open sets each trigger to the buffer size less 1
-/// [OFW-4.93 lv2_kernel a:0x80000000000177bc-0x80000000000177ec].
 #[test]
 fn an_empty_port_with_an_empty_live_peer_after_the_kernel_s_open_has_the_tx_and_connected_bits() {
+    // The kernel's open sets each trigger to the buffer size less 1
+    // [OFW-4.93 lv2_kernel a:0x80000000000177bc-0x80000000000177ec].
     let trigger = PORT_10_SIZE - 1;
     assert_eq!(
         virtual_uart_status(traffic(0, Some(0)), trigger, trigger),
@@ -23,10 +23,10 @@ fn an_empty_port_with_an_empty_live_peer_after_the_kernel_s_open_has_the_tx_and_
     );
 }
 
-/// lv1 tests the peer's count with `cmpld` and `ble`
-/// [OFW-4.93 lv1 a:0x2F2200-0x2F2204].
 #[test]
 fn the_tx_bit_is_set_while_the_peer_s_count_is_not_above_the_transmit_trigger() {
+    // lv1 tests the peer's count with `cmpld` and `ble`
+    // [OFW-4.93 lv1 a:0x2F2200-0x2F2204].
     let rx_trigger = 0;
     for (peer_count, tx_trigger, status) in [
         (0, 0, VIRTUAL_UART_STATUS_TX | VIRTUAL_UART_STATUS_CONNECTED),
@@ -42,10 +42,10 @@ fn the_tx_bit_is_set_while_the_peer_s_count_is_not_above_the_transmit_trigger() 
     }
 }
 
-/// lv1 tests the buffer size less the count with `cmpld` and `ble`
-/// [OFW-4.93 lv1 a:0x2F2208-0x2F2210].
 #[test]
 fn the_rx_bit_is_set_while_the_free_bytes_are_not_above_the_receive_trigger() {
+    // lv1 tests the buffer size less the count with `cmpld` and `ble`
+    // [OFW-4.93 lv1 a:0x2F2208-0x2F2210].
     let peer = None;
     for (count, rx_trigger, rx) in [
         (0, PORT_10_SIZE - 1, 0),
@@ -73,10 +73,10 @@ fn a_port_with_no_peer_has_the_disconnect_bit_and_never_the_tx_bit() {
     }
 }
 
-/// The three mask bits are `INTERRUPT_MASK_TX`, `INTERRUPT_MASK_RX` and
-/// `INTERRUPT_MASK_DISCONNECT` of Linux `drivers/ps3/ps3-vuart.c`.
 #[test]
 fn the_mask_bits_are_the_low_three_bits_and_the_connected_bit_is_above_them() {
+    // The three mask bits are `INTERRUPT_MASK_TX`, `INTERRUPT_MASK_RX` and
+    // `INTERRUPT_MASK_DISCONNECT` of Linux `drivers/ps3/ps3-vuart.c`.
     assert_eq!(
         [
             VIRTUAL_UART_STATUS_TX,

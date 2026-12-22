@@ -559,11 +559,11 @@ fn canonical_reference(decoder: RawDecoder, json: &str) -> Result<String, Decode
 impl DecoderCampaignManifest {
     /// Checks the manifest's witnesses against the SPU opcode map in map order.
     ///
-    /// The manifest needs:
+    /// The manifest requires:
     ///
-    /// - a decoded kind witnessed by the SPU campaign for each row marked present on the CBE
-    /// - an invalid-instruction stop for each row marked absent on the CBE
-    /// - an invalid-instruction stop for a word that selects no row
+    /// - for each row present on the CBE, a decoded kind that the SPU campaign witnesses
+    /// - for each row absent on the CBE, an invalid-instruction stop
+    /// - for a word that selects no row, an invalid-instruction stop
     fn spu_rows_are_complete(&self) -> bool {
         use cellgov_ps3_abi::hw::spu_isa::{row_for, SPU_OPCODE_MAP};
         self.spu_rows.len() == SPU_OPCODE_MAP.len()

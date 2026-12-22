@@ -1,5 +1,5 @@
 //! Runs a campaign in bounded batches and stores the retained findings.
-//! [`CampaignHost`] supplies worker scheduling, timing, and progress reports.
+//! [`CampaignHost`] supplies worker scheduling. It also tracks the deadline and reports progress.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -229,7 +229,7 @@ impl CampaignRequest {
     ///
     /// # Errors
     ///
-    /// Returns [`CampaignError`] when the request is invalid.
+    /// Returns [`CampaignError`] if a request violates a campaign limit or the target refuses its configuration.
     ///
     /// Facts: `testing.campaign.preprocess`.
     pub fn plan(self) -> Result<CampaignPlan, CampaignError> {

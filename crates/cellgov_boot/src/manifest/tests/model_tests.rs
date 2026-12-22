@@ -102,14 +102,9 @@ fn resolve_eboot_rejects_dot_prefixed_content_id() {
     assert!(HIDDEN_CONTENT_ID_REJECTIONS.load(Ordering::Relaxed) > before);
 }
 
-/// The guard runs ahead of the source match. A manifest-relative title
-/// never puts its content-id in the resolved path, but the id is
-/// derived from a directory name nobody chose as an identity, so it is
-/// the one that can acquire a leading dot by accident -- and the id
-/// still names the source-independent `tests/fixtures/<id>/` anchor
-/// directory.
 #[test]
 fn the_hidden_content_id_guard_covers_the_sources_that_ignore_the_id_too() {
+    // These sources can ignore the ID during EBOOT resolution. Anchor paths still use the ID.
     use std::sync::atomic::Ordering;
 
     let dir = PathBuf::from(".hidden").join("build");
@@ -131,8 +126,6 @@ fn the_hidden_content_id_guard_covers_the_sources_that_ignore_the_id_too() {
     }
 }
 
-/// A manifest under a dot-prefixed directory picks the leading dot up
-/// from the filesystem, with no `content_id` written anywhere.
 #[test]
 fn a_manifest_relative_title_derives_a_hidden_content_id_from_a_dot_directory() {
     const TOML: &str = r#"
@@ -508,10 +501,9 @@ mod reference_cell_tests {
             .is_none());
     }
 
-    /// The two axis shapes file their anchors one directory level
-    /// apart.
     #[test]
     fn an_absent_game_version_is_not_the_base_one() {
+        // A game version adds one directory level to the anchor path.
         let mut m = hdd_manifest("NPAA00001", "t", &["EBOOT.BIN"]);
         m.matrix = vec![base_cell("4.91")];
         assert!(m

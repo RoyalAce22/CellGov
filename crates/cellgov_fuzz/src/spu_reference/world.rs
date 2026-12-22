@@ -52,8 +52,17 @@ enum WindowTarget {
 
 /// Resolves an MFC transfer in the thread window.
 ///
-/// A zero-length transfer or a transfer outside the window returns `None`.
-/// An empty slot or an unsupported offset refuses the transfer.
+/// Returns `None` in either case:
+///
+/// - The transfer has zero length.
+/// - The effective address is outside the window.
+///
+/// # Errors
+///
+/// Refuses a transfer with either of these targets:
+///
+/// - An empty slot.
+/// - An unsupported offset.
 ///
 /// [CBEA p:38 s:3.2.1] The effective address can map the issuing SPU's own local store.
 ///

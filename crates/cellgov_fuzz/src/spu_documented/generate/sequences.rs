@@ -20,7 +20,7 @@ pub(crate) const SEQUENCE_KINDS: [&str; 5] = [
     "convert-chain",
 ];
 
-/// Stimulates result dependencies and sticky flags across instruction pairs.
+/// Generates instruction pairs to test result dependencies and sticky flags.
 ///
 /// Facts: `hw.spu.float.sticky_slice_flags`.
 pub(super) fn sequences(b: &mut Builder) {

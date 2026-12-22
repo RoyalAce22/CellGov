@@ -1,11 +1,11 @@
 use super::*;
 
-/// Each row is a region the page lists with its size and address
-/// [PS3DEVWIKI-HV-RE s:Physical_Memory_Region_class]: a 4 KiB, a 128 KiB
-/// and a 112 MiB region of HV 3.15. The last row is the 3.41 GameOS
-/// region [PS3DEVWIKI-HV-RE s:GameOS_Physical_Memory_Regions].
 #[test]
 fn the_address_of_each_listed_region_is_its_size_exponent_and_counter() {
+    // The first three rows come from the 3.15 physical-memory region table.
+    // [PS3DEVWIKI-HV-RE s:Physical_Memory_Region_class]
+    // The last row comes from the 3.41 GameOS region table.
+    // [PS3DEVWIKI-HV-RE s:GameOS_Physical_Memory_Regions].
     let regions: [(u64, u64, u64); 4] = [
         (0x1000, 1, 0x3000_0000_1000),
         (0x2_0000, 2, 0x4400_0004_0000),

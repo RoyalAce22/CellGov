@@ -12,8 +12,14 @@ impl Lv2Host {
         self.state.lwmutex_holds.get(tid).copied().unwrap_or(0)
     }
 
-    /// Count a first acquisition or kernel transfer of an lwmutex.
-    /// The user-space lock record holds the recursion count.
+    /// Increments the count of distinct lwmutexes that the thread holds.
+    ///
+    /// Count an acquisition from the free state or a transfer from another owner.
+    /// The user-space lock record holds the separate recursion count.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the count is `u32::MAX` and debug assertions are enabled.
     pub fn lwmutex_holds_inc(&mut self, tid: PpuThreadId) {
         let count = self.lwmutex_holds_for(tid);
         debug_assert!(count < u32::MAX, "lwmutex hold count overflow on {tid:?}",);
@@ -22,7 +28,11 @@ impl Lv2Host {
             .insert(tid, count.saturating_add(1));
     }
 
-    /// In release builds the count saturates at zero.
+    /// Decrements the hold count. In release builds the count saturates at zero.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `tid` has no positive count and debug assertions are enabled.
     pub fn lwmutex_holds_dec(&mut self, tid: PpuThreadId) {
         if let Some(&count) = self.state.lwmutex_holds.get(tid) {
             debug_assert!(count > 0, "lwmutex hold count underflow on {tid:?}",);
@@ -56,8 +66,8 @@ impl Lv2Host {
         }
     }
 
-    /// See [`ProcessCounts::fs_fd_inc`](crate::host::process::ProcessCounts::fs_fd_inc) for the
-    /// count across closes.
+    /// See [`ProcessCounts::fs_fd_inc`](crate::host::process::ProcessCounts::fs_fd_inc) for why
+    /// closing a descriptor leaves this count unchanged.
     pub(in crate::host) fn fs_fd_count_inc(&mut self) {
         self.state.process_counts.fs_fd_inc();
     }

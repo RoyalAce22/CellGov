@@ -210,8 +210,7 @@ fn a_call_before_the_partition_opened_the_network_device_is_a_refusal() {
 #[test]
 fn the_open_check_comes_before_the_request_check() {
     // The state word check [OFW-4.93 lv1 a:0x307E2C-0x307E40] comes before
-    // the request check [OFW-4.93 lv1 a:0x307F40-0x307F48]. So a closed
-    // device gives the refusal for every request code.
+    // the request check [OFW-4.93 lv1 a:0x307F40-0x307F48].
     let codes = [
         0,
         2,

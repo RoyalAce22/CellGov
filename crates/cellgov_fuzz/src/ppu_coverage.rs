@@ -1,5 +1,4 @@
 //! Renders one coverage row per PPU reference unit from tracked inputs.
-//! A fresh clone can regenerate the table without a new console capture.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;

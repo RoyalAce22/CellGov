@@ -38,7 +38,10 @@ impl Lv2Host {
     ///   above, or a thread id overflow.
     /// - `CELL_EFAULT` if an input record or its data is unreadable.
     /// - `CELL_ESRCH` for an unknown group or missing kernel image.
-    /// - `CELL_EBUSY` if the slot is occupied, the group has started, or the group is full.
+    /// - `CELL_EBUSY` under any of these conditions:
+    ///   - The slot already holds a thread.
+    ///   - The group is past its initial state.
+    ///   - The group has no free thread capacity.
     pub(in crate::host) fn dispatch_thread_initialize(
         &mut self,
         req: Lv2Request,
@@ -101,7 +104,7 @@ impl Lv2Host {
         };
 
         // The caller can reuse its argument block immediately after initialization.
-        // A null `arg_ptr` skips the copy.
+        // If `arg_ptr` is null, all four arguments are zero.
         let args = if arg_ptr == 0 {
             [0u64; 4]
         } else {
@@ -131,18 +134,16 @@ impl Lv2Host {
                 (handle, Some(handle))
             }
             None => {
-                // Closed ids remain in the kernel table so they cannot fall through to a
-                // content-store lookup.
+                // Keep closed IDs in the kernel table to prevent a content-store lookup.
                 let kernel_handle = match self.state.spu_image_ids.get(kernel_handle).copied() {
                     Some(0) => return Lv2Dispatch::immediate(errno::CELL_ESRCH.into()),
                     Some(handle) => handle,
                     None => kernel_handle,
                 };
-                // The content store reserves handle 0.
+                // `SpuImageHandle::new` refuses the reserved handle 0.
                 let Some(handle) = crate::image::SpuImageHandle::new(kernel_handle) else {
                     return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
                 };
-                // Kernel image ids and user image handles use separate lookups.
                 if self.state.content.lookup_by_handle(handle).is_none() {
                     return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
                 }

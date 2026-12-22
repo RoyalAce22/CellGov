@@ -200,27 +200,10 @@ pub const ALLOCATE_MEMORY_R5_R3: u64 = 0x0000_0004_FFFF_FFFA;
 /// [OFW-4.93 lv1 a:0x2DF014].
 pub const ALLOCATE_MEMORY_FLAGS_R3: u64 = 0x0000_0008_FFFF_FFEF;
 
-/// The r3 of `write_htab_entry` for a valid entry whose page lies in a
-/// region that `allocate_memory` created and is larger than the region's
-/// pages: `LV1_ACCESS_VIOLATION` (-5), with r6 marked.
+/// Return code for a page that exceeds the page size of its allocated LV1 region.
 ///
-/// `write_htab_entry` passes the page's offset in the region to the
-/// method at +24 of the allocated region's class
-/// [OFW-4.93 lv1 a:0x3621E8] [OFW-4.93 lv1 a:0x347BC8]. The method
-/// does these steps in this order:
-/// 1. It checks that the region is live and is the caller's
-///    [OFW-4.93 lv1 a:0x2DDFC0-0x2DE000] [OFW-4.93 lv1 a:0x2DDE54-0x2DDE80].
-///    A region that the caller's `allocate_memory` created passes.
-/// 2. A page shift above the exponent at +160 returns the code
-///    0x997997D2B58E3C02 [OFW-4.93 lv1 a:0x2DE008-0x2DE01C]
-///    [OFW-4.93 lv1 a:0x2DE080]. The handler gives this r3 for that code
-///    [OFW-4.93 lv1 a:0x2ED5C4-0x2ED5DC] [OFW-4.93 lv1 a:0x2ED60C-0x2ED618].
-/// 3. The real address is the address of the page that holds the offset,
-///    plus the offset in that page [OFW-4.93 lv1 a:0x2DE020-0x2DE050].
-///
-/// The method does not read the writer's read only flag. The capture
-/// `lv1_allocated_page_translation` reads the cited code, slot, class
-/// entry and descriptor in the reference console's lv1.
+/// For a valid entry, `write_htab_entry` returns `LV1_ACCESS_VIOLATION` (-5) in the low word and marks r6.
+/// The translation method does not read the writer's read-only flag.
 ///
 /// Facts: `topic:lv1.memory.allocated_memory_region`, `topic:lv1.uart.allocated_region`,
 /// `topic:lv1.device_bus.mmio_memory_region`.

@@ -53,12 +53,9 @@ fn every_gated_cell_has_a_committed_baseline_or_states_why_not() {
     }
 }
 
-/// The directory path is the only thing that names the cell an anchor
-/// is evidence about. An anchor whose recorded identity names another
-/// firmware or game version gates the wrong cell and never disagrees
-/// with itself.
 #[test]
 fn every_committed_anchor_names_the_cell_it_is_filed_under() {
+    // The directory path selects the gated cell independently of the identity stored in the anchor.
     for t in gated() {
         let p = boot_anchor_path(&t.content_id, &t.reference);
         // A cell the manifest declares unmeasurable has nothing filed

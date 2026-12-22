@@ -10,16 +10,18 @@ use cellgov_ps3_abi::lv2::process::{BOOT_PROCESS_PID, BOOT_PROCESS_PPID};
 pub struct ProcessEntry {
     /// Parent pid.
     pub ppid: u32,
-    /// Program authority id from the SELF, or the retail-application fallback for a raw ELF.
+    /// Program authority id from the SELF.
+    /// For a raw ELF, this holds the retail application authority id.
     /// The kernel reports it through package 2 of `sys_ss_access_control_engine`.
     pub authority_id: u64,
-    /// Capability word `ctrl_flags1` from the SELF header, or zero without a header record.
+    /// Capability word `ctrl_flags1` from the SELF header.
+    /// If the header lacks the record, this field is zero.
     /// This word controls the root and debug predicates.
     pub control_flags1: u32,
-    /// Exit status, retained so later `sys_process_get_status` polls resolve deterministically.
+    /// Exit status that remains available to `sys_process_get_status` after exit.
     pub exit_status: Option<i32>,
     /// Whether `_sys_prx_register_module` succeeded without an import bind request.
-    /// After that call a non-CoreOS process receives `CELL_EAGAIN` on later calls.
+    /// After the first such success, later calls for a non-CoreOS process return `CELL_EAGAIN`.
     pub module_registered: bool,
 }
 
@@ -43,7 +45,7 @@ impl LaneValue for ProcessEntry {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProcessTable {
     entries: LaneMap<u32, ProcessEntry>,
-    /// Map from each bound unit to its pid. An unbound unit belongs to the boot process.
+    /// An unbound unit belongs to the boot process.
     /// The runtime binds a child process's units after registration.
     unit_processes: LaneMap<UnitId, u32>,
 }
@@ -79,7 +81,11 @@ impl ProcessTable {
             .expect("boot process entry always present")
     }
 
-    /// Mutably borrow the boot entry through a guard that maintains the table's sync-state sum.
+    /// Borrows the boot entry through a guard that updates the table's partial.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the table lacks the boot entry, as in [`Self::boot`].
     pub fn boot_mut(&mut self) -> LaneEntryMut<'_, u32, ProcessEntry> {
         self.entries
             .get_mut(BOOT_PROCESS_PID)
@@ -91,8 +97,8 @@ impl ProcessTable {
         self.entries.get(pid)
     }
 
-    /// Insert a child process entry if the pid is free.
-    /// Returns `false` and preserves the existing entry if the pid is in use.
+    /// Inserts a child entry and returns `true` if the pid is free.
+    /// If the pid is in use, returns `false` and preserves the existing entry.
     pub fn insert_child(&mut self, pid: u32, entry: ProcessEntry) -> bool {
         if self.entries.contains_key(pid) {
             return false;
@@ -101,12 +107,12 @@ impl ProcessTable {
         true
     }
 
-    /// Number of table entries, including exited children retained for `sys_process_get_status`.
+    /// Counts exited children until their entries leave the table.
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
-    /// Whether the table is empty. The boot entry normally keeps it nonempty.
+    /// The boot entry keeps this table nonempty.
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
@@ -116,12 +122,12 @@ impl ProcessTable {
         self.entries.iter()
     }
 
-    /// Mutably borrow an entry through a guard that maintains the table's sync-state sum.
+    /// Borrows an entry through a guard that updates the table's partial.
     pub fn get_mut(&mut self, pid: u32) -> Option<LaneEntryMut<'_, u32, ProcessEntry>> {
         self.entries.get_mut(pid)
     }
 
-    /// Remove a child entry and its unit bindings after a spawn failure.
+    /// Rolls back a failed spawn by removing the child entry and its unit bindings.
     /// The boot entry stays in the table.
     pub fn remove_child(&mut self, pid: u32) -> Option<ProcessEntry> {
         if pid == BOOT_PROCESS_PID {
@@ -131,7 +137,7 @@ impl ProcessTable {
         self.entries.remove(pid)
     }
 
-    /// Next child pid under CellGov's deterministic numbering rule.
+    /// Selects a child pid by adding `0x100` to the highest pid, with saturation.
     pub fn next_child_pid(&self) -> u32 {
         let max = self.entries.keys().next_back().unwrap_or(BOOT_PROCESS_PID);
         max.saturating_add(0x100)

@@ -1,5 +1,5 @@
-//! Replays a directory of SPU reference files. Each architectural unit
-//! needs one reference file or one entry in the pending list.
+//! This module replays SPU reference files in a directory.
+//! It checks that each architectural unit has exactly one file or pending entry.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

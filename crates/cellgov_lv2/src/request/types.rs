@@ -74,12 +74,11 @@ pub enum Lv2Request {
         /// Out: status word.
         status_ptr: u32,
     },
-    /// `sys_spu_thread_group_terminate` takes a status as input.
-    /// [`Self::SpuThreadGroupJoin`] returns the cause and status through output pointers.
+    /// `sys_spu_thread_group_terminate`.
     SpuThreadGroupTerminate {
         /// In: group id.
         group_id: u32,
-        /// In: termination value.
+        /// In: termination status.
         value: i32,
     },
     /// `sys_spu_thread_group_suspend`.
@@ -194,7 +193,7 @@ pub enum Lv2Request {
     SpuThreadSetSpuCfg {
         /// In: target SPU thread id.
         thread_id: u32,
-        /// In: configuration bits for OR mode.
+        /// In: configuration bits for OR mode. A set bit selects OR mode for its register.
         ///
         /// - Bit 0 controls signal-notification register 1.
         /// - Bit 1 controls signal-notification register 2.
@@ -265,7 +264,8 @@ pub enum Lv2Request {
         group_id: u32,
         /// In: event queue id.
         queue_id: u32,
-        /// In: port mask. Bit `n` requests port `n`. The dispatcher selects the lowest free port.
+        /// In: port mask. Bit `n` requests port `n`.
+        /// The dispatcher selects the lowest free requested port.
         request_mask: u64,
         /// Out: the port taken, one byte.
         port_ptr: u32,
@@ -363,16 +363,16 @@ pub enum Lv2Request {
     EventQueueDestroy {
         /// In: queue id.
         queue_id: u32,
-        /// In: destroy mode. `SYS_EVENT_QUEUE_DESTROY_FORCE` permits parked receivers.
+        /// In: destroy mode. `SYS_EVENT_QUEUE_DESTROY_FORCE` allows destruction when receivers are parked.
         mode: u32,
     },
-    /// On success, returns the event source and three data words in `r4..=r7`.
+    /// On success, the syscall returns the event source and three data words in `r4..=r7`.
     /// The user-mode wrapper writes those values through `out_ptr`.
     /// See [`Lv2Request::wait_timeout_usec`] for timeout semantics.
     EventQueueReceive {
         /// In: queue id.
         queue_id: u32,
-        /// In: dummy event pointer. The pending-response hash includes it.
+        /// In: event pointer for the user-mode wrapper. CellGov includes it in the pending-response hash.
         out_ptr: u32,
         /// In: timeout in microseconds.
         timeout: u64,
@@ -468,7 +468,7 @@ pub enum Lv2Request {
         /// In: product string length (a `u16` in the kernel signature).
         product_len: u32,
     },
-    /// `sys_usbd_open_pipe` decodes the driver handle, device handle and endpoint number.
+    /// `sys_usbd_open_pipe`.
     UsbdOpenPipe {
         /// In: driver handle.
         handle: u32,
@@ -578,7 +578,14 @@ pub enum Lv2Request {
         /// In: service handle.
         service: u32,
     },
-    /// Returns `ESRCH` if the port lacks a one-to-one binding.
+    /// Sends an event through the port's bound queue.
+    ///
+    /// # Errors
+    ///
+    /// - `CELL_ESRCH` if the port is unknown.
+    /// - `CELL_ESRCH` if the bound queue no longer exists.
+    /// - `CELL_ENOTCONN` if the port has no binding.
+    /// - `CELL_EBUSY` if the queue is full.
     EventPortSend {
         /// In: port id.
         port_id: u32,
@@ -603,8 +610,7 @@ pub enum Lv2Request {
         /// In: event flag id.
         id: u32,
     },
-    /// Accepts the full wait-mode register for conversion to `EventFlagWaitMode`.
-    /// See [`Lv2Request::wait_timeout_usec`] for timeout semantics.
+    /// `sys_event_flag_wait`. See [`Lv2Request::wait_timeout_usec`] for timeout semantics.
     EventFlagWait {
         /// In: event flag id.
         id: u32,
@@ -714,9 +720,9 @@ pub enum Lv2Request {
         /// In: signed exit status. The classifier accepts sign-extended `int32_t` values.
         code: i32,
     },
-    /// Starts a child process using the block at `block_ptr`.
-    /// The block header supplies a table offset. The table holds argv and envp pointers.
-    /// Each list ends in a null pointer. `argv[0]` names the SELF path.
+    /// Starts a child process from the path named by `argv[0]`.
+    /// The block at `block_ptr` starts with a 64-bit offset to the pointer table.
+    /// The dispatcher requires a null pointer after the `argv` entries within `block_size`.
     ///
     /// Facts: `topic:lv2.process_spawn_wrappers`.
     ProcessSpawn {
@@ -733,7 +739,8 @@ pub enum Lv2Request {
         /// In: adapter data word (sc 27 r8), 0 when absent (sc 21
         /// has no data-word slot; its r8 rides in `unconsumed`).
         data_word: u64,
-        /// In: trailing registers, recorded without applying them when either is nonzero.
+        /// In: trailing registers. The dispatcher logs their values if either is nonzero.
+        /// The dispatcher does not use them to start the child.
         ///
         /// - Syscall 21 stores `r8` and `r9` here.
         /// - Syscall 27 stores `r9` and `r10` here.
@@ -820,7 +827,8 @@ pub enum Lv2Request {
         /// In: port id.
         id: u32,
     },
-    /// Represents a stack-region query. The sysPrxForUser NID handler checks the region directly.
+    /// Checks whether the address is in a tracked PPU thread's stack.
+    /// The separate sysPrxForUser NID handler checks the region directly.
     ProcessIsStack {
         /// In: address to query.
         addr: u32,
@@ -836,7 +844,7 @@ pub enum Lv2Request {
     /// `sys_spu_initialize` reserves part of the process SPU pool for Raw SPUs.
     /// The rest of the pool serves managed SPU threads.
     SpuInitialize {
-        /// In: maximum number of usable SPUs. CellGov uses the fixed process pool size.
+        /// In: maximum number of usable SPUs. CellGov ignores this argument and uses the fixed process pool size.
         max_usable_spu: u32,
         /// In: maximum number of raw SPUs.
         max_raw_spu: u32,
@@ -994,7 +1002,8 @@ pub enum Lv2Request {
         /// In: fd to close.
         fd: u32,
     },
-    /// Reads from the current file offset. The returned byte count advances the offset.
+    /// Reads from the current file offset and advances it by the number of bytes read.
+    /// On success, the syscall writes the byte count to `nread_out_ptr` and returns zero.
     FsRead {
         /// In: fd.
         fd: u32,
@@ -1047,7 +1056,7 @@ pub enum Lv2Request {
         fd_out_ptr: u32,
     },
     /// `sys_fs_readdir` reads the next directory entry from the snapshot.
-    /// The byte count is 258 for an entry and zero at the end.
+    /// On success, the syscall writes 258 to `nread_out_ptr` for an entry or zero at the end.
     FsReaddir {
         /// In: directory fd.
         fd: u32,
@@ -1061,8 +1070,8 @@ pub enum Lv2Request {
         /// In: directory fd to close.
         fd: u32,
     },
-    /// `sys_fs_write` writes a zero count once the count pointer passes validation.
-    /// CellGov returns `CELL_EBADF` for nonzero writes with a non-null buffer and a valid descriptor.
+    /// Writes a zero count once `nwrite_ptr` passes validation.
+    /// See `dispatch_fs_write` for errors and their precedence.
     FsWrite {
         /// In: fd.
         fd: u32,
@@ -1158,13 +1167,13 @@ pub enum Lv2Request {
         /// In: a `cellgov_ps3_abi::lv2::sync::lwcond_signal_mode` value.
         mode: u32,
     },
-    /// `_sys_ppu_thread_create` receives a pointer to the thread parameters.
-    /// The `ppu_thread_param_t` stores a 32-bit entry OPD pointer and a 32-bit TLS value.
-    /// The entry OPD stores the entry address and TOC in two 32-bit words.
+    /// `_sys_ppu_thread_create`.
     PpuThreadCreate {
         /// Out: thread id.
         id_ptr: u32,
         /// In: `ppu_thread_param_t` pointer.
+        /// The layout stores a 32-bit entry OPD pointer and a 32-bit TLS value.
+        /// The entry OPD stores the entry address and TOC in two 32-bit words.
         param_ptr: u32,
         /// In: thread argument.
         arg: u64,
@@ -1224,14 +1233,7 @@ pub enum Lv2Request {
         context_id: u32,
     },
     /// Maps an I/O range to an effective address for `sys_rsx_context_iomap`.
-    ///
-    /// The host checks these conditions:
-    ///
-    /// - `context_id` names the fixed RSX context.
-    /// - `io`, `ea` and `size` are multiples of 1 MiB.
-    /// - `size` is nonzero.
-    /// - The effective address range ends at or below `PS3_RSX_BASE`.
-    /// - The I/O range fits in the RSX context's I/O mapping region.
+    /// The host validates this request in `dispatch_sys_rsx_context_iomap`.
     ///
     /// Facts: `topic:lv2.rsx_iomap_wrapper`.
     SysRsxContextIomap {
@@ -1288,10 +1290,10 @@ pub enum Lv2Request {
         /// out-pointer for the 64-bit authority-id.
         a3: u64,
     },
-    /// Represents an explicit request with nonzero `LEV`. The PPU sends `LEV = 1`
-    /// to the hypervisor.
+    /// Represents a request with nonzero `LEV`.
+    /// The PPU sends `LEV = 1` to the hypervisor.
     Hypercall {
-        /// In: nonzero privilege level from `LEV`.
+        /// In: `LEV` from the instruction.
         lev: NonZeroU8,
         /// In: r11 (syscall-number register).
         r11: u64,
@@ -1331,10 +1333,10 @@ pub enum Lv2Request {
 }
 
 impl Lv2Request {
-    /// Returns the timeout in microseconds for a wait request.
+    /// Returns the raw wait timeout in microseconds, or `None` for requests without a timeout.
     ///
     /// A zero timeout waits indefinitely. The runtime returns `CELL_ETIMEDOUT` when
-    /// a nonzero timeout expires. Requests outside the wait family return `None`.
+    /// a nonzero timeout expires.
     pub fn wait_timeout_usec(&self) -> Option<u64> {
         match self {
             Lv2Request::MutexLock { timeout, .. }

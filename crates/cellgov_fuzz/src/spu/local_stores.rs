@@ -1,5 +1,5 @@
-//! Reuses 256 KiB local-store buffers across SPU cases to avoid page faults
-//! on Linux. The pool overwrites each buffer in full before reuse.
+//! Reuses 256 KiB local-store buffers across SPU cases to reduce page faults on Linux.
+//! SPU state constructors initialize every byte of a reused buffer.
 
 use std::cell::RefCell;
 use std::ops::{Deref, DerefMut};

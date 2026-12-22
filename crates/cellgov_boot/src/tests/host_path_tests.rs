@@ -2,11 +2,9 @@
 
 use super::*;
 
-/// The base carries a drive, so on Windows a join that keeps the base's
-/// prefix gives `C:/abs` and a path test that reads `/abs` as
-/// drive-relative gives the same; only the leading-`/` rule gives `/abs`.
 #[test]
 fn a_leading_slash_is_absolute_on_every_platform() {
+    // On Windows, a drive-qualified base distinguishes the expected `/abs` from `C:/abs`.
     let r = resolve_host_path(Path::new("C:\\workspace"), "/abs");
     assert_eq!(r, PathBuf::from("/abs"));
 }

@@ -42,15 +42,13 @@ fn the_kernel_s_setup_enable_store_is_its_table_s_only_row_and_a_declared_writer
     assert!(mem.register_store_accepted(enable, SETUP_ENABLE, ENABLE_STORE));
 }
 
-/// The software reset makes each enable and each status bit but
-/// UnrecoverableError a known 0, and UnrecoverableError is a known 0 by
-/// the machine's configuration. The kernel's halt then stores USBRESET to
-/// HcControl. So each enabled source has a known 0 status bit, and the
-/// line stays low.
-///
-/// [OHCI p:43 s:5.1.2.1] In USBRESET, only an OwnershipChange interrupt can occur.
 #[test]
 fn after_the_software_reset_the_enable_store_sets_its_bits_and_leaves_the_line_low() {
+    // Software reset clears the defined enables and all defined status bits
+    // except `UnrecoverableError`. The machine configuration supplies a known 0
+    // for `UnrecoverableError`. The `HcControl` store selects `USBRESET`.
+    //
+    // [OHCI p:43 s:5.1.2.1] In USBRESET, only an OwnershipChange interrupt can occur.
     let bases = bases();
     assert_eq!(bases.len(), 2);
     for base in bases {
@@ -86,10 +84,9 @@ fn after_the_software_reset_the_enable_store_sets_its_bits_and_leaves_the_line_l
     }
 }
 
-/// With no software reset, no source gives the status bits of the enabled
-/// sources, so the line is unknown.
 #[test]
 fn without_the_software_reset_the_enable_store_leaves_the_line_unknown() {
+    // The initial status of the enabled sources is unknown.
     let base = bases()[0];
     let mut mem = declared();
     let enable = base + HC_INTERRUPT_ENABLE;
@@ -135,13 +132,11 @@ fn an_hccontrol_store_is_refused_once_the_enable_store_has_set_its_bits() {
     assert!(!mem.register_store_accepted(control, 0, STATE_STORE));
 }
 
-/// The load at [OFW-4.93 lv2_kernel a:0x800000000024ECCC] keeps no bit,
-/// and its store back enters USBOPERATIONAL with the lists enabled
-/// [OFW-4.93 lv2_kernel a:0x800000000024ECD0-0x800000000024ECD4]. The run
-/// takes the load. No HcHCCA store names a schedule to walk, so the run
-/// refuses the store.
 #[test]
 fn the_operational_load_is_taken_and_its_store_is_refused_with_no_hcca() {
+    // The load at [OFW-4.93 lv2_kernel a:0x800000000024ECCC] keeps no bit,
+    // and its store back enters USBOPERATIONAL with the lists enabled
+    // [OFW-4.93 lv2_kernel a:0x800000000024ECD0-0x800000000024ECD4].
     let base = bases()[0];
     let mut mem = declared();
     let window = DmaWindow {

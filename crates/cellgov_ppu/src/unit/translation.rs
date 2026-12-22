@@ -637,13 +637,7 @@ impl PpuExecutionUnit {
             // caching-inhibited one takes the alignment interrupt, as
             // `buffer_store` gives it where storage holds both pages.
             Ok(n) if t.inhibited || n.inhibited => Some(n),
-            // The next page refuses the store too. The page that a load
-            // meets still gives its I bit, as a view that a load cached
-            // gives it to `buffer_store`. So a store into a
-            // caching-inhibited page with C = 0 takes the interrupt
-            // here that it takes when a load cached that page. A page
-            // with no access gives the same interrupt as a read-only
-            // page.
+            // If both pages refuse the store, probe the next page as a load to get its I bit.
             Err(RefillStop::Fault(_)) if refused_first => {
                 match self.probe_next(mem, next, Access::Load) {
                     Ok(n) if n.inhibited => Some(n),
@@ -886,13 +880,8 @@ impl PpuExecutionUnit {
     /// refused it with `refused`: stop there, end the batch, or stop at
     /// the interrupt that comes first.
     ///
-    /// The access stops at `refused` unless [`Self::no_access_probe_page`]
-    /// gives a page. The cache keeps no translation of that page, because
-    /// a later load in the batch reads through each cached view. The
-    /// instruction runs on a copy of the thread against `views` and the
-    /// page instead, as [`Self::unperformed_refusal`] runs it. So a
-    /// misaligned caching-inhibited load or store takes its alignment
-    /// interrupt there.
+    /// If the page allows no access, test for an earlier alignment interrupt with [`Self::unperformed_refusal`].
+    /// Keep the probe page out of the cache so later loads cannot use it.
     ///
     /// Facts: `topic:hw.ppu_translation.storage_interrupt_order`.
     pub(super) fn refused_access(
@@ -1300,14 +1289,9 @@ impl PpuExecutionUnit {
         self.search_for(mem, ea, access, false)
     }
 
-    /// The translation of the page at `ea` that an operand of `access`
-    /// runs into, as [`Self::unperformed_refusal`] meets it.
+    /// Extends [`Self::probe_for`] to test loads that cross into pages with no access.
     ///
-    /// This is the translation that [`Self::probe_for`] gives. A load also
-    /// gets the page that [`Self::no_access_probe_page`] gives. So a load
-    /// that runs into a caching-inhibited page with no access takes the
-    /// alignment interrupt. A store that both pages refuse meets the next
-    /// page with `access` set to a load.
+    /// If the next page prohibits loads and is caching-inhibited, a misaligned load takes the alignment interrupt.
     ///
     /// # Errors
     ///

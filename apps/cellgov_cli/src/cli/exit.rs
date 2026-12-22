@@ -6,8 +6,6 @@ pub(crate) struct CommandExitCode(u8);
 impl CommandExitCode {
     pub(crate) const SUCCESS: Self = Self(0);
 
-    /// Creates a command exit status.
-    ///
     /// # Panics
     ///
     /// Panics if `code` is outside the portable `u8` status range.

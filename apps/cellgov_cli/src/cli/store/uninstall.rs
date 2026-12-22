@@ -1,4 +1,5 @@
-//! Plans title and firmware removals before it asks for confirmation.
+//! Handles title and firmware uninstall commands.
+//! Both commands print the removal plan before they ask for confirmation.
 
 use std::path::Path;
 
@@ -137,7 +138,7 @@ pub(crate) fn firmware(
         );
     }
 
-    // A dry run reports the anchors without applying the removal gate.
+    // A dry run lists the anchors and skips the refusal that blocks removal.
     if args.dry_run {
         println!("  --dry-run: nothing was removed");
         return Ok(CommandExitCode::SUCCESS);

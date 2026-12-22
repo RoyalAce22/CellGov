@@ -33,8 +33,6 @@ fn each_check_result_marks_its_argument_over_the_status_lv1_builds() {
     );
 }
 
-/// Linux `struct ps3_bmp`: four status doublewords, then the mask
-/// doubleword and three unused ones.
 #[test]
 fn a_bitmap_is_64_bytes_of_which_the_first_32_are_status() {
     assert_eq!(IRQ_STATE_BITMAP_BYTES, 64);

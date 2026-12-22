@@ -18,6 +18,10 @@ use super::types::{
 /// Replays the reference offline.
 ///
 /// Facts: `testing.differential.shared_initial_state`.
+///
+/// # Errors
+///
+/// Returns an error if the artifact is invalid or if replay cannot fetch or decode an instruction.
 pub fn replay_reference(
     artifact: &SpuReferenceArtifact,
 ) -> Result<SpuReferenceReplay, SpuReferenceError> {
@@ -69,11 +73,18 @@ pub fn replay_reference(
 
 /// Compares represented fields against the replay's final state and outcome.
 ///
-/// Register and local-store expectations override the loaded state.
-/// The comparison checks the whole register bank or local store for each
-/// of those fields that the reference represents.
+/// The comparison starts with `loaded` and applies the reference's expected register and local-store changes.
+/// For each field that the reference represents, it compares the whole register bank or local store against `observed`.
 ///
 /// Facts: `testing.seeded.reference`, `testing.differential.machine_state`, `testing.differential.machine_exception`.
+///
+/// # Errors
+///
+/// Returns an error in these cases:
+///
+/// - The expected effects are nonempty.
+/// - The expected FPSCR text is invalid.
+/// - An expected register or local-store entry is invalid.
 pub fn compare_reference(
     expected: &SpuReferenceExpected,
     loaded: &SpuObservableSnapshot,

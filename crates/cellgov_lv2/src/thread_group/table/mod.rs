@@ -29,13 +29,12 @@ pub struct ThreadGroupTable {
     /// Maps the synthetic ID `group_id * 256 + slot` to the raw `UnitId`.
     thread_id_to_unit: LaneMap<u32, u64>,
     next_id: u32,
-    /// Stores the Raw SPU reservation that CellGov tracks per process.
+    /// Raw SPUs that each process reserves in CellGov.
     /// The model budgets the rest of [`pool::USABLE_SPUS`] for that process's managed threads.
     /// A missing entry means zero reserved SPUs.
     raw_limits: LaneMap<u32, u32>,
 }
 
-/// Uses hash object 0 for the boot process and the PID for every other process.
 fn split_object(pid: u32) -> u64 {
     if pid == BOOT_PROCESS_PID {
         0

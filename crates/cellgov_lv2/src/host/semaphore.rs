@@ -60,7 +60,7 @@ impl Lv2Host {
         match self.state.semaphores.create_with_id(id, initial, max) {
             Ok(()) => {}
             Err(crate::sync_primitives::SemaphoreCreateError::IdCollision(_)) => {
-                // The semaphore table asserts in debug builds if the allocator returns a live ID.
+                // In debug builds, the table asserts before it can return this collision.
                 self.release_id(id);
                 return Lv2Dispatch::immediate(errno::CELL_ENOMEM.into());
             }
@@ -94,7 +94,8 @@ impl Lv2Host {
             Some(crate::sync_primitives::SemaphoreWait::Empty) => {
                 match self.state.semaphores.enqueue_waiter(id, caller) {
                     Ok(()) => {}
-                    // The preceding check establishes that the ID exists. A parked caller cannot call wait again.
+                    // The preceding check establishes that the ID exists.
+                    // A parked caller cannot call wait again.
                     Err(
                         crate::sync_primitives::SemaphoreEnqueueError::UnknownId
                         | crate::sync_primitives::SemaphoreEnqueueError::DuplicateWaiter,
@@ -140,14 +141,14 @@ impl Lv2Host {
     }
 
     pub(super) fn dispatch_semaphore_post(&mut self, id: u32, val: i32) -> Lv2Dispatch {
-        // Check the ID before the post count. Only permits that exceed the waiter count add to the semaphore count.
+        // An unknown ID takes precedence over an invalid post count.
         let Some(entry) = self.state.semaphores.lookup(id) else {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         };
         if val <= 0 {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
-        // The count can be negative, so compute `max - count` in i64.
+        // A negative count can make `max - count` exceed the range of `i32`.
         let waiters_len = entry.waiters().len() as i64;
         let leftover = (i64::from(val) - waiters_len).max(0);
         if leftover > i64::from(entry.max()) - i64::from(entry.count()) {

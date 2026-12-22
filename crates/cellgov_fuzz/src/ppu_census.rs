@@ -1,5 +1,5 @@
-//! Counts PPU instruction words by reference unit and execution support,
-//! using the decoder and instruction descriptors.
+//! Counts PPU instruction words by reference unit and execution support.
+//! The census uses the decoder and instruction descriptors.
 
 use std::collections::{BTreeMap, BTreeSet};
 

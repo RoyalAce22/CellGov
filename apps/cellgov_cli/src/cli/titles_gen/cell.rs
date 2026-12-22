@@ -42,8 +42,7 @@ impl CellResult {
                 (Convergence::Yes, false) => match c.byte_parity {
                     ByteParity::Pending { .. } => Self::Pending,
                     ByteParity::Equivalent | ByteParity::NonSemantic { .. } => Self::Ok,
-                    // A summary reaches this arm only after deserialization runs
-                    // `CrossRunnerSummary::validate`, which rejects this pair.
+                    // Deserialization calls `CrossRunnerSummary::validate`, which refuses this pair.
                     ByteParity::Diverge { .. } => {
                         debug_assert!(
                             false,

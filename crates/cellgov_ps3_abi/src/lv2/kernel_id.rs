@@ -23,7 +23,7 @@ pub const CLASS_SHIFT: u32 = 24;
 /// Bits below the generation byte.
 pub const GENERATION_SHIFT: u32 = 16;
 
-/// Bits below the slot byte. The low byte is zero in captured ids.
+/// Shift for the slot byte, above the zero low byte in captured IDs.
 pub const SLOT_SHIFT: u32 = 8;
 
 /// Entries the slot byte names.
@@ -86,12 +86,12 @@ pub const CONFIG_LISTENER_CLASS: u32 = 0x42;
 /// reads one; this class is CellGov's choice.
 pub const CONFIG_SERVICE_CLASS: u32 = 0x43;
 
-/// Base to which syscall 341 adds a memory-container serial.
+/// Syscall 341 adds the memory container serial to this base.
 ///
 /// Source: `lv2_memory_free_container`.
 pub const MEMORY_CONTAINER_BASE: u32 = 0x3F10_0000;
 
-/// Base to which syscall 324 adds a serial from the same counter as [`MEMORY_CONTAINER_BASE`].
+/// Syscall 324 adds a serial from the same counter as [`MEMORY_CONTAINER_BASE`].
 ///
 /// Source: `lv2_memory_free_container`.
 pub const MEMORY_CONTAINER_324_BASE: u32 = 0x3F00_0000;

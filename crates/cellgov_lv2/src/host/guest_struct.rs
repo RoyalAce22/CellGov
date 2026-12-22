@@ -26,7 +26,7 @@ impl<'a> GuestStruct<'a> {
     ///
     /// # Panics
     ///
-    /// Debug builds panic if `read_committed` returns a different length.
+    /// Debug builds panic if `read_committed` returns `Some` with a byte count other than `len`.
     pub(crate) fn read(rt: &'a dyn Lv2Runtime, addr: u64, len: usize) -> Option<Self> {
         let bytes = rt.read_committed(addr, len)?;
         debug_assert_eq!(

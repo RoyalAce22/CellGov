@@ -1,4 +1,10 @@
-//! Synchronization state for mailboxes, signal registers, barriers, and reservations.
+//! Keeps synchronization state for these objects:
+//!
+//! - Mailboxes.
+//! - Signal registers.
+//! - Barriers.
+//! - Reservations.
+//!
 //! The scheduler decides wake order.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]

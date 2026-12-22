@@ -126,7 +126,6 @@ fn diverge_is_quiet_when_the_two_traces_carry_one_triple() {
     assert!(!stderr.contains("cross-triple"), "stderr: {stderr}");
 }
 
-/// A zero fingerprint must not read as "no firmware".
 #[test]
 fn diverge_does_not_warn_when_one_trace_predates_the_header() {
     let dir = scratch_labeled("diverge_half");
@@ -183,9 +182,9 @@ fn compare_observations_of_one_triple_prints_it_without_a_warning() {
     assert!(!stderr.contains("WARN"), "stderr: {stderr}");
 }
 
-/// A default identity makes no claim, so it contradicts nothing.
 #[test]
 fn compare_observations_names_an_unidentified_side_without_warning() {
+    // A default identity represents an unknown side, so the known side cannot conflict with it.
     let dir = scratch_labeled("obs_half");
     let a = dir.join("a.json");
     let b = dir.join("b.json");

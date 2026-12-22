@@ -1,4 +1,4 @@
-//! Manages SPU group creation, priority, lookup and destruction within the process's SPU pool.
+//! Manages SPU group lifecycles within the process SPU pool.
 
 use super::ThreadGroupTable;
 use crate::thread_group::types::{priority_in_range, PoolDemand};
@@ -49,9 +49,9 @@ impl ThreadGroupTable {
             .ok_or(CreateGroupError::Exhausted)
     }
 
-    /// Checks the request against the caller's permission and SPU limits.
+    /// Checks the request against the process permission and its total SPU limits.
     ///
-    /// [`Self::create_typed`] checks whether the pool can admit the group.
+    /// `root` must reflect the process permission. [`Self::create_typed`] also accounts for capacity that existing groups use.
     ///
     /// # Errors
     ///
@@ -119,7 +119,7 @@ impl ThreadGroupTable {
     ///
     /// - A group without a scheduler context returns 0.
     /// - A group that shares an SPU with the system returns [`group_priority::COOPERATING`].
-    /// - A group with a scheduler context returns its stored priority.
+    /// - Any other group with a scheduler context returns its stored priority.
     /// - An unknown id returns `None`.
     pub fn priority(&self, group_id: u32) -> Option<i32> {
         let group = self.groups.get(group_id)?;
@@ -147,7 +147,7 @@ impl ThreadGroupTable {
     ///
     /// # Errors
     ///
-    /// See [`SetLimitsError`]. A refusal keeps the old split.
+    /// See [`SetLimitsError`]. A refusal preserves the previous allocation of physical SPUs.
     ///
     /// Facts: `lv2.raw_spu.limit_below_live_count`.
     pub fn set_raw_limit(
@@ -170,7 +170,7 @@ impl ThreadGroupTable {
         Ok(())
     }
 
-    /// Returns the process's current pool demand. Each group holds its share until destruction.
+    /// Each group counts against the process pool until destruction.
     fn occupied(&self, pid: u32) -> PoolDemand {
         self.groups
             .values()

@@ -1,5 +1,4 @@
 //! Identifies undefined end-state bits covered by the documented vector sets.
-//! The check uses the instruction, its start state, and the observed end states.
 
 use cellgov_ppu::decode::decode;
 use cellgov_ppu::differential::PpuStateSnapshot;

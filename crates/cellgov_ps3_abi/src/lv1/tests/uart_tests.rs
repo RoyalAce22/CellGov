@@ -29,11 +29,10 @@ fn the_address_bound_is_two_to_the_62_less_one() {
     assert_eq!(VIRTUAL_UART_IRQ_ADDRESS_MAX, (1 << 62) - 1);
 }
 
-/// lv1 compares the page of the first byte with the page of the byte at
-/// +32 [OFW-4.93 lv1 a:0x2F292C-0x2F2940], so a bitmap that ends at a page
-/// end fails.
 #[test]
 fn a_bitmap_passes_the_page_test_only_when_its_next_byte_shares_its_page() {
+    // lv1 compares the page of the bitmap start with the page of the byte at offset 32
+    // [OFW-4.93 lv1 a:0x2F292C-0x2F2940].
     let cases: &[(u64, bool)] = &[
         (0x0037_dc68, true),
         (0x0037_d000, true),

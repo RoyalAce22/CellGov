@@ -65,7 +65,7 @@ pub(crate) fn run_compare_observations(
             );
         }
     }
-    // Keep stdout parseable as a single JSON document.
+    // Send diagnostics to stderr so stdout stays a single JSON document.
     if result.is_vacuous() {
         eprintln!("WARN: both observations carry zero memory regions; nothing was compared");
     }

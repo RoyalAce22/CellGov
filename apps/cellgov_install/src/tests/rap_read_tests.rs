@@ -5,20 +5,17 @@ use crate::scratch_dir::scratch;
 
 const BOTH: [RapPresence; 2] = [RapPresence::MayBeAbsent, RapPresence::Required];
 
-/// A path derived from the content id may hold nothing: that is the
-/// uninstalled case, which the license turns into the free klicensee
-/// or a refusal.
 #[test]
 fn a_missing_rap_the_caller_may_lack_is_no_rap() {
+    // The optional lookup uses a path based on the content id.
     let dir = scratch();
     let got = read_rap(&dir.join("absent.rap"), RapPresence::MayBeAbsent).unwrap();
     assert_eq!(got, None);
 }
 
-/// A path the operator or the manifest named must hold a file, or the
-/// run would decrypt as if the name had never been given.
 #[test]
 fn a_missing_rap_the_caller_named_is_refused_naming_the_path() {
+    // If the operator or manifest names a RAP path, the reader requires a file at that path.
     let dir = scratch();
     let path = dir.join("absent.rap");
     let err = read_rap(&path, RapPresence::Required).unwrap_err();
@@ -29,8 +26,6 @@ fn a_missing_rap_the_caller_named_is_refused_naming_the_path() {
     assert!(err.to_string().contains("absent.rap"), "{err}");
 }
 
-/// One byte short and one byte long, under both policies: the reader
-/// refuses by name a RAP the derivation cannot take.
 #[test]
 fn a_fifteen_or_seventeen_byte_rap_is_refused_by_name_under_either_policy() {
     let dir = scratch();
@@ -54,9 +49,6 @@ fn a_fifteen_or_seventeen_byte_rap_is_refused_by_name_under_either_policy() {
     }
 }
 
-/// Only a missing file may read as no RAP. A file that is there and
-/// unreadable would otherwise let a license-3 SELF decrypt on the free
-/// klicensee.
 #[test]
 fn a_rap_that_is_present_but_unreadable_is_refused_under_either_policy() {
     let dir = scratch();
@@ -82,8 +74,6 @@ fn a_sixteen_byte_rap_is_read_verbatim_under_either_policy() {
     }
 }
 
-/// A refused RAP stops the decrypt even for a license-3 title, which
-/// would otherwise fall back to the free klicensee and succeed.
 #[cfg(feature = "decrypt")]
 #[test]
 fn a_refused_rap_is_not_read_as_absent_for_a_free_title() {

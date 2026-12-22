@@ -1,5 +1,4 @@
-//! Dispatches `sys_fs_write` against read-only files.
-//! The model returns the same count and status for read-only files as the `lv2_fs_answers` capture.
+//! Dispatches `sys_fs_write` for the read-only file model. See `lv2_fs_answers` for the console results.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -11,18 +10,19 @@ use crate::dispatch::Lv2Dispatch;
 use crate::host::{Lv2Host, Lv2Runtime};
 
 impl Lv2Host {
-    /// Writes a zero byte count once `nwrite_ptr` passes validation.
-    /// With a valid file descriptor and buffer pointer, a zero-length write succeeds.
+    /// Queues an eight-byte zero write after `nwrite_ptr` passes validation.
+    /// The pointer must be nonzero and eight-byte aligned, and the range must be writable.
+    /// If `buf_ptr` is non-null and `fd` names an open file, a zero-length write succeeds.
     ///
     /// # Errors
     ///
     /// In precedence order:
     ///
-    /// 1. `CELL_EFAULT` if `nwrite_ptr` is invalid or misaligned.
+    /// 1. `CELL_EFAULT` if `nwrite_ptr` is null, misaligned, or unwritable. This refusal emits no write.
     /// 2. `CELL_EFAULT` if `buf_ptr` is null.
-    /// 3. `CELL_EBADF` if the file descriptor is unknown, even for a zero-length write.
-    /// 4. `CELL_EBADF` if the write size is nonzero. An open with write flags on a
-    ///    [`super::flags::FS_TTY_SINK_PATHS`] path still returns this error.
+    /// 3. `CELL_EBADF` if `fd` does not name an open file, even for a zero-length write.
+    /// 4. `CELL_EBADF` if the write size is nonzero. A nonzero write to a
+    ///    [`super::flags::FS_TTY_SINK_PATHS`] file also returns this error.
     pub(in crate::host) fn dispatch_fs_write(
         &mut self,
         fd: u32,

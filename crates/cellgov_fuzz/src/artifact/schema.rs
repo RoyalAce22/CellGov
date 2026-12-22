@@ -1,4 +1,4 @@
-//! Serialized finding artifacts and their engine conversions.
+//! Defines serialized finding artifacts and converts fuzz engine results to that format.
 
 use std::collections::BTreeMap;
 

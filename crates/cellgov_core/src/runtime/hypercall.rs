@@ -396,21 +396,15 @@ impl Runtime {
             .set_compare_fields(unit, compare_fields(&returned.cr));
     }
 
-    /// Gives `unit` the page table and large page sizes of `load`, as
-    /// lv1 loads them on the calling thread, and gives them to every
-    /// other unit with supervisor registers too.
+    /// Loads the page table and large page sizes into the caller and other units with supervisor registers.
     ///
-    /// The hypervisor loads only values that name its page table storage,
-    /// which a thread with supervisor registers takes. It refuses the
-    /// selection of a caller that does not take the load. So a refusal
-    /// by the caller here is an invariant break, which the runtime logs.
-    /// Another unit that refuses the values keeps its own.
+    /// The hypervisor selects a caller that accepts the load. If the caller refuses, the runtime logs an invariant break in release builds. If another unit refuses, it keeps its page table settings.
     ///
     /// [CBE-Handbook p:297 s:10.2] The two PPE threads run in one logical-partition context and share its virtual-memory-mapping tables.
     ///
     /// # Panics
     ///
-    /// Panics in a debug build where the calling unit refuses the values.
+    /// Panics in a debug build if the caller refuses the load.
     fn load_page_table(&mut self, unit: UnitId, load: PageTableLoad) {
         let loaded = self
             .registry

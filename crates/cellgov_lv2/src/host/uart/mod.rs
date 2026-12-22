@@ -1,10 +1,8 @@
 //! Handles the virtual UART to the system controller's AV manager.
-//!
-//! CellGov parses PS3AV packets at dispatch and stages replies without
-//! latency. Blocking readers receive bytes in park order. The event mask
-//! controls which HDMI events follow the triggering replies. The console's
-//! reply timing and parked-reader order are unestablished here. The
-//! `lv2_uart_get_params` capture covers parameter reads after vsh claims the UART.
+//! CellGov parses PS3AV packets at dispatch and stages replies without latency.
+//! Blocking readers receive bytes in park order. The event mask controls which HDMI events follow the triggering replies.
+//! The `lv2_uart_get_params` console capture covers parameter reads after vsh claims the UART.
+//! Console reply timing and reader park order remain unestablished.
 //!
 //! Facts: `lv2.uart.vsh_caller`, `lv2.uart.vsh_init_retries`, `lv2.uart.vsh_init_delay`, `lv2.uart.vsh_send_mode`, `lv2.uart.vsh_receive_mode`.
 

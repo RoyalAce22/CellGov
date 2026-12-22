@@ -21,7 +21,8 @@ impl Lv2Host {
         &self.derived.system_state_seeds
     }
 
-    /// Whether syscall 334 or 337 applied the seed for `shm_ipc_key`.
+    /// Reports whether `sys_mmapper_map_shared_memory` or `sys_mmapper_search_and_map`
+    /// applied the seed for `shm_ipc_key`.
     pub fn system_seed_applied(&self, shm_ipc_key: u64) -> bool {
         self.derived.system_seeds_applied.contains(&shm_ipc_key)
     }
@@ -40,10 +41,9 @@ impl Lv2Host {
     ///
     /// # Cross-module contract
     ///
-    /// After a successful commit, the runtime calls this once with the applied effects and the
-    /// committing unit's process.
-    /// The count takes O(writes * mappings) time and returns immediately when no namespace
-    /// mappings exist.
+    /// After a successful commit, call this once with the applied effects and the process ID of the unit.
+    /// Time is proportional to the number of writes times the number of mappings.
+    /// If there are no namespace mappings, this returns immediately.
     pub fn note_committed_effects(&mut self, pid: u32, effects: &[cellgov_effects::Effect]) {
         if self.obs.system_ipc_mappings.is_empty() {
             return;
@@ -71,7 +71,7 @@ impl Lv2Host {
         }
     }
 
-    /// Record a namespace-keyed shared-memory mapping and count it in the map witness.
+    /// Records a mapping only if its memory ID has a system IPC key.
     pub(in crate::host) fn note_system_ipc_map(
         &mut self,
         pid: u32,

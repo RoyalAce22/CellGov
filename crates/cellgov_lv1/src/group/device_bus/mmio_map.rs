@@ -110,13 +110,23 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// Hypercall 172 maps the MMIO region at bus address r5 of device r4 of bus r3.
+/// Maps a device MMIO region into the calling partition.
 ///
-/// r6 holds the size and r7 the page shift. A successful answer returns the logical partition address in r4 and carries the mapping and its counter value.
+/// The call takes these arguments:
 ///
-/// [`CounterDraw`] skips addresses in `held` and uses the next available value of the partition's region counter. Closing a device leaves that counter in place for the next open.
+/// - Bus ID in `r3`.
+/// - Device ID in `r4`.
+/// - Bus address in `r5`.
+/// - Size in `r6`.
+/// - Page shift in `r7`.
 ///
-/// The model refuses devices outside the supported set and firmware with no known handler. It also refuses a mapping if the device's regions or region counter are unknown, or if the counter cannot yield an address.
+/// - On success, `r4` holds the logical partition address. The other result registers
+///   are zero. The answer includes the mapping and counter update.
+/// - If an argument check fails, `r3` holds the LV1 status. Registers `r4` through
+///   `r10` are zero. See [`MMIO_MAP_BUS_RANGE_R3`] for the marker bits.
+///
+/// The partition counter survives device close and reopen. The model refuses the
+/// call if it lacks a supported handler, device region, or available address.
 ///
 /// Facts: `hcall:map_device_mmio_region`, `topic:lv1.device_bus.mmio_map_function`,
 /// `topic:lv1.device_bus.device_s_mmio_map_function`, `topic:lv1.device_bus.mmio_address_function`,

@@ -1,5 +1,5 @@
-//! Exact binary arithmetic for the documented SPU model. Each finite value
-//! uses an unbounded integer significand and a power of two. The model
+//! Exact binary arithmetic for the documented SPU model. Each finite value is the
+//! product of an unbounded integer significand and a power of two. The model
 //! computes expected results independently of `cellgov_float`.
 
 use std::cmp::Ordering;

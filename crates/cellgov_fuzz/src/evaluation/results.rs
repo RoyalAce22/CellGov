@@ -15,7 +15,7 @@ pub const EVALUATION_SCHEMA_VERSION: u32 = 1;
 /// Version of this crate, for a caller that records the library that ran.
 pub const CRATE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Records the library version, host platform, and trial concurrency.
+/// Describes the host for same-host and cross-host comparisons.
 ///
 /// Facts: `testing.evaluation.machine_controls`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

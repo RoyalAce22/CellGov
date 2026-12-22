@@ -1,5 +1,5 @@
 //! Selects declared cells for `dev record-anchors` and `boot bench --all`.
-//! Registry order includes cells without anchors.
+//! The commands visit cells in declaration order, even if a cell has no anchor.
 
 use std::path::Path;
 
@@ -14,7 +14,7 @@ pub(crate) struct DeclaredCell {
     pub checkpoint: CheckpointTrigger,
     /// The registry's reason this cell has no measurement yet.
     pub pending: Option<String>,
-    /// The sweep requires an anchor for the reference cell.
+    /// True if this cell is the reference cell and needs an anchor.
     pub gated: bool,
 }
 
@@ -92,7 +92,7 @@ pub(crate) fn select_titles<'a>(
     Ok(vec![hit])
 }
 
-/// Checks that every selected title declares a cell.
+/// Validates the selection before a sweep.
 ///
 /// # Errors
 ///

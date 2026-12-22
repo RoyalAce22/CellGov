@@ -159,12 +159,13 @@ impl GuestMemory {
     }
 }
 
-/// Whether a region over `[other_base, other_end)` refuses an install
-/// over `[base, new_end)`.
+/// Checks whether an installed or pending region refuses the new range.
 ///
-/// A region at or below `base` refuses when it reaches past `base`. So a
-/// region refuses a zero-size install at its own base. A region above
-/// `base` refuses when the install reaches past its base.
+/// - If the region starts at or below `base`, it refuses the install when
+///   `other_end` exceeds `base`. This includes a zero-size install at the
+///   start of a nonempty region.
+/// - If the region starts above `base`, it refuses the install when
+///   `new_end` exceeds `other_base`.
 fn refuses(other_base: u64, other_end: u128, base: u64, new_end: u128) -> bool {
     if other_base <= base {
         other_end > u128::from(base)

@@ -142,9 +142,9 @@ fn a_block_naming_neither_a_kernel_nor_an_omission_is_refused() {
     );
 }
 
-/// `firmware verify` joins the kernel path onto the entry directory.
 #[test]
 fn a_kernel_path_that_could_leave_the_entry_is_refused() {
+    // `firmware verify` joins the kernel path onto the entry directory.
     for bad in [
         "../lv2_kernel.self",
         "core_os/../lv2_kernel.self",
@@ -164,10 +164,10 @@ fn a_kernel_path_that_could_leave_the_entry_is_refused() {
     }
 }
 
-/// `files` defaults when absent, so only the unknown-field gate stops
-/// a misspelled table header from reading as an empty table.
 #[test]
 fn a_misspelled_core_os_key_is_refused_rather_than_read_as_absent() {
+    // If `files` is absent, the parser defaults to an empty list.
+    // The parser must refuse unknown fields.
     let text = toml_of(&firmware_record(Some(unpacked())));
     let misspelled = text.replace("[[core_os.files]]", "[[core_os.file]]");
     let err = InstallRecord::parse(&misspelled).unwrap_err();
@@ -178,8 +178,6 @@ fn a_misspelled_core_os_key_is_refused_rather_than_read_as_absent() {
     assert!(matches!(err, InstallRecordParseError::Toml(_)), "{err:?}");
 }
 
-/// A stored kernel's path joins onto the entry component by component,
-/// and the choice between a kernel and a reason is the block's.
 #[test]
 fn the_block_names_its_kernel_or_why_it_has_none() {
     let kernel = KernelRecord {

@@ -376,12 +376,10 @@ fn record_coverage(
 
 /// Runs a sequence against the scripted world.
 ///
-/// Each step refreshes the SPU's view before execution, then settles any
-/// emitted effects or completes a memory read.
-/// `executing` names the active instruction if that instruction panics.
-/// A blocked channel access retries after the next scripted operation
-/// unless an interrupt redirects execution.
-/// If no operation remains, the sequence ends at the blocked access.
+/// `executing` records the active instruction's identity for callers that catch a panic.
+/// If a channel access blocks, the run ends when no scripted operation remains.
+/// Otherwise the run applies the next operation and retries the access unless
+/// an interrupt redirects it.
 fn run_sequence_with_limit(
     initial: &SpuState,
     script: &SequenceWorld,

@@ -55,7 +55,7 @@ impl Rng {
         Ok(self.below(den)? < num)
     }
 
-    /// Draws values from a mix that emphasizes arithmetic edge cases.
+    /// Draws values that exercise arithmetic edge cases.
     ///
     /// Facts: `testing.generation.interesting_values`.
     pub fn interesting_u64(&mut self) -> Result<u64, GeneratorError> {
@@ -100,7 +100,7 @@ impl Rng {
         }
     }
 
-    /// Bounds the number of attempts to find a word the decoder accepts.
+    /// Limits decoder attempts per requested word.
     ///
     /// Facts: `testing.generation.valid_inputs`.
     pub(crate) fn decoder_accepted_words(

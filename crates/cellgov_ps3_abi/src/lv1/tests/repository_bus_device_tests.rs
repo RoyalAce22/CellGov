@@ -26,8 +26,6 @@ fn bus_capture(address: u64) -> NodeSource {
     }
 }
 
-/// The census names these words: "bus" with index 1, "dev" with index 0,
-/// then "intr" with index 0.
 #[test]
 fn the_served_interrupt_key_is_the_words_the_4_93_census_reads() {
     let key = device(0, [field(b"intr", 0), 0]);
@@ -44,11 +42,11 @@ fn the_served_interrupt_key_is_the_words_the_4_93_census_reads() {
     assert!(lookup(&key, "4.93").is_some());
 }
 
-/// The capture's `node.tsv` holds v1 = 2 and v2 = 0 in its row of address
-/// 0x68A2F8. The handler of type 3 keeps v2 only when v1 is 2
-/// [OFW-4.93 lv2_kernel a:0x8000000000093754-0x8000000000093790].
 #[test]
 fn interrupt_0_of_device_0_answers_v1_2_and_v2_0_from_the_lv1_capture() {
+    // The row at `0x68A2F8` in `node.tsv` gives `v1 = 2` and `v2 = 0`.
+    // If `v1` equals 2, the type 3 handler keeps `v2`
+    // [OFW-4.93 lv2_kernel a:0x8000000000093754-0x8000000000093790].
     assert_eq!(
         served(&device(0, [field(b"intr", 0), 0])),
         (2, SecondValue::Given(0), bus_capture(0x0068_a2f8))

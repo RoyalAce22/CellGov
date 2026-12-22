@@ -228,15 +228,17 @@ impl ConsoleVector {
             == Some(bytes)
     }
 
-    /// Identifies the side supported by the console result.
+    /// Identifies which result agrees with the console vector.
     ///
-    /// Returns `None` when the console agrees with both sides or neither.
-    /// Before supporting CellGov, it also checks that the two sides agree on
-    /// the fields the vector cannot judge.
+    /// Returns `None` in these cases.
     ///
-    /// The vector judges reported registers that it loads or that an operand
-    /// names. `control` limits the control-register fields and bits compared
-    /// on the traced side. The CellGov side is judged on every reported bit.
+    /// - The vector agrees with both sides or with neither.
+    /// - The vector agrees with CellGov alone, but the results differ in a
+    ///   field that the vector does not judge.
+    ///
+    /// The vector judges reported registers that it loads or that an operand names.
+    /// The vector uses `control` to select which control-register fields and bits
+    /// it compares on the traced side. It compares every reported bit on the CellGov side.
     /// Each storage argument holds that side's bytes for the window at `addr`.
     pub fn decide(
         &self,

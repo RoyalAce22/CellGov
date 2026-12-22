@@ -4,10 +4,9 @@ use std::time::Duration;
 
 use cellgov_compare::bench::BenchBootResult;
 
-/// Cross-run wall spread above which a run set makes no throughput
-/// claim, as a percentage of the fastest run.
+/// Maximum wall-time spread for a throughput estimate, as a percentage of the fastest run.
 ///
-/// A spread above the ceiling gives a nonzero exit only under `--strict-perf`.
+/// If the spread exceeds this limit, `--strict-perf` gives a nonzero exit.
 pub const BENCH_SPREAD_CEILING_PCT: f64 = 5.0;
 
 /// How the throughput half of a run set behaves.
@@ -43,7 +42,7 @@ pub(super) fn print_throughput(verdict: ThroughputVerdict, policy: ThroughputPol
     println!("{}", throughput_line(verdict, policy));
 }
 
-/// A single measurable run reports an estimate with the spread unchecked.
+/// A single measurable run reports an estimate and skips the spread check.
 fn throughput_line(verdict: ThroughputVerdict, policy: ThroughputPolicy) -> String {
     let outcome = if policy.strict && !verdict.is_measured() {
         "FAIL (--strict-perf)"

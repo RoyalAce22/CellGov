@@ -76,7 +76,8 @@ pub mod iomap {
     pub const ALIGN_MASK: u32 = 0x000F_FFFF;
 }
 
-/// FIFO register offsets from `lpar_dma_control`, the base `sys_rsx_context_allocate` returns.
+/// FIFO register offsets from the address in `lpar_dma_control`.
+/// `sys_rsx_context_allocate` returns that base address.
 ///
 /// Source: `lv2_rsx_answers`.
 pub mod control_register {
@@ -90,7 +91,8 @@ pub mod control_register {
 
 /// Layout and initial contents of `RsxReports`.
 ///
-/// The semaphore block starts at offset zero, followed by the notify and report arrays.
+/// The semaphore block starts at offset zero. The notify array follows it.
+/// The report array comes last.
 pub mod reports {
     /// `sizeof(RsxReports)`.
     pub const SIZE: usize = 0x9400;
@@ -113,8 +115,8 @@ pub mod reports {
     pub const REPORT_PAD_OFFSET: usize = 12;
     /// Width of that pad word.
     pub const REPORT_PAD_SIZE: usize = 4;
-    /// The four words each 16 bytes of the semaphore block hold when
-    /// the context is allocated.
+    /// Four words that the kernel repeats every 16 bytes in the semaphore block
+    /// when it allocates the context.
     ///
     /// The `lv2_rsx_answers` capture reads this pattern after libgcm sets its first labels.
     pub const SEMAPHORE_FILL: [u32; 4] = [0x1337_C0D3, 0x1337_BABE, 0x1337_BEEF, 0x1337_F001];
@@ -131,7 +133,7 @@ pub mod reports {
     const _: () = assert!(TIMESTAMP_SIZE <= REPORT_PAD_OFFSET);
 }
 
-/// `RsxDriverInfo` fields initialized by `sys_rsx_context_allocate`.
+/// Fields of `RsxDriverInfo` that `sys_rsx_context_allocate` initializes.
 ///
 /// Each field is a 32-bit big-endian word. Source: `lv2_rsx_answers`.
 pub mod driver_info {

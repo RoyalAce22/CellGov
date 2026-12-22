@@ -1,6 +1,6 @@
 //! Stores the subscriptions that guest device managers use to discover services.
-//! Listeners keep their queue after the handle closes.
-//! CellGov assigns event IDs from zero and keeps the seeded pad-manager services outside the kernel ID table.
+//! CellGov assigns event IDs from zero.
+//! Seeded pad-manager services use IDs outside the kernel ID table.
 
 mod syscalls;
 mod table;

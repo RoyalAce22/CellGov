@@ -67,8 +67,7 @@ pub fn write_rsx_driver_info_init(
 
 /// Writes the initial reports bytes for `sys_rsx_context_allocate`.
 ///
-/// The semaphore block holds [`reports::SEMAPHORE_FILL`], one copy per
-/// 16 bytes.
+/// The semaphore block repeats the 16-byte pattern [`reports::SEMAPHORE_FILL`].
 ///
 /// # Panics
 ///

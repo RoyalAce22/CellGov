@@ -1,5 +1,5 @@
-//! Maps decoded instructions to PPU reference units. Record and OE forms
-//! share a unit with the base mnemonic. Facilities can have units of their own.
+//! This module maps decoded instructions to PPU reference units.
+//! Record and OE forms share the base mnemonic's unit.
 
 use serde::{Deserialize, Serialize};
 

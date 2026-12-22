@@ -22,9 +22,14 @@ pub(crate) const PPU_REFERENCE_DOCUMENTS: [(&str, PageForm); 5] = [
     ("PowerISA-3.1", PageForm::BookPage),
 ];
 
-/// Parses and validates a reference artifact.
+/// Parses a PPU reference artifact from JSON.
 ///
 /// Facts: `testing.differential.generated_cases`.
+///
+/// # Errors
+///
+/// - Returns a parse error if `json` does not describe a PPU reference artifact.
+/// - Returns a validation error if the artifact violates its schema or provenance requirements.
 pub fn parse_reference_json(json: &str) -> Result<PpuReferenceArtifact, PpuReferenceError> {
     let artifact: PpuReferenceArtifact = serde_json::from_str(json)?;
     artifact.validate()?;

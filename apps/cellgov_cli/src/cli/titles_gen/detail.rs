@@ -48,7 +48,7 @@ pub(crate) fn detail_page_path(content_id: &str) -> PathBuf {
     PathBuf::from(DETAIL_DIR).join(format!("{content_id}.md"))
 }
 
-/// Reserves `README.md` case-insensitively to protect the index on case-folding filesystems.
+/// Rejects page names that match `README.md` without regard to ASCII case, to protect the index.
 pub(crate) fn page_name_safe(content_id: &str) -> bool {
     !content_id.is_empty()
         && content_id != "."
@@ -59,7 +59,9 @@ pub(crate) fn page_name_safe(content_id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
-/// Renders the grid with a backlink to the index for this title.
+/// Renders a title page with a link to its parent index.
+///
+/// Firmware titles link to the firmware index. Game titles link to the title matrix.
 pub(crate) fn render(docs: &TitleDocs<'_>) -> String {
     let title = docs.title;
     let back = if docs.ships_in_firmware() {
@@ -88,7 +90,6 @@ fn render_grid(docs: &TitleDocs<'_>) -> String {
         docs.cells.iter().map(|c| (&c.key, &c.result)).collect();
     let firmwares: BTreeSet<&str> = docs.cells.iter().map(|c| c.key.fw.as_str()).collect();
 
-    // Firmware-shipped titles have a firmware axis only.
     let games = game_versions(docs);
     let mut out = match games.as_slice() {
         [] => vec!["| fw | result |".to_string(), "| --- | --- |".to_string()],
@@ -112,7 +113,7 @@ fn render_grid(docs: &TitleDocs<'_>) -> String {
 }
 
 /// Lists declared game versions with `base` first, regardless of update sort order.
-/// Firmware-shipped titles have no game versions.
+/// The list is empty for titles that ship in firmware.
 fn game_versions<'a>(docs: &'a TitleDocs<'_>) -> Vec<&'a str> {
     let declared: BTreeSet<&str> = docs
         .cells

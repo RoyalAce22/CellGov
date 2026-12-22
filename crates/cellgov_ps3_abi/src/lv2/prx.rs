@@ -1,5 +1,4 @@
 //! Module options and error codes for `sys_prx`.
-//!
 //! The PRX error range is separate from [`crate::lv2::errno`].
 
 /// The module id does not name a loaded module.
@@ -9,7 +8,7 @@
 /// answers it for a name no module carries.
 pub const CELL_PRX_ERROR_UNKNOWN_MODULE: u32 = 0x8001_112E;
 
-/// Maximum bytes `_sys_prx_get_module_id_by_name` compares against the module-info name.
+/// Maximum number of bytes that `_sys_prx_get_module_id_by_name` compares against the module-info name.
 pub const MODULE_NAME_MAX: usize = 28;
 /// The module is not started.
 ///
@@ -48,9 +47,8 @@ pub const CELL_PRX_ERROR_CAN_NOT_STOP: u32 = 0x8001_1136;
 /// value and takes it as success.
 pub const CELL_PRX_ERROR_ELF_IS_REGISTERED: u32 = 0x8001_1910;
 
-/// Sign-extends the 32-bit code to the syscall result width.
-///
-/// Source: `lv2_prx_states`.
+/// Sign-extends the 32-bit PRX code to 64 bits for the syscall result.
+/// The `lv2_prx_states` console capture shows this result width.
 pub const fn return_code(code: u32) -> u64 {
     code as i32 as i64 as u64
 }
@@ -97,7 +95,8 @@ pub mod start_stop_option {
     /// reaches the report phase.
     pub const NO_ENTRY: u64 = u64::MAX;
 
-    // Check each form's extent once before forming individual field addresses.
+    // The dispatcher checks each layout's full extent for address overflow.
+    // The assertions keep each accessed field within that extent.
     const _: () = assert!(RES_OFFSET as u64 + 8 == MIN_SIZE);
     const _: () = assert!(CMD_OFFSET < RES_OFFSET && ENTRY_OFFSET < RES_OFFSET);
     const _: () = assert!(SIZE_OFFSET == 0);
@@ -160,7 +159,8 @@ pub mod get_module_list_option {
     /// and answers CELL_OK without a fill for 0, 1 and 4.
     pub const FLAG_FILL_LIST: u64 = 0x2;
 
-    // The dispatcher checks `TOUCHED_LEN` once, then forms field addresses.
+    // The dispatcher checks address overflow once for `TOUCHED_LEN`.
+    // The assertions keep each accessed field within that extent.
     const _: () = assert!(MAX_OFFSET + COUNT_SIZE <= TOUCHED_LEN);
     const _: () = assert!(COUNT_OFFSET + COUNT_SIZE <= TOUCHED_LEN);
     const _: () = assert!(IDLIST_OFFSET + ID_SIZE <= TOUCHED_LEN);
@@ -206,7 +206,8 @@ pub mod register_module_option {
     /// reads. The tail from here to [`SIZE`] stays untouched.
     pub const TOUCHED_LEN: u32 = 0x28;
 
-    // The dispatcher checks `TOUCHED_LEN` once, then forms field addresses.
+    // The dispatcher checks address overflow once for `TOUCHED_LEN`.
+    // The assertions keep each accessed field within that extent.
     const _: () = assert!(TYPE_OFFSET + core::mem::size_of::<u64>() as u32 <= TOUCHED_LEN);
     const _: () = assert!(STUB_EA_OFFSET + core::mem::size_of::<u32>() as u32 <= TOUCHED_LEN);
     const _: () = assert!(STUB_SIZE_OFFSET + core::mem::size_of::<u32>() as u32 == TOUCHED_LEN);

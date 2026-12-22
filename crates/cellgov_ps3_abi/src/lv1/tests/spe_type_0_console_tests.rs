@@ -17,12 +17,12 @@ fn type_0_calls() -> Vec<&'static GameOsSpeCall> {
     game_os_spe_calls_at("4.93", 0x8000_0000_0003_56dc).collect()
 }
 
-/// The stock TOC slot holds the array's address
-/// [OFW-4.93 lv2_kernel a:0x8000000000348bc8], and the word at +0 is
-/// `bi.spun`, the count of the kernel's loop
-/// [OFW-4.93 lv2_kernel a:0x8000000000038794-0x80000000000387c8].
 #[test]
 fn each_type_0_call_has_the_captured_spe_id_in_loop_order() {
+    // The stock TOC slot holds the array's address
+    // [OFW-4.93 lv2_kernel a:0x8000000000348bc8], and the word at +0 is
+    // `bi.spun`, the count of the kernel's loop
+    // [OFW-4.93 lv2_kernel a:0x8000000000038794-0x80000000000387c8].
     assert_eq!(captured("array"), 0x8000_0000_003d_e0c8, "stock slot");
     let calls = type_0_calls();
     assert!(!calls.is_empty());
@@ -38,10 +38,9 @@ fn each_type_0_call_has_the_captured_spe_id_in_loop_order() {
     }
 }
 
-/// The kernel keeps the outlet id of each class that `get_spe_irq_outlet`
-/// returns [OFW-4.93 lv2_kernel a:0x8000000000035770-0x800000000003579c].
 #[test]
 fn each_type_0_calls_outlets_have_the_captured_ids_after_its_spe_id() {
+    // Facts: `lv1.spe.4_93_kernel_s_calls_of_construct_logical_spe.4`.
     let calls = type_0_calls();
     assert!(!calls.is_empty());
     assert_eq!(calls.len() as u64, captured("counts") >> 32, "bi.spun");

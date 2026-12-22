@@ -1,9 +1,7 @@
-//! Builds the `cellgov` CLI for PS3 title installation, boot, and comparison.
-//! This crate owns arguments, dispatch, presentation and process handling.
-//! Put domain logic in its library crate if it needs no argument parsing, direct
-//! terminal output, process control, or CLI error and exit types.
-//! `cli::reference` uses the command tree for help examples, the CLI reference,
-//! and shell completions. The CLI also owns anchor paths and title-page generation.
+//! Builds the `cellgov` command line for PS3 title installation, boot, and comparison.
+//! The CLI owns command dispatch and presentation.
+//! It also manages process exit, anchor paths, and title-page generation.
+//! The command tree in `cli::reference` supplies command help, the CLI reference, and shell completions.
 
 #![allow(
     clippy::print_stdout,
@@ -256,7 +254,7 @@ fn dispatch_dev(
 ///
 /// # Errors
 ///
-/// Returns an error if the command needs an empty VFS root override.
+/// Returns an error if `--output` is absent and the command cannot resolve the PS3 VFS root.
 fn store_root(
     output: &parse::VfsOutput,
     vfs_flag: Option<&Path>,

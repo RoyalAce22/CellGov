@@ -11,9 +11,9 @@ pub enum SyscallClassification {
         /// LV2 syscall number from `r11`.
         number: u64,
     },
-    /// Identifies a number outside the LV2 table and CellGov's unresolved-import range.
+    /// Identifies a reserved or out-of-table syscall number.
     NoSuchSyscall {
-        /// Raw `r11` at or past the LV2 table boundary.
+        /// Raw syscall number from `r11`.
         r11: u64,
     },
     /// Routes to the unresolved-import diagnostic dispatch.
@@ -34,7 +34,7 @@ pub enum SyscallClassification {
     },
 }
 
-/// Classifies nonzero LEV as [`SyscallClassification::Hypercall`] without decoding `r11`.
+/// If LEV is nonzero, classifies the instruction as [`SyscallClassification::Hypercall`] without decoding `r11`.
 #[inline]
 pub const fn classify(lev: u8, r11: u64) -> SyscallClassification {
     if lev != 0 {

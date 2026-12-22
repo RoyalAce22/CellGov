@@ -6,7 +6,8 @@ use cellgov_event::UnitId;
 
 impl ThreadGroupTable {
     /// Read the signal configuration of an initialized thread.
-    /// Outside `Running`, use the saved value. In `Running`, prefer the live value when present.
+    /// The method returns the live value when the group is running and the slot has one.
+    /// The method returns the saved value in all other cases.
     pub fn signal_config(&self, thread_id: u32) -> Option<u64> {
         let (group_id, slot) = self.slot_of_thread(thread_id)?;
         let group = self.groups.get(group_id)?;
@@ -18,7 +19,7 @@ impl ThreadGroupTable {
     }
 
     /// Set the signal configuration of an initialized thread.
-    /// Update the live value in `Running` and the saved value otherwise.
+    /// If the group is running, the method updates the live value. Otherwise, it updates the saved value.
     /// An unknown thread ID returns `false`.
     pub fn set_signal_config(&mut self, thread_id: u32, value: u64) -> bool {
         let Some((group_id, slot)) = self.slot_of_thread(thread_id) else {
@@ -41,9 +42,13 @@ impl ThreadGroupTable {
         }
     }
 
-    /// Save a signal value when the caller finds no live unit for the thread.
-    /// The saved configuration for this register selects OR mode or replacement.
-    /// An unknown thread ID or an index outside `0..=1` returns `false`.
+    /// Saves a signal value in the mode that the saved configuration selects for this register.
+    ///
+    /// Call this method only when the thread has no live unit.
+    /// The method returns `false` in these cases:
+    ///
+    /// - No initialized thread has `thread_id`.
+    /// - `register` is outside `0..=1`.
     pub fn save_signal(&mut self, thread_id: u32, register: u8, value: u32) -> bool {
         let Some((group_id, slot)) = self.slot_of_thread(thread_id) else {
             return false;

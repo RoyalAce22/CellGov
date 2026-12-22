@@ -43,10 +43,9 @@ fn an_absent_tree_holds_nothing() {
     assert_eq!(size.unreadable, 0);
 }
 
-/// A plain file refuses `read_dir`, so it stands in for any path the
-/// walk cannot enumerate.
 #[test]
 fn a_path_the_walk_cannot_read_is_counted_rather_than_dropped() {
+    // `read_dir` rejects a regular file even when the file is readable.
     let dir = cellgov_testkit::scratch::scratch_labeled("read_refused");
     let not_a_dir = dir.join("plain-file");
     std::fs::write(&not_a_dir, [0u8; 7]).expect("write");
@@ -56,7 +55,6 @@ fn a_path_the_walk_cannot_read_is_counted_rather_than_dropped() {
     assert_eq!(size.unreadable, 1, "a refused directory is named, not zero");
 }
 
-/// Only Unix creates a symlink without an elevated process.
 #[cfg(unix)]
 #[test]
 fn an_entry_the_walk_does_not_follow_is_counted_rather_than_dropped() {

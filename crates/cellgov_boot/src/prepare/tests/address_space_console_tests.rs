@@ -62,9 +62,6 @@ fn rsx_local_memory_maps_inside_the_rsx_region_as_on_the_console() {
     assert_eq!(w[45], 0, "the local base is mapped");
 }
 
-/// The console maps RSX local memory read-write once a context is
-/// allocated: a word written there reads back. CellGov keeps the region
-/// reserved unless the title's manifest opts into the RSX mirror.
 #[test]
 fn a_write_to_rsx_local_memory_stores_on_the_console_and_needs_the_mirror_here() {
     let w = words();

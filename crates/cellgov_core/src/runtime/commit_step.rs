@@ -619,17 +619,14 @@ impl Runtime {
         }
     }
 
-    /// Land each effect the advance pass queued, in FIFO order.
+    /// Lands advance-pass effects in FIFO order.
     ///
-    /// Each write lands through the host write path, which clears every
-    /// reservation that covers its bytes. So a `stwcx.` that a later step
-    /// judges fails when the RSX wrote into its granule first.
+    /// Host writes clear reservations that cover the written bytes.
     /// [PPC-Book2 p:10 s:1.7.3.1] a store by another mechanism into the
     /// granule loses the reservation.
     ///
-    /// A driver-queue flag word holds its bits when the set reference
-    /// behind the method lands, as the reference console's
-    /// `rsx_driver_queue_flags` capture reads them.
+    /// The `rsx_driver_queue_flags` console capture shows that the flag word retains
+    /// its bits when the later set-reference method lands.
     fn land_rsx_advance_effects(&mut self, queued: &[Effect], label_base: u32) {
         for effect in queued {
             match *effect {

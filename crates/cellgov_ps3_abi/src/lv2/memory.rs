@@ -9,14 +9,14 @@
 // moves it.
 pub const USER_MEMORY_TOTAL: u32 = 0x0D10_0000;
 
-/// `ipc_key` sentinel meaning "not process-shared" for
-/// `sys_mmapper_allocate_shared_memory` (332 / 362); liblv2 passes it
-/// on the keyless allocation path.
+/// Selects keyless allocation when used as `ipc_key` in `sys_mmapper_allocate_shared_memory` (332 / 362).
+/// `liblv2` passes this value for a segment with no shared key.
 ///
 /// Facts: `lv2.memory.keyless_allocation`.
 pub const SYS_MMAPPER_NO_SHM_KEY: u64 = 0xffff_0000_0000_0000;
 
-/// Granule for `sys_mmapper_allocate_address` sizes. A size outside this multiple gives `CELL_EALIGN`.
+/// Size granule for `sys_mmapper_allocate_address`.
+/// A size that is not a multiple of this granule gives `CELL_EALIGN`.
 ///
 /// Facts: `lv2.memory.area_size`.
 pub const VM_AREA_GRANULE: u64 = 0x1000_0000;
@@ -33,7 +33,8 @@ pub const VM_AREA_GRANULE: u64 = 0x1000_0000;
 // EALIGN for 0x3000.
 pub const VM_AREA_ALIGNMENTS: [u64; 4] = [0x1000_0000, 0x2000_0000, 0x4000_0000, 0x8000_0000];
 
-/// Granule `sys_memory_container_create` rounds the requested size down to.
+/// Size granule for `sys_memory_container_create`.
+/// The syscall truncates the requested size to a multiple of this granule.
 ///
 /// Requests below one granule give `CELL_ENOMEM`.
 ///

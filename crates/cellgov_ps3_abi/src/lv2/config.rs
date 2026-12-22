@@ -7,7 +7,7 @@
 /// Source: `lv2_config_listener_shapes`.
 pub const SYS_CONFIG_SERVICE_PADMANAGER: u64 = 0x11;
 
-/// Second LV2 pad-manager service. A listener can receive events without a data buffer.
+/// Second LV2 pad-manager service. See [`SYS_CONFIG_SERVICE_PADMANAGER`] for listeners without a data buffer.
 ///
 /// Facts: `lv2.config.secondary_pad_event`.
 pub const SYS_CONFIG_SERVICE_PADMANAGER2: u64 = 0x12;
@@ -26,7 +26,7 @@ pub const SYS_CONFIG_SERVICE_USER_LIBPAD: u64 = SYS_CONFIG_SERVICE_USER_BASE + 1
 /// pad manager receives the pad's event (`lv2_config_service_records`).
 pub const SYS_CONFIG_SERVICE_LISTENER_ONCE: u32 = 0;
 
-/// A repeating listener receives each matching registration and unregistration.
+/// A repeating listener receives an event for each change to a matching service registration.
 pub const SYS_CONFIG_SERVICE_LISTENER_REPEATING: u32 = 1;
 
 /// `sys_event_t.source` for a service registration event, as the
@@ -72,7 +72,7 @@ pub const SYS_CONFIG_PADMANAGER_DS3_DESCRIPTOR: [u8; 26] = [
 /// settles; the rest differ per controller.
 pub const SYS_CONFIG_PADMANAGER_DS3_DESCRIPTOR_CAPTURED: usize = 15;
 
-/// Exact length of a pad-manager listener's data buffer when it supplies one.
+/// Exact size in bytes of an optional pad-manager listener data buffer.
 ///
 /// Facts: `lv2.config.listener_buffer_size`.
 pub const SYS_CONFIG_PADMANAGER_LISTENER_DATA_LEN: usize = 26;

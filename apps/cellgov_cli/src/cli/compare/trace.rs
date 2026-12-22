@@ -156,11 +156,11 @@ pub(crate) fn run_zoom(
     }
 }
 
-/// The zoom report for a step both windows hold; `label` names the SPU
-/// unit, or is empty for the PPU.
+/// Prints the zoom report for a step present in both windows.
 ///
-/// Pass preformatted `rows` at the unit's register width.
-/// The PC is outside the fingerprint, so empty `rows` can still show a PC mismatch.
+/// Use an empty `label` for the PPU. For an SPU, use its unit label.
+/// Format `rows` at the unit's register width. If the PCs differ, the report
+/// shows the mismatch even when `rows` is empty.
 fn print_zoom_found(
     label: &str,
     step: u64,

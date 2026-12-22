@@ -123,7 +123,10 @@ impl FuzzFindingArtifact {
     ///
     /// # Errors
     ///
-    /// Refuses an incompatible configuration, source, or replay path.
+    /// Returns an error if:
+    ///
+    /// - `artifact_path` is not UTF-8.
+    /// - The constructed artifact fails [`Self::validate`].
     ///
     /// Facts: `testing.evaluation.report_parameters`.
     pub fn from_finding(

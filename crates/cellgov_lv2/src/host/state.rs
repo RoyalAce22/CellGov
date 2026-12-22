@@ -26,7 +26,7 @@ use super::usbd::UsbdState;
 pub(in crate::host) struct Lv2State {
     pub(in crate::host) content: ContentStore,
     pub(in crate::host) groups: ThreadGroupTable,
-    /// Raw SPUs. The group table holds the limit set by `sys_spu_initialize`.
+    /// The group table holds the limit that `sys_spu_initialize` sets for Raw SPUs.
     pub(in crate::host) raw_spus: RawSpuTable,
     /// PPU threads. Their stacks form the child-stack allocator's live set.
     pub(in crate::host) ppu_threads: PpuThreadTable,
@@ -40,7 +40,7 @@ pub(in crate::host) struct Lv2State {
     pub(in crate::host) mmapper_handles: MmapperHandleTable,
     /// Process-shared memory IDs by IPC key. A repeat allocation with that key reuses the ID.
     pub(in crate::host) mmapper_ipc: cellgov_mem::lanes::LaneMap<u64, u32>,
-    /// Kernel SPU image IDs mapped to content handles. Zero marks a closed image and causes `CELL_ESRCH`.
+    /// Maps kernel SPU image IDs to content handles. A lookup of a closed image ID returns `CELL_ESRCH`. Zero marks a closed image.
     pub(in crate::host) spu_image_ids: cellgov_mem::lanes::LaneMap<u32, u32>,
     /// Reserved address areas by owner and base. Shared segments map inside these areas.
     pub(in crate::host) mmapper_areas:
@@ -48,18 +48,15 @@ pub(in crate::host) struct Lv2State {
     /// Mapped windows by owner and base. A live window prevents freeing its segment or reserved area.
     pub(in crate::host) mmapper_windows:
         cellgov_mem::lanes::LaneMap<(u32, u32), super::mmapper::MmapperWindow>,
-    /// Configuration services, listeners, and unread listener events.
     pub(in crate::host) config: ConfigTable,
-    /// AV manager UART replies, parked readers, and HDMI state.
     pub(in crate::host) uart: UartState,
-    /// USB host driver handles and parked event readers.
     pub(in crate::host) usbd: UsbdState,
-    /// Memory containers by ID, including memory charged to SPU groups and allocations.
+    /// Containers by ID. SPU thread groups and allocations can charge memory to the same container.
     pub(in crate::host) memory_containers:
         cellgov_mem::lanes::LaneMap<u32, super::memory::MemoryContainer>,
     /// Live memory blocks by base address. Blocks outside containers reduce available user memory.
     pub(in crate::host) memory_blocks: cellgov_mem::lanes::LaneMap<u32, super::memory::MemoryBlock>,
-    /// Per-process base of the 256 MiB region for 1 MiB pages. It persists after all blocks in it are freed.
+    /// Base of each process's 256 MiB region for 1 MiB pages. The process keeps the base after it frees the last block.
     pub(in crate::host) large_page_areas: cellgov_mem::lanes::LaneMap<u32, u32>,
     pub(in crate::host) lwmutexes: LwMutexTable,
     pub(in crate::host) mutexes: MutexTable,
@@ -69,7 +66,7 @@ pub(in crate::host) struct Lv2State {
     pub(in crate::host) event_flags: EventFlagTable,
     pub(in crate::host) conds: CondTable,
     pub(in crate::host) lwconds: crate::sync_primitives::LwCondTable,
-    /// Distinct lwmutexes each thread holds. Recursive acquires leave the count unchanged.
+    /// Number of distinct lwmutexes that each thread holds. Recursive acquires leave the count unchanged.
     pub(in crate::host) lwmutex_holds: cellgov_mem::lanes::LaneMap<PpuThreadId, u32>,
     pub(in crate::host) fs_store: FsStore,
     /// Loaded firmware modules. Syscall 480 can add stubs for missing entries.

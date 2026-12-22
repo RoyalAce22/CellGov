@@ -1,6 +1,5 @@
 //! Compares single-instruction PPU trace records with CellGov replay.
-//! Reports disagreements by decoded kind and explains when the console
-//! or architecture documents can settle them.
+//! Groups disagreements by the kind of PPU instruction and classifies each disagreement.
 //!
 //! Facts: `testing.differential.known_answer`.
 

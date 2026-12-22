@@ -12,7 +12,8 @@ impl Lv2Host {
     ///
     /// # Errors
     ///
-    /// `CELL_EBADF` if the file table lacks the descriptor. Directory descriptors belong to a separate table.
+    /// - `CELL_EBADF` if the file table lacks the descriptor. Directory descriptors belong to a separate table.
+    /// - `CELL_EFAULT` if the file store returns an unexpected error. This is an invariant break.
     pub(in crate::host) fn dispatch_fs_close(&mut self, fd: u32) -> Lv2Dispatch {
         match self.fs_store_mut().close_fd(fd) {
             Ok(()) => Lv2Dispatch::immediate(0),

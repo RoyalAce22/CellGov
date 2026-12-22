@@ -11,10 +11,9 @@ fn spec(addr: u64, len: u64) -> StoreWatchSpec {
     }
 }
 
-/// The patch set's hook writes this layout too. A change to the order
-/// or width of a field makes one reader misread the captures of both.
 #[test]
 fn a_record_packs_the_five_fields_at_their_documented_offsets() {
+    // The comparison hook writes the same field order and widths.
     let r = pack_record(
         0x0102_0304_0506_0708,
         0x1122_3344,

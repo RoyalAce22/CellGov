@@ -1,20 +1,5 @@
-//! Hypercall 171, `close_device`: lv1 closes a device of a bus that the
-//! calling partition holds open.
-//!
-//! The handler answers the call for these closes; see
-//! [`cellgov_ps3_abi::lv1::device_bus`]:
-//! - devices 0, 1 and 2 of bus 1;
-//! - the storage bus object, device -1 of bus 4, when the partition does
-//!   not hold it open;
-//! - each device of bus 4 above 6, other than -1, which lv1's access
-//!   check finds absent whatever the storage bus object holds;
-//! - the bus ids that the handler's checks refuse.
-//!
-//! lv1 finds each other device of buses 1 to 3, and devices 0 to 6 of
-//! bus 4, through state that CellGov does not model. A call for one of
-//! these devices is a refusal. lv1's close of the storage bus reads the
-//! state of the storage devices. So a close of a storage bus that the
-//! partition holds open is a refusal.
+//! Handles hypercall 171 (`close_device`) for devices on a partition's open buses.
+//! See [`close_device`] for the handler's model limits and [`cellgov_ps3_abi::lv1::device_bus`] for its device checks.
 
 use cellgov_mem::{DmaWindowChange, GuestMemory};
 use cellgov_ps3_abi::lv1::call::CLOSE_DEVICE;
@@ -92,8 +77,10 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///
 /// The call is a refusal if:
 /// - no image read shows the handler for `firmware`;
-/// - the partition holds the storage bus open;
-/// - the call names another device of a bus that passes the checks;
+/// - the partition holds the storage bus open, since lv1 reads the state of its storage devices;
+/// - the call targets a device that lv1 finds through unmodelled state:
+///   - devices 0 through 6 on bus 4;
+///   - devices on buses 1 through 3 other than bus 1 devices 0 through 2;
 /// - a valid page table entry in `storage` maps the device's MMIO (see [`maps_mmio`]).
 ///
 /// Facts: `hcall:close_device`, `topic:lv1.device_bus.close_function`,

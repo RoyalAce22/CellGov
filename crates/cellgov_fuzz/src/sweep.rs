@@ -184,8 +184,13 @@ pub enum FiniteSweepError<E: Error + 'static, S: Error + 'static> {
 ///
 /// # Errors
 ///
-/// Returns a typed refusal for invalid scheduling, failed workers or targets,
-/// sink failure, counter overflow, or cancellation.
+/// Returns [`FiniteSweepError`] for:
+///
+/// - Invalid worker count or cancellation offset.
+/// - Count overflow.
+/// - A target error.
+/// - A sink error or panic.
+/// - Cancellation after a proper prefix.
 pub fn sweep_finite<I, T, E, S>(
     domain: &[I],
     workers: usize,

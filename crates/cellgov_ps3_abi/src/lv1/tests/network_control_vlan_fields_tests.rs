@@ -34,11 +34,10 @@ fn bit_63_set_fails_every_selector_with_minus_6() {
     }
 }
 
-/// `clrlwi r0, r0, 31` at [OFW-4.93 lv1 a:0x244DE4] keeps bit 63 alone.
-/// Thus bits 60 and 61, which a wireless path tests
-/// [OFW-4.93 lv1 a:0x24DB84-0x24DB94], leave the table.
 #[test]
 fn a_capability_with_bit_63_clear_leaves_the_table() {
+    // `clrlwi r0, r0, 31` keeps only bit 63 [OFW-4.93 lv1 a:0x244DE4].
+    // A wireless path tests bits 60 and 61 [OFW-4.93 lv1 a:0x24DB84-0x24DB94].
     let capabilities = [0, 0xC, !1];
     assert_eq!(capabilities.len(), 3);
     for capability in capabilities {

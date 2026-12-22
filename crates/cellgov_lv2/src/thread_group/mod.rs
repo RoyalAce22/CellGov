@@ -1,5 +1,5 @@
-//! Manages SPU thread groups over their lifecycle.
-//! Group ids increase from 1. The table reserves 0.
+//! Manages SPU thread groups from creation to completion.
+//! The table assigns group IDs in order from 1 and reserves 0.
 
 mod errors;
 mod table;

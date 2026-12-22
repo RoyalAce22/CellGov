@@ -1,4 +1,4 @@
-//! Runs `boot bench-once` and reads its subprocess result.
+//! Starts a `boot bench-once` subprocess and reads its `BENCH_RESULT` line.
 
 use cellgov_compare::bench::{parse_bench_result, BenchBootResult, ParseBenchError};
 
@@ -80,7 +80,7 @@ pub(super) fn spawn_one_run(
                 eprintln!("warning: {warning}");
             }
             let r = parsed.result;
-            // Check that `--run-index` reached the child before attributing the result.
+            // The child reports the run index that the parent passes as `--run-index`.
             debug_assert_eq!(
                 r.run_index, opts.run_index,
                 "the child reported an index the parent did not ask for"

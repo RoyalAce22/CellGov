@@ -1,5 +1,5 @@
-//! Schedule exploration over a window of a composed title boot.
-//! [`cellgov_explore::explore_window`] uses a snapshot to reuse one composition across schedules.
+//! Uses one composed boot to explore schedules over a window.
+//! [`cellgov_explore::explore_window`] restores a snapshot for each alternate.
 
 use std::path::Path;
 use std::rc::Rc;
@@ -193,7 +193,8 @@ struct Window {
 }
 
 impl Window {
-    /// Counts the final refused commit or store beyond `baseline_steps`, which counts commits.
+    /// Returns the window's final runtime-step count.
+    /// A refused final commit or store adds one step to the baseline commit count.
     fn closed_at(&self, result: &ExplorationResult) -> usize {
         let uncommitted = usize::from(matches!(
             result.baseline_stop,
@@ -309,7 +310,7 @@ fn window_lines(window: &Window, result: &ExplorationResult) -> String {
         "model_refusals: {}\n",
         window.model_refusals(result)
     ));
-    // The exploration tallies below omit guest faults.
+    // The shared exploration report omits guest faults.
     out.push_str(&format!("guest_faults: {}\n", window.guest_faults(result)));
     let unserved = window.unserved(result);
     out.push_str(&format!("unserved: {unserved}\n"));

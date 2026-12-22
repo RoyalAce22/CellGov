@@ -1,8 +1,6 @@
 //! [`Lv2Dispatch`] packets tell the runtime how to complete an LV2 syscall.
-//! The caller's `UnitId` identifies the source implicitly. Wake and scheduling
-//! packets name affected peers by unit ID. Group termination also looks up
-//! joiners by group ID. A child process exit finishes the units that belong to
-//! that process. An exit from the boot process finishes every unit.
+//! The caller's `UnitId` identifies the source implicitly. Packets identify
+//! affected peer units by ID. Group termination looks up joiners by group ID.
 
 use std::collections::BTreeMap;
 
@@ -16,8 +14,7 @@ use crate::sync_primitives::EventPayload;
 pub enum Lv2Dispatch {
     /// Commit `effects` before writing `code` to r3.
     /// The runtime commits `effects` for every return code.
-    /// On error, supply only effects required by the syscall's error response,
-    /// such as the zero byte count from `sys_fs_write`.
+    /// On error, supply only effects that the syscall requires, such as the zero byte count from `sys_fs_write`.
     Immediate {
         /// Return code written to r3 (0 = `CELL_OK`).
         code: u64,
@@ -53,7 +50,7 @@ pub enum Lv2Dispatch {
     /// The source's r3 keeps its value.
     ///
     /// CellGov gives one waiter from each nonempty kernel lwmutex queue a
-    /// grant in lwmutex ID order. This keeps blocked peers moving after an exit.
+    /// grant in lwmutex ID order.
     /// The runtime resolves [`PendingResponse::LwMutexWake`] for each inheritor.
     PpuThreadExit {
         /// Exit value delivered to joiners (u64 BE at `status_out_ptr`).
@@ -72,7 +69,7 @@ pub enum Lv2Dispatch {
     /// 1. Commit `effects`.
     /// 2. Write `code` to the source's r3.
     /// 3. Apply `response_updates` to the pending response table.
-    /// 4. Resolve each woken unit's pending response before making it runnable.
+    /// 4. Resolve each woken unit's pending response, then make that unit runnable.
     ///
     /// # Invariants
     ///
@@ -177,7 +174,7 @@ pub enum Lv2Dispatch {
         /// The group's SPU units that were not finished at the terminate.
         finished_units: Vec<UnitId>,
     },
-    /// Apply the group's suspend or resume to its SPU units.
+    /// Hold or release the group's SPU units according to `suspended`.
     /// The runtime then writes zero to the source's r3.
     SpuGroupSuspension {
         /// The group's SPU units that have not finished.
@@ -229,7 +226,7 @@ pub enum Lv2Dispatch {
         /// Where the word goes, in the source's address space.
         value_ptr: u32,
     },
-    /// Complete [`Self::Immediate`] with additional `(gpr, value)` writes.
+    /// Extend [`Self::Immediate`] with register writes.
     /// See [`event_registers`] for the event queue receive ABI.
     ImmediateRegisters {
         /// Return code written to r3 (0 = `CELL_OK`).
@@ -267,7 +264,6 @@ pub fn event_registers(payload: &crate::sync_primitives::EventPayload) -> Vec<(u
 }
 
 /// PPC64-ABI seed values for a new child PPU thread.
-/// `entry_code` and `entry_toc` contain the words from the OPD.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PpuThreadInitState {
     /// First OPD word -- NIP for the child.
@@ -281,8 +277,9 @@ pub struct PpuThreadInitState {
     pub extra_args: [u64; 7],
     /// r1: 16-byte back-chain area at the top of the stack.
     pub stack_top: u64,
-    /// Value for r13, copied from the guest's `ppu_thread_param_t.tls` field.
-    /// The creating thread's wrapper provides the TLS block. Guest exit code uses this value to find its thread records.
+    /// Set r13 to the guest's `ppu_thread_param_t.tls` value.
+    /// The creating thread's wrapper provides the TLS block.
+    /// Guest exit code uses r13 to find its thread records.
     pub tls_base: u64,
     /// Loaded into LR; entered if the child returns from entry.
     pub lr_sentinel: u64,
@@ -361,8 +358,8 @@ pub enum Lv2BlockReason {
         /// Driver handle the wait was issued on.
         handle: u32,
     },
-    /// `sys_cond_wait` releases `mutex_id` before park.
-    /// [`PendingResponse::CondWakeReacquire`] tracks the mutex the caller needs before it resumes.
+    /// In `sys_cond_wait`, the caller releases `mutex_id` before it parks.
+    /// See [`PendingResponse::CondWakeReacquire`] for the reacquisition contract.
     Cond {
         /// Target cond variable id.
         id: u32,
@@ -371,7 +368,7 @@ pub enum Lv2BlockReason {
         /// Which mutex table `mutex_id` names (distinct id spaces).
         mutex_kind: CondMutexKind,
     },
-    /// `_sys_lwcond_queue_wait` releases `lwmutex_id` before park.
+    /// In `_sys_lwcond_queue_wait`, the caller releases `lwmutex_id` before it parks.
     ///
     /// A signal does one of these:
     ///
@@ -399,7 +396,7 @@ pub struct ExpiredWait {
     pub effects: Vec<Effect>,
 }
 
-/// Completion for a parked PPU, keyed by its `UnitId` in the runtime's syscall response table.
+/// The runtime stores the completion for each parked PPU under its `UnitId`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PendingResponse {
     /// On wake, set r3 = `code`. No out-pointer writes.
@@ -447,7 +444,7 @@ pub enum PendingResponse {
         /// Payload that the send-side response update supplies.
         payload: Option<EventPayload>,
     },
-    /// At wake, write `observed` as a big-endian `u64` to `result_ptr` and set r3 to zero.
+    /// At wake, write `observed` as a big-endian `u64` to `result_ptr`. Set r3 to zero.
     /// `sys_event_flag_set` supplies `observed` through a response update.
     EventFlagWake {
         /// Guest out-pointer receiving `observed` (u64 BE).
@@ -457,7 +454,7 @@ pub enum PendingResponse {
     },
     /// Return `CELL_ECANCELED` to a waiter that `sys_event_flag_cancel` wakes.
     ///
-    /// If `result_ptr` is nonzero, the runtime writes the same big-endian `u64` pattern in each waiter's address space.
+    /// If `result_ptr` is nonzero, write the big-endian `u64` pattern in each waiter's address space.
     /// The host captures that pattern once at cancellation.
     EventFlagCancelWake {
         /// Guest out-pointer receiving `observed` (u64 BE).
@@ -465,9 +462,9 @@ pub enum PendingResponse {
         /// Flag pattern captured once at cancel time.
         observed: u64,
     },
-    /// Tracks the mutex the waiter must reacquire before returning from `sys_cond_wait`.
+    /// Tracks the mutex that the waiter must reacquire before it returns from `sys_cond_wait`.
     /// The host handles reacquisition on signal or timeout and stages a `ReturnCode`.
-    /// If the mutex is held, the waiter moves to its queue with that response pending.
+    /// If another thread holds the mutex, the waiter moves to its queue with that response pending.
     ///
     /// # Invariant
     ///

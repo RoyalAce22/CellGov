@@ -3,11 +3,9 @@ use std::rc::Rc;
 
 use super::{FsError, MountFiles, NoMountFiles};
 
-/// One read-only mount: a guest-path prefix served from an ordered
-/// list of host roots.
+/// A read-only mount maps a guest path prefix to host roots in probe order.
 ///
-/// Construction requires a prefix that starts with `/` and at least one host root.
-/// Dispatch uses the mount to read host files and list directories.
+/// See [`Self::with_roots`] for constructor validation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FsMount {
     /// Guest path prefix. The constructor trims trailing slashes except for `/`.
@@ -59,7 +57,7 @@ impl FsMount {
     }
 }
 
-/// Mounts in registration order and the [`MountFiles`] backend for their roots.
+/// Mounts in registration order and the [`MountFiles`] file source for their roots.
 /// The first matching mount resolves the path.
 #[derive(Debug, Clone)]
 pub struct FsMountTable {
@@ -106,8 +104,8 @@ impl FsMountTable {
 
     /// Returns one host path per root of the first matching mount, in probe order.
     ///
-    /// The caller checks which candidate exists. Resolution skips empty and `.`
-    /// segments.
+    /// The caller checks which candidate exists. Resolution skips empty and `.` segments.
+    /// Returns `None` when no mount matches.
     ///
     /// # Errors
     ///

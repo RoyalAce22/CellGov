@@ -47,11 +47,10 @@ fn storage_search_keys() -> [RepositoryKey; 5] {
     ]
 }
 
-/// The kernel's accessor builds `bus` with the bus index and then `id`
-/// before its call of the read wrapper
-/// [OFW-4.93 lv2_kernel a:0x8000000000096214-0x80000000000962b8].
 #[test]
 fn the_served_bus_0_id_key_is_the_words_the_4_93_kernel_builds() {
+    // The kernel builds the repository key from `bus`, the bus index and `id`.
+    // [OFW-4.93 lv2_kernel a:0x8000000000096214-0x80000000000962b8].
     let served: Vec<RepositoryKey> = NODES
         .iter()
         .map(|node| node.key)
@@ -104,11 +103,10 @@ fn each_storage_search_node_answers_its_unread_node_row_and_cites_it() {
     }
 }
 
-/// The storage bus search stops at the first bus of type 5
-/// [OFW-4.93 lv2_kernel a:0x8000000000287218-0x8000000000287220]. No bus
-/// of 0 to 3 has that type, so the search goes on to bus 4.
 #[test]
 fn each_bus_of_0_to_3_answers_its_captured_type_and_id_and_no_captured_type_is_5() {
+    // The storage bus search stops at the first bus of type 5
+    // [OFW-4.93 lv2_kernel a:0x8000000000287218-0x8000000000287220].
     let rows: Vec<Vec<String>> = bus_rows("node.tsv")
         .into_iter()
         .chain(bus_rows("unread_node.tsv"))
@@ -137,10 +135,9 @@ fn each_bus_of_0_to_3_answers_its_captured_type_and_id_and_no_captured_type_is_5
     }
 }
 
-/// The 4.93 boot sends no read of the other bus 0, 2 and 3 nodes that
-/// `unread_node.tsv` holds.
 #[test]
 fn every_unread_node_row_outside_the_storage_search_stays_refused() {
+    // The 4.93 boot skips the remaining bus 0, 2 and 3 nodes in `unread_node.tsv`.
     let searched: Vec<[u64; 4]> = storage_search_keys()
         .iter()
         .map(|key| [key.n1, key.n2, key.n3, key.n4])

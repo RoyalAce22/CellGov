@@ -12,10 +12,9 @@ fn flash(third: &[u8]) -> RepositoryKey {
     }
 }
 
-/// The 4.93 kernel builds these words in r3 to r7 before its `sc`
-/// [OFW-4.93 lv2_kernel a:0x8000000000050ddc-0x8000000000050e10].
 #[test]
 fn the_served_flash_ext_key_is_the_words_the_4_93_kernel_builds() {
+    // [OFW-4.93 lv2_kernel a:0x8000000000050ddc-0x8000000000050e10].
     let served: Vec<RepositoryKey> = NODES
         .iter()
         .map(|node| node.key)
@@ -41,13 +40,13 @@ fn the_4_93_flash_ext_node_answers_the_values_of_the_lv1_capture_and_cites_it() 
     assert_node_answers_capture(&row, &flash(b"ext"), FLASH_EXT_CAPTURE);
 }
 
-/// The kernel's `sys.flash.ext` reader returns 1 only when bit 1 of the
-/// value is clear
-/// [OFW-4.93 lv2_kernel a:0x8000000000050e30-0x8000000000050e38]. Only a
-/// return of 1 leads to the `sys.flash.boot` read
-/// [OFW-4.93 lv2_kernel a:0x800000000004f23c-0x800000000004f24c].
 #[test]
 fn bit_1_of_the_4_93_flash_ext_value_is_set_and_no_flash_boot_node_is_served() {
+    // The kernel's `sys.flash.ext` reader returns 1 only when bit 1 of the
+    // value is clear
+    // [OFW-4.93 lv2_kernel a:0x8000000000050e30-0x8000000000050e38]. Only a
+    // return of 1 leads to the `sys.flash.boot` read
+    // [OFW-4.93 lv2_kernel a:0x800000000004f23c-0x800000000004f24c].
     let ext = lookup(&flash(b"ext"), "4.93").expect("a 4.93 row for sys.flash.ext");
     assert_eq!(ext.v1 & 2, 2);
     assert!(lookup(&flash(b"boot"), "4.93").is_none());

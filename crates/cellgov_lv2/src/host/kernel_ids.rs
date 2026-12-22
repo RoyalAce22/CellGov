@@ -8,10 +8,9 @@ use cellgov_ps3_abi::lv2::kernel_id::{
 
 use cellgov_ps3_abi::lv2::process::BOOT_PROCESS_PID;
 
-/// Mask for the combined slot and generation below the class byte.
 const SLOT_GENERATION_MASK: u32 = (1 << CLASS_SHIFT) - 1;
 
-/// A slot retained even after its last ID is released.
+/// The table keeps a slot after release of its last ID.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Slot {
     /// The generation the slot's next id takes.
@@ -29,8 +28,10 @@ impl LaneValue for Slot {
 
 /// Tracks live kernel IDs and their slot generations across all host processes.
 ///
-/// Allocation takes the lowest free slot. Release advances its generation. The `kernel_id` captures show both.
-/// If all slots are occupied, allocation takes the least occupied slot, breaking ties by slot number.
+/// Allocation takes the lowest free slot. Release sets the slot generation to the released ID's
+/// generation plus one, with wraparound. The `kernel_id` captures show both rules.
+/// If every slot holds a live ID, allocation uses the slot with the fewest live IDs.
+/// Ties go to the lowest slot number. This fallback is CellGov's rule.
 /// Each process has its own [`MAX_LIVE_IDS`] limit.
 #[derive(Debug, Clone)]
 pub(in crate::host) struct KernelIdTable {

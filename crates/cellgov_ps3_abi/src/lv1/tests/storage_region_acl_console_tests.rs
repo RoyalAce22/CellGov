@@ -61,11 +61,9 @@ fn each_captured_access_list_is_the_modelled_list() {
     assert_eq!(acl.len(), entry_words, "acl.tsv holds only entry words");
 }
 
-/// The manager's function loads the region object at +24 of a zero head
-/// for region 0 and the link at +8 for the others, and a load of 0 gives
-/// the no-entry status [OFW-4.93 lv1 a:0x25B564-0x25B5A0].
 #[test]
 fn an_empty_region_list_gives_no_entry_where_lv1_loads_zero() {
+    // [OFW-4.93 lv1 a:0x25B564-0x25B5A0]
     let empty = words(REGION_ACL_CAPTURE, &["empty_list.tsv"]);
     assert_eq!(empty.keys().copied().collect::<Vec<u64>>(), [8, 24]);
     let device = DeviceAccess {

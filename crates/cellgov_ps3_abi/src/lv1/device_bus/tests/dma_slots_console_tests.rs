@@ -97,11 +97,11 @@ fn device_1_row() -> GameOsDmaRegion {
     first.expect("a device 1 row")
 }
 
-/// The lookup gives device 1 the code 3 [OFW-4.93 lv1 a:0x235DA4-0x235DAC],
-/// which selects +56 of the system bus object
-/// [OFW-4.93 lv1 a:0x22B838-0x22B844].
 #[test]
 fn the_slot_objects_device_is_the_open_device_that_the_access_check_finds() {
+    // The lookup gives device 1 the code 3 [OFW-4.93 lv1 a:0x235DA4-0x235DAC],
+    // which selects +56 of the system bus object
+    // [OFW-4.93 lv1 a:0x22B838-0x22B844].
     let system_bus = slots("system_bus.tsv");
     let bus_object = system_bus[&SYSTEM_BUS_GLOBAL];
     assert_eq!(system_bus[&(bus_object + 56)], device());
@@ -144,11 +144,11 @@ fn the_device_1_row_heads_the_devices_list_and_holds_its_first_slot() {
     assert_eq!(row.address, 0xC000_0000);
 }
 
-/// The slot function takes the first free slot
-/// [OFW-4.93 lv1 a:0x23D54C-0x23D578] and stores the partition and the
-/// low word of the address [OFW-4.93 lv1 a:0x23D5D0-0x23D5FC].
 #[test]
 fn each_taken_slot_holds_the_region_of_its_place_in_the_list() {
+    // The slot function takes the first free slot
+    // [OFW-4.93 lv1 a:0x23D54C-0x23D578] and stores the partition and the
+    // low word of the address [OFW-4.93 lv1 a:0x23D5D0-0x23D5FC].
     let listed = listed_regions();
     let object = slot_object();
     let (valid, low, partitions) = (

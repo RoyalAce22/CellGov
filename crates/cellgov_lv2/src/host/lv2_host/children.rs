@@ -31,7 +31,11 @@ impl Lv2Host {
         self.state.groups.cancel_unregistered_start(group_id)
     }
 
-    /// Returns `Ok(Some(group_id))` when the notification finishes the group.
+    /// Records an SPU completion through [`crate::thread_group::ThreadGroupTable::notify_spu_finished`].
+    ///
+    /// # Errors
+    ///
+    /// See [`crate::thread_group::NotifySpuFinishedError`].
     pub fn notify_spu_finished(
         &mut self,
         unit_id: cellgov_event::UnitId,

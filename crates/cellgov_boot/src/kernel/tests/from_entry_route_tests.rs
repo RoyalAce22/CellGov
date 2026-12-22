@@ -14,12 +14,11 @@ fn runtime_declared(firmware: &str) -> Runtime {
     Runtime::new(mem, Budget::new(1), 1)
 }
 
-/// The console's repository gives interrupt 0 of device 1 of bus 1 the id
-/// 0x10, and interrupt 0 of device 2 the id 0x11
-/// (`tests/micro/lv1/lv1_repository_bus`, `node.tsv`). No source gives
-/// MasterInterruptEnable when the kernel starts, so each line is unknown.
 #[test]
 fn the_runtime_samples_each_companion_line_at_its_repository_interrupt() {
+    // The console capture records bus 1 interrupt 0 as ID 0x10 for device 1 and 0x11 for device 2
+    // (`tests/micro/lv1/lv1_repository_bus`, `node.tsv`).
+    // The model leaves MasterInterruptEnable unknown at kernel entry, so both request lines start unknown.
     let controllers: Vec<_> = OHCI_CONTROLLERS
         .iter()
         .filter(|c| c.firmware == "4.93")
@@ -51,7 +50,6 @@ fn the_runtime_samples_each_companion_line_at_its_repository_interrupt() {
     }
 }
 
-/// No firmware other than 4.93 has a companion controller.
 #[test]
 fn a_firmware_with_no_companion_controller_routes_no_line_in_the_runtime() {
     let mut rt = runtime_declared("3.70");

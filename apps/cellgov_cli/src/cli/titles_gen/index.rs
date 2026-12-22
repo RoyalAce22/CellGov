@@ -1,4 +1,5 @@
-//! Renders `docs/reference/titles/README.md` at each game's reference firmware and base install.
+//! Renders each game's reference cell in `docs/reference/titles/README.md` and
+//! totals coverage across all game cells.
 
 use std::collections::BTreeSet;
 

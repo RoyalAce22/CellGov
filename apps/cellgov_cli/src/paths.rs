@@ -1,5 +1,4 @@
 //! Shared boot anchor paths for `dev record-anchors` and `boot bench`.
-//! The title manifest sets the cap and checkpoint for each cell.
 
 use std::path::{Path, PathBuf};
 
@@ -13,7 +12,7 @@ pub(crate) use cellgov_boot::manifest::{
 pub(crate) const DEFAULT_FIXTURES_DIR: &str = "tests/fixtures";
 
 /// Returns the workspace root from build time.
-/// Check that the path exists before treating a missing anchor as unrecorded.
+/// Before treating an anchor as absent, verify that the workspace fixture directory exists.
 pub(crate) fn workspace_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }

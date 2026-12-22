@@ -18,7 +18,7 @@ impl Lv2Host {
         batch.reply(false, cid, av::PS3AV_STATUS_SUCCESS, &[]);
     }
 
-    /// Returns success and records a break for an unmodeled command.
+    /// Queues a success reply for an unmodelled command and records an invariant break.
     pub(super) fn cid_blind_ack(&mut self, cid: u32, _pkt: &[u8], batch: &mut ReplyBatch) {
         if batch.refuse_if_full(cid, 0) {
             return;
@@ -158,7 +158,6 @@ impl Lv2Host {
             self.state.uart.hdmi_res_set[usize::from(avport)] = false;
             batch.reply(true, cid, av::PS3AV_STATUS_SUCCESS, &[]);
         } else if avport == av::PS3AV_AVPORT_AVMULTI_0 {
-            // The command sends no reply until head B has a configuration.
             if self.state.uart.head_b_initialized {
                 batch.reply(true, cid, av::PS3AV_STATUS_SUCCESS, &[]);
             }

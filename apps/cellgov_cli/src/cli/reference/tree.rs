@@ -17,7 +17,7 @@ pub(crate) fn command_tree() -> clap::Command {
 }
 
 /// Attaches examples before clap builds its own `help` subcommand.
-/// Use the space-separated path below `cellgov` as the key.
+/// Pass the space-separated command path below `cellgov` as `path`.
 fn decorate(cmd: clap::Command, path: &str) -> clap::Command {
     let mut cmd = match examples::lines_for(path) {
         Some(lines) => cmd

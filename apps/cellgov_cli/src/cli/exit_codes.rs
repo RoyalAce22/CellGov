@@ -1,7 +1,7 @@
 //! The exit statuses every `cellgov` command shares.
 //!
-//! [`CONTRACT`] supplies the shared help text. Command-specific outcomes start
-//! at [`FIRST_COMMAND_SPECIFIC`] and belong in the command's help.
+//! [`CONTRACT`] supplies the shared help text. Use codes at or above
+//! [`FIRST_COMMAND_SPECIFIC`] for command-specific outcomes. List each code in that command's help.
 
 /// The operation ran and failed.
 pub(crate) const FAILED: i32 = 1;
@@ -32,7 +32,7 @@ pub(crate) const FIRST_COMMAND_SPECIFIC: i32 = 10;
 /// The value follows the coreutils convention of 128 + SIGPIPE.
 pub(crate) const BROKEN_PIPE: i32 = command_specific(141);
 
-/// Checks an exit code against the command-specific range.
+/// Returns a command-specific exit code after checking its lower bound.
 ///
 /// # Panics
 ///

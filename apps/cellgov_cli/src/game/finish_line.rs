@@ -1,4 +1,4 @@
-//! Selects a progress target from the comparable boot anchor and the step cap.
+//! Selects a progress target from the boot anchor and the step cap.
 
 use std::path::Path;
 
@@ -28,10 +28,13 @@ pub(crate) fn anchor_finish_line(
     anchor_steps_under(&workspace_root(), content_id, cell?)
 }
 
-/// The finish line a run can reach: `finish_line`, or `cap_remaining`,
-/// the loop steps the cap still allows, when that is fewer.
+/// Limits `finish_line` to the number of loop steps the cap still allows.
 ///
-/// A spent cap leaves no finish line.
+/// Returns `None` in any of these cases:
+///
+/// - No finish line was supplied.
+/// - The finish line is zero.
+/// - The cap allows no further steps.
 pub(crate) fn within_cap(finish_line: Option<u64>, cap_remaining: u64) -> Option<u64> {
     finish_line
         .map(|steps| steps.min(cap_remaining))
@@ -53,7 +56,7 @@ pub(crate) fn within_runtime_cap(
 fn anchor_steps_under(root: &Path, content_id: &str, cell: &CellKey) -> Option<u64> {
     match load_anchor(&boot_anchor_path(root, content_id, cell)) {
         Ok(anchor) => anchor.map(|summary| summary.steps),
-        // Direct runs have no anchor gate to report a malformed anchor.
+        // Direct runs report malformed anchors here because they have no anchor gate.
         Err(e) => {
             eprintln!("anchor: {e}; the bar counts with no finish line");
             None

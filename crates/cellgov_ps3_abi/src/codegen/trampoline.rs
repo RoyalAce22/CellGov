@@ -7,7 +7,7 @@
 /// [PPC-Book1 p:26 s:2.4.2 System Call Instruction] sc primary opcode = 17, SC-form.
 const SC_OPCODE: u32 = 17 << 26;
 
-/// User-mode LEV field value. Only bit 26 of the instruction is active.
+/// LEV value for a user-mode syscall.
 ///
 /// [PPC-Book1 p:26 s:2.4.2 System Call Instruction] bits 20:25 reserved; LEV occupies bit 26 (in app programs LEV=0).
 const SC_LEV_USER: u32 = 0 << 5;
@@ -17,7 +17,7 @@ const SC_LEV_USER: u32 = 0 << 5;
 /// [PPC-Book1 p:26 s:2.4.2 System Call Instruction] SC-form layout pins a 1 at bit 30.
 const SC_BIT_30_MANDATORY: u32 = 1 << 1;
 
-/// First `lis` immediate whose sign bit extends into the upper half of the GPR.
+/// First syscall number whose high half makes `lis` sign-extend into the upper half of the GPR.
 ///
 /// [PPC-Book1 p:51 s:3.3 Add Immediate Shifted] addis result is EXTS(SI||0x0000); SI bit 0 set sign-extends through the upper 32 bits in 64-bit mode.
 const LIS_SIGN_SAFE_LIMIT: u32 = 0x8000_0000;

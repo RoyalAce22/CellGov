@@ -65,7 +65,7 @@ pub(crate) fn run(
         return Err(CommandError::failed(format!("disasm: stdout flush: {e}")));
     }
 
-    // A boundary marker alone leaves the exit status successful.
+    // A boundary marker does not count as a decode error.
     if stats.decode_errors > 0 {
         return Ok(CommandExitCode::new(DECODE_ERROR_EXIT_CODE));
     }

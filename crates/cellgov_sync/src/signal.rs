@@ -65,7 +65,7 @@ impl SignalRegister {
         self.value
     }
 
-    /// Accumulate signals and return the full register value.
+    /// Returns the register value after the OR update.
     #[inline]
     pub fn or_in(&mut self, bits: u32) -> u32 {
         self.value |= bits;

@@ -1,4 +1,4 @@
-//! Registers the signal-notification registers that the commit pipeline updates.
+//! Holds the signal-notification registers that the commit pipeline updates.
 
 use crate::registry::Registry;
 use crate::signal::{SignalId, SignalRegister};

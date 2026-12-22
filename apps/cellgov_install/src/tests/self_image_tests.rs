@@ -242,10 +242,9 @@ fn a_plaintext_image_under_auto_policy_is_borrowed_through_without_consulting_th
     );
 }
 
-/// A plaintext image has no SELF headers to read an identity from, and
-/// never reaches the vault.
 #[test]
 fn a_plaintext_image_opens_with_no_identity_and_its_bytes_unchanged() {
+    // The plaintext image path does not consult the vault.
     let raw = plaintext_image();
     let image = open_ppu_image(raw.clone(), &KeyVault::empty(), KeyPolicy::AppOnly)
         .expect("plaintext passes through");

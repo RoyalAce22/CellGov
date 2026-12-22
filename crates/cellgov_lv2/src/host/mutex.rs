@@ -1,4 +1,4 @@
-//! LV2 dispatch for mutexes. The mutex table decides ownership, recursion, and waiter order in one acquire operation.
+//! Dispatches LV2 mutex calls.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
@@ -102,13 +102,14 @@ impl Lv2Host {
         caller
     }
 
-    /// Destroys a mutex when it has no owner, waiter, or condition variable binding.
+    /// Destroys a mutex and releases its ID.
     ///
     /// # Errors
     ///
     /// - `CELL_ESRCH` for an unknown ID.
     /// - `CELL_EBUSY` while the mutex has an owner or a waiter.
-    /// - `CELL_EPERM` while a condition variable binding remains. See [`MutexTable::bind_cond`](crate::sync_primitives::MutexTable::bind_cond).
+    /// - `CELL_EPERM` while a condition variable binding remains.
+    ///   See also [`MutexTable::bind_cond`](crate::sync_primitives::MutexTable::bind_cond).
     ///
     /// Facts: `lv2.mutex.destroy_shared_cond_binding`.
     pub(super) fn dispatch_mutex_destroy(&mut self, id: u32) -> Lv2Dispatch {
@@ -184,7 +185,7 @@ impl Lv2Host {
         let Some(caller) = self.mutex_caller(id, requester) else {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         };
-        // A recursive unlock transfers ownership only after the last hold ends.
+        // If nested holds remain, the thread keeps ownership.
         if self.state.mutexes.unlock_decrement(id, caller) {
             return Lv2Dispatch::immediate(0);
         }

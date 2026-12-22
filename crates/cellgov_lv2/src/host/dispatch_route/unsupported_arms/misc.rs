@@ -35,10 +35,9 @@ impl Lv2Host {
         Lv2Dispatch::immediate(u64::from(pid as u32 as u64 == own))
     }
 
-    /// Reports `CELL_OK` without performing the YCON operation.
+    /// Returns `CELL_OK` for the unmodelled YCON operation.
     ///
-    /// CellGov records each call. The kernel's answer to firmware calls
-    /// remains unknown.
+    /// CellGov records an invariant break for each call. The kernel's response to firmware calls is unestablished.
     pub(in crate::host::dispatch_route) fn dispatch_gamepad_ycon_if(&mut self) -> Lv2Dispatch {
         self.log_invariant_break(
             "dispatch.gamepad_ycon_if_stub",
@@ -50,7 +49,8 @@ impl Lv2Host {
         Lv2Dispatch::immediate(0)
     }
 
-    /// Records each call and returns `CELL_OK` without changing RSX state.
+    /// Returns `CELL_OK` and leaves RSX state unchanged.
+    /// CellGov records an invariant break for each call.
     /// The console capture reports `CELL_EINVAL` for package IDs 0 and `0xDEAD`.
     ///
     /// Facts: `lv2.rsx.attribute_unknown_package`.

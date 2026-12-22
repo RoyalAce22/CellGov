@@ -206,7 +206,7 @@ pub(crate) struct UninstallArgs {
 impl UninstallArgs {
     /// Resolves the uninstall scope, with the base as the default.
     ///
-    /// If callers set conflicting scope flags directly, this exits with a usage error.
+    /// If callers set conflicting scope flags directly, the command exits with a usage error.
     pub(crate) fn scope(&self) -> cellgov_install::game_uninstall::UninstallScope {
         use cellgov_install::game_uninstall::UninstallScope;
         match (&self.ver, self.updates, self.all) {

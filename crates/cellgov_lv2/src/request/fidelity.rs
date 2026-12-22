@@ -1,5 +1,5 @@
 //! Maps the fidelity of LV2 dispatch arms for `cellgov_lv2_archive`.
-//! Routing variants have no tag. The archive renders this map into
+//! Only dispatch arms have tags. The archive renders this map into
 //! `docs/reference/lv2/tables/arm.tsv`.
 
 use super::Lv2RequestKind;
@@ -56,9 +56,7 @@ impl ArmFidelity {
 
 /// Lists the dedicated arms for [`super::Lv2Request::Unsupported`].
 ///
-/// Keep the rows in sync with the `Unsupported` arms in
-/// `host/dispatch_route/dispatch.rs`. The
-/// `routed_unsupported_fidelity_table_matches_dispatch_exactly` test checks the match.
+/// Each row must match an `Unsupported` arm in `host/dispatch_route/dispatch.rs`.
 ///
 /// The arm identifier keys `arm.tsv`. The syscall number identifies its
 /// `lv2_syscalls!` entry in [`cellgov_ps3_abi::lv2::syscall`].
@@ -270,11 +268,9 @@ impl Lv2RequestKind {
             // - Class 0 SE for an invalid instruction or channel access.
             // - Class 2 B, which always reads as set.
             Lv2RequestKind::RawSpuSetIntStat | Lv2RequestKind::RawSpuGetIntStat => PartialState,
-            // CellGov stores and returns group priority. The scheduler has one
-            // runtime unit per SPU thread and does not use group priority.
+            // The scheduler does not use group priority.
             Lv2RequestKind::SpuThreadGroupSetPriority
             | Lv2RequestKind::SpuThreadGroupGetPriority => Modeled,
-            // Suspend and resume change which group units can run.
             // Yield leaves the runnable units unchanged.
             Lv2RequestKind::SpuThreadGroupSuspend
             | Lv2RequestKind::SpuThreadGroupResume
@@ -284,8 +280,8 @@ impl Lv2RequestKind {
             Lv2RequestKind::SpuThreadGroupConnectEvent | Lv2RequestKind::SpuThreadBindQueue => {
                 PartialState
             }
-            // CellGov has no group state for threads all waiting in the kernel.
-            // The console refuses termination with `CELL_ESTAT` in that state.
+            // CellGov checks the group state. It has no check for all threads waiting in the kernel.
+            // In that state, the console refuses termination with `CELL_ESTAT`.
             Lv2RequestKind::SpuThreadGroupTerminate => PartialState,
 
             // Deterministic guest time is the model.
@@ -359,7 +355,7 @@ impl Lv2RequestKind {
             | Lv2RequestKind::UsbdOpenPipe
             | Lv2RequestKind::UsbdOpenDefaultPipe
             | Lv2RequestKind::UsbdClosePipe => PartialState,
-            // The empty bus cannot match an entry in the product table.
+            // CellGov tracks product strings without a connected device.
             Lv2RequestKind::UsbdRegisterLdd | Lv2RequestKind::UsbdUnregisterLdd => PartialState,
             // The oracle acknowledges this without state.
             Lv2RequestKind::UsbdDetectEvent => AbiOnly,
@@ -376,13 +372,13 @@ impl Lv2RequestKind {
             | Lv2RequestKind::ConfigAddServiceListener
             | Lv2RequestKind::ConfigRegisterService => PartialState,
 
-            // CellGov reuses a freed base once the allocator reaches the region end.
+            // If the allocation does not fit at the aligned cursor, CellGov searches for a gap.
             Lv2RequestKind::MemoryAllocate | Lv2RequestKind::MemoryAllocateFromContainer => {
                 PartialState
             }
             Lv2RequestKind::MemoryFree => Modeled,
-            // Available memory accounts for live blocks and containers.
-            // Total memory is the game-mode cap.
+            // Total memory is the game-mode cap minus the size of live containers.
+            // Available memory is total memory minus live allocations outside containers.
             Lv2RequestKind::MemoryGetUserMemorySize => PartialState,
             // CellGov starts the container serial at 1.
             // The console shares the serial counter across processes.
@@ -396,16 +392,17 @@ impl Lv2RequestKind {
             // CellGov does not derive a separate SELF-header identity for the child.
             // Dispatch reports the trailing arguments without applying them.
             Lv2RequestKind::ProcessSpawn => PartialState,
-            // With an empty argument vector, exitspawn exits the process.
             // CellGov records requests to spawn a child and skips the spawn.
             Lv2RequestKind::ProcessExit2 => PartialState,
             // Firmware callers poll again after status 1 or 2.
-            // CellGov returns the live sentinel 0 or `CELL_ESRCH`.
+            // CellGov returns 2 for a live process or the boot process's parent.
+            // It returns `CELL_ESRCH` for an exited child or an unknown process.
             Lv2RequestKind::ProcessGetStatus => PartialState,
             // Real counts for modeled classes only.
             Lv2RequestKind::ProcessGetNumberOfObject => PartialState,
-            // No capture settles the output for a missing title ID or one longer
-            // than nine bytes.
+            // The console result is unestablished for these inputs:
+            // - A missing title ID.
+            // - A title ID longer than nine bytes.
             Lv2RequestKind::ProcessGetParamsfo => PartialState,
             Lv2RequestKind::ProcessGetPpuGuid => AbiOnly,
             // Unmodeled address nibbles answer CELL_EINVAL where real
@@ -424,7 +421,8 @@ impl Lv2RequestKind {
             | Lv2RequestKind::PpuThreadExit
             | Lv2RequestKind::PpuThreadJoin
             | Lv2RequestKind::PpuThreadStart => Modeled,
-            // Dispatch records the `INTERRUPT` flag without creating an interrupt thread.
+            // Dispatch refuses `JOINABLE` combined with `INTERRUPT`.
+            // With `INTERRUPT` set and `JOINABLE` clear, dispatch logs the flags and uses the default mode.
             Lv2RequestKind::PpuThreadCreate => PartialState,
 
             // Read-only VFS.

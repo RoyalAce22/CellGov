@@ -32,14 +32,14 @@ pub(crate) fn run_scenario(name: &str) -> Option<(&str, ScenarioResult)> {
         _ => return None,
     };
     let result = run(fixture);
-    // Both `scenario run` and `scenario dump` use this resolver.
     super::compare::report_first_invariant_break(result.first_invariant_break.as_deref());
     let exception = result.mfc_exception.map(|e| e.to_string());
     super::compare::report_first_mfc_exception(exception.as_deref());
     Some((label, result))
 }
 
-/// Returns a closure that can build a fresh fixture for each comparison run.
+/// Supplies a fixture factory for comparison runs.
+/// Each call to the factory creates a fresh fixture.
 pub(crate) fn scenario_factory(name: &str) -> Option<Box<dyn Fn() -> ScenarioFixture>> {
     let factory: Box<dyn Fn() -> ScenarioFixture> = match name {
         "fairness" | "round_robin_fairness" => {
@@ -67,7 +67,10 @@ pub(crate) const MICROTESTS: &[&str] =
 ///
 /// # Errors
 ///
-/// Returns an error if either ELF cannot be read.
+/// Returns an error in either case:
+///
+/// - The suite cannot identify the named microtest.
+/// - Either ELF cannot be read.
 pub(crate) fn build_lv2_fixture(name: &str) -> Result<ScenarioFixture, CommandError> {
     build_lv2_fixture_under(std::path::Path::new("."), name)
 }

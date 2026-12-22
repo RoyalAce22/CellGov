@@ -1,5 +1,5 @@
-//! Models the guest USB driver on a bus with no attached devices. Event readers park until a driver handle finalizes.
-//! The `lv2_usbd_config_hid` capture covers initialize, finalize, unregister, and event detection.
+//! Models the guest USB driver on an empty bus.
+//! A successful finalize wakes event readers on all handles.
 
 use std::collections::{BTreeSet, VecDeque};
 
@@ -24,7 +24,7 @@ pub(crate) struct UsbdWaiter {
 }
 
 /// Uses fixed field numbers for the USB driver's sync-state hash.
-/// The destructure requires the hash implementation to account for every state field.
+/// The exhaustive destructure makes the compiler flag any new state field.
 impl cellgov_mem::lanes::LaneValue for UsbdState {
     fn lanes(&self, lanes: &mut cellgov_mem::lanes::ObjectLanes) {
         let Self {
@@ -52,11 +52,9 @@ impl cellgov_mem::lanes::LaneValue for UsbdState {
     }
 }
 
-/// Stores USB driver handles, registered logical device drivers, and parked readers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct UsbdState {
     handles: BTreeSet<u32>,
-    /// The guest's registered product strings. Duplicate registrations share one entry.
     ldds: BTreeSet<Vec<u8>>,
     /// Readers in the order that finalize wakes them, across all handles.
     waiters: VecDeque<UsbdWaiter>,
@@ -76,7 +74,6 @@ impl UsbdState {
         &self.ldds
     }
 
-    /// Checks whether the driver state still matches its initial state.
     #[cfg(test)]
     pub(crate) fn is_pristine(&self) -> bool {
         *self == Self::new()
@@ -140,13 +137,13 @@ impl Lv2Host {
         self.immediate_write_u32(handle, handle_ptr, requester, tick)
     }
 
-    /// Finalizes a driver handle and wakes readers across all handles (531).
-    /// CellGov wakes them in park order and writes `(SYS_USBD_TERMINATE, 0, 0)` to each reader.
+    /// Finalizes a USB driver handle (531).
+    /// A successful call wakes readers on all handles in park order.
+    /// Each reader receives `(SYS_USBD_TERMINATE, 0, 0)`.
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` for a handle no initialize minted or one already
-    ///   finalized.
+    /// - `CELL_ESRCH` if the handle is unknown.
     pub(super) fn dispatch_usbd_finalize(
         &mut self,
         handle: u32,
@@ -194,7 +191,7 @@ impl Lv2Host {
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` for a handle no initialize minted.
+    /// - `CELL_EINVAL` if the handle is unknown.
     pub(super) fn dispatch_usbd_get_device_list(&mut self, handle: u32) -> Lv2Dispatch {
         if !self.state.usbd.handles.contains(&handle) {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
@@ -226,7 +223,7 @@ impl Lv2Host {
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` if the handle is unknown. CellGov uses the same check as unregister.
+    /// - `CELL_ESRCH` if the handle is unknown.
     /// - `CELL_EFAULT` for an unreadable product string.
     pub(super) fn dispatch_usbd_register_ldd(
         &mut self,
@@ -247,7 +244,7 @@ impl Lv2Host {
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` for a handle no initialize minted.
+    /// - `CELL_ESRCH` if the handle is unknown.
     /// - `CELL_EFAULT` for an unreadable product string.
     /// - [`usb::SYS_USBD_ERROR_PRODUCT_NOT_REGISTERED`] for a product no
     ///   register recorded.
@@ -272,7 +269,7 @@ impl Lv2Host {
     ///
     /// # Errors
     ///
-    /// - `CELL_EINVAL` if the handle is unknown, the pointer is null, or the bus is empty.
+    /// Returns `CELL_EINVAL` for every request.
     pub(super) fn dispatch_usbd_get_descriptor(
         &mut self,
         handle: u32,
@@ -287,12 +284,12 @@ impl Lv2Host {
     /// Refuses device and pipe requests on an empty bus.
     /// Only a call with a valid driver handle counts as an empty-bus refusal.
     ///
-    /// These requests share this handler:
+    /// These syscalls route directly to this handler:
     ///
-    /// - [`crate::Lv2Request::UsbdGetDescriptorSize`]
-    /// - [`crate::Lv2Request::UsbdOpenPipe`]
-    /// - [`crate::Lv2Request::UsbdOpenDefaultPipe`]
-    /// - [`crate::Lv2Request::UsbdClosePipe`]
+    /// - `sys_usbd_get_descriptor_size`
+    /// - `sys_usbd_open_pipe`
+    /// - `sys_usbd_open_default_pipe`
+    /// - `sys_usbd_close_pipe`
     ///
     /// # Errors
     ///
@@ -309,8 +306,10 @@ impl Lv2Host {
     /// # Errors
     ///
     /// - `CELL_EINVAL` if the handle is unknown.
-    /// - `CELL_EFAULT` if an output pointer is null or unwritable.
-    /// - `CELL_ESRCH` if the caller has no PPU thread record or already has a parked reader.
+    /// - `CELL_EFAULT` if an output pointer is null.
+    /// - `CELL_EFAULT` if an output pointer is unwritable.
+    /// - `CELL_ESRCH` if the caller has no PPU thread record.
+    /// - `CELL_ESRCH` if the caller already has a parked reader.
     pub(super) fn dispatch_usbd_receive_event(
         &mut self,
         handle: u32,

@@ -78,7 +78,7 @@ impl Lv2Host {
 
     /// `sys_lwmutex_unlock` (98).
     ///
-    /// The kernel accepts an unlock from any thread because the kernel entry has no owner.
+    /// For a known mutex, the kernel accepts an unlock from any known thread.
     pub(super) fn dispatch_lwmutex_unlock(&mut self, id: u32, requester: UnitId) -> Lv2Dispatch {
         let Some(caller) = self.state.ppu_threads.thread_id_for_unit(requester) else {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
@@ -106,7 +106,7 @@ impl Lv2Host {
         let Some(entry) = self.state.lwmutexes.lookup(id) else {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         };
-        // Destroy checks the sleep queue. User-space ownership does not block it.
+        // User-space ownership does not prevent the kernel from destroying the mutex.
         if !entry.waiters().is_empty() {
             return Lv2Dispatch::immediate(errno::CELL_EBUSY.into());
         }

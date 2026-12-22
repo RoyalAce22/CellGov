@@ -1,4 +1,4 @@
-//! Maps composition refusals to CLI flags and store repair commands.
+//! Formats composition refusals with the relevant CLI flags and store repair commands.
 
 use cellgov_boot::compose::ComposeError as Composition;
 use cellgov_install::store::select::{

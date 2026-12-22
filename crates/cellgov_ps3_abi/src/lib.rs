@@ -1,6 +1,8 @@
-//! PS3, Cell and PowerPC ABI facts and pure functions over them.
+//! PS3, Cell and PowerPC ABI facts and their pure functions.
 //!
-//! This crate holds no guest state, does no I/O and has no workspace dependencies.
+//! - The crate holds no guest state.
+//! - The crate does no I/O.
+//! - The crate has no workspace dependencies.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

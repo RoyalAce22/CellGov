@@ -1,10 +1,10 @@
 use super::*;
 use crate::cli::store::scratch::scratch;
 
-/// The lookup key is the content id from the NPD header. The directory
-/// must match what a title install wrote and what the boot path reads.
 #[test]
 fn the_rap_probe_reads_the_directory_a_title_install_commits_into() {
+    // The probe uses the content id from the NPD header.
+    // Title installation and boot use the same directory for that content id.
     let root = Path::new("store-root");
     let exdata = cellgov_install::store::StoreLayout::new(root).live_exdata_dir();
     let under_root = exdata
@@ -28,9 +28,6 @@ fn an_explicit_rap_that_does_not_exist_is_refused_rather_than_resolved_to_no_key
     assert_eq!(path, &named);
 }
 
-/// The exdata probe is the one lookup allowed to miss quietly. An
-/// uninstalled title is the ordinary case, and license-3 falls back to
-/// the free key from there.
 #[test]
 fn an_exdata_probe_that_misses_is_the_uninstalled_case_not_a_refusal() {
     let dir = scratch();
@@ -40,8 +37,6 @@ fn an_exdata_probe_that_misses_is_the_uninstalled_case_not_a_refusal() {
     );
 }
 
-/// Both lookups refuse by name a RAP the derivation cannot take,
-/// rather than reading it as absent.
 #[test]
 fn a_rap_that_is_not_sixteen_bytes_is_refused_by_name_on_either_lookup() {
     let dir = scratch();

@@ -22,17 +22,17 @@ macro_rules! has_waiters {
 }
 
 impl Lv2Host {
-    /// Release the kernel ids of an exited process and remove their objects.
+    /// Releases objects and kernel IDs held by an exited process.
     ///
-    /// The following objects keep their ids:
+    /// Some IDs remain live:
     ///
-    /// - An object under an IPC key or a shared-memory segment that a window still maps.
-    /// - An object that a thread from another process holds or waits on.
-    /// - A configuration or USB handle, since closure notifies other processes.
+    /// - An IPC key still names the condition variable, event queue or shared-memory handle.
+    /// - A mapping or a refused search-and-map keeps the segment busy.
+    /// - A thread still waits on the object, or a thread outside the exiting process owns the mutex.
+    /// - The event port cannot disconnect.
+    /// - Cleanup has no handler for the object class.
     ///
-    /// The host counts retained ids in `process_exit_retained_ids`.
-    /// If exit removes the RSX context's event queue, it also releases the context and its
-    /// window.
+    /// If exit releases the RSX event queue ID, it resets the context.
     pub(in crate::host) fn release_process_ids(&mut self, pid: u32) {
         let threads = self.threads_of_process(pid);
         let rsx_queue = self
@@ -52,9 +52,8 @@ impl Lv2Host {
         }
     }
 
-    /// Remove the object that `id` names, if no surviving process still needs it.
-    /// Every live id of these classes has an object. If one is absent, the caller still releases
-    /// the id.
+    /// Returns whether the caller can release the kernel ID.
+    /// If the object is missing, this reports an invariant break and permits the release.
     fn drop_exited_object(&mut self, id: u32, threads: &BTreeSet<PpuThreadId>) -> bool {
         let state = &mut self.state;
         let derived = &mut self.derived;
@@ -150,9 +149,11 @@ impl Lv2Host {
         true
     }
 
-    /// Remove the shared-memory handle that `id` names.
-    /// Returns `None` if an IPC key names the handle or a window still holds the segment.
-    /// Otherwise the result indicates whether a handle was present.
+    /// Returns the outcome of shared-memory handle cleanup.
+    ///
+    /// - `None` if an IPC key or busy segment keeps the handle live.
+    /// - `Some(false)` if no handle exists.
+    /// - `Some(true)` if the cleanup removes the handle.
     fn drop_exited_shared_memory(&mut self, id: u32) -> Option<bool> {
         if self
             .state

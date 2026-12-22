@@ -268,14 +268,12 @@ fn recycle_cycle(stores: &[Queued], t: u64, op: &Op, ra: u64, end: u64) -> Optio
 /// - the level of the farthest line it reads;
 /// - the first cycle its L1 misses can go to the L2, or 0.
 ///
-/// Each line the L2 does not hold waits for a read-and-claim machine in
-/// its own L2 congruence class, and for each fetch for a store that
-/// started by the cycle a machine can take it ([`reload_free_for`]). An
-/// older store's fetch that starts later holds no load. The load then
-/// takes that machine from the later of its own start and `busy`, the
-/// cycle a flush or store-back of the load's lines finishes. So a load
-/// across two such lines takes two machines, and a first line the L2
-/// holds takes none.
+/// For each line that misses the L2, the load waits for a read-and-claim
+/// machine in that line's L2 congruence class. It also waits for older store
+/// fetches that start by the machine's available cycle (see [`reload_free_for`]).
+/// The load takes the machine at the latest of `t`, the L2 request cycle and `busy`.
+/// `busy` is the cycle when the flush or store-back for the load's lines
+/// finishes. Each missed line takes one machine.
 ///
 /// [CBE-Handbook p:140 s:6.1.5.1] Each entry of the L2's read-and-claim queue holds one 128-byte cache line.
 ///

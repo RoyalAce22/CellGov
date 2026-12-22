@@ -228,7 +228,7 @@ fn each_contended_loop_lies_within_the_console_s_spread() {
         return;
     };
     check_contended("console", &console);
-    // The cheapest call's loop sets `rest`, so it matches by construction.
+    // The cheapest call supplies the baseline in `rest`.
     for l in FREQUENCY_LOOP + 1..LOOPS {
         let (fastest, slowest) = cycles(&console, l);
         let console_call = fastest - rest(&console);

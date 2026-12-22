@@ -1,9 +1,8 @@
-//! Delivers user events from the outbound interrupt mailbox to a thread's connected queue.
+//! Delivers SPU user events from the outbound interrupt mailbox to the queue connected to the selected port.
+//! A send returns an LV2 code to the inbound mailbox. A [`user_event::THROW`] sends without a reply.
 //!
-//! A send returns an LV2 code to the inbound mailbox. A [`user_event::THROW`]
-//! sends without a mailbox reply.
-//!
-//! Facts: `lv2.spu.user_event.layout`, `lv2.spu.user_event.send_ok`, `lv2.spu.user_event.send_busy`, `lv2.spu.user_event.send_not_connected`.
+//! Facts: `lv2.spu.user_event.layout`, `lv2.spu.user_event.send_ok`,
+//! `lv2.spu.user_event.send_busy`, `lv2.spu.user_event.send_not_connected`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv2::errno;
@@ -29,7 +28,7 @@ impl Lv2Host {
     /// `data3` is the word the thread wrote to `SPU_WrOutMbox` before
     /// it, or `None` when that mailbox is empty.
     ///
-    /// A send to a destroyed queue returns `CELL_ENOTCONN`, as in `spu_intr_mbox_edges`.
+    /// If the queue no longer exists, a send returns `CELL_ENOTCONN` to the inbound mailbox (`spu_intr_mbox_edges`).
     ///
     /// # Errors
     ///

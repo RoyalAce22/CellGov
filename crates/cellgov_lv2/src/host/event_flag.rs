@@ -124,8 +124,6 @@ impl Lv2Host {
         let Some(caller) = self.state.ppu_threads.thread_id_for_unit(requester) else {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         };
-        // Every immediate answer writes through a non-null result pointer.
-        // An error writes zero. A match writes the observed pattern.
         let mode = match self.event_flag_poll(id, bits, mode_raw) {
             Ok(mode) => mode,
             Err(answer) => return answer.dispatch(result_ptr, requester, tick),
@@ -193,7 +191,6 @@ impl Lv2Host {
         requester: UnitId,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
-        // As with wait, an error stores zero through a non-null result pointer.
         let answer = match self.event_flag_poll(id, bits, mode_raw) {
             Ok(_) => FlagAnswer::refusal(errno::CELL_EBUSY.into()),
             Err(answer) => answer,
@@ -226,7 +223,7 @@ impl Lv2Host {
         wake_and_return(self.collect_wakes("event_flag_set.waker", woken), vec![])
     }
 
-    /// Keeps the bits in `bits` without a waiter wake.
+    /// Keeps the specified bits and leaves all waiters parked.
     pub(super) fn dispatch_event_flag_clear(&mut self, id: u32, bits: u64) -> Lv2Dispatch {
         if !self.state.event_flags.clear_bits(id, bits) {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
@@ -235,6 +232,7 @@ impl Lv2Host {
     }
 
     /// Cancels every parked waiter with `CELL_ECANCELED` and writes the count through a non-null `num_ptr`.
+    /// If the call returns `CELL_ESRCH`, it writes zero through a non-null `num_ptr`.
     pub(super) fn dispatch_event_flag_cancel(
         &mut self,
         id: u32,
@@ -256,7 +254,7 @@ impl Lv2Host {
             };
         };
         let count = waiters.len() as u32;
-        // Send the result write with the wake so it commits in the waiter's address space.
+        // Send the result write with the wake so the runtime commits it in the waiter's address space.
         let waiters = waiters.into_iter().map(|w| {
             let pending = PendingResponse::EventFlagCancelWake {
                 result_ptr: w.result_ptr,
@@ -315,6 +313,7 @@ impl FlagAnswer {
         Self { code, observed: 0 }
     }
 
+    /// If `result_ptr` is nonzero, writes `observed` through it.
     fn dispatch(self, result_ptr: u32, requester: UnitId, tick: GuestTicks) -> Lv2Dispatch {
         Lv2Dispatch::Immediate {
             code: self.code,
@@ -348,7 +347,6 @@ fn event_flag_result_write(
 }
 
 /// A null `num_ptr` is legal and produces no write.
-/// On `CELL_ESRCH`, a non-null `num_ptr` receives zero.
 fn event_flag_count_write(
     num_ptr: u32,
     count: u32,

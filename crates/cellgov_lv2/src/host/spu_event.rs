@@ -1,5 +1,4 @@
 //! Tracks event queue bindings for SPU threads and thread groups.
-//!
 //! `spu_user_event` serves port events from the outbound interrupt mailbox.
 
 use cellgov_effects::{Effect, WritePayload};
@@ -19,8 +18,8 @@ impl Lv2Host {
     /// connect `queue_id` as the queue the group's `event_type` events
     /// reach.
     ///
-    /// CellGov uses plain group rules for the connection. It refuses system-module
-    /// events and records a break. The console's check order is unestablished.
+    /// CellGov refuses system-module events and records an invariant break.
+    /// The console's check order is unestablished.
     ///
     /// # Errors
     ///
@@ -177,7 +176,7 @@ impl Lv2Host {
     /// ([`cellgov_ps3_abi::lv2::syscall::SPU_THREAD_BIND_QUEUE`]): bind
     /// `queue_id` under `queue_number` on an initialized thread.
     ///
-    /// CellGov accepts a PPU queue as well as an SPU queue.
+    /// CellGov accepts both PPU and SPU queues.
     ///
     /// # Errors
     ///
@@ -241,7 +240,8 @@ impl Lv2Host {
     /// and write that port number to `port_ptr` as one byte. The port is
     /// the lowest one `request_mask` requests that no thread connected.
     ///
-    /// A null `port_ptr` leaves all ports unchanged. The console's check order is unestablished.
+    /// If `port_ptr` is null, the call leaves all ports unchanged.
+    /// The console's check order is unestablished.
     ///
     /// # Errors
     ///

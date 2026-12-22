@@ -21,10 +21,10 @@ impl Lv2Host {
             .map(|(k, _)| k)
     }
 
-    /// Builds the initial writes for a keyed segment with a registered [`crate::SystemStateSeed`].
+    /// Builds seed writes for the first map of a segment with a registered [`crate::SystemStateSeed`].
     ///
-    /// Return the seed writes in the map's dispatch result. The runtime installs the queued
-    /// window before applying these writes.
+    /// Return the writes in the map dispatch result. The runtime installs the queued window first
+    /// and then applies the writes.
     fn system_seed_effects(
         &mut self,
         mem_id: u32,
@@ -67,10 +67,7 @@ impl Lv2Host {
             .collect()
     }
 
-    /// `sys_mmapper_map_shared_memory` (334): validates `addr`
-    /// against the area the caller's 330 reserved around it, the 332/362 handle and
-    /// the caller's committed layout, then pushes a pending region
-    /// install.
+    /// Maps shared memory at the address that the caller selects.
     ///
     /// The runtime uses the IPC key to keep views of the same segment
     /// coherent. The window table records maps before commit. The occupancy
@@ -93,11 +90,8 @@ impl Lv2Host {
     ///   an area of 64 KiB pages.
     /// - `CELL_EINVAL` when the segment runs past the end of the area,
     ///   as the `lv2_mmapper_map_edges` capture shows.
-    /// - `CELL_EBUSY` when the window intersects a region already
-    ///   committed in the caller's space, or a window the caller's
-    ///   334 / 337 already mapped -- loader images and
-    ///   prior maps alike. Nothing public states that the kernel
-    ///   refuses an overlapping claim rather than relocating it.
+    /// - `CELL_EBUSY` if the window overlaps a committed region or a window that the table
+    ///   already records. The kernel's overlap behavior is unestablished.
     ///
     /// `CELL_EINVAL` also answers a `mem_id` register that carries high
     /// bits, per [`Lv2Host::narrow_u32_args`]. The arm reads `addr` at
@@ -141,9 +135,8 @@ impl Lv2Host {
         if end > u64::from(area_base) + u64::from(area.size) {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
-        // The window table includes pending windows and windows whose installs
-        // failed. Its freshness assertion needs the overlap check to include
-        // all earlier starts. A shorter window can lie inside a longer one.
+        // The window table keeps pending windows and failed installs. Check every start below
+        // the candidate end. A later start can mark the shorter of two nested windows.
         let ledger_busy = self
             .mmapper_window_ends_below(pid, end as u32)
             .max()
@@ -181,15 +174,10 @@ impl Lv2Host {
         Lv2Dispatch::Immediate { code: 0, effects }
     }
 
-    /// `sys_mmapper_search_and_map` (337): search the area the
-    /// caller's 330 reserved at `start_addr` for the first free range of
-    /// `handle.size` on the area's page size, push a
-    /// `PendingRegionInstall`, and write the mapped address back to
-    /// `*alloc_addr_ptr`.
+    /// Maps shared memory at the first free address on a page boundary in the specified area.
     ///
-    /// The output is the address the search selects. The search checks both
-    /// the window table and the caller's committed layout. As in syscall 334,
-    /// the runtime installs the queued window before applying any seed writes.
+    /// The search checks both the window table and the caller's committed layout.
+    /// The runtime installs the queued window before it applies any seed writes.
     ///
     /// # Errors
     ///
@@ -254,14 +242,12 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
         if let Some(d) = self.efault_if_null(&[alloc_addr_ptr]) {
-            // The kernel counts the map before it writes the address. A null
-            // out-pointer leaves the segment busy and the area free
+            // A null output pointer leaves the segment busy and the area free
             // (`lv2_mmapper_map_64k`, `lv2_mmapper_unmap`).
             self.state.mmapper_handles.note_stuck_map(mem_id);
             return d;
         }
         let limit = start_addr.saturating_add(area.size);
-        // The search steps by the area's page size.
         let Some(found_addr) =
             self.mmapper_search_free_range(pid, start_addr, handle.size, area.page, limit, rt)
         else {

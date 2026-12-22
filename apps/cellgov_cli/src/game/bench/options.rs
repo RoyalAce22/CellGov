@@ -6,8 +6,7 @@ use cellgov_time::Budget;
 use cellgov_boot::compose::{ExecutionOverrides, TrajectoryOverride};
 use cellgov_boot::manifest::{self, CellKey, TitleManifest};
 
-/// Default subprocess measurements for `boot bench`.
-/// The count serves the throughput estimate. Determinism compares results exactly.
+/// Default sample count for the `boot bench` throughput estimate.
 pub const BENCH_DEFAULT_RUNS: usize = 3;
 
 /// Preserves the original selection flags for each benchmark child.
@@ -22,7 +21,7 @@ pub struct SelectionArgs<'a> {
     pub vfs_root: Option<&'a str>,
 }
 
-/// Cell identity and the registry settings used to record its anchor.
+/// Cell identity and registry settings for its anchor.
 #[derive(Debug, Clone, Copy)]
 pub struct AnchorPlan<'a> {
     /// `None` when the composition names no cell:
@@ -60,7 +59,7 @@ pub struct BenchOptions<'a> {
     pub checkpoint_override: Option<manifest::CheckpointTrigger>,
     pub budget_override: Option<Budget>,
     pub prescan: bool,
-    /// Include `argv[0]`. An empty vector keeps r3 through r6 at zero on entry.
+    /// Guest arguments, including `argv[0]`. An empty slice leaves r3 through r6 at zero on entry.
     pub guest_args: &'a [String],
     /// Clear when re-recording an anchor that may disagree with the new run.
     pub check_anchor: bool,
@@ -70,14 +69,14 @@ pub struct BenchOptions<'a> {
 }
 
 impl BenchOptions<'_> {
-    /// See [`Self::trajectory_overrides`] for the reasons reported to the caller.
+    /// See [`Self::trajectory_overrides`] for the reasons the anchor check reports.
     pub(super) fn retargets_trajectory(&self) -> bool {
         !self.trajectory_overrides().is_empty()
     }
 
-    /// Lists the reasons an override invalidates comparison with a cell's anchor.
-    /// The cap and prescan leave the trajectory comparable. Except for `--checkpoint`,
-    /// `boot run` shares these rules in [`ExecutionOverrides::trajectory_overrides`].
+    /// Lists the overrides that invalidate comparison with the cell's anchor.
+    /// The instruction cap can stop the run before the anchor. `--prescan` leaves the trajectory unchanged.
+    /// For options other than `--checkpoint`, see [`ExecutionOverrides::trajectory_overrides`].
     pub(super) fn trajectory_overrides(&self) -> Vec<String> {
         let mut reasons = Vec::new();
         if let Some(cp) = self.checkpoint_override {

@@ -1,5 +1,4 @@
-//! Narrowing a determinism break to the first divergent step, by two
-//! traced re-runs of the boot.
+//! Localizes determinism breaks with two traced boot runs.
 
 use std::path::PathBuf;
 
@@ -7,7 +6,8 @@ use cellgov_compare::bench::BenchBootResult;
 
 use super::options::BenchOptions;
 
-/// Re-run step limit. `DeterminismCheck` records one hash per retired instruction.
+/// Maximum retired steps for automatic localization.
+/// `DeterminismCheck` records one hash per retired instruction.
 /// Past this limit, the report gives the operator the commands to localize the break.
 const LOCALIZE_MAX_STEPS: usize = 25_000;
 
@@ -23,7 +23,7 @@ pub(super) fn locate_divergence(
     if steps > LOCALIZE_MAX_STEPS {
         return Ok(manual_localization_lines(opts, steps));
     }
-    // Print before the traced boots because they are slow and have no progress bar.
+    // Traced boots are slow and have no progress bar.
     println!(
         "    diverge: re-running the boot twice under --save-state-trace to localize the \
          break; this is slower than the measurement was"

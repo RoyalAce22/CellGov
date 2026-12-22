@@ -182,10 +182,10 @@ pub(crate) fn spu_observed(
     spu_relation_defect(instruction, outcome, state);
 }
 
-/// Changes the result of one partner in the selected SPU relation.
+/// Changes one execution of an SPU metamorphic pair.
 ///
-/// The corruption stays within the instruction's write footprint.
-/// A whole-register change treats every byte slot alike.
+/// The defect changes only state that the instruction can write.
+/// A whole-register defect applies the same change to every byte, so a byte permutation preserves it.
 fn spu_relation_defect(
     instruction: &SpuInstruction,
     outcome: SpuOutcomeClass,
@@ -220,7 +220,7 @@ fn spu_relation_defect(
     }
 }
 
-/// Changes an instruction form's result for the selected PPU relation.
+/// Changes the result of the selected PPU instruction form.
 ///
 /// A partner with the same form receives the same corruption.
 pub(crate) fn ppu_relation_defect(instruction: &PpuInstruction, state: &mut PpuState) {

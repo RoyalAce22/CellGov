@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use cellgov_ps3_abi::lv2::ipc::{SYSTEM_IPC_KEY_NAMESPACE, SYSTEM_IPC_KEY_NAMESPACE_MASK};
 
-/// Test whether `ipc_key` has the firmware system-IPC prefix.
+/// Tests whether `ipc_key` has the firmware system-IPC prefix.
 #[inline]
 pub fn is_system_ipc_key(ipc_key: u64) -> bool {
     ipc_key & SYSTEM_IPC_KEY_NAMESPACE_MASK == SYSTEM_IPC_KEY_NAMESPACE
@@ -34,14 +34,19 @@ pub struct SystemIpcWitness {
     /// Committed `SharedWriteIntent` ranges intersecting a recorded
     /// namespace shm mapping.
     ///
-    /// Writes through aliases outside syscalls 334 and 337 are excluded.
-    /// Conditional stores and SPU DMA are also excluded.
+    /// The count excludes:
+    ///
+    /// - Writes through aliases outside syscalls 334 and 337.
+    /// - Conditional stores.
+    /// - SPU DMA.
     pub shm_writes: u64,
     /// `sys_cond_create` (105) calls carrying a namespace ipc_key.
     pub cond_creates: u64,
-    /// `sys_cond_wait` calls on a namespace-keyed condition variable, including waits that return immediately.
+    /// Calls to `sys_cond_wait` on a namespace-keyed condition variable.
+    /// The count includes waits that return immediately.
     pub cond_waits: u64,
-    /// Signal calls on namespace-keyed condition variables, including calls with no waiter.
+    /// Signal calls on namespace-keyed condition variables.
+    /// The count includes calls with no waiter.
     pub cond_signals: u64,
     /// `sys_event_queue_create` (128) calls carrying a namespace
     /// ipc_key not yet registered.
@@ -54,7 +59,7 @@ pub struct SystemIpcWitness {
     /// `sys_event_port_connect_ipc` (140) calls naming a namespace
     /// key, counted before the resolve so a miss is visible too.
     pub event_port_connects: u64,
-    /// Event totals by namespace key. Events with no individual key are excluded.
+    /// Event totals by namespace key. The count includes only events that name one key.
     pub keys_touched: BTreeMap<u64, u64>,
 }
 

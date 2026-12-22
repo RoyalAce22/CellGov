@@ -13,7 +13,7 @@ const DISASM_EXIT_CODES: &str = "Exit codes particular to this command:
   20   at least one word decoded to no instruction
   141  stdout was closed by a downstream reader";
 
-/// Caps a single `dev disasm` request at 256 KiB of PowerPC instructions.
+/// Caps a disassembly request at 65,536 instruction words (256 KiB).
 pub(crate) const MAX_DISASM_COUNT: usize = 1 << 16;
 
 /// `cellgov dev ...`

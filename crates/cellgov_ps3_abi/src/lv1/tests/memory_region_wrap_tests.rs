@@ -1,9 +1,9 @@
 use super::*;
 
-/// A 1 MB region has e = 20, so its address holds 2^22 counter values.
-/// lv1 ANDs the counter value with 2^22 - 1 [OFW-4.93 lv1 a:0x2CED98].
 #[test]
 fn a_counter_past_the_address_field_wraps_to_the_low_address() {
+    // A 1 MB region has a 22-bit counter field.
+    // lv1 ANDs the counter value with 2^22 - 1 [OFW-4.93 lv1 a:0x2CED98].
     assert_eq!(region_counter_values(0x10_0000), Some(1 << 22));
     assert_eq!(
         region_address(0x10_0000, (1 << 22) - 1),
@@ -30,10 +30,10 @@ fn a_size_of_0xfff_bytes_or_less_takes_the_exponent_12() {
     assert_eq!(region_function_exp(0x1001), Some(13));
 }
 
-/// lv1 refuses a size above 2^42 [OFW-4.93 lv1 a:0x2CECC8-0x2CECD4]. A
-/// 2^42-byte region has e = 42, and its mask is 0.
 #[test]
 fn a_region_of_2_pow_42_bytes_has_one_address_and_a_larger_one_none() {
+    // lv1 refuses a size above 2^42 [OFW-4.93 lv1 a:0x2CECC8-0x2CECD4].
+    // At 2^42 bytes, the counter mask is zero.
     assert_eq!(region_counter_values(REGION_SIZE_MAX), Some(1));
     assert_eq!(region_address(REGION_SIZE_MAX, 0), Some(42 << 42));
     assert_eq!(region_address(REGION_SIZE_MAX, 5), Some(42 << 42));

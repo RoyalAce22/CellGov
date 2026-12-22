@@ -18,6 +18,14 @@ use super::types::{
 /// Replays one artifact offline.
 ///
 /// Facts: `testing.differential.shared_initial_state`.
+///
+/// # Errors
+///
+/// Returns an error in these cases.
+///
+/// - The artifact fails validation.
+/// - The initial state cannot be converted.
+/// - An execution path fails.
 pub fn replay_reference(
     artifact: &PpuReferenceArtifact,
 ) -> Result<PpuReferenceReplay, PpuReferenceError> {

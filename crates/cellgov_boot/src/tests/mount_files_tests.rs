@@ -63,11 +63,10 @@ fn a_listing_names_each_entry_with_its_kind() {
     );
 }
 
-// The test runs on Unix only: Windows refuses to create a symlink
-// unless developer mode or an administrator token grants the privilege.
 #[cfg(unix)]
 #[test]
 fn a_probe_follows_a_symlink_and_a_listing_does_not() {
+    // On Windows, creating these symlinks can require privileges that the test environment lacks.
     use std::os::unix::fs::symlink;
 
     let dir = cellgov_testkit::scratch::scratch_labeled("mount_files_symlink");

@@ -123,7 +123,7 @@ impl cellgov_boot::KeyVaultSource for ProcessKeyVault {
 }
 
 /// Loads the vault once per process and caches any load error.
-/// Without a selected VFS root, it uses the install crate's default root.
+/// If the CLI has no selected VFS root, the loader uses the install crate's default root.
 #[cfg(feature = "decrypt")]
 fn key_vault() -> Result<&'static KeyVault, &'static KeyVaultError> {
     static VAULT: OnceLock<Result<KeyVault, KeyVaultError>> = OnceLock::new();

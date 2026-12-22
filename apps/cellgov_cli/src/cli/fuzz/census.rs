@@ -22,7 +22,6 @@ pub(super) fn run_census(
     quiet: bool,
 ) -> Result<CommandExitCode, FuzzCliError> {
     let workers = worker_count(args.workers)?;
-    // Report an invalid interval as a census error.
     let domain = args
         .scope
         .domain(args.full)?

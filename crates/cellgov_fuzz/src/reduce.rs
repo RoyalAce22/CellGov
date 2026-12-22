@@ -159,10 +159,13 @@ enum SessionState {
     Settled,
 }
 
-/// Advances reduction by rounds driven by the caller.
+/// Runs reduction rounds that the caller starts.
 ///
-/// The session stops when a round accepts no candidate or the evaluation
-/// budget prevents another round.
+/// The session stops in either case:
+///
+/// - A round accepts no candidate.
+/// - The evaluation budget prevents another round.
+///
 /// Facts: `testing.reduction.modular_fixpoint`.
 #[derive(Debug, Clone)]
 pub struct ReductionSession {
@@ -267,9 +270,12 @@ impl ReductionSession {
 
     /// Applies the selection policy to verdicts from the open round.
     ///
-    /// Each pair names a candidate index. Under [`ReductionPolicy::Greedy`],
-    /// report verdicts in completion order. Under [`ReductionPolicy::Deterministic`],
-    /// report a verdict for each candidate ordered before the accepted candidate.
+    /// Each pair names a candidate index. If no candidate reproduces, report a verdict for every
+    /// candidate. Otherwise, report verdicts as follows:
+    ///
+    /// - [`ReductionPolicy::Greedy`]: Report verdicts in completion order.
+    /// - [`ReductionPolicy::Deterministic`]: Report a verdict for each candidate with an index
+    ///   lower than the accepted candidate's index.
     ///
     /// # Errors
     ///

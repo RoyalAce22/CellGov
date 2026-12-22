@@ -35,12 +35,14 @@ impl ThreadStack {
         self.size
     }
 
-    /// Return the block's upper bound minus one minimum stack frame.
+    /// Returns the initial `r1` value for the child thread.
     ///
     /// [CBE-Handbook p:396 s:14.3.1.3] The PPE loader starts a program with `r1` pointing to a quadword-aligned frame with a null back chain.
     ///
     /// # Panics
-    /// Debug-only if `size < ABI_MIN_STACK_FRAME`.
+    ///
+    /// In debug builds, panics if `size` is less than `ABI_MIN_STACK_FRAME`.
+    /// With overflow checks enabled, panics if `base + size` exceeds `u64::MAX`.
     pub fn initial_sp(&self) -> u64 {
         debug_assert!(
             self.size >= ABI_MIN_STACK_FRAME,
@@ -70,7 +72,6 @@ pub const CHILD_STACK_END: u64 =
 /// Supply the `(base, size)` of each thread that the kernel still holds.
 /// A block outside the arena does not constrain placement.
 /// Once the table removes a thread, the allocator can reuse its range.
-///
 /// Alignment is at least 16 bytes. If `align` exceeds 16, supply a power of two.
 ///
 /// Returns `None` in either case:

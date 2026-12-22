@@ -15,8 +15,11 @@ use super::scenario::{
     require_determinism, save_baseline,
 };
 
-/// Reports UNSUPPORTED for a manifest that belongs to another runner.
-/// Baseline mode returns an error because this runner cannot produce an observation.
+/// Reports `UNSUPPORTED` for a manifest without a CellGov scenario when no baseline flag is present.
+///
+/// # Errors
+///
+/// If `baseline_flag` is present, returns an error because that comparison requires a CellGov observation.
 fn unsupported_manifest(
     manifest_path: &str,
     test_name: &str,
@@ -163,7 +166,6 @@ fn compare_observations_dir(
     )))
 }
 
-/// Prints the observation without a baseline comparison.
 fn print_determinism_observation(shown: &Shown<'_>, obs: &Observation) -> Result<(), CommandError> {
     match shown.format {
         OutputFormat::Human => {

@@ -686,12 +686,15 @@ pub struct EvaluationDistribution {
 impl EvaluationDistribution {
     /// Builds distributions from repeated equal-budget trials.
     ///
+    /// Facts: `testing.evaluation.trial_distribution`, `testing.evaluation.run_duration`.
+    ///
     /// # Errors
     ///
-    /// Returns [`EvaluationError`] for fewer than two trials, repeated seeds,
-    /// or unequal attempted-case budgets.
+    /// Returns [`EvaluationError`] in these cases.
     ///
-    /// Facts: `testing.evaluation.trial_distribution`, `testing.evaluation.run_duration`.
+    /// - There are fewer than two trials.
+    /// - Two trials use the same seed.
+    /// - The trials use different attempted-case budgets.
     pub fn from_trials(
         trials: impl IntoIterator<Item = TrialMetrics>,
     ) -> Result<Self, EvaluationError> {

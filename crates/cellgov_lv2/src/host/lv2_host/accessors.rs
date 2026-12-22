@@ -88,8 +88,9 @@ impl Lv2Host {
             .alias_unit(unit_id, PpuThreadId::PRIMARY)
     }
 
-    /// Alias a unit to the PPU thread of `owner`.
-    /// Returns `false` if the owner has no thread record or the unit already has a mapping.
+    /// Aliases `unit_id` to the PPU thread of `owner`.
+    /// If `owner` has no thread record, returns `false`.
+    /// See [`PpuThreadTable::alias_unit`][crate::ppu_thread::PpuThreadTable::alias_unit] for the alias refusal rules.
     pub fn alias_unit_to_thread_of(&mut self, unit_id: UnitId, owner: UnitId) -> bool {
         let Some(thread) = self.state.ppu_threads.thread_id_for_unit(owner) else {
             return false;

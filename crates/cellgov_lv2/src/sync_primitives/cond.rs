@@ -28,9 +28,7 @@ impl CondEntry {
         self.mutex_id
     }
 
-    /// Identifies the table that holds the associated mutex.
-    ///
-    /// Both tables use ids from the shared kernel-object allocator.
+    /// Identifies the table that holds the associated mutex. Both tables use ids from the shared kernel-object allocator.
     pub fn mutex_kind(&self) -> CondMutexKind {
         self.mutex_kind
     }
@@ -42,9 +40,6 @@ impl CondEntry {
 }
 
 /// Refusal from [`CondTable::create_with_id`].
-///
-/// Either variant indicates a dispatch error. A debug build panics.
-/// A release build keeps the existing entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum CondCreateError {
     /// The id already has the same mutex binding.
@@ -69,8 +64,7 @@ pub enum CondEnqueueError {
     /// No condition variable has this id.
     #[error("cond enqueue: unknown id")]
     UnknownId,
-    /// The thread already waits on this condition variable. A debug build panics.
-    /// A duplicate wait indicates a dispatch invariant break.
+    /// The thread already waits on this condition variable. See [`CondTable::enqueue_waiter`].
     #[error("cond enqueue: duplicate waiter")]
     DuplicateWaiter,
 }
@@ -117,7 +111,7 @@ impl CondTable {
     /// Register a condition variable with its associated mutex.
     ///
     /// # Errors
-    /// In release builds, see [`CondCreateError`] for an id that already exists.
+    /// If the id already exists, release builds return a [`CondCreateError`] and keep the existing entry.
     ///
     /// # Panics
     /// Panics in debug builds if the id already exists.
@@ -154,8 +148,8 @@ impl CondTable {
 
     /// Remove a condition variable by id.
     ///
-    /// If the id is unknown, return `None`. The caller must refuse removal while the waiter list is nonempty.
-    /// In release builds, if the caller removes a nonempty entry, it must wake every thread in `entry.waiters()`.
+    /// Returns `None` for an unknown id. The caller must refuse removal while the waiter list is nonempty.
+    /// In release builds, if removal leaves waiters, the caller must wake each thread in `entry.waiters()`.
     ///
     /// # Panics
     /// Panics in debug builds if the entry holds waiters.
@@ -188,7 +182,8 @@ impl CondTable {
     /// Add a thread to the end of the waiter list.
     ///
     /// # Errors
-    /// See [`CondEnqueueError`].
+    /// - [`CondEnqueueError::UnknownId`] if the id is unknown.
+    /// - In release builds, [`CondEnqueueError::DuplicateWaiter`] if the thread already waits on this condition variable.
     ///
     /// # Panics
     /// Panics in debug builds if the waiter is already on the list.
@@ -206,7 +201,10 @@ impl CondTable {
 
     /// Remove the first waiter in FIFO order.
     ///
-    /// Return `None` if the id is unknown or the waiter list is empty.
+    /// Returns `None` in either case:
+    ///
+    /// - The id is unknown.
+    /// - The waiter list is empty.
     pub fn signal_one(&mut self, id: u32) -> Option<PpuThreadId> {
         let mut entry = self.entries.get_mut(id)?;
         entry.waiters.dequeue_one()
@@ -222,7 +220,7 @@ impl CondTable {
 
     /// Remove waiters for exiting threads from all condition variables.
     ///
-    /// Return `(id, thread)` pairs in table order and FIFO order within each entry.
+    /// Returns `(id, thread)` pairs in table order and FIFO order within each entry.
     /// The other waiters keep their order.
     #[must_use = "the purged pairs are the only witness that these wakes were cancelled"]
     pub fn purge_waiters_of(
@@ -241,7 +239,8 @@ impl CondTable {
     /// Remove `target` from the waiter list.
     ///
     /// # Errors
-    /// See [`CondSignalToError`].
+    /// - [`CondSignalToError::UnknownId`] if the id is unknown.
+    /// - [`CondSignalToError::TargetNotWaiting`] if the waiter list does not contain `target`.
     pub fn signal_to(&mut self, id: u32, target: PpuThreadId) -> Result<(), CondSignalToError> {
         let mut entry = self
             .entries

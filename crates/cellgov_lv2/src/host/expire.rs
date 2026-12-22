@@ -1,5 +1,5 @@
 //! Timed-wait expiry for LV2 synchronization objects. The runtime calls [`Lv2Host::expire_wait`] at the guest-tick deadline.
-//! A wake or response update cancels the unit's deadline first, so expiry requires a waiter record.
+//! A wake or response update cancels the timer. At expiry, the unit still has a waiter record.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -51,7 +51,6 @@ impl Lv2Host {
                 self.expire_unqueued(removed, "equeue", id, requester)
             }
             Lv2BlockReason::EventFlag { id } => {
-                // A missing flag also means the waiter record is missing.
                 let Some(bits) = self.state.event_flags.lookup(id).map(|e| e.bits()) else {
                     return self.expire_missing_waiter("eflag", id, requester);
                 };
@@ -75,7 +74,7 @@ impl Lv2Host {
                 mutex_id,
                 mutex_kind,
             } => self.expire_cond_wait(id, mutex_id, mutex_kind, requester, thread),
-            // An owner's signal can move the waiter from the lightweight condition variable to the lightweight mutex queue.
+            // An owner signal can move the waiter to the lightweight mutex sleep queue.
             // After a timeout, the `liblv2.prx` wait wrapper reacquires the lightweight mutex.
             Lv2BlockReason::LwCond { id, lwmutex_id } => {
                 let removed = self.state.lwconds.remove_waiter(id, thread)
@@ -99,9 +98,10 @@ impl Lv2Host {
         }
     }
 
-    /// Stages the timeout result before the waiter reacquires the companion mutex.
+    /// Completes a normal timeout after the waiter reacquires the companion mutex.
     ///
-    /// A contended mutex parks the waiter without another deadline. Its next acquisition lets the waiter return `CELL_ETIMEDOUT`.
+    /// If the mutex is contended and enqueue succeeds, the host stages `CELL_ETIMEDOUT`.
+    /// The waiter stays parked without a deadline until it acquires the mutex.
     fn expire_cond_wait(
         &mut self,
         id: u32,
@@ -156,9 +156,9 @@ impl Lv2Host {
         }
     }
 
-    /// Reports an expiry after the unit's waiter record disappears.
+    /// Reports an invariant break when a timer outlives its waiter record.
     ///
-    /// The real wake owns the response, so expiry leaves it intact.
+    /// Expiry leaves the wake response intact.
     fn expire_missing_waiter(
         &mut self,
         primitive: &'static str,

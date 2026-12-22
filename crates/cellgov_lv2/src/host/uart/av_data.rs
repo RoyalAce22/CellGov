@@ -4,10 +4,10 @@ use cellgov_ps3_abi::lv2::uart as av;
 
 use super::packet::{put_bytes, rd16, rd32};
 
-/// Video-mode bounds indexed by the row that `video_sce_index` selects.
+/// Video-mode bounds that `video_sce_index` selects by video ID.
 /// Each row holds `(width_div, width, height)`.
 ///
-/// CellGov supplies the bounds and order. Both are unestablished against the system controller.
+/// CellGov supplies the bounds and order. The system controller's bounds and order are unestablished.
 const VIDEO_SCE_PARAMS: [(u32, u32, u32); 28] = [
     (0, 0, 0),
     (4, 2880, 480),
@@ -113,23 +113,21 @@ pub(super) fn video_mode_status(v: &[u8]) -> u32 {
 const MONITOR_NAME: &[u8] = b"CellGov HDMI";
 const _: () = assert!(MONITOR_NAME.len() <= av::monitor_info::MONITOR_NAME_LEN);
 
-/// Fixed `monitor_id` for the simulated HDMI monitor.
 const MONITOR_ID: [u8; av::monitor_info::MONITOR_ID_LEN] =
     [0x4A, 0x13, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x15];
 
-/// Fixed `speaker_info` for HDMI. The field's bit layout is unestablished.
+/// The `speaker_info` field's bit layout is unestablished.
 const HDMI_SPEAKER_INFO: u8 = 0x4F;
 
 /// `speaker_info` for the AV-multi port: one bit, against the one
 /// stereo audio block that port reports.
 const AVMULTI_SPEAKER_INFO: u8 = 1;
 
-/// Fixed `gamma` for HDMI. The field's scale is unestablished.
+/// The `gamma` field's scale is unestablished.
 const HDMI_GAMMA: u32 = 100;
 
 /// Describes a fixed 27-inch 16:9 HDMI 0 monitor with 1080p60 native timing.
 ///
-/// A console reads these details from the attached display's EDID. The
 /// EDID pass-through mode reports only the monitor type.
 pub(super) fn hdmi_monitor_info(avport: u8, behavior: u8) -> [u8; av::PS3AV_MONITOR_INFO_LEN] {
     use av::monitor_info as mi;
@@ -151,7 +149,6 @@ pub(super) fn hdmi_monitor_info(avport: u8, behavior: u8) -> [u8; av::PS3AV_MONI
     // 480p and 576p use the same bit in separate refresh tables.
     let hd = av::PS3AV_RESBIT_1280X720P | av::PS3AV_RESBIT_1920X1080I | av::PS3AV_RESBIT_1920X1080P;
     let native = av::PS3AV_RESBIT_1920X1080P;
-    // Each refresh table has a mode mask and a native mask. The native entry is in the 60 Hz table.
     for (i, (bits, nat)) in [
         (av::PS3AV_RESBIT_720X480P | hd, native),
         (av::PS3AV_RESBIT_720X576P | hd, 0),
@@ -209,12 +206,12 @@ pub(super) fn hdmi_monitor_info(avport: u8, behavior: u8) -> [u8; av::PS3AV_MONI
         let at = mi::AUDIO_BLOCK_OFFSET + i * mi::AUDIO_BLOCK_SIZE;
         put_bytes(&mut m, at, &[ty, ch, fs, sbit]);
     }
-    // Panel dimensions in centimeters for the 27-inch 16:9 monitor.
+    // The 27-inch 16:9 monitor descriptor stores its panel dimensions in centimeters.
     put_bytes(&mut m, mi::HOR_SCREEN_SIZE_OFFSET, &60u16.to_be_bytes());
     put_bytes(&mut m, mi::VER_SCREEN_SIZE_OFFSET, &34u16.to_be_bytes());
     m[mi::CONTENT_TYPES_OFFSET] = 0b1111;
 
-    // The fixed monitor advertises no 3D timing.
+    // The fixed descriptor leaves the 3D timing fields at zero.
     m
 }
 

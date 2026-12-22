@@ -1,6 +1,6 @@
-//! Identifiers for barriers, mutexes, and semaphores owned by a registry.
+//! Defines the shared identifier type for synchronization primitives that a registry owns.
 
-/// Opaque identifier for a barrier-shaped synchronization primitive.
+/// Opaque identifier for a synchronization primitive in a registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, derive_more::Display)]
 #[display("{_0}")]
 pub struct BarrierId(u64);

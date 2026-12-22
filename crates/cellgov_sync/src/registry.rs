@@ -4,7 +4,7 @@ use core::marker::PhantomData;
 
 use cellgov_mem::lanes::{LaneEntryMut, LaneMap, LaneValue};
 
-/// Identifier contract for a [`Registry`] value.
+/// Uses the raw identifier as the object ID in the sync-state lanes.
 pub trait RegistryId: Copy + Eq {
     /// Construct from a raw `u64`.
     fn new(raw: u64) -> Self;
@@ -62,7 +62,7 @@ impl<I: RegistryId, V: LaneValue> Registry<I, V> {
         id
     }
 
-    /// Register `value` at `id` and advance the next id if needed.
+    /// Registers `value` at `id` and keeps the next ID greater than `id`.
     ///
     /// If the id is vacant, insert the value and return `true`.
     /// In release builds, a collision keeps the existing value and returns `false`.
@@ -94,9 +94,7 @@ impl<I: RegistryId, V: LaneValue> Registry<I, V> {
         self.values.get(id.raw())
     }
 
-    /// Borrow a value mutably by id.
-    ///
-    /// The guard updates the registry's sync-state partial when it drops.
+    /// Borrows a value through a guard that updates the sync-state partial when the guard drops.
     #[inline]
     pub fn get_mut(&mut self, id: I) -> Option<LaneEntryMut<'_, u64, V>> {
         self.values.get_mut(id.raw())

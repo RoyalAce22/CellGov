@@ -67,7 +67,7 @@ pub(crate) struct Globals {
 }
 
 impl Globals {
-    /// Progress rendering uses text because its commands do not accept `--format`.
+    /// Uses text for progress output regardless of `--format`.
     pub fn render(&self) -> cellgov_terminal::caps::RenderFlags {
         cellgov_terminal::caps::RenderFlags {
             no_progress: self.no_progress,

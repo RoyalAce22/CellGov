@@ -80,7 +80,7 @@ impl LaneValue for RawSpu {
     }
 }
 
-/// Maps a reachable class to its interrupt state index.
+/// Maps an interrupt class that a process can use to its state index.
 ///
 /// The table checks the class before the Raw SPU id.
 ///
@@ -128,7 +128,7 @@ impl RawSpuTable {
 
     /// Returns the lowest free Raw SPU id.
     ///
-    /// CellGov starts its search at 0. Destroying a Raw SPU frees its id for reuse.
+    /// After a caller destroys a Raw SPU, the table can reuse its id.
     ///
     /// # Errors
     ///
@@ -182,8 +182,7 @@ impl RawSpuTable {
     /// Creates one interrupt tag per Raw SPU and class.
     ///
     /// The high byte carries [`raw_spu::INTERRUPT_TAG_KIND`]. CellGov encodes its
-    /// tag counter in steps of [`raw_spu::INTERRUPT_TAG_STEP`]. The console uses
-    /// a kernel object counter that other objects also advance.
+    /// tag counter in steps of [`raw_spu::INTERRUPT_TAG_STEP`].
     ///
     /// # Errors
     ///
@@ -231,8 +230,8 @@ impl RawSpuTable {
     ///
     /// # Errors
     ///
-    /// - [`RawSpuError::InvalidClass`] if the class is invalid.
-    /// - [`RawSpuError::Unknown`] if the id is unknown.
+    /// 1. [`RawSpuError::InvalidClass`] if the class is invalid.
+    /// 2. [`RawSpuError::Unknown`] if the id is unknown.
     pub fn clear_int_stat(&mut self, id: u32, class: u32, stat: u64) -> Result<(), RawSpuError> {
         let slot = class_slot(class)?;
         let mut spu = self.spus.get_mut(id).ok_or(RawSpuError::Unknown)?;
@@ -246,8 +245,8 @@ impl RawSpuTable {
     ///
     /// # Errors
     ///
-    /// - [`RawSpuError::InvalidClass`] if the class is invalid.
-    /// - [`RawSpuError::Unknown`] if the id is unknown.
+    /// 1. [`RawSpuError::InvalidClass`] if the class is invalid.
+    /// 2. [`RawSpuError::Unknown`] if the id is unknown.
     pub fn raise_int_stat(&mut self, id: u32, class: u32, stat: u64) -> Result<(), RawSpuError> {
         let slot = class_slot(class)?;
         let mut spu = self.spus.get_mut(id).ok_or(RawSpuError::Unknown)?;
@@ -255,14 +254,12 @@ impl RawSpuTable {
         Ok(())
     }
 
-    /// Returns the interrupt status for the class.
-    ///
-    /// CellGov includes the mailbox threshold bit in every class 2 read.
+    /// Returns the latched interrupt status, with the mailbox threshold bit set on every class 2 read.
     ///
     /// # Errors
     ///
-    /// - [`RawSpuError::InvalidClass`] if the class is invalid.
-    /// - [`RawSpuError::Unknown`] if the id is unknown.
+    /// 1. [`RawSpuError::InvalidClass`] if the class is invalid.
+    /// 2. [`RawSpuError::Unknown`] if the id is unknown.
     pub fn int_stat(&self, id: u32, class: u32) -> Result<u64, RawSpuError> {
         let slot = class_slot(class)?;
         let level = if class == raw_spu::CLASS_APPLICATION {
@@ -295,8 +292,7 @@ impl RawSpuTable {
     /// Returns the last word that the PU interrupt mailbox register held.
     ///
     /// The syscall reads this value when the mailbox is empty.
-    /// CellGov initializes the value to zero. The console capture reads a nonzero
-    /// word before the SPU starts.
+    /// CellGov initializes the value to zero.
     ///
     /// # Errors
     ///
@@ -318,12 +314,12 @@ impl RawSpuTable {
         Ok(())
     }
 
-    /// Checks if the Raw SPU can recover from a page fault.
+    /// Checks the Raw SPU ID for a page-fault recovery request.
     ///
     /// # Errors
     ///
-    /// - [`RawSpuError::Unknown`] if the id is unknown.
-    /// - [`RawSpuError::NoPageFault`] for a known id, since CellGov raises no MFC page faults.
+    /// 1. [`RawSpuError::Unknown`] if the id is unknown.
+    /// 2. [`RawSpuError::NoPageFault`] for a known id, since CellGov raises no MFC page faults.
     pub fn recover_page_fault(&self, id: u32) -> Result<(), RawSpuError> {
         self.get(id)?;
         Err(RawSpuError::NoPageFault)

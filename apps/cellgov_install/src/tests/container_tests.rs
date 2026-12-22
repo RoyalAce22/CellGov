@@ -35,16 +35,14 @@ fn an_empty_file_is_neither() {
     assert_eq!(sniff(&[]), None);
 }
 
-/// The ISO9660 system area (sectors 0-15) carries no format-defined
-/// content, so a disc image may legally open with the PKG magic.
 #[test]
 fn a_head_carrying_both_magics_reads_as_a_pkg() {
+    // ISO9660 leaves sectors 0-15 undefined, so the system area can begin with PKG magic.
     let mut head = iso_head();
     head[0..4].copy_from_slice(b"\x7FPKG");
     assert_eq!(sniff(&head), Some(Container::Pkg));
 }
 
-/// The PKG arm indexes only within the slice it was handed.
 #[test]
 fn a_head_shorter_than_the_pkg_magic_is_neither() {
     assert_eq!(sniff(b"\x7FPK"), None);

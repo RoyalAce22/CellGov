@@ -53,7 +53,7 @@ pub struct SysRsxContext {
     pub display_buffers_count: u32,
     /// Flip mode (1 for hsync, 2 for vsync). Zero before `FLIP_MODE`.
     pub flip_mode: u32,
-    /// I/O address of the most recent mapping. `iomap_size == 0` means no mapping.
+    /// I/O address of the most recent mapping. A zero `iomap_size` means the context has no mapping.
     pub iomap_io: u32,
     /// EA the most recent iomap call mapped to (see [`Self::iomap_io`]).
     pub iomap_ea: u32,
@@ -67,7 +67,10 @@ pub struct SysRsxContext {
 
 impl SysRsxContext {
     /// Returns the guest address of the DMA control slot at byte offset `offset`.
-    /// Returns `None` before the window opens or if the address overflows.
+    /// Returns `None` in either case:
+    ///
+    /// - The window is closed.
+    /// - The address overflows.
     #[inline]
     pub const fn control_slot(&self, offset: u32) -> Option<u32> {
         match self.dma_control_addr {

@@ -1,5 +1,6 @@
-//! Filesystem state for the LV2 `sys_fs_*` handlers. [`FsStore`] holds in-memory
-//! files and open descriptors. [`FsMountTable`] resolves guest paths to read-only host files.
+//! Supplies filesystem state to the LV2 `sys_fs_*` handlers.
+//! [`FsStore`] holds in-memory files and open descriptors.
+//! [`FsMountTable`] resolves guest paths to read-only host files.
 
 mod error;
 mod host_files;

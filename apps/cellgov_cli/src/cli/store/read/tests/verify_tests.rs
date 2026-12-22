@@ -71,10 +71,9 @@ fn a_modified_file_carries_both_hashes() {
     );
 }
 
-/// A firmware manifest hashes the decrypted module, so a file that
-/// yields no image has no `found` hash the `expected` one compares to.
 #[test]
 fn a_module_with_no_image_reports_the_reason_and_no_found_hash() {
+    // The firmware manifest records the hash of the decrypted module.
     let rendered = module_fault_doc(
         &view(),
         &ModuleFault {

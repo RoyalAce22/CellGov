@@ -11,10 +11,10 @@ fn a_failed_dabrx_check_returns_illegal_parameter_value_with_r4_marked() {
     );
 }
 
-/// [PPC-Book3 p:40 s:4.7] Figure 27: BTI is bit 60, and PRIVM is bits 61
-/// to 63 (HYP, PNH, PRO).
 #[test]
 fn the_dabrx_bits_are_bti_then_hyp_pnh_and_pro_from_bit_60() {
+    // [PPC-Book3 p:40 s:4.7] Figure 27: BTI is bit 60, and PRIVM is bits 61
+    // to 63 (HYP, PNH, PRO).
     let bit = |n: u32| 1u64 << (63 - n);
     assert_eq!(
         [DABRX_BTI, DABRX_HYP, DABRX_PNH, DABRX_PRO],
@@ -35,10 +35,9 @@ fn the_handler_accepts_a_dabrx_of_bti_pnh_and_pro_with_a_privm_bit() {
     }
 }
 
-/// The kernel passes PRO [OFW-4.93 lv2_kernel a:0x8000000000276190]
-/// [OFW-4.93 lv2_kernel a:0x8000000000276AF0], so its calls pass both
-/// checks.
 #[test]
 fn the_kernel_dabrx_passes_both_checks() {
+    // The kernel passes PRO [OFW-4.93 lv2_kernel a:0x8000000000276190]
+    // [OFW-4.93 lv2_kernel a:0x8000000000276AF0].
     assert!(set_dabr_accepts(DABRX_PRO));
 }

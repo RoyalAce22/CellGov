@@ -1,5 +1,5 @@
-//! Renders the store selection and its refusals for boot commands.
-//! [`cellgov_boot::compose`] resolves the selection and builds the guest tree.
+//! Reports the selected firmware and game version for boot commands. It also reports
+//! selection refusals. [`cellgov_boot::compose`] resolves the selection and builds the guest tree.
 
 pub(crate) mod banner;
 pub(crate) mod refusal;

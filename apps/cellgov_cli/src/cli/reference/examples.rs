@@ -541,13 +541,14 @@ pub(crate) const EXAMPLES: &[Examples] = &[
 ];
 
 /// Finds the help examples for the space-separated command path below `cellgov`.
+/// An empty path selects the root command.
 ///
 /// # Panics
 ///
-/// Debug builds panic when [`EXAMPLES`] holds:
+/// Debug builds panic when [`EXAMPLES`] contains:
 ///
-/// - a second entry for `path`
-/// - an entry for `path` with no line to show
+/// - More than one entry for `path`.
+/// - An entry for `path` whose list is empty or contains a blank line.
 pub(crate) fn lines_for(path: &str) -> Option<&'static [&'static str]> {
     let mut hits = EXAMPLES.iter().filter(|e| e.path == path);
     let first = hits.next()?;

@@ -4,8 +4,14 @@ use cellgov_ps3_abi::lv2::uart as av;
 
 /// Stages replies during one send.
 ///
-/// The AV manager commits plain replies, system-controller replies, then events.
-/// Command overflow checks use the plain reply buffer.
+/// The AV manager commits replies and events in this order:
+///
+/// 1. Plain replies.
+/// 2. System-controller replies.
+/// 3. Events.
+///
+/// A command's space check uses the plain reply buffer.
+/// Each reply also needs space in its destination buffer.
 #[derive(Debug, Default)]
 pub(super) struct ReplyBatch {
     pub(super) plain: Vec<u8>,

@@ -130,7 +130,7 @@ fn save_plaintext_elf(out: &std::path::Path, elf_bytes: &[u8]) -> Result<(), Com
     Ok(())
 }
 
-/// Reports missing module identity to stderr without suppressing the import table.
+/// Reports metadata parse errors to stderr and lets the caller print the import table.
 fn module_identity_or_note(
     elf_bytes: &[u8],
     path: &std::path::Path,
@@ -207,7 +207,6 @@ struct ModuleTable {
     empty_modules: Vec<String>,
 }
 
-/// Prints the match count only for a filtered run.
 fn print_module_table(
     parsed: &PrxImportsArgs,
     modules: &[cellgov_ppu::prx::ImportedModule],
@@ -336,7 +335,6 @@ fn describe_opd(opd: Option<cellgov_ppu::sprx::PrxOpd>) -> String {
     }
 }
 
-/// Gives the nearest declared stub's address on an exact-match miss.
 fn nearest_stub_hint<'a>(
     modules: impl IntoIterator<Item = &'a cellgov_ppu::prx::ImportedModule>,
     target: u32,

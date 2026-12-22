@@ -152,13 +152,12 @@ impl Lv2Host {
         }
     }
 
-    /// Handles the raw flags for `sys_ppu_thread_create`.
-    ///
-    /// CellGov uses the JOINABLE bit and records other set bits.
+    /// Uses `JOINABLE` to select the thread mode.
+    /// CellGov reports an invariant break for other bits if the request passes the flag check.
     ///
     /// # Errors
     ///
-    /// Returns `CELL_EPERM` if both JOINABLE and INTERRUPT are set.
+    /// Returns `CELL_EPERM` if both `JOINABLE` and `INTERRUPT` are set.
     #[allow(clippy::too_many_arguments, reason = "mirrors the Lv2Request variant")]
     pub(super) fn dispatch_ppu_thread_create_with_flag_log(
         &mut self,
@@ -296,7 +295,7 @@ impl Lv2Host {
         self.immediate_write_u32(id, id_ptr, requester, tick)
     }
 
-    /// Releases a timer ID.
+    /// Handles `sys_timer_destroy`.
     ///
     /// # Errors
     ///
@@ -325,7 +324,7 @@ impl Lv2Host {
         self.immediate_write_u32(id, id_ptr, requester, tick)
     }
 
-    /// Releases a read-write lock ID.
+    /// Handles `sys_rwlock_destroy`.
     ///
     /// # Errors
     ///
@@ -338,8 +337,12 @@ impl Lv2Host {
         Lv2Dispatch::immediate(0)
     }
 
-    /// Refuses a host request with nonzero LEV. The runtime routes a guest
-    /// `sc` with LEV 1 to the hypervisor.
+    /// Handles requests at the LV2 host boundary. The runtime routes a guest `sc`
+    /// with `LEV` 1 to the hypervisor.
+    ///
+    /// # Errors
+    ///
+    /// Returns `CELL_EINVAL` for a nonzero `LEV` at the LV2 host boundary.
     pub(super) fn dispatch_hypercall_rejection(
         &mut self,
         lev: u8,
@@ -416,8 +419,8 @@ impl Lv2Host {
         nid: u32,
         _requester: cellgov_event::UnitId,
     ) -> Lv2Dispatch {
-        // The trampoline carries only the NID. The GOT patcher records the
-        // libraries per requester, including multiple libraries for a shared NID.
+        // The trampoline carries only the NID. The GOT patcher records every
+        // library that fails to resolve that NID.
         let requested_from = match self.obs.unresolved_import_requesters.get(&nid) {
             Some(libs) if !libs.is_empty() => {
                 let list = libs.iter().map(String::as_str).collect::<Vec<_>>();

@@ -28,10 +28,10 @@ pub struct GameOsMmioMapping {
 /// Each MMIO mapping of a kernel's boot calls, by firmware, in the order
 /// of the calls.
 ///
-/// The page shift is the one that the kernel's wrapper sends
-/// [OFW-4.93 lv2_kernel a:0x800000000007D8B0]. The addresses are those
-/// of the region counter values 7 to 10 in the encoding of
-/// [`crate::lv1::memory`].
+/// The kernel wrapper supplies the page shift
+/// [OFW-4.93 lv2_kernel a:0x800000000007D8B0].
+/// The logical partition addresses use region counter values 7 through 10
+/// in the encoding of [`crate::lv1::memory`].
 ///
 /// Facts: `topic:lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region`,
 /// `lv1.device_bus.mmio_address_function.9`.

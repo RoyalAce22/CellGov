@@ -229,8 +229,11 @@ pub(crate) fn bench_boot(
 ///
 /// # Errors
 ///
-/// Returns an error when the step cap, the firmware module directory or
-/// the forwarded selection does not resolve. The set does not start.
+/// The set does not start if any of these inputs fail to resolve:
+///
+/// - the step cap
+/// - the firmware module directory
+/// - the forwarded selection
 pub(in crate::cli) fn run_bench_set(
     gate_args: &BenchGateArgs,
     inputs: &BootInputs,
@@ -272,7 +275,6 @@ pub(in crate::cli) fn run_bench_set(
     ))
 }
 
-/// Report a subprocess failure with its captured output.
 fn report_spawn_failure(error: game::SpawnError) -> Result<CommandExitCode, CommandError> {
     let e = separate_spawn_command_error(error)?;
     eprintln!("boot bench: {e}");
@@ -287,7 +289,8 @@ fn report_spawn_failure(error: game::SpawnError) -> Result<CommandExitCode, Comm
     Ok(CommandExitCode::new(EXIT_SUBPROCESS_FAIL))
 }
 
-/// Reports a failed gate to stderr before returning its exit code.
+/// Writes a gate failure to stderr and returns its exit code.
+/// Returns `None` when the gate passes.
 fn gate_failure_exit(
     outcome: &game::BenchRunsOutcome,
     plan: &ResolvedPlan,

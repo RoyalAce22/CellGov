@@ -341,21 +341,11 @@ fn dispatcher_write(
     after_status_step(request, input, firmware, row, answer, received)
 }
 
-/// The answer to a write of `bytes` that completes the request `pending`
-/// on the dispatcher manager's port `row`.
+/// Answers the write that completes a dispatcher manager request.
 ///
-/// The dispatcher manager writes its reply to the port after the service
-/// answers, at a time that no image read gives. CellGov puts the reply in
-/// the port's receive buffer at this write. lv1 calls the port's listeners
-/// after it copies bytes to the port's receive buffer. So a raise of the
-/// port's shadow bit can give the irq outlet an event, which raises the
-/// plug's bit of the outlet's thread.
-///
-/// The answer is r3 = 0 with the bytes written in r4. It carries these
-/// changes:
-/// - the port holds no request that is not complete;
-/// - the port's receive buffer holds the reply after its earlier bytes;
-/// - the status step for the filled buffer; see [`shadow::status_step`].
+/// The port status step uses the new receive buffer length. If it succeeds,
+/// the answer clears the pending request and appends the reply.
+/// See [`shadow::status_step`].
 ///
 /// The call is a refusal in these cases, in this order:
 /// - [`reply::dispatcher_reply_with`] gives no reply;

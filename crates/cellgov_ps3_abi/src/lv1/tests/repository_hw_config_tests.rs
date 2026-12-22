@@ -12,12 +12,12 @@ fn hw_config() -> RepositoryKey {
     }
 }
 
-/// The 4.93 kernel passes the texts `sys`, `hw`, `config` and an empty
-/// text, each with index 0, to its key wrapper
-/// [OFW-4.93 lv2_kernel a:0x80000000000a1f3c-0x80000000000a1f68]
-/// [OFW-4.93 lv2_kernel a:0x800000000034ac40-0x800000000034ac5c].
 #[test]
 fn the_served_hw_config_key_is_the_words_the_4_93_kernel_reads() {
+    // The kernel passes the path components to its key wrapper.
+    // The fourth text is empty. Each index is 0.
+    // [OFW-4.93 lv2_kernel a:0x80000000000a1f3c-0x80000000000a1f68]
+    // [OFW-4.93 lv2_kernel a:0x800000000034ac40-0x800000000034ac5c].
     let served: Vec<RepositoryKey> = NODES
         .iter()
         .map(|node| node.key)

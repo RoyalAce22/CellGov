@@ -18,7 +18,7 @@ impl MailboxId {
         Self(raw)
     }
 
-    /// Underlying id for the trace and registry index.
+    /// Returns the id used as the registry index.
     #[inline]
     pub const fn raw(self) -> u64 {
         self.0
@@ -34,7 +34,7 @@ impl crate::registry::RegistryId for MailboxId {
     }
 }
 
-/// Field 1 records the queue length. Field 2 indexes messages from the front.
+/// Field 1 records the queue length. Each slot in field 2 holds one message in FIFO order.
 impl cellgov_mem::lanes::LaneValue for Mailbox {
     fn lanes(&self, lanes: &mut cellgov_mem::lanes::ObjectLanes) {
         lanes.lane(1, 0, self.len() as u64);
@@ -66,8 +66,7 @@ impl Mailbox {
         }
     }
 
-    /// Adds a message when space is available. Returns `false` without changing a full queue.
-    /// A caller can use `false` to stall an SPU writing a blocking channel.
+    /// Returns `false` without changing a full queue.
     ///
     /// [CBE-Handbook p:533 s:19.6 Mailboxes Table 19-15] outbound channels are write-blocking; full-send returns false here so the SPU exec layer can yield.
     #[inline]
@@ -92,8 +91,7 @@ impl Mailbox {
         self.queue.push_back(message);
     }
 
-    /// Removes the oldest queued message, or returns `None` if the queue is empty.
-    /// The SPU asks the commit pipeline to remove a message only after finding one.
+    /// Removes the oldest message. Returns `None` if the queue is empty.
     #[inline]
     pub fn try_receive(&mut self) -> Option<u32> {
         self.queue.pop_front()
@@ -135,9 +133,8 @@ impl Mailbox {
         self.queue.len() >= self.capacity
     }
 
-    /// Returns the number of free slots.
-    /// This is the `rchcnt` value for an SPU outbound mailbox channel and
-    /// the `SPU_In_Mbox_Count` field in the PPE's `SPU_Mbox_Stat` for an inbound mailbox.
+    /// Reports the free slots that `rchcnt` reads for an outbound mailbox.
+    /// For an inbound mailbox, the PPE reads this count from `SPU_In_Mbox_Count` in `SPU_Mbox_Stat`.
     ///
     /// [CBE-Handbook p:541 s:19.6.6.2 PPE Side] SPU_In_Mbox_Count is the number of available entries the PPE may safely write before overrun.
     #[inline]
@@ -151,7 +148,7 @@ impl Mailbox {
         self.capacity
     }
 
-    /// Iterates from front to back without allocation for the state hash.
+    /// Iterates in FIFO order without allocation.
     #[inline]
     pub fn iter(&self) -> impl Iterator<Item = &u32> + '_ {
         self.queue.iter()

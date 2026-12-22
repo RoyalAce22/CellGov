@@ -446,10 +446,9 @@ fn spawn_module_start_unit(
             space: env.space.raw(),
             detail: e.to_string(),
         })?;
-    // CellGov uses the primary thread's ID to identify the caller of
-    // synchronization syscalls during module_start. The runner drops the alias
-    // when the loop ends. Which thread runs module_start on a PS3 is
-    // unestablished.
+    // LV2 dispatch resolves synchronization syscalls to the process's primary
+    // PPU thread through this alias. `retire_module_start_unit` removes the alias
+    // after the loop.
     if !rt
         .lv2_host_mut()
         .alias_unit_to_thread_of(ms_unit_id, env.thread_owner)

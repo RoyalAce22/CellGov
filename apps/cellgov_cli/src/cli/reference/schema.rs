@@ -135,7 +135,8 @@ fn title_doc(title_id: &TitleId, update_version: &VersionKey) -> TitleDoc {
             version: "01.00".to_string(),
             version_key: Some("app_ver".to_string()),
             param_sfo_error: None,
-            // The live base PKG mount has no separate store entry directory.
+            // The PKG installer puts the base at the live game mount.
+            // It creates no separate store entry directory.
             dir: format!("dev_hdd0/game/{SAMPLE_TITLE_ID}"),
             tree: TitleTree::Game.dir_name().to_string(),
             distribution: PSN_HDD_DISTRIBUTION.to_string(),
