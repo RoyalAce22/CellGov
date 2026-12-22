@@ -1,61 +1,34 @@
-//! sys_rsx PS3 ABI constants: region offsets, struct sizes, driver-info init
-//! values, package ids, display-buffer limit. Data only -- behaviour lives in
-//! `cellgov_lv2::host::rsx` and `cellgov_core::rsx`.
+//! Register offsets, record layouts and constants for `sys_rsx`.
 
-/// The window `sys_rsx_context_allocate` (670) opens for a context: the
-/// DMA control block at its base, the driver-info block one megabyte
-/// above it, and the reports block two. The window sits
-/// [`region::WINDOW_OFFSET`] into the lowest 256 MiB area granule the
-/// process holds nothing in: the `lv2_rsx_answers` capture reads it at
-/// `0x6010_0000` with `0x5000_0000` held, and the `lv2_rsx_window_held`
-/// capture at `0x8010_0000` with every granule below that held.
+/// Context window that `sys_rsx_context_allocate` opens in the first free area granule.
+///
+/// Offsets are relative to the DMA control block at the base of the window.
+///
+/// Facts: `topic:lv2_rsx_window`.
 pub mod region {
     /// Offset of the context window from the base of its granule.
     pub const WINDOW_OFFSET: u32 = 0x0010_0000;
     /// Bytes of the DMA control block's part of the window.
     ///
-    /// The console maps the control block caching-inhibited. In the
-    /// `spu_rsx_control_getllar` capture, an SPU getllar on the line of
-    /// the control register raises the MFC data-storage interrupt, and
-    /// MFC_DAR names the line's first byte. A getllar on program data
-    /// completes. In the `spu_rsx_control_block_getllar` capture, a
-    /// getllar on the first byte of the line at each of the offsets 0x80,
-    /// 0x1000, 0x10000, 0x80000 and 0xFFF80 raises the same interrupt.
+    /// The console maps the control block caching-inhibited.
     ///
-    /// [CBE-Handbook p:284 s:9.8.3.1 Table 9-36] An atomic access to a caching-inhibited page raises the MFC data-storage interrupt.
+    /// Facts: `topic:rsx_control_block_cacheability`.
     pub const CONTROL_SIZE: u32 = 0x0010_0000;
     /// Driver-info region offset from the window base.
     pub const DRIVER_INFO_OFFSET: u32 = 0x0010_0000;
     /// Reports region offset from the window base.
     ///
-    /// A game process maps the reports block caching-inhibited, and the
-    /// driver-info block cacheable. On the reference console, each of
-    /// these ends a child thread at the access, as an alignment
-    /// interrupt does:
+    /// The console maps the reports block caching-inhibited and the driver-info block cacheable.
     ///
-    /// - a `lwarx` of a label word (`rsx_label_write_reservation`)
-    /// - a `lwz` one byte past a label word (`rsx_label_caching_inhibited`)
-    /// - an aligned `lha` of a label word (`rsx_label_caching_inhibited`)
-    ///
-    /// An aligned `lwz` of the label word completes. A `lwarx` and
-    /// `stwcx.` pair on a driver-info flag word completes and stores
-    /// (`rsx_driver_queue_reservation`).
-    ///
-    /// [CBE-Handbook p:253 s:9.5.8] A `lwarx` operand in caching-inhibited storage takes the alignment interrupt.
-    /// [CBE-Handbook p:253 s:9.5.8] An unaligned load operand in caching-inhibited storage takes the alignment interrupt.
-    /// [CBE-Handbook p:253 s:9.5.8] An `lha` operand in caching-inhibited storage takes the alignment interrupt.
+    /// Facts: `topic:rsx_reports_cacheability`.
     pub const REPORTS_OFFSET: u32 = 0x0020_0000;
     /// Bytes of the whole window (control block, driver info, reports).
     pub const CONTEXT_RESERVATION: u32 = 0x0030_0000;
     /// Bytes of storage that back the driver-info block, from its start.
-    /// The reference console's `rsx_window_block_end` capture completes
-    /// an aligned `lwz` at each 4 KB page below this offset, and faults
-    /// one at this offset.
+    /// Source: `rsx_window_block_end`.
     pub const DRIVER_INFO_BACKED_SIZE: u32 = 0x4000;
     /// Bytes of storage that back the reports block, from its start.
-    /// The reference console's `rsx_window_block_end` capture completes
-    /// an aligned `lwz` at each 4 KB page below this offset, and faults
-    /// one at this offset.
+    /// Source: `rsx_window_block_end`.
     pub const REPORTS_BACKED_SIZE: u32 = 0x1_0000;
 
     const _: () = assert!(CONTROL_SIZE == DRIVER_INFO_OFFSET);
@@ -103,11 +76,9 @@ pub mod iomap {
     pub const ALIGN_MASK: u32 = 0x000F_FFFF;
 }
 
-/// RSX command-FIFO control register slots, as offsets from the DMA
-/// control block `sys_rsx_context_allocate` (670) returns in
-/// `lpar_dma_control`. libgcm derives the put / get / ref slots by
-/// adding them; the `lv2_rsx_answers` capture reads libgcm's control
-/// register at the block's base plus [`control_register::PUT_OFFSET`].
+/// FIFO register offsets from `lpar_dma_control`, the base `sys_rsx_context_allocate` returns.
+///
+/// Source: `lv2_rsx_answers`.
 pub mod control_register {
     /// RSX control register `put` slot.
     pub const PUT_OFFSET: u32 = 0x40;
@@ -117,18 +88,9 @@ pub mod control_register {
     pub const REF_OFFSET: u32 = 0x48;
 }
 
-/// `RsxReports` substructure (1024 semaphore slots + 64 notify entries
-/// + 2048 report entries).
+/// Layout and initial contents of `RsxReports`.
 ///
-/// The semaphore block runs from offset 0 to
-/// [`driver_info_init::REPORTS_NOTIFY_OFFSET`]. The notify array and
-/// the report array follow at the two offsets `driver_info` publishes
-/// to the guest. Those two offsets and [`reports::SIZE`] fix each
-/// array's byte span, and [`reports::ENTRY_SIZE`] fixes its count.
-///
-/// The kernel fills the semaphore block with [`reports::SEMAPHORE_FILL`],
-/// one copy per 16 bytes, as the `lv2_rsx_answers` capture reads it
-/// after libgcm has set its first labels.
+/// The semaphore block starts at offset zero, followed by the notify and report arrays.
 pub mod reports {
     /// `sizeof(RsxReports)`.
     pub const SIZE: usize = 0x9400;
@@ -153,10 +115,10 @@ pub mod reports {
     pub const REPORT_PAD_SIZE: usize = 4;
     /// The four words each 16 bytes of the semaphore block hold when
     /// the context is allocated.
+    ///
+    /// The `lv2_rsx_answers` capture reads this pattern after libgcm sets its first labels.
     pub const SEMAPHORE_FILL: [u32; 4] = [0x1337_C0D3, 0x1337_BABE, 0x1337_BEEF, 0x1337_F001];
 
-    // A wrong count or stride fails the build rather than shifting
-    // the arrays inside the region.
     const _: () = assert!(
         super::driver_info_init::REPORTS_NOTIFY_OFFSET as usize + NOTIFY_COUNT * ENTRY_SIZE
             == super::driver_info_init::REPORTS_REPORT_OFFSET as usize
@@ -169,16 +131,9 @@ pub mod reports {
     const _: () = assert!(TIMESTAMP_SIZE <= REPORT_PAD_OFFSET);
 }
 
-/// `RsxDriverInfo` substructure.
+/// `RsxDriverInfo` fields initialized by `sys_rsx_context_allocate`.
 ///
-/// `sys_rsx_context_allocate` (670) writes every field below as a
-/// 32-bit big-endian word. The `lv2_rsx_answers` capture reads the block
-/// after libgcm's context bring-up and fixes each offset below. It also
-/// holds words CellGov does not write: `0xF`, `8`, `0x80000`,
-/// `0x300000` and `0x0818_0200` at 0x18 to 0x28, `0x200` at 0x54, and
-/// head and flip state from 0x58 on, which libgcm's later attribute
-/// calls change. The words the kernel leaves zero carry no constant
-/// here.
+/// Each field is a 32-bit big-endian word. Source: `lv2_rsx_answers`.
 pub mod driver_info {
     /// `sizeof(RsxDriverInfo)`.
     pub const SIZE: usize = 0x12F8;
@@ -230,9 +185,9 @@ pub mod driver_info {
     pub const DRIVER_QUEUE_PENDING: u32 = 0x4000_0000;
 }
 
-/// Values `sys_rsx_context_allocate` stamps into the driver-info region
-/// during init. The `lv2_rsx_answers` capture reads each one from the
-/// block a game's libgcm bring-up leaves behind.
+/// Initial values for `RsxDriverInfo`.
+///
+/// Source: `lv2_rsx_answers`.
 pub mod driver_info_init {
     /// Driver version word.
     pub const VERSION_DRIVER: u32 = 0x211;

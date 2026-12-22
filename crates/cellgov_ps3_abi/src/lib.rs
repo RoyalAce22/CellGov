@@ -1,14 +1,6 @@
-//! PS3 / Cell / PowerPC external-ABI facts and the pure functions over
-//! them. It holds no guest state, does no I/O, and depends on no
-//! workspace crate, so any workspace crate may depend on it.
+//! PS3, Cell and PowerPC ABI facts and pure functions over them.
 //!
-//! - NIDs, each checked against its SHA-1 at compile time
-//! - error codes
-//! - syscall numbers and the namespace layout over them
-//! - the LV1 hypercall table, status codes and repository keys
-//! - struct offsets and flag bits
-//! - binary-format and hardware constants
-//! - the PPC64 encoders for CellGov's own stubs
+//! This crate holds no guest state, does no I/O and has no workspace dependencies.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

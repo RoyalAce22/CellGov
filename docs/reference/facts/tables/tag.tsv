@@ -65,6 +65,8 @@ image:lv1	The lv1.self image, the hypervisor.
 image:lv2_kernel	The lv2_kernel.self image, the LV2 kernel.
 syscall:368	The virtual UART syscall 368.
 syscall:369	The virtual UART syscall 369.
+topic:core_os_file_table	CoreOS package file table and kernel ELF layout.
+topic:dev_flash_layout	Retail firmware directory layout and version records.
 topic:differential_testing	Differential testing.
 topic:dpor	Dynamic partial-order reduction.
 topic:explore.dpor	Dynamic partial-order reduction.
@@ -471,12 +473,30 @@ topic:lv1.uart.system_manager_s_replies	The system manager's replies
 topic:lv1.uart.system_manager_s_requests	The system manager's requests
 topic:lv1.uart.tag_of_a_system_manager_reply	The tag of a system manager reply
 topic:lv1.uart.write_function	The write function
+topic:lv2_config_events	LV2 configuration service event and listener behavior.
+topic:lv2_file_descriptors	LV2 file descriptors and filesystem errors.
+topic:lv2_memory_geometry	LV2 address area and memory container granules.
+topic:lv2_object_id_layout	Allocation and reuse of LV2 object ids.
 topic:lv2_ppu_placement	LV2 placement of runnable PPU threads.
+topic:lv2_process_paramsfo	LV2 process metadata returned from PARAM.SFO.
+topic:lv2_rsx_window	Allocation of the RSX context window.
+topic:lv2_spu_group_join	LV2 SPU thread group join results.
+topic:lv2_spu_stop_service	LV2 services requested by an SPU stop-and-signal instruction.
+topic:lv2_usb_device_list	Guest USB device list records.
+topic:param_sfo_sample	Title metadata formats found in the sampled PARAM.SFO files.
 topic:ppu_dispatch_priority	Dispatch slots and priority on the PPE.
 topic:ppu_instruction_coherence	Instruction fetch coherence on the PPE.
+topic:ppu_syscall_stub	PowerPC instructions used in syscall stubs.
+topic:ps3_export_table	Firmware module exports grouped by PS3 library.
+topic:ps3_function_descriptor	Packed PS3 function descriptors.
+topic:ps3av_packet_layout	Packet fields used by the PS3 system controller's AV manager.
+topic:pup_payload_layout	Retail update package tables and payloads.
+topic:rsx_control_block_cacheability	Caching and atomic access to the RSX control block.
+topic:rsx_reports_cacheability	Caching and instruction behavior in the RSX window.
 topic:rsx_semaphore_channel_stop	Channel method execution after an RSX semaphore context selection.
 topic:state_hash	The deterministic state hashes.
 topic:time_base	The time base and its frequency.
+topic:title_tree_layout	Filesystem layout of disc and installed titles.
 topic:vmx.float_operations	Vector floating-point operations.
 topic:vmx.stream_operations	Vector data stream operations.
 unit:address_space	The PS3 user-process address space.

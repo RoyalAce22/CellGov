@@ -1,8 +1,4 @@
 //! PS3 ELF / PRX / SPRX layout constants.
-//!
-//! Behaviour (the loader, the PRX import binder, the relocation
-//! applicator) lives in `cellgov_ppu::loader` and `cellgov_ppu::sprx`;
-//! this module is data only.
 
 /// `\x7FELF` magic bytes at offset 0 of every ELF file.
 pub const ELF_MAGIC: [u8; 4] = [0x7F, b'E', b'L', b'F'];
@@ -43,9 +39,7 @@ pub const ELF32_E_SHNUM: usize = 48;
 /// `p_flags` field offset in an ELF32 program header.
 pub const ELF32_P_FLAGS: usize = 24;
 
-// Same container coupling as the `ELF64_*` block below: a reader that
-// bounds-checks `ELF32_HEADER_SIZE` reads these fields without a second
-// check.
+// Checking `ELF32_HEADER_SIZE` covers all the header reads below.
 const _: () = assert!(ELF32_E_ENTRY + 4 <= ELF32_HEADER_SIZE);
 const _: () = assert!(ELF32_E_SHNUM + 2 <= ELF32_HEADER_SIZE);
 const _: () = assert!(ELF32_P_FLAGS + 4 <= ELF32_PHDR_SIZE);
@@ -110,18 +104,12 @@ pub const PF_R: u32 = 4;
 
 /// `p_flags` bit: an SPU may write the PT_LOAD segment through its MFC.
 ///
-/// The PSL1GHT link script sets it with [`PF_SPU_R`] on the segment of
-/// the uninitialized data. The `spu_mfc_segment_access` console capture
-/// shows the MFC taking a put there.
+/// Facts: `format.elf.spu_mfc_put`.
 pub const PF_SPU_W: u32 = 0x0020_0000;
 
 /// `p_flags` bit: an SPU may read the PT_LOAD segment through its MFC.
 ///
-/// The PSL1GHT link script sets it on the segment of the read-only data
-/// and leaves both SPU bits off the text and the PPU data segments. The
-/// `spu_mfc_segment_access` console capture shows the MFC taking a get
-/// of the read-only data, and refusing a put or a get on the two other
-/// segments.
+/// Facts: `format.elf.spu_mfc_get`, `hw.mfc.translation.segment_without_spu_flag`.
 pub const PF_SPU_R: u32 = 0x0040_0000;
 
 /// `p_type` for PS3 process-param segments (`PT_PROC_PARAM`,
@@ -238,11 +226,7 @@ pub const SHN_UNDEF: u16 = 0;
 /// `sh_type` for the string-table section (`.shstrtab`, `.strtab`).
 pub const SHT_STRTAB: u32 = 3;
 
-// Downstream readers (e.g. `cellgov_ppu::prescan::sections`) rely on
-// every `ELF64_*` field fitting inside its container, so one runtime
-// bounds check on the container size (`elf_data.len() >=
-// ELF_HEADER_SIZE` or `shentsize >= ELF64_SHENT_SIZE`) covers every
-// per-field read below.
+// A bounds check on `ELF_HEADER_SIZE` or `ELF64_SHENT_SIZE` covers each field in its container.
 const _: () = assert!(ELF64_E_ENTRY + 8 <= ELF_HEADER_SIZE);
 const _: () = assert!(ELF64_E_SHOFF + 8 <= ELF_HEADER_SIZE);
 const _: () = assert!(ELF64_E_SHENTSIZE + 2 <= ELF_HEADER_SIZE);
@@ -254,29 +238,14 @@ const _: () = assert!(ELF64_SH_FLAGS + 8 <= ELF64_SHENT_SIZE);
 const _: () = assert!(ELF64_SH_OFFSET + 8 <= ELF64_SHENT_SIZE);
 const _: () = assert!(ELF64_SH_SIZE + 8 <= ELF64_SHENT_SIZE);
 
-/// The packed function descriptor a PS3 `.opd` entry holds.
+/// The two-word function descriptor a PS3 `.opd` entry holds.
 ///
-/// `code@0` (u32), `toc@4` (u32), for a
-/// [`SIZE`](function_descriptor::SIZE) of 8 bytes. A PPC64 ELFv1
-/// descriptor is three doublewords. A PS3 effective address is 32
-/// bits, so a PS3 entry packs two words.
+/// The loader dereferences `e_entry` as this pair. PPU thread creation reads
+/// the same pair through [`crate::lv2::ppu_thread::thread_param`].
 ///
-/// The PPU loader dereferences `e_entry` as this pair. A guest
-/// reaches the same pair through the `entry` word of a
-/// [`thread_param`] block.
-///
-/// The 4.93 `vsh.self` (SHA-256
-/// 1a25157ad4cfd9e480f427e9bfa27b60bd784e1f2c08c387061fd9edc1b5dfa1)
-/// shows the packing: its `e_entry`, 0x6D5AC8, holds code 0x10230 and
-/// TOC 0x6F5558, and the next entry holds another code address under
-/// the same TOC. The reference console starts a process through such a
-/// pair (`elf_process_param`). The PSL1GHT toolchain instead emits
-/// [`ppc64_function_descriptor`]s whose last doubleword holds this
-/// packed pair.
-///
-/// [`thread_param`]: crate::lv2::ppu_thread::thread_param
+/// Facts: `format.elf.process_entry_descriptor`, `format.elf.shell_packed_descriptor`, `format.elf.toolchain_descriptor`.
 pub mod function_descriptor {
-    /// Gives the descriptor size in bytes.
+    /// Bytes in one packed descriptor.
     pub const SIZE: usize = 8;
 
     /// `code` -- the guest address of the entry point's first
@@ -317,13 +286,7 @@ mod tests;
 ///
 /// The packed [`function_descriptor`] form instead stores two 32-bit words.
 ///
-/// The 4.93 `lv2_kernel.self` (SHA-256
-/// e5253ec74b5fc2a05ee16c68e6b6f85dfa192482eef9fe6614eb86e92ea28a9e)
-/// uses this form: each of the 1024 syscall-table entries names a
-/// descriptor on a 24-byte stride, every one with the same TOC and a
-/// zero environment. A PSL1GHT executable's descriptors take the same
-/// three doublewords, with the packed pair in the place of the
-/// environment (`elf_process_param`).
+/// Facts: `format.elf.lv2_ppc64_descriptor`, `format.elf.toolchain_descriptor`.
 pub mod ppc64_function_descriptor {
     /// Bytes one descriptor occupies.
     pub const SIZE: usize = 24;
@@ -452,10 +415,7 @@ pub const PHDR_P_FILESZ_OFFSET: usize = 32;
 /// `p_filesz` by the segment's zero-fill (`.bss`) tail.
 pub const PHDR_P_MEMSZ_OFFSET: usize = 40;
 
-// Same coupling contract as the `ELF64_*` block above, for the
-// program-header field offsets: a reader that has bounds-checked the
-// container (`ELF_HEADER_SIZE` bytes of header, `ELF_PHENTSIZE` bytes
-// per phdr slot) can read any field below without a second check.
+// A bounds check on the header or program header covers all fields in that record.
 const _: () = assert!(ELF_EI_CLASS < ELF_HEADER_SIZE);
 const _: () = assert!(ELF_EI_DATA < ELF_HEADER_SIZE);
 const _: () = assert!(ELF_EI_VERSION < ELF_HEADER_SIZE);

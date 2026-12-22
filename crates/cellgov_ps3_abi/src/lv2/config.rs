@@ -1,28 +1,20 @@
-//! `sys_config` (syscalls 516-522): service ids, listener types,
-//! event sources, and the service-event record layout.
+//! Service ids, listener types and event layout for `sys_config`.
 //!
-//! Behaviour (the subscription store) lives in
-//! `cellgov_lv2::host::config`; this module is data only.
-//!
-//! libio.sprx, sys_audio.self and vsh.self all call sys_config, so the
-//! syscalls have firmware callers. Those callers are clients: nothing
-//! in dev_flash states the record layout or the buffer floor below,
-//! which are the kernel's side.
+//! Facts: `lv2.config.unknown_listener_type`.
 
-/// LV2-provided pad-manager service. A listener with no data buffer
-/// receives its events, as the `lv2_config_listener_shapes` capture
-/// shows.
+/// LV2 pad-manager service. A listener can receive events without a data buffer.
+///
+/// Source: `lv2_config_listener_shapes`.
 pub const SYS_CONFIG_SERVICE_PADMANAGER: u64 = 0x11;
 
-/// Second pad-manager service id. On the reference console a listener
-/// on it with no data buffer receives one event for the attached pad,
-/// as one on [`SYS_CONFIG_SERVICE_PADMANAGER`] does
-/// (`lv2_config_service_records`).
+/// Second LV2 pad-manager service. A listener can receive events without a data buffer.
+///
+/// Facts: `lv2.config.secondary_pad_event`.
 pub const SYS_CONFIG_SERVICE_PADMANAGER2: u64 = 0x12;
 
-/// Top bit set: a user-registered service rather than an LV2 one. On
-/// the reference console a game registers both a listener and a service
-/// at `USER_BASE + 0x4347` (`lv2_config_service_records`).
+/// High bit that marks a user-registered service.
+///
+/// Facts: `lv2.config.user_service`.
 pub const SYS_CONFIG_SERVICE_USER_BASE: u64 = 0x8000_0000_0000_0000;
 
 /// libpad's user service id. A game's listener on it registers and,
@@ -34,10 +26,7 @@ pub const SYS_CONFIG_SERVICE_USER_LIBPAD: u64 = SYS_CONFIG_SERVICE_USER_BASE + 1
 /// pad manager receives the pad's event (`lv2_config_service_records`).
 pub const SYS_CONFIG_SERVICE_LISTENER_ONCE: u32 = 0;
 
-/// `type = SYS_CONFIG_SERVICE_LISTENER_REPEATING`: every matching
-/// registration and unregistration is delivered. The reference console
-/// registers a listener of any other type too, type 2 among them, and
-/// delivers it nothing (`lv2_config_service_records`).
+/// A repeating listener receives each matching registration and unregistration.
 pub const SYS_CONFIG_SERVICE_LISTENER_REPEATING: u32 = 1;
 
 /// `sys_event_t.source` for a service registration event, as the
@@ -45,9 +34,7 @@ pub const SYS_CONFIG_SERVICE_LISTENER_REPEATING: u32 = 1;
 /// captures read it.
 pub const SYS_CONFIG_EVENT_SOURCE_SERVICE: u64 = 1;
 
-/// `sys_event_t.source` for an IO event (523-525, unmodeled). No
-/// capture has one: an IO event needs a device attached or removed
-/// while the probe runs.
+/// `sys_event_t.source` for an I/O event. The value lacks a console capture.
 pub const SYS_CONFIG_EVENT_SOURCE_IO: u64 = 2;
 
 /// Bytes of `sys_config_service_event_t` ahead of its `data` array:
@@ -85,10 +72,7 @@ pub const SYS_CONFIG_PADMANAGER_DS3_DESCRIPTOR: [u8; 26] = [
 /// settles; the rest differ per controller.
 pub const SYS_CONFIG_PADMANAGER_DS3_DESCRIPTOR_CAPTURED: usize = 15;
 
-/// Bytes of the data buffer a pad-manager listener may carry. The
-/// reference console registers a listener on either pad-manager service
-/// with 26 bytes and answers `CELL_ENOMEM` for 25, 27 and 32
-/// (`lv2_config_listener_pad_data`) and for 1, 8 and 256
-/// (`lv2_config_listener_shapes`). vsh's pad-manager listeners carry
-/// 26 bytes, the length of [`SYS_CONFIG_PADMANAGER_DS3_DESCRIPTOR`].
+/// Exact length of a pad-manager listener's data buffer when it supplies one.
+///
+/// Facts: `lv2.config.listener_buffer_size`.
 pub const SYS_CONFIG_PADMANAGER_LISTENER_DATA_LEN: usize = 26;

@@ -1,12 +1,6 @@
-//! Retail firmware (`dev_flash`) content facts.
+//! Retail firmware paths and version records.
 //!
-//! The reference console (cech20-cex-493) was read over FTP:
-//!
-//! - Its root lists all three [`FLASH_MOUNTS`] beside `dev_hdd0`.
-//! - Its `vsh/etc/version.txt` opens `release:04.9300:`, followed by
-//!   `build`, `target`, and per-component source-revision records.
-//! - Its `vsh/module` holds [`VSH_SELF`].
-//! - Its `sys/internal` holds `libfs_utility2.sprx`.
+//! Facts: `topic:dev_flash_layout`.
 
 /// Names of the three flash mounts, flash 1 first.
 ///
@@ -29,18 +23,10 @@ const _: () = assert!(SIBLING_FLASH_MOUNTS.len() + 1 == FLASH_MOUNTS.len());
 /// The path the guest addresses flash 1 at.
 pub const GUEST_FLASH_MOUNT: &str = "/dev_flash";
 
-/// Path components of the version file, relative to the `dev_flash`
-/// mount root.
-///
-/// Every retail firmware image carries it, and it holds the version a
-/// user sees.
+/// Path components of the displayed version file, relative to the `dev_flash` root.
 pub const VERSION_TXT_COMPONENTS: [&str; 3] = ["vsh", "etc", "version.txt"];
 
-/// The system shell's directory, relative to the `dev_flash` mount
-/// root, `/`-separated.
-///
-/// Retail firmware puts the shell and the modules it loads by path
-/// here, at the same place in every revision.
+/// Slash-separated shell directory, relative to the `dev_flash` root.
 pub const VSH_MODULE_DIR: &str = "vsh/module";
 
 /// The system shell's executable, inside [`VSH_MODULE_DIR`].
@@ -56,11 +42,9 @@ pub const VERSION_TXT_MAJOR_DIGITS: usize = 2;
 /// sees; the rest are a sub-revision.
 pub const VERSION_TXT_MINOR_DIGITS: usize = 4;
 
-/// Minor digits kept in the version a user sees, the leading part of
-/// [`VERSION_TXT_MINOR_DIGITS`].
+/// Leading minor digits shown to the user.
 ///
-/// The retail 1.02 image writes its field at this width, with no
-/// sub-revision digits: `release:01.02:`.
+/// Facts: `format.dev_flash.version_102`.
 pub const VERSION_TXT_MINOR_DIGITS_SHOWN: usize = 2;
 
 /// The version a user sees, from a `vsh/etc/version.txt` text:
@@ -103,18 +87,11 @@ pub fn parse_version_txt(text: &str) -> Option<String> {
 /// that the scan did not find.
 pub const FIRMWARE_INTERNAL_PRX_STEMS: &[&str] = &["libfs_utility2"];
 
-/// Module stems shipped in retail firmware's `sys/external/`.
+/// Retail module stems under `sys/external/`, sorted for binary search.
 ///
-/// The set is the `.sprx` stems of that directory, so any retail
-/// `dev_flash` install checks it. The list is a union across firmware
-/// revisions: some revisions ship a module others do not, `libfs_155`
-/// for one. Sorted for binary search.
+/// The list spans firmware revisions. An individual revision can omit a stem.
 ///
-/// The reference console's `sys/external` holds every one of these
-/// 142 stems as a `.sprx`. It also holds four stems that are not in
-/// the list: `libda-mini`, `libda-vsh`, `libgcm_sys_deh` and
-/// `liblv2dbg_for_dex`. No retail firmware in the store ships these
-/// four; the console's modified firmware adds them.
+/// Facts: `topic:dev_flash_layout`.
 pub const FIRMWARE_MODULE_STEMS: &[&str] = &[
     "libaacenc",
     "libaacenc_spurs",

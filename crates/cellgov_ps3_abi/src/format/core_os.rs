@@ -1,26 +1,6 @@
-//! CoreOS package facts: the update package that carries the kernel,
-//! and the file table inside it.
+//! Header and file-table layout of `CORE_OS_PACKAGE.pkg` inside a PUP's `update_files` payload.
 //!
-//! `CORE_OS_PACKAGE.pkg` is one of the SCE-wrapped packages in a PUP's
-//! `update_files` payload, beside the `dev_flash_*` packages. Its
-//! decrypted image opens with a fixed header and a table of
-//! fixed-width entries, each naming one file and where it sits in the
-//! image. The parser lives in `cellgov_install::core_os`; this module
-//! is data only.
-//!
-//! The layout below comes from retail update packages 1.02 through
-//! 4.93 (twelve generations); no public document describes it. The set
-//! of files the table names changes across generations.
-//!
-//! The 4.93 package (update package SHA-256
-//! 158471fd834f8ea8036136b6aab43cd86c7ba73d79ca30e0af3c0fe0001cf365)
-//! passes this parser:
-//!
-//! - It opens with the format word 1 and names 25 files.
-//! - It begins with `creserved_0` and `sdk_version` and ends with
-//!   `prog.srvk` and `pkg.srvk`.
-//! - It holds `lv1.self`, `lv0` and `lv2_kernel.self` (1586440 bytes,
-//!   SHA-256 e5253ec74b5fc2a05ee16c68e6b6f85dfa192482eef9fe6614eb86e92ea28a9e).
+//! Facts: `topic:core_os_file_table`.
 //!
 //! The reference console's NOR flash holds the same layout in both
 //! banks, `ros0` at flash offset 0xC0010 and `ros1` at 0x7C0010: the
@@ -85,20 +65,12 @@ pub const CORE_OS_ENTRY_NAME_SIZE: usize = 0x20;
 const _: () = assert!(CORE_OS_ENTRY_NAME_FIELD + CORE_OS_ENTRY_NAME_SIZE == CORE_OS_ENTRY_SIZE);
 
 /// The LV2 kernel, as the file table names it.
-///
-/// Every generation read so far carries it under this name, as an
-/// SCE-wrapped SELF.
 pub const LV2_KERNEL_SELF: &str = "lv2_kernel.self";
 
 /// The hypervisor, as the file table names it.
-///
-/// The packages of 1.50, 1.94, 3.70 and 4.93 carry it under this name,
-/// as an SCE-wrapped SELF.
 pub const LV1_SELF: &str = "lv1.self";
 
 /// The link address of the LV2 kernel's first PT_LOAD segment.
 ///
-/// The decrypted kernels of firmware 1.50, 1.94, 3.70 and 4.93 all
-/// link here. Each enters 0x100 above this address, and none has a
-/// segment below it.
+/// Facts: `format.core_os.lv2_link_base`.
 pub const LV2_KERNEL_LINK_BASE: u64 = 0x8000_0000_0000_0000;

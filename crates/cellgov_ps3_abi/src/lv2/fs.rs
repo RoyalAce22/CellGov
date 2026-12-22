@@ -1,45 +1,22 @@
-//! PS3 `sys_fs` ABI constants: open flags, the `CellFsStat` wire
-//! format, mode bits, and the maximum path length.
-//!
-//! Octal literals match the canonical PS3 open-flag spelling (using
-//! hex risks silent transcription errors on the order-of-magnitude
-//! nibble: `O_CREAT = 0o100 = 0x40`, not `0x4`).
+//! Open flags, `CellFsStat` layout and path limits for `sys_fs`.
 
-/// The first fd the kernel hands out for file and directory opens.
-/// Files and directories draw from one sequence: the
-/// `lv2_fs_answers` capture reads 3, 4 and 5 for three file opens,
-/// then 6 for a fourth and 7 for a directory. The three opens follow
-/// three create-and-close pairs, so the console hands a closed fd's
-/// number out again.
+/// First file descriptor in the shared range for files and directories.
 ///
-/// File fds are small ints in `[3, 255]` on real PS3 (see
-/// [`LV2_FS_OBJECT_ID_LAST`]). Titles encode the fd into narrow struct
-/// fields and load it with `lbz`/`lhz`/`lwz` semantics that truncate
-/// high bits; returning fds in the billions corrupts the fd in the
-/// title's internal table.
+/// Titles can store a descriptor in a byte, so the range must also end at [`LV2_FS_OBJECT_ID_LAST`].
+///
+/// Facts: `lv2.fs.descriptor_reuse`, `lv2.fs.descriptor_sequence`.
 pub const LV2_FS_OBJECT_ID_BASE: u32 = 3;
 
 /// The last fd the kernel hands out. One more open while every fd from
 /// [`LV2_FS_OBJECT_ID_BASE`] to this one is held is `CELL_EMFILE`.
-// The console capture of tests/micro/lv2/lv2_error_codes_fs_more opens one
-// file under /dev_hdd0/tmp 253 times, on fds 3 to 255, and the 254th
-// open answers EMFILE.
+// Source: `lv2_error_codes_fs_more`.
 pub const LV2_FS_OBJECT_ID_LAST: u32 = 255;
 
-/// The roots a game process finds mounted. An absolute path under any
-/// other root is `CELL_ENOTMOUNTED` from `sys_fs_open` and
-/// `sys_fs_opendir`; a missing name under one of these is `CELL_ENOENT`.
-// The console capture of tests/micro/lv2/lv2_fs_unmounted_paths: a missing
-// name under /dev_hdd0, /app_home and /host_root answers ENOENT, as does
-// a path with no leading slash. /dev_usb007 (nothing plugged in),
-// /dev_hdd1, /dev_cgov and /cgov_nodev answer ENOTMOUNTED. The
-// tests/micro/lv2/lv2_error_codes_fs_more capture answers ENOTMOUNTED for
-// /dev_bdvd with no disc inserted. The flash mounts follow the firmware
-// flash layout (format::dev_flash); the lv2_fs_blksize and
-// lv2_fs_constants captures read under /dev_flash, and no capture reads
-// under /dev_flash2 or /dev_flash3. CellGov models no
-// USB device, so /dev_usb000 is not listed although the reference
-// console has one plugged in.
+/// Roots CellGov treats as mounted when `sys_fs_open` or `sys_fs_opendir`
+/// finds no matching mount. A missing path under a listed root gives
+/// `CELL_ENOENT`. A path that names another device gives `CELL_ENOTMOUNTED`.
+///
+/// Facts: `lv2.fs.unmounted_absolute_path`, `lv2.fs.no_disc`.
 pub const GAME_PROCESS_MOUNTED_ROOTS: [&str; 6] = [
     "/dev_flash",
     "/dev_flash2",
@@ -49,16 +26,7 @@ pub const GAME_PROCESS_MOUNTED_ROOTS: [&str; 6] = [
     "/host_root",
 ];
 
-// -- sys_fs_open flag bits --
-//
-// The console capture of tests/micro/lv2/lv2_fs_constants, from a game
-// process on a file under /dev_hdd0, shows each bit's effect: a write on
-// an O_RDONLY fd and a read on an O_WRONLY fd answer EBADF; O_RDWR and
-// O_ACCMODE itself open; O_CREAT | O_EXCL on an existing file answers
-// EEXIST; O_APPEND leaves a 4-byte file 5 bytes long with the position
-// at 5 after a 1-byte write; O_TRUNC leaves it 0 bytes long; O_CREAT
-// makes a new file with the mode it names. With O_RDONLY, every other
-// bit from 0x4 to 0x20000 opens except 0x1000, O_MSELF.
+// Source for the open flags: `lv2_fs_constants`.
 
 /// `CELL_FS_O_RDONLY`: open for reading.
 pub const CELL_FS_O_RDONLY: u32 = 0o0;

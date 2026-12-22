@@ -5,6 +5,36 @@ dpor.observers.two_unread_writes	[Aronis2018 p:232 s:2]
 explore.dpor.next_transition	[FlanaganGodefroid2005 p:5 s:3]
 explore.dpor.wakeup_independence	[Abdulla2017 p:42:14 s:Lemma 4.6 case b]
 explore.dpor.weak_initial	[Abdulla2017 p:42:12 s:Lemma 4.2]
+format.core_os.lv2_entry_offset	`lv2_kernel.self` from firmware 1.50, 1.94, 3.70 and 4.93
+format.core_os.lv2_link_base	`lv2_kernel.self` from firmware 1.50, 1.94, 3.70 and 4.93
+format.core_os.retail_file_count	`CORE_OS_PACKAGE.pkg` in retail update package SHA-256 158471fd834f8ea8036136b6aab43cd86c7ba73d79ca30e0af3c0fe0001cf365
+format.core_os.retail_table	CoreOS packages from retail firmware 1.02 through 4.93
+format.dev_flash.console_external_modules	FTP listing of `sys/external` on the reference console (cech20-cex-493)
+format.dev_flash.console_internal_module	FTP listing of `sys/internal` on the reference console (cech20-cex-493)
+format.dev_flash.console_mounts	FTP root listing of the reference console (cech20-cex-493)
+format.dev_flash.console_shell	FTP listing of `vsh/module` on the reference console (cech20-cex-493)
+format.dev_flash.console_version	`vsh/etc/version.txt` read over FTP from the reference console (cech20-cex-493)
+format.dev_flash.version_102	`vsh/etc/version.txt` in the retail 1.02 image
+format.elf.lv2_ppc64_descriptor	`lv2_kernel.self` in retail firmware 4.93, SHA-256 e5253ec74b5fc2a05ee16c68e6b6f85dfa192482eef9fe6614eb86e92ea28a9e
+format.elf.process_entry_descriptor	`elf_process_param`
+format.elf.shell_packed_descriptor	`vsh.self` in retail firmware 4.93, SHA-256 1a25157ad4cfd9e480f427e9bfa27b60bd784e1f2c08c387061fd9edc1b5dfa1
+format.elf.spu_mfc_get	`spu_mfc_segment_access`
+format.elf.spu_mfc_put	`spu_mfc_segment_access`
+format.elf.toolchain_descriptor	`elf_process_param`
+format.param_sfo.sample_formats	Title metadata samples SHA-256 6219c81f1465766526929929f755d9a11ff5e1ae244ccf0221ac479d31ac261e, 0d12f81e1752536518903ead50a25f88c5adb17980806624866da6aa5c211be8, c7804e6afd838a3b9bd3802294243083d599652bdff5cc6d2c543c1e94bd2d2a, 79be03c21c5d51ba2184a9606dcd44c81616d9b875985ea9f383828758578849 and 3868b20bcc313050b185ff51c650911d12a2aa3c2773bc7e1a676f2ec4292c08
+format.param_sfo.sample_header	Title metadata samples SHA-256 6219c81f1465766526929929f755d9a11ff5e1ae244ccf0221ac479d31ac261e, 0d12f81e1752536518903ead50a25f88c5adb17980806624866da6aa5c211be8, c7804e6afd838a3b9bd3802294243083d599652bdff5cc6d2c543c1e94bd2d2a, 79be03c21c5d51ba2184a9606dcd44c81616d9b875985ea9f383828758578849 and 3868b20bcc313050b185ff51c650911d12a2aa3c2773bc7e1a676f2ec4292c08
+format.param_sfo.sample_index	Title metadata samples SHA-256 6219c81f1465766526929929f755d9a11ff5e1ae244ccf0221ac479d31ac261e, 0d12f81e1752536518903ead50a25f88c5adb17980806624866da6aa5c211be8, c7804e6afd838a3b9bd3802294243083d599652bdff5cc6d2c543c1e94bd2d2a, 79be03c21c5d51ba2184a9606dcd44c81616d9b875985ea9f383828758578849 and 3868b20bcc313050b185ff51c650911d12a2aa3c2773bc7e1a676f2ec4292c08
+format.param_sfo.system_version_samples	Title metadata samples SHA-256 6219c81f1465766526929929f755d9a11ff5e1ae244ccf0221ac479d31ac261e, 0d12f81e1752536518903ead50a25f88c5adb17980806624866da6aa5c211be8, c7804e6afd838a3b9bd3802294243083d599652bdff5cc6d2c543c1e94bd2d2a, 79be03c21c5d51ba2184a9606dcd44c81616d9b875985ea9f383828758578849 and 3868b20bcc313050b185ff51c650911d12a2aa3c2773bc7e1a676f2ec4292c08
+format.param_sfo.system_version_string	Title metadata samples SHA-256 6219c81f1465766526929929f755d9a11ff5e1ae244ccf0221ac479d31ac261e, 0d12f81e1752536518903ead50a25f88c5adb17980806624866da6aa5c211be8, c7804e6afd838a3b9bd3802294243083d599652bdff5cc6d2c543c1e94bd2d2a, 79be03c21c5d51ba2184a9606dcd44c81616d9b875985ea9f383828758578849 and 3868b20bcc313050b185ff51c650911d12a2aa3c2773bc7e1a676f2ec4292c08
+format.pup.entry_ids	Retail 4.93 update package SHA-256 158471fd834f8ea8036136b6aab43cd86c7ba73d79ca30e0af3c0fe0001cf365
+format.pup.file_header	Retail 4.93 update package SHA-256 158471fd834f8ea8036136b6aab43cd86c7ba73d79ca30e0af3c0fe0001cf365
+format.pup.padding_before_first_payload	Retail 4.93 update package SHA-256 158471fd834f8ea8036136b6aab43cd86c7ba73d79ca30e0af3c0fe0001cf365
+format.pup.record_layout	Retail 4.93 update package SHA-256 158471fd834f8ea8036136b6aab43cd86c7ba73d79ca30e0af3c0fe0001cf365
+format.pup.update_files_largest	Retail 4.93 update package SHA-256 158471fd834f8ea8036136b6aab43cd86c7ba73d79ca30e0af3c0fe0001cf365
+format.pup.version_payload	Retail 4.93 update package SHA-256 158471fd834f8ea8036136b6aab43cd86c7ba73d79ca30e0af3c0fe0001cf365
+format.title_tree.disc_block_size	`lv2_fs_blksize`
+format.title_tree.disc_paths	`PS3_DISC.SFB`, `PS3_GAME/USRDIR/EBOOT.BIN` and `PS3_UPDATE/PS3UPDAT.PUP` in the two retail disc trees
+format.title_tree.installed_paths	FTP listing of installed titles on the reference console (cech20-cex-493)
 hw.address_space.primary_stack_size.1	`tests/micro/lv2/lv2_process_stack_*`
 hw.address_space.primary_stack_size.2	`tests/micro/lv2/lv2_process_stack_*`
 hw.address_space.primary_stack_size.3	`lv2_process_stack_sentinel`
@@ -194,6 +224,7 @@ hw.ehci.schedule_that_the_kernel_builds.4	[OFW-4.93 lv2_kernel a:0x8000000000245
 hw.ehci.schedule_that_the_kernel_builds.4	[OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8]
 hw.ehci.schedule_that_the_kernel_builds.5	[OFW-4.93 lv2_kernel a:0x8000000000245818-0x8000000000245F40]
 hw.float.sqrt.same_width_tie	[Verdonk2001Basic p:111 s:7.2]
+hw.mfc.atomic_cache_inhibited	[CBE-Handbook p:284 s:9.8.3.1 Table 9-36]
 hw.mfc.barriers.fence_order	[CBEA p:69 s:7.9]
 hw.mfc.barriers.mfceieio	[CBEA p:72 s:7.9.2]
 hw.mfc.barriers.mfcsync	[CBEA p:71 s:7.9.1]
@@ -401,9 +432,11 @@ hw.ppu.interrupt.dsisr_translation	[PPC-Book3 p:67 s:5.5.3]
 hw.ppu.interrupt_priority.numeric_order	[CBE-Handbook p:265 s:9.6.2.2 Current Priority Level]
 hw.ppu.kernel_partition.1	[OFW-4.93 lv1 a:0x2C47A0-0x2C47AC]
 hw.ppu.kernel_partition.2	[OFW-4.93 lv1 a:0x2C47BC-0x2C47D0]
+hw.ppu.lha_cache_inhibited	[CBE-Handbook p:253 s:9.5.8]
 hw.ppu.lq.1	[PPC-Book3 p:92 s:8.4]
 hw.ppu.lq.2	`ppu_may_trap_lq`
 hw.ppu.lq.3	`ppu_may_trap_lq_rt_ra`
+hw.ppu.lwarx_cache_inhibited	[CBE-Handbook p:253 s:9.5.8]
 hw.ppu.mftb_time_base_registers	[PPC-Book2 p:30 s:4.1]
 hw.ppu.ppe_pte_avpn.1	[CBE-Handbook p:88 s:4.2.6.5]
 hw.ppu.ppe_pte_avpn.2	[CBE-Handbook p:86 s:4.2.6.2]
@@ -459,6 +492,11 @@ hw.ppu.sc.3	[PPC-Book3 p:12 s:2.3.1]
 hw.ppu.sc.4	[PPC-Book1 p:3 s:1.5.2]
 hw.ppu.sc.5	[PPC-Book1 p:8 s:1.7.3 SC-Form]
 hw.ppu.storage.virtual_page_mapping	[PPC-Book2 p:3 s:1.3]
+hw.ppu.syscall_stub.blr_mnemonic	[PPC-Book1 p:25 s:2.4 Branch Conditional to Link Register]
+hw.ppu.syscall_stub.lis_sign_extension	[PPC-Book1 p:51 s:3.3 Add Immediate Shifted]
+hw.ppu.syscall_stub.sc_fixed_bit	[PPC-Book1 p:26 s:2.4.2 System Call Instruction]
+hw.ppu.syscall_stub.sc_user_level	[PPC-Book3 p:12 s:2.3.1]
+hw.ppu.unaligned_load_cache_inhibited	[CBE-Handbook p:253 s:9.5.8]
 hw.ppu.unaligned_vector_accesses.1	[CBE-Handbook p:744 s:A.3.3]
 hw.ppu.unaligned_vector_accesses.2	`ppu_may_trap_vxo583`
 hw.ppu.unaligned_vector_accesses.2	`ppu_may_trap_vxo711`
@@ -4985,6 +5023,24 @@ lv1.uart.write_virtual_uart.6	[OFW-4.93 lv1 a:0x2F2C6C-0x2F2C98]
 lv1.uart.write_virtual_uart.7	[OFW-4.93 lv1 a:0x2F2C9C-0x2F2CAC]
 lv1.uart.write_virtual_uart.8	[OFW-4.93 lv1 a:0x2F2CB0-0x2F2CC0]
 lv1.uart.write_virtual_uart.9	[OFW-4.93 lv1 a:0x2F2CC4-0x2F2CCC]
+lv2.config.listener_buffer_size	`lv2_config_listener_pad_data`
+lv2.config.listener_buffer_size	`lv2_config_listener_shapes`
+lv2.config.secondary_pad_event	`lv2_config_service_records`
+lv2.config.unknown_listener_type	`lv2_config_service_records`
+lv2.config.user_service	`lv2_config_service_records`
+lv2.fs.descriptor_reuse	`lv2_fs_answers`
+lv2.fs.descriptor_sequence	`lv2_fs_answers`
+lv2.fs.no_disc	`lv2_error_codes_fs_more`
+lv2.fs.unmounted_absolute_path	`lv2_fs_unmounted_paths`
+lv2.kernel_id.mixed_sync_classes	`lv2_process_queries`
+lv2.kernel_id.reuse_lwmutex_slot	`lv2_mutex_cond_rwlock_rows`
+lv2.kernel_id.reuse_shared_memory_slot	`lv2_mmapper_allocate`
+lv2.kernel_id.reuse_usb_slots	`lv2_usbd_config_hid`
+lv2.memory.area_size	`lv2_memory_constants`
+lv2.memory.area_size	`lv2_mmapper_allocate`
+lv2.memory.container_rounding	`lv2_memory_constants`
+lv2.memory.keyless_allocation	`lv2_memory_constants`
+lv2.memory.keyless_allocation	`lv2_mmapper_allocate`
 lv2.ohci.sf.empty_list	[OFW-4.93 lv2_kernel a:0x800000000024F6CC-0x800000000024F6E4]
 lv2.ohci.sf.empty_list	[OFW-4.93 lv2_kernel a:0x800000000024F6E4]
 lv2.ohci.sf.register_base	[OFW-4.93 lv2_kernel a:0x800000000024F6C4]
@@ -4993,8 +5049,46 @@ lv2.ppu_placement.equal_priority_wait	`ppu_sched_third`
 lv2.ppu_placement.higher_priority	`ppu_sched_third`
 lv2.ppu_placement.runnable_order	`ppu_sched_third`
 lv2.ppu_placement.yield_or_wake	`ppu_sched_third`
+lv2.process.paramsfo_extra_fields	`lv2_paramsfo_fields`
+lv2.process.paramsfo_title_id	`lv2_process_object_counts`
+lv2.rsx.control_block_atomic_fault	`spu_rsx_control_block_getllar`
+lv2.rsx.control_block_atomic_fault	`spu_rsx_control_getllar`
+lv2.rsx.driver_info_reservation	`rsx_driver_queue_reservation`
+lv2.rsx.label_halfword_load	`rsx_label_caching_inhibited`
+lv2.rsx.label_reservation	`rsx_label_write_reservation`
+lv2.rsx.label_unaligned_load	`rsx_label_caching_inhibited`
+lv2.rsx.label_word_load	`rsx_label_caching_inhibited`
+lv2.rsx.window_held_first	`lv2_rsx_answers`
+lv2.rsx.window_held_multiple	`lv2_rsx_window_held`
+lv2.spu.fill_reads_zero	`spu_image_segments`
+lv2.spu.group_container_cooperative	`spu_group_container_coop`
+lv2.spu.group_container_release	`spu_group_container`
+lv2.spu.join_all_threads_exit	`spu_stop_service_codes`
+lv2.spu.join_all_threads_exit	`spu_thread_window_slots`
+lv2.spu.join_group_exit	`spu_thread_window_slots`
+lv2.spu.join_terminated	`spu_stop_service_codes`
+lv2.spu.join_terminated	`spu_thread_window_slots`
+lv2.spu.segment_copy_source	`spu_image_segments`
+lv2.spu.stop_group_exit	`spu_thread_window_slots`
+lv2.spu.stop_receive_event	`spu_stop_service_codes`
+lv2.spu.stop_tryreceive_empty	`spu_stop_service_codes`
+lv2.spu.stop_tryreceive_unbound	`spu_stop_service_codes`
+lv2.spu.stop_yield	`spu_thread_window_slots`
+lv2.spu.thread_window_local_store	`spu_thread_window_slots`
+lv2.spu.thread_window_signal	`spu_thread_window_slots`
+lv2.uart.command_length	`vsh/module/vshmw.sprx` (2.17) and `vsh/module/vsh.self` (4.93), PS3AV command header builder
+lv2.uart.monitor_audio_count	`vsh/module/vshmw.sprx` (2.17) and `vsh/module/vsh.self` (4.93), PS3AV monitor-info reader
+lv2.uart.monitor_descriptor_size	`vsh/module/vshmw.sprx` (2.17) and `vsh/module/vsh.self` (4.93), PS3AV monitor-info reader
+lv2.uart.shell_send_buffer	`vsh/module/vshmw.sprx` (2.17) and `vsh/module/vsh.self` (4.93), PS3AV send routines
+lv2.uart.video_mode_layout	`vsh/module/vshmw.sprx` (2.17) and `vsh/module/vsh.self` (4.93), PS3AV video-mode builder
+lv2.usbd.short_device_list	`lv2_usbd_config_hid`
 math.multilinear.key_independence	[CarterWegman1979 p:147 s:Properties of Universal Classes]
 math.multilinear.output_subset	[LemireKaser2014 p:2 s:1]
 math.multilinear.universal_output	[LemireKaser2014 p:4 s:3]
 math.nh.addition	[Black1999 p:13 s:4.3]
+nid.exports.console_membership	Export tables of the reference console's module copies and `crates/cellgov_ps3_abi/src/nid/exports_493.tsv`
+nid.exports.curated_coverage	`crates/cellgov_ps3_abi/src/nid/exports_493.tsv`
+nid.exports.entry_descriptor	4.93 export tables and function descriptors in `dev_flash/sys/external` modules
+nid.exports.module_info_record	4.93 export tables and library-information records in `dev_flash/sys/external` modules
+nid.exports.rudp_prologue_epilogue	`crates/cellgov_ps3_abi/src/nid/exports_493.tsv`
 testing.differential.allowed_disagreements	[McKeeman1998 p:101 s:Differential Testing]

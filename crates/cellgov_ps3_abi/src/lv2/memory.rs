@@ -1,8 +1,4 @@
-//! sys_memory PS3 ABI: user-memory limits.
-//!
-//! Behaviour (the syscall handlers, the host memory allocator, the
-//! free-region tracker) lives in `cellgov_lv2::host::memory`; this
-//! module is data only.
+//! User-memory limits, allocation granules and shared-memory attributes.
 
 /// The user memory a game process holds (209 MiB) before it creates a
 /// memory container: the `total` `sys_memory_get_user_memory_size`
@@ -17,19 +13,12 @@ pub const USER_MEMORY_TOTAL: u32 = 0x0D10_0000;
 /// `sys_mmapper_allocate_shared_memory` (332 / 362); liblv2 passes it
 /// on the keyless allocation path.
 ///
-/// The constant's name is inherited vocabulary, not a Sony one.
-// The console captures of tests/micro/lv2/lv2_mmapper_allocate and
-// tests/micro/lv2/lv2_memory_constants grant a game process segment after
-// segment under it, where a game's 332 under key 0, which no one holds,
-// answers ESRCH.
+/// Facts: `lv2.memory.keyless_allocation`.
 pub const SYS_MMAPPER_NO_SHM_KEY: u64 = 0xffff_0000_0000_0000;
 
-/// Granule `sys_mmapper_allocate_address` (330) reserves VM areas in,
-/// and the only multiple it accepts for `size`. The syscall refuses a
-/// `size` that is not a whole number of 256 MiB areas.
-// The console capture of tests/micro/lv2/lv2_memory_constants answers
-// EALIGN for 0x0FFFFFFF and 0x18000000 and grants 0x20000000; the
-// lv2_mmapper_allocate capture answers EALIGN for 0x1000.
+/// Granule for `sys_mmapper_allocate_address` sizes. A size outside this multiple gives `CELL_EALIGN`.
+///
+/// Facts: `lv2.memory.area_size`.
 pub const VM_AREA_GRANULE: u64 = 0x1000_0000;
 
 /// The `alignment` values `sys_mmapper_allocate_address` accepts:
@@ -44,13 +33,11 @@ pub const VM_AREA_GRANULE: u64 = 0x1000_0000;
 // EALIGN for 0x3000.
 pub const VM_AREA_ALIGNMENTS: [u64; 4] = [0x1000_0000, 0x2000_0000, 0x4000_0000, 0x8000_0000];
 
-/// Granule `sys_memory_container_create` (324 / 341) truncates its
-/// request to before deciding whether anything is left to allocate. A
-/// request under one granule therefore fails for want of memory, not
-/// for being small.
-// The console capture of tests/micro/lv2/lv2_memory_constants answers
-// ENOMEM for 0xFFFFF, and a container of 0x1FFFFF takes 1 MiB of the
-// available memory, as one of 0x100000 does.
+/// Granule `sys_memory_container_create` rounds the requested size down to.
+///
+/// Requests below one granule give `CELL_ENOMEM`.
+///
+/// Facts: `lv2.memory.container_rounding`.
 pub const CONTAINER_GRANULE: u64 = 0x10_0000;
 
 /// The per-entry attribute table `sys_mmapper_allocate_shared_memory_ext`

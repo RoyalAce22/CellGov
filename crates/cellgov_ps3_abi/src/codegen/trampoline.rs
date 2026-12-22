@@ -1,28 +1,13 @@
-//! PPC64 trampoline-instruction encoding for CellGov-emitted stubs.
+//! PowerPC encoders for the syscall stubs CellGov writes into guest memory.
 //!
-//! Encodings follow PowerPC Operating Environment Architecture
-//! (PPC64 ELFv1):
-//!
-//! - `lis rD, SIMM`: SIMM is sign-extended into the GPR's upper 32 bits.
-//!   See [PPC-Book1 p:51 s:3.3 Add Immediate Shifted].
-//! - `ori rA, rS, UIMM`: opcode 24, zero-extends UIMM.
-//! - `sc LEV`: bit 30 is a mandatory `1`; without it the instruction
-//!   decodes to POWER's invalid "fast SVC" form. LEV=0 is the
-//!   user-mode syscall path. See
-//!   [PPC-Book1 p:26 s:2.4.2 System Call Instruction] and
-//!   [PPC-Book3 p:12 s:2.3.1].
-//! - `blr`: extended mnemonic for `bclr 20, 0, 0`; BO bit 2 must be set.
-//!   See [PPC-Book1 p:25 s:2.4 Branch Conditional to Link Register].
+//! Facts: `topic:ppu_syscall_stub`.
 
 /// Opcode field of `sc` (bits 0..6 from MSB).
 ///
 /// [PPC-Book1 p:26 s:2.4.2 System Call Instruction] sc primary opcode = 17, SC-form.
 const SC_OPCODE: u32 = 17 << 26;
 
-/// LEV=0 (user-mode syscall). The LEV field occupies instruction
-/// bits 20:26 (7 bits, MSB-numbered); bits 20:25 are reserved,
-/// leaving bit 26 as the only active LEV bit. Bit 26 from MSB is
-/// bit 5 from LSB in the 32-bit word.
+/// User-mode LEV field value. Only bit 26 of the instruction is active.
 ///
 /// [PPC-Book1 p:26 s:2.4.2 System Call Instruction] bits 20:25 reserved; LEV occupies bit 26 (in app programs LEV=0).
 const SC_LEV_USER: u32 = 0 << 5;
@@ -32,17 +17,12 @@ const SC_LEV_USER: u32 = 0 << 5;
 /// [PPC-Book1 p:26 s:2.4.2 System Call Instruction] SC-form layout pins a 1 at bit 30.
 const SC_BIT_30_MANDATORY: u32 = 1 << 1;
 
-/// Highest `lis` SIMM input before sign-extension contaminates the
-/// upper 32 bits of the destination GPR.
+/// First `lis` immediate whose sign bit extends into the upper half of the GPR.
 ///
 /// [PPC-Book1 p:51 s:3.3 Add Immediate Shifted] addis result is EXTS(SI||0x0000); SI bit 0 set sign-extends through the upper 32 bits in 64-bit mode.
 const LIS_SIGN_SAFE_LIMIT: u32 = 0x8000_0000;
 
-/// PPC64 instruction bytes for `lis r11, hi; ori r11, r11, lo; sc 0`
-/// where `(hi, lo)` materializes `syscall_num` in 32 bits.
-///
-/// Output is 12 bytes big-endian. HLE binder layouts append a `blr`
-/// via [`encode_blr`] for run-as-import shape.
+/// Encodes `lis r11, hi; ori r11, r11, lo; sc 0` as 12 big-endian bytes.
 ///
 /// # Panics
 ///
@@ -71,11 +51,7 @@ pub const fn encode_lis_ori_sc(syscall_num: u32) -> [u8; 12] {
     ]
 }
 
-/// PPC64 instruction bytes for `li r11, syscall_num; sc 0`: the short
-/// form of [`encode_lis_ori_sc`] for a number that fits `li`'s signed
-/// 16-bit immediate without sign-extending.
-///
-/// Output is 8 bytes big-endian.
+/// Encodes `li r11, syscall_num; sc 0` as 8 big-endian bytes.
 ///
 /// # Panics
 ///

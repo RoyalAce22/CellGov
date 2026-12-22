@@ -5,6 +5,36 @@ dpor.observers.two_unread_writes	none	none	none	document	current	none	Observers 
 explore.dpor.next_transition	none	none	none	document	current	none	Figure 3 considers the next transition of every process at the current state, including disabled transitions.
 explore.dpor.wakeup_independence	none	none	none	document	current	none	Lemma 4.6 case (b) permits compatible sequences if the leading process is independent of the other sequence and the suffix remains compatible after its step.
 explore.dpor.weak_initial	none	none	none	document	current	none	An enabled process is a weak initial if its next step is independent of the sequence.
+format.core_os.lv2_entry_offset	none	none	none	outside	current	none	The LV2 ELF entry point is 0x100 above the first load segment's link address in the four inspected releases.
+format.core_os.lv2_link_base	none	none	none	outside	current	none	The lowest load segment starts at `LV2_KERNEL_LINK_BASE` in each of the four inspected releases.
+format.core_os.retail_file_count	none	none	none	outside	current	none	The 4.93 CoreOS package names 25 files.
+format.core_os.retail_table	none	none	none	outside	current	none	The fixed CoreOS header is followed by a file table whose membership varies across retail firmware releases.
+format.dev_flash.console_external_modules	none	none	none	capture	current	none	The reference console lists every stem in `FIRMWARE_MODULE_STEMS` with a `.sprx` suffix.
+format.dev_flash.console_internal_module	none	none	none	capture	current	none	The reference console lists `libfs_utility2.sprx` under `sys/internal`.
+format.dev_flash.console_mounts	none	none	none	capture	current	none	The reference console lists all entries in `FLASH_MOUNTS` beside `dev_hdd0` over FTP.
+format.dev_flash.console_shell	none	none	none	capture	current	none	The reference console lists `VSH_SELF` under `VSH_MODULE_DIR`.
+format.dev_flash.console_version	none	none	none	capture	current	none	The reference console's version file lists a release record followed by build, target and component revision records.
+format.dev_flash.version_102	none	none	none	outside	current	none	The retail 1.02 version record omits the sub-revision digits.
+format.elf.lv2_ppc64_descriptor	none	none	none	outside	current	none	The inspected kernel's syscall table points to `ppc64_function_descriptor` records spaced by their size, with a common TOC and zero environment words.
+format.elf.process_entry_descriptor	none	none	none	capture	current	none	The console starts the process at the code address in its packed descriptor.
+format.elf.shell_packed_descriptor	none	none	none	outside	current	none	The inspected shell's ELF entry points to a packed `function_descriptor`.
+format.elf.spu_mfc_get	none	none	none	capture	current	none	The MFC can get data from the read-only segment with `PF_SPU_R` set.
+format.elf.spu_mfc_put	none	none	none	capture	current	none	The MFC can put data to the uninitialized-data segment with both SPU access flags set.
+format.elf.toolchain_descriptor	none	none	none	capture	current	none	The PSL1GHT test executable stores the packed descriptor in the environment doubleword of its ELFv1 descriptor.
+format.param_sfo.sample_formats	none	none	none	outside	current	none	The five inspected tables use only the string and integer format tags.
+format.param_sfo.sample_header	none	none	none	outside	current	none	The five inspected tables start with `SFO_MAGIC` followed by `SFO_FORMAT_VERSION`.
+format.param_sfo.sample_index	none	none	none	outside	current	none	The key table in each of the five samples starts after `SFO_HEADER_LEN` plus `SFO_INDEX_LEN` bytes per index entry.
+format.param_sfo.system_version_samples	none	none	none	outside	current	none	The five inspected `PS3_SYSTEM_VER` values are `01.5000`, `01.9400`, `02.7600`, `03.4000` and `03.7000`.
+format.param_sfo.system_version_string	none	none	none	outside	current	none	Each sampled title's `PS3_SYSTEM_VER` uses the NUL-terminated string format.
+format.pup.entry_ids	none	none	none	outside	current	none	The sampled PUP's entry ids are `ENTRY_ID_VERSION_TXT`, 0x101, 0x103, 0x200, 0x201, 0x202, `ENTRY_ID_UPDATE_FILES`, 0x501 and 0x601.
+format.pup.file_header	none	none	none	outside	current	none	The sampled PUP starts with `SCEUF`, package version 1 and image version 0x10B94.
+format.pup.padding_before_first_payload	none	none	none	outside	current	none	The 4.93 retail PUP has 0x20 bytes between the tables and the first payload.
+format.pup.record_layout	none	none	none	outside	current	none	The sampled PUP places nine entry records and nine hash records of `PUP_RECORD_SIZE` bytes after its `PUP_HEADER_SIZE`-byte header.
+format.pup.update_files_largest	none	none	none	outside	current	none	The 4.93 retail PUP's largest payload is `update_files.tar`.
+format.pup.version_payload	none	none	none	outside	current	none	The sampled PUP stores the five bytes `4.93\n` in `ENTRY_ID_VERSION_TXT`.
+format.title_tree.disc_block_size	none	none	none	capture	current	none	The console reports 2048-byte blocks for `/dev_bdvd` with a disc inserted.
+format.title_tree.disc_paths	none	none	none	outside	current	none	Both inspected retail disc trees contain a disc descriptor, a game executable and a system update at their standard relative paths.
+format.title_tree.installed_paths	none	none	none	capture	current	none	The console's installed titles place `PARAM.SFO` at the root and `EBOOT.BIN` below `USRDIR`.
 hw.address_space.primary_stack_size.1	none	none	none	capture	current	none	The reference console gives a declared 0x800 or 0xC00 the `PS3_PRIMARY_STACK_SIZE_DEFAULT`.
 hw.address_space.primary_stack_size.2	none	none	none	capture	current	none	The reference console gives a declared 0x1800 a 0x2000 stack.
 hw.address_space.primary_stack_size.3	none	none	none	capture	current	none	A declared 0x10, which some tables read as a 32 KiB size code, gets a 64 KiB stack.
@@ -172,6 +202,7 @@ hw.ehci.schedule_that_the_kernel_builds.3	4.93	lv2_kernel	0x8000000000245c5c-0x8
 hw.ehci.schedule_that_the_kernel_builds.4	4.93	lv2_kernel	0x8000000000245c5c-0x8000000000245ec8	disasm	current	none	The kernel programs a periodic frame list of 256 entries.
 hw.ehci.schedule_that_the_kernel_builds.5	4.93	lv2_kernel	0x8000000000245818-0x8000000000245f40	disasm	current	none	The kernel does not read HCCPARAMS.
 hw.float.sqrt.same_width_tie	none	none	none	document	current	none	The exact square root of a binary floating-point number cannot fall halfway between two numbers of the operand precision.
+hw.mfc.atomic_cache_inhibited	none	none	none	document	current	none	An atomic access to a caching-inhibited page raises an MFC data-storage interrupt.
 hw.mfc.barriers.fence_order	none	none	none	document	current	none	An MFC fence orders its command after every earlier command in its tag group.
 hw.mfc.barriers.mfceieio	none	none	none	document	current	none	`mfceieio` creates a tag-specific barrier.
 hw.mfc.barriers.mfcsync	none	none	none	document	current	none	`mfcsync` creates a tag-specific barrier.
@@ -354,9 +385,11 @@ hw.ppu.interrupt.dsisr_translation	none	none	none	document	current	none	On a dat
 hw.ppu.interrupt_priority.numeric_order	none	none	none	document	current	none	The PPE interrupt controller assigns higher priority to lower numeric values.
 hw.ppu.kernel_partition.1	4.93	lv1	0x2c47a0-0x2c47ac	disasm	current	none	When lv1 switches a thread to the PPE, it loads LPCR from the thread's lv1 context and RMOR from the PPE object.
 hw.ppu.kernel_partition.2	4.93	lv1	0x2c47bc-0x2c47d0	disasm	current	none	When lv1 switches a thread to the PPE, it loads SDR1 from the page table of the PPE's address space.
+hw.ppu.lha_cache_inhibited	none	none	none	document	current	none	An `lha` on caching-inhibited storage raises an alignment interrupt.
 hw.ppu.lq.1	none	none	none	document	current	none	`lq` is a privileged DQ-form instruction, and RT = RA is an invalid form.
 hw.ppu.lq.2	none	none	none	capture	current	none	On the reference console, an `lq` in problem state ends the process.
 hw.ppu.lq.3	none	none	none	capture	current	none	On the reference console, an `lq` with RT = RA in problem state ends the process.
+hw.ppu.lwarx_cache_inhibited	none	none	none	document	current	none	A `lwarx` on caching-inhibited storage raises an alignment interrupt.
 hw.ppu.mftb_time_base_registers	none	none	none	document	current	none	mftb names the time base as TBR 268 and its upper half as TBR 269.
 hw.ppu.ppe_pte_avpn.1	none	none	none	document	current	none	The PPE does not implement PTE bits 0:15 and matches as if they were 0.
 hw.ppu.ppe_pte_avpn.2	none	none	none	document	current	none	PTE bits 0:14 are reserved and bits 15:56 are the AVPN.
@@ -409,7 +442,12 @@ hw.ppu.sc.3	none	none	none	document	current	none	Bits 0:5 of the LEV field are a
 hw.ppu.sc.4	none	none	none	document	current	none	The processor ignores a reserved field.
 hw.ppu.sc.5	none	none	none	document	current	none	Bit 30 of `sc` is 1, and bit 31 is a reserved field.
 hw.ppu.storage.virtual_page_mapping	none	none	none	document	current	none	PowerPC maps each virtual page to a real page or to a contiguous sequence of real pages before storage access.
+hw.ppu.syscall_stub.blr_mnemonic	none	none	none	document	current	none	The `blr` mnemonic assembles to the unconditional form of `bclr` with LK clear.
+hw.ppu.syscall_stub.lis_sign_extension	none	none	none	document	current	none	In 64-bit mode `lis` sign-extends its shifted immediate.
+hw.ppu.syscall_stub.sc_fixed_bit	none	none	none	document	current	none	The `sc` instruction requires bit 30 to be set.
+hw.ppu.syscall_stub.sc_user_level	none	none	none	document	current	none	Application code uses `sc` with LEV 0.
 hw.ppu.time_base_frequency	none	none	none	capture	stated	none	The time base counts at 79.8 MHz.
+hw.ppu.unaligned_load_cache_inhibited	none	none	none	document	current	none	An unaligned load on caching-inhibited storage raises an alignment interrupt.
 hw.ppu.unaligned_vector_accesses.1	none	none	none	document	current	none	Table A-9 lists `lvlx` and `stvlx` as the VXU load and store left and `lvrx` and `stvrx` as the VXU load and store right, each with an `l` form.
 hw.ppu.unaligned_vector_accesses.2	none	none	none	capture	current	none	On the reference console, the primary-31 words with the extended opcodes 583, 711, 839 and 967 end the process.
 hw.ppu.usermsr.1	none	none	none	capture	current	none	On the main thread and on a created thread, `addic` of 0xFFFF_FFFF + 1 leaves CA clear.
@@ -3804,6 +3842,21 @@ lv1.uart.write_virtual_uart.6	4.93	lv1	0x2ce74c	disasm	current	none	The handler 
 lv1.uart.write_virtual_uart.7	4.93	lv1	0x2f2c9c-0x2f2cac	disasm	current	none	The handler checks the region's class.
 lv1.uart.write_virtual_uart.8	4.93	lv1	0x2f2cb0-0x2f2cc0	disasm	current	none	The handler checks the r5 bytes from r4 to the region's end.
 lv1.uart.write_virtual_uart.9	4.93	lv1	0x2f2cc4-0x2f2ccc	disasm	current	none	The handler checks the page array at +176.
+lv2.config.listener_buffer_size	none	none	none	capture	current	none	The kernel requires a supplied pad-manager listener buffer to match the size of `SYS_CONFIG_PADMANAGER_DS3_DESCRIPTOR`.
+lv2.config.secondary_pad_event	none	none	none	capture	current	none	A listener with no data buffer receives an attached-pad event on the second pad-manager service.
+lv2.config.unknown_listener_type	none	none	none	capture	current	none	The kernel accepts a listener with type 2 without delivering an event to it.
+lv2.config.user_service	none	none	none	capture	current	none	A game can register both a service and a listener under the same user service id.
+lv2.fs.descriptor_reuse	none	none	none	capture	current	none	The console reuses a descriptor after a file closes.
+lv2.fs.descriptor_sequence	none	none	none	capture	current	none	A directory open after four file opens takes the next descriptor in the same sequence.
+lv2.fs.no_disc	none	none	none	capture	current	none	Opening a path under `/dev_bdvd` without a disc gives `CELL_ENOTMOUNTED`.
+lv2.fs.unmounted_absolute_path	none	none	none	capture	current	none	An absolute path under an unmounted root gives `CELL_ENOTMOUNTED`.
+lv2.kernel_id.mixed_sync_classes	none	none	none	capture	current	none	A mutex, a semaphore, an event flag and an event queue occupy consecutive entries of the same id table.
+lv2.kernel_id.reuse_lwmutex_slot	none	none	none	capture	current	none	An rwlock reuses the first slot freed by three lwmutexes with the generation incremented.
+lv2.kernel_id.reuse_shared_memory_slot	none	none	none	capture	current	none	Successive shared-memory allocations reuse one slot across two allocation classes and advance its generation.
+lv2.kernel_id.reuse_usb_slots	none	none	none	capture	current	none	An event queue and a configuration handle take the first two freed USB slots at generation 1.
+lv2.memory.area_size	none	none	none	capture	current	none	The kernel rejects address allocations whose size is not a whole multiple of its area granule.
+lv2.memory.container_rounding	none	none	none	capture	current	none	A memory-container request of one byte below two granules consumes one granule.
+lv2.memory.keyless_allocation	none	none	none	capture	current	none	A game can create multiple independent shared-memory segments using the keyless sentinel.
 lv2.ohci.sf.empty_list	4.93	lv2_kernel	0x800000000024f6cc-0x800000000024f6e4	disasm	current	none	The interrupt handler branches to the SF disable store when the list head at byte offset 208 of the controller record is null.
 lv2.ohci.sf.register_base	4.93	lv2_kernel	0x800000000024f6c4	disasm	current	none	The interrupt handler loads the register base from byte offset 136 of the controller record.
 lv2.ppu.descriptor_call_layout	4.93	lv2_kernel	0x80000000002765e4-0x8000000000276600	disasm	current	none	The kernel loads LR from the first doubleword of the function descriptor and r2 from the second.
@@ -3811,8 +3864,43 @@ lv2.ppu_placement.equal_priority_wait	none	none	none	capture	current	none	A thir
 lv2.ppu_placement.higher_priority	none	none	none	capture	current	none	In the graded-priority phase, the two highest-priority spinners complete rounds and the third completes none.
 lv2.ppu_placement.runnable_order	none	none	none	capture	current	none	At equal priority without yields or sleeps, the first two spinners created complete rounds while the main thread sleeps.
 lv2.ppu_placement.yield_or_wake	none	none	none	capture	current	none	The third spinner begins completing rounds after the first spinner yields or sleeps.
+lv2.process.paramsfo_extra_fields	none	none	none	capture	current	none	The returned record does not include the parental level, attributes or version strings set in the probe's `PARAM.SFO`.
+lv2.process.paramsfo_title_id	none	none	none	capture	current	none	`_sys_process_get_paramsfo` writes the title id immediately after the first byte of its record.
+lv2.rsx.control_block_atomic_fault	none	none	none	capture	current	none	An SPU `getllar` on a sampled control-block line raises a data-storage interrupt.
+lv2.rsx.driver_info_reservation	none	none	none	capture	current	none	A `lwarx` and `stwcx.` pair stores a value to a driver-info flag word.
+lv2.rsx.label_halfword_load	none	none	none	capture	current	none	A PPU thread ends on an aligned `lha` of an RSX label word.
+lv2.rsx.label_reservation	none	none	none	capture	current	none	A PPU thread ends on a `lwarx` of an RSX label word.
+lv2.rsx.label_unaligned_load	none	none	none	capture	current	none	A PPU thread ends on a `lwz` one byte past an RSX label word.
+lv2.rsx.label_word_load	none	none	none	capture	current	none	An aligned `lwz` of the label word completes.
+lv2.rsx.window_held_first	none	none	none	capture	current	none	The RSX context window opens in the next granule when the game already holds the first candidate granule.
+lv2.rsx.window_held_multiple	none	none	none	capture	current	none	The RSX context window skips every occupied granule when the game holds several contiguous candidates.
+lv2.spu.fill_reads_zero	none	none	none	capture	current	none	Both FILL segments read as zero when the probe supplies a nonzero fill word.
+lv2.spu.group_container_cooperative	none	none	none	capture	current	none	An SPU group that cooperates with the system consumes one local-store save area.
+lv2.spu.group_container_release	none	none	none	capture	current	none	Destroying a four-thread group returns the occupied local-store save space to its container.
+lv2.spu.join_all_threads_exit	none	none	none	capture	current	none	The all-threads-exit join cause carries status zero.
+lv2.spu.join_group_exit	none	none	none	capture	current	none	The group-exit join cause carries the group exit status.
+lv2.spu.join_terminated	none	none	none	capture	current	none	The terminated join cause carries the value passed to termination.
+lv2.spu.segment_copy_source	none	none	none	capture	current	none	The kernel loads a COPY segment from the aligned source word in its segment record.
+lv2.spu.stop_group_exit	none	none	none	capture	current	none	The group-exit service reports the status supplied by the SPU thread.
+lv2.spu.stop_receive_event	none	none	none	capture	current	none	The receive-event service takes an event from a bound queue.
+lv2.spu.stop_tryreceive_empty	none	none	none	capture	current	none	The try-receive service answers `CELL_EBUSY` on an empty queue.
+lv2.spu.stop_tryreceive_unbound	none	none	none	capture	current	none	The try-receive service answers `CELL_EINVAL` for an unbound queue.
+lv2.spu.stop_yield	none	none	none	capture	current	none	The SPU thread runs again after its yield service.
+lv2.spu.thread_window_local_store	none	none	none	capture	current	none	An SPU thread reaches the local store of every thread in its group through the group window.
+lv2.spu.thread_window_signal	none	none	none	capture	current	none	A thread sends a signal to another thread in its group through the recipient's problem-state window.
+lv2.uart.command_length	none	none	none	outside	current	none	The PS3AV header builder stores the payload size plus the command id width as the packet length.
+lv2.uart.monitor_audio_count	none	none	none	outside	current	none	The shell reads the audio block count as a big-endian 16-bit word.
+lv2.uart.monitor_descriptor_size	none	none	none	outside	current	none	The shell copies the first 88 bytes of the monitor descriptor plus four bytes per audio block.
+lv2.uart.shell_send_buffer	none	none	none	outside	current	none	The shell gathers AV commands in a 4096-byte buffer before sending it in one call.
+lv2.uart.video_mode_layout	none	none	none	outside	current	none	The PS3AV video-mode builder writes consecutive 32-bit words from the head through the output-order fields.
+lv2.usbd.short_device_list	none	none	none	capture	current	none	The USB device-list call returns a device count of three while filling an eight-byte buffer with two records.
 math.multilinear.key_independence	none	none	none	document	current	none	Choosing the input after the hash function preserves the error bound when the choice of input is independent of the function.
 math.multilinear.output_subset	none	none	none	document	current	none	Strong universality over an output also holds for any subset of its bits.
 math.multilinear.universal_output	none	none	none	document	current	none	Theorem 3.1 gives strong universality over fixed-length Multilinear lane vectors when the keys are uniformly drawn and the result keeps the high K - L + 1 bits.
 math.nh.addition	none	none	none	document	current	none	The NH construction uses addition for both its inner and outer operations.
+nid.exports.console_membership	none	none	none	capture	current	none	The three modified firmware modules on the reference console export the same rows as the matched retail modules.
+nid.exports.curated_coverage	none	none	none	census	current	none	The 4.93 export census contains every curated NID under its corresponding library.
+nid.exports.entry_descriptor	none	none	none	outside	current	none	The nameless `module_start`, `module_stop` and `module_exit` exports are functions with packed descriptors where present.
+nid.exports.module_info_record	none	none	none	outside	current	none	`module_info` is a nameless export whose address names the same record as segment zero's `p_paddr`.
+nid.exports.rudp_prologue_epilogue	none	none	none	census	current	none	Only `librudp` has the `module_prologue` and `module_epilogue` exports in the census.
 testing.differential.allowed_disagreements	none	none	none	document	current	none	Two implementations can produce different results for a differential test and both meet their requirements.

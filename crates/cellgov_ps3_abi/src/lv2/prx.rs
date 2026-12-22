@@ -1,16 +1,6 @@
-//! `sys_prx` ABI: `CellPrxError` codes, the start/stop option struct
-//! layout, the start-command vocabulary, and the module-name size. The
-//! `CellPrxError` range is disjoint from [`crate::lv2::errno`] -- PRX
-//! errors are `0x8001_1xxx`, LV2 errnos are `0x8001_0xxx` -- so the two
-//! tables never collide.
+//! Module options and error codes for `sys_prx`.
 //!
-//! Only the codes CellGov answers with appear here. Each one names
-//! what shows its value: a capture from the reference console, or the
-//! firmware code that builds or compares it.
-//!
-//! liblv2.sprx issues sc 481 and 482 and builds the option struct on
-//! its own stack, so the offsets, the declared size and the command
-//! values below are read off that caller.
+//! The PRX error range is separate from [`crate::lv2::errno`].
 
 /// The module id does not name a loaded module.
 ///
@@ -19,9 +9,7 @@
 /// answers it for a name no module carries.
 pub const CELL_PRX_ERROR_UNKNOWN_MODULE: u32 = 0x8001_112E;
 
-/// The most bytes of a module name `_sys_prx_get_module_id_by_name`
-/// reads and compares: the size of the module-info name field.
-// The oracle's prx module reads and compares this many.
+/// Maximum bytes `_sys_prx_get_module_id_by_name` compares against the module-info name.
 pub const MODULE_NAME_MAX: usize = 28;
 /// The module is not started.
 ///
@@ -60,9 +48,9 @@ pub const CELL_PRX_ERROR_CAN_NOT_STOP: u32 = 0x8001_1136;
 /// value and takes it as success.
 pub const CELL_PRX_ERROR_ELF_IS_REGISTERED: u32 = 0x8001_1910;
 
-/// A `CellPrxError` code as a syscall returns it in r3: sign-extended
-/// to 64 bits, as every error code is. The `lv2_prx_states` capture
-/// reads `0xFFFF_FFFF_8001_1134` for `CELL_PRX_ERROR_NOT_STARTED`.
+/// Sign-extends the 32-bit code to the syscall result width.
+///
+/// Source: `lv2_prx_states`.
 pub const fn return_code(code: u32) -> u64 {
     code as i32 as i64 as u64
 }
@@ -109,11 +97,7 @@ pub mod start_stop_option {
     /// reaches the report phase.
     pub const NO_ENTRY: u64 = u64::MAX;
 
-    // The sc 481 / 482 arms gate `pOpt + MIN_SIZE` against a 32-bit
-    // wrap. Once `size` names the extended form, they gate
-    // `pOpt + ENTRY2_OFFSET + 8` as well. They form every field
-    // address without a further check, so each gate has to reach the
-    // end of the last field it covers.
+    // Check each form's extent once before forming individual field addresses.
     const _: () = assert!(RES_OFFSET as u64 + 8 == MIN_SIZE);
     const _: () = assert!(CMD_OFFSET < RES_OFFSET && ENTRY_OFFSET < RES_OFFSET);
     const _: () = assert!(SIZE_OFFSET == 0);
@@ -176,9 +160,7 @@ pub mod get_module_list_option {
     /// and answers CELL_OK without a fill for 0, 1 and 4.
     pub const FLAG_FILL_LIST: u64 = 0x2;
 
-    // The sc 494 arm gates `pInfo + TOUCHED_LEN` against a 32-bit
-    // wrap once, then forms every field address without a further
-    // check. The gate has to reach the end of the last field it reads.
+    // The dispatcher checks `TOUCHED_LEN` once, then forms field addresses.
     const _: () = assert!(MAX_OFFSET + COUNT_SIZE <= TOUCHED_LEN);
     const _: () = assert!(COUNT_OFFSET + COUNT_SIZE <= TOUCHED_LEN);
     const _: () = assert!(IDLIST_OFFSET + ID_SIZE <= TOUCHED_LEN);
@@ -224,9 +206,7 @@ pub mod register_module_option {
     /// reads. The tail from here to [`SIZE`] stays untouched.
     pub const TOUCHED_LEN: u32 = 0x28;
 
-    // The sc 484 arm gates `pOpt + TOUCHED_LEN` against a 32-bit wrap
-    // once, then forms every field address without a further check.
-    // The gate has to reach the end of the last field it reads.
+    // The dispatcher checks `TOUCHED_LEN` once, then forms field addresses.
     const _: () = assert!(TYPE_OFFSET + core::mem::size_of::<u64>() as u32 <= TOUCHED_LEN);
     const _: () = assert!(STUB_EA_OFFSET + core::mem::size_of::<u32>() as u32 <= TOUCHED_LEN);
     const _: () = assert!(STUB_SIZE_OFFSET + core::mem::size_of::<u32>() as u32 == TOUCHED_LEN);

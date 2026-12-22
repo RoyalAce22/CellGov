@@ -1,22 +1,13 @@
-//! sys_spu PS3 ABI: image and thread-group constants.
-//!
-//! Behaviour (image open, thread-group create / start / join, mailbox
-//! write) lives in `cellgov_lv2::host::spu`; this module is data only.
+//! Layouts, limits and event codes for LV2 SPU syscalls.
 
 /// The bytes `sys_spu_image_open` scans for the path's NUL. A path with
 /// no NUL in them is a path the kernel does not find: `CELL_ENOENT`.
-// The console capture of tests/micro/spu/spu_image_segments shows the
-// bound: a path with its NUL at index 1023 reaches the name check, and
-// paths of 1024, 1025 and 2048 bytes answer CELL_ENOENT whatever their
-// names. The console runs Cobra, which hooks the kernel's path lookup;
-// CellGov takes these answers as the kernel's.
+// Source: `spu_image_segments`.
 pub const IMAGE_PATH_MAX: usize = 1024;
 
 /// The longest name in a path that `sys_spu_image_open` accepts; a
 /// longer one answers `CELL_ENAMETOOLONG`.
-// The console capture of tests/micro/spu/spu_image_segments shows that a
-// 255-byte name answers CELL_ENOENT and a 256-byte name answers
-// CELL_ENAMETOOLONG.
+// Source: `spu_image_segments`.
 pub const IMAGE_PATH_NAME_MAX: usize = 255;
 
 /// The bits of an SPU thread's signal configuration: bit 0 puts
@@ -36,12 +27,8 @@ pub const LS_SIZE: u32 = crate::hw::spu::SPU_LS_SIZE as u32;
 /// The effective-address window in which LV2 maps each thread of an SPU
 /// thread group: slot `n` takes `STRIDE` bytes from `BASE + n * STRIDE`,
 /// its local store first and its problem-state area at `PROBLEM_STATE`.
-// No public document gives this layout; the open PS3 toolchain's
-// sys/spu.h names the same three values. The console capture of
-// tests/micro/spu/spu_thread_window_slots shows them. Slot 0 of a
-// four-thread group gets each slot's local store, its own included,
-// through BASE + n * STRIDE. Its signals reach the SPU_Sig_Notify_1 of
-// each other slot through that slot's PROBLEM_STATE area.
+///
+/// Facts: `lv2.spu.thread_window_local_store`, `lv2.spu.thread_window_signal`.
 pub mod thread_window {
     /// The window's first effective address.
     pub const BASE: u64 = 0xF000_0000;
@@ -55,10 +42,8 @@ pub mod thread_window {
 /// The effective-address window in which LV2 maps each Raw SPU: Raw SPU
 /// `id` takes `STRIDE` bytes from `BASE + id * STRIDE`, its local store
 /// first and its problem-state area at `PROBLEM_STATE`.
-// No public document gives this layout; the open PS3 toolchain's
-// sys/spu.h names the same three values, and its problem-storage
-// accessors reach the registers there. The console capture of
-// tests/micro/spu/spu_raw_status runs a Raw SPU through them.
+///
+/// Source: `spu_raw_status`.
 pub mod raw_window {
     /// The window's first effective address.
     pub const BASE: u64 = 0xE000_0000;
@@ -158,15 +143,9 @@ pub mod image {
 }
 
 /// The 24-byte `sys_spu_segment` record: `type`, `ls`, `size` as
-/// big-endian 32-bit words, then a 64-bit-aligned source union whose
-/// first word is `addr` (copy source) or `value` (fill value), the
-/// layout the firmware's liblv2 `sys_spu_image_import` writes. The
-/// union is 64-bit wide, so the record is 0x18 bytes even though the
-/// three leading words and the copy source total 0x14.
-// The console capture of tests/micro/spu/spu_image_segments shows the
-// layout. In a table of 0x18-byte records, a COPY record with decoy
-// sources at +0x0C and +0x14 loads from the source at ADDR_OFFSET. A
-// segment type of 3 answers CELL_EINVAL.
+/// big-endian 32-bit words followed by a 64-bit-aligned source union.
+///
+/// Facts: `lv2.spu.segment_copy_source`.
 pub mod segment {
     /// Byte length of the record.
     pub const LEN: u32 = 0x18;
@@ -184,11 +163,8 @@ pub mod segment {
     pub const TYPE_COPY: u32 = 1;
     /// `SYS_SPU_SEGMENT_TYPE_FILL`: `size` bytes that read zero when
     /// the thread runs, whatever the `value` word holds.
-    // The console capture of tests/micro/spu/spu_image_segments shows that
-    // two FILL ranges read zero: one with 0x11223344 at ADDR_OFFSET, one
-    // with 0x77777777 in all three source words. A local store the
-    // kernel clears before it loads reads the same, so the console
-    // capture cannot tell a zero fill from no write.
+    ///
+    /// Facts: `lv2.spu.fill_reads_zero`.
     pub const TYPE_FILL: u32 = 2;
     /// `SYS_SPU_SEGMENT_TYPE_INFO`: metadata, never loaded.
     pub const TYPE_INFO: u32 = 4;
@@ -203,17 +179,10 @@ pub mod segment {
     pub const LOAD_ALIGN: u32 = 0x10;
 }
 
-/// The numbers the SPU event-binding syscalls take: a thread group's
-/// event types, a thread's event ports and its queue bindings.
+/// Group event types, per-thread ports and queue bindings.
 ///
-/// No public document names these values; they are unestablished. The
-/// open PS3 toolchain's `sys/spu.h` names the run and exception group
-/// types, the user thread type, and a port number range of 0..63. The
-/// system-module group type and the queue-binding count are not in that
-/// header, and nothing here derives them. The binding count fixes the
-/// `CELL_EAGAIN` ceiling of `sys_spu_thread_bind_queue`. Console captures
-/// witness the exception type, its event's source, and the DMA alignment,
-/// MFC data-segment and MFC data-storage causes.
+/// Sources: `sys/spu.h` and the captures cited on the exception fields.
+/// The system-module type and queue count lack a console capture.
 pub mod event {
     /// `SYS_SPU_THREAD_GROUP_EVENT_RUN`: the group's threads started or
     /// stopped.
@@ -261,10 +230,9 @@ pub mod event {
 /// user event on one of its event ports, after it writes the event's
 /// last data word to `SPU_WrOutMbox`.
 ///
-/// No public document names this layout. The SPU thread library of the
-/// open PS3 toolchain builds the word this way. The
-/// `spu_intr_mbox_to_event_queue` console capture shows that LV2 reads
-/// it the same way. A send reads LV2's answer from `SPU_RdInMbox`.
+/// A send reads LV2's reply from `SPU_RdInMbox`.
+///
+/// Source: `spu_intr_mbox_to_event_queue`.
 pub mod user_event {
     /// The shift of the event port in the word.
     pub const PORT_SHIFT: u32 = 24;
@@ -399,17 +367,13 @@ pub mod group_attr {
 /// The memory an SPU thread group with a scheduler context takes for
 /// each of its threads: the save area of one local store. A group that
 /// shares an SPU with the system takes one in all.
-// The console capture of tests/micro/spu/spu_group_container shows a 1 MiB
-// container holding a group of four threads and refusing a fifth thread
-// with CELL_ENOMEM, and a destroy returning the memory;
-// tests/micro/spu/spu_group_container_coop shows the cooperating group's one.
+///
+/// Facts: `lv2.spu.group_container_release`, `lv2.spu.group_container_cooperative`.
 pub const GROUP_MEMORY_PER_THREAD: u64 = 0x4_0000;
 
 /// `cause` enum returned by `sys_spu_thread_group_join`.
-// The console captures of tests/micro/spu/spu_thread_window_slots and
-// tests/micro/spu/spu_stop_service_codes show all three, each with the
-// join status it carries: GROUP_EXIT with the exit status,
-// ALL_THREADS_EXIT with 0, and TERMINATED with the terminate value.
+///
+/// Facts: `topic:lv2_spu_group_join`.
 pub mod group_join_cause {
     /// `SYS_SPU_THREAD_GROUP_JOIN_GROUP_EXIT`: a thread of the group
     /// called `sys_spu_thread_group_exit`, which ended every thread.
@@ -426,19 +390,9 @@ pub mod group_join_cause {
 /// service. The SPU puts the service's argument in `SPU_WrOutMbox`
 /// first.
 ///
-/// No public document names these values. The open PS3 toolchain's
-/// SPU thread library issues each one, and the reference console
-/// serves each one as the service named here.
+/// Facts: `topic:lv2_spu_stop_service`.
 ///
 /// [CBEA p:94 s:8.5.2] a stop-and-signal copies its 14-bit code into bits 2 through 15 of SPU_Status.
-// The console captures show each service:
-// - tests/micro/spu/spu_thread_window_slots: YIELD resumes the thread,
-//   GROUP_EXIT ends the group with its status, and THREAD_EXIT ends
-//   the thread.
-// - tests/micro/spu/spu_stop_service_codes: RECEIVE_EVENT takes an event
-//   from a bound queue. TRY_RECEIVE_EVENT answers CELL_EBUSY on an
-//   empty queue and CELL_EINVAL on an unbound queue number.
-// Each probe's SPU program issues these codes after its build.sh runs.
 pub mod stop_code {
     /// `spu_thread_group_yield`: the thread group gives up its SPUs and
     /// resumes.

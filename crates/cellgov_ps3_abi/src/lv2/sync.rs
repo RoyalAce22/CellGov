@@ -1,16 +1,4 @@
-//! PS3 synchronization-primitive attribute flag bits and event-port
-//! type enumerants.
-//!
-//! The `protocol` field selects wake order.
-//! `sys_mutex_attribute_t`, `sys_semaphore_attribute_t` and
-//! `sys_event_flag_attribute_t` each carry it. The `type` field
-//! selects whether the primitive admits more than one parked waiter,
-//! and only `sys_event_flag_attribute_t` carries it.
-//! `sys_cond_attribute_t` carries neither.
-//!
-//! Behaviour (the dispatch validators inside
-//! `cellgov_lv2::host::{event_flag,semaphore,mutex,...}`) lives in
-//! their respective files; this module is data only.
+//! Synchronization attribute layouts, waiter policies and event port types.
 
 /// `protocol = SYS_SYNC_FIFO`: wake parked waiters in enqueue order.
 pub const SYS_SYNC_FIFO: u32 = 0x1;
@@ -35,9 +23,7 @@ pub const SYS_SYNC_PROCESS_SHARED: u32 = 0x100;
 /// `pshared = SYS_SYNC_NOT_PROCESS_SHARED`: the primitive is visible
 /// to one process, and its `ipc_key` is not read. Any other `pshared`
 /// is EINVAL at create.
-// The console capture of tests/micro/lv2/lv2_sync_attr_values answers
-// EINVAL from the semaphore, mutex, event-flag and cond creates for
-// `pshared` 0, 0x80, 0x300 and 0x400.
+// Source: `lv2_sync_attr_values`.
 pub const SYS_SYNC_NOT_PROCESS_SHARED: u32 = 0x200;
 
 /// `recursive = SYS_SYNC_RECURSIVE`: the owner may re-lock the mutex,
@@ -46,8 +32,7 @@ pub const SYS_SYNC_RECURSIVE: u32 = 0x10;
 
 /// `recursive = SYS_SYNC_NOT_RECURSIVE`: an owner re-lock is EDEADLK.
 /// Any other `recursive` is EINVAL at create.
-// The console capture of tests/micro/lv2/lv2_sync_attr_values answers
-// EINVAL for `recursive` 0, 0x8, 0x30 and 0x40.
+// Source: `lv2_sync_attr_values`.
 pub const SYS_SYNC_NOT_RECURSIVE: u32 = 0x20;
 
 /// `adaptive = SYS_SYNC_ADAPTIVE`: the create asks that a contending
@@ -67,21 +52,15 @@ pub const SYS_SYNC_ADAPTIVE: u32 = 0x1000;
 /// contending thread park at once.
 pub const SYS_SYNC_NOT_ADAPTIVE: u32 = 0x2000;
 
-/// `type = SYS_SYNC_WAITER_SINGLE`: at most one thread may park on
-/// the primitive at once, and the kernel answers a second waiter with
-/// EPERM. CellGov keeps the waiter type of an event flag and answers
-/// a second waiter with EPERM too.
+/// With a waiter already parked, a single-waiter flag returns `CELL_EPERM`
+/// to a wait that would also park.
 ///
-/// The `lv2_event_flag_single_waiter` console capture shows
-/// `sys_event_flag_wait` answering EPERM to a second waiter on a
-/// single-waiter event flag.
+/// Sources: `lv2_event_flag_single_waiter` and `lv2_event_flag_single_waiter_match`.
 pub const SYS_SYNC_WAITER_SINGLE: u32 = 0x10000;
 
 /// `type = SYS_SYNC_WAITER_MULTIPLE`: any number of threads may park.
 /// Any other `type` is EINVAL at create.
-// The console capture of tests/micro/lv2/lv2_sync_attr_values answers
-// EINVAL from `sys_event_flag_create` for `type` 0, 0x8000, 0x30000 and
-// 0x40000.
+// Source: `lv2_sync_attr_values`.
 pub const SYS_SYNC_WAITER_MULTIPLE: u32 = 0x20000;
 
 /// The `mode` word of `_sys_lwcond_signal` and `_sys_lwcond_signal_all`.
@@ -124,10 +103,7 @@ pub const LWCOND_SIGNAL_ANY_THREAD: u32 = u32::MAX;
 /// [`CLEAR_ALL`]: event_flag_wait_mode::CLEAR_ALL
 ///
 /// Either clear gives the waiter the flag value from before the clear.
-// The split between the two clear bits comes from a non-public
-// description of the wait mode, so it carries no citation. The console
-// capture of tests/micro/lv2/lv2_event_flag_clear_all shows it: CLEAR_ALL
-// leaves the flag 0, and the two clear bits together are EINVAL.
+// Source: `lv2_event_flag_clear_all`.
 pub mod event_flag_wait_mode {
     /// Match when every requested bit is set.
     pub const AND: u32 = 0x01;
@@ -184,7 +160,6 @@ pub mod semaphore_attribute {
 /// `adaptive@12` (u32), `ipc_key@16` (u64), `flags@24` (s32),
 /// `pad@28` (u32), `name@32` (8 bytes), for a declared
 /// [`SIZE`](mutex_attribute::SIZE) of 40 bytes.
-// The provenance matches `semaphore_attribute`.
 pub mod mutex_attribute {
     /// `sizeof(sys_mutex_attribute_t)`.
     pub const SIZE: u32 = 0x28;
@@ -229,7 +204,6 @@ pub mod mutex_attribute {
 /// `protocol@0` (u32), `pshared@4` (u32), `ipc_key@8` (u64),
 /// `flags@16` (s32), `type@20` (s32), `name@24` (8 bytes), for a
 /// declared [`SIZE`](event_flag_attribute::SIZE) of 32 bytes.
-// The provenance matches `semaphore_attribute`.
 pub mod event_flag_attribute {
     /// `sizeof(sys_event_flag_attribute_t)`.
     pub const SIZE: u32 = 0x20;
@@ -260,7 +234,6 @@ pub mod event_flag_attribute {
 /// `pshared@0` (u32), `flags@4` (s32), `ipc_key@8` (u64), `name@16`
 /// (8 bytes), for a declared [`SIZE`](cond_attribute::SIZE) of 24
 /// bytes.
-// The provenance matches `semaphore_attribute`.
 pub mod cond_attribute {
     /// `sizeof(sys_cond_attribute_t)`.
     pub const SIZE: u32 = 0x18;
@@ -290,9 +263,7 @@ pub mod cond_attribute {
 /// `mode = SYS_EVENT_QUEUE_DESTROY_FORCE` for `sys_event_queue_destroy`
 /// (129): destroy the queue even with receivers parked on it, and wake
 /// each of them with `CELL_ECANCELED`.
-// No public document states the value. The console capture of
-// tests/micro/lv2/lv2_destroy_parked passes 1 and observes the forced
-// destroy succeed and the parked receiver return ECANCELED.
+// Source: `lv2_destroy_parked`.
 pub const SYS_EVENT_QUEUE_DESTROY_FORCE: u32 = 1;
 
 /// `port_type = SYS_EVENT_PORT_LOCAL`: connectable only by queue id,

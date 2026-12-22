@@ -1,37 +1,14 @@
-//! `sys_uart` (syscalls 367-370): the virtual UART to the system
-//! controller's AV manager, and the PS3AV packet protocol spoken over
-//! it -- command ids, status codes, event bits, and record layouts.
+//! Packet layouts and command ids for the system controller's AV manager over virtual UART.
 //!
-//! Behaviour lives in `cellgov_lv2::host::uart`; this module is data
-//! only.
+//! Values marked unestablished lack a direct AV manager observation.
+//! The `lv2_uart_get_params` capture establishes the ring sizes.
 //!
-//! The PS3AV protocol is not a guest-facing API, and no probe sends a
-//! packet: the AV manager and the system controller sit behind it. The
-//! `lv2_uart_get_params` capture states the two ring sizes. The rest
-//! comes from a firmware reading of the code that speaks the protocol:
-//! `vsh/module/vshmw.sprx` in firmware 2.17 and `vsh/module/vsh.self`
-//! in 4.93, which link the same routines. One routine writes every
-//! command header and one queue sends them. Each command is an object
-//! that names its cid and builds its body, and one routine maps a
-//! reply's status to an error. A constant marked "firmware reading"
-//! below is a value that code stores or tests.
-//!
-//! What that reading cannot fix stays unestablished:
-//! - the bounds the AV manager accepts (see [`video_mode`]);
-//! - descriptor fields vsh copies without reading;
-//! - event bits, port bits and modes that vsh passes through from its
-//!   own callers;
-//! - the AKSV and BKSV values, which are console-private.
-//!
-//! Settling any of them needs a reply to a packet that no probe sends.
+//! Facts: `topic:ps3av_packet_layout`.
 
 /// Bytes the RX (reply) ring holds.
 pub const PS3AV_RX_BUF_SIZE: usize = 0x800;
 
-/// Bytes the TX (command) ring holds; a send larger than this cannot
-/// be accepted whole. vsh gathers commands in a 4096-byte buffer and
-/// sends it with one call (firmware reading); whether it ever sends more
-/// than this ring holds at once is not traced.
+/// Bytes the TX ring holds. CellGov refuses a larger send in whole-buffer mode.
 pub const PS3AV_TX_BUF_SIZE: usize = 0x800;
 
 /// Largest buffer either direction accepts in one syscall.
@@ -60,10 +37,11 @@ pub const SYS_UART_MODE_BLOCKING_BIG_OP: u32 = 1;
 /// failure.
 pub const SYS_UART_MODE_NOT_BLOCKING_OP: u32 = 2;
 
-/// Command header: `version u16, length u16, cid u32`; `length` counts
-/// the bytes after the first four. Firmware reading: the header routine
-/// stores the cid at +4, stores `length` as the body length plus 4, and
-/// the body starts at +8. The reader sizes a packet as `length + 4`.
+/// Command header fields: `version u16`, `length u16` and `cid u32`.
+///
+/// The length excludes the first four bytes of the header.
+///
+/// Facts: `lv2.uart.command_length`.
 pub const PS3AV_HEADER_LEN: usize = 8;
 /// Reply header: the command header plus a `status u32`. Firmware
 /// reading: vsh reads the status at +8 and a reply body from +12.
@@ -356,34 +334,19 @@ pub const PS3AV_MON_INFO_AUDIO_TYPE_DDP: u8 = 10;
 pub const PS3AV_MON_INFO_AUDIO_TYPE_DTS_HD: u8 = 11;
 /// Audio block type `DOLBY_THD` in a monitor descriptor.
 pub const PS3AV_MON_INFO_AUDIO_TYPE_DOLBY_THD: u8 = 12;
-
-/// `ps3av_get_monitor_info_reply` is 208 bytes; the HDMI reply and the
-/// plugged event carry it four bytes short.
+/// Full size of the monitor descriptor in CellGov.
 ///
-/// Unestablished: vsh tests neither length. It copies the descriptor's
-/// first 88 bytes plus 4 per audio block, and keeps 256 bytes per port.
+/// The AV manager's descriptor lengths are unestablished.
 pub const PS3AV_MONITOR_INFO_LEN: usize = 208;
-/// Bytes of monitor info the HDMI reply and the plugged event carry.
+/// Bytes of monitor info CellGov includes in the HDMI reply and plugged event.
 pub const PS3AV_MONITOR_INFO_HDMI_LEN: usize = 204;
 
-/// `ps3av_pkt_video_mode` field offsets and the values the AV manager
-/// accepts in each.
+/// Field offsets and modelled limits for the `ps3av_pkt_video_mode` packet.
 ///
-/// The system controller decides the accepted set, and its firmware is
-/// not in dev_flash. Every bound here is unestablished, so a rejection
-/// built on one is a guess. vsh checks none of them before it sends. A
-/// VIDEO_MODE packet the AV manager answers with
-/// `PS3AV_STATUS_INVALID_VIDEO_PARAM` would witness the boundary it
-/// names.
+/// The accepted ranges lack a direct AV manager observation. The 16-bit fields
+/// at `UNK2_OFFSET` and `ORDER_OFFSET` are inferred from 32-bit stores.
 ///
-/// Firmware reading: vsh's VIDEO_MODE builder stores a `u32` at each
-/// offset from 8 to 40 in steps of 4. That fixes
-/// [`HEAD_OFFSET`](video_mode::HEAD_OFFSET) through
-/// [`FORMAT_OFFSET`](video_mode::FORMAT_OFFSET).
-/// [`UNK2_OFFSET`](video_mode::UNK2_OFFSET) and
-/// [`ORDER_OFFSET`](video_mode::ORDER_OFFSET) read the low `u16` of the
-/// words at 12 and 40; vsh writes those whole, so the half-word split is
-/// inferred.
+/// Facts: `lv2.uart.video_mode_layout`.
 pub mod video_mode {
     /// `head` -- which output head the mode drives.
     pub const HEAD_OFFSET: usize = 8;
@@ -428,25 +391,12 @@ pub mod video_mode {
     pub const HEIGHT_TALL_MAX_HEIGHTS: [u32; 3] = [721, 481, 577];
 }
 
-/// `ps3av_monitor_info` field offsets, the descriptor body of a
-/// `GET_MONITOR_INFO` reply and of a plugged event.
+/// Descriptor layout in a `GET_MONITOR_INFO` reply or a plugged event.
 ///
-/// Firmware reading: vsh reads a few of these fields:
-/// - [`AVPORT_OFFSET`](monitor_info::AVPORT_OFFSET);
-/// - [`CS_RGB_OFFSET`](monitor_info::CS_RGB_OFFSET) and
-///   [`CS_YUV444_OFFSET`](monitor_info::CS_YUV444_OFFSET), for the
-///   colour-space flags;
-/// - [`COLORIMETRY_OFFSET`](monitor_info::COLORIMETRY_OFFSET);
-/// - [`NUM_AUDIO_BLOCK_OFFSET`](monitor_info::NUM_AUDIO_BLOCK_OFFSET),
-///   which vsh reads as a big-endian `u16`;
-/// - the audio blocks at
-///   [`AUDIO_BLOCK_OFFSET`](monitor_info::AUDIO_BLOCK_OFFSET), 4 bytes
-///   each.
+/// The descriptor starts at byte 12 of the reply or byte 8 of the event.
+/// Offsets for fields the shell only copies are unestablished.
 ///
-/// It finds the descriptor at +12 of a GET_MONITOR_INFO reply and at +8
-/// of a PLUGGED event. The other offsets are unestablished: vsh copies
-/// those bytes to its callers without reading them. The layout an
-/// AV-manager reply carries during boot would witness them.
+/// Facts: `lv2.uart.monitor_descriptor_size`, `lv2.uart.monitor_audio_count`.
 pub mod monitor_info {
     /// `avport` -- which port the descriptor answers for.
     pub const AVPORT_OFFSET: usize = 0;

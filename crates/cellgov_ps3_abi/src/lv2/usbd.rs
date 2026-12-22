@@ -1,21 +1,12 @@
-//! `sys_usbd` (syscalls 530-541): the USB host driver's guest-visible
-//! vocabulary -- event codes and record sizes.
+//! Events and buffer layouts used by `sys_usbd` (syscalls 530 through 541).
 //!
-//! Behaviour lives in `cellgov_lv2::host::usbd`; this module is data
-//! only.
-//!
-//! The event codes and the transfer-slot count below are unestablished.
-//! No game-run probe can reach them: an attach or detach event needs a
-//! device plugged or pulled while the probe waits, and a transfer needs
-//! a pipe, which needs a registered logical device driver.
-//! `libusbd.sprx` is the module that would witness them.
+//! The event codes and transfer-slot count lack a console capture.
 
 use super::errno::Lv2ErrCode;
 
-/// The code `sys_usbd_unregister_ldd` answers for a product no register
-/// recorded, as the `lv2_usbd_config_hid` capture shows. It sits
-/// outside both the LV2 block at `0x8001_0001` and libusbd's own
-/// `0x8011_00xx` range, and no public header names it.
+/// Error when `sys_usbd_unregister_ldd` finds no registration for the product.
+///
+/// Source: `lv2_usbd_config_hid`.
 pub const SYS_USBD_ERROR_PRODUCT_NOT_REGISTERED: Lv2ErrCode = Lv2ErrCode {
     code: 0x8011_1006,
     symbol: "SYS_USBD_ERROR_PRODUCT_NOT_REGISTERED",
@@ -35,10 +26,9 @@ pub const SYS_USBD_TRANSFER_COMPLETE: u64 = 3;
 /// callback thread that receives it exits its loop.
 pub const SYS_USBD_TERMINATE: u64 = 4;
 
-/// Bytes per device record in a `sys_usbd_get_device_list` buffer. In
-/// the `lv2_usbd_config_hid` capture the reference console answers 3
-/// devices into an 8-byte buffer and fills it with two records of this
-/// size, each opening with the device's index.
+/// Bytes per device record in a `sys_usbd_get_device_list` buffer.
+///
+/// Facts: `lv2.usbd.short_device_list`.
 pub const SYS_USBD_DEVICE_RECORD_LEN: usize = 4;
 
 /// Transfer slots the driver keeps per handle.
