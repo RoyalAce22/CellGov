@@ -54,8 +54,7 @@ pub(super) struct StoreCase {
     pub note: &'static str,
 }
 
-/// Runs each row against a zeroed region and checks the verdict, the
-/// one write and every GPR and FPR: only `ra_after` may change.
+/// Checks a store row over a zeroed region. Of the GPRs and FPRs, only `ra_after` may change.
 ///
 /// # Panics
 ///
@@ -123,9 +122,8 @@ pub(super) struct LoadCase {
     pub note: &'static str,
 }
 
-/// Runs each row against a zeroed region holding the row's bytes and
-/// checks the verdict, that every effect is a read intent, and every
-/// GPR and FPR: only `expect` and `ra_after` may change.
+/// Checks a load row over a zeroed region with the row's bytes.
+/// Each effect must be a read intent. Of the GPRs and FPRs, only `expect` and `ra_after` may change.
 ///
 /// # Panics
 ///
@@ -197,9 +195,7 @@ pub(super) struct FaultCase {
     pub note: &'static str,
 }
 
-/// Runs each row and checks the exact verdict, that no effect is
-/// emitted, that the store buffer is as it started, and that every
-/// GPR and FPR keeps its seeded value.
+/// Checks a fault row. The effect list stays empty and the store buffer, GPRs and FPRs keep their initial values.
 ///
 /// # Panics
 ///

@@ -149,9 +149,7 @@ fn run_with_ctr(insn: I, ctr: u64) -> (ExecuteVerdict, u64, u64) {
     (verdict, state.pc, state.ctr())
 }
 
-/// [PPC-Book1 p:20 s:2.4.1] with BO bit 2 clear, the branch decrements
-/// the whole 64-bit CTR, then tests it. CTR 1 falls through at 0, and
-/// CTR 0 wraps to all ones and branches.
+/// [PPC-Book1 p:20 s:2.4.1] When BO bit 2 is clear, the branch decrements the full CTR before it tests the result.
 #[test]
 fn bdnz_decrements_the_whole_ctr_before_testing_it() {
     let bdnz = I::Bdnz {

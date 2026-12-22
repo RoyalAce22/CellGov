@@ -126,8 +126,7 @@ fn a_string_scan_stops_on_the_terminating_zero() {
 }
 
 /// [PPC-Book1 p:34 s:3.3.2] lbzu loads RT, then writes EA to RA.
-/// [PPC-Book2 p:16 s:2.1] an aborted load keeps the registers its re-execution
-/// reads, so a faulting lbzu leaves r5 as it was. r4 holds because no load landed.
+/// [PPC-Book2 p:16 s:2.1] An aborted load preserves the registers that its retry reads.
 #[test]
 fn a_load_off_the_region_faults_with_ra_unchanged() {
     let code = [ADDI_R3, LBZU_R4, CMPWI_CR7_R4, ADDI_R3];

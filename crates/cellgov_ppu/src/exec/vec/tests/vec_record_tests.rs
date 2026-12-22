@@ -83,8 +83,7 @@ fn a_record_form_of_an_op_with_none_faults_without_writing_cr_or_vd() {
     assert_eq!((s.cr(), s.vr[3]), (CR_SEED, 0x1234));
 }
 
-/// [AltiVec-PEM p:6-51 s:6.2] vcmpbfp. end to end: every slot in bounds
-/// sets only the within-bounds bit; one slot out clears it.
+/// [AltiVec-PEM p:6-51 s:6.2] `vcmpbfp.` sets CR6's within-bounds bit only if every slot is within bounds.
 #[test]
 fn vcmpbfp_record_executes_and_sets_only_the_within_bounds_bit() {
     for (b, cr6) in [(0x4000_0000, 0b0010), (0x3F00_0000, 0)] {

@@ -153,14 +153,11 @@ fn va_fills_the_high_half_and_vb_the_low_half_in_element_order() {
 fn a_clamp_in_one_element_alone_sets_sat() {
     let half = |i: u32, x: u64| with_lane(0, 16, i, x);
     let word = |i: u32, x: u64| with_lane(0, 32, i, x);
-    // A negative signed half word clamps to an unsigned 0.
     assert_eq!(run(VxOp::Vpkshus, false, half(0, 0xFFFF), 0), (0, true));
-    // 0x8000 is an unsigned half word above 2^8 - 1.
     assert_eq!(
         run(VxOp::Vpkuhus, false, 0, half(7, 0x8000)),
         (with_lane(0, 8, 15, 0xFF), true)
     );
-    // A value on the bound does not saturate.
     assert_eq!(
         run(VxOp::Vpkswss, false, word(1, 32767), 0),
         (with_lane(0, 16, 1, 0x7FFF), false)

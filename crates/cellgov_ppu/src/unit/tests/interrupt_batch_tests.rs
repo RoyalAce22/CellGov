@@ -1,11 +1,6 @@
-//! Interrupt delivery against the batch:
-//! - the instructions ahead of a fault commit;
-//! - the instruction that faults leaves no state, and publishes only the
-//!   fetch of its word;
-//! - the reservation stays;
-//! - a machine check, a checkstop and a CellGov stop end the thread;
-//! - `sc` with LEV = 1 yields a hypercall from either processor state,
-//!   on a thread with or without supervisor registers.
+//! Checks interrupt delivery and published effects at batch boundaries.
+//!
+//! Facts: `hw.ppu_branch.problem_state_hypercall`, `lv1.dispatch.problem_state_refusal.2`, `hw.ppu.game_thread_msr.1`.
 
 use super::interrupt_support::*;
 use crate::exec::{PpuFault, PpuInterrupt};
@@ -297,10 +292,7 @@ fn a_machine_check_and_a_checkstop_stay_terminal_on_a_thread_with_supervisor_reg
     assert_eq!(unit.status(), UnitStatus::Faulted);
 }
 
-/// [PPC-Book3 p:12 s:2.3.1] `sc` with LEV = 1 from problem state invokes the hypervisor, and the architecture calls that a programming error.
-///
-/// lv1's own vector checks `SRR1[PR]` and answers the call, so the
-/// thread yields it to CellGov's hypervisor.
+/// [PPC-Book3 p:12 s:2.3.1] `sc` with LEV = 1 invokes the hypervisor from problem state.
 #[test]
 fn sc_with_lev_1_in_problem_state_yields_a_hypercall_on_a_thread_with_supervisor_registers() {
     let mem = memory(&[SC_1]);

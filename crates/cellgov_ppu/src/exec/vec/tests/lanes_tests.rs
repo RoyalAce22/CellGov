@@ -6,7 +6,6 @@ const RAMP: u128 = 0x0001_0203_0405_0607_0809_0A0B_0C0D_0E0F;
 
 #[test]
 fn byte_element_zero_is_the_most_significant_byte() {
-    // Each output byte is its element index, read from `a`, minus 0.
     assert_eq!(map_u8(RAMP, 0, |x, _| x), RAMP);
     // The second operand's element i pairs with the first's element i.
     assert_eq!(map_u8(RAMP, RAMP, |x, y| x.wrapping_add(y)), RAMP << 1);
@@ -14,7 +13,6 @@ fn byte_element_zero_is_the_most_significant_byte() {
 
 #[test]
 fn halfword_and_word_elements_pair_by_position() {
-    // The second operand's elements land in the same positions.
     assert_eq!(map_u16(0, RAMP, |_, y| y), RAMP);
     assert_eq!(map_u32(0, RAMP, |_, y| y), RAMP);
     assert_eq!(map_u16_sat(0, RAMP, |_, y| (y, false)).0, RAMP);

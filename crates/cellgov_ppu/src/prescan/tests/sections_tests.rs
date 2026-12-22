@@ -1,5 +1,3 @@
-//! Range merging and anonymous executable-section discovery for the prescan ELF walk.
-
 use super::*;
 
 #[test]
@@ -37,8 +35,6 @@ fn merge_ranges_only_inverted_input_yields_empty() {
     let merged = merge_ranges(vec![(100, 100), (200, 150)]);
     assert!(merged.is_empty());
 }
-
-// -- ELF builder for executable_sections_anonymous tests --
 
 struct AnonTestSection {
     sh_name: u32,
@@ -85,7 +81,6 @@ fn build_section_only_elf(sections: &[AnonTestSection], shstrndx: u16) -> Vec<u8
     buf
 }
 
-/// Write strtab payload bytes at the declared offset.
 fn write_strtab(buf: &mut [u8], offset: u64, payload: &[u8]) {
     let off = offset as usize;
     buf[off..off + payload.len()].copy_from_slice(payload);

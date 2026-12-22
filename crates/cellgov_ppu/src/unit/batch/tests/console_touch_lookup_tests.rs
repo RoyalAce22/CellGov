@@ -1,12 +1,5 @@
-//! The table lookup of a touch on a translating thread, held to three
-//! captures from the reference console:
-//! - `ppu_cache_block`: a dcbt and a dcbtst of an address that no page
-//!   holds run to completion;
-//! - `ppu_touch_alias_line`: a touch through one mapping of a page fills
-//!   the line that a load through a second mapping finds;
-//! - `ppu_touch_inhibited`: a touch of caching-inhibited storage, or of an
-//!   address that no page holds, drops no line of a full L1 set, and a
-//!   touch of a cacheable line drops one.
+//! Checks touch translation and cache replacement against the `ppu_cache_block`,
+//! `ppu_touch_alias_line` and `ppu_touch_inhibited` console captures.
 
 use super::{
     dcbt_r7, kernel_unit, memory, read_write, run, word, PAGE, PAGE_RA, SEGMENT, TOUCH_EA,

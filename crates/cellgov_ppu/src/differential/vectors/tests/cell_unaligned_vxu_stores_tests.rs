@@ -1,4 +1,4 @@
-//! Cell-unaligned VXU store differential vectors, including stvlx+stvrx full-vector composition.
+//! Cell-unaligned VXU stores that combine into a vector across a 16-byte boundary.
 
 use super::super::super::execute_into_memory;
 use super::super::vector_set_support::{check_covers_ops, check_each_case, check_vector_set};
@@ -23,8 +23,6 @@ fn cell_unaligned_vxu_store_vectors_pass_against_executor() {
     check_vector_set("Cell-unaligned VXU store vectors", &cases());
 }
 
-// Re-runs what the batch test above covers; kept for per-case
-// isolation and finer failure attribution.
 #[test]
 fn each_case_passes_through_assert_case() {
     check_each_case(&cases());
@@ -35,8 +33,6 @@ fn vectors_cover_all_four_ops() {
     check_covers_ops(&cases(), &["stvlx_", "stvrx_", "stvlxl_", "stvrxl_"]);
 }
 
-// Every vector expects initial == post registers, so a passing
-// run_vectors also proves the executor clobbered no register.
 #[test]
 fn store_cases_expect_no_register_side_effects() {
     for case in cases() {
@@ -52,9 +48,8 @@ fn store_cases_expect_no_register_side_effects() {
 fn stvlx_plus_stvrx_compose_into_full_unaligned_vector() {
     let vs_bytes = VS_PATTERN.to_be_bytes();
 
-    // stvlx @ EA=BASE+5 writes VS[0..11] at [5..16]; stvrx @
-    // EA=BASE+21 writes VS[11..16] at the aligned line below (16).
-    // Both run into the SAME memory image.
+    // The two stores share a memory image. With EA=BASE+5, stvlx writes
+    // VS[0..11] at [5..16]. With EA=BASE+21, stvrx writes VS[11..16] at [16..21].
     let mem = exec_store(
         xform(VS_IDX_STVLX, RA_IDX, RB_IDX, XO_STVLX),
         VS_IDX_STVLX,
@@ -68,13 +63,11 @@ fn stvlx_plus_stvrx_compose_into_full_unaligned_vector() {
         mem,
     );
 
-    // The whole 16-byte vector must be present at [5..21]...
     assert_eq!(
         &mem[5..21],
         &vs_bytes[..],
         "composed pair did not reproduce the full vector"
     );
-    // ...and nothing outside [5..21] may be touched.
     assert!(mem[..5].iter().all(|&b| b == 0), "wrote below EA");
     assert!(mem[21..].iter().all(|&b| b == 0), "wrote past EA+16");
 }

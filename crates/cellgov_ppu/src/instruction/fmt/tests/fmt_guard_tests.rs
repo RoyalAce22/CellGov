@@ -1,7 +1,3 @@
-//! Guards over every generation descriptor: each decodable kind's text
-//! names its own mnemonic, and each operand bit the decoder reads
-//! changes the text.
-
 use cellgov_exec::operand::canonical_parameters;
 
 use super::simplify::simplify;
@@ -23,7 +19,6 @@ fn text(raw: u32) -> String {
     .to_string()
 }
 
-/// The mnemonic the text of `raw` must start with, before any `.`.
 fn expected_mnemonic(kind: PpuFuzzKind, raw: u32) -> String {
     let name: &'static str = match kind {
         PpuFuzzKind::Ordinary(PpuInstructionKind::PpeIllegal) => {
@@ -39,7 +34,6 @@ fn expected_mnemonic(kind: PpuFuzzKind, raw: u32) -> String {
         PpuFuzzKind::Fp63(op) => op.into(),
         PpuFuzzKind::Fused(pair) => pair.into(),
     };
-    // A record-form kind (`AddicDot`) spells its dot as a suffix.
     let name = name.to_lowercase();
     name.strip_suffix("dot").map_or(name.clone(), str::to_owned)
 }
@@ -84,8 +78,6 @@ fn is_hinted_bo(d: &PpuGenerationDescriptor, mask: u32, class: PpuOperandClass) 
         && class == PpuOperandClass::Condition
 }
 
-/// For each bit of field `index`, the word with that bit flipped, when
-/// `encode` accepts it and the decoder reads the change.
 fn read_bit_flips(d: &PpuGenerationDescriptor, index: usize) -> Vec<u32> {
     let canonical = canonical_parameters(d.canonical_word, &d.operands);
     let base = decode(d.canonical_word).expect("a canonical word decodes");

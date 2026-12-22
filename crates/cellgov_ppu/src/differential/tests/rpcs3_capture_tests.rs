@@ -148,7 +148,6 @@ fn version_mismatch_is_reported() {
 fn truncated_record_payload_is_reported() {
     let original = sample_record();
     let mut bytes = synthesize_trace(std::slice::from_ref(&original));
-    // Drop the trailing memory bytes.
     bytes.truncate(bytes.len() - 8);
     let err = read_trace_bytes(&bytes).unwrap_err();
     matches!(err, Rpcs3CaptureError::UnexpectedEof { .. });
@@ -234,7 +233,6 @@ fn nop_record(post_fpscr: u32, control: ControlRegisters) -> CapturedRecord {
 
 #[test]
 fn a_captured_fpscr_that_differs_is_reported_as_the_fpscr_alone() {
-    // FL, a bit of the FPCC field the runner compares for an RPCS3 capture.
     let case = nop_record(0x0000_8000, ControlRegisters::Recorded).to_instruction_case("nop", "c");
     match super::super::run_case(&case) {
         super::super::CaseOutcome::StateMismatch(diff) => {

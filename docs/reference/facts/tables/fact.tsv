@@ -363,6 +363,7 @@ hw.ppu.usermsr.4	none	none	none	capture	current	none	With FPSCR VE = 1, an `fdiv
 hw.ppu.usermsr.5	none	none	none	capture	current	none	With FPSCR VE = 1, the thread continues after an `fdiv` of 0 / 0.
 hw.ppu.vscr_defined_bits.1	none	none	none	capture	current	none	After a write of all ones to the VSCR, the reference console reads every reserved bit as 0.
 hw.ppu.vscr_defined_bits.2	none	none	none	capture	current	none	After a write of 0xA5A5A5A5 to the VSCR, the reference console reads every reserved bit as 0.
+hw.ppu.xer_clear_summary_overflow	none	none	none	document	current	none	An `mtspr` to XER or an `mcrxr` can clear the summary overflow bit.
 hw.ppu_branch.32_bit_mode_addresses.1	none	none	none	document	current	none	In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
 hw.ppu_branch.32_bit_mode_addresses.2	none	none	none	document	current	none	In 32-bit mode, a branch with LK = 1 places its effective address into LR with the high-order 32 bits at 0.
 hw.ppu_branch.32_bit_mode_addresses.3	none	none	none	document	current	none	A change from 64-bit mode to 32-bit mode sets the high-order 32 bits of the next instruction address to 0.
@@ -393,6 +394,7 @@ hw.ppu_branch.msr_on_a_mode_switch.4	none	none	none	document	current	none	`mtmsr
 hw.ppu_branch.mtmsr_preserves_high_word	none	none	none	document	current	none	With L = 0, `mtmsr` leaves the high-order 32 bits of MSR unchanged.
 hw.ppu_branch.offset_real_mode.1	none	none	none	document	current	none	The offset real mode mechanism compares EA bits 2:63 with the RMLR limit and ORs them with the RMOR offset.
 hw.ppu_branch.or_medium_priority_hint	none	none	none	document	current	none	The instruction `or r2,r2,r2` is a hint for medium priority.
+hw.ppu_branch.problem_state_hypercall	none	none	none	document	current	none	Book III calls a hypervisor invocation from application software a programming error.
 hw.ppu_branch.real_addressing_mode.1	none	none	none	document	current	none	Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 hw.ppu_branch.system_call_interrupt_entry	none	none	none	document	current	none	A System Call interrupt sets SRR0, SRR1 and MSR and enters at EA 0xC00.
 hw.ppu_interrupt.interrupt_priority.1	none	none	none	document	current	none	External, decrementer and hypervisor decrementer exceptions have equal priority, and the processor may take any one of them.
@@ -422,6 +424,7 @@ hw.ppu_storage.caching_inhibited_accesses.6	none	none	none	capture	current	none	
 hw.ppu_storage.caching_inhibited_accesses.7	none	none	none	capture	current	none	A load of RSX local memory issued after a store there and 32 independent `addi` costs a pass 524 and 555 cycles more in two runs than the same load with no store before it, 540 on average.
 hw.ppu_storage.caching_inhibited_accesses.8	none	none	none	capture	current	none	A pass with a load of RSX local memory and then an `eieio` takes 1681.9 and 1699.0 cycles in two runs.
 hw.ppu_storage.caching_inhibited_accesses.9	none	none	none	capture	current	none	The same load alone, in a block the data ERAT holds, takes 1564.6 and 1564.4 cycles in two runs.
+hw.ppu_storage.ciu_cache_inhibit_route	none	none	none	document	current	none	The CIU routes a request to the noncacheable unit or the L2 according to the page's caching-inhibited bit.
 hw.ppu_storage.data_cache_block_flushes.1	none	none	none	document	current	none	`dcbf` can complete before the operation it causes completes.
 hw.ppu_storage.data_cache_block_flushes.10	none	none	none	capture	current	none	An `isync` right after such a `dcbf` takes 190.62 cycles per iteration, and alone 178.12.
 hw.ppu_storage.data_cache_block_flushes.11	none	none	none	capture	current	none	Such a `dcbf` adds 12.5, 8.1, 4.4, 0.6 and 0 cycles to an `lwsync` with 0, 2, 4, 6 and 8 dependent `addi` between them.
@@ -502,6 +505,8 @@ hw.ppu_storage.data_prefetch_engine.6	none	none	none	capture	current	none	One su
 hw.ppu_storage.data_prefetch_engine.7	none	none	none	capture	current	none	The same eight touches with no load after them add nothing to the pass.
 hw.ppu_storage.data_prefetch_engine.8	none	none	none	capture	current	none	A pass of 4 or 8 touches of memory lines in a row costs less than 100 cycles more than a pass with no touch.
 hw.ppu_storage.data_prefetch_engine.9	none	none	none	capture	current	none	A pass of 10 such touches costs about 370 cycles more than a pass of 8.
+hw.ppu_storage.eib_cacheable_read	none	none	none	document	current	none	A cacheable load or store reads a 128-byte line over the EIB only on an L2 miss.
+hw.ppu_storage.eib_caching_inhibited_length	none	none	none	document	current	none	An EIB operation for a caching-inhibited load or an uncombined caching-inhibited store uses the length that its instruction specifies.
 hw.ppu_storage.l1_data_cache.1	none	none	none	document	current	none	The L1 data cache is 32 KB.
 hw.ppu_storage.l1_data_cache.10	none	none	none	capture	current	none	A load after a touch of its line and N touches of other lines in its set costs, with N from 1 to 6, about what the N touches cost it with no touch of its line.
 hw.ppu_storage.l1_data_cache.11	none	none	none	capture	current	none	With N of 7 or 8, or N of 6 and a second touch of the load's line, the load waits for its line's touch alone.
@@ -646,6 +651,8 @@ hw.ppu_storage.memory.5	none	none	none	capture	current	none	The same load costs 
 hw.ppu_storage.memory.6	none	none	none	capture	current	none	The same load costs 409 to 411 cycles in the block that the touch of the pass before used.
 hw.ppu_storage.multiple_pair.intervening_addi	none	none	none	capture	current	none	The fastest run of the loop with eight `addi` instructions between its eight-word `stmw` and `lmw` takes about 56 cycles per iteration.
 hw.ppu_storage.multiple_pair.trailing_addi	none	none	none	capture	current	none	For loops with 0, 1, 2, 4, 8 or 16 `addi` instructions after an eight-word `stmw` and `lmw` pair, the fastest runs take about 137.5, 137.5, 101, 121, 107 or 115 cycles per iteration, respectively.
+hw.ppu_storage.ncu_lwsync_done	none	none	none	document	current	none	At the bottom of the noncacheable unit's store queue, `lwsync` waits for the L2's `sync_done`.
+hw.ppu_storage.ncu_sync_done	none	none	none	document	current	none	At the bottom of the noncacheable unit's store queue, `sync` waits for both the BIU's `st_done` and the L2's `sync_done`.
 hw.ppu_storage.shared_caches.ppe_threads	none	none	none	document	current	none	The two hardware threads of a PPE share its L1 and L2 caches.
 hw.ppu_storage.storage_barriers.1	none	none	none	document	current	none	The IU holds a `sync` at issue until all queues and pipelines drain, and the `sync` then forces older stores out of the store queues.
 hw.ppu_storage.storage_barriers.10	none	none	none	capture	current	none	The fastest run of the same loop moves between the three captures.
@@ -885,6 +892,8 @@ hw.ppu_timing.vsu_issue_queue.6	none	none	none	capture	current	none	Past N = 7, 
 hw.ppu_timing.vsu_issue_queue.7	none	none	none	capture	current	none	With an `addi` after each `fdiv`, the loop slows from N = 5, at 39.25 cycles per iteration, and by about 4.5 cycles for each divide more.
 hw.ppu_timing.vsu_issue_queue.8	none	none	none	capture	current	none	A sibling's round of divides and the work between them takes 300 to 1250 cycles.
 hw.ppu_timing.vsu_issue_queue.9	none	none	none	capture	current	none	An `mtvscr` before an `lfd` or `lvx` in a pointer chase adds 55 to 58 cycles per iteration when each load misses the L2, and 59 to 60 when each load hits the L1.
+hw.ppu_timing.vsu_load_target_buffer	none	none	none	document	current	none	A VXU or FPU load's data waits in its load target buffer until the instruction leaves the VSU issue queue.
+hw.ppu_timing.vsu_store_lsu_issue	none	none	none	document	current	none	The VXU and FPU store paths in Figure A-3 leave the VSU issue queue and cross their execution pipelines before they reach the LSU.
 hw.ppu_translation.aliases.1	none	none	none	document	current	none	Two effective addresses of one storage location are aliases of it.
 hw.ppu_translation.aliases.2	none	none	none	document	current	none	An access through one alias invalidates and reloads a data cache line held under the other alias.
 hw.ppu_translation.cache_management_instructions.1	none	none	none	document	current	none	A cache management instruction is treated as a load only for translation, program order, protection, R and C recording, and access ordering.
@@ -907,6 +916,8 @@ hw.ppu_translation.storage_interrupt_order.5	none	none	none	document	current	non
 hw.ppu_translation.storage_interrupt_order.6	none	none	none	document	current	none	Footnote 4: a misaligned caching-inhibited store is speculative, and takes its alignment interrupt before its table lookup is performed.
 hw.ppu_translation.storage_protection.1	none	none	none	document	current	none	Figure 30 permits a store only on a read/write entry: with key 1, PP 00 and PP 11 both refuse a store.
 hw.ppu_translation.storage_protection.2	none	none	none	document	current	none	A data storage interrupt of a store sets DAR in the first doubleword, in address order, that the store attempted in the page that caused the interrupt.
+hw.ppu_vector.graphics_rounding	none	none	none	document	current	none	In graphics rounding mode, the VXU rounds toward zero except where an instruction specifies otherwise.
+hw.ppu_vector.graphics_special_values	none	none	none	document	current	none	Graphics rounding mode treats the IEEE NaN and infinity encodings as extended-range numbers.
 hw.ppu_vector.vector_element_loads.1	none	none	none	document	current	none	`lvebx` loads the byte at EA into byte EA[60:63] of VRT.
 hw.ppu_vector.vector_element_loads.2	none	none	none	document	current	none	`lvehx` loads the halfword at EA & ~1 into its slot of VRT.
 hw.ppu_vector.vector_element_loads.3	none	none	none	document	current	none	`lvewx` loads the word at EA & ~3 into its slot of VRT.

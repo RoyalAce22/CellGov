@@ -1,7 +1,4 @@
-//! A dcbst, dcbf or icbi at a byte of an unmodelled span runs, because
-//! it takes no value from the byte: at a byte no device owns, and at a
-//! register word whose read model answers nothing. A load of the byte
-//! after it still stops there.
+//! Checks cache management and loads at bytes of unmodelled storage.
 //!
 //! [PPC-Book2 p:18 s:3.2] A cache management instruction is treated as a Load only for translation, program order, protection, reference and change recording, and access ordering.
 

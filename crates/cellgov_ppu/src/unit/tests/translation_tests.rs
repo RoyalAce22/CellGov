@@ -1149,12 +1149,10 @@ fn a_search_after_ptesync_sees_the_page_table_entry_the_thread_stored() {
     );
 }
 
-/// [CBE-Handbook p:135 s:6.1] The L1 data cache has real-addressed tags, so two effective aliases of one real line are one line.
-///
-/// The two aliases agree in effective address bit 12, so both pick one
-/// L1 set.
+/// [CBE-Handbook p:135 s:6.1] The L1 data cache indexes by effective address and tags by real address.
 #[test]
 fn a_load_through_a_second_alias_of_a_line_costs_a_load_through_the_first_and_an_erat_miss() {
+    // The aliases share effective address bit 12, so both use the same L1 set.
     // lwz r4 from page 1 at DATA_RA, then lwz r6 through r7: page 7, a
     // second alias of DATA_RA, or page 1 again. The addi waits for r6.
     let addi_r8_r6 = (14 << 26) | (8 << 21) | (6 << 16) | 1;

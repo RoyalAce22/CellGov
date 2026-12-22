@@ -99,7 +99,6 @@ fn a_linking_or_absolute_bc_does_not_fuse() {
             },
         ),
     ];
-    // bc with LK = 1, then bc with AA = 1.
     for second in [bc_raw(0b01100, 2, 8) | 1, bc_raw(0b01100, 2, 8) | 2] {
         for (word, unfused) in compares {
             let shadow = build_from_words(0, &[word, second]);
@@ -125,12 +124,10 @@ fn pc_after(insn: I, a: u64, b: u64) -> (ExecuteVerdict, u64) {
     (verdict, state.pc)
 }
 
-/// [PPC-Book1 p:61 s:3.3.9] cmpl with L = 0 compares bits 32:63 of RA
-/// and RB as unsigned: 0x8000_0000 is above 1, so blt cr0 (BO 01100,
-/// BI 0) falls through. RB has the larger high word, so a signed or a
-/// 64-bit compare gives LT and takes the branch.
+/// [PPC-Book1 p:61 s:3.3.9] With L = 0, `cmpl` compares the low 32 bits of each operand as unsigned values.
 #[test]
 fn cmplw_bc_compares_the_low_words_unsigned() {
+    // A signed or 64-bit comparison would take the branch with these operands.
     let blt = I::Fused(FusedPair::CmplwBc {
         bf: 0,
         ra: 3,
@@ -145,11 +142,10 @@ fn cmplw_bc_compares_the_low_words_unsigned() {
     );
 }
 
-/// [PPC-Book1 p:60 s:3.3.9] cmp with L = 1 compares all 64 bits signed:
-/// 0xFFFF_FFFF_0000_0000 is negative, so blt cr0 branches to the bc
-/// slot (0x1004) plus 16.
+/// [PPC-Book1 p:60 s:3.3.9] With L = 1, `cmp` compares both 64-bit operands as signed values.
 #[test]
 fn cmpd_bc_compares_all_64_bits_signed() {
+    // Only the high word of RA supplies the sign in this fixture.
     let blt = I::Fused(FusedPair::CmpdBc {
         bf: 0,
         ra: 3,

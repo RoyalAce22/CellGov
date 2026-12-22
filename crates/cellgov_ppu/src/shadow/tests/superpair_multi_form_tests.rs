@@ -1,5 +1,4 @@
-//! The pairs whose halves take more than one form: `rldicr; oris`,
-//! `or; or`, `or; bc`, `or; lwz`, `or; bctrl`, `ld; addi` and `lwz; or`.
+//! Fusion of instruction pairs whose halves can take quickened forms.
 
 use crate::exec::{execute, ExecuteVerdict};
 use crate::instruction::encode::encode;
@@ -14,7 +13,6 @@ fn word(insn: I) -> u32 {
     encode(&insn).expect("encodes")
 }
 
-/// What the shadow holds at 0 for `a` then `b`.
 fn fused(a: I, b: I) -> Option<I> {
     build_from_words(0, &[word(a), word(b)]).get(0)
 }
@@ -36,9 +34,6 @@ fn run(pair: FusedPair, state: &mut PpuState, page: &[u8]) -> ExecuteVerdict {
     )
 }
 
-/// Each pair fuses with each half in the forms the shadow gives it:
-/// `sldi` for an rldicr, `mr` for an or, a quickened `bc`, and `li` for an
-/// addi with RA = 0.
 #[test]
 fn each_pair_fuses_in_every_form() {
     let rldicr = |sh, me, rc| I::Rldicr {
@@ -227,12 +222,6 @@ fn each_pair_fuses_in_every_form() {
     }
 }
 
-/// Each of these pairs stays split:
-/// - a bctr, which does not link
-/// - a conditional bcctrl
-/// - a bc that links
-/// - a bc with AA = 1, whose target is an absolute address
-/// - an ld from a base other than r1
 #[test]
 fn the_guards_keep_these_pairs_split() {
     let cases = [
@@ -408,10 +397,9 @@ fn the_lwz_takes_its_base_from_the_or() {
     assert_eq!((state.gpr[3], state.gpr[6]), (0x18, 0x8765_4321));
 }
 
-/// A refused lwz leaves the or's RA and CR0 as they were, so the split
-/// rerun of `or rA,rA,rB` reads its old RA.
 #[test]
 fn a_refused_or_lwz_writes_no_register() {
+    // The split rerun of `or rA,rA,rB` needs the original value of RA.
     let mut state = PpuState::new();
     state.set_gpr(3, 1);
     state.set_gpr(5, 2);

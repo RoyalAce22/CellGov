@@ -111,9 +111,7 @@ fn assert_fuses(code: &[u32], at: u64) {
     );
 }
 
-/// [PPC-Book1 p:73 s:3.3.12] the rlwinm rotates the low word the load
-/// just wrote, 0x05060708 by 8 to 0x06070805, and keeps bits 32..55:
-/// 0x06070800. Rc = 1 sets CR0 to GT.
+/// [PPC-Book1 p:73 s:3.3.12] `rlwinm` rotates the low word and applies the mask.
 #[test]
 fn the_rotate_reads_the_loaded_value() {
     let code = [ld_r1(6, -8), rlwinm(7, 6, 8, 0, 23, true)];
@@ -131,11 +129,11 @@ fn the_rotate_reads_the_loaded_value() {
     assert_eq!(state.cr_field(0), 0b0100);
 }
 
-/// [PPC-Book1 p:73 s:3.3.12] ROTL32 copies the rotated word into both
-/// halves. With MB > ME, MASK(56, 39) is 0xFFFF_FFFF_FF00_00FF, so the
-/// result keeps the high-word copy.
+/// [PPC-Book1 p:73 s:3.3.12] `rlwinm` masks the rotated value with `MASK(MB+32, ME+32)`.
+/// [PPC-Book1 p:71 s:3.3.12] A word rotate produces a copy of the rotated word in each half.
 #[test]
 fn a_wrapping_mask_keeps_high_word_bits() {
+    // MASK(56, 39) keeps the high word and both ends of the low word.
     let code = [ld_r1(6, -8), rlwinm(7, 6, 8, 24, 7, false)];
     assert_fuses(&code, 0);
     let (fused, state) = run(&code, FLAT_END, true, 256);

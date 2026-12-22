@@ -1,10 +1,10 @@
 //! A barrier after a store to a line the L2 does not hold.
 //!
-//! [CBE-Handbook p:795 s:C.3.5] a `sync` or an `lwsync` at the bottom of the store queue waits for the L2's `sync_done` signal.
-//!
 //! The `ppu_issue_store_miss_barriers` capture shows that a store miss
-//! adds the line's trip from memory to a `sync` after the store, and
-//! nothing to an `lwsync` or an `isync`.
+//! adds the time to fetch the line to a subsequent `sync`.
+//! An `lwsync` or `isync` incurs no such delay in the capture.
+//!
+//! Facts: `hw.ppu_storage.ncu_lwsync_done`, `hw.ppu_storage.ncu_sync_done`.
 
 use super::super::pressure::stretch_pending;
 use crate::instruction::PpuInstruction as I;
@@ -14,7 +14,6 @@ use cellgov_ps3_abi::hw::ppu_issue as k;
 
 /// The line every store writes. A fresh model's L2 does not hold it.
 const LINE: u64 = 0x100_0000;
-/// The line after [`LINE`].
 const NEXT_LINE: u64 = LINE + k::PPU_CACHE_LINE_BYTES;
 /// The bytes between two lines in one L2 congruence class.
 const L2_SET_STRIDE: u64 = k::PPU_L2_SETS as u64 * k::PPU_CACHE_LINE_BYTES;
@@ -169,8 +168,7 @@ fn an_isync_after_a_store_miss_does_not_wait_for_the_line() {
 
 #[test]
 fn a_sync_after_stores_to_lines_the_l2_holds_waits_for_their_requests_and_no_fetch() {
-    // Each row: the stores to lines the L2 holds before the sync. A
-    // first run of the same stores and a sync brings each line in.
+    // The first set of stores and its sync bring the lines into the L2.
     for n in [1, 6] {
         let mut insns = store_misses(n);
         insns.push(SYNC);

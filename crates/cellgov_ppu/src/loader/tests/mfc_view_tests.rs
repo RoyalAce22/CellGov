@@ -8,7 +8,6 @@ use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::format::elf::{PF_R, PF_SPU_R, PF_SPU_W, PF_W, PF_X, PT_LOAD};
 use cellgov_ps3_abi::lv2::spu::{event, group_join_cause};
 
-/// The report marker of a command that completed.
 const EXIT_DONE: u32 = 0x600D;
 
 /// A PT_LOAD as address, memory size and flags.
@@ -48,8 +47,6 @@ fn spu_commands_on_the_page_tails_of_the_unflagged_segments_meet_mfc_unmapped_by
     let mut mem = GuestMemory::new((bss.0 + bss.1) as usize);
     load_ppu_elf(&elf(&loads), &mut mem, &mut PpuState::new()).expect("loads");
 
-    // (case, whether the console raised the data-segment cause). Sorted
-    // by case.
     for (k, refused) in [(0, false), (1, true), (2, true), (3, true), (4, true)] {
         let at = 48 + 72 * k;
         let target = line(k);
@@ -81,12 +78,8 @@ fn spu_commands_on_the_page_tails_of_the_unflagged_segments_meet_mfc_unmapped_by
 fn the_pages_of_a_segment_with_no_spu_flag_become_mfc_unmapped_up_to_the_image_end_and_around_spu_segments(
 ) {
     let spu_rw = PF_R | PF_W | PF_SPU_R | PF_SPU_W;
-    // (PT_LOADs as address, memory size and flags; MFC-unmapped spans).
-    // The first case is the PSL1GHT layout of the `spu_mfc_segment_access`
-    // probe: the text and the PPU data segment carry no SPU flag. The
-    // second case keeps a writable segment beside the SPU segment, because
-    // the loader refuses a read-only segment that shares its page with a
-    // writable one.
+    // The first case uses the `spu_mfc_segment_access` probe's PSL1GHT layout.
+    // The second uses a writable neighbor so both segments can share the page.
     let cases: [(&[Load], &[Span]); 3] = [
         (
             &[

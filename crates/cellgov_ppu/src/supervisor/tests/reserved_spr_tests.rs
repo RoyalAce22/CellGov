@@ -15,7 +15,6 @@ const REFUSED: ExecuteVerdict = ExecuteVerdict::Fault(PpuFault::Unmodelled(
 /// [OFW-4.93 lv2_kernel a:0x8000000000015118] The kernel's trace-record writer runs `mtspr 1020, r9`.
 const KERNEL_MTSPR_1020: u32 = 0x7D3C_FBA6;
 
-/// Every reserved-class move, as the word and its mnemonic.
 fn reserved_moves() -> Vec<(u32, &'static str)> {
     let mut moves = Vec::new();
     for spr in 0..1024u16 {

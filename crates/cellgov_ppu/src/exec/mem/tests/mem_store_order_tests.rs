@@ -186,12 +186,10 @@ fn kind(e: &Effect) -> &'static str {
     }
 }
 
-/// The commit pipeline drops the emitter's reservation entry when it
-/// applies a `ConditionalStore`; an acquire the block emitted after
-/// the conditional store must therefore commit after it, or the
-/// second LL/SC sequence starts its next block with no reservation.
 #[test]
 fn a_lwarx_after_a_stwcx_in_the_same_block_acquires_after_the_conditional_store() {
+    // A `ConditionalStore` drops the emitter's reservation at commit.
+    // The later acquire must commit after it so the reservation survives into the next batch.
     let mem = vec![0u8; 0x2000];
     let views = [cellgov_mem::RegionView::plain(0, &mem)];
     let mut s = PpuState::new();
@@ -268,7 +266,6 @@ fn two_ll_sc_sequences_in_one_block_keep_each_acquire_paired_with_its_conditiona
     s.set_gpr(6, OTHER_WORD);
     s.set_gpr(7, 0x1800);
     s.set_gpr(5, 0xaaaa_aaaa);
-    // stw A; lwarx X; stwcx. X; lwarx Y; stwcx. Y; stw B
     step(
         &PpuInstruction::Stw {
             rs: 5,
@@ -458,7 +455,6 @@ fn a_stwcx_may_take_the_last_buffer_slot() {
         &mut effects,
         &mut buf,
     );
-    // Leave exactly one free slot.
     let mut n = 0;
     while buf.has_capacity_for(2) {
         buf.insert(0x1800 + n * 4, 4, 0).expect("staged");
@@ -485,7 +481,6 @@ fn a_stwcx_may_take_the_last_buffer_slot() {
         "the last-slot conditional entry still forwards"
     );
 
-    // The next plain store finds no room and yields.
     s.set_gpr(7, 0x1900);
     s.set_gpr(5, 0xdead_beef);
     let v = execute(
@@ -545,8 +540,7 @@ fn a_full_buffer_makes_a_stwcx_yield_before_it_takes_the_reservation() {
         &mut effects,
         &mut buf,
     );
-    // Fill the buffer with stores to another line so the reservation
-    // survives.
+    // Use a different line so the stores leave the reservation intact.
     let mut n = 0;
     while !buf.is_full() {
         buf.insert(0x1800 + n * 4, 4, 0).expect("staged");

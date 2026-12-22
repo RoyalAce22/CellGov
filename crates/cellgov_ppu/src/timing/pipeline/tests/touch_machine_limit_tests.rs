@@ -11,7 +11,6 @@ use cellgov_ps3_abi::hw::ppu_issue as k;
 
 /// The real address of the fetched line, in L2 congruence class 0.
 const LINE: u64 = 0x100_0000;
-/// The cycle of the fetch.
 const AT: u64 = 100;
 /// The cycle at which every busy machine completes its task.
 const FREE: u64 = AT + 300;

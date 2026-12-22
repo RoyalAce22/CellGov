@@ -36,11 +36,6 @@ fn spr_gap_sub_tables_sorted_for_binary_search() {
 
 #[test]
 fn altivec_memory_family_no_longer_in_directory() {
-    // Lvsl / Lvebx / Lvsr / Lvehx / Lvewx / Stvebx / Stvehx /
-    // Stvewx / Lvxl / Stvxl are PpuInstruction variants, so the
-    // directory shrinks by that many rows. The form-aware
-    // disjointness test in `decode` enforces that rows whose
-    // arm now decodes must be absent from OPCODE_GAPS.
     for xo in [6u16, 7, 38, 39, 71, 135, 167, 199, 359, 487] {
         assert!(
             opcode_gap(31, xo).is_none(),
@@ -61,17 +56,12 @@ fn cbe_unaligned_family_no_longer_in_directory() {
 
 #[test]
 fn xer_no_longer_in_spr_gaps() {
-    // The decoder graduated mfxer / mtxer; the
-    // SPR-level directories drop their SPR-1 rows.
     assert!(spr_gap(SprDirection::MfSpr, 1).is_none());
     assert!(spr_gap(SprDirection::MtSpr, 1).is_none());
 }
 
 #[test]
 fn primary31_x_form_residue_no_longer_in_directory() {
-    // The decoder graduated tw / td / popcntb / mcrxr into the
-    // decoder. With that landing, the primary-31 X/XO directory is
-    // empty; every encoding now decodes to a known variant.
     for xo in [4u16, 68, 122, 512] {
         assert!(
             opcode_gap(31, xo).is_none(),
@@ -103,7 +93,6 @@ fn byte_reverse_family_no_longer_in_directory() {
 fn unknown_opcode_returns_none() {
     // XO 5 in primary 31 has no documented encoding.
     assert!(opcode_gap(31, 5).is_none());
-    // Primary 0 has no entries at all.
     assert!(opcode_gap(0, 0).is_none());
 }
 
@@ -133,7 +122,6 @@ fn mftb_sub_table_is_empty() {
 
 #[test]
 fn unknown_spr_returns_none() {
-    // SPR 99 isn't in any sub-table.
     assert!(spr_gap(SprDirection::MfSpr, 99).is_none());
     assert!(spr_gap(SprDirection::MtSpr, 99).is_none());
 }

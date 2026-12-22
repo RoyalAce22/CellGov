@@ -115,7 +115,6 @@ fn none_of_the_five_changes_sat() {
             if start_sat {
                 s.set_sat();
             }
-            // Every element wraps or borrows: 0 - max, and max + max.
             let (a, b) = match op {
                 VxOp::Vaddcuw => (u128::MAX, u128::MAX),
                 _ => (0, u128::MAX),

@@ -1,7 +1,4 @@
-//! A `std; std` pair whose second doubleword runs past the end of its
-//! region. The fused pair refuses and stages neither doubleword. The
-//! batch then runs the pair split, so the first `std` commits and the
-//! second faults at its own address, as the unfused stores do.
+//! Checks split execution when the second `std` crosses the region boundary.
 //!
 //! [PPC-Book3 p:61 s:5.2] when an interrupt occurs, every preceding
 //! instruction has completed and no subsequent instruction has begun.

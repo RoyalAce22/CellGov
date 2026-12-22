@@ -54,7 +54,6 @@ fn decode(bits: u32, nj: bool) -> Option<(bool, u64, i32)> {
     let fraction = u64::from(bits & 0x7F_FFFF);
     match exponent {
         0xFF if fraction != 0 => None,
-        // An infinity: larger than every finite magnitude.
         0xFF => Some((negative, 1, 1000)),
         0 if nj => Some((negative, 0, 0)),
         0 => Some((negative, fraction, -149)),
@@ -202,7 +201,6 @@ fn vcmpbfp_bounds_by_the_magnitude_of_vb() {
         let (r, _) = run(VxOp::Vcmpbfp, false, false, a, pack_u32x4([b; 4]));
         [0, 1, 2, 3].map(|i| lane(r, 32, i) as u32)
     };
-    // vB = -1: the bounds [1, -1] are empty, so every slot is out.
     assert_eq!(
         slots(0xBF80_0000),
         [0xC000_0000, 0x8000_0000, 0x4000_0000, 0x8000_0000]
@@ -226,9 +224,10 @@ fn a_denormal_equals_zero_only_under_nj() {
     assert_eq!(run(VxOp::Vcmpgtfp, false, true, d, z).0, 0);
 }
 
-/// [AltiVec-PEM p:6-53 s:6.2] the relational record forms set CR6 to
-/// all_true || 0 || all_false || 0; [AltiVec-PEM p:6-51 s:6.2]
-/// vcmpbfp. sets CR6 to 0b00 || all_within_bounds || 0.
+/// [AltiVec-PEM p:6-53 s:6.2] `vcmpeqfp.` sets CR6 to `all_true || 0 || all_false || 0`.
+/// [AltiVec-PEM p:6-57 s:6.2] `vcmpgefp.` uses the same CR6 layout for its comparison.
+/// [AltiVec-PEM p:6-58 s:6.2] `vcmpgtfp.` uses the same CR6 layout for its comparison.
+/// [AltiVec-PEM p:6-51 s:6.2] `vcmpbfp.` sets CR6 to `0b00 || all_within_bounds || 0`.
 #[test]
 fn each_record_form_sets_cr6_and_no_other_field() {
     let one = 0x3F80_0000;

@@ -198,9 +198,7 @@ fn synthetic_game_elf_id_equals_module_id_from_name_of_empty_string() {
 
 #[test]
 fn module_id_from_name_is_stable_for_liblv2() {
-    // sync_state_hash transitively depends on the FNV-1a-32
-    // mapping for "liblv2" being byte-stable across runs and
-    // hosts; drift here is a determinism regression.
+    // `sync_state_hash` depends on the byte stability of this module ID.
     const EXPECTED: u32 = {
         const OFFSET: u32 = 0x811c_9dc5;
         const PRIME: u32 = 0x0100_0193;
@@ -381,8 +379,7 @@ fn load_firmware_set_rejects_duplicate_module_id_and_does_not_touch_memory() {
             first_path,
             second_path,
         } => {
-            // BTreeMap iteration is lexicographic by key: alpha
-            // is first, beta is second.
+            // Sorted keys put `alpha` first.
             assert_eq!(first_path, "alpha.sprx");
             assert_eq!(second_path, "beta.sprx");
         }
@@ -404,17 +401,10 @@ fn patch_imports_against_empty_import_list_is_noop_ok() {
     assert_eq!(mem.content_hash(), before);
 }
 
-// -- Export-namespace identity --
-
-/// Add a single synthetic import entry to `make_test_prx`'s bytes
-/// declaring an import of one NID from namespace `imp_name`. The
-/// entry is placed in segment 1 (data) past the existing layout
-/// at file offset 0x300; vaddr 0x210 in segment 1. The fixture's
-/// library_info imports_start/end and the import-table entry's
-/// name/nid/stub pointers are patched accordingly.
+/// Add one import in unused space in the data segment.
+/// The function updates the library-info bounds and the entry's guest pointers.
 fn make_test_prx_importing(imp_name: &str) -> Vec<u8> {
     let mut data = crate::sprx::test_fixtures::make_test_prx();
-    // Entry at file 0x300 (vaddr 0x210); 0x2C bytes; one function.
     let entry_off: usize = 0x300;
     let imp_name_off: usize = entry_off + 0x30; // file 0x330, vaddr 0x240
     let imp_nid_off: usize = entry_off + 0x50; // file 0x350, vaddr 0x260
@@ -430,14 +420,10 @@ fn make_test_prx_importing(imp_name: &str) -> Vec<u8> {
     // size=0x2C, num_func=1, name_ptr/nid_ptr/stub_ptr.
     data[entry_off] = 0x2C;
     data[entry_off + 6..entry_off + 8].copy_from_slice(&1u16.to_be_bytes());
-    // name_ptr (vaddr 0x240)
     data[entry_off + 16..entry_off + 20].copy_from_slice(&0x240u32.to_be_bytes());
-    // nid_ptr (vaddr 0x260)
     data[entry_off + 20..entry_off + 24].copy_from_slice(&0x260u32.to_be_bytes());
-    // stub_ptr (vaddr 0x270)
     data[entry_off + 24..entry_off + 28].copy_from_slice(&0x270u32.to_be_bytes());
 
-    // Write the import-module name (NUL-terminated).
     let name_bytes = imp_name.as_bytes();
     assert!(
         name_bytes.len() < 32,
@@ -446,7 +432,6 @@ fn make_test_prx_importing(imp_name: &str) -> Vec<u8> {
     data[imp_name_off..imp_name_off + name_bytes.len()].copy_from_slice(name_bytes);
     data[imp_name_off + name_bytes.len()] = 0;
 
-    // One NID + stub slot.
     data[imp_nid_off..imp_nid_off + 4].copy_from_slice(&0xDEAD_BEEFu32.to_be_bytes());
     data[imp_stub_off..imp_stub_off + 4].copy_from_slice(&0u32.to_be_bytes());
 
@@ -490,14 +475,9 @@ fn load_firmware_set_self_namespace_import_does_not_trip_missing_dependency() {
     }
 }
 
-/// PS3 firmware genuinely ships two modules publishing one export
-/// library name (`libaudio` and `sys_audio` both publish
-/// `mios2_Client`). The oracle takes a per-library-name lock and skips
-/// the later publisher's library, keeping the module
-/// (`PPUModule.cpp` `ppu_register_library_lock`); a hard load failure
-/// would refuse a firmware set the console accepts.
 #[test]
 fn a_second_module_publishing_the_same_export_namespace_is_shadowed_not_rejected() {
+    // CellGov keeps both modules and gives the first publisher the shared namespace.
     let first = crate::sprx::test_fixtures::make_test_prx();
     let mut second = crate::sprx::test_fixtures::make_test_prx();
     // Module name lives at file 0x1F4 and decides module_id; the

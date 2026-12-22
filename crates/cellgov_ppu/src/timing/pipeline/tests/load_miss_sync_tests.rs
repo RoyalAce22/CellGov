@@ -102,7 +102,6 @@ fn a_sync_waits_for_the_machine_of_a_load_or_touch_that_misses_the_l2() {
     let flush = k::PPU_DCBF_MISS_SYNC_CYCLES;
     let store = k::PPU_STORE_MISS_FETCH_CYCLES;
     let rows: [(Vec<I>, usize, u64); 8] = [
-        // A touch miss alone.
         (vec![dcbt(0)], 0, load),
         // The touch waits for the first `dcbf`'s machine, and the `sync`
         // waits for the touch's own task.

@@ -62,13 +62,6 @@ fn vxor_typed_and_vx_stub_paths_produce_identical_state() {
     assert_eq!(s_typed.vr[3], seed_va ^ seed_vb);
 }
 
-/// Per AltiVec-PEM logical-op definition pages: vand=1028 (0x404),
-/// vandc=1092 (0x444), vor=1156 (0x484), vxor=1220 (0x4c4),
-/// vnor=1284 (0x504). An earlier table had vor and vnor swapped
-/// (1284 executed as OR), exactly the transcription-scramble class
-/// the encoding-law tests exist to catch; this test pins the
-/// corrected mapping with semantic probes.
-///
 /// [AltiVec-PEM p:6-111 s:6.2] vor XO=1156; [p:6-110] vnor XO=1284.
 #[test]
 fn vx_xo_table_matches_altivec_pem_canonical() {
@@ -148,7 +141,6 @@ fn vsldoi_shifts_by_shb_bytes() {
         },
         &mut s,
     );
-    // Shift left by 4 bytes: result[0..12] = va[4..16], result[12..16] = vb[0..4].
     let expected = u128::from_be_bytes([
         0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x01, 0x02, 0x03,
         0x04,
@@ -182,7 +174,6 @@ fn vcfux_converts_unsigned_ints_with_scale() {
         vcfux(v, 0),
         pack_u32x4([0x4F80_0000, 0x4F80_0000, 0x4F7F_FFFF, 0x4F00_0000])
     );
-    // 1 / 2^31 is the smallest nonzero result.
     assert_eq!(
         vcfux(pack_u32x4([0, 1, 2, 3]), 31),
         pack_u32x4([0, 0x3000_0000, 0x3080_0000, 0x30C0_0000])
@@ -217,7 +208,6 @@ fn vsplth_replicates_halfword_index() {
 #[test]
 fn vspltisb_sign_extends_5_bit_immediate() {
     assert_eq!(vspltisb(7), u128::from_be_bytes([7; 16]));
-    // 0x1F = -1 as 5-bit signed.
     assert_eq!(vspltisb(0x1F), u128::from_be_bytes([0xFF; 16]));
 }
 
@@ -228,7 +218,6 @@ fn vspltish_sign_extends_to_halfword() {
         expected[i + 1] = 3;
     }
     assert_eq!(vspltish(3), u128::from_be_bytes(expected));
-    // 0x1F = -1 as 5-bit signed.
     assert_eq!(vspltish(0x1F), u128::from_be_bytes([0xFF; 16]));
 }
 
@@ -279,11 +268,8 @@ fn run_va(xo: u8, va: u128, vb: u128, vc: u128) -> u128 {
     s.vr[4]
 }
 
-// -- Integer add/sub --
-
 #[test]
 fn vaddubm_adds_each_byte_modulo_256() {
-    // 0xFF + 0x01 = 0x00 (wrap), 0x10 + 0x20 = 0x30, 0x7F + 0x7F = 0xFE.
     let va = u128::from_be_bytes([
         0xFF, 0x10, 0x7F, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C,
         0x0D,
@@ -301,7 +287,6 @@ fn vaddubm_adds_each_byte_modulo_256() {
 
 #[test]
 fn vadduhm_adds_each_halfword_modulo_65536() {
-    // 0xFFFF + 0x0001 = 0x0000, 0x1234 + 0x0001 = 0x1235.
     let va = u128::from_be_bytes([
         0xFF, 0xFF, 0x12, 0x34, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00,
@@ -325,8 +310,6 @@ fn vadduwm_adds_each_word_modulo_2_pow_32() {
     assert_eq!(run_vx(0x080, va, vb), expected);
 }
 
-// -- Integer compare --
-
 #[test]
 fn vcmpequw_emits_all_ones_or_zero_per_word() {
     let va = pack_u32x4([0x1111_1111, 0x2222_2222, 0x3333_3333, 0x4444_4444]);
@@ -335,13 +318,9 @@ fn vcmpequw_emits_all_ones_or_zero_per_word() {
     assert_eq!(run_vx(0x086, va, vb), expected);
 }
 
-// -- Shifts --
-
 #[test]
 fn vslw_shifts_low_5_bits_of_each_word() {
     // Shift counts are taken from low 5 bits of vb's matching word.
-    // Word 0: 1 << 4 = 0x10. Word 1: 0x0001 << 31 = 0x8000_0000.
-    // Word 2: 0x0F << 0 = 0x0F (sh=0x20 & 0x1F = 0). Word 3: 0xAAAA << 1 = 0x15554.
     let va = pack_u32x4([0x0000_0001, 0x0000_0001, 0x0000_000F, 0x0000_AAAA]);
     let vb = pack_u32x4([4, 31, 0x20, 1]);
     let expected = pack_u32x4([0x0000_0010, 0x8000_0000, 0x0000_000F, 0x0001_5554]);
@@ -350,9 +329,6 @@ fn vslw_shifts_low_5_bits_of_each_word() {
 
 #[test]
 fn vsrw_logical_shifts_low_5_bits_of_each_word() {
-    // Word 0: 0x8000_0000 >> 4 = 0x0800_0000 (zero-fill).
-    // Word 1: 0xFFFF_FFFF >> 31 = 1. Word 2: 0xF0 >> 0 = 0xF0 (sh=0x20 -> 0).
-    // Word 3: 0xDEAD_BEEF >> 8 = 0x00DE_ADBE.
     let va = pack_u32x4([0x8000_0000, 0xFFFF_FFFF, 0x0000_00F0, 0xDEAD_BEEF]);
     let vb = pack_u32x4([4, 31, 0x20, 8]);
     let expected = pack_u32x4([0x0800_0000, 0x0000_0001, 0x0000_00F0, 0x00DE_ADBE]);
@@ -361,9 +337,6 @@ fn vsrw_logical_shifts_low_5_bits_of_each_word() {
 
 #[test]
 fn vsraw_arithmetic_shifts_low_5_bits_of_each_word() {
-    // Word 0: 0x8000_0000 >>a 4 = 0xF800_0000 (sign-fill).
-    // Word 1: 0x4000_0000 >>a 4 = 0x0400_0000. Word 2: (-1) >>a 5 = -1.
-    // Word 3: -16 >>a 2 = -4 = 0xFFFF_FFFC.
     let va = pack_u32x4([0x8000_0000, 0x4000_0000, 0xFFFF_FFFFu32, (-16i32) as u32]);
     let vb = pack_u32x4([4, 4, 5, 2]);
     let expected = pack_u32x4([0xF800_0000, 0x0400_0000, 0xFFFF_FFFF, (-4i32) as u32]);
@@ -372,8 +345,6 @@ fn vsraw_arithmetic_shifts_low_5_bits_of_each_word() {
 
 #[test]
 fn vsrah_arithmetic_shifts_low_4_bits_of_each_halfword() {
-    // Halfword 0: 0x8000 >>a 4 = 0xF800. Halfword 1: 0x4000 >>a 2 = 0x1000.
-    // Halfword 2: -1 >>a 15 = -1 (0xFFFF). Halfword 3: -8 >>a 1 = -4 = 0xFFFC.
     // Sh field is masked to low 4 bits.
     let va = u128::from_be_bytes([
         0x80, 0x00, 0x40, 0x00, 0xFF, 0xFF, 0xFF, 0xF8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -392,8 +363,6 @@ fn vsrah_arithmetic_shifts_low_4_bits_of_each_halfword() {
 
 #[test]
 fn vsrab_arithmetic_shifts_low_3_bits_of_each_byte() {
-    // Byte 0: 0x80 >>a 1 = 0xC0. Byte 1: 0x40 >>a 1 = 0x20.
-    // Byte 2: 0xFF >>a 7 = 0xFF. Byte 3: 0x08 >>a 2 = 0x02.
     // Sh field is masked to low 3 bits.
     let va = u128::from_be_bytes([
         0x80, 0x40, 0xFF, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -410,27 +379,20 @@ fn vsrab_arithmetic_shifts_low_3_bits_of_each_byte() {
     assert_eq!(run_vx(0x304, va, vb), expected);
 }
 
-// -- Splats --
-
 #[test]
 fn vspltw_replicates_word_lane_to_all_lanes() {
     let src = pack_u32x4([0x1111_1111, 0x2222_2222, 0x3333_3333, 0x4444_4444]);
-    // va field = 2 -> replicate word 2 (0x3333_3333).
     let result = run_vx_imm(0x28c, 2, src);
     assert_eq!(result, pack_u32x4([0x3333_3333; 4]));
 }
 
 #[test]
 fn vspltisw_sign_extends_5_bit_immediate_to_word() {
-    // imm = 7 -> +7 in each word.
     let result = run_vx_imm(0x38c, 7, 0);
     assert_eq!(result, pack_u32x4([7; 4]));
-    // imm = 0x1F = -1 as 5-bit signed -> 0xFFFF_FFFF in each word.
     let result = run_vx_imm(0x38c, 0x1F, 0);
     assert_eq!(result, pack_u32x4([0xFFFF_FFFF; 4]));
 }
-
-// -- Merges --
 
 #[test]
 fn vmrghb_interleaves_high_8_bytes_of_a_and_b() {
@@ -442,7 +404,6 @@ fn vmrghb_interleaves_high_8_bytes_of_a_and_b() {
         0xB0, 0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xBB, 0xBC, 0xBD, 0xBE,
         0xBF,
     ]);
-    // Big-endian "high" = first 8 bytes. Interleave: a0,b0,a1,b1,...
     let expected = u128::from_be_bytes([
         0xA0, 0xB0, 0xA1, 0xB1, 0xA2, 0xB2, 0xA3, 0xB3, 0xA4, 0xB4, 0xA5, 0xB5, 0xA6, 0xB6, 0xA7,
         0xB7,
@@ -460,7 +421,6 @@ fn vmrghh_interleaves_high_4_halfwords_of_a_and_b() {
         0xB0, 0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xBB, 0xBC, 0xBD, 0xBE,
         0xBF,
     ]);
-    // Interleave high 4 halfwords: a[0..2],b[0..2],a[2..4],b[2..4],...
     let expected = u128::from_be_bytes([
         0xA0, 0xA1, 0xB0, 0xB1, 0xA2, 0xA3, 0xB2, 0xB3, 0xA4, 0xA5, 0xB4, 0xB5, 0xA6, 0xA7, 0xB6,
         0xB7,
@@ -472,7 +432,6 @@ fn vmrghh_interleaves_high_4_halfwords_of_a_and_b() {
 fn vmrghw_interleaves_high_2_words_of_a_and_b() {
     let va = pack_u32x4([0xA0A0_A0A0, 0xA1A1_A1A1, 0xA2A2_A2A2, 0xA3A3_A3A3]);
     let vb = pack_u32x4([0xB0B0_B0B0, 0xB1B1_B1B1, 0xB2B2_B2B2, 0xB3B3_B3B3]);
-    // Interleave high 2 words: a0,b0,a1,b1.
     let expected = pack_u32x4([0xA0A0_A0A0, 0xB0B0_B0B0, 0xA1A1_A1A1, 0xB1B1_B1B1]);
     assert_eq!(run_vx(0x08c, va, vb), expected);
 }
@@ -487,7 +446,6 @@ fn vmrglb_interleaves_low_8_bytes_of_a_and_b() {
         0xB0, 0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xBB, 0xBC, 0xBD, 0xBE,
         0xBF,
     ]);
-    // Big-endian "low" = last 8 bytes. Interleave: a8,b8,a9,b9,...
     let expected = u128::from_be_bytes([
         0xA8, 0xB8, 0xA9, 0xB9, 0xAA, 0xBA, 0xAB, 0xBB, 0xAC, 0xBC, 0xAD, 0xBD, 0xAE, 0xBE, 0xAF,
         0xBF,
@@ -516,12 +474,9 @@ fn vmrglh_interleaves_low_4_halfwords_of_a_and_b() {
 fn vmrglw_interleaves_low_2_words_of_a_and_b() {
     let va = pack_u32x4([0xA0A0_A0A0, 0xA1A1_A1A1, 0xA2A2_A2A2, 0xA3A3_A3A3]);
     let vb = pack_u32x4([0xB0B0_B0B0, 0xB1B1_B1B1, 0xB2B2_B2B2, 0xB3B3_B3B3]);
-    // Interleave low 2 words: a2,b2,a3,b3.
     let expected = pack_u32x4([0xA2A2_A2A2, 0xB2B2_B2B2, 0xA3A3_A3A3, 0xB3B3_B3B3]);
     assert_eq!(run_vx(0x18c, va, vb), expected);
 }
-
-// -- Multiply --
 
 #[test]
 fn vmulouh_multiplies_odd_halfwords_into_words() {
@@ -549,12 +504,8 @@ fn vmulouh_multiplies_odd_halfwords_into_words() {
     assert_eq!(run_vx(0x048, va, vb), expected);
 }
 
-// -- Subtract saturating --
-
 #[test]
 fn vsububs_saturates_each_byte_subtract_to_zero() {
-    // 0x10 - 0x05 = 0x0B. 0x05 - 0x10 saturates to 0x00. 0x00 - 0xFF -> 0.
-    // 0xFF - 0x00 = 0xFF.
     let va = u128::from_be_bytes([
         0x10, 0x05, 0x00, 0xFF, 0x80, 0x7F, 0x40, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00,
@@ -570,11 +521,8 @@ fn vsububs_saturates_each_byte_subtract_to_zero() {
     assert_eq!(run_vx(0x600, va, vb), expected);
 }
 
-// -- VA-form: select / permute --
-
 #[test]
 fn vsel_picks_b_bits_where_c_is_one_else_a() {
-    // c = 0xFF00_FF00_..._FF00. Even bytes from b, odd bytes from a.
     let va = u128::from_be_bytes([0xAA; 16]);
     let vb = u128::from_be_bytes([0xBB; 16]);
     let vc = u128::from_be_bytes([
@@ -611,18 +559,7 @@ fn vperm_indexes_concat_of_a_and_b_by_low_5_bits_of_c() {
     assert_eq!(run_va(0x2b, va, vb, vc), expected);
 }
 
-// -- Level-2: side-effect invariants --
-//
-// AltiVec compare instructions (e.g., vcmpequw) optionally set CR
-// field 6 when the Rc bit is 1, per [AltiVec-PEM p:6-56 s:6.2]:
-//   CR6.bit0 = 1 iff all elements compared true
-//   CR6.bit1 = 0
-//   CR6.bit2 = 1 iff no element compared true
-//   CR6.bit3 = 0
-// The Rc=1 cases live in vec_record_tests.rs. The tests below pin the
-// Rc=0 half and the "no CR/XER side effect" invariant for every other
-// VX/VA op.
-
+/// [AltiVec-PEM p:6-56 s:6.2] `vcmpequw` leaves CR6 unchanged when Rc is clear.
 #[test]
 fn vcmpequw_rc_zero_writes_vector_only() {
     let mut s = PpuState::new();
@@ -630,9 +567,7 @@ fn vcmpequw_rc_zero_writes_vector_only() {
     s.set_vr(1, pack_u32x4([1, 2, 3, 4]));
     s.set_vr(2, pack_u32x4([1, 2, 3, 4]));
     exec_no_mem(&vx(0x086, 3, 1, 2), &mut s);
-    // Result vector is set per the compare semantics.
     assert_eq!(s.vr[3], pack_u32x4([0xFFFF_FFFF; 4]));
-    // CR is untouched on the Rc=0 form.
     assert_eq!(s.cr(), 0xABCD_EF01);
 }
 

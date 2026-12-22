@@ -22,10 +22,9 @@ fn console_words() -> Vec<u32> {
     words
 }
 
-/// The probe's child starts while its parent holds VRSAVE 0xC0000001; a
-/// new thread's unit starts from a fresh state either way.
 #[test]
 fn a_new_thread_starts_with_the_vrsave_the_console_thread_saw() {
+    // The probe starts the child while the parent's VRSAVE holds `0xC0000001`.
     let console = console_words();
     let unit = PpuExecutionUnit::new(UnitId::new(1));
     assert_eq!(unit.state().vrsave(), console[5], "child entry");

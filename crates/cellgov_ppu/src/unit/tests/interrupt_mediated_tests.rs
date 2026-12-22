@@ -114,9 +114,6 @@ fn a_mediated_exception_is_enabled_by_ee_outside_hypervisor_state_or_in_problem_
     }
 }
 
-/// CellGov runs no code in hypervisor state, so the run ends at the
-/// first instruction; it never reaches the external vector.
-///
 /// [CBE-Handbook p:276 s:9.7] Mediated external interrupts are enabled when MSR\[EE\] & (^(MSR\[HV\]) | MSR\[PR\]) is 1.
 #[test]
 fn a_mediated_exception_waits_in_hypervisor_state_with_ee_1() {

@@ -8,7 +8,6 @@ use crate::shadow::test_support::{
 /// A word that quickens alone: its name, its raw word, and the variant at slot 0.
 type QuickenRow = (&'static str, u32, I);
 
-/// Single words, each with the variant the shadow holds for it.
 fn quicken_cases() -> [QuickenRow; 21] {
     [
         (
@@ -52,7 +51,6 @@ fn quicken_cases() -> [QuickenRow; 21] {
                 rc: false,
             },
         ),
-        // The Rc = 0 guard on the Mr arm keeps the CR0 write.
         (
             "or. r3, r4, r4 stays or with rc",
             or_raw(4, 3, 4) | 1,
@@ -82,14 +80,12 @@ fn quicken_cases() -> [QuickenRow; 21] {
                 n: 16,
             },
         ),
-        // A 32-bit zero-extend: the sh == 0 guard on the Slwi arm routes it
-        // to the canonical Clrlwi { n: 0 }.
+        // This zero-shift form selects `Clrlwi` and clears the high word.
         (
             "rlwinm r3, r4, 0, 0, 31 (sh 0) is clrlwi 0",
             rlwinm_raw(4, 3, 0, 0, 31),
             I::Clrlwi { ra: 3, rs: 4, n: 0 },
         ),
-        // Every quickening guard requires Rc = 0, so the CR0 update stays.
         (
             "rlwinm. r3, r4, 8, 0, 23 stays rlwinm with rc",
             rlwinm_raw(4, 3, 8, 0, 23) | 1,
@@ -203,7 +199,6 @@ fn every_quicken_case_holds_its_variant() {
 fn refresh_applies_quickening() {
     let mut shadow = build_from_words(0, &[li_raw(3, 10)]);
     assert_eq!(shadow.get(0), Some(I::Li { rt: 3, imm: 10 }));
-    // Invalidate and refresh with a new li instruction
     shadow.invalidate_range(0, 4);
     assert!(shadow.get(0).is_none());
     let refreshed = shadow.refresh(0, li_raw(4, 99));
@@ -215,7 +210,6 @@ fn refresh_applies_quickening() {
 fn refresh_applies_quickening_or_to_mr() {
     let mut shadow = build_from_words(0, &[li_raw(3, 1)]);
     shadow.invalidate_range(0, 4);
-    // Refresh with `or r5, r6, r6` => should quicken to Mr
     let refreshed = shadow.refresh(0, or_raw(6, 5, 6));
     assert_eq!(refreshed, Some(Some(I::Mr { ra: 5, rs: 6 })));
 }

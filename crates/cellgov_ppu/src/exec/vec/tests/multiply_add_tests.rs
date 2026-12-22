@@ -156,8 +156,6 @@ fn the_multiply_sums_match_the_reference_over_every_class_triple() {
     ];
     for (op, sub, signed_a, signed_b, saturating) in ops {
         let mut checked = 0;
-        // Each class value is a whole vA, vB or vC word; the vA and vB
-        // words split into their byte or half-word sub-elements.
         for (a, b, c, chunk) in triples(32, &classes32()) {
             let (r, s) = run(op, false, a, b, c);
             let mut any = false;
@@ -200,7 +198,6 @@ fn the_high_multiply_adds_clamp_round_and_shift_arithmetically() {
         ),
         (halfs(0x7FFF), false)
     );
-    // 1 x 0x4000 = 0x4000: >> 15 is 0, and with + 0x4000 it is 0x8000 >> 15 = 1.
     assert_eq!(
         run(VaOp::Vmhaddshs, false, halfs(1), halfs(0x4000), 0),
         (0, false)
@@ -209,7 +206,6 @@ fn the_high_multiply_adds_clamp_round_and_shift_arithmetically() {
         run(VaOp::Vmhraddshs, false, halfs(1), halfs(0x4000), 0),
         (halfs(1), false)
     );
-    // -1 x 1 = -1, and an arithmetic >> 15 of it is -1.
     assert_eq!(
         run(VaOp::Vmhaddshs, false, halfs(0xFFFF), halfs(1), 0),
         (halfs(0xFFFF), false)
@@ -219,13 +215,11 @@ fn the_high_multiply_adds_clamp_round_and_shift_arithmetically() {
 #[test]
 fn vmladduhm_wraps() {
     let all = halfs(0xFFFF);
-    // 0xFFFF x 0xFFFF + 0xFFFF = 0xFFFF_0000; its low half word is 0.
     assert_eq!(run(VaOp::Vmladduhm, false, all, all, all), (0, false));
 }
 
 #[test]
 fn vmsummbm_reads_va_signed_and_vb_unsigned() {
-    // vA byte -1 times vB byte 255 is -255, once per word.
     let a = pack_u32x4([0xFF00_0000; 4]);
     let b = pack_u32x4([0xFF00_0000; 4]);
     assert_eq!(
@@ -245,8 +239,6 @@ fn vmsumuhs_clamps_only_when_a_product_pushes_past_the_top() {
 #[test]
 fn vmsumshs_clamps_both_ways_and_sums_in_34_bits_first() {
     let words = |x: u32| pack_u32x4([x; 4]);
-    // 0x7FFF_FFFF + 0x7FFF x 0x7FFF clamps up; 0x8000_0000 + 0x7FFF x
-    // -0x8000 clamps down.
     assert_eq!(
         run(
             VaOp::Vmsumshs,

@@ -89,8 +89,6 @@ fn vsububs_sets_sat_only_when_a_lane_clamps_and_sat_sticks() {
 fn the_modulo_adds_never_set_sat_when_they_wrap() {
     let mut s = PpuState::new();
     mtvscr(&mut s, 0);
-    // All ones plus 1 in the last element of each doubleword wraps
-    // that element to 0.
     for (op, lane) in [
         (VxOp::Vaddubm, 0xFFu128),
         (VxOp::Vadduhm, 0xFFFF),

@@ -911,6 +911,7 @@ hw.ppu.vscr_defined_bits.1	topic:hw.ppu.vscr_defined_bits
 hw.ppu.vscr_defined_bits.1	unit:ppu
 hw.ppu.vscr_defined_bits.2	topic:hw.ppu.vscr_defined_bits
 hw.ppu.vscr_defined_bits.2	unit:ppu
+hw.ppu.xer_clear_summary_overflow	unit:ppu
 hw.ppu_branch.32_bit_mode_addresses.1	topic:hw.ppu_branch.32_bit_mode_addresses
 hw.ppu_branch.32_bit_mode_addresses.1	unit:ppu_branch
 hw.ppu_branch.32_bit_mode_addresses.2	topic:hw.ppu_branch.32_bit_mode_addresses
@@ -971,6 +972,7 @@ hw.ppu_branch.mtmsr_preserves_high_word	unit:ppu_branch
 hw.ppu_branch.offset_real_mode.1	topic:hw.ppu_branch.offset_real_mode
 hw.ppu_branch.offset_real_mode.1	unit:ppu_branch
 hw.ppu_branch.or_medium_priority_hint	unit:ppu_branch
+hw.ppu_branch.problem_state_hypercall	unit:ppu_branch
 hw.ppu_branch.real_addressing_mode.1	topic:hw.ppu_branch.real_addressing_mode
 hw.ppu_branch.real_addressing_mode.1	unit:ppu_branch
 hw.ppu_branch.system_call_interrupt_entry	unit:ppu_branch
@@ -1031,6 +1033,7 @@ hw.ppu_storage.caching_inhibited_accesses.8	topic:hw.ppu_storage.caching_inhibit
 hw.ppu_storage.caching_inhibited_accesses.8	unit:ppu_storage
 hw.ppu_storage.caching_inhibited_accesses.9	topic:hw.ppu_storage.caching_inhibited_accesses
 hw.ppu_storage.caching_inhibited_accesses.9	unit:ppu_storage
+hw.ppu_storage.ciu_cache_inhibit_route	unit:ppu_storage
 hw.ppu_storage.data_cache_block_flushes.1	topic:hw.ppu_storage.data_cache_block_flushes
 hw.ppu_storage.data_cache_block_flushes.1	unit:ppu_storage
 hw.ppu_storage.data_cache_block_flushes.10	topic:hw.ppu_storage.data_cache_block_flushes
@@ -1191,6 +1194,8 @@ hw.ppu_storage.data_prefetch_engine.8	topic:hw.ppu_storage.data_prefetch_engine
 hw.ppu_storage.data_prefetch_engine.8	unit:ppu_storage
 hw.ppu_storage.data_prefetch_engine.9	topic:hw.ppu_storage.data_prefetch_engine
 hw.ppu_storage.data_prefetch_engine.9	unit:ppu_storage
+hw.ppu_storage.eib_cacheable_read	unit:ppu_storage
+hw.ppu_storage.eib_caching_inhibited_length	unit:ppu_storage
 hw.ppu_storage.l1_data_cache.1	topic:hw.ppu_storage.l1_data_cache
 hw.ppu_storage.l1_data_cache.1	unit:ppu_storage
 hw.ppu_storage.l1_data_cache.10	topic:hw.ppu_storage.l1_data_cache
@@ -1479,6 +1484,8 @@ hw.ppu_storage.multiple_pair.intervening_addi	topic:hw.ppu_storage.store_queues
 hw.ppu_storage.multiple_pair.intervening_addi	unit:ppu_storage
 hw.ppu_storage.multiple_pair.trailing_addi	topic:hw.ppu_storage.store_queues
 hw.ppu_storage.multiple_pair.trailing_addi	unit:ppu_storage
+hw.ppu_storage.ncu_lwsync_done	unit:ppu_storage
+hw.ppu_storage.ncu_sync_done	unit:ppu_storage
 hw.ppu_storage.shared_caches.ppe_threads	topic:hw.ppu_storage.l1_data_cache
 hw.ppu_storage.shared_caches.ppe_threads	unit:ppu_storage
 hw.ppu_storage.storage_barriers.1	topic:hw.ppu_storage.storage_barriers
@@ -1957,6 +1964,8 @@ hw.ppu_timing.vsu_issue_queue.8	topic:hw.ppu_timing.vsu_issue_queue
 hw.ppu_timing.vsu_issue_queue.8	unit:ppu_timing
 hw.ppu_timing.vsu_issue_queue.9	topic:hw.ppu_timing.vsu_issue_queue
 hw.ppu_timing.vsu_issue_queue.9	unit:ppu_timing
+hw.ppu_timing.vsu_load_target_buffer	unit:ppu_timing
+hw.ppu_timing.vsu_store_lsu_issue	unit:ppu_timing
 hw.ppu_translation.aliases.1	topic:hw.ppu_translation.aliases
 hw.ppu_translation.aliases.1	unit:ppu_translation
 hw.ppu_translation.aliases.2	topic:hw.ppu_translation.aliases
@@ -2001,6 +2010,8 @@ hw.ppu_translation.storage_protection.1	topic:hw.ppu_translation.storage_protect
 hw.ppu_translation.storage_protection.1	unit:ppu_translation
 hw.ppu_translation.storage_protection.2	topic:hw.ppu_translation.storage_protection
 hw.ppu_translation.storage_protection.2	unit:ppu_translation
+hw.ppu_vector.graphics_rounding	unit:ppu_vector
+hw.ppu_vector.graphics_special_values	unit:ppu_vector
 hw.ppu_vector.vector_element_loads.1	topic:hw.ppu_vector.vector_element_loads
 hw.ppu_vector.vector_element_loads.1	unit:ppu_vector
 hw.ppu_vector.vector_element_loads.2	topic:hw.ppu_vector.vector_element_loads

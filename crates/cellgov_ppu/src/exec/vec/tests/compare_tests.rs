@@ -77,8 +77,7 @@ fn every_class_pair_matches_the_reference_in_both_forms() {
         let mask = (1u64 << w) - 1;
         let mut checked = 0;
         for (a, b, pairs) in class_pair_vectors(w) {
-            // A short last vector holds (0, 0) in its unfilled lanes; CR6
-            // reads every lane, so the truths come from all of them.
+            // CR6 includes the zero pairs in unfilled lanes.
             let truths: Vec<bool> = (0..128 / w)
                 .map(|i| holds(w, rel, lane(a, w, i), lane(b, w, i)))
                 .collect();
@@ -102,7 +101,6 @@ fn cr6_reports_all_true_all_false_and_mixed() {
     for (op, w, rel) in OPS {
         let mask = (1u64 << w) - 1;
         let fill = |x: u64| (0..128 / w).fold(0u128, |v, _| (v << w) | u128::from(x));
-        // Equality and greater-than each take their own all-true pair.
         let (ta, tb) = match rel {
             Rel::Eq => (5, 5),
             Rel::GtU | Rel::GtS => (6, 5),
@@ -115,7 +113,6 @@ fn cr6_reports_all_true_all_false_and_mixed() {
         assert_eq!(all_false.vr[3], 0, "{op:?}");
         assert_eq!(all_false.cr(), (CR_SEED & !0xF0) | (0b0010 << 4), "{op:?}");
 
-        // Element 0 holds, the rest do not.
         let top = u128::from(mask) << (128 - w);
         let mixed_a = (fill(4) & !top) | (u128::from(ta) << (128 - w));
         let mixed_b = (fill(5) & !top) | (u128::from(tb) << (128 - w));
@@ -160,7 +157,7 @@ fn a_target_that_is_also_a_source_reads_the_source_first() {
     assert_eq!(s.vr[2], u128::MAX);
 }
 
-/// [AltiVec-PEM p:6-62 s:6.2] vcmpgtub alters CR6 when Rc=1 and no other register beside vD; the other pages say the same.
+/// [AltiVec-PEM p:6-62 s:6.2] `vcmpgtub` writes only vD and, when Rc=1, CR6.
 #[test]
 fn no_compare_changes_sat() {
     for start_sat in [false, true] {

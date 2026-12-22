@@ -20,7 +20,6 @@ fn selected(sel: &ClosureSelection) -> Vec<&str> {
 
 #[test]
 fn a_root_namespace_pulls_its_provider_and_the_provider_deps() {
-    // b exports libbbbb and imports libaaaa; a provides libaaaa.
     let cands = candidates(&[
         (
             "a.sprx",
@@ -136,8 +135,6 @@ fn a_self_provided_namespace_does_not_prune() {
 #[test]
 fn a_duplicate_module_identity_is_pruned_keeping_the_first_path() {
     // Same module name in both files -> same file-level identity.
-    // The first in path order owns it; the later one is pruned with
-    // the owner named, and its exports stop providing.
     let cands = candidates(&[
         (
             "a.sprx",
@@ -160,8 +157,7 @@ fn a_duplicate_module_identity_is_pruned_keeping_the_first_path() {
         )]
     );
 
-    // The dropped duplicate's library has no provider: a root naming
-    // it must be reported unprovided, not silently resolved.
+    // The dropped duplicate's library has no provider.
     let sel = select_import_closure(&cands, Some(&roots(&["libzzzz"]))).expect("select");
     assert!(sel.selected.is_empty());
     assert_eq!(sel.unprovided_roots, roots(&["libzzzz"]));
@@ -169,9 +165,7 @@ fn a_duplicate_module_identity_is_pruned_keeping_the_first_path() {
 
 #[test]
 fn a_corrupt_candidate_is_a_hard_error_naming_the_path() {
-    // "a.sprx" sorts before "bad.sprx", so the good candidate parses
-    // first; the error must still name the corrupt file, not the
-    // first path in the scan.
+    // The good candidate sorts first, so the error must identify the second path.
     let cands = candidates(&[
         (
             "a.sprx",
@@ -190,9 +184,7 @@ fn a_corrupt_candidate_is_a_hard_error_naming_the_path() {
 
 #[test]
 fn a_relocation_past_the_declared_segments_prunes_its_candidate() {
-    // RELA r_info lives at file 0x3F8 in the fixture; its high half
-    // is the packed segment field (sym), so writing 2 there makes the
-    // first relocation name segment 2, past the module's two PT_LOADs.
+    // The high half of the first fixture RELA's `r_info` holds its packed segment indices.
     let mut multiseg = make_test_prx_graph_node("modcccc", "libcccc", None);
     multiseg[0x3F8..0x3FC].copy_from_slice(&2u32.to_be_bytes());
     let cands = candidates(&[

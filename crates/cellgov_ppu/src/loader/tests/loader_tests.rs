@@ -1,5 +1,3 @@
-//! PPU ELF loader header validation and rejection paths.
-
 use super::*;
 use crate::state::PpuState;
 use cellgov_mem::GuestMemory;
@@ -209,10 +207,7 @@ fn an_in_range_entry_descriptor_sets_pc_and_r2_from_the_loaded_image() {
 
 #[test]
 fn an_entry_outside_every_loaded_segment_does_not_become_pc_zero() {
-    // The descriptor address fits in guest memory but nothing was
-    // committed there, so the eight bytes read back are the zero fill.
-    // Treating them as an OPD would silently boot the image at pc 0
-    // with no TOC; the raw entry has to survive instead.
+    // The descriptor fits in guest memory, but its bytes come from zero fill.
     let pt_off = 0x100usize;
     let pt_sz = 0x100usize;
     let pt_vaddr = 0x1000u64;
@@ -236,7 +231,6 @@ fn an_entry_outside_every_loaded_segment_does_not_become_pc_zero() {
 
 #[test]
 fn an_entry_descriptor_straddling_the_end_of_its_segment_is_not_dereferenced() {
-    // Six of the descriptor's eight bytes are loaded and two are not.
     let pt_off = 0x100usize;
     let pt_sz = 0x100usize;
     let pt_vaddr = 0x1000u64;
@@ -264,7 +258,6 @@ fn skips_empty_segment() {
     assert_eq!(result.min_memory_size, 0);
 }
 
-/// The built ELF of microtest `id`.
 fn microtest_bytes(id: &str) -> Vec<u8> {
     let dir = cellgov_micro_suite::microtest_build_dir!(id);
     let path = dir.join(format!("{id}.elf"));
@@ -358,7 +351,6 @@ fn a_phentsize_that_is_not_the_elf64_program_header_size_is_refused() {
 
 #[test]
 fn a_program_header_table_running_past_the_end_of_the_file_is_refused() {
-    // The architected slot size, but the file stops inside the slot.
     let mut data = mk_elf_header(1);
     data[64..68].copy_from_slice(&PT_LOAD.to_be_bytes());
     data.truncate(64 + 55);
@@ -367,7 +359,6 @@ fn a_program_header_table_running_past_the_end_of_the_file_is_refused() {
 
 #[test]
 fn the_program_header_table_ends_after_its_last_slot() {
-    // Three slots from offset 64, the file ending exactly at the last.
     let data = mk_elf_header(3);
     let table = program_header_table(&data).unwrap();
     assert_eq!((table.offset(), table.count()), (64, 3));
@@ -569,10 +560,8 @@ fn find_tls_returns_none_for_short_input() {
 fn pt_load_segments_enumerates_all() {
     let mut data = mk_elf_header(2);
     write_ph(&mut data, 0, 0x100, 0x1000, 0x40, 0x40);
-    // PF_R | PF_X
     data[64 + 4..64 + 8].copy_from_slice(&0x5u32.to_be_bytes());
     write_ph(&mut data, 1, 0x200, 0x2000, 0x20, 0x80);
-    // PF_R | PF_W
     data[64 + 56 + 4..64 + 56 + 8].copy_from_slice(&0x6u32.to_be_bytes());
     let segs = pt_load_segments(&data).expect("parses");
     assert_eq!(segs.len(), 2);
@@ -695,7 +684,6 @@ fn find_sys_process_param_rejects_magic_outside_pt_load() {
     data[ph + 8..ph + 16].copy_from_slice(&(pt_load_offset as u64).to_be_bytes());
     data[ph + 32..ph + 40].copy_from_slice(&(pt_load_size as u64).to_be_bytes());
     data[ph + 40..ph + 48].copy_from_slice(&(pt_load_size as u64).to_be_bytes());
-    // Plant a plausible sys_proc_param: { size=0x30, magic, ... } at payload_offset.
     let start = payload_offset;
     data[start..start + 4].copy_from_slice(&0x30u32.to_be_bytes());
     data[start + 4..start + 8].copy_from_slice(&SYS_PROCESS_PARAM_MAGIC.to_be_bytes());
@@ -738,7 +726,6 @@ fn find_sys_process_param_accepts_magic_inside_pt_load() {
     assert_eq!(p.primary_prio, 1000);
     assert_eq!(p.primary_stacksize, 0x10000);
     assert_eq!(p.malloc_pagesize, 0x10000);
-    // guest_addr = p_vaddr (0) + (file_off 0x140 - p_offset 0x100) = 0x40.
     assert_eq!(p.guest_addr, 0x40);
     assert_eq!(p.struct_size, 0x30);
 }
@@ -771,8 +758,6 @@ fn load_ppu_elf_populates_sys_proc_param_range_when_struct_present() {
     let mut s = PpuState::new();
     let mut mem = GuestMemory::new(0x20_0000);
     let result = load_ppu_elf(&data, &mut mem, &mut s).expect("load");
-    // guest_addr = 0x10_0000 + (0x140 - 0x100) = 0x10_0040.
-    // struct_size = 0x30.
     assert_eq!(
         result.sys_proc_param_range,
         Some(0x10_0040..0x10_0070),
@@ -780,9 +765,6 @@ fn load_ppu_elf_populates_sys_proc_param_range_when_struct_present() {
     );
 }
 
-/// A `p_vaddr` near the top of the address space would wrap the
-/// file-offset-to-guest translation and hand back a low address that
-/// looks legitimate.
 #[test]
 fn a_proc_param_whose_guest_address_would_wrap_is_not_reported() {
     let payload_offset = 0x140usize;
@@ -800,7 +782,6 @@ fn a_proc_param_whose_guest_address_would_wrap_is_not_reported() {
     let ph = 64;
     data[ph..ph + 4].copy_from_slice(&PT_LOAD.to_be_bytes());
     data[ph + 8..ph + 16].copy_from_slice(&(pt_load_offset as u64).to_be_bytes());
-    // Translating payload_offset adds 0x40 to this, which wraps.
     data[ph + 16..ph + 24].copy_from_slice(&(u64::MAX - 8).to_be_bytes());
     data[ph + 32..ph + 40].copy_from_slice(&(pt_load_size as u64).to_be_bytes());
     data[ph + 40..ph + 48].copy_from_slice(&(pt_load_size as u64).to_be_bytes());
@@ -846,7 +827,6 @@ fn mk_elf_with_pt_load(pt_off: usize, pt_sz: usize, pt_vaddr: u64) -> Vec<u8> {
     data
 }
 
-/// Write an 8-byte secondary-OPD-table header at `file_off`.
 fn plant_table_header(data: &mut [u8], file_off: usize, seq: u8) {
     data[file_off] = 0x04;
     data[file_off + 1] = 0x02;
@@ -937,7 +917,6 @@ fn find_secondary_opd_tables_rejects_unaligned_or_mismatched_seq() {
         "unaligned header must be missed by 4-byte-strided scan; got {tables:?}"
     );
 
-    // Reset.
     for byte in &mut data[unaligned_off..unaligned_off + 8] {
         *byte = 0;
     }
@@ -981,7 +960,6 @@ fn mk_elf_with_exec_and_data_pt_loads(
     data[32..40].copy_from_slice(&64u64.to_be_bytes());
     data[54..56].copy_from_slice(&56u16.to_be_bytes());
     data[56..58].copy_from_slice(&2u16.to_be_bytes());
-    // Exec PT_LOAD (PF_X=1).
     let ph0 = 64;
     data[ph0..ph0 + 4].copy_from_slice(&PT_LOAD.to_be_bytes());
     data[ph0 + 4..ph0 + 8].copy_from_slice(&1u32.to_be_bytes());
@@ -989,7 +967,6 @@ fn mk_elf_with_exec_and_data_pt_loads(
     data[ph0 + 16..ph0 + 24].copy_from_slice(&exec_vaddr.to_be_bytes());
     data[ph0 + 32..ph0 + 40].copy_from_slice(&(exec_sz as u64).to_be_bytes());
     data[ph0 + 40..ph0 + 48].copy_from_slice(&(exec_sz as u64).to_be_bytes());
-    // Data PT_LOAD (PF_W=1, PF_R=1).
     let ph1 = 64 + 56;
     data[ph1..ph1 + 4].copy_from_slice(&PT_LOAD.to_be_bytes());
     data[ph1 + 4..ph1 + 8].copy_from_slice(&6u32.to_be_bytes());
@@ -1019,7 +996,6 @@ fn find_indirect_opd_tables_finds_a_4_row_run() {
     let mut data = mk_elf_with_exec_and_data_pt_loads(
         exec_off, exec_sz, exec_vaddr, data_off, data_sz, data_vaddr,
     );
-    // Plant four 12-byte rows where column 1 points into the exec segment.
     let table_off = data_off + 0x40;
     for i in 0..4 {
         plant_indirect_row(
@@ -1047,9 +1023,7 @@ fn find_indirect_opd_tables_rejects_short_run() {
     let mut data = mk_elf_with_exec_and_data_pt_loads(
         exec_off, exec_sz, exec_vaddr, data_off, data_sz, data_vaddr,
     );
-    // Plant three rows; below MIN_ROWS threshold of 4. Random data
-    // sometimes contains two consecutive pointer-shaped quads; the
-    // 4-row minimum suppresses that class of false positive.
+    // Three consecutive pointers sit below the four-row threshold.
     let table_off = data_off + 0x40;
     for i in 0..3 {
         plant_indirect_row(

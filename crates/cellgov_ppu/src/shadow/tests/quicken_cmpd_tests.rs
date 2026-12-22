@@ -46,8 +46,7 @@ fn cmpdi_against_a_nonzero_immediate_stays_a_compare() {
     assert_eq!(quicken_insn(raw), None);
 }
 
-/// [PPC-Book1 p:60 s:3.3.9] cmpi with L = 1 compares (RA) as a signed
-/// 64-bit value; the CR field is LT GT EQ SO.
+/// [PPC-Book1 p:60 s:3.3.9] With L = 1, `cmpi` compares the signed 64-bit contents of RA with the immediate.
 #[test]
 fn cmpd_zero_reads_the_high_word() {
     assert_eq!(field3(CMPD_ZERO, 0xFFFF_FFFF_0000_0000, false), 0b1000);

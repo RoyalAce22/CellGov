@@ -1,5 +1,4 @@
-//! Loads and stores that run from one writable view into an adjacent
-//! one, as an access runs across two pages mapped side by side.
+//! Loads and stores that cross adjacent memory views.
 
 use super::*;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region};

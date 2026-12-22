@@ -1,8 +1,5 @@
-//! The table lookup of a touch on a translating thread: which line the
-//! touch reloads, and which touch the PPE cancels.
-//!
-//! Each page is 4 KB, and each effective page lies on a real page at
-//! another address. So a touch's effective line and real line differ.
+//! Checks touch translation and cache reloads when the effective and real
+//! line addresses differ.
 
 use crate::instruction::encode::encode;
 use crate::instruction::PpuInstruction as I;
@@ -211,11 +208,10 @@ fn a_touch_of_a_caching_inhibited_page_is_cancelled() {
 }
 
 /// [CBE-Handbook p:145 s:6.1.6.2] A touch of a caching-inhibited page is cancelled and does not reload the cache.
-///
-/// No storage holds the page's real address, so no region view marks the
-/// touch caching-inhibited, and only the table lookup can cancel it.
 #[test]
 fn a_touch_of_a_caching_inhibited_page_that_no_storage_holds_is_cancelled_and_loads_the_erat() {
+    // Only the table lookup can cancel the touch because no region view covers
+    // the page.
     const UNBACKED_RA: u64 = 0x10_0000;
     let d1 = read_write(UNBACKED_RA) | PTE_I;
     let mem = memory(&[dcbt_r7()], &[(PAGE, d1)]);
@@ -241,10 +237,10 @@ fn a_touch_of_a_cacheable_page_whose_entry_has_g_set_reloads_its_line() {
     assert_eq!(reference_writes(&effects, PAGE), r_set(d1));
 }
 
-/// The entry of page 4 lies on page 7, which the store reaches. The
-/// touch's R write would publish ahead of the buffered store.
 #[test]
 fn a_touch_whose_r_write_meets_a_buffered_store_ends_the_batch_ahead_of_it() {
+    // Page 7 maps the entry for page 4, so the buffered store overlaps the R
+    // write.
     const TABLE_PAGE: u64 = 7;
     let r_byte = entry(PAGE) + PTE_R_BYTE as u64;
     let stb = word(I::Stb {
@@ -273,8 +269,6 @@ fn a_touch_whose_r_write_meets_a_buffered_store_ends_the_batch_ahead_of_it() {
     );
 }
 
-/// A touch that waits for a buffered store retires nothing, so the next
-/// batch stops at its break only after the skip the first batch spent.
 #[test]
 fn a_touch_that_waits_for_a_buffered_store_hands_back_its_break_skip() {
     const TABLE_PAGE: u64 = 7;
@@ -307,7 +301,6 @@ fn a_touch_that_waits_for_a_buffered_store_hands_back_its_break_skip() {
     assert_eq!(unit.state().pc, SEGMENT + 8, "the touch retires");
 }
 
-/// The load translates page 4 first, from another line of the page.
 #[test]
 fn a_touch_of_a_page_the_batch_translated_fills_the_real_line() {
     let lwz = word(I::Lwz {
@@ -342,10 +335,10 @@ fn a_load_after_a_touch_that_reloaded_its_translation_reads_the_page() {
     assert_eq!(unit.state().gpr[6], 0x1234_5678);
 }
 
-/// Pages 4 and 5 both lie on [`PAGE_RA`]. A load through page 5 would not
-/// see the store that the block buffers through page 4.
 #[test]
 fn a_touch_whose_new_translation_aliases_a_buffered_store_ends_the_batch_ahead_of_it() {
+    // Pages 4 and 5 map the same real storage, so the touch overlaps the
+    // buffered store.
     let stw = word(I::Stw {
         rs: 6,
         ra: 5,

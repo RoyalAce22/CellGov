@@ -46,7 +46,6 @@ fn a_word_store_at_the_last_bytes_of_the_address_space_faults_as_unmapped() {
     let mut store_buf = StoreBuffer::new();
     let mem = vec![0u8; 0x40];
     let views = [cellgov_mem::RegionView::plain(0, &mem)];
-    // RA = 0 reads as zero, so the displacement alone forms the address.
     let v = execute(
         &PpuInstruction::Stw {
             rs: 3,

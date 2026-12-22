@@ -35,7 +35,6 @@ const EQ: u8 = 0b0010;
 /// [PPC-Book1 p:50 s:3.3.7] an X-form or XO-form instruction with Rc=1 sets CR0 LT, GT and
 /// EQ by a signed comparison of the 64-bit result with zero (in 64-bit mode), and SO from XER[SO].
 const RC_ROWS: &[RcRow<'static>] = &[
-    // -- Add / subtract family --
     RcRow::records(
         ExecRow::new(
             "add_dot_sets_cr0_eq_when_result_is_zero",
@@ -189,7 +188,6 @@ const RC_ROWS: &[RcRow<'static>] = &[
         ),
         LT,
     ),
-    // -- Logical, count-leading-zeros and sign-extension family --
     // `or. rA,rS,rS` records CR0, so it must not quicken to `mr`, which has no Rc form.
     RcRow::records(
         ExecRow::new(
@@ -232,7 +230,6 @@ const RC_ROWS: &[RcRow<'static>] = &[
         GT,
     )
     .holding(5, 23),
-    // andis. masks RS with (UI << 16).
     RcRow::records(
         ExecRow::new(
             "andis_dot_shifts_immediate_left_16",
@@ -386,7 +383,6 @@ const RC_ROWS: &[RcRow<'static>] = &[
         ),
         LT,
     ),
-    // -- Multiply and divide family --
     RcRow::records(
         ExecRow::new(
             "mullw_dot_sets_cr0_lt_on_negative_product",
@@ -488,7 +484,6 @@ const RC_ROWS: &[RcRow<'static>] = &[
         ),
         EQ,
     ),
-    // -- Shift and rotate family --
     RcRow::records(
         ExecRow::new(
             "slw_dot_reads_gt_when_bit_31_is_set",
@@ -625,8 +620,6 @@ const RC_ROWS: &[RcRow<'static>] = &[
         ),
         LT,
     ),
-    // rldimi. rA,rS,32,0 merges RS rotated left by 32 into the high half
-    // and keeps the low half of the prior RA.
     RcRow::records(
         ExecRow::new(
             "rldimi_dot_sets_cr0_from_merged_value",
@@ -695,7 +688,6 @@ const RC_ROWS: &[RcRow<'static>] = &[
         ),
         EQ,
     ),
-    // sh=63, mb=0 rotates bit 63 into the MSB and keeps only the MSB.
     RcRow::records(
         ExecRow::new(
             "rldic_dot_sets_cr0_lt_on_high_bit_set",

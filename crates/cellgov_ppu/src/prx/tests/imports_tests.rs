@@ -1,5 +1,3 @@
-//! PRX import-table parsing: synthetic-ELF round trips, bounds rejection, and error display.
-
 use super::*;
 
 #[test]
@@ -71,9 +69,7 @@ fn import_parse_error_display_renders_every_variant() {
         ),
     ];
     for (err, needles) in cases {
-        // Exhaustive by construction: an added variant fails to
-        // compile here rather than silently escaping the sweep with
-        // the test still claiming to cover every variant.
+        // An exhaustive match makes the compiler check variant coverage.
         match err {
             ImportParseError::NoImportsTable
             | ImportParseError::BadMagic(_)
@@ -126,7 +122,6 @@ fn build_synthetic_prx_elf(nid: u32) -> Vec<u8> {
     data[54..56].copy_from_slice(&56u16.to_be_bytes());
     data[56..58].copy_from_slice(&2u16.to_be_bytes());
 
-    // PT_LOAD covering the whole file with vaddr == file offset.
     let ph0 = 64usize;
     data[ph0..ph0 + 4].copy_from_slice(&1u32.to_be_bytes());
     data[ph0 + 8..ph0 + 16].copy_from_slice(&0u64.to_be_bytes());
@@ -176,10 +171,7 @@ fn parse_synthetic_elf_round_trips_one_module_one_function() {
     assert_eq!(modules[0].functions[0].stub_addr, 260);
 }
 
-/// Two import entries of *different* declared sizes, two functions
-/// each. The size difference is the point: a walk that advanced by a
-/// fixed stride instead of the entry's own `entry_size` would land
-/// mid-entry on the second module.
+/// Different entry sizes distinguish a declared-size walk from a fixed-stride walk.
 fn build_two_module_prx_elf() -> Vec<u8> {
     const TOTAL_SIZE: usize = 512;
     const PARAM_OFF: usize = 176;
@@ -203,7 +195,6 @@ fn build_two_module_prx_elf() -> Vec<u8> {
     data[54..56].copy_from_slice(&56u16.to_be_bytes());
     data[56..58].copy_from_slice(&2u16.to_be_bytes());
 
-    // PT_LOAD covering the whole file with vaddr == file offset.
     let ph0 = 64usize;
     data[ph0..ph0 + 4].copy_from_slice(&1u32.to_be_bytes());
     data[ph0 + 32..ph0 + 40].copy_from_slice(&(TOTAL_SIZE as u64).to_be_bytes());
@@ -408,8 +399,6 @@ fn parse_rejects_unmapped_stub_ptr() {
 
 #[test]
 fn parse_rejects_function_count_larger_than_nid_array_in_file() {
-    // function_count = 100 but only one u32 of NID array bytes
-    // lies within the segment.
     let mut data = build_synthetic_prx_elf(0xDEAD_BEEF);
     let mod_info_off = 208;
     let inflated: u16 = 100;
@@ -450,8 +439,6 @@ fn add_two_variable_imports(data: &mut [u8]) {
     data[v + 4..v + 8].copy_from_slice(&0x8765_4321u32.to_be_bytes());
 }
 
-/// The variable section is two parallel arrays, walked for
-/// `i < num_var`.
 #[test]
 fn variable_imports_are_walked_when_the_entry_declares_the_variable_section() {
     let mut data = build_synthetic_prx_elf(0xDEAD_BEEF);
@@ -464,7 +451,6 @@ fn variable_imports_are_walked_when_the_entry_declares_the_variable_section() {
         .map(|v| (v.vnid, v.vref_addr))
         .collect();
     assert_eq!(seen, vec![(0x1234_5678, 272), (0x8765_4321, 276)]);
-    // The function imports are untouched by the variable section.
     assert_eq!(modules[0].functions.len(), 1);
     assert_eq!(modules[0].functions[0].nid, 0xDEAD_BEEF);
 }
@@ -586,13 +572,9 @@ fn build_library_info_prx_elf(nid: u32) -> Vec<u8> {
     // p_paddr repurposed to point at LIB_INFO_OFF.
     let ph0 = 64usize;
     data[ph0..ph0 + 4].copy_from_slice(&1u32.to_be_bytes());
-    // p_offset = 0
     data[ph0 + 8..ph0 + 16].copy_from_slice(&0u64.to_be_bytes());
-    // p_vaddr = 0 (identity mapping)
     data[ph0 + 16..ph0 + 24].copy_from_slice(&0u64.to_be_bytes());
-    // p_paddr = LIB_INFO_OFF (Sony repurpose)
     data[ph0 + 24..ph0 + 32].copy_from_slice(&(LIB_INFO_OFF as u64).to_be_bytes());
-    // p_filesz = TOTAL_SIZE
     data[ph0 + 32..ph0 + 40].copy_from_slice(&(TOTAL_SIZE as u64).to_be_bytes());
 
     // library_info: imports_start at +44, imports_end at +48
@@ -604,7 +586,6 @@ fn build_library_info_prx_elf(nid: u32) -> Vec<u8> {
     data[LIB_INFO_OFF + 48..LIB_INFO_OFF + 52]
         .copy_from_slice(&(MOD_INFO_OFF as u32 + MOD_INFO_SIZE as u32).to_be_bytes());
 
-    // PrxImportEntry: size=0x2C, num_func=1, three pointers.
     data[MOD_INFO_OFF] = MOD_INFO_SIZE;
     data[MOD_INFO_OFF + 6..MOD_INFO_OFF + 8].copy_from_slice(&1u16.to_be_bytes());
     data[MOD_INFO_OFF + 16..MOD_INFO_OFF + 20].copy_from_slice(&(NAME_OFF as u32).to_be_bytes());
@@ -679,8 +660,6 @@ fn parse_library_info_bad_imports_range_surfaces_bad_imports_table_range() {
 #[test]
 fn parse_prefers_pt_prx_param_over_library_info_when_both_present() {
     let mut data = build_synthetic_prx_elf(0xDEAD_BEEF);
-    // Synthetic fixture: TOTAL_SIZE=320, with bytes 0x108..0x140
-    // unused. Place library_info there.
     let lib_info_off: usize = 0x108;
     let ph0 = 64usize;
     data[ph0 + 24..ph0 + 32].copy_from_slice(&(lib_info_off as u64).to_be_bytes());
@@ -734,7 +713,6 @@ fn bodyless_prx_param_does_not_fall_back_to_library_info() {
         "fixture precondition: the library-info path yields one module"
     );
 
-    // Grow the phdr table by one and append a bodyless PT_PRX_PARAM.
     let ph1 = 64 + 56;
     data[56..58].copy_from_slice(&2u16.to_be_bytes());
     data[ph1..ph1 + 4].copy_from_slice(&PT_PRX_PARAM.to_be_bytes());

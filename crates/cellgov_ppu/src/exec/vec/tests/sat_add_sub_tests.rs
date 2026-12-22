@@ -130,7 +130,6 @@ fn a_clamp_sets_sat() {
         run(VxOp::Vsubsbs, false, bytes(0x80), bytes(1)),
         (bytes(0x80), true)
     );
-    // 0 - (-128) is 128, one past the signed max.
     assert_eq!(
         run(VxOp::Vsubsbs, false, 0, bytes(0x80)),
         (bytes(0x7F), true)

@@ -259,11 +259,10 @@ fn a_set_bit_is_not_written_and_each_write_is_its_own_byte() {
     assert_eq!(table, vec![(entry(1) + 15, vec![0x80 | 0b10])]);
 }
 
-/// The order is a CellGov convention. The commit pipeline makes all
-/// writes of a batch visible at one epoch boundary. So no other unit,
-/// DMA transfer or hypercall sees their order.
 #[test]
 fn the_entry_writes_publish_ahead_of_the_blocks_stores() {
+    // This is CellGov's effect order within a batch. The runtime commits the
+    // writes together.
     let mut mem = memory(&[stw(4, 0, 5), lwz(6, 0, 7)]);
     let mut unit = kernel_unit();
     unit.state_mut().set_gpr(5, DATA_EA);

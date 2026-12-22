@@ -59,7 +59,6 @@ fn after_others(tail: &[(u64, bool)]) -> Vec<(u64, bool)> {
 fn a_store_miss_takes_the_class_first_only_when_its_second_flush_is_the_last_before_the_sync() {
     let until = BACK + k::PPU_DCBF_CLASS_PAIR_BUSY_CYCLES;
     let race = BACK + k::PPU_DCBF_CLASS_PAIR_RACE_CYCLES;
-    // Each row: the flushes before the sync, and class 0's record.
     let rows = [
         (vec![(A, false), (A2, true)], None),
         (vec![(A, true), (A2, false)], None),
@@ -82,12 +81,11 @@ fn a_store_miss_takes_the_class_first_only_when_its_second_flush_is_the_last_bef
     }
 }
 
-/// Only a `sync` closes the classes of the `dcbf` before it. In the
-/// `ppu_issue_store_class_barrier_kind` capture, a flush of A, A' and B
-/// then stores to them cost 160 more cycles per iteration behind a `sync`
-/// than behind an `lwsync`, an `eieio` or nothing.
 #[test]
 fn only_a_sync_closes_the_class_of_a_flushed_pair() {
+    // The `ppu_issue_store_class_barrier_kind` loop flushes and stores to
+    // three lines. With `sync` between the flushes and stores, a pass takes
+    // about 160 extra cycles compared with the other barriers or no barrier.
     let barriers = [
         (I::Sync { l: 0 }, true),
         (I::Sync { l: 1 }, false),

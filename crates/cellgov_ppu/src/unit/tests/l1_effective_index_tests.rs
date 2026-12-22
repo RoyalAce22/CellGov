@@ -415,11 +415,10 @@ fn a_crossing_lds_second_line_takes_the_l1_set_of_its_effective_line() {
 }
 
 /// [CBE-Handbook p:135 s:6.1] The L1 data cache has an effective-addressed index and real-addressed tags.
-///
-/// The next page follows in real storage, so the `ld` has no tail. Its
-/// second line's effective and real addresses differ in bit 12.
 #[test]
 fn a_real_contiguous_crossing_lds_second_line_takes_the_l1_set_of_its_effective_line() {
+    // The pages are contiguous in real storage, so the load has no tail. Bit 12
+    // differs between the second line's effective and real addresses.
     let at = CONTIG_NEXT_EA - 4;
     assert_eq!(
         unit(ADJACENT_RA).real_operand(at, 8, false),

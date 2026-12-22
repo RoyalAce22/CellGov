@@ -1,5 +1,3 @@
-//! The retirements of each shipped form, and their rows in the report.
-
 use super::{shipped_forms, OperandProfile, ProfileReport};
 use crate::shadow::PredecodedShadow;
 

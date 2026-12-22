@@ -107,11 +107,9 @@ fn a_return_past_the_pair_runs_as_the_two_instructions() {
     assert_eq!(state.gpr[5], 2);
 }
 
-/// LR names the blr's own slot, so the fused pair's next address is the
-/// address after its first half. The batch and the issue model must read
-/// that as the branch taken.
 #[test]
 fn a_blr_to_its_own_slot_costs_what_it_costs_unfused() {
+    // The taken branch targets the first half's fall-through address.
     let code = [EXTSW_R3_R4, BLR];
     assert_fuses(&code, 0);
     for budget in [1, 2, 3, 7] {

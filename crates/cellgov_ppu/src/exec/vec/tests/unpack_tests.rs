@@ -127,8 +127,6 @@ fn a_pixel_spreads_its_alpha_bit_and_three_channels_over_four_bytes() {
             | u128::from(p[3]))
             << 64
     };
-    // Alpha only, all channels full, then a different marker bit in each
-    // channel.
     let b = pixels([0x8000, 0x7FFF, 0x4000 | 0x0100 | 0x0004, 0x0001]);
     assert_eq!(
         unpack(VxOp::Vupkhpx, 0, b),
@@ -148,7 +146,7 @@ fn the_reserved_va_register_does_not_change_the_result() {
     }
 }
 
-/// [AltiVec-PEM p:6-172 s:6.2] vupkhsb alters no other register; the pages of the other five say the same.
+/// [AltiVec-PEM p:6-172 s:6.2] `vupkhsb` writes only vD.
 #[test]
 fn none_of_the_six_changes_sat() {
     for start_sat in [false, true] {

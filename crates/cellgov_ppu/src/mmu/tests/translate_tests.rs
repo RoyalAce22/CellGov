@@ -173,7 +173,6 @@ fn each_side_follows_its_own_relocation_bit() {
 fn an_ea_whose_segment_no_valid_entry_maps_takes_the_segment_interrupt() {
     let ea = 0x2000_0000;
     let mut s = thread(0x1000_0000, 0x123, 0, false);
-    // The same ESID in an invalid entry does not match.
     s.slb[1] = SlbEntry {
         esid_v: ea,
         vsid_flags: 0x456 << 12,

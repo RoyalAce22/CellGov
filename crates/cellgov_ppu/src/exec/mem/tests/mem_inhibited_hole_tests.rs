@@ -79,19 +79,16 @@ fn an_unaligned_lwz_an_lvlx_and_an_lswx_that_run_into_a_hole_fault_on_the_hole()
     let mem = [0xA5u8; 0x200];
     let views = [view(&mem[..(EA + 4 - BASE) as usize], true, None)];
     let loads = [
-        // [EA + 1, EA + 5)
         PpuInstruction::Lwz {
             rt: 5,
             ra: 3,
             imm: 1,
         },
-        // [EA + 2, EA + 16)
         PpuInstruction::Lvlx {
             vt: 1,
             ra: 3,
             rb: 4,
         },
-        // [EA + 2, EA + 10)
         PpuInstruction::Lswx {
             rt: 5,
             ra: 3,

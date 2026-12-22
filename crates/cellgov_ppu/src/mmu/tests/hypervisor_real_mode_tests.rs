@@ -1,7 +1,7 @@
 //! Real addressing mode with MSR\[HV\] = 1, which CellGov refuses by
 //! name.
 //!
-//! [PPC-Book3 p:29 s:4.2.6] With MSR\[HV\] = 1, the HRMOR offsets an access with EA bit 0 = 0, and an access with EA bit 0 = 1 uses EA bits 2:63 as the real address.
+//! Facts: `hw.ppu_translation.hypervisor_real_mode.2`.
 
 use std::cell::Cell;
 

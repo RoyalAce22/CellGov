@@ -21,11 +21,6 @@ fn offset(bytes: i32) -> BranchOffset {
     BranchOffset::new(bytes).expect("an I-form displacement")
 }
 
-/// Each of these pairs fuses:
-/// - a plain or
-/// - a recording or
-/// - an or the shadow quickens to mr
-/// - an or that is a priority hint
 #[test]
 fn an_or_and_a_b_fuse() {
     for (ra, rs, rb, rc) in [
@@ -67,8 +62,7 @@ fn a_linking_or_absolute_b_does_not_fuse() {
     }
 }
 
-/// [PPC-Book1 p:24 s:2.4] the I-form displacement is EXTS(LI||0b00), with
-/// LI 24 bits wide: a multiple of 4 from -2^25 to 2^25 - 4.
+/// [PPC-Book1 p:24 s:2.4] The I-form displacement extends the sign of the 24-bit LI field followed by two zero bits.
 #[test]
 fn a_branch_offset_holds_every_i_form_displacement_and_nothing_else() {
     for bytes in [-(1 << 25), -4, 0, 4, 0x0123_4564, (1 << 25) - 4] {
@@ -119,7 +113,6 @@ fn the_pair_declares_the_effects_and_outcomes_of_a_branch() {
     })
     .fuzz_descriptor(0);
     assert!(descriptor.effects.is_empty());
-    // The standalone b declares only Branch; the pair cannot fall through.
     assert_eq!(descriptor.outcomes, &[PpuOutcomeClass::Branch]);
 }
 

@@ -34,9 +34,6 @@ fn swept_words() -> impl Iterator<Item = u32> {
     })
 }
 
-/// The decode of `raw` and its mnemonic, or `None` for a word that
-/// decodes to no instruction the PPE implements.
-///
 /// [PPC-Book1 p:14 s:1.10] An optional instruction the implementation does not provide invokes the system illegal instruction error handler.
 fn mnemonic(raw: u32) -> Option<(PpuInstruction, String)> {
     let insn = decode(raw).ok()?;
@@ -104,12 +101,10 @@ fn each_decoded_word_is_a_branch_exactly_when_its_mnemonic_is_one() {
     assert!(branches > 100, "{branches} branch words");
 }
 
-/// The decoder never yields a quickened form, so the sweep above does not
-/// reach these.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO encodings: 001at branches if the CR bit is 0, 011at if it is 1, and 1a00t decrements CTR and branches if CTR != 0.
 #[test]
 fn each_quickened_branch_is_a_branch() {
+    // The decoder never yields quickened forms.
     let quickened = [
         PpuInstruction::BcTrue {
             bo: 0b01100,

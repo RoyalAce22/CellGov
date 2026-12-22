@@ -75,10 +75,10 @@ fn every_class_pair_matches_the_reference_in_both_modes() {
     }
 }
 
-/// The page's text, in both orders: the pseudocode would give -0 for
-/// vmaxfp(-0, +0) and +0 for vminfp(-0, +0).
 #[test]
 fn every_order_of_the_signed_zeros() {
+    // The PEM's prose fixes the zero sign regardless of operand order.
+    // Its pseudocode gives the opposite sign for `vmaxfp(-0, +0)` and `vminfp(-0, +0)`.
     let a = pack_u32x4([0x8000_0000, 0, 0x8000_0000, 0]);
     let b = pack_u32x4([0, 0x8000_0000, 0x8000_0000, 0]);
     for nj in [false, true] {
@@ -93,7 +93,6 @@ fn every_order_of_the_signed_zeros() {
     }
 }
 
-/// vA's NaN wins over vB's, even when vB's is the signaling one.
 #[test]
 fn the_nan_result_is_the_first_nan_quieted() {
     let a = pack_u32x4([0x7FC1_1111, 0x3F80_0000, 0x7F82_2222, 0xFFC3_3333]);
@@ -104,7 +103,6 @@ fn the_nan_result_is_the_first_nan_quieted() {
     }
 }
 
-/// NJ = 1 writes the flushed zero, never the denormal's own bits.
 #[test]
 fn a_denormal_operand_is_written_as_its_flushed_zero_under_nj() {
     let a = pack_u32x4([0x0000_0001, 0x8000_0001, 0x0080_0000, 0x807F_FFFF]);

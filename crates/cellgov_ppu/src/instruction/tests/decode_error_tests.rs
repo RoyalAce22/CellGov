@@ -1,5 +1,3 @@
-//! PpuDecodeError Display formatting across locator variants.
-
 use super::*;
 
 #[test]

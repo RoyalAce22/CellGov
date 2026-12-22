@@ -5,7 +5,6 @@ use super::classify;
 use crate::instruction::{FusedPair, PpuInstruction as I};
 use crate::state::PpuState;
 
-/// The single op `insn` classifies to.
 fn one_op(insn: &I) -> super::Op {
     let (ops, n) = classify(insn, &PpuState::new());
     assert_eq!(n, 1);

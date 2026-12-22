@@ -24,7 +24,6 @@ fn at(ea: u64) -> Operand {
     Operand::untranslated(ea, 8)
 }
 
-/// Line `i` of `LINE_A`'s L1 set.
 const fn in_set(i: u64) -> u64 {
     LINE_A + i * SET_STRIDE
 }
@@ -42,21 +41,19 @@ fn full_set() -> (Caches, u64) {
     (caches, t)
 }
 
-/// A touch of a fifth line of the set at cycle `t`.
 fn touch_fifth(caches: &mut Caches, t: u64) {
     caches.touch(t, in_set(4), Some(in_set(4)));
 }
 
-/// A load of a fifth line of the set at cycle `t`.
 fn load_fifth(caches: &mut Caches, t: u64) {
     caches.load_queued(t, at(in_set(4)), false);
 }
 
-/// The `ppu_issue_set_retention` capture: a chain of loads of 4 lines of
-/// a set misses about 5 times a pass after a load of a fifth line, and
-/// about 2 times after a touch of it.
 #[test]
 fn a_victim_line_leaves_the_l1_when_a_load_reload_queues_or_a_touch_reload_writes() {
+    // In the `ppu_issue_set_retention` capture, the four-line load chain
+    // misses about five times per pass after a load of a fifth line and
+    // about twice per pass after a touch of that line.
     type Fifth = fn(&mut Caches, u64);
     let rows: [(&str, Fifth, Level); 2] = [
         ("load", load_fifth, Level::L2),
@@ -97,11 +94,10 @@ fn requests_in_last_pass(passes: u64) -> u64 {
     sent
 }
 
-/// In the `ppu_issue_touch_reload` capture, loop 3 costs a load about
-/// what 5 touch reloads in the load's set cost. The integration test
-/// `console_ppu_issue_touch_revisit` checks the cycles against it.
 #[test]
 fn eight_touches_that_revisit_the_same_lines_of_one_l1_set_send_five_requests() {
+    // In loop 3 of the `ppu_issue_touch_reload` capture, the extra load
+    // time is about the cost of five touch reloads in the same L1 set.
     for passes in 2..=4 {
         assert_eq!(requests_in_last_pass(passes), 5, "after {passes} passes");
     }

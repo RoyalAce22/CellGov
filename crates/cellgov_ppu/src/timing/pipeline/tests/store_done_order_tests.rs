@@ -30,7 +30,6 @@ const fn std(offset: i16) -> I {
     }
 }
 
-/// The issue cycle of each instruction of `program`.
 fn issues(program: &[I]) -> Vec<u64> {
     let mut timing = PpeTiming::new();
     let mut state = PpuState::new();

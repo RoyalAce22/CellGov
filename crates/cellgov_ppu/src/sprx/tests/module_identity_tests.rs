@@ -1,5 +1,3 @@
-//! The module identity a PPU object carries.
-
 use super::*;
 
 /// Minimal ELF64-BE header carrying `e_type`, enough for `parse_prx`

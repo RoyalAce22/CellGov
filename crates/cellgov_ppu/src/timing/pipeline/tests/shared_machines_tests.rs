@@ -173,7 +173,6 @@ fn a_sync_waits_for_the_longest_task_of_a_runnable_sibling() {
     assert_eq!(before.l2_tasks, after.l2_tasks, "the cut tasks repeat");
     assert_ne!(before.l2_epoch, after.l2_epoch);
     let longest = |p: &PpeIssuePressure| p.l2_tasks.iter().map(|t| u64::from(t.remaining)).max();
-    // The `addi` that take this thread past a task's cycles.
     let gap = 2 * super::super::LONGEST_RC_TASK as usize;
     // Each row:
     // - the sibling's pressure at the first arrival and at the second;
@@ -284,10 +283,8 @@ fn the_pressure_carries_at_most_one_tasks_cycles_of_a_machine_far_ahead_and_the_
     retire(&mut timing, LINE, &[ADDI]);
     let now = timing.now();
     assert!(now > 0);
-    // Each row: whether the task is the spare machine's load rather than
-    // the first machine's, the cycles its time lies past the thread's, the
-    // remaining cycles the pressure carries, and whether the pressure's
-    // L2 epoch is the thread's cycle.
+    // Each row selects the spare reload machine or the first flush machine,
+    // sets its cycles ahead, and checks the reported cycles and L2 epoch.
     let rows = [
         (false, longest - 1, longest - 1, false),
         (false, longest, longest, false),

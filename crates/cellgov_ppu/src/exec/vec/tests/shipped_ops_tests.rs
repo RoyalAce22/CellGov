@@ -1,6 +1,4 @@
-//! The integer, logical and permute vector instructions that executed
-//! before the lane helpers, over every operand class and lane, against
-//! references written from the PEM pages.
+//! Integer, logical and permute vector instructions checked against the AltiVec PEM.
 
 use super::lane_support::{class_pair_vectors, lane, with_lane};
 use crate::exec::test_support::exec_no_mem;
@@ -169,8 +167,7 @@ fn vmulouh_multiplies_the_odd_half_words() {
     }
 }
 
-/// [AltiVec-PEM p:6-89 s:6.2] .. [AltiVec-PEM p:6-94 s:6.2] the merges:
-/// vD takes element `first + j` of vA, then of vB, for each `j`.
+/// [AltiVec-PEM p:6-89 s:6.2] .. [AltiVec-PEM p:6-94 s:6.2] The merges alternate elements of vA and vB from the selected half.
 #[test]
 fn the_merges_interleave_the_named_half() {
     let (a, b) = (A.to_be_bytes(), B.to_be_bytes());
@@ -197,9 +194,9 @@ fn the_merges_interleave_the_named_half() {
     }
 }
 
-/// [AltiVec-PEM p:6-140 s:6.2] vspltb, [AltiVec-PEM p:6-141 s:6.2]
-/// vsplth, [AltiVec-PEM p:6-145 s:6.2] vspltw: element UIMM of vB in
-/// every element of vD.
+/// [AltiVec-PEM p:6-140 s:6.2] `vspltb` copies byte UIMM of vB into every byte of vD.
+/// [AltiVec-PEM p:6-141 s:6.2] `vsplth` copies halfword UIMM of vB into every halfword of vD.
+/// [AltiVec-PEM p:6-145 s:6.2] `vspltw` copies word UIMM of vB into every word of vD.
 #[test]
 fn the_element_splats_copy_every_element_index() {
     let bytes = B.to_be_bytes();
@@ -217,12 +214,9 @@ fn the_element_splats_copy_every_element_index() {
     }
 }
 
-/// UIMM past the last element of vB: the PEM computes the start bit as
-/// UIMM times the element width, which leaves bit 127, and does not say
-/// what vD is. The `ppu_vsplat_vsrab` console capture shows UIMM taken
-/// modulo the element count.
 #[test]
 fn an_out_of_range_splat_index_wraps_to_the_element_count() {
+    // The `ppu_vsplat_vsrab` console capture supplies the wrap rule beyond the in-range indices in the PEM.
     for (op, count) in [(VxOp::Vspltb, 16u8), (VxOp::Vsplth, 8), (VxOp::Vspltw, 4)] {
         for uimm in count..32 {
             assert_eq!(
@@ -234,9 +228,9 @@ fn an_out_of_range_splat_index_wraps_to_the_element_count() {
     }
 }
 
-/// [AltiVec-PEM p:6-142 s:6.2] vspltisb, [AltiVec-PEM p:6-143 s:6.2]
-/// vspltish, [AltiVec-PEM p:6-144 s:6.2] vspltisw: SIMM sign-extended
-/// to the element width in every element.
+/// [AltiVec-PEM p:6-142 s:6.2] `vspltisb` copies the sign-extended SIMM to every byte.
+/// [AltiVec-PEM p:6-143 s:6.2] `vspltish` copies the sign-extended SIMM to every halfword.
+/// [AltiVec-PEM p:6-144 s:6.2] `vspltisw` copies the sign-extended SIMM to every word.
 #[test]
 fn the_immediate_splats_sign_extend_every_immediate() {
     for (op, size) in [
@@ -361,8 +355,7 @@ fn vsel_takes_each_bit_from_the_operand_vc_names() {
     }
 }
 
-/// [AltiVec-PEM p:6-56 s:6.2] vcmpequw.: CR6 = all_true || 0 || all_false
-/// || 0, and the other CR fields do not change.
+/// [AltiVec-PEM p:6-56 s:6.2] `vcmpequw.` sets CR6 to `all_true || 0 || all_false || 0` and preserves the other CR fields.
 #[test]
 fn vcmpequw_record_sets_cr6_and_no_other_field() {
     let mixed = A ^ 0xFFFF_FFFF;

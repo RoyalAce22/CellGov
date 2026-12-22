@@ -47,8 +47,6 @@ fn trip(before: &[I]) -> u64 {
 
 #[test]
 fn a_load_from_memory_takes_the_shorter_trip_once_an_access_put_its_block_in_the_erat() {
-    // Each row: its name, the accesses before the load, and the load's
-    // trip. Rows are sorted by name.
     let rows: [(&str, Vec<I>, u64); 3] = [
         (
             "a dcbt of another line of its block",

@@ -1,13 +1,5 @@
-//! A misaligned store that takes the alignment interrupt in
-//! caching-inhibited storage keeps no R or C write and no group read of
-//! its own table searches. This is true where storage holds its pages and
-//! where no storage holds them. These searches keep their writes:
-//!
-//! - the search of a load;
-//! - the search of the fetch;
-//! - the search of an earlier instruction;
-//! - the search of a store that caching-inhibited storage refuses at any
-//!   alignment, which keeps its R write and drops its C write.
+//! Checks which page-table reads and writes survive a caching-inhibited
+//! store's alignment interrupt.
 
 #[path = "inhibited_store_change_tests.rs"]
 mod change;

@@ -1,6 +1,3 @@
-//! The page table entry a search matched, and the R and C writes an
-//! access makes to it.
-
 use std::cell::RefCell;
 
 use cellgov_ps3_abi::hw::ppu_mmu::{PTEG_BYTES, PTE_C, PTE_G, PTE_H, PTE_R, PTE_V};
@@ -180,7 +177,6 @@ fn a_match_in_the_even_half_of_the_primary_group_requests_no_other_half() {
 /// [CBE-Handbook p:90 s:4.2.6.8] The PPE sets R for any page with a load or store request, regardless of any storage interrupt.
 #[test]
 fn a_refused_access_still_gives_the_entry_it_matched() {
-    // PP 11 with key 0 is read only.
     let d1 = 0x0234_5000 | 0b11;
     let (t, hit) = search(Access::Store, RELOCATE, d1);
     assert_eq!(
@@ -193,7 +189,6 @@ fn a_refused_access_still_gives_the_entry_it_matched() {
         .into())
     );
     assert_eq!(hit.map(|h| h.addr), Some(PRIMARY + 3 * 16));
-    // A fetch from a guarded page is not permitted.
     // [PPC-Book3 p:68 s:5.5] SRR1 bit 35 is set for a fetch with MSR[IR] = 1 from no-execute or guarded storage.
     let (t, hit) = search(Access::Fetch, RELOCATE, 0x0234_5000 | PTE_G | 0b10);
     assert_eq!(

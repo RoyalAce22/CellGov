@@ -20,7 +20,6 @@ fn at(ea: u64) -> Operand {
     Operand::untranslated(ea, 8)
 }
 
-/// Line `i` of `LINE_A`'s L1 set, `LINE_A` first.
 const fn in_set(i: u64) -> u64 {
     LINE_A + i * SET_STRIDE
 }

@@ -1,13 +1,10 @@
 //! The store-conditional results the architecture leaves undefined, held
 //! to the `ppu_reservation_edges` capture from the reference console.
 //!
-//! [PPC-Book2 p:25 s:3.3.2] A store-conditional to an address other than
-//! the reserved one leaves the store and CR0[EQ] undefined.
-//! [PPC-Book2 p:10 s:1.7.3.1] Whether the holder's own `dcbf`, or another
-//! processor's `dcbtst`, `dcbst` or `dcbf`, on the reserved granule loses
-//! the reservation is undefined; the holder's own `dcbst` is not in the
-//! list of events that lose it. Every case below gave one answer in all
-//! of its console trials, and CellGov gives it.
+//! [PPC-Book2 p:25 s:3.3.2] With a reservation held at a different real address, whether the store occurs and the value of `CR0[EQ]` are undefined.
+//! [PPC-Book2 p:10 s:1.7.3.1] The holder's `dcbf` to the reserved granule can clear the reservation.
+//! [PPC-Book2 p:10 s:1.7.3.1] A peer's `dcbtst`, `dcbst` or `dcbf` to the reserved granule can clear the reservation.
+//! The list of reservation-loss events omits the holder's own `dcbst`.
 
 use super::*;
 use cellgov_effects::WritePayload;
@@ -179,10 +176,9 @@ fn every_single_thread_case_matches_the_console() {
     }
 }
 
-/// CellGov clears another unit's reservation only at commit, from an
-/// effect; `dcbst`, `dcbf` and `dcbtst` emit no effect.
 #[test]
 fn another_threads_cache_operation_keeps_the_reservation_as_on_the_console() {
+    // A peer's reservation clears at commit only through an effect. These instructions emit none.
     let w = words();
     let trials = w[2];
     for (c, op) in [

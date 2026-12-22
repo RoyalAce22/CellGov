@@ -1,13 +1,12 @@
-//! An FP load or store that an `mtvscr` holds in the VSU issue queue,
-//! and the cycle its cache access takes.
-//!
-//! [CBE-Handbook p:757 s:A.6.2] A VXU or FPU load goes to the LSU for the L1 at issue, and its data waits in a load target buffer until the VSU issue queue issues the load.
-//!
-//! [CBE-Handbook p:756 s:A.6.2] Figure A-3 sends the LSU part of a VXU or FPU store from IU issue, beside the VSU issue queue.
+//! Cache access in the timing model while `mtvscr` holds an FP load or store.
 //!
 //! The `ppu_issue_vscr_miss` capture shows that an `mtvscr` before an
 //! `lfd` adds its whole hold to the load's data, both when the load
 //! misses the L2 and when it hits the L1.
+//!
+//! The FP store case checks the modeled order of the touches and reload.
+//!
+//! Facts: `hw.ppu_timing.vsu_load_target_buffer`, `hw.ppu_timing.vsu_store_lsu_issue`.
 
 use crate::instruction::ops::Fp63Op;
 use crate::instruction::PpuInstruction as I;
@@ -59,28 +58,20 @@ const USE_F1: I = I::Fp63 {
     frc: 0,
     rc: false,
 };
-/// `dcbt 0,r11`: a touch of line A.
 const TOUCH_A: I = I::Dcbt {
     ra: 0,
     rb: 11,
     th: 0,
 };
 
-/// `dcbt 0,r15`: a touch of line E.
 const TOUCH_E: I = I::Dcbt {
     ra: 0,
     rb: 15,
     th: 0,
 };
 
-/// The instructions that put line E in the L2 alone and lines A to D in
-/// the L1:
-/// - `dcbz` puts E in the L2 alone;
-/// - a load of each of A to D and a use of its result make its reload
-///   write.
-///
-/// A [`TOUCH_E`] after them hits the L2, and its reload takes A's way.
-/// A stays in the L1 until that reload writes.
+/// Fills the L1 set with A to D and puts E in the L2 alone.
+/// A later touch of E takes A's way when the reload writes.
 fn set_filled() -> Vec<I> {
     let mut insns = vec![I::Dcbz { ra: 0, rb: 15 }];
     for ra in 11..=14 {
@@ -107,14 +98,8 @@ fn retire(timing: &mut PpeTiming, insns: &[I]) -> Vec<u64> {
     cycles
 }
 
-/// Retires [`set_filled`], an `mtvscr`, [`TOUCH_E`], `access` and a
-/// touch of A. The `mtvscr` waits for older results, so it comes before
-/// the touch of E.
-///
-/// Returns which of A to E the L1 holds after each reload writes. A
-/// touch of A that sends a request brings A back. Before it returns, it
-/// checks that the touch of A issues before the reload of E can return
-/// from the L2.
+/// Returns which lines the L1 holds after the fenced access and reloads.
+/// The touch of A must issue before E's reload returns from the L2.
 fn lines_held_after_fenced(access: I) -> Vec<bool> {
     let mut insns = set_filled();
     insns.extend([MTVSCR, TOUCH_E, access, TOUCH_A]);

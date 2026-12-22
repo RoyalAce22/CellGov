@@ -34,7 +34,6 @@ fn run(op: VxOp, vscr: u32, uimm: u8, b: u128) -> (u128, u32) {
 /// others truncate toward zero.
 #[test]
 fn vctsxs_saturates_one_slot_and_truncates_the_rest() {
-    // 2^31, -1.5, 1.75 and -2^31.
     let b = pack_u32x4([0x4F00_0000, 0xBFC0_0000, 0x3FE0_0000, 0xCF00_0000]);
     assert_eq!(
         run(VxOp::Vctsxs, 0, 0, b),
@@ -43,7 +42,6 @@ fn vctsxs_saturates_one_slot_and_truncates_the_rest() {
             VSCR_SAT
         )
     );
-    // Scaled by 2: 1.75 x 2 = 3.5 truncates to 3, -1.5 x 2 = -3.
     let in_range = pack_u32x4([0, 0xBFC0_0000, 0x3FE0_0000, 0x8000_0000]);
     assert_eq!(
         run(VxOp::Vctsxs, 0, 1, in_range),
@@ -55,13 +53,11 @@ fn vctsxs_saturates_one_slot_and_truncates_the_rest() {
 /// sets SAT.
 #[test]
 fn vctuxs_saturates_a_negative_slot_to_zero() {
-    // -1, 2^32 - 256, 3.5 and +inf.
     let b = pack_u32x4([0xBF80_0000, 0x4F7F_FFFF, 0x4060_0000, 0x7F80_0000]);
     assert_eq!(
         run(VxOp::Vctuxs, 0, 0, b),
         (pack_u32x4([0, 0xFFFF_FF00, 3, 0xFFFF_FFFF]), VSCR_SAT)
     );
-    // NJ = 1 saturates the same slots and sets SAT the same way.
     assert_eq!(
         run(VxOp::Vctuxs, VSCR_NJ, 0, b),
         (
@@ -85,10 +81,11 @@ fn an_in_range_conversion_keeps_sat_set() {
 }
 
 /// [AltiVec-PEM p:3-15 s:3.2.5.4] a NaN converts to 0.
-/// A denormal times at most 2^31 stays below 1, so it truncates to 0 in
-/// both modes; the ppu_vfp_convert capture shows neither case sets SAT.
 #[test]
 fn a_nan_or_a_denormal_converts_to_zero_without_sat() {
+    // Even at scale 31, a denormal's magnitude stays below 1.
+    // The `ppu_vfp_convert` capture leaves SAT clear in the NaN-only rows with NJ clear.
+    // Its denormal rows also contain infinities, so they establish the lane results only.
     let b = pack_u32x4([0x7FC0_0000, 0xFF80_0001, 0x0000_0001, 0x807F_FFFF]);
     for op in [VxOp::Vctsxs, VxOp::Vctuxs] {
         for vscr in [0, VSCR_NJ] {

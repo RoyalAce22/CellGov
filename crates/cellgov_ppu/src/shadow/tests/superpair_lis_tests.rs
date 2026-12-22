@@ -1,8 +1,4 @@
-//! `lis rT, hi` fuses with a following `ori rT, rT, lo` into one constant.
-//! These second halves do not fuse:
-//! - an `ori` on a different register
-//! - the preferred no-op
-//! - an `addi`
+//! Fusion of `lis` with a following `ori` on the same register.
 
 use crate::exec::{execute, ExecuteVerdict};
 use crate::instruction::{AsmText, FusedPair, PpuInstruction as I};

@@ -121,15 +121,15 @@ fn double_shift(w: u128, x: u128, n: u8) -> u128 {
     s.vr[usize::from(vz)]
 }
 
-/// [AltiVec-PEM p:6-146 s:6.2] the six-instruction double-register
-/// shift; at a count of 0 the adjusted count is also 0, so the sequence
-/// ORs the unshifted vX into the result.
+/// [AltiVec-PEM p:6-146 s:6.2] The manual gives a six-instruction double-register shift.
 #[test]
 fn the_double_register_shift_matches_a_256_bit_reference() {
     let x = 0x8899_AABB_CCDD_EEFF_0011_2233_4455_6677;
     for n in 1..128u8 {
         assert_eq!(double_shift(VA, x, n), shl256_high(VA, x, n.into()), "{n}");
     }
+    // When the shift count is zero, the adjusted count is also zero.
+    // The final OR then includes the unshifted low half.
     assert_eq!(double_shift(VA, x, 0), VA | x);
 }
 
@@ -144,11 +144,11 @@ fn per_byte(op: VxOp, a: u128, b: u128) -> u128 {
     }))
 }
 
-/// [AltiVec-PEM p:6-134 s:6.2] [AltiVec-PEM p:6-146 s:6.2] differing
-/// counts leave vD undefined; the `ppu_reference_vectors` capture shows
-/// each byte shifting by its own count.
+/// [AltiVec-PEM p:6-134 s:6.2] Differing counts leave the `vsl` result undefined.
+/// [AltiVec-PEM p:6-146 s:6.2] Differing counts leave the `vsr` result undefined.
 #[test]
 fn differing_counts_shift_each_byte_by_its_own_count() {
+    // The `ppu_reference_vectors` console capture supplies the per-byte result.
     let ramp = u128::from_be_bytes(std::array::from_fn(|i| i as u8));
     let mut last = [3u8; 16];
     last[15] = 5;

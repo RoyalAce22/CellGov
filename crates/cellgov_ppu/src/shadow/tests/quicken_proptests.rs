@@ -8,7 +8,6 @@ use crate::instruction::PpuInstruction;
 use crate::shadow::semantics_support::{reg, run_sequence, state_seed, StateSeed};
 use crate::timing::classify;
 
-/// Instructions every quickening rule accepts, one arm per rule.
 fn quickenable() -> impl Strategy<Value = PpuInstruction> {
     prop_oneof![
         (reg(), any::<i16>()).prop_map(|(rt, imm)| PpuInstruction::Addi { rt, ra: 0, imm }),
@@ -98,7 +97,6 @@ fn quickenable() -> impl Strategy<Value = PpuInstruction> {
     ]
 }
 
-/// Every BO of the `bc` classes that quicken: 001at, 011at and 1a00t.
 fn quickened_bc_bo() -> impl Strategy<Value = u8> {
     prop_oneof![
         (0u8..4).prop_map(|at| 0b00100 | at),
@@ -107,7 +105,6 @@ fn quickened_bc_bo() -> impl Strategy<Value = u8> {
     ]
 }
 
-/// Every BO of the 1z1zz class `bclr` quickens to `Blr`.
 fn blr_bo() -> impl Strategy<Value = u8> {
     (0u8..8).prop_map(|z| 0b10100 | ((z & 4) << 1) | (z & 3))
 }

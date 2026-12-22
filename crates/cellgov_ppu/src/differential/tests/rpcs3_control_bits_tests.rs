@@ -1,6 +1,3 @@
-//! Tests of the FPSCR and VSCR bits the runner compares for each
-//! source.
-
 use super::{run_case, CaseOutcome};
 use crate::differential::{
     ControlRegisters, InstructionCase, MemorySnapshot, OracleSource, PpuStateSnapshot,
@@ -16,9 +13,8 @@ const NOP: u32 = 0x6000_0000;
 const FADD_F3_F1_F2: u32 = 0xFC61_102A;
 /// 1.0.
 const ONE: u64 = 0x3FF0_0000_0000_0000;
-/// 2^-60, too small to change 1.0 in a double sum.
+/// The addend is less than half a unit in the last place at 1.0.
 const TINY: u64 = 0x3C30_0000_0000_0000;
-/// FPSCR FX, bit 0.
 const FPSCR_FX: u32 = 0x8000_0000;
 /// VSCR bit 23, reserved.
 const VSCR_RESERVED_BIT: u32 = 0x0000_0100;
@@ -47,8 +43,7 @@ fn case(
     }
 }
 
-/// An inexact `fadd` whose expected FPSCR holds FPCC alone, as an RPCS3
-/// capture records it: positive result, FG set.
+/// Seed the synthetic record with only FG set in the expected FPSCR.
 fn inexact_fadd(source: OracleSource) -> CaseOutcome {
     let mut initial = PpuStateSnapshot::zero();
     initial.fpr[1] = ONE;

@@ -75,9 +75,8 @@ fn gap(first: u64, between: u32, rb: u64, msr: u64) -> u64 {
 #[test]
 fn a_load_after_an_invalidation_of_its_entry_or_a_change_of_msr_mode_waits_for_the_erat() {
     let hit = gap(KERNEL, MFMSR, 0, KERNEL);
-    // Each row: its name, the MSR of the first load, the word between the
-    // loads, its RB, the MSR of the second load, and whether that load
-    // misses. Rows are sorted by name.
+    // Each row gives the MSR before and after the intervening instruction,
+    // that instruction and its RB value, and the second load's miss flag.
     let rows: [(&str, u64, u32, u64, u64, bool); 11] = [
         (
             "a tlbie of a large page",

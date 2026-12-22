@@ -23,10 +23,6 @@ fn run(pair: FusedPair, state: &mut PpuState) -> ExecuteVerdict {
     )
 }
 
-/// Each of these pairs fuses:
-/// - an ori and an and that reads the ori's RA
-/// - the nop the shadow quickens `ori 0,0,0` to, and a recording and
-/// - an `ori rN,rN,0`, which the shadow keeps raw
 #[test]
 fn an_ori_and_an_and_fuse() {
     for (ra, rs, imm, (and_ra, and_rs, and_rb), rc) in [

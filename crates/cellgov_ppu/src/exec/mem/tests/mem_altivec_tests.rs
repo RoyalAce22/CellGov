@@ -2,7 +2,6 @@
 
 use super::*;
 
-// Helper used by the lvsl test above.
 fn exec_no_mem_or_load<F>(s: &mut PpuState, e: &mut Vec<Effect>, f: F)
 where
     F: FnOnce(&mut PpuState, &mut Vec<Effect>) -> ExecuteVerdict,
@@ -30,9 +29,7 @@ fn stvx_aligns_ea_and_emits_store_effect() {
         &mut effects,
     );
     assert_eq!(result, ExecuteVerdict::Continue);
-    // stvx forces EA to 16-byte alignment: 0x1000+0x1F -> 0x1010, then
-    // commits as two 8-byte halves so buffer_store's reservation
-    // clear-sweep covers both.
+    // The store buffer uses two doubleword entries so the reservation clear covers the quadword.
     assert_eq!(effects.len(), 2);
     match &effects[0] {
         Effect::SharedWriteIntent { range, .. } => {
@@ -52,7 +49,6 @@ fn stvx_aligns_ea_and_emits_store_effect() {
 
 #[test]
 fn lvlx_aligned_address_matches_lvx() {
-    // 16-aligned EA degenerates lvlx to lvx: zero-bit shift.
     let mut mem = vec![0u8; 0x2000];
     let pattern = [
         0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF,
@@ -79,7 +75,6 @@ fn lvlx_aligned_address_matches_lvx() {
 
 #[test]
 fn lvlx_unaligned_shifts_high_bytes_up() {
-    // lvlx: result = (aligned_block << (EA & 15) * 8), low bytes zeroed.
     let mut mem = vec![0u8; 0x2000];
     let pattern = [
         0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF,
@@ -107,7 +102,6 @@ fn lvlx_unaligned_shifts_high_bytes_up() {
 
 #[test]
 fn lvrx_unaligned_shifts_low_bytes_down() {
-    // lvrx: result = (aligned_block >> (16 - (EA & 15)) * 8), high bytes zeroed.
     let mut mem = vec![0u8; 0x2000];
     let pattern = [
         0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF,
@@ -135,7 +129,6 @@ fn lvrx_unaligned_shifts_low_bytes_down() {
 
 #[test]
 fn lvrx_aligned_ea_zero_bytes() {
-    // 16-aligned EA: (16 - 0)*8 == 128-bit shift, so lvrx result is zero.
     let mut mem = vec![0u8; 0x2000];
     mem[0x1000..0x1010].copy_from_slice(&[0xFF; 16]);
     let mut s = PpuState::new();
@@ -159,10 +152,7 @@ fn lvrx_aligned_ea_zero_bytes() {
 
 #[test]
 fn stvx_pre_checks_capacity_for_both_halves() {
-    // Pre-fill the buffer to 63 entries so only one slot remains
-    // -- not enough for stvx's two halves. Without the
-    // pre-check, the first half would commit and the retry
-    // would duplicate it.
+    // One free entry tests atomic staging: the retry must not duplicate the first half.
     let mut s = PpuState::new();
     s.set_gpr(1, 0x1000);
     s.set_gpr(2, 0);
@@ -194,10 +184,7 @@ fn stvx_pre_checks_capacity_for_both_halves() {
 
 #[test]
 fn lvlx_partial_overlap_merges_buffered_bytes_with_region() {
-    // Pre-stage a 4-byte store at offset +4 within the line.
-    // forward(aligned, 16) returns None (no full match). The
-    // load reads the 16-byte line from regions and overlays the
-    // 4 buffered bytes byte-by-byte instead of yielding.
+    // A full-line load must combine the buffered word with the bytes from memory.
     let mut s = PpuState::new();
     s.set_gpr(1, 0x1000);
     s.set_gpr(2, 0);
@@ -223,8 +210,6 @@ fn lvlx_partial_overlap_merges_buffered_bytes_with_region() {
         &mut store_buf,
     );
     assert_eq!(v, ExecuteVerdict::Continue);
-    // Lvlx with aligned EA shifts by 0, so the result is the
-    // raw 16 bytes. Bytes 4..8 should be patched to DEADBEEF.
     let expected = u128::from_be_bytes([
         0x10, 0x11, 0x12, 0x13, // unchanged
         0xDE, 0xAD, 0xBE, 0xEF, // patched
@@ -235,8 +220,6 @@ fn lvlx_partial_overlap_merges_buffered_bytes_with_region() {
 
 #[test]
 fn lvlx_full_overlap_forwards_without_yielding() {
-    // Sanity: when the buffer covers the full 16-byte line, the
-    // load proceeds without yielding.
     let mut s = PpuState::new();
     s.set_gpr(1, 0x1000);
     s.set_gpr(2, 0);
@@ -259,10 +242,6 @@ fn lvlx_full_overlap_forwards_without_yielding() {
     assert_eq!(v, ExecuteVerdict::Continue);
     assert_eq!(s.vr[3], val);
 }
-
-// -----------------------------------------------------------------
-// AltiVec aligned vector loads
-// -----------------------------------------------------------------
 
 #[test]
 fn lvx_aligns_ea_down_to_16_byte_boundary() {
@@ -325,8 +304,7 @@ fn lvx_from_a_reserved_zero_region_logs_one_sixteen_byte_line_read() {
     );
     assert_eq!(v, ExecuteVerdict::Continue);
     assert_eq!(s.vr[3], 0, "a reserved-zero line reads as zero");
-    // The log records the aligned line the interpreter read, not the
-    // unaligned EA the instruction was given.
+    // The read intent names the aligned line.
     assert_eq!(
         mem.drain_provisional_reads(),
         vec![ProvisionalRead {
@@ -340,7 +318,6 @@ fn lvx_from_a_reserved_zero_region_logs_one_sixteen_byte_line_read() {
 
 #[test]
 fn lvsl_sh_zero_returns_identity_vector() {
-    // sh=0 -> VRT = [0, 1, 2, ..., 15].
     let mut s = PpuState::new();
     s.set_gpr(1, 0x100);
     s.set_gpr(2, 0);
@@ -364,7 +341,6 @@ fn lvsl_sh_zero_returns_identity_vector() {
 
 #[test]
 fn lvsl_sh_nonzero_returns_shifted_identity() {
-    // EA & 0xF = 3 -> VRT = [3, 4, 5, ..., 18].
     let mut s = PpuState::new();
     s.set_gpr(1, 0x100);
     s.set_gpr(2, 0x3);
@@ -389,7 +365,6 @@ fn lvsl_sh_nonzero_returns_shifted_identity() {
 
 #[test]
 fn lvsr_sh_zero_returns_descending_from_16() {
-    // sh=0 -> VRT = [16, 17, ..., 31] (wraps low bits of u8).
     let mut s = PpuState::new();
     s.set_gpr(1, 0x100);
     s.set_gpr(2, 0);
@@ -414,7 +389,6 @@ fn lvsr_sh_zero_returns_descending_from_16() {
 
 #[test]
 fn lvsr_sh_three_returns_companion_to_lvsl() {
-    // sh=3 -> VRT[i] = 16 + i - 3 = 13 + i, for i in 0..16.
     let mut s = PpuState::new();
     s.set_gpr(1, 0x100);
     s.set_gpr(2, 0x3);
@@ -437,10 +411,8 @@ fn lvsr_sh_three_returns_companion_to_lvsl() {
     assert_eq!(s.vr[3], u128::from_be_bytes(expected));
 }
 
-/// Runs `insn` (vt 3, EA = 0x10 + `offset`) over a line of distinct
-/// bytes at 0x10 with VR3 preset; returns VR3 and the line. The
-/// `ppu_lve_lanes` capture shows that the console leaves VR3 equal to
-/// the line.
+/// Returns VR3 and the input line for `insn` at `0x10 + offset`.
+/// The `ppu_lve_lanes` console capture supplies the expected VR3 value.
 fn element_load(insn: PpuInstruction, offset: u64) -> (u128, u128) {
     let mut mem = vec![0u8; 0x100];
     let line: [u8; 16] = std::array::from_fn(|i| 0x40 + i as u8);
@@ -495,10 +467,6 @@ fn lvewx_fills_vd_with_the_aligned_quadword() {
 
 #[test]
 fn lvrxl_aligned_ea_returns_zero() {
-    // Mirrors lvrx aligned: shift by 128 produces zero. NOTE the
-    // implementation still issues the underlying line read before
-    // computing the zero result; this test pins the architectural
-    // outcome, not the buffer-side memoization shape.
     let mut mem = vec![0u8; 0x200];
     mem[0x100..0x110].copy_from_slice(&[0xFF; 16]);
     let mut s = PpuState::new();
@@ -520,16 +488,11 @@ fn lvrxl_aligned_ea_returns_zero() {
     assert_eq!(s.vr[5], 0);
 }
 
-// -----------------------------------------------------------------
-// AltiVec single-lane stores
-// -----------------------------------------------------------------
-
 #[test]
 fn stvebx_emits_byte_from_be_lane_ea_low_nibble() {
     let mut s = PpuState::new();
     s.set_gpr(1, 0x100);
     s.set_gpr(2, 0x5);
-    // Lane 5 of the BE view holds the byte 0x55.
     let mut bytes = [0u8; 16];
     bytes[5] = 0x55;
     s.set_vr(3, u128::from_be_bytes(bytes));
@@ -616,14 +579,8 @@ fn stvewx_emits_word_from_aligned_be_lane() {
     }
 }
 
-// -----------------------------------------------------------------
-// AltiVec unaligned vector stores (stvlx/stvrx + l)
-// -----------------------------------------------------------------
-
 #[test]
 fn stvlx_writes_high_bytes_starting_at_ea() {
-    // EA & 0xF = 3 -> count = 16 - 3 = 13 bytes from VS[0..13]
-    // stored to [EA..EA+13].
     let mut s = PpuState::new();
     s.set_gpr(1, 0x100);
     s.set_gpr(2, 0x3);
@@ -662,7 +619,6 @@ fn stvlx_writes_high_bytes_starting_at_ea() {
 
 #[test]
 fn stvrx_writes_low_bytes_to_aligned_line_below_ea() {
-    // EA & 0xF = 3 -> 3 bytes from VS[13..16] -> [aligned..aligned+3].
     let mut s = PpuState::new();
     s.set_gpr(1, 0x100);
     s.set_gpr(2, 0x3);
@@ -699,7 +655,6 @@ fn stvrx_writes_low_bytes_to_aligned_line_below_ea() {
 
 #[test]
 fn stvrx_aligned_ea_is_noop() {
-    // EA & 0xF = 0 -> m=0; no stores emitted.
     let mut s = PpuState::new();
     s.set_gpr(1, 0x100);
     s.set_gpr(2, 0);

@@ -72,7 +72,6 @@ fn signed_overflow_sets_ov_and_so_only_with_oe() {
     assert!(!s.xer_ca());
     let s = run(&addc(false, false), i64::MAX as u64, 1, 0);
     assert_eq!(s.xer() & (XER_OV | XER_SO), 0);
-    // OE=1 with no overflow clears OV and leaves SO set.
     let s = run(&addc(true, false), 1, 1, XER_OV | XER_SO);
     assert_eq!(s.xer() & (XER_OV | XER_SO), XER_SO);
 }

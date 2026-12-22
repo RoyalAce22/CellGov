@@ -4,7 +4,6 @@ use super::*;
 
 #[test]
 fn lswi_packs_bytes_four_per_register_msb_first() {
-    // 5 bytes from offset 0x10 -> RT=3, fills r3 fully + r4 partially.
     let mut mem = vec![0u8; 0x100];
     mem[0x10..0x15].copy_from_slice(&[0xAA, 0xBB, 0xCC, 0xDD, 0xEE]);
     let mut s = PpuState::new();
@@ -48,7 +47,6 @@ fn lswi_nb_zero_means_32_bytes_and_wraps_at_r31() {
         &mut effects,
     );
     assert_eq!(result, ExecuteVerdict::Continue);
-    // Bytes 0..3 -> r30, 4..7 -> r31, 8..11 -> r0, 12..15 -> r1, ...
     assert_eq!(s.gpr[30], 0x00010203);
     assert_eq!(s.gpr[31], 0x04050607);
     assert_eq!(s.gpr[0], 0x08090A0B);
@@ -57,7 +55,6 @@ fn lswi_nb_zero_means_32_bytes_and_wraps_at_r31() {
 
 #[test]
 fn stswi_extracts_bytes_msb_first_from_consecutive_registers() {
-    // 5 bytes from RS=3 (4 bytes from r3, 1 byte from r4 high).
     let mem = vec![0u8; 0x100];
     let mut s = PpuState::new();
     s.set_gpr(1, 0x20);
@@ -76,7 +73,6 @@ fn stswi_extracts_bytes_msb_first_from_consecutive_registers() {
         &mut effects,
     );
     assert_eq!(result, ExecuteVerdict::Continue);
-    // Inspect the 5 SharedWriteIntent effects via their inline bytes.
     let writes: Vec<(u64, u8)> = effects
         .iter()
         .filter_map(|e| match e {
@@ -98,10 +94,6 @@ fn stswi_extracts_bytes_msb_first_from_consecutive_registers() {
     );
 }
 
-// -----------------------------------------------------------------
-// String load / store
-// -----------------------------------------------------------------
-
 #[test]
 fn lswx_uses_xer_tbc_byte_count() {
     let mut mem = vec![0u8; 0x100];
@@ -122,7 +114,6 @@ fn lswx_uses_xer_tbc_byte_count() {
         &mem,
         &mut effects,
     );
-    // 3 bytes packed MSB-first into the low 32 bits of r3.
     assert_eq!(s.gpr[3], 0x1122_3300);
 }
 
@@ -194,7 +185,6 @@ fn stswi_nb_zero_means_32_bytes() {
             (r as u64) * 0x0101_0101_0101_0101 + 0x1020_3040,
         );
     }
-    // To make the assertion simple, seed r3..r10 with known 32-bit words.
     for r in 0..8usize {
         s.set_gpr(3 + r, (0xA0 + r as u64) << 24 | ((0xB0 + r as u64) << 16));
     }
@@ -210,7 +200,6 @@ fn stswi_nb_zero_means_32_bytes() {
         &[0u8; 0x100],
         &mut effects,
     );
-    // NB=0 -> 32 bytes -> exactly 32 byte-stores.
     let count = effects
         .iter()
         .filter(|e| matches!(e, Effect::SharedWriteIntent { .. }))
@@ -239,10 +228,6 @@ fn lswi_with_ra_zero_uses_literal_zero_base() {
     assert_eq!(s.gpr[3], 0x0102_0304);
 }
 
-// -----------------------------------------------------------------
-// Byte-reverse loads / stores
-// -----------------------------------------------------------------
-
 #[test]
 fn ldbrx_reverses_8_bytes() {
     let mut mem = vec![0u8; 0x100];
@@ -262,7 +247,6 @@ fn ldbrx_reverses_8_bytes() {
         &mem,
         &mut effects,
     );
-    // Reading BE -> 0x0102030405060708, swap_bytes -> 0x0807060504030201.
     assert_eq!(s.gpr[3], 0x0807_0605_0403_0201);
 }
 

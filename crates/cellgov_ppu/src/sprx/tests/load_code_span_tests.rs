@@ -1,5 +1,3 @@
-//! A loaded PRX's text file bytes are code, and its data is not.
-
 use super::*;
 use crate::sprx::parse_prx;
 use crate::sprx::test_fixtures::make_test_prx;

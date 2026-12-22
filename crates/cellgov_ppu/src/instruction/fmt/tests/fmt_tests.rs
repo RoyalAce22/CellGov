@@ -1,12 +1,8 @@
-//! Golden tests for canonical assembly rendering: raw word in,
-//! exact line out. Encoders mirror the form layouts the decoder
-//! consumes; a handful of firmware-observed literals anchor the
-//! encodings independently.
+//! Assembly rendering with test encoders and independently assembled instruction words.
 
 use crate::decode::decode;
 use crate::instruction::{AsmText, FusedPair, PpuInstruction};
 
-/// Decode `raw` and render at `addr`.
 fn fmt_at(raw: u32, addr: u64) -> String {
     let insn = decode(raw).unwrap_or_else(|e| panic!("decode 0x{raw:08x} failed: {e}"));
     AsmText {
@@ -17,7 +13,6 @@ fn fmt_at(raw: u32, addr: u64) -> String {
     .to_string()
 }
 
-/// Decode `raw` and render at address 0.
 fn fmt(raw: u32) -> String {
     fmt_at(raw, 0)
 }
@@ -32,8 +27,6 @@ fn fmt_insn(insn: PpuInstruction) -> String {
     }
     .to_string()
 }
-
-// -- Encoders (transparent mirrors of the decode forms) --
 
 fn enc_d(primary: u32, rt: u32, ra: u32, imm: u16) -> u32 {
     (primary << 26) | (rt << 21) | (ra << 16) | imm as u32
@@ -53,13 +46,9 @@ fn enc_m(primary: u32, rs: u32, ra: u32, sh: u32, mb: u32, me: u32, rc: bool) ->
 
 #[test]
 fn fmt_d_form_loads_and_stores() {
-    // lwz r3, -16(r1)
     assert_eq!(fmt(enc_d(32, 3, 1, 0xFFF0)), "lwz        r3, -16(r1)");
-    // stw r31, 8(r1)
     assert_eq!(fmt(enc_d(36, 31, 1, 8)), "stw        r31, 8(r1)");
-    // lbz r0, 0(r9)
     assert_eq!(fmt(enc_d(34, 0, 9, 0)), "lbz        r0, 0(r9)");
-    // lmw r29, -12(r1)
     assert_eq!(fmt(enc_d(46, 29, 1, 0xFFF4)), "lmw        r29, -12(r1)");
 }
 
@@ -67,7 +56,6 @@ fn fmt_d_form_loads_and_stores() {
 fn fmt_ds_form_byte_offsets() {
     // ld r2, 40(r1): DS-form imm is a byte offset, sub=0.
     assert_eq!(fmt(enc_d(58, 2, 1, 40)), "ld         r2, 40(r1)");
-    // std r0, 16(r1)
     assert_eq!(fmt(enc_d(62, 0, 1, 16)), "std        r0, 16(r1)");
     // stdu r1, -112(r1): sub=1.
     assert_eq!(
@@ -149,7 +137,7 @@ fn fmt_sradi_six_bit_shift() {
 
 #[test]
 fn fmt_rotates() {
-    // mb=1 dodges every extended-mnemonic gate.
+    // Use `mb = 1` to keep the base mnemonic.
     assert_eq!(
         fmt(enc_m(21, 5, 3, 4, 1, 27, false)),
         "rlwinm     r3, r5, 4, 1, 27"
@@ -165,13 +153,9 @@ fn fmt_rotates() {
 
 #[test]
 fn fmt_compares_omit_cr0() {
-    // cmpwi r3, 0 (bf=0 omitted).
     assert_eq!(fmt(enc_d(11, 0, 3, 0)), "cmpwi      r3, 0");
-    // cmpwi cr7, r3, -1.
     assert_eq!(fmt(enc_d(11, 7 << 2, 3, 0xFFFF)), "cmpwi      cr7, r3, -1");
-    // cmpdi r4, 5 (L=1).
     assert_eq!(fmt(enc_d(11, 1, 4, 5)), "cmpdi      r4, 5");
-    // cmplwi cr6, r9, 0xff: unsigned compares render hex.
     assert_eq!(fmt(enc_d(10, 6 << 2, 9, 0xFF)), "cmplwi     cr6, r9, 0xff");
     // cmpw cr1, r3, r4 (X-form xo=0).
     assert_eq!(
@@ -184,27 +168,22 @@ fn fmt_compares_omit_cr0() {
 
 #[test]
 fn fmt_branch_targets_resolve_absolute() {
-    // b 0x10080 from 0x10000: offset +0x80.
     let raw = (18 << 26) | 0x80;
     assert_eq!(fmt_at(raw, 0x10000), "b          0x10080");
-    // bl 0xff80 from 0x10000: offset -0x80, link.
     let back = (18 << 26) | (0x03FF_FFFC & (-0x80i32 as u32)) | 1;
     assert_eq!(fmt_at(back, 0x10000), "bl         0xff80");
-    // ba 0x1234 absolute.
     let abs = (18 << 26) | 0x1234 | 2;
     assert_eq!(fmt_at(abs, 0xDEAD_0000), "ba         0x1234");
     // ba backward: the sign-extended target shows in its low 32 bits.
     let back_abs = (18 << 26) | (0x03FF_FFFC & (-0x100i32 as u32)) | 2;
     assert_eq!(fmt_at(back_abs, 0x10000), "ba         0xffffff00");
-    // bc 20, 0, 0x10010: branch-always via bc has no extended
-    // mnemonic (Table 3 row is blank), so the canonical form stays.
+    // [PPC-Book1 p:152 s:B.2.2] Table 3 gives no extended mnemonic for branch-always `bc`.
     let bc = (16 << 26) | (20 << 21) | 0x10;
     assert_eq!(fmt_at(bc, 0x10000), "bc         20, 0, 0x10010");
 }
 
 #[test]
 fn fmt_branch_simplifications() {
-    // blr / blrl / bctr / bctrl (BO=20 branch always).
     assert_eq!(fmt((19 << 26) | (20 << 21) | (16 << 1)), "blr");
     assert_eq!(fmt((19 << 26) | (20 << 21) | (16 << 1) | 1), "blrl");
     assert_eq!(fmt((19 << 26) | (20 << 21) | (528 << 1)), "bctr");
@@ -218,9 +197,7 @@ fn fmt_conditional_branch_mnemonics() {
     assert_eq!(fmt_at(bc(4, 2, 8), 0x100), "bne        0x108");
     // [PPC-Book1 p:154 s:B.2.3] bne cr3 = bc 4,14.
     assert_eq!(fmt_at(bc(4, 14, 8), 0x100), "bne        cr3, 0x108");
-    // blt = bc 12,0.
     assert_eq!(fmt_at(bc(12, 0, 8), 0x100), "blt        0x108");
-    // bso cr7 = bc 12,31; bns = bc 4,3.
     assert_eq!(fmt_at(bc(12, 31, 8), 0x100), "bso        cr7, 0x108");
     assert_eq!(fmt_at(bc(4, 3, 8), 0x100), "bns        0x108");
     // [PPC-Book1 p:153 s:B.2.2] bdnz target = bc 16,0,target.
@@ -228,7 +205,6 @@ fn fmt_conditional_branch_mnemonics() {
     assert_eq!(fmt_at(bc(18, 0, 8), 0x100), "bdz        0x108");
     // [PPC-Book1 p:153 s:B.2.2] bdnzt eq,target = bc 8,2,target.
     assert_eq!(fmt_at(bc(8, 2, 8), 0x100), "bdnzt      eq, 0x108");
-    // bdnzt 4*cr5+eq,target = bc 8,22,target.
     assert_eq!(fmt_at(bc(8, 22, 8), 0x100), "bdnzt      4*cr5+eq, 0x108");
     // Hint bits are dropped: bc 15,0 renders like bc 12,0.
     assert_eq!(fmt_at(bc(15, 0, 8), 0x100), "blt        0x108");
@@ -252,8 +228,7 @@ fn fmt_conditional_returns_and_ctr_branches() {
 
 #[test]
 fn fmt_branch_nonzero_bi_on_ignored_field_stays_canonical() {
-    // BO=20 ignores BI; a nonstandard BI != 0 must not be guessed
-    // into `blr`.
+    // Use a nonzero BI to distinguish the canonical form from `blr`.
     let raw = (19 << 26) | (20 << 21) | (5 << 16) | (16 << 1);
     assert_eq!(fmt(raw), "bclr       20, 5");
 }
@@ -262,43 +237,33 @@ fn fmt_branch_nonzero_bi_on_ignored_field_stays_canonical() {
 fn fmt_nop_li_lis() {
     // [PPC-Book1 p:162 s:B.9] nop = ori 0,0,0.
     assert_eq!(fmt(0x6000_0000), "nop");
-    // ori with any nonzero field is not nop.
     assert_eq!(fmt(enc_d(24, 0, 0, 1)), "ori        r0, r0, 0x1");
-    // li r3, -1 = addi r3, 0, -1.
     assert_eq!(fmt(enc_d(14, 3, 0, 0xFFFF)), "li         r3, -1");
-    // lis r4, 0x8001 = addis r4, 0, 0x8001 -- hex, not -32767.
     assert_eq!(fmt(enc_d(15, 4, 0, 0x8001)), "lis        r4, 0x8001");
 }
 
 #[test]
 fn fmt_mr_and_not() {
-    // mr r4, r5 = or r4, r5, r5.
     assert_eq!(fmt(enc_x(31, 5, 4, 5, 444, false)), "mr         r4, r5");
     assert_eq!(fmt(enc_x(31, 5, 4, 5, 444, true)), "mr.        r4, r5");
-    // not r4, r5 = nor r4, r5, r5.
     assert_eq!(fmt(enc_x(31, 5, 4, 5, 124, false)), "not        r4, r5");
-    // or with rs != rb stays canonical.
     assert_eq!(fmt(enc_x(31, 5, 4, 6, 444, false)), "or         r4, r5, r6");
 }
 
 #[test]
 fn fmt_shift_clear_simplifications() {
-    // slwi r3, r5, 4 = rlwinm r3, r5, 4, 0, 27.
     assert_eq!(
         fmt(enc_m(21, 5, 3, 4, 0, 27, false)),
         "slwi       r3, r5, 4"
     );
-    // srwi r3, r5, 4 = rlwinm r3, r5, 28, 4, 31.
     assert_eq!(
         fmt(enc_m(21, 5, 3, 28, 4, 31, false)),
         "srwi       r3, r5, 4"
     );
-    // clrlwi r3, r5, 16 = rlwinm r3, r5, 0, 16, 31.
     assert_eq!(
         fmt(enc_m(21, 5, 3, 0, 16, 31, true)),
         "clrlwi.    r3, r5, 16"
     );
-    // Non-gated rlwinm stays canonical.
     assert_eq!(
         fmt(enc_m(21, 5, 3, 4, 8, 27, false)),
         "rlwinm     r3, r5, 4, 8, 27"
@@ -319,10 +284,8 @@ fn fmt_shift_clear_simplifications() {
 
 #[test]
 fn fmt_cr_logical_bit_names() {
-    // crxor 4*cr1+eq, 4*cr2+lt, so  (bt=6, ba=8, bb=3).
     let raw = (19 << 26) | (6 << 21) | (8 << 16) | (3 << 11) | (193 << 1);
     assert_eq!(fmt(raw), "crxor      4*cr1+eq, 4*cr2+lt, so");
-    // creqv lt, lt, lt (all cr0 -> bare condition names).
     let raw = (19 << 26) | (289 << 1);
     assert_eq!(fmt(raw), "creqv      lt, lt, lt");
 }
@@ -339,13 +302,11 @@ fn fmt_mcrf_and_mcrxr() {
 fn fmt_indexed_and_atomic() {
     assert_eq!(fmt(enc_x(31, 3, 4, 5, 23, false)), "lwzx       r3, r4, r5");
     assert_eq!(fmt(enc_x(31, 3, 4, 5, 84, false)), "ldarx      r3, r4, r5");
-    // stwcx. always carries the dot.
     assert_eq!(fmt(enc_x(31, 3, 4, 5, 150, true)), "stwcx.     r3, r4, r5");
 }
 
 #[test]
 fn fmt_string_moves_nb_decimal() {
-    // lswi r5, r4, 8.
     assert_eq!(fmt(enc_x(31, 5, 4, 8, 597, false)), "lswi       r5, r4, 8");
 }
 
@@ -356,7 +317,6 @@ fn fmt_spr_moves() {
     assert_eq!(fmt(0x7c0043a6), "mtvrsave   r0");
     // mflr r0 = 0x7c0802a6 (ubiquitous prologue word).
     assert_eq!(fmt(0x7c0802a6), "mflr       r0");
-    // mtlr r0 = 0x7c0803a6.
     assert_eq!(fmt(0x7c0803a6), "mtlr       r0");
     // mtctr r12 = 0x7d8903a6 (import-stub tail).
     assert_eq!(fmt(0x7d8903a6), "mtctr      r12");
@@ -364,10 +324,8 @@ fn fmt_spr_moves() {
 
 #[test]
 fn fmt_cr_field_moves_crm_hex() {
-    // mtcrf 0xff, r0.
     let raw = (31 << 26) | (0xFF << 12) | (144 << 1);
     assert_eq!(fmt(raw), "mtcrf      0xff, r0");
-    // mfocrf r3, 0x80.
     let raw = (31 << 26) | (3 << 21) | (1 << 20) | (0x80 << 12) | (19 << 1);
     assert_eq!(fmt(raw), "mfocrf     r3, 0x80");
 }
@@ -390,10 +348,8 @@ fn fmt_vector_memory_uses_v_registers() {
 
 #[test]
 fn fmt_vxor_and_vsldoi() {
-    // vxor v0, v1, v2.
     let raw = (4 << 26) | (1 << 16) | (2 << 11) | 0x4c4;
     assert_eq!(fmt(raw), "vxor       v0, v1, v2");
-    // vsldoi v3, v4, v5, 8.
     let raw = (4 << 26) | (3 << 21) | (4 << 16) | (5 << 11) | (8 << 6) | 0x2c;
     assert_eq!(fmt(raw), "vsldoi     v3, v4, v5, 8");
 }
@@ -481,10 +437,8 @@ fn fmt_superinstructions_render_fused_halves() {
 
 #[test]
 fn fmt_vx_family_named_ops() {
-    // vaddubm v3, v4, v5 (VX xo=0).
     let raw = (4 << 26) | (3 << 21) | (4 << 16) | (5 << 11);
     assert_eq!(fmt(raw), "vaddubm    v3, v4, v5");
-    // vcmpequw. v0, v1, v2: VXR Rc=1 form 1024|134 appends the dot.
     let raw = (4 << 26) | (1 << 16) | (2 << 11) | (1024 | 134);
     assert_eq!(fmt(raw), "vcmpequw.  v0, v1, v2");
     // vspltw v2, v3, 1: UIMM rides the va slot.
@@ -493,14 +447,12 @@ fn fmt_vx_family_named_ops() {
     // vspltisb v4, -1: 5-bit SIMM sign-extends.
     let raw = (4 << 26) | (4 << 21) | (0x1F << 16) | 780;
     assert_eq!(fmt(raw), "vspltisb   v4, -1");
-    // vupkhsb v1, v2: unary, va slot reserved.
     let raw = (4 << 26) | (1 << 21) | (2 << 11) | 526;
     assert_eq!(fmt(raw), "vupkhsb    v1, v2");
 }
 
 #[test]
 fn fmt_va_family_named_ops() {
-    // vperm v0, v1, v2, v3 (VA xo=43).
     let raw = (4 << 26) | (1 << 16) | (2 << 11) | (3 << 6) | 43;
     assert_eq!(fmt(raw), "vperm      v0, v1, v2, v3");
     // vmaddfp v4, v5, v6, v7: assembly order vD,vA,vC,vB.
@@ -513,19 +465,15 @@ fn fmt_fp_family_named_ops() {
     // fmadd f1, f2, f3, f4: A-form, assembly order FRT,FRA,FRC,FRB.
     let raw = (63 << 26) | (1 << 21) | (2 << 16) | (4 << 11) | (3 << 6) | (29 << 1);
     assert_eq!(fmt(raw), "fmadd      f1, f2, f3, f4");
-    // fadds. f1, f2, f3 (primary 59, Rc).
     let raw = (59 << 26) | (1 << 21) | (2 << 16) | (3 << 11) | (21 << 1) | 1;
     assert_eq!(fmt(raw), "fadds.     f1, f2, f3");
     // fmul f1, f2, f3: FRC operand, FRB reserved.
     let raw = (63 << 26) | (1 << 21) | (2 << 16) | (3 << 6) | (25 << 1);
     assert_eq!(fmt(raw), "fmul       f1, f2, f3");
-    // fmr f0, f5.
     let raw = (63 << 26) | (5 << 11) | (72 << 1);
     assert_eq!(fmt(raw), "fmr        f0, f5");
-    // fcmpu cr7, f1, f2.
     let raw = (63 << 26) | (28 << 21) | (1 << 16) | (2 << 11);
     assert_eq!(fmt(raw), "fcmpu      cr7, f1, f2");
-    // mffs f0.
     let raw = (63 << 26) | (583 << 1);
     assert_eq!(fmt(raw), "mffs       f0");
     // mtfsf 0xff, f3 (XFL-form: FLM spans the frt/fra slots).
@@ -533,31 +481,19 @@ fn fmt_fp_family_named_ops() {
     assert_eq!(fmt(raw), "mtfsf      0xff, f3");
 }
 
-/// Anchor words: hand-assembled per the PEM / Book I field layouts,
-/// independent of the op-enum discriminants, locked as
-/// `decode + format == expected text`.
 #[test]
 fn fmt_anchor_words() {
-    // vaddubm v1, v2, v3 = 0x10221800.
+    // These reference words come from the AltiVec PEM and Book I field layouts.
     assert_eq!(fmt(0x1022_1800), "vaddubm    v1, v2, v3");
-    // vcmpequw. v0, v1, v2 = 0x10011486 (xo 1158 = 0x486).
     assert_eq!(fmt(0x1001_1486), "vcmpequw.  v0, v1, v2");
-    // vperm v0, v1, v2, v3 = 0x100110eb.
     assert_eq!(fmt(0x1001_10EB), "vperm      v0, v1, v2, v3");
-    // vspltisw v0, -1 = 0x101f038c (xo 908 = 0x38c).
     assert_eq!(fmt(0x101F_038C), "vspltisw   v0, -1");
-    // fmr f1, f2 = 0xfc201090 (xo 72 = 0x48 -> 0x090 at <<1).
     assert_eq!(fmt(0xFC20_1090), "fmr        f1, f2");
-    // fadds f1, f2, f3 = 0xec22182a (xo 21 -> 0x2a at <<1).
     assert_eq!(fmt(0xEC22_182A), "fadds      f1, f2, f3");
-    // fmadd f1, f2, f3, f4 = 0xfc2220fa (frc=3 at <<6, xo5 29).
     assert_eq!(fmt(0xFC22_20FA), "fmadd      f1, f2, f3, f4");
-    // mffs f0 = 0xfc00048e.
     assert_eq!(fmt(0xFC00_048E), "mffs       f0");
 }
 
-/// Undocumented primary-59/63 XOs now reject at decode instead of
-/// fabricating a stub the executor silently retires.
 #[test]
 fn fmt_undocumented_fp_xo_rejects() {
     // Primary 63 with xo=1 (no documented op, low5=1 not A-form).
@@ -589,27 +525,17 @@ fn fmt_branch_targets_symbolize_with_function_map() {
         }
         .to_string()
     };
-    // bl onto the span start: name, no +0x0.
     assert_eq!(
         sym((18 << 26) | 0x80 | 1, 0x10000),
         "bl         0x10080 <entry>"
     );
-    // Conditional branch into the middle: +delta suffix.
     let bc = (16 << 26) | (12 << 21) | (2 << 16) | 0x90;
     assert_eq!(sym(bc, 0x10000), "beq        0x10090 <entry+0x10>");
-    // Target outside any span: bare hex.
     assert_eq!(sym((18 << 26) | 0x200, 0x10000), "b          0x10200");
 }
 
-// -- Totality sweep --
-
-/// Every word the decoder accepts must render without panicking and
-/// without `Debug`-derive leakage.
 #[test]
 fn totality_sweep_no_debug_leakage() {
-    // Sweep a broad sample: every primary opcode with a spread of
-    // field patterns. Decode rejections are fine; accepted words
-    // must format cleanly.
     let mut checked = 0usize;
     for primary in 0u32..64 {
         for pattern in [
@@ -641,8 +567,6 @@ fn totality_sweep_no_debug_leakage() {
     assert!(checked > 50, "sweep decoded only {checked} words");
 }
 
-/// No rendered line carries trailing whitespace (operand-less
-/// mnemonics skip the column padding).
 #[test]
 fn no_trailing_whitespace() {
     for insn in [

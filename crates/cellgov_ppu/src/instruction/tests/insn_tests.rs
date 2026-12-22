@@ -1,5 +1,3 @@
-//! PpuInstruction static-name derivation matches Debug variant identifiers.
-
 use super::*;
 
 #[test]

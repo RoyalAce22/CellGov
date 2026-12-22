@@ -24,10 +24,6 @@ fn run(pair: FusedPair, state: &mut PpuState) -> ExecuteVerdict {
     )
 }
 
-/// Each of these pairs fuses:
-/// - two raw rldicl, the second recording
-/// - an srdi and a clrldi, both quickened by the shadow
-/// - a recording rldicl and a quickened srdi
 #[test]
 fn two_rldicl_fuse_in_any_form() {
     let cases = [
@@ -94,7 +90,6 @@ fn the_second_rldicl_reads_what_the_first_wrote() {
     let mut state = PpuState::new();
     state.set_gpr(3, u64::MAX);
     state.set_gpr(4, 0x1234_5678_9ABC_DEF0);
-    // srdi r3, r4, 4; clrldi. r5, r3, 32
     let verdict = run(
         FusedPair::RldiclRldicl {
             ra1: 3,
@@ -119,7 +114,6 @@ fn the_second_rldicl_reads_what_the_first_wrote() {
     );
 }
 
-/// Bit 0 of `rc` records the first half's result, and bit 1 the second's.
 #[test]
 fn each_rc_bit_records_its_own_half() {
     for (rc, expected) in [

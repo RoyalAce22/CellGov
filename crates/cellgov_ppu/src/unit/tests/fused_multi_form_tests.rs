@@ -157,11 +157,6 @@ fn or_then_or_runs_and_times_as_the_two() {
     ]);
 }
 
-/// The cases include:
-/// - a bc on CR0 after a recording or
-/// - a bc on a CR field that the or does not change
-/// - a bc that decrements CTR
-/// - a bc whose target is the pair's fall-through or the bc's own slot
 #[test]
 fn or_then_bc_runs_and_times_as_the_two() {
     let bc = |bo, bi, offset| {
@@ -182,14 +177,6 @@ fn or_then_bc_runs_and_times_as_the_two() {
     ]);
 }
 
-/// The lwz base is one of:
-/// - the or's RA
-/// - another register
-/// - 0
-///
-/// The fourth case reads past memory, so the pair refuses and the or
-/// reruns split on the RA it reads and writes. The last case writes r0,
-/// which the lwz base still reads as 0.
 #[test]
 fn or_then_lwz_runs_and_times_as_the_two() {
     let lwz = |rt, ra, imm| word(I::Lwz { rt, ra, imm });
@@ -202,10 +189,6 @@ fn or_then_lwz_runs_and_times_as_the_two() {
     ]);
 }
 
-/// CTR holds one of:
-/// - the end of the code
-/// - the address of the or
-/// - the address of the mtctr
 #[test]
 fn or_then_bctrl_runs_and_times_as_the_two() {
     let bctrl = word(I::Bcctr {

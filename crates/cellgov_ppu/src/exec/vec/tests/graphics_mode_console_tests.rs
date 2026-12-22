@@ -1,10 +1,8 @@
-//! The `ppu_vscr_mode` capture shows the mode of the vector unit: a game
-//! process runs it in IEEE mode.
+//! The `ppu_vscr_mode` capture shows round-to-nearest results, NaN and
+//! infinity with NJ clear or set. These results distinguish the game's
+//! vector arithmetic from graphics rounding mode.
 //!
-//! [CBE-Handbook p:744 s:A.3.3] The graphics rounding mode rounds toward
-//! zero and produces no infinity and no NaN. The capture's words 5 to 7
-//! (NJ = 0) and 10 to 12 (NJ = 1) show a result rounded up, a NaN and an
-//! infinity. Thus the process runs with the graphics rounding mode off.
+//! Facts: `hw.ppu_vector.graphics_rounding`, `hw.ppu_vector.graphics_special_values`.
 
 use super::lane_support::pack_u32x4;
 use super::vscr_console_tests::console_words;

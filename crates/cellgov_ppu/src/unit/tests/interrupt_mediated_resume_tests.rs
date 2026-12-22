@@ -1,6 +1,8 @@
 //! The end of a mediated take that CellGov's hypervisor answers with no
 //! vector entry: lv1's `hrfid` returns the thread to the interrupted
 //! instruction.
+//!
+//! Facts: `hw.ppu_interrupt.mediated_external_interrupt.2`, `hw.ppu_interrupt.mediated_external_interrupt.3`, `lv1.dispatch.external_interrupt_handler.12`.
 
 use super::hrfid_msr;
 use super::interrupt_support::*;
@@ -41,9 +43,6 @@ fn taken() -> PpuExecutionUnit {
     unit
 }
 
-/// lv1 reloads HSRR0, HSRR1, SRR0 and SRR1 from its entry frame
-/// [OFW-4.93 lv1 a:0x1AF8-0x1B10] [OFW-4.93 lv1 a:0x1B2C-0x1B40], and its
-/// `hrfid` returns to HSRR0 [OFW-4.93 lv1 a:0x1B84].
 #[test]
 fn a_resumed_take_keeps_the_pc_msr_srr0_and_srr1_of_the_interrupted_thread() {
     let mut unit = taken();
@@ -54,10 +53,10 @@ fn a_resumed_take_keeps_the_pc_msr_srr0_and_srr1_of_the_interrupted_thread() {
     assert_eq!((sup(&unit).srr0, sup(&unit).srr1), (OLD_SRR0, OLD_SRR1));
 }
 
-/// An `mtmsrd` that sets PR also sets EE, IR and DR, so the test writes
-/// the MSR at the take directly.
 #[test]
 fn a_resumed_take_in_problem_state_with_ir_and_dr_0_sets_ir_and_dr() {
+    // [PPC-Book3 p:22 s:3.4] Setting PR with `mtmsrd` also sets EE, IR and DR.
+    // Write the MSR directly to start with PR set and IR and DR clear.
     let mut unit = taken();
     let at_take = MSR_SF | MSR_PR | MSR_EE | MSR_ME;
     unit.state_mut()

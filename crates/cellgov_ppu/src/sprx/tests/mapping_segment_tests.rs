@@ -11,7 +11,6 @@ const PARSE_PRX_UNCHECKED_MAPPING_SEGMENT: &[u8] = include_bytes!(concat!(
     "/tests/fixtures/loader_fuzz/parse_prx_unchecked_mapping_segment.bin"
 ));
 
-/// The same shape reached through the function-map builder.
 const FUNCMAP_BUILD_UNCHECKED_MAPPING_SEGMENT: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/fixtures/loader_fuzz/funcmap_build_unchecked_mapping_segment.bin"

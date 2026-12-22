@@ -165,8 +165,6 @@ fn two_loads_into_one_target_leave_the_second_value() {
     assert_eq!(state.gpr[6], FLAT_END - 8);
 }
 
-/// The fused pair writes nothing before it refuses, so the split rerun
-/// starts from the original r5.
 #[test]
 fn a_second_load_off_the_region_faults_after_the_first_retires() {
     let code = [ADDI_R3, ldu(7, 5, 8), ldu(8, 5, 8), ADDI_R3];

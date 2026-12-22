@@ -141,7 +141,6 @@ fn addze_overflow_sets_ca() {
 
 #[test]
 fn addze_oe_signed_overflow_sets_ov_and_so() {
-    // Max positive i64 + CA=1 wraps to min i64: signed overflow.
     let mut s = PpuState::new();
     s.set_gpr(4, 0x7FFF_FFFF_FFFF_FFFF);
     s.set_xer_ca(true);
@@ -161,15 +160,9 @@ fn addze_oe_signed_overflow_sets_ov_and_so() {
 
 #[test]
 fn addze_oe_no_overflow_clears_ov_keeps_so_sticky() {
-    // u64::MAX + 1 carries (CA=1) and wraps to 0, but signed:
-    // -1 + 1 = 0, no signed overflow. OV must be cleared while
-    // any pre-existing sticky SO is preserved.
     let mut s = PpuState::new();
     s.set_gpr(4, u64::MAX);
     s.set_xer_ca(true);
-    // Pre-set sticky SO via set_xer_ov round-trip so the entry
-    // state has SO=1, OV=0; the round-trip itself is covered in
-    // state.rs tests.
     s.set_xer_ov(true);
     s.set_xer_ov(false);
     exec_no_mem(
@@ -257,11 +250,6 @@ fn subfe_uses_carry_in() {
     assert_eq!(s.gpr[5], 6);
 }
 
-// -- Rc / OE regression tests --
-// Record form (Rc=1) must set CR0 LT/GT/EQ from the signed 64-bit
-// result, plus the sticky SO from XER. OE=1 must set XER OV and the
-// sticky SO on overflow.
-
 #[test]
 fn add_rc_zero_leaves_cr0_untouched() {
     let mut s = PpuState::new();
@@ -299,7 +287,6 @@ fn addo_sets_xer_ov_and_sticky_so() {
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30, "OV set");
     assert_eq!(s.xer() & (1u64 << 31), 1u64 << 31, "SO set");
 
-    // Non-overflow op clears OV but SO stays sticky.
     s.set_gpr(3, 1);
     s.set_gpr(4, 2);
     exec_no_mem(
@@ -334,7 +321,6 @@ fn nego_of_int_min_sets_ov() {
 
 #[test]
 fn addo_dot_combined_sets_both_ov_and_cr0() {
-    // oe=rc=true: executor must act on both bits independently.
     let mut s = PpuState::new();
     s.set_gpr(3, i64::MAX as u64);
     s.set_gpr(4, 1);
@@ -350,7 +336,6 @@ fn addo_dot_combined_sets_both_ov_and_cr0() {
     );
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30, "OV set");
     assert_eq!(s.xer() & (1u64 << 31), 1u64 << 31, "SO set");
-    // Result is INT_MIN, negative -- CR0 = LT plus sticky SO.
     assert_eq!(s.cr_field(0), 0b1001);
 }
 
@@ -424,9 +409,6 @@ fn addic_clears_xer_ca_on_no_carry() {
 
 #[test]
 fn addic_negative_immediate_sign_extends_and_clears_ca() {
-    // RA=0, imm=-1: the sign-extended -1 is 0xFFFF_FFFF_FFFF_FFFF.
-    // 0 + (-1 sign-ext) wraps to 0xFFFF... with no carry out (the
-    // unsigned add of 0 + 0xFFFF... is below 2^64).
     let mut s = PpuState::new();
     s.set_gpr(3, 0);
     s.set_xer_ca(true);
@@ -460,17 +442,8 @@ fn addic_dot_records_to_cr0_and_sets_ca() {
     assert_eq!(s.cr_field(0), 0b0010, "addic. records EQ for zero result");
 }
 
-// -- Level-2 side-effect gap fillers --
-// Per-instruction side-effect coverage for Rc=1 (CR0), OE=1
-// (XER[OV]/[SO]), CA-bearing semantics, and compare SO propagation.
-// Each test exercises ONE side effect; result correctness is covered
-// by Level-1 tests elsewhere.
-
-// -- Subf OE/Rc --
-
 #[test]
 fn subfo_signed_overflow_sets_ov_and_so() {
-    // RB=i64::MAX, RA=-1: MAX - (-1) overflows.
     let mut s = PpuState::new();
     s.set_gpr(3, (-1i64) as u64);
     s.set_gpr(4, i64::MAX as u64);
@@ -488,11 +461,8 @@ fn subfo_signed_overflow_sets_ov_and_so() {
     assert_eq!(s.xer() & (1u64 << 31), 1u64 << 31, "SO set");
 }
 
-// -- Subfc OE/Rc --
-
 #[test]
 fn subfco_signed_overflow_sets_ov() {
-    // RB=i64::MAX, RA=-1: MAX - (-1) overflows.
     let mut s = PpuState::new();
     s.set_gpr(3, (-1i64) as u64);
     s.set_gpr(4, i64::MAX as u64);
@@ -508,8 +478,6 @@ fn subfco_signed_overflow_sets_ov() {
     );
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30, "OV set");
 }
-
-// -- Subfe CA / OE / Rc --
 
 #[test]
 fn subfe_sets_ca_on_no_borrow() {
@@ -527,7 +495,6 @@ fn subfe_sets_ca_on_no_borrow() {
         },
         &mut s,
     );
-    // 10 - 3 = 7, no borrow -> CA=1.
     assert!(s.xer_ca());
 }
 
@@ -552,7 +519,6 @@ fn subfe_clears_ca_on_borrow() {
 
 #[test]
 fn subfeo_signed_overflow_sets_ov() {
-    // RB=i64::MAX, RA=-1, CA=1: MAX - (-1) overflows.
     let mut s = PpuState::new();
     s.set_gpr(3, (-1i64) as u64);
     s.set_gpr(4, i64::MAX as u64);
@@ -569,8 +535,6 @@ fn subfeo_signed_overflow_sets_ov() {
     );
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30, "OV set");
 }
-
-// -- Adde OE/Rc --
 
 #[test]
 fn addeo_signed_overflow_sets_ov() {
@@ -591,11 +555,8 @@ fn addeo_signed_overflow_sets_ov() {
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30, "OV set");
 }
 
-// -- Addme CA/OE/Rc --
-
 #[test]
 fn addme_sets_ca_on_carry_out() {
-    // RA = 1, CA_in = 1: 1 + (-1) + 1 = 1, with carry out of u64 add.
     let mut s = PpuState::new();
     s.set_gpr(3, 1);
     s.set_xer_ca(true);
@@ -613,7 +574,6 @@ fn addme_sets_ca_on_carry_out() {
 
 #[test]
 fn addme_clears_ca_when_no_carry() {
-    // RA = 0, CA_in = 0: 0 + (-1) + 0 = -1, no carry.
     let mut s = PpuState::new();
     s.set_gpr(3, 0);
     s.set_xer_ca(false);
@@ -631,7 +591,6 @@ fn addme_clears_ca_when_no_carry() {
 
 #[test]
 fn addmeo_signed_overflow_sets_ov() {
-    // i64::MIN + (-1) overflows in signed: MIN - 1 -> MAX (wraparound).
     let mut s = PpuState::new();
     s.set_gpr(3, i64::MIN as u64);
     s.set_xer_ca(false);
@@ -647,11 +606,8 @@ fn addmeo_signed_overflow_sets_ov() {
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30, "OV set");
 }
 
-// -- Subfze CA/OE/Rc --
-
 #[test]
 fn subfze_sets_ca_on_carry_out() {
-    // ~RA + CA: RA = 0 -> ~0 = u64::MAX; + CA(1) = 0 with carry.
     let mut s = PpuState::new();
     s.set_gpr(3, 0);
     s.set_xer_ca(true);
@@ -669,7 +625,6 @@ fn subfze_sets_ca_on_carry_out() {
 
 #[test]
 fn subfze_clears_ca_when_no_carry() {
-    // RA = 0 -> ~0 = u64::MAX; + CA(0) = u64::MAX, no carry.
     let mut s = PpuState::new();
     s.set_gpr(3, 0);
     s.set_xer_ca(false);
@@ -687,10 +642,6 @@ fn subfze_clears_ca_when_no_carry() {
 
 #[test]
 fn subfzeo_signed_overflow_sets_ov() {
-    // ~RA + CA: RA = i64::MAX -> ~RA = i64::MIN; + 1 = MIN + 1 -> no
-    // overflow. Use RA such that ~RA + 1 overflows: RA=0x8000... -> ~RA
-    // = 0x7FFF... = i64::MAX; + 1 (CA=1) = i64::MIN -> signed overflow
-    // because MAX + 1 wraps.
     let mut s = PpuState::new();
     s.set_gpr(3, 0x8000_0000_0000_0000);
     s.set_xer_ca(true);
@@ -705,8 +656,6 @@ fn subfzeo_signed_overflow_sets_ov() {
     );
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30, "OV set");
 }
-
-// -- Subfme CA/OE/Rc --
 
 #[test]
 fn subfme_sets_ca_on_carry_out() {
@@ -729,7 +678,6 @@ fn subfme_sets_ca_on_carry_out() {
 
 #[test]
 fn subfme_clears_ca_when_no_carry() {
-    // RA = u64::MAX -> ~RA = 0; + CA(0) + (-1) = -1, no carry.
     let mut s = PpuState::new();
     s.set_gpr(3, u64::MAX);
     s.set_xer_ca(false);
@@ -747,10 +695,6 @@ fn subfme_clears_ca_when_no_carry() {
 
 #[test]
 fn subfmeo_signed_overflow_sets_ov() {
-    // RA = 1 -> ~RA = u64::MAX - 1 = i64 -2; + CA(0) + (-1) = -3, no OV.
-    // Use RA where ~RA = i64::MIN: RA=0x7FFF_FFFF_FFFF_FFFF -> ~RA =
-    // 0x8000_0000_0000_0000 = i64::MIN; + CA(0) + (-1) = MIN - 1 ->
-    // overflow.
     let mut s = PpuState::new();
     s.set_gpr(3, 0x7FFF_FFFF_FFFF_FFFF);
     s.set_xer_ca(false);

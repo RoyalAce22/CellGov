@@ -1,5 +1,3 @@
-//! The load profile's per-site history and its summary.
-
 use super::{LoadOutcome, LoadProfile, LoadSummary};
 
 #[test]

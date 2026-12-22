@@ -30,7 +30,6 @@ fn a_word_load_at_the_last_bytes_of_the_address_space_faults_as_unmapped() {
         &mut store_buf,
     );
     assert_eq!(staged, ExecuteVerdict::Continue);
-    // RA = 0 reads as zero, so the displacement alone forms the address.
     let v = execute(
         &PpuInstruction::Lwz {
             rt: 4,

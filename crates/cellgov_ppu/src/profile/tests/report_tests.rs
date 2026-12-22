@@ -17,7 +17,6 @@ fn bytes(words: &[u32]) -> Vec<u8> {
     words.iter().flat_map(|w| w.to_be_bytes()).collect()
 }
 
-/// The `rt` of an `addi`.
 fn rt(insn: &PpuInstruction) -> Option<u8> {
     match *insn {
         PpuInstruction::Addi { rt, .. } => Some(rt),
@@ -127,7 +126,6 @@ fn the_report_ranks_by_retirements_and_carries_the_static_count() {
     let zero = InsnClass::of(addi_zero(4)).unwrap();
     assert_eq!(report.retired, 5);
     assert_eq!(report.insns, vec![(nonzero, 3, 1), (zero, 2, 2)]);
-    // 0 -> 4 -> 8 ran in order once, then 8 -> 0 is a jump.
     assert_eq!(report.pairs.iter().map(|(_, n)| n).sum::<u64>(), 2);
     assert_eq!(
         report.to_json(),

@@ -6,7 +6,6 @@ use cellgov_event::UnitId;
 use cellgov_exec::DeratClass;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 
-/// One step of a row.
 #[derive(Clone, Copy, Debug)]
 enum Step {
     /// A lookup of 4 KB block `n`, and whether it hits.
@@ -25,8 +24,7 @@ enum Step {
 #[test]
 fn a_sibling_s_entries_take_ways_from_the_thread_s_least_recent_entries() {
     use Step::{Dropped, From, Look, Share};
-    // Blocks 0, 32 and 64 are in class 0, block 1 in class 1. Each row: its
-    // name and its steps. Rows are sorted by name.
+    // Blocks 0, 32 and 64 share class 0. Block 1 is in class 1.
     let rows: [(&str, &[Step]); 11] = [
         (
             "a change of the sibling thread reads no class as a lookup",

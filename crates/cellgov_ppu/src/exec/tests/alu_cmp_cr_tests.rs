@@ -51,8 +51,6 @@ fn cmpldi_compares_full_64_bits_unsigned() {
 
 #[test]
 fn cr0_so_bit_tracks_sticky_xer_so() {
-    // After an overflow, every record-form instruction must copy the
-    // current (sticky) SO into CR0.SO.
     let mut s = PpuState::new();
     s.set_gpr(3, i64::MAX as u64);
     s.set_gpr(4, 1);
@@ -66,7 +64,6 @@ fn cr0_so_bit_tracks_sticky_xer_so() {
         },
         &mut s,
     );
-    // SO is set. A subsequent dot-form should carry SO into CR0.
     s.set_gpr(3, 1);
     s.set_gpr(4, 2);
     exec_no_mem(
@@ -84,9 +81,6 @@ fn cr0_so_bit_tracks_sticky_xer_so() {
 
 #[test]
 fn cmpwi_propagates_xer_so_into_cr_field() {
-    // SO is sticky once set; every subsequent compare must copy
-    // it into the LSB of the CR field. A compare that drops SO
-    // would leave guest branch logic looking at stale data.
     let mut s = PpuState::new();
     s.set_gpr(3, 0);
     s.set_xer_ov(true); // sets both OV and SO
@@ -98,7 +92,6 @@ fn cmpwi_propagates_xer_so_into_cr_field() {
         },
         &mut s,
     );
-    // EQ + SO: 0b0010 | 0b0001 = 0b0011.
     assert_eq!(s.cr_field(0), 0b0011);
 }
 
@@ -116,7 +109,6 @@ fn cmpw_propagates_xer_so_with_lt_result() {
         },
         &mut s,
     );
-    // LT + SO: 0b1000 | 0b0001 = 0b1001.
     assert_eq!(s.cr_field(7), 0b1001);
 }
 
@@ -172,7 +164,6 @@ fn mtocrf_one_hot_crm_updates_only_selected_field() {
     s.set_cr(0xAAAA_AAAA);
     // CRM = 0x10 (bit 4 of 8 => field 3, RS bits 32+12..35+12).
     exec_no_mem(&PpuInstruction::Mtocrf { rs: 3, crm: 0x10 }, &mut s);
-    // Field 3 receives RS low 32 bits at field-3 position = 0x4.
     assert_eq!(s.cr_field(3), 0x4);
     for f in (0..=7).filter(|f| *f != 3) {
         assert_eq!(s.cr_field(f), 0xA, "mtocrf field {f} must be untouched");
@@ -191,8 +182,6 @@ fn mfocrf_reads_the_whole_cr_for_every_crm() {
     }
 }
 
-// -- Compare SO propagation: Cmplwi / Cmpdi / Cmpldi / Cmplw / Cmpd / Cmpld --
-
 #[test]
 fn cmplwi_propagates_xer_so_into_cr_field() {
     let mut s = PpuState::new();
@@ -206,7 +195,6 @@ fn cmplwi_propagates_xer_so_into_cr_field() {
         },
         &mut s,
     );
-    // EQ + SO.
     assert_eq!(s.cr_field(0), 0b0011);
 }
 

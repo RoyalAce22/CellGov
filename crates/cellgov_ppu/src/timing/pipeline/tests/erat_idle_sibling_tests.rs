@@ -5,7 +5,6 @@ use crate::timing::PpeTiming;
 use cellgov_event::UnitId;
 use cellgov_exec::{DeratClass, PpeIssuePressure};
 
-/// One step of a row.
 #[derive(Clone, Copy, Debug)]
 enum Step {
     /// A lookup of 4 KB block `n`, and whether it hits.
@@ -23,8 +22,7 @@ enum Step {
 #[test]
 fn a_blocked_sibling_s_lookups_count_by_when_the_sibling_made_them() {
     use Step::{Beside, Blocked, Look, Unnamed};
-    // Blocks 0 and 32 share class 0 of the ERAT. Each row: its name and its
-    // steps. Rows are sorted by name.
+    // Blocks 0 and 32 share ERAT class 0.
     let rows: [(&str, &[Step]); 3] = [
         (
             "a batch with no sibling named keeps the sibling's entries as seen",

@@ -1,5 +1,4 @@
-//! The loader declares each executable PT_LOAD as code, and no other,
-//! and the pages of each read-only PT_LOAD as read-only.
+//! Code spans and read-only pages declared from PT_LOAD flags.
 
 use super::*;
 use crate::state::PpuState;
@@ -55,12 +54,7 @@ type Spans<'a> = &'a [(u64, u64)];
 #[test]
 fn the_pages_of_a_read_only_segment_become_read_only_past_the_image_end_and_around_code_and_writable_segments(
 ) {
-    // (PT_LOADs, read-only spans). Sorted by the read-only segment's
-    // layout: a page of its own, the top segment, a page shared with an
-    // executable segment that the program header lists first, one
-    // reaching in from the page below, and a segment with no PF_R that
-    // shares its page with a writable segment, which the loader does not
-    // refuse.
+    // Each case pairs its PT_LOADs with the expected read-only spans.
     let cases: [(Loads, Spans); 5] = [
         (
             &[

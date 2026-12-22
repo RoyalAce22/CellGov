@@ -1,5 +1,3 @@
-//! BP_VR, the CBEA-compliant processor version register, in each state.
-
 use cellgov_ps3_abi::hw::ppu::CELL_BP_VR;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, MSR_EE, MSR_HV, MSR_IR, MSR_PR, SPR_BP_VR};
 
@@ -50,11 +48,9 @@ fn mtspr_of_bp_vr_in_supervisor_state_changes_nothing() {
 
 /// [CBE-Handbook p:254 s:9.5.9] The PPE takes a privileged-instruction interrupt for a problem-state access to a supervisor SPR.
 /// [PPC-Book3 p:21 s:3.4.2] spr0 = 1 marks the read as privileged; SPR 1022 has spr0 = 1.
-///
-/// The reference console ends a process at a problem-state `mfspr` of
-/// SPR 1022 (probe `ppu_may_trap_mfspr1022`).
 #[test]
 fn both_bp_vr_moves_refuse_as_privileged_in_problem_state_and_change_nothing() {
+    // The `ppu_may_trap_mfspr1022` probe ends the process on a problem-state read.
     let mut kernel = kernel_state();
     kernel.update_supervisor(|s| s.msr = KERNEL_MSR | MSR_PR | MSR_EE | MSR_IR | MSR_DR);
     for mut state in [kernel, PpuState::new()] {

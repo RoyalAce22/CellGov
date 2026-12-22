@@ -43,7 +43,6 @@ fn a_store_from_a_read_only_view_with_c_1_into_no_view_faults_on_the_first_unhel
         store_alignment_first: true,
         ..view(&mem, true, Some("page protection"))
     }];
-    // From EA + 0x180, the stmw's 128 bytes run 0x40 bytes past the view.
     let insn = PpuInstruction::Stmw {
         rs: 0,
         ra: 3,

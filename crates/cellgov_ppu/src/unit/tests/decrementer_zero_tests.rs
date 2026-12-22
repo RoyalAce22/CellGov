@@ -1,3 +1,7 @@
+//! Checks decrementer deadlines before, at and after the time-base read.
+//!
+//! Facts: `lv1.dispatch.decrementer_wake.1`.
+
 use super::interrupt_support::*;
 use cellgov_exec::ExecutionUnit;
 use cellgov_time::{GuestTicks, TICKS_PER_TB_TICK};
@@ -40,8 +44,6 @@ fn a_later_run_time_base_reads_the_decrementer_lower_and_keeps_its_deadline_in_t
     );
 }
 
-/// A negative decrementer gives a deadline before the read, as lv1's
-/// sign extension does [OFW-4.93 lv1 a:0x2C6110-0x2C613C].
 #[test]
 fn a_decrementer_at_0_or_negative_reaches_0_at_the_read() {
     let read = GuestTicks::new(10 * TICKS_PER_TB_TICK);

@@ -1,5 +1,3 @@
-//! Synthetic kernel shapes for LV2 dispatch-table discovery.
-
 use super::discover::*;
 use super::types::*;
 use crate::loader::{file_offset_at, LoadSegment};

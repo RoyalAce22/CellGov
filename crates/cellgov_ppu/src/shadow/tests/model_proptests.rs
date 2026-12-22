@@ -8,7 +8,6 @@ use crate::instruction::encode::encode;
 use crate::instruction::PpuInstruction;
 use crate::shadow::semantics_support::reg;
 
-/// Guest address of the shadowed range.
 pub(super) const BASE: u64 = 0x1000;
 
 /// Words that quicken and fuse, with plain fillers between them.
@@ -56,7 +55,6 @@ pub(super) fn op(slots: usize) -> impl Strategy<Value = Op> {
     ]
 }
 
-/// Two words the pairing pass fuses.
 fn pair_words() -> impl Strategy<Value = [u32; 2]> {
     prop_oneof![
         (reg(), reg(), -64i16..64, 0u8..8, any::<i16>()).prop_filter_map(
@@ -162,7 +160,6 @@ fn pair_partner(shadow: &PredecodedShadow, i: usize) -> Option<usize> {
     }
 }
 
-/// `get` answers exactly the fresh slots.
 fn get_matches_slots(shadow: &PredecodedShadow) -> Result<(), TestCaseError> {
     for i in 0..shadow.len() {
         let (insn, stale) = shadow.slot(i).expect("index in range");
@@ -222,8 +219,6 @@ proptest! {
                     }
                 }
                 Op::Refresh { slot, raw } => {
-                    // The op refreshes any slot, fresh or stale. The
-                    // refresh itself keeps the pair whole.
                     let slot = slot % slots;
                     let pc = BASE + 4 * slot as u64;
                     let partner = pair_partner(&shadow, slot);

@@ -1,7 +1,4 @@
-//! Encoding-law tests: re-derive the AltiVec opcode-map geometry
-//! from the mnemonic strings, independently of the enum
-//! discriminants, so a transcription slip must produce two
-//! correlated errors to survive.
+//! The mnemonic strings supply an independent check of the AltiVec opcode map.
 
 use std::collections::BTreeMap;
 
@@ -23,12 +20,9 @@ fn census_law() {
     assert_eq!(VaOp::iter().count(), 14);
     assert_eq!(Fp63Op::iter().count(), 29);
     assert_eq!(Fp59Op::iter().count(), 10);
-    // Mnemonics are unique (a duplicate name would alias two XOs).
     assert_eq!(vx_names().len(), 128);
 }
 
-/// For every mnemonic pair differing only in the `b`/`h` (`w`)
-/// element-width letter, the XOs step by exactly +64 (+128).
 #[test]
 fn width_stride_law() {
     let names = vx_names();
@@ -62,9 +56,6 @@ fn width_stride_law() {
     assert!(checked >= 40, "width law only checked {checked} pairs");
 }
 
-/// For every signed/unsigned pair in the compare, min/max, average,
-/// multiply-odd/even, sum-across, and saturating add/sub families,
-/// signed XO == unsigned XO + 256.
 #[test]
 fn signedness_law() {
     let names = vx_names();
@@ -94,7 +85,6 @@ fn signedness_law() {
     assert!(checked >= 20, "signedness law only checked {checked} pairs");
 }
 
-/// For add/sub families, the saturating XO == the modulo XO + 512.
 #[test]
 fn saturate_law() {
     let names = vx_names();
@@ -112,8 +102,6 @@ fn saturate_law() {
     assert_eq!(checked, 6, "expected exactly the 6 add/sub modulo ops");
 }
 
-/// `1024 | base` resolves to the base op with `rc = true`, and only
-/// for the 13 VXR compare bases.
 #[test]
 fn vxr_rc_pairing_law() {
     let mut vxr = 0usize;
@@ -129,25 +117,17 @@ fn vxr_rc_pairing_law() {
             );
             assert_eq!(VxOp::decode(1024 | base), Some((op, true)));
         }
-        // Every discriminant decodes to itself with rc = false --
-        // including non-VXR ops whose discriminant has bit 10 set
-        // (vand 1028, vor 1156, ...), which must not read as Rc
-        // forms.
+        // Some non-VXR discriminants already have bit 10 set.
         assert_eq!(VxOp::decode(base), Some((op, false)));
     }
     assert_eq!(vxr, 13);
-    // An Rc-bit pattern over a non-compare op rejects outright
-    // unless it collides with a real discriminant (in which case
-    // the direct hit already won above): vrlb (4) has no Rc form
-    // and 1024|4 = 1028 is vand, not "vrlb.".
+    // `1024 | 4` names `vand`, so a direct discriminant match takes precedence.
     assert_eq!(VxOp::decode(1028), Some((VxOp::Vand, false)));
     // A genuinely unassigned XO rejects.
     assert_eq!(VxOp::decode(2046), None);
     assert_eq!(VxOp::decode(1), None);
 }
 
-/// Every op round-trips through `from_xo`; A-form ops additionally
-/// resolve with any FRC value riding in the upper XO bits.
 #[test]
 fn fp63_form_split_law() {
     for op in Fp63Op::iter() {
@@ -170,11 +150,9 @@ fn fp59_round_trip() {
     assert_eq!(Fp59Op::from_xo(23), None);
 }
 
-/// Reserved encoding slots stay rejected: VA XOs 35 and 45 are
-/// unassigned within 0x20..=0x2F, and odd VX positions have no
-/// AltiVec-PEM instruction.
 #[test]
 fn reserved_slots_reject() {
+    // The AltiVec PEM leaves these opcode slots unassigned.
     assert_eq!(VaOp::from_repr(35), None);
     assert_eq!(VaOp::from_repr(45), None);
     for xo in [1u16, 3, 5, 7, 9, 11, 13, 15] {
@@ -182,8 +160,6 @@ fn reserved_slots_reject() {
     }
 }
 
-/// The mnemonic is the lowercase variant name -- spot anchors so a
-/// rename can't silently change rendered text.
 #[test]
 fn mnemonic_serialization_anchors() {
     assert_eq!(<&'static str>::from(VxOp::Vaddubm), "vaddubm");

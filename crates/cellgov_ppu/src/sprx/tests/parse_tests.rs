@@ -1,5 +1,3 @@
-//! PRX parsing: segments, exports, module entry points, and relocation records.
-
 use super::*;
 use crate::sprx::{R_PPC64_ADDR16_HA, R_PPC64_ADDR32};
 

@@ -1,5 +1,3 @@
-//! A segment write that guest memory refuses is a named load error.
-
 use cellgov_mem::{
     ByteRange, DmaView, DmaWindow, DmaWindowChange, GuestAddr, GuestMemory, MemError, PageSize,
     Region, RegisterExpiry, RegisterStore, RegisterWord, StagedWrite, StagingMemory,
@@ -98,11 +96,9 @@ fn a_segment_whose_bss_no_register_file_settles_is_refused_by_name() {
     assert_eq!(load_one(0, 0x10), refusal_at(INSIDE));
 }
 
-/// The first segment and the second segment's file bytes lie outside
-/// [`WINDOW`]; only the second segment's BSS, which starts at the
-/// window's first byte, writes into it.
 #[test]
 fn a_refused_bss_names_its_own_segment_and_its_own_first_byte() {
+    // Only the second segment's BSS overlaps the window.
     let data = elf(
         &[(0x200, 0x800, 8, 8), (0x300, WINDOW.real - 8, 8, 0x10)],
         0x400,

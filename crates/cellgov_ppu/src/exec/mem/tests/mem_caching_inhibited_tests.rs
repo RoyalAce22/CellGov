@@ -356,10 +356,9 @@ fn each_refused_form_runs_in_a_cacheable_view() {
     }
 }
 
-/// The aligned forms the reference console runs in RSX local memory
-/// (`ppu_rsx_aligned_access`), and other forms that the PPE does not refuse.
 #[test]
 fn aligned_accesses_run_in_a_caching_inhibited_view() {
+    // The aligned RSX cases come from the `ppu_rsx_aligned_access` console capture.
     use PpuInstruction as I;
     let mem = [0xA5u8; 0x200];
     let views = [view(&mem, true, None)];
@@ -419,7 +418,6 @@ fn aligned_accesses_run_in_a_caching_inhibited_view() {
             ra: 0,
             rb: 3,
         },
-        // A quadword-aligned lvrx makes no access.
         I::Lvrx {
             vt: 1,
             ra: 0,
@@ -432,8 +430,8 @@ fn aligned_accesses_run_in_a_caching_inhibited_view() {
     }
 }
 
-/// The write refusal comes before the alignment interrupt, as on the PPE
-/// when the page's C bit is 0.
+/// [CBE-Handbook p:290 s:9.10] With C clear, page protection outranks the alignment interrupt due to caching inhibition for fixed-point stores and double-precision stores aligned to a word only.
+/// [CBE-Handbook p:291 s:9.10] With C clear, page protection also outranks the alignment interrupt due to caching inhibition for VSU left and right stores.
 #[test]
 fn a_refused_store_into_a_write_refusing_inhibited_view_faults_as_the_refusal() {
     let mem = [0u8; 0x200];
@@ -456,8 +454,6 @@ fn a_refused_store_into_a_write_refusing_inhibited_view_faults_as_the_refusal() 
     }
 }
 
-/// A view that refuses writes still allows reads, so the load reaches the
-/// alignment check.
 #[test]
 fn a_refused_load_from_a_write_refusing_inhibited_view_takes_the_alignment_interrupt() {
     let mem = [0u8; 0x200];
@@ -473,8 +469,6 @@ fn a_refused_load_from_a_write_refusing_inhibited_view_takes_the_alignment_inter
     assert_eq!(v, ExecuteVerdict::Fault(PpuFault::alignment(EA + 1, false)));
 }
 
-/// An stswx with a zero XER count stores no byte. The same stswx with a
-/// count of 4 takes the alignment interrupt.
 #[test]
 fn a_zero_count_stswx_runs_in_a_caching_inhibited_view() {
     let mem = [0xA5u8; 0x200];
@@ -500,8 +494,6 @@ fn a_zero_count_stswx_runs_in_a_caching_inhibited_view() {
     }
 }
 
-/// The pair faults with r5 unchanged. The batch then runs the two loads
-/// one at a time, and the unaligned load takes the interrupt.
 #[test]
 fn a_fused_pair_with_an_unaligned_inhibited_half_faults() {
     let mem = [0xA5u8; 0x200];
@@ -675,12 +667,11 @@ fn a_store_that_runs_from_a_cacheable_view_into_an_inhibited_one_takes_the_align
     }
 }
 
-/// [CBE-Handbook p:253 s:9.5.8] The PPE refuses an unaligned scalar store
-/// whose operand runs into caching-inhibited storage. No single view holds
-/// the whole operand.
+/// [CBE-Handbook p:253 s:9.5.8] An unaligned scalar store to caching-inhibited storage takes an alignment interrupt.
 #[test]
 fn an_unaligned_store_that_runs_from_a_cacheable_view_into_an_inhibited_one_takes_the_alignment_interrupt(
 ) {
+    // Exercise CellGov's rule when only the trailing bytes lie in the inhibited view.
     use PpuInstruction as I;
     let (low, high) = ([0xA5u8; 0x100], [0xA5u8; 0x100]);
     let views = split_views(&low, &high, true);

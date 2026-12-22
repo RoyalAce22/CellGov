@@ -1,12 +1,8 @@
-//! Each fuzz descriptor whose outcome can be a fault names the fault
-//! classes its producer can raise.
-
 use super::registry::generation_descriptors;
 use super::types::PpuOutcomeClass;
 use crate::instruction::PpuInstruction;
 use crate::PpuFaultClass as C;
 
-/// The fault classes of the descriptor of the instruction `raw` decodes to.
 fn faults(raw: u32) -> &'static [C] {
     let insn = crate::decode::decode(raw).unwrap_or_else(|e| panic!("0x{raw:08x}: {e:?}"));
     insn.fuzz_descriptor(raw).faults

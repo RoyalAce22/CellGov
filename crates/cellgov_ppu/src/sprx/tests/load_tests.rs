@@ -1,5 +1,3 @@
-//! PRX segment loading into guest memory with export and entry-point relocation.
-
 use super::*;
 use crate::sprx::parse_prx;
 
@@ -121,7 +119,6 @@ fn load_test_prx_addr16_lo_and_hi() {
     let loaded = load_prx(&prx, &mut mem, base).unwrap();
     assert_eq!(loaded.relocs_applied, 2);
 
-    // value = 0x1000_0000 + 0x12345678 = 0x2234_5678.
     let addr_lo = (base + 0x58) as usize;
     let lo = u16::from_be_bytes([mem.as_bytes()[addr_lo], mem.as_bytes()[addr_lo + 1]]);
     assert_eq!(lo, 0x5678, "ADDR16_LO mismatch");
@@ -146,7 +143,6 @@ fn load_prx_rejects_out_of_range() {
 
 #[test]
 fn load_prx_rejects_reloc_with_out_of_range_segment() {
-    // value_seg = 0x02 against a 2-entry [text, data] table.
     let mut data = make_test_prx();
     let rel0 = 0x3F0;
     let r_info: u64 = (0x0200u64 << 32) | R_PPC64_ADDR32 as u64;
@@ -240,8 +236,7 @@ fn views<'a>(text: &'a PrxSegment, data: &'a PrxSegment) -> Vec<SegmentView<'a>>
 
 #[test]
 fn applier_supported_types_match_apply_relocations() {
-    // Other errors (overflow, write failure) are fine -- absence of
-    // UnsupportedReloc is the invariant.
+    // This check permits address and write errors. It checks only relocation-type coverage.
     let text = PrxSegment {
         index: 0,
         vaddr: 0,

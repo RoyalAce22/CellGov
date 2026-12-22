@@ -1,6 +1,3 @@
-//! Loader and selection refusals for relocations the applier cannot
-//! address.
-
 use std::collections::BTreeMap;
 
 use crate::prx_loader::{check_loadable, select_import_closure, PruneReason, PrxLoaderError};
@@ -58,7 +55,6 @@ fn parsed_with_segments(
 
 #[test]
 fn a_relocation_naming_no_value_segment_is_refused() {
-    // sym 0xFF00: target segment 0, value segment 0xFF.
     let bytes = with_first_reloc_sym("modffff", "libffff", 0xFF00);
     let err = check_loadable(&bytes).unwrap_err();
     assert!(
@@ -88,9 +84,7 @@ fn a_relocation_past_the_declared_segments_is_refused() {
 
 #[test]
 fn a_relocation_patching_into_a_placeholder_segment_is_refused() {
-    // Text at 0, data at 3, placeholders at 1, 2 and 4. The entry
-    // patches into placeholder 1: an index in range that holds no
-    // bytes.
+    // Placeholder 1 has a valid index but no mapped bytes.
     let parsed = parsed_with_segments(5, 0, 3, 0x0001);
     let err = super::check_relocations_addressable(&parsed).unwrap_err();
     assert_eq!(

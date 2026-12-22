@@ -1,6 +1,4 @@
-//! The cache-block instructions: icbi, dcbst and dcbf fault where a
-//! load of the addressed byte faults, and the touch and data-stream
-//! hints never fault. None of them changes state or emits an effect.
+//! Cache-block and cache-hint instructions at mapped and unmapped addresses.
 
 use crate::exec::test_support::uid;
 use crate::exec::{execute, ExecuteVerdict};

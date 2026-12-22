@@ -1504,8 +1504,6 @@ fn profile_mode_counts_raw_instructions() {
         .any(|((a, b), count)| *a == "Addi" && *b == "Addi" && *count == 1));
 }
 
-/// PPU CAS loop and SPU atomic loop contend on a shared 128-byte
-/// line; counter must equal PPU_N + SPU_N under any interleaving.
 #[test]
 #[cfg_attr(
     not(feature = "ppu-microtests"),

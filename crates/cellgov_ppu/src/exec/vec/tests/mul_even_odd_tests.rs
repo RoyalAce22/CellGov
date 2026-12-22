@@ -133,7 +133,7 @@ fn the_extreme_products_fit_their_double_width_element() {
     );
 }
 
-/// [AltiVec-PEM p:6-101 s:6.2] vmulesb alters no other register; the pages of the other seven say the same.
+/// [AltiVec-PEM p:6-101 s:6.2] `vmulesb` writes only vD.
 #[test]
 fn none_of_the_eight_changes_sat() {
     for start_sat in [false, true] {

@@ -1,4 +1,6 @@
-//! The shared OE / Rc tail: which XER and CR0 bits each flag touches.
+//! The shared updates to XER and CR0 for the OE and Rc bits.
+//!
+//! Facts: `hw.ppu.xer_clear_summary_overflow`.
 
 use super::*;
 
@@ -23,7 +25,7 @@ fn retire_without_oe_leaves_ov_and_so_untouched() {
     assert!(s.xer_so());
 }
 
-/// [PPC-Book1 p:32 s:3.2.2] OE=1 with no overflow writes OV to 0; SO stays set until mtspr or mcrxr clears it.
+/// [PPC-Book1 p:32 s:3.2.2] With OE set, an operation without overflow clears OV and preserves SO.
 #[test]
 fn retire_with_oe_false_clears_ov_but_keeps_so_sticky() {
     let mut s = PpuState::new();

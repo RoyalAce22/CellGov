@@ -94,8 +94,6 @@ fn assert_fuses(code: &[u32], at: u64) {
     );
 }
 
-/// The addi in its raw form and in its quickened li form, after an
-/// instruction that writes the mtlr source and after one that does not.
 #[test]
 fn the_pair_runs_and_times_as_the_two_instructions() {
     for first in [ADDI_R3, ADDI_R0] {

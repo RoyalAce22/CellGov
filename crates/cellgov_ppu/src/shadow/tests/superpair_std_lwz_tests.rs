@@ -18,11 +18,6 @@ fn lwz_raw(rt: u32, ra: u32, d: i16) -> u32 {
     (32 << 26) | (rt << 21) | (ra << 16) | u32::from(d as u16)
 }
 
-/// Each of these pairs fuses:
-/// - a load off r1
-/// - a load off another base
-/// - a load with base 0
-/// - a load into the stored register
 #[test]
 fn a_std_off_r1_and_a_lwz_fuse() {
     for (rs, rt, ra) in [(5u8, 6u8, 1u8), (5, 6, 9), (5, 6, 0), (5, 5, 1)] {

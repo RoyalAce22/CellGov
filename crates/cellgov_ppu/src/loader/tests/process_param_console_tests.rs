@@ -1,8 +1,4 @@
-//! The process-param record and the function descriptors, held to the
-//! `elf_process_param` capture from the reference console: the record as
-//! the console's loader mapped it, the packed descriptor at `e_entry`
-//! the process started through, and `main`'s descriptor as the toolchain
-//! emitted it.
+//! Process parameters and function descriptors from the `elf_process_param` console capture.
 
 use super::*;
 use cellgov_ps3_abi::format::elf::{
@@ -10,7 +6,6 @@ use cellgov_ps3_abi::format::elf::{
     SYS_PROCESS_PARAM_MAGIC, SYS_PROCESS_PARAM_SDK_VERSION_UNKNOWN,
 };
 
-/// The probe's payload, as big-endian u32 words.
 fn words(probe: &str) -> Vec<u32> {
     let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
@@ -49,9 +44,6 @@ fn elf_with_record(record_addr: u32, record: &[u32]) -> Vec<u8> {
     data
 }
 
-/// The record the console mapped carries the magic and the size CellGov
-/// names, and CellGov's loader reads every field of it as the console's
-/// loader placed it.
 #[test]
 fn the_loader_reads_the_record_the_console_mapped() {
     let w = words("elf_process_param");
@@ -82,9 +74,6 @@ fn the_loader_reads_the_record_the_console_mapped() {
     );
 }
 
-/// sys_process_get_sdk_version answered the record's own SDK word, and
-/// the sentinel for the process linked without a record: the value the
-/// boot path hands LV2 in each case.
 #[test]
 fn the_sdk_version_answer_is_the_record_s_or_the_sentinel() {
     let with = words("elf_process_param");
@@ -98,8 +87,6 @@ fn the_sdk_version_answer_is_the_record_s_or_the_sentinel() {
     );
 }
 
-/// The console started the process through the packed descriptor at
-/// `e_entry`: its code word names the code the process ran.
 #[test]
 fn the_console_starts_through_the_packed_entry_descriptor() {
     let w = words("elf_process_param");
@@ -117,12 +104,9 @@ fn the_console_starts_through_the_packed_entry_descriptor() {
     );
 }
 
-/// The toolchain emitted `main`'s descriptor as three doublewords: the
-/// code address and the TOC the function ran under, then, in the place
-/// of the environment, the packed pair of the same two words, so a
-/// pointer 16 bytes in names a packed descriptor.
 #[test]
 fn main_s_descriptor_is_three_doublewords_ending_in_the_packed_pair() {
+    // In the `elf_process_param` capture, the toolchain uses the environment slot for the packed address and TOC.
     let w = words("elf_process_param");
     let desc = &w[21..27];
     let dword = |at: usize| u64::from(desc[at / 4]) << 32 | u64::from(desc[at / 4 + 1]);

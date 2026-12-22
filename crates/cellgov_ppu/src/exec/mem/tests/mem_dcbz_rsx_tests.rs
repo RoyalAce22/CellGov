@@ -61,8 +61,7 @@ fn zeroed(block: u64) -> Vec<(u64, Vec<u8>)> {
         .collect()
 }
 
-/// [CBE-Handbook p:253 s:9.5.8] A dcbz to caching-inhibited storage takes
-/// an alignment interrupt; the RSX window is caching-inhibited.
+/// [CBE-Handbook p:253 s:9.5.8] `dcbz` takes an alignment interrupt in caching-inhibited storage.
 /// [PPC-Book3 p:70 s:5.5.8] The DAR holds the effective address the
 /// instruction computed.
 #[test]
@@ -114,7 +113,6 @@ fn a_dcbz_at_the_first_or_last_byte_of_the_rsx_window_takes_the_alignment_fault(
     }
 }
 
-/// An untranslated page has no caching attribute.
 /// [CBE-Handbook p:290 s:9.10] A page-fault data storage interrupt ranks
 /// above an alignment interrupt for caching-inhibited storage.
 /// [PPC-Book3 p:67 s:5.5.3] For a cache-management instruction the DAR
@@ -167,9 +165,7 @@ fn a_dcbz_into_a_caching_inhibited_view_outside_the_rsx_window_takes_the_alignme
 const NEIGHBOUR_CACHEABLE: u64 = 0x0001_0000;
 const NEIGHBOUR_INHIBITED: u64 = 0x0001_0100;
 
-/// Runs one dcbz at `target` over a cacheable view followed by a
-/// caching-inhibited one, each 0x100 bytes. The runtime hands the PPU
-/// every region at once.
+/// Runs `dcbz` over adjacent cacheable and caching-inhibited views of 0x100 bytes each.
 fn dcbz_beside(target: u64) -> (ExecuteVerdict, PpuState, Vec<Effect>) {
     let (low, high) = ([0xEEu8; 0x100], [0xEEu8; 0x100]);
     let views = [

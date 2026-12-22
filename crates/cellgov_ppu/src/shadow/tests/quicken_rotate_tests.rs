@@ -121,8 +121,7 @@ fn rotlwi_is_rlwinm_mask_with_the_full_word_mask() {
     assert_eq!(result(quick, 0xFFFF_FFFF_1234_5678), 0x3456_7812);
 }
 
-/// [PPC-Book1 p:160 s:B.7.2 Table 10] srwi 4 == rlwinm 28,4,31;
-/// clrlwi 0 == rlwinm 0,0,31; slwi 4 == rlwinm 4,0,27.
+/// [PPC-Book1 p:160 s:B.7.2 Table 10] These `rlwinm` encodings are the extended mnemonics `srwi`, `clrlwi` and `slwi`.
 #[test]
 fn the_named_rotate_forms_still_match_first() {
     let rlwinm = |sh, mb, me| I::Rlwinm {

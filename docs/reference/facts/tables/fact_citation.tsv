@@ -414,6 +414,7 @@ hw.ppu.usermsr.4	`ppu_user_msr`
 hw.ppu.usermsr.5	`ppu_user_msr`
 hw.ppu.vscr_defined_bits.1	`ppu_vscr_sat`
 hw.ppu.vscr_defined_bits.2	`ppu_vscr_sat`
+hw.ppu.xer_clear_summary_overflow	[PPC-Book1 p:32 s:3.2.2]
 hw.ppu_branch.32_bit_mode_addresses.1	[PPC-Book1 p:15 s:1.12]
 hw.ppu_branch.32_bit_mode_addresses.2	[PPC-Book1 p:15 s:1.12]
 hw.ppu_branch.32_bit_mode_addresses.3	[PPC-Book1 p:15 s:1.12]
@@ -445,6 +446,7 @@ hw.ppu_branch.msr_on_a_mode_switch.4	[PPC-Book3 p:4 s:1.6.1]
 hw.ppu_branch.mtmsr_preserves_high_word	[PPC-Book3 p:91 s:8.3]
 hw.ppu_branch.offset_real_mode.1	[PPC-Book3 p:30 s:4.2.6.2]
 hw.ppu_branch.or_medium_priority_hint	[PPC-Book1 p:65 s:3.3.11]
+hw.ppu_branch.problem_state_hypercall	[PPC-Book3 p:12 s:2.3.1]
 hw.ppu_branch.real_addressing_mode.1	[PPC-Book3 p:29 s:4.2.6]
 hw.ppu_branch.system_call_interrupt_entry	[PPC-Book3 p:73 s:5.5.13]
 hw.ppu_interrupt.interrupt_priority.1	[PPC-Book3 p:76 s:5.8]
@@ -475,6 +477,7 @@ hw.ppu_storage.caching_inhibited_accesses.6	`ppu_issue_touch_inhibited_wait`
 hw.ppu_storage.caching_inhibited_accesses.7	`ppu_issue_inhibited_store_pending`
 hw.ppu_storage.caching_inhibited_accesses.8	`ppu_issue_inhibited_store_order`
 hw.ppu_storage.caching_inhibited_accesses.9	`ppu_issue_inhibited_store_order`
+hw.ppu_storage.ciu_cache_inhibit_route	[CBE-Handbook p:134 s:6.1.2.2]
 hw.ppu_storage.data_cache_block_flushes.1	[CBE-Handbook p:147 s:6.1.6.5]
 hw.ppu_storage.data_cache_block_flushes.10	`ppu_issue_dcbf_miss_sync`
 hw.ppu_storage.data_cache_block_flushes.11	`ppu_issue_dcbf_miss_barrier_near`
@@ -563,6 +566,8 @@ hw.ppu_storage.data_prefetch_engine.6	`ppu_issue_touch_load_wait`
 hw.ppu_storage.data_prefetch_engine.7	`ppu_issue_touch_miss_wait`
 hw.ppu_storage.data_prefetch_engine.8	`ppu_issue_touch_run`
 hw.ppu_storage.data_prefetch_engine.9	`ppu_issue_touch_run`
+hw.ppu_storage.eib_cacheable_read	[CBE-Handbook p:208 s:8.4.1.1]
+hw.ppu_storage.eib_caching_inhibited_length	[CBE-Handbook p:208 s:8.4.1.1]
 hw.ppu_storage.l1_data_cache.1	[CBE-Handbook p:135 s:6.1]
 hw.ppu_storage.l1_data_cache.10	`ppu_issue_touch_queue`
 hw.ppu_storage.l1_data_cache.11	`ppu_issue_touch_queue`
@@ -714,6 +719,8 @@ hw.ppu_storage.memory.5	`ppu_issue_touch_block_load`
 hw.ppu_storage.memory.6	`ppu_issue_touch_block_load`
 hw.ppu_storage.multiple_pair.intervening_addi	`ppu_issue_multiple_pair_addi`
 hw.ppu_storage.multiple_pair.trailing_addi	`ppu_issue_multiple_pair_addi`
+hw.ppu_storage.ncu_lwsync_done	[CBE-Handbook p:795 s:C.3.5]
+hw.ppu_storage.ncu_sync_done	[CBE-Handbook p:795 s:C.3.5]
 hw.ppu_storage.shared_caches.ppe_threads	[CBE-Handbook p:131 s:6.1]
 hw.ppu_storage.storage_barriers.1	[CBE-Handbook p:722 s:A.1.2]
 hw.ppu_storage.storage_barriers.10	`ppu_issue_barrier_forms`
@@ -972,6 +979,8 @@ hw.ppu_timing.vsu_issue_queue.6	`ppu_issue_viq_depth`
 hw.ppu_timing.vsu_issue_queue.7	`ppu_issue_viq_spaced`
 hw.ppu_timing.vsu_issue_queue.8	`ppu_issue_viq_depth`
 hw.ppu_timing.vsu_issue_queue.9	`ppu_issue_vscr_miss`
+hw.ppu_timing.vsu_load_target_buffer	[CBE-Handbook p:757 s:A.6.2]
+hw.ppu_timing.vsu_store_lsu_issue	[CBE-Handbook p:756 s:A.6.2]
 hw.ppu_translation.aliases.1	[PPC-Book2 p:7 s:1.7]
 hw.ppu_translation.aliases.2	[CBE-Handbook p:138 s:6.1.3.10]
 hw.ppu_translation.cache_management_instructions.1	[PPC-Book2 p:18 s:3.2]
@@ -994,6 +1003,8 @@ hw.ppu_translation.storage_interrupt_order.5	[CBE-Handbook p:290 s:9.10]
 hw.ppu_translation.storage_interrupt_order.6	[CBE-Handbook p:90 s:4.2.6.8]
 hw.ppu_translation.storage_protection.1	[PPC-Book3 p:45 s:4.10.1]
 hw.ppu_translation.storage_protection.2	[PPC-Book3 p:67 s:5.5.3]
+hw.ppu_vector.graphics_rounding	[CBE-Handbook p:744 s:A.3.3]
+hw.ppu_vector.graphics_special_values	[CBE-Handbook p:744 s:A.3.3]
 hw.ppu_vector.vector_element_loads.1	[AltiVec-PEM p:6-14 s:6.2]
 hw.ppu_vector.vector_element_loads.2	[AltiVec-PEM p:6-16 s:6.2]
 hw.ppu_vector.vector_element_loads.3	[AltiVec-PEM p:6-17 s:6.2]

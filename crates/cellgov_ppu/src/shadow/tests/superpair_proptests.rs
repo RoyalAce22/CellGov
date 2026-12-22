@@ -41,7 +41,6 @@ fn halfword() -> impl Strategy<Value = u16> {
     ]
 }
 
-/// Instruction pairs every fusion rule accepts, one arm per rule.
 fn fusable_pair() -> impl Strategy<Value = (PpuInstruction, PpuInstruction)> {
     prop_oneof![
         (
@@ -263,7 +262,6 @@ fn fusable_pair() -> impl Strategy<Value = (PpuInstruction, PpuInstruction)> {
                 },
             )
         ),
-        // The shadow quickens a bclr to Blr only when BO is 1z1zz.
         (
             reg(),
             reg(),
@@ -286,8 +284,6 @@ fn fusable_pair() -> impl Strategy<Value = (PpuInstruction, PpuInstruction)> {
                 (addi, bc(bo, bi, off))
             }
         ),
-        // The second half takes the form the shadow gives it: quickened when
-        // a quickening matches, raw otherwise.
         (
             reg(),
             ds_displacement(),
@@ -436,8 +432,9 @@ fn fusable_pair() -> impl Strategy<Value = (PpuInstruction, PpuInstruction)> {
                     },
                 )
             }),
-        // The or takes the form the shadow gives it; half the cases are
-        // `mr` shapes. The b reaches the whole I-form range.
+        // About half the cases set RS = RB explicitly so `or` can quicken
+        // to `Mr` when Rc is clear and RA differs from RS. The branch generator
+        // covers the full I-form range.
         (
             reg(),
             reg(),
@@ -493,8 +490,7 @@ fn fusable_pair() -> impl Strategy<Value = (PpuInstruction, PpuInstruction)> {
                     },
                 )
             }),
-        // The addi takes the form the shadow gives it: li when RA is 0.
-        // RA is 0 in about half the cases, so every run covers the li form.
+        // A zero base in about half the cases exercises `li`.
         (reg(), reg(), prop_oneof![Just(0u8), reg()], any::<i16>()).prop_map(
             |(rs, rt, ra, imm)| {
                 let addi = PpuInstruction::Addi { rt, ra, imm };
@@ -609,7 +605,6 @@ fn fusable_pair() -> impl Strategy<Value = (PpuInstruction, PpuInstruction)> {
             reg()
         )
             .prop_map(|(or, bo, bi)| (or, PpuInstruction::Bcctr { bo, bi, link: true })),
-        // The addi takes the form the shadow gives it: li when RA is 0.
         (
             reg(),
             ds_displacement(),
@@ -654,12 +649,8 @@ fn word_at(mem: &[u8], ea: u64) -> Option<i32> {
     Some(i32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
 }
 
-/// Aim a compare at the value it will see, plus `nudge`, so an
-/// off-by-one in the fused compare changes the condition register. A
-/// random immediate meets a random operand too rarely for that. The
-/// compare is the second half of `lwz; cmpwi`. It is the first half of
-/// `cmpd; nor` and of each compare-and-`bc` pair. Thus either slot may
-/// hold the changed instruction.
+/// Places a compare operand near the other operand so an off-by-one
+/// can change the condition register. Either half can hold the compare.
 fn aim_compare(
     a: PpuInstruction,
     b: PpuInstruction,
@@ -801,9 +792,8 @@ pub(super) fn check_pair(
 }
 
 proptest! {
-    // Seven of the forty arms are compares that need an aimed
-    // operand to show an off-by-one. Four times the default count
-    // makes one such case near certain per run.
+    // Only seven arms use an aimed compare. Increase the case count so a
+    // run is likely to exercise at least one.
     #![proptest_config(ProptestConfig::with_cases(1024))]
 
     #[test]

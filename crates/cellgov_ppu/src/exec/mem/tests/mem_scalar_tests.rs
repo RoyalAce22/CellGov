@@ -5,8 +5,7 @@ use super::*;
 
 #[test]
 fn lfsux_with_ra_index_equal_to_frt_index_is_a_valid_form() {
-    // RA and FRT index different register files, so r3 as the base
-    // and f3 as the target is a valid encoding; only RA=0 is not.
+    // The matching indices name registers in separate files: r3 is the base and f3 is the target.
     let mut mem = vec![0u8; 0x100];
     mem[0x20..0x24].copy_from_slice(&1.5f32.to_bits().to_be_bytes());
     let mut s = PpuState::new();
@@ -87,8 +86,7 @@ fn stwu_buffer_full_leaves_ra_unchanged() {
 fn ldux_fault_leaves_both_rt_and_ra_unchanged() {
     let mem = vec![0u8; 0x40];
     let mut s = PpuState::new();
-    // RB is nonzero so EA differs from RA; a writeback ahead of the
-    // load result would show as RA == EA.
+    // Use a nonzero RB so an early writeback to RA is visible.
     s.set_gpr(3, 0x1111);
     s.set_gpr(4, 0x1000_0000);
     s.set_gpr(5, 0x40);

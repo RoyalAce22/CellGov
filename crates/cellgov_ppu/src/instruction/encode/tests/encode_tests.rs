@@ -13,8 +13,7 @@ const NOP: I = I::Ori {
     imm: 0,
 };
 
-/// Floor on the witnessed kinds. The decoder produces well over this
-/// many; a collapse means the descriptor scan stopped finding words.
+/// Minimum number of kinds the descriptor scan must reach.
 const MIN_WITNESSED_KINDS: usize = 180;
 
 fn witnesses() -> Vec<(u32, I)> {
@@ -61,11 +60,9 @@ fn a_witness_re_encodes_to_itself_less_its_reserved_bits_or_is_an_alias() {
     }
 }
 
-/// A flip inside `reserved_bits` keeps the instruction. A flip outside
-/// it changes the decode, or lands on the other spelling of the same
-/// instruction.
 #[test]
 fn reserved_bits_are_exactly_the_bits_the_decoder_does_not_read() {
+    // A nonreserved flip can select another spelling of the same instruction.
     let mut reserved_flips = 0usize;
     for (raw, insn) in witnesses() {
         let reserved = reserved_bits(&insn);

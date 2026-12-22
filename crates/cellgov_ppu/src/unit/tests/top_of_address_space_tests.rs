@@ -1,6 +1,4 @@
-//! A branch to the last word of the 64-bit address space faults the
-//! thread with the instruction storage interrupt. No fetch run that the unit
-//! publishes wraps past the top of the address space.
+//! Checks fetch faults and effect ranges at the last word of the address space.
 //!
 //! [PPC-Book1 p:15 s:1.12.2] instructions are four bytes and
 //! word-aligned, and each sequential fetch computes an effective address.

@@ -55,7 +55,6 @@ fn record(name: &str, step: u64, writes: Vec<(u64, Vec<u8>)>) -> HleCallRecord {
     }
 }
 
-/// Every event, with I/O failures surfaced as a panic.
 fn events(bytes: &[u8]) -> Vec<HleTraceEvent> {
     HleTraceReader::new(bytes)
         .unwrap()
@@ -147,7 +146,6 @@ fn garbage_before_a_record_is_skipped_and_counted() {
 fn a_corrupt_record_is_dropped_and_the_next_one_read() {
     let mut bytes = header();
     encode_record(&mut bytes, &record("before", 0x100, Vec::new()));
-    // A record whose name length exceeds the cap.
     let mut corrupt = Vec::new();
     encode_record(&mut corrupt, &record("x", 0x200, Vec::new()));
     corrupt[4 + 8 + 8 + 4 + 4..4 + 8 + 8 + 4 + 4 + 4].copy_from_slice(&0xFFFF_u32.to_le_bytes());
@@ -238,7 +236,6 @@ fn writes_into_finds_only_records_writing_to_the_range() {
     assert!(!record("noop_a", 0x100, Vec::new()).writes_into(0x101e_3cb8, 1));
     assert!(!unrelated.writes_into(0x101e_3cb8, 1));
     assert!(target.writes_into(0x101e_3cb8, 1));
-    // A mid-write byte, and a range ending exactly where the write starts.
     assert!(target.writes_into(0x101e_3cba, 1));
     assert!(!target.writes_into(0x101e_3cb0, 8));
     assert!(target.writes_into(0x101e_3cb0, 9));
@@ -252,8 +249,7 @@ fn the_tally_ranks_by_writes_then_calls() {
         record("few", 1, vec![(0, vec![0])]),
         record("many", 2, vec![(0, vec![0]), (4, vec![0])]),
         record("few", 3, Vec::new()),
-        // Sorts ahead of "few" by name, so only the call count puts it
-        // after.
+        // Keep the name order opposite to the call-count order.
         record("alone", 4, vec![(0, vec![0])]),
     ] {
         tally.add(&rec);

@@ -59,7 +59,6 @@ fn refresh_clears_stale_and_updates_slot() {
 
     let new_raw = li_raw(3, 99);
     let insn = shadow.refresh(0, new_raw);
-    // Quickening applies: addi r3, r0, 99 => Li.
     assert_eq!(insn, Some(Some(PpuInstruction::Li { rt: 3, imm: 99 })));
     assert!(shadow.get(0).is_some());
 }
@@ -98,18 +97,14 @@ fn invalidate_partial_byte_within_slot_stales_that_slot() {
 
 #[test]
 fn invalidate_just_consumed_widens_to_super_pair_head() {
-    // lwz + cmpwi fused at slot 0, Consumed at slot 4. Invalidating
-    // only the Consumed slot must widen to include the head;
-    // otherwise the head's fused dispatch would still execute (firing
-    // both the lwz and the cmpwi) and the freshly-written instruction
-    // at slot 4 would also execute -- a double-execute.
+    // A fresh fused head could execute the old second word and skip its
+    // replacement.
     let mut shadow = build_from_words(0, &[lwz_raw(3, 1, 8), cmpwi_raw(0, 3, 42)]);
     assert!(matches!(
         shadow.get(0),
         Some(PpuInstruction::Fused(FusedPair::LwzCmpwi { .. }))
     ));
     assert_eq!(shadow.get(4), Some(PpuInstruction::Consumed));
-    // Invalidate only slot 4 (byte range [4..8)).
     shadow.invalidate_range(4, 4);
     assert!(
         shadow.get(0).is_none(),
@@ -120,14 +115,12 @@ fn invalidate_just_consumed_widens_to_super_pair_head() {
 
 #[test]
 fn invalidate_just_super_pair_head_widens_to_consumed() {
-    // No fresh Consumed outlives the fused head it belongs to.
     let mut shadow = build_from_words(0, &[lwz_raw(3, 1, 8), cmpwi_raw(0, 3, 42)]);
     assert!(matches!(
         shadow.get(0),
         Some(PpuInstruction::Fused(FusedPair::LwzCmpwi { .. }))
     ));
     assert_eq!(shadow.get(4), Some(PpuInstruction::Consumed));
-    // Invalidate only slot 0 (byte range [0..4)).
     shadow.invalidate_range(0, 4);
     assert!(shadow.get(0).is_none());
     assert!(
@@ -138,9 +131,6 @@ fn invalidate_just_super_pair_head_widens_to_consumed() {
 
 #[test]
 fn invalidate_partner_widening_preserves_unrelated_pairs() {
-    // Two adjacent pairs at slots 0..2 and 2..4. Invalidating only
-    // slot 1 (the Consumed of pair A) must widen to slot 0 (head of
-    // pair A) but not touch pair B at slots 2..4.
     let mut shadow = build_from_words(
         0,
         &[
@@ -160,7 +150,6 @@ fn invalidate_partner_widening_preserves_unrelated_pairs() {
         Some(PpuInstruction::Fused(FusedPair::LiStw { .. }))
     ));
     assert_eq!(shadow.get(12), Some(PpuInstruction::Consumed));
-    // Invalidate only slot 1 (the Consumed at byte 4).
     shadow.invalidate_range(4, 4);
     assert!(shadow.get(0).is_none(), "pair A head must be staled");
     assert!(shadow.get(4).is_none(), "pair A Consumed must be staled");

@@ -12,8 +12,6 @@ fn addi_raw(rt: u32, ra: u32, imm: i16) -> u32 {
     (14 << 26) | (rt << 21) | (ra << 16) | u32::from(imm as u16)
 }
 
-/// A plain `bc` (BO 00100) and a `bdnz` (BO 10000), which the shadow
-/// quickens, both fuse.
 #[test]
 fn addi_fuses_with_bc() {
     for bo in [0b00100u8, 0b10000] {
@@ -34,8 +32,7 @@ fn addi_fuses_with_bc() {
     }
 }
 
-/// [PPC-Book1 p:51 s:3.3.8] addi with RA = 0 adds to 0, and the shadow
-/// quickens it to `li`. The pair keeps RA = 0.
+/// [PPC-Book1 p:51 s:3.3.8] With RA = 0, `addi` adds the immediate to zero.
 #[test]
 fn li_fuses_with_bc_as_an_addi_from_zero() {
     let shadow = build_from_words(0, &[addi_raw(5, 0, -3), bc_raw(0b01100, 2, 8)]);
@@ -54,7 +51,6 @@ fn li_fuses_with_bc_as_an_addi_from_zero() {
 
 #[test]
 fn a_linking_or_absolute_bc_does_not_fuse() {
-    // bc with LK = 1, then bc with AA = 1.
     for second in [bc_raw(0b01100, 2, 8) | 1, bc_raw(0b01100, 2, 8) | 2] {
         let shadow = build_from_words(0, &[addi_raw(5, 6, -3), second]);
         assert_eq!(
@@ -101,17 +97,16 @@ fn run_bdnz(ctr: u64) -> (ExecuteVerdict, u64, u64, u64) {
     (verdict, state.pc, state.gpr[5], state.ctr())
 }
 
-/// [PPC-Book1 p:51 s:3.3.8] addi writes (RA) + EXTS(SI). [PPC-Book1 p:24
-/// s:2.4] bdnz decrements CTR and branches while it is not 0, to the bc
-/// slot (0x1004) minus 8.
+/// [PPC-Book1 p:51 s:3.3.8] With RA nonzero, `addi` adds the sign-extended immediate to that register's contents.
+/// [PPC-Book1 p:24 s:2.4] In 64-bit mode, `bdnz` decrements CTR and branches if the result is nonzero.
 #[test]
 fn the_addi_writes_its_sum_and_the_bdnz_counts_down() {
+    // The branch offset is relative to the second instruction at 0x1004.
     assert_eq!(run_bdnz(2), (ExecuteVerdict::Branch, 0xFFC, 7, 1));
     assert_eq!(run_bdnz(1), (ExecuteVerdict::Continue, 0x1000, 7, 0));
 }
 
-/// [PPC-Book1 p:51 s:3.3.8] with RA = 0 the addi adds its immediate to 0.
-/// The fused `li; bc` writes the immediate and times as the `li` does.
+/// [PPC-Book1 p:51 s:3.3.8] With RA = 0, `addi` adds the immediate to zero.
 #[test]
 fn a_fused_li_bc_ignores_r0() {
     let pair = I::Fused(FusedPair::AddiBc {

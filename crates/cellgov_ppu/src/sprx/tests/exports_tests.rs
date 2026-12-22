@@ -9,7 +9,6 @@ const PARSE_PRX_SHORT_STUB_TABLE: &[u8] = include_bytes!(concat!(
     "/tests/fixtures/loader_fuzz/parse_prx_short_stub_table.bin"
 ));
 
-/// The same shape reached through the function-map builder.
 const FUNCMAP_BUILD_SHORT_STUB_TABLE: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/fixtures/loader_fuzz/funcmap_build_short_stub_table.bin"

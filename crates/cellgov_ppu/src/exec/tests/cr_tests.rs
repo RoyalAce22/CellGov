@@ -101,8 +101,6 @@ fn cr_logical_ops_match_their_truth_tables() {
 
 #[test]
 fn crnor_self_alias_is_crnot() {
-    // The PowerPC `crnot BT, BA` mnemonic decomposes into
-    // `crnor BT, BA, BA`, inverting bit BA into BT.
     // [PPC-Book1 p:155 s:B.3] crnot bx,by == crnor bx,by,by.
     let mut s = fresh();
     s.set_cr_bit(29, true);

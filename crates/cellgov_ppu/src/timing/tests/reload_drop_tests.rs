@@ -64,7 +64,6 @@ fn an_l2_eviction_of_a_line_on_its_way_keeps_its_reload_out_of_the_l1() {
     assert_eq!(caches.holds(LINE_A, LINE_A), (false, false));
 }
 
-/// Line `i` of `LINE_A`'s L1 set.
 const fn in_set(i: u64) -> u64 {
     LINE_A + i * SET_STRIDE
 }

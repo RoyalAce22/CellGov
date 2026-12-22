@@ -1,6 +1,4 @@
-//! A load that needs several sourced words of one reader gets each of
-//! them in one batch, and a load that runs past its last sourced word
-//! stops at the first byte no word holds.
+//! Checks batch reads at the boundaries of sourced words.
 
 use crate::fault_codes::FAULT_UNMODELLED_STORAGE;
 use crate::mmu::Partition;

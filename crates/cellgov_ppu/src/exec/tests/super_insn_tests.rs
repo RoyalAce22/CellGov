@@ -310,11 +310,6 @@ fn li_stw_emits_store_effect() {
 
 #[test]
 fn li_stw_stores_low_32_bits_only() {
-    // LiStw with imm=-1 sign-extends to 0xFFFF_FFFF_FFFF_FFFF in
-    // RT, but stw must store only the low 32 bits. Locks the
-    // implicit `buffer_store(_, _, _, 4, val)` low-bytes
-    // contract so a future change cannot silently store the
-    // sign-extended high half.
     let mut s = PpuState::new();
     s.set_gpr(1, 0x1000);
     let mut effects = Vec::new();
@@ -358,7 +353,6 @@ fn cmpw_zero_propagates_xer_so() {
     s.set_gpr(3, 0);
     s.set_xer_ov(true); // set sticky SO
     exec_no_mem(&PpuInstruction::CmpwZero { bf: 0, ra: 3 }, &mut s);
-    // EQ + SO = 0b0010 | 0b0001 = 0b0011.
     assert_eq!(s.cr_field(0), 0b0011);
 }
 
@@ -383,7 +377,6 @@ fn lwz_cmpwi_propagates_xer_so() {
         &mem,
         &mut effects,
     );
-    // LT + SO.
     assert_eq!(s.cr_field(2), 0b1001);
 }
 
@@ -452,7 +445,6 @@ fn cmpwi_bc_negative_target_offset_branches_backward() {
         &mut s,
     );
     assert_eq!(v, ExecuteVerdict::Branch);
-    // Target is (super + 4) + offset = 0x2004 + (-16) = 0x1FF4.
     assert_eq!(s.pc, 0x1FF4);
 }
 
@@ -524,7 +516,6 @@ fn li_loads_sign_extended_immediate() {
 
 #[test]
 fn mr_copies_full_64_bits() {
-    // mr ra, rs is or ra, rs, rs -- RA <- (RS), full 64 bits.
     let mut s = PpuState::new();
     s.set_gpr(4, 0xDEAD_BEEF_CAFE_BABE);
     s.set_gpr(3, 0);
@@ -535,9 +526,6 @@ fn mr_copies_full_64_bits() {
 
 #[test]
 fn mr_same_register_is_identity() {
-    // or rs, rs, rs with RA == RS is a self-copy; semantics equal
-    // the no-op transform but the executor must still leave the
-    // value unchanged rather than zeroing it.
     let mut s = PpuState::new();
     s.set_gpr(7, 0x1234_5678_9ABC_DEF0);
     exec_no_mem(&PpuInstruction::Mr { ra: 7, rs: 7 }, &mut s);
@@ -546,8 +534,6 @@ fn mr_same_register_is_identity() {
 
 #[test]
 fn nop_advances_nia_no_state_change() {
-    // ori 0, 0, 0 -- no architected state change. Verifies Continue
-    // verdict and that no GPR / CR / XER / LR moved.
     let mut s = PpuState::new();
     for i in 0..32 {
         s.set_gpr(i, i as u64 * 0x0101_0101_0101_0101);
@@ -574,8 +560,6 @@ fn slwi_n1_shifts_low_32_then_zero_extends() {
     let mut s = PpuState::new();
     s.set_gpr(4, 0xFFFF_FFFF_8000_0001);
     exec_no_mem(&PpuInstruction::Slwi { ra: 3, rs: 4, n: 1 }, &mut s);
-    // Low 32 bits 0x8000_0001 << 1 = 0x0000_0002 (high bit dropped
-    // off the 32-bit edge), zero-extended.
     assert_eq!(s.gpr[3], 0x0000_0002);
 }
 
@@ -591,7 +575,6 @@ fn slwi_n31_keeps_only_low_bit() {
         },
         &mut s,
     );
-    // Low 32 bits all-ones << 31 = 0x8000_0000.
     assert_eq!(s.gpr[3], 0x8000_0000);
 }
 
@@ -600,8 +583,6 @@ fn srwi_n1_shifts_low_32_unsigned() {
     let mut s = PpuState::new();
     s.set_gpr(4, 0xFFFF_FFFF_8000_0001);
     exec_no_mem(&PpuInstruction::Srwi { ra: 3, rs: 4, n: 1 }, &mut s);
-    // Low 32 bits 0x8000_0001 >> 1 = 0x4000_0000 (unsigned, the
-    // high 32 bits of RS are ignored).
     assert_eq!(s.gpr[3], 0x4000_0000);
 }
 
@@ -622,8 +603,6 @@ fn srwi_n31_isolates_top_bit_of_low_word() {
 
 #[test]
 fn clrlwi_n0_zero_extends_low_32() {
-    // clrlwi ra, rs, 0 == rlwinm ra, rs, 0, 0, 31: keep the low
-    // 32 bits, zero-extend; the high 32 bits of RS are discarded.
     let mut s = PpuState::new();
     s.set_gpr(4, 0xFFFF_FFFF_DEAD_BEEF);
     exec_no_mem(&PpuInstruction::Clrlwi { ra: 3, rs: 4, n: 0 }, &mut s);
@@ -632,7 +611,6 @@ fn clrlwi_n0_zero_extends_low_32() {
 
 #[test]
 fn clrlwi_n31_keeps_only_low_bit() {
-    // clrlwi ra, rs, 31: only bit 31 of the low word survives.
     let mut s = PpuState::new();
     s.set_gpr(4, 0xFFFF_FFFF_FFFF_FFFF);
     exec_no_mem(
@@ -648,8 +626,6 @@ fn clrlwi_n31_keeps_only_low_bit() {
 
 #[test]
 fn sldi_n1_doubles_full_64_bits() {
-    // sldi ra, rs, 1 == rldicr ra, rs, 1, 62: shift left by 1
-    // across the full 64-bit word.
     let mut s = PpuState::new();
     s.set_gpr(4, 0x4000_0000_0000_0001);
     exec_no_mem(&PpuInstruction::Sldi { ra: 3, rs: 4, n: 1 }, &mut s);
@@ -658,8 +634,6 @@ fn sldi_n1_doubles_full_64_bits() {
 
 #[test]
 fn srdi_n1_halves_full_64_bits_unsigned() {
-    // srdi ra, rs, 1 == rldicl ra, rs, 63, 1: logical shift right
-    // by 1 across all 64 bits.
     let mut s = PpuState::new();
     s.set_gpr(4, 0x8000_0000_0000_0002);
     exec_no_mem(&PpuInstruction::Srdi { ra: 3, rs: 4, n: 1 }, &mut s);
@@ -668,8 +642,6 @@ fn srdi_n1_halves_full_64_bits_unsigned() {
 
 #[test]
 fn mflr_stw_writes_lr_then_stores_low_32_bits() {
-    // mflr rt then stw rt, off(ra): rt gets full LR (64 bits), but
-    // stw only commits the low 32 bits at EA = (ra) + offset.
     let mut s = PpuState::new();
     s.set_lr(0xDEAD_BEEF_CAFE_BABE);
     s.set_gpr(1, 0x1000);
@@ -696,7 +668,6 @@ fn mflr_stw_writes_lr_then_stores_low_32_bits() {
         })
         .expect("MflrStw must emit a store at 0x1004");
     assert_eq!(stored.0, 4, "stw stores 4 bytes");
-    // Low 32 bits of 0xDEAD_BEEF_CAFE_BABE = 0xCAFE_BABE in big-endian.
     assert_eq!(stored.1, vec![0xCA, 0xFE, 0xBA, 0xBE]);
 }
 
@@ -755,8 +726,6 @@ fn stdstd_writes_both_doublewords_at_consecutive_eas() {
 
 #[test]
 fn stdstd_negative_offset1_still_uses_ea2_eq_ea1_plus_8() {
-    // Verifies the EA2 = EA1 + 8 relationship survives a negative
-    // offset1: EA1 is signed-extended, EA2 is the literal +8.
     let mut s = PpuState::new();
     s.set_gpr(1, 0x1100);
     s.set_gpr(5, 0xAAAA_AAAA_AAAA_AAAA);
@@ -775,7 +744,6 @@ fn stdstd_negative_offset1_still_uses_ea2_eq_ea1_plus_8() {
         &mut effects,
     );
     assert_eq!(v, ExecuteVerdict::Continue);
-    // EA1 = 0x1100 + (-0x10) = 0x10F0; EA2 = 0x10F8.
     assert!(effects.iter().any(|e| matches!(
         e,
         Effect::SharedWriteIntent { range, .. } if range.start().raw() == 0x10F0
@@ -788,9 +756,6 @@ fn stdstd_negative_offset1_still_uses_ea2_eq_ea1_plus_8() {
 
 #[test]
 fn lwz_cmpwi_preserves_xer_and_lr() {
-    // Fusion of lwz (memory load, no CR/XER/LR write) + cmpwi (CR
-    // write only). The XER bits and LR must be untouched; the
-    // targeted CR field is expected to change.
     let mut mem = vec![0u8; 0x2000];
     mem[0x100..0x104].copy_from_slice(&5u32.to_be_bytes());
     let mut s = PpuState::new();
@@ -819,7 +784,6 @@ fn lwz_cmpwi_preserves_xer_and_lr() {
 
 #[test]
 fn mflr_stw_does_not_touch_cr_or_xer() {
-    // mflr+stw: neither composing instruction writes CR or XER.
     let mut s = PpuState::new();
     s.set_lr(0x1234_5678_9ABC_DEF0);
     s.set_gpr(1, 0x1000);
@@ -875,9 +839,6 @@ fn cmpwi_bc_not_taken_does_not_touch_lr_or_ctr() {
 
 #[test]
 fn cmpw_bc_taken_with_ctr_decrement_does_decrement_ctr() {
-    // BO=0x10 (skip-CR, decrement-CTR, branch-if-CTR!=0). Forced
-    // taken via initial CTR=2 -> 1, non-zero. PC advances to the
-    // bc target and CTR is decremented.
     let mut s = PpuState::new();
     s.pc = 0x2000;
     s.set_gpr(3, 7);
@@ -896,7 +857,6 @@ fn cmpw_bc_taken_with_ctr_decrement_does_decrement_ctr() {
     );
     assert_eq!(v, ExecuteVerdict::Branch);
     assert_eq!(s.ctr(), 1, "CTR decremented by 1");
-    // Target = (pc + 4) + target_offset = 0x2004 + 0x20 = 0x2024.
     assert_eq!(s.pc, 0x2024, "PC advanced to bc target");
 }
 
@@ -909,7 +869,6 @@ fn stdstd_refuses_the_pair_whole_when_one_slot_is_free() {
     s.set_gpr(1, 0x1000);
     s.set_gpr(5, 0x1111_1111_1111_1111);
     s.set_gpr(6, 0x2222_2222_2222_2222);
-    // Pre-fill the buffer to capacity - 1.
     let mut store_buf = StoreBuffer::new();
     for i in 0..63 {
         store_buf

@@ -42,7 +42,6 @@ fn rlwnm_rotates_by_rb_low_5_bits() {
 
 #[test]
 fn rlwnm_ignores_high_bits_of_rb() {
-    // 0x20 == 32: only low 5 bits feed the rotate, so rotation == 0.
     let mut s = PpuState::new();
     s.set_gpr(1, 0x0000_0000_DEAD_BEEF);
     s.set_gpr(2, 0x20);
@@ -60,12 +59,9 @@ fn rlwnm_ignores_high_bits_of_rb() {
     assert_eq!(s.gpr[3], 0xDEAD_BEEF);
 }
 
+/// [PPC-Book1 p:76 s:3.3.12] `rlwimi` preserves the high word of RA when MB <= ME.
 #[test]
 fn rlwimi_nonwrapping_mask_preserves_ra_high_32() {
-    // Per PPC-Book1 p:76, rlwimi inserts the rotated/masked source into
-    // RA under MASK(MB+32, ME+32); the mask only covers the low 32, so
-    // RA[0:31] must be PRESERVED. A prior implementation cast RA to u32
-    // before merging, which silently wiped the high half.
     let mut s = PpuState::new();
     s.set_gpr(0, 0xCAFE_BABE_DEAD_BEEF);
     s.set_gpr(1, 0x0000_0000_0000_00FF);
@@ -141,9 +137,6 @@ fn sradi_shift_zero_clears_ca_and_preserves_value() {
 
 #[test]
 fn rldic_clears_both_sides() {
-    // rldic RA, RS, SH=4, MB=32: rotate left 4, keep bits 32..=(63-4)=59.
-    // RS=0xFFFF_FFFF_FFFF_FFFF, rotated left 4 still saturated, mask zeroes
-    // bits 0..=31 and 60..=63.
     let mut s = PpuState::new();
     s.set_gpr(4, 0xFFFF_FFFF_FFFF_FFFF);
     exec_no_mem(
@@ -156,7 +149,6 @@ fn rldic_clears_both_sides() {
         },
         &mut s,
     );
-    // bits 32..=59 set, others clear.
     let expected: u64 = ((1u64 << 28) - 1) << 4;
     assert_eq!(s.gpr[5], expected);
 }
@@ -177,11 +169,6 @@ fn rldimi_preserves_prior_ra_outside_mask() {
         },
         &mut s,
     );
-    // rotated = RS rotl 16 = 0xBEEF_CAFE_BABE_DEAD
-    // mask = 0xFFFF_FFFF_FFFF_0000 (bits 0..=47 set)
-    // merged = (rotated & mask) | (prior & !mask)
-    //        = 0xBEEF_CAFE_BABE_0000 | 0x0000_0000_0000_4444
-    //        = 0xBEEF_CAFE_BABE_4444
     assert_eq!(s.gpr[5], 0xBEEF_CAFE_BABE_4444);
 }
 
@@ -199,7 +186,6 @@ fn srad_shifts_full_64_bits_arithmetically() {
         },
         &mut s,
     );
-    // -16 >> 4 = -1, sign-extended across all 64 bits.
     assert_eq!(s.gpr[3], 0xFFFF_FFFF_FFFF_FFFF);
 }
 
@@ -217,7 +203,6 @@ fn srad_dot_sets_cr0_and_preserves_ca() {
         },
         &mut s,
     );
-    // -1 >> 1 = -1, and a 1 bit was shifted out of a negative value: CA set.
     assert!(s.xer_ca(), "CA set from nonzero bits shifted out");
     assert_eq!(s.cr_field(0), 0b1000, "LT from negative result");
 }
@@ -255,18 +240,13 @@ fn srawi_dot_sets_both_ca_and_cr0() {
         },
         &mut s,
     );
-    // -1 arithmetic-shift-right-by-1 yields -1; negative RS with a
-    // 1-bit shifted out sets CA; Rc sets CR0 LT from the negative result.
     assert!(s.xer_ca());
     assert_eq!(s.cr_field(0), 0b1000);
 }
 
 #[test]
 fn srawi_sh_zero_clears_ca() {
-    // [PPC-Book1 p:80 s:3.3.12.2] "A shift amount of zero causes
-    // RA to receive EXTS(RS[32:63]), and CA to be set to 0." CA
-    // is explicitly cleared, not computed from the (nonexistent)
-    // shifted-out bits.
+    // [PPC-Book1 p:80 s:3.3.12.2] A zero shift sign-extends RS[32:63] into RA and clears CA.
     let mut s = PpuState::new();
     s.set_gpr(3, 0xFFFF_FFFF_FFFF_FFFF);
     s.set_xer_ca(true);
@@ -285,7 +265,6 @@ fn srawi_sh_zero_clears_ca() {
 
 #[test]
 fn srad_shift_ge_64_collapses_to_sign_broadcast() {
-    // shift >= 64: RA = 64 copies of the sign bit, CA = sign bit.
     let mut s = PpuState::new();
     s.set_gpr(3, 0x8000_0000_0000_0000);
     s.set_gpr(4, 64);
@@ -301,7 +280,6 @@ fn srad_shift_ge_64_collapses_to_sign_broadcast() {
     assert_eq!(s.gpr[5], 0xFFFF_FFFF_FFFF_FFFF);
     assert!(s.xer_ca());
 
-    // shift > 64 with positive RS: all zeros, CA clear.
     s.set_gpr(3, 0x1);
     s.set_gpr(4, 100);
     exec_no_mem(
@@ -316,8 +294,6 @@ fn srad_shift_ge_64_collapses_to_sign_broadcast() {
     assert_eq!(s.gpr[5], 0);
     assert!(!s.xer_ca());
 }
-
-// -- Sraw CA conditions --
 
 #[test]
 fn sraw_positive_rs_clears_ca() {
@@ -394,8 +370,6 @@ fn sraw_negative_rs_with_one_bits_shifted_out_sets_ca() {
     assert!(s.xer_ca(), "negative RS + 1-bits shifted out -> CA=1");
 }
 
-// -- Srad CA conditions (positive / sh=0) --
-
 #[test]
 fn srad_positive_rs_clears_ca() {
     let mut s = PpuState::new();
@@ -451,8 +425,6 @@ fn srad_negative_rs_with_no_one_bits_shifted_out_clears_ca() {
     assert!(!s.xer_ca());
 }
 
-// -- Sradi CA conditions --
-
 #[test]
 fn sradi_negative_rs_with_one_bits_shifted_out_sets_ca() {
     let mut s = PpuState::new();
@@ -503,8 +475,6 @@ fn sradi_positive_rs_clears_ca() {
     );
     assert!(!s.xer_ca());
 }
-
-// -- Srawi CA: positive RS clears CA --
 
 #[test]
 fn srawi_positive_rs_clears_ca() {

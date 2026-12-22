@@ -28,14 +28,12 @@ const REAL: Context = Context {
     segment_class: Some(false),
 };
 
-/// One step of a row.
 #[derive(Clone, Copy, Debug)]
 enum Step {
     /// The context of the lookups after it.
     In(Context),
     /// A lookup of 4 KB block `n`, and whether it hits.
     Look(u64, bool),
-    /// An invalidation.
     Drop(Invalidation),
     /// The sibling's entries in one class: the class, its ways and its use
     /// count.
@@ -48,9 +46,7 @@ enum Step {
 fn an_invalidation_drops_the_entries_it_names_and_a_lookup_hits_only_in_its_entry_s_msr_mode() {
     use Invalidation::{All, Class, SegmentClass, Thread};
     use Step::{Drop, In, Look, Share, Siblings};
-    // Blocks 0, 32 and 64 are in class 0, block 1 in class 1 and block 31
-    // in class 31. Each row: its name and its steps. Rows are sorted by
-    // name.
+    // Blocks 0, 32 and 64 share class 0. Blocks 1 and 31 are in classes 1 and 31.
     let rows: [(&str, &[Step]); 9] = [
         (
             "a lookup in another MSR mode misses and loads a second entry",

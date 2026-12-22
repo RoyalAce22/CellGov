@@ -17,7 +17,6 @@ fn rlwinm_raw(ra: u32, rs: u32, sh: u32, mb: u32, me: u32, rc: bool) -> u32 {
     (21 << 26) | (rs << 21) | (ra << 16) | (sh << 11) | (mb << 6) | (me << 1) | u32::from(rc)
 }
 
-/// The rlwinm cases are an `slwi`, a wrapping mask and a recording `rlwinm.`.
 #[test]
 fn or_and_mr_fuse_with_every_rlwinm_form() {
     for (rs, rb) in [(4u8, 5u8), (4, 4)] {
@@ -57,12 +56,10 @@ fn a_recording_or_or_a_priority_hint_does_not_fuse() {
     }
 }
 
-/// [PPC-Book1 p:73 s:3.3.12] the rlwinm reads the or's result: r4 | r5 =
-/// 0x8000_00F0, which ROTL32 by 8 turns into 0x0000_F080 in both words.
-/// MB = ME + 1 makes MASK(56, 55) all ones, so the result keeps the
-/// high-word copy. It is positive, so Rc = 1 sets CR0 to GT.
+/// [PPC-Book1 p:73 s:3.3.12] With MB = ME + 1, the mask keeps both copies of the rotated word.
 #[test]
 fn the_rotate_reads_the_or_result_and_sets_cr0() {
+    // The rotated OR result is positive, which gives GT when Rc records it.
     let pair = I::Fused(FusedPair::OrRlwinm {
         ra: 3,
         rs: 4,

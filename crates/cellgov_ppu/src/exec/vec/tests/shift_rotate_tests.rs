@@ -114,7 +114,7 @@ fn a_rotate_by_zero_is_the_identity_and_differs_from_a_shift_by_width_less_one()
     );
 }
 
-/// [AltiVec-PEM p:6-129 s:6.2] vrlb alters no other register; the pages of the other six say the same.
+/// [AltiVec-PEM p:6-129 s:6.2] `vrlb` writes only vD.
 #[test]
 fn none_of_the_seven_changes_sat() {
     for start_sat in [false, true] {

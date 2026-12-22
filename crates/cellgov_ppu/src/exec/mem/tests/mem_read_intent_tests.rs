@@ -389,9 +389,7 @@ fn an_unaligned_lvlx_or_lvrx_merges_a_buffered_store_that_holds_part_of_its_byte
     assert_eq!(ran, 2);
 }
 
-/// [CBE-Handbook p:744 s:A.3.3 Table A-9] a quadword-aligned `lvrx`
-/// makes no attempt to access storage: an unmapped line neither
-/// faults nor is recorded as read.
+/// [CBE-Handbook p:744 s:A.3.3 Table A-9] A quadword-aligned `lvrx` makes no attempt to access storage.
 #[test]
 fn a_quadword_aligned_lvrx_touches_no_storage() {
     let mut s = PpuState::new();

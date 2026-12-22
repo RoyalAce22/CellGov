@@ -6,7 +6,6 @@ use cellgov_ps3_abi::format::elf::{ELF64_RELA_SIZE, ELF_PHENTSIZE};
 use crate::sprx::test_fixtures::make_test_prx;
 use crate::sprx::{load_prx, parse_prx, PrxLoadError, PrxParseError};
 
-/// Fixture geometry from [`make_test_prx`].
 const PHDR_BASE: usize = 64;
 const RELOC_FILE_OFF: usize = 0x3F0;
 const DATA_VADDR: u64 = 0x100;
@@ -170,7 +169,6 @@ fn a_placeholder_that_claims_file_bytes_it_cannot_hold_is_refused() {
     }
 }
 
-/// Point RELA entry `entry`'s target PT_LOAD index at `index`.
 fn retarget(buf: &mut [u8], entry: usize, index: u8) {
     let at = RELOC_FILE_OFF + entry * ELF64_RELA_SIZE + 8;
     let info = u64::from_be_bytes(buf[at..at + 8].try_into().expect("8-byte r_info"));

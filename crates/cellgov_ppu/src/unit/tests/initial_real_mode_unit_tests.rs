@@ -58,9 +58,6 @@ fn a_real_mode_ld_below_256_gb_reads_its_own_real_address() {
     assert_eq!(reads, vec![(0x8000, 8)]);
 }
 
-/// The translation passes, so the cacheable load reaches a real address
-/// that no storage holds. CellGov stops that access as a checkstop, with
-/// no interrupt.
 #[test]
 fn a_real_mode_ld_of_the_last_doubleword_below_256_gb_passes_translation_and_stops() {
     let (r, _) = run_ld(LIMIT - 8);

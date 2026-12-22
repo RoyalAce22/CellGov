@@ -421,9 +421,7 @@ fn a_load_straddling_a_plain_view_and_a_reserved_view_reads_both_and_logs_the_re
 
 #[test]
 fn lwa_sign_extends_through_store_buffer_forward() {
-    // stw then lwa from same EA: forwards through StoreBuffer,
-    // exercises size-aware sign extension (sub-8-byte forwards
-    // leave high u64 bits zero, so naive i64 cast would mis-sign).
+    // The forwarded word leaves the upper bits clear. Sign-extend from the word's sign bit.
     let mut s = PpuState::new();
     s.set_gpr(1, 0x1000);
     s.set_gpr(5, 0xFFFF_FFFE);

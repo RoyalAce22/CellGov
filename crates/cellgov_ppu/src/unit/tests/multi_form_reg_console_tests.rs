@@ -309,10 +309,9 @@ fn or_then_bc_branches_as_the_console_branched() {
     assert_eq!(u.state().cr(), w[54], "the or. writes CR0 alone");
 }
 
-/// Runs `or 5,4,3 ; 0: bdnz 0b` with CTR = 3. The bdnz runs three times:
-/// once inside the pair, then twice alone.
 #[test]
 fn or_then_bdnz_to_its_own_address_counts_as_the_console_counted() {
+    // The first bdnz runs in the pair. The next two run alone.
     let w = console_words();
     let code = [or(5, 4, 3, false), bc(16, 0, 0)];
     let u = run(&code, 0, is_or_bc, 4, |s| {
@@ -326,13 +325,12 @@ fn or_then_bdnz_to_its_own_address_counts_as_the_console_counted() {
     assert_eq!(s.pc, 8, "the loop fell through");
 }
 
-/// Runs `or ; bctrl ; li 7,1 ; T: li 8,1` for three instructions, with
-/// CTR = T or T + 3. The probe records LR minus CTR at T.
 #[test]
 fn or_then_bctrl_links_and_branches_as_the_console_did() {
     let w = console_words();
     let t = 12;
 
+    // The probe records LR minus CTR when it reaches `t`.
     let code = [or(5, 4, 3, true), bctrl(), li(7, 1), li(8, 1)];
     let u = run(&code, 0, is_or_bctrl, 3, |s| {
         preset(&[(3, A), (4, B), (7, 0)], 0)(s);

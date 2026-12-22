@@ -14,11 +14,6 @@ fn ld_raw(rt: u32, ra: u32, ds: i16) -> u32 {
     (58 << 26) | (rt << 21) | (ra << 16) | u32::from(ds as u16)
 }
 
-/// Each of these pairs fuses:
-/// - distinct bases
-/// - one shared base at an offset other than +8
-/// - a first load into its own base
-/// - a second base of 0 after a load into r0
 #[test]
 fn two_ld_fuse() {
     for (rt1, ra1, rt2, ra2) in [
@@ -57,8 +52,7 @@ fn a_same_base_pair_eight_apart_stays_ld_ld() {
     ));
 }
 
-/// [PPC-Book1 p:39 s:3.3.2] the second EA adds its displacement to
-/// (RA2); when RA2 is the first load's target, that is the loaded value.
+/// [PPC-Book1 p:39 s:3.3.2] With RA nonzero, `ld` adds its displacement to that register's contents.
 #[test]
 fn a_second_base_loaded_by_the_first_does_not_fuse() {
     let shadow = build_from_words(0, &[ld_raw(3, 4, 16), ld_raw(5, 3, 0)]);

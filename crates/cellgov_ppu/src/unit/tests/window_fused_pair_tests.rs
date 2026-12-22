@@ -1,8 +1,4 @@
-//! A fused pair whose second half reads memory after its first half
-//! accessed a mapped window ends the batch after that first half. The two
-//! instructions unfused do the same, and the second half then reads the
-//! window after the runtime updates it. A fused pair whose second half
-//! reads no memory retires both halves.
+//! Checks how fused pairs cross a batch boundary after a mapped-window access.
 
 use crate::*;
 use cellgov_event::UnitId;

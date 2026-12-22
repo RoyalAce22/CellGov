@@ -1,7 +1,4 @@
-//! The cache-block instructions held to the `ppu_cache_block` capture:
-//! dcbst, dcbf and icbi leave the reference console's lines as they
-//! were, and its touch and data-stream hints complete on an address no
-//! page holds.
+//! Cache-block and cache-hint behavior from the `ppu_cache_block` console capture.
 
 use crate::exec::test_support::uid;
 use crate::exec::{execute, ExecuteVerdict};

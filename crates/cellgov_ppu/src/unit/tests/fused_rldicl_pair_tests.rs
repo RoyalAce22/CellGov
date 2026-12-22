@@ -88,12 +88,6 @@ fn assert_fuses(code: &[u32], at: u64) {
     );
 }
 
-/// The cases give each half every one of these forms:
-/// - raw
-/// - quickened to `srdi` or `clrldi`
-/// - recording
-///
-/// The second half reads the register that the first half writes.
 #[test]
 fn the_pair_runs_and_times_as_the_two_instructions() {
     let firsts = [

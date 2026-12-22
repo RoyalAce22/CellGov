@@ -1,10 +1,5 @@
-//! A sibling's stall delays the pending times of one thread.
-//!
-//! The issue model's rule, from [`stretch_pending`]'s own contract: a
-//! time is pending when it is later than the start of the stall. No
-//! capture times a pending time that equals the start, so these tests
-//! hold the rule as the model states it: a time at the start does not
-//! move, and a time one cycle later does.
+//! The timing model delays pending times strictly after a sibling's stall starts.
+//! See [`stretch_pending`] for the boundary rule.
 
 use super::pressure::stretch_pending;
 use crate::timing::PpeTiming;
@@ -106,7 +101,6 @@ fn stretched(array: &Pending, time: u64) -> u64 {
 
 #[test]
 fn a_siblings_stall_delays_only_the_times_later_than_the_start_of_the_stall() {
-    // Each row: the time before the stall, and the time after it.
     let times = [
         (BEGAN - 1, BEGAN - 1),
         (BEGAN, BEGAN),

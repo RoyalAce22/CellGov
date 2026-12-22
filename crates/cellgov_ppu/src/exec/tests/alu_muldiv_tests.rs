@@ -76,10 +76,6 @@ fn divd_signed() {
 
 #[test]
 fn divd_small_dividend_returns_zero() {
-    // Hex-format conversion routines do `value / base` until
-    // value reaches 0; the last iteration always has dividend
-    // < divisor (e.g. 0xF / 16, 1 / 16). Verify those produce
-    // zero quotient.
     for (a, b) in [(0u64, 16u64), (1, 16), (0xFu64, 16), (15, 16)] {
         let mut s = PpuState::new();
         s.set_gpr(3, a);
@@ -149,7 +145,6 @@ fn mulld_wraps_on_overflow() {
         },
         &mut s,
     );
-    // -1 * 2 = -2 (wrapping) = 0xFFFF_FFFF_FFFF_FFFE
     assert_eq!(s.gpr[5], 0xFFFF_FFFF_FFFF_FFFE);
 }
 
@@ -285,7 +280,6 @@ fn mullwo_with_overflow_sets_ov() {
         },
         &mut s,
     );
-    // 0x1_0000 * 0x1_0000 = 0x1_0000_0000, overflows 32-bit signed.
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30);
 }
 
@@ -303,7 +297,6 @@ fn mulhwu_cr0_treats_high_bit_result_as_positive() {
         },
         &mut s,
     );
-    // (0xFFFF_FFFF * 0xFFFF_FFFF) >> 32 = 0xFFFF_FFFE.
     assert_eq!(s.gpr[5], 0xFFFF_FFFE);
     assert_eq!(s.cr_field(0), 0b0100, "GT, not LT");
 }
@@ -327,8 +320,6 @@ fn divwu_cr0_treats_high_bit_result_as_positive() {
     assert_eq!(s.cr_field(0), 0b0100, "GT, not LT");
 }
 
-// -- Mulld OE/Rc --
-
 #[test]
 fn mulldo_signed_overflow_sets_ov() {
     let mut s = PpuState::new();
@@ -346,8 +337,6 @@ fn mulldo_signed_overflow_sets_ov() {
     );
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30, "OV set");
 }
-
-// -- Divw / Divd / Divdu OE / Rc --
 
 #[test]
 fn divwuo_div_by_zero_sets_ov() {

@@ -21,7 +21,6 @@ fn run(timing: &mut PpeTiming, insns: &[I], times: usize) -> Vec<u64> {
     cycles
 }
 
-/// `vaddubm vt, va, vb`.
 fn vadd(vt: u8, va: u8, vb: u8) -> I {
     I::Vx {
         op: VxOp::Vaddubm,

@@ -1,8 +1,4 @@
-//! Each privileged form runs on the supervisor registers with MSR\[PR\] = 0.
-//! It refuses as problem-state code in either case:
-//!
-//! - MSR\[PR\] is 1.
-//! - The thread carries no supervisor registers.
+//! CellGov requires a thread with supervisor registers and MSR\[PR\] = 0 for privileged forms.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::hw::ppu_supervisor::{
@@ -65,7 +61,6 @@ fn msr(state: &PpuState) -> u64 {
     state.supervisor().expect("supervisor registers").msr
 }
 
-/// The mask of ISA bits `first..=last`, bit 0 the most significant.
 fn isa_bits(first: u32, last: u32) -> u64 {
     (first..=last).fold(0, |m, b| m | (1u64 << (63 - b)))
 }
@@ -283,7 +278,6 @@ fn the_decrementer_counts_down_at_the_time_base() {
     run(&mut state, mfspr(6, SPR_DEC));
     assert_eq!(state.gpr[6], 900);
     assert!(state.clock_read);
-    // Past zero it wraps through the 32-bit range.
     state.tb = 1011;
     run(&mut state, mfspr(6, SPR_DEC));
     assert_eq!(state.gpr[6], 0xFFFF_FFFF);
@@ -403,11 +397,8 @@ fn hypervisor_only_forms_refuse_and_unmodelled_forms_stop() {
             mnemonic,
         })
     };
-    // PVR is privileged and not one of the supervisor registers modelled.
     assert_eq!(run(&mut state, mfspr(3, 287)), unmodelled("mfspr"));
     assert_eq!(run(&mut state, mtspr(287, 3)), unmodelled("mtspr"));
-    // In hypervisor state the PPU refuses no hypervisor-only form; it does
-    // not model them.
     state.update_supervisor(|s| s.msr |= MSR_HV);
     assert_eq!(run(&mut state, word(19, 274, 0, 0, 0)), unmodelled("hrfid"));
     assert_eq!(run(&mut state, word(31, 306, 0, 0, 5)), unmodelled("tlbie"));

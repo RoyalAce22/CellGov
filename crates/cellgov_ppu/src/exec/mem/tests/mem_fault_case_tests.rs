@@ -1,6 +1,4 @@
-//! Loads and stores that do not complete: invalid update forms, loads
-//! from unmapped storage, and update stores refused by a full store
-//! buffer. Each leaves every register, RA included, as it was.
+//! Loads and stores that fault or yield before they can write registers.
 
 use super::test_support::{run_fault_cases, FaultCase};
 use super::*;

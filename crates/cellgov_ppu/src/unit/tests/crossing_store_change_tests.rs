@@ -2,6 +2,8 @@
 //! a page or segment that refuses it takes the data storage or data
 //! segment interrupt. It writes R to the entry of each page it searched
 //! and writes C to no entry.
+//!
+//! Facts: `hw.ppu_translation.reference_and_change_bits.5`.
 
 use crate::mmu::Partition;
 use crate::supervisor::{SlbEntry, SupervisorState};
@@ -168,8 +170,8 @@ fn c_byte(d1: u64) -> u8 {
     (d1 | PTE_C).to_be_bytes()[PTE_C_BYTE - 8]
 }
 
+/// [PPC-Book3 p:43 s:4.9] The architecture allows C to be set for some stores that take a Data Storage exception.
 /// [CBE-Handbook p:90 s:4.2.6.8] The MMU does not update C when the store takes a storage exception, and it sets R regardless of storage interrupts.
-/// [PPC-Book3 p:43 s:4.9] A Data Storage exception of a store is a case where C may be set, so the PPE handbook decides.
 #[test]
 fn a_store_into_a_next_page_the_table_refuses_writes_r_and_no_c_to_the_first_page() {
     // (page 5's doubleword 1, the DSISR). Page 5 has no entry, or it is

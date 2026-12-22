@@ -1,5 +1,3 @@
-//! Shared test bodies for the differential vector-set test files.
-
 use super::super::{assert_case, run_vectors, InstructionCase};
 
 /// Run `cases` as one batch; panic naming every failed label.
@@ -25,7 +23,6 @@ pub(super) fn check_vector_set(label: &str, cases: &[InstructionCase]) {
     }
 }
 
-/// Run each case on its own through `assert_case`.
 #[track_caller]
 pub(super) fn check_each_case(cases: &[InstructionCase]) {
     assert!(
@@ -37,7 +34,6 @@ pub(super) fn check_each_case(cases: &[InstructionCase]) {
     }
 }
 
-/// Assert that some case label starts with each of `prefixes`.
 #[track_caller]
 pub(super) fn check_covers_ops(cases: &[InstructionCase], prefixes: &[&str]) {
     let labels: Vec<&str> = cases.iter().map(|c| c.label.as_str()).collect();

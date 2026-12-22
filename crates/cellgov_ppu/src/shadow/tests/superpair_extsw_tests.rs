@@ -32,11 +32,11 @@ fn extsw_fuses_with_blr() {
     assert_eq!(shadow.get(4), Some(I::Consumed));
 }
 
-/// [PPC-Book1 p:69 s:3.3.11] `extsw.` sets CR0, and [PPC-Book1 p:25 s:2.4]
-/// a `bclr` with BO 12 tests a CR bit and `blrl` writes LR. The fused arm
-/// does neither, so none of them fuses.
+/// [PPC-Book1 p:69 s:3.3.11] `extsw.` writes CR0.
+/// [PPC-Book1 p:25 s:2.4] A `bclr` with BO = 12 tests a CR bit, and `blrl` writes LR.
 #[test]
 fn a_recording_extsw_a_conditional_bclr_or_a_blrl_does_not_fuse() {
+    // The fused arm handles neither branch condition tests nor LR writes.
     for (first, second) in [
         (extsw_raw(3, 3, true), BLR),
         (extsw_raw(3, 3, false), bclr_raw(12, 2, false)),

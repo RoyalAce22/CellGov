@@ -14,8 +14,7 @@ fn rlwinm_raw(ra: u32, rs: u32, sh: u32, mb: u32, me: u32, rc: bool) -> u32 {
     (21 << 26) | (rs << 21) | (ra << 16) | (sh << 11) | (mb << 6) | (me << 1) | u32::from(rc)
 }
 
-/// [PPC-Book1 p:160 s:B.7.2] The shadow quickens slwi, srwi, clrlwi and a
-/// non-wrapping mask; a wrapping mask and a recording rlwinm stay raw.
+/// [PPC-Book1 p:160 s:B.7.2] The first three forms have the extended mnemonics `slwi`, `srwi` and `clrlwi`.
 #[test]
 fn every_rlwinm_form_fuses_with_an_ld_from_r1() {
     // (sh, mb, me, rc): slwi 3, srwi 3, clrlwi 3, a mask, a wrapping mask,

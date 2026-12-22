@@ -137,11 +137,9 @@ fn a_second_load_off_the_region_faults_after_the_first_retires() {
     assert_eq!(state.gpr[7], 0x77, "the second load wrote nothing");
 }
 
-/// The first load writes its own base. When the second load faults, the
-/// split rerun reads the first base again, so the pair writes no register
-/// until both loads pass.
 #[test]
 fn a_first_load_into_its_own_base_reruns_from_the_old_base() {
+    // The split rerun needs the original base, which the first load also writes.
     let code = [ld(5, 5, 0), ld(7, 6, 0x7FF0)];
     assert_fuses(&code, 0);
     let (fused, state) = run(&code, FLAT_END - 16, true, 256);

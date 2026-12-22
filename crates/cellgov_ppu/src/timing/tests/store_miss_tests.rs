@@ -8,7 +8,6 @@ use cellgov_ps3_abi::hw::ppu_issue as k;
 
 /// A line no test loads before it starts.
 const LINE_A: u64 = 0x100_0000;
-/// The line after `LINE_A`.
 const LINE_B: u64 = LINE_A + k::PPU_CACHE_LINE_BYTES;
 /// The doubleword whose first 4 bytes end `LINE_A` and whose last 4
 /// bytes start `LINE_B`.

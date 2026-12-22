@@ -95,10 +95,6 @@ fn assert_fuses(code: &[u32], at: u64) {
     );
 }
 
-/// The cases cover:
-/// - an ori kept raw, and one quickened to nop
-/// - an and that records, and one that does not
-/// - an and that reads the register the ori writes, and one that does not
 #[test]
 fn the_pair_runs_and_times_as_the_two_instructions() {
     for first in [ori(5, 4, 0x8001), ori(0, 0, 0), ori(4, 4, 0)] {

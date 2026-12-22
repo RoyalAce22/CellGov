@@ -17,10 +17,6 @@ fn addi_raw(rt: u32, ra: u32, imm: i16) -> u32 {
     (14 << 26) | (rt << 21) | (ra << 16) | u32::from(imm as u16)
 }
 
-/// Each of these pairs fuses:
-/// - an addi off another register
-/// - an addi off the register the mtlr reads
-/// - an addi with RA = 0, which the shadow quickens to li
 #[test]
 fn an_mtlr_and_an_addi_fuse() {
     for (rs, rt, ra) in [(0u8, 3u8, 4u8), (3, 3, 3), (0, 1, 0)] {

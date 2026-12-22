@@ -56,9 +56,8 @@ fn a_store_conditional_with_no_reservation_faults_on_an_unmapped_ea() {
     }
 }
 
-/// [CBE-Handbook p:253 s:9.5.8] A misaligned store-conditional takes the
-/// alignment interrupt. [CBE-Handbook p:290 s:9.10] That interrupt ranks
-/// above the data storage interrupt for a page fault.
+/// [CBE-Handbook p:253 s:9.5.8] A misaligned store-conditional takes an alignment interrupt.
+/// [CBE-Handbook p:290 s:9.10] For a misaligned store-conditional, the alignment interrupt takes priority over a page-fault data storage interrupt.
 #[test]
 fn a_misaligned_store_conditional_to_an_unmapped_ea_raises_the_alignment_fault() {
     for insn in both() {

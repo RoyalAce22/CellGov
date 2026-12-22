@@ -1,5 +1,3 @@
-//! Two reports merge row by row on each label.
-
 use super::{Coverage, InsnClass, OperandProfile, PairClass, ProfileReport};
 
 fn bytes(words: &[u32]) -> Vec<u8> {
@@ -23,8 +21,7 @@ fn report(words: &[u32], pcs: &[u64]) -> ProfileReport {
 
 #[test]
 fn merged_reports_sum_each_row_and_rerank() {
-    // One space retires its addi once. Another space retires its zero
-    // addi twice at the same pc, and holds an addi it never runs.
+    // One space keeps a second instruction that never retires.
     let mut merged = report(&[ADDI], &[0]);
     merged.merge(report(&[ADDI_ZERO, ADDI], &[0, 0]));
 
@@ -41,8 +38,6 @@ fn merged_reports_sum_each_row_and_rerank() {
 
 #[test]
 fn merged_pairs_sum_on_each_pair_class() {
-    // One space runs its two addis in sequence once, and another space
-    // runs them twice.
     let mut merged = report(&[ADDI, ADDI], &[0, 4]);
     merged.merge(report(&[ADDI, ADDI], &[0, 4, 0, 4]));
 

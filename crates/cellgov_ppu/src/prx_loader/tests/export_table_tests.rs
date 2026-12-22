@@ -1,5 +1,3 @@
-//! FirmwareExportTable construction and NID lookup across loaded modules.
-
 use super::*;
 use crate::sprx::{LoadedOpd, LoadedPrx};
 

@@ -94,10 +94,6 @@ fn assert_fuses(code: &[u32], at: u64) {
     );
 }
 
-/// The b offsets:
-/// - 4 lands on the next instruction
-/// - 8 skips one instruction
-/// - -8 jumps back to the entry
 #[test]
 fn the_pair_runs_and_times_as_the_two_instructions() {
     for (offset, code_len) in [(4, 4), (8, 4), (-8, 4)] {

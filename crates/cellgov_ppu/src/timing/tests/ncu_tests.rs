@@ -21,9 +21,7 @@ enum Store {
     AtData,
     /// A load still out, then an `eieio` at the cycle its data returns.
     EieioAtData,
-    /// A store issued at cycle 0, with no load before it.
     First,
-    /// No load and no store.
     Fresh,
     /// A load still out, then a store behind it.
     Held,
@@ -41,7 +39,6 @@ enum Store {
 /// the thread, its ERAT reload, and the cycle it issues.
 type Row = (&'static str, Store, u64, u64, u64);
 
-/// Sort the rows by name.
 const ROWS: [Row; 16] = [
     (
         "a load after a store as the last load's data returns waits for no store",
@@ -195,7 +192,6 @@ const STALLED: u64 = 100;
 /// reload and of a `sync` after the store.
 type StretchRow = (&'static str, u64, (u64, u64));
 
-/// Sort the rows by name.
 const STRETCH_ROWS: [StretchRow; 3] = [
     (
         "a stall from before the store moves the store and the load's data",

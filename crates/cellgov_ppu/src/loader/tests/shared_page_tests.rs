@@ -1,26 +1,17 @@
 //! The loader refuses an image whose read-only segment, one with PF_R and
 //! neither PF_W nor PF_X, shares a 64 KiB page with a writable segment.
 //!
-//! The evidence is weak, and only these two runs hold it:
-//! - The console gave no result file for `ppu_store_shared_rodata_page`,
-//!   whose read-write segment starts 0x800 bytes into the page of its
-//!   read-only segment. Not even the progress record before its first
-//!   access came, and the console stayed up. A refusal at process
-//!   creation and a fault before `main` both fit that absence.
-//! - The console ran its control, `ppu_store_offset_rodata_page`, whose
-//!   read-write segment starts 0x800 bytes into the next page.
+//! The console produced no result for `ppu_store_shared_rodata_page`.
+//! The run leaves open two causes: a refusal at process creation or a fault before `main`.
+//! The control `ppu_store_offset_rodata_page` ran with its writable segment on the next page.
 
 use super::*;
 use crate::state::PpuState;
 use cellgov_mem::GuestMemory;
 
-/// `PF_X | PF_R`.
 const TEXT: u32 = 5;
-/// `PF_R`.
 const RODATA: u32 = 4;
-/// `PF_R | PF_W`.
 const DATA: u32 = 6;
-/// No `PF_R`, `PF_W` or `PF_X`.
 const NO_ACCESS: u32 = 0;
 
 /// The "STRD" marker of a run that did every store.

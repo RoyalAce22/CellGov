@@ -57,11 +57,10 @@ fn a_recording_nor_does_not_fuse() {
     );
 }
 
-/// [PPC-Book1 p:60 s:3.3.9] cmpd compares all 64 bits: 0x1_0000_0000 is
-/// greater than 1, though its low word is less. The nor then writes
-/// ~(r6 | r6).
+/// [PPC-Book1 p:60 s:3.3.9] `cmpd` compares the full 64-bit operands.
 #[test]
 fn the_compare_reads_64_bits_and_the_nor_writes_its_result() {
+    // The low word of RA compares less than RB, while the full RA value compares greater.
     let pair = I::Fused(FusedPair::CmpdNor {
         bf: 7,
         ra: 3,

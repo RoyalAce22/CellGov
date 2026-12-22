@@ -93,8 +93,7 @@ fn assert_fuses(code: &[u32], at: u64) {
     );
 }
 
-/// [PPC-Book1 p:24 s:2.4] the bdnz goes back to the addi while CTR,
-/// decremented, is not 0: the loop runs three times.
+/// [PPC-Book1 p:24 s:2.4] `bdnz` decrements CTR and branches if CTR remains nonzero.
 #[test]
 fn a_counted_loop_runs_as_the_two_instructions() {
     let code = [ADDI_R5, bdnz(-4), ADDI_R6];
@@ -110,11 +109,9 @@ fn a_counted_loop_runs_as_the_two_instructions() {
     assert_eq!((state.gpr[5], state.gpr[6], state.ctr()), (3, 1, 0));
 }
 
-/// The bdnz names its own slot, so the fused pair's next address is the
-/// address after its first half. The batch and the issue model must read
-/// that as the branch taken.
 #[test]
 fn a_bdnz_to_its_own_slot_costs_what_it_costs_unfused() {
+    // The taken branch targets the first half's fall-through address.
     let code = [ADDI_R5, bdnz(0), ADDI_R6];
     assert_fuses(&code, 0);
     for budget in [1, 2, 3, 7] {

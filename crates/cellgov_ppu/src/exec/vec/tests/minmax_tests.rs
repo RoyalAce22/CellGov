@@ -124,8 +124,6 @@ fn the_byte_averages_round_up_in_nine_bits() {
     ]);
     assert_eq!(vx(&mut s, VxOp::Vavgub, a, b), d);
 
-    // -1 and -2 give -1; -128 and -128 give -128; 127 and 127 give 127;
-    // 1 and 2 give 2; -2 and -3 give -2.
     let (a, b, d) = bytes(&[
         (0xFF, 0xFE, 0xFF),
         (0x80, 0x80, 0x80),
@@ -148,7 +146,7 @@ fn vavguw_keeps_the_carry_of_a_33_bit_sum() {
     );
 }
 
-/// [AltiVec-PEM p:6-76 s:6.2] vmaxub alters no other register; the pages of the other seventeen say the same.
+/// [AltiVec-PEM p:6-76 s:6.2] `vmaxub` writes only vD.
 #[test]
 fn none_of_the_eighteen_changes_sat() {
     for start_sat in [false, true] {

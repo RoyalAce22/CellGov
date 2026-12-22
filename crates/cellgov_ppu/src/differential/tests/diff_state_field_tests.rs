@@ -1,5 +1,3 @@
-//! The state diff names each snapshot field that differs, and the report prints it.
-
 use cellgov_ps3_abi::hw::ppu::{FPR_COUNT, GPR_COUNT, VR_COUNT};
 use cellgov_sync::ReservedLine;
 

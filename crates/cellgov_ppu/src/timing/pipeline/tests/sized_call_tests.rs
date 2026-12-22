@@ -38,7 +38,6 @@ fn resumed_trip(number: u64, r3: u64, r4: u64, code: u64, resumed: Option<bool>)
 
 #[test]
 fn an_allocation_takes_the_round_trip_of_its_size_and_page_size() {
-    // The cycles of the call's thread beside its round trip.
     let rest = trip(sc::TIME_GET_TIMEBASE_FREQUENCY, 0, 0, 0)
         - k::ppu_syscall_round_trip_cycles(sc::TIME_GET_TIMEBASE_FREQUENCY);
     for (size, flags, (base, per_mib)) in [

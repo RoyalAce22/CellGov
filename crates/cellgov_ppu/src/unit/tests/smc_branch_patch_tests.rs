@@ -1,16 +1,5 @@
-//! The self-modifying-code fixture pair: a loop patches a word of its
-//! own body under `dcbst`, `sync`, `icbi`, `isync`, and the next pass
-//! runs the new word.
-//!
-//! - Patch in: a terminator (a branch, or `sc`) replaces an ordinary
-//!   instruction, so the loop stops on the next pass.
-//! - Patch out: an ordinary instruction replaces a terminator, so the
-//!   loop counts every later pass.
-//! - Fused pair: the loop replaces either half of a fused `li; stw` pair.
-//!
-//! Each case runs with and without a predecoded shadow over the text. The
-//! budgets end a batch on every instruction, inside the patch sequence,
-//! and around the whole loop.
+//! Checks instruction replacement in a running loop with and without a
+//! predecoded shadow.
 //!
 //! [PPC-Book2 p:12 s:1.8] Case 1: after `dcbst`, `sync`, `icbi` and
 //! `isync`, the next fetch of the stored-to location runs the new

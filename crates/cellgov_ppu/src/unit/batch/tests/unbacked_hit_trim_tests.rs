@@ -1,7 +1,5 @@
-//! An access whose translation the cache holds, and that runs out of the
-//! storage of its large page into the next page, ends the batch when a
-//! buffered store writes a byte of the next page's search. The attempt
-//! then publishes none of its own effects.
+//! Checks effect discard when a cached access crosses into a page whose
+//! table search overlaps a buffered store.
 
 use crate::mmu::Partition;
 use crate::supervisor::{SlbEntry, SupervisorState};

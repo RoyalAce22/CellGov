@@ -37,8 +37,6 @@ fn mftb_and_mftbu_are_context_dependent() {
 
 #[test]
 fn unrelated_xfx_under_xo_371_is_not_filtered() {
-    // mftb with an undocumented TBR selector falls outside the
-    // 268 / 269 whitelist.
     assert!(!is_context_dependent(xfx_form(3, 5, 371)));
 }
 

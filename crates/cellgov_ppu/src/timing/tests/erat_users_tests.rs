@@ -36,8 +36,6 @@ const CANCELLED_MISS: u64 = k::PPU_CANCELLED_TOUCH_DERAT_MISS_CYCLES;
 #[test]
 fn each_access_of_a_block_waits_for_the_erat_only_when_no_earlier_access_serves_it() {
     use Access::{Block, Cancelled, OtherBlock, Touch};
-    // Each row: its name, the accesses of the block in order, and the
-    // cycles each waits. Rows are sorted by name.
     let rows: [(&str, &[Access], &[u64]); 9] = [
         (
             "a block access after a block access",

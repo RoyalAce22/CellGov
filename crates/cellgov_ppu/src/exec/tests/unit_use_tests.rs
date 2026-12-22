@@ -1,6 +1,4 @@
-//! `execute` sets the unit-use bit of the facility that an
-//! instruction needs, for a thread with no supervisor registers and
-//! after the instruction completes.
+//! Unit-use bits for title and supervisor threads.
 
 use crate::exec::test_support::uid;
 use crate::exec::{execute, ExecuteVerdict};
@@ -18,8 +16,7 @@ const LI_R3_1: u32 = 0x3860_0001;
 /// `lfd f1,0(r3)`.
 const LFD_F1_0_R3: u32 = 0xC823_0000;
 
-/// Run the instruction `word` on `state` over one mapped page of zeros
-/// and return its verdict.
+/// Runs `word` over one mapped page of zeros.
 fn run(state: &mut PpuState, word: u32) -> ExecuteVerdict {
     let insn = crate::decode::decode(word).expect("the word decodes");
     let page = [0u8; 0x1000];

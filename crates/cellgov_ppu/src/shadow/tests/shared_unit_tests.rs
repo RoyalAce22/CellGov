@@ -85,19 +85,6 @@ fn place(text: &mut [u8], at: u64, words: &[u32]) {
     }
 }
 
-/// The text of both threads and the subroutine.
-///
-/// ```text
-/// patcher: r7 = li r3,2 ; r8 = TARGET
-///   wait:  lwz r5,READY ; cmpwi r5,1 ; bne wait
-///          stw r7,0(r8) ; dcbst 0,r8 ; sync ; icbi 0,r8 ; sync
-///          li r6,1 ; stw r6,DONE
-///   spin:  b spin
-/// runner:  bl TARGET ; stw r3,FIRST ; li r4,1 ; stw r4,READY
-///   wait:  lwz r5,DONE ; cmpwi r5,1 ; bne wait ; isync
-///          bl TARGET ; stw r3,SECOND ; li r11,exit ; sc
-/// TARGET:  li r3,1 ; blr
-/// ```
 fn text() -> Vec<u8> {
     let new = li(3, 2);
     let mut text = vec![0u8; TARGET as usize + 8];

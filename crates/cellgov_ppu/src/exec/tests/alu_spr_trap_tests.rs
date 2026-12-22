@@ -51,7 +51,6 @@ fn tw_equal_with_to_equal_bit_traps() {
     let mut s = PpuState::new();
     s.set_gpr(3, 0xDEAD_BEEF);
     s.set_gpr(4, 0xDEAD_BEEF);
-    // TO bit 2 = equal, no other bits. TO = 0b00100 = 4.
     let v = exec_no_mem(
         &PpuInstruction::Tw {
             to: 4,
@@ -81,7 +80,6 @@ fn tw_compares_low_32_bits_only() {
         &mut s,
     );
     assert!(matches!(v, ExecuteVerdict::Continue));
-    // With TO bit 2 (equal) included, the equal condition fires.
     let v = exec_no_mem(
         &PpuInstruction::Tw {
             to: 31,
@@ -137,8 +135,6 @@ fn vrsave_round_trips_through_gpr() {
     s.set_gpr(6, 0x0000_0000_DEAD_BEEF);
     exec_no_mem(&PpuInstruction::Mtvrsave { rs: 6 }, &mut s);
     assert_eq!(s.vrsave(), 0xDEAD_BEEF);
-    // Distinct destination GPR so the test catches a buggy
-    // mfvrsave that returns the wrong register's contents.
     exec_no_mem(&PpuInstruction::Mfvrsave { rt: 7 }, &mut s);
     assert_eq!(s.gpr[7], 0xDEAD_BEEF);
 }

@@ -1,5 +1,3 @@
-//! Shared in-memory PRX fixtures used by both parse and load tests.
-
 use cellgov_ps3_abi::format::elf::{
     ELF_MAGIC, ET_PRX, NID_MODULE_START, NID_MODULE_STOP, PT_LOAD, PT_PRX_RELOC,
 };
@@ -48,7 +46,6 @@ pub(crate) fn make_test_prx() -> Vec<u8> {
     buf[ph2 + 8..ph2 + 16].copy_from_slice(&0x3F0u64.to_be_bytes());
     buf[ph2 + 32..ph2 + 40].copy_from_slice(&72u64.to_be_bytes());
 
-    // Fill text with nops.
     for i in (0x0F0..0x1F0).step_by(4) {
         buf[i..i + 4].copy_from_slice(&0x6000_0000u32.to_be_bytes());
     }
@@ -119,8 +116,7 @@ pub(crate) fn make_test_prx() -> Vec<u8> {
 /// The shipped fixture leaves `p_flags` zero and aims the export
 /// stubs at raw text, neither of which the funcmap walk accepts.
 pub(crate) fn make_test_prx_with_export_opds() -> Vec<u8> {
-    // Data maps file 0x1F0 -> vaddr 0x100; file 0x380..0x398 is the
-    // unused tail, so the descriptors land at vaddr 0x290..0x2A8.
+    // The descriptors fit in the unused tail of the data segment.
     const OPD_FILE: usize = 0x380;
     const OPD_VADDR: u32 = 0x290;
     const STUB_TABLE_FILE: usize = 0x2D0;
@@ -128,7 +124,6 @@ pub(crate) fn make_test_prx_with_export_opds() -> Vec<u8> {
     let codes = [0x40u32, 0x50, 0x60];
 
     let mut buf = make_test_prx();
-    // PF_R | PF_X on the text PT_LOAD.
     buf[64 + 4..64 + 8].copy_from_slice(&0x5u32.to_be_bytes());
     for (i, code) in codes.iter().enumerate() {
         let opd = OPD_FILE + i * 8;
@@ -156,9 +151,7 @@ pub(crate) fn make_test_prx_graph_node(
     buf[0x2B0..0x2B7].copy_from_slice(export_lib.as_bytes());
 
     if let Some(imp_name) = import_lib {
-        // Entry at file 0x300 (vaddr 0x210), 0x2C bytes, one function;
-        // name at vaddr 0x240, NID at 0x260, stub at 0x270. Mirrors
-        // the recipe in `prx_loader/tests/body_tests.rs`.
+        // Entry at file offset 0x300 (vaddr 0x210), with 0x2C bytes and one function.
         let entry_off: usize = 0x300;
         let mi = 0x1F0usize;
         buf[mi + 44..mi + 48].copy_from_slice(&0x210u32.to_be_bytes());
@@ -178,7 +171,6 @@ pub(crate) fn make_test_prx_graph_node(
     buf
 }
 
-/// Three RELA entries (24 bytes each) at 0x3F0.
 fn write_relocs(buf: &mut [u8]) {
     // [0] ADDR32 text->text at offset 0x50, addend 0x80.
     let rel0 = 0x3F0;

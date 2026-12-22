@@ -57,7 +57,6 @@ fn the_runtimes_answer_moves_the_thread_past_sc_with_r3_and_the_outputs() {
     assert_eq!((s.gpr[3], s.gpr[4], s.gpr[5]), (0, 0x44, 0x45));
 }
 
-/// No hypercall number has a measured cost.
 #[test]
 fn a_hypercall_and_the_instruction_after_it_pay_no_lv2_round_trip() {
     let mem = memory(&[SC_1, NOP]);

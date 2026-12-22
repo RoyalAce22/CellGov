@@ -168,15 +168,11 @@ fn each_float_load_case_writes_its_target_and_updates_ra() {
 
 #[test]
 fn stfsx_then_lfsx_round_trips_nan_payload() {
-    // Round-trip pin: a NaN whose 23 high fraction bits are
-    // distinct survives stfsx -> lfsx with the same single bit
-    // pattern, after re-expansion in lfsx into double form.
+    // The distinct NaN fraction bits distinguish which bits survive the round trip.
     let frac23: u32 = 0x004A_5A5A;
     let single_nan = (1u32 << 31) | (0xFFu32 << 23) | frac23;
-    // Set up FPR with the canonical lfsx-of-this-single result.
     let canonical_fpr = (1u64 << 63) | (0x7FFu64 << 52) | ((frac23 as u64) << 29);
 
-    // stfsx round.
     let mut s = PpuState::new();
     s.set_gpr(4, 0x80);
     s.set_gpr(5, 0);
@@ -202,7 +198,6 @@ fn stfsx_then_lfsx_round_trips_nan_payload() {
     };
     assert_eq!(stored, single_nan, "stfsx must preserve NaN bit pattern");
 
-    // lfsx round.
     let mut mem = vec![0u8; 0x100];
     mem[0x40..0x44].copy_from_slice(&single_nan.to_be_bytes());
     let mut s2 = PpuState::new();

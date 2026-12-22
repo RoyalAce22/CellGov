@@ -343,8 +343,6 @@ fn no_fuse_cases() -> [NoFuseRow; 12] {
                 },
             ],
         ),
-        // The fused CmpwiBc target_offset is PC-relative, so the AA = 1 form
-        // stays unfused.
         (
             "cmpwi; bca: the bc is absolute",
             [cmpwi_raw(0, 3, 42), bc_raw(0x0C, 2, 8) | 2],
@@ -396,8 +394,6 @@ fn every_no_fuse_case_leaves_both_instructions_unfused() {
 
 #[test]
 fn super_pair_consumed_not_chained() {
-    // Three lis: only the first pair fuses; the resulting Consumed
-    // must not chain with the third instruction.
     let shadow = build_from_words(0, &[li_raw(3, 1), stw_raw(3, 1, 0), li_raw(4, 2)]);
     assert!(matches!(
         shadow.get(0),
@@ -409,15 +405,10 @@ fn super_pair_consumed_not_chained() {
 
 #[test]
 fn super_pair_branch_blocks_fusion() {
-    // li r3, 1 ; b +N ; lwz r3, 0(r1) ; cmpwi cr0, r3, 0 -- the
-    // pair after the branch should still fuse; the branch ends
-    // the previous block and isn't itself a fusion source.
     let shadow = build_from_words(
         0,
         &[li_raw(3, 1), b_raw(8), lwz_raw(3, 1, 0), cmpwi_raw(0, 3, 0)],
     );
-    // Verify the post-branch pair fuses (regression: the branch
-    // must not block fusion of subsequent pairs).
     assert!(matches!(
         shadow.get(8),
         Some(I::Fused(FusedPair::LwzCmpwi { .. }))
@@ -427,11 +418,7 @@ fn super_pair_branch_blocks_fusion() {
 
 #[test]
 fn super_pair_stale_slot_blocks_fusion() {
-    // li r3, 1 + stw r3, 0(r1) would fuse, but if either slot
-    // is stale at fusion time, the pair is skipped.
     let mut shadow = build_from_words(0, &[li_raw(3, 1), stw_raw(3, 1, 0)]);
-    // After build, the pair has already fused. Invalidate both
-    // slots and verify they're not in fused state.
     shadow.invalidate_range(0, 8);
     assert!(shadow.get(0).is_none());
     assert!(shadow.get(4).is_none());
@@ -439,7 +426,6 @@ fn super_pair_stale_slot_blocks_fusion() {
 
 #[test]
 fn super_pair_multiple_pairs() {
-    // Two adjacent fusable pairs.
     let shadow = build_from_words(
         0,
         &[
@@ -463,14 +449,12 @@ fn super_pair_multiple_pairs() {
 
 #[test]
 fn super_pair_single_instruction_shadow() {
-    // Single-slot shadow: super_pair is a no-op.
     let shadow = build_from_words(0, &[li_raw(3, 1)]);
     assert!(matches!(shadow.get(0), Some(I::Li { .. })));
 }
 
 #[test]
 fn super_pair_empty_shadow() {
-    // Empty shadow: super_pair is a no-op.
     let shadow = build_from_words(0, &[]);
     assert!(shadow.is_empty());
 }
@@ -488,8 +472,6 @@ fn super_pair_cmpwi_bc_fuses_after_a_leading_li() {
 
 #[test]
 fn super_pair_cmpwi_bc_fuses_mid_sequence() {
-    // The pair rule must fire on a cmpwi/bc that is not at slot 0:
-    // the walk skips forward past unfusable leading slots.
     let shadow = build_from_words(
         0,
         &[

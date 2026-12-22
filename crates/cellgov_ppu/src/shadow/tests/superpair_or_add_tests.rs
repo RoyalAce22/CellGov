@@ -47,9 +47,8 @@ fn or_and_its_mr_form_fuse_with_add() {
     );
 }
 
-/// [PPC-Book1 p:67 s:3.3.11] `or.` sets CR0; [PPC-Book1 p:52 s:3.3.8]
-/// `add.` sets CR0 and `addo` sets XER OV and SO. The fused arm writes
-/// neither, so none of them fuses.
+/// [PPC-Book1 p:67 s:3.3.11] `or.` writes CR0.
+/// [PPC-Book1 p:52 s:3.3.8] `add.` writes CR0 and `addo` updates XER OV and SO.
 #[test]
 fn a_recording_or_or_add_or_an_addo_does_not_fuse() {
     for (first, second) in [

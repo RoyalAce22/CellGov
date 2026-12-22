@@ -8,7 +8,6 @@ use super::{encode, reserved_bits};
 use crate::decode::decode;
 use crate::instruction::{AsmText, PpuInstruction as I};
 
-/// The MSB-0 bit field `first..=last` of `raw`.
 fn bits(raw: u32, first: u32, last: u32) -> u8 {
     ((raw >> (31 - last)) & ((1 << (last - first + 1)) - 1)) as u8
 }

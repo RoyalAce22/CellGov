@@ -1,6 +1,4 @@
-//! An `lwarx` that takes an interrupt on a thread with supervisor
-//! registers does not retire. It counts no execution, and the attempt
-//! that runs again counts it once.
+//! Checks execution counts when an interrupted `lwarx` runs again.
 
 use crate::supervisor::SupervisorState;
 use crate::PpuExecutionUnit;

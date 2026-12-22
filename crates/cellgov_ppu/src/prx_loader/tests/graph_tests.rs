@@ -1,5 +1,3 @@
-//! Module-id hash stability and deterministic topological sort with exact cycle attribution.
-
 use super::*;
 
 #[test]
@@ -70,7 +68,6 @@ fn edges_of(pairs: &[(u32, &[u32])]) -> BTreeMap<PrxModuleId, BTreeSet<PrxModule
 
 #[test]
 fn topological_sort_linear_chain() {
-    // 1 -> 2 -> 3 (1 precedes 2, 2 precedes 3).
     let edges = edges_of(&[(1, &[2]), (2, &[3])]);
     let g = topological_sort(&edges).expect("sort");
     assert_eq!(g.order, vec![id(1), id(2), id(3)]);
@@ -78,7 +75,6 @@ fn topological_sort_linear_chain() {
 
 #[test]
 fn topological_sort_diamond_obeys_partial_order() {
-    // 1 -> 2, 1 -> 3, 2 -> 4, 3 -> 4.
     let edges = edges_of(&[(1, &[2, 3]), (2, &[4]), (3, &[4])]);
     let g = topological_sort(&edges).expect("sort");
     let pos = |x: u32| g.order.iter().position(|i| *i == id(x)).unwrap();
@@ -99,7 +95,6 @@ fn topological_sort_breaks_ties_by_module_id_for_determinism() {
 
 #[test]
 fn topological_sort_cycle_returns_error_with_exact_involved_set() {
-    // 1 -> 2 -> 1.
     let edges = edges_of(&[(1, &[2]), (2, &[1])]);
     let err = topological_sort(&edges).unwrap_err();
     let PrxLoaderError::CyclicDependency { involved } = err else {

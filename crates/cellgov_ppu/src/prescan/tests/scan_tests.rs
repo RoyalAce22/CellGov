@@ -57,8 +57,6 @@ fn distinct_rejected_words_dedupe_separately() {
     );
 }
 
-// -- ELF builder for scan_elf_text tests --
-
 const NOP: u32 = 0x6000_0000;
 const PRIM1: u32 = 0x0400_0000; // primary 1 -> rejected
 
@@ -101,7 +99,6 @@ fn build_elf(
     let phoff: u64 = 64;
     let ph_table_end = phoff + 56 * phdrs.len() as u64;
 
-    // Reserve enough room for the embedded section bytes + shdr table.
     let embedded_end = embedded
         .iter()
         .map(|&(off, bytes)| off + bytes.len() as u64)
@@ -120,7 +117,6 @@ fn build_elf(
     };
     let mut buf = vec![0u8; usize::try_from(total).unwrap()];
 
-    // ELF64 header
     buf[0..4].copy_from_slice(b"\x7fELF");
     buf[4] = 2; // ELFCLASS64
     buf[5] = 2; // ELFDATA2MSB
@@ -141,7 +137,6 @@ fn build_elf(
         write_u16(&mut buf, 62, spec.shstrndx);
     }
 
-    // Program-header table
     for (i, p) in phdrs.iter().enumerate() {
         let base = usize::try_from(phoff).unwrap() + i * 56;
         write_u32(&mut buf, base, p.p_type);
@@ -154,13 +149,11 @@ fn build_elf(
         write_u64(&mut buf, base + 48, 16); // p_align
     }
 
-    // Embedded bytes
     for &(off, bytes) in embedded {
         let off = usize::try_from(off).unwrap();
         buf[off..off + bytes.len()].copy_from_slice(bytes);
     }
 
-    // Section-header table
     if shoff != 0 {
         for (i, s) in shdrs.iter().enumerate() {
             let base = usize::try_from(shoff).unwrap() + i * 64;

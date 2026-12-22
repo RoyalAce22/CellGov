@@ -402,7 +402,6 @@ fn dcbz_zeroes_128_byte_aligned_block() {
     let base = 0x1000u64;
     let mut mem = vec![0xAAu8; 384];
     let mut s = PpuState::new();
-    // ea = 0x1000 + 100 = 0x1064; aligned block starts at 0x1000.
     s.set_gpr(3, 100);
     s.set_gpr(4, 0x1000);
     let mut effects = Vec::new();
@@ -414,8 +413,6 @@ fn dcbz_zeroes_128_byte_aligned_block() {
         &mut effects,
     );
     assert_eq!(v, ExecuteVerdict::Continue);
-    // Reconstruct what committed memory would look like after the 16
-    // SharedWriteIntent effects land.
     for eff in &effects {
         if let Effect::SharedWriteIntent { range, bytes, .. } = eff {
             let start = (range.start().raw() - base) as usize;
@@ -423,7 +420,6 @@ fn dcbz_zeroes_128_byte_aligned_block() {
             mem[start..end].copy_from_slice(bytes.bytes());
         }
     }
-    // Bytes outside the 128-byte aligned block are untouched.
     for (i, b) in mem.iter().enumerate().take(384) {
         let in_block = i < 128;
         let expected = if in_block { 0 } else { 0xAA };
@@ -437,7 +433,6 @@ fn dcbz_ea_is_aligned_down_to_block_boundary() {
     let base = 0x2000u64;
     let mem = vec![0xFFu8; 256];
     let mut s = PpuState::new();
-    // EA = 0x2000 + 0x7F = 0x207F. Aligned EA = 0x2000.
     s.set_gpr(3, 0x7F);
     s.set_gpr(4, 0x2000);
     let mut effects = Vec::new();
@@ -449,7 +444,6 @@ fn dcbz_ea_is_aligned_down_to_block_boundary() {
         &mut effects,
     );
     assert_eq!(v, ExecuteVerdict::Continue);
-    // All effect ranges must start in [0x2000, 0x2080).
     for eff in &effects {
         if let Effect::SharedWriteIntent { range, .. } = eff {
             let addr = range.start().raw();

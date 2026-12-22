@@ -1,5 +1,3 @@
-//! AltiVec memory-load differential vector runs clean against the executor.
-
 use super::super::vector_set_support::{check_covers_ops, check_each_case, check_vector_set};
 use super::*;
 

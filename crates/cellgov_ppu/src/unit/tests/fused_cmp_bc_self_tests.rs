@@ -137,11 +137,12 @@ fn assert_fuses(code: &[u32]) {
     );
 }
 
-/// The `beq .` spins at 4 while r3 is 0, so the budget bounds the loop.
 /// [PPC-Book1 p:24 s:2.4] the target of a relative `bc` is its own
 /// address plus the displacement.
 #[test]
 fn a_fused_compare_and_branch_to_its_own_slot_costs_what_it_costs_unfused() {
+    // [PPC-Book1 p:24 s:2.4] `beq` tests CR0[EQ], which stays set after the compare.
+    // The branch keeps returning to itself, so the budget bounds the loop.
     for code in COMPARES.map(|cmp| [cmp, BEQ_SELF, ADDI_R5]) {
         assert_fuses(&code);
         for budget in [1, 2, 3, 8, 64] {

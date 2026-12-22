@@ -1,9 +1,5 @@
-//! A sibling's stall delays the pending times a touch leaves in the
-//! caches.
-//!
-//! The rule is [`Caches::stretch_touches`]'s own contract: a time is
-//! pending when it is later than the start of the stall. A time at the
-//! start does not move, and a time one cycle later does.
+//! The cache model delays pending touch times strictly after a sibling's stall starts.
+//! See [`Caches::stretch_touches`] for the boundary rule.
 
 use super::Caches;
 
@@ -62,7 +58,6 @@ fn stretched(array: &Pending, time: u64) -> u64 {
 
 #[test]
 fn a_siblings_stall_delays_only_the_times_later_than_the_start_of_the_stall() {
-    // Each row: the time before the stall, and the time after it.
     let times = [
         (BEGAN - 1, BEGAN - 1),
         (BEGAN, BEGAN),

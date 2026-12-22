@@ -6,7 +6,6 @@ use super::{classify, Op, PpeTiming};
 use crate::instruction::PpuInstruction as I;
 use crate::state::PpuState;
 
-/// The single op `insn` classifies to.
 fn one_op(insn: &I) -> Op {
     let (ops, n) = classify(insn, &PpuState::new());
     assert_eq!(n, 1);

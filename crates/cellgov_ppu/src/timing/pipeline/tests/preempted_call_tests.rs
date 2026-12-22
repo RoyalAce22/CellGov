@@ -114,7 +114,6 @@ fn the_batch_after_a_preempted_resume_waits_for_nothing() {
     timing.charge_syscall();
     let (ops, n) = classify(&addi, &state);
     let resumed = timing.retire_instruction(0x1004, &ops[..n], 0x1008)[0];
-    // The next batch starts with no resume of its own.
     timing.charge_syscall();
     let (ops, n) = classify(&addi, &state);
     let next = timing.retire_instruction(0x1008, &ops[..n], 0x100c)[0];

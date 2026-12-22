@@ -79,7 +79,6 @@ fn each_to_bit_alone_traps_only_when_its_condition_holds() {
 
 #[test]
 fn unsigned_conditions_compare_against_the_sign_extended_immediate() {
-    // SI = -1 extends to the largest unsigned value.
     for a in [0, 1, 0x7FFF_FFFF_FFFF_FFFF, 0xFFFF_FFFF_FFFF_FFFE] {
         assert!(traps(&tdi(2, -1), a, 0), "{a:#x}");
     }
@@ -88,12 +87,10 @@ fn unsigned_conditions_compare_against_the_sign_extended_immediate() {
 
 #[test]
 fn twi_compares_the_low_word_and_tdi_all_64_bits() {
-    // 0x1_0000_0005: low word 5, whole register far above 5.
     let a = 0x0000_0001_0000_0005;
     assert!(traps(&twi(4, 5), a, 0));
     assert!(!traps(&tdi(4, 5), a, 0));
     assert!(traps(&tdi(8, 5), a, 0));
-    // RA values that differ only in the high word give twi the same answer.
     for to in 0..32 {
         assert_eq!(
             traps(&twi(to, -7), 0xAAAA_AAAA_FFFF_FFF9, 0),

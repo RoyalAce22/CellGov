@@ -141,8 +141,7 @@ fn assert_fuses(code: &[u32], at: u64) {
     );
 }
 
-/// [PPC-Book1 p:17 s:2.2] the lwz runs after the std, so it reads the
-/// bytes the std wrote: the high word at offset 16, the low word at 20.
+/// [PPC-Book1 p:17 s:2.2] The load reads the bytes that the preceding store writes.
 #[test]
 fn the_load_reads_the_doubleword_the_store_wrote() {
     for (offset, word) in [(16, STORED >> 32), (20, STORED & 0xFFFF_FFFF)] {

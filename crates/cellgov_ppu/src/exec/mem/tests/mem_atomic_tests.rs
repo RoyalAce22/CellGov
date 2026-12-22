@@ -29,7 +29,6 @@ fn ldarx_loads_from_memory() {
 #[test]
 fn stdcx_with_matching_reservation_emits_conditional_store() {
     let mut s = PpuState::new();
-    // Pre-seed the reservation the way a prior ldarx at this line would.
     s.set_reservation(Some(ReservedLine::containing(0x1008)));
     s.set_gpr(3, 0x1000);
     s.set_gpr(4, 0x8);
@@ -49,7 +48,6 @@ fn stdcx_with_matching_reservation_emits_conditional_store() {
     assert_eq!(result, ExecuteVerdict::Continue);
     assert_eq!(s.cr_field(0), 0b0010);
     assert!(s.reservation().is_none());
-    // stdcx must emit ConditionalStore, never a SharedWriteIntent.
     assert_eq!(effects.len(), 1);
     match &effects[0] {
         Effect::ConditionalStore { range, bytes, .. } => {
@@ -85,7 +83,6 @@ fn stdcx_without_reservation_fails_silently() {
 
 #[test]
 fn stwcx_with_reservation_on_different_line_fails() {
-    // 128-byte reservation granule: 0x1000 and 0x1080 sit on different lines.
     let mut s = PpuState::new();
     s.set_reservation(Some(ReservedLine::containing(0x1000)));
     s.set_gpr(3, 0x1000);
@@ -105,7 +102,6 @@ fn stwcx_with_reservation_on_different_line_fails() {
     );
     assert_eq!(s.cr_field(0), 0b0000);
     assert!(effects.is_empty());
-    // PowerPC ABI: stwcx retires the reservation even on failure.
     assert!(s.reservation().is_none());
 }
 
@@ -198,7 +194,6 @@ fn lwarx_sets_local_reservation_and_emits_acquire() {
     );
     assert_eq!(result, ExecuteVerdict::Continue);
     assert_eq!(s.gpr[5], 0xDEAD_BEEF);
-    // Reservation tracks the enclosing 128-byte line, not the raw EA.
     assert_eq!(
         s.reservation().map(|l| l.addr()),
         Some(0x1000),
@@ -355,8 +350,7 @@ fn conditional_store_increments_counter_on_each_execution() {
         s.set_reservation(Some(ReservedLine::containing(0x1000)));
         let mut effects = Vec::new();
         assert_eq!((w.store_count)(&s), 0, "{}", row.label());
-        // The first run succeeds and the second fails: the counter counts
-        // executions, not successful conditional stores.
+        // The second run fails its reservation check and still retires.
         for run in 1..=2 {
             let verdict = row.run_with_mem(&mut s, &mem, &mut effects);
             assert_eq!(verdict, ExecuteVerdict::Continue, "{}", row.label());
@@ -553,10 +547,6 @@ fn misaligned_conditional_store_raises_alignment_fault() {
     }
 }
 
-/// A conditional store must not drain the plain-store buffer: a
-/// mid-batch flush would discard entries a later same-batch load
-/// still forwards from, and would commit the conditional store out
-/// of program order with them.
 #[test]
 fn stwcx_does_not_drain_plain_stores_mid_batch() {
     let mem = vec![0u8; 0x2000];
@@ -565,7 +555,6 @@ fn stwcx_does_not_drain_plain_stores_mid_batch() {
     let mut effects = Vec::new();
     let mut store_buf = StoreBuffer::new();
 
-    // Plain store: stw r5 -> 0x1100 (buffered + one SharedWriteIntent).
     s.set_gpr(3, 0x1100);
     s.set_gpr(5, 0x1122_3344);
     let v = execute(
@@ -583,7 +572,6 @@ fn stwcx_does_not_drain_plain_stores_mid_batch() {
     assert_eq!(v, ExecuteVerdict::Continue);
     assert_eq!(store_buf.len(), 1);
 
-    // lwarx / stwcx pair on a different line succeeds.
     s.set_gpr(6, 0x1008);
     s.set_gpr(7, 0);
     s.set_gpr(8, 0xCAFE);
@@ -615,7 +603,6 @@ fn stwcx_does_not_drain_plain_stores_mid_batch() {
     assert_eq!(v, ExecuteVerdict::Continue);
     assert_eq!(s.cr_field(0), 0b0010, "stwcx must succeed");
 
-    // The plain entry must still forward to a same-batch reload.
     s.set_gpr(10, 0x1100);
     let v = execute(
         &PpuInstruction::Lwz {
@@ -635,8 +622,6 @@ fn stwcx_does_not_drain_plain_stores_mid_batch() {
         "reload must forward the buffered plain store; memory still holds zeros"
     );
 
-    // Stores emit only at the end-of-batch flush, so any write effect
-    // mid-batch is proof the buffer was drained early.
     assert!(
         !effects.iter().any(|e| matches!(
             e,
@@ -647,8 +632,6 @@ fn stwcx_does_not_drain_plain_stores_mid_batch() {
     assert_eq!(store_buf.len(), 2, "plain entry and conditional entry");
 }
 
-/// Doubleword twin of
-/// [`stwcx_does_not_drain_plain_stores_mid_batch`].
 #[test]
 fn stdcx_does_not_drain_plain_stores_mid_batch() {
     let mem = vec![0u8; 0x2000];

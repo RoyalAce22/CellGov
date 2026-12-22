@@ -46,10 +46,9 @@ fn vx(s: &mut PpuState, op: VxOp, a: u128, b: u128) -> u32 {
     (s.vr[3] >> 96) as u32
 }
 
-/// The probe's child starts while its parent holds NJ = 0; a new
-/// thread's unit starts from a fresh state either way.
 #[test]
 fn a_new_thread_starts_with_the_vscr_the_console_thread_saw() {
+    // The probe starts the child while the parent's NJ bit is clear.
     let console = console_words("ppu_vscr_mode", 19);
     assert_eq!(PpuState::new().vscr(), console[2], "main");
     let unit = PpuExecutionUnit::new(UnitId::new(1));

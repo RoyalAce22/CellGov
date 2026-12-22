@@ -31,7 +31,6 @@ fn fdiv() -> I {
     }
 }
 
-/// `addi r21,r21,1`.
 fn addi() -> I {
     I::Addi {
         rt: 21,

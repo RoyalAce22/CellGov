@@ -23,7 +23,6 @@ fn an_mtmsr_that_changes_se_refuses_and_leaves_the_msr() {
 /// [PPC-Book3 p:91 s:8.3] mtmsr with L = 1 writes only EE and RI, so RS bit 53 cannot change SE.
 #[test]
 fn an_mtmsr_with_l_1_runs_whatever_rs_holds_for_se() {
-    // mtmsr r5,1.
     const MTMSR_R5_L1: u32 = MTMSR_R5 | (1 << 16);
     for (msr, rs) in [(KERNEL_MSR, MSR_SE | MSR_EE), (KERNEL_MSR | MSR_SE, MSR_EE)] {
         let mut state = kernel_state();

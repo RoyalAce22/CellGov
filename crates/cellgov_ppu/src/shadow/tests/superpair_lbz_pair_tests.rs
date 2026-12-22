@@ -14,11 +14,6 @@ fn lbz_raw(rt: u32, ra: u32, d: i16) -> u32 {
     (34 << 26) | (rt << 21) | (ra << 16) | u32::from(d as u16)
 }
 
-/// Each of these pairs fuses:
-/// - distinct bases
-/// - one shared base
-/// - a first load into its own base
-/// - a second base of 0 after a load into r0
 #[test]
 fn two_lbz_fuse() {
     for (rt1, ra1, rt2, ra2) in [
@@ -48,8 +43,7 @@ fn two_lbz_fuse() {
     }
 }
 
-/// [PPC-Book1 p:34 s:3.3.2] the second EA adds its displacement to
-/// (RA2); when RA2 is the first load's target, that is the loaded byte.
+/// [PPC-Book1 p:34 s:3.3.2] With RA nonzero, `lbz` adds its displacement to that register's contents.
 #[test]
 fn a_second_base_loaded_by_the_first_does_not_fuse() {
     let shadow = build_from_words(0, &[lbz_raw(3, 4, 8), lbz_raw(5, 3, 0)]);

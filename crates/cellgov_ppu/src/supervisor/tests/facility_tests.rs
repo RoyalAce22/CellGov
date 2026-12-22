@@ -65,7 +65,6 @@ fn each_vector_form_with_vxu_clear_takes_vxu_unavailable_and_writes_nothing() {
 
 #[test]
 fn a_floating_point_form_runs_with_fp_set_and_vxu_clear() {
-    // fadd and mffs: neither reaches storage.
     for raw in [FLOATING_POINT[3], FLOATING_POINT[4]] {
         let mut state = thread(KERNEL_MSR | MSR_FP);
         assert_eq!(
@@ -79,7 +78,6 @@ fn a_floating_point_form_runs_with_fp_set_and_vxu_clear() {
 
 #[test]
 fn a_vector_form_runs_with_vxu_set_and_fp_clear() {
-    // vaddubm, vmaddfp and mfvscr: none reaches storage.
     for raw in [VECTOR[0], VECTOR[1], VECTOR[2]] {
         let mut state = thread(KERNEL_MSR | MSR_VXU);
         assert_eq!(

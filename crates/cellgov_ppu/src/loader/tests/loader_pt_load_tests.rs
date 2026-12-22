@@ -63,8 +63,7 @@ fn a_header_of_another_version_or_machine_is_refused_by_name() {
 #[test]
 fn a_file_with_no_table_or_an_extended_count_is_refused_by_name() {
     let mut data = elf(&[], 64);
-    // e_phnum=0 goes with e_phentsize=0; the count is read first, so
-    // the absent table is named rather than the entry size.
+    // With both fields zero, the missing table takes precedence over the entry size.
     data[54..56].copy_from_slice(&0u16.to_be_bytes());
     assert_eq!(read_pt_loads(&data), Err(LoadError::NoProgramHeaders));
     let mut data = elf(&[], 64);
@@ -85,7 +84,6 @@ fn every_pt_load_is_read_zero_sized_ones_included_and_others_skipped() {
         &[(0x200, 0x1_0000, 4, 4), (0, 0x2_0000, 0, 0), (0, 0, 0, 0)],
         0x204,
     );
-    // The third entry is PT_GNU_STACK.
     let third = 64 + 56 * 2;
     data[third..third + 4].copy_from_slice(&0x6474_E551u32.to_be_bytes());
     let all = read_pt_loads(&data).unwrap();
@@ -102,7 +100,6 @@ fn every_pt_load_is_read_zero_sized_ones_included_and_others_skipped() {
 
 #[test]
 fn segment_checks_belong_to_the_checked_read_alone() {
-    // File bytes past the end of the file.
     let past_file = elf(&[(0x100, 0x1_0000, 0x10_0000, 0x10_0000)], 0x104);
     assert!(read_pt_loads(&past_file).is_ok());
     assert_eq!(
@@ -114,7 +111,6 @@ fn segment_checks_belong_to_the_checked_read_alone() {
             file_len: 0x104,
         })
     );
-    // An end past the top of the address space.
     let past_top = elf(&[(0x100, u64::MAX, 4, 4)], 0x104);
     assert!(read_pt_loads(&past_top).is_ok());
     assert!(matches!(
@@ -124,7 +120,6 @@ fn segment_checks_belong_to_the_checked_read_alone() {
             ..
         })
     ));
-    // More file bytes than memory bytes.
     let inverted = elf(&[(0x100, 0x1_0000, 16, 8)], 0x110);
     assert!(read_pt_loads(&inverted).is_ok());
     assert_eq!(
@@ -135,7 +130,6 @@ fn segment_checks_belong_to_the_checked_read_alone() {
             memsz: 8,
         })
     );
-    // A file offset whose sum wraps.
     let wrapping = elf(&[(u64::MAX, 0x1_0000, 1, 1)], 0x100);
     assert!(matches!(
         checked_pt_loads(&wrapping),

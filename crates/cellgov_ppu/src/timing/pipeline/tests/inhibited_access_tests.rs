@@ -1,9 +1,6 @@
-//! A caching-inhibited load or store, which reads no cache and changes
-//! no cache tag.
+//! A caching-inhibited load or store bypasses the cache.
 //!
-//! [CBE-Handbook p:134 s:6.1.2.2] The CIU sends an access to the NCU or to the L2 by the page's I bit.
-//!
-//! [CBE-Handbook p:208 s:8.4.1.1] A caching-inhibited load or store is an EIB operation of the instruction's own length, and only a cacheable L2 miss reads a 128-byte line.
+//! Facts: `hw.ppu_storage.ciu_cache_inhibit_route`, `hw.ppu_storage.eib_caching_inhibited_length`, `hw.ppu_storage.eib_cacheable_read`.
 
 use crate::instruction::PpuInstruction as I;
 use crate::state::PpuState;
@@ -66,7 +63,6 @@ fn a_sync_after_a_caching_inhibited_store_waits_for_the_store_on_the_bus_and_no_
         &[(STW, true), (SYNC, false), (USE_R3, false)],
     );
     assert_eq!(cycles.len(), 3);
-    // The store misses the fresh model's data ERAT.
     assert_eq!(
         cycles[2] - cycles[0],
         k::PPU_CACHE_OP_DERAT_MISS_CYCLES

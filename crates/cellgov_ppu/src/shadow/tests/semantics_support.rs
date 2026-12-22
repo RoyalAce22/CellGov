@@ -12,13 +12,11 @@ use cellgov_event::UnitId;
 
 /// Guest address of the one readable region every case sees.
 pub(super) const MEM_BASE: u64 = 0x1_0000;
-/// Bytes in that region.
 pub(super) const MEM_LEN: usize = 0x1_0000;
 /// Program counter every case starts at; outside the region, so a
 /// branch target never aliases a load address.
 pub(super) const PC: u64 = 0x20_0000;
 
-/// The inputs that fix one machine state and its memory.
 #[derive(Debug, Clone)]
 pub(super) struct StateSeed {
     gpr: Vec<u64>,
@@ -81,8 +79,6 @@ pub(super) fn state_seed() -> impl Strategy<Value = StateSeed> {
 }
 
 impl StateSeed {
-    /// A seed with the GPRs `gpr`. The other registers and the memory
-    /// seed are 0.
     pub(super) fn with_gprs(gpr: [u64; 32]) -> Self {
         Self {
             gpr: gpr.to_vec(),
@@ -94,8 +90,6 @@ impl StateSeed {
         }
     }
 
-    /// A fresh state with the seed's registers; two calls give two
-    /// equal states.
     pub(super) fn state(&self) -> PpuState {
         let mut state = PpuState::new();
         let mut gpr = [0u64; 32];
@@ -109,9 +103,8 @@ impl StateSeed {
         state
     }
 
-    /// The region's bytes: a SplitMix64 stream from the seed. Every
-    /// other doubleword is a value in `-8..8`, so a loaded word often
-    /// lands on a compare immediate.
+    /// Uses the seed to generate doublewords, with about half in `-8..8`
+    /// so a load can match a compare immediate.
     pub(super) fn memory(&self) -> Vec<u8> {
         let mut out = Vec::with_capacity(MEM_LEN);
         let mut x = self.memory;
@@ -136,10 +129,8 @@ pub(super) fn uid() -> UnitId {
     UnitId::new(0)
 }
 
-/// Run `insns` in order the way the fetch loop does: a `Continue`
-/// advances the PC by four and the next instruction runs. Any other
-/// verdict ends the sequence. The store buffer flushes into the
-/// returned effects.
+/// Runs straight-line code until a verdict other than `Continue`.
+/// The returned effects include the flushed store buffer.
 pub(super) fn run_sequence(
     insns: &[PpuInstruction],
     state: &mut PpuState,

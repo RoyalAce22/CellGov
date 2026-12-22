@@ -1,16 +1,6 @@
-//! Shared raw-instruction encoders for shadow-pass tests. Compiled
-//! only under `cfg(test)`. Tests of `mod`/`quicken`/`superpair` all
-//! drive `PredecodedShadow::build` from a slice of u32 words; these
-//! helpers produce the raw words.
-//!
-//! Defensive masking is applied to every operand field so an
-//! out-of-range register or split-field index cannot silently
-//! overflow into an adjacent field and produce a valid-looking
-//! encoding for a different instruction. Debug asserts document
-//! the architectural ranges; release builds keep the masks so a
-//! release-mode test run that accidentally passes a too-wide value
-//! still gets a deterministic encoding (the masked low bits) rather
-//! than corrupted opcode bits.
+//! Shared raw-instruction encoders for shadow tests.
+//! Operand masks keep an oversized operand from changing an adjacent
+//! field in release builds.
 
 use super::PredecodedShadow;
 use crate::instruction::PpuInstruction;
@@ -30,8 +20,7 @@ pub(super) type FuseRow = (&'static str, [u32; 2], PpuInstruction);
 /// A pair that does not fuse: its name, its two words, and the two slots it leaves.
 pub(super) type NoFuseRow = (&'static str, [u32; 2], [PpuInstruction; 2]);
 
-/// Builds a shadow over each row's words and fails with each row whose
-/// slot 0 is not its fused head or whose slot 4 is not `Consumed`.
+/// Checks the fused head and its `Consumed` slot for each row.
 pub(super) fn assert_rows_fuse(rows: &[FuseRow]) {
     assert!(!rows.is_empty(), "the fuse table has no rows");
     let mismatches: Vec<String> = rows
@@ -57,8 +46,7 @@ pub(super) fn assert_rows_fuse(rows: &[FuseRow]) {
     );
 }
 
-/// Builds a shadow over each row's words and fails with each row whose
-/// two slots are not the two unfused instructions it expects.
+/// Checks both unfused slots for each row.
 pub(super) fn assert_rows_no_fuse(rows: &[NoFuseRow]) {
     assert!(!rows.is_empty(), "the no-fuse table has no rows");
     let mismatches: Vec<String> = rows
@@ -228,11 +216,8 @@ pub(super) fn std_raw(rs: u32, ra: u32, off: i16) -> u32 {
     (62 << 26) | ((rs & 0x1F) << 21) | ((ra & 0x1F) << 16) | ((off as u16 as u32) & 0xFFFC)
 }
 
-/// Encode `bc BO, BI, offset` (opcode 16, no link, no AA). The
-/// `& 0xFFFC` mask keeps only the BD field (PPC bits 16:29) and
-/// zeroes AA/LK regardless of what the caller passes; without it, a
-/// non-4-aligned offset would silently flip AA or LK and produce a
-/// different branch class.
+/// Encodes a relative `bc` without a link.
+/// The mask clears the low bits of `offset` so they cannot set AA or LK.
 pub(super) fn bc_raw(bo: u32, bi: u32, offset: i16) -> u32 {
     debug_assert!(bo < 32, "BO field out of range: {bo}");
     debug_assert!(bi < 32, "BI field out of range: {bi}");

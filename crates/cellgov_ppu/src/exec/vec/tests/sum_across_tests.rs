@@ -137,7 +137,6 @@ fn the_full_sums_clear_the_words_they_do_not_write_and_ignore_the_vb_words_they_
 #[test]
 fn each_sum_clamps_and_sets_sat() {
     let max = pack_u32x4([0x7FFF_FFFF; 4]);
-    // Four 0x7FFF_FFFF words sum past 32 bits before the clamp.
     assert_eq!(
         run(VxOp::Vsumsws, false, max, 0),
         (pack_u32x4([0, 0, 0, 0x7FFF_FFFF]), true)

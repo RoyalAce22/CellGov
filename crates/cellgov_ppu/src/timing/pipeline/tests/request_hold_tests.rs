@@ -69,15 +69,12 @@ fn a_thread_that_flushes_and_stores_with_no_sync_keeps_its_tasks_within_a_round_
     );
 }
 
-/// [CBE-Handbook p:147 s:6.1.6.4] a `dcbz` is handled like a store and
-/// bypasses none of the store queues, so it waits behind a held request as
-/// a cacheable store and a `dcbf` do. A load sends no store-queue request.
+/// [CBE-Handbook p:147 s:6.1.6.4] A `dcbz` goes through the store queues like a store.
 #[test]
 fn a_held_request_holds_a_cacheable_store_a_dcbf_and_a_dcbz_and_no_load() {
     const HOLD: u64 = 1000;
     let mut state = PpuState::new();
     state.set_gpr(11, LINE);
-    // (name, instruction, whether the held request holds it)
     let cases = [
         (
             "dcbf",

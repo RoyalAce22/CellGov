@@ -1,5 +1,3 @@
-//! Tests for the file range a PT_LOAD segment covers.
-
 use super::*;
 
 #[test]

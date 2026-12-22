@@ -9,7 +9,6 @@ use crate::exec::{ExecuteVerdict, PpuFault};
 use crate::instruction::PpuInstructionKind;
 use crate::observation::PpuArchitecturalState;
 
-/// Every hypervisor-class move, as the word and its mnemonic.
 fn hypervisor_moves() -> Vec<(u32, &'static str)> {
     let mut moves = Vec::new();
     for spr in 0..1024u16 {
@@ -54,9 +53,7 @@ fn a_supervisor_state_hypervisor_spr_move_refuses_as_privileged_and_changes_noth
     }
 }
 
-/// [PPC-Book3 p:7 s:1.7.5] Hypervisor state can access every hypervisor resource.
-///
-/// The PPU models no hypervisor SPR, so each move stops as unmodelled.
+/// [PPC-Book3 p:7 s:1.7.5] Hypervisor state permits access to hypervisor resources.
 #[test]
 fn a_hypervisor_state_hypervisor_spr_move_is_not_refused() {
     let moves = hypervisor_moves();

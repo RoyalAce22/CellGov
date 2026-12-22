@@ -38,10 +38,6 @@ fn bl_sets_lr() {
 #[test]
 fn ba_with_negative_offset_sign_extends_to_high_address() {
     // [PPC-Book1 p:24 s:2.4] `NIA <- EXTS(LI || 0b00)` for `ba`.
-    // A cast path that zero-extended (e.g. `offset as u32 as
-    // u64`) would land at 0x0000_0000_FFFF_FF00 instead of the
-    // architectural 0xFFFF_FFFF_FFFF_FF00 -- which is how the
-    // hypervisor reaches its high-address exception vectors.
     let mut s = PpuState::new();
     s.pc = 0x2000;
     let result = exec_no_mem(
@@ -150,9 +146,6 @@ fn bc_beq_not_taken() {
 
 #[test]
 fn bca_branches_to_absolute_address() {
-    // bca with aa=true: target is sign-extended BD || 0b00, not
-    // PC + BD. A regression that ignored aa would compute
-    // 0x2000 + 0x100 = 0x2100 instead of 0x100.
     let mut s = PpuState::new();
     s.pc = 0x2000;
     s.set_cr_field(0, 0b0010); // EQ
@@ -193,8 +186,6 @@ fn bcla_sets_lr_and_branches_absolute() {
 #[test]
 fn bcl_sets_lr_even_when_branch_not_taken() {
     // [PPC-Book1 p:24 s:2.4] LK=1 writes LR regardless of whether
-    // the branch is taken. A regression that gated the LR write
-    // on cond_ok would leave LR unchanged here.
     let mut s = PpuState::new();
     s.pc = 0x1000;
     s.set_lr(0xDEAD);
@@ -257,9 +248,6 @@ fn bdnz_falls_through_when_ctr_decrements_to_zero() {
 
 #[test]
 fn blrl_branches_to_old_lr_and_writes_new_lr() {
-    // Old LR is the branch target; new LR points at the
-    // following instruction. A regression that wrote LR before
-    // capturing target would jump to PC+4 instead of the caller.
     let mut s = PpuState::new();
     s.pc = 0x2000;
     s.set_lr(0x1000);
@@ -343,7 +331,6 @@ fn bcctr_with_bo_2_clear_decrements_ctr_and_branches_to_the_old_ctr() {
 
 #[test]
 fn bc_lk_zero_leaves_lr_untouched() {
-    // LK=0 must not write LR even when the branch is taken.
     let mut s = PpuState::new();
     s.pc = 0x1000;
     s.set_lr(0xDEAD);
@@ -388,7 +375,6 @@ fn bc_ctr_decrement_happens_when_bo2_clear() {
 
 #[test]
 fn bc_ctr_no_decrement_when_bo2_set() {
-    // BO=0x14: BO_2 (0x04) set -> CTR untouched.
     let mut s = PpuState::new();
     s.pc = 0x1000;
     s.set_ctr(5);
@@ -408,8 +394,6 @@ fn bc_ctr_no_decrement_when_bo2_set() {
 
 #[test]
 fn bclr_reads_cr_bit_in_cr1_field() {
-    // BI >= 4 selects fields beyond CR0; cr_bit indexing must
-    // honor the full BI range.
     let mut s = PpuState::new();
     s.pc = 0x2000;
     s.set_lr(0x1000);

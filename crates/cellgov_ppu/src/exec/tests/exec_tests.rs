@@ -473,8 +473,6 @@ fn cmpw_bc_taken_matches_separate() {
 
 #[test]
 fn ld_stitches_eight_byte_stbs_in_store_buffer() {
-    // Forward across multiple buffered entries -- single-entry-coverage
-    // forwarding misses the load and falls through to pre-block memory.
     use crate::store_buffer::StoreBuffer;
     let mut s = PpuState::new();
     s.set_gpr(1, 0x1000);
@@ -520,8 +518,6 @@ fn ld_stitches_eight_byte_stbs_in_store_buffer() {
 
 #[test]
 fn ld_overlays_partial_store_onto_pre_block_memory() {
-    // Partial-coverage forward must mix buffered bytes with committed
-    // memory, not pick one source.
     use crate::store_buffer::StoreBuffer;
     let mut s = PpuState::new();
     s.set_gpr(1, 0x1000);
