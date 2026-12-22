@@ -136,7 +136,7 @@ impl BoundaryInterrupt {
     /// with SRR0 = the interrupted address and the SRR1 bits
     /// [`SRR1_MEDIATED_EXTERNAL`] of the HSRR1 that lv1 saved.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_interrupt.md`, section `Mediated external interrupt`.
+    /// Facts: `topic:hw.ppu_interrupt.mediated_external_interrupt`.
     fn record(self, pc: u64) -> InterruptRecord {
         InterruptRecord {
             vector: match self {
@@ -251,7 +251,7 @@ impl PpuExecutionUnit {
     ///
     /// [PPC-Book3 p:81 s:6.3] A decrementer exception exists while DEC bit 0 is 1.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_interrupt.md`, section `Interrupt priority`.
+    /// Facts: `topic:hw.ppu_interrupt.interrupt_priority`.
     pub(super) fn boundary_interrupt(
         &mut self,
         ctx: &ExecutionContext<'_>,
@@ -336,7 +336,7 @@ impl PpuExecutionUnit {
     /// The thread keeps its pc, SRR0 and SRR1, and takes the MSR that
     /// `hrfid` gives for the take's SRR1.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_interrupt.md`, section `Mediated external interrupt`.
+    /// Facts: `topic:hw.ppu_interrupt.mediated_external_interrupt`.
     #[must_use]
     pub fn resume_from_mediated_take(&mut self) -> bool {
         self.state
@@ -353,7 +353,7 @@ impl PpuExecutionUnit {
     /// instructions the batch retired before it commit. The thread takes
     /// the trace interrupt ahead of an external or decrementer interrupt.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_interrupt.md`, section `Interrupt priority`.
+    /// Facts: `topic:hw.ppu_interrupt.interrupt_priority`.
     pub(super) fn trace_yield(
         &mut self,
         entry: &BatchEntry,

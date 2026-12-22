@@ -88,11 +88,10 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - no source gives the real mode size for `firmware`;
 /// - r5 is outside the real mode region.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, sections
-/// `net_set_interrupt_status_indicator`, `The state word`,
-/// `The teardown and the reopen`, `The indicator address`,
-/// `The registration` and
-/// ``The 4.93 kernel's call of `net_set_interrupt_status_indicator` ``.
+/// Facts: `hcall:net_set_interrupt_status_indicator`, `topic:lv1.network.state_word`,
+/// `topic:lv1.network.teardown_and_the_reopen`, `topic:lv1.network.indicator_address`,
+/// `topic:lv1.network.registration`,
+/// `topic:lv1.network.4_93_kernel_s_call_of_net_set_interrupt_status_indicator`.
 pub(crate) fn set_status_indicator(
     request: &HypercallRequest,
     firmware: Option<&str>,

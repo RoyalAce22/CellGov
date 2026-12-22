@@ -127,7 +127,7 @@ pub const MFC_ATOMIC_STAT_U: u32 = 1 << (31 - 30);
 ///
 /// [CBEA p:131 s:9.4 MFC Read Atomic Command Status Channel] bit 31 of the status word is S, 1 when the put conditional was unsuccessful and 0 when it succeeded.
 ///
-/// Facts: `docs/reference/facts/hw/mfc.md`, section `MFC_RdAtomicStat`.
+/// Facts: `topic:hw.mfc.mfc_rdatomicstat`.
 pub const MFC_ATOMIC_STAT_S: u32 = 1;
 
 // SPU mailbox channels
@@ -282,7 +282,7 @@ pub enum ChannelDirection {
 /// [CBEA p:300 s:Appendix B, Table B-1] the access type of channels x'C' to x'1C'.
 /// [CBEA p:301 s:Appendix B, Table B-1] the access type of channels x'1D' and x'1E'.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The channels`.
+/// Facts: `topic:hw.spu.channels`.
 pub const fn channel_direction(channel: u8) -> Option<ChannelDirection> {
     match channel {
         SPU_RD_EVENT_STAT
@@ -329,7 +329,7 @@ pub const fn channel_direction(channel: u8) -> Option<ChannelDirection> {
 /// An access to a reserved channel reads 0, writes nothing and does not
 /// stop the SPU.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The channels`.
+/// Facts: `topic:hw.spu.channels`.
 pub const fn is_reserved_channel(channel: u8) -> bool {
     // [CBE-Handbook p:446 s:17.1.4, Table 17-2] the 7-bit channel field names 128 channels, so 128 and up name none.
     matches!(channel, 5 | 6 | 10 | 31..=127)
@@ -338,7 +338,7 @@ pub const fn is_reserved_channel(channel: u8) -> bool {
 /// The reserved channels whose `rchcnt` the reference console answers
 /// with 1, where every other reserved channel counts 0 (`spu_tables`).
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The channels`.
+/// Facts: `topic:hw.spu.channels`.
 pub const SPU_RESERVED_CHANNELS_COUNTING_ONE: [u8; 3] = [69, 70, 71];
 
 // MFC DMA command opcodes (written to MFC_CMD)
@@ -451,7 +451,7 @@ pub const MFC_SDCRF: u32 = 0x8F;
 ///
 /// [CBE-Handbook p:149 s:6.2.2] the atomic cache stores six 128-byte cache lines.
 ///
-/// Facts: `docs/reference/facts/hw/mfc.md`, section `The SL1 storage control commands`.
+/// Facts: `topic:hw.mfc.sl1_storage_control_commands`.
 pub const MFC_SL1_DATA_BLOCK_BYTES: u64 = 128;
 /// Atomic: get with reservation (getllar).
 ///
@@ -562,19 +562,19 @@ pub const SPU_NPC_OFFSET: u32 = 0x04034;
 ///
 /// [CBEA p:99 s:8.6.2] SPU_In_Mbox is at offset x'0400C' of the SPE's problem-state area.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The problem-state registers`.
+/// Facts: `topic:hw.spu.problem_state_registers`.
 pub const SPU_IN_MBOX_OFFSET: u32 = 0x0400C;
 /// `SPU_Sig_Notify_1`'s offset in an SPE's problem-state area.
 ///
 /// [CBEA p:102 s:8.7.1] SPU_Sig_Notify_1 is at offset x'1400C' of the SPE's problem-state area.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The problem-state registers`.
+/// Facts: `topic:hw.spu.problem_state_registers`.
 pub const SPU_SIG_NOTIFY_1_OFFSET: u32 = 0x1400C;
 /// `SPU_Sig_Notify_2`'s offset in an SPE's problem-state area.
 ///
 /// [CBEA p:103 s:8.7.2] SPU_Sig_Notify_2 is at offset x'1C00C' of the SPE's problem-state area.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The problem-state registers`.
+/// Facts: `topic:hw.spu.problem_state_registers`.
 pub const SPU_SIG_NOTIFY_2_OFFSET: u32 = 0x1C00C;
 /// SPU local store size in bytes (256 KiB).
 ///
@@ -592,7 +592,7 @@ pub const SPU_LSLR_FULL: u32 = SPU_LS_SIZE as u32 - 1;
 ///
 /// [CBE-Handbook p:445 s:17.1 Table 17-2] MFC_Cmd has 16 maximum entries.
 ///
-/// Facts: `docs/reference/facts/hw/mfc.md`, section `The SPU command queue`.
+/// Facts: `topic:hw.mfc.spu_command_queue`.
 pub const MFC_SPU_QUEUE_DEPTH: u32 = 16;
 
 /// The largest MFC transfer, and the largest list, in bytes.
@@ -643,14 +643,14 @@ pub const MFC_CLASS0_INVALID_COMMAND: u64 = 1 << 1;
 ///
 /// A store to a full mailbox replaces the newest entry.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The mailboxes`.
+/// Facts: `topic:hw.spu.mailboxes`.
 pub const SPU_IN_MBOX_DEPTH: u32 = 4;
 
 /// Entries in the SPU outbound mailbox.
 ///
 /// [CBE-Handbook p:445 s:17.1 Table 17-2] SPU_WrOutMbox has 1 maximum entry.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The mailboxes`.
+/// Facts: `topic:hw.spu.mailboxes`.
 pub const SPU_OUT_MBOX_DEPTH: u32 = 1;
 
 /// Entries in the SPU outbound interrupt mailbox.

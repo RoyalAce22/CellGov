@@ -19,8 +19,7 @@
 ///
 /// [PS3DEVWIKI-HV-RE s:HV_call] The size of the HV call table is stored at -0x6FD0(HSPRG0).
 ///
-/// Facts: `docs/reference/facts/lv1/dispatch.md`, section
-/// `The past-the-table status`.
+/// Facts: `topic:lv1.dispatch.past_the_table_status`.
 pub const HYPERCALL_TABLE_ENTRIES: u64 = 256;
 
 /// The r3 that the Invalid HV Call function returns:
@@ -63,8 +62,7 @@ pub struct HypercallTableSite {
 ///
 /// [PS3DEVWIKI-HV-RE s:set_lv1_hvcall_table] set_lv1_hvcall_table is at 0x2C1F04 at 3.15 and at 0x2C02B4 at 3.41.
 ///
-/// Facts: `docs/reference/facts/lv1/dispatch.md`, section
-/// `The hypercall table sites`.
+/// Facts: `topic:lv1.dispatch.hypercall_table_sites`.
 pub const HYPERCALL_TABLE_SITES: &[HypercallTableSite] = &[
     HypercallTableSite {
         firmware: "1.94",
@@ -307,7 +305,7 @@ impl TableEntry {
 ///
 /// It is `None` where [`table_entry`] is `None`.
 ///
-/// Facts: `docs/reference/facts/lv1/dispatch.md`, section `The sc vector`.
+/// Facts: `topic:lv1.dispatch.sc_vector`.
 pub fn entry_address(firmware: &str, number: u64) -> Option<u64> {
     let address = match table_entry(firmware, number)? {
         TableEntry::Handler(word) => word & !1,
@@ -336,8 +334,7 @@ const SERVICE_THUNK: u32 = 0x2C89CC;
 ///
 /// It is `None` where [`table_entry`] is `None`.
 ///
-/// Facts: `docs/reference/facts/lv1/dispatch.md`, section
-/// `The CTR of the service thunk`.
+/// Facts: `topic:lv1.dispatch.ctr_of_the_service_thunk`.
 pub fn return_ctr(firmware: &str, number: u64, problem_state: bool) -> Option<u64> {
     let entry = table_entry(firmware, number)?;
     let runs = !problem_state || entry.problem_state_callable();

@@ -26,8 +26,8 @@ pub struct VirtualUartIrqHandler {
 /// `connect_irq_plug_ext`, and `set_spe_transition_notifier` refuses it,
 /// as for an irq outlet of a logical SPE.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, sections
-/// `configure_virtual_uart_irq`, `The configure step` and `The irq outlet`.
+/// Facts: `hcall:configure_virtual_uart_irq`, `topic:lv1.uart.configure_step`,
+/// `topic:lv1.uart.irq_outlet`.
 pub const VIRTUAL_UART_IRQ_HANDLERS: &[VirtualUartIrqHandler] = &[VirtualUartIrqHandler {
     firmware: "4.93",
     handler: 0x2F2810,
@@ -58,8 +58,7 @@ pub const VIRTUAL_UART_IRQ_BITMAP_BYTES: u64 = 32;
 /// at 0, a bitmap that passes this test passes lv1's page test for each
 /// page size [OFW-4.93 lv1 a:0x2F2928-0x2F2944].
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, section
-/// `configure_virtual_uart_irq`.
+/// Facts: `hcall:configure_virtual_uart_irq`.
 pub const fn virtual_uart_irq_bitmap_in_small_page(address: u64) -> bool {
     let page = !((1u64 << SMALL_PAGE_LOG2) - 1);
     address & page == address.wrapping_add(VIRTUAL_UART_IRQ_BITMAP_BYTES) & page
@@ -75,8 +74,7 @@ pub const fn virtual_uart_irq_bitmap_in_small_page(address: u64) -> bool {
 /// The shadow and its count stay 0 until the partition sets an endpoint's
 /// mask to a value other than 0; see [`virtual_uart_status`].
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, sections `The shadow` and
-/// `The interrupt status`.
+/// Facts: `topic:lv1.uart.shadow`, `topic:lv1.uart.interrupt_status`.
 pub const fn virtual_uart_shadow_bit(port: u8) -> (u64, u64) {
     let port = port as u64;
     (port / 64, 1 << (63 - port % 64))
@@ -138,8 +136,7 @@ pub struct GameOsVirtualUartIrqCall {
 /// the kernel stores it after r3 = 0
 /// [OFW-4.93 lv2_kernel a:0x8000000000017b10-0x8000000000017b20].
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, section
-/// `The 4.93 kernel's call of configure_virtual_uart_irq`.
+/// Facts: `topic:lv1.uart.4_93_kernel_s_call_of_configure_virtual_uart_irq`.
 pub const GAME_OS_VIRTUAL_UART_IRQ_CALLS: &[GameOsVirtualUartIrqCall] =
     &[GameOsVirtualUartIrqCall {
         firmware: "4.93",
@@ -179,8 +176,7 @@ pub struct VirtualUartParamHandler {
 /// image read shows. So the capture gives the sizes only at the kernel's
 /// own calls; see [`GAME_OS_VIRTUAL_UART_PARAM_CALLS`].
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, sections
-/// `get_virtual_uart_param` and `The endpoint and its peer`.
+/// Facts: `hcall:get_virtual_uart_param`, `topic:lv1.uart.endpoint_and_its_peer`.
 pub const VIRTUAL_UART_PARAM_HANDLERS: &[VirtualUartParamHandler] = &[VirtualUartParamHandler {
     firmware: "4.93",
     handler: 0x2F3A68,
@@ -226,8 +222,7 @@ pub const VIRTUAL_UART_PARAM_TX_BUFFER_SIZE: u64 = 5;
 /// and its peer [OFW-4.93 lv1 a:0x2F0D00-0x2F0D7C]. It is 0 when the byte
 /// at +128 of the endpoint is not 0 [OFW-4.93 lv1 a:0x2F0CC8-0x2F0CD4].
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, section
-/// `get_virtual_uart_param`.
+/// Facts: `hcall:get_virtual_uart_param`.
 pub const VIRTUAL_UART_PARAM_INTERRUPT_STATUS: u64 = 7;
 
 /// The r3 of `get_virtual_uart_param` for a port that lv1 does not hold:
@@ -320,8 +315,7 @@ pub struct GameOsVirtualUartParamCall {
 /// The capture [`VIRTUAL_UART_PORT_CAPTURE`] reads lv1's answers to these
 /// calls, and to no other call.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, section
-/// `The 4.93 kernel's calls of get_virtual_uart_param`.
+/// Facts: `topic:lv1.uart.4_93_kernel_s_calls_of_get_virtual_uart_param`.
 pub const GAME_OS_VIRTUAL_UART_PARAM_CALLS: &[GameOsVirtualUartParamCall] = &[
     GameOsVirtualUartParamCall {
         firmware: "4.93",
@@ -361,8 +355,7 @@ pub struct VirtualUartSetParamHandler {
 /// port start at 0. They return to 0 when lv1's service code puts a new
 /// endpoint in the port's slot, at a time that no image read shows.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, sections
-/// `set_virtual_uart_param` and `The endpoint and its peer`.
+/// Facts: `hcall:set_virtual_uart_param`, `topic:lv1.uart.endpoint_and_its_peer`.
 pub const VIRTUAL_UART_SET_PARAM_HANDLERS: &[VirtualUartSetParamHandler] =
     &[VirtualUartSetParamHandler {
         firmware: "4.93",
@@ -463,8 +456,8 @@ pub struct VirtualUartTraffic {
 /// and the mask share a bit, it sets the port's shadow bit of
 /// [`virtual_uart_shadow_bit`]. Otherwise it clears that bit.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, sections
-/// `The interrupt status`, `The read function` and `The write function`.
+/// Facts: `topic:lv1.uart.interrupt_status`, `topic:lv1.uart.read_function`,
+/// `topic:lv1.uart.write_function`.
 pub const fn virtual_uart_status(
     traffic: VirtualUartTraffic,
     tx_trigger: u64,
@@ -535,8 +528,7 @@ pub struct VirtualUartReadHandler {
 /// image read shows when or which bytes. The two service ports are the
 /// exception; see [`GAME_OS_SERVICE_PORTS`](super::GAME_OS_SERVICE_PORTS).
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, sections
-/// `read_virtual_uart` and `The read function`.
+/// Facts: `hcall:read_virtual_uart`, `topic:lv1.uart.read_function`.
 pub const VIRTUAL_UART_READ_HANDLERS: &[VirtualUartReadHandler] = &[VirtualUartReadHandler {
     firmware: "4.93",
     handler: 0x2F429C,
@@ -609,8 +601,7 @@ pub struct VirtualUartWriteHandler {
 /// [`WRITE_VIRTUAL_UART_NO_PORT_R3`] for 7. A failure after one or more
 /// bytes returns 0 with the sum in r4 [OFW-4.93 lv1 a:0x2F2E94-0x2F2E98].
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, sections
-/// `write_virtual_uart` and `The write function`.
+/// Facts: `hcall:write_virtual_uart`, `topic:lv1.uart.write_function`.
 pub const VIRTUAL_UART_WRITE_HANDLERS: &[VirtualUartWriteHandler] = &[VirtualUartWriteHandler {
     firmware: "4.93",
     handler: 0x2F2AF4,

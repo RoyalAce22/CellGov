@@ -24,15 +24,10 @@
 //! The 4.93 kernel passes the port at +0x38 of a hardware thread's
 //! record; see [`super::event_port::RECORD_PORT_CAPTURE`].
 //!
-//! Facts: `docs/reference/facts/lv1/interrupt.md`, sections
-//! `send_event_locally`, `The event function`, `The raise function`,
-//! ``The raise of `send_event_locally` `` and
-//! ``The 4.93 kernel's call of `send_event_locally` ``. The word that
-//! each irq outlet holds at +136 is in section
-//! `destruct_event_receive_port`. The external
-//! interrupt that lv1 raises on the return is in
-//! `docs/reference/facts/lv1/dispatch.md`, section
-//! `The external interrupt raise`.
+//! Facts: `hcall:send_event_locally`, `topic:lv1.interrupt.event_function`,
+//! `topic:lv1.interrupt.raise_function`, `topic:lv1.interrupt.raise_of_send_event_locally`,
+//! `topic:lv1.interrupt.4_93_kernel_s_call_of_send_event_locally`,
+//! `hcall:destruct_event_receive_port`, `topic:lv1.dispatch.external_interrupt_raise`.
 
 /// The handler of hypercall 24 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

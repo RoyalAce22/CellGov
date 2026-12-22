@@ -16,7 +16,7 @@
 //! holds only `e + j * step` at the head, in the body and after the loop.
 //! Here `e` is its value at the loop entry and `j` runs from 0 to N.
 //!
-//! Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `CTR loop count` and `Branch on a decremented CTR`.
+//! Facts: `topic:hw.ppu_branch.ctr_loop_count`, `hw.ppu_branch.branch_on_a_decremented_ctr.1`.
 
 use super::constants::{ends_path, gpr_bit};
 use crate::caller_census::written_gprs;

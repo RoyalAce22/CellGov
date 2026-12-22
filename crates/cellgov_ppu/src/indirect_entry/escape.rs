@@ -41,7 +41,7 @@
 //! [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR, and a branch with LK = 1 sets LR to CIA + 4.
 //! [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00, and `bcctr` reaches CTR0:61 || 0b00.
 //!
-//! Facts: `docs/reference/facts/hw/ppu_branch.md`, section `DAR on a storage interrupt`.
+//! Facts: `topic:hw.ppu_branch.dar_on_a_storage_interrupt`.
 
 use std::collections::BTreeMap;
 

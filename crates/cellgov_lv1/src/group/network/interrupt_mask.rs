@@ -65,9 +65,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - no lv1 image read shows the handler for `firmware`;
 /// - the partition never opened the network device.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, sections
-/// `net_set_interrupt_mask`, `The state word` and
-/// `The teardown and the reopen`.
+/// Facts: `hcall:net_set_interrupt_mask`, `topic:lv1.network.state_word`,
+/// `topic:lv1.network.teardown_and_the_reopen`.
 pub(crate) fn set_interrupt_mask(
     request: &HypercallRequest,
     firmware: Option<&str>,

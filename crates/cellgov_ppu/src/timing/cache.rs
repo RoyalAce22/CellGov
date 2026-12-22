@@ -305,7 +305,7 @@ const PAGE_LINES: usize = (1 << SMALL_PAGE_LOG2) / k::PPU_CACHE_LINE_BYTES as us
 /// - a load's reload drops the line when the reload queues;
 /// - a touch's reload drops the line when the reload writes.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L1 data cache`.
+/// Facts: `topic:hw.ppu_storage.l1_data_cache`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct L1 {
     tags: Tags<{ k::PPU_L1D_SETS }, { k::PPU_L1D_WAYS }>,
@@ -436,7 +436,7 @@ impl L1 {
     /// later load of a touched line still waits for the later reloads of
     /// its set.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L1 data cache`.
+    /// Facts: `topic:hw.ppu_storage.l1_data_cache`.
     fn touch_present(&mut self, line: Line) {
         if let Some(i) = self.reload_of(line) {
             self.reloads[i].touches += 1;
@@ -617,7 +617,7 @@ impl L1 {
 /// A touch waits for a free entry of [`k::PPU_TOUCH_QUEUE_ENTRIES`], so
 /// no more touched lines than that are on their way at once.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
+/// Facts: `topic:hw.ppu_storage.data_prefetch_engine`.
 const LINE_CYCLES: usize = 64;
 
 const _: () = assert!(
@@ -740,7 +740,7 @@ pub(crate) struct Caches {
     /// wait that such a load adds in another set. CellGov does not model
     /// that wait.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L1 data cache`.
+    /// Facts: `topic:hw.ppu_storage.l1_data_cache`.
     reload_free: [u64; k::PPU_L1D_SETS],
     /// Whether the last reload that each L1 set holds is a touch of a
     /// memory line.
@@ -749,7 +749,7 @@ pub(crate) struct Caches {
     /// its data returns with that reload's last beat. A demand load of a
     /// memory line does not do this.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L1 data cache`.
+    /// Facts: `topic:hw.ppu_storage.l1_data_cache`.
     reload_from_memory: [bool; k::PPU_L1D_SETS],
     /// The cycle each touched real line's L1 set let its request go, for
     /// a touch that waited for its set.
@@ -800,7 +800,7 @@ impl Caches {
     ///
     /// [CBE-Handbook p:140 s:6.1.5.1] The L2 has a real-address index and real-address tags.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L1 data cache`.
+    /// Facts: `topic:hw.ppu_storage.l1_data_cache`.
     fn lines(at: Operand) -> (Line, Line) {
         let span = u64::from(at.len.max(1)) - 1;
         let (last_ea, last_ra) = match at.tail {
@@ -838,7 +838,7 @@ impl Caches {
     ///
     /// A load reads each line with [`Self::load_line`].
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L1 data cache`.
+    /// Facts: `topic:hw.ppu_storage.l1_data_cache`.
     pub(crate) fn load_lines(at: Operand) -> impl Iterator<Item = Line> {
         let (first, last) = Self::lines(at);
         std::iter::once(first).chain((last != first).then_some(last))
@@ -872,7 +872,7 @@ impl Caches {
     /// line that a touch still brings returns with that touch. A reload
     /// from memory returns `memory_trip` cycles after it starts.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
+    /// Facts: `topic:hw.ppu_storage.data_prefetch_engine`.
     pub(crate) fn load_line(
         &mut self,
         t: u64,
@@ -1065,7 +1065,7 @@ impl Caches {
     /// at the touch's turn, which can be later. The thread waits only for
     /// a full queue: the held cycle in the result.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
+    /// Facts: `topic:hw.ppu_storage.data_prefetch_engine`.
     pub(crate) fn touch_after(
         &mut self,
         t: u64,
@@ -1158,7 +1158,7 @@ impl Caches {
     /// No capture times a load long after a run with only one touch that
     /// found the queue full. CellGov leaves such a run nothing to owe.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
+    /// Facts: `topic:hw.ppu_storage.data_prefetch_engine`.
     pub(crate) fn touch_wait(&mut self, t: u64) -> u64 {
         let in_run = t < self.full_hold + k::PPU_TOUCH_FULL_INTERVAL_CYCLES;
         let owed = if in_run { 0 } else { self.owed };
@@ -1298,7 +1298,7 @@ impl Caches {
     /// The result is a pair: whether the L2 held the line, and whether a
     /// store modified it.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
+    /// Facts: `topic:hw.ppu_storage.data_prefetch_engine`.
     pub(crate) fn flush(&mut self, t: u64, ra: u64) -> (bool, bool) {
         let line = Self::line(ra);
         let held = self.l2.find(line).is_some();

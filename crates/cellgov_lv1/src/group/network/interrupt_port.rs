@@ -114,10 +114,9 @@ pub(super) fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - r5 names an irq outlet;
 /// - r5 names no object that CellGov holds.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, sections
-/// `connect_interrupt_event_receive_port`, `The state word`,
-/// `The access check`, `The port connect function` and
-/// ``The 4.93 kernel's call of `connect_interrupt_event_receive_port` ``.
+/// Facts: `hcall:connect_interrupt_event_receive_port`, `topic:lv1.network.state_word`,
+/// `topic:lv1.network.access_check`, `topic:lv1.network.port_connect_function`,
+/// `topic:lv1.network.4_93_kernel_s_call_of_connect_interrupt_event_receive_port`.
 pub(crate) fn connect_port(
     request: &HypercallRequest,
     firmware: Option<&str>,

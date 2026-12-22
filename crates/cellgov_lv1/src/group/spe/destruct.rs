@@ -85,7 +85,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///   hold one of them;
 /// - no storage holds the status doubleword of an outlet's plug.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, section `destruct_logical_spe`.
+/// Facts: `hcall:destruct_logical_spe`.
 pub(crate) fn destruct(
     request: &HypercallRequest,
     firmware: Option<&str>,

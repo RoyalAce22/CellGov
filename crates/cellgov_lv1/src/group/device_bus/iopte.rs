@@ -127,7 +127,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - the entry maps memory outside the real mode region and the
 ///   allocated regions.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `put_iopte`, `The IOPTE write function`, `The IOPTE segment write function` and `The kernel's IOPTE calls`.
+/// Facts: `hcall:put_iopte`, `topic:lv1.device_bus.iopte_write_function`,
+/// `topic:lv1.device_bus.iopte_segment_write_function`,
+/// `topic:lv1.device_bus.kernel_s_iopte_calls`.
 pub(crate) fn put_iopte(
     request: &HypercallRequest,
     firmware: Option<&str>,

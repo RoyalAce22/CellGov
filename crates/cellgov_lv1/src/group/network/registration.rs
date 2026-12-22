@@ -159,8 +159,7 @@ impl NetworkState {
 
 /// A change to the network device group's state that an answer carries.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, section
-/// `The teardown and the reopen`.
+/// Facts: `topic:lv1.network.teardown_and_the_reopen`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NetworkChange {
     /// The call set the interrupt status indicator at this logical

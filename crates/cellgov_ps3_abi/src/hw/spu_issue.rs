@@ -9,8 +9,8 @@
 //! `crates/cellgov_spu/tests/it/console_issue_timing.rs` holds the model
 //! to every loop of the `spu_issue_timing` capture.
 //!
-//! Facts: `docs/reference/facts/hw/spu.md`, sections `The SPU clock`,
-//! `The branch costs`, `The channel retry` and `The instruction fetch`.
+//! Facts: `topic:hw.spu.spu_clock`, `topic:hw.spu.branch_costs`, `topic:hw.spu.channel_retry`,
+//! `topic:hw.spu.instruction_fetch`.
 
 use super::spu_isa::{row_named, SPU_OPCODE_MAP};
 
@@ -19,7 +19,7 @@ use super::spu_isa::{row_named, SPU_OPCODE_MAP};
 ///
 /// The time base runs at 79.8 MHz, so the SPU clock is 3.192 GHz.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The SPU clock`.
+/// Facts: `topic:hw.spu.spu_clock`.
 pub const SPU_CYCLES_PER_TB_TICK: u64 = 40;
 
 /// An SPU execution pipeline.
@@ -312,7 +312,7 @@ pub const SPU_FETCH_LINE_BYTES: u32 = 128;
 ///
 /// [CBE-Handbook p:691 s:24.3] a mispredicted branch costs 18 to 19 cycles, depending on the address of the branch target.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The branch costs`.
+/// Facts: `topic:hw.spu.branch_costs`.
 pub const SPU_BRANCH_MISS_CYCLES: u64 = 18;
 
 /// [`SPU_BRANCH_MISS_CYCLES`] for an instruction in the second half of
@@ -327,7 +327,7 @@ pub const SPU_BRANCH_MISS_LATE_CYCLES: u64 = 19;
 /// The `spu_issue_timing` capture gives the value, for a branch that the
 /// hint stall holds.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The branch costs`.
+/// Facts: `topic:hw.spu.branch_costs`.
 pub const SPU_HINTED_NOT_TAKEN_CYCLES: u64 = 16;
 
 /// The cycles from a hint's issue until a branch can use it.
@@ -336,7 +336,7 @@ pub const SPU_HINTED_NOT_TAKEN_CYCLES: u64 = 16;
 ///
 /// The value comes from the `spu_issue_timing` capture.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The branch costs`.
+/// Facts: `topic:hw.spu.branch_costs`.
 pub const SPU_HINT_READY_CYCLES: u64 = 18;
 
 /// The nearest branch, in instructions after its hint, that the hint
@@ -356,7 +356,7 @@ pub const SPU_HINT_STALL_END_INSNS: u32 = 32;
 ///
 /// Each retried instruction issues again one branch-miss refetch later.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The channel retry`.
+/// Facts: `topic:hw.spu.channel_retry`.
 pub const SPU_CHANNEL_RETRY_WINDOW_CYCLES: u64 = 5;
 
 /// The fetch lines the SPU holds past the one it issues from, after a
@@ -366,7 +366,7 @@ pub const SPU_CHANNEL_RETRY_WINDOW_CYCLES: u64 = 5;
 ///
 /// The value comes from the `spu_issue_fetch` capture.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The instruction fetch`.
+/// Facts: `topic:hw.spu.instruction_fetch`.
 pub const SPU_FETCH_LINES_HELD: u32 = 2;
 
 /// The cycles after the issue of the first instruction of a line in which
@@ -375,7 +375,7 @@ pub const SPU_FETCH_LINES_HELD: u32 = 2;
 ///
 /// [CBE-Handbook p:774 s:B.1.4] the prefetcher has nine cycles in which it must succeed in securing a slot; if the LS is busy for that interval, instruction runout can occur.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The instruction fetch`.
+/// Facts: `topic:hw.spu.instruction_fetch`.
 pub const SPU_PREFETCH_WINDOW_CYCLES: u64 = 9;
 
 /// The cycles an instruction runout costs: the issue delay of the first
@@ -385,7 +385,7 @@ pub const SPU_PREFETCH_WINDOW_CYCLES: u64 = 9;
 ///
 /// The value comes from the `spu_issue_fetch` capture.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The instruction fetch`.
+/// Facts: `topic:hw.spu.instruction_fetch`.
 pub const SPU_RUNOUT_CYCLES: u64 = 14;
 
 /// The cycles a getllar takes with the read of its atomic status: the
@@ -411,7 +411,7 @@ pub const SPU_PUTLLUC_CYCLES: u64 = super::mfc_timing::MFC_PUTLLUC_TB_SUM as u64
 ///
 /// [CBE-Handbook p:770 s:B.1.2 Table B-1] note 5: sync and syncc cause a pipeline flush.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The branch costs`.
+/// Facts: `topic:hw.spu.branch_costs`.
 pub const fn branch_miss_cycles(target: u32) -> u64 {
     if target % SPU_FETCH_LINE_BYTES < SPU_FETCH_LINE_BYTES / 2 {
         SPU_BRANCH_MISS_CYCLES

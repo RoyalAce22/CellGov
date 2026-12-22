@@ -82,7 +82,7 @@ pub(super) fn hold_stwu_address(c: &mut Core, op: &Op, split_end: u64) {
 ///
 /// [`PPU_DCBF_MISS_QUEUE_CYCLES`]: k::PPU_DCBF_MISS_QUEUE_CYCLES
 ///
-/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `Storage barriers`.
+/// Facts: `topic:hw.ppu_storage.storage_barriers`.
 pub(super) fn barrier_start(tables: &Tables, t: u64, barrier: Barrier) -> u64 {
     match barrier {
         Barrier::Sync => t
@@ -145,7 +145,7 @@ impl Tables {
 ///
 /// It returns the cycle the task starts.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L2 read-and-claim machines`.
+/// Facts: `topic:hw.ppu_storage.l2_read_and_claim_machines`.
 pub(super) fn claim_rc_machine(
     tables: &mut Tables,
     last: u64,
@@ -220,7 +220,7 @@ fn hold_requests(tables: &mut Tables, full: bool, start: u64) {
 /// machine completes a previous store, because no two machines work on
 /// one congruence class at once.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L2 read-and-claim machines`.
+/// Facts: `topic:hw.ppu_storage.l2_read_and_claim_machines`.
 fn hold_queue(tables: &mut Tables, class: bool, start: u64) {
     if class {
         let resumes = start + k::PPU_L2_MISS_REQUEST_CYCLES;
@@ -257,7 +257,7 @@ pub(super) fn note_sync_flush(tables: &mut Tables, ra: u64, modified: bool) {
 /// [`PPU_DCBF_CLASS_PAIR_BUSY_CYCLES`]: k::PPU_DCBF_CLASS_PAIR_BUSY_CYCLES
 /// [`PPU_DCBF_CLASS_PAIR_RACE_CYCLES`]: k::PPU_DCBF_CLASS_PAIR_RACE_CYCLES
 ///
-/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L2 read-and-claim machines`.
+/// Facts: `topic:hw.ppu_storage.l2_read_and_claim_machines`.
 pub(super) fn close_flushed_classes(tables: &mut Tables, back: u64) {
     let count = tables.sync_flush_count;
     let flushes = &tables.sync_flushes[..count.min(tables.sync_flushes.len())];
@@ -432,7 +432,7 @@ fn full_behind(tables: &Tables, at: u64) -> Option<L2TaskKind> {
 ///
 /// [`PPU_STORE_MISS_FETCH_CYCLES`]: k::PPU_STORE_MISS_FETCH_CYCLES
 ///
-/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L2 read-and-claim machines`.
+/// Facts: `topic:hw.ppu_storage.l2_read_and_claim_machines`.
 fn fetches_done(tables: &Tables, at: u64, kinds: &[L2TaskKind]) -> u64 {
     let spare = (&tables.spare_free, &L2TaskKind::Reload);
     tables
@@ -503,7 +503,7 @@ fn first_free_for(tables: &Tables, at: u64, task: L2TaskKind) -> u64 {
 ///
 /// [`PPU_TOUCH_RC_MACHINES`]: k::PPU_TOUCH_RC_MACHINES
 ///
-/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L2 read-and-claim machines`.
+/// Facts: `topic:hw.ppu_storage.l2_read_and_claim_machines`.
 fn touches_past_limit(tables: &Tables, at: u64) -> bool {
     let own = tables.rc_free.iter().zip(&tables.tasks);
     let sibling = tables.sibling_rc_free.iter().zip(&tables.sibling_kinds);
@@ -631,7 +631,7 @@ fn store_parts(ea: u64, len: u8) -> impl Iterator<Item = (u64, u8)> {
 ///
 /// It does when that entry holds bytes of the same 16-byte block.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The store queues`.
+/// Facts: `topic:hw.ppu_storage.store_queues`.
 fn gathers(tables: &Tables, ea: u64) -> bool {
     let youngest = &tables.stores[(tables.next_store + PENDING_ENTRIES - 1) % PENDING_ENTRIES];
     youngest.mask != 0 && youngest.block == block_of(ea)
@@ -655,7 +655,7 @@ fn new_entries(tables: &Tables, ea: u64, len: u8) -> usize {
 /// [CBE-Handbook p:762 s:A.7.4] a load that hits the store queue waits
 /// until the store has written its data into the cache.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The store queues`.
+/// Facts: `topic:hw.ppu_storage.store_queues`.
 pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
     let new = new_entries(tables, ea, len);
     let slot = (0..new.min(k::PPU_STORE_QUEUE_ENTRIES))
@@ -750,7 +750,8 @@ pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
 ///
 /// [CBE-Handbook p:756 s:A.6.2] Figure A-3 sends the LSU part of a VXU or FPU store from IU issue, beside the VSU issue queue.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_storage.md`, sections `The store queues`, `The L2 read-and-claim machines` and `Caching-inhibited accesses`.
+/// Facts: `topic:hw.ppu_storage.store_queues`, `topic:hw.ppu_storage.l2_read_and_claim_machines`,
+/// `topic:hw.ppu_storage.caching_inhibited_accesses`.
 #[inline]
 pub(super) fn queue_store(
     tables: &mut Tables,
@@ -789,7 +790,7 @@ pub(super) fn queue_store(
     // first out. The interval between two entries of one store
     // is fitted to the `ppu_issue_multiple` capture. Each store
     // starts its own chain.
-    // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The store queues`.
+    // Facts: `topic:hw.ppu_storage.store_queues`.
     let first = t + u64::from(op.span.saturating_sub(1)) + k::PPU_LOAD_HIT_STORE_CYCLES;
     let (mut done, mut leaves) = (first, first);
     let gather = gathers(tables, ra);

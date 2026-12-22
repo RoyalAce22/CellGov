@@ -38,8 +38,7 @@ const fn def(mnemonic: &'static str, opcode: u16, queues: MfcQueues) -> MfcComma
 /// [CBEA p:308 s:Appendix D Table D-4] the synchronization commands; [CBEA p:308 s:Appendix D Table D-5] the atomic commands.
 /// [CBEA p:51 s:7] an `s` command is proxy-queue only; a list or atomic command is SPU-queue only.
 ///
-/// Facts: `docs/reference/facts/hw/mfc.md`, sections `MFC_COMMANDS` and
-/// `The SL1 storage control commands`.
+/// Facts: `topic:hw.mfc.mfc_commands`, `topic:hw.mfc.sl1_storage_control_commands`.
 pub const MFC_COMMANDS: [MfcCommandDef; 39] = {
     use MfcQueues::{Both, ProxyOnly, SpuOnly};
     [

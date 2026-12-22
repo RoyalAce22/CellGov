@@ -5,7 +5,7 @@
 //! with `cellgov dev disasm`. The repository holds no byte of lv1, only
 //! these facts.
 //!
-//! Facts: `docs/reference/facts/lv1/device_bus.md`.
+//! Facts: `topic:lv1.device_bus`.
 
 mod close;
 mod dma_block;

@@ -7,10 +7,10 @@
 //! after the open entry succeeds. For device 0, the open hook fails only
 //! on state of lv1's own, and no input of the call selects a failure.
 //!
-//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-//! `open_device`, `The open function`, `The open of bus 1 device 0`,
-//! `The open hook of bus 1 device 0`, `The open of bus 1 device 1` and
-//! `The open of bus 1 device 2`.
+//! Facts: `hcall:open_device`, `topic:lv1.device_bus.open_function`,
+//! `topic:lv1.device_bus.open_of_bus_1_device_0`,
+//! `topic:lv1.device_bus.open_hook_of_bus_1_device_0`,
+//! `topic:lv1.device_bus.open_of_bus_1_device_1`, `topic:lv1.device_bus.open_of_bus_1_device_2`.
 
 use crate::lv1::status::{zero_extended, LV1_BUSY};
 
@@ -64,8 +64,7 @@ pub const OPEN_DEVICE_NO_DEVICE_R3: u64 = 0x0000_0002_FFFF_FFFA;
 /// function clears the high word on the path of each of the devices 0, 1
 /// and 2 of bus 1.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The busy answer of the open function`.
+/// Facts: `topic:lv1.device_bus.busy_answer_of_the_open_function`.
 pub const OPEN_DEVICE_BUSY_R3: u64 = zero_extended(LV1_BUSY);
 
 /// The bus of the devices whose open path CellGov read.

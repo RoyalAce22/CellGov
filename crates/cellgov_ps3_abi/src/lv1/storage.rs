@@ -5,8 +5,7 @@
 //! read covers the order of the shared write method's checks, or the
 //! region access check's ACL comparison [OFW-4.93 lv1 a:0x25B6F0-0x25B7C8].
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, sections `storage_write`
-//! and `The notification write`.
+//! Facts: `hcall:storage_write`, `topic:lv1.storage.notification_write`.
 
 use super::status::{
     LV1_BUSY, LV1_DENIED_BY_POLICY, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY, LV1_NO_PRIVILEGE,
@@ -177,8 +176,7 @@ pub const NOTIFY_BUFFER_BYTES: u64 = 512;
 /// The translation returns -3 [OFW-4.93 lv1 a:0x254500], and the method
 /// returns that status.
 ///
-/// Facts: `docs/reference/facts/lv1/storage.md`, section
-/// `The notification write`.
+/// Facts: `topic:lv1.storage.notification_write`.
 pub const NOTIFY_WRITE_BUFFER_PAST_REGION_STATUS: i64 = LV1_NO_PRIVILEGE;
 
 /// The doubleword at +0 of the buffer that the notification write
@@ -193,8 +191,7 @@ pub const NOTIFY_EVENT_MASK_OFFSET: u64 = 8;
 /// The tags of the storage bus's notification requests, 0 to 15
 /// [OFW-4.93 lv1 a:0x25398C-0x2539CC].
 ///
-/// Facts: `docs/reference/facts/lv1/storage.md`, section
-/// `The notification write`.
+/// Facts: `topic:lv1.storage.notification_write`.
 pub const NOTIFY_REQUEST_TAGS: u8 = 16;
 
 /// The status of a notification request when requests hold every tag:

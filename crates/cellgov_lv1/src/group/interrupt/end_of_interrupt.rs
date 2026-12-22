@@ -173,8 +173,8 @@ pub(crate) fn end_of_interrupt(
 /// Whether the node list of the port or irq outlet `id` gives the object
 /// another event, or the refusal text when CellGov cannot settle it.
 ///
-/// The lists are these; see `docs/reference/facts/lv1/interrupt.md`,
-/// section `The node list of a port`:
+/// The lists are these; see the facts of
+/// `topic:lv1.interrupt.node_list_of_a_port`:
 /// - a port of `construct_event_receive_port` has an empty list;
 /// - the virtual UART's outlet has one node, which gives the outlet an
 ///   event while the UART's shadow holds a bit
@@ -204,9 +204,8 @@ fn node_list_raise(state: &EndState<'_>, id: u64) -> Result<bool, &'static str> 
 ///
 /// lv1 polls the device interrupt controller after the end of interrupt,
 /// and raises the outlet again while the device requests; see
-/// `docs/reference/facts/lv1/interrupt.md`, section
-/// `A device interrupt's node`. The node reads the request
-/// line of the register file that the run routes to `interrupt`:
+/// the facts of `topic:lv1.interrupt.a_device_interrupt_s_node`. The node
+/// reads the request line of the register file that the run routes to `interrupt`:
 /// - a high line gives the event;
 /// - a low line gives none;
 /// - an unknown line, or no routed line, is the refusal text.

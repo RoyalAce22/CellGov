@@ -3,10 +3,9 @@
 //! The call returns 0 in r4 to r10. It removes the first mapping of the
 //! caller, in slot order, whose range holds the address in r5.
 //!
-//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-//! `unmap_device_mmio_region`, `The MMIO unmap function`,
-//! `The device's MMIO unmap function`, `The MMIO mapping find function`
-//! and `The MMIO free`.
+//! Facts: `hcall:unmap_device_mmio_region`, `topic:lv1.device_bus.mmio_unmap_function`,
+//! `topic:lv1.device_bus.device_s_mmio_unmap_function`,
+//! `topic:lv1.device_bus.mmio_mapping_find_function`, `topic:lv1.device_bus.mmio_free`.
 
 use crate::lv1::status::{zero_extended, LV1_WRONG_STATE};
 

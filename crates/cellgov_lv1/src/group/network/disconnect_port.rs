@@ -6,11 +6,10 @@
 //! lv1 gives -6 for each id other than the connected port. The handler
 //! compares r5 with that port alone.
 //!
-//! Facts: `docs/reference/facts/lv1/network.md`, sections
-//! `disconnect_interrupt_event_receive_port`, `The state word`,
-//! `The access check`, `The port disconnect function`,
-//! `The storage disconnect` and
-//! ``The 4.93 kernel's call of `disconnect_interrupt_event_receive_port` ``.
+//! Facts: `hcall:disconnect_interrupt_event_receive_port`, `topic:lv1.network.state_word`,
+//! `topic:lv1.network.access_check`, `topic:lv1.network.port_disconnect_function`,
+//! `topic:lv1.network.storage_disconnect`,
+//! `topic:lv1.network.4_93_kernel_s_call_of_disconnect_interrupt_event_receive_port`.
 
 use cellgov_ps3_abi::lv1::call::DISCONNECT_INTERRUPT_EVENT_RECEIVE_PORT;
 use cellgov_ps3_abi::lv1::device_bus::{STORAGE_BUS, STORAGE_BUS_DEVICE};

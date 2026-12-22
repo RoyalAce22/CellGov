@@ -1,19 +1,18 @@
 //! The facts of `free_device_dma_region`: the handler, its checks and
 //! the 4.93 kernel's calls.
 //!
-//! The access check of the call is in
-//! `docs/reference/facts/lv1/network.md`, section `The access check`.
+//! The access check of the call is in the facts of
+//! `topic:lv1.network.access_check`.
 //! For devices 0, 1 and 2 of bus 1, the call finds the device that
 //! `map_device_dma_region` finds. The free method releases the bus
 //! address as `close_device` does for each region of the partition. No
 //! read shows the address that the pool gives after the release.
 //!
-//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-//! `free_device_dma_region`,
-//! `The DMA region free path`,
-//! `The DMA region free function of a device`,
-//! `The DMA region free method`, `The DMA region slot free function` and
-//! `The 4.93 kernel's DMA region free calls`.
+//! Facts: `hcall:free_device_dma_region`, `topic:lv1.device_bus.dma_region_free_path`,
+//! `topic:lv1.device_bus.dma_region_free_function_of_a_device`,
+//! `topic:lv1.device_bus.dma_region_free_method`,
+//! `topic:lv1.device_bus.dma_region_slot_free_function`,
+//! `topic:lv1.device_bus.4_93_kernel_s_dma_region_free_calls`.
 
 use crate::lv1::status::{zero_extended, LV1_WRONG_STATE};
 
@@ -25,9 +24,10 @@ use crate::lv1::status::{zero_extended, LV1_WRONG_STATE};
 /// or 2, a slot search that finds no slot gives -1 after lv1 freed the
 /// region.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-/// `free_device_dma_region`, `The DMA region free function of a device`,
-/// `The DMA region free method` and `The DMA region slot free function`.
+/// Facts: `hcall:free_device_dma_region`,
+/// `topic:lv1.device_bus.dma_region_free_function_of_a_device`,
+/// `topic:lv1.device_bus.dma_region_free_method`,
+/// `topic:lv1.device_bus.dma_region_slot_free_function`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DmaFreeHandler {
     /// The firmware version, such as `"4.93"`.

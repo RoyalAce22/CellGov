@@ -6,9 +6,8 @@
 //! and data come from the controller, and no read of lv1 gives them. So
 //! the request waits, and the model sends no completion event.
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, sections
-//! `storage_send_device_command`, `The request method`,
-//! `The command dispatcher` and `The controller query`.
+//! Facts: `hcall:storage_send_device_command`, `topic:lv1.storage.request_method`,
+//! `topic:lv1.storage.command_dispatcher`, `topic:lv1.storage.controller_query`.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -101,8 +100,7 @@ const DATA_BUFFER: UnmodelledError = UnmodelledError::new(
 /// lv1 refuses the buffer only when a list of addresses of the device
 /// does not hold its address. CellGov models no such list.
 ///
-/// Facts: `docs/reference/facts/lv1/storage.md`, section
-/// `The request method`.
+/// Facts: `topic:lv1.storage.request_method`.
 const DATA_PAST_REGION: UnmodelledError = UnmodelledError::new(
     "a storage_send_device_command whose data buffer ends past its memory region",
 );
@@ -143,8 +141,7 @@ fn low_word(value: u64) -> u32 {
 /// On a failure after the request function gives the tag, the return
 /// slot of r4 still holds the tag, and lv1 loads r4 from the slot.
 ///
-/// Facts: `docs/reference/facts/lv1/storage.md`, sections
-/// `The request method` and `The command dispatcher`.
+/// Facts: `topic:lv1.storage.request_method`, `topic:lv1.storage.command_dispatcher`.
 fn tagged_answer(status: i64, tag: u8) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(
         zero_extended(status),

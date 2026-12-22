@@ -3,10 +3,9 @@
 //! A failed call returns 0 in r4 to r10. The call does not refuse a range
 //! that overlaps a mapping of lv1's own in the region.
 //!
-//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-//! `map_device_mmio_region`, `The MMIO map function`,
-//! `The device's MMIO map function`, `The MMIO address function` and
-//! `The mapping function for an MMIO region`.
+//! Facts: `hcall:map_device_mmio_region`, `topic:lv1.device_bus.mmio_map_function`,
+//! `topic:lv1.device_bus.device_s_mmio_map_function`, `topic:lv1.device_bus.mmio_address_function`,
+//! `topic:lv1.device_bus.mapping_function_for_an_mmio_region`.
 
 use crate::lv1::status::{zero_extended, LV1_WRONG_STATE};
 
@@ -75,8 +74,7 @@ pub const MMIO_MAP_NO_REGION_R3: u64 = 0x0000_0004_FFFF_FFEF;
 ///
 /// A size that is not a multiple of the page size gets the same r3.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The MMIO address function`.
+/// Facts: `topic:lv1.device_bus.mmio_address_function`.
 pub const MMIO_MAP_SIZE_R3: u64 = 0x0000_0008_FFFF_FFEF;
 
 /// The r3 for a page shift outside [`MMIO_MAP_PAGE_SHIFTS`]:

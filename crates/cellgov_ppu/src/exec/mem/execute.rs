@@ -183,7 +183,7 @@ pub(crate) fn execute(
                 return invalid_string_load(region_views, base, ahead, "lswx");
             }
             // A zero count loads one byte, as a count of 1 does.
-            // Facts: `docs/reference/facts/hw/ppu_load_store.md`, section `lswx`.
+            // Facts: `topic:hw.ppu_load_store.lswx`.
             let n = n.max(1);
             if caching_inhibited(region_views, base, n as u64) {
                 return inhibited_load(region_views, base, base, n as u64);
@@ -306,7 +306,7 @@ pub(crate) fn execute(
         // hint that CellGov's no-cache model ignores.
         // The console fills every lane of an lvebx, lvehx or lvewx from the aligned
         // quadword, so each element load is an lvx of EA & ~15.
-        // Facts: `docs/reference/facts/hw/ppu_vector.md`, section `The vector element loads`.
+        // Facts: `topic:hw.ppu_vector.vector_element_loads`.
         PpuInstruction::Lvx { vt, ra, rb }
         | PpuInstruction::Lvxl { vt, ra, rb }
         | PpuInstruction::Lvebx { vt, ra, rb }

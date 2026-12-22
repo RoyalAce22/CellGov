@@ -23,7 +23,7 @@ pub const PPU_SMT_L1_CHASE_CYCLES: (u64, u64) = (40, 42);
 /// [CBE-Handbook p:754 s:A.6.1] the threads take dispatch in turn, a
 /// thread every other cycle.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 pub const PPU_SMT_SIBLING_HOLD_CYCLES: u64 = 2;
 
 /// The most cycles a sibling thread's stalls at the shared issue point
@@ -37,7 +37,7 @@ pub const PPU_SMT_SIBLING_HOLD_CYCLES: u64 = 2;
 ///
 /// [CBE-Handbook p:301 s:10.2.3.1] a stall at IS2 stalls both threads.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 pub const PPU_SMT_SHARED_STALL_CYCLES: u64 = 13;
 
 /// The interval between two dispatch groups of a thread, as a share of a
@@ -51,7 +51,7 @@ pub const PPU_SMT_SHARED_STALL_CYCLES: u64 = 13;
 ///
 /// [CBE-Handbook p:301 s:10.2.3.1] a stall at IS2 stalls both threads.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 pub const PPU_SMT_DIVIDE_WINDOW_SHARE: (u64, u64) = (5, 4);
 
 /// The most cycles a sibling's microcoded and other long non-divide
@@ -66,7 +66,7 @@ pub const PPU_SMT_DIVIDE_WINDOW_SHARE: (u64, u64) = (5, 4);
 /// No capture times a sibling of `mfcr` or `mfocrf`, the other long
 /// instructions this cap covers.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 pub const PPU_SMT_MICROCODE_STALL_CYCLES: u64 = 10;
 
 /// The cycles a sibling that spends all its cycles on `mtvscr` adds to
@@ -80,7 +80,7 @@ pub const PPU_SMT_MICROCODE_STALL_CYCLES: u64 = 10;
 /// The value comes from the mean of five runs of each chain in the
 /// `ppu_issue_vscr_smt` and `ppu_issue_vscr_smt_lsu` captures.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 pub const PPU_SMT_MTVSCR_STALL_CYCLES: u64 = 22;
 
 /// The share of [`PPU_SMT_MTVSCR_STALL_CYCLES`], as a fraction numerator
@@ -88,7 +88,7 @@ pub const PPU_SMT_MTVSCR_STALL_CYCLES: u64 = 22;
 ///
 /// The value comes from the `ppu_issue_vscr_smt_lsu` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 pub const PPU_SMT_MTVSCR_STORE_STALL_SHARE: (u64, u64) = (1, 2);
 
 /// The share of [`PPU_SMT_MTVSCR_STALL_CYCLES`], as a fraction numerator
@@ -98,7 +98,7 @@ pub const PPU_SMT_MTVSCR_STORE_STALL_SHARE: (u64, u64) = (1, 2);
 /// A store waits all of this share. The value comes from the
 /// `ppu_issue_vscr_smt` and `ppu_issue_vscr_smt_drain` captures.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 pub const PPU_SMT_MTVSCR_DRAIN_STALL_SHARE: (u64, u64) = (1, 4);
 
 /// The share of a sibling's mean wait past its in-order floor, for its
@@ -110,7 +110,7 @@ pub const PPU_SMT_MTVSCR_DRAIN_STALL_SHARE: (u64, u64) = (1, 4);
 /// `ppu_issue_units` capture keeps its `add` chain beside `mulld` as a
 /// residual.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 pub const PPU_SMT_DEPENDENT_STALL_SHARE: (u64, u64) = (1, 2);
 
 /// The share of a sibling's mean wait past its in-order floor, as a
@@ -119,7 +119,7 @@ pub const PPU_SMT_DEPENDENT_STALL_SHARE: (u64, u64) = (1, 2);
 ///
 /// The value comes from the `ppu_issue_multiply` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 pub const PPU_SMT_MULTIPLY_DEPENDENT_STALL_SHARE: (u64, u64) = (2, 3);
 
 /// The share, as a fraction numerator over denominator, of the stall a
@@ -134,7 +134,7 @@ pub const PPU_SMT_MULTIPLY_DEPENDENT_STALL_SHARE: (u64, u64) = (2, 3);
 /// The value comes from the `ppu_issue_units` and `ppu_issue_shared`
 /// captures.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 pub const PPU_SMT_VSU_STALL_SHARE: (u64, u64) = (1, 2);
 
 /// The share of an LV2 call's round trip a runnable sibling thread adds
@@ -142,7 +142,7 @@ pub const PPU_SMT_VSU_STALL_SHARE: (u64, u64) = (1, 2);
 ///
 /// The value comes from the `ppu_lv2_call_sibling` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 pub const PPU_SMT_SYSCALL_SIBLING_SHARE: (u64, u64) = (1, 5);
 
 /// The share of an LV2 call's round trip a runnable sibling thread adds
@@ -150,5 +150,5 @@ pub const PPU_SMT_SYSCALL_SIBLING_SHARE: (u64, u64) = (1, 5);
 ///
 /// The value comes from the `ppu_lv2_call_sibling` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 pub const PPU_SMT_SYSCALL_KERNEL_SIBLING_SHARE: (u64, u64) = (4, 5);

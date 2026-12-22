@@ -20,7 +20,7 @@
 //! documents give no number for those implementation registers, and the
 //! PPE can answer privileged for some of their numbers.
 //!
-//! Facts: `docs/reference/facts/hw/ppu.md`, section `PPU_SPR_MAP`.
+//! Facts: `topic:hw.ppu.ppu_spr_map`.
 
 /// The processor states in which the PPE runs an `mfspr` or `mtspr` of an SPR.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -185,7 +185,7 @@ pub const CTRL_TE_THREAD1: u32 = 0x0040_0000;
 /// The reference console reads it from `main()` in both runs of the
 /// probe `ppu_may_trap_mfspr136`.
 ///
-/// Facts: `docs/reference/facts/hw/ppu.md`, section `PS3_PROCESS_CTRL`.
+/// Facts: `hw.ppu.ps3_process_ctrl.1`.
 pub const PS3_PROCESS_CTRL: u32 = CTRL_CT_THREAD1 | CTRL_TE_THREAD1;
 
 /// The XER bits an `mtxer` keeps: SO, OV and CA (bits 32:34) and the

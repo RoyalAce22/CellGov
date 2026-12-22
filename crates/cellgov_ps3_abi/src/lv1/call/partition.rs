@@ -7,8 +7,7 @@
 /// puts [`crate::lv1::partition::SHUTDOWN_COMMAND_KERNEL`] in r3. lv1
 /// keeps the command and does not check it.
 ///
-/// Facts: `docs/reference/facts/lv1/partition.md`, section
-/// `shutdown_logical_partition`.
+/// Facts: `hcall:shutdown_logical_partition`.
 pub const SHUTDOWN_LOGICAL_PARTITION: u64 = 44;
 
 /// `get_logical_ppe_id`: no input, and the id of the caller's logical

@@ -6,8 +6,7 @@
 //! `crates/cellgov_spu/tests/it/console_dma_timing.rs` holds each table
 //! to the committed capture.
 //!
-//! Facts: `docs/reference/facts/hw/mfc.md`, sections `The transfer times`
-//! and `The shared bus`.
+//! Facts: `topic:hw.mfc.transfer_times`, `topic:hw.mfc.shared_bus`.
 
 /// The runs each sum covers (payload offset 16).
 pub const MFC_TIMING_RUNS: u32 = 32;
@@ -59,11 +58,11 @@ pub const MFC_PUTLLUC_TB_SUM: u32 = 153;
 ///
 /// The value is the share beside five SPUs that stream 16 KB gets.
 ///
-/// Facts: `docs/reference/facts/hw/mfc.md`, section `The shared bus`.
+/// Facts: `topic:hw.mfc.shared_bus`.
 pub const MFC_SHARED_BYTES_PER_TB: u64 = 327;
 
 /// The least time one transfer holds its MFC's queue, summed over
 /// [`MFC_TIMING_RUNS`] runs, fitted to the `spu_dma_contention` capture.
 ///
-/// Facts: `docs/reference/facts/hw/mfc.md`, section `The shared bus`.
+/// Facts: `topic:hw.mfc.shared_bus`.
 pub const MFC_TRANSFER_MIN_TB_SUM: u64 = 46;

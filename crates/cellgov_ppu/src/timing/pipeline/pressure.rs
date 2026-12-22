@@ -18,7 +18,7 @@ use cellgov_ps3_abi::hw::ppu_issue as k;
 /// `ppu_issue_shared` and `ppu_issue_chain` captures show that the sibling
 /// waits through it, whatever the instructions between the divides.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 pub(super) fn divides(op: &Op) -> bool {
     let long = matches!(op.kind, Kind::Unpipelined(cycles) if u64::from(cycles) > k::PPU_MULLD_LATENCY_CYCLES);
     long && op.units & (unit::FXU | unit::VSU1 | unit::VSU2) != 0
@@ -47,7 +47,7 @@ fn issues_alone_for_long(op: &Op) -> bool {
 /// Beside a sibling of divides or square roots a multiply waits
 /// [`PPU_SMT_SHARED_STALL_CYCLES`] and then this hold again.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 ///
 /// [`PPU_SMT_SHARED_STALL_CYCLES`]: k::PPU_SMT_SHARED_STALL_CYCLES
 fn multiply_hold(op: &Op) -> Option<u64> {
@@ -67,7 +67,7 @@ fn multiply_hold(op: &Op) -> Option<u64> {
 /// `mtvscr` fence. `own_wait` is the cycles `op` already waits past its
 /// in-order floor and its fetch.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 pub(super) fn sibling_stall(op: &Op, s: &PpeIssuePressure, own_vscr: bool, own_wait: u64) -> u64 {
     // [CBE-Handbook p:301 s:10.2.3.1] the sibling's stalls at IS2
     // stall this thread too. The younger of a pair waits the stall as
@@ -152,7 +152,7 @@ pub(super) fn weigh_over(share: u32, w: u64, counts: bool, window: u64) -> u32 {
 /// ([`PpeIssuePressure::window_cycles`]). The thread then waits no stall,
 /// so no pending time moves.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+/// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
 #[inline]
 pub(super) fn stretch_pending(c: &mut Core, tables: &mut Tables, began: u64, stalled: u64) {
     if stalled == 0 {
@@ -248,7 +248,7 @@ pub(super) fn note_pressure(
     // An `mtvscr` that drains its own thread's held vector work leaves the
     // sibling most of its issue slots, so the drain counts in a share of
     // its own (`PPU_SMT_MTVSCR_DRAIN_STALL_SHARE`).
-    // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+    // Facts: `topic:hw.ppu_timing.two_hardware_threads`.
     let queued = queued.min(own);
     let vscr = op.kind == Kind::VscrWrite;
     c.vscr_share = weigh(c.vscr_share, queued, false);

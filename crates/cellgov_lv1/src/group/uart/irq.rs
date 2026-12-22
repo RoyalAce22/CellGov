@@ -11,8 +11,7 @@
 //! the call's `sc` address. So the handler reads
 //! [`HypercallRequest::pc`], although lv1 does not.
 //!
-//! Facts: `docs/reference/facts/lv1/uart.md`, sections
-//! `The configure step` and `The irq outlet`.
+//! Facts: `topic:lv1.uart.configure_step`, `topic:lv1.uart.irq_outlet`.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
@@ -134,8 +133,7 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - a destruct call released that id or a lower id;
 /// - no storage holds the bitmap.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, sections
-/// `configure_virtual_uart_irq` and `The configure step`.
+/// Facts: `hcall:configure_virtual_uart_irq`, `topic:lv1.uart.configure_step`.
 pub(crate) fn configure_irq(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -196,7 +194,7 @@ fn configure_irq_with(
     };
     // The outlet takes its id from the object table of the ports, the
     // other outlets, the logical SPEs and the address spaces; see
-    // `docs/reference/facts/lv1/uart.md`, section `The configure step`.
+    // the facts of `topic:lv1.uart.configure_step`.
     match state.objects.check_captured(firmware, outlet) {
         Ok(()) => {}
         Err(CapturedIdRefusal::NoHeldIdSource) => {

@@ -90,7 +90,8 @@ const NO_PAGE: UnmodelledError = UnmodelledError::new(
 /// - no lv1 image read shows the worker for `firmware`;
 /// - the size is below one page.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `allocate_io_segment`, `The I/O segment function` and `The kernel's I/O segment call`.
+/// Facts: `hcall:allocate_io_segment`, `topic:lv1.device_bus.i_o_segment_function`,
+/// `topic:lv1.device_bus.kernel_s_i_o_segment_call`.
 pub(crate) fn allocate_segment(
     request: &HypercallRequest,
     firmware: Option<&str>,

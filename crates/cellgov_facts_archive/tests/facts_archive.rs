@@ -23,42 +23,6 @@ use cellgov_lv2_archive::{self as lv2_archive, OwnerClass, FIRMWARE, PRESENCE};
 
 const README_TEMPLATE: &str = include_str!("templates/README.md.template");
 
-/// The fact pages that predate the tables, relative to the archive
-/// directory. Their facts move into rows, and each page leaves this
-/// list when it is deleted. No page joins it.
-const RETIRING_PAGES: &[&str] = &[
-    "hw/README.md",
-    "hw/address_space.md",
-    "hw/audio_output.md",
-    "hw/controller_input.md",
-    "hw/device_register.md",
-    "hw/ehci.md",
-    "hw/mfc.md",
-    "hw/ohci.md",
-    "hw/ppu.md",
-    "hw/ppu_branch.md",
-    "hw/ppu_interrupt.md",
-    "hw/ppu_load_store.md",
-    "hw/ppu_storage.md",
-    "hw/ppu_supervisor.md",
-    "hw/ppu_timing.md",
-    "hw/ppu_translation.md",
-    "hw/ppu_vector.md",
-    "hw/rsx.md",
-    "hw/spu.md",
-    "lv1/README.md",
-    "lv1/device_bus.md",
-    "lv1/dispatch.md",
-    "lv1/gpu.md",
-    "lv1/interrupt.md",
-    "lv1/memory.md",
-    "lv1/network.md",
-    "lv1/partition.md",
-    "lv1/spe.md",
-    "lv1/storage.md",
-    "lv1/uart.md",
-];
-
 fn reference_dir(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../docs/reference")
@@ -306,17 +270,16 @@ fn archive_paths(root: &Path, directory: &Path) -> Vec<String> {
 }
 
 #[test]
-fn the_archive_directory_holds_the_manifest_and_only_the_retiring_pages() {
+fn the_archive_directory_holds_only_the_manifest() {
     let dir = archive_dir();
     let mut present = archive_paths(&dir, &dir);
     present.sort();
     let mut expected: Vec<String> = archive::files();
-    expected.extend(RETIRING_PAGES.iter().map(ToString::to_string));
     expected.sort();
     assert_eq!(
         present, expected,
-        "docs/reference/facts/ holds a file that is neither in the manifest of \
-         cellgov_facts_archive nor a retiring fact page; a fact is a table row, never a new page"
+        "docs/reference/facts/ holds a file that is not in the manifest of \
+         cellgov_facts_archive; a fact is a table row, never a page"
     );
 }
 

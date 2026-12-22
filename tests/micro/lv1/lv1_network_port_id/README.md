@@ -102,8 +102,8 @@ lv1's r2 is 0x35A038.
   +56 [OFW-4.93 lv1 a:0x2CC6A8-0x2CC6B0].
 - The port constructor stores the partition at +120, and the word that
   `construct_event_receive_port` gives it at +136; see
-  `docs/reference/facts/lv1/interrupt.md`, sections `The port fields`
-  and `send_event_locally`.
+  the facts of `topic:lv1.interrupt.port_fields`
+  and `hcall:send_event_locally`.
 
 ## Where the table keeps an id
 

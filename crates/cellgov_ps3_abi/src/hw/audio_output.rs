@@ -7,8 +7,7 @@
 //! 4.93 kernel stops before a title runs. For the AV manager, the census
 //! lists only the virtual UART syscalls 368 and 369.
 //!
-//! Facts: `docs/reference/facts/hw/audio_output.md`, section
-//! `The audio path`.
+//! Facts: `topic:hw.audio_output.audio_path`.
 
 pub use super::controller_input::Evidence;
 
@@ -149,8 +148,7 @@ pub struct AudioPort {
 
 /// The three output ports of the 4.93 kernel's driver.
 ///
-/// Facts: `docs/reference/facts/hw/audio_output.md`, section
-/// `AUDIO_PORTS`.
+/// Facts: `topic:hw.audio_output.audio_ports`.
 pub const AUDIO_PORTS: &[AudioPort] = &[
     // [OFW-4.93 lv2_kernel a:0x8000000000119818-0x8000000000119838]
     // [OFW-4.93 lv2_kernel a:0x80000000001197A4-0x80000000001197AC]
@@ -267,8 +265,8 @@ const fn hypercall(number: u64, site: u64) -> AudioPathRow {
 /// The steps of the 4.93 kernel's audio path, from the title's side down
 /// to the device.
 ///
-/// Facts: `docs/reference/facts/hw/audio_output.md`, sections
-/// `The syscalls`, `The driver functions` and `The hypercalls`.
+/// Facts: `topic:hw.audio_output.syscalls`, `topic:hw.audio_output.driver_functions`,
+/// `topic:hw.audio_output.hypercalls`.
 pub const AUDIO_PATH: &[AudioPathRow] = &[
     // sys_rsxaudio_initialize.
     syscall(650, 0x8000_0000_000E_C7A0),

@@ -424,9 +424,9 @@ const fn node(
 /// under [`LPAR_ID_GAME_OS`], the partition the dump comes from and the
 /// partition the kernel names.
 ///
-/// Facts: `docs/reference/facts/lv1/partition.md`, sections
-/// `The 4.93 kernel's bus searches`, `The 4.93 kernel's device handlers`
-/// and `The 4.93 kernel's system node reads`.
+/// Facts: `topic:lv1.partition.4_93_kernel_s_bus_searches`,
+/// `topic:lv1.partition.4_93_kernel_s_device_handlers`,
+/// `topic:lv1.partition.4_93_kernel_s_system_node_reads`.
 pub const NODES: &[RepositoryNode] = &[
     // `be.0.clock`: the time base frequency. The kernel reads it with a 0
     // second word and keeps it at offset 0xb0 of its boot record
@@ -832,8 +832,7 @@ pub fn lookup(key: &RepositoryKey, firmware: &str) -> Option<&'static Repository
 /// [OFW-4.93 lv1 a:0x2E3D38-0x2E3D40] [OFW-4.93 lv1 a:0x2E3E9C-0x2E3EB8].
 /// r4 and r5 are 0.
 ///
-/// Facts: `docs/reference/facts/lv1/partition.md`, section
-/// `read_repository_node`.
+/// Facts: `hcall:read_repository_node`.
 pub const NO_NODE_R3: u64 = 0x0000_001E_FFFF_FFFA;
 
 /// A walk of the whole repository list of a partition, and the buses whose
@@ -910,8 +909,7 @@ const fn absent_bus_node(bus: u64, n: [u64; 3]) -> AbsentNode {
 /// Each key is a key of a bus that [`BUS_WALK`] covers, and the capture
 /// does not hold it. The key names no node on the reference console.
 ///
-/// Facts: `docs/reference/facts/lv1/partition.md`, section
-/// `The 4.93 kernel's device handlers`.
+/// Facts: `topic:lv1.partition.4_93_kernel_s_device_handlers`.
 pub const ABSENT_NODES: &[AbsentNode] = &[
     // `bus.1.dev.1.intr.2`: the read that ends the interrupt loop of
     // device 1.

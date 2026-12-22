@@ -4,9 +4,9 @@
 //! lv1 writes no slot of r4 to r10, so they hold data that lv1 does not
 //! set.
 //!
-//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections `put_iopte`,
-//! `The IOPTE write function`, `The IOPTE segment write function` and
-//! `The kernel's IOPTE calls`.
+//! Facts: `hcall:put_iopte`, `topic:lv1.device_bus.iopte_write_function`,
+//! `topic:lv1.device_bus.iopte_segment_write_function`,
+//! `topic:lv1.device_bus.kernel_s_iopte_calls`.
 
 use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 
@@ -84,8 +84,7 @@ pub const PUT_IOPTE_NO_ENTRY_R3: u64 = (1 << 33) | zero_extended(LV1_NO_ENTRY);
 /// address `address`, the I/O id `io_id`, then the flags `flags`. lv1
 /// compares each value at 64 bits.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The IOPTE write function`.
+/// Facts: `topic:lv1.device_bus.iopte_write_function`.
 pub const fn put_iopte_check_r3(space: u64, address: u64, io_id: u64, flags: u64) -> Option<u64> {
     if space >= IO_ADDRESS_SPACE_COUNT {
         return Some(IO_SEGMENT_NO_SPACE_R3);

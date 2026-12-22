@@ -14,7 +14,7 @@
 //! each other request, the write is a refusal that names the request's
 //! service id.
 //!
-//! Facts: `docs/reference/facts/lv1/uart.md`, section `The system manager`.
+//! Facts: `topic:lv1.uart.system_manager`.
 
 use cellgov_ps3_abi::lv1::uart::{
     game_os_system_manager_reply, system_manager_header_payload_bytes,
@@ -203,8 +203,7 @@ fn completing_write(
 /// when `read` does not reach that byte. The reply's header carries the
 /// request's tag.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, section
-/// `The tag of a system manager reply`.
+/// Facts: `topic:lv1.uart.tag_of_a_system_manager_reply`.
 fn reply_bytes(
     firmware: &str,
     complete: &PendingRequest,

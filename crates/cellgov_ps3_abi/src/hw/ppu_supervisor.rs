@@ -125,7 +125,7 @@ pub const MSR_INTERRUPT_CLEARED: u64 = MSR_BE
 /// FP unit or the vector unit, r12 also holds [`MSR_FP`] or [`MSR_VXU`]
 /// (`lv1_sc_unit_use`).
 ///
-/// Facts: `docs/reference/facts/hw/ppu.md`, section `GAME_THREAD_MSR`.
+/// Facts: `topic:hw.ppu.game_thread_msr`.
 pub const GAME_THREAD_MSR: u64 = MSR_SF | MSR_EE | MSR_PR | MSR_IR | MSR_DR | MSR_RI;
 
 /// Entries in each PPE hardware thread's SLB.

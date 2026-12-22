@@ -11,7 +11,7 @@
 //! its resume. This holds also after a pause whose decrementer was
 //! already negative.
 //!
-//! Facts: `docs/reference/facts/lv1/dispatch.md`, section `The decrementer wake`.
+//! Facts: `topic:lv1.dispatch.decrementer_wake`.
 
 use cellgov_event::UnitId;
 use cellgov_mem::GuestMemory;

@@ -7,8 +7,7 @@
 //! After that change, [`registered_node`] answers the repository reads of
 //! the nodes that the registration wrote.
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, section
-//! `The registration`.
+//! Facts: `topic:lv1.storage.registration`.
 
 use cellgov_ps3_abi::lv1::repository::RepositoryKey;
 use cellgov_ps3_abi::lv1::storage_registration::registration;

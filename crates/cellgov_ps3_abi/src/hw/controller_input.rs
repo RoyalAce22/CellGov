@@ -10,8 +10,7 @@
 //! register. The census does not name the kernel code that fills the pad
 //! table's controller slots.
 //!
-//! Facts: `docs/reference/facts/hw/controller_input.md`, section
-//! `The controller path`.
+//! Facts: `topic:hw.controller_input.controller_path`.
 
 /// What settles a row of [`CONTROLLER_PATH`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,9 +101,9 @@ const OHCI_PORT_STATUS_1: u64 = super::ohci::HC_RH_PORT_STATUS;
 /// The steps by which the 4.93 kernel finds its controllers and reads
 /// their state, from the title's side down to the devices.
 ///
-/// Facts: `docs/reference/facts/hw/controller_input.md`, sections
-/// `The HID manager and the pad syscalls`, `The host controller registers`
-/// and `The DMA and the devices`.
+/// Facts: `topic:hw.controller_input.hid_manager_and_the_pad_syscalls`,
+/// `topic:hw.controller_input.host_controller_registers`,
+/// `topic:hw.controller_input.dma_and_the_devices`.
 pub const CONTROLLER_PATH: &[ControllerPathRow] = &[
     // sys_hid_manager_open.
     ControllerPathRow {

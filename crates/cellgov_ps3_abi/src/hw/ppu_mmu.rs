@@ -145,7 +145,7 @@ pub const PTE_L: u64 = doubleword_bit(61);
 /// Where the handbook's pages disagree on bit 15, the mask follows
 /// Table 4-2 and compares the bit.
 ///
-/// Facts: `docs/reference/facts/hw/ppu.md`, section `PPE_PTE_AVPN`.
+/// Facts: `topic:hw.ppu.ppe_pte_avpn`.
 pub const PPE_PTE_AVPN: u64 = 0x0001_FFFF_FFFF_FF80;
 
 /// The PTE's RPN field: bits 2:51 of doubleword 1. See [`PTE_V`].

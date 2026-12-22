@@ -10,16 +10,14 @@
 //! are the regions of [`GAME_OS_DMA_REGIONS`] that lie in the block, in
 //! offset order ([`DMA_ENTRIES_CAPTURE`]).
 //!
-//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-//! `The DMA block list`, `The DMA block search`, `A new DMA block` and
-//! `The DMA bus address`.
+//! Facts: `topic:lv1.device_bus.dma_block_list`, `topic:lv1.device_bus.dma_block_search`,
+//! `topic:lv1.device_bus.a_new_dma_block`, `lv1.device_bus.dma_bus_address.1`.
 //!
 //! [`GAME_OS_DMA_REGIONS`]: super::GAME_OS_DMA_REGIONS
 
 /// The address allocator of the partition's DMA regions of one device.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-/// `A new DMA block` and `The DMA bus address`.
+/// Facts: `topic:lv1.device_bus.a_new_dma_block`, `lv1.device_bus.dma_bus_address.1`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DmaAllocator {
     /// The firmware version, such as `"4.93"`.
@@ -153,8 +151,7 @@ pub const fn dma_page_size(page_shift: u64) -> u64 {
 /// of exactly [`DMA_BLOCK_SIZE_MAX`] takes the same lv1 path. It gets one
 /// whole segment, and `scale` does not apply to it.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `A new DMA block`.
+/// Facts: `topic:lv1.device_bus.a_new_dma_block`.
 pub const fn dma_block_size(size: u64, page_shift: u64, scale: u64) -> Option<u64> {
     if size > DMA_BLOCK_SIZE_MAX {
         return None;

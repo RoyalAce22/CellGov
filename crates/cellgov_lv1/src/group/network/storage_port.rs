@@ -6,9 +6,9 @@
 //! lv1 keeps the port in the slot's handle of the object, and the device
 //! bus state holds its id.
 //!
-//! Facts: `docs/reference/facts/lv1/network.md`, sections
-//! `The storage bus's interrupt port`, `A storage device's interrupt port`,
-//! `The storage connect` and `The port connect function`.
+//! Facts: `topic:lv1.network.storage_bus_s_interrupt_port`,
+//! `topic:lv1.network.a_storage_device_s_interrupt_port`, `topic:lv1.network.storage_connect`,
+//! `topic:lv1.network.port_connect_function`.
 
 use cellgov_ps3_abi::lv1::device_bus::STORAGE_BUS_DEVICE;
 use cellgov_ps3_abi::lv1::network::{

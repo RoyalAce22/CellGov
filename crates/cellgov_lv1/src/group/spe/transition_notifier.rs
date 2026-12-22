@@ -150,8 +150,7 @@ fn no_entry(r3: u64) -> HypercallDisposition {
 /// - r5 is not 0 and the SPE is not type 1, whose accepted mask no read
 ///   gives.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, section
-/// `set_spe_transition_notifier`.
+/// Facts: `hcall:set_spe_transition_notifier`.
 pub(crate) fn set_notifier(
     request: &HypercallRequest,
     firmware: Option<&str>,

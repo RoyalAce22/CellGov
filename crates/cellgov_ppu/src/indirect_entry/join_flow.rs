@@ -344,7 +344,8 @@ fn taken(address: u64, raw: u32) -> Option<u64> {
 /// the four marks of each word into one interrupted mark, which each
 /// word of the entries takes.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Interrupts and the save-restore registers` and `Real addressing mode`.
+/// Facts: `topic:hw.ppu_branch.interrupts_and_the_save_restore_registers`,
+/// `hw.ppu_branch.real_addressing_mode.1`.
 pub(super) struct JoinFlow<'a> {
     words: &'a JoinWords<'a>,
     tocs: &'a WordTocs,

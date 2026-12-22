@@ -11,8 +11,7 @@
 //! writes no word to r4 to r10, so those registers hold data that lv1
 //! does not set.
 //!
-//! Facts: `docs/reference/facts/lv1/partition.md`, section
-//! `comm_dev_logical_console_try_flush`.
+//! Facts: `hcall:comm_dev_logical_console_try_flush`.
 
 /// The hypercall 231 worker in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -32,8 +32,8 @@
 //! source gives the word at time base 0, or shows what the set path of
 //! GameOS does to it.
 //!
-//! Facts: `docs/reference/facts/lv1/partition.md`, sections `get_rtc`,
-//! `The system controller read` and `The clock word`.
+//! Facts: `hcall:get_rtc`, `topic:lv1.partition.system_controller_read`,
+//! `topic:lv1.partition.clock_word`.
 
 use crate::hw::ppu::CELL_PPU_TIMEBASE_HZ;
 
@@ -96,8 +96,7 @@ pub const RTC_STATE_CAPTURE: &str = "lv1_rtc_state";
 ///
 /// [`RTC_STATE_CAPTURE`] reads this value.
 ///
-/// Facts: `docs/reference/facts/lv1/partition.md`, section
-/// `The time-base clock global`.
+/// Facts: `topic:lv1.partition.time_base_clock_global`.
 pub const LV1_TIME_BASE_CLOCK: u64 = CELL_PPU_TIMEBASE_HZ / 100_000;
 
 /// The handler's millisecond clock at the time base `time_base`: the

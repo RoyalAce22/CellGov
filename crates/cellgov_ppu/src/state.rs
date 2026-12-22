@@ -214,7 +214,7 @@ pub struct PpuState {
     /// the thread's first use of the unit until it wakes from a blocking
     /// LV2 call.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu.md`, section `GAME_THREAD_MSR`.
+    /// Facts: `topic:hw.ppu.game_thread_msr`.
     units_used: u64,
     /// The Multilinear-128 accumulator of the hashed lanes outside the
     /// register banks, which keep their own. Each setter of a hashed lane adds

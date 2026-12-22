@@ -14,7 +14,7 @@ One row for each entry of this directory.
 | [architecture/](architecture/README.md) | The invariants that span crates, the reason each design holds, and the facts too long for a code comment.                                                                                               | Contributors.                                                              |
 | [guides/](guides/)                      | Hand-written how-tos for operators and users.                                                                                                                                                           | Operators.                                                                 |
 | [cli/](cli/README.md)                   | The generated command reference: one page for each command group, and the shared pages on exit codes, options, streams, the environment and JSON output.                                                | Users of the `cellgov` command.                                            |
-| [reference/](reference/README.md)       | Generated and evidence tables: the title and firmware matrices, the LV1 and LV2 archives, the PPU census and coverage, the SPU sequence relations, and the fact pages of the firmware and the hardware. | Anyone who asks what CellGov runs today; recompiler authors and fuzz work. |
+| [reference/](reference/README.md)       | Generated and evidence tables: the title and firmware matrices, the LV1 and LV2 archives, the PPU census and coverage, the SPU sequence relations, and the fact rows of the firmware and the hardware.  | Anyone who asks what CellGov runs today; recompiler authors and fuzz work. |
 | [bibliography.md](bibliography.md)      | The manual or paper, and its edition, that each citation key names.                                                                                                                                     | Anyone who resolves a citation.                                            |
 | [artwork/](artwork/)                    | The project banner.                                                                                                                                                                                     | The root README, which shows it.                                           |
 
@@ -26,10 +26,10 @@ A fact has one home. Look for it in this order:
    code wins.
 2. **Code comments** are the quick reference: what an item does, why
    it does it, and its citation.
-3. **The fact pages** under [reference/facts/](reference/facts/README.md)
+3. **The facts tables** under [reference/facts/](reference/facts/README.md)
    hold the reads from the firmware and the hardware documents behind
-   an item, one fact to a row with its citation. The item's comment
-   names its page.
+   an item, one fact to a row with its citations. The `Facts:` line of
+   the item's comment names their tags or fact ids.
 4. **The architecture documents** hold the rest: the invariants that
    span crates, the reason for a design, and the facts too long for
    a comment.

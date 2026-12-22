@@ -5,8 +5,7 @@
 //! port that the partition connected to the storage bus. The event itself
 //! is the interrupt group's [`raise::event`].
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, sections `storage_write`
-//! and `The notification write`.
+//! Facts: `hcall:storage_write`, `topic:lv1.storage.notification_write`.
 
 use cellgov_mem::{be::read_u64, ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::lv1::call::STORAGE_WRITE;
@@ -131,8 +130,7 @@ pub(super) enum BufferPlace {
 /// - [`BufferPlace::Unheld`] for each other buffer, and for each buffer
 ///   outside every allocated region when `real_mode_size` is `None`.
 ///
-/// Facts: `docs/reference/facts/lv1/storage.md`, section
-/// `The buffer translation`.
+/// Facts: `topic:lv1.storage.buffer_translation`.
 pub(super) fn buffer_real(
     regions: &MemoryState,
     real_mode_size: Option<u64>,

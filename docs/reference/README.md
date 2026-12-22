@@ -72,5 +72,4 @@ firmware and the hardware documents, one fact to a table row with its
 citations and tags. The `Facts:` line of an item's doc comment names
 the tags or fact ids of the reads behind it. The facts are written by
 hand; the `cellgov_facts_archive` tests check each row and keep the
-rendered SQL true. The older fact pages under `facts/lv1/` and
-`facts/hw/` are moving into rows.
+rendered SQL true.

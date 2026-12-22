@@ -80,7 +80,10 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - no mapping of the partition holds r5, and r5 is in lv1's own region
 ///   of the device.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `unmap_device_dma_region`, `The DMA unmap function`, `The device's DMA unmap function`, `The DMA mapping lookup at +208` and `Device 0's DMA unmap entry at +184`.
+/// Facts: `hcall:unmap_device_dma_region`, `topic:lv1.device_bus.dma_unmap_function`,
+/// `topic:lv1.device_bus.device_s_dma_unmap_function`,
+/// `topic:lv1.device_bus.dma_mapping_lookup_at_208`,
+/// `topic:lv1.device_bus.device_0_s_dma_unmap_entry_at_184`.
 pub(crate) fn unmap_region(
     request: &HypercallRequest,
     firmware: Option<&str>,

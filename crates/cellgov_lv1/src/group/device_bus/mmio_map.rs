@@ -144,7 +144,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - no source gives the region counter for `firmware`;
 /// - [`CounterDraw::place`] gives no address.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `map_device_mmio_region`, `The MMIO map function`, `The device's MMIO map function`, `The MMIO address function` and `The MMIO region counter after a close`.
+/// Facts: `hcall:map_device_mmio_region`, `topic:lv1.device_bus.mmio_map_function`,
+/// `topic:lv1.device_bus.device_s_mmio_map_function`, `topic:lv1.device_bus.mmio_address_function`,
+/// `topic:lv1.device_bus.mmio_region_counter_after_a_close`.
 pub(crate) fn map_mmio(
     request: &HypercallRequest,
     firmware: Option<&str>,

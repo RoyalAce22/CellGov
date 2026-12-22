@@ -34,13 +34,11 @@
 //!   memory. It sends a new event on the port while the device still
 //!   requests.
 //!
-//! Facts: `docs/reference/facts/lv1/interrupt.md`, sections
-//! `end_of_interrupt_ext`, `The end of interrupt function`,
-//! `The node list of a port`, `The virtual UART's node`,
-//! `A device interrupt's node` and
-//! ``The 4.93 kernel's calls of `end_of_interrupt_ext` ``. The node of
-//! the virtual UART's outlet is also in
-//! `docs/reference/facts/lv1/uart.md`, section `The configure step`.
+//! Facts: `hcall:end_of_interrupt_ext`, `topic:lv1.interrupt.end_of_interrupt_function`,
+//! `topic:lv1.interrupt.node_list_of_a_port`, `topic:lv1.interrupt.virtual_uart_s_node`,
+//! `topic:lv1.interrupt.a_device_interrupt_s_node`,
+//! `topic:lv1.interrupt.4_93_kernel_s_calls_of_end_of_interrupt_ext`,
+//! `topic:lv1.uart.configure_step`.
 
 /// The handler of hypercall 30 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

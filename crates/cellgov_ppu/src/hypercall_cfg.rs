@@ -88,7 +88,7 @@ impl Code {
     /// The real address of a word is its address without EA bits 0 and 1.
     /// The kernel run loads each kernel segment at that real address.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Real addressing mode` and `Offset real mode`.
+    /// Facts: `hw.ppu_branch.real_addressing_mode.1`, `hw.ppu_branch.offset_real_mode.1`.
     pub(crate) fn real_aliases(&self, address: u64) -> impl Iterator<Item = u64> + '_ {
         real_forms(address).filter(|&alias| self.holds(alias))
     }
@@ -100,7 +100,7 @@ impl Code {
     /// target. So the list holds each word at the real address of the
     /// target word and of its low word, and can hold a word more than once.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Branch target address` and `Real addressing mode`.
+    /// Facts: `hw.ppu_branch.branch_target_address.1`, `hw.ppu_branch.real_addressing_mode.1`.
     pub(crate) fn real_branch_aliases(&self, target: u64) -> impl Iterator<Item = u64> + '_ {
         self.real_aliases(target & !0b11)
             .chain(self.real_aliases(low_word(target)))
@@ -110,7 +110,7 @@ impl Code {
 /// The four addresses that have the real address of `address`: `address`
 /// with each value of EA bits 0 and 1.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Real addressing mode` and `Offset real mode`.
+/// Facts: `hw.ppu_branch.real_addressing_mode.1`, `hw.ppu_branch.offset_real_mode.1`.
 pub(crate) fn real_forms(address: u64) -> impl Iterator<Item = u64> {
     let real = address & !REAL_MODE_IGNORED_EA;
     (0..4u64).map(move |bits| real | (bits << REAL_MODE_IGNORED_EA.trailing_zeros()))
@@ -194,7 +194,8 @@ pub(crate) fn scan(
 /// The entries of `bound` miss these words when no segment holds the
 /// target address itself, and miss the word after a call.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Indirect branches and LR`, `Real addressing mode` and `32-bit mode addresses`.
+/// Facts: `topic:hw.ppu_branch.indirect_branches_and_lr`, `hw.ppu_branch.real_addressing_mode.1`,
+/// `topic:hw.ppu_branch.32_bit_mode_addresses`.
 fn entered(code: &Code, bound: &IndirectBound, real_mode: &RealMode) -> BTreeSet<u64> {
     let mut entries = bound.entries.clone();
     entries.extend(switched_words(code, bound));
@@ -345,7 +346,7 @@ pub(crate) const LAST_LOW_WORD: u64 = 0xFFFF_FFFC;
 ///
 /// Such a word can run in 32-bit mode only in real mode.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, section `Real addressing mode`.
+/// Facts: `hw.ppu_branch.real_addressing_mode.1`.
 fn high_with_low_real(address: u64) -> bool {
     address > LAST_LOW_WORD && address & !REAL_MODE_IGNORED_EA <= LAST_LOW_WORD
 }
@@ -362,7 +363,7 @@ fn high_with_low_real(address: u64) -> bool {
 ///   [`real_forms`] gives for the low-order 32 bits of `target`, when
 ///   their real address is not the real address of `target`.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `32-bit mode addresses` and `Branch target address`.
+/// Facts: `topic:hw.ppu_branch.32_bit_mode_addresses`, `hw.ppu_branch.branch_target_address.1`.
 pub(crate) fn direct_reach(address: u64, target: u64) -> impl Iterator<Item = u64> {
     let low = low_word(target);
     let real = high_with_low_real(address) && low != target & !REAL_MODE_IGNORED_EA;
@@ -379,7 +380,8 @@ pub(crate) fn direct_reach(address: u64, target: u64) -> impl Iterator<Item = u6
 ///   after a word that [`high_with_low_real`] holds at the real address
 ///   [`LAST_LOW_WORD`].
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `32-bit mode addresses` and `Indirect branches and LR`.
+/// Facts: `topic:hw.ppu_branch.32_bit_mode_addresses`,
+/// `topic:hw.ppu_branch.indirect_branches_and_lr`.
 pub(crate) fn next_words(address: u64) -> impl Iterator<Item = u64> {
     let wraps_real =
         high_with_low_real(address) && address & !REAL_MODE_IGNORED_EA == LAST_LOW_WORD;
@@ -426,7 +428,8 @@ pub(crate) fn real_mode32_step(address: u64, step: u64, to: u64) -> bool {
 /// An `mtmsr` can clear MSR\[IR\] and keep 32-bit mode, so the walk also
 /// goes to each word at the real address of each step.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `32-bit mode addresses`, `Branch target address`, `MSR on a mode switch` and `Real addressing mode`.
+/// Facts: `topic:hw.ppu_branch.32_bit_mode_addresses`, `hw.ppu_branch.branch_target_address.1`,
+/// `topic:hw.ppu_branch.msr_on_a_mode_switch`, `hw.ppu_branch.real_addressing_mode.1`.
 pub(crate) fn leaves_in_real_mode32(code: &Code, mode32: &BTreeSet<u64>, unbounded: bool) -> bool {
     let any_word = || {
         code.segments
@@ -496,7 +499,8 @@ fn leaves_in_real_mode32_at(code: &Code, address: u64, raw: u32) -> bool {
 /// word at the real address of each step, because an `mtmsr` can clear
 /// MSR\[IR\] and keep 32-bit mode.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `MSR on a mode switch`, `Real addressing mode` and `Indirect branches and LR`.
+/// Facts: `topic:hw.ppu_branch.msr_on_a_mode_switch`, `hw.ppu_branch.real_addressing_mode.1`,
+/// `topic:hw.ppu_branch.indirect_branches_and_lr`.
 pub(crate) fn branches_in_mode32(code: &Code, bound: &IndirectBound) -> bool {
     if !bound.unbounded_mode32_switches.is_empty() {
         return code
@@ -529,7 +533,7 @@ pub(crate) fn branches_in_mode32(code: &Code, bound: &IndirectBound) -> bool {
 
 /// The address of the word after each branch of `code` that links.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, section `Indirect branches and LR`.
+/// Facts: `topic:hw.ppu_branch.indirect_branches_and_lr`.
 fn return_points(code: &Code) -> impl Iterator<Item = u64> + '_ {
     code.segments
         .iter()
@@ -545,7 +549,7 @@ fn return_points(code: &Code) -> impl Iterator<Item = u64> + '_ {
 /// A `bclr` in real mode that returns from such a call enters these
 /// words.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Indirect branches and LR` and `Real addressing mode`.
+/// Facts: `topic:hw.ppu_branch.indirect_branches_and_lr`, `hw.ppu_branch.real_addressing_mode.1`.
 pub(crate) fn return_aliases<'a>(
     code: &'a Code,
     calls: impl Fn(u64) -> bool + 'a,
@@ -608,7 +612,7 @@ fn branch_sources(code: &Code, real_mode: &RealMode) -> BTreeMap<u64, Vec<u64>> 
 /// `real_mode` is set, it also reaches each word whose real address is
 /// the real address of one of those addresses.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `CTR loop count` and `Real addressing mode`.
+/// Facts: `topic:hw.ppu_branch.ctr_loop_count`, `hw.ppu_branch.real_addressing_mode.1`.
 fn direct_targets(code: &Code, address: u64, raw: u32, real_mode: bool) -> BTreeSet<u64> {
     let mut targets = BTreeSet::new();
     let reached = direct_target(address, raw)
@@ -633,7 +637,7 @@ fn direct_targets(code: &Code, address: u64, raw: u32, real_mode: bool) -> BTree
 /// real mode, as [`real_mode_words`] finds it, falls through in another
 /// mode.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, section `Real addressing mode`.
+/// Facts: `hw.ppu_branch.real_addressing_mode.1`.
 fn real_fall_sources(
     code: &Code,
     real_mode: &RealMode,
@@ -684,7 +688,8 @@ fn real_fall_sources(
 ///   that target;
 /// - at a word that an open `bcctr` or `bclr` can reach.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Indirect branches and LR`, `CTR loop count` and `MSR on a mode switch`.
+/// Facts: `topic:hw.ppu_branch.indirect_branches_and_lr`, `topic:hw.ppu_branch.ctr_loop_count`,
+/// `topic:hw.ppu_branch.msr_on_a_mode_switch`.
 fn real_mode_words(code: &Code, starts: &BTreeSet<u64>, bound: &IndirectBound) -> RealMode {
     let mut reached = BTreeSet::new();
     let mut any_lr = BTreeSet::new();

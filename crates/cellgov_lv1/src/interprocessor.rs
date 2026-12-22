@@ -10,7 +10,7 @@
 //! lv1 sends the interrupt also to a thread that is in lv1 itself. The
 //! interrupt then waits until the thread's return to the partition.
 //!
-//! Facts: `docs/reference/facts/lv1/dispatch.md`, section `The interprocessor interrupt`.
+//! Facts: `topic:lv1.dispatch.interprocessor_interrupt`.
 
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_EE, MSR_HV};
@@ -86,7 +86,8 @@ impl RunningThreads {
 ///   the handler enters no vector;
 /// - [`external_raise`] refuses the MSR.
 ///
-/// Facts: `docs/reference/facts/lv1/dispatch.md`, sections `The external interrupt raise`, `The external interrupt handler` and `The interprocessor interrupt`.
+/// Facts: `topic:lv1.dispatch.external_interrupt_raise`,
+/// `topic:lv1.dispatch.external_interrupt_handler`, `topic:lv1.dispatch.interprocessor_interrupt`.
 pub(crate) fn handler_raise(
     after: &InterruptGroupState,
     key: IrqStateBitmapKey,

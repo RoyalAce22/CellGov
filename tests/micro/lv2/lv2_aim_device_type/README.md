@@ -7,8 +7,8 @@ the kernel sends on virtual UART port 10 at boot.
 
 lv1 does not hold the reply's 16 data bytes. The service behind 0x19000
 builds them with an isolated SPU module over data of the console
-(`docs/reference/facts/lv1/uart.md`, "The reply to the kernel's first
-request"). The raw exchange does not stay in memory after boot, but the
+(`topic:lv1.uart.reply_to_the_kernel_s_first_request` in the facts
+tables). The raw exchange does not stay in memory after boot, but the
 kernel keeps the reply in a cache object. This capture reads that object.
 The test `uart_reply_console_tests` holds
 `cellgov_ps3_abi::lv1::uart::GAME_OS_DISPATCHER_REPLIES` to this capture.

@@ -7,8 +7,7 @@
 //! them only at those calls. The interrupt status of a service port comes
 //! from the group's state; see [`super::status`].
 //!
-//! Facts: `docs/reference/facts/lv1/uart.md`, sections
-//! `get_virtual_uart_param` and `The endpoint and its peer`.
+//! Facts: `hcall:get_virtual_uart_param`, `topic:lv1.uart.endpoint_and_its_peer`.
 
 use cellgov_ps3_abi::lv1::call::GET_VIRTUAL_UART_PARAM;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};

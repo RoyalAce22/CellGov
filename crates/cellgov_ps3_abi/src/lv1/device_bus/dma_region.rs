@@ -2,19 +2,18 @@
 //! regions that lv1 gave the GameOS kernel's boot, and the slots of
 //! devices 1 and 2.
 //!
-//! The access check of the call is in
-//! `docs/reference/facts/lv1/network.md`, section `The access check`.
+//! The access check of the call is in the facts of
+//! `topic:lv1.network.access_check`.
 //!
-//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-//! `allocate_device_dma_region`, `The DMA region allocate path`,
-//! `The DMA region allocate function of a device`,
-//! `The DMA region entry of device 0`, `The DMA region pool`,
-//! `The DMA region slots of devices 1 and 2`,
-//! `The devices of the DMA region slots`,
-//! `The DMA region pool of each device`,
-//! `The I/O segments of the DMA region allocators`,
-//! `The order of the DMA regions` and
-//! `The 4.93 kernel's DMA region allocate call`.
+//! Facts: `hcall:allocate_device_dma_region`, `topic:lv1.device_bus.dma_region_allocate_path`,
+//! `topic:lv1.device_bus.dma_region_allocate_function_of_a_device`,
+//! `topic:lv1.device_bus.dma_region_entry_of_device_0`, `topic:lv1.device_bus.dma_region_pool`,
+//! `topic:lv1.device_bus.dma_region_slots_of_devices_1_and_2`,
+//! `topic:lv1.device_bus.devices_of_the_dma_region_slots`,
+//! `topic:lv1.device_bus.dma_region_pool_of_each_device`,
+//! `topic:lv1.device_bus.i_o_segments_of_the_dma_region_allocators`,
+//! `topic:lv1.device_bus.order_of_the_dma_regions`,
+//! `topic:lv1.device_bus.4_93_kernel_s_dma_region_allocate_call`.
 
 use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_WRONG_STATE};
 
@@ -24,9 +23,8 @@ use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_WRONG_S
 /// cannot allocate the region object, the device's entry returns
 /// `LV1_RESOURCE_SHORTAGE` (-2). No input of the call selects that case.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-/// `allocate_device_dma_region`, `The DMA region allocate path` and
-/// `The DMA region entry of device 0`.
+/// Facts: `hcall:allocate_device_dma_region`, `topic:lv1.device_bus.dma_region_allocate_path`,
+/// `topic:lv1.device_bus.dma_region_entry_of_device_0`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DmaRegionHandler {
     /// The firmware version, such as `"4.93"`.
@@ -116,8 +114,7 @@ pub const DMA_REGION_TOO_LARGE_R3: u64 = zero_extended(LV1_ILLEGAL_PARAMETER_VAL
 /// lv1 doubles at 64 bits, so a size above 2^63 that is not a power of
 /// two becomes 0.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The DMA region pool`.
+/// Facts: `topic:lv1.device_bus.dma_region_pool`.
 pub const fn dma_region_rounded_size(size: u64) -> u64 {
     if size == 0 {
         return 0;
@@ -144,9 +141,8 @@ pub const fn dma_region_rounded_size(size: u64) -> u64 {
 ///
 /// lv1 compares each value at 64 bits.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-/// `The DMA region allocate function of a device` and
-/// `The DMA region pool`.
+/// Facts: `topic:lv1.device_bus.dma_region_allocate_function_of_a_device`,
+/// `topic:lv1.device_bus.dma_region_pool`.
 pub const fn dma_region_shape_r3(size: u64, page_shift: u64) -> Option<u64> {
     if size == 0 {
         return Some(DMA_REGION_SIZE_R3);
@@ -206,10 +202,10 @@ pub struct GameOsDmaRegion {
 /// space of its own, and a row of one device says nothing of another
 /// device.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-/// `The DMA region pool`, `The DMA region pool of each device`,
-/// `The I/O segments of the DMA region allocators` and
-/// `The order of the DMA regions`.
+/// Facts: `topic:lv1.device_bus.dma_region_pool`,
+/// `topic:lv1.device_bus.dma_region_pool_of_each_device`,
+/// `topic:lv1.device_bus.i_o_segments_of_the_dma_region_allocators`,
+/// `topic:lv1.device_bus.order_of_the_dma_regions`.
 ///
 /// [`MMIO_DEVICE_2_CAPTURE`]: super::MMIO_DEVICE_2_CAPTURE
 pub const GAME_OS_DMA_REGIONS: &[GameOsDmaRegion] = &[
@@ -306,9 +302,8 @@ pub const GAME_OS_DMA_REGIONS: &[GameOsDmaRegion] = &[
 /// The devices of bus 1 whose regions lv1 also keeps in a slot object:
 /// devices 1 and 2 [OFW-4.93 lv1 a:0x237108-0x23711C].
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-/// `The DMA region slots of devices 1 and 2` and
-/// `The devices of the DMA region slots`.
+/// Facts: `topic:lv1.device_bus.dma_region_slots_of_devices_1_and_2`,
+/// `topic:lv1.device_bus.devices_of_the_dma_region_slots`.
 pub const DMA_SLOT_DEVICES: [u64; 2] = [1, 2];
 
 /// The number of slots in the slot object of device 1 or 2
@@ -318,8 +313,7 @@ pub const DMA_SLOT_DEVICES: [u64; 2] = [1, 2];
 /// returns `LV1_RESOURCE_SHORTAGE` (-2). A failure of the pool comes
 /// first.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The DMA region slots of devices 1 and 2`.
+/// Facts: `topic:lv1.device_bus.dma_region_slots_of_devices_1_and_2`.
 pub const DMA_SLOT_COUNT: usize = 6;
 
 /// The regions that lv1 gave the kernel's boot calls for device `device`

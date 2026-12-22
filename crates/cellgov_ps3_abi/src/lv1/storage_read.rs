@@ -5,8 +5,8 @@
 //! order type-0, device, queued. Without a path to take, the request
 //! waits.
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, sections `storage_read`,
-//! `The notification read` and `The device report`.
+//! Facts: `hcall:storage_read`, `topic:lv1.storage.notification_read`,
+//! `topic:lv1.storage.device_report`.
 
 use super::status::{LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY, LV1_WRONG_STATE};
 

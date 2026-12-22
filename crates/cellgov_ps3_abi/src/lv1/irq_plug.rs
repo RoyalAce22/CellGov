@@ -40,11 +40,11 @@
 //! +144. Each check of the disconnect step on the port and the table
 //! passes for each port in a slot, and the step releases no object.
 //!
-//! Facts: `docs/reference/facts/lv1/interrupt.md`, sections
-//! `connect_irq_plug_ext`, `The plug table`, `The connect step`,
-//! ``The 4.93 kernel's call of `connect_irq_plug_ext` ``,
-//! `disconnect_irq_plug_ext`, `The disconnect step` and
-//! ``The 4.93 kernel's call of `disconnect_irq_plug_ext` ``.
+//! Facts: `hcall:connect_irq_plug_ext`, `topic:lv1.interrupt.plug_table`,
+//! `topic:lv1.interrupt.connect_step`,
+//! `topic:lv1.interrupt.4_93_kernel_s_call_of_connect_irq_plug_ext`,
+//! `hcall:disconnect_irq_plug_ext`, `topic:lv1.interrupt.disconnect_step`,
+//! `topic:lv1.interrupt.4_93_kernel_s_call_of_disconnect_irq_plug_ext`.
 
 /// The handlers of hypercalls 12 and 17 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,9 +89,8 @@ pub const IRQ_PLUGS_PER_THREAD: u64 = 256;
 /// the thread's registered bitmap, or to its own doublewords when the
 /// thread registered none.
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, sections
-/// `The clear function`, `The raise function` and
-/// `The plug's status bit`.
+/// Facts: `topic:lv1.interrupt.clear_function`, `topic:lv1.interrupt.raise_function`,
+/// `topic:lv1.interrupt.plug_s_status_bit`.
 pub const fn plug_status_bit(plug: u8) -> (u64, u64) {
     let plug = plug as u64;
     (plug / 64, 1 << (63 - plug % 64))
@@ -113,8 +112,7 @@ pub const fn plug_status_bit(plug: u8) -> (u64, u64) {
 /// 6. the port's connection, [`IRQ_PLUG_PORT_CONNECTED_R3`];
 /// 7. the plug's slot, [`IRQ_PLUG_IN_USE_R3`].
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, sections
-/// `connect_irq_plug_ext` and `The connect step`.
+/// Facts: `hcall:connect_irq_plug_ext`, `topic:lv1.interrupt.connect_step`.
 pub const IRQ_PLUG_PPE_ID_R3: u64 = 0x0000_0001_FFFF_FFFA;
 
 /// The r3 of `connect_irq_plug_ext` for an r4 that is not below
@@ -139,8 +137,7 @@ pub const IRQ_PLUG_R7_R3: u64 = 0x0000_0010_FFFF_FFFA;
 /// - The object table holds no object of the port class at r6.
 /// - The port's byte at +148 is 0.
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, section
-/// `connect_irq_plug_ext`.
+/// Facts: `hcall:connect_irq_plug_ext`.
 pub const IRQ_PLUG_PORT_R3: u64 = 0x0000_0008_FFFF_FFFA;
 
 /// The r3 of `connect_irq_plug_ext` for a port that is already connected:
@@ -157,8 +154,7 @@ pub const IRQ_PLUG_IN_USE_R3: u64 = 0x0000_0004_FFFF_FFF5;
 /// port: -11, with r5 marked [OFW-4.93 lv1 a:0x2E9D4C-0x2E9D58]
 /// [OFW-4.93 lv1 a:0x2E9D80-0x2E9D8C].
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, section
-/// `The disconnect step`.
+/// Facts: `topic:lv1.interrupt.disconnect_step`.
 pub const IRQ_PLUG_FREE_R3: u64 = 0x0000_0004_FFFF_FFF5;
 
 #[cfg(test)]

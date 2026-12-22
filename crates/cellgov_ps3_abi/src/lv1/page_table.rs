@@ -18,8 +18,8 @@
 //! - Another id that names no address space of the partition gets
 //!   [`HTAB_NO_ENTRY_R3`].
 //!
-//! Facts: `docs/reference/facts/lv1/memory.md`, one section for each
-//! hypercall and section `The page table of an address space`.
+//! Facts: `hcall:read_htab_entries`, `hcall:write_htab_entry`, `hcall:invalidate_htab_entries`,
+//! `hcall:map_htab`, `topic:lv1.memory.page_table_of_an_address_space`.
 
 use crate::hw::ppu_interrupt::doubleword_bit;
 use crate::hw::ppu_mmu::{
@@ -77,8 +77,7 @@ pub const HTAB_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FFFA;
 
 /// The number of entries in a page table of 2^`exp` bytes.
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `The page table of an address space`.
+/// Facts: `topic:lv1.memory.page_table_of_an_address_space`.
 pub const fn page_table_entries(exp: u64) -> u64 {
     (1 << exp) / PTE_BYTES as u64
 }
@@ -101,8 +100,7 @@ pub const READ_HTAB_INDEX_R3: u64 = 0x0000_0002_FFFF_FFEF;
 ///
 /// The halfword holds R, C, WIMG, N and PP. r9 and r10 return 0.
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `read_htab_entries`.
+/// Facts: `hcall:read_htab_entries`.
 pub const fn read_htab_low_halfwords(doubleword1: [u64; READ_HTAB_ENTRY_COUNT as usize]) -> u64 {
     let mut packed = 0;
     let mut index = 0;
@@ -142,8 +140,7 @@ pub const WRITE_HTAB_DOUBLEWORD1_R3: u64 = 0x0000_0008_FFFF_FFEF;
 ///
 /// [PPC-Book3 p:36 s:4.5.1] Figure 23 leaves doubleword-1 bits 0:1 and 52:53 reserved, around the RPN in bits 2:51.
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `The checks of write_htab_entry`.
+/// Facts: `topic:lv1.memory.checks_of_write_htab_entry`.
 pub const WRITE_HTAB_DOUBLEWORD1_RESERVED: u64 = 0xC000_0000_0000_0C00;
 
 /// The bits of doubleword 1 that select a large page size: bits 45:51.
@@ -159,24 +156,21 @@ pub const WRITE_HTAB_DOUBLEWORD0_R3: u64 = 0x0000_0004_FFFF_FFEF;
 /// The bits of doubleword 0 that `write_htab_entry` refuses: bits 0:14
 /// [OFW-4.93 lv1 a:0x2ED4A8-0x2ED4BC].
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `The checks of write_htab_entry`.
+/// Facts: `topic:lv1.memory.checks_of_write_htab_entry`.
 pub const WRITE_HTAB_DOUBLEWORD0_RESERVED: u64 = 0xFFFE_0000_0000_0000;
 
 /// The r3 of `write_htab_entry` for a large page whose page size index
 /// is not below the address space's page size count:
 /// `LV1_NO_ENTRY` (-6), with r6 marked [OFW-4.93 lv1 a:0x2ED5B0].
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `The checks of write_htab_entry`.
+/// Facts: `topic:lv1.memory.checks_of_write_htab_entry`.
 pub const WRITE_HTAB_PAGE_SIZE_R3: u64 = 0x0000_0008_FFFF_FFFA;
 
 /// The r3 of `write_htab_entry` for a large page whose address, less its
 /// large page bits, is not a multiple of the page size:
 /// `LV1_ALIGNMENT_ERROR` (-23), with r6 marked [OFW-4.93 lv1 a:0x2ED59C].
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `The checks of write_htab_entry`.
+/// Facts: `topic:lv1.memory.checks_of_write_htab_entry`.
 pub const WRITE_HTAB_ALIGNMENT_R3: u64 = 0x0000_0008_FFFF_FFE9;
 
 /// The r3 of `write_htab_entry` for a valid entry that duplicates
@@ -185,8 +179,7 @@ pub const WRITE_HTAB_ALIGNMENT_R3: u64 = 0x0000_0008_FFFF_FFE9;
 ///
 /// See [`duplicates`] for the two searches.
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `The checks of write_htab_entry`.
+/// Facts: `topic:lv1.memory.checks_of_write_htab_entry`.
 pub const WRITE_HTAB_DUPLICATE_R3: u64 = zero_extended(LV1_DUPLICATE_ENTRY);
 
 /// The page size index of a large page entry with doubleword 1
@@ -228,8 +221,7 @@ pub const DUPLICATE_IGNORED: u64 = 0x78;
 ///
 /// `same_group` names the group of the written slot.
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `The duplicate search of write_htab_entry`.
+/// Facts: `topic:lv1.memory.duplicate_search_of_write_htab_entry`.
 pub const fn duplicates(existing: u64, new: u64, same_group: bool) -> bool {
     let differ = (existing ^ new) & !DUPLICATE_IGNORED;
     if same_group {
@@ -375,8 +367,7 @@ pub const INVALIDATE_HTAB_HIGH_R3: u64 = 0x0000_0002_FFFF_FFEF;
 /// The bits of r4 that `invalidate_htab_entries` refuses: bits 0:14
 /// [OFW-4.93 lv1 a:0x2ED198-0x2ED1A8].
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `invalidate_htab_entries`.
+/// Facts: `hcall:invalidate_htab_entries`.
 pub const INVALIDATE_HTAB_HIGH_RESERVED: u64 = 0xFFFE_0000_0000_0000;
 
 /// The r3 of `invalidate_htab_entries` for a size in r6 that is not a
@@ -439,8 +430,7 @@ pub enum InvalidatePages {
 /// [OFW-4.93 lv1 a:0x2ED10C-0x2ED158]. The worker finds the index of the
 /// first page shift equal to r7 [OFW-4.93 lv1 a:0x2D1BD4-0x2D1C14].
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `invalidate_htab_entries`.
+/// Facts: `hcall:invalidate_htab_entries`.
 pub const fn invalidate_pages(r7: u64, count: u64, shifts: u64) -> Option<InvalidatePages> {
     if r7 == SMALL_PAGE_LOG2 as u64 {
         return Some(InvalidatePages::Small);
@@ -502,8 +492,7 @@ pub const INVALIDATE_IGNORED: u64 = 0x78;
 /// The worker searches each page of the range in turn. A size of 0
 /// searches no page [OFW-4.93 lv1 a:0x2D1908].
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `The invalidate worker`.
+/// Facts: `topic:lv1.memory.invalidate_worker`.
 pub const fn invalidate_primary_group(high: u64, address: u64, shift: u32, exp: u64) -> u64 {
     let group_mask = sld_one(exp.wrapping_sub(7)).wrapping_sub(1);
     let segment_mask = sld_one(28u64.wrapping_sub(shift as u64)).wrapping_sub(1);
@@ -538,15 +527,13 @@ pub const fn invalidate_large_size(doubleword1: u64, index: u32) -> bool {
 ///
 /// The worker writes only r4. r5 to r10 hold data that lv1 does not set.
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section `map_htab`, and
-/// `docs/reference/facts/lv1/device_bus.md`, section `allocate_io_segment`.
+/// Facts: `hcall:map_htab`, `hcall:allocate_io_segment`.
 pub const MAP_HTAB_RESOURCE_SHORTAGE_R3: u64 = zero_extended(LV1_RESOURCE_SHORTAGE);
 
 /// SDR1 for a page table at the real address `table` of 2^`exp` bytes:
 /// HTABSIZE is `exp` less 18 [OFW-4.93 lv1 a:0x2C3A40-0x2C3A54].
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `The selection of an address space`.
+/// Facts: `topic:lv1.memory.selection_of_an_address_space`.
 pub const fn select_sdr1(table: u64, exp: u64) -> u64 {
     table | (exp - HTAB_SIZE_EXP_MIN)
 }
@@ -562,8 +549,7 @@ pub const fn select_sdr1(table: u64, exp: u64) -> u64 {
 ///   shift of 16, '01' for 20 and '00' for 24.
 /// - A field with no shift is '00'.
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `The selection of an address space`.
+/// Facts: `topic:lv1.memory.selection_of_an_address_space`.
 pub const fn select_hid6_lb(count: u64, shifts: u64) -> u8 {
     let first = if count > 0 { lb_field(shifts, 0) } else { 0 };
     let second = if count > 1 { lb_field(shifts, 1) } else { 0 };

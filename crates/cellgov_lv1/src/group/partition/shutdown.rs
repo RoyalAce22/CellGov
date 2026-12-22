@@ -8,7 +8,7 @@
 //! CellGov runs is in state 0 at every call, because the first call ends
 //! the run.
 //!
-//! Facts: `docs/reference/facts/lv1/partition.md`, section `shutdown_logical_partition`.
+//! Facts: `hcall:shutdown_logical_partition`.
 
 use cellgov_ps3_abi::lv1::call::SHUTDOWN_LOGICAL_PARTITION;
 

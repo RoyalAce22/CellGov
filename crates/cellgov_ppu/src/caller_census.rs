@@ -32,7 +32,8 @@
 //! nothing about paths that no recorded entry reaches, or about code
 //! outside the scanned segments.
 //!
-//! Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Hypercall return and CTR` and `Hypercall return and LR`.
+//! Facts: `topic:hw.ppu_branch.hypercall_return_and_ctr`,
+//! `hw.ppu_branch.hypercall_return_and_lr.1`.
 
 use std::collections::{BTreeMap, BTreeSet};
 

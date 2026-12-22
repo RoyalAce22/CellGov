@@ -21,9 +21,8 @@
 //!
 //! The 4.93 kernel passes [`DABRX_PRO`] in r4.
 //!
-//! Facts: `docs/reference/facts/lv1/partition.md`, sections
-//! `The DABR and the DABRX`, `set_dabr` and
-//! ``The 4.93 kernel's calls of `set_dabr` ``.
+//! Facts: `topic:lv1.partition.dabr_and_the_dabrx`, `hcall:set_dabr`,
+//! `topic:lv1.partition.4_93_kernel_s_calls_of_set_dabr`.
 
 /// The handler of hypercall 96 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

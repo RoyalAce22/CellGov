@@ -27,8 +27,7 @@
 //! every such call shares the counter and its value at the partition's
 //! start.
 //!
-//! Facts: `docs/reference/facts/lv1/memory.md`, sections
-//! `The region function` and `The region teardown`.
+//! Facts: `topic:lv1.memory.region_function`, `topic:lv1.memory.region_teardown`.
 
 use std::collections::BTreeSet;
 
@@ -49,8 +48,7 @@ pub(crate) struct HeldRegions {
     ///
     /// No read shows whether lv1's set still holds these addresses.
     ///
-    /// Facts: `docs/reference/facts/lv1/memory.md`, section
-    /// `The region teardown`.
+    /// Facts: `topic:lv1.memory.region_teardown`.
     destroyed: BTreeSet<u64>,
 }
 

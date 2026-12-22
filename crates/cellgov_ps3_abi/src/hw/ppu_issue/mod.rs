@@ -13,8 +13,7 @@
 //! `ppu_issue_timing` values again and replays the loops through the
 //! issue model.
 //!
-//! Facts: `docs/reference/facts/hw/ppu_timing.md` and
-//! `docs/reference/facts/hw/ppu_storage.md`.
+//! Facts: `unit:ppu_timing`, `unit:ppu_storage`.
 
 mod geometry;
 mod latency;

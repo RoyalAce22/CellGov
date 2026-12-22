@@ -7,7 +7,7 @@
 //! big-endian word. The bit numbers of the specification are the bit
 //! numbers of the loaded word.
 //!
-//! Facts: `docs/reference/facts/hw/ehci.md`, section `The register space`.
+//! Facts: `topic:hw.ehci.register_space`.
 
 /// The repository region type of an EHCI register space. Linux names it
 /// `PS3_REG_TYPE_SB_EHCI`.
@@ -425,7 +425,7 @@ pub struct EhciPortRead {
 ///
 /// The kernel builds a port status from the bits that each row keeps.
 ///
-/// Facts: `docs/reference/facts/hw/ehci.md`, section `PORTSC`.
+/// Facts: `topic:hw.ehci.portsc`.
 pub const EHCI_PORT_READERS: &[EhciPortRead] = &[EhciPortRead {
     firmware: "4.93",
     // [OFW-4.93 lv2_kernel a:0x80000000002438DC] lwz r3,68(r9).
@@ -471,7 +471,7 @@ pub struct EhciPortBitSet {
 ///
 /// The kernel makes the store only when Port Power is 0.
 ///
-/// Facts: `docs/reference/facts/hw/ehci.md`, section `PORTSC`.
+/// Facts: `topic:hw.ehci.portsc`.
 pub const EHCI_PORT_POWER_SETS: &[EhciPortBitSet] = &[EhciPortBitSet {
     firmware: "4.93",
     // [OFW-4.93 lv2_kernel a:0x8000000000243C18] lwz r9,68(r4).
@@ -569,8 +569,7 @@ pub struct EhciRegisterRead {
 /// stores set Periodic Schedule Enable in USBCMD and the Configure Flag
 /// in CONFIGFLAG.
 ///
-/// Facts: `docs/reference/facts/hw/ehci.md`, section
-/// `The controller reset`.
+/// Facts: `topic:hw.ehci.controller_reset`.
 pub const EHCI_RESET_READERS: &[EhciRegisterRead] = &[
     EhciRegisterRead {
         firmware: "4.93",
@@ -662,8 +661,7 @@ pub struct EhciSetupStore {
 /// The kernel passes its register write helper the capability length
 /// plus the register's offset.
 ///
-/// Facts: `docs/reference/facts/hw/ehci.md`, section
-/// `The PS3 setup registers`.
+/// Facts: `topic:hw.ehci.ps3_setup_registers`.
 pub const EHCI_SETUP_STORES: &[EhciSetupStore] = &[
     EhciSetupStore {
         firmware: "4.93",
@@ -708,8 +706,7 @@ pub struct EhciSetupBitSet {
 /// The reader keeps no bit. It answers each load of the read helper, from
 /// any caller.
 ///
-/// Facts: `docs/reference/facts/hw/ehci.md`, section
-/// `The PS3 setup registers`.
+/// Facts: `topic:hw.ehci.ps3_setup_registers`.
 pub const EHCI_SETUP_BIT_SETS: &[EhciSetupBitSet] = &[EhciSetupBitSet {
     firmware: "4.93",
     register: INSNREG02,
@@ -737,8 +734,7 @@ pub struct EhciAddressStore {
 ///
 /// The kernel computes each stored word from its own DMA pool.
 ///
-/// Facts: `docs/reference/facts/hw/ehci.md`, section
-/// `The schedule address registers`.
+/// Facts: `topic:hw.ehci.schedule_address_registers`.
 pub const EHCI_ADDRESS_STORES: &[EhciAddressStore] = &[
     // The first of two queue heads that the kernel links to each other.
     EhciAddressStore {

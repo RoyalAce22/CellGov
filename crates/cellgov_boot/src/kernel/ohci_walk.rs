@@ -133,7 +133,7 @@ pub(super) fn walk_periodic(
 ///
 /// [OHCI p:35 s:4.4.2.2] At each frame the controller writes HccaFrameNumber before it reads an ED.
 ///
-/// Facts: `docs/reference/facts/hw/ohci.md`, section `The periodic schedule`.
+/// Facts: `topic:hw.ohci.periodic_schedule`.
 fn word(
     memory: CompanionMemory<'_>,
     bus_address: u64,

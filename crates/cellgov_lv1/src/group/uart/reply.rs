@@ -11,8 +11,7 @@
 //! - [`cellgov_ps3_abi::lv1::uart::GAME_OS_IDENTITY_DISPATCHER_REQUESTS`],
 //!   with the status of its row and the data bytes of a console identity.
 //!
-//! Facts: `docs/reference/facts/lv1/uart.md`, section
-//! `The reply to the kernel's first request`.
+//! Facts: `topic:lv1.uart.reply_to_the_kernel_s_first_request`.
 
 use cellgov_ps3_abi::lv1::uart::{
     dispatcher_header_reply_bytes, dispatcher_header_request_bytes, dispatcher_header_service,

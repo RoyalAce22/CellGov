@@ -47,7 +47,7 @@ impl MsrBits {
     /// MSR\[PR\] is 1 only when MSR\[IR\] is 1. The OR of the two kept bits
     /// is then MSR\[IR\].
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_branch.md`, section `MSR bits on an interrupt`.
+    /// Facts: `topic:hw.ppu_branch.msr_bits_on_an_interrupt`.
     pub(super) fn keeps_ir(self) -> bool {
         self.kept & IR_SOURCES == IR_SOURCES
     }
@@ -58,7 +58,7 @@ impl MsrBits {
     /// MSR bit 1 is 1 only when MSR\[SF\] is 1. The OR of the two kept bits
     /// is then MSR\[SF\].
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_branch.md`, section `MSR bits on an interrupt`.
+    /// Facts: `topic:hw.ppu_branch.msr_bits_on_an_interrupt`.
     pub(super) fn keeps_sf(self) -> bool {
         self.kept & SF_SOURCES == SF_SOURCES
     }

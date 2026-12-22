@@ -104,15 +104,14 @@
 //! The kernel's port teardown sends hypercall 121 for an interrupt object
 //! of type 1, with r3 from the doubleword that its r4 points to.
 //!
-//! Facts: `docs/reference/facts/lv1/interrupt.md`, sections
-//! `construct_io_irq_outlet`, `The construct handler's steps`,
-//! `The outlet constructor`, `The bind function`,
-//! ``The 4.93 kernel's call of `construct_io_irq_outlet` ``,
-//! `destruct_io_irq_outlet`, `The destruct handler's checks`,
-//! `The objects that fail the destruct checks`,
-//! `The destroy function of an outlet`,
-//! `The unbind function`, `The window of the io irq table` and
-//! ``The 4.93 kernel's call of `destruct_io_irq_outlet` ``.
+//! Facts: `hcall:construct_io_irq_outlet`, `topic:lv1.interrupt.construct_handler_s_steps`,
+//! `topic:lv1.interrupt.outlet_constructor`, `topic:lv1.interrupt.bind_function`,
+//! `topic:lv1.interrupt.4_93_kernel_s_call_of_construct_io_irq_outlet`,
+//! `hcall:destruct_io_irq_outlet`, `topic:lv1.interrupt.destruct_handler_s_checks`,
+//! `topic:lv1.interrupt.objects_that_fail_the_destruct_checks`,
+//! `topic:lv1.interrupt.destroy_function_of_an_outlet`, `topic:lv1.interrupt.unbind_function`,
+//! `topic:lv1.interrupt.window_of_the_io_irq_table`,
+//! `topic:lv1.interrupt.4_93_kernel_s_call_of_destruct_io_irq_outlet`.
 
 use crate::lv1::status::{zero_extended, LV1_BUSY, LV1_NO_ENTRY};
 
@@ -242,8 +241,7 @@ const fn outlet(interrupt: u64, id: u64) -> GameOsIoIrqOutlet {
 /// - ids 26 and 27. The outlet of the first call is 28, so objects held
 ///   both ids, but no capture or image read names them.
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, sections
-/// `The port id` and `The outlet constructor`.
+/// Facts: `topic:lv1.interrupt.port_id`, `topic:lv1.interrupt.outlet_constructor`.
 pub const GAME_OS_IO_IRQ_OUTLETS: &[GameOsIoIrqOutlets] = &[GameOsIoIrqOutlets {
     firmware: "4.93",
     outlets: &[

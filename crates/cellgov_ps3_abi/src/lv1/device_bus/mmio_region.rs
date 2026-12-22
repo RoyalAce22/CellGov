@@ -29,8 +29,7 @@ pub struct MmioRegion {
 ///
 /// Each capture reads the other 5 slots of its device empty.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The MMIO region list`.
+/// Facts: `topic:lv1.device_bus.mmio_region_list`.
 ///
 /// [`MMIO_DEVICE_2_CAPTURE`]: super::MMIO_DEVICE_2_CAPTURE
 /// [`MMIO_MAP_CAPTURE`]: super::MMIO_MAP_CAPTURE
@@ -143,8 +142,7 @@ pub struct MmioDeviceIndex {
 /// - device 1 gets index 3 [OFW-4.93 lv1 a:0x3A9A4C-0x3A9A5C];
 /// - device 2 gets index 4 [OFW-4.93 lv1 a:0x3A9AA0-0x3A9AB0].
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The MMIO device index`.
+/// Facts: `topic:lv1.device_bus.mmio_device_index`.
 pub const MMIO_DEVICE_INDEXES: &[MmioDeviceIndex] = &[
     MmioDeviceIndex {
         firmware: "4.93",
@@ -191,8 +189,7 @@ pub enum MmioRealAddress {
 /// [`MMIO_BUS_DOUBLEWORD_INDEX`], lv1 also adds a doubleword of the bus
 /// object.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The MMIO real address`.
+/// Facts: `topic:lv1.device_bus.mmio_real_address`.
 pub fn mmio_real_address(
     firmware: &str,
     bus: u64,
@@ -242,6 +239,6 @@ pub fn real_address_in(
 /// The writer stores the WIMG of an I/O range for the page; see
 /// [`crate::lv1::page_table::stored_io_wimg`].
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-/// `The MMIO memory region` and `The page size check of an MMIO page`.
+/// Facts: `topic:lv1.device_bus.mmio_memory_region`,
+/// `topic:lv1.device_bus.page_size_check_of_an_mmio_page`.
 pub const WRITE_HTAB_MMIO_PAGE_SIZE_R3: u64 = 0x0000_0008_FFFF_FFFB;

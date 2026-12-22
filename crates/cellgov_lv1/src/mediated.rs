@@ -18,7 +18,7 @@
 //!   context. CellGov's hypervisor runs one context on each hardware
 //!   thread, so it makes no such request.
 //!
-//! Facts: `docs/reference/facts/lv1/dispatch.md`, section `The external interrupt handler`.
+//! Facts: `topic:lv1.dispatch.external_interrupt_handler`.
 
 use cellgov_event::UnitId;
 use cellgov_mem::GuestMemory;
@@ -57,7 +57,7 @@ pub struct MediatedTake {
 /// Both outcomes then leave through one `hrfid` tail, which restores
 /// HSRR0, HSRR1, SRR0 and SRR1 unless the vector entry changed them.
 ///
-/// Facts: `docs/reference/facts/lv1/dispatch.md`, section `The external interrupt handler`.
+/// Facts: `topic:lv1.dispatch.external_interrupt_handler`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MediatedEntry {
     /// The shadow test finds a bit. The handler enters the thread's
@@ -115,7 +115,7 @@ pub(crate) fn take_entry(
 /// - The shadow test finds a bit, and the MSR holds a bit of 48 to 63 that
 ///   the PPU's interrupt entry keeps. lv1 clears it in the vector's MSR.
 ///
-/// Facts: `docs/reference/facts/lv1/dispatch.md`, section `The external interrupt handler`.
+/// Facts: `topic:lv1.dispatch.external_interrupt_handler`.
 fn check(
     take: &MediatedTake,
     firmware: Option<&str>,

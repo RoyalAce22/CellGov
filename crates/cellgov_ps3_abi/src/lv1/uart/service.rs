@@ -44,8 +44,7 @@ pub struct GameOsServicePort {
 /// each port's receive buffer is empty at the kernel's first read. The
 /// port has a peer with a reference, and that read gets r3 = 0 and r4 = 0.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, sections `The service ports`
-/// and `The kernel's reads of a service port`.
+/// Facts: `topic:lv1.uart.service_ports`, `topic:lv1.uart.kernel_s_reads_of_a_service_port`.
 pub const GAME_OS_SERVICE_PORTS: &[GameOsServicePort] = &[
     GameOsServicePort {
         firmware: "4.93",
@@ -78,8 +77,7 @@ pub fn game_os_service_port(firmware: &str, port: u64) -> Option<&'static GameOs
 /// reply then comes from the service, or is a return value alone that
 /// depends on the dispatcher manager's own state.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, sections
-/// `The dispatcher manager` and `The dispatcher manager's requests`.
+/// Facts: `topic:lv1.uart.dispatcher_manager`, `topic:lv1.uart.dispatcher_manager_s_requests`.
 pub const DISPATCHER_HEADER_BYTES: u64 = 16;
 
 /// The service id that the request header `header` gives: its big-endian
@@ -122,8 +120,7 @@ pub const GAME_OS_FIRST_DISPATCHER_SERVICE: u32 = 0x19000;
 /// bytes and 0x38 reply bytes. Its request bytes start with this id, as a
 /// big-endian doubleword.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, section
-/// `The kernel's first dispatcher request`.
+/// Facts: `topic:lv1.uart.kernel_s_first_dispatcher_request`.
 pub const GAME_OS_FIRST_DISPATCHER_REQUEST: u64 = 0x19002;
 
 /// The tag of the request header `header`: its big-endian word at +0.
@@ -220,8 +217,7 @@ pub struct GameOsDispatcherReply {
 /// request bytes. Each other byte of the reply is the request byte at the
 /// same offset.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, section
-/// `The reply to the kernel's first request`.
+/// Facts: `topic:lv1.uart.reply_to_the_kernel_s_first_request`.
 pub const GAME_OS_DISPATCHER_REPLIES: &[GameOsDispatcherReply] = &[GameOsDispatcherReply {
     firmware: "4.93",
     service: GAME_OS_FIRST_DISPATCHER_SERVICE,
@@ -282,8 +278,7 @@ pub struct GameOsRandomDispatcherRequest {
 /// no image read gives them. The kernel keeps the first 20 bytes as the
 /// seed of its random number generator, only when the status is 0.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, section
-/// `The kernel's request for random bytes`.
+/// Facts: `topic:lv1.uart.kernel_s_request_for_random_bytes`.
 pub const GAME_OS_RANDOM_DISPATCHER_REQUESTS: &[GameOsRandomDispatcherRequest] =
     &[GameOsRandomDispatcherRequest {
         firmware: "4.93",
@@ -324,8 +319,7 @@ pub const DISPATCHER_IDENTITY_DATA_BYTES: usize = 8;
 /// [OFW-4.93 lv2_kernel a:0x800000000022a10c-0x800000000022a118]
 /// [OFW-4.93 lv2_kernel a:0x800000000022a140-0x800000000022a154].
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, section
-/// `The kernel's identity request`.
+/// Facts: `topic:lv1.uart.kernel_s_identity_request`.
 pub const IDENTITY_DATA_PRODUCT_CODE_OFFSET: usize = 2;
 
 /// The offset in the identity data bytes of the product sub code, a
@@ -376,8 +370,7 @@ pub struct GameOsIdentityDispatcherRequest {
 /// An isolated SPU module of lv1 derives the data bytes from data of the
 /// console, so no image read gives them.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, section
-/// `The kernel's identity request`.
+/// Facts: `topic:lv1.uart.kernel_s_identity_request`.
 pub const GAME_OS_IDENTITY_DISPATCHER_REQUESTS: &[GameOsIdentityDispatcherRequest] =
     &[GameOsIdentityDispatcherRequest {
         firmware: "4.93",
@@ -409,8 +402,7 @@ pub fn game_os_identity_dispatcher_request(
 /// last two. No handler runs, and no reply comes, until the partition
 /// sends the header and the payload bytes that the receive function reads.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, sections
-/// `The system manager` and `The system manager's requests`.
+/// Facts: `topic:lv1.uart.system_manager`, `topic:lv1.uart.system_manager_s_requests`.
 pub const SYSTEM_MANAGER_HEADER_BYTES: u64 = 16;
 
 /// The count of payload bytes that the system manager's request header
@@ -510,8 +502,7 @@ pub const fn system_manager_handler_index(service: u16) -> u8 {
 /// [OFW-4.93 lv2_kernel a:0x800000000026470c]. In CellGov's boot, payload
 /// byte 1 of this request is 2; see [`GAME_OS_SYSTEM_MANAGER_REPLIES`].
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, section
-/// `The system manager's requests`.
+/// Facts: `topic:lv1.uart.system_manager_s_requests`.
 pub const GAME_OS_FIRST_SYSTEM_MANAGER_SERVICE: u16 = 9;
 
 /// The header that the system manager writes to its port before a reply
@@ -621,8 +612,7 @@ impl GameOsSystemManagerReply {
 /// The console's count of 1536 comes from a `sys_sm_shutdown` call of an
 /// earlier boot.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, section
-/// `The system manager's replies`.
+/// Facts: `topic:lv1.uart.system_manager_s_replies`.
 pub const GAME_OS_SYSTEM_MANAGER_REPLIES: &[GameOsSystemManagerReply] = &[
     GameOsSystemManagerReply {
         firmware: "4.93",

@@ -4,8 +4,7 @@
 //! with `cellgov dev disasm`. The repository holds no byte of lv1, only
 //! these facts.
 //!
-//! Facts: `docs/reference/facts/lv1/network.md`, one section for each
-//! hypercall.
+//! Facts: `topic:lv1.network`.
 
 use super::status::{
     zero_extended, LV1_DUPLICATE_ENTRY, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NOT_IMPLEMENTED,
@@ -19,8 +18,7 @@ use super::storage_registration::registration;
 /// The handler returns 0 in r4 to r10. A call that passes every check
 /// keeps the indicator's address and writes no byte at it.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, sections
-/// `net_set_interrupt_status_indicator` and `The registration`.
+/// Facts: `hcall:net_set_interrupt_status_indicator`, `topic:lv1.network.registration`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StatusIndicatorHandler {
     /// The firmware version, such as `"4.93"`.
@@ -85,7 +83,7 @@ pub const STATUS_INDICATOR_NO_DEVICE_R3: u64 = 0x0000_0002_FFFF_FFFA;
 ///
 /// `open_device` of the network device sets the state word to 2.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, section `The state word`.
+/// Facts: `topic:lv1.network.state_word`.
 pub const STATUS_INDICATOR_WRONG_STATE_R3: u64 = zero_extended(LV1_WRONG_STATE);
 
 /// The state word that lv1's teardown stores in the network device's
@@ -97,8 +95,7 @@ pub const STATUS_INDICATOR_WRONG_STATE_R3: u64 = zero_extended(LV1_WRONG_STATE);
 /// and removes the indicator. A later `open_device` sets the state word
 /// to 2, and the mask stays 0 with no indicator set.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, section
-/// `The teardown and the reopen`.
+/// Facts: `topic:lv1.network.teardown_and_the_reopen`.
 pub const TORN_DOWN_STATE_WORD: u32 = 3;
 
 /// The r3 for an r6 other than 0: `LV1_ILLEGAL_PARAMETER_VALUE` (-17),
@@ -149,8 +146,7 @@ pub const fn status_indicator_device_r3(bus: u64, device: u64) -> Option<u64> {
 /// The handler returns 0 in r4 to r10. No input of the call selects the
 /// allocation failure of the port connect function.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, sections
-/// `connect_interrupt_event_receive_port` and `The port connect function`.
+/// Facts: `hcall:connect_interrupt_event_receive_port`, `topic:lv1.network.port_connect_function`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InterruptPortHandler {
     /// The firmware version, such as `"4.93"`.
@@ -189,7 +185,7 @@ pub const INTERRUPT_PORT_NO_BUS_R3: u64 = 0x0000_0001_FFFF_FFFA;
 /// `LV1_WRONG_STATE` (-11), zero-extended
 /// [OFW-4.93 lv1 a:0x236534-0x236538] [OFW-4.93 lv1 a:0x236AFC-0x236B08].
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, section `The access check`.
+/// Facts: `topic:lv1.network.access_check`.
 pub const INTERRUPT_PORT_NOT_OPEN_R3: u64 = zero_extended(LV1_WRONG_STATE);
 
 /// The r3 for an r6 other than 0: `LV1_NO_ENTRY` (-6), with r6 marked
@@ -213,8 +209,8 @@ pub const STORAGE_PORT_NO_DEVICE_R3: u64 = 0x0000_0002_FFFF_FFFA;
 /// storage device: `LV1_WRONG_STATE` (-11), zero-extended
 /// [OFW-4.93 lv1 a:0x236534-0x236538] [OFW-4.93 lv1 a:0x236AFC-0x236B08].
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, sections
-/// `The storage bus's interrupt port` and `A storage device's interrupt port`.
+/// Facts: `topic:lv1.network.storage_bus_s_interrupt_port`,
+/// `topic:lv1.network.a_storage_device_s_interrupt_port`.
 pub const STORAGE_PORT_NOT_OPEN_R3: u64 = zero_extended(LV1_WRONG_STATE);
 
 /// The r3 for a storage bus call with an r6 other than 0: `LV1_NO_ENTRY`
@@ -239,7 +235,7 @@ pub const STORAGE_PORT_BUSY_R3: u64 = 0x0000_0008_FFFF_FFF7;
 /// The storage connect does not refuse a port id at or above this limit
 /// at its null-object check.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, section `The storage connect`.
+/// Facts: `topic:lv1.network.storage_connect`.
 ///
 /// [`NETWORK_PORT_CAPTURE`]: super::event_port::NETWORK_PORT_CAPTURE
 pub const STORAGE_PORT_ID_LIMIT: u64 = 64;
@@ -254,8 +250,7 @@ pub const STORAGE_PORT_ID_LIMIT: u64 = 64;
 /// storage bus, in the same order, for its slot that holds the caller's
 /// partition.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, section
-/// `A storage device's interrupt port`.
+/// Facts: `topic:lv1.network.a_storage_device_s_interrupt_port`.
 pub fn storage_device_port_read(firmware: &str, device: u64) -> bool {
     device <= STORAGE_DEVICE_ID_MAX
         && registration(firmware).is_some_and(|table| table.device(device).is_some())
@@ -273,8 +268,7 @@ pub fn storage_device_port_read(firmware: &str, device: u64) -> bool {
 /// - a partition that did not open the storage bus or storage device gets
 ///   [`STORAGE_PORT_NOT_OPEN_R3`].
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, section
-/// `disconnect_interrupt_event_receive_port`.
+/// Facts: `hcall:disconnect_interrupt_event_receive_port`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DisconnectPortHandler {
     /// The firmware version, such as `"4.93"`.
@@ -321,7 +315,7 @@ pub const DISCONNECT_PORT_NO_PORT_R3: u64 = 0x0000_0004_FFFF_FFFA;
 /// The handler returns 0 in r6 to r10. A call that fails before the
 /// request function also gets 0 in r4 and r5.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, section `net_control`.
+/// Facts: `hcall:net_control`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NetControlHandler {
     /// The firmware version, such as `"4.93"`.
@@ -355,7 +349,7 @@ pub fn net_control_handler(firmware: &str) -> Option<&'static NetControlHandler>
 /// the device's object, and 2 in the state word. No lv1 code read stores
 /// the flag byte.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, section `The request function`.
+/// Facts: `topic:lv1.network.request_function`.
 pub const NET_CONTROL_CAPTURE: &str = "lv1_network_control";
 
 /// The largest bus id that the handler's first check passes, unsigned
@@ -485,8 +479,7 @@ pub struct VlanFields {
 /// values at the time of the kernel's first request 4. With these fields,
 /// request 4 fails with [`NET_CONTROL_VLAN_NONE_R3`] for each selector.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, section
-/// `Request 4, the VLAN id`.
+/// Facts: `topic:lv1.network.request_4_the_vlan_id`.
 pub const CONSOLE_VLAN_FIELDS: VlanFields = VlanFields {
     capability: 1,
     flag: 0,
@@ -625,8 +618,7 @@ pub const fn net_control_request_range_r3(request: u64, privileged: bool) -> Opt
 /// The handler returns 0 in r4 to r10. A call that passes every check
 /// stores r5 as the mask, and checks no bit of it.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, section
-/// `net_set_interrupt_mask`.
+/// Facts: `hcall:net_set_interrupt_mask`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InterruptMaskHandler {
     /// The firmware version, such as `"4.93"`.

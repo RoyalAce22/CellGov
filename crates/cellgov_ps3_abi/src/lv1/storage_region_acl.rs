@@ -6,8 +6,7 @@
 //! that index is not the region number of the game OS partition's
 //! repository nodes.
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, section
-//! `storage_get_region_acl`.
+//! Facts: `hcall:storage_get_region_acl`.
 
 use super::status::{LV1_CONDITION_NOT_SATISFIED, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 
@@ -303,8 +302,7 @@ pub enum RegionAcl {
 /// up to [`REGION_ID_MAX`]. The manager's function then loads 0 through
 /// the empty head [OFW-4.93 lv1 a:0x25B564-0x25B5A0].
 ///
-/// Facts: `docs/reference/facts/lv1/storage.md`, section
-/// `storage_get_region_acl`.
+/// Facts: `hcall:storage_get_region_acl`.
 pub fn region_acl(device: &DeviceAccess, region: u64, index: u64) -> RegionAcl {
     if region > REGION_ID_MAX {
         return RegionAcl::Refused(REGION_ACL_BAD_REGION_STATUS);

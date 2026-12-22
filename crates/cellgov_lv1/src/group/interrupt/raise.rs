@@ -88,7 +88,7 @@ pub(crate) struct RaiseState<'a> {
 ///
 /// The caller gives an `id` that names an object the hypervisor holds.
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, section `The event function`.
+/// Facts: `topic:lv1.interrupt.event_function`.
 ///
 /// # Errors
 ///
@@ -126,7 +126,7 @@ pub(crate) fn event(
 ///    [`crate::interprocessor`]. A device interrupt has no caller, so a
 ///    running thread of its plug gets the signal.
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, section `The raise function`.
+/// Facts: `topic:lv1.interrupt.raise_function`.
 ///
 /// # Errors
 ///
@@ -202,7 +202,7 @@ pub(crate) fn raise(
 /// a thread with no bitmap, lv1 stores it in its own doublewords, and
 /// the answer writes nothing.
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, section `The clear function`.
+/// Facts: `topic:lv1.interrupt.clear_function`.
 ///
 /// # Errors
 ///
@@ -253,7 +253,7 @@ pub(crate) fn clear(
 /// bitmap; see [`cellgov_ps3_abi::lv1::interrupt`]. A shadow of 0 holds
 /// no such bit, and the test reads no mask.
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, section `The test of the shadow against the mask`.
+/// Facts: `topic:lv1.interrupt.test_of_the_shadow_against_the_mask`.
 ///
 /// # Errors
 ///

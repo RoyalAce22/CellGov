@@ -86,7 +86,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///   own region of the device. Another address in that region gets
 ///   lv1's r3 for an address other than the region's address.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `free_device_dma_region`, `The DMA region free path`, `The DMA region free function of a device` and `The DMA region free method`.
+/// Facts: `hcall:free_device_dma_region`, `topic:lv1.device_bus.dma_region_free_path`,
+/// `topic:lv1.device_bus.dma_region_free_function_of_a_device`,
+/// `topic:lv1.device_bus.dma_region_free_method`.
 pub(crate) fn free_region(
     request: &HypercallRequest,
     firmware: Option<&str>,

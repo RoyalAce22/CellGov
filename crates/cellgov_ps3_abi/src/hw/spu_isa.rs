@@ -86,7 +86,7 @@ const fn row(
 ///
 /// [SPU-ISA p:220 s:9] csflt's scale is 155 minus I8; [SPU-ISA p:222 s:9] cuflt's is the same.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The conversion scales`.
+/// Facts: `topic:hw.spu.conversion_scales`.
 pub const TO_FLOAT_SCALE_BIAS: u8 = 155;
 
 /// The I8 that gives `cflts` and `cfltu` scale 0: their scale is this
@@ -94,7 +94,7 @@ pub const TO_FLOAT_SCALE_BIAS: u8 = 155;
 ///
 /// [SPU-ISA p:221 s:9] cflts's scale is 173 minus I8; [SPU-ISA p:223 s:9] cfltu's is the same.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `The conversion scales`.
+/// Facts: `topic:hw.spu.conversion_scales`.
 pub const TO_INTEGER_SCALE_BIAS: u8 = 173;
 
 /// The default QNaN of SPU double precision.
@@ -114,7 +114,7 @@ pub const SPU_DEFAULT_QNAN_F64: u64 = 0x7FF8_0000_0000_0000;
 /// The reference console decodes every row whose `on_cbe` is true. Each
 /// other row stops the SPU as an invalid instruction.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `SPU_OPCODE_MAP`.
+/// Facts: `topic:hw.spu.spu_opcode_map`.
 pub const SPU_OPCODE_MAP: &[SpuOpcodeRow] = &[
     row("stop", 11, 0b00000000000, SpuForm::Rr, 238, true),
     row("lnop", 11, 0b00000000001, SpuForm::Rr, 240, true),

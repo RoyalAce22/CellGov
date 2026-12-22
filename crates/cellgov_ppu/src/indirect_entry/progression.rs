@@ -22,7 +22,7 @@ use crate::hypercall_cfg::Code;
 /// the target. So each word that a branch to a value of the class can
 /// enter, in each mode, is a word of the class.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Branch target address` and `Real addressing mode`.
+/// Facts: `hw.ppu_branch.branch_target_address.1`, `hw.ppu_branch.real_addressing_mode.1`.
 const KEPT_BITS: u32 = 32;
 
 /// The fewest low-order bits that a [`Residue`] needs.

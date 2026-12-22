@@ -10,7 +10,7 @@
 // between the tables and the strings is free, so this port picks the
 // even-slot table padding and the 0x10 string granule. It builds no
 // auxiliary vector, so R6 stays null at entry.
-// Facts: `docs/reference/facts/hw/ppu.md`, section `The initial stack frame`.
+// Facts: `topic:hw.ppu.initial_stack_frame`.
 
 /// The only argument the reference console passes to a launched title.
 ///

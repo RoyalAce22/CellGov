@@ -87,8 +87,7 @@ pub(crate) fn region_page(
     let shadow_size = 1u64 << SHADOW_PAGE_SHIFT;
     // The teardown of a destroyed type 1 SPE kills both its regions, and
     // lv1's lookup then gives the dead region's r3.
-    // Facts: `docs/reference/facts/lv1/spe.md`, section
-    // `The type 1 teardown's regions`.
+    // Facts: `topic:lv1.spe.type_1_teardown_s_regions`.
     if spes
         .destroyed()
         .values()

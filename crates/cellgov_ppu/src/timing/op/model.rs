@@ -440,7 +440,7 @@ impl Op {
     /// keep no such window. Back-to-back `divd` keep less of it in longer
     /// runs, so the model marks no fixed-point divide.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+    /// Facts: `topic:hw.ppu_timing.two_hardware_threads`.
     pub(super) fn spacing_sibling(mut self) -> Self {
         self.spaces_sibling = true;
         self

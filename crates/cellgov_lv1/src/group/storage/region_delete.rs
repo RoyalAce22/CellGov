@@ -6,8 +6,7 @@
 //! covers the write of the region table, so a call that passes each
 //! check is a refusal, and the model deletes no region.
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, sections
-//! `storage_delete_region` and `The region manager's delete function`.
+//! Facts: `hcall:storage_delete_region`, `topic:lv1.storage.region_manager_s_delete_function`.
 
 use cellgov_ps3_abi::lv1::call::STORAGE_DELETE_REGION;
 use cellgov_ps3_abi::lv1::storage::{STORAGE_DEVICE_ID_MAX, STORAGE_NOTIFICATION_DEVICE_ID};

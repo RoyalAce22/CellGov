@@ -20,7 +20,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
 /// The answer of `get_logical_partition_id`: `LV1_SUCCESS`, the GameOS
 /// partition's id in r4, and 0 in r5 to r10.
 ///
-/// Facts: `docs/reference/facts/lv1/partition.md`, section `get_logical_partition_id`.
+/// Facts: `hcall:get_logical_partition_id`.
 fn logical_partition_id() -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::success([LPAR_ID_GAME_OS]))
 }

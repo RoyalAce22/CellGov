@@ -954,7 +954,7 @@ fn store_disable(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
 /// [OHCI p:121 s:7.3.1] A set HostControllerReset resets FI to its nominal value.
 /// [OHCI p:122 s:7.3.4] PS is cleared after a hardware reset.
 ///
-/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller halt`.
+/// Facts: `topic:hw.ohci.controller_halt`.
 fn store_command(
     words: &mut [RegisterWord; WORDS],
     store: RegisterStore,
@@ -1027,7 +1027,7 @@ fn store_command(
 /// [OHCI p:118 s:7.2.3] HC traverses the Control list from HcControlHeadED.
 /// [OHCI p:119 s:7.2.5] HC traverses the Bulk list from HcBulkHeadED.
 ///
-/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
+/// Facts: `topic:hw.ohci.controller_setup`.
 fn store_pointer(words: &mut [RegisterWord; WORDS], index: usize, store: RegisterStore) -> bool {
     if store.own != u32::MAX || !in_usb_reset(words) {
         return false;

@@ -9,8 +9,7 @@
 //!   answer holds a console's address.
 //! - request 4, which gives the VLAN id of a selector.
 //!
-//! Facts: `docs/reference/facts/lv1/network.md`, sections
-//! `Request 1, the MAC address` and `Request 4, the VLAN id`.
+//! Facts: `topic:lv1.network.request_1_the_mac_address`, `topic:lv1.network.request_4_the_vlan_id`.
 
 use cellgov_ps3_abi::lv1::call::NET_CONTROL;
 use cellgov_ps3_abi::lv1::network::{
@@ -102,9 +101,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - r5 is a code that only the privilege bit passes;
 /// - r5 is a code from 2 to 11 other than 4.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, sections `net_control`,
-/// `The request function`, `The state word` and
-/// `The teardown and the reopen`.
+/// Facts: `hcall:net_control`, `topic:lv1.network.request_function`,
+/// `topic:lv1.network.state_word`, `topic:lv1.network.teardown_and_the_reopen`.
 pub(crate) fn net_control(
     request: &HypercallRequest,
     firmware: Option<&str>,

@@ -37,8 +37,7 @@ pub struct DeviceRegisterRead {
 /// is the kernel's copy that the capture [`DEVICE_REGISTER_CAPTURE`]
 /// reads on the reference console.
 ///
-/// Facts: `docs/reference/facts/hw/device_register.md`, section
-/// `DEVICE_REGISTER_READS`.
+/// Facts: `topic:hw.device_register.device_register_reads`.
 pub const DEVICE_REGISTER_READS: &[DeviceRegisterRead] = &[
     DeviceRegisterRead {
         firmware: "4.93",

@@ -27,7 +27,7 @@ mod rows;
 mod spec;
 mod sql;
 
-pub use facts_line::{facts_line, FactsLine, FactsLineError, FACTS_PREFIX, PAGE_DIR};
+pub use facts_line::{facts_line, FactsLineError, FACTS_PREFIX};
 pub use rows::{
     check_archive_tags, is_fact_id, read_tables, Address, CitationRow, FactRow, FactTables,
     FactTagRow, FactsError, Status, TableTexts, Tag, TagRow,

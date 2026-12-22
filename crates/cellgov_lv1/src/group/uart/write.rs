@@ -18,8 +18,8 @@
 //! to a write that completes a request puts the service's reply, if any,
 //! in the port's receive buffer.
 //!
-//! Facts: `docs/reference/facts/lv1/uart.md`, sections `The write function`,
-//! `The dispatcher manager's requests` and `The system manager's requests`.
+//! Facts: `topic:lv1.uart.write_function`, `topic:lv1.uart.dispatcher_manager_s_requests`,
+//! `topic:lv1.uart.system_manager_s_requests`.
 
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::lv1::call::WRITE_VIRTUAL_UART;
@@ -149,8 +149,7 @@ pub(super) fn written_answer(written: u64) -> HypercallAnswer {
 /// - the call passes the checks for a port that is not a service port,
 ///   because no source gives the port's peer.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, sections `write_virtual_uart`
-/// and `The kernel's reads of a service port`.
+/// Facts: `hcall:write_virtual_uart`, `topic:lv1.uart.kernel_s_reads_of_a_service_port`.
 pub(crate) fn write(request: &HypercallRequest, input: &WriteInput<'_>) -> HypercallDisposition {
     write_with(request, input, memory::real_mode_size)
 }
@@ -363,7 +362,7 @@ fn dispatcher_write(
 /// - the reply is more than the free bytes of the port's receive buffer;
 /// - the status step refuses.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, section `The write function`.
+/// Facts: `topic:lv1.uart.write_function`.
 fn completing_write(
     request: &HypercallRequest,
     input: &WriteInput<'_>,

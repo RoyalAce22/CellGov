@@ -85,7 +85,7 @@ pub(super) enum Unbacked<'m> {
 /// read and write no byte value, so no instruction reads the zero byte
 /// of the view. `ra` is the real address of `ea`.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Cache management instructions`.
+/// Facts: `topic:hw.ppu_translation.cache_management_instructions`.
 pub(in crate::unit) fn cache_block_view(
     insn: &PpuInstruction,
     (ea, ra): (u64, u64),
@@ -234,7 +234,7 @@ fn unread_half_fault(mem: &GuestMemory, addr: u64, half: PtegHalf) -> PpuFault {
 /// with the rule refuses a store before the store reaches the next page,
 /// so [`PpuExecutionUnit::unheld_past_refusal`] finds the operand's reach.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Storage interrupt order`.
+/// Facts: `topic:hw.ppu_translation.storage_interrupt_order`.
 fn store_alignment_first(t: &Translation) -> bool {
     !t.writable && t.changed
 }
@@ -392,7 +392,7 @@ impl PpuExecutionUnit {
     /// - Any other access to a real address no storage holds: the
     ///   checkstop.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Storage interrupt order`.
+    /// Facts: `topic:hw.ppu_translation.storage_interrupt_order`.
     pub(super) fn unbacked_access<'m>(
         &mut self,
         insn: &PpuInstruction,
@@ -610,7 +610,9 @@ impl PpuExecutionUnit {
     /// stands. The batch ends ahead of the access when a buffered store
     /// reaches a byte that the search writes.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, sections `Storage interrupt order`, `Storage protection` and `Reference and change bits`.
+    /// Facts: `topic:hw.ppu_translation.storage_interrupt_order`,
+    /// `topic:hw.ppu_translation.storage_protection`,
+    /// `topic:hw.ppu_translation.reference_and_change_bits`.
     fn unperformed_refusal(
         &mut self,
         insn: &PpuInstruction,
@@ -869,7 +871,7 @@ impl PpuExecutionUnit {
     /// the groups with the bytes of `table` over them, and the unit keeps
     /// nothing of it.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Storage interrupt order`.
+    /// Facts: `topic:hw.ppu_translation.storage_interrupt_order`.
     fn no_access_probe_page(
         &self,
         mem: &GuestMemory,
@@ -906,7 +908,7 @@ impl PpuExecutionUnit {
     /// misaligned caching-inhibited load or store takes its alignment
     /// interrupt there.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Storage interrupt order`.
+    /// Facts: `topic:hw.ppu_translation.storage_interrupt_order`.
     pub(super) fn refused_access(
         &mut self,
         insn: &PpuInstruction,
@@ -937,7 +939,7 @@ impl PpuExecutionUnit {
     /// runs into a caching-inhibited page thus takes the alignment
     /// interrupt, as it does when a load cached that page.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Storage interrupt order`.
+    /// Facts: `topic:hw.ppu_translation.storage_interrupt_order`.
     pub(super) fn protected_store(
         &mut self,
         insn: &PpuInstruction,
@@ -1116,7 +1118,7 @@ impl PpuExecutionUnit {
     ///
     /// When `change` is set, the translation has C set.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Reference and change bits`.
+    /// Facts: `topic:hw.ppu_translation.reference_and_change_bits`.
     ///
     /// # Errors
     ///
@@ -1156,7 +1158,7 @@ impl PpuExecutionUnit {
     /// The writes publish ahead of the block's stores. So when a buffered
     /// store reaches a byte one of them writes, the unit keeps neither.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Reference and change bits`.
+    /// Facts: `topic:hw.ppu_translation.reference_and_change_bits`.
     ///
     /// # Errors
     ///
@@ -1209,7 +1211,7 @@ impl PpuExecutionUnit {
     /// Its table searches are speculative, so the PPE performs none of
     /// their writes.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Storage interrupt order`.
+    /// Facts: `topic:hw.ppu_translation.storage_interrupt_order`.
     pub(super) fn drop_searches(&mut self, (writes, reads): (usize, usize)) {
         self.table_writes.truncate(writes);
         self.table_reads.truncate(reads);
@@ -1230,7 +1232,7 @@ impl PpuExecutionUnit {
     /// of it. The instruction runs again in the next batch and writes C
     /// again.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Reference and change bits`.
+    /// Facts: `topic:hw.ppu_translation.reference_and_change_bits`.
     pub(super) fn drop_change_writes(&mut self, writes: usize) {
         let mut index = 0;
         self.table_writes.retain(|(range, _)| {
@@ -1251,7 +1253,7 @@ impl PpuExecutionUnit {
     /// - A buffered store to a byte that a write needs stops the refill
     ///   ([`RefillStop::AfterStores`]).
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Reference and change bits`.
+    /// Facts: `topic:hw.ppu_translation.reference_and_change_bits`.
     pub(super) fn publish_table_writes(&mut self, effects: &mut Vec<Effect>) {
         if self.table_writes.is_empty() {
             return;
@@ -1403,7 +1405,7 @@ impl PpuExecutionUnit {
     /// instruction, and the store commits first. On the PPE both aliases
     /// see one copy of the data.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Aliases`.
+    /// Facts: `topic:hw.ppu_translation.aliases`.
     pub(super) fn buffered_store_aliased(&self, from: usize) -> bool {
         self.store_buf.stores_from(from).any(|(ea, len)| {
             let len = u64::from(len);

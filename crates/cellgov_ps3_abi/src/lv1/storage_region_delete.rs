@@ -6,8 +6,7 @@
 //! manager's word at +16 is not 0, the second region stays too. No read
 //! covers that word.
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, sections
-//! `storage_delete_region` and `The region manager's delete function`.
+//! Facts: `hcall:storage_delete_region`, `topic:lv1.storage.region_manager_s_delete_function`.
 
 use super::status::{LV1_CONDITION_NOT_SATISFIED, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 use super::storage_region_acl::DeviceAccess;

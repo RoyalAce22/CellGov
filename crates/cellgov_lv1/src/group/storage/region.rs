@@ -5,9 +5,8 @@
 //! table. No read covers the write methods, so a call that passes each
 //! check is a refusal, and the model keeps no new region.
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, sections
-//! `storage_create_region`, `The region manager's create function` and
-//! `The region managers after boot`.
+//! Facts: `hcall:storage_create_region`, `topic:lv1.storage.region_manager_s_create_function`,
+//! `topic:lv1.storage.region_managers_after_boot`.
 
 use cellgov_ps3_abi::lv1::call::STORAGE_CREATE_REGION;
 use cellgov_ps3_abi::lv1::storage::{STORAGE_DEVICE_ID_MAX, STORAGE_NOTIFICATION_DEVICE_ID};
@@ -50,8 +49,7 @@ const UNSOURCED_STATE: UnmodelledError = UnmodelledError::new(
 /// lv1's create function divides by the bus object's block size of 0,
 /// and reads a region at address 0 from the bus object's empty list.
 ///
-/// Facts: `docs/reference/facts/lv1/storage.md`, section
-/// `The region managers after boot`.
+/// Facts: `topic:lv1.storage.region_managers_after_boot`.
 const NOTIFICATION_DEVICE: UnmodelledError = UnmodelledError::new(
     "a storage_create_region for the notification device, whose region manager holds no region",
 );

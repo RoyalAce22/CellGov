@@ -13,12 +13,11 @@
 //! - the partition at +112 and the byte at +108;
 //! - the storage bus's record and its entries.
 //!
-//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-//! `The storage bus lookup`, `The storage bus object`,
-//! `The storage bus open method`, `The storage partition check`,
-//! `The 4.93 kernel's open of the storage bus`,
-//! `The open of a storage device` and
-//! `The 4.93 kernel's open of a storage device`.
+//! Facts: `topic:lv1.device_bus.storage_bus_lookup`, `topic:lv1.device_bus.storage_bus_object`,
+//! `topic:lv1.device_bus.storage_bus_open_method`, `topic:lv1.device_bus.storage_partition_check`,
+//! `topic:lv1.device_bus.4_93_kernel_s_open_of_the_storage_bus`,
+//! `topic:lv1.device_bus.open_of_a_storage_device`,
+//! `topic:lv1.device_bus.4_93_kernel_s_open_of_a_storage_device`.
 
 use crate::lv1::status::{zero_extended, LV1_BUSY};
 use crate::lv1::storage::STORAGE_DEVICE_ID_MAX;
@@ -45,8 +44,7 @@ pub const fn opens_storage_bus(bus: u64, device: u64) -> bool {
 /// [`STORAGE_DEVICE_ID_MAX`] other than [`STORAGE_BUS_DEVICE`]. The open
 /// of such a device returns [`OPEN_DEVICE_NO_DEVICE_R3`].
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The storage bus lookup`.
+/// Facts: `topic:lv1.device_bus.storage_bus_lookup`.
 ///
 /// [`OPEN_DEVICE_NO_DEVICE_R3`]: super::OPEN_DEVICE_NO_DEVICE_R3
 pub const fn storage_bus_device_absent(bus: u64, device: u64) -> bool {
@@ -56,9 +54,8 @@ pub const fn storage_bus_device_absent(bus: u64, device: u64) -> bool {
 /// The r3 of an open of the storage bus that the partition holds open:
 /// `LV1_BUSY` (-9), zero-extended.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-/// `The storage partition check`, `The storage bus open method` and
-/// `The storage bus lookup`.
+/// Facts: `topic:lv1.device_bus.storage_partition_check`,
+/// `topic:lv1.device_bus.storage_bus_open_method`, `topic:lv1.device_bus.storage_bus_lookup`.
 pub const OPEN_STORAGE_BUS_BUSY_R3: u64 = zero_extended(LV1_BUSY);
 
 /// The read-only lv1 capture of the storage bus object after the 4.93
@@ -78,8 +75,7 @@ pub const STORAGE_DEVICE_OPEN_CAPTURE: &str = "lv1_storage_device_open";
 /// `firmware`. [`STORAGE_DEVICE_OPEN_CAPTURE`] reads the device object of
 /// each 4.93 device.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The open of a storage device`.
+/// Facts: `topic:lv1.device_bus.open_of_a_storage_device`.
 pub fn opens_storage_device(firmware: &str, bus: u64, device: u64) -> bool {
     bus == STORAGE_BUS
         && device <= STORAGE_DEVICE_ID_MAX
@@ -89,8 +85,8 @@ pub fn opens_storage_device(firmware: &str, bus: u64, device: u64) -> bool {
 /// The r3 of an open of a storage device that the partition holds open:
 /// `LV1_BUSY` (-9), zero-extended.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-/// `The storage partition check` and `The storage bus lookup`.
+/// Facts: `topic:lv1.device_bus.storage_partition_check`,
+/// `topic:lv1.device_bus.storage_bus_lookup`.
 pub const OPEN_STORAGE_DEVICE_BUSY_R3: u64 = zero_extended(LV1_BUSY);
 
 #[cfg(test)]

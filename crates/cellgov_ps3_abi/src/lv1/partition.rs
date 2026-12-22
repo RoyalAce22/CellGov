@@ -19,8 +19,7 @@ pub const LPAR_ID_PME: u64 = 1;
 ///
 /// Source: [PS3DEVWIKI-HV-RE s:Enabling_WLAN_Gelic_On_FAT].
 ///
-/// Facts: `docs/reference/facts/lv1/partition.md`, section
-/// `The logical partition ids`.
+/// Facts: `topic:lv1.partition.logical_partition_ids`.
 pub const LPAR_ID_GAME_OS: u64 = 2;
 
 /// The command that the kernel's `shutdown_logical_partition` wrapper

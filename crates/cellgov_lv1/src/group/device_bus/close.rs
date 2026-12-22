@@ -120,7 +120,12 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - a valid entry of a page table in `storage` maps a page of the MMIO
 ///   of a mapping of the open device; see [`maps_mmio`].
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `close_device`, `The close function`, `The close of bus 1 device 0`, `The teardown steps of the network device`, `The close entry of bus 1 device 0`, `The close of bus 1 devices 1 and 2` and `The close of the storage bus`.
+/// Facts: `hcall:close_device`, `topic:lv1.device_bus.close_function`,
+/// `topic:lv1.device_bus.close_of_bus_1_device_0`,
+/// `topic:lv1.device_bus.teardown_steps_of_the_network_device`,
+/// `topic:lv1.device_bus.close_entry_of_bus_1_device_0`,
+/// `topic:lv1.device_bus.close_of_bus_1_devices_1_and_2`,
+/// `topic:lv1.device_bus.close_of_the_storage_bus`.
 pub(crate) fn close_device(
     request: &HypercallRequest,
     firmware: Option<&str>,

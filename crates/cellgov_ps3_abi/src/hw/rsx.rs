@@ -20,7 +20,7 @@ pub const CELL_GCM_DISPLAY_FLIP_STATUS_WAITING: u8 = 1;
 /// Header bit: arguments do not increment the method register. Each
 /// argument writes the same method in turn (`rsx_fifo_forms`).
 ///
-/// Facts: `docs/reference/facts/hw/rsx.md`, section `The command headers`.
+/// Facts: `topic:hw.rsx.command_headers`.
 pub const NV_FLAG_NON_INCREMENT: u32 = 0x4000_0000;
 
 /// Header bit: this header is a JUMP (FIFO control transfer).
@@ -80,8 +80,7 @@ pub const NV406E_SEMAPHORE_OFFSET: u16 = 0x0064;
 /// `NV406E_SEMAPHORE_ACQUIRE`: blocks the FIFO until the labelled
 /// semaphore matches. No capture shows the block.
 ///
-/// Facts: `docs/reference/facts/hw/rsx.md`, section
-/// `The semaphore methods`.
+/// Facts: `topic:hw.rsx.semaphore_methods`.
 pub const NV406E_SEMAPHORE_ACQUIRE: u16 = 0x0068;
 
 /// `NV406E_SEMAPHORE_RELEASE`: writes the labelled semaphore.
@@ -106,7 +105,7 @@ pub const NV4097_SET_CONTEXT_DMA_REPORT: u16 = 0x01A8;
 /// (`CELL_GCM_CONTEXT_DMA_REPORT_LOCATION_LOCAL`). The driver-info block
 /// holds it (`lv2_rsx_answers`).
 ///
-/// Facts: `docs/reference/facts/hw/rsx.md`, section `The report methods`.
+/// Facts: `topic:hw.rsx.report_methods`.
 pub const CONTEXT_DMA_REPORT_LOCATION_LOCAL: u32 = 0x6662_6660;
 
 /// `NV4097_GET_REPORT`: writes a report record at `reports_base +
@@ -120,8 +119,7 @@ pub const NV4097_SET_SEMAPHORE_OFFSET: u16 = 0x1D6C;
 /// semaphore at the previously-set offset, with bytes 0 and 2 of the
 /// argument exchanged (`rsx_fifo_forms`).
 ///
-/// Facts: `docs/reference/facts/hw/rsx.md`, section
-/// `The semaphore methods`.
+/// Facts: `topic:hw.rsx.semaphore_methods`.
 pub const NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE: u16 = 0x1D70;
 
 /// Byte alignment of the offset an
@@ -137,7 +135,7 @@ pub const NV4097_REPORT_OFFSET_MASK: u32 = 0xFFFF_FFFF;
 /// record's byte offset in the report block. The top byte holds the
 /// report type (`rsx_semaphore_post`).
 ///
-/// Facts: `docs/reference/facts/hw/rsx.md`, section `The report methods`.
+/// Facts: `topic:hw.rsx.report_methods`.
 pub const NV4097_REPORT_RECORD_OFFSET_MASK: u32 = 0x00FF_FFFF;
 
 /// `cellGcm` flip command code: writes a buffer-id arg to trigger a

@@ -167,7 +167,7 @@ pub fn translate_entry(
 /// The model holds no HRMOR, HID6\[RMSC\] or LPCR\[RMI\], and does not
 /// model the two hypervisor real modes.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_translation.md`, section `HYPERVISOR_REAL_MODE`.
+/// Facts: `topic:hw.ppu_translation.hypervisor_real_mode`.
 pub(crate) const HYPERVISOR_REAL_MODE: &str = "real addressing mode in hypervisor state";
 
 /// The unmodelled stop of a page table search while the partition holds

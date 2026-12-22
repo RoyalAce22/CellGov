@@ -408,7 +408,7 @@ impl DeviceBusState {
     /// A port kept after a close would give the next storage connect of
     /// the slot a busy answer that lv1 cannot give.
     ///
-    /// Facts: `docs/reference/facts/lv1/network.md`, section `The storage connect`.
+    /// Facts: `topic:lv1.network.storage_connect`.
     fn release_storage_slot(&mut self, device: OpenDevice) {
         if opens_storage_bus(device.bus, device.device) {
             self.storage_bus = None;

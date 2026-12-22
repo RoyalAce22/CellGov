@@ -338,7 +338,7 @@ const PRESSURE_WINDOW_CYCLES: u64 = 64;
 /// The cycles [`Core::stall_share`] averages over: about a sibling's round
 /// of divides and the work between them.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSU issue queue`.
+/// Facts: `topic:hw.ppu_timing.vsu_issue_queue`.
 const STALL_WINDOW_CYCLES: u64 = 1024;
 
 /// The [`Core::stall_share`] from which a thread's divides stall the
@@ -587,7 +587,7 @@ fn static_prediction(bo: u8) -> Option<bool> {
 /// The `ppu_issue_quickened_forms` capture times such a branch as one
 /// that falls through.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Fetch`.
+/// Facts: `topic:hw.ppu_timing.fetch`.
 fn lands_on_fall_through(pc: u64, bo: u8, link: bool, target: Target, next_pc: u64) -> bool {
     matches!(target, Target::Direct)
         && !link
@@ -791,7 +791,7 @@ impl PpeTiming {
             cycles: whole(all, cap),
             vsu_cycles: whole(divide + (all - divide) * num / den, cap),
             // A multiply beside microcode waits about the divide cap.
-            // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+            // Facts: `topic:hw.ppu_timing.two_hardware_threads`.
             multiply_cycles: whole(
                 divide
                     + share(cap, c.alone_share)
@@ -963,7 +963,7 @@ impl PpeTiming {
         // [CBE-Handbook p:755 s:A.6.1] decode checks for write-after-write
         // hazards, and issue stalls at IS2 until they clear. A pipelined
         // fixed-point write lands in issue order, so it leaves no hazard.
-        // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The fixed-point unit`.
+        // Facts: `topic:hw.ppu_timing.fixed_point_unit`.
         for r in op.writes() {
             operands = operands.max(c.miss[r as usize]);
             if c.in_order_writes & (1 << r) == 0 {
@@ -992,7 +992,7 @@ impl PpeTiming {
         // IS2, and the younger instructions continue to issue. An op the
         // fence holds waits in the queue for its VSU unit too. The queue
         // releases the ops it holds in order, one a cycle.
-        // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSCR moves`.
+        // Facts: `topic:hw.ppu_timing.vscr_moves`.
         let fenced = uses_vsu(op) && op.kind != Kind::VscrWrite;
         let queued_units = if behind_divide || (fenced && c.vsu_fence > floor) {
             op.units & vsu
@@ -1028,7 +1028,7 @@ impl PpeTiming {
             // [CBE-Handbook p:722 s:A.1.2] an `mffs` stalls at VQ8 until
             // older vector-scalar instructions complete, so it does not wait
             // for older fixed-point results.
-            // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The floating-point unit`.
+            // Facts: `topic:hw.ppu_timing.floating_point_unit`.
             let all = if op.is_fpscr_read() {
                 vsu_ready(c)
             } else {
@@ -1118,7 +1118,7 @@ impl PpeTiming {
         // [CBE-Handbook p:310 s:10.5] with TSCR[DISP_CNT] = 1 an outranking
         // sibling takes every dispatch slot it can use. The gate's length
         // comes from the `ppu_issue_sibling` capture.
-        // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+        // Facts: `topic:hw.ppu_timing.two_hardware_threads`.
         let gated = if s.issue_interval != 0 {
             let gate = c.gate >> 8;
             let gated = gate.saturating_sub(t);
@@ -1134,7 +1134,7 @@ impl PpeTiming {
         // is not separate for each thread. An op the fence holds leaves the
         // queue behind the sibling's VSU work, and any other VSU op behind
         // the sibling's ops its fence holds.
-        // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
+        // Facts: `topic:hw.ppu_timing.two_hardware_threads`.
         let exec = if fence > t {
             fence + u64::from(s.queue_cycles)
         } else if fenced {
@@ -1151,7 +1151,7 @@ impl PpeTiming {
         // [CBE-Handbook p:756 s:A.6.2] the LSU part of a VXU or FPU load or
         // store leaves at issue, beside the VSU issue queue, so the wait
         // leaves it out; `retire` delays a floating-point store's data.
-        // Facts: `docs/reference/facts/hw/ppu_timing.md`, sections `The VSCR moves` and `The floating-point unit`.
+        // Facts: `topic:hw.ppu_timing.vscr_moves`, `topic:hw.ppu_timing.floating_point_unit`.
         let exec = if uses_vsu(op) && !matches!(op.kind, Kind::Load { .. } | Kind::Store { .. }) {
             exec.max(fpscr_floor(c, pc, opens))
         } else {
@@ -1318,7 +1318,7 @@ impl PpeTiming {
         // ([`note_store_done`]). CellGov leaves the extra wait of a younger
         // `mffs` to `fp_store_read` and the dispatch stall. The test of the
         // `ppu_issue_derat_store_drain` capture marks that as a gap.
-        // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data ERAT`.
+        // Facts: `topic:hw.ppu_storage.data_erat`.
         self.tables.caches.set_erat_context(op.derat);
         let erat = match op.kind {
             Kind::Store {
@@ -1345,7 +1345,7 @@ impl PpeTiming {
         // For a younger `mffs`, the store's data is a vector-scalar op like
         // any other. It takes the floors of the last `mffs` (`fpscr_floor`)
         // and completes `PPU_MFFS_VSU_COMPLETE_CYCLES` after it runs.
-        // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The floating-point unit`.
+        // Facts: `topic:hw.ppu_timing.floating_point_unit`.
         if matches!(op.kind, Kind::Store { .. }) && op.reads().any(|(r, _)| is_fpr(r)) {
             let sent = exec.max(c.status_read);
             let data = exec.max(fpscr_floor(c, pc, opens));
@@ -1722,7 +1722,7 @@ fn vsu_ready(c: &Core) -> Option<u64> {
 /// - `odd_target_floor`, when a taken branch lands on the op at an odd
 ///   word.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The floating-point unit`.
+/// Facts: `topic:hw.ppu_timing.floating_point_unit`.
 fn fpscr_floor(c: &Core, pc: u64, opens: bool) -> u64 {
     let partner = c.fpscr_partner == Some(pc);
     let odd_target = opens && !pc.is_multiple_of(8);

@@ -11,7 +11,7 @@ use crate::lv2::{errno, memory, syscall};
 /// LV2 calls also times a loop of this call. Its other entries exclude the
 /// cycles that loop runs past this round trip.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The system call path`.
+/// Facts: `topic:hw.ppu_timing.system_call_path`.
 pub const PPU_SYSCALL_ROUND_TRIP_CYCLES: u64 = 929;
 
 /// The round trip of an LV2 call that no capture times.
@@ -50,7 +50,7 @@ pub const PPU_SYSCALL_UNTIMED_ROUND_TRIP_CYCLES: u64 = 6040;
 /// [`ppu_syscall_success_round_trip_cycles`] times a successful
 /// `sys_memory_allocate` by its size. A refused one takes the 1 MiB entry.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The system call path`.
+/// Facts: `topic:hw.ppu_timing.system_call_path`.
 pub const PPU_SYSCALL_ROUND_TRIPS: [(u64, u64); 43] = [
     (syscall::PROCESS_GETPID, 1129),
     (syscall::MEMORY_GET_PAGE_ATTRIBUTE, 8506),
@@ -116,7 +116,7 @@ pub const fn ppu_syscall_round_trip_cycles(number: u64) -> u64 {
 /// The value is the line through the 1 MiB and 16 MiB samples of the
 /// `ppu_lv2_call_sizes` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The system call path`.
+/// Facts: `topic:hw.ppu_timing.system_call_path`.
 pub const PPU_MEMORY_ALLOCATE_1M_PAGE_CYCLES: (u64, u64) = (48700, 1_444_989);
 
 /// The round trip of `sys_memory_allocate` with 64 KiB pages, as
@@ -125,7 +125,7 @@ pub const PPU_MEMORY_ALLOCATE_1M_PAGE_CYCLES: (u64, u64) = (48700, 1_444_989);
 /// The value is the line through the 64 KiB and 4 MiB samples of the
 /// `ppu_lv2_call_sizes` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The system call path`.
+/// Facts: `topic:hw.ppu_timing.system_call_path`.
 pub const PPU_MEMORY_ALLOCATE_64K_PAGE_CYCLES: (u64, u64) = (82861, 1_816_767);
 
 /// The round trip of the call `number` on its success path, with `r3` and
@@ -181,7 +181,7 @@ fn returned_round_trip(number: u64, code: Option<u64>, success: u64) -> u64 {
 /// that the other thread adds. The values come from the
 /// `ppu_lv2_call_contended` and `ppu_lv2_call_woken_forms` captures.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Blocked and resumed system calls`.
+/// Facts: `topic:hw.ppu_timing.blocked_and_resumed_system_calls`.
 pub const PPU_SYSCALL_WOKEN_ROUND_TRIPS: [(u64, u64); 4] = [
     (syscall::SEMAPHORE_WAIT, 13818),
     (syscall::EVENT_FLAG_WAIT, 17015),
@@ -202,7 +202,7 @@ pub const PPU_SYSCALL_WOKEN_ROUND_TRIP_CYCLES: u64 = 13818;
 ///
 /// The value comes from the `ppu_lv2_call_contended` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Blocked and resumed system calls`.
+/// Facts: `topic:hw.ppu_timing.blocked_and_resumed_system_calls`.
 pub const PPU_SYSCALL_SWITCHED_YIELD_ROUND_TRIP_CYCLES: u64 = 3289;
 
 /// The cycles a preempted thread waits before its next instruction issues.
@@ -213,7 +213,7 @@ pub const PPU_SYSCALL_SWITCHED_YIELD_ROUND_TRIP_CYCLES: u64 = 3289;
 ///
 /// The value comes from the `ppu_lv2_call_preempted_forms` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Blocked and resumed system calls`.
+/// Facts: `topic:hw.ppu_timing.blocked_and_resumed_system_calls`.
 pub const PPU_PREEMPTED_RESUME_CYCLES: u64 = 7100;
 
 /// The round trip of each cancelled wait, as `(syscall number, cycles)`.
@@ -222,7 +222,7 @@ pub const PPU_PREEMPTED_RESUME_CYCLES: u64 = 7100;
 /// cancels a semaphore wait. The values come from the
 /// `ppu_lv2_call_preempted_forms` and `ppu_lv2_call_wait_ends` captures.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Blocked and resumed system calls`.
+/// Facts: `topic:hw.ppu_timing.blocked_and_resumed_system_calls`.
 pub const PPU_SYSCALL_CANCELLED_ROUND_TRIPS: [(u64, u64); 2] = [
     (syscall::EVENT_FLAG_WAIT, 19692),
     (syscall::EVENT_QUEUE_RECEIVE, 20625),
@@ -237,7 +237,7 @@ pub const PPU_SYSCALL_CANCELLED_ROUND_TRIPS: [(u64, u64); 2] = [
 /// A wait with a timeout of 2 us or less returns sooner than its timeout
 /// plus this trip.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Blocked and resumed system calls`.
+/// Facts: `topic:hw.ppu_timing.blocked_and_resumed_system_calls`.
 pub const PPU_SYSCALL_TIMED_OUT_ROUND_TRIPS: [(u64, u64); 3] = [
     (syscall::SEMAPHORE_WAIT, 23289),
     (syscall::EVENT_FLAG_WAIT, 29729),
@@ -322,7 +322,7 @@ fn resumed_round_trip(number: u64, code: Option<u64>, preempted: bool, success: 
 /// three entries of `ppu_lv2_call_refusals` can sit up to 114 cycles
 /// above those of `ppu_lv2_call_paths`.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Refused system calls`.
+/// Facts: `topic:hw.ppu_timing.refused_system_calls`.
 pub const PPU_SYSCALL_ERROR_ROUND_TRIPS: [(u64, u64); 13] = [
     (syscall::SEMAPHORE_POST, 1269),
     (syscall::SEMAPHORE_GET_VALUE, 1276),
@@ -346,7 +346,7 @@ pub const PPU_SYSCALL_ERROR_ROUND_TRIPS: [(u64, u64); 13] = [
 /// Each entry is its loop's fastest run, less the cycles that the rest of
 /// that probe's loop takes beside the cheapest call's round trip.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Refused system calls`.
+/// Facts: `topic:hw.ppu_timing.refused_system_calls`.
 pub const PPU_SYSCALL_LIVE_ERROR_ROUND_TRIPS: [(u64, u32, u64); 7] = [
     (syscall::SEMAPHORE_TRY_WAIT, errno::CELL_EBUSY.code, 2475),
     (syscall::SEMAPHORE_POST, errno::CELL_EBUSY.code, 2452),
@@ -365,7 +365,7 @@ pub const PPU_SYSCALL_LIVE_ERROR_ROUND_TRIPS: [(u64, u32, u64); 7] = [
 /// Each entry is its loop's fastest run, less the cycles that the rest of
 /// that probe's loop takes beside the cheapest call's round trip.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Refused system calls`.
+/// Facts: `topic:hw.ppu_timing.refused_system_calls`.
 pub const PPU_SYSCALL_REFUSAL_ROUND_TRIPS: [(u64, u32, u64); 6] = [
     (
         syscall::TIME_GET_CURRENT_TIME,

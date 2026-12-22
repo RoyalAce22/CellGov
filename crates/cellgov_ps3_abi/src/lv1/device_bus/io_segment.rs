@@ -6,10 +6,9 @@
 //! r10, and r4 after a failed allocation, hold data that lv1 does not set.
 //! A release writes no slot of r4 to r10.
 //!
-//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-//! `allocate_io_segment`, `The I/O segment function`,
-//! `The kernel's I/O segment call`, `release_io_segment` and
-//! `The I/O segment release function`.
+//! Facts: `hcall:allocate_io_segment`, `topic:lv1.device_bus.i_o_segment_function`,
+//! `topic:lv1.device_bus.kernel_s_i_o_segment_call`, `hcall:release_io_segment`,
+//! `topic:lv1.device_bus.i_o_segment_release_function`.
 
 use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 
@@ -88,8 +87,7 @@ pub const IO_SEGMENT_SIZE_MAX: u64 = 1 << IO_SEGMENT_SHIFT;
 /// The check takes 12 and 24 at once, and 16 and 20 only when two TOC
 /// slots differ. On 4.93 the two slots always differ.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The I/O page shift check`.
+/// Facts: `topic:lv1.device_bus.i_o_page_shift_check`.
 pub const IO_SEGMENT_PAGE_SHIFTS: [u64; 4] = [12, 16, 20, 24];
 
 /// The largest segment that the call gives
@@ -119,8 +117,7 @@ pub const IO_SEGMENT_PAGE_SHIFT_R3: u64 = (1 << 34) | zero_extended(LV1_ILLEGAL_
 ///
 /// lv1 compares each value at 64 bits.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The I/O segment function`.
+/// Facts: `topic:lv1.device_bus.i_o_segment_function`.
 pub const fn io_segment_check_r3(space: u64, size: u64, page_shift: u64) -> Option<u64> {
     if space >= IO_ADDRESS_SPACE_COUNT {
         return Some(IO_SEGMENT_NO_SPACE_R3);
@@ -169,8 +166,7 @@ pub const IO_SEGMENT_RELEASE_NO_ENTRY_R3: u64 = (1 << 33) | zero_extended(LV1_NO
 /// address, then the start of a segment. lv1 compares each value at 64
 /// bits.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The I/O segment release function`.
+/// Facts: `topic:lv1.device_bus.i_o_segment_release_function`.
 pub const fn io_segment_release_check_r3(space: u64, address: u64) -> Option<u64> {
     if space >= IO_ADDRESS_SPACE_COUNT {
         return Some(IO_SEGMENT_NO_SPACE_R3);

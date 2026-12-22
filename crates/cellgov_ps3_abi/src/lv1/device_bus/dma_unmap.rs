@@ -4,13 +4,12 @@
 //! The facts come from the 4.93 `lv1.self` and the 4.93 LV2 kernel, read
 //! with `cellgov dev disasm`, and from captures of the reference console.
 //!
-//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-//! `unmap_device_dma_region`, `The DMA unmap function`,
-//! `The device's DMA unmap function`, `The DMA mapping lookup at +208`,
-//! `Device 0's DMA unmap entry at +184` and
-//! ``The 4.93 kernel's calls of `unmap_device_dma_region` ``. The access
-//! check is in `docs/reference/facts/lv1/network.md`, section
-//! `The access check`.
+//! Facts: `hcall:unmap_device_dma_region`, `topic:lv1.device_bus.dma_unmap_function`,
+//! `topic:lv1.device_bus.device_s_dma_unmap_function`,
+//! `topic:lv1.device_bus.dma_mapping_lookup_at_208`,
+//! `topic:lv1.device_bus.device_0_s_dma_unmap_entry_at_184`,
+//! `topic:lv1.device_bus.4_93_kernel_s_calls_of_unmap_device_dma_region`,
+//! `topic:lv1.network.access_check`.
 
 use crate::lv1::status::{zero_extended, LV1_WRONG_STATE};
 
@@ -29,11 +28,11 @@ use crate::lv1::status::{zero_extended, LV1_WRONG_STATE};
 /// - Each unmap call of the 4.93 kernel names the first byte and the
 ///   length of one mapping.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-/// `unmap_device_dma_region`, `The DMA unmap function`,
-/// `The device's DMA unmap function`, `The DMA mapping lookup at +208`,
-/// `Device 0's DMA unmap entry at +184` and
-/// ``The 4.93 kernel's calls of `unmap_device_dma_region` ``.
+/// Facts: `hcall:unmap_device_dma_region`, `topic:lv1.device_bus.dma_unmap_function`,
+/// `topic:lv1.device_bus.device_s_dma_unmap_function`,
+/// `topic:lv1.device_bus.dma_mapping_lookup_at_208`,
+/// `topic:lv1.device_bus.device_0_s_dma_unmap_entry_at_184`,
+/// `topic:lv1.device_bus.4_93_kernel_s_calls_of_unmap_device_dma_region`.
 ///
 /// [`is_game_os_dma_mapping`]: super::is_game_os_dma_mapping
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

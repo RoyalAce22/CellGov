@@ -456,7 +456,7 @@ impl ControllerMemory<'_> {
     /// The rule assumes that the controller reads its descriptors
     /// big-endian, because the kernel writes them big-endian.
     ///
-    /// Facts: `docs/reference/facts/hw/ehci.md`, section `The schedule that the kernel builds`.
+    /// Facts: `topic:hw.ehci.schedule_that_the_kernel_builds`.
     fn word(&self, bus_address: u64) -> Option<u32> {
         let dma = self.dma;
         let real = dma.real_address(self.bus, self.device, bus_address)?;
@@ -1093,12 +1093,12 @@ const START_BITS: u32 = USBCMD_RS
 ///
 /// [EHCI p:21 s:2.3.2] On a host system error, the controller sets Host System Error and clears Run/Stop.
 ///
-/// Facts: `docs/reference/facts/hw/ehci.md`, section `The schedule that the kernel builds`.
+/// Facts: `topic:hw.ehci.schedule_that_the_kernel_builds`.
 const START_UNKNOWN: u32 = USBCMD_PARK_ENABLE | USBCMD_PARK_COUNT_BITS;
 
 /// The most queue heads that the walk of the asynchronous schedule reads.
 ///
-/// Facts: `docs/reference/facts/hw/ehci.md`, section `The schedule that the kernel builds`.
+/// Facts: `topic:hw.ehci.schedule_that_the_kernel_builds`.
 const WALK_LIMIT: usize = 64;
 
 /// A store to USBCMD that sets Run/Stop, which starts the controller.
@@ -1236,7 +1236,7 @@ fn async_schedule_idle(list: RegisterWord, memory: ControllerMemory<'_>) -> bool
 /// The most distinct elements that the walk of the periodic schedule
 /// reads: two for each entry of the largest frame list.
 ///
-/// Facts: `docs/reference/facts/hw/ehci.md`, section `The schedule that the kernel builds`.
+/// Facts: `topic:hw.ehci.schedule_that_the_kernel_builds`.
 const PERIODIC_WALK_LIMIT: usize = 2 * FRAME_LIST_MAX_ENTRIES as usize;
 
 /// A store to USBCMD that sets Periodic Schedule Enable while the

@@ -7,8 +7,7 @@
 //! shadow bit; see [`super::shadow`]. The hypervisor keeps and hashes the
 //! values of each port.
 //!
-//! Facts: `docs/reference/facts/lv1/uart.md`, sections
-//! `set_virtual_uart_param` and `The interrupt status`.
+//! Facts: `hcall:set_virtual_uart_param`, `topic:lv1.uart.interrupt_status`.
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::SET_VIRTUAL_UART_PARAM;

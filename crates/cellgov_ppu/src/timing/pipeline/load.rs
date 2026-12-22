@@ -105,7 +105,8 @@ impl PpeTiming {
     ///
     /// [`Ncu::issue`]: crate::timing::ncu::Ncu::issue
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `Caching-inhibited accesses`; `docs/reference/facts/hw/ppu_timing.md`, section `The VSU issue queue`.
+    /// Facts: `topic:hw.ppu_storage.caching_inhibited_accesses`,
+    /// `topic:hw.ppu_timing.vsu_issue_queue`.
     pub(super) fn load(
         &mut self,
         t: u64,
@@ -183,7 +184,7 @@ impl PpeTiming {
         // The flush comes after the load's wait for its L1 set. When the
         // load misses the L1, the hold past its data below comes later
         // than this floor and carries the wait.
-        // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `L1 sectors`.
+        // Facts: `topic:hw.ppu_storage.l1_sectors`.
         let split = sector_split_cycles(op, ra, len, class);
         if split != 0 && start + split > c.floor {
             c.floor = start + split;
@@ -219,7 +220,7 @@ impl PpeTiming {
         //
         // [CBE-Handbook p:146 s:6.1.6.2] by default, data prefetch has the
         // lowest priority of any queue in the load subunit.
-        // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
+        // Facts: `topic:hw.ppu_storage.data_prefetch_engine`.
         let arrival = arrival.min(start + micro + memory_trip);
         let waits = arrival > data;
         let (data, addr) = (data.max(arrival), addr.max(arrival));
@@ -243,7 +244,7 @@ impl PpeTiming {
         // A load of a line that a touch has in flight waits for the line
         // and holds the instructions after it the same way, and so does a
         // load that a store forwards to.
-        // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `L1 sectors`.
+        // Facts: `topic:hw.ppu_storage.l1_sectors`.
         let held = data + k::PPU_SECTOR_CROSS_MISS_REFETCH_CYCLES;
         if split != 0 && (miss_lat.is_some() || waits) && held > c.floor {
             c.floor = held;
@@ -282,7 +283,7 @@ fn is_update_target(op: &Op, r: u8) -> bool {
 /// complete. CellGov's load waits only for the entries it overlaps, as
 /// the console captures show.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The store queues`.
+/// Facts: `topic:hw.ppu_storage.store_queues`.
 fn recycle_cycle(stores: &[Queued], t: u64, op: &Op, ra: u64, end: u64) -> Option<u64> {
     stores
         .iter()
@@ -316,7 +317,7 @@ fn recycle_cycle(stores: &[Queued], t: u64, op: &Op, ra: u64, end: u64) -> Optio
 ///
 /// [CBE-Handbook p:140 s:6.1.5.1] Each entry of the L2's read-and-claim queue holds one 128-byte cache line.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L2 read-and-claim machines`.
+/// Facts: `topic:hw.ppu_storage.l2_read_and_claim_machines`.
 fn load_lines(
     tables: &mut Tables,
     t: u64,

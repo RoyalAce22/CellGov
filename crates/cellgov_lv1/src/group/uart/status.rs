@@ -13,7 +13,7 @@
 //! - the transmit bit follows the bytes in the peer's buffer, which the
 //!   service reads at a time that no image read gives.
 //!
-//! Facts: `docs/reference/facts/lv1/uart.md`, section `The interrupt status`.
+//! Facts: `topic:lv1.uart.interrupt_status`.
 
 use cellgov_ps3_abi::lv1::uart::{
     game_os_service_port, game_os_virtual_uart_port, virtual_uart_status, VirtualUartTraffic,
@@ -113,9 +113,8 @@ fn raised(firmware: &str, params: &VirtualUartPortParams, received: u64) -> Opti
 /// refusal; see [`shadow_step`]. A peer with more bytes changes only the
 /// transmit bit.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, sections `The write function`,
-/// `The kernel's reads of a service port`,
-/// `The dispatcher manager's requests` and `The system manager's requests`.
+/// Facts: `topic:lv1.uart.write_function`, `topic:lv1.uart.kernel_s_reads_of_a_service_port`,
+/// `topic:lv1.uart.dispatcher_manager_s_requests`, `topic:lv1.uart.system_manager_s_requests`.
 fn service_port_traffic(firmware: &str, port: u64, received: u64) -> Option<VirtualUartTraffic> {
     game_os_service_port(firmware, port)?;
     let row = game_os_virtual_uart_port(firmware, port)?;

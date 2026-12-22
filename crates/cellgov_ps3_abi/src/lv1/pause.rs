@@ -26,11 +26,9 @@
 //! `ps3_power_save` describes the modes. The 4.93 kernel's idle thread
 //! calls `pause` with mode 0 in a loop.
 //!
-//! Facts: `docs/reference/facts/lv1/interrupt.md`, sections `pause`,
-//! `The pause step`, `The test of the shadow against the mask` and
-//! ``The 4.93 kernel's call of `pause` ``;
-//! `docs/reference/facts/lv1/dispatch.md`, section
-//! `The decrementer wake`.
+//! Facts: `hcall:pause`, `topic:lv1.interrupt.pause_step`,
+//! `topic:lv1.interrupt.test_of_the_shadow_against_the_mask`,
+//! `lv1.interrupt.4_93_kernel_s_call_of_pause.1`, `topic:lv1.dispatch.decrementer_wake`.
 
 /// The handler of hypercall 9 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,7 +69,7 @@ pub const PAUSE_MODE_DECREMENTER_IGNORED: u64 = 1;
 ///
 /// As with `allocate_memory`, bit 32 marks r3.
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, section `pause`.
+/// Facts: `hcall:pause`.
 pub const PAUSE_MODE_R3: u64 = 0x0000_0001_FFFF_FFEF;
 
 #[cfg(test)]

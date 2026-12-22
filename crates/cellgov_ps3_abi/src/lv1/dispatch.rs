@@ -17,8 +17,7 @@
 //! The vector returns each of its own statuses zero-extended: r3 holds
 //! the status in its low word and 0 in its high word.
 //!
-//! Facts: `docs/reference/facts/lv1/dispatch.md`, section
-//! `The vector by firmware`.
+//! Facts: `topic:lv1.dispatch.vector_by_firmware`.
 
 /// The r3 that lv1 returns for a hypercall number past the end of its
 /// hypercall table: `LV1_NOT_IMPLEMENTED` (-20), zero-extended
@@ -28,8 +27,7 @@
 /// past the end gets this value from either processor state. This path
 /// changes no register from r4 to r10.
 ///
-/// Facts: `docs/reference/facts/lv1/dispatch.md`, sections
-/// `The past-the-table status` and `The rfid return`.
+/// Facts: `topic:lv1.dispatch.past_the_table_status`, `topic:lv1.dispatch.rfid_return`.
 pub const UNKNOWN_HYPERCALL_R3: u64 = 0x0000_0000_FFFF_FFEC;
 
 /// The r3 that lv1 returns for a problem-state `sc 1` to a number in the
@@ -38,8 +36,7 @@ pub const UNKNOWN_HYPERCALL_R3: u64 = 0x0000_0000_FFFF_FFEC;
 ///
 /// lv1 checks `SRR1[PR]` on entry. The caller continues with this r3.
 ///
-/// Facts: `docs/reference/facts/lv1/dispatch.md`, section
-/// `The problem-state refusal`.
+/// Facts: `topic:lv1.dispatch.problem_state_refusal`.
 pub const PROBLEM_STATE_DENIED_R3: u64 = 0x0000_0000_FFFF_FFFD;
 
 /// The r0 that lv1 returns from every hypercall: the caller's TSRL.
@@ -52,22 +49,20 @@ pub const PROBLEM_STATE_DENIED_R3: u64 = 0x0000_0000_FFFF_FFFD;
 ///
 /// [CBE-Handbook p:307 s:10.4.5] TSRL bits 11:12 hold TP, the thread priority, with 0b10 for medium, and bits 44:63 hold FWDP, the forward-progress timer.
 ///
-/// Facts: `docs/reference/facts/lv1/dispatch.md`, section `The caller's TSRL`.
+/// Facts: `topic:lv1.dispatch.caller_s_tsrl`.
 pub const CALLER_TSRL: u64 = 0x0010_0000_0000_4000;
 
 /// The firmware versions whose vector, on the return through `hrfid`,
 /// calls a function that leaves `GT` in CR7.
 ///
-/// Facts: `docs/reference/facts/lv1/dispatch.md`, section
-/// `The CR7 of the hrfid return`.
+/// Facts: `topic:lv1.dispatch.cr7_of_the_hrfid_return`.
 pub const HRFID_CR7_FIRMWARE: &[&str] = &["3.15", "3.41", "3.70", "4.93"];
 
 /// The firmware versions whose return through `hrfid` does not call
 /// the function of [`HRFID_CR7_FIRMWARE`], and so leaves CR7 as the
 /// handler left it.
 ///
-/// Facts: `docs/reference/facts/lv1/dispatch.md`, section
-/// `The CR7 of the hrfid return`.
+/// Facts: `topic:lv1.dispatch.cr7_of_the_hrfid_return`.
 pub const HRFID_KEEPS_CR7_FIRMWARE: &[&str] = &["1.50", "1.94"];
 
 /// The LR that the return through `hrfid` leaves at a firmware of
@@ -77,8 +72,7 @@ pub const HRFID_KEEPS_CR7_FIRMWARE: &[&str] = &["1.50", "1.94"];
 ///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 ///
-/// Facts: `docs/reference/facts/lv1/dispatch.md`, section
-/// `The LR of the hrfid return`.
+/// Facts: `topic:lv1.dispatch.lr_of_the_hrfid_return`.
 pub const HRFID_LR: u64 = 0x1054;
 
 /// The LR that the return through `hrfid` leaves at a firmware of
@@ -93,8 +87,7 @@ pub const HRFID_EARLY_LR: u64 = 0x0A9C;
 ///
 /// From 2.20 on, the return leaves [`HRFID_LR`].
 ///
-/// Facts: `docs/reference/facts/lv1/dispatch.md`, section
-/// `The LR of the hrfid return`.
+/// Facts: `topic:lv1.dispatch.lr_of_the_hrfid_return`.
 pub const HRFID_EARLY_LR_FIRMWARE: &[&str] = &[
     "1.02", "1.10", "1.11", "1.30", "1.31", "1.32", "1.50", "1.51", "1.54", "1.60", "1.70", "1.80",
     "1.81", "1.82", "1.90", "1.92", "1.93", "1.94", "2.00", "2.01", "2.10", "2.17",

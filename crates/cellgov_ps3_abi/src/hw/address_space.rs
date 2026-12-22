@@ -5,7 +5,7 @@
 //! reference console's captures show beside it. The captures are
 //! `lv2_address_space`, `lv2_process_layout` and `lv2_rsx_answers`.
 //!
-//! Facts: `docs/reference/facts/hw/address_space.md`.
+//! Facts: `unit:address_space`.
 
 /// Base guest virtual address of CellGov's primary-stack region. The
 /// stack itself starts one page higher, at [`PS3_PRIMARY_STACK_START`].
@@ -39,7 +39,7 @@ pub const PS3_PRIMARY_STACK_START: u64 = 0xD000_1000;
 /// is quadword-aligned and already points at a reserved initial frame carrying a
 /// null back chain, so the top of the stack is never itself the SP.
 ///
-/// Facts: `docs/reference/facts/hw/address_space.md`, section `PS3_PRIMARY_STACK_ENTRY_RESERVE`.
+/// Facts: `topic:hw.address_space.ps3_primary_stack_entry_reserve`.
 pub const PS3_PRIMARY_STACK_ENTRY_RESERVE: u64 = 0x220;
 
 /// Base of CellGov's child-thread stack region, which sits immediately
@@ -49,7 +49,7 @@ pub const PS3_PRIMARY_STACK_ENTRY_RESERVE: u64 = 0x220;
 /// The reference console places child stacks lower, and reuses a joined
 /// thread's stack (`lv2_address_space`).
 ///
-/// Facts: `docs/reference/facts/hw/address_space.md`, section `PS3_CHILD_STACKS_BASE`.
+/// Facts: `topic:hw.address_space.ps3_child_stacks_base`.
 pub const PS3_CHILD_STACKS_BASE: u64 = 0xD010_1000;
 
 /// Size in bytes of CellGov's child-thread stack region: the rest of
@@ -84,7 +84,7 @@ const _: () = assert!(PS3_PRIMARY_STACK_START.is_multiple_of(0x1000));
 /// The 0x10..0x70 values that some tables read as size codes are byte
 /// counts below this, and get the default too.
 ///
-/// Facts: `docs/reference/facts/hw/address_space.md`, section `The primary stack size`.
+/// Facts: `topic:hw.address_space.primary_stack_size`.
 pub const PS3_PRIMARY_STACK_SIZE_MIN: u32 = 0x1000;
 
 /// Largest `primary_stacksize` the kernel adopts.
@@ -129,7 +129,7 @@ const _: () = assert!(PS3_PRIMARY_STACK_START >= PS3_PRIMARY_STACK_BASE);
 /// It is CellGov's own layout. On the reference console the IO window
 /// that libgcm reports is the game's own host buffer (`lv2_rsx_answers`).
 ///
-/// Facts: `docs/reference/facts/hw/address_space.md`, section `PS3_RSX_IOMAP_BASE`.
+/// Facts: `topic:hw.address_space.ps3_rsx_iomap_base`.
 pub const PS3_RSX_IOMAP_BASE: u64 = 0x4000_0000;
 
 /// Size of CellGov's iomap region: a CellGov default, chosen to fit the
@@ -146,7 +146,7 @@ pub const PS3_RSX_IOMAP_SIZE: usize = 0x0550_0000;
 /// a `dcbz`, a misaligned access, or an aligned `lmw`, `lswi`, `lha` or
 /// `lwarx` there stops the game process, as an alignment interrupt does.
 ///
-/// Facts: `docs/reference/facts/hw/address_space.md`, section `PS3_RSX_BASE`.
+/// Facts: `topic:hw.address_space.ps3_rsx_base`.
 pub const PS3_RSX_BASE: u64 = 0xC000_0000;
 
 /// Size in bytes of CellGov's RSX region. It holds the console's local
@@ -159,7 +159,7 @@ pub const PS3_RSX_SIZE: usize = 0x1000_0000;
 /// On the reference console the region holds the raw SPU windows and
 /// the SPU thread windows. A raw SPU's window is caching-inhibited.
 ///
-/// Facts: `docs/reference/facts/hw/address_space.md`, section `PS3_SPU_RESERVED_BASE`.
+/// Facts: `topic:hw.address_space.ps3_spu_reserved_base`.
 pub const PS3_SPU_RESERVED_BASE: u64 = 0xE000_0000;
 
 /// Size in bytes of CellGov's SPU region, which runs to the end of the
@@ -176,7 +176,7 @@ pub const PS3_USER_TEXT_FLOOR: u64 = 0x0001_0000;
 /// The protection of a segment covers this whole page, past the
 /// segment's end (`spu_mfc_segment_access`).
 ///
-/// Facts: `docs/reference/facts/hw/address_space.md`, section `PS3_IMAGE_PAGE_SIZE`.
+/// Facts: `topic:hw.address_space.ps3_image_page_size`.
 pub const PS3_IMAGE_PAGE_SIZE: u64 = 0x1_0000;
 
 // The boot-composed regions must tile the address space without

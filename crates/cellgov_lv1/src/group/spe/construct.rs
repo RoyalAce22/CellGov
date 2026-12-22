@@ -196,7 +196,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// port can take an id between the spe id and the outlet ids. CellGov
 /// answers the call before that port call, so that id is free here.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, section `construct_logical_spe`.
+/// Facts: `hcall:construct_logical_spe`.
 fn object_id_refusal(
     table: ObjectTable<'_>,
     firmware: &str,

@@ -20,7 +20,7 @@ pub const PPU_FETCH_BYTES: u64 = 16;
 /// The instruction buffer holds four instructions, and each of the seven
 /// stages from the buffer's load to issue holds two.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Fetch`.
+/// Facts: `topic:hw.ppu_timing.fetch`.
 pub const PPU_FETCH_AHEAD_INSTRUCTIONS: u64 = 18;
 
 /// The cycles from a compare to a dependent branch or CR operation.
@@ -46,7 +46,7 @@ pub const PPU_BRANCH_UNIT_LATENCY_CYCLES: u64 = 1;
 /// [CBE-Handbook p:718 s:A.1.2] `mulli`: latency 6; the FXU stalls 6
 /// cycles after issue.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The fixed-point unit`.
+/// Facts: `topic:hw.ppu_timing.fixed_point_unit`.
 pub const PPU_MULLI_LATENCY_CYCLES: u64 = 8;
 
 /// The latency of a word multiply, and the cycles it holds the
@@ -57,7 +57,7 @@ pub const PPU_MULLI_LATENCY_CYCLES: u64 = 8;
 /// [CBE-Handbook p:718 s:A.1.2] `mullw mulhw mulhwu mullwo`: latency 9;
 /// the FXU stalls 9 cycles after issue.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The fixed-point unit`.
+/// Facts: `topic:hw.ppu_timing.fixed_point_unit`.
 pub const PPU_MULLW_LATENCY_CYCLES: u64 = 11;
 
 /// The fewest cycles a divide takes.
@@ -98,7 +98,7 @@ pub const PPU_FP_LOAD_LATENCY_CYCLES: u64 = 1;
 /// A younger `mtvscr` waits for this data. The value comes from the
 /// `ppu_issue_vscr_mem` and `ppu_issue_vscr_mem_forms` captures.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The floating-point unit`.
+/// Facts: `topic:hw.ppu_timing.floating_point_unit`.
 pub const PPU_FP_STORE_DATA_CYCLES: u64 = 13;
 
 /// The cycles from the cycle a floating-point store runs in the FPU to
@@ -106,7 +106,7 @@ pub const PPU_FP_STORE_DATA_CYCLES: u64 = 13;
 ///
 /// The value comes from the `ppu_issue_fp_store_drain` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The floating-point unit`.
+/// Facts: `topic:hw.ppu_timing.floating_point_unit`.
 pub const PPU_FP_STORE_COMPLETE_CYCLES: u64 = 24;
 
 /// The own cycles a thread takes for each instruction beside a runnable
@@ -127,7 +127,7 @@ pub const PPU_SMT_OWN_ISSUE_CYCLES: u64 = 2;
 /// the queue. The value comes from the `ppu_issue_viq_depth` and
 /// `ppu_issue_viq_spaced` captures.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSU issue queue`.
+/// Facts: `topic:hw.ppu_timing.vsu_issue_queue`.
 pub const PPU_VIQ_HELD_OPS: usize = 6;
 
 /// The cycles a double-precision divide takes and holds the
@@ -151,7 +151,7 @@ pub const PPU_FSQRT_CYCLES: u64 = 84;
 ///
 /// [CBE-Handbook p:721 s:A.1.2] +17 (cr).
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The floating-point unit`.
+/// Facts: `topic:hw.ppu_timing.floating_point_unit`.
 pub const PPU_FP_RECORD_EXTRA_CYCLES: u64 = 20;
 
 /// The cycles from a move from the FPSCR to a dependent instruction.
@@ -161,7 +161,7 @@ pub const PPU_FP_RECORD_EXTRA_CYCLES: u64 = 20;
 /// [CBE-Handbook p:722 s:A.1.2] `mffs`: 11 to 28, stalled until older
 /// vector-scalar operations complete.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The floating-point unit`.
+/// Facts: `topic:hw.ppu_timing.floating_point_unit`.
 pub const PPU_MFFS_LATENCY_CYCLES: u64 = 31;
 
 /// The cycles from the cycle a vector-scalar op other than a load or
@@ -173,7 +173,7 @@ pub const PPU_MFFS_LATENCY_CYCLES: u64 = 31;
 ///
 /// The value comes from the `ppu_issue_mffs_gap` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The floating-point unit`.
+/// Facts: `topic:hw.ppu_timing.floating_point_unit`.
 pub const PPU_MFFS_VSU_COMPLETE_CYCLES: u64 = 28;
 
 /// The cycles from the cycle an `mffs` runs to the earliest cycle a
@@ -182,7 +182,7 @@ pub const PPU_MFFS_VSU_COMPLETE_CYCLES: u64 = 28;
 ///
 /// The value comes from the `ppu_issue_mffs_odd_target` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The floating-point unit`.
+/// Facts: `topic:hw.ppu_timing.floating_point_unit`.
 pub const PPU_MFFS_ODD_TARGET_VSU_CYCLES: u64 = 12;
 
 /// The cycles from the cycle an `mffs` runs to the earliest cycle any
@@ -192,7 +192,7 @@ pub const PPU_MFFS_ODD_TARGET_VSU_CYCLES: u64 = 12;
 /// The value comes from the `ppu_issue_mffs_gap` and
 /// `ppu_issue_mffs_odd_target` captures.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The floating-point unit`.
+/// Facts: `topic:hw.ppu_timing.floating_point_unit`.
 pub const PPU_MFFS_YOUNGER_VSU_CYCLES: u64 = 4;
 
 /// The cycles a move from the CR takes and holds the branch unit.
@@ -202,7 +202,7 @@ pub const PPU_MFFS_YOUNGER_VSU_CYCLES: u64 = 4;
 /// [CBE-Handbook p:720 s:A.1.2] `mfcr`, `mfocrf`: about 34, one per 34
 /// cycles.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The branch unit`.
+/// Facts: `hw.ppu_timing.branch_unit.1`.
 pub const PPU_MFCR_CYCLES: u64 = 27;
 
 /// The cycles a move from the XER takes and holds the fixed-point unit.
@@ -214,7 +214,7 @@ pub const PPU_MFCR_CYCLES: u64 = 27;
 /// handled by the FXU and not pipelined; the pipeline stalls until
 /// writeback.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The fixed-point unit`.
+/// Facts: `topic:hw.ppu_timing.fixed_point_unit`.
 pub const PPU_MFXER_CYCLES: u64 = 27;
 
 /// The cycles from a move from the time base to a dependent instruction.
@@ -223,7 +223,7 @@ pub const PPU_MFXER_CYCLES: u64 = 27;
 ///
 /// [CBE-Handbook p:720 s:A.1.2] `mftb`: about 40.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The fixed-point unit`.
+/// Facts: `topic:hw.ppu_timing.fixed_point_unit`.
 pub const PPU_MFTB_LATENCY_CYCLES: u64 = 46;
 
 /// The cycles a move from the time base holds the fixed-point unit: one
@@ -232,7 +232,7 @@ pub const PPU_MFTB_LATENCY_CYCLES: u64 = 46;
 /// One read per tick keeps every value distinct. The value comes from
 /// the `ppu_timebase_reads` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The fixed-point unit`.
+/// Facts: `topic:hw.ppu_timing.fixed_point_unit`.
 pub const PPU_MFTB_ISSUE_CYCLES: u64 = PPU_CYCLES_PER_TB_TICK;
 
 /// The microwords of an `lha`.
@@ -244,7 +244,7 @@ pub const PPU_MFTB_ISSUE_CYCLES: u64 = PPU_CYCLES_PER_TB_TICK;
 ///
 /// [CBE-Handbook p:729 s:A.1.3.1] `lha`: 7 microwords.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Microcode`.
+/// Facts: `topic:hw.ppu_timing.microcode`.
 pub const PPU_LHA_MICROWORDS: u8 = 10;
 
 /// The microwords a store multiple or store string runs before it reads
@@ -261,5 +261,5 @@ pub const PPU_STORE_SOURCE_LEAD_MICROWORDS: u8 = 2;
 ///
 /// [CBE-Handbook p:729 s:A.1.3.1] gives `stmw` 2 + 1 x words microwords.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Microcode`.
+/// Facts: `topic:hw.ppu_timing.microcode`.
 pub const PPU_STORE_MULTIPLE_EXTRA_CYCLES: u8 = 3;

@@ -9,7 +9,7 @@
 //!
 //! [OHCI p:108 s:7] The registers are read and written as Dwords, and software does not assume that a reserved field holds 0.
 //!
-//! Facts: `docs/reference/facts/hw/ohci.md`, section `The register space`.
+//! Facts: `topic:hw.ohci.register_space`.
 
 /// The repository region type of an OpenHCI register space
 /// ([`crate::lv1::repository::BUS_CAPTURE`]). Linux names it
@@ -196,7 +196,7 @@ pub const HC_RH_DESCRIPTOR_B: u64 = 0x4C;
 ///
 /// [OHCI p:109 s:7] Table 7-1 puts HcRhPortStatus\[1\] at 54h and prints HcRhPortStatus\[NDP\] at 54h + 4*NDP, 4 bytes past the word that one word per port from 54h gives.
 ///
-/// Facts: `docs/reference/facts/hw/ohci.md`, section `HcRhPortStatus`.
+/// Facts: `topic:hw.ohci.hcrhportstatus`.
 pub const HC_RH_PORT_STATUS: u64 = 0x54;
 
 /// The NumberDownstreamPorts field of HcRhDescriptorA, bits 7 to 0. Software
@@ -454,7 +454,7 @@ pub struct OhciReadGate {
 ///    before this store.
 /// 5. It loads HcControl and keeps no bit of it.
 ///
-/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller halt`.
+/// Facts: `topic:hw.ohci.controller_halt`.
 pub const OHCI_HALT_READERS: &[OhciRegisterRead] = &[
     OhciRegisterRead {
         firmware: "4.93",
@@ -513,7 +513,7 @@ pub const OHCI_HALT_STORES: &[OhciRegisterStore] = &[
 ///
 /// The call before each store returns the stored address.
 ///
-/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
+/// Facts: `topic:hw.ohci.controller_setup`.
 pub const OHCI_POINTER_STORES: &[OhciRegisterStore] = &[
     OhciRegisterStore {
         firmware: "4.93",
@@ -538,7 +538,7 @@ pub const OHCI_POINTER_STORES: &[OhciRegisterStore] = &[
 /// The stores of the kernel's controller setup that describe the Root Hub,
 /// at each controller of [`OHCI_CONTROLLERS`].
 ///
-/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
+/// Facts: `topic:hw.ohci.controller_setup`.
 pub const OHCI_ROOT_HUB_STORES: &[OhciRegisterStore] = &[
     OhciRegisterStore {
         firmware: "4.93",
@@ -557,7 +557,7 @@ pub const OHCI_ROOT_HUB_STORES: &[OhciRegisterStore] = &[
 /// The stores of the kernel's controller setup that set the frame timing,
 /// at each controller of [`OHCI_CONTROLLERS`].
 ///
-/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
+/// Facts: `topic:hw.ohci.controller_setup`.
 pub const OHCI_FRAME_STORES: &[OhciRegisterStore] = &[
     OhciRegisterStore {
         firmware: "4.93",
@@ -578,7 +578,7 @@ pub const OHCI_FRAME_STORES: &[OhciRegisterStore] = &[
 ///
 /// Each store writes one status bit.
 ///
-/// Facts: `docs/reference/facts/hw/ohci.md`, section `The interrupt handler`.
+/// Facts: `topic:hw.ohci.interrupt_handler`.
 pub const OHCI_STATUS_STORES: &[OhciRegisterStore] = &[
     OhciRegisterStore {
         firmware: "4.93",
@@ -657,8 +657,7 @@ pub const OHCI_RECLAIM_SOURCES: u32 = HC_INTERRUPT_SF;
 /// the enable word. The reclaim store cannot set the SF enable between the two
 /// loads.
 ///
-/// Facts: `docs/reference/facts/hw/ohci.md`, sections
-/// `The interrupt handler` and `The endpoint reclaim`.
+/// Facts: `topic:hw.ohci.interrupt_handler`, `topic:hw.ohci.endpoint_reclaim`.
 pub const OHCI_INTERRUPT_READERS: &[OhciRegisterRead] = &[
     OhciRegisterRead {
         firmware: "4.93",
@@ -691,7 +690,7 @@ pub const OHCI_INTERRUPT_READERS: &[OhciRegisterRead] = &[
 /// The stored word sets MasterInterruptEnable and the source enables of
 /// [`OHCI_ENABLED_SOURCES`].
 ///
-/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
+/// Facts: `topic:hw.ohci.controller_setup`.
 pub const OHCI_ENABLE_STORES: &[OhciRegisterStore] = &[OhciRegisterStore {
     firmware: "4.93",
     register: HC_INTERRUPT_ENABLE,
@@ -708,7 +707,7 @@ pub const OHCI_ENABLE_STORES: &[OhciRegisterStore] = &[OhciRegisterStore {
 ///
 /// [OHCI p:58 s:5.2.7.1.2] A driver that removes an endpoint descriptor queues it, unmasks the start-of-frame interrupt, and frees the descriptor in the handler of that interrupt.
 ///
-/// Facts: `docs/reference/facts/hw/ohci.md`, section `The endpoint reclaim`.
+/// Facts: `topic:hw.ohci.endpoint_reclaim`.
 pub const OHCI_RECLAIM_ENABLE_STORES: &[OhciRegisterStore] = &[OhciRegisterStore {
     firmware: "4.93",
     register: HC_INTERRUPT_ENABLE,
@@ -724,7 +723,7 @@ pub const OHCI_RECLAIM_ENABLE_STORES: &[OhciRegisterStore] = &[OhciRegisterStore
 /// It keeps no bit for anything else. The store enters USBOPERATIONAL with
 /// the lists enabled ([`OHCI_START_STORES`]).
 ///
-/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
+/// Facts: `topic:hw.ohci.controller_setup`.
 pub const OHCI_OPERATIONAL_READERS: &[OhciRegisterRead] = &[OhciRegisterRead {
     firmware: "4.93",
     register: HC_CONTROL,
@@ -741,7 +740,7 @@ pub const OHCI_OPERATIONAL_READERS: &[OhciRegisterRead] = &[OhciRegisterRead {
 /// at each controller of [`OHCI_CONTROLLERS`]: the store back of the word
 /// that [`OHCI_OPERATIONAL_READERS`] loads.
 ///
-/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
+/// Facts: `topic:hw.ohci.controller_setup`.
 pub const OHCI_START_STORES: &[OhciRegisterStore] = &[OhciRegisterStore {
     firmware: "4.93",
     register: HC_CONTROL,
@@ -754,7 +753,7 @@ pub const OHCI_START_STORES: &[OhciRegisterStore] = &[OhciRegisterStore {
 ///
 /// The code keeps only NumberDownstreamPorts of the loaded word.
 ///
-/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
+/// Facts: `topic:hw.ohci.controller_setup`.
 pub const OHCI_ROOT_HUB_READERS: &[OhciRegisterRead] = &[OhciRegisterRead {
     firmware: "4.93",
     register: HC_RH_DESCRIPTOR_A,

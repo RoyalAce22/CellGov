@@ -128,7 +128,7 @@ pub enum PpuInterrupt {
     /// [PPC-Book3 p:66 s:5.5.2] An access to a storage location that does not exist causes a machine check, or the checkstop state when MSR\[ME\] = 0.
     /// [CBE-Handbook p:247 s:9.5.2] The PPE takes the machine check for a data error on a caching-inhibited load, such as one to a nonexistent memory address.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu.md`, section `PpuInterrupt::MachineCheck`.
+    /// Facts: `topic:hw.ppu.ppuinterrupt_machinecheck`.
     #[error("PPU machine check: the access reaches a real address no storage holds")]
     MachineCheck,
     /// A load or store whose address no region holds, that a region

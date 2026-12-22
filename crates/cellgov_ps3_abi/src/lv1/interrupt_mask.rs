@@ -98,15 +98,14 @@
 //! - +1826 is clear. +1826 asks the thread to switch to another lv1
 //!   context, and CellGov's hypervisor makes no such request.
 //!
-//! Facts: `docs/reference/facts/lv1/interrupt.md`, sections
-//! `did_update_interrupt_mask`, `The test of the shadow against the mask`,
-//! `The return's external interrupt raise`,
-//! `The mediated external interrupt take`,
-//! `The interprocessor interrupt take`, `The context bytes` and
-//! ``The 4.93 kernel's calls of `did_update_interrupt_mask` ``; and
-//! `docs/reference/facts/lv1/dispatch.md`, sections
-//! `The external interrupt raise`, `The external interrupt handler`,
-//! `The interprocessor interrupt` and `The device interrupt`.
+//! Facts: `hcall:did_update_interrupt_mask`,
+//! `topic:lv1.interrupt.test_of_the_shadow_against_the_mask`,
+//! `topic:lv1.interrupt.return_s_external_interrupt_raise`,
+//! `topic:lv1.interrupt.mediated_external_interrupt_take`,
+//! `topic:lv1.interrupt.interprocessor_interrupt_take`, `topic:lv1.interrupt.context_bytes`,
+//! `topic:lv1.interrupt.4_93_kernel_s_calls_of_did_update_interrupt_mask`,
+//! `topic:lv1.dispatch.external_interrupt_raise`, `topic:lv1.dispatch.external_interrupt_handler`,
+//! `topic:lv1.dispatch.interprocessor_interrupt`, `topic:lv1.dispatch.device_interrupt`.
 
 /// The handler of hypercall 31 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -144,8 +143,7 @@ pub fn interrupt_mask_handler(firmware: &str) -> Option<&'static InterruptMaskHa
 /// runs. One other store at +496 reaches only the contexts of the policy
 /// module's partition, [`LPAR_ID_PME`](super::partition::LPAR_ID_PME).
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, section
-/// `The external interrupt vector`.
+/// Facts: `topic:lv1.interrupt.external_interrupt_vector`.
 pub const EXTERNAL_INTERRUPT_VECTOR: u64 = 0x500;
 
 /// The LPCR bit that lv1 sets for an external interrupt of a

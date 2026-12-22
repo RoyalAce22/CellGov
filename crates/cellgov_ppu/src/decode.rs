@@ -447,7 +447,7 @@ pub fn decode(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
             // [PPC-Book1 p:8 s:1.7.3 SC-Form] OPCD ///(6:10) ///(11:15) //(16:19) LEV(20:26) //(27:29) 1(30) /(31).
             // The PPE reads LEV as bit 26 alone, and bit 31 changes nothing.
             // Bit 30 is the `sc` form marker; a word with bit 30 clear is not `sc`.
-            // Facts: `docs/reference/facts/hw/ppu.md`, section `sc`.
+            // Facts: `topic:hw.ppu.sc`.
             if (raw & 0x2) != 0x2 {
                 return Err(reject_opcode(raw, 17, 0));
             }
@@ -458,7 +458,7 @@ pub fn decode(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
         // [PPC-Book3 p:92 s:8.4] lq: DQ-form, privileged; RT = RA is an invalid form.
         // Book III gives only RT = RA its own handler. An odd RT, an odd stq RS
         // and lq bits 28:31 leave the word privileged.
-        // Facts: `docs/reference/facts/hw/ppu.md`, section `lq`.
+        // Facts: `topic:hw.ppu.lq`.
         56 if ppe_illegal_mnemonic(raw).is_some() => Ok(PpuInstruction::PpeIllegal { raw }),
         56 => Ok(PpuInstruction::PpePrivileged { raw }),
 
@@ -756,7 +756,7 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
 
         // [CBE-Handbook p:744 s:A.3.3] PPE-only VMX misaligned helpers.
         // The ppu_may_trap_vxo<XO> console captures give each extended opcode.
-        // Facts: `docs/reference/facts/hw/ppu.md`, section `The unaligned vector accesses`.
+        // Facts: `topic:hw.ppu.unaligned_vector_accesses`.
         519 => return Ok(PpuInstruction::Lvlx { vt: rt, ra, rb }),
         551 => return Ok(PpuInstruction::Lvrx { vt: rt, ra, rb }),
         775 => return Ok(PpuInstruction::Lvlxl { vt: rt, ra, rb }),
@@ -873,7 +873,7 @@ fn decode_x31(raw: u32) -> Result<PpuInstruction, PpuDecodeError> {
                 136 => Ok(PpuInstruction::Mfctrl { rt }),
                 259 => Ok(PpuInstruction::Mfsprg3 { rt }),
                 // The reference console runs mfspr 268 and 269 as mftb and mftbu.
-                // Facts: `docs/reference/facts/hw/ppu.md`, section `PPU_SPR_MAP`.
+                // Facts: `topic:hw.ppu.ppu_spr_map`.
                 268 => Ok(PpuInstruction::Mftb { rt }),
                 269 => Ok(PpuInstruction::Mftbu { rt }),
                 // [AltiVec-PEM p:2-6 s:2.3.3 VRSAVE Register] VRSAVE is SPR 256, a user register.

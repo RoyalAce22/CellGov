@@ -250,7 +250,10 @@ fn real_of(firmware: &str, memory: &MemoryState, lpar_address: u64, length: u64)
 /// - [`is_game_os_dma_mapping`] does not hold the call;
 /// - CellGov holds no storage for the memory.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `map_device_dma_region`, `The DMA map function`, `The device's DMA map function`, `Device 0's DMA map entry at +168` and `The DMA map of devices 1 and 2 of bus 1`.
+/// Facts: `hcall:map_device_dma_region`, `topic:lv1.device_bus.dma_map_function`,
+/// `topic:lv1.device_bus.device_s_dma_map_function`,
+/// `topic:lv1.device_bus.device_0_s_dma_map_entry_at_168`,
+/// `topic:lv1.device_bus.dma_map_of_devices_1_and_2_of_bus_1`.
 pub(crate) fn map_region(
     request: &HypercallRequest,
     firmware: Option<&str>,

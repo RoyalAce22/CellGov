@@ -4,8 +4,7 @@
 //! The two handlers look up the region of r4 with one function, and check
 //! its class, its bytes from r4 and its page array in one order.
 //!
-//! Facts: `docs/reference/facts/lv1/uart.md`, sections `read_virtual_uart`
-//! and `write_virtual_uart`.
+//! Facts: `hcall:read_virtual_uart`, `hcall:write_virtual_uart`.
 
 use cellgov_ps3_abi::lv1::interrupt::region_lookup_base;
 
@@ -103,7 +102,7 @@ pub(super) fn real_address(
 /// Such a region passes the class check and the page array check of both
 /// handlers.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, section `The allocated region`.
+/// Facts: `topic:lv1.uart.allocated_region`.
 fn allocated_region(regions: &[MemoryRegion], base: u64) -> Option<&MemoryRegion> {
     regions.iter().find(|region| region.lpar_address == base)
 }

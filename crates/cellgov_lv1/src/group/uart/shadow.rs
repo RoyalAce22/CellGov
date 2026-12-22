@@ -9,8 +9,7 @@
 //! 1, lv1 gives the irq outlet to the event function. So a port's
 //! interrupt reaches the thread that the outlet's plug names.
 //!
-//! Facts: `docs/reference/facts/lv1/uart.md`, sections `The shadow` and
-//! `The interrupt status`.
+//! Facts: `topic:lv1.uart.shadow`, `topic:lv1.uart.interrupt_status`.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};

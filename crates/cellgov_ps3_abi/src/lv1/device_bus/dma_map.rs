@@ -4,12 +4,13 @@
 //! The facts come from the 4.93 `lv1.self` and the 4.93 LV2 kernel, read
 //! with `cellgov dev disasm`, and from captures of the reference console.
 //!
-//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-//! `map_device_dma_region`, `The DMA map function`,
-//! `The device's DMA map function`, `Device 0's DMA map entry at +168`,
-//! `The DMA mapping function`, `The DMA map of devices 1 and 2 of bus 1`,
-//! `The IOPTE writes of a DMA map` and
-//! ``The 4.93 kernel's call of `map_device_dma_region` ``.
+//! Facts: `hcall:map_device_dma_region`, `topic:lv1.device_bus.dma_map_function`,
+//! `topic:lv1.device_bus.device_s_dma_map_function`,
+//! `topic:lv1.device_bus.device_0_s_dma_map_entry_at_168`,
+//! `topic:lv1.device_bus.dma_mapping_function`,
+//! `topic:lv1.device_bus.dma_map_of_devices_1_and_2_of_bus_1`,
+//! `topic:lv1.device_bus.iopte_writes_of_a_dma_map`,
+//! `topic:lv1.device_bus.4_93_kernel_s_call_of_map_device_dma_region`.
 
 use std::ops::RangeInclusive;
 
@@ -21,9 +22,9 @@ use crate::lv1::status::{zero_extended, LV1_WRONG_STATE};
 /// IOPTE writes returns `LV1_RESOURCE_SHORTAGE`, and no input of the
 /// call selects that case.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-/// `map_device_dma_region`, `The DMA map function`,
-/// `The device's DMA map function` and `Device 0's DMA map entry at +168`.
+/// Facts: `hcall:map_device_dma_region`, `topic:lv1.device_bus.dma_map_function`,
+/// `topic:lv1.device_bus.device_s_dma_map_function`,
+/// `topic:lv1.device_bus.device_0_s_dma_map_entry_at_168`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DmaMapHandler {
     /// The firmware version, such as `"4.93"`.
@@ -114,9 +115,8 @@ pub const DMA_MAP_IO_BUS_ADDRESSES: RangeInclusive<u64> = 0x8000_0000..=0xFFFF_F
 ///
 /// Devices 0, 1 and 2 of bus 1 hold another value in that word.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-/// `Device 0's DMA map entry at +168` and
-/// `The DMA map of devices 1 and 2 of bus 1`.
+/// Facts: `topic:lv1.device_bus.device_0_s_dma_map_entry_at_168`,
+/// `topic:lv1.device_bus.dma_map_of_devices_1_and_2_of_bus_1`.
 pub const DMA_MAP_NO_IO_WORD: u32 = 16;
 
 /// The devices of bus 1 whose map path the lookup of bus 1 reaches:
@@ -125,8 +125,7 @@ pub const DMA_MAP_NO_IO_WORD: u32 = 16;
 /// Another device id takes another path. No capture reads the device
 /// that such a path gives.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The DMA map of devices 1 and 2 of bus 1`.
+/// Facts: `topic:lv1.device_bus.dma_map_of_devices_1_and_2_of_bus_1`.
 pub const DMA_MAP_DEVICES: [u64; 3] = [0, 1, 2];
 
 /// Whether the range check passes the `length` bytes at `bus_address`
@@ -141,8 +140,7 @@ pub const DMA_MAP_DEVICES: [u64; 3] = [0, 1, 2];
 ///
 /// lv1 adds and compares each value at 64 bits, unsigned.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The device's DMA map function`.
+/// Facts: `topic:lv1.device_bus.device_s_dma_map_function`.
 pub fn dma_map_range_free(
     region_address: u64,
     region_size: u64,
@@ -227,8 +225,7 @@ pub struct Lv1DmaRegion {
 /// holds partition 0 at +8. lv1 holds no region of its own for devices 1
 /// and 2 of bus 1.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The DMA map of devices 1 and 2 of bus 1`.
+/// Facts: `topic:lv1.device_bus.dma_map_of_devices_1_and_2_of_bus_1`.
 ///
 /// [`DMA_REGION_CAPTURE`]: super::DMA_REGION_CAPTURE
 pub const LV1_DMA_REGIONS: &[Lv1DmaRegion] = &[Lv1DmaRegion {
@@ -295,9 +292,8 @@ pub struct GameOsDmaMapping {
 /// lv1 keeps each region's list sorted by offset. The order of a list
 /// gives no order of the calls.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-/// `The DMA mapping function` and
-/// ``The 4.93 kernel's call of `map_device_dma_region` ``.
+/// Facts: `topic:lv1.device_bus.dma_mapping_function`,
+/// `topic:lv1.device_bus.4_93_kernel_s_call_of_map_device_dma_region`.
 pub const GAME_OS_DMA_MAPPINGS: &[GameOsDmaMapping] = &[
     GameOsDmaMapping {
         firmware: "4.93",
@@ -357,8 +353,7 @@ const fn kernel_page(device: u64, bus_address: u64, lpar_address: u64) -> GameOs
 /// boot of the 4.93 kernel sends the call of each row except the last
 /// two. The boot stops before it reaches those two calls.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// ``The 4.93 kernel's call of `map_device_dma_region` ``.
+/// Facts: `topic:lv1.device_bus.4_93_kernel_s_call_of_map_device_dma_region`.
 pub const GAME_OS_DMA_MAP_FLAGS: u64 = 0xE000_0000_0000_0000;
 
 /// Whether the call at `firmware` with these inputs is a row of
@@ -368,9 +363,8 @@ pub const GAME_OS_DMA_MAP_FLAGS: u64 = 0xE000_0000_0000_0000;
 /// IOPTE writes of any other call read lv1's IOMMU state, which no image
 /// read or console capture gives.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-/// `The IOPTE writes of a DMA map` and
-/// `The DMA map of devices 1 and 2 of bus 1`.
+/// Facts: `topic:lv1.device_bus.iopte_writes_of_a_dma_map`,
+/// `topic:lv1.device_bus.dma_map_of_devices_1_and_2_of_bus_1`.
 pub fn is_game_os_dma_mapping(
     firmware: &str,
     bus: u64,

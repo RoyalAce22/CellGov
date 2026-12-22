@@ -23,8 +23,7 @@
 //! CellGov models a network device with no link. No answer raises a
 //! device interrupt, sends an event on the port or writes the indicator.
 //!
-//! Facts: `docs/reference/facts/lv1/network.md`, sections
-//! `The state word` and `The teardown and the reopen`.
+//! Facts: `topic:lv1.network.state_word`, `topic:lv1.network.teardown_and_the_reopen`.
 
 mod control;
 mod disconnect_port;

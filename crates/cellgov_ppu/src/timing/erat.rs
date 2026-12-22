@@ -31,7 +31,7 @@
 //! its block, and a later cancelled touch misses it. A store to the block
 //! ends the entry's cancelled-touch mark.
 //!
-//! Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data ERAT`.
+//! Facts: `topic:hw.ppu_storage.data_erat`.
 
 use cellgov_event::UnitId;
 use cellgov_exec::DeratClass;

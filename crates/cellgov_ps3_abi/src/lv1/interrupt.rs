@@ -28,8 +28,7 @@
 //! doublewords. An r5 of 0 points the context back at lv1's own
 //! doublewords.
 //!
-//! Facts: `docs/reference/facts/lv1/interrupt.md`, sections
-//! `configure_irq_state_bitmap` and `The raise function`.
+//! Facts: `hcall:configure_irq_state_bitmap`, `topic:lv1.interrupt.raise_function`.
 
 use super::memory::REGION_SIZE_EXP_SHIFT;
 
@@ -80,8 +79,7 @@ pub const IRQ_STATUS_BYTES: u64 = 32;
 /// The offset of a bitmap's mask doublewords from the bitmap's address
 /// [OFW-4.93 lv1 a:0x2C4124].
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, section
-/// `configure_irq_state_bitmap`.
+/// Facts: `hcall:configure_irq_state_bitmap`.
 pub const IRQ_MASK_OFFSET: u64 = 32;
 
 /// The base address of the memory region that lv1 looks up for the
@@ -92,8 +90,7 @@ pub const IRQ_MASK_OFFSET: u64 = 32;
 /// exponent, or below bit 42 for an exponent of 0
 /// [OFW-4.93 lv1 a:0x2CE74C-0x2CE784].
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, section
-/// `The region lookup`.
+/// Facts: `topic:lv1.interrupt.region_lookup`.
 pub const fn region_lookup_base(address: u64) -> u64 {
     let exp = (address >> REGION_SIZE_EXP_SHIFT) & 0x3F;
     let mask = if exp == 0 {
@@ -124,8 +121,7 @@ pub const fn region_lookup_base(address: u64) -> u64 {
 /// when it runs. A failed register step leaves the PPE's doubleword at
 /// +128 set.
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, section
-/// `The register step`.
+/// Facts: `topic:lv1.interrupt.register_step`.
 pub const IRQ_STATE_BITMAP_PPE_ID_R3: u64 = 0x0000_0001_FFFF_FFFA;
 
 /// The r3 of `configure_irq_state_bitmap` for an r4 that is not below

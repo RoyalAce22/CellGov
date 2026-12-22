@@ -4,8 +4,7 @@
 //! The model answers from the regions and access entries that lv1 holds
 //! after boot. The call changes no state.
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, section
-//! `storage_get_region_acl`.
+//! Facts: `hcall:storage_get_region_acl`.
 
 use cellgov_ps3_abi::lv1::call::STORAGE_GET_REGION_ACL;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
@@ -52,8 +51,7 @@ const UNSOURCED_STATE: UnmodelledError = UnmodelledError::new(
 /// No read covers slot 42 of the storage bus object. For the object's
 /// empty list, lv1's manager function loads from the addresses 8 and 24.
 ///
-/// Facts: `docs/reference/facts/lv1/storage.md`, section
-/// `storage_get_region_acl`.
+/// Facts: `hcall:storage_get_region_acl`.
 const NOTIFICATION_DEVICE: UnmodelledError = UnmodelledError::new(
     "a storage_get_region_acl for the notification device, whose slot 42 answer no read gives",
 );

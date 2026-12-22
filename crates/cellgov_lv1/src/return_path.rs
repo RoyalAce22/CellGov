@@ -14,7 +14,8 @@
 //! what the raise does, and [`delivering_table`] gives the registers that
 //! the return leaves after a delivery.
 //!
-//! Facts: `docs/reference/facts/lv1/dispatch.md`, sections `The rfid return`, `The hrfid return` and `The external interrupt raise`.
+//! Facts: `topic:lv1.dispatch.rfid_return`, `topic:lv1.dispatch.hrfid_return`,
+//! `topic:lv1.dispatch.external_interrupt_raise`.
 
 use cellgov_ps3_abi::hw::ppu_interrupt::SRR1_INTERRUPT_INFO;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_EE, MSR_INTERRUPT_CLEARED};
@@ -245,7 +246,7 @@ pub(crate) fn table(
 /// The registers are those of [`table`], except that r11 is the vector
 /// and r12 is the new MSR.
 ///
-/// Facts: `docs/reference/facts/lv1/dispatch.md`, sections `The hrfid return` and `The external interrupt raise`.
+/// Facts: `topic:lv1.dispatch.hrfid_return`, `topic:lv1.dispatch.external_interrupt_raise`.
 pub(crate) fn delivering_table(
     problem_state: bool,
     firmware: Option<&str>,

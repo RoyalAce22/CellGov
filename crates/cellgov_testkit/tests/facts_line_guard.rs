@@ -1,11 +1,10 @@
 //! Convention guard: each `Facts:` line names facts that exist.
 //!
 //! The doc comment of an item whose reads are in the facts archive ends
-//! with a `Facts:` line. The row form names tags of `tag.tsv` and ids of
-//! `fact.tsv`, each in a code span. The older page form names a fact
-//! page, and stays valid only while that page exists. The guard reads
-//! each `Facts:` line in shipped Rust, under `docs/` and in the
-//! microtest READMEs, with the lines that continue it.
+//! with a `Facts:` line. The line names tags of `tag.tsv` and ids of
+//! `fact.tsv`, each in a code span. The guard reads each `Facts:` line
+//! in shipped Rust, under `docs/` and in the microtest READMEs, with the
+//! lines that continue it.
 
 mod common;
 
@@ -13,8 +12,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use cellgov_facts_archive::{
-    facts_line, read_tables, FactsLine, TableTexts, FACT, FACTS_PREFIX, FACT_CITATION, FACT_TAG,
-    TAG,
+    facts_line, read_tables, TableTexts, FACT, FACTS_PREFIX, FACT_CITATION, FACT_TAG, TAG,
 };
 use common::{public_text_files, read, workspace_root};
 
@@ -94,8 +92,8 @@ fn known_names(root: &Path) -> BTreeSet<String> {
 #[test]
 fn a_facts_line_is_read_with_the_lines_that_continue_it() {
     let source = "\
-//! Facts: `docs/reference/facts/lv1/network.md`, sections
-//! `net_control` and `The state word`.
+//! Facts: `hcall:net_control`,
+//! `topic:lv1.network.state_word`.
 //! The next sentence.
 
 /// Facts: `hcall:net_control`,
@@ -113,7 +111,7 @@ let note = \"Facts: `unit:ppu`.\";
     let expected: Vec<(usize, String)> = [
         (
             1,
-            "Facts: `docs/reference/facts/lv1/network.md`, sections `net_control` and `The state word`.",
+            "Facts: `hcall:net_control`, `topic:lv1.network.state_word`.",
         ),
         (5, "Facts: `hcall:net_control`, `unit:ppu`."),
         (7, "Facts: `topic:time_base`."),
@@ -130,7 +128,7 @@ let note = \"Facts: `unit:ppu`.\";
 }
 
 #[test]
-fn every_facts_line_names_a_known_fact_or_an_existing_page() {
+fn every_facts_line_names_a_known_tag_or_fact() {
     let root = workspace_root();
     let known = known_names(root);
     assert!(
@@ -149,17 +147,11 @@ fn every_facts_line_names_a_known_fact_or_an_existing_page() {
             seen += 1;
             let at = format!("  {shown}:{line}");
             match facts_line(&text) {
-                Ok(FactsLine::Rows(names)) => faults.extend(
+                Ok(names) => faults.extend(
                     names
                         .into_iter()
                         .filter(|name| !known.contains(name))
                         .map(|name| format!("{at}  `{name}` is in neither tag.tsv nor fact.tsv")),
-                ),
-                Ok(FactsLine::Pages(pages)) => faults.extend(
-                    pages
-                        .into_iter()
-                        .filter(|page| !root.join(page).is_file())
-                        .map(|page| format!("{at}  the page {page} does not exist")),
                 ),
                 Err(error) => faults.push(format!("{at}  {error}")),
             }
@@ -172,7 +164,7 @@ fn every_facts_line_names_a_known_fact_or_an_existing_page() {
     assert!(
         faults.is_empty(),
         "{} `Facts:` line(s) do not have the form ``Facts: `<tag or fact id>`, ...`` with \
-         names of docs/reference/facts/tables/, or name a fact page that does not exist:\n{}",
+         names of docs/reference/facts/tables/:\n{}",
         faults.len(),
         faults.join("\n")
     );

@@ -17,10 +17,8 @@
 //! image read gives it. The repository gives it; see
 //! [`game_os_logical_ppe_id`].
 //!
-//! Facts: `docs/reference/facts/lv1/partition.md`, sections
-//! `get_logical_ppe_id` and `The logical PPE id`. The allocator's choice
-//! of the first free id is in `docs/reference/facts/lv1/interrupt.md`,
-//! section `The port id`.
+//! Facts: `hcall:get_logical_ppe_id`, `topic:lv1.partition.logical_ppe_id`,
+//! `topic:lv1.interrupt.port_id`.
 
 use super::partition::LPAR_ID_GAME_OS;
 use super::repository::{field, first_field, lookup, RepositoryKey};
@@ -79,8 +77,7 @@ pub const LOGICAL_PPE_RECORD_CAPTURE: &str = "lv2_logical_ppe_record";
 /// The id is the first value of [`GAME_OS_PU_ID_NODE`]. The PU id and the
 /// logical PPE id are one id.
 ///
-/// Facts: `docs/reference/facts/lv1/partition.md`, section
-/// `The logical PPE id of the GameOS partition`.
+/// Facts: `topic:lv1.partition.logical_ppe_id_of_the_gameos_partition`.
 pub fn game_os_logical_ppe_id(firmware: &str) -> Option<u64> {
     lookup(&GAME_OS_PU_ID_NODE, firmware).map(|node| node.v1)
 }

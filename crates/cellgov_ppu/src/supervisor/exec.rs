@@ -102,7 +102,7 @@ fn moves_hypervisor_spr(raw: u32) -> bool {
 /// The CBEA and the CBE handbook disagree on this move, so CellGov
 /// refuses it.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_supervisor.md`, section `reserved_spr_move`, and `docs/reference/facts/hw/ppu.md`, section `PPU_SPR_MAP`.
+/// Facts: `hw.ppu_supervisor.reserved_spr_move.1`, `topic:hw.ppu.ppu_spr_map`.
 pub(crate) fn reserved_spr_move(raw: u32, state: &PpuState) -> Option<ExecuteVerdict> {
     if state.supervisor().is_none_or(|s| s.problem_state()) || raw >> 26 != 31 {
         return None;
@@ -180,7 +180,7 @@ enum MtMsr {
 ///
 /// [`PpuState::update_supervisor`] keeps MSR\[ILE\] and MSR\[LE\] at 0 whatever RS holds.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_supervisor.md`, section `move_to_msr`.
+/// Facts: `hw.ppu_supervisor.move_to_msr.1`.
 fn move_to_msr(state: &mut PpuState, rs: usize, l: bool, form: MtMsr) -> ExecuteVerdict {
     let v = state.gpr[rs];
     let changes_se = state

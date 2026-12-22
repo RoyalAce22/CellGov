@@ -21,11 +21,9 @@
 //! 109 workers write no word there, and the 107 worker writes only the
 //! word of r4. The other registers hold data that lv1 does not set.
 //!
-//! Facts: `docs/reference/facts/lv1/partition.md`, sections
-//! `comm_dev_logical_console_construct`,
-//! `comm_dev_logical_console_destruct`, `comm_dev_logical_console_send`,
-//! `comm_dev_logical_console_flush`, `The console call workers` and
-//! `The memory call thunk`.
+//! Facts: `hcall:comm_dev_logical_console_construct`, `hcall:comm_dev_logical_console_destruct`,
+//! `hcall:comm_dev_logical_console_send`, `hcall:comm_dev_logical_console_flush`,
+//! `topic:lv1.partition.console_call_workers`, `lv1.partition.memory_call_thunk.1`.
 
 use super::call::{LOGICAL_CONSOLE_CONSTRUCT, LOGICAL_CONSOLE_FLUSH, LOGICAL_CONSOLE_SEND};
 

@@ -6,9 +6,8 @@
 //! request of the partition, and then the word of its open slot. The
 //! 4.93 kernel sends the call again until r3 is not 0.
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, sections
-//! `storage_get_async_status`, `The status method of the storage bus` and
-//! `The 4.93 kernel's call of storage_get_async_status`.
+//! Facts: `hcall:storage_get_async_status`, `topic:lv1.storage.status_method_of_the_storage_bus`,
+//! `topic:lv1.storage.4_93_kernel_s_call_of_storage_get_async_status`.
 
 use super::status::{LV1_NO_ENTRY, LV1_WRONG_STATE};
 

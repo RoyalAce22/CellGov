@@ -5,8 +5,8 @@
 //! external interrupt handler calls the function that the IIC object
 //! gives for the interrupt's source. lv1's poll of the device interrupt
 //! controller, the function for source 11, gives a bound outlet its
-//! event; see `docs/reference/facts/lv1/interrupt.md`, section
-//! `A device interrupt's node`. No image read gives these facts:
+//! event; see the facts of `topic:lv1.interrupt.a_device_interrupt_s_node`.
+//! No image read gives these facts:
 //! - the source that a device interrupt has at the IIC, and so which
 //!   function the IIC object gives for it;
 //! - which hardware thread the IIC sends a device interrupt to.
@@ -16,7 +16,7 @@
 //! event has no caller, so a running thread of the outlet's plug gets an
 //! interprocessor interrupt; see [`crate::interprocessor`].
 //!
-//! Facts: `docs/reference/facts/lv1/dispatch.md`, section `The device interrupt`.
+//! Facts: `topic:lv1.dispatch.device_interrupt`.
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;

@@ -7,8 +7,7 @@
 //! `net_control` and `net_set_interrupt_mask` read it through
 //! [`state_word`].
 //!
-//! Facts: `docs/reference/facts/lv1/network.md`, sections
-//! `The state word` and `The teardown and the reopen`.
+//! Facts: `topic:lv1.network.state_word`, `topic:lv1.network.teardown_and_the_reopen`.
 
 use super::indicator::NETWORK_DEVICE;
 use super::NetworkState;
@@ -16,8 +15,7 @@ use crate::group::device_bus::DeviceBusState;
 
 /// The network device's state word as the model knows it.
 ///
-/// Facts: `docs/reference/facts/lv1/network.md`, section
-/// `The teardown and the reopen`.
+/// Facts: `topic:lv1.network.teardown_and_the_reopen`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum StateWord {
     /// The word is 2: the partition holds the device open, and the open's

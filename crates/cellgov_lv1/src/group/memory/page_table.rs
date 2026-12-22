@@ -431,8 +431,7 @@ pub(super) fn doubleword0_at(
 /// group. It reads no doubleword 1, no byte of the written slot and no
 /// entry after the first duplicate.
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `The duplicate search of write_htab_entry`.
+/// Facts: `topic:lv1.memory.duplicate_search_of_write_htab_entry`.
 ///
 /// # Errors
 ///
@@ -500,10 +499,8 @@ struct Regions<'a> {
 /// storage holds. Each other page must lie in CellGov's storage. CellGov
 /// refuses a page that lies in an MMIO mapping and in another region.
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, sections
-/// `write_htab_entry` and `The region function`;
-/// `docs/reference/facts/lv1/device_bus.md`, section
-/// `The MMIO address function`.
+/// Facts: `hcall:write_htab_entry`, `topic:lv1.memory.region_function`,
+/// `topic:lv1.device_bus.mmio_address_function`.
 fn real_page(
     firmware: &str,
     regions: Regions<'_>,

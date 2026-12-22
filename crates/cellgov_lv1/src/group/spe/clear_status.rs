@@ -69,8 +69,7 @@ fn status(r3: u64) -> HypercallDisposition {
 /// - r3 names no object that CellGov holds;
 /// - the SPE is not type 1, whose doubleword at +184 no read gives.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `clear_spe_interrupt_status` and `destruct_logical_spe`.
+/// Facts: `hcall:clear_spe_interrupt_status`, `hcall:destruct_logical_spe`.
 pub(crate) fn clear_status(
     request: &HypercallRequest,
     firmware: Option<&str>,

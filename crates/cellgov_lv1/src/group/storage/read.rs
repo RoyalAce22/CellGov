@@ -6,8 +6,8 @@
 //! storage write's completion function, which sends the event on the
 //! partition's port. When no device is left to report, the read waits.
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, sections `storage_read`,
-//! `The notification read` and `The device report`.
+//! Facts: `hcall:storage_read`, `topic:lv1.storage.notification_read`,
+//! `topic:lv1.storage.device_report`.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::{ByteRange, GuestAddr};

@@ -63,7 +63,7 @@ pub const RECENT_PCS: usize = 8;
 /// hypervisor, decides. Thread 1 waits in the kernel's claim-word spin
 /// until thread 0 releases it.
 ///
-/// Facts: `docs/reference/facts/hw/ppu.md`, section `ENABLED_THREADS`.
+/// Facts: `topic:hw.ppu.enabled_threads`.
 const ENABLED_THREADS: u32 = CTRL_TE_THREAD0 | CTRL_TE_THREAD1;
 
 /// The CTRL value that hardware thread `thread` reads while its sibling
@@ -443,7 +443,7 @@ fn route_device_lines(rt: &mut Runtime, firmware: &str) -> Result<(), KernelRunE
 /// - that address is not 0;
 /// - the PPU refuses the resources.
 ///
-/// Facts: `docs/reference/facts/hw/ppu.md`, section `kernel_partition`.
+/// Facts: `topic:hw.ppu.kernel_partition`.
 pub fn kernel_partition(firmware: &str) -> Result<Partition, KernelRunError> {
     let size = real_mode_size(firmware).ok_or_else(|| KernelRunError::NoRealModeSize {
         firmware: firmware.to_owned(),

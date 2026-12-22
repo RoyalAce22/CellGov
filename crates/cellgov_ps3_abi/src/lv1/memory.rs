@@ -17,10 +17,8 @@
 //! takes the next counter value. It fails with no address after
 //! 2^(42 - e) attempts.
 //!
-//! Facts: `docs/reference/facts/lv1/memory.md`, section
-//! `The steps of the region function`, and
-//! `docs/reference/facts/lv1/device_bus.md`, section
-//! `The MMIO address function`.
+//! Facts: `topic:lv1.memory.steps_of_the_region_function`,
+//! `topic:lv1.device_bus.mmio_address_function`.
 
 /// The bit position of a region's size exponent in its logical partition
 /// address.
@@ -33,8 +31,7 @@ pub const REGION_SIZE_EXP_SHIFT: u32 = 42;
 ///
 /// For a size that is not a power of two, the exponent rounds up.
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `The size exponent of a region`.
+/// Facts: `topic:lv1.memory.size_exponent_of_a_region`.
 pub const fn region_size_exp(size: u64) -> Option<u32> {
     match size {
         0 => None,
@@ -98,8 +95,7 @@ pub const fn region_address(size: u64, counter: u64) -> Option<u64> {
 /// The kernel creates no region before its first allocation. The value
 /// is also the counter's value at the partition's start.
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `The GameOS region counter at boot`.
+/// Facts: `topic:lv1.memory.gameos_region_counter_at_boot`.
 pub const GAME_OS_REGION_COUNTER_AT_BOOT: &[(&str, u64)] = &[("4.93", 2)];
 
 /// The GameOS region counter at the partition's start at the firmware
@@ -243,11 +239,8 @@ pub const ALLOCATE_MEMORY_FLAGS_R3: u64 = 0x0000_0008_FFFF_FFEF;
 /// entry and descriptor in the reference console's lv1, and its tests
 /// read these citations from this doc.
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `The allocated memory region`; `docs/reference/facts/lv1/uart.md`,
-/// section `The allocated region`; and
-/// `docs/reference/facts/lv1/device_bus.md`, section
-/// `The MMIO memory region`.
+/// Facts: `topic:lv1.memory.allocated_memory_region`, `topic:lv1.uart.allocated_region`,
+/// `topic:lv1.device_bus.mmio_memory_region`.
 pub const WRITE_HTAB_ALLOCATED_PAGE_SIZE_R3: u64 = 0x0000_0008_FFFF_FFFB;
 
 #[cfg(test)]

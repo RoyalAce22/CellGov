@@ -21,8 +21,7 @@
 //! has the bit of argument register rN in its high word: bit 32 for r3,
 //! bit 33 for r4, and so on up to bit 38 for r9.
 //!
-//! Facts: `docs/reference/facts/lv1/spe.md`, one section for each
-//! hypercall or handler path.
+//! Facts: `topic:lv1.spe`.
 
 use crate::lv1::status::{zero_extended, LV1_ACCESS_VIOLATION};
 
@@ -57,9 +56,8 @@ pub struct ConstructLogicalSpeHandler {
 /// When checks 1 to 3 pass, r7 of the answer is 0. r4 to r9 of a failed
 /// call are stack values that no source gives. r10 returns 0.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `The handler of construct_logical_spe` and
-/// `The worker of construct_logical_spe`.
+/// Facts: `topic:lv1.spe.handler_of_construct_logical_spe`,
+/// `topic:lv1.spe.worker_of_construct_logical_spe`.
 pub const CONSTRUCT_LOGICAL_SPE_HANDLERS: &[ConstructLogicalSpeHandler] =
     &[ConstructLogicalSpeHandler {
         firmware: "4.93",
@@ -138,9 +136,8 @@ pub struct ConstructLogicalSpeWorker {
 /// - `LV1_RESOURCE_SHORTAGE` (-2) for a failed allocation, a nonzero
 ///   status of the SPE constructor, or a region that lv1 cannot create.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `The id of a new SPE`, `The type 0 and type 2 workers` and
-/// `The type 1 worker`.
+/// Facts: `topic:lv1.spe.id_of_a_new_spe`, `topic:lv1.spe.type_0_and_type_2_workers`,
+/// `topic:lv1.spe.type_1_worker`.
 pub const CONSTRUCT_LOGICAL_SPE_WORKERS: &[ConstructLogicalSpeWorker] = &[
     ConstructLogicalSpeWorker {
         firmware: "4.93",
@@ -178,8 +175,7 @@ pub fn construct_logical_spe_worker(
 /// The type 0 worker gives this value twice to the function that
 /// constructs the SPE [OFW-4.93 lv1 a:0x2FB7B8-0x2FB7D8].
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `destruct_logical_spe` and `The state words of a new SPE`.
+/// Facts: `hcall:destruct_logical_spe`, `topic:lv1.spe.state_words_of_a_new_spe`.
 pub const LOGICAL_SPE_TYPE_0_STATE: u64 = 0x0001_0000_0000_0000;
 
 /// The doubleword at +192 and at +184 of a type 2 SPE after
@@ -196,8 +192,7 @@ pub const LOGICAL_SPE_TYPE_2_STATE: u64 = 0x0003_0000_0000_0000;
 /// The area takes a free value of the partition's region counter, and
 /// the shadow page takes the next free value, as for `allocate_memory`.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, section
-/// `The regions of a type 1 SPE`.
+/// Facts: `topic:lv1.spe.regions_of_a_type_1_spe`.
 pub const LOGICAL_SPE_AREA_SIZE: u64 = 0x8_0000;
 
 /// The offset in the area of the problem state area
@@ -215,8 +210,7 @@ pub const LOGICAL_SPE_PRIV2_OFFSET: u64 = 0x6_0000;
 /// The writer searches for a duplicate entry before the translation
 /// checks the page size.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections `The shadow page`
-/// and `The translation of a shadow page`.
+/// Facts: `topic:lv1.spe.shadow_page`, `topic:lv1.spe.translation_of_a_shadow_page`.
 pub const WRITE_HTAB_SHADOW_PAGE_SIZE_R3: u64 = 0x0000_0008_FFFF_FFFB;
 
 /// The r3 of `write_htab_entry` for a valid entry whose page lies in a
@@ -226,8 +220,7 @@ pub const WRITE_HTAB_SHADOW_PAGE_SIZE_R3: u64 = 0x0000_0008_FFFF_FFFB;
 ///
 /// See [`super::page_table::read_only`] for the flag.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, section
-/// `The translation of a shadow page`.
+/// Facts: `topic:lv1.spe.translation_of_a_shadow_page`.
 pub const WRITE_HTAB_SHADOW_WRITABLE_R3: u64 = zero_extended(LV1_ACCESS_VIOLATION);
 
 /// The r3 of `write_htab_entry` for a valid entry whose page lies in the
@@ -239,8 +232,7 @@ pub const WRITE_HTAB_SHADOW_WRITABLE_R3: u64 = zero_extended(LV1_ACCESS_VIOLATIO
 /// and the read only flag. So this r3 holds for each flag, and for each
 /// page size that passes the writer's large page checks.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, section `A dead SPE region`,
-/// and `docs/reference/facts/lv1/memory.md`, section `The region teardown`.
+/// Facts: `topic:lv1.spe.a_dead_spe_region`, `topic:lv1.memory.region_teardown`.
 pub const WRITE_HTAB_DEAD_SPE_REGION_R3: u64 = zero_extended(LV1_ACCESS_VIOLATION);
 
 /// The handler of hypercall 78 in one firmware's lv1.
@@ -276,10 +268,9 @@ pub struct SpeIrqOutletHandler {
 /// r4 of a failed call is a stack value that no source gives. r5 to r10
 /// return 0.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `get_spe_irq_outlet`, `The irq outlets of a type 1 SPE`,
-/// `An irq outlet in connect_irq_plug_ext` and
-/// `The worker of get_spe_irq_outlet`.
+/// Facts: `hcall:get_spe_irq_outlet`, `topic:lv1.spe.irq_outlets_of_a_type_1_spe`,
+/// `topic:lv1.spe.an_irq_outlet_in_connect_irq_plug_ext`,
+/// `topic:lv1.spe.worker_of_get_spe_irq_outlet`.
 pub const SPE_IRQ_OUTLET_HANDLERS: &[SpeIrqOutletHandler] = &[SpeIrqOutletHandler {
     firmware: "4.93",
     handler: 0x2FC968,
@@ -336,11 +327,10 @@ pub struct SpeTransitionNotifierHandler {
 /// call function on its doubleword at +184; see
 /// [`logical_spe_constructed_flags`] and [`SPE_CALL_BUSY_BITS`].
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `set_spe_transition_notifier`,
-/// `The worker of set_spe_transition_notifier`,
-/// `The objects that the transition notifier accepts` and
-/// `The transition notifier method`.
+/// Facts: `hcall:set_spe_transition_notifier`,
+/// `topic:lv1.spe.worker_of_set_spe_transition_notifier`,
+/// `topic:lv1.spe.objects_that_the_transition_notifier_accepts`,
+/// `topic:lv1.spe.transition_notifier_method`.
 pub const SPE_TRANSITION_NOTIFIER_HANDLERS: &[SpeTransitionNotifierHandler] =
     &[SpeTransitionNotifierHandler {
         firmware: "4.93",
@@ -390,9 +380,8 @@ pub struct SpeRunTimeoutHandler {
 /// limit in time base ticks, and 0 is no limit. r4 to r10 of the answer
 /// are 0 on each path.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `The worker of logical_spu_set_run_timeout` and
-/// `The run timeout of a type 1 SPE`.
+/// Facts: `topic:lv1.spe.worker_of_logical_spu_set_run_timeout`,
+/// `topic:lv1.spe.run_timeout_of_a_type_1_spe`.
 pub const SPE_RUN_TIMEOUT_HANDLERS: &[SpeRunTimeoutHandler] = &[SpeRunTimeoutHandler {
     firmware: "4.93",
     handler: 0x31BD54,
@@ -430,8 +419,7 @@ pub struct EnableLogicalSpeHandler {
 /// [`ENABLE_LOGICAL_SPE_STATE`]. Otherwise it gives r4 to the SPE's
 /// method and returns the method's r3. r4 to r10 of the answer are 0.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, section
-/// `The handler of enable_logical_spe`.
+/// Facts: `topic:lv1.spe.handler_of_enable_logical_spe`.
 pub const ENABLE_LOGICAL_SPE_HANDLERS: &[EnableLogicalSpeHandler] = &[EnableLogicalSpeHandler {
     firmware: "4.93",
     handler: 0x2FD394,
@@ -450,8 +438,7 @@ pub fn enable_logical_spe_handler(firmware: &str) -> Option<&'static EnableLogic
 /// The type 1 worker gives the SPE constructor this value in r7
 /// [OFW-4.93 lv1 a:0x315928-0x315948].
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `destruct_logical_spe` and `The state words of a new SPE`.
+/// Facts: `hcall:destruct_logical_spe`, `topic:lv1.spe.state_words_of_a_new_spe`.
 pub const LOGICAL_SPE_TYPE_1_STATE: u64 = 0x0002_0000_0000_0000;
 
 /// The doubleword at +192 that `enable_logical_spe` requires of an SPE
@@ -485,9 +472,8 @@ pub struct DestructLogicalSpeHandler {
 /// transition notifier, drops the port reference and tears down the
 /// SPE's regions. r4 to r10 of the answer are 0.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `destruct_logical_spe`, `The type 1 teardown's regions` and
-/// `The handler of destruct_logical_spe`.
+/// Facts: `hcall:destruct_logical_spe`, `topic:lv1.spe.type_1_teardown_s_regions`,
+/// `topic:lv1.spe.handler_of_destruct_logical_spe`.
 pub const DESTRUCT_LOGICAL_SPE_HANDLERS: &[DestructLogicalSpeHandler] =
     &[DestructLogicalSpeHandler {
         firmware: "4.93",
@@ -535,9 +521,8 @@ pub const SET_SPE_TRANSITION_NOTIFIER_SPE_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FF
 /// An irq outlet gets this r3. It has the class of a port, and a word at
 /// +136 that differs from the port's word; see [`super::io_irq_outlet`].
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `The worker of set_spe_transition_notifier` and
-/// `The objects that the transition notifier accepts`.
+/// Facts: `topic:lv1.spe.worker_of_set_spe_transition_notifier`,
+/// `topic:lv1.spe.objects_that_the_transition_notifier_accepts`.
 pub const SET_SPE_TRANSITION_NOTIFIER_PORT_NO_ENTRY_R3: u64 = 0x0000_0004_FFFF_FFFA;
 
 /// The handler of hypercall 61 in one firmware's lv1.
@@ -569,9 +554,8 @@ pub struct SpeInterruptMaskHandler {
 /// the mask and returns 0. The mask of each class starts at 0. r4 to r10
 /// of the answer are 0 on each path.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `The worker of set_spe_interrupt_mask`, `The interrupt mask method`
-/// and `The interrupt object of an irq outlet`.
+/// Facts: `topic:lv1.spe.worker_of_set_spe_interrupt_mask`, `topic:lv1.spe.interrupt_mask_method`,
+/// `topic:lv1.spe.interrupt_object_of_an_irq_outlet`.
 pub const SPE_INTERRUPT_MASK_HANDLERS: &[SpeInterruptMaskHandler] = &[SpeInterruptMaskHandler {
     firmware: "4.93",
     handler: 0x2FE570,
@@ -633,9 +617,7 @@ pub struct ClearSpeInterruptStatusHandler {
 /// [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`]. r4 to r10 of the answer
 /// are 0.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `clear_spe_interrupt_status` and
-/// `The worker of clear_spe_interrupt_status`.
+/// Facts: `hcall:clear_spe_interrupt_status`, `topic:lv1.spe.worker_of_clear_spe_interrupt_status`.
 pub const CLEAR_SPE_INTERRUPT_STATUS_HANDLERS: &[ClearSpeInterruptStatusHandler] =
     &[ClearSpeInterruptStatusHandler {
         firmware: "4.93",
@@ -672,8 +654,7 @@ pub const CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT: u64 = 0x0000_0001_0000_0000;
 /// The type 1 worker gives the SPE constructor this value in r8
 /// [OFW-4.93 lv1 a:0x315928-0x315948].
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, section
-/// `destruct_logical_spe`.
+/// Facts: `hcall:destruct_logical_spe`.
 pub const LOGICAL_SPE_TYPE_1_FLAGS: u64 = 0x0002_0000_0000_0000;
 
 /// The doubleword at +184 of a type 1 SPE after its start method.
@@ -683,8 +664,7 @@ pub const LOGICAL_SPE_TYPE_1_FLAGS: u64 = 0x0002_0000_0000_0000;
 /// worker of hypercall 99 calls the start method, and the method acts
 /// only on an SPE that holds [`LOGICAL_SPE_TYPE_1_FLAGS`].
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `clear_spe_interrupt_status` and `The start method of a type 1 SPE`.
+/// Facts: `hcall:clear_spe_interrupt_status`, `topic:lv1.spe.start_method_of_a_type_1_spe`.
 pub const LOGICAL_SPE_TYPE_1_STARTED_FLAGS: u64 = 0x0002_0002_0000_0000;
 
 /// The doubleword at +184 of a type 1 SPE that the SPE scheduler runs
@@ -693,8 +673,7 @@ pub const LOGICAL_SPE_TYPE_1_STARTED_FLAGS: u64 = 0x0002_0002_0000_0000;
 /// The scheduler stores it only on an SPE from one of its two run lists,
 /// and only the start method adds an SPE to those lists.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `clear_spe_interrupt_status` and `The start method of a type 1 SPE`.
+/// Facts: `hcall:clear_spe_interrupt_status`, `topic:lv1.spe.start_method_of_a_type_1_spe`.
 pub const LOGICAL_SPE_TYPE_1_RUNNING_FLAGS: u64 = 0x0002_0003_0000_0000;
 
 /// Bits 25 to 27 of the doubleword at +184 of an SPE. lv1's call function
@@ -758,8 +737,7 @@ const TYPE_0_SC: u64 = 0x8000_0000_0003_56dc;
 /// The 4.93 kernel's type 0 call that got the spe id `id`, whose outlets
 /// took the next three ids.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `The id of a new SPE` and `The type 0 and type 2 workers`.
+/// Facts: `topic:lv1.spe.id_of_a_new_spe`, `topic:lv1.spe.type_0_and_type_2_workers`.
 const fn type_0_call(id: u64) -> GameOsSpeCall {
     GameOsSpeCall {
         sc: TYPE_0_SC,
@@ -781,9 +759,8 @@ const fn type_0_call(id: u64) -> GameOsSpeCall {
 ///   type 0 calls. Each call took four ids: the SPE's and its three
 ///   outlets'.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `construct_logical_spe` and
-/// `The 4.93 kernel's calls of construct_logical_spe`.
+/// Facts: `hcall:construct_logical_spe`,
+/// `topic:lv1.spe.4_93_kernel_s_calls_of_construct_logical_spe`.
 pub const GAME_OS_SPE_CALLS: &[GameOsSpeCalls] = &[GameOsSpeCalls {
     firmware: "4.93",
     calls: &[

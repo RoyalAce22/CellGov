@@ -15,8 +15,7 @@
 //! - "The vector's entry" is the entry of lv1's hypercall vector, which
 //!   zeroes the return slots before the handler runs.
 //!
-//! Facts: `docs/reference/facts/lv1/uart.md`, one section for each
-//! hypercall, handler path and service.
+//! Facts: `topic:lv1.uart`.
 
 mod port;
 mod service;

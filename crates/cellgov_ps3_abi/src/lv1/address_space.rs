@@ -24,9 +24,8 @@
 //! The handler sets the address space of the PPE object that the calling
 //! thread's lv1 context names [OFW-4.93 lv1 a:0x2EB26C].
 //!
-//! Facts: `docs/reference/facts/lv1/memory.md`, sections
-//! `construct_virtual_address_space` and `The GameOS boot address space`,
-//! and `docs/reference/facts/lv1/dispatch.md`, section `The sc vector`.
+//! Facts: `hcall:construct_virtual_address_space`, `topic:lv1.memory.gameos_boot_address_space`,
+//! `topic:lv1.dispatch.sc_vector`.
 
 /// The handlers of hypercalls 2 and 7 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,8 +80,7 @@ pub const fn htab_size_exp(r3: u64) -> Option<u64> {
 /// The page table size, in bytes, that `construct_virtual_address_space`
 /// returns in r5 for the exponent `exp`: 2^`exp` [OFW-4.93 lv1 a:0x2EC6C0].
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `construct_virtual_address_space`.
+/// Facts: `hcall:construct_virtual_address_space`.
 pub const fn htab_size(exp: u64) -> u64 {
     1 << exp
 }
@@ -124,8 +122,7 @@ pub fn page_shifts_accepted(count: u64, shifts: u64) -> bool {
 /// zero-extended, when lv1 cannot allocate the address space or its page
 /// table [OFW-4.93 lv1 a:0x2EC780].
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `construct_virtual_address_space`.
+/// Facts: `hcall:construct_virtual_address_space`.
 pub const CONSTRUCT_VAS_HTAB_SIZE_EXP_R3: u64 = 0x0000_0001_FFFF_FFEF;
 
 /// The r3 of `construct_virtual_address_space` for a page size count
@@ -148,8 +145,7 @@ pub const VAS_BOOT_RECORD_CAPTURE: &str = "lv2_vas_boot_record";
 /// no image read gives it. At 4.93 the capture
 /// [`VAS_BOOT_RECORD_CAPTURE`] reads it from the kernel's record.
 ///
-/// Facts: `docs/reference/facts/lv1/memory.md`, section
-/// `The GameOS boot address space`.
+/// Facts: `topic:lv1.memory.gameos_boot_address_space`.
 pub const GAME_OS_BOOT_VAS_ID: &[(&str, u64)] = &[("4.93", 2)];
 
 /// The vas id of the GameOS kernel's boot address space at the firmware

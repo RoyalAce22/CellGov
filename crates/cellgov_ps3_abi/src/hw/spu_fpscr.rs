@@ -29,7 +29,7 @@ pub const FPSCR_DBZ_FIRST: u32 = 116;
 
 /// Every defined FPSCR bit; `fscrrd` reads each other bit as zero.
 ///
-/// Facts: `docs/reference/facts/hw/spu.md`, section `FPSCR_DEFINED`.
+/// Facts: `topic:hw.spu.fpscr_defined`.
 pub const FPSCR_DEFINED: u128 = fpscr_field(FPSCR_RN_FIRST[0], 4)
     | fpscr_field(FPSCR_SINGLE_FIRST[0], 3)
     | fpscr_field(FPSCR_SINGLE_FIRST[1], 3)

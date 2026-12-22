@@ -92,7 +92,7 @@ impl LaneValue for IoIrqBinding {
 ///
 /// One interrupt id holds one outlet.
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, section `construct_io_irq_outlet`.
+/// Facts: `hcall:construct_io_irq_outlet`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct IoIrqBindingState {
     outlets: BTreeMap<u64, u64>,
@@ -157,7 +157,7 @@ impl IoIrqBindingState {
 /// keeps the new outlet's object id. No object of the hypervisor holds
 /// that id, and it changes the ids of later objects.
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, section `construct_io_irq_outlet`.
+/// Facts: `hcall:construct_io_irq_outlet`.
 pub(crate) fn construct_and_bind(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -291,9 +291,7 @@ pub(crate) fn construct_outlet(
 ///
 /// `uart_outlet` is the virtual UART's irq outlet, which r3 can name too.
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, section
-/// `destruct_io_irq_outlet`; `docs/reference/facts/lv1/uart.md`, section
-/// `The irq outlet`.
+/// Facts: `hcall:destruct_io_irq_outlet`, `topic:lv1.uart.irq_outlet`.
 pub(crate) fn destruct_outlet(
     request: &HypercallRequest,
     firmware: Option<&str>,

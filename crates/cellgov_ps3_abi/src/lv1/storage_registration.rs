@@ -9,8 +9,7 @@
 //! [OFW-4.93 lv1 a:0x25B6F0-0x25B7C8], which no path of the registration
 //! enters.
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, section
-//! `The registration`.
+//! Facts: `topic:lv1.storage.registration`.
 
 use super::partition::LPAR_ID_PME;
 use super::repository::{field, first_field, RepositoryKey};
@@ -433,8 +432,7 @@ const fn node(key: RepositoryKey, v1: u64, v2: u64) -> WrittenNode {
 /// `num_dev` is v1 of `bus.4.num_dev`. Each node holds v2 = 0
 /// [OFW-4.93 lv1 a:0x2380B8-0x2380C4].
 ///
-/// Facts: `docs/reference/facts/lv1/storage.md`, section
-/// `The registration`.
+/// Facts: `topic:lv1.storage.registration`.
 fn bus_nodes(num_dev: u64) -> [WrittenNode; 3] {
     [
         node(bus_key(b"id"), STORAGE_BUS_ID, 0),

@@ -8,8 +8,8 @@
 //! manager's header has the same size and different fields; see
 //! `super::system_manager`.
 //!
-//! Facts: `docs/reference/facts/lv1/uart.md`, sections
-//! `The dispatcher manager's requests` and `The system manager's requests`.
+//! Facts: `topic:lv1.uart.dispatcher_manager_s_requests`,
+//! `topic:lv1.uart.system_manager_s_requests`.
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::uart::{

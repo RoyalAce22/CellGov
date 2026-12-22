@@ -55,8 +55,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - r3 names no SPE that the hypervisor holds;
 /// - no source gives the outlet ids of the SPE at `firmware`.
 ///
-/// Facts: `docs/reference/facts/lv1/spe.md`, sections
-/// `get_spe_irq_outlet` and `destruct_logical_spe`.
+/// Facts: `hcall:get_spe_irq_outlet`, `hcall:destruct_logical_spe`.
 pub(crate) fn irq_outlet(
     request: &HypercallRequest,
     firmware: Option<&str>,

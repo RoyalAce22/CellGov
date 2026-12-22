@@ -4,7 +4,7 @@
 //! This module is data only. The timebase scheduler hooks and the
 //! reservation table live in `cellgov_time` and `cellgov_sync`.
 //!
-//! Facts: `docs/reference/facts/hw/ppu.md`.
+//! Facts: `unit:ppu`.
 
 /// PPU timebase register frequency in Hz. Reported by
 /// `sys_time_get_timebase_frequency` and used to convert between
@@ -13,7 +13,7 @@
 /// The reference console's `sys_time_get_timebase_frequency` returns
 /// this value (`lv2_timer_time_tty`).
 ///
-/// Facts: `docs/reference/facts/hw/ppu.md`, section `CELL_PPU_TIMEBASE_HZ`.
+/// Facts: `topic:hw.ppu.cell_ppu_timebase_hz`.
 pub const CELL_PPU_TIMEBASE_HZ: u64 = 79_800_000;
 
 /// The time base at guest time 0: CellGov's choice.
@@ -25,7 +25,7 @@ pub const CELL_PPU_TIMEBASE_HZ: u64 = 79_800_000;
 /// time since its own start. The reference console counts from power-on
 /// (`ppu_timebase_reads`).
 ///
-/// Facts: `docs/reference/facts/hw/ppu.md`, section `PPU_TIME_BASE_ORIGIN`.
+/// Facts: `topic:hw.ppu.ppu_time_base_origin`.
 pub const PPU_TIME_BASE_ORIGIN: u64 = 0;
 
 /// The value of BP_VR, the CBEA-compliant processor version register, on
@@ -35,7 +35,7 @@ pub const PPU_TIME_BASE_ORIGIN: u64 = 0;
 ///
 /// The console capture `lv2_repository_boot_nodes` reads this value.
 ///
-/// Facts: `docs/reference/facts/hw/ppu.md`, section `CELL_BP_VR`.
+/// Facts: `topic:hw.ppu.cell_bp_vr`.
 pub const CELL_BP_VR: u32 = 0x0000_2100;
 
 /// Gives the effective-address offset of the PowerPC System Call interrupt vector.
@@ -57,7 +57,7 @@ pub const PPE_HARDWARE_THREADS: usize = 2;
 ///
 /// The reference console agrees (`ppu_granule_nan`).
 ///
-/// Facts: `docs/reference/facts/hw/ppu.md`, section `RESERVATION_LINE_BYTES`.
+/// Facts: `topic:hw.ppu.reservation_line_bytes`.
 pub const RESERVATION_LINE_BYTES: u64 = 128;
 
 /// `dcbz` block size on the Cell PPU: the implementation's data cache
@@ -68,7 +68,7 @@ pub const RESERVATION_LINE_BYTES: u64 = 128;
 ///
 /// The reference console agrees (`ppu_granule_nan`).
 ///
-/// Facts: `docs/reference/facts/hw/ppu.md`, section `DCBZ_BLOCK_BYTES`.
+/// Facts: `hw.ppu.dcbz_block_bytes.1`.
 pub const DCBZ_BLOCK_BYTES: usize = 128;
 
 /// Number of PPU general-purpose registers (r0..r31).
@@ -112,7 +112,7 @@ pub const VSCR_SAT: u32 = 0x0000_0001;
 /// The reference console reads every reserved bit back as 0
 /// (`ppu_vscr_sat`).
 ///
-/// Facts: `docs/reference/facts/hw/ppu.md`, section `VSCR_DEFINED_BITS`.
+/// Facts: `topic:hw.ppu.vscr_defined_bits`.
 pub const VSCR_DEFINED_BITS: u32 = VSCR_NJ | VSCR_SAT;
 
 /// The VSCR of a PPU thread at its first instruction.
@@ -144,7 +144,7 @@ pub struct UserMsr {
     ///
     /// `ppu_user_msr` shows it on the main thread and on a created thread.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu.md`, section `UserMsr`.
+    /// Facts: `topic:hw.ppu.usermsr`.
     pub sf: bool,
     /// Problem state.
     ///
@@ -176,7 +176,7 @@ pub struct UserMsr {
     ///
     /// Both threads of `ppu_user_msr` run in Ignore Exceptions mode.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu.md`, section `UserMsr`.
+    /// Facts: `topic:hw.ppu.usermsr`.
     pub fe0: bool,
     /// Floating-point exception mode bit 1. See [`UserMsr::fe0`].
     pub fe1: bool,

@@ -146,7 +146,8 @@ impl HypercallAnswer {
     /// fewer words leaves lv1's own stack data in the rest, and CellGov
     /// does not model that data.
     ///
-    /// Facts: `docs/reference/facts/lv1/dispatch.md`, sections `The sc vector` and `The hrfid return`; `docs/reference/facts/lv1/device_bus.md`, section `allocate_io_segment`.
+    /// Facts: `topic:lv1.dispatch.sc_vector`, `topic:lv1.dispatch.hrfid_return`,
+    /// `hcall:allocate_io_segment`.
     pub fn lv1_status<const N: usize>(r3: u64, outputs: [u64; N]) -> Self {
         const { assert!(N <= MAX_OUTPUTS as usize, "more outputs than r4 to r10") };
         let mut registers = OutputRegisters::default();

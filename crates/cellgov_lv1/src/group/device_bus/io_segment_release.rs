@@ -64,7 +64,7 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - no lv1 image read shows the worker for `firmware`;
 /// - the segment is above 7.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `release_io_segment` and `The I/O segment release function`.
+/// Facts: `hcall:release_io_segment`, `topic:lv1.device_bus.i_o_segment_release_function`.
 pub(crate) fn release_segment(
     request: &HypercallRequest,
     firmware: Option<&str>,

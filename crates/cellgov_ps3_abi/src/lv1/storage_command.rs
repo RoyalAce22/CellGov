@@ -6,10 +6,9 @@
 //! The reply's status and the three words of a controller query come
 //! from the controller, and no lv1 image read gives them.
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, sections
-//! `storage_send_device_command`, `The device of type 5`,
-//! `The request method`, `The command dispatcher`, `The controller query`
-//! and `The controller query's state after boot`.
+//! Facts: `hcall:storage_send_device_command`, `topic:lv1.storage.device_of_type_5`,
+//! `topic:lv1.storage.request_method`, `topic:lv1.storage.command_dispatcher`,
+//! `topic:lv1.storage.controller_query`, `topic:lv1.storage.controller_query_s_state_after_boot`.
 
 use super::status::{
     LV1_BUSY, LV1_DENIED_BY_POLICY, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY, LV1_WRONG_STATE,

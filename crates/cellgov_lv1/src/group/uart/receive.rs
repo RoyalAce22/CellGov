@@ -5,7 +5,7 @@
 //! `read_virtual_uart` reads the bytes in the order that they came, and
 //! lv1's status function counts them.
 //!
-//! Facts: `docs/reference/facts/lv1/uart.md`, section `The dispatcher manager`.
+//! Facts: `topic:lv1.uart.dispatcher_manager`.
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 

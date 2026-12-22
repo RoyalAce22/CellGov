@@ -1,6 +1,6 @@
 //! The costs of a load or store whose bytes cross a 32-byte L1 sector.
 //!
-//! Facts: `docs/reference/facts/hw/ppu_storage.md`, section `L1 sectors`.
+//! Facts: `topic:hw.ppu_storage.l1_sectors`.
 
 /// The bytes of one L1 data-cache sector.
 ///

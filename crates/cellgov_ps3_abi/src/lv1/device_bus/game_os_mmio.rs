@@ -7,8 +7,7 @@
 //! and [`MMIO_DEVICE_2_CAPTURE`] give lv1's record of each call; see
 //! [`GAME_OS_MMIO_MAPPINGS`].
 //!
-//! Facts: `docs/reference/facts/lv1/device_bus.md`, section
-//! `The 4.93 kernel's boot calls of map_device_mmio_region`.
+//! Facts: `topic:lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region`.
 
 /// The MMIO mapping that the console's lv1 made for one call of the
 /// GameOS kernel's boot.
@@ -47,8 +46,7 @@ pub struct GameOsMmioMapping {
 /// of the region counter values 7 to 10 in the encoding of
 /// [`crate::lv1::memory`].
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
-/// `The 4.93 kernel's boot calls of map_device_mmio_region`.
+/// Facts: `topic:lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region`.
 pub const GAME_OS_MMIO_MAPPINGS: &[GameOsMmioMapping] = &[
     GameOsMmioMapping {
         firmware: "4.93",

@@ -47,7 +47,7 @@ pub const PPU_VMX_SIMPLE_LATENCY_CYCLES: u64 = 4;
 /// The next `mfvscr` waits at issue for the older one to complete. The
 /// value comes from the `ppu_issue_vscr` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSCR moves`.
+/// Facts: `topic:hw.ppu_timing.vscr_moves`.
 pub const PPU_MFVSCR_LATENCY_CYCLES: u64 = 40;
 
 /// The cycles from an `mfvscr` to a dependent instruction.
@@ -56,7 +56,7 @@ pub const PPU_MFVSCR_LATENCY_CYCLES: u64 = 40;
 ///
 /// The value comes from the `ppu_issue_vscr` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSCR moves`.
+/// Facts: `topic:hw.ppu_timing.vscr_moves`.
 pub const PPU_MFVSCR_RESULT_CYCLES: u64 = 23;
 
 /// The cycles from an `mfvscr` to the first younger instruction that can
@@ -67,7 +67,7 @@ pub const PPU_MFVSCR_RESULT_CYCLES: u64 = 23;
 ///
 /// The value comes from the `ppu_issue_mfvscr_younger` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSCR moves`.
+/// Facts: `topic:hw.ppu_timing.vscr_moves`.
 pub const PPU_MFVSCR_YOUNGER_HOLD_CYCLES: u64 = 20;
 
 /// The cycles from the cycle a vector-scalar op runs to the cycle it
@@ -78,7 +78,7 @@ pub const PPU_MFVSCR_YOUNGER_HOLD_CYCLES: u64 = 20;
 ///
 /// The value comes from the `ppu_issue_mfvscr_gap` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSCR moves`.
+/// Facts: `topic:hw.ppu_timing.vscr_moves`.
 pub const PPU_MFVSCR_VSU_COMPLETE_CYCLES: u64 = 21;
 
 /// The cycles from the cycle a fixed-point store issues to the cycle it
@@ -89,7 +89,7 @@ pub const PPU_MFVSCR_VSU_COMPLETE_CYCLES: u64 = 21;
 ///
 /// The value comes from the `ppu_issue_store_drain_distance` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSCR moves`.
+/// Facts: `topic:hw.ppu_timing.vscr_moves`.
 pub const PPU_MFVSCR_STORE_WAIT_CYCLES: u64 = 12;
 
 /// The cycles from the cycle a vector store issues to the cycle it
@@ -97,7 +97,7 @@ pub const PPU_MFVSCR_STORE_WAIT_CYCLES: u64 = 12;
 ///
 /// The value comes from the `ppu_issue_store_drain_distance` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSCR moves`.
+/// Facts: `topic:hw.ppu_timing.vscr_moves`.
 pub const PPU_MFVSCR_VECTOR_STORE_WAIT_CYCLES: u64 = 21;
 
 /// The cycles from the cycle a floating-point store issues to the cycle
@@ -106,7 +106,7 @@ pub const PPU_MFVSCR_VECTOR_STORE_WAIT_CYCLES: u64 = 21;
 /// The value comes from the `ppu_issue_store_drain_distance` and
 /// `ppu_issue_fp_store_vscr` captures.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSCR moves`.
+/// Facts: `topic:hw.ppu_timing.vscr_moves`.
 pub const PPU_MFVSCR_FP_STORE_WAIT_CYCLES: u64 = 32;
 
 /// The fewest cycles between two stores completing, for a younger
@@ -120,7 +120,7 @@ pub const PPU_MFVSCR_STORE_GAP_CYCLES: u64 = 1;
 /// [`PPU_MFVSCR_STORE_WAIT_CYCLES`] for a fixed-point store. The value
 /// comes from the `ppu_issue_mfvscr_stores` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSCR moves`.
+/// Facts: `topic:hw.ppu_timing.vscr_moves`.
 pub const PPU_MFVSCR_QUEUED_STORE_CYCLES: u64 = 3;
 
 /// The cycles a store takes to complete, for a younger `mfvscr`, in
@@ -129,7 +129,7 @@ pub const PPU_MFVSCR_QUEUED_STORE_CYCLES: u64 = 3;
 ///
 /// The value comes from the `ppu_issue_mfvscr_stores` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSCR moves`.
+/// Facts: `topic:hw.ppu_timing.vscr_moves`.
 pub const PPU_MFVSCR_SAME_DOUBLEWORD_CYCLES: u64 = 4;
 
 /// The cycles an `mtvscr` holds its unit, so the next `mtvscr` waits
@@ -139,7 +139,7 @@ pub const PPU_MFVSCR_SAME_DOUBLEWORD_CYCLES: u64 = 4;
 ///
 /// The value comes from the `ppu_issue_vscr` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSCR moves`.
+/// Facts: `topic:hw.ppu_timing.vscr_moves`.
 pub const PPU_MTVSCR_HOLD_CYCLES: u64 = 42;
 
 /// The cycles from an `mtvscr` to the first younger vector-scalar
@@ -149,7 +149,7 @@ pub const PPU_MTVSCR_HOLD_CYCLES: u64 = 42;
 ///
 /// The value comes from the `ppu_issue_vscr` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSCR moves`.
+/// Facts: `topic:hw.ppu_timing.vscr_moves`.
 pub const PPU_MTVSCR_YOUNGER_VSU_CYCLES: u64 = 56;
 
 /// The cycles from a vector reciprocal estimate to a dependent

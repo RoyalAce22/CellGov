@@ -9,7 +9,7 @@
 /// cycles to half a percent: the empty `bdnz` loop, eight independent
 /// `addi` and eight dependent L1 loads.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The time base`.
+/// Facts: `topic:hw.ppu_timing.time_base`.
 pub const PPU_CYCLES_PER_TB_TICK: u64 = 40;
 
 /// The cycles from the fetch that holds a predicted-taken branch to the
@@ -26,7 +26,7 @@ pub const PPU_TAKEN_BRANCH_FETCH_CYCLES: u64 = 8;
 ///
 /// The value comes from the `ppu_issue_timing` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Fetch`.
+/// Facts: `topic:hw.ppu_timing.fetch`.
 pub const PPU_NOT_TAKEN_BRANCH_FETCH_CYCLES: u64 = 4;
 
 /// The cycles from a fixed-point `add` to a dependent one.
@@ -47,7 +47,7 @@ pub const PPU_MULLD_LATENCY_CYCLES: u64 = 14;
 /// A dependent instruction refetches while the divide runs. The value
 /// comes from the `ppu_issue_timing` capture.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The fixed-point unit`.
+/// Facts: `topic:hw.ppu_timing.fixed_point_unit`.
 pub const PPU_DIVIDE_REFETCH_CYCLES: u64 = 10;
 
 /// The cycles from a double-precision `fadd` or `fmadd` to a dependent one.

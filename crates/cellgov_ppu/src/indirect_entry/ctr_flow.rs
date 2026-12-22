@@ -1631,7 +1631,7 @@ impl<'a> CtrFlow<'a> {
 /// lv1 can write CTR before control returns. The next word gets `ctr`
 /// and also a value that the scan cannot prove.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, section `Hypercall return and CTR`.
+/// Facts: `topic:hw.ppu_branch.hypercall_return_and_ctr`.
 fn after_hypercall(ctr: &Ctr) -> Ctr {
     let mut after = ctr.clone();
     after.join(&Ctr::lost());
@@ -1675,7 +1675,7 @@ fn taken(address: u64, raw: u32, bo: u8, ctr: &Ctr) -> Ctr {
 /// [PPC-Book1 p:24 s:2.4] A `bc` with BO bit 2 at 0 decrements CTR.
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 ///
-/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Branch on a decremented CTR` and `Branch target address`.
+/// Facts: `hw.ppu_branch.branch_on_a_decremented_ctr.1`, `hw.ppu_branch.branch_target_address.1`.
 fn branched(address: u64, raw: u32, bo: u8, link: bool, ctr: &Ctr) -> Option<Ctr> {
     if !falls_through(bo, link) {
         return None;

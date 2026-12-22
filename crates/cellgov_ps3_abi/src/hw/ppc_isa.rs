@@ -6,7 +6,7 @@
 //! stack walker use them. Decode and disassembly live in `cellgov_ppu`;
 //! this module is data only.
 //!
-//! Facts: `docs/reference/facts/hw/ppu.md`, section `Floating point`.
+//! Facts: `topic:hw.ppu.floating_point`.
 
 /// Full encoding of `blr` (branch to link register). Used as a
 /// terminator in synthetic test ELFs and as a marker in stack walks.

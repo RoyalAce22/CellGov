@@ -14,18 +14,18 @@
 //! source shows the value of a name that the default text does not give,
 //! or a value of the block that comes before the default text.
 //!
-//! Facts: `docs/reference/facts/lv1/gpu.md`, sections `The settings table`,
-//! `The settings lookup`, `The settings insert`, `The settings parse`,
-//! `The settings load` and `The default text`.
+//! Facts: `topic:lv1.gpu.settings_table`, `topic:lv1.gpu.settings_lookup`,
+//! `lv1.gpu.settings_insert.1`, `topic:lv1.gpu.settings_parse`, `topic:lv1.gpu.settings_load`,
+//! `topic:lv1.gpu.default_text`.
 
 /// The value of `sys.lv1.rsxenable` in lv1's default text.
 ///
-/// Facts: `docs/reference/facts/lv1/gpu.md`, section `The default text`.
+/// Facts: `topic:lv1.gpu.default_text`.
 pub const DEFAULT_RSX_ENABLE: u64 = 3;
 
 /// The value of `sys.lv1.rsxdebug` in lv1's default text.
 ///
-/// Facts: `docs/reference/facts/lv1/gpu.md`, section `The default text`.
+/// Facts: `topic:lv1.gpu.default_text`.
 pub const DEFAULT_RSX_DEBUG: u64 = 0;
 
 /// The value of the GPU boot mode when the settings table holds no

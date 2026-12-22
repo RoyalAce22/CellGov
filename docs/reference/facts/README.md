@@ -138,12 +138,18 @@ other reverse-engineered fact is a row here: the order of a handler's
 checks, the offsets that it reads, the inputs of a kernel call, and the
 reads behind a value.
 
-## The fact pages
+## The converted facts
 
-The pages under [lv1/](lv1/README.md) and [hw/](hw/README.md) hold the
-facts that predate the tables. Their facts move into rows, and no new
-page is written. A `Facts:` line that names a page and its sections
-stays valid only while the page exists.
+The facts that predate the tables were markdown pages, one page to a
+hypercall group or a hardware unit, and are now rows. Their ids have
+the form `<area>.<page>.<section>.<n>`, and their tags follow the page
+and the section:
+
+- a hardware page is the tag `unit:<page>`, such as `unit:ppu_storage`;
+- an lv1 page is the tag `topic:lv1.<page>`, such as `topic:lv1.uart`;
+- a section of one hypercall is the tag `hcall:<name>`;
+- any other section is the tag `topic:<area>.<page>.<section>`, with
+  the section's heading as its description.
 
 ## Building a database
 

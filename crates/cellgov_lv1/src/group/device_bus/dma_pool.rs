@@ -19,7 +19,12 @@
 //! - Each block takes one segment. The model answers no region of more
 //!   than a segment, which would make a larger block.
 //!
-//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections `The bus address release of the close entry`, `The segment give-back of the close entry`, `The segment owner`, `The owner's event 3`, `The DMA region pool of each device`, `The I/O segments of the DMA region allocators` and `The DMA block search`.
+//! Facts: `topic:lv1.device_bus.bus_address_release_of_the_close_entry`,
+//! `topic:lv1.device_bus.segment_give_back_of_the_close_entry`,
+//! `topic:lv1.device_bus.segment_owner`, `topic:lv1.device_bus.owner_s_event_3`,
+//! `topic:lv1.device_bus.dma_region_pool_of_each_device`,
+//! `topic:lv1.device_bus.i_o_segments_of_the_dma_region_allocators`,
+//! `topic:lv1.device_bus.dma_block_search`.
 
 use cellgov_ps3_abi::lv1::device_bus::{
     dma_block_size, dma_page_size, dma_region_rounded_size, DmaAllocator, DMA_BLOCK_SIZE_MAX,
@@ -88,7 +93,7 @@ impl Block {
     ///
     /// The region at offset 0 is the region that made the block.
     ///
-    /// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `The DMA block search` and `A new DMA block`.
+    /// Facts: `topic:lv1.device_bus.dma_block_search`, `topic:lv1.device_bus.a_new_dma_block`.
     fn size(&self, scale: u64) -> Option<u64> {
         match self.entries.first() {
             Some(&(0, size)) => dma_block_size(size, self.page_shift, scale),
@@ -231,7 +236,8 @@ pub(crate) fn refill_address(
 /// makes a new block at the first segment of the range, whatever the
 /// size.
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections `The first use of a DMA allocator`, `A new DMA block` and `The I/O segments of the DMA region allocators`.
+/// Facts: `lv1.device_bus.first_use_of_a_dma_allocator.1`, `topic:lv1.device_bus.a_new_dma_block`,
+/// `topic:lv1.device_bus.i_o_segments_of_the_dma_region_allocators`.
 ///
 /// # Errors
 ///

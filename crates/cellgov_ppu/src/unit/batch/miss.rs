@@ -162,7 +162,7 @@ impl PpuExecutionUnit {
             // A store that caching-inhibited storage refuses at any
             // alignment reaches this arm at the alignment interrupt. It is
             // not misaligned, so its searches keep their R writes.
-            // Facts: `docs/reference/facts/hw/ppu_translation.md`, section `Reference and change bits`.
+            // Facts: `topic:hw.ppu_translation.reference_and_change_bits`.
             Some(
                 PpuInterrupt::Alignment { store: true, .. }
                 | PpuInterrupt::DataStorage { store: true, .. }

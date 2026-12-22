@@ -11,8 +11,8 @@
 //! The answer to a read of one or more bytes writes them to the caller's
 //! buffer, and carries the bytes that the receive buffer still holds.
 //!
-//! Facts: `docs/reference/facts/lv1/uart.md`, sections `The read function`,
-//! `The dispatcher manager` and `The system manager`.
+//! Facts: `topic:lv1.uart.read_function`, `topic:lv1.uart.dispatcher_manager`,
+//! `topic:lv1.uart.system_manager`.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -135,8 +135,7 @@ struct Checked<'a> {
 /// byte. A call that passes the checks for a service port gets r3 = 0 and
 /// r4 = 0.
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, sections `read_virtual_uart`
-/// and `The read function`.
+/// Facts: `hcall:read_virtual_uart`, `topic:lv1.uart.read_function`.
 fn read_with(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -280,8 +279,8 @@ fn empty_read(request: &HypercallRequest, checked: &Checked<'_>) -> HypercallDis
 /// - CellGov's storage does not hold the caller's buffer;
 /// - the status step after the read refuses; see [`shadow::status_step`].
 ///
-/// Facts: `docs/reference/facts/lv1/uart.md`, sections `read_virtual_uart`,
-/// `The read function`, `A read of 0 bytes` and `The interrupt status`.
+/// Facts: `hcall:read_virtual_uart`, `topic:lv1.uart.read_function`,
+/// `topic:lv1.uart.a_read_of_0_bytes`, `topic:lv1.uart.interrupt_status`.
 fn received_read(
     request: &HypercallRequest,
     input: &ReadInput<'_>,

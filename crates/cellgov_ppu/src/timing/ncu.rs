@@ -18,7 +18,7 @@
 //! captures time these accesses to RSX local memory, which libgcm maps
 //! caching-inhibited.
 //!
-//! Facts: `docs/reference/facts/hw/ppu_storage.md`, section `Caching-inhibited accesses`.
+//! Facts: `topic:hw.ppu_storage.caching_inhibited_accesses`.
 
 use cellgov_ps3_abi::hw::ppu_issue as k;
 
@@ -60,7 +60,7 @@ impl Ncu {
     /// [`k::PPU_STORE_DRAIN_CYCLES`] more. The `ppu_issue_derat_inhibited`
     /// capture checks the hold.
     ///
-    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `Caching-inhibited accesses`.
+    /// Facts: `topic:hw.ppu_storage.caching_inhibited_accesses`.
     pub(crate) fn store(&mut self, t: u64) {
         self.held = self.data > t;
         self.fenced = self.held && self.release != self.data;

@@ -733,7 +733,7 @@ fn classify_insn(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         // '0000' is implemented as '0000'; the TH(0) = '1' forms set up
         // or stop a data stream, which the model leaves out. The
         // `ppu_issue_touch_forms` capture checks these forms.
-        // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
+        // Facts: `topic:hw.ppu_storage.data_prefetch_engine`.
         I::Dcbt { ra, rb, th } if th & 0b1000 == 0 => {
             let ea = ea_x(state, ra, rb);
             one(Op::on(unit::LSU)
@@ -747,7 +747,7 @@ fn classify_insn(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         }
         // [CBE-Handbook p:145 s:6.1.6.2] dcbtst behaves as dcbt with TH = '0000'.
         // The `ppu_issue_touch_forms` capture checks the TH = '1010' form.
-        // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
+        // Facts: `topic:hw.ppu_storage.data_prefetch_engine`.
         I::Dcbtst { ra, rb, .. } => {
             let ea = ea_x(state, ra, rb);
             one(Op::on(unit::LSU)
@@ -793,7 +793,7 @@ fn classify_insn(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         // [CBE-Handbook p:723 s:A.1.2] the table gives an `eieio` no hold at
         // issue and no drain of the store queue. The
         // `ppu_issue_store_miss_eieio` capture checks it.
-        // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `Storage barriers`.
+        // Facts: `topic:hw.ppu_storage.storage_barriers`.
         I::Eieio => one(Op::on(unit::LSU).kind(Kind::Eieio)),
         I::Isync => one(Op::on(unit::LSU).kind(Kind::Barrier(Barrier::Isync))),
     }

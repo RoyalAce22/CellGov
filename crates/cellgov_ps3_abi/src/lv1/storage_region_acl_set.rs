@@ -5,8 +5,7 @@
 //! The call never changes region 0. After a change of an entry, lv1
 //! writes the device's region table, and r4 returns the write's tag.
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, sections
-//! `storage_set_region_acl` and `The region manager's set function`.
+//! Facts: `hcall:storage_set_region_acl`, `topic:lv1.storage.region_manager_s_set_function`.
 
 use core::ops::RangeInclusive;
 

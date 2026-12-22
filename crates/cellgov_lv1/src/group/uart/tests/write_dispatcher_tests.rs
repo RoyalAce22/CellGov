@@ -90,8 +90,7 @@ const REQUEST_ADDRESS: u64 = 0x0049_7940;
 /// The header that the 4.93 kernel sends first in CellGov's boot: tag 0,
 /// service 0x19000, 0x38 request bytes and 0x38 reply bytes. The kernel's
 /// header function builds it [OFW-4.93 lv2_kernel a:0x80000000002121f4];
-/// see `docs/reference/facts/lv1/uart.md`, section
-/// `The kernel's first dispatcher request`.
+/// see the facts of `topic:lv1.uart.kernel_s_first_dispatcher_request`.
 const KERNEL_HEADER: [u8; 16] = header(0x19000, 0x38);
 
 /// A header with tag 0 for `service`, with `request_bytes` request bytes

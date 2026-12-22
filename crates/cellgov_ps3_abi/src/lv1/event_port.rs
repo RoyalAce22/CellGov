@@ -30,11 +30,10 @@
 //! calls on that connection depend on each reference that lv1 holds to
 //! the port.
 //!
-//! Facts: `docs/reference/facts/lv1/interrupt.md`, sections
-//! `construct_event_receive_port`, `The port id`, `The port fields`,
-//! `The reads of a port by later calls`, `destruct_event_receive_port`,
-//! `The destroy function of a port` and
-//! `The connection of a destroyed port`.
+//! Facts: `hcall:construct_event_receive_port`, `topic:lv1.interrupt.port_id`,
+//! `topic:lv1.interrupt.port_fields`, `topic:lv1.interrupt.reads_of_a_port_by_later_calls`,
+//! `hcall:destruct_event_receive_port`, `topic:lv1.interrupt.destroy_function_of_a_port`,
+//! `topic:lv1.interrupt.connection_of_a_destroyed_port`.
 
 use crate::lv1::status::{zero_extended, LV1_NO_ENTRY};
 
@@ -183,8 +182,7 @@ const fn call(thread: u8, sc: u64, id: u64) -> GameOsPortCall {
 /// make the calls there on thread 0. A later call there finds each id
 /// held, and the hypervisor refuses it.
 ///
-/// Facts: `docs/reference/facts/lv1/interrupt.md`, section
-/// ``The 4.93 kernel's calls of `construct_event_receive_port` ``.
+/// Facts: `topic:lv1.interrupt.4_93_kernel_s_calls_of_construct_event_receive_port`.
 pub const GAME_OS_PORT_CALLS: &[GameOsPortCalls] = &[GameOsPortCalls {
     firmware: "4.93",
     calls: &[

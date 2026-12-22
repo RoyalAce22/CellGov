@@ -1,32 +1,32 @@
 //! The facts of `close_device`.
 //!
-//! The close function runs the access check that
-//! `docs/reference/facts/lv1/network.md`, section `The access check`,
-//! describes. The check runs before each step that changes state. A close
-//! of a device that the caller does not hold open changes nothing.
+//! The close function runs the access check that the facts of
+//! `topic:lv1.network.access_check` describe. The check runs before each
+//! step that changes state. A close of a device that the caller does not
+//! hold open changes nothing.
 //!
 //! For devices 0, 1 and 2 of bus 1, the close entry of device 0 does the
 //! close. It removes the caller's DMA mappings, frees the caller's DMA
 //! regions and removes the caller's MMIO mappings. After the close, the
 //! device's DMA pool is in its state before the partition's first
 //! allocate, and the next allocates give the same addresses again. The
-//! close of device 0 also tears down the network device, as
-//! `docs/reference/facts/lv1/network.md`, section
-//! `The teardown and the reopen`, describes.
+//! close of device 0 also tears down the network device, as the facts of
+//! `topic:lv1.network.teardown_and_the_reopen` describe.
 //!
 //! The close of the storage bus reads the state of the storage devices.
 //!
-//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-//! `close_device`, `The close function`, `The close of bus 1 device 0`,
-//! `The close hook of the network device`,
-//! `The teardown steps of the network device`,
-//! `The close entry of bus 1 device 0`,
-//! `The DMA unmap step of the close entry`,
-//! `The DMA free step of the close entry`,
-//! `The bus address release of the close entry`,
-//! `The segment give-back of the close entry`, `The segment owner`,
-//! `The owner's event 3`, `The close of bus 1 devices 1 and 2` and
-//! `The close of the storage bus`.
+//! Facts: `hcall:close_device`, `topic:lv1.device_bus.close_function`,
+//! `topic:lv1.device_bus.close_of_bus_1_device_0`,
+//! `topic:lv1.device_bus.close_hook_of_the_network_device`,
+//! `topic:lv1.device_bus.teardown_steps_of_the_network_device`,
+//! `topic:lv1.device_bus.close_entry_of_bus_1_device_0`,
+//! `topic:lv1.device_bus.dma_unmap_step_of_the_close_entry`,
+//! `topic:lv1.device_bus.dma_free_step_of_the_close_entry`,
+//! `topic:lv1.device_bus.bus_address_release_of_the_close_entry`,
+//! `topic:lv1.device_bus.segment_give_back_of_the_close_entry`,
+//! `topic:lv1.device_bus.segment_owner`, `topic:lv1.device_bus.owner_s_event_3`,
+//! `topic:lv1.device_bus.close_of_bus_1_devices_1_and_2`,
+//! `topic:lv1.device_bus.close_of_the_storage_bus`.
 
 use super::open::OPEN_DEVICE_BUS_MAX;
 use super::storage_bus::storage_bus_device_absent;
@@ -91,8 +91,7 @@ pub const CLOSE_DEVICE_NOT_OPEN_R3: u64 = zero_extended(LV1_WRONG_STATE);
 ///    it [OFW-4.93 lv1 a:0x2364E8-0x2364F4]
 ///    [OFW-4.93 lv1 a:0x236554-0x236558].
 ///
-/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
-/// `close_device` and `The close function`.
+/// Facts: `hcall:close_device`, `topic:lv1.device_bus.close_function`.
 ///
 /// [`STORAGE_BUS`]: super::STORAGE_BUS
 pub const fn close_device_check_r3(bus: u64, device: u64) -> Option<u64> {

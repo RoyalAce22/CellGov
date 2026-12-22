@@ -6,7 +6,7 @@
 //! CellGov models hardware table-lookup mode only (LPCR\[TL\] = 0), so the
 //! software table-lookup case of the Handbook does not occur.
 //!
-//! Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The table lookup of a touch`.
+//! Facts: `topic:hw.ppu_storage.table_lookup_of_a_touch`.
 
 use super::regions::RegionTable;
 use crate::mmu::Access;

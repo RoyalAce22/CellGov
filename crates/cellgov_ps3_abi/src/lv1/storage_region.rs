@@ -5,9 +5,8 @@
 //! No read covers the write methods of slot 41, which write the region
 //! table to the device.
 //!
-//! Facts: `docs/reference/facts/lv1/storage.md`, sections
-//! `storage_create_region`, `The region manager's create function` and
-//! `The region table write`.
+//! Facts: `hcall:storage_create_region`, `topic:lv1.storage.region_manager_s_create_function`,
+//! `topic:lv1.storage.region_table_write`.
 
 use super::status::{
     LV1_CONDITION_NOT_SATISFIED, LV1_DENIED_BY_POLICY, LV1_DUPLICATE_ENTRY,
@@ -225,8 +224,7 @@ const DEVICE_4_REGIONS: &[ManagedRegion] = &[
 /// At 4.93 the files of [`CREATE_REGION_CAPTURE`] give each value. Slot
 /// 42 answers false for devices 0 and 2, and true for devices 1, 3 and 4.
 ///
-/// Facts: `docs/reference/facts/lv1/storage.md`, section
-/// `The region managers after boot`.
+/// Facts: `topic:lv1.storage.region_managers_after_boot`.
 pub const REGION_MANAGERS: &[RegionManagers] = &[RegionManagers {
     firmware: &["4.93"],
     game_os_policy_passes: true,

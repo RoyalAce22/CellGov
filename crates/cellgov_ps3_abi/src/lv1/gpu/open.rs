@@ -32,9 +32,8 @@
 //! depend on r3, because the owner word and the table slot do not depend
 //! on it.
 //!
-//! Facts: `docs/reference/facts/lv1/gpu.md`, sections `gpu_open`,
-//! `The open function`, `The GPU object table`, `The GPU state word` and
-//! ``The 4.93 kernel's calls of `gpu_open` ``.
+//! Facts: `hcall:gpu_open`, `topic:lv1.gpu.open_function`, `topic:lv1.gpu.gpu_object_table`,
+//! `topic:lv1.gpu.gpu_state_word`, `topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_open`.
 
 use crate::lv1::status::{zero_extended, LV1_BUSY, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 
@@ -83,14 +82,14 @@ pub const GPU_OPEN_RSX_ENABLE_MIN: u64 = 2;
 ///
 /// The handler returns it only when the first-open byte is clear.
 ///
-/// Facts: `docs/reference/facts/lv1/gpu.md`, section `The open function`.
+/// Facts: `topic:lv1.gpu.open_function`.
 pub const GPU_OPEN_DISABLED_R3: u64 = zero_extended(LV1_NO_ENTRY);
 
 /// The value of the GPU owner word while no partition holds the GPU open.
 ///
 /// The open function compares the word with it [OFW-4.93 lv1 a:0x20C5B8].
 ///
-/// Facts: `docs/reference/facts/lv1/gpu.md`, section `The open function`.
+/// Facts: `topic:lv1.gpu.open_function`.
 pub const GPU_NO_OWNER: u32 = 255;
 
 /// The r3 when a partition holds the GPU open: `LV1_BUSY` (-9),
@@ -102,7 +101,7 @@ pub const GPU_OPEN_BUSY_R3: u64 = zero_extended(LV1_BUSY);
 /// The open function takes a partition word of 15 or less
 /// [OFW-4.93 lv1 a:0x20C5C0-0x20C5C8].
 ///
-/// Facts: `docs/reference/facts/lv1/gpu.md`, section `The GPU object table`.
+/// Facts: `topic:lv1.gpu.gpu_object_table`.
 pub const GPU_SLOTS: u64 = 16;
 
 /// The r3 for a partition word not below [`GPU_SLOTS`], or for a slot that
