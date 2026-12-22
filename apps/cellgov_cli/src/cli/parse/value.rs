@@ -76,12 +76,7 @@ pub(crate) fn checkpoint(
     cellgov_boot::manifest::CheckpointTrigger::parse_cli_value(value)
 }
 
-/// Refuse an empty entry, which a leading, trailing or doubled comma
-/// leaves behind.
-///
-/// clap splits the comma list on `value_delimiter` before a
-/// `value_parser` sees it, so an empty entry arrives here as an empty
-/// value.
+/// Clap passes an empty value for a leading, trailing or doubled comma.
 fn reject_empty_entry(entry: &str) -> Result<(), CliArgError> {
     if entry.is_empty() {
         return Err(CliArgError::EmptyCsvEntry);

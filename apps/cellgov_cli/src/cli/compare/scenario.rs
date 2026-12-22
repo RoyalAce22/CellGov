@@ -14,7 +14,6 @@ use crate::cli::parse::OutputFormat;
 /// comparison skips the hashes.
 pub(super) const EXIT_SCHEME_MISMATCH: i32 = exit_codes::command_specific(32);
 
-/// The exit status a comparison classification gives.
 pub(super) fn classification_exit(classification: Classification) -> i32 {
     match classification {
         Classification::SchemeMismatch => EXIT_SCHEME_MISMATCH,
@@ -45,11 +44,7 @@ pub(super) fn require_determinism(
     Ok(run.observation)
 }
 
-/// Report a run's first LV2 host invariant break, the line every
-/// driver reports. `explore` reports through this same helper.
-///
-/// The line goes to stderr so it survives a `--format json` run, whose
-/// stdout a reader parses.
+/// Reports the first LV2 host invariant break to stderr so JSON stdout stays parseable.
 pub(in crate::cli) fn report_first_invariant_break(line: Option<&str>) {
     if let Some(line) = line {
         eprintln!("warning: {line}");
@@ -76,11 +71,8 @@ pub(super) fn determinism_exit_status(e: &DeterminismError) -> i32 {
     }
 }
 
-/// `regions` must match what the `--against-baseline` run observes with.
-///
-/// A comparison matches regions by name. A baseline saved without the
-/// caller's regions reads every region the compare run captures as a
-/// divergence.
+/// Use the same region names, address spaces, addresses, and lengths as
+/// the `--against-baseline` invocation. Memory comparisons pair regions by name.
 pub(super) fn save_baseline(
     factory: &dyn Fn() -> ScenarioFixture,
     name: &str,

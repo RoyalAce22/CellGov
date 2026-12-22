@@ -9,14 +9,8 @@ use super::options::BenchOptions;
 use crate::paths::{boot_anchor_path, workspace_root};
 use cellgov_boot::manifest::CellKey;
 
-/// Why this invocation cannot be held against the cell's committed
-/// anchor.
-///
-/// The anchor is measured by `dev record-anchors`, which boots the cell
-/// under what its manifest row declares and nothing else. An override
-/// that moves the trajectory yields a legitimately different run, so
-/// gating it would report a regression that is not one; those overrides
-/// are [`BenchOptions::trajectory_overrides`].
+/// Gives the reasons a run cannot use an anchor measured with the cell's manifest settings.
+/// See [`BenchOptions::trajectory_overrides`] for overrides that change those settings.
 pub(super) fn incomparable_reasons(opts: &BenchOptions<'_>) -> Vec<String> {
     let mut reasons = Vec::new();
     if let Some(dir) = opts.selection.firmware_dir {

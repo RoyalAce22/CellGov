@@ -1,5 +1,4 @@
-//! One measured boot: prepare, drive the step loop, emit the witness
-//! block, and report the result line the parent reads.
+//! Drives one measured boot and prints the result that its parent reads.
 
 use std::time::Instant;
 
@@ -21,18 +20,14 @@ pub enum BenchBootError {
     /// The optional state-trace write failed.
     #[error("boot bench: writing state trace to {path}: {source}")]
     StateTrace {
-        /// The output path the command received.
         path: String,
-        /// The host write failure.
         #[source]
         source: std::io::Error,
     },
     /// The optional load-profile write failed.
     #[error("boot bench: writing load profile to {path}: {source}")]
     LoadProfile {
-        /// The output path the command received.
         path: String,
-        /// The host write failure.
         #[source]
         source: std::io::Error,
     },
@@ -176,7 +171,6 @@ fn bench_boot(
     })
 }
 
-/// The load profiles of every PPU unit, summed.
 fn load_summary(rt: &cellgov_core::Runtime) -> cellgov_ppu::profile::LoadSummary {
     let mut summary = cellgov_ppu::profile::LoadSummary::default();
     for (_, unit) in rt.registry().iter() {

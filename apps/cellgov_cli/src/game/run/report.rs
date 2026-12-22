@@ -1,7 +1,4 @@
-//! The console report a finished `boot run` prints.
-//!
-//! Each block has a formatter that returns lines and a printer that
-//! picks the stream. Only the printers touch a console.
+//! Formats `boot run` report blocks as lines before the printers select a stream.
 
 use std::time::{Duration, Instant};
 
@@ -18,7 +15,6 @@ fn percent(part: u64, total: u64) -> f64 {
     }
 }
 
-/// What each startup stage cost, as reported lines.
 pub(super) fn startup_timing_lines(t: &StartupTimings) -> Vec<String> {
     vec![
         "startup timing:".to_string(),
@@ -109,7 +105,6 @@ pub(super) fn step_profile_lines(t: &StepTiming, t_loop: Duration, steps: usize)
     out
 }
 
-/// One adjacent-instruction pair, as its tally row names it.
 pub(super) struct InsnPair(pub &'static str, pub &'static str);
 
 impl std::fmt::Display for InsnPair {
@@ -192,12 +187,10 @@ impl RunSpans {
         })
     }
 
-    /// Close the prepare span.
     pub(super) fn mark_prepared(&mut self) {
         self.prepared = Instant::now();
     }
 
-    /// Close the step-loop span.
     pub(super) fn mark_stepped(&mut self) {
         self.stepped = Instant::now();
     }
@@ -220,14 +213,12 @@ impl RunSpans {
     }
 }
 
-/// Print `lines` to stdout, one per line.
 pub(super) fn print_out(lines: &[String]) {
     for line in lines {
         println!("{line}");
     }
 }
 
-/// Print `lines` to stderr, one per line.
 pub(super) fn print_err(lines: &[String]) {
     for line in lines {
         eprintln!("{line}");

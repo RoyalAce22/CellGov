@@ -1,18 +1,5 @@
-//! Reads a cell's committed artifacts and holds each file against the
-//! cell it sits in.
-//!
-//! ENOENT on a declared cell is an absence: the cell renders as
-//! unrecorded. Every other failure is typed, so a corrupt file reads
-//! differently from a missing one.
-//!
-//! A summary file states both halves of the cell it was measured at.
-//! The loader refuses a file that:
-//!
-//! - states a firmware or game version its cell directory does not
-//!   name,
-//! - states a run under a boot override,
-//! - sits in a cell the manifest does not declare,
-//! - sits at a path that names no cell.
+//! Loads committed artifacts for declared title cells.
+//! A missing file leaves its cell unrecorded. Other read failures return typed errors.
 
 use std::collections::BTreeSet;
 use std::io;
@@ -149,11 +136,8 @@ pub(crate) struct LoadedCell {
     pub(crate) artifacts: CellArtifacts,
 }
 
-/// One title's whole rendered state, read once and used by every
-/// document.
-///
-/// `cells` follows the manifest's declaration order, so the grid and
-/// the coverage count read the same set the registry declares.
+/// Holds the artifacts for one title across all generated documents.
+/// `cells` follows the manifest's declaration order.
 #[derive(Debug)]
 pub(crate) struct TitleDocs<'a> {
     pub(crate) title: &'a TitleManifest,
@@ -168,11 +152,7 @@ impl TitleDocs<'_> {
     pub(crate) fn reference(&self) -> Option<&LoadedCell> {
         let key = self.title.reference_key()?;
         let found = self.cells.iter().find(|c| c.key == key);
-        // The manifest loader puts the reference cell first in the
-        // matrix of every title with a floor, so a miss there is a
-        // manifest built outside it. A firmware-shipped title declares
-        // its rows itself, and the registry test holds them to the
-        // reference.
+        // The manifest loader puts the reference cell first for titles with a firmware floor.
         debug_assert!(
             found.is_some() || self.title.ships_in_firmware(),
             "titles-gen: {} is a game title, but its matrix does not declare the reference cell {}",
@@ -301,7 +281,6 @@ fn recorded_cells(
     content_id: &str,
 ) -> Result<Vec<(CellKey, PathBuf)>, SummaryLoadError> {
     let mut found = Vec::new();
-    // The layout before cells put the summary here.
     let at_root = root.join(file);
     if at_root.is_file() {
         return Err(unkeyed(at_root, content_id));
@@ -397,15 +376,10 @@ fn dir_name(dir: &Path) -> Option<&str> {
     dir.file_name().and_then(|n| n.to_str())
 }
 
-/// Hold a committed file against the cell whose directory it sits in.
+/// Checks a committed file against its cell directory.
 ///
-/// `dev record-anchors` refuses to file a mismatched result; nothing
-/// else stops one arriving by hand.
-///
-/// A file written before the store carried versions names no firmware
-/// or no game entry. That absence makes no claim, so it raises no
-/// mismatch. Of several disagreements the firmware is named first,
-/// then the game version, then the overrides.
+/// Older files may omit either version. A missing version raises no mismatch.
+/// Reports the first disagreement in firmware, game version, then override order.
 fn check_cell(path: &Path, cell: &CellKey, recorded: &RunIdentity) -> Result<(), SummaryLoadError> {
     let refusal = cell
         .disagreements(recorded)

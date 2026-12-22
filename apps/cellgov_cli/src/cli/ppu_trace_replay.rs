@@ -1,9 +1,6 @@
 //! `dev ppu-trace-replay`: replay the PPU instruction trace the patched
 //! RPCS3 writes (`bridges/rpcs3-patch/0003-cellgov-ppu-trace.patch`) and
 //! report each decoded kind and the class of each failing record.
-//!
-//! `cellgov_fuzz::ppu_trace` replays and classifies; this command renders
-//! what it finds.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -20,11 +17,7 @@ use super::exit::{CommandError, CommandExitCode};
 use super::exit_codes;
 use super::parse::{OutputFormat, PpuTraceReplayArgs};
 
-/// Exit code: the command replays no record, so it compares nothing.
-///
-/// The command replays no record when:
-/// - the trace holds no record, or
-/// - `--skip-context-dependent` skips every record.
+/// Exit code when zero records reach replay.
 pub(crate) const EXIT_NOTHING_REPLAYED: i32 = exit_codes::command_specific(10);
 
 /// Replays the trace and prints the report.
@@ -78,8 +71,6 @@ fn run_to(
     })
 }
 
-/// Reads the trace and the references the arguments name and replays
-/// the trace.
 fn replay(args: &PpuTraceReplayArgs) -> Result<PpuTraceReport, CommandError> {
     let bytes = std::fs::read(&args.trace).map_err(|error| {
         CommandError::failed(format!(
@@ -115,8 +106,6 @@ fn control_note(report: &PpuTraceReport) -> &'static str {
     }
 }
 
-/// The JSON token for what the trace says about VRSAVE, the FPSCR and
-/// the VSCR.
 fn control_token(report: &PpuTraceReport) -> &'static str {
     match report.control_registers {
         Some(ControlRegisters::Recorded) => "recorded",
@@ -125,7 +114,6 @@ fn control_token(report: &PpuTraceReport) -> &'static str {
     }
 }
 
-/// The class's detail: the sets or the vector that decided it.
 fn class_detail(class: &PpuTraceClass) -> String {
     match class {
         PpuTraceClass::Undefined { sets } => {
@@ -148,12 +136,7 @@ fn class_counts(report: &PpuTraceReport) -> BTreeMap<&'static str, usize> {
     counts
 }
 
-/// The report as text lines, in this order:
-/// - the header,
-/// - one line per kind,
-/// - the unreached kinds,
-/// - up to `max_failures` failures and a count of the rest,
-/// - the summary.
+/// Lists up to `max_failures` failures and counts the rest.
 pub(crate) fn render_human(report: &PpuTraceReport, max_failures: usize) -> String {
     let mut text = String::new();
     let _ = writeln!(

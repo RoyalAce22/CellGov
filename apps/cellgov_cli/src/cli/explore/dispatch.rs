@@ -37,15 +37,13 @@ pub(crate) fn run(
                 scenarios_list.join(", ")
             ))),
         },
-        // clap requires the positional unless a subcommand is present,
-        // so no argv reaches this arm.
+        // Clap requires the positional unless a subcommand is present.
         (None, None) => Err(CommandError::failed(
             "explore: no scenario, micro-test or title named",
         )),
     }
 }
 
-/// Refuse a name the microtest registry does not hold.
 fn require_microtest(name: &str) -> Result<(), CommandError> {
     if MICROTESTS.contains(&name) {
         return Ok(());

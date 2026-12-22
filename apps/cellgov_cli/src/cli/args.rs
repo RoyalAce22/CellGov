@@ -1,5 +1,4 @@
-//! Value parsers shared by the command tree: hex scalars, patch-byte
-//! pairs, and fault-dump ranges.
+//! Value parsers for CLI arguments.
 
 /// Why a CLI argument or environment-variable parser rejected its input.
 #[derive(Debug, thiserror::Error)]
@@ -117,7 +116,7 @@ pub(crate) fn strip_hex_prefix(s: &str) -> &str {
         .unwrap_or(s)
 }
 
-/// Parse one `ADDR=VALUE` pair, both hex.
+/// Parses a hex `ADDR=VALUE` pair.
 pub(crate) fn parse_patch_byte_pair_value(pair: &str) -> Result<(u64, u8), CliArgError> {
     if pair.is_empty() {
         return Err(CliArgError::PatchByteEmpty);
@@ -149,10 +148,10 @@ pub(crate) fn parse_patch_byte_pair_value(pair: &str) -> Result<(u64, u8), CliAr
     Ok((addr, val))
 }
 
-/// Sanity cap, in bytes, on a single fault-dump range.
+/// Maximum length of one fault-dump range, in bytes.
 const MAX_DUMP_LEN: u64 = 64 * 1024;
 
-/// Default LEN when a fault-dump range names only an address.
+/// Length in bytes when a fault-dump range names only an address.
 const DEFAULT_DUMP_LEN: u64 = 0x40;
 
 /// Parse `0xADDR` (default LEN) or `0xADDR:LEN`, both hex.

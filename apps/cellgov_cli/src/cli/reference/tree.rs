@@ -16,12 +16,8 @@ pub(crate) fn command_tree() -> clap::Command {
     decorate(crate::cli::parse::Cli::command(), "")
 }
 
-/// Attach `path`'s example block, then recurse into its subcommands.
-///
-/// `path` is the space-separated path below `cellgov`, and the key
-/// [`examples::lines_for`] answers to. The walk covers every subcommand
-/// the tree declares; clap adds its own `help` subcommand later, during
-/// the build.
+/// Attaches examples before clap builds its own `help` subcommand.
+/// Use the space-separated path below `cellgov` as the key.
 fn decorate(cmd: clap::Command, path: &str) -> clap::Command {
     let mut cmd = match examples::lines_for(path) {
         Some(lines) => cmd

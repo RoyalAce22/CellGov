@@ -21,7 +21,6 @@ use super::exit::{CommandError, CommandExitCode};
 use super::exit_codes;
 use super::parse::{OutputFormat, Ps3Command, Ps3Debugger, Ps3Identity, Ps3ManifestArgs};
 
-/// The command every remedy the runner prints starts with.
 pub(crate) const INVOCATION: &str = "cellgov ps3";
 
 /// The runner refused before changing the console.
@@ -35,10 +34,9 @@ pub(crate) const EXIT_FRAME: i32 = exit_codes::command_specific(53);
 /// Cleanup after a capture left something on the console.
 pub(crate) const EXIT_CLEANUP: i32 = exit_codes::command_specific(54);
 
-/// Run `command` against the console its flags or the environment name,
-/// and print its report: as JSON under `--format json`. `--reclaim`
-/// asks before it empties an occupied game directory, and `answers`
-/// (`--yes`, `--no-input`) answers for a run that cannot ask.
+/// Runs the console command and prints its report in the selected format.
+/// `--reclaim` requires approval before clearing an occupied game directory.
+/// `--yes` approves it without a prompt and is required when the command cannot prompt.
 ///
 /// # Errors
 ///
@@ -78,10 +76,8 @@ pub(crate) fn run(
     }
 }
 
-/// The way out of the reclaim prompt other than `--yes`.
 const WITHOUT_RECLAIM: &str = "rerun without --reclaim to leave the directory";
 
-/// The reclaim question, naming the directory and every path in it.
 pub(crate) fn reclaim_question(reclaim: &Reclaim) -> String {
     let mut question = format!(
         "--reclaim empties {} on the console, removing:",
@@ -101,8 +97,6 @@ empty it?",
     question
 }
 
-/// The answer to a reclaim question: a prompt, `--yes`, or, for a run
-/// that cannot ask, a usage error.
 pub(crate) fn may_reclaim(
     answers: Answers,
 ) -> impl FnMut(&Reclaim) -> Result<bool, RunnerPs3Error> {
@@ -118,8 +112,6 @@ fn print(lines: &[String]) {
     }
 }
 
-/// The runner's command for `command`; `json` is the global `--format
-/// json`, the runner's `--json`.
 pub(crate) fn runner_command(command: &Ps3Command, json: bool) -> RunnerCommand {
     let mut out = RunnerCommand {
         json,
@@ -206,10 +198,7 @@ fn set_target(out: &mut RunnerCommand, target: &Ps3ManifestArgs) {
 
 /// `cellgov`'s status for a runner failure.
 ///
-/// A bad or missing flag is the shared usage status. An input file that
-/// does not load, and a local write or clock failure, are the shared
-/// failed status, as `cellgov`'s other commands give them. The runner's
-/// own outcomes take the 50-54 band.
+/// Runner-specific outcomes use codes 50 through 54.
 pub(crate) fn exit_code(error: &RunnerPs3Error) -> i32 {
     match error {
         RunnerPs3Error::Usage(_)

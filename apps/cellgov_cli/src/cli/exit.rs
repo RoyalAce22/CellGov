@@ -6,7 +6,7 @@ pub(crate) struct CommandExitCode(u8);
 impl CommandExitCode {
     pub(crate) const SUCCESS: Self = Self(0);
 
-    /// Accepts exit codes in the portable `u8` range.
+    /// Creates a command exit status.
     ///
     /// # Panics
     ///
@@ -101,7 +101,6 @@ pub(crate) fn report(error: CommandError) -> Option<CommandExitCode> {
     error.code()
 }
 
-/// Propagate a child's Ctrl-C termination to the process boundary.
 pub(crate) fn propagate_interrupt(child: std::process::ExitStatus) -> Result<(), CommandError> {
     if cellgov_terminal::interrupt::was_interrupted(child) {
         return Err(CommandError::Interrupted);

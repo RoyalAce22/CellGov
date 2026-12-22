@@ -1,9 +1,7 @@
 //! Which commands each global flag applies to.
 //!
-//! clap propagates a global spelled before the subcommand into that
-//! subcommand's matcher only after the parse. A `conflicts_with` on the
-//! subcommand's own flag never sees it, so these checks run on the
-//! parsed tree instead.
+//! Clap propagates flags from before the subcommand after it checks conflicts.
+//! Validate those flags against the parsed command tree.
 
 use super::dev::DevCommand;
 use super::diff::{DiffCommand, ExploreCommand, OutputFormat};
@@ -12,8 +10,7 @@ use super::ps3::Ps3Command;
 use super::store::{FirmwareCommand, KeysCommand, TitleCommand};
 use super::tree::{Cli, Command};
 
-/// Why this invocation's globals do not fit its command, or `None`
-/// when they do.
+/// Returns the reason the selected command refuses a global flag.
 pub(crate) fn global_refusal(cli: &Cli) -> Option<String> {
     let g = &cli.globals;
     if g.vfs_root.is_some() && !reads_vfs_root(&cli.command) {

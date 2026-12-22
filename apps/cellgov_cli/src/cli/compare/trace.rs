@@ -159,9 +159,8 @@ pub(crate) fn run_zoom(
 /// The zoom report for a step both windows hold; `label` names the SPU
 /// unit, or is empty for the PPU.
 ///
-/// `rows` are the differing fields, each already formatted at its
-/// unit's register width. The PC is outside the fingerprint, so an
-/// empty `rows` with two PCs still reports the control-flow split.
+/// Pass preformatted `rows` at the unit's register width.
+/// The PC is outside the fingerprint, so empty `rows` can still show a PC mismatch.
 fn print_zoom_found(
     label: &str,
     step: u64,
@@ -205,7 +204,6 @@ fn print_missing_step(
     CommandExitCode::new(EXIT_MISSING_STEP)
 }
 
-/// The CORRUPT_TRACE line for a zoom trace that failed to decode.
 fn print_corrupt_zoom(a_error: Option<String>, b_error: Option<String>) -> CommandExitCode {
     let describe = |e: Option<String>| e.unwrap_or_else(|| "ok".into());
     println!(

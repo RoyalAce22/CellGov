@@ -1,8 +1,7 @@
 //! The exit statuses every `cellgov` command shares.
 //!
-//! [`CONTRACT`] is what `--help` prints. A command with an outcome the
-//! contract does not cover gives it a code at or above
-//! [`FIRST_COMMAND_SPECIFIC`] and names it in its own help.
+//! [`CONTRACT`] supplies the shared help text. Command-specific outcomes start
+//! at [`FIRST_COMMAND_SPECIFIC`] and belong in the command's help.
 
 /// The operation ran and failed.
 pub(crate) const FAILED: i32 = 1;
@@ -30,13 +29,10 @@ pub(crate) const FIRST_COMMAND_SPECIFIC: i32 = 10;
 
 /// A downstream reader closed stdout (`| head`, `| less` quit early).
 ///
-/// The value follows coreutils' 128 + SIGPIPE convention, so a pipeline
-/// distinguishes "the consumer left" from any other exit mode.
+/// The value follows the coreutils convention of 128 + SIGPIPE.
 pub(crate) const BROKEN_PIPE: i32 = command_specific(141);
 
-/// `code`, checked against the command-specific range.
-///
-/// Every status beyond the shared contract goes through this function.
+/// Checks an exit code against the command-specific range.
 ///
 /// # Panics
 ///

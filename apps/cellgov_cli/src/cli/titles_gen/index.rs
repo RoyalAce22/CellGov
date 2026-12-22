@@ -1,13 +1,4 @@
-//! `docs/reference/titles/README.md`: one row per game title at its
-//! reference cell, plus a coverage count over every cell those titles
-//! declare. The reference cell is the reference firmware times the base
-//! install.
-//!
-//! The Config column names that cell, so a reader can tell which
-//! firmware and game version produced a step count, and the Floor
-//! column the firmware the title's own `PARAM.SFO` asks for. A title
-//! shipped inside the firmware renders on the firmware page instead
-//! ([`super::firmware`]).
+//! Renders `docs/reference/titles/README.md` at each game's reference firmware and base install.
 
 use std::collections::BTreeSet;
 
@@ -37,8 +28,6 @@ pub(crate) fn render(docs: &[TitleDocs<'_>]) -> String {
     )
 }
 
-/// The index's one-line coverage count: how much of the declared space
-/// carries a result, over the game titles alone.
 fn render_coverage(games: &[&TitleDocs<'_>]) -> String {
     let (firmwares, declared, recorded) = coverage_counts(games.iter().copied());
     format!(
@@ -67,7 +56,6 @@ pub(super) fn coverage_counts<'a>(
     (firmwares.len(), declared, recorded)
 }
 
-/// One markdown table row, at the title's reference cell.
 fn render_row(docs: &TitleDocs<'_>) -> String {
     let title = docs.title;
     let empty = CellArtifacts::default();
@@ -119,9 +107,7 @@ pub(super) fn data_cells(artifacts: &CellArtifacts) -> (String, String, String, 
     (checkpoint, steps, insns, convergence, byte_parity)
 }
 
-/// `<checkpoint kind> -> <observed outcome>`; both columns render so
-/// a regressed run (`FirstRsxWrite -> Fault`) is visibly distinct
-/// from a clean one (`FirstRsxWrite -> RsxWriteCheckpoint`).
+/// Includes both the checkpoint kind and the observed outcome so a fault remains visible.
 fn format_checkpoint(b: &BootSummary) -> String {
     format!("{} -> {}", b.checkpoint.as_markdown_label(), b.outcome)
 }

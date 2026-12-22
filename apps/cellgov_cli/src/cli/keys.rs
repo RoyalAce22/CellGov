@@ -75,8 +75,6 @@ pub(crate) fn fix_vault_root(ps3_vfs_root: &Path) -> Result<(), VaultRootConflic
     fix_vault_root_in(&VAULT_ROOT, ps3_vfs_root)
 }
 
-/// [`fix_vault_root`] against an explicit cell, so a test can drive
-/// the conflict arm without settling the process-wide one.
 fn fix_vault_root_in(
     cell: &OnceLock<PathBuf>,
     ps3_vfs_root: &Path,
@@ -116,7 +114,6 @@ pub(crate) fn try_key_vault_for(bytes: &[u8]) -> Result<&'static KeyVault, &'sta
     }
 }
 
-/// This process's vault, as the boot library asks for it.
 pub(crate) struct ProcessKeyVault;
 
 impl cellgov_boot::KeyVaultSource for ProcessKeyVault {
@@ -125,13 +122,8 @@ impl cellgov_boot::KeyVaultSource for ProcessKeyVault {
     }
 }
 
-/// The vault every SELF open in this process decrypts under, loaded
-/// on first use; a load refusal is kept and answered the same way to
-/// every later caller.
-///
-/// A subcommand that names no VFS root falls back to
-/// `cellgov_install`'s own default install root, so the two agree
-/// there too.
+/// Loads the vault once per process and caches any load error.
+/// Without a selected VFS root, it uses the install crate's default root.
 #[cfg(feature = "decrypt")]
 fn key_vault() -> Result<&'static KeyVault, &'static KeyVaultError> {
     static VAULT: OnceLock<Result<KeyVault, KeyVaultError>> = OnceLock::new();

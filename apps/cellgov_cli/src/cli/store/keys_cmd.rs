@@ -16,7 +16,6 @@ use crate::cli::exit_codes;
 /// missing.
 const EXIT_KEYS_INCOMPLETE: i32 = exit_codes::command_specific(40);
 
-/// Run one `keys` command against the vault under `store`.
 pub(crate) fn run(command: &KeysCommand, store: &Path) -> Result<CommandExitCode, CommandError> {
     match command {
         KeysCommand::Show { path, .. } => show(path.as_deref(), store),
@@ -79,7 +78,6 @@ fn remove(store: &Path) -> Result<(), CommandError> {
     Ok(())
 }
 
-/// The `keys show` report for the vault loaded from `location`.
 fn render_inventory(location: &Path, vault: &KeyVault) -> String {
     let mut lines: Vec<String> = Vec::new();
     lines.push(format!("key vault: {}", location.display()));

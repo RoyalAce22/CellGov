@@ -11,12 +11,7 @@ pub struct BenchRunsOutcome {
     pub runs: Vec<BenchBootResult>,
     pub throughput: ThroughputVerdict,
     pub gate: BenchGate,
-    /// How run 1 compared against the cell's anchor.
-    ///
-    /// A [`BenchGate::AnchorDrift`] gate always carries
-    /// [`AnchorVerdict::Drift`]. A determinism break outranks the
-    /// anchor, so a drift can also sit under
-    /// [`BenchGate::DeterminismBreak`].
+    /// The first run's anchor verdict. A determinism break takes precedence over anchor drift.
     pub anchor: AnchorVerdict,
     /// Every way the runs failed to reproduce each other, empty unless
     /// `gate` is [`BenchGate::DeterminismBreak`].

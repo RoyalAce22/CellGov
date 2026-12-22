@@ -48,9 +48,7 @@ pub(crate) fn detail_page_path(content_id: &str) -> PathBuf {
     PathBuf::from(DETAIL_DIR).join(format!("{content_id}.md"))
 }
 
-/// Whether `content_id` names one page in [`DETAIL_DIR`] that is not
-/// the index. The index check ignores case on every host: on a
-/// case-folding filesystem `readme.md` overwrites `README.md`.
+/// Reserves `README.md` case-insensitively to protect the index on case-folding filesystems.
 pub(crate) fn page_name_safe(content_id: &str) -> bool {
     !content_id.is_empty()
         && content_id != "."
@@ -61,7 +59,7 @@ pub(crate) fn page_name_safe(content_id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
-/// Render one title's detail page.
+/// Renders the grid with a backlink to the index for this title.
 pub(crate) fn render(docs: &TitleDocs<'_>) -> String {
     let title = docs.title;
     let back = if docs.ships_in_firmware() {
@@ -90,8 +88,7 @@ fn render_grid(docs: &TitleDocs<'_>) -> String {
         docs.cells.iter().map(|c| (&c.key, &c.result)).collect();
     let firmwares: BTreeSet<&str> = docs.cells.iter().map(|c| c.key.fw.as_str()).collect();
 
-    // A title shipped inside the firmware has no game-version axis, so
-    // its grid is one column of results.
+    // Firmware-shipped titles have a firmware axis only.
     let games = game_versions(docs);
     let mut out = match games.as_slice() {
         [] => vec!["| fw | result |".to_string(), "| --- | --- |".to_string()],
@@ -114,11 +111,8 @@ fn render_grid(docs: &TitleDocs<'_>) -> String {
     out.join("\n")
 }
 
-/// Every game version the title declares a cell for, `base` first.
-///
-/// `base` names the title's own install, so it leads whatever the
-/// update keys sort as. The list is empty for a firmware-shipped
-/// title.
+/// Lists declared game versions with `base` first, regardless of update sort order.
+/// Firmware-shipped titles have no game versions.
 fn game_versions<'a>(docs: &'a TitleDocs<'_>) -> Vec<&'a str> {
     let declared: BTreeSet<&str> = docs
         .cells

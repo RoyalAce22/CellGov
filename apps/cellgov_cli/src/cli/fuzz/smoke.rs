@@ -131,7 +131,6 @@ pub(super) fn run_smoke(
     Ok(outcome.exit_code())
 }
 
-/// What the smoke set counts across its campaigns and its reference tier.
 #[derive(Default)]
 struct SmokeTally {
     /// The first finding whose evidence the set could not store.
@@ -153,7 +152,6 @@ impl SmokeTally {
     }
 }
 
-/// Where and how the smoke set reduces, stores and ranks each finding.
 struct FindingStore<'a> {
     artifacts_dir: &'a str,
     progress: bool,
@@ -271,7 +269,6 @@ fn summarize_campaign(
     })
 }
 
-/// Check the reference tier's replay and tally what it found.
 fn replay_reference_tier(
     replay: &SpuReferenceCampaign,
     tally: &mut SmokeTally,

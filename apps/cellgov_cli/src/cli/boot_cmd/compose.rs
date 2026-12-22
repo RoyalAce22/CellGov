@@ -1,4 +1,4 @@
-//! Composition resolution for the boot family, the selection a child run is given, and the cell plan as the commands take it.
+//! Boot composition and selection arguments for child runs.
 
 use std::path::Path;
 
@@ -33,12 +33,7 @@ impl CompositionResolutionError {
     }
 }
 
-/// Resolve `--fw`, `--game-ver` and `--firmware-dir` against the
-/// store, then print the selection banner before any other output.
-///
-/// An unresolved selection is fatal here. A title that boots without
-/// firmware binds no import and dies dozens of steps later naming a
-/// NID, which says nothing about the firmware.
+/// Resolves the selection and prints its banner before the boot starts.
 pub(in crate::cli) fn resolve_composition(
     selection: &BootSelection,
     vfs_root: &Path,
@@ -53,8 +48,7 @@ pub(in crate::cli) fn resolve_composition(
 /// [`resolve_composition`] with the refusal returned, so a sweep can
 /// name the cell it stops and continue to the next.
 ///
-/// The composed identity takes `overrides` before the identity line
-/// prints, so the line names every override the boot applies.
+/// The selection banner includes every override that the boot applies.
 ///
 /// # Errors
 ///
@@ -86,8 +80,6 @@ pub(in crate::cli) fn try_resolve_composition(
         fw: selection.fw.as_deref(),
         game_ver: selection.game_ver.as_deref(),
         firmware_dir: selection.firmware_dir.as_deref(),
-        // The value decides: `CELLGOV_NO_FIRMWARE_DIR=0` leaves the
-        // default in place.
         no_firmware: parse_env_bool(DISABLE_DEFAULT_ENV)?,
     })
     .map_err(ComposeError::from)?;
@@ -98,8 +90,7 @@ pub(in crate::cli) fn try_resolve_composition(
     for line in banner::render_firmware_notes(&composition.understated_firmware) {
         eprintln!("{line}");
     }
-    // The machine form of the banner above, so a parent process that
-    // spawned this boot can record what the run was measured against.
+    // The parent process reads this line to identify the composition.
     match composition.identity.render_sentinel_line() {
         Ok(line) => eprintln!("{line}"),
         Err(error) => {
@@ -133,9 +124,7 @@ pub(in crate::cli) fn firmware_module_dir(
     Ok(Some(dir.to_string()))
 }
 
-/// The selection flags this process received, owned so a
-/// [`game::SelectionArgs`] can borrow them across the call that
-/// encodes a child invocation.
+/// Owns the selection arguments that the child invocation borrows.
 pub(in crate::cli) struct OwnedSelection {
     fw: Option<String>,
     game_ver: Option<String>,
@@ -189,8 +178,7 @@ pub(in crate::cli) fn anchor_plan(plan: &ResolvedPlan) -> game::AnchorPlan<'_> {
     }
 }
 
-/// The cap as a step count, so an un-overridden bench run stays
-/// comparable to the anchor `dev record-anchors` measured.
+/// Keeps the default step cap equal to the cap that the anchor records.
 ///
 /// # Errors
 ///

@@ -12,7 +12,6 @@ use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::parse::{OutputFormat, PpuCensusArgs};
 use crate::title_images::{census_inputs, read_image, title_files};
 
-/// What the census read of one title.
 struct TitleReport {
     title: PpuCensusTitle,
     /// Each file or directory the census could not read, and why.

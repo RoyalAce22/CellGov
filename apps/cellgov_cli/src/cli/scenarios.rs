@@ -32,17 +32,14 @@ pub(crate) fn run_scenario(name: &str) -> Option<(&str, ScenarioResult)> {
         _ => return None,
     };
     let result = run(fixture);
-    // Both `scenario run` and `scenario dump` reach the runtime through
-    // here, so reporting once covers each of them.
+    // Both `scenario run` and `scenario dump` use this resolver.
     super::compare::report_first_invariant_break(result.first_invariant_break.as_deref());
     let exception = result.mfc_exception.map(|e| e.to_string());
     super::compare::report_first_mfc_exception(exception.as_deref());
     Some((label, result))
 }
 
-/// Return a closure that builds a fresh ScenarioFixture for the named
-/// scenario. `diff compare` uses this to run the scenario twice for the
-/// determinism check.
+/// Returns a closure that can build a fresh fixture for each comparison run.
 pub(crate) fn scenario_factory(name: &str) -> Option<Box<dyn Fn() -> ScenarioFixture>> {
     let factory: Box<dyn Fn() -> ScenarioFixture> = match name {
         "fairness" | "round_robin_fairness" => {
@@ -66,10 +63,7 @@ pub(crate) const SCENARIOS: &[&str] = &[
 pub(crate) const MICROTESTS: &[&str] =
     &["barrier_wakeup", "mailbox_roundtrip", "atomic_reservation"];
 
-/// Builds an LV2-driven ELF microtest fixture.
-///
-/// Reads PPU and SPU ELF binaries from the build directory of microtest
-/// `name`.
+/// Builds a fixture from the named LV2 microtest's PPU and SPU ELF files.
 ///
 /// # Errors
 ///

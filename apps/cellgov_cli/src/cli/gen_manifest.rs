@@ -1,20 +1,5 @@
-//! `dev gen-manifest`: turn an install record into a title-manifest
-//! stub, closing the loop from "installed a PKG/ISO" to "registered,
-//! bootable title".
-//!
-//! For a title, the install record fills the generated fields
-//! (`content_id`, `display_name`, `eboot_candidates`, `distribution`,
-//! `rap_filename`), and the `PS3_SYSTEM_VER` in the installed tree's
-//! own PARAM.SFO fills `system_ver`. The curated fields (`short_name`,
-//! `year`, `developer`, `engine`, `rsx`, `content`, `mounts`) are
-//! placeholders for an author to fill. For a firmware entry the
-//! generated fields are the position the system software holds inside
-//! a firmware tree. That stub names no version: the store holds the
-//! versions, and `--fw` selects the one a boot resolves against.
-//!
-//! `gen-manifest` never overwrites an existing manifest, so its curated
-//! fields survive. It writes a stub only where no manifest exists, and
-//! otherwise reports the generated identity for the user to reconcile.
+//! `dev gen-manifest` builds a title manifest stub from an install record.
+//! It preserves existing manifests and reports the generated identity for review.
 
 use std::path::{Path, PathBuf};
 
@@ -42,12 +27,7 @@ fn vsh_source_path() -> String {
 /// The system software's `[title] distribution` tag.
 const VSH_DISTRIBUTION: &str = "firmware-exec";
 
-/// The install-record directory under `store_root`, where the
-/// installers write.
-///
-/// The store preflight runs here because only this lookup resolves a
-/// root: `--installs` names a record directory and `--record` names a
-/// file.
+/// Checks the store before default record lookup.
 fn installs_checked(store_root: &Path) -> Result<PathBuf, CommandError> {
     preflight(store_root)
         .map_err(|error| CommandError::failed(format!("gen-manifest failed: {error}")))?;
@@ -83,12 +63,7 @@ pub(crate) fn run(
     args: &GenManifestArgs,
     vfs_flag: Option<&Path>,
 ) -> Result<CommandExitCode, CommandError> {
-    // The closure resolves the root only where a read needs it: the
-    // record directory a `--title-id` / `--firmware` lookup defaults
-    // to, and the tree a title's `system_ver` comes from. One root
-    // serves both, so a record and the floor written beside it never
-    // come from two stores. A firmware record named by path resolves
-    // none.
+    // Defer root resolution until a read needs it. Use the same root for the record and title tree.
     let store_root = || super::store::read::store_root(vfs_flag);
     let (record_path, asked) = resolve_record_path(args, &store_root)?;
     let registry = args
@@ -111,10 +86,7 @@ pub(crate) fn run(
     let manifest_path = registry.join(format!("{}.toml", generated.content_id()));
 
     let stub = generated.render_stub(&record_path);
-    // A record's `distribution` is a free-form string and its `title`
-    // is PARAM.SFO text, so a stub can carry a field the manifest
-    // loader refuses. The check runs ahead of the identity report as
-    // well as the write, so both answer the same for every record.
+    // Validate before reporting or writing so both paths refuse the same invalid stub.
     if let Err(e) = TitleManifest::load_from_text(&stub, &manifest_path) {
         return Err(CommandError::failed(format!(
             "the stub generated from {} is not a title manifest: {e}",
@@ -149,12 +121,8 @@ pub(crate) fn run(
     Ok(CommandExitCode::SUCCESS)
 }
 
-/// The record a selector names, and the kind that selector asked for.
-///
-/// `--record` names a path, so no kind is asked for and the record's
-/// own kind is the answer. `--title-id` and `--firmware` each resolve
-/// one kind's records directory; clap requires exactly one of the
-/// three.
+/// Resolves the record path and the kind implied by the selector.
+/// `--record` supplies a path without requiring a kind.
 fn resolve_record_path(
     args: &GenManifestArgs,
     store_root: &impl Fn() -> Result<PathBuf, CommandError>,
@@ -184,11 +152,6 @@ fn resolve_record_path(
     }
 }
 
-/// The refusal when a selector's records directory holds a record of
-/// another kind, or `None` when the record is the one asked for.
-///
-/// The two kinds render different manifests, so the kind a record
-/// declares decides which manifest a run writes.
 fn selector_mismatch(
     asked: Option<ArtifactKind>,
     record: &InstallRecord,
@@ -284,11 +247,7 @@ impl Generated {
     }
 }
 
-/// The refusal for a base whose installed tree states no `system_ver`
-/// the stub can carry.
-///
-/// The floor is read from the tree's own table, so a tree that cannot
-/// answer refuses the generation by name.
+/// Names the installed title when its own PARAM.SFO cannot supply a firmware floor.
 fn floor_refusal(error: &FloorReadError, record_path: &Path) -> String {
     match error {
         FloorReadError::Read { sfo, source } => format!(
@@ -296,10 +255,7 @@ fn floor_refusal(error: &FloorReadError, record_path: &Path) -> String {
              the installed tree must be present under the store root (--vfs-root names it)",
             sfo.display(),
         ),
-        // The record digests every file it installed, and the uninstall
-        // gate holds the tree to those digests. A table that hashes
-        // differently belongs to some other install of this title id, so
-        // its floor is not this record's.
+        // Use the recorded digest to verify that the PARAM.SFO belongs to this install.
         FloorReadError::DigestMismatch {
             sfo,
             found,
@@ -336,9 +292,7 @@ struct TitleFields {
 
 impl TitleFields {
     fn from_record(record: &InstallRecord, title: &TitleRecord, system_ver: String) -> Self {
-        // The manifest's `content_id` directory key holds the title-id
-        // value (a pre-existing field-name misnomer); the RAP, by
-        // contrast, is keyed by the full NPD content id.
+        // The manifest's `content_id` directory key holds the title ID.
         let dir_key = title.title_id.clone();
         let eboot_candidate = record
             .files
@@ -347,9 +301,7 @@ impl TitleFields {
             .and_then(|p| p.rsplit('/').next())
             .map_or_else(
                 || {
-                    // A v3 record may carry no `[files]` at all, so an
-                    // EBOOT-less record reaches here and the stub still
-                    // needs a candidate.
+                    // Older v3 records can omit `[files]`.
                     eprintln!(
                         "gen-manifest: record for {} lists no EBOOT.BIN; \
                          eboot_candidates falls back to the conventional name",
@@ -430,8 +382,7 @@ impl TitleFields {
             "system_ver = \"{}\"\n",
             toml_escape(&self.system_ver)
         ));
-        // The loader's `[source]` default is hdd; a disc title left on
-        // that default resolves under dev_hdd0 and never finds its EBOOT.
+        // The loader defaults to HDD. Disc titles need an explicit source.
         if self.distribution == DISC_DISTRIBUTION {
             s.push_str("\n[source]\nkind = \"disc\"\n");
         }
@@ -441,10 +392,7 @@ impl TitleFields {
     }
 }
 
-/// The system software's stub, which names no firmware version.
-///
-/// The record's filename carries the version, so the header names the
-/// record's kind in place of its path.
+/// Renders the system software's stub without selecting a firmware version.
 fn render_firmware_stub() -> String {
     format!(
         "# Generated by `cellgov dev gen-manifest` from a firmware install record.\n\

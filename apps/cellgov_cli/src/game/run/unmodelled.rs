@@ -1,8 +1,4 @@
-//! Structured context for syscalls the current model does not answer.
-//!
-//! `cellgov_lv2_archive::unmodelled_syscalls` joins the run's
-//! unsupported syscalls with the committed archive; this module prints
-//! the join as one JSON line.
+//! Prints one JSON line that joins unsupported syscalls with the LV2 archive.
 
 use cellgov_core::Runtime;
 use cellgov_lv2_archive::{
@@ -77,16 +73,10 @@ impl<'a> From<UnmodelledSyscall<'a>> for ReportRow<'a> {
     }
 }
 
-/// Prints the model's unsupported-syscall inventory enriched with archive data.
-///
-/// The line is JSON so callers can consume it without parsing console prose.
-/// It reads only observability state after the run; this report
-/// cannot affect dispatch or a state hash.
+/// Prints the unsupported syscall inventory after the run ends.
 pub(super) fn print(rt: &Runtime) {
     let unsupported = &rt.lv2_host().observability().unsupported_syscalls;
-    // A run with no unsupported syscall has no row to report. The gate
-    // table is several megabytes, and parsing it would cost each such
-    // run more than its whole step loop.
+    // Skip parsing the several-megabyte gate table when there is no row to report.
     if unsupported.is_empty() {
         return;
     }

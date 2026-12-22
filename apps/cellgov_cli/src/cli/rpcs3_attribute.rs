@@ -2,9 +2,6 @@
 //! the patched build (`bridges/rpcs3-patch/0002-cellgov-hle-trace.patch`)
 //! and answer "which HLE call wrote this guest address?"
 //!
-//! `cellgov_ppu::differential::rpcs3_hle_trace` decodes the trace; this
-//! command renders what it finds.
-//!
 //! # Examples
 //!
 //! ```text
@@ -92,7 +89,6 @@ pub fn run(args: &Rpcs3AttributeArgs) -> Result<(), CommandError> {
     Ok(())
 }
 
-/// The query modes the scan serves.
 struct Filters<'a> {
     list: bool,
     ranked: bool,
@@ -101,7 +97,6 @@ struct Filters<'a> {
     name: Option<&'a str>,
 }
 
-/// What one pass over the trace collected.
 struct Scan {
     total: usize,
     hits: Vec<HleCallRecord>,
@@ -111,8 +106,7 @@ struct Scan {
     resyncs: usize,
 }
 
-/// Stream the trace at `path` once, printing each record under `--list`
-/// and collecting what the other modes report.
+/// Reads the trace in one pass.
 fn scan_trace(path: &Path, filters: &Filters<'_>) -> Result<Scan, CommandError> {
     let mut scan = Scan {
         total: 0,
@@ -162,8 +156,6 @@ fn scan_trace(path: &Path, filters: &Filters<'_>) -> Result<Scan, CommandError> 
     Ok(scan)
 }
 
-/// Print `empty` when no record matched, else `header` and each record
-/// indented.
 fn print_hits(hits: &[HleCallRecord], empty: &str, header: &str) {
     if hits.is_empty() {
         println!("{empty}");

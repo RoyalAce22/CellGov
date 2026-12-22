@@ -1,8 +1,4 @@
-//! The three groups of options `boot run` takes.
-//!
-//! The split is by consumer: the boot library takes [`RunExecution`],
-//! the run writes [`RunArtifacts`] to disk, and [`RunReporting`] goes to
-//! the console.
+//! Gives the boot library, artifact writer and console report their `boot run` options.
 
 use cellgov_boot::prepare::{DiagnosticOptions, ExecutionOptions, TitleOptions};
 
@@ -38,9 +34,8 @@ pub struct RunArtifacts<'a> {
     pub operand_profile: Option<&'a str>,
 }
 
-/// Where a local-store capture goes, and which SPU unit it captures.
+/// Captures one SPU unit's local store and PC.
 pub struct SpuLocalStoreRequest<'a> {
-    /// The capture file.
     pub path: &'a str,
     /// The unit's id; `None` takes the run's only SPU unit.
     pub unit: Option<u64>,

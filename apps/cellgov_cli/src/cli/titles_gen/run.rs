@@ -12,10 +12,8 @@ use crate::cli::parse::TitlesGenArgs;
 use crate::cli::title::DEFAULT_TITLE_REGISTRY_DIR;
 use cellgov_boot::manifest::{TitleManifest, TitleRegistry};
 
-/// Directory the generated documents are written under.
 const DEFAULT_OUTPUT_DIR: &str = "docs/reference";
 
-/// The firmware page, at the output directory's root.
 const FIRMWARE_FILE: &str = "firmware.md";
 
 /// One generated file, at a path relative to the output directory.
@@ -175,15 +173,9 @@ fn ensure_table_safe(field: &str, value: &str) -> Result<(), SummaryLoadError> {
 
 /// Pages under the detail directory that no title in `docs` claims.
 ///
-/// The sweep covers that directory alone, and only its markdown
-/// files. The generator owns the directory outright, so a file in it
-/// that nothing generates is residue from a title the registry
-/// dropped.
-///
-/// The sweep compares the file each path resolves to. On a
-/// case-insensitive filesystem the directory can list a page written
-/// as `NPAA00001.md` back as `npaa00001.md`, and a comparison of the
-/// two spellings deletes a page this run wrote.
+/// The generator owns the Markdown pages under the detail directory.
+/// Compare resolved paths so alternate capitalization cannot delete a live
+/// page on a case-folding filesystem.
 ///
 /// # Errors
 ///

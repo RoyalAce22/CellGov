@@ -13,8 +13,7 @@ const DISASM_EXIT_CODES: &str = "Exit codes particular to this command:
   20   at least one word decoded to no instruction
   141  stdout was closed by a downstream reader";
 
-/// Hard cap on `dev disasm --count`. PPC instructions are 4 bytes, so
-/// 1<<16 lines covers a 256 KB code region.
+/// Caps a single `dev disasm` request at 256 KiB of PowerPC instructions.
 pub(crate) const MAX_DISASM_COUNT: usize = 1 << 16;
 
 /// `cellgov dev ...`
@@ -312,7 +311,6 @@ pub(crate) struct PpuCoverageGenArgs {
     pub output: PathBuf,
 }
 
-/// A `--count` inside the disassembler's window.
 fn disasm_count(s: &str) -> Result<usize, CliArgError> {
     value::bounded_count(s, "count", MAX_DISASM_COUNT)
 }
@@ -337,8 +335,6 @@ pub(crate) struct PrxImportsArgs {
 }
 
 impl PrxImportsArgs {
-    /// Whether the listing covers the whole import table.
-    ///
     /// The caller reports a file-wide tally only for an unfiltered run.
     pub fn is_unfiltered(&self) -> bool {
         self.at.is_none() && self.module.is_none()

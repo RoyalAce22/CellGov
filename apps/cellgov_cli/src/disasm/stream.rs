@@ -1,11 +1,5 @@
-//! Instruction-stream printer for `dev disasm`.
-//!
-//! `cellgov_ppu::loader::address_source` picks the segment a start
-//! address sits in, and `cellgov_ppu::disasm::Disassembly` walks its
-//! words; this module renders them. Instruction lines and the
-//! end-of-stream marker go to stdout; the overlap note and the
-//! data-not-code heuristic go to stderr so a downstream tool can pipe
-//! stdout cleanly.
+//! Prints `addr  raw  decoded` instruction lines and the end marker on stdout.
+//! Segment overlap and suspected data diagnostics go to stderr.
 
 use std::io::{self, Write};
 
@@ -15,9 +9,7 @@ use cellgov_ppu::loader::{address_source, AddressSource, LoadSegment};
 
 use crate::cli::parse::MAX_DISASM_COUNT as MAX_COUNT;
 
-/// Number of consecutive `decode` failures after which the user almost
-/// certainly pointed the disassembler at data, not code. One stderr
-/// note per run.
+/// Consecutive decode failures that trigger one suspected-data note per run.
 const CONSECUTIVE_DECODE_NOTE_THRESHOLD: usize = 8;
 
 #[derive(Debug, thiserror::Error)]
@@ -71,10 +63,8 @@ fn render_vaddr_not_in_pt_load(vaddr: u64, segments: &[LoadSegment]) -> String {
     s
 }
 
-/// Pick the PT_LOAD that file-backs `vaddr`: the smallest containing
-/// segment when several overlap (see
-/// `cellgov_ppu::loader::address_source`). Emits a stderr note when
-/// more than one segment matches.
+/// Uses the smallest file-backed match and reports multiple matches to stderr.
+/// See [`cellgov_ppu::loader::address_source`].
 fn select_segment(segments: &[LoadSegment], vaddr: u64) -> Result<LoadSegment, DisasmError> {
     match address_source(segments, vaddr, 1) {
         AddressSource::FileBacked {
@@ -156,8 +146,7 @@ pub(super) fn disassemble<W: Write>(
                 words += 1;
                 consecutive += 1;
                 stats.decode_errors += 1;
-                // `.word` keeps the line greppable and parseable by
-                // downstream tools.
+                // Keep undecodable words in the same column layout as decoded words.
                 writeln!(out, "0x{addr:016x}  {raw:08x}  .word 0x{raw:08x}")
                     .map_err(StreamError::Io)?;
                 stats.lines_written += 1;

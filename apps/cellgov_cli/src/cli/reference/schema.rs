@@ -17,7 +17,6 @@ use crate::cli::store::read::model::{
     VerifyDoc, STORE_FORMAT_VERSION,
 };
 
-/// A SHA-256 as a document spells one: 64 lowercase hex digits.
 const SAMPLE_SHA: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
 /// Distinct SHA-256 values for one sample document whose rows must not
@@ -27,7 +26,6 @@ const SAMPLE_SHA_2: &str = "2222222222222222222222222222222222222222222222222222
 const SAMPLE_SHA_3: &str = "3333333333333333333333333333333333333333333333333333333333333333";
 const SAMPLE_SHA_4: &str = "4444444444444444444444444444444444444444444444444444444444444444";
 
-/// The store root of every sample path.
 const SAMPLE_ROOT: &str = "vfs";
 
 const SAMPLE_FIRMWARE_VERSION: &str = "4.93";
@@ -81,7 +79,6 @@ pub(crate) fn render() -> String {
     s
 }
 
-/// One document under its heading, as a fenced JSON block.
 fn push<T: serde::Serialize>(out: &mut String, commands: &str, doc: &T) {
     let body = serde_json::to_string_pretty(doc).unwrap_or_else(|error| {
         debug_assert!(false, "CLI reference JSON serialization failed: {error}");
@@ -138,9 +135,7 @@ fn title_doc(title_id: &TitleId, update_version: &VersionKey) -> TitleDoc {
             version: "01.00".to_string(),
             version_key: Some("app_ver".to_string()),
             param_sfo_error: None,
-            // The PKG installer writes a base as the live
-            // `dev_hdd0/game/<id>` mount directory, which the layout
-            // names no entry for.
+            // The live base PKG mount has no separate store entry directory.
             dir: format!("dev_hdd0/game/{SAMPLE_TITLE_ID}"),
             tree: TitleTree::Game.dir_name().to_string(),
             distribution: PSN_HDD_DISTRIBUTION.to_string(),

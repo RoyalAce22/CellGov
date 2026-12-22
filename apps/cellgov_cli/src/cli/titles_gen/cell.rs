@@ -1,9 +1,4 @@
-//! What one declared cell renders as in a per-title grid.
-//!
-//! A cell's token states two facts: what was recorded there, and what
-//! the manifest expected. The frontier map reads the pair. A cell
-//! declared to diverge is already accounted for. A cell declared to
-//! converge that diverged is the next target.
+//! Renders a cell token from the recorded result and the manifest's expectation.
 
 use cellgov_compare::{BootSummary, ByteParity, Convergence, CrossRunnerSummary};
 
@@ -16,7 +11,6 @@ pub(crate) struct CellArtifacts {
     pub(crate) cross: Option<CrossRunnerSummary>,
 }
 
-/// One cell's rendered verdict.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum CellResult {
     /// Converged, and every divergent byte carries a class.
@@ -48,9 +42,8 @@ impl CellResult {
                 (Convergence::Yes, false) => match c.byte_parity {
                     ByteParity::Pending { .. } => Self::Pending,
                     ByteParity::Equivalent | ByteParity::NonSemantic { .. } => Self::Ok,
-                    // `CrossRunnerSummary::validate` refuses this pair
-                    // on every deserialize, which is the only way a
-                    // summary reaches here.
+                    // A summary reaches this arm only after deserialization runs
+                    // `CrossRunnerSummary::validate`, which rejects this pair.
                     ByteParity::Diverge { .. } => {
                         debug_assert!(
                             false,
@@ -85,10 +78,7 @@ impl CellResult {
 
     /// The grid token, without the reference cell's `*` suffix.
     ///
-    /// A `Frontier` or `Probe` reason repeats the region and runner
-    /// names its committed summary recorded, so its text comes from
-    /// outside this module. The token lands in a markdown table cell,
-    /// which neither a `|` nor a newline survives.
+    /// The generator checks this token for unsafe Markdown table text before rendering it.
     pub(crate) fn token(&self) -> String {
         let token = match self {
             Self::Ok => "ok".to_string(),

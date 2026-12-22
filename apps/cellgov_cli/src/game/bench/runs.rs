@@ -1,5 +1,4 @@
-//! The `boot bench` run set: N subprocess measurements, the gate over
-//! what they must reproduce, and the report they print.
+//! Compares subprocess measurements for `boot bench`.
 
 use cellgov_compare::bench::{
     classify_runs, determinism_disagreements, AnchorVerdict, BenchBootResult, BenchGate,
@@ -44,14 +43,10 @@ pub fn bench_boot_runs(
     progress.phase(crate::progress::BenchPairPhase::Comparing.code());
 
     let determinism_failures = determinism_disagreements(&runs, &streams);
-    // A set of one run has no second run to compare against, so the
-    // hard gate covers nothing.
     if policy.runs == 1 {
         println!("  determinism: NOT CHECKED -- a set of one run reproduces nothing");
     }
-    // Only run 1's stream reaches the anchor;
-    // `determinism_disagreements` above already checked that every run
-    // produced the same stream.
+    // The determinism check above already compares the other runs with run 1.
     let first = runs[0];
     if let Some(line) = streams[0]
         .lines()
@@ -117,7 +112,6 @@ fn measure_runs(
     progress: &dyn crate::progress::ProgressSink,
 ) -> Result<(Vec<BenchBootResult>, Vec<String>), SpawnError> {
     progress.phase(crate::progress::BenchPairPhase::Measuring.code());
-    // Both counters track the same set of runs.
     progress.totals(runs, runs as u64);
     let mut results: Vec<BenchBootResult> = Vec::with_capacity(runs);
     let mut streams: Vec<String> = Vec::with_capacity(runs);
@@ -142,7 +136,6 @@ fn measure_runs(
     Ok((results, streams))
 }
 
-/// What run 1 says against the cell's committed anchor.
 fn anchor_verdict(opts: &BenchOptions<'_>, first: &BenchBootResult, stream: &str) -> AnchorVerdict {
     if !opts.check_anchor {
         return AnchorVerdict::Skipped;

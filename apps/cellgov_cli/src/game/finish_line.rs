@@ -1,13 +1,4 @@
-//! The step count a boot's progress bar counts down to.
-//!
-//! The step cap is not the finish line: a boot almost never reaches
-//! it, so a ratio against it never leaves its first decile. The bar
-//! counts down to:
-//!
-//! - the step count the cell's committed anchor recorded, when this
-//!   run retraces the anchor's trajectory;
-//! - the cap, when it is below the anchor, since the run ends there;
-//! - nothing, otherwise: the bar counts steps and predicts nothing.
+//! Selects a progress target from the comparable boot anchor and the step cap.
 
 use std::path::Path;
 
@@ -40,9 +31,7 @@ pub(crate) fn anchor_finish_line(
 /// The finish line a run can reach: `finish_line`, or `cap_remaining`,
 /// the loop steps the cap still allows, when that is fewer.
 ///
-/// `boot run`'s default cap sits under every committed anchor, so a
-/// line at the anchor would predict a moment past the cap. A spent cap
-/// leaves nothing to count down to.
+/// A spent cap leaves no finish line.
 pub(crate) fn within_cap(finish_line: Option<u64>, cap_remaining: u64) -> Option<u64> {
     finish_line
         .map(|steps| steps.min(cap_remaining))
@@ -64,11 +53,7 @@ pub(crate) fn within_runtime_cap(
 fn anchor_steps_under(root: &Path, content_id: &str, cell: &CellKey) -> Option<u64> {
     match load_anchor(&boot_anchor_path(root, content_id, cell)) {
         Ok(anchor) => anchor.map(|summary| summary.steps),
-        // `boot bench` holds a malformed anchor against the gate;
-        // `boot run` and a direct `boot bench-once` have no gate, so
-        // this line is their only report of it. An absent anchor --
-        // the cell has none, or the binary runs outside the tree it was
-        // built in -- is `Ok(None)`, the gate's "not recorded".
+        // Direct runs have no anchor gate to report a malformed anchor.
         Err(e) => {
             eprintln!("anchor: {e}; the bar counts with no finish line");
             None

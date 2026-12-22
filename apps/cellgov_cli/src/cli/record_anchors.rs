@@ -1,10 +1,5 @@
-//! `dev record-anchors`: re-measure the cells a title declares and
-//! rewrite their committed anchors.
-//!
-//! The witness suite asserts against each cell's `boot_summary.json`;
-//! this is the only thing that writes one. It records the cells the
-//! registry declares -- the reference cell a title with a floor declares
-//! and every `[[bench.matrix]]` row -- and refuses a cell it does not.
+//! `dev record-anchors` rewrites committed anchors for declared cells.
+//! The witness suite reads the resulting `boot_summary.json` for each cell.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -37,7 +32,6 @@ use crate::progress::RECORD_ANCHORS_TASK;
 
 use crate::cli::parse::RecordAnchorsArgs;
 
-/// One declared cell to re-measure.
 type Job = DeclaredCell;
 
 struct Measurement {
@@ -50,7 +44,6 @@ struct Measurement {
 }
 
 impl Measurement {
-    /// The anchor input for this measurement at `checkpoint`.
     fn into_anchor(self, checkpoint: CheckpointKind) -> AnchorMeasurement {
         AnchorMeasurement {
             checkpoint,
@@ -64,25 +57,12 @@ impl Measurement {
     }
 }
 
-/// Every way the run's own identity contradicts the cell that would
-/// receive its result.
-///
-/// An applied boot override contradicts every cell, because no anchor
-/// records one.
-///
-/// The child re-resolves its composition, and not every flag reaches
-/// that resolution. A boot asked for no firmware never consults `--fw`;
-/// it composes a firmware-free run whatever the flag named
-/// (`resolve_composition` in `boot_cmd`). The identity line reports what
-/// the run composed, so it decides which cell may receive the result.
+/// Lists differences between the composed run and the destination cell.
+/// The child can ignore a selection flag, so use its reported identity to validate the cell.
 fn cell_disagreements(identity: &RunIdentity, cell: &CellKey) -> Vec<String> {
-    // A fresh run states what it composed, so an identity naming no
-    // firmware or no game entry disagrees with a cell that names one.
     cell.disagreements(identity)
         .into_iter()
         .map(|d| match d {
-            // `measure` passes no override flag, so this names a child
-            // that applied one anyway.
             CellDisagreement::Overridden { names } => format!(
                 "applied boot override(s) {}, which no anchor is recorded under",
                 names.join(" ")
@@ -138,13 +118,11 @@ fn measure(job: &Job) -> Result<Option<Measurement>, CommandError> {
     parse_measurement(job, &stdout, &stderr).map(Some)
 }
 
-/// The `boot bench-once` re-entry that measures one cell.
 fn bench_once_command(exe: PathBuf, job: &Job) -> Command {
     let mut cmd = Command::new(exe);
     cmd.arg("boot")
         .arg("bench-once")
-        // Both of the child's streams are captured and parsed here, so
-        // a child bar would render into a pipe rather than a terminal.
+        // Both streams go to pipes, so suppress terminal progress output.
         .arg("--no-progress")
         .arg("--title")
         .arg(&job.short_name)
@@ -154,8 +132,7 @@ fn bench_once_command(exe: PathBuf, job: &Job) -> Command {
         .arg(job.max_steps.to_string())
         .arg("--checkpoint")
         .arg(job.checkpoint.as_cli_str());
-    // A firmware-shipped title has no game-version axis, and the
-    // composition refuses the flag for one.
+    // The boot resolver refuses `--game-ver` for a firmware-shipped title.
     if let Some(v) = &job.cell.game_ver {
         cmd.arg("--game-ver").arg(v);
     }
@@ -175,9 +152,6 @@ fn parse_measurement(job: &Job, stdout: &str, stderr: &str) -> Result<Measuremen
     })?;
 
     let parsed = parse_bench_result(stdout).map_err(|error| match error {
-        // One boot prints the line once. Two lines mean two runs'
-        // output reached one pipe, and neither can be attributed -- the
-        // same reason a repeated RUN_IDENTITY line is refused.
         ParseBenchError::DuplicateResultLine => CommandError::failed(format!(
             "{}: more than one BENCH_RESULT line; refusing to record from output that \
              cannot be attributed to one run",
@@ -189,9 +163,7 @@ fn parse_measurement(job: &Job, stdout: &str, stderr: &str) -> Result<Measuremen
         eprintln!("{}: warning: {warning}", job.label());
     }
     let result = parsed.result;
-    // The boot prints the line even when the store names nothing, with
-    // an empty payload. A missing line therefore means the child was
-    // not this binary, or its stderr never arrived.
+    // The boot writes an identity line even when its payload is empty.
     let identity = RunIdentity::parse_sentinel_lines(stderr)
         .map_err(|error| CommandError::failed(format!("{}: {error}", job.label())))?
         .ok_or_else(|| {
@@ -222,9 +194,7 @@ fn parse_measurement(job: &Job, stdout: &str, stderr: &str) -> Result<Measuremen
     })
 }
 
-/// Reads the existing append-only history.
-///
-/// A missing file is an empty history. The command returns every other read failure and leaves the history unchanged.
+/// Reads the history. An absent file counts as empty.
 fn read_history(path: &Path) -> Result<String, CommandError> {
     match std::fs::read_to_string(path) {
         Ok(text) => Ok(text),
@@ -237,11 +207,7 @@ fn read_history(path: &Path) -> Result<String, CommandError> {
     }
 }
 
-/// The cell's committed anchor, or `None` when it has never been
-/// recorded.
-///
-/// Only an absent file means "never recorded". An unreadable or
-/// unparseable one names itself.
+/// Reads the committed anchor. An absent file returns `None`.
 fn read_previous_anchor(job: &Job, path: &Path) -> Result<Option<BootSummary>, CommandError> {
     load_anchor(path).map_err(|error| match error {
         AnchorLoadError::Read { .. } => CommandError::failed(format!(
@@ -275,15 +241,12 @@ fn record_one(job: &Job, strict: bool) -> Result<bool, CommandError> {
     let path = boot_anchor_path(&root, &job.content_id, &job.cell);
     let previous = read_previous_anchor(job, &path)?;
 
-    // History is parsed before the baseline is written: a malformed
-    // history line must abort while the anchor is still untouched,
-    // never leave a moved anchor with no history entry.
+    // Parse history before writing the anchor so malformed history cannot leave an unlogged move.
     let hist_path = history_path(&root, &job.content_id, &job.cell);
     let existing_history = read_history(&hist_path)?;
     let history_entries = boot_history::parse(&existing_history)
         .map_err(|error| CommandError::failed(format!("parse {}: {error}", hist_path.display())))?;
-    // The history spells an outcome the way `BootOutcome`'s `FromStr`
-    // reads it back: its Display form.
+    // Use the `Display` form that `BootOutcome::from_str` reads.
     let outcome = measured.outcome.to_string();
     let steps = measured.steps;
     let history_entry = BootHistoryEntry::new_if_changed(
@@ -330,7 +293,6 @@ fn record_one(job: &Job, strict: bool) -> Result<bool, CommandError> {
     Ok(true)
 }
 
-/// Write `summary` as the anchor at `path`, creating its directory.
 fn write_anchor(path: &Path, summary: &BootSummary) -> Result<(), CommandError> {
     let dir = path.parent().ok_or_else(|| {
         CommandError::failed(format!("{} has no parent directory", path.display()))
@@ -343,13 +305,8 @@ fn write_anchor(path: &Path, summary: &BootSummary) -> Result<(), CommandError> 
         .map_err(|error| CommandError::failed(format!("write {}: {error}", path.display())))
 }
 
-/// Name a run measured against another identity triple than the
-/// previous anchor named.
-///
-/// The history's move rule compares against the previous history
-/// line, which can carry no identity triple. The anchor's own previous
-/// identity triple is the only record that can say the measurement
-/// basis moved.
+/// Detects a change in measurement identity using the previous anchor.
+/// History rows do not carry the identity triple.
 fn report_identity_move(job: &Job, previous: Option<&RunIdentity>, current: &RunIdentity) {
     let Some(previous) = previous.filter(|p| !p.is_empty() && *p != current) else {
         return;
@@ -366,8 +323,6 @@ fn report_identity_move(job: &Job, previous: Option<&RunIdentity>, current: &Run
     }
 }
 
-/// Append `entry` to the history text read from `path` and write it
-/// back.
 fn append_history(
     path: &Path,
     existing: String,
@@ -384,13 +339,7 @@ fn append_history(
         .map_err(|error| CommandError::failed(format!("write {}: {error}", path.display())))
 }
 
-/// Refuse a `--registry` the spawned measurement cannot honour.
-///
-/// `measure` re-enters the binary as `boot bench-once --title <name>`,
-/// and that path resolves the name against the compiled-in registry
-/// directory. A `--registry` pointing elsewhere would enumerate one
-/// set of manifests, boot the same-named title from another, and then
-/// write the anchor under the first manifest's content id.
+/// Rejects an alternate registry because `boot bench-once --title` uses the compiled-in registry.
 fn reject_unforwardable_registry(registry: &Path, default: &Path) -> Result<(), CommandError> {
     let same = match (registry.canonicalize(), default.canonicalize()) {
         (Ok(a), Ok(b)) => a == b,
@@ -440,9 +389,7 @@ pub(crate) fn run(
         args.game_ver.as_deref(),
         "record-anchors",
     )?;
-    // A named selection asks for the measurement of a pending cell
-    // regardless; once the anchor exists, the structure gate says to
-    // drop the marker.
+    // A named selection can measure a pending cell before its pending marker is removed.
     let narrowed = args.fw.is_some() || args.game_ver.is_some();
     let (jobs, pending) = split_pending(jobs, narrowed);
     for job in &pending {
@@ -479,8 +426,7 @@ pub(crate) fn run(
     }
     sink.finished();
     bar.finish();
-    // --all over a machine with zero installed titles must not exit 0
-    // having recorded nothing.
+    // An all-title run with no installed titles cannot report success.
     if recorded == 0 {
         return Err(CommandError::failed(format!(
             "none of the {total} declared cell(s) is installed; nothing recorded"

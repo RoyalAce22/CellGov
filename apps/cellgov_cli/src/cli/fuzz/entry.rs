@@ -29,8 +29,7 @@ pub(crate) fn run_with_render(
     run_inner_with_render(args, render).map_err(CommandError::from)
 }
 
-/// The render decision the in-process tests run under: no bar, so a
-/// test never starts the one live render thread a process may own.
+/// In-process tests share the process and its single render thread slot.
 #[cfg(test)]
 pub(super) const TEST_RENDER: RenderFlags = RenderFlags {
     no_progress: true,

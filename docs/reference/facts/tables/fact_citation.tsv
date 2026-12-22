@@ -5094,6 +5094,7 @@ nid.exports.curated_coverage	`crates/cellgov_ps3_abi/src/nid/exports_493.tsv`
 nid.exports.entry_descriptor	4.93 export tables and function descriptors in `dev_flash/sys/external` modules
 nid.exports.module_info_record	4.93 export tables and library-information records in `dev_flash/sys/external` modules
 nid.exports.rudp_prologue_epilogue	`crates/cellgov_ps3_abi/src/nid/exports_493.tsv`
+testing.campaign.algorithm_stages	[Manes2021 p:3 s:2.3 Fuzz Testing Algorithm]
 testing.campaign.preprocess	[Manes2021 p:3 s:2.3 Fuzz Testing Algorithm]
 testing.differential.allowed_disagreements	[McKeeman1998 p:101 s:Differential Testing]
 testing.differential.distinct_failure_ranking	[Chen2013 p:3 s:2.2 Ranking Test Cases]
@@ -5133,3 +5134,4 @@ testing.translation.counterexample	[Schkufza2013 p:308 s:4.1]
 testing.translation.refinement	[Lopes2021 p:65 s:1]
 testing.translation.sampled_test	[Necula2000 p:2 s:1]
 testing.translation.validation	[Necula2000 p:1 s:1]
+testing.triage.output_patterns	[Chen2013 p:2 s:1 Introduction]

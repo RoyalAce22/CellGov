@@ -60,7 +60,6 @@ pub(crate) fn run_game(
     )?;
     let firmware_dir = firmware_module_dir(&inputs.composition)?;
     let plan = ResolvedPlan::resolve(&inputs.title, &inputs.composition);
-    // `boot run` drives `step_loop` at the title's checkpoint.
     let ends_at_cell_checkpoint = cellgov_boot::step_loop::step_loop_ends_at(
         inputs.title.checkpoint_trigger(),
         plan.checkpoint,
@@ -145,20 +144,11 @@ pub(super) fn boot_run_error(error: &impl std::fmt::Display) -> CommandError {
     CommandError::failed(format!("boot run: {error}"))
 }
 
-/// Whether a `boot run` flag moves the run off the trajectory its
-/// cell's anchor recorded, so the anchor's step count is not where
-/// this run ends.
+/// Returns whether the anchor step count is unsuitable for this run.
 ///
-/// `checkpoint_elsewhere` says the cell's anchor recorded a checkpoint
-/// this run does not stop at; see
-/// [`cellgov_boot::step_loop::step_loop_ends_at`]. The
-/// cap is a ceiling the run may stop under, and moves nothing. The
-/// diagnostic flags change only what the run prints. `--dump-at-pc`
-/// ends the run at its break.
-///
-/// The inputs `boot bench` also takes are judged by
-/// [`ExecutionOverrides::trajectory_overrides`], the rule both commands
-/// share.
+/// Set `checkpoint_elsewhere` when the run does not stop at the anchor checkpoint.
+/// See [`cellgov_boot::step_loop::step_loop_ends_at`].
+/// For flags shared with `boot bench`, see [`ExecutionOverrides::trajectory_overrides`].
 pub(super) fn run_retargets_anchor(args: &BootRunArgs, checkpoint_elsewhere: bool) -> bool {
     let overrides = args.overrides.overrides();
     let shared = ExecutionOverrides {
@@ -174,8 +164,7 @@ pub(super) fn run_retargets_anchor(args: &BootRunArgs, checkpoint_elsewhere: boo
         || checkpoint_elsewhere
 }
 
-/// Map a [`game::RunSummary`] to a process exit code. A critical
-/// anomaly (lost syscall-wake response) overrides a clean outcome.
+/// A lost syscall-wake response overrides a clean exit status.
 fn classify_run_game_exit(summary: &game::RunSummary) -> i32 {
     let outcome_code = match summary.outcome {
         BootOutcome::ProcessExit | BootOutcome::RsxWriteCheckpoint | BootOutcome::PcReached(_) => 0,

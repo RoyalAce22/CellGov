@@ -10282,6 +10282,7 @@ nid.exports.curated_coverage	topic:ps3_export_table
 nid.exports.entry_descriptor	topic:ps3_export_table
 nid.exports.module_info_record	topic:ps3_export_table
 nid.exports.rudp_prologue_epilogue	topic:ps3_export_table
+testing.campaign.algorithm_stages	topic:differential_testing
 testing.campaign.preprocess	topic:differential_testing
 testing.differential.allowed_disagreements	topic:differential_testing
 testing.differential.distinct_failure_ranking	topic:differential_testing
@@ -10321,3 +10322,4 @@ testing.translation.counterexample	topic:differential_testing
 testing.translation.refinement	topic:differential_testing
 testing.translation.sampled_test	topic:differential_testing
 testing.translation.validation	topic:differential_testing
+testing.triage.output_patterns	topic:differential_testing

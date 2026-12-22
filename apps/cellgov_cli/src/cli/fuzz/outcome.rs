@@ -1,10 +1,7 @@
-//! Typed outcome records for every `dev fuzz` result, the exit status each
-//! one maps to, and the one place that renders their terminal text.
+//! Maps typed `dev fuzz` outcomes to terminal text and exit statuses.
+//! Callers compare the fingerprint or case index in the record.
 //!
-//! Identity stays in the records: callers compare a fingerprint or a case
-//! index as a value, and rendered text carries none.
-//! [Chen2013 p:2 s:1 Introduction] A triage that filters failures by text
-//! patterns over their output is the ad hoc one the fuzzer-taming work replaces.
+//! Facts: `testing.triage.output_patterns`.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

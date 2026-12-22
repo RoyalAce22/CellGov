@@ -32,8 +32,6 @@ const INLINE_BYTE_LIMIT: u64 = 16;
 /// fixture directory, `tests/fixtures/<id>/cross_runner/fw-<ver>/<game-ver>`.
 const COMMITTED_CELL_DEPTH: usize = 6;
 
-/// How many of those components a title's `<content-id>/` directory
-/// covers.
 const CONTENT_ID_DEPTH: usize = 3;
 
 /// Errors `dev fixture-gen` raises before the report writers.
@@ -86,11 +84,7 @@ pub(crate) fn apply_subs(template: &str, subs: &[(&str, &str)]) -> String {
     out
 }
 
-/// The refusal for a CellGov capture taken under a boot override.
-///
-/// The fixture takes its identity from the store's composition, which
-/// names no override. Without this refusal, the fixture files an
-/// overridden run as a clean one.
+/// Refuses a capture with a boot override because the fixture identity has no override field.
 fn overridden_capture_refusal(path: &str, overrides: &BootOverrides) -> Option<String> {
     if overrides.is_empty() {
         return None;
@@ -167,10 +161,7 @@ pub(crate) fn run(
          RPCS3 run was actually capped.",
     )?;
 
-    // The other runner's firmware comes from the capture, stamped when
-    // the dump was converted. This command can run long after that
-    // runner's installation changed, so a version read now would name a
-    // library the dump never saw.
+    // Use the firmware from the capture. The other runner's installation may have changed.
     let rpcs3_firmware = rpcs3.runner_firmware.clone().ok_or_else(|| {
         CommandError::failed(format!(
             "fixture-gen: {rpcs3_path} names no runner firmware, so nothing says which \
@@ -187,8 +178,7 @@ pub(crate) fn run(
     let summary = summarize(&result, &classes)
         .with_firmware(composition.identity.clone(), rpcs3_firmware)
         .map_err(|error| CommandError::failed(format!("fixture-gen: {error}")))?;
-    // The overlay is operator-local, so its count is reported here and
-    // never written into the committed triple.
+    // The overlay is operator-local, so the committed fixture omits its count.
     let oracle_gap = oracle_gap_count(&vfs_root, &fixtures, &manifest.content_id, &cell)
         .map_err(|error| CommandError::failed(format!("fixture-gen: {error}")))?;
 
@@ -236,8 +226,6 @@ pub(crate) fn run(
     Ok(CommandExitCode::SUCCESS)
 }
 
-/// What the selection and the title manifest resolve to before either
-/// observation is read.
 struct FixtureInputs {
     manifest: TitleManifest,
     vfs_root: PathBuf,
@@ -248,9 +236,8 @@ struct FixtureInputs {
     eboot_bytes: Vec<u8>,
 }
 
-/// Load the manifest, compose the selected cell, and load the EBOOT the
-/// classifier reads; warns when `--fixtures-dir` is not the committed
-/// tree.
+/// Resolves the cell and the EBOOT that the classifier reads.
+/// Warns if `--fixtures-dir` points away from the committed fixture tree.
 fn resolve_fixture_inputs(
     args: &FixtureGenArgs,
     vfs_flag: Option<&Path>,
@@ -258,8 +245,7 @@ fn resolve_fixture_inputs(
     let manifest = TitleManifest::load_from_path(&args.manifest)
         .map_err(|error| CommandError::failed(format!("fixture-gen: load manifest: {error}")))?;
     let vfs_root = super::title::resolve_ps3_vfs_root(vfs_flag)?;
-    // The fixture must name the EBOOT a boot run picks, so the
-    // selection goes through the boot family's resolver.
+    // Use the boot resolver so the fixture and boot run select the same EBOOT.
     let composition = super::boot_cmd::resolve_composition(
         &args.selection,
         &vfs_root,
@@ -311,16 +297,13 @@ fn resolve_fixture_inputs(
     })
 }
 
-/// Read and parse one runner's observation.
 fn load_observation(path: &str) -> Result<Observation, CommandError> {
     let bytes = load_file(path)?;
     serde_json::from_slice(&bytes)
         .map_err(|error| CommandError::failed(format!("fixture-gen: parse {path}: {error}")))
 }
 
-/// Refuse an observation with zero memory regions whose outcome is not
-/// Timeout: the comparator would emit a confident verdict against
-/// empty data.
+/// A non-timeout observation needs memory regions for a valid comparison.
 fn refuse_empty_regions(
     obs: &Observation,
     path: &str,
@@ -366,8 +349,6 @@ fn oracle_gap_count(
     let ordinals = cellgov_lv2_archive::parse_overlay(&gap)
         .map_err(|error| format!("oracle-gap overlay {}: {error}", overlay.display()))?;
     let anchor = crate::paths::boot_anchor_path_in(fixtures, content_id, cell);
-    // An anchor present but unreadable is refused, as the titles
-    // generator refuses it, rather than recorded as "no count".
     let text = match std::fs::read_to_string(&anchor) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -532,30 +513,16 @@ fn region_slice(obs: &Observation, region: &str, offset: u64, length: u64) -> Op
     Some(r.data[off..end].to_vec())
 }
 
-/// Whether `fixtures` is the committed tree the reproduction's
-/// workspace-root links are written for.
-///
-/// Two spellings name that tree:
-///
-/// - the relative default,
-/// - the same tree under the compiled-in workspace root.
+/// Checks whether `fixtures` names the tree that the reproduction links assume.
+/// Accepts the default path and its workspace-root spelling.
 fn is_committed_tree(fixtures: &Path) -> bool {
     fixtures == Path::new(crate::paths::DEFAULT_FIXTURES_DIR)
         || fixtures == crate::paths::fixtures_dir(&crate::paths::workspace_root()).as_path()
 }
 
-/// The `../` chain from a cell's fixture directory to the workspace
-/// root, and the chain to the `<content-id>/` directory holding the two
-/// observations.
-///
-/// Both chains are written for the committed tree, where a cell sits at
-/// `tests/fixtures/<id>/cross_runner/fw-<ver>/<game-ver>`. A
-/// firmware-shipped title has no game-version level, so its cells sit
-/// one level shallower.
-///
-/// The second chain counts only the levels of the cell itself, so it
-/// holds under any `--fixtures-dir`. The first also counts the levels
-/// of `tests/fixtures`.
+/// Returns relative links to the workspace root and the observation directory.
+/// The workspace link assumes the committed tree.
+/// The observation link works under any `--fixtures-dir`.
 fn relative_prefixes(cell: &CellKey) -> (String, String) {
     let depth = if cell.game_ver.is_some() {
         COMMITTED_CELL_DEPTH
@@ -565,7 +532,6 @@ fn relative_prefixes(cell: &CellKey) -> (String, String) {
     ("../".repeat(depth), "../".repeat(depth - CONTENT_ID_DEPTH))
 }
 
-/// The `--fw` / `--game-ver` pair that reproduces this cell.
 fn selection_flags(cell: &CellKey) -> String {
     match &cell.game_ver {
         Some(v) => format!("--fw {} --game-ver {v}", cell.fw),
@@ -573,10 +539,6 @@ fn selection_flags(cell: &CellKey) -> String {
     }
 }
 
-/// Render the reproduction for one cell.
-///
-/// [`apply_subs`] leaves an unmatched token in place, so a template key
-/// absent from this list reaches the reader verbatim.
 fn reproduction_body(
     content_id: &str,
     display_name: &str,

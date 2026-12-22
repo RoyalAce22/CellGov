@@ -51,14 +51,6 @@ struct CommandPage<'a> {
 /// The function builds the tree first. Before the build, a global flag
 /// lives only on the root, so a subcommand section misses the arguments
 /// it inherits.
-///
-/// The pages are these:
-///
-/// - the index, with the root command's own section;
-/// - one page for each shared section of the contract;
-/// - one page for each top-level command;
-/// - one page for each command below a top-level command that has
-///   subcommands of its own.
 pub(crate) fn render_pages(root: &Command) -> Vec<Page> {
     let mut root = root.clone();
     root.build();
@@ -69,10 +61,7 @@ pub(crate) fn render_pages(root: &Command) -> Vec<Page> {
     pages
 }
 
-/// The page of every command that heads one, and those commands.
-///
-/// A command below a top-level command that has subcommands of its own
-/// heads a page too, so the walk visits the pages it finds as it goes.
+/// Returns all command pages, including nested pages, and the command that heads each page.
 fn command_pages(root: &Command) -> (Vec<Page>, Vec<CommandPage<'_>>) {
     let mut heads = Vec::new();
     for sub in visible_subcommands(root) {
@@ -151,10 +140,7 @@ fn page(name: &str, body: String) -> Page {
     }
 }
 
-/// The subcommands that `--help` lists.
-///
-/// A hidden subcommand is absent from `--help`, and the reference
-/// documents what help documents.
+/// Excludes hidden subcommands and the generated `help` subcommand.
 fn visible_subcommands(cmd: &Command) -> impl Iterator<Item = &Command> {
     cmd.get_subcommands()
         .filter(|sub| sub.get_name() != "help" && !sub.is_hide_set())
@@ -206,7 +192,6 @@ fn command_page<'a>(head: &CommandPage<'a>) -> (String, Vec<CommandPage<'a>>) {
         }
     }
     let nav = command_nav(&body);
-    // The navigation line sits under the page's heading.
     let body = match body.split_once("\n\n") {
         Some((heading, rest)) => format!("{heading}\n\n{nav}\n\n{rest}"),
         None => format!("{body}\n\n{nav}\n"),
@@ -219,9 +204,6 @@ fn command_page<'a>(head: &CommandPage<'a>) -> (String, Vec<CommandPage<'a>>) {
 /// A subcommand below the page's own command that has subcommands of
 /// its own heads a page of its own: it goes to `nested`, named after
 /// `stem`, and its section stays off this page.
-///
-/// `depth` is the markdown heading level, capped at `######` so a tree
-/// deeper than five levels still renders valid markdown.
 fn push_sections<'a>(
     cmd: &'a Command,
     path: &str,
@@ -251,7 +233,6 @@ fn push_sections<'a>(
     }
 }
 
-/// One command's section of its page.
 fn section(cmd: &Command, path: &str, depth: usize) -> String {
     let mut s = format!("{} `{path}`\n\n", "#".repeat(depth));
 
@@ -339,7 +320,6 @@ fn globals(root: &Command) -> impl Iterator<Item = &Arg> {
         .filter(|a| a.is_global_set() && !is_builtin(a))
 }
 
-/// The arguments `cmd`'s own section lists.
 fn documented(cmd: &Command) -> impl Iterator<Item = &Arg> {
     cmd.get_arguments()
         .filter(|a| !a.is_hide_set() && !a.is_global_set() && !is_builtin(a))
@@ -347,9 +327,7 @@ fn documented(cmd: &Command) -> impl Iterator<Item = &Arg> {
 
 /// Whether `arg` is the `--help` or `--version` clap adds itself.
 ///
-/// The check reads the action clap gives the two arguments it injects,
-/// not the name. An argument the tree declares under either name still
-/// reaches the tables.
+/// Check the action so a custom argument with the same name reaches the table.
 fn is_builtin(arg: &Arg) -> bool {
     matches!(
         arg.get_action(),
@@ -363,8 +341,7 @@ fn flag_spelling(arg: &Arg) -> String {
         (Some(short), Some(long)) => format!("-{short}, --{long}"),
         (Some(short), None) => format!("-{short}"),
         (None, Some(long)) => format!("--{long}"),
-        // A positional never reaches an option table, and its only
-        // spelling is its id.
+        // A positional uses its ID as its only spelling.
         (None, None) => arg.get_id().to_string(),
     }
 }
@@ -412,8 +389,7 @@ fn describe(arg: &Arg) -> String {
     if !possible.is_empty() {
         s.push_str(&format!(" One of {}.", possible.join(", ")));
     }
-    // A switch carries clap's implicit `false`, which says nothing an
-    // absent flag does not already say.
+    // Clap assigns switches an implicit `false` default.
     let defaults: Vec<String> = match arg.get_action().takes_values() {
         true => arg
             .get_default_values()
@@ -431,7 +407,6 @@ fn describe(arg: &Arg) -> String {
     s.trim().to_string()
 }
 
-/// `cmd`'s usage line, prefixed the way clap's help prints it.
 fn usage_line(cmd: &Command) -> String {
     // `render_usage` needs `&mut`, and the caller holds the tree by
     // reference for the whole walk.
@@ -439,11 +414,9 @@ fn usage_line(cmd: &Command) -> String {
     owned.render_usage().to_string()
 }
 
-/// One markdown table cell: line breaks flattened, `\` and `|` escaped.
+/// Escapes a Markdown table cell.
 ///
-/// The backslash escape runs first. A pipe escape over an already
-/// escaped `\|` leaves `\\|`: an escaped backslash, then a live cell
-/// separator.
+/// Escape existing backslashes before adding the escapes for pipe characters.
 fn cell(text: &str) -> String {
     text.replace('\\', "\\\\")
         .replace(['\n', '\r'], " ")

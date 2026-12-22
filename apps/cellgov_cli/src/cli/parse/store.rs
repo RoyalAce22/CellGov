@@ -204,14 +204,12 @@ pub(crate) struct UninstallArgs {
 }
 
 impl UninstallArgs {
-    /// The scope the flags select.
+    /// Resolves the uninstall scope, with the base as the default.
     ///
-    /// The three scope flags exclude one another at parse time.
+    /// If callers set conflicting scope flags directly, this exits with a usage error.
     pub(crate) fn scope(&self) -> cellgov_install::game_uninstall::UninstallScope {
         use cellgov_install::game_uninstall::UninstallScope;
         match (&self.ver, self.updates, self.all) {
-            // `base` names the base entry here as it does for
-            // `title verify --ver` and `boot --game-ver`.
             (Some(v), false, false) if v == cellgov_boot::manifest::BASE_GAME_VER => {
                 UninstallScope::Base
             }

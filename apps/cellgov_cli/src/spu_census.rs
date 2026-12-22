@@ -13,7 +13,6 @@ use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::parse::{OutputFormat, SpuCensusArgs};
 use crate::title_images::{census_inputs, read_image, title_files};
 
-/// The classes a census reports, in report order.
 const CLASSES: [SpuWordClass; 4] = [
     SpuWordClass::Implemented,
     SpuWordClass::NotImplemented,
@@ -21,7 +20,6 @@ const CLASSES: [SpuWordClass; 4] = [
     SpuWordClass::Unassigned,
 ];
 
-/// What the census read of one title.
 struct TitleReport {
     name: String,
     /// Why nothing of the title was read, if nothing was.
@@ -30,7 +28,7 @@ struct TitleReport {
     files: usize,
     /// SPU images first found in this title.
     images: usize,
-    /// Words those images hold.
+    /// Instruction words in the images first found in this title.
     words: u64,
     /// Files that could not be read, and why.
     unreadable: Vec<(PathBuf, String)>,

@@ -1,8 +1,4 @@
-//! `dev ppu-coverage-gen`: render `docs/reference/ppu/coverage.md` from the
-//! tracked PPU evidence.
-//!
-//! `cellgov_fuzz::ppu_coverage` builds and renders the table; this
-//! command gathers the evidence files it reads.
+//! Collects the evidence for `dev ppu-coverage-gen`.
 
 use std::path::{Path, PathBuf};
 
@@ -63,8 +59,7 @@ pub(crate) enum PpuCoverageGenError {
     #[error(transparent)]
     Reference(#[from] PpuReferenceCampaignError),
     /// A probe's case table does not parse. `case` names the test.
-    /// A family case's one-row table numbers its row 1, whatever its place
-    /// in the family's table.
+    /// A family case uses its own one-row table, which starts at row 1.
     #[error("{} ({case}): {source}", path.display())]
     CaseTable {
         path: PathBuf,
@@ -131,9 +126,7 @@ fn captured_case_words(suite: &MicroSuite) -> Result<Vec<Vec<u32>>, PpuCoverageG
     Ok(words)
 }
 
-/// Whether some capture directory of the probe `entry` holds an
-/// observation. A capture tree that does not list is an error, never
-/// "no capture": its cases would drop out of the table unreported.
+/// Checks for a probe observation. A directory listing error would otherwise hide cases.
 fn has_capture(entry: &SuiteEntry) -> Result<bool, PpuCoverageGenError> {
     Ok(capture_directories(entry)?
         .iter()

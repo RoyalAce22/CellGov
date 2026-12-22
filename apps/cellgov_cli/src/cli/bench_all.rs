@@ -1,10 +1,6 @@
-//! `boot bench --all`: every declared cell of every registry title,
-//! one after another, each held against its committed anchor.
-//!
-//! The cells come from [`super::declared_cells`], the same list
-//! `dev record-anchors --all` records. Cells run serially in registry
-//! order: the report reads the same every time, and no two boots
-//! contend for host memory.
+//! `boot bench --all` compares declared cells against their committed anchors.
+//! It uses [`super::declared_cells`], the same selection as `dev record-anchors --all`.
+//! Serial boots avoid contention for host memory.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -29,7 +25,6 @@ use cellgov_boot::compose::ComposeError as Composition;
 use cellgov_boot::compose::ResolvedPlan;
 use cellgov_boot::manifest::TitleManifest;
 
-/// How a refusal and the report name this invocation.
 const COMMAND: &str = "boot bench --all";
 
 /// The verdict a sweep gives one declared cell.
@@ -37,17 +32,14 @@ const COMMAND: &str = "boot bench --all";
 pub(super) enum CellVerdict {
     /// The run reproduced the committed anchor.
     Matches,
-    /// The run disagreed with the committed anchor; each string names
-    /// one disagreement.
+    /// Each string names one difference from the committed anchor.
     Moved(Vec<String>),
     /// The registry declares the reference cell, and the anchor tree
     /// holds no anchor for it.
     NotRecorded,
-    /// A drift cell, one that is not the reference, with no anchor: the
-    /// sweep reports the run, and the run gates nothing.
+    /// A drift cell without an anchor contributes no gate result.
     Ungated,
-    /// A retargeting flag made the run incomparable; each string names
-    /// one.
+    /// Each string names one flag that prevents comparison.
     NotCompared(Vec<String>),
     /// `--no-anchor-check`.
     NotChecked,
@@ -81,12 +73,8 @@ impl CellVerdict {
         }
     }
 
-    /// Which verdict the sweep's status reports when cells disagree;
-    /// higher wins.
-    ///
-    /// A determinism break makes a witness stream meaningless, and a
-    /// moved anchor is the finding the sweep exists for. Both outrank
-    /// a boot that failed for a reason of its own.
+    /// Higher severity takes precedence in the sweep's exit status.
+    /// A determinism break invalidates the witness stream.
     fn severity(&self) -> u8 {
         match self {
             Self::Matches
@@ -103,12 +91,10 @@ impl CellVerdict {
         }
     }
 
-    /// Whether a boot ran for this cell.
     fn ran(&self) -> bool {
         !matches!(self, Self::NotInstalled(_) | Self::Pending(_))
     }
 
-    /// The word the tally counts this verdict under.
     fn tally_word(&self) -> &'static str {
         match self {
             Self::Matches => "matched",
@@ -134,7 +120,6 @@ pub(super) fn sweep_exit_code(verdicts: &[CellVerdict]) -> i32 {
         .map_or(0, CellVerdict::exit_code)
 }
 
-/// The one line a cell's verdict prints, and the lines that detail it.
 pub(super) fn summary_lines(cell: &DeclaredCell, verdict: &CellVerdict) -> Vec<String> {
     let label = cell.label();
     let mut lines = Vec::new();
@@ -193,8 +178,6 @@ pub(super) fn summary_lines(cell: &DeclaredCell, verdict: &CellVerdict) -> Vec<S
     lines
 }
 
-/// How many titles `cells` span; `--fw` / `--game-ver` can narrow a
-/// sweep to fewer titles than the registry holds.
 pub(super) fn titles_spanned(cells: &[DeclaredCell]) -> usize {
     cells
         .iter()
@@ -246,8 +229,6 @@ pub(super) fn tally_tsv(verdicts: &[CellVerdict]) -> String {
     out
 }
 
-/// The tally line: every verdict kind the sweep saw, with its count,
-/// in first-seen order.
 pub(super) fn tally_line(verdicts: &[CellVerdict]) -> String {
     let parts: Vec<String> = tally_counts(verdicts)
         .iter()
@@ -260,14 +241,8 @@ pub(super) fn tally_line(verdicts: &[CellVerdict]) -> String {
     )
 }
 
-/// The half of the cell the store does not hold, or `None` for a
-/// refusal that is not an absence.
-///
-/// The sweep reports an absence by name and gates nothing, as it does
-/// for a dump the image walk cannot find. An update archived over an
-/// uninstalled base is an absence: `status` reports that version as
-/// not installed for the same reason (`game_version_is_installed` in
-/// `cli::store::read::collect`). Every other refusal is a store error.
+/// Identifies the missing part of the cell, if the store reports an absence.
+/// An archived update without its installed base also counts as absent.
 pub(super) fn not_installed_reason(e: &ComposeError) -> Option<String> {
     let composition = match e {
         ComposeError::Compose(composition) => composition,
@@ -334,11 +309,8 @@ pub(super) fn classify(
     Ok(verdict)
 }
 
-/// Boot one declared cell as a run set and hold it against its anchor.
-///
-/// The sweep composes the cell by its own firmware and game version,
-/// so the child runs re-resolve the same cell. It checks the composed
-/// key against the declared one before it measures anything.
+/// Checks one declared cell against its anchor.
+/// The child runs use the cell's own firmware and game version.
 fn gate_cell(
     cell: &DeclaredCell,
     title: &TitleManifest,
@@ -402,7 +374,6 @@ fn gate_cell(
     }
 }
 
-/// Refuse a sweep over an unmanaged firmware tree.
 fn refuse_firmware_dir(gate_args: &BenchGateArgs) -> Result<(), CommandError> {
     if let Some(dir) = &gate_args.bench.selection.firmware_dir {
         return Err(CommandError::status(
@@ -423,12 +394,10 @@ pub(crate) fn run(
     vfs_flag: Option<&Path>,
     render: RenderFlags,
 ) -> Result<CommandExitCode, CommandError> {
-    // A refused invocation must not read the store, so this runs ahead
-    // of every resolution below.
+    // A refused invocation must leave the store unread.
     refuse_firmware_dir(gate_args)?;
     let selection = &gate_args.bench.selection;
-    // The sweep reads the registry the children resolve `--title`
-    // against, so a child composes the manifest the sweep enumerated.
+    // Enumerate the same registry that the child resolves `--title` against.
     let titles = read_registry(Path::new(DEFAULT_TITLE_REGISTRY_DIR))?;
     if titles.is_empty() {
         return Err(CommandError::failed(format!(
@@ -453,10 +422,7 @@ pub(crate) fn run(
 
     let mut verdicts: Vec<CellVerdict> = Vec::with_capacity(cells.len());
     for cell in &cells {
-        // The sweep sets a pending cell aside whatever `--fw` /
-        // `--game-ver` named: the gate never measures what the registry
-        // says it cannot, and `boot bench --title` tries one cell
-        // regardless.
+        // A sweep skips pending cells even when the filters name them.
         let verdict = match &cell.pending {
             Some(reason) => CellVerdict::Pending(reason.clone()),
             None => {
@@ -487,8 +453,7 @@ pub(crate) fn run(
             ))
         })?;
     }
-    // A sweep over a machine that holds none of its cells gated
-    // nothing, and must not exit 0.
+    // A sweep with no available cells cannot report success.
     if !verdicts.iter().any(CellVerdict::ran) {
         return Err(CommandError::failed(nothing_ran_line(&verdicts)));
     }

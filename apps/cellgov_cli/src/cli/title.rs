@@ -6,12 +6,8 @@ use std::path::{Path, PathBuf};
 use super::exit::CommandError;
 use super::parse::TitleSelector;
 
-/// Registry directory every title-driven subcommand resolves
-/// `--title` / `--content-id` against, relative to the working
-/// directory.
-///
-/// The store's `vfs/titles/` is a separate directory: it holds the
-/// installed content, and this one holds the manifests that select it.
+/// Registry directory for `--title` and `--content-id`, relative to the working directory.
+/// This directory holds title metadata. Installed content is stored separately.
 pub(crate) const DEFAULT_TITLE_REGISTRY_DIR: &str = "title_manifests";
 
 /// Resolve the active [`cellgov_boot::manifest::TitleManifest`] for a

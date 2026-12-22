@@ -33,12 +33,7 @@ impl From<CompareModeArg> for cellgov_compare::CompareMode {
     }
 }
 
-/// The shared statuses `diff compare` gives, its own status 32, and
-/// what each one means.
-///
-/// The command runs its target twice before any comparison, so a
-/// disagreement between those two runs is the shared status 3. The 0
-/// and 1 rows follow `cellgov_compare::Classification::exits_failure`.
+/// The 0 and 1 rows follow `cellgov_compare::Classification::exits_failure`.
 const COMPARE_EXIT_CODES: &str = "Exit codes:
   0   the two runs agreed and no comparison diverged, or a plain run's
       manifest names no scenario this runner has (reported UNSUPPORTED)
@@ -164,8 +159,7 @@ pub(crate) enum ExploreCommand {
     Title(Box<ExploreTitleArgs>),
 }
 
-/// The group the two window-start flags join, so naming both is a usage
-/// error rather than a silent precedence.
+/// The two window-start flags are mutually exclusive.
 const WINDOW_START_GROUP: &str = "window_start";
 
 /// The outcomes `explore title` has beyond the shared 0-5 contract.

@@ -6,11 +6,8 @@ use std::path::Path;
 
 use cellgov_terminal::caps::{RenderFlags, TermCaps};
 
-/// Terminal capabilities for a store install, capped at plain when the
-/// firmware section trace is on.
-///
-/// The trace writes to stderr, so an in-place bar frame would cursor-up
-/// over its lines.
+/// Uses plain output when the firmware section trace writes to stderr.
+/// An in-place progress bar would overwrite the trace.
 pub(crate) fn install_caps(render: RenderFlags) -> TermCaps {
     cap_for_trace(render.caps(), cellgov_install::sce::section_trace_enabled())
 }
@@ -23,7 +20,6 @@ fn cap_for_trace(caps: TermCaps, section_trace: bool) -> TermCaps {
     }
 }
 
-/// The container's filename, for the progress bar's title line.
 pub(crate) fn container_label(path: &Path) -> String {
     path.file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -32,8 +28,7 @@ pub(crate) fn container_label(path: &Path) -> String {
 
 /// Maps a container for a sequential read.
 ///
-/// A disc image can exceed host RAM. Every installer reads its
-/// container in sequence, so the host streams pages in and evicts them.
+/// Sequential page access lets the host evict pages of an image larger than RAM.
 ///
 /// # Errors
 ///
@@ -46,7 +41,7 @@ pub(crate) fn map_container(
     })
 }
 
-/// The megabyte figure the banner lines print.
+/// Converts a byte count to mebibytes for the install banner.
 pub(crate) fn megabytes(len: usize) -> f64 {
     len as f64 / (1024.0 * 1024.0)
 }

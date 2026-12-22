@@ -1,9 +1,4 @@
-//! How `explore title` words a window that never opened.
-//!
-//! [`cellgov_explore::open_window`] drives the boot to the window's
-//! start; this module names what stopped it in the cell's terms, since
-//! only the cell's checkpoint separates the boot's own stop from a
-//! refusal.
+//! Reports the stop that prevented `explore title` from opening its window.
 
 use cellgov_boot::manifest::CheckpointTrigger;
 use cellgov_boot::step_loop::{rsx_checkpoint_addr, rsx_reserved_write};
@@ -68,12 +63,8 @@ fn stop_clause(stop: DrivenStop) -> String {
     }
 }
 
-/// Why `start` cannot open inside a runtime whose step cap is
-/// `max_steps`, or `None` when it can.
-///
-/// A window with no step in it would read as a stable one. `--max-steps`
-/// is a retired-instruction cap; the boot divides it by the per-step
-/// budget into the runtime step cap this compares against.
+/// Rejects a window that would contain no steps and appear stable.
+/// The caller converts the `--max-steps` instruction cap to runtime steps for `max_steps`.
 pub(super) fn start_past_cap(start: WindowStart, max_steps: usize) -> Option<String> {
     let WindowStart::Step(n) = start else {
         return None;

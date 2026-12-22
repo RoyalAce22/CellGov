@@ -3906,6 +3906,7 @@ nid.exports.curated_coverage	none	none	none	census	current	none	The 4.93 export 
 nid.exports.entry_descriptor	none	none	none	outside	current	none	The nameless `module_start`, `module_stop` and `module_exit` exports are functions with packed descriptors where present.
 nid.exports.module_info_record	none	none	none	outside	current	none	`module_info` is a nameless export whose address names the same record as segment zero's `p_paddr`.
 nid.exports.rudp_prologue_epilogue	none	none	none	census	current	none	Only `librudp` has the `module_prologue` and `module_epilogue` exports in the census.
+testing.campaign.algorithm_stages	none	none	none	document	current	none	The general fuzz testing algorithm defines a sequence of stages with separate design choices.
 testing.campaign.preprocess	none	none	none	document	current	none	The model fuzzing loop preprocesses inputs before it runs iterations and stops when its time limit or continuation check ends the run.
 testing.differential.allowed_disagreements	none	none	none	document	current	none	Two implementations can produce different results for a differential test and both meet their requirements.
 testing.differential.distinct_failure_ranking	none	none	none	document	current	none	Chen et al. rank failing cases to put evidence of different defects early.
@@ -3945,3 +3946,4 @@ testing.translation.counterexample	none	none	none	document	current	none	A failed
 testing.translation.refinement	none	none	none	document	current	none	A target refines a source when its behavior for each input is a subset of the source's possible behaviors.
 testing.translation.sampled_test	none	none	none	document	current	none	Testing compares the program's results against known answers for selected inputs.
 testing.translation.validation	none	none	none	document	current	none	Translation validation checks each translation against its source program.
+testing.triage.output_patterns	none	none	none	document	current	none	Ad hoc triage can filter out test cases whose output shows known failure patterns.

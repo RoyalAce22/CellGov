@@ -1,10 +1,5 @@
-//! The confirmation a destructive command asks before it removes
-//! anything.
-//!
-//! Prompting is for destruction only, and every prompt has a flag that
-//! answers it. A run that cannot ask -- `--no-input`, or a stdin that
-//! is not a terminal -- is a usage error naming that flag and the
-//! caller's other way out.
+//! Shared confirmations for destructive commands.
+//! Each prompt has a flag that answers it. A run that cannot ask returns a usage error.
 
 use std::io::{BufRead, IsTerminal, Write};
 
@@ -25,11 +20,9 @@ pub(crate) struct Answers {
 #[error("{0}")]
 pub(crate) struct CannotAsk(String);
 
-/// Whether to go ahead with the step `question` describes, exiting
-/// with the usage status when the run cannot ask. `instead` names the
-/// way out other than `--yes`.
-///
-/// Both the prompt and the answer go to stderr.
+/// Asks `question` on stderr and returns whether to proceed.
+/// `instead` names a flag besides `--yes` that the user can supply.
+/// If the run cannot ask, it exits with the usage status.
 pub(crate) fn confirm(question: &str, answers: Answers, instead: &str) -> bool {
     decide(question, answers, instead).unwrap_or_else(|usage| die_usage(&usage.to_string()))
 }
@@ -50,8 +43,6 @@ pub(crate) fn decide(question: &str, answers: Answers, instead: &str) -> Result<
     )
 }
 
-/// [`decide`] against an explicit input, so a test can drive an answer
-/// without a terminal.
 fn ask(
     question: &str,
     answers: Answers,
@@ -80,8 +71,7 @@ fn ask(
     let _ = std::io::stderr().flush();
     let mut line = String::new();
     if let Err(e) = input.read_line(&mut line) {
-        // Declining an unreadable answer is safe, but a silent decline
-        // reads as an operator who said no.
+        // Report an input error so the user can distinguish it from a decline.
         eprintln!("cellgov: reading the answer failed ({e}); taking it as no");
         return Ok(false);
     }

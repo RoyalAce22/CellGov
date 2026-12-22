@@ -56,8 +56,7 @@ impl PlannedCampaign {
     }
 }
 
-/// Refuses or accepts `args` for `target` before the run schedules a case; see
-/// [`CampaignRequest::plan`].
+/// Validates the request before scheduling any cases.
 pub(super) fn plan_campaign(
     args: &FuzzCampaignArgs,
     target: FuzzTarget,
@@ -65,9 +64,7 @@ pub(super) fn plan_campaign(
     if !matches!(args.check, FuzzCheck::All) {
         return Err(FuzzCliError::CheckUnavailable);
     }
-    // The plan refuses the worker count and the deadline in their place
-    // among its own checks, so an argv with several bad flags names the
-    // same one it always did.
+    // The plan controls which error takes precedence when several flags are invalid.
     let plan = CampaignRequest {
         target,
         campaign_version: args.campaign_version,
@@ -116,7 +113,6 @@ pub(super) struct CliHost<'a> {
     /// prints at once: threshold lines interleave harmlessly, and an
     /// interrupt drops a held line.
     hold_diagnostics: bool,
-    /// Failure lines held for stderr.
     diagnostics: Vec<String>,
     /// The first artifact failure, which becomes the command's result.
     artifact_failure: Option<FuzzCliError>,
@@ -138,7 +134,6 @@ impl<'a> CliHost<'a> {
         }
     }
 
-    /// One failure line for stderr.
     fn report(&mut self, line: String) {
         if self.hold_diagnostics {
             self.diagnostics.push(line);
@@ -147,7 +142,6 @@ impl<'a> CliHost<'a> {
         }
     }
 
-    /// Reports an artifact failure and keeps the first as the result.
     fn artifact_failed(&mut self, error: FuzzCliError) {
         self.report(format!("fuzz: {error}"));
         if self.artifact_failure.is_none() {
@@ -201,7 +195,6 @@ impl CampaignHost for CliHost<'_> {
 
     fn failed(&mut self, failure: CampaignFailure) {
         match failure {
-            // The artifact records the refusal; the terminal names it too.
             CampaignFailure::Reduction { case_index, error } => self.report(format!(
                 "fuzz: reduction of case {case_index} failed: {error}; original case kept"
             )),
@@ -224,7 +217,6 @@ impl CampaignHost for CliHost<'_> {
     }
 }
 
-/// The bar's current-item text for one batch.
 fn batch_label(first: u64, batch: u64, findings: u64) -> String {
     let last = first + (batch - 1);
     if findings == 0 {
@@ -240,8 +232,6 @@ pub(super) fn run_campaign(
     render: RenderFlags,
 ) -> Result<CommandExitCode, FuzzCliError> {
     let planned = plan_campaign(args, target)?;
-    // `--progress` enables the bar; the globals then decide how it
-    // renders.
     let caps = RenderFlags {
         no_progress: render.no_progress || !args.progress,
         ..render

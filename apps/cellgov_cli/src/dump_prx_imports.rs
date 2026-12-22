@@ -1,11 +1,5 @@
-//! `dev prx-imports`: parse any PRX/SPRX's import table
-//! and print it. Handles both raw `.prx` (plaintext ELF) and `.sprx`
-//! (SCE-wrapped) inputs. `--at` matches `ImportedFunction::stub_addr`
-//! by exact equality against the file-relative vaddr at parse time
-//! (this tool does not run relocations).
-//!
-//! `--save-elf <path>` writes the decrypted plaintext ELF to `path`:
-//! the same bytes the parser consumed for the printed table.
+//! Lists PRX imports and matches `--at` against unrelocated stub addresses.
+//! `--save-elf` writes the same bytes that the import parser reads.
 
 use crate::cli::exit::CommandError;
 use crate::cli::parse::PrxImportsArgs;
@@ -136,8 +130,7 @@ fn save_plaintext_elf(out: &std::path::Path, elf_bytes: &[u8]) -> Result<(), Com
     Ok(())
 }
 
-/// The module's identity, or `None` with a note on stderr: the import
-/// table prints as authoritative, so the listing names what it omits.
+/// Reports missing module identity to stderr without suppressing the import table.
 fn module_identity_or_note(
     elf_bytes: &[u8],
     path: &std::path::Path,
@@ -191,9 +184,7 @@ fn print_identity(p: &cellgov_ppu::sprx::ParsedPrx) {
     } else {
         println!("- Exports under: {}", ns_names.join(", "));
     }
-    // Every vaddr below is unrelocated PRX-space, the frame the import
-    // table prints stub addresses in. `sprx::load_prx` adds the load
-    // base, so none of these matches a fault PC from a booted run.
+    // Add the PRX load base before comparing these addresses with a boot's fault PC.
     println!(
         "- Text segment: vaddr 0x{:08x} (unrelocated), 0x{:x} byte(s)",
         p.text.vaddr, p.text.memsz
@@ -207,7 +198,6 @@ fn print_identity(p: &cellgov_ppu::sprx::ParsedPrx) {
     println!("- module_stop: {}", describe_opd(p.module_stop));
 }
 
-/// What the table pass found, for the diagnostics after it.
 struct ModuleTable {
     /// Imports printed.
     matched: usize,
@@ -217,8 +207,7 @@ struct ModuleTable {
     empty_modules: Vec<String>,
 }
 
-/// Print one table per module the filters keep, then the match count
-/// on a filtered run.
+/// Prints the match count only for a filtered run.
 fn print_module_table(
     parsed: &PrxImportsArgs,
     modules: &[cellgov_ppu::prx::ImportedModule],
@@ -255,7 +244,6 @@ fn print_module_table(
     table
 }
 
-/// Print one module's table of `matches`; returns the row count.
 fn print_functions(module: &str, matches: &[&cellgov_ppu::prx::ImportedFunction]) -> usize {
     println!(
         "## {} ({} function{})",
@@ -316,9 +304,7 @@ fn report_filter_misses(
     }
 }
 
-/// The trailer naming modules that declare no functions.
-///
-/// A filtered run skips it: its count would read as file-wide.
+/// Omits the file-wide empty-module count from a filtered listing.
 fn report_empty_modules(parsed: &PrxImportsArgs, empty_modules: &[String]) {
     if !parsed.is_unfiltered() || empty_modules.is_empty() {
         return;
@@ -350,9 +336,7 @@ fn describe_opd(opd: Option<cellgov_ppu::sprx::PrxOpd>) -> String {
     }
 }
 
-/// Build a single-line hint pointing at the closest declared
-/// `stub_addr` to `target`. Useful when a user types a fault PC
-/// mid-stub and gets no exact match.
+/// Gives the nearest declared stub's address on an exact-match miss.
 fn nearest_stub_hint<'a>(
     modules: impl IntoIterator<Item = &'a cellgov_ppu::prx::ImportedModule>,
     target: u32,

@@ -1,7 +1,4 @@
-//! The `cellgov` command tree.
-//!
-//! Clap types live under `cli::parse` and nowhere else. Every command's
-//! behavior is a function over the plain structs these modules declare.
+//! Defines the `cellgov` command tree and the arguments handlers receive.
 
 mod boot;
 mod dev;

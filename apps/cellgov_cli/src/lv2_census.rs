@@ -1,8 +1,4 @@
-//! Emits one LV2 kernel's deterministic archive rows.
-//!
-//! The command maps `cellgov_ppu`'s kernel classification into the
-//! archive's row types; `cellgov_lv2_archive` holds the rows and the
-//! rules that fold them into the archive.
+//! Maps LV2 kernel discovery to rows for the LV2 archive.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -200,15 +196,12 @@ fn census_rows(fw: &str, subdispatch: &Lv2SubdispatchClassification) -> Vec<Cens
         .collect()
 }
 
-/// The digests of the three per-PUP tables a kernel row records.
 struct TableDigests {
     census_sha256: String,
     subentry_sha256: String,
     gate_sha256: String,
 }
 
-/// The kernel row for `elf`: its table discovery and the digests of its
-/// tables.
 fn kernel_row(
     pup_sha256: &str,
     elf: &[u8],

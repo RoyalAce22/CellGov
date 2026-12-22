@@ -1,8 +1,4 @@
-//! Emits firmware PPU syscall caller tables.
-//!
-//! `cellgov_install` opens each verified firmware module and
-//! `cellgov_ppu` finds its syscall callers; this command maps those
-//! callers into the archive's rows, merges and writes the tables.
+//! Maps verified firmware modules' syscall callers to rows in the LV2 archive.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

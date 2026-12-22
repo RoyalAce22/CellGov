@@ -1,20 +1,11 @@
-//! The CLI's own progress vocabulary: the phases its long-running
-//! commands move through, and the task descriptors a renderer lays them
-//! out from.
-//!
-//! The installer's vocabulary is `cellgov_install::progress`; only the
-//! labels are per-command, the sink and the renderer are shared.
+//! Defines CLI progress phases and task labels for the shared progress renderer.
 
 use cellgov_terminal::progress::{Task, Unit};
 
 pub(crate) use cellgov_terminal::progress::ProgressSink;
 
-/// A coarse stage of a boot, indexing [`BENCH_TASK`]'s and
-/// [`RUN_TASK`]'s label tables.
-///
-/// The pair ends at the step loop. A boot reports itself finished
-/// there, and the witness and diagnostic block that follows is the
-/// run's result rather than its progress.
+/// Indexes the phase labels of [`BENCH_TASK`] and [`RUN_TASK`].
+/// Progress ends with the step loop, before the result report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub(crate) enum BootPhase {
@@ -31,12 +22,8 @@ impl BootPhase {
     }
 }
 
-/// Declare `finish_line`, the step count the run should end at, as the
-/// step phase's denominator, then enter the phase.
-///
-/// With no finish line the phase declares no totals: it counts the
-/// steps it retires and predicts nothing.
-/// [`crate::game::anchor_finish_line`] answers the finish line.
+/// Starts the step phase with `finish_line` as its denominator.
+/// Without it, the sink counts retired steps and makes no prediction.
 pub(crate) fn enter_step_loop(progress: &dyn ProgressSink, finish_line: Option<u64>) {
     if let Some(steps) = finish_line {
         progress.totals(0, steps);
@@ -44,11 +31,7 @@ pub(crate) fn enter_step_loop(progress: &dyn ProgressSink, finish_line: Option<u
     progress.phase(BootPhase::Stepping.code());
 }
 
-/// How a renderer presents one bench measurement.
-///
-/// A bench boot is not quiet while it works: the PRX loader and every
-/// firmware module's `module_start` write to stdout through the load
-/// phase, and a child's init pass writes from inside the step loop.
+/// Streams progress because boot output can reach stdout during both phases.
 pub(crate) const BENCH_TASK: Task = Task {
     verb: "Booting",
     tag: "bench",
@@ -59,10 +42,7 @@ pub(crate) const BENCH_TASK: Task = Task {
     streaming: true,
 };
 
-/// How a renderer presents `boot run`.
-///
-/// Guest TTY captures and `--trace` lines stream to stdout throughout
-/// the step loop, so this task can never own the terminal.
+/// Streams progress alongside guest TTY and `--trace` output.
 pub(crate) const RUN_TASK: Task = Task {
     verb: "Booting",
     tag: "boot",
@@ -90,12 +70,7 @@ impl BenchPairPhase {
     }
 }
 
-/// How a renderer presents `boot bench`.
-///
-/// The pair measures in subprocesses whose output it captures, so the
-/// denominator is the two runs rather than their steps. Each run's
-/// result line prints as soon as that run returns, which is why this
-/// task streams.
+/// Counts completed subprocess runs and streams each result as it returns.
 pub(crate) const BENCH_PAIR_TASK: Task = Task {
     verb: "Benchmarking",
     tag: "bench",
@@ -106,10 +81,7 @@ pub(crate) const BENCH_PAIR_TASK: Task = Task {
     streaming: true,
 };
 
-/// How a renderer presents `dev record-anchors`.
-///
-/// One item per title. Each title's verdict line prints as that title
-/// lands, which is why this task streams.
+/// Reports one item per title and streams each verdict as it returns.
 pub(crate) const RECORD_ANCHORS_TASK: Task = Task {
     verb: "Recording",
     tag: "anchors",
@@ -120,11 +92,8 @@ pub(crate) const RECORD_ANCHORS_TASK: Task = Task {
     streaming: true,
 };
 
-/// How a renderer presents a generated `dev fuzz` campaign.
-///
-/// The denominator is the case indices the schedule considers. The
-/// batch loop advances it one batch at a time. The loop holds every
-/// stderr line until the bar is down, so the task owns the terminal.
+/// Counts case indices considered by the schedule.
+/// The task owns the terminal because the loop defers stderr until progress ends.
 pub(crate) const FUZZ_CAMPAIGN_TASK: Task = Task {
     verb: "Fuzzing",
     tag: "fuzz",

@@ -1,5 +1,4 @@
-//! The throughput half of a run set: what a spread of wall times
-//! supports, and how the set prints the claim.
+//! Checks whether a spread of benchmark wall times supports a throughput estimate.
 
 use std::time::Duration;
 
@@ -8,8 +7,7 @@ use cellgov_compare::bench::BenchBootResult;
 /// Cross-run wall spread above which a run set makes no throughput
 /// claim, as a percentage of the fastest run.
 ///
-/// A spread above the ceiling is a nonzero exit only under
-/// `--strict-perf`. On a busy host the spread measures the host.
+/// A spread above the ceiling gives a nonzero exit only under `--strict-perf`.
 pub const BENCH_SPREAD_CEILING_PCT: f64 = 5.0;
 
 /// How the throughput half of a run set behaves.
@@ -45,10 +43,7 @@ pub(super) fn print_throughput(verdict: ThroughputVerdict, policy: ThroughputPol
     println!("{}", throughput_line(verdict, policy));
 }
 
-/// A set of one run spreads against nothing, and a range over one
-/// measurement is 0%. That would read as an agreement, so the
-/// single-run line names the estimate and says the spread went
-/// unchecked.
+/// A single measurable run reports an estimate with the spread unchecked.
 fn throughput_line(verdict: ThroughputVerdict, policy: ThroughputPolicy) -> String {
     let outcome = if policy.strict && !verdict.is_measured() {
         "FAIL (--strict-perf)"

@@ -124,10 +124,8 @@ pub(crate) fn install(
     Ok(CommandExitCode::SUCCESS)
 }
 
-/// The exit status of a `--kernel-only` pass: `0` when it wrote the kernel.
-///
-/// An entry that keeps a kernel from an earlier pass still gets
-/// `EXIT_KERNEL_OMITTED`.
+/// Returns `EXIT_KERNEL_OMITTED` when this pass omits the kernel, even if an
+/// earlier pass stored one.
 #[cfg(feature = "decrypt")]
 fn kernel_only_exit_status(kernel: &SelfCompletion) -> i32 {
     if kernel.written() {
@@ -137,7 +135,6 @@ fn kernel_only_exit_status(kernel: &SelfCompletion) -> i32 {
     }
 }
 
-/// Report what a `--kernel-only` pass did with the kernel and hypervisor.
 #[cfg(feature = "decrypt")]
 fn report_completion(outcome: &KernelCompletionOutcome) {
     let kernel = completion_lines("kernel", &outcome.kernel, kernel_line(&outcome.core_os));
@@ -184,7 +181,6 @@ fn print_report_line(line: Result<String, String>) {
     }
 }
 
-/// One `-v` line for a package: the counts it actually has.
 #[cfg(feature = "decrypt")]
 fn package_summary_line(p: &PackageSummary) -> String {
     let mut line = format!("{}: {} files", p.package, p.written);
@@ -197,10 +193,7 @@ fn package_summary_line(p: &PackageSummary) -> String {
     line
 }
 
-/// Name every module `firmware.toml` could not cover.
-///
-/// Printed whether or not `-v` is set: a tally alone cannot distinguish
-/// an expected missing-key skip from a corrupt install.
+/// Lists the modules absent from `firmware.toml`, even outside verbose mode.
 #[cfg(feature = "decrypt")]
 pub(super) fn report_omissions(omissions: &[ManifestOmission]) {
     if omissions.is_empty() {
@@ -223,16 +216,12 @@ pub(super) fn report_omissions(omissions: &[ManifestOmission]) {
     }
 }
 
-/// Report what the CoreOS package yielded: the stored kernel or why
-/// there is none, and the stored hypervisor or why there is none.
 #[cfg(feature = "decrypt")]
 pub(super) fn report_core_os(core_os: &CoreOsRecord) {
     print_report_line(kernel_line(core_os));
     print_report_line(hypervisor_line(core_os));
 }
 
-/// The report line for the kernel: `Ok` when the block names a stored
-/// kernel, `Err` when it names none.
 #[cfg(feature = "decrypt")]
 fn kernel_line(core_os: &CoreOsRecord) -> Result<String, String> {
     match (&core_os.kernel, &core_os.omission) {
@@ -249,12 +238,7 @@ fn kernel_line(core_os: &CoreOsRecord) -> Result<String, String> {
     }
 }
 
-/// The report line for the hypervisor: `Ok` when the install stored it,
-/// `Err` when it did not.
-///
-/// A block with neither `lv1` nor `lv1_omission` comes from a table that
-/// names no hypervisor or from no table; that is still no stored
-/// hypervisor, so it gets a line too.
+/// Reports a missing hypervisor even when the install block records no omission.
 #[cfg(feature = "decrypt")]
 fn hypervisor_line(core_os: &CoreOsRecord) -> Result<String, String> {
     match (&core_os.lv1, &core_os.lv1_omission) {
@@ -268,7 +252,6 @@ fn hypervisor_line(core_os: &CoreOsRecord) -> Result<String, String> {
     }
 }
 
-/// `1 file` / `3 files`, so a count of one does not read as `1 file(s)`.
 #[cfg(feature = "decrypt")]
 fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
@@ -300,7 +283,6 @@ fn install_failure_detail(e: &FirmwareInstallError) -> Vec<String> {
             .chain(extract_errors.iter().map(ToString::to_string))
             .collect(),
         FirmwareInstallError::StagingResidue { cause, .. } => install_failure_detail(cause),
-        // Every other variant renders its own cause inline.
         _ => Vec::new(),
     }
 }

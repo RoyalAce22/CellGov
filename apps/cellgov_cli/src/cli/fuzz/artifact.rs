@@ -34,9 +34,7 @@ pub(super) fn read_reference(
     })
 }
 
-/// Stores `artifact` at `path`; see [`FuzzFindingArtifact::store`]. Every
-/// refusal carries the artifact, so the error names its case even when no
-/// file holds it.
+/// A storage error includes the artifact, so it can name the case.
 pub(super) fn persist_finding(
     path: &Path,
     artifact: FuzzFindingArtifact,
@@ -46,7 +44,6 @@ pub(super) fn persist_finding(
         .map_err(|error| store_refusal(path, error, Box::new(artifact)))
 }
 
-/// The command's refusal for an artifact the store did not keep.
 pub(super) fn store_refusal(
     path: &Path,
     error: ArtifactStoreError,

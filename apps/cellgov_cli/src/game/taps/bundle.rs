@@ -19,7 +19,6 @@ use super::specs::{parse_hle, parse_sample, parse_store};
 
 type Capture = BufWriter<File>;
 
-/// The value of `var`, `None` when unset.
 fn var(var: &'static str) -> Result<Option<String>, TapError> {
     match std::env::var(var) {
         Ok(v) => Ok(Some(v)),
@@ -86,10 +85,7 @@ const HLE_LABEL: &str = "hle-return-watch";
 const STORE_LABEL: &str = "store-watch";
 const SAMPLE_LABEL: &str = "value-sample";
 
-/// Refuse two watches that name one capture file.
-///
-/// Each watch creates its file with its own handle, so a shared path
-/// holds one watch's header over the other's records.
+/// Refuses a shared capture path because each watch creates its own file handle.
 fn refuse_shared_paths(paths: &[(&'static str, &Path)]) -> Result<(), TapError> {
     let resolved: Vec<PathBuf> = paths
         .iter()
@@ -118,7 +114,6 @@ fn label(watch: WatchKind) -> &'static str {
     }
 }
 
-/// Print what a running watch reports.
 fn report(event: WatchEvent<'_>) {
     match event {
         WatchEvent::Bound(line) => eprintln!("[cellgov] {HLE_LABEL}: {line}"),
@@ -129,7 +124,6 @@ fn report(event: WatchEvent<'_>) {
     }
 }
 
-/// Create the capture at `path` and write its header.
 fn create(
     label: &'static str,
     path: &Path,
@@ -142,7 +136,6 @@ fn create(
     })
 }
 
-/// Create every capture the specs name and report each watch.
 fn open(
     hle: Option<HleWatchSpec>,
     store: Option<StoreWatchSpec>,

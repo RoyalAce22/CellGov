@@ -39,11 +39,9 @@ pub enum RunError {
     /// The `--save-state-trace` write failed.
     #[error("save-state-trace: failed to write {path} ({bytes} bytes): {source}")]
     SaveStateTrace {
-        /// The output path the command received.
         path: String,
         /// The trace size the command tried to write.
         bytes: usize,
-        /// The host write failure.
         #[source]
         source: std::io::Error,
     },
@@ -73,18 +71,14 @@ pub enum RunError {
     /// The `--save-spu-local-store` write failed.
     #[error("save-spu-local-store: failed to write {path}: {source}")]
     SaveSpuLocalStore {
-        /// The output path the command received.
         path: String,
-        /// The host write failure.
         #[source]
         source: std::io::Error,
     },
     /// The `--save-operand-profile` write failed.
     #[error("save-operand-profile: failed to write {path}: {source}")]
     SaveOperandProfile {
-        /// The output path the command received.
         path: String,
-        /// The host write failure.
         #[source]
         source: std::io::Error,
     },
@@ -163,8 +157,8 @@ pub(super) fn save_artifacts(
     sink: &dyn cellgov_boot::BootSink,
 ) -> Result<(), RunError> {
     if let Some(path) = artifacts.observation {
-        // Every space, so a checkpoint manifest can name a spawned
-        // child's memory; a `GuestMemory` clone is a refcount bump.
+        // Include child address spaces named by a checkpoint manifest.
+        // Cloning guest memory copies metadata and shares region bytes.
         let final_spaces: cellgov_compare::SpaceSnapshots = rt
             .address_spaces()
             .map(|(id, mem)| (id, mem.clone()))

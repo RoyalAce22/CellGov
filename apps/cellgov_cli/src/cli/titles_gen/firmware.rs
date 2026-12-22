@@ -1,10 +1,5 @@
-//! `docs/reference/firmware.md`: one row per declared cell of every
-//! title shipped inside the firmware image.
-//!
-//! Such a title has no floor of its own -- its version axis is the
-//! firmware axis -- so it has no headline row on the title index. Its
-//! rows here are firmware versions, in the order its manifest declares
-//! them.
+//! Renders `docs/reference/firmware.md` for titles that ship in a firmware image.
+//! The generator supplies titles in content ID order. Cells within each title follow its manifest.
 
 use super::detail::detail_page_link;
 use super::index::{coverage_counts, data_cells};
@@ -29,8 +24,6 @@ pub(crate) fn render(docs: &[TitleDocs<'_>]) -> String {
     )
 }
 
-/// The page's one-line coverage count, over the firmware-shipped
-/// titles alone.
 fn render_coverage(shipped: &[&TitleDocs<'_>]) -> String {
     let (firmwares, declared, recorded) = coverage_counts(shipped.iter().copied());
     format!(
@@ -40,7 +33,6 @@ fn render_coverage(shipped: &[&TitleDocs<'_>]) -> String {
     )
 }
 
-/// One markdown table row: one title at one firmware.
 fn render_row(docs: &TitleDocs<'_>, cell: &super::load::LoadedCell) -> String {
     let title = docs.title;
     let (checkpoint, steps, insns, convergence, byte_parity) = data_cells(&cell.artifacts);

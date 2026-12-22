@@ -1,5 +1,4 @@
-//! Runs the current binary as `boot bench-once` and reads the one
-//! result line back out of its streams.
+//! Runs `boot bench-once` and reads its subprocess result.
 
 use cellgov_compare::bench::{parse_bench_result, BenchBootResult, ParseBenchError};
 
@@ -81,10 +80,7 @@ pub(super) fn spawn_one_run(
                 eprintln!("warning: {warning}");
             }
             let r = parsed.result;
-            // The parent asked for this index on the command line. A
-            // child that reports another index means `--run-index` no
-            // longer reaches it. Every line would then read 0, and the
-            // per-run attribution would be silently false.
+            // Check that `--run-index` reached the child before attributing the result.
             debug_assert_eq!(
                 r.run_index, opts.run_index,
                 "the child reported an index the parent did not ask for"

@@ -1,11 +1,5 @@
 //! Schedule exploration over a window of a composed title boot.
-//!
-//! This command composes the cell the way the boot family composes it.
-//! It then drives the prepared runtime to the window's start and hands
-//! what remains to [`cellgov_explore::explore_window`]. The explorer
-//! builds one runtime and reaches each alternate through a snapshot, so
-//! a title-scale exploration costs one composition rather than one per
-//! schedule.
+//! [`cellgov_explore::explore_window`] uses a snapshot to reuse one composition across schedules.
 
 use std::path::Path;
 use std::rc::Rc;
@@ -33,7 +27,6 @@ use crate::cli::parse::{ExploreTitleArgs, OutputFormat};
 use crate::cli::title::resolve_ps3_vfs_root;
 use cellgov_boot::compose::ResolvedPlan;
 
-/// The subcommand name every refusal below carries.
 const SUBCMD: &str = "explore title";
 
 /// Exit code: the model refused a schedule the exploration asked for.
@@ -81,8 +74,6 @@ pub(super) fn run(
     let inputs = resolve_boot_inputs(
         &args.selector,
         &args.selection,
-        // The command composes the cell the anchor names and changes
-        // nothing about the boot, so it declares no override.
         BootOverrides::default(),
         &vfs_root,
         None,
@@ -100,7 +91,6 @@ pub(super) fn run(
     let mut rt = prepared_runtime(&inputs, firmware_dir.as_deref(), max_steps)?;
     // Both counts are runtime steps; see the doc on `WindowStart::Step`.
     if let Some(refusal) = start_past_cap(start, rt.max_steps()) {
-        // A flag value this boot cannot satisfy is a usage error.
         return Err(CommandError::status(exit_codes::USAGE, refusal));
     }
 
@@ -135,10 +125,7 @@ pub(super) fn run(
     Ok(CommandExitCode::new(exit_code(&window, &result)))
 }
 
-/// The start condition the flags name.
 fn window_start(args: &ExploreTitleArgs) -> WindowStart {
-    // Clap's group makes the two flags exclusive, so the first arm
-    // never hides a `--start-pc`.
     match (args.start_step, args.start_pc) {
         (Some(n), _) => WindowStart::Step(n),
         (_, Some(pc)) => WindowStart::Pc(pc),
@@ -206,12 +193,7 @@ struct Window {
 }
 
 impl Window {
-    /// The step the window ends at, given what the baseline did inside
-    /// it.
-    ///
-    /// `baseline_steps` counts committed steps. A refused commit or a
-    /// refused store is one more step the runtime took, so the window
-    /// reaches one past the hash.
+    /// Counts the final refused commit or store beyond `baseline_steps`, which counts commits.
     fn closed_at(&self, result: &ExplorationResult) -> usize {
         let uncommitted = usize::from(matches!(
             result.baseline_stop,
@@ -258,9 +240,6 @@ impl Window {
 
     /// How many schedules in `result` ended in a guest fault, the
     /// baseline included.
-    ///
-    /// No checkpoint trigger ends a boot in a fault, so unlike
-    /// [`Self::model_refusals`] this counts every one.
     fn guest_faults(&self, result: &ExplorationResult) -> usize {
         self.count_stops(result, |stop| stop.class() == StopClass::Fault)
     }
@@ -295,8 +274,6 @@ fn exit_code(window: &Window, result: &ExplorationResult) -> i32 {
     }
 }
 
-/// The lines that name the window, ahead of the exploration's own
-/// report.
 fn window_lines(window: &Window, result: &ExplorationResult) -> String {
     // A step-count start already names the step it opened at.
     let at = match window.start {
@@ -332,8 +309,7 @@ fn window_lines(window: &Window, result: &ExplorationResult) -> String {
         "model_refusals: {}\n",
         window.model_refusals(result)
     ));
-    // The number the guest-fault status comes from: the exploration's
-    // own tallies below count refusals and truncations, not faults.
+    // The exploration tallies below omit guest faults.
     out.push_str(&format!("guest_faults: {}\n", window.guest_faults(result)));
     let unserved = window.unserved(result);
     out.push_str(&format!("unserved: {unserved}\n"));

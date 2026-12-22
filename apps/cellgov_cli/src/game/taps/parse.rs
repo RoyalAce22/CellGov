@@ -15,8 +15,7 @@ pub(super) fn hex_u64(var: &'static str, token: &str) -> Result<u64, TapError> {
         .strip_prefix("0x")
         .or_else(|| token.strip_prefix("0X"))
         .unwrap_or(token);
-    // `from_str_radix` accepts a leading `+`, and the patch set's hook
-    // reads `0x0x10` as 0. This parser refuses both shapes.
+    // from_str_radix accepts a leading plus sign. This format allows no signs.
     if body.starts_with(['+', '-']) {
         return Err(TapError::BadShape {
             var,

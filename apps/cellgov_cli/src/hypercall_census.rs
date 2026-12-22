@@ -1,11 +1,5 @@
-//! Emits one LV2 kernel's LV1 hypercall sites into the archive's two
-//! hypercall site tables.
-//!
-//! `cellgov_ppu` finds the sites; `cellgov_lv1_archive` holds the rows
-//! and renders the tables. The command replaces the rows of the named
-//! PUP and keeps every other PUP's rows. It scans only the kernel ELF
-//! that `kernel.tsv` names for that PUP. It also prints the escape walks
-//! of the scan that stopped at a limit, which the tables do not hold.
+//! Replaces one PUP's LV1 hypercall site rows using its kernel ELF from `kernel.tsv`.
+//! The report also lists escape walks that stop at the scan limit.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -103,9 +97,6 @@ struct EmitSummary {
     cut_off_walks: Vec<u64>,
 }
 
-/// The report line of the escape walks of one kernel that stopped at a
-/// step or call-depth limit: their count and the address of each word
-/// that built the constant.
 fn cut_off_report(fw: &str, cut_off_walks: &[u64]) -> String {
     let addresses: Vec<String> = cut_off_walks
         .iter()
@@ -129,8 +120,6 @@ fn emit(args: &HypercallCensusArgs, elf: &[u8]) -> Result<EmitSummary, Hypercall
     write_census(args, elf)
 }
 
-/// Scans `elf` and writes its rows over the PUP's rows in the output
-/// directory.
 fn write_census(
     args: &HypercallCensusArgs,
     elf: &[u8],

@@ -1,13 +1,5 @@
-//! The boot command's face on store-driven composition.
-//!
-//! `cellgov_boot::compose` resolves `--fw` and `--game-ver` against the
-//! store's [`StoreInventory`] and builds the guest tree the pair
-//! produces. This module keeps what only the command owns:
-//!
-//! - [`refusal`] words each typed refusal around the flags;
-//! - [`banner`] prints the choice before any other output.
-//!
-//! [`StoreInventory`]: cellgov_install::store::StoreInventory
+//! Renders the store selection and its refusals for boot commands.
+//! [`cellgov_boot::compose`] resolves the selection and builds the guest tree.
 
 pub(crate) mod banner;
 pub(crate) mod refusal;

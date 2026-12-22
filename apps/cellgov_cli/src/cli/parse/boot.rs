@@ -8,18 +8,14 @@ use cellgov_boot::manifest::CheckpointTrigger;
 use cellgov_boot::prepare::{EngineOptions, PpuShadow};
 use cellgov_compare::{BootOverrides, ConsoleIdentityOverride};
 
-/// Ceiling on `boot bench --runs`. Each run is a whole boot, and the
-/// throughput estimator gains nothing past a handful of samples.
+/// Each `boot bench --runs` sample costs a whole boot.
 const MAX_BENCH_RUNS: usize = 25;
 
-/// A `--runs` count inside the run set's window.
 fn bench_runs(s: &str) -> Result<usize, CliArgError> {
     value::bounded_count(s, "runs", MAX_BENCH_RUNS)
 }
 
-/// The group [`TitleSelector`] declares; `boot bench --all` joins it,
-/// so a sweep and a named title exclude each other the way two named
-/// titles do.
+/// `boot bench --all` joins this group to exclude single-title selectors.
 const TITLE_SELECTOR_GROUP: &str = "title_selector";
 
 /// Which installed title the boot runs.
@@ -56,10 +52,8 @@ pub(crate) struct BootSelection {
     pub firmware_dir: Option<PathBuf>,
 }
 
-/// The help heading [`BootOverrideArgs`] lists its flags under.
-///
-/// Clap also applies it to each arg a command declares after the
-/// flattened struct. Each such arg names its own heading.
+/// Clap carries this heading past the flattened [`BootOverrideArgs`].
+/// Later arguments need an explicit heading.
 pub(super) const BOOT_OVERRIDE_HEADING: &str =
     "Boot overrides (the anchor gates no run that sets one)";
 
@@ -233,14 +227,11 @@ pub(crate) struct BootRunArgs {
     /// One guest argv entry; repeat for more. Values may spell a flag.
     #[arg(long, value_name = "VALUE", allow_hyphen_values = true, action = clap::ArgAction::Append)]
     pub guest_arg: Vec<String>,
-    /// The predecode passes of the instruction shadow that the primary
-    /// PPU thread and each thread the guest creates before its first
-    /// process spawn fetch through. Every choice must run the guest the
-    /// same way.
+    /// Select predecode passes for the primary PPU thread and the PPU threads
+    /// the guest creates before its first process spawn.
     #[arg(long, value_enum, value_name = "PASSES", default_value_t = PpuShadowArg::Fused)]
     pub ppu_shadow: PpuShadowArg,
-    /// Commit every step through the full commit path. The guest must
-    /// run the same way.
+    /// Commit every step through the full commit path.
     #[arg(long)]
     pub no_trivial_commit: bool,
     #[command(flatten)]
@@ -308,9 +299,8 @@ pub(crate) struct BenchArgs {
     /// throughput measurement.
     #[arg(long, value_name = "PATH")]
     pub save_state_trace: Option<String>,
-    /// Write the run's load-path profile here as JSON. It counts the
-    /// loads the store buffer answers and the regions each load site
-    /// reads. A profiled run is slower, so its wall time measures nothing.
+    /// Write a JSON profile of the regions each load site reads and the loads
+    /// the store buffer answers. Profiling invalidates throughput measurements.
     #[arg(long, value_name = "PATH")]
     pub save_load_profile: Option<String>,
     /// Index this measurement reports on its `BENCH_RESULT` line. A
@@ -347,10 +337,7 @@ pub(crate) struct BenchGateArgs {
     pub strict_perf: bool,
     /// With `--all`, write the sweep's tally here as tab-separated
     /// rows: a `cells`, `verdict` header, then one count per verdict.
-    // `requires = "all"` would let a named title through: clap waives a
-    // requirement on an arg that conflicts with one the invocation
-    // gives, as `--all` does with each selector of its group. So the
-    // arg refuses the three single-title selectors itself.
+    // Clap waives `requires = "all"` when a conflicting title selector is present.
     #[arg(long, value_name = "PATH", conflicts_with_all = ["title", "content_id", "title_manifest"], help_heading = None::<&'static str>)]
     pub save_tally: Option<PathBuf>,
 }

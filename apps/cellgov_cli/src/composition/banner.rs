@@ -1,7 +1,4 @@
-//! The selection banner: what this run tests, named before the run.
-//!
-//! The banner writes to stderr before any other output. Its lines never
-//! land on stdout beside the measurements a consumer parses.
+//! Renders the boot selection banner for stderr before the run starts.
 
 use cellgov_boot::compose::{BootComposition, FirmwareChoice, GameChoice, UnderstatedFirmware};
 use cellgov_boot::manifest::TitleManifest;
@@ -9,8 +6,6 @@ use cellgov_install::store::select::GameVersion;
 
 use super::refusal::selected_by_label;
 
-/// A digest as `head..tail`, enough to tell two installs apart at a
-/// glance without carrying 64 characters across three lines.
 fn short_digest(hex: &str) -> String {
     if hex.len() <= 8 {
         return hex.to_string();
@@ -18,9 +13,7 @@ fn short_digest(hex: &str) -> String {
     format!("{}..{}", &hex[..4], &hex[hex.len() - 4..])
 }
 
-/// Render the banner for a composed boot.
-///
-/// Returns the lines in print order.
+/// Returns the banner lines in print order.
 pub(crate) fn render(title: &TitleManifest, composition: &BootComposition) -> Vec<String> {
     let mut lines = vec![
         format!(
@@ -87,13 +80,8 @@ fn render_firmware(firmware: &FirmwareChoice) -> String {
     }
 }
 
-/// One line per composed entry whose declared minimum firmware the
-/// selection does not meet. The caller prints them after the banner,
-/// on the same stream.
-///
-/// A line is a warning and never a refusal: a boot under a title's
-/// floor is a supported experiment. The line tells a fault on a missing
-/// module or NID apart from a fidelity regression.
+/// Renders each minimum-firmware warning.
+/// Print these lines on the same stream after the selection banner.
 pub(crate) fn render_firmware_notes(notes: &[UnderstatedFirmware]) -> Vec<String> {
     notes
         .iter()

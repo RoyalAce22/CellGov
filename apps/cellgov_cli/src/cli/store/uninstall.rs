@@ -1,7 +1,4 @@
-//! `cellgov title uninstall` and `cellgov firmware uninstall`.
-//!
-//! Both resolve a plan first, print exactly what it would remove, and
-//! only then confirm and run it. `--dry-run` stops after the plan.
+//! Plans title and firmware removals before it asks for confirmation.
 
 use std::path::Path;
 
@@ -99,8 +96,6 @@ pub(crate) fn title(
     if let Some(n) = outcome.files_verified {
         println!("  verified {n} files against the record before removal");
     }
-    // Non-zero only under --force, the one way a divergence passes
-    // the gate.
     if let Some(n) = outcome.files_diverged {
         if n > 0 {
             eprintln!("  --force overrode {n} recorded files that were missing or modified");
@@ -142,8 +137,7 @@ pub(crate) fn firmware(
         );
     }
 
-    // A dry run removes nothing, so it returns before the anchor
-    // refusal below and reports the anchors as part of the plan.
+    // A dry run reports the anchors without applying the removal gate.
     if args.dry_run {
         println!("  --dry-run: nothing was removed");
         return Ok(CommandExitCode::SUCCESS);
@@ -207,8 +201,7 @@ fn verify_before_removal(
 ) -> Result<(), CommandError> {
     let keys = cellgov_install::keys::KeyVault::load_for_vfs(store)
         .map_err(|error| CommandError::failed(format!("firmware uninstall --verify: {error}")))?;
-    // An entry that stores no kernel is checked on its modules alone;
-    // the removal takes the entry whatever the kernel's state.
+    // If the entry has no stored kernel, verification covers its modules alone.
     let report = cellgov_install::firmware_verify::verify_firmware_entry(
         &plan.entry_dir,
         plan.core_os.as_ref(),

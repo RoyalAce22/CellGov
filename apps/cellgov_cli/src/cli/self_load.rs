@@ -1,9 +1,4 @@
-//! SELF loading, decryption, and title-image selection.
-//!
-//! The RAP read, the SELF open and the EBOOT candidate walk live in
-//! `cellgov_install` and `cellgov_boot::manifest`; this module words
-//! their refusals and decides whether a SELF header that will not parse
-//! refuses the image or falls back.
+//! CLI image selection and diagnostics for SELF loads.
 
 use std::path::{Path, PathBuf};
 
@@ -15,8 +10,7 @@ use cellgov_install::store::hdd0_exdata_dir;
 
 use super::exit::CommandError;
 
-/// The note on SCE-wrapped input carried in the help of every command
-/// that accepts such a path.
+/// Shared help text for commands that accept SCE-wrapped input.
 pub(crate) const SCE_INPUT_USAGE_NOTE: &str = if cfg!(feature = "decrypt") {
     "SCE-wrapped input:\n  \
      NPDRM EBOOTs resolve their RAP from <vfs-root>/home/00000001/exdata/,\n  \
@@ -73,7 +67,6 @@ pub(crate) fn decrypt_ppu_self(
     }
 }
 
-/// The one line every vault refusal ends with.
 const KEYS_HINT: &str = "supply keys with CELLGOV_KEYS=<file-or-dir> or \
                          `cellgov keys import <file-or-dir>`";
 

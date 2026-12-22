@@ -144,9 +144,8 @@ pub(crate) fn run(
     }
 }
 
-/// Write `count` words of `span` from `start`, then a marker where the
-/// span ends first. Returns the words that are no instruction the CBE
-/// runs.
+/// Counts words classified as absent on the CBE or unassigned.
+/// The output marks the end if fewer than `count` words fit in the span.
 fn write_words<W: Write>(
     out: &mut W,
     span: &Span<'_>,

@@ -1,7 +1,6 @@
-//! `cellgov ps3 ...`: the PS3 runner's verbs against a retail console.
+//! Arguments for the retail PS3 runner.
 //!
-//! Each verb's flags are the runner's own, one for one; the
-//! front-end parity test holds them to `runner_ps3::cli::Verb::flags`.
+//! The front-end parity test checks each verb against `runner_ps3::cli::Verb::flags`.
 
 use std::path::PathBuf;
 
@@ -75,8 +74,7 @@ pub(crate) struct Ps3PeekArgs {
     pub out: Option<PathBuf>,
 }
 
-/// The addresses one `--address` names; one value, so clap does not read
-/// it as a repeated flag.
+/// Addresses from a single `--address` value.
 pub(crate) type AddressList = Vec<u64>;
 
 /// `--debugger`.

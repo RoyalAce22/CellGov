@@ -6,20 +6,12 @@ use cellgov_time::Budget;
 use cellgov_boot::compose::{ExecutionOverrides, TrajectoryOverride};
 use cellgov_boot::manifest::{self, CellKey, TitleManifest};
 
-/// Subprocess measurements one `boot bench` invocation takes.
-///
-/// The determinism gate is exact at any count above one. The
-/// throughput half fixes the count: min-of-N is the estimator there,
-/// and two samples cannot outvote a single descheduling event.
+/// Default subprocess measurements for `boot bench`.
+/// The count serves the throughput estimate. Determinism compares results exactly.
 pub const BENCH_DEFAULT_RUNS: usize = 3;
 
-/// The selection flags a run resolved its composition from.
-///
-/// The parent of a run set forwards these flags to every child, so
-/// each process composes from the same store. The parent never forwards
-/// a resolved directory: a child given one as `--firmware-dir` would
-/// read an unmanaged tree, compose no `/dev_flash` store mount, name no
-/// cell, and measure a different guest tree.
+/// Preserves the original selection flags for each benchmark child.
+/// A resolved directory would bypass store composition and omit the cell identity.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SelectionArgs<'a> {
     pub fw: Option<&'a str>,
@@ -30,8 +22,7 @@ pub struct SelectionArgs<'a> {
     pub vfs_root: Option<&'a str>,
 }
 
-/// The cell a run is held against, and the two parameters the registry
-/// fixes for it.
+/// Cell identity and the registry settings used to record its anchor.
 #[derive(Debug, Clone, Copy)]
 pub struct AnchorPlan<'a> {
     /// `None` when the composition names no cell:
@@ -68,15 +59,10 @@ pub struct BenchOptions<'a> {
     pub strict_reserved: bool,
     pub checkpoint_override: Option<manifest::CheckpointTrigger>,
     pub budget_override: Option<Budget>,
-    /// When true, scan the title ELF for unimplemented PPU
-    /// encodings before execution and print the gap report.
     pub prescan: bool,
-    /// Guest argv for the primary thread, `argv[0]` included. Empty
-    /// keeps the no-args entry state (r3..r6 = 0).
+    /// Include `argv[0]`. An empty vector keeps r3 through r6 at zero on entry.
     pub guest_args: &'a [String],
-    /// Compare the run against the cell's committed anchor. Cleared
-    /// by `--no-anchor-check` for the re-record workflow, where the
-    /// anchor is expected to disagree.
+    /// Clear when re-recording an anchor that may disagree with the new run.
     pub check_anchor: bool,
     /// Travels to the child, which reports it back on its
     /// `BENCH_RESULT` line.
@@ -84,21 +70,14 @@ pub struct BenchOptions<'a> {
 }
 
 impl BenchOptions<'_> {
-    /// Whether an override moves this run off the trajectory its
-    /// cell's anchor recorded; see [`Self::trajectory_overrides`].
+    /// See [`Self::trajectory_overrides`] for the reasons reported to the caller.
     pub(super) fn retargets_trajectory(&self) -> bool {
         !self.trajectory_overrides().is_empty()
     }
 
-    /// Every override that moves this run off the trajectory its cell's
-    /// anchor recorded, one reason each, in the words the anchor check
-    /// reports.
-    ///
-    /// The cap is a ceiling the run may hit short of the anchor, so it
-    /// is no retarget. `--prescan` only prints a decode report before
-    /// execution, so it is none either. Every input but `--checkpoint`
-    /// is judged by [`ExecutionOverrides::trajectory_overrides`], the
-    /// rule `boot run` shares.
+    /// Lists the reasons an override invalidates comparison with a cell's anchor.
+    /// The cap and prescan leave the trajectory comparable. Except for `--checkpoint`,
+    /// `boot run` shares these rules in [`ExecutionOverrides::trajectory_overrides`].
     pub(super) fn trajectory_overrides(&self) -> Vec<String> {
         let mut reasons = Vec::new();
         if let Some(cp) = self.checkpoint_override {

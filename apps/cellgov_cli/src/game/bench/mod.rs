@@ -1,9 +1,5 @@
-//! `boot bench` / `boot bench-once` machinery.
-//!
-//! A run set takes N subprocess measurements. It gates on what the
-//! runs must reproduce exactly: steps, outcome, budget, and witness
-//! map. It reports throughput separately, because elapsed time
-//! measures the host as much as the emulator.
+//! Measures `boot bench` in subprocesses and gates their deterministic results.
+//! Throughput depends on host time and uses a separate comparison.
 
 mod anchor;
 mod divergence;

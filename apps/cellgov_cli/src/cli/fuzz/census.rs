@@ -22,9 +22,7 @@ pub(super) fn run_census(
     quiet: bool,
 ) -> Result<CommandExitCode, FuzzCliError> {
     let workers = worker_count(args.workers)?;
-    // A refused interval is the census's own domain error, not a raw scan's:
-    // the bare `?` would convert it through the `Raw` arm and report it as
-    // "raw decoder scan".
+    // Report an invalid interval as a census error.
     let domain = args
         .scope
         .domain(args.full)?
@@ -41,10 +39,7 @@ pub(super) fn run_census(
     )
 }
 
-/// Splits the interval across `workers` threads and collects their parts.
-///
-/// The split assigns every word to a worker before any thread starts,
-/// so the merged result does not depend on the worker count.
+/// The merged result is independent of the number of worker threads.
 fn classify_in_parallel(
     domain: RawDecodeDomain,
     workers: usize,
@@ -86,8 +81,7 @@ fn classify_in_parallel(
                 eprintln!("{}", render_census_progress(done, total));
             }
         }
-        // Every handle joins before any result is judged, so the scope
-        // never exits with a running worker.
+        // Join every handle explicitly so a worker panic becomes a typed error.
         let mut parts = Vec::new();
         let mut worker_error = None;
         let mut worker_panicked = false;

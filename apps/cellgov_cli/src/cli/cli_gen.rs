@@ -23,13 +23,8 @@ pub(crate) fn run(args: &CliGenArgs) -> Result<(), CommandError> {
     Ok(())
 }
 
-/// Writes `pages` into `dir`, then removes each other `.md` page that an
-/// earlier run wrote there.
-///
-/// A page that a renamed or removed command left behind would otherwise
-/// stay in the reference. Only a file that carries the generated footer
-/// is such a page: `--output` can name any directory, and an `.md` file
-/// that the generator did not write is kept and named on stderr.
+/// Writes `pages` into `dir` and removes obsolete pages with the generated footer.
+/// It preserves other Markdown files and names them on stderr.
 ///
 /// # Errors
 ///
@@ -100,8 +95,6 @@ fn write_stdout(body: &[u8]) -> Result<CommandExitCode, CommandError> {
 fn write_body(mut out: impl Write, body: &[u8]) -> Result<CommandExitCode, CommandError> {
     match out.write_all(body).and_then(|()| out.flush()) {
         Ok(()) => Ok(CommandExitCode::SUCCESS),
-        // The shared contract treats a closed stdout pipe as an
-        // outcome, not a diagnostic.
         Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => {
             Ok(CommandExitCode::new(exit_codes::BROKEN_PIPE))
         }

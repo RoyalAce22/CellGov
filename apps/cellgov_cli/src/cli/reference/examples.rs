@@ -1,6 +1,4 @@
-//! The invocations every leaf command's help leads with.
-//!
-//! The same table feeds `--help` and the `docs/cli/` pages.
+//! Shared examples for `--help` and `docs/cli/`.
 
 /// One command's example block.
 pub(crate) struct Examples {
@@ -542,7 +540,7 @@ pub(crate) const EXAMPLES: &[Examples] = &[
     },
 ];
 
-/// The block `path`'s help leads with, or `None` when it declares none.
+/// Finds the help examples for the space-separated command path below `cellgov`.
 ///
 /// # Panics
 ///
@@ -550,9 +548,6 @@ pub(crate) const EXAMPLES: &[Examples] = &[
 ///
 /// - a second entry for `path`
 /// - an entry for `path` with no line to show
-///
-/// The lookup answers with the first entry, so neither the second entry
-/// nor an empty line reaches a reader.
 pub(crate) fn lines_for(path: &str) -> Option<&'static [&'static str]> {
     let mut hits = EXAMPLES.iter().filter(|e| e.path == path);
     let first = hits.next()?;

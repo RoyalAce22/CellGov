@@ -112,16 +112,9 @@ pub fn run_game(
     })
 }
 
-/// Why the state-trace path and the capture flag disagree, or `None`
-/// when they agree.
-///
-/// `capture_state_trace` selects `RuntimeMode::DeterminismCheck` in
-/// `cellgov_boot::prepare`, which adds the per-step state hash and
-/// changes the default budget. A mismatch takes one of two shapes:
-///
-/// - A path with the capture off saves a hash-free file from a
-///   different trajectory.
-/// - The capture with no path pays for the hash and saves nothing.
+/// Reports a mismatch between the state-trace path and capture flag.
+/// Capture selects `RuntimeMode::DeterminismCheck`, which adds a hash per step
+/// and changes the default budget.
 fn state_trace_mismatch(state_trace: Option<&str>, capture_state_trace: bool) -> Option<String> {
     match (state_trace, capture_state_trace) {
         (Some(path), false) => Some(format!(
@@ -153,7 +146,6 @@ fn debug_assert_dumpable(ranges: &[(u64, u64)]) {
     }
 }
 
-/// Dispatches between two samples of the state-hash census.
 const CENSUS_SAMPLE_EVERY: u64 = 1 << 20;
 
 fn prepare_boot(
@@ -187,7 +179,6 @@ fn prepare_boot(
     })?)
 }
 
-/// What one step-loop drive produced.
 struct LoopOutput {
     /// The loop's own account of why it stopped.
     outcome: String,
@@ -250,9 +241,8 @@ fn drive_step_loop(
         }
     };
     let t_loop = loop_start.elapsed();
-    // Stop the bar here: it clears within a tick of this call, so the
-    // caller's result report prints on a clear terminal. See
-    // `ProgressSink::finished`.
+    // Request a clear terminal before the caller prints its result.
+    // See `ProgressSink::finished`.
     reporting.progress.finished();
     let tty_oob_dropped = ctx.tty_oob_count;
     let tty_bogus_fd = ctx.bogus_fd_count;
@@ -270,7 +260,6 @@ fn drive_step_loop(
     })
 }
 
-/// Report where the run ended and what the runtime counted on the way.
 fn report_outcome(rt: &mut Runtime, loop_out: &LoopOutput, sink: &dyn BootSink) -> RunAnomalies {
     let counters = RunAnomalies::read(rt, loop_out.tty_oob_dropped, loop_out.tty_bogus_fd);
     println!("outcome: {}", loop_out.outcome);

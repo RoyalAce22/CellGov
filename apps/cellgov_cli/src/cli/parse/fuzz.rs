@@ -333,8 +333,6 @@ pub(crate) enum FuzzRawDecoder {
 }
 
 /// The bounds of the 32-bit word range a raw scan or a census covers.
-///
-/// Each command declares its own `--full` flag beside it, in its own words.
 #[derive(Debug, Args)]
 pub(crate) struct WordScopeArgs {
     /// First bounded word, in hexadecimal.
@@ -392,10 +390,7 @@ pub(crate) struct FuzzRawArgs {
 
 /// Settings for a bounded or sharded PPU decoder census.
 ///
-/// The census decodes and re-encodes every word in the range and checks
-/// each rejection against the gap tables. The whole 32-bit space takes
-/// about two minutes on one core and splits evenly across --workers and
-/// across --shards.
+/// Use `--workers` and `--shards` to split the full 32-bit scan.
 #[derive(Debug, Args)]
 #[command(after_help = CENSUS_EXIT_CODES)]
 #[command(group = clap::ArgGroup::new("census-scope").required(true).args(["full", "count"]))]

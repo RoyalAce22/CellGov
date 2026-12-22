@@ -1,8 +1,4 @@
-//! Builds the operator-local oracle dispatch-gap overlay.
-//!
-//! `cellgov_lv2_archive` parses the dispatch table and owns the
-//! overlay's text form; this command finds the checkout, reads its
-//! revision and writes the file.
+//! Writes an operator-local overlay of unbound slots in the oracle dispatch table.
 
 use std::path::{Path, PathBuf};
 
@@ -11,9 +7,7 @@ use cellgov_lv2_archive as archive;
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::paths::workspace_root;
 
-/// Where the overlay lives for a PS3 VFS root: in the operator metadata
-/// directory of the install root above it, beside the key vault.
-/// `dev fixture-gen` reads it from the same place.
+/// Shared path for writing the overlay and reading it from `dev fixture-gen`.
 pub(crate) fn overlay_path(vfs_root: &Path) -> PathBuf {
     crate::cli::keys::install_root_of(vfs_root).join(".cellgov/oracle-gap.tsv")
 }

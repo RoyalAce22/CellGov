@@ -26,7 +26,6 @@ use crate::env_vars;
 
 const WATCH_VARS: &str = "CELLGOV_HLE_RETURN_WATCH or CELLGOV_HLE_RETURN_WATCH_PCS";
 
-/// The non-empty comma-separated tokens of `value`.
 fn tokens(value: Option<&str>) -> impl Iterator<Item = &str> {
     value
         .unwrap_or_default()
@@ -144,9 +143,7 @@ pub(super) fn parse_store(
             range: "1..=0x10000",
         });
     }
-    // The header's address and each record's `ea` are u32. For a
-    // window past 4 GiB, the header names one address and the watch
-    // covers another.
+    // The capture header and each record store the address in a `u32`.
     if addr.saturating_add(len) > WINDOW_END {
         return Err(TapError::OutOfRange {
             var: env_vars::STORE_WATCH,
@@ -208,8 +205,7 @@ pub(super) fn parse_sample(
             range: "1..=0x100",
         });
     }
-    // The header's address field is u32. For a wider address, the
-    // header names one address and the sample reads another.
+    // The capture header stores the address in a `u32`.
     if addr > u64::from(u32::MAX) {
         return Err(TapError::OutOfRange {
             var: env_vars::VALUE_SAMPLE,

@@ -1,9 +1,4 @@
-//! The boot command's words for a composition refusal.
-//!
-//! `cellgov_boot::compose` and `cellgov_install::store::select` refuse
-//! with typed variants that name no flag. This module words each one
-//! around the `--fw`, `--game-ver` and `--firmware-dir` flags the
-//! selections came from, and the commands that repair the store.
+//! Maps composition refusals to CLI flags and store repair commands.
 
 use cellgov_boot::compose::ComposeError as Composition;
 use cellgov_install::store::select::{
@@ -32,7 +27,6 @@ pub(crate) enum ComposeError {
     Compose(#[from] Composition),
 }
 
-/// A composition refusal, worded around the flags that asked for it.
 fn composition_refusal(error: &Composition) -> String {
     match error {
         Composition::Firmware(error) => firmware_refusal(error),
@@ -71,10 +65,8 @@ pub(crate) fn firmware_refusal(error: &FirmwareSelectError) -> String {
              --firmware-dir, or set {NO_FIRMWARE_DIR}=1 to boot with no firmware at all (every \
              import then answers through the unresolved-import trampoline)"
         ),
-        // The disc's tree is still installed: its record is what named
-        // the version. A plain reinstall then refuses with the
-        // target-exists error before it registers the disc's package;
-        // `--force` reaches it (`install_iso`).
+        // A plain reinstall refuses the existing disc tree before it registers
+        // the disc's firmware package. `--force` lets `install_iso` reach registration.
         FirmwareSelectError::ShippedNotInstalled {
             version,
             root,
@@ -101,7 +93,6 @@ pub(crate) fn firmware_refusal(error: &FirmwareSelectError) -> String {
     }
 }
 
-/// A game-version refusal, worded around `--game-ver`.
 fn game_version_refusal(error: &GameVersionSelectError) -> String {
     match error {
         GameVersionSelectError::NotInstalled {

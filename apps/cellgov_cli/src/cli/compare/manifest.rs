@@ -15,12 +15,8 @@ use super::scenario::{
     require_determinism, save_baseline,
 };
 
-/// Report, or refuse, a manifest that names no scenario this runner has.
-///
-/// A plain run reports it: UNSUPPORTED is the classification for a
-/// manifest another runner owns. A run with a baseline flag has
-/// nothing to record and nothing to compare, so it refuses instead of
-/// exiting green.
+/// Reports UNSUPPORTED for a manifest that belongs to another runner.
+/// Baseline mode returns an error because this runner cannot produce an observation.
 fn unsupported_manifest(
     manifest_path: &str,
     test_name: &str,
@@ -58,7 +54,6 @@ pub(super) fn run_manifest_compare(
 
     let test_name = &manifest.test.name;
 
-    // Whichever flag asked for a baseline names itself in a refusal.
     let baseline_flag = if save_path.is_some() {
         Some("--save-baseline")
     } else if against_path.is_some() {
@@ -124,14 +119,12 @@ pub(super) fn run_manifest_compare(
     }
 }
 
-/// What every manifest-compare report names, and how it renders.
 struct Shown<'a> {
     manifest_path: &'a str,
     test_name: &'a str,
     format: OutputFormat,
 }
 
-/// Compare `obs` against every observation in `dir`.
 fn compare_observations_dir(
     shown: &Shown<'_>,
     dir: &str,
@@ -170,7 +163,7 @@ fn compare_observations_dir(
     )))
 }
 
-/// Print the deterministic observation itself, with no baseline.
+/// Prints the observation without a baseline comparison.
 fn print_determinism_observation(shown: &Shown<'_>, obs: &Observation) -> Result<(), CommandError> {
     match shown.format {
         OutputFormat::Human => {

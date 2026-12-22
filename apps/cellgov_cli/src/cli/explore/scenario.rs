@@ -101,9 +101,7 @@ pub(super) fn run_explore_micro_oracle(
     report_first_invariant_break(r.exploration.first_invariant_break.as_deref());
     report_first_mfc_exception(r.exploration.first_mfc_exception.as_deref());
 
-    // An unresolved capture (see `CapturedRegion::resolved`) holds
-    // empty bytes regardless of what the run produced, so comparing it
-    // would report a harness fault as an oracle mismatch.
+    // An unresolved capture has empty bytes and cannot support an oracle verdict.
     let unresolved = unresolved_region_names(&r.baseline, &r.alternates);
     if !unresolved.is_empty() {
         return Err(CommandError::failed(format!(

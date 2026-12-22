@@ -1,19 +1,11 @@
-//! The cells the registry declares, enumerated once for every command
-//! that runs them one after another.
-//!
-//! `dev record-anchors` measures and writes them; `boot bench --all`
-//! measures and compares them. Both read the cells from the registry
-//! alone: the reference cell a title with a floor declares and every
-//! `[[bench.matrix]]` row, in declaration order. A cell with no anchor
-//! is then visible; a walk over the anchor tree would omit it.
+//! Selects declared cells for `dev record-anchors` and `boot bench --all`.
+//! Registry order includes cells without anchors.
 
 use std::path::Path;
 
 use crate::cli::exit::CommandError;
 use cellgov_boot::manifest::{CellKey, CheckpointTrigger, TitleManifest, TitleRegistry};
 
-/// One declared cell, with the step cap and checkpoint its measurement
-/// uses.
 pub(crate) struct DeclaredCell {
     pub short_name: String,
     pub content_id: String,
@@ -22,13 +14,11 @@ pub(crate) struct DeclaredCell {
     pub checkpoint: CheckpointTrigger,
     /// The registry's reason this cell has no measurement yet.
     pub pending: Option<String>,
-    /// Whether the cell is the title's reference, the one cell the
-    /// sweep requires an anchor for. Every other cell is a drift study.
+    /// The sweep requires an anchor for the reference cell.
     pub gated: bool,
 }
 
 impl DeclaredCell {
-    /// How a report and a refusal name this cell.
     pub(crate) fn label(&self) -> String {
         format!("{} {}", self.short_name, self.cell.label())
     }
@@ -102,11 +92,7 @@ pub(crate) fn select_titles<'a>(
     Ok(vec![hit])
 }
 
-/// Refuse a selection that includes a title with no declared cell.
-///
-/// A title with a PARAM.SFO always declares the reference cell. Only a
-/// title shipped inside the firmware, or built beside its manifest, can
-/// reach here with nothing declared.
+/// Checks that every selected title declares a cell.
 ///
 /// # Errors
 ///

@@ -120,8 +120,7 @@ pub(crate) fn bench_boot_once(
         firmware_dir.as_deref(),
         selection.as_args(),
         RunRole {
-            // This entry point is the raw measurement a run set spawns
-            // once per run; only the set gates on the anchor.
+            // Only the parent run set can apply the anchor gate.
             check_anchor: false,
             run_index: args.run_index.unwrap_or(0),
         },
@@ -181,8 +180,7 @@ fn refuse_bench_once_only_flags(args: &BenchArgs) -> Result<(), CommandError> {
     Ok(())
 }
 
-/// One measurement spreads against nothing, so a strict gate over it
-/// would report OK for a check that never runs.
+/// A spread measurement needs at least two runs.
 fn refuse_strict_perf_without_a_spread(gate_args: &BenchGateArgs) -> Result<(), CommandError> {
     if gate_args.strict_perf && gate_args.runs < 2 {
         return Err(CommandError::status(
@@ -201,8 +199,7 @@ pub(crate) fn bench_boot(
     render: RenderFlags,
 ) -> Result<CommandExitCode, CommandError> {
     let args: &BenchArgs = &gate_args.bench;
-    // Ahead of every resolution below: a refused invocation must not
-    // first read the store.
+    // Validate the invocation before any store access.
     refuse_bench_once_only_flags(args)?;
     refuse_strict_perf_without_a_spread(gate_args)?;
     if gate_args.all {
@@ -228,9 +225,7 @@ pub(crate) fn bench_boot(
 
 /// Measure `inputs` as one run set under a progress bar.
 ///
-/// The bar is down before this returns, so the caller can print to
-/// stderr. The bar finishes when the set ran and aborts on a spawn
-/// failure. The caller classifies the outcome and reports the failure.
+/// The progress bar closes before return, so the caller can print to stderr.
 ///
 /// # Errors
 ///
@@ -277,8 +272,7 @@ pub(in crate::cli) fn run_bench_set(
     ))
 }
 
-/// Print a run set's subprocess failure with what the child wrote; a
-/// command error passes through unchanged.
+/// Report a subprocess failure with its captured output.
 fn report_spawn_failure(error: game::SpawnError) -> Result<CommandExitCode, CommandError> {
     let e = separate_spawn_command_error(error)?;
     eprintln!("boot bench: {e}");
@@ -293,8 +287,7 @@ fn report_spawn_failure(error: game::SpawnError) -> Result<CommandExitCode, Comm
     Ok(CommandExitCode::new(EXIT_SUBPROCESS_FAIL))
 }
 
-/// The exit a failed gate gives, after its report on stderr; `None` for
-/// a passing gate.
+/// Reports a failed gate to stderr before returning its exit code.
 fn gate_failure_exit(
     outcome: &game::BenchRunsOutcome,
     plan: &ResolvedPlan,

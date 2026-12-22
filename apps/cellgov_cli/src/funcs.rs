@@ -1,13 +1,5 @@
-//! `dev funcs`: print the OPD-derived function map for a main ELF or
-//! PRX.
-//!
-//! Accepts the same input forms as `dev prx-imports`: a plaintext
-//! ELF / PRX and, in a build with the `decrypt` feature, an APP-keyed
-//! SCE wrapper or an NPDRM SELF (retail EBOOT). NPDRM titles resolve
-//! their RAP from the standard vfs exdata directory by content id;
-//! see [`decrypt_ppu_self`].
-//! Human output is one row per function; `--json` emits the map for
-//! tooling.
+//! Prints the OPD-derived function map for an ELF or PRX.
+//! Input support matches `dev prx-imports`. `--json` emits the map for tools.
 
 use cellgov_ppu::funcmap::{self, FunctionMap, FunctionName};
 

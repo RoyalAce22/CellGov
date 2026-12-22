@@ -150,13 +150,8 @@ fn normal_dependencies(package: &Package) -> impl Iterator<Item = &Dependency> {
         .filter(|dependency| dependency.kind.is_none() && dependency.target.is_none())
 }
 
-/// The layers the graph draws, bottom to top, each naming its crates by
-/// short name in the order the diagram lists them.
-///
-/// A crate belongs to exactly one layer, and no crate depends on one in
-/// a higher layer. The generator refuses a new workspace member until
-/// this table places it: its layer is a decision the metadata does not
-/// make.
+/// Lists layers and their members in diagram order.
+/// Every new workspace member needs an entry here, and dependencies cannot point to higher layers.
 const LAYERS: &[(&str, &[&str])] = &[
     ("ABI", &["ps3_abi"]),
     (
@@ -167,7 +162,6 @@ const LAYERS: &[(&str, &[&str])] = &[
     ("Models and interpreters", &["lv1", "lv2", "ppu", "spu"]),
     ("Runtime", &["core"]),
     ("Offline analysis", &["lv2_archive"]),
-    // This layer can depend on the LV2 archive.
     (
         "LV1 and facts offline analysis",
         &["lv1_archive", "facts_archive"],
@@ -191,15 +185,11 @@ const LAYERS: &[(&str, &[&str])] = &[
     ("Binaries", &["cli", "rpcs3_to_observation"]),
 ];
 
-/// How the diagram names a crate.
 fn short_name(package: &str) -> &str {
     package.strip_prefix("cellgov_").unwrap_or(package)
 }
 
-/// The workspace graph as a layered Mermaid diagram.
-///
-/// It draws the transitive reduction: it leaves out each edge a longer
-/// path implies, so each arrow is a dependency nothing else explains.
+/// Renders the layered Mermaid graph with transitive edges omitted.
 /// Edges list by dependent in layer order, then by dependency name.
 fn render_dag(metadata: &Metadata, layers: Layers<'_>) -> Result<String, WorkspaceGenError> {
     // short name -> (layer index, position in the flattened listing)
@@ -226,8 +216,6 @@ fn render_dag(metadata: &Metadata, layers: Layers<'_>) -> Result<String, Workspa
         return Err(WorkspaceGenError::NotAMember(member.to_string()));
     }
 
-    // Each dependent with its direct workspace dependencies. The checks
-    // above place every name, so `place` never falls back.
     let mut direct: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for package in &metadata.packages {
         let from = short_name(&package.name);
@@ -279,7 +267,6 @@ fn render_dag(metadata: &Metadata, layers: Layers<'_>) -> Result<String, Workspa
     Ok(out)
 }
 
-/// Whether `from` depends on `to` through any path.
 fn reaches(direct: &BTreeMap<&str, BTreeSet<&str>>, from: &str, to: &str) -> bool {
     let mut stack = vec![from];
     let mut seen = BTreeSet::new();

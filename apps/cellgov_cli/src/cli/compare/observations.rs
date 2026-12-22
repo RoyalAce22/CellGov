@@ -46,9 +46,6 @@ pub(crate) fn run_compare_observations(
         .map_err(|error| CommandError::failed(format!("parse {b_path}: {error}")))?;
 
     let result = cellgov_compare::compare_observations(&a, &b);
-    // The report prints before the verdict. A reader who stops at the
-    // first line still learns whether the store composed the two sides
-    // the same way.
     for line in result.identity_report(a_path, b_path) {
         eprintln!("{line}");
     }
@@ -68,8 +65,7 @@ pub(crate) fn run_compare_observations(
             );
         }
     }
-    // WARN and NOTE go to stderr after the report, in both formats, so
-    // the JSON stdout stays one parseable payload.
+    // Keep stdout parseable as a single JSON document.
     if result.is_vacuous() {
         eprintln!("WARN: both observations carry zero memory regions; nothing was compared");
     }

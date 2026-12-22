@@ -86,9 +86,7 @@ pub(crate) enum ImageReadError {
     Decrypt(CommandError),
 }
 
-/// The files of every installed version of `title`, in path order.
-///
-/// The installed versions are the base tree and each update tree.
+/// Lists files from the base and every installed update in path order.
 ///
 /// # Errors
 ///
@@ -125,7 +123,7 @@ pub(crate) fn title_files(
     Ok(found)
 }
 
-/// Every regular file under `dir`, recursively.
+/// Records each directory whose contents it cannot list while descending `dir`.
 fn walk(dir: &Path, files: &mut Vec<PathBuf>, unreadable: &mut Vec<(PathBuf, String)>) {
     let entries = match std::fs::read_dir(dir) {
         Ok(entries) => entries,

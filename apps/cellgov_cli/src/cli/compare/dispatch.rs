@@ -20,11 +20,7 @@ pub(crate) fn run(
     let save_path = args.save_baseline.clone();
     let against_path = args.against_baseline.clone();
 
-    // `--save-baseline` declares `conflicts_with` on `--format`, which
-    // catches only the trailing spelling. clap copies a global into a
-    // subcommand's matches after it validates, so a `--format` ahead of
-    // the subcommand never reaches the conflict check. A baseline run
-    // prints no report, so the flag would be dropped.
+    // Clap checks conflicts before it copies a preceding global flag into the subcommand.
     if save_path.is_some() && format != OutputFormat::Human {
         return Err(CommandError::status(
             exit_codes::USAGE,
@@ -43,9 +39,7 @@ pub(crate) fn run(
             scenarios_list,
         )
     } else {
-        // Multi-observation compare needs a manifest's memory-region
-        // descriptors. A bare scenario has none, so the flag would be
-        // read and then never used.
+        // A bare scenario lacks the manifest's memory-region descriptors.
         if args.observations_dir.is_some() {
             return Err(CommandError::status(
                 exit_codes::USAGE,

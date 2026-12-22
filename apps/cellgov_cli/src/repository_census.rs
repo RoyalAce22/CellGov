@@ -1,11 +1,5 @@
-//! Boots one LV2 kernel from its entry under CellGov's hypervisor and
-//! emits the repository reads it makes into the archive's
-//! `repository_read.tsv`.
-//!
-//! `cellgov_boot` runs the kernel; `cellgov_lv1_archive` holds the rows
-//! and renders the table. The command replaces the rows of the named PUP
-//! and keeps every other PUP's rows. It boots only the kernel ELF that
-//! `kernel.tsv` names for that PUP.
+//! Replaces one PUP's `repository_read.tsv` rows with reads from the kernel
+//! that `kernel.tsv` names for the PUP.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -109,8 +103,6 @@ pub(crate) fn run(
     Ok(())
 }
 
-/// One clause that names the device, the region, the addresses, the
-/// instruction and the cause of the stop at an access to a device's MMIO.
 fn device_mmio_text(access: &DeviceMmioAccess) -> String {
     let region = &access.region;
     let at = match access.pc {
@@ -135,8 +127,6 @@ fn device_mmio_text(access: &DeviceMmioAccess) -> String {
     )
 }
 
-/// One clause that names the addresses, the instruction and each owning
-/// device of the stop at a byte that a device owns.
 fn device_owned_text(access: &DeviceOwnedAccess) -> String {
     let owners = access
         .owners
@@ -169,7 +159,6 @@ fn device_owned_text(access: &DeviceOwnedAccess) -> String {
     )
 }
 
-/// One line that names where a kernel boot stopped.
 fn stop_text(stop: &KernelRunStop) -> String {
     match stop {
         KernelRunStop::Refused(HypercallRefusal::RepositoryNode { key, pc, .. }) => {
@@ -214,8 +203,6 @@ fn stop_text(stop: &KernelRunStop) -> String {
     }
 }
 
-/// One clause that says where hardware thread `thread` is when a boot
-/// stops.
 fn render_position(thread: u8, kernel: Option<&KernelPosition>) -> String {
     let Some(kernel) = kernel else {
         return format!("the run gives no state for hardware thread {thread}");
@@ -243,8 +230,7 @@ fn render_position(thread: u8, kernel: Option<&KernelPosition>) -> String {
     )
 }
 
-/// One clause that names the step-end pcs `recent` of a hardware thread.
-/// A cap below the thread's first step leaves `recent` empty.
+/// The recent PCs can be empty if the cap stops the boot before this thread steps.
 fn recent_text(recent: &[u64]) -> String {
     let pcs = recent
         .iter()
@@ -258,8 +244,6 @@ fn recent_text(recent: &[u64]) -> String {
     }
 }
 
-/// Boots the kernel `elf` of the PUP `args` names and writes its reads
-/// over that PUP's rows in the output directory.
 fn emit(args: &RepositoryCensusArgs, elf: &[u8]) -> Result<KernelRun, RepositoryCensusError> {
     let pups = crate::lv2_tables::committed_pup_rows()?;
     archive::select_pup(&pups, &args.pup_sha256, &args.fw)?;
@@ -280,12 +264,8 @@ fn emit(args: &RepositoryCensusArgs, elf: &[u8]) -> Result<KernelRun, Repository
 ///
 /// # Errors
 ///
-/// Returns [`RepositoryCensusError::StepCap`] for a run that its step cap
-/// stopped, so its rows never replace a logged boot.
-// The step cap is a deadlock bound that callers abort on (cellgov_core
-// `StepError::MaxStepsExceeded`). The archive logs each boot's reads up to
-// where CellGov's hypervisor stops it (docs/reference/lv1/README.md, "Hypervisor
-// repository"); a capped run stops where the cap fell instead.
+/// Returns [`RepositoryCensusError::StepCap`] if the cap stops the run.
+/// The archive records boots up to the hypervisor stop, so a capped run cannot replace one.
 fn census_rows(
     pup_sha256: &str,
     max_steps: usize,

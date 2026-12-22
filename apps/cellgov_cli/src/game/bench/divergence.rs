@@ -7,22 +7,14 @@ use cellgov_compare::bench::BenchBootResult;
 
 use super::options::BenchOptions;
 
-/// Retired steps above which a break is localized by hand.
-///
-/// `DeterminismCheck` records a state hash per retired instruction, so
-/// a traced boot costs orders of magnitude more time and memory than
-/// the measurement it re-runs. Past this cap the report names the two
-/// commands and runs neither.
+/// Re-run step limit. `DeterminismCheck` records one hash per retired instruction.
+/// Past this limit, the report gives the operator the commands to localize the break.
 const LOCALIZE_MAX_STEPS: usize = 25_000;
 
 /// Localize a determinism break to its first divergent step.
 ///
-/// Two more boots run under `DeterminismCheck`, and the two traces go
-/// through the same comparison `diff diverge` uses. A break that
-/// `DeterminismCheck` mode does not reproduce reports as identical.
-///
-/// The cap reads the longest run: when a break moves the step count,
-/// run 1 bounds neither re-run.
+/// Reports identical traces if `DeterminismCheck` fails to reproduce the break.
+/// The limit uses the longer measurement because a divergence can change the step count.
 pub(super) fn locate_divergence(
     opts: BenchOptions<'_>,
     runs: &[BenchBootResult],
@@ -31,9 +23,7 @@ pub(super) fn locate_divergence(
     if steps > LOCALIZE_MAX_STEPS {
         return Ok(manual_localization_lines(opts, steps));
     }
-    // This prints before the two boots below, which run in
-    // DeterminismCheck mode with no progress bar and take far longer
-    // than the measurements did.
+    // Print before the traced boots because they are slow and have no progress bar.
     println!(
         "    diverge: re-running the boot twice under --save-state-trace to localize the \
          break; this is slower than the measurement was"
@@ -63,8 +53,6 @@ pub(super) fn locate_divergence(
     ))])
 }
 
-/// The report for a boot past the cap: the two traced commands and the
-/// comparison, for the operator to run.
 fn manual_localization_lines(opts: BenchOptions<'_>, steps: usize) -> Vec<String> {
     let mut out = vec![format!(
         "diverge: not run automatically -- the boot retires {steps} steps, past the \
@@ -80,7 +68,6 @@ fn manual_localization_lines(opts: BenchOptions<'_>, steps: usize) -> Vec<String
 
 /// Why a traced re-run produced no trace.
 struct RerunRefusal {
-    /// The report lines that say why.
     lines: Vec<String>,
     /// The child's exit status when it ran and failed, which may carry
     /// an interrupt to pass on.
@@ -96,8 +83,6 @@ impl RerunRefusal {
     }
 }
 
-/// Run diagnostic boot `i` under `--save-state-trace path` and read the
-/// trace back.
 fn traced_rerun(
     opts: BenchOptions<'_>,
     i: usize,
@@ -122,7 +107,6 @@ fn traced_rerun(
             "cannot localize: the traced re-run exited {:?}",
             o.status.code()
         )];
-        // The child's own stderr is the only account of why it refused.
         lines.extend(stderr_tail(&o.stderr));
         return Err(RerunRefusal {
             lines,
@@ -139,8 +123,7 @@ fn localization_command_argv(
     diagnostic_index: usize,
     trace_path: &str,
 ) -> Vec<String> {
-    // The offset puts these indices outside the measured set's range,
-    // so a captured log cannot read a diagnostic boot as a measurement.
+    // Keep diagnostic boot indices outside the measurement range in captured logs.
     opts.run_index += 1000 + diagnostic_index;
     let mut cmd = std::process::Command::new("cellgov");
     opts.encode_to_command(&mut cmd);
@@ -176,10 +159,7 @@ fn quote_command_arg(arg: &str) -> String {
     format!("'{}'", arg.replace('\'', "'\"'\"'"))
 }
 
-/// Lines a failing child left on stderr, indented for the report.
-///
-/// A boot that refuses can print a whole witness block first, and the
-/// refusal is the last thing it says.
+/// Keeps the end of stderr because a witness block can precede the refusal.
 fn stderr_tail(stderr: &[u8]) -> Vec<String> {
     const TAIL_LINES: usize = 8;
     let text = String::from_utf8_lossy(stderr);
@@ -195,13 +175,10 @@ fn stderr_tail(stderr: &[u8]) -> Vec<String> {
 
 fn cleanup_traces(paths: &[PathBuf]) {
     for path in paths {
-        // Best effort: this path already reports a failure, and a
-        // leftover file in the OS temp directory adds nothing to it.
         drop(std::fs::remove_file(path));
     }
 }
 
-/// One line naming where two traced re-runs first disagree.
 fn format_diverge(report: &cellgov_compare::DivergeReport) -> String {
     use cellgov_compare::{DivergeField, DivergeReport};
     match report {
@@ -240,7 +217,6 @@ fn format_diverge(report: &cellgov_compare::DivergeReport) -> String {
             "diverge: the traced re-runs agreed over {common_count} {stream} record(s) then \
              ran to different lengths (a={a_count}, b={b_count})"
         ),
-        // Both sides render, as `cellgov diff diverge` renders them.
         DivergeReport::CorruptTrace {
             common_count,
             a_error,

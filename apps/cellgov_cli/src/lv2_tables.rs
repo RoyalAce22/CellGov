@@ -9,8 +9,6 @@ const PUP_TSV: &str = include_str!(concat!(
     "/../../docs/reference/lv2/tables/pup.tsv"
 ));
 
-/// The committed `kernel.tsv`, which holds the SHA-256 of each PUP's
-/// decrypted kernel ELF.
 pub(crate) const KERNEL_TSV: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../docs/reference/lv2/tables/kernel.tsv"
@@ -21,7 +19,7 @@ pub(crate) const KERNEL_TSV: &str = include_str!(concat!(
 #[error("compiled pup.tsv: {0}")]
 pub(crate) struct CommittedPupError(#[from] PupTsvError);
 
-/// The compiled-in `pup.tsv` rows, checked.
+/// Validates the compiled-in `pup.tsv` on load.
 ///
 /// # Errors
 ///
@@ -44,8 +42,6 @@ pub(crate) enum CommittedKernelError {
 
 /// Refuses `elf` unless `kernel.tsv` names it as the kernel of
 /// `pup_sha256`.
-///
-/// The check is [`archive::check_kernel_elf`] over the compiled-in table.
 ///
 /// # Errors
 ///

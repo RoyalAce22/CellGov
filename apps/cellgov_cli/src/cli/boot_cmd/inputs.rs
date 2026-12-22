@@ -15,13 +15,10 @@ use super::compose::resolve_composition;
 
 pub(in crate::cli) struct BootInputs {
     pub(in crate::cli) title: cellgov_boot::manifest::TitleManifest,
-    /// What the store composed for this run: the firmware, the game
-    /// version, and the guest tree the two produce.
+    /// Identifies the firmware, game version, and guest tree for this run.
     pub(in crate::cli) composition: BootComposition,
     pub(in crate::cli) elf_path: String,
-    /// Pre-loaded plaintext ELF bytes from the loader (explicit
-    /// path or candidate walk). Passed to `prepare()` so the
-    /// decrypt happens exactly once.
+    /// Supplies the loaded ELF bytes to `prepare()` to avoid loading the image twice.
     pub(in crate::cli) elf_data: Vec<u8>,
     /// Program authority id from the SELF identification header;
     /// `None` for raw-ELF inputs (boot serves the retail fallback).
@@ -72,9 +69,7 @@ pub(in crate::cli) fn resolve_boot_inputs(
 /// The inputs a sweep resolves for one declared cell, or the reason
 /// the title's dump is not on this machine.
 ///
-/// The composition is the caller's: the sweep composes each cell by
-/// name and classifies a composition refusal itself, so this covers
-/// the image walk alone.
+/// The caller supplies the composition and handles composition errors.
 ///
 /// # Errors
 ///
@@ -110,18 +105,14 @@ fn forwardable_eboot_path(path: &Path, subcmd: &str) -> Result<String, CommandEr
 
 /// Announce the loaded image and assemble the inputs.
 ///
-/// Past the line this prints, a run that fails is a boot failure and
-/// never a missing dump; the suites key their skip/fail split on it.
+/// The suites use the announcement to distinguish a boot failure from a missing dump.
 fn boot_inputs(
     title: cellgov_boot::manifest::TitleManifest,
     composition: BootComposition,
     elf_path: String,
     image: LoadedPpuImage,
 ) -> BootInputs {
-    // `eboot` and `elf_bytes` name the image that was actually loaded,
-    // so a stale build cannot pass for a fresh one. `elf_bytes` counts
-    // the plaintext ELF, which for a SELF input differs from the file
-    // on disk; both are deterministic, unlike an mtime.
+    // `elf_bytes` counts the loaded ELF, which can differ in size from the source file.
     eprintln!(
         "{} title={} eboot={} elf_bytes={}",
         cellgov_compare::witnesses::BOOT_STARTED_SENTINEL,

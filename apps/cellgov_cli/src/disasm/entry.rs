@@ -1,6 +1,4 @@
-//! `dev disasm` entry point: check the address, read the ELF, drive
-//! the streaming disassembler, and translate stream errors into the
-//! documented exit-code contract.
+//! Maps ELF disassembly and stream errors to the `dev disasm` exit codes.
 
 use std::io::Write;
 
@@ -10,9 +8,7 @@ use crate::cli::parse::DisasmArgs;
 use crate::disasm::stream::StreamError;
 use crate::disasm::{args, stream};
 
-/// Process exit code when at least one decoded word was an unsupported
-/// encoding. A wrapper can then tell "bad inputs" from "decoded the
-/// bytes; some weren't instructions".
+/// Process exit code when at least one word fails to decode.
 const DECODE_ERROR_EXIT_CODE: i32 = exit_codes::command_specific(20);
 
 pub(crate) fn run(
@@ -69,9 +65,7 @@ pub(crate) fn run(
         return Err(CommandError::failed(format!("disasm: stdout flush: {e}")));
     }
 
-    // Contract: exit code DECODE_ERROR_EXIT_CODE iff at least one
-    // word failed to decode. A boundary marker (BSS / past-end) on
-    // its own is not an error.
+    // A boundary marker alone leaves the exit status successful.
     if stats.decode_errors > 0 {
         return Ok(CommandExitCode::new(DECODE_ERROR_EXIT_CODE));
     }

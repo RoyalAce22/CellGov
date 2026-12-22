@@ -1,17 +1,5 @@
-//! `cellgov dev titles-gen` -- the generated title documents.
-//!
-//! One generator, three kinds of document:
-//!
-//! - `titles/README.md` renders one row per game title at its reference
-//!   cell, plus a coverage count over every cell those titles declare.
-//! - `firmware.md` renders one row per declared cell of every title
-//!   shipped inside the firmware image.
-//! - `titles/<id>.md` renders one title's whole declared matrix as a
-//!   grid.
-//!
-//! The generator owns every file it emits. A title dropped from the
-//! registry leaves an orphaned page, which [`run()`] removes; the
-//! drift gate compares the whole owned set.
+//! Generates the title index, firmware table, and per-title grids.
+//! [`run()`] removes orphaned title pages. The drift gate compares the complete generated file set.
 
 mod cell;
 mod detail;
