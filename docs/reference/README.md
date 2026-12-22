@@ -64,3 +64,12 @@ holds the same rows for a program to read. A recompiler author reads
 them to see which fused forms CellGov can judge, and
 `cellgov dev relations-check` checks a fused form's results against
 them. `cellgov dev relations-gen` writes both files.
+
+## facts/
+
+[facts/](facts/README.md) holds the facts that CellGov reads from the
+firmware and the hardware documents, one fact to a row with its
+citation: the lv1 hypercalls under `facts/lv1/` and the hardware units
+under `facts/hw/`. The doc comment of an item names the page that
+holds the reads behind it. Nothing generates these pages; a change to
+the code that they describe changes them in the same commit.

@@ -21,7 +21,8 @@
 //! does these steps. The first failure is the answer:
 //! 1. The access check [OFW-4.93 lv1 a:0x2363E0]
 //!    [OFW-4.93 lv1 a:0x2372AC-0x2372B4], which
-//!    [`network`](crate::lv1::network) describes. Bus 0 gets
+//!    `docs/reference/facts/lv1/network.md`, section
+//!    `The access check`, describes. Bus 0 gets
 //!    [`MMIO_MAP_NO_BUS_R3`]. A partition that did not open the device
 //!    gets [`MMIO_MAP_NOT_OPEN_R3`]. The function zero-extends a failed
 //!    status and sets bit (mark + 31) for a mark other than 0

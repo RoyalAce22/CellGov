@@ -75,7 +75,8 @@ fn status(r3: u64) -> HypercallDisposition {
 ///   99 and has no handler for those requests, so it holds no SPE that
 ///   the scheduler runs.
 /// - The busy bit that makes lv1's lock helper return no-entry is clear,
-///   as for hypercall 54 (see the 54 handler's doc in `destruct.rs`).
+///   as for hypercall 54 (see `docs/reference/facts/lv1/spe.md`, section
+///   `destruct_logical_spe`).
 ///
 /// [`LOGICAL_SPE_TYPE_1_FLAGS`]: cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_TYPE_1_FLAGS
 /// [`LOGICAL_SPE_TYPE_1_RUNNING_FLAGS`]: cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_TYPE_1_RUNNING_FLAGS

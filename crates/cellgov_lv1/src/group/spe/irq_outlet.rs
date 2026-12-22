@@ -42,8 +42,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// [OFW-4.93 lv1 a:0x2F9A98-0x2F9AA8]. Only bit 36 makes the helper
 /// return without the call [OFW-4.93 lv1 a:0x2F9B48-0x2F9B58], and no
 /// SPE that the hypervisor holds has it. For bits 37 and 38 the helper
-/// waits, then tests the bits again (see the 54 handler's doc in
-/// `destruct.rs`). So the answer does not test them.
+/// waits, then tests the bits again (see `docs/reference/facts/lv1/spe.md`,
+/// section `destruct_logical_spe`). So the answer does not test them.
 ///
 /// When the call fails, lv1 returns a status in r3: 0x0000_0002_FFFF_FFEF
 /// for a class above 2 [OFW-4.93 lv1 a:0x2FC8F8-0x2FC908], and

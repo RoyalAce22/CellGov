@@ -96,9 +96,10 @@ pub(super) fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// bus r3.
 ///
 /// The answer clears r4 to r10. A call that fails one of lv1's checks
-/// gets lv1's own r3; see [`cellgov_ps3_abi::lv1::network`] for the
-/// checks and their order. A call that passes them gets 0, and the
-/// answer carries the port id.
+/// gets lv1's own r3; see `docs/reference/facts/lv1/network.md`, sections
+/// `connect_interrupt_event_receive_port`, `The access check` and
+/// `The port connect function`, for the checks and their order. A call
+/// that passes them gets 0, and the answer carries the port id.
 ///
 /// The model makes these assumptions:
 /// - An open network device has the state word 2, because the open sets

@@ -133,9 +133,11 @@
 //! No step walks the list at +104. `connect_interrupt_event_receive_port`
 //! puts its entry on that list [OFW-4.93 lv1 a:0x2462D0-0x2462E8], and
 //! its disconnect removes the entry [OFW-4.93 lv1 a:0x2457EC-0x245820];
-//! see [`super::network`]. So the destroy leaves that connection in
-//! place. The connection's link function keeps the port without a
-//! reference [OFW-4.93 lv1 a:0x2BED8C-0x2BEDF4]. Later connect and
+//! see `docs/reference/facts/lv1/network.md`, sections
+//! `The port connect function` and `The port disconnect function`. So
+//! the destroy leaves that connection in place. The connection's link
+//! function keeps the port without a reference
+//! [OFW-4.93 lv1 a:0x2BED8C-0x2BEDF4]. Later connect and
 //! disconnect calls on that connection test bits 2 to 31 of the word at
 //! +8 of the port [OFW-4.93 lv1 a:0x245FA0-0x245FB0]
 //! [OFW-4.93 lv1 a:0x2457BC-0x2457C8], which count its references

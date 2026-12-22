@@ -72,9 +72,10 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// of bus r3.
 ///
 /// The answer clears r4 to r10. A call that fails one of lv1's checks
-/// gets lv1's own r3; see [`cellgov_ps3_abi::lv1::network`] for the
-/// checks and their order. A call that passes them gets 0, and the
-/// answer carries the indicator's address.
+/// gets lv1's own r3; see `docs/reference/facts/lv1/network.md`, section
+/// `net_set_interrupt_status_indicator`, for the checks and their order.
+/// A call that passes them gets 0, and the answer carries the
+/// indicator's address.
 ///
 /// After a close of the network device, the state word is 3, so the call
 /// gets [`STATUS_INDICATOR_WRONG_STATE_R3`] and changes no state.

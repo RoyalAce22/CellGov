@@ -3,7 +3,8 @@
 //! other inputs.
 //!
 //! lv1 keeps the word at +8 of the object at +16 of the network device's
-//! global object; see [`cellgov_ps3_abi::lv1::network`]. The answers of
+//! global object; see `docs/reference/facts/lv1/network.md`, section
+//! `The state word`. The answers of
 //! `net_set_interrupt_status_indicator`, `net_control` and
 //! `net_set_interrupt_mask` read it through [`state_word`].
 

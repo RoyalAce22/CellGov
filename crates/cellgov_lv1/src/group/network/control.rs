@@ -72,8 +72,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// of bus r3.
 ///
 /// A call that fails one of lv1's checks gets lv1's own r3 with r4 to
-/// r10 cleared; see [`cellgov_ps3_abi::lv1::network`] for the checks and
-/// their order. A call that passes them gets these answers:
+/// r10 cleared; see `docs/reference/facts/lv1/network.md`, section
+/// `net_control`, for the checks and their order. A call that passes
+/// them gets these answers:
 /// - Request 1 gets 0 in r3, the MAC address of `identity` in r4, and 0
 ///   in r5 to r10.
 /// - Request 4 gets the answer of [`net_control_vlan_id`] for the selector

@@ -1,12 +1,13 @@
 //! Hypercall 198, `disconnect_interrupt_event_receive_port`: lv1
 //! disconnects the event receive port that hypercall 197 connected.
 //!
-//! The facts are in the `disconnect_interrupt_event_receive_port`
-//! section of [`cellgov_ps3_abi::lv1::network`]. The network state holds
-//! the network device's port, and the device bus state holds the port of
-//! the storage bus and of each storage device. lv1 gives -6 for each id
-//! other than the connected port, so the handler compares r5 with that
-//! port alone.
+//! Facts: `docs/reference/facts/lv1/network.md`, sections
+//! `disconnect_interrupt_event_receive_port`,
+//! `The port disconnect function` and `The storage disconnect`. The
+//! network state holds the network device's port, and the device bus
+//! state holds the port of the storage bus and of each storage device.
+//! lv1 gives -6 for each id other than the connected port, so the handler
+//! compares r5 with that port alone.
 
 use cellgov_ps3_abi::lv1::call::DISCONNECT_INTERRUPT_EVENT_RECEIVE_PORT;
 use cellgov_ps3_abi::lv1::device_bus::{STORAGE_BUS, STORAGE_BUS_DEVICE};

@@ -53,9 +53,10 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// Hypercall 193: sets r5 as the interrupt mask of device r4 of bus r3.
 ///
 /// The answer clears r4 to r10. A call that fails one of lv1's checks
-/// gets lv1's own r3; see [`cellgov_ps3_abi::lv1::network`] for the
-/// checks and their order. A call that passes them gets 0, and the
-/// answer carries the mask. lv1 checks no bit of the mask.
+/// gets lv1's own r3; see `docs/reference/facts/lv1/network.md`, section
+/// `net_set_interrupt_mask`, for the checks and their order. A call that
+/// passes them gets 0, and the answer carries the mask. lv1 checks no
+/// bit of the mask.
 ///
 /// The model assumes that an open network device has the state word 2,
 /// because the open sets it.

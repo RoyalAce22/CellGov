@@ -3,8 +3,9 @@
 //! port to the partition's slot of the storage bus object or of a storage
 //! device object.
 //!
-//! The facts are in the storage bus and storage device sections of
-//! [`cellgov_ps3_abi::lv1::network`]. lv1 keeps the port in the slot's
+//! The facts are in `docs/reference/facts/lv1/network.md`, sections
+//! `The storage bus's interrupt port`, `A storage device's interrupt port`
+//! and `The storage connect`. lv1 keeps the port in the slot's
 //! handle of the object, and the device bus state holds its id.
 
 use cellgov_ps3_abi::lv1::device_bus::STORAGE_BUS_DEVICE;

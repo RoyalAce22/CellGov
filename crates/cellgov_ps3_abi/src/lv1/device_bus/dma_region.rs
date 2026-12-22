@@ -26,7 +26,8 @@
 //! answer:
 //! 1. The access check [OFW-4.93 lv1 a:0x2363E0]
 //!    [OFW-4.93 lv1 a:0x236FE0-0x236FE8], which
-//!    [`network`](crate::lv1::network) describes. Bus 0 gets
+//!    `docs/reference/facts/lv1/network.md`, section
+//!    `The access check`, describes. Bus 0 gets
 //!    [`DMA_REGION_NO_BUS_R3`]. A partition that did not open the device
 //!    gets [`DMA_REGION_NOT_OPEN_R3`].
 //! 2. The device lookup [OFW-4.93 lv1 a:0x236FEC-0x237004]. For bus 1 it

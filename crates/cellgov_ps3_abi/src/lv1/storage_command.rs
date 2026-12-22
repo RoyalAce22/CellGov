@@ -65,8 +65,10 @@
 //!    - `LV1_TYPE_MISMATCH` (-8) for a region whose class at +72 is not
 //!      the class of the TOC slot 0x354580 [OFW-4.93 lv1 a:0x253B20-0x253B30].
 //!      That slot holds the same class as the slot that
-//!      [`super::network`] checks [OFW-4.93 lv1 a:0x354580]
-//!      [OFW-4.93 lv1 a:0x359920].
+//!      `net_set_interrupt_status_indicator` checks
+//!      [OFW-4.93 lv1 a:0x354580] [OFW-4.93 lv1 a:0x359920]; see
+//!      `docs/reference/facts/lv1/network.md`, section
+//!      `The indicator address`.
 //! 2. It calls the command method with the low words of the command id,
 //!    the command length and the data length
 //!    [OFW-4.93 lv1 a:0x256DCC-0x256E00].

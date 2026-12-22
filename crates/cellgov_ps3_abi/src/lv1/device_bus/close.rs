@@ -16,7 +16,8 @@
 //! The close function does these steps. The first failure is the answer:
 //! 1. It runs the access check [OFW-4.93 lv1 a:0x2363E0]
 //!    [OFW-4.93 lv1 a:0x2373E4-0x2373EC], which
-//!    [`network`](crate::lv1::network) describes. The function zero-extends a
+//!    `docs/reference/facts/lv1/network.md`, section
+//!    `The access check`, describes. The function zero-extends a
 //!    failed status and sets bit (mark + 31) for a mark other than 0
 //!    [OFW-4.93 lv1 a:0x237520-0x237540]. See [`close_device_check_r3`].
 //! 2. It looks up the device [OFW-4.93 lv1 a:0x2373F0-0x237408]. The
