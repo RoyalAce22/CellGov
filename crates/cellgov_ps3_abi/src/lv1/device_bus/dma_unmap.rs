@@ -22,8 +22,6 @@ use crate::lv1::status::{zero_extended, LV1_WRONG_STATE};
 ///   `map_device_dma_region` read; see [`is_game_os_dma_mapping`].
 /// - A failed IOPTE clear unlinks the mapping and returns the failure.
 /// - The handler frees no logical partition address.
-/// - Each unmap call of the 4.93 kernel names the first byte and the
-///   length of one mapping.
 ///
 /// Facts: `hcall:unmap_device_dma_region`, `topic:lv1.device_bus.dma_unmap_function`,
 /// `topic:lv1.device_bus.device_s_dma_unmap_function`,

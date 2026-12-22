@@ -182,30 +182,13 @@ pub struct GameOsDmaRegion {
 
 /// Each region of a kernel's boot calls, by firmware.
 ///
-/// The rows of one device are in the order of the device's calls. The
-/// rows are these:
-/// - The network device's 1 MB region of 1 MB pages. The capture
-///   [`DMA_REGION_CAPTURE`] finds it in the device's list, with the game
-///   OS partition at +8 and the address at +48.
-/// - Device 1's five regions. The capture [`DMA_SLOTS_CAPTURE`] finds
-///   them in the device's list and in the device's slots 0 to 4, in this
-///   order.
-/// - Device 2's five regions. The capture [`MMIO_DEVICE_2_CAPTURE`] finds
-///   them in the device's list and in the device's slots 0 to 4, in this
-///   order.
-///
-/// The address of a region depends on the state of its device's pool,
-/// which CellGov does not model. So a row holds only for a call that
-/// comes in the captured order. Each device takes its addresses from a
-/// space of its own, and a row of one device says nothing of another
-/// device.
+/// A row applies only to a call in the captured order for its device.
+/// Each device allocates addresses from its own pool.
 ///
 /// Facts: `topic:lv1.device_bus.dma_region_pool`,
 /// `topic:lv1.device_bus.dma_region_pool_of_each_device`,
 /// `topic:lv1.device_bus.i_o_segments_of_the_dma_region_allocators`,
 /// `topic:lv1.device_bus.order_of_the_dma_regions`.
-///
-/// [`MMIO_DEVICE_2_CAPTURE`]: super::MMIO_DEVICE_2_CAPTURE
 pub const GAME_OS_DMA_REGIONS: &[GameOsDmaRegion] = &[
     GameOsDmaRegion {
         firmware: "4.93",

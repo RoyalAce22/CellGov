@@ -1188,6 +1188,7 @@ lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.2	4.93	lv2_ker
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.3	4.93	lv2_kernel	0x800000000007d8d0-0x800000000007d8dc	disasm	current	none	When r3 is 0, the wrapper keeps r4 as the logical partition address.
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.4	none	none	none	capture	current	none	The kernel's boot sends the call for the regions in slots 1 and 2 of device 1 of bus 1, and then for the same slots of device 2.
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.5	none	none	none	capture	current	none	Each mapping of these calls has partition 2 at +8, the address at +48 and +80 and the length at +56.
+lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.6	none	none	none	capture	current	none	Each region in `GAME_OS_MMIO_MAPPINGS` has one mapping for the GameOS partition.
 lv1.device_bus.4_93_kernel_s_call_of_map_device_dma_region.1	4.93	lv2_kernel	0x800000000007d4fc	disasm	current	none	The kernel sends the call only from its map wrapper.
 lv1.device_bus.4_93_kernel_s_call_of_map_device_dma_region.2	4.93	lv2_kernel	0x80000000000954a4-0x80000000000954d4	disasm	current	none	The map wrapper has two callers.
 lv1.device_bus.4_93_kernel_s_call_of_map_device_dma_region.3	4.93	lv2_kernel	0x80000000000954d0-0x80000000000954d4	disasm	current	none	Each caller gives the map wrapper 0 as the flags word in r9.
@@ -1719,8 +1720,11 @@ lv1.device_bus.mmio_region_counter_after_a_close.8	4.93	lv1	0x2ce674-0x2ce67c	di
 lv1.device_bus.mmio_region_counter_after_a_close.9	4.93	lv1	0x229b78-0x229b84	disasm	current	none	The close calls that same function on the region object.
 lv1.device_bus.mmio_region_list.1	4.93	lv1	0x227f4c-0x227fc8	disasm	current	none	The region function stores region i of a device in the slot at +24 + 8 x i of the device.
 lv1.device_bus.mmio_region_list.2	4.93	lv1	0x227f4c-0x227fc8	disasm	current	none	The region function makes each region an 80-byte object with the page shift 20.
-lv1.device_bus.mmio_region_list.3	none	none	none	capture	current	none	On the console, the slots of device 1 hold the regions of `MMIO_REGIONS`.
-lv1.device_bus.mmio_region_list.4	none	none	none	capture	current	none	On the console, the slots of device 2 hold the regions of `MMIO_REGIONS`.
+lv1.device_bus.mmio_region_list.3	none	none	none	capture	current	none	On the console, slots 0 to 2 of device 1 hold the regions of `MMIO_REGIONS`.
+lv1.device_bus.mmio_region_list.4	none	none	none	capture	current	none	On the console, slots 0 to 2 of device 2 hold the regions of `MMIO_REGIONS`.
+lv1.device_bus.mmio_region_list.5	4.93	lv1	0x3a9a60-0x3a9a9c	disasm	current	none	LV1 initialization gives device 1 of bus 1 the three regions in `MMIO_REGIONS`.
+lv1.device_bus.mmio_region_list.6	4.93	lv1	0x3a9ab4-0x3a9af0	disasm	current	none	LV1 initialization gives device 2 of bus 1 the three regions in `MMIO_REGIONS`.
+lv1.device_bus.mmio_region_list.7	none	none	none	capture	current	none	Slots 3 to 7 of the MMIO region list are empty on each device.
 lv1.device_bus.mmio_unmap_function.1	4.93	lv1	0x2363e0	disasm	current	none	The unmap function first calls the access check, which `network.md`, section `The access check`, gives.
 lv1.device_bus.mmio_unmap_function.2	4.93	lv1	0x2363e0	disasm	current	none	For bus 0 the access check gives `MMIO_UNMAP_NO_BUS_R3`. For a partition that did not open the device, it gives `MMIO_UNMAP_NOT_OPEN_R3`.
 lv1.device_bus.mmio_unmap_function.3	4.93	lv1	0x2371f0-0x23720c	disasm	current	none	The unmap function zero-extends a failed status, and sets bit (mark + 31) for a mark other than 0.
@@ -1798,6 +1802,8 @@ lv1.device_bus.order_of_the_dma_regions.2	none	none	none	capture	current	none	Th
 lv1.device_bus.order_of_the_dma_regions.3	4.93	lv1	0x35c570-0x35c574	disasm	current	none	The link step calls the method of the region class 0x35C560 for each region, and that method returns 0.
 lv1.device_bus.order_of_the_dma_regions.4	4.93	lv1	0x226ca4-0x226cdc	disasm	current	none	When that method returns 0 for each region, the link step adds the new region at the tail.
 lv1.device_bus.order_of_the_dma_regions.5	none	none	none	capture	current	none	Slots 0 to 4 of device 1 hold the regions in the order of the list, and slot 5 is free.
+lv1.device_bus.order_of_the_dma_regions.6	none	none	none	capture	current	none	The network device's region in `GAME_OS_DMA_REGIONS` appears in the device's list with the GameOS partition at +8 and the bus address at +48.
+lv1.device_bus.order_of_the_dma_regions.7	none	none	none	capture	current	none	Slots 0 to 4 of device 2 hold its five DMA regions in the order of the device's list.
 lv1.device_bus.owner_s_event_3.1	4.93	lv1	0x2d5bdc-0x2d5c20	disasm	current	none	The listener node keeps the listener object at +56 and the next node at +48.
 lv1.device_bus.owner_s_event_3.2	4.93	lv1	0x2d3e40-0x2d3e88	disasm	current	none	The method at +16 of the listener object calls the listener with the event in r5.
 lv1.device_bus.owner_s_event_3.3	4.93	lv1	0x2cbf6c-0x2cc0fc	disasm	current	none	One function calls the listeners of an owner's list at +128 with event 3. It sends event 2 and then event 3, each to that list and to a global list.
@@ -2512,6 +2518,7 @@ lv1.interrupt.window_of_the_io_irq_table.3	4.93	lv1	0x2bb3b0	disasm	current	none
 lv1.memory.allocated_memory_region.1	4.93	lv1	0x2df05c-0x2df0d4	disasm	current	none	After its argument checks, the 4.93 `allocate_memory` worker keeps the size, the page size exponent and an array of page addresses in an 80-byte object.
 lv1.memory.allocated_memory_region.10	4.93	lv1	0x2de020-0x2de050	disasm	current	none	The method then gives the real address as the address of the page that holds the offset, plus the offset in that page.
 lv1.memory.allocated_memory_region.11	none	none	none	capture	current	none	The reference console's lv1 holds the cited code, slot, class entry and descriptor.
+lv1.memory.allocated_memory_region.12	4.93	lv1	0x2cf4c8	disasm	current	none	The allocated region keeps its logical partition address at +80.
 lv1.memory.allocated_memory_region.2	4.93	lv1	0x2df0fc-0x2df12c	disasm	current	none	The worker gives each page of the region a page from lv1's page allocator.
 lv1.memory.allocated_memory_region.3	4.93	lv1	0x2c14f8-0x2c1508	disasm	current	none	The page allocator fills the page with zeros.
 lv1.memory.allocated_memory_region.4	4.93	lv1	0x2cf4f8	disasm	current	none	The region keeps the page size exponent at +160.

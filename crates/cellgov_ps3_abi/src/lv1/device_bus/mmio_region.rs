@@ -21,18 +21,7 @@ pub struct MmioRegion {
 /// Each MMIO region of devices 1 and 2 of bus 1, by firmware, device and
 /// slot.
 ///
-/// lv1's init gives the 4.93 regions of each device:
-/// - device 1 [OFW-4.93 lv1 a:0x3A9A60-0x3A9A9C], which the capture
-///   [`MMIO_MAP_CAPTURE`] reads in slots 0 to 2;
-/// - device 2 [OFW-4.93 lv1 a:0x3A9AB4-0x3A9AF0], which the capture
-///   [`MMIO_DEVICE_2_CAPTURE`] reads in slots 0 to 2.
-///
-/// Each capture reads the other 5 slots of its device empty.
-///
 /// Facts: `topic:lv1.device_bus.mmio_region_list`.
-///
-/// [`MMIO_DEVICE_2_CAPTURE`]: super::MMIO_DEVICE_2_CAPTURE
-/// [`MMIO_MAP_CAPTURE`]: super::MMIO_MAP_CAPTURE
 pub const MMIO_REGIONS: &[MmioRegion] = &[
     MmioRegion {
         firmware: "4.93",

@@ -4,9 +4,8 @@
 
 const PROBE: &str = "lv1_allocated_page_translation";
 
-/// The source of the module that cites lv1 for
-/// `WRITE_HTAB_ALLOCATED_PAGE_SIZE_R3`.
-const MEMORY_SOURCE: &str = include_str!("../memory.rs");
+/// The archive topic for the construction and translation of allocated regions.
+const ALLOCATED_REGION_TOPIC: &str = "topic:lv1.memory.allocated_memory_region";
 
 /// The rows of the capture file `file`, after its header `header`, split
 /// at tabs.
@@ -62,22 +61,16 @@ fn stock_ranges() -> Vec<(u64, u64, String)> {
         .collect()
 }
 
-/// The lv1 citations in the doc comment of
-/// `WRITE_HTAB_ALLOCATED_PAGE_SIZE_R3`, as (first, last) instruction
-/// addresses; a single address gives first == last.
-fn constant_cites() -> Vec<(u64, u64)> {
-    let lines: Vec<&str> = MEMORY_SOURCE.lines().collect();
-    let at = lines
-        .iter()
-        .position(|line| line.starts_with("pub const WRITE_HTAB_ALLOCATED_PAGE_SIZE_R3"))
-        .expect("the constant");
-    let doc = lines[..at]
-        .iter()
-        .rev()
-        .take_while(|line| line.starts_with("///"))
-        .copied()
-        .collect::<Vec<_>>()
-        .join(" ");
+/// The archived LV1 citation ranges for the allocated region.
+fn allocated_region_cites() -> Vec<(u64, u64)> {
+    let tags = include_str!("../../../../../docs/reference/facts/tables/fact_tag.tsv");
+    let citations = include_str!("../../../../../docs/reference/facts/tables/fact_citation.tsv");
+    let fact_ids: Vec<_> = tags
+        .lines()
+        .filter_map(|row| row.split_once('\t'))
+        .filter(|&(_, tag)| tag == ALLOCATED_REGION_TOPIC)
+        .map(|(fact_id, _)| fact_id)
+        .collect();
     let parse = |text: &str| -> (u64, usize) {
         let digits = text
             .chars()
@@ -87,8 +80,11 @@ fn constant_cites() -> Vec<(u64, u64)> {
     };
     // Built from two pieces so the citation guard does not read the
     // search string itself as a malformed firmware tag.
-    doc.split(concat!("[OFW", "-4.93 lv1 a:0x"))
-        .skip(1)
+    citations
+        .lines()
+        .filter_map(|row| row.split_once('\t'))
+        .filter(|(fact_id, _)| fact_ids.contains(fact_id))
+        .filter_map(|(_, citation)| citation.strip_prefix(concat!("[OFW", "-4.93 lv1 a:0x")))
         .map(|cite| {
             let (first, len) = parse(cite);
             let (last, tail) = match cite[len..].strip_prefix("-0x") {
@@ -99,7 +95,7 @@ fn constant_cites() -> Vec<(u64, u64)> {
                 None => (first, &cite[len..]),
             };
             assert!(
-                tail.starts_with(']'),
+                tail == "]",
                 "{first:#x}: a citation that does not close after its address"
             );
             (first, last)
@@ -111,7 +107,7 @@ fn constant_cites() -> Vec<(u64, u64)> {
 fn the_console_lv1_dispatches_an_allocated_page_to_the_cited_method() {
     // The class entry at +24 links the TOC slot to the translate method's descriptor.
     // The capture holds the descriptor and method code.
-    let cites = constant_cites();
+    let cites = allocated_region_cites();
     let (slot, class) = word("toc_slot_allocated_region_class");
     let (entry, descriptor) = word("allocated_region_class_entry_24");
     let (descriptor_at, method) = word("translate_method_descriptor");
@@ -136,12 +132,11 @@ fn the_console_lv1_runs_the_shipped_code_of_each_cite_of_the_allocated_page_r3()
         word("translate_method_descriptor").0,
     ];
     let ranges = stock_ranges();
-    let code: Vec<(u64, u64)> = constant_cites()
+    let code: Vec<(u64, u64)> = allocated_region_cites()
         .into_iter()
         .filter(|(first, _)| !data.contains(first))
         .collect();
-    // The doc cites 18 addresses: the 3 data words and 15 code ranges.
-    assert_eq!(code.len(), 15, "the constant's code citations");
+    assert_eq!(code.len(), 15, "the allocated region's code citations");
     for (first, last) in code {
         assert!(
             ranges

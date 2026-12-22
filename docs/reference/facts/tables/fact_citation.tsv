@@ -1289,6 +1289,9 @@ lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.4	`MMIO_MAP_CA
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.5	`MMIO_DEVICE_2_CAPTURE`
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.5	`MMIO_LISTS_CAPTURE`
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.5	`MMIO_MAP_CAPTURE`
+lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.6	`MMIO_DEVICE_2_CAPTURE`
+lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.6	`MMIO_LISTS_CAPTURE`
+lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.6	`MMIO_MAP_CAPTURE`
 lv1.device_bus.4_93_kernel_s_call_of_map_device_dma_region.1	[OFW-4.93 lv2_kernel a:0x800000000007d4fc]
 lv1.device_bus.4_93_kernel_s_call_of_map_device_dma_region.2	[OFW-4.93 lv2_kernel a:0x80000000000954a4-0x80000000000954d4]
 lv1.device_bus.4_93_kernel_s_call_of_map_device_dma_region.2	[OFW-4.93 lv2_kernel a:0x80000000000aa4b0-0x80000000000aa4cc]
@@ -2060,6 +2063,10 @@ lv1.device_bus.mmio_region_list.1	[OFW-4.93 lv1 a:0x227F4C-0x227FC8]
 lv1.device_bus.mmio_region_list.2	[OFW-4.93 lv1 a:0x227F4C-0x227FC8]
 lv1.device_bus.mmio_region_list.3	`MMIO_MAP_CAPTURE`
 lv1.device_bus.mmio_region_list.4	`MMIO_DEVICE_2_CAPTURE`
+lv1.device_bus.mmio_region_list.5	[OFW-4.93 lv1 a:0x3A9A60-0x3A9A9C]
+lv1.device_bus.mmio_region_list.6	[OFW-4.93 lv1 a:0x3A9AB4-0x3A9AF0]
+lv1.device_bus.mmio_region_list.7	`MMIO_DEVICE_2_CAPTURE`
+lv1.device_bus.mmio_region_list.7	`MMIO_MAP_CAPTURE`
 lv1.device_bus.mmio_unmap_function.1	[OFW-4.93 lv1 a:0x2363E0]
 lv1.device_bus.mmio_unmap_function.1	[OFW-4.93 lv1 a:0x2371A0-0x2371B0]
 lv1.device_bus.mmio_unmap_function.2	[OFW-4.93 lv1 a:0x2363E0]
@@ -2172,6 +2179,8 @@ lv1.device_bus.order_of_the_dma_regions.3	[OFW-4.93 lv1 a:0x35C570-0x35C574]
 lv1.device_bus.order_of_the_dma_regions.4	[OFW-4.93 lv1 a:0x226CA4-0x226CDC]
 lv1.device_bus.order_of_the_dma_regions.4	[OFW-4.93 lv1 a:0x226D6C-0x226D78]
 lv1.device_bus.order_of_the_dma_regions.5	`DMA_SLOTS_CAPTURE`
+lv1.device_bus.order_of_the_dma_regions.6	`DMA_REGION_CAPTURE`
+lv1.device_bus.order_of_the_dma_regions.7	`MMIO_DEVICE_2_CAPTURE`
 lv1.device_bus.owner_s_event_3.1	[OFW-4.93 lv1 a:0x2D5BDC-0x2D5C20]
 lv1.device_bus.owner_s_event_3.2	[OFW-4.93 lv1 a:0x2D3E40-0x2D3E88]
 lv1.device_bus.owner_s_event_3.3	[OFW-4.93 lv1 a:0x2CBF6C-0x2CC0FC]
@@ -3163,6 +3172,7 @@ lv1.interrupt.window_of_the_io_irq_table.3	[OFW-4.93 lv1 a:0x357418-0x35741C]
 lv1.memory.allocated_memory_region.1	[OFW-4.93 lv1 a:0x2DF05C-0x2DF0D4]
 lv1.memory.allocated_memory_region.10	[OFW-4.93 lv1 a:0x2DE020-0x2DE050]
 lv1.memory.allocated_memory_region.11	`lv1_allocated_page_translation`
+lv1.memory.allocated_memory_region.12	[OFW-4.93 lv1 a:0x2CF4C8]
 lv1.memory.allocated_memory_region.2	[OFW-4.93 lv1 a:0x2DF0FC-0x2DF12C]
 lv1.memory.allocated_memory_region.3	[OFW-4.93 lv1 a:0x2C14F8-0x2C1508]
 lv1.memory.allocated_memory_region.4	[OFW-4.93 lv1 a:0x2CF4F8]

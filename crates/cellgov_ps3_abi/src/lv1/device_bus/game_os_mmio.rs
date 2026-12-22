@@ -28,21 +28,13 @@ pub struct GameOsMmioMapping {
 /// Each MMIO mapping of a kernel's boot calls, by firmware, in the order
 /// of the calls.
 ///
-/// Each 4.93 row is the one game OS mapping of its region of device 1
-/// or 2:
-/// - the capture [`MMIO_MAP_CAPTURE`] finds the first row in the list of
-///   the region in slot 1 of device 1;
-/// - the capture [`MMIO_LISTS_CAPTURE`] finds the second row in the list
-///   of the region in slot 2 of device 1;
-/// - the capture [`MMIO_DEVICE_2_CAPTURE`] finds the third and fourth
-///   rows in the lists of the regions in slots 1 and 2 of device 2.
-///
 /// The page shift is the one that the kernel's wrapper sends
 /// [OFW-4.93 lv2_kernel a:0x800000000007D8B0]. The addresses are those
 /// of the region counter values 7 to 10 in the encoding of
 /// [`crate::lv1::memory`].
 ///
-/// Facts: `topic:lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region`.
+/// Facts: `topic:lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region`,
+/// `lv1.device_bus.mmio_address_function.9`.
 pub const GAME_OS_MMIO_MAPPINGS: &[GameOsMmioMapping] = &[
     GameOsMmioMapping {
         firmware: "4.93",

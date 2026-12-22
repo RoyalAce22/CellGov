@@ -2395,6 +2395,7 @@ lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.4	topic:lv1.de
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.4	topic:lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.5	topic:lv1.device_bus
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.5	topic:lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region
+lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.6	topic:lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region
 lv1.device_bus.4_93_kernel_s_call_of_map_device_dma_region.1	image:lv2_kernel
 lv1.device_bus.4_93_kernel_s_call_of_map_device_dma_region.1	topic:lv1.device_bus
 lv1.device_bus.4_93_kernel_s_call_of_map_device_dma_region.1	topic:lv1.device_bus.4_93_kernel_s_call_of_map_device_dma_region
@@ -3955,6 +3956,11 @@ lv1.device_bus.mmio_region_list.3	topic:lv1.device_bus
 lv1.device_bus.mmio_region_list.3	topic:lv1.device_bus.mmio_region_list
 lv1.device_bus.mmio_region_list.4	topic:lv1.device_bus
 lv1.device_bus.mmio_region_list.4	topic:lv1.device_bus.mmio_region_list
+lv1.device_bus.mmio_region_list.5	image:lv1
+lv1.device_bus.mmio_region_list.5	topic:lv1.device_bus.mmio_region_list
+lv1.device_bus.mmio_region_list.6	image:lv1
+lv1.device_bus.mmio_region_list.6	topic:lv1.device_bus.mmio_region_list
+lv1.device_bus.mmio_region_list.7	topic:lv1.device_bus.mmio_region_list
 lv1.device_bus.mmio_unmap_function.1	image:lv1
 lv1.device_bus.mmio_unmap_function.1	topic:lv1.device_bus
 lv1.device_bus.mmio_unmap_function.1	topic:lv1.device_bus.mmio_unmap_function
@@ -4180,6 +4186,8 @@ lv1.device_bus.order_of_the_dma_regions.4	topic:lv1.device_bus
 lv1.device_bus.order_of_the_dma_regions.4	topic:lv1.device_bus.order_of_the_dma_regions
 lv1.device_bus.order_of_the_dma_regions.5	topic:lv1.device_bus
 lv1.device_bus.order_of_the_dma_regions.5	topic:lv1.device_bus.order_of_the_dma_regions
+lv1.device_bus.order_of_the_dma_regions.6	topic:lv1.device_bus.order_of_the_dma_regions
+lv1.device_bus.order_of_the_dma_regions.7	topic:lv1.device_bus.order_of_the_dma_regions
 lv1.device_bus.owner_s_event_3.1	image:lv1
 lv1.device_bus.owner_s_event_3.1	topic:lv1.device_bus
 lv1.device_bus.owner_s_event_3.1	topic:lv1.device_bus.owner_s_event_3
@@ -6294,6 +6302,8 @@ lv1.memory.allocated_memory_region.10	topic:lv1.memory
 lv1.memory.allocated_memory_region.10	topic:lv1.memory.allocated_memory_region
 lv1.memory.allocated_memory_region.11	topic:lv1.memory
 lv1.memory.allocated_memory_region.11	topic:lv1.memory.allocated_memory_region
+lv1.memory.allocated_memory_region.12	image:lv1
+lv1.memory.allocated_memory_region.12	topic:lv1.memory.allocated_memory_region
 lv1.memory.allocated_memory_region.2	image:lv1
 lv1.memory.allocated_memory_region.2	topic:lv1.memory
 lv1.memory.allocated_memory_region.2	topic:lv1.memory.allocated_memory_region
@@ -9342,6 +9352,7 @@ lv1.uart.a_read_of_0_bytes.4	image:lv1
 lv1.uart.a_read_of_0_bytes.4	topic:lv1.uart
 lv1.uart.a_read_of_0_bytes.4	topic:lv1.uart.a_read_of_0_bytes
 lv1.uart.allocated_region.1	image:lv1
+lv1.uart.allocated_region.1	topic:lv1.memory.allocated_memory_region
 lv1.uart.allocated_region.1	topic:lv1.uart
 lv1.uart.allocated_region.1	topic:lv1.uart.allocated_region
 lv1.uart.allocated_region.2	image:lv1
@@ -9351,6 +9362,7 @@ lv1.uart.allocated_region.3	image:lv1
 lv1.uart.allocated_region.3	topic:lv1.uart
 lv1.uart.allocated_region.3	topic:lv1.uart.allocated_region
 lv1.uart.allocated_region.4	image:lv1
+lv1.uart.allocated_region.4	topic:lv1.memory.allocated_memory_region
 lv1.uart.allocated_region.4	topic:lv1.uart
 lv1.uart.allocated_region.4	topic:lv1.uart.allocated_region
 lv1.uart.configure_step.1	image:lv1

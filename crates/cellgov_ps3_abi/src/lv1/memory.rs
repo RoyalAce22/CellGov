@@ -204,24 +204,10 @@ pub const ALLOCATE_MEMORY_FLAGS_R3: u64 = 0x0000_0008_FFFF_FFEF;
 /// region that `allocate_memory` created and is larger than the region's
 /// pages: `LV1_ACCESS_VIOLATION` (-5), with r6 marked.
 ///
-/// After its argument checks, the 4.93 `allocate_memory` worker does
-/// these steps:
-/// 1. It keeps the size, the page size exponent and an array of page
-///    addresses in an 80-byte object
-///    [OFW-4.93 lv1 a:0x2DF05C-0x2DF0D4].
-/// 2. It gives each page of the region a page from lv1's page allocator
-///    [OFW-4.93 lv1 a:0x2DF0FC-0x2DF12C]. The allocator fills the page
-///    with zeros [OFW-4.93 lv1 a:0x2C14F8-0x2C1508].
-/// 3. It constructs the region [OFW-4.93 lv1 a:0x2DF244]. The region
-///    keeps its address at +80 [OFW-4.93 lv1 a:0x2CF4C8], the page size
-///    exponent at +160 [OFW-4.93 lv1 a:0x2CF4F8] and the object at +176
-///    [OFW-4.93 lv1 a:0x2DEAE0-0x2DEAE8].
-/// 4. The region's class is in the TOC slot at r2 - 8104
-///    [OFW-4.93 lv1 a:0x2DEAC4-0x2DEACC] [OFW-4.93 lv1 a:0x358090].
-///
-/// `write_htab_entry` calls the method at +24 of that class
-/// [OFW-4.93 lv1 a:0x3621E8] [OFW-4.93 lv1 a:0x347BC8] with the page's
-/// offset in the region. The method does these steps in this order:
+/// `write_htab_entry` passes the page's offset in the region to the
+/// method at +24 of the allocated region's class
+/// [OFW-4.93 lv1 a:0x3621E8] [OFW-4.93 lv1 a:0x347BC8]. The method
+/// does these steps in this order:
 /// 1. It checks that the region is live and is the caller's
 ///    [OFW-4.93 lv1 a:0x2DDFC0-0x2DE000] [OFW-4.93 lv1 a:0x2DDE54-0x2DDE80].
 ///    A region that the caller's `allocate_memory` created passes.
@@ -234,8 +220,7 @@ pub const ALLOCATE_MEMORY_FLAGS_R3: u64 = 0x0000_0008_FFFF_FFEF;
 ///
 /// The method does not read the writer's read only flag. The capture
 /// `lv1_allocated_page_translation` reads the cited code, slot, class
-/// entry and descriptor in the reference console's lv1, and its tests
-/// read these citations from this doc.
+/// entry and descriptor in the reference console's lv1.
 ///
 /// Facts: `topic:lv1.memory.allocated_memory_region`, `topic:lv1.uart.allocated_region`,
 /// `topic:lv1.device_bus.mmio_memory_region`.

@@ -17,15 +17,14 @@
 //! 5. It releases the lock and returns the open function's r3. r4 to r10
 //!    return 0.
 //!
-//! The open function does these steps. The first failure is the answer:
+//! The open function does these steps and returns the first failure:
 //! 1. It looks up `sys.lv1.rsxenable` with no default. A value below
 //!    [`GPU_OPEN_RSX_ENABLE_MIN`] gets [`GPU_OPEN_DISABLED_R3`].
 //! 2. It looks up `sys.lv1.rsxdebug`, with 0 as the default.
 //! 3. An owner word other than [`GPU_NO_OWNER`] gets [`GPU_OPEN_BUSY_R3`].
-//! 4. It stores the partition's word in the owner word. A word not below
-//!    [`GPU_SLOTS`], or a slot of the GPU object table that holds an
-//!    object, gets [`GPU_OPEN_SLOT_R3`].
-//! 5. It allocates a GPU object and puts it in the word's slot.
+//! 4. It stores the partition's word as the owner before it can return
+//!    [`GPU_OPEN_SLOT_R3`].
+//! 5. It allocates a GPU object for the partition's slot.
 //! 6. It returns 0.
 //!
 //! No read shows a GPU state word other than 0 or 1. The answer does not
