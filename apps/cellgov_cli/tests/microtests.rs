@@ -9,7 +9,6 @@
 //! image -- requirements are in each script's header.
 //!
 //! The expectation table derives its values from each microtest's documented output layout.
-//! Never copy a value from a run's output: the table would then pass whatever the code does.
 
 #![allow(
     clippy::print_stderr,

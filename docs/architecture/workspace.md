@@ -117,7 +117,7 @@ Eight structural rules:
   the host through the narrow `Lv2Runtime` trait, and the host never
   reaches back. Nor does `cellgov_lv2` share a build edge with
   `cellgov_ppu`; only `cellgov_ppu`'s tests use it. The LV2 archive is
-  a separate crate; see [The LV2 archive crate](#the-lv2-archive-crate).
+  a separate crate; see [The archive crates](#the-archive-crates).
   CellGov's hypervisor, `cellgov_lv1`, keeps the same rules, and
   neither of `cellgov_lv1` and `cellgov_lv2` depends on the other.
 - `cellgov_ppu` and `cellgov_spu` are leaves of the library DAG. They

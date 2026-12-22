@@ -159,8 +159,9 @@ const TIMED: u64 = 32;
 /// - Bodies 8 and 10: the load from memory returns 2 cycles late in CellGov,
 ///   as in bodies 3 and 8 of `ppu_issue_touch_block_load`.
 /// - Bodies 9 and 11: a load from memory after eight touches takes 16 to
-///   24 extra cycles in CellGov. The load waits for no read-and-claim machine,
-///   because the touches keep more of them busy than their limit.
+///   24 extra cycles in CellGov. The touches keep more read-and-claim
+///   machines busy than their limit, so the load takes the machine that the
+///   limit leaves free and waits for none.
 /// - Bodies 13 and 15: a load in the first touch's set waits for the last
 ///   touch. CellGov takes 12 extra cycles, as in body 1.
 const RESIDUALS: [(usize, f64); 18] = [

@@ -57,8 +57,7 @@ fn set_link(state: &mut SpuState, rt: u8) {
     state.set_reg_preferred_word(rt, link);
 }
 
-/// CellGov resumes at the instruction after a halt whose condition holds. The ISA lets the SPU run
-/// zero or more instructions past the halt, and CellGov runs none.
+/// CellGov resumes at the instruction after a halt whose condition holds.
 ///
 /// [SPU-ISA p:149 s:7] a halt stops imprecisely, at or after the halt instruction.
 fn halt_if(condition: bool) -> SpuStepOutcome {

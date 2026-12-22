@@ -287,10 +287,6 @@ pub const PPU_DCBST_MODIFIED_LINE_BUSY_CYCLES: u64 = 52;
 /// The cycles from a `dcbf` of a line the L2 does not hold to the first
 /// cycle a later `sync` can start its hold.
 ///
-/// [CBE-Handbook p:147 s:6.1.6.5] A `dcbf` makes all caches of all
-/// processor elements write a modified copy of the line back and
-/// invalidate it.
-///
 /// The value comes from the `ppu_issue_page_cross_alias` capture. CellGov
 /// gives each such `dcbf` a read-and-claim machine of the L2 for these
 /// cycles. Successive misses also wait for the queue

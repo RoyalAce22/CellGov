@@ -238,9 +238,7 @@ impl Lv2Host {
     }
 
     /// Registers a service and notifies matching listeners (521). CellGov includes listeners in the caller's process.
-    /// No capture shows which listeners the console notifies.
-    ///
-    /// Facts: `lv2.config.own_listener_notifications`.
+    /// The console sends no event to a game's listener for its own service.
     ///
     /// # Errors
     ///
@@ -249,6 +247,8 @@ impl Lv2Host {
     ///   buffer.
     /// - `CELL_EINVAL` when the buffer exceeds [`SYS_CONFIG_DATA_CAP`].
     /// - `CELL_EAGAIN` when the kernel-id table is full.
+    ///
+    /// Facts: `lv2.config.own_listener_notifications`.
     pub(in crate::host) fn dispatch_config_register_service(
         &mut self,
         handle: u32,

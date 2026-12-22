@@ -1,11 +1,11 @@
-//! Owns the `pup.tsv` rows that identify the archive's installed firmware.
+//! Owns the rows of `pup.tsv`, which identify the acquired PUP images.
 
 use super::firmware::is_date;
 use super::spec::PUP;
 use super::table::{is_lower_hex, ArchiveError, Table, NONE};
 use cellgov_ps3_abi::format::pup::PUP_HEADER_SIZE;
 
-/// Describes one `pup.tsv` entry for a PUP image.
+/// Describes one `pup.tsv` row, which identifies a PUP image.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PupRow {
     /// Covers all bytes of the PUP file.

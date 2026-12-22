@@ -30,8 +30,8 @@ impl Lv2Host {
     /// - A mapping or a refused search-and-map keeps the segment busy.
     /// - A thread still waits on the object, or a thread outside the exiting process owns the mutex.
     /// - The event port cannot disconnect.
-    /// - Cleanup has no handler for the object class. Config and USB objects stay because removal
-    ///   of a config service or a USB handle can wake threads of other processes.
+    /// - Cleanup has no handler for the object class. Config and USB objects stay, because the
+    ///   removal of a config service or a USB handle can wake threads of other processes.
     ///
     /// If exit releases the RSX event queue ID, it resets the context.
     /// No capture shows what the console does with a retained object or the RSX context.

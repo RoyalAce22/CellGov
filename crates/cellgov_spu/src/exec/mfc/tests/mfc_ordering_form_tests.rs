@@ -43,8 +43,6 @@ fn issue_traced(
     let ctx = ExecutionContext::new(&mem).with_trace_per_step(per_step);
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(100), &ctx, &mut effects);
-    // Step entry reads the clock to anchor the decrementer.
-    effects.retain(|e| !matches!(e, Effect::ClockRead { .. }));
     (result.yield_reason, effects, unit.drain_barriers())
 }
 

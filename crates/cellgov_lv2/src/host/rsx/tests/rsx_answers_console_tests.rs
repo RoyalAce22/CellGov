@@ -241,9 +241,9 @@ fn the_context_window_sits_where_the_console_opens_it() {
 
 #[test]
 fn the_console_refuses_a_game_s_raw_iomap_and_flip_that_cellgov_answers() {
-    // The console returns `CELL_EPERM` for a game's own raw iomap and flip
-    // calls, even with a mapping libgcm would make, so a game cannot probe
-    // these paths. CellGov answers calls that pass the context id it hands out.
+    // The console returns `CELL_EPERM` for a game's own raw iomap and flip calls,
+    // even for a mapping that libgcm would make. No game can probe these paths.
+    // CellGov answers calls that pass the context id that it hands out.
     let payload = payload();
     let eperm: u64 = errno::CELL_EPERM.into();
     assert_eq!(u64_at(&payload, IOMAP_VALID), eperm, "the valid iomap");
@@ -274,7 +274,7 @@ fn the_console_refuses_a_game_s_raw_iomap_and_flip_that_cellgov_answers() {
 
 #[test]
 fn the_console_refuses_rsx_attribute_shapes_cellgov_answers() {
-    // The capture returns CELL_EINVAL for `sys_rsx_attribute` with first
+    // The console returns CELL_EINVAL for `sys_rsx_attribute` with first
     // argument 0 or `0xDEAD`. CellGov returns CELL_OK for every call, because
     // no probe covers the packages that firmware sends.
     let payload = console_payload("lv2_rsx_attribute");

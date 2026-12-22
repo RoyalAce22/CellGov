@@ -10,8 +10,8 @@
 //! - argument shape and dispatch
 //! - the anchor-fixture layout and the title-page generator
 //!
-//! Put any other function in the library crate that owns its domain if it can work
-//! without all of these:
+//! If any other function needs none of these, put it in the library crate that owns its
+//! domain:
 //!
 //! - `clap`
 //! - printing

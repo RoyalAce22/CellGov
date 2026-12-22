@@ -265,8 +265,7 @@ fn a_getllar_past_the_end_of_the_address_space_is_refused_not_stopped() {
     let s = unit.state_mut();
     s.channels.mfc_eah = ((CELL_EA_LIMIT + 1) >> 32) as u32;
     s.channels.mfc_eal = 0x10;
-    let (r, mut effects) = run(&mut unit, &mem);
-    effects.retain(|e| !matches!(e, Effect::ClockRead { .. }));
+    let (r, effects) = run(&mut unit, &mem);
     assert_eq!(r.fault, None);
     assert!(matches!(
         effects.as_slice(),

@@ -399,10 +399,10 @@ impl Runtime {
     /// Loads the page table and large page sizes into the caller and every
     /// other unit with supervisor registers.
     ///
-    /// The hypervisor refuses the selection of a caller that does not take
-    /// the load, so a refusal by the caller here is an invariant break. A
-    /// release build logs it and loads no other unit. If another unit
-    /// refuses, it keeps its page table settings.
+    /// The hypervisor refuses an address space selection from a caller that
+    /// does not take the load. A refusal by the caller here is thus an
+    /// invariant break. A release build logs it and loads no other unit. If
+    /// another unit refuses, it keeps its page table settings.
     ///
     /// [CBE-Handbook p:297 s:10.2] The two PPE threads run in one logical-partition context and share its virtual-memory-mapping tables.
     ///

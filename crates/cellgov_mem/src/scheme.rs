@@ -5,7 +5,7 @@
 //! sync-state hashes. When a change gives some state a new hash value under
 //! one of them, move the tag's version.
 //!
-//! A change that adds a hashed surface does not move the tag. It declares the
+//! A change that adds a hashed surface does not move the version. It declares the
 //! surface with [`Stamp::Pending`]. A later change moves the version once, by
 //! one, and stamps every pending surface with the new version.
 

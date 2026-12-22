@@ -110,8 +110,17 @@ fn explore_single_unit_returns_none() {
 /// The ELF microtests whose whole schedule space fits the default
 /// exploration bound. `barrier_wakeup`'s two SPUs fill all 256
 /// alternate schedules and leave the search inconclusive.
+///
+/// Each name comes with its count of alternate schedules:
+///
+/// - `mailbox_roundtrip`: the SPU's first step reads the mailbox that the
+///   PPU writes. The search runs that pair in both orders. When the SPU
+///   reads first, the search also moves the PPU's group join.
+/// - `atomic_reservation`: the PPU's group join shares nothing with the
+///   SPU's first step, which holds the atomic pair. The search moves the
+///   join only past the SPU's wait for its first transfer.
 #[cfg(feature = "microtests")]
-const WHOLLY_EXPLORED: &[&str] = &["mailbox_roundtrip", "atomic_reservation"];
+const WHOLLY_EXPLORED: &[(&str, usize)] = &[("mailbox_roundtrip", 2), ("atomic_reservation", 1)];
 
 #[cfg(feature = "microtests")]
 #[test]
@@ -124,9 +133,9 @@ fn explore_micro_runs_for_elf_microtests() {
         .parent()
         .unwrap();
     let config = ExplorationConfig::default();
-    for name in WHOLLY_EXPLORED {
+    for &(name, alternates) in WHOLLY_EXPLORED {
         assert!(
-            MICROTESTS.contains(name),
+            MICROTESTS.contains(&name),
             "{name} is not an explore micro target"
         );
         let base = crate::cli::scenarios::microtest_build_dir(repo_root, name)
@@ -162,7 +171,7 @@ fn explore_micro_runs_for_elf_microtests() {
         assert!(!r.bounds_hit, "microtest {name} fits the default bound");
         assert_eq!(
             r.schedules.len(),
-            2,
+            alternates,
             "microtest {name}'s alternate schedules"
         );
         assert_eq!(

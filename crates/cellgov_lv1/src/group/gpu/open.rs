@@ -104,8 +104,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - The partition's word is less than 16, and its slot holds no object
 ///   until the first open.
 /// - The allocation of the GPU object gives an object.
-/// - The model has no close operation. A state with no open is therefore a state before
-///   lv1's first open, while lv1's first-open byte is set.
+/// - The model has no close operation, so a state with no open is a state before lv1's
+///   first open. lv1's first-open byte is set in that state.
 ///
 /// lv1's first open also runs the GPU start function. The model keeps no
 /// state of that function.

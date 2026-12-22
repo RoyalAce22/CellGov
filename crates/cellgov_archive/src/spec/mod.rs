@@ -1,4 +1,4 @@
-//! The table vocabulary and the specs of the shared firmware tables.
+//! The schema vocabulary and the specs of the shared firmware tables.
 
 mod firmware;
 mod schema;

@@ -58,8 +58,8 @@ fn writer_readers() -> Runtime {
 /// [Abdulla2017 p:42:5 s:2].
 #[test]
 fn the_writer_readers_program_has_the_published_four_classes() {
-    // Three accesses to `x` order six ways. Two orders that differ only in the order of
-    // adjacent reads are the same trace. That merges two pairs, so four remain.
+    // The two reads of `x` do not conflict, so the six orders of its three accesses give
+    // four classes.
     assert_eq!(classes(writer_readers), 4);
 }
 
@@ -100,7 +100,6 @@ fn four_units_over_four_variables() -> Runtime {
 
 #[test]
 fn the_four_unit_program_is_ported_without_a_published_count() {
-    // The paper states no class count for this program. The count here is a regression pin
-    // that this search produced.
+    // The count is a regression pin that this search produced.
     assert_eq!(classes(four_units_over_four_variables), 32);
 }

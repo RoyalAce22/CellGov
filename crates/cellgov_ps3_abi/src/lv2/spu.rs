@@ -182,8 +182,7 @@ pub mod segment {
 /// Group event types, per-thread ports and queue bindings.
 ///
 /// Sources: `sys/spu.h` and the captures cited on the exception fields.
-/// The system-module type and the queue binding count are unestablished: neither source
-/// gives them.
+/// The system-module type and the queue binding count are unestablished.
 pub mod event {
     /// `SYS_SPU_THREAD_GROUP_EVENT_RUN`: the group's threads started or
     /// stopped.

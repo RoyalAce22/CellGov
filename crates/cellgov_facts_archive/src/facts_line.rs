@@ -1,4 +1,4 @@
-//! Parses the tags and fact IDs in a `Facts:` line.
+//! Parses the tags and fact IDs in a `Facts:` line, and finds the tags that table text mentions.
 //! For example, ``Facts: `hcall:net_control`.`` names one tag.
 
 use super::rows::{is_fact_id, Tag};

@@ -63,8 +63,10 @@ impl Lv2Host {
     }
 
     /// Allocate an id of `class` for the process that owns `requester`.
-    /// If the process already holds the most IDs it may, this returns `None`.
+    /// If the process already holds [`MAX_LIVE_IDS`] IDs, this returns `None`.
     /// The caller returns `CELL_EAGAIN`.
+    ///
+    /// [`MAX_LIVE_IDS`]: cellgov_ps3_abi::lv2::kernel_id::MAX_LIVE_IDS
     pub(in crate::host) fn alloc_id(
         &mut self,
         requester: cellgov_event::UnitId,

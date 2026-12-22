@@ -31,8 +31,6 @@ fn issue_in(cmd: u32, ea: u64, mem: &GuestMemory) -> (SpuExecutionUnit, YieldRea
     let ctx = ExecutionContext::new(mem);
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(100), &ctx, &mut effects);
-    // Step entry reads the clock to anchor the decrementer.
-    effects.retain(|e| !matches!(e, cellgov_effects::Effect::ClockRead { .. }));
     (unit, result.yield_reason, effects)
 }
 

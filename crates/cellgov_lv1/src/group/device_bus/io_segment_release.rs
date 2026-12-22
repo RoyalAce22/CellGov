@@ -42,10 +42,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///
 /// A successful release also removes the segment's I/O page table entries. CellGov clears r4 to r10, which lv1 leaves with stack data.
 ///
-/// lv1 refuses a free segment with r4 marked [OFW-4.93 lv1 a:0x2D8980-0x2D899C]. The model assumes that each segment up to 7 is free unless the partition holds it.
+/// lv1 answers [`IO_SEGMENT_RELEASE_NO_ENTRY_R3`] for a free segment [OFW-4.93 lv1 a:0x2D8980-0x2D899C]. The model assumes that each segment up to 7 is free unless the partition holds it.
 ///
-/// The model also assumes that lv1 finds the partition's record in the address space. Without the
-/// record, lv1 answers 0 and leaves the segment held.
+/// The model also assumes that lv1 finds the partition's record in the address space.
 ///
 /// The model refuses segments above 7 or firmware with no known worker.
 ///

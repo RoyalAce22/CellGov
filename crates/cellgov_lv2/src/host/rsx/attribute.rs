@@ -171,7 +171,7 @@ impl Lv2Host {
     /// # Errors
     ///
     /// - `CELL_EINVAL` if the head index is outside the block. CellGov records a break.
-    ///   The kernel's answer is not captured.
+    ///   No capture shows the kernel's answer.
     /// - `CELL_EFAULT` if the handler cannot read the flags word.
     fn sys_rsx_attribute_flip_status(
         &mut self,

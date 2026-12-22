@@ -396,7 +396,7 @@ pub mod video_mode {
 /// Descriptor layout in a `GET_MONITOR_INFO` reply or a plugged event.
 ///
 /// The descriptor starts at byte 12 of the reply or byte 8 of the event.
-/// The shell reads only `avport`, `cs_rgb`, `cs_yuv444`, `colorimetry`, `num_of_audio_block`
+/// vsh reads only `avport`, `cs_rgb`, `cs_yuv444`, `colorimetry`, `num_of_audio_block`
 /// and the audio blocks. It copies the other fields without reading them, so their offsets are
 /// unestablished.
 ///

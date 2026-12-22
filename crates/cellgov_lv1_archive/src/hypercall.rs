@@ -247,7 +247,7 @@ fn name_family(name: &str) -> (&'static str, &'static str) {
     }
 }
 
-/// A row of `hypercall_site.tsv` names a PUP that `pup.tsv` does not record.
+/// A row of `hypercall_site.tsv` names a PUP that `pup.tsv` does not hold.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("existing {}.tsv row names PUP {pup_sha256}, which is absent from pup.tsv", HYPERCALL_SITE.name)]
 pub struct UnknownSitePup {
@@ -260,8 +260,8 @@ pub struct UnknownSitePup {
 /// [`HypercallState::Answered`].
 ///
 /// `answered` is the hypervisor's answered numbers,
-/// [`cellgov_lv1::answered_numbers`], or the census's own when it lags
-/// them ([`census_answered`]).
+/// [`cellgov_lv1::answered_numbers`]. To check a census that lags them,
+/// pass the census's own set ([`census_answered`]).
 ///
 /// # Errors
 ///

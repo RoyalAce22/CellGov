@@ -21,7 +21,7 @@ pub(crate) struct Answers {
 pub(crate) struct CannotAsk(String);
 
 /// Asks `question` on stderr and returns the decision.
-/// `instead` is the clause that names the way out other than `--yes`; it ends the usage error.
+/// The usage error ends with `instead`, a clause that names a choice other than `--yes`.
 /// If the run cannot ask, this function exits with the usage status.
 pub(crate) fn confirm(question: &str, answers: Answers, instead: &str) -> bool {
     decide(question, answers, instead).unwrap_or_else(|usage| die_usage(&usage.to_string()))

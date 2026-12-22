@@ -3,7 +3,7 @@
 use super::spec::{ColumnKind, TableSpec};
 use super::table::NONE;
 
-/// The sqlite3 shell version `build.sql` targets.
+/// The sqlite3 shell version that `build.sql` targets.
 pub const SQLITE_VERSION: &str = "3.53.0";
 
 /// The comment that opens a rendered SQL file of an archive.

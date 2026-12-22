@@ -1095,7 +1095,13 @@ hw.spu.conversion_scales.2	none	none	none	capture	current	none	cflts and cfltu f
 hw.spu.decode.lqx_opcode_prefix	none	none	none	document	current	none	Of the SPU instructions enumerated in ISA Table A-1, only `lqx` has opcode prefix `00111000`.
 hw.spu.decode.stqx_stopd_opcode_prefix	none	none	none	document	current	none	Of the SPU instructions enumerated in ISA Table A-1, only `stqx` and `stopd` have opcode prefix `00101000`.
 hw.spu.decrementer.measured_rate	none	none	none	capture	current	none	The decrementer and time base agree to one part in ten thousand over 140 million ticks.
+hw.spu.decrementer.raw_spu_start_clears_tm	none	none	none	capture	current	none	A Tm event that a raw SPU leaves pending is not pending when the next raw SPU on that SPE starts.
+hw.spu.decrementer.raw_spu_start_keeps_count	none	none	none	capture	current	none	A new raw SPU reads the decrementer count that the raw SPU before it on the same SPE left.
+hw.spu.decrementer.raw_spu_start_stopped	none	none	none	capture	current	none	The decrementer of a new raw SPU is stopped, and its count holds until the SPU writes the decrementer.
 hw.spu.decrementer.thread_entry_count	none	none	none	capture	current	none	Two reads of the decrementer at the tested SPU thread's main entry both return 0xFFFFF24D.
+hw.spu.decrementer.thread_start_clears_tm	none	none	none	capture	current	none	A Tm event that an SPU thread leaves pending is not pending when the next thread on that SPE starts.
+hw.spu.decrementer.thread_start_keeps_count	none	none	none	capture	current	none	A new SPU thread reads the decrementer count that the thread before it on the same SPE left.
+hw.spu.decrementer.thread_start_stopped	none	none	none	capture	current	none	The decrementer of a new SPU thread is stopped, and its count holds until the thread writes the decrementer.
 hw.spu.dma_after_stop.readback	none	none	none	capture	current	none	Later reads after the SPU stops show the written values at the start and end of each of its four queued 16 KiB puts.
 hw.spu.dma_after_stop.tag	none	none	none	capture	current	none	The proxy status marks the queued puts' tag complete at both reads after the SPU stops.
 hw.spu.double_precision.conversion_nan	none	none	none	capture	current	none	frds and fesd return the destination format's default QNaN for the tested NaNs with payloads.

@@ -200,6 +200,7 @@ topic:hw.spu.channel_retry	The channel retry
 topic:hw.spu.channels	The channels
 topic:hw.spu.coherence	SPU local-store ordering and instruction fetch.
 topic:hw.spu.conversion_scales	The conversion scales
+topic:hw.spu.decrementer.thread_start	What a new SPU thread or raw SPU finds in its decrementer.
 topic:hw.spu.float_rewrites	Floating-point rewrite constraints and comparison.
 topic:hw.spu.fpscr_defined	`FPSCR_DEFINED`
 topic:hw.spu.instruction_fetch	The instruction fetch

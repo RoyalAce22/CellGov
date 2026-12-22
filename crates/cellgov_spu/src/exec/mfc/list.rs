@@ -50,7 +50,7 @@ pub(super) fn issue_list(
     // The list reads its elements when it starts. An earlier get in its
     // tag group can still be in flight with those elements. The console
     // capture does not settle what a list with no fence or barrier then
-    // reads, because that read is unordered against the get.
+    // reads.
     // Facts: `hw.spu.list_ordering.barrier_reads_updated_list`.
     let effects = if list_waits(&list, c.mfc_ordering, &c.lists) {
         list.held = true;

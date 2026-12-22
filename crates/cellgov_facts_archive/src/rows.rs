@@ -33,7 +33,7 @@ pub enum FactsError {
         /// The cell.
         tag: String,
     },
-    /// Text names a tag absent from `tag.tsv`.
+    /// A fact's text or a tag's description names a tag absent from `tag.tsv`.
     #[error("{table}.tsv line {line}: tag {tag:?} is absent from tag.tsv")]
     UnknownTagMention {
         /// The table.
@@ -85,7 +85,7 @@ pub enum FactsError {
         /// The fact.
         id: String,
     },
-    /// A replacement must name a fact that is still live.
+    /// A `withdrawn` fact names a `withdrawn` fact as its replacement.
     #[error("fact {id}: replacement {replacement} is withdrawn")]
     ReplacementWithdrawn {
         /// The withdrawn fact.
@@ -446,7 +446,7 @@ fn check_fact_tags(facts: &[FactRow], fact_tags: &[FactTagRow]) -> Result<(), Fa
         .iter()
         .filter(|row| row.tag.kind == TagKind::Image)
     {
-        // The loader has already checked the reference to the sorted fact table.
+        // The table loader checked this reference, and the fact table is sorted by ID.
         let image = facts
             .binary_search_by(|fact| fact.id.cmp(&row.fact_id))
             .ok()

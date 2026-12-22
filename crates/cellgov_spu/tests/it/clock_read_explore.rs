@@ -1,4 +1,4 @@
-//! Exercises decrementer reads in schedule exploration. The first step anchors the
+//! Exercises decrementer reads in schedule exploration. The first step starts the
 //! count, and the second reads the elapsed time on the SPU's own clock. The
 //! counter units share no state with the SPU. The independence relation still
 //! pairs their steps with the clock read.
@@ -15,13 +15,13 @@ use cellgov_explore::observer::observe_decisions;
 use cellgov_explore::prescribed::PrescribedScheduler;
 use cellgov_explore::util::run_to_stall;
 use cellgov_mem::GuestMemory;
-use cellgov_ps3_abi::hw::spu::SPU_RD_DEC;
+use cellgov_ps3_abi::hw::spu::{SPU_RD_DEC, SPU_WR_DEC};
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_testkit::world::CountingUnit;
 use cellgov_time::Budget;
 use std::collections::BTreeSet;
 
-use crate::asm::{rdch, stqd};
+use crate::asm::{rdch, stqd, wrch};
 
 const STEP_CAP: usize = 64;
 const DEPTH: usize = 8;
@@ -39,13 +39,15 @@ const EXPENSIVE: UnitId = UnitId::new(2);
 const NOP: u32 = 0x4020_0000;
 const STOP: u32 = 0;
 
-/// An SPU that runs one step of nops, then stores the count at
-/// local-store address 16 and stops.
+/// An SPU that starts its count in a step that it fills with nops, then stores
+/// the count at local-store address 16 and stops.
 fn reader(id: UnitId) -> SpuExecutionUnit {
     let mut spu = SpuExecutionUnit::new(id);
     let state = spu.state_mut();
-    let words =
-        std::iter::repeat_n(NOP, BUDGET as usize).chain([rdch(2, SPU_RD_DEC), stqd(2, 1, 0), STOP]);
+    state.set_reg_word_splat(3, u32::MAX);
+    let words = std::iter::once(wrch(SPU_WR_DEC, 3))
+        .chain(std::iter::repeat_n(NOP, BUDGET as usize - 1))
+        .chain([rdch(2, SPU_RD_DEC), stqd(2, 1, 0), STOP]);
     for (i, word) in words.enumerate() {
         state.ls[i * 4..i * 4 + 4].copy_from_slice(&word.to_be_bytes());
     }
@@ -128,6 +130,14 @@ fn the_count_the_reader_stores_is_its_own_elapsed_time() {
         every_reachable_observable().len(),
         1,
         "no counter step between the reader's two steps moves the count it stores",
+    );
+    let mut rt = workload();
+    let stop = run_to_stall(&mut rt, STEP_CAP);
+    assert!(!stop.is_truncated(), "{stop}");
+    assert_ne!(
+        crate::support::spu(&rt, READER).state().reg_word(2),
+        u32::MAX,
+        "the count the reader stores ran down from its load",
     );
 }
 

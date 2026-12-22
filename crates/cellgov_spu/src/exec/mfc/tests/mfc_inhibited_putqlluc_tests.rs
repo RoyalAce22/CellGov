@@ -60,7 +60,6 @@ fn putqlluc(ea: u64, tag: u32, held: bool) -> Issued {
     let ctx = ExecutionContext::new(&memory);
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(1), &ctx, &mut effects);
-    effects.retain(|e| !matches!(e, Effect::ClockRead { .. }));
     match (result.yield_reason, effects.as_slice()) {
         (YieldReason::ChannelStall, []) => Issued::Stalled,
         (YieldReason::DmaSubmitted, [Effect::DmaEnqueue { request, .. }]) => {

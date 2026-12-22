@@ -101,10 +101,11 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// Pair each touch loop with its baseline at the same multiply distance.
-/// Loop 1 is left out: its touch adds 43 cycles here and 28 to 34 at the
-/// other distances. The `ppu_issue_touch_hit_distance` capture
-/// repeats that body nine times in two rounds and finds a 30.0-cycle cost.
+/// Pairs of a baseline loop and a touch loop at the same multiply distance.
+/// Loop 1 is left out. Its touch adds 43 cycles on the console, and the touches
+/// at the other distances add 28 to 34. The `ppu_issue_touch_hit_distance`
+/// capture repeats that body nine times in two rounds and finds a 30.0-cycle
+/// cost.
 const DISTANCES: [(usize, usize); 5] = [(2, 3), (4, 5), (6, 7), (8, 9), (10, 11)];
 
 /// Maximum error in touch wait, in cycles per iteration.

@@ -990,8 +990,9 @@ impl Constants {
     /// the return point.
     ///
     /// A load from an offset that the flow cannot place, such as an indexed
-    /// load through r1, gets no copy. This is a known gap: a stepped copy
-    /// there makes the census of the 4.93 kernel, a run of about 40 s, pass 400 s.
+    /// load through r1, gets no copy. This is a known gap. With a stepped
+    /// copy there, the run time of the 4.93 kernel census goes from about
+    /// 40 s to more than 400 s.
     ///
     /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
     /// [PPC-Book1 p:44 s:3.3.4] `lhbrx` and `lwbrx` load the bytes of the halfword or the word at EA in reverse order.

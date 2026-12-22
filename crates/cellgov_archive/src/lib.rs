@@ -2,7 +2,7 @@
 //! It also holds the firmware table, which every archive refers to, and the PUP table, which only
 //! the LV1 and LV2 archives refer to.
 //!
-//! Nothing here opens a file, and the runtime never calls this crate. It depends on no archive.
+//! Nothing here opens a file, and the runtime never calls this crate. It depends on no archive crate.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

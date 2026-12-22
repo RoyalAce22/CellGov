@@ -3,8 +3,8 @@
 //! Blocking readers receive bytes in park order. The event mask controls which HDMI events follow the triggering replies.
 //! The `lv2_uart_get_params` console capture covers parameter reads after vsh claims the UART.
 //! Console reply contents, reply timing and reader park order remain unestablished.
-//! Only a passive capture of what vsh sends may settle them. The PS3 runner refuses a probe that
-//! names the initialize, receive or send syscall.
+//! No probe sends the UART initialize, receive or send syscall, so only a passive capture of vsh
+//! can settle them.
 //!
 //! Facts: `lv2.uart.vsh_caller`, `lv2.uart.vsh_init_retries`, `lv2.uart.vsh_init_delay`, `lv2.uart.vsh_send_mode`, `lv2.uart.vsh_receive_mode`.
 

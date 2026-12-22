@@ -289,8 +289,7 @@ impl Lv2RequestKind {
             Lv2RequestKind::TimeGetCurrentTime | Lv2RequestKind::TimeGetTimebaseFrequency => {
                 Modeled
             }
-            // CellGov returns zero for both timezone outputs. It does not model the console's
-            // timezone setting.
+            // CellGov returns zero for both timezone outputs.
             Lv2RequestKind::TimeGetTimezone => AbiOnly,
 
             // Retail LV2 reports the requested byte count for TTY writes.
@@ -346,9 +345,9 @@ impl Lv2RequestKind {
 
             // The USB host model has an empty device list.
             // Finalize wakes callers that wait for USB events.
+            Lv2RequestKind::UsbdFinalize => Modeled,
             // The empty event stream is CellGov's simplification. The first handle matches the
             // console's, and a second live handle takes the slot below the console's.
-            Lv2RequestKind::UsbdFinalize => Modeled,
             Lv2RequestKind::UsbdInitialize
             | Lv2RequestKind::UsbdGetDeviceList
             | Lv2RequestKind::UsbdReceiveEvent => PartialState,

@@ -1,4 +1,4 @@
-//! The store-conditional results the architecture leaves undefined, held
+//! The store-conditional results that the architecture leaves undefined, held
 //! to the `ppu_reservation_edges` capture from the reference console.
 //!
 //! [PPC-Book2 p:25 s:3.3.2] With a reservation held at a different real address, whether the store occurs and the value of `CR0[EQ]` are undefined.

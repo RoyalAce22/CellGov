@@ -1196,7 +1196,13 @@ hw.spu.decode.stqx_stopd_opcode_prefix	[SPU-ISA p:239 s:10]
 hw.spu.decode.stqx_stopd_opcode_prefix	[SPU-ISA p:259 s:A]
 hw.spu.decode.stqx_stopd_opcode_prefix	[SPU-ISA p:37 s:3]
 hw.spu.decrementer.measured_rate	`spu_events`
+hw.spu.decrementer.raw_spu_start_clears_tm	`spu_raw_decrementer_start`
+hw.spu.decrementer.raw_spu_start_keeps_count	`spu_raw_decrementer_start`
+hw.spu.decrementer.raw_spu_start_stopped	`spu_raw_decrementer_start`
 hw.spu.decrementer.thread_entry_count	`spu_events`
+hw.spu.decrementer.thread_start_clears_tm	`spu_decrementer_start`
+hw.spu.decrementer.thread_start_keeps_count	`spu_decrementer_start`
+hw.spu.decrementer.thread_start_stopped	`spu_decrementer_start`
 hw.spu.dma_after_stop.readback	`spu_dma_after_stop`
 hw.spu.dma_after_stop.tag	`spu_dma_after_stop`
 hw.spu.double_precision.conversion_nan	`spu_double_policy`

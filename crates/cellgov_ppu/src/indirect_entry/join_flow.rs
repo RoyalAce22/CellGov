@@ -327,7 +327,8 @@ fn taken(address: u64, raw: u32) -> Option<u64> {
 /// restore registers outside the flow. [`Self::enter_carried`] supplies
 /// those marks on entry. An interrupt can come before each word, and it
 /// leaves the SRR pair or the HSRR pair intact. So each word that control
-/// can enter from outside the flow also takes all four marks of each word.
+/// can enter from outside the flow also takes the four lost marks that any
+/// word holds.
 ///
 /// Facts: `topic:hw.ppu_branch.interrupts_and_the_save_restore_registers`,
 /// `hw.ppu_branch.real_addressing_mode.1`.

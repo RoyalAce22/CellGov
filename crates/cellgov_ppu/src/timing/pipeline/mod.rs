@@ -1151,7 +1151,7 @@ impl PpeTiming {
         // [CBE-Handbook p:756 s:A.6.2] the LSU part of a VXU or FPU load
         // leaves at issue, beside the VSU issue queue, so the wait leaves it
         // out. The model treats a store the same way, although Figure A-3
-        // sends a store through the queue first; `retire` delays a
+        // sends a store through the queue first. `retire` delays a
         // floating-point store's data.
         // Facts: `topic:hw.ppu_timing.vscr_moves`, `topic:hw.ppu_timing.floating_point_unit`.
         let exec = if uses_vsu(op) && !matches!(op.kind, Kind::Load { .. } | Kind::Store { .. }) {

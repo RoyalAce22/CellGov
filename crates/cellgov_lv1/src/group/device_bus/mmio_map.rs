@@ -125,10 +125,13 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - If an argument check fails, `r3` holds the LV1 status. Registers `r4` through
 ///   `r10` are zero. See [`MMIO_MAP_BUS_RANGE_R3`] for the marker bits.
 ///
-/// The partition counter survives device close and reopen. This assumes that the functions that
-/// lv1's free of the address calls leave the counter as it is. The model also assumes that lv1's
-/// checks of the partition pass and that its object allocations succeed. The model refuses the
-/// call if it lacks a supported handler, device region, or available address.
+/// The model makes these assumptions:
+/// - No function that lv1's free routine calls for the address changes the partition counter.
+///   The counter therefore survives device close and reopen.
+/// - lv1's checks of the partition pass.
+/// - lv1's object allocations succeed.
+///
+/// The model refuses the call if it lacks a supported handler, device region, or available address.
 ///
 /// Facts: `hcall:map_device_mmio_region`, `topic:lv1.device_bus.mmio_map_function`,
 /// `topic:lv1.device_bus.device_s_mmio_map_function`, `topic:lv1.device_bus.mmio_address_function`,

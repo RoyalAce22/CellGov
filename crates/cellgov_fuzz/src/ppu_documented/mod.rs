@@ -1,6 +1,6 @@
 //! Builds PPU vectors from the architecture documents. Checks console results against documented values.
-//! For results the documents leave open, compares interpreter replay with console results that agree across both runs.
-//! No expected value comes from a console, an emulator or a host floating-point unit.
+//! For results that the documents leave open, compares interpreter replay with console results that agree across both runs.
+//! No documented value comes from a console, an emulator or a host floating-point unit.
 
 mod capture;
 mod encode;

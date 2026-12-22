@@ -18,7 +18,8 @@ const UNIT: UnitId = UnitId::new(3);
 const NOP: u32 = 0x4020_0000;
 const STOP: u32 = 0;
 
-/// A unit that runs `words` from address 0, with r10 holding Tm.
+/// A unit that runs `words` from address 0. Its r10 holds Tm, and its r12
+/// holds a count that no test exhausts.
 fn unit_with(words: &[u32]) -> SpuExecutionUnit {
     let mut unit = SpuExecutionUnit::new(UNIT);
     let state = unit.state_mut();
@@ -26,6 +27,7 @@ fn unit_with(words: &[u32]) -> SpuExecutionUnit {
         state.ls[i * 4..i * 4 + 4].copy_from_slice(&word.to_be_bytes());
     }
     state.set_reg_word_splat(10, TM);
+    state.set_reg_word_splat(12, u32::MAX);
     unit
 }
 
@@ -40,29 +42,30 @@ fn clock_reads_of_step(unit: &mut SpuExecutionUnit, budget: u64, at: u64) -> usi
         .count()
 }
 
-/// Runs the one-nop step that anchors the count, so the next step shows
+/// Runs the one-load step that starts the count, so the next step shows
 /// what its own instructions read.
-fn anchored(words: &[u32]) -> SpuExecutionUnit {
-    let mut program = vec![NOP];
+fn started(words: &[u32]) -> SpuExecutionUnit {
+    let mut program = vec![wrch(SPU_WR_DEC, 12)];
     program.extend_from_slice(words);
     let mut unit = unit_with(&program);
     assert_eq!(
         clock_reads_of_step(&mut unit, 1, 1_000),
         1,
-        "the first look at the count anchors it at the step's tick",
+        "the load starts the count at the step's tick",
     );
+    assert!(unit.state_mut().channels.decrementer.running());
     unit
 }
 
 #[test]
-fn the_step_that_anchors_the_count_reads_the_clock_and_the_next_does_not() {
-    let mut unit = anchored(&[NOP, NOP, STOP]);
+fn a_step_that_leaves_the_running_count_alone_does_not_read_the_clock() {
+    let mut unit = started(&[NOP, NOP, STOP]);
     assert_eq!(clock_reads_of_step(&mut unit, 3, 2_000), 0);
 }
 
 #[test]
 fn a_read_of_a_running_count_publishes_one_clock_read_per_step() {
-    let mut unit = anchored(&[rdch(2, SPU_RD_DEC), rdch(3, SPU_RD_DEC), STOP]);
+    let mut unit = started(&[rdch(2, SPU_RD_DEC), rdch(3, SPU_RD_DEC), STOP]);
     assert_eq!(
         clock_reads_of_step(&mut unit, 3, 2_000),
         1,
@@ -72,19 +75,19 @@ fn a_read_of_a_running_count_publishes_one_clock_read_per_step() {
 
 #[test]
 fn a_load_of_the_count_reads_the_clock() {
-    let mut unit = anchored(&[wrch(SPU_WR_DEC, 11), STOP]);
+    let mut unit = started(&[wrch(SPU_WR_DEC, 11), STOP]);
     assert_eq!(clock_reads_of_step(&mut unit, 2, 2_000), 1);
 }
 
 #[test]
 fn a_read_of_a_stopped_count_does_not_read_the_clock() {
     let mut unit = unit_with(&[rdch(2, SPU_RD_DEC), STOP]);
-    unit.state_mut().channels.decrementer.stop(0);
+    assert!(!unit.state_mut().channels.decrementer.running());
     assert_eq!(clock_reads_of_step(&mut unit, 2, 2_000), 0);
 }
 
 fn event_status_look_reads(mask: u32, expected: usize) {
-    let mut unit = anchored(&[rchcnt(2, SPU_RD_EVENT_STAT), STOP]);
+    let mut unit = started(&[rchcnt(2, SPU_RD_EVENT_STAT), STOP]);
     unit.state_mut().channels.event_mask = mask;
     assert_eq!(
         clock_reads_of_step(&mut unit, 2, 2_000),
@@ -105,7 +108,7 @@ fn a_look_at_the_event_status_with_tm_masked_does_not() {
 
 #[test]
 fn a_look_at_the_event_status_with_tm_already_pending_does_not() {
-    let mut unit = anchored(&[rdch(2, SPU_RD_EVENT_STAT), STOP]);
+    let mut unit = started(&[rdch(2, SPU_RD_EVENT_STAT), STOP]);
     let channels = &mut unit.state_mut().channels;
     channels.event_mask = TM;
     channels.set_event_state(TM, TM);
@@ -115,14 +118,14 @@ fn a_look_at_the_event_status_with_tm_already_pending_does_not() {
 #[test]
 fn a_mask_write_and_an_acknowledgment_read_the_clock_while_tm_can_rise() {
     for word in [wrch(SPU_WR_EVENT_MASK, 10), wrch(SPU_WR_EVENT_ACK, 10)] {
-        let mut unit = anchored(&[word, STOP]);
+        let mut unit = started(&[word, STOP]);
         assert_eq!(clock_reads_of_step(&mut unit, 2, 2_000), 1, "{word:#x}");
     }
 }
 
 #[test]
 fn the_step_whose_entry_finds_the_zero_crossing_reads_the_clock() {
-    let mut unit = anchored(&[wrch(SPU_WR_DEC, 11), rchcnt(2, SPU_RD_EVENT_STAT), STOP]);
+    let mut unit = started(&[wrch(SPU_WR_DEC, 11), rchcnt(2, SPU_RD_EVENT_STAT), STOP]);
     unit.state_mut().set_reg_word_splat(11, 1);
     assert_eq!(clock_reads_of_step(&mut unit, 1, 2_000), 1, "the load");
     unit.state_mut().channels.event_mask = TM;
@@ -134,7 +137,7 @@ fn the_step_whose_entry_finds_the_zero_crossing_reads_the_clock() {
 
 #[test]
 fn an_acknowledgment_that_stops_the_count_reads_the_clock_with_tm_pending() {
-    let mut unit = anchored(&[wrch(SPU_WR_EVENT_ACK, 10), STOP]);
+    let mut unit = started(&[wrch(SPU_WR_EVENT_ACK, 10), STOP]);
     // Tm is pending and masked, so the ack with r10 = Tm stops the count.
     unit.state_mut().channels.set_event_state(TM, 0);
     assert_eq!(clock_reads_of_step(&mut unit, 2, 2_000), 1);
@@ -142,7 +145,7 @@ fn an_acknowledgment_that_stops_the_count_reads_the_clock_with_tm_pending() {
 }
 
 fn interrupt_check_reads(mask: u32, expected: usize) {
-    let mut unit = anchored(&[NOP, STOP]);
+    let mut unit = started(&[NOP, STOP]);
     let state = unit.state_mut();
     state.channels.event_mask = mask;
     state.set_interrupts_enabled(true);

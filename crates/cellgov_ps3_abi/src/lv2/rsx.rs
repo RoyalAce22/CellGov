@@ -2,8 +2,7 @@
 
 /// Context window that `sys_rsx_context_allocate` opens in the first free area granule.
 ///
-/// `WINDOW_OFFSET` is relative to the granule. The other offsets are relative to the DMA
-/// control block at the base of the window.
+/// Offsets other than `WINDOW_OFFSET` are relative to the DMA control block at the window base.
 ///
 /// Facts: `topic:lv2_rsx_window`.
 pub mod region {

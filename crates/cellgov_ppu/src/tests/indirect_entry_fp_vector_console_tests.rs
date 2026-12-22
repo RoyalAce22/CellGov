@@ -207,8 +207,8 @@ fn a_vector_load_whose_vr_moves_with_ea_on_the_console_is_one_the_census_takes_b
             );
             moved += 1;
         } else {
-            // The census also names the element loads, whose VR keeps still on
-            // the console. That name costs only precision.
+            // The census also names the element loads, whose VR does not move
+            // with EA on the console. The extra name costs only precision.
             unnamed += usize::from(!named);
         }
     }

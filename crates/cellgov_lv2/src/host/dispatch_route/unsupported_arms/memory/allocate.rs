@@ -168,7 +168,7 @@ impl Lv2Host {
     /// `SYS_MMAPPER_NO_SHM_KEY` is not a key, so that call always creates a segment.
     ///
     /// CellGov can create a missing segment for a system IPC key or for a debug-or-root caller.
-    /// This stands in for the console's system processes, which CellGov does not run.
+    /// This creation stands in for the console's system processes, which CellGov does not run.
     ///
     /// # Errors
     ///

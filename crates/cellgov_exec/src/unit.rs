@@ -602,8 +602,8 @@ pub trait ExecutionUnit {
     ///
     /// The schedule explorer folds this hash and the committed-memory hash into the
     /// observable that its verdict compares across schedules.
-    /// It includes SPU local store, signal-notification registers, and outbound mailboxes.
-    /// General registers stay outside it.
+    /// The hash includes SPU local store, signal-notification registers, and outbound mailboxes.
+    /// General registers stay outside the hash.
     fn local_memory_hash(&self) -> Option<u64> {
         None
     }

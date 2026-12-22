@@ -17,7 +17,7 @@ pub enum SpuThreadStop {
     GroupExit,
     /// `spu_thread_group_yield`: the thread resumes.
     Yield,
-    /// The stop is no request that LV2 serves.
+    /// The stop is a thread-group error.
     /// CellGov marks the stopped thread as faulted and leaves it unfinished.
     /// The runtime keeps the first failure until a caller reads it.
     Error(SpuThreadError),

@@ -16,8 +16,8 @@ pub const REPOSITORY_GATE: &str = "repository_rows_are_well_formed";
 ///
 /// The 1.50, 1.94 and 3.70 kernel boots stop when CellGov refuses the
 /// console construct call, before the first repository read. At 3.70, lv1's
-/// image does not give the answer. At 1.50 and 1.94, lv1 constructs a console
-/// from partition state that CellGov does not model.
+/// image does not give the answer to that call. At 1.50 and 1.94, lv1
+/// constructs a console from partition state that CellGov does not model.
 pub const REPOSITORY_LOGGED_FIRMWARE: &[&str] = &["4.93"];
 
 /// Labels of `repository_read.state`.

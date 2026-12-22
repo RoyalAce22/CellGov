@@ -257,9 +257,8 @@ fn import_tables(
 
 /// Replaces the database only after SQLite closes the completed file.
 ///
-/// The file carries the time at which the build started. An input that changes
-/// during the build is newer than the database, so the next freshness check
-/// rebuilds it.
+/// The modification time of the new database is the time at which the build started.
+/// Thus an input that changes during the build is newer than the database.
 ///
 /// # Errors
 ///

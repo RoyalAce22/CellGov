@@ -12,7 +12,8 @@
 //!   and the released step emits no wait.
 //!
 //! [`Execution::races`] finds conflicts for which no intermediate event imposes the
-//! order. An edge added here removes a race, and with it a reversal the search owed.
+//! order. Each added happens-before edge can remove a race, and with it a reversal that
+//! the search owes.
 
 use crate::decision::DecisionLog;
 use crate::dependency::StepFootprint;

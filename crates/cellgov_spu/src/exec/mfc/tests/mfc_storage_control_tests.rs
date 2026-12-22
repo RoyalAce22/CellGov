@@ -35,8 +35,6 @@ fn run(unit: &mut SpuExecutionUnit) -> (YieldReason, Vec<Effect>, Vec<RetiredBar
     let ctx = ExecutionContext::new(&mem).with_trace_per_step(true);
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(100), &ctx, &mut effects);
-    // Step entry reads the clock to anchor the decrementer; remove that setup effect to inspect transfers.
-    effects.retain(|e| !matches!(e, Effect::ClockRead { .. }));
     (result.yield_reason, effects, unit.drain_barriers())
 }
 

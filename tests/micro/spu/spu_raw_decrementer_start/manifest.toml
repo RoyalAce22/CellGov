@@ -1,0 +1,20 @@
+[test]
+name = "spu_raw_decrementer_start"
+
+# A hardware probe of the decrementer that a new raw SPU starts with.
+# Three raw SPUs are created, run once and destroyed, one after another.
+# Each reads its decrementer, its event mask and whether a Tm event is
+# pending before it writes any channel but the mask. Then it leaves a
+# running odd count or a pending Tm for the next raw SPU. The PPU
+# program's header comment has the payload layout.
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 160 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+files = ["spu_main.elf"]

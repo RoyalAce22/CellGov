@@ -29,7 +29,7 @@ impl Lv2Host {
     ) -> Lv2Dispatch {
         // Read the entire attribute block before the mutex lookup.
         // The null id pointer check follows the mutex lookup in CellGov.
-        // No capture orders it against a stale mutex.
+        // No capture orders the null id pointer check against a stale mutex.
         // Facts: `lv2.cond.create_attribute_order`, `lv2.cond.create_null_output`.
         use cellgov_ps3_abi::lv2::sync::cond_attribute as attr_layout;
         let attr = match attr_ptr {

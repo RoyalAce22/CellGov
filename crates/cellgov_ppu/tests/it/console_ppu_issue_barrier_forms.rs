@@ -108,10 +108,10 @@ const BAND: f64 = 0.06;
 
 /// These store-multiple loops fall outside this capture's timing band.
 /// - Loop 8 is `stmw r24; sync` and loop 9 is `stmw r24; lwsync`. This capture times each
-///   21 to 22 cycles slower than `ppu_issue_stmw_barrier_words` does, and the model holds
-///   that capture's loops.
-/// - Loops 11 and 15 store 16 words. The model falls short of them by about what it falls
-///   short of a 16-word `stmw` alone in `ppu_issue_stmw_words`.
+///   21 to 22 cycles slower than `ppu_issue_stmw_barrier_words` does, and the model lies
+///   within the band on that capture's loops.
+/// - Loops 11 and 15 store 16 words. The model's shortfall on them is about the same as on
+///   a 16-word `stmw` alone in `ppu_issue_stmw_words`.
 const STORE_MULTIPLE: [usize; 4] = [8, 9, 11, 15];
 
 /// The loops of `sync 3` and `ptesync`, alone and after an `std`, each

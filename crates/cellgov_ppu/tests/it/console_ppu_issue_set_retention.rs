@@ -1,7 +1,7 @@
 //! Replays the `ppu_issue_set_retention` console capture for load chains
 //! in one L1 set. Loops 9 and 10 load B0 to B3, B0 and B4. Loop 9 then
-//! loads B1 to B3 in order and loop 10 in reverse, which a true LRU and a
-//! tree pseudo-LRU replace apart.
+//! loads B1 to B3 in order, and loop 10 loads them in reverse. The two
+//! orders tell a true LRU from a tree pseudo-LRU.
 //!
 //! Both the model and the console take 7 cycles for an L1 hit. The model
 //! takes 48 cycles for a miss to L2, and the console takes 70. The tests

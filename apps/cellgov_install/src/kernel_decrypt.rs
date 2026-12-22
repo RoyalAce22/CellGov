@@ -165,8 +165,8 @@ pub enum EntryKernelCoverage<'a> {
     Attempted(KernelCoverage),
 }
 
-/// Reports why `core_os` stores no kernel, or how the decrypt of the kernel that it
-/// stores under `entry_dir` came out with `keys`.
+/// Reports why `core_os` stores no kernel, or the result when `keys` decrypt the stored
+/// kernel under `entry_dir`.
 #[must_use]
 pub fn entry_kernel_coverage<'a>(
     entry_dir: &Path,

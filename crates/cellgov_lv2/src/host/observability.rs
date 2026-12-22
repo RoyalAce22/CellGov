@@ -80,8 +80,7 @@ pub struct Lv2Observability {
     /// Unresolved import NIDs in the manual-link branch.
     pub prx_register_module_unresolved: u64,
     /// Boot-wide count of `sys_lwmutex_lock` calls that returned `CELL_ESRCH` for an unknown ID.
-    /// A wrong program authority ID raises it: libsysmodule then skips its lwmutex creation and
-    /// each later module load locks ID 0.
+    /// A system-class program authority ID raises it: libsysmodule then creates no load lock.
     pub lwmutex_unknown_lock_count: u64,
     /// Counts nonzero codes from immediate dispatch, including successful IDs.
     ///

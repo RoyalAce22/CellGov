@@ -32,12 +32,11 @@ fn a_decrementer_wake_writes_dec_0_at_its_deadline() {
 
 #[test]
 fn a_decrementer_deadline_inside_a_raising_step_wakes_the_thread_before_the_raise() {
-    // lv1's timer ends the pause at tick 8 [OFW-4.93 lv1 a:0x2C5CC8-0x2C5D3C], before the
-    // send raises the plug at tick 14. The thread has not run since, so it is still in lv1.
-    // lv1 sends it an interprocessor interrupt [OFW-4.93 lv1 a:0x2C6720-0x2C672C], and the
-    // thread takes that interrupt only at its return, where EE is set. CellGov does not
-    // record what that return raised, so it refuses the send. A direct external
-    // interrupt in hypervisor state requires MSR\[EE\] = 1 [CBEA p:311 s:E.2].
+    // lv1's timer ends the pause at tick 8, and the send raises the plug at tick 14, before the
+    // thread runs again. The thread takes lv1's interprocessor interrupt only at its return.
+    // CellGov does not record what that return raised, so it refuses the send.
+    // Facts: `lv1.dispatch.decrementer_wake.3`, `lv1.dispatch.interprocessor_interrupt.1`,
+    // `lv1.dispatch.interprocessor_interrupt.2`.
     let mut rt = runtime(PLUG_BIT);
     let mut script = setup();
     script.push(call(SEND_SC, PAUSE, &[0]));

@@ -2,7 +2,7 @@
 //! [`indirect_entries`] includes aliases that the scan admits for 32-bit and real-mode branches.
 //! [`crate::caller_census`] uses the bound to stop paths at potential entries.
 //!
-//! - An extra entry can leave a site unresolved, which is correct behaviour.
+//! - An extra entry is safe: it can only leave a site unresolved.
 //! - A missing entry is a defect: it can let the scan resolve a site on a path that it does not
 //!   model.
 //! - A flow that drops a constant of a GPR, LR or CTR must mark the register as lost. Two known

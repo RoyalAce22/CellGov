@@ -186,8 +186,9 @@ fn every_aligned_fetch_loop_takes_the_consoles_cycles_an_iteration() {
 
 #[test]
 fn a_runout_after_a_mid_line_target_takes_one_cycle_more_on_the_console() {
-    // The capture has only this loop with a mid-line target, so it does not show whether the
-    // prefetch holds lines or instructions from the target. The model keeps whole lines.
+    // This is the one loop in the capture with a mid-line target. The capture does not show
+    // whether the prefetch holds whole lines or the instructions from the target. The model keeps
+    // whole lines.
     let (cellgov, console) = cycles();
     assert_eq!(console[MID_LINE], cellgov[MID_LINE] + 1);
 }

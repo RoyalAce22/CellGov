@@ -339,7 +339,6 @@ pub(crate) struct BenchGateArgs {
     /// With `--all`, write the sweep's tally here as tab-separated
     /// rows: a `cells`, `verdict` header, then one count per verdict.
     // The required selector group and these conflicts limit the tally to `--all`.
-    // `requires = "all"` does not: clap waives it when a given selector conflicts with `--all`.
     #[arg(long, value_name = "PATH", conflicts_with_all = ["title", "content_id", "title_manifest"], help_heading = None::<&'static str>)]
     pub save_tally: Option<PathBuf>,
 }

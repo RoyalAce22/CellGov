@@ -94,10 +94,10 @@ pub(super) fn lv1_answer(r3: u64) -> HypercallDisposition {
 
 /// Hypercall 197 connects event receive port r5 to the interrupt of device r4 on bus r3.
 ///
-/// The model assumes that each port that the hypervisor holds has a reference, and that lv1's
-/// allocation of its object succeeds. A port destruct drops the object table's reference
-/// [OFW-4.93 lv1 a:0x2E00D0-0x2E00F0], and the hypervisor then holds the port no more. A call for
-/// bus 4 uses [`connect_storage_port`].
+/// The model assumes that each port that the hypervisor holds has a reference, and that lv1 can
+/// allocate the object that it puts on the port's list. A port destruct drops the object table's
+/// reference [OFW-4.93 lv1 a:0x2E00D0-0x2E00F0], and the hypervisor then no longer holds the port.
+/// A call for bus 4 uses [`connect_storage_port`].
 ///
 /// The model refuses an interrupt outlet or an unknown object in r5.
 ///

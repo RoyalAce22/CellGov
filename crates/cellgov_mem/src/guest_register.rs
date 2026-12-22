@@ -1,6 +1,6 @@
 //! The loader declares register files for devices whose memory spans are otherwise unmodelled.
-//! A load gets a word only for a declared reader, and only while the bits that the reader keeps are
-//! known. Every other load stops at the span.
+//! A register word answers a load only for a declared reader, and only while the bits that the
+//! reader keeps are known. Every other load of a register word stops at the span.
 //!
 //! An execution unit asks [`GuestMemory::register_store_accepted`] before it stages a store, and
 //! stops at the span when the answer is `false`. Only the staging drain applies the store.
@@ -709,10 +709,9 @@ impl GuestMemory {
     ///
     /// The commit treats an unknown zero as a pass-back bit if any reader
     /// passes that bit back. The rule then preserves the state of the bit.
-    /// For a bit of `overwrites`, [`Self::register_store_accepted`] accepts
-    /// that form of the store. The caller must make sure that the rule
-    /// accepts the store only when a change of such a bit has no effect
-    /// that the run models.
+    /// If the bit is in `overwrites`, [`Self::register_store_accepted`]
+    /// does not refuse the store for that bit. The rule must then refuse
+    /// the store if the run models an effect of a change to the bit.
     ///
     /// # Errors
     ///

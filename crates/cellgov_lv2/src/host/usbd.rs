@@ -1,7 +1,6 @@
 //! Models the guest USB driver on an empty bus.
 //! A successful finalize wakes event readers on all handles.
 //! The `lv2_usbd_config_hid` capture covers syscalls 530, 531, 532, 536 and 541 for a game process.
-//! Its device list (532) holds the devices of that console, so CellGov's empty list differs.
 //! The device and pipe refusals are CellGov's own.
 
 use std::collections::{BTreeSet, VecDeque};
@@ -193,6 +192,8 @@ impl Lv2Host {
     }
 
     /// Returns zero attached devices without writing to guest memory (532).
+    /// The `lv2_usbd_config_hid` capture lists the devices of its console, so CellGov's
+    /// empty list differs.
     ///
     /// # Errors
     ///

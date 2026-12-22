@@ -135,8 +135,7 @@ pub(super) fn latched_parameters(state: &SpuState) -> MfcParameters {
     }
 }
 
-/// CellGov models no segment table. It treats an effective address past the Cell's real-address
-/// bound as one that no segment names.
+/// CellGov models no segment table: an address past the real-address bound names no segment.
 /// [CBEA p:120 s:9.1.7] a segment fault suspends the queue and raises the MFC data-segment interrupt.
 pub(super) fn atomic_segment_fault(ea: u64) -> Option<MfcCommandError> {
     (ea > CELL_EA_LIMIT).then_some(MfcCommandError::DataSegment { ea })

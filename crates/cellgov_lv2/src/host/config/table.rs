@@ -31,8 +31,8 @@ pub(crate) struct ConfigService {
 
 impl ConfigService {
     /// Length that the queued event reports in `data3`, even after unregistration.
-    /// No capture shows what the event of an unregistered service announces.
     /// A read of an unregistered service returns the shorter [`SYS_CONFIG_SERVICE_EVENT_UNREGISTERED_LEN`] record.
+    /// No capture shows the length that the event of an unregistered service reports.
     pub(super) fn announced_len(&self) -> usize {
         SYS_CONFIG_SERVICE_EVENT_HEAD_LEN + self.data.len()
     }

@@ -5,7 +5,8 @@
 pub enum OwnerClass {
     /// Only the census emitter writes it, from firmware bytes.
     Extracted,
-    /// A drift gate renders it from code and holds the committed copy; its write mode rewrites it.
+    /// A drift gate renders it from code and compares the committed copy with that render.
+    /// The write mode of the gate rewrites the copy.
     Generated,
     /// CellGov's own claims, loader-validated, with provenance on every row.
     Curated,
@@ -54,7 +55,7 @@ impl OwnerClass {
 /// The value shape of one column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColumnKind {
-    /// A decimal unsigned integer: digits only, no leading zero past a
+    /// A decimal unsigned integer: digits only, no leading zero except in a
     /// lone `0`, at most `i64::MAX` (SQLite's INTEGER).
     Integer,
     /// One token of ASCII letters, digits and `_`.
@@ -133,7 +134,7 @@ pub struct Column {
     pub kind: ColumnKind,
     /// Whether a cell may read [`NONE`](crate::table::NONE), the SQL NULL.
     pub nullable: bool,
-    /// `(table, column)` every non-null value has to exist in.
+    /// `(table, column)` that every non-null value must exist in.
     pub references: Option<(&'static str, &'static str)>,
 }
 

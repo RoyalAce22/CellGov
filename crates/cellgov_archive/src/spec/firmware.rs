@@ -8,11 +8,11 @@ use super::schema::{Column, ColumnKind, OwnerClass, TableSpec};
 pub const FIRMWARE_ROLES: &[&str] = &["baseline", "census_reference", "final"];
 
 /// Names the firmware-table validation test.
-///
-/// Each firmware version in a title manifest must have a row in this table.
 pub const FIRMWARE_GATE: &str = "firmware_rows_are_well_formed";
 
 /// Defines `firmware.tsv` with one curated row per retail firmware version.
+///
+/// Each firmware version that a title manifest declares must have a row.
 pub const FIRMWARE: TableSpec = TableSpec {
     name: "firmware",
     owner: OwnerClass::Curated,

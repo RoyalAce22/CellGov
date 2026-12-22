@@ -18,8 +18,6 @@ pub(crate) type UnitPair = (UnitId, UnitId, &'static str);
 
 /// Checks relation pairs in one execution of `rt`.
 /// The independent control detects an always-dependent relation.
-/// Both units of each conflict pair must run a step, because
-/// [`Execution::units_independent`] reads a unit with no step as dependent.
 ///
 /// # Panics
 ///
@@ -31,6 +29,7 @@ pub(crate) fn assert_relation(rt: &mut Runtime, conflicts: &[UnitPair], control:
     assert!(!stop.is_truncated(), "a prefix answers for no pair: {stop}");
     let execution = Execution::from_log(&log);
     for &(a, b, why) in conflicts {
+        // [`Execution::units_independent`] reads a unit with no step as dependent.
         for unit in [a, b] {
             assert!(
                 execution.events_of(unit).next().is_some(),

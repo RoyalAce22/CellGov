@@ -206,7 +206,6 @@ fn a_replicated_write_sweeps_the_sibling_space_table() {
 
 #[test]
 fn a_landing_over_a_same_space_alias_sweeps_every_holder_the_issuer_included() {
-    // The issuer holds a reservation in its own space over an alias of the transfer destination.
     // The `spu_own_put_timing` capture shows that an issuer's own put clears the issuer's
     // reservation when it lands. The capture does not cover an alias.
     let mut rt = shared_segment_with_same_space_alias();

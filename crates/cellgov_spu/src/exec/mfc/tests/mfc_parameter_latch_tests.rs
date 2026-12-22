@@ -37,8 +37,6 @@ fn step(unit: &mut SpuExecutionUnit) -> (YieldReason, Vec<Effect>) {
     let ctx = ExecutionContext::new(&mem);
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(100), &ctx, &mut effects);
-    // Step entry reads the clock to anchor the decrementer.
-    effects.retain(|e| !matches!(e, Effect::ClockRead { .. }));
     (result.yield_reason, effects)
 }
 

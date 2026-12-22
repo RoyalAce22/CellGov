@@ -59,10 +59,7 @@ fn the_value_of_a_byte_load_starts_the_reach_set_and_names_no_word() {
 fn each_load_form_of_the_file_bytes_starts_the_reach_set_and_names_no_word() {
     // In each case, only the named load form gives the address of the code that
     // builds `NAMED`. A byte, an aligned word or doubleword, the other byte
-    // order and the other extension do not. The forms are:
-    // - byte-reversed halfword, word, and doubleword loads;
-    // - a sign-extended halfword load;
-    // - a word load one byte past a word boundary.
+    // order and the other extension do not.
     let doubleword = HIGH.to_le_bytes();
     let cases: [(&[u8], u64, &str); 5] = [
         // 0x3440 is above the interrupt vectors.

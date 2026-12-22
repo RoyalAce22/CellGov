@@ -1,4 +1,4 @@
-//! One table's parser and renderer, and the rules every cell obeys.
+//! One table's parser and renderer, and the rules that every cell obeys.
 
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
@@ -9,7 +9,7 @@ use super::spec::{Column, ColumnKind, TableSpec};
 /// The cell that stands for the SQL NULL in a nullable column.
 pub const NONE: &str = "none";
 
-/// Why the loader refuses a table text, or [`checked_rows`] a parsed table.
+/// Why [`parse`], [`checked_rows`] or [`check_references`] refuses a table.
 ///
 /// The line number is 1-based and includes the header.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -329,11 +329,11 @@ fn key_of<S: AsRef<str>>(spec: &TableSpec, cells: &[S]) -> Vec<KeyPart> {
         .collect()
 }
 
-/// Parses text against `spec` and returns the first error.
+/// Parses `text` against `spec`, and stops at the first error.
 ///
 /// # Errors
 ///
-/// Returns [`ArchiveError`] for local validation. Use [`check_references`] for foreign keys.
+/// [`ArchiveError`] if `text` breaks a local rule of `spec`. Use [`check_references`] for foreign keys.
 pub fn parse(spec: &'static TableSpec, text: &str) -> Result<Table, ArchiveError> {
     let table = spec.name;
     if !text.ends_with('\n') {
@@ -527,7 +527,7 @@ pub fn render(spec: &'static TableSpec, rows: &[Vec<String>]) -> Result<String, 
     Ok(out)
 }
 
-/// Sort `rows` by `spec`'s key, then [`render`] them.
+/// Sorts `rows` by `spec`'s key, then [`render`]s them.
 ///
 /// # Errors
 ///
@@ -540,8 +540,8 @@ pub fn render_sorted(
     render(spec, &rows)
 }
 
-/// Check every referencing column of every table in `tables` against
-/// the table it names.
+/// Checks every referencing column of every table in `tables` against
+/// the table that it names.
 ///
 /// # Errors
 ///

@@ -587,19 +587,22 @@ impl PpuExecutionUnit {
     /// Finds a storage or alignment interrupt that precedes the access at `ea`,
     /// or `None` when no such interrupt comes first.
     ///
-    /// `t` is the access's translation. It reaches no storage, or it is a
-    /// page with no access ([`Self::refused_access`]). The cache keeps no
-    /// translation of the next page.
+    /// `t` is the access's translation, from one of these callers:
+    /// - [`Self::unbacked_access`]: a cached page, for an access that no
+    ///   view holds;
+    /// - [`Self::refused_access`]: a page with no access;
+    /// - [`Self::protected_store`]: the cached load translation of a page
+    ///   that refuses the store.
     ///
     /// The probe runs the instruction on a copy of the thread. It uses
     /// zero bytes for the missing storage and discards the instruction's
     /// effects. [`Self::probe_next`] supplies the next page's attributes
     /// for a cross-page operand.
     ///
-    /// The unit keeps the next page's reference-bit write and table reads
-    /// as [`Self::refill_for`] does, unless the first page's refusal stands.
-    /// If a buffered store overlaps a table write, the batch ends before
-    /// the access.
+    /// The cache keeps no translation of the next page. The unit keeps that
+    /// page's reference-bit write and table reads as [`Self::refill_for`]
+    /// does, unless the first page's refusal stands. If a buffered store
+    /// overlaps a table write, the batch ends before the access.
     ///
     /// Facts: `topic:hw.ppu_translation.storage_interrupt_order`,
     /// `topic:hw.ppu_translation.storage_protection`,

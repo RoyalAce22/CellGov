@@ -1,4 +1,4 @@
-//! Owns the `firmware.tsv` rows that index the archive's per-version tables.
+//! Owns the rows of `firmware.tsv`, which index the per-version tables of the archives.
 
 use super::spec::FIRMWARE;
 use super::table::{Table, NONE};
@@ -331,7 +331,6 @@ pub(super) fn is_date(text: &str) -> bool {
     else {
         return false;
     };
-    // The release date must name a real calendar day.
     if year == 0 {
         return false;
     }

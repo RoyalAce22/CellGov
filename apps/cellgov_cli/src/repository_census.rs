@@ -261,11 +261,13 @@ fn emit(args: &RepositoryCensusArgs, elf: &[u8]) -> Result<KernelRun, Repository
 
 /// Converts one kernel boot's repository reads into rows for `pup_sha256`.
 ///
+/// A capped boot stops where the cap falls, so its rows must not replace rows in the table.
+///
 /// # Errors
 ///
-/// If the boot reached its step cap, returns [`RepositoryCensusError::StepCap`].
-/// The table logs a boot's reads up to where the boot stops for any other reason. A capped
-/// run stops where the cap fell, so its rows must not replace a logged boot.
+/// - Returns [`RepositoryCensusError::StepCap`] if the boot reached its step cap.
+/// - Returns [`RepositoryCensusError::MixedRead`] if
+///   [`lv1_archive::repository_read_rows_of`] refuses the reads.
 fn census_rows(
     pup_sha256: &str,
     max_steps: usize,

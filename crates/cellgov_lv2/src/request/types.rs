@@ -1073,7 +1073,7 @@ pub enum Lv2Request {
         fd: u32,
     },
     /// `sys_fs_write`. The FS model is read-only, so a nonzero write returns `CELL_EBADF`.
-    /// Writes a zero count once `nwrite_ptr` passes validation.
+    /// The syscall writes a zero count once `nwrite_ptr` passes validation.
     /// See `dispatch_fs_write` for errors and their precedence.
     FsWrite {
         /// In: fd.

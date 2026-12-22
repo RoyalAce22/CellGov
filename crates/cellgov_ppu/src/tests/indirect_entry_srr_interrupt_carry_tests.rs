@@ -69,7 +69,7 @@ fn an_rfid_at_the_hypervisor_decrementer_vector_with_no_lost_srr0_is_not_lost() 
 #[test]
 fn an_rfid_at_a_join_word_after_a_constant_replaced_a_lost_srr0_is_not_lost() {
     // An interrupt before the `sc` can carry the lost SRR0 to the vector. The
-    // `sc` clears the mark, so only the vector's `rfid` is lost.
+    // `sc` clears the lost mark, so only the vector's `rfid` is lost.
     let mut words = lost_r3().to_vec();
     words.extend([mtspr(SPR_SRR0, 3), word(PpuInstruction::Sc { lev: 0 })]);
     words.extend([

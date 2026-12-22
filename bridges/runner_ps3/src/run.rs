@@ -408,8 +408,7 @@ pub fn cleanup<C: ConsoleOps>(
 ///
 /// Keep the `/play.ps3?<APPID>` form. On webMAN 1.47.48t the path form
 /// `/play.ps3/<EBOOT path>` mounts the title and starts nothing. A bare
-/// `/play.ps3` starts what the XMB then offers: the title that the path form
-/// mounted in one run, and another installed app in an earlier one.
+/// `/play.ps3` starts what the XMB then offers, which can be another app.
 ///
 /// # Errors
 ///
@@ -735,9 +734,9 @@ fn base_name(entry: &str) -> &str {
 /// Connects to the webMAN HTTP and FTP servers.
 ///
 /// FTP operations reuse a login until [`ConsoleOps::end_session`] or loss of session synchronization.
-/// An unanswered passive-mode request can trigger one retry on a new login. No other
-/// failed command is sent again: a second `MKD` of the lease would read as the lease
-/// of another runner.
+/// An unanswered passive-mode request can trigger one retry on a new login. The client
+/// sends no other failed command again: a second `MKD` of the lease would read as the
+/// lease of another runner.
 #[derive(Debug)]
 pub struct WebmanConsole {
     endpoint: Endpoint,

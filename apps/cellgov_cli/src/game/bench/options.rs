@@ -75,8 +75,7 @@ impl BenchOptions<'_> {
     }
 
     /// Lists the overrides that move this run off the trajectory of its cell's anchor.
-    /// The list omits the step cap, which can only end the run early, and `--prescan`,
-    /// which only prints a report before execution.
+    /// It omits `--max-steps`, which the anchor check reports separately, and `--prescan`.
     /// For options other than `--checkpoint`, see [`ExecutionOverrides::trajectory_overrides`].
     pub(super) fn trajectory_overrides(&self) -> Vec<String> {
         let mut reasons = Vec::new();

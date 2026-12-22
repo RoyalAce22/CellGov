@@ -1,0 +1,22 @@
+[test]
+name = "spu_decrementer_start"
+
+# A hardware probe of the decrementer that an SPU thread starts with.
+# Five groups of six threads run one after another, so every thread
+# after the first group runs on an SPE that a thread of the group before
+# it used. Each thread reads its decrementer, its event mask and whether
+# a Tm event is pending before it writes any channel but the mask. Then
+# it leaves the SPE in a state that the next group must not see: a
+# pending Tm, an odd count, or a stopped count. The PPU program's header
+# comment has the payload layout.
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 1056 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+files = ["spu_main.elf"]

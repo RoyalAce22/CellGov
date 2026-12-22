@@ -109,8 +109,9 @@ impl PpuExecutionUnit {
         // ends at the first half that reaches it. Beside a sibling the
         // batch ends at the first instruction that reaches a grid line
         // (`leads_sibling`), and that can be the first half.
-        // A head whose second half refused fused also runs split, so
-        // its first instruction retires before the refusal.
+        // If the second half of a fused head refused, the head also runs
+        // split (`forced`), so its first instruction retires before the
+        // refusal.
         let split = match insn {
             instruction::PpuInstruction::Consumed => true,
             _ if insn.is_super_pair() => {

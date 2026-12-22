@@ -22,8 +22,8 @@ pub(crate) struct UartState {
     pub(super) initialized: bool,
     /// Undelivered reply and event bytes, oldest first.
     pub(super) rx: Vec<u8>,
-    /// Parked readers in first-in, first-out order. The order is CellGov's own. On a console,
-    /// parked readers race for the bytes of a send.
+    /// Parked readers in first-in, first-out order. The order is CellGov's own, and the
+    /// console's order is unestablished.
     pub(super) readers: VecDeque<UartReader>,
     /// Version the last AV_INIT carried; events echo it.
     pub(super) av_cmd_ver: u16,

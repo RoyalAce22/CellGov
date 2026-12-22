@@ -4,10 +4,16 @@
 use super::*;
 
 #[test]
-fn a_new_decrementer_runs_down_from_the_top_from_its_first_look() {
+fn a_new_decrementer_holds_its_count_until_a_write_starts_it() {
     let mut d = Decrementer::new();
-    assert_eq!(d.read(1_000), (u32::MAX, false), "the first look starts it");
-    assert_eq!(d.read(1_250), (u32::MAX - 250, false));
+    assert!(!d.running());
+    assert_eq!(d.read(1_000), (u32::MAX, false));
+    assert_eq!(d.read(1_250), (u32::MAX, false), "no write started it");
+    assert_eq!(d.crossing_tick(), None);
+    assert!(!d.write(2_000, 100));
+    assert_eq!(d.read(2_040), (60, false));
+    // One past the count of 100 that the write at 2000 loaded.
+    assert_eq!(d.crossing_tick().map(time_base_at), Some(2_101));
 }
 
 #[test]

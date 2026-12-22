@@ -56,11 +56,6 @@ impl SpuState {
     ///
     /// [CBEA p:150 s:9.11.1] the decrementer event is set when the most significant bit of the count changes from 0 to 1.
     pub fn sample_decrementer(&mut self) {
-        // Every later value of the count runs down from the tick of the
-        // first look, so the step that takes it reads the clock.
-        if self.channels.decrementer.running() && !self.channels.decrementer.started() {
-            self.note_clock_read();
-        }
         let now = self.time_base();
         if self.channels.decrementer.advance(now) {
             // A step at an earlier tick finds no crossing here, so the

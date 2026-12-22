@@ -174,8 +174,8 @@ fn a_warm_line_patched_without_icbi_runs_the_old_instruction_on_the_console() {
 #[test]
 fn an_unrun_line_patched_without_icbi_runs_the_new_instruction_on_the_console() {
     // The console fetches a line that the program never ran from the memory
-    // that `dcbst` updated. CellGov answers as for a warm line, so when one
-    // batch holds the store and the fetch it runs the old word.
+    // that `dcbst` updated. CellGov answers as for a warm line. When one
+    // batch holds the store and the fetch, CellGov runs the old word.
     let results = console_results("ppu_code_patch_cold");
     assert_eq!(results, [1; TRIALS]);
     assert_eq!(

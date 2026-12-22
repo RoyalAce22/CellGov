@@ -15,25 +15,26 @@ use cellgov_time::{tb_to_ticks, ticks_to_tb, GuestTicks};
 pub struct Decrementer {
     /// The count at time base `since`.
     value: u32,
-    /// The time base at which `value` held, or `None` before the unit
-    /// first looks: the count starts at the unit's first instruction.
-    since: Option<u64>,
+    /// The time base at which `value` held. It has no meaning until the first [`Self::advance`].
+    since: u64,
     /// Whether the count runs.
     running: bool,
 }
 
 impl Decrementer {
-    /// CellGov starts a new SPU thread's decrementer at `u32::MAX`, running. The captures cannot
-    /// tell this start from a start at 0 by the count. A start at 0 would cross zero at once and
-    /// leave Tm pending. The `spu_event_edges` capture reads the events pending at thread start
-    /// with Tm masked, so it does not settle the start value.
+    /// The decrementer of a new SPU thread or Raw SPU. It is stopped until the SPU writes a count.
     ///
-    /// Facts: `hw.spu.decrementer.thread_entry_count`.
+    /// The console keeps the count that the last program on the same SPE left. CellGov does not
+    /// model which SPE a program runs on, so each new count starts at `u32::MAX`.
+    ///
+    /// [CBEA p:139 s:9.7] a write to SPU_WrDec starts the decrementer.
+    ///
+    /// Facts: `topic:hw.spu.decrementer.thread_start`.
     pub const fn new() -> Self {
         Self {
             value: u32::MAX,
-            since: None,
-            running: true,
+            since: 0,
+            running: false,
         }
     }
 
@@ -42,20 +43,13 @@ impl Decrementer {
         self.running
     }
 
-    /// Whether the unit looked at the count: the first look sets the time
-    /// base that every later value runs down from.
-    pub const fn started(&self) -> bool {
-        self.since.is_some()
-    }
-
     /// Move the count to time base `now`. Returns whether the most
     /// significant bit changed from 0 to 1 on the way: the count passed
     /// zero.
     ///
     /// [CBEA p:139 s:9.7] a decrementer event occurs when the most significant bit changes from 0 to 1.
     pub fn advance(&mut self, now: u64) -> bool {
-        let since = *self.since.get_or_insert(now);
-        self.since = Some(now);
+        let since = std::mem::replace(&mut self.since, now);
         if !self.running {
             return false;
         }
@@ -100,13 +94,13 @@ impl Decrementer {
     }
 
     /// The first guest tick at which the running count passes zero, or
-    /// `None` when the count does not run or has not started.
+    /// `None` when the count does not run.
     pub fn crossing_tick(&self) -> Option<GuestTicks> {
         if !self.running {
             return None;
         }
         let tb = self
-            .since?
+            .since
             .saturating_add(u64::from(self.value))
             .saturating_add(1);
         let tick = tb_to_ticks(tb, 1);

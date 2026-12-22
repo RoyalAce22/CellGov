@@ -71,14 +71,13 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 
 /// Hypercall 171 closes device r4 of bus r3 for the calling partition.
 ///
-/// The close removes the device's DMA and MMIO mappings and frees its DMA regions. It also removes the corresponding DMA windows. Closing the network device carries [`NetworkChange::TornDown`].
-/// The model assumes that the hardware waits in the network teardown finish.
-/// It uses the absence of MMIO page table mappings as the condition for the MMIO waits to finish.
+/// The close removes the device's DMA and MMIO mappings and frees its DMA regions. It also removes the corresponding DMA windows. A close of the network device carries [`NetworkChange::TornDown`].
+/// The model assumes that each hardware wait in the network teardown finishes.
+/// It also assumes that the MMIO waits finish when no page table entry maps the MMIO.
 ///
 /// The call is a refusal if:
 /// - no image read shows the handler for `firmware`;
-/// - the call closes the storage bus while the partition holds it open, since lv1 then reads
-///   the state of the storage devices;
+/// - the call closes the storage bus while the partition holds it open;
 /// - the call targets a device that lv1 finds through unmodelled state:
 ///   - devices 0 through 6 on bus 4;
 ///   - devices on buses 1 through 3 other than bus 1 devices 0 through 2;

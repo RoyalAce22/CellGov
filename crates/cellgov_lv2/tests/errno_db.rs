@@ -54,7 +54,7 @@ fn lookup_hits_known_code_and_misses_unknown() {
 }
 
 #[test]
-fn spot_check_three_canaries_against_firmware_refusal_sites() {
+fn einval_eperm_and_efault_hold_their_code_values() {
     assert_eq!(CELL_EINVAL.code, 0x8001_0002);
     assert_eq!(CELL_EPERM.code, 0x8001_0009);
     assert_eq!(CELL_EFAULT.code, 0x8001_000D);

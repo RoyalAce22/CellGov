@@ -38,8 +38,7 @@ const MAPPING: DmaMapping = {
     }
 };
 
-/// A synthetic region and mapping of device 1. No answer gives the mapping. The state test uses
-/// them to show that a close keeps another device's entries.
+/// A synthetic region and mapping of device 1. No answer gives the mapping.
 const DEVICE_1_REGION: DmaRegion = DmaRegion {
     device: 1,
     address: 0xD000_0000,

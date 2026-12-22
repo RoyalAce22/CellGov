@@ -503,7 +503,7 @@ fn commit(
     }
     remove_record(&staged.record_path)?;
     if std::fs::exists(&staged.entry_dir).map_err(io_err("stat", &staged.entry_dir))? {
-        // Removing an installed firmware tree is slow, so it has its own phase.
+        // Removing an installed firmware tree is slow.
         progress.phase(FirmwarePhase::Clearing.code());
         std::fs::remove_dir_all(&staged.entry_dir).map_err(io_err("remove", &staged.entry_dir))?;
         progress.phase(FirmwarePhase::Committing.code());

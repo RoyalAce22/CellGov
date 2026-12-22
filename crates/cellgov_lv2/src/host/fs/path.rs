@@ -17,8 +17,8 @@ const PATH_SCAN_LIMIT: usize = 4097;
 ///
 /// # Errors
 ///
-/// - `CELL_EFAULT` if the scan reaches unmapped memory. The console's answer is unprobed for a
-///   path that passes the limit first.
+/// - `CELL_EFAULT` if the scan reaches unmapped memory. If the path exceeds a length limit before
+///   that point, the console's answer is unprobed.
 /// - `CELL_ENAMETOOLONG` if the scan reaches [`PATH_SCAN_LIMIT`] without a NUL.
 /// - `CELL_ENAMETOOLONG` if the path exceeds [`CELL_FS_MAX_PATH_LENGTH`] or one name exceeds [`CELL_FS_MAX_FS_FILE_NAME_LENGTH`].
 ///
