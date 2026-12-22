@@ -80,9 +80,6 @@ impl Origins {
 
     /// The origins of a register that the counted drop `drop` marks,
     /// where `at` is the address of the add of the loop.
-    ///
-    /// The values of a counted drop hold each sum that the add of the loop
-    /// gives on each pass, so that add keeps the mark unstepped.
     pub(super) fn counted(drop: u32, at: u64) -> Self {
         Self {
             absorbs: Some(at),
@@ -139,10 +136,8 @@ impl Origins {
     /// The origins of a register with these origins that can also hold a
     /// value for which the scan keeps no constant and no lost mark.
     ///
-    /// A word that the scan does not follow can step a dropped constant
-    /// into such a value. So a mark stepped by one constant becomes
-    /// [`Steps::Any`], and so does a mark that absorbs an add. Any other
-    /// unstepped mark stays as it is.
+    /// A mark stepped by one constant, or a mark that absorbs an add,
+    /// becomes [`Steps::Any`]. Any other mark stays as it is.
     pub(super) fn without_one_step(&self) -> Self {
         match self.steps {
             Steps::By(_) => self.stepped(),
@@ -154,9 +149,8 @@ impl Origins {
     /// The origins of a register with these origins that enters a counted
     /// loop whose add is at `at`.
     ///
-    /// The values of the drop hold the sums of one run of the loop only.
-    /// So a mark that absorbs that add and enters the loop again becomes
-    /// [`Steps::Any`].
+    /// A mark that absorbs that add becomes [`Steps::Any`], because the
+    /// values of its drop hold the sums of one run of the loop only.
     fn entering(&self, at: u64) -> Self {
         if self.absorbs == Some(at) {
             self.stepped()

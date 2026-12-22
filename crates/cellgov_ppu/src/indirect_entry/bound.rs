@@ -302,10 +302,9 @@ pub(crate) struct IndirectBound {
     /// an `mtlr` put into LR.
     ///
     /// A dropped constant that is a TOC of a descriptor, and that no word
-    /// stepped, does not make the `bcctr` or the `bclr` lost. The bound
-    /// names each such TOC, because it is a doubleword of the file bytes.
-    /// A value of a progression does not make the branch lost either, once
-    /// the bound names each word of its classes.
+    /// stepped, does not make the `bcctr` or the `bclr` lost. A value of a
+    /// progression does not make the branch lost either, once the bound
+    /// names each word of its classes.
     ///
     /// The set also holds each `rfid` that a path reaches with a lost
     /// SRR0, in either mode. A lost SRR0 can hold a constant
@@ -329,9 +328,7 @@ pub(crate) struct IndirectBound {
     /// Each address where an `rfid`, `mtmsr` or `mtmsrd` can put control
     /// into real mode.
     ///
-    /// The word sets MSR\[IR\] from its MSR value whatever MSR\[IR\] was
-    /// before it, so the address runs in real mode whichever mode the
-    /// word runs in.
+    /// The address runs in real mode whichever mode the word runs in.
     pub(crate) real_mode_switches: BTreeSet<u64>,
     /// The address of each `rfid`, `hrfid`, `mtmsr` or `mtmsrd` that can
     /// put control into real mode at an address that the scan does not
@@ -354,8 +351,8 @@ pub(crate) struct IndirectBound {
     /// escape because the walk of [`escape::escapes`] stopped at a limit
     /// before any stepped path let it escape, as [`Escape::CutOff`] states.
     ///
-    /// The bound names the real-mode words of such a constant, which is
-    /// sound but can be wider than needed.
+    /// The bound names the real-mode words of such a constant, which can be
+    /// wider than needed.
     pub(crate) cut_off_walks: BTreeSet<u64>,
 }
 
@@ -391,27 +388,22 @@ const REFINEMENTS: usize = 16;
 ///
 /// The rounds step only the words of a [`Reach`] set. It starts at the
 /// ELF entry, the first word of each interrupt vector and each value that
-/// a load of the file bytes gives. Each round adds the words that the named words
-/// reach. After the rounds, the bound adds the words that the targets and
-/// the switches reach, and runs the rounds again until the set stops
-/// growing. The set only grows, so this ends.
+/// a load of the file bytes gives. It grows with the words that the named
+/// words, the targets and the switches reach.
 ///
 /// The rounds start with no real-address word and no low-order word of a
 /// named address among the entry words. When the rounds end with a
 /// `bcctr` or `bclr` that can enter such words, the bound adds them and
-/// runs the rounds again. A word that [`Code::real_branch_aliases`] gives
-/// for a target that the bound holds is an entry word as soon as the
-/// bound finds the target.
+/// runs the rounds again.
 ///
 /// When the rounds end with a lost target, the bound tries these steps in
 /// order. The first step that changes something runs the rounds again,
 /// from the named words that the bound has:
 /// 1. Raise the bound of each join that dropped the constants of a lost
 ///    value that an `mtctr`, a `bclr` or an `rfid` takes, as
-///    [`Bounds::raise`] states. A raised join keeps each constant that
-///    the paths bring. The bound skips this step after [`REFINEMENTS`]
-///    raises. A loop that steps a constant brings more constants than
-///    any bound, so this step leaves its value lost.
+///    [`Bounds::raise`] states. The bound skips this step after
+///    [`REFINEMENTS`] raises. A loop that steps a constant brings more
+///    constants than any bound.
 /// 2. Name each word of the classes of a lost value that keeps one
 ///    progression, as [`JoinFlow::progression`] gives them.
 /// 3. Add every word to the reach set, because a lost target can enter
@@ -627,9 +619,8 @@ pub(super) struct Bound<'a> {
     /// - the refinement of the joins can raise no more bounds;
     /// - the refinement ran [`REFINEMENTS`] times.
     ///
-    /// A raised join keeps each constant, which names fewer words than a
-    /// class. The named words only grow, so the bound does not name the
-    /// words of a class before that.
+    /// The named words never shrink, so the bound names the words of a
+    /// class only after the refinement.
     progressions: bool,
     /// Whether the latest round took as lost a value that keeps one
     /// progression, because [`Self::progressions`] was false.
@@ -665,8 +656,8 @@ pub(super) struct Bound<'a> {
     /// itself.
     ///
     /// A `bcctr` or `bclr` whose targets the bound holds can run in real
-    /// mode, and then enters these words. So the entry words hold them
-    /// whatever [`Self::real_branches`] is. The set only grows.
+    /// mode and enter these words. The entry words hold them whatever
+    /// [`Self::real_branches`] is. The set only grows.
     target_aliases: BTreeSet<u64>,
     /// Each word that [`return_aliases`] gives: a word at a real address
     /// of a return point, other than the return point itself.
@@ -891,9 +882,7 @@ impl Bound<'_> {
     /// - each word of [`Self::return_aliases`].
     ///
     /// Only an indirect branch in real mode reaches a word at the real
-    /// address of a named address. A branch whose targets the bound holds
-    /// reaches only the real addresses of those targets, which
-    /// [`Self::target_aliases`] holds. Only an indirect branch in 32-bit
+    /// address of a named address. Only an indirect branch in 32-bit
     /// mode, or an unbounded 32-bit switch, reaches the word at the
     /// low-order 32 bits of a named address. An interrupt and a bounded
     /// switch enter only the words that the list names on their own.
@@ -1014,9 +1003,7 @@ impl Bound<'_> {
     /// Sets each of [`Self::real_branches`] and [`Self::low_branches`] that
     /// `indirect` shows a branch for, and returns whether it set one.
     ///
-    /// The bound starts with both flags unset, so it reaches the least
-    /// set of entry words that the branches it finds need. No round clears
-    /// a flag, so the bound runs again at most twice.
+    /// No round clears a flag, so the bound runs again at most twice.
     fn open_alias_gates(&mut self, indirect: &IndirectBound) -> bool {
         let code = self.code;
         let real = !self.real_branches && branches_in_real_mode(code, indirect, &self.real_mode);
@@ -1170,9 +1157,8 @@ impl Bound<'_> {
     /// - an indirect branch in 32-bit mode can reach the word at its
     ///   low-order 32 bits.
     ///
-    /// No branch reaches the value, so the constant names no word at a
-    /// real address and starts no relative jump table. The bound keeps
-    /// the two words above, which errs wide.
+    /// The constant names no word at a real address and starts no
+    /// relative jump table. The two words above make the bound err wide.
     fn name_unescaped(&mut self, address: u64) {
         self.enter(address);
         let low = low_word(address);
@@ -1199,7 +1185,7 @@ impl Bound<'_> {
     /// `index` is the index of `segment` in the code. `tocs` holds the
     /// TOC of each word of `segment`, as [`FunctionWords`] gives it.
     /// `every` holds each TOC that a descriptor gives. On each word, r2
-    /// can hold the constants of the path and the TOCs of the word.
+    /// holds what [`WordToc::in_r2`] gives.
     ///
     /// Without `joins`, the scan follows each straight-line path. With
     /// `joins`, each join word starts with what [`JoinFlow`] gives it.
@@ -1306,8 +1292,8 @@ impl Bound<'_> {
     ///
     /// `every` holds each TOC that a descriptor gives. The bound keeps a
     /// dropped TOC in CTR as a constant, and keeps the `mtctr` of a
-    /// progression as a ranged write. So a decrement or a stepped copy of
-    /// CTR makes the `bcctr` lost, as for a kept constant.
+    /// progression as a ranged write. A decrement or a stepped copy of CTR
+    /// then makes the `bcctr` lost, as for a kept constant.
     ///
     /// [PPC-Book1 p:24 s:2.4] A `bc` with BO bit 2 at 0 decrements CTR.
     fn lost_ctr_write(

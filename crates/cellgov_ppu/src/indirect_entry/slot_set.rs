@@ -259,8 +259,7 @@ impl SlotSet {
     ///
     /// A run that holds a slot past an end of `reach`, or the last slot of
     /// its width and residue at that end, holds each slot from there to
-    /// that end after the move. So the set keeps a slot that a move takes
-    /// past an end, and a later move back finds it there.
+    /// that end after the move. A later move back then finds the slot.
     pub(super) fn moved_open(&self, by: i64, reach: &Range<i64>) -> Self {
         let stride = i128::from(STRIDE);
         let runs = self.runs().iter().filter_map(|run| {

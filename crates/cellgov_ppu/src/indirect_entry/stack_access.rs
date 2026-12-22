@@ -203,8 +203,8 @@ impl StackAccess {
     /// [PPC-Book1 p:107 s:4.6.3] `stfs` stores a word at EA.
     /// [PPC-Book1 p:108 s:4.6.3] `stfd` stores a doubleword at EA.
     ///
-    /// An indexed floating-point load or store with RA at 0 and RB at 1
-    /// has EA = (r1), so the result names r1 for it, with its slot at 0.
+    /// For an indexed floating-point load or store with RA = 0 and RB = 1,
+    /// the result names r1, with the slot at 0.
     ///
     /// [PPC-Book1 p:104 s:4.6.2] `lfsx` loads the word at EA = (RA|0) + (RB) into FRT.
     /// [PPC-Book1 p:105 s:4.6.2] `lfdx` loads the doubleword at EA = (RA|0) + (RB) into FRT.
@@ -287,9 +287,8 @@ impl StackAccess {
     /// The access of the `lq` or the `stq` `raw`, or `None` for any other
     /// privileged word.
     ///
-    /// The word moves two doublewords: RT or RS at the EA, and the next
-    /// GPR at the EA plus 8. The PPE does not implement either word, but
-    /// its error handler can emulate it, so the flow follows both.
+    /// The PPE does not implement either word. Its error handler can
+    /// emulate it, so the flow follows both.
     ///
     /// [PPC-Book3 p:92 s:8.4] `lq` (primary opcode 56) loads the quadword at EA = (RA|0) + EXTS(DQ || 0b0000) into RT and RT+1, and `stq` (primary opcode 62, XO 2) stores RS and RS+1 at EA = (RA|0) + EXTS(DS || 0b00).
     /// [CBE-Handbook p:738 s:A.2.3.2] The optional Book III words that the PPE implements are `tlbie`, `tlbiel`, `tlbsync` and `mtmsr`.
@@ -317,9 +316,6 @@ impl StackAccess {
 
     /// The access of an `lswi` or an `stswi` of `nb` bytes from the GPRs
     /// from `first` up at 0 from RA.
-    ///
-    /// Each GPR takes four bytes, and the last GPR can take fewer. A GPR
-    /// moves the high-order bytes of its low-order word, from the left.
     ///
     /// [PPC-Book1 p:48 s:3.3.6] `lswi` loads n bytes from EA = (RA|0) into the low-order words of RT onward, left to right, with GPR 0 after GPR 31, and sets the high-order word and the unfilled bytes to 0.
     /// [PPC-Book1 p:49 s:3.3.6] `stswi` stores n bytes from the low-order words of RS onward, left to right, to EA = (RA|0).

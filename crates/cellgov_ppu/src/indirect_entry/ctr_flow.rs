@@ -24,9 +24,8 @@ use crate::local_cfg::falls_through;
 /// Whether the word `raw` at `address` is a branch that links, other
 /// than a `b` or a `bc` that links to the next word.
 ///
-/// A `bc` that links to the next word, such as `bcl 20,31,$+4`, reaches
-/// the next word on the taken and on the fall-through path, so it runs
-/// no routine.
+/// A `bc` that links to the next word, such as `bcl 20,31,$+4`, runs no
+/// routine: both of its paths reach the next word.
 ///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book1 p:24 s:2.4] A taken `bc` sets NIA to its target, and a `bc` sets LR whether or not it branches.
@@ -85,20 +84,16 @@ struct Ctr {
     /// Whether a path brings a value of a class whose words the bound
     /// names, from an `mtctr` of [`CtrWrites::ranged`].
     ///
-    /// Only CTR itself holds such a value. A copy of it is lost, so a
-    /// copy that a word changes cannot leave the class.
+    /// Only CTR holds such a value. A copy of it is lost.
     ranged: bool,
     /// Whether a path brings a CTR that no word of the scan writes, such
     /// as a value that the code loads.
     ///
     /// The bound takes such a CTR to hold a named address, or in real
-    /// mode a word of [`IndirectBound::real_named`]. So a `bcctr` of it
-    /// adds no target. An unlinked `bcctr` of it can still leave the held
-    /// code, as [`CtrFlow::open_tail_branch`] gives. A step that changes
-    /// it gives a value that the scan cannot prove.
-    ///
-    /// Only CTR itself holds such a value. The state records no copy of
-    /// it.
+    /// mode a word of [`IndirectBound::real_named`]. A `bcctr` of it adds
+    /// no target, but an unlinked one can leave the held code, as
+    /// [`CtrFlow::open_tail_branch`] gives. A step that changes it gives a
+    /// value that the scan cannot prove. Only CTR holds such a value.
     ///
     /// [`IndirectBound::real_named`]: super::IndirectBound::real_named
     unwritten: bool,
@@ -504,9 +499,9 @@ impl SlotCopies {
     /// The copies after r1 moves by `by`.
     ///
     /// A copy in a slot that the move takes out of [`SLOT_REACH`] can come
-    /// back with a later move. So the flow keeps it as a copy that the
-    /// scan cannot prove, in the slots from the end of the reach on that
-    /// side, as [`SlotSet::moved_open`] gives.
+    /// back with a later move. The flow keeps it as a copy that the scan
+    /// cannot prove, in the slots from the end of the reach on that side,
+    /// as [`SlotSet::moved_open`] gives.
     fn moved(&self, by: i64) -> Self {
         let mut lost = self.lost.clone();
         let mut known = BTreeMap::new();
@@ -532,9 +527,8 @@ impl SlotCopies {
 /// slots that hold a copy of CTR.
 ///
 /// A copy that the scan cannot prove is a bit of a mask or a slot of a
-/// [`SlotSet`], with no entry of its own. So a state that holds such a
-/// copy in each slot of [`SLOT_REACH`] stays small. The states of two
-/// words that get the same lost slots can share one [`SlotSet`].
+/// [`SlotSet`], with no entry of its own. A state that holds such a copy
+/// in each slot of [`SLOT_REACH`] stays small.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct CtrState {
     ctr: Ctr,
@@ -549,15 +543,15 @@ struct CtrState {
     /// The cells of CR, XER and the SPRs of [`ctr_flow_spr_move`] that can
     /// hold a part of a copy.
     ///
-    /// A move out of a register takes the cells that it reads. A move can
-    /// take only a part of the value, so a move out gives a copy that the
-    /// scan cannot prove. A cell keeps no constant, so a copy with
-    /// constants that the scan knows also sets it.
+    /// A cell keeps no constant. A move out of a cell gives a copy that
+    /// the scan cannot prove, and a copy with known constants also sets
+    /// the cell.
     moved: Cells,
     /// Whether an FPR, a VR, FPSCR or VSCR can hold a part of a copy.
     ///
-    /// One mark covers each of these registers and keeps no constant. So a
-    /// store of any FPR or VR writes a copy that the scan cannot prove.
+    /// One mark covers each of these registers and keeps no constant.
+    /// While it is set, a store of any FPR or VR writes a copy that the
+    /// scan cannot prove.
     fp_vector: bool,
     /// The GPRs and the stack doublewords that can hold an address in the
     /// stack, which place a load or a store through another base than r1.
@@ -567,8 +561,7 @@ struct CtrState {
     ///
     /// An `mtctr` of such a GPR gives a CTR that the scan cannot prove. The
     /// flow follows the mark only from GPR to GPR, and a return brings none
-    /// to the word after a call. Otherwise the return injection would put
-    /// it after every call of the kernel.
+    /// to the word after a call.
     computed: u32,
 }
 
@@ -635,27 +628,17 @@ impl CtrState {
     /// - a move out of CR, XER or an SPR, as [`Self::moved_out`] gives;
     /// - a load from the stack, as [`Self::memory_step`] gives.
     ///
-    /// Each other word that surely writes a GPR removes its copy. A word can
-    /// also copy into a GPR that it does not surely write, such as an
-    /// invalid form of a load. That word joins the copy into the copy of
-    /// the GPR. A store into the stack writes the slots, as
-    /// [`Self::memory_step`] gives. A word that writes r1 with an address
-    /// that the flow places moves each slot, as [`StackRefs::step`] gives.
-    /// After each other word that surely writes r1, a slot that held a
-    /// copy can lie at any offset, as [`SlotCopies::unprovable`] gives.
-    /// [`Self::lr_after`] gives LR, [`Self::srr_after`] gives SRR0 and
-    /// HSRR0, [`Self::moved_after`] gives the cells, and
-    /// [`Self::computed_after`] gives the GPRs of [`Self::computed`].
+    /// Each other word that surely writes a GPR removes its copy. A word
+    /// that can write a GPR without surely writing it, such as an invalid
+    /// form of a load, joins the copy into the copy of the GPR. A write of
+    /// r1 moves the slots by the offset that [`StackRefs::step`] gives, or
+    /// else leaves them as [`SlotCopies::unprovable`] gives.
     ///
-    /// These words set the mark of the FPRs and the VRs:
+    /// These words set the mark of the FPRs and the VRs, and no word
+    /// clears it:
     /// - a floating-point or vector load that reads a byte of a slot that
     ///   holds a copy;
-    /// - a vector word that places bits of its EA into a VR, when a GPR of
-    ///   the EA holds a copy.
-    ///
-    /// No word clears the mark. A floating-point or vector store writes a
-    /// copy that the scan cannot prove while the mark is set, and else a
-    /// value that holds no copy.
+    /// - a word of [`address_into_vector`] whose EA GPR holds a copy.
     ///
     /// [PPC-Book1 p:82 s:3.3.13] `mflr` and `mfctr`, forms of `mfspr`, copy LR or CTR into RT.
     fn after(&self, decoded: &PpuInstruction) -> Self {
@@ -811,9 +794,8 @@ impl CtrState {
 
     /// The copy of CTR in LR after the word `decoded`.
     ///
-    /// An `mtlr` puts the copy of its GPR into LR, or no copy. A branch
-    /// that links writes the address of the next word into LR, so LR then
-    /// holds no copy.
+    /// An `mtlr` puts the copy of its GPR into LR, or no copy. After a
+    /// branch that links, LR holds no copy.
     ///
     /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr`, forms of `mtspr`, copy RS into LR or CTR.
     /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
@@ -855,11 +837,6 @@ impl CtrState {
     /// that holds a copy, or a cell that holds one. A write of each bit
     /// of a cell from no copy clears the cell.
     ///
-    /// A copy with constants that the scan knows also sets a cell. The
-    /// image need not name such a constant, so the bound does not hold it
-    /// as an entry. An example is a part of CTR that a load gets again
-    /// from the stack.
-    ///
     /// While the mark of the FPRs and the VRs is set, each CR field that a
     /// word sets from these registers, as [`cr_writes`] gives, also holds
     /// a copy. A write of such a field clears no cell.
@@ -894,12 +871,9 @@ impl CtrState {
     /// - a store at a place that it reaches only on some paths;
     /// - a store whose base can also hold an address out of the stack.
     ///
-    /// An access that the flow cannot place steps as
-    /// [`Self::unplaced_step`] gives. So does an access with a slot that
-    /// starts out of [`SLOT_REACH`], such as one through a base near an
-    /// end of the reach. A move of r1 keeps no slot out of the reach at
-    /// its offset, so the flow keeps no slot there that a later access
-    /// could find.
+    /// An access that the flow cannot place, or with a slot that starts
+    /// out of [`SLOT_REACH`], steps as [`Self::unplaced_step`] gives. The
+    /// flow keeps no slot out of the reach.
     fn access_step(
         &self,
         access: &StackAccess,
@@ -1107,66 +1081,34 @@ impl Part {
 ///
 /// A path goes from a word to these words:
 /// - the next word, when the word can fall through;
-/// - each word at the real address of the target of a direct branch
-///   that is not a call;
-/// - from a return, each word at the real address of the word after a
-///   `b` or a `bc` that links to the next word.
+/// - each real alias of the target of a direct branch that is not a call;
+/// - from a return, as [`CtrFlow::returned`] gives, each real alias of
+///   the word after a `b` or a `bc` that links to the next word.
 ///
-/// A return is a `bclr` or a `bcctr` that does not link, as
-/// [`CtrFlow::returned`] gives.
+/// The flow does not follow CTR to the first word of a called routine,
+/// or to the target of an indirect branch, an `rfid` or an interrupt.
+/// Each such word, and each word that [`Reach::started`] gives, starts
+/// with a CTR that no word of the scan writes. After a call, and after
+/// an `sc` with LEV = 1 as [`after_hypercall`] gives, the next word also
+/// gets a CTR that the scan cannot prove.
 ///
-/// The flow does not follow CTR or a copy of it to these words:
-/// - the first word of the routine that a call runs;
-/// - the target of an indirect branch, an `rfid` or an interrupt.
-///
-/// A path to one of these words brings a CTR that no word of the scan
-/// writes, which the bound takes to hold a named address, except that an
-/// unlinked `bcctr` of it can leave the held code. So each such word, and
-/// each word that [`Reach::started`] gives, starts a path with that CTR.
-/// The word after a call gets a CTR that the scan cannot prove. The word
-/// after an `sc` with LEV = 1 gets the CTR before the `sc` and also a CTR
-/// that the scan cannot prove, because lv1 can write CTR. The word after
-/// each other `sc` gets the CTR before the `sc`.
-///
-/// A `b` or a `bc` that links to the next word calls no routine, so the
-/// next word gets the CTR before the branch. A return can reach that
-/// word later with another CTR, so that word also gets what each return
-/// brings.
-///
-/// The flow also follows each copy of CTR in a GPR on the same paths. An
-/// `mtctr` of a GPR that holds a copy puts the copy back into CTR, so a
-/// CTR that the scan cannot prove stays so through the copy.
-///
-/// The flow also follows each copy through these registers and slots, as
-/// [`CtrState::after`] gives:
-/// - a stack slot at a constant offset from r1, which a load or a store
-///   through r1 or through a GPR that holds r1 plus a constant reaches;
+/// The flow follows each copy of CTR on the same paths, as
+/// [`CtrState::after`] gives, through:
+/// - the GPRs, from which an `mtctr` puts the copy back into CTR;
+/// - a stack slot at a constant offset from r1;
 /// - LR, from an `mtlr` into a `bclr` or an `mflr`;
 /// - SRR0 and HSRR0, from an `mtspr` into an `rfid` or an `hrfid`;
-/// - the cells of CR, XER and the SPRs of [`ctr_flow_spr_move`], which
-///   keep each copy as one that the scan cannot prove;
-/// - one mark for the FPRs, the VRs, FPSCR and VSCR, which also keeps
-///   each copy as one that the scan cannot prove;
-/// - the mark of [`CtrState::computed`], on each GPR that a word computes
-///   from a copy.
+/// - the cells of CR, XER and the SPRs of [`ctr_flow_spr_move`];
+/// - one mark for the FPRs, the VRs, FPSCR and VSCR;
+/// - the mark of [`CtrState::computed`].
 ///
-/// The word after a call gets these copies:
-/// - each copy before the call, because its routine can return the
-///   register or the slot unchanged;
-/// - a copy of a CTR that the scan cannot prove, in each register and
-///   slot that holds a copy at a return, because its routine can make
-///   that copy. The slots can also include other slots of the same width
-///   and residue, as [`CtrFlow::run`] gives.
+/// The word after a call keeps each copy before the call. It also gets a
+/// copy that the scan cannot prove in each register and slot that holds
+/// a copy at a return, as [`CtrFlow::run`] gives.
 ///
-/// It keeps the mark of [`CtrState::computed`] on each GPR that held the
-/// mark before the call. A return brings no such mark to it.
-///
-/// The flow joins the CTR of each path to a word, and continues until no
-/// word changes. Each state only grows, from finite sets of constants,
-/// so the flow ends.
-///
-/// The flow steps only the words of a [`Reach`] set. A word outside the
-/// set gets no state, and its `bcctr` reaches no target.
+/// Each state only grows, from finite sets of constants, so the flow
+/// ends. A word outside the [`Reach`] set gets no state, and its `bcctr`
+/// reaches no target.
 ///
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 pub(super) struct CtrFlow<'a> {
@@ -1234,26 +1176,18 @@ impl<'a> CtrFlow<'a> {
     ///
     /// The flow joins what each return brings into one state. When that
     /// state changes, the flow joins it into the word after each link to
-    /// the next word. So each return costs one join.
+    /// the next word. Each return costs one join.
     ///
     /// The flow also keeps the registers and the stack slots that hold a
     /// copy at a return, as [`Returned`] gives them. When that set grows,
     /// the flow joins [`Returned::lost_copies`] of it into the word after
-    /// each call.
+    /// each call. A move of r1 can bring the injected slots back at new
+    /// offsets, so the set keeps its slots as [`SlotSet::widened`] gives
+    /// them, and grows a finite number of times.
     ///
-    /// A move of r1 between the word after a call and a return brings the
-    /// injected slots back at new offsets, one move at a time. So the flow
-    /// keeps the slots as [`SlotSet::widened`] gives them. The set grows at
-    /// most 32 times for the GPRs, once each for LR, SRR0 and HSRR0, once
-    /// for each of the 11 cells, once for the mark of the FPRs and the VRs,
-    /// and at most four times for each width and residue of a slot in
-    /// [`SLOT_REACH`]. An `lmw` or an `stmw` near the top of the
-    /// displacements can reach a word that starts past the end of
-    /// [`SLOT_REACH`], and the flow steps that access as one it cannot
-    /// place. The block of a `dcbz` or a vector word near the start of
-    /// [`SLOT_REACH`] can put a slot past that end, and each such slot can
-    /// add one more growth. The block width bounds those slots, so the set
-    /// grows a finite number of times.
+    /// An `lmw` or an `stmw` near the top of the displacements can reach
+    /// a word past the end of [`SLOT_REACH`]. The flow steps that access
+    /// as one that it cannot place.
     ///
     /// [PPC-Book1 p:46 s:3.3.5] `lmw` and `stmw` move consecutive words from EA up, with EA = (RA|0) + EXTS(D).
     pub(super) fn run(&mut self) -> usize {
@@ -1366,11 +1300,7 @@ impl<'a> CtrFlow<'a> {
     /// - a `bcctr` that does not link, because a routine can copy LR into
     ///   CTR and branch there.
     ///
-    /// The flow cannot tell which `bcctr` holds a return point in CTR, so
-    /// it takes each one that does not link as a return.
-    ///
-    /// A `bclr` brings no copy in LR. Its target is the address in LR, and
-    /// that address is the word that it returns to.
+    /// A `bclr` brings no copy in LR, because LR holds its return point.
     ///
     /// The return brings the GPRs and the doublewords that hold an address
     /// in the stack, as [`StackRefs::called`] gives them after a call.
@@ -1568,8 +1498,8 @@ impl<'a> CtrFlow<'a> {
     /// of each `hrfid` whose HSRR0 can hold one.
     ///
     /// The flow does not model the translation that SRR1 or HSRR1 gives
-    /// the target. So a copy of a constant that the scan knows also makes
-    /// the word a lost target.
+    /// the target. A copy of a known constant also makes the word a lost
+    /// target.
     ///
     /// [PPC-Book3 p:13 s:2.3] `rfid` fetches the next instruction from SRR0 under the MSR that SRR1 gives.
     pub(super) fn srr_lost_targets(&self) -> BTreeSet<u64> {
@@ -1698,13 +1628,10 @@ impl<'a> CtrFlow<'a> {
 /// The CTR that an `sc` with LEV = 1 passes to the next word, when `ctr`
 /// is what the paths to the `sc` bring.
 ///
-/// lv1 runs before control returns to the next word. Its return from a
-/// hypercall in its table puts the handler in CTR, and its return past
-/// the table keeps CTR. So the next word gets `ctr` and also a value
-/// that the scan cannot prove.
+/// lv1 can write CTR before control returns. The next word gets `ctr`
+/// and also a value that the scan cannot prove.
 ///
-/// [PPC-Book1 p:26 s:2.4.2] The special registers that `sc` alters depend on the system service.
-/// [OFW-4.93 lv1 a:0x0F80] `mtctr r1` puts the table entry in CTR before the handler runs.
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, section `Hypercall return and CTR`.
 fn after_hypercall(ctr: &Ctr) -> Ctr {
     let mut after = ctr.clone();
     after.join(&Ctr::lost());
@@ -1737,19 +1664,18 @@ fn taken(address: u64, raw: u32, bo: u8, ctr: &Ctr) -> Ctr {
 /// BO field `bo`, and it writes LR when `link` is set. `ctr` is what the
 /// paths to the branch bring.
 ///
-/// A `bc` with BO 1a00t that does not link falls through only when the
-/// decremented CTR is 0. A `bcctr` then reaches address 0 in either
-/// mode, and the `bc` is the word that wrote CTR. The taken path brings
-/// its own CTR to the target.
+/// After a `bc` with BO 1a00t that does not link falls through, a
+/// `bcctr` reaches address 0 in either mode. The flow records CTR 0, with
+/// the `bc` as the word that wrote it.
 ///
 /// Each other decrement leaves CTR at a value that the scan cannot prove.
 /// A call leaves CTR at any value, because its routine can write CTR
 /// before it returns.
 ///
 /// [PPC-Book1 p:24 s:2.4] A `bc` with BO bit 2 at 0 decrements CTR.
-/// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
-/// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
+///
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Branch on a decremented CTR` and `Branch target address`.
 fn branched(address: u64, raw: u32, bo: u8, link: bool, ctr: &Ctr) -> Option<Ctr> {
     if !falls_through(bo, link) {
         return None;

@@ -51,17 +51,11 @@ impl Switches {
     ///
     /// `tocs` holds the TOC of each word, and `every` holds each TOC that
     /// a descriptor gives. `bound` holds the bound without its switches.
-    ///
-    /// A switch target is also a word that control enters other than by a
-    /// fall-through:
-    /// - a real-mode switch enters each word at the real address of its
-    ///   target;
-    /// - a 32-bit switch enters each word of [`Self::mode32`].
-    ///
-    /// So the scan repeats until no switch adds a target. The targets are
-    /// words of the code, so the repeats end.
-    ///
     /// The scan steps only the words that `reach` holds.
+    ///
+    /// Each switch target is also a join, so the scan repeats until no
+    /// switch adds a target. The targets are words of the code, so the
+    /// loop ends.
     pub(super) fn find(
         code: &Code,
         tocs: &WordTocs,
@@ -185,18 +179,16 @@ impl Switches {
 /// - the word after each branch that links, where a `bclr` can return
 ///   with other registers.
 ///
-/// Real mode ignores EA bits 0 and 1, so the set also holds each word at
-/// the real address of each of these. Apart from the direct targets,
-/// these are the words that [`real_indirect_words`] gives. The set also
-/// holds each word that [`low_indirect_words`] gives, which a `bcctr` or
-/// `bclr` in 32-bit mode can enter. The set omits the word after a
-/// direct branch as a target of that branch. The branch reaches that
-/// word with the constants of the fall-through. A branch that links
-/// still makes that word a join, as a return point.
+/// The set holds each of these at its real address too. Apart from the
+/// direct targets, [`real_indirect_words`] gives these words. The set
+/// also holds:
+/// - each word that [`low_indirect_words`] gives, which a `bcctr` or
+///   `bclr` in 32-bit mode can enter;
+/// - the real address of each word that [`next_words`] gives other than
+///   CIA + 4, where a fall-through wraps in 32-bit mode.
 ///
-/// The set also holds each word at the real address of a word that
-/// [`next_words`] gives other than CIA + 4, where a fall-through wraps in
-/// 32-bit mode.
+/// A direct branch does not make the word after it a join. A branch
+/// that links makes that word a join as a return point.
 ///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book1 p:25 s:2.4] `bclr` branches to LR 0:61 || 0b00.
@@ -250,8 +242,7 @@ pub(super) enum Switch {
 /// - each word whose real address is an interrupt vector of
 ///   [`PPE_INTERRUPT_VECTORS`].
 ///
-/// An interrupt enters only the first word of its vector. Control gets to
-/// the other words of the vector pages by a fall-through or a branch.
+/// An interrupt enters only the first word of its vector.
 ///
 /// Real mode ignores EA bits 0 and 1, so the real address of a word is
 /// its address without them.
@@ -314,8 +305,6 @@ impl MsrWord {
 
 /// The address that the next fetch reaches from `address` under the MSR
 /// value `msr`.
-///
-/// With MSR\[SF\] = 0, the fetch address has its high-order 32 bits at 0.
 ///
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches from SRR0 0:61 || 0b00 when SF = 1 in the new MSR, and from 32 zeros || SRR0 32:61 || 0b00 when SF = 0.
 /// [PPC-Book1 p:15 s:1.12] A change from 64-bit mode to 32-bit mode sets the high-order 32 bits of the next instruction address to 0.

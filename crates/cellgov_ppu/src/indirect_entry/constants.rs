@@ -111,17 +111,12 @@ impl Value {
 /// The mark of such a GPR can hold any value that a word computed from a
 /// dropped constant.
 ///
-/// An LR that the scan does not know holds the return point of a call,
-/// because the bound takes each such `bclr` to return there. A routine can
-/// also step a copy of that LR and return to the result, past the return
-/// point. An arithmetic, logical or rotate word, or the address update of
-/// a load or a store, can compute a GPR from such a copy. That GPR is
-/// lost, unless the word copies the value unchanged. A GPR that such a
-/// word computes from a lost GPR of this kind is also lost. A copy keeps
-/// its mark through a stack slot at a constant offset from r1, which a
-/// word reaches through r1 or through a GPR that holds r1 plus a
-/// constant. The usual save and restore of LR stays a plain copy of the
-/// return point.
+/// The bound takes each `bclr` with an LR that the scan does not know to
+/// return to the return point of a call. A routine can step a copy of
+/// that LR and return past the return point. For this reason, each GPR
+/// that holds a stepped copy is lost, as [`Marks::lr_stepped`] states.
+/// The usual save and restore of LR stays a plain copy of the return
+/// point.
 #[derive(Debug, Default)]
 pub(super) struct Constants {
     pub(super) gprs: [Option<Value>; 32],
@@ -142,9 +137,6 @@ pub(super) struct Constants {
 
 /// The lost and unheld marks of the registers, which a join word takes
 /// from each path that reaches it.
-///
-/// A new mark is a field of this type, so [`Self::join`] joins it and a
-/// join word enters it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Marks {
     /// The origins of each lost GPR.
@@ -168,13 +160,11 @@ pub(super) struct Marks {
     ///
     /// The mask has bit `n` set for GPR `n`. A GPR with no constant and no
     /// mark holds such a value, whatever its bit. A copy or a step of the
-    /// GPR keeps its bit. Such a value can be a dropped constant that a
-    /// word the scan does not follow stepped. So the lost mark of such a
-    /// GPR keeps no single step, as [`Constants::forget_unheld_steps`]
-    /// gives it.
+    /// GPR keeps its bit. The lost mark of such a GPR keeps no single
+    /// step, as [`Constants::forget_unheld_steps`] gives it.
     ///
-    /// A join or an indirect entry brings such a value beside the
-    /// constants and the mark of a GPR. These can also leave one in a GPR:
+    /// These can leave such a value in a GPR:
+    /// - a join or an indirect entry;
     /// - the routine of a call;
     /// - an `sc`;
     /// - a word that can write a GPR and that the scan does not follow.
@@ -284,8 +274,8 @@ impl Constants {
     /// Steps over the word `raw` at `address`, and returns the constants
     /// it writes into a GPR.
     ///
-    /// A word that does not fall through ends the path, so the step
-    /// forgets every constant.
+    /// The step forgets every constant after a word that does not fall
+    /// through.
     ///
     /// The step takes the marks that the word writes into [`Marks::cells`]
     /// from the GPRs and the cells before the word.
@@ -435,9 +425,8 @@ impl Constants {
     /// A word that adds XER\[CA\] into its result also takes the mark of
     /// that cell as a source.
     ///
-    /// The origins are those of each lost source, stepped. So a mark that
-    /// keeps one progression loses it, and a mark of TOCs alone becomes a
-    /// mark of any value.
+    /// The origins are those of each lost source, as
+    /// [`Origins::stepped`] gives them.
     fn computed_lost(&self, decoded: &PpuInstruction) -> Option<(u8, Origins)> {
         let (rt, sources) = computed_from(decoded)?;
         let mut origins = None;
@@ -477,8 +466,8 @@ impl Constants {
 
     /// The lost marks of SRR0, SRR1, HSRR0 and HSRR1, in that order.
     ///
-    /// A branch alters only CTR and LR, so `JoinFlow` carries these marks
-    /// across calls, indirect branches and returns.
+    /// `JoinFlow` carries these marks across calls, indirect branches and
+    /// returns.
     ///
     /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR.
     pub(super) fn srr_marks(&self) -> [Option<&Origins>; 4] {
@@ -521,12 +510,9 @@ impl Constants {
     ///
     /// `every` holds each TOC that a descriptor gives.
     ///
-    /// A TOC can enter r2, so r2 keeps no known MSR bit there. When no
-    /// path brings a value that a word wrote into r2, r2 holds a TOC or a
-    /// constant of the paths. So r2 then holds no value for which the scan
-    /// keeps no constant and no lost mark. The lost mark of each register
-    /// that can hold such a value then keeps no single step, as
-    /// [`Self::forget_unheld_steps`] gives it.
+    /// r2 then keeps no known MSR bit. When no path brings a value that a
+    /// word wrote into r2, r2 holds only a TOC or a constant of the paths,
+    /// and it leaves [`Marks::unheld`].
     pub(super) fn enter_toc(&mut self, toc: WordToc, every: &Value) {
         self.gprs[2] = toc.in_r2(self.gprs[2].take(), every);
         if toc.toc != FunctionToc::Outside {
@@ -552,12 +538,10 @@ impl Constants {
     /// `address` can leave there.
     ///
     /// The return through `hrfid` writes [`HRFID_EARLY_LR`] or
-    /// [`HRFID_LR`], by the firmware. The return past the table keeps the
-    /// LR of the caller. The scan does not know the firmware or which
-    /// return a number takes. So LR keeps its constants and marks, and it
-    /// gains both values, keyed by the `sc`. An LR with no constant before
-    /// the `sc` can then also hold a value that the scan does not know, as
-    /// a join gives it.
+    /// [`HRFID_LR`]. The return past the table keeps the LR of the caller.
+    /// The scan does not know which return a number takes. LR keeps its
+    /// constants and marks and gains both values, keyed by the `sc`. An LR
+    /// with no constant before the `sc` also becomes unknown, as at a join.
     ///
     /// [OFW-4.93 lv1 a:0x1050] The return's last `bnel` writes LR = 0x1054.
     /// [OFW-1.94 lv1 a:0x0A98] The return's last `bnel` writes LR = 0x0A9C.
@@ -593,20 +577,18 @@ impl Constants {
     ///
     /// An `mtmsr` or `mtmsrd` with L = 1 sets only MSR\[EE\] and
     /// MSR\[RI\], so it gives no address. The scan does not follow HSRR0
-    /// and HSRR1, so an `hrfid` can put control into real mode at an
-    /// address that the scan does not know.
+    /// and HSRR1. An `hrfid` can put control into real mode at an address
+    /// that the scan does not know.
     ///
-    /// The address depends on the MSR value only through MSR\[SF\] and
-    /// MSR bit 1, so the step uses one MSR value of each kind. An MSR
+    /// The step uses one MSR value for each MSR\[SF\] and MSR bit 1. An MSR
     /// value that the scan does not know can clear IR and PR with SF at 0
     /// or at 1. These values cannot put control into real mode:
     /// - a value whose known bits set MSR\[IR\] or MSR\[PR\] to 1;
     /// - for an `mtmsr` or `mtmsrd`, a value that holds MSR\[IR\] and
     ///   MSR\[PR\] of the word, which leaves the mode as it was.
     ///
-    /// The census takes an `rfid` whose SRR0 and SRR1 hold the interrupted
-    /// context to resume an interrupted word in the mode of that word, as
-    /// [`SrrRestore`] states. So such an `rfid` gives no address.
+    /// An `rfid` that restores the interrupted context gives no address,
+    /// as [`SrrRestore`] states.
     ///
     /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0 under the new MSR.
     /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\] and MSR\[SF\] to RS bit 0 | RS bit 1.
@@ -651,9 +633,9 @@ impl Constants {
     /// - the known bits of its value set MSR\[IR\] or MSR\[PR\] to 1;
     /// - each constant of the GPR has MSR\[IR\] or MSR\[PR\] at 1.
     ///
-    /// The switch scan that asks this enters each join with no constant,
-    /// and the word after a call is a join. So a GPR with a constant holds
-    /// no other value there, as for [`Self::real_mode_switch`].
+    /// The switch scan that asks this enters each join, and each word after
+    /// a call, with no constant. A GPR with a constant holds no other value
+    /// there.
     ///
     /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\] and MSR\[SF\] to RS bit 0 | RS bit 1.
     /// [PPC-Book3 p:91 s:8.3] `mtmsr` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\] and leaves MSR bits 0:31 unchanged.
@@ -671,11 +653,9 @@ impl Constants {
     /// The words that the word `raw` can enter with MSR\[IR\] at 1, when it
     /// is an `rfid` and the scan knows SRR0.
     ///
-    /// The fetch address depends on MSR\[SF\] of the new MSR, which `rfid`
-    /// sets from SRR1 bits 0 and 1. So the set holds the address of each
-    /// SRR0 constant under each MSR\[SF\] that SRR1 can give. An SRR1 that
-    /// the scan does not know can set IR with SF at 0 or at 1. An SRR1
-    /// that can hold a constant that the scan dropped can do so too.
+    /// The set holds the address of each SRR0 constant under each MSR\[SF\]
+    /// that SRR1 can give. An SRR1 that the scan does not know, or that is
+    /// lost, can set IR with SF at 0 or at 1.
     ///
     /// [PPC-Book3 p:13 s:2.3] `rfid` places the OR of SRR1 bits 0 and 1 into MSR\[SF\].
     /// [PPC-Book3 p:13 s:2.3] `rfid` fetches from SRR0 0:61 || 0b00 when SF = 1 in the new MSR, and from 32 zeros || SRR0 32:61 || 0b00 when SF = 0.
@@ -696,9 +676,9 @@ impl Constants {
     /// The origins of SRR0 when the word `raw` is an `rfid` that can
     /// leave MSR\[IR\] at 1 with a lost SRR0.
     ///
-    /// A lost SRR0 can hold a constant that the scan dropped. The image
-    /// need not name that constant, so the `rfid` can enter a word that
-    /// the bound does not hold, with MSR\[SF\] at 0 or at 1.
+    /// A lost SRR0 can hold a constant that the scan dropped. The `rfid`
+    /// can then enter a word that the bound does not hold, with MSR\[SF\]
+    /// at 0 or at 1.
     ///
     /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0 under the new MSR.
     pub(super) fn translated_rfid_lost(&self, raw: u32) -> Option<&Origins> {
@@ -713,13 +693,11 @@ impl Constants {
     /// The origins of SRR0 when the word `raw` is an `rfid` that can
     /// clear MSR\[IR\] with a lost SRR0.
     ///
-    /// A lost SRR0 can hold a constant that the scan dropped, and the
-    /// image need not name the real address of that constant. So the
-    /// `rfid` can enter a word that the bound does not hold, as for
-    /// [`Self::translated_rfid_lost`].
+    /// A lost SRR0 can hold a constant whose real address the image need
+    /// not name, as for [`Self::translated_rfid_lost`].
     ///
-    /// A lost mark shows that a path wrote SRR0, so the context restore
-    /// premise of [`Self::real_mode_switch`] does not apply.
+    /// A lost mark shows that a path wrote SRR0. The context restore of
+    /// [`Self::real_mode_switch`] then does not apply.
     ///
     /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0 under the new MSR.
     /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
@@ -735,13 +713,11 @@ impl Constants {
     /// The origins of the lost marks of the SPR cell and of HSRR0 when
     /// the word `raw` is an `hrfid` and one of them holds a mark.
     ///
-    /// The scan does not follow the HSRR0 constants. So when a path put a
-    /// lost GPR into HSRR0, HSRR0 can hold a constant that the scan
-    /// dropped, and the `hrfid` can enter a word that the bound does not
-    /// hold. A move into HSRR0 also writes the SPR cell. The HSRR0 mark
-    /// passes calls and indirect branches, and the SPR cell does not. The
-    /// scan does not follow HSRR1 either, so the new MSR can leave
-    /// MSR\[IR\] at 1.
+    /// A lost HSRR0 can hold a constant that the scan dropped. The `hrfid`
+    /// can then enter a word that the bound does not hold. A move into
+    /// HSRR0 writes both marks, and only the HSRR0 mark passes calls and
+    /// indirect branches. The scan does not follow HSRR1, so the new MSR
+    /// can leave MSR\[IR\] at 1.
     ///
     /// [PPC-Book3 p:13 s:2.3] `hrfid` sets NIA to HSRR0 0:61 || 0b00 and takes the new MSR from HSRR1.
     pub(super) fn translated_hrfid_lost(&self, raw: u32) -> Option<Origins> {
@@ -1013,8 +989,7 @@ impl Constants {
     /// the return point.
     ///
     /// A load from an offset that the flow cannot place, such as an indexed
-    /// load through r1, gets no copy. This is a known gap: with a stepped
-    /// copy there, the census of the 4.93 kernel ran past a 300 s cap.
+    /// load through r1, gets no copy. This is a known gap.
     ///
     /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
     /// [PPC-Book1 p:44 s:3.3.4] `lhbrx` and `lwbrx` load the bytes of the halfword or the word at EA in reverse order.
@@ -1222,9 +1197,9 @@ type MsrWrite<'c> = (Option<&'c Value>, Option<Value>, bool, MsrBits);
 /// Whether the word `raw` is an `rfid` or an `hrfid`, whose next fetch
 /// address is SRR0 or HSRR0 and not the next word.
 ///
-/// An `rfid` with an SRR1 that holds the MSR of the word keeps the mode,
-/// but puts control at SRR0. So the scan takes it to switch as for an
-/// SRR1 that it does not know.
+/// An `rfid` whose SRR1 holds the MSR of the word keeps the mode, but it
+/// puts control at SRR0. The scan takes it to switch as for an SRR1 that
+/// it does not know.
 pub(super) fn sets_srr_target(raw: u32) -> bool {
     matches!(MsrWord::of(raw), Some(MsrWord::Rfid | MsrWord::Hrfid))
 }
@@ -1642,9 +1617,8 @@ pub(super) fn computed_from(decoded: &PpuInstruction) -> Option<(u8, u32)> {
 /// handler can emulate keeps the path. A word that the PPE does not
 /// implement is such a word.
 ///
-/// An `rfid` with SRR0 at the next word falls through. The scan forgets
-/// each constant there. That loses no named word, because no image read
-/// shows a constant that crosses an `rfid`.
+/// An `rfid` with SRR0 at the next word falls through, and the scan
+/// forgets each constant there.
 ///
 /// [PPC-Book3 p:119 s:Appendix G] `rfid` and `hrfid` are XL-form words with primary opcode 19 and extended opcodes 18 and 274.
 /// [PPC-Book3 p:13 s:2.3] `rfid` and `hrfid` fetch the next instruction from SRR0 or HSRR0.
@@ -1668,9 +1642,8 @@ pub(super) fn never_falls_through(decoded: &PpuInstruction) -> bool {
 /// Whether a trap with the TO field `to` traps for all operand values.
 ///
 /// `same_operands` is set when the trap compares a register with itself.
-/// Two operands are equal, or else each comparison puts them in one
-/// order. So the trap traps always when TO has the equal bit and one of
-/// these is true:
+/// The trap traps always when TO has the equal bit and one of these is
+/// true:
 /// - the operands are the same register;
 /// - TO has both signed order bits;
 /// - TO has both unsigned order bits.

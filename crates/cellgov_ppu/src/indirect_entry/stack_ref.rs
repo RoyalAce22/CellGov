@@ -473,11 +473,15 @@ impl StackRefs {
     ///
     /// `loaded` holds the value that each load of eight bytes gives its
     /// GPR, and `update` holds the value that an update form gives RA.
-    /// A GPR that a word steps from a GPR that holds an address gets that
-    /// address plus the step. Another word that computes a GPR from such
-    /// a GPR gives an address that the flow cannot place. Each other GPR
-    /// that the word surely writes holds no address. A GPR that the word
-    /// can write keeps what it held and can also hold another value.
+    /// A GPR that the word surely writes holds:
+    /// - after a step from a GPR that holds an address: that address plus
+    ///   the step;
+    /// - after another computation from such a GPR: an address that the
+    ///   flow cannot place;
+    /// - otherwise: no address.
+    ///
+    /// A GPR that the word can write keeps what it held and can also hold
+    /// another value.
     ///
     /// The state keeps r1 at 0. The caller moves the state when the word
     /// writes r1.
@@ -547,13 +551,11 @@ impl StackRefs {
 
     /// The state after a call returns, as the word after the call gets it.
     ///
-    /// The routine can write each GPR. The flow takes it to keep r1 and the
-    /// doublewords of the stack, as it does for the stack slots that hold a
-    /// copy of CTR. It also takes the routine to keep the GPRs that the
-    /// 64-bit PowerPC ELF ABI calls nonvolatile, r2 and r13 through r31,
-    /// when they hold an address in the stack. A GPR of [`VOLATILE_GPR_MASK`]
-    /// can come back with another address in the stack, such as an
-    /// argument plus a constant in r3, so the flow cannot place it.
+    /// The flow takes the routine to keep r1, the stack doublewords, and
+    /// the address in each GPR outside [`VOLATILE_GPR_MASK`]. Each GPR can
+    /// also come back with another value. A GPR of [`VOLATILE_GPR_MASK`]
+    /// can come back with another address in the stack, so the flow cannot
+    /// place it.
     pub(super) fn called(&mut self) {
         for (&gpr, held) in &mut self.gprs {
             *held = if VOLATILE_GPR_MASK & gpr_bit(gpr) != 0 && held.offset.is_some() {

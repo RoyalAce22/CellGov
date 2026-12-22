@@ -10,18 +10,13 @@
 //! - a `bdnz` to the head, which ends the body.
 //!
 //! Only the `bdnz` branches to the head, and only a fall-through enters
-//! each word after the `li`. So CTR is N at the head on the first pass,
-//! and the body runs at most N times.
+//! each word after the `li`. The body then runs at most N times.
 //!
 //! A GPR that the body writes only with one `addi` or `addis` of itself
-//! takes that step at most once on each pass. So from a value `e` that it
-//! holds at the loop entry, it holds only `e + j * step`, with `j` from 0
-//! to N, at the head, in the body and after the loop.
+//! holds only `e + j * step` at the head, in the body and after the loop.
+//! Here `e` is its value at the loop entry and `j` runs from 0 to N.
 //!
-//! [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if the decremented CTR M:63 is not 0.
-//! [PPC-Book1 p:24 s:2.4] `b` and `bc` reach CIA + EXTS(displacement), or EXTS(displacement) when AA = 1.
-//! [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
-//! [PPC-Book1 p:51 s:3.3.8] `addi` and `addis` add EXTS(SI) or EXTS(SI || 0x0000) to RA, or to 0 when RA is 0.
+//! Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `CTR loop count` and `Branch on a decremented CTR`.
 
 use super::constants::{ends_path, gpr_bit};
 use crate::caller_census::written_gprs;

@@ -14,9 +14,8 @@ use crate::local_cfg::falls_through;
 /// `code` that they name as a function's first word.
 ///
 /// A descriptor counts only when its environment is zero, as each LV2
-/// descriptor's is. Data that only looks like a descriptor also counts,
-/// because the scan cannot tell it from a descriptor. An extra TOC can
-/// only add words to the bound.
+/// descriptor's is. Data that only looks like a descriptor also counts.
+/// An extra TOC can only add words to the bound.
 ///
 /// [OFW-4.93 lv2_kernel a:0x80000000002765e4-0x8000000000276600] A call through a descriptor loads LR from its first doubleword and r2 from its second.
 pub(super) fn function_tocs(
@@ -60,9 +59,8 @@ impl FunctionToc {
 /// The TOCs that r2 can hold on one word, and whether r2 can hold a value
 /// that a word of a function wrote there.
 ///
-/// A word that writes r2 can leave any value there, such as the MSR that
-/// an `mfmsr` gives. So the TOC of a function reaches a word only on a
-/// path with no such word.
+/// The TOC of a function reaches a word only on a path with no word that
+/// writes r2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct WordToc {
     /// The TOCs that the paths with no word that writes r2 bring.
@@ -179,12 +177,12 @@ impl WordTocs {
 ///
 /// The words of a function are the words that control can reach from
 /// its first word with the steps of [`FunctionSteps`]. The steps also
-/// enter the first word of another function. So a word in the middle of
+/// enter the first word of another function, so a word in the middle of
 /// a function keeps that function's TOC when a descriptor names it.
 ///
 /// The walk errs wide: a word that gets a TOC in error can only add
-/// words to the bound. An indirect branch reaches each named word, so
-/// the walk continues as the named words grow.
+/// words to the bound. The walk continues as the named words grow,
+/// because an indirect branch reaches each named word.
 ///
 /// A word that writes r2 passes no TOC to its steps, and marks them as
 /// [`WordToc::written`] holds it. An indirect branch carries its TOCs and

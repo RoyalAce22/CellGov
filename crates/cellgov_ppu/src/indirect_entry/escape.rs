@@ -1,26 +1,22 @@
 //! Whether a constant that the code builds in a GPR can reach a branch.
 //!
-//! A real address is a small number, so a count, a size, an offset or a
-//! mask that the code builds can equal the real address of a kernel word.
-//! The bound names the real-mode words of a built constant only when the
-//! constant can escape. A constant that cannot escape never gets into CTR,
-//! LR, SRR0, HSRR0 or storage, so no branch reaches its value.
+//! A count, a size, an offset or a mask that the code builds can equal
+//! the real address of a kernel word. The bound names the real-mode words
+//! of a built constant only when the constant can escape. A constant that
+//! cannot escape never gets into CTR, LR, SRR0, HSRR0 or storage.
 //!
 //! The walk follows the GPRs that hold the constant forward from the word
-//! that builds it. It follows fall-throughs, direct branches and direct
-//! calls. A `bclr` in a followed call goes back to the word after the
-//! call while the routine has not written LR. A word that builds a GPR
-//! from a held GPR, as [`GprStep`] states, makes the new GPR hold the
-//! constant too. The constant escapes when a held GPR reaches one of
-//! these:
+//! that builds it, through fall-throughs, direct branches and direct
+//! calls. A word that builds a GPR from a held GPR, as [`GprStep`] states,
+//! makes the new GPR hold the constant too. The constant escapes when a
+//! held GPR reaches one of these:
 //! - a store of the GPR, in any form;
 //! - a move of the GPR into an SPR, CR, XER or the MSR;
 //! - a word that computes a value from the GPR other than by a
 //!   [`GprStep`] or as the EA that an update form places into RA;
 //! - a word that places bits of its EA into a VR;
 //! - a trap that compares the GPR;
-//! - a `popcntb` that writes the GPR: the PPE does not implement it, and
-//!   the handler of its interrupt can leave the GPR as it was;
+//! - a `popcntb` that writes the GPR;
 //! - a word that the walk does not follow: a call through CTR or LR, a
 //!   `bcctr`, a `bclr` outside a followed call or after the routine wrote
 //!   LR, an `sc`, an `rfid`, a privileged word, or a word that does not
@@ -29,34 +25,23 @@
 //!   that always traps; an `stmw` escapes only as a store of a held GPR;
 //! - a branch target or a next word that no segment holds.
 //!
-//! A walk that reaches a limit takes the constant to escape, and gives
-//! [`Escape::CutOff`] so that the bound can record the word. These are the
-//! limits:
-//! - the walk steps more than [`ESCAPE_WALK_LIMIT`] states;
-//! - a followed call nests deeper than [`CALL_DEPTH`].
+//! A walk that reaches a limit gives [`Escape::CutOff`].
 //!
-//! A routine writes LR with an `mtlr`, a branch that links, or a call. A
-//! call writes LR also in its caller, so a `bclr` of the caller after the
-//! call escapes.
+//! A `bclr` in a followed call returns to the word after the call until
+//! the routine writes LR. A routine writes LR with an `mtlr`, a branch
+//! that links, or a call. A call writes LR in its caller too.
 //!
-//! A held GPR may be the base or the index of a load or a store, or an
-//! operand of a compare. The walk takes these uses as no escape.
-//!
-//! The walk assumes that an interrupt restores each GPR it saves into the
-//! same GPR. An interrupt can save a held GPR into storage on any word.
-//! The rule is sound only if the kernel loads a saved GPR into CTR or LR
-//! solely to restore the context that the interrupt saved.
-//!
-//! A load or a store through a held base or index can take a Data Storage
-//! or an Alignment interrupt. The interrupt sets DAR to the EA, a value
-//! computed from the constant. The rule is also sound only if the kernel
-//! never moves a DAR value into CTR, LR, SRR0 or HSRR0.
-//!
-//! [PPC-Book3 p:67 s:5.5.3] A Data Storage interrupt sets DAR to the effective address of the storage element.
-//! [PPC-Book3 p:70 s:5.5.8] An Alignment interrupt sets DAR to the effective address that the instruction computed.
+//! The walk is sound only if the kernel keeps both of these rules:
+//! - it loads a GPR that an interrupt saved into CTR or LR only to
+//!   restore the context that the interrupt saved;
+//! - it never moves a DAR value into CTR, LR, SRR0 or HSRR0. A load or a
+//!   store through a held base or index can set DAR to a value computed
+//!   from the constant.
 //!
 //! [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR, and a branch with LK = 1 sets LR to CIA + 4.
 //! [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00, and `bcctr` reaches CTR0:61 || 0b00.
+//!
+//! Facts: `docs/reference/facts/hw/ppu_branch.md`, section `DAR on a storage interrupt`.
 
 use std::collections::BTreeMap;
 
@@ -231,7 +216,7 @@ impl Walk<'_> {
 /// that it sits at.
 ///
 /// A word that runs in real mode goes on at the real address of its next
-/// word or target, so the walk steps each word there.
+/// word or target.
 fn real_words(code: &Code, address: u64) -> Vec<(u64, u32)> {
     code.real_aliases(address)
         .flat_map(|alias| code.words_at(alias).map(move |raw| (alias, raw)))
@@ -337,7 +322,7 @@ fn branch(
         .flat_map(|target| direct_reach(address, target))
         .map(|next| (next, held, inner.clone()))
         .collect();
-    // A call falls through only when its branch is not taken, so the word
+    // A call falls through only when its branch is not taken. The word
     // after it runs with the caller's stack.
     if falls_through(bo, link) && (!calls_routine || !is_unconditional(bo)) {
         let Some(not_taken) = fall_through(code, address, held, &calls) else {
@@ -558,7 +543,7 @@ impl Uses {
             I::Twi { ra, .. } | I::Tdi { ra, .. } => escape(gpr_bit(ra)),
             // [CBE-Handbook p:738 s:A.2.4.1] The PPE does not implement `popcntb`.
             // [CBE-Handbook p:739 s:A.2.4.1] An attempt to execute `popcntb` causes an illegal instruction exception.
-            // The handler need not write RA, so a held RA can keep the
+            // The handler need not write RA, and a held RA then keeps the
             // constant past the word.
             I::Popcntb { ra, rs } => escape(gpr_bit(ra) | gpr_bit(rs)),
             _ => escape(super::constants::computed_from(decoded)?.1),

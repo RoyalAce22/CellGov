@@ -1,15 +1,15 @@
 //! The values of a lost register that a loop steps by one constant: a
 //! residue class of the dropped constants.
 //!
-//! A word that adds the step `s` to a value `d` gives `d + s`. A loop can
-//! add `s` any number of times, and 64-bit sums wrap. So a register that
-//! holds `d`, and that only words which add `s` change, can hold each
-//! `d + k * s` with `k` from 0. These are the values with the low-order
-//! `t` bits of `d`, where `t` is the number of trailing zero bits of `s`.
-//! The scan reads no condition that ends a loop, other than the CTR count
-//! of a counted loop. So for any other loop it bounds no count of passes,
-//! and the class holds each value of the register. For a counted loop,
-//! [`Residue::exact`] gives the word at each value that the count allows.
+//! A register that holds `d`, and that only words which add the step `s`
+//! change, can hold each wrapped 64-bit sum `d + k * s` with `k` from 0.
+//! These are the values with the low-order `t` bits of `d`, where `t` is
+//! the number of trailing zero bits of `s`.
+//!
+//! The scan bounds the passes of a counted loop only, by its CTR count.
+//! For any other loop the class holds each value of the register. For a
+//! counted loop, [`Residue::exact`] gives the word at each value that the
+//! count allows.
 //!
 //! [PPC-Book1 p:51 s:3.3.8] `addi` and `addis` add EXTS(SI) or EXTS(SI || 0x0000) to RA, or to 0 when RA is 0.
 //! [PPC-Book1 p:15 s:1.12.2] Effective address arithmetic wraps from 2^64 - 1 to 0 in 64-bit mode, and from 2^32 - 1 to 0 in 32-bit mode.
@@ -18,20 +18,17 @@ use crate::hypercall_cfg::Code;
 
 /// The most low-order bits that a [`Residue`] keeps.
 ///
-/// An indirect branch in 32-bit mode uses only the low-order 32 bits of
-/// its target, and a real alias differs only in EA bits 0 and 1. Neither
-/// changes the low-order 32 bits. So each word that a branch to a value
-/// of the class can enter, in each mode, is a word of the class.
+/// A branch in 32-bit mode and a real alias keep the low-order 32 bits of
+/// the target. So each word that a branch to a value of the class can
+/// enter, in each mode, is a word of the class.
 ///
-/// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
-/// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Branch target address` and `Real addressing mode`.
 const KEPT_BITS: u32 = 32;
 
 /// The fewest low-order bits that a [`Residue`] needs.
 ///
-/// An indirect branch ignores bits 62 and 63 of its target. So a class
-/// of fewer bits holds each word of the code, and gives the bound nothing
-/// that a lost value does not give.
+/// A class of fewer bits holds each word of the code, so it gives the
+/// bound nothing that a lost value does not give.
 ///
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00, and `bcctr` reaches CTR0:61 || 0b00.
 const FEWEST_BITS: u32 = 3;

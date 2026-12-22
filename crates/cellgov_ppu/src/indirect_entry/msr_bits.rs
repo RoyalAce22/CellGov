@@ -44,12 +44,10 @@ impl MsrBits {
     /// Whether a word that writes MSR from the value leaves MSR\[IR\] as
     /// it was.
     ///
-    /// The value holds MSR\[IR\] and MSR\[PR\]. Each word that writes MSR
-    /// sets MSR\[IR\] from the OR of both bits, and an interrupt sets both
-    /// bits to 0. So MSR\[PR\] at 1 comes only with MSR\[IR\] at 1, and the
-    /// OR of the two bits is MSR\[IR\].
+    /// MSR\[PR\] is 1 only when MSR\[IR\] is 1. The OR of the two kept bits
+    /// is then MSR\[IR\].
     ///
-    /// [PPC-Book3 p:65 s:5.5] Figure 35: each interrupt sets MSR\[IR\] to 0, and sets MSR\[PR\] to 0.
+    /// Facts: `docs/reference/facts/hw/ppu_branch.md`, section `MSR bits on an interrupt`.
     pub(super) fn keeps_ir(self) -> bool {
         self.kept & IR_SOURCES == IR_SOURCES
     }
@@ -57,12 +55,10 @@ impl MsrBits {
     /// Whether a word that writes MSR from the value leaves MSR\[SF\] as
     /// it was.
     ///
-    /// The value holds MSR\[SF\] and MSR bit 1. Each word that writes MSR
-    /// sets MSR\[SF\] from the OR of both bits, and an interrupt sets
-    /// MSR\[SF\] to 1. So MSR bit 1 at 1 comes only with MSR\[SF\] at 1.
+    /// MSR bit 1 is 1 only when MSR\[SF\] is 1. The OR of the two kept bits
+    /// is then MSR\[SF\].
     ///
-    /// [PPC-Book3 p:13 s:2.3] `rfid` places the OR of SRR1 bits 0 and 1 into MSR\[SF\], and SRR1 bit 1 into MSR bit 1.
-    /// [PPC-Book3 p:65 s:5.5] Each interrupt sets MSR\[SF\] to 1.
+    /// Facts: `docs/reference/facts/hw/ppu_branch.md`, section `MSR bits on an interrupt`.
     pub(super) fn keeps_sf(self) -> bool {
         self.kept & SF_SOURCES == SF_SOURCES
     }
@@ -71,8 +67,7 @@ impl MsrBits {
 /// The [`MsrBits`] of each GPR and of SRR1 on one path.
 ///
 /// The scan takes an interrupt and its return to leave MSR and every
-/// register as they were, as it does for each constant that it keeps
-/// across a word.
+/// register as they were.
 #[derive(Debug, Clone, Default)]
 pub(super) struct MsrValues {
     gprs: [MsrBits; 32],
@@ -111,9 +106,8 @@ impl MsrValues {
     ///   source that it ORs with itself;
     /// - `andc` with a constant second source clears its bits.
     ///
-    /// A word that writes MSR, a call and an `sc` can change MSR, so each
-    /// forgets which bits hold MSR. A call and an `sc` can also write each
-    /// GPR and SRR1.
+    /// A word that writes MSR forgets which bits hold MSR. A word of
+    /// [`changes_every_register`] forgets every bit.
     ///
     /// [PPC-Book3 p:23 s:3.4] `mfmsr` places the MSR into RT.
     /// [PPC-Book1 p:66 s:3.3.11] `ori` ORs RS with 0x0000 || UI, and `oris` ORs RS with UI || 0x0000, into RA.

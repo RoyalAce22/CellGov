@@ -16,15 +16,12 @@ use crate::instruction::PpuInstruction;
 /// The largest number of constants that the flow keeps for one GPR, or
 /// for LR, at a join word whose bound [`Bounds`] does not raise.
 ///
-/// When the paths to a join word bring more constants than its bound in
-/// a register, the join keeps the constants that it holds. It marks the
-/// register as lost: the register can also hold a constant that the flow
-/// dropped. So a loop that steps a constant adds a finite number of
-/// constants, and the flow ends.
+/// Past the bound, the join keeps the constants of the register and marks
+/// it as lost, as [`Brought::join`] does. The bound makes a loop that
+/// steps a constant end the flow.
 ///
-/// A dropped constant can be the address that a later `bcctr`, `bclr` or
-/// `rfid` reaches. So each of these can reach an address that the scan
-/// does not know:
+/// A dropped constant can be the target of a later indirect branch. So
+/// each of these can reach an address that the scan does not know:
 /// - a CTR copied from a lost GPR;
 /// - a lost LR at a `bclr`;
 /// - a lost SRR0 at an `rfid`.
@@ -222,10 +219,9 @@ struct Admitted<'b> {
 impl Admitted<'_> {
     /// Whether the `bdnz` can bring `constant` back to the head in `gpr`.
     ///
-    /// The head holds the value `e` that the path into the loop brought,
-    /// plus `j` steps, with `j` below the count. So the `bdnz` brings back
-    /// only `e + j * step`, with `j` from 1 and below the count. No pass
-    /// gives any other constant.
+    /// The `bdnz` brings back only `e + j * step`, where `e` is a constant
+    /// that a path into the loop brought and `j` is from 1 and below the
+    /// count.
     ///
     /// These cases admit each constant:
     /// - a GPR that the loop does not step;
@@ -286,8 +282,8 @@ fn join_limited(own: &mut Value, value: &Value, limit: usize) -> Joined {
 /// The number of constants that the join of `own` and `value` holds, or
 /// `limit + 1` when it holds more than `limit`.
 ///
-/// The count does not build the join, so a join that overflows costs no
-/// allocation. The count stops when the join overflows.
+/// The count builds no join, so it allocates nothing, and it stops at
+/// `limit + 1`.
 fn joined_len(own: &Value, value: &Value, limit: usize) -> usize {
     let over = limit + 1;
     let room = over.saturating_sub(own.constants().len());
@@ -303,10 +299,9 @@ fn joined_len(own: &Value, value: &Value, limit: usize) -> usize {
 /// The target of the word `raw` at `address` when it is a direct branch
 /// that brings the GPRs and LR to its target unchanged.
 ///
-/// The flow does not follow a call into its routine, so the routine gets
-/// no constant of the caller. A `b` or a `bc` that links to the next word
-/// writes LR on the taken path too. Its target is the next word, so its
-/// fall-through brings the constants there.
+/// A call gives `None`: the flow does not follow it into its routine. A
+/// branch that links to the next word gives `None`: it writes LR, and its
+/// fall-through brings the constants to the next word.
 ///
 /// [PPC-Book1 p:24 s:2.4] `b` and `bc` reach CIA + EXTS(displacement), or EXTS(displacement) when AA = 1.
 /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR, so r2 at the target is r2 at the branch.
@@ -329,10 +324,9 @@ fn taken(address: u64, raw: u32) -> Option<u64> {
 /// - the next word, when the word can fall through;
 /// - each join word of the target of the word, as [`taken`] gives it.
 ///
-/// The flow joins the constants of each path to a join word, and
-/// continues until no join word changes. Each register of a join word
-/// only grows, to at most its bound of constants and a lost mark with at
-/// most one origin for each drop, so the flow ends.
+/// The flow joins the constants of each path to a join word until no
+/// join word changes. Each register of a join word only grows, up to its
+/// bound and one origin for each drop, so the flow ends.
 ///
 /// A path goes only through the words of a [`Reach`] set. A word of the
 /// set whose word before is not in the set also starts a path: a join
@@ -340,20 +334,17 @@ fn taken(address: u64, raw: u32) -> Option<u64> {
 /// constant.
 ///
 /// A call or an indirect branch takes SRR0, SRR1, HSRR0 and HSRR1 to a
-/// word that no path of the flow goes to from it. So the flow joins their
-/// lost marks at each such word into one carried mark, as
-/// [`Self::enter_carried`] gives it back. The carried mark only grows, so
+/// word that no path of the flow goes to. The flow joins their lost marks
+/// at each such word into one carried mark, which
+/// [`Self::enter_carried`] gives back. The carried mark only grows, so
 /// the runs end.
 ///
-/// An interrupt takes to its vector the SRR pair or the HSRR pair that it
-/// does not set. Such an interrupt can come before each word. So the flow
-/// joins the four marks of each word into one interrupted mark, which
-/// each word of the entries takes.
+/// An interrupt can come before each word, and it takes to its vector
+/// the SRR pair or the HSRR pair that it does not set. So the flow joins
+/// the four marks of each word into one interrupted mark, which each
+/// word of the entries takes.
 ///
-/// [PPC-Book3 p:73 s:5.5.13] A System Call interrupt sets SRR0 and SRR1 only; it leaves HSRR0 and HSRR1 unchanged.
-/// [PPC-Book3 p:72 s:5.5.11] A Decrementer interrupt occurs with MSR\[EE\] = 1 and sets SRR0 and SRR1.
-/// [PPC-Book3 p:72 s:5.5.12] A Hypervisor Decrementer interrupt sets HSRR0 and HSRR1.
-/// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
+/// Facts: `docs/reference/facts/hw/ppu_branch.md`, sections `Interrupts and the save-restore registers` and `Real addressing mode`.
 pub(super) struct JoinFlow<'a> {
     words: &'a JoinWords<'a>,
     tocs: &'a WordTocs,
@@ -570,8 +561,7 @@ impl<'a> JoinFlow<'a> {
     }
 
     /// Whether control can enter the word at `position` from a path that
-    /// the flow does not follow, so that each GPR and LR there can hold a
-    /// value for which the scan keeps no constant and no lost mark.
+    /// the flow does not follow, as [`Self::entries`] states.
     fn enters_unheld(&self, position: (usize, usize)) -> bool {
         self.entries.contains(position.0, position.1)
     }
@@ -592,9 +582,8 @@ impl<'a> JoinFlow<'a> {
     /// - the mark names each of its drops, and each dropped only TOCs;
     /// - no word stepped a dropped constant on the way.
     ///
-    /// The bound names each such TOC, because each is a doubleword of the
-    /// file bytes. So the register adds no value that the bound does not
-    /// hold.
+    /// Such a register adds no value to the bound, because the bound names
+    /// each TOC that a descriptor gives.
     pub(super) fn holds_only_tocs(&self, origins: &Origins) -> bool {
         !origins.has_more()
             && !origins.is_stepped()
@@ -659,11 +648,10 @@ impl<'a> JoinFlow<'a> {
 
     /// The low-order bits that each value of the drop `record` shares.
     ///
-    /// Each value of a counted drop is a constant that a path into its
-    /// loop brought, plus `j` steps of the loop. Its values share only the
-    /// low-order bits that those constants and their sums with one step
-    /// share. The result is `None` when the record of those constants
-    /// does not hold them all.
+    /// For a counted drop, these are the bits that the constants of the
+    /// paths into its loop and their sums with one step share. The result
+    /// is `None` when the record of those constants does not hold them
+    /// all.
     fn congruence(&self, record: &DropRecord) -> Option<Congruence> {
         let Some(drop) = record.counted else {
             return Some(record.brought);
@@ -765,10 +753,8 @@ impl<'a> JoinFlow<'a> {
     /// steps. Gives each such GPR the mark that [`Origins::entering`]
     /// gives.
     ///
-    /// Only the `bdnz` branches to the head, so such a path enters the
-    /// loop. The values of a counted drop hold the sums of one run of the
-    /// loop only. When the recorded constants grow, the flow queues the
-    /// head again, because the `bdnz` admits more constants.
+    /// When the recorded constants grow, the flow queues the head again,
+    /// because the `bdnz` then admits more constants.
     fn enter_counted(&mut self, slot: usize, constants: &mut Constants, work: &mut Worklist) {
         let Some(counted) = self.counted(slot) else {
             return;
@@ -1300,8 +1286,7 @@ fn counted_loops<'e>(
 ///
 /// The word after the last word of a segment can be the first word of
 /// another segment. In 32-bit mode the word at 0 also follows the word at
-/// 0xFFFF_FFFC. The flow joins into each such word the constants after the
-/// word that falls through.
+/// 0xFFFF_FFFC.
 ///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode the effective address arithmetic wraps from 2^32 - 1 to 0.
 fn fall_throughs(code: &Code) -> Vec<Branch> {

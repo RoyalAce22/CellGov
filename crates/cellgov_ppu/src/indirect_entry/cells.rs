@@ -1,9 +1,7 @@
 //! The cells of CR, XER, the SPRs and the VRs that the census scan keeps
 //! a lost mark in, and how each word writes and reads them.
 //!
-//! A word writes only the cells of the bits that it writes. So a compare
-//! of a lost GPR into one CR field leaves the other fields, XER and the
-//! SPRs without a mark.
+//! A word writes only the cells of the bits that it writes.
 
 use super::constants::{computed_from, gpr_bit, SprMove};
 use super::fp_vector::address_into_vector;
@@ -23,10 +21,9 @@ const CELL_COUNT: usize = 12;
 ///   follow on its own, the MSR and the SLB;
 /// - cell 11: each VR and VSCR.
 ///
-/// Cell 10 is one cell for all of its registers, so a move out of any of
-/// them takes the mark, also through an SPR alias. Cell 11 is one cell
-/// for the same reason, so a vector word that moves a value between these
-/// registers keeps the mark.
+/// A move out of any register of cell 10, also through an SPR alias,
+/// takes the mark of the cell. A vector word that moves a value between
+/// the registers of cell 11 keeps the mark.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Cells(u16);
 
@@ -147,10 +144,9 @@ impl CellWrite {
 /// - each other move into a register writes a part of cell 10;
 /// - each word of [`flag_writes`].
 ///
-/// The reference console ran `mtocrf` with FXM values that do not have
-/// exactly one bit set. On each, the PPE wrote only the leftmost field
-/// that FXM selects, and no field for an FXM of 0. So an `mtocrf` leaves
-/// each field that FXM does not select unchanged.
+/// On the reference console, an `mtocrf` whose FXM does not have exactly
+/// one bit set writes at most the leftmost field that FXM selects. It
+/// leaves each field that FXM does not select unchanged.
 ///
 /// [PPC-Book1 p:124 s:5.1.1] When FXM has exactly one bit set, `mtocrf` places RS into CR field n; otherwise the contents of CR are undefined.
 /// [PPC-Book1 p:32 s:3.2.2] An `mtspr` to XER sets SO and OV from the values that it supplies.
@@ -187,9 +183,8 @@ pub(super) fn cell_writes(decoded: &PpuInstruction, moved: Option<SprMove>) -> [
 /// The cells that `decoded` moves into a GPR, for a word that the scan's
 /// move table gives as a move out of CR or an SPR.
 ///
-/// `mfocrf` takes each CR field. The PPE places the whole CR into RT for
-/// each FXM that the reference console ran, and the documents leave the
-/// other fields undefined.
+/// `mfocrf` takes each CR field. On the reference console it places the
+/// whole CR into RT for each FXM that ran.
 ///
 /// [PPC-Book1 p:83 s:3.3.13] `mfcr` places CR into RT 32:63.
 /// [PPC-Book1 p:82 s:3.3.13] `mfspr` of XER places XER into RT.
@@ -235,8 +230,7 @@ pub(super) fn computed_cells(decoded: &PpuInstruction) -> Cells {
 ///   these comes from the sources of the result, and CR0 also from
 ///   XER\[SO\].
 ///
-/// The PPE does not implement `mcrxr`. The bound keeps the path after it,
-/// because a handler can emulate it.
+/// The PPE does not implement `mcrxr`. A handler can emulate it.
 ///
 /// [PPC-Book1 p:60 s:3.3.9] A compare sets the CR field BF from a comparison of RA with SI, UI or RB, and copies XER\[SO\] into bit 3 of the field.
 /// [PPC-Book2 p:25 s:3.3] `stwcx.` and `stdcx.` set CR0 to 0b00 || n || XER\[SO\], with n from whether the reservation address is the real address of EA = (RA|0) + (RB).
@@ -285,8 +279,8 @@ pub(super) fn flag_writes(decoded: &PpuInstruction) -> [CellWrite; 3] {
 /// The writes of the word `decoded` of [`computed_from`] into XER\[CA\],
 /// XER\[OV\] and XER\[SO\], and CR0.
 ///
-/// XER\[SO\] stays set once a word sets it, so a write with OE = 1 writes
-/// a part of its cell.
+/// A write with OE = 1 writes a part of its cell, because XER\[SO\] stays
+/// set once a word sets it.
 ///
 /// [PPC-Book1 p:51 s:3.3.8] `addic`, `addic.`, `subfic`, `addc`, `subfc`, `adde`, `subfe`, `addme`, `subfme`, `addze` and `subfze` always set CA from the carry of the result.
 /// [PPC-Book1 p:79 s:3.3.12.2] `sradi` and `srawi` set CA from RS and the bits that they shift out.
@@ -327,8 +321,8 @@ fn computed_flag_writes(decoded: &PpuInstruction) -> [CellWrite; 3] {
 ///   the GPRs of its EA;
 /// - a vector compare with Rc = 1 writes CR6 from cell 11.
 ///
-/// A write of one VR leaves the other VRs as they are, so the first write
-/// is a part write.
+/// The first write is a part write, because a write of one VR leaves the
+/// other VRs as they are.
 ///
 /// [AltiVec-PEM p:6-18 s:6.2] `lvsl` places a vector computed from sh = EA\[28:31\] into VD.
 /// [AltiVec-PEM p:6-54 s:6.2] `vcmpequb.` sets CR\[24:27\] to t || 0b0 || f || 0b0 from the elements of VD.
@@ -349,7 +343,7 @@ pub(super) fn vector_write(decoded: &PpuInstruction) -> CellWrite {
 struct FlagBits {
     /// The word sets XER\[CA\].
     ca: bool,
-    /// The word has OE = 1, so it sets XER\[OV\] and can set XER\[SO\].
+    /// The word has OE = 1: it sets XER\[OV\] and can set XER\[SO\].
     oe: bool,
     /// The word sets CR0.
     rc: bool,

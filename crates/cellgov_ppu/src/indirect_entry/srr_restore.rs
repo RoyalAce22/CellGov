@@ -11,14 +11,9 @@
 //! leave SRR0 and SRR1 as the interrupt saved them.
 //!
 //! The census takes an `rfid` to resume an interrupted word in the mode
-//! of that word when these hold the interrupted context:
-//! - each bit of SRR0;
-//! - MSR\[IR\] and MSR\[PR\] of SRR1.
-//!
-//! The census already takes an interrupt and its return to leave
-//! MSR\[IR\] as it was, and this premise applies the same rule to a frame
-//! restore and to the return of a handler. It misses code that writes
-//! SRR1 with MSR\[IR\] at 0 where the scan does not see the write:
+//! of that word when [`SrrRestore::restores_context`] holds. This misses
+//! code that writes SRR1 with MSR\[IR\] at 0 where the scan does not see
+//! the write:
 //! - a context frame that the kernel builds itself;
 //! - a write on a path that enters a join before the `rfid` by a branch.
 
@@ -32,8 +27,7 @@ use crate::instruction::{spr_number, PpuInstruction};
 /// hold the interrupted SRR1.
 ///
 /// A copy of SRR0 holds no bit of the interrupted SRR1, and a copy of
-/// SRR1 holds no bit of the interrupted SRR0. So a move of such a copy
-/// into the other register writes that register.
+/// SRR1 holds no bit of the interrupted SRR0.
 ///
 /// [PPC-Book3 p:21 s:3.4] `mfspr` places the SPR that its SPR field names into RT.
 /// [PPC-Book3 p:19 s:3.4] `mtspr` copies RS into the SPR that its SPR field names.
@@ -100,9 +94,8 @@ impl SrrRestore {
     /// The value at a join that the path of `self` reaches by a
     /// fall-through.
     ///
-    /// The census takes each other path into the join to leave SRR0 and
-    /// SRR1 as the interrupt saved them. So the join keeps the SRR bits of
-    /// the fall-through path, and no GPR bit.
+    /// The join keeps the SRR bits of the fall-through path, and no GPR
+    /// bit.
     pub(super) fn at_join(self) -> Self {
         Self {
             gprs: [GprBits::NONE; 32],
@@ -125,8 +118,7 @@ impl SrrRestore {
     /// `constant` gives the one constant of a GPR before the word, when
     /// the scan keeps exactly one.
     ///
-    /// A call and an `sc` can write each GPR, SRR0 and SRR1, so each
-    /// forgets every bit.
+    /// After a call or an `sc`, no bit holds the interrupted context.
     ///
     /// [PPC-Book3 p:73 s:5.5.13] A System Call interrupt sets SRR0 and SRR1.
     /// [PPC-Book3 p:19 s:3.4] `mtspr` copies RS into the SPR that its SPR field names.
@@ -191,7 +183,7 @@ impl SrrRestore {
     /// - a doubleword load, and a word load that fills the high word with
     ///   0, give each bit of RT, as a bit of SRR0 or of SRR1;
     /// - `ori` and `oris` keep the bits of RS outside their immediate;
-    /// - `mr` keeps each bit of RS;
+    /// - `mr`, and `or` with RS = RB, keep each bit of RS;
     /// - `andc` with a constant second source keeps the bits of RS
     ///   outside that constant;
     /// - `rlwimi` keeps the bits of RA outside its mask.

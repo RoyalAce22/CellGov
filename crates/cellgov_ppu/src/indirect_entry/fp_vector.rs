@@ -2,15 +2,8 @@
 //! out of the FPRs, the VRs, FPSCR and VSCR.
 //!
 //! The CTR flow keeps one mark for all of these registers. A copy gets
-//! into one of them in these ways:
-//! - a floating-point or vector load of a stack slot that holds a copy;
-//! - a vector word that places bits of its EA into a VR, when a GPR of
-//!   the EA holds a copy.
-//!
-//! A copy gets back into a GPR in these ways:
-//! - a floating-point or vector store, and then a load into a GPR;
-//! - a word that sets a CR field from these registers, and then a move
-//!   out of CR.
+//! out of them only through a store and a load, or through a CR field
+//! that [`cr_writes`] gives.
 //!
 //! [PPC-Book1 p:86 s:4.2] The floating-point instructions move data between storage and the FPRs, and the computational ones place status information into FPSCR.
 //! [AltiVec-PEM p:2-1 s:2.1] The VRs are separate from the GPRs and the FPRs, and only the vector loads and stores move data between storage and the VRs.
@@ -23,10 +16,9 @@ use crate::instruction::PpuInstruction;
 /// The bytes that a vector load or store can reach, as a slot from its
 /// EA.
 ///
-/// The word aligns EA down within the quadword that holds the byte at
-/// EA, and the flow does not know the alignment of EA. So the word
-/// reaches bytes from 15 below EA to 15 above it, and the flow can place
-/// no byte that it surely writes.
+/// The flow does not know the alignment of EA. The span holds each byte
+/// from 15 below EA to 15 above it, and holds no byte that the word
+/// surely writes.
 ///
 /// [AltiVec-PEM p:6-21 s:6.2] `lvx` loads the quadword at EA = ((RA|0) + (RB)) & ~0xF.
 /// [AltiVec-PEM p:6-28 s:6.2] `stvx` stores VS into the quadword at EA = ((RA|0) + (RB)) & ~0xF.
@@ -43,10 +35,6 @@ pub(super) enum Access {
 
 /// The access of a vector load or store with its RA and RB, or `None`
 /// for any other word.
-///
-/// A vector load or store has no displacement. So the flow places its
-/// EA on the stack only when RA is 0 and RB holds an address that the
-/// flow places, such as r1.
 ///
 /// [AltiVec-PEM p:6-21 s:6.2] `lvx` computes EA from (RA|0) + (RB).
 pub(super) fn vector_access(decoded: &PpuInstruction) -> Option<(Access, u8, u8)> {
@@ -78,12 +66,6 @@ pub(super) fn vector_access(decoded: &PpuInstruction) -> Option<(Access, u8, u8)
 /// The GPRs whose bits `decoded` places into its VR through its EA, as a
 /// mask with bit `n` set for GPR `n`.
 ///
-/// These words place bits of EA into the VR:
-/// - `lvsl` and `lvsr` compute the VR from EA\[28:31\];
-/// - an element load places its element at the position that EA\[28:31\]
-///   gives;
-/// - `lvlx` and `lvrx` place their bytes at a position that EA gives.
-///
 /// [AltiVec-PEM p:6-18 s:6.2] `lvsl` places a vector computed from sh = EA\[28:31\] into VD.
 /// [AltiVec-PEM p:6-20 s:6.2] `lvsr` places a vector computed from sh = EA\[28:31\] into VD.
 /// [AltiVec-PEM p:6-14 s:6.2] `lvebx` loads the byte at EA into byte EA\[28:31\] of VD.
@@ -111,11 +93,7 @@ pub(super) fn address_into_vector(decoded: &PpuInstruction) -> u32 {
 
 /// The CR fields that `decoded` sets from the FPRs, the VRs or FPSCR.
 ///
-/// These words set CR fields:
-/// - `fcmpu` and `fcmpo` set field BF;
-/// - `mcrfs` sets field BF from a field of FPSCR;
-/// - a floating-point word with Rc = 1 sets CR1 from FPSCR;
-/// - a vector compare with Rc = 1 sets CR6.
+/// A floating-point word with Rc = 1 sets CR1.
 ///
 /// [PPC-Book1 p:119 s:4.6.7] `fcmpu` and `fcmpo` place the result of the compare into CR field BF.
 /// [PPC-Book1 p:120 s:4.6.8] `mcrfs` copies FPSCR field BFA into CR field BF.

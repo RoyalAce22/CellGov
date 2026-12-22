@@ -2,13 +2,11 @@
 //! bound.
 //!
 //! Data in a code segment, such as a string or a table, decodes as
-//! instructions. Control does not reach a word of data at run time. So
-//! the constants, the CTR and LR values and the switches of its decoded
-//! form are not values of the code. The bound takes these only from the
-//! words of this set.
+//! instructions that control never reaches. The bound takes constants,
+//! CTR and LR values and switches only from the words of this set.
 //!
 //! A word is in the set when control can get to it from a start by
-//! these steps, which the hypercall walk takes backward:
+//! these steps:
 //! - a fall-through: from each word except a `b`, `bc`, `bclr` or `bcctr`
 //!   that branches always and does not link. A call falls through to the
 //!   word where its routine returns;
@@ -21,17 +19,13 @@
 //! - each value that a load of 1, 2, 4 or 8 bytes at any address of the
 //!   file bytes gives, in either byte order, with zero and with sign
 //!   extension. Such a value can name a code address that the bound does
-//!   not record yet, for example at an address that is not word-aligned.
-//!   These values add no word to the bound;
+//!   not record yet. These values add no word to the bound;
 //! - every word, when a `bcctr`, `bclr` or `rfid` that the bound lost can
 //!   enter any word.
 //!
-//! For each start and each step, the set holds the word at the address
-//! with bits 62 and 63 at 0 and the word at its low-order 32 bits. It
-//! also holds each word at the real address of these two. So it holds
-//! each word that control can get to in real mode or in 32-bit mode,
-//! also after a switch to 32-bit mode or with MSR\[SF\] at 0 in real
-//! mode.
+//! For each start and each step, the set holds each word that [`spread`]
+//! gives. The set covers real mode and 32-bit mode, also after a switch
+//! to 32-bit mode or with MSR\[SF\] at 0 in real mode.
 //!
 //! [PPC-Book1 p:24 s:2.4] `b` and `bc` reach CIA + EXTS(displacement), or EXTS(displacement) when AA = 1.
 //! [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.

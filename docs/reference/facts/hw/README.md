@@ -16,6 +16,7 @@ form of a page.
 | [mfc.md](mfc.md) | The MFC: its command queue, its commands and its transfer times. |
 | [ohci.md](ohci.md) | The OHCI USB host controllers. |
 | [ppu.md](ppu.md) | The PPE core: the time base, the MSR, the SPRs, the MMU and floating point. |
+| [ppu_branch.md](ppu_branch.md) | The PPE branch targets, real addressing mode, and the MSR and save-restore registers on an interrupt. |
 | [ppu_storage.md](ppu_storage.md) | The PPE storage subsystem: the L1 and L2 caches, the ERAT, the prefetch engine, the store queues and the barriers. |
 | [ppu_timing.md](ppu_timing.md) | The PPE instruction pipeline: fetch, the execution units, microcode, the two threads and the system call path. |
 | [rsx.md](rsx.md) | The RSX command stream: the command headers and the semaphore and report methods. |
