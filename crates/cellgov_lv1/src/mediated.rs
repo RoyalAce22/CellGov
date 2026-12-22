@@ -15,8 +15,8 @@
 //! - +1832 can be set. With +1833 clear, it changes the take only on the
 //!   path of a negative decrementer.
 //! - +1826 is clear. It asks the thread to switch to another lv1
-//!   context, and CellGov's hypervisor runs one context on each hardware
-//!   thread.
+//!   context. CellGov's hypervisor runs one context on each hardware
+//!   thread, so it makes no such request.
 //!
 //! Facts: `docs/reference/facts/lv1/dispatch.md`, section `The external interrupt handler`.
 

@@ -5,8 +5,8 @@
 //! external interrupt handler calls the function that the IIC object
 //! gives for the interrupt's source. lv1's poll of the device interrupt
 //! controller, the function for source 11, gives a bound outlet its
-//! event; see [`cellgov_ps3_abi::lv1::end_of_interrupt`]. No image read
-//! gives these facts:
+//! event; see `docs/reference/facts/lv1/interrupt.md`, section
+//! `A device interrupt's node`. No image read gives these facts:
 //! - the source that a device interrupt has at the IIC, and so which
 //!   function the IIC object gives for it;
 //! - which hardware thread the IIC sends a device interrupt to.

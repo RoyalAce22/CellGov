@@ -41,10 +41,10 @@ pub const LV1_BAD_OPTION: i64 = -18;
 pub const LV1_IMPLEMENTATION_LIMITATION: i64 = -19;
 /// `LV1_NOT_IMPLEMENTED`.
 ///
-/// lv1 returns this for a hypercall number past the end of its table,
-/// and for a number whose table entry is the invalid-call function; see
-/// [`super::dispatch::UNKNOWN_HYPERCALL_R3`] and
-/// [`super::table::INVALID_HYPERCALL_R3`] for the derivations.
+/// lv1 returns this for a hypercall number past the end of its table
+/// ([`super::dispatch::UNKNOWN_HYPERCALL_R3`]), and for a number whose
+/// table entry is the invalid-call function
+/// ([`super::table::INVALID_HYPERCALL_R3`]).
 pub const LV1_NOT_IMPLEMENTED: i64 = -20;
 /// `LV1_INVALID_CLASS_ID`.
 pub const LV1_INVALID_CLASS_ID: i64 = -21;

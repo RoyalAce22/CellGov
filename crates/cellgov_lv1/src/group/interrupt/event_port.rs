@@ -406,7 +406,9 @@ pub(crate) struct DestructState<'a> {
 ///   [`raise::clear`];
 /// - the removal of the port, whose id the hypervisor keeps as released.
 ///
-/// See [`cellgov_ps3_abi::lv1::event_port`] for lv1's steps. r3 gets
+/// See `docs/reference/facts/lv1/interrupt.md`, sections
+/// `destruct_event_receive_port` and `The destroy function of a port`,
+/// for lv1's steps. r3 gets
 /// [`EVENT_PORT_DESTRUCT_NO_ENTRY_R3`], with r4 to r10 cleared, when r3
 /// names one of these:
 /// - an irq outlet;

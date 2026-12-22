@@ -17,11 +17,10 @@ pub const LPAR_ID_PME: u64 = 1;
 
 /// The partition the game OS, and so the LV2 kernel, runs in.
 ///
-/// Source: [PS3DEVWIKI-HV-RE s:Enabling_WLAN_Gelic_On_FAT]. The page
-/// says that the system manager enables the network control interface
-/// for LPAR 2 while GameOS boots. It sets the bit whose position is the
-/// LPAR id. The repository dump [PS3DEVWIKI-REPO s:3.41_GameOS] agrees:
-/// it holds the `ss.laid` node with LPAR 2 as its third key word.
+/// Source: [PS3DEVWIKI-HV-RE s:Enabling_WLAN_Gelic_On_FAT].
+///
+/// Facts: `docs/reference/facts/lv1/partition.md`, section
+/// `The logical partition ids`.
 pub const LPAR_ID_GAME_OS: u64 = 2;
 
 /// The command that the kernel's `shutdown_logical_partition` wrapper

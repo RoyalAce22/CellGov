@@ -8,33 +8,19 @@
 //! and read with `cellgov dev disasm`. The repository holds no byte of
 //! lv1, only these facts.
 //!
-//! The handler returns these registers:
-//! - r3 is 0, `LV1_SUCCESS` [OFW-4.93 lv1 a:0x2E9024].
-//! - r4 is the doubleword at +72 of the logical PPE object that the
-//!   caller's lv1 context names at HSPRG0 - 0x67F0. The handler
-//!   loads it at [OFW-4.93 lv1 a:0x2E8FA8-0x2E8FC0] and stores it in the return slot
-//!   of r4, HSPRG0 - 0x6A38, at [OFW-4.93 lv1 a:0x2E8FC4].
-//! - r5 to r10 are 0. The handler writes no other return slot, and the
-//!   vector's entry zeroes the slots [OFW-4.93 lv1 a:0x0C08].
+//! The handler returns 0, `LV1_SUCCESS`, in r3, the logical PPE id in r4,
+//! and 0 in r5 to r10.
 //!
-//! The doubleword at +72 is the object's id in its partition's object
-//! table:
-//! - The object constructor at [OFW-4.93 lv1 a:0x2CC64C] gives the
-//!   table's allocator [OFW-4.93 lv1 a:0x2CA258] the address of +72
-//!   [OFW-4.93 lv1 a:0x2CC6E0] [OFW-4.93 lv1 a:0x2CC6EC]. The allocator
-//!   takes the first free id of the table.
-//! - The logical PPE constructor at [OFW-4.93 lv1 a:0x2E0DF8] calls it at
-//!   [OFW-4.93 lv1 a:0x2E0E58].
-//! - The constructor has two callers, [OFW-4.93 lv1 a:0x2E7D94] and
-//!   [OFW-4.93 lv1 a:0x2E854C]. The first is in
-//!   [OFW-4.93 lv1 a:0x2E7754], which takes a partition that already
-//!   exists from its argument [OFW-4.93 lv1 a:0x2E796C]. The function
-//!   [OFW-4.93 lv1 a:0x2994D8] calls [OFW-4.93 lv1 a:0x2E7754], and the
-//!   table entry at [OFW-4.93 lv1 a:0x35F780] pairs the number 5 with its
-//!   function descriptor.
+//! The logical PPE id is the id of the logical PPE object in its
+//! partition's object table. The table's allocator takes the first free
+//! id of the table. The partition's other objects decide the id, and no
+//! image read gives it. The repository gives it; see
+//! [`game_os_logical_ppe_id`].
 //!
-//! So the partition's other objects decide the id, and no image read
-//! gives it. The repository gives it; see [`game_os_logical_ppe_id`].
+//! Facts: `docs/reference/facts/lv1/partition.md`, sections
+//! `get_logical_ppe_id` and `The logical PPE id`. The allocator's choice
+//! of the first free id is in `docs/reference/facts/lv1/interrupt.md`,
+//! section `The port id`.
 
 use super::partition::LPAR_ID_GAME_OS;
 use super::repository::{field, first_field, lookup, RepositoryKey};
@@ -91,13 +77,10 @@ pub const LOGICAL_PPE_RECORD_CAPTURE: &str = "lv2_logical_ppe_record";
 /// firmware version `firmware`, or `None` when no source gives it.
 ///
 /// The id is the first value of [`GAME_OS_PU_ID_NODE`]. The PU id and the
-/// logical PPE id are one id: Linux
-/// `arch/powerpc/platforms/ps3/repository.c`,
-/// `ps3_repository_read_mm_info`, passes the r4 of
-/// `lv1_get_logical_ppe_id` as the PU id word of `bi.pu.<id>.rm_size`.
-/// The partition has one PU, as `bi.pun` gives. At 4.93 the capture
-/// [`LOGICAL_PPE_RECORD_CAPTURE`] reads the same id in the record of
-/// each hardware thread.
+/// logical PPE id are one id.
+///
+/// Facts: `docs/reference/facts/lv1/partition.md`, section
+/// `The logical PPE id of the GameOS partition`.
 pub fn game_os_logical_ppe_id(firmware: &str) -> Option<u64> {
     lookup(&GAME_OS_PU_ID_NODE, firmware).map(|node| node.v1)
 }

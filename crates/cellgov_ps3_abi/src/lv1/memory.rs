@@ -13,29 +13,14 @@
 //! [PS3DEVWIKI-HV-RE s:Encoding_LPAR_Memory_Region_Start_Addresses_and_Sizes]
 //! gives this encoding and the per-partition counter.
 //!
-//! lv1's region function [OFW-4.93 lv1 a:0x2CEC78] makes the address in
-//! these steps:
-//! 1. It refuses a size above [`REGION_SIZE_MAX`]
-//!    [OFW-4.93 lv1 a:0x2CECC8-0x2CECD4].
-//! 2. It takes the size exponent; see [`region_function_exp`].
-//! 3. It computes the count of counter values that the address holds,
-//!    2^(42 - e), and the mask below it
-//!    [OFW-4.93 lv1 a:0x2CED50-0x2CED58] [OFW-4.93 lv1 a:0x2CED74].
-//! 4. It takes the counter's value and increments the counter
-//!    [OFW-4.93 lv1 a:0x2CED84-0x2CED94].
-//! 5. It ANDs the value with the mask, shifts it left by `e` and ORs in
-//!    `e << 42` [OFW-4.93 lv1 a:0x2CED98-0x2CEDA8].
-//! 6. It inserts the address in the partition's set of region addresses
-//!    [OFW-4.93 lv1 a:0x2CEDCC]. The insert gives the status 4 when the
-//!    set holds an equal address [OFW-4.93 lv1 a:0x2CEA0C-0x2CEA20]
-//!    [OFW-4.93 lv1 a:0x2CEA7C].
-//! 7. On the status 4, it repeats the steps from step 4 with the next
-//!    counter value [OFW-4.93 lv1 a:0x2CEDE4-0x2CEDEC].
+//! When the partition already holds the address, lv1's region function
+//! takes the next counter value. It fails with no address after
+//! 2^(42 - e) attempts.
 //!
-//! The function counts its attempts [OFW-4.93 lv1 a:0x2CEDC8]. After
-//! 2^(42 - e) attempts that all find a taken address, it fails with no
-//! address [OFW-4.93 lv1 a:0x2CEDE8] [OFW-4.93 lv1 a:0x2CED80]
-//! [OFW-4.93 lv1 a:0x2CEE08-0x2CEE24]. So its loop always ends.
+//! Facts: `docs/reference/facts/lv1/memory.md`, section
+//! `The steps of the region function`, and
+//! `docs/reference/facts/lv1/device_bus.md`, section
+//! `The MMIO address function`.
 
 /// The bit position of a region's size exponent in its logical partition
 /// address.
@@ -46,11 +31,10 @@ pub const REGION_SIZE_EXP_SHIFT: u32 = 42;
 /// The size exponent of a region of `size` bytes: the least `e` with
 /// 2^`e` >= `size`. It is `None` for a size of 0.
 ///
-/// For a size that is not a power of two, the exponent rounds up. The
-/// GameOS region of 0xE900000 bytes at 0x700020000000 shows this
-/// [PS3DEVWIKI-HV-RE s:GameOS_Physical_Memory_Regions]: its address
-/// holds the exponent 28. The 4.93 console capture shows it for both of
-/// the 4.93 kernel's boot allocations.
+/// For a size that is not a power of two, the exponent rounds up.
+///
+/// Facts: `docs/reference/facts/lv1/memory.md`, section
+/// `The size exponent of a region`.
 pub const fn region_size_exp(size: u64) -> Option<u32> {
     match size {
         0 => None,
@@ -108,20 +92,14 @@ pub const fn region_address(size: u64, counter: u64) -> Option<u64> {
 /// The region counter of the GameOS partition when the kernel makes its
 /// first allocation, for each firmware a source gives it for.
 ///
-/// At 4.93 the console capture `lv2_repository_boot_nodes` reads the
-/// addresses of the kernel's two boot allocations from its boot record.
-/// They hold the counter values 2 and 3. The README of the capture gives
-/// the analysis.
+/// At 4.93 the console capture `lv2_repository_boot_nodes` gives it. The
+/// README of the capture gives the analysis.
 ///
-/// The value is also the counter's value at the partition's start,
-/// because the kernel creates no region before its first allocation. A
-/// run of the 4.93 kernel from its entry makes only these hypercalls
-/// before that allocation:
-/// - `logical_console_construct` [OFW-4.93 lv2_kernel a:0x800000000000FC54];
-/// - `get_logical_partition_id` [OFW-4.93 lv2_kernel a:0x800000000000CBFC];
-/// - `read_repository_node` [OFW-4.93 lv2_kernel a:0x800000000000CE3C].
+/// The kernel creates no region before its first allocation. The value
+/// is also the counter's value at the partition's start.
 ///
-/// None of these calls gives a region address.
+/// Facts: `docs/reference/facts/lv1/memory.md`, section
+/// `The GameOS region counter at boot`.
 pub const GAME_OS_REGION_COUNTER_AT_BOOT: &[(&str, u64)] = &[("4.93", 2)];
 
 /// The GameOS region counter at the partition's start at the firmware
@@ -262,7 +240,14 @@ pub const ALLOCATE_MEMORY_FLAGS_R3: u64 = 0x0000_0008_FFFF_FFEF;
 ///
 /// The method does not read the writer's read only flag. The capture
 /// `lv1_allocated_page_translation` reads the cited code, slot, class
-/// entry and descriptor in the reference console's lv1.
+/// entry and descriptor in the reference console's lv1, and its tests
+/// read these citations from this doc.
+///
+/// Facts: `docs/reference/facts/lv1/memory.md`, section
+/// `The allocated memory region`; `docs/reference/facts/lv1/uart.md`,
+/// section `The allocated region`; and
+/// `docs/reference/facts/lv1/device_bus.md`, section
+/// `The MMIO memory region`.
 pub const WRITE_HTAB_ALLOCATED_PAGE_SIZE_R3: u64 = 0x0000_0008_FFFF_FFFB;
 
 #[cfg(test)]

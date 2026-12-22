@@ -254,11 +254,8 @@ const GAME_OS_341_DUMP: NodeSource = NodeSource::PsdevwikiDump {
 /// values to.
 ///
 /// The dump is of firmware 3.41, which no logged boot is. No source gives
-/// the values for 1.50, 1.94 or 3.70. At 4.93 the console captures
-/// [`BOOT_RECORD_CAPTURE`], [`DEBUG_SUPPORT_CAPTURE`],
-/// [`FLASH_EXT_CAPTURE`], [`HW_CONFIG_CAPTURE`], [`LIST_CAPTURE`],
-/// [`BUS_CAPTURE`] and [`STORAGE_BUS_CAPTURE`] give each value that the
-/// 4.93 boot reads.
+/// the values for 1.50, 1.94 or 3.70. At 4.93 the console captures of
+/// [`CAPTURE_FIRMWARE`] give each value that the boot reads.
 const DUMP_FIRMWARE_BEFORE_4_93: &[&str] = &["1.50", "1.94", "3.70"];
 
 /// The console capture of the 4.93 kernel's boot repository record, on
@@ -426,6 +423,10 @@ const fn node(
 /// The psdevwiki dump records no partition. CellGov keys a `bi` node
 /// under [`LPAR_ID_GAME_OS`], the partition the dump comes from and the
 /// partition the kernel names.
+///
+/// Facts: `docs/reference/facts/lv1/partition.md`, sections
+/// `The 4.93 kernel's bus searches`, `The 4.93 kernel's device handlers`
+/// and `The 4.93 kernel's system node reads`.
 pub const NODES: &[RepositoryNode] = &[
     // `be.0.clock`: the time base frequency. The kernel reads it with a 0
     // second word and keeps it at offset 0xb0 of its boot record
@@ -439,31 +440,14 @@ pub const NODES: &[RepositoryNode] = &[
         captured(0xb0),
     ),
     // `bus.<n>.id` for n = 0, 2, 3, 4: the bus id. The storage bus search
-    // reads `bus.<n>.id` and then `bus.<n>.type` for n = 0 to 9. It stops
-    // at the first bus of type 5
-    // [OFW-4.93 lv2_kernel a:0x80000000002871e4-0x8000000000287228]. It
-    // keeps v1 of the id
-    // [OFW-4.93 lv2_kernel a:0x8000000000287254-0x800000000028725c]. Its
-    // accessor drops v2: it gives a slot of its own frame for v2 and frees
-    // the frame without a load of that slot
-    // [OFW-4.93 lv2_kernel a:0x80000000000962f8-0x800000000009631c].
+    // reads it.
     bus_node(0, [field(b"id", 0), 0, 0], 0, 0, 0x0068_9f78),
-    // `bus.<n>.type` for n = 0 to 4: the bus type. The kernel's bus search
-    // reads it for n = 0 to 3 and stops at the first bus of type 4
-    // [OFW-4.93 lv2_kernel a:0x80000000002777f8-0x8000000000277830]. Its
-    // caller asks for type 4 [OFW-4.93 lv2_kernel a:0x8000000000277910].
-    // Bus 1 is the first bus of type 4 on the reference console. The
-    // storage bus search also reads it; see `bus.<n>.id` above.
+    // `bus.<n>.type` for n = 0 to 4: the bus type. The bus search and the
+    // storage bus search read it.
     bus_node(0, [field(b"type", 0), 0, 0], 3, 0, 0x0068_9ff8),
-    // `bus.1.dev.<n>.id`: the device id. The handler of a device of type 3
-    // reads it and gives it to the device object with the bus id
-    // [OFW-4.93 lv2_kernel a:0x80000000000936cc-0x80000000000936ec].
+    // `bus.1.dev.<n>.id`: the device id.
     bus_node(1, [field(b"dev", 0), field(b"id", 0), 0], 0, 0, 0x0068_a1f8),
-    // `bus.1.dev.0.intr.0`: the first interrupt node of device 0. The
-    // handler of a device of type 3 reads it after its open of the device
-    // [OFW-4.93 lv2_kernel a:0x8000000000093738-0x8000000000093748]. When
-    // v1 is 2, it keeps v2 in the device object
-    // [OFW-4.93 lv2_kernel a:0x8000000000093754-0x8000000000093790].
+    // `bus.1.dev.0.intr.0`: the first interrupt node of device 0.
     bus_node(
         1,
         [field(b"dev", 0), field(b"intr", 0), 0],
@@ -471,9 +455,7 @@ pub const NODES: &[RepositoryNode] = &[
         0,
         0x0068_a2f8,
     ),
-    // `bus.1.dev.<n>.type`: the device type. The kernel reads it for each
-    // device of the bus and selects a handler for types 3, 4 and 6
-    // [OFW-4.93 lv2_kernel a:0x80000000000937fc-0x8000000000093844].
+    // `bus.1.dev.<n>.type`: the device type.
     bus_node(
         1,
         [field(b"dev", 0), field(b"type", 0), 0],
@@ -481,15 +463,9 @@ pub const NODES: &[RepositoryNode] = &[
         0,
         0x0068_a278,
     ),
-    // `bus.1.dev.1.id`: the handler of the bus's first device of type 4
-    // reads it and gives it to the device object
-    // [OFW-4.93 lv2_kernel a:0x8000000000093648-0x8000000000093664].
+    // `bus.1.dev.1.id`: the device id of device 1.
     bus_node(1, [field(b"dev", 1), field(b"id", 0), 0], 1, 0, 0x0068_a378),
     // `bus.1.dev.1.intr.<i>` for i = 0, 1: the interrupt nodes of device 1.
-    // The handler of type 4 reads them until a read fails. It keeps v2 at
-    // +128 of the device object for type 3 and at +136 for type 4
-    // [OFW-4.93 lv2_kernel a:0x800000000009356c-0x80000000000935d4]
-    // [OFW-4.93 lv2_kernel a:0x8000000000093624-0x800000000009362c].
     bus_node(
         1,
         [field(b"dev", 1), field(b"intr", 0), 0],
@@ -505,13 +481,8 @@ pub const NODES: &[RepositoryNode] = &[
         0x0068_a4f8,
     ),
     // `bus.1.dev.1.reg.<r>.data` and `.type` for r = 0, 1: the register
-    // regions of device 1. The handler of type 4 reads the type and then
-    // the data until a type read fails
-    // [OFW-4.93 lv2_kernel a:0x80000000000934d4-0x8000000000093568]. It
-    // maps a region of type 3 as region 1 and a region of type 4 as
-    // region 2, with v1 as the address and v2 as the size
-    // [OFW-4.93 lv2_kernel a:0x8000000000093518-0x8000000000093538]
-    // [OFW-4.93 lv2_kernel a:0x8000000000093600-0x800000000009360c].
+    // regions of device 1. v1 of a region's data is its address, and v2
+    // its size.
     bus_node(
         1,
         [field(b"dev", 1), field(b"reg", 0), field(b"data", 0)],
@@ -548,12 +519,9 @@ pub const NODES: &[RepositoryNode] = &[
         0,
         0x0068_a3f8,
     ),
-    // `bus.1.dev.2.id`: the handler of a later device of type 4 reads it
-    // and gives it to its device object
-    // [OFW-4.93 lv2_kernel a:0x8000000000093484-0x8000000000093490].
+    // `bus.1.dev.2.id`: the device id of device 2.
     bus_node(1, [field(b"dev", 2), field(b"id", 0), 0], 2, 0, 0x0068_a778),
-    // The interrupt nodes and the register regions of device 2, which the
-    // handler of type 4 reads as it reads those of device 1.
+    // The interrupt nodes and the register regions of device 2.
     bus_node(
         1,
         [field(b"dev", 2), field(b"intr", 0), 0],
@@ -604,10 +572,8 @@ pub const NODES: &[RepositoryNode] = &[
         0,
         0x0068_a7f8,
     ),
-    // `bus.1.dev.3.id` and `.intr.0`: the handler of type 6 reads the id
-    // [OFW-4.93 lv2_kernel a:0x8000000000093318-0x8000000000093328], and
-    // then interrupt 0. It keeps v2 at +128 of its device object when v1
-    // is 5 [OFW-4.93 lv2_kernel a:0x8000000000093380-0x80000000000933ac].
+    // `bus.1.dev.3.id` and `.intr.0`: the device id and the first
+    // interrupt node of device 3.
     bus_node(1, [field(b"dev", 3), field(b"id", 0), 0], 3, 0, 0x0068_ab78),
     bus_node(
         1,
@@ -624,15 +590,9 @@ pub const NODES: &[RepositoryNode] = &[
         0,
         0x0068_abf8,
     ),
-    // `bus.1.id`: the bus id. The bus search reads it for the bus it finds
-    // [OFW-4.93 lv2_kernel a:0x800000000027786c]. The kernel reads it again
-    // and keeps the low word of v2 when v2 is not 0
-    // [OFW-4.93 lv2_kernel a:0x8000000000093900-0x8000000000093924].
+    // `bus.1.id`: the bus id.
     bus_node(1, [field(b"id", 0), 0, 0], 1, 0x0400_0102, 0x0068_acf8),
-    // `bus.1.num_dev`: the number of devices on the bus. The bus search
-    // reads it [OFW-4.93 lv2_kernel a:0x8000000000277880], and the device
-    // loop runs that many times
-    // [OFW-4.93 lv2_kernel a:0x80000000000937bc-0x80000000000937f8].
+    // `bus.1.num_dev`: the number of devices on the bus.
     bus_node(1, [field(b"num_dev", 0), 0, 0], 4, 0, 0x0068_adf8),
     // `bus.1.type`; see `bus.<n>.type` above.
     bus_node(1, [field(b"type", 0), 0, 0], 4, 0, 0x0068_ad78),
@@ -653,9 +613,8 @@ pub const NODES: &[RepositoryNode] = &[
         0,
         0x0069_4278,
     ),
-    // `bus.4.type`; see `bus.<n>.type` above. Bus 4 is the first bus of
-    // type 5 on the reference console, so the storage bus search stops
-    // there.
+    // `bus.4.type`; see `bus.<n>.type` above. The storage bus search stops
+    // at bus 4.
     bus_node_of(
         STORAGE_BUS_CAPTURE,
         4,
@@ -674,11 +633,8 @@ pub const NODES: &[RepositoryNode] = &[
         CAPTURE_FIRMWARE,
         captured(0xa8),
     ),
-    // `ss.param.debug.support`. The kernel stores both values
-    // [OFW-4.93 lv2_kernel a:0x8000000000050a70-0x8000000000050a80].
-    // lpar 1's update manager sets both to all-ones unless the unit's
-    // target id is 0x81 or 0x82 [OFW-4.93 lv1 a:0x4F4874-0x4F48E4]. The
-    // reference console is a retail unit.
+    // `ss.param.debug.support`: all-ones on a retail unit, as the
+    // reference console is.
     node(
         LPAR_ID_PME,
         [
@@ -695,12 +651,7 @@ pub const NODES: &[RepositoryNode] = &[
             address: DEBUG_SUPPORT_V1_ADDRESS,
         },
     ),
-    // `ss.param.update.status`. Its reader stores only the low byte of v1
-    // and does not store v2
-    // [OFW-4.93 lv2_kernel a:0x8000000000050b24-0x8000000000050b50]. Each
-    // of the reader's six callers compares that byte with 0xFF, for
-    // example the constructor that the 4.93 boot runs
-    // [OFW-4.93 lv2_kernel a:0x80000000000a1f84-0x80000000000a1fa0].
+    // `ss.param.update.status`. The kernel keeps only the low byte of v1.
     node(
         LPAR_ID_PME,
         [
@@ -717,12 +668,8 @@ pub const NODES: &[RepositoryNode] = &[
             address: UPDATE_STATUS_V1_ADDRESS,
         },
     ),
-    // `sys.flash.ext`. The kernel keeps only r4, the first value. Its reader returns 1 for
-    // a status 0 answer only when bit 1 of r4 is clear
-    // [OFW-4.93 lv2_kernel a:0x8000000000050e18-0x8000000000050e48]. Only
-    // a return of 1 leads to the `sys.flash.boot` read
-    // [OFW-4.93 lv2_kernel a:0x800000000004f23c-0x800000000004f24c]. On
-    // the reference console, bit 1 of v1 is set.
+    // `sys.flash.ext`. The kernel keeps only v1. On the reference console,
+    // bit 1 of v1 is set, so the boot does not read `sys.flash.boot`.
     node(
         LPAR_ID_PME,
         [
@@ -739,14 +686,7 @@ pub const NODES: &[RepositoryNode] = &[
             address: FLASH_EXT_V1_ADDRESS,
         },
     ),
-    // `sys.hw.config`. The 4.93 boot reads it in the constructor that
-    // keeps v1 at +8 of its object
-    // [OFW-4.93 lv2_kernel a:0x80000000000a1f3c-0x80000000000a1f7c]. A
-    // second function reads it and keeps two bits of v1
-    // [OFW-4.93 lv2_kernel a:0x8000000000287764-0x8000000000287774]. A
-    // third reads it and tests only the sign of v1
-    // [OFW-4.93 lv2_kernel a:0x80000000000b3ec0-0x80000000000b3ed0]. No
-    // read site loads v2.
+    // `sys.hw.config`. No read site loads v2.
     node(
         LPAR_ID_PME,
         [
@@ -890,17 +830,18 @@ pub fn lookup(key: &RepositoryKey, firmware: &str) -> Option<&'static Repository
 ///
 /// lv1's lookup returns it when the walk finds no node of the key
 /// [OFW-4.93 lv1 a:0x2E3D38-0x2E3D40] [OFW-4.93 lv1 a:0x2E3E9C-0x2E3EB8].
-/// The handler returns it with the values that it cleared before the
-/// lookup, so r4 and r5 are 0 [OFW-4.93 lv1 a:0x2E52E0-0x2E5300]
-/// [OFW-4.93 lv1 a:0x2E53A4-0x2E53B8].
+/// r4 and r5 are 0.
+///
+/// Facts: `docs/reference/facts/lv1/partition.md`, section
+/// `read_repository_node`.
 pub const NO_NODE_R3: u64 = 0x0000_001E_FFFF_FFFA;
 
 /// A walk of the whole repository list of a partition, and the buses whose
 /// nodes its capture keeps.
 ///
 /// The capture keeps every node of the buses from `first_bus` to
-/// `last_bus` of `lpar`. So a key of those buses that the capture does
-/// not hold names no node. The capture shows nothing about any other key.
+/// `last_bus` of `lpar`. A key of those buses that the capture does not
+/// hold names no node. The capture shows nothing about any other key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RepositoryWalk {
     /// The capture's ID in the microtest suite.
@@ -967,22 +908,21 @@ const fn absent_bus_node(bus: u64, n: [u64; 3]) -> AbsentNode {
 /// repository found no node for, ascending by key.
 ///
 /// Each key is a key of a bus that [`BUS_WALK`] covers, and the capture
-/// does not hold it. So the key names no node on the reference console.
+/// does not hold it. The key names no node on the reference console.
+///
+/// Facts: `docs/reference/facts/lv1/partition.md`, section
+/// `The 4.93 kernel's device handlers`.
 pub const ABSENT_NODES: &[AbsentNode] = &[
-    // `bus.1.dev.1.intr.2`: the read after the last interrupt node of
-    // device 1 ends the handler's interrupt loop
-    // [OFW-4.93 lv2_kernel a:0x80000000000935cc-0x80000000000935d4].
+    // `bus.1.dev.1.intr.2`: the read that ends the interrupt loop of
+    // device 1.
     absent_bus_node(1, [field(b"dev", 1), field(b"intr", 2), 0]),
-    // `bus.1.dev.1.reg.2.type`: the read after the last region of device 1
-    // ends the handler's region loop
-    // [OFW-4.93 lv2_kernel a:0x8000000000093550-0x800000000009356c].
+    // `bus.1.dev.1.reg.2.type`: the read that ends the region loop of
+    // device 1.
     absent_bus_node(1, [field(b"dev", 1), field(b"reg", 2), field(b"type", 0)]),
     // The same two reads for device 2.
     absent_bus_node(1, [field(b"dev", 2), field(b"intr", 2), 0]),
     absent_bus_node(1, [field(b"dev", 2), field(b"reg", 2), field(b"type", 0)]),
-    // `bus.1.dev.3.reg.0.type`: the handler of type 6 reads it after the
-    // id. After a failed read, the handler skips the region and reads interrupt 0
-    // [OFW-4.93 lv2_kernel a:0x8000000000093364-0x8000000000093380].
+    // `bus.1.dev.3.reg.0.type`: the region read of device 3.
     absent_bus_node(1, [field(b"dev", 3), field(b"reg", 0), field(b"type", 0)]),
 ];
 

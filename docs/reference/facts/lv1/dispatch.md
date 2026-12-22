@@ -5,7 +5,8 @@ the vector's entry and its table, the `rfid` and `hrfid` returns and
 the registers that they leave, the external interrupt raise on a
 return, lv1's external interrupt handler, the interprocessor and device
 interrupts that lv1 mediates, and the decrementer wake of a paused
-thread. They come from the decrypted 4.93 `lv1.self`, read with
+thread. They come from the decrypted 4.93 `lv1.self` and the `lv1.self`
+of each earlier firmware that a row names, read with
 `cellgov dev disasm`, from captures of the reference console, and from
 the Cell hardware documents. The code is in the crate root of
 `cellgov_lv1`, and the ABI facts are in `cellgov_ps3_abi::lv1::dispatch`,
@@ -111,3 +112,84 @@ the stack of the vector's handlers is in [spe.md](spe.md).
 | On the return, with the byte at +1830 set, lv1 clears the byte and writes DEC = 0. | [OFW-4.93 lv1 a:0x2C425C-0x2C4274] |
 | lv1's common interrupt work holds a setter of the byte at +1830. | [OFW-4.93 lv1 a:0x2C6374] |
 | A suspended PPE thread resumes on a decrementer interrupt when TSCR enables that wake for the thread. | [CBE-Handbook p:321 s:10.8.2.1] |
+
+## The vector by firmware
+
+| Fact | Citation |
+| --- | --- |
+| The 3.15, 3.41, 3.70 and 4.93 images hold the same entry block of the vector. | [OFW-3.15 lv1 a:0x0c00-0x0c58] [OFW-3.41 lv1 a:0x0c00-0x0c58] [OFW-3.70 lv1 a:0x0c00-0x0c58] [OFW-4.93 lv1 a:0x0c00-0x0c58] |
+| The 1.94 entry block differs from that block only in the targets of its branches. | [OFW-1.94 lv1 a:0x0c20] [OFW-1.94 lv1 a:0x0c40] |
+| The 1.50 entry block also reads the table's count and base at other offsets from HSPRG0. | [OFW-1.50 lv1 a:0x0c24-0x0c30] |
+| The 3.15 dispatch block loads the TOC address 0x350470 into r2. | [OFW-3.15 lv1 a:0x0fa4-0x0fac] |
+| The 3.41 dispatch block loads the TOC address 0x34E0E0 into r2. | [OFW-3.41 lv1 a:0x0fa4-0x0fac] |
+| The 3.70 dispatch block loads the TOC address 0x35A548 into r2. | [OFW-3.70 lv1 a:0x0fa4-0x0fac] |
+| The 4.93 dispatch block loads the TOC address 0x35A038 into r2. | [OFW-4.93 lv1 a:0x0fa4-0x0fac] |
+
+## The past-the-table status
+
+| Fact | Citation |
+| --- | --- |
+| The `sc` vector reads the table's entry count and base from HSPRG0. | [OFW-4.93 lv1 a:0x0c24] [OFW-4.93 lv1 a:0x0c30] |
+| The vector compares the number in r11 with the entry count (`cmpld r11, r0`). | [OFW-4.93 lv1 a:0x0c34] |
+| For a number that is not less than the count, the vector runs `li r3, -20`. | [OFW-4.93 lv1 a:0x0c44] |
+| The vector then runs `clrldi r3, r3, 32`, then `rfid`. | [OFW-4.93 lv1 a:0x0c50] |
+| The 1.50, 1.94, 3.15, 3.41 and 3.70 images hold the same instructions. | [OFW-1.50 lv1 a:0x0c34-0x0c50] [OFW-1.94 lv1 a:0x0c34-0x0c50] [OFW-3.15 lv1 a:0x0c34-0x0c50] [OFW-3.41 lv1 a:0x0c34-0x0c50] [OFW-3.70 lv1 a:0x0c34-0x0c50] |
+
+## The problem-state refusal
+
+| Fact | Citation |
+| --- | --- |
+| The vector reads SRR1 (`mfspr r12, 27`). | [OFW-4.93 lv1 a:0x0f64] |
+| The vector extracts `MSR[PR]`, SRR1 bit 49 (`rldicl r12, r12, 50, 63`). | [OFW-4.93 lv1 a:0x0f90] |
+| For a caller in problem state and a table entry whose low bit is clear, the vector runs `li r3, -3`. | [OFW-4.93 lv1 a:0x1088] |
+| The vector then runs `clrldi r3, r3, 32`. | [OFW-4.93 lv1 a:0x108c] |
+| The 3.15, 3.41 and 3.70 images hold these instructions at the same addresses. | [OFW-3.15 lv1 a:0x0f64-0x108c] [OFW-3.41 lv1 a:0x0f64-0x108c] [OFW-3.70 lv1 a:0x0f64-0x108c] |
+| The 1.50 dispatch is at 0x09b0. | [OFW-1.50 lv1 a:0x09b0] |
+| The 1.50 SRR1 read is at 0x09b4. | [OFW-1.50 lv1 a:0x09b4] |
+| The 1.50 `MSR[PR]` extract is at 0x09e0. | [OFW-1.50 lv1 a:0x09e0] |
+| The 1.50 status is at 0x0ad0. | [OFW-1.50 lv1 a:0x0ad0] |
+| The 1.94 block holds these instructions at the 1.50 addresses. | [OFW-1.94 lv1 a:0x09b0-0x0ad0] |
+
+## The caller's TSRL
+
+| Fact | Citation |
+| --- | --- |
+| The vector saves SPR 896 at entry. | [OFW-4.93 lv1 a:0x0c0c-0x0c10] |
+| The past-the-table return loads the saved value into r0 and writes it back to SPR 896. | [OFW-4.93 lv1 a:0x0c48-0x0c54] |
+| The return through `hrfid` loads the saved value into r0 and writes it back to SPR 896. | [OFW-4.93 lv1 a:0x1054-0x1078] |
+
+## The CR7 of the hrfid return
+
+| Fact | Citation |
+| --- | --- |
+| The return through `hrfid` calls a function with r3 = 1. | [OFW-4.93 lv1 a:0x1020-0x1024] |
+| Each path through that function ends with a compare of a positive value with 0 in CR7. | [OFW-4.93 lv1 a:0x1240-0x132c] |
+| The 3.15, 3.41 and 3.70 returns hold the same instructions at the same addresses, except the TOC address that each loads into r2. | [OFW-3.15 lv1 a:0x0f60-0x107c] [OFW-3.41 lv1 a:0x0f60-0x107c] [OFW-3.70 lv1 a:0x0f60-0x107c] |
+| The 3.15, 3.41 and 3.70 functions hold the same instructions at the same addresses. | [OFW-3.15 lv1 a:0x1240-0x132c] [OFW-3.41 lv1 a:0x1240-0x132c] [OFW-3.70 lv1 a:0x1240-0x132c] |
+| The 1.50 and 1.94 returns hold the other compares of the 4.93 return, and no call of the function. | [OFW-1.50 lv1 a:0x09b0-0x0ac4] [OFW-1.94 lv1 a:0x09b0-0x0ac4] |
+
+## The LR of the hrfid return
+
+| Fact | Citation |
+| --- | --- |
+| The `bnel` at this address writes LR, and no later instruction of the return writes it. | [OFW-4.93 lv1 a:0x1050] |
+| The 3.15, 3.41 and 3.70 returns hold the same `bnel`. | [OFW-3.15 lv1 a:0x1050] [OFW-3.41 lv1 a:0x1050] [OFW-3.70 lv1 a:0x1050] |
+| The reference console shows `HRFID_LR` in LR after each call that returns through `hrfid`. | `lv1_sc_return_registers` |
+| Each image of `HRFID_EARLY_LR_FIRMWARE` holds the `bnel` at 0x0A98 and the `hrfid` at 0x0AC4, and no instruction between them writes LR. | [OFW-1.02 lv1 a:0x0A98-0x0AC4] [OFW-1.10 lv1 a:0x0A98-0x0AC4] [OFW-1.11 lv1 a:0x0A98-0x0AC4] [OFW-1.30 lv1 a:0x0A98-0x0AC4] [OFW-1.31 lv1 a:0x0A98-0x0AC4] [OFW-1.32 lv1 a:0x0A98-0x0AC4] [OFW-1.50 lv1 a:0x0A98-0x0AC4] [OFW-1.51 lv1 a:0x0A98-0x0AC4] [OFW-1.54 lv1 a:0x0A98-0x0AC4] [OFW-1.60 lv1 a:0x0A98-0x0AC4] [OFW-1.70 lv1 a:0x0A98-0x0AC4] [OFW-1.80 lv1 a:0x0A98-0x0AC4] [OFW-1.81 lv1 a:0x0A98-0x0AC4] [OFW-1.82 lv1 a:0x0A98-0x0AC4] [OFW-1.90 lv1 a:0x0A98-0x0AC4] [OFW-1.92 lv1 a:0x0A98-0x0AC4] [OFW-1.93 lv1 a:0x0A98-0x0AC4] [OFW-1.94 lv1 a:0x0A98-0x0AC4] [OFW-2.00 lv1 a:0x0A98-0x0AC4] [OFW-2.01 lv1 a:0x0A98-0x0AC4] [OFW-2.10 lv1 a:0x0A98-0x0AC4] [OFW-2.17 lv1 a:0x0A98-0x0AC4] |
+| From 2.20 on, the return's last `bnel` is at 0x1050. | [OFW-2.20 lv1 a:0x1050] |
+
+## The hypercall table sites
+
+| Fact | Citation |
+| --- | --- |
+| At 1.94, `set_lv1_hvcall_table` loads the table base from the doubleword at TOC - 0x1540. | [OFW-1.94 lv1 a:0x2D8DEC] |
+| That doubleword holds the 1.94 `table_base` of `HYPERCALL_TABLE_SITES`. | [OFW-1.94 lv1 a:0x38CDB0-0x38CDB4] |
+| The 1.94 vector loads the TOC address 0x38E2F0. | [OFW-1.94 lv1 a:0x09f4-0x09fc] |
+
+## The CTR of the service thunk
+
+| Fact | Citation |
+| --- | --- |
+| The service thunk calls the number's service through CTR. | [OFW-4.93 lv1 a:0x2C8AA8-0x2C8AAC] |
+| The thunk then copies seven reply words in a loop that counts CTR down to 0. | [OFW-4.93 lv1 a:0x2C8B14-0x2C8B34] |
+| The thunk skips the loop for a number with no service. | [OFW-4.93 lv1 a:0x2C89F4-0x2C8A04] |

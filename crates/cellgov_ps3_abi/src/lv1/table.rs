@@ -14,11 +14,13 @@
 /// A number at or past it gets [`super::dispatch::UNKNOWN_HYPERCALL_R3`].
 ///
 /// `set_lv1_hvcall_table` stores this count (`li r0, 256`) at HSPRG0 -
-/// 0x6FD0, and the table base at HSPRG0 - 0x6FC8. The `sc` vector reads
-/// both, at [OFW-4.93 lv1 a:0x0c24] and [OFW-4.93 lv1 a:0x0c30]. The count
-/// is a constant in each image of [`HYPERCALL_TABLE_SITES`].
+/// 0x6FD0, and the table base at HSPRG0 - 0x6FC8. The count is a
+/// constant in each image of [`HYPERCALL_TABLE_SITES`].
 ///
 /// [PS3DEVWIKI-HV-RE s:HV_call] The size of the HV call table is stored at -0x6FD0(HSPRG0).
+///
+/// Facts: `docs/reference/facts/lv1/dispatch.md`, section
+/// `The past-the-table status`.
 pub const HYPERCALL_TABLE_ENTRIES: u64 = 256;
 
 /// The r3 that the Invalid HV Call function returns:
@@ -56,14 +58,13 @@ pub struct HypercallTableSite {
 ///
 /// The 3.15 and 3.41 rows match the addresses that psdevwiki gives for
 /// both functions. The 1.50 image does not hold the code these images
-/// share, so no 1.50 row exists.
-///
-/// `set_lv1_hvcall_table` loads the table base from its TOC. At 1.94 it
-/// loads the doubleword at TOC - 0x1540 [OFW-1.94 lv1 a:0x2D8DEC], and that
-/// doubleword holds 0x3AC660 [OFW-1.94 lv1 a:0x38CDB0-0x38CDB4]. The 1.94
-/// vector loads the TOC address 0x38E2F0 [OFW-1.94 lv1 a:0x09f4-0x09fc].
+/// share, so no 1.50 row exists. `set_lv1_hvcall_table` loads the table
+/// base from its TOC.
 ///
 /// [PS3DEVWIKI-HV-RE s:set_lv1_hvcall_table] set_lv1_hvcall_table is at 0x2C1F04 at 3.15 and at 0x2C02B4 at 3.41.
+///
+/// Facts: `docs/reference/facts/lv1/dispatch.md`, section
+/// `The hypercall table sites`.
 pub const HYPERCALL_TABLE_SITES: &[HypercallTableSite] = &[
     HypercallTableSite {
         firmware: "1.94",
@@ -300,12 +301,13 @@ impl TableEntry {
 /// The CTR that lv1's vector gives hypercall `number` at the firmware
 /// version `firmware`: the code address of the number's table entry.
 ///
-/// The vector clears the entry's low bit and moves the result into CTR
-/// [OFW-4.93 lv1 a:0x0F68-0x0F80]. It does this before it runs the handler
-/// or chooses the problem-state refusal. An entry that holds the Invalid
-/// HV Call function gives the function's address.
+/// The vector sets CTR before it runs the handler or chooses the
+/// problem-state refusal. An entry that holds the Invalid HV Call
+/// function gives the function's address.
 ///
 /// It is `None` where [`table_entry`] is `None`.
+///
+/// Facts: `docs/reference/facts/lv1/dispatch.md`, section `The sc vector`.
 pub fn entry_address(firmware: &str, number: u64) -> Option<u64> {
     let address = match table_entry(firmware, number)? {
         TableEntry::Handler(word) => word & !1,
@@ -324,12 +326,8 @@ const SERVICE_THUNK: u32 = 0x2C89CC;
 /// state when `problem_state` is set.
 ///
 /// It is [`entry_address`], except for a call that runs the service
-/// thunk. The thunk calls the number's service through CTR
-/// [OFW-4.93 lv1 a:0x2C8AA8-0x2C8AAC], then copies seven reply words in a
-/// loop that counts CTR down to 0 [OFW-4.93 lv1 a:0x2C8B14-0x2C8B34]. So
-/// that call leaves 0. The thunk skips the loop for a number with no
-/// service [OFW-4.93 lv1 a:0x2C89F4-0x2C8A04], and CellGov assumes that
-/// each number its handlers answer has a service.
+/// thunk, which leaves 0. CellGov assumes that each number its handlers
+/// answer has a service.
 ///
 /// A problem-state call to an entry that is not problem-state callable
 /// does not run the entry. The Invalid HV Call function writes no CTR.
@@ -337,6 +335,9 @@ const SERVICE_THUNK: u32 = 0x2C89CC;
 /// changes.
 ///
 /// It is `None` where [`table_entry`] is `None`.
+///
+/// Facts: `docs/reference/facts/lv1/dispatch.md`, section
+/// `The CTR of the service thunk`.
 pub fn return_ctr(firmware: &str, number: u64, problem_state: bool) -> Option<u64> {
     let entry = table_entry(firmware, number)?;
     let runs = !problem_state || entry.problem_state_callable();

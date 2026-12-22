@@ -13,8 +13,7 @@
 //! header lists.
 //!
 //! Each hypercall group keeps the number constants of its calls in a
-//! module of its own, and this module re-exports them. A new constant
-//! goes in its group's module, so two groups never edit one file.
+//! module of its own, and this module re-exports them.
 
 mod device_bus;
 mod gpu;

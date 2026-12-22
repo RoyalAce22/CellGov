@@ -9,10 +9,7 @@
 //! console capture [`VAS_BOOT_RECORD_CAPTURE`]. The repository holds no
 //! byte of lv1, only these facts.
 //!
-//! A handler puts its outputs in the vector's return slots, and the
-//! vector loads r4 to r10 from them [OFW-4.93 lv1 a:0x1044-0x1068]. The
-//! vector's entry zeroes the slots, so each output that a handler does
-//! not write returns 0.
+//! Each output that a handler does not write returns 0.
 //!
 //! The select handler gives these outcomes:
 //! - A vas id of 0 selects the partition's default address space and
@@ -26,6 +23,10 @@
 //!
 //! The handler sets the address space of the PPE object that the calling
 //! thread's lv1 context names [OFW-4.93 lv1 a:0x2EB26C].
+//!
+//! Facts: `docs/reference/facts/lv1/memory.md`, sections
+//! `construct_virtual_address_space` and `The GameOS boot address space`,
+//! and `docs/reference/facts/lv1/dispatch.md`, section `The sc vector`.
 
 /// The handlers of hypercalls 2 and 7 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,11 +79,10 @@ pub const fn htab_size_exp(r3: u64) -> Option<u64> {
 }
 
 /// The page table size, in bytes, that `construct_virtual_address_space`
-/// returns in r5 for the exponent `exp`: 2^`exp`.
+/// returns in r5 for the exponent `exp`: 2^`exp` [OFW-4.93 lv1 a:0x2EC6C0].
 ///
-/// The constructor at [OFW-4.93 lv1 a:0x2D1FDC] stores the exponent at +116 of the new
-/// address space [OFW-4.93 lv1 a:0x2D2050]. The handler loads it and shifts 1 left by
-/// it [OFW-4.93 lv1 a:0x2EC6C0].
+/// Facts: `docs/reference/facts/lv1/memory.md`, section
+/// `construct_virtual_address_space`.
 pub const fn htab_size(exp: u64) -> u64 {
     1 << exp
 }
@@ -120,13 +120,12 @@ pub fn page_shifts_accepted(count: u64, shifts: u64) -> bool {
 /// 2. the page size count, at [OFW-4.93 lv1 a:0x2EC610];
 /// 3. the page shifts, at [OFW-4.93 lv1 a:0x2EC63C].
 ///
-/// The handler makes one more check between 2 and 3: a count above
-/// 0x7FFFFFFF gets the r5 mark [OFW-4.93 lv1 a:0x2EC620]. No count that passes check 2
-/// fails it.
-///
 /// Past the checks, the call returns `LV1_RESOURCE_SHORTAGE` (-2),
 /// zero-extended, when lv1 cannot allocate the address space or its page
 /// table [OFW-4.93 lv1 a:0x2EC780].
+///
+/// Facts: `docs/reference/facts/lv1/memory.md`, section
+/// `construct_virtual_address_space`.
 pub const CONSTRUCT_VAS_HTAB_SIZE_EXP_R3: u64 = 0x0000_0001_FFFF_FFEF;
 
 /// The r3 of `construct_virtual_address_space` for a page size count
@@ -145,10 +144,12 @@ pub const VAS_BOOT_RECORD_CAPTURE: &str = "lv2_vas_boot_record";
 /// The vas id that lv1 gives the GameOS kernel's boot address space, for
 /// each firmware a source gives it for.
 ///
-/// lv1 takes the id from the partition's object table at [OFW-4.93 lv1 a:0x2CC6EC]. The
-/// table's other objects decide the id, so no image read gives it. At
-/// 4.93 the capture [`VAS_BOOT_RECORD_CAPTURE`] reads it from the
-/// kernel's record.
+/// The other objects of the partition's object table decide the id, and
+/// no image read gives it. At 4.93 the capture
+/// [`VAS_BOOT_RECORD_CAPTURE`] reads it from the kernel's record.
+///
+/// Facts: `docs/reference/facts/lv1/memory.md`, section
+/// `The GameOS boot address space`.
 pub const GAME_OS_BOOT_VAS_ID: &[(&str, u64)] = &[("4.93", 2)];
 
 /// The vas id of the GameOS kernel's boot address space at the firmware

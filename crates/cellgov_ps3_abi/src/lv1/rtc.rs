@@ -7,70 +7,33 @@
 //! with `cellgov dev disasm`. The repository holds no byte of lv1, only
 //! these facts.
 //!
-//! # The handler
+//! The handler takes one of these paths:
+//! - A protocol version other than [`GET_RTC_PROTOCOL_VERSION`] returns
+//!   0 in r3, r4 and r5.
+//! - A call at most [`GET_RTC_KEPT_MS`] after the last system controller
+//!   read returns 0 in r3 and the kept pair in r4 and r5.
+//! - Any other call reads the system controller. It returns 0 in r3, the
+//!   clock word in r4 and the time base of the read in r5, and keeps the
+//!   pair.
 //!
-//! The handler [OFW-4.93 lv1 a:0x2F75B8] takes these steps:
-//! 1. It tests the protocol version global of [`GetRtcHandler`]. A
-//!    version other than 1 returns 0 in r3, r4 and r5
-//!    [OFW-4.93 lv1 a:0x2F7648-0x2F765C] [OFW-4.93 lv1 a:0x2F7934-0x2F7948].
-//!    The image holds -1 in the global [OFW-4.93 lv1 a:0x35B448-0x35B44F].
-//!    At -1 the test first puts the value of lv1's setting
-//!    `sys.syscon.protocol_version` in the global, or 0 when the lookup
-//!    fails, and then tests that value
-//!    [OFW-4.93 lv1 a:0x20A120-0x20A188] [OFW-4.93 lv1 a:0x31DF28].
-//! 2. It subtracts the millisecond clock of its last read of the system
-//!    controller from the millisecond clock now, [`lv1_milliseconds`]
-//!    [OFW-4.93 lv1 a:0x2F7670-0x2F7684].
-//! 3. A difference of at most [`GET_RTC_KEPT_MS`] returns 0 in r3 and
-//!    the kept pair in r4 and r5 [OFW-4.93 lv1 a:0x2F7824-0x2F7848].
-//! 4. A larger difference sends a request to the system controller and
-//!    waits for the reply [OFW-4.93 lv1 a:0x2F7688-0x2F77AC]. When the
-//!    reply arrives, the handler reads the time base
-//!    [OFW-4.93 lv1 a:0x2F77B0-0x2F77B8]. A good reply gives the clock
-//!    word. The handler keeps the clock word and the time base, and
-//!    returns them in r4 and r5 [OFW-4.93 lv1 a:0x2F7918-0x2F7944].
-//!    It stores the millisecond clock of the read when the send returns,
-//!    before it checks the request or the reply
-//!    [OFW-4.93 lv1 a:0x2F7764-0x2F7770]. So after a sent request that
-//!    fails, a call within [`GET_RTC_KEPT_MS`] takes step 3 and returns 0
-//!    and the old kept pair.
+//! The handler stores the time of a read before it checks the request or
+//! the reply. After a sent request that fails, a call within
+//! [`GET_RTC_KEPT_MS`] returns 0 and the old kept pair. The kept pair and
+//! the time of the last read are zero in the image, and only this handler
+//! writes them.
 //!
-//! The kept pair and the millisecond clock of the last read are zero in
-//! the image [OFW-4.93 lv1 a:0x373E28-0x373E3F]. Only this handler
-//! writes them: the TOC slots that locate them have no other reader
-//! [OFW-4.93 lv1 a:0x358AA8-0x358ABF].
+//! A system controller read that fails returns one of these statuses,
+//! zero-extended, with 0 in r4 and r5:
+//! - [`LV1_BUSY`](super::status::LV1_BUSY);
+//! - [`LV1_INTERNAL_ERROR`](super::status::LV1_INTERNAL_ERROR);
+//! - [`LV1_HARDWARE_ERROR`](super::status::LV1_HARDWARE_ERROR).
 //!
-//! The system controller read fails in these ways. The handler then
-//! writes no return slot, and the vector's entry zeroes the slots
-//! [OFW-4.93 lv1 a:0x0C08], so r4 and r5 return 0:
-//! - A read that is in progress on another thread returns
-//!   [`LV1_BUSY`](super::status::LV1_BUSY)
-//!   [OFW-4.93 lv1 a:0x2F76B0-0x2F76BC] [OFW-4.93 lv1 a:0x2F7968-0x2F7984].
-//! - A request or a reply that fails lv1's checks returns
-//!   [`LV1_INTERNAL_ERROR`](super::status::LV1_INTERNAL_ERROR)
-//!   [OFW-4.93 lv1 a:0x2F780C-0x2F7820].
-//! - A reply whose status byte is not 0 returns
-//!   [`LV1_HARDWARE_ERROR`](super::status::LV1_HARDWARE_ERROR)
-//!   [OFW-4.93 lv1 a:0x2F78F8-0x2F7914].
+//! The clock word counts seconds, from about 2000-01-01 00:00:00 UTC. No
+//! source gives the word at time base 0, or shows what the set path of
+//! GameOS does to it.
 //!
-//! Each status is zero-extended to 64 bits.
-//!
-//! # The clock word
-//!
-//! The clock word counts seconds, from about 2000-01-01 00:00:00 UTC.
-//! Linux gives both facts:
-//! - `read_rtc` in `arch/powerpc/platforms/ps3/time.c` returns the word
-//!   of `lv1_get_rtc`, and `ps3_get_boot_time` adds the os area's
-//!   `rtc_diff` to it.
-//! - `struct os_area_params` in `arch/powerpc/platforms/ps3/os-area.c`
-//!   gives `rtc_diff` as the seconds between 1970 and the word. Its
-//!   comment says that the word is read-only and approximates seconds
-//!   since 2000-01-01 00:00:00 UTC.
-//!
-//! No source gives the word at time base 0. Linux's rtc driver does not
-//! change the word: `drivers/rtc/rtc-ps3.c`, `ps3_set_time`, keeps the
-//! set time less the word as `rtc_diff`. No source shows what GameOS's
-//! set path does to it.
+//! Facts: `docs/reference/facts/lv1/partition.md`, sections `get_rtc`,
+//! `The system controller read` and `The clock word`.
 
 use crate::hw::ppu::CELL_PPU_TIMEBASE_HZ;
 
@@ -131,11 +94,10 @@ pub const RTC_STATE_CAPTURE: &str = "lv1_rtc_state";
 /// The time-base clock global's value: the time-base frequency in units
 /// of 100 kHz.
 ///
-/// The image holds 0 in the global [OFW-4.93 lv1 a:0x372148-0x37214F].
-/// The millisecond clock's first call
-/// stores lv1's `be.0.tb_clk` setting divided by 100000 there
-/// [OFW-4.93 lv1 a:0x2B9BD0-0x2B9C20] [OFW-4.93 lv1 a:0x31DE78].
 /// [`RTC_STATE_CAPTURE`] reads this value.
+///
+/// Facts: `docs/reference/facts/lv1/partition.md`, section
+/// `The time-base clock global`.
 pub const LV1_TIME_BASE_CLOCK: u64 = CELL_PPU_TIMEBASE_HZ / 100_000;
 
 /// The handler's millisecond clock at the time base `time_base`: the

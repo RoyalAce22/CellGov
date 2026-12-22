@@ -10,52 +10,22 @@
 //! with `cellgov dev disasm`. The repository holds no byte of lv1, only
 //! these facts.
 //!
-//! Hypercall 106 reaches lv1's memory call thunk [OFW-4.93 lv1 a:0x2C89CC].
-//! The console family's array gives 106 its descriptor
-//! [OFW-4.93 lv1 a:0x363990-0x36399F], and the descriptor names the
-//! worker [OFW-4.93 lv1 a:0x350D48].
+//! The workers of 105 to 107 and 109 read one gate byte, and take the
+//! same paths. The worker of 231 also reads it; see
+//! [`super::console_try_flush`]. With the gate at 2, each worker puts 0
+//! in r3 and does nothing else. The 107 worker also puts its input r4 in
+//! r4.
 //!
-//! The worker reads the console id from the thunk's frame, then reads
-//! the gate byte [OFW-4.93 lv1 a:0x312FE8-0x313010]. The address of the
-//! byte is in the TOC slot [OFW-4.93 lv1 a:0x359C48]. The worker takes
-//! one of these paths:
-//! - Gate 1: it destructs the console [OFW-4.93 lv1 a:0x3123D8] and puts
-//!   that status in r3 [OFW-4.93 lv1 a:0x313040-0x31304C].
-//! - Gate 2: it puts 0 in r3 and does nothing else
-//!   [OFW-4.93 lv1 a:0x313070-0x313090].
-//! - Any other value: it looks up the name in the TOC slot
-//!   [OFW-4.93 lv1 a:0x359C50], `sys.dbgcard.dgbe`
-//!   [OFW-4.93 lv1 a:0x326F20]. When the lookup leaves its out word at 6,
-//!   the worker sets the gate to 2 and takes that path
-//!   [OFW-4.93 lv1 a:0x313014-0x31306C]. Otherwise it sets the gate to 1.
+//! Each of these hypercalls reaches lv1's memory call thunk. The thunk
+//! copies r4 to r10 from its frame. With the gate at 2, the 105, 106 and
+//! 109 workers write no word there, and the 107 worker writes only the
+//! word of r4. The other registers hold data that lv1 does not set.
 //!
-//! Hypercalls 105, 107 and 109 also reach the thunk. The console family's
-//! array gives each its descriptor:
-//! - 105: [OFW-4.93 lv1 a:0x363980-0x36398F], which names the worker
-//!   [OFW-4.93 lv1 a:0x350C88-0x350C8F].
-//! - 107: [OFW-4.93 lv1 a:0x3639A0-0x3639AF], which names the worker
-//!   [OFW-4.93 lv1 a:0x350D30-0x350D37].
-//! - 109: [OFW-4.93 lv1 a:0x3639C0-0x3639CF], which names the worker
-//!   [OFW-4.93 lv1 a:0x350D90-0x350D97].
-//!
-//! Each of the three workers reads the gate byte through the TOC slot of
-//! the 106 worker, and takes the same paths:
-//! - 105 reads it at [OFW-4.93 lv1 a:0x312720-0x312778].
-//! - 107 reads it at [OFW-4.93 lv1 a:0x312EF0-0x312F30].
-//! - 109 reads it at [OFW-4.93 lv1 a:0x313288-0x3132B0].
-//!
-//! With the gate at 2:
-//! - 105 puts 0 in r3 [OFW-4.93 lv1 a:0x312800-0x312814].
-//! - 107 puts 0 in r3 and its input r4 in r4
-//!   [OFW-4.93 lv1 a:0x312FA8-0x312FB4].
-//! - 109 puts 0 in r3 [OFW-4.93 lv1 a:0x313314-0x313320].
-//!
-//! The worker of 231 also reads the byte; see [`super::console_try_flush`].
-//!
-//! The thunk copies r4 to r10 from its frame
-//! [OFW-4.93 lv1 a:0x2C8B14-0x2C8B34]. With the gate at 2, the 105, 106
-//! and 109 workers write no word there, and the 107 worker writes only
-//! the word of r4. The other registers hold data that lv1 does not set.
+//! Facts: `docs/reference/facts/lv1/partition.md`, sections
+//! `comm_dev_logical_console_construct`,
+//! `comm_dev_logical_console_destruct`, `comm_dev_logical_console_send`,
+//! `comm_dev_logical_console_flush`, `The console call workers` and
+//! `The memory call thunk`.
 
 use super::call::{LOGICAL_CONSOLE_CONSTRUCT, LOGICAL_CONSOLE_FLUSH, LOGICAL_CONSOLE_SEND};
 
@@ -151,11 +121,10 @@ pub const CONSOLE_GATE_CAPTURE: &str = "lv1_console_gate";
 /// Each firmware at which the capture [`CONSOLE_GATE_CAPTURE`] reads the
 /// gate as [`CONSOLE_GATE_OFF`], ascending.
 ///
-/// The capture reads the gate at the address that the worker gives, so
-/// [`CONSOLE_DESTRUCT_WORKERS`] holds each firmware listed here.
+/// The capture reads the gate at the address that the worker gives.
+/// Each firmware listed here is also in [`CONSOLE_DESTRUCT_WORKERS`],
 /// [`CONSOLE_CALL_WORKERS`] and
-/// [`super::console_try_flush::CONSOLE_TRY_FLUSH_WORKERS`] also hold
-/// each of them.
+/// [`super::console_try_flush::CONSOLE_TRY_FLUSH_WORKERS`].
 pub const CONSOLE_GATE_OFF_FIRMWARE: &[&str] = &["4.93"];
 
 /// Whether a console capture shows the gate off at the firmware version
