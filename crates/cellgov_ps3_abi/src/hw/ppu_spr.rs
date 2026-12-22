@@ -7,41 +7,20 @@
 //! - spr0 = 1: privileged.
 //! - spr0 = 0: reserved.
 //!
-//! The PIR departs from that rule. The mtspr figure omits it, but the
-//! table holds its write in the hypervisor class, because Book III names
-//! the PIR a hypervisor resource.
+//! These rows depart from that rule or from the figures:
 //!
-//! Every other SPR number is reserved. For a reserved number with
-//! spr0 = 1, CBEA E.4 gives a privileged interrupt and the PPE handbook
-//! gives an illegal one. The table follows the handbook. A problem-state
-//! program cannot tell the two apart.
+//! - The PIR write is in the hypervisor class, although the mtspr figure
+//!   omits it.
+//! - HID1 is SPR 1009, in the hypervisor class.
 //!
-//! The CBE handbook numbers HID1 as SPR 1009, and the table holds it in
-//! the hypervisor class. The available documents give no number for the
-//! other PPE implementation registers (HID0, HID4-6, TSCR, TTR and
-//! others). The table holds those numbers as reserved, although the PPE
-//! can answer privileged for some of them. The optional External Control
-//! and Performance Monitor facilities of Book III are not PPE SPRs, so
-//! the table holds EAR and SPRs 768-799 as reserved too.
-// [PPC-Book3 p:19 s:3.4.2] Figure 17 lists the mtspr encodings; spr0=1 iff writing is privileged; an optional SPR the implementation lacks is as if not listed.
-// [PPC-Book3 p:19 s:3.4.2] Figure 17 marks the SPRs that only hypervisor state can write "hypv"; in supervisor state an mtspr of one has no effect or takes a privileged-instruction interrupt.
-// [PPC-Book3 p:21 s:3.4.2] Figure 18 marks HSPRG0, HSPRG1, RMOR, HRMOR, HSRR0, HSRR1, LPCR and LPIDR "hypv" for mfspr, and SDR1, PURR, HDEC, DABR and DABRX privileged.
-// [CBE-Handbook p:254 s:9.5.9] The PPE takes a privileged-instruction interrupt for a problem-state or supervisor-state access to a hypervisor SPR.
-// [CBE-Handbook p:98 s:4.2.7.8] Only the hypervisor can read the TLB.
-// [CBE-Handbook p:332 s:11.2.3] Only the hypervisor can access the TLB facilities.
-// [CBE-Handbook p:152 s:6.3] Supervisor-state software controls the L2 and TLB replacement through the RMTs.
-// [CBE-Handbook p:153 s:6.3.1.3] The privileged mtspr and mfspr access the address range registers.
-// [PPC-Book3 p:21 s:3.4.2] Figure 18 lists the mfspr encodings; spr0=1 iff reading is privileged; every SPR number not listed is reserved.
-// [PPC-Book2 p:30 s:4.1] mftb names the time base as TBR 268 and its upper half as TBR 269; the v2.02 mfspr figure does not list them.
-// The reference console runs mfspr 268 and 269 in problem state and reads the time base (probes ppu_may_trap_mfspr268 and ppu_may_trap_mfspr269).
-// [AltiVec-PEM p:2-6 s:2.3.3] VRSAVE is SPR 256, a user register.
-// [CBEA p:303 s:Appendix C] Table C-1 places the CBEA PPE SPRs: BP_VR, the RMT, range and class-ID registers.
-// [CBEA p:304 s:Appendix C] Table C-1 places the TLB management SPRs.
-// [CBEA p:312 s:Appendix E] E.4: a problem-state access to an inaccessible SPR takes a privileged or illegal interrupt by the high-order bit of the SPR number.
-// [CBEA p:313 s:Appendix E] E.4 names reads of write-only SPRs among the inaccessible accesses.
-// [CBE-Handbook p:254 s:9.5.9] The PPE takes a privileged-instruction interrupt for a problem-state access to a privileged SPR, and an illegal-instruction interrupt for a reserved SPR.
-// [CBE-Handbook p:789 s:C.2.1] The PPU signal-selection table gives SPR address 1009 for HID1.
-// [PPC-Book3 p:7 s:1.7.5] Implementation-specific registers such as the HID registers are hypervisor resources.
+//! Every other SPR number is reserved. A problem-state access to a
+//! reserved number takes an illegal-instruction interrupt, as the PPE
+//! handbook gives, also for spr0 = 1. The other PPE implementation
+//! registers, EAR and SPRs 768-799 are reserved in the table. The
+//! documents give no number for those implementation registers, and the
+//! PPE can answer privileged for some of their numbers.
+//!
+//! Facts: `docs/reference/facts/hw/ppu.md`, section `PPU_SPR_MAP`.
 
 /// The processor states in which the PPE runs an `mfspr` or `mtspr` of an SPR.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -204,8 +183,9 @@ pub const CTRL_TE_THREAD1: u32 = 0x0040_0000;
 /// reads it, and only thread 1 is enabled.
 ///
 /// The reference console reads it from `main()` in both runs of the
-/// probe `ppu_may_trap_mfspr136`. In the `ppu_ctrl_threads` capture,
-/// three concurrent threads read all four combinations of CT and TE.
+/// probe `ppu_may_trap_mfspr136`.
+///
+/// Facts: `docs/reference/facts/hw/ppu.md`, section `PS3_PROCESS_CTRL`.
 pub const PS3_PROCESS_CTRL: u32 = CTRL_CT_THREAD1 | CTRL_TE_THREAD1;
 
 /// The XER bits an `mtxer` keeps: SO, OV and CA (bits 32:34) and the

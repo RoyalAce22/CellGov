@@ -120,15 +120,12 @@ pub const MSR_INTERRUPT_CLEARED: u64 = MSR_BE
 /// The MSR of a game's PPU thread in problem state, as the SRR1 of its
 /// `sc` shows it: SF, EE, PR, IR, DR and RI.
 ///
-/// In the `lv1_sc_return_registers` capture (CECH-2001A, 4.93 CEX), lv1
-/// answers a problem-state `sc` with LEV = 1 through `hrfid`, and returns
-/// this SRR1 in r12. That holds for each number in the hypercall table.
-/// A number past the table returns through `rfid` with the table base in
-/// r12.
+/// lv1 returns this SRR1 in r12 when it answers a problem-state `sc`
+/// with LEV = 1 (`lv1_sc_return_registers`). After the thread uses the
+/// FP unit or the vector unit, r12 also holds [`MSR_FP`] or [`MSR_VXU`]
+/// (`lv1_sc_unit_use`).
 ///
-/// In the `lv1_sc_unit_use` capture (CECH-2001A, 4.93 CEX), r12 also
-/// holds [`MSR_FP`] and [`MSR_VXU`] after the thread uses each unit, and
-/// holds neither after the thread wakes from `sys_timer_usleep`.
+/// Facts: `docs/reference/facts/hw/ppu.md`, section `GAME_THREAD_MSR`.
 pub const GAME_THREAD_MSR: u64 = MSR_SF | MSR_EE | MSR_PR | MSR_IR | MSR_DR | MSR_RI;
 
 /// Entries in each PPE hardware thread's SLB.

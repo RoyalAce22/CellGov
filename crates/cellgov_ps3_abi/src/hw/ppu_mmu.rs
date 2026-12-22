@@ -140,14 +140,12 @@ pub const PTE_L: u64 = doubleword_bit(61);
 /// The doubleword-0 bits a PTE match compares on the PPE: AVPN bits 15:56.
 /// A match on a page of 16 MB or more compares fewer of the low-order bits.
 ///
-/// [CBE-Handbook p:88 s:4.2.6.5] The PPE does not implement PTE bits 0:15 and matches as if they were 0.
 /// [CBE-Handbook p:86 s:4.2.6.2] Table 4-2: PTE bits 0:14 are reserved and bits 15:56 are the AVPN.
-/// [CBE-Handbook p:84 s:4.2.5.2] The SLB does not implement VSID bits 0:14, so it keeps VSID bit 15.
-/// [PPC-Book3 p:38 s:4.5.3] A match compares AVPN bits 0:51 with VA bits 0:51 and, for p < 28, AVPN bits 52:51+q with VA bits 52:51+q, where q = min(5, 28-p).
 ///
-/// CBE-Handbook pages 88 and 86 disagree on bit 15. Both refuse a match
-/// of a VA with bit 15 = 1 against a PTE with bit 15 = 0. A match
-/// therefore cannot ignore the bit, so the mask follows Table 4-2.
+/// Where the handbook's pages disagree on bit 15, the mask follows
+/// Table 4-2 and compares the bit.
+///
+/// Facts: `docs/reference/facts/hw/ppu.md`, section `PPE_PTE_AVPN`.
 pub const PPE_PTE_AVPN: u64 = 0x0001_FFFF_FFFF_FF80;
 
 /// The PTE's RPN field: bits 2:51 of doubleword 1. See [`PTE_V`].

@@ -14,17 +14,13 @@ pub const CELL_GCM_DISPLAY_FLIP_STATUS_DONE: u8 = 0;
 /// Flip status byte value: flip issued, not yet complete.
 pub const CELL_GCM_DISPLAY_FLIP_STATUS_WAITING: u8 = 1;
 
-// NVIDIA RSX command header bit flags / shifts / masks.
-//
-// The reference console's `rsx_fifo_forms` capture executes each form
-// below from libgcm's command buffer: a method header, a non-increment
-// header, the old and the new JUMP, a CALL with its RETURN, and the
-// count at bit 18.
+// NVIDIA RSX command header bit flags / shifts / masks. The reference
+// console executes each form (`rsx_fifo_forms`).
 
 /// Header bit: arguments do not increment the method register. Each
-/// argument writes the same method in turn: on the reference console
-/// (`rsx_fifo_forms`) a non-increment SET_REFERENCE of three words
-/// leaves the third.
+/// argument writes the same method in turn (`rsx_fifo_forms`).
+///
+/// Facts: `docs/reference/facts/hw/rsx.md`, section `The command headers`.
 pub const NV_FLAG_NON_INCREMENT: u32 = 0x4000_0000;
 
 /// Header bit: this header is a JUMP (FIFO control transfer).
@@ -68,24 +64,24 @@ pub const NV406E_SET_REFERENCE: u16 = 0x0050;
 pub const NV406E_SET_CONTEXT_DMA_SEMAPHORE: u16 = 0x0060;
 
 /// The read-only semaphore DMA object handle
-/// (`CELL_GCM_CONTEXT_DMA_SEMAPHORE_R`). The reference console's
-/// `rsx_channel_semaphore_methods` capture shows the channel executing
-/// on after a select of it.
+/// (`CELL_GCM_CONTEXT_DMA_SEMAPHORE_R`). After a select of it, the
+/// channel continues to execute methods (`rsx_channel_semaphore_methods`).
 pub const CONTEXT_DMA_SEMAPHORE_R: u32 = 0x6661_6661;
 
 /// The read-write semaphore DMA object handle
-/// (`CELL_GCM_CONTEXT_DMA_SEMAPHORE_RW`). The reference console's
-/// `rsx_channel_semaphore_methods` capture shows the channel executing
-/// no method after a select of it, while `get` still reaches `put`.
+/// (`CELL_GCM_CONTEXT_DMA_SEMAPHORE_RW`). After a select of it, the
+/// channel executes no method, and `get` still reaches `put`
+/// (`rsx_channel_semaphore_methods`).
 pub const CONTEXT_DMA_SEMAPHORE_RW: u32 = 0x6660_6660;
 
 /// `NV406E_SEMAPHORE_OFFSET`: sets the semaphore-write target offset.
 pub const NV406E_SEMAPHORE_OFFSET: u16 = 0x0064;
 
 /// `NV406E_SEMAPHORE_ACQUIRE`: blocks the FIFO until the labelled
-/// semaphore matches. The reference console's `rsx_fifo_forms` capture
-/// shows an acquire at the value the label already holds letting the
-/// stream go on; it does not show the block.
+/// semaphore matches. No capture shows the block.
+///
+/// Facts: `docs/reference/facts/hw/rsx.md`, section
+/// `The semaphore methods`.
 pub const NV406E_SEMAPHORE_ACQUIRE: u16 = 0x0068;
 
 /// `NV406E_SEMAPHORE_RELEASE`: writes the labelled semaphore.
@@ -107,10 +103,10 @@ pub const NV4097_NO_OPERATION: u16 = 0x0100;
 pub const NV4097_SET_CONTEXT_DMA_REPORT: u16 = 0x01A8;
 
 /// The DMA object handle of the local report block
-/// (`CELL_GCM_CONTEXT_DMA_REPORT_LOCATION_LOCAL`). The reference
-/// console's `lv2_rsx_answers` capture holds it in the driver-info
-/// block, after [`CONTEXT_DMA_SEMAPHORE_RW`] and
-/// [`CONTEXT_DMA_SEMAPHORE_R`].
+/// (`CELL_GCM_CONTEXT_DMA_REPORT_LOCATION_LOCAL`). The driver-info block
+/// holds it (`lv2_rsx_answers`).
+///
+/// Facts: `docs/reference/facts/hw/rsx.md`, section `The report methods`.
 pub const CONTEXT_DMA_REPORT_LOCATION_LOCAL: u32 = 0x6662_6660;
 
 /// `NV4097_GET_REPORT`: writes a report record at `reports_base +
@@ -122,8 +118,10 @@ pub const NV4097_SET_SEMAPHORE_OFFSET: u16 = 0x1D6C;
 
 /// `NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE`: writes the back-end
 /// semaphore at the previously-set offset, with bytes 0 and 2 of the
-/// argument exchanged: on the reference console (`rsx_fifo_forms`) a
-/// release of 0x11223344 reads back as 0x11443322.
+/// argument exchanged (`rsx_fifo_forms`).
+///
+/// Facts: `docs/reference/facts/hw/rsx.md`, section
+/// `The semaphore methods`.
 pub const NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE: u16 = 0x1D70;
 
 /// Byte alignment of the offset an
@@ -136,10 +134,10 @@ pub const NV4097_BACK_END_SEMAPHORE_ALIGN: u32 = 16;
 pub const NV4097_REPORT_OFFSET_MASK: u32 = 0xFFFF_FFFF;
 
 /// `NV4097_GET_REPORT` offset-field mask under a label base: the
-/// record's byte offset in the report block. The top byte carries the
-/// report type: the reference console's `rsx_semaphore_post` capture
-/// passes `ZPASS_PIXEL_CNT` (1) there over index 1 (offset 0x10) and
-/// gets its record at report index 1.
+/// record's byte offset in the report block. The top byte holds the
+/// report type (`rsx_semaphore_post`).
+///
+/// Facts: `docs/reference/facts/hw/rsx.md`, section `The report methods`.
 pub const NV4097_REPORT_RECORD_OFFSET_MASK: u32 = 0x00FF_FFFF;
 
 /// `cellGcm` flip command code: writes a buffer-id arg to trigger a

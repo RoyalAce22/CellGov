@@ -3,29 +3,12 @@
 //! `sys_rsxaudio` calls down to the audio device behind lv1.
 //!
 //! Each row of [`AUDIO_PATH`] names one step and the evidence that
-//! settles it ([`Evidence`]). The path has these layers, from the top:
-//! - The firmware's `sys/external/liblv2.sprx` is the only module that
-//!   calls the syscalls 650 to 659 (LV2 caller census,
-//!   `docs/reference/lv2/tables/caller.tsv`).
-//! - The syscall handlers call one driver in the kernel. Only the
-//!   driver's functions access the device or make a device hypercall.
-//! - The driver maps two pages of the GPU's devices with
-//!   `gpu_device_map`. Page 1 holds the device's interrupt outlet at
-//!   offset 0. Page 2 holds the audio registers ([`AUDIO_REGISTERS`]).
-//!   Linux `sound/ppc/snd_ps3.c`, `snd_ps3_allocate_irq` and
-//!   `snd_ps3_driver_probe`, map the same two pages.
-//! - The device reads the samples by DMA through one I/O segment. The
-//!   driver maps the title's shared memory into that segment with
-//!   `put_iopte`.
+//! settles it ([`Evidence`]). No row is run-observed: the boot of the
+//! 4.93 kernel stops before a title runs. For the AV manager, the census
+//! lists only the virtual UART syscalls 368 and 369.
 //!
-//! The device takes one block of samples for each kick of a DMA channel.
-//! A completed block raises the device interrupt. The driver's interrupt
-//! handler then passes the port number to the kernel and kicks the
-//! port's next block ([`AUDIO_PORTS`]).
-//!
-//! The boot of the 4.93 kernel stops before any title runs, so no row is
-//! run-observed. The kernel's AV manager requests reach lv1 through the
-//! virtual UART syscalls (368 and 369), and the census lists only them.
+//! Facts: `docs/reference/facts/hw/audio_output.md`, section
+//! `The audio path`.
 
 pub use super::controller_input::Evidence;
 
@@ -166,14 +149,8 @@ pub struct AudioPort {
 
 /// The three output ports of the 4.93 kernel's driver.
 ///
-/// The start of processing programs the two start channels of a port and
-/// kicks them when the first word of the port's kernel object is not 0
-/// [OFW-4.93 lv2_kernel a:0x8000000000119740-0x80000000001197E0]. The
-/// census does not give the meaning of that word.
-///
-/// The interrupt handler tests one bit of [`INTR_0`] for each port. On that
-/// bit it passes the port number to the kernel and kicks the port's next
-/// block.
+/// Facts: `docs/reference/facts/hw/audio_output.md`, section
+/// `AUDIO_PORTS`.
 pub const AUDIO_PORTS: &[AudioPort] = &[
     // [OFW-4.93 lv2_kernel a:0x8000000000119818-0x8000000000119838]
     // [OFW-4.93 lv2_kernel a:0x80000000001197A4-0x80000000001197AC]
@@ -290,83 +267,48 @@ const fn hypercall(number: u64, site: u64) -> AudioPathRow {
 /// The steps of the 4.93 kernel's audio path, from the title's side down
 /// to the device.
 ///
-/// The rows are in the order of the layers of the module documentation.
+/// Facts: `docs/reference/facts/hw/audio_output.md`, sections
+/// `The syscalls`, `The driver functions` and `The hypercalls`.
 pub const AUDIO_PATH: &[AudioPathRow] = &[
-    // sys_rsxaudio_initialize opens the device
-    // [OFW-4.93 lv2_kernel a:0x80000000000EC850] and closes it again on a
-    // failure [OFW-4.93 lv2_kernel a:0x80000000000EC888].
+    // sys_rsxaudio_initialize.
     syscall(650, 0x8000_0000_000E_C7A0),
-    // sys_rsxaudio_finalize closes the device
-    // [OFW-4.93 lv2_kernel a:0x80000000000ECAE4].
+    // sys_rsxaudio_finalize.
     syscall(651, 0x8000_0000_000E_CA3C),
-    // sys_rsxaudio_import_shared_memory maps the shared memory into the
-    // I/O segment [OFW-4.93 lv2_kernel a:0x80000000000EC9D4].
+    // sys_rsxaudio_import_shared_memory.
     syscall(652, 0x8000_0000_000E_C914),
-    // sys_rsxaudio_unimport_shared_memory checks that the device is open
-    // [OFW-4.93 lv2_kernel a:0x80000000000ED5E0].
+    // sys_rsxaudio_unimport_shared_memory.
     syscall(653, 0x8000_0000_000E_C3D0),
-    // sys_rsxaudio_create_connection copies the IDs of the three ports'
-    // kernel objects in and accesses no device
-    // [OFW-4.93 lv2_kernel a:0x80000000000ECD88-0x80000000000ECE10].
+    // sys_rsxaudio_create_connection.
     syscall(654, 0x8000_0000_000E_CCE0),
-    // sys_rsxaudio_close_connection removes the device interrupt
-    // [OFW-4.93 lv2_kernel a:0x80000000000ECCA0].
+    // sys_rsxaudio_close_connection.
     syscall(655, 0x8000_0000_000E_CC10),
-    // sys_rsxaudio_prepare_process sets up the device interrupt
-    // [OFW-4.93 lv2_kernel a:0x80000000000ECBD0].
+    // sys_rsxaudio_prepare_process.
     syscall(656, 0x8000_0000_000E_CB40),
-    // sys_rsxaudio_start_process starts the DMA channels
-    // [OFW-4.93 lv2_kernel a:0x80000000000EC63C].
+    // sys_rsxaudio_start_process.
     syscall(657, 0x8000_0000_000E_C5A4),
-    // sys_rsxaudio_stop_process mutes the outputs and stops the DMA
-    // channels [OFW-4.93 lv2_kernel a:0x80000000000EC564].
+    // sys_rsxaudio_stop_process.
     syscall(658, 0x8000_0000_000E_C4D4),
-    // sys_rsxaudio_get_dma_param returns one of two values that the open
-    // saved, by its second argument (0 or 1), and accesses no device
-    // [OFW-4.93 lv2_kernel a:0x80000000000ECF20-0x80000000000ECF54].
+    // sys_rsxaudio_get_dma_param.
     syscall(659, 0x8000_0000_000E_C67C),
-    // The open. It maps page 1 and page 2
-    // [OFW-4.93 lv2_kernel a:0x8000000000119FA4-0x8000000000119FAC]
-    // [OFW-4.93 lv2_kernel a:0x8000000000119FF4-0x8000000000119FFC],
-    // allocates an I/O segment of 0x20000 bytes
-    // [OFW-4.93 lv2_kernel a:0x800000000011A108-0x800000000011A118], and
-    // keeps the doubleword at offset 0 of page 1 as the interrupt outlet
-    // [OFW-4.93 lv2_kernel a:0x800000000011A140-0x800000000011A154].
+    // The open.
     function(0x8000_0000_0011_9F34),
-    // The close. It releases the I/O segment
-    // [OFW-4.93 lv2_kernel a:0x8000000000119EF0] and unmaps page 2 and
-    // page 1 [OFW-4.93 lv2_kernel a:0x8000000000119F18-0x8000000000119F20]
-    // [OFW-4.93 lv2_kernel a:0x8000000000119EAC-0x8000000000119EB4].
+    // The close.
     function(0x8000_0000_0011_9E48),
-    // The import. It maps the pages of the shared memory into the I/O
-    // segment [OFW-4.93 lv2_kernel a:0x8000000000119E18-0x8000000000119E20].
+    // The import.
     function(0x8000_0000_0011_9DE8),
-    // The set-up of the device's DMA base. Linux `sound/ppc/snd_ps3.c`,
-    // `snd_ps3_audio_set_base_addr`, makes the same `gpu_attribute` call
-    // with 0x100 and 7.
+    // The set-up of the device's DMA base.
     function(0x8000_0000_0011_9568),
-    // The interrupt set-up. It connects the outlet
-    // [OFW-4.93 lv2_kernel a:0x8000000000119670].
+    // The interrupt set-up.
     function(0x8000_0000_0011_9604),
-    // The interrupt removal. It disconnects the outlet
-    // [OFW-4.93 lv2_kernel a:0x8000000000119540].
+    // The interrupt removal.
     function(0x8000_0000_0011_9520),
-    // The start: see [`AUDIO_PORTS`].
+    // The start of processing.
     function(0x8000_0000_0011_970C),
-    // The stop. It clears the interrupt enable and waits for each of the
-    // ten channels to go idle
-    // [OFW-4.93 lv2_kernel a:0x80000000001194A0-0x80000000001194E8].
+    // The stop.
     function(0x8000_0000_0011_946C),
-    // The kick of a port's next block. It polls the channel's busy bit at
-    // most 1001 times, with a delay after each busy poll
-    // [OFW-4.93 lv2_kernel a:0x80000000001193EC-0x8000000000119414], and
-    // then writes the source, the destination, the size and the kick,
-    // also when the channel stays busy
-    // [OFW-4.93 lv2_kernel a:0x8000000000119464-0x8000000000119468].
+    // The kick of a port's next block.
     function(0x8000_0000_0011_9384),
-    // The interrupt handler. It loops until no bit of [`AX_IS`] or
-    // [`INTR_0`] that it handles is set
-    // [OFW-4.93 lv2_kernel a:0x80000000001199D4-0x80000000001199F4].
+    // The interrupt handler.
     function(0x8000_0000_0011_9980),
     // The start's store of [`START_INTERRUPT_ENABLE`].
     register(INTR_EN_0, 0x8000_0000_0011_973C),
@@ -402,29 +344,19 @@ pub const AUDIO_PATH: &[AudioPathRow] = &[
     // The stores of the first channel-status word of each S/PDIF output.
     register(ao_spd(0, AO_SPDCS), 0x8000_0000_0011_9138),
     register(ao_spd(0, AO_SPDCS), 0x8000_0000_0011_90EC),
-    // gpu_device_map of page 1 by the open. The open maps page 2 at
-    // [OFW-4.93 lv2_kernel a:0x8000000000119FFC].
+    // gpu_device_map of page 1 by the open.
     hypercall(212, 0x8000_0000_0011_9FAC),
     // gpu_device_unmap of page 1 by the close.
     hypercall(213, 0x8000_0000_0011_9EB4),
     // allocate_io_segment: I/O space 0, 0x20000 bytes and pages of 4 KB.
-    // - The open passes the size and the flag of pages of 4 KB
-    //   [OFW-4.93 lv2_kernel a:0x800000000011A108-0x800000000011A118].
-    // - The flag selects page shift 12
-    //   [OFW-4.93 lv2_kernel a:0x800000000007D188-0x800000000007D1A4].
-    // - The call sets I/O space 0
-    //   [OFW-4.93 lv2_kernel a:0x800000000007D13C-0x800000000007D148].
     hypercall(116, 0x8000_0000_0007_D14C),
     // release_io_segment.
     hypercall(117, 0x8000_0000_0007_CE34),
     // put_iopte, by the import.
     hypercall(15, 0x8000_0000_0007_D3AC),
-    // gpu_attribute 0x100, 7
-    // [OFW-4.93 lv2_kernel a:0x8000000000119578-0x8000000000119584].
+    // gpu_attribute 0x100, 7.
     hypercall(228, 0x8000_0000_0011_95C4),
-    // connect_irq_plug_ext, by the interrupt set-up through the function
-    // at [OFW-4.93 lv2_kernel a:0x8000000000013E1C], whose call at
-    // [OFW-4.93 lv2_kernel a:0x8000000000013E48] reaches the `sc`.
+    // connect_irq_plug_ext, by the interrupt set-up.
     hypercall(
         crate::lv1::call::CONNECT_IRQ_PLUG_EXT,
         0x8000_0000_0000_87F8,
@@ -436,9 +368,7 @@ pub const AUDIO_PATH: &[AudioPathRow] = &[
     ),
     // The I/O segment of the open. The device reads each block from it.
     read(AudioStep::Dma),
-    // sys_uart_receive and sys_uart_send. Linux `drivers/ps3/ps3av.c`,
-    // `ps3av_vuart_write`, sends the audio mode to the AV manager over a
-    // virtual UART port.
+    // sys_uart_receive and sys_uart_send.
     syscall(368, 0x8000_0000_0001_80DC),
     syscall(369, 0x8000_0000_0001_7F24),
     // read_virtual_uart and write_virtual_uart, by those syscalls.

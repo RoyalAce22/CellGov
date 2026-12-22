@@ -1,26 +1,18 @@
 //! The registers of the OpenHCI companion controllers of the system bus,
-//! and the accesses to them that the 4.93 kernel makes when it halts and
-//! sets up a controller.
+//! and the accesses to them that the 4.93 kernel makes when it halts, sets
+//! up and services a controller.
 //!
-//! The MMIO region at slot 1 of devices 1 and 2 of bus 1 is the register
-//! space of an OpenHCI host controller:
-//! - lv1's repository gives each such region the region type
-//!   [`OHCI_REGION_TYPE`] ([`crate::lv1::repository::BUS_CAPTURE`]).
-//!   Linux `arch/powerpc/platforms/ps3/platform.h` names that type
-//!   `PS3_REG_TYPE_SB_OHCI`.
-//! - The kernel stores to the offsets of HcInterruptDisable,
-//!   HcCommandStatus and HcControl from the region base in the order of a
-//!   controller halt ([`OHCI_HALT_READERS`]).
-//!
-//! The operational registers start at the region base. The kernel accesses
-//! each register as a big-endian word. Linux `drivers/usb/host/ohci-ps3.c`,
-//! `ps3_ohci_hc_reset`, also sets the big-endian MMIO quirk for these
-//! controllers. So the bit numbers of the specification are the bit
-//! numbers of the loaded word.
+//! The register space of a controller is the MMIO region at slot 1 of
+//! device 1 or device 2 of bus 1. The operational registers start at the
+//! region base. Each register is a big-endian word, so the bit numbers of
+//! the specification are the bit numbers of the loaded word.
 //!
 //! [OHCI p:108 s:7] The registers are read and written as Dwords, and software does not assume that a reserved field holds 0.
+//!
+//! Facts: `docs/reference/facts/hw/ohci.md`, section `The register space`.
 
-/// The repository region type of an OpenHCI register space. Linux names it
+/// The repository region type of an OpenHCI register space
+/// ([`crate::lv1::repository::BUS_CAPTURE`]). Linux names it
 /// `PS3_REG_TYPE_SB_OHCI`.
 pub const OHCI_REGION_TYPE: u64 = 3;
 
@@ -200,11 +192,11 @@ pub const HC_RH_DESCRIPTOR_A: u64 = 0x48;
 pub const HC_RH_DESCRIPTOR_B: u64 = 0x4C;
 
 /// The offset of HcRhPortStatus of port 1 from the register base. The
-/// word of port n is at this offset plus 4 times (n - 1). The kernel's walk
-/// of the root ports computes that offset from the port number
-/// [OFW-4.93 lv2_kernel a:0x800000000024AD48-0x800000000024AD68].
+/// word of port n is at this offset plus 4 times (n - 1).
 ///
 /// [OHCI p:109 s:7] Table 7-1 puts HcRhPortStatus\[1\] at 54h and prints HcRhPortStatus\[NDP\] at 54h + 4*NDP, 4 bytes past the word that one word per port from 54h gives.
+///
+/// Facts: `docs/reference/facts/hw/ohci.md`, section `HcRhPortStatus`.
 pub const HC_RH_PORT_STATUS: u64 = 0x54;
 
 /// The NumberDownstreamPorts field of HcRhDescriptorA, bits 7 to 0. Software
@@ -453,32 +445,21 @@ pub struct OhciReadGate {
 /// The loads of HcControl that the kernel's controller halt makes, at each
 /// controller of [`OHCI_CONTROLLERS`].
 ///
-/// The function at [OFW-4.93 lv2_kernel a:0x800000000024A7F4] holds the
-/// register base in r11 [OFW-4.93 lv2_kernel a:0x800000000024A814]. It does
-/// these steps in this order:
-/// 1. It stores all ones to HcInterruptDisable
-///    [OFW-4.93 lv2_kernel a:0x800000000024A818-0x800000000024A820].
-/// 2. It clears the four list enables, bits 5 to 2, of HcControl and
-///    writes every other bit back
-///    [OFW-4.93 lv2_kernel a:0x800000000024A824-0x800000000024A830].
-/// 3. It stores HostControllerReset to HcCommandStatus
-///    [OFW-4.93 lv2_kernel a:0x800000000024A800]
-///    [OFW-4.93 lv2_kernel a:0x800000000024A838].
-/// 4. It stores 0 to HcControl
-///    [OFW-4.93 lv2_kernel a:0x800000000024A834]
-///    [OFW-4.93 lv2_kernel a:0x800000000024A83C].
-/// 5. It loads HcControl and keeps no bit of it
-///    [OFW-4.93 lv2_kernel a:0x800000000024A840-0x800000000024A844].
+/// The halt makes these accesses in this order:
+/// 1. It stores all ones to HcInterruptDisable.
+/// 2. It clears the four list enables of HcControl and writes every other
+///    bit back.
+/// 3. It stores HostControllerReset to HcCommandStatus.
+/// 4. It stores 0 to HcControl, and does not poll HostControllerReset
+///    before this store.
+/// 5. It loads HcControl and keeps no bit of it.
 ///
-/// The function does not poll HostControllerReset between steps 3 and 4.
+/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller halt`.
 pub const OHCI_HALT_READERS: &[OhciRegisterRead] = &[
     OhciRegisterRead {
         firmware: "4.93",
         register: HC_CONTROL,
-        // [OFW-4.93 lv2_kernel a:0x800000000024A824] lwz r0,4(r11); the
-        // rlwinm r0,r0,26,4,31 at +0x828 and rlwinm r0,r0,6,0,31 at +0x82C
-        // clear bits 5:2 and keep bits 1:0, and the stw at +0x830 stores r0.
-        // [PPC-Book1 p:73 s:3.3.12] rlwinm rotates the low word left by SH and ANDs it with a mask of ones from bit MB+32 to bit ME+32.
+        // [OFW-4.93 lv2_kernel a:0x800000000024A824] lwz r0,4(r11).
         reader: 0x8000_0000_0024_A824,
         kept: 0,
         passes: !(HC_CONTROL_PLE | HC_CONTROL_IE | HC_CONTROL_CLE | HC_CONTROL_BLE),
@@ -489,8 +470,7 @@ pub const OHCI_HALT_READERS: &[OhciRegisterRead] = &[
     OhciRegisterRead {
         firmware: "4.93",
         register: HC_CONTROL,
-        // [OFW-4.93 lv2_kernel a:0x800000000024A840] lwz r9,4(r11); the ld
-        // at +0x844 overwrites r9.
+        // [OFW-4.93 lv2_kernel a:0x800000000024A840] lwz r9,4(r11).
         reader: 0x8000_0000_0024_A840,
         kept: 0,
         passes: 0,
@@ -522,8 +502,7 @@ pub const OHCI_HALT_STORES: &[OhciRegisterStore] = &[
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_CONTROL,
-        // [OFW-4.93 lv2_kernel a:0x800000000024A83C] stw r0,4(r11) with
-        // r0 = 0 from the li at +0x834.
+        // [OFW-4.93 lv2_kernel a:0x800000000024A83C] stw r0,4(r11).
         store: 0x8000_0000_0024_A83C,
     },
 ];
@@ -532,33 +511,26 @@ pub const OHCI_HALT_STORES: &[OhciRegisterStore] = &[
 /// of a memory area to a pointer register, at each controller of
 /// [`OHCI_CONTROLLERS`].
 ///
-/// The function that holds them follows the halt of
-/// [`OHCI_HALT_READERS`]. Each store takes the register base from the
-/// doubleword at offset 136 of the controller's record in r31. The call
-/// before each store returns the stored word in r3. The stores to
-/// HcControlHeadED and HcBulkHeadED store a copy of r3 in r0.
+/// The call before each store returns the stored address.
+///
+/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
 pub const OHCI_POINTER_STORES: &[OhciRegisterStore] = &[
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_HCCA,
-        // [OFW-4.93 lv2_kernel a:0x800000000024EAE0] stw r3,24(r29), with
-        // r29 from the ld at +0xA90 and r3 from the bl at +0xACC.
+        // [OFW-4.93 lv2_kernel a:0x800000000024EAE0] stw r3,24(r29).
         store: 0x8000_0000_0024_EAE0,
     },
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_CONTROL_HEAD_ED,
-        // [OFW-4.93 lv2_kernel a:0x800000000024EBB8] stw r0,32(r27), with
-        // r27 from the ld at +0xB88 and r0 from the mr r0,r3 at +0xBA8
-        // after the bl at +0xB9C.
+        // [OFW-4.93 lv2_kernel a:0x800000000024EBB8] stw r0,32(r27).
         store: 0x8000_0000_0024_EBB8,
     },
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_BULK_HEAD_ED,
-        // [OFW-4.93 lv2_kernel a:0x800000000024EBD8] stw r0,40(r26), with
-        // r26 from the ld at +0xBA4 and r0 from the mr r0,r3 at +0xBC8
-        // after the bl at +0xBC0.
+        // [OFW-4.93 lv2_kernel a:0x800000000024EBD8] stw r0,40(r26).
         store: 0x8000_0000_0024_EBD8,
     },
 ];
@@ -566,23 +538,18 @@ pub const OHCI_POINTER_STORES: &[OhciRegisterStore] = &[
 /// The stores of the kernel's controller setup that describe the Root Hub,
 /// at each controller of [`OHCI_CONTROLLERS`].
 ///
-/// They follow the stores of [`OHCI_POINTER_STORES`] in the same function.
-/// Each store takes the register base from the doubleword at offset 136 of
-/// the controller's record [OFW-4.93 lv2_kernel a:0x800000000024EC48].
-/// The read of [`OHCI_ROOT_HUB_READERS`] follows them.
+/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
 pub const OHCI_ROOT_HUB_STORES: &[OhciRegisterStore] = &[
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_RH_DESCRIPTOR_A,
-        // [OFW-4.93 lv2_kernel a:0x800000000024EC58] stw r0,72(r11), with
-        // r0 = 0x900 from the li at +0xC50.
+        // [OFW-4.93 lv2_kernel a:0x800000000024EC58] stw r0,72(r11).
         store: 0x8000_0000_0024_EC58,
     },
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_RH_DESCRIPTOR_B,
-        // [OFW-4.93 lv2_kernel a:0x800000000024EC5C] stw r9,76(r11), with
-        // r9 = 0x60000 from the lis at +0xC54.
+        // [OFW-4.93 lv2_kernel a:0x800000000024EC5C] stw r9,76(r11).
         store: 0x8000_0000_0024_EC5C,
     },
 ];
@@ -590,22 +557,18 @@ pub const OHCI_ROOT_HUB_STORES: &[OhciRegisterStore] = &[
 /// The stores of the kernel's controller setup that set the frame timing,
 /// at each controller of [`OHCI_CONTROLLERS`].
 ///
-/// They follow the read of [`OHCI_ROOT_HUB_READERS`] in the same function.
-/// Each store takes the register base from the doubleword at offset 136 of
-/// the controller's record [OFW-4.93 lv2_kernel a:0x800000000024ECA4].
+/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
 pub const OHCI_FRAME_STORES: &[OhciRegisterStore] = &[
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_FM_INTERVAL,
-        // [OFW-4.93 lv2_kernel a:0x800000000024ECC0] stw r0,52(r9), with
-        // r0 = 0x27782EDF from the lis at +0xCA8 and the ori at +0xCB0.
+        // [OFW-4.93 lv2_kernel a:0x800000000024ECC0] stw r0,52(r9).
         store: 0x8000_0000_0024_ECC0,
     },
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_PERIODIC_START,
-        // [OFW-4.93 lv2_kernel a:0x800000000024ECC4] stw r10,64(r9), with
-        // r10 = 0x2A2F from the li at +0xCB4.
+        // [OFW-4.93 lv2_kernel a:0x800000000024ECC4] stw r10,64(r9).
         store: 0x8000_0000_0024_ECC4,
     },
 ];
@@ -613,68 +576,56 @@ pub const OHCI_FRAME_STORES: &[OhciRegisterStore] = &[
 /// The stores of the kernel's interrupt handler of a controller that clear
 /// a bit of HcInterruptStatus, at each controller of [`OHCI_CONTROLLERS`].
 ///
-/// The handler [OFW-4.93 lv2_kernel a:0x800000000024F62C] gets the
-/// controller's record in r3 and keeps it in r28
-/// [OFW-4.93 lv2_kernel a:0x800000000024F640]. Each store takes the register
-/// base from the doubleword at offset 136 of the record, and stores one
-/// status bit that an `li` or `lis` sets.
+/// Each store writes one status bit.
+///
+/// Facts: `docs/reference/facts/hw/ohci.md`, section `The interrupt handler`.
 pub const OHCI_STATUS_STORES: &[OhciRegisterStore] = &[
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_INTERRUPT_STATUS,
-        // [OFW-4.93 lv2_kernel a:0x800000000024F6DC] stw r0,12(r9), with
-        // r9 from the ld at +0x6C4 and r0 = 4 (SF) from the li at +0x6D0.
+        // [OFW-4.93 lv2_kernel a:0x800000000024F6DC] stw r0,12(r9): SF.
         store: 0x8000_0000_0024_F6DC,
     },
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_INTERRUPT_STATUS,
-        // [OFW-4.93 lv2_kernel a:0x800000000024F7E0] stw r0,12(r9), with
-        // r9 from the ld at +0x7D8 and r0 = 0x40000000 (OC) from the lis at
-        // +0x7DC.
+        // [OFW-4.93 lv2_kernel a:0x800000000024F7E0] stw r0,12(r9): OC.
         store: 0x8000_0000_0024_F7E0,
     },
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_INTERRUPT_STATUS,
-        // [OFW-4.93 lv2_kernel a:0x800000000024F7F8] stw r0,12(r9), with
-        // r9 from the ld at +0x7E8 and r0 = 0x20 (FNO) from the li at +0x7F0.
+        // [OFW-4.93 lv2_kernel a:0x800000000024F7F8] stw r0,12(r9): FNO.
         store: 0x8000_0000_0024_F7F8,
     },
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_INTERRUPT_STATUS,
-        // [OFW-4.93 lv2_kernel a:0x800000000024F81C] stw r0,12(r9), with
-        // r9 from the ld at +0x80C and r0 = 8 (RD) from the li at +0x814.
+        // [OFW-4.93 lv2_kernel a:0x800000000024F81C] stw r0,12(r9): RD.
         store: 0x8000_0000_0024_F81C,
     },
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_INTERRUPT_STATUS,
-        // [OFW-4.93 lv2_kernel a:0x800000000024F838] stw r0,12(r10), with
-        // r0 = 1 (SO) from the li at +0x830. The bne at +0x6A8 branches to
-        // +0x830 with r10 from the ld at +0x690.
+        // [OFW-4.93 lv2_kernel a:0x800000000024F838] stw r0,12(r10): SO.
         store: 0x8000_0000_0024_F838,
     },
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_INTERRUPT_STATUS,
-        // [OFW-4.93 lv2_kernel a:0x800000000024F864] stw r0,12(r9), with
-        // r9 from the ld at +0x858 and r0 = 0x40 (RHSC) from the li at +0x85C.
+        // [OFW-4.93 lv2_kernel a:0x800000000024F864] stw r0,12(r9): RHSC.
         store: 0x8000_0000_0024_F864,
     },
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_INTERRUPT_STATUS,
-        // [OFW-4.93 lv2_kernel a:0x800000000024F890] stw r0,12(r9), with
-        // r9 from the ld at +0x884 and r0 = 0x10 (UE) from the li at +0x888.
+        // [OFW-4.93 lv2_kernel a:0x800000000024F890] stw r0,12(r9): UE.
         store: 0x8000_0000_0024_F890,
     },
     OhciRegisterStore {
         firmware: "4.93",
         register: HC_INTERRUPT_STATUS,
-        // [OFW-4.93 lv2_kernel a:0x800000000024F8D4] stw r0,12(r11), with
-        // r11 from the ld at +0x8C0 and r0 = 2 (WDH) from the li at +0x8C8.
+        // [OFW-4.93 lv2_kernel a:0x800000000024F8D4] stw r0,12(r11): WDH.
         store: 0x8000_0000_0024_F8D4,
     },
 ];
@@ -683,9 +634,8 @@ pub const OHCI_STATUS_STORES: &[OhciRegisterStore] = &[
 /// setup enables: SchedulingOverrun, WritebackDoneHead,
 /// UnrecoverableError and RootHubStatusChange ([`OHCI_ENABLE_STORES`]).
 ///
-/// The kernel's interrupt handler acts on a status bit only when its
-/// enable bit is set ([`OHCI_INTERRUPT_READERS`]), so it always keeps
-/// these status bits.
+/// The kernel's interrupt handler always keeps these status bits
+/// ([`OHCI_INTERRUPT_READERS`]).
 pub const OHCI_ENABLED_SOURCES: u32 =
     HC_INTERRUPT_SO | HC_INTERRUPT_WDH | HC_INTERRUPT_UE | HC_INTERRUPT_RHSC;
 
@@ -700,50 +650,20 @@ pub const OHCI_RECLAIM_SOURCES: u32 = HC_INTERRUPT_SF;
 /// controller of [`OHCI_CONTROLLERS`]: HcInterruptStatus, then
 /// HcInterruptEnable.
 ///
-/// The handler [OFW-4.93 lv2_kernel a:0x800000000024F62C] takes the
-/// register base from the doubleword at offset 136 of the controller's
-/// record [OFW-4.93 lv2_kernel a:0x800000000024F690]. It ANDs the two
-/// words [OFW-4.93 lv2_kernel a:0x800000000024F69C], and each branch tests
-/// one source bit of the result:
-/// - SO [OFW-4.93 lv2_kernel a:0x800000000024F6A0-0x800000000024F6A8];
-/// - WDH [OFW-4.93 lv2_kernel a:0x800000000024F6AC-0x800000000024F6B4];
-/// - SF [OFW-4.93 lv2_kernel a:0x800000000024F6B8-0x800000000024F6C0];
-/// - RD [OFW-4.93 lv2_kernel a:0x800000000024F748-0x800000000024F750];
-/// - UE [OFW-4.93 lv2_kernel a:0x800000000024F754-0x800000000024F75C];
-/// - FNO [OFW-4.93 lv2_kernel a:0x800000000024F760-0x800000000024F768];
-/// - RHSC [OFW-4.93 lv2_kernel a:0x800000000024F76C-0x800000000024F774];
-/// - OC [OFW-4.93 lv2_kernel a:0x800000000024F778-0x800000000024F780].
-///
-/// No other instruction uses either loaded word. Two stores of the kernel
-/// set an enable bit:
-/// - the setup's ([`OHCI_ENABLE_STORES`]), which sets
-///   [`OHCI_ENABLED_SOURCES`] and MIE;
-/// - the endpoint-reclaim function's ([`OHCI_RECLAIM_ENABLE_STORES`]), which
-///   sets [`OHCI_RECLAIM_SOURCES`].
-///
-/// So the status load always keeps [`OHCI_ENABLED_SOURCES`]. It keeps
+/// The handler ANDs the two words and tests each source bit of the result.
+/// The status load always keeps [`OHCI_ENABLED_SOURCES`]. It keeps
 /// [`OHCI_RECLAIM_SOURCES`] only while their enable bits are not a known 0.
-/// When such an enable bit is a known 0, the result of the AND does not
-/// depend on its status bit. Each other source has a known 0 enable bit
-/// once the handler can read the enable word.
+/// Each other source has a known 0 enable bit once the handler can read
+/// the enable word. The reclaim store cannot set the SF enable between the two
+/// loads.
 ///
-/// The reclaim store cannot set SF enable between the two loads. The handler
-/// and the reclaim function each make the same call with the doubleword at
-/// offset 88 of the controller's record:
-/// - the handler before its loads
-///   [OFW-4.93 lv2_kernel a:0x800000000024F664-0x800000000024F674];
-/// - the reclaim function before its store
-///   [OFW-4.93 lv2_kernel a:0x800000000024F0C0-0x800000000024F0C8]. It
-///   makes the paired call with that doubleword after the store
-///   [OFW-4.93 lv2_kernel a:0x800000000024F154]
-///   [OFW-4.93 lv2_kernel a:0x800000000024F168].
+/// Facts: `docs/reference/facts/hw/ohci.md`, sections
+/// `The interrupt handler` and `The endpoint reclaim`.
 pub const OHCI_INTERRUPT_READERS: &[OhciRegisterRead] = &[
     OhciRegisterRead {
         firmware: "4.93",
         register: HC_INTERRUPT_STATUS,
-        // [OFW-4.93 lv2_kernel a:0x800000000024F694] lwz r11,12(r10); the
-        // and at +0x69C is the only use of r11 before the mr at +0x6FC or
-        // the ld at +0x8C0 overwrites it.
+        // [OFW-4.93 lv2_kernel a:0x800000000024F694] lwz r11,12(r10).
         reader: 0x8000_0000_0024_F694,
         kept: OHCI_ENABLED_SOURCES,
         passes: 0,
@@ -756,9 +676,7 @@ pub const OHCI_INTERRUPT_READERS: &[OhciRegisterRead] = &[
     OhciRegisterRead {
         firmware: "4.93",
         register: HC_INTERRUPT_ENABLE,
-        // [OFW-4.93 lv2_kernel a:0x800000000024F698] lwz r0,16(r10); the
-        // and at +0x69C is the only use of r0 before the rlwinm at +0x6AC
-        // or the li at +0x830 overwrites it.
+        // [OFW-4.93 lv2_kernel a:0x800000000024F698] lwz r0,16(r10).
         reader: 0x8000_0000_0024_F698,
         kept: HC_INTERRUPT_SOURCES,
         passes: 0,
@@ -770,37 +688,31 @@ pub const OHCI_INTERRUPT_READERS: &[OhciRegisterRead] = &[
 /// The store of the kernel's controller setup that enables the
 /// controller's interrupts, at each controller of [`OHCI_CONTROLLERS`].
 ///
-/// It follows the stores of [`OHCI_FRAME_STORES`] and takes the register
-/// base from the same doubleword at offset 136 of the controller's record.
-/// The word sets MasterInterruptEnable and the source enables of
-/// SchedulingOverrun, WritebackDoneHead, UnrecoverableError and
-/// RootHubStatusChange.
+/// The stored word sets MasterInterruptEnable and the source enables of
+/// [`OHCI_ENABLED_SOURCES`].
+///
+/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
 pub const OHCI_ENABLE_STORES: &[OhciRegisterStore] = &[OhciRegisterStore {
     firmware: "4.93",
     register: HC_INTERRUPT_ENABLE,
-    // [OFW-4.93 lv2_kernel a:0x800000000024ECC8] stw r11,16(r9), with
-    // r11 = 0x80000053 from the lis at +0xCAC and the ori at +0xCB8.
+    // [OFW-4.93 lv2_kernel a:0x800000000024ECC8] stw r11,16(r9).
     store: 0x8000_0000_0024_ECC8,
 }];
 
 /// The store of the kernel's endpoint-reclaim function that enables
 /// StartofFrame, at each controller of [`OHCI_CONTROLLERS`].
 ///
-/// The function [OFW-4.93 lv2_kernel a:0x800000000024F088] takes an
-/// endpoint descriptor out of the schedule. It sets the descriptor's sKip
-/// bit [OFW-4.93 lv2_kernel a:0x800000000024F0E0-0x800000000024F0E8] and
-/// puts the descriptor on the list at offset 208 of the controller's
-/// record, the list that the handler's SF branch walks to free each
-/// descriptor. It enables SF so that the handler runs at the next frame.
+/// The function takes an endpoint descriptor out of the schedule and puts
+/// it on a list. The handler's SF branch frees each descriptor of that
+/// list at the next frame.
+///
 /// [OHCI p:58 s:5.2.7.1.2] A driver that removes an endpoint descriptor queues it, unmasks the start-of-frame interrupt, and frees the descriptor in the handler of that interrupt.
 ///
-/// The function takes the register base from the doubleword at offset 136
-/// of that record [OFW-4.93 lv2_kernel a:0x800000000024F114].
+/// Facts: `docs/reference/facts/hw/ohci.md`, section `The endpoint reclaim`.
 pub const OHCI_RECLAIM_ENABLE_STORES: &[OhciRegisterStore] = &[OhciRegisterStore {
     firmware: "4.93",
     register: HC_INTERRUPT_ENABLE,
-    // [OFW-4.93 lv2_kernel a:0x800000000024F15C] stw r0,16(r10), with
-    // r0 = 4 (SF) from the li at +0x150.
+    // [OFW-4.93 lv2_kernel a:0x800000000024F15C] stw r0,16(r10).
     store: 0x8000_0000_0024_F15C,
 }];
 
@@ -811,12 +723,12 @@ pub const OHCI_RECLAIM_ENABLE_STORES: &[OhciRegisterStore] = &[OhciRegisterStore
 /// of HostControllerFunctionalState in the loaded word, and stores it back.
 /// It keeps no bit for anything else. The store enters USBOPERATIONAL with
 /// the lists enabled ([`OHCI_START_STORES`]).
+///
+/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
 pub const OHCI_OPERATIONAL_READERS: &[OhciRegisterRead] = &[OhciRegisterRead {
     firmware: "4.93",
     register: HC_CONTROL,
-    // [OFW-4.93 lv2_kernel a:0x800000000024ECCC] lwz r0,4(r9); the ori
-    // r0,r0,0xBF at +0xCD0 sets bits 7 and 5:0, and the stw at +0xCD4
-    // stores r0.
+    // [OFW-4.93 lv2_kernel a:0x800000000024ECCC] lwz r0,4(r9).
     reader: 0x8000_0000_0024_ECCC,
     kept: 0,
     passes: !0xBF,
@@ -827,8 +739,9 @@ pub const OHCI_OPERATIONAL_READERS: &[OhciRegisterRead] = &[OhciRegisterRead {
 
 /// The store of the kernel's controller setup that starts the controller,
 /// at each controller of [`OHCI_CONTROLLERS`]: the store back of the word
-/// that [`OHCI_OPERATIONAL_READERS`] loads. The setup function branches
-/// to its shared exit after it [OFW-4.93 lv2_kernel a:0x800000000024ECD8].
+/// that [`OHCI_OPERATIONAL_READERS`] loads.
+///
+/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
 pub const OHCI_START_STORES: &[OhciRegisterStore] = &[OhciRegisterStore {
     firmware: "4.93",
     register: HC_CONTROL,
@@ -838,12 +751,14 @@ pub const OHCI_START_STORES: &[OhciRegisterStore] = &[OhciRegisterStore {
 
 /// The load of HcRhDescriptorA that follows the stores of
 /// [`OHCI_ROOT_HUB_STORES`], at each controller of [`OHCI_CONTROLLERS`].
+///
+/// The code keeps only NumberDownstreamPorts of the loaded word.
+///
+/// Facts: `docs/reference/facts/hw/ohci.md`, section `The controller setup`.
 pub const OHCI_ROOT_HUB_READERS: &[OhciRegisterRead] = &[OhciRegisterRead {
     firmware: "4.93",
     register: HC_RH_DESCRIPTOR_A,
-    // [OFW-4.93 lv2_kernel a:0x800000000024EC60] lwz r0,72(r11); the stb
-    // r0,48(r31) at +0xC6C stores the low byte, and the li r0,15 at +0xC78
-    // overwrites r0.
+    // [OFW-4.93 lv2_kernel a:0x800000000024EC60] lwz r0,72(r11).
     reader: 0x8000_0000_0024_EC60,
     kept: RH_A_NDP,
     passes: 0,

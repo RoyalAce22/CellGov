@@ -1,12 +1,13 @@
 //! MFC transfer times a retail console measures, in time-base ticks.
 //!
-//! Every value is the `spu_dma_timing` capture's (CECH-2001A, 4.93 CEX,
-//! `tests/micro/spu/spu_dma_timing/ps3/cech20-cex-493/`): the sum of
-//! [`MFC_TIMING_RUNS`] runs, each read from the SPU decrementer from the
-//! command's issue to its tag group's completion. The decrementer runs at
-//! the time-base frequency, 79.8 MHz. The test
+//! Each table value is the `spu_dma_timing` capture's sum of
+//! [`MFC_TIMING_RUNS`] runs, from the command's issue to its tag group's
+//! completion. The test
 //! `crates/cellgov_spu/tests/it/console_dma_timing.rs` holds each table
 //! to the committed capture.
+//!
+//! Facts: `docs/reference/facts/hw/mfc.md`, sections `The transfer times`
+//! and `The shared bus`.
 
 /// The runs each sum covers (payload offset 16).
 pub const MFC_TIMING_RUNS: u32 = 32;
@@ -53,19 +54,16 @@ pub const MFC_PUTLLC_TB_SUM: u32 = 172;
 /// offset 228).
 pub const MFC_PUTLLUC_TB_SUM: u32 = 153;
 
-/// The bytes a time-base tick that every SPU's transfers share, fitted
+/// The bytes per time-base tick that every SPU's transfers share, fitted
 /// to the `spu_dma_contention` capture.
 ///
-/// One SPU's 16 KB get beside 2 to 5 SPUs streaming 16 KB gets takes the
-/// latency of a get alone plus its share of 323 to 338 bytes a tick.
-/// This is the share beside five streamers. One SPU alone moves a get's
-/// bytes at about 177 a tick and a put's at about 286, both under it.
+/// The value is the share beside five SPUs that stream 16 KB gets.
+///
+/// Facts: `docs/reference/facts/hw/mfc.md`, section `The shared bus`.
 pub const MFC_SHARED_BYTES_PER_TB: u64 = 327;
 
 /// The least time one transfer holds its MFC's queue, summed over
-/// [`MFC_TIMING_RUNS`] runs.
+/// [`MFC_TIMING_RUNS`] runs, fitted to the `spu_dma_contention` capture.
 ///
-/// Each 128-byte element of a list of up to sixteen adds 1.43 ticks in
-/// the `spu_dma_contention` capture, against the 0.72 its bytes take at
-/// a get's rate.
+/// Facts: `docs/reference/facts/hw/mfc.md`, section `The shared bus`.
 pub const MFC_TRANSFER_MIN_TB_SUM: u64 = 46;

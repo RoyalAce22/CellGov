@@ -4,20 +4,22 @@
 //!
 //! [CBE-Handbook p:763 s:B.1.2] the SPU issues up to two instructions a cycle, one in each of the even and odd pipelines; Table B-1 names each instruction's pipeline, latency and stall cycles.
 //!
-//! The measured values are the `spu_issue_timing` capture's (CECH-2001A,
-//! 4.93 CEX, `tests/micro/spu/spu_issue_timing/ps3/cech20-cex-493/`): loops
-//! of 65536 iterations, each timed with the SPU decrementer. The test
+//! The measured values come from the `spu_issue_timing` and
+//! `spu_issue_fetch` captures. The test
 //! `crates/cellgov_spu/tests/it/console_issue_timing.rs` holds the model
-//! to every loop of the capture.
+//! to every loop of the `spu_issue_timing` capture.
+//!
+//! Facts: `docs/reference/facts/hw/spu.md`, sections `The SPU clock`,
+//! `The branch costs`, `The channel retry` and `The instruction fetch`.
 
 use super::spu_isa::{row_named, SPU_OPCODE_MAP};
 
-/// SPU clock cycles per time-base tick.
+/// SPU clock cycles per time-base tick, from the `spu_issue_timing`
+/// capture.
 ///
-/// At this ratio, every loop of the `spu_issue_timing` capture reads a
-/// whole number of cycles per iteration, to one part in a thousand.
-/// Examples are 4, 21, 28 and 41. The time base runs at 79.8 MHz, so the SPU clock
-/// is 3.192 GHz.
+/// The time base runs at 79.8 MHz, so the SPU clock is 3.192 GHz.
+///
+/// Facts: `docs/reference/facts/hw/spu.md`, section `The SPU clock`.
 pub const SPU_CYCLES_PER_TB_TICK: u64 = 40;
 
 /// An SPU execution pipeline.
@@ -310,10 +312,7 @@ pub const SPU_FETCH_LINE_BYTES: u32 = 128;
 ///
 /// [CBE-Handbook p:691 s:24.3] a mispredicted branch costs 18 to 19 cycles, depending on the address of the branch target.
 ///
-/// The `spu_issue_timing` capture places a loop of nop, ai and an
-/// unhinted brnz at fourteen target addresses. A loop in the first 64
-/// bytes of a 128-byte line runs 21 cycles an iteration. A loop in the
-/// last 64 bytes runs 22.
+/// Facts: `docs/reference/facts/hw/spu.md`, section `The branch costs`.
 pub const SPU_BRANCH_MISS_CYCLES: u64 = 18;
 
 /// [`SPU_BRANCH_MISS_CYCLES`] for an instruction in the second half of
@@ -325,18 +324,19 @@ pub const SPU_BRANCH_MISS_LATE_CYCLES: u64 = 19;
 ///
 /// [CBE-Handbook p:694 s:24.3.3] when a hinted branch is not taken, the speculated path is flushed and refetched.
 ///
-/// The `spu_issue_timing` capture measures 16, for a branch that the
+/// The `spu_issue_timing` capture gives the value, for a branch that the
 /// hint stall holds.
+///
+/// Facts: `docs/reference/facts/hw/spu.md`, section `The branch costs`.
 pub const SPU_HINTED_NOT_TAKEN_CYCLES: u64 = 16;
 
 /// The cycles from a hint's issue until a branch can use it.
 ///
 /// [CBE-Handbook p:695 s:24.3.3.4] a hint should precede its branch by eleven cycles plus four instruction pairs; a branch the hint stall holds waits until the hint is loaded.
 ///
-/// The `spu_issue_timing` capture times a loop that issues its own hint
-/// twelve instructions before its branch. The loop runs 19 cycles an
-/// iteration, and the hint stall holds the branch until 18 cycles after
-/// the hint.
+/// The value comes from the `spu_issue_timing` capture.
+///
+/// Facts: `docs/reference/facts/hw/spu.md`, section `The branch costs`.
 pub const SPU_HINT_READY_CYCLES: u64 = 18;
 
 /// The nearest branch, in instructions after its hint, that the hint
@@ -354,9 +354,9 @@ pub const SPU_HINT_STALL_END_INSNS: u32 = 32;
 ///
 /// [CBE-Handbook p:764 s:B.1.2 Table B-1] note 4: a rdch, wrch or rchcnt issued within five SPU cycles of one to the same channel, or to SPU_RdEventStat, SPU_WrEventMask or SPU_WrEventAck, is retried, which causes a flush.
 ///
-/// The `spu_issue_timing` capture times two rchcnt in a row at 41 cycles
-/// an iteration, and two rchcnt six cycles apart at 16. Each retried
-/// instruction issues again one branch-miss refetch later.
+/// Each retried instruction issues again one branch-miss refetch later.
+///
+/// Facts: `docs/reference/facts/hw/spu.md`, section `The channel retry`.
 pub const SPU_CHANNEL_RETRY_WINDOW_CYCLES: u64 = 5;
 
 /// The fetch lines the SPU holds past the one it issues from, after a
@@ -364,9 +364,9 @@ pub const SPU_CHANNEL_RETRY_WINDOW_CYCLES: u64 = 5;
 ///
 /// [CBE-Handbook p:66 s:3.1.1.3 Table 3-1] inline fetch has the lowest local-store priority, below loads, stores and hint fetches.
 ///
-/// The `spu_issue_fetch` capture times loops of 64 to 224 lqa from a
-/// 128-byte-aligned target. A loop of 88 lqa with its ai and brnz, three
-/// lines, runs without a runout; 96 lqa run out once, in the fourth line.
+/// The value comes from the `spu_issue_fetch` capture.
+///
+/// Facts: `docs/reference/facts/hw/spu.md`, section `The instruction fetch`.
 pub const SPU_FETCH_LINES_HELD: u32 = 2;
 
 /// The cycles after the issue of the first instruction of a line in which
@@ -375,13 +375,7 @@ pub const SPU_FETCH_LINES_HELD: u32 = 2;
 ///
 /// [CBE-Handbook p:774 s:B.1.4] the prefetcher has nine cycles in which it must succeed in securing a slot; if the LS is busy for that interval, instruction runout can occur.
 ///
-/// The `spu_issue_fetch` capture bounds the window between 1 and 31
-/// cycles:
-///
-/// - The loop of 64 lqa, lnop and 64 lqa runs out once, though the lnop
-///   frees a slot 32 cycles into the window.
-/// - The loop of four times 32 lqa and lnop does not run out, and one of
-///   its lnop frees a slot 1 cycle into its window.
+/// Facts: `docs/reference/facts/hw/spu.md`, section `The instruction fetch`.
 pub const SPU_PREFETCH_WINDOW_CYCLES: u64 = 9;
 
 /// The cycles an instruction runout costs: the issue delay of the first
@@ -389,9 +383,9 @@ pub const SPU_PREFETCH_WINDOW_CYCLES: u64 = 9;
 ///
 /// [CBE-Handbook p:774 s:B.1.4] a prefetch late enough to run out delays the next issue by one cycle for every cycle the prefetch is delayed.
 ///
-/// The `spu_issue_fetch` capture times every loop of 96 to 128 lqa at
-/// 17 cycles an iteration past its instruction count, against 3 for the
-/// loops of 64 to 88; 160 and 192 lqa at 31, and 224 at 45.
+/// The value comes from the `spu_issue_fetch` capture.
+///
+/// Facts: `docs/reference/facts/hw/spu.md`, section `The instruction fetch`.
 pub const SPU_RUNOUT_CYCLES: u64 = 14;
 
 /// The cycles a getllar takes with the read of its atomic status: the
@@ -417,15 +411,7 @@ pub const SPU_PUTLLUC_CYCLES: u64 = super::mfc_timing::MFC_PUTLLUC_TB_SUM as u64
 ///
 /// [CBE-Handbook p:770 s:B.1.2 Table B-1] note 5: sync and syncc cause a pipeline flush.
 ///
-/// The `spu_issue_timing` capture times a loop of sync, ai and a hinted
-/// brnz at 38 cycles an iteration, and the same loop with syncc at 38.
-/// Each iteration pays two refetches:
-///
-/// - one after the sync
-/// - one after the loop branch, which mispredicts because the sync drops
-///   its hint
-///
-/// dsync takes the 4 cycles of a nop.
+/// Facts: `docs/reference/facts/hw/spu.md`, section `The branch costs`.
 pub const fn branch_miss_cycles(target: u32) -> u64 {
     if target % SPU_FETCH_LINE_BYTES < SPU_FETCH_LINE_BYTES / 2 {
         SPU_BRANCH_MISS_CYCLES

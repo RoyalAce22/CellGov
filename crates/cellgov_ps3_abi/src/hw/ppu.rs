@@ -1,19 +1,19 @@
 //! Cell Broadband Engine PPU constants: timebase, processor version,
 //! cache geometry, register-file sizes and the real-address limit.
 //!
-//! Reported to titles via `sys_time_get_timebase_frequency` and used
-//! internally by reservation tracking, dcbz, and PowerPC atomic ops.
-//! Behaviour (the timebase scheduler hooks, the reservation table)
-//! lives in `cellgov_time` / `cellgov_sync`; this module is data only.
+//! This module is data only. The timebase scheduler hooks and the
+//! reservation table live in `cellgov_time` and `cellgov_sync`.
+//!
+//! Facts: `docs/reference/facts/hw/ppu.md`.
 
 /// PPU timebase register frequency in Hz. Reported by
 /// `sys_time_get_timebase_frequency` and used to convert between
 /// guest-visible timebase ticks and microseconds.
 ///
 /// The reference console's `sys_time_get_timebase_frequency` returns
-/// this value, and a one-second `sys_timer_sleep` there takes 79,802,891
-/// timebase ticks, which measures the same frequency
-/// (`lv2_timer_time_tty`).
+/// this value (`lv2_timer_time_tty`).
+///
+/// Facts: `docs/reference/facts/hw/ppu.md`, section `CELL_PPU_TIMEBASE_HZ`.
 pub const CELL_PPU_TIMEBASE_HZ: u64 = 79_800_000;
 
 /// The time base at guest time 0: CellGov's choice.
@@ -21,10 +21,11 @@ pub const CELL_PPU_TIMEBASE_HZ: u64 = 79_800_000;
 /// [PPC-Book2 p:29 s:4] The time base is a 64-bit count that increments
 /// periodically, at an implementation-dependent rate.
 ///
-/// The reference console counts from power-on: a title's first read there
-/// held more than ten hours of ticks (`ppu_timebase_reads`). CellGov starts
-/// the count when the run starts, so a title reads the time since its own
-/// start.
+/// CellGov starts the count when the run starts, so a title reads the
+/// time since its own start. The reference console counts from power-on
+/// (`ppu_timebase_reads`).
+///
+/// Facts: `docs/reference/facts/hw/ppu.md`, section `PPU_TIME_BASE_ORIGIN`.
 pub const PPU_TIME_BASE_ORIGIN: u64 = 0;
 
 /// The value of BP_VR, the CBEA-compliant processor version register, on
@@ -32,10 +33,9 @@ pub const PPU_TIME_BASE_ORIGIN: u64 = 0;
 ///
 /// [CBEA p:281 s:23.1] BP_VR bits 0:15 hold the processor version and bits 16:31 its revision.
 ///
-/// The 4.93 kernel stores the word its boot `mfspr` of BP_VR reads at
-/// offset 0xb8 of its boot repository record. The console capture
-/// `lv2_repository_boot_nodes` reads 0x00002100 there. The README of the
-/// capture gives the analysis.
+/// The console capture `lv2_repository_boot_nodes` reads this value.
+///
+/// Facts: `docs/reference/facts/hw/ppu.md`, section `CELL_BP_VR`.
 pub const CELL_BP_VR: u32 = 0x0000_2100;
 
 /// Gives the effective-address offset of the PowerPC System Call interrupt vector.
@@ -55,9 +55,9 @@ pub const PPE_HARDWARE_THREADS: usize = 2;
 /// [CBE-Handbook p:135 s:6.1] The coherence block equals the 128-byte cache-line
 /// size for every PPE cache, so the reservation granule is 128 bytes.
 ///
-/// The reference console agrees (`ppu_granule_nan`). Another thread's
-/// store 64 bytes past a reserved line's start broke the reservation in
-/// each of 32 trials, and a store 128 bytes past it in none.
+/// The reference console agrees (`ppu_granule_nan`).
+///
+/// Facts: `docs/reference/facts/hw/ppu.md`, section `RESERVATION_LINE_BYTES`.
 pub const RESERVATION_LINE_BYTES: u64 = 128;
 
 /// `dcbz` block size on the Cell PPU: the implementation's data cache
@@ -66,8 +66,9 @@ pub const RESERVATION_LINE_BYTES: u64 = 128;
 /// [PPC-Book2 p:20 s:3.2 Cache Management Instructions] dcbz block is implementation-defined.
 /// [CBE-Handbook p:135 s:6.1] PPE L1 DCache cache-line size is 128 bytes; coherence block matches.
 ///
-/// The reference console agrees (`ppu_granule_nan`): one `dcbz` 40 bytes
-/// into a 128-byte-aligned block zeroes exactly that block's 128 bytes.
+/// The reference console agrees (`ppu_granule_nan`).
+///
+/// Facts: `docs/reference/facts/hw/ppu.md`, section `DCBZ_BLOCK_BYTES`.
 pub const DCBZ_BLOCK_BYTES: usize = 128;
 
 /// Number of PPU general-purpose registers (r0..r31).
@@ -108,8 +109,10 @@ pub const VSCR_SAT: u32 = 0x0000_0001;
 ///
 /// [AltiVec-PEM p:2-5 s:2.3.2] A reserved bit last written as 1 reads back as 0 or 1.
 ///
-/// The reference console reads every reserved bit back as 0, after a
-/// write of all ones and after a write of 0xA5A5A5A5 (`ppu_vscr_sat`).
+/// The reference console reads every reserved bit back as 0
+/// (`ppu_vscr_sat`).
+///
+/// Facts: `docs/reference/facts/hw/ppu.md`, section `VSCR_DEFINED_BITS`.
 pub const VSCR_DEFINED_BITS: u32 = VSCR_NJ | VSCR_SAT;
 
 /// The VSCR of a PPU thread at its first instruction.
@@ -140,8 +143,8 @@ pub struct UserMsr {
     /// [PPC-Book3 p:10 s:2.2.3] SF = 1: the processor is in 64-bit mode.
     ///
     /// `ppu_user_msr` shows it on the main thread and on a created thread.
-    /// `addic` of 0xFFFF_FFFF + 1 leaves CA clear, and an `add.` with the
-    /// result 0x8000_0000 sets CR0 GT.
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu.md`, section `UserMsr`.
     pub sf: bool,
     /// Problem state.
     ///
@@ -156,8 +159,8 @@ pub struct UserMsr {
     /// floating-point instruction, load, store or move.
     ///
     /// A thread's first FP instruction retires (`ppu_user_msr`). The
-    /// kernel can start a thread with FP off and set it at the first use.
-    /// The thread sees that only as a difference in time.
+    /// kernel can start a thread with FP off and set it at the first use,
+    /// which the thread sees only as a difference in time.
     pub fp: bool,
     /// AltiVec available.
     ///
@@ -171,12 +174,9 @@ pub struct UserMsr {
     ///
     /// [PPC-Book3 p:11 s:2.2.3] FE0 = FE1 = 0 is Ignore Exceptions mode.
     ///
-    /// With FPSCR VE = 1, an `fdiv` of 0 / 0 on either thread of
-    /// `ppu_user_msr` does three things:
+    /// Both threads of `ppu_user_msr` run in Ignore Exceptions mode.
     ///
-    /// - It sets FEX.
-    /// - It leaves its target unchanged.
-    /// - It lets the thread continue.
+    /// Facts: `docs/reference/facts/hw/ppu.md`, section `UserMsr`.
     pub fe0: bool,
     /// Floating-point exception mode bit 1. See [`UserMsr::fe0`].
     pub fe1: bool,

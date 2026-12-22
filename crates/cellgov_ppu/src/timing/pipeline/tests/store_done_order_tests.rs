@@ -1,7 +1,7 @@
 //! The cycle at which a store completes, for a younger `mfvscr`, after an
 //! older store. The `ppu_issue_mfvscr_stores` capture holds the cycles that a
-//! second store adds, and the docs of [`k::PPU_MFVSCR_QUEUED_STORE_CYCLES`] and
-//! [`k::PPU_MFVSCR_STORE_GAP_CYCLES`] describe them.
+//! second store adds, and `docs/reference/facts/hw/ppu_timing.md`, section
+//! `The VSCR moves`, states them.
 
 use crate::instruction::PpuInstruction as I;
 use crate::state::PpuState;

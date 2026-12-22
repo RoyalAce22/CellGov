@@ -1,10 +1,9 @@
 //! The words of a system bus device's MMIO registers that a source gives,
 //! each for the loads of one instruction of the kernel.
 //!
-//! A load of a device register gives the device's state. These words
-//! hold no state. So a word answers only the one instruction whose load
-//! the source covers. The operational registers of an EHCI controller
-//! hold state; see [`super::ehci`].
+//! These words hold no device state. A word answers only the loads of the
+//! one instruction that the source covers. The operational registers of
+//! an EHCI controller hold state; see [`super::ehci`].
 
 /// A word of a device's MMIO region that a source gives for the loads of
 /// one kernel instruction.
@@ -34,17 +33,12 @@ pub struct DeviceRegisterRead {
 /// devices 1 and 2 of bus 1 at the bus addresses 0x3810000 and 0x3820000,
 /// before its first store to each region.
 ///
-/// The function at [OFW-4.93 lv2_kernel a:0x8000000000245818] reads the
-/// two words of the region of the controller that it receives. It keeps
-/// only these bits:
-/// - the low byte of the word at +0, as the offset of the registers that
-///   it accesses next
-///   [OFW-4.93 lv2_kernel a:0x8000000000245914-0x8000000000245924];
-/// - the low 4 bits of the word at +4, which it refuses at 0
-///   [OFW-4.93 lv2_kernel a:0x8000000000245918-0x800000000024592C].
+/// Each `known` mask holds the bits that the kernel keeps. Each `value`
+/// is the kernel's copy that the capture [`DEVICE_REGISTER_CAPTURE`]
+/// reads on the reference console.
 ///
-/// The capture [`DEVICE_REGISTER_CAPTURE`] reads the kernel's copies of
-/// those bits for each device on the reference console: 0x10 and 2.
+/// Facts: `docs/reference/facts/hw/device_register.md`, section
+/// `DEVICE_REGISTER_READS`.
 pub const DEVICE_REGISTER_READS: &[DeviceRegisterRead] = &[
     DeviceRegisterRead {
         firmware: "4.93",

@@ -7,11 +7,11 @@ use crate::lv2::{errno, memory, syscall};
 /// after it: the LV2 round trip of `sys_time_get_timebase_frequency`,
 /// the cheapest call.
 ///
-/// The probe's loop of these calls takes 949 cycles per iteration. The
-/// replay of that loop through the issue model takes the console's
-/// cycles at this round trip. Each capture of LV2 calls also times a loop
-/// of this call. Its other entries exclude the cycles that loop runs past
-/// this round trip.
+/// The value comes from the `ppu_issue_timing` capture. Each capture of
+/// LV2 calls also times a loop of this call. Its other entries exclude the
+/// cycles that loop runs past this round trip.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The system call path`.
 pub const PPU_SYSCALL_ROUND_TRIP_CYCLES: u64 = 929;
 
 /// The round trip of an LV2 call that no capture times.
@@ -27,76 +27,30 @@ pub const PPU_SYSCALL_ROUND_TRIP_CYCLES: u64 = 929;
 /// - the waits the table lacks, when they do not block, such as an event
 ///   queue receive.
 ///
-/// Each of these creates a kernel object, writes a result to guest memory
-/// or switches threads. The timed calls that create a kernel object and
-/// the timed waits that block take more than this median. Of the timed
-/// calls that write a result, `sys_process_get_sdk_version` and
-/// `sys_event_flag_get` take less. So an untimed call can cost more than
-/// this round trip.
+/// An untimed call can cost more than this round trip.
 pub const PPU_SYSCALL_UNTIMED_ROUND_TRIP_CYCLES: u64 = 6040;
 
-/// The round trip of each call the `ppu_lv2_call_cost` capture times,
-/// as `(syscall number, cycles)`: the cycles from the `sc` to the
-/// earliest issue of the instruction after it.
+/// The round trip of each call that a capture times, as `(syscall number,
+/// cycles)`: the cycles from the `sc` to the earliest issue of the
+/// instruction after it.
 ///
-/// The probe makes 4096 uncontended calls a loop, five runs each. Each
-/// entry is its loop's fastest run, less the 13 cycles the rest of the
-/// loop takes beside `sys_time_get_timebase_frequency`'s round trip.
-/// A call that writes a result to guest memory takes 5889 to 8956
-/// cycles. A call on a semaphore, event flag or mutex that writes no
-/// result takes 2161 to 2587, and `sys_ppu_thread_yield` with no other
-/// thread runnable takes 1451.
+/// The captures are `ppu_lv2_call_cost`, `ppu_lv2_call_paths`,
+/// `ppu_lv2_call_untimed`, `ppu_lv2_call_lifecycle` and
+/// `ppu_lv2_call_heavy`. An entry is one of:
 ///
-/// The `ppu_lv2_call_paths` capture times `sys_process_getpid` and
-/// `sys_memory_get_page_attribute` the same way. Each entry is its loop's
-/// fastest run, less the 15 cycles the rest of that probe's loop takes
-/// beside the cheapest call's round trip.
+/// - its loop's fastest run, less the cycles that the rest of the loop
+///   takes beside the cheapest call's round trip;
+/// - for a PRX module, thread or memory call, its lower median sample,
+///   less the cycles that the cheapest call's median sample takes over
+///   its round trip.
 ///
-/// The `ppu_lv2_call_untimed` capture times eight more calls on their
-/// success path with the same loop body. Each entry is its loop's fastest
-/// run, less 41 cycles. A semaphore wait that does not block, a condition
-/// signal with no waiter and `sys_process_getppid` take 2437 to 2781
-/// cycles. The calls that write a result take 5362 to 9301.
-///
-/// The `ppu_lv2_call_lifecycle` capture creates and destroys 128 objects
-/// of each synchronization class a run. Each entry is its loop's fastest
-/// run, less the 18 cycles a create loop takes and the 15 a destroy loop
-/// takes beside the cheapest call's round trip. A create takes 9833 to
-/// 14097 cycles and a destroy 4736 to 5480.
-///
-/// The `ppu_lv2_call_heavy` capture times each PRX module, thread and
-/// memory call alone, 32 times, between other kernel work. Each entry is
-/// its call's lower median sample, less the 2511 cycles the cheapest
-/// call's median sample takes over its round trip. A start and a stop
-/// each make one call of the first phase and one of the second. Their
-/// entries are the mean of the two phases. The module is libadec.sprx,
-/// and the allocation is 1 MiB.
-///
-/// | call | cycles |
-/// | --- | --- |
-/// | `_sys_prx_start_module`, first phase | 1741649 |
-/// | `_sys_prx_start_module`, second phase | 31929 |
-/// | `_sys_prx_stop_module`, first phase | 31209 |
-/// | `_sys_prx_stop_module`, second phase | 1155449 |
-///
-/// The `ppu_lv2_call_sizes` capture times the module calls on five
-/// modules of 16526 to 973170 bytes, the same way. The calls do not follow
-/// the module's size:
-///
-/// - A load takes 67172649 to 248357809 cycles. The smallest module,
-///   libfiber.sprx, takes 116098049. libadec.sprx takes 2.5 times its
-///   `ppu_lv2_call_heavy` load. That capture loads no other module
-///   between its loads.
-/// - A first start phase takes 284209 to 1749529 cycles, and a second
-///   stop phase 189049 to 1238849. libadec.sprx is the slowest in both.
-///
-/// The table keeps the libadec.sprx entries.
-///
-/// The capture also times `sys_memory_free` on blocks of 64 KiB to
-/// 16 MiB: 41129 to 601929 cycles, more as the block has more pages. The
-/// call names only the block's address, so its entry is the 1 MiB block's.
+/// The PRX module entries are those of libadec.sprx. A start or a stop
+/// entry is the mean of its two phases. The `sys_memory_allocate` and
+/// `sys_memory_free` entries are those of a 1 MiB block.
 /// [`ppu_syscall_success_round_trip_cycles`] times a successful
-/// `sys_memory_allocate` by its size. A refused one keeps the 1 MiB entry.
+/// `sys_memory_allocate` by its size. A refused one takes the 1 MiB entry.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The system call path`.
 pub const PPU_SYSCALL_ROUND_TRIPS: [(u64, u64); 43] = [
     (syscall::PROCESS_GETPID, 1129),
     (syscall::MEMORY_GET_PAGE_ATTRIBUTE, 8506),
@@ -159,21 +113,19 @@ pub const fn ppu_syscall_round_trip_cycles(number: u64) -> u64 {
 /// The round trip of `sys_memory_allocate` with 1 MiB pages, as
 /// `(cycles for any size, cycles for each MiB)`.
 ///
-/// The `ppu_lv2_call_sizes` capture times allocations of 1, 4 and 16 MiB,
-/// 16 rounds each, as the `ppu_lv2_call_heavy` capture times a call. The
-/// lower median samples, less the 2431 cycles the cheapest call's median
-/// sample takes over its round trip, are 1493689, 6036369 and 23168529
-/// cycles. The line runs through the 1 MiB and 16 MiB samples and gives
-/// the 4 MiB one 3.4% short.
+/// The value is the line through the 1 MiB and 16 MiB samples of the
+/// `ppu_lv2_call_sizes` capture.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The system call path`.
 pub const PPU_MEMORY_ALLOCATE_1M_PAGE_CYCLES: (u64, u64) = (48700, 1_444_989);
 
 /// The round trip of `sys_memory_allocate` with 64 KiB pages, as
 /// `(cycles for any size, cycles for each MiB)`.
 ///
-/// The `ppu_lv2_call_sizes` capture times allocations of 64 KiB, 1 MiB and
-/// 4 MiB the same way as [`PPU_MEMORY_ALLOCATE_1M_PAGE_CYCLES`]: 196409,
-/// 1966809 and 7349929 cycles. The line runs through the 64 KiB and 4 MiB
-/// samples and gives the 1 MiB one 3.4% short.
+/// The value is the line through the 64 KiB and 4 MiB samples of the
+/// `ppu_lv2_call_sizes` capture.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The system call path`.
 pub const PPU_MEMORY_ALLOCATE_64K_PAGE_CYCLES: (u64, u64) = (82861, 1_816_767);
 
 /// The round trip of the call `number` on its success path, with `r3` and
@@ -225,26 +177,11 @@ fn returned_round_trip(number: u64, code: Option<u64>, success: u64) -> u64 {
 /// The round trip of each timed wait that blocks, as `(syscall number, cycles)`.
 ///
 /// Each entry is the cycles from the wake to the earliest issue of the
-/// instruction after the wait's `sc`. The `ppu_lv2_call_contended` and
-/// `ppu_lv2_call_woken_forms` captures time them.
+/// instruction after the wait's `sc`. An entry excludes the sibling share
+/// that the other thread adds. The values come from the
+/// `ppu_lv2_call_contended` and `ppu_lv2_call_woken_forms` captures.
 ///
-/// Each capture times a handoff between two threads. The main thread
-/// wakes a helper and then waits. The helper wakes the main thread and
-/// then waits for the next round. CellGov's run of each probe through the
-/// runtime takes the console's round at these trips. Each trip in that
-/// run also takes the sibling share that the other thread adds. A round,
-/// less the probe's own loop, takes these cycles on the console:
-///
-/// | wait | wake | round |
-/// | --- | --- | --- |
-/// | `sys_semaphore_wait` | `sys_semaphore_post` | 49624 |
-/// | `sys_event_flag_wait` | `sys_event_flag_set` | 61096 |
-/// | `sys_event_queue_receive` | `sys_event_port_send` | 58725 |
-/// | `sys_cond_wait` | `sys_cond_signal` | 26076 |
-///
-/// A condition wait releases its mutex and locks it again before it
-/// returns. Its round is the shortest. The second capture repeats the
-/// semaphore handoff at 51680 cycles, within that loop's spread of 8619.
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Blocked and resumed system calls`.
 pub const PPU_SYSCALL_WOKEN_ROUND_TRIPS: [(u64, u64); 4] = [
     (syscall::SEMAPHORE_WAIT, 13818),
     (syscall::EVENT_FLAG_WAIT, 17015),
@@ -263,11 +200,9 @@ pub const PPU_SYSCALL_WOKEN_ROUND_TRIP_CYCLES: u64 = 13818;
 /// The trip runs from the cycle the thread gets a hardware thread again
 /// to the earliest issue of the instruction after its `sc`.
 ///
-/// The `ppu_lv2_call_contended` capture times a yield among three
-/// threads of one priority on the two hardware threads. Each yield thus
-/// loses its hardware thread. A yield takes 8887 cycles on the
-/// console, less the probe's own loop. CellGov's run of the probe
-/// through the runtime takes the console's cycles at this trip.
+/// The value comes from the `ppu_lv2_call_contended` capture.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Blocked and resumed system calls`.
 pub const PPU_SYSCALL_SWITCHED_YIELD_ROUND_TRIP_CYCLES: u64 = 3289;
 
 /// The cycles a preempted thread waits before its next instruction issues.
@@ -276,28 +211,18 @@ pub const PPU_SYSCALL_SWITCHED_YIELD_ROUND_TRIP_CYCLES: u64 = 3289;
 /// thread. The wait runs from the cycle the preempted thread gets a
 /// hardware thread again.
 ///
-/// The `ppu_lv2_call_preempted_forms` capture times a loop of the
-/// cheapest call beside a priority-500 thread that a spinner wakes every
-/// 2000 time-base ticks. Each wake takes the loop's hardware thread and
-/// costs the loop 21321 to 24514 cycles. CellGov's run of the probe
-/// through the runtime takes the console's cycles at this wait.
+/// The value comes from the `ppu_lv2_call_preempted_forms` capture.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Blocked and resumed system calls`.
 pub const PPU_PREEMPTED_RESUME_CYCLES: u64 = 7100;
 
 /// The round trip of each cancelled wait, as `(syscall number, cycles)`.
 ///
-/// A cancelled wait blocks and then returns `CELL_ECANCELED`:
-/// - The `ppu_lv2_call_preempted_forms` capture times an event flag
-///   handoff that `sys_event_flag_cancel` answers. Its round takes 65854
-///   cycles, 4725 over the same handoff that a set answers. CellGov's run
-///   of the probe through the runtime takes the console's round at this
-///   trip.
-/// - The `ppu_lv2_call_wait_ends` capture times an event queue receive
-///   that `sys_event_queue_destroy` with the force flag ends. The time
-///   from the helper's `mftb` before the destroy to the receiver's `mftb`
-///   after its return is 29199 cycles on average. CellGov's run of the
-///   probe takes the console's average at this trip.
+/// A cancelled wait blocks and then returns `CELL_ECANCELED`. No LV2 call
+/// cancels a semaphore wait. The values come from the
+/// `ppu_lv2_call_preempted_forms` and `ppu_lv2_call_wait_ends` captures.
 ///
-/// No LV2 call cancels a semaphore wait.
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Blocked and resumed system calls`.
 pub const PPU_SYSCALL_CANCELLED_ROUND_TRIPS: [(u64, u64); 2] = [
     (syscall::EVENT_FLAG_WAIT, 19692),
     (syscall::EVENT_QUEUE_RECEIVE, 20625),
@@ -306,17 +231,13 @@ pub const PPU_SYSCALL_CANCELLED_ROUND_TRIPS: [(u64, u64); 2] = [
 /// The round trip of each timed-out wait, as `(syscall number, cycles)`.
 ///
 /// A timed-out wait blocks and then returns `CELL_ETIMEDOUT`. The trip
-/// runs from the timeout's deadline. The `ppu_lv2_call_wait_ends` capture
-/// times each wait alone with timeouts of 1 to 1000 us. Two `mftb` reads
-/// bracket each call. Each entry is the middle of three values from the
-/// wait's lower median samples at the 6, 10 and 100 us timeouts. Each
-/// value is a sample less its timeout, and less the cycles the bracket
-/// adds beside the cheapest call's round trip.
+/// runs from the timeout's deadline. The values come from the
+/// `ppu_lv2_call_wait_ends` capture.
 ///
-/// A timeout of 2 us or less returns sooner than its timeout plus this
-/// trip: a 1 us semaphore wait takes 14240 cycles in all. At 4 us each
-/// wait takes more than its timeout, this trip and the bracket, by under
-/// 5 percent.
+/// A wait with a timeout of 2 us or less returns sooner than its timeout
+/// plus this trip.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Blocked and resumed system calls`.
 pub const PPU_SYSCALL_TIMED_OUT_ROUND_TRIPS: [(u64, u64); 3] = [
     (syscall::SEMAPHORE_WAIT, 23289),
     (syscall::EVENT_FLAG_WAIT, 29729),
@@ -396,16 +317,12 @@ fn resumed_round_trip(number: u64, code: Option<u64>, preempted: bool, success: 
 /// `(syscall number, cycles)`: each call names an object ID the kernel
 /// never issued and returns ESRCH.
 ///
-/// Each entry is its loop's fastest run, less the cycles the rest of
-/// that probe's loop takes beside the cheapest call's round trip: 15 in
-/// the first capture, 13 in the second. A call that takes no result
-/// pointer refuses the ID in 1263 to 1473 cycles, about half its success
-/// path. `sys_event_flag_get` and `sys_event_flag_trywait` take 5775 and
-/// 5269, as many as a success that writes a result.
+/// Each entry is its loop's fastest run, less the cycles that the rest of
+/// that probe's loop takes beside the cheapest call's round trip. The
+/// three entries of `ppu_lv2_call_refusals` can sit up to 114 cycles
+/// above those of `ppu_lv2_call_paths`.
 ///
-/// The second capture repeats the first's `sys_semaphore_post` loop and
-/// times it 114 cycles slower, so its three entries can sit up to that
-/// far above the first capture's.
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Refused system calls`.
 pub const PPU_SYSCALL_ERROR_ROUND_TRIPS: [(u64, u64); 13] = [
     (syscall::SEMAPHORE_POST, 1269),
     (syscall::SEMAPHORE_GET_VALUE, 1276),
@@ -426,13 +343,10 @@ pub const PPU_SYSCALL_ERROR_ROUND_TRIPS: [(u64, u64); 13] = [
 /// from the `ppu_lv2_call_live_errors` capture, as `(syscall number,
 /// error code, cycles)`.
 ///
-/// Each entry is its loop's fastest run, less the 20 cycles the rest of
-/// that probe's loop takes beside the cheapest call's round trip. A
-/// semaphore or mutex call refused after the lookup takes 2150 to 2475
-/// cycles, 4 to 112 fewer than its success path. A post of a negative
-/// count takes 2051, 422 fewer than a post that succeeds.
-/// `sys_event_flag_trywait` whose bits do not match takes 6471, as many
-/// as a call that writes a result.
+/// Each entry is its loop's fastest run, less the cycles that the rest of
+/// that probe's loop takes beside the cheapest call's round trip.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Refused system calls`.
 pub const PPU_SYSCALL_LIVE_ERROR_ROUND_TRIPS: [(u64, u32, u64); 7] = [
     (syscall::SEMAPHORE_TRY_WAIT, errno::CELL_EBUSY.code, 2475),
     (syscall::SEMAPHORE_POST, errno::CELL_EBUSY.code, 2452),
@@ -448,11 +362,10 @@ pub const PPU_SYSCALL_LIVE_ERROR_ROUND_TRIPS: [(u64, u32, u64); 7] = [
 /// for a null result pointer, and a mutex trylock refused because another
 /// thread holds the mutex.
 ///
-/// Each entry is its loop's fastest run, less the 17 cycles the rest of
-/// that probe's loop takes beside the cheapest call's round trip. A call
-/// refused for its result pointer takes 955 to 5425 cycles fewer than its
-/// success path. The trylock takes 157 more than a trylock that succeeds,
-/// and 218 more than one refused because the caller holds the mutex.
+/// Each entry is its loop's fastest run, less the cycles that the rest of
+/// that probe's loop takes beside the cheapest call's round trip.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Refused system calls`.
 pub const PPU_SYSCALL_REFUSAL_ROUND_TRIPS: [(u64, u32, u64); 6] = [
     (
         syscall::TIME_GET_CURRENT_TIME,

@@ -3,24 +3,11 @@
 //! the accesses to the PS3 setup registers that follow the reset.
 //!
 //! The MMIO region at slot 2 of devices 1 and 2 of bus 1 is the register
-//! space of an EHCI host controller:
-//! - lv1's repository gives each such region the region type
-//!   [`EHCI_REGION_TYPE`] ([`crate::lv1::repository::BUS_CAPTURE`]).
-//!   Linux `arch/powerpc/platforms/ps3/platform.h` names that type
-//!   `PS3_REG_TYPE_SB_EHCI`, and the device type 4 `PS3_DEV_TYPE_SB_USB`.
-//! - The low byte of the word at +0 of the region is 0x10 and the low 4
-//!   bits of the word at +4 are 2
-//!   ([`super::device_register::DEVICE_REGISTER_READS`]). These are a
-//!   capability length and a port count.
-//! - The kernel accesses the registers that the capability length gives
-//!   in the order of an EHCI halt and reset ([`EHCI_RESET_READERS`]).
+//! space of an EHCI host controller. The kernel loads each register as a
+//! big-endian word. The bit numbers of the specification are the bit
+//! numbers of the loaded word.
 //!
-//! The kernel loads each register as a big-endian word. Linux
-//! `drivers/usb/host/ehci-ps3.c`, `ps3_ehci_hc_reset`, also sets
-//! `big_endian_mmio` for these controllers. So the bit numbers of the
-//! specification are the bit numbers of the loaded word.
-//!
-//! [EHCI p:17 s:2.3] The operational registers start at the region base plus the capability length.
+//! Facts: `docs/reference/facts/hw/ehci.md`, section `The register space`.
 
 /// The repository region type of an EHCI register space. Linux names it
 /// `PS3_REG_TYPE_SB_EHCI`.
@@ -436,12 +423,9 @@ pub struct EhciPortRead {
 /// The loads of PORTSC that the kernel makes at each port of each
 /// controller of [`EHCI_CONTROLLERS`].
 ///
-/// The function at [OFW-4.93 lv2_kernel a:0x8000000000243898] gets the
-/// port number in the low byte of r4. It loads PORTSC of that port once
-/// and builds a port status in the halfword at r5
-/// [OFW-4.93 lv2_kernel a:0x80000000002438C4-0x8000000000243A64]. The
-/// status takes one bit from each of Current Connect Status, Port
-/// Enabled, Over-current Active, Suspend, Port Reset and Port Power.
+/// The kernel builds a port status from the bits that each row keeps.
+///
+/// Facts: `docs/reference/facts/hw/ehci.md`, section `PORTSC`.
 pub const EHCI_PORT_READERS: &[EhciPortRead] = &[EhciPortRead {
     firmware: "4.93",
     // [OFW-4.93 lv2_kernel a:0x80000000002438DC] lwz r3,68(r9).
@@ -485,10 +469,9 @@ pub struct EhciPortBitSet {
 /// The loads of PORTSC that the kernel writes back with Port Power set, at
 /// each port of each controller of [`EHCI_CONTROLLERS`].
 ///
-/// The function at [OFW-4.93 lv2_kernel a:0x8000000000243BE8] gets the
-/// port number in r4. It loads PORTSC of that port once. When Port Power
-/// is 0, it stores the loaded word back with Port Power set
-/// [OFW-4.93 lv2_kernel a:0x8000000000243C18-0x8000000000243C2C].
+/// The kernel makes the store only when Port Power is 0.
+///
+/// Facts: `docs/reference/facts/hw/ehci.md`, section `PORTSC`.
 pub const EHCI_PORT_POWER_SETS: &[EhciPortBitSet] = &[EhciPortBitSet {
     firmware: "4.93",
     // [OFW-4.93 lv2_kernel a:0x8000000000243C18] lwz r9,68(r4).
@@ -578,29 +561,16 @@ pub struct EhciRegisterRead {
 /// The loads of the operational registers that the kernel's controller
 /// reset makes, at each controller of [`EHCI_CONTROLLERS`].
 ///
-/// The function at [OFW-4.93 lv2_kernel a:0x80000000002422B4] holds the
-/// operational base in r11. It does these steps in this order:
-/// 1. It stores 0 to USBINTR [OFW-4.93 lv2_kernel a:0x80000000002422DC].
-/// 2. It clears Run/Stop in USBCMD
-///    [OFW-4.93 lv2_kernel a:0x80000000002422E0-0x80000000002422F0].
-/// 3. It polls HCHalted in USBSTS
-///    [OFW-4.93 lv2_kernel a:0x80000000002422F4-0x8000000000242334].
-/// 4. It sets HCRESET in USBCMD
-///    [OFW-4.93 lv2_kernel a:0x8000000000242338-0x8000000000242344].
-/// 5. It polls HCRESET until it is 0
-///    [OFW-4.93 lv2_kernel a:0x8000000000242348-0x8000000000242380].
-///
 /// The table holds the first load of each poll only. The load of USBCMD
 /// before the HCRESET store keeps Run/Stop, so that load gets its word
 /// only while Run/Stop is known.
 ///
-/// The table also holds the load of USBCMD after the controller start,
-/// which writes the word back with Periodic Schedule Enable set
-/// [OFW-4.93 lv2_kernel a:0x8000000000245ECC-0x8000000000245ED4].
+/// The table also holds two loads after the controller start. Their
+/// stores set Periodic Schedule Enable in USBCMD and the Configure Flag
+/// in CONFIGFLAG.
 ///
-/// It also holds the load of CONFIGFLAG after the USBINTR store, which
-/// writes the word back with the Configure Flag set
-/// [OFW-4.93 lv2_kernel a:0x8000000000245EDC-0x8000000000245EE4].
+/// Facts: `docs/reference/facts/hw/ehci.md`, section
+/// `The controller reset`.
 pub const EHCI_RESET_READERS: &[EhciRegisterRead] = &[
     EhciRegisterRead {
         firmware: "4.93",
@@ -689,18 +659,11 @@ pub struct EhciSetupStore {
 /// The stores to the PS3 setup registers that the kernel makes after its
 /// controller reset, at each controller of [`EHCI_CONTROLLERS`].
 ///
-/// The reset at [OFW-4.93 lv2_kernel a:0x80000000002422B4] returns to
-/// the caller, which calls the register write helper at
-/// [OFW-4.93 lv2_kernel a:0x800000000023F924] two times:
-/// 1. with offset 0x94 and the word 0x01000020
-///    [OFW-4.93 lv2_kernel a:0x8000000000245998-0x80000000002459AC];
-/// 2. with offset 0x9C and the word 1
-///    [OFW-4.93 lv2_kernel a:0x80000000002459B0-0x80000000002459C0].
+/// The kernel passes its register write helper the capability length
+/// plus the register's offset.
 ///
-/// The helper stores the word at the region's mapping plus the offset,
-/// so each offset is the capability length plus the register's offset.
-/// Linux `drivers/usb/host/ehci-ps3.c`, `ps3_ehci_setup_insnreg`, writes
-/// the same two words to the same two registers in the same order.
+/// Facts: `docs/reference/facts/hw/ehci.md`, section
+/// `The PS3 setup registers`.
 pub const EHCI_SETUP_STORES: &[EhciSetupStore] = &[
     EhciSetupStore {
         firmware: "4.93",
@@ -738,23 +701,15 @@ pub struct EhciSetupBitSet {
 /// The loads of the PS3 setup registers that the kernel writes back with
 /// bits set, at each controller of [`EHCI_CONTROLLERS`].
 ///
-/// The kernel does these steps when the word that it compares with
-/// 0x300100 is greater
-/// [OFW-4.93 lv2_kernel a:0x80000000002459C8-0x80000000002459DC]
-/// [OFW-4.93 lv2_kernel a:0x8000000000245F00-0x8000000000245F34]:
-/// 1. It calls the register read helper with offset 0x98. The helper
-///    loads the word and stores it to a stack slot of the caller
-///    [OFW-4.93 lv2_kernel a:0x800000000023F9E8-0x800000000023F9EC].
-/// 2. It loads the slot and sets bit 0x800.
-/// 3. It calls the register write helper with offset 0x98 and that word.
+/// The code compares no bit of the loaded word and does not load it
+/// again after the store. A run can give the load a word with no known
+/// bit, and the store writes that word back.
 ///
-/// The code compares no bit of the loaded word. After step 3, the
-/// function does not load the slot again. So the run can give the load
-/// a word with no known bit, and the store writes that word back.
+/// The reader keeps no bit. It answers each load of the read helper, from
+/// any caller.
 ///
-/// The reader keeps no bit, so it answers each load of the helper, from
-/// any caller. The kernel calls the read helper only at step 1
-/// [OFW-4.93 lv2_kernel a:0x8000000000245F10].
+/// Facts: `docs/reference/facts/hw/ehci.md`, section
+/// `The PS3 setup registers`.
 pub const EHCI_SETUP_BIT_SETS: &[EhciSetupBitSet] = &[EhciSetupBitSet {
     firmware: "4.93",
     register: INSNREG02,
@@ -780,38 +735,23 @@ pub struct EhciAddressStore {
 /// The stores of a schedule address that the kernel makes after its
 /// controller reset, at each controller of [`EHCI_CONTROLLERS`].
 ///
-/// For each row, the kernel calls the function at
-/// [OFW-4.93 lv2_kernel a:0x80000000002400E0] with a structure of its
-/// DMA pool. With r5 = 0, that function returns the structure's offset in
-/// the pool plus the pool's bus address
-/// [OFW-4.93 lv2_kernel a:0x8000000000240104-0x8000000000240130]. The
-/// kernel then stores the returned word to the row's register. So the
-/// kernel computes each stored word from its own state.
+/// The kernel computes each stored word from its own DMA pool.
 ///
-/// Linux `drivers/usb/host/ehci-hcd.c`, `ehci_run`, also writes the DMA
-/// address of the periodic frame list to PERIODICLISTBASE, and the DMA
-/// address of the first queue head of the asynchronous list to
-/// ASYNCLISTADDR.
+/// Facts: `docs/reference/facts/hw/ehci.md`, section
+/// `The schedule address registers`.
 pub const EHCI_ADDRESS_STORES: &[EhciAddressStore] = &[
-    // The first of two queue heads that the kernel links to each other
-    // [OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245CDC].
+    // The first of two queue heads that the kernel links to each other.
     EhciAddressStore {
         firmware: "4.93",
         register: ASYNCLISTADDR,
-        // [OFW-4.93 lv2_kernel a:0x8000000000245CEC] stw r3,24(r28). The
-        // ld at [OFW-4.93 lv2_kernel a:0x8000000000245CC4] loads r28 from
-        // +128 of the kernel's state, which holds the operational base
-        // [OFW-4.93 lv2_kernel a:0x8000000000245914-0x8000000000245924].
+        // [OFW-4.93 lv2_kernel a:0x8000000000245CEC] stw r3,24(r28).
         store: 0x8000_0000_0024_5CEC,
     },
-    // The periodic frame list: the structure in r24 at the call
-    // [OFW-4.93 lv2_kernel a:0x8000000000245E54-0x8000000000245E64].
+    // The periodic frame list.
     EhciAddressStore {
         firmware: "4.93",
         register: PERIODICLISTBASE,
-        // [OFW-4.93 lv2_kernel a:0x8000000000245E6C] stw r3,20(r29). The
-        // ld at [OFW-4.93 lv2_kernel a:0x8000000000245E4C] loads r29 from
-        // +128 of the kernel's state, which holds the operational base.
+        // [OFW-4.93 lv2_kernel a:0x8000000000245E6C] stw r3,20(r29).
         store: 0x8000_0000_0024_5E6C,
     },
 ];

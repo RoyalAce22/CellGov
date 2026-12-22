@@ -4,29 +4,14 @@
 //! USB host controllers.
 //!
 //! Each row of [`CONTROLLER_PATH`] names one step and the evidence that
-//! settles it ([`Evidence`]). The path has these layers, from the top:
-//! - A firmware module reads the pads through the kernel's HID manager:
-//!   `sys/external/libio.sprx` calls syscalls 500 and 502, and no syscall
-//!   of the USB driver interface (530 to 559). The LV2 caller census
-//!   (`docs/reference/lv2/tables/caller.tsv`) gives these callers.
-//! - The HID manager keeps one class object for each device type, and the
-//!   pad class reads a table of 16 controller slots. A module can also
-//!   register a controller and insert its data with syscalls 570 to 575.
-//! - Below the kernel, the only devices that carry controller state are
-//!   the USB host controllers of devices 1 and 2 of bus 1: one EHCI and
-//!   one OpenHCI register region each, their DMA windows and their
-//!   device interrupts.
+//! settles it ([`Evidence`]). A firmware module reads the pads through
+//! the kernel's HID manager. No step above the USB host controllers of
+//! devices 1 and 2 of bus 1 makes a hypercall or accesses a device
+//! register. The census does not name the kernel code that fills the pad
+//! table's controller slots.
 //!
-//! No step above the host controllers makes a hypercall or accesses a
-//! device register: the HID manager, the pad table and the pad driver
-//! syscalls hold no `sc` instruction
-//! [OFW-4.93 lv2_kernel a:0x80000000000C3080-0x80000000000C5100]
-//! [OFW-4.93 lv2_kernel a:0x80000000000C7000-0x80000000000C7A00]
-//! [OFW-4.93 lv2_kernel a:0x8000000000286000-0x8000000000296400].
-//!
-//! The census does not name the kernel code that fills the pad table's
-//! controller slots. The code reaches the slots only through indirect
-//! calls.
+//! Facts: `docs/reference/facts/hw/controller_input.md`, section
+//! `The controller path`.
 
 /// What settles a row of [`CONTROLLER_PATH`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,11 +102,11 @@ const OHCI_PORT_STATUS_1: u64 = super::ohci::HC_RH_PORT_STATUS;
 /// The steps by which the 4.93 kernel finds its controllers and reads
 /// their state, from the title's side down to the devices.
 ///
-/// The rows are in the order of the layers of the module documentation.
+/// Facts: `docs/reference/facts/hw/controller_input.md`, sections
+/// `The HID manager and the pad syscalls`, `The host controller registers`
+/// and `The DMA and the devices`.
 pub const CONTROLLER_PATH: &[ControllerPathRow] = &[
-    // sys_hid_manager_open. The open of a port calls the open method of
-    // the type's class object and allocates the port's 128-byte buffer
-    // [OFW-4.93 lv2_kernel a:0x800000000028883C-0x80000000002888BC].
+    // sys_hid_manager_open.
     ControllerPathRow {
         firmware: "4.93",
         step: PathStep::Syscall {
@@ -130,15 +115,7 @@ pub const CONTROLLER_PATH: &[ControllerPathRow] = &[
         },
         evidence: Evidence::DisassemblyRead,
     },
-    // sys_hid_manager_read. The handle holds the device type in bits 15:8
-    // (1 to 3) and the port in bits 7:0 (0 to 0x3F)
-    // [OFW-4.93 lv2_kernel a:0x8000000000288DCC-0x8000000000288DF0]. The
-    // read zeroes the port's 128-byte buffer before the class object
-    // fills it [OFW-4.93 lv2_kernel a:0x8000000000288E64-0x8000000000288E80],
-    // calls the method of the class object that the package id selects
-    // [OFW-4.93 lv2_kernel a:0x8000000000288E84-0x8000000000288F8C], and
-    // copies the buffer out
-    // [OFW-4.93 lv2_kernel a:0x80000000000C31CC-0x80000000000C31F0].
+    // sys_hid_manager_read.
     ControllerPathRow {
         firmware: "4.93",
         step: PathStep::Syscall {
@@ -147,8 +124,7 @@ pub const CONTROLLER_PATH: &[ControllerPathRow] = &[
         },
         evidence: Evidence::DisassemblyRead,
     },
-    // sys_pad_ldd_register_controller. The handler calls the pad driver
-    // manager [OFW-4.93 lv2_kernel a:0x80000000000C7988].
+    // sys_pad_ldd_register_controller.
     ControllerPathRow {
         firmware: "4.93",
         step: PathStep::Syscall {
@@ -157,10 +133,7 @@ pub const CONTROLLER_PATH: &[ControllerPathRow] = &[
         },
         evidence: Evidence::DisassemblyRead,
     },
-    // sys_pad_ldd_data_insert. The handler copies 132 bytes in from the
-    // caller [OFW-4.93 lv2_kernel a:0x80000000000C76F0-0x80000000000C7704]
-    // and gives them to the pad driver manager
-    // [OFW-4.93 lv2_kernel a:0x80000000000C7740-0x80000000000C7748].
+    // sys_pad_ldd_data_insert.
     ControllerPathRow {
         firmware: "4.93",
         step: PathStep::Syscall {
@@ -179,16 +152,7 @@ pub const CONTROLLER_PATH: &[ControllerPathRow] = &[
         },
         evidence: Evidence::SourceOnly,
     },
-    // The HID manager's set-up, called by the kernel's boot
-    // [OFW-4.93 lv2_kernel a:0x80000000002337E8]. It registers three class
-    // objects [OFW-4.93 lv2_kernel a:0x80000000000C40B0]
-    // [OFW-4.93 lv2_kernel a:0x80000000000C40E0]
-    // [OFW-4.93 lv2_kernel a:0x80000000000C4120], with the types 2, 3 and 1
-    // [OFW-4.93 lv2_kernel a:0x80000000000D62B8]
-    // [OFW-4.93 lv2_kernel a:0x80000000000D8064]
-    // [OFW-4.93 lv2_kernel a:0x80000000000E0B44-0x80000000000E0B50]. The
-    // registration puts each object in the slot of its type
-    // [OFW-4.93 lv2_kernel a:0x8000000000288378-0x8000000000288394].
+    // The HID manager's set-up.
     ControllerPathRow {
         firmware: "4.93",
         step: PathStep::KernelCode {
@@ -196,8 +160,7 @@ pub const CONTROLLER_PATH: &[ControllerPathRow] = &[
         },
         evidence: Evidence::DisassemblyRead,
     },
-    // The class object of type 1. Its methods call the pad table
-    // [OFW-4.93 lv2_kernel a:0x80000000000E0BD4].
+    // The class object of type 1.
     ControllerPathRow {
         firmware: "4.93",
         step: PathStep::KernelCode {
@@ -205,9 +168,7 @@ pub const CONTROLLER_PATH: &[ControllerPathRow] = &[
         },
         evidence: Evidence::DisassemblyRead,
     },
-    // The pad table: one object of 264 bytes
-    // [OFW-4.93 lv2_kernel a:0x8000000000289C60] with 16 controller slots
-    // from offset 96 [OFW-4.93 lv2_kernel a:0x8000000000289B88-0x8000000000289BE8].
+    // The pad table.
     ControllerPathRow {
         firmware: "4.93",
         step: PathStep::KernelCode {
@@ -215,10 +176,7 @@ pub const CONTROLLER_PATH: &[ControllerPathRow] = &[
         },
         evidence: Evidence::DisassemblyRead,
     },
-    // The pad driver manager: one object of 192 bytes
-    // [OFW-4.93 lv2_kernel a:0x80000000002955D0]. A data insert
-    // queues the bytes at offset 344 of the controller's record
-    // [OFW-4.93 lv2_kernel a:0x8000000000295B8C-0x8000000000295BA0].
+    // The pad driver manager.
     ControllerPathRow {
         firmware: "4.93",
         step: PathStep::KernelCode {
@@ -226,11 +184,8 @@ pub const CONTROLLER_PATH: &[ControllerPathRow] = &[
         },
         evidence: Evidence::DisassemblyRead,
     },
-    // The root hub port status of an EHCI controller: the function at
-    // [OFW-4.93 lv2_kernel a:0x8000000000243898], the entry that its
-    // function descriptor gives [OFW-4.93 lv2_kernel a:0x800000000033B968],
-    // loads PORTSC once and builds the port status.
-    // The boot stops at this load: the model of PORTSC refuses it.
+    // The EHCI root hub port status function's load of PORTSC. The boot
+    // stops at this load: the model of PORTSC refuses it.
     ControllerPathRow {
         firmware: "4.93",
         step: PathStep::Register {
@@ -251,10 +206,8 @@ pub const CONTROLLER_PATH: &[ControllerPathRow] = &[
         },
         evidence: Evidence::RunObserved,
     },
-    // The interrupt handler's walk of the root ports. It takes the
-    // register base from offset 136 of the controller's record
-    // [OFW-4.93 lv2_kernel a:0x800000000024AD4C] and loads the port's
-    // HcRhPortStatus [OFW-4.93 lv2_kernel a:0x800000000024AD68].
+    // The interrupt handler's walk of the root ports: its load of
+    // HcRhPortStatus.
     ControllerPathRow {
         firmware: "4.93",
         step: PathStep::Register {
@@ -264,10 +217,7 @@ pub const CONTROLLER_PATH: &[ControllerPathRow] = &[
         },
         evidence: Evidence::DisassemblyRead,
     },
-    // The walk's store of 0x001F0000, which clears the five change bits
-    // [OFW-4.93 lv2_kernel a:0x800000000024AD64-0x800000000024AD6C]. On
-    // ConnectStatusChange (bit 16) the walk calls the connect handling
-    // [OFW-4.93 lv2_kernel a:0x800000000024AD70-0x800000000024AD7C].
+    // The walk's store that clears the five change bits.
     ControllerPathRow {
         firmware: "4.93",
         step: PathStep::Register {
@@ -277,12 +227,7 @@ pub const CONTROLLER_PATH: &[ControllerPathRow] = &[
         },
         evidence: Evidence::DisassemblyRead,
     },
-    // The root hub port status of an OpenHCI controller: the function at
-    // [OFW-4.93 lv2_kernel a:0x800000000024ADE4], the entry that its
-    // function descriptor gives [OFW-4.93 lv2_kernel a:0x800000000033BFB0],
-    // returns bits 15:0 of HcRhPortStatus as the port status and bits
-    // 31:16 as the port change
-    // [OFW-4.93 lv2_kernel a:0x800000000024AE2C-0x800000000024AE34].
+    // The OpenHCI root hub port status function's load of HcRhPortStatus.
     ControllerPathRow {
         firmware: "4.93",
         step: PathStep::Register {
@@ -292,10 +237,8 @@ pub const CONTROLLER_PATH: &[ControllerPathRow] = &[
         },
         evidence: Evidence::DisassemblyRead,
     },
-    // The HCCA and the endpoint descriptors of the periodic schedule. A
-    // controller delivers an interrupt transfer, such as a pad report,
-    // through them. The boot reads the schedule when the kernel starts
-    // the controller.
+    // The HCCA and the endpoint descriptors of the periodic schedule. The
+    // boot reads the schedule when the kernel starts the controller.
     ControllerPathRow {
         firmware: "4.93",
         step: PathStep::Dma {
@@ -350,10 +293,7 @@ pub const CONTROLLER_PATH: &[ControllerPathRow] = &[
         evidence: Evidence::RunObserved,
     },
     // The outlets of the device interrupts, from
-    // [`crate::lv1::io_irq_outlet::GAME_OS_IO_IRQ_OUTLETS`]. At the XMB
-    // the EHCI interrupt of each device and the OpenHCI interrupt of
-    // device 1 hold an outlet. The OpenHCI interrupt of device 2 holds
-    // none.
+    // [`crate::lv1::io_irq_outlet::GAME_OS_IO_IRQ_OUTLETS`].
     ControllerPathRow {
         firmware: "4.93",
         step: PathStep::Hypercall {

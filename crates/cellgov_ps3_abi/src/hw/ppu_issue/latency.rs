@@ -4,11 +4,12 @@
 
 /// PPE core cycles per time-base tick.
 ///
-/// At this ratio the fastest run of the empty `bdnz` loop reads 8.015
-/// cycles per iteration, eight independent `addi` 12.04, and eight
-/// dependent L1 loads 40.04: whole cycles to half a percent. A ratio of
-/// 39 or 41 puts the empty loop at 7.8 or 8.2. The time base runs at
-/// 79.8 MHz, so the core clock is 3.192 GHz.
+/// The time base runs at 79.8 MHz, so the core clock is 3.192 GHz. At
+/// this ratio three loops of the `ppu_issue_timing` capture read whole
+/// cycles to half a percent: the empty `bdnz` loop, eight independent
+/// `addi` and eight dependent L1 loads.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The time base`.
 pub const PPU_CYCLES_PER_TB_TICK: u64 = 40;
 
 /// The cycles from the fetch that holds a predicted-taken branch to the
@@ -23,9 +24,9 @@ pub const PPU_TAKEN_BRANCH_FETCH_CYCLES: u64 = 8;
 /// The cycles from the fetch that holds a predicted-not-taken branch to
 /// the fetch of the instruction after it.
 ///
-/// Eight compares, each with a `bne` that falls through, and the loop's
-/// `bdnz` take 39.1 cycles per iteration: four cycles per branch, and the
-/// eight of the loop branch.
+/// The value comes from the `ppu_issue_timing` capture.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Fetch`.
 pub const PPU_NOT_TAKEN_BRANCH_FETCH_CYCLES: u64 = 4;
 
 /// The cycles from a fixed-point `add` to a dependent one.
@@ -34,7 +35,7 @@ pub const PPU_FX_LATENCY_CYCLES: u64 = 2;
 /// The cycles from a `mulld` to a dependent one, and the cycles the
 /// multiply holds the fixed-point unit.
 ///
-/// The handbook gives 15; the console's dependent `mulld` takes 14.
+/// The value is the console's, from the `ppu_issue_timing` capture.
 ///
 /// [CBE-Handbook p:718 s:A.1.2] `mulld mulhd mulhdu mulldo`: latency 15;
 /// the FXU stalls 15 cycles after issue.
@@ -43,9 +44,10 @@ pub const PPU_MULLD_LATENCY_CYCLES: u64 = 14;
 /// The cycles a dependent instruction waits for a divide beyond the
 /// handbook's formula for the divide.
 ///
-/// The probe's dependent `divd` of a 33-bit dividend by 1 takes 48
-/// cycles, and the formula gives 38: a dependent instruction refetches
-/// while the divide runs.
+/// A dependent instruction refetches while the divide runs. The value
+/// comes from the `ppu_issue_timing` capture.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The fixed-point unit`.
 pub const PPU_DIVIDE_REFETCH_CYCLES: u64 = 10;
 
 /// The cycles from a double-precision `fadd` or `fmadd` to a dependent one.

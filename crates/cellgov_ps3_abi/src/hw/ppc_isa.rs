@@ -1,13 +1,12 @@
 //! PowerPC ISA instruction-encoding constants shared across the
 //! workspace.
 //!
-//! Pinned opcodes, extended opcodes, BO-field bits, and a handful of
-//! complete instruction encodings used by tests, the PPU disassembler,
-//! and the stack-walker. Architectural reference: PPC-Book1 (PowerPC
-//! v2.02 Book I, the user-mode instruction set).
+//! Opcodes, extended opcodes, BO-field bits, FPSCR bits and some
+//! complete instruction encodings. Tests, the PPU disassembler and the
+//! stack walker use them. Decode and disassembly live in `cellgov_ppu`;
+//! this module is data only.
 //!
-//! Behaviour (decode, disassembly, opcode synthesis) lives in
-//! `cellgov_ppu` and its consumers; this module is data only.
+//! Facts: `docs/reference/facts/hw/ppu.md`, section `Floating point`.
 
 /// Full encoding of `blr` (branch to link register). Used as a
 /// terminator in synthetic test ELFs and as a marker in stack walks.
@@ -18,7 +17,7 @@ pub const PPC_BLR: u32 = 0x4E80_0020;
 /// Big-endian byte encoding of [`PPC_BLR`].
 pub const PPC_BLR_BYTES: [u8; 4] = [0x4E, 0x80, 0x00, 0x20];
 
-/// Full encoding of `nop` (`ori r0, r0, 0`). Standard PPC nop slot.
+/// Full encoding of `nop` (`ori r0, r0, 0`).
 pub const PPC_NOP: u32 = 0x6000_0000;
 
 /// Big-endian byte encoding of [`PPC_NOP`].
@@ -142,29 +141,22 @@ pub const PPC_SINGLE_MIN_NORMAL_F64: u64 = 0x3810_0000_0000_0000;
 ///
 /// [PPC-Book1 p:91 s:4.3.2] An SNaN becomes a QNaN by setting the high-order fraction bit.
 ///
-/// The reference console agrees (`ppu_granule_nan`): `fadd` and `fmadd`
-/// on an SNaN return it with this bit set and its sign and payload kept.
+/// The reference console agrees (`ppu_granule_nan`).
 pub const PPC_F64_QUIET_BIT: u64 = 0x0008_0000_0000_0000;
 
 /// The single QNaN every disabled Invalid Operation Exception yields.
 ///
 /// [PPC-Book1 p:91 s:4.3.2] Generated QNaN: sign 0, exponent all 1s, high-order fraction bit 1, rest 0.
 ///
-/// The reference console agrees (`ppu_granule_nan`). Under the
-/// process's default FPSCR, the console returns this value for:
-///
-/// - double precision: 0/0, inf/inf, inf-inf, inf+-inf, 0*inf, the
-///   square root of -1, inf*0+1;
-/// - single precision: 0/0, inf+-inf, the square root of -1.
+/// The reference console agrees (`ppu_granule_nan`).
 pub const PPC_GENERATED_QNAN_F64: u64 = 0x7FF8_0000_0000_0000;
 
 /// The FRT high word the PPE's `mffs` writes.
 ///
 /// [PPC-Book1 p:120 s:4.6.8] mffs leaves FRT bits 0:31 undefined.
 ///
-/// The reference console gives this value (`ppu_fpscr_moves`,
-/// `ppu_fpscr_settle`) whatever FRT held before, with the FPSCR 0 and
-/// with it 0x8000_0003.
+/// The reference console gives this value whatever FRT held before
+/// (`ppu_fpscr_moves`, `ppu_fpscr_settle`).
 pub const PPE_MFFS_HIGH_WORD: u32 = 0xFFF8_0000;
 
 /// The FPSCR bits no PPE instruction can set.
@@ -175,9 +167,8 @@ pub const PPE_MFFS_HIGH_WORD: u32 = 0xFFF8_0000;
 /// [PPC-Book1 p:88 s:4.2.2] FPSCR bit 20 is reserved.
 /// [PPC-Book1 p:89 s:4.2.2] non-IEEE mode (NI, bit 29) is optional, and an implementation without it treats the bit as reserved.
 ///
-/// In the ppu_fpscr_ni_write console capture, mffs reads both bits as 0
-/// after mtfsf, mtfsfi or mtfsb1 writes them. In the ppu_reference_vectors
-/// capture, the console gives IEEE results with NI written 1.
+/// The reference console reads both bits as 0 after a write
+/// (`ppu_fpscr_ni_write`).
 pub const PPE_FPSCR_UNIMPLEMENTED_BITS: u32 = 0x0000_0804;
 
 /// FPSCR bit 0, the floating-point exception summary (FX).
