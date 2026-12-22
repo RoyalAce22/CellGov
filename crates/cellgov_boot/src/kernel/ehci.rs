@@ -452,7 +452,8 @@ impl ControllerMemory<'_> {
     ///
     /// The memory cannot expire the record when a device writes its own bytes.
     ///
-    /// The model uses big-endian descriptor reads to match the kernel's writes.
+    /// The rule assumes that the controller reads its descriptors big-endian, because
+    /// the kernel writes them big-endian.
     ///
     /// Facts: `topic:hw.ehci.schedule_that_the_kernel_builds`.
     fn word(&self, bus_address: u64) -> Option<u32> {

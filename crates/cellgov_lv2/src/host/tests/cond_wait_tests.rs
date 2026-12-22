@@ -323,8 +323,8 @@ fn cond_wait_cond1_depleted_ring_parks_without_witness() {
 
 #[test]
 fn cond_wait_cond0_parks_even_with_ring_data_and_counts_producer_wait() {
-    // With ring data available, CellGov parks this record-finish waiter
-    // and records no ring wake.
+    // The ring holds data, but the record-finish wait on cond[0] is
+    // producer-fed, so ring state must not satisfy it.
     let rt = runtime_with_cond_attr(0x100, 0x8006_0100_0000_0030, &[(0x2004, 256), (0x2010, 0)]);
     let (mut host, rt, src) = cond_fixture_with(rt, UnitId::new(0));
     let mutex_id = create_shared_mutex_host(&mut host, src, &rt);

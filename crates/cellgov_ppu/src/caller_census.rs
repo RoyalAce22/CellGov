@@ -7,6 +7,8 @@
 //! of invalid forms. It ends a path at the word after a branch that links.
 //! It assumes interrupt handlers restore CTR, LR and the GPRs, and tracks
 //! the possible changes that a hypercall makes to CTR, LR and the GPRs.
+//! It keeps CTR across an `sc` with LEV = 0, so it misses a CTR that the
+//! service of that `sc` changes.
 //!
 //! Facts: `topic:hw.ppu_branch.hypercall_return_and_ctr`,
 //! `hw.ppu_branch.hypercall_return_and_lr.1`.

@@ -4,6 +4,7 @@
 //! Facts: `hw.spu.signal_notification.facilities`, `hw.spu.signal_notification.channel_count`, `hw.spu.signal_notification.overwrite`.
 
 /// Opaque identifier for a signal notification register in [`crate::Registry`].
+/// Use `Option<SignalId>` to represent an absent register. The type has no `Default`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, derive_more::Display)]
 #[display("{_0}")]
 pub struct SignalId(u64);

@@ -86,6 +86,7 @@ fn cost(n: u32) -> (usize, usize) {
 /// [Nguyen2018 p:2 s:1].
 #[test]
 fn the_optimal_search_costs_the_published_class_count() {
+    // The paper gives the program `2n` classes, six for three writers.
     for n in 2..=5 {
         let (optimal, _) = cost(n);
         assert_eq!(

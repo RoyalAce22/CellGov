@@ -192,8 +192,9 @@ fn a_writable_shadow_page_entry_that_duplicates_another_answers_duplicate_entry(
 
 #[test]
 fn a_large_page_that_covers_a_shadow_page_from_below_is_refused() {
-    // lv1 selects the region by the page's start address.
-    // [OFW-4.93 lv1 a:0x2D2510] [OFW-4.93 lv1 a:0x2D2614-0x2D262C].
+    // lv1 selects the region by the page's start address
+    // [OFW-4.93 lv1 a:0x2D2510] [OFW-4.93 lv1 a:0x2D2614-0x2D262C]. So this 64 KB page is
+    // not a shadow page, and CellGov holds no region for it.
     let below = SHADOW & !0xFFFF;
     let d1 = below | PTE_M | PTE_PP;
     let d = write(KERNEL_INDEX, KERNEL_D0 | PTE_L, d1, &storage());

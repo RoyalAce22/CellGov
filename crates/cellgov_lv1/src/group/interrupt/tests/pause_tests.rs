@@ -254,7 +254,7 @@ fn a_masked_shadow_bit_or_a_bit_of_another_thread_lets_the_caller_pause() {
 
 #[test]
 fn a_raised_bit_whose_mask_doublewords_lie_past_storage_is_a_refusal() {
-    // Bitmap registration checks the status doublewords. The registered
+    // Bitmap registration checks only the status doublewords. The registered
     // bitmap can therefore have mask doublewords past storage.
     let r = request(Some(0), PAUSE_MODE_DECREMENTER_WAKES);
     let storage = GuestMemory::new((BITMAP + IRQ_MASK_OFFSET) as usize);

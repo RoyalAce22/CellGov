@@ -291,7 +291,8 @@ impl Tally {
         }
     }
 
-    /// Record a completed execution. A missing `branch_step` identifies the baseline.
+    /// Record an execution that stopped, truncated or not. A missing `branch_step`
+    /// identifies the baseline.
     fn record_stop(&mut self, stop: StopReason, branch_step: Option<usize>, run: &Run) {
         let truncated = stop.is_truncated();
         if truncated {

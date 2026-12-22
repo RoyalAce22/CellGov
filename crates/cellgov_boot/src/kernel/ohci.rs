@@ -1055,7 +1055,7 @@ fn store_pointer(words: &mut [RegisterWord; WORDS], index: usize, store: Registe
 ///
 /// The store makes each defined bit that it sets known. Bits that the store passes back
 /// keep their state. Reserved bits stay unknown. If the store sets `USBRESET`, it clears
-/// the walk record and resets the writable Root Hub fields through [`reset_root_hub`].
+/// the walk record and makes the writable Root Hub fields unknown ([`reset_root_hub`]).
 /// The owned-range words keep their state. With every source disabled, the store raises no interrupt.
 ///
 /// [OHCI p:110 s:7.1.2] When HCD clears a list enable, HC does not process that list after the next SOF.

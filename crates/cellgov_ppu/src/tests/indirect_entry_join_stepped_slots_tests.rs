@@ -4,6 +4,8 @@ use super::constants::{Constants, Marks};
 fn a_join_takes_the_stepped_slots_that_the_path_brings() {
     let mut path = Constants::default();
     let mut joined = Marks::default();
+    // This join takes the flags of a path with no slot, so the next join can
+    // report a change only for the slot that it brings.
     joined.join(&path);
     path.marks.lr_stepped_slots.insert((16, 8));
     assert!(joined.join(&path), "the join reports no change");
@@ -15,6 +17,8 @@ fn a_join_takes_the_stepped_slots_that_the_path_brings() {
 fn a_join_reports_a_change_for_a_copy_slot_that_only_the_new_path_brings() {
     let mut path = Constants::default();
     let mut joined = Marks::default();
+    // This join takes the flags of a path with no slot, so the next join can
+    // report a change only for the slot that it brings.
     joined.join(&path);
     path.marks.lr_copy_slots.insert((16, 8));
     assert!(joined.join(&path), "the join reports no change");

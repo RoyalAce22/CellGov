@@ -477,7 +477,9 @@ fn load_firmware_set_self_namespace_import_does_not_trip_missing_dependency() {
 
 #[test]
 fn a_second_module_publishing_the_same_export_namespace_is_shadowed_not_rejected() {
-    // CellGov keeps both modules and gives the first publisher the shared namespace.
+    // PS3 firmware ships two modules that publish one export library name:
+    // `libaudio` and `sys_audio` both publish `mios2_Client`. CellGov keeps both
+    // modules and gives the first publisher the shared namespace.
     let first = crate::sprx::test_fixtures::make_test_prx();
     let mut second = crate::sprx::test_fixtures::make_test_prx();
     // Module name lives at file 0x1F4 and decides module_id; the

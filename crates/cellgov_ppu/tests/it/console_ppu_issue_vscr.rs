@@ -84,7 +84,8 @@ fn cellgov_cycles(k: usize, body: &[u32]) -> f64 {
 const GAP: f64 = 0.04;
 
 /// Loop 6 may fall short by up to 7% of the fastest console run.
-/// The test measures the shortfall as `(fastest - CellGov) / fastest`.
+/// Its four `vaddubm` and `mtvscr` take 67.29 cycles on the console and 63 in
+/// CellGov, which starts the next iteration's `vaddubm` at the fence.
 const LOOP_6_GAP: f64 = 0.07;
 
 #[test]

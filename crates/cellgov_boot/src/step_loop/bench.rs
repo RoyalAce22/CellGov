@@ -55,6 +55,7 @@ fn drive(
     };
     loop {
         // Same placement as `super::driver`; see the comment there.
+        // The pass retires `rt.step()` calls that `steps` does not count.
         // An anchor records its finish line from `steps`.
         if rt.has_pending_child_init() {
             crate::child_init::run_pending_child_inits(rt, child_init, sink)?;

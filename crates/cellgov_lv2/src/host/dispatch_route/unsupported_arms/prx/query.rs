@@ -43,7 +43,7 @@ impl Lv2Host {
     /// - `CELL_EINVAL` if `pInfo` carries high bits, per [`Lv2Host::narrow_u32_args`].
     ///   This check precedes the fill-list flag check.
     /// - With the fill-list flag set, `CELL_EFAULT` in these cases:
-    ///   - `pInfo` is null.
+    ///   - `pInfo` is null. The console stops instead (`tests/micro/console_crashes.md`).
     ///   - `pInfo` plus the length of the accessed prefix exceeds the 32-bit guest address range.
     ///   - A required field is unreadable.
     /// - With the fill-list flag set, `CELL_EINVAL` for a `size` outside

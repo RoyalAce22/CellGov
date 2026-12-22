@@ -6,7 +6,8 @@
 //!
 //! The sum adds mixer terms [Clarke2003 p:6 s:4]. Each term includes
 //! its entry key [Lewi2019 p:8 s:2.1]. An update recalculates only the
-//! affected entries [Lewi2019 p:5 s:1.2].
+//! affected entries [Lewi2019 p:5 s:1.2]. Byte content and an index that does not pack give a mixer
+//! term, which the Multilinear-128 collision bound does not cover.
 //!
 //! Facts: `topic:state_hash`.
 

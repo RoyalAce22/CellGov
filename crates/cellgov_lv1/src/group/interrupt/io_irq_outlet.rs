@@ -271,6 +271,7 @@ pub(crate) fn construct_outlet(
 ///
 /// The answer carries no change for the two words that lv1's unbind writes
 /// in its io irq table and in the window of the BE's I/O interface 1. The
+/// hypervisor models neither lv1's heap nor a register of that window. The
 /// binding and the plug's bit hold the routing that those words record.
 ///
 /// See [`cellgov_ps3_abi::lv1::io_irq_outlet`] for lv1's steps. r3 gets

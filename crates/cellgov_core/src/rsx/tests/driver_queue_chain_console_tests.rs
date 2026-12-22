@@ -174,7 +174,8 @@ fn cellgov_words(flushes: &[Flush], drained: &[Drained]) -> Vec<u32> {
 
 /// Lists readings where CellGov keeps the pending bit set and the console reads it clear.
 ///
-/// The console clears the bit around display refresh. CellGov has no display-refresh clock.
+/// The console clears the flip head's bit about once a display refresh.
+/// CellGov has no display-refresh clock.
 /// Each entry holds the flush index and whether the probe read the word after the sleep.
 const KNOWN_PENDING_BIT_DEFECT: &[(usize, bool)] =
     &[(34, true), (43, true), (51, true), (59, true)];

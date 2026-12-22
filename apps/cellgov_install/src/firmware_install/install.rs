@@ -2,10 +2,11 @@
 //!
 //! [`StoreLayout::firmware_staging_dir`](crate::store::StoreLayout::firmware_staging_dir)
 //! contains the entire tree before commit. The installer removes any old record
-//! and tree, renames the staged tree, then writes the new record. A commit failure
+//! and tree, renames the staged tree, then writes the new record. In that order a
+//! record never names an absent tree. A commit failure
 //! before the rename leaves the staging tree for the next install to remove. A
-//! failure after the rename leaves the tree at its final path. A host crash can
-//! reorder directory changes.
+//! failure after the rename leaves the tree at its final path with no record, so
+//! a retry needs `--force`. A host crash can reorder directory changes.
 
 #![cfg_attr(
     not(feature = "decrypt"),
@@ -502,7 +503,7 @@ fn commit(
     }
     remove_record(&staged.record_path)?;
     if std::fs::exists(&staged.entry_dir).map_err(io_err("stat", &staged.entry_dir))? {
-        // Removing an installed firmware tree can take minutes.
+        // Removing an installed firmware tree is slow, so it has its own phase.
         progress.phase(FirmwarePhase::Clearing.code());
         std::fs::remove_dir_all(&staged.entry_dir).map_err(io_err("remove", &staged.entry_dir))?;
         progress.phase(FirmwarePhase::Committing.code());

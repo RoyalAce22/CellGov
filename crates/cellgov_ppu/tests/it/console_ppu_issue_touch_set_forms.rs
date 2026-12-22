@@ -1,8 +1,9 @@
 //! CellGov's PPU timing against the `ppu_issue_touch_set_forms` console capture.
 //!
 //! An L1 miss, including `ldarx`, waits for its set and then holds it as a
-//! touch does. See `console_ppu_issue_touch_set_holds` for the wait in
-//! another set and `console_ppu_issue_touch_set_split` for the sector cost.
+//! touch does. The tests leave out loops 7 to 9, where CellGov differs. See
+//! `console_ppu_issue_touch_set_holds` for the wait in another set and
+//! `console_ppu_issue_touch_set_split` for the sector cost.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use crate::console_ppu_issue_touch_set_pressure::{

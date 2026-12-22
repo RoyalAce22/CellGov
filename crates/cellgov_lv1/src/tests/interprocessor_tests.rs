@@ -245,10 +245,15 @@ fn a_send_on_a_thread_outside_the_partition_waits_for_its_return_or_is_a_refusal
     const OWN_RETURN_UNRECORDED: &str = "an interprocessor interrupt that raises an external \
                                          interrupt on a returning thread with EE set, whose \
                                          own return CellGov does not record";
-    // lv1 sends the interrupt without checking where the thread runs [OFW-4.93 lv1 a:0x2C663C-0x2C6650] [OFW-4.93 lv1 a:0x2C2D24-0x2C2D44].
-    // A returning thread takes it at return. With EE clear or no masked bit, the handler gives the same answer.
-    // With EE set and a masked bit, it refuses; a refused send changes nothing.
+    // lv1 sends the interrupt without checking where the thread runs
+    // [OFW-4.93 lv1 a:0x2C663C-0x2C6650] [OFW-4.93 lv1 a:0x2C2D24-0x2C2D44].
+    // A returning thread takes it at its return. With EE clear, or with no bit
+    // that its mask holds, the handler's answer is the same whatever its own
+    // return raised. With EE set and a bit that its mask holds, the send is a
+    // refusal. A refused send changes nothing.
     let both = PLUG_BIT | OTHER_PLUG_BIT;
+    // Thread 1's registers, its mask, whether its shadow held a bit before
+    // the send, and the handler's raise or the refusal.
     type Row = (
         RunningThreads,
         u64,

@@ -39,7 +39,7 @@ fn captured_node(key: [u64; 4]) -> Vec<String> {
 #[test]
 fn the_update_status_read_answers_status_0_and_the_captured_node_values() {
     // The kernel reader passes lpar 1 in r3 and key words in r4-r7 before
-    // the system call [OFW-4.93 lv2_kernel a:0x8000000000050ab4-0x8000000000050b24].
+    // its `sc` [OFW-4.93 lv2_kernel a:0x8000000000050ab4-0x8000000000050b24].
     // The boot constructor calls this reader [OFW-4.93 lv2_kernel a:0x80000000000a1f84].
     // When lv1 finds the node, it returns status 0 with v1 and v2
     // [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].

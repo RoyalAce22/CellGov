@@ -192,6 +192,7 @@ fn raw_spu_unmodeled_channels_are_unsupported_not_named_faults() {
 /// [SPU-ISA p:251 s:12] a taken indirect branch with D or E set disables or enables interrupts at the target.
 #[test]
 fn raw_spu_interrupt_options_execute_as_modeled() {
+    // The seed draws an indirect branch with one interrupt-control option set.
     let config = FuzzConfig {
         seed: 0xA212_C9E1_694B_D553,
         strategy: GenerationStrategy::RawWords,

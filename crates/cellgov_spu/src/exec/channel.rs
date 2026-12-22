@@ -164,7 +164,7 @@ pub(super) fn execute_wrch(
         // [CBEA p:142 s:9.9.1] a write to SPU_WrSRR0 updates SRR0.
         // [CBEA p:142 s:9.9.1] A write with interrupts enabled can leave SRR0 indeterminate.
         // [CBEA p:142 s:9.9.1] Hardware requires sync.c before an instruction that depends on the write.
-        // CellGov applies the channel write immediately.
+        // CellGov applies the channel write immediately in both cases. This is CellGov's choice.
         spu::SPU_WR_SRR0 => {
             state.set_srr0(val);
             SpuStepOutcome::Continue

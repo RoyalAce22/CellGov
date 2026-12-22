@@ -17,6 +17,7 @@ impl Lv2Host {
     /// Each mounted root that contains the directory contributes entries.
     /// If several roots contain the same name, the earliest root supplies that entry.
     /// The listing starts with `.` and `..`, then uses UTF-8 byte order.
+    /// The byte order is CellGov's choice, because a host directory keeps no creation order.
     ///
     /// # Errors
     ///

@@ -74,6 +74,7 @@ pub(crate) struct Ps3PeekArgs {
 }
 
 /// Addresses from a single `--address` value.
+/// The alias hides the `Vec` from clap, which reads a `Vec` field as a repeated flag.
 pub(crate) type AddressList = Vec<u64>;
 
 /// `--debugger`.

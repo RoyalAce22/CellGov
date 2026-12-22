@@ -620,7 +620,7 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
         },
         syscall::EVENT_FLAG_DESTROY => Lv2Request::EventFlagDestroy { id: p!(0) },
         syscall::EVENT_FLAG_WAIT => Lv2Request::EventFlagWait {
-            // LV2 reads the flag id from the low 32 bits.
+            // LV2 reads the flag id from the low 32 bits (`lv2_event_flag_id_high_word` capture).
             // [OFW-4.93 lv2_kernel a:0x8000000000034834]
             id: args[0] as u32,
             bits: args[1],
@@ -629,7 +629,7 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
             timeout: args[4],
         },
         syscall::EVENT_FLAG_TRY_WAIT => Lv2Request::EventFlagTryWait {
-            // LV2 reads the flag id from the low 32 bits.
+            // LV2 reads the flag id from the low 32 bits (`lv2_event_flag_id_high_word` capture).
             // [OFW-4.93 lv2_kernel a:0x800000000003470C]
             id: args[0] as u32,
             bits: args[1],

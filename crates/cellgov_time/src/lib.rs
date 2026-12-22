@@ -1,4 +1,6 @@
 //! Guest ticks order visible events, budgets limit step progress, and epochs number commit batches.
+//! They are separate types with no implicit conversion between them. Only an [`InstructionCost`]
+//! converts to [`GuestTicks`].
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

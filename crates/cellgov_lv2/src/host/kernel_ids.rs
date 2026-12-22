@@ -27,6 +27,7 @@ impl LaneValue for Slot {
 }
 
 /// Tracks live kernel IDs and their slot generations across all host processes.
+/// One table for all processes is CellGov's own choice.
 ///
 /// Allocation takes the lowest free slot. Release sets the slot generation to the released ID's
 /// generation plus one, with wraparound. The `kernel_id` captures show both rules.

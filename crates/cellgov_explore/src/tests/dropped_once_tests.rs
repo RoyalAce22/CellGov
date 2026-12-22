@@ -119,7 +119,7 @@ fn two_sequences_under_one_head_dropped_together_count_two() {
     let here = unit(1);
     let absent = unit(9);
     let mut frame = frame_owing(absent, here);
-    // An empty tree has no tail to graft beneath the old leaf.
+    // Start from an empty tree: a tail under the leaf that `frame_owing` built would graft nowhere.
     frame.wut = WakeupTree::new();
     for tail in [5u64, 6] {
         frame.wut.insert(

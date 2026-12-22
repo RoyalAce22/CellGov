@@ -52,7 +52,7 @@ impl Lv2Host {
         }
     }
 
-    /// Sets the thread priority for its next scheduling step.
+    /// Sets the thread priority. The new priority applies from the next step on.
     ///
     /// Priority 0 is highest in the ordinary range of 0 through 3071. A caller with debug or
     /// root privileges may use -512 through 3199

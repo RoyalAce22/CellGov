@@ -52,6 +52,7 @@ impl Lv2Host {
     /// Returns `CELL_OK` and leaves RSX state unchanged.
     /// CellGov records an invariant break for each call.
     /// The console capture reports `CELL_EINVAL` for package IDs 0 and `0xDEAD`.
+    /// The kernel's answer for the packages that firmware sends is unprobed.
     ///
     /// Facts: `lv2.rsx.attribute_unknown_package`.
     pub(in crate::host::dispatch_route) fn dispatch_rsx_attribute(&mut self) -> Lv2Dispatch {

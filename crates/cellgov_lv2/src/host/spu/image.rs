@@ -100,6 +100,7 @@ fn check_segment_placement(
 ) -> Result<(), UserImageRefusal> {
     use spu::{segment, LS_SIZE};
     // Validate the full range here because group start cannot report an invalid segment to the guest.
+    // The `ls + size` check is CellGov's own.
     if size == 0
         || !(ls | size).is_multiple_of(segment::LOAD_ALIGN)
         || ls >= LS_SIZE
@@ -316,9 +317,10 @@ impl Lv2Host {
     /// The `spu_image_import_raw` and `spu_image_close_edges` captures show these errors:
     ///
     /// - `CELL_EFAULT` if the record is unreadable.
-    /// - `CELL_EINVAL` if the record address in `args[0]` exceeds `u32::MAX`.
     /// - `CELL_EINVAL` if the record has a type other than kernel.
     /// - `CELL_ESRCH` if the record names a closed or unknown id.
+    ///
+    /// CellGov also returns `CELL_EINVAL` if the record address in `args[0]` exceeds `u32::MAX`.
     pub(in crate::host) fn dispatch_spu_image_close(
         &mut self,
         args: [u64; 8],

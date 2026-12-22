@@ -104,6 +104,8 @@ fn an_answered_read_of_a_registration_node_gets_a_row_with_the_registration_valu
 
 #[test]
 fn an_answered_read_of_a_placeholder_node_gets_the_placeholder_values() {
+    // Device 5 is not in the bus table, so its `type` keeps the
+    // initializer's placeholder in the registration capture.
     let key = device_key(5, b"type");
     let (v1, v2) = captured(key);
     let rows = repository_rows(

@@ -201,6 +201,8 @@ impl ProgressBar {
                 if mode == RenderMode::Ansi {
                     install_interrupt_hook();
                     BAR_ACTIVE.store(true, Ordering::Relaxed);
+                    // Hide the cursor on the thread that sets `BAR_ACTIVE`. The hide is then on
+                    // the stream before a teardown of this bar restores the cursor.
                     let mut err = std::io::stderr();
                     let _ = err.write_all(HIDE_CURSOR);
                     let _ = err.flush();

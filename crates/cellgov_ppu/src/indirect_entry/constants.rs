@@ -580,9 +580,10 @@ impl Constants {
     /// and HSRR1. An `hrfid` can put control into real mode at an address
     /// that the scan does not know.
     ///
-    /// The step uses one MSR value for each MSR\[SF\] and MSR bit 1. An MSR
-    /// value that the scan does not know can clear IR and PR with SF at 0
-    /// or at 1. These values cannot put control into real mode:
+    /// The address depends on the MSR value only through MSR\[SF\] and MSR
+    /// bit 1, so the step uses one MSR value for each setting of the two
+    /// bits. An MSR value that the scan does not know can clear IR and PR
+    /// with SF at 0 or at 1. These values cannot put control into real mode:
     /// - a value whose known bits set MSR\[IR\] or MSR\[PR\] to 1;
     /// - for an `mtmsr` or `mtmsrd`, a value that holds MSR\[IR\] and
     ///   MSR\[PR\] of the word, which leaves the mode as it was.
@@ -989,7 +990,8 @@ impl Constants {
     /// the return point.
     ///
     /// A load from an offset that the flow cannot place, such as an indexed
-    /// load through r1, gets no copy. This is a known gap.
+    /// load through r1, gets no copy. This is a known gap: a stepped copy
+    /// there makes the census of the 4.93 kernel, a run of about 40 s, pass 400 s.
     ///
     /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
     /// [PPC-Book1 p:44 s:3.3.4] `lhbrx` and `lwbrx` load the bytes of the halfword or the word at EA in reverse order.

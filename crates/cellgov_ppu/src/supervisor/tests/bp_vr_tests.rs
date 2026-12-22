@@ -50,7 +50,8 @@ fn mtspr_of_bp_vr_in_supervisor_state_changes_nothing() {
 /// [PPC-Book3 p:21 s:3.4.2] spr0 = 1 marks the read as privileged; SPR 1022 has spr0 = 1.
 #[test]
 fn both_bp_vr_moves_refuse_as_privileged_in_problem_state_and_change_nothing() {
-    // The `ppu_may_trap_mfspr1022` probe ends the process on a problem-state read.
+    // The reference console ends a process at a problem-state `mfspr` of SPR 1022
+    // (probe `ppu_may_trap_mfspr1022`).
     let mut kernel = kernel_state();
     kernel.update_supervisor(|s| s.msr = KERNEL_MSR | MSR_PR | MSR_EE | MSR_IR | MSR_DR);
     for mut state in [kernel, PpuState::new()] {

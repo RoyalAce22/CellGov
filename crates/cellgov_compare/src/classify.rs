@@ -44,7 +44,8 @@ pub enum DivergenceClass {
     SysProcParam,
     /// Bytes in an imported function's HLE trampoline slot.
     /// Each touched slot must hold a pointer in [`HLE_OPD_POINTER_WINDOW`] in both captures.
-    /// Import bindings determine whether the pointers resolve to the same import.
+    /// The classifier does not verify that both pointers resolve to the same import.
+    /// Only the import bindings can show that.
     #[error("HleOpdSlot")]
     HleOpdSlot,
     /// Bytes of an ABI-opaque LV2 sync-primitive handle.

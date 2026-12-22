@@ -139,7 +139,9 @@ pub const fn dma_page_size(page_shift: u64) -> u64 {
 /// Gives the DMA block size within one I/O segment for a request rounded to `size`.
 ///
 /// For a request smaller than one segment, the block is at least one page.
-/// A nonzero `scale` multiplies its size up to [`DMA_BLOCK_SIZE_MAX`].
+/// A nonzero `scale`, the allocator's [`DmaAllocator::block_scale`], multiplies its size up to
+/// [`DMA_BLOCK_SIZE_MAX`]. This rule applies to a block whose owner key is not 1
+/// [OFW-4.93 lv1 a:0x22A424-0x22A428].
 ///
 /// If the request exceeds [`DMA_BLOCK_SIZE_MAX`], it needs multiple segments and returns `None`.
 /// If the request equals that limit, it gets one whole segment regardless of `scale`.

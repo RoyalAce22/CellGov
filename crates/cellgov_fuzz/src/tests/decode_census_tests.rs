@@ -101,7 +101,10 @@ fn a_seeded_decoder_panic_is_a_panic_class_and_a_sampled_finding() {
 
 #[test]
 fn a_seeded_encoder_mismatch_is_a_round_trip_failure_and_a_sampled_finding() {
-    // Flipping bit 0 makes the nop decode to a different kind. It changes a nonreserved bit of mflr without changing its kind.
+    // The seeded encoder flips the low bit. The nop's flipped word decodes to another
+    // instruction, `ori` with the immediate 1. The mflr's flipped word decodes to the same
+    // instruction with its reserved bit 31 set, so it is not the original with the reserved
+    // bits cleared.
     let _guard = seed(SeededDefect::EncoderMismatch);
     assert_eq!(classify(NOP), WordClass::RoundTripFailure);
     assert_eq!(classify(MFLR_R0_WITH_RC & !1), WordClass::RoundTripFailure);

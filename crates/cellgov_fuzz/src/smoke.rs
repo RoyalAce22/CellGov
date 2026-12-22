@@ -1,6 +1,6 @@
 //! Runs the smoke set for continuous builds.
 //!
-//! A campaign fails in these cases:
+//! A campaign fails its coverage check in these cases:
 //!
 //! - Its coverage falls below the floor.
 //! - Its registry size differs from the pinned size.

@@ -231,8 +231,8 @@ pub(crate) fn replay(n: usize, k: usize, iterations: u64) -> f64 {
 const LONE_ROUNDS: u64 = 64;
 
 /// Measures the sibling alone in cycles per round.
-/// The round count starts `LONE_ROUNDS` below 2^32. The stop flag reads its
-/// high word, so the round after the last counted one exits.
+/// The round count starts `LONE_ROUNDS` below 2^32. The stop flag's load reads
+/// the count's high word, so the round after the last counted one exits.
 fn replay_alone(n: usize) -> f64 {
     let mut words = vec![mftb(25)];
     words.extend(sibling(n, 0));

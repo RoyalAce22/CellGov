@@ -138,7 +138,8 @@ pub(super) fn classify_name(name: &str, value_len: Option<usize>) -> NameClass {
         match w.as_str() {
             "app" | "appldr" if kind.is_none() => kind = Some(Kind::Class(SelfClass::App)),
             "npdrm" | "np" | "drm" if kind.is_none() => kind = Some(Kind::Class(SelfClass::Npdrm)),
-            // Loader-key labels do not identify kernel keys.
+            // `lv2ldr` and `lv1ldr` label lv0's loader keys, which open no
+            // kernel and no hypervisor, so neither is an alias.
             "lv2" if kind.is_none() => kind = Some(Kind::Class(SelfClass::Lv2)),
             "lv1" if kind.is_none() => kind = Some(Kind::Class(SelfClass::Lv1)),
             "pkg" | "scepkg" | "spkg" if kind.is_none() => kind = Some(Kind::Scepkg),

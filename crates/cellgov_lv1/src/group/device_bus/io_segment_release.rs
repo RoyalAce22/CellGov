@@ -44,6 +44,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///
 /// lv1 refuses a free segment with r4 marked [OFW-4.93 lv1 a:0x2D8980-0x2D899C]. The model assumes that each segment up to 7 is free unless the partition holds it.
 ///
+/// The model also assumes that lv1 finds the partition's record in the address space. Without the
+/// record, lv1 answers 0 and leaves the segment held.
+///
 /// The model refuses segments above 7 or firmware with no known worker.
 ///
 /// Facts: `hcall:release_io_segment`, `topic:lv1.device_bus.i_o_segment_release_function`.

@@ -334,9 +334,10 @@ fn a_buffer_in_an_allocated_region_with_no_storage_is_unheld() {
 
 #[test]
 fn a_buffer_that_starts_at_its_allocated_region_end_is_a_refusal() {
-    // The tested buffer starts just past the allocated partition region, so
-    // it has no mapped region. Its host backing allocation address is also
-    // above the real-mode region, but that does not map it into the partition.
+    // The first address past the allocated region lies in no region of the
+    // partition and above the real-mode region. The region storage just past
+    // the region's range holds a buffer, so a lookup that takes the address
+    // into the region gets an answer.
     let (mut hv, lpar, memory) = allocated(REGION_SIZE);
     let mut inputs = KERNEL_INPUTS;
     inputs[5] = lpar + REGION_SIZE;

@@ -56,6 +56,7 @@ fn a_supervisor_state_hypervisor_spr_move_refuses_as_privileged_and_changes_noth
 /// [PPC-Book3 p:7 s:1.7.5] Hypervisor state permits access to hypervisor resources.
 #[test]
 fn a_hypervisor_state_hypervisor_spr_move_is_not_refused() {
+    // The PPU models no hypervisor SPR, so each move stops as unmodelled.
     let moves = hypervisor_moves();
     assert_eq!(moves.len(), 34);
     let mut state = kernel_state();

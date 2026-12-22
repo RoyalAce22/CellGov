@@ -1,5 +1,6 @@
 //! Stores the subscriptions that guest device managers use to discover services.
-//! CellGov assigns event IDs from zero.
+//! CellGov assigns event IDs from zero. The kernel's own numbering is guest-visible and
+//! unestablished.
 //! Seeded pad-manager services use IDs outside the kernel ID table.
 
 mod syscalls;

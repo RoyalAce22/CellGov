@@ -249,7 +249,6 @@ fn the_special_operands_give_the_architected_results_and_causes() {
     }
 }
 
-///
 /// [PPC-Book1 p:125 s:5.2.1.1] fsqrts rounds the root to single precision by FPSCR[RN].
 #[test]
 fn a_single_root_of_a_double_square_can_be_an_exact_tie() {

@@ -2,7 +2,8 @@
 //!
 //! Calls past the hypercall table take the `rfid` path. Calls in the table take the `hrfid` path.
 //! Both preserve the SRR0 and SRR1 that `sc` saved unless the return delivers an external interrupt.
-//! The `hrfid` results assume no pending decrementer request.
+//! The `lv1_sc_return_registers` capture shows both returns from a problem-state caller.
+//! The `hrfid` results assume no pending decrementer request. CellGov's hypervisor gives none.
 //! See [`external_raise`] for delivery and [`delivering_table`] for the register results.
 //!
 //! Facts: `topic:lv1.dispatch.rfid_return`, `topic:lv1.dispatch.hrfid_return`,

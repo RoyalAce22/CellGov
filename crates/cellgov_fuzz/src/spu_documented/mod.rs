@@ -1,6 +1,7 @@
 //! Builds SPU floating-point vectors from the architecture documents and
 //! replays them through the interpreter. Each vector component names the
 //! source page for its expected bits or the question that the documents leave open.
+//! No expected value comes from a console, an emulator or a host floating-point unit.
 
 mod dyadic;
 mod generate;

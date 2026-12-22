@@ -391,8 +391,8 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
 /// [AltiVec-PEM p:6-28 s:6.2] `stvx` stores VS into the quadword at EA = ((RA|0) + (RB)) & ~0xF.
 #[test]
 fn a_built_copy_of_ctr_that_memory_or_a_call_can_change_comes_back_lost() {
-    // Without the copy, the `sc` at 0x8004 would resolve; with it, the quiet
-    // window would resolve.
+    // A dropped copy would keep the `sc` at 0x8004 resolved. An exact copy
+    // would keep the quiet window resolved. A lost copy resolves neither.
     // The `bcl` path returns to its link address with r31 moved from 24(r1)
     // to 32(r1). The routine called by `bl` is outside the image.
     const LOST: [(u64, Option<u16>); 2] = [(0x8004, None), (QUIET_SC, None)];

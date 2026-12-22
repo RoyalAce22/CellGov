@@ -124,6 +124,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - Otherwise, use the next captured region. Refuse the call if that
 ///   region is absent or its size and page shift differ from the request.
 ///
+/// The model assumes that lv1 gives the captured addresses in the captured order while it freed no
+/// region of the device. It also assumes that lv1's allocation of its region object succeeds.
+///
 /// The model refuses other devices and firmware with no known handler or allocator. For devices 1 and 2, the model refuses the call when all six slots are in use.
 ///
 /// Facts: `hcall:allocate_device_dma_region`, `topic:lv1.device_bus.dma_region_allocate_path`,

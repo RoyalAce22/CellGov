@@ -38,7 +38,8 @@ impl WitnessClass {
         }
     }
 
-    /// Identify witnesses that require an exact match by default.
+    /// Identify witnesses that require an exact match by default, because a move in
+    /// either direction is a finding.
     pub fn is_exact_by_default(name: &str) -> bool {
         matches!(
             name,

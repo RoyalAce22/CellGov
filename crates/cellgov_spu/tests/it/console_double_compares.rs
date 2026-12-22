@@ -155,6 +155,9 @@ fn the_resume_address_after_an_invalid_word_matches_the_console_unless_it_pairs(
         let word_at = (k * 0x40 + 8) as u32;
         let (_, npc, _) = run(k);
         assert_eq!(npc, word_at + 4, "entry {k}: CellGov resumes past the word");
+        // Each compare writes `$3`, which the next store reads, so the two issue apart. The
+        // unassigned word writes no register that the store reads, so the console issues them
+        // together and resumes past both. CellGov models no issue pairs.
         let paired = ENTRIES[k][2] == 0x9000_0000;
         let console_npc = if paired { word_at + 8 } else { word_at + 4 };
         assert_eq!(record.npc, console_npc, "entry {k}: the console");

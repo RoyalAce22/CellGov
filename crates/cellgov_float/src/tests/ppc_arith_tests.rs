@@ -224,6 +224,8 @@ fn an_infinity_operand_gives_an_exact_infinity() {
 
 #[test]
 fn a_single_operand_outside_the_single_exponents_gives_the_generated_nan() {
+    // The `ppu_fp_addmul_modes` console capture shows this rule at each range edge below, and
+    // beside an infinity, a NaN and a zero.
     const P127: u64 = 0x47E0_0000_0000_0000;
     const P128: u64 = 0x47F0_0000_0000_0000;
     const M149: u64 = 0x36A0_0000_0000_0000;

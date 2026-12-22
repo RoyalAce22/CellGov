@@ -173,6 +173,9 @@ fn a_warm_line_patched_without_icbi_runs_the_old_instruction_on_the_console() {
 
 #[test]
 fn an_unrun_line_patched_without_icbi_runs_the_new_instruction_on_the_console() {
+    // The console fetches a line that the program never ran from the memory
+    // that `dcbst` updated. CellGov answers as for a warm line, so when one
+    // batch holds the store and the fetch it runs the old word.
     let results = console_results("ppu_code_patch_cold");
     assert_eq!(results, [1; TRIALS]);
     assert_eq!(
@@ -183,6 +186,8 @@ fn an_unrun_line_patched_without_icbi_runs_the_new_instruction_on_the_console() 
 
 #[test]
 fn an_ori_swapped_for_a_branch_runs_the_ori_on_the_console() {
+    // With no sequence, a word-atomic swap between `ori 0,0,0` and a branch
+    // permits either word.
     let results = console_results("ppu_code_patch_class");
     assert_eq!(results, [0; TRIALS]);
     assert_eq!(

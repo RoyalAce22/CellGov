@@ -74,8 +74,9 @@ impl BenchOptions<'_> {
         !self.trajectory_overrides().is_empty()
     }
 
-    /// Lists the overrides that invalidate comparison with the cell's anchor.
-    /// The instruction cap can stop the run before the anchor. `--prescan` leaves the trajectory unchanged.
+    /// Lists the overrides that move this run off the trajectory of its cell's anchor.
+    /// The list omits the step cap, which can only end the run early, and `--prescan`,
+    /// which only prints a report before execution.
     /// For options other than `--checkpoint`, see [`ExecutionOverrides::trajectory_overrides`].
     pub(super) fn trajectory_overrides(&self) -> Vec<String> {
         let mut reasons = Vec::new();
@@ -100,7 +101,7 @@ impl BenchOptions<'_> {
                     reasons.push(format!("--budget {b} overrides the manifest budget"));
                 }
                 TrajectoryOverride::StrictReserved => reasons
-                    .push("--strict-reserved changes reserved-region write handling".to_string()),
+                    .push("--strict-reserved changes reserved-region read handling".to_string()),
                 TrajectoryOverride::GuestArgs(n) => reasons.push(format!(
                     "--guest-arg supplies {n} guest argv entries; the anchor is recorded with none"
                 )),

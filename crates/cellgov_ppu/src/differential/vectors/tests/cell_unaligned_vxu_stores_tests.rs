@@ -1,4 +1,5 @@
-//! Cell-unaligned VXU stores that combine into a vector across a 16-byte boundary.
+//! Cell-unaligned VXU store vectors, and an `stvlx` and `stvrx` pair that stores a
+//! whole vector across a 16-byte boundary.
 
 use super::super::super::execute_into_memory;
 use super::super::vector_set_support::{check_covers_ops, check_each_case, check_vector_set};

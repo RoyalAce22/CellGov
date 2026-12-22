@@ -3,6 +3,10 @@
 //! an interprocessor interrupt. See [`crate::group::interrupt::raise::event`]
 //! and [`crate::interprocessor`].
 //!
+//! No image read gives the source that a device interrupt has at the IIC, or
+//! the hardware thread that the IIC sends it to. So CellGov runs lv1's event
+//! on the bound outlet directly.
+//!
 //! Facts: `topic:lv1.dispatch.device_interrupt`, `topic:lv1.interrupt.a_device_interrupt_s_node`.
 
 use cellgov_effects::Effect;

@@ -21,6 +21,7 @@ pub const SYS_SYNC_PRIORITY_INHERIT: u32 = 0x3;
 pub const SYS_SYNC_PROCESS_SHARED: u32 = 0x100;
 
 /// Selects process-private synchronization. The kernel ignores the attribute's `ipc_key`.
+/// Any other `pshared` is EINVAL at create.
 // Source: `lv2_sync_attr_values`.
 pub const SYS_SYNC_NOT_PROCESS_SHARED: u32 = 0x200;
 

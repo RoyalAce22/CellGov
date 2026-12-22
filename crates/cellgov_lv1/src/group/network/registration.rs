@@ -157,7 +157,7 @@ impl NetworkState {
     }
 }
 
-/// A network state change that a hypercall answer carries to the commit pipeline.
+/// A network state change that a hypercall answer carries and the hypervisor applies.
 ///
 /// Facts: `topic:lv1.network.teardown_and_the_reopen`.
 #[derive(Debug, Clone, PartialEq, Eq)]

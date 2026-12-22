@@ -106,6 +106,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///
 /// The model assumes that each segment up to 7 is free unless the partition holds it. An entry in a free segment gets [`PUT_IOPTE_NO_ENTRY_R3`].
 ///
+/// The model also assumes that lv1 finds a region of the partition for each address in the real
+/// mode region or in an allocated region, and that the region gives the page's real address.
+///
 /// The call is a refusal if:
 /// - no image read shows the worker for `firmware`;
 /// - r6 differs from [`PUT_IOPTE_FREE_IO_ID`];

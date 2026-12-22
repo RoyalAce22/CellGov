@@ -2,8 +2,12 @@
 //! hashed surfaces that each version of the tag covers.
 //!
 //! The scheme covers committed-memory, unit-status, runnable-queue and
-//! sync-state hashes. Declare new hashed surfaces with [`Stamp::Pending`].
-//! When the scheme advances, give every pending surface the new version.
+//! sync-state hashes. When a change gives some state a new hash value under
+//! one of them, move the tag's version.
+//!
+//! A change that adds a hashed surface does not move the tag. It declares the
+//! surface with [`Stamp::Pending`]. A later change moves the version once, by
+//! one, and stamps every pending surface with the new version.
 
 /// The tag that the checkpoint scheme id hashes.
 pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v49";

@@ -65,6 +65,10 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///
 /// On success, r4 carries either the MAC address from `identity` or the VLAN ID from [`net_control_vlan_id`]. A torn-down device gets [`NET_CONTROL_WRONG_STATE_R3`].
 ///
+/// The model assumes that the device's flag byte at +0 is not 0, and that lv1's global object holds
+/// `vlan_fields` at +28 and +32. The console capture shows both, and no image read shows a store to
+/// them. The model also takes the doubleword that request 1 reads as the device's MAC address.
+///
 /// The model refuses requests that require the privilege bit. It also refuses request codes 2 through 11 except 4.
 ///
 /// The model also refuses unknown firmware or a device that the partition has never opened.

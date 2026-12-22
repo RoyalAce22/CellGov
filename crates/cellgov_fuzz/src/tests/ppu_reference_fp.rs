@@ -116,7 +116,6 @@ enum Move {
 /// VXSOFT, VXSQRT and VXCVI.
 const EXCEPTION_BITS: u32 = 0x9ff8_0700;
 
-///
 /// [PPC-Book1 p:120 s:4.6.8] `mcrfs` copies FPSCR field BFA into CR field
 /// BF and clears the exception bits it copied; `mffs` places the FPSCR in
 /// FRT.

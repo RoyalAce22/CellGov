@@ -397,8 +397,11 @@ fn hypervisor_only_forms_refuse_and_unmodelled_forms_stop() {
             mnemonic,
         })
     };
+    // SPR 287 is the PVR, which is privileged and which the PPU does not model.
     assert_eq!(run(&mut state, mfspr(3, 287)), unmodelled("mfspr"));
     assert_eq!(run(&mut state, mtspr(287, 3)), unmodelled("mtspr"));
+    // In hypervisor state the PPU refuses no hypervisor-only form, and it
+    // does not model them.
     state.update_supervisor(|s| s.msr |= MSR_HV);
     assert_eq!(run(&mut state, word(19, 274, 0, 0, 0)), unmodelled("hrfid"));
     assert_eq!(run(&mut state, word(31, 306, 0, 0, 5)), unmodelled("tlbie"));

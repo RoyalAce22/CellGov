@@ -49,7 +49,7 @@ fn run_once(unit: &mut SpuExecutionUnit) -> (cellgov_exec::ExecutionStepResult, 
 }
 
 /// Runs a step with the committed reservation table naming this unit as the owner.
-/// Step entry clears the unit's reservation if the table names a different owner.
+/// Step entry clears the unit's reservation if the table does not name the unit.
 fn run_once_holding(
     unit: &mut SpuExecutionUnit,
     line: ReservedLine,

@@ -75,6 +75,8 @@ pub struct InterruptRecord {
 /// The access a PPU data storage or alignment fault refused.
 ///
 /// For an address outside all regions, CellGov reports a data storage interrupt with no translation.
+/// The console can take the data segment interrupt there instead. That choice depends on LV2's
+/// segment table, which CellGov does not model.
 ///
 /// Facts: `hw.ppu.interrupt.dsisr_protection`, `hw.ppu.interrupt.dsisr_store`, `hw.ppu.interrupt.dsisr_translation`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -26,6 +26,7 @@ fn a_supervisor_state_pir_write_refuses_as_privileged_and_changes_nothing() {
 /// [PPC-Book3 p:21 s:3.4.2] Figure 18 permits a supervisor-state read of the PIR.
 #[test]
 fn a_supervisor_state_pir_read_takes_no_privileged_interrupt() {
+    // The PPU models no PIR value, so the read stops as unmodelled.
     let mut state = kernel_state();
     assert_eq!(
         run(&mut state, mfspr(3, PIR)),

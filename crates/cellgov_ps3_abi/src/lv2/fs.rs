@@ -20,6 +20,9 @@ pub const LV2_FS_OBJECT_ID_LAST: u32 = 255;
 /// - A missing path under a listed root returns `CELL_ENOENT`.
 /// - A path under another device root returns `CELL_ENOTMOUNTED`.
 ///
+/// No capture reads under `/dev_flash2` or `/dev_flash3`; they follow the firmware flash layout.
+/// `/dev_usb000` is not listed, because CellGov models no USB device.
+///
 /// Facts: `lv2.fs.unmounted_absolute_path`, `lv2.fs.no_disc`.
 pub const GAME_PROCESS_MOUNTED_ROOTS: [&str; 6] = [
     "/dev_flash",

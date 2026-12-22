@@ -13,6 +13,7 @@ fn the_failed_step_r3_is_no_entry_marked_for_r3() {
 
 #[test]
 fn the_busy_bit_is_the_one_the_helper_tests() {
-    // The helper tests bit 36 of the doubleword at offset 184 [OFW-4.93 lv1 a:0x2F9B48-0x2F9B58].
+    // The helper tests bit 36, counted from the low end, of the doubleword at
+    // offset 184 [OFW-4.93 lv1 a:0x2F9B48-0x2F9B58].
     assert_eq!(DESTRUCT_LOGICAL_SPE_BUSY_BIT, 1 << 36);
 }

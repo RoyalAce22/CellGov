@@ -129,7 +129,8 @@ pub enum PupError {
         file_len: usize,
     },
     /// The entry and hash tables run past the header region the header
-    /// declares.
+    /// declares. This rule is CellGov's own; the reference implementation does
+    /// not check it.
     #[error("PUP tables end at 0x{tables_end:x}, past header_length 0x{header_length:x}")]
     TablesPastHeader {
         /// Byte offset where the hash table ends.

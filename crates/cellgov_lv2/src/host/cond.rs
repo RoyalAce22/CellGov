@@ -29,6 +29,7 @@ impl Lv2Host {
     ) -> Lv2Dispatch {
         // Read the entire attribute block before the mutex lookup.
         // The null id pointer check follows the mutex lookup in CellGov.
+        // No capture orders it against a stale mutex.
         // Facts: `lv2.cond.create_attribute_order`, `lv2.cond.create_null_output`.
         use cellgov_ps3_abi::lv2::sync::cond_attribute as attr_layout;
         let attr = match attr_ptr {
@@ -43,6 +44,7 @@ impl Lv2Host {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         };
         // Facts: `lv2.cond.create_pshared_values`, `lv2.cond.create_shared_key`, `lv2.cond.create_shared_flags`, `lv2.cond.create_shared_mutex`.
+        // No capture orders the key and flag checks against a stale mutex.
         let pshared = attr.u32_at(attr_layout::PSHARED_OFFSET);
         if pshared != SYS_SYNC_PROCESS_SHARED
             && pshared != cellgov_ps3_abi::lv2::sync::SYS_SYNC_NOT_PROCESS_SHARED
@@ -329,6 +331,7 @@ impl Lv2Host {
         }
         let target = PpuThreadId::new(target_thread as u64);
         // Facts: `lv2.cond.signal_to_unknown_thread`.
+        // No capture settles the `CELL_EPERM` below for a live thread that does not wait here.
         if self.state.ppu_threads.get(target).is_none() {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         }

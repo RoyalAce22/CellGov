@@ -1,5 +1,9 @@
 //! Step driver and commit pipeline over registered units and guest memory.
 //!
+//! Every observable output is a function of runtime state, registry
+//! contents and scheduler decisions. Do not read host time or iterate a
+//! `HashMap` here.
+//!
 //! A child process exit finishes its own units. A boot process exit
 //! finishes every registered unit. Both cancel the finished units' timers
 //! and drop their parked responses. DMA, timer, and sync wakes must skip

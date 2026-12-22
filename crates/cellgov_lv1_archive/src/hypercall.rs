@@ -198,7 +198,7 @@ pub struct HypercallRow {
 }
 
 /// Returns the family and owning work item for hypercall `number`, using
-/// the name from [`hypercall_name`].
+/// the name from [`hypercall_name`]. The family is CellGov's own grouping.
 pub fn hypercall_family(number: u64) -> (&'static str, &'static str) {
     match hypercall_name(number) {
         Some(name) => name_family(name.text),

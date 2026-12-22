@@ -396,9 +396,13 @@ impl Runtime {
             .set_compare_fields(unit, compare_fields(&returned.cr));
     }
 
-    /// Loads the page table and large page sizes into the caller and other units with supervisor registers.
+    /// Loads the page table and large page sizes into the caller and every
+    /// other unit with supervisor registers.
     ///
-    /// The hypervisor selects a caller that accepts the load. If the caller refuses, the runtime logs an invariant break in release builds. If another unit refuses, it keeps its page table settings.
+    /// The hypervisor refuses the selection of a caller that does not take
+    /// the load, so a refusal by the caller here is an invariant break. A
+    /// release build logs it and loads no other unit. If another unit
+    /// refuses, it keeps its page table settings.
     ///
     /// [CBE-Handbook p:297 s:10.2] The two PPE threads run in one logical-partition context and share its virtual-memory-mapping tables.
     ///

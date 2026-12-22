@@ -186,6 +186,7 @@ fn bcla_sets_lr_and_branches_absolute() {
 #[test]
 fn bcl_sets_lr_even_when_branch_not_taken() {
     // [PPC-Book1 p:24 s:2.4] LK=1 writes LR regardless of whether
+    // the branch is taken.
     let mut s = PpuState::new();
     s.pc = 0x1000;
     s.set_lr(0xDEAD);

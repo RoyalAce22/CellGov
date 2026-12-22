@@ -1,6 +1,7 @@
 tag	description
 hcall:allocate_device_dma_region	The allocate_device_dma_region hypercall.
 hcall:allocate_io_segment	The allocate_io_segment hypercall.
+hcall:allocate_memory	The allocate_memory hypercall.
 hcall:clear_spe_interrupt_status	The clear_spe_interrupt_status hypercall.
 hcall:close_device	The close_device hypercall.
 hcall:comm_dev_logical_console_construct	The comm_dev_logical_console_construct hypercall.
@@ -22,6 +23,7 @@ hcall:destruct_logical_spe	The destruct_logical_spe hypercall.
 hcall:did_update_interrupt_mask	The did_update_interrupt_mask hypercall.
 hcall:disconnect_interrupt_event_receive_port	The disconnect_interrupt_event_receive_port hypercall.
 hcall:disconnect_irq_plug_ext	The disconnect_irq_plug_ext hypercall.
+hcall:enable_logical_spe	The enable_logical_spe hypercall.
 hcall:end_of_interrupt_ext	The end_of_interrupt_ext hypercall.
 hcall:free_device_dma_region	The free_device_dma_region hypercall.
 hcall:get_logical_partition_id	The get_logical_partition_id hypercall.
@@ -31,6 +33,7 @@ hcall:get_spe_irq_outlet	The get_spe_irq_outlet hypercall.
 hcall:get_virtual_uart_param	The get_virtual_uart_param hypercall.
 hcall:gpu_open	The gpu_open hypercall.
 hcall:invalidate_htab_entries	The invalidate_htab_entries hypercall.
+hcall:logical_spu_set_run_timeout	The logical_spu_set_run_timeout hypercall.
 hcall:map_device_dma_region	The map_device_dma_region hypercall.
 hcall:map_device_mmio_region	The map_device_mmio_region hypercall.
 hcall:map_htab	The map_htab hypercall.
@@ -44,8 +47,10 @@ hcall:read_htab_entries	The read_htab_entries hypercall.
 hcall:read_repository_node	The read_repository_node hypercall.
 hcall:read_virtual_uart	The read_virtual_uart hypercall.
 hcall:release_io_segment	The release_io_segment hypercall.
+hcall:select_virtual_address_space	The select_virtual_address_space hypercall.
 hcall:send_event_locally	The send_event_locally hypercall.
 hcall:set_dabr	The set_dabr hypercall.
+hcall:set_spe_interrupt_mask	The set_spe_interrupt_mask hypercall.
 hcall:set_spe_transition_notifier	The set_spe_transition_notifier hypercall.
 hcall:set_virtual_uart_param	The set_virtual_uart_param hypercall.
 hcall:shutdown_logical_partition	The shutdown_logical_partition hypercall.
@@ -132,6 +137,7 @@ topic:hw.ppu.ppuinterrupt_machinecheck	`PpuInterrupt::MachineCheck`
 topic:hw.ppu.ps3_process_ctrl	`PS3_PROCESS_CTRL`
 topic:hw.ppu.reservation_line_bytes	`RESERVATION_LINE_BYTES`
 topic:hw.ppu.sc	`sc`
+topic:hw.ppu.stq	`stq`
 topic:hw.ppu.unaligned_vector_accesses	The unaligned vector accesses
 topic:hw.ppu.usermsr	`UserMsr`
 topic:hw.ppu.vscr_defined_bits	`VSCR_DEFINED_BITS`
@@ -490,6 +496,7 @@ topic:lv2.process_spawn_wrappers	VSH wrappers for LV2 process spawn.
 topic:lv2.prx	LV2 facts about prx.
 topic:lv2.raw_spu	LV2 facts about raw spu.
 topic:lv2.rsx_device_map_wrapper	libgcm calls to the RSX device mapping syscall.
+topic:lv2.rsx_driver_info	Captured words of the RSX driver-info block that CellGov does not write.
 topic:lv2.rsx_iomap_wrapper	libgcm calls to the RSX I/O mapping syscall.
 topic:lv2.semaphore	LV2 facts about semaphore.
 topic:lv2.semaphore.host_dispatch	Semaphore syscall results and waiter delivery.

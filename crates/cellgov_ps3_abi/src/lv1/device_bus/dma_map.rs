@@ -1,4 +1,5 @@
-//! The DMA regions and boot mappings that lv1 uses for `map_device_dma_region`.
+//! The facts of `map_device_dma_region`: the checks, the regions of lv1's
+//! own partition, and the mappings of the GameOS kernel's boot.
 //!
 //! Facts: `hcall:map_device_dma_region`, `topic:lv1.device_bus.dma_map_function`,
 //! `topic:lv1.device_bus.device_s_dma_map_function`,

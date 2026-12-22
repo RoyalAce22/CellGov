@@ -35,6 +35,8 @@ fn get(args: [u64; 3]) -> HypercallRequest {
 fn each_check_of_a_delete_gets_lv1s_answer_in_lv1s_order() {
     // lv1 compares all 64 bits of r3 and r4 when it checks a region
     // [OFW-4.93 lv1 a:0x25191C-0x251954] [OFW-4.93 lv1 a:0x25CA8C].
+    // The regions come from the capture `lv1_storage_get_region_acl`, and the
+    // protection word from `lv1_storage_delete_region`.
     let memory = GuestMemory::new(0x1000);
     let mut hv = opened(true, &[0, 1, 2, 3, 4], &memory);
     let cases: &[(&str, [u64; 2], i64)] = &[

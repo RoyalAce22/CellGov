@@ -182,8 +182,9 @@ const FREED_MARGIN: f64 = 48.0;
 /// eight counted touches. Only L1 misses in the same set and touches of
 /// the loaded line count.
 ///
-/// Loops 9 and 26 have no intervening touch to the set. Loop 17 exceeds
-/// [`FREED_MARGIN`] by comparison with loop 0, despite 10 counted touches.
+/// Loops 9, 17 and 26 are left out. Loops 9 and 26 have no touch of the set
+/// between the two touches of the line. Loop 17 has 10 counted touches, but
+/// its fastest console run is more than [`FREED_MARGIN`] above loop 0.
 const COUNTED: [(usize, usize, bool); 13] = [
     (12, 0, false),
     (13, 0, false),

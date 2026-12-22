@@ -1,4 +1,4 @@
-//! Tests how descriptor TOCs reach hypercall sites.
+//! Tests a `bctr` to a copy of a loaded address, to a stepped constant and to a stepped TOC.
 //!
 //! Facts: `lv2.ppu.descriptor_call_layout`.
 

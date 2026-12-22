@@ -1,8 +1,8 @@
 //! The read-only spans: bytes of read-write regions that a protected
 //! memory refuses to write.
 //!
-//! The loader records read-only pages before it finishes writing them.
-//! Boot enables protection after the last loader write. Protection applies to:
+//! The loader records the pages of each read-only program segment.
+//! Boot enables protection after its last write to them. Protection applies to:
 //! - unit stores;
 //! - writes through the commit pipeline;
 //! - DMA puts, which then take an MFC data-storage fault.

@@ -102,8 +102,9 @@ impl PpuExecutionUnit {
         // A fused head retires both of its slots. The loop reaches a
         // `Consumed` slot only by a branch to it or after a split head.
         // The instruction stored there then runs [PPC-Book1 p:17 s:2.2].
-        // A split head runs as its first instruction alone. The trace and the full-state window record the state after each
-        // instruction, and a fused head has no state between its slots.
+        // A split head runs as its first instruction alone. The trace and
+        // the full-state window record the state after each instruction,
+        // and a fused head has no state between its slots.
         // A Raw SPU window changes only between batches, and the batch
         // ends at the first half that reaches it. Beside a sibling the
         // batch ends at the first instruction that reaches a grid line

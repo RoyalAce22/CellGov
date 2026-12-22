@@ -50,7 +50,7 @@ pub enum Lv2Dispatch {
     /// The source's r3 keeps its value.
     ///
     /// CellGov gives one waiter from each nonempty kernel lwmutex queue a
-    /// grant in lwmutex ID order.
+    /// grant in lwmutex ID order. This transfer is CellGov's own choice.
     /// The runtime resolves [`PendingResponse::LwMutexWake`] for each inheritor.
     PpuThreadExit {
         /// Exit value delivered to joiners (u64 BE at `status_out_ptr`).

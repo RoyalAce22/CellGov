@@ -48,16 +48,21 @@ impl Lv2Host {
     /// - `CELL_EBUSY` when the groups that exist leave no room for it.
     /// - `CELL_EAGAIN` when the group allocator is exhausted.
     ///
-    /// The captures in `tests/micro/spu` establish this order except for
-    /// `CELL_ENOMEM` versus `CELL_EBUSY`. See these captures:
+    /// The captures in `tests/micro/spu` establish that `CELL_EFAULT` precedes `CELL_EINVAL`
+    /// and that `CELL_EINVAL` precedes `CELL_EBUSY`. No capture orders `CELL_ESRCH`,
+    /// `CELL_ENOMEM` or `CELL_EAGAIN` against another error. Captures show each `CELL_EINVAL`
+    /// case above. See these captures:
     ///
     /// - `spu_group_limits`
+    /// - `spu_group_init_limits` (the zero thread count)
+    /// - `spu_group_root_types_user` (the root-only types)
     /// - `spu_pool_edges`
     /// - `spu_group_priority`
     /// - `spu_group_container`
     ///
     /// A container-type group reserves memory in its named container.
     /// Destroy returns the memory to the same container. See [`GroupKind::container_memory`].
+    /// CellGov does not charge a group of any other type to the process's own budget.
     pub(in crate::host) fn dispatch_group_create(
         &mut self,
         args: GroupCreateArgs,

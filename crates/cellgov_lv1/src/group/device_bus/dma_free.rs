@@ -57,6 +57,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///
 /// After a free, the next allocation uses [`super::dma_pool::refill_address`] if the device still has partition regions. If the partition holds no region, the next allocation uses [`super::dma_pool::empty_pool_address`].
 ///
+/// The model assumes that lv1's region list for the device holds only lv1's captured regions and
+/// the partition's regions.
+///
 /// The model also refuses the call if:
 /// - no image read shows the handler for `firmware`;
 /// - r3 names bus 2, 3 or 4;

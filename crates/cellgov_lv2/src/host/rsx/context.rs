@@ -24,7 +24,7 @@ impl Lv2Host {
     /// # Errors
     ///
     /// - `CELL_EINVAL` if the context already exists.
-    /// - `CELL_ENOMEM` if no area granule is free.
+    /// - `CELL_ENOMEM` if no area granule is free. No capture shows this case.
     /// - `CELL_EAGAIN` if the kernel cannot allocate a queue id.
     ///
     /// Facts: `lv2.rsx.window_held_first`, `lv2.rsx.window_held_multiple`.

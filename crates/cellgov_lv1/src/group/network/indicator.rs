@@ -70,9 +70,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 
 /// Hypercall 191 registers r5 as the interrupt status indicator for device r4 on bus r3.
 ///
-/// The real mode region passes lv1's class and page object checks.
-/// If r5 lies outside the real mode lookup, the model refuses the call.
-/// If the lookup matches but r5 exceeds the known size, lv1 returns
+/// The model treats the real mode region as one that passes lv1's class and page object checks.
+/// If r5 lies outside the real mode lookup, or no source gives the real mode size for `firmware`,
+/// the model refuses the call. If the lookup matches but r5 is at or past that size, lv1 returns
 /// [`STATUS_INDICATOR_ADDRESS_R3`].
 ///
 /// A torn-down network device gets [`STATUS_INDICATOR_WRONG_STATE_R3`].

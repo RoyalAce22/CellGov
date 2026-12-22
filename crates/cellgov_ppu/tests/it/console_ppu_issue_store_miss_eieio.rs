@@ -103,6 +103,8 @@ const ALONE: Sibling = Sibling {
     seeds: &[],
 };
 
+/// Iterations per replay phase. Each replayed loop gives the same cycles
+/// at 8 as at 512.
 const LOOPS: u64 = 8;
 
 /// Returns CellGov cycles per iteration in case order.

@@ -68,7 +68,8 @@ const UNRESOLVED: [(u64, Option<u16>); 2] = [(SC, None), (QUIET_SC, Some(77))];
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_at_a_real_mode_switch_target_after_a_ctr_write_can_enter_a_named_real_address() {
-    // The switch target starts a path after the CTR or LR write.
+    // The bound takes the switch target as an entry. Control can enter it with
+    // any CTR, so the CTR write before the switch does not close the `bctr`.
     let stub = stub(PpuInstruction::Mtctr { rs: 3 }, mtmsrd(5, false), bctr());
     assert_eq!(sites(&stub), UNRESOLVED);
 }

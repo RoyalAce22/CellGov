@@ -1,7 +1,7 @@
 //! Enables writes from drift tests when `CELLGOV_REGENERATE=1`.
 //!
 //! This crate and `cellgov_testkit` each need their own copy because
-//! `cellgov_testkit` depends on this crate.
+//! `cellgov_testkit` depends on this crate. Keep the two copies in step.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};

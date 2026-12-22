@@ -1,4 +1,5 @@
-//! This module defines the header and file-table layout of `CORE_OS_PACKAGE.pkg`.
+//! The header and file-table layout of the decrypted image of `CORE_OS_PACKAGE.pkg`, which is
+//! an SCE-wrapped package.
 //!
 //! Facts: `topic:core_os_file_table`.
 //!

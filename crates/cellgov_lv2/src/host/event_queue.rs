@@ -148,6 +148,7 @@ impl Lv2Host {
     }
 
     /// Connects a port to a queue by the nonzero IPC key in `args[1]`.
+    /// A zero key returns `CELL_EINVAL`.
     pub(super) fn dispatch_event_port_connect_ipc(&mut self, args: [u64; 8]) -> Lv2Dispatch {
         let Some([port_id]) = self.narrow_u32_args(
             syscall::EVENT_PORT_CONNECT_IPC,

@@ -4,12 +4,14 @@ use cellgov_mem::lanes::{self, source, LaneMap, LaneValue, ObjectLanes};
 use std::collections::BTreeMap;
 
 /// First kernel id in the registry counter.
+/// The console takes module ids from the process's kernel-id table instead.
 ///
 /// Facts: `lv2.prx.captured_id_prefix`.
 pub const FIRST_KERNEL_ID: u32 = 0x4002_0000;
 
 /// LV2 module lifecycle states CellGov models.
 ///
+/// CellGov has no `DESTROYED` state. A withdrawal removes the entry.
 /// The state lane holds the discriminant plus one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]

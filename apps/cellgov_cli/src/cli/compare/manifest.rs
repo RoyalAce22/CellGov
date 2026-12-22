@@ -19,7 +19,7 @@ use super::scenario::{
 ///
 /// # Errors
 ///
-/// If `baseline_flag` is present, returns an error because that comparison requires a CellGov observation.
+/// Returns an error if `baseline_flag` is present: there is no CellGov run to save or compare.
 fn unsupported_manifest(
     manifest_path: &str,
     test_name: &str,

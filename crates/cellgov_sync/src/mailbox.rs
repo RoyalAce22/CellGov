@@ -6,7 +6,8 @@
 //! [CBEA p:132 s:9.5 SPU Mailbox Channels] The SPU stalls on a full write channel or an empty read channel.
 
 /// Opaque identifier for a mailbox instance.
-/// Use `Option<MailboxId>` to represent an absent mailbox.
+/// Use `Option<MailboxId>` to represent an absent mailbox. The type has no `Default`, because a
+/// default would alias the first registered mailbox.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, derive_more::Display)]
 #[display("{_0}")]
 pub struct MailboxId(u64);

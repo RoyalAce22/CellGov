@@ -31,7 +31,11 @@
 //! the routine writes LR. A routine writes LR with an `mtlr`, a branch
 //! that links, or a call. A call writes LR in its caller too.
 //!
-//! The walk is sound only if the kernel keeps both of these rules:
+//! The use of a held GPR as the base or the index of a load or a store,
+//! or as an operand of a compare, is no escape.
+//!
+//! The walk is sound only if the kernel keeps each of these rules:
+//! - an interrupt restores each GPR that it saves into the same GPR;
 //! - it loads a GPR that an interrupt saved into CTR or LR only to
 //!   restore the context that the interrupt saved;
 //! - it never moves a DAR value into CTR, LR, SRR0 or HSRR0. A load or a

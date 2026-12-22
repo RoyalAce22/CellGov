@@ -18,7 +18,8 @@ pub(crate) type UnitPair = (UnitId, UnitId, &'static str);
 
 /// Checks relation pairs in one execution of `rt`.
 /// The independent control detects an always-dependent relation.
-/// A unit in each conflict pair must run because [`Execution::units_independent`] treats an unobserved unit as dependent.
+/// Both units of each conflict pair must run a step, because
+/// [`Execution::units_independent`] reads a unit with no step as dependent.
 ///
 /// # Panics
 ///

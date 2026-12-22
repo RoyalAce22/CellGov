@@ -374,7 +374,8 @@ fn every_step_conflicting_costs_one_conflict_test_and_one_join_per_event() {
 
 #[test]
 fn a_conflict_the_clock_already_carries_costs_no_footprint_test() {
-    // The second event on unit 1 orders through its first, so the scan stops before testing it.
+    // Unit 1's second event reaches unit 0's write through unit 1's first event, so the
+    // backward scan stops before it tests that write.
     let mut execution = Execution::new();
     execution.push(unit(0), writes(0));
     execution.push(unit(1), writes(0));

@@ -2,6 +2,9 @@
 //! Entries sit directly in a subsystem directory under [`MICRO_DIR`].
 //! See [`MicroSuite::entries`] for layout validation and [`family_cases`]
 //! for IDs that share one test directory.
+//!
+//! The crate has no workspace dependency outside its own tests. Test crates of every layer
+//! depend on it, so a dependency that it adds reaches all of their builds.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 

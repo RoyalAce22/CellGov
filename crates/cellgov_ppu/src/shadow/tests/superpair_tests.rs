@@ -343,6 +343,8 @@ fn no_fuse_cases() -> [NoFuseRow; 12] {
                 },
             ],
         ),
+        // The fused CmpwiBc target_offset is PC-relative, so the AA = 1 form
+        // stays unfused.
         (
             "cmpwi; bca: the bc is absolute",
             [cmpwi_raw(0, 3, 42), bc_raw(0x0C, 2, 8) | 2],

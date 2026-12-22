@@ -364,7 +364,7 @@ pub enum TraceRecord {
     },
     /// Registers written by a hypercall, paired with the unit's most recent
     /// [`HypercallEntered`](Self::HypercallEntered). The runtime emits this record
-    /// when it stores the answer for the next step.
+    /// when it stores the answer for the next step. A refused hypercall has none.
     HypercallReturned {
         /// Unit that receives the answer.
         unit: UnitId,

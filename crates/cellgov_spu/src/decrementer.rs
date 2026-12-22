@@ -23,7 +23,10 @@ pub struct Decrementer {
 }
 
 impl Decrementer {
-    /// CellGov starts a new SPU thread's decrementer at `u32::MAX`.
+    /// CellGov starts a new SPU thread's decrementer at `u32::MAX`, running. The captures cannot
+    /// tell this start from a start at 0 by the count. A start at 0 would cross zero at once and
+    /// leave Tm pending. The `spu_event_edges` capture reads the events pending at thread start
+    /// with Tm masked, so it does not settle the start value.
     ///
     /// Facts: `hw.spu.decrementer.thread_entry_count`.
     pub const fn new() -> Self {

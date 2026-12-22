@@ -171,12 +171,15 @@ impl Lv2Host {
     /// A 1 MiB-page block uses the process's 1 MiB-page area. An absent page size selects 1 MiB.
     /// A 64 KiB-page block uses CellGov's user region above the image. See
     /// [`Self::place_memory_block`] for placement.
+    /// For a 64 KiB-page block, the console's base differs, and the console reuses a freed base
+    /// at once.
     ///
     /// # Errors
     ///
     /// The checks run in this order:
     ///
     /// - `CELL_EINVAL` for a page-size field other than zero, 64 KiB or 1 MiB.
+    ///   No capture orders this check against a size that is too large. CellGov puts it first.
     /// - `CELL_ENOMEM` in these cases:
     ///   - `size` does not fit in `u32`.
     ///   - `size` exceeds available user memory.
@@ -310,6 +313,7 @@ impl Lv2Host {
     /// - `CELL_EINVAL` if the container ID does not fit in `u32`.
     /// - `CELL_ESRCH` for a missing container or a container from syscall 324.
     /// - `CELL_EBUSY` if an allocation or SPU thread group holds memory from the container.
+    ///   The capture shows only the allocation. The thread group case is CellGov's reading.
     ///
     /// Facts: `lv2.memory.container_324_destroy`, `lv2.memory.container_busy_allocation`.
     pub(super) fn dispatch_memory_container_destroy(&mut self, args: [u64; 8]) -> Lv2Dispatch {

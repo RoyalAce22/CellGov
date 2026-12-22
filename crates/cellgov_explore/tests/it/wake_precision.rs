@@ -1,5 +1,6 @@
 //! A wake enables only its named unit, so wakes and waits on different units are independent.
-//! Pairing every wake with every wait creates false conflicts and unreachable reversals, reducing the class count.
+//! Pairing every wake with every wait creates false conflicts and unreachable reversals.
+//! The search drops those reversals, and one drop withdraws the class count.
 
 #![allow(
     clippy::unwrap_used,

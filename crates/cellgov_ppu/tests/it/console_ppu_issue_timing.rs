@@ -128,7 +128,10 @@ const LINE: u64 = 128;
 /// history before the timed phase.
 const REPLAY_ITERATIONS: u64 = 512;
 
-/// Iterations per phase for replays beside a sibling.
+/// Iterations per phase beside a sibling, for a caller that reads only the
+/// loop's cycles. The cycles per iteration move by at most 2.1% from
+/// `REPLAY_ITERATIONS`, which [`replay_measured`] uses. The loops beside
+/// a sibling of divides or microcode move the most.
 const BESIDE_ITERATIONS: u64 = 128;
 
 /// A register a replay seeds before its loop.
@@ -1531,13 +1534,16 @@ fn the_issue_model_times_each_table_loop_within_the_console_s_spread() {
     }
 }
 
-/// Signed residuals for the `ppu_issue_table` capture, in cycles per iteration.
+/// The `ppu_issue_table` loops that the model times below the console's
+/// window. Each positive bound is the cycles per iteration that the model
+/// may fall short of the fastest run.
 ///
 /// - Loops 1 and 2: `mulli` and `mullw` take a fraction of a cycle more than
 ///   their whole-cycle latencies, as in the `ppu_issue_chain` capture.
 /// - Loop 17: the `stmw` and `lmw` pair takes 138.8 cycles. The model gives
-///   118 cycles here and in the `ppu_issue_multiple` capture. CellGov's
-///   `stmw` also skips the source wait in `ppu_issue_store_data_wait`.
+///   118 cycles here and in the `ppu_issue_multiple` capture. The `stmw`
+///   waits for none of the `lmw` targets that it stores. On the console it
+///   also waits for no `lwz` of its first source (`ppu_issue_store_data_wait`).
 /// - The other loops run 0.07% to 8.5% below the fastest console run.
 const TABLE_RESIDUALS: [(usize, f64); 18] = [
     (0, 0.5),

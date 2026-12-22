@@ -350,6 +350,8 @@ fn a_namespace_event_queue_create_and_enqueue_bump_channel_two() {
 
 #[test]
 fn a_second_keyed_create_on_the_same_key_is_eexist() {
+    // A keyed create always asks for a new queue, so CellGov refuses a
+    // duplicate key. The witness still records the attempt.
     let mut host = Lv2Host::new();
     let rt = fake_runtime_with_valid_sync_attr(0x10000);
     create_event_queue(&mut host, &rt, NS_KEY);

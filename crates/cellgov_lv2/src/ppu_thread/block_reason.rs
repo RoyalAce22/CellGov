@@ -2,7 +2,7 @@
 
 use super::id::PpuThreadId;
 
-/// Records why the commit pipeline parks a PPU thread.
+/// The guest condition that a blocked PPU thread waits for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GuestBlockReason {
     /// Waiting for `target` to call `sys_ppu_thread_exit`.

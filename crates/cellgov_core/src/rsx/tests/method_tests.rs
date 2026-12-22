@@ -1126,6 +1126,9 @@ fn the_head_one_flip_method_requests_a_flip_of_its_buffer() {
 
 #[test]
 fn nv_constant_values_pin_the_pusher_encoding_and_class_method_addresses() {
+    // The envytools / nouveau project documents the header encoding and the NV406E and
+    // NV4097 method addresses. `GCM_FLIP_COMMAND` is libgcm's own extension method, outside
+    // the NV class set; the firmware's libgcm sends `GCM_FLIP_HEAD + 4 * head` instead.
     assert_eq!(NV406E_SET_REFERENCE, 0x0050);
     assert_eq!(NV406E_SET_CONTEXT_DMA_SEMAPHORE, 0x0060);
     assert_eq!(CONTEXT_DMA_SEMAPHORE_R, 0x6661_6661);

@@ -227,7 +227,8 @@ pub enum BootSummaryError {
     },
 }
 
-/// Checkpoint kind with the same JSON representation as the CLI's `CheckpointTrigger`.
+/// JSON form of a boot's stop condition. The variants mirror `CheckpointTrigger` of
+/// `cellgov_boot` one for one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum CheckpointKind {

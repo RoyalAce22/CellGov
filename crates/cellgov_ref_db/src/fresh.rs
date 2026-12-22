@@ -19,14 +19,14 @@ pub enum Stale {
     Schema,
     /// The list of census files changed.
     Census,
-    /// This input file changed after the build.
+    /// This input file changed after the build started.
     Newer(PathBuf),
 }
 
 /// The result of a database freshness check.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Freshness {
-    /// The schema and census file list match, and no input is newer than the database.
+    /// The schema and census file list match, and no input changed after the build started.
     Fresh,
     /// A new build is necessary.
     Stale(Stale),

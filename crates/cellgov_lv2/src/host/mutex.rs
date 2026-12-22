@@ -109,6 +109,7 @@ impl Lv2Host {
     /// - `CELL_ESRCH` for an unknown ID.
     /// - `CELL_EBUSY` while the mutex has an owner or a waiter.
     /// - `CELL_EPERM` while a condition variable binding remains.
+    ///   No capture orders this check against `CELL_EBUSY`.
     ///   See also [`MutexTable::bind_cond`](crate::sync_primitives::MutexTable::bind_cond).
     ///
     /// Facts: `lv2.mutex.destroy_shared_cond_binding`.

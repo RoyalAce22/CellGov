@@ -393,6 +393,9 @@ impl StepFootprint {
                     record(self, write);
                 }
                 cellgov_trace::HostWriter::DmaCompletion => {}
+                // `expand_aliases` widens the step's own and in-flight ranges to the
+                // sibling views, and `record` widens a host write. So the footprint
+                // already covers a fanout's target range.
                 cellgov_trace::HostWriter::SharedViewFanout => {}
                 cellgov_trace::HostWriter::Placement => {}
             }

@@ -1,6 +1,8 @@
 //! Deploys a packaged microtest and its declared files to the console.
-//! The console opens each declared file by absolute path from the installed
-//! `USRDIR` directory beside `EBOOT.BIN`.
+//! The files go into `USRDIR` beside `EBOOT.BIN`. In a program that webMAN
+//! starts, `/app_home` answers `CELL_ENOENT`, as the `lv2_fs_blksize` and
+//! `lv2_fs_unmounted_paths` captures show. The program opens each file by its
+//! absolute `/dev_hdd0/game` path.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

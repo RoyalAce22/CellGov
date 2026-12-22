@@ -1,4 +1,6 @@
 //! Screens packaged PPU programs for passive-only syscall numbers before deployment.
+//! The UART calls reach the system controller and the gamepad call reaches controller
+//! hardware, so only a passive capture of what vsh sends can settle what they answer.
 //! The static scan is a preflight check. It cannot prove what a program will call at run time.
 
 use std::path::Path;

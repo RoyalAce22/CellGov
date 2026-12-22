@@ -1,4 +1,5 @@
-//! Unmodelled spans mark real addresses for storage such as device MMIO.
+//! Unmodelled spans mark real addresses of storage that CellGov does not model, such as a
+//! device's MMIO registers.
 //!
 //! An execution unit checks [`GuestMemory::is_unmodelled`] to report an
 //! unmodelled stop at an address with no backing region. A

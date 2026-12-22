@@ -11,6 +11,7 @@ use cellgov_time::GuestTicks;
 
 impl Lv2Host {
     /// Allocates RSX memory and writes a big-endian `u32` handle and `u64` address.
+    /// The bump allocator is CellGov's own.
     ///
     /// # Errors
     ///

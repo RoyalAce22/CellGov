@@ -49,7 +49,9 @@ impl SpuStop {
     ///
     /// Pass the next instruction's address as `pc` for a stop request.
     /// Pass the stopping instruction's address for the other causes.
-    /// For an invalid instruction, CellGov advances one word.
+    /// For an invalid instruction, CellGov always advances one word, because it does not model
+    /// issue pairs. An invalid channel instruction resumes at its own address. The documents leave
+    /// that address open, and this is CellGov's choice.
     ///
     /// [SPU-ISA p:238 s:10] stop: PC <- PC + 4 & LSLR, precise stop.
     /// [SPU-ISA p:239 s:10] stopd: the same RTL.

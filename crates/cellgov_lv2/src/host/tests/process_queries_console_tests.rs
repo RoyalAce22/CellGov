@@ -198,7 +198,8 @@ fn an_undefined_object_class_reads_einval_with_no_write_as_on_the_console() {
 
 #[test]
 fn the_four_sync_creates_mint_the_consoles_ids() {
-    // The console held every kernel-id slot below its first create; CellGov's boot leaves them free.
+    // The console's process already held the slots below its first create.
+    // CellGov's boot does not create those objects, so the test fills the slots.
     let payload = console_payload(PROBE);
     let (mut host, rt) = host_and_runtime();
     let console_id = |i: usize| word(&payload, OFF_CREATE + 16 + i * 16) as u32;
@@ -215,7 +216,9 @@ fn the_four_sync_creates_mint_the_consoles_ids() {
 
 #[test]
 fn a_thread_group_id_has_a_form_of_its_own_on_the_console_and_counts_from_one_in_cellgov() {
-    // An SPU thread group ID takes no slot in the kernel-id table.
+    // An SPU thread group ID takes no slot in the kernel-id table. The middle
+    // byte of the console's id rises from one launch to the next across the
+    // `lv2_process_stack_*` captures, so the test does not compare it.
     let (mut host, rt) = host_and_runtime();
     let (code, effects) = immediate(
         &mut host,

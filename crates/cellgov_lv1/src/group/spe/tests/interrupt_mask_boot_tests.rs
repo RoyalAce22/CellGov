@@ -101,7 +101,7 @@ fn held(hv: &Hypervisor) -> Vec<InterruptMask> {
 
 const PROBE: &str = "lv2_boot_spe_interrupt_masks";
 
-/// Reads the captured field twice and checks that both values agree.
+/// Reads a capture field and checks that both console reads agree.
 fn captured(field: &str) -> u64 {
     let path = cellgov_micro_suite::required_peek!(PROBE, "interrupt_masks.tsv");
     let name = path.display().to_string();

@@ -211,6 +211,8 @@ fn the_low_i8_float_to_integer_conversions_match_the_console_input_by_input() {
 
 #[test]
 fn far_past_saturation_the_two_probes_disagree() {
+    // CellGov refuses these conversions because the two probes got different answers for the same
+    // instruction and input.
     let scales = words(SCALES);
     let sweep = words(SWEEP);
     let structured = &sweep_inputs()[..1024];

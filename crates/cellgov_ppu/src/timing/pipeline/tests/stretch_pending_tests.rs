@@ -1,5 +1,6 @@
 //! The timing model delays pending times strictly after a sibling's stall starts.
-//! See [`stretch_pending`] for the boundary rule.
+//! See [`stretch_pending`] for the boundary rule. No capture times a pending time that
+//! equals the start of the stall.
 
 use super::pressure::stretch_pending;
 use crate::timing::PpeTiming;

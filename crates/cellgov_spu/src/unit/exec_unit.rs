@@ -335,6 +335,7 @@ impl ExecutionUnit for SpuExecutionUnit {
     }
 
     fn snapshot(&self) -> SpuSnapshot {
+        // The pattern names every field, so a new field fails to compile here until it is handled.
         let SpuExecutionUnit {
             // The unit's identity, not its context.
             id: _,

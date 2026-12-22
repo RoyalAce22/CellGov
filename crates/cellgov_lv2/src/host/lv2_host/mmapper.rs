@@ -63,7 +63,8 @@ impl Lv2Host {
     }
 
     /// Allocate an id of `class` for the process that owns `requester`.
-    /// If the process has no free ID slots, this returns `None`. The caller returns `CELL_EAGAIN`.
+    /// If the process already holds the most IDs it may, this returns `None`.
+    /// The caller returns `CELL_EAGAIN`.
     pub(in crate::host) fn alloc_id(
         &mut self,
         requester: cellgov_event::UnitId,

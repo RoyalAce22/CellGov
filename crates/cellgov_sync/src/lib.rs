@@ -2,10 +2,9 @@
 //!
 //! - Mailboxes.
 //! - Signal registers.
-//! - Barriers.
 //! - Reservations.
 //!
-//! The scheduler decides wake order.
+//! For barriers the crate holds only the identifier type. The scheduler decides wake order.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

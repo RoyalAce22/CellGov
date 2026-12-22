@@ -3,6 +3,9 @@
 //! The capture supplies expected values for recorded fields. The converter uses
 //! CellGov to reject unrecorded writes and dependencies on the probe's registers.
 //! A one-case floating-point memory probe that ends the process records only the fault.
+//! A register or byte that the case does not record keeps its start value, except a register
+//! that the case's last word reads back into a recorded one. No expected value comes from
+//! CellGov or from host floating-point arithmetic.
 
 #![deny(clippy::float_arithmetic)]
 

@@ -267,8 +267,9 @@ impl Lv2RequestKind {
             // - Class 2 M for an interrupt mailbox write.
             // - Class 0 SE for an invalid instruction or channel access.
             // - Class 2 B, which always reads as set.
+            // CellGov raises no halt, tag-group, DMA command or DMA alignment interrupt.
             Lv2RequestKind::RawSpuSetIntStat | Lv2RequestKind::RawSpuGetIntStat => PartialState,
-            // The scheduler does not use group priority.
+            // CellGov's scheduler does not use group priority. This is CellGov's own choice.
             Lv2RequestKind::SpuThreadGroupSetPriority
             | Lv2RequestKind::SpuThreadGroupGetPriority => Modeled,
             // Yield leaves the runnable units unchanged.
@@ -288,7 +289,8 @@ impl Lv2RequestKind {
             Lv2RequestKind::TimeGetCurrentTime | Lv2RequestKind::TimeGetTimebaseFrequency => {
                 Modeled
             }
-            // CellGov returns zero for both timezone outputs.
+            // CellGov returns zero for both timezone outputs. It does not model the console's
+            // timezone setting.
             Lv2RequestKind::TimeGetTimezone => AbiOnly,
 
             // Retail LV2 reports the requested byte count for TTY writes.
@@ -344,6 +346,8 @@ impl Lv2RequestKind {
 
             // The USB host model has an empty device list.
             // Finalize wakes callers that wait for USB events.
+            // The empty event stream is CellGov's simplification. The first handle matches the
+            // console's, and a second live handle takes the slot below the console's.
             Lv2RequestKind::UsbdFinalize => Modeled,
             Lv2RequestKind::UsbdInitialize
             | Lv2RequestKind::UsbdGetDeviceList
@@ -372,13 +376,15 @@ impl Lv2RequestKind {
             | Lv2RequestKind::ConfigAddServiceListener
             | Lv2RequestKind::ConfigRegisterService => PartialState,
 
-            // If the allocation does not fit at the aligned cursor, CellGov searches for a gap.
+            // The placement of container blocks and of 64 KiB-page blocks is CellGov's own.
+            // If such an allocation does not fit at the aligned cursor, CellGov searches for a gap.
             Lv2RequestKind::MemoryAllocate | Lv2RequestKind::MemoryAllocateFromContainer => {
                 PartialState
             }
             Lv2RequestKind::MemoryFree => Modeled,
             // Total memory is the game-mode cap minus the size of live containers.
             // Available memory is total memory minus live allocations outside containers.
+            // CellGov does not subtract the loaded image.
             Lv2RequestKind::MemoryGetUserMemorySize => PartialState,
             // CellGov starts the container serial at 1.
             // The console shares the serial counter across processes.
@@ -392,7 +398,8 @@ impl Lv2RequestKind {
             // CellGov does not derive a separate SELF-header identity for the child.
             // Dispatch reports the trailing arguments without applying them.
             Lv2RequestKind::ProcessSpawn => PartialState,
-            // CellGov records requests to spawn a child and skips the spawn.
+            // For a nonempty argv, CellGov records the exitspawn request and skips the re-spawn.
+            // The process exits in both cases.
             Lv2RequestKind::ProcessExit2 => PartialState,
             // Firmware callers poll again after status 1 or 2.
             // CellGov returns 2 for a live process or the boot process's parent.

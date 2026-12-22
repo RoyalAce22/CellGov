@@ -412,7 +412,7 @@ fn lvsr_sh_three_returns_companion_to_lvsl() {
 }
 
 /// Returns VR3 and the input line for `insn` at `0x10 + offset`.
-/// The `ppu_lve_lanes` console capture supplies the expected VR3 value.
+/// The `ppu_lve_lanes` capture shows that the console leaves vD equal to the line.
 fn element_load(insn: PpuInstruction, offset: u64) -> (u128, u128) {
     let mut mem = vec![0u8; 0x100];
     let line: [u8; 16] = std::array::from_fn(|i| 0x40 + i as u8);

@@ -129,6 +129,8 @@ impl RawSpuTable {
     /// Returns the lowest free Raw SPU id.
     ///
     /// After a caller destroys a Raw SPU, the table can reuse its id.
+    /// The console picks the lowest id that is free in the whole system. CellGov models one
+    /// process, so its ids start at 0.
     ///
     /// # Errors
     ///
@@ -182,7 +184,8 @@ impl RawSpuTable {
     /// Creates one interrupt tag per Raw SPU and class.
     ///
     /// The high byte carries [`raw_spu::INTERRUPT_TAG_KIND`]. CellGov encodes its
-    /// tag counter in steps of [`raw_spu::INTERRUPT_TAG_STEP`].
+    /// tag counter in steps of [`raw_spu::INTERRUPT_TAG_STEP`]. The low bits of a console tag
+    /// differ, because the whole system advances the console's counter.
     ///
     /// # Errors
     ///

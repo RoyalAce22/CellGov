@@ -301,6 +301,8 @@ fn getllar_on_label(label: u32) -> SpuExecutionUnit {
 fn a_getllar_is_refused_only_for_a_line_inside_the_label_block() {
     let (label, _) = console(PROBE);
     let block = u64::from(label & !0xFFFF);
+    // The captures run atomic commands only on the label's line and on program data, so these rows
+    // have no console case.
     // (address, whether its line is inside the block). Sorted by address.
     let rows = [
         (block - 128, false),
@@ -349,6 +351,7 @@ fn a_getllar_on_the_label_word_waits_while_the_queue_is_full() {
 #[test]
 fn a_refused_atomic_command_on_the_last_slot_lets_the_freed_slot_raise_qv() {
     use cellgov_ps3_abi::hw::spu::event::QV;
+    // The capture has no Qv case, so no console result backs this test.
     let (label, _) = console(PROBE);
     let memory = memory_around(label);
     let mut spu = getllar_on_label(label);

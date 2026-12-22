@@ -66,6 +66,7 @@ fn vmaddfp_multiplies_by_vc_and_adds_vb() {
         run_va(VaOp::Vmaddfp, false, a, b, c),
         pack_u32x4([0x40E0_0000, 0x8000_0000, 0x7FC0_0000, 0x7FC0_0005])
     );
+    // -(2 x 3 - 1); -(-0 - -0) = -(+0); the default NaN; vB's NaN unnegated.
     assert_eq!(
         run_va(VaOp::Vnmsubfp, false, a, b, c),
         pack_u32x4([0xC0A0_0000, 0x8000_0000, 0x7FC0_0000, 0x7FC0_0005])
@@ -124,6 +125,7 @@ fn each_round_to_integer_op_takes_its_own_mode() {
     for (op, want) in cases {
         assert_eq!(run_vrfi(op, false, b), pack_u32x4(want), "{op:?}");
     }
+    // NJ = 1 reads the denormal as +0, so vrfip leaves it at +0.
     assert_eq!(
         run_vrfi(VxOp::Vrfip, true, b),
         pack_u32x4([0xBF80_0000, 0x4040_0000, 0x8000_0000, 0])

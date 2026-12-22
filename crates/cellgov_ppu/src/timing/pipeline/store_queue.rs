@@ -688,7 +688,8 @@ pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
 /// [CBE-Handbook p:134 s:6.1.2.2] The CIU sends an access to the NCU or to the L2 by the page's I bit.
 /// [CBE-Handbook p:208 s:8.4.1.1] A caching-inhibited store is an EIB operation of the instruction's own length, and only a cacheable L2 miss reads a 128-byte line.
 /// [CBE-Handbook p:795 s:C.3.5] A `sync` at the bottom of the store queue waits for the BIU's `st_done` signal.
-/// [CBE-Handbook p:756 s:A.6.2] Figure A-3 sends the LSU part of a VXU or FPU store from IU issue, beside the VSU issue queue.
+/// [CBE-Handbook p:756 s:A.6.2] Figure A-3 sends a VXU or FPU store through the VSU issue queue before the LSU.
+/// CellGov's model starts the LSU part at IU issue instead.
 ///
 /// Facts: `topic:hw.ppu_storage.store_queues`, `topic:hw.ppu_storage.l2_read_and_claim_machines`,
 /// `topic:hw.ppu_storage.caching_inhibited_accesses`.

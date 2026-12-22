@@ -10,7 +10,8 @@ use crate::paths::{boot_anchor_path, workspace_root};
 use cellgov_boot::manifest::CellKey;
 
 /// Gives the reasons why a run cannot be compared with its cell's committed anchor.
-/// See [`BenchOptions::trajectory_overrides`] for overrides that change the manifest settings.
+/// An override that moves the trajectory gives a legitimately different run, so an anchor
+/// check would report a false regression. [`BenchOptions::trajectory_overrides`] lists them.
 pub(super) fn incomparable_reasons(opts: &BenchOptions<'_>) -> Vec<String> {
     let mut reasons = Vec::new();
     if let Some(dir) = opts.selection.firmware_dir {

@@ -223,6 +223,10 @@ fn real_of(firmware: &str, memory: &MemoryState, lpar_address: u64, length: u64)
 ///
 /// r4 names the device, r3 names its bus, and r8 holds the IOPTE flags. Each device has its own DMA mappings. A successful answer carries the mapping and a DMA window at the memory's real address (see [`real_of`]).
 ///
+/// The model assumes that lv1's region list for the device holds only lv1's captured regions and
+/// the partition's regions. It also assumes that lv1's IOPTE writes and its allocation of the
+/// mapping object succeed.
+///
 /// The call is a refusal if:
 /// - no image read shows the handler for `firmware`;
 /// - r3 names bus 2, 3 or 4;

@@ -58,7 +58,8 @@ pub struct SpuState {
     /// Local storage limit register: the mask on every local-store
     /// address that an SPU instruction uses.
     ///
-    /// CellGov initializes the local-store limit to [`SPU_LSLR_FULL`].
+    /// CellGov initializes the local-store limit to [`SPU_LSLR_FULL`]. An SPE-ELF image can ask for
+    /// a smaller value in its environment note, which the loader does not read.
     ///
     /// [SPU-ISA p:31 s:3] every effective address is ANDed with the LSLR before use, and the LSLR must not change while the SPU runs.
     /// [CBEA p:235 s:16.2] privileged software sets SPU_LSLR; an access past it occurs at the wrapped address.

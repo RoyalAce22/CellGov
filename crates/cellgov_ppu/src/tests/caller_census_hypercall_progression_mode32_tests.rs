@@ -17,7 +17,7 @@ const QUIET: u64 = 0x4000;
 const STUB: u64 = 0x6000;
 
 /// The stub computes a progression above 4 GiB and branches in 32-bit mode.
-/// The loop body avoids both target residues modulo 0x20.
+/// No word from the `rldicr` to the `mtctr` is at 0 or 8 past a multiple of 0x20.
 ///
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\] and MSR\[SF\] to RS bit 0 | RS bit 1.
 /// [PPC-Book1 p:72 s:3.3.12.1] `rldicr` rotates RS left by SH and ANDs it with MASK(0, ME).

@@ -51,7 +51,7 @@ const ACCESSES: [&[u32]; LOOPS] = [
 /// aligned, as on the console.
 ///
 /// A is 16 KB below a 64 KB boundary to keep H in L1 set 5 and ERAT class 28.
-/// At most one other block of H's class occurs between H's two loads, so H hits in both runs.
+/// At most one other block of H's class comes between H's two loads, so both loads hit the ERAT.
 const A: u64 = 0x7f_c000;
 const SK: u64 = 0x81_0000;
 const SJ: u64 = 0x89_0000;

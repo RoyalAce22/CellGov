@@ -84,7 +84,9 @@ pub(crate) fn apply_subs(template: &str, subs: &[(&str, &str)]) -> String {
     out
 }
 
-/// The fixture identity cannot represent boot overrides.
+/// Refuses a CellGov capture taken under a boot override.
+/// The fixture takes its identity from a composition without overrides, so it would
+/// record the overridden run as a clean one.
 fn overridden_capture_refusal(path: &str, overrides: &BootOverrides) -> Option<String> {
     if overrides.is_empty() {
         return None;
@@ -237,7 +239,7 @@ struct FixtureInputs {
 }
 
 /// Resolves the cell and the EBOOT that the classifier reads.
-/// Prints a warning if `--fixtures-dir` names a different tree.
+/// Prints a warning if `--fixtures-dir` names a tree other than the committed one.
 fn resolve_fixture_inputs(
     args: &FixtureGenArgs,
     vfs_flag: Option<&Path>,

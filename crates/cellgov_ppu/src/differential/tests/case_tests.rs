@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn a_seeded_fpscr_drops_the_bits_the_ppe_does_not_implement() {
-    // The `ppu_fpscr_ni_write` capture reads both bits clear after `mtfsf`, `mtfsfi`, and `mtfsb1`.
+    // In the `ppu_fpscr_ni_write` capture, no write leaves NI or bit 20 set.
     let mut snapshot = PpuStateSnapshot::zero();
     snapshot.fpscr = 0x0000_0807;
     let mut state = PpuState::new();

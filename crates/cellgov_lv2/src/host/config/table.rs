@@ -31,6 +31,7 @@ pub(crate) struct ConfigService {
 
 impl ConfigService {
     /// Length that the queued event reports in `data3`, even after unregistration.
+    /// No capture shows what the event of an unregistered service announces.
     /// A read of an unregistered service returns the shorter [`SYS_CONFIG_SERVICE_EVENT_UNREGISTERED_LEN`] record.
     pub(super) fn announced_len(&self) -> usize {
         SYS_CONFIG_SERVICE_EVENT_HEAD_LEN + self.data.len()
@@ -55,6 +56,7 @@ impl ConfigListener {
     ///
     /// A once listener stops after its first delivery. If the buffer for
     /// [`SYS_CONFIG_SERVICE_PADMANAGER`] is nonempty, it must start with `0x01`.
+    /// No capture sends the second pad-manager service a buffer with another first byte.
     ///
     /// Facts: `lv2.config.pad_listener_buffer_prefix`.
     pub(super) fn matches(&self, service: &ConfigService) -> bool {

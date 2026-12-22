@@ -138,6 +138,7 @@ impl ProcessTable {
     }
 
     /// Selects a child pid by adding `0x100` to the highest pid, with saturation.
+    /// The step is CellGov's own. The console's allocation pattern is unestablished.
     pub fn next_child_pid(&self) -> u32 {
         let max = self.entries.keys().next_back().unwrap_or(BOOT_PROCESS_PID);
         max.saturating_add(0x100)

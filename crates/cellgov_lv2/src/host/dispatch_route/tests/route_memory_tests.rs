@@ -658,6 +658,8 @@ fn syscall_337_exhausted_window_returns_enomem() {
 #[cfg(debug_assertions)]
 #[should_panic(expected = "sc 337 coherence")]
 fn mmapper_coherence_witness_panic_message_matches_dispatch() {
+    // This copies the dispatch's `debug_assert!` over a state that violates it:
+    // a window with no pending install. Keep the message equal to the dispatch's.
     let host = Lv2Host::new();
     let pretend_found_addr: u32 = 0x5000_0000;
     let pretend_size: u32 = 0x0010_0000;

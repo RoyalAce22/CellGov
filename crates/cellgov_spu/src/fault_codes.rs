@@ -31,7 +31,8 @@ pub(crate) const FAULT_UNIMPLEMENTED_INSN: u32 = 0x0005_0000;
 /// A refused `rchcnt`, distinct from a refused `rdch` / `wrch` on the
 /// same channel.
 pub(crate) const FAULT_UNSUPPORTED_CHANNEL_COUNT: u32 = 0x0006_0000;
-// Translation failures use MFC exceptions outside this fault code table.
+// Keep the classes 0x0007_0000 to 0x0009_0000 unused, so an old code with one of them decodes as
+// no current fault. Translation failures use MFC exceptions outside this fault code table.
 /// A channel access whose stall no event can end. The detail is the
 /// channel number.
 pub(crate) const FAULT_CHANNEL_STALL: u32 = 0x000A_0000;

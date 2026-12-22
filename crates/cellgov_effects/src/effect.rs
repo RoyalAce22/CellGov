@@ -90,6 +90,7 @@ pub enum Effect {
     ///
     /// A new reservation replaces the unit's previous reservation.
     /// An overlapping write from another unit or an external writer clears the reservation.
+    /// A DMA put that lands on the line clears it too, even the unit's own put.
     ReservationAcquire {
         /// Byte address within the line to reserve.
         line_addr: u64,

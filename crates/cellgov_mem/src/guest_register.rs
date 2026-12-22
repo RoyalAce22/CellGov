@@ -1,6 +1,10 @@
 //! The loader declares register files for devices whose memory spans are otherwise unmodelled.
-//! Execution units validate guest stores before the commit pipeline applies them with
-//! [`GuestMemory::register_store_accepted`].
+//! A load gets a word only for a declared reader, and only while the bits that the reader keeps are
+//! known. Every other load stops at the span.
+//!
+//! An execution unit asks [`GuestMemory::register_store_accepted`] before it stages a store, and
+//! stops at the span when the answer is `false`. Only the staging drain applies the store.
+//! [`GuestMemory::apply_commit`] refuses a register word.
 
 use std::collections::BTreeMap;
 
@@ -63,7 +67,8 @@ pub struct RegisterPassBack {
 ///
 /// The rule applies `store` to the word at `index`.
 /// The slice contains the declared words in declaration order, then the
-/// record words. Return `false` to refuse a store.
+/// record words. Return `false` to refuse a store. The slice is a copy, which the memory keeps only
+/// when the rule returns `true`.
 ///
 /// The DMA view includes the earlier writes of the batch and their window
 /// generations. The result must depend only on the arguments.
@@ -704,8 +709,10 @@ impl GuestMemory {
     ///
     /// The commit treats an unknown zero as a pass-back bit if any reader
     /// passes that bit back. The rule then preserves the state of the bit.
-    /// Declare a bit in `overwrites` only if changing it has no effect
-    /// that the rule needs to model.
+    /// For a bit of `overwrites`, [`Self::register_store_accepted`] accepts
+    /// that form of the store. The caller must make sure that the rule
+    /// accepts the store only when a change of such a bit has no effect
+    /// that the run models.
     ///
     /// # Errors
     ///

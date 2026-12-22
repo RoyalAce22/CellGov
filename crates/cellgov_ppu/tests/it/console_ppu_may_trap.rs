@@ -1,5 +1,5 @@
-//! Compares CellGov with may-trap console captures, each containing one
-//! instruction because the PowerPC execution environment (PPE) may end the process.
+//! Compares CellGov with the may-trap console captures. Each probe tests one
+//! instruction, because the PPE may end the process on it.
 
 use crate::console_cases::{capture, cellgov_after, run_with_branches, table, Capture};
 use cellgov_ppu::decode::decode;
@@ -58,6 +58,8 @@ fn bcctr_with_bo_2_clear_decrements_ctr_and_branches_to_the_old_ctr_on_both() {
         }
         assert_eq!(cellgov.gpr[3], r3, "{name}: CellGov r3");
         if cases[0].words.len() > 1 {
+            // CTR held the word-aligned address of mfctr, so a decrement
+            // by one leaves its low two bits set.
             for run in &runs[0] {
                 assert_eq!(run.slots[1] & 3, 3, "{name}: console r5");
             }

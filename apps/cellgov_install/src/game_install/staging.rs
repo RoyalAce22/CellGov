@@ -3,7 +3,9 @@
 //!
 //! [`commit`] moves any staged RAP, clears the old record, renames the title tree,
 //! and writes the new record in that order. If a failed commit leaves a nonempty
-//! target without a record, retry with `--force`.
+//! target without a record, retry with `--force`. A failed commit can also leave
+//! the RAP in `exdata/`. That RAP is inert: only the decrypt of a SELF that names
+//! its content id takes a key from it, and a retry overwrites it.
 //! A host crash can reorder directory changes. The next
 //! [`prepare_staging`](crate::store::staging::prepare_staging) clears staging residue.
 

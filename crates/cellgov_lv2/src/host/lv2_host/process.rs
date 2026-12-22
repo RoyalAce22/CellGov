@@ -51,6 +51,7 @@ impl Lv2Host {
     }
 
     /// Purges waiters so no queue grants a resource to a thread the runtime finished at exit.
+    /// This is CellGov's rule. No capture shows what the console does with these waiters.
     /// See [`Self::witness_retained_mutex_owners`] for mutexes these threads still own.
     fn purge_exited_process_waiters(&mut self, pid: u32) {
         let threads = self.threads_of_process(pid);

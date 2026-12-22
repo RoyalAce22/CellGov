@@ -184,6 +184,8 @@ impl MutexTable {
     /// Counts full releases that discard a nonzero recursive lock count.
     ///
     /// A condition variable wait that parks the caller can cause a full release.
+    /// LV2 restores the saved count after the wake reacquires the mutex. CellGov does not, so a
+    /// nonzero value means that a guest thread lost its recursion depth.
     /// [`Self::sync_partial`] excludes this diagnostic counter.
     #[inline]
     pub fn recursion_discards_count(&self) -> u64 {

@@ -60,7 +60,8 @@ impl ProgressSink for ProgressState {
         self.total_amount.store(amount, Ordering::Relaxed);
     }
     fn preset_done(&self, amount: u64) {
-        // Keep the maximum in both counters. Update the preset before the completed amount.
+        // Keep the maximum in both counters. Raise the preset first, so a reader between the two
+        // updates understates this run's progress.
         self.preset_amount.fetch_max(amount, Ordering::Relaxed);
         self.done_amount.fetch_max(amount, Ordering::Relaxed);
     }

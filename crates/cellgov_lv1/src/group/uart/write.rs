@@ -343,6 +343,9 @@ fn dispatcher_write(
 
 /// Answers the write that completes a dispatcher manager request.
 ///
+/// The dispatcher manager replies after the service answers, at a time that no image read gives.
+/// CellGov puts the reply in the port's receive buffer at this write.
+///
 /// The port status step uses the new receive buffer length. If it succeeds,
 /// the answer clears the pending request and appends the reply.
 /// See [`shadow::status_step`].

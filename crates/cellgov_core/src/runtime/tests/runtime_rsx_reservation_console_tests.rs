@@ -152,6 +152,8 @@ fn caching_stage(console: &[u32], stage: usize) -> (u32, u32, u32) {
 
 #[test]
 fn a_label_word_is_caching_inhibited_and_a_driver_info_word_is_not_as_on_the_console() {
+    // The console stops the thread at the `lwarx` with the alignment interrupt and removes
+    // only that thread. CellGov takes the same interrupt, but ends the run at any PPU fault.
     let label_probe = console_words("rsx_label_write_reservation");
     assert_eq!(label_probe[LABEL_STATUS], 0, "the probe ran to its end");
     assert_eq!(

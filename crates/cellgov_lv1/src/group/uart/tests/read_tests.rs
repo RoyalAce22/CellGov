@@ -91,7 +91,7 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
 
 #[test]
 fn a_read_of_the_non_service_port_that_passes_the_checks_is_a_refusal_for_each_size() {
-    // For valid buffers, lv1 passes the page address and bytes left to the read function
+    // A size of 0 passes lv1's checks, and lv1 still calls the read function
     // [OFW-4.93 lv1 a:0x2F447C-0x2F44F4].
     for (address, size) in [(BUFFER, HEADER_BYTES), (BUFFER, 0), (RM_SIZE - 16, 16)] {
         let r = request(non_service_port(), address, size);

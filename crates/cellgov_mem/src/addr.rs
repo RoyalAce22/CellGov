@@ -6,6 +6,9 @@
 /// PowerPC effective address calculation adds a signed offset or an index in 64 bits
 /// [PPC-Book1 p:15 s:1.12 Storage Addressing].
 ///
+/// The type has no `Default` and no `u64` conversion traits, because address 0 is a real guest
+/// address. It has no `Add<u64>`, because an overflow must not wrap.
+///
 /// Serde uses a bare `u64` for the address.
 #[derive(
     Debug,

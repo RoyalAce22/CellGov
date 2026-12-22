@@ -101,7 +101,7 @@ impl ResolvedPlan {
 pub struct ExecutionOverrides<'a> {
     /// A budget that replaces the manifest's.
     pub budget: Option<Budget>,
-    /// Whether a reserved-region write faults instead of being served.
+    /// Whether a reserved-region read faults instead of returning zero.
     pub strict_reserved: bool,
     /// Guest argv for the primary thread; the anchor is recorded with none.
     pub guest_args: &'a [String],
@@ -114,7 +114,7 @@ pub struct ExecutionOverrides<'a> {
 pub enum TrajectoryOverride<'a> {
     /// A budget other than the manifest's.
     Budget(Budget),
-    /// Reserved-region writes fault.
+    /// Reserved-region reads fault instead of returning zero.
     StrictReserved,
     /// This many guest argv entries.
     GuestArgs(usize),

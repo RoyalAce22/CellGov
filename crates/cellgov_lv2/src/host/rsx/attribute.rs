@@ -26,6 +26,7 @@ impl Lv2Host {
     /// Handlers can update `Lv2Host` during dispatch. The runtime updates `RsxFlipState`
     /// when it applies the emitted flip effect.
     /// See `cellgov_core::runtime::Runtime::apply_lv2_effects`.
+    /// Neither update rolls back if the runtime refuses a memory write from the same dispatch.
     /// The dispatcher checks the context before it selects a package handler.
     ///
     /// # Errors
@@ -150,6 +151,8 @@ impl Lv2Host {
     /// - Set: The low nibble is the queued index. An out-of-range index selects slot 0.
     /// - Clear: The target is a direct offset. An offset with no match selects slot 0.
     ///
+    /// Both slot 0 fallbacks are CellGov's own.
+    ///
     /// Facts: `lv2.rsx.attribute.flip_buffer_callers`.
     fn sys_rsx_attribute_flip(&mut self, _head: u64, flip_target: u64) -> Lv2Dispatch {
         let buffer_index: u8 = if (flip_target & 0x8000_0000) != 0 {
@@ -168,6 +171,7 @@ impl Lv2Host {
     /// # Errors
     ///
     /// - `CELL_EINVAL` if the head index is outside the block. CellGov records a break.
+    ///   The kernel's answer is not captured.
     /// - `CELL_EFAULT` if the handler cannot read the flags word.
     fn sys_rsx_attribute_flip_status(
         &mut self,
@@ -250,6 +254,8 @@ impl Lv2Host {
         0
     }
 
+    /// Returns `CELL_EINVAL` in place of package behavior that CellGov does not implement.
+    ///
     /// Facts: `lv2.rsx.attribute.unsupported_cursor`, `lv2.rsx.attribute.unsupported_tile`.
     fn sys_rsx_attribute_unknown(&mut self, package_id: u32) -> Lv2Dispatch {
         self.log_invariant_break(

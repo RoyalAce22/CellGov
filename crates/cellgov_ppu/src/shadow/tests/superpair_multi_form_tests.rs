@@ -1,4 +1,5 @@
-//! Tests fusion of instruction pairs with quickened halves, including `rldicr; oris`, `or; or`, `bc; or`, `lwz; or`, `bctrl; ld`, and `addi; lwz` forms.
+//! The pairs whose halves take more than one form: `rldicr; oris`, `or; or`, `or; bc`,
+//! `or; lwz`, `or; bctrl`, `ld; addi` and `lwz; or`.
 
 use crate::exec::{execute, ExecuteVerdict};
 use crate::instruction::encode::encode;
@@ -399,7 +400,8 @@ fn the_lwz_takes_its_base_from_the_or() {
 
 #[test]
 fn a_refused_or_lwz_writes_no_register() {
-    // The split rerun of `or rA,rA,rB` needs the original RA because the refused `lwz` leaves RA and CR0 unchanged.
+    // The refused `lwz` must leave the RA and CR0 of the `or` unchanged, because the split
+    // rerun of `or rA,rA,rB` reads the original RA.
     let mut state = PpuState::new();
     state.set_gpr(3, 1);
     state.set_gpr(5, 2);

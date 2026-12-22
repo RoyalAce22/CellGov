@@ -283,8 +283,8 @@ fn the_negated_forms_round_before_they_negate() {
     let (got, _) = run(DFNMA, a, a, [0; 2], [Mode::Up, Mode::Down]);
     assert_eq!(got, [0xBFF0_0000_0000_0003, 0xBFF0_0000_0000_0002]);
     let (got, _) = run(DFNMS, a, a, [0; 2], [Mode::Zero, Mode::Nearest]);
-    // A zero result negates too: -(+0) is -0.
     assert_eq!(got, [0xBFF0_0000_0000_0002, 0xBFF0_0000_0000_0002]);
+    // A zero result negates too: -(+0) is -0.
     let (got, _) = run(
         DFNMA,
         [0x3FF0_0000_0000_0000; 2],

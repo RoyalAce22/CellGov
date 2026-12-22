@@ -146,8 +146,10 @@ pub(super) fn boot_run_error(error: &impl std::fmt::Display) -> CommandError {
 
 /// Returns whether the anchor step count is unsuitable for this run.
 ///
-/// Pass `true` for `checkpoint_elsewhere` if the run targets a different stop than the anchor checkpoint.
+/// Pass `true` for `checkpoint_elsewhere` if the run does not stop at the anchor's checkpoint.
 /// See [`cellgov_boot::step_loop::step_loop_ends_at`].
+/// `--max-steps` does not count: it can end the run early, but it does not change the
+/// trajectory. `--dump-at-pc` counts because it ends the run at its break.
 /// For flags shared with `boot bench`, see [`ExecutionOverrides::trajectory_overrides`].
 pub(super) fn run_retargets_anchor(args: &BootRunArgs, checkpoint_elsewhere: bool) -> bool {
     let overrides = args.overrides.overrides();

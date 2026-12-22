@@ -86,6 +86,8 @@ pub struct HostEnv;
 
 impl TermEnv for HostEnv {
     fn var(&self, key: &str) -> Option<String> {
+        // `env::var` reports a value that is not UTF-8 as absent, but `NO_COLOR` and the VT
+        // markers are presence checks.
         std::env::var_os(key).map(|v| v.to_string_lossy().into_owned())
     }
     fn stderr_is_terminal(&self) -> bool {
@@ -166,7 +168,7 @@ pub fn detect(flags: RenderFlags, env: &dyn TermEnv) -> TermCaps {
     }
 }
 
-/// App-scoped companion to `NO_COLOR`.
+/// App-scoped companion to `NO_COLOR`. Any non-empty value turns color off, `0` included.
 pub const ENV_NO_COLOR: &str = "CELLGOV_NO_COLOR";
 
 /// Env-var form of `--force-ansi`.

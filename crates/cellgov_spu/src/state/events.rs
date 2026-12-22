@@ -13,7 +13,7 @@ impl SpuState {
     /// [CBEA p:161 s:9.12.6] Me is the SPU_WrOutIntrMbox count changing from 0 (full) to nonzero.
     /// [CBEA p:162 s:9.12.7] Le is the SPU_WrOutMbox count changing from 0 (full) to nonzero.
     ///
-    /// The channel counts exclude the privileged attention event A.
+    /// No source here raises the privileged attention event A.
     ///
     /// Facts: `hw.spu.events.attention_control`, `hw.spu.events.thread_attention`.
     fn event_source_levels(&self) -> u32 {

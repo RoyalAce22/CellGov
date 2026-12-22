@@ -9,6 +9,7 @@ use super::mmapper::{PendingRegionInstall, PendingRegionRemoval, SystemStateSeed
 /// Holds guest-visible state outside the host's sync partial.
 ///
 /// Each field names the state that accounts for its exclusion.
+/// A field with no such state belongs in [`super::state::Lv2State`].
 #[derive(Debug, Clone)]
 pub(in crate::host) struct Lv2Derived {
     /// Initial address of the user allocator. The hash includes its cursor and live blocks.

@@ -41,7 +41,7 @@ impl Lv2Host {
     /// An empty argv requests ordinary exit. A nonempty argv requests exitspawn into `argv[0]`.
     /// CellGov records an invariant break for exitspawn and handles it as ordinary exit.
     /// Ordinary exit releases a held memory container. The kernel's exitspawn path keeps it
-    /// across the handoff.
+    /// across the handoff. How the handoff resizes the default container is unestablished.
     /// The dispatch logs a nonzero `arg4` for diagnostics.
     pub(in crate::host) fn dispatch_process_exit2(
         &mut self,

@@ -7,7 +7,7 @@
 //!
 //! The vector is at the system-call interrupt address 0x0c00. At 3.15
 //! and later, each firmware's dispatch block loads its own TOC address
-//! into r2. This block loads the TOC 0x35A038
+//! into r2. The 4.93 block loads 0x35A038
 //! [OFW-4.93 lv1 a:0x0fa4-0x0fac].
 //!
 //! The vector returns each of its own statuses zero-extended: r3 holds

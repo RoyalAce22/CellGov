@@ -1,7 +1,22 @@
 //! Builds the `cellgov` command line for PS3 title installation, boot, and comparison.
-//! The CLI owns command dispatch and presentation.
-//! It also manages process exit, anchor paths, and title-page generation.
-//! The command tree in `cli::reference` supplies command help, the CLI reference, and shell completions.
+//! The command tree in `cli::reference` supplies command help, the CLI reference, and
+//! shell completions.
+//!
+//! The crate is a thin shim over the library crates. It keeps:
+//!
+//! - presentation: report text, JSON shaping, progress and generated markdown
+//! - process concerns: exit codes, output streams, signals, child processes, and the
+//!   location of the VFS root and the key vault
+//! - argument shape and dispatch
+//! - the anchor-fixture layout and the title-page generator
+//!
+//! Put any other function in the library crate that owns its domain if it can work
+//! without all of these:
+//!
+//! - `clap`
+//! - printing
+//! - ending the process
+//! - the CLI's own error and exit types
 
 #![allow(
     clippy::print_stdout,

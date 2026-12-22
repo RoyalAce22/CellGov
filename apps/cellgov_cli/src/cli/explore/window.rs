@@ -64,7 +64,8 @@ fn stop_clause(stop: DrivenStop) -> String {
 }
 
 /// Reports a refusal for a step-based start at or past the runtime step cap.
-/// The caller converts the `--max-steps` instruction cap to runtime steps for `max_steps`.
+/// `max_steps` is the runtime's own step cap. The boot gets it when it divides the
+/// `--max-steps` retired-instruction cap by the per-step budget.
 pub(super) fn start_past_cap(start: WindowStart, max_steps: usize) -> Option<String> {
     let WindowStart::Step(n) = start else {
         return None;

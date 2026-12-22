@@ -1,5 +1,6 @@
 //! LV2 dispatch for counting semaphores. The count cannot exceed the maximum.
 //! A post gives permits to parked waiters before it adds any remaining permits to the count.
+//! Any check order that the facts below do not state is CellGov's own.
 //!
 //! Facts: `topic:lv2.semaphore.host_dispatch`.
 
@@ -61,6 +62,7 @@ impl Lv2Host {
             Ok(()) => {}
             Err(crate::sync_primitives::SemaphoreCreateError::IdCollision(_)) => {
                 // In debug builds, the table asserts before it can return this collision.
+                // `CELL_ENOMEM` is CellGov's own choice.
                 self.release_id(id);
                 return Lv2Dispatch::immediate(errno::CELL_ENOMEM.into());
             }
@@ -95,7 +97,8 @@ impl Lv2Host {
                 match self.state.semaphores.enqueue_waiter(id, caller) {
                     Ok(()) => {}
                     // The preceding check establishes that the ID exists.
-                    // A parked caller cannot call wait again.
+                    // A parked caller cannot call wait again. `CELL_ESRCH` is
+                    // CellGov's own choice for that case.
                     Err(
                         crate::sync_primitives::SemaphoreEnqueueError::UnknownId
                         | crate::sync_primitives::SemaphoreEnqueueError::DuplicateWaiter,

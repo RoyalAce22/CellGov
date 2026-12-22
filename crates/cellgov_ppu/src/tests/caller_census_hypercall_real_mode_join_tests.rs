@@ -57,6 +57,9 @@ fn late_srr0(after: &[u32]) -> Segment {
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0.
 #[test]
 fn an_rfid_that_a_branch_reaches_after_the_srr_writes_puts_no_word_in_real_mode() {
+    // The census takes a path that enters a join by a branch to leave SRR0
+    // and SRR1 as the interrupt saved them. So it misses the SRR writes
+    // before the branch, and the `rfid` resumes in its own mode.
     let stub = || {
         let mut words = build(3, PAST).to_vec();
         words.extend([lis_sf(4), mtspr(SPR_SRR0, 3), mtspr(SPR_SRR1, 4)]);

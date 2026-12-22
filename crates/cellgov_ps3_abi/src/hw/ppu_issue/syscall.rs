@@ -40,9 +40,9 @@ pub const PPU_SYSCALL_UNTIMED_ROUND_TRIP_CYCLES: u64 = 6040;
 ///
 /// - its loop's fastest run, less the cycles that the rest of the loop
 ///   takes beside the cheapest call's round trip;
-/// - for a PRX module, thread or memory call, its lower median sample,
-///   less the cycles that the cheapest call's median sample takes over
-///   its round trip.
+/// - for a PRX module, thread or memory call of `ppu_lv2_call_heavy`, its
+///   lower median sample, less the cycles that the cheapest call's median
+///   sample takes over its round trip.
 ///
 /// The PRX module entries are those of libadec.sprx. A start or a stop
 /// entry is the mean of its two phases. The `sys_memory_allocate` and

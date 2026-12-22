@@ -63,6 +63,9 @@ struct Args {
 /// The adapter rejects a supplied hash that differs from the expected hash.
 ///
 /// [Wang2024 p:340:17 s:3.8 Ensuring Determinism] Differential testing requires a repeatable reference.
+///
+/// The file stays beside this crate: `bridges/rpcs3-patch/` is GPL-2.0-only and
+/// this binary is Apache-2.0 / MIT.
 const REFERENCE_MODE_CONFIG_YAML: &str = include_str!("../oracle_mode_config.yml");
 
 const HASHED_BEGIN: &str = "# --- BEGIN HASHED ---";

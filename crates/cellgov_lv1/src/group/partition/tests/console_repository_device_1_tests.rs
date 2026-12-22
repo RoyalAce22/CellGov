@@ -95,6 +95,8 @@ fn the_reads_of_device_3_answer_the_capture_and_lv1s_no_node_status_for_region_0
 
 #[test]
 fn an_absent_key_at_another_firmware_or_one_no_boot_reads_is_a_refusal() {
+    // No walk at another firmware shows the key absent, and the absent-key
+    // table holds only the absent keys that a logged boot reads.
     let mut floor = Hypervisor::new();
     floor.set_firmware("3.70");
     let past = region(3, b"type");

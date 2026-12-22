@@ -100,7 +100,7 @@ fn a_raised_bit_of_a_thread_with_no_bitmap_is_a_refusal() {
 
 #[test]
 fn a_raised_bit_whose_mask_doublewords_lie_past_storage_is_a_refusal() {
-    // Bitmap registration checks the status doublewords. The registered
+    // Bitmap registration checks only the status doublewords. The registered
     // bitmap can therefore have mask doublewords past storage.
     let mut bitmaps = registered(0);
     bitmaps.write_shadow(StatusShadowWrite {

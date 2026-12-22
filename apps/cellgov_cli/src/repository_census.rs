@@ -264,6 +264,8 @@ fn emit(args: &RepositoryCensusArgs, elf: &[u8]) -> Result<KernelRun, Repository
 /// # Errors
 ///
 /// If the boot reached its step cap, returns [`RepositoryCensusError::StepCap`].
+/// The table logs a boot's reads up to where the boot stops for any other reason. A capped
+/// run stops where the cap fell, so its rows must not replace a logged boot.
 fn census_rows(
     pup_sha256: &str,
     max_steps: usize,

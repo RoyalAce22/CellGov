@@ -75,6 +75,9 @@ const NO_PAGE: UnmodelledError = UnmodelledError::new(
 /// [OFW-4.93 lv1 a:0x2D954C-0x2D9550] [OFW-4.93 lv1 a:0x2D960C-0x2D9610]
 /// [OFW-4.93 lv1 a:0x2D9974-0x2D9980] [OFW-4.93 lv1 a:0x2DA198-0x2DA1A4].
 ///
+/// The model assumes that lv1 holds no segment up to 7 for itself, and that lv1's allocations of
+/// the segment object and its page table succeed.
+///
 /// The model refuses a size below one page or firmware with no known worker.
 ///
 /// Facts: `hcall:allocate_io_segment`, `topic:lv1.device_bus.i_o_segment_function`,

@@ -86,7 +86,6 @@ pub fn blank_identity(frame: &mut [u8], manifest: &ConsoleManifest) -> Result<()
 
 /// Maps frame payload offsets to guest addresses from the manifest.
 ///
-///
 /// # Errors
 ///
 /// [`RunnerPs3Error::Usage`] for a manifest with no region, a region

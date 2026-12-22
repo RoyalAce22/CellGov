@@ -56,6 +56,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///
 /// The partition must supply the mapping's first address and length. A successful answer removes the DMA window with the mapping.
 ///
+/// The model assumes that lv1's region list for the device holds only lv1's captured regions and
+/// the partition's regions. It also assumes that lv1's IOPTE clears succeed.
+///
 /// The call is a refusal if:
 /// - no image read shows the handler for `firmware`;
 /// - r3 names bus 2, 3 or 4;

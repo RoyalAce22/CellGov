@@ -52,7 +52,7 @@ fn unit(cmd: u32, elements: &[(u32, u32)], program: &[u32]) -> SpuExecutionUnit 
     unit
 }
 
-/// Each bit in `stall_tags` names a queued stall-and-notify element.
+/// Each bit in `stall_tags` names a tag group with a queued stall-and-notify element.
 fn step(unit: &mut SpuExecutionUnit, stall_tags: u32) -> (YieldReason, Vec<Effect>) {
     let mem = GuestMemory::new(0x4000);
     let ctx = ExecutionContext::new(&mem).with_list_stall_tags(stall_tags);

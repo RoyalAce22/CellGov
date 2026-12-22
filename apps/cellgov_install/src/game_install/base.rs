@@ -423,6 +423,7 @@ fn disc_identity(entries: &[iso::IsoEntry], image: &[u8]) -> Result<SfoIdentity,
 /// Screen the disc's EBOOT header before full validation.
 ///
 /// Readable metadata alone does not establish that the executable is readable.
+/// An EBOOT shorter than four bytes passes here, and the decrypt proof refuses it.
 ///
 /// # Errors
 ///

@@ -19,6 +19,7 @@ impl Lv2Host {
     /// The first such call marks a non-CoreOS process as registered. The
     /// `lv2_prx_register` and `lv2_prx_register_type` captures establish the
     /// `CELL_EAGAIN` refusal after process startup.
+    /// The answers while liblv2.sprx starts are unprobed.
     ///
     /// See the [option layout](cellgov_ps3_abi::lv2::prx::register_module_option)
     /// and [`Self::link_manual_imports`].

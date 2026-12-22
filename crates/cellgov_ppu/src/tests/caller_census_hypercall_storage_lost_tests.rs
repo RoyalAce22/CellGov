@@ -79,7 +79,8 @@ fn a_bctr_of_a_load_after_a_store_of_a_built_constant_keeps_the_sites_resolved()
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_a_load_of_a_gpr_stored_after_a_join_past_its_limit_keeps_the_sites_resolved() {
-    // The 17 paths supply one more constant than the join can retain.
+    // The 17 paths supply one more constant than the join can retain. The
+    // census carries no lost mark through storage, so the `ld` gives r4 none.
     let mut words = writers(JOIN_LIMIT + 1, &[]);
     words.push(std(3, 1, SLOT));
     words.extend(bctr_of_r4_after(ld(4, 1, SLOT)));

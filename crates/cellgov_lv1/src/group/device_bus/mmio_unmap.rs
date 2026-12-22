@@ -83,6 +83,12 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///
 /// The address must equal the mapping's start. The free leaves the region counter in place. See [`map_mmio`](super::mmio_map::map_mmio).
 ///
+/// The model makes these assumptions:
+/// - lv1's own mappings in the device's regions belong to a partition other than the caller's.
+/// - The doubleword at lv1's address 72 holds 0 at run time, as in lv1's image.
+/// - lv1's free finds the address, its wait for the region's users ends, and the release of the
+///   region gives 0.
+///
 /// The call is a refusal if:
 /// - no image read shows the handler for `firmware`;
 /// - r3 names bus 2, 3 or 4;

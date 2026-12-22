@@ -227,6 +227,8 @@ fn state_differences(
 /// [`state_differences`], with the local-store comparison made by the
 /// caller, which may hold the two local stores somewhere other than the
 /// snapshots.
+///
+/// The pattern names every field, so a new field fails to compile here until the pattern names it.
 fn state_differences_with(
     a: &SpuObservableSnapshot,
     b: &SpuObservableSnapshot,

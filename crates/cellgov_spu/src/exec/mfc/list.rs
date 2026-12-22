@@ -48,7 +48,9 @@ pub(super) fn issue_list(
         held: false,
     };
     // The list reads its elements when it starts. An earlier get in its
-    // tag group can still be in flight with those elements.
+    // tag group can still be in flight with those elements. The console
+    // capture does not settle what a list with no fence or barrier then
+    // reads, because that read is unordered against the get.
     // Facts: `hw.spu.list_ordering.barrier_reads_updated_list`.
     let effects = if list_waits(&list, c.mfc_ordering, &c.lists) {
         list.held = true;
@@ -207,7 +209,7 @@ pub(super) fn held_list_orders(cmd: u32, state: &SpuState) -> bool {
 /// Queue the list's elements from its cursor up to and including the
 /// next stall-and-notify element, or to its end.
 ///
-/// The MFC reads each element when this function queues it, so a write
+/// The model reads each element when this function queues it, so a write
 /// during a stall can change a later transfer. The cursor retains the
 /// queue slot until the final element or an invalid command takes it.
 ///

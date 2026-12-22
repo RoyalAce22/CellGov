@@ -40,6 +40,7 @@ impl Lv2Host {
     }
 
     /// Reports UTC with daylight saving off, independent of the host timezone.
+    /// A console writes its own timezone setting instead.
     ///
     /// # Errors
     ///

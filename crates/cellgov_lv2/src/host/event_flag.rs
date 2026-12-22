@@ -1,5 +1,6 @@
 //! LV2 dispatch for event flags. The flag protocol selects FIFO or priority wake order.
 //! Priority order uses each waiter's current signed priority and breaks ties in park order.
+//! Only wait and trywait have a captured check order.
 //!
 //! Facts: `topic:lv2.event_flag.host_dispatch`.
 

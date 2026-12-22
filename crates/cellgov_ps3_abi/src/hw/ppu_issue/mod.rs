@@ -10,8 +10,8 @@
 //!
 //! A documented value carries its citation. The test
 //! `crates/cellgov_ppu/tests/it/console_ppu_issue_timing.rs` derives the
-//! `ppu_issue_timing` values again and replays the loops through the
-//! issue model.
+//! `ppu_issue_timing` values of the first kind again and replays the
+//! loops through the issue model.
 //!
 //! Facts: `unit:ppu_timing`, `unit:ppu_storage`.
 

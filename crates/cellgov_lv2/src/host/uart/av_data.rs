@@ -113,21 +113,23 @@ pub(super) fn video_mode_status(v: &[u8]) -> u32 {
 const MONITOR_NAME: &[u8] = b"CellGov HDMI";
 const _: () = assert!(MONITOR_NAME.len() <= av::monitor_info::MONITOR_NAME_LEN);
 
+/// `monitor_id` bytes that CellGov chose. A console reads them from the display's EDID.
 const MONITOR_ID: [u8; av::monitor_info::MONITOR_ID_LEN] =
     [0x4A, 0x13, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x15];
 
-/// The `speaker_info` field's bit layout is unestablished.
+/// The `speaker_info` field's bit layout is unestablished. CellGov chose this value.
 const HDMI_SPEAKER_INFO: u8 = 0x4F;
 
 /// `speaker_info` for the AV-multi port: one bit, against the one
 /// stereo audio block that port reports.
 const AVMULTI_SPEAKER_INFO: u8 = 1;
 
-/// The `gamma` field's scale is unestablished.
+/// The `gamma` field's scale is unestablished. CellGov chose this value.
 const HDMI_GAMMA: u32 = 100;
 
 /// Describes a fixed 27-inch 16:9 HDMI 0 monitor with 1080p60 native timing.
 ///
+/// The descriptor is CellGov's own. A console takes it from the EDID of the attached display.
 /// EDID pass-through mode reports only the monitor type.
 pub(super) fn hdmi_monitor_info(avport: u8, behavior: u8) -> [u8; av::PS3AV_MONITOR_INFO_LEN] {
     use av::monitor_info as mi;

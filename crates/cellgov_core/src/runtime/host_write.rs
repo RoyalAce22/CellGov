@@ -248,10 +248,10 @@ impl Runtime {
     /// returns the count of reservations the clear sweep dropped.
     ///
     /// `exempt` names the one unit that keeps its reservation. The
-    /// host passes it for a write it makes on that unit's behalf -- an
-    /// LV2 out-parameter, or a DMA payload the unit issued. A mechanism
-    /// with no unit behind it, such as the RSX, passes `None` and
-    /// exempts nobody. A PPU thread drops its reservation when it makes
+    /// host passes it for a write it makes on that unit's behalf, such as
+    /// an LV2 out-parameter. A mechanism with no unit behind it, such as
+    /// the RSX, passes `None` and exempts nobody. A DMA landing also passes
+    /// `None`: a put clears the reservation of its own issuer. A PPU thread drops its reservation when it makes
     /// a system call, so the exemption keeps nothing for that call's
     /// out-parameters.
     /// [PPC-Book2 p:10 s:1.7.3.1] a store by another processor
@@ -259,9 +259,9 @@ impl Runtime {
     ///
     /// A sibling-view replication carries whatever its own writer
     /// carries, because every view of a segment names one granule: a
-    /// store replicates with its emitter, a DMA landing with its
-    /// issuer. A seed carries `None`, because no unit stored -- the
-    /// host copied the segment in.
+    /// store replicates with its emitter, and a DMA landing with `None`.
+    /// A seed carries `None`, because no unit stored -- the host copied
+    /// the segment in.
     ///
     /// # Errors
     ///

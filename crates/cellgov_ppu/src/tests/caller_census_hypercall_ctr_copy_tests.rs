@@ -192,7 +192,8 @@ fn an_addi_on_a_copy_of_ctr_leaves_every_site_unresolved() {
 /// [PPC-Book1 p:48 s:3.3.6] `lswx` loads the number of bytes that XER\[57:63\] gives, and with a count of 0 the contents of RT are undefined.
 #[test]
 fn a_copy_of_ctr_after_a_call_that_crosses_an_lswx_leaves_every_site_unresolved() {
-    // The byte count in XER is zero, so r3 can retain its copy.
+    // With a byte count of 0 in XER, the `lswx` leaves r3 undefined, so r3 can
+    // retain its copy.
     let lswx = word(PpuInstruction::Lswx {
         rt: 3,
         ra: 4,

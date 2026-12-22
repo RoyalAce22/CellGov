@@ -236,7 +236,8 @@ fn an_undefined_scale_follows_the_formula() {
 
 #[test]
 fn a_zero_exponent_saturates_once_its_exponent_reaches_the_saturation_point() {
-    // Zero-exponent slots saturate by sign for cflts at scale 15 and cfltu at scale 14.
+    // In the `spu_convert_sweep` capture, zero-exponent slots saturate by sign
+    // for cflts at I8 15 and for cfltu at I8 14.
     let zeros = [0x0000_0000, 0x8000_0000, 0x0000_0001, 0x807F_FFFF];
     // Scale 158 = TO_INTEGER_BIAS - 15.
     let (_, s) = run(CFLTS, 15, zeros);
@@ -254,8 +255,10 @@ fn a_zero_exponent_saturates_once_its_exponent_reaches_the_saturation_point() {
 
 #[test]
 fn a_slot_far_past_the_saturation_point_is_a_named_refusal() {
-    // For exponent 127, these scales refuse without changing RT or FPSCR;
-    // the next scale continues. Exponent 254 continues at the refusing scale.
+    // For a slot 256 or more past the saturation point, the `spu_convert_scales`
+    // and `spu_convert_sweep` captures give different results for the same
+    // instruction and input, so CellGov refuses. The exponent 255 slot is 256
+    // past at the refusing I8.
     for (op, refusing, running) in [(CFLTS, 14, 15), (CFLTU, 13, 14)] {
         let input = [0x3F80_0000, 0x7F80_0000, 0, 0];
         let (outcome, s) = run(op, refusing, input);

@@ -203,7 +203,8 @@ pub fn execute_in(
 
         // Local-store accesses here follow program order. A store reaches the
         // next load or fetch without a barrier. Supported channel writes also
-        // take effect before the next instruction.
+        // take effect before the next instruction. This is one of the
+        // outcomes that the architecture allows.
         // [SPU-ISA p:242 s:10. Control Instructions] Synchronize waits for pending stores before the next fetch; the C bit first synchronizes channel state.
         // [SPU-ISA p:243 s:10. Control Instructions] Synchronize Data completes earlier loads, stores and channel accesses before later ones start.
         // Facts: `hw.spu.coherence.fetch_order`, `hw.spu.coherence.fetch_after_store`, `hw.spu.coherence.prefetched_word`, `hw.spu.coherence.channel_sync`.

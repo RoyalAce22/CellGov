@@ -153,8 +153,9 @@ const BELOW_BAND: [((usize, usize), f64); 1] = [((5, 4), 0.085)];
 
 #[test]
 fn with_two_addi_after_each_divide_the_model_stalls_one_divide_early_where_the_console_does_not() {
-    // With an `addi` after each divide, the queue fills at six divides in
-    // CellGov and seven on the console. The console's next step is one divide's stall.
+    // With two `addi` after each divide, the queue fills at six divides in
+    // CellGov and seven on the console. The console's step from five divides
+    // to six with one `addi` after each gives one divide's stall.
     let w = console_words();
     let iterations = iterations(&w);
     let (five, six) = (console_median(&w, 5, 2), console_median(&w, 6, 2));

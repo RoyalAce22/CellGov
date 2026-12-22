@@ -1,4 +1,5 @@
-//! Tests how descriptor TOCs reach hypercall sites.
+//! Tests how the constants and descriptor TOCs that a join merges in a GPR or LR
+//! reach hypercall sites.
 //!
 //! Facts: `lv2.ppu.descriptor_call_layout`.
 

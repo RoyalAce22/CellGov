@@ -1,6 +1,9 @@
 //! Parses and renders the LV2 archive tables and the operator-local oracle-gap overlay.
 //! The `lv2_archive` integration test checks the generated files and rewrites
 //! them under `CELLGOV_REGENERATE=1`.
+//!
+//! Nothing here opens a file, and the runtime never calls this crate. `cellgov_lv1_archive` uses
+//! this crate, and this crate never depends on it.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

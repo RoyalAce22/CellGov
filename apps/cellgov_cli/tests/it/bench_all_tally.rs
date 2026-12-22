@@ -1,4 +1,5 @@
-//! The `boot bench --all --save-tally` tally for an empty store, where no registry cell is installed or pending.
+//! The `boot bench --all --save-tally` tally for an empty store. Every registry cell counts as
+//! `not installed` or `pending`, so no boot runs.
 
 use std::path::Path;
 use std::process::Command;

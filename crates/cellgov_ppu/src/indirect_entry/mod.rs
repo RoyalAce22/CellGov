@@ -2,10 +2,15 @@
 //! [`indirect_entries`] includes aliases that the scan admits for 32-bit and real-mode branches.
 //! [`crate::caller_census`] uses the bound to stop paths at potential entries.
 //!
-//! - An extra entry can leave a site unresolved.
-//! - A missing entry can let the scan resolve a site on a path that it does not model.
-//! - A store and load pair can move a dropped constant without its loss mark.
-//! - A call can also move a dropped constant without its loss mark.
+//! - An extra entry can leave a site unresolved, which is correct behaviour.
+//! - A missing entry is a defect: it can let the scan resolve a site on a path that it does not
+//!   model.
+//! - A flow that drops a constant of a GPR, LR or CTR must mark the register as lost. Two known
+//!   defects break this rule: a store and load pair, and a call, can each move a dropped
+//!   constant without its mark.
+//! - The bound names the addresses in the file bytes, the constants that the code builds and the
+//!   entries of relative jump tables. It holds no address that the code computes in another way,
+//!   such as from a value that it loads at run time.
 
 mod bound;
 mod cells;

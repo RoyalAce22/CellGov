@@ -24,7 +24,8 @@ pub enum Lv2Request {
         /// In: raw SPU ELF bytes pointer.
         img_ptr: u32,
         /// In: SPU ELF length in bytes.
-        /// Classification keeps the full `size_t`. The dispatcher checks the 256 KiB limit.
+        /// Classification keeps the full `size_t`. The dispatcher refuses zero and sets no
+        /// upper limit of its own.
         size: u64,
         /// In: image type tag. The synthetic path includes this tag.
         type_id: u32,
@@ -367,12 +368,12 @@ pub enum Lv2Request {
         mode: u32,
     },
     /// On success, the syscall returns the event source and three data words in `r4..=r7`.
-    /// The user-mode wrapper writes those values through `out_ptr`.
     /// See [`Lv2Request::wait_timeout_usec`] for timeout semantics.
     EventQueueReceive {
         /// In: queue id.
         queue_id: u32,
-        /// In: event pointer for the user-mode wrapper. CellGov includes it in the pending-response hash.
+        /// In: event pointer. CellGov does not write through it.
+        /// CellGov includes it in the pending-response hash.
         out_ptr: u32,
         /// In: timeout in microseconds.
         timeout: u64,
@@ -468,7 +469,8 @@ pub enum Lv2Request {
         /// In: product string length (a `u16` in the kernel signature).
         product_len: u32,
     },
-    /// `sys_usbd_open_pipe`.
+    /// `sys_usbd_open_pipe`. CellGov does not decode its three unknown middle arguments or its
+    /// trailing attributes.
     UsbdOpenPipe {
         /// In: driver handle.
         handle: u32,
@@ -1070,6 +1072,7 @@ pub enum Lv2Request {
         /// In: directory fd to close.
         fd: u32,
     },
+    /// `sys_fs_write`. The FS model is read-only, so a nonzero write returns `CELL_EBADF`.
     /// Writes a zero count once `nwrite_ptr` passes validation.
     /// See `dispatch_fs_write` for errors and their precedence.
     FsWrite {

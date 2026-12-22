@@ -217,6 +217,7 @@ fn a_partition_that_did_not_open_the_bus_gets_wrong_state() {
 fn a_device_above_6_other_than_minus_1_gets_no_entry() {
     // lv1 compares the whole doubleword of the device id: unsigned with 6
     // [OFW-4.93 lv1 a:0x251EAC] and signed with -1 [OFW-4.93 lv1 a:0x251EB8].
+    // So a low word of -1 and the sign bit alone are devices above 6.
     // lv1 compares the device ID before it checks bus readiness [OFW-4.93 lv1 a:0x251EF4-0x251F30].
     let mut hv = hypervisor(Some(0), 1);
     for device in [

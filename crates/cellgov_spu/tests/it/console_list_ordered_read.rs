@@ -172,8 +172,8 @@ fn a_plain_list_reads_the_list_local_store_held_at_issue_as_on_the_console() {
 /// [CBEA p:69 s:7.9] a barrier orders the command and every later command of its tag group after the preceding commands of the group.
 #[test]
 fn a_put_behind_a_held_barrier_list_writes_what_the_list_brought_in() {
-    // The console permits either buffer version for the plain put. CellGov holds the put until
-    // the list starts.
+    // The architecture lets the plain put read its buffer before or after the list lands. CellGov
+    // holds the put until the list starts, which is one of the legal orders.
     assert_eq!(
         run_with_put(MFC_GETLB, 0x00, 0x80, 0xC0, true),
         (0xF1F1_F1F1, 0xF1F1_F1F1, true)

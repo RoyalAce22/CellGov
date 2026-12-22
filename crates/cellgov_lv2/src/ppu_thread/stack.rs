@@ -36,6 +36,7 @@ impl ThreadStack {
     }
 
     /// Returns the initial `r1` value for the child thread.
+    /// CellGov reserves one minimum frame above `r1` for every PPU thread, not only the primary.
     ///
     /// [CBE-Handbook p:396 s:14.3.1.3] The PPE loader starts a program with `r1` pointing to a quadword-aligned frame with a null back chain.
     ///

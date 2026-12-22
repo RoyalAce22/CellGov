@@ -1,4 +1,5 @@
-//! Refusals are a subset of alternate truncations. Baseline stops never enter either count.
+//! Refusals are a subset of alternate truncations. Neither count includes the baseline run,
+//! but a truncated baseline marks each recorded alternate truncated.
 
 #![allow(
     clippy::unwrap_used,

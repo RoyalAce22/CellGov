@@ -144,7 +144,7 @@ fn each_device_2_row_holds_the_slot_of_its_place_and_the_next_slot_is_free() {
 #[test]
 fn the_pool_of_devices_1_and_2_is_each_device_itself() {
     // The device stores the pool index at +128 and its backend at +136.
-    // The pool address is the backend address plus 32 bytes plus 8 bytes times the index.
+    // The backend's doubleword at +32 + 8 x index holds the address of the pool.
     let words = device_words();
     let bus_object = words[&SYSTEM_BUS_GLOBAL];
     let device = device_2(&words);

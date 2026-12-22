@@ -1,5 +1,7 @@
 //! Packet layouts and command ids for the system controller's AV manager over virtual UART.
 //!
+//! A value marked "firmware reading" is one that the code of `vsh/module/vshmw.sprx` in 2.17 and
+//! `vsh/module/vsh.self` in 4.93 stores or tests.
 //! Values marked unestablished lack a direct AV manager observation.
 //! The `lv2_uart_get_params` capture establishes the ring sizes.
 //!
@@ -394,7 +396,9 @@ pub mod video_mode {
 /// Descriptor layout in a `GET_MONITOR_INFO` reply or a plugged event.
 ///
 /// The descriptor starts at byte 12 of the reply or byte 8 of the event.
-/// The shell copies some fields without reading them. Their offsets are unestablished.
+/// The shell reads only `avport`, `cs_rgb`, `cs_yuv444`, `colorimetry`, `num_of_audio_block`
+/// and the audio blocks. It copies the other fields without reading them, so their offsets are
+/// unestablished.
 ///
 /// Facts: `lv2.uart.monitor_descriptor_size`, `lv2.uart.monitor_audio_count`.
 pub mod monitor_info {

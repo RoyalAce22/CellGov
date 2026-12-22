@@ -1,6 +1,8 @@
 //! Checks L2 congruence-class contention for cross-line accesses against
 //! `ppu_issue_store_cross_class` and `ppu_issue_load_cross_class`.
-//! When both accesses miss in one L2 congruence class, they contend for that class machine, and `sync` waits for the second fetch.
+//! A crossing access takes a machine for each line the L2 does not hold. When both accesses
+//! miss in one L2 congruence class, the later miss waits for the machine of the earlier one,
+//! and `sync` waits for the second fetch.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,

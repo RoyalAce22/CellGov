@@ -2,6 +2,7 @@
 //! exponent map and one table entry per segment of the significand.
 //!
 //! [SPU-ISA p:195 s:9] Each implementation can give different estimate results.
+//! No public document gives the CBE's table contents. The tables here come from a console readout.
 //!
 //! Facts: `hw.spu.estimates.table_readout`, `hw.spu.estimates.sweep_agreement`.
 

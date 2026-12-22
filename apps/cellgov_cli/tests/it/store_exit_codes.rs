@@ -548,7 +548,7 @@ fn an_empty_root_reads_as_an_empty_store() {
 #[test]
 #[cfg(not(feature = "decrypt"))]
 fn a_firmware_verify_this_build_cannot_run_refuses_before_removing() {
-    // Verification reads each module that the entry's manifest names.
+    // Verification decrypts each module that the entry's manifest names.
     let store = Store::new("fw_verify_nodecrypt");
     let version = "4.91";
     let record = format!(".cellgov/installs/firmware/{version}.install.toml");

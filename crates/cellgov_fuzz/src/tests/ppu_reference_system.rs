@@ -406,7 +406,8 @@ fn dcbz_vectors(unit_name: &str) -> Vec<PpuReferenceVector> {
     out
 }
 
-/// The `dcbz` inputs cover both edges of each block and the indexed address form.
+/// The `dcbz` inputs name the first or the last byte of each of the four blocks, and one
+/// address from both RA and RB.
 pub(super) fn dcbz_model_vectors(unit_name: &str) -> Vec<PpuReferenceVector> {
     let mut out: Vec<PpuReferenceVector> = [0, 255, 256, 511]
         .into_iter()

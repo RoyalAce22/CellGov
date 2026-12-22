@@ -118,6 +118,8 @@ fn an_rfid_that_can_keep_ir_with_sf_at_0_enters_the_low_word_of_srr0() {
 /// [PPC-Book3 p:13 s:2.3] `rfid` places the OR of SRR1 bits 0 and 1 into MSR\[SF\].
 #[test]
 fn an_rfid_with_srr1_bit_0_or_1_at_1_or_ir_at_0_enters_no_low_word() {
+    // With IR and PR at 0 the `rfid` puts control into real mode. The
+    // real-mode switches keep that target.
     let sf_ir = [
         word(PpuInstruction::Addis {
             rt: 4,
@@ -173,6 +175,9 @@ fn an_rfid_past_a_branch_target_enters_the_low_word_that_the_branch_brings() {
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches from SRR0 0:61 || 0b00 when SF = 1 in the new MSR, and from 32 zeros || SRR0 32:61 || 0b00 when SF = 0.
 #[test]
 fn an_rfid_past_a_branch_from_the_srr0_written_before_it_is_an_unbounded_32_bit_switch() {
+    // The join pass carries no SRR0 to the branch target, so no entry holds
+    // word 11, which the `rfid` fetches. The bound keeps the `rfid` as an
+    // unbounded 32-bit switch, and the census enters each low word.
     let [one, sldi, high, low] = build_high(at(11));
     let b = word(PpuInstruction::B {
         offset: 8,

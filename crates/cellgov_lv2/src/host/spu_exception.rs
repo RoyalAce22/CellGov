@@ -35,6 +35,7 @@ impl Lv2Host {
     /// For an alignment fault, pass zero for `dar`.
     /// If the thread lacks a live group or that group has no connected queue, returns `None`.
     /// If the queue is full or absent, the host drops the event and records an invariant break.
+    /// No capture shows what the kernel does in that case.
     pub fn raise_spu_group_exception(
         &mut self,
         unit: UnitId,

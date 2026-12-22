@@ -584,7 +584,12 @@ impl PpuExecutionUnit {
             && mem.register_store_accepted(view.real, store.value as u32, pc)
     }
 
-    /// Finds a storage or alignment interrupt that precedes the access at `ea`.
+    /// Finds a storage or alignment interrupt that precedes the access at `ea`,
+    /// or `None` when no such interrupt comes first.
+    ///
+    /// `t` is the access's translation. It reaches no storage, or it is a
+    /// page with no access ([`Self::refused_access`]). The cache keeps no
+    /// translation of the next page.
     ///
     /// The probe runs the instruction on a copy of the thread. It uses
     /// zero bytes for the missing storage and discards the instruction's

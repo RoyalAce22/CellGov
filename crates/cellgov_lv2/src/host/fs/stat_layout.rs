@@ -29,6 +29,7 @@ pub(super) const CELL_FS_S_IFDIR_R_ONLY_MODE: u32 = CELL_FS_S_IFDIR
     | CELL_FS_S_IXOTH;
 
 /// Reports the disc block size for paths under `CELL_FS_DISC_ROOT`, and 512 bytes for every other path.
+/// A retail console gives a program no `/app_home`, so 512 there is CellGov's choice.
 ///
 /// Facts: `lv2.fs.retail_app_home`.
 pub(super) fn block_size_of(path: &str) -> u64 {

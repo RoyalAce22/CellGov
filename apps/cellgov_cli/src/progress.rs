@@ -81,7 +81,7 @@ pub(crate) const BENCH_PAIR_TASK: Task = Task {
     streaming: true,
 };
 
-/// Counts one item per title. The caller prints each verdict when that title finishes.
+/// Counts one item per declared cell. The caller prints each verdict when that cell finishes.
 pub(crate) const RECORD_ANCHORS_TASK: Task = Task {
     verb: "Recording",
     tag: "anchors",

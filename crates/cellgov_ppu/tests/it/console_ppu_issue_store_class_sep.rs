@@ -71,7 +71,7 @@ fn case(c: usize) -> Replay {
     }
 }
 
-/// The minimum console time per iteration for this case, in cycles.
+/// Fastest console run per case, in cycles per iteration.
 fn console() -> Vec<f64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)

@@ -548,6 +548,8 @@ fn misaligned_conditional_store_raises_alignment_fault() {
 
 #[test]
 fn stwcx_does_not_drain_plain_stores_mid_batch() {
+    // A mid-batch flush would discard entries that a later load of the batch
+    // still forwards from.
     let mem = vec![0u8; 0x2000];
     let views = [cellgov_mem::RegionView::plain(0, &mem)];
     let mut s = PpuState::new();

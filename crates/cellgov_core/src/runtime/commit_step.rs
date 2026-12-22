@@ -866,6 +866,10 @@ impl Runtime {
     /// memory value. Runs before the FIFO advances. When consumption is
     /// enabled, the walker checks for a larger MMIO `get` before each advance
     /// through [`Self::catch_up_cursor_get_from_mmio`].
+    ///
+    /// The walker owns `get`, and the guest writes it only to seed the read
+    /// position at FIFO bring-up. So this function does not mirror `get`: a
+    /// guest `get` write during a walk would move the cursor backward.
     fn mirror_rsx_control_register_writes(&mut self, effects: &[Effect]) {
         use crate::rsx::control_register;
         enum Slot {

@@ -109,7 +109,8 @@ impl Lv2Host {
     ///
     /// - `CELL_ESRCH` if the handle is unknown.
     /// - `CELL_ESRCH` if the event is unknown, consumed, or belongs to another handle.
-    /// - `CELL_EINVAL` if `size` is smaller than the service record length at read time.
+    /// - `CELL_EINVAL` if `size` is smaller than the length that the event's `data3` announced.
+    ///   This holds even for an unregistered service, whose record is shorter.
     /// - `CELL_EFAULT` if the destination is null.
     pub(in crate::host) fn dispatch_config_get_service_event(
         &mut self,
@@ -237,6 +238,7 @@ impl Lv2Host {
     }
 
     /// Registers a service and notifies matching listeners (521). CellGov includes listeners in the caller's process.
+    /// No capture shows which listeners the console notifies.
     ///
     /// Facts: `lv2.config.own_listener_notifications`.
     ///

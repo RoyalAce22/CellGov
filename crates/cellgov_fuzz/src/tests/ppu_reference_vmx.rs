@@ -175,7 +175,8 @@ pub(super) fn start_vr(v: &PpuReferenceVector, n: u8) -> u128 {
     })
 }
 
-/// Requires a recorded VSCR value.
+/// The VSCR that `v` expects.
+///
 /// # Panics
 ///
 /// Panics if the vector does not expect a VSCR value.

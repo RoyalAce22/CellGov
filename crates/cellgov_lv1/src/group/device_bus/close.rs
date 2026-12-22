@@ -77,7 +77,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///
 /// The call is a refusal if:
 /// - no image read shows the handler for `firmware`;
-/// - the partition holds the storage bus open, since lv1 reads the state of its storage devices;
+/// - the call closes the storage bus while the partition holds it open, since lv1 then reads
+///   the state of the storage devices;
 /// - the call targets a device that lv1 finds through unmodelled state:
 ///   - devices 0 through 6 on bus 4;
 ///   - devices on buses 1 through 3 other than bus 1 devices 0 through 2;

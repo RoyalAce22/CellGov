@@ -2,7 +2,8 @@
 
 /// Context window that `sys_rsx_context_allocate` opens in the first free area granule.
 ///
-/// Offsets are relative to the DMA control block at the base of the window.
+/// `WINDOW_OFFSET` is relative to the granule. The other offsets are relative to the DMA
+/// control block at the base of the window.
 ///
 /// Facts: `topic:lv2_rsx_window`.
 pub mod region {
@@ -136,6 +137,9 @@ pub mod reports {
 /// Fields of `RsxDriverInfo` that `sys_rsx_context_allocate` initializes.
 ///
 /// Each field is a 32-bit big-endian word. Source: `lv2_rsx_answers`.
+/// The captured block also holds nonzero words that CellGov does not write.
+///
+/// Facts: `topic:lv2.rsx_driver_info`.
 pub mod driver_info {
     /// `sizeof(RsxDriverInfo)`.
     pub const SIZE: usize = 0x12F8;

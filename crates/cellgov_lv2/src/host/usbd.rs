@@ -1,5 +1,8 @@
 //! Models the guest USB driver on an empty bus.
 //! A successful finalize wakes event readers on all handles.
+//! The `lv2_usbd_config_hid` capture covers syscalls 530, 531, 532, 536 and 541 for a game process.
+//! Its device list (532) holds the devices of that console, so CellGov's empty list differs.
+//! The device and pipe refusals are CellGov's own.
 
 use std::collections::{BTreeSet, VecDeque};
 
@@ -113,6 +116,7 @@ impl UsbdState {
 
 impl Lv2Host {
     /// Allocates a fresh driver handle (530). Earlier handles stay live until finalize.
+    /// Whether the kernel limits the number of handles is unestablished.
     ///
     /// # Errors
     ///
@@ -140,6 +144,7 @@ impl Lv2Host {
     /// Finalizes a USB driver handle (531).
     /// A successful call wakes readers on all handles in park order.
     /// Each reader receives `(SYS_USBD_TERMINATE, 0, 0)`.
+    /// The wake order is CellGov's own. The kernel's order is not captured.
     ///
     /// # Errors
     ///
@@ -223,7 +228,7 @@ impl Lv2Host {
     ///
     /// # Errors
     ///
-    /// - `CELL_ESRCH` if the handle is unknown.
+    /// - `CELL_ESRCH` if the handle is unknown. The console's answer is not captured.
     /// - `CELL_EFAULT` for an unreadable product string.
     pub(super) fn dispatch_usbd_register_ldd(
         &mut self,

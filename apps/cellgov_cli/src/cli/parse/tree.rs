@@ -67,7 +67,8 @@ pub(crate) struct Globals {
 }
 
 impl Globals {
-    /// Uses text for progress output regardless of `--format`.
+    /// Returns the render flags for a progress bar.
+    /// `json` is always false because no command that renders a bar accepts `--format`.
     pub fn render(&self) -> cellgov_terminal::caps::RenderFlags {
         cellgov_terminal::caps::RenderFlags {
             no_progress: self.no_progress,

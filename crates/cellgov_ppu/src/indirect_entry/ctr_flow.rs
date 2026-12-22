@@ -1088,9 +1088,10 @@ impl Part {
 /// The flow does not follow CTR to the first word of a called routine,
 /// or to the target of an indirect branch, an `rfid` or an interrupt.
 /// Each such word, and each word that [`Reach::started`] gives, starts
-/// with a CTR that no word of the scan writes. After a call, and after
-/// an `sc` with LEV = 1 as [`after_hypercall`] gives, the next word also
-/// gets a CTR that the scan cannot prove.
+/// with a CTR that no word of the scan writes. The word after a call gets
+/// only a CTR that the scan cannot prove. The word after an `sc` gets the
+/// CTR before the `sc`, and with LEV = 1 also a CTR that the scan cannot
+/// prove, as [`after_hypercall`] gives.
 ///
 /// The flow follows each copy of CTR on the same paths, as
 /// [`CtrState::after`] gives, through:

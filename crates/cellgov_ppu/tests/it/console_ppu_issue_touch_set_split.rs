@@ -59,7 +59,8 @@ fn body(k: usize) -> Vec<u32> {
 }
 
 /// The first 256 passes complete the cycle over L1 sets and 64 KB groups.
-/// After 264 warm passes, replay timing matches the console's 512th pass.
+/// After 264 warm passes, each replay pass costs what the replay's 512th
+/// pass costs. After 256 it does not.
 const WARM_PASSES: u64 = 264;
 
 /// The passes a replay times after [`WARM_PASSES`].

@@ -2,9 +2,12 @@
 //! to the `ppu_reservation_edges` capture from the reference console.
 //!
 //! [PPC-Book2 p:25 s:3.3.2] With a reservation held at a different real address, whether the store occurs and the value of `CR0[EQ]` are undefined.
-//! [PPC-Book2 p:10 s:1.7.3.1] The holder's `dcbf` to the reserved granule can clear the reservation.
-//! [PPC-Book2 p:10 s:1.7.3.1] A peer's `dcbtst`, `dcbst` or `dcbf` to the reserved granule can clear the reservation.
+//! [PPC-Book2 p:10 s:1.7.3.1] Whether the holder's `dcbf` to the reserved granule clears the
+//! reservation is undefined.
+//! [PPC-Book2 p:10 s:1.7.3.1] Whether a peer's `dcbtst`, `dcbst` or `dcbf` to the reserved granule
+//! clears the reservation is undefined.
 //! The list of reservation-loss events omits the holder's own `dcbst`.
+//! Every case below gave one answer in all of its console trials, and CellGov gives it.
 
 use super::*;
 use cellgov_effects::WritePayload;

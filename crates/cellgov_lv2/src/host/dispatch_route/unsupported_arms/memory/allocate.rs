@@ -165,8 +165,10 @@ impl Lv2Host {
     ///
     /// The handler validates `size` and `flags` before it checks the key. If the registry holds
     /// that key, the handler returns the existing ID. Zero is a key (`lv2_mmapper_allocate`).
+    /// `SYS_MMAPPER_NO_SHM_KEY` is not a key, so that call always creates a segment.
     ///
     /// CellGov can create a missing segment for a system IPC key or for a debug-or-root caller.
+    /// This stands in for the console's system processes, which CellGov does not run.
     ///
     /// # Errors
     ///
@@ -291,7 +293,7 @@ impl Lv2Host {
         if let Some(d) = self.efault_if_null(&[mem_id_ptr]) {
             return d;
         }
-        // CellGov uses the same ID class as syscall 332.
+        // CellGov uses the same ID class as syscall 332. No capture reads a syscall 362 ID.
         let Some(mem_id) = self.mint_shared_memory(requester, handle, SHARED_MEMORY_CLASS) else {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         };
@@ -301,6 +303,7 @@ impl Lv2Host {
     /// Allocates a shared-memory segment with an attribute table for syscall 339.
     ///
     /// CellGov uses exclusive creation for keyed calls. See [`names_shared_segment`] for the keyless values.
+    /// The `lv2_mmapper_allocate` capture shows `CELL_EEXIST` for a key that a live segment holds.
     /// The attribute table uses r6 and r7. The output pointer uses r8.
     ///
     /// # Errors

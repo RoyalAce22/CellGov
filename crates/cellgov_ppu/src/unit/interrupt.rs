@@ -36,9 +36,10 @@ use crate::instruction::PpuInstruction;
 /// The MSR at the vector of an interrupt taken with MSR `msr`.
 ///
 /// CellGov declares LPCR\[LPES\] = 0b11 for the interrupts that the
-/// kernel takes at its own vectors, so such an interrupt keeps MSR\[HV\]
-/// and ME. A mediated external interrupt enters lv1 on the console.
-/// CellGov models only lv1's pass of it to the kernel's external vector.
+/// kernel takes at its own vectors, so such an interrupt keeps MSR\[HV\].
+/// Each interrupt but a machine check, which does not enter here, keeps
+/// ME. A mediated external interrupt enters lv1 on the console. CellGov
+/// models only lv1's pass of it to the kernel's external vector.
 ///
 /// [CBE-Handbook p:292 s:9.12] Table 9-40: an interrupt clears BE, EE, FE0, FE1, FP, PR, SE, DR, IR and RI, sets SF, keeps ME, and keeps HV when LPCR\[LPES\] bits 0 and 1 are 1.
 fn entry_msr(msr: u64) -> u64 {
@@ -245,6 +246,9 @@ impl PpuExecutionUnit {
     /// 2. a mediated external exception, which also waits while the
     ///    thread is in hypervisor state with MSR\[PR\] = 0;
     /// 3. a decrementer exception.
+    ///
+    /// The order of 1 and 2 is CellGov's choice: the PPE may take either
+    /// first.
     ///
     /// A thread that waits for the decrementer does not wake at its
     /// deadline: CellGov's hypervisor owns that wait.

@@ -94,8 +94,10 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// Loops where CellGov exceeds the console's time.
 /// After `mtvscr`, the console adds about 36 cycles for `fdiv` and 38 for
 /// `fsqrt`. CellGov adds another 14 cycles after the 42-cycle fence.
-/// In the `fsqrt` loop with 16 `addi`, the console spends about 23 cycles
-/// on `addi` after `fsqrt`. In CellGov all 16 issue earlier.
+///
+/// The `fsqrt` loop with 16 `addi` lies inside [`BAND`] only because two
+/// differences cancel: the `addi` add about 23 cycles after the fenced
+/// `fsqrt` on the console and none in CellGov.
 const FENCED_DIVIDE_DIFFERENCES: [usize; 4] = [1, 2, 6, 9];
 
 /// The share of a loop's fastest console run the model may lie on either

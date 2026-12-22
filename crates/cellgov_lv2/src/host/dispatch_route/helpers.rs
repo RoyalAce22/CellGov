@@ -44,6 +44,7 @@ impl Lv2Host {
     /// Reads each signed 32-bit field from the low word of its register.
     ///
     /// The capture establishes this rule for `sys_ppu_thread_set_priority`.
+    /// For every other caller, the low-word reading is CellGov's and is unestablished.
     ///
     /// Facts: `lv2.ppu_thread.priority_low_word`.
     pub(in crate::host::dispatch_route) fn low_i32_args<const N: usize>(
@@ -56,6 +57,7 @@ impl Lv2Host {
     ///
     /// CellGov uses one log for all descriptors. For an unreadable buffer,
     /// it records a diagnostic and still reports success with `len` bytes.
+    /// The `lv2_timer_time_tty` capture shows the same answer for an unmapped buffer.
     ///
     /// # Errors
     ///
@@ -92,7 +94,8 @@ impl Lv2Host {
     ///
     /// For a missing retail module under `/dev_flash/sys/external/`, CellGov
     /// registers a stub with its own module ID. A repeat load creates an
-    /// instance of that stub.
+    /// instance of that stub. The stub models no kernel behavior, because a
+    /// console's `dev_flash` always holds the module.
     ///
     /// Facts: `lv2.prx.load_fresh_id`.
     ///
@@ -100,7 +103,9 @@ impl Lv2Host {
     ///
     /// - `CELL_EFAULT` for an unreadable path or no NUL within 256 bytes.
     /// - `CELL_ENOMEM` if the registry has no ID for a fresh instance.
+    ///   CellGov chose this answer. No capture exhausts the IDs.
     /// - `CELL_ENOENT` for a missing path or a path that is not UTF-8.
+    ///   The UTF-8 rule is CellGov's.
     /// - `CELL_EINVAL` if `path_arg` has high bits.
     pub(super) fn resolve_prx_load(
         &mut self,

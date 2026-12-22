@@ -31,7 +31,7 @@ pub struct ThreadGroupTable {
     next_id: u32,
     /// Raw SPUs that each process reserves in CellGov.
     /// The model budgets the rest of [`pool::USABLE_SPUS`] for that process's managed threads.
-    /// A missing entry means zero reserved SPUs.
+    /// A missing entry means zero reserved SPUs. No capture shows the split per process.
     raw_limits: LaneMap<u32, u32>,
 }
 

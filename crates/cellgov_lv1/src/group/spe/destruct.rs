@@ -79,7 +79,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r3 names no object that CellGov holds;
-/// - r3 names an SPE with a type other than 1;
+/// - r3 names an SPE with a type other than 1, whose teardown no read gives;
 /// - no source gives the SPE's irq outlets, or the hypervisor does not
 ///   hold one of them;
 /// - no storage holds the status doubleword of an outlet's plug.

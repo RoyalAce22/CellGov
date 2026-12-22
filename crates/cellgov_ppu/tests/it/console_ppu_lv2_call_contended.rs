@@ -84,6 +84,9 @@ fn every_helper_ran_and_every_handoff_completed() {
 
 #[test]
 fn a_yield_with_no_thread_waiting_leaves_1_in_r3() {
+    // With one helper the two threads hold both hardware threads, so no
+    // yield finds a thread waiting. With two helpers some yields switch
+    // threads, and the loop's last yield left 0.
     let w = console_words();
     for l in [ALONE_LOOP, SIBLING_LOOP] {
         assert_eq!(w[16 + l], 1, "loop {l}: the first nonzero r3");

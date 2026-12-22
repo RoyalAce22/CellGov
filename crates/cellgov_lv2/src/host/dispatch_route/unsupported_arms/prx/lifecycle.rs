@@ -18,6 +18,7 @@ impl Lv2Host {
     /// 1. Phase 1 moves an `Initialized` module to `Starting` and writes `NO_ENTRY`.
     ///    CellGov runs the firmware module's `module_start` at boot.
     ///    A module in any other state returns `CELL_PRX_ERROR_ERROR`.
+    ///    No capture repeats phase 1 on a `Starting` module. That refusal is CellGov's choice.
     /// 2. Phase 2 reports a module start result. A report of
     ///    `SYS_PRX_RESIDENT` marks the module started, and a later
     ///    unload then answers `NOT_REMOVABLE`. Any other report
@@ -296,6 +297,7 @@ impl Lv2Host {
             }
             effects
         };
+        // No capture stops a `Starting` module. CellGov answers as for one that never started.
         let wrong_state = |state: PrxState| match state {
             PrxState::Initialized | PrxState::Starting => Some(CELL_PRX_ERROR_NOT_STARTED),
             PrxState::Stopped => Some(CELL_PRX_ERROR_ALREADY_STOPPED),
@@ -365,6 +367,7 @@ impl Lv2Host {
                     }
                     other => {
                         // The low word of `res` holds the signed 32-bit module result.
+                        // Only 0 and 1 have a known meaning. `CELL_OK` here is CellGov's choice.
                         self.log_invariant_break(
                             "dispatch.prx_stop_module_unexpected_res",
                             format_args!(

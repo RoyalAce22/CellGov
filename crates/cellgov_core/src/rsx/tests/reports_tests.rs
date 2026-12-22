@@ -50,6 +50,9 @@ fn rsx_dma_control_total_size() {
 
 #[test]
 fn rsx_dma_control_put_get_ref_offsets() {
+    // The `lv2_rsx_answers` and `rsx_channel_semaphore_methods` captures place the register
+    // block and `ref`. Each captured read finds `put` equal to `get`, so no capture tells
+    // those two slots apart.
     assert_eq!(offset_of!(RsxDmaControl, put), 0x40);
     assert_eq!(offset_of!(RsxDmaControl, get), 0x44);
     assert_eq!(offset_of!(RsxDmaControl, ref_value), 0x48);

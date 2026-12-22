@@ -96,7 +96,8 @@ impl From<&ChannelState> for SpuReferenceChannelState {
             event_mask,
             event_count,
             event_levels,
-            // The reference schema omits clock state.
+            // A reference set records no clock state. Each committed vector
+            // that reads the decrementer loads it first.
             decrementer: _,
             clock: _,
             clock_read: _,

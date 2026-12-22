@@ -1,6 +1,8 @@
 //! Parses and renders the LV1 archive of hypercall sites and repository reads.
 //! The `lv1_archive` integration test checks the generated files and rewrites
 //! them under `CELLGOV_REGENERATE=1`.
+//!
+//! Nothing here opens a file, and the runtime never calls this crate.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

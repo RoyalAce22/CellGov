@@ -234,6 +234,7 @@ fn replay_module_list(probe: &str, cases: &[(u64, u64)]) {
         if console_filled > 0 {
             assert_eq!(count, Some(console_count), "case {k}: count");
         } else {
+            // With no fill, the count word keeps the zero that the probe seeded.
             assert_eq!(console_count, 0, "case {k}");
             assert_eq!(count, None, "case {k}: no count write");
         }

@@ -216,6 +216,8 @@ const IMPOSSIBLE_PKT_SIZE: usize = usize::MAX;
 /// - The packet is too short to hold the counts.
 /// - A count exceeds its limit.
 /// - The supplied packet slice ends before the full sub-packet header.
+///
+/// No capture shows what the system controller does with a count above its limit.
 fn inc_avset_size(pkt: &[u8]) -> usize {
     if pkt.len() < av::PS3AV_PKT_INC_AVSET_LEN {
         return IMPOSSIBLE_PKT_SIZE;

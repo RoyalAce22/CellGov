@@ -280,6 +280,7 @@ fn rows() -> Vec<(f64, Console)> {
 ///   comes from a shuffled chase. Most loads here hit the data ERAT.
 /// - In loop 8 the next `lmw` waits `PPU_ADDRESS_USE_EXTRA_CYCLES` past
 ///   the latency of the `mr` that forms its address.
+/// - In loop 13 the `stmw` takes the console 0.09 cycles more than the model.
 const RESIDUALS: [(usize, f64); 6] = [
     (5, -15.0),
     (6, 17.5),

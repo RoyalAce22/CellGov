@@ -1,13 +1,14 @@
 //! Replays the `ppu_issue_set_retention` console capture for load chains
-//! in one L1 set. Loops 9 and 10 reverse the reads after B0 to B3, B0,
-//! and B4 to distinguish true LRU from tree pseudo-LRU.
+//! in one L1 set. Loops 9 and 10 load B0 to B3, B0 and B4. Loop 9 then
+//! loads B1 to B3 in order and loop 10 in reverse, which a true LRU and a
+//! tree pseudo-LRU replace apart.
 //!
 //! Both the model and the console take 7 cycles for an L1 hit. The model
 //! takes 48 cycles for a miss to L2, and the console takes 70. The tests
 //! compare absolute cycles for hit loops. For the miss-count comparison,
 //! each side uses its own link timing. The replay skips
-//! loops 12 to 16 and 18 to 21 because their touches and off-chain loads
-//! make the chain's miss cost hard to isolate.
+//! loops 12 to 16 and 18 to 21, which time the chain after a touch or
+//! off-chain loads, because their cycles depend on the cost of a miss.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;

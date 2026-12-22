@@ -12,7 +12,7 @@ fn the_status_core_and_method_statuses_keep_their_linux_values() {
 #[test]
 fn the_slot_word_flag_is_the_sign_bit_alone() {
     // [OFW-4.93 lv1 a:0x256060-0x256068] `ld r0, 2616(r31); cmpdi; bge`.
-    // The dispatcher reaches the slot word only when `r5` is negative.
+    // The status method reaches the slot word only when the open's `r5` is negative.
     assert_eq!(ASYNC_STATUS_SLOT_WORD_FLAG.count_ones(), 1);
     assert!((ASYNC_STATUS_SLOT_WORD_FLAG as i64) < 0);
     assert!((!ASYNC_STATUS_SLOT_WORD_FLAG as i64) >= 0);
