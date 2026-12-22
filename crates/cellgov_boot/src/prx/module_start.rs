@@ -446,11 +446,10 @@ fn spawn_module_start_unit(
             space: env.space.raw(),
             detail: e.to_string(),
         })?;
-    // Cross-module contract: the transient unit shares its process's
-    // primary-thread PpuThreadId so sync syscalls resolve their caller.
-    // Real LV2 routes module_start through the calling thread
-    // (sys_prx.cpp `_sys_prx_start_module`). The alias drops after the
-    // unit retires.
+    // CellGov uses the primary thread's ID to identify the caller of
+    // synchronization syscalls during module_start. The runner drops the alias
+    // when the loop ends. Which thread runs module_start on a PS3 is
+    // unestablished.
     if !rt
         .lv2_host_mut()
         .alias_unit_to_thread_of(ms_unit_id, env.thread_owner)
