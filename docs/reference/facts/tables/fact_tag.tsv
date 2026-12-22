@@ -10183,7 +10183,6 @@ lv2.ohci.sf.empty_list	image:lv2_kernel
 lv2.ohci.sf.register_base	image:lv2_kernel
 lv2.ppu.descriptor_call_layout	image:lv2_kernel
 lv2.ppu.descriptor_call_layout	unit:ppu
-testing.differential.allowed_disagreements	topic:differential_testing
 lv2.ppu_placement.equal_priority_wait	topic:lv2_ppu_placement
 lv2.ppu_placement.higher_priority	topic:lv2_ppu_placement
 lv2.ppu_placement.runnable_order	topic:lv2_ppu_placement
@@ -10192,3 +10191,4 @@ math.multilinear.key_independence	topic:state_hash
 math.multilinear.output_subset	topic:state_hash
 math.multilinear.universal_output	topic:state_hash
 math.nh.addition	topic:state_hash
+testing.differential.allowed_disagreements	topic:differential_testing

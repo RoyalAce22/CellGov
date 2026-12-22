@@ -4989,7 +4989,6 @@ lv2.ohci.sf.empty_list	[OFW-4.93 lv2_kernel a:0x800000000024F6CC-0x800000000024F
 lv2.ohci.sf.empty_list	[OFW-4.93 lv2_kernel a:0x800000000024F6E4]
 lv2.ohci.sf.register_base	[OFW-4.93 lv2_kernel a:0x800000000024F6C4]
 lv2.ppu.descriptor_call_layout	[OFW-4.93 lv2_kernel a:0x80000000002765e4-0x8000000000276600]
-testing.differential.allowed_disagreements	[McKeeman1998 p:101 s:Differential Testing]
 lv2.ppu_placement.equal_priority_wait	`ppu_sched_third`
 lv2.ppu_placement.higher_priority	`ppu_sched_third`
 lv2.ppu_placement.runnable_order	`ppu_sched_third`
@@ -4998,3 +4997,4 @@ math.multilinear.key_independence	[CarterWegman1979 p:147 s:Properties of Univer
 math.multilinear.output_subset	[LemireKaser2014 p:2 s:1]
 math.multilinear.universal_output	[LemireKaser2014 p:4 s:3]
 math.nh.addition	[Black1999 p:13 s:4.3]
+testing.differential.allowed_disagreements	[McKeeman1998 p:101 s:Differential Testing]

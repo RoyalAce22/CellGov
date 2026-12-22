@@ -3807,7 +3807,6 @@ lv1.uart.write_virtual_uart.9	4.93	lv1	0x2f2cc4-0x2f2ccc	disasm	current	none	The
 lv2.ohci.sf.empty_list	4.93	lv2_kernel	0x800000000024f6cc-0x800000000024f6e4	disasm	current	none	The interrupt handler branches to the SF disable store when the list head at byte offset 208 of the controller record is null.
 lv2.ohci.sf.register_base	4.93	lv2_kernel	0x800000000024f6c4	disasm	current	none	The interrupt handler loads the register base from byte offset 136 of the controller record.
 lv2.ppu.descriptor_call_layout	4.93	lv2_kernel	0x80000000002765e4-0x8000000000276600	disasm	current	none	The kernel loads LR from the first doubleword of the function descriptor and r2 from the second.
-testing.differential.allowed_disagreements	none	none	none	document	current	none	Two implementations can produce different results for a differential test and both meet their requirements.
 lv2.ppu_placement.equal_priority_wait	none	none	none	capture	current	none	A third runnable PPU thread at equal or lower priority waits throughout both the two-second and five-second capture windows.
 lv2.ppu_placement.higher_priority	none	none	none	capture	current	none	In the graded-priority phase, the two highest-priority spinners complete rounds and the third completes none.
 lv2.ppu_placement.runnable_order	none	none	none	capture	current	none	At equal priority without yields or sleeps, the first two spinners created complete rounds while the main thread sleeps.
@@ -3816,3 +3815,4 @@ math.multilinear.key_independence	none	none	none	document	current	none	Choosing 
 math.multilinear.output_subset	none	none	none	document	current	none	Strong universality over an output also holds for any subset of its bits.
 math.multilinear.universal_output	none	none	none	document	current	none	Theorem 3.1 gives strong universality over fixed-length Multilinear lane vectors when the keys are uniformly drawn and the result keeps the high K - L + 1 bits.
 math.nh.addition	none	none	none	document	current	none	The NH construction uses addition for both its inner and outer operations.
+testing.differential.allowed_disagreements	none	none	none	document	current	none	Two implementations can produce different results for a differential test and both meet their requirements.
