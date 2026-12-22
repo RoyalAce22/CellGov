@@ -27,20 +27,11 @@
 //! state that CellGov runs refuses both instructions, so no thread reaches
 //! the difference.
 //!
-//! In the `ppu_issue_derat_shared` capture, loads of two blocks of one
-//! class in turn miss the ERAT beside a sibling that loads a third block
-//! of the class, or one of the two blocks, and hit beside a sibling that
-//! loads a block of another class.
-//!
 //! An entry that a cancelled touch loads serves a later load or store of
-//! its block, and a later cancelled touch misses it. In the
-//! `ppu_issue_derat_cancelled_touch` capture, two cancelled touches of one
-//! block each wait for the ERAT. In the `ppu_issue_derat_inhibited_pairs`
-//! capture, a cancelled touch after a store to its block waits for none,
-//! and a store after a cancelled touch waits for none. In the
-//! `ppu_issue_derat_cancelled_mixed` capture, a cancelled touch, a store
-//! and a cancelled touch of one block wait 30 cycles in all, as the first
-//! two do, so the store ends the entry's mark.
+//! its block, and a later cancelled touch misses it. A store to the block
+//! ends the entry's cancelled-touch mark.
+//!
+//! Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data ERAT`.
 
 use cellgov_event::UnitId;
 use cellgov_exec::DeratClass;

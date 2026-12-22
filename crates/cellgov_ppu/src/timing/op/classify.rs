@@ -731,10 +731,9 @@ fn classify_insn(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         // issues every cache-block instruction there.
         // [CBE-Handbook p:146 s:6.1.6.2] a TH(0) = '0' form other than
         // '0000' is implemented as '0000'; the TH(0) = '1' forms set up
-        // or stop a data stream, which the model leaves out. In the
-        // `ppu_issue_touch_forms` capture, a dcbt with TH = '1000' or
-        // '1010' touches no line. A dcbt with TH = '0001' touches its line
-        // as TH = '0000' does.
+        // or stop a data stream, which the model leaves out. The
+        // `ppu_issue_touch_forms` capture checks these forms.
+        // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
         I::Dcbt { ra, rb, th } if th & 0b1000 == 0 => {
             let ea = ea_x(state, ra, rb);
             one(Op::on(unit::LSU)
@@ -747,8 +746,8 @@ fn classify_insn(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
                 .index(rb))
         }
         // [CBE-Handbook p:145 s:6.1.6.2] dcbtst behaves as dcbt with TH = '0000'.
-        // In the `ppu_issue_touch_forms` capture, a dcbtst with TH = '1010'
-        // touches its line as TH = '0000' does.
+        // The `ppu_issue_touch_forms` capture checks the TH = '1010' form.
+        // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
         I::Dcbtst { ra, rb, .. } => {
             let ea = ea_x(state, ra, rb);
             one(Op::on(unit::LSU)
@@ -792,10 +791,9 @@ fn classify_insn(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         I::Sync { l: 1 } => one(Op::on(unit::LSU).kind(Kind::Barrier(Barrier::Lwsync))),
         I::Sync { .. } => one(Op::on(unit::LSU).kind(Kind::Barrier(Barrier::Sync))),
         // [CBE-Handbook p:723 s:A.1.2] the table gives an `eieio` no hold at
-        // issue and no drain of the store queue. In the
-        // `ppu_issue_store_miss_eieio` capture, a store miss adds 2 cycles to
-        // a loop with an `eieio` after the store, and 324 to the same loop
-        // with a `sync`.
+        // issue and no drain of the store queue. The
+        // `ppu_issue_store_miss_eieio` capture checks it.
+        // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `Storage barriers`.
         I::Eieio => one(Op::on(unit::LSU).kind(Kind::Eieio)),
         I::Isync => one(Op::on(unit::LSU).kind(Kind::Barrier(Barrier::Isync))),
     }

@@ -299,25 +299,13 @@ const PAGE_LINES: usize = (1 << SMALL_PAGE_LOG2) / k::PPU_CACHE_LINE_BYTES as us
 /// takes at the miss or at the return. A reload takes its way when it
 /// queues, and the tree then points away from that way. A hit on the
 /// line in that way before the reload returns does not keep the line.
-/// In the `ppu_issue_victim_choice` capture, a load after a touch reload
-/// returns misses only the line the touch chose, with or without a hit
-/// on a line of the set before the return.
 ///
 /// The line that the way holds leaves the L1 at a different cycle for
 /// each kind of reload:
 /// - a load's reload drops the line when the reload queues;
 /// - a touch's reload drops the line when the reload writes.
 ///
-/// In the `ppu_issue_set_retention` capture, a chain of loads of 4 lines
-/// of a set misses about 5 times a pass after a load of a fifth line,
-/// and about 2 times a pass after a touch of a fifth line. 4 loads that
-/// do not wait for each other miss in turn after a pass that brings a
-/// fifth line. Each miss drops the next line that the pass loads.
-///
-/// In the `ppu_issue_touch_reload` capture, 8 touches visit the same 8
-/// lines of one L1 set on each pass. Their checks of the L1 come before
-/// their reloads return, so 3 of the 8 lines stay from the pass before.
-/// The console takes 643 cycles a load, about what 5 touch reloads cost.
+/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L1 data cache`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct L1 {
     tags: Tags<{ k::PPU_L1D_SETS }, { k::PPU_L1D_WAYS }>,
@@ -328,7 +316,7 @@ struct L1 {
     ///
     /// The documents give no limit for touch reloads, and a touch reload
     /// takes an entry here. The PPE's limit for the two together is not
-    /// known. CellGov uses 64, the touches that [`LINE_CYCLES`] keeps.
+    /// known. CellGov uses [`LINE_CYCLES`] entries.
     reloads: [Reload; LINE_CYCLES],
     /// How many entries of `reloads` are in use.
     pending: usize,
@@ -444,15 +432,11 @@ impl L1 {
     /// line gets one more touch. A touch of a line that its set holds
     /// records nothing.
     ///
-    /// The `ppu_issue_touch_hit_count` capture times a load of a touched
-    /// line after touches that find their lines in its set. These hits
-    /// do not count toward [`k::PPU_L1_SET_TOUCH_LIMIT`], and the load
-    /// still waits for the later reloads of its set. In that capture:
-    /// - a hit and 7 touches that miss cost what the 7 misses cost;
-    /// - 3 hits and 5 misses cost more than 4 misses and less than 7
-    ///   misses cost;
-    /// - 4 hits on lines whose ways a reload took, after 4 misses, cost
-    ///   about what the 4 misses cost.
+    /// These hits do not count toward [`k::PPU_L1_SET_TOUCH_LIMIT`]. A
+    /// later load of a touched line still waits for the later reloads of
+    /// its set.
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L1 data cache`.
     fn touch_present(&mut self, line: Line) {
         if let Some(i) = self.reload_of(line) {
             self.reloads[i].touches += 1;
@@ -630,12 +614,10 @@ impl L1 {
 
 /// How many lines a [`LineCycles`] remembers.
 ///
-/// In the `ppu_issue_touch_forms` capture, a chase sends two touches to
-/// memory for each load and loses none of them. In the
-/// `ppu_issue_reload_return` capture, no touch of 33 in a pass is lost.
 /// A touch waits for a free entry of [`k::PPU_TOUCH_QUEUE_ENTRIES`], so
-/// no more touched lines than that are on their way at once. CellGov
-/// keeps 64.
+/// no more touched lines than that are on their way at once.
+///
+/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
 const LINE_CYCLES: usize = 64;
 
 const _: () = assert!(
@@ -749,39 +731,25 @@ pub(crate) struct Caches {
     ///
     /// A touch that reloads a line holds its L1 set until its trip ends,
     /// plus [`k::PPU_LOAD_MISS_ENTRY_REUSE_CYCLES`]. CellGov takes the
-    /// trip's end as the cycle the reload's last beat returns. The evidence is
-    /// the `ppu_issue_touch_set_pressure` capture, in cycles a load:
-    /// - 1, 2, 4 and 8 touches of L2-held lines in the load's L1 set add
-    ///   49, 96, 190 and 370 to a chase through memory;
-    /// - 8 such touches spread over 8 sets add 70.
-    ///
-    /// The same capture has 6 touches in the set add 367, about what 8
-    /// add. One hold for each touch gives 6 touches about 290. CellGov does not
-    /// model why 6 cost as much as 8.
+    /// trip's end as the cycle the reload's last beat returns. CellGov does
+    /// not model why 6 touches in a set cost about what 8 cost.
     ///
     /// A load that misses the L1, an `ldarx` included, waits for its set
-    /// and then holds it the same way. In cycles a load of the chase:
-    /// - `ppu_issue_touch_set_forms`: a load of an L2-held line in the
-    ///   chase's set adds what one touch there adds, and a load and then
-    ///   a touch add what two touches add. An `ldarx` after 4 touches in
-    ///   its set takes 182 more than one after none.
-    /// - `ppu_issue_touch_set_holds`: a load of a line from memory in the
-    ///   chase's set adds 408, and an `ldarx` of an L2-held line there
-    ///   adds 77. A load from memory in another set adds 410, which
-    ///   CellGov does not model, so the 408 does not tell the set's hold
-    ///   from that wait.
+    /// and then holds it the same way. For a load from memory, the
+    /// `ppu_issue_touch_set_holds` capture does not tell this hold from the
+    /// wait that such a load adds in another set. CellGov does not model
+    /// that wait.
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L1 data cache`.
     reload_free: [u64; k::PPU_L1D_SETS],
     /// Whether the last reload that each L1 set holds is a touch of a
     /// memory line.
     ///
     /// A load of an L2 line in such a set goes to the L2 early enough that
-    /// its data returns with that reload's last beat. In the
-    /// `ppu_issue_touch_miss_wait` capture, such a load after one memory
-    /// touch in its set adds about 437 cycles to a pass. A load of an L2
-    /// line in another set adds 44. A demand load of a memory line does
-    /// not do this: in the `ppu_issue_load_set_reload` capture, a load of
-    /// an L2 line in its set takes 19 cycles longer than one in another
-    /// set.
+    /// its data returns with that reload's last beat. A demand load of a
+    /// memory line does not do this.
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L1 data cache`.
     reload_from_memory: [bool; k::PPU_L1D_SETS],
     /// The cycle each touched real line's L1 set let its request go, for
     /// a touch that waited for its set.
@@ -827,12 +795,12 @@ impl Caches {
     ///
     /// When `at.tail` is `Some`, the last byte's real address is on the
     /// tail's page. An access of no bytes covers the line at its address.
-    /// In the `ppu_issue_line_cross_waits` capture, an `lswx` with a byte
-    /// count of 0 brings the line at its address into the L1.
     ///
     /// [CBE-Handbook p:135 s:6.1] The L1 data cache has real-addressed tags.
     ///
     /// [CBE-Handbook p:140 s:6.1.5.1] The L2 has a real-address index and real-address tags.
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L1 data cache`.
     fn lines(at: Operand) -> (Line, Line) {
         let span = u64::from(at.len.max(1)) - 1;
         let (last_ea, last_ra) = match at.tail {
@@ -868,11 +836,9 @@ impl Caches {
     /// The lines a load of the bytes of `at` reads, in order: the first
     /// byte's line, then the last byte's line when it is another line.
     ///
-    /// A load reads each line with [`Self::load_line`]. In the
-    /// `ppu_issue_line_cross` capture, an `ld` or `lmw` whose bytes
-    /// reach a flushed line waits for that line from memory. With the
-    /// second line in the L1, an `lmw` across two lines costs what it
-    /// costs on one line.
+    /// A load reads each line with [`Self::load_line`].
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L1 data cache`.
     pub(crate) fn load_lines(at: Operand) -> impl Iterator<Item = Line> {
         let (first, last) = Self::lines(at);
         std::iter::once(first).chain((last != first).then_some(last))
@@ -901,17 +867,12 @@ impl Caches {
     /// memory line goes to the L2 early, so its data returns with that
     /// touch's last beat.
     ///
-    /// In the `ppu_issue_touch_miss_wait` capture, a load of an L2 line in
-    /// another set comes 0, 32 or 128 instructions after eight memory
-    /// touches. Each such pass takes 1681 to 1687 cycles, so the load
-    /// waits until a fixed cycle. At distance 0 that is about 465 cycles
-    /// more than a pass with one touch. A load from memory waits the same
-    /// way.
-    ///
     /// `skip_l1` misses the L1 and leaves it as it was. A load that misses
     /// the L1 writes its line there when its reload returns. A load of a
     /// line that a touch still brings returns with that touch. A reload
     /// from memory returns `memory_trip` cycles after it starts.
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
     pub(crate) fn load_line(
         &mut self,
         t: u64,
@@ -946,9 +907,8 @@ impl Caches {
             // demand load of the same address is ahead of it. CellGov keeps
             // the touch's queue entry until the line's arrival, as after a
             // `dcbf` of the line ([`Self::flush`]). The
-            // `ppu_issue_touch_kill_entry` capture settles the `dcbf` case.
-            // It does not settle a load's: there the load itself holds the
-            // thread, so the ninth touch's wait does not show the entry.
+            // `ppu_issue_touch_kill_entry` capture settles the `dcbf` case
+            // and does not show the entry after a load.
             self.touched.forget(line.real);
             self.held.forget(line.real);
             Level::Memory
@@ -1095,14 +1055,7 @@ impl Caches {
     ///
     /// CellGov holds a run of touches in one L1 set the same way. A touch
     /// in that set past the eighth does not hold the thread one memory
-    /// trip. In the `ppu_issue_touch_set_run_memory` capture, each touch
-    /// reaches memory, and:
-    /// - 16 touches in one set add about 680 cycles to a pass of 8 there;
-    /// - 16 touches spread over sets add about 750 to a pass of 8.
-    ///
-    /// In the `ppu_issue_touch_set_run` capture, all but one of a pass's
-    /// touches in one set find their lines in the L2. There, 16 such
-    /// touches add about 340 cycles to a pass of 8.
+    /// trip.
     ///
     /// A touch that finds the queue full after a touch that also found it
     /// full leaves the next load a wait ([`Self::touch_wait`]).
@@ -1111,6 +1064,8 @@ impl Caches {
     /// or `t` for a touch that sends no request. The request itself goes
     /// at the touch's turn, which can be later. The thread waits only for
     /// a full queue: the held cycle in the result.
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
     pub(crate) fn touch_after(
         &mut self,
         t: u64,
@@ -1200,22 +1155,10 @@ impl Caches {
     /// Each call clears the debt, so the next load waits only for the last
     /// touch's request.
     ///
-    /// In the `ppu_issue_touch_run_distance` capture, a load of a line
-    /// that the L1 holds after a run of 128 touches adds about 4000
-    /// cycles to the pass. It adds as much whether 0 or 800 dependent
-    /// `mulld`, or 2000 no-ops, come between the run and the load. After
-    /// 32 touches the load adds 335 to 470 cycles at each distance.
-    ///
-    /// In the `ppu_issue_touch_run` capture, a load of the last touched
-    /// line after the 800 `mulld` adds about 3950 cycles to a pass of 128
-    /// touches. That is about what the load of an L1 line at that distance
-    /// adds in the `ppu_issue_touch_run_distance` capture, so the run's
-    /// lines arrive during the chain.
-    ///
     /// No capture times a load long after a run with only one touch that
-    /// found the queue full. In the `ppu_issue_reload_return` capture, a
-    /// load right after such a run of 9 touches costs the console less
-    /// than it costs CellGov, so CellGov leaves that run nothing to owe.
+    /// found the queue full. CellGov leaves such a run nothing to owe.
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
     pub(crate) fn touch_wait(&mut self, t: u64) -> u64 {
         let in_run = t < self.full_hold + k::PPU_TOUCH_FULL_INTERVAL_CYCLES;
         let owed = if in_run { 0 } else { self.owed };
@@ -1350,12 +1293,12 @@ impl Caches {
     /// and invalidates it in all caches.
     ///
     /// A touch that still brings the line keeps its touch queue entry
-    /// until the line's arrival. In the `ppu_issue_touch_kill_entry`
-    /// capture, a ninth touch after 8 touches adds about 350 cycles to a
-    /// pass. After a `dcbf` of the first touched line, it adds about 425.
+    /// until the line's arrival.
     ///
     /// The result is a pair: whether the L2 held the line, and whether a
     /// store modified it.
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
     pub(crate) fn flush(&mut self, t: u64, ra: u64) -> (bool, bool) {
         let line = Self::line(ra);
         let held = self.l2.find(line).is_some();

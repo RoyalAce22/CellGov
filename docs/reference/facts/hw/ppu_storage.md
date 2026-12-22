@@ -31,6 +31,29 @@ page.
 | With N of 7 or 8, or N of 6 and a second touch of the load's line, the load waits for its line's touch alone. | `ppu_issue_touch_queue` |
 | Touches in other sets do not count toward N, and the spacing of the touches does not change the count. | `ppu_issue_touch_queue` |
 | A touch that finds its line in the L1 set does not count toward N. | `ppu_issue_touch_hit_count` |
+| A load after a touch reload returns misses only the line that the touch chose, with or without a hit on a line of the set before the return. | `ppu_issue_victim_choice` |
+| A chain of loads of 4 lines of an L1 set misses about 5 times per pass after a load of a fifth line of the set. | `ppu_issue_set_retention` |
+| The same chain misses about 2 times per pass after a touch of a fifth line of the set. | `ppu_issue_set_retention` |
+| 4 loads that do not wait for each other miss in turn after a pass that brings a fifth line, and each miss drops the next line that the pass loads. | `ppu_issue_set_retention` |
+| 8 touches visit the same 8 lines of one L1 set on each pass, and 3 of the 8 lines stay from the pass before. | `ppu_issue_touch_reload` |
+| The checks of the L1 by those touches come before their reloads return. | `ppu_issue_touch_reload` |
+| In a chase through memory in line order, a load after those 8 touches, with no touch of its own line, takes 643 cycles per load. | `ppu_issue_touch_reload` |
+| A load of a touched line after a hit and 7 touches that miss in its set costs what the 7 misses cost. | `ppu_issue_touch_hit_count` |
+| After 3 hits and 5 misses, the load costs more than after 4 misses and less than after 7 misses. | `ppu_issue_touch_hit_count` |
+| After 4 misses and then 4 hits on lines whose ways a reload took, the load costs about what the 4 misses cost. | `ppu_issue_touch_hit_count` |
+| 1, 2, 4 and 8 touches of L2-held lines in a load's L1 set add 49, 96, 190 and 370 cycles per load to a chase through memory. | `ppu_issue_touch_set_pressure` |
+| 8 such touches spread over 8 L1 sets add 70 cycles per load. | `ppu_issue_touch_set_pressure` |
+| 6 such touches in the load's set add 367 cycles per load. | `ppu_issue_touch_set_pressure` |
+| With one set hold for each touch, the issue model gives about 290 cycles per load for those 6 touches. | `ppu_issue_touch_set_pressure` |
+| A load of an L2-held line in the chase's L1 set adds what one touch there adds, and a load and then a touch add what two touches add. | `ppu_issue_touch_set_forms` |
+| An `ldarx` after 4 touches in its L1 set takes 182 cycles more than one after none. | `ppu_issue_touch_set_forms` |
+| A load of a line from memory in the chase's L1 set adds 408 cycles per load, and an `ldarx` of an L2-held line there adds 77. | `ppu_issue_touch_set_holds` |
+| A load of a line from memory in another L1 set adds 410 cycles per load. | `ppu_issue_touch_set_holds` |
+| A load of an L2 line after one touch of a memory line in its L1 set adds about 437 cycles to a pass, and a load of an L2 line in another set adds 44. | `ppu_issue_touch_miss_wait` |
+| A load of an L2 line in the L1 set of a demand load of a memory line takes 19 cycles longer than one in another set. | `ppu_issue_load_set_reload` |
+| An `lswx` with a byte count of 0 brings the line at its address into the L1. | `ppu_issue_line_cross_waits` |
+| An `ld` or an `lmw` whose bytes reach a flushed line waits for that line from memory. | `ppu_issue_line_cross` |
+| With the second line in the L1, an `lmw` across two lines costs what it costs on one line. | `ppu_issue_line_cross` |
 
 ## L1 sectors
 
@@ -92,6 +115,10 @@ page.
 | A loop of one `stwx` at sector offset 29, 30 or 31 takes 52.0 cycles per iteration, whether or not a halfword of the split crosses. | `ppu_issue_sector_cross_store_width` |
 | A loop of one `sthx` at sector offset 31 takes 50.0 cycles per iteration. | `ppu_issue_sector_cross_store_width` |
 | A loop of one `stfdx` at sector offset 28 takes 50.0 cycles per iteration. | `ppu_issue_sector_cross_store_width` |
+| The sector costs a load behind 2 touches of its L1 set 85 cycles more than it costs a load that waits for no set. | `ppu_issue_touch_set_split` |
+| Independent `ld` that each cross into a second line the L2 does not hold take one trip to memory each. | `ppu_issue_load_cross_machines` |
+| In a loop of 128 `addi` after a touch of a memory line, a load across a sector of the touched line costs the sector 336 cycles per iteration; the issue model gives 320. | `ppu_issue_load_cross_hold` |
+| A load across a sector that a store forwards to costs the sector 202 to 216 cycles per iteration; the issue model gives 93. | `ppu_issue_load_cross_hold` |
 
 ## The L2 cache
 
@@ -122,6 +149,25 @@ page.
 | A third store miss behind the pair adds 169 cycles per iteration of a `sync` loop. | `ppu_issue_store_class_queue` |
 | In the `lwsync` loops, the pair runs fast with up to two `nop` between the `sync` and the stores, and slow with three. | `ppu_issue_store_class_race` |
 | The pair runs fast after a flush of A, B, A' and slow after A, A', B. | `ppu_issue_store_class_race` |
+| A `sync` after the seventh and the thirteenth store miss of a run takes one more fetch. | `ppu_issue_store_miss_machines` |
+| A `sync` after a pair of store misses in one congruence class takes one more fetch than after a pair in two classes. | `ppu_issue_store_miss_machines` |
+| With no `sync` between them, a store miss waits for the read-and-claim machine of an earlier `dcbf` of a line the L2 does not hold, when the store's line is in that `dcbf`'s congruence class. | `ppu_issue_flush_miss_machines` |
+| With no `sync` between them, a store miss waits for a free machine when such `dcbf` instructions hold all six. | `ppu_issue_flush_miss_machines` |
+| A `sync` between six `dcbf` and six store misses to the same lines costs 260 cycles per iteration. | `ppu_issue_flush_miss_machines` |
+| With a hold of the L2 store queue behind each `dcbf`, the issue model gives 112 cycles for that `sync`. | `ppu_issue_flush_miss_machines` |
+| With any instruction between a `sync` and the stores, a store miss behind a wait for an earlier store miss in its congruence class adds 26 to 52 cycles per iteration. | `ppu_issue_store_class_sep` |
+| In the same setting, a store miss behind such a wait adds 7 to 35 cycles per iteration, and 27 to 48 when the wait is for the sibling's store. | `ppu_issue_store_class_lockstep` |
+| Behind six more `dcbf` of other classes, the pair still runs fast after a flush of A, B, A' and slow after A, A', B. | `ppu_issue_store_class_flush_count` |
+| After a flush of A, A', B, the pair runs slow behind a `sync` and fast behind an `lwsync`, an `eieio` or no barrier. | `ppu_issue_store_class_barrier_kind` |
+| A store miss alone takes 1778 cycles per iteration, and after one load or touch miss of another line about 2170. | `ppu_issue_load_miss_machines` |
+| Six load misses take 1759 cycles per iteration, and six load misses and then a store miss 2086. | `ppu_issue_load_miss_machines` |
+| Eight load misses take 2046 cycles per iteration, and eight load misses and then a store miss 2050. | `ppu_issue_load_miss_machines` |
+| A load miss alone takes 1762 cycles per iteration, and after five store misses 1987. | `ppu_issue_load_miss_machines` |
+| Beside a sibling that touches memory lines, a load from memory with no touch before it takes about 100 cycles per pass more than beside a sibling of `addi`. | `ppu_issue_touch_sibling_limit` |
+| The issue model fits the touch timing of these captures only when the touches take all six machines. | `ppu_issue_touch_run_loads` `ppu_issue_touch_flush` |
+| A `sync` after 4 stores that each cross into a second line the L2 does not hold waits a round more than after 3, as after 8 store misses of one line each. | `ppu_issue_store_cross_machines` |
+| A load of a line in the class of either line of an `ld` across two missing lines makes the `sync` after them wait for a second fetch. | `ppu_issue_load_cross_class` |
+| With the first line of that `ld` in the L2, only a load in the class of the second line makes the `sync` wait for a second fetch. | `ppu_issue_load_cross_class` |
 
 ## Memory
 
@@ -170,6 +216,11 @@ page.
 | Each of `dcbz`, `dcbf`, `dcbst` and `icbi` in a 4 KB block that the ERAT does not hold adds 32 cycles to a pass of an L1-hit chain, and a touch of the same block right after it adds nothing more. | `ppu_issue_derat_cacheops` |
 | A store to RSX local memory in a block that the ERAT does not hold adds 31 cycles, and a second store to its block adds nothing more. | `ppu_issue_derat_inhibited` `ppu_issue_derat_inhibited_pairs` |
 | The time of a load of RSX local memory moves by tens of cycles with the address. | `ppu_issue_derat_inhibited` |
+| Loads of two 4 KB blocks of one ERAT class in turn miss the ERAT beside a sibling thread that loads a third block of the class, or one of the two blocks. | `ppu_issue_derat_shared` |
+| The same loads hit the ERAT beside a sibling thread that loads a block of another class. | `ppu_issue_derat_shared` |
+| An `mfvscr` or a `sync` after an `stfd` in a block that the ERAT does not hold takes 5 and 2 cycles more than after an `stfd` in a block that it holds. | `ppu_issue_derat_store_drain` |
+| After an `std` in such a block, the `mfvscr` and the `sync` take 25 and 24 cycles more. | `ppu_issue_derat_store_drain` |
+| A younger `mffs` takes 20 cycles more after such an `stfd` and 24 more after such an `std`. | `ppu_issue_derat_store_drain` |
 
 ## The data prefetch engine
 
@@ -189,6 +240,23 @@ page.
 | The 128 touches hold the thread about 5450 cycles, and a load of an L1 line after them adds about 3790 cycles more. | `ppu_issue_touch_run_loads` |
 | The last of the 128 requests goes about 9240 cycles after the first, about 73 cycles per request. | `ppu_issue_touch_run_loads` |
 | The figures of `ppu_issue_touch_run` and `ppu_issue_touch_run_loads` take, for each count of touches, the faster of the two rounds' fastest runs. | `ppu_issue_touch_run` `ppu_issue_touch_run_loads` |
+| A chase that sends two touches to memory for each load loses none of them. | `ppu_issue_touch_forms` |
+| No touch of 33 in a pass is lost. | `ppu_issue_reload_return` |
+| A load of an L2 line in another L1 set, 0, 32 or 128 instructions after eight touches of memory lines, gives passes of 1681 to 1687 cycles. | `ppu_issue_touch_miss_wait` |
+| At distance 0, that pass takes about 465 cycles more than a pass with one touch. | `ppu_issue_touch_miss_wait` |
+| 16 touches of memory lines in one L1 set add about 680 cycles to a pass of 8 touches there. | `ppu_issue_touch_set_run_memory` |
+| 16 touches of memory lines spread over L1 sets add about 750 cycles to a pass of 8. | `ppu_issue_touch_set_run_memory` |
+| 16 touches in one L1 set, all but one of which find their lines in the L2, add about 340 cycles to a pass of 8. | `ppu_issue_touch_set_run` |
+| A load of an L1 line after a run of 128 touches adds about 4000 cycles to the pass, whether 0 or 800 dependent `mulld`, or 2000 no-ops, come between the run and the load. | `ppu_issue_touch_run_distance` |
+| After a run of 32 touches, the same load adds 335 to 470 cycles at each distance. | `ppu_issue_touch_run_distance` |
+| A load of the last touched line after 800 dependent `mulld` adds about 3950 cycles to a pass of 128 touches. | `ppu_issue_touch_run` |
+| For a load right after a run of 9 touches with one touch that found the touch queue full, the issue model gives more cycles than the console takes. | `ppu_issue_reload_return` |
+| A ninth touch after 8 touches adds about 350 cycles to a pass, and about 425 after a `dcbf` of the first touched line. | `ppu_issue_touch_kill_entry` |
+| In a chase through memory in line order, a touch and then a load of its line take 420.2 cycles per load. | `ppu_issue_touch_reload` |
+| A touch and then a load of its line in the same chase take 420.5 cycles per load. | `ppu_issue_touch_again` |
+| A `dcbt` with TH = '1000' or '1010' touches no line. | `ppu_issue_touch_forms` |
+| A `dcbt` with TH = '0001' touches its line as TH = '0000' does. | `ppu_issue_touch_forms` |
+| A `dcbtst` with TH = '1010' touches its line as TH = '0000' does. | `ppu_issue_touch_forms` |
 
 ## Data-cache block flushes
 
@@ -224,6 +292,15 @@ page.
 | With `PPU_STORE_DRAIN_CYCLES`, the issue model gives 82, 120 and 196 cycles for those pairs. | `ppu_issue_multiple` |
 | 1 to 6 back-to-back 128-byte `stmw r0` (8 entries each) take 72 to 78 cycles per store. | `ppu_issue_store_queue_full` |
 | With `PPU_STORE_SLOT_DRAIN_CYCLES`, the issue model gives 74.5 cycles per store for those loops, and with `PPU_STORE_DRAIN_CYCLES` 151. | `ppu_issue_store_queue_full` |
+| The two threads share the L2 store queue. | [CBE-Handbook p:131 s:6.1] |
+| 32 `std` two to a 16-byte block take 90 cycles per iteration, and 32 `std` one to a block take 253. | `ppu_issue_store_queue_drain` |
+| 16 `std` and a load of the first one's bytes take 49 cycles per iteration, and with 17 `std` 52. | `ppu_issue_store_queue_full` |
+| An `stw`, 96 `addi`, an `stw` to the same 16-byte block and a load of the first word take 100 cycles per iteration. | `ppu_issue_store_gather_hit` |
+| With the second `stw` to another line, the same loop takes 103 cycles per iteration. | `ppu_issue_store_gather_hit` |
+| A load of bytes in a stored 16-byte block that no store wrote takes 8 cycles per iteration, as a load of a line that no store writes does. | `ppu_issue_store_gather_hit` |
+| An `lwz` of the first word of an 8-word `stmw` takes 71 cycles per iteration. | `ppu_issue_multiple` |
+| With a wait for the second entry of the `stmw` too, the issue model gives 100 cycles for that loop. | `ppu_issue_multiple` |
+| Three stores to other lines before or after the store to the loaded line add at most 3 cycles to a 46-cycle chain. | `ppu_issue_load_hit_store` |
 
 ## Caching-inhibited accesses
 
@@ -239,6 +316,13 @@ page.
 | A pass with a load of RSX local memory and then an `eieio` takes 1681.9 and 1699.0 cycles in two runs. | `ppu_issue_inhibited_store_order` |
 | The same load alone, in a block the data ERAT holds, takes 1564.6 and 1564.4 cycles in two runs. | `ppu_issue_inhibited_store_order` |
 | A store of RSX local memory adds 146 cycles to a `sync` after it, against the `sync` alone. | `ppu_issue_inhibited_store_done` |
+| A load of RSX local memory costs 489 to 523 cycles more after 1, 2 or 4 touches of memory lines. | `ppu_issue_touch_inhibited_count` |
+| After 8 touches of memory lines and 200 independent instructions, that load costs 727 cycles more. | `ppu_issue_touch_inhibited_count` |
+| After 8 touches of memory lines, a load of RSX local memory costs 940 cycles more. | `ppu_issue_touch_inhibited_wait` |
+| A store of RSX local memory held behind an outstanding load there adds 151 cycles to a `sync` after it. | `ppu_issue_inhibited_store_pending` |
+| An `eieio` between a load and a store of RSX local memory takes the store's cost away. | `ppu_issue_inhibited_store_order` |
+| The store's cost does not change with 0 to 512 independent `addi` between the load and the store. | `ppu_issue_inhibited_store_gap` |
+| A store of RSX local memory issued while a load there is out adds 29 cycles to a pass when the data ERAT holds both blocks. | `ppu_issue_derat_inhibited` |
 
 ## Storage barriers
 
@@ -254,3 +338,7 @@ page.
 | A loop of `isync` takes 52 cycles per iteration, and 48 in the third capture. | `ppu_issue_fp_store_drain` `ppu_issue_barrier_smt` |
 | A loop of `std; isync` takes 70 cycles per iteration. | `ppu_issue_fp_store_drain` |
 | The fastest run of the same loop moves between the three captures. | `ppu_issue_fp_store_drain` `ppu_issue_barrier_forms` `ppu_issue_barrier_smt` |
+| In a thread with no load or store, a `sync` and 256 `addi` take 3072 cycles per iteration beside a sibling whose `dcbf` and stores miss the L2, and 963 beside a sibling of `addi`. | `ppu_issue_sync_sibling` |
+| The 256 `addi` with no `sync` take 723 and 738 cycles per iteration beside the same two siblings. | `ppu_issue_sync_sibling` |
+| A store miss adds about 325 cycles to a `sync` and none to an `lwsync`. | `ppu_issue_store_miss_barriers` |
+| A store miss adds 2 cycles to a loop with an `eieio` after the store, and 324 to the same loop with a `sync`. | `ppu_issue_store_miss_eieio` |

@@ -336,8 +336,9 @@ const SHARE_ONE: u32 = 1 << 16;
 const PRESSURE_WINDOW_CYCLES: u64 = 64;
 
 /// The cycles [`Core::stall_share`] averages over: about a sibling's round
-/// of divides and the work between them, as in the `ppu_issue_viq_depth`
-/// capture's rounds of 300 to 1250 cycles.
+/// of divides and the work between them.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSU issue queue`.
 const STALL_WINDOW_CYCLES: u64 = 1024;
 
 /// The [`Core::stall_share`] from which a thread's divides stall the
@@ -583,11 +584,10 @@ fn static_prediction(bo: u8) -> Option<bool> {
 /// - tests a CR bit and leaves CTR alone;
 /// - has no hint.
 ///
-/// In the `ppu_issue_quickened_forms` capture, eight `cmpwi; beq` or
-/// `cmpw; beq` taken to the next instruction, and the loop's `bdnz`,
-/// take 38 to 52 cycles an iteration. Eight `cmpwi; bne` that fall
-/// through take 40 to 48. A model that times each `beq` as a
-/// predicted-taken fetch gives 72.
+/// The `ppu_issue_quickened_forms` capture times such a branch as one
+/// that falls through.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `Fetch`.
 fn lands_on_fall_through(pc: u64, bo: u8, link: bool, target: Target, next_pc: u64) -> bool {
     matches!(target, Target::Direct)
         && !link
@@ -790,9 +790,8 @@ impl PpeTiming {
         PpeIssuePressure {
             cycles: whole(all, cap),
             vsu_cycles: whole(divide + (all - divide) * num / den, cap),
-            // A multiply beside microcode waits about the divide cap: in
-            // the `ppu_issue_shared` capture each `mulli` beside `lha`
-            // waits 14.8 to 16.2 cycles, more than any other chain there.
+            // A multiply beside microcode waits about the divide cap.
+            // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
             multiply_cycles: whole(
                 divide
                     + share(cap, c.alone_share)
@@ -964,8 +963,7 @@ impl PpeTiming {
         // [CBE-Handbook p:755 s:A.6.1] decode checks for write-after-write
         // hazards, and issue stalls at IS2 until they clear. A pipelined
         // fixed-point write lands in issue order, so it leaves no hazard.
-        // In the `ppu_issue_mfvscr_younger` capture 32 `li` to one register
-        // take 33 cycles an iteration, as 32 `li` to eight registers do.
+        // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The fixed-point unit`.
         for r in op.writes() {
             operands = operands.max(c.miss[r as usize]);
             if c.in_order_writes & (1 << r) == 0 {
@@ -991,11 +989,10 @@ impl PpeTiming {
         }
         // [CBE-Handbook p:756 s:A.6.2] a VSU instruction leaves IS2 for the
         // VSU issue queue and waits at VQ8. So the fence holds the op past
-        // IS2, and the younger instructions continue to issue. In the
-        // `ppu_issue_vscr_queue` capture `mtvscr; vaddubm` and the same with
-        // up to 32 `addi` after it each take 58 cycles an iteration. An op
-        // the fence holds waits in the queue for its VSU unit too, and the
-        // queue releases the ops it holds in order, one a cycle.
+        // IS2, and the younger instructions continue to issue. An op the
+        // fence holds waits in the queue for its VSU unit too. The queue
+        // releases the ops it holds in order, one a cycle.
+        // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The VSCR moves`.
         let fenced = uses_vsu(op) && op.kind != Kind::VscrWrite;
         let queued_units = if behind_divide || (fenced && c.vsu_fence > floor) {
             op.units & vsu
@@ -1030,9 +1027,8 @@ impl PpeTiming {
         ) {
             // [CBE-Handbook p:722 s:A.1.2] an `mffs` stalls at VQ8 until
             // older vector-scalar instructions complete, so it does not wait
-            // for older fixed-point results. In the
-            // `ppu_issue_store_drain_distance` capture an `mffs` after 32
-            // `li` takes 33.00 cycles an iteration, one cycle an instruction.
+            // for older fixed-point results.
+            // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The floating-point unit`.
             let all = if op.is_fpscr_read() {
                 vsu_ready(c)
             } else {
@@ -1120,10 +1116,9 @@ impl PpeTiming {
         let began = t;
         t += stalled;
         // [CBE-Handbook p:310 s:10.5] with TSCR[DISP_CNT] = 1 an outranking
-        // sibling takes every dispatch slot it can use. The gate's length is
-        // the `ppu_issue_sibling` capture's: there a lower-priority thread
-        // beside a dependent chain issues about once to each of the chain's
-        // instructions, though the chain cannot use the slots between them.
+        // sibling takes every dispatch slot it can use. The gate's length
+        // comes from the `ppu_issue_sibling` capture.
+        // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
         let gated = if s.issue_interval != 0 {
             let gate = c.gate >> 8;
             let gated = gate.saturating_sub(t);
@@ -1138,11 +1133,8 @@ impl PpeTiming {
         // [CBE-Handbook p:301 s:10.2.3.1] the VSU-issue stall point, VQ8,
         // is not separate for each thread. An op the fence holds leaves the
         // queue behind the sibling's VSU work, and any other VSU op behind
-        // the sibling's ops its fence holds. In the `ppu_issue_vscr_smt`
-        // capture, the sibling of an `mtvscr` and seven `vaddubm` keeps 0.33
-        // of its rate beside a chain of an `mtvscr` and four `vaddubm`, and
-        // 0.40 beside eight dependent `fadd`. Without the wait the model
-        // gives 0.45 and 0.66, with it 0.37 and 0.37.
+        // the sibling's ops its fence holds.
+        // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
         let exec = if fence > t {
             fence + u64::from(s.queue_cycles)
         } else if fenced {
@@ -1151,19 +1143,15 @@ impl PpeTiming {
             t
         };
         // An independent VSU op younger than an `mfvscr` runs at the
-        // `mfvscr`'s hold, before the `mfvscr` result. In the
-        // `ppu_issue_mfvscr_gap` capture an `mfvscr` and an `fadd` take
-        // 41.00 cycles an iteration, one more than an `mfvscr` alone.
+        // `mfvscr`'s hold, before the `mfvscr` result.
         // [CBE-Handbook p:757 s:A.6.2] IS2 sends instructions to the VSU
         // issue queue in pairs. [CBE-Handbook p:722 s:A.1.2] an `mffs`
         // stalls at VQ8. Only the op in the `mffs`'s own pair waits for the
-        // `mffs` result. In the `ppu_issue_mffs_gap` capture an `mffs` and an
-        // `fadd` in one pair take 61.00 cycles an iteration. In the
-        // `ppu_issue_mffs_align` capture the same two words across a pair
-        // boundary take 31.00.
+        // `mffs` result.
         // [CBE-Handbook p:756 s:A.6.2] the LSU part of a VXU or FPU load or
         // store leaves at issue, beside the VSU issue queue, so the wait
         // leaves it out; `retire` delays a floating-point store's data.
+        // Facts: `docs/reference/facts/hw/ppu_timing.md`, sections `The VSCR moves` and `The floating-point unit`.
         let exec = if uses_vsu(op) && !matches!(op.kind, Kind::Load { .. } | Kind::Store { .. }) {
             exec.max(fpscr_floor(c, pc, opens))
         } else {
@@ -1326,13 +1314,11 @@ impl PpeTiming {
         // The page says nothing of the store's own completion. CellGov has
         // the store complete no earlier than the ERAT's wait, since it has
         // no real address before then. A floating-point store's data and
-        // completion for a drain run beside the translation. In the
-        // `ppu_issue_derat_store_drain` capture an `mfvscr` or a `sync`
-        // after an `stfd` in a block the ERAT does not hold takes 5 and 2
-        // cycles more than after one in a block it holds, and after an
-        // `std` 25 and 24 more ([`note_store_done`]). A younger `mffs`
-        // takes 20 and 24 more, which CellGov leaves to its `fp_store_read`
-        // and the dispatch stall (a gap, in the capture's test).
+        // completion for a drain run beside the translation
+        // ([`note_store_done`]). CellGov leaves the extra wait of a younger
+        // `mffs` to `fp_store_read` and the dispatch stall. The test of the
+        // `ppu_issue_derat_store_drain` capture marks that as a gap.
+        // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data ERAT`.
         self.tables.caches.set_erat_context(op.derat);
         let erat = match op.kind {
             Kind::Store {
@@ -1349,24 +1335,17 @@ impl PpeTiming {
         // [CBE-Handbook p:720 s:A.1.2] a floating-point store goes to the
         // FPU as well as the LSU.
         // A drain that uses the VSU, other than an `mffs`, waits for its data
-        // to reach the store queue, as the `ppu_issue_vscr_mem` captures show
-        // (`PPU_FP_STORE_DATA_CYCLES`). A drain that does not use the VSU
-        // waits for the store to complete, as the `ppu_issue_fp_store_drain`
-        // capture shows (`PPU_FP_STORE_COMPLETE_CYCLES`).
+        // to reach the store queue (`PPU_FP_STORE_DATA_CYCLES`). A drain that
+        // does not use the VSU waits for the store to complete
+        // (`PPU_FP_STORE_COMPLETE_CYCLES`).
         //
         // The store sends its data no earlier than an older `mffs`'s result
-        // is ready or an older `mfvscr` completes. In the
-        // `ppu_issue_fp_store_drain` and `ppu_issue_fp_store_vscr` captures
-        // a loop of a floating-point store and an `mfvscr` takes 53.00
-        // cycles an iteration, 13 more than with an `std`.
+        // is ready or an older `mfvscr` completes.
         //
         // For a younger `mffs`, the store's data is a vector-scalar op like
         // any other. It takes the floors of the last `mffs` (`fpscr_floor`)
-        // and completes `PPU_MFFS_VSU_COMPLETE_CYCLES` after it runs. In the
-        // `ppu_issue_mffs_stfd` and `ppu_issue_mffs_far` captures, a loop
-        // with an `stfd` takes the cycles an iteration of the same loop with
-        // an `fadd`. This holds at every distance from an `mffs` and at
-        // either word.
+        // and completes `PPU_MFFS_VSU_COMPLETE_CYCLES` after it runs.
+        // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The floating-point unit`.
         if matches!(op.kind, Kind::Store { .. }) && op.reads().any(|(r, _)| is_fpr(r)) {
             let sent = exec.max(c.status_read);
             let data = exec.max(fpscr_floor(c, pc, opens));
@@ -1743,9 +1722,7 @@ fn vsu_ready(c: &Core) -> Option<u64> {
 /// - `odd_target_floor`, when a taken branch lands on the op at an odd
 ///   word.
 ///
-/// The `ppu_issue_mffs_odd_target` capture times an `mffs`, one or eight
-/// `li`, a `b` and an `fadd`. With the `fadd` at an odd word an iteration
-/// takes 40.00 cycles. At an even word it takes 32.00 or 37.00.
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The floating-point unit`.
 fn fpscr_floor(c: &Core, pc: u64, opens: bool) -> u64 {
     let partner = c.fpscr_partner == Some(pc);
     let odd_target = opens && !pc.is_multiple_of(8);

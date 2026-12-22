@@ -7,22 +7,18 @@
 //!
 //! [CBE-Handbook p:189 s:7.7.2.1] Read and write commands to an IOIF go out on it in the order they are performed on the EIB.
 //!
-//! The captures time accesses to RSX local memory in a pass of an L1-hit
-//! chain. libgcm maps that memory caching-inhibited. The captures show:
-//! - `ppu_issue_inhibited_store_pending`: a load after a store and 32
-//!   independent `addi` costs 524 and 555 more in two runs than the load
-//!   alone, but a store held behind an outstanding load adds only 151 to
-//!   a `sync` after it;
-//! - `ppu_issue_inhibited_store_order`: an `eieio` between a load and a
-//!   store takes the store's cost away;
-//! - `ppu_issue_inhibited_store_gap`: the store's cost does not change
-//!   with 0 to 512 independent `addi` between the load and the store.
-//!
-//! So a load that reaches the bus after a store waits for the device to
+//! A load that reaches the bus after a store waits for the device to
 //! perform the store. A store held behind an outstanding load goes when
 //! the load's data returns. A next load released at the same cycle goes
 //! first. A next load that reloads its data ERAT translation after the
 //! wait goes after the store.
+//!
+//! The `ppu_issue_inhibited_store_pending`,
+//! `ppu_issue_inhibited_store_order` and `ppu_issue_inhibited_store_gap`
+//! captures time these accesses to RSX local memory, which libgcm maps
+//! caching-inhibited.
+//!
+//! Facts: `docs/reference/facts/hw/ppu_storage.md`, section `Caching-inhibited accesses`.
 
 use cellgov_ps3_abi::hw::ppu_issue as k;
 
@@ -61,9 +57,10 @@ impl Ncu {
     ///
     /// A store issued while a load is out goes when the next load is
     /// released. Without an `eieio` between them, it holds that load
-    /// [`k::PPU_STORE_DRAIN_CYCLES`] more. In the
-    /// `ppu_issue_derat_inhibited` capture such a store adds 29 cycles to
-    /// a pass when the data ERAT holds both blocks.
+    /// [`k::PPU_STORE_DRAIN_CYCLES`] more. The `ppu_issue_derat_inhibited`
+    /// capture checks the hold.
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `Caching-inhibited accesses`.
     pub(crate) fn store(&mut self, t: u64) {
         self.held = self.data > t;
         self.fenced = self.held && self.release != self.data;

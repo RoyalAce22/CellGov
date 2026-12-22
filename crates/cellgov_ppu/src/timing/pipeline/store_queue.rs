@@ -73,13 +73,6 @@ pub(super) fn hold_stwu_address(c: &mut Core, op: &Op, split_end: u64) {
 /// [CBE-Handbook p:795 s:C.3.5] a `sync` or an `lwsync` at the bottom of
 /// the store queue waits for the L2's `sync_done` signal.
 ///
-/// The `ppu_issue_sync_sibling` capture shows the wait for the sibling's
-/// tasks. Its timed thread does no load or store. In cycles an iteration:
-/// - a `sync` and 256 `addi` take 3072 beside a sibling whose `dcbf` and
-///   stores miss the L2, and 963 beside a sibling of `addi`;
-/// - the 256 `addi` with no `sync` take 723 and 738 beside the same
-///   siblings.
-///
 /// The model sees at most one task of each machine of the sibling, so
 /// its `sync` waits less than the console's.
 ///
@@ -87,10 +80,9 @@ pub(super) fn hold_stwu_address(c: &mut Core, op: &Op, split_end: u64) {
 /// to a read-and-claim state machine is complete when that machine
 /// completes it.
 ///
-/// In the `ppu_issue_store_miss_barriers` capture, a store miss adds
-/// about 325 cycles to a `sync` and none to an `lwsync`.
-///
 /// [`PPU_DCBF_MISS_QUEUE_CYCLES`]: k::PPU_DCBF_MISS_QUEUE_CYCLES
+///
+/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `Storage barriers`.
 pub(super) fn barrier_start(tables: &Tables, t: u64, barrier: Barrier) -> u64 {
     match barrier {
         Barrier::Sync => t
@@ -145,23 +137,15 @@ impl Tables {
 /// task apart from the six records (`spare_free`), so each touch still
 /// running keeps its record.
 ///
-/// So the seventh task of a run waits for the first, and so does a task
-/// one L2 set stride after the one before it. The
-/// `ppu_issue_store_miss_machines` console capture shows both waits for
-/// store misses. A `sync` after the seventh and the thirteenth line of a
-/// run takes one more fetch. After a pair in one class it takes one more
-/// than after a pair in two. The `ppu_issue_store_hit_machines` capture
-/// shows the same step at the seventh and the thirteenth `dcbf` of a line
-/// the L2 does not hold. The `ppu_issue_flush_miss_machines` capture shows
-/// two more waits of a store miss, with no `sync` between:
-/// - it waits for the machine of such a `dcbf` before it, when the store's
-///   line is in the `dcbf`'s congruence class;
-/// - it waits for a free machine when the `dcbf` instructions hold all six.
+/// The seventh task of a run waits for the first, and so does a task one
+/// L2 set stride after the one before it.
 ///
 /// [CBE-Handbook p:143 s:6.1.5.6] the L2 has six read-and-claim state machines, and two of them never work on one congruence class at once.
 /// [CBE-Handbook p:140 s:6.1.5.1] the L2 has a real-address index.
 ///
 /// It returns the cycle the task starts.
+///
+/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L2 read-and-claim machines`.
 pub(super) fn claim_rc_machine(
     tables: &mut Tables,
     last: u64,
@@ -223,19 +207,8 @@ fn hold_requests(tables: &mut Tables, full: bool, start: u64) {
 /// line for a store in its line's L2 congruence class
 /// ([`class_store_free`]). The request waits at the head of the queue for
 /// that store, so the requests behind it wait too, and the next one goes
-/// a request's length after it. A wait for a `dcbf` holds no request. In
-/// the `ppu_issue_flush_miss_machines` capture, a `sync` between six
-/// `dcbf` and six store misses to the same lines costs 260 cycles an
-/// iteration. With a hold behind each `dcbf`, the issue model's cost
-/// falls to 112.
-///
-/// No capture shows a longer hold. With any instruction between a
-/// `sync` and the stores, a store miss behind such a wait adds:
-/// - 26 to 52 cycles per iteration in the `ppu_issue_store_class_sep`
-///   capture;
-/// - 7 to 35 in the `ppu_issue_store_class_lockstep` capture. When the
-///   wait is for the sibling's store, it adds 27 to 48, and that wait
-///   holds no request here either.
+/// a request's length after it. A wait for a `dcbf` or for a sibling's
+/// store holds no request.
 ///
 /// The cost of a pair in a class right after its `dcbf` is the class's
 /// own window ([`close_flushed_classes`]).
@@ -246,6 +219,8 @@ fn hold_requests(tables: &mut Tables, full: bool, start: u64) {
 /// first out. It sometimes does not dispatch until a read-and-claim
 /// machine completes a previous store, because no two machines work on
 /// one congruence class at once.
+///
+/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L2 read-and-claim machines`.
 fn hold_queue(tables: &mut Tables, class: bool, start: u64) {
     if class {
         let resumes = start + k::PPU_L2_MISS_REQUEST_CYCLES;
@@ -275,19 +250,14 @@ pub(super) fn note_sync_flush(tables: &mut Tables, ra: u64, modified: bool) {
 /// last `dcbf` before the `sync`, a store miss that issues within
 /// [`PPU_DCBF_CLASS_PAIR_RACE_CYCLES`] of `back` takes the class first.
 ///
-/// The documents name no such window. [CBE-Handbook p:143 s:6.1.5.6] a
-/// castout machine can still work after its read-and-claim machine
-/// finishes. In the `ppu_issue_store_class_sep` capture, a pair of store
-/// misses in one class right after its flush runs 135 to 176 cycles an
-/// iteration faster than with any instruction between. In the
-/// `ppu_issue_store_class_race` capture it runs fast after a flush of A,
-/// B, A' and slow after A, A', B. The `ppu_issue_store_class_flush_count`
-/// capture shows the same behind six more `dcbf` of other classes, and the
-/// `ppu_issue_store_class_barrier_kind` capture shows that an `lwsync`, an
-/// `eieio` or no barrier in place of the `sync` closes no class.
+/// The documents name no such window. The console captures of store
+/// pairs in one class time it. An `lwsync`, an `eieio` or no barrier in
+/// place of the `sync` closes no class.
 ///
 /// [`PPU_DCBF_CLASS_PAIR_BUSY_CYCLES`]: k::PPU_DCBF_CLASS_PAIR_BUSY_CYCLES
 /// [`PPU_DCBF_CLASS_PAIR_RACE_CYCLES`]: k::PPU_DCBF_CLASS_PAIR_RACE_CYCLES
+///
+/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L2 read-and-claim machines`.
 pub(super) fn close_flushed_classes(tables: &mut Tables, back: u64) {
     let count = tables.sync_flush_count;
     let flushes = &tables.sync_flushes[..count.min(tables.sync_flushes.len())];
@@ -458,15 +428,11 @@ fn full_behind(tables: &Tables, at: u64) -> Option<L2TaskKind> {
 /// kind. CellGov takes the last [`PPU_STORE_MISS_FETCH_CYCLES`] of a task
 /// as its fetch.
 ///
-/// The documents give no such wait. In the `ppu_issue_load_miss_machines`
-/// capture, cycles an iteration:
-/// - a store miss alone takes 1778, and after one load or touch miss of
-///   another line about 2170;
-/// - 6 load misses take 1759, and 6 then a store miss 2086;
-/// - 8 load misses take 2046, and 8 then a store miss 2050;
-/// - a load miss alone takes 1762, and after 5 store misses 1987.
+/// The documents give no such wait.
 ///
 /// [`PPU_STORE_MISS_FETCH_CYCLES`]: k::PPU_STORE_MISS_FETCH_CYCLES
+///
+/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L2 read-and-claim machines`.
 fn fetches_done(tables: &Tables, at: u64, kinds: &[L2TaskKind]) -> u64 {
     let spare = (&tables.spare_free, &L2TaskKind::Reload);
     tables
@@ -529,21 +495,15 @@ fn first_free_for(tables: &Tables, at: u64, task: L2TaskKind) -> u64 {
 ///
 /// [CBE-Handbook p:143 s:6.1.5.6] The CIU_ModeSetup register limits the read-and-claim machines that prefetches use.
 ///
-/// CellGov still lets the touches take all six machines, because their
-/// own timing fits the `ppu_issue_touch_run_loads` and
-/// `ppu_issue_touch_flush` captures only that way. In the
-/// `ppu_issue_touch_miss_wait` capture, a load from memory after eight
-/// touches of memory lines waits for no machine.
+/// Past the limit, a load's fetch takes the machine that the limit leaves
+/// free. CellGov still lets the touches take all six machines.
 ///
 /// The limit is one setting of the L2, and
-/// [CBE-Handbook p:131 s:6.1] the two threads share the L2. In the
-/// `ppu_issue_touch_sibling_limit` capture, a load from memory with no
-/// touch before it takes about 100 cycles a pass more beside a sibling
-/// that touches memory lines than beside a sibling of `addi`. That is
-/// less than one task of a machine, so the sibling's touches leave the
-/// load a free machine.
+/// [CBE-Handbook p:131 s:6.1] the two threads share the L2.
 ///
 /// [`PPU_TOUCH_RC_MACHINES`]: k::PPU_TOUCH_RC_MACHINES
+///
+/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L2 read-and-claim machines`.
 fn touches_past_limit(tables: &Tables, at: u64) -> bool {
     let own = tables.rc_free.iter().zip(&tables.tasks);
     let sibling = tables.sibling_rc_free.iter().zip(&tables.sibling_kinds);
@@ -669,9 +629,9 @@ fn store_parts(ea: u64, len: u8) -> impl Iterator<Item = (u64, u8)> {
 
 /// Whether a store's first part at `ea` gathers into the youngest entry.
 ///
-/// It does when that entry holds bytes of the same 16-byte block. In the
-/// `ppu_issue_store_queue_drain` capture, 32 `std` two to a block take 90
-/// cycles an iteration, and 32 `std` one to a block take 253.
+/// It does when that entry holds bytes of the same 16-byte block.
+///
+/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The store queues`.
 fn gathers(tables: &Tables, ea: u64) -> bool {
     let youngest = &tables.stores[(tables.next_store + PENDING_ENTRIES - 1) % PENDING_ENTRIES];
     youngest.mask != 0 && youngest.block == block_of(ea)
@@ -690,12 +650,12 @@ fn new_entries(tables: &Tables, ea: u64, len: u8) -> usize {
 /// - while the pending entries are full, until the oldest entry writes
 ///   its bytes into the cache.
 ///
-/// No entry is lost. In the `ppu_issue_store_queue_full` capture, 16
-/// `std` and a load of the first one's bytes take 49 cycles an iteration.
-/// With 17 `std` they take 52, so the load still waits for its store.
+/// No entry is lost, so a load still waits for its store.
 ///
 /// [CBE-Handbook p:762 s:A.7.4] a load that hits the store queue waits
 /// until the store has written its data into the cache.
+///
+/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The store queues`.
 pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
     let new = new_entries(tables, ea, len);
     let slot = (0..new.min(k::PPU_STORE_QUEUE_ENTRIES))
@@ -723,10 +683,7 @@ pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
 ///
 /// An entry keeps the bytes its stores wrote, so a load waits only for
 /// the bytes it reads. When a store gathers into an entry that wrote its
-/// bytes into the cache, the entry drops those bytes. In the
-/// `ppu_issue_store_gather_hit` capture, an `stw`, 96 `addi`, an `stw` to
-/// the same block and a load of the first word take 100 cycles an
-/// iteration. With the second `stw` to another line they take 103.
+/// bytes into the cache, the entry drops those bytes.
 ///
 /// Each entry takes a slot of the store queue until it leaves, and
 /// pends until it writes its bytes into the cache. The entries of one
@@ -746,31 +703,30 @@ pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
 /// [`PPU_L2_REQUEST_CYCLES`]: k::PPU_L2_REQUEST_CYCLES
 ///
 /// A store to a line the L2 does not hold completes when the L2 has that
-/// line from memory, [`PPU_STORE_MISS_FETCH_CYCLES`] after the cycle the
-/// L2 takes the store's request or after a read-and-claim machine is free
-/// and no machine works on the line's L2 congruence class, whichever is
-/// later. The fetch also waits for each fetch for a load or a touch that
-/// started by the cycle the L2 takes the store's request
-/// ([`fetches_done`]). An older load's fetch that waits for a machine
-/// past that cycle holds no store.
-/// A store that crosses into a second line the L2 does not hold takes a
-/// second machine, in that line's class. In the
-/// `ppu_issue_store_cross_machines` capture, a `sync` after 4 such stores
-/// waits a round more than after 3, as after 8 store misses of one line
-/// each. The entries keep their drain times. The request
-/// takes its data to the L2, so it is ready from `t` as the entries are.
+/// line from memory. That is [`PPU_STORE_MISS_FETCH_CYCLES`] after the
+/// latest of:
+/// - the cycle the L2 takes the store's request;
+/// - the cycle a read-and-claim machine is free and no machine works on
+///   the line's L2 congruence class;
+/// - the end of each fetch for a load or a touch that started by the
+///   cycle the L2 takes the store's request ([`fetches_done`]);
+/// - the end of the window in which a `sync` keeps the line's class
+///   closed after two `dcbf` of modified lines in it
+///   ([`close_flushed_classes`]).
+///
+/// An older load's fetch that waits for a machine past the cycle the L2
+/// takes the store's request holds no store. A store that crosses into a
+/// second line the L2 does not hold takes a second machine, in that
+/// line's class. The entries keep their drain times. The request takes
+/// its data to the L2, so it is ready from `t` as the entries are.
+///
 /// When every read-and-claim machine is busy at the cycle the fetch can
-/// start, after those load and touch fetches, the fetch takes more
-/// ([`store_miss_wait`]), and the thread's next store or `dcbf` waits for
-/// the fetch to start ([`hold_requests`]). When the fetch waits for this
-/// thread's fetch for a store in its line's congruence class, the L2
-/// store queue holds the requests behind it ([`hold_queue`]). A wait for
-/// a `dcbf` holds no request, and a wait for a sibling's store holds none
-/// either. [CBE-Handbook p:131 s:6.1] The two threads share the L2 store
-/// queue, but in the `ppu_issue_store_class_lockstep` capture a store
-/// miss behind a wait for the sibling's store adds no hold. The fetch
-/// also waits while a `sync` keeps the line's class closed after two
-/// `dcbf` of modified lines in it ([`close_flushed_classes`]).
+/// start, the fetch takes more ([`store_miss_wait`]). The thread's next
+/// store or `dcbf` then waits for the fetch to start ([`hold_requests`]).
+/// When the fetch waits for this thread's fetch for a store in its line's
+/// congruence class, the L2 store queue holds the requests behind it
+/// ([`hold_queue`]). A wait for a `dcbf` holds no request, and a wait for
+/// a sibling's store holds none either.
 ///
 /// [`PPU_STORE_MISS_FETCH_CYCLES`]: k::PPU_STORE_MISS_FETCH_CYCLES
 ///
@@ -778,10 +734,8 @@ pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
 ///
 /// When `inhibited` is true, the store changes no cache tag and fetches
 /// no line. It holds the next caching-inhibited load ([`Ncu::store`]).
-/// A `sync` waits for the store's own EIB operation, but the documents
-/// do not give its time. In the `ppu_issue_inhibited_store_done`
-/// capture, a store of RSX local memory adds 146 cycles to a `sync` after
-/// it, which the `sync` waits for ([`Ncu::store_done`]).
+/// A `sync` waits for the store's own EIB operation
+/// ([`Ncu::store_done`]), but the documents do not give its time.
 ///
 /// [`Ncu::store`]: crate::timing::ncu::Ncu::store
 /// [`Ncu::store_done`]: crate::timing::ncu::Ncu::store_done
@@ -795,6 +749,8 @@ pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
 /// the op go.
 ///
 /// [CBE-Handbook p:756 s:A.6.2] Figure A-3 sends the LSU part of a VXU or FPU store from IU issue, beside the VSU issue queue.
+///
+/// Facts: `docs/reference/facts/hw/ppu_storage.md`, sections `The store queues`, `The L2 read-and-claim machines` and `Caching-inhibited accesses`.
 #[inline]
 pub(super) fn queue_store(
     tables: &mut Tables,
@@ -832,9 +788,8 @@ pub(super) fn queue_store(
     // store queue that takes each CIU request unloads first in,
     // first out. The interval between two entries of one store
     // is fitted to the `ppu_issue_multiple` capture. Each store
-    // starts its own chain: in the `ppu_issue_load_hit_store`
-    // capture, a store to the loaded line after three stores to
-    // other lines takes as long as that store alone.
+    // starts its own chain.
+    // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The store queues`.
     let first = t + u64::from(op.span.saturating_sub(1)) + k::PPU_LOAD_HIT_STORE_CYCLES;
     let (mut done, mut leaves) = (first, first);
     let gather = gathers(tables, ra);

@@ -14,14 +14,11 @@ use cellgov_ps3_abi::hw::ppu_issue as k;
 /// stall, and toward the multiply hold a sibling repeats.
 ///
 /// [CBE-Handbook p:301 s:10.2.3.1] an instruction that depends on a
-/// divide in progress is a very long-latency stall condition. The captures
-/// below are the evidence that the sibling waits through it.
+/// divide in progress is a very long-latency stall condition. The
+/// `ppu_issue_shared` and `ppu_issue_chain` captures show that the sibling
+/// waits through it, whatever the instructions between the divides.
 ///
-/// The `ppu_issue_shared` capture: a sibling of divides adds about 13
-/// cycles to each of a thread's instructions, and one of dependent
-/// `mulld` about 5. The `ppu_issue_chain` capture's sibling runs one
-/// `divd` to each `bdnz`, and still adds 13 or more: the divide's cycles
-/// count, whatever the instructions between.
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
 pub(super) fn divides(op: &Op) -> bool {
     let long = matches!(op.kind, Kind::Unpipelined(cycles) if u64::from(cycles) > k::PPU_MULLD_LATENCY_CYCLES);
     long && op.units & (unit::FXU | unit::VSU1 | unit::VSU2) != 0
@@ -48,15 +45,9 @@ fn issues_alone_for_long(op: &Op) -> bool {
 /// causes a stall after issue. The recording forms run as microcode.
 ///
 /// Beside a sibling of divides or square roots a multiply waits
-/// [`PPU_SMT_SHARED_STALL_CYCLES`] and then this hold again. In the
-/// `ppu_issue_multiply` capture, beside dependent `divd` or `fdiv`, the
-/// slowest run of each multiply chain waits 23 to 33 cycles an
-/// instruction past the chain alone. Beside `fdiv` the means are 22 for
-/// `mulli` and 25 to 27 for `mullw`, `mulhw` and `mulld`; beside `divd`,
-/// 24 to 26 for those three, and 10 for `mulli`, whose runs spread from
-/// 1 to 27. Beside a microcoded `lha` sibling a `mulli` waits 14.8 to
-/// 16.2 cycles in the `ppu_issue_shared` capture, and its `add`, `addi`
-/// and `ld` chains 12.5 to 14.4.
+/// [`PPU_SMT_SHARED_STALL_CYCLES`] and then this hold again.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
 ///
 /// [`PPU_SMT_SHARED_STALL_CYCLES`]: k::PPU_SMT_SHARED_STALL_CYCLES
 fn multiply_hold(op: &Op) -> Option<u64> {
@@ -75,10 +66,12 @@ fn multiply_hold(op: &Op) -> Option<u64> {
 /// `own_vscr` marks this thread's own `mtvscr` or a wait at its own
 /// `mtvscr` fence. `own_wait` is the cycles `op` already waits past its
 /// in-order floor and its fetch.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
 pub(super) fn sibling_stall(op: &Op, s: &PpeIssuePressure, own_vscr: bool, own_wait: u64) -> u64 {
     // [CBE-Handbook p:301 s:10.2.3.1] the sibling's stalls at IS2
-    // stall this thread too. In the `ppu_issue_units` capture the
-    // younger of a pair waits the stall as well.
+    // stall this thread too. The younger of a pair waits the stall as
+    // well.
     let stalled = match multiply_hold(op) {
         Some(hold) => {
             u64::from(s.multiply_cycles) + (hold * u64::from(s.multiply_hold_share) + 128) / 256
@@ -87,22 +80,14 @@ pub(super) fn sibling_stall(op: &Op, s: &PpeIssuePressure, own_vscr: bool, own_w
         None => u64::from(s.cycles),
     };
     // A sibling's `mtvscr` stall overlaps this thread's own `mtvscr`
-    // and its wait at its own fence. The `ppu_issue_vscr_smt` capture
-    // times a loop of an `mtvscr` and four `vaddubm` beside a sibling of
-    // `mtvscr`. On the mean of five runs, the model with the overlap lies
-    // 22% over the console, and with no overlap 37% over.
+    // and its wait at its own fence.
     if own_vscr {
         return stalled;
     }
     // Each instruction waits the sibling's drain at IS2. A VSU instruction
     // waits it only past its own wait at issue: for its operands, its
-    // unit, or an older `mfvscr` or drain. In the
-    // `ppu_issue_vscr_smt_runs` capture the sibling runs an `mtvscr` and
-    // seven `vaddubm`. Beside it, 8 independent `vaddubm` take 63.54 cycles
-    // an iteration on the median shared run, and 8 `li` take 57.84. In the
-    // `ppu_issue_vscr_smt` capture 8 dependent `fadd` beside that sibling
-    // take 117.40. A store waits all of the drain and only a share of the
-    // `mtvscr` stall (the `ppu_issue_vscr_smt_drain` capture).
+    // unit, or an older `mfvscr` or drain. A store waits all of the drain
+    // and only a share of the `mtvscr` stall.
     let drain = if issues_to_vsu(op) {
         u64::from(s.drain_cycles).saturating_sub(own_wait)
     } else {
@@ -159,31 +144,15 @@ pub(super) fn weigh_over(share: u32, w: u64, counts: bool, window: u64) -> u32 {
 /// - the cycle a flush or store-back finishes with its line. No capture
 ///   times one whose busy time outlasts the stalls after it.
 ///
-/// The console captures show the delay:
-/// - `ppu_issue_units`: a dependent `fadd` with an independent `addi`
-///   after each waits its latency and both stalls.
-/// - `ppu_issue_miss`: an L2 miss beside an `fdiv` sibling waits out
-///   the stall of every instruction after it, about 40 cycles each
-///   there, past the model's own stall.
-/// - `ppu_issue_stall_release`, beside an `fdiv` sibling: a load of
-///   bytes a store just queued costs more over a load of another line
-///   than it does alone. This is also true with four `addi` between the
-///   two, whose stalls outlast the store's write when that write does
-///   not move.
-/// - `ppu_issue_stall_release`, beside an `fdiv` sibling: a `divd` with
-///   four independent loads after it costs most of what it costs alone
-///   over an `addi` with the same loads. The loads' stalls outlast the
-///   divide when its release does not move.
-/// - `ppu_issue_stall_pending`, beside an `fdiv` sibling, in the fastest
-///   runs: a touch, 8 `addi` and a load of the touched line take 172
-///   cycles an iteration more than alone. An `mtvscr`, 8 `addi` and a
-///   `vaddubm` take 88.69 cycles more than the same loop with no `addi`
-///   there.
+/// The `ppu_issue_units`, `ppu_issue_miss`, `ppu_issue_stall_release` and
+/// `ppu_issue_stall_pending` captures show the delay.
 ///
 /// While a sibling's divides stall the shared issue point back to back,
 /// the thread's dispatch groups wait the window apart
 /// ([`PpeIssuePressure::window_cycles`]). The thread then waits no stall,
 /// so no pending time moves.
+///
+/// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
 #[inline]
 pub(super) fn stretch_pending(c: &mut Core, tables: &mut Tables, began: u64, stalled: u64) {
     if stalled == 0 {
@@ -278,10 +247,8 @@ pub(super) fn note_pressure(
     c.kernel_share = weigh_over(c.kernel_share, own, false, KERNEL_WINDOW_CYCLES);
     // An `mtvscr` that drains its own thread's held vector work leaves the
     // sibling most of its issue slots, so the drain counts in a share of
-    // its own (`PPU_SMT_MTVSCR_DRAIN_STALL_SHARE`). In the
-    // `ppu_issue_vscr_smt` capture a sibling of an `mtvscr` and seven
-    // `vaddubm` slows a `vaddubm` chain from 17.9 to 61.4 cycles, and one
-    // of back-to-back `mtvscr` to 220.
+    // its own (`PPU_SMT_MTVSCR_DRAIN_STALL_SHARE`).
+    // Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
     let queued = queued.min(own);
     let vscr = op.kind == Kind::VscrWrite;
     c.vscr_share = weigh(c.vscr_share, queued, false);

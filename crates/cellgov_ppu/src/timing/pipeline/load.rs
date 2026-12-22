@@ -76,13 +76,8 @@ impl PpeTiming {
     /// [`k::PPU_INHIBITED_LOAD_USE_CYCLES`].
     ///
     /// A caching-inhibited load also waits for the last line that a touch
-    /// brings. In the `ppu_issue_touch_inhibited_count` capture, a load of
-    /// RSX local memory costs 489 to 523 cycles more after 1, 2 or 4
-    /// touches of memory lines. After 8 touches and 200 independent
-    /// instructions it costs 727 more. In the
-    /// `ppu_issue_touch_inhibited_wait` capture, it costs 940 more after 8
-    /// touches. A cacheable load of a line in another set waits for none of
-    /// their lines, only for the last touch to take its request.
+    /// brings. A cacheable load of a line in another set waits for none of
+    /// the touches' lines, only for the last touch to take its request.
     ///
     /// [CBE-Handbook p:134 s:6.1.2.2] The CIU sends an access to the NCU or to the L2 by the page's I bit.
     /// [CBE-Handbook p:208 s:8.4.1.1] A caching-inhibited load is an EIB operation of the instruction's own length.
@@ -93,10 +88,7 @@ impl PpeTiming {
     ///
     /// [CBE-Handbook p:757 s:A.6.2] A VXU or FPU load goes to the LSU for the L1 at issue, and its data waits in a load target buffer until the VSU issue queue issues the load.
     ///
-    /// The `ppu_issue_vscr_miss` capture shows that a miss does not hide
-    /// the queue's wait. An `mtvscr` before an `lfd` or `lvx` in a pointer
-    /// chase adds 55 to 58 cycles an iteration when each load misses the
-    /// L2, and 59 to 60 when each load hits the L1.
+    /// A miss does not hide the queue's wait.
     ///
     /// A cacheable load that misses the data ERAT ([`Self::translate`])
     /// starts that many cycles later when the L1 or the L2 holds its line.
@@ -108,10 +100,12 @@ impl PpeTiming {
     ///
     /// [`k::PPU_DERAT_MISS_CYCLES`] gives the evidence.
     ///
-    /// A caching-inhibited load takes [`k::PPU_INHIBITED_LOAD_USE_CYCLES`].
-    /// It issues when the NCU lets it go ([`Ncu::issue`]).
+    /// A caching-inhibited load issues when the NCU lets it go
+    /// ([`Ncu::issue`]).
     ///
     /// [`Ncu::issue`]: crate::timing::ncu::Ncu::issue
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `Caching-inhibited accesses`; `docs/reference/facts/hw/ppu_timing.md`, section `The VSU issue queue`.
     pub(super) fn load(
         &mut self,
         t: u64,
@@ -186,11 +180,10 @@ impl PpeTiming {
         // sector is flushed, refetched and split into microcode, so the
         // instructions after it issue again behind it.
         //
-        // The flush comes after the load's wait for its L1 set. In the
-        // `ppu_issue_touch_set_split` capture the sector costs a load
-        // behind 2 touches of its set 85 cycles more than it costs one
-        // that waits for no set. That load misses the L1, so the hold past
-        // its data below comes later than this floor and carries the wait.
+        // The flush comes after the load's wait for its L1 set. When the
+        // load misses the L1, the hold past its data below comes later
+        // than this floor and carries the wait.
+        // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `L1 sectors`.
         let split = sector_split_cycles(op, ra, len, class);
         if split != 0 && start + split > c.floor {
             c.floor = start + split;
@@ -221,13 +214,12 @@ impl PpeTiming {
         // for its L1 set.
         //
         // In a chase through memory in line order, the ERAT holds the
-        // load's block. There a touch and then a load of its line take
-        // 420.2 cycles per load in the `ppu_issue_touch_reload` capture, and
-        // 420.5 in `ppu_issue_touch_again`, about the trip of
-        // `k::PPU_MEMORY_LOAD_ERAT_HIT_CYCLES`.
+        // load's block, and a touch and then a load of its line take
+        // about the trip of `k::PPU_MEMORY_LOAD_ERAT_HIT_CYCLES`.
         //
         // [CBE-Handbook p:146 s:6.1.6.2] by default, data prefetch has the
         // lowest priority of any queue in the load subunit.
+        // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The data prefetch engine`.
         let arrival = arrival.min(start + micro + memory_trip);
         let waits = arrival > data;
         let (data, addr) = (data.max(arrival), addr.max(arrival));
@@ -246,17 +238,12 @@ impl PpeTiming {
         }
         // The microcode merges the parts of a split load that misses the
         // L1 only when its data arrives. So the instructions after it wait
-        // for that data and for their refetch. In the
-        // `ppu_issue_load_cross_machines` capture, independent `ld` that
-        // each cross into a second line the L2 does not hold take one
-        // trip to memory each.
+        // for that data and for their refetch.
         //
         // A load of a line that a touch has in flight waits for the line
         // and holds the instructions after it the same way, and so does a
-        // load that a store forwards to. In the `ppu_issue_load_cross_hold` capture the first costs
-        // the sector 336 cycles an iteration in a loop of 128 `addi` after
-        // a touch of a memory line, and the model gives 320. A forwarded
-        // load costs 202 to 216, and the model gives 93.
+        // load that a store forwards to.
+        // Facts: `docs/reference/facts/hw/ppu_storage.md`, section `L1 sectors`.
         let held = data + k::PPU_SECTOR_CROSS_MISS_REFETCH_CYCLES;
         if split != 0 && (miss_lat.is_some() || waits) && held > c.floor {
             c.floor = held;
@@ -291,17 +278,11 @@ fn is_update_target(op: &Op, r: u8) -> bool {
 ///
 /// [CBE-Handbook p:762 s:A.7.4] A load that hits a store still in the store queue waits until the store has written its data into the cache, and is then recycled.
 ///
-/// The same note says the PPU recycles the load after all older
-/// stores complete. The load waits only for the entries it overlaps:
-/// - In the `ppu_issue_multiple` capture an `lwz` of the first word
-///   of an 8-word `stmw` takes 71 cycles an iteration. A wait for
-///   the second entry too gives 100.
-/// - In the `ppu_issue_load_hit_store` capture three stores to
-///   other lines before or after the store to the loaded line add
-///   at most 3 cycles to a 46-cycle chain.
-/// - In the `ppu_issue_store_gather_hit` capture a load of bytes in
-///   a stored 16-byte block that no store wrote takes 8 cycles an
-///   iteration, as a load of a line no store writes does.
+/// The same note says the PPU recycles the load after all older stores
+/// complete. CellGov's load waits only for the entries it overlaps, as
+/// the console captures show.
+///
+/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The store queues`.
 fn recycle_cycle(stores: &[Queued], t: u64, op: &Op, ra: u64, end: u64) -> Option<u64> {
     stores
         .iter()
@@ -333,12 +314,9 @@ fn recycle_cycle(stores: &[Queued], t: u64, op: &Op, ra: u64, end: u64) -> Optio
 /// across two such lines takes two machines, and a first line the L2
 /// holds takes none.
 ///
-/// The `ppu_issue_load_cross_class` capture shows each wait. A load of a
-/// line in the class of either line of an `ld` across two missing lines
-/// makes the `sync` after them wait for a second fetch. With the first
-/// line in the L2, only a load in the second line's class does.
-///
 /// [CBE-Handbook p:140 s:6.1.5.1] Each entry of the L2's read-and-claim queue holds one 128-byte cache line.
+///
+/// Facts: `docs/reference/facts/hw/ppu_storage.md`, section `The L2 read-and-claim machines`.
 fn load_lines(
     tables: &mut Tables,
     t: u64,

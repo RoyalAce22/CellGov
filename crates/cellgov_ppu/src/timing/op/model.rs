@@ -434,12 +434,13 @@ impl Op {
     /// Marks a divide whose back-to-back runs space a sibling's dispatch
     /// groups.
     ///
-    /// The `ppu_issue_fdiv_window` and `ppu_issue_divide_window_forms`
-    /// captures time the window beside back-to-back `fdiv` and `fsqrt`.
-    /// Beside back-to-back `fdivs` and `fsqrts`, the loops keep no such
-    /// window. Beside back-to-back `divd`, the runs of the second capture
-    /// keep it, but the longer runs of `ppu_issue_loop_shape` keep less.
-    /// So the model marks no fixed-point divide.
+    /// The model marks `fdiv` and `fsqrt` only. The `ppu_issue_fdiv_window`
+    /// and `ppu_issue_divide_window_forms` captures time the window beside
+    /// back-to-back runs of these two. Back-to-back `fdivs` and `fsqrts`
+    /// keep no such window. Back-to-back `divd` keep less of it in longer
+    /// runs, so the model marks no fixed-point divide.
+    ///
+    /// Facts: `docs/reference/facts/hw/ppu_timing.md`, section `The two hardware threads`.
     pub(super) fn spacing_sibling(mut self) -> Self {
         self.spaces_sibling = true;
         self

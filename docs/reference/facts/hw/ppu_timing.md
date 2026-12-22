@@ -29,6 +29,9 @@ gives the form of a page.
 | IB1 loads the instruction buffer and IB2 unloads it. | [CBE-Handbook p:754 s:A.6.1] |
 | Decode takes ID1 to ID3, and issue takes IS1 to IS2. | [CBE-Handbook p:755 s:A.6.1] |
 | Eight compares, each with a `bne` that falls through, and the loop's `bdnz` take 39.1 cycles per iteration. | `ppu_issue_timing` |
+| Eight `cmpwi; beq` or `cmpw; beq` taken to the next instruction, and the loop's `bdnz`, take 38 to 52 cycles per iteration. | `ppu_issue_quickened_forms` |
+| Eight `cmpwi; bne` that fall through, and the loop's `bdnz`, take 40 to 48 cycles per iteration. | `ppu_issue_quickened_forms` |
+| With each such `beq` timed as a predicted-taken fetch, the issue model gives 72 cycles for that loop. | `ppu_issue_quickened_forms` |
 
 ## The fixed-point unit
 
@@ -42,6 +45,7 @@ gives the form of a page.
 | An `mfxer` and eight `li` take 34.77 cycles per iteration. | `ppu_issue_mfxer` |
 | Eight `mftb` to one register and their `bdnz` take 365.6 cycles per iteration. | `ppu_issue_table` |
 | Eight back-to-back `mftb` to eight registers read values at least one tick apart, most often one. | `ppu_timebase_reads` |
+| 32 `li` to one register take 33 cycles per iteration, as 32 `li` to eight registers do. | `ppu_issue_mfvscr_younger` |
 
 ## The branch unit
 
@@ -61,12 +65,16 @@ gives the form of a page.
 | An `mfvscr` after an `stfd` takes 13 cycles per iteration more than after an `std`. | `ppu_issue_fp_store_drain` |
 | An `mffs`, 16 `li` and an `fadd` take 44.00 cycles per iteration. | `ppu_issue_mffs_gap` |
 | 16 `li`, an `fadd` and an `mffs` take 42.00 cycles per iteration. | `ppu_issue_mffs_gap` |
-| An `stfd` in place of the `fadd` takes the same cycles per iteration. | `ppu_issue_mffs_stfd` `ppu_issue_mffs_far` |
+| An `stfd` in place of the `fadd` takes the same cycles per iteration, at every distance from the `mffs` and at either word. | `ppu_issue_mffs_stfd` `ppu_issue_mffs_far` |
 | A loop of an `mffs`, one or eight `li`, a `b` and an `fadd` takes 40.00 cycles per iteration when the branch target is at an odd word. | `ppu_issue_mffs_odd_target` |
 | A loop of an `mffs`, a `b` and a `vaddubm` takes 40.00 cycles per iteration when the branch target is at an odd word. | `ppu_issue_mffs_odd_target` |
 | With the branch target at an even word, each of those loops takes 32.00 to 37.00 cycles per iteration. | `ppu_issue_mffs_odd_target` |
 | An `mfvscr` in place of the `mffs` takes 42.00 cycles per iteration at either word. | `ppu_issue_mffs_odd_target` |
 | An `mffs` and an `fadd` or a `vaddubm` two or three instructions after it take 32.00 or 33.00 cycles per iteration. | `ppu_issue_mffs_gap` `ppu_issue_mffs_odd_target` |
+| An `mffs` after 32 `li` takes 33.00 cycles per iteration, one cycle per instruction. | `ppu_issue_store_drain_distance` |
+| An `mffs` and an `fadd` in one pair take 61.00 cycles per iteration. | `ppu_issue_mffs_gap` |
+| The same two words across a pair boundary take 31.00 cycles per iteration. | `ppu_issue_mffs_align` |
+| A loop of a floating-point store and an `mfvscr` takes 53.00 cycles per iteration. | `ppu_issue_fp_store_drain` `ppu_issue_fp_store_vscr` |
 
 ## The VSU issue queue
 
@@ -79,6 +87,8 @@ gives the form of a page.
 | The same loop takes 40.1 cycles per iteration for N = 8, 48.2 for N = 10 and 75.8 for N = 16. | `ppu_issue_viq_depth` |
 | Past N = 7, each divide adds about one divide latency to the sibling's round. | `ppu_issue_viq_depth` |
 | With an `addi` after each `fdiv`, the loop slows from N = 5, at 39.25 cycles per iteration, and by about 4.5 cycles for each divide more. | `ppu_issue_viq_spaced` |
+| A sibling's round of divides and the work between them takes 300 to 1250 cycles. | `ppu_issue_viq_depth` |
+| An `mtvscr` before an `lfd` or `lvx` in a pointer chase adds 55 to 58 cycles per iteration when each load misses the L2, and 59 to 60 when each load hits the L1. | `ppu_issue_vscr_miss` |
 
 ## The VSCR moves
 
@@ -101,6 +111,7 @@ gives the form of a page.
 | An `mfvscr`, 16 `li` and two `std` to two doublewords take 52.00 cycles per iteration. | `ppu_issue_mfvscr_stores` |
 | A loop of one `mtvscr` takes 42.54 cycles per iteration, and 42.23 with four `addi` after it. | `ppu_issue_vscr` |
 | An `mtvscr` and four independent `vaddubm` take 63.40 cycles per iteration. | `ppu_issue_vscr` |
+| A loop of `mtvscr; vaddubm` takes 58 cycles per iteration, alone or with up to 32 `addi` after it. | `ppu_issue_vscr_queue` |
 
 ## Microcode
 
@@ -159,6 +170,33 @@ gives the form of a page.
 | A yield that does not switch threads takes 1444 cycles alone and 1811 beside a sibling of `addi`. | `ppu_lv2_call_sibling` |
 | The cheapest LV2 call takes 1670 cycles beside a sibling that makes the same call, and 1688 beside one that yields. | `ppu_lv2_call_sibling` |
 | A yield that does not switch threads takes 2689 cycles beside a sibling that makes the cheapest call, and 2535 beside one that yields. | `ppu_lv2_call_sibling` |
+| Each `mulli` beside a sibling of `lha` waits 14.8 to 16.2 cycles, more than any other chain beside that sibling. | `ppu_issue_shared` |
+| A lower-priority thread beside a dependent chain issues about once for each of the chain's instructions, though the chain cannot use the slots between them. | `ppu_issue_sibling` |
+| A sibling of an `mtvscr` and seven `vaddubm` keeps 0.33 of its rate beside a chain of an `mtvscr` and four `vaddubm`, and 0.40 beside eight dependent `fadd`. | `ppu_issue_vscr_smt` |
+| Without the wait behind the sibling's VSU work, the issue model gives 0.45 and 0.66 for those two rates, and with it 0.37 and 0.37. | `ppu_issue_vscr_smt` |
+| With `PPU_SMT_MTVSCR_STALL_CYCLES`, the issue model times the eight chains of the two captures beside a sibling of back-to-back `mtvscr` within 23% of their mean. | `ppu_issue_vscr_smt` `ppu_issue_vscr_smt_lsu` |
+| With `PPU_SMT_MTVSCR_DRAIN_STALL_SHARE`, the issue model gives 102 cycles per iteration for the 16 `addi` beside a sibling of an `mtvscr` and seven `vaddubm`, and with no drain share 47. | `ppu_issue_vscr_smt` |
+| With all of `PPU_SMT_MTVSCR_DRAIN_STALL_SHARE` on each store, the issue model gives 52.8 cycles per iteration for the 8 `stw` beside that sibling, and with `PPU_SMT_MTVSCR_STORE_STALL_SHARE` of it 30.7. | `ppu_issue_vscr_smt_drain` |
+| Beside a sibling that runs one `divd` to each `bdnz`, each of a thread's instructions still waits 13 cycles or more. | `ppu_issue_chain` |
+| Beside a sibling of dependent `divd` or `fdiv`, the slowest run of each multiply chain waits 23 to 33 cycles per instruction past the chain alone. | `ppu_issue_multiply` |
+| Beside an `fdiv` sibling, the mean wait is 22 cycles per instruction for `mulli`, and 25 to 27 for `mullw`, `mulhw` and `mulld`. | `ppu_issue_multiply` |
+| Beside a `divd` sibling, the mean wait is 24 to 26 cycles per instruction for `mullw`, `mulhw` and `mulld`, and 10 for `mulli`. | `ppu_issue_multiply` |
+| The runs of the `mulli` chain beside `divd` spread from 1 to 27 cycles of wait. | `ppu_issue_multiply` |
+| Beside a busy sibling, the younger instruction of a pair also waits the sibling's stall. | `ppu_issue_units` |
+| Beside a busy sibling, a dependent `fadd` with an independent `addi` after each waits its latency and both stalls. | `ppu_issue_units` |
+| When a sibling's `mtvscr` stall overlaps the thread's own `mtvscr`, the issue model gives a loop of an `mtvscr` and four `vaddubm` beside a sibling of `mtvscr` 22% over the console, on the mean of five runs. | `ppu_issue_vscr_smt` |
+| With no such overlap, the issue model gives that loop 37% over the console. | `ppu_issue_vscr_smt` |
+| Beside a sibling of an `mtvscr` and seven `vaddubm`, 8 independent `vaddubm` take 63.54 cycles per iteration on the median shared run, and 8 `li` take 57.84. | `ppu_issue_vscr_smt_runs` |
+| Beside a sibling of an `mtvscr` and seven `vaddubm`, 8 dependent `fadd` take 117.40 cycles per iteration. | `ppu_issue_vscr_smt` |
+| Beside a sibling of an `mtvscr` and seven `vaddubm`, a `vaddubm` chain slows from 17.9 to 61.4 cycles, and beside a sibling of back-to-back `mtvscr` to 220. | `ppu_issue_vscr_smt` |
+| Beside an `fdiv` sibling, an L2 miss waits out the stall of every instruction after it, about 40 cycles each, past the issue model's own stall. | `ppu_issue_miss` |
+| Beside an `fdiv` sibling, a load of bytes that a store just queued costs more over a load of another line than it does alone, also with four `addi` between the store and the load. | `ppu_issue_stall_release` |
+| Beside an `fdiv` sibling, a `divd` with four independent loads after it costs most of what it costs alone, over an `addi` with the same loads. | `ppu_issue_stall_release` |
+| Beside an `fdiv` sibling, in the fastest runs, a touch, 8 `addi` and a load of the touched line take 172 cycles per iteration more than alone. | `ppu_issue_stall_pending` |
+| Beside an `fdiv` sibling, in the fastest runs, an `mtvscr`, 8 `addi` and a `vaddubm` take 88.69 cycles per iteration more than the same loop with no `addi`. | `ppu_issue_stall_pending` |
+| Beside back-to-back `fdivs` or `fsqrts`, the loops keep no divide window. | `ppu_issue_divide_window_forms` |
+| Beside back-to-back `divd`, the runs of `ppu_issue_divide_window_forms` keep the divide window. | `ppu_issue_divide_window_forms` |
+| The longer runs of `ppu_issue_loop_shape` keep less of the window beside back-to-back `divd`. | `ppu_issue_loop_shape` |
 
 ## The system call path
 
