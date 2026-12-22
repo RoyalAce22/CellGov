@@ -318,6 +318,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cellgov_facts_archive"
+version = "0.0.0"
+dependencies = [
+ "cellgov_lv1_archive",
+ "cellgov_lv2_archive",
+ "cellgov_testkit",
+ "thiserror",
+]
+
+[[package]]
 name = "cellgov_float"
 version = "0.0.0"
 dependencies = [
@@ -550,6 +560,7 @@ dependencies = [
  "cellgov_effects",
  "cellgov_event",
  "cellgov_exec",
+ "cellgov_facts_archive",
  "cellgov_lv1",
  "cellgov_mem",
  "cellgov_micro_suite",

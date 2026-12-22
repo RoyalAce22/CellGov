@@ -1,0 +1,4 @@
+fact_id	citation
+hw.audio_output.av_manager_uart_syscalls	`AUDIO_PATH`
+hw.ppu.mftb_time_base_registers	[PPC-Book2 p:30 s:4.1]
+lv1.network.net_set_interrupt_status_indicator.return_slot	[OFW-4.93 lv1 a:0x3083A8]

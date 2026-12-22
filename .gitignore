@@ -80,3 +80,5 @@ docs/reference/lv1/*.db
 docs/reference/lv1/*.db-journal
 docs/reference/lv1/*.db-wal
 docs/reference/lv1/*.db-shm
+# The same for the facts archive's docs/reference/facts/sql/build.sql.
+docs/reference/facts/*.db*

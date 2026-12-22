@@ -1,0 +1,11 @@
+fact_id	tag
+hw.audio_output.av_manager_uart_syscalls	image:lv2_kernel
+hw.audio_output.av_manager_uart_syscalls	syscall:368
+hw.audio_output.av_manager_uart_syscalls	syscall:369
+hw.audio_output.av_manager_uart_syscalls	unit:audio_output
+hw.ppu.mftb_time_base_registers	topic:time_base
+hw.ppu.mftb_time_base_registers	unit:ppu
+hw.ppu.time_base_frequency	topic:time_base
+hw.ppu.time_base_frequency	unit:ppu
+lv1.network.net_set_interrupt_status_indicator.return_slot	hcall:net_set_interrupt_status_indicator
+lv1.network.net_set_interrupt_status_indicator.return_slot	image:lv1

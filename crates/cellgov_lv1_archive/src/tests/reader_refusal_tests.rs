@@ -23,7 +23,7 @@ fn readers() -> [(&'static TableSpec, Read); 4] {
 fn well_formed_cell(column: &Column) -> String {
     match column.kind {
         ColumnKind::Integer | ColumnKind::IntegerList => "1".to_string(),
-        ColumnKind::Ident | ColumnKind::Locator => "a".to_string(),
+        ColumnKind::Ident | ColumnKind::Locator | ColumnKind::Text => "a".to_string(),
         ColumnKind::VersionList => "4.93".to_string(),
         ColumnKind::Sha256 => "0".repeat(64),
         ColumnKind::Hex32 => "0x00000000".to_string(),

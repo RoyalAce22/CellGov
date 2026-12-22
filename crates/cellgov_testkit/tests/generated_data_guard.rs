@@ -9,7 +9,8 @@
 //! - a console capture under `tests/micro/*/*/ps3/`, an RPCS3 baseline
 //!   under `tests/scenario_observations/*/`, or a `.tsv` / `.csv` table
 //!   carries neither the attribute nor a named exemption;
-//! - a file in `docs/reference/lv2/` or `docs/reference/lv1/` disagrees with the owner class
+//! - a file in `docs/reference/lv2/`, `docs/reference/lv1/` or
+//!   `docs/reference/facts/` disagrees with the owner class
 //!   its archive's README gives it: a curated or attributed table carries
 //!   the attribute, or an extracted or generated one carries no decision;
 //! - a tracked text file over [`LARGE_FILE_LINES`] lines carries no
@@ -39,7 +40,11 @@ const ATTRIBUTE: &str = "linguist-generated";
 
 /// Each archive directory, whose `README.md` file table classes every
 /// file in it, with the fewest rows that table can have.
-const ARCHIVES: &[(&str, usize)] = &[("docs/reference/lv2", 101), ("docs/reference/lv1", 8)];
+const ARCHIVES: &[(&str, usize)] = &[
+    ("docs/reference/lv2", 101),
+    ("docs/reference/lv1", 8),
+    ("docs/reference/facts", 7),
+];
 
 /// Run git in the workspace root, feeding `stdin`, and return stdout.
 fn git(root: &Path, args: &[&str], stdin: &[u8]) -> Vec<u8> {

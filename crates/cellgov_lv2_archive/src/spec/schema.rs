@@ -89,6 +89,9 @@ pub enum ColumnKind {
     /// - a `path:function` witness;
     /// - a `DOC-KEY:p:N` citation.
     Locator,
+    /// Printable ASCII with no space at either end, such as a sentence
+    /// or a bracketed citation tag.
+    Text,
 }
 
 impl ColumnKind {
@@ -104,7 +107,8 @@ impl ColumnKind {
             | ColumnKind::Hex64
             | ColumnKind::Hex64OrLabel(_)
             | ColumnKind::Enum(_)
-            | ColumnKind::Locator => "TEXT",
+            | ColumnKind::Locator
+            | ColumnKind::Text => "TEXT",
         }
     }
 
@@ -127,6 +131,7 @@ impl ColumnKind {
             }
             ColumnKind::Enum(labels) => format!("one of {}", labels.join(", ")),
             ColumnKind::Locator => "a locator of letters, digits and _ . / : @ + -".to_string(),
+            ColumnKind::Text => "printable ASCII text with no space at either end".to_string(),
         }
     }
 }

@@ -1,0 +1,5 @@
+id	fw	image	address	evidence	status	replaced_by	text
+hw.audio_output.av_manager_uart_syscalls	4.93	lv2_kernel	none	census	current	none	The kernel's AV manager requests reach lv1 through the virtual UART syscalls 368 and 369.
+hw.ppu.mftb_time_base_registers	none	none	none	document	current	none	mftb names the time base as TBR 268 and its upper half as TBR 269.
+hw.ppu.time_base_frequency	none	none	none	capture	stated	none	The time base counts at 79.8 MHz.
+lv1.network.net_set_interrupt_status_indicator.return_slot	4.93	lv1	0x3083a8	disasm	current	none	The handler returns the r3 that it builds in r31, and writes no return slot.

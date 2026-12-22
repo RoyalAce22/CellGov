@@ -49,6 +49,9 @@ thiserror = "2"
 # `cargo test -p cellgov_testkit` would silently run none of the
 # helper's tests.
 cellgov_testkit = { path = ".", features = ["scratch"] }
+# The facts tables and the `Facts:` line form that the facts-line guard
+# reads.
+cellgov_facts_archive = { path = "../cellgov_facts_archive" }
 # Convention enforcement: the test-layout guard parses every workspace
 # src file to ban inline / bare `mod tests` declarations.
 proc-macro2 = { version = "1", features = ["span-locations"] }

@@ -1,82 +1,178 @@
-# Fact pages
+# Facts
 
-The facts that CellGov reads from the firmware and the hardware
+The facts that CellGov reads from the firmware and from the hardware
 documents, one fact to a row, each with its citation. A code comment
 holds only the facts that its item implements. The chain of reads
 behind a value is kept here, one stated fact at a time. A recompiler
 author or hypervisor work checks a claim here; a reader of the code
-follows the link from the item.
+follows the `Facts:` line of the item.
 
-## Indexes
+The facts are text tables, in the form of the LV1 and LV2 archives
+under `../lv1/` and `../lv2/`. `cellgov_facts_archive` holds the table
+rules and renders `sql/schema.sql` and `sql/build.sql`. The test
+`committed_tables_keep_the_row_rules` fails when a table breaks a rule below, and
+`committed_archive_matches_generator` fails when a rendered file is stale. Regenerate the
+rendered files with:
 
-| Directory | Holds | Index |
+```text
+CELLGOV_REGENERATE=1 cargo test -p cellgov_facts_archive --test facts_archive committed_archive_matches_generator
+```
+
+## The tables
+
+| Table | Key | Holds |
 | --- | --- | --- |
-| `lv1/` | The lv1 hypercalls: one page for each hypercall group of `cellgov_lv1`, shared by the group's ABI facts in `cellgov_ps3_abi`. | [lv1/README.md](lv1/README.md) |
-| `hw/` | The hardware units and the models that CellGov builds of them: one page for each unit. | [hw/README.md](hw/README.md) |
+| `tables/fact.tsv` | `id` | One row for each fact. |
+| `tables/fact_citation.tsv` | `fact_id`, `citation` | Each source of a fact, one row each. |
+| `tables/fact_tag.tsv` | `fact_id`, `tag` | Each tag of a fact, one row each. |
+| `tables/tag.tsv` | `tag` | Each tag and what it stands for. |
 
-Each directory has its own index, and only its own pages are listed
-there. A new page goes into the index of its directory.
+Each table has a header row, and its rows sort by the key, byte by
+byte. A cell is never empty; `none` stands for no value. Git keeps the
+tables with the `union` merge, so two branches that add rows both keep
+them, and the sort test then names any row out of place.
 
-## The form of a page
+The columns of `fact.tsv`:
 
-- The page opens with one paragraph: what the page covers, and the
-  image or document its facts come from.
-- Each section covers one hypercall, one handler path or one hardware
-  structure. The section heading names it as the code does, such as
-  `` `net_control` ``.
-- Each section holds one table with two columns, `Fact` and
-  `Citation`. A row holds one fact.
+- `id`: the fact's id.
+- `fw`: the firmware version that the fact was read on, a row of
+  `../lv2/tables/firmware.tsv`, or `none` for a fact of the hardware.
+- `image`: the image that the fact was read from, as a firmware tag
+  names it, such as `lv1` or `sys/external/liblv2.sprx`, or `none`.
+- `address`: where in the image the fact lies: `0x` and lowercase hex
+  digits with no leading zero, a range `<lo>-<hi>` of two of them, or
+  `none`.
+- `evidence`: the kind of source that the fact rests on, one of
+  `disasm`, `capture`, `census`, `outside`, `image_search` and `document`:
+  - `disasm`: a read of a firmware image with `cellgov dev disasm`;
+  - `capture`: a capture of the reference console;
+  - `census`: a constant of a census table, such as
+    `DEVICE_REGISTER_READS`;
+  - `outside`: a source outside the repository, named by its file and
+    function;
+  - `image_search`: a search of a whole image;
+  - `document`: a page of a manual or a paper.
+- `status`: one of `current`, `stated` and `withdrawn`:
+  - `current`: the fact holds, and one or more citation rows give its
+    source;
+  - `stated`: the fact has no source yet, and has no citation row;
+  - `withdrawn`: a read showed the fact wrong.
+- `replaced_by`: for a `withdrawn` fact, the id of the fact that holds
+  instead; `none` for every other fact.
+- `text`: the fact, one sentence in the present tense.
 
-| Fact | Citation |
-| --- | --- |
-| The `net_control` handler starts at this address. | [OFW-4.93 lv1 a:0x307D2C] |
-
-The rules for a row:
+## The rules for a row
 
 - **One fact.** One sentence in the present tense. It states what one
   read shows. It does not argue from an earlier row: "so ..." and "by
-  construction" do not appear on a page.
-- **Its citation.** The `Citation` cell holds the tag of each read that
-  the fact rests on, as the code comment held it. A tag is never
-  reworded or dropped. The citation guard checks the tags on these
-  pages as it checks them in code. A source with no tag form goes in
-  the cell as the code names it:
+  construction" do not appear in a row.
+- **Its citation.** Each source of the fact is one row of
+  `fact_citation.tsv`. A firmware, document or web tag is copied
+  whole, as the code comment held it. A tag is never reworded or
+  dropped. The citation guard checks each tag in this table as it
+  checks one in code. A source with no tag form goes in the cell as the
+  code names it:
   - a console capture: its constant in a code span, such as
     `NET_CONTROL_CAPTURE`;
+  - a census table: its constant in a code span, such as
+    `AUDIO_PATH`;
   - an outside source: its file and function, such as a Linux driver
     file;
-  - a fact that rests on a search of a whole image: "a search of the
-    image for ..." and what the search looked for.
+  - a search of a whole image: "a search of the image for ..." and
+    what the search looked for.
 - **Names as the code names them.** A constant, a type or a function
   is named in a code span with its name in the code, such as
-  `STATUS_INDICATOR_BUS_MAX`. The page gives no value that the constant
+  `STATUS_INDICATOR_BUS_MAX`. A row gives no value that the constant
   holds; the constant holds it.
 - **A conclusion stays on its item.** When an item depends on a
   conclusion, such as "an opened network device has the state word 2",
-  the item's doc comment states it, with a link to the page section
-  whose rows support it.
+  the item's doc comment states it, and its `Facts:` line names the
+  rows that support it.
+- **A row is never deleted.** A fact read on another firmware version
+  is a new row with its own `fw`. A fact found wrong becomes
+  `withdrawn`, with `replaced_by`; its row and its citations stay.
 
-## What goes on a page and what goes in an archive table
+## Ids and tags
 
-The LV1 and LV2 archives under `../lv1/` and `../lv2/` are tables with
-fixed columns, and a drift test or a census command writes most of
-them. A fact goes into an archive table only when the table already
-has its column, such as the answer of a hypercall number or the
-fidelity of a syscall slot. Every other reverse-engineered fact goes on
-a fact page: the order of a handler's checks, the offsets that it reads,
-the inputs of a kernel call, and the reads behind a value. A table
-gets no new prose column, because its columns belong to the code that
-writes it.
+A fact id is a slug that the author writes: two or more words of
+lowercase letters, digits and `_`, joined by `.`, such as
+`lv1.network.net_control.check_order`. The first word names the area,
+such as `lv1` or `hw`.
 
-## The link from the code
+A tag is `<kind>:<name>`. The name is lowercase letters, digits and
+`_ . / -`. The kinds are `image`, `hcall`, `syscall`, `unit` and `topic`:
 
-The doc comment of a module or an item that a page explains ends with
-one line that names the page and the section, or the sections when the
-item rests on more than one:
+- `image`: a firmware image, such as `image:lv1`;
+- `hcall`: a hypercall, by its name in `../lv1/tables/hypercall.tsv`,
+  such as `hcall:net_control`;
+- `syscall`: an LV2 syscall, by its number in
+  `../lv2/tables/presence.tsv`, such as `syscall:368`;
+- `unit`: a hardware unit, such as `unit:ppu`;
+- `topic`: any other subject, such as `topic:time_base`.
+
+`tag.tsv` lists each tag once, and `fact_tag.tsv` gives a fact its
+tags. A test fails on an `hcall:` or `syscall:` tag that names no row of
+its archive.
+
+## The `Facts:` line
+
+The doc comment of a module or an item whose facts are here ends with
+one line that names their tags or fact ids, each in a code span:
 
 ```rust
-//! Facts: `docs/reference/facts/lv1/network.md`, section `net_control`.
+//! Facts: `hcall:net_control`.
 ```
 
-The path is a code span, so rustdoc does not resolve it, and a search
-for the page name finds every item that points at it.
+The form is `Facts: <tag or fact id>[, <tag or fact id>...].`. A test
+reads each `Facts:` line in shipped Rust, under `docs/` and in the
+microtest READMEs, and fails on a name that is neither a tag of
+`tag.tsv` nor an id of `fact.tsv`.
+
+## What goes in a row and what goes in an archive table
+
+The LV1 and LV2 archives are tables with fixed columns, and a drift
+test or a census command writes most of them. A fact goes into an
+archive table only when the table already has its column, such as the
+answer of a hypercall number or the fidelity of a syscall slot. Every
+other reverse-engineered fact is a row here: the order of a handler's
+checks, the offsets that it reads, the inputs of a kernel call, and the
+reads behind a value.
+
+## The fact pages
+
+The pages under [lv1/](lv1/README.md) and [hw/](hw/README.md) hold the
+facts that predate the tables. Their facts move into rows, and no new
+page is written. A `Facts:` line that names a page and its sections
+stays valid only while the page exists.
+
+## Building a database
+
+The text tables are the archive. Build a database from them, in this
+directory, with the sqlite3 shell 3.53.0 or later:
+
+```text
+sqlite3 facts.db < sql/build.sql
+```
+
+`build.sql` reads the firmware table from `../lv2/` as
+well, so each `fw` resolves inside the database. The database is
+gitignored. The schema sets `user_version` to 1.
+
+## Files
+
+| File | Owner | Regenerate | Gate |
+| --- | --- | --- | --- |
+| `README.md` | generated | `CELLGOV_REGENERATE=1 cargo test -p cellgov_facts_archive --test facts_archive committed_archive_matches_generator` | `committed_archive_matches_generator` |
+| `sql/build.sql` | generated | `CELLGOV_REGENERATE=1 cargo test -p cellgov_facts_archive --test facts_archive committed_archive_matches_generator` | `committed_archive_matches_generator` |
+| `sql/schema.sql` | generated | `CELLGOV_REGENERATE=1 cargo test -p cellgov_facts_archive --test facts_archive committed_archive_matches_generator` | `committed_archive_matches_generator` |
+| `tables/fact.tsv` | curated | written by hand | `committed_tables_keep_the_row_rules` |
+| `tables/fact_citation.tsv` | curated | written by hand | `committed_tables_keep_the_row_rules` |
+| `tables/fact_tag.tsv` | curated | written by hand | `committed_tables_keep_the_row_rules` |
+| `tables/tag.tsv` | curated | written by hand | `committed_tables_keep_the_row_rules` |
+
+| Owner | Meaning |
+| --- | --- |
+| extracted | Written only by the census emitter from firmware bytes, under anchor discipline. |
+| generated | Rendered from code; a drift gate fails when the committed copy is stale, and under CELLGOV_REGENERATE=1 writes it. |
+| curated | CellGov's own claims, loader-validated, with provenance on every row. |
+| attributed | Community or non-public facts, with a source on every row, never merged into extracted rows. |

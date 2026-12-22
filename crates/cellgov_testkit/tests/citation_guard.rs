@@ -23,12 +23,15 @@
 //!
 //! The guard checks a firmware fact in prose one paragraph at a time, so a
 //! fact that wraps onto a second comment line is still found.
+//!
+//! The guard checks each tag in the facts archive's `fact_citation.tsv`
+//! as it checks a tag in a document.
 
 mod citation_prose;
 mod common;
 
 use citation_prose::{prose_paragraphs, sentences};
-use common::{files_under, workspace_root};
+use common::{micro_readmes, public_text_files, workspace_root};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -888,53 +891,13 @@ fn plain_firmware_citations(source: &str, markdown: bool) -> Vec<(usize, String)
 /// citation in these files. It reports a row whose file has none left.
 const OWED_FIRMWARE_READINGS: &[&str] = &["crates/cellgov_ps3_abi/src/lv2/uart.rs"];
 
-/// The guards whose own subject is a rule over source text. Each one
-/// spells out the shapes it rejects, so the rule it defines does not
-/// apply to it.
-fn defines_a_rule(path: &Path) -> bool {
-    path.file_name()
-        .is_some_and(|n| n.to_string_lossy().ends_with("_guard.rs"))
-}
+/// The facts table whose `citation` cells hold tags, one to a cell.
+const FACT_CITATION_TABLE: &str = "docs/reference/facts/tables/fact_citation.tsv";
 
-/// Shipped Rust plus the public documents:
-/// - `README.md`;
-/// - `docs/`, without its `dev/` subtree, which git does not track;
-/// - each `README.md` at any depth in the microtest directory.
+/// The public text files, and the facts table whose cells hold tags.
 fn scanned_files(root: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let rust = |p: &Path| p.extension().is_some_and(|e| e == "rs") && !defines_a_rule(p);
-    for group in ["crates", "apps", "bridges"] {
-        files_under(&root.join(group), &rust, &mut found);
-    }
-    let markdown = |p: &Path| p.extension().is_some_and(|e| e == "md");
-    let docs = root.join("docs");
-    let entries =
-        fs::read_dir(&docs).unwrap_or_else(|e| panic!("cannot read {}: {e}", docs.display()));
-    for entry in entries {
-        let path = entry
-            .unwrap_or_else(|e| panic!("cannot read entry under {}: {e}", docs.display()))
-            .path();
-        if path.is_dir() {
-            if path.file_name().is_some_and(|n| n == "dev") {
-                continue;
-            }
-            files_under(&path, &markdown, &mut found);
-        } else if markdown(&path) {
-            found.push(path);
-        }
-    }
-    found.extend(micro_readmes(&root.join(cellgov_micro_suite::MICRO_DIR)));
-    found.push(root.join("README.md"));
-    found
-}
-
-/// Every `README.md` under `micro`: the suite's own, each subsystem
-/// directory's, each support directory's and each entry's.
-fn micro_readmes(micro: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let readme = |p: &Path| p.file_name().is_some_and(|n| n == "README.md");
-    files_under(micro, &readme, &mut found);
-    found.sort();
+    let mut found = public_text_files(root);
+    found.push(root.join(FACT_CITATION_TABLE));
     found
 }
 

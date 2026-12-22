@@ -117,3 +117,55 @@ pub fn assert_scan_contains_guard(root: &Path, files: &[PathBuf], guard_file: &s
         files.len()
     );
 }
+
+/// The guards whose own subject is a rule over source text. Each one
+/// spells out the shapes it rejects, so the rule it defines does not
+/// apply to it.
+pub fn defines_a_rule(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|n| n.to_string_lossy().ends_with("_guard.rs"))
+}
+
+/// Shipped Rust plus the public documents:
+/// - `README.md`;
+/// - `docs/`, without its `dev/` subtree, which git does not track;
+/// - each `README.md` at any depth in the microtest directory.
+///
+/// The Rust leaves out each guard that [`defines_a_rule`] names.
+pub fn public_text_files(root: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let rust = |p: &Path| p.extension().is_some_and(|e| e == "rs") && !defines_a_rule(p);
+    for group in ["crates", "apps", "bridges"] {
+        files_under(&root.join(group), &rust, &mut found);
+    }
+    let markdown = |p: &Path| p.extension().is_some_and(|e| e == "md");
+    let docs = root.join("docs");
+    let entries =
+        fs::read_dir(&docs).unwrap_or_else(|e| panic!("cannot read {}: {e}", docs.display()));
+    for entry in entries {
+        let path = entry
+            .unwrap_or_else(|e| panic!("cannot read entry under {}: {e}", docs.display()))
+            .path();
+        if path.is_dir() {
+            if path.file_name().is_some_and(|n| n == "dev") {
+                continue;
+            }
+            files_under(&path, &markdown, &mut found);
+        } else if markdown(&path) {
+            found.push(path);
+        }
+    }
+    found.extend(micro_readmes(&root.join(cellgov_micro_suite::MICRO_DIR)));
+    found.push(root.join("README.md"));
+    found
+}
+
+/// Every `README.md` under `micro`: the suite's own, each subsystem
+/// directory's, each support directory's and each entry's.
+pub fn micro_readmes(micro: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let readme = |p: &Path| p.file_name().is_some_and(|n| n == "README.md");
+    files_under(micro, &readme, &mut found);
+    found.sort();
+    found
+}

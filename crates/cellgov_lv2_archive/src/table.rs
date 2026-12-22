@@ -210,6 +210,11 @@ fn is_locator(cell: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"_./:@+-".contains(&b))
 }
 
+/// Printable ASCII, from the space to the tilde, with no space at either end.
+fn is_text(cell: &str) -> bool {
+    cell.bytes().all(|b| (b' '..=b'~').contains(&b)) && cell.trim() == cell
+}
+
 fn is_ascending_integer_list(cell: &str) -> bool {
     let mut previous: Option<u64> = None;
     for item in cell.split(',') {
@@ -282,6 +287,7 @@ fn check_cell(
         ColumnKind::Hex64OrLabel(label) => cell == label || is_hex64(cell),
         ColumnKind::Enum(labels) => labels.contains(&cell),
         ColumnKind::Locator => is_locator(cell),
+        ColumnKind::Text => is_text(cell),
     };
     if well_formed {
         Ok(())
@@ -617,3 +623,7 @@ mod checked_rows_tests;
 #[cfg(test)]
 #[path = "tests/render_sorted_tests.rs"]
 mod render_sorted_tests;
+
+#[cfg(test)]
+#[path = "tests/text_cell_tests.rs"]
+mod text_cell_tests;

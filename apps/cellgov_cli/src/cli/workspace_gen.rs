@@ -168,7 +168,10 @@ const LAYERS: &[(&str, &[&str])] = &[
     ("Runtime", &["core"]),
     ("Offline analysis", &["lv2_archive"]),
     // Above the LV2 archive, so the generator refuses an edge from it.
-    ("LV1 offline analysis", &["lv1_archive"]),
+    (
+        "LV1 and facts offline analysis",
+        &["lv1_archive", "facts_archive"],
+    ),
     (
         "Host tooling",
         &[
