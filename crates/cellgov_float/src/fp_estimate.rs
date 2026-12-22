@@ -28,7 +28,6 @@ const RSQRT_EVEN_POWER: [u64; 8] = [
     0x78_8000, 0x6C_0000, 0x60_0000, 0x54_0000, 0x4C_0000, 0x44_0000, 0x40_0000, 0x38_0000,
 ];
 
-/// The odd-exponent counterpart to [`RSQRT_EVEN_POWER`].
 const RSQRT_ODD_POWER: [u64; 8] = [
     0x30_0000, 0x26_0000, 0x1E_0000, 0x18_0000, 0x10_0000, 0x0C_0000, 0x08_0000, 0x04_0000,
 ];
@@ -117,7 +116,6 @@ fn is_nan(b: u64) -> bool {
     b & INFINITY == INFINITY && b & FRACTION != 0
 }
 
-/// Gets the unbiased exponent and normalized fraction of a nonzero finite double.
 fn normalized(b: u64) -> (i32, u64) {
     let biased = (b >> 52 & 0x7FF) as i32;
     let fraction = b & FRACTION;

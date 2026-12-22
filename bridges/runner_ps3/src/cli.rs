@@ -1,8 +1,4 @@
-//! The command line: one verb, then its flags, each given at most once.
-//!
-//! A hand-rolled parser with no dependency: every flag is a word and,
-//! for most, a value; a flag the verb does not take, a flag given twice,
-//! and an argument that is not UTF-8 are each a usage error naming it.
+//! Parses one runner verb and its flags. The parser accepts each flag at most once.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -83,9 +79,7 @@ impl Verb {
         !matches!(self, Self::Convert)
     }
 
-    /// Every flag the verb takes; the parser refuses any other, and
-    /// [`USAGE`] names exactly these. A verb that talks to the console
-    /// takes the six identity flags first.
+    /// The flags accepted by this verb and listed in [`USAGE`].
     pub fn flags(self) -> &'static [&'static str] {
         match self {
             Self::Status => &[

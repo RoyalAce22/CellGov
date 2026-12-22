@@ -509,9 +509,7 @@ pub(super) fn file_at(path: &Path) -> Provenance {
     Provenance::file(path)
 }
 
-/// Redacts hex runs of eight or more digits in a diagnostic label.
-/// If the result exceeds 72 characters, keeps the first 72 and appends an ellipsis.
-/// A malformed label can contain a neighboring value.
+/// Redacts long hexadecimal runs and limits the label to one line.
 fn redacted_name(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     let mut run = String::new();

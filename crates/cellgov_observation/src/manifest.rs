@@ -262,8 +262,8 @@ pub struct Ps3Section {
     /// console's result directory. `None` derives it from the test
     /// name; see [`Manifest::result_file_name`].
     pub result_file: Option<String>,
-    /// Write the CGOV frame under the program's `USRDIR`. Set this for tests
-    /// that lack permission to create files under `/dev_hdd0/tmp`.
+    /// Write the CGOV frame under the program's `USRDIR`.
+    /// Use this when a test cannot write to `/dev_hdd0/tmp`.
     /// The package build uses `CGOV_PS3_RESULT_IN_USRDIR` for the same choice.
     pub result_in_usrdir: bool,
     /// Whether the test should run on a retail console at all.
@@ -518,8 +518,7 @@ pub fn parse_console(text: &str) -> Result<ConsoleManifest, ManifestError> {
     Ok(manifest)
 }
 
-/// Load a suite entry's console manifest.
-/// A family case uses the family manifest, with the case ID as the test name.
+/// For a family case, the loader uses the family manifest and sets the test name to the case ID.
 pub fn load_console_entry(entry: &SuiteEntry) -> Result<ConsoleManifest, ManifestError> {
     let mut manifest = load_console(&entry.manifest_path())?;
     if entry.row.is_some() {

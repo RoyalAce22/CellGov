@@ -15,10 +15,10 @@ use crate::request::{DmaDirection, DmaRequest};
 /// Latency from the console's measured MFC transfer times.
 ///
 /// The model overlaps transfer latency and orders bytes after earlier
-/// transfers from the same MFC, across tags. At issue it limits a transfer
-/// to its own rate and its SPU's share of the bus. The same sharing rule
-/// applies to gets and puts. Transfers without an MFC command use
-/// [`FixedLatency`].
+/// transfers from the same MFC, across tags. At issue, the model limits
+/// each transfer to its own rate and its SPU's share of the bus.
+/// This sharing rule applies to gets and puts. Transfers without an MFC
+/// command use [`FixedLatency`].
 ///
 /// Facts: `unit:mfc`.
 pub struct MeasuredMfcLatency {

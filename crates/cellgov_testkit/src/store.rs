@@ -1,5 +1,6 @@
 //! Creates synthetic store entries in scratch directories.
-//! Installer tests verify the fixture's records against the inventory parser and schema versions.
+//! Installer tests check these records with the inventory parser.
+//! They also check the store schema versions.
 
 use std::path::{Path, PathBuf};
 

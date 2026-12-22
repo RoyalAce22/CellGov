@@ -1,5 +1,4 @@
-//! The register file and the unit state: the hashed registers, the
-//! local store, and the address and interrupt rules.
+//! The SPU register file and state, including hash and local-store rules.
 
 use cellgov_sync::ReservedLine;
 

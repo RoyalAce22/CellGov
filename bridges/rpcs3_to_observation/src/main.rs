@@ -1,9 +1,6 @@
 //! Adapter from RPCS3 dump + manifest into `cellgov_compare::Observation` JSON.
 //!
-//! The crate is outside the workspace's `default-members`, so a plain
-//! `cargo build` does not build this adapter. Build it with
-//! `cargo build -p rpcs3_to_observation`. It pairs with the C++ patch
-//! under `bridges/rpcs3-patch/`.
+//! Build the adapter with `cargo build -p rpcs3_to_observation`.
 //!
 //! ```text
 //! rpcs3_to_observation (--dump <path> | --tty <path>) --manifest <path> \
@@ -62,17 +59,10 @@ struct Args {
     rpcs3_dir: Option<PathBuf>,
 }
 
-/// Canonical RPCS3 reference-mode config. Dumps produced under other
-/// settings compare against nothing meaningful and are rejected at
-/// conversion time.
+/// Reference settings used to compute the expected config hash.
+/// The adapter rejects a supplied hash that differs from the expected hash.
 ///
-/// [Wang2024 p:340:17 s:3.8 Ensuring Determinism] A backend that may
-/// legitimately produce different results on the same input is
-/// unsuited to differential testing, so the settings that remove that
-/// freedom are fixed here and hashed.
-///
-/// Kept beside this crate: `bridges/rpcs3-patch/` is GPL-2.0-only and
-/// this binary is Apache-2.0 / MIT.
+/// [Wang2024 p:340:17 s:3.8 Ensuring Determinism] Differential testing requires a repeatable reference.
 const REFERENCE_MODE_CONFIG_YAML: &str = include_str!("../oracle_mode_config.yml");
 
 const HASHED_BEGIN: &str = "# --- BEGIN HASHED ---";
@@ -114,10 +104,7 @@ fn parse_decoder(s: &str) -> Result<Decoder, Rpcs3BridgeError> {
 ///
 /// # Panics
 ///
-/// If either marker is absent or they appear out of order. The file is
-/// `include_str!`d from this repo, so a missing marker is a build-time
-/// editing mistake, and hashing the whole file instead would silently
-/// restore the behaviour this split exists to remove.
+/// Panics if the included config omits a marker or places the markers out of order.
 fn hashed_config_section(yaml: &str) -> &str {
     let after_begin = yaml
         .split_once(HASHED_BEGIN)
@@ -484,10 +471,7 @@ fn build_observation(
 /// Refuse an output filename that names a decoder this capture did not
 /// run under.
 ///
-/// A name claiming no decoder is accepted: the per-title fixture tree
-/// writes a fixed `rpcs3/observation.json` that `cellgov_cli
-/// fixture-gen --rpcs3` reads by that name, and `metadata.runner`
-/// carries the decoder inside the file either way.
+/// A filename without a decoder suffix is valid. The observation metadata still records the decoder.
 fn check_output_names_decoder(output: &Path, decoder: Decoder) -> Result<(), Rpcs3BridgeError> {
     let name = output.file_name().and_then(|n| n.to_str()).unwrap_or("");
     for other in Decoder::ALL {

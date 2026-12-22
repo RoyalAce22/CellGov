@@ -193,7 +193,6 @@ impl Loader {
 
 /// The LV1 keyset a preserved `[[material]]` row of kind `lv1` holds.
 ///
-/// The row also needs a valid version range and correctly sized key components.
 /// Every row remains in the material list.
 fn lv1_material_key(kind: &str, label: &str, components: &[(String, Vec<u8>)]) -> Option<SelfKey> {
     if kind != "lv1" {

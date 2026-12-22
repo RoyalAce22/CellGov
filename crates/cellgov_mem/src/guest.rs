@@ -1,8 +1,5 @@
-//! Committed guest memory for the commit pipeline in `cellgov_core`.
-//! The pipeline publishes staged writes through
-//! [`StagingMemory::drain_with_aliases_observed`](crate::StagingMemory::drain_with_aliases_observed)
-//! and host writes through [`GuestMemory::apply_commit`].
-//! Execution units stage their writes for the pipeline.
+//! Committed guest memory belongs to the commit pipeline.
+//! Execution units stage writes for that pipeline.
 
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};

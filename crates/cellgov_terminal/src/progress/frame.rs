@@ -48,7 +48,6 @@ pub(crate) fn fmt_secs(secs: u64) -> String {
     }
 }
 
-/// Shortens `text` to at most `max` bytes and keeps its tail.
 pub(crate) fn elide(text: &str, max: usize) -> String {
     if text.len() <= max {
         return text.to_string();

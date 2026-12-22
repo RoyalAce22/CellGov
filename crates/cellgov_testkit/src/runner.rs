@@ -22,11 +22,11 @@ pub enum ScenarioOutcome {
     /// The guest clock overflowed, an invariant violation. The trace and
     /// hashes stay available for inspection.
     TimeOverflow,
-    /// The commit pipeline refused a step. The runner dispatches no syscall from it and lands no queued transfer.
+    /// The commit pipeline refused the step, so the runner dispatches no syscall and lands no queued transfer.
     CommitRefused(CommitError),
     /// The caller received no answer to a refused hypercall. No queued transfer lands.
     HypercallRefused(cellgov_lv1::HypercallRefusal),
-    /// A register file refused to settle a DMA window change. The write and queued transfers do not land.
+    /// The register file refused the DMA window change, so neither its write nor queued transfers land.
     HostWriteUnsettled(cellgov_core::UnsettledHostWrite),
 }
 
@@ -48,7 +48,8 @@ pub struct ScenarioResult {
     pub final_sync_hash: StateHash,
     /// Base-0 region bytes at end of run. Auxiliary regions not included.
     pub final_memory: Vec<u8>,
-    /// Independent copies of the final address spaces. Holding the copies never blocks a pooled memory reset.
+    /// Copies of the final address spaces, independent of the pooled memory.
+    /// Holding them does not block a memory reset.
     pub final_spaces: BTreeMap<AddressSpaceId, GuestMemory>,
     /// The first host invariant break recorded during the run, as one line.
     pub first_invariant_break: Option<String>,

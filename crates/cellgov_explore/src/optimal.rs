@@ -51,7 +51,6 @@ struct Drops {
     /// A warp depth met an inherited branch, and the warp woke a
     /// different unit ([`Frame::warp_woke`]).
     at_warp: usize,
-    /// Visits that inspect an inherited wakeup tree at a warp depth.
     at_warp_visits: usize,
 }
 

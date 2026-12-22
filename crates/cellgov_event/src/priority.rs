@@ -3,8 +3,7 @@
 /// Priority of a runtime event.
 ///
 /// Lower numeric values have higher priority, following the PPE interrupt controller's convention.
-///
-/// Variant order and numeric values define the priority tie-break in [`crate::OrderingKey`].
+/// Variant order and numeric values break ties in [`crate::OrderingKey`].
 /// Facts: `hw.ppu.interrupt_priority.numeric_order`.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, strum::VariantArray,

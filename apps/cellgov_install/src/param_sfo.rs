@@ -209,9 +209,9 @@ pub enum SfoError {
 
 /// Parse a PARAM.SFO image.
 ///
-/// After checking each key and its length fields, the parser skips entries
-/// with unknown format tags and integers whose used or allocated size differs
-/// from four bytes.
+/// The parser checks each key and its length fields.
+/// It skips entries with unknown format tags and integers whose used or allocated
+/// size is not four bytes.
 ///
 /// # Errors
 ///

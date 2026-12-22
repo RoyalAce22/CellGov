@@ -1,11 +1,4 @@
-//! The console before, during and after a run: the preflight that
-//! refuses a stale result or an occupied game directory, the start and
-//! the polled wait for the result, the fetch, and the cleanup that
-//! unmounts the test and removes everything the runner put on the
-//! console.
-//!
-//! Every step runs against [`ConsoleOps`], which [`WebmanConsole`]
-//! implements over the network and a test implements in memory.
+//! Manages the test lifecycle through [`ConsoleOps`], from preflight to cleanup.
 
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::time::Duration;
@@ -410,15 +403,8 @@ pub fn cleanup<C: ConsoleOps>(
     }
 }
 
-/// Start the deployed test with one webMAN request,
-/// `/play.ps3?<APPID>`, which must answer `200`. It ends the console's
-/// session first, because webMAN reloads when the title exits.
-///
-/// webMAN documents this form as mounting the title under
-/// `/dev_hdd0/game/<APPID>` and starting it. The path form
-/// (`/play.ps3/<EBOOT path>`) only mounts, and a bare `/play.ps3` starts
-/// whatever the XMB then offers, which on the reference console was
-/// another installed app.
+/// Starts the deployed test by app ID.
+/// The runner closes the session first because webMAN reloads when the title exits.
 ///
 /// # Errors
 ///
@@ -613,14 +599,7 @@ pub fn fetch_result<C: ConsoleOps>(
         })
 }
 
-/// Empty and remove the game directory, which its parent lists: its
-/// [`DEPLOYED_TEST_FILE`] first, then every other entry as the directory
-/// lists them (`USRDIR` emptied and removed), then the directory.
-///
-/// The deploy stores the record last, so the record names a test only
-/// while the whole package is there. A cleanup that stops part way
-/// (for example on a lost connection) therefore leaves no record beside
-/// a partial package, and `run` refuses that package.
+/// Remove [`DEPLOYED_TEST_FILE`] first so an interrupted cleanup leaves no valid deployment record.
 fn remove_game_dir<C: ConsoleOps>(
     console: &mut C,
     target: &Target,
@@ -748,19 +727,10 @@ fn base_name(entry: &str) -> &str {
         .unwrap_or(entry)
 }
 
-/// The console over webMAN's HTTP and FTP servers.
+/// Connects to the webMAN HTTP and FTP servers.
 ///
-/// Each HTTP request uses its own connection. Every FTP operation shares
-/// one logged-in FTP session until [`ConsoleOps::end_session`]. If an
-/// exchange fails before its reply arrives, the session is out of step.
-/// The console then drops the session, and the next operation logs in
-/// again.
-///
-/// The console does not send a failed command again: a second `MKD` of
-/// the lease reads as the lease of another runner. The one exception is
-/// a `PASV` without a reply, which webMAN gives under back-to-back runs.
-/// `PASV` changes nothing on the console and comes before the transfer
-/// command, so the console sends the transfer once more on a new login.
+/// FTP operations reuse a login until [`ConsoleOps::end_session`] or loss of session synchronization.
+/// An unanswered passive-mode request can trigger one retry on a new login.
 #[derive(Debug)]
 pub struct WebmanConsole {
     endpoint: Endpoint,

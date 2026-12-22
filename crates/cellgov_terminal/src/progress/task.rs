@@ -55,7 +55,6 @@ impl Unit {
         }
     }
 
-    /// Rate floor below which the display omits the ETA.
     pub(crate) const fn eta_rate_floor(self) -> f64 {
         match self {
             Self::Bytes => 1024.0,

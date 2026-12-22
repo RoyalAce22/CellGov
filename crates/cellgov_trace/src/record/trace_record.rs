@@ -42,7 +42,6 @@ pub const SEQUENCE_ICBI: u8 = 4;
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TraceRecord {
-    /// Run fingerprints and format version.
     /// The header must be first in the stream and appear only once.
     RunIdentity {
         /// [`TRACE_FORMAT_VERSION`] at the time the stream was written.
@@ -99,8 +98,8 @@ pub enum TraceRecord {
         /// Hash value.
         hash: StateHash,
     },
-    /// One record per effect, in emission order, with a zero-based sequence per step.
-    /// The record includes the effect kind and omits the effect's payload.
+    /// Records effects in emission order.
+    /// Each step starts its sequence at zero. The record stores only the effect kind.
     EffectEmitted {
         /// Unit that emitted the effect.
         unit: UnitId,

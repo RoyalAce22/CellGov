@@ -59,7 +59,8 @@ pub struct RepositoryRow {
     /// observe it.
     pub v2: Option<u64>,
     /// The firmware versions that receive these values, in ascending order.
-    /// Each logged version reads the node. The values can come from another version.
+    /// Each logged version reads the node.
+    /// The values can come from another firmware version.
     pub fw: Vec<String>,
     /// The class of the values' source.
     pub source: &'static str,

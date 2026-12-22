@@ -1,4 +1,4 @@
-//! Represents unrounded results and packs them into floating-point formats.
+//! Represents exact intermediate values and rounds them into floating-point formats.
 
 use crate::format::Format;
 
@@ -14,7 +14,6 @@ pub struct Exact {
     pub(crate) negative: bool,
     /// The integer significand.
     pub(crate) significand: u128,
-    /// The exponent of the power of two that scales the significand.
     pub(crate) exponent: i32,
     /// Nonzero bits lie below the significand's lowest bit.
     pub(crate) sticky: bool,

@@ -1,22 +1,5 @@
-//! The lv1 pages that the committed peek captures name.
-//!
-//! While no committed capture records the end of lv1 RAM, the runner
-//! admits an lv1 peek only of a page in [`CapturedLv1Pages`]
-//! ([`crate::ledger::admit_lv1`]). A committed capture read each such
-//! page, and the console went on answering.
-//!
-//! A capture of lv1 is a peek capture whose ID starts `lv1_`, in any
-//! subsystem directory of the suite, such as `tests/micro/lv1/`. A TSV file
-//! under `peek/<profile>/` can hold `peek.lv2` reads, so
-//! [`LV1_PEEK_SPACES`] gives the memory of each file. Each file that the
-//! record declares `lv1` names the pages of these cells:
-//! - a cell in a column whose header is `address`;
-//! - a cell in a row whose `reads` cell is a number of 1 or more.
-//!
-//! A column such as `node_address` names no page. A cell that is not
-//! `0x` hex names no page. A cell at or above the end of the 42-bit real
-//! address space names no page. A file with no `reads` column or no
-//! `address` column names no page.
+//! Collects the lv1 pages named by successful reads in committed captures.
+//! The admission check in [`crate::ledger::admit_lv1`] uses this set before a RAM bound is known.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -59,9 +42,7 @@ impl CapturedLv1Pages {
     /// - [`LedgerError::UndeclaredSpace`] for an lv1 capture TSV that
     ///   [`LV1_PEEK_SPACES`] gives no row, or whose path is not UTF-8.
     pub fn load(workspace_root: &Path) -> Result<Self, LedgerError> {
-        // The record lies in the suite directory. List the suite first: when
-        // it is a file, Linux refuses the record read with NotADirectory and
-        // Windows with NotFound, and only this order names the suite on both.
+        // List the suite first so a path that is a file reports the suite error on both hosts.
         let captures = lv1_captures(workspace_root)?;
         let spaces = load_spaces(workspace_root)?;
         let mut found = BTreeSet::new();
@@ -197,9 +178,7 @@ fn capture_tsvs(capture: &Path) -> Result<Vec<(String, PathBuf)>, LedgerError> {
                 .map(|path| path.file_name().unwrap_or_default());
             let [capture_name, profile_name, file_name] = names.map(|name| name.to_string_lossy());
             let key = format!("{capture_name}/peek/{profile_name}/{file_name}");
-            // The record is UTF-8 text, so it can give no row to a name
-            // that is not UTF-8. Its lossy key can stand for several such
-            // files, and one row would then give each of them its space.
+            // The record requires UTF-8. Lossy conversion can give distinct files the same key.
             if names.iter().any(|name| name.to_str().is_none()) {
                 return Err(LedgerError::UndeclaredSpace { file: key });
             }

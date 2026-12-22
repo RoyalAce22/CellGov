@@ -165,8 +165,7 @@ pub enum EntryKernelCoverage<'a> {
     Attempted(KernelCoverage),
 }
 
-/// Reports kernel absence from `core_os` or the result of opening its
-/// stored kernel under `entry_dir`.
+/// Reports whether `core_os` has a kernel and whether the installer can open it under `entry_dir`.
 #[must_use]
 pub fn entry_kernel_coverage<'a>(
     entry_dir: &Path,

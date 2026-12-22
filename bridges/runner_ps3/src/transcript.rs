@@ -1,10 +1,6 @@
-//! The numbered record of every request, reply and decision of one
-//! run. A redactor masks console identifiers and the console's address
-//! before the transcript stores a line.
-//!
-//! A line opens with `#`, its four-digit sequence number and a marker:
-//! `>` for a request, `<` for a reply, `=` for a decision. The text
-//! follows on the same line.
+//! Records requests, replies and decisions after masking console identifiers and addresses.
+//! Each line starts with `#`, a sequence number padded to four digits, and
+//! a marker (`>` request, `<` reply, `=` decision).
 
 use std::path::Path;
 

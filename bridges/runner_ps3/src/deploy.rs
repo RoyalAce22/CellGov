@@ -1,11 +1,6 @@
-//! Deployment of a packaged microtest to the console: the EBOOT, its
-//! PARAM.SFO and the siblings the manifest declares, under the game
-//! directory of the manifest's appid.
-//!
-//! The package is what `tests/micro/support/common/package_ps3.sh` leaves in
-//! `build/ps3/`. The siblings go into `USRDIR` beside the EBOOT. The
-//! started program has no `/app_home`, even when webMAN mounts the game
-//! directory first, so it reads them by their `/dev_hdd0/game` path.
+//! Deploys a packaged microtest and its declared files to the console.
+//! The console opens each declared file by absolute path from the installed
+//! `USRDIR` directory beside `EBOOT.BIN`.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

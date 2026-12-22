@@ -26,20 +26,7 @@ pub enum ExitCode {
     /// The command line did not parse, or named an input that is missing
     /// or unreadable.
     Usage = 1,
-    /// The runner refused before changing the console, for one of these:
-    ///
-    /// - a lease;
-    /// - a stale result;
-    /// - a profile mismatch;
-    /// - an existing output directory;
-    /// - a hot console;
-    /// - a full `/dev_hdd0`;
-    /// - a probe whose PPU relink holds a UART or gamepad call number;
-    /// - a run or fetch of a test that is not the deployed one;
-    /// - a wait in the console queue that ran out;
-    /// - a peek of a range the crash ledger lists;
-    /// - an lv1 peek of a page not wholly below the recorded end of lv1
-    ///   RAM, or any lv1 peek while no capture records that end.
+    /// A check refused the operation, or its queue wait expired.
     Refused = 2,
     /// The console did not answer as the protocol requires, or is down.
     Transport = 3,
@@ -113,8 +100,7 @@ pub enum RunnerPs3Error {
     /// A record the runner writes did not serialize.
     #[error("serialize: {0}")]
     Serialize(#[from] serde_json::Error),
-    /// The runner refused before changing the console; the message names
-    /// the command that clears it.
+    /// The message gives a command that clears the refusal.
     #[error("refused: {reason}; clear it with `{clear_with}`")]
     Refused {
         /// What stands in the way.

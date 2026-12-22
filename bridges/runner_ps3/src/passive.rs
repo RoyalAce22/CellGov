@@ -1,24 +1,5 @@
-//! The syscalls no probe sends. The UART calls reach the system
-//! controller and the AV manager behind it, and the gamepad call
-//! reaches controller hardware, so only a passive capture of what vsh
-//! sends may settle what they answer, never a probe.
-//!
-//! [`admit`](crate::deploy::admit) refuses, before the runner touches
-//! the console, a package whose PPU code holds one of their numbers
-//! in a shape a probe uses to send it. In an executable segment that is
-//! a `li r11, N`, the form an inlined `cgov_sc` takes, a `li rD, N`
-//! that a `mr r11, rD` copies, or a `li rA, N` into an argument register
-//! whose next branch is a call, the form that reaches a wrapper the
-//! compiler keeps out of line. In a segment that
-//! is not executable it is an aligned 32-bit word `N`, a table of
-//! numbers.
-//!
-//! The scan is a screen, not a proof. A number computed at run time, or
-//! a table placed in the executable segment, escapes it. It does not
-//! read every `li` or raw word in code: probes load the same small
-//! constants as payload offsets and sizes. [`admit`](crate::deploy::admit)
-//! runs it over the relink and over every PPU program the package carries
-//! as a sibling.
+//! Screens packaged PPU programs for passive-only syscall numbers before deployment.
+//! The static scan is a preflight check. It cannot prove what a program will call at run time.
 
 use std::path::Path;
 
@@ -124,8 +105,7 @@ fn loadable_segments(elf: &[u8]) -> Option<Vec<(std::ops::Range<usize>, bool)>> 
     Some(out)
 }
 
-/// The first passive-only syscall number `elf` holds in either shape the
-/// module names, with its file offset.
+/// Reports the first passive-only syscall number that the scan detects and its file offset.
 ///
 /// # Errors
 ///

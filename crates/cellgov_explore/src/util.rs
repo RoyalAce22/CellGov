@@ -36,8 +36,7 @@ pub enum StopReason {
     StaleObservations(crate::dependency::StaleObservations),
     /// A unit faulted and the commit discarded its batch.
     Faulted(FaultKind),
-    /// The commit discarded a batch that tried to write to a region whose memory the
-    /// model does not hold.
+    /// The commit discarded a write to a region whose memory is not modeled.
     ReservedStore {
         /// The first refused byte.
         addr: u64,
@@ -213,7 +212,7 @@ pub fn run_to_stall(rt: &mut Runtime, max_steps: usize) -> StopReason {
         }
         let before = rt.steps_taken();
         let taken = take_step(rt);
-        // A step past the cap means `can_take_another_step` and `Runtime::step` disagree.
+        // A step past the cap means the predicate and Runtime::step disagree.
         debug_assert!(
             !at_cap || rt.steps_taken() == before,
             "the cap was reached, the predicate saw no step left, and one ran",

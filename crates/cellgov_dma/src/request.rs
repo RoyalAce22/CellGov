@@ -206,7 +206,7 @@ impl DmaRequest {
         self.destination
     }
 
-    /// Unit that issued the request. The runtime uses this ID to route the completion wake event.
+    /// The runtime uses this unit ID to route the completion wake event.
     #[inline]
     pub const fn issuer(self) -> UnitId {
         self.issuer

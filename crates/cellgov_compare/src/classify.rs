@@ -43,9 +43,8 @@ pub enum DivergenceClass {
     #[error("SysProcParam")]
     SysProcParam,
     /// Bytes in an imported function's HLE trampoline slot.
-    /// Each touched slot must contain a pointer inside [`HLE_OPD_POINTER_WINDOW`] on both sides.
-    /// Checking whether the pointers resolve to the same import requires inspecting
-    /// the import bindings.
+    /// Each touched slot must hold a pointer in [`HLE_OPD_POINTER_WINDOW`] in both captures.
+    /// Import bindings determine whether the pointers resolve to the same import.
     #[error("HleOpdSlot")]
     HleOpdSlot,
     /// Bytes of an ABI-opaque LV2 sync-primitive handle.
@@ -216,9 +215,9 @@ impl ClassifierContext {
 /// Guest user address window that holds HLE OPD pointers from either runner.
 pub const HLE_OPD_POINTER_WINDOW: Range<u32> = 0x0001_0000..0x4000_0000;
 
-/// Both captures must hold a value inside [`HLE_OPD_POINTER_WINDOW`] in every
-/// slot that intersects `[start, end)`. Empty ranges or slots outside either
-/// capture fail the check.
+/// Each capture must hold a value in [`HLE_OPD_POINTER_WINDOW`] for every slot
+/// that intersects `[start, end)`. The check fails for an empty range or when
+/// either capture lacks an intersecting slot.
 fn hle_opd_slots_equivalent(start: u64, end: u64, region_addr: u64, a: &[u8], b: &[u8]) -> bool {
     if start >= end {
         return false;

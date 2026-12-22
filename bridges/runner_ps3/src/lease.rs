@@ -1,18 +1,5 @@
-//! One runner per console at a time: a lease held on the console
-//! itself, so every runner that reaches the console sees it, whatever
-//! machine, account or host spelling it runs under.
-//!
-//! The lease is the directory [`LEASE_DIR`]. Taking it is FTP `MKD`,
-//! which webMAN refuses with `550` for a directory that exists, so
-//! creation is the atomic step; the [`HOLDER_FILE`] stored into it then
-//! names who holds the console. A refusal reads that file and names the
-//! command that clears it. Releasing the lease removes the file and the
-//! directory; `unlock` does the same whoever holds it.
-//!
-//! The runner cannot reach the console from a destructor, so a run that
-//! panics leaves its lease behind, and `unlock` clears it. The runner
-//! ignores the lease files earlier runners kept in the host's temp
-//! directory.
+//! Coordinates runners on different hosts through a lease stored on the console.
+//! Creating [`LEASE_DIR`] is the atomic step. A panic leaves the lease for `unlock`.
 
 use crate::run::{ConsoleOps, RESULT_ROOT};
 use crate::transcript::Transcript;
@@ -66,10 +53,9 @@ pub fn holder_text(who: &str, test: &str, invocation: &str) -> String {
 }
 
 impl Lease {
-    /// Take the lease on `console` (at `host`) for `holder`, the text a
-    /// refusal shows another runner. `invocation` is the front end's
-    /// command, such as `runner_ps3`, which a refusal's `unlock` remedy
-    /// starts with.
+    /// Acquires the console lease and records the holder.
+    ///
+    /// A [`LeaseError::Held`] error uses `invocation` in its unlock command.
     ///
     /// # Errors
     ///

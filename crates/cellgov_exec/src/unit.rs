@@ -600,7 +600,8 @@ pub trait ExecutionUnit {
 
     /// Hash of the unit's guest-visible private memory, or `None` if it has none.
     ///
-    /// The schedule explorer compares it with committed memory. Include SPU local store, signal-notification registers and outbound mailboxes.
+    /// The schedule explorer compares this hash with committed memory.
+    /// It includes SPU local store, signal-notification registers, and outbound mailboxes.
     fn local_memory_hash(&self) -> Option<u64> {
         None
     }

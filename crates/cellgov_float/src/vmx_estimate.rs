@@ -217,9 +217,8 @@ pub fn vmx_exp2_estimate(mode: VmxMode, b: u32) -> u32 {
 ///
 /// [AltiVec-PEM p:6-69 s:6.2] -Inf and every value below 0 give a QNaN, +0 and -0 give -Inf, and +Inf gives +Inf.
 /// [AltiVec-PEM p:3-13 s:3.2.4.2] the QNaN of an invalid operation is 0x7FC0_0000.
-/// For a positive finite operand that survives denormal handling, the top
-/// 11 fraction bits after normalization select a table entry in units of
-/// 2^-11. The result adds that entry to the unbiased exponent.
+/// For a positive finite operand after denormal handling, the top 11 fraction bits after normalization select a table entry.
+/// Each entry is in units of `2^-11`. The result adds the entry to the unbiased exponent.
 /// Facts: `hw.vmx.estimate_log_fraction_index`, `hw.vmx.estimate_log_index`.
 pub fn vmx_log2_estimate(mode: VmxMode, b: u32) -> u32 {
     if let Some(nan) = vmx_nan(&[b]) {

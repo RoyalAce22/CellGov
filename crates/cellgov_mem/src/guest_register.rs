@@ -1,7 +1,6 @@
-//! Register files for devices whose memory spans are otherwise unmodelled.
-//! The loader declares each register file.
-//! Execution units check guest stores with [`GuestMemory::register_store_accepted`]
-//! before the commit pipeline applies them.
+//! The loader declares register files for devices whose memory spans are otherwise unmodelled.
+//! Execution units validate guest stores before the commit pipeline applies them with
+//! [`GuestMemory::register_store_accepted`].
 
 use std::collections::BTreeMap;
 
@@ -1177,8 +1176,7 @@ impl GuestMemory {
         ChangeSettlement::Settled(settlement)
     }
 
-    /// Find the address of the first register file that refuses a
-    /// hypervisor answer.
+    /// Returns the address of the first register file that refuses a hypervisor answer.
     pub fn unsettled_by(&self, writes: &[ByteRange], changes: &[DmaWindowChange]) -> Option<u64> {
         match self.settle_change(writes, changes) {
             ChangeSettlement::Settled(_) => None,

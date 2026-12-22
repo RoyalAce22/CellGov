@@ -50,8 +50,8 @@ pub fn request_bytes(host: &str, path: &str) -> Result<Vec<u8>, TransportError> 
     Ok(format!("GET {path} HTTP/1.0\r\nHost: {host}\r\nConnection: close\r\n\r\n").into_bytes())
 }
 
-/// Send `GET path` over `wire`, read to the end of the stream, and
-/// parse the response. The transcript gets the request and the status.
+/// Sends one request and reads until the server closes the stream.
+/// The transcript records the request and status.
 ///
 /// # Errors
 ///

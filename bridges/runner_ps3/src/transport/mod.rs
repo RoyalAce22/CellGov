@@ -1,9 +1,4 @@
-//! The two wire protocols the console speaks, over one byte stream.
-//!
-//! webMAN answers HTTP/1.0 on port 80 and anonymous FTP on port 21.
-//! Both clients read and write through [`Wire`], which a
-//! [`std::net::TcpStream`] implements in the binary and an in-memory
-//! pair implements in a test, so no unit test opens a connection.
+//! Provides the HTTP and FTP clients over a shared [`Wire`] interface.
 
 use std::io::{Read, Write};
 

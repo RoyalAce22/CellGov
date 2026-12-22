@@ -215,6 +215,7 @@ fn join_path(prefix: &str, name: &str) -> String {
 
 /// Find an extent's byte range within the image.
 /// Checked arithmetic prevents a large sector number from wrapping on a 32-bit host.
+/// The range must also end within the image.
 fn extent_range(start: u32, size: u32, image_len: usize) -> Option<std::ops::Range<usize>> {
     let base = usize_from_u32(start).checked_mul(SECTOR)?;
     let end = base.checked_add(usize_from_u32(size))?;

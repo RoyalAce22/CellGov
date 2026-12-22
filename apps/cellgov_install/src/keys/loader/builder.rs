@@ -69,7 +69,6 @@ impl Loader {
         Ok(self.vault)
     }
 
-    /// Records a half when no matching half was loaded.
     fn unpaired(&mut self, only: PendingHalf, present: Part) {
         self.vault.ignore(
             only.at,

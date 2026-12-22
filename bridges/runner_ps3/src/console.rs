@@ -1,16 +1,5 @@
-//! Which console the runner is talking to: the public identity read
-//! from webMAN's status page and compared with the tracked console
-//! profile. No unit identifier is ever extracted: the scan keeps three
-//! words of the firmware line, the version word of the webMAN banner,
-//! and a `CECH-` model token, and nothing else.
-//!
-//! The firmware, the kernel and Cobra are hard fields the page states;
-//! a page that does not state one is a refusal naming it. The model and
-//! the CFW name are hard fields the page in use does not state, so the
-//! operator states them (`--model`, `--cfw`); an operator value may
-//! fill a field the page leaves out and may not contradict one it
-//! states. The webMAN version is soft: recorded, absent when the page
-//! omits it, never a refusal.
+//! Checks the console's public identity against its tracked profile.
+//! The status parser records the console class and leaves out unit identifiers.
 
 use cellgov_observation::console_profile::{ConsoleProfileError, ConsoleProfiles};
 use cellgov_observation::hardware_capture::ConsoleFacts;
@@ -99,10 +88,8 @@ pub enum ConsoleError {
     },
 }
 
-/// The page's facts, from its text with markup removed.
-///
-/// The firmware line reads `<storage> Firmware: <version> <kernel>
-/// Cobra <version>`; the banner reads `webMAN <version> ...`.
+/// Strips markup and reads the firmware line and webMAN banner.
+/// Reads the first `CECH-` model token from the resulting text.
 pub fn parse_status_page(html: &str) -> StatusPage {
     let text = strip_markup(html);
     let firmware_words: Vec<&str> = text
@@ -139,9 +126,9 @@ pub fn parse_status_page(html: &str) -> StatusPage {
     }
 }
 
-/// Whether the page says the console is at the XMB: `Some(true)` when its
-/// `MEM:` line ends `(XMB)`, `Some(false)` when that line names no XMB
-/// (a game or app is running), `None` when the page has no `MEM:` line.
+/// Reports whether the status page shows the XMB.
+/// Returns `Some(true)` if the first `MEM:` line ends in `(XMB)`.
+/// Returns `Some(false)` for any other ending and `None` if the line is absent.
 pub fn at_xmb(html: &str) -> Option<bool> {
     strip_markup(html)
         .lines()
@@ -270,9 +257,7 @@ pub fn establish(
     Ok(facts)
 }
 
-/// The `status` report: the console's facts under the claimed profile,
-/// the claim's verdict, every other tracked profile the console
-/// satisfies, and its load.
+/// Reports console identity, profile matches and current load.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StatusReport {
@@ -372,9 +357,7 @@ impl StatusReport {
     }
 }
 
-/// The `status` report for `facts` under the `claimed` profile, with
-/// the console's `load` and its `thermal` state. The second value is
-/// the claim's own verdict as an error, for the exit code.
+/// Builds the status report and returns the profile verdict for the exit code.
 ///
 /// # Errors
 ///

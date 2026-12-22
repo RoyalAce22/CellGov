@@ -1,21 +1,5 @@
-//! The crash ledger's peek ranges as a stop list.
-//!
-//! [`LEDGER`] records, in prose, every call and read that took the
-//! reference console down. [`STOP_LIST`] beside it holds the ranges of
-//! the ledger's peek rows in a form the runner reads. The runner loads
-//! both before it waits for the console and refuses to use the console
-//! when they disagree. The runner refuses a peek whose page overlaps a
-//! listed range before the peek waits.
-//!
-//! [`LV1_RAM_BOUND`] records the end of lv1 RAM and the committed capture
-//! that gives it. The runner refuses an lv1 peek whose page is not
-//! wholly below that end. While no record exists, it admits an lv1 peek
-//! only of a page that a committed lv1 capture names
-//! ([`CapturedLv1Pages`]).
-//!
-//! A peek row of the ledger names its space as `` `peek.lv1` `` or
-//! `` `peek.lv2` ``, and its range as `of 0x<first> to 0x<last>`, both
-//! ends inside the range.
+//! Checks memory reads against the crash ledger and the recorded lv1 RAM bound.
+//! The runner refuses to contact the console if the stop list disagrees with the prose ledger.
 
 use std::fmt;
 use std::path::{Path, PathBuf};

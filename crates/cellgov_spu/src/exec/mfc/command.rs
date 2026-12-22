@@ -23,7 +23,6 @@ use crate::exec::channel::stall;
 use crate::exec::outcome::{SpuFault, SpuStepOutcome};
 use crate::exec::storage::MainStorage;
 
-/// Reserves a command-queue slot even when the MFC refuses the command.
 pub(crate) fn invalid_command(
     cmd: u32,
     params: MfcParameters,
@@ -317,7 +316,6 @@ pub(in crate::exec) fn execute_mfc_cmd(
             }
         }
         spu::MFC_PUTQLLUC => issue_queued_lock_line(cmd, ea, line_lsa, state, unit_id, storage),
-        // Each opcode that the SPU queue accepts has an arm above.
         _ => SpuStepOutcome::Fault(SpuFault::UnsupportedMfcCommand(cmd)),
     }
 }

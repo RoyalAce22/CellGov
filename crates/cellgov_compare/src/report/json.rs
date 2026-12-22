@@ -10,9 +10,13 @@ use super::labels::{classification_slug, mode_str};
 /// Serialize a comparison result plus both full observations as pretty JSON.
 ///
 /// `expected` and `actual` use the same schema as saved observation files.
-/// The report includes `classification` and `mode`. The optional fields are
-/// `outcome_mismatch`, `memory_divergence`, `event_divergence`,
-/// `state_hash_divergence`, and `scheme_mismatch`.
+/// The report includes these optional fields:
+///
+/// - `outcome_mismatch`
+/// - `memory_divergence`
+/// - `event_divergence`
+/// - `state_hash_divergence`
+/// - `scheme_mismatch`
 pub fn format_json(
     result: &CompareResult,
     expected: &Observation,
@@ -28,8 +32,10 @@ pub fn format_json(
 
 /// Serialize a multi-baseline comparison result as pretty JSON.
 ///
-/// A settled oracle carries `cellgov_result`. A disagreement carries `oracle_divergence`.
-/// The report includes the `cellgov` observation, `baseline_count`, and `oracle_settled`.
+/// The report records whether the oracle settled. It includes `cellgov_result`
+/// for a settled oracle or `oracle_divergence` for a disagreement.
+///
+/// It also includes the `cellgov` observation and `baseline_count`.
 pub fn format_multi_json(
     result: &MultiCompareResult,
     baselines: &[Observation],

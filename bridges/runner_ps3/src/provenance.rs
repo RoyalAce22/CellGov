@@ -117,13 +117,12 @@ pub fn build(
     })
 }
 
-/// The wall clock now, as RFC 3339 UTC to the second. The runner's only
-/// clock read; nothing orders or waits on it.
+/// Returns an RFC 3339 UTC capture timestamp to the second.
+/// Waiting and ordering use no wall-clock timestamp.
 ///
 /// # Errors
 ///
-/// [`RunnerPs3Error::HostClock`] when the host clock reads before 1970,
-/// rather than a fabricated epoch timestamp.
+/// [`RunnerPs3Error::HostClock`] if the time precedes 1970.
 pub fn now_rfc3339() -> Result<String, RunnerPs3Error> {
     since_epoch(SystemTime::now())
 }

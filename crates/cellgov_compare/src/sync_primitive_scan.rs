@@ -1,4 +1,4 @@
-//! Find handle fields in CellGov's initialized runtime snapshot and match handle-shaped words across captures.
+//! Find handle fields in initialized runtime state and match handle-shaped words across captures.
 
 use std::collections::BTreeSet;
 use std::ops::Range;

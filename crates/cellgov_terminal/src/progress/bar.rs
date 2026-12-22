@@ -14,7 +14,6 @@ use std::time::{Duration, Instant};
 
 /// EWMA time constant for the rate, in seconds.
 const RATE_TAU_SECS: f64 = 2.0;
-/// Time between frames.
 const TICK: Duration = Duration::from_millis(100);
 /// Maximum wait for the render thread before the panic hook restores the terminal.
 const PANIC_DRAIN: Duration = Duration::from_millis(250);
@@ -180,7 +179,6 @@ pub struct ProgressBar {
     /// [`Self::finish`] or [`Self::abort`] already ran, so [`Drop`]
     /// has nothing left to do.
     torn_down: bool,
-    /// Restore output, separate so tests can capture it.
     restore_out: Box<dyn Write + Send + Sync>,
 }
 
@@ -341,7 +339,6 @@ struct PlainDue {
     since_last: Duration,
 }
 
-/// Maximum silence between plain-mode lines.
 const PLAIN_SILENCE: Duration = Duration::from_secs(10);
 
 /// Whether this tick writes a plain-mode threshold line.

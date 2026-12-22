@@ -281,9 +281,9 @@ pub fn verify_post_decrypt(
 #[error("firmware.toml has zero [[files]] entries; cannot verify vacuously")]
 pub struct EmptyManifest;
 
-/// Verifier for a caller that reads every manifest entry.
+/// Checks every manifest entry in verification flows.
 ///
-/// [`Self::finish`] requires a match for every entry. The boot path uses
+/// [`Self::finish`] requires a match for each entry. Boot verification uses
 /// [`verify_post_decrypt`] for the modules that it loads.
 #[derive(Debug)]
 pub struct ManifestVerifier<'a> {
@@ -327,9 +327,9 @@ impl<'a> ManifestVerifier<'a> {
         }
     }
 
-    /// Requires a match for every manifest entry.
+    /// # Errors
     ///
-    /// Returns one [`ManifestError::EntryUnverified`] per unmatched path,
+    /// Returns one [`ManifestError::EntryUnverified`] for each unmatched path,
     /// in manifest order.
     pub fn finish(self) -> Result<(), Vec<ManifestError>> {
         let unmatched: Vec<ManifestError> = self

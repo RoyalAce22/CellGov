@@ -219,7 +219,8 @@ pub struct ExecutionStepResult {
     pub fault: Option<FaultKind>,
     /// Syscall number at index 0 and up to eight arguments in architecture order.
     ///
-    /// The unit maps the registers to this array. The runtime returns responses through its syscall-response table.
+    /// The unit maps registers to this array.
+    /// The runtime returns responses through its syscall-response table.
     pub syscall_args: Option<[u64; 9]>,
 }
 

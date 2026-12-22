@@ -402,8 +402,8 @@ pub(crate) const NV4097_REPORT_OFFSET_MASK_U: u32 = NV4097_REPORT_OFFSET_MASK;
 /// The Z-pass count stays untouched.
 ///
 /// The handler refuses a timer outside the local report block when a
-/// label base is set. The report location defaults to local. The handler
-/// refuses reports while a nonlocal DMA context is selected.
+/// label base is set. It also refuses reports while a nonlocal DMA
+/// context is selected. The report location defaults to local.
 pub fn nv4097_get_report(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
     use cellgov_ps3_abi::lv2::rsx::reports::{REPORT_BLOCK_SIZE, TIMESTAMP_SIZE};
     let Some(&arg) = args.first() else {

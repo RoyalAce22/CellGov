@@ -86,7 +86,6 @@ pub struct HostEnv;
 
 impl TermEnv for HostEnv {
     fn var(&self, key: &str) -> Option<String> {
-        // The presence checks count environment values with invalid UTF-8.
         std::env::var_os(key).map(|v| v.to_string_lossy().into_owned())
     }
     fn stderr_is_terminal(&self) -> bool {

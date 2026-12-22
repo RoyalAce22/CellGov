@@ -1,8 +1,4 @@
-//! From the fetched frame to the committed capture: the CGOV frame
-//! parsed against the manifest's regions into an observation whose
-//! runner is the console's, the capture loop that produces the four
-//! committed files, and the replay that reproduces a committed
-//! observation from its frame.
+//! Converts console frames to observations and manages capture and replay.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -30,8 +26,7 @@ use crate::transcript::Transcript;
 /// The CGOV frame header: the magic and the big-endian payload length.
 const FRAME_HEADER: usize = 8;
 
-/// Refuse anything but one whole CGOV frame: the magic, a big-endian
-/// payload length, and exactly that many payload bytes.
+/// Validates the header and exact payload length of one CGOV frame.
 ///
 /// # Errors
 ///
@@ -58,8 +53,7 @@ pub fn check_frame(bytes: &[u8]) -> Result<(), RunnerPs3Error> {
     Ok(())
 }
 
-/// Zero each `[ps3] identity` range of `manifest` in `frame`, one whole
-/// CGOV frame, so that no console identity reaches a committed file.
+/// Clears the identity ranges in a complete CGOV frame before it reaches a committed file.
 ///
 /// # Errors
 ///
@@ -90,12 +84,8 @@ pub fn blank_identity(frame: &mut [u8], manifest: &ConsoleManifest) -> Result<()
     Ok(())
 }
 
-/// The manifest's regions as positions in the frame payload: each
-/// region sits at its [`MemoryRegionSpec::payload_offset`], and the
-/// observation reports it at its `addr`, the guest address CellGov's
-/// own run reads it from.
+/// Maps frame payload offsets to guest addresses from the manifest.
 ///
-/// [`MemoryRegionSpec::payload_offset`]: cellgov_observation::manifest::MemoryRegionSpec::payload_offset
 ///
 /// # Errors
 ///
@@ -242,13 +232,9 @@ pub fn convert(
     observation_of_frame(&frame, &manifest, &firmware)
 }
 
-/// Reproduce the committed capture in `capture_dir` (a
-/// `ps3/<profile>/` directory, or a family case's `ps3/<profile>/<case ID>/`)
-/// under the manifest the runner reads for `entry`:
-/// the capture loads with every check the reference lookup makes, names
-/// the entry's test, its frame holds only zeros in the identity ranges,
-/// and its frame converts to its committed
-/// `observation.json` byte for byte.
+/// Loads the capture through the reference loader and checks that the frame
+/// reproduces the committed observation byte for byte.
+/// The capture directory belongs to the console profile, with a case subdirectory for a family case.
 ///
 /// # Errors
 ///
@@ -375,9 +361,7 @@ fn source_files(dir: &Path) -> Result<Vec<(String, PathBuf)>, RunnerPs3Error> {
 ///
 /// # Errors
 ///
-/// [`RunnerPs3Error::NoSharedInputs`] when the common directory is
-/// absent. The build read the shared inputs, so a record without them
-/// would be false.
+/// [`RunnerPs3Error::NoSharedInputs`] if the common input directory is absent.
 fn common_files(test_dir: &Path) -> Result<Vec<(String, PathBuf)>, RunnerPs3Error> {
     let common = test_dir.join(COMMON_FROM_TEST);
     if !common.is_dir() {
@@ -430,10 +414,7 @@ struct Staged {
     record_json: String,
 }
 
-/// Stamp the capture with `now()`, blank the frame's identity ranges,
-/// write the frame to `staging`, and build the observation and the
-/// provenance from it. The provenance hash names the blanked bytes,
-/// the bytes the capture commits.
+/// Stages the capture with a provenance hash of the frame after identity removal.
 fn stage(
     mut frame: Vec<u8>,
     staging: &Path,
@@ -515,22 +496,22 @@ fn commit_capture(
     })
 }
 
-/// The capture loop on a console whose identity is `facts`: preflight,
-/// deploy, start, wait for the result and then for the XMB, fetch, then
-/// the frame, observation and provenance written to `plan.out`, cleanup,
-/// and the transcript.
+/// Captures a microtest result and records its transcript.
 ///
-/// A failure before the frame is in hand still runs cleanup (unless the
-/// plan keeps the package, or the title never returned to the XMB) and
-/// returns the failure. A cleanup failure
-/// after the runner writes the files returns [`RunnerPs3Error::Cleanup`], and
-/// the capture stays written.
+/// If deployment, collection or staging fails, the runner attempts cleanup before returning the original error.
+/// The runner skips console cleanup in either case:
+///
+/// - The XMB wait returns [`RunnerPs3Error::StillRunning`].
+/// - The plan keeps the package.
+///
+/// A cleanup failure after commit leaves the capture in place.
+///
+/// `may_reclaim` approves removal of an occupied game directory when `plan.reclaim` is set.
 ///
 /// # Errors
 ///
-/// [`RunnerPs3Error::Refused`] for an existing `out` without a recapture
-/// reason, and any error of the steps above. `may_reclaim` answers the
-/// preflight's question under `plan.reclaim`.
+/// Returns [`RunnerPs3Error::Refused`] if `out` exists and the plan gives no recapture reason.
+/// After commit, returns [`RunnerPs3Error::Cleanup`] if cleanup fails and the transcript is written.
 pub fn capture<C: ConsoleOps>(
     console: &mut C,
     plan: &CapturePlan,
@@ -572,9 +553,7 @@ pub fn capture<C: ConsoleOps>(
         })
         .and_then(|()| run::fetch_result(console, &target, timeout_ms, transcript))
         .and_then(|frame| check_frame(&frame).map(|()| frame));
-    // Everything that can still fail runs against a staging directory
-    // beside `out`, so a conversion that fails leaves `out` (and a
-    // capture a recapture would replace) untouched.
+    // Stage the conversion so a failure leaves an existing capture intact.
     let staging = staging_dir(&plan.out);
     let staged = match fetched.and_then(|frame| stage(frame, &staging, plan, facts, &inputs, now)) {
         Ok(staged) => staged,

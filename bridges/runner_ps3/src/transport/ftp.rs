@@ -1,11 +1,5 @@
-//! The FTP client: anonymous login, binary type, passive data
-//! connections, and the store, list, delete and remove-directory
-//! commands deployment and cleanup need, over a pure reply parser that
-//! handles multi-line replies.
-//!
-//! A data connection is the caller's to open: [`FtpSession::pasv`]
-//! returns the address, and [`FtpSession::stor`] / [`FtpSession::nlst`]
-//! take the connected stream.
+//! Handles FTP for deployment and cleanup.
+//! The caller opens the data connection before starting a transfer.
 
 use std::io::{ErrorKind, Read};
 use std::net::{Ipv4Addr, SocketAddrV4};

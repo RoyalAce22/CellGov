@@ -14,8 +14,7 @@ use cellgov_micro_suite::SuiteEntry;
 use crate::console_profile::{ConsoleProfileError, ConsoleProfiles};
 use crate::observation::{Observation, ObservedOutcome};
 
-/// Runner identifier for console captures. It must differ from emulator identifiers
-/// because comparison uses state hashes only when runner identifiers match.
+/// Identifies console captures. Comparison uses state hashes only when both runner identifiers match.
 pub const RUNNER_PS3_CEX: &str = "ps3-cex";
 
 /// The one `provenance.json` layout this crate reads.
@@ -133,8 +132,8 @@ pub struct MicrotestFacts {
     pub name: String,
     /// SHA-256 of the manifest.
     pub manifest_sha256: String,
-    /// SHA-256 by path relative to the test. Shared inputs use `../../support/common/`.
-    /// Older captures use `../common/`.
+    /// Maps test-relative paths to SHA-256 hashes.
+    /// Shared inputs use `../../support/common/`; older captures use `../common/`.
     pub sources: BTreeMap<String, String>,
 }
 
@@ -482,7 +481,8 @@ fn check_observation(
     Ok(())
 }
 
-/// Treat an absent path as `Ok(false)` and a dangling link as an error.
+/// Returns `Ok(false)` when the path is absent.
+/// Returns an error when the path is a dangling link.
 fn directory_present(path: &Path) -> Result<bool, HardwareCaptureError> {
     match std::fs::metadata(path) {
         Ok(meta) if meta.is_dir() => Ok(true),

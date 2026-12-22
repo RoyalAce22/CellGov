@@ -97,7 +97,7 @@ impl SuiteEntry {
         })
     }
 
-    /// The path to the entry's manifest. All cases of a family share one manifest.
+    /// All cases in a family share one manifest.
     pub fn manifest_path(&self) -> PathBuf {
         self.dir.join(MANIFEST_FILE)
     }

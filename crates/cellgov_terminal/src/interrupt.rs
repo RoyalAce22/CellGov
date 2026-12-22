@@ -15,7 +15,7 @@ pub fn exit_interrupted() -> ! {
     #[cfg(unix)]
     {
         use std::io::Write as _;
-        // A successful raise ends the process. Failure to reset or raise the signal aborts it.
+        // A successful raise ends the process. If reset or raise fails, the process exits with a status code.
         let raised = signal_hook::low_level::emulate_default_handler(signal_hook::consts::SIGINT);
         let status = 128 + signal_hook::consts::SIGINT;
         if let Err(e) = raised {

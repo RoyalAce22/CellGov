@@ -1,8 +1,4 @@
-//! Which firmware the runner ran when it produced a capture.
-//!
-//! The runner states that in its own installation: a VFS mapping for
-//! the location of its `dev_flash`, and the console's own version file
-//! inside that tree. This module reads both.
+//! Reads the firmware version from the runner's configured firmware directory.
 
 use std::path::{Path, PathBuf};
 

@@ -3,9 +3,6 @@
 #![allow(missing_docs)]
 
 /// A decoded SPU instruction.
-///
-/// For quadword loads and stores, the interpreter aligns the address down to
-/// a quadword boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::EnumDiscriminants)]
 #[strum_discriminants(
     name(SpuInstructionKind),
@@ -21,7 +18,6 @@ pub enum SpuInstruction {
         rt: u8,
         /// Base register.
         ra: u8,
-        /// Signed displacement in quadwords.
         imm: i16,
     },
     /// Loads a quadword from the sum of the base and index registers.
@@ -46,7 +42,6 @@ pub enum SpuInstruction {
         rt: u8,
         /// Base register.
         ra: u8,
-        /// Signed displacement in quadwords.
         imm: i16,
     },
     /// Stores a quadword at the sum of the base and index registers.
@@ -402,7 +397,6 @@ pub enum SpuInstruction {
         /// Source register B.
         rb: u8,
     },
-    /// Computes the bitwise OR of two registers.
     Or {
         /// Destination register.
         rt: u8,
@@ -514,7 +508,6 @@ pub enum SpuInstruction {
         /// 10-bit signed immediate.
         imm: i16,
     },
-    /// Computes the bitwise NOR of two registers.
     Nor {
         /// Destination register.
         rt: u8,
@@ -1247,7 +1240,6 @@ pub enum SpuInstruction {
         /// Signed word offset.
         offset: i32,
     },
-    /// Branches to the address in the preferred slot of `ra`.
     Bi {
         /// Register containing target address.
         ra: u8,
@@ -1311,7 +1303,6 @@ pub enum SpuInstruction {
         /// Signed word offset.
         offset: i32,
     },
-    /// Branches indirectly if the preferred slot of `rt` is zero.
     Biz {
         /// Register to test.
         rt: u8,
@@ -1786,7 +1777,6 @@ impl SpuInstruction {
         )
     }
 
-    /// Classifies channel accesses for the observation code.
     #[inline]
     pub(crate) const fn is_channel_access(&self) -> bool {
         matches!(
@@ -1801,7 +1791,6 @@ impl SpuInstruction {
 /// Decode failure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum SpuDecodeError {
-    /// The opcode has no entry in the SPU instruction set.
     #[error("0x{0:08x} is not an SPU instruction")]
     Unassigned(u32),
     /// The CBE treats this optional SPU instruction as invalid.

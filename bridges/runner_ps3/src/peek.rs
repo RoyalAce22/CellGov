@@ -1,10 +1,4 @@
-//! Read-only peeks of console memory through webMAN's `peek.lv1` and
-//! `peek.lv2` pages, written as the TSV a peek capture commits.
-//!
-//! One request returns one [`PAGE`] of memory as an HTML hex dump. Each
-//! dump row is the low 32 bits of its address, two spaces, and 16 bytes
-//! as uppercase hex. The runner reads every page a plan names once per
-//! read, in address order, and compares the reads of each word.
+//! Reads console memory through webMAN and writes the results as capture TSV.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -81,11 +75,7 @@ pub enum PeekError {
     },
 }
 
-/// What one peek reads: words of one width in one space, each page
-/// read `reads` times.
-///
-/// [`PeekPlan::new`] is the only constructor and checks every field, so
-/// [`read`] can index each page by every address.
+/// Holds validated addresses and a repeat count for one address space and word width.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PeekPlan {
     /// The memory.

@@ -1,11 +1,5 @@
-//! Every verb, for any front end: the standalone `runner_ps3` binary,
-//! or another command line that links this library.
-//!
-//! [`execute`] takes the parsed command, the [`Context`] its front end
-//! resolved, and the console, sleep and clock to use. It returns a
-//! [`Report`] and prints nothing. Every remedy the runner names starts
-//! with [`Context::invocation`], so a remedy names the front end that
-//! ran the verb.
+//! Dispatches console verbs for command-line front ends.
+//! [`execute`] returns a report for the caller to display.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;

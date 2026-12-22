@@ -1,19 +1,6 @@
-//! The thermal and capacity interlock: the console's load, read from the
-//! same status page its identity comes from, held to the [`LoadLimits`]
-//! in the profiles file.
-//!
-//! The verbs that put work on the console (`deploy`, `run`, `fetch` and
-//! `capture`) refuse while it is hot. `status`, `unlock` and `cleanup`
-//! stay open: `status` is one GET, and leaving a game directory and a
-//! mount behind because the console was hot is worse than a few FTP
-//! deletes. A console is hot from the moment its hotter chip reads the
-//! ceiling, and cool again only once it reads below the floor; the
-//! marker at [`hot_path`] carries that state from one reading to the
-//! next, across runs and front ends on this machine. `deploy`
-//! and `capture` also refuse when `/dev_hdd0` holds less than the floor.
-//!
-//! The file-drop runner cannot see inside a run, so a run that heats the
-//! console is caught at the next verb, not during it.
+//! Checks the console's temperature before deploy, run, fetch and capture.
+//! Deploy and capture also check free space. A hot console still accepts status, unlock and cleanup.
+//! The hot marker preserves the thermal state across runs.
 
 use std::fmt;
 use std::path::{Path, PathBuf};

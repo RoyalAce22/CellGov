@@ -1,11 +1,5 @@
-//! `runner_ps3`: the standalone front end to the PS3 runner.
-//!
-//! The verbs live in the library's `verbs` module. This binary reads
-//! the command line and the two variables, names the hot-marker
-//! directory, the lease holder and the host-wide console queue, supplies
-//! the real console, sleep and clock, and prints the report. A
-//! failure prints what the verb produced, then its message, and exits
-//! with its class's code.
+//! Standalone front end to the PS3 runner.
+//! On failure, it prints any partial report it can render and uses the error's exit code.
 
 #![allow(
     clippy::print_stdout,

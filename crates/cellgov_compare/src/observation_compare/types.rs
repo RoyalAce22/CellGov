@@ -331,10 +331,10 @@ impl ObservationCompareResult {
         }
     }
 
-    /// Whether outcomes, regions, or events differ, or two runs from the same runner report
-    /// different step counts or different hashes using the same scheme.
-    /// Cross-runner step and hash differences are informational. The CLI reports
-    /// [`Self::scheme_mismatch`] separately.
+    /// Reports divergence when outcomes, regions, or events differ.
+    /// It also reports different step counts or same-scheme hashes for runs from one runner.
+    /// Cross-runner step and hash differences are informational. The CLI reports scheme
+    /// mismatches separately.
     pub fn has_divergence(&self) -> bool {
         !self.outcome_match
             || self.region_compare.is_count_mismatch()

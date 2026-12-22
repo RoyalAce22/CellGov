@@ -1,31 +1,5 @@
-//! One host-wide queue in front of the reference console.
-//!
-//! Every verb that talks to the console waits its turn here first, so
-//! two runners on one machine never use the console at once. The queue
-//! is a directory of tickets, [`host_wide_dir`] unless a test names
-//! another. Ticket `n` is two files:
-//!
-//! - `<n>.ticket`, which its owner holds an exclusive OS file lock on
-//!   while it waits and while it uses the console;
-//! - `<n>.holder`, the owner's process, user and command line as text.
-//!
-//! The live ticket with the lowest number holds the console. A new
-//! ticket takes the number above every ticket in the directory, so the
-//! queue serves its waiters first in, first out. The OS releases a file
-//! lock when its process ends, however it ends. So a ticket whose lock
-//! another process can take has no live owner, and the next scan
-//! removes it.
-//!
-//! The directory also holds these files:
-//!
-//! - `guard`, which a scan locks, so that no ticket is taken or removed
-//!   during the scan;
-//! - `down`, which a runner writes when the console did not answer it;
-//!   a waiter that finds it stops waiting;
-//! - `log`, with one line for each event.
-//!
-//! The queue serves the processes of one account. No file holds the
-//! console's address or a value that identifies the console.
+//! Both command-line tools use one host directory for an operator.
+//! The lowest-numbered live ticket runs first. The OS releases its lock when the owner exits.
 
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::Write;
@@ -453,12 +427,8 @@ impl Ticket {
 
 impl Drop for Ticket {
     fn drop(&mut self) {
-        // Remove both files while this ticket holds its lock, then unlock.
-        // While the lock holds, no scan reclaims the number and no joiner
-        // reuses it, so these removals never hit a later ticket's files.
-        // On Windows, std opens files with delete sharing, so the removal
-        // succeeds with the handle open. A name that stays listed until
-        // the unlock does not open, and the scan counts it as live.
+        // Remove both files before unlocking. This prevents a new ticket from reusing the number during removal.
+        // Windows permits removal while the file is open. A pending removal still counts as live.
         remove_quietly(&self.holder_path());
         remove_quietly(&self.ticket_path());
         drop(self.lock.take());

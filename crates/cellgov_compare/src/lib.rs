@@ -30,7 +30,6 @@ pub mod trace_decode;
 pub mod witness_parse;
 pub mod witnesses;
 
-// Keep the original import paths for types shared with the PS3 runner.
 pub use cellgov_observation::{
     console_profile, hardware_capture, identity, manifest, micro_suite, observation,
 };

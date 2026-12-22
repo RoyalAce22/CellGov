@@ -421,10 +421,9 @@ impl<'a> ExecutionContext<'a> {
         self.memory
     }
 
-    /// Whether the committed table holds a reservation for `unit`.
-    ///
-    /// Without an attached table, returns `false`. PPU and SPU conditional stores also
-    /// require a matching local reservation.
+    /// Returns whether the committed table holds a reservation for the unit.
+    /// Without an attached table, returns false. PPU and SPU conditional stores
+    /// also need a matching local reservation.
     #[inline]
     pub fn reservation_held(&self, unit: UnitId) -> bool {
         match self.reservations {
