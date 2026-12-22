@@ -3,93 +3,23 @@
 //! that places a region in them.
 //!
 //! [`dma_region`](super) gives the path from the call to the allocator of
-//! each device. The allocator's method table is the class 0x35C760: its
-//! entry at +16 is the descriptor 0x32DA38 and its entry at +24 the
-//! descriptor 0x32DAB0 [OFW-4.93 lv1 a:0x35C770-0x35C77F]
-//! [OFW-4.93 lv1 a:0x32DA38-0x32DA3C] [OFW-4.93 lv1 a:0x32DAB0-0x32DAB4].
+//! each device. The search takes the first fit in list order, and it
+//! never tries the gap before the head entry of a block. When no block
+//! fits, the search adds a new block at the tail of the list and places
+//! the region at the block's start. After boot, the entries of each block
+//! are the regions of [`GAME_OS_DMA_REGIONS`] that lie in the block, in
+//! offset order ([`DMA_ENTRIES_CAPTURE`]).
 //!
-//! # The blocks and their entries
-//!
-//! The allocator keeps a list of blocks at +24. A block keeps these words:
-//! - the key of its owner at +8, the previous block at +24 and the next
-//!   block at +32;
-//! - its start at +40 and its size at +48;
-//! - its page shift at +56 and its page size at +88;
-//! - the head of its entry list at +64.
-//!
-//! Each region of the block is a 64-byte entry
-//! [OFW-4.93 lv1 a:0x22AEC4-0x22AF04]. The entry keeps the key at +8, its
-//! offset in the block at +16 and +40, its size at +48 and its block at
-//! +56. The search inserts a new entry before the first entry with a
-//! larger offset, so the list is in offset order
-//! [OFW-4.93 lv1 a:0x22AF08-0x22AF48] [OFW-4.93 lv1 a:0x22B008-0x22B02C].
-//!
-//! # The search
-//!
-//! The search [OFW-4.93 lv1 a:0x22AC9C] gets the key, the size that
-//! [`dma_region_rounded_size`](super::dma_region::dma_region_rounded_size) gives and the page shift
-//! [OFW-4.93 lv1 a:0x22CFDC-0x22CFF0]. The alignment is the larger of the
-//! size and the block's page size [OFW-4.93 lv1 a:0x22AD60-0x22AD70]. It
-//! walks the blocks in list order. It skips a block whose key or page
-//! shift differs [OFW-4.93 lv1 a:0x22AD1C-0x22AD50]. In each other block
-//! it does these steps:
-//! 1. When the block holds no entry, the region fits at the block's start
-//!    if the block's size holds it [OFW-4.93 lv1 a:0x22AFDC-0x22AFF0].
-//! 2. The first candidate is the end of the head entry, aligned up. lv1
-//!    aligns the address, the block's start plus the offset, and not the
-//!    offset. A candidate past the block's size ends the block
-//!    [OFW-4.93 lv1 a:0x22AD74-0x22ADC0]. So the search never tries the
-//!    gap before the head entry.
-//! 3. For each later entry, the region fits at the candidate when the
-//!    entry starts at or after the candidate and the gap holds the size.
-//!    Otherwise the next candidate is the entry's end, aligned up, and a
-//!    candidate past the block's size ends the block
-//!    [OFW-4.93 lv1 a:0x22ADC4-0x22AE34].
-//! 4. After the last entry, the region fits at the candidate when the
-//!    rest of the block holds the size [OFW-4.93 lv1 a:0x22AFF4-0x22B004].
-//!
-//! The first fit is the answer [OFW-4.93 lv1 a:0x22AE58-0x22AE60].
-//!
-//! # A new block
-//!
-//! When no block fits, the search asks the allocator's method at +24 for
-//! a new range [OFW-4.93 lv1 a:0x22B0B8-0x22B0E8]. That method
-//! [OFW-4.93 lv1 a:0x22A6AC] gets a segment count and a stride from the
-//! method at +16 [OFW-4.93 lv1 a:0x22A720-0x22A738]. It claims that many
-//! segments of the allocator's first range, which `dma_region` describes.
-//!
-//! The method at +16 [OFW-4.93 lv1 a:0x22A424] gives the count and the
-//! stride; see [`dma_block_size`] for one segment. A size above
-//! [`DMA_BLOCK_SIZE_MAX`] - 1 gets one segment of 256 MB for each started
-//! 256 MB [OFW-4.93 lv1 a:0x22A42C-0x22A45C].
-//!
-//! The search makes a 96-byte block of the range: its start, the count at
-//! +72, the stride at +80, the size count x stride and the page size of
-//! the shift [OFW-4.93 lv1 a:0x22B0F4-0x22B188]. It adds the block at the
-//! tail of the list, because the compare method of the block class
-//! returns 0 [OFW-4.93 lv1 a:0x22B184-0x22B1FC]
-//! [OFW-4.93 lv1 a:0x22B268-0x22B278] [OFW-4.93 lv1 a:0x35C748-0x35C74C]
-//! [OFW-4.93 lv1 a:0x32D8D0-0x32D8D4] [OFW-4.93 lv1 a:0x22A124-0x22A128].
-//! Then it places the region at the block's start
-//! [OFW-4.93 lv1 a:0x22B200-0x22B204] [OFW-4.93 lv1 a:0x22B25C-0x22B264].
-//!
-//! # The bus address
-//!
-//! The pool function subtracts the pool's words at +168 and +176 from the
-//! found address, and adds [`DMA_BUS_OFFSET`]
-//! [OFW-4.93 lv1 a:0x22D584-0x22D598] [OFW-4.93 lv1 a:0x22D6B8-0x22D6F0].
-//! [`DMA_ALLOCATORS`] holds the sum of the two words for each device.
-//!
-//! # The capture
-//!
-//! The capture [`DMA_ENTRIES_CAPTURE`] reads each entry of each block of
-//! the three allocators after boot. Each block's entries are the regions
-//! of [`GAME_OS_DMA_REGIONS`] that lie in the block, at their offsets and
-//! with their sizes, in offset order. No entry of lv1 is in a block.
+//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections
+//! `The DMA block list`, `The DMA block search`, `A new DMA block` and
+//! `The DMA bus address`.
 //!
 //! [`GAME_OS_DMA_REGIONS`]: super::GAME_OS_DMA_REGIONS
 
 /// The address allocator of the partition's DMA regions of one device.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
+/// `A new DMA block` and `The DMA bus address`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DmaAllocator {
     /// The firmware version, such as `"4.93"`.
@@ -218,11 +148,13 @@ pub const fn dma_page_size(page_shift: u64) -> u64 {
 /// [`DMA_BLOCK_SIZE_MAX`] [OFW-4.93 lv1 a:0x22A460-0x22A4C4]
 /// [OFW-4.93 lv1 a:0x22A4EC-0x22A4FC].
 ///
-/// `None` if the size is above [`DMA_BLOCK_SIZE_MAX`]. lv1 then gives one
-/// 256 MB segment for each started 256 MB, so the block takes more than
-/// one segment [OFW-4.93 lv1 a:0x22A42C-0x22A45C]. lv1 takes that path
-/// for a size of exactly [`DMA_BLOCK_SIZE_MAX`] too, so that size gets one
-/// whole segment and is never multiplied by `scale`.
+/// `None` if the size is above [`DMA_BLOCK_SIZE_MAX`]: the block then
+/// takes more than one segment [OFW-4.93 lv1 a:0x22A42C-0x22A45C]. A size
+/// of exactly [`DMA_BLOCK_SIZE_MAX`] takes the same lv1 path. It gets one
+/// whole segment, and `scale` does not apply to it.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
+/// `A new DMA block`.
 pub const fn dma_block_size(size: u64, page_shift: u64, scale: u64) -> Option<u64> {
     if size > DMA_BLOCK_SIZE_MAX {
         return None;

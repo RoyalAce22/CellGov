@@ -1,206 +1,29 @@
 //! The facts of `map_device_dma_region`: the checks, the regions of lv1's
 //! own partition, and the mapping of the GameOS kernel's boot.
 //!
-//! # `map_device_dma_region`
+//! The facts come from the 4.93 `lv1.self` and the 4.93 LV2 kernel, read
+//! with `cellgov dev disasm`, and from captures of the reference console.
 //!
-//! The handler [OFW-4.93 lv1 a:0x306770] keeps r3 to r8
-//! [OFW-4.93 lv1 a:0x306784-0x3067B8] and does these steps:
-//! 1. It refuses a bus id above [`OPEN_DEVICE_BUS_MAX`] with
-//!    [`DMA_MAP_BUS_RANGE_R3`] [OFW-4.93 lv1 a:0x306818-0x30681C]
-//!    [OFW-4.93 lv1 a:0x306904-0x306914].
-//! 2. It refuses flags that set a bit outside [`DMA_MAP_FLAGS_MASK`] with
-//!    [`DMA_MAP_FLAGS_R3`] [OFW-4.93 lv1 a:0x306820-0x30683C].
-//! 3. It calls the map function [OFW-4.93 lv1 a:0x236D1C] with the
-//!    caller's partition and r3 to r8 [OFW-4.93 lv1 a:0x3068D0-0x3068F8].
-//! 4. It returns that function's r3 [OFW-4.93 lv1 a:0x3068FC]
-//!    [OFW-4.93 lv1 a:0x3068A4]. It writes no return slot, and the
-//!    vector's entry zeroes the slots [OFW-4.93 lv1 a:0x0C08]. So r4 to
-//!    r10 return 0.
-//!
-//! The map function does these steps. The first failure is the answer:
-//! 1. The access check [OFW-4.93 lv1 a:0x2363E0]
-//!    [OFW-4.93 lv1 a:0x236D74], which `allocate_device_dma_region` also
-//!    calls. Bus 0 gets [`DMA_MAP_NO_BUS_R3`]. A partition that did not
-//!    open the device gets [`DMA_MAP_NOT_OPEN_R3`]. The function
-//!    zero-extends the status and sets bit (mark + 31) for a mark other
-//!    than 0 [OFW-4.93 lv1 a:0x236D88] [OFW-4.93 lv1 a:0x236E1C-0x236E38].
-//! 2. The device lookup with the bus id and the device id
-//!    [OFW-4.93 lv1 a:0x236D80-0x236D90]. The section on devices 1 and 2
-//!    below gives the device that it finds for bus 1. The function takes
-//!    no path of its own for devices 1 and 2 of bus 1
-//!    [OFW-4.93 lv1 a:0x236D1C-0x236DB8].
-//! 3. The device's map function [OFW-4.93 lv1 a:0x227218], with the
-//!    device, the partition, the bus address, the logical partition
-//!    address, the length, the flags and a mark
-//!    [OFW-4.93 lv1 a:0x236D94-0x236DB8]. A nonzero r3 gets the treatment
-//!    of step 1 [OFW-4.93 lv1 a:0x236DBC-0x236DE4].
-//!
-//! The device's map function holds the device's lock at +88
-//! [OFW-4.93 lv1 a:0x227268-0x22728C] and does these steps:
-//! 1. It finds the region that holds the bus address with the device's
-//!    entry at +200 [OFW-4.93 lv1 a:0x227290-0x2272B8]
-//!    [OFW-4.93 lv1 a:0x35C940-0x35C944] [OFW-4.93 lv1 a:0x32D450-0x32D454].
-//!    That entry walks the device's region list at +96. It checks no
-//!    partition [OFW-4.93 lv1 a:0x22799C-0x2279D0]. When no region holds
-//!    the address, the answer is [`DMA_MAP_NO_REGION_R3`]
-//!    [OFW-4.93 lv1 a:0x227444-0x22744C].
-//! 2. A length of 0 or above the region's size gets
-//!    [`DMA_MAP_LENGTH_R3`] [OFW-4.93 lv1 a:0x2272BC-0x2272CC]
-//!    [OFW-4.93 lv1 a:0x2273E8-0x2273F0].
-//! 3. The range check [OFW-4.93 lv1 a:0x2257C4-0x225848]; see
-//!    [`dma_map_range_free`]. A range that fails it gets
-//!    [`DMA_MAP_BUSY_R3`] [OFW-4.93 lv1 a:0x2272D0-0x2272E4]
-//!    [OFW-4.93 lv1 a:0x2273F8-0x227400].
-//! 4. The page holds 2^(page shift) bytes of the region
-//!    [OFW-4.93 lv1 a:0x2272E8-0x227328]. The checks of
-//!    [`dma_map_alignment_r3`] run next.
-//! 5. It clears the mark and calls the device's entry at +168
-//!    [OFW-4.93 lv1 a:0x22735C-0x227398] [OFW-4.93 lv1 a:0x35C920-0x35C924]
-//!    [OFW-4.93 lv1 a:0x32D480-0x32D484]. It returns that entry's r3
-//!    sign-extended [OFW-4.93 lv1 a:0x2273B0].
-//!
-//! Device 0's entry at +168 [OFW-4.93 lv1 a:0x227B34] does these steps:
-//! 1. It calls the device's entry at +120, which gives the I/O address of
-//!    the bus address [OFW-4.93 lv1 a:0x227BDC-0x227C10]
-//!    [OFW-4.93 lv1 a:0x35C8F0-0x35C8F4] [OFW-4.93 lv1 a:0x32E008-0x32E00C].
-//!    That entry returns -17 in these cases
-//!    [OFW-4.93 lv1 a:0x22D718-0x22D760]:
-//!    - the 32-bit word at +160 of the device is 16;
-//!    - the bus address is outside [`DMA_MAP_IO_BUS_ADDRESSES`].
-//!
-//!    The capture [`DMA_REGION_CAPTURE`] reads 2 in that word.
-//! 2. It calls the device's entry at +136
-//!    [OFW-4.93 lv1 a:0x227C50-0x227C98] [OFW-4.93 lv1 a:0x35C900-0x35C904]
-//!    [OFW-4.93 lv1 a:0x32D360-0x32D364]. That entry writes the IOPTE of
-//!    each page with an lv1 function [OFW-4.93 lv1 a:0x2D7E9C], and
-//!    returns -17 when one write fails [OFW-4.93 lv1 a:0x227124-0x2271E4].
-//!    The section on the IOPTE writes gives the state that the writes
-//!    read.
-//! 3. It makes the mapping with the mapping function
-//!    [OFW-4.93 lv1 a:0x225E18] [OFW-4.93 lv1 a:0x227C9C]. That function
-//!    repeats the range check [OFW-4.93 lv1 a:0x225F7C-0x226048], so only
-//!    its 96-byte allocation can fail [OFW-4.93 lv1 a:0x225E60-0x225E74].
-//!    On that failure, the entry undoes the writes and returns
-//!    `LV1_RESOURCE_SHORTAGE` (-2) [OFW-4.93 lv1 a:0x227D08-0x227D2C]. No
-//!    input of the call selects that case.
-//! 4. It stores the logical partition address at +80 of the mapping and
-//!    returns 0 [OFW-4.93 lv1 a:0x227CC4-0x227CD0].
-//!
-//! The mapping function fills the mapping with the partition, the offset
-//! of the bus address in the region, the logical partition address and
-//! the length. It does not keep the flags
-//! [OFW-4.93 lv1 a:0x225E78-0x225EB4]. It links the mapping into the
-//! region's list at +72 [OFW-4.93 lv1 a:0x225EB8-0x225F50].
-//!
-//! # `map_device_dma_region` for devices 1 and 2 of bus 1
-//!
-//! The device lookup sends bus 1 to the lookup of bus 1
-//! [OFW-4.93 lv1 a:0x236594-0x2365AC] [OFW-4.93 lv1 a:0x236648-0x236658].
-//! That lookup takes slot 0, 3 or 4 of the system bus object for device
-//! 0, 1 or 2 [OFW-4.93 lv1 a:0x235D88-0x235DE8]
-//! [OFW-4.93 lv1 a:0x22B838-0x22B844]. These are the devices of
-//! [`DMA_MAP_DEVICES`]. The map function then calls the device's map
-//! function with that device, as for device 0.
-//!
-//! The device's map function gets the device and no device id
-//! [OFW-4.93 lv1 a:0x236D94-0x236DB8]. So its checks and the entries
-//! that it calls come from the device and its method table. The captures
-//! read these facts of devices 1 and 2:
-//! - The method table is device 0's ([`DMA_SLOTS_CAPTURE`] and
-//!   [`MMIO_DEVICE_2_CAPTURE`]), so the checks and the entries are device
-//!   0's.
-//! - The region list holds only the regions of the game OS partition, so
-//!   lv1 holds no region of its own for the device.
-//! - The 32-bit word at +160 is 8 for device 1 and 9 for device 2
-//!   ([`DMA_MAPPINGS_CAPTURE`]). So the entry at +120 does not return
-//!   -17 for the word; see [`DMA_MAP_NO_IO_WORD`].
-//!
-//! For a bus address in [`DMA_MAP_IO_BUS_ADDRESSES`], the entry at +120
-//! gives an I/O address. That address is the low 31 bits of the bus
-//! address plus the device's doublewords at +168 and +176
-//! [OFW-4.93 lv1 a:0x22D75C-0x22D778]. The capture
-//! [`DMA_MAPPINGS_CAPTURE`] reads 0x400000000 and 0 for device 1, and
-//! 0x500000000 and 0 for device 2. The IOPTE writes for these I/O
-//! addresses read lv1's IOMMU state, which CellGov does not model. The
-//! capture holds the mapping of each of the kernel's calls, so lv1's
-//! writes succeeded for them.
-//!
-//! # The IOPTE writes
-//!
-//! Device 0's entry at +136 calls the IOPTE write function
-//! [OFW-4.93 lv1 a:0x2D7E9C] once for each page
-//! [OFW-4.93 lv1 a:0x227174-0x2271AC]. The call gives these inputs:
-//! - the IOMMU number 0 and the mode 0 [OFW-4.93 lv1 a:0x227188-0x22718C];
-//! - the I/O address and the logical partition address of the page;
-//! - the device's doubleword at +120 as the I/O id
-//!   [OFW-4.93 lv1 a:0x227C58];
-//! - the caller's flags.
-//!
-//! The write function does these steps. Steps 3 and 4 test only the
-//! inputs, and each other step reads lv1's IOMMU state:
-//! 1. It compares the IOMMU number with a word that the TOC slot at
-//!    r2 - 8480 points to [OFW-4.93 lv1 a:0x2D7E9C-0x2D7EE8].
-//! 2. It compares the I/O address with 1 shifted left by the word at +16
-//!    of the IOMMU object [OFW-4.93 lv1 a:0x2D7EEC-0x2D7F0C].
-//! 3. It refuses an I/O id above 0x7FF [OFW-4.93 lv1 a:0x2D7F10-0x2D7F14].
-//! 4. It repeats the check of [`DMA_MAP_FLAGS_MASK`]
-//!    [OFW-4.93 lv1 a:0x2D7F18-0x2D7F28].
-//! 5. Bits 28 and up of the I/O address select a segment. A function
-//!    tests the segment, and the IOMMU object's tables at +88, +96 and
-//!    +100 give the segment's entry [OFW-4.93 lv1 a:0x2D80C0-0x2D818C].
-//! 6. It compares the entry's doubleword at +56 with the doubleword at
-//!    r13 - 26600 [OFW-4.93 lv1 a:0x2D7F68-0x2D7F74]
-//!    [OFW-4.93 lv1 a:0x2D8190-0x2D8198].
-//! 7. It calls the entry's write function [OFW-4.93 lv1 a:0x2D819C-0x2D81AC].
-//!    That function checks the logical partition address against the
-//!    entry's page, and the offset in the segment against the entry's
-//!    bound [OFW-4.93 lv1 a:0x2D62A0-0x2D62C4].
-//! 8. When flag bit 0 or 1 is set, the entry's write function gives the
-//!    logical partition address to a lookup that no image read shows
-//!    [OFW-4.93 lv1 a:0x2D62C8-0x2D62D4] [OFW-4.93 lv1 a:0x2D6564-0x2D656C].
-//!
-//! A failed step gives a status other than 0
-//! [OFW-4.93 lv1 a:0x2D822C-0x2D82EC], and the entry at +136 then
-//! returns -17. CellGov holds none of this state, and no console capture
-//! gives it. So the model answers success only for a call that
-//! [`is_game_os_dma_mapping`] holds.
-//!
-//! # The 4.93 kernel's call of `map_device_dma_region`
-//!
-//! The kernel sends the call only from its wrapper
-//! [OFW-4.93 lv2_kernel a:0x800000000007d4fc]. The wrapper has these two
-//! callers, and each gives it 0 as the flags word in r9:
-//! - [OFW-4.93 lv2_kernel a:0x80000000000954a4-0x80000000000954d4];
-//! - [OFW-4.93 lv2_kernel a:0x80000000000aa4b0-0x80000000000aa4cc].
-//!
-//! No other branch of the image goes to the wrapper, and no code loads its
-//! function descriptor
-//! [OFW-4.93 lv2_kernel a:0x800000000030fce8-0x800000000030fcfc]. So the
-//! wrapper sets the IOPTE flags to 0xE000000000000000 for each call
-//! [OFW-4.93 lv2_kernel a:0x800000000007d50c-0x800000000007d5bc]. For
-//! each page of its buffer, the wrapper sends the call with these inputs
-//! [OFW-4.93 lv2_kernel a:0x800000000007d678-0x800000000007d6b4]:
-//! - r3 and r4: the bus id and the device id;
-//! - r5: the logical partition address of the page;
-//! - r6: the bus address of the page;
-//! - r7: the page size;
-//! - r8: the flags.
-//!
-//! A status of -9 or -2 makes the wrapper unmap the pages that it mapped
-//! [OFW-4.93 lv2_kernel a:0x800000000007d6c4-0x800000000007d73c]. The
-//! captures [`DMA_MAP_CAPTURE`] and [`DMA_MAPPINGS_CAPTURE`] give lv1's
-//! record of the calls; see [`GAME_OS_DMA_MAPPINGS`].
-//!
-//! [`DMA_REGION_CAPTURE`]: super::DMA_REGION_CAPTURE
-//! [`DMA_SLOTS_CAPTURE`]: super::DMA_SLOTS_CAPTURE
-//! [`MMIO_DEVICE_2_CAPTURE`]: super::MMIO_DEVICE_2_CAPTURE
-//! [`OPEN_DEVICE_BUS_MAX`]: super::OPEN_DEVICE_BUS_MAX
+//! Facts: `docs/reference/facts/lv1/device_bus.md`, sections
+//! `map_device_dma_region`, `The DMA map function`,
+//! `The device's DMA map function`, `Device 0's DMA map entry at +168`,
+//! `The DMA mapping function`, `The DMA map of devices 1 and 2 of bus 1`,
+//! `The IOPTE writes of a DMA map` and
+//! ``The 4.93 kernel's call of `map_device_dma_region` ``.
 
 use std::ops::RangeInclusive;
 
 use crate::lv1::status::{zero_extended, LV1_WRONG_STATE};
 
 /// The handler of hypercall 176 in one firmware's lv1.
+///
+/// The handler returns 0 in r4 to r10. A failed allocation after the
+/// IOPTE writes returns `LV1_RESOURCE_SHORTAGE`, and no input of the
+/// call selects that case.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
+/// `map_device_dma_region`, `The DMA map function`,
+/// `The device's DMA map function` and `Device 0's DMA map entry at +168`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DmaMapHandler {
     /// The firmware version, such as `"4.93"`.
@@ -288,16 +111,22 @@ pub const DMA_MAP_IO_BUS_ADDRESSES: RangeInclusive<u64> = 0x8000_0000..=0xFFFF_F
 /// The value of the device's 32-bit word at +160 for which the entry at
 /// +120 gives no I/O address and returns -17
 /// [OFW-4.93 lv1 a:0x22D718-0x22D738].
+///
+/// Devices 0, 1 and 2 of bus 1 hold another value in that word.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
+/// `Device 0's DMA map entry at +168` and
+/// `The DMA map of devices 1 and 2 of bus 1`.
 pub const DMA_MAP_NO_IO_WORD: u32 = 16;
 
 /// The devices of bus 1 whose map path the lookup of bus 1 reaches:
 /// devices 0, 1 and 2 [OFW-4.93 lv1 a:0x235D98-0x235DB8].
 ///
-/// Device 3 takes a path of its own [OFW-4.93 lv1 a:0x235DBC-0x235DC0].
-/// Any other device id takes slot 14 of the system bus object, the
-/// doubleword at +144 [OFW-4.93 lv1 a:0x235DC4-0x235DE8]
-/// [OFW-4.93 lv1 a:0x22B838-0x22B844]. No capture reads the device that
-/// either path gives.
+/// Another device id takes another path. No capture reads the device
+/// that such a path gives.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
+/// `The DMA map of devices 1 and 2 of bus 1`.
 pub const DMA_MAP_DEVICES: [u64; 3] = [0, 1, 2];
 
 /// Whether the range check passes the `length` bytes at `bus_address`
@@ -311,6 +140,9 @@ pub const DMA_MAP_DEVICES: [u64; 3] = [0, 1, 2];
 /// - the range overlaps a mapping.
 ///
 /// lv1 adds and compares each value at 64 bits, unsigned.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
+/// `The device's DMA map function`.
 pub fn dma_map_range_free(
     region_address: u64,
     region_size: u64,
@@ -392,7 +224,11 @@ pub struct Lv1DmaRegion {
 /// Each region of lv1's own partition, by firmware.
 ///
 /// The 4.93 row is region 1 of the capture [`DMA_REGION_CAPTURE`], which
-/// holds partition 0 at +8.
+/// holds partition 0 at +8. lv1 holds no region of its own for devices 1
+/// and 2 of bus 1.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
+/// `The DMA map of devices 1 and 2 of bus 1`.
 ///
 /// [`DMA_REGION_CAPTURE`]: super::DMA_REGION_CAPTURE
 pub const LV1_DMA_REGIONS: &[Lv1DmaRegion] = &[Lv1DmaRegion {
@@ -453,17 +289,15 @@ pub struct GameOsDmaMapping {
 /// - The one mapping of device 1's region at 0xC0800000 and the one
 ///   mapping of device 2's region at 0xD0000000. The capture
 ///   [`DMA_MAPPINGS_CAPTURE`] finds each of them in its region's list.
-///   CellGov's boot of the 4.93 kernel stops before these two calls, so
+///   CellGov's boot of the 4.93 kernel stops before these two calls, and
 ///   no record gives the order of the two.
 ///
-/// The mapping function keeps each region's list sorted by the offset at
-/// +16, highest first [OFW-4.93 lv1 a:0x225EB8-0x225F10]
-/// [OFW-4.93 lv1 a:0x225FBC-0x225FE0]. It writes that offset and the
-/// mapping's class [OFW-4.93 lv1 a:0x225E80-0x225EA4]. The entry at +16
-/// of that class [OFW-4.93 lv1 a:0x35C548-0x35C54C]
-/// [OFW-4.93 lv1 a:0x32D108-0x32D10C] is the compare function
-/// [OFW-4.93 lv1 a:0x225C88-0x225CA8]. So the order of a list gives no
-/// order of the calls.
+/// lv1 keeps each region's list sorted by offset. The order of a list
+/// gives no order of the calls.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
+/// `The DMA mapping function` and
+/// ``The 4.93 kernel's call of `map_device_dma_region` ``.
 pub const GAME_OS_DMA_MAPPINGS: &[GameOsDmaMapping] = &[
     GameOsDmaMapping {
         firmware: "4.93",
@@ -519,14 +353,12 @@ const fn kernel_page(device: u64, bus_address: u64, lpar_address: u64) -> GameOs
 
 /// The IOPTE flags of each call that [`GAME_OS_DMA_MAPPINGS`] holds.
 ///
-/// The kernel's wrapper builds them from a flags word of 0
-/// [OFW-4.93 lv2_kernel a:0x800000000007d50c-0x800000000007d5bc]. Each
-/// caller of the wrapper gives it that word
-/// [OFW-4.93 lv2_kernel a:0x80000000000954d0-0x80000000000954d4]
-/// [OFW-4.93 lv2_kernel a:0x80000000000aa4c8-0x80000000000aa4cc]. So the
-/// 4.93 kernel sends each of its calls with these flags. CellGov's boot
-/// of the 4.93 kernel sends each row's call with them, except the last
-/// two rows. The boot stops before it reaches those two calls.
+/// The 4.93 kernel sends each of its calls with these flags. CellGov's
+/// boot of the 4.93 kernel sends the call of each row except the last
+/// two. The boot stops before it reaches those two calls.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
+/// ``The 4.93 kernel's call of `map_device_dma_region` ``.
 pub const GAME_OS_DMA_MAP_FLAGS: u64 = 0xE000_0000_0000_0000;
 
 /// Whether the call at `firmware` with these inputs is a row of
@@ -534,8 +366,11 @@ pub const GAME_OS_DMA_MAP_FLAGS: u64 = 0xE000_0000_0000_0000;
 ///
 /// A console capture holds the mapping that lv1 made for each row. The
 /// IOPTE writes of any other call read lv1's IOMMU state, which no image
-/// read or console capture gives. The section on the IOPTE writes in
-/// this module lists that state.
+/// read or console capture gives.
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, sections
+/// `The IOPTE writes of a DMA map` and
+/// `The DMA map of devices 1 and 2 of bus 1`.
 pub fn is_game_os_dma_mapping(
     firmware: &str,
     bus: u64,

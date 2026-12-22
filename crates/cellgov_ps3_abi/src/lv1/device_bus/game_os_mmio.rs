@@ -1,20 +1,14 @@
 //! The MMIO mappings that lv1 made for the GameOS kernel's boot, and the
 //! captures that show them.
 //!
-//! # The 4.93 kernel's call of `map_device_mmio_region`
-//!
-//! The kernel's wrapper keeps the bus id, the device id and the size from
-//! r3, r4 and r6 [OFW-4.93 lv2_kernel a:0x800000000007D860-0x800000000007D868].
-//! For a flags word in r7 that sets none of the bits it tests, it sends
-//! the call with its own r3 to r6 and r7 = 12
-//! [OFW-4.93 lv2_kernel a:0x800000000007D894-0x800000000007D8CC]. When r3
-//! is 0, it keeps r4 as the logical partition address
-//! [OFW-4.93 lv2_kernel a:0x800000000007D8D0-0x800000000007D8DC]. The
-//! kernel's boot sends the call for the regions in slots 1 and 2 of
-//! device 1, and then for the same slots of device 2. The captures
-//! [`MMIO_MAP_CAPTURE`], [`MMIO_LISTS_CAPTURE`] and
-//! [`MMIO_DEVICE_2_CAPTURE`] give lv1's record of each call; see
+//! The 4.93 kernel's boot calls `map_device_mmio_region` for the regions
+//! in slots 1 and 2 of device 1 of bus 1, and then for the same slots of
+//! device 2. The captures [`MMIO_MAP_CAPTURE`], [`MMIO_LISTS_CAPTURE`]
+//! and [`MMIO_DEVICE_2_CAPTURE`] give lv1's record of each call; see
 //! [`GAME_OS_MMIO_MAPPINGS`].
+//!
+//! Facts: `docs/reference/facts/lv1/device_bus.md`, section
+//! `The 4.93 kernel's boot calls of map_device_mmio_region`.
 
 /// The MMIO mapping that the console's lv1 made for one call of the
 /// GameOS kernel's boot.
@@ -48,11 +42,13 @@ pub struct GameOsMmioMapping {
 /// - the capture [`MMIO_DEVICE_2_CAPTURE`] finds the third and fourth
 ///   rows in the lists of the regions in slots 1 and 2 of device 2.
 ///
-/// Each mapping has partition 2 at +8, the address at +48 and +80 and
-/// the length at +56. The page shift is the one that the kernel's
-/// wrapper sends [OFW-4.93 lv2_kernel a:0x800000000007D8B0]. The
-/// addresses are those of the region counter values 7 to 10 in the
-/// encoding of [`crate::lv1::memory`].
+/// The page shift is the one that the kernel's wrapper sends
+/// [OFW-4.93 lv2_kernel a:0x800000000007D8B0]. The addresses are those
+/// of the region counter values 7 to 10 in the encoding of
+/// [`crate::lv1::memory`].
+///
+/// Facts: `docs/reference/facts/lv1/device_bus.md`, section
+/// `The 4.93 kernel's boot calls of map_device_mmio_region`.
 pub const GAME_OS_MMIO_MAPPINGS: &[GameOsMmioMapping] = &[
     GameOsMmioMapping {
         firmware: "4.93",

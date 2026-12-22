@@ -4,6 +4,8 @@
 //! The facts come from the 4.93 `lv1.self`, decrypted offline and read
 //! with `cellgov dev disasm`. The repository holds no byte of lv1, only
 //! these facts.
+//!
+//! Facts: `docs/reference/facts/lv1/device_bus.md`.
 
 mod close;
 mod dma_block;
