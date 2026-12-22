@@ -8,8 +8,9 @@ author or hypervisor work checks a claim here; a reader of the code
 follows the `Facts:` line of the item.
 
 The facts are text tables, in the form of the LV1 and LV2 archives
-under `../lv1/` and `../lv2/`. `cellgov_facts_archive` holds the table
-rules and renders `sql/schema.sql` and `sql/build.sql`. The test
+under `../lv1/` and `../lv2/`. `cellgov_archive` holds the table
+format, and `cellgov_facts_archive` holds the row rules and renders
+`sql/schema.sql` and `sql/build.sql`. The test
 `committed_tables_keep_the_row_rules` fails when a table breaks a rule below, and
 `committed_archive_matches_generator` fails when a rendered file is stale. Regenerate the
 rendered files with:

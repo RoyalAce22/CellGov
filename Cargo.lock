@@ -149,9 +149,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cellgov_archive"
+version = "0.0.0"
+dependencies = [
+ "cellgov_ps3_abi",
+ "thiserror",
+]
+
+[[package]]
 name = "cellgov_boot"
 version = "0.0.0"
 dependencies = [
+ "cellgov_archive",
  "cellgov_compare",
  "cellgov_core",
  "cellgov_effects",
@@ -160,7 +169,6 @@ dependencies = [
  "cellgov_install",
  "cellgov_lv1",
  "cellgov_lv2",
- "cellgov_lv2_archive",
  "cellgov_mem",
  "cellgov_micro_suite",
  "cellgov_ppu",
@@ -181,6 +189,7 @@ dependencies = [
 name = "cellgov_cli"
 version = "0.0.0"
 dependencies = [
+ "cellgov_archive",
  "cellgov_boot",
  "cellgov_compare",
  "cellgov_core",
@@ -332,6 +341,7 @@ dependencies = [
 name = "cellgov_facts_archive"
 version = "0.0.0"
 dependencies = [
+ "cellgov_archive",
  "cellgov_lv1_archive",
  "cellgov_lv2_archive",
  "cellgov_testkit",
@@ -403,6 +413,7 @@ dependencies = [
 name = "cellgov_lv1_archive"
 version = "0.0.0"
 dependencies = [
+ "cellgov_archive",
  "cellgov_event",
  "cellgov_lv1",
  "cellgov_lv2_archive",
@@ -434,6 +445,7 @@ dependencies = [
 name = "cellgov_lv2_archive"
 version = "0.0.0"
 dependencies = [
+ "cellgov_archive",
  "cellgov_event",
  "cellgov_lv2",
  "cellgov_mem",
@@ -520,6 +532,7 @@ dependencies = [
 name = "cellgov_ref_db"
 version = "0.0.0"
 dependencies = [
+ "cellgov_archive",
  "cellgov_facts_archive",
  "cellgov_lv1_archive",
  "cellgov_lv2_archive",

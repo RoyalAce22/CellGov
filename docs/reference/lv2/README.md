@@ -469,7 +469,7 @@ carries whatever else is known. 3 slots:
 
 ## Table rules
 
-The loader in `cellgov_lv2_archive` refuses a table that breaks any
+The loader in `cellgov_archive` refuses a table that breaks any
 of these. `sql/build.sql` re-checks only the column types, the enumerated
 labels and the foreign keys (STRICT tables, CHECK constraints,
 `PRAGMA foreign_keys`); the sqlite3 import pads a short row, drops a
