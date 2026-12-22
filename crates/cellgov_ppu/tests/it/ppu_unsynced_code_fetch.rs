@@ -94,12 +94,6 @@ const CLASS: Patch = Patch {
     after: After::Nothing,
 };
 
-/// The program of `patch`, in the order of the console probes:
-///
-/// 1. the warm call, if `patch.warm` holds;
-/// 2. the store;
-/// 3. the `patch.after` instructions;
-/// 4. the second call, the result store and the exit.
 fn program(patch: Patch) -> Vec<u32> {
     let mut words = load_imm(6, FUNCTION as u32).to_vec();
     words.extend(load_imm(5, patch.new));
@@ -107,7 +101,6 @@ fn program(patch: Patch) -> Vec<u32> {
     if patch.warm {
         words.extend([MTCTR_R6, BCTRL]);
     }
-    // stw r5,0(r6)
     words.push(36 << 26 | 5 << 21 | 6 << 16);
     match patch.after {
         After::Sequence => words.extend([DCBST_R6, SYNC, ICBI_R6, ISYNC]),
@@ -117,7 +110,6 @@ fn program(patch: Patch) -> Vec<u32> {
     words.extend([
         MTCTR_R6,
         BCTRL,
-        // stw r3,0(r7); li r11,PROCESS_EXIT; sc
         36 << 26 | 3 << 21 | 7 << 16,
         14 << 26 | 11 << 21 | sc::PROCESS_EXIT as u32,
         0x4400_0002,
@@ -165,7 +157,6 @@ fn run(patch: Patch, budget: u64, mode: RuntimeMode, declare: bool) -> ScenarioR
     result
 }
 
-/// One record's fields other than `store_step`.
 #[derive(Debug, PartialEq, Eq)]
 struct Fetch {
     unit: UnitId,
@@ -248,12 +239,6 @@ fn an_ori_swapped_for_a_branch_is_recorded_as_patch_class() {
     assert_eq!(records_at_every_budget(CLASS), the_one_fetch(0, true));
 }
 
-/// The record is host-side, so these runs end in the same state:
-///
-/// - a run where the record fires;
-/// - a run where the text is not declared as code, so the record cannot
-///   see it;
-/// - a `FaultDriven` run, which keeps no record.
 #[test]
 fn the_record_changes_no_result() {
     let hashes = |result: &ScenarioResult| {

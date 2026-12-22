@@ -1,9 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_mffs_younger` console
-//! capture: when the vector-scalar instructions younger than an `mffs`
-//! run, and how long an `mffs` waits for an older `fadd`, `fadd.` or
-//! `vaddubm`.
-//!
-//! The probe times twelve loops with `mftb`, five runs each.
+//! Replays the `ppu_issue_mffs_younger` capture for vector-scalar instructions
+//! on either side of `mffs`.
 
 use crate::console_ppu_issue_timing::{assert_loops_within_band, replay, Replay};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
@@ -112,7 +108,6 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// side of it.
 const BAND: f64 = 0.06;
 
-/// The loops the model holds: every loop but the `fadd.` before an `mffs`.
 const HELD: [usize; 11] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11];
 
 #[test]
@@ -149,11 +144,10 @@ fn a_vsu_op_right_after_an_mffs_waits_for_its_result() {
 /// The loop of an `fadd.` before an `mffs`.
 const RECORD_MFFS: usize = 10;
 
-/// The console times this loop at 41.00 cycles an iteration, and a second
-/// run of the probe at 50.45. The model gives 50. Both runs and the model
-/// take longer than with an `fadd`.
 #[test]
 fn an_fadd_record_before_an_mffs_is_a_known_difference() {
+    // Two capture runs measure 41.00 and 50.45 cycles per iteration. CellGov
+    // gives 50. All three figures exceed the cost of `fadd` before `mffs`.
     let w = console_words();
     let (cellgov, console) = (cellgov_cycles(RECORD_MFFS), console_cycles(&w, RECORD_MFFS));
     assert!(

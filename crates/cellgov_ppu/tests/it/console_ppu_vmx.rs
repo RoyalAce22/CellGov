@@ -11,7 +11,6 @@ fn primary_and_xo(word: u32) -> (u32, u32) {
     (word >> 26, (word >> 1) & 0x3FF)
 }
 
-/// Each probe and its case count, sorted by probe name.
 const PROBES: [(&str, usize); 9] = [
     ("ppu_vec_load_store_sweep", 320),
     ("ppu_vec_permute_sweep", 1536),
@@ -31,8 +30,6 @@ fn every_vector_memory_permute_pack_stream_and_vscr_case_matches_the_console_on_
     }
 }
 
-/// Whether `insn` is the left or right load or store the console runs for `xo`.
-///
 /// Each `ppu_may_trap_vxo<XO>` capture loads into v3 or stores into the
 /// buffer, from the left or the right of EA.
 fn is_console_form(xo: u32, insn: &I) -> bool {

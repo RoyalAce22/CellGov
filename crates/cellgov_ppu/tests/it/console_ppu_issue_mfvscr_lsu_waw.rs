@@ -1,10 +1,6 @@
-//! CellGov's PPU timing against the `ppu_issue_mfvscr_lsu_waw` console
-//! capture: whether the load or store part of a floating-point or vector
-//! load or store younger than an `mfvscr` waits for the `mfvscr`'s result,
-//! and how fast runs of fixed-point writes to one register issue.
-//!
-//! The probe times fourteen loops with `mftb`, five runs each. Every load
-//! and store addresses one data line, which r29 holds.
+//! Replays the `ppu_issue_mfvscr_lsu_waw` capture for load and store waits
+//! after `mfvscr` and fixed-point writes to the same register.
+//! All data accesses use the line in r29.
 
 use crate::console_ppu_issue_timing::{assert_loops_within_band, replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;

@@ -1,13 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_mfvscr_gap` console
-//! capture: which part of a younger instruction's wait after an `mfvscr`
-//! follows the `mfvscr`'s issue, and which part follows its result.
-//!
-//! The probe times 18 loops with `mftb`, five runs each, on a 32-byte
-//! boundary. Loop 0 is an `mfvscr` alone. Each other loop adds, after the
-//! `mfvscr`:
-//!
-//! 1. a gap of up to 8 `li`, a `b`, or a `b` and one `li`;
-//! 2. an `fadd`, a `vaddubm` or a second `mfvscr`.
+//! Replays the `ppu_issue_mfvscr_gap` capture for waits after `mfvscr` across
+//! independent `li` instructions or a branch. Loops start on 32-byte boundaries.
 
 use crate::console_ppu_issue_timing::{
     assert_known_differences, assert_loops_within_band, replay, Replay, Side,
@@ -126,15 +118,9 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// side of it.
 const BAND: f64 = 0.06;
 
-/// The loops the model does not hold, each shorter in the model than on
-/// the console:
-///
-/// - a second `mfvscr` after two `li`;
-/// - a second `mfvscr` after a `b`.
-///
-/// The console takes 85.59 and 85.69 cycles an iteration, and the model
-/// gives 80. After none, one or four `li`, the console takes 80.00 to
-/// 80.56 cycles an iteration.
+/// Loops where a second `mfvscr` runs too quickly in CellGov.
+/// A gap of two `li` or one branch costs the console about 86 cycles per
+/// iteration. A gap of zero, one or four `li` costs about 80.
 const UNDER: [usize; 2] = [13, 15];
 
 #[test]
@@ -147,8 +133,6 @@ fn each_held_loop_lies_within_the_band() {
 
 #[test]
 fn a_vsu_op_right_after_an_mfvscr_runs_before_its_result_and_eight_li_between_add_seven_cycles() {
-    // Loop 0 is an `mfvscr` alone. Loops 1 and 6 add an `fadd` or a
-    // `vaddubm` right after it. Loop 17 puts 8 `li` before the `fadd`.
     let w = console_words();
     for (who, cycles) in [
         (
@@ -171,8 +155,6 @@ fn a_vsu_op_right_after_an_mfvscr_runs_before_its_result_and_eight_li_between_ad
     }
 }
 
-/// The test fails when the model comes within the band of the console.
-/// Then drop the loop from `UNDER`.
 #[test]
 fn each_second_mfvscr_loop_outside_the_band_is_a_known_difference() {
     let w = console_words();

@@ -1,6 +1,4 @@
-//! Misaligned floating-point, load-multiple and store-multiple accesses,
-//! and word-aligned accesses across a 64 KiB page, checked against the
-//! console captures.
+//! Checks PPU alignment and 64 KiB page crossings against console captures.
 //!
 //! The console ends the process when the EA of one of these accesses is
 //! not a multiple of 4:

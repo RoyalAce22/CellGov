@@ -1,15 +1,11 @@
-//! CellGov's PPU timing against the `ppu_issue_viq_spaced` console
-//! capture: sixteen independent `addi` timed beside a sibling whose every
-//! round runs N dependent `fdiv`, K independent `addi` after each, and
-//! then 256 independent `addi`.
+//! CellGov's PPU timing against the `ppu_issue_viq_spaced` console capture.
 //!
-//! The replays run the probe's two threads through the runtime at the
-//! runtime's own step.
+//! The sibling spaces dependent `fdiv` with independent `addi` while the
+//! main thread runs sixteen independent `addi`.
 
 use crate::console_ppu_issue_viq_depth::replay;
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_viq_spaced";
 
 /// The payload's word 822 when the probe wrote every word.
@@ -30,7 +26,6 @@ const NS: [usize; 5] = [5, 6, 7, 8, 10];
 /// The thread exit value each sibling passes.
 const SIBLING_EXIT: u64 = 0x5157;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -123,9 +118,8 @@ fn beside_a_sibling_of_spaced_divides_the_model_times_the_loop_near_the_console(
         .flat_map(|&k| NS.iter().map(move |&n| (n, k)))
         .filter(|&(n, k)| !stalls_a_divide_early(n, k))
         .collect();
-    // A shorter replay or warm-up moves a cell's cycles, since each
-    // replay times how the loop lines up with the sibling's rounds. The
-    // cells' replays run on threads of their own, joined in order.
+    // The timing depends on how the loop aligns with the sibling's rounds.
+    // A shorter replay or warm-up shifts that alignment.
     let cellgov: Vec<f64> = std::thread::scope(|scope| {
         let threads: Vec<_> = cells
             .iter()
@@ -151,21 +145,16 @@ fn beside_a_sibling_of_spaced_divides_the_model_times_the_loop_near_the_console(
     }
 }
 
-/// The cells the model may time farther below the console than [`BAND`],
-/// each with the share of the console's median it stays inside.
+/// Per-cell relative tolerances for cases outside [`BAND`].
 ///
-/// The model times the row of 4 `addi` after each divide 4 to 8 percent
-/// fast of the console. The replay times how the loop lines up with the
-/// sibling's rounds, so a shift of either thread's first cycles moves a
-/// cell. The data ERAT misses of the threads' first accesses put the
-/// 5-divide cell farther below the console than [`BAND`] allows.
+/// Data ERAT misses at startup shift the five-divide case farther below
+/// the console when four `addi` follow each divide.
 const BELOW_BAND: [((usize, usize), f64); 1] = [((5, 4), 0.085)];
 
 #[test]
 fn with_two_addi_after_each_divide_the_model_stalls_one_divide_early_where_the_console_does_not() {
-    // CellGov differs here: one stage for each `addi` fills the model's
-    // queue at 6 divides, and the console's at 7. The console's own step
-    // for one divide more, with an `addi` after each, is a divide's stall.
+    // With an `addi` after each divide, the queue fills at six divides in
+    // CellGov and seven on the console. The console's next step is one divide's stall.
     let w = console_words();
     let iterations = iterations(&w);
     let (five, six) = (console_median(&w, 5, 2), console_median(&w, 6, 2));

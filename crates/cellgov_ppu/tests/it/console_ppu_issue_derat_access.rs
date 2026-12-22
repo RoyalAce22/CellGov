@@ -1,20 +1,9 @@
-//! CellGov's PPU timing against the `ppu_issue_derat_access` console
-//! capture. Each loop loads an L1-held line H, does one access, loads H
-//! again and runs a multiply chain. Each pair of loops does the same
-//! access, first in a 4 KB block that the data ERAT does not hold, then
-//! in a block that it holds:
-//!
-//! - loops 1 and 2: a load of an L2 line on the chain;
-//! - loops 3 and 4: a load of an L2 line whose result no instruction uses;
-//! - loops 5 and 6: a load of an L1 line on the chain;
-//! - loops 7 and 8: a store to an L2 line.
-//!
-//! The test asserts what the ERAT miss adds to each pair.
+//! Checks the cost of a data ERAT miss for loads and stores against `ppu_issue_derat_access`.
+//! Each pair changes whether the ERAT holds the target 4 KB block.
 
 use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_derat_access";
 
 /// The loops the capture times.
@@ -79,7 +68,6 @@ const SEEDS: &[Seed] = &[
     Seed::Ring(31, SM + 0x1_0000, 128, false),
 ];
 
-/// No sibling: the loop replays alone.
 const ALONE: Sibling = Sibling {
     words: &[],
     seeds: &[],
@@ -128,8 +116,7 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay_beside_for(&r, 0, &ALONE, ITERATIONS).expect("the loop replays")
 }
 
-/// The most cycles by which what an ERAT miss adds to CellGov's pass may
-/// differ from what it adds to the console's.
+/// Tolerance in cycles for the cost added by an ERAT miss.
 const ADDED_GAP: f64 = 4.0;
 
 #[test]

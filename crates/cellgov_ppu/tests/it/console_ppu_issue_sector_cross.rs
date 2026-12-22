@@ -1,11 +1,11 @@
-//! CellGov's PPU timing against the `ppu_issue_sector_cross` console
-//! captures: integer loads whose bytes cross from one 32-byte L1 sector
-//! into the next inside one line. The `ppu_issue_sector_cross_ldbrx`
-//! capture adds an `ldbrx` beside an `ldx` at the same offsets, the
-//! `ppu_issue_sector_cross_ldux` capture an `ldux` beside an `ldx`, and the
-//! `ppu_issue_sector_cross_load_forms` capture an `ld` and an `ldu`. The
-//! `ppu_issue_sector_cross_ldu_offsets` capture adds an `ld` and an `ldu` at the
-//! sector offsets that capture did not send an `ldu` to.
+//! Replay integer loads that cross a 32-byte L1 sector boundary within one line.
+//!
+//! The console captures cover these load forms:
+//! - `ppu_issue_sector_cross` covers integer loads.
+//! - `ppu_issue_sector_cross_ldbrx` compares `ldbrx` with `ldx`.
+//! - `ppu_issue_sector_cross_ldux` compares `ldux` with `ldx`.
+//! - `ppu_issue_sector_cross_load_forms` compares `ld` with `ldu`.
+//! - `ppu_issue_sector_cross_ldu_offsets` extends the `ldu` offset coverage.
 
 use crate::console_ppu_issue_timing::{assert_within_spread_or_residual_labelled, SpreadRow};
 use cellgov_core::Runtime;
@@ -357,14 +357,12 @@ fn console(capture: &Capture) -> Vec<Console> {
 /// Where the replay places its code.
 const CODE: u64 = 0x1000;
 
-/// Where the replay places a slot: the console's slot at the same place
-/// in a 64 KB span, which keeps its L1 sets.
+/// Use the console address modulo 64 KB to preserve the L1 set.
 fn slot_at(console_slot: u64) -> u64 {
     0x10_0000 + console_slot % 0x1_0000
 }
 
-/// The iterations that the replay times. The same number runs first and
-/// leaves the ring in the L1, as the probe's earlier runs do.
+/// An equally long warm-up pass brings the ring into the L1.
 const ITERATIONS: u64 = 512;
 
 /// The words of a loop at offset `off`, and the index of its timed loop's
@@ -517,10 +515,9 @@ fn the_issue_model_times_each_sector_cross_loop_within_the_console_s_spread() {
     }
 }
 
-/// The spread check alone cannot pin these gaps, because some of the
-/// console's spreads are wider than a gap.
 #[test]
 fn the_issue_model_parts_each_load_pair_by_the_console_s_gap() {
+    // Some console spreads exceed the gap between load forms.
     for capture in &CAPTURES {
         let rows = rows(capture);
         let [(_, cellgov), (_, console)] = sides(&rows);

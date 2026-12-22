@@ -4,14 +4,6 @@
 //! Each program runs in memory with the layout the boot gives a title:
 //! no mapping below the text at 0x1_0000, fetch only from the text, and
 //! no store to a read-only page.
-//! The console ends the process at:
-//!
-//! - a load from 0x0 or 0x8000,
-//! - a store to 0x0 or to the read-only data,
-//! - a call to 0x0, into a stack buffer, into a page from
-//!   `sys_memory_allocate`, or into the title's data segment.
-//!
-//! A store into the text completes.
 
 use crate::console_cases::{capture, table, Capture};
 use cellgov_effects::FaultKind;
@@ -29,7 +21,6 @@ const TEXT: u64 = PS3_USER_TEXT_FLOOR;
 /// The size of the page that holds a called buffer.
 const BUFFER_PAGE: u64 = 0x1_0000;
 
-/// The progress marker, "PROG".
 const PROGRESS: u32 = 0x5052_4F47;
 /// The store-into-text probe's done marker, "STXD".
 const STORED: u32 = 0x5354_5844;
@@ -59,7 +50,6 @@ fn load_imm(r: u32, v: u32) -> [u32; 3] {
     ]
 }
 
-/// `li r11,PROCESS_EXIT; sc`.
 fn exit() -> [u32; 2] {
     [14 << 26 | 11 << 21 | sc::PROCESS_EXIT as u32, 0x4400_0002]
 }
@@ -127,7 +117,6 @@ fn title_shaped(mem: &mut GuestMemory, text_len: u64) {
     mem.protect_read_only();
 }
 
-/// The guest fault a run ended on.
 fn fault(result: &ScenarioResult) -> Option<u32> {
     match result.first_fault {
         Some((_, FaultKind::Guest(code))) => Some(code),
@@ -135,8 +124,7 @@ fn fault(result: &ScenarioResult) -> Option<u32> {
     }
 }
 
-/// The program `mtctr r6; bctrl` with r6 = `target`, then an exit. With
-/// `buffer`, `target` is in a mapped data page.
+/// With `buffer`, `target` is in a mapped data page.
 fn call(target: u32, buffer: bool) -> ScenarioResult {
     let mut words = load_imm(6, target).to_vec();
     words.extend([0x7CC9_03A6, 0x4E80_0421]);
@@ -193,10 +181,7 @@ fn a_store_to_0_ends_the_process_on_the_console_and_refuses_in_cellgov() {
 
 #[test]
 fn a_store_to_the_read_only_data_page_ends_the_process_on_the_console_and_refuses_in_cellgov() {
-    // (probe, the step the run ends at). The line is in the segment; the
-    // other two addresses are in its 64 KiB page, past the segment's end
-    // (the near one in its first 4 KiB page, the far one in its last).
-    // Sorted by probe.
+    // The two addresses past the segment end fall in the first and last 4 KiB pages of its 64 KiB page.
     let probes = [
         ("ppu_store_rodata", 1),
         ("ppu_store_rodata_tail_far", 2),
@@ -211,7 +196,6 @@ fn a_store_to_the_read_only_data_page_ends_the_process_on_the_console_and_refuse
         );
         // Word 3 is the address the probe stores to.
         let at = console[3];
-        // lwz r5,0(r6); stw r5,0(r6); then an exit.
         let mut words = load_imm(6, at).to_vec();
         words.extend([32 << 26 | 5 << 21 | 6 << 16, 36 << 26 | 5 << 21 | 6 << 16]);
         words.extend(exit());
@@ -233,7 +217,6 @@ fn a_store_to_a_read_write_segment_that_starts_mid_page_completes_on_the_console
     let at = console[2];
     assert_eq!(at & 0xFFFF, 0x800);
     let read_only = u64::from(at - 0x1_0800);
-    // lwz r5,0(r6); stw r5,0(r6); then an exit.
     let mut words = load_imm(6, at).to_vec();
     words.extend([32 << 26 | 5 << 21 | 6 << 16, 36 << 26 | 5 << 21 | 6 << 16]);
     words.extend(exit());
@@ -295,7 +278,6 @@ fn a_call_into_the_data_segment_ends_the_process_on_the_console_and_refuses_as_n
 fn a_store_into_the_text_completes_on_the_console_and_in_cellgov() {
     let console = payload("ppu_code_store_text");
     assert_eq!(console[0], STORED, "the console stored into its text");
-    // bl 1f; 1: mflr r6; lwz r5,0(r6); stw r5,0(r6); then an exit.
     let mut words = vec![
         0x4800_0005,
         0x7CC8_02A6,

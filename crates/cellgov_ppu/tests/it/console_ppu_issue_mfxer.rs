@@ -1,7 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_mfxer` console capture:
-//! what an `mfxer` costs at issue, alone and beside fixed-point work.
-//!
-//! The probe times ten loops with `mftb`, five runs each.
+//! Replays the `ppu_issue_mfxer` capture for `mfxer` issue cost with and
+//! without fixed-point work.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;

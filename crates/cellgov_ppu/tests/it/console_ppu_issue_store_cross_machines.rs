@@ -1,29 +1,20 @@
-//! CellGov's PPU timing against the `ppu_issue_store_cross_machines`
-//! console capture. Each loop flushes 16 lines, runs a `sync`, then runs
-//! its body, a `sync` and 256 dependent `addi`. A body is one of:
-//! - n stores that each cross from one line the L2 does not hold into the
-//!   next;
-//! - n stores to one such line each;
-//! - nothing.
+//! Checks the `ppu_issue_store_cross_machines` console capture for the
+//! cost of stores that cross L2 cache lines.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
 };
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_STORE_MISS_FETCH_CYCLES};
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "ppu_issue_store_cross_machines";
 
-/// The payload's words.
 const WORDS: usize = 25;
 
 /// The payload's last word when the probe wrote every word.
 const DONE: u64 = 0x5053_434D;
 
-/// The first line the stores write, in the replay's memory.
 const FAR: u64 = 0x1_0000;
 
-/// The dependent `addi` after the last `sync`.
 const CHAIN: usize = 256;
 
 const SYNC: u32 = 0x7C00_04AC;
@@ -32,13 +23,11 @@ const SYNC: u32 = 0x7C00_04AC;
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Body {
     None,
-    /// n stores that each cross two lines.
     Cross(usize),
-    /// n stores to one line each.
     Single(usize),
 }
 
-/// The cases in the probe's order.
+/// Cases in console payload order.
 const CASES: [Body; 10] = [
     Body::None,
     Body::Cross(3),
@@ -52,24 +41,20 @@ const CASES: [Body; 10] = [
     Body::Single(8),
 ];
 
-/// The loop of `body` as the probe builds it: `mr r6,r5`, `dcbf 0,r6` and
-/// `addi r6,r6,128` for 16 lines, `sync`, the body, `sync`, [`CHAIN`]
-/// times `addi r9,r9,1`, then `bdnz`.
+/// Reconstructs the loop from the built probe image.
 fn words(body: Body) -> Vec<u32> {
     let mut words = vec![0x7CA6_2B78];
     for _ in 0..16 {
         words.extend([0x7C00_30AC, 0x38C6_0080]);
     }
     words.push(SYNC);
-    // The probe's compiler gives the stored zero the chain's register, as
-    // both start at 0, so each store reads the chain's count.
+    // The compiler assigns the stored zero to the chain's register. Each
+    // store therefore reads the current chain count.
     match body {
         Body::None => {}
-        // `std r9,256 i + 124(r5)` for each store.
         Body::Cross(n) => {
             words.extend((0..n as u32).map(|i| 0xF925_0000 + (i * 256 + 124)));
         }
-        // `std r9,128 i(r5)` for each store.
         Body::Single(n) => {
             words.extend((0..n as u32).map(|i| 0xF925_0000 + i * 128));
         }
@@ -81,11 +66,10 @@ fn words(body: Body) -> Vec<u32> {
     words
 }
 
-/// The replay of case `c`.
 fn replay(c: usize) -> Replay {
     let seeds = vec![
         Seed::Gpr(5, FAR),
-        // A ring past the written lines gives the replay the memory.
+        // A ring beyond the store targets reserves enough replay memory for them.
         Seed::Ring(30, 0x2_0000, 0x1000, false),
     ];
     Replay {
@@ -95,7 +79,7 @@ fn replay(c: usize) -> Replay {
     }
 }
 
-/// Each case's smallest cycles an iteration on the console.
+/// Fastest console run per case, in cycles per iteration.
 fn console() -> Vec<f64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -115,16 +99,14 @@ fn console() -> Vec<f64> {
         .collect()
 }
 
-/// No sibling: each loop replays alone.
 const ALONE: Sibling = Sibling {
     words: &[],
     seeds: &[],
 };
 
-/// Iterations each replay times, after as many that warm it.
+/// Iterations per replay phase. The warmup and timed phases are equal.
 const LOOPS: u64 = 8;
 
-/// Each case's cycles an iteration in CellGov.
 fn cellgov() -> Vec<f64> {
     (0..CASES.len())
         .map(|c| {
@@ -134,7 +116,6 @@ fn cellgov() -> Vec<f64> {
         .collect()
 }
 
-/// The index in [`CASES`] of `body`.
 fn index(body: Body) -> usize {
     CASES
         .iter()
@@ -168,7 +149,7 @@ fn a_store_across_two_missing_lines_takes_two_read_and_claim_machines() {
     }
 }
 
-/// The largest share of the console's cycles that the model may differ by.
+/// Allowed relative difference from the console timing.
 const BAND: f64 = 0.20;
 
 #[test]

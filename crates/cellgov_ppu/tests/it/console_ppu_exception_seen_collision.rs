@@ -1,13 +1,7 @@
-//! An invalid-form `lmw` or `lswi` whose RA lies in the load range, run in
-//! a child thread, checked against the `ppu_exception_seen_lmw_ra`,
-//! `ppu_exception_seen_lmw_ra_null` and `ppu_exception_seen_lswi_ra_null`
-//! console captures.
-//!
-//! On the console, each probe ends the child thread at the instruction
-//! and the main thread finishes, whether the words ahead of RA are mapped
-//! or not. CellGov takes the illegal-instruction interrupt when they are
-//! mapped and the data storage interrupt at the first unmapped byte when
-//! they are not.
+//! Checks invalid `lmw` and `lswi` forms against `ppu_exception_seen_lmw_ra`,
+//! `ppu_exception_seen_lmw_ra_null`, and `ppu_exception_seen_lswi_ra_null`.
+//! The console ends the child thread in all three captures.
+//! CellGov raises an illegal-instruction interrupt for mapped bytes or a data storage interrupt at the first unmapped byte.
 
 use crate::console_ppu_exception_seen::{payload, seen, Seen};
 use cellgov_mem::{FaultContext, MemError};

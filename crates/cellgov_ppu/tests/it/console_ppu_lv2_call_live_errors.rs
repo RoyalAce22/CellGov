@@ -3,11 +3,7 @@
 //! them on a semaphore, mutex or event flag the call finds and then
 //! refuses.
 //!
-//! The probe's `calls` body passes four arguments from r26 to r29 and the
-//! number from r25, as the `ppu_lv2_call_paths` probe's does. The replay
-//! names no live object, so the tests hold these trips against the table
-//! alone. The `ppu_lv2_call_cost` tests hold that console capture's
-//! success trips the same way.
+//! The tests compare the captured round trips directly with the timing table.
 
 use cellgov_ps3_abi::hw::ppu_issue::{
     ppu_syscall_outcome_round_trip_cycles, PPU_CYCLES_PER_TB_TICK,
@@ -16,13 +12,11 @@ use cellgov_ps3_abi::hw::ppu_issue::{
 use cellgov_ps3_abi::lv2::errno::{self, Lv2ErrCode};
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_lv2_call_live_errors";
 
 /// The payload's word 60 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C45;
 
-/// Calls a loop makes.
 const CALLS: u64 = 1 << 12;
 
 /// The loop that times the cheapest call.
@@ -48,8 +42,6 @@ const REFUSALS: [(u64, Lv2ErrCode); 7] = [
     (sc::EVENT_FLAG_TRY_WAIT, errno::CELL_EBUSY),
 ];
 
-/// The console's payload as big-endian words, with every setup and
-/// teardown step checked.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)

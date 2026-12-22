@@ -1,15 +1,6 @@
-//! CellGov's PPU timing against the `ppu_issue_load_cross_machines`
-//! console capture. Each loop flushes 16 lines, runs a `sync`, then runs
-//! its body, a `sync` and 256 dependent `addi`. A body is one of:
-//! - n loads that each cross from one line the L2 does not hold into the
-//!   next;
-//! - n loads of one such line each;
-//! - nothing.
-//!
-//! On the console each crossing load takes about one trip to memory more
-//! than the loop with no load, 477 to 540 cycles. So the trips of
-//! independent crossing loads do not overlap, as the trips of loads of one
-//! line each do.
+//! Replays the `ppu_issue_load_cross_machines` capture for independent loads
+//! that miss L2. Crossing loads serialize their trips to memory. Loads
+//! confined to one line can overlap their trips.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
@@ -55,9 +46,8 @@ const CASES: [Body; 8] = [
     Body::Single(8),
 ];
 
-/// The loop of `body` as the probe builds it: `mr r6,r5`, `dcbf 0,r6` and
-/// `addi r6,r6,128` for 16 lines, `sync`, the body, `sync`, [`CHAIN`]
-/// times `addi r9,r9,1`, then `bdnz`.
+/// Builds the loop with flushed lines, a barrier on each side of `body`,
+/// and a dependent chain after the second barrier.
 fn words(body: Body) -> Vec<u32> {
     let mut words = vec![0x7CA6_2B78];
     for _ in 0..16 {

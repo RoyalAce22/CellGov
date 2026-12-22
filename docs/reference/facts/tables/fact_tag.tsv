@@ -1260,6 +1260,8 @@ hw.ppu_storage.l1_data_cache.8	topic:hw.ppu_storage.l1_data_cache
 hw.ppu_storage.l1_data_cache.8	unit:ppu_storage
 hw.ppu_storage.l1_data_cache.9	topic:hw.ppu_storage.l1_data_cache
 hw.ppu_storage.l1_data_cache.9	unit:ppu_storage
+hw.ppu_storage.l1_data_cache.reload_tag_update	topic:hw.ppu_storage.l1_data_cache
+hw.ppu_storage.l1_data_cache.reload_tag_update	unit:ppu_storage
 hw.ppu_storage.l1_sectors.1	topic:hw.ppu_storage.l1_sectors
 hw.ppu_storage.l1_sectors.1	unit:ppu_storage
 hw.ppu_storage.l1_sectors.10	topic:hw.ppu_storage.l1_sectors
@@ -1470,6 +1472,12 @@ hw.ppu_storage.memory.5	topic:hw.ppu_storage.memory
 hw.ppu_storage.memory.5	unit:ppu_storage
 hw.ppu_storage.memory.6	topic:hw.ppu_storage.memory
 hw.ppu_storage.memory.6	unit:ppu_storage
+hw.ppu_storage.multiple_pair.intervening_addi	topic:hw.ppu_storage.store_queues
+hw.ppu_storage.multiple_pair.intervening_addi	unit:ppu_storage
+hw.ppu_storage.multiple_pair.trailing_addi	topic:hw.ppu_storage.store_queues
+hw.ppu_storage.multiple_pair.trailing_addi	unit:ppu_storage
+hw.ppu_storage.shared_caches.ppe_threads	topic:hw.ppu_storage.l1_data_cache
+hw.ppu_storage.shared_caches.ppe_threads	unit:ppu_storage
 hw.ppu_storage.storage_barriers.1	topic:hw.ppu_storage.storage_barriers
 hw.ppu_storage.storage_barriers.1	unit:ppu_storage
 hw.ppu_storage.storage_barriers.10	topic:hw.ppu_storage.storage_barriers
@@ -1926,6 +1934,8 @@ hw.ppu_timing.vscr_moves.8	topic:hw.ppu_timing.vscr_moves
 hw.ppu_timing.vscr_moves.8	unit:ppu_timing
 hw.ppu_timing.vscr_moves.9	topic:hw.ppu_timing.vscr_moves
 hw.ppu_timing.vscr_moves.9	unit:ppu_timing
+hw.ppu_timing.vscr_moves.lvx_run_spread	topic:hw.ppu_timing.vscr_moves
+hw.ppu_timing.vscr_moves.lvx_run_spread	unit:ppu_timing
 hw.ppu_timing.vsu_issue_queue.1	topic:hw.ppu_timing.vsu_issue_queue
 hw.ppu_timing.vsu_issue_queue.1	unit:ppu_timing
 hw.ppu_timing.vsu_issue_queue.2	topic:hw.ppu_timing.vsu_issue_queue

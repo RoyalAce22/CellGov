@@ -1,18 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_miss_sibling` console
-//! capture: whether a sibling PPE thread slows the other thread's L2
-//! misses by the read-and-claim machines its own misses keep, or by its
-//! own barriers.
-//!
-//! The probe times six loops on the main thread:
-//! - loop 0: 256 dependent `addi`;
-//! - loop 1: a `sync`, then the `addi`;
-//! - loop 2: six `dcbf`, a `sync`, then the `addi`;
-//! - loop 3: six `dcbf`, a `sync`, six `stw`, a `sync`, then the `addi`;
-//! - loop 4: loop 3 with an `lwsync` in place of the second `sync`;
-//! - loop 5: six `dcbf` and six `stw`, with no barrier.
-//!
-//! Each loop runs alone and beside a sibling thread that runs one kind of
-//! work, over and over. The `dcbf` and `stw` miss the L2.
+//! Replays the `ppu_issue_miss_sibling` capture for SMT interference from
+//! barriers, cache flushes and stores. The flushes and stores miss L2.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_measured_for, Measured, Replay, Seed, Sibling,
@@ -228,11 +215,10 @@ fn cellgov(l: usize, phase: usize) -> Measured {
 /// for a loop alone.
 const ALONE_BAND: f64 = 0.06;
 
-/// Loop 5 is not a row: the model runs six `dcbf` and six `stw` with no
-/// barrier faster than the console does, a difference that
-/// `console_ppu_issue_shared_machines` already pins.
 #[test]
 fn each_loop_but_the_one_with_no_barrier_replays_alone_within_the_band_of_the_console() {
+    // `console_ppu_issue_shared_machines` covers the residual for loop 5,
+    // which flushes and stores without a barrier.
     let w = console();
     assert_loops_within_band(
         CHAIN_LOOP..NO_BARRIER_LOOP,
@@ -266,13 +252,12 @@ const RESIDUE_BAND: f64 = 0.10;
 /// beside these siblings.
 const SYNC_SHORT_BY: f64 = 2.0;
 
-/// Two siblings double loop 3 on the console: one of six `dcbf` and a
-/// `sync`, and one of six `dcbf` and six `stw` with no `sync`. Each slows
-/// loop 1, which has no load or store, by about as much. So the
-/// read-and-claim machines that the sibling's misses keep explain little
-/// of the wait. The model's store misses add what the console's add.
 #[test]
 fn a_sibling_slows_six_store_misses_and_a_sync_about_as_much_as_a_bare_sync() {
+    // The flush siblings more than double loop 3's time relative to the
+    // `addi` sibling. They add about as many cycles to loop 1.
+    // Loop 1 has no loads or stores, so contention for read-and-claim
+    // machines explains little of the wait.
     let w = console();
     let console = |phase, l| fastest(&w, phase, l);
     let model = |phase, l| cellgov(l, phase).cycles;
@@ -289,9 +274,8 @@ fn a_sibling_slows_six_store_misses_and_a_sync_about_as_much_as_a_bare_sync() {
             (m - c).abs() <= RESIDUE_BAND * c_addi,
             "phase {phase}: the store misses add {m:.0} cycles in CellGov, {c:.0} on the console"
         );
-        // The model's `sync` waits for the sibling's tasks on the machines,
-        // at most one task of each, but for neither the sibling's queued
-        // requests nor its `sync`.
+        // The model's `sync` waits for at most one in-flight task per machine.
+        // The sibling's queued requests and `sync` add no wait.
         let (c_sync, m_sync) = (console(phase, SYNC_LOOP), model(phase, SYNC_LOOP));
         assert!(
             c_sync > SYNC_SHORT_BY * m_sync,
@@ -317,9 +301,6 @@ fn sibling_share(w: &[u64], phase: usize, l: usize) -> f64 {
     beside / alone
 }
 
-/// On the console, a thread that flushes and stores to missing lines with
-/// no barrier keeps its pace beside a sibling of misses, and the sibling
-/// all but stops. The model's sibling keeps most of its pace.
 #[test]
 fn a_thread_that_flushes_and_stores_with_no_barrier_stalls_a_sibling_of_misses_on_the_console() {
     let w = console();
@@ -332,8 +313,8 @@ fn a_thread_that_flushes_and_stores_with_no_barrier_stalls_a_sibling_of_misses_o
             "phase {phase}: loop 5 takes the console {c:.0} cycles, {c_addi:.0} beside addi, \
              and its sibling keeps {share:.2} of its pace"
         );
-        // The model's two threads share the L2 store queue and the machines
-        // in turn, so its sibling keeps most of its pace.
+        // The model alternates access to the L2 store queue and machines
+        // between the two threads.
         let (beside, own) = (
             cellgov(NO_BARRIER_LOOP, phase).sibling_cycles,
             cellgov(CHAIN_LOOP, phase).sibling_cycles,

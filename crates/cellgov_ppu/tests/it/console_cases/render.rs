@@ -1,5 +1,4 @@
-//! The generator: a probe's `ppu/cases.h` from its case table, and a
-//! family's from the one-case table of each of its cases.
+//! Generates `ppu/cases.h` from probe and family case tables.
 
 use cellgov_micro_suite::{COMMON_DIR, MICRO_DIR, SUPPORT_DIR};
 use cellgov_testkit::console_cases::{Case, Reg, MEM_BASE_GPR, MEM_BYTES, RUN_BYTES};
@@ -12,8 +11,7 @@ fn line(asm: &mut Vec<String>, text: String) {
 /// The probe's `ppu/cases.h`, rendered from its table. `table` is the
 /// table's workspace path, which the header's comment names.
 ///
-/// A table with no VR and no memory buffer renders with no trace of
-/// either, so its header stays byte-identical to the one its capture ran.
+/// Omits unused vector and memory-buffer fields to match the headers used for the captures.
 pub fn render(table: &str, cases: &[Case]) -> String {
     format!(
         "/* Generated from {table} by the cellgov_ppu test\n \
@@ -27,13 +25,8 @@ pub fn render(table: &str, cases: &[Case]) -> String {
     )
 }
 
-/// The family's `ppu/cases.h`: for each case, in table order, the
-/// header of its one-case table under `#if defined(CGOV_ROW_<row ID>)`.
-/// `table` is the family's table, as [`render`] takes it.
-///
-/// The build defines that macro for one row, so each case's ELF holds
-/// only its own case. The selected block is the text [`render`] gives
-/// the case after its comment.
+/// Renders each family case under its `CGOV_ROW_<row ID>` macro, in table order.
+/// The build defines one row macro per ELF.
 pub fn render_family(table: &str, cases: &[(String, Vec<Case>)]) -> String {
     let mut out = format!(
         "/* Generated from {table} by the cellgov_ppu test\n \
@@ -206,9 +199,7 @@ fn body(cases: &[Case]) -> String {
 
 /// Whether a case moves a value to LR before it saves LR.
 ///
-/// The asm names LR as a clobber only then, so the compiler keeps the LR
-/// that the routine's return needs. A case that saves LR first and
-/// restores it last needs no clobber.
+/// The asm clobbers LR only if the case overwrites it before saving the return address.
 fn writes_lr(cases: &[Case]) -> bool {
     use cellgov_ppu::instruction::PpuInstruction as I;
     cases.iter().any(|c| {

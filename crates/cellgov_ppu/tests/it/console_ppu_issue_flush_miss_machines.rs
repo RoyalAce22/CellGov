@@ -1,19 +1,8 @@
-//! CellGov's PPU timing against the `ppu_issue_flush_miss_machines`
-//! console capture. Each loop flushes the lines it stores to, runs a
-//! `sync`, flushes a run of one, six or seven lines the L2 does not hold,
-//! stores a word to each of the first lines, and runs a `sync` and 256
-//! dependent `addi`. The lines it flushes second are other lines than the
-//! stored ones, or the stored lines again. A loop has a `sync` between the
-//! second flush and the stores, or has none.
+//! Replays the `ppu_issue_flush_miss_machines` console capture.
 //!
-//! A `dcbf` of a line the L2 does not hold takes one of the six
-//! read-and-claim machines of the L2, as the fetch of a line a store
-//! finds missing does. With no `sync` between, a store miss waits for a
-//! free machine and for the machine of a `dcbf` of a line in its own
-//! congruence class. When the flushes hold every machine, the store miss
-//! also takes longer to fetch its line. A `sync` between the two holds the
-//! stores until every flush is done, so the loop with the `sync` shows the
-//! cycles the overlap saves.
+//! A `dcbf` miss uses one of the six L2 read-and-claim machines. Without
+//! an intervening `sync`, a store miss waits for a free machine and for
+//! any `dcbf` in its congruence class. A `sync` removes the overlap.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
@@ -87,10 +76,7 @@ fn index(lines: usize, same_class: bool, sync_before_stores: bool) -> usize {
         .expect("the probe has the case")
 }
 
-/// `mr r6,r3`, `dcbf 0,r6` and `addi r6,r6,128` for each line, `sync`,
-/// `mr r6,r5`, the same flush, a `sync` or not, `stw r8,d(r3)` for each
-/// line, `sync`, [`CHAIN`] times `addi r9,r9,1`, then `bdnz`, as the
-/// built image holds a loop.
+/// Builds the captured flush and store loop.
 fn body(case: Case) -> Vec<u32> {
     let flush = |from: u32| {
         let mut words = vec![from];
@@ -186,13 +172,10 @@ const PAIRS: [(usize, bool); 5] = [(1, false), (6, false), (7, false), (1, true)
 /// differ by.
 const SYNC_COST_BAND: f64 = 0.25;
 
-/// The stores of a loop start when a machine is free. A `sync` before them
-/// holds them until every flush is done, so it costs the loop the cycles
-/// the stores' fetches overlap with the flushes. With one line, the stores
-/// take a free machine and overlap the flush fully. With six or seven, the
-/// `sync` also waits for the flushes' requests, one after another.
 #[test]
 fn a_sync_before_the_stores_costs_the_loop_the_cycles_the_console_does() {
+    // The synced control removes overlap between store fetches and flushes.
+    // One flush leaves a free machine. Six or seven can block store fetches.
     let (console, cellgov) = (console(), cellgov());
     let misses: Vec<String> = PAIRS
         .iter()
@@ -213,11 +196,11 @@ fn a_sync_before_the_stores_costs_the_loop_the_cycles_the_console_does() {
     assert!(misses.is_empty(), "{}", misses.join("\n"));
 }
 
-/// A store miss waits for the `dcbf` of a line of its congruence class, so
-/// the loop whose second flush covers the stored line takes longer than the
-/// loop whose second flush covers another line.
 #[test]
 fn a_store_miss_waits_for_the_flush_of_a_line_of_its_class() {
+    // A store miss waits for the `dcbf` of a line of its congruence class, so
+    // the loop whose second flush covers the stored line takes longer than the
+    // loop whose second flush covers another line.
     let later = |cycles: &[f64]| cycles[index(1, true, false)] - cycles[index(1, false, false)];
     let console = console();
     // Half of the console's wait, which no model constant sets.

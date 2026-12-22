@@ -1,22 +1,10 @@
-//! CellGov's PPU timing against the `ppu_issue_load_cross_hold` console
-//! capture. Each loop picks a new line of a buffer every pass, runs one
-//! load of 8 bytes at byte 28 of the line (across the 32-byte sector at
-//! 32) or at byte 24 (in one sector), then 128 independent `addi`. The
-//! line comes from memory in loops 0 to 3, 10 and 11, and from the L2 in
-//! loops 4 to 9:
+//! Replays the `ppu_issue_load_cross_hold` capture for loads that cross a
+//! 32-byte sector after a touch, a store or neither.
 //!
-//! - loops 0 to 1 and 4 to 5: a `dcbt` of the line just before the load;
-//! - loops 2 to 3 and 6 to 7: no touch;
-//! - loops 8 to 11: an `std` to bytes 24 to 31 of the line just before
-//!   the load.
-//!
-//! An integer load across a sector that misses the L1 holds the
-//! instructions after it until its data arrives and they refetch.
-//! [CBE-Handbook p:730 s:A.1.3.2] such a load is split into microcode and
-//! merged into one register. A load that finds its line already on its
-//! way from a touch holds them as one that starts the trip does. A load
-//! that a store forwards to holds them too, though CellGov gives it less
-//! than the console does.
+//! An integer load across a sector that misses L1 holds younger instructions
+//! until the data arrives and they refetch. The hold also applies when a
+//! touch already started the fetch or a store forwards data.
+//! [CBE-Handbook p:730 s:A.1.3.2] describes the microcode split and merge.
 
 use crate::console_ppu_issue_timing::{
     assert_known_differences, assert_loops_within_band, replay_warmed_for, Replay, Seed, Side,
@@ -95,9 +83,8 @@ fn body(k: usize) -> Vec<u32> {
     .concat()
 }
 
-/// The passes that warm a replay of loop `k`. The L2 buffer comes round
-/// after 2048 passes, so a loop on it needs those and a few more before
-/// every line is in the L2. Every line of the memory buffer is new.
+/// Warmup passes for loop `k`. The L2 buffer repeats after 2048 passes.
+/// Each pass uses a new line of the memory buffer.
 fn warm_passes(k: usize) -> u64 {
     match k {
         4..=9 => 2056,
@@ -145,10 +132,8 @@ fn assert_sector_costs(pairs: &[(usize, usize)]) {
 
 #[test]
 fn a_sector_crossing_load_of_a_line_in_flight_holds_the_instructions_after_it_for_the_line() {
-    // The touch of a memory line leaves the line in flight, so the load
-    // finds it in the L1 before its data arrives. On the console the
-    // sector then costs a load far more than it costs one that hits,
-    // because the instructions after the load wait for the line.
+    // The touch puts the line in flight. The crossing load can see the
+    // line in L1 before the data arrives.
     let w = console_words(PROBE, LOOPS, DONE);
     let sector = PPU_SECTOR_CROSS_LOAD_CYCLES as f64;
     let console = console_cycles(&w, 0) - console_cycles(&w, 1);
@@ -193,9 +178,9 @@ fn assert_forwarded_sector_holds(pairs: &[(usize, usize)]) {
     }
 }
 
-// The two pairs take a test each: together they leave the test budget.
 #[test]
 fn a_store_forwarded_sector_crossing_load_of_an_l2_line_holds_the_instructions_after_it() {
+    // Running both pairs in one test exceeds the time budget.
     assert_forwarded_sector_holds(&[(8, 9)]);
 }
 
@@ -210,11 +195,8 @@ const BAND: f64 = 0.20;
 
 #[test]
 fn a_forwarded_load_of_a_memory_line_or_across_a_sector_takes_the_console_longer_than_cellgov() {
-    // On the console a forwarded load of a line from memory pays the
-    // line's whole trip, and a forwarded load across a sector from the L2
-    // pays 100 cycles more than the model gives. CellGov gives a load
-    // forwarded from a store to a memory line the cost of one forwarded
-    // from the L2.
+    // The console charges the forwarded memory load a full trip to memory.
+    // CellGov charges the same cost for forwarded loads from L2 and memory.
     let w = console_words(PROBE, LOOPS, DONE);
     assert_known_differences(
         [(8, Side::Under), (10, Side::Under), (11, Side::Under)],

@@ -1,12 +1,6 @@
-//! The table-driven PPU console probes: the generator that renders a
-//! probe's `ppu/cases.h` from its case table, and the replay through the
-//! differential harness. The case table and the capture reader live in
-//! `cellgov_testkit::console_cases`.
+//! Generates PPU probe headers and replays the same tables through the differential harness.
+//! The table and capture readers live in `cellgov_testkit::console_cases`.
 //!
-//! The generator and the replay both read a probe's case table: its
-//! `cases.tsv`, or one row of its family's. The replay runs the same
-//! words through `execute` from the same state and compares each
-//! recorded component bit for bit.
 //!
 //! [PPC-Book1 p:3 s:1.5.1] An undefined value may vary between
 //! executions, so the two console runs are compared with each other as
@@ -30,8 +24,7 @@ pub use replay::{
     assert_branch_probe_matches, assert_probe_matches, cellgov_after, replay, run_with_branches,
 };
 
-/// Every family in the suite, by directory, with its cases in table
-/// order.
+/// Families by directory, with cases in table order.
 pub fn families() -> BTreeMap<PathBuf, Vec<SuiteEntry>> {
     let dirs: BTreeSet<PathBuf> = cellgov_micro_suite::micro_suite!()
         .microtests()
@@ -50,8 +43,7 @@ pub fn families() -> BTreeMap<PathBuf, Vec<SuiteEntry>> {
         .collect()
 }
 
-/// The workspace path of the case table in the probe directory `dir`,
-/// with `/` separators.
+/// The table's workspace-relative path with `/` separators.
 pub fn table_path(dir: &Path) -> String {
     let suite = cellgov_micro_suite::micro_suite!();
     let rel = dir
@@ -68,10 +60,8 @@ pub fn table_probes() -> Vec<String> {
     probes
 }
 
-/// The table-driven probes with a directory and a `cases.tsv` of their
-/// own. The code finds each family case from its family's table instead.
-/// `ppu_reference_vectors` takes its table from the `cellgov_fuzz`
-/// module `ppu_documented`, which replays its capture.
+/// Probes with their own `cases.tsv`, plus `ppu_reference_vectors`.
+/// `cellgov_fuzz::ppu_documented` supplies the table for `ppu_reference_vectors`.
 pub const PROBES: [&str; 119] = [
     "ppu_int_edges",
     "ppu_vmx_float_cr6",

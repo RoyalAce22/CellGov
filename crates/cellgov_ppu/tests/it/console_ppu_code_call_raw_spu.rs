@@ -1,11 +1,6 @@
-//! A PPU branch into a Raw SPU's local-store window, checked against the
-//! `ppu_code_call_raw_spu` console capture.
-//!
-//! On the console, a child thread that branches to two PPU instructions
-//! stored in Raw SPU 0's local store ends at the branch. A child that
-//! branches to the same two instructions in the probe's own code returns.
-//! CellGov refuses a fetch from a window with the instruction storage
-//! interrupt.
+//! Checks PPU instruction fetch from a Raw SPU local-store window against `ppu_code_call_raw_spu`.
+//! The console ends the child at the window branch. The same instructions return from ordinary text.
+//! CellGov reports an instruction storage interrupt for the window fetch.
 
 use cellgov_effects::FaultKind;
 use cellgov_mem::{PageSize, Region, RegionAccess};

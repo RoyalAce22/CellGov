@@ -7,16 +7,13 @@ use crate::console_ppu_issue_timing::{replay, replay_beside, Replay, Seed, Sibli
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_lv2_call_sibling";
 
 /// The payload's word 62 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C53;
 
-/// The calls a run makes.
 const CALLS: u64 = 1 << 12;
 
-/// The runs of each loop.
 const REPS: u64 = 5;
 
 /// The phases: no sibling, then the three siblings.
@@ -28,7 +25,6 @@ const SIBLING_EXIT: u64 = 0x5157;
 /// The calls each phase times, in the probe's order.
 const CALLS_TIMED: [u64; 2] = [sc::TIME_GET_TIMEBASE_FREQUENCY, sc::PPU_THREAD_YIELD];
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -136,7 +132,6 @@ const CALLING_SIBLING_LOOP: [u32; 16] = [
     0x419e_ffc4,
 ];
 
-/// The probe's sibling of `addi`.
 fn addi_sibling() -> Sibling {
     Sibling {
         words: &ADDI_SIBLING_LOOP,
@@ -144,7 +139,6 @@ fn addi_sibling() -> Sibling {
     }
 }
 
-/// The probe's sibling that makes syscall `number` in a loop.
 fn calling_sibling(number: u64) -> Sibling {
     Sibling {
         words: &CALLING_SIBLING_LOOP,
@@ -159,7 +153,6 @@ fn calling_sibling(number: u64) -> Sibling {
     }
 }
 
-/// CellGov's cycles a call of loop `call` in phase `phase`.
 fn cellgov_cycles(phase: usize, call: usize) -> f64 {
     let r = Replay {
         loop_index: call,

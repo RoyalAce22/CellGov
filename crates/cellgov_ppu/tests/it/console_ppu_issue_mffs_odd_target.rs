@@ -1,8 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_mffs_odd_target` console
-//! capture: how a taken branch to an odd word sets the wait of an `fadd`
-//! or a `vaddubm` after an `mffs` or an `mfvscr`. The probe times 14
-//! loops with `mftb`, five runs each. A loop starts on a 32-byte boundary
-//! or 4 bytes past one.
+//! Replays the `ppu_issue_mffs_odd_target` capture for a branch to an odd
+//! word between a status register read and a younger vector or FP instruction.
 
 use crate::console_ppu_issue_timing::{assert_loops_within_band, replay_at, Replay};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
@@ -114,11 +111,7 @@ fn each_loop_lies_within_the_band() {
 
 #[test]
 fn a_vsu_op_a_branch_lands_on_at_an_odd_word_waits_longer_after_an_mffs() {
-    // Each pair is a loop with the branch target at an odd word, then the
-    // same loop with the target at an even word. The targets are:
-    // - an `fadd` after one `li` and a `b`;
-    // - an `fadd` after eight `li` and a `b`;
-    // - a `vaddubm` right after a `b`.
+    // Each pair runs the same body at odd and even branch target words.
     let pairs = [(6, 7), (9, 8), (11, 10)];
     let w = console_words();
     for (who, cycles) in [

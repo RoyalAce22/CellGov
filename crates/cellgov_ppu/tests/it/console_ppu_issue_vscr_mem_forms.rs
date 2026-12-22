@@ -1,14 +1,10 @@
-//! CellGov's PPU timing against the `ppu_issue_vscr_mem_forms` console
-//! capture: whether an `mtvscr` stalls the VMX and FP load and store
-//! forms `ppu_issue_vscr_mem` does not time.
+//! CellGov's PPU timing against the `ppu_issue_vscr_mem_forms` console capture.
 //!
-//! The probe times sixteen loops with `mftb`, five runs each. Every load
-//! and store addresses one data line, which r8 holds.
+//! This capture extends `ppu_issue_vscr_mem` to other VMX and FP memory forms.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_vscr_mem_forms";
 
 /// The payload's word 34 when the probe wrote every word.
@@ -17,7 +13,6 @@ const DONE: u64 = 0x5050_564d;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 18;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -84,14 +79,12 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// `stfs`, an `lfdu` or an `stfiwx`.
 const FENCED_HELD: [usize; 6] = [1, 3, 5, 11, 13, 15];
 
-/// The loops of an `mtvscr` and then an `stvebx` or an `lfs`. In this
-/// capture they take about five cycles more than the other fenced loops.
-/// The `ppu_issue_vscr_elem` capture shows the same excess on other
-/// forms, so the test checks these two against that capture's spread.
+/// Fenced `stvebx` and `lfs` take about five extra cycles in this capture.
+/// `ppu_issue_vscr_elem` shows the same excess on other forms. Use the spread
+/// of those captures for these two loops.
 const FENCED_SPREAD: [usize; 2] = [7, 9];
 
-/// The largest share of a fenced loop's fastest console run the model may
-/// fall short by: the `lvlx` loop falls 3.8% short.
+/// Relative tolerance for fenced accesses. The `lvlx` loop falls 3.8% short.
 const GAP: f64 = 0.04;
 
 #[test]

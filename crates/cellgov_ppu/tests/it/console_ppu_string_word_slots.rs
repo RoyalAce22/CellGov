@@ -1,29 +1,17 @@
 //! CellGov's `lswi` and `stswi` held to the `ppu_string_word_slots`
 //! console capture.
 //!
-//! The cases cover:
-//! - the byte order in each register;
-//! - a short last register;
-//! - the wrap from r31 to r0;
-//! - the zeroed high-order word of each `lswi` target;
-//! - an NB of 0, which moves 32 bytes.
-//!
-//! Each case starts with 0x8000000000008000 in r0 and the buffer address
-//! in r7. Byte i of the 64-byte buffer holds 0xC0 + i. The words are the
-//! ones the probe's ELF holds.
+//! The replay uses instruction words from the probe's ELF. NB = 0 transfers 32 bytes.
 
 use cellgov_ppu::differential::{execute_state_in, PpuStateSnapshot};
 
-/// The probe's done marker, "STRW".
 const DONE: u64 = 0x5354_5257;
 
-/// Where the replay puts the buffer.
 const BASE: u64 = 0x1_0000;
 
 /// The GPR that holds the buffer address in the probe's ELF.
 const B: usize = 7;
 
-/// The r0 that each case starts with.
 const R0: u64 = 0x8000_0000_0000_8000;
 
 /// The probe's payload, as big-endian u64 words.
@@ -60,7 +48,6 @@ fn run(words: &[u32], set: &[(usize, u64)]) -> (PpuStateSnapshot, Vec<u8>) {
     (s, mem)
 }
 
-/// Buffer doubleword `n`.
 fn dword(mem: &[u8], n: usize) -> u64 {
     u64::from_be_bytes(mem[8 * n..8 * n + 8].try_into().expect("8 bytes"))
 }

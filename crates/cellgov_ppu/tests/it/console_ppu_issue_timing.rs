@@ -1,24 +1,7 @@
-//! CellGov's PPU timing against the `ppu_issue_timing` and
-//! `ppu_issue_table` console captures.
-//!
-//! The `ppu_issue_timing` probe times twenty-three loops with `mftb`, five
-//! runs each. `the_recorded_constants_are_the_captures` derives again each
-//! constant of `cellgov_ps3_abi::hw::ppu_issue` that is a fastest run of
-//! this capture. `the_issue_model_times_each_loop_within_the_console_s_spread`
-//! runs loops 0 to 19 through the execution unit and its issue model. It
-//! holds each loop's cycles an iteration no more than the capture's
-//! resolution below the fastest run and no farther above it than the
-//! slowest run, except the loops `RESIDUALS` names. Loops 20 to 22 run
-//! beside a busy second hardware thread.
-//! `the_issue_model_times_each_loop_beside_a_busy_sibling_just_below_the_console_s_window`
-//! replays them beside a second PPU unit that runs the probe's sibling
-//! loop, and holds each below the window by no more than its
-//! `SIBLING_RESIDUALS` bound.
-//!
-//! The `ppu_issue_table` probe times twenty-one more loops the same way,
-//! one per latency the model takes from the handbook's instruction table.
-//! `the_issue_model_times_each_table_loop_within_the_console_s_spread`
-//! replays them.
+//! Checks PPU timing against the `ppu_issue_timing` and `ppu_issue_table`
+//! console captures. The first capture supplies constants for
+//! `cellgov_ps3_abi::hw::ppu_issue` and includes three loops beside a busy
+//! sibling. The second capture exercises the handbook's latency table.
 
 use cellgov_core::{Runtime, RuntimeMode};
 use cellgov_exec::UnitStatus;
@@ -27,7 +10,6 @@ use cellgov_ppu::PpuExecutionUnit;
 use cellgov_ps3_abi::hw::ppu_issue::*;
 use cellgov_time::Budget;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_timing";
 
 /// log2 of each loop's iterations on the console, from the probe's
@@ -39,7 +21,6 @@ const ITERATIONS_LOG2: [u32; 23] = [
 /// The payload's word 55 when the probe wrote every word.
 const DONE: u64 = 0x5050_4954;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -64,17 +45,17 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Loop `k`'s fastest run, in core cycles an iteration, unrounded.
+/// Fastest console run for loop `k`, in core cycles per iteration.
 fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2[k]) as f64
 }
 
-/// Loop `k`'s slowest run, in core cycles an iteration.
+/// Slowest console run for loop `k`, in core cycles per iteration.
 fn console_slowest(words: &[u64], k: usize) -> f64 {
     (words[2 * k + 1] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2[k]) as f64
 }
 
-/// One timebase tick over loop `k`'s iterations, in cycles an iteration.
+/// One time base tick divided by the iteration count, in cycles per iteration.
 fn loop_tick(k: usize) -> f64 {
     tick_per((1u64 << ITERATIONS_LOG2[k]) as f64)
 }
@@ -135,8 +116,7 @@ fn the_recorded_constants_are_the_captures() {
     assert_eq!((per(11, 1.0), per(22, 1.0)), PPU_SMT_L1_CHASE_CYCLES);
 }
 
-/// Where each replay places its loop, its one data line and its rings. A
-/// [`replay_at`] starts its loop `offset` bytes past `CODE`.
+/// Base address for replay code. [`replay_at`] adds its byte offset to it.
 const CODE: u64 = 0x1000;
 pub(crate) const ONE_LINE: u64 = 0x2000;
 const L1_RING: u64 = 0x1_0000;
@@ -144,15 +124,12 @@ const L2_RING: u64 = 0x2_0000;
 const MEM_RING: u64 = 0x10_0000;
 const LINE: u64 = 128;
 
-/// Iterations a replay times. It runs as many before them, which warm
-/// the caches and the branch history the way the probe's earlier runs
-/// warm the console's.
+/// Iterations per replay phase. Warmup primes the caches and branch
+/// history before the timed phase.
 const REPLAY_ITERATIONS: u64 = 512;
 
-/// Iterations a replay beside a sibling times, for a caller that reads
-/// only the loop's cycles. Over every such replay the tests run, it
-/// moves the loop's cycles an iteration by at most 0.14% from
-/// `REPLAY_ITERATIONS`.
+/// Iterations per phase for replays beside a sibling. For these cases,
+/// the shorter run changes measured cycles by at most 0.14%.
 const BESIDE_ITERATIONS: u64 = 128;
 
 /// A register a replay seeds before its loop.
@@ -177,9 +154,8 @@ pub(crate) enum Seed {
 
 const ONE: u64 = 0x3FF0_0000_0000_0000;
 
-/// One loop of the probe: its body as `powerpc64-ps3-elf-objdump` of the
-/// built image prints it, from the aligned label through the `bdnz`, and
-/// the registers the body reads.
+/// One loop from the built probe image, from its aligned entry through
+/// `bdnz`, with the initial register values.
 pub(crate) struct Replay {
     pub(crate) loop_index: usize,
     pub(crate) words: &'static [u32],
@@ -188,11 +164,10 @@ pub(crate) struct Replay {
 
 pub(crate) const BDNZ_8: u32 = 0x4200_ffe0;
 
-/// Half the window a `sync` closes an L2 congruence class for after two
-/// `dcbf` of modified lines in it, as the `ppu_issue_store_class_sep`
-/// capture times it (135 to 176 cycles an iteration). A step in cycles an
-/// iteration above it waits for a closed class, and a step below it does
-/// not.
+/// Cutoff for detecting a wait on a closed L2 congruence class, in cycles
+/// per iteration. In `ppu_issue_store_class_sep`, two same-class store
+/// misses cost 135 to 176 cycles more per iteration with an instruction
+/// between the `sync` and the stores. Two `dcbf` precede the `sync`.
 pub(crate) const CLASS_WINDOW_HALF: f64 = 75.0;
 
 const REPLAYS: [Replay; 20] = [
@@ -391,8 +366,6 @@ const REPLAYS: [Replay; 20] = [
             Seed::Gpr(3, 1),
         ],
     },
-    // The probe's loop of calls: the eight argument registers, the
-    // syscall number, `sc`, then the count in r31.
     Replay {
         loop_index: 19,
         words: &[
@@ -414,7 +387,7 @@ const REPLAYS: [Replay; 20] = [
     },
 ];
 
-/// The probe whose console capture times the table loops.
+/// Console capture for the instruction latency table.
 const TABLE: &str = "ppu_issue_table";
 
 /// log2 of each `ppu_issue_table` loop's iterations on the console, from
@@ -427,7 +400,6 @@ const TABLE_ITERATIONS_LOG2: [u32; 21] = [
 /// word.
 const TABLE_DONE: u64 = 0x5050_5442;
 
-/// The `ppu_issue_table` capture's payload as big-endian words.
 fn table_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(TABLE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -447,7 +419,6 @@ fn table_words() -> Vec<u64> {
 
 const BDNZ_4: u32 = 0x4200_fff0;
 
-/// The `ppu_issue_table` probe's loops, one per table latency.
 const TABLE_REPLAYS: [Replay; 21] = [
     Replay {
         loop_index: 0,
@@ -581,8 +552,6 @@ const TABLE_REPLAYS: [Replay; 21] = [
     },
 ];
 
-/// The body of a four-instruction loop: the word four times, then the
-/// loop's `bdnz`.
 const fn four_then_bdnz(word: u32) -> [u32; 5] {
     [word, word, word, word, BDNZ_4]
 }
@@ -598,8 +567,6 @@ const LCG_LOOP: [u32; 8] = [
     0x4200_ffe4,
 ];
 
-/// The body of an eight-instruction loop: the word eight times, then the
-/// loop's `bdnz`.
 const fn eight_then_bdnz(word: u32) -> [u32; 9] {
     [word, word, word, word, word, word, word, word, BDNZ_8]
 }
@@ -609,8 +576,8 @@ fn write_u64(mem: &mut GuestMemory, at: u64, v: u64) {
     mem.apply_commit(range, &v.to_be_bytes()).expect("mapped");
 }
 
-/// The probe's `build_ring`: one doubleword a 128-byte line, linked in
-/// order or in its LCG-shuffled order. Returns the head.
+/// Builds a ring with one link per 128-byte line, in the probe's order.
+/// Returns the head address.
 fn build_ring(mem: &mut GuestMemory, base: u64, bytes: u64, shuffle: bool) -> u64 {
     let n = (bytes / LINE) as usize;
     let mut order: Vec<u64> = (0..n as u64).collect();
@@ -668,18 +635,13 @@ const PROBE_SIBLING: Sibling = Sibling {
     seeds: &[],
 };
 
-/// Run one replay's loop twice `REPLAY_ITERATIONS` times (alone) or
-/// `BESIDE_ITERATIONS` times, one instruction a step, beside `siblings`
-/// PPU units that run the probe's sibling loop.
-///
-/// Returns the cycles an iteration of the second half, or `None` when
-/// the unit faults.
+/// Measures cycles per iteration in the second half of a warmed replay.
+/// Returns `None` if the replayed unit faults.
 pub(crate) fn replay(r: &Replay, siblings: usize) -> Option<f64> {
     replay_beside(r, siblings, &PROBE_SIBLING)
 }
 
-/// [`replay`] beside `siblings` PPU units that each run `sibling`. Beside
-/// a sibling, the loop runs twice `BESIDE_ITERATIONS` times.
+/// Measures [`replay`] beside units that run `sibling`.
 pub(crate) fn replay_beside(r: &Replay, siblings: usize, sibling: &Sibling) -> Option<f64> {
     let iterations = if siblings == 0 {
         REPLAY_ITERATIONS
@@ -689,7 +651,7 @@ pub(crate) fn replay_beside(r: &Replay, siblings: usize, sibling: &Sibling) -> O
     replay_counted(r, siblings, sibling, iterations, false, CODE).map(|m| m.cycles)
 }
 
-/// [`replay_beside`], with the loop run twice `iterations` times.
+/// Measures [`replay_beside`] with `iterations` per phase.
 pub(crate) fn replay_beside_for(
     r: &Replay,
     siblings: usize,
@@ -699,8 +661,7 @@ pub(crate) fn replay_beside_for(
     replay_counted(r, siblings, sibling, iterations, false, CODE).map(|m| m.cycles)
 }
 
-/// [`replay`] alone, with the loop's first word `offset` bytes past a
-/// 32-byte boundary.
+/// Measures [`replay`] alone from `offset` bytes past a 32-byte boundary.
 pub(crate) fn replay_at(r: &Replay, offset: u64) -> Option<f64> {
     replay_counted(
         r,
@@ -713,35 +674,34 @@ pub(crate) fn replay_at(r: &Replay, offset: u64) -> Option<f64> {
     .map(|m| m.cycles)
 }
 
-/// [`replay`] alone, from a predecoded shadow of the loop, so the unit
-/// runs the loop's quickened and fused forms.
+/// Measures [`replay`] alone with predecoded code, including quickened
+/// and fused forms.
 pub(crate) fn replay_shadowed(r: &Replay) -> Option<f64> {
     replay_counted(r, 0, &PROBE_SIBLING, REPLAY_ITERATIONS, true, CODE).map(|m| m.cycles)
 }
 
-/// The loop's r3 at the exit of a [`replay`] alone.
+/// Returns the value of r3 at the exit of [`replay`] alone.
 pub(crate) fn replay_r3(r: &Replay) -> Option<u64> {
     replay_counted(r, 0, &PROBE_SIBLING, REPLAY_ITERATIONS, false, CODE).map(|m| m.r3)
 }
 
-/// What [`replay_measured`] times over the loop's second half.
+/// Measurements from the timed phase of [`replay_measured`].
 pub(crate) struct Measured {
-    /// The loop's cycles an iteration.
+    /// Core cycles per iteration of the main loop.
     pub(crate) cycles: f64,
-    /// The first sibling's own cycles an iteration of its loop, or `None`
-    /// with no sibling or none of its iterations in the half.
+    /// Core cycles per iteration of the first sibling's loop. This is `None`
+    /// when no sibling completes a pass in the timed phase.
     pub(crate) sibling_cycles: Option<f64>,
     /// The loop's r3 when it exits.
     pub(crate) r3: u64,
 }
 
-/// [`replay_beside`] at `REPLAY_ITERATIONS`, with the first sibling's
-/// rate over the same half.
+/// Measures the main and first sibling loops over the same timed phase.
 pub(crate) fn replay_measured(r: &Replay, siblings: usize, sibling: &Sibling) -> Option<Measured> {
     replay_counted(r, siblings, sibling, REPLAY_ITERATIONS, false, CODE)
 }
 
-/// [`replay_measured`], with the loop run twice `iterations` times.
+/// Runs [`replay_measured`] with `iterations` per phase.
 pub(crate) fn replay_measured_for(
     r: &Replay,
     siblings: usize,
@@ -751,8 +711,7 @@ pub(crate) fn replay_measured_for(
     replay_counted(r, siblings, sibling, iterations, false, CODE)
 }
 
-/// [`replay`] alone, with `warm` iterations that warm the loop before the
-/// `timed` iterations it times.
+/// Measures [`replay`] alone with separate warmup and timed counts.
 pub(crate) fn replay_warmed_for(r: &Replay, warm: u64, timed: u64) -> Option<f64> {
     replay_window(r, 0, &PROBE_SIBLING, warm, timed, false, CODE).map(|m| m.cycles)
 }
@@ -761,16 +720,14 @@ pub(crate) fn replay_warmed_for(r: &Replay, warm: u64, timed: u64) -> Option<f64
 /// and the one data line.
 const LONG_CODE: u64 = 0x4000;
 
-/// [`replay_warmed_for`], with the loop at `LONG_CODE`. A loop of more
-/// than 512 words at `CODE` overlaps the sibling's code, and the replay
-/// refuses it.
+/// Measures a warmed replay at [`LONG_CODE`]. At [`CODE`], a loop longer
+/// than 512 words overlaps the sibling's code and causes a panic.
 pub(crate) fn replay_long_for(r: &Replay, warm: u64, timed: u64) -> Option<f64> {
     replay_window(r, 0, &PROBE_SIBLING, warm, timed, false, LONG_CODE).map(|m| m.cycles)
 }
 
-/// [`replay_measured`], with the loop run twice `iterations` times from
-/// `at`. With `shadowed`, the loop's unit runs from a predecoded shadow
-/// of the loop.
+/// Measures the loop at `at` with `iterations` per phase. With `shadowed`,
+/// the unit uses predecoded code.
 fn replay_counted(
     r: &Replay,
     siblings: usize,
@@ -782,8 +739,8 @@ fn replay_counted(
     replay_window(r, siblings, sibling, iterations, iterations, shadowed, at)
 }
 
-/// A region of guest memory that a replay writes or that its loop reads
-/// as data. Each variant holds the region's first address.
+/// Guest memory that replay code must avoid. Each variant holds the
+/// region's base address.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Region {
     /// The siblings' loop at [`SIBLING_CODE`].
@@ -796,8 +753,7 @@ enum Region {
     Link(u64),
 }
 
-/// The region at the lowest address that overlaps a loop of `words`
-/// words at `at`, or `None` when the loop overlaps no region.
+/// Returns the first overlapping region in address order, if any.
 fn loop_overlap(at: u64, words: usize, seeds: &[Seed], sibling_words: usize) -> Option<Region> {
     let end = at + 4 * words as u64;
     let mut regions = vec![
@@ -818,9 +774,7 @@ fn loop_overlap(at: u64, words: usize, seeds: &[Seed], sibling_words: usize) -> 
         }
     }
     regions.sort_by_key(|&(_, base, _)| base);
-    // Two half-open ranges meet only when the later start is below the
-    // earlier end, so an empty region, such as a sibling with no words
-    // that the replay never writes, meets no loop.
+    // An empty sibling region contains no guest code and cannot overlap.
     regions
         .into_iter()
         .find_map(|(region, base, bytes)| (at.max(base) < end.min(base + bytes)).then_some(region))
@@ -888,8 +842,8 @@ mod placement_tests {
         }
     }
 
-    /// Five hundred and twenty `nop`s: the sibling's words would replace
-    /// the last eight, and the loop would still run to its exit.
+    /// With this length, the sibling can replace the last eight instructions
+    /// and the loop can still reach its exit.
     static NOPS: [u32; 520] = [0x6000_0000; 520];
 
     #[test]
@@ -975,8 +929,7 @@ fn replay_window(
         _ => None,
     });
     let mut rt = Runtime::new(mem, Budget::new(1), usize::MAX);
-    // The replay reads clocks and registers, never the trace, so it
-    // records no trace and hashes no instruction.
+    // Timing and register checks need no trace or per-instruction hashes.
     rt.set_mode(RuntimeMode::FaultDriven);
     let seeds = r.seeds;
     let code: Vec<u8> = words.iter().flat_map(|w| w.to_be_bytes()).collect();
@@ -1033,13 +986,10 @@ fn replay_window(
             .state()
             .clone()
     };
-    // The count the loop's head sees after the warming half runs.
     let left = |s: &cellgov_ppu::state::PpuState| match counter {
         Some(k) => s.gpr[k],
         None => s.ctr(),
     };
-    // The first sibling's pc, and its clock and count of passes through
-    // its loop's head so far.
     let sibling_pc = |rt: &Runtime| {
         sibling_ids.first().map(|&id| {
             rt.registry()
@@ -1058,9 +1008,9 @@ fn replay_window(
             .map(|&id| (rt.registry().clock(id).raw(), rounds))
     };
     let mut halfway = None;
-    // A sibling's instructions cost fewer cycles than most loops', so the
-    // scheduler gives it several steps for each of the loop's. A loop
-    // with an inner loop runs up to four times its words an iteration.
+    // Sibling instructions usually cost fewer cycles, so one main step may
+    // allow several sibling steps. An inner loop can run up to four times
+    // as many instructions per iteration as there are words in its body.
     let bound = 4 * ((warm + timed) * (words.len() as u64 + 1) + 16) * (16 * siblings as u64 + 1);
     for _ in 0..bound {
         let s = state(&rt);
@@ -1109,16 +1059,13 @@ fn replay_window(
     })
 }
 
-/// Asserts that a check found no miss. Each entry of `misses` names one
-/// row that missed, with its inputs.
 fn assert_no_misses(checked: usize, misses: &[String]) {
     assert!(checked > 0, "the check has no rows");
     assert!(misses.is_empty(), "{}", misses.join("\n"));
 }
 
-/// Asserts that CellGov's cycles an iteration of each loop in `loops` lie
-/// within `band` of the console's fastest run. `band` is a share of that
-/// run.
+/// Checks that each loop is within `band` of the fastest console run.
+/// `band` is a share of that run.
 pub(crate) fn assert_loops_within_band(
     loops: impl IntoIterator<Item = usize>,
     band: f64,
@@ -1142,9 +1089,8 @@ pub(crate) fn assert_loops_within_band(
     assert_no_misses(checked, &misses);
 }
 
-/// Asserts that CellGov's cycles an iteration of each case lie within
-/// `band` of the console's cycles for the same case. `band` is a share of
-/// the console's cycles.
+/// Checks that each case is within `band` of its console timing.
+/// `band` is a share of the console timing.
 pub(crate) fn assert_cases_within_band(cellgov: &[f64], console: &[f64], band: f64) {
     assert_eq!(
         cellgov.len(),
@@ -1200,19 +1146,15 @@ mod band_check_tests {
     }
 }
 
-/// The side of the console's run that a known difference lies on.
+/// Direction of a known difference from the console run.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Side {
     Under,
     Over,
 }
 
-/// Asserts that CellGov's cycles an iteration of each loop in `rows` lie
-/// outside `band` of the console's fastest run, on the side the row
-/// names.
-///
-/// The check fails when the model comes within the band, or crosses to
-/// the other side. Then move the loop into the held set.
+/// Checks that each loop stays outside `band` on its expected side of
+/// the fastest console run.
 pub(crate) fn assert_known_differences(
     rows: impl IntoIterator<Item = (usize, Side)>,
     band: f64,
@@ -1250,26 +1192,22 @@ pub(crate) fn assert_known_differences(
 ///   iteration.
 pub(crate) type SpreadRow = (usize, f64, f64, f64, f64);
 
-/// One timebase tick over `iterations`, in cycles an iteration.
+/// Converts one time base tick to core cycles per iteration.
 pub(crate) fn tick_per(iterations: f64) -> f64 {
     PPU_CYCLES_PER_TB_TICK as f64 / iterations
 }
 
-/// The capture's resolution below a fastest run, in timebase ticks over
-/// the loop's iterations.
+/// Allowance below the fastest capture, in time base ticks.
 ///
-/// Each run's `mftb` pair reads the timebase to one tick, and the timed
-/// window holds the loop's entry and exit, which a steady-state replay
-/// leaves out. In the captures this check replays, each loop the model
-/// times below the fastest run lies less than 8 ticks below it, or 35
-/// ticks or more below it.
+/// The `mftb` pair has one-tick resolution. It also measures loop entry
+/// and exit, which steady-state replay omits. The observed gaps below
+/// the fastest run cluster under 8 ticks or at 35 ticks and above.
 const RESOLUTION_TICKS: f64 = 8.0;
 
-/// The fastest run and the spread of the rounds that agree.
+/// Returns the fastest run and the spread after excluding a slow outlier.
 ///
-/// `rounds` holds each round's fastest run. The slowest round is disturbed
-/// when it lies farther above the next slowest round than that round lies
-/// above the fastest. The spread then reaches the next slowest round only.
+/// The slowest round is an outlier if its gap to the next slowest
+/// exceeds the gap from the next slowest to the fastest.
 ///
 /// # Panics
 ///
@@ -1294,16 +1232,9 @@ mod agreeing_tests {
 
     #[test]
     fn the_spread_reaches_the_slowest_round_unless_it_is_disturbed() {
-        // The fastest run is 10 in every row, and the rounds are given
-        // out of order. A slowest round farther above the next slowest
-        // than the next slowest lies above the fastest is disturbed, so
-        // the spread then reaches the next slowest only.
         let rows: [(&[f64], (f64, f64)); 5] = [
-            // The slowest lies as far above the next as the next above the
-            // fastest: it agrees.
             (&[12.0, 10.0, 11.0], (10.0, 2.0)),
             (&[13.0, 10.0, 11.0], (10.0, 1.0)),
-            // The middle rounds do not set the spread.
             (&[11.0, 20.0, 10.0, 10.5], (10.0, 1.0)),
             (&[11.5, 11.0, 10.0, 10.5], (10.0, 1.5)),
             (&[10.0, 10.0, 10.0], (10.0, 0.0)),
@@ -1320,11 +1251,8 @@ mod agreeing_tests {
     }
 }
 
-/// Whether `model` lies in the console's window: at most the capture's
-/// resolution below its fastest run, and at most `spread` above it.
-///
-/// No console run is faster than the fastest run, so only the capture's
-/// resolution supports a model below it.
+/// Tests whether `model` fits the console timing window. The lower bound
+/// allows for capture resolution. The upper bound includes `spread`.
 pub(crate) fn within_spread(model: f64, fastest: f64, spread: f64, tick: f64) -> bool {
     model >= fastest - RESOLUTION_TICKS * tick && model <= fastest + spread
 }
@@ -1336,9 +1264,6 @@ mod spread_window_tests {
     #[test]
     #[should_panic(expected = "no longer lies on the side")]
     fn a_residual_below_the_window_refuses_a_model_above_it() {
-        // A fastest run of 50 cycles and a spread of 0.5; the residual
-        // holds a model up to 2.5 cycles below the window, and the model
-        // lies 2 cycles above the fastest run.
         assert_within_spread_or_residual(&[(0, 52.0, 50.0, 0.5, 0.01)], &[(0, -2.5)]);
     }
 
@@ -1351,8 +1276,6 @@ mod spread_window_tests {
     #[test]
     #[should_panic(expected = "no longer lies on the side")]
     fn a_residual_refuses_a_model_farther_below_the_window_than_its_bound() {
-        // The model lies 3 cycles below the fastest run, and the residual
-        // holds it 2.5.
         assert_within_spread_or_residual(&[(0, 47.0, 50.0, 0.5, 0.01)], &[(0, -2.5)]);
     }
 
@@ -1376,7 +1299,6 @@ mod spread_window_tests {
 
     #[test]
     fn a_residual_holds_a_model_on_its_side_of_the_window_within_its_bound() {
-        // Loop 0 lies 2 cycles below the window and loop 1 lies 2 above it.
         assert_within_spread_or_residual(
             &[(0, 48.0, 50.0, 0.5, 0.01), (1, 52.0, 50.0, 0.5, 0.01)],
             &[(0, -2.5), (1, 2.5)],
@@ -1385,8 +1307,6 @@ mod spread_window_tests {
 
     #[test]
     fn the_window_reaches_the_resolution_below_the_fastest_run_and_the_spread_above_it() {
-        // A fastest run of 50 cycles, a spread of 20 and a resolution of
-        // 8 ticks of 0.01 cycles.
         let cases = [
             (29.9, false),
             (49.9, false),
@@ -1405,12 +1325,9 @@ mod spread_window_tests {
     }
 }
 
-/// Asserts that each loop of `rows` lies within the console's window of
-/// [`within_spread`], or lies outside it on the side its `residuals`
-/// entry names. An entry's bound is the signed gap from the fastest run
-/// that the model stays inside, in cycles an iteration: negative for a
-/// model below the window, positive for one above it. So a bound sized
-/// for a gap below the window fails a model that moves above it.
+/// Checks each loop against [`within_spread`] or its signed residual limit.
+/// Residuals are in cycles per iteration from the fastest console run.
+/// Negative bounds apply below the window. Positive bounds apply above it.
 pub(crate) fn assert_within_spread_or_residual(rows: &[SpreadRow], residuals: &[(usize, f64)]) {
     assert_within_spread_or_residual_labelled(rows, residuals, |k| format!("loop {k}"));
 }
@@ -1461,12 +1378,9 @@ pub(crate) fn assert_within_spread_or_residual_labelled(
 /// iteration, and the console's fastest and slowest runs.
 pub(crate) type ToleranceRow = (&'static str, f64, f64, f64);
 
-/// Asserts that each loop of `rows` lies between the console's fastest
-/// and slowest runs, or within `tolerance` of the fastest run as a share
-/// of it.
-///
-/// A loop whose index has a `residuals` entry must lie outside both, and
-/// less than the entry's bound in cycles from the fastest run.
+/// Checks each loop against the console spread or a relative tolerance
+/// from the fastest run. A residual must miss both and stay within its
+/// bound in cycles from the fastest run.
 pub(crate) fn assert_within_tolerance_or_residual(
     rows: &[ToleranceRow],
     tolerance: f64,
@@ -1498,13 +1412,9 @@ pub(crate) fn assert_within_tolerance_or_residual(
     }
 }
 
-/// Asserts that each loop of `rows` lies within `band` of the console's
-/// fastest run, or on the side of it that its `residuals` entry names.
-///
-/// - `rows` holds the loop, CellGov's cycles an iteration and the
-///   console's fastest run.
-/// - A residual's bound is a signed share of the fastest run. Its sign
-///   names the side, and the model must lie less than its size away.
+/// Checks each loop against a relative band around the fastest run.
+/// A residual must stay outside the band on its specified side. The
+/// signed residual bound is a share of the fastest run.
 pub(crate) fn assert_within_band_or_signed_residual(
     rows: &[(usize, f64, f64)],
     band: f64,
@@ -1540,14 +1450,9 @@ pub(crate) fn assert_within_band_or_signed_residual(
 /// cycles an iteration, and the console's fastest, slowest and mean runs.
 pub(crate) type ChainRow = (&'static str, &'static str, f64, f64, f64, f64);
 
-/// Asserts that each chain of `rows` lies near the console beside its
-/// sibling, or is a residual within its limit.
-///
-/// - A chain is near when it lies between the console's fastest and
-///   slowest runs, or within `tolerance` of the mean as a share of it.
-/// - `limit_of(sibling, chain)` gives a residual's limit: the share of the
-///   mean it may lie from the mean. A residual must not lie near.
-/// - `residuals` is the count of residuals that `rows` must time.
+/// Checks each chain against the console spread or a relative tolerance
+/// from the mean. A residual must miss both and stay within the relative
+/// limit from `limit_of(sibling, chain)`. `residuals` sets the expected count.
 pub(crate) fn assert_chains_near_console(
     rows: &[ChainRow],
     tolerance: f64,
@@ -1629,23 +1534,14 @@ fn the_issue_model_times_each_table_loop_within_the_console_s_spread() {
     }
 }
 
-/// The `ppu_issue_table` loops the model times below the console's
-/// window, each with the cycles an iteration it may fall short by.
+/// Signed residuals for the `ppu_issue_table` capture, in cycles per iteration.
 ///
-/// - Loops 1 and 2: the dependent `mulli` and `mullw` loops take 65.76
-///   and 90.83 cycles an iteration. Like the dependent `add` loop, each
-///   multiply takes a fraction of a cycle more than its whole latency of
-///   8 or 11, an accepted gap from the `ppu_issue_chain` capture
-///   (`console_ppu_issue_chain.rs`).
-/// - Loop 17: the `stmw` and `lmw` pair to one line takes 138.8. The
-///   model's drain of the store queue's 16-byte entries gives 118, as it
-///   does for the same loop of the `ppu_issue_multiple` capture
-///   (`console_ppu_issue_multiple.rs`). The `stmw` waits for none of the
-///   `lmw` targets it stores, as it waits for no `lwz` of its first
-///   source in the `ppu_issue_store_data_wait` capture.
-/// - The other loops: the whole-cycle latencies the model charges come to
-///   0.07 to 8.5 percent less than the console's fastest run. This gap is
-///   open work.
+/// - Loops 1 and 2: `mulli` and `mullw` take a fraction of a cycle more than
+///   their whole-cycle latencies, as in the `ppu_issue_chain` capture.
+/// - Loop 17: the `stmw` and `lmw` pair takes 138.8 cycles. The model gives
+///   118 cycles here and in the `ppu_issue_multiple` capture. CellGov's
+///   `stmw` also skips the source wait in `ppu_issue_store_data_wait`.
+/// - The other loops run 0.07% to 8.5% below the fastest console run.
 const TABLE_RESIDUALS: [(usize, f64); 18] = [
     (0, 0.5),
     (1, 2.0),
@@ -1667,18 +1563,12 @@ const TABLE_RESIDUALS: [(usize, f64); 18] = [
     (20, 0.5),
 ];
 
-/// The loops the model times below the console's window, each with the
-/// signed gap from the fastest run it stays inside, in cycles an
-/// iteration.
+/// Signed residuals in cycles per iteration from the fastest run.
 ///
-/// - Loop 2: eight dependent `add`. The model's 16 cycles an iteration is
-///   the add's latency eight times; the console's fastest run takes 16.28
-///   and its slowest 16.41. The excess is an accepted gap from the
-///   `ppu_issue_chain` capture, where the same loop's fastest run takes
-///   16.51.
-/// - The other loops: the whole-cycle latencies the model charges come to
-///   0.1 to 3.5 percent less than the console's fastest run. This gap is
-///   open work.
+/// - Loop 2: eight dependent `add` instructions cost 16 cycles in CellGov.
+///   The console range is 16.28 to 16.41 cycles. The fastest run in
+///   `ppu_issue_chain` takes 16.51 cycles.
+/// - The other loops run 0.1% to 3.5% below the fastest console run.
 const RESIDUALS: [(usize, f64); 15] = [
     (0, -0.5),
     (1, -0.5),
@@ -1718,14 +1608,11 @@ fn the_issue_model_times_each_loop_within_the_console_s_spread() {
 /// whose body it repeats.
 const SIBLING_LOOPS: [(usize, usize); 3] = [(20, 1), (21, 2), (22, 11)];
 
-/// The loops beside the busy sibling that the model times below the
-/// console's window, each with the signed gap from the fastest run it
-/// stays inside, in cycles an iteration. The whole-cycle latencies the
-/// model charges come to 1.2 to 1.5 percent less than the console's
-/// fastest run. This gap is open work.
+/// Signed residuals in cycles per iteration for loops beside the busy
+/// sibling. They run 1.2% to 1.5% below the fastest console run.
 const SIBLING_RESIDUALS: [(usize, f64); 3] = [(20, -0.5), (21, -0.5), (22, -1.0)];
 
-/// The `REPLAYS` entry for loop `k`.
+/// Returns the replay entry for console loop `k`.
 pub(crate) fn replay_of(k: usize) -> &'static Replay {
     REPLAYS
         .iter()

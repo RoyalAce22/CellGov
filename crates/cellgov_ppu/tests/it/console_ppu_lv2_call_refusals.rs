@@ -2,17 +2,8 @@
 //! capture: five loops of 4096 calls, five runs each. The kernel refuses
 //! the calls of four of them for an object ID it never issued.
 //!
-//! Every loop runs the probe's `calls` body:
-//!
-//! 1. the two arguments from r28 and r29;
-//! 2. zeroes in r5 to r10;
-//! 3. the number from r27;
-//! 4. the `sc`;
-//! 5. the return-code check on cr4;
-//! 6. the count in r31.
-//!
-//! Every refused call returns nonzero, so after the first call the
-//! console skips the check's two instructions, as the replay does.
+//! After the first nonzero return, the console skips two instructions that check the return code.
+//! The replay also skips those instructions.
 
 use crate::console_ppu_issue_timing::{replay, replay_r3, Replay, Seed};
 use cellgov_ps3_abi::hw::ppu_issue::{
@@ -21,13 +12,11 @@ use cellgov_ps3_abi::hw::ppu_issue::{
 use cellgov_ps3_abi::lv2::errno::CELL_ESRCH;
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_lv2_call_refusals";
 
 /// The payload's word 60 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C52;
 
-/// Calls a loop makes.
 const CALLS: u64 = 1 << 12;
 
 /// The object ID the probe names, which the kernel never issued.
@@ -60,7 +49,6 @@ pub(crate) const REFUSED: [u64; 3] = [
     sc::MUTEX_TRYLOCK,
 ];
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -116,8 +104,6 @@ const CALL_LOOP: [u32; 16] = [
     0x4082_ffc4,
 ];
 
-/// Each loop's seeds: its syscall number in r27, the bad ID in r28 for
-/// an object call, and the count in r31.
 const SEEDS: [[Seed; 3]; 5] = {
     let mut s = [[Seed::Counter(31); 3]; 5];
     let mut l = 0;
@@ -131,7 +117,6 @@ const SEEDS: [[Seed; 3]; 5] = {
     s
 };
 
-/// The replay of loop `l`.
 fn call_replay(l: usize) -> Replay {
     Replay {
         loop_index: l,
@@ -158,10 +143,7 @@ fn each_refusal_round_trip_is_its_fastest_run_less_the_loop_s_other_cycles() {
 
 #[test]
 fn the_error_table_s_post_trip_lies_within_this_capture_s_post_spread() {
-    // The post loop repeats a loop of the `ppu_lv2_call_paths` console
-    // capture. That capture's fastest run sets the error table's entry.
-    // This capture's runs of the same loop bound how far apart the two
-    // captures sit.
+    // The fastest run in `ppu_lv2_call_paths` sets the table entry.
     let w = console_words();
     let (fastest, slowest) = console_cycles(&w, POST_LOOP);
     let here = fastest.round() as u64 - loop_rest(&w);

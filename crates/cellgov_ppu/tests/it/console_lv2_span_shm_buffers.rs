@@ -1,9 +1,5 @@
-//! System-call buffers across the edge between two 64 KiB shared-memory
-//! segments mapped end to end, checked against the `lv2_span_shm_buffers`
-//! console capture.
-//!
-//! On the console the kernel reads a mutex attribute, and an SPU image
-//! path, across the edge, and writes a Raw SPU interrupt mask across it.
+//! Checks syscall reads and writes across adjacent 64 KiB shared-memory segments
+//! against the `lv2_span_shm_buffers` console capture.
 
 use cellgov_mem::{ByteRange, GuestAddr, PageSize, Region, RegionAccess};
 use cellgov_ps3_abi::lv2::errno::{CELL_EINVAL, CELL_ENOENT};
@@ -60,10 +56,7 @@ fn mutex_attr(pshared: u32) -> Vec<u8> {
     words.iter().flat_map(|w| w.to_be_bytes()).collect()
 }
 
-/// The probe's steps as one thread. r20 holds the area base, r21 and r22
-/// the two segments, r23 the edge, r24 the Raw SPU id, r25 an out
-/// pointer. Every return code lands in the payload slot the probe gives
-/// it.
+/// Builds the one-thread probe program, which records return codes in the capture's payload order.
 fn program() -> Vec<u32> {
     let mut p = Vec::new();
     let mut args = Vec::new();

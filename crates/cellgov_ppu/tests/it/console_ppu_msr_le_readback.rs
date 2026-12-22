@@ -18,7 +18,6 @@ use cellgov_time::Budget;
 
 const PROBE: &str = "ppu_msr_le_readback";
 
-/// The real address of the `rfid`.
 const CODE: u64 = 0x1000;
 
 /// `rfid`, then `sc`.
@@ -30,7 +29,6 @@ const VECTOR_WORD: u32 = 0x4800_0000;
 /// A supervisor MSR in real mode.
 const KERNEL_MSR: u64 = MSR_SF | MSR_RI;
 
-/// The words of the capture that the test reads.
 struct Capture {
     /// The step that failed, or 0 when every step ran.
     step: u64,
@@ -40,7 +38,6 @@ struct Capture {
     saved: u64,
 }
 
-/// The console's capture.
 fn capture() -> Capture {
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
@@ -53,8 +50,6 @@ fn capture() -> Capture {
     }
 }
 
-/// The SRR1 that the thread's `sc` saves after an `rfid` with SRR1
-/// `srr1`.
 fn cellgov_saved_srr1(srr1: u64) -> u64 {
     let mut mem = GuestMemory::new(0x2000);
     let mut put = |addr: u64, w: u32| {

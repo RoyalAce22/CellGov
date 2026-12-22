@@ -1,9 +1,6 @@
-//! CellGov's PPU timing against the `ppu_issue_multiple_pair_addi`
-//! console capture: an 8-word `stmw` and an `lmw` of the same bytes, with
-//! independent `addi` before, between or after them.
-//!
-//! The probe times twelve loops with `mftb`, eleven runs each. r8 holds
-//! the line the pair stores to and loads from.
+//! Replays the `ppu_issue_multiple_pair_addi` console capture for an 8-word
+//! `stmw` and `lmw` of the same bytes, with independent `addi` at different
+//! positions around the pair.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
@@ -128,21 +125,9 @@ fn addi_after_the_lmw_cost_what_the_same_addi_before_the_stmw_do() {
     }
 }
 
-/// The pair loops the model times outside the band: every loop of the
-/// pair but those with 4 and 16 `addi` after it, and the `lmw` alone.
+/// Loops whose model timings fall outside the tolerance from the fastest console run.
 ///
-/// The console's cost of the pair, in cycles an iteration, moves with the
-/// `addi` between the `lmw` and the next `stmw`, and not in one direction:
-///
-/// - 0 or 1 `addi`: 137.5;
-/// - 2 `addi`: 101;
-/// - 4 `addi`: 121;
-/// - 8 `addi`: 107;
-/// - 16 `addi`: 115.
-///
-/// With 8 `addi` between the `stmw` and the `lmw`, the `lmw` does not wait
-/// for the store at all. The model gives the `lmw` the same wait in every
-/// loop.
+/// Facts: `hw.ppu_storage.multiple_pair.trailing_addi`, `hw.ppu_storage.multiple_pair.intervening_addi`.
 const KNOWN: [usize; 8] = [0, 1, 2, 4, 6, 7, 9, 11];
 
 /// The pair loops with 4 and 16 `addi` after the `lmw`, whose console

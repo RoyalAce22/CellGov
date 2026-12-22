@@ -2,28 +2,22 @@
 //! console capture: an `lwsync` after a store multiple of 1 to 8 words,
 //! and a `sync` after one of 1, 2, 4 and 8 words.
 //!
-//! The probe times fourteen loops with `mftb`, eleven runs each. Every
-//! store addresses one data line, which r29 holds.
+//! Every store addresses the same data line in r29.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_stmw_barrier_words";
 
-/// The loops the probe times.
 const LOOPS: usize = 14;
 
 /// The payload's word 30 when the probe wrote every word.
 const DONE: u64 = 0x5050_5358;
 
-/// The runs the probe takes of each loop.
 const REPS: u64 = 11;
 
-/// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The payload of the capture of `probe` as big-endian words.
 fn words_at(probe: &str) -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)

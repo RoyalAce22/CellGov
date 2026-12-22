@@ -1,27 +1,11 @@
-//! CellGov's PPU timing against the `ppu_issue_chain` console capture.
-//!
-//! The probe times chains of dependent `add`, `mulli` and `mullw` with
-//! `mftb`, five runs each. The issue model gives each chain its whole
-//! latencies. On the console every chain takes a little more:
-//!
-//! - In a 256-long run between branches, 1.8% more for `add` and 0.8%
-//!   for `mulli`, so the excess is per instruction and not only per
-//!   iteration.
-//! - In loops of 4 to 32, between 2.4% and 12.4% more, with no order in
-//!   the chain's length: 16 dependent `add` lose 2.86 cycles an
-//!   iteration and 32 lose 1.57.
-//! - The 8-`add` loop's fastest run is 16.28 in the `ppu_issue_timing`
-//!   capture and 16.51 in this one, farther apart than either capture's
-//!   own runs spread.
-//!
-//! The handbook's issue rules give no fraction of a cycle, so the excess
-//! is an accepted gap with this capture as its evidence. The replay holds each chain at or below the console's
-//! fastest run, by no more than the gap measured here.
+//! Checks dependent `add`, `mulli`, and `mullw` timing against `ppu_issue_chain`.
+//! Loops and straight-line chains both run slower on the console than the modeled instruction latencies.
+//! Each replay may fall below the fastest console run within the measured gap.
+//! The 8-`add` loop also runs faster in `ppu_issue_timing` than in `ppu_issue_chain`.
 
 use crate::console_ppu_issue_timing::{replay, replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_chain";
 
 /// log2 of each loop's iterations on the console, from the probe's
@@ -92,21 +76,14 @@ const DIVD_SIBLING: Sibling = Sibling {
 /// The largest share of loop 10's fastest console run the model may sit
 /// from it.
 ///
-/// The `ppu_issue_shared` capture runs the same `add` chain beside a
-/// sibling of eight dependent `divd` to a `bdnz`, and its runs take
-/// between 20 and 183 cycles an iteration, so one console window does not
-/// fix the stall between 103 and 164.
+/// `ppu_issue_shared` measures a much wider spread for the same `add` chain beside a divide sibling.
 const SIBLING_GAP: f64 = 0.20;
 
 /// Loop 11, the 8-`mulli` chain, is a residual: the model times it above
 /// the console's slowest run, by at most this share of it.
 ///
-/// Beside a sibling of dependent `divd` the console's cost of a `mulli`
-/// chain moves from capture to capture: means of 197 and 154 in the
-/// `ppu_issue_shared` and `ppu_issue_multiply` captures, and runs of 194
-/// to 231 here. Beside independent `divd` or dependent `divw`, `fdiv` or
-/// `fsqrt` its mean stays between 228 and 263. The model gives one cost
-/// for every divide sibling, near the second set.
+/// The `ppu_issue_shared` and `ppu_issue_multiply` captures show that `mulli` costs vary beside dependent `divd`.
+/// The model uses one cost for every divide sibling.
 ///
 /// [CBE-Handbook p:301 s:10.2.3.1] the PPU can flush an instruction that
 /// depends on a divide in progress, and its thread then waits at

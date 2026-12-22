@@ -1,16 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_load_hit_store` console
-//! capture.
-//!
-//! The probe times, with `mftb`, eleven runs each:
-//! - an `std` and `ld` chain on line A, with stores to other lines
-//!   before or after the store to A;
-//! - a store multiple and load multiple pair, then independent `addi`;
-//! - a load multiple alone, then independent `addi`;
-//! - an `std` and `ld` pair, then independent `addi`.
-//!
-//! The replay holds each loop's cycles an iteration no more than the
-//! capture's resolution below the fastest run and no farther above it
-//! than the slowest run, except the loops `RESIDUALS` names.
+//! Replays the `ppu_issue_load_hit_store` capture for store forwarding with
+//! nearby stores or independent arithmetic.
 
 use crate::console_ppu_issue_timing::{
     assert_within_spread_or_residual, replay, tick_per, Replay, Seed, ONE_LINE,
@@ -75,8 +64,7 @@ const ADDI: [u32; 8] = [
     0x3af7_0001,
 ];
 
-/// `head`, then `N - head.len() - 1` of the `addi` in turn, then the
-/// `bdnz` back to the first word.
+/// Pads `head` with independent `addi` and a branch back to the first word.
 const fn body<const N: usize>(head: &[u32]) -> [u32; N] {
     let mut words = [0; N];
     let mut i = 0;
@@ -88,7 +76,6 @@ const fn body<const N: usize>(head: &[u32]) -> [u32; N] {
         };
         i += 1;
     }
-    // bdnz with a word displacement back to the loop's first word.
     words[N - 1] = 0x4200_0000 | (0x1_0000 - 4 * (N as u32 - 1));
     words
 }
@@ -129,17 +116,12 @@ fn cellgov_cycles() -> Vec<f64> {
         .collect()
 }
 
-/// The loops the model times outside the console's window, each with the
-/// signed gap from the fastest run it stays inside, in cycles an
-/// iteration: negative below the window, positive above it.
+/// Signed bounds on error from the fastest run, in cycles per iteration.
+/// Negative values mark replays that run too fast.
 ///
-/// - Loops 6 and 7: the pair alone runs short, as it does in the
-///   `ppu_issue_multiple` capture. Its `stmw` waits for none of the `lmw`
-///   targets it stores. On the console the pair with 8 `addi` after it
-///   runs 29 cycles faster than the pair alone. The model gives both the
-///   same time.
-/// - Loops 3, 9, 10 and 11: the model gives 0.01 to 5.5 percent less than
-///   the console's fastest run.
+/// Loop 6 also runs short in `ppu_issue_multiple`. Eight independent `addi`
+/// shorten the console's pair by 29 cycles in loop 7. The model gives both
+/// loops the same time.
 const RESIDUALS: [(usize, f64); 6] = [
     (3, -1.0),
     (6, -17.0),

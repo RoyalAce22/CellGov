@@ -3,10 +3,7 @@
 //! first loop times the cheapest call. The other eight time calls that no
 //! earlier capture times.
 //!
-//! Every loop runs the `calls` body of `ppu_lv2_call_cost`, word for
-//! word. The cheapest call's loop takes 970 cycles a call here and 942
-//! there, so the entries from each capture exclude that capture's own
-//! loop cycles.
+//! This probe uses the `ppu_lv2_call_cost` loop body. Each capture supplies its own loop cost.
 
 use crate::console_ppu_issue_timing::{replay, replay_r3, Replay, Seed, ONE_LINE};
 use crate::console_ppu_lv2_call_cost::CALL_LOOP;
@@ -16,13 +13,11 @@ use cellgov_ps3_abi::hw::ppu_issue::{
 use cellgov_ps3_abi::lv2::errno;
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_lv2_call_untimed";
 
 /// The payload's word 60 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C55;
 
-/// Calls a loop makes.
 const CALLS: u64 = 1 << 12;
 
 /// The syscall each loop times, in loop order.
@@ -41,16 +36,13 @@ pub(crate) const LOOPS: [u64; 9] = [
 /// The loop of [`LOOPS`] that times the cheapest call.
 const FREQUENCY_LOOP: usize = 0;
 
-/// The loop of `sys_process_getppid`, which returns the parent's ID.
 const GETPPID_LOOP: usize = 6;
 
-/// The loop of `sys_time_get_timezone`.
 const TIMEZONE_LOOP: usize = 8;
 
 /// The time-base frequency the cheapest call returns.
 const TIMEBASE_HZ: u64 = 79_800_000;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -117,7 +109,6 @@ const SEEDS: [[Seed; 4]; 9] = {
     s
 };
 
-/// The replay of loop `l`.
 fn call_replay(l: usize) -> Replay {
     Replay {
         loop_index: l,

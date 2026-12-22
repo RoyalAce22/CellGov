@@ -1,16 +1,6 @@
-//! CellGov's PPU timing against the `ppu_issue_quickened_forms` console
-//! capture.
-//!
-//! The probe times five loops with `mftb`, five runs each. Each loop
-//! replays through the execution unit twice:
-//!
-//! - from its raw words;
-//! - from a predecoded shadow that quickens `ori r0,r0,0` to `nop` and
-//!   fuses each compare with its branch.
-//!
-//! Both replays hold the loop's cycles an iteration no farther from the
-//! console's fastest run than the slowest run is, or than `TOLERANCE` of
-//! the fastest run.
+//! Replays the `ppu_issue_quickened_forms` console capture from raw words
+//! and a predecode shadow. The shadow quickens `ori r0,r0,0` to `nop`
+//! and fuses each compare with its branch.
 
 use crate::console_ppu_issue_timing::{replay, replay_shadowed, Replay, Seed};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
@@ -132,15 +122,12 @@ fn assert_within_spread(loops: &[usize]) {
     }
 }
 
-/// `ori r9,r9,0` waits for r9 like an `add` does: the chain takes about
-/// 32 cycles an iteration with it and 17 with `nop`.
 #[test]
 fn ori_rn_rn_0_in_a_chain_times_within_the_console_s_spread() {
+    // A chain with `ori r9,r9,0` takes about 32 cycles per iteration. The `nop` control takes about 17.
     assert_within_spread(&[0, 1]);
 }
 
-/// A conditional branch taken to the next instruction after `cmpwi` or
-/// `cmpw` costs what one that falls through costs.
 #[test]
 fn a_compare_and_branch_to_the_next_instruction_times_within_the_console_s_spread() {
     assert_within_spread(&[2, 3, 4]);

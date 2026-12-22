@@ -15,7 +15,6 @@ const PROBE: &str = "ppu_fixed_point_arith";
 /// The ids of the probe's `addis` cases with RA = 0.
 const RA0_PREFIX: &str = "addis_ra0_";
 
-/// Guest address of the shadowed word.
 const BASE: u64 = 0x1_0000;
 
 #[test]

@@ -1,11 +1,6 @@
-//! CellGov's PPU timing against the `ppu_issue_dcbf_miss_barrier_gap`
-//! console capture. Each loop is a `dcbf` of a line the L2 does not hold
-//! (or none), some dependent `addi`, an `lwsync` or an `isync`, and 64
-//! dependent `addi` that the barrier holds.
-//!
-//! On the console, a `dcbf` adds nothing to an `lwsync` or an `isync`
-//! that comes 20 `addi` or more after it: the request has left the store
-//! queue by then.
+//! Checks the delay from an L2-miss `dcbf` to a barrier against `ppu_issue_dcbf_miss_barrier_gap`.
+//! On the console, the first measured gaps without added delay are 20 dependent
+//! `addi` for `lwsync` and 40 for `isync`.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
@@ -66,7 +61,6 @@ fn replay(index: usize, case: Case) -> Replay {
     }
 }
 
-/// No sibling: each loop replays alone.
 const ALONE: Sibling = Sibling {
     words: &[],
     seeds: &[],
@@ -119,12 +113,11 @@ pub(crate) fn added_by_dcbf(cycles: &[f64]) -> Vec<f64> {
 const PROBE: &str = "ppu_issue_dcbf_miss_barrier_gap";
 const DONE: u64 = 0x5044_4247;
 
-/// The largest share of the console's cycles that the model may differ by.
+/// Maximum relative difference from console cycles.
 const BAND: f64 = 0.05;
 
-/// The most cycles a `dcbf` may add to a barrier that comes 20 `addi` or
-/// more after it. The console's time base resolves 0.6 cycles an
-/// iteration.
+/// Exclusive bound on the absolute timing difference, in cycles per iteration.
+/// The console time base resolves 0.6 cycles per iteration.
 const NONE: f64 = 2.0;
 
 #[test]

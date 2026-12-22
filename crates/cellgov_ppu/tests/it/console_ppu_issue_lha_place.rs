@@ -1,11 +1,7 @@
-//! CellGov's PPU timing against the `ppu_issue_lha_place` console
-//! capture: a sibling of microcoded `lha` whose loop head sits at each
-//! 16-byte offset of a 128-byte line, and once with its loads on the main
-//! thread's `ld` line, beside dependent `add` and an L1 `ld` chase.
+//! Replays the `ppu_issue_lha_place` capture for `lha` sibling placement.
 //!
-//! The sibling's words are the `ppu_issue_sibling` probe's `lha` loop
-//! (base r10, stop flag r8, round count r7); the replay runs them once,
-//! at its own address.
+//! The replay uses the `ppu_issue_sibling` loop with base r10, stop flag r8
+//! and round count r7.
 
 use crate::console_ppu_issue_sibling_rate::{CHAINS_TIMED, SIBLINGS};
 use crate::console_ppu_issue_timing::replay_beside;
@@ -99,11 +95,8 @@ fn held_cells(w: &[u64]) -> Vec<Cell> {
 
 #[test]
 fn where_the_sibling_holds_its_thread_its_loop_offset_and_load_line_set_no_level() {
-    // Every held cell waits 13.0 to 14.8 cycles an instruction: the `ld`
-    // chain at seven of the eight loop offsets (all but +0x30), the `add`
-    // chain at +0x40 to +0x60, and both with the loads on the main
-    // thread's line. The other `add` cells ran partly with the sibling off
-    // its thread.
+    // The held cells span 13.0 to 14.8 cycles per instruction, including
+    // both chains when the sibling loads from the main thread's line.
     let w = console_words();
     let cells = held_cells(&w);
     let held: Vec<(usize, usize)> = cells.iter().map(|c| (c.phase, c.chain)).collect();
@@ -120,10 +113,9 @@ fn where_the_sibling_holds_its_thread_its_loop_offset_and_load_line_set_no_level
 
 #[test]
 fn beside_a_held_microcoded_sibling_the_model_waits_short_of_this_capture() {
-    // An accepted gap: the `lha` level moves with the probe, 7 to 10 in
-    // `ppu_issue_units` and `ppu_issue_layout`, 12.5 to 14.4 in
-    // `ppu_issue_shared`, 13 to 15 here. The model's microcode stall of
-    // 10 sits at the top of the lower range.
+    // The model uses a 10-cycle stall at the top of the range in
+    // `ppu_issue_units` and `ppu_issue_layout`. The `ppu_issue_shared`
+    // capture and this capture show higher costs.
     let w = console_words();
     let (_, lha) = &SIBLINGS[5];
     for cell in held_cells(&w) {

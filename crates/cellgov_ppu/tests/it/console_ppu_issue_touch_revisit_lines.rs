@@ -1,27 +1,11 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_revisit_lines`
-//! console capture. The capture times a chase through memory in line
-//! order. T is a touch of the line the next load reads, R(k) touches the
-//! first k of eight revisit-buffer lines in that line's L1 set, the same
-//! k at each visit to it, and R is R(8). S(n) is n touches of other lines
-//! of the set, each of which misses the L1. Pj loads revisit line j after
-//! the load, and PC loads the line the load read:
+//! CellGov's PPU timing against the `ppu_issue_touch_revisit_lines` console capture.
 //!
-//! - loop 0: T, the load;
-//! - loops 1 to 20: T, R(k), T, S(n), the load, for k from 4 to 7 and n
-//!   from 0 to 4;
-//! - loops 21 and 22: T, R, T, S(n), the load, for n of 1 and 2;
-//! - loops 23 to 40: T, R, the load, then Pj for j from 0 to 7 or PC,
-//!   without and then with a second T;
-//! - loops 41 and 42: the passes of loops 23 to 40 with no load after;
-//! - loops 43 to 45: R(k), the load, for k of 4, 5 and 7;
-//! - loops 46 and 47: T, R, the load, without and then with a second T.
+//! T touches the line that the next load reads. R(k) touches the first `k`
+//! revisit-buffer lines in the same L1 set. S(n) adds `n` L1 misses in that set.
+//! Pj reads revisit line `j` after the load. PC reads the load's line.
 //!
-//! On the console, a second T and S(n) after R(k) free the load for one
-//! n of each k. With one or two touches more, the load costs more again.
-//! CellGov frees the load from one touch later for each k, and keeps it
-//! freed with a touch or two more. The capture does not settle the
-//! cause. Either the console misses one more revisited line at each
-//! visit, or it counts one more touch.
+//! The capture leaves two possible causes for the one-touch difference:
+//! one more revisit miss or one more counted touch on the console.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use crate::console_ppu_issue_touch_set_pressure::{
@@ -30,10 +14,8 @@ use crate::console_ppu_issue_touch_set_pressure::{
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_revisit_lines";
 
-/// The loops the capture times.
 const LOOPS: usize = 48;
 
 /// The payload's last word when the probe wrote every word.
@@ -82,7 +64,6 @@ const SEEDS: &[Seed] = &[
     Seed::Gpr(20, CONFLICT),
 ];
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -143,7 +124,6 @@ fn last(again: bool) -> u32 {
     }
 }
 
-/// Loop `k`'s body, in the probe's order.
 fn body(k: usize) -> Vec<u32> {
     let saved = |again: bool| [SAVE.to_vec(), vec![T], revisit(8), vec![last(again), LD]].concat();
     match k {
@@ -171,15 +151,13 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// The cycles above loop 0 that a freed load may take: about one reload
-/// of an L2-held line.
+/// Maximum delay for a freed load above loop 0, about one L2 reload in cycles.
 const FREED_MARGIN: f64 = 48.0;
 
 /// For each k of R(k) from 4 to 8, the loops of T, R(k), T, S(n), the
 /// load, by n from 0.
 ///
-/// For k of 8, the loop for n of 0 is loop 47: T, R, T, the load. It
-/// has no S(0) set-up and no `nop` before the load.
+/// For k of 8, loop 47 lacks the S(0) setup and the `nop` before the load.
 const BY_TOUCHES: [&[usize]; 5] = [
     &[1, 2, 3, 4, 5],
     &[6, 7, 8, 9, 10],
@@ -192,10 +170,8 @@ const BY_TOUCHES: [&[usize]; 5] = [
 /// second touch that frees the console's load.
 const CONSOLE_FREED_AT: [usize; 5] = [2, 2, 1, 1, 0];
 
-/// For each k of R(k) from 4 to 8, each count of touches after the
-/// second touch that frees CellGov's load. CellGov frees it one touch
-/// later than the console, and keeps it freed with one or two touches
-/// more, where the console's load costs more again.
+/// Counts that free CellGov's load after the second touch.
+/// The console frees it one touch earlier and for exactly one count.
 const CELLGOV_FREED_AT: [&[usize]; 5] = [&[3, 4], &[3, 4], &[2, 3, 4], &[2, 3], &[1, 2]];
 
 /// Each count of touches after the second touch that frees a load, from

@@ -1,29 +1,13 @@
-//! CellGov's PPU timing against the `ppu_issue_store_gather_hit` console
-//! capture.
-//!
-//! The probe times, with `mftb`, eleven runs each:
-//! - one `stw` to line A, then a load of its word, of the other word of
-//!   its doubleword, of the other doubleword of its block, of the next
-//!   block, or of a line no store writes;
-//! - two `stw` to one 16-byte block, then a load of bytes in the block
-//!   that neither wrote, and the same with the second store in another
-//!   line;
-//! - an `stw`, 96 `addi`, a second `stw` to the same block or to another
-//!   line, then a load of the first store's word; and the 96 `addi` alone.
-//!
-//! The replay holds each loop's cycles an iteration no more than the
-//! capture's resolution below the fastest run and no farther above it
-//! than the slowest run, except the loops `RESIDUALS` names.
+//! Checks the `ppu_issue_store_gather_hit` console capture for loads after
+//! stores to the same or neighboring 16-byte blocks.
 
 use crate::console_ppu_issue_timing::{
     assert_within_spread_or_residual, replay, tick_per, Replay, Seed, ONE_LINE,
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_store_gather_hit";
 
-/// The loops the probe times.
 const LOOP_COUNT: usize = 12;
 
 /// log2 of each loop's iterations on the console, from the probe's
@@ -33,10 +17,8 @@ const ITERATIONS_LOG2: u32 = 16;
 /// The payload's word 26 when the probe wrote every word.
 const DONE: u64 = 0x5053_4748;
 
-/// The runs the probe takes of each loop.
 const REPS: u64 = 11;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -58,7 +40,7 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
+/// Fastest and slowest console runs, in core cycles per iteration.
 fn console_cycles(words: &[u64], k: usize) -> (f64, f64) {
     let per = |w: u64| (w * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64;
     (per(words[2 * k]), per(words[2 * k + 1]))
@@ -66,22 +48,15 @@ fn console_cycles(words: &[u64], k: usize) -> (f64, f64) {
 
 /// `stw r9,0(r7)`: the store of the chained word to line A.
 const STW_A: u32 = 0x9127_0000;
-/// `stw r10,d(r7)`.
 const STW_R10: u32 = 0x9147_0000;
-/// `lwz r9,d(r7)`.
 const LWZ: u32 = 0x8127_0000;
-/// `addi r16,r16,1`, `addi r17,r17,1` and `addi r18,r18,1`.
 const ADDI: [u32; 3] = [0x3a10_0001, 0x3a31_0001, 0x3a52_0001];
 /// The `addi` between the two stores of loops 9 and 10.
 const PAD: usize = 96;
 /// The offset of line H, which no store writes.
 const LINE_H: u32 = 1408;
-/// The offset of line B.
 const LINE_B: u32 = 128;
 
-/// A loop body: the `stw` to line A, `pad` `addi`, a second `stw` at
-/// `second` when it is `Some`, the `lwz` at `load`, and the `bdnz` back
-/// to the first word.
 const fn body<const N: usize>(pad: usize, second: Option<u32>, load: u32) -> [u32; N] {
     let mut words = [0; N];
     words[0] = STW_A;
@@ -95,12 +70,10 @@ const fn body<const N: usize>(pad: usize, second: Option<u32>, load: u32) -> [u3
         i += 1;
     }
     words[i] = LWZ | load;
-    // bdnz with a word displacement back to the loop's first word.
     words[N - 1] = 0x4200_0000 | (0x1_0000 - 4 * (N as u32 - 1));
     words
 }
 
-/// The 96 `addi` alone, and the `bdnz`.
 const fn addi_only<const N: usize>() -> [u32; N] {
     let mut words = [0; N];
     let mut i = 0;
@@ -125,7 +98,7 @@ const LOOP_9: [u32; PAD + 4] = body(PAD, Some(4), 0);
 const LOOP_10: [u32; PAD + 4] = body(PAD, Some(LINE_B), 0);
 const LOOP_11: [u32; PAD + 1] = addi_only();
 
-/// Each loop's body as the built probe lays it out, with r7 line A.
+/// Loop bodies in console payload order. Register r7 holds line A.
 const LOOPS: [&[u32]; LOOP_COUNT] = [
     &LOOP_0, &LOOP_1, &LOOP_2, &LOOP_3, &LOOP_4, &LOOP_5, &LOOP_6, &LOOP_7, &LOOP_8, &LOOP_9,
     &LOOP_10, &LOOP_11,
@@ -148,11 +121,9 @@ fn cellgov_cycles() -> Vec<f64> {
         .collect()
 }
 
-/// The loops the model times below the console's window, each with the
-/// signed gap from the fastest run it stays inside, in cycles an
-/// iteration: loops 9 and 10, the `stw` pairs around the 96 `addi`, and
-/// loop 11, the 96 `addi` alone. The model gives 0.2 to 2.9 percent less
-/// than the console's fastest run. This gap is open work.
+/// Signed residual bounds from the fastest console run, in cycles per iteration.
+/// The model is 0.2% to 2.9% faster, including the control loop of 96
+/// independent `addi` instructions and the loop branch.
 const RESIDUALS: [(usize, f64); 3] = [(9, -0.5), (10, -4.0), (11, -2.0)];
 
 #[test]
@@ -181,8 +152,8 @@ fn the_issue_model_times_each_store_gather_hit_loop_within_the_console_s_spread(
 fn a_load_of_bytes_no_pending_store_wrote_waits_for_no_store() {
     let w = console_words();
     let cycles = cellgov_cycles();
-    // Loop 4 loads a line no store writes; loops 1 to 3 and 5 to 8 load
-    // bytes in or beside a stored block that no store wrote.
+    // Loop 4 loads an untouched line. Loops 1 to 3 and 5 to 8 load untouched
+    // bytes in or next to a stored block.
     let (none, _) = console_cycles(&w, 4);
     let (hit, _) = console_cycles(&w, 0);
     assert!(
@@ -209,9 +180,8 @@ fn a_load_of_bytes_no_pending_store_wrote_waits_for_no_store() {
 fn a_store_to_the_block_of_a_written_store_holds_no_load_of_the_written_bytes() {
     let w = console_words();
     let cycles = cellgov_cycles();
-    // Loop 9 puts its second store in the first store's block, loop 10 in
-    // line B; both load the first store's word after that store writes its
-    // bytes into the cache.
+    // Both loads follow completion of the first store. The second store
+    // uses the same block in loop 9 and a different line in loop 10.
     let (same, _) = console_cycles(&w, 9);
     let (apart, _) = console_cycles(&w, 10);
     assert!(

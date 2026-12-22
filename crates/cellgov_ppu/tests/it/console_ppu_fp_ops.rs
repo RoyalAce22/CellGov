@@ -1,37 +1,9 @@
-//! CellGov's scalar floating point against the scalar floating-point
-//! console captures.
-//!
-//! The `ppu_fp_arith`, `ppu_fp_fma` and `ppu_fp_unary` captures run each
-//! instruction:
-//!
-//! - on each operand class;
-//! - in each rounding mode;
-//! - with each exception raised, its enable bit clear and set;
-//! - in its record form.
-//!
-//! The `ppu_fp_loads` and `ppu_fp_stores` captures move a datum of each
-//! class through each address form. The `ppu_fpscr_ops` and
-//! `ppu_fpscr_rules` captures run the FPSCR moves and the FPSCR's own
-//! rules. The eight `_sweep` captures run each instruction family over
-//! every ordered pair or triple of an operand set that holds each value
-//! class, in round to nearest from a cleared FPSCR. The
-//! `ppu_fp_record_cr1_copy` capture runs the arithmetic record forms
-//! into each exception state of CR field 1 that a cleared FPSCR lets
-//! them reach: FX alone, FX with OX, and FX with VX. The
-//! `ppu_fp_compare_specials` capture runs the compares on denormal and
-//! signaling-NaN operands, with VE set, and from sticky FPSCR states.
-//! The `ppu_fp_convert_cr1_tiny` capture runs the conversion record forms
-//! into each state of CR field 1 that they reach, enabled exceptions
-//! included. It also runs frsp on results in the single denormal range.
-//! The `ppu_fp_load_offsets_modes` capture runs the double loads at a
-//! word-aligned address that is not doubleword-aligned, and every load
-//! form under an FPSCR that is not clear on entry. The
-//! `ppu_fp_store_offsets_modes` capture does the same for the stores, and
-//! runs the single stores on NaNs whose payload reaches the dropped bits.
-//! The `_edge_cross` captures start each case from a cleared CR and
-//! FPSCR: the arithmetic, compare and conversion forms run over a
-//! 20-value edge set of doubles and of floats, and the loads and stores
-//! move one datum through each address form at each word alignment.
+//! Replays scalar floating-point console captures through the differential harness.
+//! `ppu_fp_arith`, `ppu_fp_fma`, and `ppu_fp_unary` cover operand classes, rounding modes, exception enables, and record forms.
+//! `ppu_fp_loads`, `ppu_fp_stores`, `ppu_fpscr_ops`, and `ppu_fpscr_rules` cover memory operations and FPSCR.
+//! The `_sweep` and `_edge_cross` captures start with a cleared FPSCR.
+//! Targeted captures include `ppu_fp_record_cr1_copy`, `ppu_fp_compare_specials`, `ppu_fp_convert_cr1_tiny`,
+//! `ppu_fp_load_offsets_modes`, and `ppu_fp_store_offsets_modes`.
 
 use crate::console_cases::assert_probe_matches;
 

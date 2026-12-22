@@ -17,24 +17,17 @@ use cellgov_ps3_abi::hw::ppu_issue::{
 use cellgov_ps3_abi::lv2::errno::{self, Lv2ErrCode};
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_lv2_call_arg_refusals";
 
 /// The payload's word 60 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C41;
 
-/// Calls a loop makes.
 const CALLS: u64 = 1 << 12;
 
 /// The loop that times the cheapest call.
 const FREQUENCY_LOOP: usize = 0;
 
-/// Each refusing loop's syscall and the error the console gave, in loop
-/// order from loop 1:
-///
-/// - loops 1 to 5: the time, memory-size, semaphore-value, event-flag
-///   and queue calls with a null result pointer;
-/// - loop 6: a trylock of a mutex another thread holds.
+/// Expected syscall and error for each refusing loop, starting at loop 1.
 const REFUSALS: [(u64, Lv2ErrCode); 6] = [
     (sc::TIME_GET_CURRENT_TIME, errno::CELL_EFAULT),
     (sc::MEMORY_GET_USER_MEMORY_SIZE, errno::CELL_EFAULT),
@@ -52,8 +45,6 @@ const OBJECTLESS_LOOPS: [usize; 2] = [1, 2];
 /// destroy.
 const STEP_WORDS: std::ops::RangeInclusive<usize> = 32..=48;
 
-/// The console's payload as big-endian words, with every setup and
-/// teardown step and every loop's return code checked.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)

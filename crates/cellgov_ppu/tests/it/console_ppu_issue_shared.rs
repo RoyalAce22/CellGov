@@ -1,10 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_shared` console capture.
-//!
-//! The probe times five chains on the main thread, alone and beside a
-//! sibling thread that runs one instruction class: independent `addi`,
-//! dependent or independent `divd`, `divw`, `mulld`, `fdiv`, `fsqrt`, or
-//! microcoded `lha`. The replay runs each chain beside one PPU unit that
-//! runs the sibling's loop.
+//! Replays the `ppu_issue_shared` console capture for five instruction
+//! chains, alone and beside a sibling that repeats one instruction class.
 
 use crate::console_ppu_issue_timing::{
     assert_chains_near_console, replay_beside, Replay, Seed, Sibling, BDNZ_8,
@@ -75,17 +70,9 @@ pub(crate) const fn eight(word: u32) -> [u32; 9] {
 /// stack slot.
 const ROUND_DATA: u64 = 0x3000;
 
-/// One sibling round of `body`, in the code a console probe's C sibling compiles to.
-///
-/// A round runs these steps, as `ppu_issue_shared`'s image does:
-///
-/// 1. `fmr f0,f11` sets the round's start value.
-/// 2. Four passes of `body` run.
-/// 3. The C code between rounds converts the last result, then tests a
-///    stop flag and a time-base limit.
-///
-/// The conversion waits for the last divide, so the sibling's divides do
-/// not stall the shared issue point back to back.
+/// Recreates one round of the `ppu_issue_shared` C sibling.
+/// The result conversion after four passes waits for the last divide.
+/// That wait interrupts back-to-back stalls at the shared issue point.
 pub(crate) const fn c_round(body: [u32; 9]) -> [u32; 34] {
     let mut w = [0u32; 34];
     w[0] = 0xfc00_5890; // fmr f0,f11

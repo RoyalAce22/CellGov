@@ -1,26 +1,12 @@
-//! CellGov's PPU timing against the `ppu_issue_derat_cross` console
-//! capture. Each loop loads an L1-held line H, runs plain loads and a
-//! load X across a 4 KB block boundary, loads H again and runs a multiply
-//! chain. The loops differ in which blocks of X the data ERAT holds:
+//! Checks data ERAT misses on loads that cross a 4 KB boundary against `ppu_issue_derat_cross`.
+//! The test subtracts the difference in plain-load costs between each loop and its control.
+//! Closely spaced misses cost less on the console.
 //!
-//! - loop 1: three plain loads, all of them miss the ERAT;
-//! - loop 2: three plain loads, all of them hit;
-//! - loop 3: X misses its first block, and two plain loads miss;
-//! - loop 4: X misses its second block, and two plain loads miss;
-//! - loop 5: X and two plain loads hit;
-//! - loop 6: X misses both blocks, and four plain loads miss.
-//!
-//! The tests assert what the ERAT misses of X add, against loop 5, once
-//! each test subtracts the misses of the plain loads. On the console, ERAT
-//! misses that follow each other closely cost less each, and in CellGov
-//! they do not, so two tests name that difference. The documents allow
-//! one outstanding D-ERAT miss, so the misses do not overlap.
 //! [CBE-Handbook p:319 s:10.7.2.3] the PPE allows one outstanding D-ERAT miss from either thread.
 
 use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_derat_cross";
 
 /// The loops the capture times.
@@ -61,11 +47,8 @@ const BODIES: [&[u32]; LOOPS] = [
 
 /// Where the replay places the probe's buffers. Z is 128 KB aligned.
 ///
-/// A sits 16 KB below a 64 KB boundary, though the probe's A is 64 KB
-/// aligned. That keeps H in L1 set 5 and puts H's block in ERAT class 28,
-/// where the console's H is in class 0 or 16. The console's loops 3 and 4
-/// time alike, so H did not miss the ERAT there, and the replay's H does
-/// not miss either.
+/// The replay puts H in L1 set 5 and ERAT class 28 so other accesses do not evict its translation.
+/// The console's matching times for loops 3 and 4 indicate that H hits there too.
 const A: u64 = 0x81_c000;
 const Z: u64 = 0x84_0000;
 
@@ -108,7 +91,6 @@ const SEEDS: [&[Seed]; LOOPS] = [
     seeds!(),
 ];
 
-/// No sibling: the loop replays alone.
 const ALONE: Sibling = Sibling {
     words: &[],
     seeds: &[],
@@ -157,11 +139,8 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay_beside_for(&r, 0, &ALONE, ITERATIONS).expect("the loop replays")
 }
 
-/// What the ERAT misses of X add to loop `miss`'s pass: its cycles less
-/// loop 5's, less what its plain loads cost beyond loop 5's two that hit.
-/// A plain load that misses costs a third of loop 1 over loop 0, and one
-/// that hits a third of loop 2 over loop 0. `plain` is the loop's count of
-/// plain loads that miss.
+/// Returns the crossing load's extra cost over loop 5, after subtracting the extra plain-load cost.
+/// `plain` counts plain loads that miss. Each plain-load cost comes from one third of its control loop's excess over loop 0.
 fn crossing_added(cycles: impl Fn(usize) -> f64, miss: usize, plain: f64) -> f64 {
     let missing = (cycles(1) - cycles(0)) / 3.0;
     let holding = (cycles(2) - cycles(0)) / 3.0;
@@ -179,8 +158,7 @@ fn added(k: usize) -> (f64, f64) {
     )
 }
 
-/// The most cycles by which what an ERAT miss adds to CellGov's pass may
-/// differ from what it adds to the console's.
+/// Tolerance in cycles for the cost added by an ERAT miss.
 const ADDED_GAP: f64 = 4.0;
 
 #[test]
@@ -215,10 +193,10 @@ fn a_crossing_load_that_misses_both_blocks_costs_the_console_and_cellgov_twice_o
     }
 }
 
-/// On the console, ERAT misses that follow each other closely cost less
-/// each, and CellGov charges each in full.
 #[test]
 fn cellgov_charges_each_of_three_close_plain_erat_misses_in_full() {
+    // On the console, ERAT misses that follow each other closely cost less
+    // each, and CellGov charges each in full.
     let w = console_words();
     let one = |cycles: &dyn Fn(usize) -> f64| (cycles(1) - cycles(2)) / 3.0;
     let console = one(&|k| console_cycles(&w, k));
@@ -230,11 +208,11 @@ fn cellgov_charges_each_of_three_close_plain_erat_misses_in_full() {
     );
 }
 
-/// The same difference for the blocks of a crossing load: CellGov charges
-/// the isolated cost of a block that `ppu_issue_derat_memory` captures,
-/// and the console charges less among other misses.
 #[test]
 fn cellgov_charges_each_block_of_a_close_crossing_load_in_full() {
+    // The same difference for the blocks of a crossing load: CellGov charges
+    // the isolated cost of a block that `ppu_issue_derat_memory` captures,
+    // and the console charges less among other misses.
     for k in [3, 4, 6] {
         let (console, cellgov) = added(k);
         assert!(

@@ -1,25 +1,12 @@
-//! CellGov's PPU timing against the `ppu_issue_victim_choice` console
-//! capture. Each pass loads lines B0 to B3 of one L1 set, so B0 becomes
-//! the set's next victim, then does one of these:
+//! CellGov's PPU timing against the `ppu_issue_victim_choice` console capture.
 //!
-//! - nothing;
-//! - a touch of a memory line of the set in a new 4 KB block;
-//! - that touch, then a hit on B0, B1 or B3 on the chain, or on B0 off
-//!   the chain.
-//!
-//! It then waits past the touch reload's return, loads B0, B1, B2 or
-//! B3, and loads lines E0 to E3 of the set, so the next pass starts
-//! with the same lines. On the console, the load after the return
-//! misses only B0, with or without a hit before the return. The hit
-//! adds about 1 cycle, and the touch adds 32 for its ERAT miss.
+//! Facts: `hw.ppu_storage.data_erat.18`, `hw.ppu_storage.l1_data_cache.14`.
 
 use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_victim_choice";
 
-/// The loops the capture times.
 const LOOPS: usize = 24;
 
 /// The payload's last word when the probe wrote every word.
@@ -68,7 +55,6 @@ const SEEDS: &[Seed] = &[
     Seed::Ring(30, FAR + 0x90_0000, 0x10_0000, false),
 ];
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -95,7 +81,6 @@ fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// `body` closed by its `bdnz`.
 fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));
@@ -140,11 +125,8 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay_beside_for(&r, 0, &ALONE, ITERATIONS).expect("the loop replays")
 }
 
-/// The most cycles by which what a loop's touch and hit add to CellGov's
-/// pass may differ from what they add to the console's. CellGov's pass
-/// is about 167 cycles shorter in every loop, because its links of a
-/// load and an `add` are shorter; the difference to the loop with no
-/// touch cancels that.
+/// Maximum error in the cost of a touch and hit, in cycles per iteration.
+/// Subtracting the baseline cancels the shorter load-and-add links in CellGov.
 const ADDED_GAP: f64 = 4.0;
 
 #[test]
@@ -171,7 +153,6 @@ const ALONE: Sibling = Sibling {
     seeds: &[],
 };
 
-/// Iterations each replay times, after as many that warm it. Each pass
-/// repeats the one before after a few passes; 512 iterations take the
-/// test past its time budget.
+/// Each pass repeats the preceding one after warm-up.
+/// A replay of 512 iterations exceeds the test budget.
 const ITERATIONS: u64 = 64;

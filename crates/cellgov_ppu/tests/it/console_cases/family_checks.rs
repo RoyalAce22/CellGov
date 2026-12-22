@@ -1,5 +1,4 @@
-//! The family checks: each family's committed header is its cases
-//! rendered, and each case reads as a one-case table.
+//! Checks the generated family headers and their one-case tables.
 
 use cellgov_testkit::regenerate::write_if_asked;
 

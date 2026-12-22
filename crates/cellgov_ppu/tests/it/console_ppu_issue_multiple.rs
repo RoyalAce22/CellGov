@@ -1,14 +1,7 @@
-//! CellGov's PPU timing against the `ppu_issue_multiple` console capture.
-//!
-//! The probe times `stmw` and `lmw` alone at 4, 8 and 16 words, the pair
-//! on one line and on two, and an `stmw` followed by one load of its
-//! first word, with `mftb`, five runs each. A load that reads bytes a
-//! store multiple left in the store queue waits until the 16-byte entry
-//! that holds them writes into the cache, and a recycled `lmw` runs its
-//! microcode again. The pair on two lines pays no such wait. The replay
-//! holds each loop's cycles an iteration no more than the capture's
-//! resolution below the fastest run and no farther above it than the
-//! slowest run, except the loops `RESIDUALS` names.
+//! Replays the `ppu_issue_multiple` console capture for `stmw` and `lmw`.
+//! A load of pending store bytes waits for the store queue to write the
+//! entry to cache. A recycled `lmw` then runs its microcode again.
+//! The pair on separate lines avoids this wait.
 
 use crate::console_ppu_issue_timing::{
     assert_within_spread_or_residual, replay, tick_per, Replay, Seed, ONE_LINE,
@@ -70,16 +63,9 @@ const LOOPS: [&[u32]; 11] = [
 /// signed gap from the fastest run it stays inside, in cycles an
 /// iteration: negative below the window, positive above it.
 ///
-/// Alone, `stmw` and `lmw` take longer on the console than the model
-/// gives, so the single loops, the 4-word pair on one line and the pair
-/// on two lines run short. The `stmw` hold fits the short loops of the
-/// `ppu_issue_stmw_words` capture. There, the loops of one 4- and 8-word `stmw` run 0.5 and 1.8
-/// cycles an iteration faster than in this probe. The drain interval fits
-/// the 8- and 16-word pairs to within 23 cycles either side: the console's
-/// 8-word pair takes 53 cycles more than the 4-word one and its 16-word
-/// pair only 35 more than the 8-word one, which no one interval gives.
-/// The `stmw` of the `ppu_issue_store_data_wait` capture waits for no
-/// `lwz` of its first source.
+/// The model runs short on isolated `stmw` and `lmw` loops, and on short pairs.
+///
+/// Facts: `hw.ppu_timing.microcode.2`, `hw.ppu_storage.store_queues.10`, `hw.ppu_storage.store_queues.11`.
 const RESIDUALS: [(usize, f64); 10] = [
     (0, -3.0),
     (1, -4.0),

@@ -1,25 +1,14 @@
-//! CellGov's PPU timing against the `ppu_issue_store_miss_eieio` console
-//! capture. Each loop flushes the store's line or the next line, then
-//! runs one of these bodies and 256 dependent `addi`:
-//!
-//! - a `stw`, then an `eieio`, a `sync`, a load of a held line or nothing;
-//! - a `stw`, an `eieio`, then a load of a held line;
-//! - an `eieio` alone;
-//! - no instruction.
-//!
-//! The chain outlasts the line's trip from memory. An instruction that
-//! waits for the line adds the trip to the loop; one that does not wait
-//! hides the trip under the chain.
+//! Checks the `ppu_issue_store_miss_eieio` console capture for waits after
+//! a store miss. The dependent chain outlasts the fetch, so the fetch adds
+//! time only if an instruction waits for the line.
 
 use crate::console_ppu_issue_timing::{
     assert_cases_within_band, replay_beside_for, Replay, Seed, Sibling,
 };
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_STORE_MISS_FETCH_CYCLES};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_store_miss_eieio";
 
-/// The payload's words.
 const WORDS: usize = 28;
 
 /// The payload's last word when the probe wrote every word.
@@ -28,10 +17,8 @@ const DONE: u64 = 0x5053_4D45;
 /// The line every store writes, in the replay's memory.
 pub(crate) const X: u64 = 0x8000;
 
-/// The line every load reads.
 const Y: u64 = X + 0x100;
 
-/// The value the store writes.
 const V: u64 = 0x5354_4F52;
 
 const DCBF: u32 = 0x7C00_18AC;
@@ -45,8 +32,7 @@ const ADDI: u32 = 0x3929_0001;
 /// The dependent `addi` after the body.
 pub(crate) const CHAIN: usize = 256;
 
-/// The cases in the probe's order: the body after `dcbf 0,r3; sync`, and
-/// the line the loop flushes.
+/// Loop bodies and flushed lines in console payload order.
 const CASES: [(&[u32], u64); 11] = [
     (&[STW, EIEIO], X),
     (&[STW, EIEIO], X + 0x80),
@@ -61,10 +47,9 @@ const CASES: [(&[u32], u64); 11] = [
     (&[], X + 0x80),
 ];
 
-/// Loop `index`: `dcbf 0,r3; sync`, `body`, [`CHAIN`] times
-/// `addi r9,r9,1`, then `bdnz` to the `dcbf`, as the built images hold
-/// it. The replay seeds r3 with `flushed`, r4 with [`X`], r5 with the
-/// loaded line and r8 with the stored value.
+/// Reconstructs the built loop with the flush address in `r3`.
+/// Registers `r4`, `r5` and `r8` hold the store address, load address and
+/// store value.
 pub(crate) fn flush_store_loop(index: usize, body: &[u32], flushed: u64) -> Replay {
     let mut words = vec![DCBF, SYNC];
     words.extend_from_slice(body);
@@ -86,9 +71,8 @@ pub(crate) fn flush_store_loop(index: usize, body: &[u32], flushed: u64) -> Repl
     }
 }
 
-/// The smallest cycles an iteration of each of `cases` loops in the
-/// capture of `probe`. Its payload holds `words` big-endian u32 words and
-/// ends with the held-word flag and `done`.
+/// Reads the fastest console run for each case, in cycles per iteration.
+/// The big-endian payload ends with the held-word flag and `done`.
 pub(crate) fn console_cycles(probe: &str, words: usize, done: u64, cases: usize) -> Vec<f64> {
     let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -110,23 +94,19 @@ pub(crate) fn console_cycles(probe: &str, words: usize, done: u64, cases: usize)
         .collect()
 }
 
-/// The console's cycles an iteration for each case.
 fn console() -> Vec<f64> {
     console_cycles(PROBE, WORDS, DONE, CASES.len())
 }
 
-/// No sibling: each loop replays alone.
 const ALONE: Sibling = Sibling {
     words: &[],
     seeds: &[],
 };
 
-/// Iterations each replay times, after as many that warm it. For every
-/// loop of both captures, 8 give the same cycles as 512.
+/// Each replay phase uses 8 iterations, which gives the same timing as 512.
 const LOOPS: u64 = 8;
 
-/// CellGov's cycles an iteration of each of `cases`, the body after
-/// `dcbf 0,r3; sync` and the line the loop flushes.
+/// Returns CellGov cycles per iteration in case order.
 pub(crate) fn cellgov_cycles(cases: &[(&[u32], u64)]) -> Vec<f64> {
     cases
         .iter()
@@ -141,8 +121,7 @@ pub(crate) fn cellgov_cycles(cases: &[(&[u32], u64)]) -> Vec<f64> {
 fn cellgov() -> Vec<f64> {
     cellgov_cycles(&CASES)
 }
-/// What the flush of the stored line adds to case `c` over the flush of
-/// the other line in case `c + 1`.
+/// Extra cycles in case `c` when the flush targets the store's line.
 fn wait(cycles: &[f64], c: usize) -> f64 {
     cycles[c] - cycles[c + 1]
 }
@@ -173,8 +152,8 @@ fn an_eieio_does_not_hold_a_younger_load_for_a_store_missed_line() {
     }
 }
 
-/// The most cycles an iteration an `eieio` may add to a loop with no
-/// store miss. In the capture it adds 2 after a store and none alone.
+/// Allowed cost of `eieio` without a store miss, in cycles per iteration.
+/// The capture measures 2 cycles after a store and zero in isolation.
 const EIEIO_ADDS: f64 = 8.0;
 
 #[test]
@@ -189,7 +168,7 @@ fn an_eieio_after_a_store_to_a_held_line_or_alone_adds_under_eight_cycles() {
     }
 }
 
-/// The largest share of the console's cycles that the model may differ by.
+/// Allowed relative difference from the console timing.
 const BAND: f64 = 0.20;
 
 #[test]

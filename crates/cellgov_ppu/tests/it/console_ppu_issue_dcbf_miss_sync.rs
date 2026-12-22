@@ -1,16 +1,6 @@
-//! CellGov's PPU timing against the `ppu_issue_dcbf_miss_sync` console
-//! capture. Each loop is some `dcbf` of lines the L2 does not hold, some
-//! dependent `addi`, one barrier and 64 dependent `addi` that the barrier
-//! holds. The barrier is a `sync`, an `lwsync` or an `isync`.
-//!
-//! On the console, a `dcbf` of a line the L2 does not hold delays the
-//! `sync` after it, from the `dcbf`, by about a hundred cycles. The wait
-//! is the same for the `dcbfl` form and for two such lines, and an
-//! `lwsync` or an `isync` does not wait for it. The `addi` between the
-//! `dcbf` and the `sync` count towards the wait. An `lwsync` or an
-//! `isync` right after the `dcbf` takes about 12 cycles longer: it holds
-//! the instructions after it from the cycle the `dcbf`'s request leaves
-//! the store queue (see `console_ppu_issue_dcbf_miss_barrier_near`).
+//! Checks flush-to-barrier timing against `ppu_issue_dcbf_miss_sync`.
+//! On an L2 miss, `sync` waits about 100 cycles from the flush. `dcbfl` and a pair of flushes give the same wait.
+//! `lwsync` and `isync` wait for the store-queue departure instead. See `console_ppu_issue_dcbf_miss_barrier_near`.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
@@ -116,7 +106,6 @@ fn console() -> Vec<f64> {
         .collect()
 }
 
-/// No sibling: each loop replays alone.
 const ALONE: Sibling = Sibling {
     words: &[],
     seeds: &[],
@@ -140,7 +129,7 @@ fn added(cycles: &[f64], with: usize, without: usize) -> f64 {
     cycles[with] - cycles[without]
 }
 
-/// The largest share of the console's cycles that the model may differ by.
+/// Maximum relative difference from console cycles.
 const BAND: f64 = 0.05;
 
 #[test]

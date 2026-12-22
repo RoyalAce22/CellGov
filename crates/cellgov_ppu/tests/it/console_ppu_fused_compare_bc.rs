@@ -1,6 +1,4 @@
-//! The fused `cmpdi; bc`, `cmpd; bc` and `cmplw; bc` against the
-//! `cmpdi`, `cmpd` and `cmplw` cases in the `ppu_fixed_point_logic`
-//! console capture.
+//! Checks fused compare-and-branch execution against the compare cases in `ppu_fixed_point_logic`.
 
 use crate::console_cases::{capture, table, Capture};
 use cellgov_event::UnitId;

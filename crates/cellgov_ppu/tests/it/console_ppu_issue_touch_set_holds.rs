@@ -1,23 +1,8 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_set_holds` console
-//! capture. The capture times a chase through memory in line order with
-//! a load in front of each load:
+//! CellGov's PPU timing against the `ppu_issue_touch_set_holds` console capture.
 //!
-//! - loops 0 and 1: 0 or 4 touches in the chase's L1 set;
-//! - loops 2 and 3: a load of an L2-held line or of a line from memory
-//!   in another set, after 4 touches of that set;
-//! - loop 4: a load of a line from memory in the chase's set;
-//! - loop 5: a load of a line from memory in another set;
-//! - loops 6 and 7: an `ldarx` or an `ld` of an L2-held line in the
-//!   chase's set.
-//!
-//! A load in the chase's set holds the set for its own trip, from the L2
-//! or from memory, and the chase waits for it.
-//!
-//! On the console the chase also waits for a load from memory in another
-//! set (loop 5), about as long as for one in its own set (loop 4). So
-//! loop 4 does not tell the set's hold from that wait. CellGov does not
-//! model the wait in another set, and the tests do not assert loops 2 and
-//! 3, which rest on it.
+//! A load in the chase's L1 set holds that set for its own trip. On the
+//! console the chase also waits when a load from memory uses another set.
+//! CellGov models the same-set wait. Loops 2 and 3 rely on the other wait.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use crate::console_ppu_issue_touch_set_forms::{
@@ -27,10 +12,8 @@ use crate::console_ppu_issue_touch_set_pressure::{
     looped, CONFLICT, IN_ORDER_CHASE_GAP, LD, MEM_RING,
 };
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_set_holds";
 
-/// The loops the capture times.
 const LOOPS: usize = 8;
 
 /// The payload's last word when the probe wrote every word.
@@ -48,8 +31,7 @@ const LD_R12: u32 = 0xe8ac_0000;
 /// `ldarx r5, 0, r10`.
 const LDARX_R10: u32 = 0x7ca0_50a8;
 
-/// The ring, and a second ring after it that only maps the 4 MB and
-/// 64 KB that r4 + 4 MB + 4 KB reaches past the first. Nothing reads r30.
+/// The second ring maps the extra memory that `r4 + 4 MB + 4 KB` can reach.
 const SEEDS: &[Seed] = &[
     Seed::Ring(4, MEM_RING, RING_BYTES, false),
     Seed::Ring(

@@ -268,41 +268,18 @@ fn rows() -> Vec<(f64, Console)> {
         .collect()
 }
 
-/// The loops the model times outside the console's window, each with the
-/// signed gap from the fastest run it stays inside, in cycles per
-/// iteration: negative below the window, positive above it.
+/// Signed limits on model error, in cycles per iteration from the fastest run.
+/// A negative limit marks a replay that runs too fast.
 ///
-/// - Loops 5 and 7: each loop chases an `ld` across two 32-byte sectors
-///   into a flushed line. Over loop 6's trip to memory, the console adds
-///   120 cycles with the second line flushed and 80 with both lines
-///   flushed. CellGov adds 88 cycles to its own trip: 81 of them are
-///   `PPU_SECTOR_CROSS_LOAD_CYCLES` and
-///   `PPU_SECTOR_CROSS_MISS_REFETCH_CYCLES`, and the loop's own
-///   instructions issue behind the hold. Loop 6 shows that this trip runs
-///   17 cycles high. CellGov lies 15 cycles under the console in loop 5
-///   and 25 over it in loop 7.
-///
-///   The cause of both gaps is one cost for two cases. The console's
-///   cross into a flushed line costs 40 cycles more when the first line
-///   hits the L1 (loop 5) than when it misses the L1 (loop 7). CellGov
-///   adds 88 in each case. In loop 5, its 88 lie 32 under the console's
-///   120, and the trip's 17 high cycles make that gap 15. No document
-///   names the part of the split load that the console holds longer when
-///   its first part hits, so CellGov does not model the difference.
-///   [CBE-Handbook p:730 s:A.1.3.2] such a load is flushed, refetched and
-///   split into microcode.
-/// - Loops 6 and 11: the model's trip to memory comes from a shuffled
-///   chase, and this probe chases its nodes in address order. Most of
-///   those loads hit the data ERAT, and the model's trip of such a load
-///   runs 6 to 17 cycles high.
-/// - Loop 8: the warm `lmw` at 96 takes the model 1 cycle per iteration
-///   more than the console's fastest run. Its `mr` forms the next `lmw`'s
-///   address, which waits `PPU_ADDRESS_USE_EXTRA_CYCLES` past the `mr`'s
-///   latency. Loop 9, the `lmw` at 120, lies within its wide spread.
-///   Loop 10, the `lmw` at 96 with its second line cold, lies within the
-///   console's window.
-/// - Loop 13: the `stmw` at offset 120 takes the console 0.09 cycles per
-///   iteration more than the model gives.
+/// - Loops 5 and 7 cross into a flushed line. Over loop 6's trip to memory,
+///   the console adds 120 cycles with a warm first line and 80 with a cold
+///   first line. CellGov adds 88 in both cases.
+///   [CBE-Handbook p:730 s:A.1.3.2] describes the flush,
+///   refetch and microcode split.
+/// - Loops 6 and 11 chase in address order. The model's memory timing
+///   comes from a shuffled chase. Most loads here hit the data ERAT.
+/// - In loop 8 the next `lmw` waits `PPU_ADDRESS_USE_EXTRA_CYCLES` past
+///   the latency of the `mr` that forms its address.
 const RESIDUALS: [(usize, f64); 6] = [
     (5, -15.0),
     (6, 17.5),

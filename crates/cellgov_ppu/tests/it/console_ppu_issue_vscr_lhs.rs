@@ -1,16 +1,12 @@
-//! CellGov's PPU timing against the `ppu_issue_vscr_lhs` console capture:
-//! what a load that hits a store in the store queue costs by load and
-//! store form, and how an `mtvscr` before the store changes it.
+//! CellGov's PPU timing against the `ppu_issue_vscr_lhs` console capture.
 //!
-//! The probe times ten loops with `mftb`, five runs each. Every load and
-//! store addresses the first bytes of one data line, which r8 holds.
+//! Each load starts at the preceding store's address.
 
 use crate::console_ppu_issue_timing::{
     assert_known_differences, replay, Replay, Seed, Side, ONE_LINE,
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_vscr_lhs";
 
 /// The payload's word 22 when the probe wrote every word.
@@ -19,7 +15,6 @@ const DONE: u64 = 0x5050_564c;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -42,7 +37,6 @@ fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// `body` closed by its `bdnz`.
 fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));
@@ -64,7 +58,6 @@ const LFD: u32 = 0xc828_0000;
 /// `lfs f1, 0(r8)`.
 const LFS: u32 = 0xc028_0000;
 
-/// Each loop's body, in the probe's order.
 fn bodies() -> [Vec<u32>; 10] {
     [
         vec![STW, LWZ],
@@ -90,14 +83,11 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// The loops whose load hits the store before it. The model times every
-/// form's recycle at 31 cycles an iteration. On the console:
+/// Load-hit-store cases that exceed the modeled recycle cost of 31 cycles.
 ///
-/// - an `lwz` after an `stw` takes 39;
-/// - an `lfd` or `lfs` after any store takes 64 to 66;
-/// - an `mtvscr` before an `stw` or `std` adds about its own 40 cycles,
-///   for the fixed-point load as well, where the model overlaps the two;
-/// - an `mtvscr` before an `stfd` adds about 74 cycles, 140 in all.
+/// On the console, `lwz` after `stw` takes 39 cycles. `lfd` and `lfs` after
+/// any store take 64 to 66. An `mtvscr` adds about 40 cycles before `stw`
+/// or `std`, and about 74 before `stfd`.
 const LOAD_HIT_STORE: [usize; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
 
 /// The share of a loop's fastest console run the model may lie on either

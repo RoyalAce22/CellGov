@@ -1,33 +1,19 @@
-//! CellGov's PPU timing of a store, a store string and a store multiple
-//! after a load into the first register they store, against the
-//! `ppu_issue_store_data_wait` console capture.
-//!
-//! The probe times eight loops of four pairs. Each pair is a `lwz`, then
-//! one of these instructions that reads the loaded register:
-//! - a `stw`;
-//! - an `add`;
-//! - a `stswi`;
-//! - a `stmw`.
-//!
-//! Each case has a control whose `lwz` loads a register the second
-//! instruction does not read. The replays run each loop through the
-//! execution unit and its issue model.
+//! Checks the `ppu_issue_store_data_wait` console capture for dependencies
+//! between a load and the instruction that reads its result. The control
+//! loads into a register that the next instruction does not read.
 
 use crate::console_ppu_issue_timing::{
     assert_within_tolerance_or_residual, replay, Replay, Seed, ToleranceRow, BDNZ_8, ONE_LINE,
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_store_data_wait";
 
 /// The payload's word 19 when the probe wrote every word.
 const DONE: u64 = 0x5050_5344;
 
-/// The loops the probe times.
 const LOOPS: usize = 8;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -44,28 +30,20 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Loop `l`'s cycles an iteration on the console: the fastest run and the
-/// slowest.
+/// Fastest and slowest console runs, in cycles per iteration.
 fn console_cycles(words: &[u64], l: usize) -> (f64, f64) {
     let iterations = words[18];
     let per = |tb: u64| (tb * PPU_CYCLES_PER_TB_TICK) as f64 / iterations as f64;
     (per(words[2 * l]), per(words[2 * l + 1]))
 }
 
-/// `lwz r24,0(r7)`.
 const LWZ_R24: u32 = 0x8307_0000;
-/// `lwz r23,0(r7)`.
 const LWZ_R23: u32 = 0x82e7_0000;
-/// `stw r24,0(r10)`.
 const STW_R24: u32 = 0x930a_0000;
-/// `add r3,r24,r24`.
 const ADD_R24: u32 = 0x7c78_c214;
-/// `stswi r24,r10,32`.
 const STSWI_R24: u32 = 0x7f0a_05aa;
-/// `stmw r24,0(r10)`.
 const STMW_R24: u32 = 0xbf0a_0000;
 
-/// Four `a, b` pairs, then the loop's `bdnz`.
 const fn pairs(a: u32, b: u32) -> [u32; 9] {
     [a, b, a, b, a, b, a, b, BDNZ_8]
 }
@@ -90,7 +68,7 @@ const fn chain(loop_index: usize, words: &'static [u32]) -> Replay {
     }
 }
 
-/// The probe's loops, in its order, and their names.
+/// Loops in console payload order.
 const PROBE_LOOPS: [(&str, Replay); LOOPS] = [
     ("lwz, stw of the loaded register", chain(0, &STW_LOADED)),
     ("lwz, stw of another register", chain(1, &STW_NONE)),
@@ -102,18 +80,16 @@ const PROBE_LOOPS: [(&str, Replay); LOOPS] = [
     ("lwz of no source, stmw", chain(7, &STMW_NONE)),
 ];
 
-/// The largest share of a loop's fastest console run the model may differ
-/// by, when the model falls outside the console's spread.
+/// Relative tolerance around the fastest console run. The observed spread
+/// is also accepted.
 const TOLERANCE: f64 = 0.20;
 
-/// The loops the model times outside the tolerance, each with the cycles
-/// an iteration it may stay apart by.
+/// Absolute residual bounds from the fastest console run, in cycles per iteration.
 ///
-/// - Loop 0: on the console, a `stw` of the register a `lwz` just loaded
-///   waits about 3 cycles a pair, and the model waits for the load's
-///   two-cycle use latency only.
-/// - Loops 4 and 5: a `stswi` of 32 bytes takes the console about 27
-///   cycles a pair, and the model's handbook microword count gives 20.
+/// - Loop 0: `stw` waits about 3 cycles for `lwz` on the console. The model
+///   waits for the 2-cycle use latency.
+/// - Loops 4 and 5: the console takes about 27 cycles per pair with a
+///   32-byte `stswi`. The model charges 20 cycles from the microword count.
 const RESIDUALS: [(usize, f64); 3] = [(0, 14.0), (4, 30.0), (5, 30.0)];
 
 #[test]

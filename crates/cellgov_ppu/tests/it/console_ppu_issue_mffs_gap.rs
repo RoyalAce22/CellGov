@@ -1,8 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_mffs_gap` console capture:
-//! how the distance between an `mffs` and an `fadd`, in `li` on either
-//! side and across a taken branch, sets the wait between them.
-//!
-//! The probe times sixteen loops with `mftb`, five runs each.
+//! Replays the `ppu_issue_mffs_gap` capture for the wait between `mffs` and
+//! `fadd` across independent `li` instructions and taken branches.
 
 use crate::console_ppu_issue_timing::{
     assert_known_differences, assert_loops_within_band, replay, Replay, Side,
@@ -117,7 +114,6 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// side of it.
 const BAND: f64 = 0.06;
 
-/// The loops the model holds: every loop but those in `DIFFERENT`.
 const HELD: [usize; 14] = [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15];
 
 #[test]
@@ -149,22 +145,12 @@ fn only_the_op_right_after_an_mffs_waits_for_its_result() {
     }
 }
 
-/// The loops the model does not hold, each with the side of the console
-/// it lies on:
-///
-/// - four `li` between an `mffs` and a younger `fadd`. The console takes
-///   35.00 cycles an iteration and the model gives 32.
-/// - 16 `li` and an `fadd` before an `mffs`. The console takes 42.00
-///   cycles an iteration and the model gives 46.
-///
-/// The model times each `li` after an `mffs` at one cycle. On the console
-/// the cost of the `li` between an `mffs` and an `fadd` does not grow with
-/// their count. In the `ppu_issue_mffs_align` capture, 12 and 16 `li` take
-/// the same cycles an iteration.
+/// Loops outside the console band, with the direction of the model error.
+/// CellGov charges one cycle for each `li` after `mffs`. The console cost
+/// can stay flat as the gap grows. In `ppu_issue_mffs_align`, 12 and 16
+/// `li` take the same cycles per iteration.
 const DIFFERENT: [(usize, Side); 2] = [(3, Side::Under), (11, Side::Over)];
 
-/// The test fails when the model comes within the band of the console,
-/// or crosses to the other side. Then move the loop into `HELD`.
 #[test]
 fn each_other_loop_is_a_known_difference() {
     let w = console_words();

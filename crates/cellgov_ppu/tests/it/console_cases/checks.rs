@@ -1,6 +1,4 @@
-//! The harness's own checks: every committed header is its table
-//! rendered, every row's text is its words, and the table refuses what
-//! the probe routine cannot run.
+//! Checks that the generated headers and assembly match the case tables.
 
 use cellgov_ppu::decode::decode;
 use cellgov_ppu::instruction::AsmText;

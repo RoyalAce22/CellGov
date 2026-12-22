@@ -23,16 +23,15 @@ use cellgov_time::Budget;
 /// instruction of either capture costs.
 const INTERRUPT_TICKS: u32 = 10;
 
-/// The real address of the first timed word.
 const CODE: u64 = 0x2_0000;
 
 /// `add r10,r10,r10`, one of the three forms the `ppu_lazy_unit_switch`
 /// probe times. The compiler of the probe picks the registers of this add
 /// and of `FADD`.
 const ADD: u32 = 0x7D4A_5214;
-/// `fadd f0,f0,f0`, which the probe times.
+/// The probe times `fadd f0,f0,f0`.
 const FADD: u32 = 0xFC00_002A;
-/// `vaddubm v1,v2,v3`, which the probe times.
+/// The probe times `vaddubm v1,v2,v3`.
 const VADDUBM: u32 = 0x1022_1800;
 
 /// The payload words of the capture of `probe`, after its frame header.
@@ -83,9 +82,7 @@ fn run(words: &[u32], units: u64) -> (u64, Option<(u64, u64)>) {
     unit.state_mut()
         .set_supervisor(Some(SupervisorState::new(MSR_SF | MSR_ME | MSR_RI | units)));
     unit.state_mut().pc = CODE;
-    // The loop runs one instruction per batch. The thread takes an
-    // interrupt that follows a retired instruction at the start of the
-    // next batch.
+    // An interrupt after retirement arrives at the start of the next batch.
     for _ in words {
         let r = unit.run_until_yield(
             Budget::new(1),
@@ -123,7 +120,6 @@ fn a_first_fp_or_vector_add_after_a_switch_costs_an_interrupt_and_cellgov_takes_
         (VECTOR_VXU_UNAVAILABLE, Some((VECTOR_VXU_UNAVAILABLE, CODE))),
         "vaddubm"
     );
-    // Warm use: the handler enabled the unit.
     for word in [ADD, FADD, VADDUBM] {
         assert_eq!(
             run(&[word], MSR_FP | MSR_VXU),

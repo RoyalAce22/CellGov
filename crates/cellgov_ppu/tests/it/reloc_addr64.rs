@@ -1,10 +1,5 @@
 //! `R_PPC64_ADDR64` applier: write `S + A` as big-endian u64 at the
 //! relocation site.
-//!
-//! Covers the per-(target_seg, value_seg) matrix, segment-boundary
-//! cases (last 8 bytes, region-straddle), addend sign handling, and
-//! the atomic-batch guarantees baked into `apply_relocations`'s
-//! Phase-1 / Phase-2 split.
 
 #![allow(
     clippy::unwrap_used,
@@ -80,7 +75,6 @@ fn read_u64(mem: &GuestMemory, addr: u64) -> u64 {
     ])
 }
 
-/// Region-aware 1-byte read for byte-level BE verification.
 fn read_byte(mem: &GuestMemory, addr: u64) -> u8 {
     let range = ByteRange::new(GuestAddr::new(addr), 1).expect("range");
     mem.read_checked(range).expect("region-aware read")[0]
@@ -101,8 +95,6 @@ fn addr64_at_start_of_segment_writes_absolute_value() {
 
 #[test]
 fn addr64_writes_eight_contiguous_bytes_inside_segment() {
-    // Mid-segment 8-aligned offset; asserts the 8 patched bytes
-    // land contiguously without touching neighbouring slots.
     let mut mem = fresh_memory();
     let parsed = parsed_with_addr64(0x0020, 0x4320);
     let loaded = load_prx(&parsed, &mut mem, BASE).expect("load");
@@ -120,7 +112,6 @@ fn addr64_writes_eight_contiguous_bytes_inside_segment() {
 fn addr64_text_target_data_value_resolves_data_vaddr() {
     let mut mem = fresh_memory();
     let mut parsed = parsed_with_addr64(0x0040, 0x0100);
-    // target_seg=text (0), value_seg=data (1).
     parsed.relocations[0].sym = 1 << 8;
     let loaded = load_prx(&parsed, &mut mem, BASE).expect("load");
     assert_eq!(loaded.relocs_applied, 1);
@@ -133,7 +124,6 @@ fn addr64_text_target_data_value_resolves_data_vaddr() {
 fn addr64_data_target_text_value_resolves_text_vaddr() {
     let mut mem = fresh_memory();
     let mut parsed = parsed_with_addr64(0x0040, 0x0080);
-    // target_seg=data (1), value_seg=text (0). sym = 0x0001.
     parsed.relocations[0].sym = 0x0001;
     let loaded = load_prx(&parsed, &mut mem, BASE).expect("load");
     assert_eq!(loaded.relocs_applied, 1);
@@ -146,7 +136,6 @@ fn addr64_data_target_text_value_resolves_text_vaddr() {
 fn addr64_data_target_data_value_round_trips_inside_data() {
     let mut mem = fresh_memory();
     let mut parsed = parsed_with_addr64(0x0048, 0x0200);
-    // target_seg=data (1), value_seg=data (1). sym = 0x0101.
     parsed.relocations[0].sym = 0x0101;
     let loaded = load_prx(&parsed, &mut mem, BASE).expect("load");
     assert_eq!(loaded.relocs_applied, 1);
@@ -172,8 +161,6 @@ fn addr64_negative_addend_subtracts_from_value_base() {
 
 #[test]
 fn addr64_at_last_eight_bytes_of_segment_is_accepted() {
-    // Offset SEG_SIZE - 8 puts the entire 8-byte write within the
-    // segment; locks the bound check at the exclusive boundary.
     let mut mem = fresh_memory();
     let parsed = parsed_with_addr64(SEG_SIZE - 8, 0x0010);
     let loaded = load_prx(&parsed, &mut mem, BASE).expect("load");
@@ -231,13 +218,11 @@ fn addr64_empty_relocations_list_loads_with_zero_relocs_applied() {
 
 #[test]
 fn addr64_writes_big_endian_byte_order_at_byte_level() {
-    // Pins BE at the byte level: a writer/reader pair swapped to
-    // LE would still round-trip through from_be_bytes / to_be_bytes.
+    // A byte assertion detects matching endian errors in the writer and reader.
     let mut mem = fresh_memory();
     let parsed = parsed_with_addr64(0x0100, 0x0102_0304);
     load_prx(&parsed, &mut mem, BASE).expect("load");
     let target = BASE + TEXT_VADDR + 0x0100;
-    // BE expectation: MSB at lowest address.
     assert_eq!(read_byte(&mem, target), 0x00, "byte 0 of u64");
     assert_eq!(read_byte(&mem, target + 1), 0x00, "byte 1 of u64");
     assert_eq!(read_byte(&mem, target + 2), 0x00, "byte 2 of u64");

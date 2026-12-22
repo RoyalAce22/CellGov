@@ -1,9 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_mfvscr_stores` console
-//! capture: how the count and the addresses of the stores at the end of an
-//! `mfvscr`'s held work set the next `mfvscr`'s wait.
-//!
-//! The probe times 16 loops with `mftb`, five runs each. Each loop is an
-//! `mfvscr`, 16 `li` and its stores, on a 128-byte boundary.
+//! Replays the `ppu_issue_mfvscr_stores` capture for the effect of store
+//! count and address on the next `mfvscr`. Loops start on 128-byte boundaries.
 
 use crate::console_ppu_issue_timing::{
     assert_known_differences, assert_loops_within_band, replay, Replay, Seed, Side, ONE_LINE,
@@ -123,15 +119,9 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// side of it.
 const BAND: f64 = 0.06;
 
-/// The loops the model does not hold, each under the console:
-///
-/// - `std 0; li; std 8`: the console takes 63.36 cycles an iteration and
-///   the model gives 53.
-/// - `std 0; std 8; 4 li`: 55.96 and 52.
-///
-/// With one store, `li` after it cost the next `mfvscr` nothing until
-/// they outlast the store's wait. With two stores, the four `li` after
-/// them cost the console 4 cycles, and one `li` between them 11.
+/// Loops with two stores that CellGov times too quickly.
+/// The console adds four cycles for four `li` after both stores and
+/// eleven cycles for one `li` between them.
 const UNDER: [usize; 2] = [13, 15];
 
 #[test]
@@ -144,9 +134,8 @@ fn each_held_loop_lies_within_the_band() {
 
 #[test]
 fn a_second_store_adds_four_cycles_each_later_one_one_and_a_shared_doubleword_four() {
-    // Loop 0 ends with one store. Loops 1 and 9 end with 2 and 8 stores to
-    // other doublewords. Loop 10 ends with 2 stores to one doubleword. The
-    // console's steps are 3.99, 6.00 and 4.14 cycles.
+    // Loop 10 uses one doubleword for both stores. Loops 1 and 9 use
+    // different doublewords.
     let w = console_words();
     for (who, cycles) in [
         (
@@ -172,8 +161,6 @@ fn a_second_store_adds_four_cycles_each_later_one_one_and_a_shared_doubleword_fo
     }
 }
 
-/// The test fails when the model comes within the band of the console.
-/// Then remove the loop from `UNDER`.
 #[test]
 fn each_li_with_two_stores_loop_is_a_known_difference() {
     let w = console_words();

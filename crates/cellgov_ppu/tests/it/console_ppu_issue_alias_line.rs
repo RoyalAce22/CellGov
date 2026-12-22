@@ -1,12 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_alias_line` console
-//! capture.
-//!
-//! The probe maps one segment at X and at Y and runs a dependent `ld`
-//! chase over 192 lines of it. One chase loads each line once through X
-//! and once through Y in a lap; the other loads each line through X only.
-//! 192 lines fit the data cache and 384 do not. The console takes the
-//! same time a load in both chases, so a load through the second address
-//! of a line the cache holds hits it.
+//! Checks whether two mappings of the same cache line share a cache entry, against `ppu_issue_alias_line`.
+//! The chase fits 192 lines in the data cache. Treating the aliases as distinct would require 384 entries.
 
 use cellgov_core::Runtime;
 use cellgov_exec::UnitStatus;
@@ -18,7 +11,6 @@ use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, MSR_IR, MSR_SF, SLB_VALID};
 use cellgov_time::Budget;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_alias_line";
 
 /// The probe's payload: 22 words.
@@ -180,7 +172,7 @@ fn cycles_a_load(high: u64, ring: (u64, u64)) -> f64 {
     (rt.registry().clock(unit).raw() - halfway) as f64 / (8 * ITERATIONS) as f64
 }
 
-/// The largest share of the console's mean the model may sit from it.
+/// Maximum relative difference from the console mean.
 const TOLERANCE: f64 = 0.20;
 
 #[test]

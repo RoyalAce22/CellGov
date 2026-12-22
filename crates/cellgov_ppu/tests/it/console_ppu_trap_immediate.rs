@@ -1,6 +1,4 @@
-//! CellGov's `twi` and `tdi` against the console: a trap whose
-//! conditions do not hold runs on, and one whose condition holds ends
-//! the process.
+//! CellGov's `twi` and `tdi` against their console captures.
 
 use crate::console_cases::{assert_probe_matches, capture, cellgov_after, table, Capture};
 use cellgov_ppu::differential::CaseOutcome;

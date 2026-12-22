@@ -21,16 +21,13 @@ use cellgov_ps3_abi::hw::ppu_issue::{
 };
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_lv2_call_contended";
 
 /// The payload's word 60 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C59;
 
-/// Calls or handoffs a loop makes.
 const CALLS: u64 = 1 << 12;
 
-/// The runs of each loop.
 const REPS: u64 = 5;
 
 const FREQUENCY_LOOP: usize = 0;
@@ -39,7 +36,6 @@ const SIBLING_LOOP: usize = 2;
 const SWITCH_LOOP: usize = 3;
 const HANDOFF_LOOP: usize = 4;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -88,9 +84,6 @@ fn every_helper_ran_and_every_handoff_completed() {
 
 #[test]
 fn a_yield_with_no_thread_waiting_leaves_1_in_r3() {
-    // With one helper the two threads hold both hardware threads, so no
-    // yield finds a thread waiting. With two helpers some yields switch
-    // threads, and the loop's last yield left 0.
     let w = console_words();
     for l in [ALONE_LOOP, SIBLING_LOOP] {
         assert_eq!(w[16 + l], 1, "loop {l}: the first nonzero r3");
@@ -131,10 +124,8 @@ fn the_uncontended_yield_lies_within_its_loop_s_spread_of_the_table() {
 
 #[test]
 fn contended_calls_cost_the_console_more_than_the_uncontended_trips() {
-    // Beside a runnable sibling CellGov adds a share of the trip
-    // (`console_ppu_lv2_call_sibling`). A yield that switches
-    // threads and a woken wait take the resumed trips, which CellGov's
-    // run of the probe fits (`lv2_call_contended_microtest` in the CLI).
+    // `console_ppu_lv2_call_sibling` measures the runnable sibling's share.
+    // `lv2_call_contended_microtest` fits the resumed trips.
     let w = console_words();
     assert!(
         ppu_syscall_resumed_round_trip_cycles(sc::PPU_THREAD_YIELD, Some(0), true)

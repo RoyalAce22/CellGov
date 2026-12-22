@@ -1,23 +1,8 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_set_forms` console
-//! capture. The capture times a chase through memory in line order with
-//! loads and touches of L2-held lines in front of each load:
+//! CellGov's PPU timing against the `ppu_issue_touch_set_forms` console capture.
 //!
-//! - loops 0 to 2: 0, 1 or 2 touches in the chase's L1 set;
-//! - loop 3: a load in the chase's set;
-//! - loop 4: a load and then a touch in the chase's set;
-//! - loops 5 and 6: an `ldarx` chase after 4 touches in its set, and
-//!   after none;
-//! - loops 7 to 9: an `ld` in another set, across a 32-byte sector or in
-//!   one, after 4 touches of that set or none.
-//!
-//! A load that misses the L1, an `ldarx` included, waits for its set and
-//! then holds it as a touch does.
-//!
-//! The tests do not assert loops 7 to 9. On the console the chase waits
-//! for the `ld` in the other set, and a sector-crossing `ld` that misses
-//! the L1 costs more than CellGov charges.
-//! `console_ppu_issue_touch_set_holds` and
-//! `console_ppu_issue_touch_set_split` name both differences.
+//! An L1 miss, including `ldarx`, waits for its set and then holds it as a
+//! touch does. See `console_ppu_issue_touch_set_holds` for the wait in
+//! another set and `console_ppu_issue_touch_set_split` for the sector cost.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use crate::console_ppu_issue_touch_set_pressure::{
@@ -26,10 +11,8 @@ use crate::console_ppu_issue_touch_set_pressure::{
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_set_forms";
 
-/// The loops the capture times.
 const LOOPS: usize = 10;
 
 /// The payload's last word when the probe wrote every word.
@@ -52,9 +35,8 @@ const SEEDS: &[Seed] = &[
     Seed::Gpr(20, CONFLICT),
 ];
 
-/// The payload of the capture of `probe`, as big-endian words, after a
-/// check of its done word and its REPS and ITER words. A probe of `loops`
-/// loops writes those three as its last words.
+/// Reads the big-endian payload after validating its last three words.
+/// They record the repetitions, iterations, and completion marker.
 pub(crate) fn console_words(probe: &str, loops: usize, done: u64) -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)

@@ -1,9 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_mffs_far` console capture:
-//! an `fadd` or an `stfd` 20 to 48 `li` from an `mffs`, before or after
-//! it, and the `li` alone.
-//!
-//! The probe times 16 loops with `mftb`, five runs each. Each loop starts
-//! on a 32-byte boundary.
+//! Replays the `ppu_issue_mffs_far` capture for `fadd` or `stfd` 20 to 48
+//! `li` instructions from an `mffs`. Loops start on 32-byte boundaries.
 
 use crate::console_ppu_issue_timing::{
     assert_known_differences, assert_loops_within_band, replay, Replay, Seed, Side, ONE_LINE,
@@ -121,14 +117,9 @@ const BAND: f64 = 0.06;
 /// an `stfd`, and an `mffs` and 32 `li` alone.
 const HELD: [usize; 3] = [12, 13, 14];
 
-/// The loops with 24 to 48 `li` between an `mffs` and an `fadd` or an
-/// `stfd`, which the model gives more cycles than the console.
-///
-/// The console takes 42.00 to 44.00 cycles an iteration with 24 or 32
-/// `li`, and 53.00 to 55.26 with 48. The model times each `li` after the
-/// older `mffs` at one cycle, and the next `mffs` waits
-/// `PPU_MFFS_VSU_COMPLETE_CYCLES` past the `fadd` or the `stfd`. So it
-/// gives 52 to 62 with 24 or 32 `li`, and 76 or 78 with 48.
+/// The 24- to 48-`li` loops with `fadd` or `stfd` that CellGov times too slowly.
+/// CellGov charges one cycle for each `li` after `mffs`. The next `mffs`
+/// also waits `PPU_MFFS_VSU_COMPLETE_CYCLES` past the `fadd` or `stfd`.
 const OVER: [usize; 12] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
 /// 48 `li` alone. The console takes 56.77 cycles an iteration and the
@@ -163,8 +154,6 @@ fn an_stfd_far_from_an_mffs_takes_the_cycles_of_an_fadd() {
     }
 }
 
-/// When the model times a loop within the band of the console, move the
-/// loop into `HELD`.
 #[test]
 fn each_other_loop_is_a_known_difference() {
     let w = console_words();

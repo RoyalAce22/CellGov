@@ -1,16 +1,15 @@
-//! CellGov's PPU timing against the `ppu_issue_store_class_flush_gap`
-//! console capture: store misses right after their lines' `dcbf` and
-//! `sync` or 2048 dependent `addi` later, with the lines dirty at the
-//! `dcbf` or written back with `dcbst` before it.
+//! Replays the `ppu_issue_store_class_flush_gap` console capture for
+//! store misses after `dcbf` and `sync`. The probe varies whether `dcbst`
+//! writes back the lines first and whether 2048 dependent `addi` separate
+//! the `sync` from the misses.
 //!
-//! The console times the flush and the stores; a replay times the whole
-//! iteration. The tests compare steps between store sets in one shape,
-//! over the sum of both windows.
+//! The console times the flushes and stores in separate windows. The
+//! replay times the full iteration, so the tests compare increments
+//! between store sets against the sum of both console windows.
 
 use crate::console_ppu_issue_timing::{replay_long_for, Replay, Seed, CLASS_WINDOW_HALF as TELL};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "ppu_issue_store_class_flush_gap";
 
 /// The payload's words, and the word it ends with when the probe wrote
@@ -28,7 +27,6 @@ const X: u64 = 0x2_0000;
 /// The lines and the registers that hold them: A, A', B and C.
 const LINE_REGS: [(u32, u64); 4] = [(8, X), (7, X + 0x1_0000), (6, X + 0x80), (5, X + 0x100)];
 
-/// The value the stores write.
 const V: u64 = 0x5354_4F52;
 
 const SYNC: u32 = 0x7C00_04AC;
@@ -151,14 +149,10 @@ fn a_third_store_miss_behind_a_class_pair_adds_less_than_half_a_class_window_aft
     }
 }
 
-/// The model's known difference: with the lines dirty at their `dcbf`
-/// and the stores right after its `sync`, a third store miss behind the
-/// pair adds over 100 cycles on the console, and only the request step
-/// in CellGov. The `ppu_issue_store_class_fill_gap` capture's loops of the
-/// same shape add 25 to 43, and no capture settles what differs.
 #[test]
 fn a_third_store_miss_behind_a_dirty_class_pair_right_after_its_flush_adds_less_in_cellgov_than_on_the_console(
 ) {
+    // `ppu_issue_store_class_fill_gap` adds 25 to 43 cycles for the same shape. This capture adds more than 100.
     let w = console_words();
     for (on_console, in_model) in third_steps(&w, false, false) {
         assert!(

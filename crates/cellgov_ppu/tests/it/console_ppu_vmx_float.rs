@@ -5,7 +5,6 @@
 
 use crate::console_cases::assert_probe_matches;
 
-/// Each probe and its case count, sorted by probe name.
 const PROBES: [(&str, usize); 2] = [("ppu_vec_float_sweep", 1240), ("ppu_vmx_float_arith", 570)];
 
 #[test]

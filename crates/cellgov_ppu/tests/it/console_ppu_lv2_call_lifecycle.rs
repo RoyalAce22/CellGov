@@ -12,13 +12,11 @@ use cellgov_ps3_abi::hw::ppu_issue::{
 };
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_lv2_call_lifecycle";
 
 /// The payload's word 60 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C55;
 
-/// Objects a run creates and destroys.
 const OBJECTS: u64 = 128;
 
 /// The loops that time the cheapest call through the create body and the
@@ -42,7 +40,6 @@ pub(crate) const LOOPS: [u64; 10] = [
 /// The time-base frequency the cheapest call returns.
 const TIMEBASE_HZ: u64 = 79_800_000;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)

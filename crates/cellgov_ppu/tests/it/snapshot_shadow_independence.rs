@@ -1,8 +1,4 @@
-//! Two `Runtime::snapshot` branches whose shadows are clones of one
-//! shadow:
-//! - a refresh in one clone never reaches the other;
-//! - an invalidation in one clone makes the other miss, so the other
-//!   decodes its own memory.
+//! Snapshot branches share the invalidation signal and refresh from their own memory.
 
 #![allow(
     clippy::unwrap_used,

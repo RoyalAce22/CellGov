@@ -1,21 +1,8 @@
 //! A reservation across a system call, held to the `ppu_reservation_lv2`
 //! console capture.
 //!
-//! Each trial takes a reservation with `lwarx`, runs the case's step, and
-//! tries a `stwcx.` on the same word:
-//!
-//! - case 0 runs nothing between the two;
-//! - case 1 calls `sys_time_get_current_time` with its outputs on another
-//!   line;
-//! - case 2 makes the same call with its outputs inside the reserved
-//!   granule;
-//! - case 3 calls `sys_ppu_thread_yield`.
-//!
-//! The console's case 3 yields while a second thread is runnable. The
-//! second thread runs in some trials and not in others, and the
-//! `stwcx.` fails in every trial either way. The replay has no second
-//! thread, because CellGov drops the reservation at the call itself,
-//! whatever runs next.
+//! The console's yield case loses the reservation whether or not the second thread runs.
+//! The replay uses one thread because CellGov drops the reservation at the syscall.
 
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ppu::PpuExecutionUnit;
@@ -24,7 +11,6 @@ use cellgov_testkit::fixtures::ScenarioFixture;
 use cellgov_testkit::runner::{self, ScenarioOutcome};
 use cellgov_time::Budget;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_reservation_lv2";
 
 const CASES: usize = 4;
@@ -71,11 +57,8 @@ fn addi(rt: u32, ra: u32, si: i16) -> u32 {
     14 << 26 | rt << 21 | ra << 16 | u32::from(si as u16)
 }
 
-/// Assembles the probe's trial loop for each case, then stores each
-/// count at `RESULT` and calls `sys_process_exit`.
 fn program(trials: u64) -> Vec<u32> {
     let mut p = Vec::new();
-    // r30 the reserved word, r29 the other line.
     p.push(addi(30, 0, BUF as i16));
     p.push(addi(29, 0, ELSEWHERE as i16));
     for c in 0..CASES {

@@ -2,22 +2,18 @@
 //! capture: a store multiple at 1 to 18 words, alone and with eight
 //! independent `addi` after it.
 //!
-//! Every store multiple writes from 0(r12), the start of one line, as the
-//! built probe lays it out.
+//! Each store multiple writes at the start of the line in r12.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_stmw_words";
 
 /// The payload's word 26 when the probe wrote every word.
 const DONE: u64 = 0x5050_5357;
 
-/// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u64 = 18;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)

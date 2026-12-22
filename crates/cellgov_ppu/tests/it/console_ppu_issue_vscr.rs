@@ -1,13 +1,10 @@
-//! CellGov's PPU timing against the `ppu_issue_vscr` console capture:
-//! what `mfvscr` and `mtvscr` cost at issue.
+//! CellGov's PPU timing against the `ppu_issue_vscr` console capture.
 //!
-//! The probe times eight loops with `mftb`, five runs each. Every vector
-//! register starts zero, so `mtvscr v0` writes a zero VSCR.
+//! Vector registers start at zero, so `mtvscr v0` writes a zero VSCR.
 
 use crate::console_ppu_issue_timing::{replay, Replay};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_vscr";
 
 /// The payload's word 18 when the probe wrote every word.
@@ -16,7 +13,6 @@ const DONE: u64 = 0x5050_5653;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 18;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -39,7 +35,6 @@ fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// `body` closed by its `bdnz`.
 fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));
@@ -60,7 +55,6 @@ const MTVSCR: u32 = 0x1000_0644;
 /// `addi r14..r17, r14..r17, 1`.
 const ADDI: [u32; 4] = [0x39ce_0001, 0x39ef_0001, 0x3a10_0001, 0x3a31_0001];
 
-/// Each loop's body, in the probe's order.
 fn bodies() -> [Vec<u32>; 8] {
     let vadd4: Vec<u32> = (1..=4).map(vadd).collect();
     let vadd8: Vec<u32> = (1..=8).map(vadd).collect();
@@ -86,14 +80,11 @@ fn cellgov_cycles(k: usize, body: &[u32]) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// The largest share of a loop's fastest console run the model may fall
-/// short by: the baseline loop 7, four `vaddubm` with no VSCR access,
-/// falls 3.4% short.
+/// Relative tolerance for the shortfall. The baseline loop falls 3.4% short.
 const GAP: f64 = 0.04;
 
-/// Loop 6's gap: four `vaddubm` before the `mtvscr` take 67.29 cycles an
-/// iteration on the console and 63 in the model, which starts the next
-/// iteration's `vaddubm` at the fence the `mtvscr` sets.
+/// Relative tolerance for loop 6. CellGov starts the next iteration's
+/// `vaddubm` at the `mtvscr` fence and runs 4.29 cycles faster per iteration.
 const LOOP_6_GAP: f64 = 0.07;
 
 #[test]
@@ -115,8 +106,7 @@ fn the_issue_model_times_each_vscr_loop_at_most_its_gap_below_the_console() {
 
 #[test]
 fn a_vaddubm_that_reads_the_mfvscr_result_adds_four_cycles_to_the_mfvscr_loop() {
-    // Loop 1 is an `mfvscr` alone and loop 2 adds a `vaddubm` that reads
-    // its result. The console's step is 4.06 cycles.
+    // The console's dependent `vaddubm` adds 4.06 cycles after `mfvscr`.
     let w = console_words();
     let bodies = bodies();
     for (who, alone, dependent) in [

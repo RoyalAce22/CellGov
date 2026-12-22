@@ -1,6 +1,4 @@
-//! CellGov's integer loads and stores against their console captures, at
-//! aligned and misaligned addresses, case by case through the
-//! differential harness.
+//! Replays aligned and misaligned integer memory accesses against console captures.
 
 use crate::console_cases::assert_probe_matches;
 

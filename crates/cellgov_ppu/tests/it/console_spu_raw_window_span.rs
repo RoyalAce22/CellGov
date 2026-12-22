@@ -1,17 +1,7 @@
 //! PPU stores into Raw SPU windows, checked against the
 //! `spu_raw_window_span` console capture.
 //!
-//! On the console:
-//!
-//! 1. An aligned `stw` into a Raw SPU's local store completes.
-//! 2. A `std` four bytes past a doubleword in the local store ends the
-//!    child thread at the store.
-//! 3. A `std` that runs from Raw SPU 0's window into Raw SPU 1's ends the
-//!    child thread at the store.
-//!
-//! Cases 2 and 3 change no local-store byte. The windows are
-//! caching-inhibited, so CellGov takes the alignment interrupt at both.
-//! Each case is its own run here; the console ran each in its own thread.
+//! Faulting stores leave local store unchanged. The console runs each case on its own child thread.
 
 use cellgov_effects::FaultKind;
 use cellgov_mem::{ByteRange, GuestAddr, PageSize, Region, RegionAccess};
@@ -23,7 +13,6 @@ use cellgov_spu::SpuExecutionUnit;
 
 use crate::span_harness::{call, doubleword, exit, li, oris, payload, run, std, stw, word, OUT};
 
-/// The done marker, "RAWS".
 const DONE: u32 = 0x5241_5753;
 /// The value the probe writes for a join it did not make.
 const SKIP: u32 = 0xDEAD_D00D;
@@ -33,7 +22,6 @@ const CHILD_EXIT: u32 = 0xE5;
 /// The probe's fill of Raw SPU 1's local store words 0..3.
 const FILL: [u32; 4] = [0xA0A1_A2A3, 0xB0B1_B2B3, 0xC0C1_C2C3, 0xD0D1_D2D3];
 
-/// A case's words in the payload.
 struct Case {
     passed: bool,
     ls: [u32; 4],
@@ -141,7 +129,6 @@ fn stores_into_and_across_raw_spu_windows_complete_or_take_the_alignment_interru
         "Raw SPUs 0 and 1 and their destroys"
     );
 
-    // Case 1's store; the console ran it before cases 2 and 3.
     let mut stw_word = Vec::new();
     word(&mut stw_word, 6, 0x5A5A_5A5A);
     stw_word.push(stw(6, 12, 5));

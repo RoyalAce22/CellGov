@@ -1,11 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_fp_store_barrier` console
-//! capture: a barrier after a single-precision store against one after a
-//! double-precision store, an integer store and an `frsp` with a
-//! double-precision store.
-//!
-//! The probe times fourteen loops with `mftb`, eleven runs each. Every
-//! store addresses one data line, which r29 holds. f14 holds 0.0, f15
-//! holds 1.5 and r14 holds 0.
+//! Replays the `ppu_issue_fp_store_barrier` capture for barriers after integer
+//! and floating-point stores. Every store uses the line in r29.
 
 use crate::console_ppu_issue_timing::{
     assert_within_band_or_signed_residual, replay, Replay, Seed, ONE_LINE,
@@ -135,13 +129,9 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// side of it, as for the barrier loops of `ppu_issue_fp_store_drain`.
 const BAND: f64 = 0.06;
 
-/// The loops the model times outside the band, each with its bound.
-///
-/// A bound is the share of the console's fastest run that the model may
-/// lie over. The two loops are `stfd; lwsync` and `stfs; lwsync`. This
-/// capture times both at 83 cycles an iteration, and the model times both
-/// at 89. The `ppu_issue_fp_store_drain` capture's `stfd; lwsync` loop
-/// lies within the band of the model.
+/// Upper bounds on the relative excess over the fastest console run for two `lwsync` loops.
+/// Both take about 83 cycles per iteration on the console and 89 in CellGov.
+/// The `stfd` followed by `lwsync` in `ppu_issue_fp_store_drain` falls within the usual band.
 const RESIDUALS: [(usize, f64); 2] = [(6, 0.09), (7, 0.09)];
 
 #[test]

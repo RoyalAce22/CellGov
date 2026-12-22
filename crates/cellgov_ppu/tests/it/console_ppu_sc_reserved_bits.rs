@@ -15,10 +15,9 @@ use cellgov_testkit::fixtures::ScenarioFixture;
 use cellgov_testkit::runner::{self, ScenarioOutcome};
 use cellgov_time::Budget;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_sc_reserved_bits";
 
-/// The number of `sc` words the probe runs.
+/// Number of `sc` words in the probe.
 pub(crate) const WORDS: usize = 5;
 
 /// Where the program stores each word's getpid and getppid answers.
@@ -32,7 +31,7 @@ pub(crate) struct Answer {
     ppid: u64,
 }
 
-/// Returns each word's answers from the capture.
+/// Returns the captured answers in probe order.
 pub(crate) fn console() -> [Answer; WORDS] {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -59,8 +58,6 @@ fn stw(rs: u32, d: u64) -> u32 {
     36 << 26 | rs << 21 | (d as u32 & 0xFFFF)
 }
 
-/// Runs getpid then getppid through each word, stores each r3 at
-/// `RESULT`, and exits through a plain `sc`.
 fn run(words: [u32; WORDS]) -> [Answer; WORDS] {
     let mut p = Vec::new();
     for (i, &w) in words.iter().enumerate() {

@@ -1,14 +1,6 @@
 //! CellGov's time-base reads against the `ppu_timebase_reads` console
 //! capture.
 //!
-//! The probe has three parts:
-//!
-//! - it reads `mftb` back to back;
-//! - it runs `mftbu` / `mftb` / `mftbu` triples across a carry out of
-//!   the low word;
-//! - two threads publish a time-base value to each other.
-//!
-//! The replays run each part through the PPU's issue model.
 
 use cellgov_core::Runtime;
 use cellgov_event::UnitId;
@@ -17,13 +9,11 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::PpuExecutionUnit;
 use cellgov_time::{Budget, GuestTicks, TICKS_PER_TB_TICK};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_timebase_reads";
 
 /// The payload's word 89 when the probe wrote every word.
 const DONE: u64 = 0x5050_5442;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -164,7 +154,6 @@ const fn rldicl_32(ra: u32, rs: u32, sh: u32) -> u32 {
 
 const BEQ: u32 = 0x0182;
 
-/// Triples the carry replay runs.
 const TRIPLES: i16 = 96;
 
 /// The probe's part B across a carry, as guest words.
@@ -252,8 +241,7 @@ fn triples_across_a_carry(tick: u64) -> (u64, u64, u64) {
 fn mftbu_mftb_mftbu_triples_across_a_low_word_carry_stay_consistent_as_the_console_s_do() {
     let w = console_words();
     assert_eq!(w[74], 1, "the console's low word carried");
-    // Whether the console's own carry falls inside a triple changes from
-    // run to run; at most one of its triples can straddle it.
+    // The console's carry can fall inside at most one triple.
     assert!(w[72] <= 1, "the console straddled {} triples", w[72]);
     // The first triple reads a hundred time-base ticks before the carry,
     // at each phase within a tick.
@@ -263,8 +251,6 @@ fn mftbu_mftb_mftbu_triples_across_a_low_word_carry_stay_consistent_as_the_conso
         let (bad, plus_one, carried) = triples_across_a_carry(start + phase);
         assert_eq!(bad, w[73], "phase {phase}: inconsistent triples");
         assert_eq!(carried, w[74], "phase {phase}: carries");
-        // Whether a triple straddles the carry depends on where the carry
-        // falls in the loop; at most one can.
         assert!(plus_one <= 1, "phase {phase}: {plus_one} straddled");
         straddled += plus_one;
     }
@@ -280,14 +266,7 @@ const SHARED: u64 = 0x3000;
 const READER: u64 = 0x1800;
 const ROUNDS: i16 = 64;
 
-/// The publisher's program, which starts with `lead` independent `addi`.
-///
-/// Each of its `ROUNDS` rounds:
-///
-/// 1. reads `mftb` and stores it;
-/// 2. runs `lwsync`;
-/// 3. stores the round's sequence;
-/// 4. waits for the reader to echo the sequence.
+/// Publishes the time base before the sequence with `lwsync` between the stores.
 fn publisher(lead: usize) -> Vec<u32> {
     let mut w: Vec<u32> = (0..lead).map(|_| addi(20, 20, 1)).collect();
     w.push(addi(12, 0, 1));
@@ -308,14 +287,7 @@ fn publisher(lead: usize) -> Vec<u32> {
     w
 }
 
-/// The reader's program.
-///
-/// Each of its `ROUNDS` rounds:
-///
-/// 1. waits for the round's sequence;
-/// 2. runs `lwsync` and loads the published value;
-/// 3. reads `mftb`, and counts in r20 a read below the published value;
-/// 4. echoes the sequence.
+/// Uses `lwsync` between seeing the sequence and reading the published time base.
 fn reader() -> Vec<u32> {
     let mut w = vec![
         addi(12, 0, 1),

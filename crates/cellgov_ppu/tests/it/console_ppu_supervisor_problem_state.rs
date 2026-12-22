@@ -16,8 +16,7 @@ use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, MSR_EE, MSR_IR, MSR_PR, MSR_SF
 /// Runs `word` from the registers `initial` gives, on a thread whose
 /// supervisor registers hold a problem-state MSR.
 ///
-/// The function returns the verdict, and whether the architectural state
-/// stayed as it was, supervisor registers included.
+/// The second result checks whether all architectural state stays unchanged.
 fn run_in_problem_state(word: u32, initial: Option<&Case>) -> (ExecuteVerdict, bool) {
     let mut s = PpuState::new();
     if let Some(case) = initial {
@@ -62,7 +61,6 @@ fn a_thread_with_supervisor_registers_in_problem_state_refuses_what_the_console_
             "{name}: the console ran it: {console:?}"
         );
     }
-    // mtmsrd r3: the console removes the child thread that runs it.
     let probe = "ppu_exception_seen_mtmsrd";
     let (verdict, unchanged) = run_in_problem_state(0x7C60_0164, None);
     assert_eq!(

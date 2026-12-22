@@ -1,6 +1,5 @@
-//! CellGov's relative branches against the `ppu_cond_branch_forms`
-//! console capture: b and bl, and bc on one CR bit over every pattern of
-//! the tested field, in three fields and three hint forms.
+//! Checks relative branches with each tested CR pattern and branch prediction hint
+//! against `ppu_cond_branch_forms`.
 
 use crate::console_cases::assert_branch_probe_matches;
 

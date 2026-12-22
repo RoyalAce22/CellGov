@@ -10,7 +10,6 @@ use crate::console_ppu_issue_sibling_rate::{COUNT, STOP};
 use crate::console_ppu_issue_timing::{replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_vscr_smt_runs";
 
 /// The payload's word 566 when the probe wrote every word.
@@ -25,10 +24,9 @@ pub(crate) const SIBLING_EXIT: u64 = 0x5157;
 /// The phases: none, then the two siblings.
 pub(crate) const PHASES: usize = 3;
 
-/// The chains a phase times.
+/// Number of chains per phase.
 pub(crate) const CHAINS: usize = 10;
 
-/// The runs of each chain.
 const REPS: usize = 9;
 
 /// The word each phase's record starts at.
@@ -37,9 +35,7 @@ pub(crate) const META: usize = 540;
 /// log2 of each chain's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The payload of the capture of `probe` as big-endian words.
-///
-/// Word 566 holds `done` when the probe wrote every word.
+/// Big-endian payload with a completion marker at word 566.
 pub(crate) fn words_at(probe: &str, done: u64) -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -60,7 +56,6 @@ pub(crate) fn words_at(probe: &str, done: u64) -> Vec<u64> {
     words
 }
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     words_at(PROBE, DONE)
 }
@@ -93,7 +88,7 @@ pub(crate) fn shared_runs(w: &[u64], phase: usize, chain: usize) -> Vec<f64> {
     runs
 }
 
-/// The median of sorted `xs`.
+/// Returns the median of sorted `xs`.
 pub(crate) fn median(xs: &[f64]) -> f64 {
     let n = xs.len();
     if n % 2 == 1 {
@@ -151,7 +146,6 @@ fn sibling_of(n: u32) -> Sibling {
     sibling(&[&[MTVSCR][..], &independent(n, 7)].concat())
 }
 
-/// `body` closed by its `bdnz`.
 fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));
@@ -185,8 +179,6 @@ pub(crate) fn cellgov_beside_sibling(n: u32, chain: usize) -> f64 {
     replay_beside(&r, 1, &sibling_of(n)).expect("the chain replays")
 }
 
-/// CellGov's cycles an iteration of chain `chain` beside the sibling of
-/// `phase`.
 fn cellgov_beside(phase: usize, chain: usize) -> f64 {
     cellgov_beside_sibling(SIBLINGS[phase - 1], chain)
 }
@@ -201,9 +193,7 @@ fn every_sibling_ran_and_shared_enough_runs_of_each_chain() {
     assert_every_sibling_ran(&w);
 }
 
-/// Asserts that the sibling of each phase in the payload `w` ran and
-/// exited as the probe expects. Each sibling must also share
-/// [`SHARED_FLOOR`] runs or more of each chain.
+/// Checks that each sibling completed and shared at least `SHARED_FLOOR` runs per chain.
 pub(crate) fn assert_every_sibling_ran(w: &[u64]) {
     for p in 1..PHASES {
         let m = META + 8 * p;
@@ -252,17 +242,12 @@ const BAND: f64 = 0.25;
 /// - the chains of 2 `vaddubm` and 8 `li`, and of 8 `li`: the console
 ///   charges each `li` about what it charges a `vaddubm`, and the model
 ///   charges each `li` less.
-///
-/// When a difference closes, the test fails. Then move the cell into the
-/// held set.
 const DIFFERENCES: [(usize, usize); 3] = [(1, 3), (1, 8), (1, 9)];
 
 /// One cell beside a sibling: the phase, the chain, CellGov's cycles an
 /// iteration and the console's median shared run.
 pub(crate) type Cell = (usize, usize, f64, f64);
 
-/// Each cell beside a sibling, with CellGov's cycles and the console's
-/// median shared run.
 fn cells() -> Vec<Cell> {
     let w = console_words();
 
@@ -284,9 +269,7 @@ fn each_other_chain_beside_a_fenced_sibling_is_a_known_difference() {
     assert_cells_are_known_differences(&rows, &DIFFERENCES, BAND);
 }
 
-/// Asserts that each cell of `rows` that `differences` does not name lies
-/// within `band` of the console's median shared run. `band` is a share of
-/// that run.
+/// `band` is a share of the median shared run.
 pub(crate) fn assert_held_cells_within_band(
     rows: &[Cell],
     differences: &[(usize, usize)],
@@ -306,11 +289,7 @@ pub(crate) fn assert_held_cells_within_band(
     }
 }
 
-/// Asserts that each cell `differences` names lies more than `band` under
-/// the console's median shared run.
-///
-/// The check fails when a difference closes. Then move the cell into the
-/// held set.
+/// Each named difference must remain more than `band` below the median shared run.
 pub(crate) fn assert_cells_are_known_differences(
     rows: &[Cell],
     differences: &[(usize, usize)],

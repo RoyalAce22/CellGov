@@ -1,27 +1,13 @@
-//! CellGov's PPU timing against the `ppu_issue_store_queue_drain` console
-//! capture.
-//!
-//! The probe times, with `mftb`, eleven runs each of an `std` to line A,
-//! more `std` to other addresses and a load of a line no store writes:
-//! - 16 to 64 stores, one to each 16-byte block in turn;
-//! - 32 stores to the same 16 blocks twice, two to a block, and one to a
-//!   line;
-//! - 32 or 16 stores with one or three independent `addi` after each.
-//!
-//! It also times the 96 `addi` alone. The replay holds each loop's cycles
-//! an iteration no more than the capture's resolution below the fastest
-//! run and no farther above it than the slowest run, except the loops
-//! `RESIDUALS` names.
+//! Checks the `ppu_issue_store_queue_drain` console capture for the effects
+//! of store placement and spacing on queue drain.
 
 use crate::console_ppu_issue_timing::{
     assert_within_spread_or_residual, replay_beside_for, tick_per, Replay, Seed, Sibling, ONE_LINE,
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_store_queue_drain";
 
-/// The loops the probe times.
 const LOOP_COUNT: usize = 17;
 
 /// log2 of each loop's iterations on the console, from the probe's
@@ -31,10 +17,8 @@ const ITERATIONS_LOG2: u32 = 15;
 /// The payload's word 36 when the probe wrote every word.
 const DONE: u64 = 0x5053_5144;
 
-/// The runs the probe takes of each loop.
 const REPS: u64 = 11;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -56,7 +40,7 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
+/// Fastest and slowest console runs, in core cycles per iteration.
 fn console_cycles(words: &[u64], k: usize) -> (f64, f64) {
     let per = |w: u64| (w * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64;
     (per(words[2 * k]), per(words[2 * k + 1]))
@@ -64,14 +48,11 @@ fn console_cycles(words: &[u64], k: usize) -> (f64, f64) {
 
 /// `std r9,0(r7)`: the store of the chained doubleword to line A.
 const STD_A: u32 = 0xf927_0000;
-/// `std r10,0(r7)`.
 const STD_R10: u32 = 0xf947_0000;
 /// `ld r9,4224(r7)`: line H, which no store writes.
 const LD_H: u32 = 0xe927_1080;
-/// `addi r16,r16,1`, `addi r17,r17,1` and `addi r18,r18,1`.
 const ADDI: [u32; 3] = [0x3a10_0001, 0x3a31_0001, 0x3a52_0001];
 
-/// Where a loop's stores after the one to line A go.
 #[derive(Clone, Copy)]
 enum Place {
     /// One to each 16-byte block from offset 128.
@@ -85,7 +66,6 @@ enum Place {
     Lines,
 }
 
-/// The offset of store `i` after the one to line A.
 const fn offset(place: Place, i: u32) -> u32 {
     match place {
         Place::Blocks => 128 + 16 * i,
@@ -97,9 +77,6 @@ const fn offset(place: Place, i: u32) -> u32 {
     }
 }
 
-/// A loop body: the `std` to line A and `N` words in all, with `pad`
-/// `addi` after each store, the other stores at `place`, then the load
-/// of line H and the `bdnz` back to the first word.
 const fn body<const N: usize>(place: Place, pad: usize) -> [u32; N] {
     let mut words = [0; N];
     let mut i = 0;
@@ -117,12 +94,10 @@ const fn body<const N: usize>(place: Place, pad: usize) -> [u32; N] {
         i += 1;
     }
     words[N - 2] = LD_H;
-    // bdnz with a word displacement back to the loop's first word.
     words[N - 1] = 0x4200_0000 | (0x1_0000 - 4 * (N as u32 - 1));
     words
 }
 
-/// The 96 `addi` of loop 14 alone, and the `bdnz`.
 const fn addi_only<const N: usize>() -> [u32; N] {
     let mut words = [0; N];
     let mut i = 0;
@@ -152,24 +127,21 @@ const LOOP_14: [u32; 130] = body(Place::Blocks, 3);
 const LOOP_15: [u32; 66] = body(Place::Blocks, 3);
 const LOOP_16: [u32; 97] = addi_only();
 
-/// Each loop's body as the built probe lays it out, with r7 line A.
+/// Loop bodies in console payload order. Register r7 holds line A.
 const LOOPS: [&[u32]; LOOP_COUNT] = [
     &LOOP_0, &LOOP_1, &LOOP_2, &LOOP_3, &LOOP_4, &LOOP_5, &LOOP_6, &LOOP_7, &LOOP_8, &LOOP_9,
     &LOOP_10, &LOOP_11, &LOOP_12, &LOOP_13, &LOOP_14, &LOOP_15, &LOOP_16,
 ];
 
-/// No sibling: each loop replays alone.
 const ALONE: Sibling = Sibling {
     words: &[],
     seeds: &[],
 };
 
-/// Iterations each replay times, after as many that warm it. Each loop
-/// gives the same cycles at 128 as at 512, and 512 takes the tests past
-/// their time budget. At 32 loop 7 still gives other cycles.
+/// Each replay phase uses 128 iterations. Loop 7 needs more than 32 to
+/// settle. Using 512 gives the same cycles and exceeds the test budget.
 const REPLAY_ITERATIONS: u64 = 128;
 
-/// Loop `k` replayed alone, in cycles an iteration.
 fn cellgov_loop_cycles(k: usize) -> f64 {
     let r = Replay {
         loop_index: k,
@@ -179,24 +151,19 @@ fn cellgov_loop_cycles(k: usize) -> f64 {
     replay_beside_for(&r, 0, &ALONE, REPLAY_ITERATIONS).expect("the loop replays")
 }
 
-/// Each loop replayed alone, in cycles an iteration.
 fn cellgov_cycles() -> Vec<f64> {
     (0..LOOP_COUNT).map(cellgov_loop_cycles).collect()
 }
 
-/// The loops the model times outside the console's window, each with the
-/// signed gap from the fastest run it stays inside, in cycles an
-/// iteration: negative below the window, positive above it.
+/// Signed residual bounds from the fastest console run, in cycles per iteration.
+/// Negative bounds are below the console window, and positive bounds are above it.
 ///
-/// - Loops 2 to 9 and 12 to 14 run more stores than the queue holds. The
-///   console then drains about one store every 8 cycles, or one every 14
-///   when each store is to a new line. The model drains a full queue at
-///   the rate of one that is not full, about 3 cycles a store.
-/// - Loop 11 runs two stores to each block. The model gathers each pair
-///   into one entry, and the console takes 37 cycles more than the model
-///   gives.
-/// - Loops 0, 1, 10 and 16: the model gives 1 to 22 percent less than the
-///   console's fastest run. This gap is open work.
+/// - Loops 2 to 9 and 12 to 14 exceed the queue capacity. The console then
+///   takes about 8 cycles per store, or 14 for stores to separate lines.
+///   The model drains a full queue at about 3 cycles per store.
+/// - In loop 11, the model gathers each pair into one entry. The console
+///   takes 37 cycles more than the model.
+/// - Loops 0, 1, 10 and 16 are 1% to 22% below the fastest console run.
 const RESIDUALS: [(usize, f64); 16] = [
     (0, -1.0),
     (1, -16.0),

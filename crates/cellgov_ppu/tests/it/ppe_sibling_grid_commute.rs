@@ -17,18 +17,14 @@ const ADDI_R3: u32 = (14 << 26) | (3 << 21) | (3 << 16) | 1;
 /// The instructions a batch may retire.
 const BUDGET: u64 = 256;
 
-/// The `addi` in each thread's run of code. No step reaches its end, so
-/// every instruction a step retires is one `addi`, and the issue pressure
-/// settles.
+/// The code outlasts every step so the issue pressure settles.
 const RUN: u64 = 0x2000;
 
-/// Where each thread's code starts.
 const CODE: [u64; 2] = [0x1000, 0x1000 + 4 * RUN];
 
 /// The steps the warm-up may take before the threads' pressure holds.
 const WARM_LIMIT: usize = 64;
 
-/// Runs the units it holds in order.
 struct Script(VecDeque<UnitId>);
 
 impl Scheduler for Script {
@@ -37,7 +33,6 @@ impl Scheduler for Script {
     }
 }
 
-/// `RUN` dependent `addi` from `at`.
 fn load_run(mem: &mut GuestMemory, at: u64) {
     for i in 0..RUN {
         let range = ByteRange::new(GuestAddr::new(at + 4 * i), 4).expect("range");
@@ -80,7 +75,6 @@ fn warmed() -> (Runtime, [UnitId; 2]) {
     panic!("the threads' pressure did not settle in {WARM_LIMIT} steps");
 }
 
-/// What a step decides of one thread: its pc, its count and its clock.
 type Outcome = (u64, u64, GuestTicks);
 
 fn outcome(rt: &Runtime, id: UnitId) -> Outcome {
@@ -108,7 +102,6 @@ struct Pair {
     sibling_clock: GuestTicks,
 }
 
-/// One step of each unit in `order` from the warmed state.
 fn run_pair(order: [usize; 2]) -> Pair {
     let (mut rt, ids) = warmed();
     let held = ids.map(|id| pressure(&rt, id));
@@ -162,8 +155,6 @@ fn two_ppe_steps_the_relation_calls_independent_end_alike_in_either_order() {
         "thread 1 retired {}",
         ba.first_retired
     );
-    // Thread 0's step sees its sibling at a later clock when the sibling
-    // steps first.
     assert!(ab.sibling_clock < ba.sibling_clock);
     assert_eq!(
         ab.outcomes, ba.outcomes,

@@ -1,11 +1,5 @@
-//! CellGov's PPU timing of the overflow-enable and recording forms of
-//! signed divides, and of `divw` on operands whose high words are not
-//! sign extensions, against the `ppu_issue_divide_forms` console capture.
-//!
-//! The probe times twelve loops of eight `divw`, `divwo`, `divw.`,
-//! `divdo` or `divd.` of r15 by r16 into r17: an `addi` control, the most
-//! negative value by -1 and by 1 in each form, and `divw` of a low word
-//! 0x8000_0000 by a low word -1 with zero and with arbitrary high words.
+//! Checks signed-divide timing against `ppu_issue_divide_forms`, including recording and overflow-enable forms.
+//! The `divw` cases vary the high words independently of the low-word operands.
 
 use crate::console_ppu_issue_shared::eight;
 use crate::console_ppu_issue_timing::{
@@ -13,7 +7,6 @@ use crate::console_ppu_issue_timing::{
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_divide_forms";
 
 /// The payload's word 27 when the probe wrote every word.
@@ -170,8 +163,7 @@ const PROBE_LOOPS: [(&str, Replay); LOOPS] = [
     ),
 ];
 
-/// The largest share of a loop's fastest console run the model may differ
-/// by, when the model falls outside the console's spread.
+/// Maximum relative difference from the fastest run when the model falls outside the console spread.
 const TOLERANCE: f64 = 0.20;
 
 #[test]

@@ -1,17 +1,7 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_block_load` console
-//! capture. Each body loads an L1-held line H, steps an 8 KB ring of
-//! memory blocks, sends a `nop`, a touch or a `dcbz` of line 0 of the
-//! step's block, and then:
-//!
-//! - bodies 0, 1 and 5: no load;
-//! - bodies 2, 3 and 4: a load of line 17 of the step's block, which
-//!   reaches memory;
-//! - bodies 6 and 7: a load of an L2 line in another set;
-//! - body 8: a load of line 17 of the step before, whose block the touch
-//!   of the pass before put in the data ERAT.
-//!
-//! The capture runs each body in four rounds, two of 4096 passes a run
-//! and two of 1024.
+//! Checks the `ppu_issue_touch_block_load` console capture for loads after
+//! `nop`, `dcbt` or `dcbz` in a ring of memory blocks. Body 8 loads from
+//! the preceding block, whose translation the previous touch put in the
+//! data ERAT.
 
 use crate::console_ppu_issue_timing::{
     agreeing, assert_within_spread_or_residual, replay_long_for, tick_per, Replay, Seed, SpreadRow,
@@ -19,16 +9,13 @@ use crate::console_ppu_issue_timing::{
 use crate::console_ppu_issue_touch_set_hit_wait::{looped, MULLD, P};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_block_load";
 
-/// The bodies the capture times in each round.
 const BODIES: usize = 9;
 
 /// The rounds the capture runs each body in.
 const ROUNDS: usize = 4;
 
-/// The loops the capture times.
 const LOOPS: usize = ROUNDS * BODIES;
 
 /// The payload's last word when the probe wrote every word.
@@ -42,9 +29,7 @@ const SHORT_LOG2: u32 = 10;
 /// `add r26, r28, r27`, `addi r27, r27, 8192`,
 /// `rlwinm r27, r27, 0, 9, 31`: the pass's 8 KB step of the ring.
 const STEP: [u32; 3] = [0x7f5c_da14, 0x3b7b_2000, 0x577b_027e];
-/// `dcbt r26, r16`, with r16 = 0.
 const DCBT: u32 = 0x7c1a_822c;
-/// `dcbz r26, r16`.
 const DCBZ: u32 = 0x7c1a_87ec;
 /// `ldx r11, r12, r14`, `add r12, r10, r11`, `addi r14, r14, 8192`,
 /// `rlwinm r14, r14, 0, 15, 31`: the next L2 line of the ring in set 41.
@@ -54,10 +39,8 @@ const LM: [u32; 2] = [0xe97a_0880, 0x7d8a_5a14];
 /// `ld r11, -6016(r26)`, `add r12, r10, r11`: line 17 of the step
 /// before.
 const LX: [u32; 2] = [0xe97a_e880, 0x7d8a_5a14];
-/// `ori 0, 0, 0`.
 const NOP: u32 = 0x6000_0000;
 
-/// Where the replay places the probe's two buffers.
 const A: u64 = 0x80_0000;
 const B: u64 = 0x100_0000;
 /// The bytes of the probe's buffer B.
@@ -75,7 +58,6 @@ const SEEDS: &[Seed] = &[
     Seed::Ring(30, B + B_BYTES, 64 * 1024, false),
 ];
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -97,7 +79,7 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Body `b`'s fastest run in each round, in core cycles an iteration.
+/// Fastest console run per round, in core cycles per iteration.
 fn console_cycles(words: &[u64], b: usize) -> [f64; ROUNDS] {
     std::array::from_fn(|r| {
         let log2 = if r < 2 { LONG_LOG2 } else { SHORT_LOG2 };
@@ -105,7 +87,7 @@ fn console_cycles(words: &[u64], b: usize) -> [f64; ROUNDS] {
     })
 }
 
-/// Body `b`, in the probe's order.
+/// Bodies in console payload order.
 fn body(b: usize) -> Vec<u32> {
     let first = match b {
         1 | 3 | 7 | 8 => DCBT,
@@ -121,14 +103,11 @@ fn body(b: usize) -> Vec<u32> {
     [&P[..], &STEP, &[first], &[NOP; 7], load, &[MULLD; 80]].concat()
 }
 
-/// The passes a replay runs before it times any. The ring of 16 L2
-/// lines is in the L2 after 16 passes.
+/// Warmup passes. The 16-line ring reaches L2 after 16 passes.
 const WARM: u64 = 32;
 
-/// The passes a replay times.
 const TIMED: u64 = 32;
 
-/// CellGov's cycles an iteration for body `b`.
 fn cellgov_cycles(b: usize) -> f64 {
     let r = Replay {
         loop_index: b,
@@ -138,13 +117,12 @@ fn cellgov_cycles(b: usize) -> f64 {
     replay_long_for(&r, WARM, TIMED).expect("the loop replays")
 }
 
-/// The bodies whose replay lies outside the console's window, with the
-/// signed gap the model stays inside, in cycles an iteration. Each gap
-/// is open work:
-/// - 0, 1, 5, 6 and 7: a pass with no load from memory takes the console
-///   6 to 7 cycles more than CellGov, with a `nop`, a touch or a `dcbz`.
-/// - 3, 4 and 8: a load from memory whose block the data ERAT holds costs
-///   the console 408 to 411 cycles, and CellGov 418.
+/// Signed residual bounds in cycles per iteration.
+///
+/// - Bodies 0, 1, 5, 6 and 7: CellGov is 6 to 7 cycles faster without
+///   a load from memory.
+/// - Bodies 3, 4 and 8: a load from memory with a translation in the data
+///   ERAT costs 408 to 411 cycles on the console and 418 in CellGov.
 const RESIDUALS: [(usize, f64); 8] = [
     (0, -7.5),
     (1, -6.5),
@@ -156,10 +134,9 @@ const RESIDUALS: [(usize, f64); 8] = [
     (8, 3.0),
 ];
 
-/// Each body's spread row: CellGov's cycles, the console's fastest run
-/// over the four rounds, and the spread of the rounds that agree
-/// ([`agreeing`]). In body 4, one round takes 1635 cycles and the other
-/// three 1585 to 1586.
+/// Spread rows use the fastest round and the spread from [`agreeing`].
+/// For body 4, the outlier takes 1635 cycles. The other rounds take
+/// 1585 to 1586 cycles.
 fn rows() -> Vec<SpreadRow> {
     let w = console_words();
     (0..BODIES)

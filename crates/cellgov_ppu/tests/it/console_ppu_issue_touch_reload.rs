@@ -1,35 +1,15 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_reload` console
-//! capture. The capture times four loops of a chase through memory in
-//! line order:
+//! CellGov's PPU timing against the `ppu_issue_touch_reload` console capture.
 //!
-//! - loop 0: the touch, then the load;
-//! - loop 1: the touch, eight touches of other lines in its L1 set, then
-//!   the load;
-//! - loop 2: loop 1 with a second touch of the line before the load;
-//! - loop 3: the eight touches and the load, with no touch of the line.
+//! The second touch in loop 2 finds the line in flight in CellGov.
+//! The `ppu_issue_touch_hit_count` capture shows that L1 hits do not count
+//! toward the touches that release the load.
 //!
-//! The probe means the eight touches to push the first touch's copy out
-//! of the L1 while the line is still on its way from memory. In CellGov,
-//! the eight touches wait for the first touch's reload, which writes its
-//! line first. The second touch finds the line on its way and sends no
-//! request, so the line arrives when the first touch brings it.
-//!
-//! Some of the eight touches hit the L1. In the
-//! `ppu_issue_touch_hit_count` capture, a touch that hits does not count
-//! toward the touches that free a load of a touched line. So in loop 1
-//! the load waits for the reloads of the touches that miss.
-//!
-//! The tests do not assert how close loop 2 is. On the console, the
-//! second touch frees the load: it costs what loop 0 costs. In CellGov,
-//! the L1 keeps 4 of the 8 lines from one pass to the next, so the set
-//! holds 6 touches and the load still waits. The console's set must hold
-//! 8, so its L1 keeps fewer of the lines. Which lines it keeps is not
-//! known.
+//! On the console, loop 2 costs as much as loop 0. CellGov retains four of
+//! the eight lines from the preceding pass, so the load still waits.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_reload";
 
 /// The payload's word 11 when the probe wrote every word.
@@ -62,7 +42,6 @@ const SEEDS: &[Seed] = &[
     Seed::Gpr(20, CONFLICT),
 ];
 
-/// The console's payload as big-endian words.
 pub(crate) fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -85,7 +64,6 @@ pub(crate) fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// `body` closed by its `bdnz`.
 fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));
@@ -101,7 +79,6 @@ fn conflicts() -> Vec<u32> {
     w
 }
 
-/// Loop `k`'s body, in the probe's order.
 fn body(k: usize) -> Vec<u32> {
     let c = conflicts();
     match k {
@@ -133,11 +110,10 @@ pub(crate) fn assert_within(k: usize, cellgov: f64, console: f64, gap: f64) {
     );
 }
 
-/// The gap of loop 0, the touch and then the load. The ERAT holds the
-/// load's block, and the load takes 420.2 cycles on the console. A load
-/// that waited for a touch's trip of
-/// [`PPU_MEMORY_LOAD_USE_CYCLES`](cellgov_ps3_abi::hw::ppu_issue::PPU_MEMORY_LOAD_USE_CYCLES)
-/// would lie 5.7% above it.
+/// Relative tolerance for loop 0, the touch followed by the load.
+/// The console takes 420.2 cycles per load. The model's
+/// [memory load-use latency](cellgov_ps3_abi::hw::ppu_issue::PPU_MEMORY_LOAD_USE_CYCLES)
+/// is 5.7% higher.
 const TOUCH_THEN_LOAD_GAP: f64 = 0.01;
 
 #[test]

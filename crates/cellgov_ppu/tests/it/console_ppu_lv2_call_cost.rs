@@ -1,11 +1,7 @@
 //! CellGov's LV2 round trips against the `ppu_lv2_call_cost` console
 //! capture: fifteen loops of 4096 uncontended calls, five runs each.
 //!
-//! Every loop runs the probe's `calls` body: the four arguments from
-//! r26 to r29, zeroes in r7 to r10, the number from r25, the `sc`, the
-//! return-code check on cr4, and the count in r31. The replay starts
-//! with cr4 clear, so it skips the check's two instructions, which the
-//! console runs while every call so far returned 0.
+//! The replay starts with cr4 clear. It skips the two instructions that check the return code on the console.
 
 use crate::console_ppu_issue_timing::{replay, replay_r3, Replay, Seed, ONE_LINE};
 use crate::console_ppu_lv2_call_heavy as heavy;
@@ -17,13 +13,11 @@ use cellgov_ps3_abi::hw::ppu_issue::{
 };
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_lv2_call_cost";
 
 /// The payload's word 60 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C43;
 
-/// Calls a loop makes.
 const CALLS: u64 = 1 << 12;
 
 /// The syscall each loop times, in loop order.
@@ -61,7 +55,6 @@ const OBJECT_LOOPS: usize = 4;
 /// The second loop of `sys_mutex_unlock`, a repeat of loop 11.
 const REPEAT_LOOP: usize = 13;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -128,10 +121,8 @@ pub(crate) const CALL_LOOP: [u32; 16] = [
     0x4082_ffc4,
 ];
 
-/// The loop of `sys_time_get_current_time`.
 const TIME_LOOP: usize = 1;
 
-/// The loop of `sys_memory_get_user_memory_size`.
 const MEMORY_SIZE_LOOP: usize = 2;
 
 /// Each loop's seeds: its syscall number in r25 and the count in r31.
@@ -151,7 +142,7 @@ const SEEDS: [[Seed; 4]; 15] = {
     s
 };
 
-/// The replay of loop `l`.
+/// Builds a replay for the console's loop at index `l`.
 pub(crate) fn call_replay(l: usize) -> Replay {
     Replay {
         loop_index: l,
@@ -163,7 +154,6 @@ pub(crate) fn call_replay(l: usize) -> Replay {
 #[test]
 fn each_timed_call_s_round_trip_is_its_fastest_run_less_the_loop_s_other_cycles() {
     let w = console_words();
-    // The rest of the loop beside the cheapest call's round trip.
     let rest = console_cycles(&w, FREQUENCY_LOOP).0.round() as u64 - PPU_SYSCALL_ROUND_TRIP_CYCLES;
     assert_eq!(rest, 13, "the loop's own cycles");
     for (l, &number) in LOOPS.iter().enumerate() {
@@ -204,9 +194,6 @@ fn each_timed_call_s_round_trip_is_its_fastest_run_less_the_loop_s_other_cycles(
 
 #[test]
 fn a_call_that_writes_a_result_costs_more_than_one_that_writes_none() {
-    // The capture's shape, held on the table: every call writing a
-    // result to guest memory costs over twice the slowest object call
-    // that writes none, and the cheapest call is the time-base frequency.
     let fastest = |l: usize| ppu_syscall_round_trip_cycles(LOOPS[l]) as f64;
     let writes = [1, 2, 4, 7, 14];
     let objects = [5, 6, 8, 9, 10, 11, 12, 13];
@@ -237,10 +224,7 @@ fn the_issue_model_times_each_call_loop_within_the_console_s_spread() {
         (cheapest - fastest - LOOP_GAP).abs() <= 2.0,
         "the cheapest call's loop: CellGov {cheapest:.1}, the console {fastest:.1}",
     );
-    // The replay's object calls name ID 0, which no object carries, so
-    // CellGov answers them ESRCH and times their error path. The console
-    // timed the success path. The table test above pins the success-path
-    // entries of those calls against the console capture.
+    // ID 0 makes the replays measure error paths. The table test pins the console's success paths.
     for (l, &number) in LOOPS.iter().enumerate().take(OBJECT_LOOPS) {
         let (fastest, slowest) = console_cycles(&w, l);
         let cellgov = replay(&call_replay(l), 0).expect("the loop replays");
@@ -250,8 +234,6 @@ fn the_issue_model_times_each_call_loop_within_the_console_s_spread() {
              {fastest:.1} to {slowest:.1}",
         );
     }
-    // The model charges a call by its outcome, so the loops timed above
-    // must take the path the console took: each returned 0.
     for l in [TIME_LOOP, MEMORY_SIZE_LOOP] {
         let r3 = replay_r3(&call_replay(l)).expect("the loop replays");
         assert_eq!(

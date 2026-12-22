@@ -1,8 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_mfvscr_place` console
-//! capture: where in a 128-byte line an `mfvscr`, `li` and store loop
-//! starts, and how many stores end it.
-//!
-//! The probe times 16 loops with `mftb`, five runs each.
+//! Replays the `ppu_issue_mfvscr_place` capture for loop placement and store
+//! count after `mfvscr`. Loop offsets are relative to a 128-byte boundary.
 
 use crate::console_ppu_issue_timing::{
     assert_known_differences, assert_loops_within_band, replay_at, Replay, Seed, Side, ONE_LINE,
@@ -117,13 +114,10 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// side of it.
 const BAND: f64 = 0.06;
 
-/// The loops of 48 `li`, which the model gives fewer cycles than the
-/// console. With an `std` the console takes 100.67 cycles an iteration
-/// on a 128-byte boundary, and 86.81 at 64 bytes past one. With an `stfd`
-/// it takes 106.04 and 106.05. The model gives 80 and 99.
-///
-/// In the `ppu_issue_mffs_far` capture 48 `li` alone take 56.77 cycles an
-/// iteration, and the model gives 49.
+/// Loops with 48 `li` that CellGov times too quickly.
+/// Moving the loop 64 bytes changes the console's `std` time by 14 cycles.
+/// The `stfd` time stays near 106 cycles. The `ppu_issue_mffs_far` capture
+/// shows a similar model shortfall with 48 `li` alone.
 const UNDER: [usize; 4] = [12, 13, 14, 15];
 
 #[test]
@@ -136,8 +130,6 @@ fn each_held_loop_lies_within_the_band() {
 
 #[test]
 fn a_short_loop_costs_the_same_at_each_place_in_its_line() {
-    // Loops 0 to 3 put the `stfd` loop, and loops 4 to 7 the `std` loop,
-    // 0, 32, 64 and 96 bytes past a 128-byte boundary.
     let w = console_words();
     for (who, cycles) in [
         (
@@ -160,8 +152,6 @@ fn a_short_loop_costs_the_same_at_each_place_in_its_line() {
     }
 }
 
-/// The test fails when the model comes within the band of the console.
-/// Then remove the loop from `UNDER`.
 #[test]
 fn each_48_li_loop_is_a_known_difference() {
     let w = console_words();

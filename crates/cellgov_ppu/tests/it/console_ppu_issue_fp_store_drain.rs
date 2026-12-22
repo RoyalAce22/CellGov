@@ -1,9 +1,6 @@
-//! CellGov's PPU timing against the `ppu_issue_fp_store_drain` console
-//! capture: whether a `sync`, `lwsync`, `isync`, `mffs`, `mfvscr` or `sc`
-//! waits longer after an FP store than after a fixed-point store.
-//!
-//! The probe times twenty loops with `mftb`, five runs each. Every store
-//! addresses one data line, which r29 holds.
+//! Replays the `ppu_issue_fp_store_drain` capture for integer and floating-point
+//! store drain before barriers, register reads and syscalls.
+//! All stores use the line in r29.
 
 use crate::console_ppu_issue_timing::{assert_loops_within_band, replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_LWSYNC_CYCLES, PPU_SYNC_CYCLES};
@@ -142,9 +139,8 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// and an `sc`.
 const FP_STORE_EXTRA: [(usize, usize); 3] = [(6, 7), (9, 10), (18, 19)];
 
-/// The cycles an iteration the model's extra for an `stfd` over an `std`
-/// may lie from the console's. The `lwsync` pair's lies 4.0 over, and its
-/// `std` loop's five runs spread from 69.5 to 95.6 cycles.
+/// Allowed error in the extra cycles per iteration for `stfd` over `std`.
+/// The console's `std; lwsync` runs range from 69.5 to 95.6 cycles.
 const EXTRA_GAP: f64 = 4.5;
 
 #[test]
@@ -229,12 +225,10 @@ fn the_bdnz_after_a_barrier_in_its_group_waits_out_the_barrier() {
 const STFS_SYNC: usize = 3;
 const STFD_SYNC: usize = 2;
 
-/// This capture times an `stfs` before a `sync` about 27 cycles slower
-/// than an `stfd` before one, and the model times them alike. Two runs
-/// of the `ppu_issue_fp_store_barrier` probe, each at 11 runs a loop,
-/// time the two stores within 2 cycles of each other.
 #[test]
 fn an_stfs_before_a_sync_is_a_known_difference() {
+    // This capture gives `stfs; sync` a 27-cycle penalty over `stfd; sync`.
+    // Two runs of `ppu_issue_fp_store_barrier` put the forms within 2 cycles.
     let w = console_words();
     let (stfs, stfd) = (cellgov_cycles(STFS_SYNC), cellgov_cycles(STFD_SYNC));
     assert_eq!(stfs, stfd, "the model times the two stores alike");

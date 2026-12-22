@@ -1,15 +1,11 @@
-//! CellGov's PPU timing against the `ppu_issue_vscr_fdiv` console
-//! capture: what an `fdiv` or `fsqrt` costs when an `mtvscr` fence holds
-//! it, and whether fixed-point instructions after it issue past it.
+//! CellGov's PPU timing against the `ppu_issue_vscr_fdiv` console capture.
 //!
-//! The probe times ten loops with `mftb`, five runs each. Every loop
-//! reads f20 = 1.0, f21 = 3.0 and f22 = 2.0, and every vector register it
-//! reads starts zero, so `mtvscr v0` writes a zero VSCR.
+//! The capture times `fdiv` and `fsqrt` after an `mtvscr` fence, with and
+//! without fixed-point instructions.
 
 use crate::console_ppu_issue_timing::{assert_known_differences, replay, Replay, Seed, Side};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_vscr_fdiv";
 
 /// The payload's word 22 when the probe wrote every word.
@@ -18,7 +14,6 @@ const DONE: u64 = 0x5050_5646;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -41,7 +36,6 @@ fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// `body` closed by its `bdnz`.
 fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));
@@ -70,7 +64,6 @@ const SEEDS: [Seed; 3] = [
     Seed::Fpr(22, 0x4000_0000_0000_0000),
 ];
 
-/// Each loop's body, in the probe's order.
 fn bodies() -> [Vec<u32>; 10] {
     let addi16 = ADDI.repeat(4);
     let with16 = |head: &[u32]| [head, &addi16[..]].concat();
@@ -98,19 +91,11 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// The loops the model times above the console:
-///
-/// - an `mtvscr` and one `fdiv`, with and without 16 `addi`;
-/// - an `mtvscr` and one `fsqrt`;
-/// - an `mtvscr`, a `vaddubm`, an `fdiv` and 16 `addi`.
-///
-/// The console adds about 36 cycles to the `fdiv` and about 38 to the
-/// `fsqrt` past the `mtvscr`. The model adds the `mtvscr`'s 42 cycles and
-/// 14 more.
-///
-/// The `fsqrt` loop with 16 `addi` lies inside [`BAND`] only because
-/// two differences cancel: on the console the `addi` add about 23 cycles
-/// after the fenced `fsqrt`, and in the model none.
+/// Loops where CellGov exceeds the console's time.
+/// After `mtvscr`, the console adds about 36 cycles for `fdiv` and 38 for
+/// `fsqrt`. CellGov adds another 14 cycles after the 42-cycle fence.
+/// In the `fsqrt` loop with 16 `addi`, the console spends about 23 cycles
+/// on `addi` after `fsqrt`. In CellGov all 16 issue earlier.
 const FENCED_DIVIDE_DIFFERENCES: [usize; 4] = [1, 2, 6, 9];
 
 /// The share of a loop's fastest console run the model may lie on either

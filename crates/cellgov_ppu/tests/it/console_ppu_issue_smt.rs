@@ -1,20 +1,11 @@
-//! CellGov's PPU timing against the `ppu_issue_smt` console capture.
+//! Replays the `ppu_issue_smt` console capture. The model charges the
+//! two-thread rate even when the replay supplies two runnable siblings.
+//! When the probe creates two siblings, the console capture records only
+//! one running during the timed loops.
 //!
-//! The probe times eight loops with `mftb`, five runs each, alone and
-//! beside busy sibling threads. In each phase with two siblings, one of
-//! them never runs while the timed loop and the other sibling hold the
-//! PPE's two hardware threads, so the timed loop runs at the two-thread
-//! rate. The replay runs each loop beside as many PPU units as the
-//! probe created siblings, and the model charges each running thread the
-//! two-thread rate whatever the count. It holds each loop's cycles an
-//! iteration no more than the capture's resolution below the fastest run
-//! and no farther above it than the slowest run, except the loops
-//! `RESIDUALS` names.
-//!
-//! Loops 2 and 3, a not-taken `bne` paired with an `addi`, are not
-//! replayed. Alone, that loop's fastest run took 41.9, 45.0 and 51.5
-//! cycles an iteration in three captures of three builds, so it does
-//! not answer the same way twice.
+//! The replay skips the two loops that pair a fall-through `bne` with
+//! `addi`. The fastest solo run ranged from 41.9 to 51.5 cycles per
+//! iteration across three builds.
 
 use crate::console_ppu_issue_timing::{
     assert_within_spread_or_residual, replay, replay_of, tick_per, Replay, Seed, BDNZ_8, ONE_LINE,
@@ -100,7 +91,6 @@ const LHA_REPLAY: Replay = Replay {
 #[test]
 fn the_issue_model_times_each_smt_loop_within_the_console_s_spread() {
     let w = console_words();
-    // (loop, the loop it replays, PPU units beside it)
     let loops: [(usize, &Replay, usize); 6] = [
         (0, &LHA_REPLAY, 0),
         (1, &LHA_REPLAY, 1),

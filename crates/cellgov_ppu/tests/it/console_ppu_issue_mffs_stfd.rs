@@ -1,9 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_mffs_stfd` console
-//! capture: how far an `stfd` sits from an `mffs` sets the wait of the
-//! next `mffs`.
-//!
-//! The probe times 20 loops with `mftb`, five runs each. A loop starts on
-//! a 32-byte boundary or 4 bytes past one.
+//! Replays the `ppu_issue_mffs_stfd` capture for the wait of the next `mffs`
+//! as the distance from `stfd` changes. Loop starts differ by one 4-byte word.
 
 use crate::console_ppu_issue_timing::{
     assert_known_differences, assert_loops_within_band, replay_at, Replay, Seed, Side, ONE_LINE,
@@ -110,17 +106,10 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// side of it.
 const BAND: f64 = 0.06;
 
-/// The loops the model does not hold, each with the side of the console
-/// it lies on:
-///
-/// - `mffs; 4 li; stfd` on a 32-byte boundary: the console takes 35.00
-///   cycles an iteration and the model gives 32.
-/// - `mffs; 16 li; stfd` 4 bytes past one: 42.00 and 45.
-/// - `4 li; stfd; mffs` 4 bytes past one: 35.33 and 33.
-///
-/// An `fadd` in place of the `stfd` lies the same way in the
-/// `ppu_issue_mffs_gap` and `ppu_issue_mffs_align` captures. The model
-/// times each `li` after an `mffs` at one cycle, and the console does not.
+/// Loops outside the console band, with the direction of the model error.
+/// With `fadd` in place of `stfd`, the same gaps appear in
+/// `ppu_issue_mffs_gap` and `ppu_issue_mffs_align`. CellGov charges one
+/// cycle for each `li` after `mffs`. The console cost does not scale alike.
 const DIFFERENT: [(usize, Side); 3] = [(6, Side::Under), (11, Side::Over), (17, Side::Under)];
 
 #[test]
@@ -161,8 +150,6 @@ fn an_stfd_waits_longer_paired_with_an_mffs_and_at_an_odd_word() {
     }
 }
 
-/// When the model times a loop within the band of the console, drop the
-/// loop from `DIFFERENT`.
 #[test]
 fn each_other_loop_is_a_known_difference() {
     let w = console_words();

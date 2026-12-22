@@ -15,7 +15,6 @@ const PROBE: &str = "ppu_fixed_point_logic";
 /// The ids of the probe's `cmpdi` cases with a zero immediate.
 const ZERO_IMM_PREFIX: &str = "cmpi_l1_i0_";
 
-/// Guest address of the shadowed word.
 const BASE: u64 = 0x1_0000;
 
 #[test]

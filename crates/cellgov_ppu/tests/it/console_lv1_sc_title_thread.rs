@@ -1,11 +1,6 @@
-//! A thread with no supervisor registers, which runs a title with no
-//! kernel, makes the ten `sc 1` calls of the `lv1_sc_return_registers`
-//! console capture through the runtime's hypervisor.
-//!
-//! At 4.93 each call leaves r0, r3, r11, r12, CR, XER, LR and CTR as the
-//! reference console's lv1 leaves them. At a firmware with no live table,
-//! and with no firmware, a call that needs that table stops the run with
-//! a named refusal.
+//! Replays `lv1_sc_return_registers` on a title thread without supervisor registers or a kernel.
+//! The 4.93 run checks its register values against the console capture.
+//! A call that requires an unavailable hypercall table stops with a named refusal.
 
 use cellgov_lv1::HypercallRefusal;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -75,10 +70,8 @@ fn console_cases() -> Vec<ConsoleCase> {
         .collect()
 }
 
-/// A runtime whose hypervisor answers for `firmware`, with one thread
-/// with no supervisor registers at the `sc 1`. The thread holds the
-/// console probe's marks and CR for case `case`, `number` in r11 and
-/// `xer` in XER.
+/// Creates a runtime for `firmware` with a thread at `sc 1`.
+/// The thread has no supervisor registers and uses the probe's input register values.
 fn runtime(
     firmware: Option<&str>,
     number: u64,

@@ -1,17 +1,11 @@
-//! CellGov's PPU timing against the `ppu_issue_stall_pending` console
-//! capture: a touch, a flush and a store-back, each with a load after
-//! it, and an `mtvscr` with a `vaddubm` after it, alone and beside a
-//! sibling of dependent `fdiv`.
+//! Replays the `ppu_issue_stall_pending` console capture. Each loop runs
+//! alone and beside a sibling of dependent `fdiv`.
 //!
-//! The sibling's divides stall the shared issue point back to back, and
-//! the model holds each of the loop's dispatch groups the divide window
-//! past the one before. Beside the sibling the console's runs of one loop
-//! spread several-fold. The capture therefore does not settle whether the
-//! divide window delays these:
-//!
-//! - a touched line's arrival;
-//! - the fence an `mtvscr` sets;
-//! - a line's busy time.
+//! The model spaces the loop's dispatch groups by at least the divide
+//! window. The console spread leaves three effects of that window unresolved:
+//! - the arrival of a touched line;
+//! - the `mtvscr` fence;
+//! - the time that a line stays busy.
 
 use crate::console_ppu_issue_sibling_rate::SIBLINGS;
 use crate::console_ppu_issue_stall_kinds::SPAN_BAND;
@@ -151,7 +145,6 @@ fn sibling(name: &str) -> &'static Sibling {
         .1
 }
 
-/// The sibling's phase.
 const FDIV: usize = 1;
 
 /// Loop `chain`'s cycles an iteration in CellGov: alone in phase 0,
@@ -212,8 +205,6 @@ fn beside_the_sibling_each_loop_lies_within_its_runs() {
     }
 }
 
-/// The test fails when the model comes within the band of the console.
-/// Then move the loop into the held set.
 #[test]
 fn alone_each_other_loop_is_a_known_difference() {
     let w = console_words();

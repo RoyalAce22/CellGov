@@ -1,11 +1,5 @@
-//! A thread with no supervisor registers runs the seven cases of the
-//! `lv1_sc_unit_use` console capture in order: each case uses the
-//! floating-point unit, both units, or neither, or sleeps first, then
-//! makes an `sc 1` with number 74.
-//!
-//! At 4.93 each call leaves r3 and r12 as the reference console's lv1
-//! leaves them: r12 holds MSR\[FP\] and MSR\[VXU\] after the thread used
-//! each unit, and holds neither after the thread wakes from a sleep.
+//! Replays `lv1_sc_unit_use` on a thread without supervisor registers.
+//! The 4.93 capture supplies r3 and r12, including the FP and VXU flags after unit use and sleep.
 
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::PpuExecutionUnit;
@@ -73,11 +67,8 @@ const fn mr(ra: u32, rs: u32) -> u32 {
     0x7C00_0378 | rs << 21 | ra << 16 | rs << 11
 }
 
-/// The words of the cases in order, then `b .`, and the address of the
-/// `b .`.
-///
-/// After each case's `sc 1`, case `i` copies r12 to GPR `SAVE_R12 + i`
-/// and r3 to GPR `SAVE_R12 + 7 + i`.
+/// Returns the program words and the address of the final `b .`.
+/// Case `i` saves r12 at GPR `SAVE_R12 + i` and r3 seven registers higher.
 fn program(cases: &[ConsoleCase]) -> (Vec<u32>, u64) {
     let mut words = Vec::new();
     for (i, case) in (0u32..).zip(cases) {

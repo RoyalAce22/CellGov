@@ -1,31 +1,14 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_hit_count` console
-//! capture. The capture times a chase through memory in line order. L
-//! loads the four hit-buffer lines of the load's L1 set and waits for
-//! them. T is a touch of the line the next load reads, S(n) is n touches
-//! that miss the L1 in that set, and Hk is a touch of hit-buffer line k:
+//! Checks the `ppu_issue_touch_hit_count` console capture for the effects
+//! of L1 hits on touch pressure. The initial loads fill the four ways of
+//! the set. Once a pass adds a fifth line, each initial miss removes the
+//! line that the next load needs.
 //!
-//! - loops 0 to 3: L, T, then nothing, S(3), S(6) or S(7), the load;
-//! - loop 4: L, S(3), the load;
-//! - loops 5 to 8: L, T, then H3 and S(6), H3 H2 H1 and S(3), H3 H2 H1
-//!   and S(4), or H3 H2 H1 alone, the load;
-//! - loop 9: L, T, seven touches of H3, H2 and H1 in turn, the load;
-//! - loop 10: L, T, S(1), six touches of H3, the load;
-//! - loops 11 and 12: L, T, S(3), then H0 to H3 or H0 to H2, the load;
-//! - loops 13 to 17: L, T, then S(3), S(6), H3 and S(5), H3 H2 H1 and
-//!   S(3), or S(3) and H0 H1 H2, then a second T, the load.
+//! A touch of the load's line leaves the last three hit-buffer ways free
+//! of reloads. After that touch and three misses in the same set, the
+//! reloads take each way of the set.
 //!
-//! After T, no reload takes the ways of H1, H2 and H3. After T and
-//! S(3), the reloads take each way of the set.
-//!
-//! A load that misses the L1 drops the line in the way it takes at once.
-//! So after a pass that brings a fifth line to the set, each of L's
-//! misses drops the next line that L loads. In loop 0, L adds about 240
-//! cycles.
-//!
-//! The tests do not assert how close loops 14 and 15 are. CellGov is
-//! 10% and 11% faster in them. Each ends in a second T, after 8 and 7
-//! touches that count. The `ppu_issue_touch_again` capture times the
-//! same bodies 9 times each, and CellGov is within 3% of it there.
+//! Loops 14 and 15 are outside the checks. CellGov runs them 10% and 11%
+//! faster than this capture and within 3% of `ppu_issue_touch_again`.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use crate::console_ppu_issue_touch_set_pressure::{
@@ -34,10 +17,8 @@ use crate::console_ppu_issue_touch_set_pressure::{
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_hit_count";
 
-/// The loops the capture times.
 const LOOPS: usize = 18;
 
 /// The payload's last word when the probe wrote every word.
@@ -48,7 +29,6 @@ const ITERATIONS_LOG2: u32 = 12;
 
 /// `dcbt 0, r4`: the line the next load reads.
 const T: u32 = 0x7c00_222c;
-/// `ori 0, 0, 0`.
 const NOP: u32 = 0x6000_0000;
 /// `rlwinm r22, r4, 0, 19, 24`, `add r22, r22, r21`: the hit buffer's
 /// first line in the L1 set of r4's line.
@@ -79,7 +59,6 @@ const SEEDS: &[Seed] = &[
     Seed::Gpr(25, 24576),
 ];
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -100,12 +79,11 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Loop `k`'s fastest run, in core cycles a load.
+/// Fastest console run in core cycles per load.
 fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// The prologue and `n` touches of conflict-buffer lines in r4's L1 set.
 fn same(n: usize) -> Vec<u32> {
     let mut w = vec![SET_BITS, GROUP_BITS, IN_GROUP, IN_BUFFER];
     for _ in 0..n {
@@ -114,12 +92,11 @@ fn same(n: usize) -> Vec<u32> {
     w
 }
 
-/// Touches of the hit buffer's lines `ks` in r4's set, in order.
 fn hits(ks: &[usize]) -> Vec<u32> {
     ks.iter().map(|&k| H[k]).collect()
 }
 
-/// Loop `k`'s body after L, in the probe's order.
+/// Loop bodies after the four initial loads, in console payload order.
 fn pass(k: usize) -> Vec<u32> {
     let early = hits(&[3, 2, 1]);
     match k {
@@ -140,12 +117,11 @@ fn pass(k: usize) -> Vec<u32> {
     }
 }
 
-/// Loop `k`'s body, in the probe's order.
+/// Loop bodies in console payload order.
 fn body(k: usize) -> Vec<u32> {
     [&HIT_SET[..], &HIT_LOADS, &pass(k)].concat()
 }
 
-/// CellGov's cycles a load for loop `k`.
 fn cellgov_cycles(k: usize) -> f64 {
     let r = Replay {
         loop_index: k,
@@ -155,34 +131,29 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// The loop with 8 touches that miss, and no hit: L, T and S(7).
+/// Control loop with eight touches that miss in L1.
 const FREED: usize = 3;
 
 /// The loops with 8 touches, some of which hit the L1.
 const EIGHT_WITH_HITS: [usize; 6] = [5, 7, 11, 15, 16, 17];
 
-/// The cycles a load that waits for later reloads takes at least above
-/// the freed loop: two reloads of an L2-held line, which the
-/// `ppu_issue_touch_set_pressure` capture times at about 48 cycles each.
+/// Minimum extra load cycles when later reloads hold the load. The
+/// `ppu_issue_touch_set_pressure` capture measures one L2-held reload at
+/// about 48 cycles. The check requires more than two reloads' worth.
 const WAIT_MARGIN: f64 = 96.0;
 
 /// The loops whose cycles CellGov replays within the chase spread.
 const WITHIN_SPREAD: [usize; 14] = [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 16, 17];
 
-/// The most those loops lie from the console's fastest run, as a share of
-/// it. CellGov is within 5.1% of the console in them.
+/// Relative tolerance based on the fastest console run. The largest
+/// observed difference is 5.1%.
 const WITHIN_SPREAD_GAP: f64 = 0.06;
 
-/// The loops that CellGov runs faster than the console by more than
-/// [`WITHIN_SPREAD_GAP`], each with the largest share of the console's
-/// fastest run that it may lie below:
-/// - loop 0: L, T, the load;
-/// - loop 8: L, T, H3 H2 H1, the load.
+/// Relative residual bounds below the fastest console run.
 ///
-/// In both, the load waits for the line of T no longer than its own trip
-/// with the ERAT holding its block. A touch and then a load take about
-/// 420 cycles a load in the `ppu_issue_touch_reload` capture, so L adds
-/// about 240 on the console. It adds about 200 in CellGov.
+/// The `ppu_issue_touch_reload` capture measures about 420 cycles for a
+/// touch followed by a load. The initial loads here add about 240 cycles
+/// on the console and 200 in CellGov.
 const BELOW: [(usize, f64); 2] = [(0, 0.065), (8, 0.085)];
 
 #[test]

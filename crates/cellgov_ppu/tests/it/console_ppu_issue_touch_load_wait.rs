@@ -1,25 +1,13 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_load_wait` console
-//! capture. Each loop loads an L1-held line H, sends touches, and loads
-//! again:
-//!
-//! - loops 0 to 5: no touch, or a touch of a memory line in another set
-//!   and 0, 1, 2, 4 or 8 independent `addi`, then a load of H;
-//! - loops 6 and 7: no touch or that touch, then a load of an L2 line;
-//! - loops 8 and 9: no touch or that touch, then the multiply chain;
-//! - loop 10: a touch of an L2 line in another set, then a load of H;
-//! - loops 11 to 14: eight touches of memory lines in other sets, with an
-//!   `addi` between each touch's address and the next or with none, each
-//!   beside the loop with `nop` for the touches;
-//! - loop 15: a touch of a memory line in H's set, then a load of H.
+//! Checks the `ppu_issue_touch_load_wait` console capture for the effect
+//! of cache touches on later L1 and L2 hits. Multiply-only controls
+//! measure touch cost without a later load.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use crate::console_ppu_issue_touch_reload::{assert_within, IN_ORDER_CHASE_GAP};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_load_wait";
 
-/// The loops the capture times.
 const LOOPS: usize = 16;
 
 /// The payload's last word when the probe wrote every word.
@@ -33,11 +21,8 @@ const P: [u32; 2] = [0xe96c_1000, 0x7d8a_5a14];
 /// `ldx r11, r12, r14`, `add r12, r10, r11`, `addi r14, r14, 8192`,
 /// `rlwinm r14, r14, 0, 14, 31`: the next L2-held line.
 const Q: [u32; 4] = [0x7d6c_702a, 0x7d8a_5a14, 0x39ce_2000, 0x55ce_03be];
-/// `dcbt r28, r27`.
 const DCBT_O: u32 = 0x7c1c_da2c;
-/// `addi r27, r27, 256`.
 const NEXT_O: u32 = 0x3b7b_0100;
-/// `rlwinm r27, r27, 0, 10, 31`.
 const WRAP_O: u32 = 0x577b_02be;
 /// `dcbt r12, r29`, `addi r29, r29, 8192`, `rlwinm r29, r29, 0, 14, 31`:
 /// the next L2-held line of the touched ring.
@@ -45,20 +30,15 @@ const TL: [u32; 3] = [0x7c0c_ea2c, 0x3bbd_2000, 0x57bd_03be];
 /// `dcbt r24, r25`, `addis r25, r25, 1`, `rlwinm r25, r25, 0, 9, 31`:
 /// a memory line in H's L1 set.
 const TS: [u32; 3] = [0x7c18_ca2c, 0x3f39_0001, 0x5739_027e];
-/// `addi r9, r8, 1`.
 const INDEPENDENT: u32 = 0x3928_0001;
-/// `add r26, r28, r27`.
 const OI8_BASE: u32 = 0x7f5c_da14;
 /// `dcbt r26, r16`; the touch of `r26 + r(16 + k)` adds `k << 11`.
 const DCBT_OI: u32 = 0x7c1a_822c;
-/// `addi r27, r27, 2048`.
 const NEXT_OI: u32 = 0x3b7b_0800;
 /// `mulld r12, r12, r15`, with r15 = 1.
 const MULLD: u32 = 0x7d8c_79d2;
-/// `ori 0, 0, 0`.
 const NOP: u32 = 0x6000_0000;
 
-/// Where the replay places the probe's three buffers.
 const A: u64 = 0x80_0000;
 const O: u64 = 0x100_0000;
 const S: u64 = 0x200_0000;
@@ -86,7 +66,6 @@ const SEEDS: &[Seed] = &[
     Seed::Ring(30, S, 0x90_0000, false),
 ];
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -108,19 +87,18 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Loop `k`'s fastest run, in core cycles an iteration.
+/// Fastest console run in core cycles per iteration.
 fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// `body` closed by its `bdnz`.
 fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));
     Box::leak(words.into_boxed_slice())
 }
 
-/// Loop `k`'s body, in the probe's order.
+/// Loop bodies in console payload order.
 fn body(k: usize) -> Vec<u32> {
     let to = [DCBT_O, NEXT_O, WRAP_O];
     let tn = [NOP, NEXT_O, WRAP_O];
@@ -156,7 +134,6 @@ fn body(k: usize) -> Vec<u32> {
     }
 }
 
-/// CellGov's cycles an iteration for loop `k`.
 fn cellgov_cycles(k: usize) -> f64 {
     let r = Replay {
         loop_index: k,
@@ -166,12 +143,10 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// The loops with one touch in another set, each beside its loop with no
-/// touch: an L1 hit after 0, 1, 2, 4 or 8 independent instructions, an
-/// L2 hit, and the multiply chain with no load.
+/// Pairs each single-touch loop in another set with its control.
 const OTHER_SET: [(usize, usize); 7] = [(0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (6, 7), (8, 9)];
 
-/// The most cycles a touch in another set may add to a pass.
+/// Allowed cost of a touch in another set, in cycles per iteration.
 const OTHER_SET_MARGIN: f64 = 10.0;
 
 #[test]
@@ -195,18 +170,12 @@ fn a_load_after_a_memory_touch_in_another_set_waits_for_nothing() {
     }
 }
 
-/// The loops with at most one touch, which CellGov replays within the
-/// chase spread.
 const WITHIN_SPREAD: [usize; 14] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15];
 
-/// The loops with eight touches of memory lines in a row.
-///
-/// They have their own test because the 16 replays together take the
-/// test past its time budget.
-///
-/// Each has the gap it measures, as a share of the console's fastest run:
-/// CellGov is 2.0% under the console in loop 12 and 8.4% under it in loop
-/// 14, which has an `addi` between the touches.
+/// Eight-touch loops and their relative gaps from the fastest console run.
+/// Running all 16 replays in one test exceeds the time budget. CellGov
+/// is 2.0% faster in loop 12 and 8.4% faster in loop 14, which inserts
+/// `addi` instructions between touches.
 const EIGHT_TOUCHES: [(usize, f64); 2] = [(12, 0.03), (14, 0.09)];
 
 #[test]

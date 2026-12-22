@@ -1,11 +1,7 @@
-//! CellGov's PPU timing against the `ppu_issue_sibling` console capture:
-//! what each timed chain costs the sibling thread beside it.
-//!
-//! The probe's sibling runs one instruction class in a loop of 32
-//! instructions that loads a stop flag and counts its rounds in memory,
-//! with no time-base read. The capture holds its round count while the
-//! main thread sleeps and again while each of five chains runs. The
-//! replay runs the same loop words as the sibling.
+//! Replays the `ppu_issue_sibling` console capture to measure sibling
+//! throughput beside five timed chains. The sibling counts its rounds
+//! without a time-base read. The capture records the count while the
+//! main thread sleeps and while each chain runs.
 
 use crate::console_ppu_issue_shared::eight;
 use crate::console_ppu_issue_timing::{
@@ -352,7 +348,6 @@ fn each_sibling_s_loop_alone_runs_near_the_console() {
 #[test]
 fn each_sibling_keeps_its_console_share_of_its_rate_beside_each_chain() {
     let w = console_words();
-    // Each sibling's replays on a thread of their own, joined in order.
     let rows: Vec<_> = std::thread::scope(|scope| {
         let threads: Vec<_> = SIBLINGS
             .iter()
@@ -384,8 +379,6 @@ fn each_sibling_keeps_its_console_share_of_its_rate_beside_each_chain() {
     assert_eq!(rows.len(), PHASES * CHAINS);
     let mut residuals = 0;
     for &(sibling, chain, cellgov, console) in &rows {
-        // The slowdown: the sibling's cycles a round beside the chain over
-        // its cycles alone, the inverse of the share it keeps.
         let off = (console / cellgov - 1.0).abs();
         if RESIDUALS.contains(&(sibling, chain)) {
             residuals += 1;

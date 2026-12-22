@@ -1,9 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_store_drain_distance`
-//! console capture: how long a drain after a store waits for it, by the
-//! store's form and by the distance between them.
-//!
-//! The probe times twenty-six loops with `mftb`, five runs each. Every
-//! store addresses one data line, which r29 holds.
+//! Checks the `ppu_issue_store_drain_distance` console capture for the
+//! wait between a store and a drain. Every store uses the line in r29.
 
 use crate::console_ppu_issue_timing::{
     assert_known_differences, assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
@@ -11,10 +7,8 @@ use crate::console_ppu_issue_timing::{
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_store_drain_distance";
 
-/// The loops the probe times.
 const LOOPS: usize = 26;
 
 /// The payload's word 54 when the probe wrote every word.
@@ -23,7 +17,6 @@ const DONE: u64 = 0x5050_5344;
 /// log2 of each loop's iterations on the console: the probe's `ITER`.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -44,32 +37,21 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Loop `k`'s fastest run, in core cycles an iteration.
+/// Fastest console run in core cycles per iteration.
 fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// `std r14, 0(r29)`.
 const STD: u32 = 0xf9dd_0000;
-/// `std r14, 8(r29)`.
 const STD_8: u32 = 0xf9dd_0008;
-/// `stw r14, 0(r29)`.
 const STW: u32 = 0x91dd_0000;
-/// `stb r14, 0(r29)`.
 const STB: u32 = 0x99dd_0000;
-/// `stfd f14, 0(r29)`.
 const STFD: u32 = 0xd9dd_0000;
-/// `stfs f14, 0(r29)`.
 const STFS: u32 = 0xd1dd_0000;
-/// `stfiwx f14, 0, r29`.
 const STFIWX: u32 = 0x7dc0_efae;
-/// `stvx v1, 0, r29`.
 const STVX: u32 = 0x7c20_e9ce;
-/// `mfvscr v3`.
 const MFVSCR: u32 = 0x1060_0604;
-/// `mffs f0`.
 const MFFS: u32 = 0xfc00_048e;
-/// `li r3, 1` to `li r10, 1`.
 const LI: [u32; 8] = [
     0x3860_0001,
     0x3880_0001,
@@ -81,7 +63,6 @@ const LI: [u32; 8] = [
     0x3940_0001,
 ];
 
-/// `body` closed by its `bdnz`.
 fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     let back = (4 * words.len() as u32).wrapping_neg() & 0xfffc;
@@ -89,7 +70,6 @@ fn looped(body: &[u32]) -> &'static [u32] {
     Box::leak(words.into_boxed_slice())
 }
 
-/// `n` `li`, cycling r3 to r10.
 fn li(n: usize) -> Vec<u32> {
     LI.iter().copied().cycle().take(n).collect()
 }
@@ -98,7 +78,7 @@ fn body(parts: &[&[u32]]) -> Vec<u32> {
     parts.concat()
 }
 
-/// Each loop's body before its `bdnz`, in the probe's order.
+/// Loop bodies in console payload order.
 fn bodies() -> [Vec<u32>; LOOPS] {
     let (li4, li8, li16, li32, li48) = (li(4), li(8), li(16), li(32), li(48));
     let held = |rest: &[u32]| body(&[&[MFVSCR], &li16, rest]);
@@ -132,18 +112,15 @@ fn bodies() -> [Vec<u32>; LOOPS] {
     ]
 }
 
-/// No sibling: each loop replays alone.
 const ALONE: Sibling = Sibling {
     words: &[],
     seeds: &[],
 };
 
-/// Iterations each replay times, after as many that warm it. Each loop
-/// gives the same cycles at 8 as at 512, and 512 takes the tests past
-/// their time budget. At 4 most loops still give other cycles.
+/// Each replay phase uses 8 iterations. Most loops need more than 4 to
+/// settle, and 512 iterations give the same result at greater test cost.
 const REPLAY_ITERATIONS: u64 = 8;
 
-/// CellGov's cycles an iteration for loop `k`.
 fn cellgov_cycles(k: usize) -> f64 {
     let r = Replay {
         loop_index: k,
@@ -153,19 +130,13 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay_beside_for(&r, 0, &ALONE, REPLAY_ITERATIONS).expect("the loop replays")
 }
 
-/// The share of a loop's fastest console run the model may lie on either
-/// side of it.
+/// Relative tolerance based on the fastest console run.
 const BAND: f64 = 0.06;
 
-/// The loops the model does not hold: 16 or 32 `li`, an `stfd` and an
-/// `mffs`. The console takes 42.00 cycles an iteration for both, and the
-/// model gives 46 and 62.
-///
-/// The model times the `li` after the older `mffs` at one cycle each,
-/// and the next `mffs` waits `PPU_MFFS_VSU_COMPLETE_CYCLES` past the
-/// `stfd`. In the `ppu_issue_mffs_gap` and `ppu_issue_mffs_far` captures
-/// an `fadd` in place of the `stfd` takes the same 42.00 cycles an
-/// iteration, with 16, 24 or 32 `li`.
+/// Loops above the console band, with `stfd` and `mffs` after 16 or 32 `li`.
+/// The console takes 42 cycles either way. CellGov takes 46 and 62 cycles.
+/// The `ppu_issue_mffs_gap` and `ppu_issue_mffs_far` captures also measure
+/// 42 cycles with `fadd` in place of `stfd` and 16, 24 or 32 `li`.
 const OVER: [usize; 2] = [19, 22];
 
 #[test]
@@ -175,8 +146,6 @@ fn each_loop_lies_within_the_band() {
     assert_loops_within_band(held, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }
 
-/// When the model times a loop within the band of the console, drop the
-/// loop from `OVER`.
 #[test]
 fn each_far_stfd_before_an_mffs_is_a_known_difference() {
     let w = console_words();
@@ -186,9 +155,6 @@ fn each_far_stfd_before_an_mffs_is_a_known_difference() {
 
 #[test]
 fn an_mfvscr_waits_for_an_older_store_by_its_register_file() {
-    // The fixed-point, vector and floating-point stores at the end of the
-    // held work each cost the next `mfvscr` more, in that order, on the
-    // console and in the model.
     let w = console_words();
     let order = |cycles: &dyn Fn(usize) -> f64| {
         let (fixed, vector, float) = (cycles(0), cycles(6), cycles(3));

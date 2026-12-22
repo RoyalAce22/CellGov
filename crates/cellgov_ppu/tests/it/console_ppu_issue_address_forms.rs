@@ -1,19 +1,7 @@
-//! CellGov's PPU timing against the `ppu_issue_address_forms` and
-//! `ppu_issue_address_flush` console captures. Each even loop runs an
-//! `addi r12, r12, 0` and then an access to `0(r12)`, so the access waits
-//! for the `addi`. The odd loop after it makes the same access to
-//! `0(r16)`, which does not wait.
-//!
-//! - `ppu_issue_address_forms`: each loop is eight such pairs. A `dcbt`,
-//!   `dcbtst`, `stfd`, `lwz`, `lvx` or `stvx` that waits for the `addi`
-//!   takes 6.13 cycles a pair, as an `ld` or an `std` does in the
-//!   `ppu_issue_miss_chain` capture. An `lfd` that waits takes 6.89. A
-//!   `dcbf`, `dcbst` or `dcbz` loop takes the same cycles with and without
-//!   the wait: the operation's own work bounds it.
-//! - `ppu_issue_address_flush`: each loop is one pair, then a chain of
-//!   128 dependent `addi` that outlasts a `dcbf`, `dcbst` or `dcbz`. The
-//!   pass that waits takes 262 cycles, and the pass that does not wait
-//!   takes 257.
+//! Checks dependent and independent address generation against `ppu_issue_address_forms`
+//! and `ppu_issue_address_flush`. In `ppu_issue_address_forms`, six dependent cases
+//! match the 6.13 cycles per pair of `ld` and `std` in `ppu_issue_miss_chain`.
+//! The flush loops extend the dependent `addi` chain past the cache operation's latency.
 
 use crate::console_ppu_issue_timing::{replay_warmed_for, Replay, Seed};
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CACHE_LINE_BYTES, PPU_CYCLES_PER_TB_TICK};
@@ -44,15 +32,11 @@ struct Capture {
     asserted: &'static [usize],
 }
 
-/// The captures, sorted by probe name.
-///
-/// The test leaves out these loops of `ppu_issue_address_forms`:
-/// - loop 10: the model gives an `lfd` that waits 6.13 cycles a pair,
-///   and the console takes 6.89;
-/// - the `dcbf`, `dcbst` and `dcbz` loops, which the work of the
-///   operation bounds;
-/// - the odd loops. On the console an access that does not wait still
-///   costs 2.09 to 3.88 cycles a pair, and the model gives 2.
+/// Capture cases and their timing expectations, sorted by probe name.
+/// The test excludes three groups from `ppu_issue_address_forms`:
+/// - The dependent `lfd` takes 6.89 cycles per pair on console and 6.13 in the model.
+/// - The cache operation bounds each `dcbf`, `dcbst`, and `dcbz` loop.
+/// - Independent accesses take 2.09 to 3.88 cycles per pair on console and 2 in the model.
 const CAPTURES: [Capture; 2] = [
     Capture {
         probe: "ppu_issue_address_flush",
@@ -87,8 +71,7 @@ const CAPTURES: [Capture; 2] = [
     },
 ];
 
-/// The passes a replay runs before it times any. A `dcbt` loop reaches its
-/// steady state within them.
+/// Warm-up passes, enough for a `dcbt` loop to reach steady state.
 const WARM: u64 = 128;
 
 /// The passes a replay times.
@@ -159,8 +142,7 @@ fn cellgov_cycles(c: &Capture, k: usize) -> f64 {
     replay_warmed_for(&r, WARM, TIMED).expect("the loop replays")
 }
 
-/// The most an asserted loop lies from the console's fastest run, as a
-/// share of it.
+/// Maximum relative difference from the fastest console run.
 const GAP: f64 = 0.01;
 
 #[test]

@@ -1,10 +1,7 @@
 //! CellGov's PPU timing against the `ppu_issue_units` console capture.
 //!
-//! The probe times seven FXU, FP and load chains on the main thread,
-//! alone and beside a sibling thread of dependent `divd`, dependent or
-//! independent `fdiv`, microcoded `lha`, dependent `fadd` or dependent
-//! `mulld`. The replay runs each chain beside one PPU unit that runs the
-//! sibling's loop.
+//! The capture compares FXU, FP, and load chains on the main thread
+//! with and without work on the sibling thread.
 
 use crate::console_ppu_issue_shared::{c_round, eight, round_seeds};
 use crate::console_ppu_issue_timing::{
@@ -12,7 +9,6 @@ use crate::console_ppu_issue_timing::{
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_units";
 
 /// Each timed loop's iterations on the console, from the probe's header.
@@ -33,7 +29,6 @@ const CHAINS: usize = 7;
 /// The siblings, phases 1 to 6.
 const PHASES: usize = 6;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
@@ -252,25 +247,17 @@ fn rows() -> Vec<Row> {
 /// from it, for a cell whose console runs spread over less.
 const TOLERANCE: f64 = 0.20;
 
-/// The cells the model times outside both the console's spread and
-/// [`TOLERANCE`], as (sibling, chain):
+/// Pairs of sibling and chain outside both the console's spread and [`TOLERANCE`].
 ///
-/// - Three chains beside microcoded `lha`, which the model times 21% to
-///   33% slow. Beside `lha` each instruction of an FXU or load chain
-///   waits 7.1 to 9.5 cycles in this capture, each `add` 7.4 to 10.2 in
-///   `ppu_issue_layout`, and each FXU or load instruction 12.5 to 14.4 in
-///   `ppu_issue_shared`. The model caps that stall at 10 cycles.
-/// - Four chains beside dependent `mulld`, which the model times 24% to
-///   36% fast. Beside `mulld` each `addi` waits about 8 cycles here and
-///   about 6 in `ppu_issue_shared`, and each `add` about 6 in
-///   `ppu_issue_layout`.
-/// - Three chains beside dependent or independent `fdiv`, which the model
-///   times 21% to 28% fast. The sibling runs its divides in a C loop that
-///   waits for its last divide each round ([`c_round`]). Beside that
-///   sibling the console's cost of one chain moves with the probe, as the
-///   `ppu_issue_shared` residuals in `console_ppu_issue_shared` record.
-///   Here the dependent `add` chain beside dependent `fdiv` takes 132
-///   cycles an iteration, and 104 in the model.
+/// The `lha` sibling stalls FXU and load instructions by 7.1 to 9.5 cycles
+/// here, 7.4 to 10.2 in `ppu_issue_layout`, and 12.5 to 14.4 in
+/// `ppu_issue_shared`. CellGov caps this stall at 10 cycles.
+///
+/// The `mulld` sibling stalls `addi` by about eight cycles here and six
+/// in `ppu_issue_shared`. It stalls `add` by about six in `ppu_issue_layout`.
+///
+/// The `fdiv` sibling waits for its final divide each round ([`c_round`]).
+/// See `console_ppu_issue_shared` for variation across captures.
 const RESIDUALS: [(&str, &str); 10] = [
     ("lha", "addi"),
     ("lha", "ld"),
@@ -301,9 +288,8 @@ fn the_issue_model_times_each_chain_beside_each_sibling_near_the_console() {
 
 #[test]
 fn beside_microcode_or_multiplies_an_fp_chain_loses_less_than_an_fxu_chain() {
-    // Cycles each instruction of the dependent add and fadd chains loses
-    // beside the sibling, on the console and in the model. Beside lha and
-    // mulld the fadd loses less; beside divd and fdiv about as much.
+    // Compare per-instruction stalls for the dependent `add` and `fadd` chains.
+    // The `lha` and `mulld` siblings stall `fadd` less than `add`.
     let w = console_words();
     let per = |p: usize, c: usize, n: f64| {
         let console = (console_cycles(&w, p + 1, c).2 - console_cycles(&w, 0, c).2) / n;
@@ -338,9 +324,8 @@ fn beside_microcode_or_multiplies_an_fp_chain_loses_less_than_an_fxu_chain() {
 
 #[test]
 fn a_dependent_fadd_with_an_addi_after_each_waits_both_stalls_beside_a_divide() {
-    // The fadd chain alone takes its latencies with each addi hidden
-    // between. Beside fdiv the console gives every instruction the
-    // stall, the addi's included, on top of the fadd's latency.
+    // The lone `fadd` chain hides `addi` between operations. Beside `fdiv`,
+    // the console stalls both instructions.
     let w = console_words();
     let fdiv = 1;
     let (fastest, slowest, mean) = console_cycles(&w, fdiv + 1, 6);

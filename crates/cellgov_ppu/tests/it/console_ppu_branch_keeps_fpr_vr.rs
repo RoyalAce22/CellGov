@@ -1,6 +1,4 @@
-//! CellGov's branches against the `ppu_branch_keeps_fpr_vr` console
-//! capture: a taken b, bc, bdnz, bl, bcl, bctr, bctrl or blr keeps the
-//! FPRs, the VRs and the FPSCR.
+//! Checks FPR, VR, and FPSCR preservation across taken branches against `ppu_branch_keeps_fpr_vr`.
 
 use crate::console_cases::assert_branch_probe_matches;
 

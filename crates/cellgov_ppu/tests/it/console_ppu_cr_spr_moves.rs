@@ -1,6 +1,4 @@
-//! CellGov's condition-register logical instructions and moves, and its
-//! special-purpose register moves, against their console captures, case
-//! by case through the differential harness.
+//! Checks condition-register and special-purpose register instructions against console captures.
 
 use crate::console_cases::assert_probe_matches;
 

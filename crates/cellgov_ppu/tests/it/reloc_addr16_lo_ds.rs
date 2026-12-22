@@ -70,11 +70,6 @@ fn read_u16(mem: &GuestMemory, addr: u64) -> u16 {
 
 #[test]
 fn lo_ds_aligned_value_passes_through() {
-    // Probes both masks: prefill = 0xFFFF (so existing & 0x0003 ==
-    // 0x0003), value low-16 = 0x1234 (so value & 0xFFFC == 0x1234,
-    // already DS-aligned). Expected: 0x1234 | 0x0003 = 0x1237.
-    // Catches missing/swapped mask, value-vs-existing flip, and
-    // any "no mask, just overwrite" regression in one assertion.
     let mut mem = fresh_memory();
     let parsed = parsed_with_lo_ds(0x100, 0x1234, 0xFFFF);
     let _ = load_prx(&parsed, &mut mem, BASE).expect("load");
@@ -88,10 +83,7 @@ fn lo_ds_preserves_xo_subfield_of_target() {
     // signed quantity. Bits 30:31 of the halfword carry the DS-form
     // XO subfield (the instruction's secondary opcode -- e.g. ld
     // is XO = 0b00, lwa is XO = 0b10, ldu is XO = 0b01).
-    // The relocation must keep those bits intact while writing the
-    // upper 14 bits from the value.
     let mut mem = fresh_memory();
-    // XO = 0b01 (ldu).
     let parsed = parsed_with_lo_ds(0x200, 0x1234, 0xAAA1);
     let _ = load_prx(&parsed, &mut mem, BASE).expect("load");
     assert_eq!(read_u16(&mem, BASE + TEXT_VADDR + 0x200), 0x1235);
@@ -99,8 +91,6 @@ fn lo_ds_preserves_xo_subfield_of_target() {
 
 #[test]
 fn lo_ds_preserves_xo_subfield_for_lwa_pattern() {
-    // XO = 0b10 (lwa). Exercises the full 2-bit XO preservation
-    // mask, not just the LSB.
     let mut mem = fresh_memory();
     let parsed = parsed_with_lo_ds(0x400, 0x5678, 0xBBB2);
     let _ = load_prx(&parsed, &mut mem, BASE).expect("load");
@@ -112,8 +102,7 @@ fn lo_ds_preserves_xo_subfield_when_both_bits_set() {
     // XO = 0b11 is reserved by the DS-form opcode tables
     // ([PPC-Book1 p:194 s:Appendix I] tables 14-15): opcode-58
     // uses XO {0=ld, 1=ldu, 2=lwa}, opcode-62 uses XO {0=std,
-    // 1=stdu}. This test exercises the 2-bit preservation mask
-    // in full, not a real instruction.
+    // 1=stdu}. This synthetic target exercises preservation of both XO bits.
     let mut mem = fresh_memory();
     let parsed = parsed_with_lo_ds(0x600, 0x4444, 0xCCC3);
     let _ = load_prx(&parsed, &mut mem, BASE).expect("load");
@@ -122,9 +111,6 @@ fn lo_ds_preserves_xo_subfield_when_both_bits_set() {
 
 #[test]
 fn lo_ds_rejects_misaligned_value_rather_than_silently_truncating() {
-    // ELFv1 PPC64 ABI requires (S+A) be 4-byte aligned for
-    // ADDR16_LO_DS; a misaligned value rejects rather than masking
-    // the low two bits.
     let mut mem = fresh_memory();
     let parsed = parsed_with_lo_ds(0x300, 0x1237, 0x0002);
     let err = load_prx(&parsed, &mut mem, BASE).unwrap_err();
@@ -139,8 +125,6 @@ fn lo_ds_rejects_misaligned_value_rather_than_silently_truncating() {
         }
         other => panic!("expected RelocMisaligned, got {other:?}"),
     }
-    // Atomic-batch contract: a failed load commits no writes, so
-    // the patch site reads back the region's zero-init bytes
-    // (not the segment-staged prefill).
+    // A failed batch leaves the zero-initialized region visible instead of the staged segment.
     assert_eq!(read_u16(&mem, BASE + TEXT_VADDR + 0x300), 0x0000);
 }

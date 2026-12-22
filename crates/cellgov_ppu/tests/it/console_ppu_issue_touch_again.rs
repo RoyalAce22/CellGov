@@ -1,32 +1,7 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_again` console
-//! capture. The capture times a chase through memory in line order. T is
-//! a touch of the line the next load reads, S(n) is n touches that miss
-//! the L1 in that line's set, and C(n) is n more of them. L loads the four
-//! hit-buffer lines of the set and waits for them, and Hk touches
-//! hit-buffer line k. R(k) touches k lines of the set, the same k at each
-//! visit to it, and R is R(8). V is R in reverse order:
-//!
-//! - loops 0 to 8: T, S(n) for n from 0 to 8, the load;
-//! - loops 9 to 17: the same with a second T before the load;
-//! - loops 18 to 20: T, S(2), T, C(2); T, S(3), T, C(3); T, S(5), T,
-//!   C(1); then the load;
-//! - loops 21 to 30: L, T, S(n) for n of 0, 3, 5, 6 or 7, the load,
-//!   without and then with a second T;
-//! - loops 31 to 36: L, T, then H3 and S(5), H3 and S(6), or H3 H2 H1
-//!   and S(3), the load, each without and then with a second T;
-//! - loops 37 to 39: T, R, the load; T, R, T, the load; R, the load;
-//! - loop 40: loop 0 again;
-//! - loops 41 to 50: L, T, S(3) and touches of hit-buffer lines before
-//!   or after S(3), the load, some with a second T;
-//! - loops 51 to 58: T, R(k) for k from 4 to 7, the load, without and
-//!   then with a second T;
-//! - loop 59: T, R(4), T, then the other four lines of R, the load;
-//! - loops 60 and 61: T, V, the load, without and then with a second T;
-//! - loop 62: R(6), the load.
-//!
-//! On the console, a second T after R frees the load, as it does in the
-//! `ppu_issue_touch_reload` capture. The count of touches does not
-//! explain it, and CellGov does not model it.
+//! Checks the `ppu_issue_touch_again` console capture for repeated cache
+//! touches during a chase. On the console, a second touch can free the
+//! load after a sweep through the same L1 set, as in
+//! `ppu_issue_touch_reload`. CellGov does not model that case.
 
 use crate::console_ppu_issue_timing::{
     assert_within_spread_or_residual, replay, tick_per, Replay, Seed, SpreadRow,
@@ -38,16 +13,13 @@ use crate::console_ppu_issue_touch_set_pressure::{
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_again";
 
-/// The loops the capture times.
 const LOOPS: usize = 63;
 
 /// The payload's last word when the probe wrote every word.
 const DONE: u64 = 0x5050_5441;
 
-/// The runs of each loop on the console.
 const REPS: u64 = 9;
 
 /// log2 of each loop's iterations on the console.
@@ -55,16 +27,13 @@ const ITERATIONS_LOG2: u32 = 12;
 
 /// `dcbt 0, r4`: the line the next load reads.
 const T: u32 = 0x7c00_222c;
-/// `ori 0, 0, 0`.
 const NOP: u32 = 0x6000_0000;
 /// `add r10, r10, r19`: the revisit buffer's line in r4's L1 set.
 const IN_REVISIT: u32 = 0x7d4a_9a14;
-/// `addis r10, r10, 1`: 64 KB on.
 const PLUS_64K: u32 = 0x3d4a_0001;
 /// `addi r10, r10, -8192`: the line before in the same L1 set.
 const LESS_8K: u32 = 0x394a_e000;
 
-/// Where the replay places the 64 KB revisit buffer.
 const REVISIT: u64 = 0xa0_0000;
 
 const SEEDS: &[Seed] = &[
@@ -77,7 +46,6 @@ const SEEDS: &[Seed] = &[
     Seed::Gpr(25, 24576),
 ];
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -98,34 +66,29 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Loop `k`'s fastest run, in core cycles a load.
+/// Fastest console run in core cycles per load.
 fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// Loop `k`'s slowest run less its fastest, in core cycles a load.
+/// Console spread in core cycles per load.
 fn console_spread(words: &[u64], k: usize) -> f64 {
     ((words[2 * k + 1] - words[2 * k]) * PPU_CYCLES_PER_TB_TICK) as f64
         / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// `n` touches of the next conflict-buffer lines in r4's L1 set.
 fn more(n: usize) -> Vec<u32> {
     (0..n).flat_map(|_| [DCBT_R10, NEXT_IN_SET]).collect()
 }
 
-/// The prologue and `n` touches of conflict-buffer lines in r4's L1 set.
 fn same(n: usize) -> Vec<u32> {
     [vec![SET_BITS, GROUP_BITS, IN_GROUP, IN_BUFFER], more(n)].concat()
 }
 
-/// Touches of the first `k` revisit-buffer lines in r4's L1 set.
 fn revisit(k: usize) -> Vec<u32> {
     [vec![SET_BITS, IN_REVISIT], more(k)].concat()
 }
 
-/// Touches of the eight revisit-buffer lines in r4's L1 set, the last
-/// line first.
 fn revisit_reversed() -> Vec<u32> {
     let mut w = vec![SET_BITS, IN_REVISIT, PLUS_64K];
     for _ in 0..8 {
@@ -134,18 +97,16 @@ fn revisit_reversed() -> Vec<u32> {
     w
 }
 
-/// Touches of the hit buffer's lines `ks` in r4's L1 set, in order.
 fn hits(ks: &[usize]) -> Vec<u32> {
     ks.iter().map(|&k| H[k]).collect()
 }
 
-/// L: loads of the four hit-buffer lines in r4's L1 set, and the adds
-/// that wait for them.
+/// Loads four hit-buffer lines in r4's L1 set and uses dependent adds to
+/// wait for them.
 fn hit_loads() -> Vec<u32> {
     [&HIT_SET[..], &HIT_LOADS].concat()
 }
 
-/// The word before the load: a second T, or a `nop` in its place.
 fn last(again: bool) -> u32 {
     if again {
         T
@@ -154,7 +115,7 @@ fn last(again: bool) -> u32 {
     }
 }
 
-/// Loop `k`'s body, in the probe's order.
+/// Loop bodies in console payload order.
 fn body(k: usize) -> Vec<u32> {
     let end = |again| vec![last(again), LD];
     match k {
@@ -206,7 +167,6 @@ fn body(k: usize) -> Vec<u32> {
     }
 }
 
-/// CellGov's cycles a load for loop `k`.
 fn cellgov_cycles(k: usize) -> f64 {
     let r = Replay {
         loop_index: k,
@@ -216,19 +176,16 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// The cycles above the loop with no later touch that a load freed of
-/// its set's reloads may take: about one reload of an L2-held line.
+/// Allowed time above the control when the load is free of later reloads.
+/// The margin is about one reload of an L2-held line.
 const FREED_MARGIN: f64 = 48.0;
 
-/// Loops of the S and L families, each with the loop it is timed
-/// against and whether the load is freed. The load is freed when the
-/// two touches of its line and the touches that miss in its set number
-/// 8 or more. Touches that hit do not count.
+/// Cases, control loops and expected load outcomes. The load is free at
+/// eight counted touches. Only L1 misses in the same set and touches of
+/// the loaded line count.
 ///
-/// Loops 9 and 26 are left out: with no touch of the set, the load
-/// takes about the time of the loop it is timed against. Loop 17 is left
-/// out: 10 touches count, but its fastest run in this capture is 84
-/// cycles a load above loop 0's. That is past [`FREED_MARGIN`].
+/// Loops 9 and 26 have no intervening touch to the set. Loop 17 exceeds
+/// [`FREED_MARGIN`] by comparison with loop 0, despite 10 counted touches.
 const COUNTED: [(usize, usize, bool); 13] = [
     (12, 0, false),
     (13, 0, false),
@@ -263,22 +220,17 @@ fn a_second_touch_frees_the_load_once_it_brings_the_counted_touches_of_the_set_t
     }
 }
 
-/// The loops of the S and L families that end in a second touch.
 const AGAIN: [usize; 26] = [
     9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 26, 27, 28, 29, 30, 32, 34, 36, 42, 43, 44, 45,
     47, 49,
 ];
 
-/// The loops of [`AGAIN`] that CellGov times below the console's window,
-/// each with the signed bound of its gap in cycles a load:
-/// - loop 9: the load takes its own ERAT-held trip, 3 cycles under the
-///   console's fastest run;
-/// - loops 13 and 14: the load after 6 and 7 counted touches waits less
-///   than on the console;
-/// - loops 15 to 17: the console's fastest run of these freed loops is
-///   12 to 60 cycles slower than in the probe's two earlier runs;
-/// - loops 26 to 34: a load after L is 0.4% to 4% faster than on the
-///   console with or without a second touch.
+/// Signed residual bounds in cycles per load.
+///
+/// - Loop 9: the model's ERAT-held trip is 3 cycles faster than the console.
+/// - Loops 13 and 14: the load waits less after 6 or 7 counted touches.
+/// - Loops 15 to 17: this capture is 12 to 60 cycles slower than two earlier runs.
+/// - Loops 26 to 34: the load is 0.4% to 4% faster in CellGov.
 const RESIDUALS: [(usize, f64); 12] = [
     (9, -5.0),
     (13, -30.0),
@@ -320,8 +272,7 @@ const REVISITED_AGAIN: [usize; 3] = [38, 59, 61];
 /// The loops with the same touches and no second touch.
 const REVISITED: [usize; 2] = [37, 60];
 
-/// The share by which the console's load after [`REVISITED_AGAIN`] is
-/// faster than after [`REVISITED`] at least.
+/// Minimum relative reduction in console load time with a second touch.
 const REVISITED_SAVED: f64 = 0.2;
 
 #[test]

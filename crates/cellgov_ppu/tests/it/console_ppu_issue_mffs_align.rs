@@ -1,8 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_mffs_align` console
-//! capture: how the place of an `mffs` and an `fadd` in their 8-byte
-//! pairs sets the wait between them. The probe times 32 loops with
-//! `mftb`, five runs each. A loop starts on a 32-byte boundary or 4 bytes
-//! past one.
+//! Replays the `ppu_issue_mffs_align` capture for `mffs` and `fadd` placement
+//! within 8-byte instruction pairs. Loop starts differ by one 4-byte word.
 
 use crate::console_ppu_issue_timing::{
     assert_known_differences, assert_loops_within_band, replay_at, Replay, Side,
@@ -136,20 +133,9 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// side of it.
 const BAND: f64 = 0.06;
 
-/// The loops the model does not hold, each with the side of the console
-/// it lies on. Each has 4 to 16 `li` between an `mffs` and the younger
-/// `fadd`:
-///
-/// - `mffs; 16 li; fadd`, 4 bytes past a 32-byte boundary: the console
-///   takes 42.00 cycles an iteration and the model gives 45.
-/// - `4 li; fadd; mffs`, 4 bytes past: 35.33 and 33.
-/// - `mffs; 12 li; fadd`, on the boundary: 43.00 and 40.
-/// - `12 li; fadd; mffs`, 4 bytes past: 44.02 and 41.
-/// - `mffs; 6 li; fadd`, on the boundary: 37.08 and 34.
-/// - `6 li; fadd; mffs`, 4 bytes past: 38.49 and 35.
-///
-/// The model times each `li` after an `mffs` at one cycle. On the console
-/// 12 and 16 `li` take the same cycles an iteration, and so do 6 and 8.
+/// Loops outside the console band, with the direction of the model error.
+/// CellGov charges one cycle for each `li` after `mffs`. The capture shows
+/// equal times for some different counts, such as 12 and 16.
 const DIFFERENT: [(usize, Side); 6] = [
     (5, Side::Over),
     (9, Side::Under),
@@ -191,8 +177,6 @@ fn an_fadd_in_the_pair_after_an_mffs_does_not_wait_for_its_result() {
     }
 }
 
-/// The test fails when the model comes within the band of the console,
-/// or crosses to the other side. Then drop the loop from `DIFFERENT`.
 #[test]
 fn each_other_loop_is_a_known_difference() {
     let w = console_words();

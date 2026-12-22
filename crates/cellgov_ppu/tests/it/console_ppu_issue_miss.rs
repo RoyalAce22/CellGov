@@ -1,11 +1,7 @@
-//! CellGov's PPU timing against the `ppu_issue_miss` console capture: a
-//! pointer chase through a shuffled 8 MB ring, one L2 miss a load, with
-//! k independent `addi` after each load, alone and beside a sibling of
-//! dependent `fdiv` or `divd`.
+//! Replays the `ppu_issue_miss` capture for an L2-miss chase with independent
+//! `addi` between loads and an SMT sibling.
 //!
-//! The `divd` phase is not held: its means do not rise with k (1119,
-//! 924, 752, 1159 cycles a load) and its runs spread wider than any trend
-//! (629 to 1615 at k = 0).
+//! The `divd` results have wider run spreads than the effects of `addi` count.
 
 use crate::console_ppu_issue_sibling_rate::SIBLINGS;
 use crate::console_ppu_issue_timing::{replay, replay_beside, Replay, Seed, Sibling};
@@ -96,8 +92,7 @@ const FDIV: usize = 1;
 
 #[test]
 fn alone_the_instructions_after_a_miss_hide_under_it() {
-    // Alone each load takes 432 to 457 cycles whatever k: the `addi` issue
-    // while the miss is outstanding.
+    // With no sibling, the `addi` issue while the load miss is outstanding.
     let w = console_words();
     for (c, &k) in KS.iter().enumerate() {
         let console = console_mean(&w, 0, c);
@@ -115,10 +110,8 @@ fn alone_the_instructions_after_a_miss_hide_under_it() {
 
 #[test]
 fn beside_a_stalling_sibling_a_miss_no_longer_hides_the_instructions_after_it() {
-    // Beside an `fdiv` sibling that holds its thread, each `addi` after a
-    // load adds about 40 cycles: 819 cycles a load at k = 0, 2131 at
-    // k = 32. The miss's result waits out every stall the instructions
-    // after it take, as the model delays a pending result by each stall.
+    // With a held `fdiv` sibling, each `addi` adds about 40 cycles. The
+    // load result waits for the stalls of younger instructions.
     let w = console_words();
     let fdiv = sibling("fdiv");
     let slope = |t: &dyn Fn(usize) -> f64| (t(3) - t(0)) / KS[3] as f64;
@@ -130,10 +123,8 @@ fn beside_a_stalling_sibling_a_miss_no_longer_hides_the_instructions_after_it() 
 
 #[test]
 fn beside_a_stalling_sibling_the_model_times_a_miss_short_of_the_console() {
-    // An accepted gap. The console's stall beside this `fdiv` sibling, an
-    // assembly loop with no time-base read, is about 40 cycles an
-    // instruction, and the miss itself takes about 300 more than alone.
-    // The model's stall is the 13 the probes with a C-loop sibling hold.
+    // This assembly sibling adds about 300 cycles to the miss itself.
+    // CellGov uses the 13-cycle stall from the captures with C-loop siblings.
     let w = console_words();
     let fdiv = sibling("fdiv");
     for (c, &k) in KS.iter().enumerate() {

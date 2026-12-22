@@ -1,7 +1,5 @@
-//! A thread with supervisor registers in problem state makes the ten
-//! `sc 1` calls of the `lv1_sc_return_registers` console capture through
-//! the runtime's 4.93 hypervisor. Each call leaves r0, r3, r11, r12, CR,
-//! XER, LR and CTR as the reference console's lv1 leaves them.
+//! Checks `sc 1` return registers against the `lv1_sc_return_registers` console capture.
+//! The test uses the 4.93 hypervisor and a problem-state thread with supervisor registers.
 
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::supervisor::SupervisorState;
@@ -71,11 +69,7 @@ fn console_cases() -> Vec<ConsoleCase> {
         .collect()
 }
 
-/// The registers, then LR and CTR, after the thread makes hypercall
-/// `number` with XER `xer`.
-///
-/// Before the call, r0, r3 and r12 hold marks, and LR and CTR hold the
-/// console probe's marks for case `case`.
+/// Returns the registers after a hypercall with the console's initial LR and CTR for `case`.
 fn cellgov_after(number: u64, xer: u64, case: usize) -> (Registers, [u64; 2]) {
     let mut mem = GuestMemory::new(0x2000);
     for (i, w) in WORDS.iter().enumerate() {

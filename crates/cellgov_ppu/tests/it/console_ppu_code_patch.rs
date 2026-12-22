@@ -80,13 +80,7 @@ enum After {
     Nothing,
 }
 
-/// Runs one trial of a probe at `budget` and returns the second call's r3.
-///
-/// The program:
-/// 1. calls `function` at [`FUNCTION`] once, when `warm`;
-/// 2. stores `new` over the first word of `function`;
-/// 3. runs `after`;
-/// 4. calls `function` again and stores its r3 at [`RESULT`].
+/// Returns r3 from the call after the patch. If `warm`, the program calls the original function first.
 fn trial(function: &[u32], warm: bool, new: u32, after: After, budget: u64) -> u32 {
     let mut words = load_imm(6, FUNCTION as u32).to_vec();
     words.extend(load_imm(5, new));
@@ -145,11 +139,7 @@ fn trial(function: &[u32], warm: bool, new: u32, after: After, budget: u64) -> u
     u32::from_be_bytes(result.final_memory[at..at + 4].try_into().expect("4"))
 }
 
-/// The budgets each trial runs at.
-///
-/// - 1 and 2 instructions a step: the store commits before the second
-///   call's fetch.
-/// - 64 and 256: the store and the fetch sit in one batch.
+/// Budgets of 1 and 2 commit the store before the fetch. At 64 and 256 both share a batch.
 const BUDGETS: [u64; 4] = [1, 2, 64, 256];
 
 /// CellGov's result for a trial at each of [`BUDGETS`].
@@ -170,12 +160,9 @@ fn the_sequence_runs_the_new_instruction_on_the_console_and_in_cellgov() {
     );
 }
 
-/// Without `icbi` and `isync` the result is boundedly undefined, so
-/// either word is a legal answer. CellGov fetches committed memory: a
-/// store still in the same batch as the fetch leaves the old word, and
-/// one a step boundary committed gives the new word.
 #[test]
 fn a_warm_line_patched_without_icbi_runs_the_old_instruction_on_the_console() {
+    // This sequence permits either word. CellGov fetches committed memory.
     let results = console_results("ppu_code_patch_unsynced");
     assert_eq!(results, [0; TRIALS]);
     assert_eq!(
@@ -184,9 +171,6 @@ fn a_warm_line_patched_without_icbi_runs_the_old_instruction_on_the_console() {
     );
 }
 
-/// The console fetches a line the program never ran from memory the
-/// `dcbst` updated. CellGov answers as for a warm line, so at a title's
-/// batch size it runs the old word where the console runs the new one.
 #[test]
 fn an_unrun_line_patched_without_icbi_runs_the_new_instruction_on_the_console() {
     let results = console_results("ppu_code_patch_cold");
@@ -197,8 +181,6 @@ fn an_unrun_line_patched_without_icbi_runs_the_new_instruction_on_the_console() 
     );
 }
 
-/// A word-atomic swap between `ori 0,0,0` and a branch runs one of the
-/// two with no sequence.
 #[test]
 fn an_ori_swapped_for_a_branch_runs_the_ori_on_the_console() {
     let results = console_results("ppu_code_patch_class");

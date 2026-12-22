@@ -1,25 +1,13 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_page` console
-//! capture. Each loop loads an L1-held line H, does one of these, loads
-//! H again and runs a multiply chain:
+//! CellGov's PPU timing against the `ppu_issue_touch_page` console capture.
 //!
-//! - loops 0 and 6: no touch;
-//! - loop 1: a touch of a memory line in H's L1 set, in a new 4 KB block;
-//! - loop 2: the same in an L1 set that no load uses;
-//! - loop 3: a touch of a memory line 256 bytes after the touch before;
-//! - loops 4 and 5: a load of an L2 line in a new 4 KB block, or in a
-//!   block the data ERAT holds.
-//!
-//! The test asserts loops 1 to 3 against loop 0. It does not assert
-//! loops 4 and 5: `console_ppu_issue_derat_access` asserts the ERAT miss
-//! of a load against a capture of its own.
+//! The loads in loops 4 and 5 have a separate ERAT miss comparison in
+//! `console_ppu_issue_derat_access`.
 
 use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_page";
 
-/// The loops the capture times.
 const LOOPS: usize = 7;
 
 /// The payload's last word when the probe wrote every word.
@@ -65,11 +53,9 @@ const ALONE: Sibling = Sibling {
     seeds: &[],
 };
 
-/// Iterations each replay times, after as many that warm it. 64 cover
-/// four rounds of the 16 touches that share one 4 KB block in loop 3.
+/// Each replay times 64 passes after warm-up. Loop 3 uses 16 touched lines per 4 KB block.
 const ITERATIONS: u64 = 64;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -109,8 +95,7 @@ fn cellgov_cycles(k: usize, x: &[u32; 3]) -> f64 {
     replay_beside_for(&r, 0, &ALONE, ITERATIONS).expect("the loop replays")
 }
 
-/// The most cycles by which what a touch adds to CellGov's pass may
-/// differ from what it adds to the console's.
+/// Maximum error in the touch cost, in core cycles per iteration.
 const ADDED_GAP: f64 = 4.0;
 
 #[test]

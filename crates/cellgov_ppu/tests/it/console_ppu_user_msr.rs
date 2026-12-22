@@ -2,10 +2,6 @@
 //! a PS3 user thread runs under shows to the main thread and to a created
 //! thread.
 //!
-//! Each thread records its first FP and vector results, `addic` and `add.`
-//! across the 32-bit boundary, and an `fdiv` of 0 / 0 with FPSCR VE = 1.
-//! The replay runs the same instructions from a fresh thread state and
-//! holds every recorded word to the capture.
 
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionContext, ExecutionUnit};
@@ -13,13 +9,11 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::PpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_user_msr";
 
 /// The payload's word 23 when the probe wrote every word.
 const DONE: u64 = 0x5050_4D53;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)

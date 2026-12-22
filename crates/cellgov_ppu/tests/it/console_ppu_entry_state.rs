@@ -1,15 +1,10 @@
-//! The registers a new PPU unit starts with, against the
-//! `ppu_entry_state` console capture of a main thread and a created
-//! thread.
-//!
-//! LV2's process and thread setup writes the GPRs, LR and CTR at entry,
-//! so this file leaves them out.
+//! Checks main and created thread entry registers against `ppu_entry_state`.
+//! LV2 sets GPRs, LR, and CTR during setup, so the test excludes them.
 
 use cellgov_event::UnitId;
 use cellgov_ppu::state::PpuState;
 use cellgov_ppu::PpuExecutionUnit;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_entry_state";
 
 /// Bytes of one thread's save area.

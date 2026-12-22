@@ -228,7 +228,6 @@ fn cycles_an_iteration(words: &[u32], flushed: u64) -> f64 {
     for (i, w) in words.iter().enumerate() {
         put(&mut mem, CODE_RA + 4 * i as u64, &w.to_be_bytes());
     }
-    // The storage's first word holds P; its last word is 0.
     put(&mut mem, FIRST_RA, &(P as u32).to_be_bytes());
     let exit = SEGMENT + 4 * words.len() as u64;
 
@@ -359,10 +358,9 @@ fn a_crossing_load_waits_for_its_next_pages_real_line_flushed_through_either_add
 /// The largest share of the console's split that CellGov's may differ by.
 const SPLIT_BAND: f64 = 0.15;
 
-/// Case 1 of `ppu_issue_page_cross_store` runs a crossing `std` and case
-/// 3 a plain `stw`, each after a flush of a line no store reaches.
 #[test]
 fn a_store_across_a_sector_costs_its_split_over_a_plain_store() {
+    // Cases 1 and 3 of `ppu_issue_page_cross_store` flush a line that neither store reaches.
     let (console, cellgov) = (console(&STORE), cellgov(&STORE));
     let (run, model) = (console[1] - console[3], cellgov[1] - cellgov[3]);
     assert!(
@@ -371,11 +369,9 @@ fn a_store_across_a_sector_costs_its_split_over_a_plain_store() {
     );
 }
 
-/// The load after the store costs what case 5 or 6 of
-/// `ppu_issue_page_cross_alias` adds to case 0 or 1 of
-/// `ppu_issue_page_cross_store`, which run the same loop without it.
 #[test]
 fn a_load_after_a_crossing_store_finds_the_stores_second_line_near() {
+    // Compare `ppu_issue_page_cross_alias` cases 5 and 6 to `ppu_issue_page_cross_store` cases 0 and 1.
     let (alias, store) = (console(&ALIAS), console(&STORE));
     for (who, alias, store) in [
         ("console", alias, store),

@@ -1,5 +1,4 @@
-//! CellGov's `addc` against the `ppu_addc_xer` console capture: CA set
-//! on entry is ignored, and SO set on entry stays set and reaches CR0.
+//! Checks `addc` carry and summary overflow against the `ppu_addc_xer` console capture.
 
 use crate::console_cases::assert_probe_matches;
 

@@ -1,39 +1,18 @@
-//! CellGov's PPU timing against the `ppu_issue_victim_hit` console
-//! capture. Each loop of loops 0 to 17 loads four lines B0 to B3 of one
-//! L1 set in order, so B0 becomes the set's next victim, and then runs a
-//! dependent multiply chain:
+//! CellGov's PPU timing against the `ppu_issue_victim_hit` console capture.
 //!
-//! - loops 0 to 8: no touch, with nops before or after the multiplies;
-//! - loops 9 to 17: a touch of a fifth line of the set in memory, whose
-//!   reload evicts B0, then a load of B0, B1 or B3 before the reload
-//!   returns, or none.
+//! A hit before the touch reload adds no cycles on B0 and 196 on R0 here.
+//! The `ppu_issue_victim_layout` capture repeats both layouts and finds
+//! no cost from the hit.
 //!
-//! Loops 18 to 26 time the parts of a load-and-add link on L1 hits, and
-//! loops 27 to 30 time chains through the set's lines. Loops 31 to 38
-//! repeat loops 5, 9 to 14 and 0 on four lines of another buffer, R0 to
-//! R3, and loops 39 to 42 hit the line a pass loaded last, right after a
-//! touch.
-//!
-//! The test asserts the loops of L1 hits with no touch that `NO_TOUCH`
-//! lists. In this capture, a hit on B0 before the touch's reload returns
-//! adds no cycles (loop 10 against loop 9), and a hit on R0 adds 196
-//! (loop 33 against 32). The `ppu_issue_victim_layout` capture repeats
-//! both layouts in two rounds, and there the hit adds none in each.
-//!
-//! The console's link of a load and an `add` takes 7 cycles: 2 from the
-//! load to the `add`, and 5 from the `add` to the next load's address
-//! (loops 18, 20 and 26). CellGov's takes 7 too. Two nops between the
-//! load and the `add` add 1 cycle a link on the console (loop 23) and
-//! none in CellGov, so the test leaves loop 23 out.
+//! The console's load-and-add link takes seven cycles. Two no-ops between
+//! the load and add increase this by one cycle on the console.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use crate::console_ppu_issue_touch_reload::{assert_within, IN_ORDER_CHASE_GAP};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_victim_hit";
 
-/// The loops the capture times.
 const LOOPS: usize = 43;
 
 /// The payload's last word when the probe wrote every word.
@@ -114,7 +93,6 @@ fn on_r(k: usize) -> bool {
     (31..=38).contains(&k) || k == 41 || k == 42
 }
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -141,7 +119,6 @@ fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// `body` closed by its `bdnz`.
 fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));
@@ -158,7 +135,6 @@ fn times(body: &[u32], n: usize) -> Vec<u32> {
     body.repeat(n)
 }
 
-/// Loop `k`'s body, in the probe's order.
 fn body(k: usize) -> Vec<u32> {
     let chain: Vec<u32> = (0..4).flat_map(ld).collect();
     let touch = [DCBT_B4, NEXT_B4, WRAP_B4];
@@ -212,16 +188,13 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// The loops of L1 hits with no touch that the test asserts, sorted:
-/// - loops 0 to 8 and 31: nops before or after a multiply chain;
-/// - loops 18, 20 to 22, 24 to 26 and 30: load-and-add links and their
-///   parts. The replay has no loop 19, and the test leaves out loop 23.
+/// Baseline loops that use L1 hits without touches.
+/// Loop 23 adds a cycle per link on the console and has no cost in CellGov.
 const NO_TOUCH: [usize; 18] = [
     0, 1, 2, 3, 4, 5, 6, 7, 8, 18, 20, 21, 22, 24, 25, 26, 30, 31,
 ];
 
-/// The most the loops with no touch lie from the console's fastest run,
-/// as a share of it. CellGov is 0% to 0.7% under the console in them.
+/// Relative tolerance for the baseline loops. CellGov falls at most 0.7% short.
 const NO_TOUCH_GAP: f64 = 0.01;
 
 #[test]

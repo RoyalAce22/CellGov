@@ -1,11 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_load_miss_machines`
-//! console capture. Each loop flushes 8 lines it stores to and 8 lines it
-//! loads or touches, runs a `sync`, then runs its body, a `sync` and 256
-//! dependent `addi`. A body is one of:
-//! - n touches or n loads of lines the L2 does not hold, then a store to
-//!   a line the L2 does not hold, or no store;
-//! - m stores to lines the L2 does not hold, then a load of a line the L2
-//!   does not hold whose word the chain adds.
+//! Replays the `ppu_issue_load_miss_machines` capture for competition among
+//! touches, loads and stores that miss L2.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
@@ -85,9 +79,8 @@ fn stores(m: usize) -> impl Iterator<Item = u32> {
     (0..m as u32).map(|i| 0x9103_0000 | (i * 128))
 }
 
-/// The loop of `body` as the built image holds it: `mr r6,r3`, `dcbf 0,r6`
-/// and `addi r6,r6,128` for 8 lines, `mr r6,r5`, the same flush, `sync`,
-/// the body, `sync`, [`CHAIN`] times `addi r9,r9,1`, then `bdnz`.
+/// Builds the loop with both regions flushed before `body` and a dependent
+/// chain after the final barrier.
 fn words(body: Body) -> Vec<u32> {
     let mut words = Vec::new();
     for from in [0x7C66_1B78, 0x7CA6_2B78] {
@@ -189,10 +182,10 @@ fn step(cycles: &[f64], more: Body, fewer: Body) -> f64 {
     cycles[index(more)] - cycles[index(fewer)]
 }
 
-/// Six load misses take the six machines, so a seventh and an eighth wait
-/// for the first ones' fetches.
 #[test]
 fn a_seventh_load_miss_waits_for_a_machine() {
+    // Six load misses take the six machines, so a seventh and an eighth wait
+    // for the first ones' fetches.
     let (console, cellgov) = (console(), cellgov());
     let seen = step(&console, Body::Loads(8, false), Body::Loads(6, false));
     for (who, cycles) in [("console", &console), ("CellGov", &cellgov)] {
@@ -207,11 +200,8 @@ fn a_seventh_load_miss_waits_for_a_machine() {
 #[test]
 fn a_store_miss_and_a_load_or_touch_miss_wait_for_each_other_s_fetch_that_started_before_it() {
     let (console, cellgov) = (console(), cellgov());
-    // Each row: a body, the body without the later miss, and whether that
-    // miss waits for an earlier fetch. A store miss after 8 load misses
-    // waits for none: it fetches beside the seventh and the eighth, which
-    // wait for machines. A load miss after 6 store misses also waits for a
-    // machine, so it takes a step more than after 5.
+    // A store miss after eight load misses can fetch beside the two
+    // delayed loads. A load after six store misses must wait for a machine.
     let rows = [
         (Body::Loads(1, true), Body::Touches(0, true), true),
         (Body::Loads(6, true), Body::Loads(6, false), true),

@@ -1,22 +1,8 @@
 //! Two effective addresses of one real page, held to the `ppu_shm_alias`
 //! console capture.
 //!
-//! The console probe maps one shared-memory segment at X and at Y. The
-//! replay is a thread with supervisor registers whose page table maps two
-//! pages of one segment, X and Y, to one real page. Each trial writes a
-//! fill doubleword through X, then runs the probe's case:
-//!
-//! - case 0: `lwz` Y, `stw` X, `lwz` Y;
-//! - case 1: `lwarx` X, `stwcx.` Y;
-//! - case 2: `lwarx` Y, `stwcx.` X;
-//! - case 3: `ldarx` X, `stdcx.` Y;
-//! - case 4: `lwarx` X, `stwcx.` X.
-//!
-//! Case 0 counts the trials whose second load reads the stored word, and
-//! those whose first load reads the fill. Cases 1 to 4 count the trials
-//! that set CR0\[EQ\], and those whose conditional store target then
-//! holds the stored value. Case 2 reads that target through Y, and the
-//! other cases through X.
+//! The console maps one shared segment at X and Y. The replay maps two effective pages to one real page.
+//! In the conditional store cases, case 2 reads the result through Y and cases 1, 3, and 4 through X.
 
 use cellgov_event::UnitId;
 use cellgov_lv1::HypercallRefusal;
@@ -29,12 +15,10 @@ use cellgov_testkit::fixtures::ScenarioFixture;
 use cellgov_testkit::runner::{self, ScenarioOutcome};
 use cellgov_time::Budget;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_shm_alias";
 
 const CASES: usize = 5;
 
-/// The probe's payload: 20 words.
 const WORDS: usize = 20;
 
 /// The page table: 2^11 groups at 256 KB, ending at the memory's end.
@@ -96,17 +80,13 @@ fn x_form(rt: u32, rb: u32, xo: u32, rc: u32) -> u32 {
     31 << 26 | rt << 21 | rb << 11 | xo << 1 | rc
 }
 
-/// Loads `SEGMENT + low` into `rt`.
 fn segment_address(p: &mut Vec<u32>, rt: u32, low: u16) {
     p.push(d_form(15, rt, 0, (SEGMENT >> 16) as u16)); // lis
     p.push(d_form(24, rt, rt, low)); // ori
 }
 
-/// Assembles every case's trial loop, each trial's record stored through
-/// page 3, and an `sc 1` at the end.
 fn program(trials: u64) -> Vec<u32> {
     let mut p = Vec::new();
-    // r20 the fill: lis, ori, rldimi r20,r20,32,0.
     p.push(d_form(15, 20, 0, (FILL >> 48) as u16));
     p.push(d_form(24, 20, 20, FILL as u16));
     p.push(30 << 26 | 20 << 21 | 20 << 16 | 3 << 2 | 1 << 1);
@@ -146,10 +126,7 @@ fn program(trials: u64) -> Vec<u32> {
         let back = (head as i32 - p.len() as i32) * 4;
         p.push(16 << 26 | 16 << 21 | (back as u32 & 0xFFFC)); // bdnz head
     }
-    // The run continues past a trap, which takes the program interrupt
-    // at the kernel's vector. `sc 1` with r11 = 5, a number neither copy
-    // of lv1call.h lists, is a hypercall that CellGov's hypervisor does
-    // not model, so the run stops there.
+    // A trap reaches the program interrupt vector. An unmodelled hypercall stops the replay.
     p.push(d_form(14, 11, 0, 5)); // li r11, 5
     p.push(0x4400_0022); // sc 1
     p
@@ -184,7 +161,6 @@ fn translating_unit(id: UnitId) -> PpuExecutionUnit {
     unit
 }
 
-/// Runs the program and returns each case's two counts.
 fn run(trials: u64) -> [[u64; 2]; CASES] {
     let words = program(trials);
     let words_len = words.len();

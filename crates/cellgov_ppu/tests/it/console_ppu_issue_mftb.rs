@@ -1,17 +1,5 @@
-//! CellGov's PPU timing of `mftb` against the `ppu_issue_mftb` console
-//! capture.
-//!
-//! The probe times seven loops on the main thread:
-//!
-//! - eight `mftb`;
-//! - one `mftb`, then seven independent `addi`, seven dependent `add` or
-//!   seven independent `fadd`;
-//! - the `addi`, `add` and `fadd` chains with no `mftb`.
-//!
-//! It times them alone and beside a sibling thread that runs `mftb` in a
-//! loop. The replays run each loop through the execution unit and its
-//! issue model, alone and beside one PPU unit that runs the sibling's
-//! loop.
+//! Replays the `ppu_issue_mftb` capture for `mftb` and arithmetic, alone or
+//! beside a sibling that runs `mftb`.
 
 use crate::console_ppu_issue_shared::eight;
 use crate::console_ppu_issue_timing::{replay, replay_beside, Replay, Seed, Sibling, BDNZ_8};
@@ -176,9 +164,8 @@ const TOLERANCE: f64 = 0.20;
 
 #[test]
 fn alone_the_instructions_after_an_mftb_wait_for_it_as_on_the_console() {
-    // On the console, one mftb and seven addi, add or fadd take about
-    // 50 to 58 cycles. The seven alone take about 8 to 14. What follows
-    // an mftb waits for it, whichever unit it issues to.
+    // Instructions after `mftb` wait for it on the console, regardless of
+    // their issue unit.
     let w = console_words();
     for (c, (name, r)) in LOOPS.iter().enumerate() {
         let cellgov = replay(r, 0).expect("the loop replays");
@@ -194,11 +181,9 @@ fn alone_the_instructions_after_an_mftb_wait_for_it_as_on_the_console() {
 
 #[test]
 fn beside_an_mftb_sibling_every_loop_runs_slower_than_alone_as_on_the_console() {
-    // Beside the mftb sibling, every console loop's mean runs slower than
-    // alone. The amount changes from run to run: three captures of the
-    // probe put the wait between 1.5 and 32 cycles an instruction, and put
-    // one loop's mean 4.7 times apart. The model gives the mftb a held
-    // divide's stall, `PPU_SMT_SHARED_STALL_CYCLES`.
+    // The sibling's cost ranges from 1.5 to 32 cycles per instruction
+    // across three captures. CellGov uses `PPU_SMT_SHARED_STALL_CYCLES`,
+    // the stall for a held divide sibling.
     let w = console_words();
     let mut console_longest = 0.0_f64;
     let mut cellgov_waits = Vec::new();

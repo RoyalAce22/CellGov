@@ -1,20 +1,11 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_set_hit_wait`
-//! console capture. Each loop loads an L1-held line H, then:
-//!
-//! - loops 0 to 11: no touch or a touch of a memory line in H's set,
-//!   then 0, 1, 2, 4, 8 or 16 `mulld` off the chain, then a load of H;
-//! - loop 12: a touch of an L2 line in H's set, then a load of H;
-//! - loops 13 and 14: a touch of a memory line in H's set or none, then
-//!   two loads of H.
+//! CellGov's PPU timing against the `ppu_issue_touch_set_hit_wait` console capture.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use crate::console_ppu_issue_touch_reload::{assert_within, IN_ORDER_CHASE_GAP};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_set_hit_wait";
 
-/// The loops the capture times.
 const LOOPS: usize = 15;
 
 /// The payload's last word when the probe wrote every word.
@@ -55,7 +46,6 @@ pub(crate) const SEEDS: &[Seed] = &[
     Seed::Ring(30, S, 0x90_0000, false),
 ];
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -82,14 +72,12 @@ fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// `body` closed by its `bdnz`.
 pub(crate) fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));
     Box::leak(words.into_boxed_slice())
 }
 
-/// Loop `k`'s body, in the probe's order.
 fn body(k: usize) -> Vec<u32> {
     let w = vec![MULLD; 40];
     match k {
@@ -113,18 +101,12 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// The loops with a touch of a memory line in H's set and then 1, 2, 4,
-/// 8 or 16 multiplies before the hit, each beside its loop with no
-/// touch.
-///
-/// Loop 1 (no multiply) is left out: in this capture the touch adds 43
-/// cycles there and 28 to 34 at the other distances. The
-/// `ppu_issue_touch_hit_distance` capture runs the same body 9 times in
-/// two rounds, and there the touch adds 30.0 cycles.
+/// Pair each touch loop with its baseline at the same multiply distance.
+/// Loop 1 adds 43 cycles here. The `ppu_issue_touch_hit_distance` capture
+/// repeats that body nine times in two rounds and finds a 30.0-cycle cost.
 const DISTANCES: [(usize, usize); 5] = [(2, 3), (4, 5), (6, 7), (8, 9), (10, 11)];
 
-/// The most cycles by which the wait that the touch adds to CellGov's
-/// pass may differ from the console's.
+/// Maximum error in touch wait, in cycles per iteration.
 const WAIT_GAP: f64 = 12.0;
 
 #[test]

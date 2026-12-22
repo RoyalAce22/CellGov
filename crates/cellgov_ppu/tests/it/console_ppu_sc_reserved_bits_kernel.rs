@@ -14,10 +14,8 @@ use cellgov_ps3_abi::hw::ppu_interrupt::VECTOR_SYSTEM_CALL;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_ME, MSR_RI, MSR_SF};
 use cellgov_time::Budget;
 
-/// The real address of the `sc` word.
 const CODE: u64 = 0x2_0000;
 
-/// What a thread with supervisor registers does at one `sc` word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Taken {
     yield_reason: YieldReason,

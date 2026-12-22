@@ -1,6 +1,4 @@
-//! CellGov's PPU against the `ppu_ctrl_threads` console capture: the CTRL
-//! value that a thread fixed on one PPE hardware thread reads beside a
-//! runnable sibling and with none.
+//! Checks CTRL for a thread fixed to one PPE hardware thread against `ppu_ctrl_threads`.
 
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionContext, ExecutionUnit};
@@ -11,7 +9,6 @@ use cellgov_ps3_abi::hw::ppu_spr::{
 };
 use cellgov_time::Budget;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_ctrl_threads";
 
 /// The payload's word 37 when the probe wrote every word.

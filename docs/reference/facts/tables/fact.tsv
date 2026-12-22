@@ -535,6 +535,7 @@ hw.ppu_storage.l1_data_cache.6	none	none	none	capture	current	none	An `addi` tak
 hw.ppu_storage.l1_data_cache.7	none	none	none	capture	current	none	A chain of `ld 12,8(12)` over L1 sets takes 40 cycles per link, and with an `add` between the loads 46.
 hw.ppu_storage.l1_data_cache.8	none	none	none	document	current	none	A load-miss queue entry takes a new request 7 cycles after the final data beat of its reload comes back from the L2.
 hw.ppu_storage.l1_data_cache.9	none	none	none	document	current	none	The data prefetch engine holds 8 `dcbt` instructions.
+hw.ppu_storage.l1_data_cache.reload_tag_update	none	none	none	document	current	none	After an L1 data cache load miss, the cache updates its tag array on the cycle after the reload write completes.
 hw.ppu_storage.l1_sectors.1	none	none	none	document	current	none	The L1 data cache is built from sectors of 32 bytes.
 hw.ppu_storage.l1_sectors.10	none	none	none	document	current	none	Table A-5 gives `ldux` the same microword count as `ldx`.
 hw.ppu_storage.l1_sectors.11	none	none	none	document	current	none	Table A-5 gives `ldu` 3 more microwords than `ld`, split by word or by byte.
@@ -640,6 +641,9 @@ hw.ppu_storage.memory.3	none	none	none	capture	current	none	A `sync` after a `st
 hw.ppu_storage.memory.4	none	none	none	capture	current	none	A load of a memory line costs a pass with an L1 hit and a multiply chain 433 to 439 cycles more in a 4 KB block that the data ERAT does not hold.
 hw.ppu_storage.memory.5	none	none	none	capture	current	none	The same load costs 408 to 411 cycles after a touch or a `dcbz` of another line of its block, and 424 after the `dcbz` in the first of the capture's four rounds.
 hw.ppu_storage.memory.6	none	none	none	capture	current	none	The same load costs 409 to 411 cycles in the block that the touch of the pass before used.
+hw.ppu_storage.multiple_pair.intervening_addi	none	none	none	capture	current	none	The fastest run of the loop with eight `addi` instructions between its eight-word `stmw` and `lmw` takes about 56 cycles per iteration.
+hw.ppu_storage.multiple_pair.trailing_addi	none	none	none	capture	current	none	For loops with 0, 1, 2, 4, 8 or 16 `addi` instructions after an eight-word `stmw` and `lmw` pair, the fastest runs take about 137.5, 137.5, 101, 121, 107 or 115 cycles per iteration, respectively.
+hw.ppu_storage.shared_caches.ppe_threads	none	none	none	document	current	none	The two hardware threads of a PPE share its L1 and L2 caches.
 hw.ppu_storage.storage_barriers.1	none	none	none	document	current	none	The IU holds a `sync` at issue until all queues and pipelines drain, and the `sync` then forces older stores out of the store queues.
 hw.ppu_storage.storage_barriers.10	none	none	none	capture	current	none	The fastest run of the same loop moves between the three captures.
 hw.ppu_storage.storage_barriers.11	none	none	none	capture	current	none	In a thread with no load or store, a `sync` and 256 `addi` take 3072 cycles per iteration beside a sibling whose `dcbf` and stores miss the L2, and 963 beside a sibling of `addi`.
@@ -868,6 +872,7 @@ hw.ppu_timing.vscr_moves.6	none	none	none	capture	current	none	An `mfvscr`, 16 `
 hw.ppu_timing.vscr_moves.7	none	none	none	capture	current	none	With 4 or 8 `li` after the `std`, the loop still takes 48.00 cycles per iteration.
 hw.ppu_timing.vscr_moves.8	none	none	none	capture	current	none	With 16 or 32 `li` after the `std`, the loop costs what the `li` cost.
 hw.ppu_timing.vscr_moves.9	none	none	none	capture	current	none	An `mfvscr`, 16 `li` and an `stvx` take 56.00 cycles per iteration.
+hw.ppu_timing.vscr_moves.lvx_run_spread	none	none	none	capture	current	none	An `lvx` chain takes about 93 to 395 cycles per iteration across five runs while the sibling thread repeatedly executes `mtvscr`.
 hw.ppu_timing.vsu_issue_queue.1	none	none	none	document	current	none	A stall at the VSU issue queue stalls both threads only when it also stalls IS2.
 hw.ppu_timing.vsu_issue_queue.2	none	none	none	document	current	none	The queue's 2-stage buffer takes up to four more instructions while VQ8 stalls.
 hw.ppu_timing.vsu_issue_queue.3	none	none	none	document	current	none	An issue cycle with no VSU instruction sends a bubble down the queue, and the queue does not compress bubbles.

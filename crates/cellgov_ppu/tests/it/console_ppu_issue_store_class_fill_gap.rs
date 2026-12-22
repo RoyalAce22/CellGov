@@ -10,7 +10,6 @@
 use crate::console_ppu_issue_timing::{replay_long_for, Replay, Seed, CLASS_WINDOW_HALF as TELL};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "ppu_issue_store_class_fill_gap";
 
 /// The payload's words, and the word it ends with when the probe wrote
@@ -34,7 +33,6 @@ const LINE_REGS: [(u32, u64); 5] = [
     (3, X + 0x180),
 ];
 
-/// The value the stores write.
 const V: u64 = 0x5354_4F52;
 
 const SYNC: u32 = 0x7C00_04AC;

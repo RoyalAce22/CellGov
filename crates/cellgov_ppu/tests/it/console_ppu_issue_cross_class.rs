@@ -1,17 +1,6 @@
-//! CellGov's PPU timing against the `ppu_issue_store_cross_class` and
-//! `ppu_issue_load_cross_class` console captures. Each loop flushes the
-//! lines L0, L1, L0a, L1a and O, runs a `sync`, then accesses 8 bytes
-//! across L0 and L1 and a word of a second line S, runs a `sync` and 256
-//! dependent `addi`. L0a is in L0's L2 congruence class, L1a is in L1's,
-//! and O is in a third. A case either leaves L0 and L1 missing from the
-//! L2, or loads L0 first so the L2 holds it.
-//!
-//! The store probe stores across L0 and L1, then stores to S. The load
-//! probe loads S, then loads across L0 and L1. An access across L0 and L1
-//! takes a machine for each line the L2 does not hold, in that line's
-//! class. So an access of S in the class of one of those lines waits for
-//! that line's machine, or makes that line wait for S's, and the `sync`
-//! waits for a second fetch.
+//! Checks L2 congruence-class contention for cross-line accesses against
+//! `ppu_issue_store_cross_class` and `ppu_issue_load_cross_class`.
+//! If both accesses miss in one class, they share its machine and `sync` waits for a second fetch.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
@@ -169,7 +158,6 @@ fn console(probe: &Probe) -> Vec<f64> {
         .collect()
 }
 
-/// No sibling: each loop replays alone.
 const ALONE: Sibling = Sibling {
     words: &[],
     seeds: &[],
@@ -244,7 +232,7 @@ fn a_first_line_the_l2_holds_takes_no_machine_and_the_second_line_takes_its_own(
     }
 }
 
-/// The largest share of the console's cycles that the model may differ by.
+/// Maximum relative difference from console cycles.
 const BAND: f64 = 0.20;
 
 #[test]

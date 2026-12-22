@@ -1,16 +1,11 @@
 //! CellGov's PPU timing against the `ppu_issue_vscr_smt_depth` console
 //! capture: how a sibling thread's vector work, held behind its own
 //! `mtvscr`, slows the main thread's `vaddubm`.
-//!
-//! The probe's sibling runs one loop that loads a stop flag and counts its
-//! rounds in memory, with no time-base read. Five chains run on the main
-//! thread alone and beside each sibling.
 
 use crate::console_ppu_issue_sibling_rate::{COUNT, STOP};
 use crate::console_ppu_issue_timing::{replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_vscr_smt_depth";
 
 /// The payload's word 132 when the probe wrote every word.
@@ -19,16 +14,13 @@ const DONE: u64 = 0x5050_5744;
 /// The thread exit value each sibling passes.
 const SIBLING_EXIT: u64 = 0x5157;
 
-/// The chains a phase times.
 const CHAINS: usize = 5;
 
-/// The siblings, phases 1 to 4.
 const PHASES: usize = 4;
 
 /// log2 of each chain's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
@@ -100,7 +92,6 @@ fn siblings() -> [Sibling; PHASES] {
     [1, 3, 7, 15].map(|n| sibling(&[&[MTVSCR][..], &independent(n, 7)].concat()))
 }
 
-/// `body` closed by its `bdnz`.
 fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));
@@ -123,8 +114,6 @@ fn chains() -> [Replay; CHAINS] {
     ]
 }
 
-/// CellGov's cycles an iteration of chain `chain` beside the sibling of
-/// `phase`.
 fn cellgov_beside(phase: usize, chain: usize) -> f64 {
     replay_beside(&chains()[chain], 1, &siblings()[phase - 1]).expect("the chain replays")
 }
@@ -133,17 +122,7 @@ fn cellgov_beside(phase: usize, chain: usize) -> f64 {
 /// of it, as in `console_ppu_issue_vscr_smt`.
 const BAND: f64 = 0.25;
 
-/// The cells, as (phase, chain), the model does not time within
-/// [`BAND`] of the console's mean run:
-///
-/// - the 2 and 4 `vaddubm` chains beside the siblings of an `mtvscr` and
-///   1 or 3 `vaddubm`, the 8 `vaddubm` chain beside the second, and the 2
-///   and 4 `vaddubm` chains beside the sibling of an `mtvscr` and 15: the
-///   console takes 1.35 to 2.1 times the model's cycles;
-/// - the 16 `vaddubm` chain beside the sibling of an `mtvscr` and one
-///   `vaddubm`, and the 4 `vaddubm` chain beside the sibling of an
-///   `mtvscr` and 7: the console takes 0.73 and 0.78 of the model's
-///   cycles.
+/// Cells outside [`BAND`] of the console's mean run.
 ///
 /// Each mean is of five runs, some of which the sibling most likely did
 /// not share. The `ppu_issue_vscr_smt_runs` capture records each run.
@@ -154,8 +133,7 @@ const BAND: f64 = 0.25;
 /// - the 8 `vaddubm` chain beside the sibling of an `mtvscr` and 3;
 /// - the 4 `vaddubm` chain beside the sibling of an `mtvscr` and 15.
 ///
-/// When a difference closes, the test fails. Then move the cell into the
-/// held set.
+/// A cell that enters the band belongs in the held set.
 const DIFFERENCES: [(usize, usize); 9] = [
     (1, 0),
     (1, 1),
@@ -177,8 +155,6 @@ const DIFFERENCES: [(usize, usize); 9] = [
 /// sibling.
 const UNTIMED: (usize, usize) = (3, 2);
 
-/// Each cell beside a sibling but [`UNTIMED`], with CellGov's cycles and
-/// the console's.
 fn cells() -> Vec<(usize, usize, f64, f64)> {
     let w = console_words();
     (1..=PHASES)

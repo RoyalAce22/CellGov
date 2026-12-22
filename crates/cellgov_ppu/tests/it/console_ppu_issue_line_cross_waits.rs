@@ -1,6 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_line_cross_waits` console
-//! capture: what an access whose bytes cross from one 128-byte line into
-//! the next leaves in, or waits for in, its second line.
+//! Replays the `ppu_issue_line_cross_waits` capture for the effect of crossing
+//! a 128-byte cache line on the access and on later accesses.
 
 use cellgov_core::Runtime;
 use cellgov_exec::UnitStatus;
@@ -130,8 +129,7 @@ fn console() -> Vec<Console> {
 /// Where the replay places its code.
 const CODE: u64 = 0x1000;
 
-/// Where the replay places a slot or ring: the console's at the same place
-/// in a 64 KB span, which keeps its L1 and L2 sets.
+/// Preserves the console's L1 and L2 sets by retaining the offset within 64 KB.
 fn slot_at(kind: Kind, console_slot: u64) -> u64 {
     let base = if kind == Kind::Touch {
         0x100_0000
@@ -141,9 +139,7 @@ fn slot_at(kind: Kind, console_slot: u64) -> u64 {
     base + console_slot % 0x1_0000
 }
 
-/// Iterations a flush or touch replay times. It runs as many before them,
-/// so the timed half starts with the caches and touches in their steady
-/// state.
+/// Timed iterations after an equal warmup for caches and touches.
 const WARM_ITERATIONS: u64 = 512;
 
 fn bdnz_to(from: usize, to: usize) -> u32 {

@@ -1,28 +1,19 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_set_split` console
-//! capture. Each pass of a loop works in the L1 set after the last pass's,
-//! and loads an L2-held line, then runs 128 independent `addi`:
+//! CellGov's PPU timing against the `ppu_issue_touch_set_split` console capture.
 //!
-//! - loop 0: 2 touches in the set, then an `ld` across a 32-byte sector;
-//! - loop 1: 2 touches in the set, then an `ld` in one sector;
-//! - loops 2 and 3: the same loads with the 2 touches after them.
+//! [CBE-Handbook p:730 s:A.1.3.2] A doubleword integer load that crosses a
+//! 32-byte sector flushes the pipeline and is decoded again as microcode.
+//! The capture shows that the stall also includes any wait for the L1 set.
 //!
-//! An integer load across a sector holds the instructions after it for
-//! the sector, as [CBE-Handbook p:730 s:A.1.3.2] gives. When it waits for
-//! its L1 set first, it holds them for that wait too: loop 0 less loop 1
-//! is about the 2 touches' hold more than loop 2 less loop 3.
-//!
-//! On the console the 128 `addi` take longer than CellGov gives. The
-//! tests therefore compare differences of loops.
+//! The comparison subtracts paired loops to cancel the cost of 128
+//! independent `addi`, which take longer on the console.
 
 use crate::console_ppu_issue_timing::{replay_warmed_for, Replay, Seed};
 use crate::console_ppu_issue_touch_set_forms::{console_cycles, console_words, touches};
 use crate::console_ppu_issue_touch_set_pressure::{looped, CONFLICT, IN_BUFFER, IN_GROUP};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_SECTOR_CROSS_LOAD_CYCLES;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_set_split";
 
-/// The loops the capture times.
 const LOOPS: usize = 4;
 
 /// The payload's last word when the probe wrote every word.
@@ -45,8 +36,7 @@ const ADDS: [u32; 4] = [0x3b18_0001, 0x3b39_0001, 0x3b5a_0001, 0x3b7b_0001];
 /// `addi r23, r23, 128`: the next pass's set.
 const NEXT_PASS: u32 = 0x3af7_0080;
 
-/// r23 starts at 0. A ring over the buffer only maps it; nothing reads
-/// r30.
+/// The ring maps the buffer. The replay leaves r30 unread.
 const SEEDS: &[Seed] = &[
     Seed::Ring(30, CONFLICT, 512 * 1024, false),
     Seed::Gpr(20, CONFLICT),
@@ -57,7 +47,6 @@ const SEEDS: &[Seed] = &[
 /// sector after the set's wait may differ by.
 const SET_WAIT_GAP: f64 = 0.15;
 
-/// Loop `k`'s body, in the probe's order.
 fn body(k: usize) -> Vec<u32> {
     let head = vec![SET_BITS, GROUP_BITS, IN_GROUP, IN_BUFFER];
     let tail = [ADDS.repeat(32), vec![NEXT_PASS]].concat();
@@ -69,10 +58,8 @@ fn body(k: usize) -> Vec<u32> {
     }
 }
 
-/// The passes that warm a replay. The passes walk the L1 sets and the
-/// 64 KB groups in a cycle of 256 passes. After that cycle and 8 passes
-/// more, each pass costs the same cycles as at the 512th pass; after 256
-/// it does not.
+/// At 264 passes, replay timing matches the 512th pass. The first 256
+/// passes only complete the cycle over the L1 sets and 64 KB groups.
 const WARM_PASSES: u64 = 264;
 
 /// The passes a replay times after [`WARM_PASSES`].

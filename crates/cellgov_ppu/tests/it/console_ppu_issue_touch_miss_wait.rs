@@ -1,26 +1,13 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_miss_wait` console
-//! capture. Each body loads an L1-held line H, sends one touch or eight
-//! touches of memory lines, and then:
+//! Checks the `ppu_issue_touch_miss_wait` console capture for waits on a
+//! load after cache touches. Each odd body adds seven touches to the
+//! preceding even body. The two rounds use opposite orders.
 //!
-//! - bodies 0 to 7: 0, 32, 128 or 512 independent `addi`, then a load
-//!   of an L2 line in another set;
-//! - bodies 8 to 11: 0 or 128 `addi`, then a load of a memory line in
-//!   another set;
-//! - bodies 12 to 15: 0 or 128 `addi`, then a load of an L2 line in the
-//!   set of the first touch;
-//! - bodies 16 and 17: no load.
-//!
-//! Each odd body is the even body before it with seven more touches.
-//! The capture runs each body in two rounds in opposite orders.
-//!
-//! After eight touches, the console's pass with a load of an L2 line
-//! takes 1681 to 1687 cycles at distance 0, 32 and 128. So the load
-//! waits until a fixed cycle; at distance 0 that is about 465 cycles
-//! more than a pass with one touch. At distance 512 the pass takes 1761
-//! cycles, 23 more than with one touch. A load from memory or in the
-//! first touch's set also waits until a fixed cycle. CellGov's load
-//! waits for the turn of the last touch that sent a request, and lands
-//! 11 to 24 cycles after the console's fixed cycle.
+//! After eight touches and an L2 load, the console takes 1681 to 1687
+//! cycles with 0, 32 or 128 intervening `addi`. At 512 instructions, it
+//! takes 23 cycles more than the control with one touch. A load from
+//! memory or in the first touch's set also waits until a fixed cycle.
+//! CellGov waits for the last touch to send a request and runs 11 to 24
+//! cycles later than the console's fixed cycle.
 
 use crate::console_ppu_issue_timing::{
     assert_within_spread_or_residual, replay_long_for, tick_per, Replay, Seed, SpreadRow,
@@ -28,13 +15,10 @@ use crate::console_ppu_issue_timing::{
 use crate::console_ppu_issue_touch_set_hit_wait::{looped, MULLD, P};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_miss_wait";
 
-/// The bodies the capture times in each round.
 const BODIES: usize = 18;
 
-/// The loops the capture times: each body in 2 rounds.
 const LOOPS: usize = 2 * BODIES;
 
 /// The payload's last word when the probe wrote every word.
@@ -56,12 +40,9 @@ const LM: [u32; 2] = [0xe97a_0880, 0x7d8a_5a14];
 /// `ld r11, -32768(r26)`, `add r12, r10, r11`: the line the first touch
 /// brought four passes back, in set 0.
 const LR: [u32; 2] = [0xe97a_8000, 0x7d8a_5a14];
-/// `addi r9, r8, 1`.
 const INDEPENDENT: u32 = 0x3928_0001;
-/// `ori 0, 0, 0`.
 const NOP: u32 = 0x6000_0000;
 
-/// Where the replay places the probe's two buffers.
 const A: u64 = 0x80_0000;
 const B: u64 = 0x100_0000;
 /// The bytes of the probe's buffer B.
@@ -87,7 +68,6 @@ const SEEDS: &[Seed] = &[
     Seed::Ring(30, B + B_BYTES, 64 * 1024, false),
 ];
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -109,8 +89,7 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Body `b`'s fastest run in each round, faster first, in core cycles an
-/// iteration.
+/// Fastest run per round, faster first, in core cycles per iteration.
 fn console_cycles(words: &[u64], b: usize) -> (f64, f64) {
     let per =
         |ticks: u64| (ticks * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64;
@@ -118,7 +97,7 @@ fn console_cycles(words: &[u64], b: usize) -> (f64, f64) {
     (r0.min(r1), r0.max(r1))
 }
 
-/// Body `b`, in the probe's order.
+/// Bodies in console payload order.
 fn body(b: usize) -> Vec<u32> {
     let touches: Vec<u32> = (0..8)
         .map(|k| {
@@ -153,7 +132,6 @@ fn body(b: usize) -> Vec<u32> {
     .concat()
 }
 
-/// CellGov's cycles an iteration for body `b`.
 fn cellgov_cycles(b: usize) -> f64 {
     let r = Replay {
         loop_index: b,
@@ -163,39 +141,27 @@ fn cellgov_cycles(b: usize) -> f64 {
     replay_long_for(&r, WARM, TIMED).expect("the loop replays")
 }
 
-/// The passes a replay runs before it times any. The ring of 16 L2
-/// lines is in the L2 after 16 passes.
+/// Warmup passes. The 16-line ring reaches L2 after 16 passes.
 const WARM: u64 = 32;
 
-/// The passes a replay times.
 const TIMED: u64 = 32;
 
-/// The bodies whose replay lies outside the console's window, with the
-/// signed gap the model stays inside, in cycles an iteration. Each gap
-/// is open work:
-/// - 0, 2, 4, 6, 12, 14 and 16: CellGov runs a pass with one touch 4 to
-///   12 cycles under the console. The touch does not make the gap. In the
-///   `ppu_issue_touch_block_load` capture, the same pass with a `nop` for
-///   the touch takes the console 7 cycles more than CellGov, and the
-///   touch adds 31 cycles on the console and 32 in CellGov.
-/// - 1, 3 and 5: after eight touches, CellGov is 11 to 17 cycles over the
-///   console.
-/// - 7: eight touches add 23 cycles to the console's pass whose load
-///   comes 512 instructions after them. They add none to CellGov's pass,
-///   so CellGov is 36 cycles under the console.
-/// - 17: eight touches with no load after them add nothing to the pass,
-///   and CellGov runs the pass 6 cycles under the console, as with one
-///   touch.
-/// - 8 and 10: a load from memory whose block the touch put in the data
-///   ERAT returns 2 cycles late in CellGov, as in bodies 3 and 8 of the
-///   `ppu_issue_touch_block_load` capture.
-/// - 9 and 11: after eight touches, CellGov is 16 to 24 cycles over the
-///   console with a load from memory. The load waits for no
-///   read-and-claim machine, since the touches keep more of them busy
-///   than their limit.
-/// - 13 and 15: after eight touches, a load in the first touch's set
-///   waits for the last touch's turn, and CellGov is 12 cycles over the
-///   console, as in 1.
+/// Signed residual bounds in cycles per iteration.
+///
+/// - Bodies 0, 2, 4, 6, 12, 14 and 16: CellGov is 4 to 12 cycles faster.
+///   In `ppu_issue_touch_block_load`, replacing the touch with `nop`
+///   preserves a 7-cycle gap. The touch adds 31 cycles on the console
+///   and 32 in CellGov.
+/// - Bodies 1, 3 and 5: CellGov takes 11 to 17 extra cycles after eight touches.
+/// - Body 7: eight touches add 23 cycles on the console and zero in CellGov
+///   when the load comes 512 instructions later.
+/// - Body 17: eight touches add no time without a later load.
+/// - Bodies 8 and 10: the load from memory returns 2 cycles late in CellGov,
+///   as in bodies 3 and 8 of `ppu_issue_touch_block_load`.
+/// - Bodies 9 and 11: a load from memory after eight touches takes 16 to
+///   24 extra cycles in CellGov. The overload prevents a separate machine wait.
+/// - Bodies 13 and 15: a load in the first touch's set waits for the last
+///   touch. CellGov takes 12 extra cycles, as in body 1.
 const RESIDUALS: [(usize, f64); 18] = [
     (0, -6.5),
     (1, 11.5),
@@ -217,20 +183,17 @@ const RESIDUALS: [(usize, f64); 18] = [
     (17, -6.5),
 ];
 
-/// The bodies whose slower round a disturbance slowed, so their window
-/// holds the faster round only.
+/// Bodies whose spread includes only the faster round.
 ///
-/// - 3 and 5: the slower round takes 104 and 109 cycles more than the
-///   faster. The rounds of body 1, the same pass at distance 0, lie 3
-///   cycles apart.
-/// - 8: the rounds lie 6 cycles apart. The same pass in the four rounds
-///   of bodies 3 and 8 of the `ppu_issue_touch_block_load` capture lies
+/// - Bodies 3 and 5: the slower round takes 104 or 109 cycles more.
+///   Body 1, with no intervening instructions, differs by 3 cycles.
+/// - Body 8: the rounds differ by 6 cycles. All four rounds of the
+///   corresponding `ppu_issue_touch_block_load` bodies 3 and 8 are
 ///   within 1 cycle of body 8's faster round.
 const DISTURBED: [usize; 3] = [3, 5, 8];
 
-/// Each body's spread row: CellGov's cycles, the console's fastest run,
-/// and the gap to the slower round's fastest run, or 0 for a body of
-/// [`DISTURBED`].
+/// Spread rows use the fastest round and the gap to the slower round.
+/// Bodies in [`DISTURBED`] use a gap of zero.
 fn rows() -> Vec<SpreadRow> {
     let w = console_words();
     (0..BODIES)

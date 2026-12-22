@@ -1,16 +1,11 @@
 //! CellGov's PPU timing against the `ppu_issue_vscr_smt_lsu` console
 //! capture: whether one thread's `mtvscr` stalls the sibling thread's
 //! loads and stores.
-//!
-//! The probe's sibling runs one loop of 32 instructions that loads a stop
-//! flag and counts its rounds in memory, with no time-base read. Three
-//! chains on one line run on the main thread beside each sibling.
 
 use crate::console_ppu_issue_sibling_rate::{sibling_loop, COUNT, STOP};
 use crate::console_ppu_issue_timing::{replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_vscr_smt_lsu";
 
 /// The payload's word 72 when the probe wrote every word.
@@ -19,14 +14,12 @@ const DONE: u64 = 0x5050_5753;
 /// The thread exit value each sibling passes.
 const SIBLING_EXIT: u64 = 0x5157;
 
-/// The chains a phase times, and the siblings, phases 1 and 2.
 const CHAINS: usize = 3;
 const PHASES: usize = 2;
 
 /// log2 of each chain's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
@@ -48,12 +41,9 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Chain `chain`'s mean run in `phase`, in core cycles an iteration.
+/// Mean of five runs for `chain` in `phase`, in core cycles per iteration.
 ///
-/// Beside a sibling of `mtvscr` a run's cycles move with how the two
-/// threads line up: the `lvx` chain runs 93 to 395 cycles an iteration.
-/// The model gives a rate, which the mean of the five runs measures and
-/// the fastest run does not.
+/// Facts: `hw.ppu_timing.vscr_moves.lvx_run_spread`.
 fn console_mean(w: &[u64], phase: usize, chain: usize) -> f64 {
     let at = CHAINS * phase + chain;
     (w[30 + at] * PPU_CYCLES_PER_TB_TICK) as f64 / 5.0 / (1u64 << ITERATIONS_LOG2) as f64
@@ -114,7 +104,6 @@ fn siblings() -> [Sibling; PHASES] {
     ]
 }
 
-/// `body` closed by its `bdnz`.
 fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));
@@ -136,8 +125,6 @@ fn chains() -> [Replay; CHAINS] {
     ]
 }
 
-/// CellGov's cycles an iteration of chain `chain` beside the sibling of
-/// `phase`.
 fn cellgov_beside(phase: usize, chain: usize) -> f64 {
     replay_beside(&chains()[chain], 1, &siblings()[phase - 1]).expect("the chain replays")
 }
@@ -146,9 +133,6 @@ fn cellgov_beside(phase: usize, chain: usize) -> f64 {
 /// of it: the `stw` chain beside the `mtvscr` sibling lies 16% above.
 const BAND: f64 = 0.25;
 
-/// Every cell, as (phase, chain): each chain beside the sibling of
-/// back-to-back `mtvscr`, and beside the sibling of `addi`, which adds no
-/// `mtvscr` stall.
 const HELD: [(usize, usize); 6] = [(1, 0), (1, 1), (1, 2), (2, 0), (2, 1), (2, 2)];
 
 #[test]

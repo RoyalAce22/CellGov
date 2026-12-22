@@ -1,26 +1,13 @@
-//! CellGov's PPU timing against the `ppu_issue_set_retention` console
-//! capture. Each loop runs a chain of loads of lines B0 to B7 of one L1
-//! set, where each load's address waits for the load before it:
+//! Replays the `ppu_issue_set_retention` console capture for load chains
+//! in one L1 set. Loops 9 and 10 reverse the reads after B0 to B3, B0,
+//! and B4 to distinguish true LRU from tree pseudo-LRU.
 //!
-//! - loops 0 to 5: the chain cycles 1, 4, 3, 5, 6 or 8 lines through the
-//!   set;
-//! - loop 6: loop 1 in another set;
-//! - loops 9 and 10: B0 to B3, B0 again, B4, then B1 to B3 in order or
-//!   in reverse, which a true LRU and a tree pseudo-LRU replace apart;
-//! - loop 11: B0 to B3, a load of B4 off the chain, then B0 to B3;
-//! - loops 7 and 8: B0 to B3 in set 37 or set 10, 56 dependent `mulld`,
-//!   then B0;
-//! - loop 17: B0 to B3, then a nop.
-//!
-//! Loops 0, 1, 2, 6, 7, 8 and 17 hit the L1 at each load, and a test
-//! asserts their cycles. CellGov's chain takes 7 cycles a link that hits
-//! the L1, as the console's does. It takes 48 a link that misses to the
-//! L2, and the console takes 70. So another test compares the misses a
-//! pass, which each side gives in its own cycles.
-//!
-//! The tests do not assert loops 12 to 16 and 18 to 21. They time the
-//! chain after a touch or loads off the chain, and those cycles depend
-//! on the cycles of a link that misses.
+//! Both the model and the console take 7 cycles for an L1 hit. The model
+//! takes 48 cycles for a miss to L2, and the console takes 70. The tests
+//! compare absolute cycles for hit loops. For the miss-count comparison,
+//! each side uses its own link timing. The replay skips
+//! loops 12 to 16 and 18 to 21 because their touches and off-chain loads
+//! make the chain's miss cost hard to isolate.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
@@ -52,7 +39,6 @@ const NOP: u32 = 0x6000_0000;
 
 /// Where the replay places the 64 KB conflict buffer.
 const CONFLICT: u64 = 0x80_0000;
-/// B4 of set 37 and of set 10.
 const B4_37: u64 = CONFLICT + 32 * 1024 + 37 * 128;
 const B4_10: u64 = CONFLICT + 32 * 1024 + 10 * 128;
 

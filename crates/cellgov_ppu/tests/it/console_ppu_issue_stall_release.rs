@@ -182,7 +182,6 @@ fn sibling(name: &str) -> &'static Sibling {
         .1
 }
 
-/// The sibling's phase.
 const FDIV: usize = 1;
 
 /// Loop `chain`'s cycles an iteration in CellGov: alone in phase 0,

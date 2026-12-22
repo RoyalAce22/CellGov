@@ -1,22 +1,9 @@
-//! CellGov's PPU timing against the `ppu_issue_load_hit_store_sibling`
-//! console capture.
+//! Replays the `ppu_issue_load_hit_store_sibling` capture for the cost of
+//! store forwarding beside an SMT sibling.
 //!
-//! The probe times four chains on the main thread:
-//! - dependent `add`;
-//! - independent `addi`;
-//! - an `std` and `ld` chain whose loads hit the store queue;
-//! - one such pair, then independent `addi`.
-//!
-//! It times each chain in three phases:
-//! - alone;
-//! - beside a sibling thread of independent `addi`;
-//! - beside a sibling that runs its own `std` and `ld` chain.
-//!
-//! On the console a sibling whose loads hit the store queue costs the
-//! main thread less than a sibling of `addi`. The issue model counts the
-//! wait for the recycled load's data as a stall at the shared issue
-//! point, so it orders the two siblings the other way. A test pins that
-//! difference.
+//! The console's store-forwarding sibling interferes less than an `addi`
+//! sibling. CellGov counts the wait for the recycled load at the shared
+//! issue point and reverses the order.
 
 use crate::console_ppu_issue_shared::{eight, SIBLINGS};
 use crate::console_ppu_issue_timing::{replay_measured, Replay, Seed, Sibling, BDNZ_8, ONE_LINE};
@@ -218,10 +205,6 @@ fn a_store_queue_sibling_costs_less_than_an_addi_sibling_on_the_console_and_more
             "{chain}: the console beside the std and ld sibling {console_lhs:.2}, \
              beside addi {console_addi:.2}: {rows:?}",
         );
-        // The model's known difference: it counts each sibling `std`'s wait
-        // for the recycled `ld`'s data as a stall at the shared issue
-        // point. This assertion goes red once the model orders the two
-        // siblings as the console does.
         assert!(
             cellgov_lhs > cellgov_addi,
             "{chain}: the model now orders the siblings as the console does \

@@ -1,14 +1,7 @@
-//! CellGov's PPU timing against the `ppu_issue_load_set_reload` console
-//! capture. Each body loads an L1-held line H, loads a memory line in L1
-//! set 0, and then:
+//! Replays `ppu_issue_load_set_reload` to compare a load in the same L1 set
+//! as an earlier memory load with one in a different set.
 //!
-//! - bodies 0 and 1: 0 or 128 independent `addi`, then a load of an L2
-//!   line in set 0;
-//! - body 2: no second load;
-//! - bodies 3 and 4: 0 or 128 `addi`, then a load of an L2 line in
-//!   another set.
-//!
-//! The capture runs each body in two rounds in opposite orders.
+//! The capture runs each body twice, in opposite orders.
 
 use crate::console_ppu_issue_timing::{
     assert_within_spread_or_residual, replay_long_for, tick_per, Replay, Seed, SpreadRow,
@@ -131,16 +124,9 @@ const WARM: u64 = 32;
 /// The passes a replay times.
 const TIMED: u64 = 32;
 
-/// The bodies whose replay lies outside the console's window, with the
-/// signed gap the model stays inside, in cycles per iteration. Each gap
-/// is a difference that the model does not yet close:
-/// - 0: a load of an L2 line in the memory load's set takes 19 cycles
-///   longer than one in another set on the console. CellGov's takes 14
-///   cycles under the console's, and 7 under its own load in another
-///   set. The load does not return early, as one after a memory touch
-///   does.
-/// - 2: the memory load alone costs 15 cycles more in CellGov.
-/// - 3 and 4: a load of an L2 line in another set, 6 and 14 cycles over.
+/// Signed limits on model error from the fastest run, in cycles per iteration.
+/// In body 0, the console's same-set load costs 19 cycles more than the
+/// other-set load. CellGov gives the same-set load a lower cost.
 const RESIDUALS: [(usize, f64); 4] = [(0, -14.5), (2, 16.0), (3, 6.5), (4, 14.5)];
 
 /// Each body's spread row: CellGov's cycles, the console's fastest run,

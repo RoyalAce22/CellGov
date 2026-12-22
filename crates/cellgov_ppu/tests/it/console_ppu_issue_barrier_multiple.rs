@@ -1,17 +1,11 @@
-//! CellGov's PPU timing against the `ppu_issue_barrier_multiple` console
-//! capture: what a barrier costs after a store multiple or a store
-//! string, by the store's word count and by the work between the store
-//! and the barrier.
-//!
-//! The probe times thirteen loops with `mftb`, five runs each. Every
-//! store addresses one data line, which r29 holds.
+//! Checks barrier timing after multiple-word and string stores against `ppu_issue_barrier_multiple`.
+//! All stores target one cache line.
 
 use crate::console_ppu_issue_timing::{
     assert_within_band_or_signed_residual, replay, Replay, Seed, ONE_LINE,
 };
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_STORE_MULTIPLE_EXTRA_CYCLES};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_barrier_multiple";
 
 /// The loops the probe times.
@@ -120,26 +114,15 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// The share of a loop's fastest console run the model may lie on either
-/// side of it, as for the `ppu_issue_barrier_forms` loops.
+/// Maximum relative difference from the fastest console run, as in `ppu_issue_barrier_forms`.
 const BAND: f64 = 0.06;
 
-/// The loops the model times outside the band, each with the share of
-/// the console's fastest run it may stay apart by. The share is negative
-/// when the model times the loop faster than the console.
+/// Signed error bounds relative to the fastest console run. Negative bounds apply when
+/// the model uses fewer cycles.
 ///
-/// - Loops 4, 5 and 11 run independent `addi` between the store and the
-///   `lwsync`. On the console the `addi` run while the barrier waits for
-///   the store, so 8 of them add at most about 5 cycles to the loop. The model
-///   starts the barrier's wait when the barrier issues, so it adds the
-///   `addi` in full.
-/// - Loop 10 runs an `std` after the `stmw`. The console takes about 11
-///   cycles more than the `stmw` loop alone, and the model about 1.
-/// - Loop 2 runs a 2-word `stmw`. Of its five runs here, the fastest is
-///   slower than the 4- and 8-word loops' fastest. The
-///   `ppu_issue_stmw_barrier_words` capture takes 11 runs a loop. In it,
-///   the 2-word loop lies between the 1- and 4-word loops and within the
-///   band of the model.
+/// - In loops 4, 5, and 11, console `addi` overlap the store drain. The model adds their full cost.
+/// - In loop 10, the extra `std` costs about 11 cycles on the console and 1 in the model.
+/// - Loop 2's fastest time exceeds the 4- and 8-word cases here. The longer `ppu_issue_stmw_barrier_words` capture places it within the model's band.
 const RESIDUALS: [(usize, f64); 5] = [(2, -0.09), (4, 0.16), (5, 0.14), (10, -0.10), (11, 0.12)];
 
 #[test]

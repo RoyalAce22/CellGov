@@ -1,15 +1,9 @@
-//! CellGov's PPU timing against the `ppu_issue_barrier_forms` console
-//! capture: what a `sync` of each L form costs, and what a `sync`,
-//! `lwsync` or `isync` costs after a store of several store-queue
-//! entries.
-//!
-//! The probe times eighteen loops with `mftb`, five runs each. Every
-//! store addresses one data line, which r29 holds.
+//! Checks barrier cost with and without pending stores against `ppu_issue_barrier_forms`.
+//! All stores target one cache line.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_barrier_forms";
 
 /// The loops the probe times.
@@ -109,19 +103,12 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// The share of a loop's fastest console run the model may lie on either
-/// side of it, as for the barrier loops of `ppu_issue_fp_store_drain`.
+/// Maximum relative difference from the fastest console run, as in `ppu_issue_fp_store_drain`.
 const BAND: f64 = 0.06;
 
-/// The loops of an `stmw` before a barrier that the model times outside
-/// the band of this capture.
-///
-/// - Loops 8 and 9 store 8 words. This capture timed them slower than the
-///   `ppu_issue_barrier_multiple` capture timed its `stmw r24; lwsync`
-///   loop, which the model times within the band.
-/// - Loops 11 and 15 store 16 words. The model falls short of them by
-///   about what it falls short of a 16-word `stmw` alone in the
-///   `ppu_issue_stmw_words` capture.
+/// Store-multiple loops outside this capture's timing band.
+/// Loops 8 and 9 run slower here than `stmw r24` followed by `lwsync` in `ppu_issue_barrier_multiple`.
+/// Loops 11 and 15 show the 16-word store gap measured in `ppu_issue_stmw_words`.
 const STORE_MULTIPLE: [usize; 4] = [8, 9, 11, 15];
 
 /// The loops of `sync 3` and `ptesync`, alone and after an `std`, each

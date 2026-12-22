@@ -1,19 +1,12 @@
-//! CellGov's PPU timing against the `ppu_issue_vscr_miss` console
-//! capture: whether an `mtvscr` that holds an FP or VMX load in the VSU
-//! issue queue also delays the load's cache miss.
+//! CellGov's PPU timing against the `ppu_issue_vscr_miss` console capture.
 //!
-//! Each loop is a pointer chase through FP or vector registers. The load
-//! reads the node, and a store puts the node's first doubleword in a
-//! scratch doubleword at r8. An `ld` then takes it back into r9. The
-//! nodes are one of:
-//!
-//! - a shuffled 8 MB ring, where each load misses the L2;
-//! - one line that points to itself, where each load hits the L1.
+//! The shuffled 8 MB ring forces every load to miss L2. The self-linked
+//! node keeps every load in L1. The FP and VMX chase loops move the next
+//! pointer into r9 through the scratch doubleword at r8.
 
 use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_vscr_miss";
 
 /// The payload's word 23 when the probe wrote every word.
@@ -30,9 +23,8 @@ const NODE_LOG2: u32 = 14;
 const RING: u64 = 0x10_0000;
 const RING_BYTES: u64 = 8 * 1024 * 1024;
 
-/// Iterations each replay times, after as many that warm it. Every
-/// iteration over the ring misses the L2, so a short replay keeps each
-/// test inside its time budget.
+/// Short samples keep the ring replays within the test budget because each
+/// iteration misses L2.
 const ITERATIONS: u64 = 128;
 
 /// No sibling: each loop replays alone.
@@ -48,7 +40,6 @@ const FP_CHASE: [u32; 3] = [0xc829_0000, 0xd828_0000, 0xe928_0000];
 /// `lvx v1,0,r9`, `stvx v1,0,r8`, `ld r9,0(r8)`.
 const VMX_CHASE: [u32; 3] = [0x7c20_48ce, 0x7c20_41ce, 0xe928_0000];
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -96,17 +87,14 @@ fn cellgov_cycles(k: usize, chase: &[u32], fenced: bool) -> f64 {
 /// console's.
 const HOLD_GAP: f64 = 8.0;
 
-/// The largest share of the console's fastest run a ring loop may sit
-/// from it.
-///
-/// The tests do not hold each node loop to the console: CellGov times the
-/// FP chase over the node about 18 cycles an iteration short of it.
+/// Relative tolerance for ring loops.
+/// CellGov times the FP chase on the self-linked node about 18 cycles per
+/// iteration faster than the console.
 const TOLERANCE: f64 = 0.05;
 
-/// Checks the hold an `mtvscr` adds to `chase` when each load misses the
-/// L2. `loop0` is the probe's ring loop of `chase` alone, and the loop
-/// after it adds the `mtvscr`. `loop0 + 4` and `loop0 + 5` are the same
-/// pair over the node.
+/// Compares the `mtvscr` hold for a ring chase and a self-linked node.
+/// `loop0` is the unfenced ring loop. The fenced case is next. The node
+/// pair starts four loops later.
 fn check_miss_hold(chase: &[u32], loop0: usize) {
     let w = console_words();
     let hit = console_cycles(&w, loop0 + 5) - console_cycles(&w, loop0 + 4);

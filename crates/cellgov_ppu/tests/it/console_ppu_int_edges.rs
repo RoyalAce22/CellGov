@@ -1,10 +1,7 @@
-//! CellGov's integer instructions against the `ppu_int_edges` console
-//! capture, case by case through the differential harness.
+//! Replays the `ppu_int_edges` console capture through the differential harness.
 //!
 //! [PPC-Book1 p:58 s:3.3.8] `divw` leaves RT bits 0:31 undefined, and the LT, GT and EQ bits of CR0 in 64-bit mode.
-//! The console leaves bits 0:31 zero and sets CR0 from that 64-bit
-//! value, and CellGov does the same, so `divw` and `divwo` replay bit
-//! for bit with the other rows.
+//! The console zeros bits 0:31 and derives CR0 from the full result, so the replay checks those bits for `divw` and `divwo`.
 
 use crate::console_cases::{assert_probe_matches, capture, table, Capture, Case, Run};
 

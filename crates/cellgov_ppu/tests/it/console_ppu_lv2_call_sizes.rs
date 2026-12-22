@@ -14,22 +14,17 @@ use cellgov_ps3_abi::hw::ppu_issue::{
 use cellgov_ps3_abi::lv2::memory::page_size;
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_lv2_call_sizes";
 
 /// The payload's word 60 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C5A;
 
-/// Rounds the probe makes.
 const ROUNDS: usize = 16;
 
-/// Modules the probe loads.
 const MODULES: usize = 5;
 
-/// Calls a round makes.
 const CALLS: usize = 1 + 6 * MODULES + 2 * ALLOCATIONS.len();
 
-/// The index in a round of the first allocation call.
 const ALLOCATION_CALL: usize = 1 + 6 * MODULES;
 
 /// Each allocation the probe makes, as `(size, flags)`.

@@ -1,18 +1,7 @@
-//! CellGov's PPU timing against two console captures of loops beside a
-//! lower-priority sibling of back-to-back dependent `fdiv`:
-//!
-//! - `ppu_issue_fdiv_window`: loops of 0 to 16 independent `addi` and a
-//!   `bdnz`;
-//! - `ppu_issue_fdiv_chain`: loops of 8 or 4 dependent `add`, of 8
-//!   independent `addi`, and of a `bdnz`, beside the same sibling and
-//!   beside a sibling that runs the same divides in a C loop.
-//!
-//! For each run that counts, each probe also keeps the sibling's rounds
-//! over that run. In most runs the loop takes a fixed number of the
-//! sibling's divide periods an iteration. The other runs are faster, and
-//! in many of them the sibling kept its full rate. The tests hold the
-//! model to the median run. For some loops the median lies under that
-//! fixed cost: 12% under for the loop of 12 `addi`.
+//! Checks timing beside a lower-priority sibling that runs dependent `fdiv`.
+//! `ppu_issue_fdiv_window` uses independent `addi`. `ppu_issue_fdiv_chain` compares
+//! dependent `add` with controls. The tests use the median console run because
+//! some runs finish below the usual divide-window cost.
 
 use crate::console_ppu_issue_shared::{c_round, eight, round_seeds};
 use crate::console_ppu_issue_sibling_rate::SIBLINGS;
@@ -173,9 +162,8 @@ fn chain_bodies() -> [(&'static str, Vec<u32>); 4] {
 
 const CHAIN_SEEDS: &[Seed] = &[Seed::Gpr(15, 3)];
 
-/// The largest share of a loop's median console run the model may sit
-/// from it. At [`PPU_SMT_DIVIDE_WINDOW_SHARE`] the model times each loop
-/// within 11%.
+/// Maximum relative difference from the median console run.
+/// With [`PPU_SMT_DIVIDE_WINDOW_SHARE`], each loop is within 11%.
 ///
 /// [`PPU_SMT_DIVIDE_WINDOW_SHARE`]: cellgov_ps3_abi::hw::ppu_issue::PPU_SMT_DIVIDE_WINDOW_SHARE
 pub(crate) const TOLERANCE: f64 = 0.11;

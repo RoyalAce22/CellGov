@@ -1,5 +1,4 @@
-//! The replay: CellGov over a case's words, compared with a console run
-//! through the differential harness.
+//! Replays PPU cases against console captures through the differential harness.
 
 use cellgov_ppu::differential::{
     execute_state_in, run_case, CaseOutcome, InstructionCase, MemorySnapshot, OracleSource,
@@ -29,8 +28,7 @@ fn memory(case: &Case, mem_base: u64) -> MemorySnapshot {
     }
 }
 
-/// CellGov's state after `case`'s words, or the outcome that stopped it.
-/// It discards the memory image after the words.
+/// Returns the final state or stop outcome and discards the final memory image.
 pub fn cellgov_after(case: &Case, index: usize) -> Result<PpuStateSnapshot, Box<CaseOutcome>> {
     let mut s = case.initial(index, 0);
     let mut mem = memory(case, 0);
@@ -74,10 +72,8 @@ pub fn run_with_branches(case: &Case, index: usize) -> PpuState {
     panic!("{}: the words did not run to their end", case.id)
 }
 
-/// Replay `case` against the console's `run`: the differential case
-/// whose expected state and memory are CellGov's own with every recorded
-/// component replaced by the console's. A memory buffer sits at address
-/// 0.
+/// Runs a differential case using console values in recorded fields and CellGov values elsewhere.
+/// The memory buffer starts at address 0.
 pub fn replay(probe: &str, case: &Case, index: usize, run: &Run) -> CaseOutcome {
     let Some((&last, prefix)) = case.words.split_last() else {
         unreachable!("parse_table refuses a case with no words")
@@ -179,13 +175,8 @@ fn branch_run_differs(case: &Case, state: &PpuState, run: &Run) -> Vec<String> {
     out
 }
 
-/// Asserts that the capture of `probe` holds `count` cases, that its two
-/// runs agree, and that each case, run by [`run_with_branches`], ends at
-/// the word after its last with each console value.
-///
-/// It is [`assert_probe_matches`] for a table whose words branch. The
-/// panic message lists every case that fails. A probe with no capture
-/// under the reference profile fails.
+/// Like [`assert_probe_matches`], with branch execution through [`run_with_branches`].
+/// Each case must end at the word after its last instruction.
 pub fn assert_branch_probe_matches(probe: &str, count: usize) {
     let cases = table(probe);
     let console = capture(probe, cases.len());
@@ -223,11 +214,8 @@ pub fn assert_branch_probe_matches(probe: &str, count: usize) {
     );
 }
 
-/// Asserts that the capture of `probe` holds `count` cases, that its two
-/// runs agree, and that CellGov gives each case's console values.
-///
-/// The panic message lists every case that fails. A probe with no
-/// capture under the reference profile fails.
+/// Checks the case count and compares CellGov and both console runs.
+/// A missing reference capture fails, and the panic reports every failing case.
 pub fn assert_probe_matches(probe: &str, count: usize) {
     let cases = table(probe);
     let console = capture(probe, cases.len());

@@ -14,13 +14,11 @@ use cellgov_ps3_abi::hw::ppu_issue::{
 };
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_lv2_call_wait_ends";
 
 /// The payload's word 127 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C54;
 
-/// Rounds of the timed calls.
 const ROUNDS: usize = 16;
 
 /// The timeouts of each timed wait, in microseconds.
@@ -33,10 +31,8 @@ const WAITS: [u64; 3] = [
     sc::EVENT_QUEUE_RECEIVE,
 ];
 
-/// Timed calls a round makes.
 const TIMED: usize = 1 + WAITS.len() * TIMEOUTS_US.len() + 4;
 
-/// Rounds of the forced-destroy handoff.
 const HANDOFF_ROUNDS: u64 = 5 << 10;
 
 /// Core cycles in one microsecond of the time base.

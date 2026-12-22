@@ -1,11 +1,8 @@
-//! CellGov's PPU timing against the `ppu_issue_fdiv_sibling_forms`
-//! console capture: sixteen independent `addi` beside a sibling of
-//! dependent `fdiv` rounds, in the forms the `ppu_issue_mix_switch` and
-//! `ppu_issue_shared` probes differ by.
+//! Checks sibling `fdiv` timing against `ppu_issue_fdiv_sibling_forms`,
+//! using the loop forms from `ppu_issue_mix_switch` and `ppu_issue_shared`.
 
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_fdiv_sibling_forms";
 
 /// The phases the probe times.

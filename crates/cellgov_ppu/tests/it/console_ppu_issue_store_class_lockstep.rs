@@ -17,7 +17,6 @@ use crate::console_ppu_issue_timing::{
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "ppu_issue_store_class_lockstep";
 
 /// The payload's words, and the word it ends with when the probe wrote
@@ -44,7 +43,6 @@ const T: u64 = X + 0x2_0800;
 const GO: u64 = X + 0x1000;
 const FLAG: u64 = X + 0x1080;
 
-/// The value the stores write.
 const V: u64 = 0x5354_4F52;
 
 const SYNC: u32 = 0x7C00_04AC;
@@ -71,7 +69,6 @@ const SET_A2AC: usize = 4;
 const SET_AB: usize = 5;
 const SET_A2AB: usize = 6;
 
-/// The registers of the lines.
 const LINE_REGS: [(usize, u64); 6] = [(8, A), (7, A2), (6, B), (5, C), (10, S), (11, T)];
 
 /// The console's payload as big-endian words.
@@ -131,7 +128,6 @@ fn main_words(m: usize) -> Vec<u32> {
     words
 }
 
-/// The replay of store set `m`.
 fn main_replay(m: usize) -> Replay {
     let mut seeds: Vec<Seed> = LINE_REGS.iter().map(|&(r, l)| Seed::Gpr(r, l)).collect();
     seeds.extend([
@@ -148,15 +144,9 @@ fn main_replay(m: usize) -> Replay {
     }
 }
 
-/// The sibling of mode `s`: a spin until GO changes, a store to its line
-/// when it has one, then the count to FLAG.
-///
-/// Each PPU unit of a replay keeps its own caches, so the main thread's
-/// `dcbf` leaves the sibling's line in the sibling's L2. The sibling
-/// flushes its line with `dcbf` and a `sync` before its store, so the
-/// store misses as on the console. The flush runs before the store, so
-/// the store still starts at the same point before the main thread's
-/// stores.
+/// Waits for the main thread, runs the optional store, then signals it.
+/// Each replay unit has its own cache. To force the sibling's store to miss,
+/// flush its line in the sibling before the store.
 fn sibling(s: usize) -> Sibling {
     let line = [None, Some(S), Some(T)][s];
     let mut words = vec![

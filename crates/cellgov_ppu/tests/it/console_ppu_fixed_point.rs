@@ -1,11 +1,4 @@
-//! CellGov's fixed-point instructions against the fixed-point console
-//! captures, case by case through the differential harness: the
-//! arithmetic, the logic and compares, the rotates and shifts, the
-//! traps on conditions that do not hold, the seven family sweeps
-//! (add and subtract, multiply and divide, compare, logical and sign
-//! extension, rotate by an immediate, rotate by a register, shift), and
-//! the edge-cross probes (each arithmetic, compare, logical, rotate and
-//! shift form over a 16-value edge set from a cleared CR and XER).
+//! Replays fixed-point console captures, including family sweeps and edge operands from cleared CR and XER.
 
 use crate::console_cases::assert_probe_matches;
 

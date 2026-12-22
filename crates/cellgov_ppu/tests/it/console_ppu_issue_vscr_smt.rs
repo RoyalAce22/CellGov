@@ -1,9 +1,7 @@
-//! CellGov's PPU timing against the `ppu_issue_vscr_smt` console capture:
-//! whether one thread's `mtvscr` stalls the sibling thread's work.
+//! CellGov's PPU timing against the `ppu_issue_vscr_smt` console capture.
 //!
-//! The probe's sibling runs one loop of 32 instructions that loads a stop
-//! flag and counts its rounds in memory, with no time-base read. Five
-//! chains run on the main thread alone and beside each sibling.
+//! The sibling counts rounds in memory and polls a stop flag. That count
+//! measures the sibling's rate without time-base reads in its loop.
 
 use crate::console_ppu_issue_sibling_rate::{
     cellgov_kept_for, sibling_loop, COUNT, STOP, TOLERANCE,
@@ -11,7 +9,6 @@ use crate::console_ppu_issue_sibling_rate::{
 use crate::console_ppu_issue_timing::{replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_vscr_smt";
 
 /// The payload's word 132 when the probe wrote every word.
@@ -27,7 +24,6 @@ const PHASES: usize = 4;
 /// log2 of each chain's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
@@ -49,12 +45,9 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Chain `chain`'s mean run in `phase`, in core cycles an iteration.
-///
-/// Beside a sibling of `mtvscr` a run's cycles move with how the two
-/// threads line up: the chain of an `mtvscr` and four `vaddubm` runs 72
-/// to 210 cycles an iteration. The model gives a rate, which the mean of
-/// the five runs measures and the fastest run does not.
+/// Mean console time for `chain` and `phase`, in core cycles per iteration.
+/// The `mtvscr` and four `vaddubm` chain takes 72 to 210 cycles next to an
+/// `mtvscr` sibling as the thread alignment changes.
 fn console_mean(w: &[u64], phase: usize, chain: usize) -> f64 {
     let at = CHAINS * phase + chain;
     (w[75 + at] * PPU_CYCLES_PER_TB_TICK) as f64 / 5.0 / (1u64 << ITERATIONS_LOG2) as f64
@@ -125,7 +118,6 @@ fn siblings() -> [Sibling; PHASES] {
     ]
 }
 
-/// `body` closed by its `bdnz`.
 fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));
@@ -180,8 +172,6 @@ fn a_sibling_of_mtvscr_stalls_each_chain_beside_it_within_the_band_of_the_mean_r
 #[test]
 fn a_sibling_with_no_mtvscr_adds_no_mtvscr_stall_to_any_chain_within_the_band_of_the_mean_run() {
     let w = console_words();
-    // Phase 1's sibling is independent `vaddubm`, phase 4's independent
-    // `addi`.
     let rows: Vec<(usize, usize, f64, f64)> = [1, 4]
         .iter()
         .flat_map(|&p| (0..CHAINS).map(move |c| (p, c)))
@@ -221,25 +211,19 @@ fn console_kept(w: &[u64], phase: usize, chain: usize) -> f64 {
     rate(w[50 + at], w[75 + at]) / rate(w[100 + 2 * phase], w[101 + 2 * phase])
 }
 
-/// The cells, as (phase, chain), whose sibling keeps more of its rate in
-/// the model than on the console by more than [`TOLERANCE`] of its
-/// slowdown:
+/// Pairs of phase and chain outside the sibling slowdown tolerance.
+/// The `mtvscr` sibling retains 40% to 70% of its rate on the console
+/// and 78% to 93% in CellGov beside the two `mtvscr` chains and `fadd`.
 ///
-/// - the `mtvscr` sibling (phase 2) beside the two `mtvscr` chains and the
-///   `fadd` chain: on the console it keeps 0.40 to 0.70, in the model 0.78
-///   to 0.93;
-/// - the `vaddubm` sibling and the sibling of an `mtvscr` and seven
-///   `vaddubm` beside the `mtvscr` chain: on the console the sibling
-///   loses about a third more of its rate than in the model.
-///
-/// The test fails once a difference closes, so the cell moves into the
-/// held set.
+/// The `vaddubm` sibling and the sibling of `mtvscr` plus seven `vaddubm`
+/// lose about one-third more of their rate beside the `mtvscr` chain on the
+/// console.
 const KEPT_DIFFERENCES: [(usize, usize); 5] = [(1, 1), (2, 1), (2, 2), (2, 4), (3, 1)];
 
-/// Iterations each replay of a cell times, after as many that warm it.
-/// At 128 each cell's share lies within 0.6% of its share at 512, and 512
-/// takes the test past its time budget. At 64 the sibling finishes too few
-/// rounds in the timed half, and a share moves by up to a fifth.
+/// At 128 timed iterations, each sibling's retained share of its solo rate
+/// is within 0.6% of that share at 512 iterations.
+/// 64 timed iterations count too few sibling rounds. The 512-pass run
+/// exceeds the test budget.
 const KEPT_ITERATIONS: u64 = 128;
 
 #[test]
@@ -257,8 +241,6 @@ fn each_sibling_keeps_its_console_share_of_its_rate_beside_each_chain() {
     assert_eq!(rows.len(), PHASES * CHAINS);
     let mut differences = 0;
     for &(p, c, cellgov, console) in &rows {
-        // The slowdown: the sibling's cycles a round beside the chain over
-        // its cycles alone, the inverse of the share it keeps.
         let off = (console / cellgov - 1.0).abs();
         if KEPT_DIFFERENCES.contains(&(p, c)) {
             differences += 1;

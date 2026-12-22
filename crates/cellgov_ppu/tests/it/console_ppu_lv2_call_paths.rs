@@ -2,19 +2,8 @@
 //! capture: thirteen loops of 4096 calls, five runs each, ten of them on
 //! the error path an object ID the kernel never issued takes.
 //!
-//! Every loop runs the probe's `calls` body:
-//!
-//! 1. the four arguments from r26 to r29;
-//! 2. zeroes in r7 to r10;
-//! 3. the number from r25;
-//! 4. the `sc`;
-//! 5. the return code kept in r9;
-//! 6. the return-code check on cr4;
-//! 7. the count in r31.
-//!
-//! Every call but the page-attribute call returns nonzero, so after the
-//! first call the console skips the check's two instructions, as the
-//! replay does.
+//! After the first nonzero return, the console skips two instructions that check the return code.
+//! The replay also skips those instructions.
 
 use crate::console_ppu_issue_timing::{replay, replay_r3, Replay, Seed};
 use crate::console_ppu_lv2_call_refusals::REFUSED;
@@ -25,13 +14,11 @@ use cellgov_ps3_abi::hw::ppu_issue::{
 use cellgov_ps3_abi::lv2::errno::{CELL_ENOSYS, CELL_ESRCH};
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_lv2_call_paths";
 
 /// The payload's word 60 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C50;
 
-/// Calls a loop makes.
 const CALLS: u64 = 1 << 12;
 
 /// The object ID the probe names, which the kernel never issued.
@@ -66,7 +53,6 @@ const PAGE_ATTRIBUTE_LOOP: usize = 2;
 /// The first loop of [`LOOPS`] whose call names the bad ID.
 const ERROR_LOOPS: usize = 3;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -124,8 +110,6 @@ const CALL_LOOP: [u32; 17] = [
     0x4082_ffc0,
 ];
 
-/// Each loop's seeds: its syscall number in r25, the bad ID in r26 for
-/// an object call, and the count in r31.
 const SEEDS: [[Seed; 3]; 13] = {
     let mut s = [[Seed::Counter(31); 3]; 13];
     let mut l = 0;
@@ -139,7 +123,6 @@ const SEEDS: [[Seed; 3]; 13] = {
     s
 };
 
-/// The replay of loop `l`.
 fn call_replay(l: usize) -> Replay {
     Replay {
         loop_index: l,

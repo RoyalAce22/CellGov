@@ -7,7 +7,6 @@ use crate::console_ppu_issue_vscr_smt_runs::{
     cellgov_beside_sibling, median, shared_runs, words_at, Cell, CHAINS, PHASES,
 };
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_vscr_smt_runs_wide";
 
 /// The payload's word 566 when the probe wrote every word.
@@ -16,7 +15,6 @@ const DONE: u64 = 0x5050_5657;
 /// The number of `vaddubm` after the `mtvscr` in the sibling of phases 1 and 2.
 const SIBLINGS: [u32; 2] = [3, 15];
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     words_at(PROBE, DONE)
 }
@@ -52,16 +50,7 @@ fn beside_the_fifteen_vaddubm_sibling_each_instruction_costs_the_console_about_t
 /// either side of it, as in `console_ppu_issue_vscr_smt_runs`.
 const BAND: f64 = 0.25;
 
-/// The cells, as (phase, chain), the model times more than [`BAND`] under
-/// the console's median shared run:
-///
-/// - beside the sibling of an `mtvscr` and 3 `vaddubm`: the chains of 2, 4
-///   and 6 `vaddubm`, and of 8 `li`;
-/// - beside the sibling of an `mtvscr` and 15 `vaddubm`: the chains of 2
-///   and 4 `vaddubm`, of 2 `vaddubm` and 8 `li`, and of 8 `li`.
-///
-/// When a difference closes, the test fails. Then move the cell into the
-/// held set.
+/// Cells outside [`BAND`] below the console's median shared run.
 const DIFFERENCES: [(usize, usize); 8] = [
     (1, 1),
     (1, 3),
@@ -73,8 +62,6 @@ const DIFFERENCES: [(usize, usize); 8] = [
     (2, 9),
 ];
 
-/// Each cell beside a sibling, with CellGov's cycles and the console's
-/// median shared run.
 fn cells() -> Vec<Cell> {
     let w = console_words();
 

@@ -1,21 +1,14 @@
-//! CellGov's PPU timing against loops 0 to 6 of the
-//! `ppu_issue_reload_return` console capture. Each loop touches a line
-//! in memory, then 0 to 32 lines in memory in other L1 sets. It then
-//! loads a line that the L1 holds and waits long enough for each touch
-//! to send its request.
+//! CellGov's PPU timing against loops 0 to 6 of the `ppu_issue_reload_return` console capture.
 //!
-//! Each touch sends its request one touch interval after the touch
-//! before it. The load after the touches waits for the last touch's
-//! turn. So each touch adds about one touch interval to the pass, beyond
-//! the wait.
+//! The load waits for the last touch to issue its request. Each successive
+//! request adds about one touch interval to the pass.
 
 use crate::console_ppu_issue_reload_return::{
     cellgov_cycles_for, console_cycles, console_words, OTHER_TOUCHES,
 };
 
-/// Iterations each replay times, after as many that warm it. Every
-/// touch misses the L2, so the loop repeats the same pass each
-/// iteration; 512 iterations take the test past its time budget.
+/// The loop repeats the same pass because every touch misses L2.
+/// A replay of 512 iterations exceeds the test budget.
 const ITERATIONS: u64 = 128;
 
 /// The largest share of the cycles that one touch adds to the console's

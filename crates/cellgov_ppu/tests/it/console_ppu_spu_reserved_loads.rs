@@ -10,7 +10,6 @@
 //! is caching-inhibited, so CellGov takes the alignment interrupt at both
 //! misaligned loads. In CellGov the aligned loads complete and read zero
 //! from the zero-readable range; a test of its own pins that difference.
-//! Each case is its own run here; the console ran each in its own thread.
 
 use cellgov_effects::FaultKind;
 use cellgov_mem::{PageSize, Region, RegionAccess};
@@ -20,14 +19,12 @@ use cellgov_ps3_abi::lv2::spu::{raw_window, thread_window};
 
 use crate::span_harness::{exit, li, lwz, oris, payload, run, word};
 
-/// The done marker, "SPRL".
 const DONE: u32 = 0x5350_524C;
 /// The value the probe writes for a word a case did not reach.
 const SKIP: u32 = 0xDEAD_D00D;
 /// What r6 holds before the load.
 const PRESET: u32 = 0x5C5C_5C5C;
 
-/// The four cases: (the base the load names, its displacement).
 const CASES: [(u64, i16); 4] = [
     (raw_window::BASE, 0),
     (raw_window::BASE, 2),
@@ -87,7 +84,6 @@ fn cellgov(base: u64, d: i16) -> (Option<PpuFaultClass>, u32) {
     (class, ran.gpr()[6] as u32)
 }
 
-/// The capture's payload words.
 fn capture() -> Vec<u32> {
     let w = payload("ppu_spu_reserved_loads", 36);
     assert_eq!(w[0..2], [DONE, 0], "the main thread finished");

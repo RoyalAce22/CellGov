@@ -1,15 +1,12 @@
-//! CellGov's PPU timing against the `ppu_issue_store_class_flush_count`
-//! console capture: a pair of store misses in one L2 congruence class right
-//! after its lines' flush and `sync`, behind many `dcbf`, a `dcbf` behind
-//! the pair, a third `dcbf` of its class, and an `lwsync` in place of the
-//! `sync`.
+//! Replays the `ppu_issue_store_class_flush_count` console capture for
+//! two store misses in one L2 congruence class. The probe varies the
+//! preceding flush sequence and the barrier that follows it.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_long_for, Replay, Seed, CLASS_WINDOW_HALF as TELL,
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "ppu_issue_store_class_flush_count";
 
 /// The payload's words, and its last word when the probe wrote every word.
@@ -39,7 +36,6 @@ const LINES: [u64; 10] = [
 /// The registers that hold those lines.
 const LINE_REGS: [u32; 10] = [8, 7, 6, 5, 14, 15, 16, 17, 18, 19];
 
-/// The value the stores write.
 const V: u64 = 0x5354_4F52;
 
 const LWSYNC: u32 = 0x7C20_04AC;
@@ -92,7 +88,6 @@ fn shape(s: usize) -> (Vec<usize>, u32, Vec<usize>) {
     }
 }
 
-/// The loop of case `c`.
 fn body(c: usize) -> Vec<u32> {
     let (flushed, barrier, stored) = shape(c);
     let mut words: Vec<u32> = flushed.iter().map(|&i| dcbf(i)).collect();
@@ -105,7 +100,6 @@ fn body(c: usize) -> Vec<u32> {
     words
 }
 
-/// The replay of case `c`.
 fn case(c: usize) -> Replay {
     let mut seeds = vec![Seed::Gpr(4, V)];
     seeds.extend(
@@ -166,9 +160,6 @@ fn each_loop_with_a_sync_comes_within_the_band_of_the_console() {
     assert_loops_within_band(synced, BAND, |c| model[c], |c| console[c]);
 }
 
-/// Behind six `dcbf` of other classes, the pair still takes its class
-/// first when its second `dcbf` is the last one before the `sync`, and
-/// waits for it when a `dcbf` of another class follows.
 #[test]
 fn a_pair_behind_six_other_flushes_takes_the_class_only_when_its_second_flush_is_last() {
     let (console, model) = (console(), cellgov_all());
@@ -183,10 +174,9 @@ fn a_pair_behind_six_other_flushes_takes_the_class_only_when_its_second_flush_is
     }
 }
 
-/// With no other flush, a `dcbf` of another class behind the pair costs
-/// the window.
 #[test]
 fn a_pair_with_a_flush_of_another_class_behind_it_waits_for_the_class() {
+    // One flush of another class after the pair's own flushes costs a class window.
     let (console, model) = (console(), cellgov_all());
     for (name, c) in [("console", &console), ("CellGov", &model)] {
         let slow = c[B_LAST] - c[BARE];
@@ -197,12 +187,9 @@ fn a_pair_with_a_flush_of_another_class_behind_it_waits_for_the_class() {
     }
 }
 
-/// The model's known difference in the `lwsync` loop. The console's loop
-/// costs as much as the `sync` loop, 1139 cycles an iteration against
-/// 1142, so the `lwsync` waits for the flushes' write-back as a `sync`
-/// does. CellGov's `lwsync` waits for none of it and runs the loop in 633.
 #[test]
 fn the_lwsync_loop_costs_the_console_as_much_as_the_sync_loop_and_cellgov_far_less() {
+    // The console takes 1139 cycles with `lwsync` and 1142 with `sync`. The model takes 633 with `lwsync`.
     let (console, model) = (console(), cellgov_all());
     let on_console = console[LWSYNC_SHAPE] - model[LWSYNC_SHAPE];
     assert!(

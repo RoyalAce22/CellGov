@@ -1,11 +1,6 @@
-//! CellGov's PPU timing against the `ppu_issue_mix_switch` console
-//! capture: sixteen independent `addi` timed in two halves, beside a
-//! sibling that changes instruction class between them or within each of
-//! its rounds.
-//!
-//! The runtime gives a PPE thread its sibling's issue pressure once a
-//! step. The replays here run the probe's two threads through the
-//! runtime at one instruction a step and at the runtime's own step.
+//! Replays the `ppu_issue_mix_switch` console capture with a sibling that
+//! changes instruction class. The two runs use a one-instruction step and
+//! the runtime's default step because sibling pressure updates once per step.
 
 use cellgov_core::{default_budget_for_mode, Runtime, RuntimeMode};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -77,12 +72,9 @@ fn console_runs(w: &[u64], p: usize, h: usize) -> Vec<f64> {
         .collect()
 }
 
-/// The mean of `v`.
 fn mean(v: &[f64]) -> f64 {
     v.iter().sum::<f64>() / v.len() as f64
 }
-
-// The probe's instruction words.
 
 /// `addi r17..r20,1` in turn.
 const ADDI: [u32; 4] = [0x3a31_0001, 0x3a52_0001, 0x3a73_0001, 0x3a94_0001];
@@ -100,10 +92,8 @@ const CMPWI_R0_0: u32 = 0x2c00_0000;
 const COUNT_ROUND: [u32; 3] = [0xe928_0000, 0x3929_0001, 0xf928_0000];
 /// `li r0,1`; `stw r0,0(r7)`: set the flag.
 const SET_FLAG: [u32; 2] = [0x3800_0001, 0x9007_0000];
-/// `mtctr r11`.
 const MTCTR_R11: u32 = 0x7d69_03a6;
 
-/// `mftb rt`.
 const fn mftb(rt: u32) -> u32 {
     0x7c0c_42e6 | rt << 21
 }
@@ -162,7 +152,6 @@ fn tail(w: &mut Vec<u32>) {
     w.push(bne(w.len(), exit));
     w.extend(COUNT_ROUND);
     w.push(b(w.len(), 0));
-    // The exit spins.
     w.push(b(w.len(), w.len()));
 }
 
@@ -202,9 +191,7 @@ fn sibling(p: usize) -> Option<Vec<u32>> {
     }
 }
 
-/// Where the replay places the main thread's code, each half's loop, the
-/// sibling's code and the flags. Each loop head and the sibling's head sit
-/// at a 128-byte line, as in the probe.
+/// Align each loop head and the sibling's entry to a 128-byte line, as in the probe.
 const MAIN_CODE: u64 = 0x1000;
 const HALF_ONE: u64 = 0x1080;
 const HALF_TWO: u64 = 0x1100;
@@ -213,14 +200,8 @@ const FLAG: u64 = 0x6100;
 const STOP: u64 = 0x6000;
 const COUNT: u64 = 0x6080;
 
-/// The main thread's words from `MAIN_CODE`, and the spin's address.
-///
-/// The thread runs:
-/// 1. a time-base read;
-/// 2. the first half's loop, then a read;
-/// 3. the flag set;
-/// 4. the second half's loop, then a read;
-/// 5. a spin.
+/// Returns the main thread's words and its terminal spin address.
+/// The flag changes between the two timed halves.
 fn main_thread() -> (Vec<u32>, u64) {
     let word = |at: u64| ((at - MAIN_CODE) / 4) as usize;
     let mut w = vec![mftb(25)];
@@ -258,8 +239,7 @@ const ONE: u64 = 0x3ff0_0000_0000_0000;
 /// The steps a replay may take before it fails.
 const STEP_LIMIT: usize = 5_000_000;
 
-/// Phase `p`'s run on the runtime at `budget` instructions a step: each
-/// half's cycles per iteration.
+/// Returns cycles per iteration for both halves of phase `p` at `budget` instructions per step.
 pub(crate) fn replay(p: usize, iterations: u64, budget: Budget) -> [f64; 2] {
     let (main, spin) = main_thread();
     let mut mem = GuestMemory::new(0x1_0000);
@@ -312,7 +292,6 @@ pub(crate) fn replay(p: usize, iterations: u64, budget: Budget) -> [f64; 2] {
     [cycles(s.gpr[25], s.gpr[26]), cycles(s.gpr[26], s.gpr[27])]
 }
 
-/// The runtime's own step.
 fn runtime_step() -> Budget {
     default_budget_for_mode(RuntimeMode::FaultDriven)
 }
@@ -389,8 +368,7 @@ fn at_the_runtime_s_step_a_sibling_s_change_of_class_lags_within_the_console_s_s
     }
 }
 
-/// The largest share of the console's median run the model may sit from
-/// it, for the loop beside the steady `fdiv` sibling.
+/// Relative tolerance against the console median beside the steady `fdiv` sibling.
 const STEADY_FDIV_BAND: f64 = 0.20;
 
 #[test]
@@ -416,15 +394,10 @@ fn beside_a_steady_fdiv_sibling_the_model_times_the_loop_near_this_console_captu
     }
 }
 
-/// The share of the console's mean the loop beside a sibling of `fdiv`
-/// and then `addi` may lie over it. The console's runs there spread 0.4%.
+/// Upper relative tolerance for the `fdiv` then `addi` sibling. The console spread is 0.4%.
 ///
-/// CellGov lies 1.7 to 3.1% over the console's mean, and never under it.
-/// The check holds the loop on that side. At the runtime's
-/// step, half 0 moves by a few tenths of a cycle per iteration when a
-/// load from memory returns sooner: 40.25 with every such trip taking the
-/// chase's cycles, and 40.47 with the shorter trip of a load whose block
-/// the data ERAT holds.
+/// CellGov's runs are 1.7% to 3.1% above the console mean. A data ERAT hit
+/// changes half 0 at the default step from 40.25 to 40.47 cycles per iteration.
 const FDIV_THEN_ADDI_BAND: f64 = 0.035;
 
 #[test]

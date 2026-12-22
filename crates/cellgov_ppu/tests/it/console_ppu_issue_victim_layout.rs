@@ -1,25 +1,13 @@
-//! CellGov's PPU timing against the `ppu_issue_victim_layout` console
-//! capture. Each loop loads four lines L0 to L3 of one L1 set in order,
-//! so L0 becomes the set's next victim, and then does one of these:
+//! CellGov's PPU timing against the `ppu_issue_victim_layout` console capture.
 //!
-//! - body 0: no touch, then a multiply chain and a load of L0;
-//! - body 1: a touch of a memory line of the set, the multiply chain,
-//!   then a load of L0 after the touch reload returns;
-//! - body 2: body 1 with a hit on L0 before the reload returns;
-//! - body 3: body 1 with no load of L0.
-//!
-//! Four layouts place L0 to L3 in two buffers and two runs of L2 sets,
-//! and the capture runs each loop in two rounds. The console takes the
-//! same cycles in every layout and round, to 1 cycle, and a hit on L0
-//! before the reload returns adds none. The `ppu_issue_reload_return`
-//! capture times bodies 1 and 2 as its loops 7 and 8 up to 156 cycles
-//! slower.
+//! The console agrees across four layouts to one cycle. A hit on L0 before
+//! the reload returns adds no cycles. The `ppu_issue_reload_return`
+//! capture times bodies 1 and 2 up to 156 cycles slower.
 
 use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling};
 use crate::console_ppu_issue_touch_reload::{assert_within, IN_ORDER_CHASE_GAP};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_victim_layout";
 
 /// The loops the capture times: 4 bodies in 4 layouts, in 2 rounds.
@@ -76,7 +64,6 @@ const fn seeds(l0: u64) -> [Seed; 6] {
 
 const SEEDS: [[Seed; 6]; 4] = [seeds(L0[0]), seeds(L0[1]), seeds(L0[2]), seeds(L0[3])];
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -103,14 +90,12 @@ fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// `body` closed by its `bdnz`.
 fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));
     Box::leak(words.into_boxed_slice())
 }
 
-/// Body `b`, in the probe's order.
 fn body(b: usize) -> Vec<u32> {
     let chain: Vec<u32> = LD_L.iter().flat_map(|&ld| [ld, ADD_L0]).collect();
     let touch = [DCBT_B4, NEXT_B4, WRAP_B4];
@@ -174,7 +159,6 @@ const ALONE: Sibling = Sibling {
     seeds: &[],
 };
 
-/// Iterations each replay times, after as many that warm it. Each pass
-/// repeats the one before after a few passes; 512 iterations take the
-/// test past its time budget.
+/// Each pass repeats the preceding one after warm-up.
+/// A replay of 512 iterations exceeds the test budget.
 const ITERATIONS: u64 = 64;

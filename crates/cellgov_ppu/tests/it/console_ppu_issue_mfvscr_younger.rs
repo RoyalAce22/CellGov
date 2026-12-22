@@ -1,9 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_mfvscr_younger` console
-//! capture: when the instructions younger than an `mfvscr` issue, and how
-//! fast a run of `li` issues with and without a write to one register.
-//!
-//! The probe times fourteen loops with `mftb`, five runs each. Every
-//! store addresses one data line, which r29 holds.
+//! Replays the `ppu_issue_mfvscr_younger` capture for waits after `mfvscr`
+//! and repeated writes to one register. Stores use the line in r29.
 
 use crate::console_ppu_issue_timing::{
     assert_known_differences, assert_loops_within_band, replay, Replay, Seed, Side, ONE_LINE,
@@ -143,31 +139,13 @@ fn each_held_loop_lies_within_the_band() {
     assert_loops_within_band(HELD, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }
 
-/// The loops the model does not hold, each shorter in the model than on
-/// the console:
-///
-/// - 48 `li` to one register after an `mfvscr`;
-/// - four `vaddubm` after an `mfvscr`;
-/// - each run of `li` with a store after an `mfvscr`.
-///
-/// A second run of the probe took 71.13 and 46.85 cycles an iteration for
-/// the first two loops, and the model gives 69 and 44. In the
-/// `ppu_issue_mfvscr_runs` capture, loop 10 has the words of loop 9 and
-/// takes 45.95 cycles an iteration, within the band of the model's 44.
-///
-/// In this capture, loop 10 has the words of loop 3 of the
-/// `ppu_issue_store_drain_distance` probe at a different address. That
-/// loop takes 67.00 cycles an iteration, and the model holds it. In the
-/// `ppu_issue_mfvscr_place` capture the same
-/// words take 67.00 to 68.29 at 0, 32, 64 and 96 bytes past a 128-byte
-/// boundary, so the loop's place in its line does not explain its 72.24
-/// cycles in this capture. Loops 11 and 12 run 48 `li`. The model also
-/// gives fewer cycles than the console for the 48-`li` loops of the
-/// `ppu_issue_mfvscr_place` capture.
+/// Loops that CellGov times too quickly in this capture.
+/// `ppu_issue_mfvscr_runs` repeats loop 9 within the model's band.
+/// `ppu_issue_store_drain_distance` and `ppu_issue_mfvscr_place` repeat
+/// loop 10 at other addresses with shorter times. The model also runs
+/// too quickly for the 48-`li` loops in `ppu_issue_mfvscr_place`.
 const DIFFERENT: [usize; 5] = [8, 9, 10, 11, 12];
 
-/// The test fails when the model comes within the band of the console.
-/// Then move the loop into `HELD`.
 #[test]
 fn each_other_loop_is_a_known_difference() {
     let w = console_words();

@@ -1,42 +1,30 @@
-//! CellGov's PPU timing against the `ppu_issue_store_miss_barriers`
-//! console capture. Each loop flushes the store's line or the next line,
-//! then runs a `stw`, one barrier and 256 dependent `addi`. The barrier
-//! is an `lwsync`, an `isync` or a `sync`.
-//!
-//! The chain outlasts the line's trip from memory. A barrier that waits
-//! for the line adds the trip to the loop; a barrier that does not wait
-//! hides the trip under the chain.
+//! Checks the `ppu_issue_store_miss_barriers` console capture for barrier
+//! waits after a store miss. The dependent chain outlasts the fetch, so
+//! its time includes the fetch only if the barrier waits for the line.
 
 use crate::console_ppu_issue_timing::{
     assert_cases_within_band, replay_beside_for, Replay, Seed, Sibling,
 };
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_STORE_MISS_FETCH_CYCLES};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_store_miss_barriers";
 
-/// The payload's words.
 const WORDS: usize = 18;
 
 /// The payload's last word when the probe wrote every word.
 const DONE: u64 = 0x5053_4D42;
 
-/// The line every store writes, in the replay's memory.
 const X: u64 = 0x8000;
 
-/// The value the store writes.
 const V: u64 = 0x5354_4F52;
 
-/// The barrier after the store, in case order.
 const LWSYNC: u32 = 0x7C20_04AC;
 const ISYNC: u32 = 0x4C00_012C;
 const SYNC: u32 = 0x7C00_04AC;
 
-/// The dependent `addi` after the barrier.
 const CHAIN: usize = 256;
 
-/// The cases in the probe's order: the barrier, and the line the loop
-/// flushes.
+/// Barrier and flushed line in console payload order.
 const CASES: [(u32, u64); 6] = [
     (LWSYNC, X),
     (LWSYNC, X + 0x80),
@@ -46,8 +34,6 @@ const CASES: [(u32, u64); 6] = [
     (SYNC, X + 0x80),
 ];
 
-/// `dcbf 0,r3; sync; stw r8,0(r4); barrier`, [`CHAIN`] times
-/// `addi r9,r9,1`, then `bdnz`, as the built image holds it.
 fn case(c: usize) -> Replay {
     let (barrier, flushed) = CASES[c];
     let mut words = vec![0x7C00_18AC, SYNC, 0x9104_0000, barrier];
@@ -62,7 +48,7 @@ fn case(c: usize) -> Replay {
     }
 }
 
-/// Each case's smallest cycles an iteration on the console.
+/// Fastest console run per case, in cycles per iteration.
 fn console() -> Vec<f64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -83,15 +69,14 @@ fn console() -> Vec<f64> {
         .collect()
 }
 
-/// No sibling: each loop replays alone.
 const ALONE: Sibling = Sibling {
     words: &[],
     seeds: &[],
 };
 
-/// Iterations each replay times, after as many that warm it. The
-/// `ppu_issue_store_miss_eieio` loops of the same shape give the same
-/// cycles at 8 as at 512, and 512 takes the test past its time budget.
+/// Iterations per replay phase. In `ppu_issue_store_miss_eieio`, loops of
+/// the same shape give the same result at 8 and 512 iterations. A run of
+/// 512 iterations exceeds the test budget.
 const LOOPS: u64 = 8;
 
 fn cellgov() -> Vec<f64> {
@@ -103,8 +88,7 @@ fn cellgov() -> Vec<f64> {
         .collect()
 }
 
-/// What the flush of the stored line adds to case `c`'s barrier over
-/// the flush of the other line.
+/// Extra cycles when the flush targets the stored line.
 fn wait(cycles: &[f64], c: usize) -> f64 {
     cycles[c] - cycles[c + 1]
 }
@@ -125,7 +109,7 @@ fn only_a_sync_after_a_store_miss_waits_for_the_line() {
     }
 }
 
-/// The largest share of the console's cycles that the model may differ by.
+/// Allowed relative difference from the console timing.
 const BAND: f64 = 0.20;
 
 #[test]

@@ -1,8 +1,5 @@
-//! A thread with supervisor registers in problem state makes the eight
-//! `sc 1` calls of the `lv1_sc_return_priority` console capture. Each
-//! call follows the console capture's priority form, and the runtime's
-//! 4.93 hypervisor answers it. Each call leaves r0 and r3 as the
-//! reference console's lv1 leaves them.
+//! Checks `sc 1` return registers against the `lv1_sc_return_priority` console capture.
+//! The test uses the 4.93 hypervisor and a problem-state thread with supervisor registers.
 
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::supervisor::SupervisorState;
@@ -71,10 +68,7 @@ fn console_cases() -> Vec<ConsoleCase> {
         .collect()
 }
 
-/// r0 and r3 after the thread runs priority form `form`, hypercall
-/// `number` and `or 2,2,2`.
-///
-/// Before the call, r0 and r3 hold marks.
+/// Returns r0 and r3 after `priority_form(form)`, a hypercall, and `or 2,2,2`.
 fn cellgov_after(number: u64, form: u64) -> [u64; 2] {
     let words = [priority_form(form), SC1, priority_form(2), HALT];
     let mut mem = GuestMemory::new(0x2000);

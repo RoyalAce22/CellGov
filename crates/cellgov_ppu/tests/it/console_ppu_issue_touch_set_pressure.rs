@@ -1,27 +1,14 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_set_pressure`
-//! console capture. The capture times a chase through memory in line
-//! order after touches of L2-held lines:
+//! CellGov's PPU timing against the `ppu_issue_touch_set_pressure` console capture.
 //!
-//! - loops 0 to 5: 0, 1, 2, 4, 6 or 8 touches in the load's L1 set;
-//! - loop 6: 8 touches spread over 8 L1 sets, the first the load's;
-//! - loops 7 to 10: a touch of the load's line, then 3, 4, 7 or 8
-//!   touches in its set;
-//! - loop 11: a touch of the load's line, then the 8 spread touches;
-//! - loop 12: the 8 touches in the set, then a touch of the load's line.
-//!
-//! Each touch reload holds its L1 set, and a later miss to the set waits
-//! for it. Touches spread over the sets wait for no reload.
-//!
-//! The `console_ppu_issue_touch_queue` tests assert loops 7 and 8, beside
-//! the capture that settles how many later touches a load waits behind.
+//! A touch reload holds its L1 set and a later miss to that set waits.
+//! Touches in separate sets proceed without a reload wait.
+//! The `console_ppu_issue_touch_queue` tests compare loops 7 and 8.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_set_pressure";
 
-/// The loops the capture times.
 const LOOPS: usize = 13;
 
 /// The payload's last word when the probe wrote every word.
@@ -62,7 +49,6 @@ const SEEDS: &[Seed] = &[
     Seed::Gpr(20, CONFLICT),
 ];
 
-/// The console's payload as big-endian words.
 pub(crate) fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -88,7 +74,6 @@ fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// `body` closed by its `bdnz`.
 pub(crate) fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));
@@ -104,7 +89,6 @@ fn touches(n: usize, step: u32) -> Vec<u32> {
     w
 }
 
-/// Loop `k`'s body, in the probe's order.
 fn body(k: usize) -> Vec<u32> {
     let same = |n| touches(n, NEXT_IN_SET);
     let spread = touches(8, NEXT_SET);
@@ -127,9 +111,8 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// The largest share of the console's fastest run a loop may differ by.
-/// A chase in line order runs faster on the console than the model's
-/// memory latency gives: the chase with no touch differs by about 9%.
+/// Relative tolerance for a chase in line order.
+/// Without a touch, the model differs from the fastest console run by about 9%.
 pub(crate) const IN_ORDER_CHASE_GAP: f64 = 0.10;
 
 /// Asserts that loop `k` replays within `IN_ORDER_CHASE_GAP` of the

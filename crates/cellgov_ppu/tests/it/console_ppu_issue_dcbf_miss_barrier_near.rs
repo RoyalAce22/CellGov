@@ -1,13 +1,6 @@
-//! CellGov's PPU timing against the `ppu_issue_dcbf_miss_barrier_near`
-//! console capture. Each loop is a `dcbf` of a line the L2 does not hold
-//! (or none), a few dependent `addi`, an `lwsync` and 64 dependent `addi`
-//! that the barrier holds.
-//!
-//! On the console, an `lwsync` right after such a `dcbf` takes about 12
-//! cycles more than alone, and each pair of `addi` between them takes 4
-//! cycles from that, until none is left: the `lwsync` holds the
-//! instructions after it from the cycle the request of the `dcbf` leaves
-//! the store queue.
+//! Checks `lwsync` after an L2-miss `dcbf` against `ppu_issue_dcbf_miss_barrier_near`.
+//! The immediate `lwsync` in `ppu_issue_dcbf_miss_sync` costs about 12 extra cycles.
+//! Here each pair of dependent `addi` reduces the extra cost by about four cycles until it reaches zero.
 
 use crate::console_ppu_issue_dcbf_miss_barrier_gap::{
     added_by_dcbf, cellgov_cycles, console_cycles, Case,
@@ -30,12 +23,10 @@ fn cases() -> Vec<Case> {
         .collect()
 }
 
-/// The largest share of the console's cycles that the model may differ by.
-/// CellGov is within 0.7% of the console in every loop.
+/// Maximum relative difference from console cycles.
 const BAND: f64 = 0.015;
 
-/// The most cycles the model's addition of the `dcbf` may differ from the
-/// console's: the console's time base resolves 0.6 cycles an iteration.
+/// Tolerance for the added `dcbf` cost. The time base resolves 0.6 cycles per iteration.
 const SLACK: f64 = 3.0;
 
 #[test]

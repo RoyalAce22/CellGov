@@ -1,25 +1,10 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_set_run` console
-//! capture. Each body takes the next step of an 8 MB ring, 128 KB and one
-//! line long, sends N touches in a row, and runs a chain of 800
-//! dependent `mulld`:
+//! CellGov's PPU timing against the `ppu_issue_touch_set_run` console capture.
 //!
-//! - bodies 0 to 4: N of 0, 8, 9, 12 and 16, to lines 8192 bytes apart,
-//!   all in one L1 set;
-//! - bodies 5 to 8: N of 8, 9, 12 and 16, to consecutive lines, each in
-//!   its own L1 set.
+//! On the console, 9, 12 and 16 same-set touches add about 60, 160 and 340
+//! cycles over eight touches. Spread touches add about 350, 420 and 680.
 //!
-//! The capture runs each body in two rounds in opposite orders.
-//!
-//! On the console, 9, 12 and 16 touches in one set add about 60, 160 and
-//! 340 cycles to the pass of 8 touches in that set. Spread over sets,
-//! they add about 350, 420 and 680 to the pass of 8.
-//!
-//! 64 steps of the ring end 8192 bytes past where they began. So a
-//! pass's same-set touches revisit the lines of the pass 64 steps
-//! before, which the L2 still holds. In the timed runs, all but one of
-//! them find their line in the L2. The capture therefore does not show
-//! what a run of touches in one set costs from memory. The replay runs
-//! past those 64 passes before it times any, to time the same state.
+//! The ring revisits lines 64 passes later. The replay warms past that
+//! point so that the L2 holds all but one same-set line per pass.
 
 use crate::console_ppu_issue_timing::{
     assert_within_spread_or_residual, replay_long_for, tick_per, Replay, Seed, SpreadRow,
@@ -27,10 +12,8 @@ use crate::console_ppu_issue_timing::{
 use crate::console_ppu_issue_touch_set_hit_wait::{looped, MULLD};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_set_run";
 
-/// The bodies the capture times in each round.
 const BODIES: usize = 9;
 
 /// The loops the capture times: each body in 2 rounds.
@@ -67,7 +50,6 @@ const SEEDS: &[Seed] = &[
     Seed::Ring(30, B + B_BYTES, 64 * 1024, false),
 ];
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -98,7 +80,6 @@ fn console_cycles(words: &[u64], b: usize) -> (f64, f64) {
     (r0.min(r1), r0.max(r1))
 }
 
-/// Body `b`, in the probe's order.
 fn body(b: usize) -> Vec<u32> {
     let touches = match b {
         0 => vec![],
@@ -119,20 +100,12 @@ fn cellgov_cycles(b: usize) -> f64 {
     replay_long_for(&r, WARM, TIMED).expect("the loop replays")
 }
 
-/// The passes a replay runs before it times any: past the 64 passes
-/// after which a pass's same-set touches revisit lines that an earlier
-/// pass left in the L2.
+/// Warm-up passes before the timed sample.
 const WARM: u64 = 66;
 
-/// The passes a replay times.
 const TIMED: u64 = 4;
 
-/// The bodies whose replay lies outside the console's window, with the
-/// signed gap the model stays inside, in cycles an iteration:
-/// - 0 to 6 and 8: CellGov runs the pass 5 to 79 cycles under the
-///   console.
-/// - 7: with 12 touches spread over sets, CellGov runs the pass 55
-///   cycles over the console.
+/// Signed error bounds outside the console's spread, in cycles per iteration.
 const RESIDUALS: [(usize, f64); 9] = [
     (0, -24.5),
     (1, -33.5),

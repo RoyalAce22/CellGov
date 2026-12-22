@@ -1,18 +1,10 @@
-//! CellGov's PPU timing against the `ppu_issue_barrier_smt` console
-//! capture: what a `sync`, `lwsync` or `isync` loop costs beside a sibling
-//! thread, and what share of its own rate the sibling keeps beside it.
-//!
-//! The probe's sibling runs eight independent `addi` in a loop of 32
-//! instructions that loads a stop flag and counts its rounds in memory,
-//! with no time-base read: the words of the `ppu_issue_sibling` probe's
-//! `addi` sibling. Five chains on one line run on the main thread beside
-//! it.
+//! Checks barrier cost and sibling throughput against `ppu_issue_barrier_smt`.
+//! The sibling uses the `addi` loop from `ppu_issue_sibling` without a time-base read.
 
 use crate::console_ppu_issue_sibling_rate::{cellgov_kept, SIBLINGS};
 use crate::console_ppu_issue_timing::{replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_barrier_smt";
 
 /// The payload's word 72 when the probe wrote every word.
@@ -115,8 +107,7 @@ fn console_alone(w: &[u64], chain: usize) -> f64 {
     (w[2 * chain] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// The share of a chain's fastest run alone the model may lie on either
-/// side of it, as for the barrier loops of `ppu_issue_fp_store_drain`.
+/// Maximum relative difference from the fastest standalone run, as in `ppu_issue_fp_store_drain`.
 const ALONE_BAND: f64 = 0.06;
 
 #[test]
@@ -140,8 +131,7 @@ fn each_barrier_chain_alone_lies_within_the_band() {
     }
 }
 
-/// The share of the console's mean run CellGov's cycles may lie on either
-/// side of it, as for the chains beside a draining `mtvscr`.
+/// Maximum relative difference from the mean console run with the sibling active.
 const BAND: f64 = 0.25;
 
 #[test]
@@ -165,20 +155,17 @@ fn each_barrier_chain_beside_an_addi_sibling_lies_within_the_band_of_the_mean_ru
     }
 }
 
-/// The share of its rate the sibling may keep beside a chain, off the
-/// console's, on either side, as for the siblings of `ppu_issue_sibling`.
+/// Minimum gap between the shares of standalone sibling throughput that CellGov and the console retain.
 const KEPT_GAP: f64 = 0.20;
 
 /// The chain of an `isync`. Every other chain holds a `sync` or an
 /// `lwsync`.
 const ISYNC_CHAIN: usize = 2;
 
-/// On the console a `sync` or `lwsync` hold stalls the sibling, which
-/// keeps under a tenth of its rate, and an `isync` leaves it most of its
-/// rate. The model's sibling keeps most of its rate beside a `sync` or an
-/// `lwsync`, and little beside an `isync`.
 #[test]
 fn the_sibling_s_share_beside_each_barrier_chain_is_a_known_difference() {
+    // The console sibling keeps under a tenth of its rate beside `sync` or `lwsync` and most beside `isync`.
+    // CellGov gives the opposite ordering.
     let w = console_words();
     let rows: Vec<(usize, f64, f64)> = chains()
         .iter()

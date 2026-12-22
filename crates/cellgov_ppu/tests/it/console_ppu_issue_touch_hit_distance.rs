@@ -1,27 +1,16 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_hit_distance`
-//! console capture. Each body loads an L1-held line H, then, with or
-//! without a touch:
-//!
-//! - bodies 0 to 7: a touch of a memory line in H's set, then nothing,
-//!   one nop, two nops or one multiply off the chain, then a load of H;
-//! - bodies 8 and 9: the touch, then two loads of H;
-//! - bodies 10 and 11: a touch of an L2 line in H's set, then a load
-//!   of H.
-//!
-//! The capture runs each body in two rounds in opposite orders.
+//! Checks the `ppu_issue_touch_hit_distance` console capture for the cost
+//! of an L1 hit after a touch in the same set. The two rounds run the
+//! bodies in opposite orders.
 
 use crate::console_ppu_issue_timing::{replay, Replay};
 use crate::console_ppu_issue_touch_reload::{assert_within, IN_ORDER_CHASE_GAP};
 use crate::console_ppu_issue_touch_set_hit_wait::{looped, M, MULLD, P, SEEDS, TL, TN, TS};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_hit_distance";
 
-/// The bodies the capture times in each round.
 const BODIES: usize = 12;
 
-/// The loops the capture times: each body in 2 rounds.
 const LOOPS: usize = 2 * BODIES;
 
 /// The payload's last word when the probe wrote every word.
@@ -30,10 +19,8 @@ const DONE: u64 = 0x5050_4844;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 12;
 
-/// `ori 0, 0, 0`.
 const NOP: u32 = 0x6000_0000;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -55,13 +42,13 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Body `b`'s fastest run in either round, in core cycles an iteration.
+/// Fastest console run across both rounds, in core cycles per iteration.
 fn console_cycles(words: &[u64], b: usize) -> f64 {
     let fastest = words[2 * b].min(words[2 * (BODIES + b)]);
     (fastest * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// Body `b`, in the probe's order.
+/// Bodies in console payload order.
 fn body(b: usize) -> Vec<u32> {
     let w = [MULLD; 40];
     let tln = [NOP, TL[1], TL[2]];
@@ -82,7 +69,6 @@ fn body(b: usize) -> Vec<u32> {
     [&P[..], touch, between, hits, &w].concat()
 }
 
-/// CellGov's cycles an iteration for body `b`.
 fn cellgov_cycles(b: usize) -> f64 {
     let r = Replay {
         loop_index: b,
@@ -92,11 +78,10 @@ fn cellgov_cycles(b: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// Each body with a touch, beside its body with a nop for the touch.
+/// Pairs each body with a touch and its `nop` control.
 const PAIRS: [(usize, usize); 6] = [(0, 1), (2, 3), (4, 5), (6, 7), (8, 9), (10, 11)];
 
-/// The most cycles by which what the touch adds to CellGov's pass may
-/// differ from what it adds to the console's.
+/// Allowed difference in the cost of a touch, in cycles.
 const TOUCH_GAP: f64 = 2.0;
 
 #[test]

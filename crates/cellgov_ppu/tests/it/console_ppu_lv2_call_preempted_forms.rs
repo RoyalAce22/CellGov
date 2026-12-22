@@ -12,19 +12,15 @@ use cellgov_ps3_abi::hw::ppu_issue::{
 };
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_lv2_call_preempted_forms";
 
 /// The payload's word 90 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C50;
 
-/// Runs a loop makes.
 const REPS: usize = 5;
 
-/// Handoffs a run of loops 3 and 4 makes.
 const HANDOFFS: u64 = 1 << 12;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)

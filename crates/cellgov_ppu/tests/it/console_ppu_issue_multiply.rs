@@ -1,9 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_multiply` console capture.
-//!
-//! The probe times seven chains on the main thread, alone and beside a
-//! sibling thread of dependent `divd`, dependent `fdiv` or dependent
-//! `mulld`. The replay runs each chain beside one PPU unit that runs the
-//! sibling's loop.
+//! Replays the `ppu_issue_multiply` console capture for seven instruction
+//! chains, alone and beside a sibling of dependent `divd`, `fdiv` or `mulld`.
 
 use crate::console_ppu_issue_shared::{eight, SIBLINGS};
 use crate::console_ppu_issue_timing::{
@@ -88,7 +84,6 @@ const CHAIN_MULLI_ADD: [u32; 17] = [
 ];
 const CHAIN_ADD: [u32; 9] = eight(0x7d29_7a14);
 
-/// The chains' seeds: the chained register at 7, r15 at 1.
 const SEEDS: &[Seed] = &[Seed::Gpr(9, 7), Seed::Gpr(15, 1)];
 const IND_SEEDS: &[Seed] = &[
     Seed::Gpr(17, 7),

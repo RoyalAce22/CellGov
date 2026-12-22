@@ -1,10 +1,4 @@
-//! CellGov's PPU against the `ppu_ctrl_threads` console capture: the CTRL
-//! value a thread reads alone and beside a sibling.
-//!
-//! Three console threads read CTRL at once and record each distinct value.
-//! The replay reads CTRL under each PPE placement CellGov forms, and from
-//! two threads that run in one runtime, and holds every value to the set
-//! the console read.
+//! Checks CTRL across PPE placements against the values recorded by three threads in `ppu_ctrl_threads`.
 
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionContext, ExecutionUnit};
@@ -12,7 +6,6 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::PpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_ctrl_threads";
 
 /// The payload's word 37 when the probe wrote every word.

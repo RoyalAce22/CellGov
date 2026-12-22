@@ -1,24 +1,8 @@
-//! CellGov's PPU timing against the `ppu_issue_derat_memory` console
-//! capture. Each loop loads an L1-held line H, does one access, loads H
-//! again and runs a multiply chain. Each pair of loops does the same
-//! access, first in 4 KB blocks that the data ERAT does not hold, then in
-//! blocks that it holds:
-//!
-//! - loops 1 and 2: a store to an L1-held line;
-//! - loops 3 and 4: a store to a line no cache holds;
-//! - loops 5 and 6: a load of a line no cache holds, whose result no
-//!   instruction uses;
-//! - loops 7 and 8: a load of an L1-held doubleword across a 4 KB block
-//!   boundary, on the chain.
-//!
-//! Loops 4 and 6 step through their buffer by one line, so 1 access in 32
-//! misses the ERAT, in CellGov and on the console. The tests assert what
-//! the ERAT miss adds to each pair.
-//!
-//! The replay starts with cold caches, and a store does not fill the L1.
-//! The stores of loops 1 and 2 therefore hit the L2 in the replay and the
-//! L1 on the console. The ERAT miss costs the console the same 23 cycles
-//! for a store to an L2 line (`ppu_issue_derat_access`, loops 7 and 8).
+//! Checks data ERAT misses for memory instructions against `ppu_issue_derat_memory`.
+//! In loops 4 and 6, one access per 32 misses the ERAT.
+//! The stores in loops 1 and 2 hit L1 on the console and L2 in the replay.
+//! The replay starts cold, and its stores do not fill L1. On the console the
+//! ERAT miss adds 23 cycles, as for the L2 store in `ppu_issue_derat_access`.
 
 use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
@@ -66,11 +50,8 @@ const ACCESSES: [&[u32]; LOOPS] = [
 /// Where the replay places the probe's buffers. Each buffer but A is 64 KB
 /// aligned, as on the console.
 ///
-/// A sits 16 KB below a 64 KB boundary. That keeps H in L1 set 5 and puts
-/// H's block in ERAT class 28, where the console's H is in class 0 or 16
-/// and can share a class with XN's first blocks. Every pass loads H twice,
-/// and one other block of H's class at most comes between, so H hits the
-/// ERAT in both.
+/// A is 16 KB below a 64 KB boundary to keep H in L1 set 5 and ERAT class 28.
+/// At most one other block of H's class occurs between H's two loads, so H hits in both runs.
 const A: u64 = 0x7f_c000;
 const SK: u64 = 0x81_0000;
 const SJ: u64 = 0x89_0000;
@@ -99,7 +80,6 @@ const SEEDS: &[Seed] = &[
     Seed::Ring(5, LS + 0x80_0000, 128, false),
 ];
 
-/// No sibling: the loop replays alone.
 const ALONE: Sibling = Sibling {
     words: &[],
     seeds: &[],
@@ -148,8 +128,7 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay_beside_for(&r, 0, &ALONE, ITERATIONS).expect("the loop replays")
 }
 
-/// The most cycles by which what an ERAT miss adds to CellGov's pass may
-/// differ from what it adds to the console's.
+/// Tolerance in cycles for the cost added by an ERAT miss.
 const ADDED_GAP: f64 = 4.0;
 
 fn assert_added(miss: usize, hit: usize, name: &str) {
@@ -163,8 +142,6 @@ fn assert_added(miss: usize, hit: usize, name: &str) {
     );
 }
 
-/// Each row is a case: its name, the loop that misses the ERAT and the
-/// loop that hits it. The rows follow the order of the missing loop.
 #[test]
 fn an_erat_miss_adds_the_console_cost_in_each_access() {
     const ROWS: &[(&str, usize, usize)] = &[
@@ -177,11 +154,11 @@ fn an_erat_miss_adds_the_console_cost_in_each_access() {
     }
 }
 
-/// The ERAT miss of a store to a line no cache holds costs the console
-/// more than one of a store to an L2 line, which `ppu_issue_derat_access`
-/// shows, and CellGov charges both alike.
 #[test]
 fn cellgov_charges_a_store_to_a_line_no_cache_holds_less_than_the_console() {
+    // On the console, an ERAT miss costs more when the store misses the data caches
+    // than when it hits L2, as in `ppu_issue_derat_access`.
+    // CellGov charges both alike.
     let w = console_words();
     let cellgov = cellgov_cycles(3) - cellgov_cycles(4);
     let console = console_cycles(&w, 3) - console_cycles(&w, 4);

@@ -1,12 +1,7 @@
-//! CellGov's PPU timing against the `ppu_issue_priority` console capture:
-//! the thread created after the primary gives way at the shared issue
-//! point whatever its LV2 priority.
-//!
-//! The probe's sibling runs the `ppu_issue_sibling` probe's loop of
-//! independent `addi`, the same words, beside three of that probe's
-//! chains, created at an LV2 priority below, equal to and above the main
-//! thread's. The replay has no LV2 thread records: its sibling is the
-//! unit created second.
+//! Replays the `ppu_issue_priority` console capture. The later-created
+//! thread gives way at the shared issue point at all three tested LV2
+//! priorities. The replay uses creation order because it has no LV2
+//! thread records. Its sibling uses the `ppu_issue_sibling` loop words.
 
 use crate::console_ppu_issue_sibling_rate::{cellgov_kept, CHAINS_TIMED, SIBLINGS, TOLERANCE};
 
@@ -74,7 +69,6 @@ fn the_later_thread_keeps_the_model_s_share_of_its_rate_at_every_priority() {
     }
     assert_eq!(rows.len(), 9);
     for &(chain, priority, cellgov, console) in &rows {
-        // The slowdown: the inverse of the share of its rate it keeps.
         assert!(
             (console / cellgov - 1.0).abs() <= TOLERANCE,
             "beside {chain} at priority {priority}: CellGov keeps {cellgov:.2} of the \

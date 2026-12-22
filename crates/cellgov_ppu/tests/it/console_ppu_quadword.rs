@@ -1,6 +1,4 @@
-//! CellGov's `lq` and `stq` against their may-trap console captures: each
-//! ends the process on the console, and CellGov refuses each with its
-//! class.
+//! CellGov's `lq` and `stq` against their may-trap console captures.
 
 use crate::console_cases::{capture, cellgov_after, table, Capture};
 use cellgov_ppu::differential::CaseOutcome;

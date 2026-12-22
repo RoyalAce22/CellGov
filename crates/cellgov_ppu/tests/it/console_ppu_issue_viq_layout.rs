@@ -1,16 +1,11 @@
-//! CellGov's PPU timing against the `ppu_issue_viq_layout` console
-//! capture: sixteen independent `addi` timed beside a sibling whose round
-//! starts with nothing, one `fdiv`, `nop` padding or `addi` padding, and
-//! then runs 256 independent `addi`.
+//! CellGov's PPU timing against the `ppu_issue_viq_layout` console capture.
 //!
-//! The probe repeats the `ppu_issue_viq_depth` sibling of no divides, and
-//! moves its inner loop across the line with padding in place of the
-//! divides.
+//! The probe repeats the zero-divide sibling from `ppu_issue_viq_depth`.
+//! Padding in place of divides shifts the inner loop across the cache line.
 
 use super::console_ppu_issue_viq_depth::{replay, BAND};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_viq_layout";
 
 /// The payload's word 510 when the probe wrote every word.
@@ -34,7 +29,6 @@ const NEXT_LINE: usize = 10;
 /// The thread exit value each sibling passes.
 const SIBLING_EXIT: u64 = 0x5157;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -83,8 +77,7 @@ fn on_the_console_a_sibling_of_no_divides_costs_the_loop_what_one_divide_costs()
             "phase {p}: {padded:.2} cycles an iteration, one divide {one:.2}"
         );
     }
-    // With its inner loop at the next line, the sibling costs the loop
-    // about 3% more than one divide.
+    // A line boundary shift costs the timed loop about 3% more than one divide.
     let next = median(&w, NEXT_LINE);
     assert!(
         (next - one).abs() / one <= BAND,

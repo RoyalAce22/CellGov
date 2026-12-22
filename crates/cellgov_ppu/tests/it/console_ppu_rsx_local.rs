@@ -15,7 +15,6 @@ use cellgov_ppu::exec::{execute, ExecuteVerdict, PpuFault};
 use cellgov_ppu::state::PpuState;
 use cellgov_ppu::store_buffer::StoreBuffer;
 
-/// The done marker, "DONE".
 const DONE: u64 = 0x444F_4E45;
 
 /// Returns a probe's `words` captured big-endian u64 payload words.
@@ -52,7 +51,6 @@ fn rsx_view(base: u64, mem: &[u8]) -> RegionView<'_> {
     }
 }
 
-/// Runs the instruction `word` over `views` and returns its verdict.
 fn step(
     word: u32,
     s: &mut PpuState,
@@ -63,7 +61,6 @@ fn step(
     execute(&insn, s, UnitId::new(0), views, &mut Vec::new(), store_buf)
 }
 
-/// Runs `word`, which must complete.
 fn run(word: u32, s: &mut PpuState, views: &[RegionView<'_>], store_buf: &mut StoreBuffer) {
     assert_eq!(
         step(word, s, views, store_buf),

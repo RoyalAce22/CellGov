@@ -114,7 +114,6 @@ fn runlen_words() -> Vec<u64> {
     w
 }
 
-/// Cycles an iteration of `ticks` over `iterations`.
 fn cycles(ticks: u64, iterations: u64) -> f64 {
     (ticks * PPU_CYCLES_PER_TB_TICK) as f64 / iterations as f64
 }
@@ -202,7 +201,6 @@ const KIND_SPREAD: f64 = 0.15;
 
 #[test]
 fn on_the_console_a_hit_or_a_store_beside_the_sibling_costs_what_an_addi_costs() {
-    // The sibling's stall is not a stall per instruction kind.
     let w = kinds_words();
     for (k, &addi) in K.iter().enumerate() {
         let alone = kinds_mean_beside(&w, k);

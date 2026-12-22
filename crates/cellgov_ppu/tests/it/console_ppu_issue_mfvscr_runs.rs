@@ -1,9 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_mfvscr_runs` console
-//! capture: how a run of independent VSU instructions after an `mfvscr`
-//! issues, and when the next `mfvscr` issues after it.
-//!
-//! The probe times 14 loops with `mftb`, five runs each, on a 32-byte
-//! boundary.
+//! Replays the `ppu_issue_mfvscr_runs` capture for independent VSU work
+//! between two `mfvscr` instructions. Loops start on 32-byte boundaries.
 
 use crate::console_ppu_issue_timing::{assert_loops_within_band, replay, Replay};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
@@ -128,8 +124,6 @@ fn each_loop_lies_within_the_band() {
 
 #[test]
 fn each_independent_vsu_op_after_an_mfvscr_adds_one_cycle() {
-    // Loop 0 is an `mfvscr` alone. Loops 1 to 6 add 1, 2, 3, 4, 6 and 8
-    // `vaddubm`, and loops 7 to 9 add 2, 4 and 8 `fadd`.
     let w = console_words();
     let runs: [(usize, f64); 9] = [
         (1, 1.0),

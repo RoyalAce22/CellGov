@@ -1,23 +1,8 @@
-//! CellGov's PPU timing against the `ppu_issue_shared_machines` and
-//! `ppu_issue_shared_kinds` console captures: what a sibling PPE thread's
-//! work at the L2 costs the other thread's stores.
-//!
-//! The probes time four loops on the main thread. Each loop flushes up to
-//! six lines with `dcbf` and a `sync`, stores a word to each, runs one
-//! barrier and 256 dependent `addi`:
-//! - loop 0: no store, a `sync`;
-//! - loop 1: one store, a `sync`;
-//! - loop 2: six stores, a `sync`;
-//! - loop 3: six stores, an `lwsync`.
-//!
-//! Each loop runs alone and beside a sibling thread that runs one kind of
-//! work, over and over. The sibling's six stores flush and miss their
-//! lines, so its fetches keep read-and-claim machines of the L2 that the
-//! main thread's misses wait for.
-//!
-//! The model gives the main thread's misses the machines the sibling's
-//! tasks leave, and its `sync` waits for the sibling's tasks. It falls
-//! well short of the console's cost. Tests pin that difference.
+//! Replays the `ppu_issue_shared_machines` and `ppu_issue_shared_kinds`
+//! console captures. Sibling store misses occupy L2 read-and-claim machines.
+//! The model gives the main thread the machines that the sibling leaves
+//! free, and its `sync` waits for the sibling's tasks. The console slows
+//! more than the model under these conditions.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_beside_for, replay_measured_for, Replay, Seed, Sibling,
@@ -104,7 +89,6 @@ fn console_words(probe: &str, words: usize, done: u64, reported: usize, phases: 
     w
 }
 
-/// The kinds probe's payload, and the machines probe's.
 fn kinds() -> Vec<u64> {
     console_words(KINDS, KINDS_WORDS, KINDS_DONE, 147, 7)
 }
@@ -141,7 +125,6 @@ fn bdnz_back(n: usize) -> u32 {
     0x4200_0000 | ((-4 * n as i32) as u32 & 0xFFFC)
 }
 
-/// The replay of loop `l`.
 fn main_replay(l: usize) -> Replay {
     let (stores, barrier) = [(0, SYNC), (1, SYNC), (6, SYNC), (6, LWSYNC)][l];
     let seeds = vec![
@@ -237,11 +220,9 @@ fn each_loop_alone_replays_within_the_band_of_the_console() {
 /// sibling of `addi`.
 const CONSOLE_GROWTH: f64 = 2.0;
 
-/// The model slows the `sync` loop too, by far less than the console does.
-/// `the_model_falls_short_of_the_console_beside_a_sibling_that_misses_the_l2`
-/// pins that difference.
 #[test]
 fn a_sibling_that_flushes_lines_slows_the_console_s_two_barrier_loops_and_the_model_s_sync_loop() {
+    // `the_model_falls_short_of_the_console_beside_a_sibling_that_misses_the_l2` bounds the model's shortfall.
     let w = kinds();
     for l in [SIX_SYNC, SIX_LWSYNC] {
         let (console_addi, console_flush) =
@@ -347,13 +328,10 @@ fn a_store_miss_waits_at_most_two_tasks_in_the_model_beside_a_sibling_that_flush
     );
 }
 
-/// Six store misses and a barrier beside the phase 5 sibling. That
-/// sibling's stores and flushes wait for a free machine, so its tasks keep
-/// the machines busy at their pace. The model's loops stay under the
-/// console's: its sibling does not hold the machines as long.
 #[test]
 fn six_store_misses_slow_beside_a_sibling_that_flushes_and_stores_with_no_sync_and_stay_under_the_console(
 ) {
+    // The phase 5 sibling's flushes and stores wait for free L2 machines. The model frees those machines sooner.
     let w = kinds();
     let sibling = flushing_sibling(OTHER_OFFSET, false);
     for l in [SIX_SYNC, SIX_LWSYNC] {

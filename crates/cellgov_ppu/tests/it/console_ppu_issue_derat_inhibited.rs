@@ -5,17 +5,8 @@
 //! `ppu_issue_inhibited_store_order`, `ppu_issue_inhibited_store_gap` and
 //! `ppu_issue_inhibited_store_pending` console captures.
 //!
-//! Each loop of the eight probes loads an L1-held line H, makes one or
-//! more accesses to RSX local memory, which is caching-inhibited, loads
-//! H again and runs a multiply chain. The M loops reach 4 KB blocks that
-//! the ERAT does not hold, and the J loops reach blocks that it holds.
-//!
-//! The tests:
-//! - one checks, for each row comparing two loops, the cycles that the
-//!   constants charge the first more than the second;
-//! - one replays both loops of each row on the issue model;
-//! - one replays every loop of the probes with a load of local memory
-//!   whole, so the load counts its full trip.
+//! The loops access caching-inhibited RSX local memory.
+//! M blocks miss the data ERAT, and J blocks hit after warm-up.
 
 use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::{
@@ -29,10 +20,7 @@ const ITERATIONS_LOG2: u32 = 12;
 /// The local memory address that libgcm gives a game process.
 const LOCAL: u64 = 0xC000_0000;
 
-/// One probe: its name, the loops it times, its done word, each loop's
-/// accesses between its two loads of H with the step of its site offset,
-/// and each loop's count of `mulld`. An empty count list means 40 for
-/// every loop.
+/// Capture layout and replay instructions. An empty multiply-count list means 40 per loop.
 type Probe = (
     &'static str,
     usize,
@@ -89,9 +77,7 @@ const SINGLE: Probe = (
     &[],
 );
 
-/// No row uses the last three loops of this probe. Two of them time two
-/// cancelled touches of one block and disagree, and the third runs the
-/// base loop again 38 cycles slower than at first.
+/// Excludes the last three loops. Two disagree on a pair of cancelled touches, and the base rerun slows by 38 cycles.
 const PAIRS: Probe = (
     "ppu_issue_derat_inhibited_pairs",
     14,
@@ -364,15 +350,12 @@ const SEEDS: &[Seed] = &[
     Seed::Inhibited(LOCAL, 0x30_0000),
 ];
 
-/// No sibling: the loop replays alone.
 const ALONE: Sibling = Sibling {
     words: &[],
     seeds: &[],
 };
 
-/// The iterations that each replay times. The same number of iterations
-/// runs first, to warm the caches. The warm iterations leave the J blocks
-/// in the ERAT, as the probe's earlier runs do.
+/// Times only the second half of the replay. The first half warms the caches and leaves J blocks in the ERAT.
 const ITERATIONS: u64 = 32;
 
 /// CellGov's cycles per iteration for loop `k` of `probe`.
@@ -388,8 +371,7 @@ fn cellgov_cycles(probe: &Probe, k: usize) -> f64 {
     replay_beside_for(&r, 0, &ALONE, ITERATIONS).expect("the loop replays")
 }
 
-/// The most cycles per iteration by which the console's difference of two
-/// loops may lie from CellGov's.
+/// Tolerance in cycles per iteration for the difference between two loops.
 const GAP: f64 = 4.0;
 
 /// What a row's constants charge.
@@ -543,9 +525,8 @@ const WHOLE: [&Probe; 5] = [
     &STORE_PENDING,
 ];
 
-/// The largest share of a loop's fastest console run by which CellGov's
-/// cycles may lie from it. A load of local memory alone takes 1563 to
-/// 1614 cycles a pass on the console, by its address, and CellGov 1583.
+/// Maximum relative difference from the fastest console run.
+/// A local-memory load takes 1563 to 1614 cycles per pass on console and 1583 in CellGov.
 const WHOLE_GAP: f64 = 0.03;
 
 #[test]

@@ -1,22 +1,9 @@
-//! CellGov's PPU timing against the `ppu_issue_derat_shared` console
-//! capture: whether the two PPE threads share the ways of the data ERAT.
-//!
-//! Each loop of the main thread loads an L1-held line H, does one access,
-//! loads H again and runs a multiply chain:
-//!
-//! - loop 0: no access;
-//! - loop 1: a load of two blocks of ERAT class K in turn;
-//! - loop 2: a load of the first of those blocks;
-//! - loop 3: a load of two blocks of class E in turn.
-//!
-//! Each loop runs alone and beside a sibling thread that loads, over and
-//! over, one or two blocks of class K or of class S, or the main
-//! thread's first block. Every line the two threads load is in the L1.
+//! Checks data ERAT sharing between PPE threads against `ppu_issue_derat_shared`.
+//! The sibling loads blocks that may share the main thread's ERAT class. Both threads hit in L1.
 
 use crate::console_ppu_issue_timing::{replay_measured_for, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_DERAT_MISS_CYCLES};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_derat_shared";
 
 /// The payload's words, and the word it ends with when the probe wrote
@@ -199,9 +186,7 @@ fn cellgov(phase: usize, l: usize) -> f64 {
 /// a data ERAT miss each iteration: half a miss alone.
 const MISS_FLOOR: f64 = PPU_DERAT_MISS_CYCLES as f64 / 2.0;
 
-/// A loop beside a sibling, the phase whose sibling loads the same way in
-/// another class, and whether the console's loop misses the ERAT each
-/// iteration beside the first sibling and not beside the second.
+/// Sibling phase, loop index, control phase, and whether the extra cost counts as a miss.
 type Row = (usize, usize, usize, bool);
 
 #[test]
@@ -235,11 +220,10 @@ fn a_sibling_s_entries_take_the_ways_of_a_class_as_on_the_console() {
 /// console more than it costs the model.
 const MISS_GAP: f64 = 10.0;
 
-/// The model charges a miss beside a sibling what it charges alone. On the
-/// console, a miss beside a sibling whose loads hit costs about 40 to 48
-/// cycles, against 27 alone.
 #[test]
 fn a_miss_beside_a_sibling_of_hits_costs_the_console_more_than_the_model() {
+    // A miss beside a sibling that hits costs 40 to 48 cycles on console, versus 27 alone.
+    // The model charges the standalone cost in both cases.
     let w = console();
     for phase in [THIRD_BLOCK, SAME_BLOCK] {
         let c = fastest(&w, phase, TWO_OF_CLASS) - fastest(&w, OTHER_CLASS, TWO_OF_CLASS);

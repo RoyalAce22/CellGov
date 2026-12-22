@@ -1,17 +1,8 @@
-//! CellGov's PPU timing against the `ppu_issue_miss_chain` console
-//! capture.
+//! Replays the `ppu_issue_miss_chain` capture for GPR-to-address latency
+//! and chains of L2 hits within or across L1 sets.
 //!
-//! - Loops 0 to 9 time the path from a GPR result to the address of a
-//!   load or a store, on L1 hits.
-//! - Loops 10 to 25 time chains of loads that miss the L1 and hit the L2:
-//!   in one L1 set (S), in eight sets (D) and in two sets (T), with nops
-//!   between a load and the `add` that forms the next address.
-//!
-//! An `addi`, an update form or a load reaches a dependent load's or
-//! store's address 3 cycles after it reaches a dependent fixed-point
-//! operation (loops 0, 2 and 4 to 8). A chain of L2 hits through `add`
-//! takes 46 cycles a link across L1 sets (loops 20, 21 and 24), and 66 to
-//! 70 in one set (loops 10 to 14).
+//! A GPR result takes three more cycles to reach a dependent address
+//! than to reach a dependent fixed-point operation in loops 0, 2 and 4 to 8.
 
 use crate::console_ppu_issue_timing::{
     assert_within_spread_or_residual, replay_warmed_for, tick_per, Replay, Seed, SpreadRow,
@@ -199,20 +190,10 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay_warmed_for(&r, WARM, TIMED).expect("the loop replays")
 }
 
-/// The loops the model times outside the console's window, each with
-/// the signed gap from the fastest run it stays inside, in cycles a pass.
-///
-/// - loop 3: eight independent `std` to an L1 line take the console 3.1
-///   cycles each, and the model 2.1;
-/// - loops 10 to 18: a chain of L2 hits in one L1 set takes the console
-///   66 to 70 cycles a link, and the model 48, the hold of the set by the
-///   reload before. With 8 nops between a load and its `add` (loop 15),
-///   the console's link takes 48.5;
-/// - loop 19: a chain of L2 hits across L1 sets takes the console 40
-///   cycles a link, and the model 41;
-/// - loops 16, 18 and 22: 16 nops between a load and the instruction that
-///   uses its result make the console's link 59.5 to 64.5 cycles in any
-///   set. The model's link stays at 46 or 48.
+/// Signed bounds on model error from the fastest run, in cycles per pass.
+/// The model gives a same-set L2 chain 48 cycles per link. The console
+/// takes 66 to 70 with up to four nops and 48.5 with eight nops in loop 15.
+/// With 16 nops, the console takes 59.5 to 64.5 cycles in any set.
 const RESIDUALS: [(usize, f64); 12] = [
     (3, -8.5),
     (10, -180.0),

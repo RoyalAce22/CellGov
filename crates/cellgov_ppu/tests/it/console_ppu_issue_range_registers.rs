@@ -1,17 +1,6 @@
-//! CellGov's PPU timing of the registers a load string, a store multiple
-//! and an overflow-enabled multiply touch past their first, against the
-//! `ppu_issue_range_registers` console capture.
-//!
-//! The probe times eight loops of four pairs. In each pair the second
-//! instruction reads a register the first touches:
-//! - r0, the target an `lswi r31` wraps into;
-//! - r31, the first target of that `lswi`;
-//! - the XER that `mullwo` writes;
-//! - the eighth source of `stmw r24`.
-//!
-//! Each case has a control whose second instruction reads a register the
-//! first leaves alone. The replays run each loop through the execution
-//! unit and its issue model.
+//! Replays the `ppu_issue_range_registers` console capture for register
+//! dependencies involving `lswi` targets, XER writes and `stmw` sources.
+//! Each group includes a pair that has no dependency on the tested register.
 
 use crate::console_ppu_issue_timing::{
     assert_within_tolerance_or_residual, replay, Replay, Seed, ToleranceRow, BDNZ_8, ONE_LINE,

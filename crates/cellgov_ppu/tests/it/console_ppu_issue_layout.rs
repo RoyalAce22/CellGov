@@ -1,21 +1,8 @@
-//! CellGov's PPU timing against the `ppu_issue_layout` console capture.
+//! Replays the `ppu_issue_layout` capture for instruction-cache placement.
 //!
-//! The probe times one chain, 8 dependent `add` and a `bdnz`, at eight
-//! 16-byte offsets into a 128-byte instruction-cache line. It runs alone
-//! and beside a sibling thread of microcoded `lha` or dependent `mulld`,
-//! each with its loop at two line offsets, dependent `divd` or dependent
-//! `fdiv`. Each offset is a fetch-block boundary, so the model times
-//! every offset alike.
-//!
-//! Where the sibling holds its hardware thread through a cell, the
-//! chain's cost moves little with the chain's offset: beside `lha` at
-//! +0x00 each `add` waits 9.3 to 10.2 cycles at all seven held offsets.
-//! The sibling's loop at +0x40 lowers it, to 7.4 and 8.7 beside `lha`
-//! and 5.6 to 6.3 beside `mulld`, against 6.3 to 6.7 at +0x00. Where the
-//! operating system takes the sibling off its thread for part of the
-//! cell, the chain runs nearer its alone time. CellGov keeps a runnable
-//! sibling on its thread, so the replay holds only the first kind of
-//! cell to the console.
+//! The same dependent `add` chain starts at each 16-byte fetch-block boundary.
+//! The model keeps runnable siblings on their threads. The held-cell timing
+//! bounds use only captures where the console sibling also held its thread.
 
 use crate::console_ppu_issue_shared::{c_round, eight, round_seeds};
 use crate::console_ppu_issue_timing::{replay, replay_beside, Replay, Seed, Sibling};
@@ -108,18 +95,11 @@ fn held(c: &Cell) -> bool {
     c.present >= HELD && c.fastest >= NARROW * c.slowest
 }
 
-/// The held cells the model times outside both the console's spread and
-/// [`TOLERANCE`], as (sibling, offset):
-///
-/// - The chain beside `lha` whose loop sits at +0x40 waits 7.4 and 8.7
-///   cycles an `add` there, against 9.3 to 10.2 at every held offset
-///   beside the same loop at +0x00 and about 11 in the model.
-/// - Every held offset beside `fdiv`, which the model times 21% to 27%
-///   fast. The sibling runs its divides in a C loop that waits for its
-///   last divide each round ([`c_round`]). Beside that sibling the
-///   console's cost of the chain moves with the probe. It takes 71 cycles
-///   an iteration in `ppu_issue_multiply`, 122 in `ppu_issue_shared`, 132
-///   to 141 here and 169 in `ppu_issue_fdiv_chain`. The model takes 104.
+/// Held cells outside the console spread and [`TOLERANCE`], as (sibling, offset).
+/// The `lha` loop at offset 0x40 gives shorter waits than at offset 0x00.
+/// The `fdiv` sibling waits for its final divide in each [`c_round`]. Its
+/// console timing also varies across `ppu_issue_multiply`, `ppu_issue_shared`
+/// and `ppu_issue_fdiv_chain`.
 const RESIDUALS: [(&str, usize); 8] = [
     ("lha at +0x40", 4),
     ("lha at +0x40", 7),
@@ -231,10 +211,7 @@ fn beside_a_sibling_that_holds_its_thread_the_issue_model_times_every_offset_nea
 
 #[test]
 fn a_sibling_off_its_thread_costs_the_chain_less_than_one_that_holds_it() {
-    // For each sibling, every cell it was off its thread for loses less
-    // than every cell it held its thread through, and the model, whose
-    // sibling holds its thread, times each such cell slower than the
-    // console.
+    // CellGov keeps the sibling on its thread in every replay.
     let w = console_words();
     let alone: Vec<f64> = (0..OFFSETS).map(|o| cell(&w, 0, o).mean).collect();
     let mut off_cells = 0;

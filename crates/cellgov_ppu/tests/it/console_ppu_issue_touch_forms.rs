@@ -1,19 +1,13 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_forms` console
-//! capture. The capture times:
+//! Checks the `ppu_issue_touch_forms` console capture for touches with a
+//! TH field, paired touches, L2 hits and modified-line flushes.
 //!
-//! - the `dcbt` and `dcbtst` forms with a TH field;
-//! - two touches a load;
-//! - a touch of a line the L2 holds;
-//! - `dcbst` or `dcbf` of a modified line.
-//!
-//! The tests do not assert loop 10, the store chase with no `dcbst` or
-//! `dcbf`. The console takes 14 cycles a load, and CellGov takes 6.
-//! CellGov does not delay a load of a line that an earlier store modified.
+//! Loop 10 is outside the checks. CellGov lacks the extra wait for an
+//! earlier store's modified line. The loop takes 14 cycles per load on
+//! the console and 6 in CellGov.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_forms";
 
 /// The payload's word 25 when the probe wrote every word.
@@ -25,7 +19,6 @@ const ITERATIONS_LOG2: u32 = 12;
 /// The loads in each loop's body.
 const LOADS: f64 = 4.0;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -43,44 +36,36 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Loop `k`'s fastest run, in core cycles a load.
+/// Fastest console run in core cycles per load.
 fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64 / LOADS
 }
 
-/// `body` closed by its `bdnz`.
 fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));
     Box::leak(words.into_boxed_slice())
 }
 
-/// `ld r4, 0(r4)`.
 const LD: u32 = 0xe884_0000;
 /// `addi r10, r4, 1024`: the line eight ahead.
 const AHEAD: u32 = 0x3944_0400;
 /// `addis r11, r4, 64`: the line 4 MB ahead.
 const FAR: u32 = 0x3d64_0040;
-/// `dcbt 0, r10`.
 const DCBT: u32 = 0x7c00_522c;
-/// `dcbt 0, r11`.
 const DCBT_FAR: u32 = 0x7c00_5a2c;
 /// `dcbt 0, r10, 8`: TH = '1000', a data-stream setup form.
 const DCBT_TH8: u32 = 0x7d00_522c;
 /// `dcbt 0, r10, 10`: TH = '1010', a data-stream control form.
 const DCBT_TH10: u32 = 0x7d40_522c;
-/// `dcbtst 0, r10, 10`: TH = '1010'.
 const DCBTST_TH10: u32 = 0x7d40_51ec;
 /// `dcbt 0, r10, 1`: TH = '0001'.
 const DCBT_TH1: u32 = 0x7c20_522c;
 /// `std r4, 8(r4)`: modifies the line the next load reads.
 const STD: u32 = 0xf884_0008;
-/// `dcbst 0, r4`.
 const DCBST: u32 = 0x7c00_206c;
-/// `dcbf 0, r4`.
 const DCBF: u32 = 0x7c00_20ac;
 
-/// Where the replay places the 8 MB, 256 KB and 16 KB rings.
 const MEM_RING: u64 = 0x100_0000;
 const L2_RING: u64 = 0x40_0000;
 const L1_RING: u64 = 0x80_0000;
@@ -89,7 +74,7 @@ const MEM_SEED: &[Seed] = &[Seed::Ring(4, MEM_RING, 8 * 1024 * 1024, false)];
 const L2_SEED: &[Seed] = &[Seed::Ring(4, L2_RING, 256 * 1024, false)];
 const L1_SEED: &[Seed] = &[Seed::Ring(4, L1_RING, 16 * 1024, false)];
 
-/// Each loop's body and ring, in the probe's order.
+/// Loop bodies and rings in console payload order.
 fn loops() -> [(Vec<u32>, &'static [Seed]); 11] {
     let rep = |words: &[u32]| words.repeat(4);
     [
@@ -107,7 +92,6 @@ fn loops() -> [(Vec<u32>, &'static [Seed]); 11] {
     ]
 }
 
-/// CellGov's cycles a load for loop `k`.
 fn cellgov_cycles(k: usize, body: Vec<u32>, seeds: &'static [Seed]) -> f64 {
     let r = Replay {
         loop_index: k,
@@ -127,16 +111,14 @@ fn rows() -> Vec<(f64, f64)> {
         .collect()
 }
 
-/// The largest share of a loop's fastest console run the model may differ
-/// by.
+/// Relative tolerance based on the fastest console run.
 const GAP: f64 = 0.02;
 
-/// The gap of a chase in line order that no touch speeds up. The model's
-/// load latencies come from other chases. A chase in line order runs
-/// faster on the console, by up to 10% through memory.
+/// Relative gap for a chase in line order without effective touches.
+/// The model uses other chases for its load latencies. The console's
+/// line-order chase is up to 10% faster through memory.
 const IN_ORDER_CHASE_GAP: f64 = 0.10;
 
-/// The touch loops and the modified-line flush loops.
 const TOUCHED: [usize; 6] = [2, 3, 4, 6, 8, 9];
 
 /// The loops that touch no line: TH = '1000', TH = '1010', and the chase

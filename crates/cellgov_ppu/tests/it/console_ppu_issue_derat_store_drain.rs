@@ -1,26 +1,9 @@
-//! CellGov's PPU timing against the `ppu_issue_derat_store_drain` console
-//! capture. Each loop runs sixteen `li`, one store to a site, the advance
-//! to the next site, and a drain: an `mfvscr` that opens the loop, or an
-//! `mffs` that closes it. Each pair of loops does the same store, first
-//! in a 4 KB block that the data ERAT does not hold, then in a block that
-//! it holds:
-//!
-//! - loops 1 and 2: `std`, then `mfvscr`;
-//! - loops 3 and 4: `stfd`, then `mfvscr`;
-//! - loops 5 and 6: `std`, then `mffs`;
-//! - loops 7 and 8: `stfd`, then `mffs`;
-//! - loops 10 and 11: `std`, then `sync`;
-//! - loops 12 and 13: `stfd`, then `sync`.
-//!
-//! The tests assert what the ERAT miss adds to the `mfvscr` and `sync`
-//! pairs, name what it adds to the `mffs` pairs, which CellGov adds too
-//! little to, and hold every loop but the `mffs` ones within a tenth of
-//! the console's cycles.
+//! Checks how an ERAT miss on a store affects the following drain against `ppu_issue_derat_store_drain`.
+//! CellGov underestimates the added cost for `mffs`.
 
 use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_derat_store_drain";
 
 /// The loops the capture times.
@@ -106,7 +89,6 @@ const SEEDS: &[Seed] = &[
     Seed::Ring(31, J + 0x1_0000, 128, false),
 ];
 
-/// No sibling: the loop replays alone.
 const ALONE: Sibling = Sibling {
     words: &[],
     seeds: &[],
@@ -153,8 +135,7 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay_beside_for(&r, 0, &ALONE, ITERATIONS).expect("the loop replays")
 }
 
-/// The most cycles by which what an ERAT miss adds to CellGov's pass may
-/// differ from what it adds to the console's.
+/// Tolerance in cycles for the cost added by an ERAT miss.
 const ADDED_GAP: f64 = 5.0;
 
 #[test]
@@ -173,8 +154,7 @@ fn a_store_s_erat_miss_adds_as_much_to_an_mfvscr_or_a_sync_after_it_as_on_the_co
     }
 }
 
-/// The fewest cycles by which what CellGov's pass adds for an `mffs` after a
-/// store that misses the ERAT must fall short of what the console's adds.
+/// Minimum shortfall in the model's added cost for `mffs` after a store that misses the ERAT.
 const MFFS_SHORT_BY: f64 = ADDED_GAP;
 
 #[test]

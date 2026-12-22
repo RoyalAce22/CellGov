@@ -77,11 +77,9 @@ fn read_u32(mem: &GuestMemory, addr: u64) -> u32 {
 #[test]
 fn rel24_positive_offset_within_text() {
     let mut mem = fresh_memory();
-    // Patch site at text+0x100, target at text+0x200, so delta = +0x100.
     let parsed = parsed_with_rel24(0x100, 0x200, 0, 0, PPC_BL_OPCODE_LK);
     let _ = load_prx(&parsed, &mut mem, BASE).expect("load");
     let patched = read_u32(&mem, BASE + TEXT_VADDR + 0x100);
-    // Opcode + LK preserved; LI field carries the delta.
     assert_eq!(patched & !0x03FF_FFFC, PPC_BL_OPCODE_LK & !0x03FF_FFFC);
     assert_eq!(patched & 0x03FF_FFFC, 0x100);
 }
@@ -89,15 +87,11 @@ fn rel24_positive_offset_within_text() {
 #[test]
 fn rel24_negative_offset_backward_branch() {
     let mut mem = fresh_memory();
-    // Patch site at text+0x300, target at text+0x100 -> delta = -0x200.
     let parsed = parsed_with_rel24(0x300, 0x100, 0, 0, PPC_BL_OPCODE_LK);
     let _ = load_prx(&parsed, &mut mem, BASE).expect("load");
     let patched = read_u32(&mem, BASE + TEXT_VADDR + 0x300);
-    // Sign-extended negative delta sits in the LI field with 1-bits in
-    // the upper 8 bits of the masked range.
     let delta: i32 = -0x200;
     assert_eq!(patched & 0x03FF_FFFC, (delta as u32) & 0x03FF_FFFC);
-    // Opcode + LK still intact.
     assert_eq!(patched & 0xFC00_0003, PPC_BL_OPCODE_LK & 0xFC00_0003);
 }
 
@@ -114,9 +108,6 @@ fn rel24_at_max_positive_range_succeeds() {
 #[test]
 fn rel24_overflow_returns_error_with_exact_delta() {
     let mut mem = fresh_memory();
-    // delta = +0x0200_0000 trips the signed-26-bit clamp; the
-    // exact-delta assert guards against an inverted-sign or
-    // value-instead-of-displacement report.
     let parsed = parsed_with_rel24(0, 0x0200_0000, 0, 0, PPC_BL_OPCODE_LK);
     let err = load_prx(&parsed, &mut mem, BASE).unwrap_err();
     assert_eq!(
@@ -130,9 +121,6 @@ fn rel24_overflow_returns_error_with_exact_delta() {
 
 #[test]
 fn rel24_at_max_negative_range_succeeds() {
-    // delta = -0x0200_0000 (smallest representable signed-26-bit
-    // displacement). Place the patch at offset 0x100 with addend
-    // chosen so value - target = -0x0200_0000.
     let mut mem = fresh_memory();
     let parsed = parsed_with_rel24(0x100, -0x01FF_FF00, 0, 0, PPC_BL_OPCODE_LK);
     let _ = load_prx(&parsed, &mut mem, BASE).expect("load");
@@ -144,8 +132,6 @@ fn rel24_at_max_negative_range_succeeds() {
 
 #[test]
 fn rel24_just_below_min_overflows_with_exact_delta() {
-    // delta = -0x0200_0004 -- one step past the inclusive lower
-    // bound of the signed-26-bit range, so RelocOverflow fires.
     let mut mem = fresh_memory();
     let parsed = parsed_with_rel24(0x100, -0x01FF_FF04, 0, 0, PPC_BL_OPCODE_LK);
     let err = load_prx(&parsed, &mut mem, BASE).unwrap_err();
@@ -160,10 +146,6 @@ fn rel24_just_below_min_overflows_with_exact_delta() {
 
 #[test]
 fn rel24_misaligned_delta_rejected() {
-    // value_seg=text, addend has low bit set; delta = addend - offset
-    // = 0x101 - 0x100 = 1 has nonzero low bits. The encoded LI||00
-    // field can't represent a misaligned target; the applier
-    // rejects rather than silently truncating.
     let mut mem = fresh_memory();
     let parsed = parsed_with_rel24(0x100, 0x101, 0, 0, PPC_BL_OPCODE_LK);
     let err = load_prx(&parsed, &mut mem, BASE).unwrap_err();
@@ -179,15 +161,11 @@ fn rel24_misaligned_delta_rejected() {
 
 #[test]
 fn rel24_cross_segment_target_text_value_data_resolves_delta() {
-    // target_seg=text, value_seg=data, text at vaddr 0, data at
-    // 0x1_0000. A patch site at offset 0x100 branches to data vaddr 0
-    // with addend 0. The delta is 0x1_0000 - 0x100 = 0xFF00.
     let mut mem = fresh_memory();
     let parsed = parsed_with_rel24(0x100, 0, 0, 1, PPC_BL_OPCODE_LK);
     let _ = load_prx(&parsed, &mut mem, BASE).expect("load");
     let patched = read_u32(&mem, BASE + TEXT_VADDR + 0x100);
     assert_eq!(patched & 0x03FF_FFFC, 0xFF00);
-    // Opcode and LK still intact.
     assert_eq!(patched & 0xFC00_0000, 0x4800_0000);
     assert_eq!(patched & 0x1, 1);
 }
@@ -195,7 +173,6 @@ fn rel24_cross_segment_target_text_value_data_resolves_delta() {
 #[test]
 fn rel24_preserves_opcode_and_link_bits() {
     let mut mem = fresh_memory();
-    // Patch a `b` (opcode 18, LK=0) at text+0x400 targeting text+0x800.
     let parsed = parsed_with_rel24(
         0x400,
         0x800,

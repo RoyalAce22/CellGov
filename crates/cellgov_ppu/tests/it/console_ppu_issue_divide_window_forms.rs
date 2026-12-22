@@ -1,14 +1,11 @@
-//! CellGov's PPU timing against the `ppu_issue_divide_window_forms`
-//! console capture: loops of 0, 2, 4 and 8 independent `addi` and a
-//! `bdnz` beside a lower-priority sibling of back-to-back dependent
-//! `fsqrt`, `fdivs`, `fsqrts` or `divd`.
+//! Checks loop timing against `ppu_issue_divide_window_forms` beside a lower-priority
+//! sibling running dependent divides or square roots.
 
 use crate::console_ppu_issue_fdiv_window::{cellgov, median, words, ADDI8, TOLERANCE};
 use crate::console_ppu_issue_sibling_rate::{same, sibling_loop, COUNT, STOP};
 use crate::console_ppu_issue_timing::{Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_divide_window_forms";
 
 /// The thread exit value each sibling passes.
@@ -126,11 +123,9 @@ const LOOP_8: usize = 3;
 /// no divide window.
 const NO_WINDOW_PERIODS: f64 = 3.0;
 
-/// The cells beside `fdivs` and `fsqrts` the model times outside
-/// [`TOLERANCE`], as (sibling, `addi`). The console's runs beside those
-/// siblings spread from under one sibling period an iteration to several.
-/// The spread follows no order of the loop's size, and the model has no
-/// rule for it.
+/// Cases outside [`TOLERANCE`] by sibling and `addi` count.
+/// Console samples span less than one to several sibling periods per iteration,
+/// with no clear trend as the loop grows.
 const RESIDUALS: [(&str, usize); 7] = [
     ("fdivs", 0),
     ("fdivs", 2),

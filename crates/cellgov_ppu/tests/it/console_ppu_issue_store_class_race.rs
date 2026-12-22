@@ -1,47 +1,39 @@
-//! CellGov's PPU timing against the `ppu_issue_store_class_race` console
-//! capture: a pair of store misses in one L2 congruence class right after
-//! its lines' flush and `sync`, and shapes around it.
+//! Checks the `ppu_issue_store_class_race` console capture for the effect
+//! of delay between a flush and two store misses in the same L2 class.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_long_for, Replay, Seed, CLASS_WINDOW_HALF as TELL,
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "ppu_issue_store_class_race";
 
 /// The payload's words, and its last word when the probe wrote every word.
 const WORDS: usize = 66;
 const DONE: u64 = 0x5053_4352;
 
-/// The probe's cases: 15 shapes, each with an `lwsync` and a `sync`.
+/// Case count. Each of the 15 shapes has an `lwsync` and a `sync` case.
 const CASES: usize = 30;
 
-/// The first line every case stores to, in the replay's memory.
 const X: u64 = 0x8000;
 
 /// The lines in the probe's operand order: A, A', B and N.
 const LINES: [u64; 4] = [X, X + 0x1_0000, X + 0x80, X + 0x200];
 
-/// The value the stores write.
 const V: u64 = 0x5354_4F52;
 
 const LWSYNC: u32 = 0x7C20_04AC;
 const SYNC: u32 = 0x7C00_04AC;
 const NOP: u32 = 0x6000_0000;
 
-/// The dependent `addi` after the barrier.
 const CHAIN: usize = 256;
 
-/// The registers that hold A, A', B and N.
 const LINE_REGS: [u32; 4] = [8, 7, 6, 5];
 
-/// `dcbf 0,rN` of line `i`.
 fn dcbf(i: usize) -> u32 {
     0x7C00_00AC | (LINE_REGS[i] << 11)
 }
 
-/// `stw r4,0(rN)` of line `i`.
 fn stw(i: usize) -> u32 {
     0x9080_0000 | (LINE_REGS[i] << 16)
 }
@@ -59,7 +51,6 @@ fn shape(s: usize) -> (Vec<usize>, Vec<u32>, Vec<usize>, Vec<u32>) {
         5..=7 => (pair.clone(), vec![NOP; s - 4], pair, vec![]),
         _ => {
             let n = [32, 64, 96, 128, 160, 192, 256][s - 8];
-            // `li r11,0`, then `addi r11,r11,1`.
             let mut pre = vec![0x3960_0000];
             pre.extend(std::iter::repeat_n(0x396B_0001u32, n));
             (pair.clone(), pre, pair, vec![])
@@ -67,7 +58,6 @@ fn shape(s: usize) -> (Vec<usize>, Vec<u32>, Vec<usize>, Vec<u32>) {
     }
 }
 
-/// The loop of case `c`.
 fn body(c: usize) -> Vec<u32> {
     let (flushed, pre, stored, post) = shape(c / 2);
     let mut words: Vec<u32> = flushed.iter().map(|&i| dcbf(i)).collect();
@@ -82,7 +72,6 @@ fn body(c: usize) -> Vec<u32> {
     words
 }
 
-/// The replay of case `c`.
 fn case(c: usize) -> Replay {
     let mut seeds = vec![Seed::Gpr(4, V)];
     seeds.extend(
@@ -99,7 +88,7 @@ fn case(c: usize) -> Replay {
     }
 }
 
-/// Each case's smallest cycles an iteration on the console.
+/// Fastest console run per case, in cycles per iteration.
 fn console() -> Vec<f64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -120,10 +109,9 @@ fn console() -> Vec<f64> {
         .collect()
 }
 
-/// Iterations each replay times, after as many that warm it.
+/// Iterations per replay phase. The warmup and timed phases are equal.
 const LOOPS: u64 = 8;
 
-/// Case `c`'s cycles an iteration in CellGov.
 fn cellgov(c: usize) -> f64 {
     replay_long_for(&case(c), LOOPS, LOOPS).unwrap_or_else(|| panic!("case {c} faults"))
 }
@@ -143,11 +131,10 @@ const THIRD_FLUSH_LAST: usize = 4;
 const NOPS: [usize; 3] = [5, 6, 7];
 const ADDIS: std::ops::RangeInclusive<usize> = 8..=14;
 
-/// The largest share of the console's cycles that the model may differ by.
+/// Allowed relative difference from the console timing.
 const BAND: f64 = 0.20;
 
-/// The largest share for the loops with `addi` before the stores, which
-/// time the class window's end.
+/// Tolerance for the `addi` loops that measure the end of the class window.
 const ADDI_BAND: f64 = 0.03;
 
 /// The cycles case `c` takes over the bare pair with the same barrier, on
@@ -157,7 +144,6 @@ fn over_bare(console: &[f64], model: &[f64], c: usize) -> (f64, f64) {
     (console[c] - console[bare], model[c] - model[bare])
 }
 
-/// Each case's cycles an iteration in CellGov.
 fn cellgov_all() -> Vec<f64> {
     (0..CASES).map(cellgov).collect()
 }
@@ -212,17 +198,16 @@ fn a_pair_behind_two_nops_still_takes_the_class_and_behind_three_does_not_in_the
     }
 }
 
-/// The model's known differences in the `sync` loops:
-/// - One or two `nop` before the stores lose the class on the console and
-///   win it in CellGov. The edge is one issue cycle earlier than in the
-///   `lwsync` loops, and the documents give no event that sets it.
-/// - A third store to a line the L2 holds, behind the pair, costs the
-///   `sync` 110 cycles on the console and none in CellGov. A third store
-///   miss there costs 11, so it is not the class window, and no capture
-///   settles what the `sync` waits for.
 #[test]
 fn the_sync_loops_with_nops_or_a_store_hit_behind_the_pair_stay_fast_in_cellgov_and_not_on_the_console(
 ) {
+    // Known `sync` timing differences against the console capture:
+    //
+    // - With one or two `nop` before the stores, only CellGov retains the class.
+    //   The console window ends one issue cycle earlier than with `lwsync`.
+    // - A third store that hits in L2 adds 110 cycles to the console `sync`
+    //   and zero in CellGov. A third store that misses adds 11 cycles to the
+    //   console `sync`. The source of the extra delay for the hit is unknown.
     let (console, model) = (console(), cellgov_all());
     for shape in [NOPS[0], NOPS[1], NEVER_FLUSHED] {
         let c = case_index(shape, 1);

@@ -1,14 +1,12 @@
-//! CellGov's PPU timing against the `ppu_issue_store_class_barrier_kind`
-//! console capture: stores to a pair of lines in one L2 congruence class and
-//! a line of the next, after their `dcbf` and a `sync`, an `lwsync`, an
-//! `eieio` or no barrier.
+//! Replays the `ppu_issue_store_class_barrier_kind` console capture.
+//! After flushing the lines, the probe varies the barrier before stores
+//! to two lines in one L2 congruence class and one in the next class.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_long_for, Replay, Seed, CLASS_WINDOW_HALF as TELL,
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "ppu_issue_store_class_barrier_kind";
 
 /// The payload's words, and its last word when the probe wrote every word.
@@ -22,7 +20,6 @@ const LWSYNC_CASE: usize = 1;
 const EIEIO_CASE: usize = 2;
 const NONE_CASE: usize = 3;
 
-/// The barrier words of the cases, and none.
 const BARRIERS: [Option<u32>; CASES] = [
     Some(0x7C00_04AC),
     Some(0x7C20_04AC),
@@ -38,7 +35,6 @@ const X: u64 = 0x8000;
 const LINES: [u64; 3] = [X, X + 0x1_0000, X + 0x80];
 const LINE_REGS: [u32; 3] = [8, 7, 6];
 
-/// The value the stores write.
 const V: u64 = 0x5354_4F52;
 
 /// The dependent `addi` after the loop's `lwsync`.
@@ -54,7 +50,6 @@ fn stw(i: usize) -> u32 {
     0x9080_0000 | (LINE_REGS[i] << 16)
 }
 
-/// The loop of case `c`.
 fn body(c: usize) -> Vec<u32> {
     let mut words: Vec<u32> = (0..3).map(dcbf).collect();
     words.extend(BARRIERS[c]);
@@ -66,7 +61,6 @@ fn body(c: usize) -> Vec<u32> {
     words
 }
 
-/// The replay of case `c`.
 fn case(c: usize) -> Replay {
     let mut seeds = vec![Seed::Gpr(4, V)];
     seeds.extend(
@@ -121,14 +115,9 @@ fn the_sync_loop_comes_within_the_band_of_the_console() {
     assert_loops_within_band([SYNC_CASE], BAND, cellgov, |c| console[c]);
 }
 
-/// Only a `sync` between the flushes and the stores makes the pair wait
-/// for its class: on the console an `lwsync`, an `eieio` or nothing leaves
-/// the loop 160 cycles an iteration below the `sync` loop. CellGov's
-/// loops without a `sync` differ from the console's by far more than the
-/// window (below), so the model's side of this claim is the table test
-/// `class_window_tests` in `store_queue.rs`.
 #[test]
 fn on_the_console_only_a_sync_between_the_flushes_and_the_stores_closes_the_class() {
+    // The console's alternatives save about 160 cycles per iteration. `class_window_tests` in `store_queue.rs` checks the model.
     let console = console();
     let over = |case: usize| console[case] - console[NONE_CASE];
     assert!(
@@ -141,13 +130,9 @@ fn on_the_console_only_a_sync_between_the_flushes_and_the_stores_closes_the_clas
     );
 }
 
-/// The model's known difference in the loops without a `sync`. The three
-/// flushes and stores cost the console about 1170 cycles an iteration with
-/// an `lwsync`, an `eieio` or no barrier between them, and CellGov 580 to
-/// 640. The console's loops are no cheaper than its `sync` loop less the
-/// class window, so what they wait for is not the `sync`.
 #[test]
 fn the_loops_without_a_sync_cost_the_console_over_400_cycles_an_iteration_more_than_cellgov() {
+    // The console takes about 1170 cycles per iteration. The model takes 580 to 640.
     let console = console();
     for c in [LWSYNC_CASE, EIEIO_CASE, NONE_CASE] {
         let model = cellgov(c);

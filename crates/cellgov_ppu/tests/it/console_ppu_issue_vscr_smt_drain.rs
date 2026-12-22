@@ -1,16 +1,11 @@
 //! CellGov's PPU timing against the `ppu_issue_vscr_smt_drain` console
 //! capture: whether one thread's `mtvscr`, while it waits for its own held
 //! `vaddubm` work, stalls the sibling thread's loads and stores.
-//!
-//! The probe's sibling runs one loop of 32 instructions that loads a stop
-//! flag and counts its rounds in memory, with no time-base read. Three
-//! chains on one line run on the main thread beside it.
 
 use crate::console_ppu_issue_sibling_rate::{sibling_loop, COUNT, STOP};
 use crate::console_ppu_issue_timing::{replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_vscr_smt_drain";
 
 /// The payload's word 72 when the probe wrote every word.
@@ -19,16 +14,13 @@ const DONE: u64 = 0x5050_5753;
 /// The thread exit value the sibling passes.
 const SIBLING_EXIT: u64 = 0x5157;
 
-/// The chains a phase times.
 const CHAINS: usize = 3;
 
-/// The phase that runs the sibling.
 const PHASE: usize = 1;
 
 /// log2 of each chain's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
@@ -104,7 +96,6 @@ fn sibling() -> Sibling {
     }
 }
 
-/// `body` closed by its `bdnz`.
 fn looped(body: &[u32]) -> &'static [u32] {
     let mut words = body.to_vec();
     words.push(0x4200_0000 | ((4 * body.len() as u32).wrapping_neg() & 0xfffc));

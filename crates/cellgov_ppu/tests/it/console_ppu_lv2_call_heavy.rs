@@ -12,18 +12,14 @@ use cellgov_ps3_abi::hw::ppu_issue::{
 };
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_lv2_call_heavy";
 
 /// The payload's word 60 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C48;
 
-/// Rounds the probe makes.
 const ROUNDS: usize = 32;
 
-/// The syscall of each call the probe times, in payload order. Call 0 is
-/// the cheapest call. Calls 2 and 3 are the two start phases. Calls 4 and
-/// 5 are the two stop phases.
+/// Syscalls in payload order. Calls 2 and 3 start a module. Calls 4 and 5 stop it.
 const CALLS: [u64; 12] = [
     sc::TIME_GET_TIMEBASE_FREQUENCY,
     sc::SYS_PRX_LOAD_MODULE,

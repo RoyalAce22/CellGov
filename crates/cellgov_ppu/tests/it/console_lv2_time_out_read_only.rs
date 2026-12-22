@@ -1,10 +1,5 @@
-//! `sys_time_get_current_time` with one output word in the program's
-//! read-only data, checked against the `lv2_time_out_read_only` console
-//! capture.
-//!
-//! The console writes the words in order, and returns EFAULT for the one
-//! that the read-only page refuses. The seconds word lands when the
-//! nanoseconds word is the one refused.
+//! Checks `sys_time_get_current_time` against `lv2_time_out_read_only`.
+//! The console writes seconds before a read-only nanoseconds output causes EFAULT.
 
 use cellgov_mem::{GuestMemory, PageSize, Region};
 use cellgov_ps3_abi::lv2::errno::CELL_EFAULT;
@@ -46,9 +41,8 @@ fn program(ro: [u32; 2]) -> Vec<u32> {
     p
 }
 
-/// The words CellGov holds after the run: the two return codes, then the
-/// two words of each output. With `protected`, the page that holds `ro`
-/// is read-only.
+/// Returns both call results and both pairs of output words.
+/// `protected` makes the page containing `ro` read-only.
 fn run(ro: [u32; 2], protected: bool) -> ([u32; 2], [u32; 4], Option<String>) {
     let page = u64::from(ro[0] & !0xFFFF);
     let mut memory = GuestMemory::from_regions(vec![

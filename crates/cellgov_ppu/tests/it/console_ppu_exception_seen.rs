@@ -1,13 +1,6 @@
-//! What a process sees when an instruction in one of its child threads
-//! raises an interrupt, checked against the `ppu_exception_seen_*`
-//! console captures.
-//!
-//! On the console, a trap, an illegal word, a privileged instruction
-//! and a misaligned `lwarx` or `ldarx` each end the child thread at the
-//! instruction. LV2 removes the thread: a get-priority call on it
-//! answers `ESRCH`. The process and its main thread keep running. A
-//! `twi` whose condition is false and a misaligned `lwz` complete, and
-//! the join returns the child's exit value.
+//! Checks child-thread instruction interrupts against the `ppu_exception_seen_*` captures.
+//! After a fatal interrupt, LV2 removes the child (`ESRCH`) and the main thread continues.
+//! The false trap and misaligned `lwz` controls return the child's exit value.
 
 use cellgov_effects::FaultKind;
 use cellgov_mem::{ByteRange, GuestAddr};
@@ -85,9 +78,7 @@ fn cellgov(probe: &str, word: u32, offset: u64) -> Result<PpuStateSnapshot, Box<
     execute_state_in(word, &s, window_at, (0x10..0x50).collect()).map(|(state, _)| state)
 }
 
-/// Runs `word` and then a process exit in a PPU unit at [`TEXT`]. The unit
-/// fetches and decodes the words as it does for a title. Returns the class
-/// of the guest fault that ends the run.
+/// Fetches and decodes `word` at [`TEXT`] as a title would and returns the guest fault class, if any.
 fn unit_fault_class(word: u32) -> Option<PpuFaultClass> {
     let fixture = ScenarioFixture::builder()
         .memory_size(0x4_0000)

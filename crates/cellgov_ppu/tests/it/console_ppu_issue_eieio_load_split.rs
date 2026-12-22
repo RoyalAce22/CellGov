@@ -1,10 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_eieio_load_split` console
-//! capture. Each loop flushes the store's line or the next line, then
-//! runs a `stw`, one of these bodies and 256 dependent `addi`:
-//!
-//! - no barrier, an `eieio` or an `lwsync`, with or without a load of a
-//!   held line after it;
-//! - a load of a held line, then an `eieio`.
+//! Checks load and store timing around `eieio` and `lwsync` against `ppu_issue_eieio_load_split`.
+//! The control loops vary whether the flush targets the store's line or its neighbor.
 
 use crate::console_ppu_issue_store_miss_eieio::{
     cellgov_cycles, console_cycles, EIEIO, LWSYNC, LWZ, STW, X,
@@ -12,7 +7,6 @@ use crate::console_ppu_issue_store_miss_eieio::{
 use crate::console_ppu_issue_timing::assert_cases_within_band;
 use cellgov_ps3_abi::hw::ppu_issue::PPU_STORE_MISS_FETCH_CYCLES;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_eieio_load_split";
 
 /// The payload's words.
@@ -68,7 +62,7 @@ fn an_eieio_after_a_store_miss_adds_less_than_half_the_lines_trip() {
     }
 }
 
-/// The largest share of the console's cycles that the model may differ by.
+/// Maximum relative difference from console cycles.
 const BAND: f64 = 0.20;
 
 #[test]

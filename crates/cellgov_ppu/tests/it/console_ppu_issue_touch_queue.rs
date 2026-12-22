@@ -1,15 +1,7 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_queue` console
-//! capture. The capture times a chase through memory in line order. T is
-//! a touch of the line the next load reads, and S(n) is n touches of
-//! L2-held lines in that line's L1 set:
+//! CellGov's PPU timing against the `ppu_issue_touch_queue` console capture.
 //!
-//! - loops 0 to 8: T, S(n) for n from 0 to 8, then the load;
-//! - loops 9 to 12: T, S(n) for n from 3 to 6, a second T, the load;
-//! - loops 13 to 16: S(3), S(5), S(6) or S(7), then the load;
-//! - loops 17 to 19: T, 40 `mulld`, S(0), S(3) or S(7), the load;
-//! - loop 20: T, S(3), 4 touches in the next 4 sets, the load;
-//! - loops 21 and 22: T, S(4) or S(7) with 2 `mulld` after each touch,
-//!   then the load.
+//! T touches the line that the next load reads. S(n) touches `n` L2-held
+//! lines in the same L1 set.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use crate::console_ppu_issue_touch_set_pressure as set_pressure;
@@ -19,10 +11,8 @@ use crate::console_ppu_issue_touch_set_pressure::{
 };
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_L1_SET_TOUCH_LIMIT};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_queue";
 
-/// The loops the capture times.
 const LOOPS: usize = 23;
 
 /// The payload's last word when the probe wrote every word.
@@ -47,7 +37,6 @@ const SEEDS: &[Seed] = &[
     Seed::Gpr(15, 1),
 ];
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -84,7 +73,6 @@ fn same(n: usize, after: &[u32]) -> Vec<u32> {
     w
 }
 
-/// Loop `k`'s body, in the probe's order.
 fn body(k: usize) -> Vec<u32> {
     let s = |n| same(n, &[]);
     let wait = vec![MULLD; 40];
@@ -140,9 +128,8 @@ const fn touch_then_retouch(n: usize) -> usize {
     n + 6
 }
 
-/// The cycles a load that waits for its line's touch alone may take
-/// above the loop with T and no later touch: half of one reload of an
-/// L2-held line.
+/// Maximum delay above loop T when the load waits only for T, in cycles per load.
+/// The limit is half the cost of an L2 reload.
 const ALONE_MARGIN: f64 = 24.0;
 
 #[test]
@@ -217,8 +204,7 @@ fn untouched_then(n: usize) -> usize {
         .expect("the capture times S(3), S(5), S(6) and S(7) alone")
 }
 
-/// The largest share of a load's cycles with S(n) alone that a touch of
-/// its line may save it below the touch limit.
+/// Maximum fraction of the S(n)-only load time that T can save below the touch limit.
 const NO_HELP_SHARE: f64 = 0.10;
 
 #[test]
@@ -263,9 +249,7 @@ fn returned_then(n: usize) -> usize {
         .expect("the capture times S(0), S(3) and S(7) after the wait")
 }
 
-/// The largest share by which the model may differ from the cycles that
-/// later touches add to the console's load. The later touches come after
-/// the touch of the load's line returns.
+/// Maximum relative error in the cost of touches that follow T's reload.
 const RETURNED_GAP: f64 = 0.25;
 
 #[test]

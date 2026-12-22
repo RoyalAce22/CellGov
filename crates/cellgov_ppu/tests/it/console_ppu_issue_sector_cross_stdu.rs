@@ -88,22 +88,19 @@ fn console() -> Vec<Console> {
 /// Where the replay places its code.
 const CODE: u64 = 0x1000;
 
-/// Where the replay places a line: the console's line at the same place
-/// in a 64 KB span, which keeps its L1 sets.
+/// Use the console address modulo 64 KB to preserve the L1 set.
 fn line_at(console_line: u64) -> u64 {
     0x10_0000 + console_line % 0x1_0000
 }
 
-/// The iterations that the replay times. The same number runs first and
-/// leaves the line in the L1, as the probe's earlier runs do.
+/// An equally long warm-up pass brings the line into the L1.
 const ITERATIONS: u64 = 512;
 
 /// The words of a loop, and the index of its timed loop's head. r4 holds
 /// the count.
 fn program(store: Store, disp: u16) -> (Vec<u32>, usize) {
     let mut w = vec![0x7c89_03a6]; // mtctr r4
-                                   // No-ops place the head on a 32-byte boundary, as the probe's
-                                   // `.p2align 5` does.
+                                   // Align the loop head to 32 bytes, as in the probe's `.p2align 5`.
     w.resize(8, 0x6000_0000); // nop
     let head = w.len();
     match store {
@@ -183,7 +180,6 @@ fn rows() -> Vec<(f64, Console)> {
         .collect()
 }
 
-/// The name of loop `l` in a failure message.
 fn label(l: usize) -> String {
     let (store, disp, skew) = PROBE[l];
     format!("loop {l} ({store:?} at sector offset {})", disp + skew)

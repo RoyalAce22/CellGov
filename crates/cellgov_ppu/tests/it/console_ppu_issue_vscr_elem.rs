@@ -1,14 +1,10 @@
-//! CellGov's PPU timing against the `ppu_issue_vscr_elem` console
-//! capture: which VMX element stores and single-precision FP loads an
-//! `mtvscr` holds past its fence, and for how long.
+//! CellGov's PPU timing against the `ppu_issue_vscr_elem` console capture.
 //!
-//! The probe times twelve loops with `mftb`, five runs each. Every load
-//! and store addresses one data line, which r8 holds.
+//! Each VMX element store and FP load addresses the same cache line.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_vscr_elem";
 
 /// The payload's word 26 when the probe wrote every word.
@@ -17,7 +13,6 @@ const DONE: u64 = 0x5050_5645;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 18;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -99,13 +94,11 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// The largest share of a loop's fastest console run the model may fall
-/// short by. The model holds every fenced VMX and FP access at the fence
-/// and no longer. On the console, some loops take four to five cycles
-/// more, and the set of these loops changes from capture to capture.
-/// `stvebx` takes 63.18 cycles in `ppu_issue_vscr_mem_forms` and 59.61
-/// here. `stvx` takes 59.55 in `ppu_issue_vscr_mem` and 63.23 here. Here
-/// `lfs` takes 63.69, which is 8.9% over the model's 58.
+/// Relative tolerance for the shortfall. CellGov releases every access at the fence.
+/// The console's excess varies by capture. `stvebx` takes 63.18 cycles in
+/// `ppu_issue_vscr_mem_forms` and 59.61 here. `stvx` takes 59.55 in
+/// `ppu_issue_vscr_mem` and 63.23 here. The `lfs` loop takes 63.69 here
+/// versus 58 in CellGov.
 pub(crate) const SPREAD: f64 = 0.09;
 
 #[test]

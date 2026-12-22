@@ -1,14 +1,12 @@
-//! CellGov's PPU timing against the `ppu_issue_store_class_sep` console
-//! capture: the `ppu_issue_store_class_queue` loops with nothing, one
-//! `mftb`, two `mftb` or four `nop` between the flush's `sync` and the
-//! first store.
+//! Checks the `ppu_issue_store_class_sep` console capture for the effect
+//! of inserting instructions before the first store in the
+//! `ppu_issue_store_class_queue` loops.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling, CLASS_WINDOW_HALF as TELL,
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose capture this file replays.
 const PROBE: &str = "ppu_issue_store_class_sep";
 
 /// The payload's words, and its last word when the probe wrote every word.
@@ -18,13 +16,11 @@ const DONE: u64 = 0x5053_5350;
 /// The probe's cases: three patterns, four separators, two barriers.
 const CASES: usize = 24;
 
-/// The first line every case stores to, in the replay's memory.
 const X: u64 = 0x8000;
 
 /// A and A' share an L2 congruence class, and B and B' share another.
 const PAIRS: [u64; 4] = [X, X + 0x1_0000, X + 0x80, X + 0x1_0080];
 
-/// The value the stores write.
 const V: u64 = 0x5354_4F52;
 
 const LWSYNC: u32 = 0x7C20_04AC;
@@ -32,16 +28,12 @@ const SYNC: u32 = 0x7C00_04AC;
 const MFTB_R11: u32 = 0x7D6C_42E6;
 const NOP: u32 = 0x6000_0000;
 
-/// The dependent `addi` after the barrier.
 const CHAIN: usize = 256;
 
-/// The registers that hold the lines, in store order.
 const LINE_REGS: [u32; 4] = [8, 7, 6, 5];
 
-/// The separators in the probe's order.
 const SEPS: [&[u32]; 4] = [&[], &[MFTB_R11], &[MFTB_R11, MFTB_R11], &[NOP; 4]];
 
-/// The barriers in the probe's order.
 const BARRIERS: [u32; 2] = [LWSYNC, SYNC];
 
 /// Case `c` of the probe: the store count, the separator and the barrier.
@@ -49,8 +41,6 @@ fn case_of(c: usize) -> (usize, usize, usize) {
     (2 + c / 8, (c % 8) / 2, c % 2)
 }
 
-/// `dcbf 0,rN` for each line, `sync`, the separator, `stw r4,0(rN)` for
-/// each line, the barrier, [`CHAIN`] times `addi r9,r9,1`, then `bdnz`.
 fn body(n: usize, sep: &[u32], barrier: u32) -> Vec<u32> {
     let regs = &LINE_REGS[..n];
     let mut words: Vec<u32> = regs.iter().map(|&r| 0x7C00_00AC | (r << 11)).collect();
@@ -64,7 +54,6 @@ fn body(n: usize, sep: &[u32], barrier: u32) -> Vec<u32> {
     words
 }
 
-/// The replay of case `c`.
 fn case(c: usize) -> Replay {
     let (n, sep, barrier) = case_of(c);
     let mut seeds = vec![Seed::Gpr(4, V)];
@@ -82,7 +71,7 @@ fn case(c: usize) -> Replay {
     }
 }
 
-/// Each case's smallest cycles an iteration on the console.
+/// Fastest console run per case, in cycles per iteration.
 fn console() -> Vec<f64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -103,26 +92,23 @@ fn console() -> Vec<f64> {
         .collect()
 }
 
-/// No sibling: each loop replays alone.
 const ALONE: Sibling = Sibling {
     words: &[],
     seeds: &[],
 };
 
-/// Iterations each replay times, after as many that warm it.
+/// Iterations per replay phase. The warmup and timed phases are equal.
 const LOOPS: u64 = 8;
 
-/// Case `c`'s cycles an iteration in CellGov.
 fn cellgov(c: usize) -> f64 {
     replay_beside_for(&case(c), 0, &ALONE, LOOPS).unwrap_or_else(|| panic!("case {c} faults"))
 }
 
-/// The case of `stores` stores, separator `sep` and barrier `barrier`.
 fn case_index(stores: usize, sep: usize, barrier: usize) -> usize {
     8 * (stores - 2) + 2 * sep + barrier
 }
 
-/// The largest share of the console's cycles that the model may differ by.
+/// Allowed relative difference from the console timing.
 const BAND: f64 = 0.20;
 
 #[test]

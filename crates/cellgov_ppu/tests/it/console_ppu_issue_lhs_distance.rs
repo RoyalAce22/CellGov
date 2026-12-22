@@ -1,9 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_lhs_distance` console
-//! capture: an `std` and an `ld`, and an `stmw` and an `lmw`, of the same
-//! bytes with 0 to 16 independent `li` between them.
-//!
-//! The probe times eighteen loops with `mftb`, eleven runs each. r6
-//! holds the line every store and load addresses.
+//! Replays the `ppu_issue_lhs_distance` capture for store forwarding across
+//! 0 to 16 independent `li` instructions. The store and load use the same bytes.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
@@ -119,9 +115,8 @@ fn a_store_and_its_li_with_no_load_lie_within_the_band() {
 
 #[test]
 fn an_lmw_six_li_or_more_after_an_stmw_does_not_wait_for_it_on_the_console() {
-    // With 0 to 4 `li` between, the `lmw` waits for the `stmw`'s entries
-    // and each loop takes over 95 cycles an iteration. With 6 to 16 it
-    // costs about what an `lmw` alone does, and no loop takes 70.
+    // The console needs over 95 cycles per iteration with up to four `li`.
+    // With six or more, the time approaches that of an `lmw` alone.
     let w = words_at(PROBE);
     for k in LMW_WAITS {
         let console = console_cycles(&w, k).0;
@@ -139,14 +134,14 @@ fn an_lmw_six_li_or_more_after_an_stmw_does_not_wait_for_it_on_the_console() {
     }
 }
 
-/// The model gives every load after a store of its bytes the same wait,
-/// whatever lies between them. Against the console's fastest run:
-///
-/// - each `ld` loop lies under it by more than the band;
-/// - the `lmw` loops with 0 to 4 `li` lie on either side of it;
-/// - the `lmw` loops with 6 or more `li` lie about twice over it.
 #[test]
 fn every_load_after_a_store_of_its_bytes_is_a_known_difference() {
+    // The model gives every load after a store of its bytes the same wait,
+    // whatever lies between them. Against the console's fastest run:
+    //
+    // - each `ld` loop lies under it by more than the band;
+    // - the `lmw` loops with 0 to 4 `li` lie on either side of it;
+    // - the `lmw` loops with 6 or more `li` lie about twice over it.
     let w = words_at(PROBE);
     for k in 0..LOOPS - STORE_ONLY.len() {
         let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k).0);

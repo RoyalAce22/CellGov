@@ -1,10 +1,8 @@
-//! CellGov's PPU timing against the `ppu_issue_loop_shape` console
-//! capture: a sibling of dependent `divd` or independent `addi` whose
-//! rounds run in one of four loop shapes, beside three chains.
+//! Replays the `ppu_issue_loop_shape` capture for SMT interference across
+//! four loop shapes.
 //!
-//! Shape B, the assembly loop with no time-base read, is the one the
-//! replay runs: its words are the `ppu_issue_sibling` loop's, with the
-//! stop flag in r8 and the round count in r7.
+//! The replay uses shape B, the `ppu_issue_sibling` assembly loop without a
+//! time-base read. The stop flag is r8 and the round count is r7.
 
 use crate::console_ppu_issue_sibling_rate::{
     cellgov_kept, same, sibling_loop, CHAINS_TIMED, COUNT, STOP, TOLERANCE,
@@ -118,9 +116,8 @@ fn console_mean(w: &[u64], phase: usize, chain: usize) -> f64 {
 
 #[test]
 fn the_later_thread_gives_way_beside_a_dependent_chain_in_every_loop_shape() {
-    // On the console the `addi` sibling keeps under a quarter of its rate
-    // beside `fadd` and under two fifths beside `ld` in every shape: no
-    // time-base read and no return to C between rounds lets it through.
+    // Changing loop shape still leaves the `addi` sibling below one quarter
+    // of its alone rate beside `fadd` and two fifths beside `ld`.
     let w = console_words();
     let (fadd, ld) = (1, 2);
     for (s, shape) in SHAPES.iter().enumerate() {
@@ -145,11 +142,9 @@ fn the_later_thread_gives_way_beside_a_dependent_chain_in_every_loop_shape() {
 
 #[test]
 fn beside_a_held_divide_sibling_the_model_waits_short_of_the_console() {
-    // An accepted gap: beside a divide sibling that held its thread the
-    // console's chains wait 19 to 30 cycles an instruction past their
-    // alone time in this frame, and the level moves between runs of this
-    // probe and between probes. The model's stall is the 13 that `ppu_issue_shared`,
-    // `ppu_issue_units`, `ppu_issue_layout` and `ppu_issue_multiply` hold.
+    // The held divide sibling adds 19 to 30 cycles per instruction over running alone.
+    // The model uses the 13-cycle stall from `ppu_issue_shared`, `ppu_issue_units`,
+    // `ppu_issue_layout` and `ppu_issue_multiply`.
     let w = console_words();
     let mut held = 0;
     for (s, shape) in SHAPES.iter().enumerate() {
@@ -169,6 +164,5 @@ fn beside_a_held_divide_sibling_the_model_waits_short_of_the_console() {
             );
         }
     }
-    // A add, all of B and C, and D add and ld.
     assert_eq!(held, 9, "held divide cells");
 }

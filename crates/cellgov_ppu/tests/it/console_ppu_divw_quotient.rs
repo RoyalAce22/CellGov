@@ -1,6 +1,4 @@
-//! CellGov's `divw` against the `ppu_divw_quotient` console capture: the
-//! quotient's high word stays zero for every sign class, and CR0 compares
-//! the zero-extended quotient.
+//! Checks zero extension of `divw` quotients and the CR0 result against `ppu_divw_quotient`.
 
 use crate::console_cases::assert_probe_matches;
 

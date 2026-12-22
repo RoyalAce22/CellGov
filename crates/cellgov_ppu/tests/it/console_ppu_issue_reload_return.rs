@@ -1,34 +1,19 @@
-//! CellGov's PPU timing against the `ppu_issue_reload_return` console
-//! capture. Each loop loads four lines B0 to B3 of one L1 set in order,
-//! so B0 becomes the set's next victim. A touch of a fifth line B4 of the
-//! set in memory follows, and B4's reload evicts a line when it returns:
+//! Replays the `ppu_issue_reload_return` console capture. The first four
+//! loads make B0 the next L1 victim. A touch of B4 then requests a reload.
+//! In loops 0 to 6, a load of B0 after the touches waits for the last
+//! touch's turn because the reload will write to B0's set. The
+//! `console_ppu_issue_touch_turn` tests check the cost of the extra touches.
 //!
-//! - loops 0 to 6: B4's touch, then 0, 6, 7, 8, 12, 16 or 32 touches of
-//!   memory lines in other sets, then a load of B0, then a wait that lets
-//!   the touches go;
-//! - loop 7: B4's touch, a wait past its return, then a load of B0;
-//! - loop 8: loop 7 with a load of B0 before the wait;
-//! - loop 9: loop 7 with no touch.
-//!
-//! The `console_ppu_issue_touch_turn` tests assert what each touch of
-//! loops 1 to 6 adds to the pass. A load of B0 right after B4's touch
-//! hits a set that B4's reload from memory will write, so it waits for
-//! the turn of the last touch. The tests assert loop 0 within the chase
-//! spread.
-//!
-//! The tests do not assert the cycles of loops 7 to 9. The console's runs
-//! of them do not repeat: the `ppu_issue_victim_layout` capture times
-//! loops 7 and 8 at 1091 cycles each, against 1171 and 1247 here, and
-//! the `ppu_issue_victim_hit` capture times the body of loop 9, as its
-//! loops 5 and 31, at 827, against 896 here. The
-//! `console_ppu_issue_victim_layout` test asserts loops 7 and 8 against
-//! that capture.
+//! Loops 7 to 9 differ across captures of the same bodies. The
+//! `console_ppu_issue_victim_layout` test checks loops 7 and 8 against the
+//! `ppu_issue_victim_layout` capture, where both take 1091 cycles per
+//! iteration. Here they take 1171 and 1247. Loop 9 takes 896 cycles here.
+//! Its counterparts in `ppu_issue_victim_hit`, loops 5 and 31, take 827.
 
 use crate::console_ppu_issue_timing::{replay, replay_beside_for, Replay, Seed, Sibling};
 use crate::console_ppu_issue_touch_reload::{assert_within, IN_ORDER_CHASE_GAP};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_reload_return";
 
 /// The payload's word 23 when the probe wrote every word.

@@ -15,13 +15,11 @@ use cellgov_ps3_abi::lv2::errno::CELL_ENOMEM;
 use cellgov_ps3_abi::lv2::memory::page_size;
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_lv2_allocate_flags";
 
 /// The payload's word 60 when the probe wrote every word.
 const DONE: u64 = 0x414C_4C46;
 
-/// Rounds the probe makes.
 const ROUNDS: usize = 16;
 
 /// Each allocation the probe makes, as `(size, flags)`. The last one sets
@@ -34,7 +32,6 @@ const ALLOCATIONS: [(u64, u64); 5] = [
     ((1 << 32) | (1 << 20), page_size::FLAG_1M),
 ];
 
-/// Calls a round makes.
 const CALLS: usize = 1 + 2 * ALLOCATIONS.len();
 
 /// The allocation whose size does not fit in 32 bits.

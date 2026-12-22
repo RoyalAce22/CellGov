@@ -1,31 +1,15 @@
-//! CellGov's PPU timing against the `ppu_issue_touch_sibling_limit`
-//! console capture. Each pass of a main-thread loop takes the next 64 KB
-//! group of a ring that the L2 never holds, then:
-//! - loop 0: one touch of a memory line, a load of a memory line, the
-//!   multiply chain;
-//! - loop 1: eight touches, the load, the chain;
-//! - loop 2: eight touches, the chain;
-//! - loop 3: the load, the chain.
+//! CellGov's PPU timing against the `ppu_issue_touch_sibling_limit` console capture.
 //!
-//! Each loop runs alone and beside a sibling thread of `addi` or of
-//! back-to-back runs of eight touches of memory lines. The sibling's
-//! lines lie in other L2 congruence classes than the main thread's, or
-//! in the classes of the main thread's touches.
+//! The touch limit counts both threads' requests, so a sibling's touches
+//! leave a read-and-claim machine free for the main thread's load.
 //!
-//! [CBE-Handbook p:143 s:6.1.5.6] one field of the L2's mode setup caps the read-and-claim machines that prefetches use.
-//! [CBE-Handbook p:131 s:6.1] the L1 and L2 caches are shared by the two PPE threads.
-//!
-//! The limit on the read-and-claim machines that touches use is
-//! therefore one limit for both threads, and counts the touches of both.
-//! So the sibling's touches leave the main thread's load a free machine,
-//! on the console and in CellGov.
+//! Facts: `hw.ppu_storage.l2_read_and_claim_machines.2`, `hw.ppu_storage.shared_caches.ppe_threads`.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
 };
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_LOAD_MISS_RC_CYCLES};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_touch_sibling_limit";
 
 /// The payload's words, and its last word when the probe wrote every
@@ -149,7 +133,6 @@ fn cellgov(phase: usize, l: usize) -> f64 {
         .unwrap_or_else(|| panic!("phase {phase} loop {l} faults"))
 }
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -223,10 +206,8 @@ fn eight_touches_beside_a_sibling_s_touches_slow_the_console_s_pass_more_than_th
     for phase in [OTHER, SAME] {
         let console = fastest(&w, phase, EIGHT_LOAD) - console_addi;
         let model = cellgov(phase, EIGHT_LOAD) - model_addi;
-        // The model's known difference: its touches take any free
-        // machine, so they do not wait while the sibling's touches fill
-        // the limit. This assertion goes red once the model's pass grows
-        // as the console's does; assert the two within a band then.
+        // CellGov's touches use any free machine. They continue when the sibling
+        // fills the console's shared limit.
         assert!(
             model > 0.0 && console > TOUCHES_SHORT_BY * model,
             "phase {phase}: the sibling's touches add {console:.0} cycles to the console's \

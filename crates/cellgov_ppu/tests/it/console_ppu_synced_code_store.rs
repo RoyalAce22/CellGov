@@ -1,17 +1,11 @@
 //! A stored instruction run after `dcbst`, `sync`, `icbi` and `isync`,
 //! held to the `ppu_synced_code_store` console capture.
 //!
-//! The probe stores `li r3,1` over `li r3,0` in a line of its writable
-//! data. It runs the sequence on the line and calls it. A second step
-//! stores `li r3,2` and does the same. The console ends the process at
-//! the first call: a game process cannot run its writable data. Its text
-//! is writable (capture `ppu_code_store_text`).
+//! The console ends the process at the first call into writable data.
+//! The `ppu_code_store_text` capture shows that a game process can write its text.
 //!
-//! In memory restricted to its code, as the boot leaves a title's,
-//! CellGov refuses the call. In memory that fetches anywhere, CellGov
-//! runs the line. The replay asserts the stored instruction runs at
-//! budget 1 and at a budget that holds the store and the call in one
-//! batch. [PPC-Book2 p:12 s:1.8] Case 1: after the sequence, the next
+//! The replay tests both code-restricted and unrestricted memory.
+//! [PPC-Book2 p:12 s:1.8] Case 1: after the sequence, the next
 //! fetch of the location runs the new instruction.
 
 use cellgov_mem::{ByteRange, GuestAddr};
@@ -21,10 +15,8 @@ use cellgov_testkit::fixtures::ScenarioFixture;
 use cellgov_testkit::runner::{self, ScenarioOutcome};
 use cellgov_time::Budget;
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_synced_code_store";
 
-/// The probe's progress marker, "PROG".
 const PROGRESS: u32 = 0x5052_4F47;
 
 /// The code line the program patches and calls.
@@ -35,7 +27,6 @@ const RESULT: u64 = 0x1100;
 const LI_R3_0: u32 = 0x3860_0000;
 const BLR: u32 = 0x4E80_0020;
 
-/// Returns the capture's eight payload words.
 fn console() -> [u32; 8] {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -49,8 +40,6 @@ fn addi(rt: u32, ra: u32, si: i16) -> u32 {
     14 << 26 | rt << 21 | ra << 16 | u32::from(si as u16)
 }
 
-/// The probe's two steps, each of which stores its call's r3 at
-/// `RESULT`, then `sys_process_exit`.
 fn program() -> Vec<u32> {
     let mut p = vec![addi(6, 0, CODE as i16)];
     for n in 1..=2u32 {
@@ -104,7 +93,6 @@ fn run_program(budget: u64, restricted: bool) -> runner::ScenarioResult {
     runner::run(fixture)
 }
 
-/// Runs the program at `budget` and returns the r3 of each call.
 fn run(budget: u64) -> [u32; 2] {
     let result = run_program(budget, false);
     assert_eq!(result.outcome, ScenarioOutcome::Stalled);

@@ -1,9 +1,5 @@
-//! CellGov's PPU timing against the `ppu_issue_fp_store_vscr` console
-//! capture: whether each floating-point store form waits for an older
-//! `mfvscr`'s result, and the wait with independent work between them.
-//!
-//! The probe times thirteen loops with `mftb`, five runs each. Every
-//! store addresses one data line, which r29 holds.
+//! Checks whether floating-point stores wait for an earlier `mfvscr` against
+//! `ppu_issue_fp_store_vscr`. All stores use the line in r29.
 
 use crate::console_ppu_issue_timing::{assert_loops_within_band, replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;

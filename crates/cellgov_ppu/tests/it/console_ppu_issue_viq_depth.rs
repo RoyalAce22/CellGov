@@ -1,16 +1,13 @@
-//! CellGov's PPU timing against the `ppu_issue_viq_depth` console
-//! capture: sixteen independent `addi` timed beside a sibling whose every
-//! round runs N dependent `fdiv` and then 256 independent `addi`.
+//! CellGov's PPU timing against the `ppu_issue_viq_depth` console capture.
 //!
-//! The replays run the probe's threads through the runtime at the
-//! runtime's own step.
+//! The timed thread runs sixteen independent `addi`. The sibling runs
+//! dependent `fdiv` followed by 256 independent `addi` per round.
 
 use cellgov_core::{default_budget_for_mode, Runtime, RuntimeMode};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::PpuExecutionUnit;
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_VIQ_HELD_OPS};
 
-/// The probe whose console capture this file replays.
 const PROBE: &str = "ppu_issue_viq_depth";
 
 /// The payload's word 510 when the probe wrote every word.
@@ -26,7 +23,6 @@ const DIVIDES: [usize; 12] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16];
 /// The thread exit value each sibling passes.
 const SIBLING_EXIT: u64 = 0x5157;
 
-/// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
@@ -111,15 +107,7 @@ fn bdnz(from: usize, to: usize) -> u32 {
 /// `addi r21..r24,1` in turn: the `addi` after each spaced `fdiv`.
 const SPACE: [u32; 4] = [0x3ab5_0001, 0x3ad6_0001, 0x3af7_0001, 0x3b18_0001];
 
-/// The sibling's words.
-///
-/// Each round runs:
-/// 1. `n` dependent `fdiv`, `k` `addi` after each;
-/// 2. four passes of 64 `addi`;
-/// 3. the stop flag's test;
-/// 4. the round count and the branch back.
-///
-/// The exit spins.
+/// Builds the sibling loop and its exit spin.
 fn sibling(n: usize, k: usize) -> Vec<u32> {
     let mut w = Vec::new();
     for _ in 0..n {
@@ -133,7 +121,6 @@ fn sibling(n: usize, k: usize) -> Vec<u32> {
     w.push(bdnz(w.len(), top));
     w.push(LWZ_STOP);
     w.push(CMPWI_R0_0);
-    // The exit is the spin after the bne, the round count and the branch back.
     let exit = w.len() + 5;
     w.push(bne(w.len(), exit));
     w.extend(COUNT_ROUND);
@@ -142,9 +129,8 @@ fn sibling(n: usize, k: usize) -> Vec<u32> {
     w
 }
 
-/// Where the replay places the main thread's code, the timed loop, the
-/// sibling's code, the stop flag and the round count. The loop head and
-/// the sibling's head sit at a 128-byte line, as in the probe.
+/// Guest addresses for the replay. The probe aligns both loop heads to
+/// 128-byte cache lines.
 const MAIN_CODE: u64 = 0x1000;
 const LOOP: u64 = 0x1080;
 const SIBLING_CODE: u64 = 0x8000;
@@ -158,13 +144,7 @@ const COUNT_DOWN: u32 = 0x3463_ffff;
 /// loop starts, as it does while the probe's main thread sleeps.
 const WARM_UP: u64 = 20_000;
 
-/// The main thread's words from `MAIN_CODE`, and the spin's address.
-///
-/// The thread runs:
-/// 1. a warm-up spin;
-/// 2. a time-base read;
-/// 3. the timed loop, then a read;
-/// 4. a spin.
+/// Builds the main program and returns its final spin address.
 fn main_thread() -> (Vec<u32>, u64) {
     let word = |at: u64| ((at - MAIN_CODE) / 4) as usize;
     let mut w = vec![COUNT_DOWN, bne(1, 0), mftb(25)];
@@ -252,12 +232,9 @@ pub(crate) fn replay(n: usize, k: usize, iterations: u64) -> f64 {
 /// The rounds a lone replay times.
 const LONE_ROUNDS: u64 = 64;
 
-/// The sibling's round alone, as the probe measures it while the main
-/// thread sleeps: cycles a round.
-///
-/// The replay ends from the guest. The round count starts `LONE_ROUNDS`
-/// short of 2^32. The stop flag's load reads the count's high word, so the
-/// round after the last counted one takes the exit.
+/// Measures the sibling alone in cycles per round.
+/// The round count starts `LONE_ROUNDS` below 2^32. The stop flag reads its
+/// high word, so the round after the last counted one exits.
 fn replay_alone(n: usize) -> f64 {
     let mut words = vec![mftb(25)];
     words.extend(sibling(n, 0));
@@ -305,7 +282,6 @@ fn replay_alone(n: usize) -> f64 {
     let rounds = rt.memory().read(count).expect("the round count");
     let rounds = u64::from_be_bytes(rounds[..].try_into().expect("8 bytes"));
     assert_eq!(rounds, 1 << 32, "{n} divides alone: every round counted");
-    // The rounds counted, and the last round up to its exit.
     ((s.gpr[26] - s.gpr[25]) * PPU_CYCLES_PER_TB_TICK) as f64 / (LONE_ROUNDS + 1) as f64
 }
 
@@ -384,9 +360,8 @@ pub(crate) const BAND: f64 = 0.05;
 
 #[test]
 fn beside_a_sibling_of_one_to_sixteen_divides_a_round_the_model_times_the_loop_near_the_console() {
-    // This capture's run beside no divides did not repeat: two later runs
-    // time that loop at the one-divide rate. The `ppu_issue_viq_layout`
-    // capture holds the model to it.
+    // Later runs time the zero-divide loop at the one-divide rate.
+    // The `ppu_issue_viq_layout` capture supplies that baseline.
     let w = console_words();
     let iterations = iterations(&w);
     for &n in DIVIDES.iter().filter(|&&n| n > 0) {
