@@ -13,7 +13,6 @@ const NAMED: u64 = 0x2_0000;
 /// bytes of these bytes gives 0x40 or the real address of a word.
 const BYTES: [u8; 3] = [0x11, 0x40, 0x22];
 
-/// The address of the file bytes of each test.
 const FILE: u64 = 0x3_0000;
 
 /// A code address above 4 GiB. Only an 8-byte load gives it.
@@ -39,14 +38,11 @@ fn builds_named_at(vaddr: u64) -> Code {
     ])
 }
 
-/// An `lbz` of the middle byte gives 0x40, and a `bctr` in real mode with
-/// it in CTR enters [`LOW`]. So the reach set holds [`LOW`], and its
-/// `lis r3,2` names [`NAMED`]. The byte names no word itself.
-///
 /// [PPC-Book1 p:34 s:3.3.2] `lbz` puts the byte into RT bits 56:63 and sets RT bits 0:55 to 0.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn the_value_of_a_byte_load_starts_the_reach_set_and_names_no_word() {
+    // The byte value 0x40 names only the real alias of the word at `LOW`.
     let code = builds_named_at(LOW);
     let files = [FileSegment {
         vaddr: FILE,
@@ -57,20 +53,12 @@ fn the_value_of_a_byte_load_starts_the_reach_set_and_names_no_word() {
     assert_eq!(bound.entries, BTreeSet::from([NAMED]));
 }
 
-/// For each case, only the named load form of the file bytes gives the
-/// address of the code that builds [`NAMED`]. None of these gives it:
-/// - a byte;
-/// - a load of the other byte order;
-/// - a load with the other extension;
-/// - a word-aligned word or doubleword.
-///
-/// So the reach set holds that code, and its `lis r3,2` names [`NAMED`].
-/// The load value names no word itself.
-///
 /// [PPC-Book1 p:38 s:3.3.2] `lwa` fills RT bits 0:31 with a copy of bit 0 of the loaded word.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn each_load_form_of_the_file_bytes_starts_the_reach_set_and_names_no_word() {
+    // The scan reads the file bytes in the listed form to reach the code that builds `NAMED`.
+    // The cases exercise byte reversal, sign extension and an unaligned word load.
     let doubleword = HIGH.to_le_bytes();
     let cases: [(&[u8], u64, &str); 5] = [
         // 0x3440 is above the interrupt vectors.

@@ -12,7 +12,6 @@ use cellgov_ps3_abi::hw::ppu_supervisor::SPR_SPRG0;
 
 use PpuInstruction as I;
 
-/// The kernel address of the routine that a caller at [`VECTOR`] calls.
 const ROUTINE: u64 = KERNEL + 0x7000;
 
 /// The loop that marks r3 lost, then `tail`, then `mtctr r4; bctr`.
@@ -76,7 +75,6 @@ fn readers() -> Readers {
     }
 }
 
-/// The words of [`readers`].
 struct Readers {
     cr: u32,
     xer: u32,
@@ -128,9 +126,6 @@ fn a_flag_write_of_a_lost_gpr_marks_only_the_cells_that_it_writes() {
     }
 }
 
-/// `addo` puts the lost r3 into XER\[SO\], and the compare of r5 copies
-/// SO into cr7.
-///
 /// [PPC-Book1 p:32 s:3.2.2] An XO-form add with OE = 1 sets OV, and an instruction that sets OV sets SO.
 /// [PPC-Book1 p:60 s:3.3.9] A compare sets the CR field BF from a comparison of RA with SI, UI or RB, and copies XER\[SO\] into bit 3 of the field.
 /// [PPC-Book1 p:83 s:3.3.13] `mfcr` places CR into RT.
@@ -143,13 +138,6 @@ fn a_bctr_of_cr_after_a_compare_copies_a_lost_summary_overflow_leaves_every_site
     assert_eq!(sites(VECTOR, &words), WINDOW_RESOLVED);
 }
 
-/// A later write of each bit of cr7, or of XER\[CA\], from r5 replaces
-/// the mark that the lost r3 put there. `mtocrf` with two bits of FXM
-/// set writes CR in a way that the documents do not define, so cr7 keeps
-/// its mark. The other bits of XER share one cell with the SPRs that the
-/// scan does not follow, so `mtxer` writes a part of that cell, and the
-/// mark of `mtxer r3` stays there.
-///
 /// [PPC-Book1 p:60 s:3.3.9] A compare sets the CR field BF from a comparison of RA with SI, UI or RB, and copies XER\[SO\] into bit 3 of the field.
 /// [PPC-Book1 p:83 s:3.3.13] When bit i of FXM is 1, `mtcrf` sets CR field i to the corresponding field of RS 32:63.
 /// [PPC-Book1 p:124 s:5.1.1] When FXM has exactly one bit set, `mtocrf` places RS into CR field n; otherwise the contents of CR are undefined.
@@ -157,6 +145,12 @@ fn a_bctr_of_cr_after_a_compare_copies_a_lost_summary_overflow_leaves_every_site
 /// [PPC-Book1 p:51 s:3.3.8] `addic` always sets CA from the carry of the result.
 #[test]
 fn a_write_of_each_bit_of_a_cell_from_an_unmarked_gpr_clears_its_mark() {
+    // A later write of each bit of cr7, or of XER\[CA\], from r5 replaces
+    // the mark that the lost r3 put there. `mtocrf` with two bits of FXM
+    // set writes CR in a way that the documents do not define, so cr7 keeps
+    // its mark. The other bits of XER share one cell with the SPRs that the
+    // scan does not follow, so `mtxer` writes a part of that cell, and the
+    // mark of `mtxer r3` stays there.
     let r = readers();
     let addic = word(I::Addic {
         rt: 0,
@@ -191,23 +185,17 @@ fn a_write_of_each_bit_of_a_cell_from_an_unmarked_gpr_clears_its_mark() {
     }
 }
 
-/// The PPE places the whole CR into RT for each FXM of `mfocrf`, so an
-/// `mfocrf` of cr0 also takes the mark of cr7. The console capture of the
-/// `ppu_ocrf_fxm` probe shows this for `mfocrf r3, 0x80`.
-///
 /// [PPC-Book1 p:60 s:3.3.9] A compare sets the CR field BF from a comparison of RA with SI, UI or RB, and copies XER\[SO\] into bit 3 of the field.
 /// [PPC-Book1 p:124 s:5.1.1] `mtocrf` and `mfocrf` move one CR field between CR and a GPR.
 #[test]
 fn a_bctr_of_an_mfocrf_of_cr0_after_a_compare_of_a_lost_gpr_into_cr7_leaves_every_site_unresolved()
 {
+    // The `ppu_ocrf_fxm` console capture for `mfocrf r3, 0x80` shows that the PPE copies the whole CR.
     let mfocrf = word(I::Mfocrf { rt: 4, crm: 0x80 });
     let words = loop_then_bctr_of_r4(&[cmpd(7, 3), mfocrf]);
     assert_eq!(sites(VECTOR, &words), EVERY_UNRESOLVED);
 }
 
-/// `mcrf` and `cror` copy the mark of cr7 into cr0 before the compare of
-/// r5 replaces the mark of cr7.
-///
 /// [PPC-Book1 p:30 s:2.4.4] `mcrf` copies CR field BFA into CR field BF.
 /// [PPC-Book1 p:28 s:2.4.3] `cror` places the OR of the CR bits BA and BB into the CR bit BT.
 /// [PPC-Book1 p:135 s:6.1] `mcrxr` copies XER 32:35 into CR field BF.
@@ -241,9 +229,6 @@ fn a_bctr_of_cr_after_a_cr_field_move_of_a_lost_mark_leaves_every_site_unresolve
     }
 }
 
-/// The `blt` skips the compare of r5 on its taken path, so the join word
-/// gets the mark of cr7 from that path and no mark in the other cells.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 011at branches if the CR bit is 1 and does not decrement CTR.
 /// [PPC-Book1 p:60 s:3.3.9] A compare sets the CR field BF from a comparison of RA with SI, UI or RB, and copies XER\[SO\] into bit 3 of the field.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
@@ -272,10 +257,6 @@ fn known_copy_in_r4(tail: &[u32]) -> Vec<u32> {
     words
 }
 
-/// A compare of the copy in r4 sets the CTR flow's cell of cr7. A move
-/// out of another cell gives no copy, and a compare of r6 into cr7 clears
-/// the cell, unless a join brings it from a path that skips that compare.
-///
 /// [PPC-Book1 p:60 s:3.3.9] A compare sets the CR field BF from a comparison of RA with SI, UI or RB, and copies XER\[SO\] into bit 3 of the field.
 /// [PPC-Book1 p:83 s:3.3.13] `mfcr` places CR into RT.
 /// [PPC-Book1 p:82 s:3.3.13] `mfspr` places the SPR into RT, and `mfspr` of XER places XER into RT.
@@ -283,6 +264,9 @@ fn known_copy_in_r4(tail: &[u32]) -> Vec<u32> {
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_compare_of_a_ctr_copy_sets_only_the_ctr_flow_cell_of_its_field() {
+    // A compare of the copy in r4 sets the CTR flow's cell of cr7. A move
+    // out of another cell gives no copy, and a compare of r6 into cr7 clears
+    // the cell, unless a join brings it from a path that skips that compare.
     let mfcr = word(I::Mfcr { rt: 5 });
     let tail = [mtctr(5), bctr()];
     let with = |words: &[u32]| known_copy_in_r4(&[words, &tail].concat());
@@ -340,9 +324,6 @@ fn after_a_call_into(tail: &[u32], after: &[u32]) -> Vec<(u64, Option<u16>)> {
     ordinals(0, &segments)
 }
 
-/// The return brings the cell of cr7 to the word after the call, and no
-/// other cell.
-///
 /// [PPC-Book1 p:83 s:3.3.13] `mfcr` places CR into RT.
 /// [PPC-Book1 p:82 s:3.3.13] `mfspr` places the SPR into RT, and `mfspr` of XER places XER into RT.
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00, and `bcctr` reaches CTR0:61 || 0b00.
@@ -363,34 +344,32 @@ fn a_return_brings_only_the_ctr_flow_cells_that_its_routine_set() {
     }
 }
 
-/// The `blt` skips the compare, so the `blr` first returns with r6 and no
-/// cell. The `b` brings the cell of cr7 back to the `blr`, which the flow
-/// already stepped, with each other register and slot unchanged. The word
-/// after the call gets the cell only when that second return counts as a
-/// change.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 011at branches if the CR bit is 1 and does not decrement CTR.
 /// [PPC-Book1 p:24 s:2.4] `b` reaches CIA + EXTS(displacement).
 /// [PPC-Book1 p:60 s:3.3.9] A compare sets the CR field BF from a comparison of RA with SI, UI or RB, and copies XER\[SO\] into bit 3 of the field.
 /// [PPC-Book1 p:83 s:3.3.13] `mfcr` places CR into RT.
 #[test]
 fn a_second_return_that_brings_only_a_new_ctr_flow_cell_reaches_the_word_after_the_call() {
+    // The `blt` skips the compare, so the `blr` first returns with r6 and no
+    // cell. The `b` brings the cell of cr7 back to the `blr`, which the flow
+    // already stepped, with each other register and slot unchanged. The word
+    // after the call gets the cell only when that second return counts as a
+    // change.
     let tail = [skip(1), PPC_BLR, cmpd(7, 6), b(-8)];
     let after = [word(I::Mfcr { rt: 5 }), mtctr(5), bctr()];
     assert_eq!(after_a_call_into(&tail, &after), EVERY_UNRESOLVED);
 }
 
-/// The first `blt` skips to the compare of the lost r3, whose `b` brings
-/// the mark of cr7 back to the second `blt`, which the flow already walked,
-/// with each other register unchanged. The `mfcr` at the next join word
-/// gets the mark only when that join counts as a change.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 011at branches if the CR bit is 1 and does not decrement CTR.
 /// [PPC-Book1 p:24 s:2.4] `b` reaches CIA + EXTS(displacement).
 /// [PPC-Book1 p:60 s:3.3.9] A compare sets the CR field BF from a comparison of RA with SI, UI or RB, and copies XER\[SO\] into bit 3 of the field.
 /// [PPC-Book1 p:83 s:3.3.13] `mfcr` places CR into RT.
 #[test]
 fn a_mark_that_a_later_path_brings_to_a_walked_join_word_reaches_the_next_join_word() {
+    // The first `blt` skips to the compare of the lost r3, whose `b` brings
+    // the mark of cr7 back to the second `blt`, which the flow already walked,
+    // with each other register unchanged. The `mfcr` at the next join word
+    // gets the mark only when that join counts as a change.
     let mut words = twenty_pass_loop();
     words.extend([
         skip(4),

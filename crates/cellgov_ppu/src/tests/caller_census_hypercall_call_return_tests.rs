@@ -5,8 +5,7 @@ use super::hypercall_tests::KERNEL;
 use super::*;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BLR;
 
-/// The first word of the routine that the caller calls, 0x7000 past the
-/// kernel base. No constant of the cases names it.
+/// No constant in the cases names this routine.
 const ROUTINE: u64 = KERNEL + 0x7000;
 
 /// The real address of the window's `li r11`.
@@ -59,23 +58,17 @@ fn bctr_of_r3_plus(step: i16) -> [u32; 3] {
     [addi(3, 3, step), mtctr(3), bctr()]
 }
 
-/// The routine returns without a write of r3, so r3 holds the caller's
-/// constant after the call, and the `addi` steps it to the window's
-/// `nop`.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR.
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA.
 #[test]
 fn a_real_mode_bctr_of_the_callers_constant_that_the_routine_keeps_then_stepped_enters_the_step() {
+    // The caller steps its preserved r3 past the window's `li r11`.
     let mut words = build(3, WINDOW_REAL - 4).to_vec();
     words.push(bl(VECTOR + 8, ROUTINE));
     words.extend(bctr_of_r3_plus(8));
     assert_eq!(call_sites(&words, &[PPC_BLR]), WINDOW_UNRESOLVED);
 }
 
-/// The routine builds the window's real address in r3, but its `blr`
-/// goes to the LR that it wrote, so it does not return to the caller.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` copies RS into LR.
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
 #[test]

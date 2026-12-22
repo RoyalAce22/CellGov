@@ -52,7 +52,6 @@ fn mtfsb0(bt: u32) -> u32 {
     (63 << 26) | (bt << 21) | (70 << 1)
 }
 
-/// The probe's sequence, replayed on one PPU state.
 struct Replay {
     s: PpuState,
     out: Vec<u32>,
@@ -100,7 +99,7 @@ impl Replay {
     }
 }
 
-/// `ppu_fcmp_status`, in the order its `main` runs.
+/// Replays `ppu_fcmp_status` in probe order.
 fn replay() -> Vec<u32> {
     let mut r = Replay {
         s: PpuState::new(),

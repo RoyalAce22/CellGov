@@ -7,16 +7,10 @@ use cellgov_ps3_abi::hw::ppu_supervisor::MSR_IR;
 /// A word above 4 GiB whose low-order 32 bits are [`LOW`].
 const HIGH: u64 = 0x1_0000_6000;
 
-/// The segment of the `mtmsrd` that the 32-bit switch enters.
 const LOW: u64 = 0x6000;
 
-/// The window's site when a stub at [`HIGH`] runs `before`, then
-/// `mtmsrd r5`, and a stub at [`LOW`] reaches `mtmsrd r6` at word 3 by
-/// fall-throughs with MSR\[IR\] at 1 in r6.
-///
-/// Word 3 of the low stub is the word that the high `mtmsrd` enters with
-/// SF = 0. The word after it branches to the real address of the path past
-/// the window's `blr`.
+/// The high `mtmsrd` enters word 3 of the low stub with SF clear.
+/// The low stub also reaches word 3 by fall-through with IR set in r6.
 fn site(before: &[u32]) -> Vec<(u64, Option<u16>)> {
     let ir = i16::try_from(MSR_IR).expect("a low MSR bit");
     let mut high = before.to_vec();

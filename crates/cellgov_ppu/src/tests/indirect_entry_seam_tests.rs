@@ -6,7 +6,6 @@ use cellgov_ps3_abi::hw::ppc_isa::{PPC_BLR, PPC_NOP};
 /// [`TARGET`] builds.
 const NAMED: u64 = 0x2_0000;
 
-/// The address of the first segment of each test.
 const FILE: u64 = 0x3_0000;
 
 /// The kernel word at real address 0x10000. Only an 8-byte load across
@@ -50,14 +49,11 @@ fn bound_with_seams(files: &[FileSegment<'_>], memory_sizes: &[u64]) -> Indirect
     indirect_entries(&[], &with_seams, &builds_named()).expect("the code has no jump table")
 }
 
-/// The file bytes end in `80 00 00 00 00 01`, and the zero-filled tail
-/// up to the memory size follows them. An unaligned `ld` of the last six
-/// file bytes and two tail bytes gives [`TARGET`], so the reach set holds
-/// it, and its `lis r3,2` names [`NAMED`].
-///
 /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the 8 bytes at EA into RT.
 #[test]
 fn a_load_that_runs_into_the_zero_filled_tail_starts_the_reach_set() {
+    // The scan finds `TARGET` across the last six file bytes and the first
+    // two zero-filled bytes, as an unaligned `ld` could read them.
     let bytes = [0x11, 0x80, 0x00, 0x00, 0x00, 0x00, 0x01];
     let files = [FileSegment {
         vaddr: FILE,
@@ -70,14 +66,11 @@ fn a_load_that_runs_into_the_zero_filled_tail_starts_the_reach_set() {
     assert_eq!(bound.entries, BTreeSet::from([NAMED]));
 }
 
-/// The first segment ends in `80 00 00 00 00 01`, and the second starts at the
-/// next address with `00 00`. An unaligned `ld` across the two
-/// gives [`TARGET`], so the reach set holds it, and its `lis r3,2` names
-/// [`NAMED`].
-///
 /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the 8 bytes at EA into RT.
 #[test]
 fn a_load_that_runs_into_the_next_segment_starts_the_reach_set() {
+    // The scan finds `TARGET` across the last six bytes of the first segment
+    // and the first two of the next, as an unaligned `ld` could read them.
     let first = [0x11, 0x80, 0x00, 0x00, 0x00, 0x00, 0x01];
     let second = [0x00, 0x00, 0x22];
     let files = [
@@ -118,13 +111,13 @@ fn segments_with_a_gap_and_no_zero_filled_tail_have_no_seam_window() {
     assert_eq!(bound_with_seams(&files, &[7, 3]).entries, BTreeSet::new());
 }
 
-/// A function descriptor is 24 bytes, so a read of one across the end of
-/// the file bytes takes at most 23 bytes before the end and 23 after it.
-/// The end is at `FILE + 40`, so the window starts at the word boundary at
-/// or below `FILE + 17`, which is `FILE + 16`, and ends 23 zero bytes
-/// after the end.
 #[test]
 fn a_seam_window_holds_the_file_bytes_before_the_seam_and_zeros_after_it() {
+    // A function descriptor is 24 bytes, so a read of one across the end of
+    // the file bytes takes at most 23 bytes before the end and 23 after it.
+    // The end is at `FILE + 40`, so the window starts at the word boundary at
+    // or below `FILE + 17`, which is `FILE + 16`, and ends 23 zero bytes
+    // after the end.
     let bytes: Vec<u8> = (1..=40).collect();
     let files = [FileSegment {
         vaddr: FILE,
@@ -139,9 +132,6 @@ fn a_seam_window_holds_the_file_bytes_before_the_seam_and_zeros_after_it() {
     assert_eq!(seams, vec![(from, expected)]);
 }
 
-/// No segment ends where this one starts, so its window starts at its
-/// first byte, which is not on a word boundary, and holds no byte before
-/// the segment.
 #[test]
 fn a_seam_window_starts_no_lower_than_the_first_byte_of_its_run() {
     let bytes = [0x11, 0x22, 0x33, 0x44, 0x55];
@@ -157,10 +147,6 @@ fn a_seam_window_starts_no_lower_than_the_first_byte_of_its_run() {
     assert_eq!(seams, vec![(FILE + 1, expected)]);
 }
 
-/// The first segment holds 4 file bytes and 8 memory bytes, and the
-/// second starts at the end of its memory bytes. So both seams of the
-/// first segment give a window over the file bytes, the 4 zero-filled
-/// bytes and the second segment.
 #[test]
 fn a_zero_filled_tail_joins_a_segment_to_the_next_one() {
     let first = [0x11, 0x22, 0x33, 0x44];
@@ -198,9 +184,6 @@ fn a_segment_whose_memory_runs_past_the_top_of_the_address_space_keeps_its_tail_
     assert_eq!(seams, vec![(vaddr, expected)]);
 }
 
-/// A segment that overlaps the first one sorts between it and the
-/// segment that starts at its end. Their seam gets its window, so the
-/// `ld` across it gives [`TARGET`].
 #[test]
 fn an_overlapping_segment_between_two_adjacent_segments_keeps_their_seam() {
     let first = [0x11, 0x80, 0x00, 0x00, 0x00, 0x00, 0x01];
@@ -227,12 +210,12 @@ fn an_overlapping_segment_between_two_adjacent_segments_keeps_their_seam() {
     assert_eq!(bound.entries, BTreeSet::from([NAMED]));
 }
 
-/// The same three segments as the test of the overlapping segment, given
-/// in address order and in the reverse order. The window is the same for
-/// both, and at the byte that `first` and `inside` both hold, the byte of
-/// `first` at the lower address wins.
 #[test]
 fn the_order_of_the_segments_does_not_change_a_seam_window() {
+    // The same three segments as the test of the overlapping segment, given
+    // in address order and in the reverse order. The window is the same for
+    // both, and at the byte that `first` and `inside` both hold, the byte of
+    // `first` at the lower address wins.
     let first = [0x11, 0x80, 0x00, 0x00, 0x00, 0x00, 0x01];
     let inside = [0x80];
     let second = [0x00, 0x00, 0x22];
@@ -257,8 +240,6 @@ fn the_order_of_the_segments_does_not_change_a_seam_window() {
     assert_eq!(descending, vec![(FILE, window)]);
 }
 
-/// The segment starts at address 8, so its seam is less than 23 bytes
-/// above address 0. The window starts at the first byte of the segment.
 #[test]
 fn a_seam_window_of_a_segment_near_address_0_starts_at_its_first_byte() {
     let bytes = [0xAA, 0xBB, 0xCC, 0xDD];
@@ -274,11 +255,11 @@ fn a_seam_window_of_a_segment_near_address_0_starts_at_its_first_byte() {
     assert_eq!(seams, vec![(8, expected)]);
 }
 
-/// The end of the file bytes is 5 bytes below the top of the address space,
-/// so the 23 bytes after it pass the top. The window still starts at the first byte of
-/// the segment and holds its file bytes.
 #[test]
 fn a_seam_window_whose_reach_passes_the_top_of_the_address_space_holds_the_file_bytes() {
+    // The end of the file bytes is 5 bytes below the top of the address space,
+    // so the 23 bytes after it pass the top. The window still starts at the first byte of
+    // the segment and holds its file bytes.
     let bytes = [0xAA, 0xBB, 0xCC, 0xDD];
     let vaddr = u64::MAX - 9;
     let files = [FileSegment {
@@ -293,11 +274,6 @@ fn a_seam_window_whose_reach_passes_the_top_of_the_address_space_holds_the_file_
     assert!(seams[0].1.starts_with(&bytes));
 }
 
-/// The first segment holds 7 file bytes and has a memory size of 3, which
-/// is below its file size. The second starts at the address 3 above it,
-/// inside those file bytes. Every file byte is a memory byte, so no
-/// segment ends where another starts and the file bytes have no
-/// zero-filled tail.
 #[test]
 fn a_memory_size_below_the_file_size_leaves_no_seam_inside_the_file_bytes() {
     let first = [0x11, 0x80, 0x00, 0x00, 0x00, 0x00, 0x01];

@@ -18,22 +18,17 @@ fn cut_off_walks(builder: &[u32], routine: &[u32]) -> Vec<u64> {
         .cut_off_walks
 }
 
-/// The builder builds 0x3005 with `lis` and `ori`, and each row runs the
-/// built GPR into one walk. The walk stops at its call depth in a routine
-/// that calls itself, and at its step limit past 2048 `nop`s. A walk that
-/// ends with the GPR overwritten stops at no limit.
-///
-/// The routine that calls itself only when a CR bit is set copies r3 one
-/// GPR further on each call, so r11 holds the constant first in the
-/// routine that the eighth call enters. The ninth call, its own, is past
-/// the depth, and its not-taken path stores r11: the walk escapes there
-/// and does not stop at the limit.
-///
 /// [PPC-Book1 p:20 s:2.4.1] A `bc` with BO = 011at branches only when CR bit BI is 1, and LK = 1 sets LR whether or not the branch is taken.
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA, or to 0 when RA is 0.
 #[test]
 fn the_scan_reports_each_built_constant_whose_escape_walk_stopped_at_a_limit() {
+    // The recursive case reaches the call-depth limit. An overwrite ends a walk before either limit.
+    // The routine that calls itself only when a CR bit is set copies r3 one
+    // GPR further on each call, so r11 holds the constant first in the
+    // routine that the eighth call enters. The ninth call, its own, is past
+    // the depth, and its not-taken path stores r11: the walk escapes there
+    // and does not stop at the limit.
     let self_call = word(PpuInstruction::B {
         offset: 0,
         aa: false,

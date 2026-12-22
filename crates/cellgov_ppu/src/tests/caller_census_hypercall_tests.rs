@@ -115,7 +115,6 @@ fn a_branch_from_outside_the_window_into_it_leaves_a_hypercall_site_unresolved()
         let sites = scan_hypercalls(&elf(KERNEL, words, 16)).expect("the ELF scans");
         assert_eq!(sites[0].ordinal, None, "{words:x?}");
     }
-    // A branch from inside the window keeps the number.
     let inside = [li(11, 75), bc(0b00100, 0), NOP, SC_1];
     let sites = scan_hypercalls(&elf(KERNEL, &inside, 16)).expect("the ELF scans");
     assert_eq!(sites[0].ordinal, Some(75));
@@ -125,7 +124,6 @@ fn a_branch_from_outside_the_window_into_it_leaves_a_hypercall_site_unresolved()
 #[test]
 fn an_absolute_branch_into_the_window_leaves_a_hypercall_site_unresolved() {
     const LOW: u64 = 0x1_0000;
-    // `ba LOW + 8` after sc re-enters the window at sc.
     let words = [li(11, 75), NOP, SC_1, b(LOW as i32 + 8) | 2];
     let sites = scan_hypercalls(&elf(LOW, &words, 16)).expect("the ELF scans");
     assert_eq!(
@@ -137,7 +135,6 @@ fn an_absolute_branch_into_the_window_leaves_a_hypercall_site_unresolved() {
     );
 }
 
-/// A branch onto `li r11` itself runs the load, so no path skips it.
 #[test]
 fn a_branch_onto_the_load_keeps_a_hypercall_site_resolved() {
     const LOW: u64 = 0x1_0000;

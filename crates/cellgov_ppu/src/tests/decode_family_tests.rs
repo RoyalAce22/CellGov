@@ -109,7 +109,6 @@ fn altivec_memory_family_decodes_canonical_encodings() {
 
 #[test]
 fn indexed_update_family_decodes_canonical_encodings() {
-    // X-form primary 31; RT/RS=3, RA=4, RB=5.
     let regs = (3u32 << 21) | (4u32 << 16) | (5u32 << 11);
     let mk = |xo: u32| (31u32 << 26) | regs | (xo << 1);
     let cases: &[(u32, PpuInstruction)] = &[
@@ -264,7 +263,6 @@ fn primary31_x_form_residue_decode_to_named_variants() {
     // popcntb: standard X-form; no Rc.
     // mcrxr: BF occupies bits 6..8 (rt high 3 bits); bits 9..10 reserved.
     let p31 = 31u32 << 26;
-    // tw 12, r4, r5
     let raw_tw = p31 | (12u32 << 21) | (4u32 << 16) | (5u32 << 11) | (4u32 << 1);
     assert_eq!(
         decode(raw_tw).unwrap(),
@@ -274,7 +272,6 @@ fn primary31_x_form_residue_decode_to_named_variants() {
             rb: 5
         }
     );
-    // td 24, r6, r7
     let raw_td = p31 | (24u32 << 21) | (6u32 << 16) | (7u32 << 11) | (68u32 << 1);
     assert_eq!(
         decode(raw_td).unwrap(),
@@ -297,9 +294,7 @@ fn primary31_x_form_residue_decode_to_named_variants() {
 
 #[test]
 fn xo_arith_and_logical_family_decode_to_named_variants() {
-    // XO-form arith (subfze/subfme/addme) and 2-op logical
-    // (eqv/nand). XO-form uses 9-bit XO; logical
-    // uses 10-bit XO. Test the bit-exact encoding shape.
+    // XO-form arithmetic uses a 9-bit XO. The logical instructions use a 10-bit XO.
     let p31 = 31u32 << 26;
     let regs_xo = (3u32 << 21) | (4u32 << 16);
     let mk_xo9 = |xo: u32| p31 | regs_xo | (xo << 1);
@@ -355,10 +350,6 @@ fn xo_arith_and_logical_family_decode_to_named_variants() {
 
 #[test]
 fn d_form_scalar_gaps_decode_to_named_variants() {
-    // Each row: (primary, raw, expected). RT/RS/FRT/FRS=0,
-    // RA=1, imm=4 (low bits free since none of these are
-    // DS-form). These 5 ops decode rather than falling through
-    // to the OPCODE_GAPS top-level arm.
     let mk = |primary: u32| (primary << 26) | (0u32 << 21) | (1u32 << 16) | 4u32;
     let cases: &[(u32, PpuInstruction)] = &[
         (
@@ -411,7 +402,6 @@ fn d_form_scalar_gaps_decode_to_named_variants() {
 
 #[test]
 fn cbe_unaligned_vxu_family_decodes_canonical_encodings() {
-    // X-form primary 31; VT/VS=2, RA=3, RB=4.
     let regs = (2u32 << 21) | (3u32 << 16) | (4u32 << 11);
     let mk = |xo: u32| (31u32 << 26) | regs | (xo << 1);
     let cases: &[(u32, PpuInstruction)] = &[
@@ -489,7 +479,6 @@ fn cbe_unaligned_vxu_family_decodes_canonical_encodings() {
 
 #[test]
 fn byte_reverse_family_decodes_canonical_encodings() {
-    // X-form primary 31; RT/RS=3, RA=4, RB=5.
     let regs = (3u32 << 21) | (4u32 << 16) | (5u32 << 11);
     let mk = |xo: u32| (31u32 << 26) | regs | (xo << 1);
     let cases: &[(u32, PpuInstruction)] = &[
@@ -591,8 +580,6 @@ fn mds_form_rldcl_rldcr_decode_to_named_variants() {
 
 #[test]
 fn cr_logical_family_decodes() {
-    // BT=8, BA=9, BB=10 across each XO. The 5-bit fields lie at
-    // raw bits (21..26), (16..21), (11..16) respectively.
     let mk = |xo: u32| (19u32 << 26) | (8u32 << 21) | (9u32 << 16) | (10u32 << 11) | (xo << 1);
 
     let cases: &[(u32, PpuInstruction)] = &[
@@ -669,9 +656,6 @@ fn cr_logical_family_decodes() {
 
 #[test]
 fn x_form_fp_load_store_family_decodes() {
-    // FRT/FRS=11, RA=4, RB=5 across each XO. The 5-bit fields lie
-    // at raw bits (21..26), (16..21), (11..16) respectively;
-    // X-form XO at bits 21..30 puts XO << 1 in the low half.
     let mk = |xo: u32| (31u32 << 26) | (11u32 << 21) | (4u32 << 16) | (5u32 << 11) | (xo << 1);
 
     let cases: &[(u32, PpuInstruction)] = &[

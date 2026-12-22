@@ -1,7 +1,4 @@
-//! The NaNs the FPU generates and propagates, held to the
-//! `ppu_granule_nan` capture from the reference console. Each case runs
-//! the probe's instruction on the probe's operands and compares the
-//! result FPR with the one the console stored.
+//! NaN generation and propagation held to the `ppu_granule_nan` console capture.
 
 use super::*;
 use crate::instruction::ops::{Fp59Op, Fp63Op};
@@ -27,7 +24,6 @@ fn words() -> Vec<u32> {
         .collect()
 }
 
-/// The FPR the console stored for case `c`.
 fn console_fpr(w: &[u32], c: usize) -> u64 {
     (u64::from(w[2 + 2 * c]) << 32) | u64::from(w[3 + 2 * c])
 }
@@ -53,8 +49,7 @@ const fn case(what: &'static str, single: bool, xo: u16, fra: u64, frb: u64, frc
     }
 }
 
-/// The probe's cases, in payload order. fdiv 18, fsub 20, fadd 21,
-/// fsqrt 22, fmul 25 (fra * frc), fmadd 29 (fra * frc + frb).
+/// Cases in payload order.
 const CASES: [Case; 14] = [
     case("fdiv 0/0", false, 18, 0, 0, 0),
     case("fdiv inf/inf", false, 18, INF, INF, 0),

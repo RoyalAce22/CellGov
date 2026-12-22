@@ -118,9 +118,6 @@ fn a_bctr_of_a_lost_ctr_copy_moved_through_cr_or_an_spr_leaves_every_site_unreso
     }
 }
 
-/// r3 holds the constant 0x5000 and no copy of CTR, so the move through
-/// SPRG0 brings no copy to the `mtctr`.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtspr` copies RS into the SPR that its SPR field names.
 /// [PPC-Book1 p:82 s:3.3.13] `mfspr` places the SPR into RT.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
@@ -131,10 +128,6 @@ fn a_bctr_of_a_gpr_with_no_ctr_copy_moved_through_sprg0_keeps_the_sites_resolved
     assert_eq!(sites(VECTOR, &words), WINDOW_RESOLVED);
 }
 
-/// r4 holds a copy of the constant 0x5000. The cell of the SPRs keeps no
-/// constant, so the copy that comes back out of SPRG0 is one that the
-/// scan cannot prove.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtspr` copies RS into the SPR that its SPR field names.
 /// [PPC-Book1 p:82 s:3.3.13] `mfspr` places the SPR into RT.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
@@ -144,11 +137,6 @@ fn a_bctr_of_a_known_ctr_copy_moved_through_sprg0_leaves_every_site_unresolved()
     assert_eq!(sites(VECTOR, &words), EVERY_UNRESOLVED);
 }
 
-/// CTR holds 0x13004. The `lhz` loads the low-order halfword of its copy
-/// back from the stack, and that part goes through SPRG0 into CTR. No
-/// constant of the image names 0x3004, the real address of the window's
-/// `nop`, so the `bctr` is lost.
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addis` adds EXTS(SI || 0x0000) to 0 when RA is 0.
 /// [PPC-Book1 p:43 s:3.3.3] `std` stores RS into the doubleword at EA.
 /// [CBE-Handbook p:45 s:1.3.3] The CBE processor stores the most-significant byte at the lowest address.
@@ -157,6 +145,8 @@ fn a_bctr_of_a_known_ctr_copy_moved_through_sprg0_leaves_every_site_unresolved()
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_a_part_of_a_known_ctr_copy_moved_through_sprg0_leaves_every_site_unresolved() {
+    // The `lhz` extracts 0x3004 from 0x13004. No image constant names
+    // 0x3004, the real address of the window's `nop`.
     use PpuInstruction as I;
     let words = [
         word(I::Addis {
@@ -189,9 +179,6 @@ fn a_bctr_of_a_part_of_a_known_ctr_copy_moved_through_sprg0_leaves_every_site_un
     assert_eq!(sites(VECTOR, &words), EVERY_UNRESOLVED);
 }
 
-/// The `blt` makes the `mfspr` a join word, so the move into SPRG0 reaches
-/// it only through what the join brings.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 011at branches if the CR bit is 1 and does not decrement CTR.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
@@ -206,9 +193,6 @@ fn a_bctr_of_a_lost_ctr_copy_moved_through_sprg0_across_a_join_leaves_every_site
     assert_eq!(sites(VECTOR, &words), EVERY_UNRESOLVED);
 }
 
-/// The routine moves a copy of its lost CTR into SPRG0 and returns. The
-/// caller reads SPRG0 after the call.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtspr` copies RS into the SPR that its SPR field names.
 /// [PPC-Book1 p:82 s:3.3.13] `mfspr` places the SPR into RT.
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00, and `bcctr` reaches CTR0:61 || 0b00.
@@ -246,15 +230,12 @@ fn calling_a_reader_of_sprg0(before: &[u32]) -> Vec<(u64, Option<u16>)> {
     ordinals(0, &segments)
 }
 
-/// The caller moves a copy of its lost CTR into SPRG0 before the call,
-/// and the routine reads SPRG0 into CTR. With no move, SPRG0 holds no
-/// copy.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtspr` copies RS into the SPR that its SPR field names.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_sprg0_in_a_routine_that_the_caller_wrote_from_a_lost_ctr_copy_leaves_every_site_unresolved(
 ) {
+    // The control case calls the same routine with no SPRG0 write.
     let moved = lost_copy_in_r4(&[mtspr(SPR_SPRG0, 4)]);
     assert_eq!(calling_a_reader_of_sprg0(&moved), EVERY_UNRESOLVED);
     assert_eq!(
@@ -301,15 +282,13 @@ fn calling_before_a_bctr_of_r5(before: &[u32], body: &[u32]) -> Vec<(u64, Option
     ordinals(0, &segments)
 }
 
-/// The caller's own r5, computed from a copy of its lost CTR, keeps its
-/// mark across the call. The r5 that a routine computes from a copy of
-/// its lost CTR comes back with no mark, because a return brings none.
-///
 /// [PPC-Book1 p:71 s:3.3.12] A rotate or shift instruction returns its result to a GPR, RA.
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00, and `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_after_a_call_of_a_gpr_computed_from_a_lost_ctr_copy_is_lost_only_when_the_caller_computed_it(
 ) {
+    // Both cases compute r5 from a lost CTR copy. Only the mark computed
+    // by the caller survives the call.
     let computed = lost_copy_in_r4(&[rlwinm(5, 4)]);
     assert_eq!(
         calling_before_a_bctr_of_r5(&computed, &[PPC_BLR]),
@@ -334,9 +313,6 @@ fn a_branch_to_a_lost_ctr_copy_moved_into_lr_leaves_every_site_unresolved() {
     assert_eq!(sites(VECTOR, &bctr_of_lr), EVERY_UNRESOLVED);
 }
 
-/// The `bcl` to the next word writes LR over the copy, so the `blr`
-/// reaches the word after the `bcl`.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
 #[test]
@@ -352,10 +328,6 @@ fn a_blr_after_a_link_over_a_lost_ctr_copy_in_lr_keeps_the_sites_resolved() {
     assert_eq!(sites(VECTOR, &words), WINDOW_RESOLVED);
 }
 
-/// CTR holds 0x13004. The `lhz` loads the low-order halfword of its copy
-/// back from the stack, so the `blr` reaches real address 0x3004, the
-/// window's `nop`. No constant of the image names that value.
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addis` adds EXTS(SI || 0x0000) to 0 when RA is 0.
 /// [PPC-Book1 p:43 s:3.3.3] `std` stores RS into the doubleword at EA.
 /// [CBE-Handbook p:45 s:1.3.3] The CBE processor stores the most-significant byte at the lowest address.
@@ -363,6 +335,7 @@ fn a_blr_after_a_link_over_a_lost_ctr_copy_in_lr_keeps_the_sites_resolved() {
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
 #[test]
 fn a_real_mode_blr_of_a_part_of_a_known_ctr_copy_reaches_that_part() {
+    // No image constant names 0x3004, the halfword extracted from 0x13004.
     use PpuInstruction as I;
     let words = [
         word(I::Addis {
@@ -393,15 +366,12 @@ fn a_real_mode_blr_of_a_part_of_a_known_ctr_copy_reaches_that_part() {
     assert_eq!(sites(VECTOR, &words), [(SC, None), (QUIET_SC, Some(77))]);
 }
 
-/// The routine puts a copy of its lost CTR in LR and returns through CTR
-/// to the word after the call, so the caller's `blr` takes that copy.
-/// With LR restored before the return, the `blr` reaches its own word.
-///
 /// [PPC-Book1 p:82 s:3.3.13] `mflr` copies LR into RT.
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00, and `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_blr_after_a_return_through_bctr_with_a_lost_ctr_copy_in_lr_leaves_every_site_unresolved() {
+    // The control case restores LR so the caller's `blr` reaches itself.
     let in_lr = [mfctr(6), mflr(0), mtlr(6), mtctr(0), bctr()];
     assert_eq!(with_routine(&[PPC_BLR], &in_lr), EVERY_UNRESOLVED);
     let restored = [mfctr(6), mflr(0), mtlr(6), mtlr(0), mtctr(0), bctr()];

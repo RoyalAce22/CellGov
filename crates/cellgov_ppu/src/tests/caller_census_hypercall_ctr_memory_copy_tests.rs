@@ -104,9 +104,6 @@ fn after_a_call_copies_ctr(between: &[u32]) -> Vec<(u64, Option<u16>)> {
     sites(vec![copy_stub(&words)])
 }
 
-/// The stores through r31 write no copy of CTR, and the loads through
-/// r9 and r1 replace the copy in r0.
-///
 /// [PPC-Book1 p:43 s:3.3.3] `std` stores RS into the doubleword at EA.
 /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
 #[test]
@@ -118,22 +115,6 @@ fn a_store_without_a_copy_of_ctr_and_a_load_through_another_base_keep_each_site_
     assert_eq!(after_a_call_copies_ctr(&[ld(0, 9, 0)]), RESOLVED);
 }
 
-/// The sites when the copy of CTR in r0 goes into memory and back into r0
-/// in each way of the table. Each row names the way, the words, and
-/// whether a site stays resolved.
-///
-/// A row that keeps each site resolved loads a doubleword that holds no
-/// copy, so the flow places that load apart from the copy.
-///
-/// A frame pointer near the end of the reach stores the copy past the
-/// offsets that a displacement from r1 reaches, and the copy stays there
-/// when r1 then moves.
-///
-/// A store conditional with no reservation leaves the copy in its slot.
-/// So does an `stq`, which the PPE does not implement and its error
-/// handler need not emulate. An `lq` gives RT the address in the stack
-/// that its first doubleword holds, so a store through RT reaches it.
-///
 /// [PPC-Book3 p:92 s:8.4] `lq` loads the quadword at EA into RT and RT+1, and `stq` stores RS and RS+1 into the quadword at EA.
 /// [CBE-Handbook p:738 s:A.2.3.2] The optional Book III words that the PPE implements are `tlbie`, `tlbiel`, `tlbsync` and `mtmsr`.
 /// [PPC-Book2 p:25 s:3.3] `stdcx.` stores RS at EA = (RA|0) + (RB) only while a reservation holds, and otherwise leaves storage as it was.
@@ -147,6 +128,12 @@ fn a_store_without_a_copy_of_ctr_and_a_load_through_another_base_keep_each_site_
 #[test]
 fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_back_only_from_its_slot(
 ) {
+    // A frame pointer near the end of the reach stores the copy past the
+    // offsets that a displacement from r1 reaches, and the copy stays there
+    // when r1 then moves.
+    // With no reservation, the store conditional leaves the copy in its slot.
+    // The PPE's handler need not emulate `stq`. The `lq` case uses its first
+    // loaded doubleword as the address for a store.
     let stfdx = word(PpuInstruction::Stfdx {
         frs: 1,
         ra: 1,
@@ -394,16 +381,6 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
     }
 }
 
-/// The copy of 0x8000000000008000 at 16(r1) goes through memory or a call
-/// in each way of the table, and comes back as a copy that the scan
-/// cannot prove. So the `bctr` leaves both sites unresolved. A copy that
-/// the flow dropped would keep the `sc` at 0x8004 resolved, and an exact
-/// copy would leave the quiet window resolved.
-///
-/// A routine at the `bcl` link returns to it with the frame pointer r31
-/// moved from 24(r1) to 32(r1). The called routine of a `bl` is out of the
-/// image.
-///
 /// [CBE-Handbook p:733 s:A.2.1] `ldbrx` loads the doubleword at EA into RT in little-endian order.
 /// [CBE-Handbook p:734 s:A.2.1] `sdbrx` stores RS into the doubleword at EA in little-endian order.
 /// [PPC-Book2 p:20 s:3.2] `dcbz` sets each byte of the block that holds the byte at EA to 0.
@@ -415,6 +392,11 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
 /// [AltiVec-PEM p:6-28 s:6.2] `stvx` stores VS into the quadword at EA = ((RA|0) + (RB)) & ~0xF.
 #[test]
 fn a_built_copy_of_ctr_that_memory_or_a_call_can_change_comes_back_lost() {
+    // With a dropped copy the `sc` at 0x8004 would resolve. With an exact
+    // copy the quiet window would resolve.
+    // A routine at the `bcl` link returns to it with the frame pointer r31
+    // moved from 24(r1) to 32(r1). The called routine of a `bl` is out of the
+    // image.
     const LOST: [(u64, Option<u16>); 2] = [(0x8004, None), (QUIET_SC, None)];
     let bcl = word(PpuInstruction::Bc {
         bo: 20,
@@ -510,9 +492,6 @@ fn a_built_copy_of_ctr_that_memory_or_a_call_can_change_comes_back_lost() {
     }
 }
 
-/// The `stfd` writes an FPR over the copy of CTR at 16(r1), so the `ld`
-/// loads no copy. The `lfd` reads the slot and leaves the copy there.
-///
 /// [PPC-Book1 p:43 s:3.3.3] `std` stores RS into the doubleword at EA.
 /// [PPC-Book1 p:108 s:4.6.3] `stfd` stores FRS into the doubleword at EA.
 /// [PPC-Book1 p:105 s:4.6.2] `lfd` loads the doubleword at EA into FRT.
@@ -539,8 +518,6 @@ fn a_copy_of_ctr_in_a_slot_goes_with_an_fpr_store_and_stays_through_an_fpr_load(
     );
 }
 
-/// `stswi` stores the low word of r0 at 0(r1), and `lwz` loads it back.
-///
 /// [PPC-Book1 p:49 s:3.3.6] `stswi` stores n bytes from the low-order words of RS onward, left to right, to EA = (RA|0).
 /// [PPC-Book1 p:37 s:3.3.2] `lwz` loads the word at EA into RT 32:63 and sets RT 0:31 to 0.
 #[test]
@@ -549,30 +526,25 @@ fn a_copy_of_ctr_through_a_string_store_leaves_every_site_unresolved() {
     assert_eq!(after_a_call_copies_ctr(&between), UNRESOLVED);
 }
 
-/// CTR holds 0x8000000000008000. `stswi` of 4 bytes stores its low word
-/// 0x00008000 at 0(r1), so the `bctr` reaches address 0x8000.
-///
 /// [PPC-Book1 p:49 s:3.3.6] `stswi` stores n bytes from the low-order words of RS onward, left to right, to EA = (RA|0).
 /// [CBE-Handbook p:45 s:1.3.3] The CBE processor stores the most-significant byte at the lowest address.
 /// [PPC-Book1 p:37 s:3.3.2] `lwz` loads the word at EA into RT 32:63 and sets RT 0:31 to 0.
 #[test]
 fn a_string_store_of_a_word_of_a_built_ctr_enters_that_word() {
+    // The low word of 0x8000000000008000 is the fixture's target 0x8000.
     assert_eq!(
         after_a_load_of_part_of_a_copy(0x8000, 0x8000, &[stswi(0, 1, 4), lwz(0, 1, 0)]),
         [(0x8004, None), (QUIET_SC, Some(77))]
     );
 }
 
-/// CTR holds 0x8000000000008000. `stswi` of 2 bytes stores the two
-/// high-order bytes of its low word, 0x0000, so the `bctr` reaches
-/// address 0 and never 0x8000. `stswi` of 3 bytes stores 0x00, 0x00 and
-/// 0x80, so the `lhz` at 0(r1) also loads 0.
-///
 /// [PPC-Book1 p:49 s:3.3.6] `stswi` stores n bytes from the low-order words of RS onward, left to right, to EA = (RA|0).
 /// [CBE-Handbook p:45 s:1.3.3] The CBE processor stores the most-significant byte at the lowest address.
 /// [PPC-Book1 p:35 s:3.3.2] `lhz` loads the halfword at EA into RT 48:63 and sets RT 0:47 to 0.
 #[test]
 fn a_string_store_of_part_of_a_word_stores_its_high_order_bytes() {
+    // The two-byte case stores 0x00, 0x00. The three-byte case adds 0x80,
+    // outside the halfword that `lhz` reads.
     for nb in [2, 3] {
         let between = [stswi(0, 1, nb), lhz(0, 1, 0)];
         assert_eq!(
@@ -588,14 +560,11 @@ fn a_string_store_of_part_of_a_word_stores_its_high_order_bytes() {
     }
 }
 
-/// `lswi` of 8 bytes loads the high word of the copy at 0(r1) into r30
-/// and its low word into r31. After a call the copy can hold any CTR, so
-/// every site stays unresolved. After the `bdnz` falls through, CTR is 0,
-/// so the `bctr` reaches address 0.
-///
 /// [PPC-Book1 p:48 s:3.3.6] `lswi` loads n bytes from EA = (RA|0) into the low-order words of RT onward, left to right, with GPR 0 after GPR 31, and sets the high-order word and the unfilled bytes to 0.
 #[test]
 fn a_copy_of_ctr_through_a_string_load_brings_the_copied_ctr_to_the_bctr() {
+    // The cases compare the copy left by a call with the zero CTR of a
+    // `bdnz` fall-through.
     let mut words = vec![call(), mfctr(0), std(0, 1, 0), lswi(30, 1, 8), mtctr(31)];
     assert_eq!(sites(vec![copy_stub(&words)]), UNRESOLVED);
     words.splice(0..1, []);
@@ -605,9 +574,6 @@ fn a_copy_of_ctr_through_a_string_load_brings_the_copied_ctr_to_the_bctr() {
     );
 }
 
-/// CTR holds 0x8000000000008000. `lswi r31,r1,8` loads its high word
-/// into r31 and, after GPR 31, its low word 0x00008000 into r0.
-///
 /// [CBE-Handbook p:45 s:1.3.3] The CBE processor stores the most-significant byte at the lowest address.
 /// [PPC-Book1 p:48 s:3.3.6] `lswi` loads n bytes from EA = (RA|0) into the low-order words of RT onward, left to right, with GPR 0 after GPR 31, and sets the high-order word and the unfilled bytes to 0.
 #[test]
@@ -618,31 +584,23 @@ fn a_string_load_that_wraps_to_r0_loads_the_low_word_of_a_built_ctr_into_r0() {
     );
 }
 
-/// CTR holds 0x8000000000008000. `lswi r25,r1,0` loads 32 bytes into r25
-/// through r31 and then r0. So r0 gets the word at 28(r1), which is the
-/// low word 0x00008000 of the copy at 24(r1).
-///
 /// [CBE-Handbook p:45 s:1.3.3] The CBE processor stores the most-significant byte at the lowest address.
 /// [PPC-Book1 p:48 s:3.3.6] `lswi` with NB = 0 loads 32 bytes, into the low-order words of RT onward, with GPR 0 after GPR 31.
 #[test]
 fn a_string_load_with_a_byte_count_of_zero_loads_32_bytes() {
+    // The copy starts at 24(r1). The final word, at 28(r1), reaches r0.
     assert_eq!(
         after_a_load_of_part_of_a_copy(0x8000, 0x8000, &[std(0, 1, 24), lswi(25, 1, 0)]),
         [(0x8004, None), (QUIET_SC, Some(77))]
     );
 }
 
-/// CTR holds 0x8000000000008000, so the bytes at 0(r1) are 0x80 and
-/// 0x00. `lswi` of 2 bytes puts them at the left of the low word of r0,
-/// which gives 0x80000000. No segment holds that address, so the `bctr`
-/// reaches neither address 0 nor address 0x8000. `lswi r31,r1,6` loads
-/// the high word into r31. It puts the next two bytes, 0x0000, at the
-/// left of the low word of r0, so the `bctr` reaches address 0.
-///
 /// [CBE-Handbook p:45 s:1.3.3] The CBE processor stores the most-significant byte at the lowest address.
 /// [PPC-Book1 p:48 s:3.3.6] `lswi` loads n bytes from EA = (RA|0) into the low-order words of RT onward, left to right, with GPR 0 after GPR 31, and sets the high-order word and the unfilled bytes to 0.
 #[test]
 fn a_string_load_of_part_of_a_word_puts_its_bytes_at_the_left_of_the_low_word() {
+    // The two-byte load gives r0 0x80000000, which no segment holds. The
+    // six-byte load starting at r31 gives r0 zero.
     let between = [std(0, 1, 0), lswi(0, 1, 2)];
     assert_eq!(
         after_a_load_of_part_of_a_copy(0, 0x8000, &between),

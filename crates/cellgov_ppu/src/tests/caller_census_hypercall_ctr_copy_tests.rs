@@ -58,9 +58,6 @@ pub(super) fn after_bdnz_falls_through(between: &[u32]) -> Vec<(u64, Option<u16>
     ordinals(NO_ENTRY, &segments)
 }
 
-/// The routine that the `bl` calls can return with any CTR, and the
-/// copy in r3 keeps that CTR.
-///
 /// [PPC-Book1 p:82 s:3.3.13] `mfctr`, a form of `mfspr`, copies CTR into RT.
 /// [PPC-Book1 p:81 s:3.3.13] `mtctr`, a form of `mtspr`, copies RS into CTR.
 #[test]
@@ -72,9 +69,6 @@ fn a_bctr_after_a_call_and_a_copy_of_ctr_through_a_gpr_leaves_every_site_unresol
     );
 }
 
-/// A loop can run the `bdnz` more than once, so the CTR that r3 copies
-/// can hold any value.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 /// [PPC-Book1 p:82 s:3.3.13] `mfctr`, a form of `mfspr`, copies CTR into RT.
 #[test]
@@ -102,11 +96,10 @@ fn a_bctr_after_a_call_and_a_copy_of_ctr_through_two_gprs_leaves_every_site_unre
     );
 }
 
-/// The handler of the `sc` can return r3 unchanged.
-///
 /// [PPC-Book3 p:73 s:5.5.13] A System Call interrupt sets SRR0, SRR1 and MSR, and execution resumes at EA 0xC00.
 #[test]
 fn a_copy_of_ctr_after_a_call_that_crosses_an_sc_leaves_every_site_unresolved() {
+    // The handler of the `sc` can return r3 unchanged.
     let sc = word(PpuInstruction::Sc { lev: 0 });
     let between = [call(), mfctr(3), sc, mtctr(3)];
     assert_eq!(
@@ -115,9 +108,6 @@ fn a_copy_of_ctr_after_a_call_that_crosses_an_sc_leaves_every_site_unresolved() 
     );
 }
 
-/// The built address overwrites the copy in r3, so CTR at the `bctr` is
-/// the window's `blr`.
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addis` places the sum (RA|0) + (SI || 0x0000) into RT.
 #[test]
 fn a_built_address_over_a_copy_of_ctr_after_a_call_keeps_each_site_resolved() {
@@ -130,9 +120,6 @@ fn a_built_address_over_a_copy_of_ctr_after_a_call_keeps_each_site_resolved() {
     );
 }
 
-/// The fall-through path builds an address over the copy in r3, but the
-/// taken path of the `blt` brings the copy to the `mtctr`.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 011at branches if CR bit BI is 1.
 #[test]
 fn a_copy_of_ctr_that_a_branch_brings_past_a_built_address_leaves_every_site_unresolved() {
@@ -145,17 +132,13 @@ fn a_copy_of_ctr_that_a_branch_brings_past_a_built_address_leaves_every_site_unr
     );
 }
 
-/// A real-mode stub writes the real address 0x5000 into CTR, then copies
-/// CTR into r4 and back. A later path, at the next interrupt vector,
-/// writes the real address 0x3010 into CTR, copies CTR into r4 and
-/// branches back to the same `mtctr r4`. The `bctr` thus reaches both
-/// addresses. 0x3010 is the path past the window's `blr`.
-///
 /// [PPC-Book1 p:82 s:3.3.13] `mfctr`, a form of `mfspr`, copies CTR into RT.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 /// [CBE-Handbook p:245 s:9.5] Table 9-3 puts the machine check vector at 0x200.
 #[test]
 fn a_bctr_after_a_copy_of_ctr_that_a_later_branch_widens_reaches_each_written_address() {
+    // The second vector enters the same `mtctr r4`. Its 0x3010 points
+    // past the window's `blr`.
     // From the `b` at VECTOR + 0x10C to the `mtctr r4` at VECTOR + 0xC.
     let back = word(PpuInstruction::B {
         offset: -0x100,
@@ -173,9 +156,6 @@ fn a_bctr_after_a_copy_of_ctr_that_a_later_branch_widens_reaches_each_written_ad
     assert_eq!(ordinals(0, &segments), [(SC, None), (QUIET_SC, Some(77))]);
 }
 
-/// The `bdnz` falls through only when CTR is 0, so the `bctr` reaches
-/// address 0 through the copy in r3.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 /// [PPC-Book1 p:82 s:3.3.13] `mfctr`, a form of `mfspr`, copies CTR into RT.
 #[test]
@@ -186,8 +166,6 @@ fn a_bctr_through_a_copy_of_ctr_after_a_bdnz_falls_through_enters_address_zero()
     );
 }
 
-/// `ori 0,0,0` keeps 0 in the copy in r0.
-///
 /// [PPC-Book1 p:66 s:3.3.11] The preferred no-op is `ori 0,0,0`.
 #[test]
 fn a_no_op_on_a_copy_of_ctr_after_a_bdnz_falls_through_enters_address_zero() {
@@ -197,9 +175,6 @@ fn a_no_op_on_a_copy_of_ctr_after_a_bdnz_falls_through_enters_address_zero() {
     );
 }
 
-/// A loop can run the `addi` more than once, so the copy in r3 can hold
-/// any value.
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA.
 #[test]
 fn an_addi_on_a_copy_of_ctr_leaves_every_site_unresolved() {
@@ -214,12 +189,10 @@ fn an_addi_on_a_copy_of_ctr_leaves_every_site_unresolved() {
     );
 }
 
-/// With a byte count of 0 in XER, the `lswx` leaves r3 undefined, so r3
-/// can still hold the copy.
-///
 /// [PPC-Book1 p:48 s:3.3.6] `lswx` loads the number of bytes that XER\[57:63\] gives, and with a count of 0 the contents of RT are undefined.
 #[test]
 fn a_copy_of_ctr_after_a_call_that_crosses_an_lswx_leaves_every_site_unresolved() {
+    // The byte count in XER is zero, so r3 can retain its copy.
     let lswx = word(PpuInstruction::Lswx {
         rt: 3,
         ra: 4,
@@ -232,13 +205,11 @@ fn a_copy_of_ctr_after_a_call_that_crosses_an_lswx_leaves_every_site_unresolved(
     );
 }
 
-/// With a divisor of 0 in r4, each divide leaves r3 undefined, so r3 can
-/// still hold the copy.
-///
 /// [PPC-Book1 p:58 s:3.3.8] For `divd` and `divw`, a divisor of 0 leaves the contents of RT undefined.
 /// [PPC-Book1 p:59 s:3.3.8] For `divdu` and `divwu`, a divisor of 0 leaves the contents of RT undefined.
 #[test]
 fn a_copy_of_ctr_after_a_call_that_crosses_a_divide_by_zero_leaves_every_site_unresolved() {
+    // r4 supplies a zero divisor, so r3 can retain its copy.
     let (rt, ra, rb, oe, rc) = (3, 3, 4, false, false);
     let divides = [
         ("divw", PpuInstruction::Divw { rt, ra, rb, oe, rc }),
@@ -259,12 +230,11 @@ fn a_copy_of_ctr_after_a_call_that_crosses_a_divide_by_zero_leaves_every_site_un
 /// `lq r3,0(r3)`, an `lq` with RT = RA.
 const ILLEGAL_LQ_R3: u32 = 0xE063_0000;
 
-/// The error handler of the illegal `lq` need not emulate it, so r3 can
-/// still hold the copy.
-///
 /// [PPC-Book3 p:92 s:8.4] An `lq` with RT = RA invokes the illegal instruction error handler.
 #[test]
 fn a_copy_of_ctr_after_a_call_that_crosses_an_illegal_word_leaves_every_site_unresolved() {
+    // The error handler of the illegal `lq` need not emulate it, so r3 can
+    // still hold the copy.
     assert!(matches!(
         crate::decode::decode(ILLEGAL_LQ_R3),
         Ok(PpuInstruction::PpeIllegal { .. })

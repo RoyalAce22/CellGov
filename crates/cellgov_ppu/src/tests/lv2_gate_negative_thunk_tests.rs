@@ -8,11 +8,8 @@ use crate::instruction::encode::encode;
 const BASE: u64 = 0xFFFF_FFFF_FE00_0000;
 const THUNK: u64 = 0x2000;
 const TOC: u64 = 0x2100;
-/// The file offset of the segment at [`BASE`].
 const TOP_FILE_OFFSET: usize = 0x400;
 
-/// `ld r4,toc_offset(r2); bl; clrlwi r3,r3,24; lis r9,0x8001;
-/// cmpwi cr7,r3,0; ori r9,r9,3; beq cr7,+8; nop; extsw r3,r9; blr`.
 fn check(toc_offset: i16) -> Vec<PpuInstruction> {
     vec![
         PpuInstruction::Ld {

@@ -102,9 +102,6 @@ pub(super) fn stub(at: u64, address: u16, between: &[u32]) -> Segment {
     code(at, &words)
 }
 
-/// The stub reaches real address 0x3004, the window's `nop`, but no
-/// constant names it.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
@@ -117,10 +114,6 @@ fn a_real_mode_bctr_after_a_bdnz_to_the_next_word_leaves_every_site_unresolved()
     assert_eq!(ordinals(0, &segments), [(SC, None), (QUIET_SC, None)]);
 }
 
-/// While the decremented CTR is not 0, the `bdnz` skips the `nop` to the
-/// `bctr`. The `bctr` thus also reaches real address 0x3004, the
-/// window's `nop`.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 #[test]
 fn a_real_mode_bctr_that_a_bdnz_skips_to_leaves_every_site_unresolved() {
@@ -132,14 +125,12 @@ fn a_real_mode_bctr_that_a_bdnz_skips_to_leaves_every_site_unresolved() {
     assert_eq!(ordinals(0, &segments), [(SC, None), (QUIET_SC, None)]);
 }
 
-/// The stub runs from the ELF entry across a 4 GB boundary. The
-/// low-order 32 bits of the `bdnz` target are below those of the `bdnz`,
-/// but the target is still the `bctr` after it.
-///
 /// [PPC-Book1 p:24 s:2.4] `b` and `bc` reach CIA + EXTS(displacement), or EXTS(displacement) when AA = 1.
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 #[test]
 fn a_bdnz_that_skips_to_a_bctr_across_a_4_gb_boundary_leaves_every_site_unresolved() {
+    // The ELF entry runs across 4 GiB, so the target's low word is below
+    // that of the `bdnz` even though the branch skips forward.
     let entry = KERNEL + 0xFFFF_FFF0;
     let segments = [
         stub(entry, 0x3005, &[bc(0b10000, 8), NOP]),
@@ -149,14 +140,11 @@ fn a_bdnz_that_skips_to_a_bctr_across_a_4_gb_boundary_leaves_every_site_unresolv
     assert_eq!(ordinals(entry, &segments), [(SC, None), (QUIET_SC, None)]);
 }
 
-/// The loop falls through with CTR at 0, so the `bctr` reaches the
-/// kernel word at real address 0. CTR is 0x5000 after the first pass,
-/// and no word is at that real address.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 #[test]
 fn a_real_mode_bctr_after_a_bdnz_loop_reaches_address_zero() {
+    // No word is at the real address 0x5000, the CTR after the first pass.
     let segments = [
         code(KERNEL, &into_window()),
         stub(VECTOR, 0x5001, &[NOP, bc(0b10000, -4)]),
@@ -166,9 +154,6 @@ fn a_real_mode_bctr_after_a_bdnz_loop_reaches_address_zero() {
     assert_eq!(ordinals(0, &segments), [(SC, None), (QUIET_SC, Some(77))]);
 }
 
-/// The `bdnzl` loops back, but it calls a routine that can return to the
-/// `bctr` with any CTR.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 #[test]
 fn a_real_mode_bctr_after_a_linking_bdnz_leaves_every_site_unresolved() {
@@ -188,10 +173,6 @@ fn a_real_mode_bctr_after_a_linking_bdnz_leaves_every_site_unresolved() {
     assert_eq!(ordinals(0, &segments), [(SC, None), (QUIET_SC, None)]);
 }
 
-/// The `bdz` branches off the stub. The `bctr` runs only when the `bdz`
-/// falls through with the decremented CTR not 0, a value that the scan
-/// cannot prove.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a01t decrements CTR, then branches if the decremented CTR M:63 is 0.
 #[test]
 fn a_real_mode_bctr_after_a_bdz_that_falls_through_leaves_every_site_unresolved() {
@@ -214,8 +195,6 @@ fn a_real_mode_bctr_after_a_branch_that_keeps_ctr_reaches_the_built_address() {
     assert_eq!(ordinals(0, &segments), [(SC, None), (QUIET_SC, Some(77))]);
 }
 
-/// A `bdnz` in a loop can take CTR to any word in either mode.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 #[test]
 fn a_bctr_after_a_bdnz_outside_real_mode_leaves_every_site_unresolved() {

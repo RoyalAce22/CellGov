@@ -5,7 +5,6 @@ use super::*;
 
 fn decode_cases() -> Vec<DecodeRow> {
     vec![
-        // Primary 31, XO 38.
         (
             "lvsr v12, r0, r9",
             0x7d80_484c,
@@ -43,7 +42,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 imm: -128,
             },
         ),
-        // Sub-opcode 1.
         (
             "stdu r1, -112(r1)",
             0xF821_FF91,
@@ -105,7 +103,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 imm: -8,
             },
         ),
-        // Primary-58 sub=0 maps to Ld.
         (
             "ld r3, 0(r4)",
             0xE864_0000,
@@ -115,7 +112,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 imm: 0,
             },
         ),
-        // Primary=58, RT=3, RA=4, DS=2 (byte offset 8), sub=2.
         (
             "lwa r3, 8(r4)",
             (58u32 << 26) | (3u32 << 21) | (4u32 << 16) | 0x000A,
@@ -125,7 +121,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 imm: 8,
             },
         ),
-        // Primary=13, RT=3, RA=4, SIMM=0xFFFF.
         (
             "addic. r3, r4, -1",
             (13u32 << 26) | (3u32 << 21) | (4u32 << 16) | 0xFFFF,
@@ -135,7 +130,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 imm: -1,
             },
         ),
-        // Primary=29, RA=3, RS=4, UI=0xFF.
         (
             "andis. r3, r4, 0x00FF",
             (29u32 << 26) | (4u32 << 21) | (3u32 << 16) | 0x00FF,
@@ -157,7 +151,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rc: false,
             },
         ),
-        // XO(9)=138.
         (
             "adde r3, r0, r29",
             0x7C60_E914,
@@ -169,7 +162,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rc: false,
             },
         ),
-        // Opcode 31, RT=0, RA=0, RB=11, XO=9.
         (
             "mulhdu r0, r0, r11",
             0x7C00_5812,
@@ -180,7 +172,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rc: false,
             },
         ),
-        // Opcode 35, RT=0, RA=9, D=1.
         (
             "lbzu r0, 1(r9)",
             0x8C09_0001,
@@ -201,7 +192,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rc: false,
             },
         ),
-        // XO(10)=412.
         (
             "orc r0, r11, r28",
             0x7D60_E338,
@@ -212,7 +202,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rc: false,
             },
         ),
-        // XO(9)=202.
         (
             "addze r0, r0",
             0x7C00_0194,
@@ -223,7 +212,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rc: false,
             },
         ),
-        // XO(10)=58.
         (
             "cntlzd r0, r11",
             0x7D60_0074,
@@ -233,7 +221,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rc: false,
             },
         ),
-        // Primary 53.
         (
             "stfsu f13, 8(r8)",
             0xD5A8_0008,
@@ -243,7 +230,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 imm: 8,
             },
         ),
-        // Primary 55, FRS=1, RA=1, D=-8.
         (
             "stfdu f1, -8(r1)",
             0xDC21_FFF8,
@@ -253,7 +239,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 imm: -8,
             },
         ),
-        // XO(9)=75.
         (
             "mulhw r0, r0, r9",
             0x7C00_4896,
@@ -264,7 +249,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rc: false,
             },
         ),
-        // XO(10)=983.
         (
             "stfiwx f13, r0, r9",
             0x7DA0_4FAE,
@@ -274,7 +258,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rb: 9,
             },
         ),
-        // OP=31 | FRT=13 | RA=3 | RB=0 | XO(10)=535 | 0
         (
             "lfsx fr13, r3, r0",
             0x7DA3_042E,
@@ -294,7 +277,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 imm: 0,
             },
         ),
-        // Primary 11, L=0 is cmpwi.
         (
             "cmpwi cr0, r3, 0",
             0x2C03_0000,
@@ -314,7 +296,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 imm: 0,
             },
         ),
-        // Primary 39, RS=6, RA=1, D=-4.
         (
             "stbu r6, -4(r1)",
             0x9CC1_FFFC,
@@ -324,7 +305,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 imm: -4,
             },
         ),
-        // Primary 45, RS=5, RA=1, D=-8.
         (
             "sthu r5, -8(r1)",
             0xB4A1_FFF8,
@@ -347,7 +327,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rc: false,
             },
         ),
-        // Primary=30, RS=4, RA=5, sh_lo=16, mb_lo=0, mb_hi=0, xo=3.
         (
             "rldimi r5, r4, 16, 0",
             (30 << 26) | (4u32 << 21) | (5u32 << 16) | (16u32 << 11) | (3u32 << 2),
@@ -359,7 +338,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rc: false,
             },
         ),
-        // Primary=31, RT=5, RA=6, RB=7, XO(10)=794, Rc=0 is srad.
         (
             "srad r6, r5, r7",
             (31u32 << 26) | (5u32 << 21) | (6u32 << 16) | (7u32 << 11) | (794u32 << 1),
@@ -370,7 +348,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rc: false,
             },
         ),
-        // Primary 31, XO(9)=266, Rc=1.
         (
             "add. r3, r4, r5",
             (31u32 << 26) | (3u32 << 21) | (4u32 << 16) | (5u32 << 11) | (266u32 << 1) | 1,
@@ -382,7 +359,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rc: true,
             },
         ),
-        // Primary 31, RT=3, RA=4, RB=5, OE=1, XO(9)=266, Rc=0.
         (
             "addo r3, r4, r5",
             (31u32 << 26)
@@ -399,7 +375,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rc: false,
             },
         ),
-        // Primary 31, XO(10)=444, Rc=1.
         (
             "or. r3, r4, r5",
             (31u32 << 26) | (4u32 << 21) | (3u32 << 16) | (5u32 << 11) | (444u32 << 1) | 1,
@@ -410,7 +385,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rc: true,
             },
         ),
-        // Primary 30, RS=4, RA=5, mb_lo=29, Rc=1.
         (
             "rldicl. r5, r4, 0, 29",
             (30u32 << 26) | (4u32 << 21) | (5u32 << 16) | (29u32 << 6) | 1,
@@ -422,7 +396,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rc: true,
             },
         ),
-        // Primary 31, RA=6, RB=7, XO=1014.
         (
             "dcbz r6, r7",
             (31u32 << 26) | (6u32 << 16) | (7u32 << 11) | (1014u32 << 1),

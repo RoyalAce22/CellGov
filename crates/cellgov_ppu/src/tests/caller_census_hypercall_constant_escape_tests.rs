@@ -77,8 +77,7 @@ fn addi(rt: u8, ra: u8, imm: i16) -> u32 {
     word(PpuInstruction::Addi { rt, ra, imm })
 }
 
-/// The cases of [`a_constant_names_its_real_address_only_when_it_can_escape`],
-/// sorted by name.
+/// Cases sorted by name.
 fn real_alias_rows() -> Vec<EscapeRow> {
     let blr = PPC_BLR;
     let kill = |rt: u8| li(rt, 0);
@@ -317,15 +316,12 @@ fn real_alias_rows() -> Vec<EscapeRow> {
     ]
 }
 
-/// The builder builds 0x3005, whose real address is the window's `nop`.
-/// The vector's real-mode `bctr` enters the word at the real address of
-/// each constant that can escape. That path enters the window's `sc`
-/// with r11 unset.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn a_constant_names_its_real_address_only_when_it_can_escape() {
+    // The builder's 0x3005 points into the window after `li r11` once
+    // `bctr` clears the low two bits.
     let rows = real_alias_rows();
     assert_eq!(rows.len(), 19);
     for (name, builder, routine, escapes) in rows {
@@ -350,13 +346,10 @@ fn table() -> Segment {
     data_bytes(KERNEL + 0x4000, bytes.collect())
 }
 
-/// The builder builds 0x4000, whose real address holds a relative jump
-/// table. Only a constant that can escape starts a table there, and the
-/// table's entry enters the window's `nop` with r11 unset.
-///
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn a_constant_starts_a_jump_table_only_when_it_can_escape() {
+    // The jump table entry targets the window's `nop` after `li r11`.
     let rows: [(&str, Vec<u32>, bool); 2] = [
         (
             "a compare",
@@ -389,22 +382,12 @@ fn a_constant_starts_a_jump_table_only_when_it_can_escape() {
 /// its low-order 32 bits in 32-bit mode.
 const LOW_BUILDER: u64 = 0xFFFF_F000;
 
-/// The builder branches to a target at or above 4 GiB, or to one below.
-///
-/// The target 0x1_0000_6000 lies above 4 GiB. A segment holds it, but in
-/// 32-bit mode the branch reaches 0x6000, which no segment holds, so the
-/// walk does not know that code and the constant escapes. A segment holds
-/// KERNEL + 0x6000, a real form of 0x6000, and the walk does not take it
-/// for 0x6000.
-///
-/// The target above [`LOW_BUILDER`] lies below 4 GiB, so a segment holds
-/// the word that the branch reaches in either mode, and the walk follows
-/// it to a `li` that overwrites the GPR.
-///
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_constant_escapes_at_a_branch_from_below_4_gib_only_when_no_segment_holds_its_32_bit_target() {
+    // The first case holds both 0x1_0000_6000 and KERNEL + 0x6000, but
+    // omits the branch's 32-bit target, 0x6000.
     let rows: [(&str, u64, Option<u16>); 2] = [
         (
             "a target above 4 GiB whose 32-bit form no segment holds",
@@ -438,17 +421,12 @@ fn a_constant_escapes_at_a_branch_from_below_4_gib_only_when_no_segment_holds_it
     }
 }
 
-/// The builder builds 0x3005 and its last word before 4 GiB is a `nop`.
-/// In 32-bit mode that `nop` falls through to the word at 0, and in
-/// 64-bit mode to the word at 4 GiB. A segment holds the word at 4 GiB in
-/// each row. A segment holds the word at 0 only in the second row, so the
-/// walk knows the word that 32-bit mode runs only there; each of those
-/// words overwrites the GPR.
-///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode the effective address arithmetic wraps from 2^32 - 1 to 0.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_constant_escapes_at_the_last_low_word_only_when_no_segment_holds_the_word_it_wraps_to() {
+    // Both cases supply a word at 4 GiB. Only the second supplies the
+    // word at 0 for the 32-bit fall-through.
     let builder = [build(9, 0x3005).as_slice(), &[PPC_NOP]].concat();
     let from = LAST_LOW_WORD - 8;
     let above = [li(9, 0), PPC_BLR];

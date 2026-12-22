@@ -18,7 +18,6 @@ fn site(vaddr: u64) -> Segment {
     code(vaddr, &[PPC_SC_1, PPC_BLR, li(11, 3), b(-12)])
 }
 
-/// `ba` to EXTS(`displacement`).
 fn ba(displacement: i32) -> u32 {
     word(PpuInstruction::B {
         offset: displacement,
@@ -27,16 +26,12 @@ fn ba(displacement: i32) -> u32 {
     })
 }
 
-/// The census of [`site`] at `vaddr`, with `other` as a second segment.
 fn census(vaddr: u64, other: Option<Segment>) -> Vec<(u64, Option<u16>)> {
     let mut segments = vec![site(vaddr)];
     segments.extend(other);
     ordinals(0, &segments)
 }
 
-/// The word at the real address 0xFFFF_FFFC loads `number` into r11. In
-/// 32-bit real mode it falls through to the `sc` at the real address 0.
-///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode the effective address arithmetic wraps from 2^32 - 1 to 0.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
@@ -47,9 +42,6 @@ fn a_word_above_4_gib_at_real_0xffff_fffc_falls_through_to_real_0_in_32_bit_real
     assert_eq!(census(KERNEL, wrap(7)), [(KERNEL, None)]);
 }
 
-/// The `ba` above 4 GiB reaches EXTS(-0x10) in 64-bit mode, and the low
-/// word 0xFFFF_FFF0 in 32-bit real mode, where the `sc` is.
-///
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
@@ -60,9 +52,6 @@ fn a_negative_ba_above_4_gib_reaches_its_low_word_in_32_bit_real_mode() {
     assert_eq!(census(TOP, branch(7)), [(TOP, None)]);
 }
 
-/// The `b` at the real address 0x14 reaches 0x14 - 0x24 below the
-/// segment in 64-bit mode, and wraps to 0xFFFF_FFF0 in 32-bit real mode.
-///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode the effective address arithmetic wraps from 2^32 - 1 to 0.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
@@ -73,7 +62,6 @@ fn a_relative_branch_above_4_gib_wraps_below_real_0_in_32_bit_real_mode() {
     assert_eq!(census(TOP, branch(7)), [(TOP, None)]);
 }
 
-/// The code of `segments`, each a start address and its words.
 fn code_of(segments: &[(u64, &[u32])]) -> Code {
     Code::new(
         segments
@@ -101,10 +89,6 @@ fn a_32_bit_real_mode_wrap_to_an_unheld_real_0_leaves_the_code() {
     assert!(!leaves_in_real_mode32(&stops, &from, false));
 }
 
-/// A word above 4 GiB at a real address above 4 GiB runs only in 64-bit
-/// mode, so it has no step in 32-bit real mode. Neither its fall-through
-/// nor its `b` has a step other than the 64-bit step.
-///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address.
 #[test]
 fn a_word_at_a_real_address_above_4_gib_has_no_32_bit_real_mode_step() {
@@ -116,11 +100,6 @@ fn a_word_at_a_real_address_above_4_gib_has_no_32_bit_real_mode_step() {
     assert!(!leaves_in_real_mode32(&branches, &from, false));
 }
 
-/// A `b` that wraps below the real address 0 has a 32-bit real mode step
-/// to the real address of its low word, which no segment holds. A `b` to
-/// a target whose real address is its low word has no such step: the
-/// 64-bit step reaches that real address.
-///
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
@@ -141,9 +120,6 @@ fn a_branch_to_the_real_address_of_its_own_low_word_has_no_32_bit_real_mode_step
     ));
 }
 
-/// A `bclr` that the 32-bit walk reaches can enter any word in 32-bit
-/// mode, also a word that the walk does not reach.
-///
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
 #[test]
 fn an_indirect_branch_in_32_bit_mode_lets_any_word_leave_the_code() {
@@ -155,15 +131,12 @@ fn an_indirect_branch_in_32_bit_mode_lets_any_word_leave_the_code() {
     assert!(!leaves_in_real_mode32(&direct, &from, false));
 }
 
-/// The `mtmsr` at 0x1000 runs in 32-bit mode and clears MSR\[IR\]. The
-/// next word runs in 32-bit real mode at the real address 0x1004, which
-/// only the word above 4 GiB holds. Its `b` wraps below the real address
-/// 0 to a real address that no segment holds.
-///
 /// [PPC-Book3 p:91 s:8.3] `mtmsr` with L = 0 sets MSR\[IR\] from RS and does not alter the high-order 32 bits of the MSR.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn the_32_bit_walk_goes_on_at_the_real_address_of_an_unheld_step() {
+    // Only the kernel alias holds the immediate successor of `mtmsr`.
+    // The branch from that alias wraps to an address absent from the ELF.
     let switch: (u64, &[u32]) = (0x1000, &[mtmsr(3, false)]);
     let wraps = code_of(&[switch, (KERNEL | 0x1004, &[b(-0x2000)])]);
     let stays = code_of(&[switch, (KERNEL | 0x1004, &[b(0)])]);
@@ -172,15 +145,12 @@ fn the_32_bit_walk_goes_on_at_the_real_address_of_an_unheld_step() {
     assert!(!leaves_in_real_mode32(&stays, &from, false));
 }
 
-/// The `b` after the `mtmsr` runs in 32-bit real mode and goes to the
-/// real address 0x1014, which only the word above 4 GiB holds. That
-/// word's `b` wraps below the real address 0 to a real address that no
-/// segment holds.
-///
 /// [PPC-Book3 p:91 s:8.3] `mtmsr` with L = 0 sets MSR\[IR\] from RS and does not alter the high-order 32 bits of the MSR.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn the_32_bit_walk_goes_on_at_the_real_address_of_an_unheld_branch_target() {
+    // Only the kernel alias holds the target of the branch after `mtmsr`.
+    // The next branch wraps to an address absent from the ELF.
     let switch: (u64, &[u32]) = (0x1000, &[mtmsr(3, false), b(0x10)]);
     let wraps = code_of(&[switch, (KERNEL | 0x1014, &[b(-0x2000)])]);
     let stays = code_of(&[switch, (KERNEL | 0x1014, &[b(0)])]);
@@ -238,10 +208,6 @@ fn rfid_wrap_site(real_0: bool) -> Vec<(u64, Option<u16>)> {
     ordinals(0, &segments)
 }
 
-/// Code at a real address that no segment holds can write r2 and return
-/// through LR to the word after the call. So the `mtmsrd r2` there can
-/// clear MSR\[IR\].
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches from 32 zeros || SRR0 32:61 || 0b00 when SF = 0 in the new MSR.
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode the effective address arithmetic wraps from 2^32 - 1 to 0.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
@@ -251,16 +217,12 @@ fn a_32_bit_real_mode_wrap_out_of_the_held_code_marks_the_return_point() {
     assert_eq!(rfid_wrap_site(false), [(SC, None)]);
 }
 
-/// The word at 0xFFFF_FFFC is at or below 4 GiB. Its wrap to the word at
-/// 0 and the target of its `ba` are plain 32-bit steps. Neither is a step
-/// of 32-bit real mode. So the word at the kernel address of the real
-/// address 0 is no successor of it. The word at the kernel address of the
-/// real address 0xFFFF_FFF0 is no target of its `ba`.
-///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode the effective address arithmetic wraps from 2^32 - 1 to 0.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn a_word_at_the_last_low_word_has_no_successor_at_a_kernel_address() {
+    // The low entry has no real-mode path. The census can follow its
+    // plain 32-bit wrap without making the kernel aliases reachable.
     let last_low = Some(code(0xFFFF_FFF8, &[NOP, li(11, 7)]));
     assert_eq!(census(KERNEL, last_low), [(KERNEL, Some(3))]);
     let branch = Some(code(0xFFFF_FFF8, &[li(11, 7), ba(-0x10)]));
@@ -274,10 +236,6 @@ fn a_word_at_the_last_low_word_has_no_successor_at_a_kernel_address() {
     ));
 }
 
-/// The `ba` at 0x1000 is at or below 4 GiB, so it runs in 32-bit mode as
-/// well as in 64-bit mode. It reaches EXTS(-0x10) in 64-bit mode, and the
-/// low word 0xFFFF_FFF0 in 32-bit mode, where the `sc` is.
-///
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 #[test]
 fn a_negative_ba_at_a_low_address_reaches_its_low_word_in_32_bit_mode() {

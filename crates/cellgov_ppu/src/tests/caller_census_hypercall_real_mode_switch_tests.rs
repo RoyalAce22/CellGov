@@ -31,13 +31,10 @@ pub(super) fn window(other: i16) -> Segment {
     )
 }
 
-/// The window's site, with `other` in the window, `stub` as one more
-/// segment and a code pointer to [`OUTSIDE`], where a stub starts.
 pub(super) fn site(other: i16, stub: Segment) -> Vec<(u64, Option<u16>)> {
     ordinals(0, &[stub, window(other), pointers(&[OUTSIDE])])
 }
 
-/// `lis rt,0; ori rt,rt,address`.
 pub(super) fn build(rt: u8, address: u16) -> [u32; 2] {
     [
         word(PpuInstruction::Addis { rt, ra: 0, imm: 0 }),
@@ -59,7 +56,6 @@ pub(super) fn lis_sf(rt: u8) -> u32 {
     })
 }
 
-/// `ori rt,rt,bits`.
 pub(super) fn ori(rt: u8, bits: u64) -> u32 {
     word(PpuInstruction::Ori {
         ra: rt,
@@ -68,8 +64,6 @@ pub(super) fn ori(rt: u8, bits: u64) -> u32 {
     })
 }
 
-/// `xori rt,rt,MSR_IR`, which flips MSR\[IR\] of rt.
-///
 /// [PPC-Book1 p:66 s:3.3.11] `xori` XORs RS with UI and places the result into RA.
 pub(super) fn flip_ir(rt: u8) -> u32 {
     word(PpuInstruction::Xori {
@@ -79,23 +73,17 @@ pub(super) fn flip_ir(rt: u8) -> u32 {
     })
 }
 
-/// `mtspr spr,rs`.
-///
 /// [PPC-Book3 p:19 s:3.4] `mtspr` is primary opcode 31 with extended opcode 467, RS in bits 6:10 and the SPR number in bits 11:20 with its halves swapped.
 pub(super) fn mtspr(spr: u16, rs: u8) -> u32 {
     let spr = u32::from(spr);
     (31 << 26) | (u32::from(rs) << 21) | ((spr & 0x1F) << 16) | ((spr >> 5) << 11) | (467 << 1)
 }
 
-/// `mtmsrd rs,l`.
-///
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` is primary opcode 31 with extended opcode 178, RS in bits 6:10 and L in bit 15.
 pub(super) fn mtmsrd(rs: u8, l: bool) -> u32 {
     (31 << 26) | (u32::from(rs) << 21) | (u32::from(l) << 16) | (178 << 1)
 }
 
-/// `mtmsr rs,l`.
-///
 /// [PPC-Book3 p:91 s:8.3] `mtmsr` is primary opcode 31 with extended opcode 146, RS in bits 6:10 and L in bit 15.
 pub(super) fn mtmsr(rs: u8, l: bool) -> u32 {
     (31 << 26) | (u32::from(rs) << 21) | (u32::from(l) << 16) | (146 << 1)
@@ -128,8 +116,6 @@ pub(super) fn rfid_stub(srr1: &[u32], between: &[u32]) -> Segment {
     code(OUTSIDE, &words)
 }
 
-/// A stub at [`OUTSIDE`] that runs `set` with the value that `msr`
-/// builds in r5, then branches to the path past the window's `blr`.
 pub(super) fn msr_stub(msr: &[u32], set: u32) -> Segment {
     let mut words = msr.to_vec();
     words.push(set);
@@ -222,16 +208,13 @@ fn an_mtmsr_that_clears_ir_puts_its_successor_in_real_mode_only_with_l_0() {
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode the high-order 32 bits of the effective address are effectively set to 0 for the purpose of fetching instructions.
 const HIGH_WORD: u64 = 0x0000_0001_0000_5000;
 
-/// A stub at [`HIGH_WORD`] gives r5 the value 0 and runs `set`. The word
-/// after `set` is at 0x1_0000_5008. The low word of that address is the
-/// real address of [`OUTSIDE`] + 8, where a `b` goes to the path past
-/// the window's `blr`. A code pointer names the stub.
-///
 /// [PPC-Book3 p:91 s:8.3] `mtmsr` with L = 0 changes no MSR bit in 0:31, so MSR\[SF\] keeps its value.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 places the OR of RS bits 0 and 1 into MSR\[SF\].
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode the high-order 32 bits of the effective address are effectively set to 0 for the purpose of fetching instructions.
 #[test]
 fn an_mtmsr_keeps_the_high_word_of_its_successor_and_an_mtmsrd_with_sf_0_drops_it() {
+    // Only the kernel alias of the successor's low word holds the branch
+    // that reaches the path past the window.
     let low = OUTSIDE + 8;
     let to_past = WINDOW + 0x10;
     let b = word(PpuInstruction::B {
@@ -250,9 +233,6 @@ fn an_mtmsr_keeps_the_high_word_of_its_successor_and_an_mtmsrd_with_sf_0_drops_i
     assert_eq!(census(mtmsrd(5, false)), [(SC, None)]);
 }
 
-/// SRR0 0x1_0000_3010 reaches no word of the code when the new MSR has
-/// SF = 1.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` places the OR of SRR1 bits 0 and 1 into MSR\[SF\], and with SF = 1 in the new MSR fetches from SRR0 0:61 || 0b00.
 #[test]
 fn an_rfid_with_srr1_bit_0_or_bit_1_keeps_the_high_word_of_srr0() {
@@ -276,8 +256,6 @@ fn an_rfid_with_srr1_bit_0_or_bit_1_keeps_the_high_word_of_srr0() {
     }
 }
 
-/// SRR0 0x1_0000_3010 reaches [`PAST`] only when the new MSR has SF = 0.
-///
 /// [PPC-Book3 p:13 s:2.3] With SF = 0 in the new MSR, `rfid` fetches from 32 zeros || SRR0 32:61 || 0b00.
 #[test]
 fn an_rfid_with_sf_0_reaches_the_low_word_of_srr0() {

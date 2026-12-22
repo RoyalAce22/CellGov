@@ -27,7 +27,6 @@ fn mr(ra: u8, rs: u8) -> u32 {
     })
 }
 
-/// `stdu r1,-64(r1)`, which stores the back chain and moves r1 down by 64.
 fn stdu_frame() -> u32 {
     word(PpuInstruction::Stdu {
         rs: 1,
@@ -36,15 +35,6 @@ fn stdu_frame() -> u32 {
     })
 }
 
-/// Each routine saves a copy of LR at 16 from r1, and reaches that slot
-/// through another base than r1, or through an r1 that a copy of r1 wrote.
-/// A routine that steps the copy it loads back leaves every site
-/// unresolved. A routine that loads the copy unchanged, or that overwrote
-/// the slot with a constant first, keeps the site resolved. A byte-reversed
-/// store steps the copy. A conditional store can leave the slot as it was.
-/// A divide or an `lswx` into r1 can leave r1 unchanged, so the slots keep
-/// the stepped copy. An `lq` or an `stq` moves the copy as two doublewords.
-///
 /// [PPC-Book1 p:43 s:3.3.3] `std` stores RS into the doubleword at EA.
 /// [PPC-Book1 p:43 s:3.3.3] `stdu` stores RS at EA and places EA into RA.
 /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
@@ -59,6 +49,7 @@ fn stdu_frame() -> u32 {
 /// [PPC-Book1 p:48 s:3.3.6] `lswx` loads the number of bytes that XER\[57:63\] gives, and with a count of 0 the contents of RT are undefined.
 #[test]
 fn a_copy_of_lr_reached_through_a_copy_of_r1_keeps_its_mark() {
+    // Each case accesses the saved LR slot through a different base or a restored r1.
     let ldbrx = word(PpuInstruction::Ldbrx {
         rt: 0,
         ra: 0,

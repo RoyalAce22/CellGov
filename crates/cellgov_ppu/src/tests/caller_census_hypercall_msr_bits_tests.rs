@@ -20,9 +20,6 @@ fn an_rfid_whose_srr1_ors_ir_into_the_msr_puts_no_target_in_real_mode() {
     assert_eq!(site(76, stub()), [(SC, Some(75))]);
 }
 
-/// The SRR1 holds the MSR of the word, which can have IR at 0, and the
-/// `rfid` puts control at SRR0.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0.
 #[test]
 fn an_rfid_whose_srr1_is_the_msr_puts_its_target_in_real_mode() {
@@ -55,8 +52,6 @@ fn an_mtmsrd_of_the_msr_with_ir_cleared_puts_the_next_word_in_real_mode() {
     assert_eq!(site(75, stub()), [(SC, Some(75))]);
 }
 
-/// The `sc` writes SRR1, so the `rfid` after it can clear IR.
-///
 /// [PPC-Book3 p:73 s:5.5.13] A System Call interrupt sets SRR0 and SRR1.
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\].
 #[test]
@@ -67,8 +62,6 @@ fn an_rfid_after_an_sc_takes_no_bit_of_the_srr1_before_it() {
     assert_eq!(site(75, stub()), [(SC, Some(75))]);
 }
 
-/// The routine of the call can write MSR, so the `mtmsrd` can clear IR.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 #[test]
 fn an_mtmsrd_of_the_msr_read_before_a_call_puts_the_next_word_in_real_mode() {

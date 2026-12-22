@@ -390,8 +390,11 @@ hw.ppu_branch.msr_on_a_mode_switch.1	none	none	none	document	current	none	`hrfid
 hw.ppu_branch.msr_on_a_mode_switch.2	none	none	none	document	current	none	An interrupt sets MSR bits IR and DR to 0 and MSR bit SF to 1.
 hw.ppu_branch.msr_on_a_mode_switch.3	none	none	none	document	current	none	`mtmsr` with L = 0 sets MSR\[IR\] from RS and does not alter the high-order 32 bits of the MSR.
 hw.ppu_branch.msr_on_a_mode_switch.4	none	none	none	document	current	none	`mtmsr` and `mtmsrd` with L = 0 are context synchronizing: the words that follow them are fetched and run in the context that they establish.
+hw.ppu_branch.mtmsr_preserves_high_word	none	none	none	document	current	none	With L = 0, `mtmsr` leaves the high-order 32 bits of MSR unchanged.
 hw.ppu_branch.offset_real_mode.1	none	none	none	document	current	none	The offset real mode mechanism compares EA bits 2:63 with the RMLR limit and ORs them with the RMOR offset.
+hw.ppu_branch.or_medium_priority_hint	none	none	none	document	current	none	The instruction `or r2,r2,r2` is a hint for medium priority.
 hw.ppu_branch.real_addressing_mode.1	none	none	none	document	current	none	Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
+hw.ppu_branch.system_call_interrupt_entry	none	none	none	document	current	none	A System Call interrupt sets SRR0, SRR1 and MSR and enters at EA 0xC00.
 hw.ppu_interrupt.interrupt_priority.1	none	none	none	document	current	none	External, decrementer and hypervisor decrementer exceptions have equal priority, and the processor may take any one of them.
 hw.ppu_interrupt.interrupt_priority.2	none	none	none	document	current	none	Table 9-39: the PPE ranks the external interrupt above the decrementer interrupt.
 hw.ppu_interrupt.interrupt_priority.3	none	none	none	document	current	none	Table 9-39: the PPE ranks the trace interrupt above the external and decrementer interrupts.
@@ -3617,3 +3620,4 @@ lv1.uart.write_virtual_uart.6	4.93	lv1	0x2ce74c	disasm	current	none	The handler 
 lv1.uart.write_virtual_uart.7	4.93	lv1	0x2f2c9c-0x2f2cac	disasm	current	none	The handler checks the region's class.
 lv1.uart.write_virtual_uart.8	4.93	lv1	0x2f2cb0-0x2f2cc0	disasm	current	none	The handler checks the r5 bytes from r4 to the region's end.
 lv1.uart.write_virtual_uart.9	4.93	lv1	0x2f2cc4-0x2f2ccc	disasm	current	none	The handler checks the page array at +176.
+lv2.ppu.descriptor_call_layout	4.93	lv2_kernel	0x80000000002765e4-0x8000000000276600	disasm	current	none	The kernel loads LR from the first doubleword of the function descriptor and r2 from the second.

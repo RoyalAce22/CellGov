@@ -10,13 +10,10 @@ use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_IR, SPR_SRR0, SPR_SRR1};
 /// The address of a window below 4 GiB: `li r11,75; nop; sc; blr`.
 const LOW_WINDOW: u64 = 0x3000;
 
-/// The address of the low window's `sc`.
 const LOW_SC: u64 = LOW_WINDOW + 8;
 
-/// The address of the stub that runs the switch to 32-bit mode.
 const STUB: u64 = 0x6000;
 
-/// The address of a second stub.
 const OTHER_STUB: u64 = 0x7000;
 
 fn low_window() -> Segment {
@@ -64,7 +61,6 @@ fn bctr() -> u32 {
     })
 }
 
-/// `b .`: a branch to itself.
 fn spin() -> u32 {
     word(PpuInstruction::B {
         offset: 0,
@@ -73,7 +69,6 @@ fn spin() -> u32 {
     })
 }
 
-/// The words of `msr`, then `mtmsrd r5,0`, then the words of `rest`.
 fn mtmsrd_stub(msr: &[u32], rest: &[u32]) -> Segment {
     let mut words = msr.to_vec();
     words.push(mtmsrd(5, false));
@@ -81,7 +76,6 @@ fn mtmsrd_stub(msr: &[u32], rest: &[u32]) -> Segment {
     code(STUB, &words)
 }
 
-/// `rest` after the words that build 0x1_0000_0000 | `low` in r3.
 fn after_build_high(low: u16, rest: &[u32]) -> Vec<u32> {
     let mut words = build_high(3, low).to_vec();
     words.extend_from_slice(rest);
@@ -107,9 +101,6 @@ fn a_bcctr_or_bclr_after_an_mtmsrd_that_clears_sf_enters_the_low_word_of_its_tar
     assert_eq!(census(&msr_sf_ir(), bclr), [(LOW_SC, Some(75))]);
 }
 
-/// The stub builds 0x1_0000_3004 in r3, then runs `bctr` with a CTR that
-/// it loads, which can hold that address.
-///
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 #[test]
 fn a_bcctr_of_a_loaded_ctr_in_32_bit_mode_enters_the_low_word_of_a_built_constant() {
@@ -129,13 +120,12 @@ fn a_bcctr_of_a_loaded_ctr_in_32_bit_mode_enters_the_low_word_of_a_built_constan
     assert_eq!(census(&msr_sf_ir()), [(LOW_SC, Some(75))]);
 }
 
-/// The `bctr` of 0x1_0000_3004 is in the second stub. The switch stub
-/// ends with `b .`, or with a branch to the second stub. Code pointers
-/// name both stubs.
-///
 /// [PPC-Book1 p:25 s:2.4] The registers that `bclr` and `bcctr` alter are CTR and LR, so the MSR at the target is the MSR at the branch.
 #[test]
 fn only_a_bcctr_that_control_reaches_from_a_32_bit_switch_enters_the_low_word() {
+    // The `bctr` of 0x1_0000_3004 is in the second stub. The switch stub
+    // ends with `b .`, or with a branch to the second stub. Code pointers
+    // name both stubs.
     let census = |end: u32| {
         let rest = after_build_high(0x3004, &[word(PpuInstruction::Mtctr { rs: 3 }), bctr()]);
         let segments = [
@@ -155,15 +145,14 @@ fn only_a_bcctr_that_control_reaches_from_a_32_bit_switch_enters_the_low_word() 
     assert_eq!(census(to_other), [(LOW_SC, None)]);
 }
 
-/// An `rfid` with the SRR1 that `srr1` builds in r4 enters the second
-/// stub. With SRR1 = 0 the stub runs in real mode with SF at 0, and its
-/// `mtmsr` sets IR to 1 and keeps SF. A code pointer names the first
-/// stub.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` places the OR of SRR1 bits 0 and 1 into MSR\[SF\].
 /// [PPC-Book3 p:91 s:8.3] `mtmsr` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\] and leaves MSR bits 0:31 unchanged.
 #[test]
 fn an_mtmsr_after_a_real_mode_switch_with_sf_at_0_keeps_32_bit_mode() {
+    // An `rfid` with the SRR1 that `srr1` builds in r4 enters the second
+    // stub. With SRR1 = 0 the stub runs in real mode with SF at 0, and its
+    // `mtmsr` sets IR to 1 and keeps SF. A code pointer names the first
+    // stub.
     let census = |srr1: u32| {
         let switch = [
             word(PpuInstruction::Addis {
@@ -199,13 +188,10 @@ fn an_mtmsr_after_a_real_mode_switch_with_sf_at_0_keeps_32_bit_mode() {
     assert_eq!(census(lis_sf(4)), [(LOW_SC, Some(75))]);
 }
 
-/// The `rfid` takes SRR0 from a load and SRR1 from r5, which `msr`
-/// builds. The `bctr` of 0x1_0000_3004 is in the second stub. Code
-/// pointers name both stubs.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` places the OR of SRR1 bits 0 and 1 into MSR\[SF\].
 #[test]
 fn an_rfid_to_a_loaded_srr0_with_sf_at_0_lets_every_bcctr_enter_the_low_word() {
+    // The fixture loads SRR0 from memory so the scan cannot resolve the `rfid` target directly.
     let census = |msr: &[u32]| {
         let mut switch = vec![word(PpuInstruction::Ld {
             rt: 3,
@@ -227,13 +213,12 @@ fn an_rfid_to_a_loaded_srr0_with_sf_at_0_lets_every_bcctr_enter_the_low_word() {
     assert_eq!(census(&msr_sf_ir()), [(LOW_SC, Some(75))]);
 }
 
-/// A `bl` at 0x1_0000_3000 gives the return point 0x1_0000_3004. No
-/// `bclr` follows the `bl`, so no LR constant names that address.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 #[test]
 fn a_bclr_in_32_bit_mode_enters_the_low_word_of_a_return_point() {
+    // The `bl` at 0x1_0000_3000 sets LR to 0x1_0000_3004. The caller
+    // contains no `bclr` that uses this return address.
     let census = |msr: &[u32]| {
         let bl = word(PpuInstruction::B {
             offset: 8,
@@ -248,17 +233,16 @@ fn a_bclr_in_32_bit_mode_enters_the_low_word_of_a_return_point() {
     assert_eq!(census(&msr_sf_ir()), [(LOW_SC, Some(75))]);
 }
 
-/// A `bctr` in 32-bit mode enters the second stub at the low word of
-/// 0x1_0000_0000 | `low`, with r5 = 0. At 0x7004 that is the
-/// `mtmsrd r5,0`, which then clears IR, so the `ba` reaches the path
-/// past the window's `blr` in real mode. That path enters the window's
-/// `nop` with r11 = 76. At 0x7000 the stub sets r5 = `MSR_IR` first.
-/// Code pointers name both stubs.
-///
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\] and MSR\[SF\] to RS bit 0 | RS bit 1.
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 #[test]
 fn a_word_that_a_bcctr_in_32_bit_mode_enters_is_a_join_of_the_switch_scan() {
+    // A `bctr` in 32-bit mode enters the second stub at the low word of
+    // 0x1_0000_0000 | `low`, with r5 = 0. At 0x7004 that is the
+    // `mtmsrd r5,0`, which then clears IR, so the `ba` reaches the path
+    // past the window's `blr` in real mode. That path enters the window's
+    // `nop` with r11 = 76. At 0x7000 the stub sets r5 = `MSR_IR` first.
+    // Code pointers name both stubs.
     let census = |low: u16| {
         let mut rest = vec![li(5, 0)];
         rest.extend(after_build_high(

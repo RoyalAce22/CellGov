@@ -6,7 +6,6 @@ use super::hypercall_tests::li;
 use super::*;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_IR, SPR_SRR0, SPR_SRR1};
 
-/// The kernel address of the segment that [`mtmsrd_stub`] gives.
 const SECOND: u64 = OUTSIDE + 0x1000;
 
 /// The address of the `mtmsrd` in [`mtmsrd_stub`].
@@ -56,9 +55,6 @@ fn mtmsrd_stub() -> Segment {
     code(SECOND, &[msr_ir, mtmsrd(5, false), b])
 }
 
-/// SRR0 has bit 62 or 63 set and names the window's `nop`, which lies
-/// between its `li r11` and its `sc`.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches from SRR0 0:61 || 0b00 when SF = 1 in the new MSR, and from 32 zeros || SRR0 32:61 || 0b00 when SF = 0.
 #[test]
 fn an_rfid_outside_real_mode_to_srr0_with_low_bits_set_enters_its_word() {
@@ -72,17 +68,12 @@ fn an_rfid_outside_real_mode_to_srr0_with_low_bits_set_enters_its_word() {
     assert_eq!(site(76, rfid_ir_set(&[], WINDOW + 1)), [(SC, Some(75))]);
 }
 
-/// Stub A gives r5 = 0, then its `rfid` enters the `mtmsrd r5,0` at
-/// [`MTMSRD`] with IR at 1. The fall-through reaches the `mtmsrd` with
-/// r5 = MSR_IR, but from stub A the `mtmsrd` clears IR. Then the path
-/// past the window's `blr` runs in real mode, and its `ba` reaches the
-/// window's `nop` with r11 = 76. Code pointers name stub A and the stub
-/// at [`SECOND`].
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches from SRR0 0:61 || 0b00 when SF = 1 in the new MSR, and from 32 zeros || SRR0 32:61 || 0b00 when SF = 0.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\] and MSR\[SF\] to RS bit 0 | RS bit 1.
 #[test]
 fn an_rfid_outside_real_mode_to_srr0_with_low_bits_set_is_a_join_of_the_switch_scan() {
+    // The `rfid` entry reaches `mtmsrd` with r5 = 0. The fall-through
+    // reaches the same instruction with r5 = MSR_IR.
     let census = |srr0: u64| {
         let stub_a = rfid_ir_set(&[li(5, 0)], srr0);
         let named = pointers(&[OUTSIDE, SECOND]);

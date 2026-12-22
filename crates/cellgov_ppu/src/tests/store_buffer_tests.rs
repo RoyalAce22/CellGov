@@ -191,8 +191,6 @@ fn has_store_in_range_detects_overlap() {
 
 #[test]
 fn overlay_range_patches_only_overlapping_bytes() {
-    // Region holds 0x11..0x20; one buffered 4-byte store at
-    // 0x104 overrides bytes 4..8 of the 16-byte window.
     let mut buf = StoreBuffer::new();
     buf.insert(0x104, 4, 0xDEAD_BEEFu128).expect("staged");
     let mut out = [
@@ -217,8 +215,6 @@ fn overlay_range_later_store_wins_in_overlap() {
     buf.insert(0x102, 2, 0x2222u128).expect("staged"); // overlaps the upper half of the first
     let mut out = [0u8; 8];
     buf.overlay_range(0x100, &mut out);
-    // First store: 0x11 0x11 0x11 0x11 at offset 0..4.
-    // Second store: 0x22 0x22 at offset 2..4 -- overwrites.
     assert_eq!(out[0..4], [0x11, 0x11, 0x22, 0x22]);
     assert_eq!(out[4..8], [0, 0, 0, 0]);
 }
@@ -289,8 +285,6 @@ fn flush_places_a_conditional_entry_before_effects_emitted_after_it() {
     buf.insert(0x100, 4, 0xAABBCCDD).expect("staged");
     buf.insert_conditional(0x200, 4, 0x11223344, effects.len())
         .expect("staged");
-    // A later lwarx in the same block: pushed straight into the
-    // vector, after the conditional store's recorded slot.
     effects.push(acquire(0x300));
     buf.insert(0x300, 2, 0xEEFF).expect("staged");
 
@@ -353,11 +347,8 @@ fn flush_shifts_a_second_conditional_slot_by_the_first_group() {
 
 #[test]
 fn overlay_range_applies_conditional_entry() {
-    // Within a single step the context is frozen, so committed
-    // memory has not yet absorbed the `ConditionalStore`. The
-    // buffered conditional entry is the sole intra-step record
-    // of those bytes -- a vector load overlapping the range must
-    // see them.
+    // The frozen step has no committed copy of these bytes yet.
+    // The vector load gets those bytes only from the conditional entry.
     let mut buf = StoreBuffer::new();
     buf.insert_conditional(0x104, 4, 0xCAFE_BABE_u128, 0)
         .expect("staged");
@@ -370,29 +361,20 @@ fn overlay_range_applies_conditional_entry() {
 
 #[test]
 fn overlay_range_entry_starts_before_window_extends_in() {
-    // Store at 0xFE..0x102 -- straddles the low edge of a window
-    // anchored at 0x100. Only the bytes >= base must be applied.
     let mut buf = StoreBuffer::new();
     buf.insert(0xFE, 4, 0x1122_3344_u128).expect("staged");
     let mut out = [0xAAu8; 8];
     buf.overlay_range(0x100, &mut out);
-    // Entry value bytes (BE): 11 22 33 44 covering EAs FE FF 100 101.
-    // The window starts at 100, so only bytes 0x33 (EA 100) and
-    // 0x44 (EA 101) fall inside.
     assert_eq!(out[0..2], [0x33, 0x44]);
     assert_eq!(out[2..8], [0xAA; 6]);
 }
 
 #[test]
 fn overlay_range_entry_starts_in_window_extends_past_end() {
-    // Store at 0x106..0x10A -- straddles the high edge of the
-    // 8-byte window at 0x100..0x108. Only bytes < base_end apply.
     let mut buf = StoreBuffer::new();
     buf.insert(0x106, 4, 0xDEAD_BEEF_u128).expect("staged");
     let mut out = [0xAAu8; 8];
     buf.overlay_range(0x100, &mut out);
-    // Entry covers EAs 106 107 108 109 with bytes DE AD BE EF.
-    // Only EAs 106 and 107 are inside the window.
     assert_eq!(out[0..6], [0xAA; 6]);
     assert_eq!(out[6..8], [0xDE, 0xAD]);
 }

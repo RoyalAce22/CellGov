@@ -11,7 +11,6 @@ use cellgov_ps3_abi::hw::ppu::{VSCR_NJ, VSCR_SAT};
 use cellgov_sync::ReservedLine;
 use std::collections::BTreeSet;
 
-/// One bit of one lane.
 #[derive(Clone, Copy, Debug)]
 struct Flip {
     lane: usize,
@@ -26,7 +25,6 @@ fn flipped(base: &[u64; LANE_COUNT], flips: &[Flip]) -> [u64; LANE_COUNT] {
     out
 }
 
-/// Every bit of every lane.
 fn all_flips() -> Vec<Flip> {
     flips_over((0..LANE_COUNT).collect())
 }
@@ -51,7 +49,6 @@ fn pair_lanes() -> Vec<usize> {
     lanes
 }
 
-/// Every bit of each lane [`pair_lanes`] names.
 fn pair_flips() -> Vec<Flip> {
     flips_over(pair_lanes())
 }
@@ -221,8 +218,6 @@ fn bases() -> Vec<[u64; LANE_COUNT]> {
     }));
     out
 }
-
-// --- Part 1: the side conditions of the collision bound ---
 
 #[test]
 fn the_key_set_keeps_the_ends_of_the_table_it_replaced() {
@@ -396,8 +391,6 @@ fn lanes_place_each_field_at_its_index() {
     assert_eq!(LANE_COUNT, 138);
 }
 
-// --- Part 2: structural tests over every base ---
-
 #[test]
 fn every_single_bit_flip_changes_the_hash() {
     for (b, base) in bases().iter().enumerate() {
@@ -522,8 +515,6 @@ fn every_gpr_swap_of_a_state_changes_the_hash() {
     assert_eq!(swaps, 496);
 }
 
-// --- Part 3: structured shapes, pairwise ---
-
 fn assert_pairwise_distinct(mut hashes: Vec<u64>, what: &str) {
     let n = hashes.len();
     hashes.sort_unstable();
@@ -545,7 +536,6 @@ fn nearly_zero_vectors_over_the_pair_lanes_hash_pairwise_distinct() {
             hashes.push(finish(acc_i.wrapping_add(*dj)));
         }
     }
-    // 47 lanes of 64 bits.
     assert_eq!(hashes.len(), 1 + 3008 + 3008 * 3007 / 2);
     assert_pairwise_distinct(hashes, "vectors with at most two bits set");
 }
@@ -553,7 +543,6 @@ fn nearly_zero_vectors_over_the_pair_lanes_hash_pairwise_distinct() {
 #[test]
 fn counter_sequences_hash_pairwise_distinct() {
     const STEPS: u64 = 1 << 18;
-    // ctr counting, r3 counting, and lr counting from a nonzero base.
     let mut hashes = Vec::new();
     for (lane, start) in [(33, 0), (3, 1), (32, 0x1_0000_0000)] {
         let mut v = [0u64; LANE_COUNT];
@@ -565,8 +554,6 @@ fn counter_sequences_hash_pairwise_distinct() {
     hashes.push(hash(&[0u64; LANE_COUNT]));
     assert_pairwise_distinct(hashes, "counter sequences");
 }
-
-// --- The FNV-1a baseline ---
 
 /// The FNV-1a scheme's hash of the state that `l` describes; `l` holds
 /// only values a state can hold.
@@ -676,14 +663,14 @@ fn lane_states(l: &[u64; LANE_COUNT]) -> [cellgov_mem::Fnv1aHasher; 37] {
     out
 }
 
-/// FNV-1a's byte step `h = (h ^ byte) * P`, `P` odd, is a bijection of
-/// `h`. Two inputs that agree from lane `L + 1` on therefore hash equal
-/// exactly when their states after lane `L` are equal. Each flip compares
-/// the state after its last flipped lane with the base's. A reservation-tag
-/// flip changes the bytes that follow, so its pairs hash whole, and so does
-/// a fixed spread of the rest, which holds the comparison to the hash.
 #[test]
 fn fnv1a_baseline_separates_every_one_and_two_bit_flip() {
+    // FNV-1a's byte step `h = (h ^ byte) * P`, `P` odd, is a bijection of
+    // `h`. Two inputs that agree from lane `L + 1` on therefore hash equal
+    // exactly when their states after lane `L` are equal. Each flip compares
+    // the state after its last flipped lane with the base's. A reservation-tag
+    // flip changes the bytes that follow, so its pairs hash whole, and so does
+    // a fixed spread of the rest, which holds the comparison to the hash.
     let flips = state_flips();
     let (mut compared, mut whole) = (0usize, 0usize);
     for (b, base) in bases().iter().map(state_base).enumerate() {

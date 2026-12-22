@@ -32,7 +32,6 @@ const CLASSES: [(u64, Option<u8>); 10] = [
     (SNAN, None),
 ];
 
-/// CR field 5 and the FPSCR after `op` on `a` and `b`, from FPSCR `fpscr`.
 fn compare(op: Fp63Op, a: u64, b: u64, fpscr: u32) -> (u8, u32) {
     let mut s = PpuState::new();
     s.set_fpscr(fpscr);
@@ -117,7 +116,6 @@ fn a_compare_sets_fx_only_for_an_invalid_bit_that_was_clear() {
     );
 }
 
-/// FRT and the FPSCR after `op` on FRA `a`, FRB `b` and FRC `c`, from FPSCR `fpscr`.
 fn select_or_move(op: Fp63Op, a: u64, b: u64, c: u64, fpscr: u32) -> (u64, u32) {
     let mut s = PpuState::new();
     s.set_fpscr(fpscr);

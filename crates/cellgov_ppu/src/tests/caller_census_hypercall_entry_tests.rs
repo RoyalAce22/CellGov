@@ -13,7 +13,6 @@ use cellgov_ps3_abi::hw::ppc_isa::PPC_SC_1;
 /// interrupt vectors.
 const CODE: u64 = KERNEL + 0x1_0000;
 
-/// The address where the tests put a second segment.
 const OTHER: u64 = KERNEL + 0x2_0000;
 
 /// One PT_LOAD segment of a test ELF, whose memory size is its file size.
@@ -57,7 +56,6 @@ pub(super) fn pointers(targets: &[u64]) -> Segment {
     )
 }
 
-/// A writable data segment at `vaddr` that holds one doubleword.
 fn data(vaddr: u64, doubleword: u64) -> Segment {
     Segment {
         vaddr,
@@ -111,7 +109,6 @@ pub(super) fn word(instruction: PpuInstruction) -> u32 {
     encode(&instruction).expect("the instruction encodes")
 }
 
-/// `b` at `from` to `to`.
 fn b_to(from: u64, to: u64) -> u32 {
     let offset = i32::try_from(to.wrapping_sub(from).cast_signed()).expect("in reach");
     word(PpuInstruction::B {
@@ -173,9 +170,7 @@ fn a_word_a_data_doubleword_names_after_the_load_leaves_the_site_unresolved() {
     assert_eq!(naming(CODE + 4), [(CODE + 8, None)]);
 }
 
-/// The code builds the address with `lis`, `ori`, `sldi`, `oris` and
-/// `ori`, as the kernel does before an `rfid`
-/// [OFW-4.93 lv2_kernel a:0x8000000000000320-0x8000000000000338].
+/// [OFW-4.93 lv2_kernel a:0x8000000000000320-0x8000000000000338] The kernel builds an address with `lis`, `ori`, `sldi`, `oris` and `ori` before `rfid`.
 #[test]
 fn a_word_the_code_builds_the_address_of_leaves_the_site_unresolved() {
     let building = |low: u16| {
@@ -221,9 +216,7 @@ fn a_word_the_code_builds_the_address_of_leaves_the_site_unresolved() {
     assert_eq!(building(0x20), [(CODE + 0x24, None)]);
 }
 
-/// The relative jump table follows its `bctr`, and each entry is an
-/// offset from the table's start
-/// [OFW-4.93 lv2_kernel a:0x8000000000019b7c-0x8000000000019ba0].
+/// [OFW-4.93 lv2_kernel a:0x8000000000019b7c-0x8000000000019ba0] The jump table holds signed 32-bit offsets from its start.
 #[test]
 fn a_jump_table_target_after_the_load_leaves_the_site_unresolved() {
     let table = |target: u64| {
@@ -245,13 +238,12 @@ fn a_jump_table_target_after_the_load_leaves_the_site_unresolved() {
     assert_eq!(table(CODE + 0x10), [(CODE + 0x14, None)]);
 }
 
-/// The interrupt vectors lie at real addresses 0x100 up to 0x3000
-/// [PPC-Book3 p:31 s:4.2.7]. An interrupt enters only the first word of
-/// a vector, at the address that Table 9-3 gives
-/// [CBE-Handbook p:245 s:9.5]. The walk of a `window` at `base` visits
-/// the words at `base + 4` and `base + 8`.
+/// [PPC-Book3 p:31 s:4.2.7] Fixed interrupt vectors occupy part of the real page at address zero, after the first 256 bytes.
+/// [CBE-Handbook p:245 s:9.5] Table 9-3 lists the PPE interrupt vectors. It reserves offsets outside the list.
 #[test]
 fn a_window_word_at_the_first_word_of_an_interrupt_vector_leaves_the_site_unresolved() {
+    // The case at 0xF8 places `sc` at the vector at 0x100. The cases near
+    // 0x3000 check that reaching that address leaves the call resolved.
     let at = |base: u64| ordinals(0, &[code(KERNEL + base, &window())]);
     assert_eq!(at(0xF4), [(KERNEL + 0xFC, Some(74))], "0xF8 and 0xFC");
     assert_eq!(at(0xF8), [(KERNEL + 0x100, None)], "0x100");

@@ -967,10 +967,13 @@ hw.ppu_branch.msr_on_a_mode_switch.3	topic:hw.ppu_branch.msr_on_a_mode_switch
 hw.ppu_branch.msr_on_a_mode_switch.3	unit:ppu_branch
 hw.ppu_branch.msr_on_a_mode_switch.4	topic:hw.ppu_branch.msr_on_a_mode_switch
 hw.ppu_branch.msr_on_a_mode_switch.4	unit:ppu_branch
+hw.ppu_branch.mtmsr_preserves_high_word	unit:ppu_branch
 hw.ppu_branch.offset_real_mode.1	topic:hw.ppu_branch.offset_real_mode
 hw.ppu_branch.offset_real_mode.1	unit:ppu_branch
+hw.ppu_branch.or_medium_priority_hint	unit:ppu_branch
 hw.ppu_branch.real_addressing_mode.1	topic:hw.ppu_branch.real_addressing_mode
 hw.ppu_branch.real_addressing_mode.1	unit:ppu_branch
+hw.ppu_branch.system_call_interrupt_entry	unit:ppu_branch
 hw.ppu_interrupt.interrupt_priority.1	topic:hw.ppu_interrupt.interrupt_priority
 hw.ppu_interrupt.interrupt_priority.1	unit:ppu_interrupt
 hw.ppu_interrupt.interrupt_priority.2	topic:hw.ppu_interrupt.interrupt_priority
@@ -9943,3 +9946,5 @@ lv1.uart.write_virtual_uart.8	topic:lv1.uart
 lv1.uart.write_virtual_uart.9	hcall:write_virtual_uart
 lv1.uart.write_virtual_uart.9	image:lv1
 lv1.uart.write_virtual_uart.9	topic:lv1.uart
+lv2.ppu.descriptor_call_layout	image:lv2_kernel
+lv2.ppu.descriptor_call_layout	unit:ppu

@@ -15,19 +15,16 @@ use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, MSR_IR, MSR_SF, SPR_SRR0, SPR_
 /// the mode.
 const TOC_IR: u64 = MSR_SF | 0x1000 | MSR_IR;
 
-/// The first word of the routine that the function calls.
 const LEAF: u64 = OUTSIDE + 0x200;
 
 /// The word that only the function's `rfid` enters.
 const ENTERED: u64 = OUTSIDE + 0x100;
 
-/// The first word of a function that runs only `blr`.
 const RETURNS: u64 = OUTSIDE + 0x300;
 
 /// An address that no segment holds.
 const NOWHERE: u64 = OUTSIDE + 0x10_0000;
 
-/// `li r3,MSR_IR|MSR_DR`, the mask of the bits that `andc` clears.
 fn mask() -> u32 {
     li(3, i16::try_from(MSR_IR | MSR_DR).expect("low MSR bits"))
 }
@@ -38,7 +35,6 @@ fn cleared_msr() -> [u32; 2] {
     [mfmsr(2), andc(2, 2, 3)]
 }
 
-/// A branch at `from` to `to`, which links when `link` is set.
 fn branch(from: u64, to: u64, link: bool) -> u32 {
     word(PpuInstruction::B {
         offset: i32::try_from(to.wrapping_sub(from).cast_signed()).expect("a near branch"),
@@ -53,11 +49,8 @@ fn switch_then_past(at: u64) -> [u32; 2] {
     [mtmsrd(2, false), branch(at + 4, SC + 8, false)]
 }
 
-/// The window's site, with a function at [`OUTSIDE`] that runs
-/// `li r3,MSR_IR|MSR_DR; bl to; mtmsrd r2` and then branches to the path
-/// past the window's `blr`. The routine at [`LEAF`] runs `leaf`.
-///
-/// A descriptor with the TOC [`TOC_IR`] names [`OUTSIDE`].
+/// A descriptor seeds r2 with `TOC_IR`. The caller then uses r2 as the
+/// MSR source, so any change to r2 can affect the mode of its successor.
 fn call_site(to: u64, leaf: &[u32]) -> Vec<(u64, Option<u16>)> {
     let mut words = vec![mask(), branch(OUTSIDE + 4, to, true)];
     words.extend(switch_then_past(OUTSIDE + 8));
@@ -74,11 +67,6 @@ fn call_site(to: u64, leaf: &[u32]) -> Vec<(u64, Option<u16>)> {
     ordinals(0, &segments)
 }
 
-/// The routine writes the MSR with MSR\[IR\] cleared into r2 and returns,
-/// so r2 holds that MSR at the return point, and its `mtmsrd` puts its
-/// successor in real mode. The TOC sets MSR\[IR\], and r2 does not hold
-/// it.
-///
 /// [PPC-Book3 p:23 s:3.4] `mfmsr` places the MSR into RT.
 /// [PPC-Book1 p:68 s:3.3.11] `andc` ANDs RS with the complement of RB and places the result into RA.
 /// [PPC-Book1 p:24 s:2.4] The registers that a branch can alter are CTR and LR.
@@ -89,9 +77,6 @@ fn an_mtmsrd_of_r2_after_a_call_to_a_routine_that_writes_r2_puts_its_successor_i
     assert_eq!(call_site(LEAF, &leaf), [(SC, None)]);
 }
 
-/// The routine does not write r2, so r2 holds the TOC at the return
-/// point. The TOC sets MSR\[IR\], so the `mtmsrd` keeps the mode.
-///
 /// [PPC-Book1 p:24 s:2.4] The registers that a branch can alter are CTR and LR.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
 #[test]
@@ -99,9 +84,6 @@ fn an_mtmsrd_of_the_toc_in_r2_after_a_call_to_a_routine_that_keeps_r2_keeps_the_
     assert_eq!(call_site(LEAF, &[li(4, 0), PPC_BLR]), [(SC, Some(75))]);
 }
 
-/// No segment holds the routine, so it can leave any value in r2, and
-/// the `mtmsrd` can put its successor in real mode.
-///
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
 #[test]
 fn an_mtmsrd_of_r2_after_a_call_to_an_address_outside_the_code_puts_its_successor_in_real_mode() {
@@ -147,10 +129,6 @@ fn rfid_site(words: &[u32]) -> Vec<(u64, Option<u16>)> {
     ordinals(0, &segments)
 }
 
-/// The `rfid` runs after `mfmsr` gives r2 the MSR with MSR\[IR\] cleared,
-/// so r2 holds that MSR at the entered word, and its `mtmsrd` puts its
-/// successor in real mode.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
 #[test]
@@ -160,9 +138,6 @@ fn an_mtmsrd_of_an_msr_cleared_in_r2_before_an_rfid_puts_the_entered_words_succe
     assert_eq!(rfid_site(&built), [(SC, None)]);
 }
 
-/// No word before the `rfid` writes r2, so r2 holds the TOC at the
-/// entered word, and the `mtmsrd` keeps the mode.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
 #[test]
@@ -193,10 +168,6 @@ fn register_call_site(copy: u32, call: u32) -> Vec<(u64, Option<u16>)> {
     ordinals(0, &segments)
 }
 
-/// No segment holds the routine that the `bcctrl` or the `bclrl` calls,
-/// so it can leave any value in r2, and the `mtmsrd` can put its
-/// successor in real mode.
-///
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00, and `bcctr` reaches CTR0:61 || 0b00.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
 #[test]

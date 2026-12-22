@@ -10,10 +10,8 @@ use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_IR, SPR_SRR0, SPR_SRR1};
 /// The address of a window below 4 GiB: `li r11,75; nop; sc; blr`.
 const LOW_WINDOW: u64 = 0x3000;
 
-/// The address of the low window's `sc`.
 const LOW_SC: u64 = LOW_WINDOW + 8;
 
-/// The address of the segment that [`low_mtmsrd_stub`] gives.
 const LOW_STUB: u64 = 0x6000;
 
 /// `li r3,1; rldicr r3,r3,32,31; ori r3,r3,low`: 0x1_0000_0000 | `low`
@@ -67,10 +65,6 @@ fn low_mtmsrd_stub() -> Segment {
     code(LOW_STUB, &[msr_ir, mtmsrd(5, false), ba])
 }
 
-/// SRR0 names the low window's `nop` in its low word, and SRR1 keeps IR
-/// at 1. With SF at 0 the `rfid` enters the `nop`, which lies between
-/// the `li r11` and the `sc`. A code pointer names the stub.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches from SRR0 0:61 || 0b00 when SF = 1 in the new MSR, and from 32 zeros || SRR0 32:61 || 0b00 when SF = 0.
 #[test]
 fn an_rfid_outside_real_mode_with_sf_at_0_enters_the_low_word_of_srr0() {
@@ -85,20 +79,12 @@ fn an_rfid_outside_real_mode_with_sf_at_0_enters_the_low_word_of_srr0() {
     assert_eq!(census(0x3004, &sf_ir), [(LOW_SC, Some(75))]);
 }
 
-/// The `mtmsrd r5,0` of [`low_mtmsrd_stub`] is a join of two paths:
-///
-/// - the fall-through, with r5 = `MSR_IR`;
-/// - the `rfid` of stub A, with SF at 0, IR at 1 and r5 = 0.
-///
-/// On the second path the `mtmsrd` clears IR. The `ba` then runs in real
-/// mode and reaches the path past the window's `blr`, which enters the
-/// window's `nop` with r11 = 76. Code pointers name stub A and the stub
-/// at [`LOW_STUB`].
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches from SRR0 0:61 || 0b00 when SF = 1 in the new MSR, and from 32 zeros || SRR0 32:61 || 0b00 when SF = 0.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\] and MSR\[SF\] to RS bit 0 | RS bit 1.
 #[test]
 fn an_rfid_outside_real_mode_with_sf_at_0_is_a_join_of_the_switch_scan() {
+    // The `rfid` entry reaches `mtmsrd` with r5 = 0. The fall-through
+    // reaches the same instruction with r5 = MSR_IR.
     let census = |low: u16| {
         let stub_a = rfid_high(&[li(5, 0)], low, &srr1_ir());
         let named = pointers(&[OUTSIDE, LOW_STUB]);

@@ -1,6 +1,5 @@
 use super::*;
 
-/// An instruction that falls through and branches nowhere.
 fn plain() -> Option<PpuInstruction> {
     Some(PpuInstruction::Or {
         ra: 29,

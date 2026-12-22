@@ -57,9 +57,9 @@ fn an_effective_entry_that_runs_one_byte_past_the_top_is_refused() {
     assert!(buf.is_empty());
 }
 
-/// A flush gives no `ByteRange` for the last byte of the address space.
 #[test]
 fn a_store_or_conditional_store_that_reaches_the_last_byte_is_refused() {
+    // A flush gives no `ByteRange` for the last byte of the address space.
     let mut buf = StoreBuffer::new();
     let refused = Err(StoreRefusal::AddressWraps {
         addr: u64::MAX - 3,
@@ -71,10 +71,10 @@ fn a_store_or_conditional_store_that_reaches_the_last_byte_is_refused() {
     assert_eq!(buf.insert(u64::MAX - 4, 4, 0), Ok(()));
 }
 
-// A debug build panics on the zero width at the width assertion.
 #[cfg(not(debug_assertions))]
 #[test]
 fn a_zero_width_entry_at_0_forwards_and_overlays_nothing() {
+    // A debug build panics on the zero width at the width assertion.
     let mut buf = StoreBuffer::new();
     buf.insert(0x1000, 4, 0xAABB_CCDD).unwrap();
     buf.insert(0, 0, 0).unwrap();
@@ -97,9 +97,6 @@ fn an_overlay_window_that_wraps_takes_the_entries_on_both_sides_of_0() {
 
 #[test]
 fn a_flush_publishes_each_entry_at_its_pieces_and_each_conditional_store_at_its_slot() {
-    // A conditional store follows each of the plain stores at 0x100 and
-    // 0x300, and each conditional store ran after one more read intent.
-    // A third plain store follows the last conditional store.
     let mut buf = StoreBuffer::new();
     buf.stage_effective(0x100, 4, 0x1122_3344, None).unwrap();
     buf.stage_effective(0x200, 4, 0x55, Some(1)).unwrap();
@@ -107,8 +104,6 @@ fn a_flush_publishes_each_entry_at_its_pieces_and_each_conditional_store_at_its_
     buf.stage_effective(0x400, 4, 0x66, Some(2)).unwrap();
     buf.stage_effective(0x500, 4, 0x99AA_BBCC, None).unwrap();
     let mut effects = vec![read_at(0xA0), read_at(0xA1), read_at(0xA2)];
-    // Each plain store splits after its second byte; each piece moves up
-    // by 0x1000.
     buf.flush_pieces(&mut effects, UnitId::new(0), |addr, len| {
         if len == 4 && addr % 0x200 == 0x100 {
             vec![(addr + 0x1000, 0, 2), (addr + 0x1002, 2, 2)]

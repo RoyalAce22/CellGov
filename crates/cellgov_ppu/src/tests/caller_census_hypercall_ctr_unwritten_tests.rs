@@ -8,10 +8,8 @@ use cellgov_ps3_abi::hw::ppc_isa::PPC_BLR;
 /// path there.
 const ROUTINE: u64 = KERNEL + 0x7000;
 
-/// Every site unresolved.
 const LOST: [(u64, Option<u16>); 2] = [(SC, None), (QUIET_SC, None)];
 
-/// Both sites resolved, as the windows load them.
 const RESOLVED: [(u64, Option<u16>); 2] = [(SC, Some(75)), (QUIET_SC, Some(77))];
 
 /// The ordinals of the two windows, with `segments` and the path past
@@ -70,9 +68,6 @@ fn round_trip_r5() -> [u32; 2] {
     ]
 }
 
-/// The `bdnz` leaves CTR at the loaded value less 1 on its taken path,
-/// which the scan cannot prove.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 #[test]
 fn a_real_mode_bctr_after_a_bdnz_of_a_loaded_ctr_leaves_every_site_unresolved() {
@@ -81,18 +76,15 @@ fn a_real_mode_bctr_after_a_bdnz_of_a_loaded_ctr_leaves_every_site_unresolved() 
     assert_eq!(sites(behind_vector(&words)), LOST);
 }
 
-/// With no decrement, the loaded CTR is a value that the bound takes to
-/// hold a named address.
 #[test]
 fn a_real_mode_bctr_of_a_loaded_ctr_keeps_both_sites_resolved() {
+    // With no decrement, the loaded CTR is a value that the bound takes to
+    // hold a named address.
     let mut words = loaded_ctr().to_vec();
     words.extend([NOP, bctr()]);
     assert_eq!(sites(behind_vector(&words)), RESOLVED);
 }
 
-/// An interrupt enters the vector with a CTR that no word of the scan
-/// writes, and the `bdnz` decrements it.
-///
 /// [PPC-Book3 p:62 s:5.4] An interrupt sets MSR bits IR and DR to 0.
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 #[test]
@@ -100,9 +92,6 @@ fn a_real_mode_bctr_after_a_bdnz_of_the_ctr_at_an_interrupt_vector_leaves_every_
     assert_eq!(sites([code(VECTOR, &[bdnz_next(), bctr()])]), LOST);
 }
 
-/// The vector calls a routine outside the vectors, which decrements the
-/// CTR that it starts with.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 #[test]
@@ -120,9 +109,6 @@ fn a_real_mode_bctr_after_a_bdnz_of_the_ctr_at_a_call_target_leaves_every_site_u
     assert_eq!(sites(segments), LOST);
 }
 
-/// The vector's `bctr` reaches the real address of [`ROUTINE`], which
-/// decrements the CTR that it starts with.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 #[test]
@@ -149,22 +135,18 @@ fn a_real_mode_bctr_after_a_bdnz_of_the_ctr_at_an_indirect_target_leaves_every_s
     assert_eq!(sites(segments), LOST);
 }
 
-/// The flow records no copy in r5 for a loaded CTR, so the `mtctr r5`
-/// copies a value that no word of the scan writes.
-///
 /// [PPC-Book1 p:82 s:3.3.13] `mfctr`, a form of `mfspr`, copies CTR into RT.
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr`, forms of `mtspr`, copy RS into LR or CTR.
 #[test]
 fn a_real_mode_bctr_of_a_copy_of_a_loaded_ctr_keeps_both_sites_resolved() {
+    // The flow records no copy in r5 for a loaded CTR, so the `mtctr r5`
+    // copies a value that no word of the scan writes.
     let mut words = loaded_ctr().to_vec();
     words.extend(round_trip_r5());
     words.push(bctr());
     assert_eq!(sites(behind_vector(&words)), RESOLVED);
 }
 
-/// The copy of the decremented CTR is a value that the scan cannot
-/// prove, and the `mtctr` puts it back into CTR.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 /// [PPC-Book1 p:82 s:3.3.13] `mfctr`, a form of `mfspr`, copies CTR into RT.
 #[test]

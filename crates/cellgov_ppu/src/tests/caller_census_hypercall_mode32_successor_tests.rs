@@ -11,13 +11,11 @@ const STUB: u64 = 0x1_0000_6000;
 /// The address of the window below 4 GiB: `li r11,75; nop; nop; sc`.
 const WINDOW: u64 = 0x6000;
 
-/// The window's `sc`.
 const SC: u64 = WINDOW + 12;
 
 /// The address of a window that no path enters: `li r11,77; sc`.
 const QUIET: u64 = 0x5100;
 
-/// `b .`: a branch to itself.
 fn spin() -> u32 {
     word(PpuInstruction::B {
         offset: 0,

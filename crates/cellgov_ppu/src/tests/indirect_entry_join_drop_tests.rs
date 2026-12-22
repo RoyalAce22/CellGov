@@ -69,7 +69,6 @@ fn drops_of(words: Vec<u32>, bounds: &Bounds, counting: bool) -> Vec<(usize, Joi
     .drops()
 }
 
-/// The counted drops of one `JoinFlow` run.
 fn drops(words: Vec<u32>, bounds: &Bounds) -> Vec<(usize, JoinDrop)> {
     drops_of(words, bounds, true)
 }
@@ -93,8 +92,6 @@ fn a_flow_that_does_not_count_gives_the_same_drops_with_no_count() {
     assert_eq!(found, counted);
 }
 
-/// The drop of r3 at the only join word, the `mtctr` after `count`
-/// paths.
 fn r3_drop(count: u16, brought: Option<usize>) -> (usize, JoinDrop) {
     let join = BASE + 4 * 3 * u64::from(count);
     let register = JoinRegister::Gpr(3);
@@ -146,7 +143,6 @@ fn a_raise_takes_the_count_or_double_the_bound_up_to_the_raised_limit_and_skips_
     // Twice 40 is past the raised limit, so the bound stops at 64.
     assert!(fresh.raise(once(&origins), &[r3_drop(0, Some(41))]));
     assert_eq!(fresh.bound(0, r3), 64);
-    // A count at the bound raises nothing.
     assert!(!fresh.raise(once(&origins), &[r3_drop(0, Some(64))]));
     assert_eq!(fresh.bound(0, r3), 64);
 }

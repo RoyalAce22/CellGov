@@ -16,13 +16,11 @@ use cellgov_ps3_abi::lv1::dispatch::{HRFID_EARLY_LR, HRFID_LR};
 /// the mode.
 const TOC_IR: u64 = MSR_SF | 0x1000 | MSR_IR;
 
-/// The first word of the routine that the function calls.
 const LEAF: u64 = OUTSIDE + 0x200;
 
 /// A kernel address that no segment holds, at any of its real addresses.
 const UNHELD: u64 = OUTSIDE + 0x1200;
 
-/// The low address that the window's `ba` branches to.
 const BA_TARGET: u64 = 0x3004;
 
 /// A segment at the low address of the window's `ba` that runs `b .`.
@@ -75,8 +73,6 @@ fn call_site(leaf: &[u32]) -> Vec<(u64, Option<u16>)> {
     call_site_with(leaf, &[])
 }
 
-/// The site of [`call_site`], with `functions` also named by descriptors
-/// with the TOC [`TOC_IR`].
 fn call_site_with(leaf: &[u32], functions: &[u64]) -> Vec<(u64, Option<u16>)> {
     let words = [
         mask(),
@@ -134,9 +130,6 @@ fn an_mtmsrd_of_r2_after_a_call_to_a_routine_with_a_conditional_branch_out_of_th
     assert_eq!(call_site(&[bc(0b01100, offset), PPC_BLR]), [(SC, None)]);
 }
 
-/// A case of a routine that ends in a `bcctr`: its name, the routine's
-/// words, the other functions that descriptors name, and the site's
-/// number.
 type BctrRow<'a> = (&'a str, Vec<u32>, &'a [u64], Option<u16>);
 
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
@@ -219,11 +212,8 @@ fn an_mtmsrd_of_r2_after_a_call_to_a_routine_that_runs_sc_can_enter_real_mode() 
     assert_eq!(call_site(&[sc, PPC_BLR]), [(SC, None)]);
 }
 
-/// The word at [`BRANCHED`], which a function with r2 at the TOC
-/// branches to.
 const BRANCHED: u64 = OUTSIDE + 0x2000;
 
-/// The function that branches to [`BRANCHED`].
 const CLEAN: u64 = OUTSIDE + 0x2100;
 
 /// The window's site, with a function at [`OUTSIDE`] that runs `words`

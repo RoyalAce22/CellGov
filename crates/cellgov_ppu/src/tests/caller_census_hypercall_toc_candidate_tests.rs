@@ -7,17 +7,13 @@ use cellgov_ps3_abi::hw::ppc_isa::{PPC_BLR, PPC_SC_1};
 /// vectors.
 const CODE: u64 = KERNEL + 0x1_0000;
 
-/// The address of the data segment that holds the descriptors.
 const DATA: u64 = KERNEL + 0x2_0000;
 
 /// The TOC of the first function. No file byte lies at it.
 const TOC: u64 = DATA + 0x8000;
 
-/// The address of the site's `li r11`.
 const LOAD: u64 = CODE + 24;
 
-/// The bytes of a function descriptor for the word at `entry` with the
-/// TOC `toc`.
 fn descriptor(entry: u64, toc: u64) -> Vec<u8> {
     [entry, toc, 0]
         .iter()

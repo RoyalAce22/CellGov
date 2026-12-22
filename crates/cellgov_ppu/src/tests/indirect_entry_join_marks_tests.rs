@@ -4,8 +4,6 @@ use super::constants::{Constants, Marks, Value};
 use super::lost::Origins;
 use cellgov_ps3_abi::hw::ppu_supervisor::{SPR_HSRR0, SPR_HSRR1, SPR_SRR0, SPR_SRR1};
 
-/// `mtspr spr,rs`.
-///
 /// [PPC-Book3 p:19 s:3.4] `mtspr` is primary opcode 31 with extended opcode 467, RS in bits 6:10 and the SPR number in bits 11:20 with its halves swapped.
 fn mtspr(spr: u16, rs: u8) -> u32 {
     let spr = u32::from(spr);
@@ -56,7 +54,6 @@ fn a_join_takes_each_mark_that_the_path_brings() {
     assert!(!joined.lr_unheld);
 }
 
-/// A path with a lost r3 and no other mark.
 fn lost_r3() -> Constants {
     let mut path = Constants::default();
     path.marks.lost_gprs.set(3, Some(Origins::of(7)));

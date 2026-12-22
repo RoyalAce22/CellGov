@@ -3,8 +3,6 @@ use super::*;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_NOP;
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_IR;
 
-/// `mtspr spr,rs`.
-///
 /// [PPC-Book3 p:19 s:3.4] `mtspr` is primary opcode 31 with extended opcode 467, RS in bits 6:10 and the SPR number in bits 11:20 with its halves swapped.
 pub(super) fn mtspr(spr: u16, rs: u8) -> u32 {
     let spr = u32::from(spr);
@@ -34,7 +32,6 @@ fn blr() -> u32 {
     })
 }
 
-/// A `b` or a `bl` to the word `words` words after it.
 pub(super) fn b(words: i32, link: bool) -> u32 {
     word(PpuInstruction::B {
         offset: 4 * words,
@@ -84,9 +81,6 @@ pub(super) fn lost_targets(words: &[u32]) -> BTreeSet<u64> {
         .lost_targets
 }
 
-/// The `bctr` takes the lost SRR0 to the stub, whose `rfid` then fetches
-/// from it.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00 and alters only CTR and LR.
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0 under the new MSR.
 #[test]
@@ -113,18 +107,12 @@ fn an_rfid_that_a_bctr_reaches_after_a_lost_srr0_write_is_lost() {
     assert_eq!(lost_targets(&words), BTreeSet::from([at(10)]));
 }
 
-/// `mfspr rt,spr`.
-///
 /// [PPC-Book3 p:21 s:3.4] `mfspr` is primary opcode 31 with extended opcode 339, and it places the SPR that its SPR field names into RT.
 pub(super) fn mfspr(rt: u8, spr: u16) -> u32 {
     let spr = u32::from(spr);
     (31 << 26) | (u32::from(rt) << 21) | ((spr & 0x1F) << 16) | ((spr >> 5) << 11) | (339 << 1)
 }
 
-/// The first `rfid` takes the lost SRR1 to the stub that its constant
-/// SRR0 names. The stub copies SRR1 into SRR0, so its `rfid` fetches
-/// from a lost SRR0.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` alters only MSR, and fetches the next instruction from SRR0 under the new MSR.
 #[test]
 fn an_rfid_that_an_rfid_enters_with_a_lost_srr1_is_lost_after_a_copy_of_srr1_into_srr0() {
@@ -151,10 +139,6 @@ fn an_rfid_that_an_rfid_enters_with_a_lost_srr1_is_lost_after_a_copy_of_srr1_int
     assert_eq!(lost_targets(&words), BTreeSet::from([at(11)]));
 }
 
-/// The routine writes a lost SRR0 and returns, and the caller's `rfid`
-/// fetches from it. The caller writes SRR0 from a constant before the
-/// call, so SRR0 has no lost mark on the caller's path.
-///
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00 and alters only CTR and LR.
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0 under the new MSR.
 #[test]
@@ -171,10 +155,6 @@ fn an_rfid_after_a_call_whose_routine_writes_a_lost_srr0_is_lost() {
     assert_eq!(lost_targets(&words), BTreeSet::from([at(4)]));
 }
 
-/// The case above with the call at the last word of one code segment and
-/// the `mtspr` to SRR1 at the first word of the next one. The routine
-/// returns across the segment boundary.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0 under the new MSR.
 #[test]
@@ -198,9 +178,6 @@ fn an_rfid_after_a_call_at_the_last_word_of_a_segment_whose_routine_writes_a_los
     assert_eq!(lost, BTreeSet::from([at(4)]));
 }
 
-/// The caller writes a lost SRR0 and calls a routine whose `rfid`
-/// fetches from it.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR.
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0 under the new MSR.
 #[test]
@@ -285,9 +262,6 @@ fn carried_drop() -> IndirectBound {
     indirect_entries(&[], &files, &code).expect("the code has no jump table")
 }
 
-/// The carried mark keeps the origin of its drop, so the bound of the
-/// join rises. The join then keeps each window address, and its `addi`
-/// names the second word of each window.
 #[test]
 fn a_lost_srr0_that_a_bctr_carries_raises_the_bound_of_its_drop() {
     let bound = carried_drop();

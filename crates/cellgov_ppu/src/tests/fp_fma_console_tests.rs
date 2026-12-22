@@ -5,7 +5,6 @@
 use super::fp_status_console_tests::{cases, run, Fp};
 use crate::instruction::ops::{Fp59Op, Fp63Op};
 
-/// The operation numbers of the multiply-add probes.
 fn fma_op(op: u32) -> Fp {
     match op {
         6 => Fp::D(Fp63Op::Fmadd),
@@ -20,8 +19,6 @@ fn fma_op(op: u32) -> Fp {
     }
 }
 
-/// Asserts that CellGov gives the FRT and FPSCR words of each of the
-/// `count` cases of `probe`'s capture.
 fn assert_matches_console(probe: &str, count: usize) {
     let mut differ = Vec::new();
     let all = cases(probe, count);

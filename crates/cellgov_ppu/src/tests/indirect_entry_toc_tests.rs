@@ -4,7 +4,6 @@ use super::tests::{at, word};
 use super::*;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_NOP;
 
-/// The address of the data segment that holds the descriptors.
 pub(super) const DATA: u64 = 0x2_0000;
 
 /// The TOC of the descriptors. No file byte lies at it.
@@ -38,7 +37,6 @@ pub(super) fn build_from_toc(target: u64, toc: u64) -> [u32; 2] {
     ]
 }
 
-/// The bytes of one function descriptor.
 pub(super) fn descriptor_bytes(entry: u64, toc: u64, environment: u64) -> Vec<u8> {
     [entry, toc, environment]
         .iter()
@@ -90,8 +88,6 @@ fn a_code_address_built_from_the_toc_that_a_descriptor_gives_is_named() {
 
 #[test]
 fn a_code_address_built_from_the_toc_of_a_descriptor_in_an_unaligned_segment_is_named() {
-    // The segment starts one byte past a word, so its first word-aligned
-    // address is three bytes in.
     let mut data = vec![0u8; 3];
     data.extend(descriptor_bytes(at(0), TOC, 0));
     assert_eq!(

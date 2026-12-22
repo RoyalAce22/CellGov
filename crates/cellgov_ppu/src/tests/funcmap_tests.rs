@@ -126,7 +126,6 @@ fn entry_opd_plus_contiguous_run_yields_exact_spans() {
     data[0x10..0x18].copy_from_slice(&descriptor(0x10000, TOC));
     data[0x18..0x20].copy_from_slice(&descriptor(0x10010, TOC));
     data[0x20..0x28].copy_from_slice(&descriptor(0x10020, TOC));
-    // e_entry names the middle descriptor.
     let elf = two_seg_elf(DATA_BASE + 0x18, data);
 
     let map = build(&elf).unwrap();
@@ -140,7 +139,6 @@ fn entry_opd_plus_contiguous_run_yields_exact_spans() {
 
     assert_eq!(map.functions[1].name, FunctionName::Known("entry"));
     assert_eq!(map.functions[1].origin, FunctionOrigin::EntryOpd);
-    // Neighbors come from the scan.
     assert_eq!(map.functions[0].origin, FunctionOrigin::OpdScan);
     assert_eq!(map.functions[0].name, FunctionName::Synthetic);
     assert_eq!(map.functions[2].origin, FunctionOrigin::OpdScan);
@@ -171,13 +169,11 @@ fn synthetic_name_renders_sub_prefix() {
 fn toc_zero_descriptor_rejects() {
     let mut data = vec![0u8; 0x28];
     data[0x10..0x18].copy_from_slice(&descriptor(0x10000, TOC));
-    // Corrupt neighbor: toc == 0 must not become a function.
     data[0x18..0x20].copy_from_slice(&descriptor(0x10010, 0));
     let elf = two_seg_elf(DATA_BASE + 0x10, data);
     let map = build(&elf).unwrap();
     assert_eq!(map.functions.len(), 1);
     assert_eq!(map.functions[0].start, 0x10000);
-    // The single function spans to the text segment end.
     assert_eq!(map.functions[0].end, 0x10040);
 }
 
@@ -185,9 +181,7 @@ fn toc_zero_descriptor_rejects() {
 fn code_outside_executable_range_rejects() {
     let mut data = vec![0u8; 0x30];
     data[0x10..0x18].copy_from_slice(&descriptor(0x10000, TOC));
-    // Code pointing into the data segment: not a function start.
     data[0x18..0x20].copy_from_slice(&descriptor(0x20000, TOC));
-    // Misaligned code: rejected.
     data[0x20..0x28].copy_from_slice(&descriptor(0x10012, TOC));
     let elf = two_seg_elf(DATA_BASE + 0x10, data);
     let map = build(&elf).unwrap();
@@ -243,7 +237,6 @@ fn sweep_finds_discontiguous_descriptor_tables() {
     // sits in the first. The TOC-set sweep must find the second.
     let mut data = vec![0u8; 0x40];
     data[0x00..0x08].copy_from_slice(&descriptor(0x10000, TOC));
-    // Garbage gap (toc not in set).
     data[0x08..0x10].copy_from_slice(&descriptor(0x10004, 0x999));
     data[0x30..0x38].copy_from_slice(&descriptor(0x10020, TOC));
     let elf = two_seg_elf(DATA_BASE, data);
@@ -323,10 +316,7 @@ fn truncated_input_errors() {
 
 #[test]
 fn a_non_elf64_image_surfaces_the_program_header_parse_error() {
-    // The module contract is that `pt_load_segments` screens EI_CLASS
-    // / EI_DATA before the raw e_type and e_entry reads, so a 32-bit
-    // image must reach the caller as an Elf(_) arm rather than being
-    // decoded with ELF64 field offsets.
+    // The loader checks EI_CLASS and EI_DATA before the function-map builder reads ELF64 fields.
     let mut elf = two_seg_elf(DATA_BASE, vec![0u8; 0x10]);
     elf[4] = 1; // ELFCLASS32
     match build(&elf) {
@@ -344,11 +334,7 @@ fn a_non_elf64_image_surfaces_the_program_header_parse_error() {
 
 #[test]
 fn a_prx_whose_structures_do_not_parse_surfaces_the_prx_parse_error() {
-    // The ELF header and its PT_LOADs stay well-formed, so the loader
-    // has nothing to object to; it is module_info's export range that
-    // leaves the mapped image. The rejection has to come out of
-    // parse_prx and be reported as such, not swallowed into an empty
-    // map.
+    // Only the module export range is invalid. The ELF header and load segments remain valid.
     let mut data = crate::sprx::test_fixtures::make_test_prx();
     // module_info sits at file 0x1F0; exports_end is its 40th byte.
     data[0x1F0 + 40..0x1F0 + 44].copy_from_slice(&0x7FFF_0000u32.to_be_bytes());

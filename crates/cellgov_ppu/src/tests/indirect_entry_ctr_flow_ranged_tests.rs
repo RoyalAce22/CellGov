@@ -9,7 +9,6 @@ fn word(instruction: PpuInstruction) -> u32 {
     encode(&instruction).expect("the instruction encodes")
 }
 
-/// The address of word `index` of the code.
 fn at(index: u64) -> u64 {
     BASE + 4 * index
 }
@@ -26,7 +25,6 @@ fn bctr() -> u32 {
     })
 }
 
-/// `b` or `bl` to the word `offset` bytes on.
 fn branch(offset: i32, link: bool) -> u32 {
     word(PpuInstruction::B {
         offset,
@@ -60,16 +58,12 @@ fn run(
     check(&flow, &targets, &lost);
 }
 
-/// Word 3 branches back to word 0 with a CTR of the class from the
-/// `mtctr` at word 2, after the flow first stepped word 0 with no CTR. A
-/// `bdz` at word 0 decrements the class value, which can leave the class,
-/// so the `bctr` at word 1 is lost. A `nop` at word 0 keeps the class
-/// value, which names no target and is not lost.
-///
 /// [PPC-Book1 p:24 s:2.4] A `bc` with BO bit 2 at 0 decrements CTR.
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a01t decrements CTR, then branches if the decremented CTR M:63 is 0.
 #[test]
 fn a_ctr_of_a_class_that_a_back_branch_brings_is_lost_after_a_bdz_and_kept_after_a_nop() {
+    // Word 3 branches back to word 0 with a CTR of the class from the
+    // `mtctr` at word 2, after the flow first stepped word 0 with no CTR.
     let bdz = word(PpuInstruction::Bc {
         bo: 0b10010,
         bi: 0,
@@ -98,10 +92,6 @@ fn a_ctr_of_a_class_that_a_back_branch_brings_is_lost_after_a_bdz_and_kept_after
     );
 }
 
-/// A call can return with any CTR, so the `bctr` after a `bl` to a
-/// routine is lost. A `bl` to the next word runs no routine and keeps the
-/// class value.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 #[test]
 fn a_ctr_of_a_class_is_lost_after_a_call_and_kept_after_a_bl_to_the_next_word() {

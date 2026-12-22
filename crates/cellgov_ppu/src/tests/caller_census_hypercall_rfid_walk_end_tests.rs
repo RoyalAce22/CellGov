@@ -35,7 +35,6 @@ fn vector(last: u32) -> Segment {
     code(VECTOR, &words)
 }
 
-/// The window's site, with `other` on the path past its `blr`.
 fn site(other: i16, last: u32) -> Vec<(u64, Option<u16>)> {
     ordinals(0, &[vector(last), window(other)])
 }
@@ -46,10 +45,6 @@ fn a_real_mode_rfid_to_translated_code_puts_no_later_word_in_real_mode() {
     assert_eq!(site(76, RFID), [(SC, Some(75))]);
 }
 
-/// A `nop` in place of the return falls through, so the branch after it
-/// and the path past the window run in real mode, and that path's
-/// absolute branch reaches the window's `nop`.
-///
 /// [PPC-Book1 p:24 s:2.4] `ba` reaches EXTS(LI || 0b00).
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
@@ -58,13 +53,12 @@ fn a_fall_through_in_place_of_the_return_puts_the_later_words_in_real_mode() {
     assert_eq!(site(75, NOP), [(SC, Some(75))]);
 }
 
-/// `ori r0,r0,0x24` holds 18, the extended opcode of `rfid`, in bits
-/// 21:30, under primary opcode 24. It falls through like the `nop`.
-///
 /// [PPC-Book3 p:119 s:Appendix G] `rfid` is primary opcode 19 with extended opcode 18.
 /// [PPC-Book1 p:66 s:3.3.11] `ori` ORs RS with UI and places the result into RA.
 #[test]
 fn a_word_with_the_extended_opcode_of_rfid_under_another_primary_opcode_falls_through() {
+    // `ori r0,r0,0x24` holds 18, the extended opcode of `rfid`, in bits
+    // 21:30, under primary opcode 24. It falls through like the `nop`.
     let ori = word(PpuInstruction::Ori {
         ra: 0,
         rs: 0,

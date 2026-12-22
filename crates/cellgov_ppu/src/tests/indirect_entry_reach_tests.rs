@@ -4,7 +4,6 @@ use super::*;
 use cellgov_ps3_abi::format::elf::ELF64_E_ENTRY;
 use cellgov_ps3_abi::hw::ppc_isa::{PPC_BLR, PPC_NOP};
 
-/// The address of word 0 of the code.
 const BASE: u64 = 0x1_0000;
 
 /// A `bl` to a routine that the code does not hold.
@@ -24,10 +23,6 @@ fn bctr() -> u32 {
     })
 }
 
-/// The `bctr` at word 1 follows a call that [`pointer`] reaches, so it
-/// loses its target and can enter any word. Then the `bctr` at word 4,
-/// after the `blr`, also runs, and it loses its target as well.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 #[test]
@@ -41,10 +36,6 @@ fn a_lost_target_lets_a_bctr_that_no_word_leads_to_lose_its_target_too() {
     assert_eq!(bound.lost_targets, BTreeSet::from([at(1), at(4)]));
 }
 
-/// A start at 0x1_0000_7000 reaches the kernel word at 0x8000000000007000:
-/// a `bcctr` in real mode with MSR\[SF\] at 0 takes the low-order 32
-/// bits, 0x7000, and real mode ignores EA bits 0 and 1.
-///
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
@@ -86,9 +77,6 @@ fn a_b_reaches_only_its_target_and_a_bl_also_reaches_the_next_word() {
     assert_eq!(reached(&[b(true), PPC_NOP, PPC_NOP]), [true, true, true]);
 }
 
-/// BO 0b10000 decrements CTR, and BO 0b00100 and 0b01100 test a CR bit,
-/// so each of these can fall through.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO=1z1zz is unconditional.
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 #[test]
@@ -138,9 +126,6 @@ fn a_bclr_or_bcctr_reaches_the_next_word_only_when_it_links_or_tests_a_condition
     }
 }
 
-/// The word after 0xFFFF_FFFC is at 0x1_0000_0000, which no segment
-/// holds. Its low-order 32 bits are 0, where the next segment starts.
-///
 /// [PPC-Book1 p:15 s:1.12.2] In 32-bit mode the effective address of an instruction fetch wraps from 2^32 - 1 to 0.
 #[test]
 fn a_fall_through_past_the_last_word_below_4_gib_reaches_address_0() {
@@ -159,9 +144,6 @@ fn a_fall_through_past_the_last_word_below_4_gib_reaches_address_0() {
     assert!(reach.contains(1, 0));
 }
 
-/// The low-order 32 bits of the start name no word. So only the start
-/// with its bits 62 and 63 at 0 reaches the word.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_start_with_its_low_two_bits_set_reaches_the_word_that_holds_it() {
@@ -174,9 +156,6 @@ fn a_start_with_its_low_two_bits_set_reaches_the_word_that_holds_it() {
     assert!(reach.contains(0, 0));
 }
 
-/// The two segments differ only in EA bit 0, so they have one real
-/// address. The low-order 32 bits, 0x7000, name no word.
-///
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn a_start_reaches_each_segment_at_its_real_address() {
@@ -226,15 +205,13 @@ fn grow_and_fill_return_whether_the_set_took_a_word_or_a_start() {
     assert!(!every.fill());
 }
 
-/// The ELF entry is word 1, and control does not reach word 0. The path
-/// from word 1 brings 0x28 in r5 over the `b` to word 4, where `oris`
-/// builds the address of word 10.
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addi` and `addis` add EXTS(SI) or EXTS(SI || 0x0000) to RA, or to 0 when RA is 0.
 /// [PPC-Book1 p:66 s:3.3.11] `oris` ORs RS with UI shifted left 16 bits and places the result into RA.
 /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR.
 #[test]
 fn a_path_from_a_reached_word_after_an_unreached_word_brings_its_constants_over_a_branch() {
+    // The ELF entry is word 1, and control does not reach word 0. The path
+    // from word 1 brings 0x28 in r5 to the `oris` at word 4, which names word 10.
     let mut words = vec![
         PPC_NOP,
         word(PpuInstruction::Addi {

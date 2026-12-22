@@ -4,8 +4,6 @@ use super::*;
 use crate::hypercall_cfg::{Code, CodeSegment};
 use cellgov_ps3_abi::hw::ppc_isa::PPC_SC_1;
 
-/// The ordinal of the site of `li r11,75; nop; sc 1` with the `li` at
-/// kernel address `at`.
 fn window_at(at: u64) -> Vec<(u64, Option<u16>)> {
     ordinals(0, &[code(at, &[li(11, 75), NOP, PPC_SC_1])])
 }

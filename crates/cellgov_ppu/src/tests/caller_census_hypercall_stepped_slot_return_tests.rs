@@ -33,12 +33,10 @@ fn a_return_to_a_stepped_copy_of_lr_spilled_to_a_stack_slot_leaves_every_site_un
     assert_eq!(ordinals_with_routine(&routine), [(SC, None)]);
 }
 
-/// The routine spills a stepped copy of LR, moves r1 down by 64 with
-/// `stdu`, and loads the copy from 80, the same slot.
-///
 /// [PPC-Book1 p:43 s:3.3.3] `stdu` stores RS at EA and places EA into RA.
 #[test]
 fn a_stepped_copy_of_lr_from_a_slot_that_a_move_of_r1_shifted_leaves_every_site_unresolved() {
+    // After the 64-byte frame allocation, offset 80 names the original slot.
     let stdu = word(PpuInstruction::Stdu {
         rs: 1,
         ra: 1,
@@ -72,8 +70,6 @@ fn a_value_from_a_stepped_slot_that_a_constant_overwrote_keeps_the_site_resolved
     assert_eq!(ordinals_with_routine(&routine), [(SC, Some(75))]);
 }
 
-/// The stepped copy overwrites the slot of an unstepped copy of LR.
-///
 /// [PPC-Book1 p:43 s:3.3.3] `std` stores RS into the doubleword at EA.
 #[test]
 fn a_return_to_a_slot_that_a_stepped_copy_overwrote_leaves_every_site_unresolved() {
@@ -209,10 +205,6 @@ fn a_load_from_a_slot_apart_from_a_stepped_copy_of_lr_keeps_the_site_resolved() 
     assert_eq!(ordinals_with_routine(&routine), [(SC, Some(75))]);
 }
 
-/// One path of a `beq` reaches the `addi` that steps r12. The other path
-/// jumps over it. The paths join at the spill. There r12 is a copy of LR
-/// on one path and a stepped copy on the other.
-///
 /// [PPC-Book1 p:24 s:2.4] `b` and `bc` reach CIA + EXTS(displacement), or EXTS(displacement) when AA = 1.
 #[test]
 fn a_return_to_a_slot_filled_from_a_register_that_is_a_copy_on_one_path_and_stepped_on_the_other_leaves_every_site_unresolved(
@@ -243,13 +235,11 @@ fn a_return_to_a_slot_filled_from_a_register_that_is_a_copy_on_one_path_and_step
     assert_eq!(ordinals_with_routine(&routine), [(SC, None)]);
 }
 
-/// A store to the slot at 32 leaves the stepped slot at 16 whole, so a
-/// load of the slot at 24 takes no byte of it.
-///
 /// [PPC-Book1 p:43 s:3.3.3] `std` stores RS into the doubleword at EA.
 #[test]
 fn a_load_from_the_slot_beside_a_stepped_copy_of_lr_that_a_store_left_whole_keeps_the_site_resolved(
 ) {
+    // The eight-byte load at offset 24 touches neither the stepped slot at 16 nor the store at 32.
     let routine = [
         mflr(12),
         add_4(12),

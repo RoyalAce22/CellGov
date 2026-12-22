@@ -35,7 +35,6 @@ fn routine_returning_with(ret: u32) -> Segment {
 /// The address of the word after the CTR write of a stub at [`VECTOR`].
 const AFTER_WRITE: u64 = VECTOR + 12;
 
-/// The relative branch displacement from `from` to `to`.
 fn displacement(from: u64, to: u64) -> i64 {
     to.wrapping_sub(from).cast_signed()
 }
@@ -101,8 +100,6 @@ fn a_real_mode_bctr_after_a_bclrl_leaves_every_site_unresolved() {
     assert_eq!(after_call(bclrl), [(SC, None), (QUIET_SC, None)]);
 }
 
-/// The path writes no CTR, so the `bctr` reaches the CTR that
-/// [`ROUTINE`] leaves.
 #[test]
 fn a_real_mode_bctr_after_a_call_with_no_constant_in_ctr_leaves_every_site_unresolved() {
     let offset = i32::try_from(displacement(VECTOR, ROUTINE)).expect("in reach");
@@ -120,15 +117,11 @@ fn a_real_mode_bctr_after_a_call_with_no_constant_in_ctr_leaves_every_site_unres
     assert_eq!(ordinals(0, &segments), [(SC, None), (QUIET_SC, None)]);
 }
 
-/// The `bl` reaches the next word and runs no routine, so CTR at the
-/// `bctr` is the built address of [`ROUTINE`]. The `bl` also sets LR to
-/// the `bctr`, so the `blr` of [`ROUTINE`] runs the `bctr` again with
-/// CTR at 0x4004. The second window's `sc` then runs without its
-/// `li r11`.
-///
 /// [PPC-Book1 p:25 s:2.4] `bclr` branches to LR 0:61 || 0b00.
 #[test]
 fn a_real_mode_bctr_after_a_bl_to_the_next_word_reaches_the_built_address() {
+    // The first `bctr` enters `ROUTINE`. Its `blr` returns to the same
+    // `bctr`, now with CTR pointing past the second window's `li r11`.
     let bl = word(PpuInstruction::B {
         offset: 4,
         aa: false,
@@ -137,16 +130,12 @@ fn a_real_mode_bctr_after_a_bl_to_the_next_word_reaches_the_built_address() {
     assert_eq!(after_call(bl), [(SC, Some(75)), (QUIET_SC, None)]);
 }
 
-/// The `bcl 20,31,$+4` reaches the next word and runs no routine, so CTR
-/// at the `bctr` is the built address of [`ROUTINE`]. The `bcl` also sets
-/// LR to the `bctr`, so the `blr` of [`ROUTINE`] runs the `bctr` again
-/// with CTR at 0x4004. The second window's `sc` then runs without its
-/// `li r11`.
-///
 /// [PPC-Book1 p:24 s:2.4] A taken `bc` sets NIA to its target, and a `bc` sets LR whether or not it branches.
 /// [PPC-Book1 p:25 s:2.4] `bclr` branches to LR 0:61 || 0b00.
 #[test]
 fn a_real_mode_bctr_after_a_bcl_to_the_next_word_reaches_the_built_address() {
+    // The routine returns to `bctr` with CTR pointing to the second
+    // window's `sc`, past its `li r11`.
     let bcl = word(PpuInstruction::Bc {
         bo: 0b10100,
         bi: 31,
@@ -157,17 +146,13 @@ fn a_real_mode_bctr_after_a_bcl_to_the_next_word_reaches_the_built_address() {
     assert_eq!(after_call(bcl), [(SC, Some(75)), (QUIET_SC, None)]);
 }
 
-/// The `bl` sets LR to the `bctr`. [`ROUTINE`] returns there with a
-/// `bdnzlr`, which first takes 1 from CTR. The `bctr` then runs again
-/// with a CTR that the scan cannot prove, so it can enter each window
-/// after its `li r11`. When [`ROUTINE`] returns with a `blr`, CTR stays
-/// as [`ROUTINE`] wrote it.
-///
 /// [PPC-Book1 p:24 s:2.4] A `bc` with BO bit 2 at 0 decrements CTR.
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 /// [PPC-Book1 p:25 s:2.4] `bclr` branches to LR 0:61 || 0b00.
 #[test]
 fn a_bdnzlr_back_to_a_real_mode_bctr_after_a_bl_to_the_next_word_leaves_every_site_unresolved() {
+    // The `blr` control case preserves the routine's CTR at the second
+    // entry to `bctr`.
     let bl = word(PpuInstruction::B {
         offset: 4,
         aa: false,
@@ -197,16 +182,12 @@ fn a_bdnzlr_back_to_a_real_mode_bctr_after_a_bl_to_the_next_word_leaves_every_si
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 const REAL_AFTER_LINK: u64 = VECTOR - KERNEL + 16;
 
-/// The image holds the word after the `bl $+4` only at its real address,
-/// as a `bctr`. The `bl` sets LR to that word, so the `blr` of
-/// [`ROUTINE`] runs the `bctr` again with CTR at 0x4004. The second
-/// window's `sc` then runs without its `li r11`. With no word at the real
-/// address, the second window keeps its number.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book1 p:25 s:2.4] `bclr` branches to LR 0:61 || 0b00.
 #[test]
 fn a_bctr_only_at_the_real_address_after_a_bl_to_the_next_word_gets_the_ctr_a_blr_brings() {
+    // Only the case with code at the real return address runs `bctr` a
+    // second time, with CTR pointing past the second window's `li r11`.
     let stub = [
         word(PpuInstruction::Addis {
             rt: 3,

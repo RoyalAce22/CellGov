@@ -5,13 +5,10 @@ use crate::instruction::encode::encode;
 
 const BASE: u64 = 0x8000_0000_0020_0000;
 
-/// The number of worker routines in [`code`].
 const WORKERS: usize = 24;
 
-/// The word of the first worker.
 const FIRST_WORKER: usize = 7;
 
-/// The words of one worker.
 const WORKER_WORDS: usize = 6;
 
 /// The displacements of the `lbz` of the four readers, in order.
@@ -31,7 +28,6 @@ fn address(word: usize) -> u64 {
     BASE + 4 * u64::try_from(word).expect("small")
 }
 
-/// `bl` at word `from` to word 0.
 fn bl_routine(from: usize) -> u32 {
     word(PpuInstruction::B {
         offset: -i32::try_from(4 * from).expect("in reach"),
@@ -40,7 +36,6 @@ fn bl_routine(from: usize) -> u32 {
     })
 }
 
-/// `bdnz` at word `from` to word `to`.
 fn bdnz(from: usize, to: usize) -> u32 {
     let from = i16::try_from(from).expect("small");
     let to = i16::try_from(to).expect("small");
@@ -61,23 +56,11 @@ fn stdu_r1(imm: i16) -> u32 {
     word(PpuInstruction::Stdu { rs: 1, ra: 1, imm })
 }
 
-/// The frame size of worker `index`.
 fn frame(index: usize) -> i16 {
     112 + 16 * i16::try_from(index).expect("small")
 }
 
-/// This code at [`BASE`]:
-/// - a routine at word 0: `stdu r1,-320(r1)`, `mtctr r9`, then a loop of
-///   `mfctr r0`, `stb r0,146(r1)` and `bdnz`, then `addi r1,r1,320` and
-///   `blr`;
-/// - [`WORKERS`] routines: `stdu r1,-F(r1)`, `mtctr r9`, a `bdnz` to
-///   itself, `bl` to word 0, `addi r1,r1,F`, `blr`, with a different `F`
-///   for each worker;
-/// - one reader for each displacement `D` of [`READS`]: `bl` to word 0,
-///   `lbz r6,D(r1)`, `mtctr r6`, `bctr`.
-///
-/// Each return of a worker moves the returned slots deeper by its frame
-/// size.
+/// Each worker return moves the returned slots deeper by its frame size.
 fn code() -> Code {
     let mut words = vec![
         stdu_r1(-320),
@@ -121,7 +104,6 @@ fn code() -> Code {
     Code::new(vec![CodeSegment { vaddr: BASE, words }])
 }
 
-/// The word of the `bctr` of the reader of `READS[index]`.
 fn reader_bctr(index: usize) -> usize {
     FIRST_WORKER + WORKERS * WORKER_WORDS + 4 * index + 3
 }

@@ -7,8 +7,7 @@
 use super::console_tests::{captured, mtfsb1, mtfsfi, Replay};
 use cellgov_ps3_abi::hw::ppc_isa::PPC_FPSCR_FEX;
 
-/// `ppu_fpscr_enabled_moves`, in the order its `main` runs. Each
-/// instruction must continue: [`Replay::run`] refuses any other verdict.
+/// Replays `ppu_fpscr_enabled_moves` in probe order.
 fn replay_enabled_moves() -> Vec<u32> {
     let mut r = Replay::new(9);
     for (at, value) in [(2, 0x0400_0010), (3, 0x0100_0080)] {
@@ -56,9 +55,9 @@ fn an_fpscr_move_that_enables_its_exception_continues_like_the_console() {
 
 /// [PPC-Book1 p:95 s:4.4] in Ignore Exceptions mode an enabled exception invokes no handler.
 /// [PPC-Book1 p:96 s:4.4] whether a result is stored depends only on the enable bits.
-/// The ppu_fp_enabled_results console process runs past every enabled invalid operation and zero divide to its end.
 #[test]
 fn an_enabled_zero_over_zero_continues_and_keeps_frt() {
+    // The ppu_fp_enabled_results console process runs past every enabled invalid operation and zero divide to its end.
     let results = captured("ppu_fp_enabled_results");
     assert_eq!(results[2], 56);
     let mut r = Replay::new(0);

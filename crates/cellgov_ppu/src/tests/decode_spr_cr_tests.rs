@@ -20,7 +20,6 @@ fn decode_cases() -> Vec<DecodeRow> {
             mtspr_dsisr,
             PpuInstruction::PpePrivileged { raw: mtspr_dsisr },
         ),
-        // SPR=1 writes XER.
         (
             "mtspr 1, r7",
             (31u32 << 26) | (7u32 << 21) | (1u32 << 16) | (467u32 << 1),
@@ -41,10 +40,7 @@ fn decode_cases() -> Vec<DecodeRow> {
             0x7c00_43a6,
             PpuInstruction::Mtvrsave { rs: 0 },
         ),
-        // PowerPC `crnot Bx, By` mnemonic decomposes into
-        // `crnor Bx, By, By`; this row is the self-alias case
-        // (BA == BB).
-        // Encoding: OP=19 | BT=30 | BA=29 | BB=29 | XO=33 | 0
+        // `crnot Bx, By` is `crnor Bx, By, By`.
         (
             "crnor cr30, cr29, cr29",
             0x4FDD_E842,
@@ -54,7 +50,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 bb: 29,
             },
         ),
-        // BF=5 at bits 6..9, BFA=2 at bits 11..14, XO=0.
         (
             "mcrf 5, 2",
             (19u32 << 26) | (5u32 << 23) | (2u32 << 18),
@@ -68,7 +63,6 @@ fn decode_cases() -> Vec<DecodeRow> {
             (31u32 << 26) | (3u32 << 21) | (12u32 << 16) | (8u32 << 11) | (371u32 << 1),
             PpuInstruction::Mftb { rt: 3 },
         ),
-        // TBR=269 -> rb = 269>>5 = 8, ra = 269 & 0x1F = 13.
         (
             "mftbu r3",
             (31u32 << 26) | (3u32 << 21) | (13u32 << 16) | (8u32 << 11) | (371u32 << 1),
@@ -103,7 +97,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 | (19u32 << 1),
             PpuInstruction::Mfocrf { rt: 3, crm: 0x80 },
         ),
-        // With bit 20 clear, the same encoding decodes to Mfcr.
         (
             "mfcr r3",
             (31u32 << 26) | (3u32 << 21) | (19u32 << 1),
@@ -122,7 +115,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 | (144u32 << 1),
             PpuInstruction::Mtocrf { rs: 3, crm: 0x80 },
         ),
-        // With bit 20 clear, the same encoding decodes to Mtcrf.
         (
             "mtcrf 0x80, r3",
             (31u32 << 26) | (3u32 << 21) | (0x80u32 << 12) | (144u32 << 1),

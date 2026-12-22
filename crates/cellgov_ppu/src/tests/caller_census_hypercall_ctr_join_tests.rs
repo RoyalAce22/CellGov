@@ -53,9 +53,6 @@ fn ctr_r4(address: u16) -> [u32; 3] {
     ]
 }
 
-/// The `blt` skips the second CTR write, so the `bctr` also reaches the
-/// real address that the first write builds.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 011at branches if the CR bit is 1 and does not decrement CTR.
 #[test]
 fn a_real_mode_bctr_that_a_forward_branch_reaches_past_a_ctr_write_reaches_the_first_ctr() {
@@ -67,9 +64,6 @@ fn a_real_mode_bctr_that_a_forward_branch_reaches_past_a_ctr_write_reaches_the_f
     );
 }
 
-/// The `blt` leaves the loop with CTR at the built address less the
-/// passes that the loop ran, which the scan cannot prove.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 #[test]
 fn a_real_mode_bctr_after_an_early_exit_from_a_bdnz_loop_leaves_every_site_unresolved() {
@@ -77,9 +71,6 @@ fn a_real_mode_bctr_after_an_early_exit_from_a_bdnz_loop_leaves_every_site_unres
     assert_eq!(sites(segments), [(SC, None), (QUIET_SC, None)]);
 }
 
-/// The `b` loops back to the `blt`, and neither word writes CTR, so the
-/// `blt` leaves the loop with CTR at the built address.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 011at branches if the CR bit is 1 and does not decrement CTR.
 #[test]
 fn a_real_mode_bctr_after_a_loop_that_keeps_ctr_reaches_the_built_address() {
@@ -87,17 +78,14 @@ fn a_real_mode_bctr_after_a_loop_that_keeps_ctr_reaches_the_built_address() {
     assert_eq!(sites(segments), [(SC, None), (QUIET_SC, Some(77))]);
 }
 
-/// The CTR of the loop is a value that the code loads. Each pass loads
-/// a word and compares it into CR0, so the `blt` can leave the loop
-/// after any pass. CTR is then the loaded value less the passes that
-/// the loop ran, which the scan cannot prove.
-///
 /// [PPC-Book1 p:37 s:3.3.2] `lwz` loads the word at EA into RT 32:63 and sets RT 0:31 to 0.
 /// [PPC-Book1 p:60 s:3.3.9] `cmpi` with L = 0 compares RA 32:63 with SI as signed integers and places the result into CR field BF.
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 #[test]
 fn a_real_mode_bctr_after_an_early_exit_from_a_loop_with_a_loaded_count_leaves_every_site_unresolved(
 ) {
+    // Each pass sets CR0 by comparing a freshly loaded value. The scan
+    // cannot prove how many times the loop decrements CTR.
     let words = [
         word(PpuInstruction::Ld {
             rt: 3,
@@ -122,9 +110,6 @@ fn a_real_mode_bctr_after_an_early_exit_from_a_loop_with_a_loaded_count_leaves_e
     assert_eq!(sites(code(VECTOR, &words)), [(SC, None), (QUIET_SC, None)]);
 }
 
-/// The vector word branches past the `bctr` to a CTR write, which
-/// branches back to the `bctr`.
-///
 /// [PPC-Book1 p:24 s:2.4] `b` and `bc` reach CIA + EXTS(displacement), or EXTS(displacement) when AA = 1.
 #[test]
 fn a_real_mode_bctr_that_a_later_branch_reaches_reaches_the_ctr_of_that_branch() {
@@ -140,19 +125,13 @@ fn a_real_mode_bctr_that_a_later_branch_reaches_reaches_the_ctr_of_that_branch()
 /// The kernel address of a `blr` that no path to a `bctr` reaches.
 const FAR: u64 = KERNEL + 0x6000;
 
-/// The `bdnz` branches off the path, so the `bctr` runs only when the
-/// `bdnz` falls through with CTR at 0. With no word at real address 0,
-/// the `bctr` enters no window. With [`into_window`] at real address 0,
-/// the `bctr` enters the window after its `li r11`.
-///
-/// The code at [`VECTOR`] builds [`NOWHERE`] with one `li`, so no
-/// constant that the code builds names a word at real address 0.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA, or to 0 when RA is 0.
 #[test]
 fn a_real_mode_bctr_after_a_bdnz_to_a_later_word_off_the_path_reaches_address_zero() {
+    // The vector builds `NOWHERE` with one `li`, so no constructed
+    // constant names address 0.
     let offset = i16::try_from(FAR - (VECTOR + 8)).expect("a near branch");
     let li_nowhere = word(PpuInstruction::Addi {
         rt: 3,

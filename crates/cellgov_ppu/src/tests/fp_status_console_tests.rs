@@ -1,8 +1,4 @@
-//! The arithmetic arms' and the estimates' FPSCR status held to two
-//! captures from the reference console, `ppu_fp_scalar_rules` and
-//! `ppu_fp_status_writeback`. Each case runs the probe's one instruction
-//! on the probe's operands, from the probe's FPSCR. The test compares FRT
-//! and the FPSCR with the words the console stored.
+//! FPSCR status held to the `ppu_fp_scalar_rules` and `ppu_fp_status_writeback` console captures.
 
 use crate::fp::{execute_fp59, execute_fp63};
 use crate::instruction::ops::{Fp59Op, Fp63Op};
@@ -74,9 +70,7 @@ pub(super) enum Fp {
     S(Fp59Op),
 }
 
-/// Runs every case of `probe`'s capture with the operation that `op_of`
-/// gives for its number, and fails with one line for each case whose FRT
-/// or FPSCR differs from the console.
+/// Reports one mismatch for each case whose FRT or FPSCR differs from the capture.
 pub(super) fn check_fp_probe(probe: &str, count: usize, op_of: fn(u32) -> Fp) {
     let all = cases(probe, count);
     let mut differ = Vec::new();
@@ -95,7 +89,6 @@ pub(super) fn check_fp_probe(probe: &str, count: usize, op_of: fn(u32) -> Fp) {
     assert!(differ.is_empty(), "{}", differ.join("\n"));
 }
 
-/// The `ppu_fp_scalar_rules` operation numbers.
 fn scalar_rules_op(op: u32) -> Fp {
     match op {
         1 => Fp::D(Fp63Op::Fadd),
@@ -111,7 +104,6 @@ fn scalar_rules_op(op: u32) -> Fp {
     }
 }
 
-/// The `ppu_fp_status_writeback` operation numbers.
 fn status_writeback_op(op: u32) -> Fp {
     match op {
         1 => Fp::D(Fp63Op::Fadd),

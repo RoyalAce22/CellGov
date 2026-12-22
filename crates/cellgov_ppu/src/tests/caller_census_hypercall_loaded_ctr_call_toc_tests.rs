@@ -9,7 +9,6 @@ use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_IR, MSR_SF};
 /// the mode.
 const TOC_IR: u64 = MSR_SF | 0x1000 | MSR_IR;
 
-/// A branch at `from` to `to`.
 fn branch(from: u64, to: u64) -> u32 {
     word(PpuInstruction::B {
         offset: i32::try_from(to.wrapping_sub(from).cast_signed()).expect("a near branch"),
@@ -38,11 +37,8 @@ fn call_through_loaded_ctr() -> [u32; 3] {
     [ld, mtctr(5), bcctrl]
 }
 
-/// The window's site, with a function at [`OUTSIDE`] that runs the call,
-/// then `mtmsrd r2` and a branch to the path past the window's `blr`.
-///
-/// A descriptor with the TOC [`TOC_IR`] names [`OUTSIDE`]. The TOC sets
-/// MSR\[IR\], so the `mtmsrd` keeps the mode when r2 holds the TOC.
+/// The descriptor gives the scan a starting TOC for r2. An `mtmsrd` with
+/// that value keeps SF and IR set if the call preserves r2.
 fn site() -> Vec<(u64, Option<u16>)> {
     let [load, copy, call] = call_through_loaded_ctr();
     let words = [

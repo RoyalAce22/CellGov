@@ -5,7 +5,6 @@ use super::*;
 
 fn decode_cases() -> Vec<DecodeRow> {
     vec![
-        // Primary opcode 17, LEV=0.
         ("sc", 0x4400_0002, PpuInstruction::Sc { lev: 0 }),
         // blr -> bclr 20,0,0
         (
@@ -26,7 +25,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 link: true,
             },
         ),
-        // Primary 31, RS=1, RA=2, RB=3, XO=150, Rc=1.
         (
             "stwcx. r1, r2, r3",
             (31u32 << 26) | (1u32 << 21) | (2u32 << 16) | (3u32 << 11) | (150u32 << 1) | 1,
@@ -36,7 +34,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rb: 3,
             },
         ),
-        // Primary 31, RS=1, RA=2, RB=3, XO=214, Rc=1.
         (
             "stdcx. r1, r2, r3",
             (31u32 << 26) | (1u32 << 21) | (2u32 << 16) | (3u32 << 11) | (214u32 << 1) | 1,
@@ -46,8 +43,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 rb: 3,
             },
         ),
-        // Primary 18, AA=1, LK=0. Encoding:
-        // (18 << 26) | (li & 0x03FFFFFC) | (AA << 1) | LK, li = 0x100.
         (
             "ba 0x100",
             (18u32 << 26) | 0x100 | 0b10,
@@ -57,7 +52,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 link: false,
             },
         ),
-        // Primary 18, AA=1, LK=1.
         (
             "bla 0x200",
             (18u32 << 26) | 0x200 | 0b11,
@@ -67,9 +61,6 @@ fn decode_cases() -> Vec<DecodeRow> {
                 link: true,
             },
         ),
-        // Primary 16, AA=1, LK=0. Encoding:
-        // (16<<26) | (BO<<21) | (BI<<16) | (BD<<2) | (AA<<1) | LK.
-        // BO=12 (branch if true), BI=2, BD=0x10 (byte offset 0x40).
         (
             "bca 12, 2, 0x40",
             (16u32 << 26) | (12u32 << 21) | (2u32 << 16) | (0x10u32 << 2) | 0b10,
@@ -86,20 +77,14 @@ fn decode_cases() -> Vec<DecodeRow> {
 
 fn reject_cases() -> Vec<RejectRow> {
     vec![
-        // [PPC-Book1 p:8 s:1.7.3 SC-Form] bit 30 must be 1. A
-        // primary-17 word with bit-30 clear is an illegal
-        // / reserved form, and must reject before it can
-        // route to syscall dispatch with junk lev.
+        // [PPC-Book1 p:8 s:1.7.3 SC-Form] Bit 30 must be 1.
         ("primary 17 with bit 30 clear", 17u32 << 26),
         // [PPC-Book2 p:25 s:3.3] stwcx. is always Rc-set in the mnemonic.
-        // An encoding with XO=150 and Rc=0 is a reserved form; the
-        // decoder must reject it with no Stwcx produced.
         (
             "stwcx r1, r2, r3 with Rc=0",
             (31u32 << 26) | (1u32 << 21) | (2u32 << 16) | (3u32 << 11) | (150u32 << 1),
         ),
-        // [PPC-Book2 p:25 s:3.3] stdcx. always Rc-set; XO=214 with Rc=0
-        // is reserved and must reject.
+        // [PPC-Book2 p:25 s:3.3] `stdcx.` has XO 214 and Rc set to 1.
         (
             "stdcx r1, r2, r3 with Rc=0",
             (31u32 << 26) | (1u32 << 21) | (2u32 << 16) | (3u32 << 11) | (214u32 << 1),

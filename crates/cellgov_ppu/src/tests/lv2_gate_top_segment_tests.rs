@@ -24,8 +24,6 @@ fn record(mask: u32) -> (Vec<u8>, Vec<LoadSegment>, u64) {
     (elf, segments, 0x2100)
 }
 
-/// `ld r4; bl; clrlwi r3,r3,24; lis r9,0x8001; cmpwi cr7,r3,0;
-/// ori r9,r9,3; beq cr7,+4`, then `ba` over a `bctr` to `extsw r3,r9; blr`.
 fn check_through_absolute_branch() -> Vec<Option<PpuInstruction>> {
     // [PPC-Book1 p:24 s:2.4] With AA = 1 the target is EXTS(LI || 0b00), so
     // the displacement of word 9 at BASE is the signed value of its address.

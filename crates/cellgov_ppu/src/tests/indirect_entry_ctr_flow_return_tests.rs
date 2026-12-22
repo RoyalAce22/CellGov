@@ -24,7 +24,6 @@ fn bctr() -> u32 {
     })
 }
 
-/// `bla` to [`ROUTINE`].
 fn call() -> u32 {
     word(PpuInstruction::B {
         offset: i32::try_from(ROUTINE).expect("a low address"),
@@ -71,17 +70,12 @@ fn lost_bcctrs(routine: Vec<u32>, others: &[(u64, Vec<u32>)]) -> BTreeSet<u64> {
     flow.bcctr_targets(&mut BTreeMap::new())
 }
 
-/// The routine copies a lost CTR into r5 and returns. The word after each
-/// call copies r5 into CTR, and a `bcctr` follows it. One call is at
-/// 0x2000, so its return point is the next word. The other call is at the
-/// last word below 4 GiB, so in 32-bit mode its return point is the word
-/// at 0.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode, a branch with LK = 1 places its effective address into LR with the high-order 32 bits at 0.
 /// [PPC-Book1 p:25 s:2.4] `bclr` branches to LR 0:61 || 0b00, and `bcctr` branches to CTR 0:61 || 0b00.
 #[test]
 fn a_returned_copy_of_a_lost_ctr_reaches_the_word_after_each_call_also_at_the_wrap() {
+    // The routine returns a lost CTR in r5. Each caller copies it back into CTR.
     let routine = vec![
         word(PpuInstruction::Mtctr { rs: 3 }),
         word(PpuInstruction::Mfctr { rt: 5 }),
@@ -96,17 +90,12 @@ fn a_returned_copy_of_a_lost_ctr_reaches_the_word_after_each_call_also_at_the_wr
     assert_eq!(lost_bcctrs(routine, &others), BTreeSet::from([0x2008, 4]));
 }
 
-/// The routine returns a lost CTR. Each `bcl 20,31,$+4` reaches the next
-/// word on both of its paths, so it runs no routine, and a `bclr` of the
-/// routine can return there through LR. One such `bcl` is at 0x3000, so its
-/// next word follows it. The other is at the last word below 4 GiB, so in
-/// 32-bit mode its next word is the word at 0.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode, a branch with LK = 1 places its effective address into LR with the high-order 32 bits at 0.
 /// [PPC-Book1 p:25 s:2.4] `bclr` branches to LR 0:61 || 0b00, and `bcctr` branches to CTR 0:61 || 0b00.
 #[test]
 fn a_returned_lost_ctr_reaches_the_word_after_each_bcl_to_the_next_word_also_at_the_wrap() {
+    // The routine returns a lost CTR. Each `bcl 20,31,$+4` links to the next word.
     let routine = vec![word(PpuInstruction::Mtctr { rs: 3 }), PPC_BLR];
     let others = [
         (0x3000, vec![bcl_next(), bctr()]),

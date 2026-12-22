@@ -9,7 +9,6 @@ use crate::state::PpuState;
 /// The value `ppu/main.c` loads into FRT before each case.
 const FRT_BEFORE: u64 = 0x1234_5678_1122_3344;
 
-/// The operation numbers the `ppu_fp_enabled_*` probes share.
 fn enabled_results_op(op: u32) -> Fp {
     match op {
         1 => Fp::D(Fp63Op::Fadd),
@@ -32,11 +31,7 @@ fn enabled_results_op(op: u32) -> Fp {
     }
 }
 
-/// FRT and the FPSCR after `op` runs from FPSCR `pre`.
-///
-/// FRA is f1, FRB is f2, FRC is f3, and FRT is f0, which holds
-/// [`FRT_BEFORE`]. A compare writes CR field 1, as the probe's
-/// `fcmpo cr1` does.
+/// Replays the probe's register setup. A compare writes CR field 1.
 fn run(op: Fp, pre: u32, a: u64, b: u64, c: u64) -> (u64, u32) {
     let mut s = PpuState::new();
     s.set_fpscr(pre);
@@ -65,14 +60,13 @@ fn every_enabled_results_case_matches_the_console() {
     assert_matches_the_console("ppu_fp_enabled_results", 56);
 }
 
-/// An fdivs or fsqrts operand outside the single range makes the
-/// operation round at double precision. Then:
-///
-/// - an enabled overflow or underflow adjusts the exponent by 1536;
-/// - a result outside the single range but inside the double range
-///   raises neither.
 #[test]
 fn every_enabled_divsqrt_range_case_matches_the_console() {
+    // An fdivs or fsqrts operand outside the single range makes the
+    // operation round at double precision. Then:
+    // - an enabled overflow or underflow adjusts the exponent by 1536;
+    // - a result outside the single range but inside the double range
+    // raises neither.
     assert_matches_the_console("ppu_fp_enabled_divsqrt_range", 16);
 }
 
@@ -81,8 +75,6 @@ fn every_enabled_fres_case_matches_the_console() {
     assert_matches_the_console("ppu_fp_enabled_fres", 13);
 }
 
-/// Runs every case of `probe`'s capture and compares FRT and the FPSCR
-/// with the words the console stored.
 fn assert_matches_the_console(probe: &str, count: usize) {
     let mut compared = 0;
     let all = cases(probe, count);

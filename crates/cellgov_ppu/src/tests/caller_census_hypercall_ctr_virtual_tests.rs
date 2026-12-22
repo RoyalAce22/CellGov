@@ -66,9 +66,6 @@ pub(super) fn sites(more: Vec<Segment>) -> Vec<(u64, Option<u16>)> {
     ordinals(NO_ENTRY, &segments)
 }
 
-/// The `bctr` reaches the window's `nop` at 0x8000000000003004, between
-/// its `li r11` and `sc`.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_outside_real_mode_to_a_built_address_with_low_bits_set_enters_its_word() {
@@ -89,9 +86,6 @@ fn a_blr_outside_real_mode_to_a_built_address_with_low_bits_set_enters_its_word(
     );
 }
 
-/// A doubleword of the image names 0x8000000000003006, so an indirect
-/// branch to a value that the code loads can reach the window's `nop`.
-///
 /// [PPC-Book1 p:20 s:2.4.1] A branch ignores bits 62 and 63 of the target address that it generates.
 #[test]
 fn a_named_doubleword_with_low_bits_set_enters_its_word() {
@@ -99,13 +93,12 @@ fn a_named_doubleword_with_low_bits_set_enters_its_word() {
     assert_eq!(sites(vec![named]), [(SC, None), (QUIET_SC, Some(77))]);
 }
 
-/// The `bdnz` falls through only when the decremented CTR is 0. The
-/// `bctr` then reaches address 0, between the `li r11` at [`LOADER`] and
-/// the `sc` at 4. No address that the image names is 0.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 #[test]
 fn a_bctr_outside_real_mode_after_a_bdnz_falls_through_enters_address_zero() {
+    // The `bdnz` falls through only when the decremented CTR is 0. The
+    // `bctr` then reaches address 0, between the `li r11` at `LOADER` and
+    // the `sc` at 4. No address that the image names is 0.
     let to_zero = word(PpuInstruction::B {
         offset: 0,
         aa: true,
@@ -124,13 +117,12 @@ fn a_bctr_outside_real_mode_after_a_bdnz_falls_through_enters_address_zero() {
     );
 }
 
-/// Eight `bdnz` to the next word take CTR from 0x800000000000300C to the
-/// window's `nop`. A loop can run a `bdnz` more than once, so the `bctr`
-/// can reach any word.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 #[test]
 fn a_bctr_outside_real_mode_after_eight_bdnz_leaves_every_site_unresolved() {
+    // Eight `bdnz` to the next word take CTR from 0x800000000000300C to the
+    // window's `nop`. The census leaves both sites unresolved because it
+    // treats the final CTR as unknown.
     let bdnz = [bc(0b10000, 4); 8];
     assert_eq!(
         sites(vec![ctr_stub(0x300C, &bdnz)]),
@@ -138,12 +130,11 @@ fn a_bctr_outside_real_mode_after_eight_bdnz_leaves_every_site_unresolved() {
     );
 }
 
-/// The routine that the `bl` calls is not in the image, and it can return
-/// with any CTR.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 #[test]
 fn a_bctr_outside_real_mode_after_a_call_leaves_every_site_unresolved() {
+    // The routine that the `bl` calls is not in the image, and it can return
+    // with any CTR.
     let call = word(PpuInstruction::B {
         offset: 0x1000,
         aa: false,
@@ -155,18 +146,13 @@ fn a_bctr_outside_real_mode_after_a_call_leaves_every_site_unresolved() {
     );
 }
 
-/// The caller copies the kernel address of the window's `blr` into CTR
-/// and calls the routine, which decrements CTR with a `bdz` and runs
-/// `bctr`. That `bctr` can enter the window's `sc`. The CTR flow does not
-/// follow CTR into the routine that a call runs. The routine starts with
-/// a CTR that no word of the scan writes, and the `bdz` makes it a value
-/// that the scan cannot prove.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book1 p:24 s:2.4] A `bc` with BO bit 2 at 0 decrements CTR.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_in_a_routine_after_a_bdz_of_the_callers_ctr_leaves_every_site_unresolved() {
+    // The scan starts the callee without the caller's CTR value.
+    // The `bdz` decrements that untracked value.
     let mut stub = build(0x300C).to_vec();
     stub.push(word(PpuInstruction::Mtctr { rs: 3 }));
     stub.push(word(PpuInstruction::B {

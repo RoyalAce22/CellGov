@@ -1,5 +1,4 @@
-//! NID-named spans take the NID table's name, and an unknown NID keeps
-//! its rendering.
+//! Function name resolution with known and unknown NIDs.
 
 use super::*;
 

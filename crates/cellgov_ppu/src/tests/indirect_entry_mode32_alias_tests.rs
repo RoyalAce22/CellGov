@@ -60,11 +60,6 @@ fn mode32_switches(srr1_ir: bool) -> BTreeSet<u64> {
         .mode32_switches
 }
 
-/// The `rfid` clears MSR\[IR\] and MSR\[SF\], so the next fetch is the
-/// real address [`REAL`]. No segment holds [`REAL`]. A segment holds the word
-/// at the real address of [`REAL`] with EA bit 0 at 1, so that word runs
-/// in 32-bit mode.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\], places the OR of SRR1 bits 0 and 1 into MSR\[SF\], and fetches the next instruction from SRR0.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
@@ -72,9 +67,6 @@ fn an_rfid_that_clears_ir_and_sf_enters_the_words_at_the_real_address_of_its_tar
     assert_eq!(mode32_switches(false), BTreeSet::from([ALIAS]));
 }
 
-/// With MSR\[IR\] at 1 in SRR1, the `rfid` fetches the translated address
-/// [`REAL`]. No segment holds [`REAL`], so no word of the code is entered.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\], places the OR of SRR1 bits 0 and 1 into MSR\[SF\], and fetches the next instruction from SRR0.
 #[test]
 fn an_rfid_that_keeps_ir_set_at_an_unheld_low_address_enters_no_word() {

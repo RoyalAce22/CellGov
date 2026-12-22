@@ -1,8 +1,4 @@
-//! The FPSCR move instructions held to the reference console. Each test
-//! replays a probe's sequence through `execute` and compares the payload
-//! word for word with the committed capture. A word that follows an
-//! arithmetic instruction also holds the status bits that instruction
-//! sets: FPRF after fadd, and ZX and FPRF after a divide by zero.
+//! FPSCR move and status results held to reference-console captures.
 
 use crate::exec::{execute, ExecuteVerdict};
 use crate::state::PpuState;
@@ -51,7 +47,6 @@ impl Replay {
         assert_eq!(verdict, ExecuteVerdict::Continue, "0x{raw:08x}");
     }
 
-    /// mffs f0 into an f0 that holds `pre`.
     fn mffs_over(&mut self, pre: u64) -> u64 {
         self.s.set_fpr(0, pre);
         self.run(mffs(0));
@@ -79,14 +74,12 @@ impl Replay {
         self.mtfsf(0xFF, 0);
     }
 
-    /// The CR after clearing it and running `raw`.
     fn cr_after(&mut self, raw: u32) -> u32 {
         self.s.set_cr(0);
         self.run(raw);
         self.s.cr()
     }
 
-    /// The CR after clearing it and running fadd f3,f1,f2 on 1.5 and 2.0.
     fn fadd_cr(&mut self, rc: u32) -> u32 {
         self.s.set_fpr(1, 1.5f64.to_bits());
         self.s.set_fpr(2, 2.0f64.to_bits());
@@ -96,7 +89,6 @@ impl Replay {
         self.s.cr()
     }
 
-    /// fdiv f2,f0,f1 on 1.0 and 0.0 from a cleared FPSCR.
     fn zero_divide(&mut self) {
         self.clear();
         self.s.set_fpr(0, 1.0f64.to_bits());
@@ -304,7 +296,6 @@ fn replay_ni_write() -> Vec<u32> {
     r.out
 }
 
-/// Each probe: name and CellGov's replay.
 fn probes() -> [(&'static str, Vec<u32>); 4] {
     [
         ("ppu_fpscr_moves", replay_moves()),

@@ -323,9 +323,6 @@ fn a_bctr_of_cr_or_xer_read_after_a_flag_write_of_a_lost_gpr_leaves_every_site_u
     }
 }
 
-/// r5 holds the constant that the `addi` builds, and the lost r3 sets no
-/// CA and no CR field. So CA, CR and r4 take no mark.
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to 0 when RA is 0.
 /// [PPC-Book1 p:53 s:3.3.8] `addc` places (RA) + (RB) into RT and sets CA.
 /// [PPC-Book1 p:54 s:3.3.8] `adde` places (RA) + (RB) + CA into RT.
@@ -349,11 +346,6 @@ fn a_bctr_of_a_known_gpr_through_a_carry_or_a_compare_after_the_loop_keeps_the_s
     }
 }
 
-/// r4 holds a copy of the CTR constant 0x5000, so the constant scan marks
-/// no GPR. The compare or the carry puts a part of the copy into the
-/// cell of its CR field or of XER\[CA\]. The scan cannot prove the copy
-/// that the `mfcr` or `mfxer` reads from that cell.
-///
 /// [PPC-Book1 p:82 s:3.3.13] `mfctr`, a form of `mfspr`, copies CTR into RT.
 /// [PPC-Book1 p:60 s:3.3.9] A compare sets the CR field BF from a comparison of RA with SI, UI or RB.
 /// [PPC-Book1 p:53 s:3.3.8] `addc` places (RA) + (RB) into RT and sets CA.
@@ -362,6 +354,7 @@ fn a_bctr_of_a_known_gpr_through_a_carry_or_a_compare_after_the_loop_keeps_the_s
 #[test]
 fn a_bctr_of_cr_or_xer_read_after_a_compare_or_carry_of_a_known_ctr_copy_leaves_every_site_unresolved(
 ) {
+    // The constant in r4 leaves no mark in GPR flow. CR and XER cells can still carry part of its CTR copy.
     let compare = word(I::Cmpd {
         bf: 0,
         ra: 4,

@@ -27,8 +27,6 @@ fn lost_targets_with_handler(words: &[u32]) -> BTreeSet<u64> {
         .lost_targets
 }
 
-/// `mtspr SRR0,r4` after `li r4,0x40`, then `blr`: a constant replaces
-/// the lost SRR0 before the path reaches a word that passes it on.
 fn constant_srr0_then_blr() -> [u32; 3] {
     [
         word(PpuInstruction::Addi {
@@ -66,11 +64,6 @@ fn an_rfid_at_the_hypervisor_decrementer_vector_with_no_lost_srr0_is_not_lost() 
     assert_eq!(lost_targets_with_handler(&words), BTreeSet::new());
 }
 
-/// The `sc` carries the lost SRR0 to the words that its routine returns
-/// to and enters. A join word after a constant replaced SRR0 on both of
-/// its paths is neither, so its `rfid` is not lost, and only the
-/// vector's is.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 011at branches if the CR bit is 1 and does not decrement CTR.
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches the next instruction from SRR0 under the MSR that SRR1 gives.
 #[test]

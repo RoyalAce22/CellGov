@@ -55,52 +55,38 @@ fn counted_loop_from(base: i16, passes: i16) -> Vec<u32> {
     ]
 }
 
-/// The loop runs 4 times, so r3 holds at most 16 more than [`BELOW`], the
-/// window's `li r11`. The class of a step of 4 holds each word.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_a_gpr_that_a_ctr_loop_of_4_passes_steps_by_4_enters_no_word_after_a_li_r11() {
     assert_eq!(away_sites(&counted_loop(4)), WINDOW_RESOLVED);
 }
 
-/// The loop runs 5 times, so r3 after the loop holds 20 more than
-/// [`BELOW`], the window's `nop`.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_a_gpr_after_the_last_pass_of_a_ctr_loop_of_5_passes_enters_the_window_nop() {
     assert_eq!(away_sites(&counted_loop(5)), NOP_ENTERED);
 }
 
-/// The loop runs 99 times, more passes than a join keeps constants, so
-/// the head drops constants of r3. The drop holds only the sums of the 99
-/// passes, the highest the window's `li r11`.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_a_gpr_that_a_ctr_loop_of_99_passes_drops_enters_no_word_after_a_li_r11() {
+    // The loop exceeds the join limit. Its highest sum reaches `li r11`.
     assert_eq!(
         away_sites(&counted_loop_from(FAR_BELOW, 99)),
         WINDOW_RESOLVED
     );
 }
 
-/// The loop runs 100 times, so the drop of r3 holds the sum after the
-/// last pass, the window's `nop`.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_a_gpr_that_a_ctr_loop_of_100_passes_drops_enters_the_window_nop() {
     assert_eq!(away_sites(&counted_loop_from(FAR_BELOW, 100)), NOP_ENTERED);
 }
 
-/// The `blt` goes to the `bdnz` with the CTR that the code has on entry.
-/// So the loop can run any number of times.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_a_gpr_of_a_ctr_loop_whose_bdnz_a_branch_enters_leaves_every_site_unresolved() {
+    // The taken path reaches `bdnz` before the fixture initializes CTR.
     let words = [
         addi(3, 0, BELOW),
         blt(20),
@@ -115,9 +101,6 @@ fn a_bctr_of_a_gpr_of_a_ctr_loop_whose_bdnz_a_branch_enters_leaves_every_site_un
     assert_eq!(away_sites(&words), EVERY_UNRESOLVED);
 }
 
-/// The `ld` loads the count of the loop, so the loop can run any number
-/// of times.
-///
 /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the 8 bytes at EA into RT.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
@@ -150,26 +133,22 @@ const NOP_LESS_32: i16 = 0x2FE4;
 /// The low-order bits of the address of the second window's `sc`.
 const QUIET_SC_LOW: i16 = 0x4004;
 
-/// A count of 0 gives CTR 0. The `bdnz` decrements it to 2^64 - 1 and
-/// branches, so the loop runs until CTR wraps to 0, and the sums of r3
-/// wrap back to the second window's `sc`. The scan proves no count, so
-/// r3 is lost.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if the decremented CTR M:63 is not 0.
 #[test]
 fn a_bctr_of_a_gpr_of_a_ctr_loop_of_a_count_of_0_leaves_every_site_unresolved() {
+    // With CTR initially zero, the loop wraps the counter before it can
+    // finish. The sums in r3 can reach the second window's `sc`.
     assert_eq!(
         away_sites(&counted_loop_from(QUIET_SC_LOW, 0)),
         EVERY_UNRESOLVED
     );
 }
 
-/// The `bdz` branches back when the decremented CTR is 0. From a count
-/// of 1 the loop runs twice, so r3 after the loop is the window's `nop`.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a01t decrements CTR, then branches if the decremented CTR M:63 is 0.
 #[test]
 fn a_bctr_of_a_gpr_of_a_ctr_loop_that_a_bdz_closes_leaves_every_site_unresolved() {
+    // The `bdz` branches back when the decremented CTR is 0. From a count
+    // of 1 the loop runs twice, so r3 after the loop is the window's `nop`.
     let words = [
         addi(9, 0, 1),
         mtctr(9),
@@ -182,13 +161,11 @@ fn a_bctr_of_a_gpr_of_a_ctr_loop_that_a_bdz_closes_leaves_every_site_unresolved(
     assert_eq!(away_sites(&words), EVERY_UNRESOLVED);
 }
 
-/// The `mtctr r10` in the body puts 5 into CTR on the first pass, so the
-/// loop of a count of 1 runs twice, and r3 after the loop is the window's
-/// `nop`.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 #[test]
 fn a_bctr_of_a_gpr_of_a_ctr_loop_whose_body_writes_ctr_leaves_every_site_unresolved() {
+    // The body sets CTR to 5 on the first pass, even though the setup
+    // loads 1.
     let words = [
         addi(9, 0, 1),
         mtctr(9),
@@ -204,9 +181,6 @@ fn a_bctr_of_a_gpr_of_a_ctr_loop_whose_body_writes_ctr_leaves_every_site_unresol
     assert_eq!(away_sites(&words), EVERY_UNRESOLVED);
 }
 
-/// The `ld` replaces the count that the `li r9` gives before the `mtctr`,
-/// so the loop can run any number of times.
-///
 /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the 8 bytes at EA into RT.
 #[test]
 fn a_bctr_of_a_gpr_of_a_ctr_loop_whose_li_count_a_load_replaces_leaves_every_site_unresolved() {
@@ -228,12 +202,10 @@ fn a_bctr_of_a_gpr_of_a_ctr_loop_whose_li_count_a_load_replaces_leaves_every_sit
     assert_eq!(away_sites(&words), EVERY_UNRESOLVED);
 }
 
-/// The body adds 4 to r3 twice on each pass, so r3 after the 4 passes is
-/// the window's `nop`. A bound of one step on each pass misses it.
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA, or to 0 when RA is 0.
 #[test]
 fn a_bctr_of_a_gpr_that_a_ctr_loop_steps_twice_on_each_pass_leaves_every_site_unresolved() {
+    // A bound of one addition per pass would miss the window's `nop`.
     let words = [
         addi(9, 0, 4),
         mtctr(9),
@@ -285,10 +257,6 @@ fn other() -> u32 {
     addi(4, 0, 1)
 }
 
-/// The loop runs 4 times, and a word that writes r4 comes before the add
-/// of r3 in the body. The body still steps r3 once on each pass, so r3
-/// holds at most 16 more than [`BELOW`].
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA, or to 0 when RA is 0.
 #[test]
 fn a_bctr_of_a_gpr_that_a_ctr_loop_steps_after_another_body_word_enters_no_word_after_a_li_r11() {
@@ -296,10 +264,6 @@ fn a_bctr_of_a_gpr_that_a_ctr_loop_steps_after_another_body_word_enters_no_word_
     assert_eq!(away_sites(&words), WINDOW_RESOLVED);
 }
 
-/// The loop runs 99 times, so the head drops constants of r3, and a word
-/// that writes r4 comes before the add of r3 in the body. The drop still
-/// holds the sums of the 99 passes, the highest the window's `li r11`.
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA, or to 0 when RA is 0.
 #[test]
 fn a_bctr_of_a_gpr_that_a_ctr_loop_of_99_passes_steps_after_another_body_word_enters_no_word_after_a_li_r11(
@@ -308,9 +272,6 @@ fn a_bctr_of_a_gpr_that_a_ctr_loop_of_99_passes_steps_after_another_body_word_en
     assert_eq!(away_sites(&words), WINDOW_RESOLVED);
 }
 
-/// A word that writes r5 comes between the `li r9` and the `mtctr r9`. It
-/// does not write r9, so the count is still 99.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 #[test]
 fn a_bctr_of_a_gpr_of_a_ctr_loop_with_a_word_between_its_li_and_mtctr_enters_no_word_after_a_li_r11(
@@ -319,10 +280,6 @@ fn a_bctr_of_a_gpr_of_a_ctr_loop_with_a_word_between_its_li_and_mtctr_enters_no_
     assert_eq!(away_sites(&words), WINDOW_RESOLVED);
 }
 
-/// A trap between the `li r9` and the `mtctr r9` can take an interrupt
-/// that the program asks for, so the count that the `li` gives does not
-/// reach the loop.
-///
 /// [PPC-Book1 p:62 s:3.3.10] A trap interrupt occurs when any bit of TO is set and the comparison it selects holds.
 #[test]
 fn a_bctr_of_a_gpr_of_a_ctr_loop_with_a_trap_between_its_li_and_mtctr_leaves_every_site_unresolved()
@@ -331,9 +288,6 @@ fn a_bctr_of_a_gpr_of_a_ctr_loop_with_a_trap_between_its_li_and_mtctr_leaves_eve
     assert_eq!(away_sites(&words), EVERY_UNRESOLVED);
 }
 
-/// A trap between the `mtctr r9` and the head of the loop takes the same
-/// interrupt.
-///
 /// [PPC-Book1 p:62 s:3.3.10] A trap interrupt occurs when any bit of TO is set and the comparison it selects holds.
 #[test]
 fn a_bctr_of_a_gpr_of_a_ctr_loop_with_a_trap_between_its_mtctr_and_head_leaves_every_site_unresolved(
@@ -342,10 +296,6 @@ fn a_bctr_of_a_gpr_of_a_ctr_loop_with_a_trap_between_its_mtctr_and_head_leaves_e
     assert_eq!(away_sites(&words), EVERY_UNRESOLVED);
 }
 
-/// The `blt` goes to the `mtctr r9`, past the `li r9`. So the CTR of the
-/// loop is the CTR that the code has on entry on that path, and the loop
-/// can run any number of times.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_a_gpr_of_a_ctr_loop_whose_mtctr_a_branch_enters_leaves_every_site_unresolved() {
@@ -363,13 +313,11 @@ fn a_bctr_of_a_gpr_of_a_ctr_loop_whose_mtctr_a_branch_enters_leaves_every_site_u
     assert_eq!(away_sites(&words), EVERY_UNRESOLVED);
 }
 
-/// The loop runs 4095 times, so r3 holds 4096 values, the most that a
-/// counted drop names one by one. Each is below 0, so no value is a word
-/// of the code.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_a_gpr_that_a_ctr_loop_of_4095_passes_drops_enters_no_word_after_a_li_r11() {
+    // The 4095 passes yield 4096 values including the start, the limit
+    // for recording each value of a counted loop. All lie below zero.
     let words = counted_loop_from(i16::MIN, 4095);
     assert_eq!(away_sites(&words), WINDOW_RESOLVED);
 }

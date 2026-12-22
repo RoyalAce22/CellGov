@@ -13,7 +13,6 @@ const NEG_INF: u64 = 0xFFF0_0000_0000_0000;
 const QNAN: u64 = 0xFFF8_0000_0000_1234;
 /// An SNaN with a payload.
 const SNAN: u64 = 0x7FF0_0000_0000_5678;
-/// The bits FRT holds before the instruction.
 const STALE: u64 = 0x0123_4567_89AB_CDEF;
 
 /// Runs `op` with FRB = `frb` and NaNs parked in the reserved FRA and

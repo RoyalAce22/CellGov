@@ -14,8 +14,6 @@ fn word_between(value: u32) -> Segment {
     data_bytes(KERNEL + 0x2_0000, bytes)
 }
 
-/// `lwz r3,0(r4); mtctr r3; bctr` at `at`: a branch to a 32-bit value
-/// that the code loads from memory.
 fn loaded_bctr(at: u64) -> Segment {
     code(
         at,
@@ -35,14 +33,11 @@ fn loaded_bctr(at: u64) -> Segment {
     )
 }
 
-/// The vector's `lwz` can load 0x3010, and its `bctr` then reaches the
-/// word past the window's `blr` in real mode. That path enters the
-/// window's `nop` with r11 = 76.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn a_real_mode_bctr_enters_the_word_at_the_real_address_of_a_32_bit_word() {
+    // The loaded word names the path past `blr`, which supplies r11 = 76.
     let without = [loaded_bctr(VECTOR), window(76)];
     assert_eq!(ordinals(0, &without), [(SC, Some(75))]);
     let segments = [
@@ -53,9 +48,6 @@ fn a_real_mode_bctr_enters_the_word_at_the_real_address_of_a_32_bit_word() {
     assert_eq!(ordinals(0, &segments), [(SC, None)]);
 }
 
-/// The vector's `bctr` ignores the two low-order bits of 0x3012, so it
-/// reaches the word past the window's `blr` in real mode.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
@@ -68,13 +60,11 @@ fn a_real_mode_bctr_enters_the_word_that_a_32_bit_word_with_low_bits_set_names()
     assert_eq!(ordinals(0, &segments), [(SC, None)]);
 }
 
-/// The low half of the doubleword `KERNEL + 0x3004` is 0x3004. A `lwz`
-/// can load it, and a `bctr` in virtual mode then reaches the word at
-/// 0x3004, between the `li r11` and the `sc` of the window at 0x3000.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_virtual_mode_bctr_enters_the_word_that_the_low_half_of_a_doubleword_names() {
+    // A 32-bit load of the low half of `KERNEL + 0x3004` supplies the
+    // virtual window's `nop` address.
     let segments = [
         loaded_bctr(KERNEL + 0x5000),
         code(0x3000, &[li(11, 75), NOP, PPC_SC_1]),

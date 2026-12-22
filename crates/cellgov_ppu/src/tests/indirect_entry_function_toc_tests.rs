@@ -1,3 +1,7 @@
+//! Tests how descriptor TOCs reach words in a function.
+//!
+//! Facts: `lv2.ppu.descriptor_call_layout`.
+
 use std::collections::BTreeSet;
 
 use super::tests::{at, word};
@@ -19,7 +23,6 @@ pub(super) fn bound_of(words: &[u32], functions: &[(u64, u64)]) -> BTreeSet<u64>
     indirect_bound_of(words, functions).entries
 }
 
-/// The [`IndirectBound`] of the image that [`bound_of`] reads.
 pub(super) fn indirect_bound_of(words: &[u32], functions: &[(u64, u64)]) -> IndirectBound {
     let code = Code::new(vec![CodeSegment {
         vaddr: at(0),
@@ -43,7 +46,6 @@ pub(super) fn indirect_bound_of(words: &[u32], functions: &[(u64, u64)]) -> Indi
     indirect_entries(&[], &files, &code).expect("every jump table ends")
 }
 
-/// `b` from word `from` to word `to`.
 pub(super) fn b(from: u64, to: u64) -> u32 {
     word(PpuInstruction::B {
         offset: i32::try_from(to.wrapping_sub(from) as i64 * 4).expect("the offset fits"),
@@ -69,7 +71,6 @@ pub(super) fn branch_through(target: u64, toc: u64) -> Vec<u32> {
     words
 }
 
-/// `words` with `nop` after it up to `len` words.
 pub(super) fn padded(mut words: Vec<u32>, len: usize) -> Vec<u32> {
     words.resize(len, PPC_NOP);
     words
@@ -96,9 +97,6 @@ fn an_address_built_from_the_toc_in_a_case_that_only_a_jump_table_reaches_is_nam
     );
 }
 
-/// The `ld` writes r2 with a value from storage, so the address that the
-/// function builds from r2 after it is not built from the TOC.
-///
 /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
 #[test]
 fn an_address_built_from_r2_after_a_word_that_loads_r2_is_not_named_from_the_toc() {
@@ -148,12 +146,7 @@ fn a_word_that_functions_with_two_tocs_reach_names_the_address_from_each_toc() {
     );
 }
 
-/// Word 0 is a function with [`OTHER_TOC`] that branches to itself and
-/// has no indirect branch. Word 1 is a function with [`TOC`] whose taken
-/// `bc` and fall-through path both reach word 3, so word 3 runs only
-/// with [`TOC`] in r2.
-///
-/// [OFW-4.93 lv2_kernel a:0x80000000002765e4-0x8000000000276600] A call through a descriptor loads LR from its first doubleword and r2 from its second.
+/// [OFW-4.93 lv2_kernel a:0x80000000002765e4-0x8000000000276600] A descriptor call loads r2 from the descriptor's second doubleword.
 #[test]
 fn a_word_that_only_a_function_with_one_toc_reaches_names_the_address_from_that_toc_only() {
     let mut words = vec![

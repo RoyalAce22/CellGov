@@ -4,8 +4,6 @@ use super::*;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_NOP;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_IR, MSR_PR};
 
-/// `mtspr spr,rs`.
-///
 /// [PPC-Book3 p:19 s:3.4] `mtspr` is primary opcode 31 with extended opcode 467, RS in bits 6:10 and the SPR number in bits 11:20 with its halves swapped.
 fn mtspr(spr: u16, rs: u8) -> u32 {
     let spr = u32::from(spr);

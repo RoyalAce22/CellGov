@@ -25,8 +25,6 @@ fn addi(rt: u8, ra: u8, imm: i16) -> Option<PpuInstruction> {
     Some(PpuInstruction::Addi { rt, ra, imm })
 }
 
-/// `ld r4; bl; clrlwi r0,r3,24; addi r7; cmpwi cr7,r0,0`, then `between`,
-/// then `bne cr7; extsw r3,r0; blr`.
 fn check_with(between: &[Option<PpuInstruction>]) -> Vec<Option<PpuInstruction>> {
     let mut code = vec![
         Some(PpuInstruction::Ld {

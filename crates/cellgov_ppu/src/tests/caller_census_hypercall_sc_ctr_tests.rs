@@ -3,7 +3,6 @@ use super::hypercall_entry_tests::{code, ordinals, word};
 use super::*;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_SC_1;
 
-/// The real address of the window's `li r11,75`.
 const WINDOW_REAL: u16 = 0x3000;
 
 /// The address of the `sc` after the CTR write of a stub at [`VECTOR`].

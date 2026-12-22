@@ -1,7 +1,5 @@
 use super::constants::{Constants, Marks};
 
-/// The first join takes the flags of a path with no slot, so the second
-/// join can report a change only for the slot that it brings.
 #[test]
 fn a_join_takes_the_stepped_slots_that_the_path_brings() {
     let mut path = Constants::default();
@@ -13,8 +11,6 @@ fn a_join_takes_the_stepped_slots_that_the_path_brings() {
     assert!(!joined.join(&path));
 }
 
-/// The first join takes the flags of a path with no slot, so the second
-/// join can report a change only for the slot that it brings.
 #[test]
 fn a_join_reports_a_change_for_a_copy_slot_that_only_the_new_path_brings() {
     let mut path = Constants::default();

@@ -1,5 +1,7 @@
 //! The census CTR after an `sc` with LEV = 1 against the CTR that the
 //! reference console's lv1 left in the `lv1_sc_return_registers` capture.
+//!
+//! Facts: `hw.ppu_branch.hypercall_return_and_ctr.2`.
 
 use cellgov_ps3_abi::hw::ppc_isa::{PPC_BLR, PPC_SC_1};
 use cellgov_ps3_abi::lv1::table::HYPERCALL_TABLE_ENTRIES;
@@ -9,19 +11,16 @@ use crate::instruction::encode::encode;
 
 const BASE: u64 = 0x8000_0000_0010_0000;
 
-/// The constant that the caller's `mtctr` writes.
 const CALLER_CTR: u64 = 0x40;
 
 /// The size in bytes of one case in the capture's payload: the number,
 /// the XER sent, an address, then r0, r3, r11, r12, CR, XER, LR and CTR.
 const CASE_BYTES: usize = 88;
 
-/// The mark that the probe puts in CTR before case `case`.
 fn sent_ctr(case: usize) -> u64 {
     0xC0DE_0000_0000_0000 | 33 << 8 | case as u64
 }
 
-/// Each call's number and the CTR it returned, in payload order.
 fn console_ctr_by_number() -> Vec<(u64, u64)> {
     let path = cellgov_micro_suite::required_capture!("lv1_sc_return_registers", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
@@ -56,13 +55,6 @@ fn ctr_after_hypercall() -> Ctr {
     flow.at[0][2].ctr.clone()
 }
 
-/// Every CTR that the console's lv1 left after a user-mode `sc 1` is a
-/// value the census holds after its `sc`: a call past the end of the
-/// hypercall table leaves the caller's CTR, and a call in the table leaves
-/// a CTR that is not the caller's, which the census holds as a value it
-/// cannot prove.
-///
-/// [OFW-4.93 lv1 a:0x0F80] `mtctr r1` puts the table entry in CTR before the handler runs.
 #[test]
 fn the_census_ctr_after_a_hypercall_holds_each_ctr_the_console_left() {
     let after = ctr_after_hypercall();

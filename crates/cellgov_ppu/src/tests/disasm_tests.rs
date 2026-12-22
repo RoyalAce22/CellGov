@@ -109,8 +109,6 @@ fn a_function_start_precedes_its_first_word_once() {
 
 #[test]
 fn the_address_space_ends_the_stream_where_the_next_word_would_wrap() {
-    // A segment claiming the last word of the address space; the word
-    // after it has no address.
     let top = u64::MAX - 3;
     let (elf, mut seg) = image(&[NOP], 0, top, 4);
     seg.memsz = 4;
@@ -138,7 +136,6 @@ fn a_start_below_the_segment_ends_at_once_and_nothing_follows_the_end() {
 fn a_zero_fill_segment_whose_file_offset_lies_past_the_file_does_not_stop_the_code() {
     use crate::loader::{address_source, checked_pt_loads, AddressSource};
     use cellgov_ps3_abi::format::elf::{ELF_MAGIC, EM_PPC64, EV_CURRENT, PT_LOAD};
-    // Header, two program headers, then one code word.
     let code_at: u64 = 64 + 2 * 56;
     let mut elf = vec![0u8; code_at as usize];
     elf[0..4].copy_from_slice(&ELF_MAGIC);

@@ -9,12 +9,10 @@ use cellgov_ps3_abi::lv1::table::HYPERCALL_TABLE_ENTRIES;
 /// the XER sent, an address, then r0, r3, r11, r12, CR, XER, LR and CTR.
 const CASE_BYTES: usize = 88;
 
-/// The mark that the probe puts in LR before case `case`.
 fn sent_lr(case: usize) -> u64 {
     0xC0DE_0000_0000_0000 | 32 << 8 | case as u64
 }
 
-/// Each call's number and the LR it returned, in payload order.
 fn console_lr_by_number() -> Vec<(u64, u64)> {
     let path = cellgov_micro_suite::required_capture!("lv1_sc_return_registers", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
@@ -30,13 +28,6 @@ fn console_lr_by_number() -> Vec<(u64, u64)> {
         .collect()
 }
 
-/// Every LR that the console's lv1 left after a user-mode `sc 1` is a
-/// value the census holds after its `sc`: a call past the end of the
-/// hypercall table leaves the caller's LR, and a call in the table leaves
-/// an address of lv1.
-///
-/// The capture is at the 4.93 firmware, so it settles `HRFID_LR` and not
-/// `HRFID_EARLY_LR`.
 #[test]
 fn the_census_lr_after_a_hypercall_holds_each_lr_the_console_left() {
     let mut path = caller_lr();
@@ -44,6 +35,7 @@ fn the_census_lr_after_a_hypercall_holds_each_lr_the_console_left() {
     let held = lr_constants(&path);
     let mut kept = 0;
     let mut written = 0;
+    // The capture records the 4.93 return path only.
     let console = console_lr_by_number();
     for (case, (number, lr)) in console.into_iter().enumerate() {
         if number >= HYPERCALL_TABLE_ENTRIES {

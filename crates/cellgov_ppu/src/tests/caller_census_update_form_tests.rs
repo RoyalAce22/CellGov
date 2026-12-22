@@ -20,7 +20,6 @@ fn ordinal_after(word: u32) -> Option<u16> {
 
 #[test]
 fn an_update_form_with_ra_r11_drops_the_candidate() {
-    // ldu, lfsu, lfdu, stfsu, stfdu.
     for word in [
         d_form(58, 1),
         d_form(49, 0),
@@ -34,7 +33,6 @@ fn an_update_form_with_ra_r11_drops_the_candidate() {
 
 #[test]
 fn the_same_form_without_update_keeps_the_candidate() {
-    // ld, lwa, lfs, lfd, stfs, stfd.
     for word in [
         d_form(58, 0),
         d_form(58, 2),

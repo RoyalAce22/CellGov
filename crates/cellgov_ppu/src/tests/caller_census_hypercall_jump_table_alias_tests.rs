@@ -86,15 +86,11 @@ fn build_above_4_gib() -> [u32; 3] {
     ]
 }
 
-/// Real-mode code builds the base 0x4000, and the file bytes hold the
-/// table at KERNEL + 0x4000. The entry reaches the real address of the
-/// window's `li r11` or of its `nop`, with the window at KERNEL + 0x5000
-/// or at 0x5000.
-///
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 /// [PPC-Book3 p:62 s:5.4] An interrupt sets MSR bits IR and DR to 0.
 #[test]
 fn a_jump_table_at_the_real_alias_of_its_base_enters_its_targets() {
+    // The table exists only at the kernel alias of its base. The cases place the window at either alias.
     for at in [KERNEL + 0x5000, 0x5000] {
         let reached = |offset: u32| {
             let segments = [
@@ -109,14 +105,13 @@ fn a_jump_table_at_the_real_alias_of_its_base_enters_its_targets() {
     }
 }
 
-/// The code builds 0x1_0000_4000, and the file bytes hold the table only
-/// at KERNEL + 0x1_0000_4000, so the low-order 32 bits name no table.
-/// The window is at KERNEL + 0x1_0000_5000 or at 0x1_0000_5000, whose
-/// low-order 32 bits name no word. A code pointer names the code.
-///
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn a_jump_table_at_the_real_alias_of_a_base_above_4_gib_enters_its_targets() {
+    // The code builds 0x1_0000_4000, and the file bytes hold the table only
+    // at KERNEL + 0x1_0000_4000, so the low-order 32 bits name no table.
+    // The window is at KERNEL + 0x1_0000_5000 or at 0x1_0000_5000, whose
+    // low-order 32 bits name no word. A code pointer names the code.
     for at in [KERNEL + 0x1_0000_5000, 0x1_0000_5000] {
         let reached = |offset: u32| {
             let segments = [
@@ -132,14 +127,13 @@ fn a_jump_table_at_the_real_alias_of_a_base_above_4_gib_enters_its_targets() {
     }
 }
 
-/// The code builds 0x1_0000_4000, and the file bytes hold the table only
-/// at KERNEL + 0x4000: the real address of the low-order 32 bits. A code
-/// pointer names the code.
-///
 /// [PPC-Book1 p:15 s:1.12.2] In 32-bit mode the high-order 32 bits of a computed effective address are set to 0 for a data access.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn a_jump_table_at_the_real_alias_of_the_low_word_of_its_base_enters_its_targets() {
+    // The code builds 0x1_0000_4000, and the file bytes hold the table only
+    // at KERNEL + 0x4000: the real address of the low-order 32 bits. A code
+    // pointer names the code.
     let at = KERNEL + 0x5000;
     let reached = |offset: u32| {
         let segments = [
@@ -154,15 +148,14 @@ fn a_jump_table_at_the_real_alias_of_the_low_word_of_its_base_enters_its_targets
     assert_eq!(reached(0x1004), [(at + 8, None)]);
 }
 
-/// The code builds 0xFFFF_FFFF_FFFF_F000, and the file bytes hold the
-/// table at 0xFFFF_F000. The table's start plus its entry is
-/// 0x1_0000_5000 or 0x1_0000_5004, whose low-order 32 bits are the
-/// window's `li r11` or its `nop`. A code pointer names the code.
-///
 /// [PPC-Book1 p:15 s:1.12.2] In 32-bit mode the high-order 32 bits of a computed effective address are set to 0 for a data access.
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 #[test]
 fn a_jump_table_at_the_low_word_of_its_base_enters_the_low_word_of_each_target() {
+    // The code builds 0xFFFF_FFFF_FFFF_F000, and the file bytes hold the
+    // table at 0xFFFF_F000. The table's start plus its entry is
+    // 0x1_0000_5000 or 0x1_0000_5004, whose low-order 32 bits are the
+    // window's `li r11` or its `nop`. A code pointer names the code.
     let at = 0x5000;
     let reached = |offset: u32| {
         let segments = [

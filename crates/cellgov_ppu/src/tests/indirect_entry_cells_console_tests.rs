@@ -9,8 +9,6 @@ use super::constants::{spr_move, SprMove};
 use crate::decode::decode;
 use crate::instruction::PpuInstruction;
 
-/// The table-driven probes whose words write CR and XER only as
-/// fixed-point, CR and XER words.
 const PROBES: [&str; 11] = [
     "ppu_int_edges",
     "ppu_cr_moves",
@@ -33,7 +31,6 @@ const HARNESS_MTCRF: u32 = 0x7c0f_f120;
 /// `mtxer r0`.
 const HARNESS_MTXER: u32 = 0x7c01_03a6;
 
-/// One console run of one case.
 struct Ran {
     probe: &'static str,
     case: Case,
@@ -41,8 +38,6 @@ struct Ran {
     run: Run,
 }
 
-/// Each run of each case of [`PROBES`], in the order that the console ran
-/// them.
 fn runs() -> Vec<Ran> {
     let mut out = Vec::new();
     for probe in PROBES {
@@ -69,13 +64,11 @@ fn decoded(word: u32) -> PpuInstruction {
     decode(word).unwrap_or_else(|e| panic!("{word:#010x}: {e:?}"))
 }
 
-/// The census writes of `word` into the cells.
 fn writes(word: u32) -> [CellWrite; 3] {
     let d = decoded(word);
     cell_writes(&d, spr_move(&d))
 }
 
-/// The cells that the census writes for any word of `words`.
 fn written(words: &[u32]) -> Cells {
     words
         .iter()
@@ -88,7 +81,6 @@ fn nibble(cr: u32, field: u8) -> u32 {
     (cr >> (28 - 4 * u32::from(field))) & 0xF
 }
 
-/// The cells whose bits differ between two CR and XER values.
 fn changed(cr: (u32, u32), xer: (u64, u64)) -> Cells {
     let mut cells = Cells::NONE;
     for field in 0..8 {
@@ -109,7 +101,6 @@ fn changed(cr: (u32, u32), xer: (u64, u64)) -> Cells {
     cells
 }
 
-/// The value that the harness loads into GPR `gpr` before the case.
 fn gpr_in(ran: &Ran, gpr: u8) -> u64 {
     ran.case
         .loads(ran.index)
@@ -119,7 +110,6 @@ fn gpr_in(ran: &Ran, gpr: u8) -> u64 {
         .unwrap_or_else(|| panic!("{} {}: no load of r{gpr}", ran.probe, ran.case.id))
 }
 
-/// The value that the console recorded for GPR `gpr` after the case.
 fn gpr_out(ran: &Ran, gpr: u8) -> u64 {
     let (_, slot) = ran
         .case
@@ -155,7 +145,6 @@ fn each_cr_field_and_xer_bit_that_a_word_changed_on_the_console_is_a_cell_that_t
     assert!(changes > 0, "no run changed CR or XER");
 }
 
-/// The kinds of word whose full write of a CR field the console checks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum FullCr {
     /// A compare or a record form: LT, GT or EQ, and SO.

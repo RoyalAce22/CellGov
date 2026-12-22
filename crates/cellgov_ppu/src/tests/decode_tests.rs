@@ -1,10 +1,6 @@
 //! Raw-word decoder dispatch: encoding recognition and named rejection.
 
-// Several encoding tests below set bit-field slots to literal `0`
-// via `(0u32 << N)` -- the explicit shift makes the field
-// placement readable next to its sibling shifts, so the
-// identity-op lint is silenced for the whole module rather
-// than collapsing the documented zeros at each site.
+// The explicit zero shifts mark reserved or unset fields in the encoding fixtures.
 #![allow(clippy::identity_op)]
 
 use super::*;

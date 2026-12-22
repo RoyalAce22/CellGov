@@ -24,9 +24,9 @@ fn every_add_subtract_and_multiply_case_matches_the_console() {
     check_fp_probe("ppu_fp_addmul_modes", 97, addmul_op);
 }
 
-/// The `ppu_fp_addmul_edges` capture: NaN, infinity, zero and denormal
-/// operands, sticky-only sums and out-of-range single operands.
 #[test]
 fn every_operand_class_edge_case_matches_the_console() {
+    // The `ppu_fp_addmul_edges` capture: NaN, infinity, zero and denormal
+    // operands, sticky-only sums and out-of-range single operands.
     check_fp_probe("ppu_fp_addmul_edges", 63, addmul_op);
 }

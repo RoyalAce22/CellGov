@@ -139,9 +139,6 @@ fn a_copy_of_ctr_moved_through_an_fpr_by_lfs_and_stfs_leaves_every_site_unresolv
     assert_eq!(after_a_call_copies_ctr(&between), UNRESOLVED);
 }
 
-/// No floating-point load reads the copy, so the `stfd` writes a value
-/// that holds no copy.
-///
 /// [PPC-Book1 p:108 s:4.6.3] `stfd` stores FRS into the doubleword at EA.
 #[test]
 fn an_fpr_store_with_no_copy_loaded_into_an_fpr_keeps_each_site_resolved() {
@@ -149,15 +146,13 @@ fn an_fpr_store_with_no_copy_loaded_into_an_fpr_keeps_each_site_resolved() {
     assert_eq!(after_a_call_copies_ctr(&between), RESOLVED);
 }
 
-/// The `li` and the second `std` remove the copy from r0 and from 0(r1),
-/// so only v0 holds it at the `stvx`. Without the `lvx`, v0 holds no
-/// copy.
-///
 /// [AltiVec-PEM p:6-21 s:6.2] `lvx` loads the quadword at EA = ((RA|0) + (RB)) & ~0xF.
 /// [AltiVec-PEM p:6-28 s:6.2] `stvx` stores VS into the quadword at EA = ((RA|0) + (RB)) & ~0xF.
 /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
 #[test]
 fn a_copy_of_ctr_moved_through_a_vr_by_lvx_and_stvx_leaves_every_site_unresolved() {
+    // The `li` and second `std` clear the GPR and stack copies so only v0
+    // can carry the copy into the store.
     let through = |load: bool| {
         let mut between = vec![std(0, 0)];
         if load {
@@ -170,9 +165,6 @@ fn a_copy_of_ctr_moved_through_a_vr_by_lvx_and_stvx_leaves_every_site_unresolved
     assert_eq!(through(false), RESOLVED);
 }
 
-/// The `bdnz` leaves a CTR of 0. The `stvx` can write a byte of the copy
-/// at 0(r1), so the `ld` then loads a value that the scan cannot prove.
-///
 /// [AltiVec-PEM p:6-28 s:6.2] `stvx` stores VS into the quadword at EA = ((RA|0) + (RB)) & ~0xF.
 /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
 #[test]
@@ -187,16 +179,12 @@ fn a_vector_store_at_r1_over_a_known_ctr_copy_leaves_a_value_the_scan_cannot_pro
     );
 }
 
-/// The `bdnz` leaves a CTR of 0, and the slot at 16(r1) holds a copy of
-/// it. An `lfd` of the doubleword just below or just above that slot
-/// reads no byte of the copy, so the `stfd` writes a value that holds no
-/// copy over the slot, and the `bctr` reaches no address that a copy of
-/// CTR names.
-///
 /// [PPC-Book1 p:105 s:4.6.2] `lfd` loads the doubleword at EA into FRT.
 /// [PPC-Book1 p:108 s:4.6.3] `stfd` stores FRS into the doubleword at EA.
 #[test]
 fn an_fpr_load_next_to_a_known_ctr_copy_reads_no_copy() {
+    // The fixture loads the doubleword immediately before or after the
+    // copy's slot.
     for (load, slot) in [(24, 16), (8, 16)] {
         let between = [
             mfctr(0),
@@ -214,16 +202,12 @@ fn an_fpr_load_next_to_a_known_ctr_copy_reads_no_copy() {
     }
 }
 
-/// The `bdnz` leaves a CTR of 0. A `stvx` at r1 writes the 16 bytes at
-/// r1 rounded down to a multiple of 16, so it can write each byte from
-/// -15(r1) to 15(r1). The copy at 16(r1) lies above every such byte and
-/// keeps its constant. The copy at -8(r1) can lose a byte, so the `ld`
-/// loads a value that the scan cannot prove.
-///
 /// [AltiVec-PEM p:6-28 s:6.2] `stvx` stores VS into the quadword at EA = ((RA|0) + (RB)) & ~0xF.
 /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
 #[test]
 fn a_vector_store_at_r1_loses_only_a_known_ctr_copy_that_it_can_write() {
+    // Rounding r1 down for `stvx` puts the possible write range at
+    // -15(r1) through 15(r1), so 16(r1) is outside it.
     let through = |slot: i16| {
         after_bdnz_falls_through(&[mfctr(0), std(0, slot), stvx_r1(0), ld(0, slot), mtctr(0)])
     };
@@ -231,9 +215,6 @@ fn a_vector_store_at_r1_loses_only_a_known_ctr_copy_that_it_can_write() {
     assert_eq!(through(-8), [(4, None), (QUIET_SC, None)]);
 }
 
-/// The `bdnz` leaves a CTR of 0. The mark of the FPRs keeps no constant,
-/// so the copy that comes back from f1 is one that the scan cannot prove.
-///
 /// [PPC-Book1 p:105 s:4.6.2] `lfd` loads the doubleword at EA into FRT.
 /// [PPC-Book1 p:108 s:4.6.3] `stfd` stores FRS into the doubleword at EA.
 #[test]
@@ -252,13 +233,12 @@ fn a_known_ctr_copy_moved_through_an_fpr_becomes_one_the_scan_cannot_prove() {
     );
 }
 
-/// The `stfd` is a join word: the first path reaches it before the `lfd`
-/// runs, and the loop brings the mark back to it.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 011at branches if the CR bit is 1 and does not decrement CTR.
 /// [PPC-Book1 p:108 s:4.6.3] `stfd` stores FRS into the doubleword at EA.
 #[test]
 fn a_copy_of_ctr_that_a_loop_brings_back_in_an_fpr_leaves_every_site_unresolved() {
+    // The `stfd` is a join word: the first path reaches it before the `lfd`
+    // runs, and the loop brings the mark back to it.
     let between = [
         std(0, 16),
         stfd(1, 24),
@@ -269,9 +249,6 @@ fn a_copy_of_ctr_that_a_loop_brings_back_in_an_fpr_leaves_every_site_unresolved(
     assert_eq!(after_a_call_copies_ctr(&between), UNRESOLVED);
 }
 
-/// The routine loads a copy of its lost CTR into f1 and returns, and the
-/// caller stores f1 and moves it into CTR.
-///
 /// [PPC-Book1 p:105 s:4.6.2] `lfd` loads the doubleword at EA into FRT.
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00, and `bcctr` reaches CTR0:61 || 0b00.
 #[test]
@@ -285,9 +262,6 @@ fn a_bctr_of_an_fpr_that_a_routine_loaded_from_a_lost_ctr_copy_leaves_every_site
     assert_eq!(with_routine(&[], &bctr_of_f1(), &body(false)), RESOLVED);
 }
 
-/// The caller loads a copy of its lost CTR into f1 before the call, and
-/// the routine stores f1 and moves it into CTR.
-///
 /// [PPC-Book1 p:105 s:4.6.2] `lfd` loads the doubleword at EA into FRT.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
@@ -298,13 +272,11 @@ fn a_bctr_of_an_fpr_in_a_routine_that_the_caller_loaded_from_a_lost_ctr_copy_lea
     assert_eq!(called(false), RESOLVED);
 }
 
-/// `lvsl` computes v0 from the low-order bits of RB. r4 holds a copy of
-/// CTR, and r9 holds none.
-///
 /// [AltiVec-PEM p:6-18 s:6.2] `lvsl` places a vector computed from sh = EA\[28:31\] into VD.
 /// [AltiVec-PEM p:6-28 s:6.2] `stvx` stores VS into the quadword at EA = ((RA|0) + (RB)) & ~0xF.
 #[test]
 fn a_copy_of_ctr_moved_into_a_vr_by_lvsl_leaves_every_site_unresolved() {
+    // r9 is the control input with no copy of CTR.
     let lvsl = |rb: u8| word(PpuInstruction::Lvsl { vt: 0, ra: 0, rb });
     let through = |rb: u8| after_a_call_copies_ctr(&[mfctr(4), lvsl(rb), stvx_r1(0), ld(0, 0)]);
     assert_eq!(through(4), UNRESOLVED);
@@ -384,15 +356,13 @@ fn a_bctr_of_a_cr_field_set_while_an_fpr_holds_a_ctr_copy_leaves_every_site_unre
     assert_eq!(after_a_call_copies_ctr(&unloaded), RESOLVED);
 }
 
-/// An indexed floating-point load with RA at 0 and RB at 1 reads the
-/// copy at 0(r1). The `li` and the second `std` then remove the copy
-/// from r0 and from 0(r1), so only f1 holds it at the `stfd` or `stfs`.
-///
 /// [PPC-Book1 p:105 s:4.6.2] `lfdx` loads the doubleword at EA = (RA|0) + (RB) into FRT.
 /// [PPC-Book1 p:104 s:4.6.2] `lfsx` loads the word at EA = (RA|0) + (RB) into FRT.
 /// [PPC-Book1 p:108 s:4.6.3] `stfd` stores FRS into the doubleword at EA.
 #[test]
 fn a_copy_of_ctr_loaded_into_an_fpr_by_an_indexed_load_at_r1_leaves_every_site_unresolved() {
+    // Before the store, the fixture clears the GPR and stack copies so
+    // only f1 can hold the copy.
     let lfdx = word(PpuInstruction::Lfdx {
         frt: 1,
         ra: 0,
@@ -414,15 +384,12 @@ fn a_copy_of_ctr_loaded_into_an_fpr_by_an_indexed_load_at_r1_leaves_every_site_u
     }
 }
 
-/// An indexed floating-point store with RA at 0 and RB at 1 writes f1,
-/// which holds the copy, at 0(r1). The `li` and the second `std` remove
-/// the copy from r0 and from 16(r1) first.
-///
 /// [PPC-Book1 p:108 s:4.6.3] `stfdx` stores FRS into the doubleword at EA = (RA|0) + (RB).
 /// [PPC-Book1 p:107 s:4.6.3] `stfsx` stores FRS in single format into the word at EA = (RA|0) + (RB).
 /// [PPC-Book1 p:109 s:4.6.3] `stfiwx` stores FRS 32:63 into the word at EA = (RA|0) + (RB).
 #[test]
 fn an_fpr_that_holds_a_ctr_copy_stored_by_an_indexed_store_at_r1_leaves_every_site_unresolved() {
+    // Before storing f1 at 0(r1), the fixture clears r0 and 16(r1).
     let stfdx = word(PpuInstruction::Stfdx {
         frs: 1,
         ra: 0,

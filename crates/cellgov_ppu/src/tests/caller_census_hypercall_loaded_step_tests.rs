@@ -1,3 +1,7 @@
+//! Tests how descriptor TOCs reach hypercall sites.
+//!
+//! Facts: `lv2.ppu.descriptor_call_layout`.
+
 use super::hypercall_constant_join_tests::{
     addi, bctr, build, descriptor, mtctr, DESCRIPTORS, NOWHERE, WINDOW_RESOLVED,
 };
@@ -6,7 +10,6 @@ use super::hypercall_entry_tests::{code, data_bytes, ordinals, pointers, word, S
 use super::*;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BLR;
 
-/// The window's `li r11`.
 const WINDOW: u64 = SC - 8;
 
 /// A word past the interrupt vectors, 0x7000 past the kernel base. No
@@ -58,15 +61,14 @@ fn bctr_of_r9() -> [u32; 2] {
     [mtctr(9), bctr()]
 }
 
-/// Each form gives its source unchanged, so CTR holds the loaded address
-/// of the window's `li r11`, which the image names.
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA.
 /// [PPC-Book1 p:66 s:3.3.11] `ori` ORs RS with UI and places the result into RA.
 /// [PPC-Book1 p:67 s:3.3.11] `or` ORs RS with RB and places the result into RA.
 /// [PPC-Book1 p:72 s:3.3.12.1] `rldicl` rotates RS left by SH and ANDs it with MASK(MB, 63).
 #[test]
 fn a_bctr_of_a_loaded_address_that_a_word_copies_unchanged_keeps_the_sites_resolved() {
+    // Each form gives its source unchanged, so CTR holds the loaded address
+    // of the window's `li r11`, which the image names.
     let forms = [
         PpuInstruction::Addi {
             rt: 9,
@@ -104,9 +106,6 @@ fn a_bctr_of_a_loaded_address_that_a_word_copies_unchanged_keeps_the_sites_resol
     }
 }
 
-/// The build writes r9 from 0 over the loaded address, so the `addi`
-/// steps the built constant to a word that no segment holds.
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addis` adds EXTS(SI || 0x0000) to 0 when RA is 0.
 /// [PPC-Book1 p:66 s:3.3.11] `ori` ORs RS with UI and places the result into RA.
 #[test]
@@ -116,15 +115,12 @@ fn a_bctr_of_a_constant_built_over_a_loaded_address_then_stepped_keeps_the_sites
     assert_eq!(loaded_sites(&step, &bctr_of_r9()), WINDOW_RESOLVED);
 }
 
-/// A descriptor names the word at [`AWAY`] with the TOC 0x5000, so r2
-/// holds that TOC on each word of the function, also after the call.
-/// The `addi` steps the TOC to a word that no segment holds.
-///
-/// [OFW-4.93 lv2_kernel a:0x80000000002765e4-0x8000000000276600] A call through a descriptor loads LR from its first doubleword and r2 from its second.
+/// [OFW-4.93 lv2_kernel a:0x80000000002765e4-0x8000000000276600] A descriptor call loads r2 from the descriptor's second doubleword.
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA.
 #[test]
 fn a_bctr_of_the_toc_in_r2_stepped_after_a_call_keeps_the_sites_resolved() {
+    // The descriptor gives r2 a TOC of 0x5000. The increment takes it outside the segments.
     let call = word(PpuInstruction::B {
         offset: 16,
         aa: false,

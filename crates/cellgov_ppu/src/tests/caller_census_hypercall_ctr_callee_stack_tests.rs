@@ -24,12 +24,8 @@ fn ld(rt: u8, ra: u8, imm: i16) -> u32 {
     word(PpuInstruction::Ld { rt, ra, imm })
 }
 
-/// The sites when a stub calls a routine that `callee` gives and then
-/// builds its own CTR, so the stub's `bctr` resolves and only `callee`
-/// can leave a site unresolved.
-///
-/// The `bl` of [`call`] is the stub's fifth word, so its routine starts
-/// 0x1000 bytes after it.
+/// Only `callee` can leave a site unresolved. The stub's fifth word
+/// is `bl`, and the callee entry is 0x1000 bytes past it.
 fn after_a_called_routine(callee: &[u32]) -> Vec<(u64, Option<u16>)> {
     let mut between = vec![call()];
     between.extend(build(0x300C));
@@ -38,11 +34,6 @@ fn after_a_called_routine(callee: &[u32]) -> Vec<(u64, Option<u16>)> {
     sites(vec![copy_stub(&between), routine])
 }
 
-/// A routine that a `bl` reaches, and that no code pointer names, copies
-/// the CTR that a call of its own leaves into r0, and stores it through a
-/// copy of r1 in r31. The routine loads the slot back through r1, or
-/// loads another slot, and branches to CTR.
-///
 /// [PPC-Book1 p:82 s:3.3.13] `mfctr`, a form of `mfspr`, copies CTR into RT.
 /// [PPC-Book1 p:43 s:3.3.3] `std` stores RS into the doubleword at EA.
 /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
@@ -50,6 +41,8 @@ fn after_a_called_routine(callee: &[u32]) -> Vec<(u64, Option<u16>)> {
 #[test]
 fn a_copy_of_ctr_that_a_called_routine_stores_through_a_copy_of_r1_comes_back_only_from_that_slot()
 {
+    // No code pointer names the callee. One case loads a different stack
+    // slot to check that the store through r31 marks only its own slot.
     type Row = (&'static str, u32, [(u64, Option<u16>); 2]);
     let rows: [Row; 2] = [
         ("the slot that the copy went to", ld(0, 1, 16), UNRESOLVED),

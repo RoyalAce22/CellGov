@@ -20,7 +20,6 @@ const TWO: u64 = 0x4000_0000_0000_0000;
 const INF: u64 = 0x7FF0_0000_0000_0000;
 const NEG: u64 = 1 << 63;
 const SNAN: u64 = 0x7FF4_0000_0000_0001;
-/// FPRF bits 15:19 hold `class`.
 fn fprf(class: Fprf) -> u32 {
     (class as u32) << 12
 }
@@ -72,14 +71,11 @@ fn fx_is_set_only_by_a_new_exception_bit() {
         s.fpscr(),
         PPC_FPSCR_FX | PPC_FPSCR_ZX | fprf(Fprf::PositiveInfinity)
     );
-    // FX cleared, ZX still set: the same exception again leaves FX at 0.
     s.set_fpscr(PPC_FPSCR_ZX);
     write_status(&mut s, &zx, Fprf::PositiveInfinity);
     assert_eq!(s.fpscr(), PPC_FPSCR_ZX | fprf(Fprf::PositiveInfinity));
-    // A clean result keeps the sticky ZX and replaces FPRF.
     write_status(&mut s, &PpcStatus::default(), Fprf::PositiveNormal);
     assert_eq!(s.fpscr(), PPC_FPSCR_ZX | fprf(Fprf::PositiveNormal));
-    // FI sets XX, a new exception bit, so FX too.
     let inexact = status(|s| {
         s.fr = true;
         s.fi = true;
@@ -123,7 +119,6 @@ fn an_invalid_cause_sets_vx_and_an_enabled_one_fex() {
     );
 }
 
-/// The FPSCR after `op` on FRA, FRB, FRC from a cleared FPSCR.
 fn fp63_fpscr(op: Fp63Op, a: u64, b: u64, c: u64) -> u32 {
     let mut s = PpuState::new();
     s.set_fpr(1, a);
@@ -179,7 +174,6 @@ fn each_arithmetic_arm_reports_its_invalid_cause_and_zero_divide() {
         fp63_fpscr(Fadd, SNAN, ONE, 0),
         NAN_RESULT | PPC_FPSCR_VXSNAN
     );
-    // A multiply-add checks the product, then the sum with FRB.
     assert_eq!(
         fp63_fpscr(Fmadd, INF, NEG | INF, ONE),
         NAN_RESULT | PPC_FPSCR_VXISI
@@ -198,7 +192,6 @@ fn each_arithmetic_arm_reports_its_invalid_cause_and_zero_divide() {
         fp63_fpscr(Fmadd, NEG | INF, NEG | INF, ONE),
         fprf(Fprf::NegativeInfinity)
     );
-    // inf x 0 + SNaN: VXSNAN with VXIMZ.
     assert_eq!(
         fp63_fpscr(Fmadd, INF, SNAN, 0),
         NAN_RESULT | PPC_FPSCR_VXSNAN | PPC_FPSCR_VXIMZ
@@ -225,10 +218,10 @@ fn a_single_arm_classes_its_result_in_single_precision() {
 }
 
 /// [PPC-Book1 p:97 s:4.4.1] a disabled invalid operation sets FR and FI to zero.
-/// The `ppu_fp_status_writeback` capture holds FR = FI = 0 after an infinity operand.
 /// [PPC-Book1 p:88 s:4.2.2] FR is set when rounding incremented the fraction, FI when the result is inexact.
 #[test]
 fn a_multiply_add_writes_fr_and_fi_of_its_one_rounding() {
+    // The `ppu_fp_status_writeback` capture holds FR = FI = 0 after an infinity operand.
     let run = |op, a, b| {
         let mut s = PpuState::new();
         s.set_fpscr(PPC_FPSCR_FR | PPC_FPSCR_FI | PPC_FPSCR_XX);
@@ -238,7 +231,6 @@ fn a_multiply_add_writes_fr_and_fi_of_its_one_rounding() {
         execute_fp63(&mut s, op, 0, 1, 2, 3);
         s.fpscr() & (PPC_FPSCR_FR | PPC_FPSCR_FI)
     };
-    // FRA x FRC + FRB with FRC = 1.
     assert_eq!(run(Fp63Op::Fmadd, INF, NEG | INF), 0);
     assert_eq!(run(Fp63Op::Fmadd, INF, TWO), 0);
     // 1 x 1 + 2^-60 rounds down to 1; 1 x 1 + 3 x 2^-54 rounds up.
@@ -247,15 +239,14 @@ fn a_multiply_add_writes_fr_and_fi_of_its_one_rounding() {
         run(Fp63Op::Fmadd, ONE, 0x3CA8_0000_0000_0000),
         PPC_FPSCR_FR | PPC_FPSCR_FI
     );
-    // 1 x 1 + 1 is exact.
     assert_eq!(run(Fp63Op::Fmadd, ONE, ONE), 0);
 }
 
-/// The `ppu_fp_estimate_readout` capture shows the status of each estimate:
-/// - fres sets OX and no XX for an overflowed reciprocal.
-/// - frsqrte sets VXSQRT for a negative operand.
 #[test]
 fn the_estimates_report_their_own_status() {
+    // The `ppu_fp_estimate_readout` capture shows the status of each estimate:
+    // - fres sets OX and no XX for an overflowed reciprocal.
+    // - frsqrte sets VXSQRT for -1 and ZX for -0.
     let fres = |b| fp59_fpscr(Fp59Op::Fres, 0, b, 0);
     let frsqrte = |b| fp63_fpscr(Fp63Op::Frsqrte, 0, b, 0);
     assert_eq!(

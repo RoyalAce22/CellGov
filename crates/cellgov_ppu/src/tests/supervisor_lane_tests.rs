@@ -127,7 +127,6 @@ fn field(
     (name, width, Box::new(flip))
 }
 
-/// Every supervisor register, each SLB entry as its two halves.
 fn field_flips() -> Vec<FieldFlip> {
     let mut out = vec![
         field("msr".into(), 64, |s, b| s.msr ^= 1u64 << b),

@@ -1,6 +1,4 @@
-//! `fres` and `frsqrte` held to the `ppu_estimate_specials` capture from
-//! the reference console. Each case runs the probe's instruction on the
-//! probe's operand and compares FRT with the one the console stored.
+//! `fres` and `frsqrte` held to the `ppu_estimate_specials` console capture.
 
 use super::*;
 use crate::instruction::ops::{Fp59Op, Fp63Op};
@@ -17,7 +15,6 @@ fn words() -> Vec<u32> {
         .collect()
 }
 
-/// The FRT the console stored for case `c`.
 fn console_frt(w: &[u32], c: usize) -> u64 {
     (u64::from(w[2 + 2 * c]) << 32) | u64::from(w[3 + 2 * c])
 }

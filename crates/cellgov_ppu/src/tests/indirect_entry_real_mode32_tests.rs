@@ -24,11 +24,6 @@ fn return_point_written(words: &[u32]) -> bool {
     walk.tocs.segment(0)[1].written
 }
 
-/// The `nop` falls through in 64-bit mode to the `blr` that the segment
-/// holds. Its wrap to the real address 0 in 32-bit real mode goes to no
-/// held word, and that step alone does not leave the code. When the
-/// segment ends at the `nop`, the 64-bit fall-through leaves the code.
-///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode the effective address arithmetic wraps from 2^32 - 1 to 0.
 #[test]
 fn a_32_bit_real_mode_step_to_an_unheld_word_does_not_mark_the_return_points() {
@@ -44,11 +39,6 @@ fn a_32_bit_real_mode_step_to_an_unheld_word_does_not_mark_the_return_points() {
     assert!(return_point_written(&head));
 }
 
-/// A segment from 0x7FFF_FFFF_FFFF_FFF8 holds the word at 0x8000_0000_0000_0000,
-/// at the real address 0, after a word of its own. The word at the real
-/// address 0xFFFF_FFFC wraps there in 32-bit real mode, so the switch
-/// scan takes it as a join.
-///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode the effective address arithmetic wraps from 2^32 - 1 to 0.
 #[test]
 fn the_word_after_a_32_bit_real_mode_wrap_inside_a_segment_is_a_join() {

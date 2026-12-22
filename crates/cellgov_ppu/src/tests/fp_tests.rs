@@ -36,11 +36,8 @@ fn run59(xo: u16, fra_v: f64, frb_v: f64, frc_v: f64) -> f64 {
 
 #[test]
 fn fmadd_uses_fused_multiply_add() {
-    // a*c (exact) = 10_000_000_400_000_003 -- odd, so f64
-    // rounds to the nearest-even neighbour 10_000_000_400_000_002.
-    // Naive a*c + b therefore yields 0; the fused path keeps
-    // the lost trailing bit and yields 1. The values are chosen
-    // so the FMA-vs-non-FMA distinction is observable.
+    // The exact product lies halfway between doubles. Rounding the product up gives a
+    // sum of 2, while adding to the exact product gives 1.
     let a = 100_000_001.0_f64;
     let c = 100_000_003.0_f64;
     let b = -10_000_000_400_000_002.0_f64;
@@ -50,17 +47,13 @@ fn fmadd_uses_fused_multiply_add() {
         naive, fused,
         "test values must distinguish FMA from multiply-then-add"
     );
-    // xo = 29 -> fmadd
     let r = run63(29, a, b, c);
     assert_eq!(r, fused);
 }
 
 #[test]
 fn fnmadd_preserves_nan_sign() {
-    // a*c+b is NaN (any NaN operand poisons the result).
-    // fnmadd must preserve the NaN's sign bit, not flip it.
     let nan = f64::NAN;
-    // xo = 31 -> fnmadd
     let r = run63(31, nan, 0.0, 1.0);
     assert!(r.is_nan());
     // Default Rust NaN has sign bit 0; result must keep it 0.
@@ -70,7 +63,6 @@ fn fnmadd_preserves_nan_sign() {
 #[test]
 fn fnmsub_preserves_nan_sign() {
     let nan = f64::NAN;
-    // xo = 30 -> fnmsub
     let r = run63(30, nan, 0.0, 1.0);
     assert!(r.is_nan());
     assert_eq!(r.to_bits() >> 63, 0, "fnmsub flipped NaN sign");
@@ -81,7 +73,6 @@ fn fctiwz_nan_input_produces_min_int_low32() {
     let nan_bits = f64::NAN.to_bits();
     let mut s = PpuState::new();
     s.set_fpr(2, nan_bits);
-    // xo = 15 -> fctiwz
     execute_fp63(&mut s, op63(15), 0, 0, 2, 0);
     // Spec: bits 32:63 = 0x8000_0000.
     assert_eq!(s.fpr[0] & 0xFFFF_FFFF, 0x8000_0000);
@@ -89,10 +80,6 @@ fn fctiwz_nan_input_produces_min_int_low32() {
 
 #[test]
 fn fctiw_xo14_dispatches() {
-    // Pins the xo=14 arm. A dispatcher that drops through for
-    // xo=14 would leave the destination FPR at its prior value;
-    // observe a write by seeding a sentinel and checking it
-    // gets overwritten.
     let mut s = PpuState::new();
     s.set_fpr(0, 0xDEAD_BEEFu64);
     s.set_fpr(2, f64::to_bits(42.0));
@@ -104,7 +91,6 @@ fn fctiw_xo14_dispatches() {
 fn fctidz_nan_input_produces_min_int64() {
     let mut s = PpuState::new();
     s.set_fpr(2, f64::NAN.to_bits());
-    // xo = 815 -> fctidz
     execute_fp63(&mut s, op63(815), 0, 0, 2, 0);
     assert_eq!(s.fpr[0], 0x8000_0000_0000_0000);
 }
@@ -120,7 +106,6 @@ fn fctid_xo814_dispatches() {
 
 #[test]
 fn fp59_fnmadds_preserves_nan_sign() {
-    // Single-precision counterpart of fnmadd. xo = 31 -> fnmadds.
     let r = run59(31, f64::NAN, 0.0, 1.0);
     assert!(r.is_nan());
     assert_eq!(r.to_bits() >> 63, 0);
@@ -132,19 +117,15 @@ type OpCase = (&'static str, u16, f64, f64, f64, u64);
 const FP63_CASES: &[OpCase] = &[
     // FRT <- FRA + FRB; FRC ignored.
     ("fadd", 21, 1.0, 2.0, 9999.0, 0x4008_0000_0000_0000), // 3.0
-    // FRT <- FRA - FRB.
+    // The subtraction uses FRB as its second operand.
     ("fsub", 20, 5.0, 3.0, 0.0, 0x4000_0000_0000_0000), // 2.0
     // FRT <- FRA * FRC; FRB ignored.
     ("fmul", 25, 2.0, 9999.0, 3.0, 0x4018_0000_0000_0000), // 6.0
-    // FRT <- FRA / FRB.
+    // The division takes its divisor from FRB.
     ("fdiv", 18, 6.0, 2.0, 0.0, 0x4008_0000_0000_0000), // 3.0
-    // FRT <- (FRA * FRC) - FRB: 2*3 - 1 = 5.
     ("fmsub", 28, 2.0, 1.0, 3.0, f64::to_bits(5.0)),
-    // FRT <- -((FRA * FRC) - FRB): -(2*3 - 1) = -5.
     ("fnmsub", 30, 2.0, 1.0, 3.0, f64::to_bits(-5.0)),
-    // FRT <- -((FRA * FRC) + FRB): -(2*3 + 1) = -7.
     ("fnmadd", 31, 2.0, 1.0, 3.0, f64::to_bits(-7.0)),
-    // FRT <- ~FRB[0] || FRB[1:63].
     ("fneg", 40, 0.0, 1.0, 0.0, 0xBFF0_0000_0000_0000), // -1.0
     (
         "fneg, FRB negative",
@@ -154,9 +135,7 @@ const FP63_CASES: &[OpCase] = &[
         0.0,
         0x3FF0_0000_0000_0000,
     ), // 1.0
-    // FRT <- 0 || FRB[1:63].
     ("fabs", 264, 0.0, -1.0, 0.0, 0x3FF0_0000_0000_0000), // 1.0
-    // FRT <- 1 || FRB[1:63].
     ("fnabs", 136, 0.0, 1.0, 0.0, 0xBFF0_0000_0000_0000), // -1.0
     (
         "fnabs, FRB negative",
@@ -204,17 +183,10 @@ fn fmr_copies_frb_to_frt() {
 
 #[test]
 fn frsp_rounds_double_to_single_precision() {
-    // xo = 12 -> frsp. Double that isn't representable in single
-    // precision rounds to nearest f32 value, then re-widened.
-    // 1.0 + 2^-30 is exactly representable in f64 but not f32;
-    // the low mantissa bits get rounded off.
     let one_plus_eps = f64::from_bits(0x3FF0_0000_0000_0001); // smallest > 1.0 in f64
     let r = run63(12, 0.0, one_plus_eps, 0.0);
-    // Result must be the f32 round-trip, not the original f64.
     let expected = (one_plus_eps as f32) as f64;
     assert_eq!(r.to_bits(), expected.to_bits());
-    // And specifically: round-to-nearest of bits past f32 mantissa
-    // collapses to exactly 1.0.
     assert_eq!(r, 1.0);
 }
 
@@ -233,14 +205,12 @@ fn fcmpu_finite_lt_sets_lt_bit() {
     let mut s = PpuState::new();
     s.set_fpr(1, f64_bits(1.0));
     s.set_fpr(2, f64_bits(2.0));
-    // FRT = 0 -> BF = 0; 1.0 < 2.0 -> LT bit (0b1000) in CR0.
     execute_fp63(&mut s, op63(0), 0, 1, 2, 0);
     assert_eq!(s.cr_field(0), 0b1000);
 }
 
 #[test]
 fn fcmpu_handles_nan_unordered() {
-    // NaN vs anything -> FU bit (0b0001) in target CR field.
     let mut s = PpuState::new();
     s.set_fpr(1, f64::NAN.to_bits());
     s.set_fpr(2, f64_bits(0.0));
@@ -251,13 +221,11 @@ fn fcmpu_handles_nan_unordered() {
 #[test]
 fn fcmpo_writes_to_bf_from_frt_high_bits() {
     // FRT = 0b01100 -> BF = top 3 bits = 0b011 = 3.
-    // 5.0 > 3.0 -> GT bit (0b0100) in CR3.
     let mut s = PpuState::new();
     s.set_fpr(1, f64_bits(5.0));
     s.set_fpr(2, f64_bits(3.0));
     execute_fp63(&mut s, op63(32), 0b01100, 1, 2, 0);
     assert_eq!(s.cr_field(3), 0b0100);
-    // CR0 untouched.
     assert_eq!(s.cr_field(0), 0);
 }
 
@@ -290,18 +258,15 @@ fn fctiw_rounds_to_nearest_even_while_fctiwz_truncates() {
     // xo = 15 -> fctiwz (round toward zero).
     assert_eq!(conv32(14, 3.7), 4);
     assert_eq!(conv32(15, 3.7), 3);
-    // Ties go to the even neighbour, not away from zero.
     assert_eq!(conv32(14, 2.5), 2);
     assert_eq!(conv32(14, 3.5), 4);
     assert_eq!(conv32(14, -2.5), -2i32 as u32);
-    // Negative magnitudes round the same way; the z form still truncates.
     assert_eq!(conv32(14, -3.7), -4i32 as u32);
     assert_eq!(conv32(15, -3.7), -3i32 as u32);
 }
 
 #[test]
 fn fctiw_saturates_past_the_signed_32_bit_endpoints() {
-    // Operand above 2^31-1 -> 0x7FFF_FFFF, below -2^31 -> 0x8000_0000.
     assert_eq!(conv32(14, 4e9), 0x7FFF_FFFF);
     assert_eq!(conv32(14, -4e9), 0x8000_0000);
     assert_eq!(conv32(14, f64::INFINITY), 0x7FFF_FFFF);
@@ -317,20 +282,14 @@ fn fctid_rounds_to_nearest_even_while_fctidz_truncates() {
     assert_eq!(conv64(814, 3.5), 4);
 }
 
-// ----- single-precision (Fp59) arms -----
-
 const FP59_CASES: &[OpCase] = &[
-    // Sum rounded to single precision.
     ("fadds", 21, 1.0, 2.0, 0.0, f64::to_bits(3.0_f32 as f64)),
     ("fsubs", 20, 5.0, 3.0, 0.0, f64::to_bits(2.0_f32 as f64)),
     // FRT <- FRA * FRC; FRB ignored.
     ("fmuls", 25, 2.0, 0.0, 3.0, f64::to_bits(6.0_f32 as f64)),
     ("fdivs", 18, 6.0, 2.0, 0.0, f64::to_bits(3.0_f32 as f64)),
-    // 2*3 + 1 = 7, exactly representable in single.
     ("fmadds", 29, 2.0, 1.0, 3.0, f64::to_bits(7.0_f32 as f64)),
-    // 2*3 - 1 = 5.
     ("fmsubs", 28, 2.0, 1.0, 3.0, f64::to_bits(5.0_f32 as f64)),
-    // -(2*3 - 1) = -5.
     ("fnmsubs", 30, 2.0, 1.0, 3.0, f64::to_bits(-5.0_f32 as f64)),
 ];
 
@@ -344,8 +303,6 @@ fn each_fp59_op_writes_its_single_precision_result_to_frt() {
         );
     }
 }
-
-// ----- NaN operand propagation -----
 
 /// QNaN with a distinguishable payload and a clear sign bit.
 const QNAN_A: u64 = 0x7FF8_0000_0000_0AAA;
@@ -373,15 +330,12 @@ fn fmsub_propagates_the_frb_nan_without_flipping_its_sign() {
 
 #[test]
 fn fnmsub_propagates_the_frb_nan_without_flipping_its_sign() {
-    // xo5 = 30 -> fnmsub. Neither the operand negation nor the result
-    // negation may touch a propagated QNaN's sign bit.
     let r = run63_bits(30, f64_bits(1.0), QNAN_A, f64_bits(1.0));
     assert_eq!(r, QNAN_A);
 }
 
 #[test]
 fn a_multiply_add_picks_the_fra_nan_ahead_of_the_frc_nan() {
-    // xo = 29 -> fmadd. FRA wins the FRA/FRB/FRC precedence walk.
     let r = run63_bits(29, QNAN_A, f64_bits(1.0), QNAN_C);
     assert_eq!(r, QNAN_A);
 }
@@ -410,11 +364,8 @@ fn fmsubs_propagates_the_frb_nan_at_full_double_width() {
     assert_eq!(s.fpr[0], QNAN_A);
 }
 
-// ----- square root -----
-
 #[test]
 fn fsqrt_writes_the_square_root_of_frb() {
-    // xo = 22 -> fsqrt.
     let mut s = PpuState::new();
     s.set_fpr(0, 0xDEAD_BEEF);
     s.set_fpr(2, f64_bits(16.0));
@@ -424,12 +375,9 @@ fn fsqrt_writes_the_square_root_of_frb() {
 
 #[test]
 fn fsqrts_rounds_the_square_root_to_single_precision() {
-    // xo = 22 -> fsqrts.
     let r = run59(22, 0.0, 2.0, 0.0);
     assert_eq!(r, (2.0_f32.sqrt()) as f64);
 }
-
-// ----- generated QNaN -----
 
 /// The one QNaN a disabled Invalid Operation Exception may produce.
 const GENERATED: u64 = 0x7FF8_0000_0000_0000;
@@ -449,7 +397,6 @@ const NEG_INF: u64 = 0xFFF0_0000_0000_0000;
 #[test]
 fn every_invalid_operation_yields_the_sign_clear_generated_qnan() {
     // The host answers each of these with a sign-bit-set QNaN.
-    // xo 18 fdiv, 20 fsub, 21 fadd, 25 fmul, 22 fsqrt, 29 fmadd.
     assert_eq!(run63_bits(18, 0, 0, 0), GENERATED, "0 / 0");
     assert_eq!(run63_bits(18, INF, INF, 0), GENERATED, "inf / inf");
     assert_eq!(run63_bits(20, INF, INF, 0), GENERATED, "inf - inf");
@@ -469,7 +416,6 @@ fn every_invalid_operation_yields_the_sign_clear_generated_qnan() {
 
 #[test]
 fn a_single_precision_invalid_operation_yields_the_same_generated_qnan() {
-    // xo 18 fdivs, 21 fadds, 22 fsqrts.
     assert_eq!(run59_bits(18, 0, 0, 0), GENERATED, "0 / 0");
     assert_eq!(run59_bits(21, INF, NEG_INF, 0), GENERATED, "inf + -inf");
     assert_eq!(
@@ -478,8 +424,6 @@ fn a_single_precision_invalid_operation_yields_the_same_generated_qnan() {
         "sqrt of a negative"
     );
 }
-
-// ----- NaN precedence on the two-operand arms -----
 
 #[test]
 fn an_add_propagates_the_fra_nan_ahead_of_the_frb_nan() {
@@ -491,7 +435,6 @@ fn an_add_propagates_the_fra_nan_ahead_of_the_frb_nan() {
 
 #[test]
 fn a_multiply_picks_the_fra_nan_ahead_of_the_frc_nan() {
-    // xo = 25 -> fmul.
     assert_eq!(run63_bits(25, QNAN_C, 0, QNAN_A), QNAN_C);
     assert_eq!(run63_bits(25, QNAN_A, 0, QNAN_C), QNAN_A);
 }

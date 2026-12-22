@@ -4,10 +4,6 @@ use super::hypercall_real_mode_switch_tests::{lis_sf, msr_stub, mtmsrd, ori, sit
 use super::hypercall_tests::NOP;
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_IR;
 
-/// A stub that builds an MSR value with SF and IR at 1 in r5, runs
-/// `skip`, and then `nop`, `mtmsrd r5`, and a branch to the path past the
-/// window's `blr`.
-///
 /// `skip` is the word at index 2, so a `bc` there to the byte offset 8
 /// branches to the `mtmsrd`, which is not the word after the `bc`.
 fn stub(skip: u32) -> Segment {

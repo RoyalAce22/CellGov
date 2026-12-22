@@ -44,8 +44,6 @@ fn lost_targets(low: &[u32], top: &[u32]) -> BTreeSet<u64> {
         .lost_targets
 }
 
-/// The `ba` brings the lost CTR to the `bctr` at [`TOP`] in 32-bit mode.
-///
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR.
 #[test]
@@ -55,9 +53,6 @@ fn a_lost_ctr_reaches_a_bctr_at_the_low_word_of_a_branch_target() {
     assert_eq!(lost_targets(&low, &[bctr()]), BTreeSet::from([TOP]));
 }
 
-/// The `ba` brings the lost r3 to the `mtctr r3; bctr` at [`TOP`] in
-/// 32-bit mode.
-///
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR.
 #[test]
@@ -68,9 +63,6 @@ fn a_lost_gpr_reaches_an_mtctr_at_the_low_word_of_a_branch_target() {
     assert_eq!(lost_targets(&low, &top), BTreeSet::from([TOP + 4]));
 }
 
-/// The `ba` brings the lost CTR to the `nop` at 0xFFFF_FFFC in 32-bit
-/// mode, and that `nop` falls through to the `bctr` at 0.
-///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
 #[test]
 fn a_lost_ctr_falls_through_from_0xffff_fffc_to_a_bctr_at_0() {

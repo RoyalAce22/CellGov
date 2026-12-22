@@ -1,14 +1,11 @@
 use super::*;
 use cellgov_ps3_abi::hw::ppc_isa::{PPC_BL_OPCODE_LK, PPC_NOP};
 
-/// `li r11, value`.
-///
 /// [PPC-Book1 p:162 s:B.9 Load Immediate] li Rx,value == addi Rx,0,value.
 fn li_r11(value: u16) -> u32 {
     (14 << 26) | (11 << 21) | u32::from(value)
 }
 
-/// The ordinal of the one site in `words`.
 fn only_ordinal(words: &[u32]) -> Option<u16> {
     let code = Code::new(vec![CodeSegment {
         vaddr: 0x1_0000,

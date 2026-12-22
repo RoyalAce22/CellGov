@@ -1,7 +1,6 @@
 use super::*;
 use crate::decode::decode;
 
-/// The mask that holds the GPRs `gprs`.
 fn mask(gprs: &[u8]) -> u32 {
     gprs.iter().fold(0, |mask, gpr| mask | 1 << gpr)
 }

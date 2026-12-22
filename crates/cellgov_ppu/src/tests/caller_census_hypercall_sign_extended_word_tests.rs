@@ -7,7 +7,6 @@ use cellgov_ps3_abi::hw::ppc_isa::PPC_SC_1;
 /// the 32-bit word 0x8000_3000.
 const WINDOW: u64 = 0xFFFF_FFFF_8000_3000;
 
-/// The window's `sc`.
 const SC: u64 = WINDOW + 8;
 
 fn window() -> Segment {
@@ -44,9 +43,6 @@ fn word_between_zeros() -> Segment {
     data_bytes(KERNEL + 0x2_0000, bytes)
 }
 
-/// `lwa` can load 0x8000_3004 as 0xFFFF_FFFF_8000_3004, and the `bctr`
-/// then enters the window's `nop` with r11 unknown.
-///
 /// [PPC-Book1 p:38 s:3.3.2] `lwa` fills RT bits 0:31 with a copy of bit 0 of the loaded word.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00, with the high 32 bits at 0 only in 32-bit mode.
 #[test]
@@ -60,7 +56,6 @@ fn a_bctr_enters_the_word_that_the_sign_extension_of_a_32_bit_word_names() {
 /// the 32-bit word 0x8000_3000.
 const LOW_WINDOW: u64 = 0x8000_3000;
 
-/// The window's `sc`.
 const LOW_SC: u64 = LOW_WINDOW + 8;
 
 fn low_window() -> Segment {
@@ -97,10 +92,6 @@ fn word_between_fillers() -> Segment {
     data_bytes(KERNEL + 0x2_0000, bytes)
 }
 
-/// `lwz` fills RT bits 0:31 with zeros. So it can load 0x8000_3004 as
-/// 0x0000_0000_8000_3004, and the `bctr` then enters the window's `nop`
-/// with r11 unknown.
-///
 /// [PPC-Book1 p:37 s:3.3.2] `lwz` loads the word into RT 32:63 and sets RT 0:31 to 0.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]

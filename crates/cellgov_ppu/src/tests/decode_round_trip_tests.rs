@@ -3,20 +3,8 @@
 use super::*;
 use crate::instruction::encode::encode;
 
-// -- Round-trip tripwire --
-//
-// Catches the rldimi-as-rldicl class of mis-route structurally: if
-// decode produced the wrong variant, re-encoding picks the wrong
-// sub-opcode and the round-trip diverges. The vectors are hand-built
-// words whose Rc / OE bits are the ones most likely to drop.
-
 #[test]
 fn round_trip_preserves_xo_form_rc_and_oe() {
-    // Vectors: every combination of Rc and OE where applicable,
-    // across the XO-form arithmetic, X-form logical and shift,
-    // M-form and MD-form rotates, and FP. Each entry is raw u32.
-    // Primary 31, RT=5, RA=6, RB=7 where possible. Dot/oe toggles
-    // are the bits most likely to silently drop.
     let xo9_ops = [266u32, 40, 235, 233, 138, 491, 459, 489, 457]; // add,subf,mullw,mulld,adde,divw,divwu,divd,divdu
     let mut vectors: Vec<u32> = Vec::new();
     for &xo in &xo9_ops {
@@ -125,7 +113,6 @@ fn round_trip_preserves_xo_form_rc_and_oe() {
             );
         }
     }
-    // dcbz: RA=6, RB=7.
     vectors.push((31u32 << 26) | (6u32 << 16) | (7u32 << 11) | (1014u32 << 1));
 
     // FP primary 59 and 63: xo=21 (fadd), xo=25 (fmul low 5), Rc=0/1.

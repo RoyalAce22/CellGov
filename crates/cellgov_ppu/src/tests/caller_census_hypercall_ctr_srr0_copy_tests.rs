@@ -18,10 +18,6 @@ const HRFID: u32 = (19 << 26) | (274 << 1);
 /// `lis r3,0; ori r3,r3,0x5000; mtctr r3`, then `bdnz $+4` when `lost` is
 /// set, then `mfctr r4`, then `tail`.
 ///
-/// The scan cannot prove the CTR of the taken path of the `bdnz`, and no
-/// GPR holds a lost mark. Without the `bdnz`, r4 holds a copy of the
-/// constant 0x5000.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
 /// [PPC-Book1 p:82 s:3.3.13] `mfctr`, a form of `mfspr`, copies CTR into RT.
 fn copy_in_r4(lost: bool, tail: &[u32]) -> Vec<u32> {
@@ -46,7 +42,6 @@ fn exit_through(lost: bool, srr0: u16, srr1: u16, exit: u32) -> Vec<(u64, Option
     sites(VECTOR, &words)
 }
 
-/// The window's `sc` and the quiet `sc`, each unresolved.
 fn every_unresolved() -> Vec<(u64, Option<u16>)> {
     EVERY_UNRESOLVED.to_vec()
 }
@@ -64,9 +59,6 @@ fn an_rfid_of_a_ctr_copy_moved_into_srr0_leaves_every_site_unresolved() {
     );
 }
 
-/// The copy goes into SPRG0, and no word writes SRR0, so the `rfid`
-/// takes no copy of CTR.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches the next instruction from SRR0 under the MSR that SRR1 gives.
 #[test]
 fn an_rfid_after_a_ctr_copy_moved_into_sprg0_keeps_the_sites_resolved() {
@@ -76,9 +68,6 @@ fn an_rfid_after_a_ctr_copy_moved_into_sprg0_keeps_the_sites_resolved() {
     );
 }
 
-/// A later `mtspr` of SRR0 from r7, which holds no copy and no constant,
-/// replaces the copy, so the `rfid` takes no copy of CTR.
-///
 /// [PPC-Book3 p:19 s:3.4] `mtspr` is primary opcode 31 with extended opcode 467, RS in bits 6:10 and the SPR number in bits 11:20 with its halves swapped.
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches the next instruction from SRR0 under the MSR that SRR1 gives.
 #[test]
@@ -108,16 +97,12 @@ fn an_rfid_after_a_later_mtspr_replaced_the_ctr_copy_in_srr0_keeps_the_sites_res
     assert_eq!(sites(VECTOR, &kept), every_unresolved());
 }
 
-/// The `blt` skips the move of the copy into SRR0 on its taken path, and
-/// the fall-through path brings the copy to the join word. Then a `b`
-/// skips the move on the fall-through path, and the taken path of the
-/// `blt` brings the copy.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 011at branches if the CR bit is 1 and does not decrement CTR.
 /// [PPC-Book1 p:24 s:2.4] `b` and `bc` reach CIA + EXTS(displacement), or EXTS(displacement) when AA = 1.
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches the next instruction from SRR0 under the MSR that SRR1 gives.
 #[test]
 fn an_rfid_after_a_join_with_a_path_that_moved_a_ctr_copy_into_srr0_leaves_every_site_unresolved() {
+    // The two layouts put the SRR0 write on opposite paths into the join.
     let msr = li(5, i16::try_from(MSR_IR).expect("a low MSR bit"));
     let exit = [msr, mtspr(SPR_SRR1, 5), RFID];
     let over_move = word(PpuInstruction::B {
@@ -160,13 +145,10 @@ fn routine_segments(before: &[u32], after: &[u32], body: &[u32]) -> [Segment; 4]
     ]
 }
 
-/// The ordinals of [`routine_segments`].
 fn with_routine(before: &[u32], after: &[u32], body: &[u32]) -> Vec<(u64, Option<u16>)> {
     ordinals(0, &routine_segments(before, after, body))
 }
 
-/// The address of each `bcctr`, `bclr`, `rfid` or `hrfid` whose target
-/// the scan of [`routine_segments`] loses.
 fn lost_with_routine(before: &[u32], after: &[u32], body: &[u32]) -> Vec<u64> {
     let segments = routine_segments(before, after, body);
     hypercall_losses(&elf(0, &segments))
@@ -180,9 +162,6 @@ fn rfid_with_ir() -> [u32; 3] {
     [msr, mtspr(SPR_SRR1, 5), RFID]
 }
 
-/// The routine moves a copy of its lost CTR into SRR0 and returns, and
-/// the caller runs `rfid`. Without the move, SRR0 holds no copy.
-///
 /// [PPC-Book1 p:25 s:2.4] `bclr` branches to LR 0:61 || 0b00.
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches the next instruction from SRR0 under the MSR that SRR1 gives.
 #[test]
@@ -199,9 +178,6 @@ fn an_rfid_after_a_routine_moved_a_ctr_copy_into_srr0_leaves_every_site_unresolv
     );
 }
 
-/// The caller moves a copy of its lost CTR into SRR0 before the call,
-/// and the routine runs `rfid`.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches the next instruction from SRR0 under the MSR that SRR1 gives.
 #[test]
 fn an_rfid_in_a_routine_after_the_caller_moved_a_ctr_copy_into_srr0_leaves_every_site_unresolved() {
@@ -227,10 +203,6 @@ fn hrfid_with_ir() -> [u32; 3] {
     [msr, mtspr(SPR_HSRR1, 5), HRFID]
 }
 
-/// The routine moves a copy of its lost CTR into HSRR0 and returns, and
-/// the caller runs `hrfid`, which is the third word after the call. Without
-/// the move, HSRR0 holds no copy and the scan loses no `hrfid`.
-///
 /// [PPC-Book1 p:25 s:2.4] `bclr` branches to LR 0:61 || 0b00.
 /// [PPC-Book3 p:13 s:2.3] `hrfid` sets NIA to HSRR0 0:61 || 0b00 and loads the MSR from HSRR1.
 #[test]
@@ -242,10 +214,6 @@ fn an_hrfid_after_a_routine_moved_a_ctr_copy_into_hsrr0_is_lost() {
     assert!(lost_with_routine(&[], &hrfid_with_ir(), &kept).is_empty());
 }
 
-/// The caller moves a copy of its lost CTR into HSRR0 before the call,
-/// and the routine runs `hrfid`, at its third word. Without the move,
-/// HSRR0 holds no copy and the scan loses no `hrfid`.
-///
 /// [PPC-Book3 p:13 s:2.3] `hrfid` sets NIA to HSRR0 0:61 || 0b00 and loads the MSR from HSRR1.
 #[test]
 fn an_hrfid_in_a_routine_after_the_caller_moved_a_ctr_copy_into_hsrr0_is_lost() {

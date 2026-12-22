@@ -12,8 +12,6 @@ use crate::decode::decode;
 use crate::instruction::ops::Fp63Op;
 use crate::instruction::PpuInstruction;
 
-/// The table-driven probes that run the floating-point and vector words
-/// that set a CR field.
 const CR_PROBES: [&str; 10] = [
     "ppu_fp_arith",
     "ppu_fp_fma",
@@ -35,7 +33,6 @@ const LOADS: &str = "ppu_vmx_loads";
 /// buffer.
 const STORES: &str = "ppu_vmx_stores";
 
-/// Each case of `probe`, with its index and its two console runs.
 fn ran(probe: &str) -> Vec<(usize, Case, [Run; 2])> {
     let cases = table(probe);
     let console = capture(probe, cases.len());
@@ -55,8 +52,6 @@ fn decoded(word: u32) -> PpuInstruction {
     decode(word).unwrap_or_else(|e| panic!("{word:#010x}: {e:?}"))
 }
 
-/// The cells that the census writes for any word of `words`: the CR
-/// fields of [`cr_writes`] and the cells of [`cell_writes`].
 fn written(words: &[u32]) -> Cells {
     words.iter().fold(Cells::NONE, |cells, &word| {
         let d = decoded(word);
@@ -73,7 +68,6 @@ fn nibble(cr: u32, field: u8) -> u32 {
     (cr >> (28 - 4 * u32::from(field))) & 0xF
 }
 
-/// The CR fields whose bits differ between two CR values.
 fn changed(before: u32, after: u32) -> Cells {
     (0..8)
         .filter(|&field| nibble(before, field) != nibble(after, field))
@@ -179,12 +173,6 @@ fn vr_written(case: &Case, index: usize, run: &Run) -> Vec<Option<u8>> {
         .collect()
 }
 
-/// The cases of one word over one memory image differ only in EA. So the
-/// VR moves with EA when two of their runs write different bytes.
-///
-/// The census also names the element loads, whose VR keeps still on the
-/// console. That name costs only precision.
-///
 /// [AltiVec-PEM p:6-21 s:6.2] `lvx` loads the quadword at EA = ((RA|0) + (RB)) & ~0xF.
 /// [AltiVec-PEM p:6-18 s:6.2] `lvsl` places a vector computed from sh = EA\[28:31\] into VD.
 /// [AltiVec-PEM p:6-14 s:6.2] `lvebx` loads the byte at EA into byte EA\[28:31\] of VD.

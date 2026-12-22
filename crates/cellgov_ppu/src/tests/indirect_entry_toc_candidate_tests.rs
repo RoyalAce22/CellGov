@@ -8,23 +8,17 @@ use super::toc_tests::{build_from_toc, descriptor_bytes, DATA, TOC};
 use super::*;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_NOP;
 
-/// `mtspr spr,rs`.
-///
 /// [PPC-Book3 p:19 s:3.4] `mtspr` is primary opcode 31 with extended opcode 467, RS in bits 6:10 and the SPR number in bits 11:20 with its halves swapped.
 fn mtspr(spr: u16, rs: u8) -> u32 {
     let spr = u32::from(spr);
     (31 << 26) | (u32::from(rs) << 21) | ((spr & 0x1F) << 16) | ((spr >> 5) << 11) | (467 << 1)
 }
 
-/// `rfid`.
-///
 /// [PPC-Book3 p:119 s:Appendix G] `rfid` is an XL-form word with primary opcode 19 and extended opcode 18.
 const RFID: u32 = (19 << 26) | (18 << 1);
 
 #[test]
 fn a_descriptor_that_names_a_word_inside_a_function_leaves_the_functions_toc_on_that_word() {
-    // Word 0 branches to word 3 on a condition, and a descriptor with
-    // TOC 0 names word 3.
     let mut words = vec![
         word(PpuInstruction::Bc {
             bo: 0b01100,

@@ -9,7 +9,6 @@ use super::*;
 /// so only an 8-byte value names one of its words.
 const STUB: u64 = KERNEL + 0x1_0000_0000;
 
-/// The bytes of [`STUB`] as a doubleword in memory.
 const STUB_BYTES: [u8; 8] = STUB.to_be_bytes();
 
 /// The address of each `bcctr`, `bclr` or `rfid` whose target the scan of
@@ -30,15 +29,11 @@ fn split_pointer(gap: u64) -> Vec<Segment> {
     ]
 }
 
-/// The last word of the stub segment is the high-order word of [`STUB`],
-/// and its memory size is larger than its file size. So an `ld` of that
-/// word and the first zero-filled word gives [`STUB`], control reaches
-/// the `bctr` after the call, and the `bctr` loses its target. With no
-/// zero-filled bytes, no value names the stub.
-///
 /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the 8 bytes at EA into RT.
 #[test]
 fn the_hypercall_scan_reads_a_pointer_that_runs_into_the_zero_filled_tail() {
+    // The final file word supplies the high half of `STUB`. The first
+    // zero-filled memory word supplies the low half.
     let high = u32::from_be_bytes([STUB_BYTES[0], STUB_BYTES[1], STUB_BYTES[2], STUB_BYTES[3]]);
     let words = [call(), bctr(), high];
     let file_size = 4 * words.len() as u64;
@@ -53,13 +48,6 @@ fn the_hypercall_scan_reads_a_pointer_that_runs_into_the_zero_filled_tail() {
     );
 }
 
-/// The two halves of a pointer to [`STUB`] lie in two data segments, and
-/// the second starts at the address after the end of the first. So an
-/// `ld` across the two gives [`STUB`], control reaches the `bctr` after
-/// the call, and the `bctr` loses its target, which leaves the window's
-/// site unresolved. With one byte between the segments, no value names
-/// the stub and the site keeps its number.
-///
 /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the 8 bytes at EA into RT.
 #[test]
 fn the_hypercall_scan_reads_a_pointer_across_two_adjacent_segments() {

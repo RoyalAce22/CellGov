@@ -1,3 +1,7 @@
+//! Tests how descriptor TOCs reach hypercall sites.
+//!
+//! Facts: `lv2.ppu.descriptor_call_layout`.
+
 use super::hypercall_ctr_decrement_tests::{bc, quiet, window, QUIET_SC, SC, VECTOR};
 use super::hypercall_entry_tests::{code, data_bytes, ordinals, pointers, word, Segment};
 use super::hypercall_join_drop_tests::RAISED_LIMIT;
@@ -66,13 +70,8 @@ pub(super) fn skip(words: i16) -> u32 {
     bc(0b01100, 4 * (words + 1))
 }
 
-/// The targets that the bound gives the word `writer` of the code
-/// `words` at `at`, where `writer` writes CTR or LR.
-///
-/// The image names each constant that a word builds. So the census
-/// enters a constant that a branch brings unchanged also with no join.
-/// The targets of the writer hold the constant only when the join
-/// brings it.
+/// Targets for one CTR or LR writer. The image already names built
+/// constants, so check the writer's targets to isolate the join.
 fn targets_of(at: u64, words: &[u32], writer: u32) -> BTreeSet<u64> {
     let index = words
         .iter()
@@ -128,9 +127,6 @@ pub(super) fn sites(at: u64, words: &[u32]) -> Vec<(u64, Option<u16>)> {
     ordinals(0, &segments)
 }
 
-/// The `blt` skips the second build, so the `mtctr` also copies the
-/// window's `nop`.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
@@ -146,9 +142,6 @@ fn a_real_mode_bctr_of_a_gpr_that_a_branch_brings_to_its_mtctr_enters_that_const
     assert_eq!(sites(VECTOR, &words), WINDOW_UNRESOLVED);
 }
 
-/// The `blt` skips the second LR write, so the `blr` also reaches the
-/// window's `nop`.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
 #[test]
@@ -164,9 +157,6 @@ fn a_real_mode_blr_of_an_lr_that_a_branch_brings_enters_that_constant() {
     assert_eq!(sites(VECTOR, &words), WINDOW_UNRESOLVED);
 }
 
-/// The `blt` brings the window's real address to the `addi`, which steps
-/// it to the window's `nop`.
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
@@ -178,9 +168,6 @@ fn a_real_mode_bctr_of_a_gpr_stepped_after_a_join_enters_the_step_of_each_consta
     assert_eq!(sites(VECTOR, &words), WINDOW_UNRESOLVED);
 }
 
-/// The `blt` brings the LR of the first `mtlr` to the `mflr`, and the
-/// `addi` steps it to the window's `nop`.
-///
 /// [PPC-Book1 p:82 s:3.3.13] `mflr` copies LR into RT.
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
 #[test]
@@ -201,13 +188,10 @@ fn a_real_mode_bctr_of_a_gpr_that_a_later_branch_brings_enters_the_step_of_that_
     assert_eq!(sites(VECTOR, &words), WINDOW_UNRESOLVED);
 }
 
-/// A branch in virtual mode reaches the word at the named address
-/// itself, which the `blt` path steps to the window's `nop`. A code
-/// pointer names the code at [`OUTSIDE`].
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_virtual_mode_bctr_of_a_gpr_stepped_after_a_join_enters_the_step_of_each_constant() {
+    // A code pointer enters `OUTSIDE` in virtual mode.
     let mut words = build_kernel(3, WINDOW_REAL).to_vec();
     words.push(skip(3));
     words.extend(build_kernel(3, NOWHERE));
@@ -236,9 +220,6 @@ pub(super) fn twenty_pass_loop() -> Vec<u32> {
     words
 }
 
-/// The loop brings more constants in r3 to its join than any bound, so
-/// the `bctr` can reach a constant that the scan dropped.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_a_gpr_that_a_loop_steps_past_the_join_limit_leaves_every_site_unresolved() {
@@ -247,9 +228,6 @@ fn a_bctr_of_a_gpr_that_a_loop_steps_past_the_join_limit_leaves_every_site_unres
     assert_eq!(sites(VECTOR, &words), EVERY_UNRESOLVED);
 }
 
-/// The loop brings more constants in r3 to its join than any bound, so
-/// the `blr` can reach a constant that the scan dropped.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
 #[test]
@@ -259,37 +237,28 @@ fn a_blr_of_a_gpr_that_a_loop_steps_past_the_join_limit_leaves_every_site_unreso
     assert_eq!(sites(VECTOR, &words), EVERY_UNRESOLVED);
 }
 
-/// The loop marks r3 at its own join. The `blt` after the loop brings
-/// the kept constants and the mark to the `mtctr`, a second join. When
-/// the bound of the second join rises, it does not overflow and keeps
-/// the mark.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_a_gpr_that_a_loop_marks_lost_before_a_later_join_leaves_every_site_unresolved() {
+    // The second join can keep all incoming constants and still receive
+    // the lost mark from the loop.
     let mut words = twenty_pass_loop();
     words.extend([skip(0), mtctr(3), bctr()]);
     assert_eq!(sites(VECTOR, &words), EVERY_UNRESOLVED);
 }
 
-/// The loop marks r3 at its own join, and the `mtlr` copies the mark
-/// into LR. The `blt` after it brings the kept constants and the mark
-/// to the `blr`, a second join. When the bound of the second join
-/// rises, it does not overflow and keeps the mark.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
 #[test]
 fn a_blr_of_an_lr_that_a_loop_marks_lost_before_a_later_join_leaves_every_site_unresolved() {
+    // The second join receives the mark through LR, even though the
+    // constants fit its raised bound.
     let mut words = twenty_pass_loop();
     words.extend([mtlr(3), skip(0), PPC_BLR]);
     assert_eq!(sites(VECTOR, &words), EVERY_UNRESOLVED);
 }
 
-/// The loop marks r3, and the build after it writes r3 from 0. So the
-/// `mtctr` copies only the constant of the build.
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addis` adds EXTS(SI || 0x0000) to 0 when RA is 0.
 /// [PPC-Book1 p:66 s:3.3.11] `ori` ORs RS with UI and places the result into RA.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
@@ -330,20 +299,16 @@ pub(super) fn lr_writers(count: u16) -> Vec<u32> {
     writers(count, &[mtlr(3)])
 }
 
-/// The 65 writers bring more constants in LR than a raised bound keeps,
-/// so the bound of the join does not rise, and the join keeps 16 of
-/// them.
-///
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
 #[test]
 fn a_blr_that_more_lr_writers_reach_than_the_raised_limit_leaves_every_site_unresolved() {
+    // With 65 writers, the join keeps 16 constants because its bound
+    // does not rise.
     let mut words = lr_writers(RAISED_LIMIT + 1);
     words.push(PPC_BLR);
     assert_eq!(sites(VECTOR, &words), EVERY_UNRESOLVED);
 }
 
-/// The join keeps each constant of the 16 writers in LR.
-///
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
 #[test]
 fn a_blr_that_as_many_lr_writers_reach_as_the_join_limit_keeps_the_sites_resolved() {
@@ -352,17 +317,12 @@ fn a_blr_that_as_many_lr_writers_reach_as_the_join_limit_keeps_the_sites_resolve
     assert_eq!(sites(VECTOR, &words), WINDOW_RESOLVED);
 }
 
-/// Fifteen LR writers reach the `blr`, and one of them, the `mtlr r4`,
-/// brings one constant and then a second. A branch from the path of the
-/// writers reaches the first build of r4, and the fall-through of the
-/// `blt` after the `mtlr` reaches the second. With the second constant LR
-/// holds 16 constants, as many as the join limit, so the join takes it.
-///
 /// [PPC-Book1 p:24 s:2.4] `b` and `bc` reach CIA + EXTS(displacement), or EXTS(displacement) when AA = 1.
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
 #[test]
 fn a_join_takes_a_second_constant_of_one_lr_writer_that_fills_the_lr_to_the_join_limit() {
+    // The same `mtlr r4` supplies the final two constants to the join.
     let first = NOWHERE + 0x10 * JOIN_LIMIT;
     let second = first + 0x10;
     let mut words = lr_writers(JOIN_LIMIT - 2);
@@ -387,7 +347,7 @@ pub(super) const DESCRIPTORS: u64 = KERNEL + 0x2_0000;
 /// The bytes of a function descriptor for the word at `entry` with the
 /// TOC `toc`.
 ///
-/// [OFW-4.93 lv2_kernel a:0x80000000002765e4-0x8000000000276600] A call through a descriptor loads LR from its first doubleword and r2 from its second.
+/// [OFW-4.93 lv2_kernel a:0x80000000002765e4-0x8000000000276600] A descriptor call loads r2 from the descriptor's second doubleword.
 pub(super) fn descriptor(entry: u64, toc: u64) -> Vec<u8> {
     [entry, toc, 0]
         .iter()
@@ -395,20 +355,14 @@ pub(super) fn descriptor(entry: u64, toc: u64) -> Vec<u8> {
         .collect()
 }
 
-/// Sixty-five descriptors give the first word sixty-five TOCs, so r2
-/// holds each of them on the path to the `mtctr`. The `blt` brings that
-/// r2 to the `mtctr`, a join with more TOCs than the raised limit, so
-/// the join marks r2. The join dropped only TOCs, and the bound names
-/// each of them, so the `bctr` enters no word that the bound does not
-/// name. When the last TOC is the real address of the window's `nop`,
-/// the `bctr` enters the window with r11 unset.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR, so r2 at the target is r2 at the branch.
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn a_bctr_of_an_r2_with_more_tocs_than_the_raised_limit_at_a_join_enters_each_toc() {
+    // Every TOC is already named in the image. The last case places the
+    // window's `nop` at one of those TOCs.
     let words = [skip(0), mtctr(2), bctr()];
     let census = |last: u16| {
         let descriptors: Vec<u8> = (0..RAISED_LIMIT)
@@ -428,21 +382,17 @@ fn a_bctr_of_an_r2_with_more_tocs_than_the_raised_limit_at_a_join_enters_each_to
     assert_eq!(census(NOP_REAL), WINDOW_UNRESOLVED);
 }
 
-/// The 65 paths bring more constants in r3 than a raised bound keeps,
-/// so the bound of the join does not rise, and the join keeps 16 of
-/// them.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_a_gpr_that_more_paths_bring_than_the_raised_limit_leaves_every_site_unresolved() {
+    // With 65 paths, the join keeps 16 constants because its bound
+    // does not rise.
     let mut words = writers(RAISED_LIMIT + 1, &[]);
     words.extend([mtctr(3), bctr()]);
     assert_eq!(sites(VECTOR, &words), EVERY_UNRESOLVED);
 }
 
-/// The join keeps each constant that the 16 paths bring in r3.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
@@ -452,23 +402,16 @@ fn a_bctr_of_a_gpr_that_as_many_paths_bring_as_the_join_limit_keeps_the_sites_re
     assert_eq!(sites(VECTOR, &words), WINDOW_RESOLVED);
 }
 
-/// The 16 paths join at the last `blt`, which brings each of their
-/// constants in r3 to the `mtctr` on one path. The `mtctr` is a second
-/// join that gets the 16 constants first, and keeps each of them.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_a_gpr_that_one_path_brings_at_the_join_limit_keeps_the_sites_resolved() {
+    // One path carries all 16 constants from the first join into the second.
     let mut words = writers(JOIN_LIMIT, &[]);
     words.extend([skip(0), mtctr(3), bctr()]);
     assert_eq!(sites(VECTOR, &words), WINDOW_RESOLVED);
 }
 
-/// The 65 writers bring more constants in LR than a raised bound keeps,
-/// so the join drops some of them, and the GPR that the `mflr` copies
-/// LR into can hold a constant that the scan dropped.
-///
 /// [PPC-Book1 p:82 s:3.3.13] `mflr` copies LR into RT.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]

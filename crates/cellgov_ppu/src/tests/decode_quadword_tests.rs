@@ -1,5 +1,4 @@
-//! `lq` and `stq`: privileged, with `lq` RT = RA illegal, and each
-//! rendered with its operands.
+//! Quadword decode and disassembly tests.
 
 use super::*;
 use crate::instruction::AsmText;

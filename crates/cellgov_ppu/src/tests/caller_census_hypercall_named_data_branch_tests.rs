@@ -19,11 +19,8 @@ const DATA: u64 = KERNEL + 0x6100;
 /// [PPC-Book1 p:24 s:2.4] `bc` with AA = 1 reaches EXTS(displacement).
 const CONN: u32 = 0x436F_6E6E;
 
-/// The ordinals with `words` at `at`, `extra`, the window, the second
-/// window and `data`. A `b` at [`VECTOR`] goes to `at`.
-///
-/// An interrupt can enter each word of the interrupt vectors with any
-/// value in each GPR, so the cases run past the vectors.
+/// The branch from `VECTOR` places the fixture beyond the interrupt vectors,
+/// where entry does not give every word an unknown register state.
 fn sites(at: u64, words: &[u32], extra: Option<Segment>, data: Segment) -> Vec<(u64, Option<u16>)> {
     let jump = word(PpuInstruction::B {
         offset: i32::try_from(at - VECTOR).expect("a short jump"),
@@ -51,12 +48,6 @@ fn data_sites(named: &[u64]) -> Vec<(u64, Option<u16>)> {
     sites(EPILOGUE, &epilogue, Some(data), pointers(named))
 }
 
-/// The image names the zero word and the data after it, as a pointer to
-/// a string does. The data is an entry, so control can run its words.
-/// Its `addi` steps a copy of an LR that the census does not know, so r0
-/// is lost. In real mode the `bca` enters the `mtlr` of the epilogue, so
-/// the `blr` can reach any word.
-///
 /// The shape of [OFW-1.02 lv2_kernel a:0x80000000002f4500-0x80000000002f4540] and [OFW-1.02 lv2_kernel a:0x8000000000006e64-0x8000000000006e70]: a string word "Conn" reaches the `mtlr r0` of an epilogue.
 /// [PPC-Book1 p:82 s:3.3.13] `mflr`, a form of `mfspr`, copies LR into RT.
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA.
@@ -65,6 +56,8 @@ fn data_sites(named: &[u64]) -> Vec<(u64, Option<u16>)> {
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
 #[test]
 fn an_absolute_bc_in_named_data_to_the_real_alias_of_an_mtlr_leaves_every_site_unresolved() {
+    // The named string supplies an unknown LR-derived value to the epilogue:
+    // `bca` reaches `mtlr` past the load that would otherwise supply r0.
     assert_eq!(
         crate::decode::decode(CONN),
         Ok(PpuInstruction::Bc {

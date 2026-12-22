@@ -33,12 +33,10 @@ fn a_return_to_a_stepped_copy_of_lr_from_a_stack_slot_leaves_every_site_unresolv
     assert_eq!(ordinals_with_routine(&routine), [(SC, None)]);
 }
 
-/// The routine saves a copy of LR, moves r1 down by 64 with `stdu`, and
-/// loads the copy from 80, the same slot, before it steps it.
-///
 /// [PPC-Book1 p:43 s:3.3.3] `stdu` stores RS at EA and places EA into RA.
 #[test]
 fn a_stepped_copy_of_lr_from_a_slot_that_a_move_of_r1_shifted_leaves_every_site_unresolved() {
+    // After the 64-byte frame allocation, offset 80 names the original slot.
     let stdu = word(PpuInstruction::Stdu {
         rs: 1,
         ra: 1,
@@ -201,10 +199,6 @@ fn a_return_to_a_word_copy_of_lr_from_a_stack_slot_leaves_every_site_unresolved(
     assert_eq!(ordinals_with_routine(&routine), [(SC, None)]);
 }
 
-/// The routine saves a copy of LR, then writes r1 with a value that the
-/// scan does not know. The slot at 16 from the new r1 is not tied to the
-/// saved copy, so the value that it loads back and steps is not a copy.
-///
 /// [PPC-Book1 p:67 s:3.3.11] `or` ORs RS with RB and places the result into RA.
 /// [PPC-Book1 p:43 s:3.3.3] `std` stores RS into the doubleword at EA.
 #[test]
@@ -227,16 +221,11 @@ fn a_stepped_value_from_a_slot_after_r1_took_an_unknown_value_keeps_the_site_res
     assert_eq!(ordinals_with_routine(&routine), [(SC, Some(75))]);
 }
 
-/// The routine saves a copy of LR. A `beq` takes one path to a store of a
-/// constant word over the high-order half of the slot, and the other path
-/// jumps over it. The paths join at the load, where the slots of the two
-/// paths overlap, so the doubleword is not the return point on the path
-/// through the store.
-///
 /// [PPC-Book1 p:24 s:2.4] `b` and `bc` reach CIA + EXTS(displacement), or EXTS(displacement) when AA = 1.
 /// [PPC-Book1 p:42 s:3.3.3] `stw` stores RS 32:63 into the word at EA.
 #[test]
 fn a_return_to_a_slot_that_a_branched_path_wrote_in_part_leaves_every_site_unresolved() {
+    // The branch paths differ only in whether the high-order word of the saved LR slot was overwritten.
     let beq = word(PpuInstruction::Bc {
         bo: 0b01100,
         bi: 2,

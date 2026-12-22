@@ -14,17 +14,10 @@ const LOW_WINDOW: u64 = 0x3000;
 /// a multiple of 0x20.
 const QUIET: u64 = 0x4000;
 
-/// The address of the stub, which a code pointer names.
 const STUB: u64 = 0x6000;
 
-/// The sites, by address, when the stub runs `li r5,MSR_IR; mtmsrd r5,0`,
-/// builds 0x1_0000_0000 | `low` in r3 with `li r3,1; rldicr r3,r3,32,31;
-/// ori r3,r3,low`, then runs `loop: addi r3,r3,0x20; blt loop; mtctr r3;
-/// bctr`.
-///
-/// The `mtmsrd` clears SF, so the `bctr` runs in 32-bit mode and enters
-/// the low-order 32 bits of each value of the class. No word from the
-/// `rldicr` to the `mtctr` is at 0 or 8 past a multiple of 0x20.
+/// The stub computes a progression above 4 GiB and branches in 32-bit mode.
+/// The loop body avoids both target residues modulo 0x20.
 ///
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\] and MSR\[SF\] to RS bit 0 | RS bit 1.
 /// [PPC-Book1 p:72 s:3.3.12.1] `rldicr` rotates RS left by SH and ANDs it with MASK(0, ME).
@@ -63,18 +56,12 @@ fn sites(low: u16) -> Vec<(u64, Option<u16>)> {
     sites
 }
 
-/// The loop steps r3 by 0x20 from 0x1_0000_3000 or from 0x1_0000_4008.
-/// No value that the scan steps the loop through has the low-order word
-/// of the window's `sc`. In 32-bit mode the `bctr` enters each word at the
-/// low-order 32 bits of a value of the class:
-/// - from the first base, each word at a multiple of 0x20;
-/// - from the second base, each word at 8 past a multiple of 0x20, the
-///   window's `sc` among them.
-///
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_in_32_bit_mode_of_a_loop_gpr_above_4_gib_enters_the_class_words_below_4_gib() {
+    // The scan's finite loop sample misses the `sc`. Only the progression
+    // from `0x1_0000_4008` reaches it after the target loses its high word.
     let quiet = (QUIET + 4, Some(77));
     assert_eq!(sites(0x3000), [(LOW_WINDOW + 8, Some(75)), quiet]);
     assert_eq!(sites(0x4008), [(LOW_WINDOW + 8, None), quiet]);

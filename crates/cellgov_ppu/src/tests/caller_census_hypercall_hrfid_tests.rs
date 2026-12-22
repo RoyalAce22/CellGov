@@ -12,10 +12,8 @@ const HRFID: u32 = (19 << 26) | (274 << 1);
 /// The address of a window below 4 GiB: `li r11,75; nop; sc; blr`.
 const LOW_WINDOW: u64 = 0x3000;
 
-/// The address of the low window's `sc`.
 const LOW_SC: u64 = LOW_WINDOW + 8;
 
-/// The address of a stub below 4 GiB.
 const STUB: u64 = 0x6000;
 
 /// A segment at [`VECTOR`], where control enters in real mode, that holds
@@ -24,11 +22,6 @@ fn vector(last: u32) -> Segment {
     code(VECTOR, &[last])
 }
 
-/// A real-mode `hrfid` can fetch from any HSRR0 under any HSRR1, so each
-/// word can run in real mode after it. The path past the window's `blr`
-/// then reaches the window's `nop` through its absolute branch. A `nop`
-/// in place of the `hrfid` puts no word past the vector in real mode.
-///
 /// [PPC-Book3 p:13 s:2.3] `hrfid` sets NIA to HSRR0 0:61 || 0b00 and takes the new MSR from HSRR1.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
@@ -39,16 +32,11 @@ fn an_hrfid_can_put_any_word_into_real_mode() {
     assert_eq!(site(NOP, 76), [(SC, Some(75))]);
 }
 
-/// The stub builds 0x1_0000_3004 in r3 and runs `bctr` to it. No real
-/// alias of that address is a word below 4 GiB, so only a `bctr` in
-/// 32-bit mode enters the low window's `nop`. An `hrfid` can set
-/// MSR\[SF\] to 0 from an HSRR1 that the scan does not follow, so the
-/// `bctr` can run in 32-bit mode.
-///
 /// [PPC-Book3 p:13 s:2.3] `hrfid` places the OR of HSRR1 bits 0 and 1 into MSR\[SF\].
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 #[test]
 fn an_hrfid_can_put_a_bcctr_into_32_bit_mode() {
+    // The built target has no real alias below 4 GiB, so the branch needs 32-bit mode to reach the window.
     let site = |last: u32| {
         let stub = [
             li(3, 1),
@@ -138,13 +126,6 @@ fn lost_hsrr0(ends: u32) -> Vec<(u64, Option<u16>)> {
     sites
 }
 
-/// The `hrfid` takes an HSRR0 that can hold a constant that the join
-/// dropped, so the bound of the join of r3 rises, and the join then keeps
-/// each window's address. The join's `addi` names each window's `nop`.
-/// So each window's `sc` is unresolved, and the `sc` at [`QUIET`] keeps
-/// r11 = 77. With `blr` in place of the `hrfid`, no bound rises, and the
-/// window whose address the join dropped keeps r11 = 75.
-///
 /// [PPC-Book3 p:13 s:2.3] `hrfid` sets NIA to HSRR0 0:61 || 0b00 and takes the new MSR from HSRR1.
 #[test]
 fn an_hrfid_to_an_hsrr0_that_the_join_dropped_leaves_each_window_site_unresolved() {

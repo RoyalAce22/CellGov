@@ -12,7 +12,6 @@ fn unimplemented(kind: PpuInstructionKind) -> PpuFault {
     }
 }
 
-/// A fault of `class` and the guest code it must yield.
 fn sample(class: PpuFaultClass) -> (PpuFault, u32) {
     use PpuFaultClass as C;
     let interrupt = PpuFault::Interrupt;
@@ -72,8 +71,6 @@ fn every_class_yields_its_pinned_code_and_decodes_back_to_itself() {
     }
 }
 
-/// The program interrupt's four reasons share its prefix and differ in
-/// the reason byte; every other class has a prefix of its own.
 #[test]
 fn no_two_classes_share_a_prefix() {
     let keys: BTreeSet<u32> = PpuFaultClass::VARIANTS

@@ -3,7 +3,6 @@ use super::hypercall_entry_tests::{code, data_bytes, ordinals, word};
 use super::*;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BLR;
 
-/// The address of a data segment that holds one 32-bit word.
 const DATA: u64 = 0x2000_0000;
 
 /// The real address of the window's `nop`, between its `li r11` and `sc`.
@@ -45,10 +44,7 @@ fn bctr() -> u32 {
     })
 }
 
-/// The ordinals when a stub at [`VECTOR`], where control enters in real
-/// mode, runs `stub`. A word of the file bytes names [`BETWEEN`], so a
-/// `bcctr` or `bclr` in real mode with a target that the scan does not
-/// hold can enter the window's `nop`.
+/// A file word names the real address of the window's `nop`, past `li r11`.
 fn sites(stub: &[u32]) -> Vec<(u64, Option<u16>)> {
     let named = data_bytes(DATA, BETWEEN.to_be_bytes().to_vec());
     ordinals(0, &[code(VECTOR, stub), window(&[]), quiet(), named])
@@ -84,9 +80,6 @@ fn a_real_mode_bctr_to_a_built_address_enters_no_named_word() {
     assert_eq!(sites(&stub), RESOLVED);
 }
 
-/// The `blt` skips the build, so the `mtctr` copies the loaded address on
-/// one path and the built one on the other.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 011at branches if the CR bit is 1.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]

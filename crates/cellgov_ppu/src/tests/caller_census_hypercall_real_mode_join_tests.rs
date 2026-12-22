@@ -13,7 +13,6 @@ fn ld(rt: u8) -> u32 {
     word(PpuInstruction::Ld { rt, ra: 1, imm: 0 })
 }
 
-/// `b` at `from` to `to`.
 fn b_to(from: u64, to: u64) -> u32 {
     word(PpuInstruction::B {
         offset: i32::try_from(to.wrapping_sub(from).cast_signed()).expect("a near branch"),
@@ -22,7 +21,6 @@ fn b_to(from: u64, to: u64) -> u32 {
     })
 }
 
-/// `bl` with the displacement `offset`.
 fn bl(offset: i32) -> u32 {
     word(PpuInstruction::B {
         offset,
@@ -36,15 +34,12 @@ fn ir_set() -> [u32; 2] {
     [lis_sf(4), ori(4, MSR_IR)]
 }
 
-/// A stub at [`OUTSIDE`] that writes r3 into SRR0 and r4 into SRR1 after
-/// `before`, then runs `rfid`.
 fn rfid_after(before: &[u32]) -> Segment {
     let mut words = before.to_vec();
     words.extend([mtspr(SPR_SRR0, 3), mtspr(SPR_SRR1, 4), RFID]);
     code(OUTSIDE, &words)
 }
 
-/// The address of word 3 of [`late_srr0`].
 const LATE: u64 = OUTSIDE + 12;
 
 /// A stub at [`OUTSIDE`] that writes SRR1 with IR at 1, then from word 3
@@ -59,10 +54,6 @@ fn late_srr0(after: &[u32]) -> Segment {
     code(OUTSIDE, &words)
 }
 
-/// The census takes a path that enters a join by a branch to leave SRR0
-/// and SRR1 as the interrupt saved them. So it misses the SRR writes
-/// before the branch, and the `rfid` resumes in its own mode.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0.
 #[test]
 fn an_rfid_that_a_branch_reaches_after_the_srr_writes_puts_no_word_in_real_mode() {
@@ -122,11 +113,9 @@ fn a_word_between_the_srr1_write_and_rfid_that_a_branch_reaches_forgets_srr1() {
     assert_eq!(site(76, late_srr0(&[back])), [(SC, None)]);
 }
 
-/// The image names word 0 of the stub, before the SRR1 write, or word 3.
-/// A code pointer also names word 0, so the scan reaches the SRR1 write
-/// on both.
 #[test]
 fn a_word_between_the_srr1_write_and_rfid_that_the_image_names_forgets_srr1() {
+    // A code pointer names word 0 in both cases, so both scan the SRR1 write.
     let named = |address: u64| data_bytes(KERNEL + 0x8_0000, address.to_be_bytes().to_vec());
     let before = [
         late_srr0(&[]),
@@ -144,13 +133,10 @@ fn a_word_between_the_srr1_write_and_rfid_that_the_image_names_forgets_srr1() {
     assert_eq!(ordinals(0, &between), [(SC, None)]);
 }
 
-/// The `bcctr` targets the real address of word 0 of the stub, before
-/// the SRR1 write, or of word 3. Code pointers name the `bcctr` path and
-/// word 0 of the stub, so the scan reaches the SRR1 write on both.
-///
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn a_word_between_the_srr1_write_and_rfid_at_the_real_address_of_a_bcctr_target_forgets_srr1() {
+    // A code pointer makes the SRR1 write reachable in both cases.
     let bctr = word(PpuInstruction::Bcctr {
         bo: 0b10100,
         bi: 0,
@@ -171,9 +157,6 @@ fn a_word_between_the_srr1_write_and_rfid_at_the_real_address_of_a_bcctr_target_
     assert_eq!(ordinals(0, &between), [(SC, None)]);
 }
 
-/// The `bl` sets LR to the `mtmsrd`, so a `blr` can return there with
-/// another RS, whether the `bl` reaches a routine or the next word.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book1 p:25 s:2.4] `bclr` branches to LR 0:61 || 0b00.
 #[test]
@@ -188,14 +171,11 @@ fn a_call_or_a_link_to_the_next_word_between_the_msr_build_and_mtmsrd_forgets_rs
     assert_eq!(site(76, after(bl(4))), [(SC, None)]);
 }
 
-/// The first `rfid` enters word 0 or word 1 of the second stub at the
-/// low word of its SRR0. Word 1 is a join that only a switch target
-/// makes. Word 0 builds SRR1 itself. Code pointers name the first stub
-/// and word 0 of the second, so the scan reaches the SRR1 build.
-///
 /// [PPC-Book3 p:13 s:2.3] With SF = 0 in the new MSR, `rfid` fetches from 32 zeros || SRR0 32:61 || 0b00.
 #[test]
 fn a_switch_target_forgets_the_srr1_that_the_path_before_it_builds() {
+    // Only the switch target makes word 1 a join. Code pointers name the
+    // first stub and word 0 of the second stub.
     let second = KERNEL + 0x6000;
     let first = |to: u64| {
         let low = u16::try_from(to & 0xFFFF).expect("a low word");
@@ -225,15 +205,11 @@ fn a_switch_target_forgets_the_srr1_that_the_path_before_it_builds() {
     assert_eq!(ordinals(0, &to_word_1), [(SC, None)]);
 }
 
-/// A word of another segment shares the real address of the window's
-/// middle word, and the image names that word. Neither 32-bit half of
-/// that doubleword names a word of the code. A code pointer names the
-/// `rfid` stub. The `xori` after the SRR1 load gives SRR1 an IR that the
-/// census does not take from storage.
-///
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn an_unbounded_rfid_enters_the_real_address_of_each_named_word() {
+    // Neither half of the pointer to the alias names executable code.
+    // The SRR1 rewrite prevents the census from treating it as saved IR.
     const HIGH: u64 = 0x1_0000_3000;
     let site = |srr1: &[u32]| {
         let mut before = vec![ld(3)];

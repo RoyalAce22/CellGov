@@ -82,12 +82,10 @@ fn mtfsfi_writes_one_field_and_keeps_the_others() {
 
 #[test]
 fn mtfsfi_to_field_0_takes_fx_and_ox_from_u_and_derives_fex_and_vx() {
-    // U = 1111: FX and OX come from U; FEX and VX stay 0 because no
-    // invalid bit and no enable is set.
+    // U sets FX and OX without an invalid cause or an enable bit.
     let mut s = with_fpscr(0);
     run(&mut s, mtfsfi(0, 0b1111, 0));
     assert_eq!(s.fpscr(), 0x9000_0000);
-    // U = 0000 clears FX even though VXSNAN keeps VX at 1.
     let mut s = with_fpscr(0x8100_0000);
     run(&mut s, mtfsfi(0, 0, 0));
     assert_eq!(s.fpscr(), 0x2100_0000);
@@ -115,11 +113,9 @@ fn mtfsf_writes_the_fields_flm_selects_from_the_low_word_of_frb() {
 
 #[test]
 fn mtfsb1_sets_fx_only_when_an_exception_bit_turns_on() {
-    // OX (bit 3) turns on: FX follows.
     let mut s = with_fpscr(0);
     run(&mut s, mtfsb1(3, 0));
     assert_eq!(s.fpscr(), 0x9000_0000);
-    // VXCVI (bit 23) turns on: FX and VX follow.
     let mut s = with_fpscr(0);
     run(&mut s, mtfsb1(23, 0));
     assert_eq!(s.fpscr(), 0xA000_0100);
@@ -127,7 +123,6 @@ fn mtfsb1_sets_fx_only_when_an_exception_bit_turns_on() {
     let mut s = with_fpscr(0);
     run(&mut s, mtfsb1(13, 0));
     assert_eq!(s.fpscr(), 0x0004_0000);
-    // OX already on: FX stays as it was.
     let mut s = with_fpscr(0x1000_0000);
     run(&mut s, mtfsb1(3, 0));
     assert_eq!(s.fpscr(), 0x1000_0000);
@@ -153,14 +148,13 @@ fn an_enabled_exception_sets_fex() {
     let mut s = with_fpscr(0x0000_0008);
     run(&mut s, mtfsb1(6, 0));
     assert_eq!(s.fpscr(), 0xC200_0008);
-    // VE (bit 24) enabled and an invalid bit on: VX, then FEX.
+    // Start with VE and an invalid cause set.
     let s = with_fpscr(0x0080_0080);
     assert_eq!(s.fpscr(), 0x6080_0080);
 }
 
 #[test]
 fn mcrfs_copies_a_field_and_clears_only_its_exception_bits() {
-    // Field 0: FX and OX clear; FEX and VX are recomputed.
     let mut s = with_fpscr(0x9100_0000);
     run(&mut s, mcrfs(5, 0));
     assert_eq!(s.cr_field(5), 0b1011);
@@ -170,7 +164,6 @@ fn mcrfs_copies_a_field_and_clears_only_its_exception_bits() {
     run(&mut s, mcrfs(2, 3));
     assert_eq!(s.cr_field(2), 0b1111);
     assert_eq!(s.fpscr(), 0x0007_0000);
-    // Field 7 holds control bits: nothing clears.
     let mut s = with_fpscr(0x0000_000B);
     run(&mut s, mcrfs(0, 7));
     assert_eq!(s.cr_field(0), 0b1011);

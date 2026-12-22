@@ -5,8 +5,6 @@ use super::*;
 #[test]
 fn unknown_primary_reports_encoding_not_recognized() {
     // [PPC-Book1 p:187 s:Appendix G] Primary 1 is one of the illegal primary opcodes.
-    // It has no opcode-gap row, so the top-level fall-through surfaces
-    // it as EncodingNotRecognized with only the raw word in the Display.
     let raw = 0x0400_0000;
     let err = decode(raw).unwrap_err();
     match err {
@@ -15,13 +13,11 @@ fn unknown_primary_reports_encoding_not_recognized() {
     }
 }
 
-/// Synthesize a raw 32-bit word that should hit `(primary, xo)`
-/// in the appropriate decoder path, respecting the form's bit
-/// placement. The bottom of this file holds the per-form
-/// encoders the disjointness test uses; if a future row hits a
-/// form not in the match, the synthesizer panics rather than
-/// produce a wrong word (which would manufacture a false
-/// disjointness-test failure).
+/// Encodes a gap-table key using the bit layout for its instruction form.
+///
+/// # Panics
+///
+/// Panics if `primary` has no supported instruction form.
 fn synth_opcode(primary: u8, xo: u16) -> u32 {
     let p = primary as u32;
     let x = xo as u32;
@@ -50,16 +46,8 @@ fn synth_opcode(primary: u8, xo: u16) -> u32 {
         // 10-bit to 0x3FF, so a clean 10-bit XO either hits
         // both interpretations or only the X-form one.
         31 => (p << 26) | (x << 1),
-        // XL-form for primary 19: XO at LSB-0 bits 1..10
-        // (same shape as X-form's 10-bit XO).
         19 => (p << 26) | (x << 1),
-        // D / I / B-form primaries that have no XO field
-        // (the directory keys these with xo=0). The
-        // synthesizer just sets the primary.
         43 | 46 | 47 | 49 | 51 => p << 26,
-        // Anything else means the directory grew a row whose
-        // form isn't yet handled by the synthesizer. Refuse
-        // to manufacture a wrong word.
         _ => panic!(
             "synth_opcode: primary {primary} (xo {xo}) needs a form encoder; \
              add it to the match in decode.rs::tests::synth_opcode"
@@ -158,12 +146,7 @@ fn spr_gaps_are_disjoint_from_decoder_arms() {
 
 #[test]
 fn primary_zero_always_rejects_as_encoding_not_recognized() {
-    // The prescan bucket's safety premise: every primary-0
-    // word rejects as EncodingNotRecognized (never decodes to
-    // a real instruction, never matches a DecoderArmUnimplemented
-    // gap). If a future arm started accepting any primary-0
-    // encoding, the bucket would silently launder a real
-    // instruction into the data-in-text line.
+    // The pre-scan treats every primary-0 word as data in text.
     for bits in [
         0x0000_0000u32,
         0x0000_0001,
@@ -182,19 +165,13 @@ fn primary_zero_always_rejects_as_encoding_not_recognized() {
 
 #[test]
 fn primary4_unknown_vx_xo_rejects_does_not_fabricate_stub() {
-    // The decoder previously routed any primary-4 word with
-    // xo_6 not in 0x20..=0x2F through `_ => Ok(Vx { xo })`,
-    // silently fabricating a typed stub for AltiVec-PEM
-    // unmapped encodings. After S1 the catch-all is bounded
-    // by KNOWN_VX_XOS. Pick xo_11=1 (odd low value, no PEM
-    // assignment): must reject.
+    // The AltiVec-PEM assigns no instruction to VX extended opcode 1.
     let raw: u32 = (4u32 << 26) | (3u32 << 21) | (4u32 << 16) | (5u32 << 11) | 1;
     let err = decode(raw).unwrap_err();
     match err {
         PpuDecodeError::EncodingNotRecognized { raw: r } => assert_eq!(r, raw),
         other => panic!("expected EncodingNotRecognized, got {other:?}"),
     }
-    // Sanity: a known VX (vmaxub at XO 2) still decodes as Vx.
     let raw_known: u32 = (4u32 << 26) | (3u32 << 21) | (4u32 << 16) | (5u32 << 11) | 2;
     match decode(raw_known).unwrap() {
         PpuInstruction::Vx {
@@ -210,16 +187,13 @@ fn primary4_unknown_vx_xo_rejects_does_not_fabricate_stub() {
 
 #[test]
 fn primary4_unknown_va_xo_rejects_does_not_fabricate_stub() {
-    // xo_6 = 35 sits in the VA-form range 0x20..=0x2F but is
-    // not assigned by AltiVec-PEM (no instruction defined).
-    // Pre-S1 this fabricated `Va { xo: 35 }`.
+    // Extended opcode 35 lies in the VA-form range without an AltiVec-PEM assignment.
     let raw: u32 = (4u32 << 26) | (3u32 << 21) | (4u32 << 16) | (5u32 << 11) | (6u32 << 6) | 35;
     let err = decode(raw).unwrap_err();
     match err {
         PpuDecodeError::EncodingNotRecognized { raw: r } => assert_eq!(r, raw),
         other => panic!("expected EncodingNotRecognized, got {other:?}"),
     }
-    // Sanity: vsel (XO 42) still decodes as a Va stub.
     let raw_known: u32 =
         (4u32 << 26) | (3u32 << 21) | (4u32 << 16) | (5u32 << 11) | (6u32 << 6) | 42;
     match decode(raw_known).unwrap() {
@@ -236,17 +210,7 @@ fn primary4_unknown_va_xo_rejects_does_not_fabricate_stub() {
 
 #[test]
 fn srawi_sradi_xo10_keys_do_not_collide_with_xo9_first_pass() {
-    // decode_x31 runs an `xo_9 = (raw >> 1) & 0x1FF` match first;
-    // on miss it falls through to the 10-bit XO match where
-    // srawi (824), sradi (826/827) live. The fall-through only
-    // works because 824, 826, 827 mask to xo_9 projections
-    // (312, 314, 315) that are not in the xo_9 first-pass arms.
-    // This test pins that non-collision: if a future arm adds
-    // xo_9 = 312/314/315, srawi/sradi will silently decode as
-    // the wrong instruction.
-    //
-    // Build minimal encodings: srawi (824) with sh=0 in rb slot;
-    // sradi (826, sh_hi=0) and (827, sh_hi=1) with sh_lo=0.
+    // The 9-bit lookup precedes the 10-bit lookup. The shifts' 9-bit projections must stay unassigned.
     let p31 = 31u32 << 26;
     let srawi_raw = p31 | (3u32 << 21) | (4u32 << 16) | (824u32 << 1);
     let sradi_lo_raw = p31 | (3u32 << 21) | (4u32 << 16) | (826u32 << 1);

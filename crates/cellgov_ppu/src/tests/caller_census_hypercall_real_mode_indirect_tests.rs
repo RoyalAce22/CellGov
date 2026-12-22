@@ -8,21 +8,17 @@ use cellgov_ps3_abi::hw::ppc_isa::{PPC_BLR, PPC_SC_1};
 /// [PPC-Book3 p:62 s:5.4] An interrupt sets MSR bits IR and DR to 0.
 const VECTOR: u64 = KERNEL + 0x100;
 
-/// A word outside the interrupt vectors.
 const OUTSIDE: u64 = KERNEL + 0x5000;
 
-/// The kernel address of the segment that [`window`] gives.
 const WINDOW: u64 = KERNEL + 0x3000;
 
-/// The kernel address of the window's `sc`.
 const SC: u64 = WINDOW + 8;
 
 /// The real address of the path past the window's `blr`.
 const PAST: u16 = 0x3010;
 
-/// A window at [`WINDOW`] that loads 75 and runs `sc`, and past its `blr`
-/// a path that loads `other` and branches to the real address of the
-/// word after the window's `li r11`.
+/// The tail branches into the window after its `li r11` and supplies
+/// `other` as the incoming ordinal.
 fn window(other: i16) -> Segment {
     let ba = word(PpuInstruction::B {
         offset: 0x3004,
@@ -38,12 +34,10 @@ fn window(other: i16) -> Segment {
 /// The real address of the window's `nop`, between its `li r11` and `sc`.
 const BETWEEN: u16 = 0x3004;
 
-/// `lis r3,0; ori r3,r3,PAST`.
 fn build_past() -> [u32; 2] {
     build(PAST)
 }
 
-/// `lis r3,0; ori r3,r3,address`.
 fn build(address: u16) -> [u32; 2] {
     [
         word(PpuInstruction::Addis {
@@ -71,8 +65,6 @@ fn bctr() -> u32 {
     })
 }
 
-/// The window's site, with `other` in the window and `stubs` as more
-/// segments.
 fn site(other: i16, stubs: Vec<Segment>) -> Vec<(u64, Option<u16>)> {
     let mut segments = stubs;
     segments.push(window(other));
@@ -113,8 +105,6 @@ fn a_real_mode_bctr_to_a_loaded_address_adds_no_path_to_an_unnamed_word() {
     assert_eq!(site(76, vec![stub]), [(SC, Some(75))]);
 }
 
-/// A code pointer names the stub, so its `mtctr` records the built
-/// address.
 #[test]
 fn a_bctr_to_a_built_address_outside_real_mode_adds_no_path() {
     let [lis, ori] = build_past();
@@ -124,9 +114,8 @@ fn a_bctr_to_a_built_address_outside_real_mode_adds_no_path() {
 
 #[test]
 fn a_real_mode_bctr_whose_mtctr_runs_outside_real_mode_puts_its_absolute_branch_in_real_mode() {
-    // The vector word branches straight to the `bctr`. The `bctr` then
-    // runs in real mode with the CTR that the `mtctr` wrote earlier. A
-    // code pointer names the code at OUTSIDE, where the `mtctr` runs.
+    // The vector enters `bctr` directly in real mode. A separate code
+    // pointer makes the preceding `mtctr` reachable.
     let [lis, ori] = build_past();
     let built = || code(OUTSIDE, &[lis, ori, mtctr_r3(), bctr()]);
     let to_bctr = word(PpuInstruction::B {
@@ -155,10 +144,6 @@ fn a_bdnz_to_the_next_word_between_mtctr_and_bctr_leaves_the_site_unresolved() {
     assert_eq!(site(76, vec![stub]), [(SC, None)]);
 }
 
-/// A `bctr` to [`BETWEEN`] enters the window after its `li r11` only
-/// when it runs in real mode, where it reaches the word at that real
-/// address. A code pointer names the stub at [`OUTSIDE`].
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_real_mode_bctr_to_the_real_address_of_a_word_before_sc_leaves_the_site_unresolved() {

@@ -8,7 +8,6 @@ use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_IR, SPR_SRR0, SPR_SRR1};
 /// The address of the first window below 4 GiB: `li r11,75; nop; sc; b .`.
 const WINDOW: u64 = 0x3000;
 
-/// The address of the stub that runs the `rfid`.
 const STUB: u64 = 0x6000;
 
 /// The address of a window below 4 GiB that no path enters:
@@ -19,7 +18,6 @@ const QUIET: u64 = 0x5100;
 /// of [`lost_srr0`]: one more than the join keeps before its bound rises.
 const PATHS: u64 = 17;
 
-/// The windows at [`WINDOW`], one after the other, each four words long.
 fn windows() -> Segment {
     let words: Vec<u32> = (0..PATHS)
         .flat_map(|_| [li(11, 75), NOP, PPC_SC_1, b(0)])
@@ -27,16 +25,9 @@ fn windows() -> Segment {
     code(WINDOW, &words)
 }
 
-/// The sites of the windows and of the window at [`QUIET`], by address,
-/// with a stub that runs `rfid` with an SRR0 that the scan dropped.
-///
-/// Each path of the stub loads the address of one window in r3 and
-/// branches to the join. The join adds 4 to r3 and copies it to SRR0. So
-/// the `rfid` can enter the `nop` of each window, and the join drops one
-/// of those addresses until its bound rises. With `through` set, a `b` to
-/// the next word then makes a second join, which only the join flow
-/// reaches. The stub gives SRR1 IR, with SF too when `sf` is set. Code
-/// pointers name the first word of each path.
+/// Each path supplies a distinct window address to the join. The join
+/// adds 4 before writing SRR0, which targets the window's `nop`.
+/// When `through` is set, only this flow reaches the second join.
 fn lost_srr0(sf: bool, through: bool) -> Vec<(u64, Option<u16>)> {
     let join = STUB + 8 * PATHS;
     let starts: Vec<u64> = (0..PATHS).map(|path| STUB + 8 * path).collect();
@@ -69,12 +60,6 @@ fn lost_srr0(sf: bool, through: bool) -> Vec<(u64, Option<u16>)> {
     sites
 }
 
-/// The `rfid` takes a lost SRR0, so the bound of the join of r3 rises,
-/// and the join then keeps each window's address. The join's `addi`
-/// names each window's `nop`, and no path can bring another value. So
-/// each window's `sc` is unresolved, and the `sc` at [`QUIET`] keeps
-/// r11 = 77.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches from SRR0 0:61 || 0b00 when SF = 1 in the new MSR, and from 32 zeros || SRR0 32:61 || 0b00 when SF = 0.
 #[test]
 fn an_rfid_to_an_srr0_that_the_join_dropped_leaves_only_the_window_sites_unresolved() {

@@ -3,8 +3,6 @@ use super::*;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_NOP;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_IR, MSR_PR};
 
-/// `mtspr spr,rs`.
-///
 /// [PPC-Book3 p:19 s:3.4] `mtspr` is primary opcode 31 with extended opcode 467, RS in bits 6:10 and the SPR number in bits 11:20 with its halves swapped.
 fn mtspr(spr: u16, rs: u8) -> u32 {
     let spr = u32::from(spr);
@@ -14,7 +12,6 @@ fn mtspr(spr: u16, rs: u8) -> u32 {
 /// [PPC-Book3 p:119 s:Appendix G] `rfid` is an XL-form word with primary opcode 19 and extended opcode 18.
 const RFID: u32 = (19 << 26) | (18 << 1);
 
-/// `li rt,value`.
 fn li(rt: u8, value: i16) -> u32 {
     word(PpuInstruction::Addi {
         rt,
@@ -71,7 +68,6 @@ fn rfid_bound(srr1: [u32; 3]) -> BTreeSet<u64> {
     bound(&words, false)
 }
 
-/// The words of a value in r4 that SRR1 can take.
 fn r4(value: u64) -> [u32; 3] {
     [
         li(4, i16::try_from(value).expect("a low MSR bit")),
@@ -100,9 +96,6 @@ fn high_bit_and_ir(sh: u8) -> [u32; 3] {
     ]
 }
 
-/// An SRR1 that sets IR or PR with SF at 0 makes the `rfid` fetch from
-/// the low-order 32 bits of SRR0. A loaded SRR1 can do so too.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches from SRR0 0:61 || 0b00 when SF = 1 in the new MSR, and from 32 zeros || SRR0 32:61 || 0b00 when SF = 0.
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\].
 #[test]
@@ -121,11 +114,6 @@ fn an_rfid_that_can_keep_ir_with_sf_at_0_enters_the_low_word_of_srr0() {
     }
 }
 
-/// With SF at 1 the `rfid` fetches from all of SRR0, which no segment
-/// holds. SRR1 bit 0 or SRR1 bit 1 alone sets SF. With IR and PR at 0
-/// the `rfid` puts control into real mode, which the real-mode switches
-/// keep.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches from SRR0 0:61 || 0b00 when SF = 1 in the new MSR, and from 32 zeros || SRR0 32:61 || 0b00 when SF = 0.
 /// [PPC-Book3 p:13 s:2.3] `rfid` places the OR of SRR1 bits 0 and 1 into MSR\[SF\].
 #[test]
@@ -153,10 +141,6 @@ fn an_rfid_with_srr1_bit_0_or_1_at_1_or_ir_at_0_enters_no_low_word() {
     }
 }
 
-/// Only the `b` brings SRR0's value to the `rfid`, because the `b` ends
-/// the straight-line path. So only the scan that starts each branch
-/// target with what its paths bring knows SRR0 at the `rfid`.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches from SRR0 0:61 || 0b00 when SF = 1 in the new MSR, and from 32 zeros || SRR0 32:61 || 0b00 when SF = 0.
 #[test]
 fn an_rfid_past_a_branch_target_enters_the_low_word_that_the_branch_brings() {
@@ -185,12 +169,6 @@ fn an_rfid_past_a_branch_target_enters_the_low_word_that_the_branch_brings() {
     assert_eq!(bound(&words, false), BTreeSet::from([at(0), at(12)]));
 }
 
-/// With SF at 0 the `rfid` fetches word 11, the low-order 32 bits of the
-/// SRR0 that the `mtspr` writes before the `b`. The join pass carries no
-/// SRR0 to the branch target, so no entry holds word 11. The switch scan
-/// knows no SRR0 at the `rfid` either. So the bound keeps the `rfid` as
-/// an unbounded 32-bit switch, and the census enters each low word.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR.
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches from SRR0 0:61 || 0b00 when SF = 1 in the new MSR, and from 32 zeros || SRR0 32:61 || 0b00 when SF = 0.
 #[test]

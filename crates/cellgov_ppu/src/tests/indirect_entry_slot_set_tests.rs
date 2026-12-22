@@ -30,7 +30,6 @@ impl Rng {
 
 const REACH: Range<i64> = -64..64;
 
-/// The moves of r1, multiples of 16 and others.
 const MOVES: [i64; 8] = [-48, -16, -8, -4, 4, 8, 16, 48];
 
 fn overlapping(slots: &BTreeSet<Slot>, offset: i64, end: i64) -> bool {

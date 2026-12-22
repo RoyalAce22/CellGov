@@ -5,18 +5,14 @@ use super::super::toc::FunctionWords;
 use super::*;
 use crate::hypercall_cfg::CodeSegment;
 
-/// The address of the first word of the code.
 const BASE: u64 = 0x1_0000;
 
-/// The position of the head of the loop of [`loop_code`].
 const HEAD: (usize, usize) = (0, 2);
 
 /// The first constant of a full entry. The entry holds it and each
 /// [`COUNTED_ENTRIES`] - 1 multiples of 4 above it.
 const FIRST_ENTERED: u64 = 0x4_0000;
 
-/// `li r9,4; mtctr r9; loop: addi r3,r3,4; bdnz loop`.
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA, or to 0 when RA is 0.
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if the decremented CTR M:63 is not 0.
@@ -103,8 +99,6 @@ fn a_path_whose_constant_a_full_counted_entry_holds_does_not_queue_the_head() {
     assert_eq!(enter_full_head_with(false, FIRST_ENTERED), (None, false));
 }
 
-/// An entry that already has more constants than it keeps admits each
-/// constant at the `bdnz`, so one more constant changes nothing there.
 #[test]
 fn a_path_whose_constant_overflows_an_entry_that_already_overflowed_does_not_queue_the_head() {
     let past_full = FIRST_ENTERED + 4 * COUNTED_ENTRIES as u64;

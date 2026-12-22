@@ -2,7 +2,6 @@ use super::srr_carry_tests::{bctr, lost_r3};
 use super::tests::{at, pointer, word};
 use super::*;
 
-/// `mtctr r3; bctr`.
 fn mtctr_r3_bctr() -> [u32; 2] {
     [word(PpuInstruction::Mtctr { rs: 3 }), bctr()]
 }
@@ -39,7 +38,6 @@ fn a_lost_gpr_that_falls_through_into_the_next_segment_stays_lost() {
     assert_eq!(split, whole);
 }
 
-/// The last word below 4 GiB.
 const LAST_LOW_WORD: u64 = 0xFFFF_FFFC;
 
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode the effective address arithmetic wraps from 2^32 - 1 to 0.

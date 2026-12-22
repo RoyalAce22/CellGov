@@ -26,8 +26,6 @@ fn lost_targets_with_handler(words: &[u32]) -> BTreeSet<u64> {
         .lost_targets
 }
 
-/// `mtspr HSRR0,r4` after `li r4,0x40`, then `blr`: a constant replaces
-/// the lost HSRR0 before the path reaches a word that passes it on.
 fn constant_hsrr0_then_blr() -> [u32; 3] {
     [
         word(PpuInstruction::Addi {

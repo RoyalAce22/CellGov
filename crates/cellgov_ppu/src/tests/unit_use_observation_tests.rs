@@ -11,8 +11,6 @@ const DELTAS: [PpuPermittedDelta; 4] = [
     PpuPermittedDelta::XerOverflow,
 ];
 
-/// The observation of a thread with the unit-use bits `bits` that runs
-/// no instruction.
 fn observation_with(bits: u64) -> PpuObservation {
     let mut state = PpuState::new();
     state.set_units_used(bits);

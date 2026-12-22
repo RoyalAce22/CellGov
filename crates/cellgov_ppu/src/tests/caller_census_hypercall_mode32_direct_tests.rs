@@ -3,16 +3,13 @@ use super::hypercall_tests::{li, NOP};
 use super::*;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_SC_1;
 
-/// The address of the code below 4 GiB where each test starts.
 const LOW: u64 = 0x10_0000;
 
-/// The address of the stub at the top of the 32-bit address space.
 const TOP: u64 = 0xFFFF_FF00;
 
 /// The address of a window that no path enters: `li r11,77; sc`.
 const QUIET: u64 = 0x30_0000;
 
-/// `ba` to the address that the sign-extended `displacement` gives.
 fn ba(displacement: i32) -> u32 {
     word(PpuInstruction::B {
         offset: displacement,
@@ -21,7 +18,6 @@ fn ba(displacement: i32) -> u32 {
     })
 }
 
-/// The sites of `segments` with the entry at [`LOW`], sorted.
 fn sites(segments: &[Segment]) -> Vec<(u64, Option<u16>)> {
     let mut sites = ordinals(LOW, segments);
     sites.sort_unstable();

@@ -5,13 +5,11 @@ use super::*;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_SC_1;
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_IR;
 
-/// An ELF entry that no segment holds.
 const ENTRY: u64 = 0x10_0000;
 
 /// The address of the window below 4 GiB: `li r11,75; nop; sc; b .`.
 const WINDOW: u64 = 0x3000;
 
-/// The window's `sc`.
 const SC: u64 = WINDOW + 8;
 
 /// The address of the stub that switches to 32-bit mode: `li r5,MSR_IR;
@@ -23,7 +21,6 @@ const STUB: u64 = 0xFFFF_FFF4;
 /// `bl` is 0x1_0000_3004, whose low-order 32 bits are the window's `nop`.
 const CALLER: u64 = 0x1_0000_3000;
 
-/// `b .`: a branch to itself.
 fn spin() -> u32 {
     word(PpuInstruction::B {
         offset: 0,
@@ -40,13 +37,7 @@ fn bctr() -> u32 {
     })
 }
 
-/// The site of the window, when the word at 0xFFFF_FFFC is `last`.
-///
-/// The `mtmsrd` at 0xFFFF_FFF8 clears MSR\[SF\] and keeps MSR\[IR\], so
-/// the word at 0xFFFF_FFFC runs in 32-bit mode. A code pointer names the
-/// stub, a 32-bit word of the file bytes so that no doubleword names the
-/// word at 0. The word at 0 builds 0x3000 in CTR and runs `bctr`. The
-/// `bl` of the caller gives the return point 0x1_0000_3004.
+/// `last` runs at 0xFFFF_FFFC in 32-bit mode. The code pointer is a 32-bit file word, so no doubleword names address 0.
 fn sites(last: u32) -> Vec<(u64, Option<u16>)> {
     let stub = code(
         STUB,

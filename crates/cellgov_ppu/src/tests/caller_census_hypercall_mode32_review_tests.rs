@@ -8,21 +8,17 @@ use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_IR, SPR_SRR0, SPR_SRR1};
 /// The address of a window below 4 GiB: `li r11,75; nop; sc; b .`.
 const WINDOW: u64 = 0x3000;
 
-/// The address of the window's `sc`.
 const WINDOW_SC: u64 = WINDOW + 8;
 
-/// The address of the stub that runs the `rfid`.
 const STUB: u64 = 0x6000;
 
-/// The address of the stub that builds 0x1_0000_3004.
 const BUILDER: u64 = 0x7000;
 
-/// The stub at [`BUILDER`] names 0x1_0000_3004, whose low-order 32 bits
-/// are the address of the window's `nop`. Code pointers name both stubs.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` fetches from 32 zeros || SRR0 32:61 || 0b00 when SF = 0 in the new MSR.
 #[test]
 fn an_rfid_to_a_loaded_srr0_with_sf_at_0_enters_the_low_word_when_no_bcctr_or_bclr_exists() {
+    // The stub at `BUILDER` names 0x1_0000_3004, whose low-order 32 bits
+    // are the address of the window's `nop`. Code pointers name both stubs.
     let census = |msr: &[u32]| {
         let mut switch = vec![word(PpuInstruction::Ld {
             rt: 3,

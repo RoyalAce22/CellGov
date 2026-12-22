@@ -1,15 +1,12 @@
-//! Function-map inputs the loader fuzz sweep found.
+//! Function-map regression tests for segment size and address boundaries.
 
 use super::*;
 
-/// Vaddr of the 0x40-byte executable text segment.
 const TEXT_VADDR: u32 = 0x1_0000;
-/// TOC word every descriptor in these images carries.
 const TOC: u32 = 0x3_0000;
 /// File offset of the data segment's first byte: the ELF header, two
 /// program headers, then the 0x40 text bytes.
 const DATA_FILE_OFF: usize = 64 + 2 * 56 + 0x40;
-/// Bytes the file backs for the data segment.
 const DATA_BACKED: usize = 0x40;
 
 /// ELF64 ET_EXEC with an executable text segment at [`TEXT_VADDR`] and

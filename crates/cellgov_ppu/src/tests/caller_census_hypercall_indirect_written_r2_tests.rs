@@ -1,3 +1,7 @@
+//! Tests how descriptor TOCs reach hypercall sites.
+//!
+//! Facts: `lv2.ppu.descriptor_call_layout`.
+
 use super::hypercall_constant_join_tests::{bctr, descriptor, mtctr, DESCRIPTORS};
 use super::hypercall_entry_tests::{code, data_bytes, ordinals, pointers, word};
 use super::hypercall_exit_toc_tests::translated_past;
@@ -15,7 +19,6 @@ const TOC_IR: u64 = 0x1000 | MSR_IR;
 /// The word that the data names and that only an indirect branch enters.
 const ENTERED: u64 = OUTSIDE + 0x100;
 
-/// The first word of a function that runs only `blr`.
 const RETURNS: u64 = OUTSIDE + 0x200;
 
 /// The window's site, with a function at [`OUTSIDE`] that runs `words`
@@ -70,7 +73,7 @@ fn an_mtmsrd_of_an_msr_cleared_in_r2_before_a_bctr_puts_the_entered_words_succes
     assert_eq!(entered_site(&built), [(SC, None)]);
 }
 
-/// [OFW-4.93 lv2_kernel a:0x80000000002765e4-0x8000000000276600] A call through a descriptor loads LR from its first doubleword and r2 from its second.
+/// [OFW-4.93 lv2_kernel a:0x80000000002765e4-0x8000000000276600] A descriptor call loads r2 from the descriptor's second doubleword.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
 #[test]
 fn an_mtmsrd_of_the_toc_in_r2_after_a_bctr_that_no_word_writes_r2_before_keeps_the_mode() {

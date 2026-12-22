@@ -8,12 +8,9 @@ use super::*;
 
 /// Base of the clustered address space, so generated stores overlap often.
 const BASE: u64 = 0x1000;
-/// Width of the clustered address space in bytes.
 const SPAN: u8 = 48;
-/// Byte the overlay window holds before the buffer patches it.
 const FILL: u8 = 0xAA;
 
-/// One operation the driver applies to the buffer and the `Oracle` alike.
 #[derive(Debug, Clone)]
 enum Op {
     Insert { off: u8, len: u8, value: u128 },

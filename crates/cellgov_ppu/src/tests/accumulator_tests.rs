@@ -169,9 +169,7 @@ fn a_rolled_back_batch_leaves_the_accumulator_current() {
     let mut mem = GuestMemory::new(256);
     place_insn(&mut mem, 0, addi_inc(3));
     place_insn(&mut mem, 4, addi_inc(4));
-    // The all-zero word at 8 fails to decode: the first batch ends
-    // before it, and the second batch faults on it and rewinds to its
-    // entry snapshot.
+    // The all-zero word at 8 fails to decode in the second batch.
     let mut unit = PpuExecutionUnit::new(UnitId::new(0));
     unit.state_mut().set_gpr(3, 10);
     let ctx = ExecutionContext::new(&mem);
@@ -204,7 +202,7 @@ fn drive(rt: &mut cellgov_core::Runtime, n: usize) {
 
 #[test]
 fn a_restored_snapshot_replays_the_same_state_hashes() {
-    // r3 and r4 count up forever; each step retires one instruction.
+    // The branch at 8 sends execution back to the two increments.
     let mut mem = GuestMemory::new(256);
     place_insn(&mut mem, 0, addi_inc(3));
     place_insn(&mut mem, 4, addi_inc(4));

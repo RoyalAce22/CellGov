@@ -6,13 +6,9 @@ use super::hypercall_tests::li;
 use super::*;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BLR;
 
-/// The routine that [`call`] at [`OUTSIDE`] reaches.
 const ROUTINE: u64 = OUTSIDE + 0x1000;
 
-/// A code pointer names [`OUTSIDE`], which holds [`call`], then `b .`,
-/// then `lis r3,0; ori r3,r3,0x3004; blr`. Only a return to the word two
-/// past the call reaches the `lis`. The built 0x3004 is the real address
-/// of the window's `nop`.
+/// Only a return two words past the call reaches the code that builds the real address of the window's `nop`.
 fn caller() -> [Segment; 2] {
     let stub = [
         call(),
@@ -58,11 +54,6 @@ pub(super) fn mtlr(rs: u8) -> u32 {
     word(PpuInstruction::Mtlr { rs })
 }
 
-/// The routine adds 4 to a copy of LR in a register and returns there. So
-/// control reaches the `lis` after the `b .`, and its constant names the
-/// real alias of the window's `nop`, which the `blr` at the vector can
-/// enter.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
 /// [PPC-Book1 p:52 s:3.3.8] `add` places the sum of RA and RB into RT.
@@ -79,9 +70,6 @@ fn a_return_to_a_stepped_copy_of_lr_leaves_every_site_unresolved() {
     assert_eq!(ordinals_with_routine(&routine), [(SC, None)]);
 }
 
-/// The routine adds 4 to a copy of LR with `addi` and branches there
-/// through CTR, which reaches the same `lis`.
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA, or to 0 when RA is 0.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
@@ -95,10 +83,6 @@ fn a_branch_to_a_stepped_copy_of_lr_through_ctr_leaves_every_site_unresolved() {
     assert_eq!(ordinals_with_routine(&routine), [(SC, None)]);
 }
 
-/// The routine moves a copy of LR through a second register and back to
-/// LR unchanged, as a prologue and an epilogue do. So it returns to the
-/// word after the call, and the `lis` stays out of reach.
-///
 /// [PPC-Book1 p:67 s:3.3.11] `or` ORs RS with RB and places the result into RA.
 #[test]
 fn a_return_to_an_unstepped_copy_of_lr_keeps_the_site_resolved() {

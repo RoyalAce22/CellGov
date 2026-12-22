@@ -13,7 +13,6 @@ fn new_state_is_zeroed() {
     assert!(s.gpr.as_array().iter().all(|&r| r == 0));
 }
 
-/// A state with a value in every hashed register.
 fn pinned_state() -> PpuState {
     let mut s = PpuState::new();
     for i in 0..32 {
@@ -93,7 +92,6 @@ fn cr_field_roundtrip() {
 #[test]
 fn cr_bit_reads_correct_position() {
     let mut s = PpuState::new();
-    // CR field 0 = LT(1) GT(0) EQ(1) SO(0) = 0b1010
     s.set_cr_field(0, 0b1010);
     assert!(s.cr_bit(0));
     assert!(!s.cr_bit(1));

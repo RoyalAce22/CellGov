@@ -17,16 +17,12 @@ use cellgov_ps3_abi::hw::ppu_supervisor::{SPR_SPRG0, SPR_SRR0};
 /// constant of the cases names a word after it.
 const AWAY: u64 = VECTOR + 0x6F00;
 
-/// `mfspr rt,spr`.
-///
 /// [PPC-Book3 p:21 s:3.4] `mfspr` is primary opcode 31 with extended opcode 339, RT in bits 6:10 and the SPR number in bits 11:20 with its halves swapped.
 pub(super) fn mfspr(rt: u8, spr: u16) -> u32 {
     let spr = u32::from(spr);
     (31 << 26) | (u32::from(rt) << 21) | ((spr & 0x1F) << 16) | ((spr >> 5) << 11) | (339 << 1)
 }
 
-/// `add rt,ra,rb`.
-///
 /// [PPC-Book1 p:52 s:3.3.8] `add` places the sum of RA and RB into RT.
 fn add(rt: u8, ra: u8, rb: u8) -> u32 {
     word(PpuInstruction::Add {
@@ -38,7 +34,6 @@ fn add(rt: u8, ra: u8, rb: u8) -> u32 {
     })
 }
 
-/// The loop that marks r3 lost, then `tail`.
 fn after_loop(tail: &[u32]) -> Vec<u32> {
     let mut words = twenty_pass_loop();
     words.extend_from_slice(tail);
@@ -89,20 +84,17 @@ fn a_blr_of_a_lost_gpr_moved_through_sprg0_leaves_every_site_unresolved() {
     assert_eq!(sites(VECTOR, &words), EVERY_UNRESOLVED);
 }
 
-/// The CTR flow follows the copy that the `mfctr` gives only into a later
-/// `mtctr`, so the `blr` takes the lost value only through the mark.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtctr` is `mtspr` of SPR 9, which copies RS into CTR.
 /// [PPC-Book1 p:82 s:3.3.13] `mfctr` is `mfspr` of SPR 9, which places CTR into RT.
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
 #[test]
 fn a_blr_of_a_lost_gpr_moved_through_ctr_leaves_every_site_unresolved() {
+    // The CTR flow follows the copy that the `mfctr` gives only into a later
+    // `mtctr`, so the `blr` takes the lost value only through the mark.
     let words = after_loop(&[mtctr(3), mfctr(4), mtlr(4), PPC_BLR]);
     assert_eq!(sites(VECTOR, &words), EVERY_UNRESOLVED);
 }
 
-/// `mfmsr rt`.
-///
 /// [PPC-Book3 p:23 s:3.4] `mfmsr` places the MSR into RT, and its word is primary opcode 31 with extended opcode 83.
 pub(super) fn mfmsr(rt: u8) -> u32 {
     (31 << 26) | (u32::from(rt) << 21) | (83 << 1)
@@ -116,10 +108,6 @@ fn slb_word(xo: u32, rt: u8, rb: u8) -> u32 {
     (31 << 26) | (u32::from(rt) << 21) | (u32::from(rb) << 11) | (xo << 1)
 }
 
-/// Each pair moves the lost r3 into the MSR or into an SLB entry, from RS,
-/// from RB or from both, and then moves that register into r4. The
-/// `mtmsrd` has L = 1, so it puts control nowhere.
-///
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 1 places bits 48 and 62 of RS into the MSR.
 /// [PPC-Book3 p:23 s:3.4] `mfmsr` places the MSR into RT.
 /// [PPC-Book3 p:51 s:4.11.3.1] `slbmte` takes the ESID from RB and the VSID and flags from RS.
@@ -127,6 +115,8 @@ fn slb_word(xo: u32, rt: u8, rb: u8) -> u32 {
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_a_lost_gpr_moved_through_the_msr_or_an_slb_entry_leaves_every_site_unresolved() {
+    // Each pair carries the lost-value mark from r3 to r4 through the MSR
+    // or an SLB entry. With L = 1, `mtmsrd` leaves IR and SF unchanged.
     let pairs = [
         [mtmsrd(3, true), mfmsr(4)],
         [slb_word(402, 3, 5), slb_word(851, 4, 5)],
@@ -139,9 +129,6 @@ fn a_bctr_of_a_lost_gpr_moved_through_the_msr_or_an_slb_entry_leaves_every_site_
     }
 }
 
-/// The lost r3 goes into SPRG0, and the `mfspr` reads SRR0. SRR0 holds
-/// no value that the loop marks, so r4 takes no mark from SPRG0.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtspr` copies RS into the SPR that its SPR field names.
 /// [PPC-Book1 p:82 s:3.3.13] `mfspr` places the SPR into RT.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
@@ -151,9 +138,6 @@ fn a_bctr_of_srr0_read_after_a_lost_gpr_moved_into_sprg0_keeps_the_sites_resolve
     assert_eq!(sites(VECTOR, &words), WINDOW_RESOLVED);
 }
 
-/// The `blt` makes the `mfspr` a join word, so the move into SPRG0 reaches
-/// it only through what the join brings.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 011at branches if the CR bit is 1 and does not decrement CTR.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
@@ -168,9 +152,6 @@ fn a_bctr_of_a_lost_gpr_moved_through_sprg0_across_a_join_leaves_every_site_unre
     assert_eq!(sites(VECTOR, &words), EVERY_UNRESOLVED);
 }
 
-/// r5 holds the constant that `addi` builds, which the image names. The
-/// lost r3 never goes into SPRG0.
-///
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to 0 when RA is 0.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
@@ -347,8 +328,6 @@ fn computed_from_lost_ctr_copy_in_r3(tail: &[u32]) -> Vec<u32> {
 /// A named builder that puts a value of r3 before its `tail`.
 type Source = (&'static str, fn(&[u32]) -> Vec<u32>);
 
-/// The builders of an r3 that holds a lost GPR after the loop, a copy of
-/// a lost CTR, or a value that a word computed from such a copy.
 const LOST_SOURCES: [Source; 3] = [
     ("lost gpr", after_loop),
     ("lost ctr copy", lost_ctr_copy_in_r3),
@@ -358,9 +337,6 @@ const LOST_SOURCES: [Source; 3] = [
     ),
 ];
 
-/// r3 holds a lost GPR after the loop, a copy of a lost CTR, or a value
-/// that a word computed from such a copy.
-///
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
@@ -380,16 +356,12 @@ fn a_bctr_of_each_unfollowed_word_computed_from_a_lost_gpr_or_ctr_copy_leaves_ev
     }
 }
 
-/// Each word computes its result from GPRs that hold no lost mark and no
-/// copy of CTR, or loads it from storage. r3 holds a lost GPR after the
-/// loop, a copy of a lost CTR, or a value that a word computed from such a
-/// copy. A word that writes r3 from other GPRs clears that mark.
-///
 /// [PPC-Book1 p:52 s:3.3.8] `add` places the sum of RA and RB into RT.
 /// [PPC-Book1 p:33 s:3.3.2] A load with update loads RT from storage and places the EA into RA.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_an_unfollowed_word_with_no_lost_source_keeps_the_sites_resolved() {
+    // Each replacement instruction reads unmarked registers or loads from storage.
     let lwzu = word(PpuInstruction::Lwzu {
         rt: 4,
         ra: 3,
@@ -412,9 +384,6 @@ fn a_bctr_of_an_unfollowed_word_with_no_lost_source_keeps_the_sites_resolved() {
     }
 }
 
-/// The `mtctr` at word 5 takes the r4 that the `rlwinm` computes, and its
-/// mark names the loop join at word 2.
-///
 /// [PPC-Book1 p:71 s:3.3.12] A rotate or shift instruction returns its result to a GPR, RA.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
@@ -463,10 +432,6 @@ fn tocs_sites(words: &[u32]) -> Vec<(u64, Option<u16>)> {
     ordinals(0, &segments)
 }
 
-/// The join at the `or` or the `add` marks r2 with drops of TOCs alone.
-/// The `or` copies r2, so r5 holds a TOC. The `add` gives r5 a value that
-/// no descriptor need give.
-///
 /// [PPC-Book1 p:67 s:3.3.11] `or` ORs RS with RB and places the result into RA.
 /// [PPC-Book1 p:52 s:3.3.8] `add` places the sum of RA and RB into RT.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
@@ -507,16 +472,15 @@ fn away_sites(words: &[u32]) -> Vec<(u64, Option<u16>)> {
     ordinals(0, &segments)
 }
 
-/// The loop adds 0x10 to r3 from 0x5000, so the class of r3 names no word
-/// after a `li r11`. The `add` of 8 gives r5 the values 8 past a multiple
-/// of 0x10, the window's `sc` among them.
-///
 /// [PPC-Book1 p:20 s:2.4.1] BO 011at branches if the CR bit is 1 and does not decrement CTR.
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA, or to 0 when RA is 0.
 /// [PPC-Book1 p:52 s:3.3.8] `add` places the sum of RA and RB into RT.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_bctr_of_an_add_to_a_loop_gpr_of_one_class_leaves_every_site_unresolved() {
+    // The loop adds 0x10 to r3 from 0x5000, so the class of r3 names no word
+    // after a `li r11`. The `add` of 8 gives r5 the values 8 past a multiple
+    // of 0x10, the window's `sc` among them.
     let lp = [
         addi(3, 0, NOWHERE.cast_signed()),
         addi(3, 3, 0x10),
@@ -534,9 +498,6 @@ fn a_bctr_of_an_add_to_a_loop_gpr_of_one_class_leaves_every_site_unresolved() {
     );
 }
 
-/// The routine moves a copy of LR through VRSAVE, SPRG0 or CR and returns
-/// to the value that it reads back.
-///
 /// [PPC-Book1 p:82 s:3.3.13] `mflr` copies LR into RT.
 /// [PPC-Book1 p:81 s:3.3.13] `mtspr` copies RS into the SPR that its SPR field names.
 /// [PPC-Book1 p:82 s:3.3.13] `mfspr` places the SPR into RT.

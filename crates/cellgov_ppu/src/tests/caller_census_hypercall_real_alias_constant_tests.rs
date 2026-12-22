@@ -10,11 +10,8 @@ const ROUTINE: u64 = KERNEL + 0x7000;
 /// A word that runs only in virtual mode: no real-mode word reaches it.
 const OUTSIDE: u64 = KERNEL + 0x5000;
 
-/// The ordinals when a path enters the second window's `sc` with r11
-/// unset.
 const ONLY_QUIET_UNRESOLVED: [(u64, Option<u16>); 2] = [(SC, Some(75)), (QUIET_SC, None)];
 
-/// `lis rt,0; ori rt,rt,value`.
 fn build(rt: u8, value: u16) -> [u32; 2] {
     [
         word(PpuInstruction::Addis { rt, ra: 0, imm: 0 }),
@@ -51,8 +48,7 @@ fn bctr() -> u32 {
     })
 }
 
-/// [`build`] of 0x4004 into r3, [`through_memory`] into `rt`, then
-/// `tail`, at `at`.
+/// Build 0x4004 in r3, copy it through memory to `rt`, then run `tail`.
 fn loaded_back(at: u64, rt: u8, tail: &[u32]) -> Segment {
     let mut words = build(3, 0x4004).to_vec();
     words.extend_from_slice(&through_memory(rt));
@@ -60,14 +56,12 @@ fn loaded_back(at: u64, rt: u8, tail: &[u32]) -> Segment {
     code(at, &words)
 }
 
-/// The routine returns 0x4004 in r3, where the stub's own r3 held
-/// 0x3000. The `bctr` then enters real address 0x4004, the second
-/// window's `sc`, with r11 unset.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn a_real_mode_bctr_of_a_constant_a_routine_builds_enters_the_word_at_its_real_address() {
+    // The stub seeds r3 with 0x3000. The callee replaces it with 0x4004,
+    // which enters the second window directly at `sc`.
     let call = VECTOR + 8;
     let offset = i32::try_from(ROUTINE.wrapping_sub(call).cast_signed()).expect("in reach");
     let mut stub = build(3, 0x3000).to_vec();
@@ -116,13 +110,11 @@ fn a_real_mode_blr_of_a_constant_loaded_back_from_memory_enters_the_word_at_its_
     assert_eq!(ordinals(0, &segments), ONLY_QUIET_UNRESOLVED);
 }
 
-/// No `bcctr` or `bclr` runs in real mode, and a branch in virtual mode
-/// reaches only the word at the address itself. A code pointer names the
-/// stub, so its constant names the second window's `sc`.
-///
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
 fn a_virtual_mode_bctr_of_a_constant_leaves_the_word_at_its_real_address_resolved() {
+    // The code pointer lets the stub name the second window's `sc` even
+    // though no indirect branch runs in real mode.
     let segments = [
         loaded_back(OUTSIDE, 4, &[mtctr(4), bctr()]),
         window(&[]),
@@ -138,7 +130,6 @@ fn a_virtual_mode_bctr_of_a_constant_leaves_the_word_at_its_real_address_resolve
 /// The first word of a function that a descriptor names: a `bctr`.
 const FUNCTION: u64 = KERNEL + 0x1_0000;
 
-/// The data segment that holds the function's descriptor.
 const DESCRIPTORS: u64 = KERNEL + 0x2_0000;
 
 /// The TOC that the descriptor gives. No file byte lies at it.
@@ -170,14 +161,12 @@ fn from_toc(target: u64) -> [u32; 2] {
     ]
 }
 
-/// The function's `bctr` gives the word at the real address of 0x6000
-/// its TOC. From that TOC the word builds the address of the window's
-/// `nop`, so a path enters the window's `sc` with r11 unset.
-///
 /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR, so r2 at the target is r2 at the branch.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn a_word_at_the_real_address_of_a_constant_takes_the_toc_of_an_indirect_branch() {
+    // The `bctr` must carry the function's TOC across the real alias so the
+    // landing code can build the window's `nop` address.
     let mut stub = build(3, 0x6000).to_vec();
     stub.extend([mtctr(3), bctr()]);
     let mut landing = from_toc(SC - 4).to_vec();

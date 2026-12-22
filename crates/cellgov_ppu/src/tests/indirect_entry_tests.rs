@@ -2,20 +2,16 @@ use super::*;
 use crate::instruction::encode::encode;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_NOP;
 
-/// The address of word 0 of the code in each test.
 const BASE: u64 = 0x1_0000;
 
 pub(super) fn word(instruction: PpuInstruction) -> u32 {
     encode(&instruction).expect("the instruction encodes")
 }
 
-/// The address of word `index` of the code.
 pub(super) fn at(index: u64) -> u64 {
     BASE + 4 * index
 }
 
-/// The address of the data segment that [`pointer`] gives. No other
-/// segment of a test holds it.
 const POINTER: u64 = 0x3_0000;
 
 /// A data segment at [`POINTER`] that holds the address of word 0, as a

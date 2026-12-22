@@ -202,7 +202,6 @@ fn equal_fingerprints_imply_equal_hashes() {
     b.set_gpr(3, 7);
     a.set_reservation(Some(ReservedLine::containing(0x1000)));
     b.set_reservation(Some(ReservedLine::containing(0x1000)));
-    // Hash-excluded state may differ freely.
     a.pc = 0x100;
     b.pc = 0x200;
     a.tb = 5;

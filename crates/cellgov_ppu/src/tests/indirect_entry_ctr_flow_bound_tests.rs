@@ -5,16 +5,10 @@ use crate::instruction::encode::encode;
 
 const BASE: u64 = 0x8000_0000_0010_0000;
 
-/// The number of routines that call the routine at word 0, then add 16
-/// to r1.
 const CALLERS: usize = 8;
 
-/// The word of the `bctr` whose CTR comes from the deepest slot that the
-/// returns fill.
 const DEEP_BCTR: usize = 4 + 3 * CALLERS + 3;
 
-/// The word of the `bctr` whose CTR comes from a slot that no return
-/// fills.
 const OTHER_BCTR: usize = DEEP_BCTR + 4;
 
 fn word(instruction: PpuInstruction) -> u32 {
@@ -47,16 +41,8 @@ fn run(code: &Code, flow: impl FnOnce(&CtrFlow<'_>)) {
     flow(&ctr_flow);
 }
 
-/// This code at [`BASE`]:
-/// - a routine at word 0: `mtctr r3`, `mfctr r5`, `std r5,8(r1)`, `blr`;
-/// - [`CALLERS`] routines: `bl` to word 0, `addi r1,r1,16`, `blr`;
-/// - `bl` to word 0, `ld r6,-32760(r1)`, `mtctr r6`, `bctr`;
-/// - `bl` to word 0, `ld r6,0(r1)`, `mtctr r6`, `bctr`.
-///
-/// Each return of a caller brings the returned slots 16 bytes deeper. So
-/// the returns fill the slots from 8(r1) down to -32760(r1) in steps of
-/// 16 bytes. -32760(r1) is the deepest of these that a displacement
-/// reaches.
+/// Each caller return moves the copied slots 16 bytes deeper.
+/// The deepest reachable displacement in that sequence is -32760.
 fn code() -> Code {
     let mut words = vec![
         word(PpuInstruction::Mtctr { rs: 3 }),
@@ -96,9 +82,8 @@ fn code() -> Code {
     Code::new(vec![CodeSegment { vaddr: BASE, words }])
 }
 
-/// The map entries, mask bits and slot runs that `state` keeps. The word
-/// of `mtctr r6` keeps three: the lost copies in r5 and r6, and one run
-/// of slots.
+/// Counts the records in `state`. The `mtctr r6` after the deepest load
+/// has two register copies and one slot run.
 fn records(state: &CtrState) -> usize {
     let gprs = usize::try_from(state.copies.lost.count_ones()).expect("at most 32");
     state.ctr.known.len()

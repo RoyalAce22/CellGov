@@ -5,8 +5,6 @@ use super::*;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_NOP;
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_IR;
 
-/// `mtspr spr,rs`.
-///
 /// [PPC-Book3 p:19 s:3.4] `mtspr` is primary opcode 31 with extended opcode 467, RS in bits 6:10 and the SPR number in bits 11:20 with its halves swapped.
 fn mtspr(spr: u16, rs: u8) -> u32 {
     let spr = u32::from(spr);
@@ -81,8 +79,6 @@ fn a_call_keeps_the_lost_mark_of_srr0() {
     assert!(constants.translated_rfid_lost(RFID).is_some());
 }
 
-/// `mfspr rt,spr`.
-///
 /// [PPC-Book3 p:21 s:3.4] `mfspr` is primary opcode 31 with extended opcode 339, RT in bits 6:10 and the SPR number in bits 11:20 with its halves swapped.
 fn mfspr(rt: u8, spr: u16) -> u32 {
     let spr = u32::from(spr);

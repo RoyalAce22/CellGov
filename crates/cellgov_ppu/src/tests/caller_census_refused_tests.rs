@@ -8,7 +8,7 @@ const LI_R11_22: u32 = (14 << 26) | (11 << 21) | 22;
 const SC: u32 = 0x4400_0002;
 /// `lq r10, 0(r3)`: RT+1 is r11.
 const LQ_R10: u32 = (56 << 26) | (10 << 21) | (3 << 16);
-/// `tlbia`, which names no register.
+/// `tlbia` names no register.
 const TLBIA: u32 = (31 << 26) | (370 << 1);
 
 #[test]

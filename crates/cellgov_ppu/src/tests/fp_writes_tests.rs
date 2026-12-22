@@ -1,5 +1,4 @@
-//! Every primary-63 and primary-59 arm writes its destination: none
-//! retires as a silent no-op.
+//! Destination-write coverage for primary-63 and primary-59 instructions.
 
 use strum::IntoEnumIterator;
 

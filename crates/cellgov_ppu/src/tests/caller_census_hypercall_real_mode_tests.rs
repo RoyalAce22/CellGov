@@ -30,7 +30,6 @@ fn window(other: i16) -> [u32; 6] {
     [li(11, 75), NOP, PPC_SC_1, PPC_BLR, li(11, other), ba(SC)]
 }
 
-/// The ordinal of each site of `elf`, by address.
 fn ordinals(elf: &[u8]) -> Vec<(u64, Option<u16>)> {
     scan_hypercalls(elf)
         .expect("the ELF scans")
@@ -39,8 +38,6 @@ fn ordinals(elf: &[u8]) -> Vec<(u64, Option<u16>)> {
         .collect()
 }
 
-/// An ELF whose one segment holds `words` from `vaddr`, with the entry
-/// `entry`.
 fn elf_with_entry(vaddr: u64, words: &[u32], entry: u64) -> Vec<u8> {
     let mut bytes = elf(vaddr, words, 4 * words.len() as u64);
     bytes[ELF64_E_ENTRY..ELF64_E_ENTRY + 8].copy_from_slice(&entry.to_be_bytes());
@@ -49,8 +46,6 @@ fn elf_with_entry(vaddr: u64, words: &[u32], entry: u64) -> Vec<u8> {
 
 #[test]
 fn a_real_mode_absolute_branch_to_the_real_address_of_sc_adds_a_path_to_the_site() {
-    // The ELF entry at real 0x2FFC runs in real mode and branches to the
-    // path past the window, so that path runs in real mode.
     let site = |other: i16| {
         let mut words = vec![b(0x14)];
         words.extend(window(other));
@@ -62,9 +57,8 @@ fn a_real_mode_absolute_branch_to_the_real_address_of_sc_adds_a_path_to_the_site
 
 #[test]
 fn a_word_that_a_real_mode_branch_reaches_at_its_real_address_also_runs_in_real_mode() {
-    // The ELF entry at real 0x2FFC runs in real mode and branches to the
-    // real address of the path past the window. No segment holds a
-    // word at that address, so only the alias puts that path in real mode.
+    // No segment holds the branch target at its literal address.
+    // Only its real alias makes the path reachable.
     let site = |other: i16| {
         let mut words = vec![ba(SC + 8)];
         words.extend(window(other));
@@ -76,8 +70,6 @@ fn a_word_that_a_real_mode_branch_reaches_at_its_real_address_also_runs_in_real_
 
 #[test]
 fn a_real_mode_absolute_conditional_branch_to_the_real_address_of_sc_adds_a_path_to_the_site() {
-    // The ELF entry at real 0x2FFC runs in real mode and branches to the
-    // path past the window, so the `bca` there runs in real mode.
     let site = |other: i16| {
         let words = [
             b(0x14),
@@ -96,8 +88,6 @@ fn a_real_mode_absolute_conditional_branch_to_the_real_address_of_sc_adds_a_path
 
 #[test]
 fn a_loop_in_real_mode_code_keeps_the_real_mode_path_to_the_site() {
-    // The `b` past the `sc` goes back to the start of the window, so the
-    // real-mode walk comes to the `sc` a second time.
     let site = |other: i16| {
         let words = [
             b(0x14),
@@ -126,8 +116,8 @@ fn an_absolute_branch_at_the_elf_entry_reaches_the_word_at_its_real_address() {
 
 #[test]
 fn an_absolute_branch_that_only_a_named_address_reaches_adds_no_path() {
-    // A doubleword in the file bytes names the path past the window, so
-    // an indirect branch can enter it, but not in real mode.
+    // A doubleword in the file names the tail, but gives no evidence that
+    // the tail runs in real mode.
     let named = KERNEL + 0x3010;
     let mut words = window(76).to_vec();
     words.extend([(named >> 32) as u32, named as u32]);

@@ -27,8 +27,6 @@ pub(super) fn injected(state: &CtrState, copies: &CtrState, before: &SlotSet) ->
     (flow.at[0][0].clone(), work.pop().is_some())
 }
 
-/// The state after a join of `copies` into `state`, and whether the join
-/// changed it.
 fn joined(state: &CtrState, copies: &CtrState) -> (CtrState, bool) {
     let mut joined = state.clone();
     let changed = joined.join(copies);
