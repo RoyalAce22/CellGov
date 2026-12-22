@@ -11,9 +11,7 @@ use super::mfc::{acknowledge_list_stall, execute_mfc_cmd};
 use super::outcome::{SpuFault, SpuStepOutcome};
 use super::storage::MainStorage;
 
-/// The yield of a blocking channel access whose count is zero. The
-/// access does not retire; the unit parks on it and runs it again when
-/// woken.
+/// Parks without retirement so the unit retries the access after a wake.
 ///
 /// [CBEA p:109 s:9] a blocking channel access completes only when the channel count is non-zero; otherwise the SPU stalls.
 /// [SPU-ISA p:257 s:13.7] channel accesses are never reordered or speculated, so the stalled access is the next one to run.
@@ -67,10 +65,8 @@ pub(super) fn execute_wrch(
         // [CBE-Handbook p:457 s:17. SPE Channel and Related MMIO Interface sub:17.9 MFC Command Parameter Channels] Writing the Class ID and MFC Command Opcode enqueues the command into the SPU MFC command queue.
         spu::MFC_CMD => {
             let outcome = execute_mfc_cmd(val, state, unit_id, storage);
-            // A command that did not write MFC_EAH names the high word 0,
-            // so the MFC takes EAH back to 0 once a command has used it.
-            // A write that stalls on a full queue used nothing, and so would
-            // a command the model does not run; no defined opcode is one.
+            // A command that uses EAH consumes it. A stalled write leaves it
+            // available for the retry.
             // [CBEA p:52 s:7] when EAH is not specified on a command, hardware must set EAH to '0'.
             // [CBEA p:121 s:9.2] footnote 1: EAH is optional and is set to zero if not written.
             if !matches!(
@@ -166,10 +162,9 @@ pub(super) fn execute_wrch(
             SpuStepOutcome::Continue
         }
         // [CBEA p:142 s:9.9.1] a write to SPU_WrSRR0 updates SRR0.
-        // The architecture asks for a sync.c before an instruction that
-        // depends on the new value, and calls SRR0 indeterminate after a
-        // write with interrupts enabled. The model takes the write at
-        // once in both cases, which is CellGov's choice.
+        // [CBEA p:142 s:9.9.1] A write with interrupts enabled can leave SRR0 indeterminate.
+        // [CBEA p:142 s:9.9.1] Hardware requires sync.c before an instruction that depends on the write.
+        // CellGov applies the channel write immediately.
         spu::SPU_WR_SRR0 => {
             state.set_srr0(val);
             SpuStepOutcome::Continue
@@ -237,10 +232,6 @@ pub(super) fn execute_rdch(
             state.set_reg_preferred_word(rt, state.channels.tag_mask);
             SpuStepOutcome::Continue
         }
-        // [CBE-Handbook p:543 s:19. DMA Transfers and Interprocessor Communication sub:19.6 Mailboxes] SPU Read Inbound Mailbox is read-blocking when the mailbox is empty.
-        // The read takes the oldest message and the commit removes it
-        // from the mailbox; the step then yields so the next step sees
-        // the mailbox without it.
         // [CBEA p:147 s:9.11.1] a read with count 0 stalls; a read with count 1 returns the enabled pending events and sets the count to 0.
         spu::SPU_RD_EVENT_STAT => {
             if !state.channels.event_count {
@@ -257,6 +248,10 @@ pub(super) fn execute_rdch(
             state.set_reg_preferred_word(rt, state.channels.event_mask);
             SpuStepOutcome::Continue
         }
+        // [CBE-Handbook p:543 s:19. DMA Transfers and Interprocessor Communication sub:19.6 Mailboxes] SPU Read Inbound Mailbox is read-blocking when the mailbox is empty.
+        // The read takes the oldest message and the commit removes it
+        // from the mailbox; the step then yields so the next step sees
+        // the mailbox without it.
         spu::SPU_RD_IN_MBOX => {
             if state.channels.in_mbox.is_empty() {
                 return stall();
@@ -274,8 +269,7 @@ pub(super) fn execute_rdch(
         }
         // [CBEA p:136 s:9.6] a read with count 1 returns the contents and resets the contents and the count to 0; a read with count 0 stalls.
         // [CBEA p:137 s:9.6.1], [CBEA p:138 s:9.6.2] the read resets the bits that were set, in either mode.
-        // A write from another processor lands between steps, so a read
-        // never meets a write that is part done.
+        // Another processor can update the signal only between steps.
         spu::SPU_RD_SIG_NOTIFY_1 | spu::SPU_RD_SIG_NOTIFY_2 => {
             let signal = &mut state.signals[usize::from(channel == spu::SPU_RD_SIG_NOTIFY_2)];
             if !signal.pending {
@@ -299,7 +293,6 @@ pub(super) fn execute_rdch(
             SpuStepOutcome::Continue
         }
         // [CBEA p:141 s:9.8 SPU Read Machine Status Channel] Two status bits: IS (bit 30) isolation and IE (bit 31) interrupt enable; the model runs nonisolated, so IS reads as zero.
-        // The isolation facility is out of scope; docs/architecture/execution_units.md records why.
         spu::SPU_RD_MACH_STAT => {
             state.set_reg_preferred_word(rt, u32::from(state.interrupts_enabled()));
             SpuStepOutcome::Continue
@@ -340,13 +333,7 @@ pub(super) fn execute_rchcnt(rt: u8, channel: u8, state: &mut SpuState) -> SpuSt
     SpuStepOutcome::Continue
 }
 
-/// The count `rchcnt` reads for `channel`, or `None` for a channel the
-/// model does not implement.
-///
-/// A nonblocking channel counts 1. A blocking channel counts its free
-/// capacity (a write channel) or its occupancy (a read channel). Where
-/// the model keeps no queue for a channel, the count is the one that
-/// model implies, as each arm states.
+/// Returns `None` for a channel that CellGov does not implement.
 ///
 /// [CBEA p:109 s:9] a nonblocking channel's rchcnt returns 1; a blocking channel's count is its free capacity or occupancy.
 pub(super) fn channel_count(channel: u8, state: &SpuState) -> Option<u32> {
@@ -365,7 +352,7 @@ pub(super) fn channel_count(channel: u8, state: &SpuState) -> Option<u32> {
         // [CBEA p:125 s:9.3.3] MFC_WrTagMask is nonblocking and has no count.
         spu::MFC_WR_TAG_MASK => 1,
         // [CBEA p:127 s:9.3.5] MFC_WrTagUpdate counts 0 until the MFC takes the request, then 1.
-        // The model takes each request as it is written.
+        // CellGov accepts a request immediately, so this count stays at 1.
         spu::MFC_WR_TAG_UPDATE => 1,
         // [CBEA p:128 s:9.3.6] MFC_RdTagStat counts 1 once the requested tag status is available.
         spu::MFC_RD_TAG_STAT => u32::from(channels.tag_status_read.is_some()),
@@ -393,7 +380,7 @@ pub(super) fn channel_count(channel: u8, state: &SpuState) -> Option<u32> {
         // [CBEA p:130 s:9.3.8] MFC_WrListStallAck is nonblocking and counts 1.
         spu::MFC_WR_LIST_STALL_ACK => 1,
         // [CBEA p:134 s:9.5.2] SPU_WrOutIntrMbox counts its free entries.
-        // A unit that refuses the write keeps the one entry free.
+        // A unit that refuses writes keeps the slot free.
         spu::SPU_WR_OUT_INTR_MBOX => {
             spu::SPU_OUT_INTR_MBOX_DEPTH - u32::from(channels.out_intr_mbox.is_some())
         }

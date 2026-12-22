@@ -1,4 +1,6 @@
 //! Interpreter-owned SPU observations and allowed write footprints.
+//!
+//! Facts: `hw.spu.observation.executable_model_validation`, `hw.spu.observation.final_state`.
 
 use std::collections::BTreeSet;
 
@@ -134,8 +136,6 @@ pub enum SpuObservationComponent {
 }
 
 /// Complete SPU state, outcome, and effect observation.
-///
-/// [Wang2024 p:340:17 s:3.9] A run must expose its final state, or a divergence between two runs cannot be seen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpuObservation {
     /// Architectural state after execution.
@@ -157,8 +157,6 @@ pub struct SpuObservationComparison {
 
 impl SpuObservation {
     /// Captures the complete state and typed outcome after one instruction.
-    ///
-    /// [Armstrong2019 p:71:23 s:7] Validation of an executable ISA model runs the model and checks the behaviour it exhibits.
     pub fn capture(state: &SpuState, outcome: &SpuStepOutcome) -> Self {
         Self::from_parts(SpuObservableSnapshot::capture(state), outcome.clone())
     }
@@ -229,9 +227,6 @@ fn state_differences(
 /// [`state_differences`], with the local-store comparison made by the
 /// caller, which may hold the two local stores somewhere other than the
 /// snapshots.
-///
-/// Every field is named, so a new one fails to compile here until it is
-/// compared or marked as not a component.
 fn state_differences_with(
     a: &SpuObservableSnapshot,
     b: &SpuObservableSnapshot,

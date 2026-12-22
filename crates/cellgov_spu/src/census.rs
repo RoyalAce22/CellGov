@@ -54,10 +54,9 @@ impl SpuCensus {
         }
     }
 
-    /// Count the executable-segment words of each SPU image in `bytes`
-    /// whose FNV-1a hash `seen` does not hold yet, and add those hashes,
-    /// so an image held by several files counts once. Returns the images
-    /// and the words counted.
+    /// Counts executable words in images that `seen` does not contain.
+    ///
+    /// Adds each image's FNV-1a hash to `seen`. Returns the image and word counts.
     pub fn add_new_images(&mut self, bytes: &[u8], seen: &mut BTreeSet<u64>) -> (usize, u64) {
         let mut images = 0;
         let mut words = 0;

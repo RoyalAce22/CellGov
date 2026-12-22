@@ -17,15 +17,9 @@ use super::ordering::ordered_empty_command;
 use super::transfer::{checked_transfer, local_store_transfer};
 use crate::exec::outcome::SpuStepOutcome;
 
-/// Validate a list command's latched parameters, then start the list or hold it.
+/// Starts or holds a validated list command.
 ///
-/// [`list_waits`] decides whether the list waits behind the commands its
-/// ordering names. The list takes one command-queue slot. [`ListCursor`]
-/// keeps the slot and the tag group until the list queues its last
-/// element, while the list is one of:
-///
-/// - stopped at a stall-and-notify element;
-/// - held behind another command.
+/// [`ListCursor`] owns the command-queue slot while the list waits or stalls.
 ///
 /// [CBEA p:60 s:7.5.3] the list address is in MFC_EAL and the list size in MFC_Size; each element names the transfer size and low effective address, and every element uses MFC_EAH.
 /// [CBEA p:116 s:9.1.4] a list size may be 0; such a list names no transfer.
@@ -55,10 +49,7 @@ pub(super) fn issue_list(
     };
     // The list reads its elements when it starts. An earlier get in its
     // tag group can still be in flight with those elements.
-    // In the `spu_list_ordered_read` console capture, a getlb issued
-    // straight after a get of its own list moves what the new list names.
-    // The capture leaves the getl's word volatile, because its read is
-    // unordered against the get.
+    // Facts: `hw.spu.list_ordering.barrier_reads_updated_list`.
     let effects = if list_waits(&list, c.mfc_ordering, &c.lists) {
         list.held = true;
         state.channels.cmd_queue_free -= 1;
@@ -103,10 +94,7 @@ fn list_waits(list: &ListCursor, queued: MfcOrderingView, ahead: &[ListCursor]) 
         }
 }
 
-/// Read `list`'s elements and queue them up to the first stall-and-notify element.
-///
-/// The list takes its command-queue slot here. A list that stops at a
-/// stall joins the unit's lists.
+/// Reserves the list's command-queue slot. A stalled list retains the slot.
 fn start_list(mut list: ListCursor, state: &mut SpuState, unit_id: UnitId) -> Vec<Effect> {
     // [CBEA p:60 s:7.5.3] the LSA must be 16-byte aligned when the first element is 16 bytes or less.
     if list.remaining > 0 {
@@ -143,11 +131,9 @@ fn start_list(mut list: ListCursor, state: &mut SpuState, unit_id: UnitId) -> Ve
     effects
 }
 
-/// Start the held lists that no earlier command still orders, oldest first.
+/// Starts eligible held lists in issue order between unit steps.
 ///
-/// The runtime calls this between the unit's steps. The step entry then
-/// recounts the free command-queue slots, so this pass leaves the count
-/// as it found it.
+/// The next step recounts the free command-queue slots.
 pub(crate) fn start_held_lists(
     state: &mut SpuState,
     unit_id: UnitId,
@@ -164,8 +150,7 @@ pub(crate) fn start_held_lists(
             continue;
         }
         list.held = false;
-        // The queue holds a list this pass starts ahead of the lists after
-        // it. `queued`, taken before the pass, does not show that list.
+        // Include this list when checking whether later lists must wait.
         let bit = list.tag.status_bit();
         queued.outstanding_tags |= bit;
         if list.ordering == MfcOrdering::TagBarrier {
@@ -222,12 +207,9 @@ pub(super) fn held_list_orders(cmd: u32, state: &SpuState) -> bool {
 /// Queue the list's elements from its cursor up to and including the
 /// next stall-and-notify element, or to its end.
 ///
-/// The model reads each element from local store when it queues the
-/// segment. An element that software rewrote while the list stalled is
-/// the one the segment queues. The segment's last element holds the
-/// list's slot when it ends the list; otherwise the list's
-/// [`ListCursor`] holds it. An element the MFC refuses ends the list as
-/// an invalid command, which takes over the slot.
+/// The MFC reads each element when this function queues it, so a write
+/// during a stall can change a later transfer. The cursor retains the
+/// queue slot until the final element or an invalid command takes it.
 ///
 /// [CBEA p:59 s:7.4] the elements are processed in order; each transfer starts at the next quadword boundary of local store after the last, and one below 16 bytes takes the low four bits of its effective address; a stall-and-notify flag on the last element is ignored.
 /// [CBEA p:129 s:9.3.7] the MFC reads no element past one with the stall-and-notify flag until the stall is acknowledged.
@@ -281,10 +263,7 @@ fn queue_list_segment(
     effects
 }
 
-/// Read the element at `list`'s cursor and move the cursor past it.
-///
-/// Returns the element's size word, with its stall-and-notify flag, and
-/// its low effective address.
+/// Returns a size word that still contains the stall-and-notify flag.
 fn read_list_element(state: &SpuState, list: &mut ListCursor) -> (u32, u32) {
     let raw = state.read_ls_wrapped(list.element, spu::MFC_LIST_ELEMENT_BYTES);
     let word = |i: usize| u32::from_be_bytes([raw[i], raw[i + 1], raw[i + 2], raw[i + 3]]);
@@ -293,8 +272,6 @@ fn read_list_element(state: &SpuState, list: &mut ListCursor) -> (u32, u32) {
     (word(0), word(4))
 }
 
-/// The local-store address of an element of `size` bytes at `eal`, when
-/// the list's next transfer starts at `data`.
 fn element_lsa(data: u32, eal: u32, size: u32) -> u32 {
     if size < 16 {
         (data & !0xF) | (eal & 0xF)
@@ -303,8 +280,6 @@ fn element_lsa(data: u32, eal: u32, size: u32) -> u32 {
     }
 }
 
-/// The main-storage range of one list element, or the error the MFC
-/// raises for it.
 fn check_list_element(params: MfcParameters) -> Result<ByteRange, MfcCommandError> {
     cellgov_dma::validate(MfcCommandClass::Transfer, params)?;
     // [CBE-Handbook p:531 s:19.4.4.2] a list element transfer cannot cross the 4 GB area the list's EAH names; the DMA halts at the boundary and an MFC exception is signalled.
@@ -320,8 +295,7 @@ fn check_list_element(params: MfcParameters) -> Result<ByteRange, MfcCommandErro
         .ok_or(MfcCommandError::DataSegment { ea: params.ea() })
 }
 
-/// The transfer request for one list element. A stall-and-notify element
-/// and every element before the list's last leave the slot to the list.
+/// The final element takes the list's queue slot.
 fn element_request(
     list: &ListCursor,
     lsa: u32,

@@ -1,23 +1,10 @@
 //! The SPU's issue timing: the cycle each instruction issues in.
 //!
-//! The cycle comes from:
-//!
-//! - the CBE instruction table
-//! - the dual-issue rule
-//! - register dependencies
-//! - branch prediction by hint
-//! - the flushes the console measures
+//! The model derives issue cycles from the instruction stream and omits DMA contention for local store.
 //!
 //! [CBE-Handbook p:771 s:B.1.3.2] the SPU issues in program order; an instruction issues once its register dependencies are met, and an even/odd pair in one doubleword-aligned fetch group dual-issues.
 //!
-//! The model is a pure function of the instruction stream: the cycle an
-//! instruction issues in depends only on the instructions before it, so
-//! no host time and no scheduling choice enter. One thing the console has
-//! and the model leaves out is local-store contention with DMA: the
-//! `spu_issue_runout` capture times a loop of 64 lqa at 71 cycles an
-//! iteration beside sixteen 16 KB gets, against 67 without them.
-//!
-//! [CBE-Handbook p:66 s:3.1.1.3] DMA occupies at most one of every eight local-store cycles, so its impact on loads, stores and instruction fetch can be ignored except for highly optimized code.
+//! Facts: `hw.spu.instruction_fetch.dma_arbitration`, `hw.spu.instruction_fetch.dma_contention`.
 
 use crate::instruction::SpuInstruction;
 use crate::state::SpuState;
@@ -291,7 +278,6 @@ impl SpuPipeline {
                     cycle = cycle.max(p.ready);
                     predicted = Some(p.hint.target);
                 }
-                // A pending hint that is ready replaces the loaded one.
                 // [CBE-Handbook p:696 s:24.3.3.5] only one hint is active at a time.
                 Some(p) if cycle >= p.ready => {
                     predicted = (p.hint.branch == pc).then_some(p.hint.target);
@@ -362,8 +348,6 @@ impl SpuPipeline {
             }
             Kind::Sync => {
                 // [CBE-Handbook p:694 s:24.3.3.3] a hint stays loaded until another replaces it or a sync invalidates it.
-                // The sync flushes the pipeline: the SPU fetches the next
-                // instruction again.
                 self.floor = t + branch_miss_cycles(slot.pc.wrapping_add(4));
                 self.clear_hints();
             }

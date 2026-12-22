@@ -1,7 +1,4 @@
-//! Single-precision arithmetic on the `cellgov_float` engine. For each
-//! word slot the engine decodes the operands, combines them exactly, then
-//! truncates and packs the result; the slot's flags OR into its FPSCR
-//! bits. The arms hold no floating-point logic.
+//! Executes SPU single-precision arithmetic and conversions with `cellgov_float`.
 
 use cellgov_float::{
     extended_magnitude_key, extended_order_key, round_pack, unpack_extended, Binary32, Exact,
@@ -14,9 +11,7 @@ use cellgov_ps3_abi::hw::spu_isa::{TO_FLOAT_SCALE_BIAS, TO_INTEGER_SCALE_BIAS};
 use super::outcome::{SpuFault, SpuStepOutcome};
 use crate::state::SpuState;
 
-/// Applies `op` to each word slot of the `sources` registers as
-/// single-precision values, writes the packed results to `rt`, and ORs
-/// each slot's flags into the FPSCR.
+/// Adds each word slot's exceptions to its FPSCR slice.
 ///
 /// [SPU-ISA p:196 s:9.1] fa, fs, fm, fma, fms and fnms set OVF, UNF and DIFF in the slice of each slot.
 pub(super) fn single<const N: usize>(
@@ -34,7 +29,6 @@ pub(super) fn single<const N: usize>(
             operand_flags = operand_flags.or(x_flags);
             x
         });
-        // The extended policy truncates whatever mode is named.
         let packed =
             round_pack::<Binary32>(Policy::SpuExtended, Rounding::TowardZero, op(operands));
         flags[slot] = operand_flags.or(packed.flags);
@@ -89,8 +83,6 @@ pub(super) fn interpolate(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuSt
     SpuStepOutcome::Continue
 }
 
-/// The scale `bias - imm`, for any I8.
-///
 /// [SPU-ISA p:220 s:9] and [SPU-ISA p:221 s:9] leave a scale outside 0..=127 undefined. The `spu_convert_scales` and `spu_convert_sweep` captures give the console's answer: csflt and cuflt follow their formula at every scale, and so do cflts and cfltu apart from the exponent edges `to_integer` names.
 fn scale(bias: u8, imm: u8) -> i32 {
     i32::from(bias) - i32::from(imm)
@@ -174,7 +166,7 @@ pub(super) fn to_integer(
     let results = std::array::from_fn(|slot| {
         let word = a[slot];
         let (x, _) = unpack_extended::<Binary32>(u64::from(word));
-        // The magnitude truncated toward zero, or `None` at 2^33 and above.
+        // Treat a magnitude of 2^33 or more as beyond the saturation threshold.
         let shift = x.exponent() + scale;
         let significand = x.significand();
         let magnitude = if past_saturation[slot] >= 0 {
@@ -200,9 +192,6 @@ pub(super) fn to_integer(
     SpuStepOutcome::Continue
 }
 
-/// Writes all ones to each word slot of `rt` where `holds` is true of the
-/// slot's `ra` and `rb` words, and zero elsewhere.
-///
 /// [SPU-ISA p:196 s:9.1] the compares set no flag.
 pub(super) fn compare(
     state: &mut SpuState,
@@ -225,14 +214,11 @@ pub(super) fn compare(
     SpuStepOutcome::Continue
 }
 
-/// `a + b` for two exact operands: decoded single-precision values or
-/// one of their products.
 pub(super) fn sum(a: Exact, b: Exact) -> Exact {
     cellgov_float::add(a, b)
         .expect("invariant: single-precision operands and their products are exact and at most 48 bits wide")
 }
 
-/// `a * b` for two decoded single-precision operands.
 pub(super) fn product(a: Exact, b: Exact) -> Exact {
     cellgov_float::mul(a, b)
         .expect("invariant: decoded single-precision operands are exact and 24 bits wide")

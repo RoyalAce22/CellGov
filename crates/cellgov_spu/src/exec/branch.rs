@@ -1,12 +1,10 @@
-//! Branch and halt: the relative, absolute and indirect branches, their
-//! conditional forms, and the conditional halts.
+//! Executes SPU branches and conditional halts.
 
 use super::outcome::SpuStepOutcome;
 use crate::state::SpuState;
 use crate::stop::SpuStopKind;
 
-/// The taken path of every indirect branch: PC <- `target`, with the
-/// D and E feature bits applied to the interrupt-enable state.
+/// Takes an indirect branch to an address the caller already masked and aligned.
 ///
 /// [SPU-ISA p:251 s:12] a taken branch changes the interrupt-enable status before the target instruction runs, and D = E = 1 causes undefined behavior.
 // The `spu_run_control` and `spu_ie_branch_forms` console captures: every
@@ -22,7 +20,6 @@ fn take_indirect(state: &mut SpuState, target: u32, d: bool, e: bool) -> SpuStep
     SpuStepOutcome::Branch
 }
 
-/// The shared body of the indirect conditional branches.
 fn branch_indirect_if(
     state: &mut SpuState,
     ra: u8,
@@ -38,15 +35,13 @@ fn branch_indirect_if(
     }
 }
 
-/// The taken path of every relative branch: PC <- PC + `offset` words,
-/// masked to the local store range.
+/// The caller supplies `offset` in words.
 #[inline]
 fn take_relative(state: &mut SpuState, offset: i32) -> SpuStepOutcome {
     state.pc = state.insn_addr(state.pc.wrapping_add((offset << 2) as u32));
     SpuStepOutcome::Branch
 }
 
-/// The shared body of the relative conditional branches.
 #[inline]
 fn branch_relative_if(state: &mut SpuState, offset: i32, taken: bool) -> SpuStepOutcome {
     if taken {
@@ -56,19 +51,13 @@ fn branch_relative_if(state: &mut SpuState, offset: i32, taken: bool) -> SpuStep
     }
 }
 
-/// Writes the link of a set-link branch to `rt`: (PC+4) masked by
-/// LSLR in the preferred slot, zero in the other slots.
 #[inline]
 fn set_link(state: &mut SpuState, rt: u8) {
     let link = state.ls_wrap(state.pc.wrapping_add(4));
     state.set_reg_preferred_word(rt, link);
 }
 
-/// A halt instruction's outcome: a stop of kind `Halt` when its condition
-/// holds, else the next instruction.
-///
-/// The ISA lets the SPU run zero or more instructions past a met halt;
-/// CellGov runs none, so the resume address is the word after the halt.
+/// CellGov resumes at the instruction after a halt whose condition holds.
 ///
 /// [SPU-ISA p:149 s:7] a halt stops imprecisely, at or after the halt instruction.
 fn halt_if(condition: bool) -> SpuStepOutcome {

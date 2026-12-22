@@ -1,15 +1,18 @@
-//! Typed SPU instruction forms produced by decode and consumed by exec.
+//! SPU instruction forms that the decoder passes to the interpreter.
 
 #![allow(missing_docs)]
 
 /// A decoded SPU instruction.
+///
+/// For quadword loads and stores, the interpreter aligns the address down to
+/// a quadword boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::EnumDiscriminants)]
 #[strum_discriminants(
     name(SpuInstructionKind),
     derive(PartialOrd, Ord, strum::VariantArray, strum::IntoStaticStr)
 )]
 pub enum SpuInstruction {
-    /// Load quadword, d-form: rt = LS[(ra + imm*16) & ~0xF].
+    /// Loads a quadword from the base address plus a signed quadword displacement.
     ///
     /// [SPU-ISA p:32 s:3 Load/Store Quadword and Generate-Controls family]
     /// Lqd/Lqx/Lqa/Lqr/Stqd/Stqx/Stqa/Stqr pp.32-39; Cbd/Cwd pp.40-45.
@@ -18,10 +21,10 @@ pub enum SpuInstruction {
         rt: u8,
         /// Base register.
         ra: u8,
-        /// Signed immediate (scaled by 16 at execution time).
+        /// Signed displacement in quadwords.
         imm: i16,
     },
-    /// Load quadword, x-form: rt = LS[(ra + rb) & ~0xF].
+    /// Loads a quadword from the sum of the base and index registers.
     Lqx {
         /// Destination register.
         rt: u8,
@@ -30,23 +33,23 @@ pub enum SpuInstruction {
         /// Index register.
         rb: u8,
     },
-    /// Load quadword, a-form (absolute): rt = LS[imm*4 & ~0xF].
+    /// Loads a quadword from an absolute address in local store.
     Lqa {
         /// Destination register.
         rt: u8,
-        /// 16-bit signed immediate (scaled by 4, masked to LS range).
+        /// Signed 16-bit address in words before local-store masking and alignment.
         imm: i16,
     },
-    /// Store quadword, d-form: LS[(ra + imm*16) & ~0xF] = rt.
+    /// Stores a quadword at the base address plus a signed quadword displacement.
     Stqd {
         /// Source register.
         rt: u8,
         /// Base register.
         ra: u8,
-        /// Signed immediate (scaled by 16 at execution time).
+        /// Signed displacement in quadwords.
         imm: i16,
     },
-    /// Store quadword, x-form: LS[(ra + rb) & ~0xF] = rt.
+    /// Stores a quadword at the sum of the base and index registers.
     Stqx {
         /// Source register.
         rt: u8,
@@ -55,21 +58,21 @@ pub enum SpuInstruction {
         /// Index register.
         rb: u8,
     },
-    /// Store quadword, a-form (absolute): LS[imm*4 & ~0xF] = rt.
+    /// Stores a quadword at an absolute address in local store.
     Stqa {
         /// Source register.
         rt: u8,
-        /// 16-bit signed immediate.
+        /// Signed 16-bit address in words before local-store masking and alignment.
         imm: i16,
     },
-    /// Load quadword, instruction-relative: rt = LS[(pc + imm*4) & ~0xF].
+    /// Loads a quadword from an address relative to this instruction.
     Lqr {
         /// Destination register.
         rt: u8,
         /// 16-bit signed word offset from the instruction's own address.
         imm: i16,
     },
-    /// Store quadword, instruction-relative: LS[(pc + imm*4) & ~0xF] = rt.
+    /// Stores a quadword at an address relative to this instruction.
     Stqr {
         /// Source register.
         rt: u8,
@@ -388,7 +391,7 @@ pub enum SpuInstruction {
     },
 
     // [SPU-ISA p:101 s:5 Logical: Ori (Or Word Immediate) p.106, Nor p.113, Andi p.101]
-    /// AND: rt = ra & rb over the full 128 bits.
+    /// Computes the bitwise AND of two registers.
     ///
     /// [SPU-ISA p:97 s:5 Logical: And p.97, Or p.102, Selb p.115, Xsbh p.94]
     And {
@@ -399,7 +402,7 @@ pub enum SpuInstruction {
         /// Source register B.
         rb: u8,
     },
-    /// OR: rt = ra | rb over the full 128 bits.
+    /// Computes the bitwise OR of two registers.
     Or {
         /// Destination register.
         rt: u8,
@@ -511,7 +514,7 @@ pub enum SpuInstruction {
         /// 10-bit signed immediate.
         imm: i16,
     },
-    /// NOR: rt = ~(ra | rb). Used as `NOT` when ra == rb.
+    /// Computes the bitwise NOR of two registers.
     Nor {
         /// Destination register.
         rt: u8,
@@ -648,7 +651,7 @@ pub enum SpuInstruction {
     },
 
     // [SPU-ISA p:124 s:6 Shift/Rotate Quadword by Bytes: Shlqbyi p.125, Rotqby p.131]
-    /// Shuffle bytes: rt = shufb(ra, rb, rc).
+    /// Uses the control register to select bytes from two source registers or insert constants.
     ///
     /// [SPU-ISA p:116 s:5 Shuffle Bytes (Shufb)]
     Shufb {
@@ -685,7 +688,7 @@ pub enum SpuInstruction {
         rt: u8,
         /// Source register.
         ra: u8,
-        /// 7-bit immediate; only the low 4 bits count.
+        /// The low four bits of the immediate give the rotation in bytes.
         imm: u8,
     },
     /// Rotate and mask quadword by bytes immediate: a right shift by `(-imm) & 0x1F` bytes, zero fill.
@@ -708,7 +711,7 @@ pub enum SpuInstruction {
         rt: u8,
         /// Source register.
         ra: u8,
-        /// Count register; bits 29 to 31 of its preferred slot.
+        /// The count uses bits 29 to 31 of this register's preferred slot.
         rb: u8,
     },
     /// Shift left quadword by bits immediate: `ra` shifted left by `imm & 0x07`.
@@ -726,7 +729,7 @@ pub enum SpuInstruction {
         rt: u8,
         /// Source register.
         ra: u8,
-        /// Count register; bits 29 to 31 of its preferred slot.
+        /// The count uses bits 29 to 31 of this register's preferred slot.
         rb: u8,
     },
     /// Rotate quadword by bits immediate: `ra` rotated left by `imm & 0x07`.
@@ -744,7 +747,7 @@ pub enum SpuInstruction {
         rt: u8,
         /// Source register.
         ra: u8,
-        /// Count register; bits 29 to 31 of its preferred slot.
+        /// The count uses bits 29 to 31 of this register's preferred slot.
         rb: u8,
     },
     /// Rotate and mask quadword by bits immediate: `ra` shifted right by `(0 - imm) & 0x07`.
@@ -765,7 +768,7 @@ pub enum SpuInstruction {
         rt: u8,
         /// Source register.
         ra: u8,
-        /// Count register; bits 27 to 31 of its preferred slot.
+        /// The count uses bits 27 to 31 of this register's preferred slot.
         rb: u8,
     },
     /// Shift left quadword by bytes from bit shift count: `ra` shifted left by `rb`'s bit count divided by 8.
@@ -774,7 +777,7 @@ pub enum SpuInstruction {
         rt: u8,
         /// Source register.
         ra: u8,
-        /// Count register; bits 24 to 28 of its preferred slot, a bit count divided by 8.
+        /// The byte count uses bits 24 to 28 of this register's preferred slot.
         rb: u8,
     },
     /// Rotate quadword by bytes from bit shift count: `ra` rotated left by `rb`'s bit count divided by 8, modulo 16.
@@ -783,7 +786,7 @@ pub enum SpuInstruction {
         rt: u8,
         /// Source register.
         ra: u8,
-        /// Count register; bits 24 to 28 of its preferred slot, a bit count divided by 8.
+        /// The byte count uses bits 24 to 28 of this register's preferred slot.
         rb: u8,
     },
     /// Rotate and mask quadword by bytes: `ra` shifted right by `(0 - rb) & 0x1F` bytes, zero above 15.
@@ -792,7 +795,7 @@ pub enum SpuInstruction {
         rt: u8,
         /// Source register.
         ra: u8,
-        /// Count register; bits 27 to 31 of its preferred slot.
+        /// The count uses bits 27 to 31 of this register's preferred slot.
         rb: u8,
     },
     /// Rotate and mask quadword bytes from bit shift count: `ra` shifted right by `(0 - (rb >> 3)) & 0x1F` bytes.
@@ -801,7 +804,7 @@ pub enum SpuInstruction {
         rt: u8,
         /// Source register.
         ra: u8,
-        /// Count register; bits 24 to 28 of its preferred slot, a bit count divided by 8.
+        /// The byte count uses bits 24 to 28 of this register's preferred slot.
         rb: u8,
     },
 
@@ -1244,7 +1247,7 @@ pub enum SpuInstruction {
         /// Signed word offset.
         offset: i32,
     },
-    /// Branch indirect: PC = ra.
+    /// Branches to the address in the preferred slot of `ra`.
     Bi {
         /// Register containing target address.
         ra: u8,
@@ -1253,8 +1256,7 @@ pub enum SpuInstruction {
         /// The E feature bit: enable interrupts at the target.
         e: bool,
     },
-    /// Interrupt return: PC = SRR0. RA is a source whose value the
-    /// instruction ignores.
+    /// Returns from an interrupt to the address in SRR0.
     ///
     /// [SPU-ISA p:179 s:7 Interrupt Return]
     Iret {
@@ -1278,8 +1280,9 @@ pub enum SpuInstruction {
         /// The E feature bit: enable interrupts at the target.
         e: bool,
     },
-    /// Branch indirect and set link if external data: rt = (PC + 4, 0,
-    /// 0, 0), and PC = ra when the SPU_RdEventStat count is not zero.
+    /// Branches to `ra` when the `SPU_RdEventStat` count is nonzero.
+    /// Even without a branch, the instruction saves the next address in `rt`'s preferred slot.
+    /// It clears the remaining slots of `rt`.
     ///
     /// [SPU-ISA p:180 s:7 Branch Indirect and Set Link if External Data]
     Bisled {
@@ -1308,7 +1311,7 @@ pub enum SpuInstruction {
         /// Signed word offset.
         offset: i32,
     },
-    /// Branch indirect if the preferred word of rt is zero: PC = ra.
+    /// Branches indirectly if the preferred slot of `rt` is zero.
     Biz {
         /// Register to test.
         rt: u8,
@@ -1319,7 +1322,7 @@ pub enum SpuInstruction {
         /// The E feature bit: enable interrupts at the target.
         e: bool,
     },
-    /// Branch indirect if the preferred word of rt is not zero: PC = ra.
+    /// Branches indirectly if the preferred slot of `rt` is nonzero.
     Binz {
         /// Register to test.
         rt: u8,
@@ -1330,7 +1333,7 @@ pub enum SpuInstruction {
         /// The E feature bit: enable interrupts at the target.
         e: bool,
     },
-    /// Branch indirect if the low halfword of rt's preferred slot is zero: PC = ra.
+    /// Branches indirectly if the low halfword of the preferred slot of `rt` is zero.
     Bihz {
         /// Register to test.
         rt: u8,
@@ -1341,7 +1344,7 @@ pub enum SpuInstruction {
         /// The E feature bit: enable interrupts at the target.
         e: bool,
     },
-    /// Branch indirect if the low halfword of rt's preferred slot is not zero: PC = ra.
+    /// Branches indirectly if the low halfword of the preferred slot of `rt` is nonzero.
     Bihnz {
         /// Register to test.
         rt: u8,
@@ -1369,7 +1372,8 @@ pub enum SpuInstruction {
         /// Source register.
         rt: u8,
     },
-    /// Read channel count: the preferred slot of rt = the channel's capacity, other slots zero.
+    /// Reads the current channel count into the preferred slot of `rt`.
+    /// The instruction clears the remaining slots of `rt`.
     ///
     /// [SPU-ISA p:249 s:11 Read Channel Count]
     Rchcnt {
@@ -1384,12 +1388,12 @@ pub enum SpuInstruction {
     ///
     /// [SPU-ISA p:240 s:10 Control: Nop p.241, Lnop p.240, Sync p.242, Dsync p.243, Stop p.238, Heq p.150]
     Nop {
-        /// The false target: named by the encoding, never written.
+        /// The encoded target register keeps its value.
         rt: u8,
     },
     /// No operation (odd pipeline).
     Lnop,
-    /// Branch hint; ignored by the interpreter.
+    /// Hints an indirect branch or requests inline prefetch.
     Hbr {
         /// The P feature bit: an inline-prefetch hint, which ignores `ra`
         /// and requires `ro` to be zero.
@@ -1399,14 +1403,14 @@ pub enum SpuInstruction {
         /// Signed word offset from the hint to the branch, ROH || ROL.
         ro: i16,
     },
-    /// Branch-absolute hint; ignored by the interpreter.
+    /// A hint for a branch with an absolute target.
     Hbra {
         /// Signed word offset from the hint to the branch, ROH || ROL.
         ro: i16,
         /// Signed word address of the branch target.
         target: i32,
     },
-    /// Branch-relative hint; ignored by the interpreter.
+    /// A hint for a branch with a relative target.
     Hbrr {
         /// Signed word offset from the hint to the branch, ROH || ROL.
         ro: i16,
@@ -1584,7 +1588,7 @@ pub enum SpuInstruction {
         rt: u8,
         /// Source register.
         ra: u8,
-        /// The I8 field; the scale is 155 less it.
+        /// Raw I8 field. The scale is `155 - imm`.
         imm: u8,
     },
     /// Convert floating to signed integer: per slot, `ra * 2^scale`, saturated.
@@ -1593,7 +1597,7 @@ pub enum SpuInstruction {
         rt: u8,
         /// Source register.
         ra: u8,
-        /// The I8 field; the scale is 173 less it.
+        /// Raw I8 field. The scale is `173 - imm`.
         imm: u8,
     },
     /// Convert unsigned integer to floating: per slot, `ra / 2^scale`.
@@ -1602,7 +1606,7 @@ pub enum SpuInstruction {
         rt: u8,
         /// Source register.
         ra: u8,
-        /// The I8 field; the scale is 155 less it.
+        /// Raw I8 field. The scale is `155 - imm`.
         imm: u8,
     },
     /// Convert floating to unsigned integer: per slot, `ra * 2^scale`, saturated.
@@ -1611,7 +1615,7 @@ pub enum SpuInstruction {
         rt: u8,
         /// Source register.
         ra: u8,
-        /// The I8 field; the scale is 173 less it.
+        /// Raw I8 field. The scale is `173 - imm`.
         imm: u8,
     },
     /// Floating compare equal: per slot, all ones when `ra == rb`.
@@ -1737,14 +1741,14 @@ pub enum SpuInstruction {
         /// Source register.
         ra: u8,
     },
-    /// Write RA's defined bits into the FPSCR; RT is a false target.
+    /// Writes the defined FPSCR bits from `ra`. The encoded target register keeps its value.
     ///
     /// [SPU-ISA p:235 s:9 Fscrwr p.235, Fscrrd p.236]
     Fscrwr {
         /// Source register.
         ra: u8,
     },
-    /// Read the FPSCR into RT, its unused bits zero.
+    /// Reads the FPSCR into `rt` with unused bits set to zero.
     Fscrrd {
         /// Destination register.
         rt: u8,
@@ -1756,10 +1760,8 @@ pub enum SpuInstruction {
 mod class_tests;
 
 impl SpuInstruction {
-    /// Whether this instruction is a relative, absolute or indirect
-    /// branch, `iret` included.
-    ///
-    /// The timing model and the allowed footprint both read this set.
+    /// Classifies control transfers for the timing model and the execution footprint.
+    /// The class includes `iret` and excludes branch hints.
     #[inline]
     pub(crate) const fn is_branch(&self) -> bool {
         use SpuInstruction as I;
@@ -1784,7 +1786,7 @@ impl SpuInstruction {
         )
     }
 
-    /// Whether this instruction reads, writes or counts a channel.
+    /// Classifies channel accesses for the observation code.
     #[inline]
     pub(crate) const fn is_channel_access(&self) -> bool {
         matches!(
@@ -1799,13 +1801,10 @@ impl SpuInstruction {
 /// Decode failure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum SpuDecodeError {
-    /// No instruction of the SPU instruction set has this word's opcode,
-    /// so the word is not an SPU instruction.
+    /// The opcode has no entry in the SPU instruction set.
     #[error("0x{0:08x} is not an SPU instruction")]
     Unassigned(u32),
-    /// The word is the named optional instruction of the SPU instruction
-    /// set, which the CBE does not provide, so on the CBE it is an invalid
-    /// instruction.
+    /// The CBE treats this optional SPU instruction as invalid.
     #[error("SPU instruction {mnemonic} (0x{raw:08x}) is not on the CBE")]
     AbsentOnCbe {
         /// The refused word.
@@ -1813,8 +1812,7 @@ pub enum SpuDecodeError {
         /// The instruction's mnemonic.
         mnemonic: &'static str,
     },
-    /// The word is the named instruction, which CellGov does not
-    /// implement.
+    /// The CBE provides this instruction, and CellGov has no decoder for it.
     #[error("SPU instruction {mnemonic} (0x{raw:08x}) is not implemented")]
     Unimplemented {
         /// The refused word.
@@ -1825,7 +1823,7 @@ pub enum SpuDecodeError {
 }
 
 impl SpuDecodeError {
-    /// The refusal for a word the decoder has no arm for.
+    /// Classifies a word after the decoder finds no matching instruction builder.
     pub fn for_word(raw: u32) -> Self {
         match cellgov_ps3_abi::hw::spu_isa::row_for(raw) {
             Some((_, row)) if row.on_cbe => SpuDecodeError::Unimplemented {

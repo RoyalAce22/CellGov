@@ -6,15 +6,10 @@ use cellgov_effects::FaultKind;
 
 /// A fetch or an access outside local store.
 ///
-/// The detail is one of:
+/// The detail holds the low 16 bits of the faulting address. [`LocalDiagnostics`] holds the full address:
 ///
-/// - the program counter, on the fetch path;
-/// - the raw address operand, on the load/store path.
-///
-/// Local store spans 18 bits, so neither fits the detail half and the
-/// masked value is the address modulo 64 KB. [`LocalDiagnostics`]
-/// carries the whole value beside the code: the program counter as
-/// `pc`, the address operand as `faulting_ea`.
+/// - `pc` for an instruction fetch.
+/// - `faulting_ea` for a load or store.
 ///
 /// [`LocalDiagnostics`]: cellgov_exec::LocalDiagnostics
 ///
@@ -36,9 +31,7 @@ pub(crate) const FAULT_UNIMPLEMENTED_INSN: u32 = 0x0005_0000;
 /// A refused `rchcnt`, distinct from a refused `rdch` / `wrch` on the
 /// same channel.
 pub(crate) const FAULT_UNSUPPORTED_CHANNEL_COUNT: u32 = 0x0006_0000;
-// No class uses 0x0007_0000 to 0x0009_0000, so an old code with one of
-// those classes decodes as no current fault. An MFC address that does not
-// translate raises an MFC exception, which no fault class names.
+// Translation failures use MFC exceptions outside this fault code table.
 /// A channel access whose stall no event can end. The detail is the
 /// channel number.
 pub(crate) const FAULT_CHANNEL_STALL: u32 = 0x000A_0000;
@@ -56,9 +49,7 @@ pub(crate) const FAULT_DEVICE_OWNED_LINE: u32 = 0x000D_0000;
 
 /// The half of a fault code that carries the detail.
 ///
-/// A class occupies the half above it. `cellgov_boot`'s fault report
-/// splits a guest code at the same halfword boundary, so a detail that
-/// reached a class bit would print as a different fault.
+/// The boot fault report reads the class from the high half of the code.
 pub(crate) const FAULT_DETAIL_MASK: u32 = 0xFFFF;
 
 /// Every class this crate raises, so the layout checks and the layout

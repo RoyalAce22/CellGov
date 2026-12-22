@@ -33,8 +33,6 @@ pub fn generation_descriptor(raw: u32) -> Option<SpuGenerationDescriptor> {
 
 fn build_generation_descriptors() -> Vec<SpuGenerationDescriptor> {
     let mut words = BTreeMap::new();
-    // Each opcode-map row's opcode with every field zero supplies the
-    // canonical register values; a row CellGov does not decode has no kind.
     for row in spu_isa::SPU_OPCODE_MAP {
         let Ok(instruction) = crate::decode::decode(row.canonical_word()) else {
             continue;
@@ -50,10 +48,8 @@ fn build_generation_descriptors() -> Vec<SpuGenerationDescriptor> {
         .collect()
 }
 
-/// The immediate bits a kind's canonical word carries beside its opcode.
-///
-/// A conversion's zero I8 names an undefined scale, at which cflts and
-/// cfltu refuse some inputs, so its canonical word takes scale 0.
+/// Uses scale 0 for conversions because `cflts` and `cfltu` can refuse
+/// some inputs when I8 is zero.
 fn canonical_immediate(kind: SpuInstructionKind) -> u32 {
     use SpuInstructionKind as K;
     let imm = match kind {

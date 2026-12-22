@@ -4,10 +4,7 @@ use crate::state;
 use cellgov_event::UnitId;
 use cellgov_exec::{ChannelStall, UnitStatus};
 
-/// The SPU's whole context: its architected state and the unit's run
-/// state around it. Replay, instruction comparison, the local-memory
-/// hash and a saved context all read this one type, and
-/// [`SpuExecutionUnit::restore`] is its exact inverse.
+/// The architectural state and run state that [`SpuExecutionUnit::restore`] restores.
 ///
 /// [CBEA p:241 s:17] an implementation supports a full save and restore of an SPE context.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -2,15 +2,7 @@
 //! against exact or host values, and compare-and-select against a host
 //! minimum or maximum.
 //!
-//! [Menendez2016 p:318 s:1] A float rewrite is bit-exact, bit-exact in the
-//! absence of special values, or inexact; each row names its class, and the
-//! special values it excludes are its precondition.
-//! [Mueller2005 p:61 s:3.1] SPU single precision is not IEEE: exponent 255
-//! is an ordinary number, a denormal operand reads as zero, and results
-//! truncate.
-//! [Monniaux2008 p:9 s:3.1.1] A host float result depends on the precision
-//! and rounding the host uses, so a host stand-in is exact only on part of
-//! the input space.
+//! Facts: `topic:hw.spu.float_rewrites`.
 
 use crate::instruction::SpuInstructionKind as K;
 use crate::state::SpuState;
@@ -29,7 +21,6 @@ const ONE_PLUS: u32 = 0x3F80_0001;
 const HALF: u32 = 0x3F00_0000;
 const ABS_MASK: u32 = 0x7FFF_FFFF;
 
-/// Applies `op` to each word of symbolic `x`, writing `rt`.
 fn lanewise(state: &mut SpuState, assignment: &[u8], x: u8, rt: u8, op: impl Fn(u32) -> u32) {
     let value = words(reg(state, assignment, x)).map(op);
     set(state, assignment, rt, from_words(value));
@@ -41,7 +32,6 @@ fn all_distinct(assignment: &[u8]) -> bool {
     distinct(assignment, &symbolic)
 }
 
-/// Each word of symbolic `x` has an exponent in `range`.
 fn exponents_in(
     state: &SpuState,
     assignment: &[u8],
@@ -260,7 +250,6 @@ const SQUARE_ROOT: &[SpuSymbolicWord] = &[
     rrr(K::Fma, SRT, ST, SH, SG),
 ];
 
-/// The host's single-precision `sqrt(|x|)`.
 fn host_sqrt(state: &mut SpuState, assignment: &[u8]) -> SpuFusedFlow {
     lanewise(state, assignment, SX, SRT, |x| {
         ieee_sqrt(x & ABS_MASK).unwrap_or(0)
@@ -280,8 +269,6 @@ fn square_root_domain(state: &SpuState, assignment: &[u8]) -> bool {
 
 /// The ISA states no bound for this chain; the bound is the largest
 /// distance a validation run over the positive domain observed.
-/// [Schkufza2014 p:58 s:5.3] The largest observed sample bounds the ULP
-/// error between the target and the rewrite.
 pub(super) const SQUARE_ROOT_ROW: SpuSequenceRelation = SpuSequenceRelation {
     id: Id::SquareRoot,
     sequence: SQUARE_ROOT,
@@ -318,7 +305,6 @@ const DIVISION: &[SpuSymbolicWord] = &[
     rrr(K::Fma, DRT, DT, DY, DQ),
 ];
 
-/// The host's single-precision `a / b`.
 fn host_divide(state: &mut SpuState, assignment: &[u8]) -> SpuFusedFlow {
     let (a, b) = (
         words(reg(state, assignment, DA)),
@@ -433,7 +419,6 @@ fn host_min(state: &mut SpuState, assignment: &[u8]) -> SpuFusedFlow {
     SpuFusedFlow::FallThrough
 }
 
-/// The host's `|a| > |b| ? a : b`.
 fn host_magnitude_max(state: &mut SpuState, assignment: &[u8]) -> SpuFusedFlow {
     host_pick(state, assignment, |a, b| {
         if host_greater(a & ABS_MASK, b & ABS_MASK) {
@@ -445,7 +430,6 @@ fn host_magnitude_max(state: &mut SpuState, assignment: &[u8]) -> SpuFusedFlow {
     SpuFusedFlow::FallThrough
 }
 
-/// The host's `|a| > |b| ? b : a`.
 fn host_magnitude_min(state: &mut SpuState, assignment: &[u8]) -> SpuFusedFlow {
     host_pick(state, assignment, |a, b| {
         if host_greater(a & ABS_MASK, b & ABS_MASK) {
@@ -473,10 +457,6 @@ fn host_equal_pick(state: &mut SpuState, assignment: &[u8]) -> SpuFusedFlow {
 /// No lane of `a` or `b` has exponent 255, which the host reads as an
 /// infinity or NaN, and no lane pairs two zero exponents, which the SPU
 /// compares equal whatever their sign and fraction [SPU-ISA p:231 s:9 Fceq].
-///
-/// [Mukherjee2024 p:120:14 s:5.4] A precondition is as weak as it can be
-/// while it still justifies the rewrite; each clause here excludes a lane
-/// class where the host and the SPU disagree.
 pub(super) fn host_pick_domain(state: &SpuState, assignment: &[u8]) -> bool {
     let (a, b) = (
         words(reg(state, assignment, PA)),

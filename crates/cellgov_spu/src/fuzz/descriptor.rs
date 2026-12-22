@@ -1,4 +1,6 @@
 //! Encoding, packing and shrinking through a generation descriptor.
+//!
+//! Facts: `hw.spu.instruction_testing.shrink_validity`.
 
 use cellgov_exec::operand::{self, OperandPackError};
 
@@ -20,8 +22,6 @@ impl SpuGenerationDescriptor {
             .ok_or(SpuGenerationError::InvalidOperands)
     }
 
-    /// Whether generation can produce `word`: its operands are defined
-    /// and it decodes to this kind.
     fn is_generation_word(&self, word: u32) -> bool {
         operand_combination_is_valid(self.kind, word) && exact_kind(word) == Some(self.kind)
     }
@@ -61,7 +61,7 @@ impl SpuGenerationDescriptor {
             .and_then(|parameters| self.encode(&parameters).ok())
     }
 
-    /// Produces same-kind words by toggling non-operand bits.
+    /// Toggles one non-operand bit in the canonical word and keeps only identical decodes.
     pub fn reserved_bit_words(&self) -> Vec<u32> {
         let original = crate::decode::decode(self.canonical_word).ok();
         let operand_mask = operand::operand_mask(&self.operands);
@@ -77,8 +77,6 @@ impl SpuGenerationDescriptor {
     }
 
     /// Produces valid same-kind words by clearing one encoded operand bit.
-    ///
-    /// [Regehr2012 p:4 s:5.2] A reducer that emits only variants it knows are valid never chases a difference an invalid variant caused.
     pub fn shrink(&self, raw: u32) -> Vec<u32> {
         operand::operand_bit_clears(raw, &self.operands)
             .into_iter()

@@ -1,9 +1,6 @@
 //! One SPU instruction word as text, and how the decoder treats it.
 //!
-//! The mnemonic and the operand fields come from the opcode map's row
-//! for the word: each form places its fields at fixed bits, so the text
-//! names the fields the word carries, registers as `$n` and immediates
-//! as their raw field value in hex.
+//! The text shows registers as `$n` and immediate fields as raw hex values.
 //!
 //! [SPU-ISA p:28 s:2.3] the RR, RRR and RI7 formats.
 //! [SPU-ISA p:29 s:2.3] the RI10, RI16 and RI18 formats.

@@ -1,8 +1,5 @@
 //! Typed access to the FPSCR: the double-precision rounding modes and the
 //! sticky exception flags each floating-point operation ORs in.
-//!
-//! Every status bit is sticky: once set it stays set until `fscrwr`
-//! rewrites the register, so the accumulators only ever OR.
 // [SPU-ISA p:200 s:9.3] the status bits are sticky until an fscrwr clears them.
 
 use cellgov_float::{Flags, Rounding};

@@ -23,8 +23,7 @@ use crate::exec::channel::stall;
 use crate::exec::outcome::{SpuFault, SpuStepOutcome};
 use crate::exec::storage::MainStorage;
 
-/// The effect that queues `cmd` as a command the MFC refuses with
-/// `error`. It takes a slot like any queued command.
+/// Reserves a command-queue slot even when the MFC refuses the command.
 pub(crate) fn invalid_command(
     cmd: u32,
     params: MfcParameters,
@@ -45,7 +44,6 @@ pub(crate) fn invalid_command(
     }
 }
 
-/// Queue `cmd` as a command the MFC refuses with `error`.
 pub(super) fn queue_invalid(
     cmd: u32,
     error: MfcCommandError,
@@ -165,18 +163,15 @@ pub(in crate::exec) fn execute_mfc_cmd(
     }
     let word = MfcCmd::new(cmd);
     // [CBEA p:113 s:9.1.1 MFC Command Opcode Channel] an invalid command suspends queue processing and raises an invalid-command interrupt, and the leading bit of the command halfword marks the opcode reserved.
-    // A command error outranks the parameter checks, so this check runs
-    // first.
+    // An opcode error takes precedence over a parameter error.
     if let Some(error) = opcode_error(word) {
         return queue_invalid(cmd, error, state, unit_id);
     }
     if held_list_orders(cmd, state) {
         return stall();
     }
-    // The two class ids ride in the same word and steer bus bandwidth
-    // and cache replacement. They change how fast a command runs, never
-    // what it does. This model has neither to steer, so it reads past
-    // them.
+    // Class ids select bus bandwidth and cache replacement policies.
+    // This model implements neither policy.
     // [CBEA p:114 s:9.1.2 MFC Class ID Channel] a class id is never checked, an unrecognised one falls back to the default, and none of them raises an exception.
     let ea = ((state.channels.mfc_eah as u64) << 32) | state.channels.mfc_eal as u64;
     let lsa = state.channels.mfc_lsa;
@@ -275,8 +270,6 @@ pub(in crate::exec) fn execute_mfc_cmd(
             if success {
                 let ls_bytes = state.read_ls_wrapped(line_lsa, RESERVATION_LINE_BYTES as u32);
                 state.set_reservation(None);
-                // The store covers the line the reservation named, as
-                // the getllar arm's read did.
                 let range = ByteRange::new(GuestAddr::new(line.addr()), RESERVATION_LINE_BYTES)
                     .expect("valid EA range");
                 state.channels.atomic_status = 0;
@@ -324,8 +317,7 @@ pub(in crate::exec) fn execute_mfc_cmd(
             }
         }
         spu::MFC_PUTQLLUC => issue_queued_lock_line(cmd, ea, line_lsa, state, unit_id, storage),
-        // Every command the SPU queue accepts has an arm above, so no
-        // opcode reaches this one. The fault would mark a gap in the model.
+        // Each opcode that the SPU queue accepts has an arm above.
         _ => SpuStepOutcome::Fault(SpuFault::UnsupportedMfcCommand(cmd)),
     }
 }

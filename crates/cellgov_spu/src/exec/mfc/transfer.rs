@@ -1,5 +1,7 @@
 //! MFC transfers: the parameter checks and the DMA requests a put or
 //! a get queues.
+//!
+//! Facts: `hw.ppu.reservation.caching_inhibited`, `hw.spu.coherence.external_access`.
 
 use crate::state::SpuState;
 use cellgov_dma::{
@@ -18,7 +20,6 @@ use crate::exec::outcome::SpuStepOutcome;
 use crate::exec::storage::MainStorage;
 use cellgov_sync::RESERVATION_LINE_BYTES;
 
-/// Checks a transfer's latched parameters against `class`, then queues it with `ordering`.
 pub(super) fn issue_transfer(
     cmd: u32,
     direction: DmaDirection,
@@ -49,9 +50,7 @@ pub(super) fn issue_transfer(
     enqueue(state, request, None)
 }
 
-/// Queues `request` with `payload` in one command-queue slot.
-///
-/// The caller checks for a free slot before it calls.
+/// The caller checks for a free command-queue slot first.
 #[inline]
 pub(super) fn enqueue(
     state: &mut SpuState,
@@ -67,16 +66,11 @@ pub(super) fn enqueue(
 
 /// A transfer between `local` in the issuer's local store and `main`.
 ///
-/// The runtime reads a put's source and writes its destination as the
-/// put's bus requests complete, front to back. It lands a get when the
-/// whole get completes. A store the issuer makes to a put's source while
-/// the put is in flight reaches the part the MFC has not read yet. The
-/// landing of a get replaces a store to its destination. A program
-/// that orders its own accesses against a transfer waits for the tag
-/// group first.
+/// The runtime completes a put in bus-request order and reads each part
+/// from local store as it completes. A get replaces its whole destination at
+/// completion. Software waits for tag completion before reusing either range.
 ///
 /// [CBEA p:173 s:10.3] the local-storage access of a queued command is complete when its tag group reads complete.
-/// [SPU-ISA p:253 s:13] an external device's local-storage accesses can expose the SPU's reordering of its own, and the section names how to order the two.
 pub(super) fn local_store_transfer(
     direction: DmaDirection,
     local: ByteRange,
@@ -95,9 +89,8 @@ pub(super) fn local_store_transfer(
 
 /// Checks a transfer's latched parameters against `class` and returns its tag group.
 ///
-/// A command the MFC refuses still retires. It joins the queue as an
-/// invalid command and takes a slot. The queue suspends when it reaches
-/// that command. The `Err` is that step's outcome.
+/// On `Err`, the caller returns the supplied step outcome. The refused
+/// command retires, holds a queue slot and suspends the queue when reached.
 ///
 /// [CBEA p:113 s:9.1.1] the parameters' validity is checked asynchronous to the instruction stream.
 pub(super) fn checked_transfer(
@@ -114,8 +107,7 @@ pub(super) fn checked_transfer(
 
 /// The tag group latched in MFC_TagID for the command `cmd`.
 ///
-/// A tag with a reserved bit set queues `cmd` as an invalid command, and
-/// the `Err` is that step's outcome.
+/// If a reserved tag bit is set, the caller returns the invalid-command outcome in `Err`.
 #[inline]
 pub(super) fn queued_tag(
     cmd: u32,
@@ -132,7 +124,6 @@ pub(super) fn queued_tag(
         })
 }
 
-/// The parameters the channels latched for the next command.
 pub(super) fn latched_parameters(state: &SpuState) -> MfcParameters {
     let c = &state.channels;
     MfcParameters {
@@ -144,13 +135,7 @@ pub(super) fn latched_parameters(state: &SpuState) -> MfcParameters {
     }
 }
 
-/// The data-segment exception an atomic command raises for an effective
-/// address past the Cell's real-address bound, if it does.
-///
-/// CellGov models no segment table. It treats such an address as one no
-/// segment names, as the runtime's translation check does for a
-/// transfer. Naming its line would also break the reservation line's
-/// own bound.
+/// CellGov treats an effective address beyond its backing-storage limit as a segment fault.
 /// [CBEA p:120 s:9.1.7] a segment fault suspends the queue and raises the MFC data-segment interrupt.
 pub(super) fn atomic_segment_fault(ea: u64) -> Option<MfcCommandError> {
     (ea > CELL_EA_LIMIT).then_some(MfcCommandError::DataSegment { ea })
@@ -169,22 +154,10 @@ pub(super) fn atomic_segment_fault(ea: u64) -> Option<MfcCommandError> {
 /// - A command that writes the line (every one but the getllar) raises the
 ///   same fault for a line that touches a read-only page of the program.
 ///
-/// [CBE-Handbook p:253 s:9.5.8] an lwarx, ldarx, stwcx. or stdcx. operand in caching-inhibited storage takes the PPE alignment interrupt.
 /// [CBEA p:66 s:7.8] an atomic update command on caching-inhibited storage is undefined, and it can raise a class 1 MFC interrupt.
 /// [CBE-Handbook p:284 s:9.8.3.1 Table 9-36] an atomic access to a caching-inhibited page raises the MFC data-storage interrupt and suspends the DMA controller.
-/// The `spu_rsx_label_atomic` console capture: a getllar and a putllc
-/// on an RSX label word each raise the data-storage cause. MFC_DAR names
-/// the word, and the word keeps its value. The
-/// `spu_rsx_label_atomic_edges` capture adds a putlluc on a label word.
-/// A getllar at a label line's address plus 0x14 reports MFC_DAR as the
-/// line's first byte.
-/// The `spu_mfc_put_forms_rodata` capture: a putllc, a putlluc and a
-/// putqlluc on a line of the program's read-only data each raise the
-/// data-storage cause, MFC_DAR names the line, and the line keeps its
-/// value.
-/// The `spu_mfc_segment_edges` capture: a getllar on a line of a program
-/// segment with no SPU flag raises the data-segment cause, and MFC_DAR
-/// names the line.
+///
+/// Facts: `topic:hw.spu.atomic_refusal`.
 pub(super) fn atomic_refusal(
     cmd: u32,
     ea: u64,
@@ -206,11 +179,9 @@ pub(super) fn atomic_refusal(
 
 /// The reservation line that contains `ea` for the atomic command `cmd`.
 ///
-/// A command the MFC refuses ([`atomic_refusal`]) queues as an invalid
-/// command, and the `Err` is that step's outcome. The refused command
-/// moves no line, changes no reservation and reports no atomic status.
-/// It still takes a slot. A refusal that takes the last slot drops the
-/// Qv level, so the slot that frees later raises Qv.
+/// On refusal, the caller returns the invalid-command outcome in `Err`.
+/// The refusal preserves the line, reservation and atomic status. It takes
+/// a slot, so a subsequent transition from zero free slots raises Qv.
 /// [CBEA p:149 s:9.11.1] Qv is the MFC_Cmd count rising from 0.
 #[inline]
 pub(super) fn atomic_line(

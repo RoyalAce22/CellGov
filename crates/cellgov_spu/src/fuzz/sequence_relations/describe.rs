@@ -1,6 +1,5 @@
-//! The catalog text of each row: its register names, what a fused partner
-//! computes and which start states the precondition admits; and each row
-//! word as SPU assembly with the ISA page that defines it.
+//! Formats relation rows with symbolic registers, partner results, and preconditions.
+//! Each instruction has SPU assembly and a citation to its ISA page.
 
 use cellgov_ps3_abi::hw::spu_isa::{self, SpuOpcodeRow};
 
@@ -92,7 +91,7 @@ const PICK_PRECONDITION: &str = "c, a and b are three registers; no word of a or
      255, and no lane pairs two zero exponents";
 
 impl SpuSequenceRelationId {
-    /// The row's catalog text.
+    /// Describes the registers, fused result, and precondition of this relation.
     pub fn text(self) -> SpuSequenceRelationText {
         use SpuSequenceRelationId as Id;
         let fused = |registers, fused, precondition| SpuSequenceRelationText {
@@ -305,7 +304,6 @@ impl SpuSequenceRelationId {
     }
 }
 
-/// The opcode-map row of `kind`.
 fn opcode_row(kind: SpuInstructionKind) -> Option<&'static SpuOpcodeRow> {
     spu_isa::row_for(opcode_word(kind)?).map(|(_, row)| row)
 }

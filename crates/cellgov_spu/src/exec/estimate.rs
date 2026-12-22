@@ -1,13 +1,9 @@
 //! The reciprocal and reciprocal-square-root estimates: a sign, an
 //! exponent map and one table entry per segment of the significand.
 //!
-//! The architecture lets each implementation give different results
-//! [SPU-ISA p:195 s:9], and no public document gives the CBE's table
-//! contents. Each estimate writes its entry into its result, so the
-//! `spu_estimate_readout` microtest read the tables, the index widths
-//! and the exponent maps here off a CECH-2001A. The `spu_estimate_sweep`
-//! microtest compared this model with both instructions on that console
-//! over all 2^32 inputs and found no difference.
+//! [SPU-ISA p:195 s:9] Each implementation can give different estimate results.
+//!
+//! Facts: `hw.spu.estimates.table_readout`, `hw.spu.estimates.sweep_agreement`.
 
 /// The fraction bits that index each table.
 const INDEX_BITS: u32 = 5;

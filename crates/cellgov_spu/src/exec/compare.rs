@@ -5,8 +5,7 @@ use super::outcome::SpuStepOutcome;
 use super::slots::{halfwords2, words2, words_n};
 use crate::state::SpuState;
 
-/// Applies `f` to each byte of `ra` and `rb` and writes the sixteen
-/// results to `rt`, reading both sources before the write.
+/// Reads both sources before the write, so `rt` can alias either source.
 fn bytes2(
     state: &mut SpuState,
     rt: u8,

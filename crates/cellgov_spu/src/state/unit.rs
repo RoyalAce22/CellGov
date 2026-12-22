@@ -59,14 +59,12 @@ pub struct SpuState {
     /// Local storage limit register: the mask on every local-store
     /// address that an SPU instruction uses.
     ///
-    /// No PS3 path sets a value other than [`SPU_LSLR_FULL`]. An SPE-ELF
-    /// image can ask for a smaller value in its environment note. The
-    /// loader reads only the `PT_LOAD` segments, and no LV2 SPU
-    /// interface carries a size.
+    /// CellGov initializes the local-store limit to [`SPU_LSLR_FULL`].
     ///
     /// [SPU-ISA p:31 s:3] every effective address is ANDed with the LSLR before use, and the LSLR must not change while the SPU runs.
     /// [CBEA p:235 s:16.2] privileged software sets SPU_LSLR; an access past it occurs at the wrapped address.
-    /// [CBE-Handbook p:395 s:14.3 Table 14-4] the spu_env note's ls_size is the SPU_LSLR setting an image needs, and zero asks for the whole local store.
+    ///
+    /// Facts: `hw.spu.local_store.image_limit`, `hw.spu.local_store.image_full_limit`.
     pub(super) lslr: u32,
     /// Signal-notification registers 1 and 2, in that order.
     ///
@@ -344,12 +342,6 @@ impl SpuState {
 
     /// `addr` masked by the local storage limit register.
     ///
-    /// These addresses pass through here:
-    /// - every load and store address
-    /// - every instruction fetch
-    /// - every branch target and link value
-    /// - every byte an MFC command moves to or from local store
-    ///
     /// [SPU-ISA p:31 s:3] every effective address is ANDed with the LSLR, so a reference past the effective size wraps.
     /// [CBEA p:221 s:15.6] the MFC's local-store address compare occurs before the SPU Local Storage Limit Register wrap is applied, so MFC accesses wrap too.
     #[inline]
@@ -439,9 +431,6 @@ impl SpuState {
 
     /// Fetch the 32-bit word at `self.pc` through the limit register, or
     /// `None` when the wrapped address is past the end of `ls`.
-    ///
-    /// Only a `ls` shorter than the limit, which a test builds, returns
-    /// `None`.
     pub fn fetch(&self) -> Option<u32> {
         let addr = self.insn_addr(self.pc) as usize;
         if addr + 4 > self.ls.len() {

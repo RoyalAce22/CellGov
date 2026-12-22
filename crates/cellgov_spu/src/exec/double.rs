@@ -1,6 +1,4 @@
-//! Double-precision arithmetic on the `cellgov_float` engine: IEEE 754 with
-//! the CBE's deviations, one rounding per doubleword slot in the mode its
-//! FPSCR slice names, and the six flags ORed into that slice.
+//! Executes SPU double-precision arithmetic and conversions with `cellgov_float`.
 
 use cellgov_float::{
     add, default_nan, mul, round_pack, unpack, Binary32, Binary64, Exact, Flags, Format, Operand,
@@ -11,52 +9,58 @@ use super::lanes::{doublewords, from_doublewords};
 use super::outcome::SpuStepOutcome;
 use crate::state::SpuState;
 
-/// Whether a denormal operand, read as zero with DENORM, also raises INV.
+/// A denormal operand raises DENORM without INV.
 ///
-/// [SPU-ISA p:199 s:9.2.2] an implementation may set INV as well as DENORM for a denormal operand. The console capture of the `spu_float_edges` microtest settles it: its `dfm_snan_and_denormal_operands` case sets DENORM alone for the denormal slot, and the `spu_double_policy` capture shows the same with a denormal in every operand position of dfa, dfs, dfm and the fused forms.
+/// [SPU-ISA p:199 s:9.2.2] An implementation can set INV as well as DENORM.
+///
+/// Facts: `hw.spu.double_precision.denormal_flags`.
 const DENORMAL_OPERAND_RAISES_INVALID: bool = false;
 
-/// Whether a NaN result takes the sign of NaN operands that are all
-/// negative, rather than the default QNaN's positive sign.
+/// A NaN result has the positive sign of the default QNaN.
 ///
-/// [SPU-ISA p:197 s:9.2] a NaN result may be the default QNaN, sign 0, even with NaN inputs; [Mueller2005 p:61 s:3.2] the CBE computes the generic NaN for every NaN result. The console capture of the `spu_float_edges` microtest settles the sign: its `dfnma_nan_result_keeps_sign_0` case returns the positive default QNaN for negative NaN inputs, as do the all-negative NaN cases of dfa, dfm and dfma in the `spu_double_policy` capture.
+/// [SPU-ISA p:197 s:9.2] A NaN result can use the default QNaN.
+/// [Mueller2005 p:61 s:3.2] The CBE computes the generic NaN for every NaN result.
+///
+/// Facts: `hw.spu.double_precision.nan_sign`.
 const NAN_RESULT_TAKES_INPUT_SIGN: bool = false;
 
-/// Whether `frds` reads a denormal double as a zero of its sign with DENORM.
+/// `frds` reads a denormal double as zero with the input's sign and raises DENORM.
 ///
-/// [SPU-ISA p:198 s:9.2.1] an implementation may force a denormal conversion input to zero and set DENORM; [Mueller2005 p:61 s:3.2] the CBE's double unit treats denormal operands as zero. The `spu_double_policy` capture shows `frds` of 0x000FFFFFFFFFFFFF giving +0 with DENORM.
+/// [SPU-ISA p:198 s:9.2.1] An implementation can force a denormal input to zero and set DENORM.
+/// [Mueller2005 p:61 s:3.2] The CBE double unit treats denormal inputs as zero.
+///
+/// Facts: `hw.spu.double_precision.frds_denormal`.
 const FRDS_FLUSHES_DENORMAL_INPUT: bool = true;
 
-/// Whether `fesd` reads a denormal single as a zero of its sign with DENORM.
+/// `fesd` reads a denormal single as zero with the input's sign and raises DENORM.
 ///
-/// [SPU-ISA p:198 s:9.2.1] the same freedom for the single-precision input. The `spu_double_policy` capture shows `fesd` of 0x00000001 and 0x807FFFFF giving a zero of the input's sign with DENORM.
+/// [SPU-ISA p:198 s:9.2.1] An implementation can force a denormal input to zero and set DENORM.
+///
+/// Facts: `hw.spu.double_precision.fesd_denormal`.
 const FESD_FLUSHES_DENORMAL_INPUT: bool = true;
 
-/// Whether a conversion's NaN result is the target format's default QNaN,
-/// rather than the input NaN quieted with its payload carried.
+/// A NaN conversion result uses the target format's default QNaN.
 ///
-/// [SPU-ISA p:197 s:9.2] the default QNaN is one allowed NaN result. The console capture of the `spu_float_edges` microtest settles it for `fesd`: its `fesd_of_an_infinity` case returns the default QNaN for an SNaN input, not the payload quieted. The `spu_double_policy` capture shows the same for `fesd` of a QNaN with a payload and for `frds` of an SNaN and of a QNaN with a payload.
+/// [SPU-ISA p:197 s:9.2] The default QNaN is one allowed result.
+///
+/// Facts: `hw.spu.double_precision.conversion_nan`.
 const CONVERSION_NAN_IS_DEFAULT: bool = true;
 
-/// Whether an SNaN conversion input raises INV.
+/// An SNaN conversion input raises INV.
 ///
-/// [SPU-ISA p:199 s:9.2.2] an SNaN operand is an invalid operation. The `spu_double_policy` capture shows INV for `fesd` of 0xFF800001 and `frds` of 0xFFF0000000000001, and no INV for a QNaN input.
+/// [SPU-ISA p:199 s:9.2.2] An SNaN operand is an invalid operation.
+///
+/// Facts: `hw.spu.double_precision.conversion_snan`.
 const CONVERSION_SNAN_RAISES_INVALID: bool = true;
 
-/// The double-precision operation an arm applies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum DoubleOp {
-    /// `a + b`.
     Add,
-    /// `a - b`.
     Subtract,
-    /// `a x b`.
     Multiply,
 }
 
-/// Applies `op` to each doubleword slot of `ra` and `rb`, rounded by the
-/// slot's FPSCR mode, writes the results to `rt`, and ORs each slot's flags
-/// into its FPSCR slice.
+/// Accumulates each result's exceptions in the FPSCR slice that rounds it.
 ///
 /// [SPU-ISA p:197 s:9.2] slice 0 rounds by RN0 and slice 1 by RN1, and no exception traps; [SPU-ISA p:200 s:9.3] each slice has its own flags.
 pub(super) fn double(state: &mut SpuState, rt: u8, ra: u8, rb: u8, op: DoubleOp) -> SpuStepOutcome {
@@ -98,7 +102,6 @@ fn negated(x: Operand) -> Operand {
     }
 }
 
-/// The sign of a zero, finite or infinite operand.
 fn sign(x: Operand) -> bool {
     match x {
         Operand::Zero { negative } | Operand::Infinity { negative } => negative,
@@ -107,7 +110,6 @@ fn sign(x: Operand) -> bool {
     }
 }
 
-/// The exact value of a zero or finite operand.
 fn exact(x: Operand) -> Exact {
     match x {
         Operand::Finite(exact) => exact,
@@ -115,7 +117,6 @@ fn exact(x: Operand) -> Exact {
     }
 }
 
-/// An infinity of the given sign.
 fn infinity(negative: bool) -> u64 {
     u64::from(negative) << 63 | 0x7FF0_0000_0000_0000
 }
@@ -143,7 +144,6 @@ fn nan_operands(operands: &[Operand], raw: &[u64]) -> Option<(u64, Flags)> {
     let signaling = operands
         .iter()
         .any(|o| matches!(o, Operand::NaN { quiet: false }));
-    // Whether every NaN operand is negative.
     let is_raw_nan = |w: u64| w & 0x7FFF_FFFF_FFFF_FFFF > 0x7FF0_0000_0000_0000;
     let all_negative = raw.iter().filter(|w| is_raw_nan(**w)).all(|w| w >> 63 == 1);
     Some(nan_result(signaling, all_negative))
@@ -178,30 +178,25 @@ pub(super) struct Fused {
 }
 
 impl Fused {
-    /// dfma: RA x RB + RT.
     pub(super) const FMA: Self = Self {
         subtract: false,
         negate: false,
     };
-    /// dfms: RA x RB - RT.
     pub(super) const FMS: Self = Self {
         subtract: true,
         negate: false,
     };
-    /// dfnms: the negated dfms result.
     pub(super) const FNMS: Self = Self {
         subtract: true,
         negate: true,
     };
-    /// dfnma: the negated dfma result.
     pub(super) const FNMA: Self = Self {
         subtract: false,
         negate: true,
     };
 }
 
-/// Applies a fused form to each doubleword slot, with RT the addend: RT
-/// the arm reads before it writes.
+/// Reads RT as an addend before the write, so RT can alias either product operand.
 ///
 /// [SPU-ISA p:209 s:9] dfma: RA x RB + RT, the multiplication exact and not subject to limits on its range; [SPU-ISA p:213 s:9] dfms subtracts RT.
 /// [SPU-ISA p:211 s:9] and [SPU-ISA p:214 s:9]: dfnms and dfnma negate the rounded result of dfms and dfma, except that a NaN result keeps sign 0.
@@ -276,8 +271,7 @@ fn fused_result(
     rounded_sum(product, exact(z), rounding)
 }
 
-/// The encoded result of `op` on `x` and `y` (already negated for a
-/// subtraction), and the flags the operation raises beyond its operands'.
+/// The caller negates `y` for subtraction and collects the operands' flags separately.
 ///
 /// [SPU-ISA p:199 s:9.2.2] INV for an SNaN operand, for infinity less infinity in magnitude, and for infinity times zero.
 fn result(op: DoubleOp, x: Operand, y: Operand, rounding: Rounding, raw: [u64; 2]) -> (u64, Flags) {

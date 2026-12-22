@@ -6,7 +6,6 @@ use super::outcome::SpuStepOutcome;
 use super::slots::{halfwords2, low_signed, words2, words_n};
 use crate::state::SpuState;
 
-/// The high halfword of a word, sign-extended.
 fn high_signed(word: u32) -> i32 {
     i32::from((word >> 16) as u16 as i16)
 }

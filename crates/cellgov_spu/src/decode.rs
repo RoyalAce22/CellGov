@@ -1,10 +1,4 @@
-//! SPU instruction decoder.
-//!
-//! SPU instructions are fixed-width 32-bit, big-endian, and their opcode
-//! width varies by format. The opcode map in `cellgov_ps3_abi` names the
-//! row a word's leading bits select; this module keeps one builder per
-//! implemented mnemonic, so an instruction is added as a row of `DECODERS`
-//! and an execute arm.
+//! Decodes SPU operands for the mnemonic that the opcode map selects.
 //
 // [SPU-ISA p:28 s:2.3 Instruction Formats] RR/RRR/RI7 opcode-field bit ranges.
 // [SPU-ISA p:29 s:2.3 Instruction Formats] RI10/RI16/RI18 opcode-field bit ranges.
@@ -13,15 +7,13 @@ use cellgov_ps3_abi::hw::spu_isa;
 
 use crate::instruction::{SpuDecodeError, SpuInstruction};
 
-/// Decode a 32-bit SPU instruction word.
+/// Decodes the numeric value of a big-endian SPU instruction word.
 ///
 /// # Errors
 ///
-/// Returns [`SpuDecodeError::Unassigned`] for a word that is not an SPU
-/// instruction, [`SpuDecodeError::AbsentOnCbe`] for an optional
-/// instruction the CBE does not provide, and
-/// [`SpuDecodeError::Unimplemented`] for an instruction CellGov does not
-/// implement.
+/// - [`SpuDecodeError::Unassigned`] if the opcode has no ISA entry.
+/// - [`SpuDecodeError::AbsentOnCbe`] if the CBE lacks the instruction.
+/// - [`SpuDecodeError::Unimplemented`] if CellGov lacks a decoder for the instruction.
 pub fn decode(raw: u32) -> Result<SpuInstruction, SpuDecodeError> {
     let build = spu_isa::row_for(raw).and_then(|(row, _)| BUILDERS[row]);
     match build {
@@ -30,13 +22,10 @@ pub fn decode(raw: u32) -> Result<SpuInstruction, SpuDecodeError> {
     }
 }
 
-/// Every operand field an instruction word can carry, read at each
-/// position a form places one.
 struct Fields {
     raw: u32,
     rt: u8,
-    /// The RRR form's target, which takes the top register field; that
-    /// form's RC is [`Self::rt`].
+    /// The RRR target uses the highest register field. RC uses [`Self::rt`].
     rrrr_rt: u8,
     ra: u8,
     rb: u8,
@@ -80,11 +69,8 @@ impl Fields {
     }
 }
 
-/// Builds one instruction from its word's fields.
 type Builder = fn(&Fields) -> SpuInstruction;
 
-/// One builder per implemented mnemonic of the opcode map. A row with no
-/// builder is an instruction CellGov refuses by name.
 const DECODERS: &[(&str, Builder)] = &[
     // RRR: OP[0:3] RT[4:10] RB[11:17] RA[18:24] RC[25:31].
     // [SPU-ISA p:116 s:5 Shufb] RRR opcode 0xB; RC at bits [25:31].
@@ -1092,8 +1078,7 @@ const DECODERS: &[(&str, Builder)] = &[
     }),
 ];
 
-/// `DECODERS` indexed by opcode-map row, built at compile time; a mnemonic
-/// the map lacks, or one listed twice, fails the build.
+/// Builders in opcode-map order. An unknown or duplicate mnemonic fails the build.
 const BUILDERS: [Option<Builder>; spu_isa::SPU_OPCODE_MAP.len()] = {
     let mut builders: [Option<Builder>; spu_isa::SPU_OPCODE_MAP.len()] =
         [None; spu_isa::SPU_OPCODE_MAP.len()];
@@ -1110,12 +1095,12 @@ const BUILDERS: [Option<Builder>; spu_isa::SPU_OPCODE_MAP.len()] = {
     builders
 };
 
-/// The signed 9-bit word offset ROH || ROL.
+/// ROH supplies the sign bit of the offset in words.
 fn word_offset_9(roh: u32, rol: u32) -> i16 {
     (((roh << 7 | rol) as i16) << 7) >> 7
 }
 
-/// [SPU-ISA p:32 s:3 Lqd] RI10 imm10 is sign-extended before address compute.
+/// [SPU-ISA p:32 s:3 Lqd] The instruction sign-extends I10 before it computes the address.
 fn sign_extend_10(val: u16) -> i16 {
     if val & 0x200 != 0 {
         (val | 0xFC00) as i16

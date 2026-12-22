@@ -16,7 +16,6 @@ use super::rows_memory::{
 use super::rows_shuffle::INSERT_ROWS;
 use super::types::SpuSequenceRelation;
 
-/// The row groups, in identity order.
 const GROUPS: [&[SpuSequenceRelation]; 13] = [
     &[
         CEQ_NOT_EQUAL_FUSED,

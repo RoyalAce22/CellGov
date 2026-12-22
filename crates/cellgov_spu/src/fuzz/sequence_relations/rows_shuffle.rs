@@ -15,10 +15,8 @@ const P: u8 = 1;
 // The x form reads a second address register `q` before `rt`.
 const Q: u8 = 2;
 
-/// The immediate every d-form row carries.
 const IMM: i32 = 5;
 
-/// `(rt, a, b)` of a d-form or x-form row.
 const fn shuffle_registers(x_form: bool) -> (u8, u8, u8) {
     if x_form {
         (3, 4, 5)
@@ -114,7 +112,6 @@ const CHX: [SpuSymbolicWord; 2] = insert_sequence(K::Chx);
 const CWX: [SpuSymbolicWord; 2] = insert_sequence(K::Cwx);
 const CDX: [SpuSymbolicWord; 2] = insert_sequence(K::Cdx);
 
-/// What a d-form and an x-form fusion write: `m`, then `rt`.
 const D_WRITES: &[u8] = &[M, shuffle_registers(false).0];
 const X_WRITES: &[u8] = &[M, shuffle_registers(true).0];
 

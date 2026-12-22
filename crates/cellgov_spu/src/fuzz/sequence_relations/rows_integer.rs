@@ -63,8 +63,8 @@ fn mpy32(state: &mut SpuState, assignment: &[u8]) -> SpuFusedFlow {
     SpuFusedFlow::FallThrough
 }
 
-/// The fusion reads `a` and `b` throughout: no intermediate may share a
-/// register with them or with another intermediate.
+/// The fusion reads both inputs throughout the computation. Each
+/// intermediate needs its own register distinct from both inputs.
 fn mpy32_precondition(_: &SpuState, assignment: &[u8]) -> bool {
     distinct(assignment, &[T1, T2, S, U]) && apart(assignment, &[T1, T2, S, U], &[MA, MB])
 }

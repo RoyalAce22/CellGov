@@ -4,12 +4,9 @@ use crate::state::SpuState;
 
 use super::outcome::{SpuFault, SpuStepOutcome};
 
-/// The aligned local-store offset a quadword load or store resolves to.
+/// Resolves an aligned quadword offset within the range that the limit register selects.
 ///
-/// [`SpuState::quad_addr`] confines every address to the range the
-/// limit register selects. A guest cannot reach past that range,
-/// however it computes the address. The bound below covers a `ls`
-/// shorter than the limit, which only a test builds.
+/// The slice length can be shorter than that range when a test supplies the local store.
 ///
 /// [SPU-ISA p:31 s:3. Memory-Load/Store Instructions] Every load/store address is first ANDed with the limit register, whose 256 KB value is 0x0003FFFF, and its low four bits are then dropped because only aligned quadwords move.
 fn ls_addr(state: &SpuState, raw: u32) -> Result<usize, SpuFault> {
@@ -24,13 +21,9 @@ fn ls_addr(state: &SpuState, raw: u32) -> Result<usize, SpuFault> {
 /// The local-store address form of a quadword load or store.
 #[derive(Clone, Copy)]
 pub(super) enum Lsa {
-    /// `RA + (I10 << 4)`.
     D(u8, i16),
-    /// `RA + RB`.
     X(u8, u8),
-    /// `I16 << 2`.
     A(i16),
-    /// `PC + (I16 << 2)`.
     R(i16),
 }
 
@@ -46,8 +39,7 @@ impl Lsa {
     }
 }
 
-/// Copy the aligned quadword at `lsa` into `rt`. A fault leaves `rt`
-/// unchanged.
+/// A fault leaves `rt` unchanged.
 #[inline]
 pub(super) fn load_quad(state: &mut SpuState, rt: u8, lsa: Lsa) -> SpuStepOutcome {
     match ls_addr(state, lsa.resolve(state)) {
@@ -61,8 +53,7 @@ pub(super) fn load_quad(state: &mut SpuState, rt: u8, lsa: Lsa) -> SpuStepOutcom
     }
 }
 
-/// Copy `rt` to the aligned quadword at `lsa`. A fault leaves local
-/// store unchanged.
+/// A fault leaves local store unchanged.
 #[inline]
 pub(super) fn store_quad(state: &mut SpuState, rt: u8, lsa: Lsa) -> SpuStepOutcome {
     match ls_addr(state, lsa.resolve(state)) {

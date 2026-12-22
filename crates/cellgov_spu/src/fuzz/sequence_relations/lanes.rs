@@ -1,8 +1,7 @@
 //! Lane arithmetic the fused references compute with: element access by
 //! width, and the compares written from the ISA pages.
 //!
-//! [Liu2024 p:326:8 s:3] A vector operation's semantics is a function of
-//! each lane, so a fused form states its result lane by lane.
+//! Facts: `hw.spu.vector_rewrites.lane_semantics`.
 
 use crate::state::SpuState;
 
@@ -11,7 +10,6 @@ pub(super) fn reg(state: &SpuState, assignment: &[u8], symbolic: u8) -> [u8; 16]
     state.regs[usize::from(assignment[usize::from(symbolic)])]
 }
 
-/// Writes `value` to the register `symbolic` names.
 pub(super) fn set(state: &mut SpuState, assignment: &[u8], symbolic: u8, value: [u8; 16]) {
     state.set_reg(usize::from(assignment[usize::from(symbolic)]), value);
 }
@@ -28,7 +26,6 @@ pub(super) fn words(value: [u8; 16]) -> [u32; 4] {
     })
 }
 
-/// The register whose words are `words`.
 pub(super) fn from_words(words: [u32; 4]) -> [u8; 16] {
     std::array::from_fn(|byte| words[byte / 4].to_be_bytes()[byte % 4])
 }
@@ -38,7 +35,6 @@ pub(super) fn halves(value: [u8; 16]) -> [u16; 8] {
     std::array::from_fn(|i| u16::from_be_bytes([value[2 * i], value[2 * i + 1]]))
 }
 
-/// The register whose halfwords are `halves`.
 pub(super) fn from_halves(halves: [u16; 8]) -> [u8; 16] {
     std::array::from_fn(|byte| halves[byte / 2].to_be_bytes()[byte % 2])
 }

@@ -1,4 +1,6 @@
 //! The fuzz contract on each decoded instruction and the metamorphic relations it admits.
+//!
+//! Facts: `hw.spu.instruction_testing.relation_domain`.
 
 use cellgov_ps3_abi::hw::spu_isa::SPU_OPCODE_MAP;
 
@@ -81,8 +83,6 @@ pub(super) fn relations_for_kind(kind: SpuInstructionKind) -> &'static [SpuMetam
         (false, false, false, true, false, false) => COMMUTATIVE,
         (false, false, false, true, true, false) => COMMUTATIVE_SLOTS,
         (false, false, false, false, true, false) => SLOTS,
-        // A combination with no constant declares no relation beyond the
-        // replay; a test checks every kind's set against the catalog.
         _ => RELATIONS,
     }
 }
@@ -164,13 +164,12 @@ impl SpuInstruction {
     ///
     /// # Errors
     ///
-    /// Returns a typed refusal if the transformation is inapplicable or unsafe.
+    /// Returns a refusal if the relation does not apply or the partner fails validation.
     pub fn metamorphic_case(
         &self,
         raw: u32,
         relation: SpuMetamorphicRelation,
     ) -> Result<SpuMetamorphicCase, SpuRelationRefusal> {
-        // [Le2014 p:219 s:3.1.1] The partner is equivalent to the original only over inputs on which both are defined.
         let kind = SpuInstructionKind::from(*self);
         if !self.fuzz_descriptor().relations.contains(&relation) || relation == R::Deterministic {
             return Err(SpuRelationRefusal::Undeclared { relation });
@@ -197,8 +196,8 @@ impl SpuInstruction {
 
     /// The shufb control-class case: the same word, with RC rewritten.
     ///
-    /// An RC that aliases RA or RB is also a data input, and a rewrite of it
-    /// can change a selected byte. Such an encoding has no partner.
+    /// If RC shares a register with RA or RB, the rewrite can change a
+    /// data input. That encoding has no partner.
     fn shufb_control_case(
         &self,
         raw: u32,
@@ -428,14 +427,10 @@ impl SpuMetamorphicCase {
         }
     }
 
-    /// Brings `partner_regs` back to the original's frame: swaps the
-    /// permuted result back, then copies each varied input the
-    /// instruction does not write from `original`, the original run's
-    /// final registers.
+    /// Reverses the result permutation and restores varied inputs that the instruction leaves unchanged.
     ///
-    /// The caller runs this before it compares the partner with the
-    /// original, so the comparison covers only the relation's claim. A
-    /// write to a varied input is the footprint check's finding.
+    /// Call this before comparing final registers. The footprint check
+    /// detects writes to varied inputs.
     pub fn settle_partner(
         &self,
         original: &[[u8; 16]; SPU_REG_COUNT],

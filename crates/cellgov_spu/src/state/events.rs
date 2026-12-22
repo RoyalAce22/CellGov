@@ -13,11 +13,9 @@ impl SpuState {
     /// [CBEA p:161 s:9.12.6] Me is the SPU_WrOutIntrMbox count changing from 0 (full) to nonzero.
     /// [CBEA p:162 s:9.12.7] Le is the SPU_WrOutMbox count changing from 0 (full) to nonzero.
     ///
-    /// No source here raises A. Only privileged software raises A, with a
-    /// write to SPU_PrivCntl. The `spu_mailbox_events` console capture
-    /// shows that LV2 leaves A clear for an SPU thread.
+    /// The channel counts exclude the privileged attention event A.
     ///
-    /// [CBEA p:165 s:9.12.11] the privileged attention event occurs when the A bit of SPU_PrivCntl is set to 1.
+    /// Facts: `hw.spu.events.attention_control`, `hw.spu.events.thread_attention`.
     fn event_source_levels(&self) -> u32 {
         use cellgov_ps3_abi::hw::spu::event;
         let c = &self.channels;

@@ -5,18 +5,18 @@ use cellgov_exec::YieldReason;
 
 use crate::stop::SpuStopKind;
 
-/// Outcome of executing a single SPU instruction.
+/// Tells the caller how to complete an SPU instruction.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SpuStepOutcome {
     /// Advance PC by 4 and continue.
     Continue,
-    /// PC was set by the instruction; do not advance.
+    /// The instruction sets the PC. The caller leaves the PC at that address.
     Branch,
     /// Yield to runtime with Effects.
     Yield {
         /// Effects to commit.
         effects: Vec<Effect>,
-        /// Why the unit is yielding.
+        /// Cause of the yield.
         reason: YieldReason,
     },
     /// Memory read the caller must service from the committed snapshot.
@@ -51,7 +51,7 @@ pub enum SpuStepOutcome {
 }
 
 impl SpuStepOutcome {
-    /// The effects this step carries. Only a yield carries effects.
+    /// Returns an empty slice unless the instruction yields to commit effects.
     #[inline]
     pub fn effects(&self) -> &[Effect] {
         match self {

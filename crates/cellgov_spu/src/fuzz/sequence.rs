@@ -1,4 +1,4 @@
-//! The bounded multi-instruction interactions and the programs that stage them.
+//! Defines bounded SPU programs that exercise dependencies between instructions.
 
 use crate::state::SpuState;
 use cellgov_ps3_abi::hw::spu;
@@ -81,7 +81,7 @@ impl SpuSequenceInteraction {
         Self::MailboxDrain,
     ];
 
-    /// Removes one trailing decoy without deleting the interaction's required instructions.
+    /// Removes one trailing decoy and preserves the instructions required by the interaction.
     pub fn shrink_words(self, words: &[u32]) -> Option<Vec<u32>> {
         let essential = match self {
             Self::TagWait | Self::ReserveStore => 5,

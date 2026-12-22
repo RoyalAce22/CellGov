@@ -1,4 +1,6 @@
 //! The row types of the sequence-relation catalog.
+//!
+//! Facts: `hw.spu.vector_rewrites.dead_at_exit`, `hw.spu.vector_rewrites.live_at_exit`.
 
 use crate::instruction::SpuInstructionKind;
 use crate::state::SpuState;
@@ -295,9 +297,6 @@ pub struct SpuSequenceRelation {
     /// The symbolic registers B may leave with another value: the claim
     /// holds only while they are dead at exit. Empty means the complete
     /// observation.
-    ///
-    /// [Mullen2016 p:449 s:1] A rewrite names the registers that must be
-    /// dead for it to apply.
     pub dead: &'static [u8],
     /// Registers the instantiation sets to a fixed value.
     pub pins: &'static [(u8, SpuSequencePin)],
@@ -333,10 +332,6 @@ impl SpuSequenceRelation {
     /// The real registers a comparison under the dead set `dead` leaves
     /// out: each dead register's, unless a live register sequence A writes
     /// shares it.
-    ///
-    /// [Bansal2006 p:395 s:2] Equivalence holds under the set of registers
-    /// live at exit; a physical register that also holds a live result
-    /// stays live.
     pub fn excluded_registers(&self, assignment: &[u8], dead: &[u8]) -> Vec<u8> {
         let real = |symbolic: u8| assignment.get(usize::from(symbolic)).copied();
         let live_written: Vec<u8> = self

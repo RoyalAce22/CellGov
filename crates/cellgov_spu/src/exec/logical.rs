@@ -23,17 +23,15 @@ fn shufb_byte(a: &[u8; 16], b: &[u8; 16], control: u8) -> u8 {
     }
 }
 
-/// All ones when bit `bit` of `word`, counted from the right, is set; zero otherwise.
+/// Counts `bit` from the least significant end.
 fn mask_bit(word: u32, bit: usize) -> u32 {
     0u32.wrapping_sub((word >> bit) & 1)
 }
 
-/// `imm` in every byte of a word.
 fn byte_mask(imm: u8) -> u32 {
     u32::from(imm) * 0x0101_0101
 }
 
-/// `imm`, sign-extended to 16 bits, in both halfwords of a word.
 fn halfword_mask(imm: i16) -> u32 {
     u32::from(imm as u16) * 0x0001_0001
 }

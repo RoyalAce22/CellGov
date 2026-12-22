@@ -227,20 +227,15 @@ pub fn complete_memory_read(
     acquire_line: Option<u64>,
     effects: &mut Vec<Effect>,
 ) -> MemoryReadCompletion {
-    // `ea` comes from MFC_EAH and MFC_EAL, so the guest can
-    // name an address no region backs.
-    // [CBEA p:111 s:9 SPU Channel Map] MFC_EAL is a write channel carrying the low-order SPU effective-address command parameter.
+    // The guest supplies `ea` and can name an unmapped address.
+    // Facts: `hw.spu.channels.mfc_eal`.
     if copy_into_local_store(state, memory, ea, lsa, size).is_err() {
         // The getllar takes the fault that a get of the line takes. It
         // moves no line and never reports its status. The command
         // acquires no reservation over a line it never read. One that an
         // earlier getllar took stands, in the register as in the
         // committed table that the earlier acquire reaches.
-        // The `spu_ea_bound` console capture: a getllar at an address
-        // in a segment that nothing maps raises the data-segment cause.
-        // The `spu_mfc_getllar_unmapped` capture: a getllar on an
-        // unmapped page of a translated segment raises the data-storage
-        // cause, and MFC_DAR names the line.
+        // Facts: `hw.spu.atomic_read.unmapped_segment`, `hw.spu.atomic_read.unmapped_page`, `hw.spu.atomic_read.fault_address`.
         // [CBEA p:120 s:9.1.7] the fault class follows the translation step that fails, whatever the command.
         // A source that the copy refuses and the rule passes, such as a
         // device byte, takes the data-segment fault.

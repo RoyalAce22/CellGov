@@ -1,8 +1,6 @@
 //! A running unit's local store and program counter, written as one file.
 //!
-//! The file is the eight-byte magic `CGSPULS1`, the PC as a big-endian
-//! word, then the whole local store. It holds code that a unit received by
-//! DMA or unpacked at run time, which no stored image carries.
+//! The file contains `CGSPULS1`, a big-endian PC word, and the whole local store.
 
 use crate::state::{SpuState, SPU_LS_SIZE};
 

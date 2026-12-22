@@ -1,5 +1,4 @@
-//! SPU ELF loader covering the subset used by PSL1GHT-compiled SPU
-//! binaries (ELF32, big-endian, PT_LOAD segments only).
+//! Loads big-endian ELF32 SPU images from their PT_LOAD segments.
 
 use crate::state::SpuState;
 use cellgov_mem::be::{read_u16, read_u32};
@@ -112,11 +111,8 @@ pub fn parse_spu_elf(data: &[u8], ls_len: usize) -> Result<SpuElf, LoadError> {
     let entry = read_u32(data, ELF32_E_ENTRY);
     let (segments, extent) = load_segments(data, ls_len)?;
 
-    // [CBE-Handbook p:395 s:14.3 Table 14-4] an SPE-ELF image names the
-    // LS size it targets, which is the SPU_LSLR setting it requires, so
-    // a loadable image lies wholly inside that local store. The loader
-    // rejects an entry point with no whole word left, rather than
-    // deferring to the first failed fetch.
+    // The loader checks the space for a full instruction at the entry point.
+    // Facts: `hw.spu.local_store.image_limit`.
     if entry as usize + 4 > ls_len {
         return Err(LoadError::EntryOutOfRange { entry });
     }
@@ -156,12 +152,8 @@ fn load_segments(data: &[u8], ls_len: usize) -> Result<(Vec<SpuLoadSegment>, usi
     let phnum = read_u16(data, ELF32_E_PHNUM) as usize;
     let phentsize = read_u16(data, ELF32_E_PHENTSIZE) as usize;
 
-    // [CBE-Handbook p:393 s:14.2.2.1 Table 14-1] an SPE-ELF object is
-    // ELFCLASS32, so its program-header slot has exactly one architected
-    // size. Every read below indexes the slot at fixed ELF32 offsets, so
-    // a declared size other than that one is refused rather than strided
-    // over: zero would re-read slot 0 `e_phnum` times and anything
-    // narrower would overlap the neighbouring header.
+    // The field reads below use fixed ELF32 offsets.
+    // [CBE-Handbook p:393 s:14.2.2.1 Table 14-1] An SPE-ELF object is ELFCLASS32.
     if phnum != 0 && phentsize != ELF32_PHDR_SIZE {
         return Err(LoadError::BadPhentsize { phentsize });
     }
@@ -199,9 +191,7 @@ fn parse_load_segment(
     let p_memsz = read_u32(data, base + 20) as usize;
     let p_flags = read_u32(data, base + ELF32_P_FLAGS);
 
-    // The local-store bound below is memsz-derived while the copy
-    // is filesz bytes, so a header claiming extra file bytes would
-    // index past the slice and panic instead of erroring.
+    // The copies use the file size, but the local-store bounds use the memory size.
     if p_filesz > p_memsz {
         return Err(LoadError::SegmentFileszExceedsMemsz {
             filesz: p_filesz as u32,
@@ -233,9 +223,6 @@ fn parse_load_segment(
 
 /// The end of the section-header table, when the ELF has one that lies
 /// inside `data`.
-///
-/// An embedded image is usually stripped of its section headers, so
-/// only a table that lies inside the data extends the image.
 fn section_table_end(data: &[u8]) -> Option<usize> {
     let shoff = read_u32(data, ELF32_E_SHOFF) as usize;
     let shnum = read_u16(data, ELF32_E_SHNUM) as usize;

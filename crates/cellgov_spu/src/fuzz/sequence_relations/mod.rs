@@ -1,15 +1,7 @@
-//! Sequence relations: an SPU instruction sequence and a partner that must
-//! leave the same observed state from the same start state.
-//!
-//! A partner is another guest sequence, or a fused reference: a typed
-//! operation on the start state that writes a named set of registers, the
-//! form a recompiler emits for a fused sequence. Rows name registers
-//! symbolically, numbered in order of first appearance, so one row covers
-//! every register assignment. The rows come from the fusions a recompiler
-//! applies to SPU code: compare and select, the 32-bit multiply, element
-//! insertion, negated shift counts, branch tests, split local-store
-//! addresses, pass-through moves, and the float estimate, Newton, square
-//! root, division and minimum or maximum fusions.
+//! Defines which observed results an SPU instruction sequence shares with a partner.
+//! A partner can be a guest sequence or a fused reference.
+//! Rows number symbolic registers in order of first use so one row can
+//! describe multiple register assignments.
 
 mod catalog;
 mod describe;

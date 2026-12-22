@@ -32,8 +32,8 @@ const BIZ: &[SpuSymbolicWord] = &[orx(), rr(K::Biz, O, T, 0)];
 /// [SPU-ISA p:187 s:7 Binz] to RA's preferred word when RT's is not zero.
 const BINZ: &[SpuSymbolicWord] = &[orx(), rr(K::Binz, O, T, 0)];
 
-/// The fused test of `v`: `o` takes the OR, and the fused form branches when
-/// the OR is zero (`TAKEN_ON_ZERO`) or not zero.
+/// The fused test writes the OR to `o`. `TAKEN_ON_ZERO` selects which
+/// result takes the branch.
 fn test_or<const TAKEN_ON_ZERO: bool>(state: &mut SpuState, assignment: &[u8]) -> SpuFusedFlow {
     let or = words(reg(state, assignment, V))
         .iter()

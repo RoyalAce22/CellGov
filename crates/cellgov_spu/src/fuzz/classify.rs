@@ -1,4 +1,4 @@
-//! The encoding-form, effect and outcome classifiers, and the sequence-flow helper.
+//! Classifies instruction forms, effects, outcomes, and sequence flow for fuzz campaigns.
 
 use cellgov_effects::EffectKind;
 use cellgov_ps3_abi::hw::spu;
@@ -62,8 +62,7 @@ pub(super) fn sequence_flow(outcomes: &[SpuOutcomeClass]) -> SpuSequenceFlow {
     }
 }
 
-/// The outcomes a cflts (`signed`) or cfltu with I8 field `imm` can
-/// end in: a refusal is possible only where some input can refuse.
+/// Includes a refusal only if the selected conversion and immediate can refuse an input.
 fn refusing(imm: u8, signed: bool) -> &'static [SpuOutcomeClass] {
     if crate::exec::to_integer_can_refuse(imm, signed) {
         LOAD_STORE
@@ -125,12 +124,12 @@ pub(super) fn effect_and_outcome(
                 | spu::MFC_WR_TAG_MASK,
             ..
         } => (NO_EFFECTS, CONTINUE),
-        // So does a second multisource synchronization request.
+        // A second multisource synchronization request can stall.
         SpuInstruction::Wrch {
             channel: spu::SPU_WR_OUT_MBOX | spu::MFC_WR_MSSYNC_REQ,
             ..
         } => (NO_EFFECTS, CONTINUE_OR_YIELD),
-        // The channel refuses a reserved update request.
+        // The executor faults if a reserved bit outside the update condition is set.
         SpuInstruction::Wrch {
             channel: spu::MFC_WR_TAG_UPDATE,
             ..

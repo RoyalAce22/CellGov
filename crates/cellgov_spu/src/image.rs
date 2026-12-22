@@ -1,10 +1,6 @@
 //! SPU ELF images embedded in another file's bytes.
 //!
-//! A PPU executable carries its SPU programs as whole SPU ELF files
-//! inside its own data. No marker or section name is required, so an
-//! embedded image is found by its ELF header alone: the ELF magic,
-//! 32-bit big-endian, `EM_SPU`, and a program-header table whose
-//! PT_LOAD segments fit the file and a local store.
+//! The scan finds images by their ELF headers without a section name or marker.
 //!
 //! [CBE-Handbook p:393 s:14.2.2.1 Table 14-1] an SPE-ELF object is ELFCLASS32, ELFDATA2MSB and EM_SPU.
 

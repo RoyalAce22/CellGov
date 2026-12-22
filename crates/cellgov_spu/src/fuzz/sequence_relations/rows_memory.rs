@@ -35,9 +35,9 @@ fn access_address(state: &SpuState, assignment: &[u8]) -> u32 {
     y.wrapping_add(C as u32).wrapping_add((I * 16) as u32) & state.lslr() & 0xFFFF_FFF0
 }
 
-/// The split form reads `y` after `ai` writes `x`, so the two may not share
-/// a register; and the access may not touch the program or the taken
-/// landing, which differ between the two sides.
+/// The split form reads `y` after `ai` writes `x`, so these operands must use distinct registers.
+/// The access must avoid the program range and taken landing. The two
+/// sequences can have different bytes in that range.
 fn split_precondition(state: &SpuState, assignment: &[u8]) -> bool {
     let address = access_address(state, assignment);
     apart(assignment, &[X], &[Y])

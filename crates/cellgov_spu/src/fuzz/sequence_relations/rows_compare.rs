@@ -158,7 +158,6 @@ const fn compare_of(kind: K) -> (Compare, Width, bool) {
     }
 }
 
-/// The select row's symbolic `(rt, a, b)`.
 const fn select_registers(has_y: bool) -> (u8, u8, u8) {
     if has_y {
         (3, 4, 5)
@@ -232,8 +231,7 @@ const fn select_kind(index: u16) -> K {
     SELECT_KINDS[index as usize]
 }
 
-/// The select is lane-wise only while the compare's mask is not also a
-/// data input: `c` may not share a register with `a` or `b`.
+/// If `c` shares a register with either data input, the compare overwrites that input before the select.
 fn select_precondition<const KIND: u16>(_: &SpuState, assignment: &[u8]) -> bool {
     let (_, _, is_immediate) = compare_of(select_kind(KIND));
     let (_, a, b) = select_registers(!is_immediate);

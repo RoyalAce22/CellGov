@@ -358,6 +358,7 @@ hw.ppu.ppuinterrupt_machinecheck.1	4.93	lv1	0x2c7664-0x2c766c	disasm	current	non
 hw.ppu.ppuinterrupt_machinecheck.2	none	none	none	document	current	none	HID0 bit 26 is en_prec_mchk.
 hw.ppu.ppuinterrupt_machinecheck.3	none	none	none	document	current	none	With HID0\[en_prec_mchk\] = 0, both threads take the machine check, it is not recoverable, and the thread that issued the load sees it as instruction-caused.
 hw.ppu.ps3_process_ctrl.1	none	none	none	capture	current	none	Three concurrent threads of one process read all four combinations of CTRL CT and TE.
+hw.ppu.reservation.caching_inhibited	none	none	none	document	current	none	The PPE raises an alignment interrupt for lwarx, ldarx, stwcx., or stdcx. on caching-inhibited storage.
 hw.ppu.reservation_line_bytes.1	none	none	none	capture	current	none	On the reference console, another thread's store 64 bytes past the start of a reserved line breaks the reservation in each of 32 trials.
 hw.ppu.reservation_line_bytes.2	none	none	none	capture	current	none	On the reference console, another thread's store 128 bytes past the start of a reserved line breaks the reservation in none of 32 trials.
 hw.ppu.sc.1	none	none	none	document	current	none	`sc` holds LEV in instruction bits 20:26, bits 5:11 counted from the least significant bit.
@@ -956,6 +957,19 @@ hw.rsx.semaphore_methods.1	none	none	none	capture	current	none	An `NV406E_SEMAPH
 hw.rsx.semaphore_methods.2	none	none	none	capture	current	none	The capture does not show an `NV406E_SEMAPHORE_ACQUIRE` that blocks.
 hw.rsx.semaphore_methods.3	none	none	none	capture	current	none	An `NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE` of 0x11223344 reads back as 0x11443322.
 hw.rsx.semaphore_offset_registers	none	none	none	capture	current	none	The NV406E and NV4097 semaphore offsets stay independent in either selection order and persist across flushes.
+hw.spu.atomic_read.fault_address	none	none	none	capture	current	none	MFC_DAR names the lock line for a getllar that raises a data-storage exception on an unmapped page.
+hw.spu.atomic_read.unmapped_page	none	none	none	capture	current	none	A getllar on an unmapped page of a translated segment raises the data-storage exception.
+hw.spu.atomic_read.unmapped_segment	none	none	none	capture	current	none	A getllar in an unmapped segment raises the data-segment exception.
+hw.spu.atomic_refusal.label	none	none	none	capture	current	none	A getllar or putllc on an RSX label raises a data-storage exception and leaves the word unchanged.
+hw.spu.atomic_refusal.label_dar	none	none	none	capture	current	none	MFC_DAR reports the first byte of the RSX label line for a getllar with an address 0x14 bytes into it.
+hw.spu.atomic_refusal.label_dar_read_write	none	none	none	capture	current	none	MFC_DAR reports the label address for both getllar and putllc on the tested RSX label.
+hw.spu.atomic_refusal.label_unconditional	none	none	none	capture	current	none	A putlluc on an RSX label raises a data-storage exception.
+hw.spu.atomic_refusal.queued_label	none	none	none	capture	current	none	A putqlluc on an RSX label line raises a data-storage exception without changing the line.
+hw.spu.atomic_refusal.queued_label_dar	none	none	none	capture	current	none	MFC_DAR reports the first byte of the RSX label line on a rejected putqlluc with an address inside the line.
+hw.spu.atomic_refusal.read_only	none	none	none	capture	current	none	A putllc, putlluc or putqlluc to read-only data raises a data-storage exception and preserves the line.
+hw.spu.atomic_refusal.read_only_dar	none	none	none	capture	current	none	MFC_DAR reports the first byte of the read-only line on a rejected putllc, putlluc or putqlluc.
+hw.spu.atomic_refusal.segment_dar	none	none	none	capture	current	none	MFC_DAR reports the line address of a getllar on a segment without the SPU flag.
+hw.spu.atomic_refusal.segment_flag	none	none	none	capture	current	none	A getllar on a program segment without the SPU flag raises a data-segment exception.
 hw.spu.branch_costs.1	none	none	none	capture	current	none	The capture places a loop of nop, ai and an unhinted brnz at fourteen target addresses.
 hw.spu.branch_costs.10	none	none	none	capture	current	none	The loop branch after a sync mispredicts, because the sync drops its hint.
 hw.spu.branch_costs.11	none	none	none	capture	current	none	dsync takes the 4 cycles of a nop.
@@ -976,12 +990,37 @@ hw.spu.channels.4	none	none	none	capture	current	none	An `rdch` of channels 5, 6
 hw.spu.channels.5	none	none	none	capture	current	none	A `wrch` to channels 5, 6, 10, 31, 69, 70, 71 and 127 has no effect.
 hw.spu.channels.6	none	none	none	capture	current	none	An access to a reserved channel does not stop the SPU and latches no class 0 status.
 hw.spu.channels.7	none	none	none	capture	current	none	The `rchcnt` of each reserved channel is 0, except for the channels in `SPU_RESERVED_CHANNELS_COUNTING_ONE`.
+hw.spu.channels.mfc_eal	none	none	none	document	current	none	The MFC_EAL write channel supplies the low word of the next MFC command's effective address.
+hw.spu.coherence.channel_sync	none	none	none	document	current	none	Only sync.c guarantees that a channel write to execution state affects the next instruction.
+hw.spu.coherence.external_access	none	none	none	document	current	none	An external device can observe reordering of the SPU accesses to local store.
+hw.spu.coherence.fetch_after_store	none	none	none	document	current	none	Without sync, the SPU may execute either the old or the newly stored instruction.
+hw.spu.coherence.fetch_order	none	none	none	document	current	none	Local-store accesses are weakly consistent with respect to instruction fetch.
+hw.spu.coherence.prefetched_word	none	none	none	document	current	none	Without sync, a prefetched instruction can remain visible after a store replaces it.
 hw.spu.conversion_scales.1	none	none	none	capture	current	none	csflt and cuflt follow the scale `TO_FLOAT_SCALE_BIAS` minus I8 at every I8.
 hw.spu.conversion_scales.2	none	none	none	capture	current	none	cflts and cfltu follow the scale `TO_INTEGER_SCALE_BIAS` minus I8 at every I8, apart from the exponent edges far past saturation.
 hw.spu.decode.lqx_opcode_prefix	none	none	none	document	current	none	Of the SPU instructions enumerated in ISA Table A-1, only `lqx` has opcode prefix `00111000`.
 hw.spu.decode.stqx_stopd_opcode_prefix	none	none	none	document	current	none	Of the SPU instructions enumerated in ISA Table A-1, only `stqx` and `stopd` have opcode prefix `00101000`.
+hw.spu.decrementer.measured_rate	none	none	none	capture	current	none	The decrementer and time base agree to one part in ten thousand over 140 million ticks.
+hw.spu.decrementer.thread_entry_count	none	none	none	capture	current	none	Two reads of the decrementer at the tested SPU thread's main entry both return 0xFFFFF24D.
 hw.spu.dma_after_stop.readback	none	none	none	capture	current	none	Later reads after the SPU stops show the written values at the start and end of each of its four queued 16 KiB puts.
 hw.spu.dma_after_stop.tag	none	none	none	capture	current	none	The proxy status marks the queued puts' tag complete at both reads after the SPU stops.
+hw.spu.double_precision.conversion_nan	none	none	none	capture	current	none	frds and fesd return the destination format's default QNaN for the tested NaNs with payloads.
+hw.spu.double_precision.conversion_snan	none	none	none	capture	current	none	frds and fesd raise INV for SNaN inputs and leave it clear for QNaN inputs.
+hw.spu.double_precision.denormal_flags	none	none	none	capture	current	none	A double arithmetic instruction raises DENORM without INV for a denormal operand in each tested position.
+hw.spu.double_precision.fesd_denormal	none	none	none	capture	current	none	fesd of 0x00000001 or 0x807FFFFF returns zero with the input's sign and DENORM.
+hw.spu.double_precision.frds_denormal	none	none	none	capture	current	none	frds of 0x000FFFFFFFFFFFFF returns positive zero with DENORM.
+hw.spu.double_precision.nan_sign	none	none	none	capture	current	none	A double arithmetic instruction returns the positive default QNaN when every NaN operand has a negative sign.
+hw.spu.estimates.sweep_agreement	none	none	none	capture	current	none	Both estimate instructions match the table model for all 32-bit inputs on the reference console.
+hw.spu.estimates.table_readout	none	none	none	capture	current	none	The estimate instructions expose the CBE tables, index widths and exponent maps in their result words.
+hw.spu.events.attention_control	none	none	none	document	current	none	Privileged software raises the attention event by setting A in SPU_PrivCntl.
+hw.spu.events.thread_attention	none	none	none	capture	current	none	The privileged attention event is clear when the SPU thread starts.
+hw.spu.float_rewrites.denormal_operand	none	none	none	document	current	none	SPU single precision reads denormal operands as zero.
+hw.spu.float_rewrites.equivalence_classes	none	none	none	document	current	none	A floating-point rewrite can be bit-exact, bit-exact on a restricted domain, or inexact.
+hw.spu.float_rewrites.exponent_255	none	none	none	document	current	none	SPU single precision treats exponent 255 as an ordinary exponent.
+hw.spu.float_rewrites.host_precision	none	none	none	document	current	none	Host floating-point results depend on the host precision and rounding.
+hw.spu.float_rewrites.input_domain	none	none	none	document	current	none	A rewrite precondition can admit every input for which the rewrite remains valid.
+hw.spu.float_rewrites.sampled_error	none	none	none	document	current	none	The largest observed ULP distance provides an estimate of a floating-point rewrite error.
+hw.spu.float_rewrites.truncation	none	none	none	document	current	none	The SPU truncates single-precision results.
 hw.spu.fpscr_defined.1	none	none	none	capture	current	none	After `fscrwr` of all ones, `fscrrd` reads back `FPSCR_DEFINED`.
 hw.spu.fpscr_defined.2	none	none	none	capture	current	none	An overflow sets the flags of each single-precision slice.
 hw.spu.fpscr_defined.3	none	none	none	capture	current	none	The double-precision flags and rounding fields follow each double operation.
@@ -996,10 +1035,20 @@ hw.spu.instruction_fetch.6	none	none	none	capture	current	none	The capture bound
 hw.spu.instruction_fetch.7	none	none	none	capture	current	none	Each loop of 96 to 128 lqa runs 17 cycles per iteration past its instruction count.
 hw.spu.instruction_fetch.8	none	none	none	capture	current	none	Each loop of 64 to 88 lqa runs 3 cycles per iteration past its instruction count.
 hw.spu.instruction_fetch.9	none	none	none	capture	current	none	The loops of 160 and 192 lqa run 31 cycles per iteration past their instruction count.
+hw.spu.instruction_fetch.dma_arbitration	none	none	none	document	current	none	DMA occupies at most one of every eight local-store cycles.
+hw.spu.instruction_fetch.dma_contention	none	none	none	capture	current	none	A loop of 64 lqa takes 71 cycles per iteration with sixteen 16 KB gets and 67 cycles without them.
+hw.spu.instruction_fetch.lnop_slot	none	none	none	document	current	none	An LNOP occupies a slot in the SPU's odd pipeline.
+hw.spu.instruction_testing.relation_domain	none	none	none	document	current	none	A metamorphic transformation requires an input on which both the original and transformed operations are defined.
+hw.spu.instruction_testing.shrink_validity	none	none	none	document	current	none	A reducer can limit candidates to variants that it knows are valid.
+hw.spu.list_ordering.barrier_reads_updated_list	none	none	none	capture	current	none	A getlb reads its list after an earlier get of that tag group writes it.
+hw.spu.local_store.image_full_limit	none	none	none	document	current	none	A zero ls_size in an SPE environment note requests the whole local store.
+hw.spu.local_store.image_limit	none	none	none	document	current	none	The ls_size field of the SPE environment note specifies the local storage limit register setting for the image.
 hw.spu.mailboxes.1	none	none	none	capture	current	none	The PPU stores five words in the inbound mailbox. After each store, `SPU_Mbox_Stat` shows 3, 2, 1, 0 and 0 free entries.
 hw.spu.mailboxes.2	none	none	none	capture	current	none	After the five stores, the SPU counts 4 entries and reads the first, second, third and fifth words.
 hw.spu.mailboxes.3	none	none	none	capture	current	none	The fifth store replaces the fourth word.
 hw.spu.mailboxes.4	none	none	none	capture	current	none	The `rchcnt` of `SPU_WrOutMbox` reads 1 while the mailbox is empty and 0 after one write.
+hw.spu.observation.executable_model_validation	none	none	none	document	current	none	Validation of an executable ISA model checks the behavior of its runs.
+hw.spu.observation.final_state	none	none	none	document	current	none	Rustlantis compares compiler backends by exposing selected deterministic local values at function return.
 hw.spu.own_put_timing.reservation_loss	none	none	none	capture	current	none	An SPU that reserves the line again after queueing its own put reads a reservation-loss event after waiting for the put's tag.
 hw.spu.problem_state_registers.1	none	none	none	capture	current	none	A raw SPU reads the words stored at `SPU_IN_MBOX_OFFSET` from `SPU_RdInMbox`.
 hw.spu.problem_state_registers.2	none	none	none	capture	current	none	A raw SPU reads the words stored at `SPU_SIG_NOTIFY_1_OFFSET` from `SPU_RdSigNotify1`.
@@ -1011,6 +1060,16 @@ hw.spu.spu_opcode_map.1	none	none	none	capture	current	none	Each of dfceq, dfcme
 hw.spu.spu_opcode_map.2	none	none	none	capture	current	none	Each 11-bit prefix of a row whose `on_cbe` is true, with every other field zero, runs without the invalid-instruction stop.
 hw.spu.spu_opcode_map.3	none	none	none	capture	current	none	Each 11-bit prefix of the five optional compares stops with the invalid-instruction stop.
 hw.spu.spu_opcode_map.4	none	none	none	capture	current	none	Most 11-bit prefixes that match no row stop with the invalid-instruction stop. 65 of them do not, and the `console_opcode_sweep` test of `cellgov_spu` names them.
+hw.spu.stop.invalid_npc_plus_eight	none	none	none	capture	current	none	Nine cases in the raw SPU probe after two loads report a next PC eight bytes past the invalid word.
+hw.spu.stop.invalid_npc_plus_four	none	none	none	capture	current	none	Sixty-five invalid-instruction cases in the raw SPU probe report a next PC four bytes past the invalid word.
+hw.spu.storage_control.read_only_no_blocks	none	none	none	capture	current	none	An sdcrz of 32 bytes starting 16 bytes before a read-only page completes without changing the checked words.
+hw.spu.storage_control.round_down	none	none	none	capture	current	none	An sdcrz accepts a size that is not a multiple of 16 and rounds down to a whole number of blocks.
+hw.spu.storage_control.unmapped_no_blocks	none	none	none	capture	current	none	An sdcrz with zero whole blocks completes at an unmapped page or past the effective-address limit.
+hw.spu.storage_control.unmapped_whole_block	none	none	none	capture	current	none	An sdcrz of one whole block raises an exception at an unmapped page or past the effective-address limit.
+hw.spu.storage_control.whole_blocks	none	none	none	capture	current	none	An sdcrz clears the number of whole blocks in its size from the block containing its effective address.
+hw.spu.vector_rewrites.dead_at_exit	none	none	none	document	current	none	A rewrite may require particular registers to be dead at exit.
+hw.spu.vector_rewrites.lane_semantics	none	none	none	document	current	none	Vector operation semantics can describe a result lane by lane.
+hw.spu.vector_rewrites.live_at_exit	none	none	none	document	current	none	Rewrite equivalence applies to the registers that are live at exit.
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.1	4.93	lv2_kernel	0x800000000007d860-0x800000000007d868	disasm	current	none	The kernel's wrapper keeps the bus id, the device id and the size from r3, r4 and r6.
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.2	4.93	lv2_kernel	0x800000000007d894-0x800000000007d8cc	disasm	current	none	For a flags word in r7 that sets none of the bits that it tests, the wrapper sends the call with its own r3 to r6 and r7 = 12.
 lv1.device_bus.4_93_kernel_s_boot_calls_of_map_device_mmio_region.3	4.93	lv2_kernel	0x800000000007d8d0-0x800000000007d8dc	disasm	current	none	When r3 is 0, the wrapper keeps r4 as the logical partition address.

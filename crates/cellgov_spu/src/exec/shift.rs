@@ -5,28 +5,24 @@ use super::outcome::SpuStepOutcome;
 use super::slots::{halfwords2, words2};
 use crate::state::SpuState;
 
-/// `half` shifted right `count` bits with its sign bit replicated; every bit
-/// is the sign bit once the count exceeds 15.
+/// A count of 16 or more fills every bit with the sign bit.
 fn shift_right_algebraic_halfword(half: u16, count: u32) -> u16 {
     let signed = half as i16;
     signed.checked_shr(count).unwrap_or(signed >> 15) as u16
 }
 
-/// `word` shifted right `count` bits with zero fill; zero once the count
-/// exceeds 31.
+/// A count of 32 or more returns zero.
 fn shift_right_logical_word(word: u32, count: u32) -> u32 {
     word.checked_shr(count).unwrap_or(0)
 }
 
-/// `word` shifted right `count` bits with its sign bit replicated; every bit
-/// is the sign bit once the count exceeds 31.
+/// A count of 32 or more fills every bit with the sign bit.
 fn shift_right_algebraic_word(word: u32, count: u32) -> u32 {
     let signed = word as i32;
     signed.checked_shr(count).unwrap_or(signed >> 31) as u32
 }
 
-/// Applies `f` to `ra` as one big-endian 128-bit value and writes the
-/// result to `rt`.
+/// Interprets the entire register as one big-endian value.
 fn quad(state: &mut SpuState, rt: u8, ra: u8, f: impl Fn(u128) -> u128) -> SpuStepOutcome {
     let q = u128::from_be_bytes(state.regs[ra as usize]);
     state.set_reg(rt as usize, f(q).to_be_bytes());

@@ -1,10 +1,10 @@
-//! The single-bit simplifiers.
+//! Instruction shrinking that preserves the decoded kind.
 
 use crate::instruction::SpuInstructionKind;
 
 use super::registry::generation_descriptor;
 
-/// Produces a simpler encoding when it keeps the instruction kind.
+/// Clears the selected bit if it is set and the word still decodes to the same kind.
 pub fn simplify_instruction_bit(raw: u32, bit_index: u32) -> Option<u32> {
     let bit = 1u32.checked_shl(bit_index)?;
     (raw & bit != 0).then_some(())?;

@@ -179,9 +179,7 @@ impl ExecutionUnit for SpuExecutionUnit {
         ctx: &ExecutionContext<'_>,
         effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
-        // A woken stall runs its channel access again from the PC it
-        // left, so the unit drops the stall and resumes the pipeline
-        // after the park.
+        // A stalled access retries from the same PC after wakeup.
         if self.stall.take().is_some() {
             self.pipeline.resume_after_park();
         }
@@ -330,7 +328,6 @@ impl ExecutionUnit for SpuExecutionUnit {
             }
         };
         // One effect names the step, whatever the number of reads in it.
-        // The PPU's block close publishes its time-base reads the same way.
         if self.state.channels.clock_read {
             effects.push(Effect::ClockRead { source: self.id });
         }
@@ -338,8 +335,6 @@ impl ExecutionUnit for SpuExecutionUnit {
     }
 
     fn snapshot(&self) -> SpuSnapshot {
-        // Every field is named, so a new one fails to compile here until
-        // the snapshot takes it or says why not.
         let SpuExecutionUnit {
             // The unit's identity, not its context.
             id: _,

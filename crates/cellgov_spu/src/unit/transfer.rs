@@ -35,10 +35,8 @@ pub(super) fn copy_into_local_store(
 
 /// Records the bytes a transfer copied from main memory into local store.
 ///
-/// Dependency analysis pairs the range against another unit's write to
-/// the same bytes, so a zero-byte transfer, which pairs with nothing,
-/// records none. A range past the end of the address space records
-/// none either.
+/// Dependency analysis uses this range to match another unit's writes.
+/// Empty ranges and ranges past the address space produce no record.
 pub(super) fn shared_read(ea: u64, size: u32, source: UnitId) -> Option<Effect> {
     // [CBEA p:116 s:9.1.4 MFC Transfer Size or List Size Channel] Zero is a valid MFC transfer size.
     if size == 0 {
