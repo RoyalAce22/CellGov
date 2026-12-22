@@ -1,61 +1,19 @@
-//! The incremental accumulators behind
-//! [`UnitRegistry::status_hash`](super::UnitRegistry::status_hash) and
-//! [`UnitRegistry::runnable_queue_hash`](super::UnitRegistry::runnable_queue_hash).
+//! Incremental hashes of unit statuses and runnable membership.
 //!
-//! The hash reads the unit-status vector as one 64-bit lane per unit id:
+//! A status lane holds the effective status code plus one. An unregistered
+//! ID contributes zero. The runnable lane holds one for Runnable and zero
+//! otherwise, independent of queue order.
 //!
-//! ```text
-//! lane_i = status_code(effective status of unit i) + 1   when unit i is registered
-//! lane_i = 0                                             otherwise
+//! Each hash uses its own seed and sums keyed lane values modulo `2^128`
+//! [Black1999 p:13 s:4.3]. Refresh replaces the contribution of each stale
+//! lane [WegmanCarter1981 p:277 s:5] and adds or subtracts changed runnable
+//! membership [WegmanCarter1981 p:276 s:5].
 //!
-//! acc  = key(S, 0) + sum over registered i of key(S, i + 1) * lane_i   (mod 2^128)
-//! hash = acc >> 64
-//! ```
-//!
-//! `key(S, k)` is [`cellgov_mem::indexed_key`] over [`STATUS_KEY_SEED`].
-//! An unregistered id adds `key * 0 = 0`, so the sum is the fixed-length
-//! Multilinear hash of the whole id-indexed vector.
-//!
-//! [LemireKaser2014 p:4 s:3] Theorem 3.1 with K = 128 and L = 64: the
-//! family is strongly universal over fixed-length lane vectors.
-//! [LemireKaser2014 p:2 s:1] The top 64 bits keep that property. Two
-//! distinct status vectors thus give one hash with a probability of at
-//! most 2^-64 over the key draw. The keys are fixed, and the bound holds
-//! while no hash value steers which states the runtime produces
+//! Over sampled keys, two distinct fixed inputs collide in the upper 64
+//! bits with probability at most 2^-64 [LemireKaser2014 p:4 s:3]
+//! [LemireKaser2014 p:2 s:1]. The runtime must keep hash values out of state
+//! selection
 //! [CarterWegman1979 p:147 s:Properties of Universal Classes].
-//!
-//! A registered unit takes `code + 1`, never 0, so a registered Runnable
-//! unit (code 0) and an unregistered id differ. Lanes combine by
-//! addition, not XOR [Black1999 p:13 s:4.3].
-//!
-//! [WegmanCarter1981 p:277 s:5] When a value changes, delete the pair of
-//! the address and the old value, and add the pair with the new value.
-//! Here that is `acc += key(S, i + 1) * (new - old)`, applied only to the
-//! lanes marked stale since the previous read.
-//!
-//! The runnable set is a second Multilinear-128 over the indicator vector
-//! of the same ids, under its own seed [`RUNNABLE_KEY_SEED`]:
-//!
-//! ```text
-//! lane_i = 1   when unit i is registered and its effective status is Runnable
-//! lane_i = 0   otherwise
-//!
-//! acc  = key(R, 0) + sum over runnable i of key(R, i + 1)   (mod 2^128)
-//! hash = acc >> 64
-//! ```
-//!
-//! It hashes membership, not queue order, and the same theorem bounds a
-//! collision between two distinct runnable sets at 2^-64. A registered
-//! unit that is not Runnable and an unregistered id both take 0: the
-//! hashed object is the set, and neither is in it.
-//!
-//! [WegmanCarter1981 p:276 s:5] A set equality tester adds `h(x)` to the
-//! set's value on `ADD` and its inverse on `DELETE`. Here the group is the
-//! integers mod 2^128 under addition, so a unit that enters Runnable adds
-//! `key(R, i + 1)` and one that leaves subtracts it. The status refresh
-//! already compares each stale lane's old and new value, and a status lane
-//! equals [`RUNNABLE_LANE`] exactly when the unit is Runnable, so the same
-//! comparison updates both sums.
 
 use cellgov_event::UnitId;
 use cellgov_exec::UnitStatus;

@@ -280,7 +280,16 @@ hw.ppu.cell_bp_vr.1	none	none	none	capture	current	none	The 4.93 kernel stores t
 hw.ppu.cell_bp_vr.2	none	none	none	capture	current	none	The console capture reads `CELL_BP_VR` at offset 0xb8 of that record.
 hw.ppu.cell_ppu_timebase_hz.1	none	none	none	capture	current	none	The reference console's `sys_time_get_timebase_frequency` returns `CELL_PPU_TIMEBASE_HZ`.
 hw.ppu.cell_ppu_timebase_hz.2	none	none	none	capture	current	none	A one-second `sys_timer_sleep` on the reference console takes 79,802,891 time base ticks.
+hw.ppu.coherence.icache_snoop	none	none	none	document	current	none	The PPE L1 instruction cache does not snoop writes.
+hw.ppu.coherence.icbi_scope	none	none	none	document	current	none	An `icbi` invalidates the instruction block across PPEs.
+hw.ppu.coherence.instruction_sequence	none	none	none	document	current	none	For instruction storage under section 1.8's assumptions, sequential execution of a modified instruction without the required synchronization sequence gives boundedly undefined results outside the cases in section 1.8.1.
+hw.ppu.coherence.reader_sequence	none	none	none	document	current	none	After the writer signals that modified instruction storage is ready, a waiting reader can discard prefetched instructions with any context-synchronizing instruction.
+hw.ppu.coherence.sc_sync	none	none	none	document	current	none	The `sc` instruction is context-synchronizing.
+hw.ppu.coherence.sequence_order	none	none	none	document	current	none	When a program modifies only its own instructions, the single-block example runs `dcbst`, `sync`, `icbi`, and `isync` in order.
 hw.ppu.dcbz_block_bytes.1	none	none	none	capture	current	none	On the reference console, one `dcbz` 40 bytes into a 128-byte-aligned block zeroes exactly the 128 bytes of that block.
+hw.ppu.dispatch.alternating	none	none	none	document	current	none	By default, dispatch priority alternates between the PPE's two threads each cycle.
+hw.ppu.dispatch.creation_order	none	none	none	capture	current	none	The later-created sibling completes fewer rounds per tick alongside the main thread than it completes alone for all three LV2 priority relationships tested.
+hw.ppu.dispatch.priority	none	none	none	document	current	none	With `TSCR[DISP_CNT]` equal to one and unequal `TSRL[TP]` priorities, the higher-priority thread receives any dispatch slot it can use.
 hw.ppu.enabled_threads.1	none	none	none	document	current	none	The PPE ignores a write of the CTRL TE bits outside hypervisor state.
 hw.ppu.enabled_threads.2	none	none	none	capture	current	none	On the reference console, hardware thread 1 runs kernel code during the boot.
 hw.ppu.floating_point.1	none	none	none	capture	current	none	On the reference console, `fadd` and `fmadd` on an SNaN return it with `PPC_F64_QUIET_BIT` set and its sign and payload kept.
@@ -938,9 +947,15 @@ hw.rsx.command_headers.1	none	none	none	capture	current	none	The console execute
 hw.rsx.command_headers.2	none	none	none	capture	current	none	A non-increment `NV406E_SET_REFERENCE` of three words leaves the third word in the reference register.
 hw.rsx.report_methods.1	none	none	none	capture	current	none	The driver-info block holds `CONTEXT_DMA_REPORT_LOCATION_LOCAL` after `CONTEXT_DMA_SEMAPHORE_RW` and `CONTEXT_DMA_SEMAPHORE_R`.
 hw.rsx.report_methods.2	none	none	none	capture	current	none	An `NV4097_GET_REPORT` with `ZPASS_PIXEL_CNT` (1) in the top byte over index 1 (offset 0x10) gets its record at report index 1.
+hw.rsx.semaphore_channel_stop.current_flush	none	none	none	capture	current	none	Selecting `CONTEXT_DMA_SEMAPHORE_RW` stops later methods in the same flush while the FIFO get pointer still reaches the put pointer.
+hw.rsx.semaphore_channel_stop.flip	none	none	none	capture	current	none	The libgcm flip sequence, including its selection of `CONTEXT_DMA_SEMAPHORE_R`, does not restart method execution after selecting `CONTEXT_DMA_SEMAPHORE_RW`.
+hw.rsx.semaphore_channel_stop.jump	none	none	none	capture	current	none	A FIFO jump does not restart method execution after selecting `CONTEXT_DMA_SEMAPHORE_RW`.
+hw.rsx.semaphore_channel_stop.later_flush	none	none	none	capture	current	none	Methods in later flushes still have no effect after selecting `CONTEXT_DMA_SEMAPHORE_RW`.
+hw.rsx.semaphore_channel_stop.other_classes	none	none	none	capture	current	none	The 3D semaphore pair and driver-queue method have no effect after selecting `CONTEXT_DMA_SEMAPHORE_RW`.
 hw.rsx.semaphore_methods.1	none	none	none	capture	current	none	An `NV406E_SEMAPHORE_ACQUIRE` at the value that the label holds lets the stream continue.
 hw.rsx.semaphore_methods.2	none	none	none	capture	current	none	The capture does not show an `NV406E_SEMAPHORE_ACQUIRE` that blocks.
 hw.rsx.semaphore_methods.3	none	none	none	capture	current	none	An `NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE` of 0x11223344 reads back as 0x11443322.
+hw.rsx.semaphore_offset_registers	none	none	none	capture	current	none	The NV406E and NV4097 semaphore offsets stay independent in either selection order and persist across flushes.
 hw.spu.branch_costs.1	none	none	none	capture	current	none	The capture places a loop of nop, ai and an unhinted brnz at fourteen target addresses.
 hw.spu.branch_costs.10	none	none	none	capture	current	none	The loop branch after a sync mispredicts, because the sync drops its hint.
 hw.spu.branch_costs.11	none	none	none	capture	current	none	dsync takes the 4 cycles of a nop.
@@ -965,6 +980,8 @@ hw.spu.conversion_scales.1	none	none	none	capture	current	none	csflt and cuflt f
 hw.spu.conversion_scales.2	none	none	none	capture	current	none	cflts and cfltu follow the scale `TO_INTEGER_SCALE_BIAS` minus I8 at every I8, apart from the exponent edges far past saturation.
 hw.spu.decode.lqx_opcode_prefix	none	none	none	document	current	none	Of the SPU instructions enumerated in ISA Table A-1, only `lqx` has opcode prefix `00111000`.
 hw.spu.decode.stqx_stopd_opcode_prefix	none	none	none	document	current	none	Of the SPU instructions enumerated in ISA Table A-1, only `stqx` and `stopd` have opcode prefix `00101000`.
+hw.spu.dma_after_stop.readback	none	none	none	capture	current	none	Later reads after the SPU stops show the written values at the start and end of each of its four queued 16 KiB puts.
+hw.spu.dma_after_stop.tag	none	none	none	capture	current	none	The proxy status marks the queued puts' tag complete at both reads after the SPU stops.
 hw.spu.fpscr_defined.1	none	none	none	capture	current	none	After `fscrwr` of all ones, `fscrrd` reads back `FPSCR_DEFINED`.
 hw.spu.fpscr_defined.2	none	none	none	capture	current	none	An overflow sets the flags of each single-precision slice.
 hw.spu.fpscr_defined.3	none	none	none	capture	current	none	The double-precision flags and rounding fields follow each double operation.
@@ -983,6 +1000,7 @@ hw.spu.mailboxes.1	none	none	none	capture	current	none	The PPU stores five words
 hw.spu.mailboxes.2	none	none	none	capture	current	none	After the five stores, the SPU counts 4 entries and reads the first, second, third and fifth words.
 hw.spu.mailboxes.3	none	none	none	capture	current	none	The fifth store replaces the fourth word.
 hw.spu.mailboxes.4	none	none	none	capture	current	none	The `rchcnt` of `SPU_WrOutMbox` reads 1 while the mailbox is empty and 0 after one write.
+hw.spu.own_put_timing.reservation_loss	none	none	none	capture	current	none	An SPU that reserves the line again after queueing its own put reads a reservation-loss event after waiting for the put's tag.
 hw.spu.problem_state_registers.1	none	none	none	capture	current	none	A raw SPU reads the words stored at `SPU_IN_MBOX_OFFSET` from `SPU_RdInMbox`.
 hw.spu.problem_state_registers.2	none	none	none	capture	current	none	A raw SPU reads the words stored at `SPU_SIG_NOTIFY_1_OFFSET` from `SPU_RdSigNotify1`.
 hw.spu.problem_state_registers.3	none	none	none	capture	current	none	A raw SPU reads the words stored at `SPU_SIG_NOTIFY_2_OFFSET` from `SPU_RdSigNotify2`.
@@ -3665,3 +3683,7 @@ lv2.ohci.sf.empty_list	4.93	lv2_kernel	0x800000000024f6cc-0x800000000024f6e4	dis
 lv2.ohci.sf.register_base	4.93	lv2_kernel	0x800000000024f6c4	disasm	current	none	The interrupt handler loads the register base from byte offset 136 of the controller record.
 lv2.ppu.descriptor_call_layout	4.93	lv2_kernel	0x80000000002765e4-0x8000000000276600	disasm	current	none	The kernel loads LR from the first doubleword of the function descriptor and r2 from the second.
 testing.differential.allowed_disagreements	none	none	none	document	current	none	Two implementations can produce different results for a differential test and both meet their requirements.
+lv2.ppu_placement.equal_priority_wait	none	none	none	capture	current	none	A third runnable PPU thread at equal or lower priority waits throughout both the two-second and five-second capture windows.
+lv2.ppu_placement.higher_priority	none	none	none	capture	current	none	In the graded-priority phase, the two highest-priority spinners complete rounds and the third completes none.
+lv2.ppu_placement.runnable_order	none	none	none	capture	current	none	At equal priority without yields or sleeps, the first two spinners created complete rounds while the main thread sleeps.
+lv2.ppu_placement.yield_or_wake	none	none	none	capture	current	none	The third spinner begins completing rounds after the first spinner yields or sleeps.

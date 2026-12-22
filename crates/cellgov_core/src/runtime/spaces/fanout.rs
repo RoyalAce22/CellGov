@@ -12,19 +12,11 @@ use crate::runtime::UnsettledHostWrite;
 use super::table::{AddressSpaceId, SpaceTable};
 
 impl Runtime {
-    /// Replicate the committed writes that landed in a shared view into
-    /// every sibling view, and return the reservations that cleared.
+    /// Replicates a committed batch's shared writes and returns cleared reservations.
     ///
-    /// Runs after a successful commit, inside the same batch boundary. It
-    /// visits mappings in key order and views in registration order. The
-    /// writes are those that [`crate::commit::fanout_source`] names under
-    /// `label_base`, and each spares the unit that it names; see
-    /// [`Runtime::fanout_committed_range`].
-    ///
-    /// The drain landed each sibling in `source_space` with its source
-    /// write ([`Runtime::latch_unsettled_batch_fanout`]), and the tap got
-    /// it there. For those siblings, the fanout runs only the other steps
-    /// of a host write after its bytes land ([`Runtime::record_host_write`]).
+    /// Visits mappings in key order and views in registration order. The
+    /// staging drain already wrote same-space siblings, so this pass only
+    /// records their remaining host-write effects.
     pub(in crate::runtime) fn fanout_shared_writes(
         &mut self,
         source_space: AddressSpaceId,
@@ -96,29 +88,15 @@ impl Runtime {
         cleared
     }
 
-    /// Checks the sibling writes of the validated `batch` before any of
-    /// the batch lands. Returns the writes that the drain lands with each
-    /// staged write, or `None` when a register file cannot settle the
-    /// siblings. On `None`, the caller lands none of the batch.
+    /// Validates a staged batch's sibling writes before any land.
     ///
-    /// The sources are the writes whose stage `batch` records
-    /// ([`StagedBatch::shared_stages`]). A view aliases its sibling, so a
-    /// sibling in `source_space` lands with its source write, in stage
-    /// order. The returned writes are those siblings
-    /// ([`crate::commit::CommitPipeline::land`]). The files judge the
-    /// siblings in two steps:
+    /// Returns the same-space writes for the drain in stage order. Other
+    /// spaces land in [`Runtime::fanout_shared_writes`]. If a register file
+    /// refuses a sibling write, latches the stop and returns `None`.
+    /// The caller then lands no part of the batch.
     ///
-    /// - first the siblings in `source_space`, in the drain;
-    /// - then each sibling in another space, where the fanout lands it
-    ///   after the drain ([`Runtime::fanout_shared_writes`]).
-    ///
-    /// A refusal latches the stop
-    /// ([`crate::runtime::UnsettledHostWrite`]), which names a sibling
-    /// write.
-    ///
-    /// When the drain refuses the batch without its siblings, the result
-    /// holds no write. The commit pipeline then refuses the batch with its
-    /// own memory error.
+    /// If the batch fails the drain check on its own, returns an empty
+    /// list so the commit pipeline reports that error.
     pub(in crate::runtime) fn latch_unsettled_batch_fanout(
         &mut self,
         source_space: AddressSpaceId,

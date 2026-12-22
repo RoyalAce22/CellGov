@@ -260,30 +260,13 @@ impl Runtime {
         &self.dma_queue
     }
 
-    /// What host-side code did during the step
-    /// [`StepObservations::step`] names, outside every unit's batch.
+    /// Returns the host-side observations from the most recent step attempt.
     ///
-    /// The records cover three phases of that step:
-    ///
-    /// - the step-entry fire of due DMA and timer events, before the
-    ///   scheduler selects a unit;
-    /// - the all-blocked time warp;
-    /// - the step's [`Runtime::commit_step`].
-    ///
-    /// [`Runtime::step`] empties the records and stamps them as it
-    /// starts, ahead of every refusal, and a restore does the same. The
-    /// commit adds to them, so a driver reads one step's records after it
-    /// commits that step. A host call between steps that lands guest
-    /// writes, such as [`Runtime::drain_pending_dma`], adds to the last
-    /// step's records.
-    ///
-    /// A timer expiry's repair write is an LV2 effect: it is tagged
-    /// [`HostWriter::Lv2Effect`] and lands in the expiring waiter's
-    /// space, whichever phase fired it.
-    ///
-    /// [`HostWriter::Lv2Effect`]: cellgov_trace::HostWriter::Lv2Effect
-    /// [`StepObservations`]: super::StepObservations
-    /// [`StepObservations::step`]: super::StepObservations::step
+    /// This includes due events, time warps, and the commit. Read it after
+    /// committing the step. DMA drained between steps adds its writes to
+    /// this record. Placement writes are excluded.
+    /// [`Runtime::step`] and a snapshot restore clear it, even if a step
+    /// refuses before running a unit.
     #[inline]
     pub fn observations(&self) -> &super::StepObservations {
         &self.observations

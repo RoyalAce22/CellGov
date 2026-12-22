@@ -1,21 +1,8 @@
-//! Fixed-depth return-address stack used by `rsx_advance` when
-//! honoring `Call` / `Return` FIFO control headers. Snapshot-captured
-//! alongside `RsxFifoCursor`.
+//! Snapshotted return stack for FIFO call and return headers.
 //!
-//! Two faults surface via `rsx_advance` as `RsxAdvanceStop::Malformed`
-//! with distinct synthetic raws:
-//! - Call overflow ([`CALL_STACK_OVERFLOW_RAW`]) from
-//!   [`RsxCallStack::push`] on a full stack.
-//! - Return underflow
-//!   ([`crate::rsx::advance::RSX_ADVANCE_UNDERFLOW_RAW`]) from
-//!   [`RsxCallStack::pop`] on an empty stack.
-//!
-//! ## Determinism contract
-//!
-//! [`RsxCallStack::sync_term`] is the equality witness for replay.
-//! Derived [`PartialEq`] also compares stale bytes past `depth` and
-//! is stricter than the term. Snapshot/restore preserves stale bytes
-//! via `Copy`.
+//! An overflow or underflow stops the FIFO as malformed, with distinct
+//! synthetic words. [`RsxCallStack::sync_term`] covers only live entries.
+//! Snapshots and derived equality also include stale entries.
 
 /// Maximum simultaneous Call/Return nesting before
 /// [`RsxCallStack::push`] returns [`CallStackOverflow`]. Heuristic

@@ -17,28 +17,17 @@ use crate::runtime::types::RuntimeStep;
 use crate::runtime::unit_clocks::FiredEvents;
 
 impl Runtime {
-    /// Drive the commit pipeline for the step [`Runtime::step`] last
-    /// returned, and recycle its buffers for the next step.
+    /// Commits the step returned by [`Runtime::step`] and recycles its buffers.
     ///
-    /// The commit takes the unit and space from [`RuntimeStep::token`].
-    /// It leaves `step.effects` and `step.runnable` empty, and keeps the
-    /// step's other fields for callers that classify the completed step.
-    /// A step dropped without a commit is legal. Any later call to
-    /// [`Runtime::step`], a refused one included, and a restore close it.
-    ///
-    /// Epoch advances on every commit boundary including validation
-    /// failures, so a pipeline `Err` still mutates `self.epoch`. A step
-    /// whose batch the pipeline refuses dispatches no system call, fires
-    /// no due event, lands no transfer and advances no RSX work. Fault
-    /// and atomic-batch semantics: see
-    /// [`crate::commit::CommitPipeline::process`].
+    /// Leaves `step.effects` and `step.runnable` empty. A new step attempt
+    /// or restore closes any uncommitted step. A pipeline failure advances
+    /// the epoch, discards the batch, and skips syscalls and due events.
     ///
     /// # Errors
     ///
-    /// [`CommitError::StaleStep`] when `step` is not the step
-    /// [`Runtime::step`] last returned, or that step is closed. Nothing is
-    /// committed, the epoch does not advance, and `step` is unchanged.
-    /// Any other error is the pipeline's.
+    /// Returns [`CommitError::StaleStep`] for a closed or superseded step.
+    /// That error leaves the step and epoch intact. Other errors come from
+    /// the commit pipeline.
     pub fn commit_step(&mut self, step: &mut RuntimeStep) -> Result<CommitOutcome, CommitError> {
         if self.pending_commit != Some(step.token) {
             return Err(CommitError::StaleStep);
@@ -217,22 +206,8 @@ impl Runtime {
         if batch_applied && self.landed_refusal().is_none() {
             self.sample_device_lines(source);
         }
-        // Park before firing completions: fire_dma_completions sets the
-        // wake override (Runnable) for every issuer whose completion
-        // just landed and that is neither Finished nor Faulted, which
-        // overwrites this Blocked override. The wake does not depend on
-        // the tag: the unit reads its tag groups from the queue at its
-        // next step.
-        // Reverse order would leave the SPU Blocked even when its wake
-        // just fired.
-        //
-        // Only a batch that applied leaves a completion to wake the
-        // park. One batch can hold both a DmaEnqueue and the tag-status
-        // read that waits on it. A refusal discards the transfer the
-        // unit parks on, so no completion fires to wake the park.
-        // A refused enqueue marks its issuer Faulted, which covers that
-        // shape. This guard covers the other one: the enqueue passed its
-        // checks, and a later effect's refusal discarded it.
+        // Park before firing completions so a same-boundary DMA wake wins.
+        // A refused batch discards the transfer the SPU would wait for.
         if result.yield_reason == YieldReason::DmaWait && batch_applied {
             self.registry
                 .set_status_override(source, UnitStatus::Blocked);
@@ -381,22 +356,12 @@ impl Runtime {
         }
     }
 
-    /// Trivial-step fast path under FaultDriven: the step left nothing
-    /// for the slow path to commit, fire or advance. Trace is off in
-    /// this mode.
+    /// Checks whether a FaultDriven step can use the fast commit path.
     ///
-    /// The fast path changes no observable output. It still advances the
-    /// epoch and notifies the scheduler, and it leaves the scheduler's
-    /// view of the registry unchanged. A step that starts or observes
-    /// asynchronous work (a queued transfer, a pending wake) takes the
-    /// slow path.
-    ///
-    /// The host can forbid the fast path with
-    /// [`Runtime::set_trivial_commit_fast_path`].
-    ///
-    /// The RSX half of the predicate must be the exact negation of the
-    /// slow-path advance trigger (`get != put || !call_stack.is_empty()`),
-    /// or a mid-CALL state with `get == put` would skip the drain.
+    /// The fast path still advances the epoch and notifies the scheduler.
+    /// The RSX predicate must negate the full path's FIFO advance trigger,
+    /// including a pending call with `get == put`.
+    /// See [`Runtime::set_trivial_commit_fast_path`].
     #[inline]
     fn trivial_commit_eligible(
         &self,
@@ -796,21 +761,11 @@ impl Runtime {
         }
     }
 
-    /// Base every `RsxLabelWrite` and `RsxReportTimerWrite` offset
-    /// resolves against.
+    /// Returns the base for RSX label and report offsets.
     ///
-    /// `sys_rsx_context_allocate` publishes the `RsxReports` base into
-    /// the same LV2 context this pass already reads the iomap window
-    /// from, and that base -- not the seeded field -- is what a title's
-    /// label offsets are relative to once GCM has run. libgcm_sys.sprx
-    /// works the same way. Its label and report address getters read
-    /// the block offsets out of the driver-info block the kernel
-    /// published at context allocate, then add them to that same base.
-    ///
-    /// Before 670 runs `reports_addr` is zero and
-    /// [`Runtime::set_rsx_label_base`]'s seed stands in, which is also
-    /// zero unless a scenario set one -- the absolute-offset regime the
-    /// commit pipeline documents.
+    /// An allocated context supplies the reports address. Until then,
+    /// [`Runtime::set_rsx_label_base`] supplies the base. Zero selects
+    /// absolute offsets.
     fn resolved_rsx_label_base(&self) -> u32 {
         match self.lv2_host.sys_rsx_context().reports_addr {
             0 => self.rsx_label_base,
@@ -908,30 +863,12 @@ impl Runtime {
         }
     }
 
-    /// Mirror committed guest writes to the context window's `put` and
-    /// `ref` slots into [`Self::rsx_cursor`]; before a window opens there
-    /// are no slots to mirror. Reads from committed
-    /// memory rather than the effect payload so partial-overlap writes
-    /// resolve to the value the pipeline applied. Only full 4-byte slot
-    /// coverage mirrors; sub-word stores still apply to memory but
-    /// leave the cursor alone.
+    /// Mirrors committed `SharedWriteIntent`s that cover a full `put` or `ref` word.
     ///
-    /// `get` is not mirrored here. The walker owns
-    /// `get` in steady state. libgcm's published control structure
-    /// carries `put`, `get` and `ref` as three separate words. In the
-    /// NV4-family DMA pusher the envytools / nouveau project
-    /// documents, the CPU advances `put` to publish work, and the
-    /// engine advances `get` as it consumes commands. The CPU writes
-    /// `get` once at FIFO bring-up to seed the initial read position.
-    /// [`Self::catch_up_cursor_get_from_mmio`]
-    /// picks up that seed at walker invocation, monotonically -- a
-    /// per-effect mirror here would let a mid-walk guest GET write
-    /// yank the cursor backward against an active walker. The reverse
-    /// projection lives in [`Self::mirror_rsx_cursor_to_mmio`].
-    ///
-    /// Runs after the batch applies and before the FIFO advance pass, so
-    /// the drain sees the new
-    /// put / ref in the same batch.
+    /// Reads back committed bytes so overlapping writes match the final
+    /// memory value. Runs before the FIFO advances. When consumption is
+    /// enabled, the walker checks for a larger MMIO `get` before each advance
+    /// through [`Self::catch_up_cursor_get_from_mmio`].
     fn mirror_rsx_control_register_writes(&mut self, effects: &[Effect]) {
         use crate::rsx::control_register;
         enum Slot {

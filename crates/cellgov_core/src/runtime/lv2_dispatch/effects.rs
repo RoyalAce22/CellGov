@@ -9,44 +9,20 @@ use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::Runtime;
 
 impl Runtime {
-    /// Apply an `Lv2Dispatch` effects batch into `space` through
-    /// [`Runtime::host_write`], which bypasses the commit pipeline's
-    /// [`StagingMemory`].
+    /// Applies LV2 effects in the caller's or expiring waiter's address space.
     ///
-    /// The `SharedWriteIntent` subset commits all-or-none. A
-    /// validation failure lands none of the writes, and non-memory
-    /// effects still apply:
-    ///
-    /// - A refusal by the regions logs `dispatch.lv2_effect_apply_failed`.
-    /// - A register file that cannot settle the subset stops the run
-    ///   ([`crate::runtime::UnsettledHostWrite`]).
-    ///
-    /// A requested flip transitions on the next `commit_step`
-    /// boundary. Variants with no LV2 producer are dropped with a
-    /// named invariant break.
-    ///
-    /// These mutations do not participate in atomic-batch
-    /// discard-on-fault: the syscall has already returned its result
-    /// to the guest by the time the containing batch finalizes, so
-    /// syscall-side state persists even when the batch's unit-staged
-    /// effects are discarded. A commit drains staged unit effects first
-    /// and dispatches second, so an LV2 write lands after any same-batch
-    /// unit store to the same range. A timer expiry also calls this
-    /// function, from the due-event fire: at step entry, in the
-    /// all-blocked time warp, or after a commit's dispatch.
-    ///
-    /// [`StagingMemory`]: cellgov_mem::StagingMemory
+    /// Syscall dispatch follows a successful unit batch. A timer expiry
+    /// can apply its own LV2 effects when a fault discards the unit batch.
+    /// Memory intents land together after validation, and supported
+    /// non-memory effects apply independently.
     ///
     /// # Cross-module contract
     ///
-    /// LV2 handlers must not emit a non-memory effect whose semantics
-    /// depend on a co-batched `SharedWriteIntent` having committed;
-    /// the `debug_assert!` below traps that condition. `space` is the
-    /// syscall caller's space for dispatch-time effects and the
-    /// expiring waiter's space for `expire_wait` effects, so a handler
-    /// must emit only intents whose pointers were decoded from that
-    /// unit's own syscall; waiter-side payloads belong on
-    /// `PendingResponse` / `response_updates`.
+    /// A handler must not emit a non-memory effect that depends on a
+    /// co-batched memory intent. A debug build traps a mixed batch if
+    /// memory-region validation refuses an intent. Waiter payloads belong
+    /// in `PendingResponse` or `response_updates`, since the dispatcher can
+    /// resolve only the pointers in the specified space.
     pub(in crate::runtime) fn apply_lv2_effects(
         &mut self,
         effects: &[Effect],

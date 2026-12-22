@@ -29,30 +29,12 @@ struct PpeSiblings {
 }
 
 impl Runtime {
-    /// True when a unit is runnable, or when one is parked and a queued
-    /// DMA completion or timer deadline can wake it through the time
-    /// warp.
+    /// Checks for a runnable unit, a PPU thread waiting for a hardware
+    /// thread, or a blocked unit with a scheduled wake source.
     ///
-    /// False is the sound half: [`Runtime::step`] then answers
-    /// [`StepError::NoRunnableUnit`] or [`StepError::AllBlocked`], and
-    /// the execution is maximal. True says a unit is there to run and
-    /// no more than that. `step` keeps its own refusals --
-    /// [`StepError::MaxStepsExceeded`],
-    /// [`StepError::SchedulerNotReinstalled`],
-    /// [`StepError::HypercallRefused`] and
-    /// [`StepError::HostWriteUnsettled`] -- and a deadline that
-    /// fires without waking anyone still ends in `AllBlocked`.
-    ///
-    /// A caller bounding a run reads this before it reports its own
-    /// bound, so the bound it reports is one the work justified. The
-    /// answer reads the registry the scheduler selects from rather than
-    /// the installed scheduler: [`crate::Scheduler::select_next`]
-    /// answers `None` where no unit is runnable, so a stale prescribed
-    /// choice left over from the previous step cannot narrow it.
-    ///
-    /// It sits beside [`Runtime::step`] because it is a second reading
-    /// of the question that function answers, and a wake source added
-    /// there has to be added here.
+    /// False means no unit can start a step. True leaves [`Runtime::step`]'s
+    /// own refusal and wake checks in effect. Keep the wake sources in
+    /// sync with the step time warp.
     pub fn can_take_another_step(&self) -> bool {
         // A PPU thread off the PPE takes a hardware thread the next step
         // finds free.
@@ -325,21 +307,11 @@ impl Runtime {
         })
     }
 
-    /// Return the unit the scheduler selects. When every unit is
-    /// blocked, warp time forward until a wake makes one runnable.
+    /// Selects a unit or advances guest time to the next wake source.
     ///
-    /// The warp goes to the earlier of the next pending DMA completion
-    /// and the next timer-wake deadline. Both firing paths wake their
-    /// unit via set_status_override(Runnable) so the retry can schedule
-    /// it. A fired deadline can wake nobody (a contended cond expiry
-    /// re-parks its waiter on the mutex untimed), so the warp loops
-    /// while a wake source remains instead of reporting a terminal
-    /// AllBlocked with live future deadlines still queued. Each pass
-    /// pops at least the queue head it warped to, so the loop
-    /// terminates. A pass whose decrementer wake the hypervisor refuses
-    /// stops the warp with [`StepError::HypercallRefused`]. A pass with a
-    /// host write that no register file settles stops it with
-    /// [`StepError::HostWriteUnsettled`].
+    /// When all units are blocked, fire the earlier DMA or timer event and
+    /// try again. Some events wake nobody, so retry while a wake source
+    /// remains. A run-stopping refusal ends the retry immediately.
     #[inline]
     fn select_or_warp(&mut self) -> Result<UnitId, StepError> {
         if let Some(id) = self.scheduler.select_next(&self.registry) {
@@ -516,24 +488,13 @@ impl Runtime {
         }
     }
 
-    /// The PPE threads other than `unit` in the runnable set the step
-    /// starts from, as [`PpeSiblings`] counts them; none when `unit` is
-    /// not a PPE thread.
+    /// Counts runnable PPE siblings and combines their issue pressures.
     ///
-    /// [CBE-Handbook p:754 s:A.6.1] the threads take dispatch in turn, a
-    /// thread every other cycle.
+    /// Only siblings created earlier contribute an issue interval. With
+    /// no runnable sibling, the last sibling to supply data ERAT entries
+    /// can still supply them while it remains registered.
     ///
-    /// [CBE-Handbook p:301 s:10.2.3.1] the threads share the issue stall
-    /// point: a stall at IS2 stalls both threads.
-    ///
-    /// [CBE-Handbook p:310 s:10.5] with `TSCR[DISP_CNT]` = 1 and unequal
-    /// `TSRL[TP]` priorities, the higher-priority thread gets the dispatch
-    /// slot whenever it can use it. The handbook does not say which thread
-    /// LV2 gives the higher one. In the `ppu_issue_priority` capture a
-    /// thread created after the primary issues as the lower-priority one
-    /// at an LV2 priority below, equal to and above the primary's, so the
-    /// order is the threads' creation order. The issue interval of the
-    /// largest pressure comes only from siblings created before `unit`.
+    /// Facts: `topic:ppu_dispatch_priority`.
     fn ppe_siblings(&self, unit: UnitId, runnable: &[UnitId]) -> PpeSiblings {
         let ppe = |id: UnitId| self.registry.get(id).filter(|u| u.shares_ppe_issue());
         let mut view = PpeSiblings {

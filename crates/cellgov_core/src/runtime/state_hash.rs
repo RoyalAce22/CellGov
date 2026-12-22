@@ -14,24 +14,10 @@ enum Partials {
 }
 
 impl Runtime {
-    /// Multilinear-128 hash of the committed sync state: the high half
-    /// of `key(Y, 0)` plus every source's partial.
+    /// Multilinear-128 hash of committed sync state for replay checkpoints.
     ///
-    /// The lane space and its collision bound are in
-    /// [`cellgov_mem::lanes`]. The sources enter the sum as follows:
-    ///
-    /// - The runtime-owned tables and the DMA queue keep their partials
-    ///   in lane maps.
-    /// - These sources compute their terms on read:
-    ///   - the RSX scalars
-    ///   - the RSX call stack
-    ///   - the pending child inits
-    ///   - the inputs that commits queued for each unit's next step
-    ///   - the state of each hypervisor hypercall group
-    /// - The LV2 host adds its partial.
-    ///
-    /// Replay tooling compares pairs via the `SyncState` checkpoint
-    /// emitted at every commit boundary.
+    /// Combines the source partials with `key(Y, 0)` before taking the high
+    /// half. See [`cellgov_mem::lanes`] for the lane space and collision bound.
     pub fn sync_state_hash(&self) -> u64 {
         (self.sync_sum(Partials::Kept) >> 64) as u64
     }

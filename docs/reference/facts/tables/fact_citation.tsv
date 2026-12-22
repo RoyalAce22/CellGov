@@ -325,7 +325,16 @@ hw.ppu.cell_bp_vr.1	the README of `lv2_repository_boot_nodes`
 hw.ppu.cell_bp_vr.2	`lv2_repository_boot_nodes`
 hw.ppu.cell_ppu_timebase_hz.1	`lv2_timer_time_tty`
 hw.ppu.cell_ppu_timebase_hz.2	`lv2_timer_time_tty`
+hw.ppu.coherence.icache_snoop	[CBE-Handbook p:145 s:6.1.6.1]
+hw.ppu.coherence.icbi_scope	[CBE-Handbook p:145 s:6.1.6.1]
+hw.ppu.coherence.instruction_sequence	[PPC-Book2 p:11 s:1.8]
+hw.ppu.coherence.reader_sequence	[PPC-Book2 p:12 s:1.8]
+hw.ppu.coherence.sc_sync	[PPC-Book3 p:4 s:1.6.1]
+hw.ppu.coherence.sequence_order	[PPC-Book2 p:12 s:1.8]
 hw.ppu.dcbz_block_bytes.1	`ppu_granule_nan`
+hw.ppu.dispatch.alternating	[CBE-Handbook p:754 s:A.6.1]
+hw.ppu.dispatch.creation_order	`ppu_issue_priority`
+hw.ppu.dispatch.priority	[CBE-Handbook p:310 s:10.5]
 hw.ppu.enabled_threads.1	[CBE-Handbook p:321 s:10.8.1]
 hw.ppu.enabled_threads.2	`lv2_record_port_ids`
 hw.ppu.floating_point.1	`ppu_granule_nan`
@@ -1026,9 +1035,15 @@ hw.rsx.command_headers.1	`rsx_fifo_forms`
 hw.rsx.command_headers.2	`rsx_fifo_forms`
 hw.rsx.report_methods.1	`lv2_rsx_answers`
 hw.rsx.report_methods.2	`rsx_semaphore_post`
+hw.rsx.semaphore_channel_stop.current_flush	`rsx_channel_semaphore_methods`
+hw.rsx.semaphore_channel_stop.flip	`rsx_channel_rw_select_flip`
+hw.rsx.semaphore_channel_stop.jump	`rsx_channel_rw_select_jump`
+hw.rsx.semaphore_channel_stop.later_flush	`rsx_channel_semaphore_rw_select`
+hw.rsx.semaphore_channel_stop.other_classes	`rsx_channel_rw_select_other_classes`
 hw.rsx.semaphore_methods.1	`rsx_fifo_forms`
 hw.rsx.semaphore_methods.2	`rsx_fifo_forms`
 hw.rsx.semaphore_methods.3	`rsx_fifo_forms`
+hw.rsx.semaphore_offset_registers	`rsx_semaphore_offset_classes`
 hw.spu.branch_costs.1	`spu_issue_timing`
 hw.spu.branch_costs.10	`spu_issue_timing`
 hw.spu.branch_costs.11	`spu_issue_timing`
@@ -1056,6 +1071,8 @@ hw.spu.decode.lqx_opcode_prefix	[SPU-ISA p:33 s:3]
 hw.spu.decode.stqx_stopd_opcode_prefix	[SPU-ISA p:239 s:10]
 hw.spu.decode.stqx_stopd_opcode_prefix	[SPU-ISA p:259 s:A]
 hw.spu.decode.stqx_stopd_opcode_prefix	[SPU-ISA p:37 s:3]
+hw.spu.dma_after_stop.readback	`spu_dma_after_stop`
+hw.spu.dma_after_stop.tag	`spu_dma_after_stop`
 hw.spu.fpscr_defined.1	`spu_float_truncation`
 hw.spu.fpscr_defined.2	`spu_float_truncation`
 hw.spu.fpscr_defined.3	`spu_double_policy`
@@ -1074,6 +1091,7 @@ hw.spu.mailboxes.1	`spu_tables`
 hw.spu.mailboxes.2	`spu_tables`
 hw.spu.mailboxes.3	`spu_tables`
 hw.spu.mailboxes.4	`spu_tables`
+hw.spu.own_put_timing.reservation_loss	`spu_own_put_timing`
 hw.spu.problem_state_registers.1	`spu_tables`
 hw.spu.problem_state_registers.2	`spu_raw_window_modes`
 hw.spu.problem_state_registers.3	`spu_raw_window_modes`
@@ -2799,9 +2817,12 @@ lv1.interrupt.mediated_external_interrupt_take.10	[OFW-4.93 lv1 a:0x18C4-0x18CC]
 lv1.interrupt.mediated_external_interrupt_take.2	[OFW-4.93 lv1 a:0x1A40]
 lv1.interrupt.mediated_external_interrupt_take.2	[OFW-4.93 lv1 a:0x1A5C]
 lv1.interrupt.mediated_external_interrupt_take.3	[OFW-4.93 lv1 a:0x1A84-0x1AD4]
+lv1.interrupt.mediated_external_interrupt_take.4	[OFW-4.93 lv1 a:0x1870-0x187C]
 lv1.interrupt.mediated_external_interrupt_take.4	[OFW-4.93 lv1 a:0x1870]
+lv1.interrupt.mediated_external_interrupt_take.4	[OFW-4.93 lv1 a:0x188C-0x18BC]
 lv1.interrupt.mediated_external_interrupt_take.4	[OFW-4.93 lv1 a:0x188C-0x18C0]
 lv1.interrupt.mediated_external_interrupt_take.5	[OFW-4.93 lv1 a:0x1AF0-0x1B84]
+lv1.interrupt.mediated_external_interrupt_take.5	[OFW-4.93 lv1 a:0x1B3C-0x1B84]
 lv1.interrupt.mediated_external_interrupt_take.6	[OFW-4.93 lv1 a:0x1AD4]
 lv1.interrupt.mediated_external_interrupt_take.7	[OFW-4.93 lv1 a:0x1AF8-0x1B10]
 lv1.interrupt.mediated_external_interrupt_take.7	[OFW-4.93 lv1 a:0x1B2C-0x1B40]
@@ -4839,3 +4860,7 @@ lv2.ohci.sf.empty_list	[OFW-4.93 lv2_kernel a:0x800000000024F6E4]
 lv2.ohci.sf.register_base	[OFW-4.93 lv2_kernel a:0x800000000024F6C4]
 lv2.ppu.descriptor_call_layout	[OFW-4.93 lv2_kernel a:0x80000000002765e4-0x8000000000276600]
 testing.differential.allowed_disagreements	[McKeeman1998 p:101 s:Differential Testing]
+lv2.ppu_placement.equal_priority_wait	`ppu_sched_third`
+lv2.ppu_placement.higher_priority	`ppu_sched_third`
+lv2.ppu_placement.runnable_order	`ppu_sched_third`
+lv2.ppu_placement.yield_or_wake	`ppu_sched_third`

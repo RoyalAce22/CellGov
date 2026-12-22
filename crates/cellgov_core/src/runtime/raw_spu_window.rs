@@ -1,27 +1,14 @@
-//! Raw SPU problem-state windows: the 1 MiB of the creator's address
-//! space at which a Raw SPU's local store and then its problem-state
-//! registers appear, reached by plain PPU loads and stores.
+//! Projects Raw SPU local store and problem-state registers into the creator's address space.
 //!
-//! A window is a `ReadWrite` region. The Raw SPU create carves it out
-//! of the reserved SPU range, and the Raw SPU destroy returns it. Its
-//! bytes are a projection: the SPU's state lives in its unit, and the
-//! runtime keeps the window in step with it.
+//! Committed local-store writes reach the unit. Aligned word writes to
+//! supported registers perform their operations. A read that covers the
+//! full outbound mailbox register consumes its message. At commit, the
+//! runtime copies status registers and changed local-store pages into the
+//! window. An access ends the PPU block so the next instruction sees the
+//! updates.
 //!
-//! - After a batch commits, each write it made into a window reaches
-//!   the unit: a local-store write lands in the local store, and a
-//!   whole-word write of `SPU_In_Mbox`, `SPU_RunCntl`, `SPU_NPC` or a
-//!   signal-notification register performs that register's operation.
-//!   A load of `SPU_Out_Mbox` takes the message it read.
-//! - At the end of every commit, the runtime rewrites the window's
-//!   `SPU_Status`, `SPU_NPC`, `SPU_Mbox_Stat` and `SPU_Out_Mbox` words
-//!   from the unit. It also rewrites the local-store pages that changed
-//!   after a step of the Raw SPU itself or a DMA completion.
-//!
-//! A PPU block ends at the instruction that reaches a window, so the
-//! next instruction sees the projection the commit made.
-//!
-//! [CBEA p:37 s:3.2] a local store can be aliased into the main storage domain.
-//! [CBEA p:92 s:8.5.1] SPU_RunCntl 01 is a run request and 00 a stop request.
+//! Local store can appear in main storage [CBEA p:37 s:3.2]. Run control
+//! `01` requests run and `00` requests stop [CBEA p:92 s:8.5.1].
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;

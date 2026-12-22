@@ -1,19 +1,8 @@
-//! sys_rsx committed-state layouts.
+//! Layouts for the DMA control, driver information, and report blocks
+//! returned by `sys_rsx_context_allocate`.
 //!
-//! `sys_rsx_context_allocate` hands the guest three regions:
-//!
-//! - the DMA control block, which the guest drives the FIFO through;
-//! - the driver info block, which the guest reads device parameters
-//!   from;
-//! - the reports block, holding the semaphore, notify and report
-//!   arrays.
-//!
-//! The Rust structs are layout descriptors. The bytes live in guest
-//! memory, and the memory-state hash covers them.
-//!
-//! Field names follow libgcm's published structures where one covers
-//! the same bytes: `gcmControlRegister`, `gcmReportData` and
-//! `gcmNotifyData`.
+//! The structs describe the layout. Guest memory holds the bytes and
+//! includes them in its state hash.
 
 use core::mem::size_of;
 

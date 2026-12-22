@@ -1,23 +1,10 @@
-//! The delivery of a device's interrupt request line to lv1.
+//! Routes register-file interrupt lines to lv1.
 //!
-//! A device register file gives the state of the device's line from its
-//! words ([`cellgov_mem::Line`]). The run routes a file's line to a
-//! device interrupt id ([`Runtime::route_register_line`]). After the
-//! staging drain of each committed batch, the runtime samples the line
-//! of each routed file and gives it to the hypervisor's device entry:
-//! - it samples every routed line, in the order of the file's lowest
-//!   real address, and not only the lines that changed. So an outlet
-//!   that hypercall 120 bound later still sees a line that was already
-//!   high;
-//! - it samples after the batch's system call, so a bind or an end of
-//!   interrupt in the batch counts;
-//! - a batch that did not apply has no drain, and so no sample;
-//! - a refusal of the device entry ends the sample, and the next step
-//!   stops the run with it.
-//!
-//! The commit's fast path samples nothing. Its batch has no effect and no
-//! system call, so it changes no line, no binding and no pending byte,
-//! and the sample would repeat the last one.
+//! When a batch applies on the full commit path, the runtime samples
+//! every routed line after any syscall, in ascending order of the files'
+//! lowest real addresses. A pending refusal skips sampling.
+//! Sampling unchanged lines lets new bindings see an already-high line.
+//! A device-entry refusal ends sampling and stops the next step.
 
 use cellgov_event::UnitId;
 use cellgov_lv1::{DeviceInterrupt, DeviceInterruptAnswer};

@@ -1,31 +1,13 @@
-//! The record of fetches from code a guest store changed before the
-//! instruction-modification sequence completed.
+//! Records the first unsynchronized fetch per unit after a store to a code line.
 //!
-//! [PPC-Book2 p:11 s:1.8] after a store into an instruction location,
-//! running that location is boundedly undefined until the program runs
-//! `dcbst`, `sync`, `icbi`, `isync`; the PPE's L1 instruction cache
-//! does not snoop [CBE-Handbook p:145 s:6.1.6.1]. CellGov keeps its eager
-//! invalidation and records the fetches that rely on it. `dcbst` and
-//! `sync` change no memory in CellGov, since a store is in memory at
-//! commit, but a program that leaves them out relies on that.
+//! At commit the tracker replays each applied batch's events in program order.
+//! It checks for `dcbst` or `dcbf`, then `sync`, then `icbi` on a marked line.
+//! A reader must then run `isync`. If another unit wrote the line, the
+//! tracker also accepts a context-synchronizing event such as `sc` or
+//! interrupt entry. Tracking runs only with traces, lives outside the state
+//! hash, and resets on snapshot restore.
 //!
-//! Per 128-byte line [CBE-Handbook p:52 s:2.2] a committed store into a
-//! code span marks the line with its writer and step. The tracker then
-//! asks for the sequence in its order [PPC-Book2 p:12 s:1.8]: a `dcbst`
-//! on the line, a `sync`, and an `icbi` on the line, each by any unit,
-//! since `icbi` reaches every PPE [CBE-Handbook p:145 s:6.1.6.1]. A
-//! later `isync` makes the line consistent for the unit that ran it. For
-//! a unit other than the writer, any context-synchronizing instruction
-//! does, `sc` among them [PPC-Book3 p:4 s:1.6.1]. The tracker records
-//! the first fetch by each unit from a marked line that is not yet
-//! consistent for that unit. A new store to the line starts a new mark
-//! that no unit has a record for.
-//!
-//! A unit hands the runtime its events in program order. The runtime
-//! replays them when the batch commits, so the record does not depend on
-//! where a batch ends. Units emit events only in traced runs. The record
-//! is host-side: it is outside the state hash, and a snapshot restore
-//! clears it.
+//! Facts: `topic:ppu_instruction_coherence`.
 
 use std::collections::{BTreeMap, BTreeSet};
 

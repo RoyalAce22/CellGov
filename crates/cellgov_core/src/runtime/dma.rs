@@ -27,24 +27,13 @@ use super::Runtime;
 type RefusedFronts =
     std::iter::Peekable<std::vec::IntoIter<(usize, DmaCompletion, Option<Vec<u8>>)>>;
 
-/// The fault a transfer raises when the queue reaches it, or `None`.
+/// Returns the SPU window or main-memory fault a transfer reaches.
 ///
-/// A main-storage range faults when:
-///
-/// - it runs past the effective-address space (a data-segment fault);
-/// - an MFC-unmapped span of space 0 holds a byte of it (a data-segment
-///   fault);
-/// - space 0 has no region for a byte of it. The fault is a data-storage
-///   fault when the byte's effective segment holds a region byte that the
-///   MFC translates, and a data-segment fault otherwise;
-/// - space 0 has a region for it that the access may not use (a
-///   data-storage fault).
-///
-/// CellGov models no segment table ([`translation_fault`]).
-/// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt; a mapping fault or a protection violation raises the MFC data-storage interrupt.
-/// Return the refusal the queue records for transfer `c` when it reaches it: an
-/// SPU thread window's refusal for a transfer through one, else the
-/// main-memory translation fault.
+/// CellGov checks nonempty main-memory ranges against the effective-address
+/// limit, MFC-unmapped spans, and the regions in space 0. See
+/// [`translation_fault`] for the data-segment and data-storage fault rules.
+/// [CBEA p:120 s:9.1.7] Segment faults raise MFC data-segment interrupts.
+/// Mapping faults and protection violations raise MFC data-storage interrupts.
 fn transfer_refusal(
     memory: &GuestMemory,
     groups: &ThreadGroupTable,
@@ -237,26 +226,15 @@ fn unsettled_landing(
 }
 
 impl Runtime {
-    /// Commit one DMA completion's payload to its destination.
+    /// Lands a completed DMA transfer or the validated prefix of a refused put.
     ///
-    /// The regions and the register files always take the write. The
-    /// queue hands over only a transfer that [`reach_transfer`] completed
-    /// at this instant, and the runtime applies it before anything else
-    /// touches memory.
+    /// A put to main storage clears overlapping reservations, including
+    /// the issuer's, as `spu_own_put_reservation` shows. The SPE's atomic
+    /// unit snoops writes by outside entities [CBE-Handbook p:479 s:18.6.4].
+    /// An ordinary PPU store preserves its issuer's reservation
+    /// [PPC-Book2 p:10 s:1.7.3.1].
     ///
-    /// The write sweeps overlapping reservations, the issuer's included.
-    /// DMA commits independently of `SharedWriteIntent`. Without the
-    /// sweep, an MFC_PUT leaves a stale reservation, and a later
-    /// `stwcx` / `putllc` reads it as still held.
-    /// [PPC-Book2 p:10 s:1.7.3.1] the issuer's own reservation is
-    /// preserved; only other processors' reservations are invalidated.
-    /// That rule covers a PPU's own stores, not a DMA.
-    /// [CBE-Handbook p:479 s:18.6.4] the atomic unit's snoop hardware resets a lock-line reservation when an outside entity modifies the line, and a local SPE action raises no lost event.
-    /// The `spu_own_put_reservation` and `spu_own_put_timing` console
-    /// captures: the issuer's own MFC put acts as an outside entity. It
-    /// resets the issuer's reservation and raises the lost event when it
-    /// lands, and a getllar taken between its issue and its landing is
-    /// lost too.
+    /// Facts: `hw.spu.own_put_timing.reservation_loss`.
     fn apply_dma_transfer(&mut self, c: &DmaCompletion, payload: Option<&[u8]>) {
         // A transfer of no bytes touches no address, so its ends need not
         // name a writable region and nothing lands.
@@ -546,6 +524,9 @@ impl Runtime {
         }
     }
 
+    /// Lands processed transfers, including those issued by stopped SPUs.
+    ///
+    /// Facts: `hw.spu.dma_after_stop.readback`, `hw.spu.dma_after_stop.tag`.
     fn land_processed_dma(
         &mut self,
         processed: cellgov_dma::DueCommands,
@@ -566,22 +547,9 @@ impl Runtime {
                     self.wake_if_stall_ends(owner, cellgov_exec::StallWake::MultisourceSync, false);
                 }
             }
-            // The transfer still commits, so the terminal memory
-            // snapshot holds the payload. The `Runnable` override below
-            // would replace either of these issuer states:
-            // - `Finished`: process-exit residue (see the module doc in
-            //   runtime/mod.rs), or an SPU that stopped before its
-            //   transfer completed. An MFC put does not block the
-            //   issuer.
-            // - `Faulted`: the commit pipeline's `pre_validate` refused
-            //   a later DmaEnqueue from the issuer, and that mark keeps
-            //   the unit off the scheduler.
-            // The transfer leaves the queue either way, so an SPU that
-            // restarts sees its tag group complete. The MFC finishes the
-            // transfers a stopped SPU queued: in the `spu_dma_after_stop`
-            // capture, four 16 KB puts queued just before a stop all land
-            // and their tag group completes.
-            // [CBEA p:92 s:8.5.1] a stop request stops the SPU's instruction issue; the page says nothing of the MFC.
+            // A completed transfer leaves the queue even if its issuer
+            // stopped. Preserve Finished and Faulted instead of waking it.
+            // The SPU stops issuing instructions [CBEA p:92 s:8.5.1].
             if self.completion_wakes_issuer(c) {
                 self.registry
                     .set_status_override(c.issuer(), UnitStatus::Runnable);

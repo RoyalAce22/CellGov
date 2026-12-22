@@ -1,10 +1,4 @@
-//! Deterministic scheduler: picks the next runnable [`UnitId`] from a
-//! [`UnitRegistry`]. Does not run the unit; the runtime loop composes
-//! the selection with commit, trace, and time advance.
-//!
-//! A scheduler implementation is a pure function of (its own state,
-//! registry contents). No host time, no `HashMap` iteration order,
-//! no host-thread scheduling input.
+//! Selects a runnable unit from deterministic scheduler and registry state.
 
 use crate::registry::UnitRegistry;
 use cellgov_event::UnitId;
@@ -36,30 +30,12 @@ pub trait Scheduler {
     }
 }
 
-/// Round-robin scheduler with wake-aware and critical-section-aware
-/// stickiness: walks the registry in id order from the position
-/// after `last_scheduled`, returns the first `Runnable` unit, wraps
-/// around. Skips `Blocked`, `Faulted`, `Finished`.
+/// Chooses the next runnable unit by ascending ID and wraps at the end.
 ///
-/// Stickiness exceptions, in priority order:
-///
-/// 1. The previous step's unit holds at least one lwmutex (i.e. is
-///    in a critical section) and the yield did not break it.
-/// 2. The previous step ended with [`YieldReason::Syscall`] and did
-///    not wake any other unit.
-/// 3. Otherwise: normal round-robin advance.
-///
-/// The two exceptions match the time slicing of a real PS3. A unit whose
-/// syscall wakes another unit rotates when it holds no lwmutex, so the
-/// woken unit gets its round-robin turn. A unit that holds an lwmutex
-/// stays under exception 1, even when its syscall wakes a unit.
-///
-/// Relies on two [`UnitRegistry`] contracts:
-///
-/// 1. `registry.iter()` yields ids in ascending order; the two-pass
-///    `id > cursor` / `id <= cursor` scan depends on it.
-/// 2. `UnitId`s are monotonic and stable across the scheduler's
-///    lifetime (no id recycling).
+/// A runnable previous unit can run again after a syscall that wakes no
+/// other unit, or while it holds an lwmutex and its yield preserves the
+/// critical section. A starvation guard limits repeats.
+/// The scan relies on ascending registry iteration and stable unit IDs.
 #[derive(Debug, Default)]
 pub struct RoundRobinScheduler {
     /// Cursor: id of the most recently selected unit; `None` at start.

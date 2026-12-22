@@ -1,16 +1,7 @@
-//! The decrementer wake of a PPE hardware thread that lv1 paused in
-//! mode 0.
+//! Schedules decrementer wakes for PPE threads paused in lv1 mode 0.
 //!
-//! A pause that lets the decrementer wake the caller queues a timer wake
-//! at the tick where the caller's decrementer reaches 0. The wake fires as
-//! every timer wake does:
-//! - at step entry, once every runnable clock reaches the tick;
-//! - in the time warp of a run whose units are all blocked.
-//!
-//! So a run whose threads are all paused moves guest time to the earliest
-//! decrementer deadline. A pause that the decrementer does not end queues
-//! no wake. A run whose threads all hold such a pause stops at
-//! [`crate::StepError::AllBlocked`].
+//! A nonpositive decrementer is already due. If all units are blocked,
+//! the runtime can advance guest time to the next deadline.
 
 use cellgov_event::UnitId;
 use cellgov_lv1::{DecrementerWake, HypercallAnswer, InterruptChange, PausedThread, StateChange};

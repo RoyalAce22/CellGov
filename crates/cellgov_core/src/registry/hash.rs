@@ -78,20 +78,10 @@ impl UnitRegistry {
             .refresh(|id| status_lane(self.effective_status(id)))
     }
 
-    /// The sync-state term of the inputs that commits queued for each
-    /// unit's next step, computed on read.
+    /// Computes the sync-state term for queued inputs to each unit's next step.
     ///
-    /// Each unit is object `id` of [`source::PENDING_UNIT_INPUT`], with no
-    /// presence lane. Its fields are:
-    ///
-    /// - 1: 1 when the unit has a queued syscall return, and 2: that return.
-    /// - 3: the count of received messages, and 4, slot `i`: message `i`.
-    /// - 5: the count of register writes. Slot `i` of 6 holds the
-    ///   register of write `i` plus 1, and slot `i` of 7 holds its value.
-    /// - 8: 1 when the unit has queued CR fields. Slot `i` of 9 holds CR field
-    ///   `i`: 0 to keep it, 1 for LT, 2 for GT, 3 for EQ.
-    ///
-    /// A registry with no queued input adds 0.
+    /// Each unit is an object in [`source::PENDING_UNIT_INPUT`]. The registry
+    /// contributes zero when it holds no queued inputs.
     pub fn pending_inputs_sync_term(&self) -> u128 {
         let lane = |id: UnitId, field: u8, slot: usize, value: u64| {
             contribution(

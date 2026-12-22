@@ -1,23 +1,11 @@
 //! The semaphore offset registers of the RSX channel class (NV406E) and
 //! the 3D class (NV4097).
 
-/// The two semaphore offset registers that the semaphore release
-/// methods read.
+/// Stores the offset registers for each class's semaphore release methods.
 ///
-/// Each class keeps its own register:
+/// Each class keeps its own offset across drains. The runtime hashes both.
 ///
-/// - `NV406E_SEMAPHORE_OFFSET` sets [`Self::nv406e`], and
-///   `NV406E_SEMAPHORE_RELEASE` reads it.
-/// - `NV4097_SET_SEMAPHORE_OFFSET` sets [`Self::nv4097`], and
-///   `NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE` reads it.
-///
-/// The reference console keeps the two registers apart in either order
-/// of the two offset methods, and each persists across flushes
-/// (`rsx_semaphore_offset_classes`).
-///
-/// The registers persist across commit boundaries, because an offset
-/// and its release can be in different drains. Both registers are in
-/// the runtime sync-state hash.
+/// Facts: `hw.rsx.semaphore_offset_registers`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RsxSemaphoreOffsets {
     /// The channel-class offset register.

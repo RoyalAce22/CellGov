@@ -1,35 +1,12 @@
-//! `RuntimeSnapshot`: data-only capture of every cloneable
-//! [`Runtime`] field, used by [`Runtime::snapshot`] /
-//! [`Runtime::restore_into`]. Which fields a restore leaves untouched
-//! is decided in [`snapshot_field_categories`], the compile-time
-//! destructure beside the struct.
+//! Captures cloneable runtime state for [`Runtime::restore_into`].
 //!
-//! # Cost
+//! A snapshot shares each memory region's bytes until a write copies the
+//! affected region. Restore rewinds the epoch and step index and clears
+//! both trace streams. Copy their bytes before restore to retain them.
 //!
-//! [`cellgov_mem::GuestMemory`] dominates the cost. It is copy-on-write,
-//! so it stays cheap until a write after the snapshot forks the touched
-//! region. The predecoded code of a `PpuExecutionUnit` costs little. Its
-//! clone shares the build-time decode and the written flag of each slot.
-//! The clone copies only the slots that the source shadow refreshed.
-//!
-//! # Cross-module contracts
-//!
-//! 1. `restore_into` rewinds [`cellgov_time::Epoch`]; `Epoch` values
-//!    held outside the runtime no longer index into anything live.
-//!
-//! 2. `restore_into` rewinds `per_step_index` and clears both
-//!    `TraceWriter`s so post-restore records cannot collide with
-//!    pre-snapshot records on the same index. Capture via
-//!    [`cellgov_trace::TraceWriter::take_bytes`] before `restore_into`
-//!    to keep the pre-restore trace.
-//!
-//! 3. The scheduler is not in the snapshot, but the runtime-side
-//!    fields it consumes (`last_scheduled_unit`, `step_woke_others`)
-//!    are restored. The caller must install a scheduler consistent
-//!    with `snap` via [`Runtime::set_scheduler`]; until then
-//!    [`Runtime::step`] returns
-//!    [`super::StepError::SchedulerNotReinstalled`]. Only the presence
-//!    of a fresh scheduler is checked.
+//! After restore, install a scheduler consistent with the snapshot through
+//! [`Runtime::set_scheduler`]. Until then, stepping returns
+//! [`super::StepError::SchedulerNotReinstalled`].
 
 use cellgov_dma::DmaQueue;
 use cellgov_event::UnitId;

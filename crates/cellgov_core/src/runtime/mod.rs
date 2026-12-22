@@ -1,26 +1,9 @@
 //! Step driver and commit pipeline over registered units and guest memory.
 //!
-//! Determinism contract: every observable output is a pure function of
-//! runtime state + registry contents + scheduler decisions. No host time,
-//! no `HashMap` iteration. The `max_steps` cap trips
-//! [`StepError::MaxStepsExceeded`] rather than looping on a stalled system.
-//!
-//! The main trace stream is fixed-size-per-record; full PPU register
-//! snapshots route to `zoom_trace` to keep the main stream homogeneous.
-//!
-//! Process-exit residue: a process exit sets each unit of the process
-//! to `Finished`, and a boot-process exit sets every registered unit.
-//! The exit deallocates every thread of the process, so none of these
-//! units runs again. The exit sweep cancels each unit's timer deadline
-//! and drops its parked response. Other records can still name such a
-//! unit:
-//!
-//! - an LV2 waiter list;
-//! - an in-flight DMA transfer.
-//!
-//! The DMA-completion, timer-wake and sync-wake paths each skip a
-//! `Finished` unit. Their `Runnable` override would replace `Finished`
-//! and resume the thread.
+//! A child process exit finishes its own units. A boot process exit
+//! finishes every registered unit. Both cancel the finished units' timers
+//! and drop their parked responses. DMA, timer, and sync wakes must skip
+//! finished units, even if a retained waiter or transfer still names one.
 
 mod accessors;
 mod code_coherence;

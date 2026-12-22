@@ -1,31 +1,16 @@
 //! Per-process address spaces and explicit process-shared mappings.
 //!
-//! Space 0 is the boot process's space and lives in `Runtime::memory`;
-//! child spaces are further [`GuestMemory`] instances. Every unit
-//! belongs to exactly one space (an untagged unit is in space 0), and
-//! its execution context, syscall-parameter reads and commit batch all
-//! resolve through that space.
+//! Untagged units use space 0, the boot process's space. Each unit's
+//! execution, syscall parameters, and commit use its own space.
 //!
-//! A shared segment is registered under an IPC key with one or more
-//! `(space, base)` views; a space may map the segment at several bases.
-//! Registration installs a zero-filled region in each view's space, and
-//! the commit pipeline replicates a committed write that lands in one
-//! view into every sibling view, same-space aliases included, inside
-//! the same commit batch.
+//! A shared segment may have several views in one or more spaces. The
+//! commit pipeline fans out shared-write intents and RSX label and report
+//! timer writes to sibling views in the same batch.
+//! Reservations are space-scoped. Fanout clears reservations that cover
+//! the translated range and preserves the writer's exemption.
 //!
-//! Reservations are space-scoped: space 0's table is
-//! `Runtime::reservations`, each child space owns its own
-//! [`ReservationTable`], and the commit pipeline's clear sweep runs
-//! against the emitting unit's table only. The one cross-space path is
-//! a shared mapping: a replicated write and a promotion seed both clear
-//! the reservations that cover the translated range in the sibling
-//! view's space, each with the exemption its own writer carries (see
-//! `Runtime::host_write`). A DMA transfer resolves both ends in
-//! space 0, and a landing inside a shared view replicates through the
-//! same path.
-//!
-//! [`GuestMemory`]: cellgov_mem::GuestMemory
-//! [`ReservationTable`]: cellgov_sync::ReservationTable
+//! DMA uses space 0 for main storage and fans out writes to shared views.
+//! Transfers through the SPU thread window reach the target unit.
 
 mod fanout;
 mod hash;

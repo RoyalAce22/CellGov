@@ -1,21 +1,10 @@
-//! Commit pipeline: validate, stage, apply a unit's emitted effects.
+//! Validates, stages, and applies one unit's effects at each commit boundary.
 //!
-//! Cross-module contract:
-//!
-//! - One commit batch per unit yield; no cross-unit batching.
-//! - Atomic guest visibility: every `SharedWriteIntent` in the batch
-//!   becomes visible at the same epoch boundary, or none do.
-//! - `YieldReason::Fault` discards the whole batch, including effects
-//!   emitted before the fault.
-//! - Validation rejects the whole batch; a rejected batch commits
-//!   nothing and reaches the originating unit as a fault.
-//! - Every committed `SharedWriteIntent` runs the reservation-table
-//!   clear sweep against overlapping lines. So do `RsxLabelWrite` and
-//!   `RsxReportTimerWrite`, with no unit exempt.
-//! - The pipeline bounds-checks both label effects against the resolved
-//!   label base before it stages the write.
-//! - The runtime replicates each write that `fanout_source` names into
-//!   the sibling views of a shared segment.
+//! A fault yield or a validation failure discards the whole batch.
+//! Successful writes become visible together, including copies in sibling
+//! views of shared memory. A `SharedWriteIntent` spares its emitter's
+//! reservation and clears other overlapping reservations. RSX label and
+//! report writes clear all overlapping reservations.
 
 use crate::registry::UnitRegistry;
 use cellgov_dma::{DmaCompletion, DmaDirection, DmaLatencyModel, DmaQueue, DmaRequest};
@@ -28,23 +17,12 @@ use cellgov_sync::{
 };
 use cellgov_time::GuestTicks;
 
-/// Queue the transfer `request` that a unit issued at `now`.
+/// Queues a transfer issued at `now`, subject to fence and barrier ordering.
 ///
-/// A fence or barrier holds the command behind the queued commands its
-/// ordering names, whatever the latency model says of the transfer
-/// alone.
-///
-/// A put from local store longer than one bus request queues as its bus
-/// requests. Each bus request completes at its share of the put's time:
-/// the bytes through its end, over the put's length. The runtime reads a
-/// bus request's bytes of the source when it completes. A store the
-/// issuer makes while the put runs thus reaches only the part the MFC has
-/// not read yet.
-/// [Kistler2006 p:16 s:DMA flow] the DMAC unrolls a DMA command into bus requests of up to 128 bytes each, one block after the next, less where alignment or the remaining size requires.
-/// The `spu_put_source_progress` console capture: stores over a 16 KB
-/// put's source, made while the put runs, reach its last bytes and not
-/// its first. The `spu_putb_source_progress` capture: a put with a tag
-/// barrier reads its source the same way.
+/// A put from local store without inline bytes reads each part when it
+/// lands. An intervening store can affect only unread bytes. The MFC
+/// limits bus requests to 128 bytes [Kistler2006 p:16 s:DMA flow].
+/// See the `spu_put_source_progress` and `spu_putb_source_progress` captures.
 pub(crate) fn queue_transfer(
     queue: &mut DmaQueue,
     latency: &dyn DmaLatencyModel,
@@ -148,23 +126,13 @@ pub enum CommitError {
         /// Source unit id that was not found in the registry.
         source_unit: UnitId,
     },
-    /// A `DmaEnqueue` inline payload is not as long as the destination
-    /// it lands in.
-    ///
-    /// The completion writes the payload over the whole destination
-    /// range, so the two lengths are one fact. A disagreement reaches
-    /// the memory layer as a length mismatch the completion has no
-    /// refusal for.
+    /// An inline DMA payload has a different length than its destination.
     #[error("effect[{effect_index}]: DMA payload length disagrees with the destination")]
     DmaPayloadLengthMismatch {
         /// Index of the offending effect within the batch.
         effect_index: usize,
     },
-    /// A `Get` `DmaEnqueue` carries an inline payload.
-    ///
-    /// A get reads its source when it completes, so bytes captured at
-    /// enqueue would land in local store instead of the source's bytes
-    /// at completion.
+    /// A DMA get carries an inline payload instead of reading at completion.
     #[error("effect[{effect_index}]: DMA get carries an inline payload")]
     DmaGetWithPayload {
         /// Index of the offending effect within the batch.

@@ -26,11 +26,7 @@ impl UnitRegistry {
         self.pending_receives.entry(id).or_default().push(message);
     }
 
-    /// Drain all pending receives for `id` in push order.
-    ///
-    /// The `is_empty()` guard short-circuits the common no-pending case
-    /// and assumes single-threaded access (guaranteed by `&mut self`
-    /// today); remove the guard if this method moves behind a lock.
+    /// Drains all pending receives for `id` in push order.
     #[inline]
     pub fn drain_receives(&mut self, id: UnitId) -> Vec<u32> {
         if self.pending_receives.is_empty() {
@@ -58,8 +54,7 @@ impl UnitRegistry {
         self.pending_syscall_returns.contains_key(&id)
     }
 
-    /// Drain the pending syscall return for `id`. Guard behaviour per
-    /// [`Self::drain_receives`].
+    /// Drains the pending syscall return for `id`, if present.
     #[inline]
     pub fn drain_syscall_return(&mut self, id: UnitId) -> Option<u64> {
         if self.pending_syscall_returns.is_empty() {
@@ -106,8 +101,7 @@ impl UnitRegistry {
         self.pending_compare_fields.insert(id, fields);
     }
 
-    /// Drain the pending CR fields for `id`. Its guard matches
-    /// [`Self::drain_receives`].
+    /// Drains the pending CR fields for `id`, if present.
     #[inline]
     pub fn drain_compare_fields(&mut self, id: UnitId) -> Option<CompareFields> {
         if self.pending_compare_fields.is_empty() {
@@ -116,8 +110,7 @@ impl UnitRegistry {
         self.pending_compare_fields.remove(&id)
     }
 
-    /// Drain pending register writes for `id`. Guard behaviour per
-    /// [`Self::drain_receives`].
+    /// Drains pending register writes for `id` in push order.
     #[inline]
     pub fn drain_register_writes(&mut self, id: UnitId) -> Vec<(u8, u64)> {
         if self.pending_register_writes.is_empty() {

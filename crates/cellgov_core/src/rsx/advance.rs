@@ -129,24 +129,13 @@ fn dispatch_method(
     }
 }
 
-/// Drain the FIFO from `cursor.get()` up to `cursor.put()`,
-/// honoring the FIFO consumer's control-flow headers.
+/// Drains big-endian FIFO words from `cursor.get()` to `cursor.put()`.
 ///
-/// FIFO bytes are interpreted as big-endian u32 (PS3 ABI). Emissions
-/// are appended to `emitted` in FIFO address order. Every header
-/// dispatches once per arg with a one-word slice: an Increment header
-/// against `method + 4*i`, a NonIncrement header against `method` each
-/// time, and a `count == 0` header not at all. The reference console's
-/// `rsx_fifo_forms` capture shows a non-increment SET_REFERENCE of three
-/// words leaving the third in the register. While the cursor's
-/// [`RsxFifoCursor::methods_stopped`] holds, `get` still moves over each
-/// method, and the pass counts the method as skipped.
+/// Each argument dispatches separately. Incrementing headers advance the
+/// method by four per argument. Stopped channels skip methods but still
+/// follow control-flow headers. A runaway FIFO returns `Malformed`.
 ///
-/// Control-flow headers are honored unconditionally: `Call` pushes,
-/// `Return` pops, `Jump` / `NewJump` redirect without push.
-/// `RSX_ADVANCE_ITERATION_CAP` surfaces runaway FIFOs as `Malformed`.
-/// The cursor->MMIO writeback lives in `commit_step` gated on
-/// `rsx_consume_fifo`.
+/// Facts: `hw.rsx.command_headers.1`, `hw.rsx.command_headers.2`.
 #[allow(
     clippy::too_many_arguments,
     reason = "Params span three lifetime classes (read-only inputs, persistent \

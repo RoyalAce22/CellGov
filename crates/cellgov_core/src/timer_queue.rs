@@ -1,12 +1,7 @@
-//! Deterministic queue of guest-tick wake deadlines for parked units.
+//! Queues guest-tick deadlines for parked units.
 //!
-//! Entries are keyed by `(deadline, queue-assigned sequence)`, giving a
-//! total order that preserves registration order among equal deadlines.
-//! The runtime registers an entry when a unit parks with a finite
-//! deadline, cancels it if the unit wakes early, and fires due entries
-//! as guest time reaches their deadline -- either naturally as other
-//! units retire instructions, or via the all-blocked time-warp in
-//! `Runtime::step`.
+//! Equal deadlines fire in registration order. Cancel a deadline when its
+//! unit wakes early.
 
 use cellgov_event::UnitId;
 use cellgov_lv2::Lv2BlockReason;
@@ -181,10 +176,7 @@ impl TimerWakeQueue {
         self.displacement_count
     }
 
-    /// Remove `unit`'s pending wake, returning whether one existed.
-    ///
-    /// Idempotent: most woken units never had a deadline, so a `false`
-    /// return is the common case, not an error.
+    /// Removes `unit`'s pending wake and returns whether one existed.
     pub fn cancel(&mut self, unit: UnitId) -> bool {
         match self.by_unit.remove(&unit) {
             Some(key) => {

@@ -1,32 +1,9 @@
-//! The one path host-side code writes guest memory through.
+//! Host writes to guest memory outside a unit's commit batch.
 //!
-//! An execution unit reaches guest memory only through the commit
-//! pipeline. The host has its own writes to land, outside any unit's
-//! batch; [`cellgov_trace::HostWriter`] names every mechanism:
-//!
-//! - LV2 dispatch, its out parameters and wake continuations;
-//! - DMA completion;
-//! - the RSX mirrors;
-//! - shared-view fanout and the seed copy of a new view;
-//! - a Raw SPU's problem-state window;
-//! - a placement by the program driving the runtime.
-//!
-//! [`Runtime::host_write`] gives them the pipeline's four
-//! guest-visible steps:
-//!
-//! - the same write validation, with two differences: a host write to a
-//!   register word gets `MemError::Unmapped`, and no device rule runs,
-//!   and a host write that a register file cannot settle lands nothing
-//!   and, except for a placement, stops the run ([`UnsettledHostWrite`]),
-//! - the same reservation clear sweep,
-//! - the same drop of predecoded code over the written bytes,
-//! - a trace record.
-//!
-//! It does not give them the pipeline's atomic-batch contract. Each
-//! host write lands on its own, so a caller with several writes to
-//! land all-or-none must validate the set first. For the register
-//! files, [`Runtime::latch_unsettled`] checks the whole set and stops
-//! the run before any write lands.
+//! [`Runtime::host_write`] validates each write, clears reservations,
+//! invalidates decoded code, and records the write. A caller that needs
+//! atomic acceptance must validate its full set before landing any write.
+//! [`Runtime::latch_unsettled`] performs this check for register files.
 
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestMemory, MemError};

@@ -1,18 +1,11 @@
-//! Which runnable PPU threads hold the PPE's two hardware threads.
+//! Assigns the two PPE hardware threads to runnable PPU threads with LV2 records.
 //!
-//! The `ppu_sched_third` capture (`tests/micro/ppu/ppu_sched_third/`,
-//! reference profile `cech20-cex-493`) shows LV2's rule:
+//! A higher-priority thread can displace a running thread. At equal
+//! priority, a thread keeps its place until it leaves the ready set or calls
+//! `sys_ppu_thread_yield`. Each placement pass queues newly ready and
+//! yielding threads at the tail in unit ID order.
 //!
-//! - At most two PPU threads run at once.
-//! - A third runnable thread of the same or a lower priority waits, for
-//!   the whole of a 2 s and a 5 s window: LV2 does not time-slice.
-//! - Threads of one priority take the hardware threads in the order they
-//!   became runnable. A thread that yields or that wakes from a sleep
-//!   joins the back of its priority's queue.
-//! - A thread of a higher priority that becomes runnable takes the
-//!   hardware thread of the lowest-priority one running.
-//!
-//! A PPU unit with no LV2 thread record is outside the rule.
+//! Facts: `topic:lv2_ppu_placement`.
 
 use std::collections::{BTreeMap, BTreeSet};
 

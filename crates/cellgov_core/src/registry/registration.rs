@@ -33,10 +33,7 @@ impl UnitRegistry {
     /// Panics if the constructed unit's `unit_id()` disagrees with the
     /// assigned id.
     ///
-    /// `next_id` only advances on successful construction; a factory
-    /// panic leaves the counter untouched so a caller that retries
-    /// after catching the unwind reuses the same id. A hole in the id
-    /// sequence would silently change replay hashes.
+    /// A factory panic leaves the counter intact. A retry reuses the ID.
     pub fn register_with<U, F>(&mut self, factory: F) -> UnitId
     where
         U: ExecutionUnit + Clone + 'static,

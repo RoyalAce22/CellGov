@@ -1,19 +1,8 @@
-//! Runtime methods that fire DMA completions and timer deadlines against
-//! per-unit clocks.
+//! Fires DMA completions and timer wakes against the lowest runnable clock.
 //!
-//! Each unit keeps its own clock (see [`crate::registry::UnitRegistry::clock`]).
-//! The runtime fires an event due at tick `t` only when no runnable
-//! unit's clock is below `t`. That is the conservative rule: an event
-//! applies once no unit can still run a step that starts before it
-//! [Fujimoto1990 p:33]. Thus a unit behind
-//! the event never sees it early, and a unit that the event wakes resumes
-//! at `t`.
-//!
-//! Under the lowest-clock order every step starts at the lowest clock, so
-//! the event applies before any step that starts at or after `t`, and
-//! after every step that starts before it. A scheduler that runs a unit
-//! ahead of the lowest clock runs that unit's steps before the events
-//! between the two clocks, and the unit sees them late.
+//! An event can fire only when no runnable step can start before its
+//! tick [Fujimoto1990 p:33]. A scheduler that runs a unit ahead of the
+//! lowest runnable clock can expose intervening events late to that unit.
 
 use cellgov_dma::DmaCompletion;
 use cellgov_time::GuestTicks;
@@ -40,20 +29,13 @@ impl Runtime {
         }
     }
 
-    /// Fires each event due by `cap` and by the lowest runnable clock.
+    /// Fires events due by `cap` and the lowest runnable clock.
     ///
-    /// Each pass handles one due tick, in tick order:
-    ///
-    /// 1. It sets the runtime's time to that tick and fires the events.
-    /// 2. It wakes each event waiter whose reservation a landing cleared.
-    /// 3. It sets the clock of each unit that it woke to that tick.
-    ///
-    /// Each pass reads the lowest runnable clock again, because a woken
-    /// unit can lower it. With no unit runnable, `cap` alone bounds the
-    /// firing. No pass runs while the runtime holds a run-stopping
-    /// refusal, whether a pass or an earlier action latched it. Inside a
-    /// pass, no timer wake runs after a refusal that the pass latched. On
-    /// return, the runtime's time is the same as on entry.
+    /// A wake advances a unit's clock to at least the event tick. Each
+    /// pass rechecks the lowest clock, which a wake can lower. With no
+    /// runnable unit, only `cap` bounds firing. A run-stopping refusal
+    /// prevents new passes and skips any remaining timer wakes.
+    /// Restores the runtime's time on return.
     pub(super) fn fire_due_events(&mut self, cap: GuestTicks) -> FiredEvents {
         let now = self.time;
         let mut due = Vec::new();

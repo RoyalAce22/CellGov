@@ -466,6 +466,10 @@ topic:lv1.uart.system_manager_s_replies	The system manager's replies
 topic:lv1.uart.system_manager_s_requests	The system manager's requests
 topic:lv1.uart.tag_of_a_system_manager_reply	The tag of a system manager reply
 topic:lv1.uart.write_function	The write function
+topic:lv2_ppu_placement	LV2 placement of runnable PPU threads.
+topic:ppu_dispatch_priority	Dispatch slots and priority on the PPE.
+topic:ppu_instruction_coherence	Instruction fetch coherence on the PPE.
+topic:rsx_semaphore_channel_stop	Channel method execution after an RSX semaphore context selection.
 topic:time_base	The time base and its frequency.
 topic:vmx.float_operations	Vector floating-point operations.
 topic:vmx.stream_operations	Vector data stream operations.

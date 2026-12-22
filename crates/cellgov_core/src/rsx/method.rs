@@ -276,25 +276,12 @@ pub fn register_nv406e_label_handlers(
     Ok(())
 }
 
-/// `NV406E_SET_CONTEXT_DMA_SEMAPHORE`: a select of
-/// [`CONTEXT_DMA_SEMAPHORE_RW`] stops method execution on the channel.
-/// The reference console's `rsx_channel_semaphore_methods` capture
-/// shows this behaviour:
+/// Stops method execution when the channel selects [`CONTEXT_DMA_SEMAPHORE_RW`].
 ///
-/// - The methods behind that select in its flush do not take effect.
-/// - `get` still reaches `put`.
+/// The FIFO cursor keeps advancing. A later handle selection, jump, or
+/// flip cannot restart method execution.
 ///
-/// Its `rsx_channel_semaphore_rw_select` capture shows that the methods
-/// in each later flush also do not take effect. Its
-/// `rsx_channel_rw_select_other_classes` capture shows the same for the
-/// 3D class's back-end semaphore pair and a driver-queue method. Its
-/// `rsx_channel_rw_select_jump` and `rsx_channel_rw_select_flip`
-/// captures show that nothing starts the channel again. These are a
-/// JUMP, libgcm's flip sequence, and the select of
-/// [`CONTEXT_DMA_SEMAPHORE_R`] inside that sequence.
-///
-/// Any other handle changes nothing, as for
-/// [`CONTEXT_DMA_SEMAPHORE_R`] on the console.
+/// Facts: `topic:rsx_semaphore_channel_stop`.
 pub fn nv406e_set_context_dma_semaphore(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
     if args.first() == Some(&CONTEXT_DMA_SEMAPHORE_RW) {
         ctx.cursor.stop_methods();
@@ -407,38 +394,16 @@ pub fn register_gcm_driver_queue_handlers(
 /// convention.
 pub(crate) const NV4097_REPORT_OFFSET_MASK_U: u32 = NV4097_REPORT_OFFSET_MASK;
 
-/// `NV4097_GET_REPORT` (`0x1800`): write a report record's timer from
-/// the low 32 bits of guest time in nanoseconds. The record's value
-/// word (the Z-pass count) is not modeled and stays as the guest left
-/// it. Each timer word is an [`Effect::RsxReportTimerWrite`].
+/// Emits the low 32 bits of guest nanoseconds for a local report timer.
 ///
-/// Under a label base the argument's low 24 bits are the record's
-/// byte offset in the report block and the top byte is the report
-/// type ([`NV4097_REPORT_RECORD_OFFSET_MASK`]). The report block sits
-/// [`REPORTS_REPORT_OFFSET`] into the label area, behind the semaphore
-/// and notify blocks. libgcm_sys.sprx resolves a report address the
-/// same way. Its report-address getter adds the report-block offset
-/// the kernel published in the driver-info block, then scales the
-/// guest's index; its label-address getter adds a separate
-/// semaphore-block offset. The timer is a big-endian `u64` at the
-/// record's start, so it lands as a zero high word and the nanoseconds
-/// in the low word.
+/// With a label base, the low 24 argument bits select the record in the
+/// report block and the timer lands as a big-endian `u64`. Without a
+/// label base, the whole argument is an absolute offset for a `u32` timer.
+/// The Z-pass count stays untouched.
 ///
-/// A zero `label_base` is the absolute-offset regime the commit
-/// pipeline documents: the whole argument names the target, and the
-/// nanoseconds land there as one word.
-///
-/// The handler refuses a report in two cases:
-///
-/// - The last `NV4097_SET_CONTEXT_DMA_REPORT` selected a handle other
-///   than [`CONTEXT_DMA_REPORT_LOCATION_LOCAL`], in either offset
-///   regime. CellGov models only the local report block, so it writes
-///   no guest bytes for another location. Before the first select, the
-///   report lands in the local report block.
-/// - Under a label base, the timer does not fit in the report block.
-///
-/// [`REPORTS_REPORT_OFFSET`]: cellgov_ps3_abi::lv2::rsx::driver_info_init::REPORTS_REPORT_OFFSET
-/// [`NV4097_REPORT_RECORD_OFFSET_MASK`]: cellgov_ps3_abi::hw::rsx::NV4097_REPORT_RECORD_OFFSET_MASK
+/// The handler refuses a timer outside the local report block when a
+/// label base is set. The report location defaults to local. The handler
+/// refuses reports while a nonlocal DMA context is selected.
 pub fn nv4097_get_report(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
     use cellgov_ps3_abi::lv2::rsx::reports::{REPORT_BLOCK_SIZE, TIMESTAMP_SIZE};
     let Some(&arg) = args.first() else {

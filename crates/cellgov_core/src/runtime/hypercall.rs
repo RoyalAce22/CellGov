@@ -1,38 +1,9 @@
-//! The hypercall entry: CellGov's hypervisor answers the `sc` with LEV =
-//! 1 of a thread, in either processor state, and the runtime applies the
-//! answer.
+//! Dispatches `sc` with LEV = 1 and applies the hypervisor's answer.
 //!
-//! The hypervisor reads the page table in the caller's address space.
-//! The answer reaches the guest in four parts:
-//! - its memory writes land at dispatch time through
-//!   [`Runtime::host_write`];
-//! - a page table load reaches the caller, and every other unit with
-//!   supervisor registers, at dispatch time;
-//! - its DMA window changes land in the memory of the caller's space at
-//!   dispatch time;
-//! - the caller's next step gets these committed inputs, as with an LV2
-//!   call's return, and then steps past `sc`:
-//!   - the status in r3 and the values for r4 to r10;
-//!   - the r0, r11, r12, LR, CTR and CR fields that lv1's return leaves.
-//!
-//! An answer that pauses the caller also parks it. The caller takes its
-//! committed inputs at its first step after a wake makes it runnable. A
-//! pause in mode 0 also queues the caller's decrementer wake. An answer
-//! that wakes a paused thread makes that thread's unit runnable.
-//! An answer that sends a running thread an interprocessor interrupt
-//! gives that thread the exception of lv1's handler before its next step.
-//!
-//! The hypervisor tests each return for an external interrupt, as lv1's
-//! return does. The runtime raises one of two exceptions of the thread:
-//! - the external exception, for a return that delivers the interrupt;
-//! - the mediated external exception, for a return that sets LPCR\[MER\].
-//!
-//! The runtime clears both when the thread takes the interrupt. A later
-//! return that gives outputs and raises nothing clears them too. The
-//! hypervisor tests each take of the mediated one, as lv1's handler does.
-//!
-//! A refusal answers nothing. The hypervisor keeps it, and the next
-//! [`Runtime::step`] stops the run with it.
+//! Memory writes, page table loads, and DMA window changes apply during
+//! dispatch. Return registers arrive on the caller's next step, after a
+//! wake if the answer pauses the caller. A refusal stops
+//! [`Runtime::step`].
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
@@ -189,23 +160,12 @@ impl Runtime {
             .map(|(id, _)| id)
     }
 
-    /// Gives the running thread of `interrupt` the exception that lv1's
-    /// handler raises when the thread takes the interprocessor interrupt.
+    /// Queues the modeled result of a running thread's interprocessor interrupt.
     ///
-    /// lv1 sends the interprocessor interrupt to a running thread other
-    /// than its own [OFW-4.93 lv1 a:0x2C663C-0x2C6650]
-    /// [OFW-4.93 lv1 a:0x2C6720-0x2C672C]. With MSR\[EE\] set, its handler
-    /// enters the thread's external interrupt vector
-    /// [OFW-4.93 lv1 a:0x1870-0x187C] [OFW-4.93 lv1 a:0x188C-0x18BC]
-    /// [OFW-4.93 lv1 a:0x1AF8-0x1B10] [OFW-4.93 lv1 a:0x1B3C-0x1B84].
+    /// Clears only the old mediated exception. This preserves an earlier
+    /// direct exception for delivery at an instruction boundary.
     ///
-    /// The thread takes the interrupt at its next instruction boundary:
-    /// the first instruction of its next step. The handler reloads the
-    /// LPCR, which clears LPCR\[MER\] [OFW-4.93 lv1 a:0x1A40]
-    /// [OFW-4.93 lv1 a:0x1A5C]. So this first clears only the mediated
-    /// external exception. An external exception that an earlier interrupt
-    /// raised stays until the thread takes it. lv1 entered the vector for
-    /// it, and the LPCR reload does not change it.
+    /// Facts: `lv1.interrupt.raise_function.6`, `lv1.interrupt.mediated_external_interrupt_take.2`, `lv1.interrupt.mediated_external_interrupt_take.4`, `lv1.interrupt.mediated_external_interrupt_take.5`.
     pub(in crate::runtime) fn interrupt_running_thread(&mut self, interrupt: &ThreadInterrupt) {
         let Some(unit) = self.unit_of_thread(interrupt.thread) else {
             self.lv2_host.log_invariant_break(
@@ -221,19 +181,10 @@ impl Runtime {
         self.raise_exception_on(unit, interrupt.external);
     }
 
-    /// Wakes the paused thread of `resume`, as lv1's wake ends its pause.
+    /// Wakes a paused PPE thread and cancels its queued decrementer wake.
     ///
-    /// The thread took the rest of its return when it paused. This call
-    /// gives that return the external interrupt that lv1's return raises.
-    /// A raise replaces r11 and r12 with the vector and the new MSR, as lv1
-    /// loads them after the raise. The runtime gives a unit's register
-    /// writes in order, so these writes win.
-    ///
-    /// The wake ends the pause, so a decrementer wake queued for the pause
-    /// has nothing left to wake.
-    ///
-    /// A resume that clears the decrementer writes DEC = 0 at the time base
-    /// that the thread reads first after the wake.
+    /// An interrupt delivery replaces the queued r11 and r12 values.
+    /// A resume that clears DEC writes zero using the wake tick and time base.
     pub(in crate::runtime) fn resume_paused_thread(&mut self, resume: &ThreadResume) {
         let Some(unit) = self.unit_of_thread(resume.thread) else {
             self.lv2_host.log_invariant_break(
@@ -275,23 +226,17 @@ impl Runtime {
         }
     }
 
-    /// Gives `unit` the exception of `raise`, as lv1's return to the
-    /// thread reloads the LPCR [OFW-4.93 lv1 a:0x1008] and then raises
-    /// the external interrupt.
+    /// Clears both pending external exceptions, then queues `raise` if present.
     ///
-    /// The reload clears LPCR\[MER\], so the return first clears both
-    /// exceptions. Then it raises one of them:
-    /// - the external exception, for a delivery;
-    /// - the mediated external exception, for LPCR\[MER\]
-    ///   [OFW-4.93 lv1 a:0x191C-0x1928].
-    ///
-    /// The exception exists until the thread takes the interrupt; see
-    /// [`Runtime::end_external_interrupt`]. If the unit takes no exception,
-    /// the runtime logs an invariant break and the interrupt is lost.
+    /// The exception stays pending until the thread takes it or a later
+    /// return clears it. In release builds, a refused raise logs an invariant
+    /// break and loses the interrupt.
     ///
     /// # Panics
     ///
-    /// Panics in a debug build where the unit takes no raised exception.
+    /// Panics in a debug build if the unit refuses the raise.
+    ///
+    /// Facts: `lv1.interrupt.return_s_external_interrupt_raise.1`, `lv1.interrupt.return_s_external_interrupt_raise.6`.
     fn set_external_exception(&mut self, unit: UnitId, raise: Option<ExternalRaise>) {
         let Some(registered) = self.registry.get_mut(unit) else {
             return;
@@ -328,27 +273,14 @@ impl Runtime {
         }
     }
 
-    /// Clears both external exceptions of `source` when its step `result`
-    /// took the external interrupt, and has the hypervisor test the take
-    /// of a mediated one.
+    /// Clears the exceptions when `source` takes an external interrupt.
     ///
-    /// lv1 raises the interrupt once for each return that finds a shared
-    /// bit, and keeps no record of it. The next return tests the shadow
-    /// again; see [`cellgov_ps3_abi::lv1::interrupt_mask`]. lv1's handler
-    /// of a mediated take reloads the LPCR, which clears LPCR\[MER\]
-    /// [OFW-4.93 lv1 a:0x1A5C].
+    /// For a mediated interrupt, the hypervisor reads DEC at the unit's
+    /// boundary time base for its current clock. It then selects the external
+    /// vector or resumes at the interrupted instruction. A refusal
+    /// selects the vector and stops the next step.
     ///
-    /// The take of a mediated interrupt sets [`SRR1_MEDIATED_EXTERNAL`] in
-    /// SRR1, and leaves the thread at the interrupted instruction. The
-    /// hypervisor reads the decrementer at the unit's clock, the end of
-    /// the step that took the interrupt. Where the run's time base is
-    /// later, it reads the decrementer at that time base, as the thread's
-    /// next read does. The hypervisor's answer moves the thread:
-    /// - [`MediatedEntry::Vector`] moves it to the external vector.
-    /// - [`MediatedEntry::Resume`] keeps it at the interrupted instruction,
-    ///   with the MSR of lv1's `hrfid`.
-    /// - A refusal also moves it to the vector, and the next step stops the
-    ///   run.
+    /// Facts: `lv1.interrupt.mediated_external_interrupt_take.2`.
     pub(in crate::runtime) fn end_external_interrupt(
         &mut self,
         result: &ExecutionStepResult,
@@ -627,23 +559,12 @@ pub(in crate::runtime) fn saved_msrs(registry: &UnitRegistry) -> SavedMsrs {
     msrs
 }
 
-/// The registers of each runnable PPE hardware thread.
+/// Returns the registers of each runnable PPE hardware thread.
 ///
-/// The unit's MSR is the one at the start of its next step, at its own
-/// clock. Its pc is that step's pc, or the SRR0 of its `sc` when the unit
-/// is returning. Its decrementer reads the latest of these times:
-/// - `tick`, the guest tick of the call;
-/// - the unit's own clock, as its boundary test does at the step's start;
-/// - `time_base`, the run's time base, as the unit's next read does.
-///
-/// A unit that holds a syscall return is still in lv1, and its next step
-/// steps past `sc`. Its slot is returning, with the SRR0 of its `sc` as
-/// the pc. lv1's return through `hrfid` keeps the MSR.
-///
-/// A thread gets no slot in these cases:
-/// - its unit is not runnable;
-/// - its unit holds no supervisor registers;
-/// - its unit holds a syscall return and gives no SRR0.
+/// Reads DEC at the thread's boundary time base for the later of `tick`
+/// and the unit's clock, with `time_base` as a lower bound.
+/// A thread with a pending syscall return reports its saved SRR0 as PC.
+/// A thread with no supervisor registers or required SRR0 has no slot.
 pub(in crate::runtime) fn running_threads(
     registry: &UnitRegistry,
     tick: GuestTicks,

@@ -70,22 +70,12 @@ impl UnitRegistry {
         self.runnable_clocks.insert(at, key);
     }
 
-    /// Update the clock and the runnable index of each unit marked since
-    /// the last clock sync, at the tick `now`.
+    /// Syncs marked units' clocks and runnable index entries at `now`.
     ///
-    /// - A unit with no clock starts at `now`.
-    /// - A unit that was not runnable at the last sync and is runnable at
-    ///   this sync resumes at `now`, unless its own clock is later. The
-    ///   sync marks it resumed until its next step:
-    ///   - preempted, when it waited only for a PPE hardware thread since
-    ///     its last step
-    ///   - woken, otherwise
-    /// - A unit that is not runnable goes into `parked`; a runnable unit
-    ///   goes into the index at its clock.
-    ///
-    /// A unit's status changes only on a path that marks it, a wake
-    /// included ([`Self::mark_status`]). So the sync reads only the
-    /// marked units.
+    /// A new or newly runnable unit starts at `now` or its own clock,
+    /// whichever is later. A resumed unit is preempted if it waited only
+    /// for PPE placement since its last step, or woken otherwise. The mark
+    /// lasts until its next step. Status changes must call [`Self::mark_status`].
     pub(crate) fn sync_clocks(&mut self, now: GuestTicks) {
         let mut watch = std::mem::take(&mut self.clock_watch);
         for &id in &watch {
@@ -112,7 +102,6 @@ impl UnitRegistry {
                 self.index_runnable(clock, id);
             }
         }
-        // The buffer goes back empty and keeps its capacity.
         watch.clear();
         self.clock_watch = watch;
     }
