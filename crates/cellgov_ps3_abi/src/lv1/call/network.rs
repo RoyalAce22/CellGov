@@ -1,5 +1,15 @@
 //! The numbers of the network device hypercalls.
 
+/// `net_start_tx_dma`: four inputs and no output.
+/// - r3 is the id of a bus.
+/// - r4 is the id of a device on that bus.
+/// - r5 is the bus address of the first transmit descriptor.
+/// - r6 is a fourth input, which must be 0.
+///
+/// The lv1 handler [OFW-4.93 lv1 a:0x307498] reads the inputs in this
+/// form; see [`crate::lv1::network`].
+pub const NET_START_TX_DMA: u64 = 187;
+
 /// `net_start_rx_dma`: four inputs and no output.
 /// - r3 is the id of a bus.
 /// - r4 is the id of a device on that bus.

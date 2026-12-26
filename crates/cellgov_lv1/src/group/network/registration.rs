@@ -6,7 +6,7 @@ use cellgov_mem::scheme::{HashedSurface, Stamp};
 use cellgov_ps3_abi::lv1::network::{WakeList, TORN_DOWN_STATE_WORD};
 
 use super::wake_on_lan::{WakeAddresses, WakeListChange};
-use super::{control, disconnect_port, indicator, interrupt_mask, interrupt_port, rx_dma};
+use super::{control, disconnect_port, indicator, interrupt_mask, interrupt_port, rx_dma, tx_dma};
 use crate::group::state::StateChange;
 use crate::group::table::Group;
 
@@ -24,6 +24,7 @@ pub(crate) const GROUP: Group = Group {
         control::HYPERCALLS,
         interrupt_mask::HYPERCALLS,
         rx_dma::HYPERCALLS,
+        tx_dma::HYPERCALLS,
     ],
     lanes: &[232..=239],
     hashed_surfaces: &[
@@ -58,7 +59,7 @@ pub(crate) const GROUP: Group = Group {
             stamp: Stamp::Pending,
         },
         HashedSurface {
-            name: "the network device's running DMA",
+            name: "the network device's running and queued DMA",
             source: Some(DMA_SOURCE),
             stamp: Stamp::Pending,
         },
@@ -94,13 +95,23 @@ pub(crate) const WAKE_ADDRESSES_SOURCE: u8 = 236;
 /// whose field 1 holds the address. An address of 0 adds no term.
 pub(crate) const IP_ADDRESS_SOURCE: u8 = 237;
 
-/// The lane source of the network device's running DMA. The object
-/// [`RX_DMA_OBJECT`] is the receive DMA. Its field 1 holds the bus address
-/// of the descriptor that the DMA started at. A stopped DMA adds no term.
+/// The lane source of the network device's DMA. Field 1 of each object
+/// holds a value:
+/// - [`RX_DMA_OBJECT`] and [`TX_DMA_OBJECT`] hold the bus address of the
+///   descriptor that the DMA started at. A DMA that does not run adds no
+///   term.
+/// - [`QUEUED_TX_DMA_OBJECT`] holds the r5 of the queued transmit start. An
+///   empty queue adds no term.
 pub(crate) const DMA_SOURCE: u8 = 238;
 
 /// The object of [`DMA_SOURCE`] for the receive DMA.
 const RX_DMA_OBJECT: u64 = 0;
+
+/// The object of [`DMA_SOURCE`] for the transmit DMA.
+const TX_DMA_OBJECT: u64 = 1;
+
+/// The object of [`DMA_SOURCE`] for the queued start of the transmit DMA.
+const QUEUED_TX_DMA_OBJECT: u64 = 2;
 
 /// The network device group's state.
 ///
@@ -113,12 +124,16 @@ const RX_DMA_OBJECT: u64 = 0;
 ///   device's state word after the last open;
 /// - the wake on LAN address lists;
 /// - the IPv4 address that the partition gave the device;
-/// - the descriptor that the running receive DMA started at.
+/// - the descriptor that the running receive DMA started at;
+/// - the descriptor that the running transmit DMA started at;
+/// - the queued start of the transmit DMA.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NetworkState {
     wake_addresses: WakeAddresses,
     ip_address: u32,
     rx_dma: Option<u32>,
+    tx_dma: Option<u32>,
+    queued_tx_dma: Option<u64>,
     indicator: Option<u64>,
     interrupt_port: Option<u64>,
     interrupt_mask: Option<u64>,
@@ -176,6 +191,31 @@ impl NetworkState {
         self.rx_dma
     }
 
+    /// The bus address of the descriptor that the running transmit DMA
+    /// started at, or `None` when the transmit DMA does not run.
+    pub fn tx_dma(&self) -> Option<u32> {
+        self.tx_dma
+    }
+
+    /// The r5 of the `net_start_tx_dma` call that lv1 queued while the
+    /// transmit DMA ran, or `None` when the queue is empty.
+    ///
+    /// The queue outlives a stop of the running DMA and the close of the
+    /// device. A stop with no running transmit DMA empties it.
+    ///
+    /// Facts: `topic:lv1.network.transmit_dma_stop_function`.
+    pub fn queued_tx_dma(&self) -> Option<u64> {
+        self.queued_tx_dma
+    }
+
+    /// Runs lv1's transmit DMA stop function: it stops the running DMA, or
+    /// empties the queue when no transmit DMA runs.
+    fn stop_tx_dma(&mut self) {
+        if self.tx_dma.take().is_none() {
+            self.queued_tx_dma = None;
+        }
+    }
+
     /// Applies `change` to the state.
     pub(crate) fn apply(&mut self, change: NetworkChange) {
         match change {
@@ -187,8 +227,11 @@ impl NetworkState {
             NetworkChange::IpAddressSet(address) => self.ip_address = address,
             NetworkChange::RxDmaStarted(descriptor) => self.rx_dma = Some(descriptor),
             NetworkChange::RxDmaStopped => self.rx_dma = None,
+            NetworkChange::TxDmaStarted(descriptor) => self.tx_dma = Some(descriptor),
+            NetworkChange::TxDmaQueued(r5) => self.queued_tx_dma = Some(r5),
             NetworkChange::SetUp => self.torn_down = false,
             NetworkChange::TornDown => {
+                self.stop_tx_dma();
                 self.indicator = None;
                 self.interrupt_port = None;
                 self.interrupt_mask = Some(0);
@@ -223,6 +266,12 @@ impl NetworkState {
         let rx_dma = self.rx_dma.map_or(0, |descriptor| {
             lanes::value_term(DMA_SOURCE, RX_DMA_OBJECT, &descriptor)
         });
+        let tx_dma = self.tx_dma.map_or(0, |descriptor| {
+            lanes::value_term(DMA_SOURCE, TX_DMA_OBJECT, &descriptor)
+        });
+        let queued_tx_dma = self.queued_tx_dma.map_or(0, |r5| {
+            lanes::value_term(DMA_SOURCE, QUEUED_TX_DMA_OBJECT, &r5)
+        });
         indicator
             .wrapping_add(port)
             .wrapping_add(mask)
@@ -230,6 +279,8 @@ impl NetworkState {
             .wrapping_add(self.wake_addresses.sync_term())
             .wrapping_add(ip_address)
             .wrapping_add(rx_dma)
+            .wrapping_add(tx_dma)
+            .wrapping_add(queued_tx_dma)
     }
 }
 
@@ -258,11 +309,20 @@ pub enum NetworkChange {
     RxDmaStarted(u32),
     /// The call stopped the receive DMA. No receive DMA runs after it.
     RxDmaStopped,
+    /// The call started the transmit DMA at the descriptor at this bus
+    /// address.
+    TxDmaStarted(u32),
+    /// The call queued a transmit DMA start with this r5.
+    TxDmaQueued(u64),
     /// lv1's open of the network device ran the device's setup. The setup
     /// stores 2 in the device's state word [OFW-4.93 lv1 a:0x23E1C8-0x23E1D4].
     SetUp,
     /// lv1's close of the network device ran the device's teardown. The
     /// device then has these values:
+    /// - no transmit DMA runs [OFW-4.93 lv1 a:0x23DFC4-0x23DFE4]. A queued
+    ///   start stays when the transmit DMA ran at the close, and is gone
+    ///   when it did not [OFW-4.93 lv1 a:0x2438C4-0x2438D8]
+    ///   [OFW-4.93 lv1 a:0x2439B4-0x2439C0];
     /// - no receive DMA runs [OFW-4.93 lv1 a:0x23E010-0x23E014];
     /// - no interrupt port is connected [OFW-4.93 lv1 a:0x23E018-0x23E020]
     ///   [OFW-4.93 lv1 a:0x23E128-0x23E138];

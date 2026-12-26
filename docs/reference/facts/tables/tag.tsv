@@ -48,6 +48,7 @@ hcall:net_control	The net_control hypercall.
 hcall:net_set_interrupt_mask	The net_set_interrupt_mask hypercall.
 hcall:net_set_interrupt_status_indicator	The net_set_interrupt_status_indicator hypercall.
 hcall:net_start_rx_dma	The net_start_rx_dma hypercall.
+hcall:net_start_tx_dma	The net_start_tx_dma hypercall.
 hcall:net_stop_rx_dma	The net_stop_rx_dma hypercall.
 hcall:open_device	The open_device hypercall.
 hcall:pause	The pause hypercall.
@@ -415,6 +416,7 @@ topic:lv1.network.4_93_kernel_s_call_of_disconnect_interrupt_event_receive_port	
 topic:lv1.network.4_93_kernel_s_call_of_net_control_request_1	The 4.93 kernel's call of `net_control` request 1
 topic:lv1.network.4_93_kernel_s_call_of_net_set_interrupt_status_indicator	The 4.93 kernel's call of `net_set_interrupt_status_indicator`
 topic:lv1.network.4_93_kernel_s_call_of_net_start_rx_dma	The 4.93 kernel's call of `net_start_rx_dma`
+topic:lv1.network.4_93_kernel_s_call_of_net_start_tx_dma	The 4.93 kernel's call of `net_start_tx_dma`
 topic:lv1.network.4_93_kernel_s_call_of_net_stop_rx_dma	The 4.93 kernel's call of `net_stop_rx_dma`
 topic:lv1.network.4_93_kernel_s_calls_of_net_control_request_4	The 4.93 kernel's calls of `net_control` request 4
 topic:lv1.network.4_93_kernel_s_calls_of_net_control_requests	The 4.93 kernel's calls of the `net_control` requests other than 1 and 4
@@ -444,6 +446,8 @@ topic:lv1.network.storage_bus_s_interrupt_port	The storage bus's interrupt port
 topic:lv1.network.storage_connect	The storage connect
 topic:lv1.network.storage_disconnect	The storage disconnect
 topic:lv1.network.teardown_and_the_reopen	The teardown and the reopen
+topic:lv1.network.transmit_dma_start_function	The transmit DMA start function
+topic:lv1.network.transmit_dma_stop_function	The transmit DMA stop function
 topic:lv1.partition	The partition hypercalls.
 topic:lv1.partition.4_93_kernel_s_bus_searches	The 4.93 kernel's bus searches
 topic:lv1.partition.4_93_kernel_s_calls_of_set_dabr	The 4.93 kernel's calls of `set_dabr`

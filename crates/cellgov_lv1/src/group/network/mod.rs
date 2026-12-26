@@ -4,6 +4,7 @@
 
 mod control;
 mod disconnect_port;
+mod dma;
 mod indicator;
 mod interrupt_mask;
 mod interrupt_port;
@@ -11,6 +12,7 @@ mod registration;
 mod rx_dma;
 mod state_word;
 mod storage_port;
+mod tx_dma;
 mod wake_on_lan;
 
 pub(crate) use registration::GROUP;
