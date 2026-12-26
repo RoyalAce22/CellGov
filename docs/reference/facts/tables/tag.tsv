@@ -540,6 +540,7 @@ topic:lv1.spe.physical_spu_order	The order of the physical SPUs
 topic:lv1.spe.region_unmap	The page table entries that the teardown of an SPE region unmaps
 topic:lv1.spe.regions_of_a_type_1_spe	The regions of a type 1 SPE
 topic:lv1.spe.run_timeout_of_a_type_1_spe	The run timeout of a type 1 SPE
+topic:lv1.spe.self_request	The request that the kernel makes of the type 1 SPE to load a SELF
 topic:lv1.spe.shadow_page	The shadow page
 topic:lv1.spe.start_method_of_a_type_1_spe	The start method of a type 1 SPE
 topic:lv1.spe.state_words_of_a_new_spe	The state words of a new SPE
