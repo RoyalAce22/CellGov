@@ -1,6 +1,6 @@
-//! The spe id checks and SPE set-up that the tests of hypercalls 54, 66
-//! and 207 share: a non-SPE id gets no entry, and the handler refuses an
-//! unheld id or an SPE of an unread type.
+//! The spe id checks and SPE set-up that the tests of the logical SPE
+//! hypercalls share: a non-SPE id gets no entry, and the handler refuses
+//! an unheld id or an SPE of an unread type.
 
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::interrupt::InterruptChange;

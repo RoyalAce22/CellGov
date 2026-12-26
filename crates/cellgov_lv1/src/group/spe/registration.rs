@@ -11,6 +11,7 @@ use super::interrupt_mask::{self, InterruptMask, InterruptMaskState};
 use super::interrupt_status;
 use super::irq_outlet;
 use super::run_timeout::{self, RunTimeout, RunTimeoutState};
+use super::slb::{self, SpeSlbEntry, SpeSlbState};
 use super::transition_notifier::{self, TransitionNotifier, TransitionNotifierState};
 use crate::group::state::StateChange;
 use crate::group::table::Group;
@@ -32,6 +33,7 @@ pub(crate) const GROUP: Group = Group {
         destruct::HYPERCALLS,
         clear_status::HYPERCALLS,
         interrupt_status::HYPERCALLS,
+        slb::HYPERCALLS,
     ],
     lanes: &[192..=207],
     hashed_surfaces: &[
@@ -65,6 +67,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(LOGICAL_SPE_ENABLED_SOURCE),
             stamp: Stamp::Version(50),
         },
+        HashedSurface {
+            name: "the SLB entries of each logical SPE",
+            source: Some(LOGICAL_SPE_SLB_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -92,6 +99,10 @@ pub(crate) const LOGICAL_SPE_DESTROYED_SOURCE: u8 = 196;
 /// id order.
 pub(crate) const LOGICAL_SPE_ENABLED_SOURCE: u8 = 197;
 
+/// The lane source of the SLB entries of the logical SPEs, one object per
+/// entry that is not 0, in spe id and index order.
+pub(crate) const LOGICAL_SPE_SLB_SOURCE: u8 = 198;
+
 /// The logical SPE group's state; each accessor gives one part of it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SpeState {
@@ -100,6 +111,7 @@ pub struct SpeState {
     timeouts: RunTimeoutState,
     masks: InterruptMaskState,
     enabled: EnabledSpeState,
+    slb: SpeSlbState,
 }
 
 impl SpeState {
@@ -128,6 +140,11 @@ impl SpeState {
         &self.enabled
     }
 
+    /// The SLB entries of each logical SPE.
+    pub fn slb(&self) -> &SpeSlbState {
+        &self.slb
+    }
+
     /// Applies `change` to the state.
     pub(crate) fn apply(&mut self, change: SpeChange) {
         match change {
@@ -141,12 +158,14 @@ impl SpeState {
                 self.timeouts.remove_spe(id);
                 self.masks.remove_spe(id);
                 self.enabled.remove_spe(id);
+                self.slb.remove_spe(id);
             }
             SpeChange::NotifierSet(notifier) => self.notifiers.set(notifier),
             SpeChange::NotifierCleared(spe) => self.notifiers.clear(spe),
             SpeChange::RunTimeoutSet(timeout) => self.timeouts.set(timeout),
             SpeChange::InterruptMaskSet(mask) => self.masks.set(mask),
             SpeChange::Enabled(enabled) => self.enabled.set(enabled),
+            SpeChange::SlbEntrySet(entry) => self.slb.set(entry),
         }
     }
 
@@ -158,6 +177,7 @@ impl SpeState {
             .wrapping_add(self.timeouts.sync_term())
             .wrapping_add(self.masks.sync_term())
             .wrapping_add(self.enabled.sync_term())
+            .wrapping_add(self.slb.sync_term())
     }
 }
 
@@ -167,7 +187,8 @@ pub enum SpeChange {
     /// The call constructed this logical SPE.
     Constructed(LogicalSpe),
     /// The call destroyed the SPE with this spe id, with its run time
-    /// limit and interrupt masks, and took back its physical SPU. The
+    /// limit, interrupt masks and SLB entries, and took back its physical
+    /// SPU. The
     /// state keeps the SPE's regions as destroyed. The interrupt group's
     /// `InterruptChange::IdReleased` keeps the id as released.
     Destructed(u64),
@@ -182,6 +203,8 @@ pub enum SpeChange {
     InterruptMaskSet(InterruptMask),
     /// The call gave an SPE this physical SPU.
     Enabled(EnabledSpe),
+    /// The call gave an SPE this SLB entry.
+    SlbEntrySet(SpeSlbEntry),
 }
 
 impl From<SpeChange> for StateChange {

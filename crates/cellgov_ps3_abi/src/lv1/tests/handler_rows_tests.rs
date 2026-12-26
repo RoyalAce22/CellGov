@@ -61,6 +61,7 @@ fn handler_rows() -> Vec<HandlerRow> {
         row!(DESTRUCT_LOGICAL_SPE, spe::DESTRUCT_LOGICAL_SPE_HANDLERS, spe::destruct_logical_spe_handler, handler, 0x2FD878),
         row!(CONSTRUCT_LOGICAL_SPE, spe::CONSTRUCT_LOGICAL_SPE_HANDLERS, spe::construct_logical_spe_handler, handler, 0x31AB6C),
         row!(SET_SPE_INTERRUPT_MASK, spe::SPE_INTERRUPT_MASK_HANDLERS, spe::spe_interrupt_mask_handler, handler, 0x2FE570),
+        row!(SET_SLB_FOR_LOGICAL_SPU, spe::slb::SPE_SLB_HANDLERS, spe::slb::spe_slb_handler, handler, 0x31AFC0),
         row!(SET_SPE_TRANSITION_NOTIFIER, spe::SPE_TRANSITION_NOTIFIER_HANDLERS, spe::spe_transition_notifier_handler, handler, 0x2FCF68),
         row!(CLEAR_SPE_INTERRUPT_STATUS, spe::CLEAR_SPE_INTERRUPT_STATUS_HANDLERS, spe::clear_spe_interrupt_status_handler, handler, 0x2FE208),
         row!(GET_SPE_INTERRUPT_STATUS, spe::interrupt_status::SPE_INTERRUPT_STATUS_HANDLERS, spe::interrupt_status::spe_interrupt_status_handler, handler, 0x2FEBA4),

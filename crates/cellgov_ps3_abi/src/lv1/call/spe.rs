@@ -87,6 +87,22 @@ pub const ENABLE_LOGICAL_SPE: u64 = 207;
 /// inputs in this form; see [`crate::lv1::spe`].
 pub const SET_SPE_INTERRUPT_MASK: u64 = 61;
 
+/// `set_slb_for_logical_spu`: five inputs and no output.
+///
+/// The inputs:
+/// - r3 is the spe id.
+/// - r4 is the operation on the SPE's segment lookaside buffer (SLB).
+/// - r5 is the index of the SLB entry.
+/// - r6 is the ESID doubleword of a write, or the operand of an
+///   invalidate.
+/// - r7 is the VSID doubleword of a write.
+///
+/// The OtherOS++ copy of `lv1call.h` gives the call five inputs and no
+/// output, as `undocumented_function_62`. The lv1 handler
+/// [OFW-4.93 lv1 a:0x31AFC0] gives the five inputs to its worker
+/// [OFW-4.93 lv1 a:0x31B060-0x31B074]; see [`crate::lv1::spe::slb`].
+pub const SET_SLB_FOR_LOGICAL_SPU: u64 = 62;
+
 /// `clear_spe_interrupt_status`: four inputs and no output.
 ///
 /// The inputs:

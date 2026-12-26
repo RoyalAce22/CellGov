@@ -64,6 +64,7 @@ hcall:release_io_segment	The release_io_segment hypercall.
 hcall:select_virtual_address_space	The select_virtual_address_space hypercall.
 hcall:send_event_locally	The send_event_locally hypercall.
 hcall:set_dabr	The set_dabr hypercall.
+hcall:set_slb_for_logical_spu	The set_slb_for_logical_spu hypercall.
 hcall:set_spe_interrupt_mask	The set_spe_interrupt_mask hypercall.
 hcall:set_spe_transition_notifier	The set_spe_transition_notifier hypercall.
 hcall:set_virtual_uart_param	The set_virtual_uart_param hypercall.

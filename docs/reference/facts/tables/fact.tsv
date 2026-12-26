@@ -4111,6 +4111,38 @@ lv1.spe.run_timeout_of_a_type_1_spe.8	4.93	lv1	0x31a11c-0x31a18c	disasm	current	
 lv1.spe.run_timeout_of_a_type_1_spe.9	4.93	lv1	0x31a1f0-0x31a200	disasm	current	none	When `DESTRUCT_LOGICAL_SPE_BUSY_BIT` is set, the call function returns `LV1_NO_ENTRY`, marked with bit 0 for r3.
 lv1.spe.run_timeout_other_completion_codes	4.93	lv1	0x316360	disasm	current	none	The SPE module's two other run-timeout completion paths post codes 0 and 1.
 lv1.spe.set_run_timeout_isolation_enable_gate	4.93	lv1	0x31d7e8-0x31d890	disasm	current	none	The logical_spu_set_run_timeout caller check lets partition 1 pass and otherwise requires bit 0 of the repository node sys.lv1.iso_enbl.
+lv1.spe.set_slb_clear_entry	4.93	lv1	0x2fa204-0x2fa210	disasm	current	none	For the operation 1, the method replaces its copies of r6 and r7 with 0 and continues as for the operation 0.
+lv1.spe.set_slb_gate	4.93	lv1	0x31ad64-0x31ad8c	disasm	current	none	The worker of hypercall 62 first calls the gate at 0x31D7D8 with the mask 1, and returns a nonzero status.
+lv1.spe.set_slb_handler_arguments	4.93	lv1	0x31b060-0x31b074	disasm	current	none	The handler of hypercall 62 gives r3 to r7 to the worker at 0x31AD38.
+lv1.spe.set_slb_handler_reply	4.93	lv1	0x31b078-0x31b104	disasm	current	none	The handler of hypercall 62 returns the r3 of its worker, and writes no return slot.
+lv1.spe.set_slb_index_check	4.93	lv1	0x31ad98-0x31ad9c	disasm	current	none	After the operation check, the worker returns `SET_SPE_SLB_INDEX_R3` for an index in r5 above 7, whatever the operation is.
+lv1.spe.set_slb_invalidate_all	4.93	lv1	0x2fa214-0x2fa238	disasm	current	none	For the operation 2, the method fills the 128 bytes at +56 of the record with 0, and invalidates each SLB entry of the physical SPU when the SPE has one.
+lv1.spe.set_slb_invalidate_entry	4.93	lv1	0x2fa184-0x2fa1cc	disasm	current	none	For the operation 3, the method stores 0 in both doublewords of each of the eight entries whose ESID field and class bit are equal to those of r6, and does not test the valid bit.
+lv1.spe.set_slb_invalidate_entry_register	4.93	lv1	0x2fa160-0x2fa180	disasm	current	none	For the operation 3 on an SPE with a physical SPU, the method first writes r6 to SLB_Invalidate_Entry of that SPU.
+lv1.spe.set_slb_kernel_condition	4.93	lv2_kernel	0x80000000000359ac-0x80000000000359d0	disasm	current	none	The kernel invalidates each SLB entry through hypercall 62 when the byte at +1075 of its SPE object is not 0 or when the word at +184 of a global object is at most 0xFF, and otherwise writes the SLB registers of the SPE itself.
+lv1.spe.set_slb_kernel_condition_invalidate_entry	4.93	lv2_kernel	0x8000000000035fa4-0x8000000000035fdc	disasm	current	none	The kernel makes the same test before it invalidates one SLB entry through hypercall 62 or through SLB_Invalidate_Entry.
+lv1.spe.set_slb_kernel_condition_write	4.93	lv2_kernel	0x8000000000035eb4-0x8000000000035fa0	disasm	current	none	The kernel makes the same test before it writes one SLB entry through hypercall 62 or through SLB_Index, SLB_VSID and SLB_ESID.
+lv1.spe.set_slb_kernel_invalidate_all	4.93	lv2_kernel	0x8000000000034b90-0x8000000000034bb0	disasm	current	none	The kernel call of hypercall 62 at this address passes the operation 2 with 0 in r5, r6 and r7.
+lv1.spe.set_slb_kernel_invalidate_entry	4.93	lv2_kernel	0x8000000000034d3c-0x8000000000034d5c	disasm	current	none	The kernel call of hypercall 62 at this address passes the operation 3 with the r4 of its caller in r6 and 0 in r5 and r7.
+lv1.spe.set_slb_kernel_type_2_flag	4.93	lv2_kernel	0x8000000000036334	disasm	current	none	The kernel sets the byte at +1075 of its SPE object to 1 before its type 2 construct.
+lv1.spe.set_slb_kernel_type_2_flag_clear	4.93	lv2_kernel	0x8000000000035c98	disasm	current	none	The kernel stores 0 in the byte at +1075 of its SPE object when it sets the object up, and before a destruct call of the SPE.
+lv1.spe.set_slb_kernel_write	4.93	lv2_kernel	0x8000000000034d08-0x8000000000034d2c	disasm	current	none	The kernel call of hypercall 62 at this address passes the operation 0 with the r4, r5 and r6 of its caller in r5, r6 and r7.
+lv1.spe.set_slb_method_call	4.93	lv1	0x31af8c-0x31afbc	disasm	current	none	The worker gives the method in the TOC slot at r2 - 112, r4, r5 and the address of a copy of r6 and r7 to the lock helper of hypercall 54, and returns the r3 of the method.
+lv1.spe.set_slb_method_slot	4.93	lv1	0x359fc8	disasm	current	none	The TOC slot at r2 - 112 holds the function descriptor of the method at 0x2FA0A0.
+lv1.spe.set_slb_method_status	4.93	lv1	0x2fa138-0x2fa14c	disasm	current	none	The method returns 0 in r3 on each path.
+lv1.spe.set_slb_new_record	4.93	lv1	0x2fc268-0x2fc298	disasm	current	none	The constructor of the SPE record stores 0 at +0, which names the physical SPU, and fills the 128 bytes at +56 with 0.
+lv1.spe.set_slb_object_check	4.93	lv1	0x31aeac-0x31aec8	disasm	current	none	For an id that names no object of the SPE class, the worker returns `SET_SPE_SLB_NO_ENTRY_R3`.
+lv1.spe.set_slb_operation_check	4.93	lv1	0x31ad90-0x31ad94	disasm	current	none	After the gate, the worker returns `SET_SPE_SLB_OPERATION_R3` for an operation in r4 above 3.
+lv1.spe.set_slb_start_call	4.93	lv1	0x316520	disasm	current	none	The SPE scheduler gives a type 1 SPE its physical SPU, and then calls the function at 0x319BF8 with the record of the SPE.
+lv1.spe.set_slb_start_loads_entries	4.93	lv1	0x319c70-0x319cc4	disasm	current	none	The function at 0x319BF8 writes the eight entries of the record to the SLB registers of the physical SPU.
+lv1.spe.set_slb_type_0_check	4.93	lv1	0x31af78-0x31af88	disasm	current	none	For an SPE whose doubleword at +192 is `LOGICAL_SPE_TYPE_0_STATE`, the worker returns `SET_SPE_SLB_NO_ENTRY_R3`.
+lv1.spe.set_slb_type_1_record	4.93	lv1	0x315a18-0x315a34	disasm	current	none	The type 1 worker constructs the record at +224 of the SPE and stores its address at +112 of the SPE.
+lv1.spe.set_slb_type_2_record	4.93	lv1	0x318830-0x31884c	disasm	current	none	The type 2 worker constructs the record at +232 of the SPE and stores its address at +112 of the SPE.
+lv1.spe.set_slb_type_2_start_call	4.93	lv1	0x318e4c-0x318e50	disasm	current	none	The start step of a type 2 SPE calls the function at 0x319BF8 with the record of the SPE.
+lv1.spe.set_slb_type_2_start_reserves	4.93	lv1	0x31913c-0x3191c0	disasm	current	none	The start method at 0x3190BC reserves a physical SPU for a type 2 SPE, and then calls the start step at 0x318DB0.
+lv1.spe.set_slb_write_entry	4.93	lv1	0x2fa120-0x2fa134	disasm	current	none	For the operation 0, the method stores r6 at +56 + 16 x index and r7 at +64 + 16 x index of the record that the doubleword at +112 of the SPE names.
+lv1.spe.set_slb_write_invalidates_old	4.93	lv1	0x2fa1d0-0x2fa200	disasm	current	none	Before it writes the SLB registers of a physical SPU, the method writes the old entry of that index to SLB_Invalidate_Entry when the old entry is valid.
+lv1.spe.set_slb_write_registers	4.93	lv1	0x2fa0c8-0x2fa11c	disasm	current	none	For the operations 0 and 1 on an SPE with a physical SPU, the method also writes the index to SLB_Index, r7 to SLB_VSID and r6 to SLB_ESID of that SPU.
 lv1.spe.set_spe_transition_notifier.1	4.93	lv1	0x2fcde4-0x2fce34	disasm	current	none	The handler of hypercall 64 makes two state checks on the event receive port in r5.
 lv1.spe.set_spe_transition_notifier.2	4.93	lv1	0x2e2538-0x2e2540	disasm	current	none	The port construct stores the port's word at +136.
 lv1.spe.set_spe_transition_notifier.3	4.93	lv1	0x358164	disasm	current	none	The word that the port construct stores at +136 is 0x3298D2.

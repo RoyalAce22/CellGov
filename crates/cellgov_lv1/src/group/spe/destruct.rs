@@ -58,8 +58,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - for an enabled SPE, a status doubleword of 0 in its shadow page;
 /// - the removal of the SPE's transition notifier, when the SPE holds
 ///   one, so that no notifier names the port;
-/// - the removal of the SPE, with its run time limit, its interrupt masks
-///   and its physical SPU, which another SPE can then get;
+/// - the removal of the SPE, with its run time limit, its interrupt masks,
+///   its SLB entries and its physical SPU, which another SPE can then get;
 /// - the release of the SPE's id;
 /// - for each irq outlet of the SPE, lv1's clear of the plug's bit when
 ///   the outlet is connected (see [`raise::clear`]), and the removal of

@@ -1,6 +1,6 @@
 use super::*;
 use crate::group::spe::{
-    id_checks, EnabledSpe, EnabledSpeState, InterruptMask, LogicalSpe, RunTimeout,
+    id_checks, EnabledSpe, EnabledSpeState, InterruptMask, LogicalSpe, RunTimeout, SpeSlbEntry,
 };
 use crate::{
     answered_numbers, EventReceivePort, Hypervisor, IrqStateBitmapKey, IrqStateBitmapRegistration,
@@ -110,7 +110,7 @@ fn the_dispatched_call_removes_the_spe_and_its_outlets_and_releases_their_ids() 
 }
 
 #[test]
-fn the_run_timeout_and_masks_of_another_spe_are_kept_by_a_destruct() {
+fn the_run_timeout_masks_and_slb_entries_of_another_spe_are_kept_by_a_destruct() {
     let mut hv = held();
     let id = boot_spe().id;
     let other = LogicalSpe {
@@ -130,6 +130,20 @@ fn the_run_timeout_and_masks_of_another_spe_are_kept_by_a_destruct() {
         class: 1,
         mask: 2,
     };
+    let other_slb_entry = SpeSlbEntry {
+        spe: other.id,
+        index: 3,
+        esid: 5,
+        vsid: 6,
+    };
+    let slb_entry = SpeSlbEntry {
+        spe: id,
+        index: 3,
+        esid: 0x3800_0000,
+        vsid: 0x400,
+    };
+    hv.apply_change_unchecked(SpeChange::SlbEntrySet(slb_entry).into());
+    hv.apply_change_unchecked(SpeChange::SlbEntrySet(other_slb_entry).into());
     hv.apply_change_unchecked(SpeChange::Constructed(other).into());
     hv.apply_change_unchecked(SpeChange::RunTimeoutSet(other_timeout).into());
     hv.apply_change_unchecked(SpeChange::InterruptMaskSet(other_mask).into());
@@ -154,6 +168,10 @@ fn the_run_timeout_and_masks_of_another_spe_are_kept_by_a_destruct() {
     assert_eq!(
         spe.masks().masks(),
         &std::collections::BTreeMap::from([((other.id, 1), other_mask)])
+    );
+    assert_eq!(
+        spe.slb().entries(),
+        &std::collections::BTreeMap::from([((other.id, 3), other_slb_entry)])
     );
 }
 
