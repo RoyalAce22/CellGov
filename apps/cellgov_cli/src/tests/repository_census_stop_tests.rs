@@ -29,7 +29,7 @@ fn a_pause_of_every_thread_names_each_thread_and_its_decrementer_wake() {
 }
 
 #[test]
-fn a_fault_names_the_hardware_thread_that_faulted() {
+fn a_fault_names_the_hardware_thread_or_the_unit_that_faulted() {
     let fault = FaultKind::Guest(0x0000_0007);
     let at = KernelRunStop::Fault {
         thread: 1,
@@ -49,6 +49,13 @@ fn a_fault_names_the_hardware_thread_that_faulted() {
         stop_text(&nowhere),
         format!("a fault {fault:?} of hardware thread 0")
     );
+    let unit = cellgov_event::UnitId::new(5);
+    for (pc, at) in [(Some(0x40), " at pc 0x0000000000000040"), (None, "")] {
+        assert_eq!(
+            stop_text(&KernelRunStop::UnitFault { unit, fault, pc }),
+            format!("a fault {fault:?} of unit 5{at}, which is no hardware thread")
+        );
+    }
 }
 
 #[test]

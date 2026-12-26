@@ -99,6 +99,17 @@ pub enum KernelRunStop {
         /// The address of the faulting instruction, when the unit named it.
         pc: Option<u64>,
     },
+    /// A unit that is no hardware thread faulted, such as the unit of a
+    /// physical SPU.
+    UnitFault {
+        /// The unit that faulted.
+        unit: UnitId,
+        /// The fault.
+        fault: FaultKind,
+        /// The address of the faulting instruction, when the unit named it.
+        /// For an SPU, it is a local store address.
+        pc: Option<u64>,
+    },
     /// A hardware thread accessed the MMIO of a device. The console
     /// performs the access, and no word that CellGov models answers it.
     DeviceMmio(DeviceMmioAccess),
@@ -641,8 +652,10 @@ fn ppu_unit(rt: &Runtime, id: UnitId) -> Option<&PpuExecutionUnit> {
 }
 
 /// Steps `rt` until it stops, and says why. Each step of the unit of
-/// hardware thread `t` goes into `trails[t]`. A fault stops the run with
-/// the stop that [`fault_stop`] gives.
+/// hardware thread `t` goes into `trails[t]`. A fault of any unit stops the
+/// run:
+/// - [`fault_stop`] gives the stop for a hardware thread;
+/// - [`KernelRunStop::UnitFault`] is the stop for another unit.
 ///
 /// The loop has no bound of its own: the runtime's step cap ends it.
 fn drive(
@@ -661,11 +674,14 @@ fn drive(
         if let (Some(trail), Some(call)) = (trail, hypercall_of(&step.result, rt.steps_taken())) {
             trail.push_hypercall(call);
         }
-        let fault = step
-            .result
-            .fault
-            .zip(thread)
-            .map(|(fault, thread)| fault_stop(rt, firmware, thread, fault, &step.result));
+        let fault = step.result.fault.map(|fault| match thread {
+            Some(thread) => fault_stop(rt, firmware, thread, fault, &step.result),
+            None => KernelRunStop::UnitFault {
+                unit: step.unit,
+                fault,
+                pc: step.result.local_diagnostics.pc,
+            },
+        });
         // The run stops before the commit, so no refused store lands.
         if let Some(access) =
             thread.and_then(|thread| refused_spe_area_access(rt, firmware, thread, &step))

@@ -322,6 +322,16 @@ fn stop_text(stop: &KernelRunStop) -> String {
             fault,
             pc: None,
         } => format!("a fault {fault:?} of hardware thread {thread}"),
+        KernelRunStop::UnitFault { unit, fault, pc } => {
+            let at = match pc {
+                Some(pc) => format!(" at pc 0x{pc:016x}"),
+                None => String::new(),
+            };
+            format!(
+                "a fault {fault:?} of unit {}{at}, which is no hardware thread",
+                unit.raw()
+            )
+        }
         KernelRunStop::DeviceMmio(access) => device_mmio_text(access),
         KernelRunStop::DeviceOwned(access) => device_owned_text(access),
         KernelRunStop::Gpu(access) => gpu_text(access),
