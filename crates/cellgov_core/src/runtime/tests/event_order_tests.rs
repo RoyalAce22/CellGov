@@ -10,6 +10,9 @@ use cellgov_trace::{TraceReader, TraceRecord};
 
 use super::*;
 
+#[path = "segment_landing_tests.rs"]
+mod segment_landing;
+
 const GPU_OUTLET: u64 = 28;
 
 /// The devices of the two disk requests, in the order of their tags. The

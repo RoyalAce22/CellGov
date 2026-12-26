@@ -256,6 +256,7 @@ impl Runtime {
             // queued.
             if !refused {
                 due.extend(self.settle_finished_unit(source, stopped));
+                self.find_segment_commands();
             }
             stopped
         } else {
@@ -362,16 +363,17 @@ impl Runtime {
     /// so the dispatch sees its result. For example, a paused thread whose
     /// decrementer deadline came first is running when the dispatch raises
     /// its plug. The commit's writes already landed, so a waiter whose
-    /// reservation they cleared resumes at this commit's tick.
+    /// reservation they cleared resumes at this commit's tick. An SPE also
+    /// takes, at this tick, a segment command that those writes queued.
     ///
     /// An event stays due while the clock of another runnable unit is before
     /// it. For a display event or the end of a flip timer, CellGov's
-    /// hypervisor then refuses the GPU calls that change the contexts, the
-    /// flips, the flip status words, the labels of the display heads, or the
-    /// settings of the heads that the event reads.
+    /// hypervisor then refuses a GPU call that changes what the event reads or
+    /// writes.
     fn fire_events_before_dispatch(&mut self) -> FiredEvents {
         self.wake_reservation_lost_waiters();
         self.registry.sync_clocks(self.time);
+        self.find_segment_commands();
         self.fire_due_events(self.time)
     }
 

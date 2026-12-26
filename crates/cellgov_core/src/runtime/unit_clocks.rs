@@ -16,16 +16,13 @@
 //! wait for the last pass.
 //!
 //! lv1 gives a part of this order. When a hardware thread enters lv1 for an
-//! interrupt, lv1 first drains the external interrupts. Then it tests the
-//! decrementer, and then its own timer list. So the wake of a paused
-//! thread's decrementer comes after each external interrupt.
+//! interrupt, lv1 drains the external interrupts, then tests the decrementer,
+//! and then its own timer list. So the wake of a paused thread's decrementer
+//! comes after each external interrupt. lv1 keeps a flip timer in that timer
+//! list, and CellGov does not follow lv1 there: a flip timer ends before the
+//! display event, the disk completion and the timer wakes of its tick.
 //!
-//! The end of a flip timer is no external interrupt. lv1 keeps a flip timer
-//! in its own timer list, which it tests after the external interrupts and
-//! the decrementer. CellGov does not follow lv1 there: the timer ends before
-//! the display event, the disk completion and the timer wakes of its tick.
-//!
-//! No source gives these parts, and CellGov chose them:
+//! CellGov chose these parts, and no source gives them:
 //! - The DMA completions come first, because a transfer is no interrupt.
 //! - The external interrupts keep the order of the list among themselves.
 //! - The order also holds for two events that two hardware threads take.
@@ -72,8 +69,8 @@ impl Runtime {
     /// pass rechecks the lowest clock, which a wake can lower. With no
     /// runnable unit, only `cap` bounds firing. A run-stopping refusal
     /// prevents new passes. The pass that meets it also skips each
-    /// remaining segment request step, display event, disk completion and
-    /// timer wake.
+    /// remaining segment request step, display event, disk completion, search
+    /// for a segment command and timer wake.
     /// Restores the runtime's time on return.
     pub(super) fn fire_due_events(&mut self, cap: GuestTicks) -> FiredEvents {
         let now = self.time;
@@ -95,8 +92,11 @@ impl Runtime {
             self.fire_segment_event();
             self.fire_display_event();
             self.fire_storage_completion();
-            // Each call fires one event. The wakes wait for the pass that
-            // leaves none of these events due at this tick.
+            // A transfer or a sector can queue the block that an SPE waits
+            // for. The timer wakes read whether the SPE still waits.
+            self.find_segment_commands();
+            // The segment, display and disk calls fire one event each. The
+            // wakes wait for the pass that leaves none of them due.
             if self.event_before_the_wakes_is_due() {
                 // `fire_timer_wakes` traces the invariant breaks of its pass.
                 // A refusal can make this pass the last one.

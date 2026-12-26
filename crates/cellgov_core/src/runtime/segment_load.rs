@@ -3,8 +3,12 @@
 //!
 //! The hypervisor holds the request and the time of its next step as part of
 //! its SPE state, so a snapshot and the state hash cover them. While the SPE
-//! waits for a block, the request has no next step, and each commit that
-//! applies a batch looks for the command that the kernel queues.
+//! waits for a block, the request has no next step. The runtime then looks
+//! for the next command at each point where memory can start to hold it:
+//! - after the batch of a commit;
+//! - after the system call of a commit, if it makes one;
+//! - after the events of one pass, before the timer wakes;
+//! - after the transfers that the exit of an SPU thread lands.
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
@@ -65,7 +69,6 @@ impl Runtime {
         for interrupt in &answer.interrupted {
             self.interrupt_running_thread(interrupt);
         }
-        self.find_segment_commands();
     }
 
     /// Lands one write of a step. No unit made the write, so each unit that
