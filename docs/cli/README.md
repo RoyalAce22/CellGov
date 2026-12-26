@@ -39,7 +39,8 @@ where the spelling nearer the command wins.
 | [`cellgov dev fuzz`](dev_fuzz.md) | Run a typed interpreter or decoder campaign. |
 | [`cellgov dev ref lv1`](dev_ref_lv1.md) | Inspect LV1 hypercalls and repository nodes. |
 | [`cellgov dev ref lv2`](dev_ref_lv2.md) | Inspect LV2 syscall slots and firmware releases. |
-| [`cellgov dev ref facts`](dev_ref_facts.md) | Look up facts and their sources. |
+| [`cellgov dev ref facts`](dev_ref_facts.md) | Look up, add and change facts and their sources. |
+| [`cellgov dev ref facts tag`](dev_ref_facts_tag.md) | Add a tag that facts can then use. |
 ## `cellgov`
 
 Deterministic PS3 oracle: install a PS3 game, boot it, and diff the result.
