@@ -7,16 +7,17 @@ use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{
     CLOSE_DEVICE, NET_CONTROL, NET_SET_INTERRUPT_MASK, NET_SET_INTERRUPT_STATUS_INDICATOR,
-    NET_START_RX_DMA, OPEN_DEVICE,
+    NET_START_RX_DMA, NET_STOP_RX_DMA, OPEN_DEVICE,
 };
 use cellgov_ps3_abi::lv1::network::{
-    INTERRUPT_MASK_NO_BUS_R3, NET_CONTROL_NO_DEVICE_R3, RX_DMA_START_NO_DEVICE_R3,
+    INTERRUPT_MASK_NO_BUS_R3, NET_CONTROL_NO_DEVICE_R3, RX_DMA_NO_DEVICE_R3,
     STATUS_INDICATOR_BUS_RANGE_R3, STATUS_INDICATOR_NO_DEVICE_R3, STATUS_INDICATOR_SET_R3,
 };
 use cellgov_time::GuestTicks;
 
 /// `LV1_WRONG_STATE` (-11), zero-extended, as each handler builds it for
 /// a state word other than 2: [OFW-4.93 lv1 a:0x3088C8-0x3088D0] for 189,
+/// [OFW-4.93 lv1 a:0x3086B4-0x3086BC] for 190,
 /// [OFW-4.93 lv1 a:0x308300-0x308308] for 191,
 /// [OFW-4.93 lv1 a:0x3080D4-0x3080DC] for 193 and
 /// [OFW-4.93 lv1 a:0x307E38-0x307E40] for `net_control`.
@@ -87,9 +88,10 @@ fn after_a_close_each_network_call_gets_wrong_state_with_r4_to_r10_cleared_and_n
     // code of `net_control` [OFW-4.93 lv1 a:0x307E2C-0x307E40].
     let mut hv = opened_and_closed();
     let closed = hv.clone();
-    let calls: [(u64, &[u64]); 12] = [
+    let calls: [(u64, &[u64]); 13] = [
         (NET_START_RX_DMA, &[1, 0, 0, 0]),
         (NET_START_RX_DMA, &[1, 0, 0, 1]),
+        (NET_STOP_RX_DMA, &[1, 0, 0]),
         (NET_SET_INTERRUPT_STATUS_INDICATOR, &[1, 0, INDICATOR, 0]),
         (
             NET_SET_INTERRUPT_STATUS_INDICATOR,
@@ -117,11 +119,13 @@ fn after_a_close_each_network_call_gets_wrong_state_with_r4_to_r10_cleared_and_n
 #[test]
 fn after_a_close_the_bus_and_device_checks_still_come_first() {
     // Each handler checks the bus and device before the state word.
-    // [OFW-4.93 lv1 a:0x308864-0x308878] [OFW-4.93 lv1 a:0x30829C-0x3082B0]
-    // [OFW-4.93 lv1 a:0x308070-0x308084] [OFW-4.93 lv1 a:0x307DD4-0x307DE8].
+    // [OFW-4.93 lv1 a:0x308864-0x308878] [OFW-4.93 lv1 a:0x308650-0x308664]
+    // [OFW-4.93 lv1 a:0x30829C-0x3082B0] [OFW-4.93 lv1 a:0x308070-0x308084]
+    // [OFW-4.93 lv1 a:0x307DD4-0x307DE8].
     let mut hv = opened_and_closed();
-    let calls: [(u64, &[u64], u64); 5] = [
-        (NET_START_RX_DMA, &[1, 1, 0, 0], RX_DMA_START_NO_DEVICE_R3),
+    let calls: [(u64, &[u64], u64); 6] = [
+        (NET_START_RX_DMA, &[1, 1, 0, 0], RX_DMA_NO_DEVICE_R3),
+        (NET_STOP_RX_DMA, &[1, 1, 0], RX_DMA_NO_DEVICE_R3),
         (
             NET_SET_INTERRUPT_STATUS_INDICATOR,
             &[5, 0, INDICATOR, 0],
@@ -190,6 +194,7 @@ fn before_the_first_open_each_network_call_stays_a_refusal() {
     hv.set_firmware("4.93");
     for (number, registers) in [
         (NET_START_RX_DMA, &[1, 0, 0, 0][..]),
+        (NET_STOP_RX_DMA, &[1, 0, 0][..]),
         (
             NET_SET_INTERRUPT_STATUS_INDICATOR,
             &[1, 0, INDICATOR, 0][..],

@@ -186,6 +186,7 @@ impl NetworkState {
             NetworkChange::WakeListChanged(list, change) => self.wake_addresses.apply(list, change),
             NetworkChange::IpAddressSet(address) => self.ip_address = address,
             NetworkChange::RxDmaStarted(descriptor) => self.rx_dma = Some(descriptor),
+            NetworkChange::RxDmaStopped => self.rx_dma = None,
             NetworkChange::SetUp => self.torn_down = false,
             NetworkChange::TornDown => {
                 self.indicator = None;
@@ -255,6 +256,8 @@ pub enum NetworkChange {
     /// The call started the receive DMA at the descriptor at this bus
     /// address.
     RxDmaStarted(u32),
+    /// The call stopped the receive DMA. No receive DMA runs after it.
+    RxDmaStopped,
     /// lv1's open of the network device ran the device's setup. The setup
     /// stores 2 in the device's state word [OFW-4.93 lv1 a:0x23E1C8-0x23E1D4].
     SetUp,

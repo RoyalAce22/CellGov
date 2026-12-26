@@ -1,78 +1,86 @@
 //! The receive DMA of the network device.
 //!
-//! Facts: `hcall:net_start_rx_dma`,
-//! `topic:lv1.network.receive_dma_start_function`.
+//! Facts: `hcall:net_start_rx_dma`, `hcall:net_stop_rx_dma`,
+//! `topic:lv1.network.receive_dma_start_function`,
+//! `topic:lv1.network.receive_dma_stop_function`.
 
 use crate::lv1::status::{zero_extended, LV1_BUSY, LV1_WRONG_STATE};
 
-/// The handler of hypercall 189 in one firmware's lv1.
+/// The handlers of hypercalls 189 and 190 in one firmware's lv1.
 ///
-/// The handler returns 0 in r4 to r10. A call that passes every check
-/// starts the receive DMA at the low word of r5, and checks no bit of r5.
+/// Each handler returns 0 in r4 to r10. A call of `net_start_rx_dma` that
+/// passes every check starts the receive DMA at the low word of r5, and
+/// checks no bit of r5. `net_stop_rx_dma` reads no input after r4.
 ///
-/// Facts: `hcall:net_start_rx_dma`.
+/// Facts: `hcall:net_start_rx_dma`, `hcall:net_stop_rx_dma`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RxDmaStartHandler {
+pub struct RxDmaHandlers {
     /// The firmware version, such as `"4.93"`.
     pub firmware: &'static str,
     /// The address of the `net_start_rx_dma` handler.
-    pub handler: u32,
+    pub start: u32,
+    /// The address of the `net_stop_rx_dma` handler.
+    pub stop: u32,
 }
 
-/// Each firmware whose lv1 image shows the handler, ascending.
+/// Each firmware whose lv1 image shows the handlers, ascending.
 ///
-/// The address is the entry of hypercall 189 in the live 4.93 hypercall
-/// table ([`crate::lv1::table::LIVE_TABLE_HANDLERS`]).
-pub const RX_DMA_START_HANDLERS: &[RxDmaStartHandler] = &[RxDmaStartHandler {
+/// The addresses are the entries of hypercalls 189 and 190 in the live
+/// 4.93 hypercall table ([`crate::lv1::table::LIVE_TABLE_HANDLERS`]).
+pub const RX_DMA_HANDLERS: &[RxDmaHandlers] = &[RxDmaHandlers {
     firmware: "4.93",
-    handler: 0x3087CC,
+    start: 0x3087CC,
+    stop: 0x3085C8,
 }];
 
-/// The handler of the firmware version `firmware`, or `None` when no lv1
-/// image read shows it.
-pub fn rx_dma_start_handler(firmware: &str) -> Option<&'static RxDmaStartHandler> {
-    RX_DMA_START_HANDLERS
+/// The handlers of the firmware version `firmware`, or `None` when no lv1
+/// image read shows them.
+pub fn rx_dma_handlers(firmware: &str) -> Option<&'static RxDmaHandlers> {
+    RX_DMA_HANDLERS
         .iter()
-        .find(|handler| handler.firmware == firmware)
+        .find(|handlers| handlers.firmware == firmware)
 }
 
-/// The largest bus id that the handler's first check passes, unsigned
-/// [OFW-4.93 lv1 a:0x308864-0x308868].
-pub const RX_DMA_START_BUS_MAX: u64 = 4;
+/// The largest bus id that the first check of each handler passes,
+/// unsigned [OFW-4.93 lv1 a:0x308864-0x308868]
+/// [OFW-4.93 lv1 a:0x308650-0x308654].
+pub const RX_DMA_BUS_MAX: u64 = 4;
 
-/// The bus id of the network device [OFW-4.93 lv1 a:0x30886C-0x308870].
-pub const RX_DMA_START_BUS: u64 = 1;
+/// The bus id of the network device [OFW-4.93 lv1 a:0x30886C-0x308870]
+/// [OFW-4.93 lv1 a:0x308658-0x30865C].
+pub const RX_DMA_BUS: u64 = 1;
 
-/// The device id of the network device on [`RX_DMA_START_BUS`]
-/// [OFW-4.93 lv1 a:0x308874-0x308878].
-pub const RX_DMA_START_DEVICE: u64 = 0;
+/// The device id of the network device on [`RX_DMA_BUS`]
+/// [OFW-4.93 lv1 a:0x308874-0x308878] [OFW-4.93 lv1 a:0x308660-0x308664].
+pub const RX_DMA_DEVICE: u64 = 0;
 
-/// The r3 for a bus id above [`RX_DMA_START_BUS_MAX`]:
+/// The r3 for a bus id above [`RX_DMA_BUS_MAX`]:
 /// `LV1_ILLEGAL_PARAMETER_VALUE` (-17), with r3 marked
-/// [OFW-4.93 lv1 a:0x3089D8-0x3089E4].
-pub const RX_DMA_START_BUS_RANGE_R3: u64 = 0x0000_0001_FFFF_FFEF;
+/// [OFW-4.93 lv1 a:0x3089D8-0x3089E4] [OFW-4.93 lv1 a:0x30879C-0x3087A8].
+pub const RX_DMA_BUS_RANGE_R3: u64 = 0x0000_0001_FFFF_FFEF;
 
-/// The r3 for a bus id other than [`RX_DMA_START_BUS`] that passes the
+/// The r3 for a bus id other than [`RX_DMA_BUS`] that passes the
 /// range check: `LV1_NO_ENTRY` (-6), with r3 marked
-/// [OFW-4.93 lv1 a:0x3089B0-0x3089BC].
-pub const RX_DMA_START_NO_BUS_R3: u64 = 0x0000_0001_FFFF_FFFA;
+/// [OFW-4.93 lv1 a:0x3089B0-0x3089BC] [OFW-4.93 lv1 a:0x308778-0x308784].
+pub const RX_DMA_NO_BUS_R3: u64 = 0x0000_0001_FFFF_FFFA;
 
-/// The r3 for a device id other than [`RX_DMA_START_DEVICE`] on
-/// [`RX_DMA_START_BUS`]: `LV1_NO_ENTRY` (-6), with r4 marked
-/// [OFW-4.93 lv1 a:0x3088FC-0x308908].
-pub const RX_DMA_START_NO_DEVICE_R3: u64 = 0x0000_0002_FFFF_FFFA;
+/// The r3 for a device id other than [`RX_DMA_DEVICE`] on
+/// [`RX_DMA_BUS`]: `LV1_NO_ENTRY` (-6), with r4 marked
+/// [OFW-4.93 lv1 a:0x3088FC-0x308908] [OFW-4.93 lv1 a:0x3086E8-0x3086F4].
+pub const RX_DMA_NO_DEVICE_R3: u64 = 0x0000_0002_FFFF_FFFA;
 
 /// The r3 for a network device whose state word is not 2:
 /// `LV1_WRONG_STATE` (-11), zero-extended
-/// [OFW-4.93 lv1 a:0x3088C8-0x3088D0].
-pub const RX_DMA_START_WRONG_STATE_R3: u64 = zero_extended(LV1_WRONG_STATE);
+/// [OFW-4.93 lv1 a:0x3088C8-0x3088D0] [OFW-4.93 lv1 a:0x3086B4-0x3086BC].
+pub const RX_DMA_WRONG_STATE_R3: u64 = zero_extended(LV1_WRONG_STATE);
 
-/// The r3 for an r6 other than 0: `LV1_ILLEGAL_PARAMETER_VALUE` (-17),
-/// with r6 marked [OFW-4.93 lv1 a:0x308994-0x3089A8].
+/// The r3 of `net_start_rx_dma` for an r6 other than 0:
+/// `LV1_ILLEGAL_PARAMETER_VALUE` (-17), with r6 marked
+/// [OFW-4.93 lv1 a:0x308994-0x3089A8].
 pub const RX_DMA_START_R6_R3: u64 = 0x0000_0008_FFFF_FFEF;
 
-/// The r3 for a call while the receive DMA runs: `LV1_BUSY` (-9),
-/// zero-extended [OFW-4.93 lv1 a:0x242A04-0x242A0C]
+/// The r3 of `net_start_rx_dma` while the receive DMA runs: `LV1_BUSY`
+/// (-9), zero-extended [OFW-4.93 lv1 a:0x242A04-0x242A0C]
 /// [OFW-4.93 lv1 a:0x3089D0].
 pub const RX_DMA_START_BUSY_R3: u64 = zero_extended(LV1_BUSY);
 
@@ -98,28 +106,22 @@ pub const fn descriptor_device_owned(status: u32) -> bool {
     status >> 28 == 10
 }
 
-/// The r3 of the handler's bus and device checks for device `device` of
-/// bus `bus`, or `None` when the network device passes them.
+/// The r3 of the bus and device checks of each handler for device
+/// `device` of bus `bus`, or `None` when the network device passes them.
 ///
 /// The checks run in this order:
-/// 1. a bus id above [`RX_DMA_START_BUS_MAX`] gets
-///    [`RX_DMA_START_BUS_RANGE_R3`];
-/// 2. a bus id other than [`RX_DMA_START_BUS`] gets
-///    [`RX_DMA_START_NO_BUS_R3`];
-/// 3. a device id other than [`RX_DMA_START_DEVICE`] gets
-///    [`RX_DMA_START_NO_DEVICE_R3`].
-pub const fn rx_dma_start_device_r3(bus: u64, device: u64) -> Option<u64> {
-    if bus > RX_DMA_START_BUS_MAX {
-        Some(RX_DMA_START_BUS_RANGE_R3)
-    } else if bus != RX_DMA_START_BUS {
-        Some(RX_DMA_START_NO_BUS_R3)
-    } else if device != RX_DMA_START_DEVICE {
-        Some(RX_DMA_START_NO_DEVICE_R3)
+/// 1. a bus id above [`RX_DMA_BUS_MAX`] gets [`RX_DMA_BUS_RANGE_R3`];
+/// 2. a bus id other than [`RX_DMA_BUS`] gets [`RX_DMA_NO_BUS_R3`];
+/// 3. a device id other than [`RX_DMA_DEVICE`] gets
+///    [`RX_DMA_NO_DEVICE_R3`].
+pub const fn rx_dma_device_r3(bus: u64, device: u64) -> Option<u64> {
+    if bus > RX_DMA_BUS_MAX {
+        Some(RX_DMA_BUS_RANGE_R3)
+    } else if bus != RX_DMA_BUS {
+        Some(RX_DMA_NO_BUS_R3)
+    } else if device != RX_DMA_DEVICE {
+        Some(RX_DMA_NO_DEVICE_R3)
     } else {
         None
     }
 }
-
-#[cfg(test)]
-#[path = "../tests/network_rx_dma_tests.rs"]
-mod tests;

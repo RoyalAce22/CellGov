@@ -1,16 +1,22 @@
-//! Hypercall 189, `net_start_rx_dma`: lv1 starts the network device's
-//! receive DMA.
+//! Hypercalls 189 and 190, `net_start_rx_dma` and `net_stop_rx_dma`: lv1
+//! starts and stops the network device's receive DMA.
 //!
-//! The handler answers the call for the network device; see
+//! The handlers answer the calls for the network device; see
 //! [`cellgov_ps3_abi::lv1::network`]. The device has no link, so the
-//! receive DMA gets no frame, writes no descriptor and raises no interrupt.
+//! receive DMA gets no frame, writes no descriptor and raises no
+//! interrupt.
+//!
+//! lv1 writes no descriptor at a stop, and the model writes none. Linux
+//! `drivers/net/ethernet/toshiba/ps3_gelic_net.h` gives receive
+//! descriptors a forced-end status. No source gives whether the device
+//! stores that status at a stop.
 
 use cellgov_mem::GuestMemory;
-use cellgov_ps3_abi::lv1::call::NET_START_RX_DMA;
+use cellgov_ps3_abi::lv1::call::{NET_START_RX_DMA, NET_STOP_RX_DMA};
 use cellgov_ps3_abi::lv1::network::{
-    descriptor_device_owned, rx_dma_start_device_r3, rx_dma_start_handler, NETWORK_DESCRIPTOR_SIZE,
+    descriptor_device_owned, rx_dma_device_r3, rx_dma_handlers, NETWORK_DESCRIPTOR_SIZE,
     NETWORK_DESCRIPTOR_STATUS_OFFSET, RX_DMA_START_BUSY_R3, RX_DMA_START_R6_R3,
-    RX_DMA_START_WRONG_STATE_R3,
+    RX_DMA_WRONG_STATE_R3,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
@@ -23,28 +29,53 @@ use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
-pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
-    number: NET_START_RX_DMA,
-    name: "net_start_rx_dma",
-    cost: None,
-    handler: |request, input| {
-        start_rx_dma(
-            request,
-            input.firmware,
-            input.groups.device_bus(),
-            input.groups.network(),
-            input.storage,
-        )
+pub(crate) const HYPERCALLS: &[Hypercall] = &[
+    Hypercall {
+        number: NET_START_RX_DMA,
+        name: "net_start_rx_dma",
+        cost: None,
+        handler: |request, input| {
+            start_rx_dma(
+                request,
+                input.firmware,
+                input.groups.device_bus(),
+                input.groups.network(),
+                input.storage,
+            )
+        },
     },
-}];
+    Hypercall {
+        number: NET_STOP_RX_DMA,
+        name: "net_stop_rx_dma",
+        cost: None,
+        handler: |request, input| {
+            stop_rx_dma(
+                request,
+                input.firmware,
+                input.groups.device_bus(),
+                input.groups.network(),
+            )
+        },
+    },
+];
 
-/// The call at a firmware whose handler no lv1 image read shows.
-const UNREAD_FIRMWARE: UnmodelledError =
+/// A start at a firmware whose handler no lv1 image read shows.
+const START_UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("a net_start_rx_dma at a firmware whose lv1 handler is not read");
 
-/// The call before the partition ever opened the network device.
-const DEVICE_NOT_OPEN: UnmodelledError = UnmodelledError::new(
+/// A stop at a firmware whose handler no lv1 image read shows.
+const STOP_UNREAD_FIRMWARE: UnmodelledError =
+    UnmodelledError::new("a net_stop_rx_dma at a firmware whose lv1 handler is not read");
+
+/// A start before the partition ever opened the network device.
+const START_DEVICE_NOT_OPEN: UnmodelledError = UnmodelledError::new(
     "a net_start_rx_dma before the partition opened the network device, whose state word lv1's \
+     init sets",
+);
+
+/// A stop before the partition ever opened the network device.
+const STOP_DEVICE_NOT_OPEN: UnmodelledError = UnmodelledError::new(
+    "a net_stop_rx_dma before the partition opened the network device, whose state word lv1's \
      init sets",
 );
 
@@ -71,10 +102,29 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
+/// The disposition of a call that fails the bus, device or state word
+/// check, or `None` when the call passes all three. A device that the
+/// partition never opened gets the refusal `not_open`.
+fn failed_device_check(
+    request: &HypercallRequest,
+    devices: &DeviceBusState,
+    network: &NetworkState,
+    not_open: UnmodelledError,
+) -> Option<HypercallDisposition> {
+    if let Some(r3) = rx_dma_device_r3(request.r(3), request.r(4)) {
+        return Some(lv1_answer(r3));
+    }
+    match state_word(devices, network) {
+        StateWord::Set => None,
+        StateWord::TornDown => Some(lv1_answer(RX_DMA_WRONG_STATE_R3)),
+        StateWord::Unread => Some(not_open.refusal(request)),
+    }
+}
+
 /// Hypercall 189 starts the receive DMA of device r4 on bus r3 at the descriptor at bus address r5.
 ///
 /// lv1 gives the device only the low word of r5. A torn-down network device gets
-/// [`RX_DMA_START_WRONG_STATE_R3`]. A start while the receive DMA runs gets
+/// [`RX_DMA_WRONG_STATE_R3`]. A start while the receive DMA runs gets
 /// [`RX_DMA_START_BUSY_R3`].
 ///
 /// The model refuses these calls:
@@ -94,16 +144,11 @@ pub(crate) fn start_rx_dma(
     network: &NetworkState,
     storage: &GuestMemory,
 ) -> HypercallDisposition {
-    if firmware.and_then(rx_dma_start_handler).is_none() {
-        return UNREAD_FIRMWARE.refusal(request);
+    if firmware.and_then(rx_dma_handlers).is_none() {
+        return START_UNREAD_FIRMWARE.refusal(request);
     }
-    if let Some(r3) = rx_dma_start_device_r3(request.r(3), request.r(4)) {
-        return lv1_answer(r3);
-    }
-    match state_word(devices, network) {
-        StateWord::Set => {}
-        StateWord::TornDown => return lv1_answer(RX_DMA_START_WRONG_STATE_R3),
-        StateWord::Unread => return DEVICE_NOT_OPEN.refusal(request),
+    if let Some(failure) = failed_device_check(request, devices, network, START_DEVICE_NOT_OPEN) {
+        return failure;
     }
     if request.r(6) != 0 {
         return lv1_answer(RX_DMA_START_R6_R3);
@@ -123,6 +168,33 @@ pub(crate) fn start_rx_dma(
     }
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
     answer.push_change(NetworkChange::RxDmaStarted(descriptor));
+    HypercallDisposition::Answered(answer)
+}
+
+/// Hypercall 190 stops the receive DMA of device r4 on bus r3.
+///
+/// A stop gets 0, whether or not the receive DMA runs. A torn-down network device gets
+/// [`RX_DMA_WRONG_STATE_R3`]. The model refuses these calls:
+/// - a call at an unknown firmware;
+/// - a call for a device that the partition has never opened.
+///
+/// Facts: `hcall:net_stop_rx_dma`, `topic:lv1.network.receive_dma_stop_function`,
+/// `topic:lv1.network.state_word`, `topic:lv1.network.teardown_and_the_reopen`,
+/// `topic:lv1.network.4_93_kernel_s_call_of_net_stop_rx_dma`.
+pub(crate) fn stop_rx_dma(
+    request: &HypercallRequest,
+    firmware: Option<&str>,
+    devices: &DeviceBusState,
+    network: &NetworkState,
+) -> HypercallDisposition {
+    if firmware.and_then(rx_dma_handlers).is_none() {
+        return STOP_UNREAD_FIRMWARE.refusal(request);
+    }
+    if let Some(failure) = failed_device_check(request, devices, network, STOP_DEVICE_NOT_OPEN) {
+        return failure;
+    }
+    let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
+    answer.push_change(NetworkChange::RxDmaStopped);
     HypercallDisposition::Answered(answer)
 }
 
