@@ -130,30 +130,50 @@ fn the_end_of_a_flip_timer_comes_before_the_display_event_and_only_once() {
 
 #[test]
 fn a_display_event_wakes_the_paused_thread_at_its_time() {
-    let mut rt = runtime_with_context(PLUG_BIT);
-    let seen = register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[0])], None);
-    assert!(rt.can_take_another_step());
-    let mut step = rt.step().expect("the pause");
-    rt.commit_step(&mut step).expect("commit");
-    // The unit that ran last holds a reservation on the status doubleword.
-    let line = ReservedLine::containing(BITMAP);
-    rt.reservations_mut().insert_or_replace(step.unit, line);
-    // The event is the only wake source.
-    assert!(rt.can_take_another_step());
-    let woken = rt.step().expect("the step after the wake");
-    let cost = woken.result.consumed_cost.raw();
-    assert_eq!(woken.time_after.raw(), FIRST.raw() + cost);
-    assert_eq!(next_event(&rt), Some(FIRST.raw() + PERIOD));
-    assert_eq!(seen.borrow().interrupts, 1);
-    let status = ByteRange::new(GuestAddr::new(BITMAP), 8).expect("the status doubleword");
-    let landed = rt.memory.read(status).expect("the status bytes");
-    assert_eq!(landed.as_ref(), PLUG_BIT.to_be_bytes());
-    assert!(!rt.reservations().is_held_by(step.unit));
-    // The write is the hypervisor's: no unit made it.
-    let writers: Vec<_> = (rt.observations().host_writes.iter())
-        .map(|write| (write.writer, write.range.start().raw()))
-        .collect();
-    assert_eq!(writers, [(HostWriter::Hypervisor, BITMAP)]);
+    // The decrementer ends no mode 1 pause. The raise of the event sends the
+    // paused thread an interprocessor interrupt
+    // [OFW-4.93 lv1 a:0x2C6680-0x2C66DC], whose entry sets the byte at +1830
+    // for a negative decrementer [OFW-4.93 lv1 a:0x2C632C-0x2C6374]. The
+    // `hrfid` return from the pause then leaves GT in CR0
+    // [OFW-4.93 lv1 a:0x104C] and writes DEC = 0
+    // [OFW-4.93 lv1 a:0x1094-0x109C].
+    // Each row: the decrementer that the thread reaches in the pause, the
+    // decrementer writes, and CR0 after the pause.
+    let rows = [
+        (0x7FFF_FFFF, vec![], CompareResult::Equal),
+        (0x8000_0000, vec![(0, FIRST.raw())], CompareResult::Greater),
+    ];
+    for (decrementer, writes, cr0) in rows {
+        let row = format!("decrementer {decrementer:#x}");
+        let mut rt = runtime_with_context(PLUG_BIT);
+        let seen = register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[1])], None);
+        assert!(rt.can_take_another_step(), "{row}");
+        let mut step = rt.step().expect("the pause");
+        rt.commit_step(&mut step).expect("commit");
+        seen.borrow_mut().decrementer = decrementer;
+        // The unit that ran last holds a reservation on the status doubleword.
+        let line = ReservedLine::containing(BITMAP);
+        rt.reservations_mut().insert_or_replace(step.unit, line);
+        // The event is the only wake source.
+        assert!(rt.can_take_another_step(), "{row}");
+        let woken = rt.step().expect("the step after the wake");
+        let cost = woken.result.consumed_cost.raw();
+        assert_eq!(woken.time_after.raw(), FIRST.raw() + cost, "{row}");
+        assert_eq!(next_event(&rt), Some(FIRST.raw() + PERIOD), "{row}");
+        let seen = seen.borrow();
+        assert_eq!(seen.interrupts, 1, "{row}");
+        assert_eq!(seen.decrementer_writes, writes, "{row}");
+        assert_eq!(seen.compare_fields[1], Some(hrfid_fields(cr0)), "{row}");
+        let status = ByteRange::new(GuestAddr::new(BITMAP), 8).expect("the status doubleword");
+        let landed = rt.memory.read(status).expect("the status bytes");
+        assert_eq!(landed.as_ref(), PLUG_BIT.to_be_bytes(), "{row}");
+        assert!(!rt.reservations().is_held_by(step.unit), "{row}");
+        // The write is the hypervisor's: no unit made it.
+        let writers: Vec<_> = (rt.observations().host_writes.iter())
+            .map(|write| (write.writer, write.range.start().raw()))
+            .collect();
+        assert_eq!(writers, [(HostWriter::Hypervisor, BITMAP)], "{row}");
+    }
 }
 
 /// [OFW-4.93 lv1 a:0x224CA4-0x224CB0] stores the time base of the interrupt.

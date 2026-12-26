@@ -132,10 +132,18 @@ fn a_high_line_raises_its_bound_outlet_and_wakes_the_paused_plug_thread() {
             rt.route_register_line(base, INTERRUPT);
         }
         bind(&mut rt, INTERRUPT, OUTLET, THREAD_1_PLUG);
-        let thread_1 = register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[0])], None);
+        // A negative decrementer ends a mode 0 pause at once, so the thread
+        // pauses in mode 1 [OFW-4.93 lv1 a:0x2C6924-0x2C692C].
+        let thread_1 = register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[1])], None);
+        thread_1.borrow_mut().decrementer = 0x8000_0000;
         assert_eq!(run_to_error(&mut rt), StepError::NoRunnableUnit, "{row}");
         let seen = thread_1.borrow();
         assert_eq!(seen.interrupts, 1, "{row}");
+        // The wake finds the decrementer negative, so the `hrfid` return
+        // from the pause writes DEC = 0 [OFW-4.93 lv1 a:0x102C-0x1050]
+        // [OFW-4.93 lv1 a:0x1094-0x109C], at the tick that ends the pause's
+        // step.
+        assert_eq!(seen.decrementer_writes, vec![(0, 1)], "{row}");
         assert_eq!(
             seen.writes.len(),
             3,

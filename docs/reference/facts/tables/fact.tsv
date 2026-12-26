@@ -2243,7 +2243,7 @@ lv1.dispatch.decrementer_wake.2	4.93	lv1	0x2c6264-0x2c629c	disasm	current	none	l
 lv1.dispatch.decrementer_wake.3	4.93	lv1	0x2c5cc8-0x2c5d3c	disasm	current	none	When the timer fires with the pause flag set, lv1 takes the PPE lock, sets the byte at +1830, clears the pause flag and runs the wake list.
 lv1.dispatch.decrementer_wake.4	4.93	lv1	0x2eb6f8	disasm	current	none	The `pause` handler sets r31 to 0 before it calls the pause step.
 lv1.dispatch.decrementer_wake.5	4.93	lv1	0x2eb76c	disasm	current	none	The `pause` handler returns r31 as r3.
-lv1.dispatch.decrementer_wake.6	4.93	lv1	0x2c425c-0x2c4274	disasm	current	none	On the return, with the byte at +1830 set, lv1 clears the byte and writes DEC = 0.
+lv1.dispatch.decrementer_wake.6	4.93	lv1	0x2c425c-0x2c4274	disasm	current	none	On the `rfid` return at 0x2C4280, with the byte at +1830 set, lv1 clears the byte and writes DEC = 0.
 lv1.dispatch.decrementer_wake.7	4.93	lv1	0x2c6374	disasm	current	none	lv1's common interrupt work holds a setter of the byte at +1830.
 lv1.dispatch.decrementer_wake.8	none	none	none	document	current	none	A suspended PPE thread resumes on a decrementer interrupt when TSCR enables that wake for the thread.
 lv1.dispatch.device_interrupt.1	4.93	lv1	0x2c2e84-0x2c2ebc	disasm	current	none	lv1's external interrupt handler drains the thread's interrupt pending port.
@@ -2282,6 +2282,8 @@ lv1.dispatch.hrfid_return.4	4.93	lv1	0x104c-0x1050	disasm	current	none	The `hrfi
 lv1.dispatch.hrfid_return.5	4.93	lv1	0x1070-0x1074	disasm	current	none	The `hrfid` return writes HSRR0 and HSRR1.
 lv1.dispatch.hrfid_return.6	4.93	lv1	0xf9c	disasm	current	none	The vector compares `MSR[PR]` with 1, signed, in CR1.
 lv1.dispatch.hrfid_return.7	none	none	none	capture	current	none	The reference console shows the registers that the `hrfid` return leaves for a problem-state caller.
+lv1.dispatch.hrfid_return.cr0_with_decrementer_byte	4.93	lv1	0x102c-0x10a0	disasm	current	none	With the byte at +1830 set, the `hrfid` return leaves GT in CR0: no word after its compare of the byte with 0 writes a CR field, also in the function at 0x1094.
+lv1.dispatch.hrfid_return.decrementer_byte	4.93	lv1	0x102c-0x109c	disasm	current	none	With the byte at +1830 set, the `hrfid` return calls the function at 0x1094, which clears the byte and writes DEC = 0.
 lv1.dispatch.hypercall_table_sites.1	1.94	lv1	0x2d8dec	disasm	current	none	At 1.94, `set_lv1_hvcall_table` loads the table base from the doubleword at TOC - 0x1540.
 lv1.dispatch.hypercall_table_sites.2	1.94	lv1	0x38cdb0-0x38cdb4	disasm	current	none	That doubleword holds the 1.94 `table_base` of `HYPERCALL_TABLE_SITES`.
 lv1.dispatch.hypercall_table_sites.3	1.94	lv1	0x9f4-0x9fc	disasm	current	none	The 1.94 vector loads the TOC address 0x38E2F0.
@@ -2289,6 +2291,9 @@ lv1.dispatch.interprocessor_interrupt.1	4.93	lv1	0x2c663c-0x2c6650	disasm	curren
 lv1.dispatch.interprocessor_interrupt.2	none	none	none	document	current	none	In hypervisor state, a thread takes a direct external interrupt only with MSR\[EE\] = 1.
 lv1.dispatch.interprocessor_interrupt.3	none	none	none	document	current	none	With LPCR\[LPES0\] = 0, a thread outside hypervisor state takes a direct external interrupt whatever its MSR\[EE\].
 lv1.dispatch.interprocessor_interrupt.4	none	none	none	document	current	none	The IIC merges a second store to a thread's interrupt generation port into the pending interrupt of that port when both have the same priority.
+lv1.dispatch.interprocessor_interrupt.decrementer_vector_target	4.93	lv1	0x900-0x934	disasm	current	none	The decrementer interrupt vector branches to the same stored target as the external interrupt vector.
+lv1.dispatch.interprocessor_interrupt.entry_inside_lv1	4.93	lv1	0x2660-0x26ec	disasm	current	none	The external interrupt entry at 0x2660 calls the same decrementer step, 0x2C62D0, as the handler of a thread in the partition.
+lv1.dispatch.interprocessor_interrupt.vector_inside_lv1	4.93	lv1	0x19e0-0x19e8	disasm	current	none	As lv1's external interrupt handler enters lv1's own code, it makes 0x2660 the target of the external interrupt vector.
 lv1.dispatch.lr_of_the_hrfid_return.1	4.93	lv1	0x1050	disasm	current	none	The `bnel` at this address writes LR, and no later instruction of the return writes it.
 lv1.dispatch.lr_of_the_hrfid_return.2	none	lv1	none	disasm	current	none	The 3.15, 3.41 and 3.70 returns hold the same `bnel`.
 lv1.dispatch.lr_of_the_hrfid_return.3	none	none	none	capture	current	none	The reference console shows `HRFID_LR` in LR after each call that returns through `hrfid`.
@@ -3212,6 +3217,8 @@ lv1.interrupt.pause_step.5	4.93	lv1	0x2c6960-0x2c696c	disasm	current	none	When t
 lv1.interrupt.pause_step.6	4.93	lv1	0x2c6970-0x2c69cc	disasm	current	none	The step then runs the pause list at +1816 when the flag was 0.
 lv1.interrupt.pause_step.7	4.93	lv1	0x2c69d0-0x2c69f0	disasm	current	none	The step then releases the lock.
 lv1.interrupt.pause_step.8	4.93	lv1	0x2c6aec	disasm	current	none	The wake check at 0x2C6AEC clears the pause flag when a status shadow doubleword, ANDed with its mask doubleword, is nonzero.
+lv1.interrupt.pause_step.handler_window	4.93	lv1	0x2eb678-0x2eb704	disasm	current	none	The `pause` handler sets and then clears `MSR[EE]` before it calls the pause step.
+lv1.interrupt.pause_step.wait_loop_window	4.93	lv1	0x10a4-0x118c	disasm	current	none	While the byte at +1825 is set and the byte at +1826 is clear, the loop at 0x10A4 sets and then clears `MSR[EE]` on each pass.
 lv1.interrupt.plug_map.first_clear_bit	4.93	lv2_kernel	0x8000000000007ae0-0x8000000000007b08	disasm	current	none	The kernel takes and sets the first clear bit, most significant bit first, in the plug map at +0xE0 of the thread record.
 lv1.interrupt.plug_raise_target_context_field	4.93	lv1	0x2c663c-0x2c664c	disasm	current	none	The plug raise compares thread context fields at +1576 to distinguish its caller from a remote target.
 lv1.interrupt.plug_s_status_bit.1	4.93	lv1	0x2c37c0-0x2c37d8	disasm	current	none	The clear function clears the plug's bit in the status shadow at +1696 of the thread's lv1 context. It then stores the shadow doubleword in the status doubleword that +1728 of the context names.

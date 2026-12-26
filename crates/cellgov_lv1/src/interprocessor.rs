@@ -8,9 +8,12 @@
 //! see [`cellgov_ps3_abi::lv1::interrupt_mask`].
 //!
 //! lv1 sends the interrupt also to a thread that is in lv1 itself. The
-//! interrupt then waits until the thread's return to the partition.
+//! interrupt then waits until lv1 sets `MSR[EE]` on that thread, as the
+//! wait loop of a `pause` does, or until the thread's return to the
+//! partition.
 //!
-//! Facts: `topic:lv1.dispatch.interprocessor_interrupt`.
+//! Facts: `topic:lv1.dispatch.interprocessor_interrupt`,
+//! `lv1.interrupt.pause_step.wait_loop_window`.
 
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_EE, MSR_HV};
@@ -24,7 +27,7 @@ use crate::group::interrupt::InterruptGroupState;
 use crate::return_path::external_raise;
 
 /// The registers that lv1's external interrupt handler reads of a
-/// running PPE hardware thread.
+/// running PPE hardware thread, or of one that a `pause` holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RunningThread {
     /// The address of the next instruction that the thread runs in the
@@ -38,7 +41,10 @@ pub struct RunningThread {
 }
 
 /// The registers of each PPE hardware thread, by thread, or `None` for a
-/// thread whose unit does not run.
+/// thread that neither runs nor stands in a `pause`.
+///
+/// A paused thread's slot gives the decrementer that its wake tests. The
+/// model signals no paused thread, so its PC and MSR reach no handler.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RunningThreads(pub [Option<RunningThread>; THREADS_PER_LOGICAL_PPE as usize]);
 

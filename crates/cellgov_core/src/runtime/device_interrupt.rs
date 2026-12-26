@@ -47,7 +47,8 @@ impl Runtime {
             tick: self.time,
         };
         let msrs = saved_msrs(&self.registry);
-        let running = running_threads(&self.registry, self.time, self.time_base);
+        let paused = self.hypervisor.groups().interrupt().paused();
+        let running = running_threads(&self.registry, paused, self.time, self.time_base);
         let storage = resolve_space_memory(&self.memory, &self.spaces, AddressSpaceId::BOOT);
         match self
             .hypervisor

@@ -103,9 +103,11 @@ pub struct ThreadResume {
     pub thread: u8,
     /// The external interrupt of its return, or `None`.
     pub external: Option<ExternalRaise>,
-    /// Whether the return writes DEC = 0. lv1's return writes it when the
-    /// byte at +1830 of the thread's context is set, and then clears the
-    /// byte [OFW-4.93 lv1 a:0x2C425C-0x2C4274].
+    /// Whether the return writes DEC = 0. When the byte at +1830 of the
+    /// thread's context is set, lv1's `hrfid` return clears the byte and
+    /// writes DEC = 0.
+    ///
+    /// Facts: `lv1.dispatch.hrfid_return.decrementer_byte`.
     pub clears_decrementer: bool,
 }
 

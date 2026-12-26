@@ -170,7 +170,8 @@ impl Hypervisor {
     ///
     /// No thread gives running registers, so a call that sends a running
     /// thread an interprocessor interrupt is a refusal; see
-    /// [`Self::dispatch_signalling`]. The caller takes a page table load.
+    /// [`Self::dispatch_signalling`]. A paused thread that the call wakes
+    /// keeps its decrementer. The caller takes a page table load.
     pub fn dispatch_returning(
         &mut self,
         request: &HypercallRequest,
@@ -187,8 +188,8 @@ impl Hypervisor {
     }
 
     /// The disposition of `request`, as [`Self::dispatch_returning`] gives
-    /// it, where `running` gives the registers of each running thread and
-    /// `caller` tells whether the caller takes a page table load.
+    /// it, where `running` gives the registers of each running or paused
+    /// thread and `caller` tells whether the caller takes a page table load.
     ///
     /// An answer also carries the external interrupt that lv1's handler
     /// raises for each running thread that the call sends an
@@ -374,7 +375,7 @@ impl Hypervisor {
     /// Runs lv1's event for the request line of `device` on the irq outlet
     /// bound to its interrupt id, and returns what the runtime applies.
     /// `storage` holds the bitmaps, `msrs` gives each thread's saved MSR,
-    /// and `running` gives the registers of each running thread.
+    /// and `running` gives the registers of each running or paused thread.
     ///
     /// The answer is `None`, and the state does not change, when the event
     /// changes nothing. Otherwise the event's changes apply to the

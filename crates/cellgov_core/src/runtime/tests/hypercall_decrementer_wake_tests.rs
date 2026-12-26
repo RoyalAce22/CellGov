@@ -10,14 +10,14 @@ use cellgov_ps3_abi::lv1::call::{PAUSE, SEND_EVENT_LOCALLY};
 use cellgov_ps3_abi::lv1::interrupt::IRQ_MASK_OFFSET;
 
 use super::{
-    call, register, run, runtime, setup, spawn, Step, BITMAP, EE_OFF_MSR, KERNEL_MSR, PLUG_BIT,
-    PORT, SEND_SC, STEP_CAP,
+    call, hrfid_fields, register, run, runtime, setup, spawn, CompareResult, Step, AFTER_PAUSE,
+    BITMAP, EE_OFF_MSR, KERNEL_MSR, PLUG_BIT, PORT, SEND_SC, STEP_CAP,
 };
 
 #[test]
-fn a_decrementer_wake_writes_dec_0_at_its_deadline() {
-    // lv1's return writes DEC = 0 after a timer wake
-    // [OFW-4.93 lv1 a:0x2C425C-0x2C4274], whose timer sets the byte that the
+fn a_decrementer_wake_gives_dec_0_at_its_deadline_and_cr0_gt() {
+    // lv1's `hrfid` return writes DEC = 0 after a timer wake
+    // [OFW-4.93 lv1 a:0x1094-0x109C], whose timer sets the byte that the
     // return tests [OFW-4.93 lv1 a:0x2C5D2C]. The only thread pauses at tick
     // 4, so the run moves guest time to the deadline at tick 50.
     let mut rt = runtime(PLUG_BIT);
@@ -29,6 +29,12 @@ fn a_decrementer_wake_writes_dec_0_at_its_deadline() {
     let thread_1 = thread_1.borrow();
     assert_eq!(thread_1.decrementer_writes, vec![(0, 50)]);
     assert_eq!(thread_1.interrupts, 0);
+    // The nonzero byte leaves GT in the return's compare with 0
+    // [OFW-4.93 lv1 a:0x104C].
+    assert_eq!(
+        thread_1.compare_fields.get(AFTER_PAUSE),
+        Some(&Some(hrfid_fields(CompareResult::Greater)))
+    );
 }
 
 #[test]

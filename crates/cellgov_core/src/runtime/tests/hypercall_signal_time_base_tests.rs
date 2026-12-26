@@ -6,7 +6,7 @@ use std::rc::Rc;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
-use cellgov_lv1::RunningThreads;
+use cellgov_lv1::{PausedThreadState, RunningThreads};
 use cellgov_ps3_abi::lv1::call::{
     CONFIGURE_IRQ_STATE_BITMAP, CONNECT_IRQ_PLUG_EXT, CONSTRUCT_EVENT_RECEIVE_PORT,
     SEND_EVENT_LOCALLY,
@@ -32,7 +32,12 @@ fn a_thread_reads_its_decrementer_at_the_run_s_time_base_where_that_one_is_later
     let (registry, _) = registry();
     let at_run_time_base = registers_at(RUN_TIME_BASE as u32);
     assert_eq!(
-        running_threads(&registry, GuestTicks::new(CALL_TICK), RUN_TIME_BASE),
+        running_threads(
+            &registry,
+            &PausedThreadState::default(),
+            GuestTicks::new(CALL_TICK),
+            RUN_TIME_BASE
+        ),
         RunningThreads([at_run_time_base, at_run_time_base])
     );
 }

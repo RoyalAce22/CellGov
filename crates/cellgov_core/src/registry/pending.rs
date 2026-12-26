@@ -6,7 +6,7 @@
 //! the unit's `ExecutionContext` at the start of its next step.
 
 use cellgov_event::UnitId;
-use cellgov_exec::{CompareFields, ResumeKind};
+use cellgov_exec::{CompareFields, CompareResult, ResumeKind};
 
 use super::UnitRegistry;
 
@@ -99,6 +99,20 @@ impl UnitRegistry {
             return;
         }
         self.pending_compare_fields.insert(id, fields);
+    }
+
+    /// Queue CR0 for the next step of `id`, and keep the other queued CR
+    /// fields. Unknown-id policy matches [`Self::push_receive`].
+    pub fn set_compare_cr0(&mut self, id: UnitId, result: CompareResult) {
+        if !self.units.contains_key(&id) {
+            debug_assert!(
+                false,
+                "set_compare_cr0 for unknown UnitId {id:?} \
+                 (would leak into pending_compare_fields)"
+            );
+            return;
+        }
+        self.pending_compare_fields.entry(id).or_default().0[0] = Some(result);
     }
 
     /// Drains the pending CR fields for `id`, if present.

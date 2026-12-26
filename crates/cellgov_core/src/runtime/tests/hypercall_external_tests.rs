@@ -12,8 +12,9 @@ use std::rc::Rc;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{
-    BoundaryRegisters, ExecutionContext, ExecutionStepResult, ExecutionUnit, ExternalRaiser,
-    InterruptRecord, LocalDiagnostics, SaveRestore, UnitStatus, YieldReason,
+    BoundaryRegisters, CompareFields, CompareResult, ExecutionContext, ExecutionStepResult,
+    ExecutionUnit, ExternalRaiser, InterruptRecord, LocalDiagnostics, SaveRestore, UnitStatus,
+    YieldReason,
 };
 use cellgov_lv1::HypercallRefusal;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -90,6 +91,10 @@ const EE_OFF_MSR: u64 = KERNEL_MSR & !MSR_EE;
 
 const STEP_CAP: usize = 200;
 
+/// The index, in step order, of the step after a `pause` that follows
+/// [`setup`]: the three setup calls and the `pause` come first.
+const AFTER_PAUSE: usize = 4;
+
 /// lv1's raise enters 0x500 [OFW-4.93 lv1 a:0x2C3DB8] with bits 48 to 63
 /// of the saved MSR cleared and SF set [OFW-4.93 lv1 a:0x18FC-0x1914].
 const VECTOR: u64 = 0x500;
@@ -117,6 +122,8 @@ enum Step {
 struct Seen {
     /// The register writes of each step, in step order.
     writes: Vec<Vec<(u8, u64)>>,
+    /// The CR fields that each step takes, in step order.
+    compare_fields: Vec<Option<CompareFields>>,
     external: bool,
     /// The raiser of each direct external exception, in raise order.
     raisers: Vec<ExternalRaiser>,
@@ -147,6 +154,19 @@ impl Seen {
 }
 
 type Shared = Rc<RefCell<Seen>>;
+
+/// The CR fields of a supervisor thread's `hrfid` return with `cr0`.
+///
+/// CR1 compares `MSR[PR]` with 1 [OFW-4.93 lv1 a:0x0F9C]. CR7 holds the
+/// last compare of a call that the return makes
+/// [OFW-4.93 lv1 a:0x1240-0x132C].
+fn hrfid_fields(cr0: CompareResult) -> CompareFields {
+    let mut cr = [None; 8];
+    cr[0] = Some(cr0);
+    cr[1] = Some(CompareResult::Less);
+    cr[7] = Some(CompareResult::Greater);
+    CompareFields(cr)
+}
 
 /// A PPE hardware thread with supervisor registers that runs a script.
 /// It takes a raised external exception ahead of its next step, as the
@@ -262,6 +282,7 @@ impl ExecutionUnit for Thread {
     ) -> ExecutionStepResult {
         let mut seen = self.seen.borrow_mut();
         seen.writes.push(ctx.register_writes().to_vec());
+        seen.compare_fields.push(ctx.compare_fields());
         if seen.external {
             seen.interrupts += 1;
             let cause = match seen.raisers.last() {

@@ -21,7 +21,7 @@ use crate::group::interrupt::bitmap::IrqStateBitmapKey;
 use crate::group::interrupt::raise::unmasked;
 use crate::group::interrupt::{InterruptChange, InterruptGroupState};
 use crate::group::state::{GroupStates, StateChange};
-use crate::interprocessor::{handler_raise, RunningThreads};
+use crate::interprocessor::{clears_decrementer, handler_raise, RunningThreads};
 use crate::request::HypercallRequest;
 use crate::return_path::{external_raise, ExternalRaise, SavedMsrs};
 
@@ -178,7 +178,7 @@ pub(crate) fn wake_returns(
             .map(|&thread| ThreadResume {
                 thread,
                 external: None,
-                clears_decrementer: false,
+                clears_decrementer: resume_clears_decrementer(running, thread),
             })
             .collect();
         return Ok((resumed, Vec::new()));
@@ -204,8 +204,26 @@ struct ReturnTest<'a> {
     storage: &'a GuestMemory,
     /// The saved MSR of each thread.
     msrs: &'a SavedMsrs,
-    /// The registers of each running thread.
+    /// The registers of each running or paused thread.
     running: &'a RunningThreads,
+}
+
+/// Whether the return from `pause` of the woken thread `thread` writes
+/// DEC = 0, as it does for a negative decrementer.
+///
+/// lv1 wakes the thread and then sends it an interprocessor interrupt,
+/// whose entry tests the decrementer. A thread with no slot in `running`
+/// keeps its decrementer.
+///
+/// Facts: `topic:lv1.dispatch.interprocessor_interrupt`, `lv1.interrupt.raise_function.5`,
+/// `lv1.did_update_interrupt_mask.raise_also_signals_a_paused_thread`,
+/// `lv1.interrupt.did_update_interrupt_mask.10`, `lv1.interrupt.did_update_interrupt_mask.12`,
+/// `lv1.interrupt.pause_step.wait_loop_window`, `lv1.interrupt.pause_step.3`,
+/// `lv1.dispatch.hrfid_return.decrementer_byte`.
+fn resume_clears_decrementer(running: &RunningThreads, thread: u8) -> bool {
+    running
+        .of(thread)
+        .is_some_and(|registers| clears_decrementer(registers.decrementer))
 }
 
 impl ReturnTest<'_> {
@@ -225,11 +243,7 @@ impl ReturnTest<'_> {
     }
 
     /// The interrupt of the return of `caller`, and the [`ThreadResume`]
-    /// of each thread in `woken`.
-    ///
-    /// A raise that wakes a thread sets no byte at +1830, so its resume
-    /// writes no DEC. For a paused thread, CellGov does not model the byte's
-    /// setter in lv1's common interrupt work [OFW-4.93 lv1 a:0x2C6374].
+    /// of each thread in `woken`; see [`resume_clears_decrementer`].
     fn deliveries(
         &self,
         caller: Option<u8>,
@@ -246,7 +260,7 @@ impl ReturnTest<'_> {
                 Ok(ThreadResume {
                     thread,
                     external,
-                    clears_decrementer: false,
+                    clears_decrementer: resume_clears_decrementer(self.running, thread),
                 })
             })
             .collect::<Result<Vec<_>, UnmodelledError>>()?;

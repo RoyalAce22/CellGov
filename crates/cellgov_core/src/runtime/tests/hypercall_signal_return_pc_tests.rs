@@ -7,7 +7,7 @@ use cellgov_exec::{
     BoundaryRegisters, ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus,
     YieldReason,
 };
-use cellgov_lv1::RunningThreads;
+use cellgov_lv1::{PausedThreadState, RunningThreads};
 use cellgov_time::{Budget, GuestTicks, InstructionCost};
 
 use super::{registers, running_threads, DEC_AT_ZERO, EE_CLEAR_MSR, TARGET_PC};
@@ -54,12 +54,22 @@ fn a_thread_that_holds_a_syscall_return_and_gives_no_srr0_gives_no_registers() {
     let mut registry = UnitRegistry::new();
     let id = registry.register_with(|id| NoSrr0 { id });
     assert_eq!(
-        running_threads(&registry, GuestTicks::ZERO, 0),
+        running_threads(
+            &registry,
+            &PausedThreadState::default(),
+            GuestTicks::ZERO,
+            0
+        ),
         RunningThreads([None, registers()])
     );
     registry.set_syscall_return(id, 0);
     assert_eq!(
-        running_threads(&registry, GuestTicks::ZERO, 0),
+        running_threads(
+            &registry,
+            &PausedThreadState::default(),
+            GuestTicks::ZERO,
+            0
+        ),
         RunningThreads([None, None])
     );
 }

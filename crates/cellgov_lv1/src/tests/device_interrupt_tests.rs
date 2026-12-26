@@ -37,30 +37,54 @@ fn shadow_raised() -> StateChange {
 
 #[test]
 fn a_high_line_sets_the_pending_byte_raises_the_plug_bit_and_wakes_the_paused_thread() {
-    let groups = bound(&[connected(), paused()]);
-    let msrs = SavedMsrs([None, Some(KERNEL_MSR)]);
-    let event = entry(
-        &device(Line::High),
-        &groups,
-        &storage(PLUG_BIT),
-        &msrs,
-        &RunningThreads::default(),
-    );
-    let answer = DeviceInterruptAnswer {
-        effects: vec![status_write()],
-        resumed: vec![ThreadResume {
-            thread: 1,
-            external: Some(DELIVERY),
-            clears_decrementer: false,
-        }],
-        interrupted: vec![],
-    };
-    let changes = vec![
-        InterruptChange::EventPending(OUTLET).into(),
-        shadow_raised(),
-        InterruptChange::ThreadWoken(1).into(),
+    // A firmware whose logical PPE id no table gives makes no shadow test on
+    // the return. The decrementer's step reads no such id.
+    //
+    // A return that writes DEC = 0 leaves GT in CR0
+    // [OFW-4.93 lv1 a:0x102C-0x107C].
+    let gt = Some(crate::Compare::Greater);
+    let rows = [
+        (Some("4.93"), 0x7FFF_FFFF, Some(DELIVERY), false, None),
+        (Some("4.93"), 0x8000_0000, Some(DELIVERY), true, gt),
+        (None, 0x7FFF_FFFF, None, false, None),
+        (None, 0x8000_0000, None, true, gt),
     ];
-    assert_eq!(event, Ok(Some((answer, changes))));
+    for (firmware, decrementer, external, clears_decrementer, cr0) in rows {
+        let paused_registers = RunningThread {
+            pc: 0x8000_0000_0000_1000,
+            msr: KERNEL_MSR,
+            decrementer,
+        };
+        let event = device_entry(
+            &device(Line::High),
+            firmware,
+            &bound(&[connected(), paused()]),
+            &storage(PLUG_BIT),
+            &SavedMsrs([None, Some(KERNEL_MSR)]),
+            &RunningThreads([None, Some(paused_registers)]),
+        );
+        let resume = ThreadResume {
+            thread: 1,
+            external,
+            clears_decrementer,
+        };
+        assert_eq!(resume.cr0(), cr0, "decrementer {decrementer:#x}");
+        let answer = DeviceInterruptAnswer {
+            effects: vec![status_write()],
+            resumed: vec![resume],
+            interrupted: vec![],
+        };
+        let changes = vec![
+            InterruptChange::EventPending(OUTLET).into(),
+            shadow_raised(),
+            InterruptChange::ThreadWoken(1).into(),
+        ];
+        assert_eq!(
+            event,
+            Ok(Some((answer, changes))),
+            "{firmware:?} decrementer {decrementer:#x}"
+        );
+    }
 }
 
 #[test]

@@ -13,8 +13,9 @@ use cellgov_exec::{
 };
 use cellgov_lv1::{
     cost, CallerTranslation, Compare, ExternalRaise, HypercallAnswer, HypercallDisposition,
-    HypercallRefusal, HypercallRequest, MediatedEntry, MediatedTake, PageTableLoad, ReturnCtr,
-    ReturnPair, RunningThread, RunningThreads, SavedMsrs, ThreadInterrupt, ThreadResume,
+    HypercallRefusal, HypercallRequest, MediatedEntry, MediatedTake, PageTableLoad,
+    PausedThreadState, ReturnCtr, ReturnPair, RunningThread, RunningThreads, SavedMsrs,
+    ThreadInterrupt, ThreadResume,
 };
 use cellgov_mem::DmaWindowChange;
 use cellgov_ps3_abi::hw::ppu_interrupt::{SRR1_MEDIATED_EXTERNAL, VECTOR_EXTERNAL};
@@ -78,7 +79,8 @@ impl Runtime {
         let storage =
             crate::runtime::spaces::resolve_space_memory(&self.memory, &self.spaces, space);
         let msrs = saved_msrs(&self.registry);
-        let running = running_threads(&self.registry, request.tick, self.time_base);
+        let paused = self.hypervisor.groups().interrupt().paused();
+        let running = running_threads(&self.registry, paused, request.tick, self.time_base);
         let disposition = self
             .hypervisor
             .dispatch_signalling(&request, caller, storage, &msrs, &running);
@@ -220,7 +222,10 @@ impl Runtime {
     /// Wakes a paused PPE thread and cancels its queued decrementer wake.
     ///
     /// An interrupt delivery replaces the queued r11 and r12 values.
-    /// A resume that clears DEC writes zero using the wake tick and time base.
+    /// If [`ThreadResume::cr0`] gives a value, it replaces the queued CR0.
+    /// A resume that clears DEC writes zero at the later of the runtime's
+    /// time and the unit's clock, and at the runtime's time base. For a plug
+    /// wake, [`running_threads`] read DEC there.
     pub(in crate::runtime) fn resume_paused_thread(&mut self, resume: &ThreadResume) {
         let Some(unit) = self.unit_of_thread(resume.thread) else {
             self.lv2_host.log_invariant_break(
@@ -231,7 +236,10 @@ impl Runtime {
         };
         self.timer_wakes.cancel(unit);
         if resume.clears_decrementer {
-            self.clear_decrementer(unit, self.time);
+            self.clear_decrementer(unit, self.time.max(self.registry.clock(unit)));
+        }
+        if let Some(cr0) = resume.cr0() {
+            self.registry.set_compare_cr0(unit, compare_result(cr0));
         }
         self.registry.clear_status_override(unit);
         // The wake makes another unit runnable, which the scheduler's
@@ -623,7 +631,8 @@ pub(in crate::runtime) fn saved_msrs(registry: &UnitRegistry) -> SavedMsrs {
     msrs
 }
 
-/// Returns the registers of each runnable PPE hardware thread.
+/// Returns the registers of each PPE hardware thread that is runnable or
+/// that `paused` holds in a `pause`.
 ///
 /// Reads DEC at the thread's boundary time base for the later of `tick`
 /// and the unit's clock, with `time_base` as a lower bound.
@@ -640,18 +649,21 @@ pub(in crate::runtime) fn saved_msrs(registry: &UnitRegistry) -> SavedMsrs {
 /// Facts: `topic:lv1.dispatch.external_interrupt_raise`, `lv1.dispatch.external_interrupt_handler.10`.
 pub(in crate::runtime) fn running_threads(
     registry: &UnitRegistry,
+    paused: &PausedThreadState,
     tick: GuestTicks,
     time_base: u64,
 ) -> RunningThreads {
     let mut running = RunningThreads::default();
     for (id, unit) in registry.iter() {
-        if registry.effective_status(id) != Some(UnitStatus::Runnable) {
+        let Some(thread) = unit.ppe_thread() else {
+            continue;
+        };
+        let runnable = registry.effective_status(id) == Some(UnitStatus::Runnable);
+        if !runnable && paused.thread(thread).is_none() {
             continue;
         }
         let at = tick.max(registry.clock(id));
-        let (Some(thread), Some(regs)) =
-            (unit.ppe_thread(), unit.boundary_registers(at, time_base))
-        else {
+        let Some(regs) = unit.boundary_registers(at, time_base) else {
             continue;
         };
         let at_next = if unit.holds_external_exception() {
@@ -677,13 +689,15 @@ pub(in crate::runtime) fn running_threads(
 
 /// The CR fields of `cr`, as the caller's next step takes them.
 fn compare_fields(cr: &[Option<Compare>; 8]) -> CompareFields {
-    CompareFields(cr.map(|field| {
-        field.map(|result| match result {
-            Compare::Less => CompareResult::Less,
-            Compare::Greater => CompareResult::Greater,
-            Compare::Equal => CompareResult::Equal,
-        })
-    }))
+    CompareFields(cr.map(|field| field.map(compare_result)))
+}
+
+fn compare_result(result: Compare) -> CompareResult {
+    match result {
+        Compare::Less => CompareResult::Less,
+        Compare::Greater => CompareResult::Greater,
+        Compare::Equal => CompareResult::Equal,
+    }
 }
 
 fn traced_disposition(disposition: &HypercallDisposition) -> TracedHypercallDisposition {

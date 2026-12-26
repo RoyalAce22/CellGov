@@ -10,7 +10,7 @@ use cellgov_exec::{
     BoundaryRegisters, ExecutionContext, ExecutionStepResult, ExecutionUnit, ExternalRaiser,
     InterruptRecord, LocalDiagnostics, SaveRestore, UnitStatus, YieldReason,
 };
-use cellgov_lv1::{RunningThread, RunningThreads, ThreadInterrupt};
+use cellgov_lv1::{PausedThreadState, RunningThread, RunningThreads, ThreadInterrupt};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_EE;
 use cellgov_ps3_abi::lv1::call::{
@@ -473,7 +473,12 @@ fn registers_at(tick: u32) -> Option<RunningThread> {
 fn each_runnable_thread_gives_its_registers() {
     let (registry, _) = registry();
     assert_eq!(
-        running_threads(&registry, GuestTicks::ZERO, 0),
+        running_threads(
+            &registry,
+            &PausedThreadState::default(),
+            GuestTicks::ZERO,
+            0
+        ),
         RunningThreads([registers(), registers()])
     );
 }
@@ -511,7 +516,12 @@ fn a_thread_gives_the_pc_and_msr_that_its_return_or_its_raised_interrupt_leaves(
             })
         };
         assert_eq!(
-            running_threads(&registry, GuestTicks::ZERO, 0),
+            running_threads(
+                &registry,
+                &PausedThreadState::default(),
+                GuestTicks::ZERO,
+                0
+            ),
             RunningThreads([thread(TARGET_PC, EE_SET_MSR), thread(pc, msr)]),
             "returning {returning} raised {raised}"
         );
@@ -527,7 +537,12 @@ fn a_thread_whose_clock_is_past_the_call_reads_its_decrementer_at_its_own_clock(
     registry.set_clock(ids[0], GuestTicks::new(0x8));
     registry.set_clock(ids[1], GuestTicks::new(0x100));
     assert_eq!(
-        running_threads(&registry, GuestTicks::new(0x10), 0),
+        running_threads(
+            &registry,
+            &PausedThreadState::default(),
+            GuestTicks::new(0x10),
+            0
+        ),
         RunningThreads([registers_at(0x10), registers_at(0x100)])
     );
 }
@@ -537,7 +552,12 @@ fn a_blocked_thread_gives_no_registers() {
     let (mut registry, ids) = registry();
     registry.set_status_override(ids[0], UnitStatus::Blocked);
     assert_eq!(
-        running_threads(&registry, GuestTicks::ZERO, 0),
+        running_threads(
+            &registry,
+            &PausedThreadState::default(),
+            GuestTicks::ZERO,
+            0
+        ),
         RunningThreads([None, registers()])
     );
 }
