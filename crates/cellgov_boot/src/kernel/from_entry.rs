@@ -11,9 +11,9 @@ use cellgov_effects::FaultKind;
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionStepResult, UnitStatus};
 use cellgov_lv1::{
-    allocated_storage, page_table_storage, real_mode_size, shadow_storage, HypercallRefusal,
-    PausedThread, RepositoryRead, ALLOCATED_STORAGE_BASE, PAGE_TABLE_STORAGE_BASE,
-    SHADOW_STORAGE_BASE,
+    allocated_storage, install_gpu_memory, page_table_storage, real_mode_size, shadow_storage,
+    HypercallRefusal, PausedThread, RepositoryRead, ALLOCATED_STORAGE_BASE,
+    PAGE_TABLE_STORAGE_BASE, SHADOW_STORAGE_BASE,
 };
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, PageSize, Region};
 use cellgov_ppu::loader::checked_pt_loads;
@@ -734,6 +734,7 @@ fn real_mode_image(
 /// The real address space of a kernel run, before the kernel's segments:
 /// - one zeroed region at real address 0, `rm_size` bytes long;
 /// - the storage of CellGov's hypervisor for its page table;
+/// - the GPU's memory at `firmware`, as [`install_gpu_memory`] gives it;
 /// - the storage of CellGov's hypervisor for the shadow pages of the
 ///   logical SPEs;
 /// - the storage of CellGov's hypervisor for the pages of the regions
@@ -758,6 +759,7 @@ fn real_mode_memory(rm_size: u64, firmware: &str) -> Result<GuestMemory, KernelR
     declare_device_mmio(&mut mem, firmware)
         .map_err(|source| KernelRunError::DeviceMmio { source })?;
     declare_spe_areas(&mut mem, firmware).map_err(|source| KernelRunError::RealMode { source })?;
+    install_gpu_memory(&mut mem, firmware).map_err(|source| KernelRunError::RealMode { source })?;
     Ok(mem)
 }
 
@@ -769,6 +771,10 @@ fn commit(mem: &mut GuestMemory, at: u64, bytes: &[u8]) -> Result<(), KernelRunE
     mem.apply_commit(range, bytes)
         .map_err(|source| KernelRunError::RealMode { source })
 }
+
+#[cfg(test)]
+#[path = "tests/from_entry_gpu_tests.rs"]
+mod gpu_tests;
 
 #[cfg(test)]
 #[path = "tests/from_entry_route_tests.rs"]

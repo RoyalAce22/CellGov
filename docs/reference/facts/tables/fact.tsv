@@ -2363,6 +2363,7 @@ lv1.gpu.context_destructor.channel_stop	4.93	lv1	0x21c0ac-0x21c0ec	disasm	curren
 lv1.gpu.context_destructor.dma_objects	4.93	lv1	0x21fdec-0x21fe1c	disasm	current	none	For each DMA object that it releases, the destructor writes 0 to the second word of the object and 0xFFFFFFFF to the other three.
 lv1.gpu.context_destructor.fifo_pause	4.93	lv1	0x215328-0x215554	disasm	current	none	The destructor raises the FIFO stop count by 1 and lowers it by 1 in several steps, and each step lowers the count before the next step raises it.
 lv1.gpu.context_destructor.mode_bits	4.93	lv1	0x2159c8-0x215bd4	disasm	current	none	For a system mode with bit 0x100 set, the destructor clears bit 0x40000000 of the GPU register at offset 0x405018, and it calls the function at 0x21D224 with r4 = 0 for bit 0x200 and with r4 = 1 for bit 0x80.
+lv1.gpu.context_destructor.report_addresses	4.93	lv1	0x213568-0x213610	disasm	current	none	The function at 0x213568, which the destructor calls, stores 0xFFFFFFFF in the doublewords at +224, +232 and +248 of the context, the addresses of the reports, and loads none of them.
 lv1.gpu.context_io_window.1	4.93	lv1	0x214ec0-0x214f20	disasm	current	none	The context constructor stores the page size of the I/O window at +72 of the context: 2^16 for a system mode with bit 0x2 set, and 2^20 for each other mode.
 lv1.gpu.context_io_window.2	4.93	lv1	0x214cd0-0x214ce0	disasm	current	none	The context constructor gives each I/O segment the page shift of the page size at +72 of the context.
 lv1.gpu.context_io_window.3	4.93	lv1	0x213b34-0x213b5c	disasm	current	none	The function at 0x213ADC takes the I/O segments 8 to 13 out of the free segments.
@@ -2437,6 +2438,28 @@ lv1.gpu.display_object.6	4.93	lv1	0x222eec-0x222f24	disasm	current	none	The func
 lv1.gpu.display_object.7	4.93	lv1	0x224948-0x2249bc	disasm	current	none	For a flip of a head in flip mode 1 or 3 whose byte at +83 plus the head is not 0, the function that holds the address 0x224978 reads GPU register 0x600808 of the head's output before it sets a timer.
 lv1.gpu.display_object.8	4.93	lv1	0x223750-0x2237b0	disasm	current	none	The function behind the operation 3 stores 0 or 1 in the byte at +82, and for a value of 0 sets the flip mode of each head again.
 lv1.gpu.display_object.9	4.93	lv1	0x223454-0x22350c	disasm	current	none	The function behind the operation 0x202 returns the byte at +74 or +73 plus 4 times the head for an r5 of 1 or 2, the flip mode for 0x10, the output for 0x11, 0 for each other r5, and 255 for a head above 1.
+lv1.gpu.driver_info_block.1	4.93	lv1	0x2147b0-0x2147d8	disasm	current	none	The context constructor clears the first 0x2BA0 bytes of the driver info block.
+lv1.gpu.driver_info_block.10	4.93	lv1	0x2149d4-0x214a04	disasm	current	none	The words at +44, +48 and +52 of the driver info block are the offsets 0x1000, 0 and 0x1400 in the reports, and the word at +84 is the low word of the system mode that the context keeps.
+lv1.gpu.driver_info_block.11	4.93	lv1	0x214a10-0x214a30	disasm	current	none	The 16 words from +2136 of the driver info block are the handles of the DMA objects at +256 to +376 of the context.
+lv1.gpu.driver_info_block.12	4.93	lv1	0x214a34-0x214ad8	disasm	current	none	The words at +88 to +120 of the driver info block are the handles of the DMA objects at +160, +168, none, +384, +392, +400, +432, +440 and +408 of the context, and the word of a missing object is 0.
+lv1.gpu.driver_info_block.13	4.93	lv1	0x214ad4-0x214b6c	disasm	current	none	The nine words from +1112 of the driver info block are the handles of the engine objects at +80 to +144 of the context.
+lv1.gpu.driver_info_block.14	4.93	lv1	0x214b80-0x214bd0	disasm	current	none	The word at +11100 of the driver info block is the start of the context memory as an offset in the local memory, and the word at +11104 is the bus address at +48 of the context.
+lv1.gpu.driver_info_block.15	4.93	lv1	0x214bd4-0x214bf8	disasm	current	none	The halfword at +11108 and the byte at +11110 of the driver info block are bits 8 to 16 and bits 0 to 7 of GPU register 0x1540.
+lv1.gpu.driver_info_block.16	4.93	lv1	0x21407c-0x214258	disasm	current	none	The engine objects at +80 to +144 of the context have the handles 0, 0x31337000, 0x31337303, 0x3137C0DE, 0x31337A73, 0x313371C3, 0x3137AF00, 0x31337808 and 0xCAFEBABE.
+lv1.gpu.driver_info_block.17	4.93	lv1	0x213048-0x213094	disasm	current	none	The DMA objects at +320 to +376 of the context have the handles 0x66604208 to 0x6660420F.
+lv1.gpu.driver_info_block.18	4.93	lv1	0x2144f4-0x214528	disasm	current	none	The DMA objects at +256 to +312 of the context have the handles 0x66604200 to 0x66604207.
+lv1.gpu.driver_info_block.19	4.93	lv1	0x213200-0x21322c	disasm	current	none	For a system mode with bit 0x20 set, the DMA object at +408 of the context has the handle 0xBAD68000.
+lv1.gpu.driver_info_block.2	4.93	lv1	0x2147dc-0x2147e8	disasm	current	none	The word at +0 of the driver info block is the driver version 529.
+lv1.gpu.driver_info_block.20	4.93	lv1	0x214f64-0x214ffc	disasm	current	none	For a system mode with bit 0x800 set, the context constructor stores 1 in the byte at +480 of the context.
+lv1.gpu.driver_info_block.3	4.93	lv1	0x2147ec-0x214820	disasm	current	none	The word at +4 of the driver info block is the result of the method at +24 of the GPU device class, which returns the word at +8 of the object.
+lv1.gpu.driver_info_block.4	4.93	lv1	0x214818-0x214834	disasm	current	none	The word at +8 of the driver info block is the size of the memory allocation of the context.
+lv1.gpu.driver_info_block.5	4.93	lv1	0x214838-0x214840	disasm	current	none	The word at +12 of the driver info block is the channel of the context.
+lv1.gpu.driver_info_block.6	4.93	lv1	0x214844-0x2148c4	disasm	current	none	The words at +16 and +20 of the driver info block are the frequencies that the clock objects at +200 and +208 of the GPU object give.
+lv1.gpu.driver_info_block.7	4.93	lv1	0x2148ac-0x21490c	disasm	current	none	The words at +24 and +28 of the driver info block are the counts of the r6 units and of the r7 units of the memory allocation of the context.
+lv1.gpu.driver_info_block.8	4.93	lv1	0x214910-0x21492c	disasm	current	none	The words at +32 and +36 of the driver info block are the r4 amount and the r5 amount of the memory allocation of the context, in bytes.
+lv1.gpu.driver_info_block.9	4.93	lv1	0x214930-0x2149d0	disasm	current	none	The bytes at +40, +41 and +42 of the driver info block are the count of bits 8 to 16 that are set in GPU register 0x1540, four times the count of its bits 0 to 7, and the low two bits of GPU register 0x100200 plus 1.
+lv1.gpu.driver_info_block.console	4.93	lv1	none	capture	current	none	The driver info block of a game context on the reference console holds the values that the context constructor stores in the first 0x12F8 bytes, but for eight words that change after the constructor.
+lv1.gpu.driver_info_block.outlet	4.93	lv1	none	capture	current	none	On the reference console, the word at +4792 of the driver info block of a game context is the outlet id 0x39.
 lv1.gpu.gpu_attribute.1	4.93	lv1	0x21027c	disasm	current	none	The 4.93 row of `GPU_ATTRIBUTE_HANDLERS` holds the handler's address.
 lv1.gpu.gpu_attribute.10	4.93	lv1	0x20c798-0x20c818	disasm	current	none	The function at 0x20C6AC stores the same value, 0 or 1, in the words at 0x363EF0 and 0x363EF4.
 lv1.gpu.gpu_attribute.11	4.93	lv1	0x210878-0x2108d0	disasm	current	none	The operation 0x100 calls the method in slot 15 of the object at +16 of the GPU object with r4 to r7 of the call, and returns its r3.
@@ -2567,6 +2590,10 @@ lv1.gpu.gpu_open.8	4.93	lv1	0x20e974-0x20ead0	disasm	current	none	The handler ta
 lv1.gpu.gpu_open.9	4.93	lv1	0x20c548	disasm	current	none	The handler calls the open function with r3 and a word of the calling partition.
 lv1.gpu.gpu_state_word.1	4.93	lv1	0x20c6ac	disasm	current	none	The function at 0x20C6AC stores 0 in the state word on each of its returns.
 lv1.gpu.gpu_state_word.2	4.93	lv1	0x20e96c-0x20e970	disasm	current	none	The `gpu_open` handler stores 1 in the state word.
+lv1.gpu.initial_reports.1	4.93	lv1	0x214548-0x214590	disasm	current	none	The context constructor fills the first 0x1000 bytes of the reports with the words 0x1337C0D3, 0x1337BABE, 0x1337BEEF and 0x1337F001.
+lv1.gpu.initial_reports.2	4.93	lv1	0x2144b0-0x214534	disasm	current	none	The context constructor stores 0xFFFFFFFFFFFFFFFF, 0 and 0 in each of the 32 entries of 16 bytes from +0x1000 of the reports.
+lv1.gpu.initial_reports.3	4.93	lv1	0x214624-0x214654	disasm	current	none	The context constructor stores 0xFFFFFFFFFFFFFFFF, 0 and 0xFFFFFFFF in each of the 2048 entries of 16 bytes from +0x1400 of the reports.
+lv1.gpu.initial_reports.console	4.93	lv1	none	capture	current	none	On the reference console, the first 0x1000 bytes of the reports of a game context hold the four words that the context constructor repeats, but for the words at +0, +16 and +32, which are 0, 0 and 1.
 lv1.gpu.interrupt_causes.1	4.93	lv1	0x212d24-0x212d38	disasm	current	none	The function at 0x212D24 returns the cause word at +4796 of the context's driver info block, and stores 0 there.
 lv1.gpu.interrupt_causes.10	4.93	lv1	0x21678c-0x2167a4	disasm	current	none	For a context whose byte at +480 is 0, the raise function sends the interrupt when the new cause word and the mask have a bit in common, which can be the bit of an earlier cause.
 lv1.gpu.interrupt_causes.11	4.93	lv1	0x216738-0x216748	disasm	current	none	For a context whose byte at +480 is not 0, the raise function sends the interrupt only when the mask has the bit of the new cause.
@@ -2631,6 +2658,7 @@ lv1.gpu.open_function.9	4.93	lv1	0x20c5c0-0x20c5e8	disasm	current	none	A word no
 lv1.gpu.open_outlets.1	4.93	lv1	0x21f5f0-0x21f618	disasm	current	none	The constructor of the object at +256 of the GPU object gets two irq outlets from the function at 0x219C18, for the indices 5 and 4.
 lv1.gpu.open_outlets.2	4.93	lv1	0x21f624-0x21f648	disasm	current	none	The constructor of the object at +256 of the GPU object stores the ids of its two outlets in the first two doublewords of the area of row 9 of the area table.
 lv1.gpu.open_outlets.3	4.93	lv1	none	capture	current	none	On the reference console, the first doubleword of the region of device 1 is 0x1A.
+lv1.gpu.open_outlets.version	4.93	lv1	0x21f5d8-0x21f5e0	disasm	current	none	The constructor of the object at +256 of the GPU object stores the driver version 529 in the word at +16 of the area of row 9 of the area table.
 lv1.gpu.open_regions.1	4.93	lv1	0x2dc00c-0x2dc024	disasm	current	none	The map function at 0x2DD46C takes the address of its region from the region function of the partition.
 lv1.gpu.open_regions.2	4.93	lv1	0x211b6c-0x211b98	disasm	current	none	The memory manager's constructor maps the local memory less `GPU_LOCAL_MEMORY_KEPT_BYTES` with the page shift 20.
 lv1.gpu.open_regions.3	4.93	lv1	0x211bd0-0x211c08	disasm	current	none	The memory manager's constructor then maps two areas with the page shift 12, whose sizes are those of rows 11 and 10 of the area table.
@@ -2638,6 +2666,21 @@ lv1.gpu.open_regions.4	4.93	lv1	0x35bba0-0x35bbdf	disasm	current	none	Rows 11 an
 lv1.gpu.open_regions.5	4.93	lv1	0x21cc00-0x21cc34	disasm	current	none	The constructor of the object at +248 of the GPU object maps 0x20000 bytes from offset 0xC00000 of the GPU's registers.
 lv1.gpu.open_regions.6	4.93	lv1	0x20bf88-0x20c038	disasm	current	none	The constructor of the GPU object makes the memory manager before the object at +248.
 lv1.gpu.open_regions.7	4.93	lv1	none	image_search	current	none	Each other branch to the map function at 0x2DD46C lies in the function at 0x20B4B0 or the function at 0x21F6CC.
+lv1.gpu.real_addresses.1	4.93	lv1	0x219338-0x219378	disasm	current	none	The constructor of the GPU device object stores the real address 0x28000000000 at +16 and +24, 0x28080000000 at +32, 0x28002000000 at +40, the size 0x2000000 at +48 and the size 0x10000000 at +52.
+lv1.gpu.real_addresses.2	4.93	lv1	0x217714-0x217718	disasm	current	none	The method at +72 of the GPU device class returns the doubleword at +24 of the object, the real address of the registers.
+lv1.gpu.real_addresses.3	4.93	lv1	0x21771c-0x217720	disasm	current	none	The method at +80 of the GPU device class returns the word at +48 of the object, the size of the register window.
+lv1.gpu.real_addresses.4	4.93	lv1	0x217724-0x217728	disasm	current	none	The method at +88 of the GPU device class returns the doubleword at +32 of the object, the real address of the local memory.
+lv1.gpu.real_addresses.5	4.93	lv1	0x21772c-0x217730	disasm	current	none	The method at +96 of the GPU device class returns the word at +52 of the object, the size of the local memory.
+lv1.gpu.real_addresses.6	4.93	lv1	0x35bc48-0x35bc6f	disasm	current	none	The class of the GPU device object holds the descriptors of its methods at +72 to +104.
+lv1.gpu.real_addresses.7	4.93	lv1	0x21173c-0x21176c	disasm	current	none	For a row of the area table with the kind 14, the area function gives the end of the local memory less the offset of the row as the address of the area.
+lv1.gpu.real_addresses.8	4.93	lv1	0x35bbc0-0x35bbdf	disasm	current	none	Row 10 of the area table has the kind 14 and the offset 0x200000.
+lv1.gpu.real_addresses.9	4.93	lv1	0x35bb60-0x35bb9f	disasm	current	none	Rows 9 and 12 of the area table have the kind 14 and the offsets 0xE0000 and 0xF0000.
+lv1.gpu.real_addresses.lv1_area	4.93	lv1	0x211b14-0x211b34	disasm	current	none	The memory manager takes the 64 KB of its area of lv1 memory from the page allocator, and gives the last 16 KB back.
+lv1.gpu.region_translation.1	4.93	lv1	0x2dc05c-0x2dc070	disasm	current	none	The constructor of a GPU region stores the class of the TOC slot at r2 - 8296 at +0 and the real address of the region at +168.
+lv1.gpu.region_translation.2	4.93	lv1	0x362128-0x36212f	disasm	current	none	The entry at +24 of the class of a GPU region holds the descriptor of the translation method at 0x2DB8F4.
+lv1.gpu.region_translation.3	4.93	lv1	0x2db990-0x2db9c0	disasm	current	none	The translation method returns the code of the TOC slot at r2 - 8360 for a page shift above the page shift of the region.
+lv1.gpu.region_translation.4	4.93	lv1	0x357f90-0x357f97	disasm	current	none	The TOC slot at r2 - 8360 holds the code 0x997997D2B58E3C02.
+lv1.gpu.region_translation.5	4.93	lv1	0x2db9c4-0x2db9e0	disasm	current	none	The translation method gives the real address as the address at +168 of the region plus the offset in the region.
 lv1.gpu.settings_insert.1	4.93	lv1	0x2badc4	disasm	current	none	The insert function puts a name and its value in the first empty row from the name's first row. It compares no name.
 lv1.gpu.settings_load.1	4.93	lv1	0x2bb658	disasm	current	none	The load function fills the table from lv1's loader parameter block.
 lv1.gpu.settings_load.2	4.93	lv1	0x2bb66c-0x2bb694	disasm	current	none	The load function clears the table.

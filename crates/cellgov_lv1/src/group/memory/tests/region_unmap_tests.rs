@@ -62,12 +62,14 @@ fn the_valid_entries_of_each_table_that_map_the_regions_lose_only_v() {
     let last = page_table_entries(18) - 1;
     let software = 0x0012_3456_7890_1258 | PTE_H;
     // Each row: the table, the entry, its doublewords, and whether the
-    // unmap clears V.
+    // unmap clears V. Bits 0 and 1 of doubleword 1 lie outside the RPN
+    // field [PPC-Book3 p:36 s:4.5.1].
     let rows = [
         (0, 0, software | PTE_V, REGION.start | 0x1B7, true),
         (0, 1, software, REGION.start, false),
         (0, 2, PTE_V, REGION.start - 0x1000, false),
         (0, 3, PTE_V, REGION.end, false),
+        (0, 4, PTE_V, REGION.start | (3 << 62), true),
         (0, last, PTE_V, AREA.end - 0x1000, true),
         (1, 0, PTE_V | PTE_L, AREA.start | 0x1_0000, true),
         (1, 9, PTE_V, AREA.start - 0x1000, false),
@@ -85,7 +87,7 @@ fn the_valid_entries_of_each_table_that_map_the_regions_lose_only_v() {
             expected.push(write_of(address, doubleword0 & !1));
         }
     }
-    assert_eq!(expected.len(), 3);
+    assert_eq!(expected.len(), 4);
     assert_eq!(
         unmap_reals(&request(), &storage, &spaces, &[REGION, AREA]),
         Ok(expected)

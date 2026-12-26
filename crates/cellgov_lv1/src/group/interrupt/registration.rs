@@ -57,6 +57,11 @@ pub(crate) const GROUP: Group = Group {
             stamp: Stamp::Version(38),
         },
         HashedSurface {
+            name: "the irq outlets of the GPU open and of the GPU contexts, and their plug connections",
+            source: Some(IRQ_OUTLET_SOURCE),
+            stamp: Stamp::Pending,
+        },
+        HashedSurface {
             name: "the irq outlet bound to each device interrupt id",
             source: Some(IO_IRQ_BINDING_SOURCE),
             stamp: Stamp::Version(39),
@@ -103,7 +108,8 @@ pub(crate) const IRQ_STATE_BITMAP_SOURCE: u8 = 81;
 pub(crate) const EVENT_RECEIVE_PORT_SOURCE: u8 = 82;
 
 /// The lane source of the irq outlets of the logical SPEs, the virtual
-/// UART and the device interrupts, one object per outlet in id order.
+/// UART, the device interrupts and the GPU, one object per outlet in id
+/// order.
 pub(crate) const IRQ_OUTLET_SOURCE: u8 = 144;
 
 /// The lane source of the PPE hardware threads that lv1 paused, one
@@ -224,7 +230,7 @@ pub enum InterruptChange {
     /// a new plug, and a connection when the plug was free.
     PlugConnect(EventReceivePort),
     /// The call constructed this irq outlet of a logical SPE, of the
-    /// virtual UART or of a device interrupt.
+    /// virtual UART, of a device interrupt or of the GPU.
     OutletConstructed(EventReceivePort),
     /// The call's connect step left the irq outlet with this id in this
     /// state, as [`Self::PlugConnect`] leaves a port.

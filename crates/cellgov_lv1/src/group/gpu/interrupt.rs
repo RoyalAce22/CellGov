@@ -8,7 +8,7 @@ use cellgov_ps3_abi::lv1::gpu::{
     gpu_context_handle_slot, gpu_context_intr_handler, GPU_CONTEXT_INTR_R3,
 };
 
-use super::{GpuChange, GpuState};
+use super::{storage, GpuChange, GpuState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
@@ -18,7 +18,10 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     number: GPU_CONTEXT_INTR,
     name: "gpu_context_intr",
     cost: None,
-    handler: |request, input| take_causes(request, input.firmware, input.groups.gpu()),
+    handler: |request, input| {
+        let taken = take_causes(request, input.firmware, input.groups.gpu());
+        storage::with_writes(taken, None, request, input.storage)
+    },
 }];
 
 /// The call at a firmware whose handler no lv1 image read shows.

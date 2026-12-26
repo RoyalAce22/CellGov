@@ -362,14 +362,18 @@ topic:lv1.gpu.default_text	The default text
 topic:lv1.gpu.device_checks	The words that lv1 checks before it maps a GPU device
 topic:lv1.gpu.device_table	The devices of the GPU
 topic:lv1.gpu.display_object	The display object of the GPU
+topic:lv1.gpu.driver_info_block	The driver info block of a new GPU context
 topic:lv1.gpu.gpu_object_table	The GPU object table
 topic:lv1.gpu.gpu_state_word	The GPU state word
+topic:lv1.gpu.initial_reports	The reports of a new GPU context
 topic:lv1.gpu.interrupt_causes	The interrupt causes of a GPU context
 topic:lv1.gpu.memory_free_function	The free function of the GPU memory manager
 topic:lv1.gpu.memory_manager	The GPU memory manager
 topic:lv1.gpu.memory_unit_map	The unit map of a GPU memory resource
 topic:lv1.gpu.open_function	The open function
 topic:lv1.gpu.open_regions	The regions that a GPU open maps
+topic:lv1.gpu.real_addresses	The real addresses of the GPU regions
+topic:lv1.gpu.region_translation	The page translation of a GPU region
 topic:lv1.gpu.settings_insert	The settings insert
 topic:lv1.gpu.settings_load	The settings load
 topic:lv1.gpu.settings_lookup	The settings lookup

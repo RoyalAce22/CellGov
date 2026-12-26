@@ -69,6 +69,7 @@ fn write_from(real_mode_size: fn(&str) -> Option<u64>) -> HypercallDisposition {
             spes: &SpeState::default(),
             allocated: &MemoryState::default(),
             device_bus: &DeviceBusState::default(),
+            gpu: None,
             real_mode_size,
         },
         &storage(),

@@ -2,9 +2,15 @@
 //! context.
 //!
 //! On the console, the FIFO values lie in the control registers of the
-//! context. The flip status words and the interrupt causes lie in its
-//! driver info block. CellGov holds no storage for those two regions, so
-//! this state is the one record of those writes.
+//! context. CellGov holds no storage for them, so this state is the one
+//! record of those writes.
+//!
+//! The flip status words and the interrupt causes lie in the context's
+//! driver info block. Each change of one also writes the word there. The
+//! partition can store to that block. `gpu_context_attribute` merges the
+//! flip status word that the block holds. `gpu_context_intr` takes the
+//! causes from this state, and the model assumes that the partition does
+//! not store to the cause word.
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::gpu::{GPU_DISPLAY_BUFFERS, GPU_FLIP_STATUS_WORDS};
@@ -40,7 +46,8 @@ pub struct GpuDisplayBuffer {
 pub struct GpuContextControl {
     /// The last FIFO set-up, or `None` before the first one.
     pub fifo: Option<GpuFifoSetup>,
-    /// The flip status words of the driver info block, by index.
+    /// The flip status words that lv1 last wrote in the driver info block,
+    /// by index.
     pub flip_status: [u32; GPU_FLIP_STATUS_WORDS],
     /// The registered display buffers, by id.
     pub display_buffers: [Option<GpuDisplayBuffer>; GPU_DISPLAY_BUFFERS],

@@ -8,6 +8,7 @@
 mod attribute;
 mod context;
 mod context_free;
+mod context_memory;
 mod device_map;
 mod device_unmap;
 mod gpu_attribute;
@@ -17,11 +18,13 @@ mod iomap;
 mod memory;
 mod memory_free;
 mod open;
+mod real_address;
 mod settings;
 
 pub use self::{
-    attribute::*, context::*, context_free::*, device_map::*, device_unmap::*, gpu_attribute::*,
-    info::*, interrupt::*, iomap::*, memory::*, memory_free::*, open::*, settings::*,
+    attribute::*, context::*, context_free::*, context_memory::*, device_map::*, device_unmap::*,
+    gpu_attribute::*, info::*, interrupt::*, iomap::*, memory::*, memory_free::*, open::*,
+    real_address::*, settings::*,
 };
 
 #[cfg(test)]

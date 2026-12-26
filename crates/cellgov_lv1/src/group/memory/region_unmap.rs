@@ -1,5 +1,5 @@
-//! The page table entries that lv1 invalidates when it tears down a
-//! memory region.
+//! The page table entries that lv1 invalidates when it destroys a memory
+//! region.
 
 use std::ops::Range;
 
@@ -17,10 +17,10 @@ use crate::request::HypercallRequest;
 /// real address in one of `reals`.
 ///
 /// Each write covers doubleword 0 and keeps its other bits. Doubleword 1
-/// stays as the table holds it. lv1 finds the entries by the region id
-/// that it keeps for each one. CellGov finds them by the real address in
-/// doubleword 1, so each range of `reals` must belong to the torn down
-/// region alone.
+/// stays as the table holds it.
+///
+/// Each range of `reals` must belong to a destroyed region alone. The
+/// function finds each entry by the real address in its doubleword 1.
 ///
 /// The function reads every entry of each table in `spaces`. A table
 /// with no storage holds no entry.

@@ -39,6 +39,8 @@ use super::region::MemoryState;
 use super::storage::{self, AllocatedPage};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, PageTableLoad};
 use crate::group::device_bus::DeviceBusState;
+use crate::group::gpu::region_page::{self as gpu_page, GpuRegionPage};
+use crate::group::gpu::GpuState;
 use crate::group::hypercall::Hypercall;
 use crate::group::spe::shadow::{region_page, SpeRegionPage};
 use crate::group::spe::SpeState;
@@ -52,15 +54,15 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[
         cost: None,
         handler: |request, input| {
             let memory = input.groups.memory();
-            write_entry(
-                request,
-                input.firmware,
-                memory.spaces(),
-                input.groups.spe(),
-                memory.regions(),
-                input.groups.device_bus(),
-                input.storage,
-            )
+            let regions = Regions {
+                spaces: memory.spaces(),
+                spes: input.groups.spe(),
+                allocated: memory.regions(),
+                device_bus: input.groups.device_bus(),
+                gpu: Some(input.groups.gpu()),
+                real_mode_size: memory::real_mode_size,
+            };
+            write_entry_with(request, input.firmware, regions, input.storage)
         },
     },
     Hypercall {
@@ -477,13 +479,15 @@ struct Regions<'a> {
     spes: &'a SpeState,
     allocated: &'a MemoryState,
     device_bus: &'a DeviceBusState,
+    /// The GPU's regions, or `None` for a partition with none.
+    gpu: Option<&'a GpuState>,
     real_mode_size: fn(&str) -> Option<u64>,
 }
 
 /// The real address of `page`, or why the entry gets none.
 ///
 /// lv1 maps the page in the partition's memory region that holds its
-/// logical partition address. CellGov models five kinds of region:
+/// logical partition address. CellGov models six kinds of region:
 /// - the mapping of a page table that `regions` holds, whose page lies in
 ///   the table's storage at the same offset;
 /// - a region of a logical SPE, as [`region_page`] answers it for
@@ -491,6 +495,7 @@ struct Regions<'a> {
 /// - a region that `allocate_memory` created, as
 ///   [`storage::region_page`] answers it;
 /// - an MMIO mapping, as [`mmio_page::mapping_page`] answers it;
+/// - a region of the GPU, as [`gpu_page::region_page`] answers it;
 /// - the real mode region of `firmware`, which CellGov holds at real
 ///   address 0 below the page table storage, so the real address is the
 ///   logical partition address.
@@ -498,13 +503,16 @@ struct Regions<'a> {
 /// CellGov holds no storage for these pages:
 /// - a page of an MMIO mapping, which lies in a device's MMIO;
 /// - a page of an enabled SPE's area, which lies in the area of a physical
-///   SPU.
+///   SPU;
+/// - most pages of a region of the GPU, which lie in the GPU's registers or
+///   local memory.
 ///
 /// Each other page must lie in CellGov's storage. CellGov refuses a page
 /// that lies in an MMIO mapping and in another region.
 ///
 /// Facts: `hcall:write_htab_entry`, `topic:lv1.memory.region_function`,
-/// `topic:lv1.device_bus.mmio_address_function`.
+/// `topic:lv1.device_bus.mmio_address_function`,
+/// `topic:lv1.gpu.region_translation`.
 fn real_page(
     firmware: &str,
     regions: Regions<'_>,
@@ -532,10 +540,15 @@ fn real_page(
     );
     let allocated = storage::region_page(regions.allocated, page.address, page.shift);
     let mmio = mmio_page::mapping_page(firmware, regions.device_bus, page.address, page.shift);
+    let gpu = regions
+        .gpu
+        .and_then(|gpu| gpu_page::region_page(gpu, storage, page.address, page.shift));
     // No two lv1 regions share a page, and the MMIO map handler places
     // each mapping as lv1's allocator does. A page in two regions breaks
     // the model's own state.
-    if mmio.is_some() && (in_mapping.is_some() || spe.is_some() || allocated.is_some()) {
+    if mmio.is_some()
+        && (in_mapping.is_some() || spe.is_some() || allocated.is_some() || gpu.is_some())
+    {
         return Err(NoRealPage::Refused(
             "a valid entry whose page lies in an MMIO mapping and in another region",
         ));
@@ -554,6 +567,8 @@ fn real_page(
         allocated_real(answer)?
     } else if let Some(answer) = mmio {
         return mmio_real(answer);
+    } else if let Some(answer) = gpu {
+        return gpu_real(answer);
     } else {
         real_mode_page(regions.real_mode_size, firmware, page.address, end)?
     };
@@ -597,6 +612,16 @@ fn mmio_real(answer: MmioPage) -> Result<u64, NoRealPage> {
     }
 }
 
+/// The real address of a page in a region of the GPU, or why the entry gets
+/// none.
+fn gpu_real(answer: GpuRegionPage) -> Result<u64, NoRealPage> {
+    match answer {
+        GpuRegionPage::Real(real) => Ok(real),
+        GpuRegionPage::Lv1(r3) => Err(NoRealPage::Lv1(r3)),
+        GpuRegionPage::Refused(what) => Err(NoRealPage::Refused(what)),
+    }
+}
+
 /// The real address of a page at the logical partition address `address`
 /// that ends at `end` in the real mode region, or the refusal.
 fn real_mode_page(
@@ -617,6 +642,29 @@ fn real_mode_page(
         ));
     }
     Ok(address)
+}
+
+/// [`write_entry_with`] at the real mode size of `firmware`, for a
+/// partition with no GPU region.
+#[cfg(test)]
+pub(crate) fn write_entry(
+    request: &HypercallRequest,
+    firmware: Option<&str>,
+    spaces: &AddressSpaceState,
+    spes: &SpeState,
+    allocated: &MemoryState,
+    device_bus: &DeviceBusState,
+    storage: &GuestMemory,
+) -> HypercallDisposition {
+    let regions = Regions {
+        spaces,
+        spes,
+        allocated,
+        device_bus,
+        gpu: None,
+        real_mode_size: memory::real_mode_size,
+    };
+    write_entry_with(request, firmware, regions, storage)
 }
 
 /// Hypercall 1: writes the entry at index r4 from doubleword 0 in r5 and doubleword 1 in r6.
@@ -642,7 +690,12 @@ fn real_mode_page(
 /// - a region in `allocated`; see
 ///   [`cellgov_ps3_abi::lv1::memory::WRITE_HTAB_ALLOCATED_PAGE_SIZE_R3`];
 /// - an MMIO mapping in `device_bus`; see
-///   [`cellgov_ps3_abi::lv1::device_bus::WRITE_HTAB_MMIO_PAGE_SIZE_R3`].
+///   [`cellgov_ps3_abi::lv1::device_bus::WRITE_HTAB_MMIO_PAGE_SIZE_R3`];
+/// - a region in `gpu`; see
+///   [`cellgov_ps3_abi::lv1::gpu::WRITE_HTAB_GPU_PAGE_SIZE_R3`].
+///
+/// `regions` holds the partition's regions and the source of the real mode
+/// size.
 ///
 /// The call is a refusal in these cases:
 /// - [`named_space`] refuses it;
@@ -652,27 +705,6 @@ fn real_mode_page(
 ///   search of a valid entry reads;
 /// - a device owns a byte of a doubleword 0 that the duplicate search of
 ///   a valid entry reads.
-pub(crate) fn write_entry(
-    request: &HypercallRequest,
-    firmware: Option<&str>,
-    spaces: &AddressSpaceState,
-    spes: &SpeState,
-    allocated: &MemoryState,
-    device_bus: &DeviceBusState,
-    storage: &GuestMemory,
-) -> HypercallDisposition {
-    let regions = Regions {
-        spaces,
-        spes,
-        allocated,
-        device_bus,
-        real_mode_size: memory::real_mode_size,
-    };
-    write_entry_with(request, firmware, regions, storage)
-}
-
-/// The answer of [`write_entry`], with the partition's regions and the source of the real mode
-/// size in `regions`.
 fn write_entry_with(
     request: &HypercallRequest,
     firmware: Option<&str>,

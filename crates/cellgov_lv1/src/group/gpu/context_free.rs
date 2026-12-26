@@ -7,9 +7,10 @@ use cellgov_ps3_abi::lv1::call::GPU_CONTEXT_FREE;
 use cellgov_ps3_abi::lv1::gpu::{
     gpu_context_free_handler, gpu_context_handle_slot, GPU_CONTEXT_FREE_R3,
 };
+use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::device::{pause_and_resume_fifo, pause_fifo, resume_fifo};
-use super::{GpuChange, GpuState};
+use super::{outlet, storage, GpuChange, GpuState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
@@ -19,7 +20,18 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     number: GPU_CONTEXT_FREE,
     name: "gpu_context_free",
     cost: None,
-    handler: |request, input| free(request, input.firmware, input.groups.gpu()),
+    handler: |request, input| {
+        let mut freed = free(request, input.firmware, input.groups.gpu());
+        if let HypercallDisposition::Answered(answer) = &mut freed {
+            if answer.r3 == zero_extended(LV1_SUCCESS) {
+                let slot = gpu_context_handle_slot(request.r(3));
+                if let Err(missing) = outlet::destruct_for_context(answer, slot, request, input) {
+                    return missing.refusal(request);
+                }
+            }
+        }
+        storage::with_writes(freed, None, request, input.storage)
+    },
 }];
 
 /// The call at a firmware whose handler no lv1 image read shows.
@@ -39,10 +51,10 @@ const UNREAD_FIRMWARE: UnmodelledError =
 /// The model assumes that lv1's GPU state word holds 0. A nonzero word
 /// needs a `gpu_open` that CellGov refuses.
 ///
+/// The registered handler adds the destruction of the context's irq
+/// outlet, and the 0xFF bytes that lv1 writes in the driver info block.
+///
 /// lv1 also does these steps, which the model does not do:
-/// - It fills the start of the driver info block with 0xFF. CellGov holds
-///   no storage for that block.
-/// - It releases the irq outlet of the context.
 /// - It stops the context's channel in the GPU registers and releases its
 ///   DMA objects.
 /// - It writes GPU registers for the bits 0x80, 0x100 and 0x200 of the

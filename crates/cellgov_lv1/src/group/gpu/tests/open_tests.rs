@@ -1,6 +1,6 @@
 use super::*;
 use crate::answer::HypercallRefusal;
-use crate::{answered_numbers, Hypervisor};
+use crate::{answered_numbers, EventReceivePort, Hypervisor, InterruptChange};
 use cellgov_event::UnitId;
 use cellgov_time::GuestTicks;
 
@@ -284,7 +284,20 @@ fn the_dispatch_answers_the_open_then_busy() {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let fresh = hv.sync_term();
-    assert_eq!(hv.dispatch(&open_call(0)), opened_answer(0));
+    let mut expected = HypercallAnswer::lv1_status(0, [0; 7]);
+    let HypercallDisposition::Answered(opened) = opened_answer(0) else {
+        panic!("not an answer");
+    };
+    expected.changes = opened.changes;
+    // An open before each other object takes the ids 2 and 3, the first two
+    // that lv1's own objects do not hold.
+    for id in [2, 3] {
+        let outlet = EventReceivePort::new(id);
+        expected.push_change(InterruptChange::OutletConstructed(outlet));
+    }
+    expected.push_change(GpuChange::OutletsOpened([2, 3]));
+    let answer = hv.dispatch(&open_call(0));
+    assert_eq!(answer, HypercallDisposition::Answered(expected));
     assert_eq!(hv.groups().gpu().gpu_open(), Some(GpuOpen { r3: 0 }));
     assert_eq!(hv.groups().gpu().regions(), Some(BOOT_REGIONS));
     assert_eq!(hv.groups().memory().regions().next_counter(), Some(6));

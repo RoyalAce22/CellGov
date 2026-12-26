@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use cellgov_mem::lanes;
+use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_mem::scheme::{HashedSurface, Stamp};
 
 use super::attribute;
@@ -103,6 +103,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(GPU_DISPLAY_SOURCE),
             stamp: Stamp::Pending,
         },
+        HashedSurface {
+            name: "the irq outlets of the GPU open and of the GPU contexts",
+            source: Some(GPU_OUTLET_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -151,6 +156,27 @@ pub(crate) const GPU_DEVICE_REGION_SOURCE: u8 = 225;
 /// while the partition holds the GPU open.
 pub(crate) const GPU_DISPLAY_SOURCE: u8 = 226;
 
+/// The lane source of the irq outlets, one object per outlet, keyed by the
+/// index that lv1's outlet function takes.
+pub(crate) const GPU_OUTLET_SOURCE: u8 = 227;
+
+/// The indices of the outlets of the GPU open, in the order that lv1
+/// constructs them [OFW-4.93 lv1 a:0x21F5F0-0x21F618].
+const OPEN_OUTLET_INDICES: [u64; 2] = [5, 4];
+
+/// The index of the outlet of the context in slot 0. Each next slot has
+/// the next index [OFW-4.93 lv1 a:0x213624-0x213638].
+const FIRST_CONTEXT_OUTLET_INDEX: u64 = 7;
+
+/// An irq outlet. Field 1 is its id.
+struct OutletId(u64);
+
+impl LaneValue for OutletId {
+    fn lanes(&self, lanes: &mut ObjectLanes) {
+        lanes.lane(1, 0, self.0);
+    }
+}
+
 /// The object key of the entry of `page`: the page's index in the
 /// segment below 2^[`IO_PAGE_BITS`], and the segment's index above it.
 fn io_page_key(page: IoPage) -> u64 {
@@ -173,7 +199,8 @@ const IO_PAGE_BITS: u32 = 16;
 /// - what `gpu_context_attribute` changed, for each context and for the
 ///   GPU;
 /// - what `gpu_attribute` changed for the GPU;
-/// - the interrupt causes of each context.
+/// - the interrupt causes of each context;
+/// - the ids of the irq outlets of the open and of each context.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GpuState {
     open: Option<(GpuOpen, GpuRegions)>,
@@ -185,6 +212,8 @@ pub struct GpuState {
     controls: BTreeMap<u32, GpuContextControl>,
     io_segments: BTreeMap<u64, IoSegment>,
     io_page_table: BTreeMap<IoPage, IoPageTableEntry>,
+    open_outlets: Option<[u64; 2]>,
+    context_outlets: BTreeMap<u32, u64>,
 }
 
 impl GpuState {
@@ -250,6 +279,32 @@ impl GpuState {
         &self.io_page_table
     }
 
+    /// The ids of the two irq outlets of the GPU open, in the order that
+    /// lv1 stores them in the region of device 1. The value is `None` while
+    /// the partition holds no GPU open.
+    ///
+    /// Facts: `lv1.gpu.open_outlets.1`, `lv1.gpu.open_outlets.2`.
+    pub fn open_outlets(&self) -> Option<[u64; 2]> {
+        self.open_outlets
+    }
+
+    /// The id of the irq outlet of each context, by slot.
+    pub fn context_outlets(&self) -> &BTreeMap<u32, u64> {
+        &self.context_outlets
+    }
+
+    /// The sync-state terms of the irq outlets.
+    fn outlets_term(&self) -> u128 {
+        let open = self.open_outlets.into_iter().flatten();
+        let open = OPEN_OUTLET_INDICES.into_iter().zip(open);
+        let contexts = self.context_outlets.iter();
+        let contexts =
+            contexts.map(|(&slot, &id)| (FIRST_CONTEXT_OUTLET_INDEX + u64::from(slot), id));
+        open.chain(contexts).fold(0, |sum, (index, id)| {
+            sum.wrapping_add(lanes::value_term(GPU_OUTLET_SOURCE, index, &OutletId(id)))
+        })
+    }
+
     /// Puts `segment` in place of the old segment of its index, if any.
     /// lv1 gives the new segment an empty page table.
     ///
@@ -307,6 +362,7 @@ impl GpuState {
             return;
         };
         self.controls.remove(&slot);
+        self.context_outlets.remove(&slot);
         self.release_io_segments(slot, context.system_mode);
         for head in self.device.iter_mut().flat_map(|device| &mut device.heads) {
             if head.cursor.owner == Some(slot) {
@@ -352,6 +408,10 @@ impl GpuState {
                 }
             }
             GpuChange::ContextFreed { slot } => self.free_context(slot),
+            GpuChange::OutletsOpened(ids) => self.open_outlets = Some(ids),
+            GpuChange::ContextOutletConstructed { slot, outlet } => {
+                self.context_outlets.insert(slot, outlet);
+            }
             GpuChange::IoPageMapped(entry) => {
                 self.io_page_table.insert(entry.page, entry);
             }
@@ -415,7 +475,8 @@ impl GpuState {
             ))
         });
         let regions = self.device_regions.iter();
-        let regions = regions.fold(open, |sum, (&device, region)| {
+        let outlets = self.outlets_term();
+        let regions = regions.fold(open.wrapping_add(outlets), |sum, (&device, region)| {
             sum.wrapping_add(lanes::value_term(GPU_DEVICE_REGION_SOURCE, device, region))
         });
         let memory = self
@@ -532,10 +593,20 @@ pub enum GpuChange {
     },
     /// The call freed a GPU context. The change also releases the context's
     /// I/O segments with their mapped pages. It hides each cursor whose
-    /// image the context set, and the cursor then has no owner.
+    /// image the context set, and the cursor then has no owner. The state
+    /// also loses the id of the context's irq outlet.
     ContextFreed {
         /// The slot of the context.
         slot: u32,
+    },
+    /// lv1 constructed the two irq outlets of the GPU open, with these ids.
+    OutletsOpened([u64; 2]),
+    /// lv1 constructed the irq outlet of a new context.
+    ContextOutletConstructed {
+        /// The slot of the context.
+        slot: u32,
+        /// The id of the outlet.
+        outlet: u64,
     },
     /// lv1 wrote this I/O page table entry in a segment of a GPU context,
     /// in place of the page's old entry.
@@ -625,6 +696,10 @@ mod device_map_hash_tests;
 #[cfg(test)]
 #[path = "tests/open_hash_tests.rs"]
 mod hash_tests;
+
+#[cfg(test)]
+#[path = "tests/outlet_hash_tests.rs"]
+mod outlet_hash_tests;
 
 #[cfg(test)]
 #[path = "tests/memory_hash_tests.rs"]

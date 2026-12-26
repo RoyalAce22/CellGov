@@ -12,7 +12,7 @@ use cellgov_ps3_abi::lv1::gpu::{
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::GpuChange;
+use super::{outlet, storage, GpuChange};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::group::memory::allocator::{CounterDraw, HeldRegions};
@@ -25,7 +25,17 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     number: GPU_OPEN,
     name: "gpu_open",
     cost: None,
-    handler: |request, input| open_gpu(request, input.firmware, DEFAULT_SETTINGS, input.groups),
+    handler: |request, input| {
+        let mut opened = open_gpu(request, input.firmware, DEFAULT_SETTINGS, input.groups);
+        if let HypercallDisposition::Answered(answer) = &mut opened {
+            if answer.r3 == zero_extended(LV1_SUCCESS) {
+                if let Err(missing) = outlet::open(answer, input) {
+                    return missing.refusal(request);
+                }
+            }
+        }
+        storage::with_writes(opened, None, request, input.storage)
+    },
 }];
 
 /// The call at a firmware whose handler no lv1 image read shows.
@@ -158,7 +168,8 @@ fn map_regions(groups: &GroupStates, firmware: &str) -> Result<(GpuRegions, u64)
 ///
 /// The answer clears r4 through r10. On success, r3 is zero. The answer
 /// then carries the calling partition's open and its regions, which take
-/// values of the partition's region counter.
+/// values of the partition's region counter. The registered handler adds
+/// the open's irq outlets and lv1's writes in the region of device 1.
 /// See [`cellgov_ps3_abi::lv1::gpu`] for the check order and r3 values.
 ///
 /// The model makes these assumptions:

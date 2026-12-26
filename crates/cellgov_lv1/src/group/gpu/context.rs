@@ -17,11 +17,13 @@ use cellgov_ps3_abi::lv1::gpu::{
 };
 
 use super::device::{pause_and_resume_fifo, pause_fifo, resume_fifo};
+use super::driver_info::DriverInfo;
 use super::open::GpuRegions;
-use super::{GpuChange, GpuState};
+use super::{outlet, storage, GpuChange, GpuState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::device_bus::IoSegment;
-use crate::group::hypercall::Hypercall;
+use crate::group::hypercall::{HandlerInput, Hypercall};
+use crate::group::state::StateChange;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -29,8 +31,56 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     number: GPU_CONTEXT_ALLOCATE,
     name: "gpu_context_allocate",
     cost: None,
-    handler: |request, input| allocate(request, input.firmware, input.groups.gpu()),
+    handler: |request, input| {
+        let allocated = allocate(request, input.firmware, input.groups.gpu());
+        with_context_memory(allocated, request, input)
+    },
 }];
+
+/// The call for a context whose memory allocation the state does not hold.
+const NO_MEMORY: UnmodelledError = UnmodelledError::new(
+    "a gpu_context_allocate whose memory allocation the hypervisor does not hold",
+);
+
+/// `disposition` with the irq outlet of the new context, and with the
+/// driver info block and the reports that lv1 writes for it. An answer that
+/// makes no context stays as it is.
+///
+/// The call is a refusal when [`outlet::construct_for_context`] fails.
+fn with_context_memory(
+    mut disposition: HypercallDisposition,
+    request: &HypercallRequest,
+    input: &HandlerInput<'_>,
+) -> HypercallDisposition {
+    let HypercallDisposition::Answered(answer) = &mut disposition else {
+        return disposition;
+    };
+    let made = answer.changes.iter().find_map(|change| match change {
+        StateChange::Gpu(change) => match **change {
+            GpuChange::ContextAllocated { slot, context } => Some((slot, context)),
+            _ => None,
+        },
+        _ => None,
+    });
+    let Some((slot, context)) = made else {
+        return disposition;
+    };
+    let allocations = input.groups.gpu().memory_allocations();
+    let Some(&allocation) = allocations.get(&context.memory_slot) else {
+        return NO_MEMORY.refusal(request);
+    };
+    let outlet = match outlet::construct_for_context(answer, slot, input) {
+        Ok(outlet) => outlet,
+        Err(missing) => return missing.refusal(request),
+    };
+    let info = DriverInfo {
+        slot,
+        context,
+        allocation,
+        outlet,
+    };
+    storage::with_writes(disposition, Some(&info), request, input.storage)
+}
 
 /// The call at a firmware whose handler no lv1 image read shows.
 const UNREAD_FIRMWARE: UnmodelledError =
@@ -108,14 +158,10 @@ fn outputs(slot: u32, regions: GpuRegions) -> [u64; 5] {
 ///   CellGov refuses.
 /// - lv1's allocations of its objects succeed.
 ///
-/// lv1 also does these steps, which the model does not do:
-/// - It writes the driver info block and the initial reports. CellGov
-///   holds no storage for a region of the GPU open, and
-///   `write_htab_entry` refuses an entry that maps one.
-/// - It constructs an irq outlet and puts the outlet's id in the driver
-///   info block. No source gives that id.
-/// - It writes GPU registers for the bits 0x80, 0x100 and 0x200 of the
-///   system mode.
+/// The registered handler adds the parts of [`with_context_memory`].
+///
+/// lv1 also writes GPU registers for the bits 0x80, 0x100 and 0x200 of the
+/// system mode, which the model does not do.
 ///
 /// # Errors
 ///

@@ -6,13 +6,14 @@
 //! at 4.93, and [`GPU_ATTRIBUTE_NO_EFFECT`]. Each other operation that
 //! lv1 has is a refusal that names it.
 
+use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::GPU_CONTEXT_ATTRIBUTE;
 use cellgov_ps3_abi::lv1::gpu::*;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::device::{pause_and_resume_fifo, pause_fifo, resume_fifo};
 use super::{
-    GpuChange, GpuContext, GpuCursor, GpuDevice, GpuDisplayBuffer, GpuFifoSetup, GpuHead,
+    storage, GpuChange, GpuContext, GpuCursor, GpuDevice, GpuDisplayBuffer, GpuFifoSetup, GpuHead,
     GpuMemoryShare, GpuState, GpuTile,
 };
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
@@ -24,7 +25,10 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     number: GPU_CONTEXT_ATTRIBUTE,
     name: "gpu_context_attribute",
     cost: None,
-    handler: |request, input| attribute(request, input.firmware, input.groups.gpu()),
+    handler: |request, input| {
+        let run = attribute_with(request, input.firmware, input.groups.gpu(), input.storage);
+        storage::with_writes(run, None, request, input.storage)
+    },
 }];
 
 /// The call at a firmware whose handler no lv1 image read shows.
@@ -117,6 +121,7 @@ struct Target<'a> {
     slot: u32,
     context: GpuContext,
     state: &'a GpuState,
+    storage: &'a GuestMemory,
 }
 
 impl Target<'_> {
@@ -142,6 +147,10 @@ impl Target<'_> {
 
     /// Masks and sets bits of a flip status word: r5 is the index, r6 the
     /// bits to keep and r7 the bits to set.
+    ///
+    /// The partition can store to the word in the driver info block, and
+    /// lv1 merges the word that the block then holds. A storage with no GPU
+    /// memory has no block, so the old word is the one that the state keeps.
     fn flip_status(&self, request: &HypercallRequest) -> Outcome {
         let index = usize::try_from(request.r(5)).map_err(|_| REFUSED)?;
         let control = self
@@ -149,7 +158,9 @@ impl Target<'_> {
             .controls()
             .get(&self.slot)
             .ok_or(OperationError::Unmodelled(NO_CONTROL))?;
-        let old = control.flip_status.get(index).ok_or(REFUSED)?;
+        let kept = *control.flip_status.get(index).ok_or(REFUSED)?;
+        // [OFW-4.93 lv1 a:0x210FC8-0x210FF8] loads the old word from the block.
+        let old = storage::flip_status_word(self.storage, self.slot, index)?.unwrap_or(kept);
         Ok(Some(GpuChange::FlipStatusSet {
             slot: self.slot,
             index,
@@ -389,6 +400,16 @@ fn unlisted(operation: u32) -> OperationError {
     }
 }
 
+/// [`attribute_with`] for a partition whose storage holds no GPU memory.
+#[cfg(test)]
+pub(crate) fn attribute(
+    request: &HypercallRequest,
+    firmware: Option<&str>,
+    state: &GpuState,
+) -> HypercallDisposition {
+    attribute_with(request, firmware, state, &GuestMemory::new(0))
+}
+
 /// Runs one operation of a GPU context (hypercall 225).
 ///
 /// On success, r3 is 0, and the answer carries the change. The answer
@@ -421,13 +442,15 @@ fn unlisted(operation: u32) -> OperationError {
 /// - no lv1 image read shows the handler for `firmware`;
 /// - the call passes the checks of the GPU open and of the context, and r4
 ///   is one of [`GPU_ATTRIBUTE_OTHER_OPERATIONS`];
+/// - a device owns a byte of the flip status word that the call merges;
 /// - a tile region has a compressed format.
 ///
 /// Facts: `hcall:gpu_context_attribute`.
-pub(crate) fn attribute(
+fn attribute_with(
     request: &HypercallRequest,
     firmware: Option<&str>,
     state: &GpuState,
+    storage: &GuestMemory,
 ) -> HypercallDisposition {
     if firmware.and_then(gpu_context_attribute_handler).is_none() {
         return UNREAD_FIRMWARE.refusal(request);
@@ -446,6 +469,7 @@ pub(crate) fn attribute(
             slot,
             context,
             state,
+            storage,
         };
         context_operation(operation, request, &target, device)
     } else {

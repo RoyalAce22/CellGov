@@ -1,3 +1,4 @@
+use super::super::context;
 use super::super::iomap::iomap;
 use super::super::{GpuContext, GpuCursor, GpuOpen, GpuRegions, GpuTile};
 use super::*;
@@ -282,7 +283,7 @@ fn an_unread_firmware_is_refused_by_name() {
 /// [OFW-4.93 lv1 a:0x20F9E0-0x20FA18] gives a new context the first empty
 /// slot.
 #[test]
-fn the_dispatch_gives_a_freed_slot_to_the_next_context() {
+fn the_dispatch_frees_a_slot_that_the_next_context_takes() {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     hv.dispatch(&request(GPU_OPEN, [0; 8]));
@@ -295,10 +296,14 @@ fn the_dispatch_gives_a_freed_slot_to_the_next_context() {
         |hv: &Hypervisor| -> Vec<u32> { hv.groups().gpu().contexts().keys().copied().collect() };
     hv.dispatch(&allocation);
     hv.dispatch(&allocation);
-    let both = hv.sync_term();
+    assert_eq!(slots(&hv), [0, 1]);
     hv.dispatch(&free_request(HANDLES[0]));
     assert_eq!(slots(&hv), [1]);
-    hv.dispatch(&allocation);
-    assert_eq!(slots(&hv), [0, 1]);
-    assert_eq!(hv.sync_term(), both);
+    // The dispatch refuses this call, because the free released an object id.
+    let next = context::allocate(&allocation, Some("4.93"), hv.groups().gpu());
+    let HypercallDisposition::Answered(answer) = next else {
+        panic!("not answered: {next:?}");
+    };
+    let handle = answer.outputs().expect("a table answer")[0];
+    assert_eq!((answer.r3, handle), (0, HANDLES[0]));
 }
