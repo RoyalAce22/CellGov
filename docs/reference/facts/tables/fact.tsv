@@ -61,9 +61,10 @@ hw.address_space.ps3_rsx_base.8	none	none	none	capture	current	none	A word-align
 hw.address_space.ps3_rsx_base.9	none	none	none	capture	current	none	None of the stopped runs ends, and none has a capture.
 hw.address_space.ps3_rsx_iomap_base.1	none	none	none	capture	current	none	The IO window that libgcm reports is the game's own host buffer, which `sys_memory_allocate` gives.
 hw.address_space.ps3_rsx_iomap_base.2	none	none	none	capture	current	none	The captured host buffer is at `0x5000_0000`.
-hw.address_space.ps3_rsx_iomap_base.3	none	none	none	capture	current	none	The reference console refuses a game's raw `sys_rsx_context_iomap` (672).
+hw.address_space.ps3_rsx_iomap_base.3	none	none	none	capture	withdrawn	hw.address_space.ps3_rsx_iomap_base.6	The reference console refuses a game's raw `sys_rsx_context_iomap` (672).
 hw.address_space.ps3_rsx_iomap_base.4	none	none	none	capture	current	none	A 64 KiB page at `PS3_RSX_IOMAP_BASE` is mapped before any RSX call.
 hw.address_space.ps3_rsx_iomap_base.5	none	none	none	capture	current	none	No capture holds the contents of the 64 KiB page at `PS3_RSX_IOMAP_BASE`.
+hw.address_space.ps3_rsx_iomap_base.6	none	none	none	capture	current	none	The reference console refuses a game's raw `sys_rsx_context_iomap` (672) with the context id 0x55555555, and takes one with the context id 0x55555554.
 hw.address_space.ps3_spu_reserved_base.1	none	none	none	capture	current	none	The windows of a raw SPU are at `PS3_SPU_RESERVED_BASE` plus `id * 0x10_0000`.
 hw.address_space.ps3_spu_reserved_base.2	none	none	none	capture	current	none	The SPU thread windows start at `0xF000_0000`.
 hw.address_space.ps3_spu_reserved_base.3	none	none	none	capture	current	none	An aligned `stw` into the local store of a raw SPU completes.
@@ -2239,6 +2240,10 @@ lv1.get_rtc.the_reference_console_s_system_controller_protocol_version	4.93	lv1	
 lv1.get_rtc.the_reference_console_s_timebase_clock_word_is	4.93	lv1	0x372148	capture	current	none	The reference console's timebase clock word is 798.
 lv1.get_spe_irq_outlet.a_successful_call_returns_zero_in_r5_through	none	none	none	disasm	stated	none	A successful call returns zero in r5 through r10.
 lv1.get_virtual_uart_param.param5_peer_recv_buffer	4.93	lv1	0x2f37bc-0x2f3828	disasm	current	none	UART parameter 5 returns the peer endpoint's receive buffer size only when the peer exists and its reference count is nonzero.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.1	4.93	lv2_kernel	0x80000000000ec344-0x80000000000ec374	disasm	current	none	The kernel's map function sends one call for each 1 MB of its range, with the size 0x100000 and the flags of its caller.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.2	4.93	lv2_kernel	0x80000000000ec310-0x80000000000ec33c	disasm	current	none	After an r3 of 0, the map function stores a halfword with bit 0x1000 set in the table at +136 of the context record, at the index of the page in the I/O window.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.3	4.93	lv2_kernel	0x80000000000eb31c-0x80000000000eb3a0	disasm	current	none	The kernel's unmap function sends one call for each 1 MB of its range, with r5 = 0, the size 0x100000 and the flags 0x2000000000000000.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.4	4.93	lv2_kernel	none	capture	current	none	On the reference console at the XMB, the live context record holds an entry for each of the first 38 pages of its I/O window, and no other entry.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_allocate.1	4.93	lv2_kernel	0x80000000000ea284-0x80000000000ea2e0	disasm	current	none	The handler of LV2 syscall 668 sends the call with its third to seventh arguments in r3 to r7.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_open.1	4.93	lv2_kernel	0x80000000000e8f84-0x80000000000e8f8c	disasm	current	none	The kernel sends the call with r3 = 0.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_open.2	4.93	lv2_kernel	0x800000000004e928	disasm	current	none	For a nonzero r3, the kernel calls the function at 0x800000000004E928 with a string.
@@ -2250,6 +2255,13 @@ lv1.gpu.4_93_kernel_s_context_record.1	4.93	lv2_kernel	0x80000000000ebda0-0x8000
 lv1.gpu.4_93_kernel_s_context_record.2	4.93	lv2_kernel	0x80000000000ebe2c-0x80000000000ebe48	disasm	current	none	The kernel stores the memory handle at +8 and the system mode at +16 of the record, and sends `gpu_context_allocate` with them in r3 and r4.
 lv1.gpu.4_93_kernel_s_context_record.3	4.93	lv2_kernel	0x80000000000ebe4c-0x80000000000ebe64	disasm	current	none	On r3 = 0, the kernel stores r4 at +4 of the record, and r5 to r8 at +24, +40, +56 and +72.
 lv1.gpu.4_93_kernel_s_context_record.4	4.93	lv2_kernel	0x80000000000eb8b0-0x80000000000eb8b8	disasm	current	none	The kernel's free function clears the words at +0 and +8 of the record.
+lv1.gpu.context_io_window.1	4.93	lv1	0x214ec0-0x214f20	disasm	current	none	The context constructor stores the page size of the I/O window at +72 of the context: 2^16 for a system mode with bit 0x2 set, and 2^20 for each other mode.
+lv1.gpu.context_io_window.2	4.93	lv1	0x214cd0-0x214ce0	disasm	current	none	The context constructor gives each I/O segment the page shift of the page size at +72 of the context.
+lv1.gpu.context_io_window.3	4.93	lv1	0x213b34-0x213b5c	disasm	current	none	The function at 0x213ADC takes the I/O segments 8 to 13 out of the free segments.
+lv1.gpu.context_io_window.4	4.93	lv1	0x2d9ba8-0x2d9bc4	disasm	current	none	For a segment of a GPU context, the segment constructor takes the index that the caller names, and fails when that segment is free.
+lv1.gpu.context_io_window.5	4.93	lv1	none	capture	current	none	On the reference console, the bitmap of lv1's segment allocator marks each of the I/O segments 8 to 13 as not free.
+lv1.gpu.context_io_window.6	4.93	lv1	0x2da0e4-0x2da0f4	disasm	current	none	The segment function puts a new segment in the slot of its index in place of the slot's old segment.
+lv1.gpu.context_io_window.7	4.93	lv1	0x2d9a88-0x2d9af0	disasm	current	none	The segment constructor clears the I/O page table of the new segment.
 lv1.gpu.context_resources.1	4.93	lv1	0x220f00-0x220f10	disasm	current	none	A context takes its channel from the unit map at +288 of the GPU object.
 lv1.gpu.context_resources.2	4.93	lv1	0x20be6c-0x20be90	disasm	current	none	The unit map at +288 of the GPU object holds 4 channels from channel 0.
 lv1.gpu.context_resources.3	4.93	lv1	0x21472c-0x21473c	disasm	current	none	A context takes its driver info block from the unit map at +208 of the memory manager.
@@ -2281,6 +2293,20 @@ lv1.gpu.gpu_context_allocate.5	4.93	lv1	0x20f9e0-0x20fa18	disasm	current	none	Th
 lv1.gpu.gpu_context_allocate.6	4.93	lv1	0x2151bc-0x215268	disasm	current	none	The context takes the first empty slot of a table of 16 contexts that all partitions share, and its handle comes from that slot.
 lv1.gpu.gpu_context_allocate.7	4.93	lv1	0x20fa40-0x20fa80	disasm	current	none	The handler returns the word at +8 of the context in r4, the address of the channel's control registers in r5, and the doublewords at +816, +200 and +216 in r6, r7 and r8.
 lv1.gpu.gpu_context_allocate.8	4.93	lv1	none	capture	current	none	The reference console gives the kernel's contexts in slots 0 and 1 units 0 and 1 of the register area, lv1's area and the kept area of the GPU open.
+lv1.gpu.gpu_context_iomap.1	4.93	lv1	0x20d060	disasm	current	none	The 4.93 row of `GPU_CONTEXT_IOMAP_HANDLERS` holds the handler's address.
+lv1.gpu.gpu_context_iomap.10	4.93	lv1	0x20d060-0x20d4b0	disasm	current	none	The handler writes no return slot of r4 to r10.
+lv1.gpu.gpu_context_iomap.11	4.93	lv1	none	capture	current	none	The reference console maps a page of 1 MB at the offset 0xFF00000 of a game's I/O window, and refuses one at the offset 0x10000000.
+lv1.gpu.gpu_context_iomap.12	4.93	lv1	none	capture	current	none	The reference console refuses a page of 1 MB at the offset 0x210000 of a game's I/O window.
+lv1.gpu.gpu_context_iomap.13	4.93	lv1	none	capture	current	none	The reference console takes the IOPTE flags 0, 0x4000000000000000 and 0x2000000000000000 of a game's map, and refuses the flags 1.
+lv1.gpu.gpu_context_iomap.14	4.93	lv1	none	capture	current	none	For a game's context with the system mode 0x600, the reference console maps a page of 1 MB at the offset 0x1FF00000 of the I/O window, and refuses one at the offset 0x20000000.
+lv1.gpu.gpu_context_iomap.2	4.93	lv1	0x20d084-0x20d0cc	disasm	current	none	For a GPU state word above 1, the handler returns 0 and does nothing else.
+lv1.gpu.gpu_context_iomap.3	4.93	lv1	0x20d120-0x20d164	disasm	current	none	For a GPU state word of 1, the handler returns 0 and does nothing else when r4, r6 and r7 match no row of a table of 9 rows.
+lv1.gpu.gpu_context_iomap.4	4.93	lv1	0x20d30c-0x20d374	disasm	current	none	The handler compares the low word of r3 with the handle of each context of the partition's GPU object, and returns `GPU_CONTEXT_IOMAP_R3` when the partition has no GPU object or no handle is equal.
+lv1.gpu.gpu_context_iomap.5	4.93	lv1	0x2139d0-0x2139fc	disasm	current	none	The map method of the context returns `GPU_CONTEXT_IOMAP_R3` when r4, r5 or r6 is not a multiple of the page size at +72 of the context.
+lv1.gpu.gpu_context_iomap.6	4.93	lv1	0x213a00-0x213a0c	disasm	current	none	The map method returns `GPU_CONTEXT_IOMAP_R3` when the 64-bit sum of r4 and r6 is above the size of the I/O window at +64 of the context.
+lv1.gpu.gpu_context_iomap.7	4.93	lv1	0x213aa4-0x213aa8	disasm	current	none	For an r7 of 0, the map method uses the flags `GPU_CONTEXT_IOMAP_DEFAULT_FLAGS`.
+lv1.gpu.gpu_context_iomap.8	4.93	lv1	0x213a24-0x213a64	disasm	current	none	For each page of the range, the map method calls the IOPTE write function with the page's bus address in the I/O window at +48 of the context, the page's logical partition address, the I/O id 1 and the flags.
+lv1.gpu.gpu_context_iomap.9	4.93	lv1	0x213a68-0x213a8c	disasm	current	none	The map method stops at the first page that the write function refuses, and returns `GPU_CONTEXT_IOMAP_R3` with the earlier pages still written.
 lv1.gpu.gpu_memory_allocate.1	4.93	lv1	0x20ec9c	disasm	current	none	The 4.93 row of `GPU_MEMORY_ALLOCATE_HANDLERS` holds the handler's address.
 lv1.gpu.gpu_memory_allocate.2	4.93	lv1	0x20ecb4-0x20ed30	disasm	current	none	For a GPU state word above 1, the handler returns 0 and does nothing else.
 lv1.gpu.gpu_memory_allocate.3	4.93	lv1	0x20eed0-0x20eef8	disasm	current	none	When the partition's slot of the GPU object table holds no object, the handler returns `GPU_MEMORY_ALLOCATE_R3`.

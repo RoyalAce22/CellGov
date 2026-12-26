@@ -72,6 +72,8 @@ hw.address_space.ps3_rsx_iomap_base.4	`lv2_address_space`
 hw.address_space.ps3_rsx_iomap_base.4	`lv2_process_layout`
 hw.address_space.ps3_rsx_iomap_base.5	`lv2_address_space`
 hw.address_space.ps3_rsx_iomap_base.5	`lv2_process_layout`
+hw.address_space.ps3_rsx_iomap_base.6	`lv2_rsx_answers`
+hw.address_space.ps3_rsx_iomap_base.6	`lv2_rsx_context_iomap`
 hw.address_space.ps3_spu_reserved_base.1	`spu_raw_window_modes`
 hw.address_space.ps3_spu_reserved_base.2	`spu_ls_alias`
 hw.address_space.ps3_spu_reserved_base.2	`spu_thread_window_slots`
@@ -2743,6 +2745,11 @@ lv1.get_rtc.the_reference_console_s_system_controller_protocol_version	`RTC_STAT
 lv1.get_rtc.the_reference_console_s_timebase_clock_word_is	`RTC_STATE_CAPTURE`
 lv1.get_virtual_uart_param.param5_peer_recv_buffer	[OFW-4.93 lv1 a:0x2F37BC-0x2F3828]
 lv1.get_virtual_uart_param.param5_peer_recv_buffer	[OFW-4.93 lv1 a:0x2F399C-0x2F39A0]
+lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.1	[OFW-4.93 lv2_kernel a:0x80000000000EC304-0x80000000000EC30C]
+lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.1	[OFW-4.93 lv2_kernel a:0x80000000000EC344-0x80000000000EC374]
+lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.2	[OFW-4.93 lv2_kernel a:0x80000000000EC310-0x80000000000EC33C]
+lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.3	[OFW-4.93 lv2_kernel a:0x80000000000EB31C-0x80000000000EB3A0]
+lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.4	`GPU_CONTEXT_CAPTURE`
 lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_allocate.1	[OFW-4.93 lv2_kernel a:0x80000000000EA284-0x80000000000EA2E0]
 lv1.gpu.4_93_kernel_s_calls_of_gpu_open.1	[OFW-4.93 lv2_kernel a:0x80000000000E8F84-0x80000000000E8F8C]
 lv1.gpu.4_93_kernel_s_calls_of_gpu_open.2	[OFW-4.93 lv2_kernel a:0x800000000004E928]
@@ -2755,6 +2762,15 @@ lv1.gpu.4_93_kernel_s_context_record.1	[OFW-4.93 lv2_kernel a:0x80000000000EBDA0
 lv1.gpu.4_93_kernel_s_context_record.2	[OFW-4.93 lv2_kernel a:0x80000000000EBE2C-0x80000000000EBE48]
 lv1.gpu.4_93_kernel_s_context_record.3	[OFW-4.93 lv2_kernel a:0x80000000000EBE4C-0x80000000000EBE64]
 lv1.gpu.4_93_kernel_s_context_record.4	[OFW-4.93 lv2_kernel a:0x80000000000EB8B0-0x80000000000EB8B8]
+lv1.gpu.context_io_window.1	[OFW-4.93 lv1 a:0x214EC0-0x214F20]
+lv1.gpu.context_io_window.2	[OFW-4.93 lv1 a:0x214CD0-0x214CE0]
+lv1.gpu.context_io_window.3	[OFW-4.93 lv1 a:0x213B34-0x213B5C]
+lv1.gpu.context_io_window.3	[OFW-4.93 lv1 a:0x2D6930-0x2D6958]
+lv1.gpu.context_io_window.4	[OFW-4.93 lv1 a:0x2D9BA8-0x2D9BC4]
+lv1.gpu.context_io_window.4	[OFW-4.93 lv1 a:0x2DA460-0x2DA470]
+lv1.gpu.context_io_window.5	`IO_SEGMENT_CAPTURE`
+lv1.gpu.context_io_window.6	[OFW-4.93 lv1 a:0x2DA0E4-0x2DA0F4]
+lv1.gpu.context_io_window.7	[OFW-4.93 lv1 a:0x2D9A88-0x2D9AF0]
 lv1.gpu.context_resources.1	[OFW-4.93 lv1 a:0x220F00-0x220F10]
 lv1.gpu.context_resources.2	[OFW-4.93 lv1 a:0x20BE6C-0x20BE90]
 lv1.gpu.context_resources.3	[OFW-4.93 lv1 a:0x21472C-0x21473C]
@@ -2797,6 +2813,20 @@ lv1.gpu.gpu_context_allocate.7	[OFW-4.93 lv1 a:0x20FA40-0x20FA80]
 lv1.gpu.gpu_context_allocate.7	[OFW-4.93 lv1 a:0x212C70-0x212C7C]
 lv1.gpu.gpu_context_allocate.7	[OFW-4.93 lv1 a:0x21B5E4-0x21B5F0]
 lv1.gpu.gpu_context_allocate.8	`GPU_CONTEXT_CAPTURE`
+lv1.gpu.gpu_context_iomap.1	[OFW-4.93 lv1 a:0x20D060]
+lv1.gpu.gpu_context_iomap.10	[OFW-4.93 lv1 a:0x20D060-0x20D4B0]
+lv1.gpu.gpu_context_iomap.11	`GPU_CONTEXT_IOMAP_CAPTURE`
+lv1.gpu.gpu_context_iomap.12	`GPU_CONTEXT_IOMAP_CAPTURE`
+lv1.gpu.gpu_context_iomap.13	`GPU_CONTEXT_IOMAP_CAPTURE`
+lv1.gpu.gpu_context_iomap.14	`GPU_CONTEXT_IOMAP_WIDE_CAPTURE`
+lv1.gpu.gpu_context_iomap.2	[OFW-4.93 lv1 a:0x20D084-0x20D0CC]
+lv1.gpu.gpu_context_iomap.3	[OFW-4.93 lv1 a:0x20D120-0x20D164]
+lv1.gpu.gpu_context_iomap.4	[OFW-4.93 lv1 a:0x20D30C-0x20D374]
+lv1.gpu.gpu_context_iomap.5	[OFW-4.93 lv1 a:0x2139D0-0x2139FC]
+lv1.gpu.gpu_context_iomap.6	[OFW-4.93 lv1 a:0x213A00-0x213A0C]
+lv1.gpu.gpu_context_iomap.7	[OFW-4.93 lv1 a:0x213AA4-0x213AA8]
+lv1.gpu.gpu_context_iomap.8	[OFW-4.93 lv1 a:0x213A24-0x213A64]
+lv1.gpu.gpu_context_iomap.9	[OFW-4.93 lv1 a:0x213A68-0x213A8C]
 lv1.gpu.gpu_memory_allocate.1	[OFW-4.93 lv1 a:0x20EC9C]
 lv1.gpu.gpu_memory_allocate.2	[OFW-4.93 lv1 a:0x20ECB4-0x20ED30]
 lv1.gpu.gpu_memory_allocate.3	[OFW-4.93 lv1 a:0x20EED0-0x20EEF8]

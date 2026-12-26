@@ -11,16 +11,24 @@ fn a_context_handle_is_the_slot_xor_the_context_word() {
 
 /// [OFW-4.93 lv1 a:0x20F9D0] `clrldi 32`;
 /// [OFW-4.93 lv1 a:0x211608-0x211614] `xoris 0x5a5a; xori 0x5a5a`.
+/// [OFW-4.93 lv1 a:0x20D358-0x20D360] compares a context handle with
+/// `cmpw`.
 #[test]
-fn a_memory_handle_names_its_slot_by_its_low_word() {
+fn a_handle_names_its_slot_by_its_low_word() {
+    let memory: fn(u64) -> u32 = gpu_memory_handle_slot;
+    let context: fn(u64) -> u32 = gpu_context_handle_slot;
     let cases = [
-        (gpu_memory_handle(0), 0),
-        (gpu_memory_handle(15), 15),
-        (0xFFFF_FFFF_5A5A_5A5B, 1),
-        (0, 0x5A5A_5A5A),
+        (memory, gpu_memory_handle(0), 0),
+        (memory, gpu_memory_handle(15), 15),
+        (memory, 0xFFFF_FFFF_5A5A_5A5B, 1),
+        (memory, 0, 0x5A5A_5A5A),
+        (context, gpu_context_handle(0), 0),
+        (context, gpu_context_handle(2), 2),
+        (context, 0xFFFF_FFFF_5555_5554, 1),
+        (context, 0, 0x5555_5555),
     ];
-    for (handle, slot) in cases {
-        assert_eq!(gpu_memory_handle_slot(handle), slot, "{handle:#x}");
+    for (slot_of, handle, slot) in cases {
+        assert_eq!(slot_of(handle), slot, "{handle:#x}");
     }
 }
 

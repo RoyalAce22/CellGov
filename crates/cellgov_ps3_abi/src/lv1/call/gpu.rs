@@ -36,3 +36,19 @@ pub const GPU_MEMORY_ALLOCATE: u64 = 214;
 /// The lv1 handler [OFW-4.93 lv1 a:0x20F5BC] reads the inputs in this
 /// form; see [`crate::lv1::gpu::GPU_CONTEXT_SLOTS`].
 pub const GPU_CONTEXT_ALLOCATE: u64 = 217;
+
+/// `gpu_context_iomap`: map memory of the partition in the I/O window of
+/// a GPU context, or clear mappings there.
+///
+/// The inputs:
+/// - r3 is a context handle of [`GPU_CONTEXT_ALLOCATE`].
+/// - r4 is the offset in the I/O window.
+/// - r5 is the logical partition address of the memory.
+/// - r6 is the size in bytes.
+/// - r7 is the IOPTE flags. The value 0 asks for
+///   [`crate::lv1::gpu::GPU_CONTEXT_IOMAP_DEFAULT_FLAGS`]. Other flags with
+///   no page protection bit clear the mappings.
+///
+/// The call has no output. The lv1 handler [OFW-4.93 lv1 a:0x20D060] reads
+/// the inputs in this form; see [`crate::lv1::gpu::GpuIoWindow`].
+pub const GPU_CONTEXT_IOMAP: u64 = 221;

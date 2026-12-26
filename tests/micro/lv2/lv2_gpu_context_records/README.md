@@ -3,22 +3,25 @@
 A read-only capture of the 4.93 kernel's four GPU context records on the
 reference console. A record holds the two inputs of the kernel's
 `gpu_context_allocate` call (hypercall 217) and r4 to r8 of lv1's answer.
+It also holds an entry for each page that a `gpu_context_iomap` call
+(hypercall 221) mapped in the context's I/O window.
 
-CellGov's hypervisor answers the call with these values in
-`cellgov_lv1`'s `context_console_tests`.
+CellGov's hypervisor answers the calls with these values in
+`cellgov_lv1`'s `context_console_tests` and `iomap_console_tests`.
 
 No probe runs, so this directory has no manifest and no runner frame.
-The file under `peek/cech20-cex-493/` holds the words the read returned.
+The files under `peek/cech20-cex-493/` hold the words the reads returned.
 
 ## Method
 
 - The console is the reference profile `cech20-cex-493`: a CECH-2001A on
   retail 4.93 with custom firmware (EvilNAT 4.93 PEX, Cobra 8.5) and
   webMAN MOD 1.47.48.
-- On 2026-12-22, one `cellgov ps3 peek --space lv2 --width 8` command
-  read the doublewords below through webMAN's `peek.lv2` command, at the
-  XMB. It read each page twice, and the two reads agree. It wrote nothing
-  to lv1 or lv2, used no poke and installed nothing on the console.
+- On 2026-12-22, two `cellgov ps3 peek --space lv2 --width 8` commands,
+  one for each file, read the doublewords below through webMAN's
+  `peek.lv2` command, at the XMB. Each read each page twice, and the two
+  reads agree. They wrote nothing to lv1 or lv2, used no poke and
+  installed nothing on the console.
 - No console-identifying value is in this directory.
 
 ## Where the records are
@@ -46,12 +49,18 @@ The shipped 4.93 `lv2_kernel.self`, decrypted offline and read with
 - The kernel's free function clears the words at +0 and +8 of a record,
   and leaves the outputs
   [OFW-4.93 lv2_kernel a:0x80000000000eb8b0-0x80000000000eb8b8].
+- The kernel's map function sends hypercall 221 for each 1 MB of its
+  range. On r3 = 0 it stores a halfword at +136 plus 2 times the index of
+  the page in the I/O window. The halfword holds bit 0x1000 and the high
+  12 bits of the page's effective address
+  [OFW-4.93 lv2_kernel a:0x80000000000ec310-0x80000000000ec33c].
 
 ## Files
 
 | File | Rows | Holds |
 |---|---|---|
 | `contexts.tsv` | 28 | the doublewords at +0, +8, +16, +24, +40, +56 and +72 of each of the 4 records |
+| `io_map.tsv` | 128 | the doublewords from +136 to +1152 of record 0, 4 halfwords in each |
 
 ## The records
 
@@ -68,3 +77,5 @@ The shipped 4.93 `lv2_kernel.self`, decrypted offline and read with
   shifted left by the exponent. See `cellgov_ps3_abi::lv1::memory`.
 - Record 1 has the next unit of each: 0x1000, 0x4000 and 0x10000 bytes
   after record 0.
+- The I/O map of record 0 holds an entry for each of the pages 0 to 37,
+  and 0 for each other page.

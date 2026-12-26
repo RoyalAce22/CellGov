@@ -6,15 +6,24 @@
 //! these facts.
 
 mod context;
+mod iomap;
 mod memory;
 mod open;
 mod settings;
 
-pub use self::{context::*, memory::*, open::*, settings::*};
+pub use self::{context::*, iomap::*, memory::*, open::*, settings::*};
 
 #[cfg(test)]
 #[path = "tests/context_tests.rs"]
 mod context_tests;
+
+#[cfg(test)]
+#[path = "tests/iomap_tests.rs"]
+mod iomap_tests;
+
+#[cfg(test)]
+#[path = "tests/iomap_console_tests.rs"]
+mod iomap_console_tests;
 
 #[cfg(test)]
 #[path = "tests/memory_tests.rs"]

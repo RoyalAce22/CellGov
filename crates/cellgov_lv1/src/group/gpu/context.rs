@@ -8,15 +8,18 @@ use std::collections::BTreeMap;
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::GPU_CONTEXT_ALLOCATE;
+use cellgov_ps3_abi::lv1::device_bus::{io_segment_index, IO_SEGMENT_SIZE_MAX};
 use cellgov_ps3_abi::lv1::gpu::{
-    gpu_context_allocate_handler, gpu_context_handle, gpu_memory_handle_slot,
-    GPU_CONTEXT_ALLOCATE_FULL_R3, GPU_CONTEXT_ALLOCATE_R3, GPU_CONTEXT_SLOTS,
-    GPU_DMA_CONTROL_BYTES, GPU_DRIVER_INFO_BYTES, GPU_REPORTS_BYTES,
+    gpu_context_allocate_handler, gpu_context_handle, gpu_context_io_page_shift,
+    gpu_context_io_window, gpu_memory_handle_slot, GPU_CONTEXT_ALLOCATE_FULL_R3,
+    GPU_CONTEXT_ALLOCATE_R3, GPU_CONTEXT_SLOTS, GPU_DMA_CONTROL_BYTES, GPU_DRIVER_INFO_BYTES,
+    GPU_REPORTS_BYTES,
 };
 
 use super::open::GpuRegions;
 use super::{GpuChange, GpuState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
+use crate::group::device_bus::IoSegment;
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
 
@@ -50,6 +53,21 @@ impl LaneValue for GpuContext {
     }
 }
 
+/// The I/O segments that lv1 makes for a new context with the system mode
+/// `system_mode` in slot `slot`.
+///
+/// Facts: `topic:lv1.gpu.context_io_window`.
+pub(super) fn io_segments(slot: u32, system_mode: u64) -> impl Iterator<Item = IoSegment> {
+    let window = gpu_context_io_window(slot, system_mode);
+    let first = io_segment_index(window.address);
+    let end = io_segment_index(window.address + window.size);
+    (first..end).map(move |index| IoSegment {
+        index,
+        size: IO_SEGMENT_SIZE_MAX,
+        page_shift: gpu_context_io_page_shift(system_mode),
+    })
+}
+
 /// The first slot that holds no context, or `None` when each slot holds
 /// one.
 fn free_slot(held: &BTreeMap<u32, GpuContext>) -> Option<u32> {
@@ -70,8 +88,12 @@ fn outputs(slot: u32, regions: GpuRegions) -> [u64; 5] {
 
 /// Allocates a GPU context for the calling partition (hypercall 217).
 ///
-/// On success, r3 is 0, and [`GPU_CONTEXT_ALLOCATE`] gives r4 to r8. The
-/// answer carries the context. These failures clear the other registers:
+/// On success, r3 is 0, and r4 to r8 hold the outputs that
+/// [`GPU_CONTEXT_ALLOCATE`] lists. The answer carries the context. The
+/// state then holds the context's I/O segments; see
+/// [`GpuState::io_segments`].
+///
+/// These failures clear r4 to r10:
 /// - With no GPU open, or a memory handle that names no allocation, r3
 ///   is [`GPU_CONTEXT_ALLOCATE_R3`].
 /// - With a context in each slot, r3 is [`GPU_CONTEXT_ALLOCATE_FULL_R3`].
@@ -87,9 +109,6 @@ fn outputs(slot: u32, regions: GpuRegions) -> [u64; 5] {
 ///   `write_htab_entry` refuses an entry that maps one.
 /// - It constructs an irq outlet and puts the outlet's id in the driver
 ///   info block. No source gives that id.
-/// - It makes the I/O segments of the context's channel, which are above
-///   segment 7. `put_iopte` and `release_io_segment` refuse a segment
-///   above 7.
 /// - It writes GPU registers for the bits 0x80, 0x100 and 0x200 of the
 ///   system mode.
 ///

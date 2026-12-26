@@ -92,6 +92,7 @@ fn handler_rows() -> Vec<HandlerRow> {
         row!(GPU_OPEN, gpu::GPU_OPEN_HANDLERS, gpu::gpu_open_handler, handler, 0x20E908),
         row!(GPU_MEMORY_ALLOCATE, gpu::GPU_MEMORY_ALLOCATE_HANDLERS, gpu::gpu_memory_allocate_handler, handler, 0x20EC9C),
         row!(GPU_CONTEXT_ALLOCATE, gpu::GPU_CONTEXT_ALLOCATE_HANDLERS, gpu::gpu_context_allocate_handler, handler, 0x20F5BC),
+        row!(GPU_CONTEXT_IOMAP, gpu::GPU_CONTEXT_IOMAP_HANDLERS, gpu::gpu_context_iomap_handler, handler, 0x20D060),
         row!(GET_RTC, rtc::GET_RTC_HANDLERS, rtc::get_rtc_handler, handler, 0x2F75B8),
         row!(STORAGE_READ, storage_read::STORAGE_READ_HANDLERS, storage_read::storage_read_handler, handler, 0x308B88),
         row!(STORAGE_WRITE, storage::STORAGE_WRITE_HANDLERS, storage::storage_write_handler, handler, 0x308A08),

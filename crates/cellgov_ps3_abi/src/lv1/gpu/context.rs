@@ -56,7 +56,18 @@ pub const GPU_REPORTS_BYTES: u64 = 0x1_0000;
 /// The context handle that `gpu_context_allocate` returns in r4 for the
 /// context in slot `slot` [OFW-4.93 lv1 a:0x214EC8-0x214ED8].
 pub const fn gpu_context_handle(slot: u32) -> u64 {
-    (slot ^ 0x5555_5555) as u64
+    (slot ^ GPU_CONTEXT_HANDLE_WORD) as u64
+}
+
+/// The word that a context handle combines with its slot.
+const GPU_CONTEXT_HANDLE_WORD: u32 = 0x5555_5555;
+
+/// The slot that the low word of `handle` names, which can be above the
+/// last slot [OFW-4.93 lv1 a:0x20D358-0x20D360].
+///
+/// lv1 compares only the low word.
+pub const fn gpu_context_handle_slot(handle: u64) -> u32 {
+    handle as u32 ^ GPU_CONTEXT_HANDLE_WORD
 }
 
 /// The r3 of `gpu_context_allocate` when the partition holds no GPU open

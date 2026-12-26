@@ -1,0 +1,19 @@
+[test]
+name = "lv2_rsx_context_iomap"
+
+# A hardware probe: which mappings sys_rsx_context_iomap (672) makes in a
+# game's own RSX context. The kernel checks neither the I/O offset nor the
+# flags and sends both to lv1's gpu_context_iomap, so each answer that
+# depends on them is lv1's. The console capture is the answer; no emulator
+# runs it.
+
+[observe]
+# Big-endian u64: 6 header words, 7 map records of 3 words (offset, flags,
+# r3), then 3 unmap records of 2 words (offset, r3): 264 bytes.
+# ppu/main.c names each word.
+memory_regions = [
+  { name = "result", addr = 0, size = 264 },
+]
+
+[expect]
+outcome = "completed"
