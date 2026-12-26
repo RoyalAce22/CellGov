@@ -3744,6 +3744,18 @@ lv1.ppe.start_msr.store	4.93	lv1	0x2e0e60-0x2e0ea0	disasm	current	none	The logic
 lv1.read_virtual_uart.a_uart_read_address_in_no_region_returns	4.93	lv1	0x2f443c-0x2f4444	disasm	current	none	A UART read address in no region returns 0x2FFFFFFFA.
 lv1.release_io_segment.kernel_call_site	4.93	lv2_kernel	0x800000000007ce34	disasm	current	none	The 4.93 kernel calls hypercall 117 `release_io_segment` with address space 0.
 lv1.release_io_segment.the_size_shift_of_i_o_address_space	4.93	none	none	capture	current	none	The size shift of I/O address space 0 is 35.
+lv1.repository.eeprom_flags.hddcopy_failed_read	4.93	lv1	0x4f4a88-0x4f4aa8	disasm	current	none	When the EEPROM read fails, the update manager uses the byte 0xFF for `ss.param.hddcopy.mode`.
+lv1.repository.eeprom_flags.hddcopy_kernel_read	4.93	lv2_kernel	0x8000000000050ec0-0x8000000000050ee4	disasm	current	none	The reader of `ss.param.hddcopy.mode` stores only the low byte of v1, and does not store v2.
+lv1.repository.eeprom_flags.hddcopy_kernel_test	4.93	lv2_kernel	0x800000000026c904-0x800000000026c924	disasm	current	none	The first caller of the `ss.param.hddcopy.mode` reader returns early only for the bytes 1 and 2.
+lv1.repository.eeprom_flags.hddcopy_mode_names	4.93	lv1	0x4f4ad4-0x4f4b20	disasm	current	none	The log of the update manager calls the byte 0xFF of `ss.param.hddcopy.mode` off, calls the bytes 1 and 2 the modes 1 and 2, and calls any other byte unknown.
+lv1.repository.eeprom_flags.hddcopy_node_values	4.93	lv1	0x4f49cc-0x4f4a08	disasm	current	none	The update manager writes `ss.param.hddcopy.mode` with a zero-extended byte as v1 and 0 as v2.
+lv1.repository.eeprom_flags.hddcopy_offset	4.93	lv1	0x532068	disasm	current	none	The EEPROM offset of the byte of `ss.param.hddcopy.mode` is 0x48C42.
+lv1.repository.eeprom_flags.hddcopy_one_writer	4.93	lv1	none	image_search	current	none	Only one routine of lv1 builds the key word `hddcopy`, and it writes the node.
+lv1.repository.eeprom_flags.hddcopy_start_read	4.93	lv1	0x4f4a48-0x4f4ab4	disasm	current	none	When it starts, the update manager reads the byte of `ss.param.hddcopy.mode` from the EEPROM and writes the node with it.
+lv1.repository.eeprom_flags.hddcopy_write_update	4.93	lv1	0x4f552c-0x4f5548	disasm	current	none	After a write of the EEPROM byte 0x48C42 through the update manager, the update manager writes `ss.param.hddcopy.mode` with the same byte.
+lv1.repository.eeprom_flags.read_packet	4.93	lv2_kernel	0x8000000000220e34-0x8000000000220e40	disasm	current	none	The packet 0x600B of syscall 863 takes an EEPROM offset and a pointer for the byte.
+lv1.repository.eeprom_flags.read_packet_copy	4.93	lv2_kernel	0x8000000000224db8-0x8000000000224dd0	disasm	current	none	The packet 0x600B of syscall 863 copies one byte to the caller when the update manager answers 0.
+lv1.repository.eeprom_flags.read_packet_offsets	4.93	lv1	0x4f2c30-0x4f2d5c	disasm	current	none	The read packet of the update manager permits only the EEPROM offsets of its list, and 0x48C06, 0x48C42 and 0x48C61 are in the list.
 lv1.repository.isolation_enable.activation_create	4.93	lv1	0x44e8ec-0x44e950	disasm	current	none	When the partition manager of `sysmgr_ss.fself` activates a partition, it creates the node `sys.lv1.iso_enbl` with the partition's id as the fourth key word.
 lv1.repository.isolation_enable.base_class_zero	4.93	lv1	0x44fdb8	disasm	current	none	The base constructor of the manager's partition objects stores 0 at +464.
 lv1.repository.isolation_enable.class_factory_pme	4.93	lv1	0x44eed8-0x44ef08	disasm	current	none	For the partition name `SCE_CELLOS_PME`, the manager runs a constructor that keeps the 0 of the base constructor at +464.

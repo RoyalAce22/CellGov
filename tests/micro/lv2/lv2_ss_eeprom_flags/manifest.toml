@@ -1,0 +1,15 @@
+[test]
+name = "lv2_ss_eeprom_flags"
+
+# A hardware probe: the read EEPROM packet of sys_ss_update_manager, for
+# the bytes that lv1 copies to ss.param nodes.
+# The console capture is the answer; no emulator runs it.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 16 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 16 },
+]
+
+[expect]
+outcome = "completed"
