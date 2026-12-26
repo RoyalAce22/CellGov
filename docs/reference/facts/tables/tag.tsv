@@ -157,6 +157,7 @@ topic:hw.mfc.transfer_times	The transfer times
 topic:hw.ohci.controller_halt	The controller halt
 topic:hw.ohci.controller_setup	The controller setup
 topic:hw.ohci.endpoint_reclaim	The endpoint reclaim
+topic:hw.ohci.frame_number	The uses of HcFmNumber
 topic:hw.ohci.hcrhportstatus	HcRhPortStatus
 topic:hw.ohci.interrupt_handler	The interrupt handler
 topic:hw.ohci.periodic_schedule	The periodic schedule

@@ -1,6 +1,6 @@
 //! The registers of the EHCI USB host controllers of the system bus, the
-//! loads of them that the 4.93 kernel makes in its controller reset, and
-//! the accesses to the PS3 setup registers that follow the reset.
+//! loads of them that the 4.93 kernel makes, and the accesses to the PS3
+//! setup registers that follow the kernel's controller reset.
 //!
 //! The MMIO region at slot 2 of devices 1 and 2 of bus 1 is the register
 //! space of an EHCI host controller. The kernel loads each register as a

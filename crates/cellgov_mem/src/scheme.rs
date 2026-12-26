@@ -118,6 +118,11 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         stamp: Stamp::Pending,
     },
     HashedSurface {
+        name: "the frame number word and the tick of the start in each companion controller's register file",
+        source: None,
+        stamp: Stamp::Pending,
+    },
+    HashedSurface {
         name: "the wake order of each event flag",
         source: Some(crate::lanes::source::EVENT_FLAG),
         stamp: Stamp::Version(44),

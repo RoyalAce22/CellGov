@@ -63,12 +63,10 @@
 //! While the controller runs, FRINDEX counts the micro-frames in guest time
 //! ([`frame_index`]). While it is halted, FRINDEX keeps its value. These
 //! accesses stop the run:
-//! - a store to FRINDEX. The specification permits one only while the
-//!   controller is halted, and the kernel code that CellGov read makes none;
+//! - a store to FRINDEX, also while the controller is halted;
 //! - each use of Frame List Rollover, which follows the same count. It
-//!   stays unknown while the controller runs. The kernel clears it with a
-//!   store to USBSTS and takes it as an interrupt, and the run models
-//!   neither.
+//!   stays unknown while the controller runs. The run models no store that
+//!   clears it and no interrupt from it.
 //!
 //! Each accepted walk of a schedule records the real addresses of the
 //! words that it read in record words of the file. When a write changes a
@@ -107,6 +105,7 @@ use cellgov_ps3_abi::hw::ehci::{
 
 use super::machine_config::{PortState, MACHINE};
 use super::mmio_real::{DeviceMmioError, MmioTables};
+use super::start_tick::{start_tick_words, ticks_since_start, START_TICK_WORDS};
 
 #[cfg(test)]
 #[path = "tests/ehci_firmware_rule_tests.rs"]
@@ -204,9 +203,9 @@ const PORT: usize = 10;
 /// The number of registers in a controller's register file.
 const REGISTER_COUNT: usize = PORT + EHCI_PORTS;
 
-/// The index of the first of two words that hold the guest tick of the
-/// start: bits 63:32, then bits 31:0. Each store or change that ends the
-/// count of FRINDEX makes both words 0.
+/// The index of the first word that holds the guest tick of the start
+/// ([`start_tick_words`]). Each store or change that ends the count of
+/// FRINDEX makes the tick 0.
 const STARTED_AT: usize = REGISTER_COUNT;
 
 /// The guest ticks of one micro-frame.
@@ -232,7 +231,7 @@ const SLOT_WORDS: usize = 3;
 /// the start, then the length. A slot of length 0 is empty. The filled
 /// slots come first, in the order of their start, and no two of them
 /// overlap or touch.
-const RECORD: usize = STARTED_AT + 2;
+const RECORD: usize = STARTED_AT + START_TICK_WORDS;
 
 /// The number of words in a controller's register file: the registers, the
 /// tick of the start, then the walk record.
@@ -348,6 +347,9 @@ fn rule_of(firmware: &str, bus: u64, device: u64) -> Option<(RegisterRule, Regis
 ///   [`EHCI_FRAME_INDEX_READERS`];
 /// - the load of each row of [`EHCI_PORT_READERS`] at `firmware`, as a
 ///   reader of PORTSC of each port;
+/// - for each row of [`EHCI_PORT_POWER_SETS`] at `firmware`, its load as
+///   a reader of PORTSC of each port that keeps the row's bits, and its
+///   store as the writer that passes back each other bit;
 /// - the store instruction of each row of [`EHCI_SETUP_STORES`] at
 ///   `firmware`, as a writer of its setup register;
 /// - for each row of [`EHCI_SETUP_BIT_SETS`] at `firmware`, its load as
@@ -476,20 +478,17 @@ fn count_frames(words: &[RegisterWord], tick: RegisterTick) -> Option<(usize, u3
 ///
 /// The index is the FRINDEX word that the start found, plus one for each
 /// whole micro-frame since the tick of the start. It wraps in its 14 bits.
-/// It does not change before the start, for a thread whose clock is behind
-/// the start.
+/// For a thread whose clock is behind the start, the index is the word that
+/// the start found.
 ///
-/// The count needs no enabled schedule: the running controller sends the
-/// start of each frame before software enables one, and the frame number
-/// follows the index. Software can store an index only to a halted
-/// controller, so CellGov takes it that a halted controller keeps the word
-/// and that a start counts on from it.
+/// The count needs no enabled schedule. CellGov assumes that a halted
+/// controller keeps the word and that a new start counts on from it.
 ///
 /// CellGov chose the phase: the first micro-frame begins at the start, so
 /// the first increment comes one whole micro-frame later. No source gives
 /// the time from the start to the first increment. CellGov also counts in
-/// guest time with no drift, but on the console the controller has a clock
-/// of its own.
+/// guest time with no drift. On the console the controller has a clock of
+/// its own.
 ///
 /// [EHCI p:24 s:2.3.4] The Frame Index increments at the end of each micro-frame.
 /// [EHCI p:53 s:4.1] After software sets Run/Stop, enabled high-speed ports carry SOFs while the schedules are not yet enabled.
@@ -500,9 +499,8 @@ fn frame_index(words: &[RegisterWord; WORDS], tick: RegisterTick) -> Option<u32>
     if cmd.known & cmd.value & USBCMD_RS == 0 {
         return None;
     }
-    let started_at =
-        (u64::from(words[STARTED_AT].value) << 32) | u64::from(words[STARTED_AT + 1].value);
-    let passed = tick.0.saturating_sub(started_at) / MICRO_FRAME_TICKS;
+    let started = [words[STARTED_AT], words[STARTED_AT + 1]];
+    let passed = ticks_since_start(started, tick) / MICRO_FRAME_TICKS;
     // The mask keeps 14 bits, so the cast loses none of them.
     let passed = (passed & u64::from(FRINDEX_INDEX_BITS)) as u32;
     Some((words[FRAME].value + passed) & FRINDEX_INDEX_BITS)
@@ -510,9 +508,7 @@ fn frame_index(words: &[RegisterWord; WORDS], tick: RegisterTick) -> Option<u32>
 
 /// Keeps `tick` as the tick of the start.
 fn set_started_at(words: &mut [RegisterWord; WORDS], tick: RegisterTick) {
-    // Each half of the tick fills one word.
-    words[STARTED_AT] = RegisterWord::known((tick.0 >> 32) as u32);
-    words[STARTED_AT + 1] = RegisterWord::known(tick.0 as u32);
+    words[STARTED_AT..RECORD].copy_from_slice(&start_tick_words(tick));
 }
 
 /// Stops the count of FRINDEX at `tick`: the word then holds the index that

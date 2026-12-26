@@ -9,7 +9,6 @@ const START: u64 = SPAN.0 + 0x10;
 const COUNT: u64 = SPAN.0 + 0x14;
 const READER: u64 = 0x8000;
 
-/// The low byte of the counting word is known.
 const COUNT_WORD: RegisterWord = RegisterWord {
     value: 7,
     known: 0xFF,

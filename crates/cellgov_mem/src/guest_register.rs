@@ -75,8 +75,9 @@ pub struct RegisterPassBack {
 ///
 /// [`DmaView::tick`] gives the guest time of the store. The changed words
 /// can depend on it, but the returned `bool` must not. When an execution
-/// unit asks for the answer, the time is the start of its step. When the
-/// commit applies the store, the time is the end of that step.
+/// unit asks whether the rule accepts a store, the time is the start of its
+/// step. When the commit applies the store, the time is the end of that
+/// step.
 pub type RegisterRule =
     fn(words: &mut [RegisterWord], index: usize, store: RegisterStore, dma: DmaView<'_>) -> bool;
 
@@ -96,8 +97,9 @@ pub struct RegisterTick(pub u64);
 /// tick.
 ///
 /// The count changes no word of the file, so the content hash does not
-/// change as guest time passes. The rule keeps the state that the count
-/// needs in the words, such as the tick at which the device started.
+/// change as guest time passes. The [`RegisterRule`] keeps the state that
+/// the count needs in the words, such as the tick at which the device
+/// started.
 pub type RegisterClock = fn(words: &[RegisterWord], tick: RegisterTick) -> Option<(usize, u32)>;
 
 /// A change that ends the generation of a DMA window, as the expiry of a

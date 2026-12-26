@@ -58,6 +58,9 @@ mod mmio_real;
 #[path = "ohci.rs"]
 mod ohci;
 
+#[path = "start_tick.rs"]
+mod start_tick;
+
 #[cfg(test)]
 #[path = "tests/ohci_line_tests.rs"]
 mod ohci_line_tests;
@@ -111,6 +114,10 @@ mod ohci_root_hub_tests;
 mod ohci_frame_tests;
 
 #[cfg(test)]
+#[path = "tests/ohci_frame_number_tests.rs"]
+mod ohci_frame_number_tests;
+
+#[cfg(test)]
 #[path = "tests/ehci_tests.rs"]
 mod ehci_tests;
 
@@ -158,6 +165,18 @@ pub enum DeviceMmioCause {
     /// word's model refuses the access
     /// ([`cellgov_ppu::FAULT_REFUSED_REGISTER`]).
     Refused,
+}
+
+impl DeviceMmioCause {
+    /// The cause that `fault` gives, or `None` when `fault` is neither a stop
+    /// at unmodelled storage nor a refusal by a register word.
+    pub(super) fn of(fault: FaultKind) -> Option<Self> {
+        match fault {
+            FaultKind::Guest(FAULT_UNMODELLED_STORAGE) => Some(Self::Unmodelled),
+            FaultKind::Guest(FAULT_REFUSED_REGISTER) => Some(Self::Refused),
+            _ => None,
+        }
+    }
 }
 
 /// An access of a hardware thread to the MMIO of a device.
@@ -363,11 +382,7 @@ pub(super) fn device_access(
     fault: FaultKind,
     result: &ExecutionStepResult,
 ) -> Option<DeviceMmioAccess> {
-    let cause = match fault {
-        FaultKind::Guest(FAULT_UNMODELLED_STORAGE) => DeviceMmioCause::Unmodelled,
-        FaultKind::Guest(FAULT_REFUSED_REGISTER) => DeviceMmioCause::Refused,
-        _ => return None,
-    };
+    let cause = DeviceMmioCause::of(fault)?;
     let diag = &result.local_diagnostics;
     let (ea, real) = (diag.faulting_ea?, diag.faulting_ra?);
     let (region, bus_address) = region_at(SHIPPED, firmware, real)?;

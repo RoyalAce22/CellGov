@@ -7,7 +7,6 @@
 
 use cellgov_effects::FaultKind;
 use cellgov_exec::ExecutionStepResult;
-use cellgov_ppu::{FAULT_REFUSED_REGISTER, FAULT_UNMODELLED_STORAGE};
 use cellgov_ps3_abi::lv1::gpu::{
     gpu_open_handler, GPU_LOCAL_MEMORY_BYTES, GPU_LOCAL_MEMORY_REAL, GPU_REGISTERS_BYTES,
     GPU_REGISTERS_REAL,
@@ -84,11 +83,7 @@ pub(super) fn gpu_access(
     fault: FaultKind,
     result: &ExecutionStepResult,
 ) -> Option<GpuAccess> {
-    let cause = match fault {
-        FaultKind::Guest(FAULT_UNMODELLED_STORAGE) => DeviceMmioCause::Unmodelled,
-        FaultKind::Guest(FAULT_REFUSED_REGISTER) => DeviceMmioCause::Refused,
-        _ => return None,
-    };
+    let cause = DeviceMmioCause::of(fault)?;
     gpu_open_handler(firmware)?;
     let diag = &result.local_diagnostics;
     let (ea, real) = (diag.faulting_ea?, diag.faulting_ra?);

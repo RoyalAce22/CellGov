@@ -1,6 +1,6 @@
 //! The guest time that the runtime gives to a register word that moves
-//! with it: the start of each step for its loads, and the tick of the
-//! commit for a store.
+//! with it. A load gets the start of its step, and a store gets the tick of
+//! its commit.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -32,8 +32,9 @@ fn passed(words: &[RegisterWord], tick: RegisterTick) -> Option<(usize, u32)> {
     Some((1, tick.0.saturating_sub(started) as u32))
 }
 
-/// Charges `cost` ticks a step. It records the moving word at the start of
-/// each step, and its first step stores to the start word when `starts`.
+/// Charges `cost` ticks for each step. It records the moving word at the
+/// start of each step, and its first step stores to the start word when
+/// `starts`.
 #[derive(Clone)]
 struct Unit {
     id: UnitId,

@@ -8,7 +8,9 @@
 //! - HcInterruptEnable and HcInterruptDisable, which hold the same word;
 //! - HcHCCA, HcControlHeadED and HcBulkHeadED, the pointer registers;
 //! - HcRhDescriptorA and HcRhDescriptorB, the Root Hub descriptor;
-//! - HcFmInterval and HcPeriodicStart, the frame timing registers.
+//! - HcFmInterval and HcPeriodicStart, the frame timing registers;
+//! - HcFmNumber, the frame number, which moves with guest time while the
+//!   controller runs ([`frame`]).
 //!
 //! No source gives their state when the kernel starts. So each word starts
 //! with no known bit, except these bits:
@@ -43,16 +45,34 @@
 //! [`request`] is the line of each controller's register file, which the
 //! run routes to the controller's device interrupt.
 //!
-//! After the registers, each file holds a walk record: the bytes that a
-//! walk of the periodic schedule read. A write that changes a recorded
-//! byte, a start of another controller that claims a recorded byte,
-//! or a change to the device's DMA windows, forgets the walk. A
-//! software reset, or a store that sets USBRESET, empties the record.
+//! The count of HcFmNumber also decides these values. The run does not
+//! model them, and each use of one stops the run:
+//! - StartofFrame and FrameNumberOverflow of HcInterruptStatus stay
+//!   unknown while the controller runs. Their interrupts need an event at a
+//!   frame boundary, and the run has no such event;
+//! - HccaFrameNumber in guest memory. The controller owns its bytes, so no
+//!   load gets a number that differs from HcFmNumber;
+//! - HcFmRemaining, which is no word of the file.
+//!
+//! A load of HcFmNumber that uses its reserved bits also stops the run
+//! ([`OHCI_FRAME_NUMBER_READERS`]).
+//!
+//! After the registers, two words hold the guest tick of the start. After
+//! them, each file holds a walk record: the bytes that a walk of the
+//! periodic schedule read. Each of these changes forgets the walk and makes
+//! HcFmNumber unknown:
+//! - a write to a recorded byte, also one that stores the same value;
+//! - a start of another controller that claims a recorded byte.
+//!
+//! The memory refuses a change to the DMA windows of a running controller.
+//! A software reset, or a store that sets USBRESET, empties the record.
 //!
 //! After the record, two words name the HCCA of a running controller. The
 //! start sets them, and no later store changes them. The controller owns
 //! the HCCA bytes that it writes as it runs, and the memory refuses each
 //! guest load or store and each host write that touches them ([`owned`]).
+//!
+//! Facts: `topic:hw.ohci.frame_number`.
 //!
 //! [`OHCI_CONTROLLERS`]: cellgov_ps3_abi::hw::ohci::OHCI_CONTROLLERS
 //! [`OHCI_ROOT_HUB_PORTS`]: cellgov_ps3_abi::hw::ohci::OHCI_ROOT_HUB_PORTS
@@ -69,13 +89,13 @@ use cellgov_ps3_abi::hw::ohci::{
     HC_COMMAND_STATUS, HC_COMMAND_STATUS_BLF, HC_COMMAND_STATUS_CLF, HC_COMMAND_STATUS_DEFINED,
     HC_COMMAND_STATUS_HCR, HC_CONTROL, HC_CONTROL_BLE, HC_CONTROL_CBSR, HC_CONTROL_CLE,
     HC_CONTROL_DEFINED, HC_CONTROL_HCFS, HC_CONTROL_HEAD_ED, HC_CONTROL_IE, HC_CONTROL_IR,
-    HC_CONTROL_PLE, HC_CONTROL_RWC, HC_CONTROL_RWE, HC_FM_INTERVAL, HC_HCCA, HC_HCCA_BASE,
-    HC_HEAD_ED_POINTER, HC_INTERRUPT_DISABLE, HC_INTERRUPT_ENABLE, HC_INTERRUPT_FNO,
+    HC_CONTROL_PLE, HC_CONTROL_RWC, HC_CONTROL_RWE, HC_FM_INTERVAL, HC_FM_NUMBER, HC_HCCA,
+    HC_HCCA_BASE, HC_HEAD_ED_POINTER, HC_INTERRUPT_DISABLE, HC_INTERRUPT_ENABLE, HC_INTERRUPT_FNO,
     HC_INTERRUPT_MIE, HC_INTERRUPT_OC, HC_INTERRUPT_RD, HC_INTERRUPT_RHSC, HC_INTERRUPT_SF,
     HC_INTERRUPT_SOURCES, HC_INTERRUPT_STATUS, HC_INTERRUPT_STATUS_DEFINED, HC_INTERRUPT_UE,
     HC_INTERRUPT_WDH, HC_PERIODIC_START, HC_RH_DESCRIPTOR_A, HC_RH_DESCRIPTOR_B, OHCI_CONTROLLERS,
-    OHCI_ENABLE_STORES, OHCI_FRAME_STORES, OHCI_HALT_READERS, OHCI_HALT_STORES,
-    OHCI_INTERRUPT_READERS, OHCI_OPERATIONAL_READERS, OHCI_POINTER_STORES,
+    OHCI_ENABLE_STORES, OHCI_FRAME_NUMBER_READERS, OHCI_FRAME_STORES, OHCI_HALT_READERS,
+    OHCI_HALT_STORES, OHCI_INTERRUPT_READERS, OHCI_OPERATIONAL_READERS, OHCI_POINTER_STORES,
     OHCI_RECLAIM_ENABLE_STORES, OHCI_ROOT_HUB_PORTS, OHCI_ROOT_HUB_READERS, OHCI_ROOT_HUB_STORES,
     OHCI_START_STORES, OHCI_STATUS_STORES, PERIODIC_START_WRITABLE, RH_A_DT, RH_A_NDP,
     RH_A_WRITABLE, RH_B_WRITABLE,
@@ -85,6 +105,10 @@ use cellgov_ps3_abi::lv1::repository::{field, first_field, lookup, RepositoryKey
 
 use super::machine_config::{MachineConfiguration, PortState, MACHINE};
 use super::mmio_real::{DeviceMmioError, MmioTables};
+use super::start_tick::START_TICK_WORDS;
+
+#[path = "ohci_frame.rs"]
+mod frame;
 
 #[path = "ohci_walk.rs"]
 mod walk;
@@ -143,9 +167,14 @@ const RH_B: usize = 8;
 const FM_INTERVAL: usize = 9;
 const PERIODIC_START: usize = 10;
 const STATUS: usize = 11;
+const FM_NUMBER: usize = 12;
 
 /// The number of registers in a controller's register file.
-const REGISTER_COUNT: usize = 12;
+const REGISTER_COUNT: usize = 13;
+
+/// The index of the first word that holds the guest tick of the start. Each
+/// store or change that ends the count of HcFmNumber makes the tick 0.
+const STARTED_AT: usize = REGISTER_COUNT;
 
 /// The most byte ranges that the walk record holds: one range for the
 /// interrupt table, and one for each ED that a walk can reach
@@ -155,14 +184,15 @@ const RECORD_SLOTS: usize = 1 + walk::ED_WALK_LIMIT;
 /// The words of one slot of the walk record.
 const SLOT_WORDS: usize = 3;
 
-/// The index of the first record word of a controller's register file.
+/// The index of the first word of the walk record in a controller's
+/// register file.
 ///
 /// Each slot of the record holds one range of real addresses that a walk
 /// read, in [`SLOT_WORDS`] words: bits 63:32 of the start, bits 31:0 of
 /// the start, then the length. A slot of length 0 is empty. The filled
 /// slots come first, in the order of their start, and no two of them
 /// overlap or touch.
-const RECORD: usize = REGISTER_COUNT;
+const RECORD: usize = STARTED_AT + START_TICK_WORDS;
 
 /// The index of the first owned-range word of a controller's register
 /// file, after the walk record.
@@ -174,7 +204,7 @@ const RECORD: usize = REGISTER_COUNT;
 const OWNED: usize = RECORD + SLOT_WORDS * RECORD_SLOTS;
 
 /// The number of words in a controller's register file: the registers,
-/// the record words, then the two owned-range words.
+/// the tick of the start, the walk record, then the two owned-range words.
 const WORDS: usize = OWNED + 2;
 
 /// The offset of each register of the file from the register base, in the
@@ -192,6 +222,7 @@ const REGISTERS: [u64; REGISTER_COUNT] = [
     HC_FM_INTERVAL,
     HC_PERIODIC_START,
     HC_INTERRUPT_STATUS,
+    HC_FM_NUMBER,
 ];
 
 /// The state of each word of the file when the run declares it, in the
@@ -386,14 +417,16 @@ fn device_interrupt(firmware: &str, bus: u64, device: u64) -> Option<u64> {
 
 /// Declares the registers of each controller of `controllers` as a
 /// register file of `mem`, whose line is [`request`] and whose owner is
-/// [`owned`]. The file holds the walk record words and the owned-range
-/// words after the registers, and the controller's expiry forgets the walk
-/// ([`Companion::expiry`]).
+/// [`owned`]. After the registers, the file holds the tick of the start,
+/// the walk record words and the owned-range words. The controller's expiry
+/// forgets the walk ([`Companion::expiry`]).
 ///
-/// The function also declares these at `firmware`:
+/// The function also declares the clock of HcFmNumber
+/// ([`frame::count_frames`]), and these at `firmware`:
 /// - the readers of [`OHCI_HALT_READERS`], [`OHCI_ROOT_HUB_READERS`],
-///   [`OHCI_OPERATIONAL_READERS`] and [`OHCI_INTERRUPT_READERS`], each
-///   with its gate when the row names one;
+///   [`OHCI_OPERATIONAL_READERS`], [`OHCI_INTERRUPT_READERS`] and
+///   [`OHCI_FRAME_NUMBER_READERS`], each with its gate when the row names
+///   one;
 /// - the store of each row of [`OHCI_HALT_STORES`], as a writer of its
 ///   register that overwrites [`CONTROL_OVERWRITES`] of HcControl;
 /// - the store of each row of [`OHCI_POINTER_STORES`],
@@ -406,6 +439,7 @@ fn device_interrupt(firmware: &str, bus: u64, device: u64) -> Option<u64> {
 ///
 /// Returns the refusal of [`GuestMemory::declare_registers_with_line`],
 /// [`GuestMemory::declare_register_owner`],
+/// [`GuestMemory::declare_register_clock`],
 /// [`GuestMemory::declare_register_reader`],
 /// [`GuestMemory::declare_register_reader_gated`],
 /// [`GuestMemory::declare_register_overwriter`] or
@@ -440,11 +474,13 @@ pub(super) fn declare_ohci(
             request,
         )?;
         mem.declare_register_owner(base + REGISTERS[0], owned)?;
+        mem.declare_register_clock(base + HC_FM_NUMBER, frame::count_frames)?;
         let reads = OHCI_HALT_READERS
             .iter()
             .chain(OHCI_ROOT_HUB_READERS)
             .chain(OHCI_OPERATIONAL_READERS)
             .chain(OHCI_INTERRUPT_READERS)
+            .chain(OHCI_FRAME_NUMBER_READERS)
             .filter(|r| r.firmware == firmware);
         for read in reads {
             let real = base + read.register;
@@ -497,9 +533,13 @@ pub(super) fn declare_ohci(
 /// - HccaDoneHead at the start of a frame after TDs retire;
 /// - the reserved area, for its own use, which no source describes.
 ///
-/// The run has no frame clock, so no value of these bytes is known.
+/// The run writes none of these bytes, so the memory never holds the
+/// controller's values. Of these bytes, the count of HcFmNumber determines
+/// only HccaFrameNumber. The controller first writes that number at the
+/// first frame boundary. It writes no number at the start.
 ///
 /// [OHCI p:35 s:4.4.2.2] At each frame the controller writes HccaFrameNumber before it reads an ED.
+/// [OHCI p:91 s:6.3.3] The controller writes FrameNumber to HccaFrameNumber after the increment at each frame boundary.
 /// [OHCI p:34 s:4.4.1] The controller sets HccaPad1 to 0 when it updates HccaFrameNumber, and writes its HcDoneHead to HccaDoneHead at the end of a frame.
 ///
 /// The result is:
@@ -934,6 +974,7 @@ fn store_disable(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
 /// - HcPeriodicStart: each bit to an unknown value. The PeriodicStart text
 ///   says that a hardware reset clears it, and no source says what a
 ///   software reset does to it;
+/// - HcFmNumber: FrameNumber to 0 ([`frame::reset_frames`]);
 /// - the walk record: empty. In USBSUSPEND the controller processes no
 ///   list, so it reads no recorded byte. The owned-range words keep their
 ///   state.
@@ -992,6 +1033,7 @@ fn store_command(
         known: FM_INTERVAL_FI,
     };
     words[PERIODIC_START] = RegisterWord::UNKNOWN;
+    frame::reset_frames(words);
     true
 }
 
@@ -1056,6 +1098,7 @@ fn store_pointer(words: &mut [RegisterWord; WORDS], index: usize, store: Registe
 /// The store makes each defined bit that it sets known. Bits that the store passes back
 /// keep their state. Reserved bits stay unknown. If the store sets `USBRESET`, it clears
 /// the walk record and makes the writable Root Hub fields unknown ([`reset_root_hub`]).
+/// It also stops the count of HcFmNumber ([`frame::stop_frames`]).
 /// The owned-range words keep their state. With every source disabled, the store raises no interrupt.
 ///
 /// [OHCI p:110 s:7.1.2] When HCD clears a list enable, HC does not process that list after the next SOF.
@@ -1083,6 +1126,9 @@ fn store_control(
             && reset_done);
     if !disabled || !state_ok || store.value & own & !HC_CONTROL_HCFS != 0 {
         return false;
+    }
+    if state == HC_CONTROL_HCFS {
+        frame::stop_frames(words, memory.dma.tick());
     }
     let set = own & HC_CONTROL_DEFINED;
     let control = words[CONTROL];
@@ -1126,10 +1172,12 @@ fn known_zero(word: RegisterWord, bits: u32) -> bool {
 /// The start sets these words, and no other modelled word:
 /// - HcControl: each defined bit that the store sets itself takes the
 ///   stored bit. Each bit that the store passes back keeps its state;
+/// - HcFmNumber: the number of the first frame ([`frame::start_frames`]);
 /// - HcInterruptStatus: StartofFrame and FrameNumberOverflow become
-///   unknown, because the run has no frame clock ([`FRAME_SOURCES`]).
-///   RD and RHSC also become unknown while the ports of `machine` are
-///   not idle ([`port_sources`]);
+///   unknown, because the controller sets them at a later frame boundary
+///   and the run has no event there ([`FRAME_SOURCES`]). RD and RHSC also
+///   become unknown while the ports of `machine` are not idle
+///   ([`port_sources`]);
 /// - the walk record: the words that the walk read;
 /// - the owned-range words: the real address of the HCCA. The controller
 ///   owns its bytes from this store on ([`owned`]).
@@ -1168,6 +1216,7 @@ fn start_controller(
         value: (control.value & !store.own) | (store.value & set),
         known: (control.known & !store.own) | set,
     };
+    frame::start_frames(&mut started, memory.dma.tick());
     let status = started[STATUS];
     let unknown = FRAME_SOURCES | port_sources(machine.ports);
     started[STATUS] = RegisterWord {

@@ -190,13 +190,16 @@ fn expire_walk<const C: usize>(words: &mut [RegisterWord], change: &RegisterChan
     disabled(HC_INTERRUPT_MIE) || disabled(WALKED_SOURCES)
 }
 
-/// Clears the known status of [`WALKED_SOURCES`] and empties the walk record.
-/// The controller's functional state stays the same.
+/// Clears the known status of [`WALKED_SOURCES`], makes HcFmNumber unknown
+/// and empties the walk record. The controller's functional state stays the
+/// same.
 ///
 /// The known zeros depend on an idle periodic schedule. If a guest write or a DMA
 /// remap changes the bytes that the walk read, the controller can raise an interrupt
 /// before the next store. The model does not repeat the walk after expiry.
+/// An unrecoverable error can also stop the controller, and HcFmNumber with it.
 ///
+/// [OHCI p:114 s:7.1.4] HC should not proceed with any processing or signaling before the system error that set UE has been corrected.
 /// [OHCI p:114 s:7.1.4] WDH is set after HC writes HcDoneHead to HccaDoneHead, SO when the schedule of a frame overruns, and UE when HC detects a system error not related to USB.
 fn forget_walk(words: &mut [RegisterWord; WORDS]) {
     let status = words[STATUS];
@@ -204,5 +207,6 @@ fn forget_walk(words: &mut [RegisterWord; WORDS]) {
         value: status.value & !WALKED_SOURCES,
         known: status.known & !WALKED_SOURCES,
     };
+    super::frame::lose_frame_number(words);
     clear_record(words);
 }

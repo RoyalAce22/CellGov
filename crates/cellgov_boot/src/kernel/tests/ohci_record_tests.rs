@@ -17,7 +17,8 @@ use cellgov_ps3_abi::hw::ohci::{
 use super::super::super::mmio_real::{DeviceMmioError, MmioTables, SHIPPED};
 use super::super::walk::{walk_periodic, CompanionMemory};
 use super::super::{
-    controllers_of, request, CONTROL, ENABLE, HCCA, INITIAL, REGISTERS, REGISTER_COUNT, STATUS,
+    controllers_of, request, CONTROL, ENABLE, FM_NUMBER, HCCA, INITIAL, REGISTERS, REGISTER_COUNT,
+    STARTED_AT, STATUS,
 };
 use super::*;
 
@@ -25,7 +26,7 @@ use super::*;
 /// [OFW-4.93 lv2_kernel a:0x800000000024ECAC-0x800000000024ECB8].
 const KERNEL_ENABLE: u32 = 0x8000_0053;
 
-/// The bits that a forgotten walk makes unknown.
+/// The bits of HcInterruptStatus that a forgotten walk makes unknown.
 const WALKED: u32 = HC_INTERRUPT_SO | HC_INTERRUPT_WDH | HC_INTERRUPT_UE;
 
 /// The window of the controller of bus 1 device 1 that holds its HCCA.
@@ -91,9 +92,11 @@ fn expire_write(words: &mut [RegisterWord; WORDS], written: ByteRange) -> bool {
 }
 
 #[test]
-fn a_write_to_a_recorded_byte_forgets_the_walk_and_keeps_every_other_bit() {
+fn a_write_to_a_recorded_byte_forgets_the_walk_and_the_frame_number_and_keeps_every_other_bit() {
     let mut before = recorded_words(RegisterWord::known(0));
     before[STATUS] = RegisterWord::known(u32::MAX);
+    before[FM_NUMBER] = RegisterWord::known(5);
+    before[STARTED_AT..RECORD].fill(RegisterWord::known(7));
     let mut after = before;
     assert!(expire_write(&mut after, range(TABLE + TABLE_BYTES - 1, 1)));
     assert_eq!(
@@ -104,10 +107,13 @@ fn a_write_to_a_recorded_byte_forgets_the_walk_and_keeps_every_other_bit() {
         }
     );
     assert_eq!(recorded(&after).count(), 0);
-    let kept = |i: &usize| *i != STATUS && !(RECORD..OWNED).contains(i);
+    assert_eq!(after[FM_NUMBER], RegisterWord::UNKNOWN);
+    assert_eq!(after[STARTED_AT..RECORD], [RegisterWord::known(0); 2]);
+    let changed = [STATUS, FM_NUMBER];
+    let kept = |i: &usize| !changed.contains(i) && !(STARTED_AT..OWNED).contains(i);
     assert_eq!(
         (0..WORDS).filter(kept).count(),
-        WORDS - 1 - (OWNED - RECORD)
+        WORDS - changed.len() - (OWNED - STARTED_AT)
     );
     for index in (0..WORDS).filter(kept) {
         assert_eq!(after[index], before[index], "{index}");

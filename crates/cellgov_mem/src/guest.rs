@@ -500,9 +500,9 @@ pub struct GuestMemory {
     /// The words of the files give them, so the content hash leaves them
     /// out; see [`Self::declare_register_owner`].
     owned_ranges: Vec<(u64, u64, u64)>,
-    /// The guest time of the register words that move with it. The
-    /// runtime gives it from its own clocks, so the content hash leaves it
-    /// out; see [`Self::set_register_tick`].
+    /// The guest time at which the memory counts its moving register words.
+    /// The runtime gives it from its own clocks, so the content hash leaves
+    /// it out; see [`Self::set_register_tick`].
     register_tick: RegisterTick,
     /// The DMA windows of the devices, each with its generation; see
     /// [`Self::apply_dma_window_change`].

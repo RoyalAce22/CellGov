@@ -177,6 +177,28 @@ pub const FM_INTERVAL_FI_NOMINAL: u32 = 0x2EDF;
 /// [OHCI p:121 s:7.3.1] HCD can read and write FI, FSMPS and FIT, and HC can only read them.
 pub const FM_INTERVAL_WRITABLE: u32 = 0xFFFF_3FFF;
 
+/// The USB bit times in a microsecond.
+///
+/// [OHCI p:90 s:6.3.1] The FrameInterval field gives the length of a frame in 12-MHz bit times, as the frame length minus 1.
+pub const USB_BIT_TIMES_PER_USEC: u64 = 12;
+
+/// The offset of HcFmNumber, the frame number register, from the register
+/// base.
+///
+/// [OHCI p:108 s:7] Table 7-1 puts HcFmNumber at 3Ch.
+pub const HC_FM_NUMBER: u64 = 0x3C;
+
+/// The FrameNumber field of HcFmNumber, bits 15 to 0. Bits 31 to 16 are
+/// reserved. Software can only read the field.
+///
+/// [OHCI p:122 s:7.3.3] Figure 7-16 puts FN in bits 15:0. HCD can only read FN.
+pub const FM_NUMBER_FN: u32 = 0xFFFF;
+
+/// The value that a software reset gives to FrameNumber.
+///
+/// [OHCI p:122 s:7.3.3] FN has the reset value 0h.
+pub const FM_NUMBER_FN_RESET: u32 = 0;
+
 /// The PeriodicStart field of HcPeriodicStart, bits 13 to 0, which software
 /// can write and the controller can only read. Bits 31 to 14 are reserved.
 ///
@@ -747,6 +769,42 @@ pub const OHCI_START_STORES: &[OhciRegisterStore] = &[OhciRegisterStore {
     // [OFW-4.93 lv2_kernel a:0x800000000024ECD4] stw r0,4(r9).
     store: 0x8000_0000_0024_ECD4,
 }];
+
+/// The loads of HcFmNumber that give the kernel's caller a time, at each
+/// controller of [`OHCI_CONTROLLERS`].
+///
+/// The first load gives the frame number times 8, in micro-frames, and the
+/// second load gives the frame number.
+///
+/// The kernel's endpoint-reclaim function makes two more loads, which have
+/// no row here. The function compares the whole words, and no source gives
+/// the reserved bits of the register.
+///
+/// Facts: `topic:hw.ohci.frame_number`.
+pub const OHCI_FRAME_NUMBER_READERS: &[OhciRegisterRead] = &[
+    OhciRegisterRead {
+        firmware: "4.93",
+        register: HC_FM_NUMBER,
+        // [OFW-4.93 lv2_kernel a:0x800000000024A3C4] lwz r0,60(r10); the
+        // rlwinm at +0x3DC keeps bits 15 to 0, times 8.
+        reader: 0x8000_0000_0024_A3C4,
+        kept: FM_NUMBER_FN,
+        passes: 0,
+        writer: None,
+        gate: None,
+    },
+    OhciRegisterRead {
+        firmware: "4.93",
+        register: HC_FM_NUMBER,
+        // [OFW-4.93 lv2_kernel a:0x800000000024A428] lwz r0,60(r10); the
+        // clrlwi at +0x440 keeps bits 15 to 0.
+        reader: 0x8000_0000_0024_A428,
+        kept: FM_NUMBER_FN,
+        passes: 0,
+        writer: None,
+        gate: None,
+    },
+];
 
 /// The load of HcRhDescriptorA that follows the stores of
 /// [`OHCI_ROOT_HUB_STORES`], at each controller of [`OHCI_CONTROLLERS`].
