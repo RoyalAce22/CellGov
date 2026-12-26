@@ -48,7 +48,9 @@ fn every_lv1_node_row_is_the_node_its_capture_read_twice_alike() {
         .iter()
         .filter_map(|node| match node.source {
             NodeSource::Lv1NodeCapture { capture, address } => Some((node, capture, address)),
-            NodeSource::PsdevwikiDump { .. } | NodeSource::ConsoleCapture { .. } => None,
+            NodeSource::PsdevwikiDump { .. }
+            | NodeSource::ConsoleCapture { .. }
+            | NodeSource::ComputedCapture { .. } => None,
         })
         .collect();
     assert_eq!(rows.len(), 37);

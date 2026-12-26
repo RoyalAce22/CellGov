@@ -1,4 +1,5 @@
 use super::*;
+use crate::lv1::capture_support::peek_field;
 use crate::lv1::memory::{region_address, REGION_SIZE_EXP_SHIFT};
 
 /// The shadow page size of the kernel's boot call, whose r7 is 12
@@ -9,31 +10,6 @@ const KERNEL_SHADOW_BYTES: u64 = 0x1000;
 /// word must agree.
 pub(super) fn captured(field: &str) -> u64 {
     peek_field(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv", field)
-}
-
-/// The value of the field `field` in the file `file` of the peek capture
-/// `capture`. Both reads of the word must agree.
-pub(super) fn peek_field(capture: &str, file: &str, field: &str) -> u64 {
-    let path = cellgov_micro_suite::required_peek!(capture, file);
-    let name = path.display().to_string();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
-    let mut lines = text.lines();
-    assert_eq!(
-        lines.next(),
-        Some("address\tfield\twidth\treads\tagree\tvalue"),
-        "{name}: header"
-    );
-    let row: Vec<&str> = lines
-        .map(|line| line.split('\t').collect::<Vec<_>>())
-        .find(|row| row.get(1) == Some(&field))
-        .unwrap_or_else(|| panic!("{name}: no row for {field}"));
-    assert_eq!(
-        (row[2], row[3], row[4]),
-        ("8", "2", "yes"),
-        "{name}: {field}"
-    );
-    u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
-        .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
 }
 
 #[test]

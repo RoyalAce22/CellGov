@@ -91,7 +91,13 @@ fn the_4_93_boot_nodes_answer_the_captured_values_cited_to_the_capture() {
 
 #[test]
 fn a_floor_read_of_a_node_only_the_4_93_capture_gives_is_refused() {
-    for key in [rgntotal(), plat_id(), be_0_clock()] {
+    for key in [
+        bi(b"spun"),
+        bi(b"spursvn"),
+        rgntotal(),
+        plat_id(),
+        be_0_clock(),
+    ] {
         for fw in FLOORS {
             assert!(lookup(&key, fw).is_none(), "{key} at {fw}");
         }

@@ -129,6 +129,14 @@ fn repository_rows_are_well_formed() {
                     node.key
                 );
             }
+            NodeSource::ComputedCapture { capture, .. } => {
+                assert!(
+                    cellgov_micro_suite::reference_peek!(capture, "type_0_objects.tsv")
+                        .is_some_and(|objects| objects.is_file()),
+                    "{} cites {capture}, which holds no committed type_0_objects.tsv",
+                    node.key
+                );
+            }
             NodeSource::Lv1NodeCapture { capture, .. } => {
                 assert!(
                     cellgov_micro_suite::reference_peek!(capture, "node.tsv")

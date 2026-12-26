@@ -39,7 +39,7 @@ const DUMP_FW: &str = "1.50";
 
 #[test]
 fn the_nodes_ascend_by_key_and_then_by_firmware() {
-    assert_eq!(NODES.len(), 48);
+    assert_eq!(NODES.len(), 50);
     for pair in NODES.windows(2) {
         assert!(
             (pair[0].key, pair[0].firmware) < (pair[1].key, pair[1].firmware),
@@ -114,6 +114,7 @@ fn lookup_answers_the_real_mode_base_and_size_of_pu_1() {
 fn every_node_cites_the_3_41_game_os_dump_by_its_alias_or_a_4_93_capture() {
     let mut dump = 0;
     let mut capture = 0;
+    let mut computed = 0;
     let mut lv1_capture = 0;
     for node in NODES {
         match node.source {
@@ -127,6 +128,12 @@ fn every_node_cites_the_3_41_game_os_dump_by_its_alias_or_a_4_93_capture() {
                 assert_eq!(node.source.section(), Some(format!("{address:#018x}")));
                 assert_eq!(node.firmware, ["4.93"], "{}", node.key);
                 capture += 1;
+            }
+            NodeSource::ComputedCapture { address, .. } => {
+                assert_eq!(node.source.citation(), LOGICAL_SPE_TYPE_0_CAPTURE);
+                assert_eq!(node.source.section(), Some(format!("{address:#018x}")));
+                assert_eq!(node.firmware, ["4.93"], "{}", node.key);
+                computed += 1;
             }
             NodeSource::Lv1NodeCapture { address, .. } => {
                 assert!(
@@ -148,7 +155,7 @@ fn every_node_cites_the_3_41_game_os_dump_by_its_alias_or_a_4_93_capture() {
             }
         }
     }
-    assert_eq!((dump, capture, lv1_capture), (4, 7, 37));
+    assert_eq!((dump, capture, computed, lv1_capture), (4, 7, 2, 37));
 }
 
 #[test]

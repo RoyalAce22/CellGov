@@ -1,5 +1,5 @@
-use super::tests::peek_field;
 use super::*;
+use crate::lv1::capture_support::peek_field;
 use crate::lv1::memory::{region_address, REGION_SIZE_EXP_SHIFT};
 
 /// The size exponent of a type 0 SPE's area: 512 KB.

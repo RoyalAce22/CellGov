@@ -3292,6 +3292,15 @@ lv1.ppe.start_msr.store	4.93	lv1	0x2e0e60-0x2e0ea0	disasm	current	none	The logic
 lv1.read_virtual_uart.a_uart_read_address_in_no_region_returns	4.93	lv1	0x2f443c-0x2f4444	disasm	current	none	A UART read address in no region returns 0x2FFFFFFFA.
 lv1.release_io_segment.kernel_call_site	4.93	lv2_kernel	0x800000000007ce34	disasm	current	none	The 4.93 kernel calls hypercall 117 `release_io_segment` with address space 0.
 lv1.release_io_segment.the_size_shift_of_i_o_address_space	4.93	none	none	capture	current	none	The size shift of I/O address space 0 is 35.
+lv1.repository.spu_counts.array_words	4.93	lv2_kernel	0x8000000000038760-0x8000000000038788	disasm	current	none	The boot function that makes the type 0 SPEs gives the constructor of their array the low words of `bi.spun` and of `bi.spursvn` less `bi.spun`.
+lv1.repository.spu_counts.construct_loop	4.93	lv2_kernel	0x800000000003878c-0x80000000000387c8	disasm	current	none	The boot function makes one type 0 SPE for each index below the low word of `bi.spun`, and none when the low word is 0.
+lv1.repository.spu_counts.helper_failure	4.93	lv2_kernel	0x8000000000010d6c-0x8000000000010d88	disasm	current	none	The read helper of the two counts stores v1 and v2 when r3 is 0, and otherwise returns -1 and stores neither.
+lv1.repository.spu_counts.low_word	4.93	lv2_kernel	0x8000000000038758-0x8000000000038874	disasm	current	none	The boot function uses only the low 32 bits of `bi.spun` and of `bi.spursvn`.
+lv1.repository.spu_counts.one_caller	4.93	lv2_kernel	0x8000000000038754-0x800000000003875c	image_search	current	none	The boot function holds the only branch to the `bi.spun` accessor and the only branch to the `bi.spursvn` accessor.
+lv1.repository.spu_counts.spun_accessor	4.93	lv2_kernel	0x8000000000010e34-0x8000000000010e48	disasm	current	none	The `bi.spun` accessor returns v1 from its stack, and reads neither v2 nor the helper's return value.
+lv1.repository.spu_counts.spun_mask	4.93	lv2_kernel	0x80000000000386f4-0x8000000000038704	disasm	current	none	The array's constructor stores at +20 the word whose low `bi.spun` bits are set.
+lv1.repository.spu_counts.spursvn_accessor	4.93	lv2_kernel	0x8000000000010de4-0x8000000000010df8	disasm	current	none	The `bi.spursvn` accessor returns v1 from its stack, and reads neither v2 nor the helper's return value.
+lv1.repository.spu_counts.stored_words	4.93	lv2_kernel	0x80000000000386c8-0x80000000000386cc	disasm	current	none	The array's constructor stores its two count arguments as the words at +0 and +4.
 lv1.repository.update_status.read_base	4.93	lv1	0x2e3d48	disasm	current	none	The repository read adds 32 bytes to the address returned by the walk.
 lv1.repository.update_status.v1_load	4.93	lv1	0x2e3e2c-0x2e3e40	disasm	current	none	The repository read loads v1 from byte offset 8 of the adjusted address.
 lv1.repository.update_status.walk_result	4.93	lv1	0x2e3a00	disasm	current	none	The repository walk returns the address of the matched node plus 64 bytes.

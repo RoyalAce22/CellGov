@@ -6,6 +6,7 @@
 //! in Linux's helpers does. An index adds to the word.
 
 use super::partition::{LPAR_ID_GAME_OS, LPAR_ID_PME};
+use super::spe::LOGICAL_SPE_TYPE_0_CAPTURE;
 
 /// The partition and the four raw words of a repository read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -133,6 +134,18 @@ pub enum NodeSource {
         /// The kernel address whose doubleword the capture read.
         address: u64,
     },
+    /// A console capture that read a doubleword that the running kernel
+    /// computed from the low 32 bits of the first value.
+    ///
+    /// The capture observes neither the high 32 bits of the first value nor
+    /// the second value. Such a node has [`SecondValue::Unobserved`], so
+    /// only a read site that discards both gets an answer.
+    ComputedCapture {
+        /// The capture's ID in the microtest suite.
+        capture: &'static str,
+        /// The kernel address whose doubleword the capture read.
+        address: u64,
+    },
     /// A console capture that read both values from the node in lv1's
     /// repository, through a read-only peek of lv1 memory.
     Lv1NodeCapture {
@@ -149,7 +162,9 @@ impl NodeSource {
     pub fn class(&self) -> &'static str {
         match self {
             Self::PsdevwikiDump { .. } => "psdevwiki",
-            Self::ConsoleCapture { .. } | Self::Lv1NodeCapture { .. } => "console",
+            Self::ConsoleCapture { .. }
+            | Self::ComputedCapture { .. }
+            | Self::Lv1NodeCapture { .. } => "console",
         }
     }
 
@@ -158,7 +173,9 @@ impl NodeSource {
     pub fn citation(&self) -> &'static str {
         match self {
             Self::PsdevwikiDump { alias, .. } => alias,
-            Self::ConsoleCapture { capture, .. } | Self::Lv1NodeCapture { capture, .. } => capture,
+            Self::ConsoleCapture { capture, .. }
+            | Self::ComputedCapture { capture, .. }
+            | Self::Lv1NodeCapture { capture, .. } => capture,
         }
     }
 
@@ -168,9 +185,9 @@ impl NodeSource {
     pub fn section(&self) -> Option<String> {
         match self {
             Self::PsdevwikiDump { section, .. } => Some((*section).to_string()),
-            Self::ConsoleCapture { address, .. } | Self::Lv1NodeCapture { address, .. } => {
-                Some(format!("{address:#018x}"))
-            }
+            Self::ConsoleCapture { address, .. }
+            | Self::ComputedCapture { address, .. }
+            | Self::Lv1NodeCapture { address, .. } => Some(format!("{address:#018x}")),
         }
     }
 }
@@ -272,7 +289,8 @@ pub const BOOT_RECORD_4_93: u64 = 0x8000_0000_0037_a5a0;
 
 /// The firmware of [`BOOT_RECORD_CAPTURE`], [`DEBUG_SUPPORT_CAPTURE`],
 /// [`FLASH_EXT_CAPTURE`], [`HW_CONFIG_CAPTURE`], [`LIST_CAPTURE`],
-/// [`BUS_CAPTURE`] and [`STORAGE_BUS_CAPTURE`].
+/// [`BUS_CAPTURE`], [`STORAGE_BUS_CAPTURE`] and
+/// [`LOGICAL_SPE_TYPE_0_CAPTURE`].
 const CAPTURE_FIRMWARE: &[&str] = &["4.93"];
 
 /// The value at offset `offset` of the 4.93 boot record, as
@@ -285,8 +303,8 @@ const fn captured(offset: u64) -> NodeSource {
 }
 
 /// The `sc` of the 4.93 kernel's repository read wrapper
-/// [OFW-4.93 lv2_kernel a:0x800000000000CE3C]. Every boot repository read
-/// of the 4.93 kernel goes through it.
+/// [OFW-4.93 lv2_kernel a:0x800000000000CE3C]. Every read whose value the
+/// boot repository record keeps goes through it.
 ///
 /// The wrapper stores the first value through its third argument and the
 /// second through its fourth. The README of [`BOOT_RECORD_CAPTURE`] gives
@@ -301,6 +319,49 @@ const fn boot_read_4_93(lr: u64) -> ReadSite {
     ReadSite {
         firmware: "4.93",
         sc: READ_WRAPPER_SC_4_93,
+        lr,
+    }
+}
+
+/// The `sc` of the 4.93 kernel's repository read helper for the two SPU
+/// counts [OFW-4.93 lv2_kernel a:0x8000000000010D68].
+pub const SPU_COUNT_READ_SC_4_93: u64 = 0x8000_0000_0001_0d68;
+
+/// The address of the two count words at the start of the 4.93 kernel's
+/// array of type 0 logical SPE objects.
+///
+/// The high word is `bi.spun`, and the low word is `bi.spursvn` less
+/// `bi.spun`.
+///
+/// Facts: `topic:lv1.repository.spu_counts`.
+pub const SPU_COUNT_WORDS_4_93: u64 = 0x8000_0000_003d_e0c8;
+
+/// One of the two SPU counts at 4.93: the `bi` node `name` of the GameOS
+/// partition.
+///
+/// The reads at `discarded_by` do not load the second value, and their
+/// caller uses only the low 32 bits of the first.
+///
+/// Facts: `topic:lv1.repository.spu_counts`.
+const fn spu_count(name: &[u8], v1: u64, discarded_by: &'static [ReadSite]) -> RepositoryNode {
+    node(
+        LPAR_ID_GAME_OS,
+        [first_field(b"bi", 0), field(name, 0), 0, 0],
+        v1,
+        unobserved(discarded_by),
+        CAPTURE_FIRMWARE,
+        NodeSource::ComputedCapture {
+            capture: LOGICAL_SPE_TYPE_0_CAPTURE,
+            address: SPU_COUNT_WORDS_4_93,
+        },
+    )
+}
+
+/// The SPU count read whose helper call returns to `lr` in the 4.93 kernel.
+const fn spu_count_read_4_93(lr: u64) -> ReadSite {
+    ReadSite {
+        firmware: "4.93",
+        sc: SPU_COUNT_READ_SC_4_93,
         lr,
     }
 }
@@ -381,10 +442,8 @@ const fn bus_node_of(
     )
 }
 
-/// The second value of a node that [`BOOT_RECORD_CAPTURE`] gives.
-///
-/// The capture does not observe it, and the reads at `discarded_by`
-/// discard it.
+/// The second value of a node whose capture does not observe it. The reads
+/// at `discarded_by` discard it.
 const fn unobserved(discarded_by: &'static [ReadSite]) -> SecondValue {
     SecondValue::Unobserved { discarded_by }
 }
@@ -815,6 +874,15 @@ pub const NODES: &[RepositoryNode] = &[
         CAPTURE_FIRMWARE,
         captured(0x68),
     ),
+    // `bi.spun`: the number of physical SPUs reserved for the partition.
+    // Linux reads it in `ps3_repository_read_num_spu_reserved`. The 3.41
+    // dump gives the same value, with a second value of 0
+    // [PS3DEVWIKI-REPO s:3.41_GameOS].
+    spu_count(b"spun", 6, &[spu_count_read_4_93(0x8000_0000_0001_0e38)]),
+    // `bi.spursvn`: the number of SPU resource reservations. Linux reads it
+    // in `ps3_repository_read_num_spu_resource_id`. The 3.41 dump gives the
+    // same value, with a second value of 0 [PS3DEVWIKI-REPO s:3.41_GameOS].
+    spu_count(b"spursvn", 7, &[spu_count_read_4_93(0x8000_0000_0001_0de8)]),
 ];
 
 /// The node `key` names at the firmware version `firmware`, or `None`
@@ -951,6 +1019,10 @@ mod second_value_tests;
 #[cfg(test)]
 #[path = "tests/repository_read_site_tests.rs"]
 mod read_site_tests;
+
+#[cfg(test)]
+#[path = "tests/repository_spu_count_tests.rs"]
+mod spu_count_tests;
 
 #[cfg(test)]
 #[path = "tests/repository_debug_support_tests.rs"]
