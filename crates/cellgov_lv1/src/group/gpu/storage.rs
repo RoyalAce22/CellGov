@@ -4,10 +4,9 @@
 //! CellGov holds storage for these parts, because lv1's code gives their
 //! bytes:
 //! - lv1's own area of the GPU open, which holds the driver info blocks;
-//! - the labels, the notifiers and the reports of each context. No source
-//!   gives their bytes before lv1 makes the context, so
-//!   [`region_page`](super::region_page::region_page) refuses a page of a
-//!   slot with no context;
+//! - the labels, the notifiers and the reports of each context. For a slot
+//!   with no context, see
+//!   [`region_page`](super::region_page::region_page);
 //! - the start of the region of device 1.
 //!
 //! Every other byte of the GPU's registers and local memory is an
@@ -21,7 +20,8 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, PageSize};
 use cellgov_ps3_abi::lv1::gpu::{
     gpu_device_real, gpu_open_handler, GPU_CONTEXT_SLOTS, GPU_DEVICE_1_WRITTEN_BYTES,
     GPU_DRIVER_INFO_BYTES, GPU_DRIVER_INFO_CAUSES, GPU_DRIVER_INFO_CLEARED_BYTES, GPU_HEAD_BLOCK,
-    GPU_HEAD_EVENTS, GPU_HEAD_FIELD, GPU_HEAD_TIME_LOW, GPU_KEPT_AREA_REAL, GPU_LABELS_BYTES,
+    GPU_HEAD_EVENTS, GPU_HEAD_FIELD, GPU_HEAD_FLIP_RECORD, GPU_HEAD_FLIP_TIME,
+    GPU_HEAD_LABEL_BYTES, GPU_HEAD_TIME_LOW, GPU_KEPT_AREA_REAL, GPU_LABELS_BYTES,
     GPU_LABEL_PATTERN, GPU_LOCAL_MEMORY_BYTES, GPU_LOCAL_MEMORY_REAL, GPU_NOTIFY_BYTES,
     GPU_NOTIFY_ENTRY, GPU_OPEN_REGION_SIZES, GPU_REGISTERS_BYTES, GPU_REGISTERS_REAL,
     GPU_REPORTS_BYTES, GPU_REPORTS_NOTIFY_OFFSET, GPU_REPORTS_REPORT_OFFSET,
@@ -166,8 +166,9 @@ pub(super) fn block_bytes<const N: usize>(
     stored(storage, driver_info_real(slot) + offset as u64, UNREAD)
 }
 
-/// The `N` bytes of `storage` at the real address `at`, `unread` when it
-/// gives no value there, or `None` when it holds no GPU memory.
+/// The `N` bytes of `storage` at the real address `at`, or `None` when
+/// `storage` holds no GPU memory. The function fails with `unread` when
+/// `storage` gives no value there.
 fn stored<const N: usize>(
     storage: &GuestMemory,
     at: u64,
@@ -229,6 +230,25 @@ fn written(change: &GpuChange) -> Vec<(u64, Vec<u8>)> {
                 (
                     block + GPU_HEAD_FIELD as u64,
                     field_and_high.to_be_bytes().to_vec(),
+                ),
+            ]
+        }
+        GpuChange::FlipCompleted { slot, head, flip } => {
+            let block = driver_info_real(slot) + (GPU_HEAD_BLOCK + head * HEAD_STRIDE) as u64;
+            // A progressive video mode has the field 0.
+            let record = [flip.offset, flip.buffer, flip.context, 0];
+            vec![
+                (
+                    block + GPU_HEAD_FLIP_TIME as u64,
+                    flip.time_base.to_be_bytes().to_vec(),
+                ),
+                (
+                    block + GPU_HEAD_FLIP_RECORD as u64,
+                    record.into_iter().flat_map(u32::to_be_bytes).collect(),
+                ),
+                (
+                    reports_real(slot) + (head * GPU_HEAD_LABEL_BYTES) as u64,
+                    vec![0; GPU_HEAD_LABEL_BYTES],
                 ),
             ]
         }

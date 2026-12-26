@@ -2,8 +2,8 @@
 //! wakes or interrupts the thread of the context's plug.
 
 use cellgov_lv1::{
-    EventReceivePort, GpuChange, GpuContext, GpuOpen, GpuRegions, InterruptChange,
-    IrqStateBitmapKey, IrqStateBitmapRegistration, StateChange,
+    EventReceivePort, GpuChange, GpuContext, GpuFlips, GpuOpen, GpuRegions, InterruptChange,
+    IrqStateBitmapKey, IrqStateBitmapRegistration, StateChange, GPU_LV1_AREA_BASE,
 };
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_sync::ReservedLine;
@@ -92,6 +92,42 @@ fn set_due(rt: &mut Runtime, tick: u64) {
     rt.hypervisor.apply_change_unchecked(due.into());
 }
 
+/// Makes a flip of head 1 wait for a flip timer that ends at `tick`.
+fn set_flip_timer(rt: &mut Runtime, tick: u64) {
+    let mut flips = GpuFlips::default();
+    flips.heads[1].waits_for_timer = true;
+    flips.heads[1].timer = Some(GuestTicks::new(tick));
+    let change = GpuChange::FlipsSet(flips);
+    rt.hypervisor.apply_change_unchecked(change.into());
+}
+
+#[test]
+fn the_end_of_a_flip_timer_comes_before_the_display_event_and_only_once() {
+    // Each row: the mask, the interrupts that the paused thread takes, and
+    // the time of the display event after the run.
+    let rows = [(PLUG_BIT, 1, FIRST.raw()), (0, 0, FIRST.raw() + PERIOD)];
+    for (mask, interrupts, next) in rows {
+        let mut rt = runtime_with_context(mask);
+        set_flip_timer(&mut rt, 400);
+        let seen = register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[0])], None);
+        let mut step = rt.step().expect("the pause");
+        rt.commit_step(&mut step).expect("commit");
+        match rt.step() {
+            Ok(woken) => {
+                let cost = woken.result.consumed_cost.raw();
+                assert_eq!(woken.time_after.raw(), 400 + cost, "mask {mask:#x}");
+            }
+            Err(end) => assert_eq!(end, StepError::AllBlocked, "mask {mask:#x}"),
+        }
+        assert_eq!(seen.borrow().interrupts, interrupts, "mask {mask:#x}");
+        assert_eq!(next_event(&rt), Some(next), "mask {mask:#x}");
+        let gpu = rt.hypervisor().groups().gpu();
+        assert_eq!(gpu.flips().next_timer(), None, "mask {mask:#x}");
+        let flip_done = gpu.controls()[&0].interrupt_causes & 1 << 4;
+        assert_ne!(flip_done, 0, "mask {mask:#x}");
+    }
+}
+
 #[test]
 fn a_display_event_wakes_the_paused_thread_at_its_time() {
     let mut rt = runtime_with_context(PLUG_BIT);
@@ -113,6 +149,37 @@ fn a_display_event_wakes_the_paused_thread_at_its_time() {
     let landed = rt.memory.read(status).expect("the status bytes");
     assert_eq!(landed.as_ref(), PLUG_BIT.to_be_bytes());
     assert!(!rt.reservations().is_held_by(step.unit));
+    // The write is the hypervisor's: no unit made it.
+    let writers: Vec<_> = (rt.observations().host_writes.iter())
+        .map(|write| (write.writer, write.range.start().raw()))
+        .collect();
+    assert_eq!(writers, [(HostWriter::Hypervisor, BITMAP)]);
+}
+
+/// [OFW-4.93 lv1 a:0x224CA4-0x224CB0] stores the time base of the interrupt.
+#[test]
+fn a_display_event_stores_no_time_base_earlier_than_one_a_unit_read() {
+    // The low word of the time base of head 1, and the high word after the
+    // field, in the block of slot 0.
+    const LOW: u64 = GPU_LV1_AREA_BASE + 0x1114;
+    const HIGH: u64 = GPU_LV1_AREA_BASE + 0x1134;
+    // The event reads the block, so the runtime holds the GPU's memory.
+    let mut rt = runtime_with_context(0);
+    cellgov_lv1::install_gpu_memory(&mut rt.memory, "4.93").expect("the GPU's memory");
+    set_due(&mut rt, 2);
+    rt.time_base = 0x5_6789_ABCD;
+    let never = Shared::default();
+    register(&mut rt, 1, vec![Step::AwaitPause], Some(never));
+    for _ in 0..4 {
+        let mut step = rt.step().expect("a step");
+        rt.commit_step(&mut step).expect("commit");
+    }
+    let stored = |at| {
+        let range = ByteRange::new(GuestAddr::new(at), 4).expect("a word");
+        rt.memory.read(range).expect("the block").to_vec()
+    };
+    assert_eq!(stored(HIGH), 5_u32.to_be_bytes());
+    assert_eq!(stored(LOW), 0x6789_ABCD_u32.to_be_bytes());
 }
 
 #[test]
@@ -178,28 +245,45 @@ fn a_due_display_event_does_not_fire_while_the_runtime_holds_a_stop() {
 
 #[test]
 fn a_masked_display_event_wakes_nobody_and_leaves_the_run_to_the_other_wakes() {
-    // Each row: the decrementer deadlines of the pause, the end of the run,
-    // the count of display events and the decrementer writes.
+    // Each row: the decrementer deadlines of the pause, whether a flip in
+    // mode 1 of head 1 waits for the first display event, the end of the run,
+    // the count of display events, the decrementer writes and the causes.
     let deadline = FIRST.raw() + PERIOD + 5;
     let rows = [
-        (vec![], StepError::AllBlocked, 1, vec![]),
+        (vec![], false, StepError::AllBlocked, 1, vec![], 2),
         (
             vec![deadline],
+            false,
             StepError::NoRunnableUnit,
             2,
             vec![(0, deadline)],
+            2,
         ),
+        // The first event sets a flip timer, so the run goes on to its end
+        // and to the next event.
+        (vec![], true, StepError::AllBlocked, 2, vec![], 2 | 1 << 4),
     ];
-    for (deadlines, end, events, writes) in rows {
+    for (deadlines, queued_flip, end, events, writes, causes) in rows {
         let mut rt = runtime_with_context(0);
+        if queued_flip {
+            let mut flips = GpuFlips::default();
+            flips.heads[1].next = 0x1000;
+            for change in [
+                GpuChange::FlipModeSet { head: 1, mode: 1 },
+                GpuChange::FlipsSet(flips),
+            ] {
+                rt.hypervisor.apply_change_unchecked(change.into());
+            }
+        }
         let seen = register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[0])], None);
         seen.borrow_mut().decrementer_deadlines = deadlines;
         assert_eq!(run_to_error(&mut rt), end);
         let seen = seen.borrow();
         assert_eq!(seen.interrupts, 0, "{end:?}");
         assert_eq!(seen.decrementer_writes, writes, "{end:?}");
-        let control = &rt.hypervisor().groups().gpu().controls()[&0];
-        assert_eq!(control.interrupt_causes, 2, "{end:?}: the cause of head 1");
+        let gpu = rt.hypervisor().groups().gpu();
+        assert_eq!(gpu.controls()[&0].interrupt_causes, causes, "{end:?}");
+        assert_eq!(gpu.flips().next_timer(), None, "{end:?}");
         let next = FIRST.raw() + events * PERIOD;
         assert_eq!(next_event(&rt), Some(next), "{end:?}");
     }
@@ -207,23 +291,37 @@ fn a_masked_display_event_wakes_nobody_and_leaves_the_run_to_the_other_wakes() {
 
 #[test]
 fn the_fast_commit_path_fires_the_event_in_the_same_commit() {
-    let next_after_each_commit = |fast| {
+    // A late event takes a tick behind the time of the second commit.
+    let next_after_each_commit = |fast, set: fn(&mut Runtime, u64), late: bool| {
         let mut rt = runtime_with_context(0);
         rt.set_mode(RuntimeMode::FaultDriven);
         rt.set_trivial_commit_fast_path(fast);
-        set_due(&mut rt, 2);
+        if !late {
+            set(&mut rt, 2);
+        }
         let never = Shared::default();
         register(&mut rt, 1, vec![Step::AwaitPause], Some(never));
         let mut seen = Vec::new();
-        for _ in 0..4 {
+        for commit in 0..4 {
             let mut step = rt.step().expect("a step");
+            if late && commit == 1 {
+                set(&mut rt, 1);
+            }
             rt.commit_step(&mut step).expect("commit");
-            seen.push((rt.time().raw(), next_event(&rt)));
+            let causes = rt.hypervisor().groups().gpu().controls()[&0].interrupt_causes;
+            seen.push((rt.time().raw(), next_event(&rt), causes));
         }
         seen
     };
-    let slow = next_after_each_commit(false);
-    let fired = |&(_, next): &(u64, Option<u64>)| next == Some(2 + PERIOD);
-    assert!(slow.iter().any(fired), "{slow:?}");
-    assert_eq!(next_after_each_commit(true), slow);
+    // Each row: what comes, and the cause that it raises.
+    let sets: [fn(&mut Runtime, u64); 2] = [set_due, set_flip_timer];
+    for (set, cause) in sets.into_iter().zip([1, 4]) {
+        for late in [false, true] {
+            let slow = next_after_each_commit(false, set, late);
+            let fired = slow.iter().any(|&(_, _, causes)| causes == 1 << cause);
+            assert!(fired, "cause {cause}, late {late}: {slow:?}");
+            let fast = next_after_each_commit(true, set, late);
+            assert_eq!(fast, slow, "cause {cause}, late {late}");
+        }
+    }
 }

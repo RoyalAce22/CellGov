@@ -6,10 +6,10 @@
 //! record of those writes.
 //!
 //! The flip status words and the interrupt causes lie in the context's
-//! driver info block. Each change of one also writes the word there. The
-//! partition can store to that block. `gpu_context_attribute` merges the
-//! flip status word that the block holds, and `gpu_context_intr` takes the
-//! causes that the block holds.
+//! driver info block. Each change to one of these values also writes it
+//! there. The partition can store to that block. `gpu_context_attribute`
+//! merges the flip status word that the block holds, and `gpu_context_intr`
+//! takes the causes that the block holds.
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::gpu::{GPU_DISPLAY_BUFFERS, GPU_FLIP_STATUS_WORDS};

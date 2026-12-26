@@ -16,21 +16,21 @@ use super::Runtime;
 pub(super) type FiredEvents = (Vec<(DmaCompletion, Option<Vec<u8>>)>, Vec<TimerWake>);
 
 impl Runtime {
-    /// The tick of the next DMA completion, timer deadline or display
-    /// event, if any.
+    /// The tick of the next event of [`Self::next_unit_event_time`] or the
+    /// next display event, if any.
     pub(super) fn next_event_time(&self) -> Option<GuestTicks> {
         earlier(self.next_unit_event_time(), self.next_display_event())
     }
 
-    /// The tick of the next DMA completion or timer deadline, if any.
+    /// The tick of the next event that a unit started, if any: a DMA
+    /// completion, a timer deadline or the end of a flip timer.
     ///
     /// A suspended queue never completes the transfers it holds, so they
     /// are not events.
     pub(super) fn next_unit_event_time(&self) -> Option<GuestTicks> {
-        earlier(
-            self.dma_queue.next_event_time(),
-            self.timer_wakes.peek_deadline(),
-        )
+        let dma = self.dma_queue.next_event_time();
+        let wake = earlier(dma, self.timer_wakes.peek_deadline());
+        earlier(wake, self.next_flip_timer())
     }
 
     /// Fires events due by `cap` and the lowest runnable clock.

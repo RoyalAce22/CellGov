@@ -175,17 +175,19 @@ fn an_operation_on_a_context_changes_that_context_only() {
             },
         ),
         (
-            "the widest buffer, up to 1 byte before the end of the memory, and the highest",
+            "the widest buffer, the highest one and one that ends 4 bytes before the end",
             1,
             vec![
-                [SECOND, 0x104, 0, words(4096, 1), words(0, 0x3F_BFFF), 0],
+                [SECOND, 0x104, 0, words(4096, 1), words(0, 0x3F_BFF0), 0],
                 [SECOND, 0x104, 1, words(1, 4096), 0, 0],
+                [SECOND, 0x104, 2, words(3, 1), words(0, 0x3F_FFF0), 0],
             ],
             GpuContextControl {
                 display_buffers: [
-                    Some(GpuDisplayBuffer { width: 4096, height: 1, pitch: 0, offset: 0x3F_BFFF }),
+                    Some(GpuDisplayBuffer { width: 4096, height: 1, pitch: 0, offset: 0x3F_BFF0 }),
                     Some(GpuDisplayBuffer { width: 1, height: 4096, pitch: 0, offset: 0 }),
-                    None, None, None, None, None, None,
+                    Some(GpuDisplayBuffer { width: 3, height: 1, pitch: 0, offset: 0x3F_FFF0 }),
+                    None, None, None, None, None,
                 ],
                 ..Default::default()
             },
@@ -408,6 +410,7 @@ fn a_tile_region_takes_the_registers_of_its_context_s_memory() {
 /// - [OFW-4.93 lv1 a:0x210E10-0x211170] compares r4 with each operation.
 /// - [OFW-4.93 lv1 a:0x213D14-0x213D54] refuses a display buffer.
 /// - [OFW-4.93 lv1 a:0x211120-0x211140] drops the r3 of that refusal.
+/// - [OFW-4.93 lv1 a:0x224FD8-0x224FE8] refuses a flip of a head above 1.
 #[test]
 fn a_refused_call_gets_its_r3_and_changes_nothing() {
     let free = gpu_context_handle(2);
@@ -455,6 +458,7 @@ fn a_refused_call_gets_its_r3_and_changes_nothing() {
         ("the cursor of head 2", [SECOND, 0x10B, 2, 1, 0, 0], illegal),
         ("the cursor of head 2 hidden", [0, 0x10C, 2, 2, 0, 0], illegal),
         ("the flip mode of head 2", [0, 0x101, 2, 1, 0, 0], illegal),
+        ("the flip of head 2", [SECOND, 0x102, 2, 0, 0, 0], illegal),
     ];
     for (name, inputs, r3) in cases {
         let mut state = two_contexts();
@@ -512,6 +516,8 @@ fn a_call_that_the_model_does_not_answer_is_refused_by_name() {
     }
     let compressed = [SECOND, 0x300, 0, 0, 12 << 26, 0];
     refused(&state, compressed, Some("4.93"), COMPRESSED_TILE.what);
+    let unaligned = [SECOND, 0x104, 0, words(16, 16), words(0, 8), 0];
+    refused(&state, unaligned, Some("4.93"), UNALIGNED_BUFFER.what);
     let resume = [0, 3, 0, 0, 0, 0];
     for firmware in [None, Some("4.92")] {
         refused(&state, resume, firmware, UNREAD_FIRMWARE.what);

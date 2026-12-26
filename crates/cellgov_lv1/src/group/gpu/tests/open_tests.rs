@@ -289,7 +289,7 @@ fn the_dispatch_answers_the_open_then_busy() {
         panic!("not an answer");
     };
     expected.changes = opened.changes;
-    // An open before each other object takes the ids 2 and 3, the first two
+    // With no object made yet, the open takes the ids 2 and 3, the lowest ids
     // that lv1's own objects do not hold.
     for id in [2, 3] {
         let outlet = EventReceivePort::new(id);

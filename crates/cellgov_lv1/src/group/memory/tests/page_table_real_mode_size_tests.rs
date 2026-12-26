@@ -83,17 +83,18 @@ fn a_valid_real_mode_entry_gets_r3_0_with_the_repository_real_mode_size() {
         matches!(&disposition, HypercallDisposition::Answered(answer) if answer.r3 == 0),
         "{disposition:?}"
     );
-    assert_eq!(
-        write_entry(
-            &request(),
-            Some("4.93"),
-            &spaces(),
-            &SpeState::default(),
-            &MemoryState::default(),
-            &DeviceBusState::default(),
-            &storage(),
-        ),
-        disposition
+    let mut hv = crate::Hypervisor::new();
+    hv.set_firmware("4.93");
+    for change in [
+        AddressSpaceChange::Constructed(spaces().spaces()[0]),
+        AddressSpaceChange::Selected(vas_id()),
+    ] {
+        hv.apply_change_unchecked(change.into());
+    }
+    let shipped = hv.dispatch_with(&request(), &storage());
+    assert!(
+        matches!(&shipped, HypercallDisposition::Answered(answer) if answer.r3 == 0),
+        "{shipped:?}"
     );
 }
 

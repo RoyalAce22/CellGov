@@ -2,10 +2,10 @@
 //! context.
 //!
 //! lv1 gives each new outlet the lowest free id of the partition's object
-//! table [OFW-4.93 lv1 a:0x2CA3DC-0x2CA42C]. At 4.93 the console's kernel
-//! boots with an object of its own calls, or of the GPU open, at each id
-//! from the first port call. So the first id that the hypervisor holds no
-//! object at is lv1's answer.
+//! table [OFW-4.93 lv1 a:0x2CA3DC-0x2CA42C]. At 4.93, as the console's
+//! kernel boots, each id from the id of its first port call holds an object
+//! that a kernel call or the GPU open makes. Thus the lowest id at which the
+//! hypervisor holds no object is lv1's answer.
 //!
 //! Facts: `topic:lv1.interrupt.port_id`, `lv1.gpu.open_outlets.1`,
 //! `lv1.gpu.context_side_effects.4`, `lv1.gpu.context_side_effects.5`.

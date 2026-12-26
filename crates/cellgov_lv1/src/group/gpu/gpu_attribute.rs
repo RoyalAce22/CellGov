@@ -126,8 +126,7 @@ fn query(request: &HypercallRequest, device: &GpuDevice, display: &GpuDisplay) -
 /// lv1 also writes the GPU registers of the new state. The state holds the
 /// values, and CellGov models no GPU register. So [`GPU_DISPLAY_STOP`] and
 /// [`GPU_DISPLAY_HEAD_STOP`] change nothing here. An uncoupling also sets
-/// the stored flip mode of each head again. The mode stays the same, and
-/// the model does not keep the frame length that lv1 then computes.
+/// the stored flip mode of each head again; see [`GpuChange::FlipModeSet`].
 ///
 /// # Errors
 ///
@@ -167,6 +166,12 @@ pub(crate) fn attribute(
     let mut answer = HypercallAnswer::lv1_status(r3, []);
     if let Some(change) = change {
         answer.push_change(change);
+    }
+    if request.r(3) == GPU_DISPLAY_COUPLED && request.r(4) == 0 {
+        for (head, state) in device.heads.iter().enumerate() {
+            let mode = state.flip_mode;
+            answer.push_change(GpuChange::FlipModeSet { head, mode });
+        }
     }
     HypercallDisposition::Answered(answer)
 }

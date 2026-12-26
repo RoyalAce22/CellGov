@@ -36,9 +36,10 @@ const UNREAD_FIRMWARE: UnmodelledError =
 /// context, r3 is [`GPU_CONTEXT_INTR_R3`] and r4 is 0. The answer clears r5
 /// to r10.
 ///
-/// The display event raises the cause of its head; see
-/// [`display_entry`](super::display_event::display_entry). The model raises
-/// no other cause.
+/// A display event, a flip operation and a completed flip each raise a cause
+/// of their head; see
+/// [`raise_causes`](super::display_event::raise_causes). The model raises no
+/// other cause.
 ///
 /// # Errors
 ///

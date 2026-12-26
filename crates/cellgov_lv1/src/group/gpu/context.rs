@@ -47,7 +47,8 @@ const NO_MEMORY: UnmodelledError = UnmodelledError::new(
 /// context starts the display clock. An answer that makes no context stays
 /// as it is.
 ///
-/// The call is a refusal when [`outlet::construct_for_context`] fails.
+/// The call is a refusal when the state does not hold the context's memory
+/// allocation, or when [`outlet::construct_for_context`] fails.
 fn with_context_memory(
     mut disposition: HypercallDisposition,
     request: &HypercallRequest,

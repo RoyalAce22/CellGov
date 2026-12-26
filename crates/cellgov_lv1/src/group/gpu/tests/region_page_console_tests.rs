@@ -6,9 +6,9 @@ use super::*;
 use cellgov_ps3_abi::hw::ppu_mmu::{PTE_G, PTE_I};
 
 /// Whether the console holds the place of the stages `first` and
-/// `first + 1` caching-inhibited. The aligned load of the first stage
-/// completed. The PPE refuses the load of the second one, which is not
-/// aligned, only in caching-inhibited storage.
+/// `first + 1` caching-inhibited. The stage `first` is an aligned load, and
+/// the next stage is an unaligned load. The PPE refuses an unaligned load
+/// only in caching-inhibited storage.
 fn caching_inhibited(console: &[u32], first: usize) -> bool {
     let stage = |stage: usize| [0, 1].map(|word| console[3 * stage + word]);
     assert_eq!(stage(first), [1, 1], "the aligned load completed");

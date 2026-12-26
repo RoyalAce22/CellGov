@@ -51,8 +51,8 @@ pub struct GpuVideoMode {
 }
 
 impl GpuVideoMode {
-    /// The period of the mode in time base ticks, or `None` when it is no
-    /// whole count of them.
+    /// The period of the mode in time base ticks, or `None` when the period
+    /// is not a whole number of ticks.
     pub const fn period_time_base(self) -> Option<u64> {
         let (hz, divisor) = self.clock.hz();
         let pixels = self.line_pixels as u64 * self.frame_lines as u64;

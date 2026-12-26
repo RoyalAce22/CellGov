@@ -32,7 +32,6 @@ pub(crate) enum GpuRegionPage {
     Refused(&'static str),
 }
 
-/// One region of the GPU.
 struct GpuRegion {
     lpar_address: u64,
     size: u64,
@@ -116,7 +115,7 @@ pub(crate) fn region_page(
 /// region of `device`.
 ///
 /// An entry holds only the page of a real address, and the region of device
-/// 2 does not start at one.
+/// 2 does not start at a page boundary.
 pub(super) fn device_pages(device: u64) -> Option<Range<u64>> {
     let page = 1 << SMALL_PAGE_LOG2;
     let first = gpu_device_real(device)? / page * page;

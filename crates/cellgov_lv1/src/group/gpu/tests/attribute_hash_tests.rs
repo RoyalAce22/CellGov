@@ -1,4 +1,5 @@
 use super::*;
+use crate::{GpuHeadFlip, GpuQueuedFlip};
 use cellgov_mem::lanes::{contribution, LaneIndex};
 
 /// The sum of lanes, each a source, an object, a field, a slot and its
@@ -113,7 +114,34 @@ fn an_attribute_change_sync_term_lane_vector_golden() {
             ],
         ),
     ];
-    for (change, old, new) in cases {
+    let mut flips = GpuFlips::default();
+    // A head whose timer no flip waits for.
+    flips.heads[0].timer = Some(GuestTicks::new(88));
+    flips.heads[0].timed_output = 1;
+    flips.heads[1] = GpuHeadFlip {
+        next: 0x10,
+        requested: 0x20,
+        waits_for_timer: true,
+        timer: Some(GuestTicks::new(77)),
+        timed_output: 1,
+    };
+    flips.queued[6] = GpuQueuedFlip {
+        slot: Some(2),
+        buffer: 5,
+    };
+    const NONE: u64 = 0xFFFF_FFFF;
+    // The state after an open adds no term. Each other state adds all of
+    // its lanes.
+    let mut flip_lanes = vec![(230, 0, 0, 0, 1)];
+    flip_lanes.extend([(1, NONE), (2, NONE)].map(|(field, value)| (230, 0, field, 0, value)));
+    let head_0 = [(4, 1), (5, 88), (6, 1)];
+    flip_lanes.extend(head_0.map(|(field, value)| (230, 0, field, 0, value)));
+    let head_1 = [(1, 0x10), (2, 0x20), (3, 1), (4, 1), (5, 77), (6, 1)];
+    flip_lanes.extend(head_1.map(|(field, value)| (230, 0, field, 1, value)));
+    let queues = (0..8).map(|head| (230, 0, 8, head, if head == 6 { 5 } else { NONE }));
+    flip_lanes.extend(queues.chain([(230, 0, 7, 6, 3)]));
+    let flip_case = (GpuChange::FlipsSet(flips), vec![], flip_lanes);
+    for (change, old, new) in cases.into_iter().chain([flip_case]) {
         let mut state = opened();
         let before = state.sync_term();
         let name = format!("{change:?}");

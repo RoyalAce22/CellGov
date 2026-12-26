@@ -3,9 +3,12 @@ use crate::{allocated_storage, page_table_storage, shadow_storage, HypercallRefu
 use cellgov_event::UnitId;
 use cellgov_mem::{DmaView, OwnedBytes, RegisterStore, RegisterWord};
 use cellgov_ps3_abi::lv1::call::{
-    GPU_CONTEXT_ALLOCATE, GPU_CONTEXT_ATTRIBUTE, GPU_CONTEXT_FREE, GPU_MEMORY_ALLOCATE, GPU_OPEN,
+    GPU_CONTEXT_ALLOCATE, GPU_CONTEXT_ATTRIBUTE, GPU_CONTEXT_FREE, GPU_CONTEXT_INTR,
+    GPU_MEMORY_ALLOCATE, GPU_OPEN,
 };
 use cellgov_time::GuestTicks;
+
+use super::super::display_event::tests::raise;
 
 pub(in crate::group::gpu) const FIRST_CONTEXT: u64 = 0x5555_5555;
 
@@ -162,6 +165,18 @@ fn a_context_s_memory_holds_what_lv1_writes_until_its_free() {
 
     let second = FIRST_CONTEXT ^ 1;
     let flip = [second, 0x10A, 2, 0, 0x8000_0001];
+    // The write is from the caller, at the time of its call.
+    let called = machine.dispatch(GPU_CONTEXT_ATTRIBUTE, &flip);
+    let HypercallDisposition::Answered(answer) = called else {
+        panic!("not answered: {called:?}");
+    };
+    let write = Effect::SharedWriteIntent {
+        range: ByteRange::new(GuestAddr::new(BLOCK + 0x1140), 4).expect("range"),
+        bytes: WritePayload::new(0x8000_0001_u32.to_be_bytes().to_vec()),
+        source: UnitId::new(1),
+        source_time: GuestTicks::new(49_263),
+    };
+    assert_eq!(answer.effects, [write]);
     assert_eq!(machine.call(GPU_CONTEXT_ATTRIBUTE, &flip), 0);
     assert_eq!(machine.words(BLOCK + 0x1140, 1), [0x8000_0001]);
     let word = ByteRange::new(GuestAddr::new(BLOCK + 0x1140), 4).expect("range");
@@ -191,27 +206,42 @@ fn at_word(words: &[RegisterWord]) -> OwnedBytes {
 }
 
 #[test]
-fn a_merge_of_a_flip_status_word_that_a_device_owns_is_refused() {
+fn a_call_that_reads_a_word_of_a_driver_info_block_that_a_device_owns_is_refused() {
     const FILE: u64 = 0x240_0381_0010;
-    let mut machine = Machine::with_memory();
-    let context = [0x5A5A_5A5A, 0x820];
-    assert_eq!(machine.call(GPU_CONTEXT_ALLOCATE, &context), 0);
-    let flip_word = u32::try_from(GPU_LV1_AREA_BASE + 0x10C0).expect("a word");
-    let mem = &mut machine.mem;
-    mem.declare_unmodelled(FILE - 0x10, 0x1000).expect("span");
-    mem.declare_registers(&[(FILE, RegisterWord::known(flip_word))], refuse_stores)
-        .expect("registers");
-    mem.declare_register_owner(FILE, at_word).expect("owner");
-    let merge = [FIRST_CONTEXT, 0x10A, 0, u64::from(u32::MAX), 1];
-    let refused = machine.dispatch(GPU_CONTEXT_ATTRIBUTE, &merge);
-    let HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) = refused
-    else {
-        panic!("not refused: {refused:?}");
-    };
-    assert_eq!(
-        what,
-        "a flip status word of a driver info block with a byte whose value a device owns"
-    );
+    let merge: &[u64] = &[FIRST_CONTEXT, 0x10A, 0, u64::from(u32::MAX), 1];
+    // Each row: the call, the offset of the owned word in the block and the
+    // reason of the refusal.
+    let rows = [
+        (
+            GPU_CONTEXT_ATTRIBUTE,
+            merge,
+            0x10C0,
+            "a flip status word of a driver info block with a byte whose value a device owns",
+        ),
+        (
+            GPU_CONTEXT_INTR,
+            &[FIRST_CONTEXT],
+            0x12BC,
+            "a word of a driver info block with a byte whose value a device owns",
+        ),
+    ];
+    for (number, registers, offset, reason) in rows {
+        let mut machine = Machine::with_memory();
+        let context = [0x5A5A_5A5A, 0x820];
+        assert_eq!(machine.call(GPU_CONTEXT_ALLOCATE, &context), 0);
+        let owned = u32::try_from(GPU_LV1_AREA_BASE + offset).expect("a word");
+        let mem = &mut machine.mem;
+        mem.declare_unmodelled(FILE - 0x10, 0x1000).expect("span");
+        mem.declare_registers(&[(FILE, RegisterWord::known(owned))], refuse_stores)
+            .expect("registers");
+        mem.declare_register_owner(FILE, at_word).expect("owner");
+        let refused = machine.dispatch(number, registers);
+        let HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) = refused
+        else {
+            panic!("not refused: {refused:?}");
+        };
+        assert_eq!(what, reason, "{offset:#x}");
+    }
 }
 
 #[test]
@@ -221,7 +251,8 @@ fn a_memory_with_no_gpu_part_gets_no_write() {
     let calls: [(u64, &[u64]); 3] = [
         (GPU_OPEN, &[]),
         (GPU_MEMORY_ALLOCATE, &[0x10_0000]),
-        (GPU_CONTEXT_ALLOCATE, &[0x5A5A_5A5A, 0x820]),
+        // A mode whose context gets the cause of a display event.
+        (GPU_CONTEXT_ALLOCATE, &[0x5A5A_5A5A, 0x200]),
     ];
     for (number, registers) in calls {
         let disposition = machine.dispatch(number, registers);
@@ -230,4 +261,6 @@ fn a_memory_with_no_gpu_part_gets_no_write() {
         };
         assert_eq!((answer.r3, answer.effects.len()), (0, 0), "{number}");
     }
+    let answer = raise(&mut machine, 0).expect("the event");
+    assert!(answer.effects.is_empty(), "{:?}", answer.effects);
 }

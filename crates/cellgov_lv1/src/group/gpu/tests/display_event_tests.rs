@@ -3,11 +3,11 @@ use super::*;
 use crate::answer::HypercallDisposition;
 use crate::group::interrupt::pause::PausedThread;
 use crate::{
-    EventReceivePort, IrqStateBitmapKey, IrqStateBitmapRegistration, RunningThread,
+    EventReceivePort, GpuFlips, IrqStateBitmapKey, IrqStateBitmapRegistration, RunningThread,
     GPU_LV1_AREA_BASE,
 };
 use cellgov_effects::Effect;
-use cellgov_mem::{ByteRange, GuestAddr};
+use cellgov_mem::{ByteRange, DmaView, GuestAddr, OwnedBytes, RegisterStore, RegisterWord};
 use cellgov_ps3_abi::lv1::call::{
     GPU_ATTRIBUTE, GPU_CONTEXT_ALLOCATE, GPU_CONTEXT_ATTRIBUTE, GPU_CONTEXT_FREE, GPU_CONTEXT_INTR,
 };
@@ -21,17 +21,17 @@ const CALL_TICK: u64 = 49_263;
 const PERIOD_TICKS: u64 = 53_253_200;
 
 /// The outlet of the first context.
-const OUTLET: u64 = 28;
+pub(in crate::group::gpu) const OUTLET: u64 = 28;
 
 /// The kernel's MSR at its idle `pause`: SF, EE, IR, DR and RI.
 const KERNEL_MSR: u64 = 0x8000_0000_0000_8032;
 
-pub(super) fn block(slot: u64) -> u64 {
+pub(in crate::group::gpu) fn block(slot: u64) -> u64 {
     GPU_LV1_AREA_BASE + slot * 0x4000
 }
 
 /// A machine with a context for each of the system modes `modes`.
-pub(super) fn machine(modes: &[u64]) -> Machine {
+pub(in crate::group::gpu) fn machine(modes: &[u64]) -> Machine {
     let mut machine = Machine::with_memory();
     for &mode in modes {
         let context = [0x5A5A_5A5A, mode];
@@ -40,7 +40,7 @@ pub(super) fn machine(modes: &[u64]) -> Machine {
     machine
 }
 
-pub(super) fn store(machine: &mut Machine, at: u64, bytes: &[u8]) {
+pub(in crate::group::gpu) fn store(machine: &mut Machine, at: u64, bytes: &[u8]) {
     let range = ByteRange::new(GuestAddr::new(at), bytes.len() as u64).expect("range");
     machine.mem.apply_commit(range, bytes).expect("a store");
 }
@@ -50,14 +50,17 @@ fn next(machine: &Machine) -> Option<u64> {
     gpu.next_display_event().map(GuestTicks::raw)
 }
 
-/// Raises the event that is due, and commits its writes.
-pub(super) fn raise(
+/// Raises the display event or the end of a flip timer that is due next, and
+/// commits its writes.
+pub(in crate::group::gpu) fn raise(
     machine: &mut Machine,
     time_base: u64,
 ) -> Result<DeviceInterruptAnswer, HypercallRefusal> {
+    let gpu = machine.hv.groups().gpu();
+    let due = [gpu.next_display_event(), gpu.flips().next_timer()];
     let event = DisplayEvent {
         unit: UnitId::new(3),
-        tick: GuestTicks::new(next(machine).expect("a running clock")),
+        tick: due.into_iter().flatten().min().expect("a running clock"),
         time_base,
     };
     let msrs = SavedMsrs([None, Some(KERNEL_MSR)]);
@@ -104,8 +107,8 @@ fn the_clock_runs_from_the_first_context_to_the_free_of_the_last_one() {
 
 #[test]
 fn four_events_leave_the_head_blocks_and_the_causes_of_the_console() {
-    // The capture read the block after four events. The 4.93 kernel had stored
-    // the cause mask, and libgcm had set the two flip status words.
+    // The capture read the block after four events. Before that read, the 4.93
+    // kernel stored the cause mask, and libgcm set the two flip status words.
     const HEADS: u64 = 0x10B0;
     const HEADS_WORDS: u64 = 0x90 / 4;
     let path = cellgov_micro_suite::required_capture!(GPU_DRIVER_INFO_CAPTURE, "cgov_frame.bin");
@@ -180,6 +183,30 @@ fn an_event_clears_the_pending_bit_of_the_head_that_shows_the_driven_output() {
         raise(&mut machine, 0).expect("the event");
         let words = [0x10C0, 0x1100].map(|at| machine.words(block(0) + at, 1)[0]);
         assert_eq!(words, left, "{outputs:?}");
+        // The clock also continues when no head shows the output.
+        let after = CALL_TICK + 2 * PERIOD_TICKS;
+        assert_eq!(next(&machine), Some(after), "{outputs:?}");
+    }
+}
+
+#[test]
+fn a_flip_timer_that_ends_after_the_display_event_leaves_it_due_first() {
+    // Each row: the ticks from the display event to the end of the timer,
+    // then the display event and the timer that are left, from that tick.
+    let rows = [(1, PERIOD_TICKS, Some(1)), (0, 0, None)];
+    for (late, event, timer) in rows {
+        let mut machine = machine(&[0x200]);
+        let due = next(&machine).expect("a running clock");
+        let mut flips = GpuFlips::default();
+        flips.heads[1].waits_for_timer = true;
+        flips.heads[1].timer = Some(GuestTicks::new(due + late));
+        let change = GpuChange::FlipsSet(flips);
+        machine.hv.apply_change_unchecked(change.into());
+        raise(&mut machine, 0).expect("what is due first");
+        assert_eq!(next(&machine), Some(due + event), "{late}");
+        let left = machine.hv.groups().gpu().flips().next_timer();
+        let left = left.map(GuestTicks::raw);
+        assert_eq!(left, timer.map(|ticks| due + ticks), "{late}");
     }
 }
 
@@ -221,7 +248,7 @@ fn the_cause_mask_holds_back_the_cause_or_only_the_signal() {
 
 /// Has thread 1 register a bitmap at `bitmap` and pause, with the outlets
 /// of `plugs` connected to its plugs.
-fn pause_on(machine: &mut Machine, bitmap: u64, plugs: &[(u64, u8)]) {
+pub(in crate::group::gpu) fn pause_on(machine: &mut Machine, bitmap: u64, plugs: &[(u64, u8)]) {
     let key = IrqStateBitmapKey {
         ppe_id: game_os_logical_ppe_id("4.93").expect("the 4.93 logical PPE id"),
         thread: 1,
@@ -267,7 +294,16 @@ fn an_event_of_two_contexts_wakes_or_interrupts_the_thread_of_their_plugs_once()
             BITMAP + IRQ_MASK_OFFSET,
             &u64::MAX.to_be_bytes(),
         );
+        for (slot, old) in [(0, 0x10_u32), (1, 0x20)] {
+            store(&mut machine, block(slot) + 0x12BC, &old.to_be_bytes());
+        }
         let answer = raise(&mut machine, 0).expect("the event");
+        // Each block counts the event of head 1 and keeps its own causes.
+        let blocks = [0, 1].map(|slot| {
+            let count = machine.words(block(slot) + 0x1128, 2);
+            (count, machine.words(block(slot) + 0x12BC, 1)[0])
+        });
+        assert_eq!(blocks, [(vec![0, 1], 0x12), (vec![0, 1], 0x22)]);
         let resumed: Vec<_> = answer.resumed.iter().map(|resume| resume.thread).collect();
         assert_eq!(resumed, woken, "paused: {paused}");
         let interrupted = answer.interrupted.iter();
@@ -297,6 +333,75 @@ fn a_refused_event_changes_no_state_and_names_the_outlet() {
     );
     assert_eq!(machine.hv.groups(), &before);
     assert_eq!(machine.hv.refusal(), Some(refusal));
+}
+
+#[test]
+fn a_refused_event_keeps_the_state_and_the_first_refusal() {
+    const FILE: u64 = 0x240_0381_0010;
+    const NO_SCAN: &str = "a flip in flip mode 1 or 3 of a head whose flip check is on: the \
+                           length of the timer depends on GPU register 0x600808, the scan \
+                           position of the head";
+    fn refuse_stores(_: &mut [RegisterWord], _: usize, _: RegisterStore, _: DmaView<'_>) -> bool {
+        false
+    }
+    fn at_word(words: &[RegisterWord]) -> OwnedBytes {
+        ByteRange::new(GuestAddr::new(u64::from(words[0].value)), 4)
+            .map_or(OwnedBytes::Unnamed, OwnedBytes::Range)
+    }
+    // A checked flip in mode 3 sets its timer at the event, which no source
+    // gives the length of. The refusal comes before lv1 signals an outlet, so
+    // it names outlet 0.
+    let mut checked = machine(&[0x200]);
+    assert_eq!(checked.call(GPU_ATTRIBUTE, &[2, 1, 1]), 0);
+    let mode = [FIRST_CONTEXT, 0x101, 1, 3];
+    assert_eq!(checked.call(GPU_CONTEXT_ATTRIBUTE, &mode), 0);
+    let flip = [FIRST_CONTEXT, 0x102, 1, 0];
+    assert_eq!(checked.call(GPU_CONTEXT_ATTRIBUTE, &flip), 0xFFFF_FFEF);
+
+    // A register file owns the low word of the time base of head 1, and it
+    // cannot settle the event's write of that word.
+    let mut owned = machine(&[0x200]);
+    let written = u32::try_from(block(0) + 0x1114).expect("a word");
+    owned
+        .mem
+        .declare_unmodelled(FILE - 0x10, 0x1000)
+        .expect("span");
+    owned
+        .mem
+        .declare_registers(&[(FILE, RegisterWord::known(written))], refuse_stores)
+        .expect("registers");
+    owned
+        .mem
+        .declare_register_owner(FILE, at_word)
+        .expect("owner");
+
+    // Head 0 has no video mode, so CellGov refuses its flip in mode 1 before
+    // the event.
+    let mut earlier = machine(&[0x200]);
+    pause_on(&mut earlier, 0x2000, &[(OUTLET, 9)]);
+    let mode = [FIRST_CONTEXT, 0x101, 0, 1];
+    assert_eq!(earlier.call(GPU_CONTEXT_ATTRIBUTE, &mode), 0);
+    let flip = [FIRST_CONTEXT, 0x102, 0, 0];
+    let called = earlier.dispatch(GPU_CONTEXT_ATTRIBUTE, &flip);
+    let HypercallDisposition::Refused(first) = called else {
+        panic!("not refused: {called:?}");
+    };
+
+    let unheld = "an event on a plug whose status and mask doublewords CellGov holds no \
+                  storage for";
+    let unsettled = "a memory write that a device register file cannot settle";
+    let rows = [
+        (checked, 0, NO_SCAN, None),
+        (owned, OUTLET, unsettled, None),
+        (earlier, OUTLET, unheld, Some(first)),
+    ];
+    for (mut machine, outlet, what, kept) in rows {
+        let before = machine.hv.groups().clone();
+        let refusal = HypercallRefusal::DisplayEvent { outlet, what };
+        assert_eq!(raise(&mut machine, 0), Err(refusal), "{what}");
+        assert_eq!(machine.hv.groups(), &before, "{what}");
+        assert_eq!(machine.hv.refusal(), kept.or(Some(refusal)), "{what}");
+    }
 }
 
 #[test]

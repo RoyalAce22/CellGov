@@ -82,8 +82,8 @@ pub(crate) fn unmap_device(
 /// `disposition` with the writes that clear V in each valid page table
 /// entry that maps a page of the unmapped region; see [`unmap_reals`].
 ///
-/// lv1's free function tears the region down with the function of a logical
-/// SPE's regions [OFW-4.93 lv1 a:0x2DCBB4-0x2DCBC4].
+/// lv1 removes this region with the function that removes the regions of a
+/// logical SPE [OFW-4.93 lv1 a:0x2DCBB4-0x2DCBC4].
 ///
 /// A page table with a byte that a device owns makes the call a refusal.
 fn with_entries_unmapped(

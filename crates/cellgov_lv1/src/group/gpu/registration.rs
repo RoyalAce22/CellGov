@@ -15,6 +15,7 @@ use super::device::{GpuCursor, GpuDevice, GpuHead, GpuTile};
 use super::device_map::{self, GpuDeviceRegion};
 use super::device_unmap;
 use super::display::GpuDisplay;
+use super::flip::{GpuFlipRecord, GpuFlips};
 use super::gpu_attribute;
 use super::info;
 use super::interrupt;
@@ -120,6 +121,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(GPU_DISPLAY_EVENT_SOURCE),
             stamp: Stamp::Pending,
         },
+        HashedSurface {
+            name: "the flips of the GPU's display heads and the queued flips",
+            source: Some(GPU_FLIP_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -180,6 +186,10 @@ pub(crate) const GPU_MODE_REGISTERS_SOURCE: u8 = 228;
 /// the display clock runs.
 pub(crate) const GPU_DISPLAY_EVENT_SOURCE: u8 = 229;
 
+/// The lane source of the flips: object 0 while they differ from their
+/// state at the open.
+pub(crate) const GPU_FLIP_SOURCE: u8 = 230;
+
 /// The indices of the outlets of the GPU open, in the order that lv1
 /// constructs them [OFW-4.93 lv1 a:0x21F5F0-0x21F618].
 const OPEN_OUTLET_INDICES: [u64; 2] = [5, 4];
@@ -231,7 +241,8 @@ const IO_PAGE_BITS: u32 = 16;
 /// - the interrupt causes of each context;
 /// - the ids of the irq outlets of the open and of each context;
 /// - the registers that lv1 writes for the system modes of the contexts;
-/// - the time of the next display event.
+/// - the time of the next display event;
+/// - the flips of the display heads.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GpuState {
     open: Option<(GpuOpen, GpuRegions)>,
@@ -247,6 +258,7 @@ pub struct GpuState {
     context_outlets: BTreeMap<u32, u64>,
     mode_registers: GpuModeRegisters,
     next_display_event: Option<GuestTicks>,
+    flips: GpuFlips,
 }
 
 impl GpuState {
@@ -331,10 +343,25 @@ impl GpuState {
         self.mode_registers
     }
 
-    /// The guest time of the next display event, or `None` while the
-    /// partition holds no context.
+    /// The guest time of the next display event. The value is `None` while
+    /// the partition holds no context, or when guest time cannot reach the
+    /// event.
     pub fn next_display_event(&self) -> Option<GuestTicks> {
         self.next_display_event
+    }
+
+    /// The flips of the display heads and the queued flips.
+    pub fn flips(&self) -> &GpuFlips {
+        &self.flips
+    }
+
+    /// The sync-state term of the flips. The flips at their state after an
+    /// open add no term.
+    fn flips_term(&self) -> u128 {
+        if self.flips == GpuFlips::default() {
+            return 0;
+        }
+        lanes::value_term(GPU_FLIP_SOURCE, 0, &self.flips)
     }
 
     /// The sync-state term of the time of the next display event.
@@ -425,6 +452,7 @@ impl GpuState {
         self.context_outlets.remove(&slot);
         self.mode_registers = self.mode_registers.without_context(context.system_mode);
         self.release_io_segments(slot, context.system_mode);
+        self.flips.free_context(slot);
         if self.contexts.is_empty() {
             self.next_display_event = None;
         }
@@ -450,6 +478,7 @@ impl GpuState {
                 self.device = Some(GpuDevice::default());
                 self.display = Some(GpuDisplay::default());
                 self.mode_registers = GpuModeRegisters::default();
+                self.flips = GpuFlips::default();
             }
             GpuChange::DeviceMapped { device, region } => {
                 self.device_regions.insert(device, region);
@@ -507,13 +536,19 @@ impl GpuState {
                 store(control.map(|control| &mut control.interrupt_causes), causes);
             }
             GpuChange::DisplayEventDue(due) => self.next_display_event = due,
-            // The block of the head holds the only record of these values.
-            GpuChange::DisplayEventCounted { .. } => {}
+            // The driver info block holds the only record of these values.
+            GpuChange::DisplayEventCounted { .. } | GpuChange::FlipCompleted { .. } => {}
+            GpuChange::FlipsSet(flips) => self.flips = flips,
             GpuChange::FifoPausesSet(count) => {
                 let device = self.device.as_mut();
                 store(device.map(|device| &mut device.fifo_pauses), count);
             }
             GpuChange::FlipModeSet { head, mode } => {
+                let outputs = self.display.as_ref().map(|display| &display.outputs);
+                let output = outputs.and_then(|outputs| outputs.get(head));
+                if let (Some(&output), Some(flip)) = (output, self.flips.heads.get_mut(head)) {
+                    flip.timed_output = output;
+                }
                 store(self.head_mut(head).map(|head| &mut head.flip_mode), mode);
             }
             GpuChange::CursorSet { head, cursor } => {
@@ -547,7 +582,8 @@ impl GpuState {
         let outlets = self
             .outlets_term()
             .wrapping_add(self.mode_registers_term())
-            .wrapping_add(self.display_event_term());
+            .wrapping_add(self.display_event_term())
+            .wrapping_add(self.flips_term());
         let regions = regions.fold(open.wrapping_add(outlets), |sum, (&device, region)| {
             sum.wrapping_add(lanes::value_term(GPU_DEVICE_REGION_SOURCE, device, region))
         });
@@ -669,7 +705,8 @@ pub enum GpuChange {
     /// image the context set, and the cursor then has no owner. The state
     /// also loses the id of the context's irq outlet, and
     /// [`GpuState::mode_registers`] changes for the context's system mode.
-    /// The free of the last context stops the display clock.
+    /// The change also takes the context's queued flips out of the queue. The
+    /// free of the last context stops the display clock.
     ContextFreed {
         /// The slot of the context.
         slot: u32,
@@ -735,10 +772,24 @@ pub enum GpuChange {
         /// The time base at the event.
         time_base: u64,
     },
+    /// The flips changed. The value is the state after the change.
+    FlipsSet(GpuFlips),
+    /// lv1 recorded a completed flip in the driver info block of a context,
+    /// and cleared the label of the head.
+    FlipCompleted {
+        /// The slot of the context.
+        slot: u32,
+        /// The head of the flip.
+        head: usize,
+        /// What lv1 recorded.
+        flip: GpuFlipRecord,
+    },
     /// The call paused or resumed the FIFO. The value is the new count of
     /// pauses that no resume matched.
     FifoPausesSet(u32),
-    /// The call set the flip mode of a display head.
+    /// The call set the flip mode of a display head. lv1 also computes the
+    /// length of the head's flip timer again, for the output that the head
+    /// has at the call.
     FlipModeSet {
         /// The head.
         head: usize,

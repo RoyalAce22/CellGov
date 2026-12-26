@@ -395,8 +395,8 @@ pub enum HypercallRefusal {
     /// cover.
     #[error("the display event with the irq outlet {outlet}: CellGov does not model {what}")]
     DisplayEvent {
-        /// The irq outlet of the GPU context that the event reaches, or 0
-        /// when it reaches none.
+        /// The irq outlet at which the model stops, or 0 when it stops
+        /// before it signals an outlet.
         outlet: u64,
         /// The case that the model does not cover.
         what: &'static str,

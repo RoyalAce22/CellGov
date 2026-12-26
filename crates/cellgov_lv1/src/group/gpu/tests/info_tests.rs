@@ -1,7 +1,9 @@
 use super::*;
 use crate::answer::HypercallRefusal;
 use crate::group::gpu::device_map::tests as map;
+use crate::group::gpu::storage::tests::Machine;
 use cellgov_event::UnitId;
+use cellgov_ps3_abi::lv1::call::GPU_OPEN;
 use cellgov_ps3_abi::lv1::gpu::GPU_CHIP_VALUES_CAPTURE;
 
 /// The `sc` of the 4.93 kernel's syscall 679
@@ -61,6 +63,13 @@ fn mode_3_gives_the_values_that_lv1_wrote_in_the_console_s_driver_info_block() {
     );
     let outputs = [memory / 1_000_000, core / 1_000_000, second, first, 0, 0, 0];
     assert_eq!(answered(3, &opened()), (0, outputs.map(u64::from)));
+    let mut machine = Machine::at_gpu_open();
+    assert_eq!(machine.call(GPU_OPEN, &[]), 0);
+    let dispatched = machine.dispatch(GPU_GET_INFO, &[3]);
+    let HypercallDisposition::Answered(answer) = dispatched else {
+        panic!("not answered: {dispatched:?}");
+    };
+    assert_eq!(answer.outputs(), Some(outputs.map(u64::from)));
 }
 
 /// - [OFW-4.93 lv1 a:0x20E564-0x20E58C] checks for the GPU open first.
@@ -108,5 +117,10 @@ fn a_call_with_no_sourced_answer_is_refused_by_name() {
             refusal(what),
             "{firmware:?} {mode}"
         );
+    }
+    // No image read gives the r3 of an unread firmware with no open.
+    for firmware in [None, Some("4.92")] {
+        let answer = get_info(&request(3), firmware, &GpuState::default());
+        assert_eq!(answer, refusal(unread), "{firmware:?}, no open");
     }
 }

@@ -42,10 +42,52 @@ fn the_open_at_its_place_in_the_boot_gets_the_console_s_outlets() {
     assert_eq!(machine.words(DEVICE_1, 5), [0, 26, 0, 27, 529]);
 }
 
+/// - [OFW-4.93 lv1 a:0x2CA3DC-0x2CA42C] gives a new object the lowest free id.
+#[test]
+fn an_open_before_the_boot_s_first_object_takes_the_boot_vas_id() {
+    // With no object made yet, the boot vas id 2 is the lowest free id.
+    let mut machine = Machine::at_gpu_open();
+    machine.hv = crate::Hypervisor::new();
+    machine.hv.set_firmware("4.93");
+    assert_eq!(machine.call(GPU_OPEN, &[]), 0);
+    let gpu = machine.hv.groups().gpu();
+    assert_eq!(gpu.open_outlets(), Some([2, 3]));
+}
+
+/// Constructs the outlet `id` and destructs it, which releases the id.
+fn release(machine: &mut Machine, id: u64) {
+    for change in [
+        InterruptChange::OutletConstructed(EventReceivePort::new(id)),
+        InterruptChange::OutletDestructed(id),
+    ] {
+        machine.hv.apply_change_unchecked(change.into());
+    }
+}
+
+#[test]
+fn an_open_with_an_outlet_at_or_above_a_released_id_is_refused() {
+    let mut machine = Machine::at_gpu_open();
+    // The first outlet of the open is 26, and the second would be 27.
+    release(&mut machine, 27);
+    let refused = machine.dispatch(GPU_OPEN, &[]);
+    let HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) = refused
+    else {
+        panic!("not refused: {refused:?}");
+    };
+    assert_eq!(
+        what,
+        "an irq outlet of the GPU at or above a released object id, which lv1 frees at an unknown time"
+    );
+    let gpu = machine.hv.groups().gpu();
+    assert_eq!((gpu.gpu_open(), gpu.open_outlets()), (None, None));
+}
+
 #[test]
 fn a_context_s_outlet_takes_the_lowest_free_id_and_its_free_releases_it() {
     let mut machine = Machine::with_memory();
     let context = [0x5A5A_5A5A, 0x820];
+    // A released id above the free ids stops no context.
+    release(&mut machine, 40);
     for id in [28, 29] {
         assert_eq!(machine.call(GPU_CONTEXT_ALLOCATE, &context), 0);
         assert!(machine.hv.groups().interrupt().ports().outlet(id).is_some());

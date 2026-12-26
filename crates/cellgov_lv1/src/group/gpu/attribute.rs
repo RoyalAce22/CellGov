@@ -1,10 +1,10 @@
 //! Hypercall 225, `gpu_context_attribute`: lv1 runs one operation on a
 //! GPU context, or on the state that the contexts share.
 //!
-//! The handler answers the operations of the FIFO, the flip status, the
-//! flip mode, the display buffers, the cursor and the uncompressed tiles
-//! at 4.93, and [`GPU_ATTRIBUTE_NO_EFFECT`]. Each other operation that
-//! lv1 has is a refusal that names it.
+//! The handler answers the operations of the FIFO, the flips, the flip
+//! status, the flip mode, the display buffers, the cursor and the
+//! uncompressed tiles at 4.93, and [`GPU_ATTRIBUTE_NO_EFFECT`]. Each other
+//! operation that lv1 has is a refusal that names it.
 
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::GPU_CONTEXT_ATTRIBUTE;
@@ -12,9 +12,10 @@ use cellgov_ps3_abi::lv1::gpu::*;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::device::{pause_and_resume_fifo, pause_fifo, resume_fifo};
+use super::display_event::signal;
 use super::{
-    storage, GpuChange, GpuContext, GpuCursor, GpuDevice, GpuDisplayBuffer, GpuFifoSetup, GpuHead,
-    GpuMemoryShare, GpuState, GpuTile,
+    flip, storage, GpuChange, GpuContext, GpuContextControl, GpuCursor, GpuDevice,
+    GpuDisplayBuffer, GpuFifoSetup, GpuHead, GpuMemoryShare, GpuState, GpuTile,
 };
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
@@ -26,8 +27,17 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     name: "gpu_context_attribute",
     cost: None,
     handler: |request, input| {
-        let run = attribute_with(request, input.firmware, input.groups.gpu(), input.storage);
-        storage::with_writes(run, None, request, input.storage)
+        let (run, signalled) =
+            attribute_with(request, input.firmware, input.groups.gpu(), input.storage);
+        let mut run = storage::with_writes(run, None, request, input.storage);
+        if let HypercallDisposition::Answered(answer) = &mut run {
+            let origin = request.into();
+            let events = signal(&signalled, origin, input.groups, input.storage, answer);
+            if let Err((_, missing)) = events {
+                return missing.refusal(request);
+            }
+        }
+        run
     },
 }];
 
@@ -39,6 +49,14 @@ const UNREAD_FIRMWARE: UnmodelledError =
 const COMPRESSED_TILE: UnmodelledError = UnmodelledError::new(
     "a gpu_context_attribute operation 0x300 with a compressed tile format, whose compression tag \
      check reads GPU register 0x100200",
+);
+
+/// A display buffer whose DMA object lv1 cannot make. lv1 prints a message
+/// and stops [OFW-4.93 lv1 a:0x220144-0x22015C]
+/// [OFW-4.93 lv1 a:0x220228-0x220248].
+const UNALIGNED_BUFFER: UnmodelledError = UnmodelledError::new(
+    "a gpu_context_attribute operation 0x104 with an offset that is not a multiple of 16, for \
+     which lv1 stops",
 );
 
 /// The operation of a context whose memory allocation the state does not
@@ -64,8 +82,6 @@ pub(super) const TILE_SHARE: usize = 3;
 /// The operations are [`GPU_ATTRIBUTE_OTHER_OPERATIONS`].
 fn unmodelled(operation: u32) -> Option<UnmodelledError> {
     let what = match operation {
-        0x102 => "a gpu_context_attribute operation 0x102, which flips a head",
-        0x103 => "a gpu_context_attribute operation 0x103, which queues a flip",
         0x106 => {
             "a gpu_context_attribute operation 0x106, which writes GPU registers 0x1588 and 0x1590"
         }
@@ -89,7 +105,7 @@ fn unmodelled(operation: u32) -> Option<UnmodelledError> {
 
 /// Why an operation changes nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-enum OperationError {
+pub(super) enum OperationError {
     /// lv1 fails the call with this r3.
     #[error("lv1 fails the call with r3 0x{:016x}", .0)]
     Failed(u64),
@@ -99,16 +115,16 @@ enum OperationError {
 }
 
 /// lv1's refusal of an argument.
-const REFUSED: OperationError = OperationError::Failed(GPU_CONTEXT_ATTRIBUTE_R3);
+pub(super) const REFUSED: OperationError = OperationError::Failed(GPU_CONTEXT_ATTRIBUTE_R3);
 
 /// The change of a successful operation, or `None` when lv1 changes
 /// nothing that the model keeps.
 type Outcome = Result<Option<GpuChange>, OperationError>;
 
 /// The memory allocation of a context.
-struct ContextMemory {
+pub(super) struct ContextMemory {
     /// Where the memory starts in the local memory of the GPU.
-    start: u32,
+    pub(super) start: u32,
     /// The size in bytes.
     size: u32,
     /// The tile regions that the allocation holds.
@@ -117,21 +133,36 @@ struct ContextMemory {
 
 /// A context that a call names, with the parts of the state that belong
 /// to it.
-struct Target<'a> {
-    slot: u32,
+pub(super) struct Target<'a> {
+    pub(super) slot: u32,
     context: GpuContext,
-    state: &'a GpuState,
-    storage: &'a GuestMemory,
+    pub(super) state: &'a GpuState,
+    pub(super) storage: &'a GuestMemory,
 }
 
-impl Target<'_> {
+impl<'a> Target<'a> {
+    /// The context in slot `slot`, or `None` when the slot is free.
+    pub(super) fn of_slot(&self, slot: u32) -> Option<Target<'a>> {
+        let &context = self.state.contexts().get(&slot)?;
+        Some(Target {
+            slot,
+            context,
+            ..*self
+        })
+    }
+
+    pub(super) fn control(&self) -> Result<&'a GpuContextControl, OperationError> {
+        let control = self.state.controls().get(&self.slot);
+        control.ok_or(OperationError::Unmodelled(NO_CONTROL))
+    }
+
     /// The memory allocation of the context.
     ///
     /// lv1 gives an allocation whole steps of 1 MB, and the GPU has less
     /// than 4 GB, so both values fit in 32 bits.
     ///
     /// Facts: `lv1.gpu.attribute_memory.1`, `lv1.gpu.attribute_memory.2`.
-    fn memory(&self) -> Result<ContextMemory, OperationError> {
+    pub(super) fn memory(&self) -> Result<ContextMemory, OperationError> {
         let allocation = self
             .state
             .memory_allocations()
@@ -153,13 +184,8 @@ impl Target<'_> {
     /// memory has no block, so the old word is the one that the state keeps.
     fn flip_status(&self, request: &HypercallRequest) -> Outcome {
         let index = usize::try_from(request.r(5)).map_err(|_| REFUSED)?;
-        let control = self
-            .state
-            .controls()
-            .get(&self.slot)
-            .ok_or(OperationError::Unmodelled(NO_CONTROL))?;
-        let kept = *control.flip_status.get(index).ok_or(REFUSED)?;
-        // [OFW-4.93 lv1 a:0x210FC8-0x210FF8] loads the old word from the block.
+        let kept = *self.control()?.flip_status.get(index).ok_or(REFUSED)?;
+        // lv1 loads the old word from the block [OFW-4.93 lv1 a:0x210FC8-0x210FF8].
         let old = storage::flip_status_word(self.storage, self.slot, index)?.unwrap_or(kept);
         Ok(Some(GpuChange::FlipStatusSet {
             slot: self.slot,
@@ -197,6 +223,9 @@ impl Target<'_> {
         let bytes = buffer.width * buffer.height * GPU_DISPLAY_BUFFER_PIXEL_BYTES;
         if buffer.offset >= size || buffer.offset + bytes >= size {
             return Ok(None);
+        }
+        if !buffer.offset.is_multiple_of(16) {
+            return Err(OperationError::Unmodelled(UNALIGNED_BUFFER));
         }
         Ok(Some(GpuChange::DisplayBufferSet {
             slot: self.slot,
@@ -291,7 +320,7 @@ impl Target<'_> {
 }
 
 /// The low word of a register.
-const fn low(value: u64) -> u32 {
+pub(super) const fn low(value: u64) -> u32 {
     value as u32
 }
 
@@ -407,13 +436,15 @@ pub(crate) fn attribute(
     firmware: Option<&str>,
     state: &GpuState,
 ) -> HypercallDisposition {
-    attribute_with(request, firmware, state, &GuestMemory::new(0))
+    attribute_with(request, firmware, state, &GuestMemory::new(0)).0
 }
 
-/// Runs one operation of a GPU context (hypercall 225).
+/// Runs one operation of a GPU context (hypercall 225). The second value
+/// lists the irq outlets that lv1 then signals.
 ///
-/// On success, r3 is 0, and the answer carries the change. The answer
-/// clears r4 to r10.
+/// On success, r3 is 0, and the answer carries the changes. The answer
+/// clears r4 to r10. A flip in flip mode 3 or 4 also carries its changes
+/// with r3 at [`GPU_CONTEXT_ATTRIBUTE_R3`].
 ///
 /// The failures give these r3 values:
 /// - With no GPU open, r3 is [`GPU_CONTEXT_ATTRIBUTE_R3`].
@@ -433,8 +464,6 @@ pub(crate) fn attribute(
 /// - It writes the GPU registers of the new state. The state holds the
 ///   values, and CellGov models no GPU register.
 /// - A FIFO set-up clears other parts of the channel's state.
-/// - A flip mode computes the length of a frame from display registers.
-///   Only a flip reads it.
 ///
 /// # Errors
 ///
@@ -442,7 +471,9 @@ pub(crate) fn attribute(
 /// - no lv1 image read shows the handler for `firmware`;
 /// - the call passes the checks of the GPU open and of the context, and r4
 ///   is one of [`GPU_ATTRIBUTE_OTHER_OPERATIONS`];
-/// - a device owns a byte of the flip status word that the call merges;
+/// - a device owns a byte of the driver info block that the call reads;
+/// - the call sets a flip timer whose length no source gives;
+/// - a display buffer has an offset that is not a multiple of 16;
 /// - a tile region has a compressed format.
 ///
 /// Facts: `hcall:gpu_context_attribute`.
@@ -451,14 +482,20 @@ fn attribute_with(
     firmware: Option<&str>,
     state: &GpuState,
     storage: &GuestMemory,
-) -> HypercallDisposition {
+) -> (HypercallDisposition, Vec<u64>) {
     if firmware.and_then(gpu_context_attribute_handler).is_none() {
-        return UNREAD_FIRMWARE.refusal(request);
+        return (UNREAD_FIRMWARE.refusal(request), Vec::new());
     }
     let answered = |r3| HypercallAnswer::lv1_status(r3, []);
-    let refused = || HypercallDisposition::Answered(answered(GPU_CONTEXT_ATTRIBUTE_R3));
+    let failed = |error| {
+        let disposition = match error {
+            OperationError::Failed(r3) => HypercallDisposition::Answered(answered(r3)),
+            OperationError::Unmodelled(missing) => missing.refusal(request),
+        };
+        (disposition, Vec::new())
+    };
     let Some(device) = state.device() else {
-        return refused();
+        return failed(REFUSED);
     };
     let operation = low(request.r(4));
     let slot = gpu_context_handle_slot(request.r(3));
@@ -471,14 +508,24 @@ fn attribute_with(
             state,
             storage,
         };
+        if matches!(operation, GPU_ATTRIBUTE_FLIP | GPU_ATTRIBUTE_QUEUE_FLIP) {
+            let done = match flip::operation(operation, request, &target, device) {
+                Ok(done) => done,
+                Err(error) => return failed(error),
+            };
+            let mut answer = answered(done.r3);
+            for change in done.changes {
+                answer.push_change(change);
+            }
+            return (HypercallDisposition::Answered(answer), done.signalled);
+        }
         context_operation(operation, request, &target, device)
     } else {
-        return refused();
+        return failed(REFUSED);
     };
     let change = match outcome {
         Ok(change) => change,
-        Err(OperationError::Failed(r3)) => return HypercallDisposition::Answered(answered(r3)),
-        Err(OperationError::Unmodelled(missing)) => return missing.refusal(request),
+        Err(error) => return failed(error),
     };
     let mut answer = answered(zero_extended(LV1_SUCCESS));
     if let Some(change) = change {
@@ -489,7 +536,7 @@ fn attribute_with(
             answer.push_change(GpuChange::FifoPausesSet(count));
         }
     }
-    HypercallDisposition::Answered(answer)
+    (HypercallDisposition::Answered(answer), Vec::new())
 }
 
 #[cfg(test)]

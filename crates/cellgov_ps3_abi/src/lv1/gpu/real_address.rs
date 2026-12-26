@@ -45,10 +45,11 @@ const DEVICE_1_BELOW_END: u64 = 0xE_0000;
 /// memory [OFW-4.93 lv1 a:0x35BB80-0x35BB9F].
 const DEVICE_8_BELOW_END: u64 = 0xF_0000;
 
-/// The real address that lv1 keeps for the region of `device`, for each
-/// device of [`gpu_device_bytes`](super::gpu_device_bytes).
+/// The real address that lv1 keeps for the region of `device`, or `None` for
+/// a device to which [`gpu_device_bytes`](super::gpu_device_bytes) gives no
+/// size.
 ///
-/// The address of device 2 is no multiple of a page.
+/// The address of device 2 is not a multiple of a page.
 ///
 /// Facts: `topic:lv1.gpu.device_table`.
 pub const fn gpu_device_real(device: u64) -> Option<u64> {
@@ -76,8 +77,8 @@ pub const GPU_LOCAL_MEMORY_PAGE_SHIFT: u32 = 20;
 pub const GPU_REGION_PAGE_SHIFT: u32 = 12;
 
 /// The r3 of `write_htab_entry` for a page larger than the page size of the
-/// GPU region that holds it: lv1 gives it the r3 of the same check for an
-/// MMIO mapping.
+/// GPU region that holds it. It equals the r3 of the same check on an MMIO
+/// mapping.
 ///
 /// Facts: `topic:lv1.gpu.region_translation`.
 pub const WRITE_HTAB_GPU_PAGE_SIZE_R3: u64 = crate::lv1::device_bus::WRITE_HTAB_MMIO_PAGE_SIZE_R3;

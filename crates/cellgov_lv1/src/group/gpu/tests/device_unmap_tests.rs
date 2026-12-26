@@ -1,9 +1,11 @@
 use super::*;
 use crate::answer::HypercallRefusal;
 use crate::group::gpu::device_map::tests as map;
+use crate::group::memory::address_space::AddressSpace;
 use crate::group::state::GroupStates;
-use crate::MemoryChange;
+use crate::{page_table_storage, AddressSpaceChange, MemoryChange, PAGE_TABLE_STORAGE_BASE};
 use cellgov_event::UnitId;
+use cellgov_mem::{ByteRange, DmaView, GuestAddr, OwnedBytes, RegisterStore, RegisterWord};
 
 /// The `sc` of the 4.93 kernel's unmap function
 /// [OFW-4.93 lv2_kernel a:0x80000000000E910C].
@@ -32,6 +34,68 @@ fn unmap(groups: &mut GroupStates, device: u64) -> u64 {
         groups.apply(change);
     }
     answer.r3
+}
+
+/// The real address of the one register word of a test's device.
+const FILE: u64 = 0x240_0381_0010;
+
+fn refuse_stores(_: &mut [RegisterWord], _: usize, _: RegisterStore, _: DmaView<'_>) -> bool {
+    false
+}
+
+fn at_word(words: &[RegisterWord]) -> OwnedBytes {
+    ByteRange::new(GuestAddr::new(u64::from(words[0].value)), 8)
+        .map_or(OwnedBytes::Unnamed, OwnedBytes::Range)
+}
+
+/// [OFW-4.93 lv1 a:0x20B470-0x20B47C] fails the call when the free fails.
+#[test]
+fn an_unmap_reads_the_page_tables_only_when_it_succeeds() {
+    // Doubleword 1 of entry 6 of the one page table.
+    let owned = PAGE_TABLE_STORAGE_BASE + 6 * 16 + 8;
+    let mut storage = GuestMemory::from_regions(vec![page_table_storage()]).expect("storage");
+    storage
+        .declare_unmodelled(FILE - 0x10, 0x1000)
+        .expect("span");
+    let word = RegisterWord::known(u32::try_from(owned).expect("a word"));
+    storage
+        .declare_registers(&[(FILE, word)], refuse_stores)
+        .expect("registers");
+    storage
+        .declare_register_owner(FILE, at_word)
+        .expect("owner");
+    let mut spaces = AddressSpaceState::default();
+    spaces.apply(AddressSpaceChange::Constructed(AddressSpace {
+        vas_id: 2,
+        htab_size_exp: 18,
+        page_size_count: 2,
+        page_shifts: 0x1014_0000_0000_0000,
+        mapping: None,
+    }));
+    let mut groups = map::opened(TAKEN);
+    map::run(&mut groups, 8);
+    let unmapped = |device| {
+        let call = request(device);
+        let answer = unmap_device(&call, Some("4.93"), groups.gpu());
+        with_entries_unmapped(answer, &call, &spaces, &storage)
+    };
+    assert_eq!(
+        unmapped(1),
+        HypercallDisposition::Answered(HypercallAnswer::lv1_status(0xFFFF_FFFA, [])),
+        "device 1 is not mapped"
+    );
+    assert_eq!(
+        unmapped(8),
+        HypercallDisposition::Refused(HypercallRefusal::DeviceOwnedByte {
+            number: GPU_DEVICE_UNMAP,
+            unit: UnitId::new(1),
+            pc: KERNEL_SC,
+            what: "a gpu_device_unmap call's page table search",
+            addr: owned,
+            owner: FILE,
+            owners: 1,
+        })
+    );
 }
 
 /// - [OFW-4.93 lv1 a:0x21F4FC-0x21F528] frees the region of device 1.

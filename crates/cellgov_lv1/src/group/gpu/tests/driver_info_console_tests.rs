@@ -37,8 +37,10 @@ fn game_context() -> DriverInfo {
     };
     DriverInfo {
         slot: 1,
+        // No word of the block holds the memory slot, which differs from the
+        // context slot here.
         context: GpuContext {
-            memory_slot: 1,
+            memory_slot: 0,
             system_mode: 0x200,
         },
         allocation: GpuMemoryAllocation {
@@ -81,7 +83,10 @@ fn a_game_s_block_holds_the_console_s_clocks_and_unit_masks() {
     assert_eq!(held, console[2..]);
 }
 
+/// - [OFW-4.93 lv1 a:0x2147B0-0x2147D8] fills the whole block.
 /// - [OFW-4.93 lv1 a:0x214B80-0x214BD0] stores the words from +0x2B5C.
+/// - [OFW-4.93 lv1 a:0x214CD4-0x214CF0] takes the wide window.
+/// - [OFW-4.93 lv1 a:0x214DAC-0x214DD8] starts it at the slot's segment.
 /// - [OFW-4.93 lv1 a:0x214F24-0x214F3C] clears bit 0x40 of the mode.
 /// - [OFW-4.93 lv1 a:0x213200-0x213228] makes the video DMA object.
 /// - [OFW-4.93 lv1 a:0x213660-0x213668] stores a cause mask of 0.
@@ -105,4 +110,11 @@ fn the_mode_and_the_memory_give_the_words_that_no_capture_shows() {
         let found = [0x54, 0x78, 0x12C0].map(|at| word(&info, at));
         assert_eq!(found, [kept, video, mask], "{mode:#x}");
     }
+    info.context.system_mode = 0x400;
+    assert_eq!(
+        word(&info, 0x2B60),
+        0xA000_0000,
+        "the wide window of slot 1"
+    );
+    assert_eq!(info.bytes().len(), 0x2BA0);
 }

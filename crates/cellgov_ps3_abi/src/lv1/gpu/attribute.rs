@@ -81,11 +81,10 @@ pub const GPU_ATTRIBUTE_CURSOR_SHOWN: u32 = 0x10C;
 /// [OFW-4.93 lv1 a:0x216260-0x2165E8].
 pub const GPU_ATTRIBUTE_TILE: u32 = 0x300;
 
-/// The operations that lv1 has and that this module gives no facts for,
-/// ascending [OFW-4.93 lv1 a:0x210E10-0x2115D0].
-pub const GPU_ATTRIBUTE_OTHER_OPERATIONS: [u32; 14] = [
-    0x102, 0x103, 0x106, 0x108, 0x109, 0x201, 0x202, 0x301, 0x302, 0x400, 0x600, 0x601, 0x602,
-    0x603,
+/// The operations that lv1 has and that [`crate::lv1::gpu`] gives no facts
+/// for, ascending [OFW-4.93 lv1 a:0x210E10-0x2115D0].
+pub const GPU_ATTRIBUTE_OTHER_OPERATIONS: [u32; 12] = [
+    0x106, 0x108, 0x109, 0x201, 0x202, 0x301, 0x302, 0x400, 0x600, 0x601, 0x602, 0x603,
 ];
 
 /// Whether lv1 runs `operation` for an r3 that names no context

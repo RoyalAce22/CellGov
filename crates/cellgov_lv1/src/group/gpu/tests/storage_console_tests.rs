@@ -9,8 +9,8 @@ use cellgov_ps3_abi::lv1::gpu::GPU_DRIVER_INFO_CAPTURE;
 /// Where the payload of the capture holds the labels.
 const CAPTURED_AT: usize = 0x100;
 
-/// The words that the capture and the labels of a new context hold
-/// differently, with the captured word.
+/// The byte offset and the captured value of each word that differs from the
+/// labels of a new context.
 const LATER_WRITES: [(usize, u32); 3] = [(0, 0), (0x10, 0), (0x20, 1)];
 
 #[test]

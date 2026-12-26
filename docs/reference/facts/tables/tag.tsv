@@ -365,6 +365,7 @@ topic:lv1.gpu.display_event	The interrupt of a display head and what lv1 does fo
 topic:lv1.gpu.display_modes	The video mode table and the pixel clock dividers of the system manager
 topic:lv1.gpu.display_object	The display object of the GPU
 topic:lv1.gpu.driver_info_block	The driver info block of a new GPU context
+topic:lv1.gpu.flips	The flips of the display heads and how lv1 completes them
 topic:lv1.gpu.gpu_object_table	The GPU object table
 topic:lv1.gpu.gpu_state_word	The GPU state word
 topic:lv1.gpu.initial_reports	The reports of a new GPU context

@@ -69,6 +69,8 @@ fn an_entry_in_each_region_of_the_gpu_maps_its_real_address() {
     // Each row: the page, the caller's WIMG, and the stored doubleword 1.
     let rows = [
         (open.local_memory + 0x123_4000, 0, 0x280_8123_4000 | PTE_I),
+        // In the kept area, this offset is in the reports of an empty slot.
+        (open.local_memory + 0x2_0000, 0, 0x280_8002_0000 | PTE_I),
         (open.lv1_area + 0x4000, PTE_I | PTE_G, 0x1080_4000 | M),
         (open.kept_area + 0x1_1000, 0, 0x280_8FE1_1000 | PTE_I),
         (
@@ -123,7 +125,8 @@ fn a_large_page_maps_only_in_the_local_memory() {
         (16, open.register_area),
         (24, open.lv1_area),
     ] {
-        // A region that a 1 MB page starts in holds the page's address.
+        // Each of these regions is smaller than 1 MB, and the page's address
+        // alone finds it.
         let gpu = machine.hv.groups().gpu();
         let answer = region_page(gpu, &machine.mem, page, 20);
         assert_eq!(answer, Some(GpuRegionPage::Lv1(0x8_FFFF_FFFB)), "{index}");
@@ -133,10 +136,14 @@ fn a_large_page_maps_only_in_the_local_memory() {
         assert_eq!(r3, 0x8_FFFF_FFFB, "{index}");
     }
     let gpu = machine.hv.groups().gpu();
-    assert_eq!(
-        region_page(gpu, &machine.mem, device, 16),
-        Some(GpuRegionPage::Lv1(0x8_FFFF_FFFB))
-    );
+    // The size check comes before the check of the slot: slot 2 is empty.
+    for page in [device, open.kept_area + 0x2_0000] {
+        assert_eq!(
+            region_page(gpu, &machine.mem, page, 16),
+            Some(GpuRegionPage::Lv1(0x8_FFFF_FFFB)),
+            "{page:#x}"
+        );
+    }
 }
 
 #[test]

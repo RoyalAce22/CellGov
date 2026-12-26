@@ -109,6 +109,22 @@ fn each_setting_operation_changes_its_own_part_of_the_display_state() {
     display.coupled = false;
     assert_eq!(state.display(), Some(&display), "after the uncoupling");
     assert_eq!(state.device(), device.as_ref(), "the flip modes stay");
+
+    // The uncoupling sets the stored flip mode of each head again, which
+    // computes the length of its timer from the output
+    // [OFW-4.93 lv1 a:0x223750-0x2237B0].
+    let mut state = opened();
+    let timed = |state: &GpuState| state.flips().heads.map(|head| head.timed_output);
+    run(&mut state, 0x1, 0, 1);
+    run(&mut state, 0x1, 1, 0);
+    run(&mut state, 0x3, 1, 0);
+    assert_eq!(
+        timed(&state),
+        [0, 1],
+        "a new output and a coupling keep each"
+    );
+    run(&mut state, 0x3, 0, 0);
+    assert_eq!(timed(&state), [1, 0], "an uncoupling computes both again");
 }
 
 /// - [OFW-4.93 lv1 a:0x223454-0x22350C] selects the value.
@@ -173,6 +189,11 @@ fn a_call_that_changes_no_state_gets_the_r3_of_its_check() {
             "{name}, no open"
         );
     }
+    // lv1 checks the open before it reads an operation that CellGov refuses.
+    for operation in [0x105, 0x400, 0x401, 0x402, 0x403, 0x600] {
+        let r3 = run(&mut GpuState::default(), operation, 0, 0);
+        assert_eq!(r3, ILLEGAL, "{operation:#x}, no open");
+    }
 }
 
 #[test]
@@ -203,5 +224,15 @@ fn a_call_with_no_sourced_answer_is_refused_by_name() {
             }),
             "{firmware:?} {operation:#x}"
         );
+    }
+    // At an unread firmware, no source gives the r3 of a call with no open.
+    for firmware in [None, Some("4.92")] {
+        let answer = attribute(&request(0x1, 0, 0), firmware, &GpuState::default());
+        let refused = matches!(
+            answer,
+            HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. })
+                if what == unread
+        );
+        assert!(refused, "{firmware:?}, no open: {answer:?}");
     }
 }

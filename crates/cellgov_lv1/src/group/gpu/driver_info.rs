@@ -15,7 +15,6 @@ const SYSTEM_MODE: usize = offset::SYSTEM_MODE_OFFSET + 4;
 pub(super) struct DriverInfo {
     /// The slot of the context.
     pub(super) slot: u32,
-    /// The context.
     pub(super) context: GpuContext,
     /// The memory allocation of the context.
     pub(super) allocation: GpuMemoryAllocation,

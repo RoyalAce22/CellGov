@@ -4,7 +4,8 @@
 //! The first context starts the clock, and the first event comes one period
 //! after that call. No source gives the phase of the console's display, so
 //! this phase is a choice of CellGov. The free of the last context stops the
-//! clock, because an event then changes nothing.
+//! clock, because an event then writes nothing. A flip that waits for the
+//! event stays in the state.
 //!
 //! Facts: `topic:lv1.gpu.display_event`, `topic:lv1.gpu.interrupt_causes`.
 
@@ -19,9 +20,10 @@ use cellgov_ps3_abi::lv1::gpu::{
 };
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
-use cellgov_ps3_abi::lv2::rsx::driver_info::{DRIVER_QUEUE_PENDING, HEAD_STRIDE};
+use cellgov_ps3_abi::lv2::rsx::driver_info::HEAD_STRIDE;
 use cellgov_time::{tb_to_ticks, ticks_to_tb, GuestTicks};
 
+use super::flip::{self, Done};
 use super::{storage, GpuChange, GpuState};
 use crate::answer::{HypercallAnswer, HypercallRefusal, UnmodelledError};
 use crate::device_interrupt::DeviceInterruptAnswer;
@@ -35,7 +37,8 @@ use crate::return_path::SavedMsrs;
 /// The guest time from one display event to the next.
 const PERIOD: GuestTicks = GuestTicks::new(tb_to_ticks(GPU_DISPLAY_PERIOD_TIME_BASE, 1));
 
-/// The display event that is due, as the runtime gives it.
+/// The display event or the end of a flip timer that is due, as the runtime
+/// gives it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DisplayEvent {
     /// The unit that the event's memory writes carry.
@@ -64,49 +67,40 @@ fn event_head(state: &GpuState) -> Option<usize> {
         .find(|&head| outputs[head] == GPU_DRIVEN_OUTPUT)
 }
 
-/// Adds what lv1 writes in the block of each context for an event of
-/// `head`.
+/// Adds what lv1 counts in the block of each context for an event of `head`
+/// at `time_base`.
 ///
 /// Facts: `topic:lv1.gpu.display_event`.
 fn count_event(
-    event: &DisplayEvent,
     head: usize,
+    time_base: u64,
     state: &GpuState,
     memory: &GuestMemory,
-    changes: &mut Vec<StateChange>,
+    changes: &mut Vec<GpuChange>,
 ) -> Result<(), UnmodelledError> {
-    let time_base = PPU_TIME_BASE_ORIGIN
-        .wrapping_add(ticks_to_tb(event.tick.raw()))
-        .max(event.time_base);
-    for (&slot, control) in state.controls() {
-        let kept = control.flip_status[head];
-        let word = storage::flip_status_word(memory, slot, head)?.unwrap_or(kept);
-        let word = word & !DRIVER_QUEUE_PENDING;
-        let index = head;
-        changes.push(GpuChange::FlipStatusSet { slot, index, word }.into());
+    for &slot in state.contexts().keys() {
         let count_at = GPU_HEAD_BLOCK + head * HEAD_STRIDE + GPU_HEAD_EVENTS;
         if let Some(count) = storage::block_bytes(memory, slot, count_at)? {
-            let counted = GpuChange::DisplayEventCounted {
+            changes.push(GpuChange::DisplayEventCounted {
                 slot,
                 head,
                 count: u64::from_be_bytes(count).wrapping_add(1),
                 time_base,
-            };
-            changes.push(counted.into());
+            });
         }
     }
     Ok(())
 }
 
-/// Raises the interrupt cause `cause` for each context, and gives the irq
-/// outlets that lv1 then signals.
+/// Raises the interrupt causes `raised` for each context, in turn, and
+/// gives the irq outlets that lv1 then signals.
 ///
 /// Facts: `topic:lv1.gpu.interrupt_causes`.
-fn raise_cause(
-    cause: u32,
+pub(super) fn raise_causes(
+    raised: &[u32],
     state: &GpuState,
     memory: &GuestMemory,
-    changes: &mut Vec<StateChange>,
+    changes: &mut Vec<GpuChange>,
 ) -> Result<Vec<u64>, UnmodelledError> {
     let mut signalled = Vec::new();
     for (&slot, context) in state.contexts() {
@@ -116,16 +110,17 @@ fn raise_cause(
         let starts_masked = context.system_mode & GPU_CONTEXT_CAUSES_MASKED != 0;
         let mask = word(GPU_DRIVER_INFO_CAUSE_MASK)?;
         let mask = mask.unwrap_or(if starts_masked { 0 } else { u32::MAX });
-        let bit = 1 << cause;
-        if starts_masked && mask & bit == 0 {
+        let bits = raised.iter().fold(0, |bits, cause| bits | 1 << cause);
+        let bits = if starts_masked { bits & mask } else { bits };
+        if bits == 0 {
             continue;
         }
         let kept = state
             .controls()
             .get(&slot)
             .map_or(0, |control| control.interrupt_causes);
-        let causes = word(GPU_DRIVER_INFO_CAUSES)?.unwrap_or(kept) | bit;
-        changes.push(GpuChange::InterruptCausesSet { slot, causes }.into());
+        let causes = word(GPU_DRIVER_INFO_CAUSES)?.unwrap_or(kept) | bits;
+        changes.push(GpuChange::InterruptCausesSet { slot, causes });
         if causes & mask != 0 {
             signalled.extend(state.context_outlets().get(&slot));
         }
@@ -133,13 +128,82 @@ fn raise_cause(
     Ok(signalled)
 }
 
-/// What the display event `event` does, with the group changes that the
-/// hypervisor applies. One of the changes sets the time of the next event.
+/// Gives lv1's event on each irq outlet in `outlets` to `answer`, which
+/// holds the changes before the events.
+///
+/// # Errors
+///
+/// Returns the outlet whose event the model does not cover, with the case.
+pub(super) fn signal(
+    outlets: &[u64],
+    origin: RaiseOrigin,
+    groups: &GroupStates,
+    memory: &GuestMemory,
+    answer: &mut HypercallAnswer,
+) -> Result<(), (u64, UnmodelledError)> {
+    for &id in outlets {
+        // An earlier outlet can share the plug's doubleword. A thread that
+        // an earlier outlet woke tests its shadow only after all of them.
+        let after = groups.interrupt().after(&answer.changes);
+        let state = RaiseState {
+            bitmaps: after.bitmaps(),
+            ports: after.ports(),
+            paused: groups.interrupt().paused(),
+            storage: memory,
+        };
+        raise::event(origin, &state, id, answer).map_err(|error| (id, error))?;
+    }
+    let mut woken = BTreeSet::new();
+    answer.changes.retain(|change| match change {
+        StateChange::Interrupt(change) => match **change {
+            InterruptChange::ThreadWoken(thread) => woken.insert(thread),
+            _ => true,
+        },
+        _ => true,
+    });
+    Ok(())
+}
+
+/// What lv1 does for the event that is due at the tick of `event`: the end
+/// of a flip timer, or else the display event. For a display event, one of
+/// the changes sets the time of the next one.
+///
+/// Facts: `lv1.gpu.display_event.order`, `topic:lv1.gpu.flips`.
+fn due_work(
+    event: &DisplayEvent,
+    state: &GpuState,
+    memory: &GuestMemory,
+) -> Result<Done, UnmodelledError> {
+    let time_base = PPU_TIME_BASE_ORIGIN
+        .wrapping_add(ticks_to_tb(event.tick.raw()))
+        .max(event.time_base);
+    let timer = state.flips().next_timer();
+    if timer.is_some_and(|end| end <= event.tick) {
+        return flip::at_timer_end(event.tick, time_base, state, memory);
+    }
+    let due = GpuChange::DisplayEventDue(event.tick.checked_add(PERIOD));
+    let Some(head) = event_head(state) else {
+        return Ok(Done {
+            changes: vec![due],
+            causes: Vec::new(),
+        });
+    };
+    let mut done = flip::at_display_event(head, event.tick, time_base, state, memory)?;
+    done.changes.push(due);
+    count_event(head, time_base, state, memory, &mut done.changes)?;
+    // The cause of a display event is the number of its head.
+    done.causes.push(head as u32);
+    Ok(done)
+}
+
+/// What the display event `event` or the end of a flip timer does, with the
+/// group changes that the hypervisor applies.
 ///
 /// # Errors
 ///
 /// Returns [`HypercallRefusal::DisplayEvent`] in these cases:
 /// - a device owns a byte of a driver info block that lv1 reads;
+/// - the event sets a flip timer whose length no source gives;
 /// - lv1's event on an outlet, or the return of a woken or signalled thread,
 ///   is a case that the model does not cover;
 /// - a register file of `memory` cannot settle the event's writes.
@@ -160,13 +224,10 @@ pub(crate) fn display_entry(
         }
     };
     let state = groups.gpu();
-    let mut changes = vec![GpuChange::DisplayEventDue(event.tick.checked_add(PERIOD)).into()];
-    let mut signalled = Vec::new();
-    if let Some(head) = event_head(state) {
-        count_event(event, head, state, memory, &mut changes).map_err(refusal(0))?;
-        // The cause of a display event is the number of its head.
-        signalled = raise_cause(head as u32, state, memory, &mut changes).map_err(refusal(0))?;
-    }
+    let done = due_work(event, state, memory).map_err(refusal(0))?;
+    let mut changes = done.changes;
+    let signalled = raise_causes(&done.causes, state, memory, &mut changes).map_err(refusal(0))?;
+    let changes: Vec<StateChange> = changes.into_iter().map(StateChange::from).collect();
     let origin = RaiseOrigin {
         caller: Caller::Device,
         unit: event.unit,
@@ -176,28 +237,9 @@ pub(crate) fn display_entry(
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
     answer.effects = storage::change_writes(&changes, event.unit, event.tick, memory);
     answer.changes = changes;
-    let mut outlet = 0;
-    for id in signalled {
-        outlet = id;
-        // An earlier outlet can share the plug's doubleword. A thread that
-        // an earlier outlet woke tests its shadow only after all of them.
-        let after = groups.interrupt().after(&answer.changes);
-        let state = RaiseState {
-            bitmaps: after.bitmaps(),
-            ports: after.ports(),
-            paused: groups.interrupt().paused(),
-            storage: memory,
-        };
-        raise::event(origin, &state, id, &mut answer).map_err(refusal(id))?;
-    }
-    let mut woken = BTreeSet::new();
-    answer.changes.retain(|change| match change {
-        StateChange::Interrupt(change) => match **change {
-            InterruptChange::ThreadWoken(thread) => woken.insert(thread),
-            _ => true,
-        },
-        _ => true,
-    });
+    signal(&signalled, origin, groups, memory, &mut answer)
+        .map_err(|(outlet, error)| refusal(outlet)(error))?;
+    let outlet = signalled.last().copied().unwrap_or(0);
     let ppe_id = firmware.and_then(game_os_logical_ppe_id);
     let (resumed, interrupted) =
         wake_returns(ppe_id, groups, memory, msrs, running, &answer.changes)
@@ -221,4 +263,4 @@ mod console_tests;
 
 #[cfg(test)]
 #[path = "tests/display_event_tests.rs"]
-mod tests;
+pub(super) mod tests;

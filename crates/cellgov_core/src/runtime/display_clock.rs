@@ -1,8 +1,9 @@
-//! Fires lv1's display event at its guest time.
+//! Fires lv1's display event and the ends of its flip timers at their guest
+//! times.
 //!
-//! The hypervisor holds the time of the next event as part of its GPU
-//! state, so a snapshot and the state hash cover the clock. The event is a
-//! function of guest time only.
+//! The hypervisor holds these times as part of its GPU state, so a snapshot
+//! and the state hash cover the clock. Guest time alone decides when the
+//! events fire.
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
@@ -21,16 +22,31 @@ impl Runtime {
         self.hypervisor.groups().gpu().next_display_event()
     }
 
-    /// Fires the display event that is due at the runtime's time, if any,
-    /// and wakes or signals the threads that lv1's handler reaches.
+    /// The tick at which the next flip timer of a display head ends, if one
+    /// runs.
+    pub(super) fn next_flip_timer(&self) -> Option<GuestTicks> {
+        self.hypervisor.groups().gpu().flips().next_timer()
+    }
+
+    /// Whether a display event or the end of a flip timer is due at the
+    /// runtime's time.
+    pub(super) fn display_event_is_due(&self) -> bool {
+        let events = [self.next_display_event(), self.next_flip_timer()];
+        events.into_iter().flatten().any(|tick| tick <= self.time)
+    }
+
+    /// Fires the display event or the end of a flip timer that is due at the
+    /// runtime's time, if any.
+    ///
+    /// The call wakes or interrupts the threads that lv1's handler reaches.
+    /// When both are due, it fires the end of the timer, and the display
+    /// event stays due.
     ///
     /// The runtime fires nothing while it holds a run-stopping refusal. A
-    /// refusal of the event leaves the event due, and the next step stops
-    /// the run with it.
+    /// refusal of the event leaves the event due, and the run stops with that
+    /// refusal.
     pub(super) fn fire_display_event(&mut self) {
-        let due = self
-            .next_display_event()
-            .is_some_and(|tick| tick <= self.time);
+        let due = self.display_event_is_due();
         if !due || self.landed_refusal().is_some() {
             return;
         }
@@ -66,7 +82,9 @@ impl Runtime {
     ///
     /// # Panics
     ///
-    /// Panics in a debug build when the memory refuses the write.
+    /// Panics in a debug build in these cases:
+    /// - `effect` is not an [`Effect::SharedWriteIntent`];
+    /// - the memory refuses the write.
     fn land_display_write(&mut self, effect: &Effect) {
         let Effect::SharedWriteIntent { range, bytes, .. } = effect else {
             debug_assert!(false, "a display event carries {effect:?}");
