@@ -72,6 +72,7 @@ fn handler_rows() -> Vec<HandlerRow> {
         row!(SET_DABR, dabr::SET_DABR_HANDLERS, dabr::set_dabr_handler, handler, 0x2EB4C8),
         row!(CONSTRUCT_IO_IRQ_OUTLET, io_irq_outlet::IO_IRQ_OUTLET_HANDLERS, io_irq_outlet::io_irq_outlet_handler, handler, 0x2C0604),
         row!(DESTRUCT_IO_IRQ_OUTLET, io_irq_outlet::IO_IRQ_OUTLET_HANDLERS, io_irq_outlet::io_irq_outlet_handler, destruct, 0x2BFC70),
+        row!(DISABLE_SPE_EXECUTION_LOCKED, spe::disable_execution::DISABLE_SPE_EXECUTION_HANDLERS, spe::disable_execution::disable_spe_execution_handler, handler, 0x31C0C0),
         row!(LOGICAL_SPU_SET_RUN_TIMEOUT, spe::SPE_RUN_TIMEOUT_HANDLERS, spe::spe_run_timeout_handler, handler, 0x31BD54),
         row!(READ_VIRTUAL_UART, uart::VIRTUAL_UART_READ_HANDLERS, uart::virtual_uart_read_handler, handler, 0x2F429C),
         row!(WRITE_VIRTUAL_UART, uart::VIRTUAL_UART_WRITE_HANDLERS, uart::virtual_uart_write_handler, handler, 0x2F2AF4),

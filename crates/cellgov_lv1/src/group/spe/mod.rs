@@ -4,6 +4,7 @@
 mod clear_status;
 pub(crate) mod construct;
 mod destruct;
+mod disable_execution;
 mod enable;
 mod interrupt_mask;
 mod interrupt_status;

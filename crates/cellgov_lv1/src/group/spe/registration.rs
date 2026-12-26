@@ -6,6 +6,7 @@ use cellgov_mem::scheme::{HashedSurface, Stamp};
 use super::clear_status;
 use super::construct::{self, LogicalSpe, LogicalSpeState};
 use super::destruct;
+use super::disable_execution;
 use super::enable::{self, EnabledSpe, EnabledSpeState};
 use super::interrupt_mask::{self, InterruptMask, InterruptMaskState};
 use super::interrupt_status;
@@ -32,6 +33,7 @@ pub(crate) const GROUP: Group = Group {
         interrupt_mask::HYPERCALLS,
         enable::HYPERCALLS,
         destruct::HYPERCALLS,
+        disable_execution::HYPERCALLS,
         clear_status::HYPERCALLS,
         interrupt_status::HYPERCALLS,
         slb::HYPERCALLS,

@@ -137,3 +137,15 @@ pub const GET_SPE_INTERRUPT_STATUS: u64 = 67;
 /// lv1 handler [OFW-4.93 lv1 a:0x2FD980] reads no other input; see
 /// [`crate::lv1::spe::tlb`].
 pub const INVALIDATE_SPE_TLB: u64 = 89;
+
+/// `disable_spe_execution_locked`: one input and no output.
+///
+/// The input is the spe id in r3.
+///
+/// No public header lists the call, and the name is psdevwiki's
+/// [PS3DEVWIKI-HV-SYSCALLS s:HV_Syscalls]. The kernel passes only r3
+/// [OFW-4.93 lv2_kernel a:0x800000000004EE88-0x800000000004EE98], and the
+/// lv1 handler reads no other input
+/// [OFW-4.93 lv1 a:0x31C0C0-0x31C144]; see
+/// [`crate::lv1::spe::disable_execution`].
+pub const DISABLE_SPE_EXECUTION_LOCKED: u64 = 137;

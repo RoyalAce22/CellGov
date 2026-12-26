@@ -21,6 +21,7 @@ hcall:destruct_event_receive_port	The destruct_event_receive_port hypercall.
 hcall:destruct_io_irq_outlet	The destruct_io_irq_outlet hypercall.
 hcall:destruct_logical_spe	The destruct_logical_spe hypercall.
 hcall:did_update_interrupt_mask	The did_update_interrupt_mask hypercall.
+hcall:disable_spe_execution_locked	The disable_spe_execution_locked hypercall.
 hcall:disconnect_interrupt_event_receive_port	The disconnect_interrupt_event_receive_port hypercall.
 hcall:disconnect_irq_plug_ext	The disconnect_irq_plug_ext hypercall.
 hcall:enable_logical_spe	The enable_logical_spe hypercall.

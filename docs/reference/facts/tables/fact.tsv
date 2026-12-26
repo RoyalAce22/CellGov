@@ -4350,6 +4350,21 @@ lv1.spe.destruct_logical_spe.6	4.93	lv1	0x318250-0x318254	disasm	current	none	Be
 lv1.spe.destruct_logical_spe.7	4.93	lv1	0x3627a8	disasm	current	none	The base method table holds the shared stub in slot +40.
 lv1.spe.destruct_logical_spe.8	4.93	lv1	0x2fb0a0-0x2fb0b0	disasm	current	none	The destroy method of `destruct_logical_spe` calls slot +40 of the table at +0.
 lv1.spe.destruct_logical_spe.9	4.93	lv1	0x2fb168-0x2fb178	disasm	current	none	The destroy method releases the SPE's id after the teardown.
+lv1.spe.disable_execution_flag_check	4.93	lv1	0x31bea4-0x31beb4	disasm	current	none	The worker of hypercall 137 returns `LV1_CONDITION_NOT_SATISFIED`, zero-extended, when the flag that the worker of hypercall 138 tests is 0.
+lv1.spe.disable_execution_handler_input	4.93	lv1	0x31c0d0	disasm	current	none	The handler of hypercall 137 gives r3 to its worker and reads no other argument register.
+lv1.spe.disable_execution_handler_reply	4.93	lv1	0x31c14c	disasm	current	none	The handler of hypercall 137 returns the r3 of its worker and writes no return slot.
+lv1.spe.disable_execution_kernel_call	4.93	lv2_kernel	0x800000000004ee88-0x800000000004eea4	disasm	current	none	The kernel function that makes hypercall 137 passes only the doubleword at +8 of its object, in r3.
+lv1.spe.disable_execution_kernel_callers	4.93	lv2_kernel	none	image_search	current	none	The kernel has one direct branch to the function of hypercall 137.
+lv1.spe.disable_execution_kernel_status	4.93	lv2_kernel	0x8000000000034954-0x800000000003496c	disasm	current	none	The kernel function at 0x8000000000034930 calls the function of hypercall 137 and does not test the returned r3.
+lv1.spe.disable_execution_method_call	4.93	lv1	0x31c088-0x31c0bc	disasm	current	none	The worker of hypercall 137 gives the method in the TOC slot at r2 - 72 to the call function at 0x31A028, and returns the method's r3.
+lv1.spe.disable_execution_method_slot	4.93	lv1	0x359ff0	disasm	current	none	The TOC slot at r2 - 72 holds the function descriptor of the method at 0x316FA4.
+lv1.spe.disable_execution_new_spe	4.93	lv1	0x317004-0x317010	disasm	current	none	For an SPE that holds `LOGICAL_SPE_TYPE_1_FLAGS` at +184, the method returns `DISABLE_SPE_EXECUTION_WRONG_STATE_R3` and stores nothing in the SPE.
+lv1.spe.disable_execution_object_check	4.93	lv1	0x31bf04-0x31bfe0	disasm	current	none	For an id that names no object of the SPE class, the worker of hypercall 137 returns `DISABLE_SPE_EXECUTION_NO_ENTRY_R3`.
+lv1.spe.disable_execution_other_state	4.93	lv1	0x317014-0x31704c	disasm	current	none	For an SPE that holds another value at +184, the method returns 0xFFFF8000.
+lv1.spe.disable_execution_partition_check	4.93	lv1	0x31be84-0x31bea0	disasm	current	none	The worker of hypercall 137 first calls the function at 0x31D7D8 with the calling partition and 1, and returns a nonzero status.
+lv1.spe.disable_execution_running_spe	4.93	lv1	0x3170bc-0x3172dc	disasm	current	none	For an SPE that holds `LOGICAL_SPE_TYPE_1_RUNNING_FLAGS` at +184, the method writes the completion record with code 0, copies +192 into +184, raises transition 1 and returns 0.
+lv1.spe.disable_execution_started_spe	4.93	lv1	0x317050-0x3170b8	disasm	current	none	For an SPE that holds `LOGICAL_SPE_TYPE_1_STARTED_FLAGS` at +184, the method takes the SPE from the run list that +432 selects, stores `LOGICAL_SPE_TYPE_1_FLAGS` at +184, raises transition 1 and returns 0.
+lv1.spe.disable_execution_type_check	4.93	lv1	0x31c06c-0x31c07c	disasm	current	none	For an SPE whose doubleword at +192 is not `LOGICAL_SPE_TYPE_1_STATE`, the worker of hypercall 137 returns `DISABLE_SPE_EXECUTION_NO_ENTRY_R3`.
 lv1.spe.enable_method_of_a_type_0_spe.1	4.93	lv1	0x2fd658-0x2fd678	disasm	current	none	The handler of `enable_logical_spe` gives the enable method at 0x2FBDA8 to the call function at 0x2FC418.
 lv1.spe.enable_method_of_a_type_0_spe.10	4.93	lv1	0x2fbc88-0x2fbc94	disasm	current	none	The method gives the SPE's area region the state 32 and the physical SPU's record.
 lv1.spe.enable_method_of_a_type_0_spe.11	4.93	lv1	0x2fbe84	disasm	current	none	The method returns 0 after it gives the SPE the SPU.
