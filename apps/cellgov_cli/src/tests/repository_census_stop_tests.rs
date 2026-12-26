@@ -2,6 +2,9 @@ use super::*;
 use cellgov_effects::FaultKind;
 use cellgov_lv1::{PausedThread, SectorSourceError};
 
+#[path = "repository_census_report_tests.rs"]
+mod report;
+
 #[test]
 fn a_pause_of_every_thread_names_each_thread_and_its_decrementer_wake() {
     let stop = KernelRunStop::NoWake {
@@ -60,6 +63,7 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
             what: "the completion of a storage_read",
         }),
         missing_sectors: Some(MissingSectors::NoSource { device, region }),
+        sector_identities: Vec::new(),
         repository_reads: Vec::new(),
         console: Vec::new(),
         thread0: None,
@@ -94,17 +98,40 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
                 region,
                 source,
             }),
+            repository_reads: vec![cellgov_lv1::RepositoryRead {
+                key: cellgov_ps3_abi::lv1::repository::RepositoryKey {
+                    lpar: 2,
+                    n1: 0,
+                    n2: 0,
+                    n3: 0,
+                    n4: 0,
+                },
+                values: None,
+                basis: cellgov_lv1::ReadBasis::Node,
+                unit: cellgov_event::UnitId::new(1),
+                pc: 0,
+                lr: 0,
+                registered: 0,
+            }],
             ..boot.clone()
         };
-        let error = census_rows("00", 10, &failed).expect_err(text);
+        // The message counts the run's own 10 steps under a cap of 100.
+        let error = census_rows("00", 100, &failed).expect_err(text);
         assert_eq!(
             error.to_string(),
             format!(
-                "the boot stopped after 10 steps and 0 repository reads, because a sector source \
+                "the boot stopped after 10 steps and 1 repository reads, because a sector source \
                  gave no bytes: region 2 of storage device 4: {text}"
             )
         );
     }
+
+    // A read with no flag bit 2 has no bytes to give, and the census ends there.
+    let clear = KernelRun {
+        missing_sectors: Some(MissingSectors::FlagClear { device, region }),
+        ..boot.clone()
+    };
+    assert_eq!(census_rows("00", 10, &clear).expect("a census end"), vec![]);
 
     let unnamed = KernelRun {
         missing_sectors: None,
@@ -160,6 +187,7 @@ fn a_pause_that_no_wake_ends_is_a_census_end_that_keeps_its_reads() {
             }],
         },
         missing_sectors: None,
+        sector_identities: Vec::new(),
         repository_reads: vec![cellgov_lv1::RepositoryRead {
             key,
             values: Some((1, 0)),

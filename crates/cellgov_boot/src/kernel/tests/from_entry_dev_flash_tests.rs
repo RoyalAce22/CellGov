@@ -8,12 +8,15 @@ use cellgov_lv1::{
 };
 use cellgov_time::GuestTicks;
 
-use super::super::from_entry::{run_started_kernel, start_kernel};
+use super::super::from_entry::{run_kernel_with_dev_flash, run_started_kernel, start_kernel};
 use super::*;
+
+/// The source of region 2 of the flash device in a run, if it has one.
+type Source = Option<Arc<dyn SectorSource>>;
 
 /// The run of a kernel that spins while the flash device has a read of the
 /// first sector of region 2, with `source` for that region.
-fn run_with_read(source: Option<Arc<dyn SectorSource>>) -> super::super::KernelRun {
+fn run_with_read(source: Source) -> super::super::KernelRun {
     let (mut rt, threads) = start_kernel(&kernel_elf(&[B_SELF]), "4.93", 50).unwrap();
     let request = StorageRequest {
         device: 4,
@@ -36,36 +39,41 @@ fn run_with_read(source: Option<Arc<dyn SectorSource>>) -> super::super::KernelR
 }
 
 #[test]
-fn a_run_that_no_source_can_serve_names_the_region_of_the_refused_read() {
+fn a_run_names_the_region_of_a_storage_read_only_when_no_source_serves_it() {
     let (device, region) = (4, 2);
-    let rows: [(Option<Arc<dyn SectorSource>>, MissingSectors); 2] = [
-        (None, MissingSectors::NoSource { device, region }),
+    let rows: [(Source, Option<MissingSectors>); 3] = [
+        (None, Some(MissingSectors::NoSource { device, region })),
         (
             Some(Arc::new(SectorBytes(Vec::new()))),
-            MissingSectors::Source {
+            Some(MissingSectors::Source {
                 device,
                 region,
                 source: SectorSourceError::PastEnd { sector: 0 },
-            },
+            }),
         ),
+        (Some(Arc::new(SectorBytes(vec![0x5A; 512]))), None),
     ];
     for (source, missing) in rows {
+        let identities: Vec<_> = source
+            .iter()
+            .map(|source| (device, region, source.identity()))
+            .collect();
         let run = run_with_read(source);
-        assert!(
-            matches!(
-                run.stop,
-                KernelRunStop::Refused(HypercallRefusal::UnmodelledInput { number: 245, .. })
-            ),
-            "{:?}",
-            run.stop
+        assert_eq!(run.sector_identities, identities);
+        let refused = matches!(
+            run.stop,
+            KernelRunStop::Refused(HypercallRefusal::UnmodelledInput { number: 245, .. })
         );
-        assert_eq!(run.missing_sectors, Some(missing));
+        assert_eq!(refused, missing.is_some(), "{:?}", run.stop);
+        assert_eq!(run.stop == KernelRunStop::StepCap, missing.is_none());
+        assert_eq!(run.missing_sectors, missing);
     }
 }
 
 #[test]
-fn a_run_with_no_refused_storage_read_names_no_region() {
-    let run = run_kernel_from_entry(&kernel_elf(&[B_SELF]), "4.93", 50).unwrap();
-    assert_eq!(run.stop, KernelRunStop::StepCap);
-    assert_eq!(run.missing_sectors, None);
+fn a_run_with_a_dev_flash_tree_reads_region_2_of_the_flash_device_from_it() {
+    let source = Arc::new(SectorBytes(vec![0; 512]));
+    let elf = kernel_elf(&[B_SELF]);
+    let run = run_kernel_with_dev_flash(&elf, "4.93", 50, source.clone()).unwrap();
+    assert_eq!(run.sector_identities, [(4, 2, source.identity())]);
 }

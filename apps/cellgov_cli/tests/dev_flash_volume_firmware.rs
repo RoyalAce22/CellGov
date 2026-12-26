@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 use cellgov_boot::kernel::{run_kernel_with_dev_flash, FlashVolume};
 use cellgov_install::firmware_verify::load_manifest;
 use cellgov_install::keys::KeyVault;
+use cellgov_install::manifest::Sha256;
 use cellgov_install::self_image::{into_plaintext_elf, KeyPolicy};
 use cellgov_install::store::DEFAULT_VFS_ROOT;
 use cellgov_lv1::{SectorSource, SectorSourceError};
@@ -160,7 +161,18 @@ fn the_kernel_gets_its_dev_flash_sectors_only_with_the_tree() {
     let missing = "no source gives the sectors of region 2 of storage device 4";
     let without = census(false);
     assert!(without.contains(missing), "{without}");
+    let first = without.lines().next();
+    assert_eq!(
+        first,
+        Some("repository-census: no storage region has a sector source")
+    );
     let with = census(true);
+    let volume = FlashVolume::of_tree(&tree).unwrap_or_else(|e| panic!("the volume: {e}"));
+    let source = format!(
+        "repository-census: region 2 of storage device 4 has the sector source {}",
+        Sha256(volume.identity()).to_hex()
+    );
+    assert_eq!(with.lines().next(), Some(source.as_str()));
     assert!(with.contains("stopped at"), "{with}");
     assert!(!with.contains(missing), "{with}");
 }

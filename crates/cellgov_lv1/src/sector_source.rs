@@ -182,3 +182,7 @@ impl PartialEq for SectorSources {
 }
 
 impl Eq for SectorSources {}
+
+#[cfg(test)]
+#[path = "tests/sector_source_tests.rs"]
+mod tests;

@@ -11,6 +11,7 @@ use cellgov_boot::kernel::{
     KernelRunError, KernelRunStop, SpeAreaAccess, SpeAreaCause,
 };
 use cellgov_install::firmware_verify::{load_manifest, FirmwareVerifyError};
+use cellgov_install::manifest::Sha256;
 use cellgov_lv1::{HypercallRefusal, MissingSectors};
 use cellgov_lv1_archive::{self as lv1_archive, RepositoryReadRow, REPOSITORY_READ};
 use cellgov_lv2_archive::{self as archive, ExtractionError};
@@ -65,6 +66,11 @@ enum RepositoryCensusError {
         /// Where hardware threads 0 and 1 are, boxed to keep the error small.
         threads: Box<[Option<KernelPosition>; 2]>,
     },
+    #[error("write stdout: {source}")]
+    Stdout {
+        #[source]
+        source: std::io::Error,
+    },
     #[error(transparent)]
     MixedRead(#[from] lv1_archive::MixedRepositoryRead),
     #[error("read existing {}: {source}", path.display())]
@@ -104,10 +110,12 @@ pub(crate) fn run(
     let vfs_root = crate::cli::title::resolve_ps3_vfs_root(vfs_flag)?;
     let raw = load_file(&args.path.to_string_lossy())?;
     let elf = decrypt_ppu_self(&raw, &args.path.to_string_lossy(), &vfs_root)?;
-    let boot = emit(args, &elf)
-        .map_err(|error| CommandError::failed(format!("repository-census: {error}")))?;
-    println!(
-        "repository-census: firmware {} PUP {} -> {} reads of {} nodes in {} steps; stopped at {}; \
+    let failed =
+        |error: RepositoryCensusError| CommandError::failed(format!("repository-census: {error}"));
+    let mut out = std::io::stdout().lock();
+    let boot = emit(args, &elf, &mut out).map_err(failed)?;
+    let end = format!(
+        "firmware {} PUP {} -> {} reads of {} nodes in {} steps; stopped at {}; \
          {}; {} ({} under {})",
         args.fw,
         args.pup_sha256,
@@ -124,7 +132,7 @@ pub(crate) fn run(
         REPOSITORY_READ.file(),
         args.output_dir.display()
     );
-    Ok(())
+    write_line(out, &end).map_err(failed)
 }
 
 fn device_mmio_text(access: &DeviceMmioAccess) -> String {
@@ -211,6 +219,32 @@ fn spe_area_text(access: &SpeAreaAccess) -> String {
         access.real,
         access.thread
     )
+}
+
+/// The source of each storage region that `boot` could read, by its identity.
+fn sources_text(boot: &KernelRun) -> String {
+    if boot.sector_identities.is_empty() {
+        return "no storage region has a sector source".to_string();
+    }
+    boot.sector_identities
+        .iter()
+        .map(|(device, region, identity)| {
+            let identity = Sha256(*identity).to_hex();
+            format!("region {region} of storage device {device} has the sector source {identity}")
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+/// Writes the report line `text` to `out`, the command's stdout.
+///
+/// # Errors
+///
+/// Returns [`RepositoryCensusError::Stdout`] if `out` does not take the line, for example because
+/// its reader closed the pipe.
+fn write_line(mut out: impl std::io::Write, text: &str) -> Result<(), RepositoryCensusError> {
+    writeln!(out, "repository-census: {text}")
+        .map_err(|source| RepositoryCensusError::Stdout { source })
 }
 
 /// Where `boot` stopped, with the storage region of a refused storage read.
@@ -308,7 +342,12 @@ fn recent_text(recent: &[u64]) -> String {
     }
 }
 
-fn emit(args: &RepositoryCensusArgs, elf: &[u8]) -> Result<KernelRun, RepositoryCensusError> {
+/// Boots `elf`, writes the sources of the run to `out`, and replaces the PUP's rows in the table.
+fn emit(
+    args: &RepositoryCensusArgs,
+    elf: &[u8],
+    out: impl std::io::Write,
+) -> Result<KernelRun, RepositoryCensusError> {
     let pups = crate::lv2_tables::committed_pup_rows()?;
     archive::select_pup(&pups, &args.pup_sha256, &args.fw)?;
     if let Some(tree) = &args.dev_flash {
@@ -322,6 +361,8 @@ fn emit(args: &RepositoryCensusArgs, elf: &[u8]) -> Result<KernelRun, Repository
         }
         None => run_kernel_from_entry(elf, &args.fw, args.max_steps)?,
     };
+    // A run that gives no rows also names its inputs.
+    write_line(out, &sources_text(&boot))?;
     let fresh = census_rows(&args.pup_sha256, args.max_steps, &boot)?;
     let path = args.output_dir.join(REPOSITORY_READ.file());
     let mut rows = load_existing(&path)?;

@@ -66,7 +66,11 @@ fn repository_census_accepts_the_vfs_root_and_parses_its_arguments() {
 fn the_emitter_refuses_a_pup_missing_from_the_archive_before_booting() {
     let missing = "00".repeat(32);
     assert!(matches!(
-        emit(&args(&missing, "3.55", "archive".into()), &[]),
+        emit(
+            &args(&missing, "3.55", "archive".into()),
+            &[],
+            std::io::sink()
+        ),
         Err(RepositoryCensusError::Extraction(ExtractionError::UnknownPup { pup_sha256 }))
             if pup_sha256 == missing
     ));
@@ -78,6 +82,7 @@ fn the_emitter_refuses_an_elf_that_is_not_its_pups_committed_kernel_and_writes_n
     let result = emit(
         &args(PUP_355, "3.55", output.as_ref().to_path_buf()),
         b"not a kernel",
+        std::io::sink(),
     );
     assert!(matches!(
         result,
@@ -99,6 +104,7 @@ fn the_emitter_refuses_a_pup_with_no_kernel_row_and_writes_nothing() {
     let error = emit(
         &args(&pup.pup_sha256, &pup.fw, output.as_ref().to_path_buf()),
         b"not a kernel",
+        std::io::sink(),
     )
     .unwrap_err();
     census_support::assert_no_kernel_row_message(&error, &pup);
@@ -119,7 +125,7 @@ fn the_emitter_refuses_a_dev_flash_tree_of_another_pup_and_writes_nothing() {
     let of_tree = || {
         let mut args = args(PUP_355, "3.55", output.as_ref().to_path_buf());
         args.dev_flash = Some(tree.as_ref().to_path_buf());
-        emit(&args, b"not a kernel").unwrap_err()
+        emit(&args, b"not a kernel", std::io::sink()).unwrap_err()
     };
     assert!(matches!(
         of_tree(),
@@ -174,6 +180,7 @@ fn boot_stopped_by(stop: KernelRunStop) -> KernelRun {
         steps: 100,
         stop,
         missing_sectors: None,
+        sector_identities: Vec::new(),
         repository_reads: vec![cellgov_lv1::RepositoryRead {
             key: bi_rgntotal(),
             values: None,

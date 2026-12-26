@@ -142,6 +142,12 @@ pub struct KernelRun {
     /// give, when [`Self::stop`] is the refusal of a storage read's
     /// completion for that reason.
     pub missing_sectors: Option<MissingSectors>,
+    /// The sources of the run's storage sectors, from
+    /// [`SectorSources::identities`](cellgov_lv1::SectorSources::identities).
+    ///
+    /// No state hash covers a source. Two runs whose lists differ had
+    /// different inputs, also when their state hashes agree.
+    pub sector_identities: Vec<(u64, u64, [u8; 32])>,
     /// Every repository read the kernel made, in order.
     pub repository_reads: Vec<RepositoryRead>,
     /// Every byte the kernel wrote to the logical console.
@@ -448,6 +454,7 @@ pub(super) fn run_kernel_in(rt: &mut Runtime, firmware: &str, threads: Threads) 
         steps: rt.steps_taken(),
         stop,
         missing_sectors: rt.hypervisor().missing_sectors().cloned(),
+        sector_identities: rt.hypervisor().sector_sources().identities().collect(),
         repository_reads: rt.hypervisor().repository_reads().to_vec(),
         console: rt.hypervisor().console_text().to_vec(),
         thread0: position(rt, threads.0[0], trail0),

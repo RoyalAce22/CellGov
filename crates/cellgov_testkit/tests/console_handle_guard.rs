@@ -42,7 +42,7 @@ struct Site {
     reason: &'static str,
 }
 
-const SITES: [Site; 12] = [
+const SITES: [Site; 13] = [
     Site {
         path: "apps/cellgov_cli/src/cli/cli_gen.rs",
         count: 1,
@@ -91,6 +91,13 @@ const SITES: [Site; 12] = [
         count: 1,
         shield: Shield::Reason,
         reason: "flushes stdout after a `print!` and writes no byte",
+    },
+    Site {
+        path: "apps/cellgov_cli/src/repository_census.rs",
+        count: 1,
+        shield: Shield::Reason,
+        reason: "`run` binds stdout; the tests call `emit` and `write_line` with a writer of \
+                 their own",
     },
     Site {
         path: "apps/cellgov_cli/src/spu_disasm.rs",
