@@ -2,10 +2,11 @@ use super::*;
 use crate::lv1::network::{
     network_dma_device_r3, NETWORK_DMA_BUS_RANGE_R3, NETWORK_DMA_NO_BUS_R3,
     NETWORK_DMA_NO_DEVICE_R3, NETWORK_DMA_START_BUSY_R3, NETWORK_DMA_START_R6_R3,
-    NETWORK_DMA_WRONG_STATE_R3,
+    NETWORK_DMA_WRONG_STATE_R3, NETWORK_MULTICAST_ADDRESS_R3, NETWORK_MULTICAST_FULL_R3,
+    NETWORK_MULTICAST_HELD_R3, NETWORK_MULTICAST_R6_R3,
 };
 use crate::lv1::r3_marks::high_word_marked;
-use crate::lv1::status::{LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
+use crate::lv1::status::{LV1_DUPLICATE_ENTRY, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 
 /// - [OFW-4.93 lv1 a:0x307FB0-0x307FBC] builds -17 with mark 1.
 /// - [OFW-4.93 lv1 a:0x307F0C-0x307F18] builds -6 with mark 1.
@@ -33,6 +34,9 @@ use crate::lv1::status::{LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 ///   [OFW-4.93 lv1 a:0x242A08] give -9.
 /// - [OFW-4.93 lv1 a:0x3076A4] and
 ///   [OFW-4.93 lv1 a:0x3089D0] keep its low word.
+/// - [OFW-4.93 lv1 a:0x307440-0x307460] marks a -17 and a -7 with 4.
+/// - [OFW-4.93 lv1 a:0x30744C] keeps the low word of a -2.
+/// - [OFW-4.93 lv1 a:0x307408-0x307414] builds -17 with mark 8.
 #[test]
 fn each_marked_status_is_its_lv1_status_with_the_mark_in_the_high_word() {
     let range = |mark| high_word_marked(mark, LV1_ILLEGAL_PARAMETER_VALUE);
@@ -86,8 +90,24 @@ fn each_marked_status_is_its_lv1_status_with_the_mark_in_the_high_word() {
             NETWORK_DMA_WRONG_STATE_R3,
             0xFFFF_FFF5,
         ),
+        (
+            "NETWORK_MULTICAST_ADDRESS_R3",
+            NETWORK_MULTICAST_ADDRESS_R3,
+            range(4),
+        ),
+        (
+            "NETWORK_MULTICAST_FULL_R3",
+            NETWORK_MULTICAST_FULL_R3,
+            0xFFFF_FFFE,
+        ),
+        (
+            "NETWORK_MULTICAST_HELD_R3",
+            NETWORK_MULTICAST_HELD_R3,
+            high_word_marked(4, LV1_DUPLICATE_ENTRY),
+        ),
+        ("NETWORK_MULTICAST_R6_R3", NETWORK_MULTICAST_R6_R3, range(8)),
     ];
-    assert_eq!(cases.len(), 12);
+    assert_eq!(cases.len(), 16);
     for (name, status, r3) in cases {
         assert_eq!(status, r3, "{name}");
     }

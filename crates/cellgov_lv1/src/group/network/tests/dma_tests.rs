@@ -1,3 +1,4 @@
+use super::super::multicast::{self, add_multicast_address};
 use super::super::rx_dma::{self, start_rx_dma, stop_rx_dma};
 use super::super::tx_dma::{self, start_tx_dma, stop_tx_dma};
 use super::super::NetworkChange;
@@ -8,8 +9,8 @@ use crate::{answered_numbers, Hypervisor};
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, DmaWindow, DmaWindowChange, GuestAddr, PageSize, Region};
 use cellgov_ps3_abi::lv1::call::{
-    ALLOCATE_DEVICE_DMA_REGION, CLOSE_DEVICE, MAP_DEVICE_DMA_REGION, NET_START_RX_DMA,
-    NET_START_TX_DMA, NET_STOP_RX_DMA, NET_STOP_TX_DMA, OPEN_DEVICE,
+    ALLOCATE_DEVICE_DMA_REGION, CLOSE_DEVICE, MAP_DEVICE_DMA_REGION, NET_ADD_MULTICAST_ADDRESS,
+    NET_START_RX_DMA, NET_START_TX_DMA, NET_STOP_RX_DMA, NET_STOP_TX_DMA, OPEN_DEVICE,
 };
 use cellgov_ps3_abi::lv1::device_bus::{
     GAME_OS_DMA_MAPPINGS, GAME_OS_DMA_MAP_FLAGS, GAME_OS_DMA_REGIONS,
@@ -78,32 +79,37 @@ const RX: Start = Start {
 
 const STARTS: [Start; 2] = [TX, RX];
 
-/// One direction's stop call.
-struct Stop {
+/// A call that reads no storage and makes the shared device checks.
+struct Plain {
     number: u64,
     handler:
         fn(&HypercallRequest, Option<&str>, &DeviceBusState, &NetworkState) -> HypercallDisposition,
-    stopped: NetworkChange,
     unread_firmware: UnmodelledError,
     not_open: UnmodelledError,
 }
 
-const STOPS: [Stop; 2] = [
-    Stop {
-        number: NET_STOP_TX_DMA,
-        handler: stop_tx_dma,
-        stopped: NetworkChange::TxDmaStopped,
-        unread_firmware: tx_dma::STOP_UNREAD_FIRMWARE,
-        not_open: tx_dma::STOP_DEVICE_NOT_OPEN,
-    },
-    Stop {
-        number: NET_STOP_RX_DMA,
-        handler: stop_rx_dma,
-        stopped: NetworkChange::RxDmaStopped,
-        unread_firmware: rx_dma::STOP_UNREAD_FIRMWARE,
-        not_open: rx_dma::STOP_DEVICE_NOT_OPEN,
-    },
-];
+const STOP_TX: Plain = Plain {
+    number: NET_STOP_TX_DMA,
+    handler: stop_tx_dma,
+    unread_firmware: tx_dma::STOP_UNREAD_FIRMWARE,
+    not_open: tx_dma::STOP_DEVICE_NOT_OPEN,
+};
+
+const STOP_RX: Plain = Plain {
+    number: NET_STOP_RX_DMA,
+    handler: stop_rx_dma,
+    unread_firmware: rx_dma::STOP_UNREAD_FIRMWARE,
+    not_open: rx_dma::STOP_DEVICE_NOT_OPEN,
+};
+
+const ADD_MULTICAST: Plain = Plain {
+    number: NET_ADD_MULTICAST_ADDRESS,
+    handler: add_multicast_address,
+    unread_firmware: multicast::ADD_UNREAD_FIRMWARE,
+    not_open: multicast::ADD_DEVICE_NOT_OPEN,
+};
+
+const PLAIN: [Plain; 3] = [STOP_TX, STOP_RX, ADD_MULTICAST];
 
 impl Start {
     fn request(&self, r5: u64, r6: u64) -> HypercallRequest {
@@ -315,8 +321,10 @@ fn a_descriptor_that_is_unaligned_unmapped_or_not_device_owned_is_a_refusal() {
     }
 }
 
+/// - [OFW-4.93 lv1 a:0x3072D0-0x3072E4] of 185 runs before
+///   [OFW-4.93 lv1 a:0x307324-0x307330], the state word check.
 /// - [OFW-4.93 lv1 a:0x307530-0x307544] of 187 runs before
-///   [OFW-4.93 lv1 a:0x307584-0x307590], the state word check.
+///   [OFW-4.93 lv1 a:0x307584-0x307590].
 /// - [OFW-4.93 lv1 a:0x3070B8-0x3070CC] of 188 runs before
 ///   [OFW-4.93 lv1 a:0x30710C-0x307118].
 /// - [OFW-4.93 lv1 a:0x308864-0x308878] of 189 runs before
@@ -345,13 +353,13 @@ fn each_failed_device_check_gets_its_marked_status_before_the_open_check() {
                     start.number
                 );
             }
-            for stop in STOPS {
-                let call = request(stop.number, bus, device, DESCRIPTOR, 1);
+            for plain in PLAIN {
+                let call = request(plain.number, bus, device, DESCRIPTOR, 2);
                 assert_eq!(
-                    (stop.handler)(&call, Some("4.93"), &devices, &busy()),
+                    (plain.handler)(&call, Some("4.93"), &devices, &busy()),
                     answered(r3),
                     "{}: bus {bus:#x} device {device:#x}",
-                    stop.number
+                    plain.number
                 );
             }
         }
@@ -419,8 +427,10 @@ fn a_start_while_the_transmit_dma_runs_queues_r5_with_no_descriptor_check() {
     }
 }
 
+/// - [OFW-4.93 lv1 a:0x307324-0x307330] of 185 runs before
+///   [OFW-4.93 lv1 a:0x307400], the r6 check.
 /// - [OFW-4.93 lv1 a:0x307584-0x307590] of 187 runs before
-///   [OFW-4.93 lv1 a:0x307660], the r6 check.
+///   [OFW-4.93 lv1 a:0x307660].
 /// - [OFW-4.93 lv1 a:0x3088BC-0x3088C4] of 189 runs before
 ///   [OFW-4.93 lv1 a:0x308994].
 #[test]
@@ -428,7 +438,7 @@ fn a_call_before_the_partition_opened_the_network_device_is_a_refusal() {
     let mut other = DeviceBusState::default();
     other.apply(DeviceBusChange::Opened(OpenDevice { bus: 1, device: 1 }));
     for devices in [DeviceBusState::default(), other] {
-        for r6 in [0, 1] {
+        for r6 in [0, 2] {
             for start in STARTS {
                 let call = start.request(DESCRIPTOR, r6);
                 assert_eq!(
@@ -436,11 +446,11 @@ fn a_call_before_the_partition_opened_the_network_device_is_a_refusal() {
                     refused(&call, start.not_open.what)
                 );
             }
-            for stop in STOPS {
-                let call = request(stop.number, 1, 0, DESCRIPTOR, r6);
+            for plain in PLAIN {
+                let call = request(plain.number, 1, 0, DESCRIPTOR, r6);
                 assert_eq!(
-                    (stop.handler)(&call, Some("4.93"), &devices, &NetworkState::default()),
-                    refused(&call, stop.not_open.what)
+                    (plain.handler)(&call, Some("4.93"), &devices, &NetworkState::default()),
+                    refused(&call, plain.not_open.what)
                 );
             }
         }
@@ -466,13 +476,13 @@ fn a_call_at_a_firmware_whose_handler_is_not_read_is_a_refusal_before_any_check(
                     start.number
                 );
             }
-            for stop in STOPS {
-                let call = request(stop.number, bus, 0, DESCRIPTOR, 0);
+            for plain in PLAIN {
+                let call = request(plain.number, bus, 0, DESCRIPTOR, 0);
                 assert_eq!(
-                    (stop.handler)(&call, firmware, &mapped(), &busy()),
-                    refused(&call, stop.unread_firmware.what),
+                    (plain.handler)(&call, firmware, &mapped(), &busy()),
+                    refused(&call, plain.unread_firmware.what),
                     "{} {firmware:?} bus {bus}",
-                    stop.number
+                    plain.number
                 );
             }
         }
@@ -614,13 +624,16 @@ fn a_queued_transmit_start_outlives_a_stop_or_the_close_of_a_running_dma_only() 
 /// - [OFW-4.93 lv1 a:0x308790] is the 0 of 190.
 #[test]
 fn a_stop_gets_0_for_a_running_or_idle_dma_and_reads_no_input_after_r4() {
-    for stop in STOPS {
+    for (stop, stopped) in [
+        (STOP_TX, NetworkChange::TxDmaStopped),
+        (STOP_RX, NetworkChange::RxDmaStopped),
+    ] {
         for network in [NetworkState::default(), busy()] {
             for (r5, r6) in [(0, 0), (1, 0), (0, 1), (u64::MAX, u64::MAX)] {
                 let call = request(stop.number, 1, 0, r5, r6);
                 assert_eq!(
                     (stop.handler)(&call, Some("4.93"), &mapped(), &network),
-                    changed(stop.stopped.clone()),
+                    changed(stopped.clone()),
                     "{} r5 {r5:#x} r6 {r6:#x} {network:?}",
                     stop.number
                 );

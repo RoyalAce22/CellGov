@@ -96,7 +96,7 @@ pub use group::memory::storage::{
     allocated_storage, ALLOCATED_STORAGE_BASE, ALLOCATED_STORAGE_BYTES,
 };
 pub use group::memory::{MemoryChange, MemoryGroupState};
-pub use group::network::{NetworkChange, NetworkState, WakeAddresses, WakeListChange};
+pub use group::network::{AddressListChange, NetworkChange, NetworkState, WakeAddresses};
 pub use group::partition::repository::{ReadBasis, RepositoryRead};
 pub use group::partition::{DabrSetting, DabrState, PartitionChange, PartitionState};
 pub use group::spe::{

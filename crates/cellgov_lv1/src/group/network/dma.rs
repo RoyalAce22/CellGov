@@ -1,5 +1,6 @@
 //! The checks that the receive DMA and the transmit DMA handlers of the
-//! network device share.
+//! network device share. The multicast handler shares the bus, device and
+//! state word checks.
 
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::network::{

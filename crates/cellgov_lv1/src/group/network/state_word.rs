@@ -1,4 +1,4 @@
-//! This module supplies the network device's state word to the indicator, control, mask and DMA handlers. lv1 checks the word after the bus and device checks and before it checks the remaining inputs.
+//! This module supplies the network device's state word to the indicator, control, mask, DMA and multicast handlers. lv1 checks the word after the bus and device checks and before it checks the remaining inputs.
 //!
 //! Facts: `topic:lv1.network.state_word`, `topic:lv1.network.teardown_and_the_reopen`.
 

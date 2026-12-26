@@ -4,7 +4,6 @@
 //!
 //! Facts: `topic:lv1.network.request_5_wake_on_lan`.
 
-use cellgov_mem::lanes;
 use cellgov_ps3_abi::lv1::network::{
     wake_address_is_legal, wake_selector, WakeList, WakeSelector, MULTICAST_WAKE_ADDRESSES,
     NET_CONTROL_ILLEGAL_INPUT_R3, NET_CONTROL_NO_PRIVILEGE_R3, NET_CONTROL_UNSUPPORTED_R3,
@@ -12,121 +11,55 @@ use cellgov_ps3_abi::lv1::network::{
     WAKE_PACKET_NONE_R3, WAKE_SELECTORS_WITHOUT_PRIVILEGE,
 };
 
+use super::address_list::{AddressList, AddressListChange};
 use super::registration::WAKE_ADDRESSES_SOURCE;
 use super::{NetworkChange, NetworkState};
 use crate::identity::ConsoleIdentity;
 
-/// The addresses of one wake on LAN list, by slot. A slot of 0 is free.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct AddressList<const N: usize> {
-    matches_all: bool,
-    slots: [u64; N],
-}
-
-impl<const N: usize> AddressList<N> {
-    /// The list that lv1's init stores [OFW-4.93 lv1 a:0x3AC6B8-0x3AC6E4].
-    const EMPTY: Self = Self {
-        matches_all: false,
-        slots: [0; N],
-    };
-
-    /// The sync-state terms of the list, whose slots are the objects from
-    /// `base` and whose mark is the object after them.
-    fn sync_term(&self, base: u64) -> u128 {
-        let mark = if self.matches_all {
-            lanes::value_term(WAKE_ADDRESSES_SOURCE, base + N as u64, &1u64)
-        } else {
-            0
-        };
-        (base..)
-            .zip(&self.slots)
-            .filter(|(_, address)| **address != 0)
-            .map(|(object, address)| lanes::value_term(WAKE_ADDRESSES_SOURCE, object, address))
-            .fold(mark, u128::wrapping_add)
-    }
-}
-
 /// The two address lists of wake on LAN. A close of the network device
-/// keeps them.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// keeps them. lv1's init stores both lists empty
+/// [OFW-4.93 lv1 a:0x3AC6B8-0x3AC6E4].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WakeAddresses {
     unicast: AddressList<UNICAST_WAKE_ADDRESSES>,
     multicast: AddressList<MULTICAST_WAKE_ADDRESSES>,
-}
-
-impl Default for WakeAddresses {
-    fn default() -> Self {
-        Self {
-            unicast: AddressList::EMPTY,
-            multicast: AddressList::EMPTY,
-        }
-    }
 }
 
 impl WakeAddresses {
     /// The slots of `list`, in lv1's order. A slot of 0 is free.
     pub fn slots(&self, list: WakeList) -> &[u64] {
         match list {
-            WakeList::Unicast => &self.unicast.slots,
-            WakeList::Multicast => &self.multicast.slots,
+            WakeList::Unicast => self.unicast.slots(),
+            WakeList::Multicast => self.multicast.slots(),
         }
     }
 
     /// Whether `list` matches every address of its kind.
     pub fn matches_all(&self, list: WakeList) -> bool {
         match list {
-            WakeList::Unicast => self.unicast.matches_all,
-            WakeList::Multicast => self.multicast.matches_all,
+            WakeList::Unicast => self.unicast.matches_all(),
+            WakeList::Multicast => self.multicast.matches_all(),
         }
     }
 
     /// Applies `change` to `list`.
-    pub(super) fn apply(&mut self, list: WakeList, change: WakeListChange) {
-        let (matches_all, slots): (&mut bool, &mut [u64]) = match list {
-            WakeList::Unicast => (&mut self.unicast.matches_all, &mut self.unicast.slots),
-            WakeList::Multicast => (&mut self.multicast.matches_all, &mut self.multicast.slots),
-        };
-        match change {
-            WakeListChange::Emptied { matches_all: all } => {
-                *matches_all = all;
-                slots.fill(0);
-            }
-            WakeListChange::SlotSet { slot, address } => {
-                let held = slots.get_mut(slot);
-                debug_assert!(held.is_some(), "no slot {slot} in the {list:?} list");
-                if let Some(held) = held {
-                    *held = address;
-                }
-            }
+    pub(super) fn apply(&mut self, list: WakeList, change: AddressListChange) {
+        match list {
+            WakeList::Unicast => self.unicast.apply(change),
+            WakeList::Multicast => self.multicast.apply(change),
         }
     }
 
     /// The sync-state terms of both lists. An empty list adds no term.
     pub(super) fn sync_term(&self) -> u128 {
-        let multicast_base = UNICAST_WAKE_ADDRESSES as u64 + 1;
+        let multicast_base = AddressList::<UNICAST_WAKE_ADDRESSES>::SYNC_OBJECTS;
         self.unicast
-            .sync_term(0)
-            .wrapping_add(self.multicast.sync_term(multicast_base))
+            .sync_term(WAKE_ADDRESSES_SOURCE, 0)
+            .wrapping_add(
+                self.multicast
+                    .sync_term(WAKE_ADDRESSES_SOURCE, multicast_base),
+            )
     }
-}
-
-/// A change to one wake on LAN list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WakeListChange {
-    /// The call freed every slot, and the list then matches every address
-    /// or none.
-    Emptied {
-        /// Whether the list matches every address.
-        matches_all: bool,
-    },
-    /// The call stored `address` in the slot `slot`. An address of 0 frees
-    /// the slot.
-    SlotSet {
-        /// The slot's index.
-        slot: usize,
-        /// The address.
-        address: u64,
-    },
 }
 
 /// The r3 and the state change of request 5 for the selector `selector`
@@ -179,7 +112,7 @@ fn switch_r3(mode: u64, ready: bool) -> u64 {
 /// The answer for `outcome`, a change to `list` or the r3 of a failure.
 fn list_answer(
     list: WakeList,
-    outcome: Result<Option<WakeListChange>, u64>,
+    outcome: Result<Option<AddressListChange>, u64>,
 ) -> (u64, Option<NetworkChange>) {
     match outcome {
         Ok(change) => (
@@ -200,10 +133,10 @@ fn add(
     list: WakeList,
     address: u64,
     mode: u64,
-) -> Result<Option<WakeListChange>, u64> {
+) -> Result<Option<AddressListChange>, u64> {
     match mode {
         0 => {}
-        1 => return Ok(Some(WakeListChange::Emptied { matches_all: true })),
+        1 => return Ok(Some(AddressListChange::Emptied { matches_all: true })),
         _ => return Err(NET_CONTROL_ILLEGAL_INPUT_R3),
     }
     if !wake_address_is_legal(list, address) {
@@ -219,7 +152,7 @@ fn add(
     slots
         .iter()
         .position(|&held| held == 0)
-        .map(|slot| Some(WakeListChange::SlotSet { slot, address }))
+        .map(|slot| Some(AddressListChange::SlotSet { slot, address }))
         .ok_or(WAKE_LIST_FULL_R3)
 }
 
@@ -230,10 +163,10 @@ fn remove(
     list: WakeList,
     address: u64,
     mode: u64,
-) -> Result<Option<WakeListChange>, u64> {
+) -> Result<Option<AddressListChange>, u64> {
     match mode {
         0 => {}
-        1 => return Ok(Some(WakeListChange::Emptied { matches_all: false })),
+        1 => return Ok(Some(AddressListChange::Emptied { matches_all: false })),
         _ => return Err(NET_CONTROL_ILLEGAL_INPUT_R3),
     }
     // lv1 tests the mark before the address
@@ -248,7 +181,7 @@ fn remove(
         .slots(list)
         .iter()
         .position(|&held| held == address)
-        .map(|slot| Some(WakeListChange::SlotSet { slot, address: 0 }))
+        .map(|slot| Some(AddressListChange::SlotSet { slot, address: 0 }))
         .ok_or(WAKE_ADDRESS_ABSENT_R3)
 }
 

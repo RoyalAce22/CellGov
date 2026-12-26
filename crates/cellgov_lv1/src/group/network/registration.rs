@@ -5,8 +5,12 @@ use cellgov_mem::lanes;
 use cellgov_mem::scheme::{HashedSurface, Stamp};
 use cellgov_ps3_abi::lv1::network::{WakeList, TORN_DOWN_STATE_WORD};
 
-use super::wake_on_lan::{WakeAddresses, WakeListChange};
-use super::{control, disconnect_port, indicator, interrupt_mask, interrupt_port, rx_dma, tx_dma};
+use super::address_list::AddressListChange;
+use super::multicast::MulticastList;
+use super::wake_on_lan::WakeAddresses;
+use super::{
+    control, disconnect_port, indicator, interrupt_mask, interrupt_port, multicast, rx_dma, tx_dma,
+};
 use crate::group::state::StateChange;
 use crate::group::table::Group;
 
@@ -25,6 +29,7 @@ pub(crate) const GROUP: Group = Group {
         interrupt_mask::HYPERCALLS,
         rx_dma::HYPERCALLS,
         tx_dma::HYPERCALLS,
+        multicast::HYPERCALLS,
     ],
     lanes: &[232..=239],
     hashed_surfaces: &[
@@ -61,6 +66,11 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the network device's running and queued DMA",
             source: Some(DMA_SOURCE),
+            stamp: Stamp::Pending,
+        },
+        HashedSurface {
+            name: "the network device's multicast address list",
+            source: Some(MULTICAST_LIST_SOURCE),
             stamp: Stamp::Pending,
         },
     ],
@@ -113,6 +123,11 @@ const TX_DMA_OBJECT: u64 = 1;
 /// The object of [`DMA_SOURCE`] for the queued start of the transmit DMA.
 const QUEUED_TX_DMA_OBJECT: u64 = 2;
 
+/// The lane source of the multicast address list: one object for each
+/// slot that holds an address, whose field 1 holds the address, and one
+/// after the slots for a list that matches every address.
+pub(crate) const MULTICAST_LIST_SOURCE: u8 = 239;
+
 /// The network device group's state.
 ///
 /// The state holds these values:
@@ -126,7 +141,8 @@ const QUEUED_TX_DMA_OBJECT: u64 = 2;
 /// - the IPv4 address that the partition gave the device;
 /// - the descriptor that the running receive DMA started at;
 /// - the descriptor that the running transmit DMA started at;
-/// - the queued start of the transmit DMA.
+/// - the queued start of the transmit DMA;
+/// - the multicast address list.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NetworkState {
     wake_addresses: WakeAddresses,
@@ -134,6 +150,7 @@ pub struct NetworkState {
     rx_dma: Option<u32>,
     tx_dma: Option<u32>,
     queued_tx_dma: Option<u64>,
+    multicast_list: MulticastList,
     indicator: Option<u64>,
     interrupt_port: Option<u64>,
     interrupt_mask: Option<u64>,
@@ -208,6 +225,13 @@ impl NetworkState {
         self.queued_tx_dma
     }
 
+    /// The multicast addresses that the network device receives.
+    ///
+    /// A close of the device empties the list.
+    pub(super) fn multicast_list(&self) -> &MulticastList {
+        &self.multicast_list
+    }
+
     /// Runs lv1's transmit DMA stop function: it stops the running DMA, or
     /// empties the queue when no transmit DMA runs.
     fn stop_tx_dma(&mut self) {
@@ -230,6 +254,7 @@ impl NetworkState {
             NetworkChange::TxDmaStarted(descriptor) => self.tx_dma = Some(descriptor),
             NetworkChange::TxDmaQueued(r5) => self.queued_tx_dma = Some(r5),
             NetworkChange::TxDmaStopped => self.stop_tx_dma(),
+            NetworkChange::MulticastListChanged(change) => self.multicast_list.apply(change),
             NetworkChange::SetUp => self.torn_down = false,
             NetworkChange::TornDown => {
                 self.stop_tx_dma();
@@ -237,6 +262,7 @@ impl NetworkState {
                 self.interrupt_port = None;
                 self.interrupt_mask = Some(0);
                 self.rx_dma = None;
+                self.multicast_list = MulticastList::default();
                 self.torn_down = true;
             }
         }
@@ -282,6 +308,7 @@ impl NetworkState {
             .wrapping_add(rx_dma)
             .wrapping_add(tx_dma)
             .wrapping_add(queued_tx_dma)
+            .wrapping_add(self.multicast_list.sync_term(MULTICAST_LIST_SOURCE, 0))
     }
 }
 
@@ -302,7 +329,7 @@ pub enum NetworkChange {
     /// The call set this interrupt mask for the network device.
     InterruptMaskSet(u64),
     /// The call changed this wake on LAN address list.
-    WakeListChanged(WakeList, WakeListChange),
+    WakeListChanged(WakeList, AddressListChange),
     /// The call gave the network device this IPv4 address.
     IpAddressSet(u32),
     /// The call started the receive DMA at the descriptor at this bus
@@ -319,6 +346,8 @@ pub enum NetworkChange {
     /// after it. A queued start stays only when the transmit DMA ran
     /// before the call.
     TxDmaStopped,
+    /// The call changed the multicast address list.
+    MulticastListChanged(AddressListChange),
     /// lv1's open of the network device ran the device's setup. The setup
     /// stores 2 in the device's state word [OFW-4.93 lv1 a:0x23E1C8-0x23E1D4].
     SetUp,
@@ -333,6 +362,8 @@ pub enum NetworkChange {
     ///   [OFW-4.93 lv1 a:0x23E128-0x23E138];
     /// - no indicator is set, and the mask is 0
     ///   [OFW-4.93 lv1 a:0x23E048-0x23E060];
+    /// - the multicast address list is gone [OFW-4.93 lv1 a:0x23E024-0x23E044].
+    ///   The next open makes an empty one [OFW-4.93 lv1 a:0x242888-0x2428C4];
     /// - the state word is [`TORN_DOWN_STATE_WORD`]
     ///   [OFW-4.93 lv1 a:0x23E0F8-0x23E108].
     TornDown,

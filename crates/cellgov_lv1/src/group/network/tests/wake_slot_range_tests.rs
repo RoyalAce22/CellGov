@@ -6,7 +6,7 @@ fn slot_4_of(list: WakeList) -> WakeAddresses {
     let mut addresses = WakeAddresses::default();
     addresses.apply(
         list,
-        WakeListChange::SlotSet {
+        AddressListChange::SlotSet {
             slot: 4,
             address: 0x0100_5E00_0001,
         },
@@ -16,7 +16,7 @@ fn slot_4_of(list: WakeList) -> WakeAddresses {
 
 #[cfg(debug_assertions)]
 #[test]
-#[should_panic(expected = "no slot 4 in the Multicast list")]
+#[should_panic(expected = "no slot 4 in a list of 4")]
 fn a_slot_past_the_end_of_its_list_is_a_debug_assertion() {
     slot_4_of(WakeList::Multicast);
 }

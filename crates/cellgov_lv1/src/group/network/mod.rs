@@ -2,12 +2,14 @@
 //!
 //! Facts: `topic:lv1.network.state_word`, `topic:lv1.network.teardown_and_the_reopen`.
 
+mod address_list;
 mod control;
 mod disconnect_port;
 mod dma;
 mod indicator;
 mod interrupt_mask;
 mod interrupt_port;
+mod multicast;
 mod registration;
 mod rx_dma;
 mod state_word;
@@ -15,6 +17,7 @@ mod storage_port;
 mod tx_dma;
 mod wake_on_lan;
 
+pub use address_list::AddressListChange;
 pub(crate) use registration::GROUP;
 pub use registration::{NetworkChange, NetworkState};
-pub use wake_on_lan::{WakeAddresses, WakeListChange};
+pub use wake_on_lan::WakeAddresses;

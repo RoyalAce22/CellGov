@@ -3172,6 +3172,13 @@ lv1.network.4_93_kernel_s_call_of_net_stop_tx_dma.call_site	4.93	lv2_kernel	0x80
 lv1.network.4_93_kernel_s_call_of_net_stop_tx_dma.inputs	4.93	lv2_kernel	0x80000000000a4b70-0x80000000000a4b80	disasm	current	none	The kernel passes the bus id and the device id at +16 and +8 of its device record in r3 and r4, and 0 in r5.
 lv1.network.4_93_kernel_s_call_of_net_stop_tx_dma.status_ignored	4.93	lv2_kernel	0x80000000000a4b88-0x80000000000a4bbc	disasm	current	none	The kernel does not test the r3 that the call gets.
 lv1.network.4_93_kernel_s_call_of_net_stop_tx_dma.wait	4.93	lv2_kernel	0x80000000000a4b44-0x80000000000a4b6c	disasm	current	none	Before the call, the kernel polls its transmit state at +48 up to 10 times for the value 3.
+lv1.network.4_93_kernel_s_calls_of_net_add_multicast_address.address_bytes	4.93	lv2_kernel	0x80000000000a4474-0x80000000000a4494	disasm	current	none	The kernel packs the six bytes of an address into the low 48 bits of r5, with the first byte the most significant.
+lv1.network.4_93_kernel_s_calls_of_net_add_multicast_address.all_addresses	4.93	lv2_kernel	0x80000000000a4504-0x80000000000a4510	disasm	current	none	For a null address list with a negative length, the kernel sends one call with 0 in r5 and 1 in r6.
+lv1.network.4_93_kernel_s_calls_of_net_add_multicast_address.call_sites	4.93	lv2_kernel	0x80000000000a56c8	disasm	current	none	The kernel's two `sc` for the call are at 0x80000000000A56C8 and 0x80000000000A57C8.
+lv1.network.4_93_kernel_s_calls_of_net_add_multicast_address.callers	4.93	lv2_kernel	0x80000000000a44a8	disasm	current	none	The two functions that send the call have one direct caller each, at 0x80000000000A44A8 and 0x80000000000A4510.
+lv1.network.4_93_kernel_s_calls_of_net_add_multicast_address.device	4.93	lv2_kernel	0x80000000000a57b4-0x80000000000a57c4	disasm	current	none	The kernel passes the bus id and the device id at +16 and +8 of its device record in r3 and r4.
+lv1.network.4_93_kernel_s_calls_of_net_add_multicast_address.listed_address	4.93	lv2_kernel	0x80000000000a4464-0x80000000000a44c4	disasm	current	none	For each six bytes of an address list, the kernel sends one call with the address in r5 and 0 in r6.
+lv1.network.4_93_kernel_s_calls_of_net_add_multicast_address.status_ignored	4.93	lv2_kernel	0x80000000000a44ac-0x80000000000a44c4	disasm	current	none	The kernel does not test the r3 that a call gets.
 lv1.network.4_93_kernel_s_calls_of_net_control_request_4.1	4.93	lv2_kernel	0x80000000000a2868	disasm	current	none	The kernel's `sc` for the call is at 0x80000000000A2868.
 lv1.network.4_93_kernel_s_calls_of_net_control_request_4.2	4.93	lv2_kernel	0x80000000000a2844-0x80000000000a2864	disasm	current	none	The kernel passes the bus id and the device id at +16 and +8 of its device record in r3 and r4, 4 in r5, the function's second argument (the selector) in r6, and 0 in r7 and r8.
 lv1.network.4_93_kernel_s_calls_of_net_control_request_4.3	4.93	lv2_kernel	0x80000000000a286c-0x80000000000a2890	disasm	current	none	For an r3 of 0, the kernel's function keeps the low halfword of r4 and returns 0. For another r3 it returns 0x80010005.
@@ -3268,6 +3275,26 @@ lv1.network.indicator_address.2	4.93	lv1	0x30845c-0x30846c	disasm	current	none	T
 lv1.network.indicator_address.3	4.93	lv1	0x359920	disasm	current	none	The TOC slot at r2 - 1816 holds the same class as the slot that `configure_irq_state_bitmap` checks.
 lv1.network.indicator_address.4	4.93	lv1	0x308470-0x308478	disasm	current	none	The handler checks that the region holds a page object at +176.
 lv1.network.indicator_address.5	4.93	lv1	0x30847c-0x308498	disasm	current	none	The handler takes the real address from the page object's page array.
+lv1.network.multicast_add_function.all_addresses	4.93	lv1	0x243284-0x2432a8	disasm	current	none	For a third input of 1, the add function stores 1 in the byte at +284 and 0 in the 32 doublewords at +8 of the 288-byte object.
+lv1.network.multicast_add_function.all_addresses_status	4.93	lv1	0x243284-0x24334c	disasm	current	none	For a third input of 1, the add function returns 0 and does not use its second input.
+lv1.network.multicast_add_function.broadcast	4.93	lv1	0x243380-0x24338c	disasm	current	none	For the broadcast address, the add function returns 0 and stores nothing.
+lv1.network.multicast_add_function.duplicate	4.93	lv1	0x243390-0x2433cc	disasm	current	none	The add function returns -7 for an address that one of the 32 doublewords holds, whether or not an earlier doubleword is 0.
+lv1.network.multicast_add_function.entry	4.93	lv1	0x243270	disasm	current	none	The add function starts at 0x243270.
+lv1.network.multicast_add_function.filters	4.93	lv1	0x2433e0-0x24346c	disasm	current	none	While the word at +280 of the 288-byte object is not 0, the add function also sets bits in the controller's 64 words at +1024.
+lv1.network.multicast_add_function.first_free	4.93	lv1	0x2433a4-0x2433ec	disasm	current	none	The add function stores a new address in the first of the 32 doublewords that holds 0.
+lv1.network.multicast_add_function.full	4.93	lv1	0x2433d0-0x2433d8	disasm	current	none	The add function returns -2 for a new address when no doubleword holds 0.
+lv1.network.multicast_add_function.group_bit	4.93	lv1	0x243350-0x243364	disasm	current	none	For a third input other than 1, the add function first returns -17 for an address with a 0 in bit 40, counted from the low bit.
+lv1.network.multicast_add_function.high_bits	4.93	lv1	0x243368-0x243370	disasm	current	none	The add function then returns -17 for an address with a bit set above the low 48.
+lv1.network.multicast_add_function.marked	4.93	lv1	0x243374-0x24337c	disasm	current	none	After both address checks, the add function returns 0 and stores nothing when the byte at +284 is not 0.
+lv1.network.net_add_multicast_address.add_call	4.93	lv1	0x307430-0x30743c	disasm	current	none	A call that passes every check runs the add function with the 288-byte object at +24 of the device's object, r5 and r6.
+lv1.network.net_add_multicast_address.check_order	4.93	lv1	0x3072d0-0x3072e4	disasm	current	none	The handler checks the bus range (`NETWORK_DMA_BUS_MAX`), the bus id (`NETWORK_DMA_BUS`), the device id (`NETWORK_DMA_DEVICE`), the state word and r6, in this order. The first failure is the answer.
+lv1.network.net_add_multicast_address.handler	4.93	lv1	0x307238	disasm	current	none	The 4.93 row of `NETWORK_MULTICAST_HANDLERS` holds the handler's address.
+lv1.network.net_add_multicast_address.linux_all_addresses	none	none	none	outside	current	none	Linux sends one call with an address of 0 and an r6 of 1 when the device takes every multicast address or more addresses than `GELIC_NET_MC_COUNT_MAX`, which is 32.
+lv1.network.net_add_multicast_address.linux_listed_address	none	none	none	outside	current	none	Linux sends one call with an r6 of 0 for the broadcast address and for each multicast address.
+lv1.network.net_add_multicast_address.lock	4.93	lv1	0x3072e8-0x307324	disasm	current	none	For device 0 of bus 1, the handler takes the lock at +40 of the network device's global object and reads the object at +16 of it.
+lv1.network.net_add_multicast_address.r6	4.93	lv1	0x307400-0x307414	disasm	current	none	An r6 above 1, unsigned, gives `NETWORK_MULTICAST_R6_R3`.
+lv1.network.net_add_multicast_address.return_slots	4.93	lv1	0xc08	disasm	current	none	The handler writes no return slot, and the vector's entry zeroes the return slots.
+lv1.network.net_add_multicast_address.status	4.93	lv1	0x307440-0x307464	disasm	current	none	The handler returns the low word of the add function's status, and marks r5 when the status is -17 or -7.
 lv1.network.net_control.1	4.93	lv1	0x307d2c	disasm	current	none	The 4.93 row of `NET_CONTROL_HANDLERS` holds the handler's address.
 lv1.network.net_control.10	4.93	lv1	0x307f7c	disasm	current	none	The handler returns the low word of the request function's status, zero-extended.
 lv1.network.net_control.11	4.93	lv1	0xc08	disasm	current	none	The handler writes no return slot itself, and the vector's entry zeroes the return slots.
@@ -3366,6 +3393,7 @@ lv1.network.receive_dma_start_function.descriptor	4.93	lv1	0x242b24	disasm	curre
 lv1.network.receive_dma_start_function.descriptor_unchecked	4.93	lv1	0x2429c8-0x242b24	disasm	current	none	The start function checks no bit of its second input, and reads no memory at that address.
 lv1.network.receive_dma_start_function.enable	4.93	lv1	0x242b28-0x242b30	disasm	current	none	The start function then sets bit 0 of the controller's register at +2564, or at +2820 when the doubleword at +264 of the 288-byte object is 1.
 lv1.network.receive_dma_start_function.entry	4.93	lv1	0x2429c8	disasm	current	none	The start function starts at 0x2429C8.
+lv1.network.receive_dma_start_function.multicast_filters	4.93	lv1	0x242a7c-0x242c40	disasm	current	none	The start function sets bits in the controller's 64 words at +1024 for the byte at +284 and the 32 doublewords at +8 of the 288-byte object.
 lv1.network.receive_dma_start_function.running_word_clear	4.93	lv1	0x245578-0x245598	disasm	current	none	The function at 0x245418 stores 0 in the word at +280 of the 288-byte object when its third input has a bit of 0x410C000 set.
 lv1.network.receive_dma_start_function.status	4.93	lv1	0x242ad8	disasm	current	none	The start function returns 0 on each path past the test of the word at +280.
 lv1.network.receive_dma_stop_function.acknowledge	4.93	lv1	0x24280c-0x242814	disasm	current	none	After the wait, the stop function stores 0x20000 in the controller's register at +0, or 0x10000 when the doubleword at +264 of the 288-byte object is 1.
@@ -3512,6 +3540,7 @@ lv1.network.teardown_and_the_reopen.6	4.93	lv1	0x23e1c8-0x23e1d4	disasm	current	
 lv1.network.teardown_and_the_reopen.7	4.93	lv1	0x242874	disasm	current	none	The setup's callee keeps the object at +16 only as a pointer in the new object.
 lv1.network.teardown_and_the_reopen.8	4.93	lv1	0x2482bc	disasm	current	none	On one path the open hook first calls the function at 0x2482BC.
 lv1.network.teardown_and_the_reopen.9	4.93	lv1	0x23e3a0-0x23e3a8	disasm	current	none	The function at 0x2482BC reads only r3, the object that the doubleword at 0x368328 points to.
+lv1.network.teardown_and_the_reopen.multicast_list	4.93	lv1	0x242888-0x2428c4	disasm	current	none	The setup's callee stores 0 in the byte at +284 and in the 32 doublewords at +8 of the new object at +24.
 lv1.network.teardown_and_the_reopen.transmit_queue	4.93	lv1	0x23dfa8-0x23e124	disasm	current	none	Neither the setup nor the rest of the teardown writes the doubleword at +40 of the object at +16.
 lv1.network.teardown_and_the_reopen.transmit_stop	4.93	lv1	0x23dfc4-0x23dfe4	disasm	current	none	The teardown first runs the transmit DMA stop function, and returns that function's status when it is not 0.
 lv1.network.transmit_dma_start_function.blocked	4.93	lv1	0x2435e4-0x2435ec	disasm	current	none	The start function returns -24 when the byte at +16 of the transmit object is not 0 and the start would not queue behind another device object's DMA.

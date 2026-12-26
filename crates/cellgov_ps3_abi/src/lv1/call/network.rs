@@ -1,5 +1,16 @@
 //! The numbers of the network device hypercalls.
 
+/// `net_add_multicast_address`: four inputs and no output.
+/// - r3 is the id of a bus.
+/// - r4 is the id of a device on that bus.
+/// - r5 is a multicast MAC address in the low 48 bits. Its first byte is
+///   the most significant.
+/// - r6 is 0 to add the address, or 1 to receive every multicast address.
+///
+/// The lv1 handler [OFW-4.93 lv1 a:0x307238] reads the inputs in this
+/// form; see [`crate::lv1::network`].
+pub const NET_ADD_MULTICAST_ADDRESS: u64 = 185;
+
 /// `net_start_tx_dma`: four inputs and no output.
 /// - r3 is the id of a bus.
 /// - r4 is the id of a device on that bus.
