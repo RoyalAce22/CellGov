@@ -11,6 +11,9 @@ use cellgov_ps3_abi::lv1::repository::{
     NODES,
 };
 
+#[path = "repository_console_rows/product_mode_tests.rs"]
+mod product_mode_tests;
+
 /// The reads of the probe `capture`, as address -> doubleword.
 fn captured_words(capture: &str) -> BTreeMap<u64, u64> {
     let path = cellgov_micro_suite::required_capture!(capture, "cgov_frame.bin");
@@ -51,7 +54,8 @@ fn every_boot_record_row_is_the_doubleword_its_capture_read_at_the_capture_firmw
             NodeSource::ConsoleCapture { capture, address } => Some((node, capture, address)),
             NodeSource::PsdevwikiDump { .. }
             | NodeSource::ComputedCapture { .. }
-            | NodeSource::Lv1NodeCapture { .. } => None,
+            | NodeSource::Lv1NodeCapture { .. }
+            | NodeSource::SyscallCapture { .. } => None,
         })
         .collect();
     assert_eq!(rows.len(), 7);

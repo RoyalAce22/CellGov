@@ -96,6 +96,7 @@ syscall:481	LV2 syscall 481.
 syscall:52	LV2 syscall 52.
 syscall:677	LV2 syscall 677.
 syscall:867	LV2 syscall 867.
+syscall:873	The LV2 syscall 873, which gives the product mode.
 topic:core_os_file_table	CoreOS package file table and kernel ELF layout.
 topic:dev_flash_layout	Retail firmware directory layout and version records.
 topic:differential_testing	Differential testing.
@@ -471,6 +472,7 @@ topic:lv1.partition.memory_call_thunk	The memory call thunk
 topic:lv1.partition.system_controller_read	The system controller read
 topic:lv1.partition.time_base_clock_global	The time-base clock global
 topic:lv1.repository.isolation_enable	The node `sys.lv1.iso_enbl.<n>`, which gates the isolated SPE calls of the partition n
+topic:lv1.repository.product_mode	The node `ss.param.product.mode` of lpar 1 and the kernel's reads of it
 topic:lv1.repository.spu_counts	The 4.93 kernel's reads of `bi.spun` and `bi.spursvn`
 topic:lv1.spe	The logical SPE hypercalls.
 topic:lv1.spe.4_93_kernel_s_calls_of_construct_logical_spe	The 4.93 kernel's calls of construct_logical_spe

@@ -348,5 +348,7 @@
 #define SYS_SS_ACCESS_CONTROL 871
 /* sys_ss_get_open_psid [OFW-4.93 lv2_kernel a:0x8000000000365720] */
 #define SYS_SS_GET_OPEN_PSID 872
+/* sys_ss_get_cache_of_product_mode [OFW-4.93 lv2_kernel a:0x8000000000365728] */
+#define SYS_SS_GET_CACHE_OF_PRODUCT_MODE 873
 
 #endif /* CGOV_LV2_SYSCALLS_H */

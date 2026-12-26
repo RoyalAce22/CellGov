@@ -3755,6 +3755,23 @@ lv1.repository.isolation_enable.ps3_class_three	4.93	lv1	0x450204-0x450210	disas
 lv1.repository.isolation_enable.shutdown_delete	4.93	lv1	0x44f338-0x44f384	disasm	current	none	When the manager shuts a partition down, it deletes the partition's node `sys.lv1.iso_enbl`.
 lv1.repository.isolation_enable.type_1_construct_test	4.93	lv1	0x31a678-0x31a6bc	disasm	current	none	The type 1 path of `construct_logical_spe` calls the gate at 0x31D7D8 with the mask 1, and returns a nonzero status.
 lv1.repository.isolation_enable.values	4.93	lv1	0x44e928-0x44e948	disasm	current	none	The manager creates the node with the doubleword at +464 of its partition object as v1, and 0 as v2.
+lv1.repository.product_mode.capability_check	4.93	lv1	0x58b93c-0x58b974	disasm	current	none	The product mode check of lv1 passes for each low byte of v1 except 0xFF.
+lv1.repository.product_mode.console_node	4.93	none	none	capture	current	none	The walk of lpar 1's repository list on the reference console finds the node.
+lv1.repository.product_mode.console_value	4.93	none	none	capture	current	none	On the reference console, syscall 873 returns 0 and gives a game process the byte 0xFF.
+lv1.repository.product_mode.eeprom_offset	4.93	lv1	0x594da0	disasm	current	none	The EEPROM offset of the product mode byte is 0x48C07.
+lv1.repository.product_mode.eeprom_read	4.93	lv1	0x57c91c-0x57c940	disasm	current	none	Before it creates the node, the module reads one byte of the system controller's EEPROM.
+lv1.repository.product_mode.high_version_no_node	4.93	lv1	0x57c998-0x57ca84	disasm	current	none	At a status version above 3, the module creates no node.
+lv1.repository.product_mode.kernel_test	4.93	lv2_kernel	0x8000000000050d10-0x8000000000050d50	disasm	current	none	The kernel's reader returns 1 only for a status 0 answer whose v1 is not 0xFF, and it does not use v2.
+lv1.repository.product_mode.node_create	4.93	lv1	0x57c9f4-0x57ca54	disasm	current	none	The `ss_server2` module creates the node with a zero-extended byte as v1 and 0 as v2.
+lv1.repository.product_mode.one_writer	4.93	lv1	none	image_search	current	none	Only the routine that creates the node writes it, and each other use of its key is a read.
+lv1.repository.product_mode.other_version_value	4.93	lv1	0x57c980-0x57c9f0	disasm	current	none	At status versions 0, 2 and 3, the byte of the node is the low byte of the status mode word.
+lv1.repository.product_mode.status_words	4.93	lv1	0x57c8bc-0x57c8d0	disasm	current	none	The module gets the version word and the mode word of the system controller's status.
+lv1.repository.product_mode.syscall_copy	4.93	lv2_kernel	0x80000000002264a4-0x80000000002264c8	disasm	current	none	The handler of syscall 873 copies one byte to the caller, which is the low byte of v1 when the node read returns 0.
+lv1.repository.product_mode.syscall_failed_read	4.93	lv2_kernel	0x80000000002263f8-0x8000000000226404	disasm	current	none	The handler of syscall 873 sets its answer byte to 0xFF before it reads the node.
+lv1.repository.product_mode.syscall_read	4.93	lv2_kernel	0x8000000000226464-0x80000000002264a0	disasm	current	none	The handler of syscall 873 reads the node from lv1 at each call that passes its permission check and its null pointer check.
+lv1.repository.product_mode.version_1_status_values	4.93	lv1	0x594da8-0x594dac	disasm	current	none	The status that the module sets has the version 2 and the mode 0xFF.
+lv1.repository.product_mode.version_1_status_write	4.93	lv1	0x57c9a4-0x57c9bc	disasm	current	none	At status version 1 with an EEPROM byte of 0xFF, the module sets the system controller's status.
+lv1.repository.product_mode.version_1_value	4.93	lv1	0x57c984-0x57c9e8	disasm	current	none	At status version 1, each path that creates the node gives it the byte 0xFF.
 lv1.repository.spu_counts.array_words	4.93	lv2_kernel	0x8000000000038760-0x8000000000038788	disasm	current	none	The boot function that makes the type 0 SPEs gives the constructor of their array the low words of `bi.spun` and of `bi.spursvn` less `bi.spun`.
 lv1.repository.spu_counts.construct_loop	4.93	lv2_kernel	0x800000000003878c-0x80000000000387c8	disasm	current	none	The boot function makes one type 0 SPE for each index below the low word of `bi.spun`, and none when the low word is 0.
 lv1.repository.spu_counts.helper_failure	4.93	lv2_kernel	0x8000000000010d6c-0x8000000000010d88	disasm	current	none	The read helper of the two counts stores v1 and v2 when r3 is 0, and otherwise returns -1 and stores neither.

@@ -50,7 +50,8 @@ fn every_lv1_node_row_is_the_node_its_capture_read_twice_alike() {
             NodeSource::Lv1NodeCapture { capture, address } => Some((node, capture, address)),
             NodeSource::PsdevwikiDump { .. }
             | NodeSource::ConsoleCapture { .. }
-            | NodeSource::ComputedCapture { .. } => None,
+            | NodeSource::ComputedCapture { .. }
+            | NodeSource::SyscallCapture { .. } => None,
         })
         .collect();
     assert_eq!(rows.len(), 37);

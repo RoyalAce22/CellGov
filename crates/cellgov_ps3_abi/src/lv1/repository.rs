@@ -155,6 +155,19 @@ pub enum NodeSource {
         /// console.
         address: u64,
     },
+    /// A console capture of the low byte of the first value, with the lv1
+    /// code that writes the node. The captured program got the byte from
+    /// the running kernel through a system call.
+    ///
+    /// The capture observes neither the rest of the first value nor the
+    /// second value. The lv1 code gives both, so such a node has
+    /// [`SecondValue::Given`].
+    SyscallCapture {
+        /// The capture's ID in the microtest suite.
+        capture: &'static str,
+        /// The offset of the byte in the capture's result.
+        offset: u64,
+    },
 }
 
 impl NodeSource {
@@ -164,7 +177,8 @@ impl NodeSource {
             Self::PsdevwikiDump { .. } => "psdevwiki",
             Self::ConsoleCapture { .. }
             | Self::ComputedCapture { .. }
-            | Self::Lv1NodeCapture { .. } => "console",
+            | Self::Lv1NodeCapture { .. }
+            | Self::SyscallCapture { .. } => "console",
         }
     }
 
@@ -175,19 +189,21 @@ impl NodeSource {
             Self::PsdevwikiDump { alias, .. } => alias,
             Self::ConsoleCapture { capture, .. }
             | Self::ComputedCapture { capture, .. }
-            | Self::Lv1NodeCapture { capture, .. } => capture,
+            | Self::Lv1NodeCapture { capture, .. }
+            | Self::SyscallCapture { capture, .. } => capture,
         }
     }
 
     /// The part of the source that holds the value: the page section of a
-    /// psdevwiki dump, or the address a console capture read, as 16 hex
-    /// digits.
+    /// psdevwiki dump, or the address or result offset of a console
+    /// capture, as 16 hex digits.
     pub fn section(&self) -> Option<String> {
         match self {
             Self::PsdevwikiDump { section, .. } => Some((*section).to_string()),
             Self::ConsoleCapture { address, .. }
             | Self::ComputedCapture { address, .. }
             | Self::Lv1NodeCapture { address, .. } => Some(format!("{address:#018x}")),
+            Self::SyscallCapture { offset, .. } => Some(format!("{offset:#018x}")),
         }
     }
 }
@@ -289,7 +305,7 @@ pub const BOOT_RECORD_4_93: u64 = 0x8000_0000_0037_a5a0;
 
 /// The firmware of [`BOOT_RECORD_CAPTURE`], [`DEBUG_SUPPORT_CAPTURE`],
 /// [`FLASH_EXT_CAPTURE`], [`HW_CONFIG_CAPTURE`], [`LIST_CAPTURE`],
-/// [`BUS_CAPTURE`], [`STORAGE_BUS_CAPTURE`] and
+/// [`PRODUCT_MODE_CAPTURE`], [`BUS_CAPTURE`], [`STORAGE_BUS_CAPTURE`] and
 /// [`LOGICAL_SPE_TYPE_0_CAPTURE`].
 const CAPTURE_FIRMWARE: &[&str] = &["4.93"];
 
@@ -402,6 +418,20 @@ pub const LIST_CAPTURE: &str = "lv1_repository_list";
 /// The lv1 address of the first value of `ss.param.update.status`, as
 /// [`LIST_CAPTURE`] read it.
 const UPDATE_STATUS_V1_ADDRESS: u64 = 0x0076_3e58;
+
+/// The console capture of the product mode that system call 873 gives a
+/// game process, on the reference console at firmware 4.93.
+///
+/// The kernel answers with the low byte of the first value of lpar 1's
+/// `ss.param.product.mode`. A failed read answers 0xff too, and
+/// [`LIST_CAPTURE`] shows that the node exists.
+///
+/// Facts: `topic:lv1.repository.product_mode`.
+pub const PRODUCT_MODE_CAPTURE: &str = "lv2_ss_product_mode";
+
+/// The offset of the product mode byte in the result of
+/// [`PRODUCT_MODE_CAPTURE`].
+const PRODUCT_MODE_OFFSET: u64 = 8;
 
 /// The console capture of lpar 1's bus nodes in lv1's repository, on the
 /// reference console at firmware 4.93. Its README gives the method.
@@ -708,6 +738,24 @@ pub const NODES: &[RepositoryNode] = &[
         NodeSource::Lv1NodeCapture {
             capture: DEBUG_SUPPORT_CAPTURE,
             address: DEBUG_SUPPORT_V1_ADDRESS,
+        },
+    ),
+    // `ss.param.product.mode`: 0xff on a unit that is not in product mode.
+    // The reference console is not in product mode.
+    node(
+        LPAR_ID_PME,
+        [
+            first_field(b"ss", 0),
+            field(b"param", 0),
+            field(b"product", 0),
+            field(b"mode", 0),
+        ],
+        0xff,
+        SecondValue::Given(0),
+        CAPTURE_FIRMWARE,
+        NodeSource::SyscallCapture {
+            capture: PRODUCT_MODE_CAPTURE,
+            offset: PRODUCT_MODE_OFFSET,
         },
     ),
     // `ss.param.update.status`. The kernel keeps only the low byte of v1.

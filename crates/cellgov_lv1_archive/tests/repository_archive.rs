@@ -121,7 +121,8 @@ fn repository_rows_are_well_formed() {
                 );
                 assert!(!section.is_empty(), "{} names no section", node.key);
             }
-            NodeSource::ConsoleCapture { capture, .. } => {
+            NodeSource::ConsoleCapture { capture, .. }
+            | NodeSource::SyscallCapture { capture, .. } => {
                 assert!(
                     cellgov_micro_suite::reference_capture!(capture, "cgov_frame.bin")
                         .is_some_and(|frame| frame.is_file()),
