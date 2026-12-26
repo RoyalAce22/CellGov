@@ -17,16 +17,9 @@ const REGION: u32 = 0x381_0000;
 /// The offset of the access in the region: a word that no source gives.
 const OFFSET: u32 = 0x20;
 
-/// A supervisor program in real mode that:
-/// 1. opens device 1 of bus 1 and maps its 64 KB region at bus address
-///    [`REGION`] with 4 KB pages;
-/// 2. constructs and selects the 4.93 kernel's address space, and maps
-///    the segment;
-/// 3. writes the data page's entry with the mapping's logical partition
-///    address;
-/// 4. sets r10 to 0 and runs `access`, a load or a store of r10 at
-///    `offset` in the data page, with data translation on;
-/// 5. stops at hypercall 3, which CellGov does not answer.
+/// The [`access_program`] of `access` and `offset` whose `map_region`
+/// opens device 1 of bus 1 and maps its 64 KB region at bus address
+/// [`REGION`] with 4 KB pages.
 ///
 /// Returns the program and the index of `access` in it.
 pub(super) fn program(access: u32, offset: u32) -> (Vec<u32>, usize) {
@@ -40,8 +33,22 @@ pub(super) fn program(access: u32, offset: u32) -> (Vec<u32>, usize) {
         li(7, 12),
     ]);
     code.extend(hypercall(MAP_DEVICE_MMIO_REGION));
-    code.push(mr(21, 4));
-    code.extend([li(3, 0), li(4, 2), lis(5, 0x1014), SLDI_R5_32]);
+    access_program(&code, access, offset)
+}
+
+/// A supervisor program in real mode that:
+/// 1. constructs and selects the 4.93 kernel's address space, and maps
+///    the segment;
+/// 2. runs `map_region`, whose last hypercall gives the logical partition
+///    address of a region in r4;
+/// 3. writes the data page's entry with the region's address;
+/// 4. sets r10 to 0 and runs `access`, a load or a store of r10 at
+///    `offset` in the data page, with data translation on;
+/// 5. stops at [`STOP_CALL`], which CellGov does not answer.
+///
+/// Returns the program and the index of `access` in it.
+pub(super) fn access_program(map_region: &[u32], access: u32, offset: u32) -> (Vec<u32>, usize) {
+    let mut code = vec![li(3, 0), li(4, 2), lis(5, 0x1014), SLDI_R5_32];
     code.extend(hypercall(CONSTRUCT_VIRTUAL_ADDRESS_SPACE));
     code.push(li(3, vas_id()));
     code.extend(hypercall(SELECT_VIRTUAL_ADDRESS_SPACE));
@@ -54,6 +61,8 @@ pub(super) fn program(access: u32, offset: u32) -> (Vec<u32>, usize) {
         ori(13, 13, (VSID & 0xF) << 12),
         0x7C00_0324 | (13 << 21) | (12 << 11),
     ]);
+    code.extend(map_region);
+    code.push(mr(21, 4));
     code.extend([
         li(3, 0),
         li(4, SLOT),

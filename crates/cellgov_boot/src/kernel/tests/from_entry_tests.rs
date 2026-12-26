@@ -59,6 +59,9 @@ mod device_mmio;
 #[path = "from_entry_device_register_tests.rs"]
 mod device_register;
 
+#[path = "from_entry_gpu_access_tests.rs"]
+mod gpu_access;
+
 #[path = "from_entry_spe_area_tests.rs"]
 mod spe_area;
 

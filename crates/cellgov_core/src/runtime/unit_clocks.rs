@@ -42,7 +42,8 @@ impl Runtime {
     /// A wake advances a unit's clock to at least the event tick. Each
     /// pass rechecks the lowest clock, which a wake can lower. With no
     /// runnable unit, only `cap` bounds firing. A run-stopping refusal
-    /// prevents new passes and skips any remaining timer wakes.
+    /// prevents new passes. The pass that meets it also skips each
+    /// remaining timer wake, display event and disk completion.
     /// Restores the runtime's time on return.
     pub(super) fn fire_due_events(&mut self, cap: GuestTicks) -> FiredEvents {
         let now = self.time;

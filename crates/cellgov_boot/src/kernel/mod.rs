@@ -9,6 +9,7 @@ mod acquire;
 mod device_mmio;
 mod flash_volume;
 mod from_entry;
+mod gpu_access;
 mod map;
 mod segment_service;
 mod spe_area;
@@ -24,6 +25,7 @@ pub use from_entry::{
     kernel_partition, run_kernel_from_entry, run_kernel_with_dev_flash, KernelHypercall,
     KernelHypercallSite, KernelPosition, KernelRun, KernelRunError, KernelRunStop, RECENT_PCS,
 };
+pub use gpu_access::{GpuAccess, GpuWindow};
 pub use map::{KernelImage, KernelMapError};
 pub use segment_service::{
     run_kernel_with_services, KernelServices, SegmentServiceUnavailable, SelfSegmentService,

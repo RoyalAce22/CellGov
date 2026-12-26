@@ -1,7 +1,8 @@
-//! This module models notification-device `storage_read` calls. When the
-//! event mask requests device reports, each report registers one device
-//! and sends an event if the partition connected a port. A valid read
-//! without an event to report remains pending.
+//! This module registers `storage_read` and models its notification-device
+//! calls. A read of a device from 0 to 6 goes to the `device_read` module.
+//! When the event mask requests device reports, each report registers one
+//! device and sends an event if the partition connected a port. A valid
+//! notification read without an event to report remains pending.
 //!
 //! Facts: `hcall:storage_read`, `topic:lv1.storage.notification_read`,
 //! `topic:lv1.storage.device_report`.
@@ -133,8 +134,7 @@ const UNSOURCED_TABLE: UnmodelledError = UnmodelledError::new(
 ///   partition's last notification write, or 0 before the first write.
 /// - lv1's device-ready event ran for each device of the bus table
 ///   before the game OS opened the bus. So the count at +3792 is the
-///   number of the table's devices. The capture of the registration fits
-///   this.
+///   number of the table's devices.
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;

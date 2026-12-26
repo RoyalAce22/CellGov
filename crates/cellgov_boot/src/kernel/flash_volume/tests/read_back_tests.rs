@@ -73,7 +73,8 @@ fn the_short_names_of_a_directory_take_their_tails_in_the_order_of_the_names() {
         [
             "LIBSYS~2.SPR",
             "PLAIN.TXT",
-            // Made before "a+b", which a host can give the alias A_B~1.
+            // The host makes this file before "a+b", because a host can give
+            // "a+b" the alias A_B~1.
             "a_b~1",
             "a+b",
             "a,b",

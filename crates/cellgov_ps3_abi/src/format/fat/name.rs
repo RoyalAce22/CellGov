@@ -78,7 +78,7 @@ impl ShortName {
     }
 
     /// The 11 bytes of the name with the numeric tail `number`, or `None`
-    /// from [`NUMERIC_TAIL_LIMIT`].
+    /// when `number` is [`NUMERIC_TAIL_LIMIT`] or more.
     pub fn with_tail(&self, number: u32) -> Option<[u8; 11]> {
         if number >= NUMERIC_TAIL_LIMIT {
             return None;

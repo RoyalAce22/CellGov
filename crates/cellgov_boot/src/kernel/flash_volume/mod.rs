@@ -7,8 +7,8 @@
 //!
 //! A console capture holds the status of `/dev_flash` and of one file below
 //! it. The volume agrees with both: the root directory has 512 entries, and
-//! each file has the attribute of the captured file. No capture holds the
-//! status of a directory below the root.
+//! each file has an attribute that gives the mode of the captured file. No
+//! capture holds the status of a directory below the root.
 //!
 //! Facts: `lv2.fs.flash_file_mode`, `lv2.fs.flash_root_size`,
 //! `lv2.fat.directory.stat_file_mode`, `lv2.fat.directory.stat_system_mode`,
@@ -25,11 +25,6 @@ mod tree;
 
 pub use error::FlashVolumeError;
 pub use source::FlashVolume;
-
-/// The region of the flash device that the kernel mounts as `/dev_flash`.
-///
-/// CellGov's run of the 4.93 kernel reads the boot sector from this region.
-pub(super) const DEV_FLASH_REGION: u64 = 2;
 
 #[cfg(test)]
 #[path = "tests/support.rs"]

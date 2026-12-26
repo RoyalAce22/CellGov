@@ -61,7 +61,8 @@ pub enum FlashVolumeError {
         /// The second entry in the order of the names.
         path: String,
     },
-    /// Each numeric tail for the short name is taken.
+    /// Other entries of the directory have each numeric tail for the short
+    /// name.
     #[error("no numeric tail is left for the short name of {path}")]
     NoNumericTail {
         /// The entry.

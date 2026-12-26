@@ -30,7 +30,7 @@ const LAST_PART: u8 = 0x40;
 /// The characters in one part of a long name.
 const PART_CHARACTERS: usize = 13;
 
-/// The byte of each character of a part.
+/// The offset in a part of the word of each character.
 const CHARACTER_BYTES: [usize; PART_CHARACTERS] = [1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30];
 
 /// The short entry of a file or a directory.

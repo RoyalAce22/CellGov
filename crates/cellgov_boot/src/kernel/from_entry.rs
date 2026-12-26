@@ -29,14 +29,14 @@ use cellgov_ps3_abi::hw::ppu_spr::{
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_SF;
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_GAME_OS;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, lookup, RepositoryKey};
-use cellgov_ps3_abi::lv1::storage_device_read::FLASH_DEVICE_ID;
+use cellgov_ps3_abi::lv1::storage_device_read::{DEV_FLASH_REGION, FLASH_DEVICE_ID};
 use cellgov_time::Budget;
 
 use super::device_mmio::{
     declare_device_mmio, device_access, device_interrupt_routes, device_owned, DeviceMmioAccess,
     DeviceMmioError, DeviceOwnedAccess,
 };
-use super::flash_volume::DEV_FLASH_REGION;
+use super::gpu_access::{gpu_access, GpuAccess};
 use super::map::{map_kernel, KernelMapError};
 use super::spe_area::{
     declare_spe_areas, open_spe_areas, refused_spe_area_access, spe_area_access, spe_area_regions,
@@ -105,6 +105,10 @@ pub enum KernelRunStop {
     /// A hardware thread reached a byte of guest memory that a device
     /// owns, so CellGov does not know the byte's value.
     DeviceOwned(DeviceOwnedAccess),
+    /// A hardware thread accessed a byte of the GPU's registers or local
+    /// memory. The console performs the access, and CellGov does not hold
+    /// the byte.
+    Gpu(GpuAccess),
     /// A hardware thread accessed the area of a physical SPU. The console
     /// performs the access, and CellGov does not model it.
     SpeArea(SpeAreaAccess),
@@ -662,6 +666,8 @@ fn drive(
 /// - [`KernelRunStop::DeviceMmio`] for an access to the MMIO of a device;
 /// - [`KernelRunStop::DeviceOwned`] for an access to a byte that a device
 ///   owns in `rt`'s memory;
+/// - [`KernelRunStop::Gpu`] for an access to a byte of the GPU that
+///   CellGov does not hold;
 /// - [`KernelRunStop::SpeArea`] for an access to the area of a physical
 ///   SPU;
 /// - [`KernelRunStop::Fault`] for any other fault.
@@ -677,6 +683,9 @@ pub(super) fn fault_stop(
     }
     if let Some(access) = device_owned(firmware, thread, fault, result, rt.memory()) {
         return KernelRunStop::DeviceOwned(access);
+    }
+    if let Some(access) = gpu_access(firmware, thread, fault, result) {
+        return KernelRunStop::Gpu(access);
     }
     if let Some(access) = spe_area_access(firmware, thread, fault, result) {
         return KernelRunStop::SpeArea(access);

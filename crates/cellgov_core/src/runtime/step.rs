@@ -110,9 +110,8 @@ impl Runtime {
                 self.emit_time_warp_trace(&due, &timer_due);
             }
         }
-        // A decrementer wake that the step-entry fire asked of the
-        // hypervisor can end in a refusal, and a DMA landing in a host
-        // write that no register file settles. Each stops the run here.
+        // A refusal or an unsettled host write from an event that fired at
+        // step entry stops the run here.
         if let Some(stop) = self.landed_refusal() {
             return Err(stop);
         }
@@ -308,10 +307,11 @@ impl Runtime {
     /// Selects a unit or advances guest time to the next wake source.
     ///
     /// When all units are blocked, fire the earliest event of
-    /// [`Self::next_event_time`] and try again. Some events wake nobody, so retry while a wake
-    /// source remains. A run-stopping refusal ends the retry immediately.
+    /// [`Self::next_event_time`] and try again. Some events wake nobody, so
+    /// retry while a wake source remains. A run-stopping refusal ends the
+    /// retry immediately.
     ///
-    /// The display events have no last one. A display event that wakes
+    /// The sequence of display events has no end. A display event that wakes
     /// nobody leaves its cause and its outlet pending, so the next one also
     /// wakes nobody. With no other source left, the retry ends there.
     #[inline]

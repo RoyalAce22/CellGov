@@ -1,4 +1,4 @@
-//! lv1's read of a storage device from 0 to 6 through `storage_read`
+//! lv1's read of one of the storage devices 0 to 6 through `storage_read`
 //! (hypercall 245): the checks of the shared read method, the request tag,
 //! and the status of a completed request.
 //!
@@ -20,6 +20,17 @@ pub const DISK_DEVICE_ID: u64 = 3;
 /// The id of the flash device on the storage bus. lv1 keeps its sectors in
 /// a region of the disk.
 pub const FLASH_DEVICE_ID: u64 = 4;
+
+/// The region of the flash device that the LV2 kernel mounts as
+/// `/dev_flash`.
+///
+/// CellGov's run of the 4.93 kernel reads the boot sector from this region.
+pub const DEV_FLASH_REGION: u64 = 2;
+
+/// The sectors of [`DEV_FLASH_REGION`] at firmware 4.93.
+///
+/// The reference console's registration of the flash device gives them.
+pub const DEV_FLASH_REGION_SECTORS: u64 = 0x6_3E00;
 
 /// The flag bits that the read method refuses
 /// [OFW-4.93 lv1 a:0x2551C8-0x2551E4].
@@ -76,11 +87,12 @@ pub const FLASH_REQUEST_TAG_BIT: u64 = 1 << 63;
 pub const DEVICE_COMPLETION_STATUS: u64 = 0;
 
 /// The bit of a region's first access entry that hides the region from the
-/// partition's region ids [OFW-4.93 lv1 a:0x25B14C-0x25B168].
+/// partition's region ids, unless all the rights bits are set
+/// [OFW-4.93 lv1 a:0x25B14C-0x25B168].
 const HIDDEN_REGION_RIGHT: u64 = 8;
 
 /// The right to read. The read method asks the access check for the rights
-/// of the flags with this bit set [OFW-4.93 lv1 a:0x255178-0x255180].
+/// in its flags plus this bit [OFW-4.93 lv1 a:0x255178-0x255180].
 const READ_RIGHT: u64 = 1;
 
 /// The answer of the read method's checks.
@@ -92,7 +104,8 @@ pub enum DeviceReadCheck {
     Accepted,
     /// No entry of the region gives the caller the right to read.
     ///
-    /// No read covers the part of the access check that decides this case.
+    /// No image read covers the part of the access check that decides this
+    /// case.
     NoReadRight,
 }
 
@@ -116,7 +129,7 @@ fn counted_region(access: &DeviceAccess, region: u64) -> Option<&'static AccessL
 /// lv1 counts the regions.
 ///
 /// The model assumes that an entry with the right to read is enough for any
-/// `flags`. No read covers lv1's comparison of the rights.
+/// `flags`. No image read covers lv1's comparison of the rights.
 ///
 /// Facts: `topic:lv1.storage.device_read`.
 pub fn device_read_check(

@@ -3,7 +3,7 @@
 use super::*;
 use crate::{allocated_storage, ALLOCATED_STORAGE_BASE};
 
-/// Where the region's mapping takes its buffer in the allocated storage.
+/// The offset of the buffer in the region, and so in the allocated storage.
 const OFFSET: u64 = 0x200;
 
 #[test]

@@ -97,7 +97,7 @@ fn a_read_runs_the_read_methods_checks_in_lv1s_order() {
 
 #[test]
 fn each_counted_region_is_its_captured_region_and_ends_inside_its_device() {
-    // `storage_region_console_tests` holds these lists to the console
+    // `storage_region_console_tests` checks these lists against the console
     // capture of each region object.
     let managers = region_managers("4.93").expect("the 4.93 managers");
     let mut regions = 0;

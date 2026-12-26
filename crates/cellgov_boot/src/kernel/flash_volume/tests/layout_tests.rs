@@ -7,11 +7,11 @@ use std::time::{Duration, SystemTime};
 use cellgov_install::manifest::sha256_of;
 use cellgov_lv1::{SectorSource, SectorSourceError};
 use cellgov_ps3_abi::format::fat::FAT16_MAX_CLUSTERS;
-use cellgov_ps3_abi::lv1::storage_device_read::FLASH_DEVICE_ID;
+use cellgov_ps3_abi::lv1::storage_device_read::{DEV_FLASH_REGION, FLASH_DEVICE_ID};
 use cellgov_ps3_abi::lv1::storage_registration::registration;
 
 use super::support::{pattern, put, sectors, tree, REGION};
-use super::{FlashVolume, DEV_FLASH_REGION};
+use super::FlashVolume;
 
 #[test]
 fn the_boot_sector_has_the_sizes_that_the_kernels_formatter_computes_for_the_region() {
@@ -47,8 +47,8 @@ fn the_boot_sector_has_the_sizes_that_the_kernels_formatter_computes_for_the_reg
     );
 }
 
-/// The clusters of `volume` that hold content, from the start of cluster 2,
-/// with the zeros at their end cut.
+/// The first `count` clusters of `volume` from cluster 2, each without the
+/// zeros at its end.
 fn first_clusters(volume: &FlashVolume, count: usize) -> Vec<Vec<u8>> {
     let bytes = sectors(volume, 433, 8 * count);
     let cut = |cluster: &[u8]| {

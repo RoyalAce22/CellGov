@@ -78,9 +78,9 @@ const SLOT_WORD: UnmodelledError = UnmodelledError::new(
 ///    [`ASYNC_STATUS_NONE_STATUS`].
 ///
 /// The model makes these assumptions:
-/// - Each request that the model holds is the game OS partition's. The
-///   notification write gives it the kind 0, no memory object and 0 at
-///   +32.
+/// - Each notification request that the model holds is the game OS
+///   partition's. The notification write gives it the kind 0, no memory
+///   object and 0 at +32.
 /// - The game OS partition's open slot holds the r5 of its open.
 ///
 /// The call is a refusal in these cases:

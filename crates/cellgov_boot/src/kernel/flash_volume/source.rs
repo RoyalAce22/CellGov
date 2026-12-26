@@ -9,10 +9,9 @@ use std::path::{Path, PathBuf};
 use cellgov_install::manifest::sha256_of;
 use cellgov_lv1::{SectorSource, SectorSourceError};
 use cellgov_ps3_abi::format::fat::SECTOR_BYTES;
+use cellgov_ps3_abi::lv1::storage_device_read::DEV_FLASH_REGION_SECTORS;
 
-use super::place::{
-    place, Run, RunContent, CLUSTER_BYTES, CLUSTER_START, REGION_SECTORS, TOTAL_SECTORS,
-};
+use super::place::{place, Run, RunContent, CLUSTER_BYTES, CLUSTER_START, TOTAL_SECTORS};
 use super::tree::{host_path, walk};
 use super::FlashVolumeError;
 
@@ -65,7 +64,7 @@ impl FlashVolume {
                 }
             }
         }
-        let mut identified = REGION_SECTORS.to_le_bytes().to_vec();
+        let mut identified = DEV_FLASH_REGION_SECTORS.to_le_bytes().to_vec();
         identified.extend_from_slice(&placed.head);
         identified.extend(digests.iter().flatten());
         Ok(Self {
@@ -77,9 +76,9 @@ impl FlashVolume {
         })
     }
 
-    /// The bytes that start at the sector `sector` of the region, up to the
-    /// end of the structure or the cluster that holds it. The caller gives a
-    /// sector of the region.
+    /// The bytes from the sector `sector` of the region to the end of the head
+    /// or of the cluster that holds it. The caller gives a sector of the
+    /// region.
     fn bytes_at(&self, sector: u64) -> Result<Cow<'_, [u8]>, SectorSourceError> {
         if sector < CLUSTER_START {
             return Ok(Cow::Borrowed(&self.head[sector as usize * SECTOR_BYTES..]));
@@ -127,10 +126,10 @@ impl SectorSource for FlashVolume {
         let count = (sectors.len() / SECTOR_BYTES) as u64;
         if start
             .checked_add(count)
-            .is_none_or(|end| end > REGION_SECTORS)
+            .is_none_or(|end| end > DEV_FLASH_REGION_SECTORS)
         {
             return Err(SectorSourceError::PastEnd {
-                sector: start.max(REGION_SECTORS),
+                sector: start.max(DEV_FLASH_REGION_SECTORS),
             });
         }
         let mut sector = start;

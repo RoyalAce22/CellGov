@@ -51,7 +51,7 @@ fn repository_census_accepts_the_vfs_root_and_parses_its_arguments() {
     assert_eq!(args.output_dir, PathBuf::from("archive"));
     assert_eq!(args.max_steps, 4000);
 
-    // Without --output-dir, a boot with the tree has no table to write.
+    // The parser refuses --dev-flash without --output-dir.
     let mut no_output = argv;
     no_output.drain(12..14);
     let error = crate::cli::parse::try_parse(&no_output).expect_err("no --output-dir");

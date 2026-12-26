@@ -1,7 +1,7 @@
 //! A reader of a FAT16 volume by the rules of the LV2 kernel's FAT driver.
 //!
-//! The reader shares no code and no constant with a generator of a volume,
-//! so a wrong value of the generator does not hide itself.
+//! The reader shares no code and no constant with a generator of a volume.
+//! Thus a wrong value in the generator cannot also be wrong in the reader.
 
 use std::collections::BTreeSet;
 
@@ -11,7 +11,7 @@ type ReadSectors<'a> = Box<dyn Fn(u64, &mut [u8]) + 'a>;
 /// A mounted FAT16 volume.
 pub struct Fat16Reader<'a> {
     read: ReadSectors<'a>,
-    /// The first FAT, as the numbers that it holds.
+    /// The entries of the first FAT.
     fat: Vec<u16>,
     cluster_bytes: usize,
     clusters: u64,
@@ -41,12 +41,20 @@ fn u32_at(bytes: &[u8], at: usize) -> u32 {
 
 impl<'a> Fat16Reader<'a> {
     /// Mounts the volume at the start of a device of `device_sectors`
-    /// sectors, which `read` reads.
+    /// sectors.
+    ///
+    /// `read(first, buffer)` fills `buffer` with the sectors from `first`.
     ///
     /// # Panics
     ///
-    /// Panics when a check of the kernel's volume probe or of its FAT driver
-    /// refuses the boot sector, or when the volume is not a FAT16 volume.
+    /// Panics if one of these conditions is true:
+    ///
+    /// - A check of the kernel's volume probe or of its FAT driver refuses the
+    ///   boot sector.
+    /// - A sector is not 512 bytes.
+    /// - The volume is not a FAT16 volume.
+    /// - The FAT is too small to have an entry for each cluster.
+    /// - Two copies of the FAT differ.
     pub fn mount(device_sectors: u64, read: impl Fn(u64, &mut [u8]) + 'a) -> Self {
         let mut boot = [0u8; 512];
         read(0, &mut boot);
@@ -91,7 +99,8 @@ impl<'a> Fat16Reader<'a> {
         );
         let mut fat = vec![0u8; fat_sectors as usize * 512];
         read(reserved, &mut fat);
-        // The driver only clips the clusters of a table that is too small.
+        // The driver accepts a FAT that is too small, and lowers its cluster
+        // count.
         // [OFW-4.93 lv2_kernel a:0x8000000000175498-0x80000000001754AC]
         assert!(
             fat.len() as u64 >= 2 * (clusters + 2),
@@ -113,13 +122,22 @@ impl<'a> Fat16Reader<'a> {
         }
     }
 
-    /// The files and directories of the volume, each directory before its
-    /// own names, in the order of the disk.
+    /// The files and directories of the volume, in the order of the disk.
+    ///
+    /// Each directory comes before the names that it holds.
     ///
     /// # Panics
     ///
-    /// Panics when the kernel's path lookup would not find a name of the
-    /// volume, or when a chain of clusters leaves the volume or does not end.
+    /// Panics if one of these conditions is true:
+    ///
+    /// - The kernel's path lookup cannot find a name of the volume.
+    /// - A chain of clusters leaves the volume or does not end.
+    /// - A directory has a deleted entry, wrong dot entries, or no empty entry
+    ///   at its end.
+    /// - The high half of a first cluster is not 0.
+    /// - A long name is not well formed.
+    /// - The chain of a file does not agree with its size, or a byte after the
+    ///   end of the file is not 0.
     pub fn entries(&self) -> Vec<Fat16Entry> {
         let mut root = vec![0u8; self.root_sectors as usize * 512];
         (self.read)(self.root_start, &mut root);
@@ -159,9 +177,11 @@ impl<'a> Fat16Reader<'a> {
         bytes
     }
 
-    /// Adds the names of the directory `parent`, whose entries are
-    /// `directory`, to `found`. `dots` holds the first clusters of the
-    /// directory and of its own parent, 0 for the root.
+    /// Adds each file and directory under the directory `parent` to `found`.
+    ///
+    /// `directory` holds the entries of `parent`. `dots` holds the first
+    /// cluster of `parent`, then that of the directory above it. The value for
+    /// the root is 0.
     fn list(&self, directory: &[u8], parent: &str, dots: [u16; 2], found: &mut Vec<Fat16Entry>) {
         let mut long = LongName::default();
         let mut dots_seen = 0;
@@ -185,8 +205,9 @@ impl<'a> Fat16Reader<'a> {
             }
             let short: [u8; 11] = entry[..11].try_into().expect("11 bytes");
             let name = std::mem::take(&mut long).finish(&short);
-            // The lookup skips an entry with bit 0x08. Beside bit 0x04,
-            // bit 0x02 gives a caller that is not the system another error.
+            // The lookup skips an entry with bit 0x08. For an entry with bits
+            // 0x04 and 0x02, a caller that is not the system gets another
+            // error.
             // [OFW-4.93 lv2_kernel a:0x8000000000169BDC-0x8000000000169BE4]
             // [OFW-4.93 lv2_kernel a:0x800000000016DA20-0x800000000016DA50]
             assert_eq!(entry[11] & 0x0A, 0, "the attribute of {name} in {parent:?}");
@@ -276,8 +297,9 @@ struct LongName {
 }
 
 impl LongName {
-    /// Takes the next long name entry, whose number is 1 less than that of
-    /// the entry before it.
+    /// Takes the next long name entry.
+    ///
+    /// After the first entry, each number is 1 less than the number before it.
     fn push(&mut self, entry: &[u8]) {
         // [OFW-4.93 lv2_kernel a:0x8000000000169C90-0x8000000000169CD0]
         let number = entry[0] & 0x3F;

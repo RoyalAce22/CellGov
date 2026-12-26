@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use cellgov_boot::kernel::{
     run_kernel_from_entry, run_kernel_with_dev_flash, DeviceMmioAccess, DeviceMmioCause,
-    DeviceOwnedAccess, DeviceOwnedCause, FlashVolume, FlashVolumeError, KernelPosition, KernelRun,
-    KernelRunError, KernelRunStop, SpeAreaAccess, SpeAreaCause,
+    DeviceOwnedAccess, DeviceOwnedCause, FlashVolume, FlashVolumeError, GpuAccess, GpuWindow,
+    KernelPosition, KernelRun, KernelRunError, KernelRunStop, SpeAreaAccess, SpeAreaCause,
 };
 use cellgov_install::firmware_verify::{load_manifest, FirmwareVerifyError};
 use cellgov_install::manifest::Sha256;
@@ -191,6 +191,22 @@ fn device_owned_text(access: &DeviceOwnedAccess) -> String {
     )
 }
 
+fn gpu_text(access: &GpuAccess) -> String {
+    let window = match access.window {
+        GpuWindow::Registers => "registers",
+        GpuWindow::LocalMemory => "local memory",
+    };
+    let at = match access.pc {
+        Some(pc) => format!(" at pc 0x{pc:016x}"),
+        None => String::new(),
+    };
+    format!(
+        "an access to offset 0x{:x} of the GPU's {window}, real address 0x{:x} and EA 0x{:016x}, \
+         by hardware thread {}{at}, which CellGov does not model",
+        access.offset, access.real, access.ea, access.thread
+    )
+}
+
 fn spe_area_text(access: &SpeAreaAccess) -> String {
     let (part, base) = match access.offset {
         offset if offset >= LOGICAL_SPE_PRIV2_OFFSET => ("priv2 area", LOGICAL_SPE_PRIV2_OFFSET),
@@ -277,6 +293,7 @@ fn stop_text(stop: &KernelRunStop) -> String {
         } => format!("a fault {fault:?} of hardware thread {thread}"),
         KernelRunStop::DeviceMmio(access) => device_mmio_text(access),
         KernelRunStop::DeviceOwned(access) => device_owned_text(access),
+        KernelRunStop::Gpu(access) => gpu_text(access),
         KernelRunStop::SpeArea(access) => spe_area_text(access),
         KernelRunStop::NoWake { paused } => {
             let threads = paused
@@ -486,6 +503,10 @@ mod owned_stop_tests;
 #[cfg(test)]
 #[path = "tests/repository_census_owned_overlap_tests.rs"]
 mod owned_overlap_tests;
+
+#[cfg(test)]
+#[path = "tests/repository_census_gpu_stop_tests.rs"]
+mod gpu_stop_tests;
 
 #[cfg(test)]
 #[path = "tests/repository_census_spe_stop_tests.rs"]

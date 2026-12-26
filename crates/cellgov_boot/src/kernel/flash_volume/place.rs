@@ -15,15 +15,13 @@ use cellgov_ps3_abi::format::fat::{
     FAT16_FIRST_BYTES, FAT16_MAX_CLUSTERS, FAT_COUNT, FIRST_CLUSTER, LONG_NAME_LIMIT,
     RESERVED_SECTORS, ROOT_ENTRIES, SECTOR_BYTES,
 };
+use cellgov_ps3_abi::lv1::storage_device_read::DEV_FLASH_REGION_SECTORS;
 
 use super::tree::{join, Node, NodeKind};
 use super::FlashVolumeError;
 
-/// The sectors of the region that holds the volume.
-pub(super) const REGION_SECTORS: u64 = 0x6_3E00;
-
-/// The sectors of one cluster: the first power of two that gives at most
-/// the clusters of a FAT16 volume.
+/// The sectors of one cluster: the first power of two that gives no more than
+/// [`FAT16_MAX_CLUSTERS`] clusters.
 const SECTORS_PER_CLUSTER: u8 = 8;
 
 /// The sectors of one FAT, with the FATs aligned to 1 sector.
@@ -54,7 +52,7 @@ const ENTRY_DATE: u16 = 0x0021;
 /// for the one file of `/dev_flash` whose status a capture holds.
 const FILE_ATTRIBUTE: u8 = ATTRIBUTE_ARCHIVE | ATTRIBUTE_SYSTEM;
 
-const _: () = assert!(TOTAL_SECTORS <= REGION_SECTORS);
+const _: () = assert!(TOTAL_SECTORS <= DEV_FLASH_REGION_SECTORS);
 const _: () = assert!(TOTAL_SECTORS <= u32::MAX as u64);
 const _: () = assert!(2 * (CLUSTERS as usize + FIRST_CLUSTER as usize) <= FAT_BYTES);
 const _: () = assert!(CLUSTERS + FIRST_CLUSTER as u32 <= CHAIN_END as u32);
@@ -152,8 +150,9 @@ struct Named<'a> {
 /// The nodes of the directory `parent` with their short names, in the
 /// order of the names.
 ///
-/// The numeric tails come last: each takes the lowest number from 1 whose
-/// short name no entry of the directory has.
+/// The function assigns the numeric tails after all other short names. Each
+/// tail takes the lowest number from 1 whose short name no entry of the
+/// directory has.
 fn named<'a>(nodes: &'a [Node], parent: &str) -> Result<Vec<Named<'a>>, FlashVolumeError> {
     let mut nodes: Vec<&Node> = nodes.iter().collect();
     nodes.sort_by(|a, b| a.name.as_bytes().cmp(b.name.as_bytes()));
@@ -187,8 +186,8 @@ fn named<'a>(nodes: &'a [Node], parent: &str) -> Result<Vec<Named<'a>>, FlashVol
             long: change != NameChange::None,
         });
     }
-    // The number after the last one that each converted name tried. The names
-    // with a lower number are taken.
+    // For each converted short name, the next number to try. Entries of the
+    // directory have each lower number.
     let mut next = BTreeMap::new();
     for (index, short) in lossy {
         let from = next.entry(short.to_bytes()).or_insert(1u32);
@@ -255,9 +254,9 @@ impl Placer {
         self.fat.len() / 2 - usize::from(FIRST_CLUSTER)
     }
 
-    /// The short and long entries of `names`, which is the directory `path`
-    /// at the cluster `own`, 0 for the root. Places the files and the
-    /// directories of `names`.
+    /// The short and long entries of `names`, the names of the directory
+    /// `path`. `own` is the first cluster of that directory, 0 for the root.
+    /// Places the files and the directories of `names`.
     fn entries_of(
         &mut self,
         names: &[Named<'_>],
@@ -329,7 +328,8 @@ impl Placer {
         let first = self.used();
         let own = self.take(path, bytes as u64)?;
         let run = self.runs.len();
-        // The run keeps its place in the order until the entries are known.
+        // This run holds the position of the directory in `runs`, before the
+        // runs of its files, until its entries exist.
         self.runs.push(Run {
             first,
             content: RunContent::Directory(Vec::new()),
