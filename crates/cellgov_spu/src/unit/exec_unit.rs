@@ -65,6 +65,21 @@ impl SpuExecutionUnit {
         }
     }
 
+    /// Ends the step before a fetch that reaches a local-store byte that
+    /// nothing wrote, or `None` when the fetch can go on.
+    #[inline]
+    fn end_on_unwritten_fetch(&mut self, step_pc: u64, base: u64) -> Option<ExecutionStepResult> {
+        let fetched = self.state.insn_addr(self.state.pc) as usize;
+        let byte = self.state.unwritten_byte(fetched, 4)?;
+        self.status = UnitStatus::Faulted;
+        Some(self.step_result(
+            base,
+            YieldReason::Fault,
+            LocalDiagnostics::with_pc_ea(step_pc, u64::from(byte)),
+            Some(guest_fault_for(SpuFault::UnwrittenLocalStore(byte))),
+        ))
+    }
+
     /// Ends the step on `raw`, a word that does not decode.
     #[inline]
     fn end_on_decode_error(
@@ -220,6 +235,9 @@ impl ExecutionUnit for SpuExecutionUnit {
                     Some(fault),
                 );
             };
+            if let Some(result) = self.end_on_unwritten_fetch(step_pc, base) {
+                break result;
+            }
             let insn = match decode::decode(raw) {
                 Ok(i) => i,
                 Err(e) => break self.end_on_decode_error(e, raw, step_pc, base),
@@ -294,7 +312,7 @@ impl ExecutionUnit for SpuExecutionUnit {
                 SpuStepOutcome::Fault(f) => {
                     self.status = UnitStatus::Faulted;
                     let local_diagnostics = match f {
-                        SpuFault::LsOutOfRange(addr) => {
+                        SpuFault::LsOutOfRange(addr) | SpuFault::UnwrittenLocalStore(addr) => {
                             LocalDiagnostics::with_pc_ea(step_pc, u64::from(addr))
                         }
                         SpuFault::DeviceOwnedLine(addr) => LocalDiagnostics {
@@ -524,6 +542,19 @@ impl ExecutionUnit for SpuExecutionUnit {
     fn raise_channel_events(&mut self, inbound: &[u32]) {
         self.state.channels.in_mbox = inbound.to_vec();
         self.state.raise_source_events();
+    }
+
+    fn enter_spu_area(&mut self) {
+        self.state.enter_area();
+    }
+
+    fn drain_local_store_writes(&mut self) -> Vec<(u32, u32)> {
+        self.state.drain_stored_quadwords()
+    }
+
+    fn halt_decrementer(&mut self, halted: bool, now: GuestTicks) {
+        self.state.set_clock(now);
+        self.state.set_decrementer_halt(halted);
     }
 
     /// [CBEA p:239 s:16.4] SPU_Cfg sets each signal-notification register to overwrite or to OR.

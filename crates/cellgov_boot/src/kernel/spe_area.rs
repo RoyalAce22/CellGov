@@ -3,10 +3,11 @@
 //!
 //! After `enable_logical_spe`, the kernel maps the local store and the two
 //! register areas of a physical SPU, and accesses them with loads and
-//! stores. The run puts a stopped SPU unit behind each area. The runtime
-//! answers the parts of [`SPU_AREA_WINDOWS`], and the run declares the rest
-//! of the area unmodelled. An access that the model does not answer stops
-//! the run with the SPU, the offset and the cause.
+//! stores. The run puts a stopped SPU unit behind each area, and the kernel
+//! starts the unit. The runtime answers the parts of [`SPU_AREA_WINDOWS`],
+//! and the run declares the rest of the area unmodelled. An access that the
+//! model does not answer stops the run with the SPU, the offset and the
+//! cause.
 //!
 //! The privilege 1 registers of each SPU lie outside its area. The kernel
 //! gets no page of them, and the hypervisor reads the windows of

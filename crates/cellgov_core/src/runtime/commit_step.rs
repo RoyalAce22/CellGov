@@ -224,6 +224,12 @@ impl Runtime {
         if result.yield_reason == YieldReason::ChannelStall && batch_applied {
             self.park_channel_stall(source, &mut outcome);
         }
+        // The area of an SPU shows a parked step as a wait.
+        if batch_applied {
+            // [PPC-Book3 p:12 s:2.3.1] LEV = 1 invokes the hypervisor.
+            let hypercall = result.local_diagnostics.syscall_lev == Some(1);
+            self.follow_spu_areas(source, hypercall);
+        }
         self.epoch.advance();
         // A unit that this commit's dispatch woke, or whose reservation
         // this commit's writes cleared, resumes at this commit's tick. A
@@ -389,6 +395,8 @@ impl Runtime {
             && !self.rsx_flip.pending()
             // A Raw SPU's step changes the state its window projects.
             && !self.lv2_host.raw_spu_units().any(|(_, raw)| raw == source)
+            // The step of an SPU of a kernel run changes what its area shows.
+            && self.spu_areas.spu_of(source).is_none()
             // A mailbox write emits no effect. LV2 serves the word an SPU
             // thread's step left in its interrupt mailbox only on the slow
             // path.

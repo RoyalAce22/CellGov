@@ -106,6 +106,7 @@ pub use group::memory::{MemoryChange, MemoryGroupState};
 pub use group::network::{AddressListChange, NetworkChange, NetworkState, WakeAddresses};
 pub use group::partition::repository::{ReadBasis, RepositoryRead};
 pub use group::partition::{DabrSetting, DabrState, PartitionChange, PartitionState};
+pub use group::spe::spu_interrupt::SpuInterrupt;
 pub use group::spe::{
     shadow_storage, EnabledSpe, EnabledSpeState, HeldBytes, InterruptMask, InterruptMaskState,
     LogicalSpe, LogicalSpeState, RefusedSegment, RunTimeout, RunTimeoutState, SegmentChange,

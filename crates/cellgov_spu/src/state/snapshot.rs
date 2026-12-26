@@ -183,6 +183,8 @@ impl SpuObservableSnapshot {
             interrupts_enabled,
             srr0,
             acc: _,
+            // The record of a kernel run's area is no architected state.
+            area: _,
         } = state;
         let ChannelState {
             mfc_lsa,

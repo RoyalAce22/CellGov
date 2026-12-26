@@ -126,12 +126,13 @@ pub(crate) fn owned_atomic_byte(
 /// when the unit runs it from `state` now, or `None` when it moves none.
 ///
 /// It follows [`execute_mfc_cmd`]. These writes move no line:
+/// - a write of an SPU behind an area, which stops at each command;
 /// - a write that stalls on a full queue;
 /// - a command the MFC refuses;
 /// - a putllc whose reservation does not hold the line.
 fn moved_line(cmd: u32, state: &SpuState, storage: &dyn MainStorage) -> Option<u64> {
     let word = MfcCmd::new(cmd);
-    if state.channels.cmd_queue_free == 0 || opcode_error(word).is_some() {
+    if state.behind_area() || state.channels.cmd_queue_free == 0 || opcode_error(word).is_some() {
         return None;
     }
     let ea = ((state.channels.mfc_eah as u64) << 32) | state.channels.mfc_eal as u64;
@@ -155,6 +156,12 @@ pub(in crate::exec) fn execute_mfc_cmd(
     unit_id: UnitId,
     storage: &dyn MainStorage,
 ) -> SpuStepOutcome {
+    // The MFC of a kernel run translates its addresses, and the model does
+    // not translate the address of an SPU's own command yet. So the
+    // command stops before it changes the SPU or its queue.
+    if state.behind_area() {
+        return SpuStepOutcome::Fault(SpuFault::UntranslatedMfcCommand(cmd));
+    }
     // [CBEA p:113 s:9.1.1] a write to MFC_Cmd with the command queue full stalls until a slot frees.
     // [CBEA p:65 s:7.8] the immediate atomic commands also need a free slot, though they are not queued behind other commands.
     if state.channels.cmd_queue_free == 0 {

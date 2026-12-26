@@ -6,6 +6,7 @@
 use crate::exec::SpuFault;
 use crate::fault_codes::{
     describe_guest_fault, guest_fault_for, FAULT_DETAIL_MASK, FAULT_DEVICE_OWNED_LINE,
+    FAULT_UNTRANSLATED_MFC_CMD,
 };
 use crate::SpuExecutionUnit;
 use cellgov_effects::{Effect, FaultKind};
@@ -173,6 +174,27 @@ fn a_putlluc_on_a_line_with_an_owned_byte_stops_there() {
     assert_eq!(stop(&r), owned_stop());
     assert_eq!(stores_or_refusals(&effects), 0);
     assert!(!unit.state().channels.atomic_status_ready);
+}
+
+#[test]
+fn a_command_behind_an_area_stops_by_name_before_the_line_at_its_address_is_read() {
+    // The address is an effective address that nothing translated, so the
+    // owner of the same real address says nothing about the command.
+    let mem = memory_owning(OWNED);
+    let mut unit = unit_issuing(MFC_GETLLAR);
+    let program = unit.state().ls[..16].to_vec();
+    unit.enter_spu_area();
+    unit.land_local_store(0, &program).unwrap();
+    let (r, effects) = run(&mut unit, &mem);
+    let code = FAULT_UNTRANSLATED_MFC_CMD | MFC_GETLLAR;
+    assert_eq!(
+        stop(&r),
+        (Some(FaultKind::Guest(code)), None, None, Some(4))
+    );
+    assert_eq!(effects, []);
+    let channels = &unit.state().channels;
+    assert_eq!(channels.cmd_queue_free, MFC_SPU_QUEUE_DEPTH);
+    assert_eq!(u64::from(channels.mfc_eal), INSIDE_EA);
 }
 
 #[test]

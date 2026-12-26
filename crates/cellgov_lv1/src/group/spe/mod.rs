@@ -21,6 +21,7 @@ mod segment_memory;
 pub(crate) mod segment_service;
 pub(crate) mod shadow;
 mod slb;
+pub(crate) mod spu_interrupt;
 mod tlb;
 mod transition_notifier;
 

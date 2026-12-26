@@ -191,7 +191,7 @@ fn each_get_opcode_gives_its_ordering_and_only_an_s_form_starts_the_spu() {
 }
 
 #[test]
-fn only_a_get_that_starts_the_spu_unmaps_privilege_1_and_no_get_reaches_an_spu_taken_back() {
+fn only_an_s_get_starts_the_spu_and_no_get_reaches_an_spu_taken_back() {
     const GET: u32 = 0x40;
     const GETS: u32 = 0x48;
     const SPE: u64 = 40;
@@ -206,16 +206,11 @@ fn only_a_get_that_starts_the_spu_unmaps_privilege_1_and_no_get_reaches_an_spu_t
         };
         let at = GuestAddr::new(AT.privilege_1 + MFC_DSISR_OFFSET);
         let dsisr = ByteRange::new(at, 8).unwrap();
-        // The first get that starts the SPU unmaps the window, and the
-        // second one finds it unmapped.
         for at in [0, 0x100] {
             rt.note_spu_area_get(&get(at), &[0x5A; 16]);
-            assert_eq!(rt.spu_areas.0[&SPU].proxy.started, started, "{word:#x}");
-            assert_eq!(
-                rt.memory.read(dsisr).is_none(),
-                started,
-                "{word:#x} {at:#x}"
-            );
+            assert_eq!(rt.spu_areas.0[&SPU].started, started, "{word:#x}");
+            // The window of a started SPU stays.
+            assert!(rt.memory.read(dsisr).is_some(), "{word:#x} {at:#x}");
         }
         let written = rt.spu_areas.0[&SPU].written.clone();
         let mut landed = WrittenBytes::default();
@@ -226,9 +221,11 @@ fn only_a_get_that_starts_the_spu_unmaps_privilege_1_and_no_get_reaches_an_spu_t
         rt.hypervisor
             .apply_change_unchecked(SpeChange::Destructed(SPE).into());
         rt.route_spu_area_stores(AddressSpaceId::BOOT, &[]);
+        assert!(rt.memory.read(dsisr).is_none(), "{word:#x}");
         rt.note_spu_area_get(&get(0x200), &[0x5A; 16]);
         assert_eq!(rt.spu_areas.0[&SPU].written, written, "{word:#x}");
         for site in [
+            "runtime.spu_proxy_start_refused",
             "runtime.spu_privilege_1_window_missing",
             "runtime.spu_area_projection_failed",
         ] {

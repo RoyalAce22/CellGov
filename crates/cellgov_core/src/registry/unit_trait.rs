@@ -279,6 +279,18 @@ pub trait RegisteredUnit: 'static {
     /// See [`ExecutionUnit::raise_channel_events`].
     fn raise_channel_events(&mut self, inbound: &[u32]);
 
+    /// Puts the unit behind the area of a physical SPU. See
+    /// [`ExecutionUnit::enter_spu_area`].
+    fn enter_spu_area(&mut self);
+
+    /// Takes the local-store ranges that the unit's stores wrote. See
+    /// [`ExecutionUnit::drain_local_store_writes`].
+    fn drain_local_store_writes(&mut self) -> Vec<(u32, u32)>;
+
+    /// Halts the SPU decrementer or ends the halt. See
+    /// [`ExecutionUnit::halt_decrementer`].
+    fn halt_decrementer(&mut self, halted: bool, now: GuestTicks);
+
     /// Set a signal-notification register's mode. See
     /// [`ExecutionUnit::set_signal_logical_or`].
     ///
@@ -608,6 +620,21 @@ impl<U: ExecutionUnit + Clone + 'static> RegisteredUnit for U {
     #[inline]
     fn raise_channel_events(&mut self, inbound: &[u32]) {
         ExecutionUnit::raise_channel_events(self, inbound);
+    }
+
+    #[inline]
+    fn enter_spu_area(&mut self) {
+        ExecutionUnit::enter_spu_area(self);
+    }
+
+    #[inline]
+    fn drain_local_store_writes(&mut self) -> Vec<(u32, u32)> {
+        ExecutionUnit::drain_local_store_writes(self)
+    }
+
+    #[inline]
+    fn halt_decrementer(&mut self, halted: bool, now: GuestTicks) {
+        ExecutionUnit::halt_decrementer(self, halted, now);
     }
 
     #[inline]

@@ -52,6 +52,8 @@ impl Runtime {
                     }
                     self.registry
                         .set_status_override(wake.unit, cellgov_exec::UnitStatus::Runnable);
+                    // The area of an SPU no longer shows a wait.
+                    self.project_spu_areas_of(std::iter::once(wake.unit));
                 }
                 TimerWakeKind::Decrementer => {
                     let other_due = due

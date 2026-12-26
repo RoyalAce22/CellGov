@@ -1,6 +1,7 @@
 //! The registers and the local store of a physical SPU's area read back as
 //! the console's Raw SPU window does. The captures `spu_raw_lifecycle`,
-//! `spu_raw_window_modes` and `spu_in_mbox_overrun` give the words.
+//! `spu_raw_status`, `spu_raw_window_modes` and `spu_in_mbox_overrun` give
+//! the words.
 
 #![allow(
     clippy::unwrap_used,
@@ -8,15 +9,22 @@
 )]
 
 use cellgov_core::Runtime;
+use cellgov_exec::UnitStatus;
 use cellgov_ps3_abi::hw::spu::{SPU_IN_MBOX_DEPTH, SPU_STATUS_R};
+use cellgov_ps3_abi::hw::spu_privilege_1::INT_STAT_OFFSETS;
 use cellgov_sync::MailboxId;
 
-use crate::spu_area::{commit, range, runtime, state, store, word, AREA, CONFIG, PROBLEM};
+use crate::console_raw_status;
+use crate::spu_area::{
+    commit, range, runtime, state, store, word, AREA, CONFIG, PRIVILEGE_1, PROBLEM,
+};
 use crate::support::words;
 
 const IN_MBOX: u64 = PROBLEM + 0x400C;
 const MBOX_STAT: u64 = PROBLEM + 0x4014;
+const RUN_CNTL: u64 = PROBLEM + 0x401C;
 const STATUS: u64 = PROBLEM + 0x4024;
+const NPC: u64 = PROBLEM + 0x4034;
 const SIGNAL_1: u64 = PROBLEM + 0x1_400C;
 const SIGNAL_2: u64 = PROBLEM + 0x1_C00C;
 
@@ -41,6 +49,33 @@ fn a_new_area_and_its_first_stores_read_back_as_the_raw_spu_window_does() {
     assert_eq!(read(&rt, CONFIG + 4), console[33]);
     assert_eq!(read(&rt, AREA + 0x3000), console[40]);
     assert_eq!(read(&rt, MBOX_STAT), console[41]);
+}
+
+#[test]
+fn a_program_started_in_the_area_stops_with_the_raw_spus_status_and_interrupts() {
+    // The runtime sets the interrupt status of an area's SPU, and LV2 sets
+    // that of a Raw SPU, so the capture holds each of them on its own.
+    let (status, npc, [class_0, _, class_2]) = console_raw_status::console();
+    let program = console_raw_status::PROGRAM;
+    let at = (AREA..).step_by(4);
+    let mut effects: Vec<_> = at.zip(program).map(|(at, insn)| word(at, insn)).collect();
+    effects.extend([word(NPC, 0), word(RUN_CNTL, 1)]);
+    let count = effects.len();
+    let (mut rt, spu) = runtime(effects);
+    commit(&mut rt, count);
+    // One step for each word of the program is more than the stop needs.
+    for _ in program {
+        if rt.registry().effective_status(spu) == Some(UnitStatus::Runnable) {
+            commit(&mut rt, 1);
+        }
+    }
+    assert_eq!((read(&rt, STATUS), read(&rt, NPC)), (status, npc));
+    // The probe's read of class 1 was refused, so the capture has no word of it.
+    for (class, console) in [(0, class_0), (2, class_2)] {
+        let register = PRIVILEGE_1 + INT_STAT_OFFSETS[class];
+        let latched = u64::from(read(&rt, register)) << 32 | u64::from(read(&rt, register + 4));
+        assert_eq!(latched, console, "class {class}");
+    }
 }
 
 #[test]

@@ -242,6 +242,9 @@ mod interrupt;
 #[path = "from_entry_spe_area_proxy_tests.rs"]
 mod proxy;
 
+#[path = "from_entry_spe_area_run_tests.rs"]
+mod run;
+
 /// The stop at `offset` of the area, by the instruction at `pc`.
 fn stop(cause: SpeAreaCause, pc: u64, offset: u64, ea: Option<u64>) -> KernelRunStop {
     KernelRunStop::SpeArea(SpeAreaAccess {
@@ -531,10 +534,17 @@ fn an_access_that_the_model_does_not_answer_stops_before_it_lands() {
             Refused(SpuAreaRefusal::ReadOnly),
         ),
         (
-            vec![],
+            vec![li(10, 2)],
+            stw(10, PROBLEM, 0x1C),
+            0x4_401C,
+            Refused(SpuAreaRefusal::RunRequest(2)),
+        ),
+        // The SPU runs, and its program has no source.
+        (
+            vec![stw(27, PROBLEM, 0x1C), stw(27, PROBLEM, 0x1C)],
             stw(27, PROBLEM, 0x1C),
             0x4_401C,
-            Refused(SpuAreaRefusal::RunRequest(1)),
+            Refused(SpuAreaRefusal::SpuFaulted),
         ),
         (
             vec![],

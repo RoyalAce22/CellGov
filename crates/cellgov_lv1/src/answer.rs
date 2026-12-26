@@ -434,11 +434,23 @@ pub enum HypercallRefusal {
         /// The case that the model does not cover.
         what: &'static str,
     },
+    /// lv1's answer to an interrupt of a physical SPU is a case that the
+    /// model does not cover.
+    #[error("the class {class} interrupt of physical SPU {spu}: CellGov does not model {what}")]
+    SpuInterrupt {
+        /// The physical SPU, by the index that `enable_logical_spe` takes.
+        spu: u64,
+        /// The interrupt class.
+        class: u64,
+        /// The case that the model does not cover.
+        what: &'static str,
+    },
 }
 
 impl HypercallRefusal {
     /// The hypercall number the refusal names, or `None` for the take of
-    /// a mediated external interrupt, a device interrupt or a display event.
+    /// a mediated external interrupt, a device interrupt, a display event or
+    /// an interrupt of an SPU.
     pub fn number(&self) -> Option<u64> {
         match self {
             Self::Unmodelled { number, .. }
@@ -460,6 +472,7 @@ impl HypercallRefusal {
             Self::MediatedExternal { .. } | Self::DeviceInterrupt { .. } => None,
             // No hypercall gives a display event.
             Self::DisplayEvent { .. } => None,
+            Self::SpuInterrupt { .. } => None,
         }
     }
 }

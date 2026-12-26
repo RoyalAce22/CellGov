@@ -27,7 +27,7 @@ use cellgov_time::{Budget, GuestTicks};
 pub(crate) const AREA: u64 = 0x200_0030_0000;
 pub(crate) const PROBLEM: u64 = AREA + 0x4_0000;
 pub(crate) const CONFIG: u64 = AREA + 0x6_4078;
-const PRIVILEGE_1: u64 = 0x200_0040_C000;
+pub(crate) const PRIVILEGE_1: u64 = 0x200_0040_C000;
 
 /// A unit that emits one effect in each step.
 #[derive(Clone)]
@@ -240,9 +240,9 @@ fn each_access_that_the_model_does_not_answer_is_refused_by_its_own_name() {
         (seed(), word(PROBLEM + 0x401C, 4), 0x4_401C, StoreBits(4)),
         (
             seed(),
-            word(PROBLEM + 0x401C, 5),
+            word(PROBLEM + 0x401C, 6),
             0x4_401C,
-            SpuAreaRefusal::RunRequest(5),
+            SpuAreaRefusal::RunRequest(6),
         ),
         // A doubleword is more than the word of SPU_Status.
         (

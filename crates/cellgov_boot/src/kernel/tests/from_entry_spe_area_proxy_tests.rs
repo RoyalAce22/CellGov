@@ -217,10 +217,36 @@ fn a_get_that_starts_no_spu_shows_its_bytes_in_the_area() {
 }
 
 #[test]
+fn only_the_s_form_of_a_command_starts_the_spu_at_its_next_pc_after_the_transfer() {
+    const NPC: u32 = 0x34;
+    const STATUS: u32 = 0x24;
+    // The first word of the transfer is `stop 0`. The status after it has P
+    // and the code 0 [CBEA p:94 s:8.5.2].
+    let mut program = Program::with_source();
+    program.push([li(10, 0x200), stw(10, PROBLEM, NPC)]);
+    program.parameters(GET, 16, 0, 0x200);
+    program.push([lwz(27, PROXY, COMMAND_STATUS)]);
+    program.wait_for_tags(1);
+    program.send_load(None, lwz(8, PROBLEM, NPC));
+    // Nothing wrote the local store at 0x300, so an SPU that starts before
+    // the transfer completes has no instruction there.
+    program.push([li(10, 0x300), stw(10, PROBLEM, NPC)]);
+    program.parameters(GETFS, 16, 0, 0x300);
+    program.push([lwz(27, PROXY, COMMAND_STATUS)]);
+    program.wait_for_tags(1);
+    program.send_load(None, lwz(8, PROBLEM, STATUS));
+    program.send_load(None, lwz(8, PROBLEM, NPC));
+    program.push(hypercall(STOP_CALL));
+    let words = console_words(&program.stopped_runtime());
+    // The first word is the SLB entry before the program's store.
+    assert_eq!(words, [0, 1, 0x200, 1, 0b10, 0x304], "{words:x?}");
+}
+
+#[test]
 fn a_command_or_an_access_that_the_model_does_not_take_stops_by_its_own_name() {
     use SpuAreaRefusal::{
-        PartialRegister, ProxyOpcode, ProxySequence, ProxyStarted, ProxyTranslation,
-        ProxyUnmodelled, ReadOnly, StoreBits, UnknownBits,
+        PartialRegister, ProxyOpcode, ProxySequence, ProxyTranslation, ProxyUnmodelled, ReadOnly,
+        StoreBits, UnknownBits,
     };
     let status = lwz(10, PROXY, COMMAND_STATUS);
     let edited = |code: &[u32], more: &[u32]| [code, more].concat();
@@ -353,15 +379,8 @@ fn a_command_or_an_access_that_the_model_does_not_take_stops_by_its_own_name() {
             0x322C,
             UnknownBits(0xFFFF_FFFF),
         ),
-        // The kernel's next load after the wait.
-        (
-            started.clone(),
-            lwz(10, PROBLEM, 0x14),
-            0x4014,
-            ProxyStarted,
-        ),
-        (started.clone(), status, 0x3014, ProxyStarted),
-        (started, ld(10, MFC, 0), 0x2_3000, ProxyStarted),
+        // The command that started the SPU used up its parameters.
+        (started, status, 0x3014, ProxySequence),
     ];
     for (setup, access, offset, refusal) in cases {
         let mut program = Program::with_source();

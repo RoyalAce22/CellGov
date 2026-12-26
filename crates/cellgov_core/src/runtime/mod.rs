@@ -38,6 +38,7 @@ mod spu_area;
 mod spu_channels;
 mod spu_privilege_1;
 mod spu_proxy;
+mod spu_run;
 mod spu_slb;
 mod spu_thread_stop;
 mod spu_user_event;

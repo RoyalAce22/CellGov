@@ -721,6 +721,7 @@ fn traced_disposition(disposition: &HypercallDisposition) -> TracedHypercallDisp
         }
         HypercallDisposition::Refused(
             HypercallRefusal::ProblemState { .. }
+            | HypercallRefusal::SpuInterrupt { .. }
             | HypercallRefusal::UnmodelledInput { .. }
             | HypercallRefusal::DeviceOwnedByte { .. }
             | HypercallRefusal::RepositoryNode { .. }

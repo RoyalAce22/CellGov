@@ -8,8 +8,7 @@
 //! - A handler clears status bits, or replaces `MFC_DSISR`, with a store
 //!   to that address. The runtime applies the store after it lands.
 //! - The memory holds no bytes at any other register, and at none after
-//!   lv1 took the SPU back or a proxy command started the SPU. A handler
-//!   that finds no bytes refuses the call.
+//!   lv1 took the SPU back. A handler that finds no bytes refuses the call.
 //!
 //! `MFC_CER`, `MFC_DSIPR`, `MFC_DAR` and `MFC_LSCRR` have no window. They
 //! describe the MFC command of an error, of a translation fault or of a
@@ -48,14 +47,14 @@ pub const SPU_PRIVILEGE_1_WINDOWS: [(u64, u64); 2] = [
 /// The class whose status holds the mailbox threshold interrupt.
 const APPLICATION: usize = raw_spu::CLASS_APPLICATION as usize;
 
-/// The interrupt status register of each class of an SPU that does not
-/// run.
+/// The interrupt status register of each class of an SPU.
 ///
-/// lv1's reset clears each register. After it, such an SPU sets only these
+/// lv1's reset clears each register. After it, the model sets only these
 /// bits:
 /// - the mailbox threshold bit of class 2;
 /// - the data storage bit of class 1, when lv1 stores a bit to
-///   `MFC_DSISR`.
+///   `MFC_DSISR`;
+/// - the bit of each stop of the SPU, in class 0 or class 2.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct InterruptStatus(pub(super) [u64; INT_STAT_OFFSETS.len()]);
 
@@ -127,9 +126,13 @@ impl SpuArea {
     /// Lands a store of `value` to `register`.
     ///
     /// [CBEA p:220 s:15.5] `MFC_DSISR` takes loads and stores.
+    /// [CBEA p:273 s:21.7] After a store to the interrupt status register, the SPU can send another interrupt of the class.
     fn store_privilege_1(&mut self, register: Register, value: u64) {
         match register {
-            Register::InterruptStatus(class) => self.interrupts.clear(class, value),
+            Register::InterruptStatus(class) => {
+                self.interrupts.clear(class, value);
+                self.packets[class] = false;
+            }
             Register::MfcDsisr => self.mfc_dsisr = value,
         }
     }
@@ -162,11 +165,9 @@ impl Runtime {
             })
     }
 
-    /// Unmaps the privilege 1 windows of `spu` after lv1 took the SPU back,
-    /// or after a proxy command started it.
+    /// Unmaps the privilege 1 windows of `spu` after lv1 took the SPU back.
     ///
-    /// The model does not repeat lv1's reset and does not run the SPU, so
-    /// it gives no word.
+    /// The model does not repeat lv1's reset, so it gives no word.
     pub(super) fn unmap_spu_privilege_1(&mut self, spu: u64) {
         let Some(base) = self.spu_areas.0.get(&spu).map(|area| area.at.privilege_1) else {
             return;
@@ -187,10 +188,6 @@ impl Runtime {
         let Some(area) = self.spu_areas.0.get_mut(&spu) else {
             return Vec::new();
         };
-        // The runtime unmaps the windows when a proxy command starts the SPU.
-        if area.proxy.started {
-            return Vec::new();
-        }
         let inbound = self.mailbox_registry.get(MailboxId::new(area.unit.raw()));
         area.interrupts
             .sample_mailbox(inbound.is_some_and(|mailbox| mailbox.is_empty()));

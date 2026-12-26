@@ -162,6 +162,11 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         source: Some(crate::lanes::source::MFC_INVALID_COMMAND),
         stamp: Stamp::Pending,
     },
+    HashedSurface {
+        name: "the start of each physical SPU by a store, and the mark of each class whose interrupt the SPU sent",
+        source: Some(crate::lanes::source::SPU_AREA),
+        stamp: Stamp::Pending,
+    },
 ];
 
 /// The decimal number at the end of `tag`, or 0 when `tag` ends with no

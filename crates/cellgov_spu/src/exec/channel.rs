@@ -170,7 +170,11 @@ pub(super) fn execute_wrch(
             SpuStepOutcome::Continue
         }
         // [CBEA p:139 s:9.7.1] SPU_WrDec loads the decrementer and starts it.
+        // [CBEA p:227 s:15.10] the decrementer stays halted until MFC_CNTL[Dh] is reset and the SPU writes this channel.
         spu::SPU_WR_DEC => {
+            if state.decrementer_halted() {
+                return SpuStepOutcome::Fault(SpuFault::DecrementerHalted(val));
+            }
             let now = state.time_base();
             if state.channels.decrementer.write(now, val) {
                 state.raise_events(spu::event::TM);

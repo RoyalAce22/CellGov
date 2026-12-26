@@ -47,6 +47,18 @@ pub(crate) const FAULT_UNDEFINED_CONVERSION_SCALE: u32 = 0x000C_0000;
 ///
 /// [`LocalDiagnostics`]: cellgov_exec::LocalDiagnostics
 pub(crate) const FAULT_DEVICE_OWNED_LINE: u32 = 0x000D_0000;
+/// A load or a fetch of a local-store byte that nothing wrote. The detail
+/// is the low 16 bits of the byte's address, and [`LocalDiagnostics`]
+/// carries the whole address as `faulting_ea`.
+///
+/// [`LocalDiagnostics`]: cellgov_exec::LocalDiagnostics
+pub(crate) const FAULT_UNWRITTEN_LOCAL_STORE: u32 = 0x000E_0000;
+/// An MFC command of an SPU behind an area. The detail is the low 16 bits
+/// of the command word, which hold the opcode.
+pub(crate) const FAULT_UNTRANSLATED_MFC_CMD: u32 = 0x000F_0000;
+/// A write to `SPU_WrDec` while `MFC_CNTL` halts the decrementer. The
+/// detail is the low 16 bits of the count.
+pub(crate) const FAULT_DECREMENTER_HALTED: u32 = 0x0010_0000;
 
 /// The half of a fault code that carries the detail.
 ///
@@ -55,7 +67,7 @@ pub(crate) const FAULT_DETAIL_MASK: u32 = 0xFFFF;
 
 /// Every class this crate raises, so the layout checks and the layout
 /// tests cover one set.
-const EVERY_FAULT_CLASS: [u32; 9] = [
+const EVERY_FAULT_CLASS: [u32; 12] = [
     FAULT_LS_OUT_OF_RANGE,
     FAULT_UNSUPPORTED_CHANNEL,
     FAULT_UNSUPPORTED_MFC_CMD,
@@ -65,6 +77,9 @@ const EVERY_FAULT_CLASS: [u32; 9] = [
     FAULT_RESERVED_TAG_UPDATE,
     FAULT_UNDEFINED_CONVERSION_SCALE,
     FAULT_DEVICE_OWNED_LINE,
+    FAULT_UNWRITTEN_LOCAL_STORE,
+    FAULT_UNTRANSLATED_MFC_CMD,
+    FAULT_DECREMENTER_HALTED,
 ];
 
 // The debug assertion in `guest_fault` compiles out under `--release`,
@@ -109,6 +124,9 @@ pub(crate) fn guest_fault_for(fault: SpuFault) -> FaultKind {
             guest_fault(FAULT_UNDEFINED_CONVERSION_SCALE, u32::from(imm))
         }
         SpuFault::DeviceOwnedLine(addr) => guest_fault(FAULT_DEVICE_OWNED_LINE, addr as u32),
+        SpuFault::UnwrittenLocalStore(addr) => guest_fault(FAULT_UNWRITTEN_LOCAL_STORE, addr),
+        SpuFault::UntranslatedMfcCommand(word) => guest_fault(FAULT_UNTRANSLATED_MFC_CMD, word),
+        SpuFault::DecrementerHalted(count) => guest_fault(FAULT_DECREMENTER_HALTED, count),
     }
 }
 
@@ -132,6 +150,9 @@ pub fn describe_guest_fault(code: u32) -> Option<String> {
         FAULT_RESERVED_TAG_UPDATE => "SPU_RESERVED_TAG_UPDATE",
         FAULT_UNDEFINED_CONVERSION_SCALE => "SPU_UNDEFINED_CONVERSION_SCALE",
         FAULT_DEVICE_OWNED_LINE => "SPU_DEVICE_OWNED_LINE",
+        FAULT_UNWRITTEN_LOCAL_STORE => "SPU_UNWRITTEN_LOCAL_STORE",
+        FAULT_UNTRANSLATED_MFC_CMD => "SPU_UNTRANSLATED_MFC_CMD",
+        FAULT_DECREMENTER_HALTED => "SPU_DECREMENTER_HALTED",
         _ => return None,
     };
     Some(format!("{name} (detail=0x{detail:04x})"))

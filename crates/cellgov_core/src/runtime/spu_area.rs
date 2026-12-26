@@ -7,15 +7,12 @@
 //! registers of the area. [`Runtime::refused_spu_area_access`] names each
 //! access that the model does not answer.
 //!
-//! Four modules hold other parts of an area:
+//! Five modules hold other parts of an area:
+//! - `spu_run`: the start of the unit, and what follows from its steps;
 //! - `spu_channels`: the registers that reach the SPU's channels;
 //! - `spu_proxy`: the registers that queue an MFC proxy command;
 //! - `spu_slb`: the registers of the SLB, and the translation of the MFC;
 //! - `spu_privilege_1`: the registers that only the hypervisor accesses.
-//!
-//! The unit does not run, and the model refuses a start request. After a
-//! proxy command that starts the SPU, the model refuses each access that a
-//! running SPU can change.
 //!
 //! Facts: `topic:hw.spu.area_registers`, `topic:hw.spu.area_reset`,
 //! `topic:hw.spu.area_start`.
@@ -25,19 +22,23 @@ use std::collections::BTreeMap;
 use cellgov_dma::MfcCommandError;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{MfcTranslationError, MfcTranslator, ProblemStateError, SignalNotifier};
+use cellgov_exec::{
+    MfcTranslationError, MfcTranslator, ProblemStateError, SignalNotifier, UnitStatus,
+};
 use cellgov_mem::lanes::{self, source, LaneValue, ObjectLanes};
 use cellgov_mem::{ByteRange, GuestAddr, MemError};
 use cellgov_ps3_abi::hw::spu::{
-    SPU_IN_MBOX_DEPTH, SPU_IN_MBOX_OFFSET, SPU_LS_SIZE, SPU_MBOX_STAT_OFFSET, SPU_NPC_OFFSET,
-    SPU_RD_IN_MBOX, SPU_RUN_CNTL_OFFSET, SPU_SIG_NOTIFY_1_OFFSET, SPU_SIG_NOTIFY_2_OFFSET,
-    SPU_STATUS_OFFSET, SPU_STATUS_R,
+    SPU_IN_MBOX_DEPTH, SPU_IN_MBOX_OFFSET, SPU_LS_SIZE, SPU_MBOX_STAT_OFFSET,
+    SPU_MBOX_STAT_OUT_MBOX_COUNT, SPU_NPC_OFFSET, SPU_RD_IN_MBOX, SPU_RUN_CNTL_OFFSET,
+    SPU_RUN_CNTL_RUN_REQUEST, SPU_SIG_NOTIFY_1_OFFSET, SPU_SIG_NOTIFY_2_OFFSET, SPU_STATUS_OFFSET,
+    SPU_STATUS_P, SPU_STATUS_R, SPU_STATUS_STOP_CODE_SHIFT,
 };
 use cellgov_ps3_abi::hw::spu_area::{
     kept_bits, MFC_CNTL_DH, MFC_CNTL_OFFSET, MFC_CNTL_PC, MFC_CNTL_PS, MFC_CNTL_Q, MFC_CNTL_R,
     MFC_CNTL_SC, MFC_CNTL_SM, MFC_CNTL_SS, SPU_CFG_OFFSET, SPU_CFG_READ_BITS, SPU_CHNL_CNT_OFFSET,
     SPU_CHNL_DATA_OFFSET, SPU_CHNL_INDEX_OFFSET,
 };
+use cellgov_ps3_abi::hw::spu_privilege_1::INT_STAT_OFFSETS;
 use cellgov_ps3_abi::hw::spu_proxy::{
     MFC_CMD_STATUS_OFFSET, MFC_EA_OFFSET, MFC_LSA_OFFSET, MFC_PROXY_COMMAND_OFFSET,
     PRXY_QUERY_MASK_OFFSET, PRXY_TAG_STATUS_OFFSET,
@@ -70,6 +71,11 @@ const LS_SIZE: u64 = SPU_LS_SIZE as u64;
 ///
 /// [CBEA p:96 s:8.5.3] bits 0:29 hold the local storage address, and bit 31 is IE.
 const NPC_BITS: u64 = (LS_SIZE - 1) & !0b10;
+
+/// The bits of `SPU_Status` below the stop code.
+///
+/// [CBEA p:94 s:8.5.2] A stop-and-signal instruction copies its 14 low bits to bits 2 to 15.
+const STATUS_FLAGS: u64 = (1 << SPU_STATUS_STOP_CODE_SHIFT) - 1;
 
 /// The bits of `MFC_CNTL` that a store can set.
 const MFC_CNTL_STORE_BITS: u64 = MFC_CNTL_SC | MFC_CNTL_SM | MFC_CNTL_PC | MFC_CNTL_R | MFC_CNTL_DH;
@@ -243,11 +249,11 @@ pub enum SpuAreaRefusal {
     /// A store sets these bits, which the model does not take.
     #[error("CellGov does not model a store that sets the bits 0x{0:x} of the register")]
     StoreBits(u64),
-    /// A store of this word to `SPU_RunCntl` asks for a start or for a
-    /// change of the isolated state.
+    /// A store of this word to `SPU_RunCntl` asks for a change of the
+    /// isolated state.
     #[error(
-        "a store of 0x{0:x} to SPU_RunCntl asks the SPU to run or to change its isolated state, \
-         which CellGov does not do"
+        "a store of 0x{0:x} to SPU_RunCntl asks the SPU to change its isolated state, which \
+         CellGov does not do"
     )]
     RunRequest(u32),
     /// An access to the count or the data of this SPU channel, which the
@@ -285,10 +291,11 @@ pub enum SpuAreaRefusal {
     /// CellGov does not run the proxy command for this reason.
     #[error("CellGov does not run the MFC proxy command, because {0}")]
     ProxyUnmodelled(&'static str),
-    /// A proxy command started the SPU, and the SPU can change what the
-    /// access reaches.
-    #[error("an MFC proxy command started the SPU, which CellGov does not run")]
-    ProxyStarted,
+    /// The SPU reached an instruction that the model does not run, so the
+    /// area holds no state that a console could show. A run that stops at
+    /// the fault of the SPU does not reach this refusal.
+    #[error("the SPU stopped at an instruction that CellGov does not run")]
+    SpuFaulted,
     /// The access takes a reservation or depends on one.
     #[error("CellGov does not model a reservation on an SPU's area")]
     Reservation,
@@ -414,6 +421,12 @@ pub(super) struct SpuArea {
     held: bool,
     /// lv1 took the SPU back after that.
     pub(super) released: bool,
+    /// The kernel started the SPU, with a store or with a proxy command.
+    pub(super) started: bool,
+    /// The SPU sent an interrupt of each class after the last store to the
+    /// status register of the class. The interrupt of a mask store counts
+    /// also; the answer of the hypercall owns it.
+    pub(super) packets: [bool; INT_STAT_OFFSETS.len()],
 }
 
 impl LaneValue for SpuArea {
@@ -460,10 +473,13 @@ impl LaneValue for SpuArea {
         if let Some(mask) = self.proxy.query_mask {
             lanes.lane(13, 0, u64::from(mask) + 1);
         }
-        lanes.lane(14, 0, u64::from(self.proxy.started));
+        lanes.lane(14, 0, u64::from(self.started));
         if let Some(ea) = self.mfc_dar {
             lanes.lane(15, 0, 1);
             lanes.lane(15, 1, ea);
+        }
+        for (class, sent) in (0..).zip(self.packets) {
+            lanes.lane(16, class, u64::from(sent));
         }
     }
 }
@@ -534,12 +550,11 @@ fn check_store(register: Register, value: u64) -> Result<(), SpuAreaRefusal> {
         Register::Proxy(
             ProxyRegister::EffectiveAddress | ProxyRegister::Command | ProxyRegister::QueryMask,
         ) => u64::MAX,
-        // [CBEA p:92 s:8.5.1] Bits 30:31 are the request: 00 stops the SPU, and every other value starts it or changes its isolated state.
-        Register::RunCntl if value & 0b11 != 0 => {
+        // [CBEA p:92 s:8.5.1] Bits 30:31 are the request: 00 stops the SPU, 01 starts it, and the other values change its isolated state.
+        Register::RunCntl if value & 0b10 != 0 => {
             return Err(SpuAreaRefusal::RunRequest(value as u32));
         }
-        // A stop request sets no bit.
-        Register::RunCntl => 0,
+        Register::RunCntl => u64::from(SPU_RUN_CNTL_RUN_REQUEST),
         Register::InMbox | Register::Signal(_) => u64::MAX,
         Register::Npc => NPC_BITS,
         Register::Slb(register) => register.store_bits(),
@@ -578,6 +593,9 @@ impl Runtime {
         }
         self.request_unit_stop(unit)
             .map_err(|source| SpuAreaError::Unit { spu, source })?;
+        if let Some(unit) = self.registry.get_mut(unit) {
+            unit.enter_spu_area();
+        }
         for (offset, len) in SPU_AREA_WINDOWS {
             self.memory
                 .map_window(at.area.saturating_add(offset), len as usize, SPU_AREA_LABEL)
@@ -606,6 +624,8 @@ impl Runtime {
             channels: ChannelAccess::default(),
             held: false,
             released: false,
+            started: false,
+            packets: [false; INT_STAT_OFFSETS.len()],
         };
         self.spu_areas.0.insert(spu, area);
         // A new unit raises Le at its first look. The mask is 0 here, so
@@ -670,10 +690,8 @@ impl Runtime {
         if area.released || (area.held && !self.spu_is_held(spu)) {
             return Err((offset, SpuAreaRefusal::Released));
         }
-        if area.proxy.started
-            && !matches!(whole_register(offset, len), Ok(Register::Proxy(register)) if register.answers_after_start())
-        {
-            return Err((offset, SpuAreaRefusal::ProxyStarted));
+        if self.registry.effective_status(area.unit) == Some(UnitStatus::Faulted) {
+            return Err((offset, SpuAreaRefusal::SpuFaulted));
         }
         if offset < LS_SIZE {
             if store.is_some() {
@@ -756,16 +774,32 @@ impl Runtime {
         Some(match register {
             Register::InMbox | Register::RunCntl | Register::Signal(_) => return None,
             // lv1's reset waits for R = 0, and no source gives the other bits
-            // after it.
-            Register::Status => (
-                u64::from(self.unit_spu_status(unit)? & SPU_STATUS_R),
-                u64::from(SPU_STATUS_R),
-            ),
+            // after it. The first start gives them. No source gives the stop
+            // code of an SPU that no stop-and-signal instruction stopped.
+            Register::Status => {
+                let status = self.unit_spu_status(unit)?;
+                let known = match (area.started, status & SPU_STATUS_P) {
+                    (false, _) => u64::from(SPU_STATUS_R),
+                    (true, 0) => STATUS_FLAGS,
+                    (true, _) => u64::MAX,
+                };
+                (u64::from(status) & known, known)
+            }
+            // [CBEA p:95 s:8.5.3] The register is undefined while the SPU runs.
             Register::Npc => (u64::from(self.unit_stop_registers(unit)?.npc), u64::MAX),
+            // The model does not hold the outbound mailbox for the kernel, so
+            // it does not give the count of a message that the SPU wrote.
             Register::MboxStat => {
                 let queued = self.mailbox_registry.get(MailboxId::new(unit.raw()))?.len();
                 let free = SPU_IN_MBOX_DEPTH.saturating_sub(queued as u32);
-                (u64::from(free) << 8, u64::MAX)
+                let outbound = self.registry.get(unit)?.out_mailboxes();
+                let written = outbound.is_some_and(|held| held.out_mbox.is_some());
+                let known = if written {
+                    !u64::from(SPU_MBOX_STAT_OUT_MBOX_COUNT)
+                } else {
+                    u64::MAX
+                };
+                (u64::from(free) << 8, known)
             }
             Register::Slb(register) => (area.slb.load(register)?, u64::MAX),
             Register::Proxy(register) => self.spu_proxy_word(area, register),
@@ -831,21 +865,29 @@ impl Runtime {
         }
     }
 
-    /// Records which SPUs a logical SPE holds, and unmaps the privilege 1
-    /// windows of each SPU that lv1 took back.
-    fn record_spus_taken_back(&mut self) {
+    /// Records which SPUs a logical SPE holds. Stops each SPU that lv1 took
+    /// back, and unmaps its privilege 1 windows.
+    pub(super) fn record_spus_taken_back(&mut self) {
         let spus: Vec<u64> = self.spu_areas.0.keys().copied().collect();
         for spu in spus {
             let holds = self.spu_is_held(spu);
-            let (mut taken_back, mut started) = (false, false);
-            if let Some(area) = self.spu_areas.0.get_mut(&spu) {
-                started = area.proxy.started;
-                taken_back = area.held && !holds && !area.released;
-                area.released |= taken_back;
-                area.held |= holds;
+            let Some(area) = self.spu_areas.0.get_mut(&spu) else {
+                continue;
+            };
+            let taken_back = area.held && !holds && !area.released;
+            area.released |= taken_back;
+            area.held |= holds;
+            let unit = area.unit;
+            if !taken_back {
+                continue;
             }
-            if taken_back && !started {
-                self.unmap_spu_privilege_1(spu);
+            self.unmap_spu_privilege_1(spu);
+            // lv1's reset leaves a stopped SPU.
+            if let Err(err) = self.request_unit_stop(unit) {
+                self.lv2_host.log_invariant_break(
+                    "runtime.spu_area_stop_refused",
+                    format_args!("physical SPU {spu} takes no stop request: {err}"),
+                );
             }
         }
     }
@@ -871,8 +913,15 @@ impl Runtime {
                 self.write_unit_in_mbox(unit, value as u32)?;
                 self.raise_spu_channel_events(spu, rose.then_some(SPU_RD_IN_MBOX));
             }
+            Ok(Register::RunCntl) if value == u64::from(SPU_RUN_CNTL_RUN_REQUEST) => {
+                self.start_spu(spu)?
+            }
             Ok(Register::RunCntl) => self.request_unit_stop(unit)?,
-            Ok(Register::Npc) => self.write_unit_npc(unit, value as u32)?,
+            // [CBEA p:95 s:8.5.3] A store while the SPU runs is ignored.
+            Ok(Register::Npc) => match self.write_unit_npc(unit, value as u32) {
+                Err(ProblemStateError::Running) => {}
+                landed => landed?,
+            },
             Ok(Register::Signal(register)) => {
                 self.land_spu_signal_store(spu, unit, register, value as u32)?;
             }
@@ -895,6 +944,16 @@ impl Runtime {
             Ok(Register::MfcControl) => {
                 if let Some(area) = self.spu_areas.0.get_mut(&spu) {
                     area.mfc = area.mfc.stored(value);
+                }
+                let halted = value & MFC_CNTL_DH != 0;
+                let target = self.registry.unit_mut(unit)?;
+                let deadline = target.event_deadline();
+                target.halt_decrementer(halted, self.time);
+                // The count of a wait for Tm stops here, so its deadline
+                // ends the wait only if the count passed 0 before the halt.
+                // [CBEA p:227 s:15.10] Dh keeps the decrementer halted until Dh is reset and the SPU writes SPU_WrDec.
+                if halted && deadline.is_some_and(|at| at > self.time) {
+                    self.timer_wakes.cancel_unit_event(unit);
                 }
             }
             Ok(Register::Config) => {

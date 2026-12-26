@@ -44,6 +44,9 @@ impl Lsa {
 pub(super) fn load_quad(state: &mut SpuState, rt: u8, lsa: Lsa) -> SpuStepOutcome {
     match ls_addr(state, lsa.resolve(state)) {
         Ok(a) => {
+            if let Some(byte) = state.unwritten_byte(a, 16) {
+                return SpuStepOutcome::Fault(SpuFault::UnwrittenLocalStore(byte));
+            }
             let mut quad = [0u8; 16];
             quad.copy_from_slice(&state.ls[a..a + 16]);
             state.set_reg(rt as usize, quad);
@@ -59,6 +62,7 @@ pub(super) fn store_quad(state: &mut SpuState, rt: u8, lsa: Lsa) -> SpuStepOutco
     match ls_addr(state, lsa.resolve(state)) {
         Ok(a) => {
             state.ls[a..a + 16].copy_from_slice(&state.regs[rt as usize]);
+            state.note_stored_quadword(a);
             SpuStepOutcome::Continue
         }
         Err(f) => SpuStepOutcome::Fault(f),

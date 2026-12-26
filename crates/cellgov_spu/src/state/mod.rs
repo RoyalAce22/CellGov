@@ -1,6 +1,7 @@
 //! SPU architectural state (registers, LS, PC, limit register, signal
 //! registers, channels, reservation, stopped state).
 
+mod area;
 mod channel;
 mod events;
 mod signal;

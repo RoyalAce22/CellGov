@@ -813,6 +813,33 @@ pub trait ExecutionUnit {
         let _ = inbound;
     }
 
+    /// Puts the unit behind the area of a physical SPU of a kernel run.
+    ///
+    /// Such an SPU stops by name where no source gives what it needs:
+    /// - a load or a fetch of a local-store byte that nothing wrote;
+    /// - an MFC command, whose address the MFC translates;
+    /// - a write to `SPU_WrDec` during the halt of [`Self::halt_decrementer`].
+    ///
+    /// A unit without a local store ignores the call.
+    fn enter_spu_area(&mut self) {}
+
+    /// Takes the ranges of the local store that the unit's own store
+    /// instructions wrote since the last call, in ascending order. Each
+    /// range is an address and a length.
+    ///
+    /// Only a unit behind an area records them; see
+    /// [`Self::enter_spu_area`].
+    fn drain_local_store_writes(&mut self) -> Vec<(u32, u32)> {
+        Vec::new()
+    }
+
+    /// Sets or clears the halt that `MFC_CNTL[Dh]` puts on the SPU
+    /// decrementer, at the guest tick `now`. A unit without an SPU
+    /// decrementer ignores the call.
+    fn halt_decrementer(&mut self, halted: bool, now: cellgov_time::GuestTicks) {
+        let _ = (halted, now);
+    }
+
     /// Set whether one signal-notification register ORs the data
     /// written into it (`true`) or overwrites its contents (`false`).
     ///

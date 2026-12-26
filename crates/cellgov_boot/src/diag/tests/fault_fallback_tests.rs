@@ -10,8 +10,9 @@ use cellgov_exec::{ExecutionStepResult, LocalDiagnostics, YieldReason};
 use cellgov_mem::GuestMemory;
 use cellgov_time::{Budget, InstructionCost};
 
-/// A class neither the PPU arms nor `cellgov_spu` names.
-const UNNAMED_CLASS: u32 = 0x000F_0000;
+/// A class neither the PPU arms nor `cellgov_spu` names, far above the
+/// classes that `cellgov_spu` assigns in order.
+const UNNAMED_CLASS: u32 = 0x00FF_0000;
 
 /// The SPU's local-store class; its constant is private to `cellgov_spu`.
 const SPU_LS_CLASS: u32 = 0x0002_0000;
@@ -35,7 +36,7 @@ fn an_unnamed_fault_renders_the_address_its_detail_half_truncated() {
         LocalDiagnostics::with_pc_ea(0x4, 0x3_FF00),
         UNNAMED_CLASS | 0xFF00,
     );
-    let want = "Guest(0x000fff00) at PC=0x00000004 (ea=0x0003ff00)";
+    let want = "Guest(0x00ffff00) at PC=0x00000004 (ea=0x0003ff00)";
     assert!(out.contains(want), "got {out}");
 }
 
@@ -52,7 +53,7 @@ fn an_unnamed_fault_renders_a_64_bit_address_whole() {
 fn an_unnamed_fault_without_an_address_names_none() {
     let out = render(LocalDiagnostics::with_pc(0x3_FFFC), UNNAMED_CLASS);
     assert!(
-        out.contains("Guest(0x000f0000) at PC=0x0003fffc"),
+        out.contains("Guest(0x00ff0000) at PC=0x0003fffc"),
         "got {out}"
     );
     assert!(!out.contains("(ea="), "got {out}");

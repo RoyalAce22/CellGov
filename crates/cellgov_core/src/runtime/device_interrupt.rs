@@ -65,7 +65,11 @@ impl Runtime {
 
     /// Applies `answer` as a hypercall's answer applies its writes, its
     /// woken threads and its signalled threads.
-    fn apply_device_answer(&mut self, source: UnitId, answer: &DeviceInterruptAnswer) {
+    pub(in crate::runtime) fn apply_device_answer(
+        &mut self,
+        source: UnitId,
+        answer: &DeviceInterruptAnswer,
+    ) {
         self.land_hypervisor_writes(AddressSpaceId::BOOT, source, &answer.effects);
         for resume in &answer.resumed {
             self.resume_paused_thread(resume);

@@ -112,6 +112,12 @@ pub struct SpuState {
     /// of a hashed lane adds that lane's change, so [`Self::state_hash`]
     /// reads it without a rehash.
     pub(super) acc: u128,
+    /// The record of an SPU behind the area of a physical SPU, or `None`
+    /// for an SPU of an LV2 thread or a Raw SPU.
+    ///
+    /// Excluded from [`Self::state_hash`]: the area's own state holds the
+    /// written bytes and the halt.
+    pub(super) area: Option<Box<super::area::AreaRecord>>,
 }
 
 impl SpuState {
@@ -143,6 +149,7 @@ impl SpuState {
             interrupts_enabled,
             srr0,
             acc,
+            area,
         } = self;
         ls.clone_from(source);
         Self {
@@ -158,6 +165,7 @@ impl SpuState {
             interrupts_enabled: *interrupts_enabled,
             srr0: *srr0,
             acc: *acc,
+            area: area.clone(),
         }
     }
 
@@ -186,6 +194,7 @@ impl SpuState {
             interrupts_enabled: false,
             srr0: 0,
             acc: crate::multilinear::KEYS[0],
+            area: None,
         };
         state.set_lslr(SPU_LSLR_FULL);
         state
@@ -369,6 +378,7 @@ impl SpuState {
             let at = self.ls_wrap(lsa.wrapping_add(i)) as usize;
             if let Some(slot) = self.ls.get_mut(at) {
                 *slot = byte;
+                self.note_written_byte(at);
             }
         }
     }
@@ -526,6 +536,7 @@ impl Clone for SpuState {
             interrupts_enabled,
             srr0,
             acc,
+            area,
         } = source;
         self.regs = RegBank(regs.0);
         self.ls.clone_from(ls);
@@ -539,6 +550,7 @@ impl Clone for SpuState {
         self.interrupts_enabled = *interrupts_enabled;
         self.srr0 = *srr0;
         self.acc = *acc;
+        self.area.clone_from(area);
     }
 }
 

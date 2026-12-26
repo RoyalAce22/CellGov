@@ -112,4 +112,21 @@ pub enum SpuFault {
     /// The address is the first owned byte of the line.
     #[error("SPU atomic command line holds the device-owned byte 0x{0:x}")]
     DeviceOwnedLine(u64),
+    /// A load or a fetch of an SPU behind the area of a physical SPU
+    /// reaches a local-store byte that nothing wrote. No source gives the
+    /// byte.
+    ///
+    /// The address is the first such byte.
+    #[error("no store wrote the SPU local store at 0x{0:05x}, and no source gives it")]
+    UnwrittenLocalStore(u32),
+    /// An MFC command of an SPU behind the area of a physical SPU. The
+    /// model does not translate its address.
+    ///
+    /// The variant carries the whole 32-bit word, class ids included.
+    #[error("CellGov does not translate the SPU's own MFC command word 0x{0:08x}")]
+    UntranslatedMfcCommand(u32),
+    /// A write of this count to `SPU_WrDec` while `MFC_CNTL[Dh]` halts the
+    /// decrementer. No source says whether the count loads.
+    #[error("SPU_WrDec of 0x{0:08x} while MFC_CNTL halts the decrementer")]
+    DecrementerHalted(u32),
 }

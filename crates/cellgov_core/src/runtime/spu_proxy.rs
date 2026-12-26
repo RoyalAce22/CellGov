@@ -8,9 +8,7 @@
 //! kernel run stops before the commit of that load.
 //!
 //! The model runs the get commands. A command with the `s` modifier starts
-//! the SPU after its transfer, and the unit does not run. From the
-//! completion of such a command, the model answers only the registers that
-//! a running SPU cannot change.
+//! the SPU when its transfer completes.
 //!
 //! CellGov declares the time of a proxy command: no source gives it. The
 //! chosen time is that of a command of the same size from the SPU's own
@@ -82,8 +80,6 @@ pub(super) struct ProxyCommands {
     /// `Prxy_QueryMask`, or `None` before the first store. No source gives
     /// the word that lv1's reset leaves.
     pub(super) query_mask: Option<u32>,
-    /// A command with the `s` modifier completed, so the SPU runs.
-    pub(super) started: bool,
 }
 
 impl ProxyCommands {
@@ -106,14 +102,6 @@ impl ProxyCommands {
             },
             _ => Empty,
         };
-    }
-}
-
-impl ProxyRegister {
-    /// Whether the model answers the register after the SPU started: the
-    /// SPU cannot change what the register gives.
-    pub(super) fn answers_after_start(self) -> bool {
-        matches!(self, Self::QueryMask | Self::TagStatus)
     }
 }
 
@@ -266,7 +254,7 @@ impl Runtime {
     }
 
     /// Shows the bytes that the completed get `c` put in the local store of
-    /// a physical SPU, and records the start of the SPU by an `s` command.
+    /// a physical SPU, and starts the SPU after an `s` command.
     pub(super) fn note_spu_area_get(&mut self, c: &DmaCompletion, bytes: &[u8]) {
         let holder = self.spu_areas.0.iter_mut();
         let Some((&spu, area)) = holder.into_iter().find(|(_, a)| a.unit == c.issuer()) else {
@@ -282,15 +270,17 @@ impl Runtime {
             .request()
             .command_word()
             .is_some_and(|word| starts_spu(MfcCmd::new(word)));
-        let first_start = starts && !area.proxy.started;
-        area.proxy.started |= starts;
         let shown = ByteRange::new(GuestAddr::new(area.at.area + start), into.length());
         if let Some(shown) = shown {
             self.host_write_spu_area(spu, HostWriter::DmaCompletion, shown, bytes);
         }
-        // A running SPU can change its interrupt status.
-        if first_start {
-            self.unmap_spu_privilege_1(spu);
+        if starts {
+            if let Err(err) = self.start_spu(spu) {
+                self.lv2_host.log_invariant_break(
+                    "runtime.spu_proxy_start_refused",
+                    format_args!("physical SPU {spu} takes no start: {err}"),
+                );
+            }
         }
         self.project_spu_area(spu);
     }

@@ -546,10 +546,18 @@ pub const SPU_OUT_MBOX_OFFSET: u32 = 0x04004;
 ///
 /// [CBEA p:100 s:8.6.3] SPU_Mbox_Stat is at offset x'04014' of the SPE's problem-state area.
 pub const SPU_MBOX_STAT_OFFSET: u32 = 0x04014;
+/// The bits of `SPU_Mbox_Stat` that count the outbound mailbox.
+///
+/// [CBEA p:100 s:8.6.3] Bits 24:31 count the messages in the outbound mailbox.
+pub const SPU_MBOX_STAT_OUT_MBOX_COUNT: u32 = 0xFF;
 /// `SPU_RunCntl`'s offset in an SPE's problem-state area.
 ///
 /// [CBEA p:92 s:8.5.1] SPU_RunCntl is at offset x'0401C' of the SPE's problem-state area.
 pub const SPU_RUN_CNTL_OFFSET: u32 = 0x0401C;
+/// The word of `SPU_RunCntl` that starts the SPU.
+///
+/// [CBEA p:92 s:8.5.1] 01 is the SPU run request.
+pub const SPU_RUN_CNTL_RUN_REQUEST: u32 = 0b01;
 /// `SPU_Status`'s offset in an SPE's problem-state area.
 ///
 /// [CBEA p:93 s:8.5.2] SPU_Status is at offset x'04024' of the SPE's problem-state area.

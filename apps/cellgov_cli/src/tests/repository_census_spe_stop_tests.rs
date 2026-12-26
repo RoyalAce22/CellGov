@@ -55,11 +55,11 @@ fn an_spe_area_stop_names_the_part_the_spu_and_each_address() {
         (
             0x4_401C,
             Some(0x8000_0000_0004_3D2C),
-            SpeAreaCause::Refused(SpuAreaRefusal::RunRequest(1)),
+            SpeAreaCause::Refused(SpuAreaRefusal::RunRequest(2)),
             "offset 0x401c of the problem state area",
             " at pc 0x8000000000043d2c",
-            "a store of 0x1 to SPU_RunCntl asks the SPU to run or to change its isolated \
-             state, which CellGov does not do",
+            "a store of 0x2 to SPU_RunCntl asks the SPU to change its isolated state, which \
+             CellGov does not do",
         ),
         (
             0x5_FFFC,

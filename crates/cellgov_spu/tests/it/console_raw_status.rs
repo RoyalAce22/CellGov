@@ -16,14 +16,14 @@ const PROBE: &str = "spu_raw_status";
 /// `tests/micro/spu/spu_raw_status/spu/main.S` as the SPU assembler encodes
 /// it (`spu-objdump` of the built image): `il $3,0x55`, `nop $127`,
 /// `stop 0x1234`, `stop 0x2222`.
-const PROGRAM: [u32; 4] = [0x4080_2a83, 0x4020_007f, 0x0000_1234, 0x0000_2222];
+pub(crate) const PROGRAM: [u32; 4] = [0x4080_2a83, 0x4020_007f, 0x0000_1234, 0x0000_2222];
 
 /// The interrupt classes the probe reads, in its order.
 const CLASSES: [u32; 3] = [raw_spu::CLASS_ERROR, 1, raw_spu::CLASS_APPLICATION];
 
 /// What the console reported: `SPU_Status`, `SPU_NPC`, and the status
 /// word of each class in [`CLASSES`].
-fn console() -> (u32, u32, [u64; 3]) {
+pub(crate) fn console() -> (u32, u32, [u64; 3]) {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));

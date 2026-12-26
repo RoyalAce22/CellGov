@@ -38,6 +38,11 @@ pub const INT_STAT_OFFSETS: [u64; 3] = [0x140, 0x148, 0x150];
 /// [CBEA p:274 s:21.7.1] Bit 62 is C, and bit 63 is A.
 pub const INT_STAT_MFC_ERROR: u64 = 0x3;
 
+/// The class 2 status bit H, set when the SPU stops at a halt instruction.
+///
+/// [CBEA p:276 s:21.7.3] Bit 61, H, is the SPU halt instruction trap status.
+pub const INT_STAT_HALT: u64 = 0x4;
+
 /// The interrupt class of the MFC's address translation, as an index into
 /// [`INT_STAT_OFFSETS`].
 ///

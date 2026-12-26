@@ -7,12 +7,12 @@
 )]
 
 use cellgov_core::{Runtime, SpuAreaRefusal};
+use cellgov_dma::{DmaDirection, DmaRequest};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::UnitStatus;
 use cellgov_ps3_abi::hw::spu::{
-    event, MFC_CMD, MFC_EAL, MFC_GET, MFC_LSA, MFC_SIZE, MFC_TAG_ID, MFC_WR_MSSYNC_REQ,
-    MFC_WR_TAG_UPDATE, SPU_WR_OUT_INTR_MBOX, SPU_WR_OUT_MBOX,
+    event, MfcTagId, MFC_WR_MSSYNC_REQ, MFC_WR_TAG_UPDATE, SPU_WR_OUT_INTR_MBOX, SPU_WR_OUT_MBOX,
 };
 
 use crate::asm::wrch;
@@ -43,8 +43,24 @@ fn load(at: u64) -> Effect {
     }
 }
 
+/// Queues a get of 16 bytes for the MFC of `spu`.
+fn get_of(spu: UnitId) -> Effect {
+    let (source, into) = (range(0x100, 16), range(0x800, 16));
+    let request = DmaRequest::new(DmaDirection::Get, source, into, spu).unwrap();
+    Effect::DmaEnqueue {
+        request: request.with_tag_id(MfcTagId::new(1).unwrap()),
+        payload: None,
+    }
+}
+
 /// Starts the stopped `spu` and steps it alone until it cannot run.
+///
+/// The test put the program in the local store before the area opened, so
+/// this call stores each byte again as another unit does.
 fn run_spu(rt: &mut Runtime, spu: UnitId) {
+    let local_store = state(rt, spu).ls.clone();
+    let (_, unit) = rt.units_mut().find(|(id, _)| *id == spu).unwrap();
+    unit.land_local_store(0, &local_store).unwrap();
     rt.set_unit_status_override(ACCESSOR, UnitStatus::Blocked);
     rt.restart_unit(spu).unwrap();
     for _ in 0..50 {
@@ -97,40 +113,28 @@ fn a_store_of_the_pending_events_ends_each_event_until_its_count_rises_again() {
 /// [CBEA p:150 s:9.11.1] [CBEA p:161 s:9.12.6] [CBEA p:162 s:9.12.7] the count that changes from 0 sets the event of its channel.
 #[test]
 fn a_count_store_that_frees_a_channel_wakes_the_waiting_unit_and_raises_the_event() {
-    let writes = |channel| vec![wrch(channel, 3), wrch(channel, 3), 0];
-    // The get is outstanding while the SPU waits on the second request.
-    let mut requests = vec![
-        wrch(MFC_LSA, 10),
-        wrch(MFC_EAL, 11),
-        wrch(MFC_SIZE, 12),
-        wrch(MFC_TAG_ID, 13),
-        wrch(MFC_CMD, 14),
-    ];
-    requests.extend(writes(MFC_WR_MSSYNC_REQ));
     let cases = [
-        (MFC_WR_MSSYNC_REQ, requests, event::MS),
-        (SPU_WR_OUT_MBOX, writes(SPU_WR_OUT_MBOX), event::LE),
-        (
-            SPU_WR_OUT_INTR_MBOX,
-            writes(SPU_WR_OUT_INTR_MBOX),
-            event::ME,
-        ),
+        (MFC_WR_MSSYNC_REQ, event::MS),
+        (SPU_WR_OUT_MBOX, event::LE),
+        (SPU_WR_OUT_INTR_MBOX, event::ME),
     ];
-    let registers = [(10, 0x800), (11, 0x100), (12, 16), (13, 1), (14, MFC_GET)];
-    for (channel, program, raised) in cases {
+    for (channel, raised) in cases {
         // A new SPU has Le pending. The store of the pending events clears it.
+        // The get is outstanding while the SPU waits on the second write.
         let effects = vec![
             select(0),
             doubleword(DATA, 0),
             select(channel),
+            get_of(UnitId::new(1)),
             doubleword(COUNT, 1),
         ];
+        let program = [wrch(channel, 3), wrch(channel, 3), 0];
         let (mut rt, spu) = runtime_with(effects, |id| {
-            let mut unit = loaded_spu(id, &program, &registers);
+            let mut unit = loaded_spu(id, &program, &[]);
             unit.state_mut().channels.out_intr_mbox_connected = true;
             unit
         });
-        commit(&mut rt, 3);
+        commit(&mut rt, 4);
         run_spu(&mut rt, spu);
         let mut store = rt.step().unwrap();
         let seen = |rt: &Runtime| {
