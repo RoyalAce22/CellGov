@@ -1,5 +1,6 @@
 use super::hypercall_ctr_copy_tests::{call, mtctr};
 use super::hypercall_ctr_decrement_tests::{window, SC, VECTOR};
+use super::hypercall_ctr_memory_copy_tests::lq;
 use super::hypercall_ctr_virtual_tests::{bctr, OUTSIDE};
 use super::hypercall_entry_tests::{code, ordinals, pointers, word, Segment};
 use super::hypercall_tests::li;
@@ -57,6 +58,8 @@ pub(super) fn mtlr(rs: u8) -> u32 {
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
 /// [PPC-Book1 p:52 s:3.3.8] `add` places the sum of RA and RB into RT.
+/// [CBE-Handbook p:738 s:A.2.3.2] The optional Book III words that the PPE implements are `tlbie`, `tlbiel`, `tlbsync` and `mtmsr`.
+/// [PPC-Book3 p:92 s:8.4] `lq` is an optional word that loads the quadword at EA into RT and RT+1.
 #[test]
 fn a_return_to_a_stepped_copy_of_lr_leaves_every_site_unresolved() {
     let add = word(PpuInstruction::Add {
@@ -66,8 +69,16 @@ fn a_return_to_a_stepped_copy_of_lr_leaves_every_site_unresolved() {
         oe: false,
         rc: false,
     });
-    let routine = [mflr(0), li(12, 4), add, mtlr(0), PPC_BLR];
-    assert_eq!(ordinals_with_routine(&routine), [(SC, None)]);
+    // The error handler of the `lq` need not emulate it, so r0 can keep the
+    // stepped copy.
+    let routines = [
+        vec![mflr(0), li(12, 4), add, mtlr(0), PPC_BLR],
+        vec![mflr(0), li(12, 4), add, lq(0, 4, 0), mtlr(0), PPC_BLR],
+    ];
+    for routine in routines {
+        let sites = ordinals_with_routine(&routine);
+        assert_eq!(sites, [(SC, None)], "{routine:08x?}");
+    }
 }
 
 /// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA, or to 0 when RA is 0.

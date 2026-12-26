@@ -1,4 +1,5 @@
 use super::hypercall_ctr_decrement_tests::{bc, into_window, quiet, window, QUIET_SC, SC, VECTOR};
+use super::hypercall_ctr_memory_copy_tests::lq;
 use super::hypercall_ctr_virtual_tests::{bctr, build, sites, LOADER, NO_ENTRY, OUTSIDE};
 use super::hypercall_entry_tests::{code, ordinals, pointers, word, Segment};
 use super::hypercall_tests::{li, NOP};
@@ -231,10 +232,11 @@ fn a_copy_of_ctr_after_a_call_that_crosses_a_divide_by_zero_leaves_every_site_un
 /// `lq r3,0(r3)`, an `lq` with RT = RA.
 const ILLEGAL_LQ_R3: u32 = 0xE063_0000;
 
-/// [PPC-Book3 p:92 s:8.4] An `lq` with RT = RA invokes the illegal instruction error handler.
+/// [PPC-Book3 p:92 s:8.4] `lq` is an optional word, and an `lq` with RT = RA invokes the illegal instruction error handler.
+/// [CBE-Handbook p:738 s:A.2.3.2] The optional Book III words that the PPE implements are `tlbie`, `tlbiel`, `tlbsync` and `mtmsr`.
 /// [CBE-Handbook p:739 s:A.2.4.1] An attempt to execute `popcntb` causes an illegal instruction exception.
 #[test]
-fn a_copy_of_ctr_after_a_call_that_crosses_an_illegal_word_leaves_every_site_unresolved() {
+fn a_copy_of_ctr_after_a_call_that_crosses_a_word_the_ppe_refuses_leaves_every_site_unresolved() {
     // The error handler of each word need not emulate it, so r3 can still
     // hold the copy.
     assert!(matches!(
@@ -242,11 +244,13 @@ fn a_copy_of_ctr_after_a_call_that_crosses_an_illegal_word_leaves_every_site_unr
         Ok(PpuInstruction::PpeIllegal { .. })
     ));
     let words = [
-        ("an lq with RT = RA", ILLEGAL_LQ_R3),
         ("a popcntb", word(PpuInstruction::Popcntb { ra: 3, rs: 4 })),
+        ("an lq into r2 and r3", lq(2, 4, 0)),
+        ("an lq into r3 and r4", lq(3, 4, 0)),
+        ("an lq with RT = RA", ILLEGAL_LQ_R3),
     ];
-    for (name, illegal) in words {
-        let between = [call(), mfctr(3), illegal, mtctr(3)];
+    for (name, refused) in words {
+        let between = [call(), mfctr(3), refused, mtctr(3)];
         assert_eq!(
             sites(vec![copy_stub(&between)]),
             [(SC, None), (QUIET_SC, None)],

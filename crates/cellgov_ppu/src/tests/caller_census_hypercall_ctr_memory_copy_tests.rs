@@ -132,8 +132,8 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
     // A frame pointer near its reach limit stores the copy beyond r1's
     // displacement range. Moving r1 then leaves the copy in place.
     // Without a reservation, the store conditional leaves the copy in its slot.
-    // The PPE handler need not emulate `stq` or `popcntb`. The `lq` case uses its first
-    // loaded doubleword as a store address.
+    // The PPE handler need not emulate `lq`, `stq` or `popcntb`. The `lq` of a frame pointer
+    // uses its first loaded doubleword as a store address.
     let stfdx = word(PpuInstruction::Stfdx {
         frs: 1,
         ra: 1,
@@ -161,7 +161,7 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
     });
     type Row = (&'static str, Vec<u32>, [(u64, Option<u16>); 2]);
     let popcntb = |ra| word(PpuInstruction::Popcntb { ra, rs: 4 });
-    let rows: [Row; 34] = [
+    let rows: [Row; 36] = [
         (
             "a back chain load of r1",
             vec![stdu(1, 1, -112), std(0, 1, 128), ld(1, 1, 0), ld(0, 1, 16)],
@@ -252,6 +252,16 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
             UNRESOLVED,
         ),
         (
+            "a quadword load into a frame pointer that stores",
+            vec![mr(30, 1), lq(30, 4, 0), std(0, 30, 16), ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "a quadword load into r1 and another slot",
+            vec![std(0, 1, 24), lq(1, 4, 0), ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
             "a quadword load of a frame pointer into its first GPR",
             vec![
                 addi(9, 1, 32),
@@ -264,7 +274,7 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
         ),
         (
             "a quadword load of the copy",
-            vec![std(0, 1, 16), lq(0, 1, 16)],
+            vec![std(0, 1, 16), ld(0, 9, 0), lq(0, 1, 16)],
             UNRESOLVED,
         ),
         (

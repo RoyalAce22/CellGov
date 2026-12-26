@@ -167,15 +167,23 @@ pub(super) struct StackRefs {
     unplaced_slot: bool,
 }
 
-/// Whether `decoded` is a word that the PPE does not implement, whose
-/// error handler can emulate its write of r1 or leave r1 unchanged.
+/// Whether `decoded` is an `lq` or a `popcntb` whose error handler can
+/// emulate its write of r1 or leave r1 unchanged.
 ///
-/// Only `popcntb` counts. An illegal word that decode does not name keeps
-/// r1, as an `sc` does.
+/// The PPE does not implement `popcntb`, and the Handbook does not name
+/// `lq` among the optional words that the PPE implements. A word that
+/// decode gives as illegal, such as an `lq` with RT = RA, keeps r1, as an
+/// `sc` does.
 ///
+/// [CBE-Handbook p:738 s:A.2.3.2] The optional Book III words that the PPE implements are `tlbie`, `tlbiel`, `tlbsync` and `mtmsr`.
 /// [CBE-Handbook p:739 s:A.2.4.1] An attempt to execute `popcntb` causes an illegal instruction exception.
+/// [PPC-Book3 p:71 s:5.5.9] An optional instruction that the implementation does not provide causes an illegal instruction interrupt.
+/// [PPC-Book3 p:92 s:8.4] `lq` is an optional word that loads the quadword at EA into RT and RT+1.
 pub(super) fn handler_can_write_r1(decoded: &PpuInstruction) -> bool {
-    matches!(decoded, PpuInstruction::Popcntb { ra: 1, .. })
+    matches!(
+        decoded,
+        PpuInstruction::PpePrivileged { .. } | PpuInstruction::Popcntb { .. }
+    ) && written_gprs(decoded) & !surely_written_gprs(decoded) & gpr_bit(1) != 0
 }
 
 /// The most doublewords that a state keeps by their offset.

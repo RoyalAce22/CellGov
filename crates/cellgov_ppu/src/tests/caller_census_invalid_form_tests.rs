@@ -8,6 +8,7 @@ use super::hypercall_constant_join_tests::{
 };
 use super::hypercall_ctr_copy_tests::{call, copy_stub, mfctr, mtctr};
 use super::hypercall_ctr_decrement_tests::{QUIET_SC, SC, VECTOR};
+use super::hypercall_ctr_memory_copy_tests::lq;
 use super::hypercall_ctr_virtual_tests::{build, sites};
 use super::hypercall_entry_tests::word;
 use super::hypercall_join_drop_tests::RAISED_LIMIT;
@@ -92,12 +93,27 @@ fn a_valid_floating_point_load_or_store_with_update_surely_writes_ra() {
     assert_eq!(surely_written_gprs(&decoded(stwu)), mask(&[4]));
 }
 
+mod privileged_word {
+    use super::super::hypercall_unfollowed_write_tests::mfmsr;
+    use super::*;
+
+    /// [PPC-Book3 p:23 s:3.4] `mfmsr` places the MSR into RT.
+    #[test]
+    fn an_mfmsr_surely_writes_rt() {
+        let decoded = crate::decode::decode(mfmsr(5)).expect("the word decodes");
+        assert!(matches!(decoded, PpuInstruction::PpePrivileged { .. }));
+        assert_eq!(surely_written_gprs(&decoded), mask(&[5]));
+    }
+}
+
 /// [PPC-Book1 p:48 s:3.3.6] `lswx` loads the number of bytes that XER\[57:63\] gives, and with a count of 0 the contents of RT are undefined.
 /// [PPC-Book1 p:58] For `divd` and `divw`, a divisor of 0 or a quotient that overflows leaves the contents of RT undefined.
 /// [PPC-Book1 p:59] For `divdu` and `divwu`, a divisor of 0 leaves the contents of RT undefined.
+/// [CBE-Handbook p:738 s:A.2.3.2] The optional Book III words that the PPE implements are `tlbie`, `tlbiel`, `tlbsync` and `mtmsr`.
 /// [CBE-Handbook p:739 s:A.2.4.1] An attempt to execute `popcntb` causes an illegal instruction exception.
+/// [PPC-Book3 p:92 s:8.4] `lq` is an optional word.
 #[test]
-fn an_sc_an_lswx_a_divide_or_a_popcntb_surely_writes_no_gpr() {
+fn an_sc_an_lswx_a_divide_a_popcntb_or_an_lq_surely_writes_no_gpr() {
     let (rt, ra, rb, oe, rc) = (3, 4, 5, false, false);
     let words = [
         PpuInstruction::Divd { rt, ra, rb, oe, rc },
@@ -106,6 +122,7 @@ fn an_sc_an_lswx_a_divide_or_a_popcntb_surely_writes_no_gpr() {
         PpuInstruction::Divwu { rt, ra, rb, oe, rc },
         PpuInstruction::Lswx { rt, ra, rb },
         PpuInstruction::Popcntb { ra: 3, rs: 4 },
+        PpuInstruction::PpePrivileged { raw: lq(3, 4, 0) },
         PpuInstruction::Sc { lev: 0 },
     ];
     for instruction in words {
@@ -210,11 +227,15 @@ fn a_bctr_of_a_valid_lwzu_over_an_mflr_copy_of_a_lost_lr_keeps_the_sites_resolve
     assert_eq!(join_sites(VECTOR, &words), WINDOW_RESOLVED);
 }
 
+/// [CBE-Handbook p:738 s:A.2.3.2] The optional Book III words that the PPE implements are `tlbie`, `tlbiel`, `tlbsync` and `mtmsr`.
 /// [CBE-Handbook p:739 s:A.2.4.1] An attempt to execute `popcntb` causes an illegal instruction exception.
+/// [PPC-Book3 p:92 s:8.4] `lq` is an optional word.
 #[test]
-fn a_bctr_of_an_mflr_copy_of_a_lost_lr_across_an_sc_or_a_popcntb_leaves_every_site_unresolved() {
+fn a_bctr_of_an_mflr_copy_of_a_lost_lr_across_an_sc_a_popcntb_or_an_lq_leaves_every_site_unresolved(
+) {
     let crossed = [
         PpuInstruction::Popcntb { ra: 5, rs: 4 },
+        PpuInstruction::PpePrivileged { raw: lq(5, 4, 0) },
         PpuInstruction::Sc { lev: 0 },
     ];
     for instruction in crossed {

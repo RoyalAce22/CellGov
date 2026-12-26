@@ -392,6 +392,7 @@ hw.ppu.lha_cache_inhibited	none	none	none	document	current	none	An `lha` on cach
 hw.ppu.lq.1	none	none	none	document	current	none	`lq` is a privileged DQ-form instruction, and RT = RA is an invalid form.
 hw.ppu.lq.2	none	none	none	capture	current	none	On the reference console, an `lq` in problem state ends the process.
 hw.ppu.lq.3	none	none	none	capture	current	none	On the reference console, an `lq` with RT = RA in problem state ends the process.
+hw.ppu.lq.optional	none	none	none	document	current	none	`lq` is an optional instruction, and the CBE Handbook does not name it among the optional Book III instructions that the PPE implements.
 hw.ppu.lwarx_cache_inhibited	none	none	none	document	current	none	A `lwarx` on caching-inhibited storage raises an alignment interrupt.
 hw.ppu.mftb_time_base_registers	none	none	none	document	current	none	mftb names the time base as TBR 268 and its upper half as TBR 269.
 hw.ppu.popcntb.kept_registers	none	none	none	capture	current	none	On the reference console, a `popcntb` in problem state takes the illegal-instruction interrupt at its own address, and RA and RS keep their values there.

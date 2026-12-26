@@ -449,6 +449,8 @@ hw.ppu.lha_cache_inhibited	[CBE-Handbook p:253 s:9.5.8]
 hw.ppu.lq.1	[PPC-Book3 p:92 s:8.4]
 hw.ppu.lq.2	`ppu_may_trap_lq`
 hw.ppu.lq.3	`ppu_may_trap_lq_rt_ra`
+hw.ppu.lq.optional	[CBE-Handbook p:738 s:A.2.3.2]
+hw.ppu.lq.optional	[PPC-Book3 p:92 s:8.4]
 hw.ppu.lwarx_cache_inhibited	[CBE-Handbook p:253 s:9.5.8]
 hw.ppu.mftb_time_base_registers	[PPC-Book2 p:30 s:4.1]
 hw.ppu.popcntb.kept_registers	`ppu_popcntb_kept_registers`

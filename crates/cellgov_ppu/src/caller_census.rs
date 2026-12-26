@@ -851,21 +851,26 @@ pub(crate) fn written_gprs(decoded: &PpuInstruction) -> u32 {
 ///   count in XER is 0;
 /// - a divide, which leaves RT undefined when its divisor is 0 or its
 ///   quotient overflows;
-/// - `popcntb` or another illegal word, whose error handler need not
-///   emulate it;
+/// - `popcntb` or an illegal word, which the PPE does not implement and
+///   whose error handler need not emulate it;
+/// - `lq`, which the Handbook does not name among the optional words that
+///   the PPE implements, so the same error handler can take it;
 /// - a fused pair, which decode does not produce.
 ///
 /// An invalid form of a load or a store also takes the illegal-instruction
 /// program interrupt. Its mask holds only the GPRs that the PPE loads
 /// before it takes the interrupt.
 ///
-/// Facts: `hw.ppu.popcntb.kept_registers`.
+/// Facts: `hw.ppu.lq.optional`, `hw.ppu.popcntb.kept_registers`.
 ///
 /// [PPC-Book1 p:48 s:3.3.6] `lswx` loads the number of bytes that XER\[57:63\] gives, and with a count of 0 the contents of RT are undefined.
 /// [PPC-Book1 p:58] For `divd` and `divw`, a divisor of 0 or a quotient that overflows leaves the contents of RT undefined.
 /// [PPC-Book1 p:59] For `divdu` and `divwu`, a divisor of 0 leaves the contents of RT undefined.
 /// [CBE-Handbook p:254 s:9.5.9] For an invalid form whose RA is in the range, the PPE completes the loads up to the collision and takes the interrupt there.
+/// [CBE-Handbook p:738 s:A.2.3.2] The optional Book III words that the PPE implements are `tlbie`, `tlbiel`, `tlbsync` and `mtmsr`.
 /// [CBE-Handbook p:739 s:A.2.4.1] An attempt to execute `popcntb` causes an illegal instruction exception.
+/// [PPC-Book3 p:71 s:5.5.9] An optional instruction that the implementation does not provide causes an illegal instruction interrupt.
+/// [PPC-Book3 p:92 s:8.4] `lq` is an optional word.
 pub(crate) fn surely_written_gprs(decoded: &PpuInstruction) -> u32 {
     use PpuInstruction as I;
     match *decoded {
@@ -878,6 +883,7 @@ pub(crate) fn surely_written_gprs(decoded: &PpuInstruction) -> u32 {
         | I::Popcntb { .. }
         | I::PpeIllegal { .. }
         | I::Fused(_) => 0,
+        I::PpePrivileged { raw } if raw >> 26 == LQ_PRIMARY => 0,
         _ => match crate::exec::invalid_form(decoded) {
             Some(form) => loaded_before_collision(decoded, form),
             None => written_gprs(decoded),
@@ -910,10 +916,15 @@ fn privileged_written_gprs(raw: u32) -> u32 {
     let rt = ((raw >> 21) & 0x1f) as u8;
     match (raw >> 26, (raw >> 1) & 0x3ff) {
         (31, 83 | 339 | 851 | 915) => gpr_run(rt, 1),
-        (56, _) => gpr_run(rt, 2),
+        (LQ_PRIMARY, _) => gpr_run(rt, 2),
         _ => 0,
     }
 }
+
+/// The primary opcode of `lq`.
+///
+/// [PPC-Book3 p:92 s:8.4] `lq` is a DQ-form word with primary opcode 56.
+const LQ_PRIMARY: u32 = 56;
 
 /// The mask of `count` GPRs from `first` up, with GPR 0 after GPR 31.
 fn gpr_run(first: u8, count: u32) -> u32 {
