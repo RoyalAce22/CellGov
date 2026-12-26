@@ -1106,7 +1106,9 @@ const WALK_LIMIT: usize = 64;
 /// - the Interrupt Threshold Control field holds a valid value;
 /// - the Frame List Size field does not hold the reserved value 11b;
 /// - the Park Mode Count is not 0 while the store sets Park Mode Enable;
-/// - the store leaves Periodic Schedule Enable at 0;
+/// - the store holds a 0 Periodic Schedule Enable;
+/// - the store may write each schedule enable bit
+///   ([`schedule_enable_allowed`]);
 /// - when the store sets Asynchronous Schedule Enable, each queue head of
 ///   the schedule is idle ([`async_schedule_idle`]), and the walk record
 ///   holds each word that the walk read ([`record_walk`]).
@@ -1164,6 +1166,8 @@ fn store_start(
         && store.value & USBCMD_FLS_BITS != USBCMD_FLS_BITS
         && !(parks && park_count == 0)
         && store.value & USBCMD_PSE == 0
+        && schedule_enable_allowed(cmd, status, store.value, USBCMD_PSE, USBSTS_PSS)
+        && schedule_enable_allowed(cmd, status, store.value, USBCMD_ASE, USBSTS_ASS)
         && (!enables_async || async_schedule_idle(words[ASYNC], memory));
     if !accepted {
         return false;
@@ -1190,6 +1194,28 @@ fn store_start(
         known: (status.known & !running) | USBSTS_HCHALTED,
     };
     true
+}
+
+/// Whether software may store `value` to USBCMD, for the schedule whose
+/// enable bit is `enable` and whose USBSTS bit is `running`.
+///
+/// The enable bit must be known in `cmd`. One of these must also hold:
+/// - the store keeps the enable bit;
+/// - the `running` bit is known in `status` and equal to the enable bit.
+///
+/// [EHCI p:71 s:4.8] Software must not change Asynchronous Schedule Enable unless it equals Asynchronous Schedule Status.
+/// [EHCI p:66 s:4.6] Software must not change Periodic Schedule Enable unless it equals Periodic Schedule Status.
+fn schedule_enable_allowed(
+    cmd: RegisterWord,
+    status: RegisterWord,
+    value: u32,
+    enable: u32,
+    running: u32,
+) -> bool {
+    let enabled = cmd.value & enable != 0;
+    let keeps = (value & enable != 0) == enabled;
+    let settled = status.known & running != 0 && (status.value & running != 0) == enabled;
+    cmd.known & enable != 0 && (keeps || settled)
 }
 
 /// Whether the asynchronous schedule at ASYNCLISTADDR holds only idle

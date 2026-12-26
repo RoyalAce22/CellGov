@@ -128,6 +128,18 @@ fn a_start_with_no_schedule_enabled_reads_no_memory() {
             known: !0x0000_0008,
         }
     );
+    // A store that keeps a schedule enable bit needs no status of that
+    // schedule.
+    let mut words = reset_words();
+    words[STS].known &= !0xC000;
+    let words = start(words, &mem, 0x0008_0001).expect("a kept enable bit needs no status");
+    assert_eq!(
+        words[STS],
+        RegisterWord {
+            value: 0,
+            known: !0x0000_C008,
+        }
+    );
 }
 
 #[test]
@@ -176,36 +188,73 @@ fn a_list_of_more_queue_heads_than_the_walk_reads_refuses_the_start() {
 
 #[test]
 fn a_start_store_outside_the_modelled_start_is_refused() {
-    let mut running = reset_words();
-    running[CMD] = RegisterWord::known(0x0008_0001);
-    let mut unhalted = reset_words();
-    unhalted[STS] = RegisterWord::UNKNOWN;
-    let mut run_stop_unknown = reset_words();
-    run_stop_unknown[CMD].known &= !0x1;
-    let cases = [
-        ("periodic schedule", reset_words(), KERNEL_START | 0x10),
-        ("already running", running, KERNEL_START),
-        ("run stop unknown", run_stop_unknown, KERNEL_START),
-        ("halted unknown", unhalted, KERNEL_START),
+    type Change = fn(&mut [RegisterWord; WORDS]);
+    let cases: [(&str, Change, u32); 14] = [
+        (
+            "asynchronous disable with an unknown status",
+            start_and_stop,
+            KERNEL_START & !0x20,
+        ),
+        (
+            "asynchronous enable with an unknown enable bit",
+            |w| w[CMD].known &= !0x20,
+            KERNEL_START,
+        ),
+        (
+            "asynchronous enable with a status of 1",
+            |w| w[STS].value |= 0x8000,
+            KERNEL_START,
+        ),
+        (
+            "asynchronous enable with an unknown status",
+            |w| w[STS].known &= !0x8000,
+            KERNEL_START,
+        ),
+        (
+            "periodic disable with an unknown status",
+            |w| {
+                w[CMD].value |= 0x10;
+                w[STS].known &= !0x4000;
+            },
+            KERNEL_START,
+        ),
+        ("periodic schedule", |_| (), KERNEL_START | 0x10),
+        (
+            "already running",
+            |w| w[CMD] = RegisterWord::known(0x0008_0001),
+            KERNEL_START,
+        ),
+        ("run stop unknown", |w| w[CMD].known &= !0x1, KERNEL_START),
+        ("halted unknown", |w| w[STS].known &= !0x1000, KERNEL_START),
         (
             "invalid threshold",
-            reset_words(),
+            |_| (),
             (KERNEL_START & !0x00FF_0000) | 0x0003_0000,
         ),
-        ("park count 0", reset_words(), KERNEL_START & !0x300),
-        ("reset with start", reset_words(), KERNEL_START | 0x2),
-        ("doorbell", reset_words(), KERNEL_START | 0x40),
-        (
-            "reserved frame list size",
-            reset_words(),
-            KERNEL_START | 0xC,
-        ),
+        ("park count 0", |_| (), KERNEL_START & !0x300),
+        ("reset with start", |_| (), KERNEL_START | 0x2),
+        ("doorbell", |_| (), KERNEL_START | 0x40),
+        ("reserved frame list size", |_| (), KERNEL_START | 0xC),
     ];
-    assert_eq!(cases.len(), 9);
     let mem = ring(4);
-    for (what, words, value) in cases {
+    for (what, change, value) in cases {
+        let mut words = reset_words();
+        change(&mut words);
         assert_eq!(start(words, &mem, value), None, "{what}");
     }
+}
+
+/// Starts the controller with the asynchronous schedule enabled, then
+/// stops it with a store that passes back the unknown park bits.
+fn start_and_stop(words: &mut [RegisterWord; WORDS]) {
+    let mem = ring(4);
+    *words = start(*words, &mem, KERNEL_START).expect("the start lands");
+    let stop = RegisterStore {
+        value: KERNEL_START & !0xB01,
+        own: !0xB00,
+    };
+    let memory = test_memory(&mem);
+    assert!(apply_store("4.93", &[], &[], words, CMD, stop, memory));
 }
 
 #[test]
