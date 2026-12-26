@@ -1,5 +1,5 @@
 use super::super::rx_dma::{self, start_rx_dma, stop_rx_dma};
-use super::super::tx_dma::{self, start_tx_dma};
+use super::super::tx_dma::{self, start_tx_dma, stop_tx_dma};
 use super::super::NetworkChange;
 use super::*;
 use crate::answer::HypercallRefusal;
@@ -9,7 +9,7 @@ use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, DmaWindow, DmaWindowChange, GuestAddr, PageSize, Region};
 use cellgov_ps3_abi::lv1::call::{
     ALLOCATE_DEVICE_DMA_REGION, CLOSE_DEVICE, MAP_DEVICE_DMA_REGION, NET_START_RX_DMA,
-    NET_START_TX_DMA, NET_STOP_RX_DMA, OPEN_DEVICE,
+    NET_START_TX_DMA, NET_STOP_RX_DMA, NET_STOP_TX_DMA, OPEN_DEVICE,
 };
 use cellgov_ps3_abi::lv1::device_bus::{
     GAME_OS_DMA_MAPPINGS, GAME_OS_DMA_MAP_FLAGS, GAME_OS_DMA_REGIONS,
@@ -78,6 +78,33 @@ const RX: Start = Start {
 
 const STARTS: [Start; 2] = [TX, RX];
 
+/// One direction's stop call.
+struct Stop {
+    number: u64,
+    handler:
+        fn(&HypercallRequest, Option<&str>, &DeviceBusState, &NetworkState) -> HypercallDisposition,
+    stopped: NetworkChange,
+    unread_firmware: UnmodelledError,
+    not_open: UnmodelledError,
+}
+
+const STOPS: [Stop; 2] = [
+    Stop {
+        number: NET_STOP_TX_DMA,
+        handler: stop_tx_dma,
+        stopped: NetworkChange::TxDmaStopped,
+        unread_firmware: tx_dma::STOP_UNREAD_FIRMWARE,
+        not_open: tx_dma::STOP_DEVICE_NOT_OPEN,
+    },
+    Stop {
+        number: NET_STOP_RX_DMA,
+        handler: stop_rx_dma,
+        stopped: NetworkChange::RxDmaStopped,
+        unread_firmware: rx_dma::STOP_UNREAD_FIRMWARE,
+        not_open: rx_dma::STOP_DEVICE_NOT_OPEN,
+    },
+];
+
 impl Start {
     fn request(&self, r5: u64, r6: u64) -> HypercallRequest {
         request(self.number, 1, 0, r5, r6)
@@ -113,14 +140,6 @@ fn request(number: u64, bus: u64, device: u64, r5: u64, r6: u64) -> HypercallReq
         problem_state: false,
         tick: GuestTicks::new(40_000),
         time_base: 0,
-    }
-}
-
-/// `call` as a call of 190.
-fn stop_request(call: &HypercallRequest) -> HypercallRequest {
-    HypercallRequest {
-        number: NET_STOP_RX_DMA,
-        ..*call
     }
 }
 
@@ -176,8 +195,13 @@ fn network(changes: &[NetworkChange]) -> NetworkState {
     network
 }
 
-fn running() -> NetworkState {
-    network(&[NetworkChange::RxDmaStarted(DESCRIPTOR as u32)])
+/// Both DMA running, with a queued transmit start.
+fn busy() -> NetworkState {
+    network(&[
+        NetworkChange::RxDmaStarted(DESCRIPTOR as u32),
+        NetworkChange::TxDmaStarted(DESCRIPTOR as u32),
+        NetworkChange::TxDmaQueued(NEXT),
+    ])
 }
 
 fn answered(r3: u64) -> HypercallDisposition {
@@ -293,6 +317,8 @@ fn a_descriptor_that_is_unaligned_unmapped_or_not_device_owned_is_a_refusal() {
 
 /// - [OFW-4.93 lv1 a:0x307530-0x307544] of 187 runs before
 ///   [OFW-4.93 lv1 a:0x307584-0x307590], the state word check.
+/// - [OFW-4.93 lv1 a:0x3070B8-0x3070CC] of 188 runs before
+///   [OFW-4.93 lv1 a:0x30710C-0x307118].
 /// - [OFW-4.93 lv1 a:0x308864-0x308878] of 189 runs before
 ///   [OFW-4.93 lv1 a:0x3088BC].
 /// - [OFW-4.93 lv1 a:0x308650-0x308664] of 190 runs before
@@ -319,12 +345,15 @@ fn each_failed_device_check_gets_its_marked_status_before_the_open_check() {
                     start.number
                 );
             }
-            let call = request(NET_STOP_RX_DMA, bus, device, DESCRIPTOR, 1);
-            assert_eq!(
-                stop_rx_dma(&call, Some("4.93"), &devices, &running()),
-                answered(r3),
-                "stop: bus {bus:#x} device {device:#x}"
-            );
+            for stop in STOPS {
+                let call = request(stop.number, bus, device, DESCRIPTOR, 1);
+                assert_eq!(
+                    (stop.handler)(&call, Some("4.93"), &devices, &busy()),
+                    answered(r3),
+                    "{}: bus {bus:#x} device {device:#x}",
+                    stop.number
+                );
+            }
         }
     }
 }
@@ -335,11 +364,6 @@ fn each_failed_device_check_gets_its_marked_status_before_the_open_check() {
 ///   [OFW-4.93 lv1 a:0x2429E4-0x242A0C].
 #[test]
 fn an_r6_other_than_0_then_a_busy_dma_fails_the_call_before_the_descriptor() {
-    let idle = NetworkState::default();
-    let queued = network(&[
-        NetworkChange::TxDmaStarted(DESCRIPTOR as u32),
-        NetworkChange::TxDmaQueued(NEXT),
-    ]);
     let cases = [
         (DESCRIPTOR, 1, false, NETWORK_DMA_START_R6_R3),
         (DESCRIPTOR, 1 << 32, false, NETWORK_DMA_START_R6_R3),
@@ -351,12 +375,16 @@ fn an_r6_other_than_0_then_a_busy_dma_fails_the_call_before_the_descriptor() {
     ];
     assert_eq!(cases.len(), 7);
     let storage = GuestMemory::new(0);
-    for (start, busy_network) in [(TX, &queued), (RX, &running())] {
-        for (r5, r6, busy, r3) in cases {
-            let network = if busy { busy_network } else { &idle };
+    for start in STARTS {
+        for (r5, r6, runs, r3) in cases {
+            let network = if runs {
+                busy()
+            } else {
+                NetworkState::default()
+            };
             let call = start.request(r5, r6);
             assert_eq!(
-                (start.handler)(&call, Some("4.93"), &mapped(), network, &storage),
+                (start.handler)(&call, Some("4.93"), &mapped(), &network, &storage),
                 answered(r3),
                 "{} r5 {r5:#x} r6 {r6:#x}",
                 start.number
@@ -408,11 +436,13 @@ fn a_call_before_the_partition_opened_the_network_device_is_a_refusal() {
                     refused(&call, start.not_open.what)
                 );
             }
-            let stop = request(NET_STOP_RX_DMA, 1, 0, DESCRIPTOR, r6);
-            assert_eq!(
-                stop_rx_dma(&stop, Some("4.93"), &devices, &NetworkState::default()),
-                refused(&stop, rx_dma::STOP_DEVICE_NOT_OPEN.what)
-            );
+            for stop in STOPS {
+                let call = request(stop.number, 1, 0, DESCRIPTOR, r6);
+                assert_eq!(
+                    (stop.handler)(&call, Some("4.93"), &devices, &NetworkState::default()),
+                    refused(&call, stop.not_open.what)
+                );
+            }
         }
     }
 }
@@ -436,12 +466,15 @@ fn a_call_at_a_firmware_whose_handler_is_not_read_is_a_refusal_before_any_check(
                     start.number
                 );
             }
-            let stop = request(NET_STOP_RX_DMA, bus, 0, DESCRIPTOR, 0);
-            assert_eq!(
-                stop_rx_dma(&stop, firmware, &mapped(), &running()),
-                refused(&stop, rx_dma::STOP_UNREAD_FIRMWARE.what),
-                "stop: {firmware:?} bus {bus}"
-            );
+            for stop in STOPS {
+                let call = request(stop.number, bus, 0, DESCRIPTOR, 0);
+                assert_eq!(
+                    (stop.handler)(&call, firmware, &mapped(), &busy()),
+                    refused(&call, stop.unread_firmware.what),
+                    "{} {firmware:?} bus {bus}",
+                    stop.number
+                );
+            }
         }
     }
 }
@@ -495,8 +528,13 @@ fn opened_and_mapped() -> Hypervisor {
 /// - [OFW-4.93 lv1 a:0x23E010-0x23E014] stops the DMA at the close.
 /// - [OFW-4.93 lv1 a:0x242880-0x242884] stores 0 in the new object's word.
 #[test]
-fn a_started_dma_is_busy_until_a_stop_or_the_close_and_then_starts_again() {
-    for number in [NET_START_TX_DMA, NET_START_RX_DMA, NET_STOP_RX_DMA] {
+fn a_started_receive_dma_is_busy_until_a_stop_or_the_close_and_then_starts_again() {
+    for number in [
+        NET_START_TX_DMA,
+        NET_STOP_TX_DMA,
+        NET_START_RX_DMA,
+        NET_STOP_RX_DMA,
+    ] {
         assert!(answered_numbers().contains(&number), "{number}");
     }
     let mut hv = opened_and_mapped();
@@ -535,52 +573,58 @@ fn a_started_dma_is_busy_until_a_stop_or_the_close_and_then_starts_again() {
 /// - [OFW-4.93 lv1 a:0x2439B4-0x2439C0] stops a DMA with its queue kept.
 /// - [OFW-4.93 lv1 a:0x2438C4-0x2438D8] empties the queue when no DMA runs.
 #[test]
-fn a_queued_transmit_start_outlives_the_close_of_a_running_dma_only() {
-    let mut hv = opened_and_mapped();
+fn a_queued_transmit_start_outlives_a_stop_or_the_close_of_a_running_dma_only() {
     let tx = |hv: &Hypervisor| {
         let network = hv.groups().network();
         (network.tx_dma(), network.queued_tx_dma())
     };
     let descriptor = Some(DESCRIPTOR as u32);
-    let steps = [
-        (NET_START_TX_DMA, DESCRIPTOR, 0, (descriptor, None)),
-        (NET_START_TX_DMA, NEXT, 0, (descriptor, Some(NEXT))),
-        (CLOSE_DEVICE, 0, 0, (None, Some(NEXT))),
-        (NET_START_TX_DMA, DESCRIPTOR, 0, (descriptor, Some(NEXT))),
-        (
-            NET_START_TX_DMA,
-            DESCRIPTOR,
-            NETWORK_DMA_START_BUSY_R3,
-            (descriptor, Some(NEXT)),
-        ),
-        (CLOSE_DEVICE, 0, 0, (None, Some(NEXT))),
-        (CLOSE_DEVICE, 0, 0, (None, None)),
-    ];
-    assert_eq!(steps.len(), 7);
-    for (step, (number, r5, r3, state)) in steps.into_iter().enumerate() {
-        let answer = dispatch(&mut hv, number, &[1, 0, r5, 0]);
-        assert_eq!(answer.r3, r3, "step {step}");
-        assert_eq!(tx(&hv), state, "step {step}");
-        if number == CLOSE_DEVICE {
-            open_and_map(&mut hv);
-            assert_eq!(tx(&hv), state, "step {step}: after the reopen");
+    for end in [NET_STOP_TX_DMA, CLOSE_DEVICE] {
+        let mut hv = opened_and_mapped();
+        let steps = [
+            (NET_START_TX_DMA, DESCRIPTOR, 0, (descriptor, None)),
+            (NET_START_TX_DMA, NEXT, 0, (descriptor, Some(NEXT))),
+            (end, 0, 0, (None, Some(NEXT))),
+            (NET_START_TX_DMA, DESCRIPTOR, 0, (descriptor, Some(NEXT))),
+            (
+                NET_START_TX_DMA,
+                DESCRIPTOR,
+                NETWORK_DMA_START_BUSY_R3,
+                (descriptor, Some(NEXT)),
+            ),
+            (end, 0, 0, (None, Some(NEXT))),
+            (end, 0, 0, (None, None)),
+        ];
+        assert_eq!(steps.len(), 7);
+        for (step, (number, r5, r3, state)) in steps.into_iter().enumerate() {
+            let answer = dispatch(&mut hv, number, &[1, 0, r5, 0]);
+            assert_eq!(answer.r3, r3, "end {end} step {step}");
+            assert_eq!(tx(&hv), state, "end {end} step {step}");
+            if number == CLOSE_DEVICE {
+                open_and_map(&mut hv);
+                assert_eq!(tx(&hv), state, "step {step}: after the reopen");
+            }
         }
     }
 }
 
-/// - [OFW-4.93 lv1 a:0x3085C8-0x3087C8] reads no input after r4.
-/// - [OFW-4.93 lv1 a:0x308790] is the 0 of a running and of an idle DMA.
+/// - [OFW-4.93 lv1 a:0x307030-0x307230] and
+///   [OFW-4.93 lv1 a:0x3085C8-0x3087C8] read no input after r4.
+/// - [OFW-4.93 lv1 a:0x2438D4] and [OFW-4.93 lv1 a:0x2439B8] are the 0 of 188.
+/// - [OFW-4.93 lv1 a:0x308790] is the 0 of 190.
 #[test]
 fn a_stop_gets_0_for_a_running_or_idle_dma_and_reads_no_input_after_r4() {
-    let stopped = changed(NetworkChange::RxDmaStopped);
-    for network in [NetworkState::default(), running()] {
-        for (r5, r6) in [(0, 0), (1, 0), (0, 1), (u64::MAX, u64::MAX)] {
-            let call = stop_request(&RX.request(r5, r6));
-            assert_eq!(
-                stop_rx_dma(&call, Some("4.93"), &mapped(), &network),
-                stopped,
-                "r5 {r5:#x} r6 {r6:#x} {network:?}"
-            );
+    for stop in STOPS {
+        for network in [NetworkState::default(), busy()] {
+            for (r5, r6) in [(0, 0), (1, 0), (0, 1), (u64::MAX, u64::MAX)] {
+                let call = request(stop.number, 1, 0, r5, r6);
+                assert_eq!(
+                    (stop.handler)(&call, Some("4.93"), &mapped(), &network),
+                    changed(stop.stopped.clone()),
+                    "{} r5 {r5:#x} r6 {r6:#x} {network:?}",
+                    stop.number
+                );
+            }
         }
     }
 }

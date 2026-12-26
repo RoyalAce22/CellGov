@@ -7,7 +7,7 @@ use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{
     CLOSE_DEVICE, NET_CONTROL, NET_SET_INTERRUPT_MASK, NET_SET_INTERRUPT_STATUS_INDICATOR,
-    NET_START_RX_DMA, NET_START_TX_DMA, NET_STOP_RX_DMA, OPEN_DEVICE,
+    NET_START_RX_DMA, NET_START_TX_DMA, NET_STOP_RX_DMA, NET_STOP_TX_DMA, OPEN_DEVICE,
 };
 use cellgov_ps3_abi::lv1::network::{
     INTERRUPT_MASK_NO_BUS_R3, NETWORK_DMA_NO_DEVICE_R3, NET_CONTROL_NO_DEVICE_R3,
@@ -17,6 +17,7 @@ use cellgov_time::GuestTicks;
 
 /// `LV1_WRONG_STATE` (-11), zero-extended, as each handler builds it for
 /// a state word other than 2: [OFW-4.93 lv1 a:0x307594-0x30759C] for 187,
+/// [OFW-4.93 lv1 a:0x30711C-0x307124] for 188,
 /// [OFW-4.93 lv1 a:0x3088C8-0x3088D0] for 189,
 /// [OFW-4.93 lv1 a:0x3086B4-0x3086BC] for 190,
 /// [OFW-4.93 lv1 a:0x308300-0x308308] for 191,
@@ -90,9 +91,10 @@ fn after_a_close_each_network_call_gets_wrong_state_with_r4_to_r10_cleared_and_n
     // code of `net_control` [OFW-4.93 lv1 a:0x307E2C-0x307E40].
     let mut hv = opened_and_closed();
     let closed = hv.clone();
-    let calls: [(u64, &[u64]); 15] = [
+    let calls: [(u64, &[u64]); 16] = [
         (NET_START_TX_DMA, &[1, 0, 0, 0]),
         (NET_START_TX_DMA, &[1, 0, 0, 1]),
+        (NET_STOP_TX_DMA, &[1, 0, 0]),
         (NET_START_RX_DMA, &[1, 0, 0, 0]),
         (NET_START_RX_DMA, &[1, 0, 0, 1]),
         (NET_STOP_RX_DMA, &[1, 0, 0]),
@@ -123,13 +125,14 @@ fn after_a_close_each_network_call_gets_wrong_state_with_r4_to_r10_cleared_and_n
 #[test]
 fn after_a_close_the_bus_and_device_checks_still_come_first() {
     // Each handler checks the bus and device before the state word.
-    // [OFW-4.93 lv1 a:0x307530-0x307544]
+    // [OFW-4.93 lv1 a:0x307530-0x307544] [OFW-4.93 lv1 a:0x3070B8-0x3070CC]
     // [OFW-4.93 lv1 a:0x308864-0x308878] [OFW-4.93 lv1 a:0x308650-0x308664]
     // [OFW-4.93 lv1 a:0x30829C-0x3082B0] [OFW-4.93 lv1 a:0x308070-0x308084]
     // [OFW-4.93 lv1 a:0x307DD4-0x307DE8].
     let mut hv = opened_and_closed();
-    let calls: [(u64, &[u64], u64); 7] = [
+    let calls: [(u64, &[u64], u64); 8] = [
         (NET_START_TX_DMA, &[1, 1, 0, 0], NETWORK_DMA_NO_DEVICE_R3),
+        (NET_STOP_TX_DMA, &[1, 1, 0], NETWORK_DMA_NO_DEVICE_R3),
         (NET_START_RX_DMA, &[1, 1, 0, 0], NETWORK_DMA_NO_DEVICE_R3),
         (NET_STOP_RX_DMA, &[1, 1, 0], NETWORK_DMA_NO_DEVICE_R3),
         (
@@ -200,6 +203,7 @@ fn before_the_first_open_each_network_call_stays_a_refusal() {
     hv.set_firmware("4.93");
     for (number, registers) in [
         (NET_START_TX_DMA, &[1, 0, 0, 0][..]),
+        (NET_STOP_TX_DMA, &[1, 0, 0][..]),
         (NET_START_RX_DMA, &[1, 0, 0, 0][..]),
         (NET_STOP_RX_DMA, &[1, 0, 0][..]),
         (

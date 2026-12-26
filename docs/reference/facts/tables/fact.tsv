@@ -3168,6 +3168,10 @@ lv1.network.4_93_kernel_s_call_of_net_stop_rx_dma.call_site	4.93	lv2_kernel	0x80
 lv1.network.4_93_kernel_s_call_of_net_stop_rx_dma.callers	4.93	lv2_kernel	0x80000000000a560c	disasm	current	none	The function at 0x80000000000A560C, which sends the call, has the two direct callers 0x80000000000A3128 and 0x80000000000A31A4.
 lv1.network.4_93_kernel_s_call_of_net_stop_rx_dma.inputs	4.93	lv2_kernel	0x80000000000a5628-0x80000000000a5630	disasm	current	none	The kernel passes the bus id and the device id at +16 and +8 of its device record in r3 and r4, and 0 in r5.
 lv1.network.4_93_kernel_s_call_of_net_stop_rx_dma.status_ignored	4.93	lv2_kernel	0x80000000000a5638-0x80000000000a5650	disasm	current	none	The kernel does not test the r3 that the call gets.
+lv1.network.4_93_kernel_s_call_of_net_stop_tx_dma.call_site	4.93	lv2_kernel	0x80000000000a4b84	disasm	current	none	The kernel's `sc` for the call is at 0x80000000000A4B84.
+lv1.network.4_93_kernel_s_call_of_net_stop_tx_dma.inputs	4.93	lv2_kernel	0x80000000000a4b70-0x80000000000a4b80	disasm	current	none	The kernel passes the bus id and the device id at +16 and +8 of its device record in r3 and r4, and 0 in r5.
+lv1.network.4_93_kernel_s_call_of_net_stop_tx_dma.status_ignored	4.93	lv2_kernel	0x80000000000a4b88-0x80000000000a4bbc	disasm	current	none	The kernel does not test the r3 that the call gets.
+lv1.network.4_93_kernel_s_call_of_net_stop_tx_dma.wait	4.93	lv2_kernel	0x80000000000a4b44-0x80000000000a4b6c	disasm	current	none	Before the call, the kernel polls its transmit state at +48 up to 10 times for the value 3.
 lv1.network.4_93_kernel_s_calls_of_net_control_request_4.1	4.93	lv2_kernel	0x80000000000a2868	disasm	current	none	The kernel's `sc` for the call is at 0x80000000000A2868.
 lv1.network.4_93_kernel_s_calls_of_net_control_request_4.2	4.93	lv2_kernel	0x80000000000a2844-0x80000000000a2864	disasm	current	none	The kernel passes the bus id and the device id at +16 and +8 of its device record in r3 and r4, 4 in r5, the function's second argument (the selector) in r6, and 0 in r7 and r8.
 lv1.network.4_93_kernel_s_calls_of_net_control_request_4.3	4.93	lv2_kernel	0x80000000000a286c-0x80000000000a2890	disasm	current	none	For an r3 of 0, the kernel's function keeps the low halfword of r4 and returns 0. For another r3 it returns 0x80010005.
@@ -3316,6 +3320,14 @@ lv1.network.net_stop_rx_dma.lock	4.93	lv1	0x308668-0x3086a4	disasm	current	none	
 lv1.network.net_stop_rx_dma.return_slots	4.93	lv1	0xc08	disasm	current	none	The handler writes no return slot, and the vector's entry zeroes the return slots.
 lv1.network.net_stop_rx_dma.status	4.93	lv1	0x308790	disasm	current	none	A call that passes every check returns 0, and the handler reads no status of the stop function.
 lv1.network.net_stop_rx_dma.stop_call	4.93	lv1	0x30878c-0x308794	disasm	current	none	A call that passes every check runs the stop function with the 288-byte object at +24 of the device's object.
+lv1.network.net_stop_tx_dma.blocks	none	none	none	outside	current	none	Linux states that the call blocks until the DMA in progress stopped.
+lv1.network.net_stop_tx_dma.check_order	4.93	lv1	0x3070b8-0x3070cc	disasm	current	none	The handler checks the bus range (`NETWORK_DMA_BUS_MAX`), the bus id (`NETWORK_DMA_BUS`), the device id (`NETWORK_DMA_DEVICE`) and the state word, in this order. The first failure is the answer.
+lv1.network.net_stop_tx_dma.handler	4.93	lv1	0x307030	disasm	current	none	The 4.93 row of `NETWORK_DMA_HANDLERS` holds the handler's address.
+lv1.network.net_stop_tx_dma.inputs	4.93	lv1	0x307030-0x307230	disasm	current	none	The handler reads r3 and r4, and no other input.
+lv1.network.net_stop_tx_dma.lock	4.93	lv1	0x3070d0-0x30710c	disasm	current	none	For device 0 of bus 1, the handler takes the lock at +40 of the network device's global object and reads the object at +16 of it.
+lv1.network.net_stop_tx_dma.return_slots	4.93	lv1	0xc08	disasm	current	none	The handler writes no return slot, and the vector's entry zeroes the return slots.
+lv1.network.net_stop_tx_dma.status	4.93	lv1	0x307200	disasm	current	none	The handler returns the low word of the stop function's status, zero-extended.
+lv1.network.net_stop_tx_dma.stop_call	4.93	lv1	0x3071f4-0x3071fc	disasm	current	none	A call that passes every check runs the stop function with the transmit object and the device's object.
 lv1.network.port_connect_function.1	4.93	lv1	0x245f34-0x245f84	disasm	current	none	The port connect function holds the connection's lock at +8.
 lv1.network.port_connect_function.10	4.93	lv1	0x246308-0x246310	disasm	current	none	An allocation failure gives `LV1_RESOURCE_SHORTAGE`.
 lv1.network.port_connect_function.11	4.93	lv1	0x2e2608-0x2e2618	disasm	current	none	`construct_event_receive_port` takes a reference on each port that it puts in the object table.
@@ -3515,9 +3527,13 @@ lv1.network.transmit_dma_start_function.queue_status	4.93	lv1	0x243588-0x24359c	
 lv1.network.transmit_dma_start_function.queue_take	4.93	lv1	0x2436c0-0x243760	disasm	current	none	The function at 0x243690 starts the DMA of a queued start and stores 0 in the doubleword at +40 of its device object.
 lv1.network.transmit_dma_start_function.queue_take_caller	4.93	lv1	0x245558-0x2455c4	disasm	current	none	Only the network interrupt function at 0x245418 calls the function at 0x243690, for a status bit 0x1000000 or an error bit of 0x410008.
 lv1.network.transmit_dma_start_function.transmit_object	4.93	lv1	0x359908	disasm	current	none	The TOC slots at r2 - 1840 and r2 - 25432 hold the address of the doubleword 0x368318, which points to the 24-byte transmit object.
+lv1.network.transmit_dma_stop_function.descriptor_untouched	4.93	lv1	0x24386c-0x2439e4	disasm	current	none	The stop function reads and writes no memory at a descriptor's address.
+lv1.network.transmit_dma_stop_function.enable_clear	4.93	lv1	0x243924-0x243950	disasm	current	none	For the device object's own running DMA, the stop function clears bit 0x80000000 of the controller's register at +3588.
 lv1.network.transmit_dma_stop_function.entry	4.93	lv1	0x24386c	disasm	current	none	The stop function starts at 0x24386C.
 lv1.network.transmit_dma_stop_function.idle	4.93	lv1	0x2438c4-0x2438d8	disasm	current	none	When the running transmit DMA is not the device object's own, the stop function stores 0 in the doubleword at +40 of the device object and returns 0.
 lv1.network.transmit_dma_stop_function.running	4.93	lv1	0x2439b4-0x2439c0	disasm	current	none	When the device object's transmit DMA stopped, the stop function stores 0 in the doubleword at +8 of the transmit object and returns 0. It does not touch the doubleword at +40 of the device object.
+lv1.network.transmit_dma_stop_function.timeout	4.93	lv1	0x243958-0x2439c4	disasm	current	none	After 1000 polls with a low bit still set, the stop function returns -24 and leaves the doubleword at +8 of the transmit object.
+lv1.network.transmit_dma_stop_function.wait	4.93	lv1	0x24396c-0x2439b0	disasm	current	none	After it clears the bit, the stop function polls the controller's register at +3596 until two reads in one poll have the two low bits 0.
 lv1.network.vlan.captured_vlan_fixed_ids	4.93	lv1	none	capture	current	none	The captured VLAN ID jump table's fixed cases for selectors 1, 2, 3, 4 and 16 through 20 encode IDs 292, 294, 295, 291, 288, 289, 290, 261 and 256 respectively.
 lv1.network.vlan.captured_vlan_jump_table_size	4.93	lv1	none	capture	current	none	The captured request 4 VLAN ID jump table has 21 entries.
 lv1.network.vlan.vlan_capability_check_order	4.93	lv1	0x244de0-0x244df4	disasm	current	none	`net_control` request 4 checks bit 63 of the capability doubleword before checking selector range.

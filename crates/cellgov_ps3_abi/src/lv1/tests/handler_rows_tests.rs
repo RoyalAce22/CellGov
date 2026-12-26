@@ -84,6 +84,7 @@ fn handler_rows() -> Vec<HandlerRow> {
         row!(MAP_DEVICE_DMA_REGION, device_bus::DMA_MAP_HANDLERS, device_bus::dma_map_handler, handler, 0x306770),
         row!(UNMAP_DEVICE_DMA_REGION, device_bus::DMA_UNMAP_HANDLERS, device_bus::dma_unmap_handler, handler, 0x30660C),
         row!(NET_START_TX_DMA, network::NETWORK_DMA_HANDLERS, network::network_dma_handlers, start_tx, 0x307498),
+        row!(NET_STOP_TX_DMA, network::NETWORK_DMA_HANDLERS, network::network_dma_handlers, stop_tx, 0x307030),
         row!(NET_START_RX_DMA, network::NETWORK_DMA_HANDLERS, network::network_dma_handlers, start_rx, 0x3087CC),
         row!(NET_STOP_RX_DMA, network::NETWORK_DMA_HANDLERS, network::network_dma_handlers, stop_rx, 0x3085C8),
         row!(NET_SET_INTERRUPT_STATUS_INDICATOR, network::STATUS_INDICATOR_HANDLERS, network::status_indicator_handler, handler, 0x308204),

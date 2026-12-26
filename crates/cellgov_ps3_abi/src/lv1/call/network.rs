@@ -10,6 +10,14 @@
 /// form; see [`crate::lv1::network`].
 pub const NET_START_TX_DMA: u64 = 187;
 
+/// `net_stop_tx_dma`: two inputs and no output.
+/// - r3 is the id of a bus.
+/// - r4 is the id of a device on that bus.
+///
+/// The lv1 handler [OFW-4.93 lv1 a:0x307030] reads the inputs in this
+/// form; see [`crate::lv1::network`].
+pub const NET_STOP_TX_DMA: u64 = 188;
+
 /// `net_start_rx_dma`: four inputs and no output.
 /// - r3 is the id of a bus.
 /// - r4 is the id of a device on that bus.

@@ -12,17 +12,21 @@ use crate::lv1::status::{LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 /// - [OFW-4.93 lv1 a:0x307E6C-0x307E78] builds -6 with mark 2.
 /// - [OFW-4.93 lv1 a:0x307F9C-0x307FA8] builds -17 with mark 4.
 /// - [OFW-4.93 lv1 a:0x3076AC-0x3076B8],
+///   [OFW-4.93 lv1 a:0x307208-0x307214],
 ///   [OFW-4.93 lv1 a:0x3089D8-0x3089E4] and
 ///   [OFW-4.93 lv1 a:0x30879C-0x3087A8] build -17 with mark 1.
 /// - [OFW-4.93 lv1 a:0x30767C-0x307688],
+///   [OFW-4.93 lv1 a:0x3071E0-0x3071EC],
 ///   [OFW-4.93 lv1 a:0x3089B0-0x3089BC] and
 ///   [OFW-4.93 lv1 a:0x308778-0x308784] build -6 with mark 1.
 /// - [OFW-4.93 lv1 a:0x3075C8-0x3075D4],
+///   [OFW-4.93 lv1 a:0x307150-0x30715C],
 ///   [OFW-4.93 lv1 a:0x3088FC-0x308908] and
 ///   [OFW-4.93 lv1 a:0x3086E8-0x3086F4] build -6 with mark 2.
 /// - [OFW-4.93 lv1 a:0x307668-0x307674] and
 ///   [OFW-4.93 lv1 a:0x30899C-0x3089A8] build -17 with mark 8.
 /// - [OFW-4.93 lv1 a:0x307594-0x30759C],
+///   [OFW-4.93 lv1 a:0x30711C-0x307124],
 ///   [OFW-4.93 lv1 a:0x3088C8-0x3088D0] and
 ///   [OFW-4.93 lv1 a:0x3086B4-0x3086BC] build -11 with no mark.
 /// - [OFW-4.93 lv1 a:0x243588-0x24359C] and
@@ -91,6 +95,7 @@ fn each_marked_status_is_its_lv1_status_with_the_mark_in_the_high_word() {
 
 /// - [OFW-4.93 lv1 a:0x307DD4-0x307DE8] compares all 64 bits of r3 and r4.
 /// - [OFW-4.93 lv1 a:0x307530-0x307544],
+///   [OFW-4.93 lv1 a:0x3070B8-0x3070CC],
 ///   [OFW-4.93 lv1 a:0x308864-0x308878] and
 ///   [OFW-4.93 lv1 a:0x308650-0x308664] compare all 64 bits of r3 and r4.
 #[test]

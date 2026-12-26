@@ -1,7 +1,8 @@
-//! Hypercall 187, `net_start_tx_dma`: lv1 starts the network device's
-//! transmit DMA, or queues one start while that DMA runs.
+//! Hypercalls 187 and 188, `net_start_tx_dma` and `net_stop_tx_dma`: lv1
+//! starts and stops the network device's transmit DMA, and queues one
+//! start while that DMA runs.
 //!
-//! The handler answers the call for the network device; see
+//! The handlers answer the calls for the network device; see
 //! [`cellgov_ps3_abi::lv1::network`].
 //!
 //! No source gives what the device does with a transmit descriptor while
@@ -9,9 +10,16 @@
 //! writes no descriptor, raises no interrupt and runs until lv1 stops it.
 //! lv1 takes a queued start only from the device's interrupt, so a queued
 //! start stays queued.
+//!
+//! The model's DMA always stops, so no stop gets lv1's -24 for a
+//! controller that does not become idle. lv1 writes no descriptor at a
+//! stop, and the model writes none. Linux
+//! `drivers/net/ethernet/toshiba/ps3_gelic_net.h` gives transmit
+//! descriptors a forced-end status. No source gives whether the device
+//! stores that status at a stop.
 
 use cellgov_mem::GuestMemory;
-use cellgov_ps3_abi::lv1::call::NET_START_TX_DMA;
+use cellgov_ps3_abi::lv1::call::{NET_START_TX_DMA, NET_STOP_TX_DMA};
 use cellgov_ps3_abi::lv1::network::{
     network_dma_handlers, NETWORK_DMA_START_BUSY_R3, NETWORK_DMA_START_R6_R3,
 };
@@ -25,28 +33,53 @@ use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
-pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
-    number: NET_START_TX_DMA,
-    name: "net_start_tx_dma",
-    cost: None,
-    handler: |request, input| {
-        start_tx_dma(
-            request,
-            input.firmware,
-            input.groups.device_bus(),
-            input.groups.network(),
-            input.storage,
-        )
+pub(crate) const HYPERCALLS: &[Hypercall] = &[
+    Hypercall {
+        number: NET_START_TX_DMA,
+        name: "net_start_tx_dma",
+        cost: None,
+        handler: |request, input| {
+            start_tx_dma(
+                request,
+                input.firmware,
+                input.groups.device_bus(),
+                input.groups.network(),
+                input.storage,
+            )
+        },
     },
-}];
+    Hypercall {
+        number: NET_STOP_TX_DMA,
+        name: "net_stop_tx_dma",
+        cost: None,
+        handler: |request, input| {
+            stop_tx_dma(
+                request,
+                input.firmware,
+                input.groups.device_bus(),
+                input.groups.network(),
+            )
+        },
+    },
+];
 
 /// A start at a firmware whose handler no lv1 image read shows.
 pub(super) const START_UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("a net_start_tx_dma at a firmware whose lv1 handler is not read");
 
+/// A stop at a firmware whose handler no lv1 image read shows.
+pub(super) const STOP_UNREAD_FIRMWARE: UnmodelledError =
+    UnmodelledError::new("a net_stop_tx_dma at a firmware whose lv1 handler is not read");
+
 /// A start before the partition ever opened the network device.
 pub(super) const START_DEVICE_NOT_OPEN: UnmodelledError = UnmodelledError::new(
     "a net_start_tx_dma before the partition opened the network device, whose state word lv1's \
+     init sets",
+);
+
+/// A stop before the partition ever opened the network device.
+pub(super) const STOP_DEVICE_NOT_OPEN: UnmodelledError = UnmodelledError::new(
+    "a net_stop_tx_dma before the partition opened the network device, whose state word lv1's \
      init sets",
 );
 
@@ -101,5 +134,34 @@ pub(crate) fn start_tx_dma(
         return refusal;
     }
     answer.push_change(NetworkChange::TxDmaStarted(descriptor));
+    HypercallDisposition::Answered(answer)
+}
+
+/// Hypercall 188 stops the transmit DMA of device r4 on bus r3.
+///
+/// A stop gets 0, whether or not the transmit DMA runs. A stop of a running DMA keeps a queued
+/// start, and a stop with no running DMA drops it. A torn-down network device gets
+/// [`NETWORK_DMA_WRONG_STATE_R3`](cellgov_ps3_abi::lv1::network::NETWORK_DMA_WRONG_STATE_R3).
+/// The model refuses these calls:
+/// - a call at an unknown firmware;
+/// - a call for a device that the partition has never opened.
+///
+/// Facts: `hcall:net_stop_tx_dma`, `topic:lv1.network.transmit_dma_stop_function`,
+/// `topic:lv1.network.state_word`, `topic:lv1.network.teardown_and_the_reopen`,
+/// `topic:lv1.network.4_93_kernel_s_call_of_net_stop_tx_dma`.
+pub(crate) fn stop_tx_dma(
+    request: &HypercallRequest,
+    firmware: Option<&str>,
+    devices: &DeviceBusState,
+    network: &NetworkState,
+) -> HypercallDisposition {
+    if firmware.and_then(network_dma_handlers).is_none() {
+        return STOP_UNREAD_FIRMWARE.refusal(request);
+    }
+    if let Some(failure) = failed_device_check(request, devices, network, STOP_DEVICE_NOT_OPEN) {
+        return failure;
+    }
+    let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
+    answer.push_change(NetworkChange::TxDmaStopped);
     HypercallDisposition::Answered(answer)
 }

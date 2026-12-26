@@ -1,30 +1,33 @@
 //! The receive DMA and the transmit DMA of the network device.
 //!
-//! Facts: `hcall:net_start_tx_dma`, `hcall:net_start_rx_dma`,
+//! Facts: `hcall:net_start_tx_dma`, `hcall:net_stop_tx_dma`, `hcall:net_start_rx_dma`,
 //! `hcall:net_stop_rx_dma`, `topic:lv1.network.transmit_dma_start_function`,
+//! `topic:lv1.network.transmit_dma_stop_function`,
 //! `topic:lv1.network.receive_dma_start_function`,
 //! `topic:lv1.network.receive_dma_stop_function`.
 
 use crate::lv1::status::{zero_extended, LV1_BUSY, LV1_WRONG_STATE};
 
-/// The handlers of hypercalls 187, 189 and 190 in one firmware's lv1.
+/// The handlers of hypercalls 187 to 190 in one firmware's lv1.
 ///
 /// Each handler returns 0 in r4 to r10. A start call that passes every
 /// check starts its DMA at the low word of r5, and checks no bit of r5.
-/// `net_stop_rx_dma` reads no input after r4.
+/// A stop call reads no input after r4.
 ///
 /// lv1 keeps one more start for the transmit DMA. While the transmit DMA
 /// runs, one `net_start_tx_dma` call gets 0, and lv1 queues its r5. An r5
 /// of 0 leaves the queue empty.
 ///
-/// Facts: `hcall:net_start_tx_dma`, `hcall:net_start_rx_dma`,
-/// `hcall:net_stop_rx_dma`.
+/// Facts: `hcall:net_start_tx_dma`, `hcall:net_stop_tx_dma`,
+/// `hcall:net_start_rx_dma`, `hcall:net_stop_rx_dma`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NetworkDmaHandlers {
     /// The firmware version, such as `"4.93"`.
     pub firmware: &'static str,
     /// The address of the `net_start_tx_dma` handler.
     pub start_tx: u32,
+    /// The address of the `net_stop_tx_dma` handler.
+    pub stop_tx: u32,
     /// The address of the `net_start_rx_dma` handler.
     pub start_rx: u32,
     /// The address of the `net_stop_rx_dma` handler.
@@ -33,11 +36,12 @@ pub struct NetworkDmaHandlers {
 
 /// Each firmware whose lv1 image shows the handlers, ascending.
 ///
-/// The addresses are the entries of hypercalls 187, 189 and 190 in the live
+/// The addresses are the entries of hypercalls 187 to 190 in the live
 /// 4.93 hypercall table ([`crate::lv1::table::LIVE_TABLE_HANDLERS`]).
 pub const NETWORK_DMA_HANDLERS: &[NetworkDmaHandlers] = &[NetworkDmaHandlers {
     firmware: "4.93",
     start_tx: 0x307498,
+    stop_tx: 0x307030,
     start_rx: 0x3087CC,
     stop_rx: 0x3085C8,
 }];
@@ -52,40 +56,42 @@ pub fn network_dma_handlers(firmware: &str) -> Option<&'static NetworkDmaHandler
 
 /// The largest bus id that the first check of each handler passes,
 /// unsigned [OFW-4.93 lv1 a:0x307530-0x307534]
-/// [OFW-4.93 lv1 a:0x308864-0x308868] [OFW-4.93 lv1 a:0x308650-0x308654].
+/// [OFW-4.93 lv1 a:0x3070B8-0x3070BC] [OFW-4.93 lv1 a:0x308864-0x308868]
+/// [OFW-4.93 lv1 a:0x308650-0x308654].
 pub const NETWORK_DMA_BUS_MAX: u64 = 4;
 
 /// The bus id of the network device [OFW-4.93 lv1 a:0x307538-0x30753C]
-/// [OFW-4.93 lv1 a:0x30886C-0x308870] [OFW-4.93 lv1 a:0x308658-0x30865C].
+/// [OFW-4.93 lv1 a:0x3070C0-0x3070C4] [OFW-4.93 lv1 a:0x30886C-0x308870]
+/// [OFW-4.93 lv1 a:0x308658-0x30865C].
 pub const NETWORK_DMA_BUS: u64 = 1;
 
 /// The device id of the network device on [`NETWORK_DMA_BUS`]
-/// [OFW-4.93 lv1 a:0x307540-0x307544] [OFW-4.93 lv1 a:0x308874-0x308878]
-/// [OFW-4.93 lv1 a:0x308660-0x308664].
+/// [OFW-4.93 lv1 a:0x307540-0x307544] [OFW-4.93 lv1 a:0x3070C8-0x3070CC]
+/// [OFW-4.93 lv1 a:0x308874-0x308878] [OFW-4.93 lv1 a:0x308660-0x308664].
 pub const NETWORK_DMA_DEVICE: u64 = 0;
 
 /// The r3 for a bus id above [`NETWORK_DMA_BUS_MAX`]:
 /// `LV1_ILLEGAL_PARAMETER_VALUE` (-17), with r3 marked
-/// [OFW-4.93 lv1 a:0x3076AC-0x3076B8] [OFW-4.93 lv1 a:0x3089D8-0x3089E4]
-/// [OFW-4.93 lv1 a:0x30879C-0x3087A8].
+/// [OFW-4.93 lv1 a:0x3076AC-0x3076B8] [OFW-4.93 lv1 a:0x307208-0x307214]
+/// [OFW-4.93 lv1 a:0x3089D8-0x3089E4] [OFW-4.93 lv1 a:0x30879C-0x3087A8].
 pub const NETWORK_DMA_BUS_RANGE_R3: u64 = 0x0000_0001_FFFF_FFEF;
 
 /// The r3 for a bus id other than [`NETWORK_DMA_BUS`] that passes the
 /// range check: `LV1_NO_ENTRY` (-6), with r3 marked
-/// [OFW-4.93 lv1 a:0x30767C-0x307688] [OFW-4.93 lv1 a:0x3089B0-0x3089BC]
-/// [OFW-4.93 lv1 a:0x308778-0x308784].
+/// [OFW-4.93 lv1 a:0x30767C-0x307688] [OFW-4.93 lv1 a:0x3071E0-0x3071EC]
+/// [OFW-4.93 lv1 a:0x3089B0-0x3089BC] [OFW-4.93 lv1 a:0x308778-0x308784].
 pub const NETWORK_DMA_NO_BUS_R3: u64 = 0x0000_0001_FFFF_FFFA;
 
 /// The r3 for a device id other than [`NETWORK_DMA_DEVICE`] on
 /// [`NETWORK_DMA_BUS`]: `LV1_NO_ENTRY` (-6), with r4 marked
-/// [OFW-4.93 lv1 a:0x3075C8-0x3075D4] [OFW-4.93 lv1 a:0x3088FC-0x308908]
-/// [OFW-4.93 lv1 a:0x3086E8-0x3086F4].
+/// [OFW-4.93 lv1 a:0x3075C8-0x3075D4] [OFW-4.93 lv1 a:0x307150-0x30715C]
+/// [OFW-4.93 lv1 a:0x3088FC-0x308908] [OFW-4.93 lv1 a:0x3086E8-0x3086F4].
 pub const NETWORK_DMA_NO_DEVICE_R3: u64 = 0x0000_0002_FFFF_FFFA;
 
 /// The r3 for a network device whose state word is not 2:
 /// `LV1_WRONG_STATE` (-11), zero-extended
-/// [OFW-4.93 lv1 a:0x307594-0x30759C] [OFW-4.93 lv1 a:0x3088C8-0x3088D0]
-/// [OFW-4.93 lv1 a:0x3086B4-0x3086BC].
+/// [OFW-4.93 lv1 a:0x307594-0x30759C] [OFW-4.93 lv1 a:0x30711C-0x307124]
+/// [OFW-4.93 lv1 a:0x3088C8-0x3088D0] [OFW-4.93 lv1 a:0x3086B4-0x3086BC].
 pub const NETWORK_DMA_WRONG_STATE_R3: u64 = zero_extended(LV1_WRONG_STATE);
 
 /// The r3 of a start call for an r6 other than 0:

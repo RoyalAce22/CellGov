@@ -229,6 +229,7 @@ impl NetworkState {
             NetworkChange::RxDmaStopped => self.rx_dma = None,
             NetworkChange::TxDmaStarted(descriptor) => self.tx_dma = Some(descriptor),
             NetworkChange::TxDmaQueued(r5) => self.queued_tx_dma = Some(r5),
+            NetworkChange::TxDmaStopped => self.stop_tx_dma(),
             NetworkChange::SetUp => self.torn_down = false,
             NetworkChange::TornDown => {
                 self.stop_tx_dma();
@@ -314,6 +315,10 @@ pub enum NetworkChange {
     TxDmaStarted(u32),
     /// The call queued a transmit DMA start with this r5.
     TxDmaQueued(u64),
+    /// The call ran lv1's transmit DMA stop function. No transmit DMA runs
+    /// after it. A queued start stays only when the transmit DMA ran
+    /// before the call.
+    TxDmaStopped,
     /// lv1's open of the network device ran the device's setup. The setup
     /// stores 2 in the device's state word [OFW-4.93 lv1 a:0x23E1C8-0x23E1D4].
     SetUp,
