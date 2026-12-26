@@ -9,7 +9,9 @@
 //! - the node of a device interrupt's outlet gives that outlet an event,
 //!   while the device's request line is high;
 //! - the node of a GPU context's outlet gives an event to the outlet of
-//!   each context that has an unmasked interrupt cause.
+//!   each context that has an unmasked interrupt cause;
+//! - the node of a type 1 SPE's outlet gives that outlet an event, while
+//!   the kept status of its class holds a bit of the class's mask.
 //!
 //! The handler reads [`HypercallRequest::thread`] for those events, as
 //! lv1's raise does before its interprocessor interrupt.
@@ -32,6 +34,8 @@ use crate::device_line::DeviceLines;
 use crate::group::gpu::display_event::{outlets_with_a_cause, signal};
 use crate::group::gpu::GpuState;
 use crate::group::hypercall::Hypercall;
+use crate::group::spe::segment_interrupt::type_1_spe_node_raise;
+use crate::group::spe::SpeState;
 use crate::group::uart::{UartState, UART_SHADOW_DOUBLEWORDS};
 use crate::request::HypercallRequest;
 
@@ -59,7 +63,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
 /// The state that the hypervisor holds for an end of interrupt.
 pub(crate) struct EndState<'a> {
     /// The logical SPEs, with the interrupt status of a type 1 SPE.
-    pub spe: &'a crate::group::spe::SpeState,
+    pub spe: &'a SpeState,
     /// The bitmaps, the shadows, the ports, the irq outlets and the
     /// paused threads.
     pub interrupt: &'a InterruptGroupState,
@@ -115,8 +119,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///   driver info block that lv1 reads;
 /// - the plug holds an irq outlet of the GPU open, whose node sets a bit
 ///   in a GPU register that CellGov does not model;
-/// - the plug holds an irq outlet of a logical SPE, whose node list lv1
-///   runs and CellGov does not model;
+/// - the plug holds an irq outlet of a logical SPE of another type than 1,
+///   whose node list CellGov does not model;
 /// - the clear or an event is a refusal.
 pub(crate) fn end_of_interrupt(
     request: &HypercallRequest,
@@ -155,15 +159,10 @@ pub(crate) fn end_of_interrupt(
     let Some(id) = ports.port_on_plug(key, plug).map(|port| port.id) else {
         return lv1_answer(END_OF_INTERRUPT_WRONG_STATE_R3);
     };
-    // The outlets of a type 1 SPE have a node of their own.
-    let type_1_spe = crate::group::spe::segment_interrupt::end_of_interrupt;
-    if let Some(answer) = type_1_spe(request, firmware, state, key, plug, id) {
-        return answer;
-    }
     if !ports.is_pending(id) {
         return lv1_answer(END_OF_INTERRUPT_NOT_PENDING_R3);
     }
-    let raised = match node_list_raises(state, id) {
+    let raised = match node_list_raises(state, firmware, id) {
         Ok(raised) => raised,
         Err(what) => return refuse(request, what),
     };
@@ -194,6 +193,7 @@ pub(crate) fn end_of_interrupt(
 ///   [OFW-4.93 lv1 a:0x2F11D0-0x2F11E0].
 /// - A device outlet follows [`io_irq_node_raise`].
 /// - The outlet of a GPU context follows [`outlets_with_a_cause`].
+/// - The outlet of a type 1 SPE follows [`type_1_spe_node_raise`].
 ///
 /// # Errors
 ///
@@ -203,7 +203,11 @@ pub(crate) fn end_of_interrupt(
 /// - [`outlets_with_a_cause`] cannot read a word.
 ///
 /// Facts: `topic:lv1.interrupt.node_list_of_a_port`, `topic:lv1.gpu.outlet_node`.
-fn node_list_raises(state: &EndState<'_>, id: u64) -> Result<Vec<u64>, &'static str> {
+fn node_list_raises(
+    state: &EndState<'_>,
+    firmware: &str,
+    id: u64,
+) -> Result<Vec<u64>, &'static str> {
     if state.interrupt.ports().port(id).is_some() {
         return Ok(Vec::new());
     }
@@ -225,6 +229,9 @@ fn node_list_raises(state: &EndState<'_>, id: u64) -> Result<Vec<u64>, &'static 
             "an end of interrupt on an irq outlet of the GPU open, whose node sets a bit of \
              unknown effect in GPU register 0x88008",
         );
+    }
+    if let Some(raises) = type_1_spe_node_raise(state.spe, firmware, id) {
+        return Ok(again(raises));
     }
     Err("an end of interrupt on an irq outlet of a logical SPE, whose node list lv1 runs")
 }

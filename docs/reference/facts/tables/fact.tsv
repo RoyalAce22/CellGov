@@ -4408,11 +4408,11 @@ lv1.spe.clear_spe_interrupt_status.4	4.93	lv1	0x315794	disasm	current	none	Only 
 lv1.spe.clear_spe_interrupt_status.5	4.93	lv1	0x31c43c-0x31c460	disasm	current	none	Only the worker of hypercall 99 calls the start method.
 lv1.spe.clear_spe_interrupt_status.6	4.93	lv1	0x31c53c	disasm	current	none	The worker of hypercall 99 has four callers: hypercall 99 and three other functions.
 lv1.spe.clear_spe_interrupt_status.7	4.93	lv1	0x2b7f6c	disasm	current	none	Only handlers of lv1's service requests call the three other functions.
-lv1.spe.completion_status_copy	4.93	lv1	0x319cdc-0x319cf0	disasm	current	none	The completion helper copies the `SPU_Status` word of the physical SPU to `SPE_COMPLETION_STATUS_OFFSET` of the shadow page.
 lv1.spe.clear_spe_interrupt_status_dsisr_order	4.93	lv1	0x2fa338-0x2fa354	disasm	current	none	The class 1 store of r6 AND 0x4E40_0000 goes to +0x610 of the shadow page of the SPE, and then to +0x610 of the privilege 1 area of the physical SPU when the SPE holds one.
 lv1.spe.clear_spe_interrupt_status_type_0_entry	4.93	lv1	0x3629c0	disasm	current	none	The entry at +40 of the interrupt object class of a type 0 SPE holds the function descriptor of the clear method at 0x2FFC4C.
 lv1.spe.clear_spe_interrupt_status_type_0_register	4.93	lv1	0x2ffc94-0x2ffcb4	disasm	current	none	The clear method at 0x2FFC4C stores its r4 at +0x140 + 8 x class of the privilege 1 area of the physical SPU, which is the interrupt status register of the class.
 lv1.spe.clear_spe_interrupt_status_type_0_shadow_copy	4.93	lv1	0x2ffcb8-0x2ffccc	disasm	current	none	After its store, the clear method at 0x2FFC4C reads the same register and gives the word to the function at 0x2FC180, which copies the status and the fault registers to the shadow page of the SPE.
+lv1.spe.completion_status_copy	4.93	lv1	0x319cdc-0x319cf0	disasm	current	none	The completion helper copies the `SPU_Status` word of the physical SPU to `SPE_COMPLETION_STATUS_OFFSET` of the shadow page.
 lv1.spe.construct_logical_spe.1	none	none	none	capture	current	none	On the console, thread 1's record port takes id 12 while thread 0 is in hypercall 57.
 lv1.spe.construct_logical_spe.2	none	none	none	capture	current	none	The SPE takes id 11 before that port, and its three irq outlets take ids 13 to 15 after it.
 lv1.spe.destroy_object_no_entry	4.93	lv1	0x2fd7b4-0x2fd7e8	disasm	current	none	The SPE destruct handler returns `LV1_NO_ENTRY` marked for r3 if the ID names no SPE.
@@ -4491,6 +4491,8 @@ lv1.spe.enable_method_of_a_type_0_spe.6	4.93	lv1	0x317660-0x317664	disasm	curren
 lv1.spe.enable_method_of_a_type_0_spe.7	4.93	lv1	0x2fbe40-0x2fbea4	disasm	current	none	The method gives `ENABLE_LOGICAL_SPE_BUSY_R3` when the reservation returns 2 or 4.
 lv1.spe.enable_method_of_a_type_0_spe.8	4.93	lv1	0x2fbea8-0x2fbec0	disasm	current	none	The method gives `LV1_NO_ENTRY` marked for r4 when the reservation returns 6.
 lv1.spe.enable_method_of_a_type_0_spe.9	4.93	lv1	0x2fb3bc	disasm	current	none	The index of the reserved SPU goes to +224 of the SPE, where the constructor left -1.
+lv1.spe.enable_method_of_a_type_0_spe.first_status	4.93	lv1	0x2fbe58-0x2fbe6c	disasm	current	none	When the reservation returns 0, the enable method first stores 0x0001000200000000 at +184, which puts 2 in the status doubleword of the shadow page of the SPE.
+lv1.spe.enable_method_of_a_type_0_spe.zeroed_copies	4.93	lv1	0x2fc314	disasm	current	none	Before it stores `LOGICAL_SPE_TYPE_0_ENABLED_FLAGS` at +184, the enable method stores 0 at each offset of `SPE_START_ZEROED_COPY_OFFSETS` of the shadow page of the SPE, with the function at 0x2FC138.
 lv1.spe.enable_object_no_entry	4.93	lv1	0x2fd538-0x2fd554	disasm	current	none	The SPE enable handler returns `LV1_NO_ENTRY` marked for r3 if the ID names no SPE.
 lv1.spe.execution_status_of_an_spe.1	4.93	lv1	0x2f9740-0x2f97d8	disasm	current	none	For a new +184 value with bits 32 and 33 set and bit 36 clear, the function at 0x2F9738 stores 3 at +3840 of the SPE's shadow page.
 lv1.spe.execution_status_of_an_spe.2	4.93	lv1	0x2f97e0-0x2f97f0	disasm	current	none	For a new +184 value with bit 33 set and bits 32 and 36 clear, the function stores 2 there.
@@ -4898,6 +4900,7 @@ lv1.spe.type_0_teardown.4	4.93	lv1	0x2fb48c-0x2fb4a4	disasm	current	none	The typ
 lv1.spe.type_0_teardown.5	4.93	lv1	0x2fb24c-0x2fb26c	disasm	current	none	The type 0 teardown gives back the SPE's SPU and stores -1 at +224.
 lv1.spe.type_0_teardown.6	4.93	lv1	0x2fb46c-0x2fb474	disasm	current	none	The type 0 teardown sends no event to the transition notifier: the functions that it calls before it stores 0 at +144 send none, and a send after that store returns early.
 lv1.spe.type_1_interrupts.clear_call	4.93	lv1	0x319a54-0x319a94	disasm	current	none	The clear method of the interrupt object stores the given bits that the status holds in the interrupt status register of the class, removes them from the status, and copies what is left to the shadow page.
+lv1.spe.type_1_interrupts.clear_copy_function	4.93	lv1	0x319a80-0x319a94	disasm	current	none	The clear method of the interrupt object gives the status that is left to the function at 0x2FC180, which also copies the fault registers of a class 0 or class 1 status to the shadow page.
 lv1.spe.type_1_interrupts.end_of_interrupt	4.93	lv1	0x319860-0x3198d0	disasm	current	none	At an end of interrupt on the irq outlet of a type 1 SPE, the interrupt object gives the outlet another event while the status holds a bit of the mask.
 lv1.spe.type_1_interrupts.event	4.93	lv1	0x319414-0x319448	disasm	current	none	The interrupt object gives an event on the irq outlet of its class when a new status bit is in the mask at +112 and the byte at +104 is 0, and sets the byte to 1.
 lv1.spe.type_1_interrupts.kept_status	4.93	lv1	0x3193fc-0x319410	disasm	current	none	The interrupt object keeps the status of its class at +128, and copies it to the shadow page of the SPE after each interrupt.

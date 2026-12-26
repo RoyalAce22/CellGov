@@ -22,8 +22,8 @@ use super::page_table::{
     hypercall, li, lis, ori, vas_id, DATA_PAGE, DATA_RA_HIGH, ESID_EA, PP_READ_WRITE, SLOT, VSID,
 };
 use super::*;
-use crate::kernel::from_entry::{start_kernel, Threads};
-use crate::kernel::segment_service::{run_served_kernel, KernelServices, ServedKernelRun};
+use crate::kernel::from_entry::{run_started_kernel, start_kernel, Threads};
+use crate::kernel::{KernelRun, KernelServices};
 
 /// The spe id of the kernel's type 1 SPE (`GAME_OS_SPE_CALLS`).
 const SPE: u32 = 11;
@@ -213,27 +213,30 @@ fn run_one_block(
     rt: &mut Runtime,
     threads: Threads,
     segments: Arc<dyn SegmentService>,
-) -> (ServedKernelRun, Vec<u8>) {
+) -> (KernelRun, Vec<u8>) {
     let services = KernelServices {
         segments: Some(segments),
+        ..KernelServices::default()
     };
-    let served = run_served_kernel(rt, "4.93", threads, &services);
-    assert_eq!(served.run.stop, KernelRunStop::StepCap);
+    services.install(rt);
+    let run = run_started_kernel(rt, "4.93", threads);
+    assert_eq!(run.stop, KernelRunStop::StepCap);
     let at = u64::from(DATA_RA_HIGH << 16 | DESTINATION);
     let range = ByteRange::new(GuestAddr::new(at), MARKER.len() as u64).unwrap();
-    (served, rt.memory().read(range).unwrap().into_owned())
+    (run, rt.memory().read(range).unwrap().into_owned())
 }
 
 #[test]
-fn a_served_run_gives_each_request_that_its_service_refused() {
+fn a_run_gives_each_request_that_its_service_refused() {
     let (mut rt, threads) = runtime_with_spe(&one_block_elf());
-    let (served, landed) = run_one_block(&mut rt, threads, Arc::new(GivesRecord));
+    let (run, landed) = run_one_block(&mut rt, threads, Arc::new(GivesRecord));
     let refused = RefusedSegment {
         spe: u64::from(SPE),
         segment: 0,
         reason: SegmentRefusal::NoKey,
     };
-    assert_eq!(served.refused_segments, [refused]);
+    assert_eq!(run.refused_segments, [refused]);
+    assert_eq!(run.segment_service, Some(GivesRecord.identity()));
     assert_eq!(landed, [0; MARKER.len()]);
 }
 

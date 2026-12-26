@@ -181,6 +181,8 @@ fn boot_stopped_by(stop: KernelRunStop) -> KernelRun {
         stop,
         missing_sectors: None,
         sector_identities: Vec::new(),
+        segment_service: None,
+        refused_segments: Vec::new(),
         repository_reads: vec![cellgov_lv1::RepositoryRead {
             key: bi_rgntotal(),
             values: None,

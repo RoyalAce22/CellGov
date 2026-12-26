@@ -88,14 +88,18 @@ pub fn authenticate_program_segment_handler(
 /// [OFW-4.93 lv1 a:0x31C344-0x31C360] [OFW-4.93 lv1 a:0x31C3F8-0x31C408].
 pub const AUTHENTICATE_PROGRAM_SEGMENT_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FFFA;
 
-/// The r3 of `authenticate_program_segment` for a type 1 SPE that already
-/// runs a request: `LV1_WRONG_STATE` (-11), with r3 marked
+/// The r3 of `authenticate_program_segment` for a type 1 SPE whose earlier
+/// request waits on a run list or holds the physical SPU:
+/// `LV1_WRONG_STATE` (-11), with r3 marked
 /// [OFW-4.93 lv1 a:0x3156CC-0x315700] [OFW-4.93 lv1 a:0x315738-0x31575C].
 pub const AUTHENTICATE_PROGRAM_SEGMENT_WRONG_STATE_R3: u64 = 0x0000_0001_FFFF_FFF5;
 
-/// The r3 of `logical_spu_set_run_timeout` for a type 1 SPE that runs a
-/// request: `LV1_WRONG_STATE` (-11), with r3 marked
-/// [OFW-4.93 lv1 a:0x31568C-0x3156AC].
+/// The r3 of `logical_spu_set_run_timeout` for a type 1 SPE whose
+/// doubleword at +184 is not
+/// [`LOGICAL_SPE_TYPE_1_FLAGS`](super::LOGICAL_SPE_TYPE_1_FLAGS):
+/// `LV1_WRONG_STATE` (-11), with r3 marked
+/// [OFW-4.93 lv1 a:0x31568C-0x3156AC]. An SPE whose request waits on a run
+/// list or holds the physical SPU has another value there.
 pub const SPE_RUN_TIMEOUT_WRONG_STATE_R3: u64 = 0x0000_0001_FFFF_FFF5;
 
 /// The transition events that the start of a type 1 SPE sends to the SPE's
@@ -117,9 +121,15 @@ pub const SPE_START_INTERRUPT_MASKS: [u64; SPE_IRQ_CLASSES] = [0, 3, 3];
 /// The offset in an SPE's shadow page of each copy of an interrupt status,
 /// fault or error register of the physical SPU, a doubleword each.
 ///
-/// The start of a type 1 SPE stores 0 in each copy, in this order
-/// [OFW-4.93 lv1 a:0x2FC138-0x2FC17C], before it stores 0 in the completion
-/// words [OFW-4.93 lv1 a:0x319C0C].
+/// One lv1 function stores 0 in each copy, in this order
+/// [OFW-4.93 lv1 a:0x2FC138-0x2FC17C]. These operations run it:
+/// - The start of a type 1 or type 2 SPE runs it before it stores 0 in the
+///   completion words [OFW-4.93 lv1 a:0x319C0C].
+/// - The enable of a type 0 SPE runs it before it stores
+///   [`LOGICAL_SPE_ENABLED_STATUS`](super::LOGICAL_SPE_ENABLED_STATUS)
+///   [OFW-4.93 lv1 a:0x2FBC14-0x2FBC18] [OFW-4.93 lv1 a:0x2FC314].
+///
+/// Facts: `lv1.spe.set_slb_type_2_start_call`.
 pub const SPE_START_ZEROED_COPY_OFFSETS: [u64; 8] =
     [0x610, 0x620, 0x800, 0x810, 0xC00, 0x140, 0x148, 0x150];
 

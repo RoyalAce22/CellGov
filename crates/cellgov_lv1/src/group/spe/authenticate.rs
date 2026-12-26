@@ -6,15 +6,14 @@
 
 use std::collections::BTreeMap;
 
-use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
-use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
+use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::AUTHENTICATE_PROGRAM_SEGMENT;
 use cellgov_ps3_abi::lv1::spe::authenticate::{
     authenticate_program_segment_handler, AUTHENTICATE_PROGRAM_SEGMENT_NO_ENTRY_R3,
     AUTHENTICATE_PROGRAM_SEGMENT_WRONG_STATE_R3, SPE_COMPLETION_CODE_OFFSET,
     SPE_COMPLETION_ERROR_OFFSET, SPE_COMPLETION_STATUS_OFFSET, SPE_START_EVENTS,
-    SPE_START_INTERRUPT_MASKS, SPE_START_ZEROED_COPY_OFFSETS,
+    SPE_START_INTERRUPT_MASKS,
 };
 use cellgov_ps3_abi::lv1::spe::{
     logical_spe_constructed_flags, LOGICAL_SPE_ENABLED_STATUS, LOGICAL_SPE_TYPE_1_STATE,
@@ -22,7 +21,7 @@ use cellgov_ps3_abi::lv1::spe::{
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::segment_load::{SegmentChange, SegmentLoad};
-use super::shadow::write_status;
+use super::shadow::{bytes_write, write_status, zero_copies};
 use super::{InterruptMask, LogicalSpe, SpeChange, SpeState, SPE_REQUEST_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
 use crate::group::hypercall::Hypercall;
@@ -187,6 +186,8 @@ pub(super) fn unless_running(
 ///   [`SPE_START_EVENTS`], so lv1 sends an event to its port;
 /// - no storage holds the SPE's shadow page.
 ///
+/// [`SPE_START_ZEROED_COPY_OFFSETS`]: cellgov_ps3_abi::lv1::spe::authenticate::SPE_START_ZEROED_COPY_OFFSETS
+///
 /// Facts: `hcall:authenticate_program_segment`, `topic:lv1.spe.start_method_of_a_type_1_spe`,
 /// `lv1.spe.self_request_hypercall_99_failure`, `lv1.partition.logical_partition_ids.2`.
 fn authenticate(
@@ -279,25 +280,16 @@ fn start_shadow_page(
     answer: &mut HypercallAnswer,
 ) -> Result<(), UnmodelledError> {
     write_status(request, storage, spe, LOGICAL_SPE_ENABLED_STATUS, answer)?;
-    let copies = SPE_START_ZEROED_COPY_OFFSETS.map(|offset| (offset, 8));
-    for (offset, bytes) in copies.into_iter().chain([
+    zero_copies(request, storage, spe, answer)?;
+    for (offset, bytes) in [
         (SPE_COMPLETION_CODE_OFFSET, 8),
         (SPE_COMPLETION_ERROR_OFFSET, 4),
         (SPE_COMPLETION_STATUS_OFFSET, 4),
-    ]) {
-        let zeros = vec![0; bytes];
-        let address = GuestAddr::new(spe.shadow_real + offset);
-        let range = ByteRange::new(address, zeros.len() as u64)
-            .filter(|range| storage.holds(range.start().raw(), range.length()))
-            .ok_or(UnmodelledError::new(
-                "an SPE whose shadow page's words that the start zeroes CellGov holds no storage for",
-            ))?;
-        answer.effects.push(Effect::SharedWriteIntent {
-            range,
-            bytes: WritePayload::new(zeros),
-            source: request.unit,
-            source_time: request.tick,
-        });
+    ] {
+        let zeros = bytes_write(request, storage, spe.shadow_real + offset, vec![0; bytes]);
+        answer.effects.push(zeros.ok_or(UnmodelledError::new(
+            "an SPE whose shadow page's completion words CellGov holds no storage for",
+        ))?);
     }
     Ok(())
 }

@@ -3,6 +3,9 @@
 
 use super::fixture::*;
 use super::*;
+use crate::group::interrupt::bitmap::IrqStateBitmapKey;
+use crate::group::interrupt::event_port::EventReceivePort;
+use crate::group::interrupt::InterruptChange;
 use crate::group::spe::{EnabledSpe, RunTimeout};
 use cellgov_mem::{DmaView, OwnedBytes, RegisterStore, RegisterWord};
 use cellgov_ps3_abi::lv1::call::{AUTHENTICATE_PROGRAM_SEGMENT, LOGICAL_SPU_GET_MFC_CONTROL};
@@ -80,6 +83,8 @@ fn a_step_that_the_model_does_not_cover_is_refused_and_lands_nothing() {
     const OTHER_NUMBER: &str =
         "a program segment whose service gives another number of plain bytes than the program header";
     const NO_MEMORY: &str = "a program segment whose plain bytes the host has no memory for";
+    const NO_BITMAP: &str =
+        "an event on a plug of a thread that registered no interrupt state bitmap";
     const FORM: &str = "the program segment request of an NPDRM program";
     const BUSY: &str = "a second event of a program segment request before the partition reads the mailbox word of the first one and clears its interrupt";
     let refused_at_start = |reason| {
@@ -99,11 +104,26 @@ fn a_step_that_the_model_does_not_cover_is_refused_and_lands_nothing() {
         world
     };
     let form = SegmentRefusal::Unsupported { what: FORM };
+    // The missing key ends the program, and the notifier's port leads to a
+    // thread with no bitmap.
+    let mut no_bitmap = refused_at_start(SegmentRefusal::NoKey);
+    let port = EventReceivePort {
+        id: PORT,
+        connection: Some(IrqStateBitmapKey {
+            ppe_id: 1,
+            thread: 0,
+        }),
+        plug: 10,
+    };
+    no_bitmap
+        .hv
+        .apply_change_unchecked(InterruptChange::PlugConnect(port).into());
     let rows = [
         (refused_at_start(SegmentRefusal::NoHostMemory), NO_MEMORY),
         (refused_at_end(SegmentRefusal::NoHostMemory), NO_MEMORY),
         (refused_at_start(form), FORM),
         (refused_at_end(form), FORM),
+        (no_bitmap, NO_BITMAP),
         (
             no_service,
             "the program segment request of a type 1 SPE in a run that has no segment service",
@@ -148,6 +168,24 @@ fn a_step_that_the_model_does_not_cover_is_refused_and_lands_nothing() {
     ];
     for (mut world, what) in rows {
         assert_refused(&mut world, what);
+        // The hypervisor names the request when another host can give it
+        // another result: more memory, or the key that this host lacks.
+        let reason = match what {
+            NO_MEMORY => Some(SegmentRefusal::NoHostMemory),
+            NO_BITMAP => Some(SegmentRefusal::NoKey),
+            _ => None,
+        };
+        let refused = reason.map(|reason| RefusedSegment {
+            spe: SPE,
+            segment: 3,
+            reason,
+        });
+        let kept = world.hv.refused_segments();
+        assert_eq!(kept, refused.as_slice(), "{what}");
+        // A second step after the refusal adds no entry.
+        let kept = kept.to_vec();
+        world.step().expect_err(what);
+        assert_eq!(world.hv.refused_segments(), kept, "{what}");
     }
 }
 

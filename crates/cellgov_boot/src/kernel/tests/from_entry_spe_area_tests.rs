@@ -208,8 +208,8 @@ impl Program {
 
     /// Runs the program from [`Self::start`].
     fn run(&self) -> KernelRun {
-        let (rt, threads) = self.start();
-        run_started_kernel(rt, "4.93", threads)
+        let (mut rt, threads) = self.start();
+        run_started_kernel(&mut rt, "4.93", threads)
     }
 
     /// The program at its entry, with a port at each lower object id that

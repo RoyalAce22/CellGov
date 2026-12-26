@@ -6,19 +6,21 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cellgov_boot::kernel::{
-    run_kernel_from_entry, run_kernel_with_dev_flash, DeviceMmioAccess, DeviceMmioCause,
-    DeviceOwnedAccess, DeviceOwnedCause, FlashVolume, FlashVolumeError, GpuAccess, GpuWindow,
-    KernelPosition, KernelRun, KernelRunError, KernelRunStop, SpeAreaAccess, SpeAreaCause,
+    run_kernel_with_services, DeviceMmioAccess, DeviceMmioCause, DeviceOwnedAccess,
+    DeviceOwnedCause, FlashVolume, FlashVolumeError, GpuAccess, GpuWindow, KernelPosition,
+    KernelRun, KernelRunError, KernelRunStop, KernelServices, SegmentServiceUnavailable,
+    SelfSegmentService, SpeAreaAccess, SpeAreaCause,
 };
 use cellgov_install::firmware_verify::{load_manifest, FirmwareVerifyError};
 use cellgov_install::manifest::Sha256;
-use cellgov_lv1::{HypercallRefusal, MissingSectors};
+use cellgov_lv1::{HypercallRefusal, MissingSectors, RefusedSegment, SegmentRefusal};
 use cellgov_lv1_archive::{self as lv1_archive, RepositoryReadRow, REPOSITORY_READ};
 use cellgov_lv2_archive::{self as archive, ExtractionError};
 use cellgov_ps3_abi::lv1::call as lv1_call;
 use cellgov_ps3_abi::lv1::spe::{LOGICAL_SPE_PRIV2_OFFSET, LOGICAL_SPE_PROBLEM_OFFSET};
 
 use crate::cli::exit::CommandError;
+use crate::cli::keys::ProcessKeyVault;
 use crate::cli::parse::RepositoryCensusArgs;
 use crate::cli::self_load::{decrypt_ppu_self, load_file};
 use crate::lv2_tables::{check_committed_kernel, CommittedKernelError};
@@ -52,6 +54,35 @@ enum RepositoryCensusError {
         reads: usize,
         /// The region and the reason, boxed to keep the error small.
         missing: Box<MissingSectors>,
+    },
+    #[error(
+        "the kernel's reads depend on this host's keys, so the boot of {steps} steps and {reads} \
+         repository reads gives no rows: {refused}"
+    )]
+    SegmentKey {
+        steps: usize,
+        reads: usize,
+        refused: RefusedSegment,
+    },
+    #[error(
+        "this host has too little memory for the kernel's program segments, so the boot of {steps} \
+         steps and {reads} repository reads gives no rows: {refused}"
+    )]
+    SegmentHostMemory {
+        steps: usize,
+        reads: usize,
+        refused: RefusedSegment,
+    },
+    #[error(
+        "the boot stopped after {steps} steps and {reads} repository reads at {what}, and this \
+         host has no service for program segments: {unavailable}"
+    )]
+    NoSegmentService {
+        steps: usize,
+        reads: usize,
+        /// What the hypervisor refused.
+        what: &'static str,
+        unavailable: SegmentServiceUnavailable,
     },
     #[error(
         "the boot reached the step cap of {max_steps} after {steps} steps and {reads} repository \
@@ -359,7 +390,10 @@ fn recent_text(recent: &[u64]) -> String {
     }
 }
 
-/// Boots `elf`, writes the sources of the run to `out`, and replaces the PUP's rows in the table.
+/// Boots `elf`, writes the lines below to `out`, and replaces the PUP's rows in the table:
+/// - the sector sources of the run;
+/// - the identity of its program segment service, or why it has none;
+/// - each program segment request that the service refused.
 fn emit(
     args: &RepositoryCensusArgs,
     elf: &[u8],
@@ -371,15 +405,21 @@ fn emit(
         check_dev_flash_pup(tree, &args.pup_sha256)?;
     }
     check_committed_kernel(&args.pup_sha256, elf)?;
-    let boot = match &args.dev_flash {
-        Some(tree) => {
-            let volume = FlashVolume::of_tree(tree)?;
-            run_kernel_with_dev_flash(elf, &args.fw, args.max_steps, Arc::new(volume))?
+    let mut services = KernelServices::default();
+    if let Some(tree) = &args.dev_flash {
+        services.dev_flash = Some(Arc::new(FlashVolume::of_tree(tree)?));
+    }
+    let no_segments = match SelfSegmentService::new(&ProcessKeyVault) {
+        Ok(service) => {
+            services.segments = Some(Arc::new(service));
+            None
         }
-        None => run_kernel_from_entry(elf, &args.fw, args.max_steps)?,
+        Err(unavailable) => Some(unavailable),
     };
+    let boot = run_kernel_with_services(elf, &args.fw, args.max_steps, &services)?;
     // A run that gives no rows also names its inputs.
-    write_line(out, &sources_text(&boot))?;
+    write_inputs(out, &boot, no_segments.as_ref())?;
+    check_segments(&boot, no_segments.as_ref())?;
     let fresh = census_rows(&args.pup_sha256, args.max_steps, &boot)?;
     let path = args.output_dir.join(REPOSITORY_READ.file());
     let mut rows = load_existing(&path)?;
@@ -388,6 +428,89 @@ fn emit(
         .map_err(|source| RepositoryCensusError::Render { source })?;
     write(&path, &text)?;
     Ok(boot)
+}
+
+/// Writes the lines of [`emit`] for `boot` to `out`. `no_segments` says why the boot has no
+/// program segment service.
+///
+/// # Errors
+///
+/// Returns the error of [`write_line`].
+fn write_inputs(
+    mut out: impl std::io::Write,
+    boot: &KernelRun,
+    no_segments: Option<&SegmentServiceUnavailable>,
+) -> Result<(), RepositoryCensusError> {
+    write_line(&mut out, &sources_text(boot))?;
+    if let Some(identity) = boot.segment_service {
+        let identity = Sha256(identity).to_hex();
+        write_line(
+            &mut out,
+            &format!("the program segment service is {identity}"),
+        )?;
+    }
+    if let Some(unavailable) = no_segments {
+        write_line(&mut out, &unavailable.to_string())?;
+    }
+    for refused in &boot.refused_segments {
+        write_line(&mut out, &refused.to_string())?;
+    }
+    Ok(())
+}
+
+/// Checks that the reads of `boot` do not depend on the keys or the memory of this host.
+///
+/// The kernel takes another path after a failed authentication. A boot with no service stops at its
+/// first program segment request, and a boot on a host with too little memory stops at a large
+/// segment. The rows of such a boot must not replace rows in the table.
+///
+/// # Errors
+///
+/// - Returns [`RepositoryCensusError::SegmentKey`] if the service had no key for a program.
+/// - Returns [`RepositoryCensusError::SegmentHostMemory`] if the host had no memory for a segment.
+/// - Returns [`RepositoryCensusError::NoSegmentService`] if the boot stopped at a program segment
+///   request and `no_segments` says why it has no service.
+fn check_segments(
+    boot: &KernelRun,
+    no_segments: Option<&SegmentServiceUnavailable>,
+) -> Result<(), RepositoryCensusError> {
+    let (steps, reads) = (boot.steps, boot.repository_reads.len());
+    for &refused in &boot.refused_segments {
+        match refused.reason {
+            SegmentRefusal::NoKey => {
+                return Err(RepositoryCensusError::SegmentKey {
+                    steps,
+                    reads,
+                    refused,
+                })
+            }
+            SegmentRefusal::NoHostMemory => {
+                return Err(RepositoryCensusError::SegmentHostMemory {
+                    steps,
+                    reads,
+                    refused,
+                })
+            }
+            // Each other reason is the same on each host.
+            SegmentRefusal::Damaged { .. } | SegmentRefusal::Unsupported { .. } => {}
+        }
+    }
+    match (&boot.stop, no_segments) {
+        (
+            KernelRunStop::Refused(HypercallRefusal::UnmodelledInput {
+                number: lv1_call::AUTHENTICATE_PROGRAM_SEGMENT,
+                what,
+                ..
+            }),
+            Some(unavailable),
+        ) => Err(RepositoryCensusError::NoSegmentService {
+            steps,
+            reads,
+            what,
+            unavailable: unavailable.clone(),
+        }),
+        _ => Ok(()),
+    }
 }
 
 /// Checks that the installed `dev_flash` tree `tree` comes from the PUP
@@ -487,6 +610,10 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/repository_census_position_tests.rs"]
 mod position_tests;
+
+#[cfg(test)]
+#[path = "tests/repository_census_segment_tests.rs"]
+mod segment_tests;
 
 #[cfg(test)]
 #[path = "tests/repository_census_stop_tests.rs"]

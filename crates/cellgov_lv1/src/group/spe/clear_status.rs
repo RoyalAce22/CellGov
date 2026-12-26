@@ -2,7 +2,9 @@
 //!
 //! lv1's clear method changes nothing unless the SPE's doubleword at +184
 //! holds [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`]. An SPE leaves
-//! construct without that bit, and `enable_logical_spe` sets it. See
+//! construct without that bit. It holds the bit while it holds a physical
+//! SPU: a type 0 SPE after `enable_logical_spe`, and a type 1 SPE while it
+//! runs a request of `authenticate_program_segment`. See
 //! [`CLEAR_SPE_INTERRUPT_STATUS_HANDLERS`] for lv1's steps.
 //!
 //! [`CLEAR_SPE_INTERRUPT_STATUS_HANDLERS`]: cellgov_ps3_abi::lv1::spe::CLEAR_SPE_INTERRUPT_STATUS_HANDLERS
@@ -18,6 +20,7 @@ use cellgov_ps3_abi::lv1::spe::{
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use cellgov_ps3_abi::lv2::spu::raw_spu;
 
+use super::segment_interrupt;
 use super::shadow::{
     doubleword_write, physical_area, physical_interrupt_status, read_register, status_copy,
 };
@@ -37,10 +40,6 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     name: "clear_spe_interrupt_status",
     cost: None,
     handler: |request, input| {
-        let running = super::segment_interrupt::clear;
-        if let Some(answer) = running(request, input.groups.spe(), input.storage) {
-            return answer;
-        }
         clear_status(
             request,
             input.firmware,
@@ -65,23 +64,21 @@ fn status(r3: u64) -> HypercallDisposition {
 
 /// Hypercall 66 for the class r4 of the SPE r3, with r4 to r10 cleared.
 ///
-/// The handler first gives the call to [`super::segment_interrupt::clear`],
-/// which answers an SPE that runs a segment request and clears bits of its
-/// status.
-///
 /// The answers, in lv1's order:
 /// - r4 is above 2: [`CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3`]. lv1 does not
 ///   read r3 on this path.
 /// - r3 names an event receive port, an irq outlet, an address space, the
 ///   logical PPE or a released id: [`CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3`].
-/// - r3 names an SPE that the hypervisor holds and that no call enabled:
-///   0, and no state changes.
+/// - r3 names an SPE that holds no physical SPU: 0, and no state changes.
 /// - r3 names an enabled type 0 SPE, and r4 is 0 or 2: 0. lv1 clears the
 ///   bits of r5 that the class defines in its interrupt status register of the
 ///   physical SPU, and then copies the register to the SPE's shadow page.
+/// - r3 names a type 1 SPE that runs a segment request, and r4 is 2: 0. The
+///   bits of r5 leave the kept status; see [`segment_interrupt::clear`],
+///   which also gives the refusals of such an SPE.
 ///
-/// The answer for an SPE that no call enabled rests on two kinds of clear
-/// bits in the SPE's doubleword at +184:
+/// The answer for an SPE that holds no physical SPU rests on two kinds of
+/// clear bits in the SPE's doubleword at +184:
 /// - [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`]: without it, lv1's method
 ///   returns 0 and changes nothing. A type 0 SPE gets the bit from
 ///   `enable_logical_spe`. A type 1 SPE gets it only from lv1's SPE
@@ -99,8 +96,7 @@ fn status(r3: u64) -> HypercallDisposition {
 ///   `MFC_CER`;
 /// - the clear leaves a status bit whose mask bit is set, for which the
 ///   SPU sends an interrupt;
-/// - the SPE runs, but `enable_logical_spe` did not give it its physical
-///   SPU, as for a type 1 SPE that lv1's SPE scheduler runs;
+/// - the SPE runs a request whose steps the state does not hold;
 /// - CellGov does not hold the registers of the physical SPU, for example
 ///   after lv1 took the SPU back from an earlier SPE;
 /// - CellGov holds no storage for the SPE's shadow page.
@@ -138,6 +134,9 @@ pub(crate) fn clear_status(
             )
         }
     };
+    if let Some(load) = group.segments().loads().get(&spe.id) {
+        return segment_interrupt::clear(request, spe, load, state.storage);
+    }
     let Some(flags) = group
         .enabled()
         .flags(firmware, spe)

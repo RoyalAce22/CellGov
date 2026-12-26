@@ -83,8 +83,12 @@ pub struct HypercallWitness {
 /// the allocations and the address space calls answer. The answers
 /// depend on the group states, so the group states are guest state, and
 /// [`Self::sync_term`] hashes them. No answer depends on the records.
-/// The device lines, the console identity and the sector sources are
-/// configuration, as the firmware version is.
+/// These parts are configuration, as the firmware version is:
+/// - the device lines;
+/// - the console identity;
+/// - the sector sources;
+/// - the service for program segments, and the page table search of the
+///   SPE that requests them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Hypervisor {
     firmware: Option<String>,
@@ -137,7 +141,11 @@ impl Hypervisor {
     }
 
     /// Each program segment request that ended with a failed authentication
-    /// for the guest, in order.
+    /// for the guest, in order. The last one can be a request that the segment
+    /// service refused in a step that ended in [`Self::refusal`]. The guest
+    /// then got no value. A request that the host had no memory for always
+    /// ends so. The record holds no request that the service refused for
+    /// [`SegmentRefusal::Unsupported`](crate::SegmentRefusal::Unsupported).
     ///
     /// This record is for the report of the run, and no state hash covers it.
     pub fn refused_segments(&self) -> &[crate::RefusedSegment] {
@@ -469,8 +477,12 @@ impl Hypervisor {
             msrs,
             running,
         };
-        let outcome = step_entry(event, load, &input).inspect_err(|refusal| {
-            self.refusal.get_or_insert(*refusal);
+        let outcome = step_entry(event, load, &input).map_err(|stop| {
+            if self.refusal.is_none() {
+                self.refusal = Some(stop.refusal);
+                self.refused_segments.extend(stop.refused);
+            }
+            stop.refusal
         })?;
         for change in outcome.changes {
             self.groups.apply(change);

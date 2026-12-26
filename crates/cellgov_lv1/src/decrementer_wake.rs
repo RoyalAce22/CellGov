@@ -52,9 +52,9 @@ const UNANSWERED_REQUEST: &str = "the end of the request that `authenticate_prog
 /// - a type 1 SPE runs a request, [`DecrementerWake::nothing_else_left`] is
 ///   set, and no paused thread takes an interrupt at its own decrementer
 ///   wake. The kernel's idle thread pauses in mode 0 in a loop, so its
-///   decrementer would wake it without end while the SPE waits for a block.
-///   lv1 ends such a request at its run time limit, which CellGov does not
-///   model. The test of the return of the other paused thread can refuse
+///   decrementer would wake it again and again while the SPE waits for a
+///   block. lv1 ends such a request at its run time limit, which CellGov
+///   does not model. The test of the return of the other paused thread can refuse
 ///   here too.
 ///
 /// Facts: `lv1.interrupt.4_93_kernel_s_call_of_pause.1`.

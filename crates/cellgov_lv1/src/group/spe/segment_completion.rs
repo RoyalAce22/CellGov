@@ -105,6 +105,31 @@ pub(crate) struct StepOutcome {
     pub(crate) refused: Option<RefusedSegment>,
 }
 
+/// Why a step stops the run.
+#[derive(Debug)]
+pub(crate) struct StepRefusal {
+    /// The refusal of the request's hypercall 99.
+    pub(crate) refusal: HypercallRefusal,
+    /// The request that the service refused in this step. It is `None` for
+    /// [`SegmentRefusal::Unsupported`], whose case `refusal` names.
+    pub(crate) refused: Option<RefusedSegment>,
+}
+
+/// The case that ends a step, with the request of a [`StepRefusal`].
+struct StepStop {
+    error: UnmodelledError,
+    refused: Option<RefusedSegment>,
+}
+
+impl From<UnmodelledError> for StepStop {
+    fn from(error: UnmodelledError) -> Self {
+        Self {
+            error,
+            refused: None,
+        }
+    }
+}
+
 /// Bytes for one real range.
 type RealWrite = (ByteRange, Vec<u8>);
 
@@ -131,25 +156,31 @@ impl Work {
     /// # Errors
     ///
     /// Returns the case for a reason that is a limit of the service or of the
-    /// host. The guest then gets no value.
+    /// host. The guest then gets no value. The stop holds the request for a
+    /// limit of the host. It holds none for a limit of the service, which the
+    /// case names.
     fn refused(
         load: &SegmentLoad,
         request: &SegmentRequest,
         reason: SegmentRefusal,
-    ) -> Result<Self, UnmodelledError> {
+    ) -> Result<Self, StepStop> {
+        let refused = Some(RefusedSegment {
+            spe: load.request().spe,
+            segment: request.segment(),
+            reason,
+        });
         match reason {
             SegmentRefusal::NoKey | SegmentRefusal::Damaged { .. } => Ok(Self {
                 writes: Vec::new(),
                 change: None,
                 report: Report::End(SEGMENT_EVENT_REFUSED),
-                refused: Some(RefusedSegment {
-                    spe: load.request().spe,
-                    segment: request.segment(),
-                    reason,
-                }),
+                refused,
             }),
-            SegmentRefusal::Unsupported { what } => Err(UnmodelledError::new(what)),
-            SegmentRefusal::NoHostMemory => Err(NO_HOST_MEMORY),
+            SegmentRefusal::Unsupported { what } => Err(UnmodelledError::new(what).into()),
+            SegmentRefusal::NoHostMemory => Err(StepStop {
+                error: NO_HOST_MEMORY,
+                refused,
+            }),
         }
     }
 }
@@ -263,7 +294,7 @@ fn open(
     load: &SegmentLoad,
     service: &dyn SegmentService,
     spe: &mut SpeMemory<'_>,
-) -> Result<Work, UnmodelledError> {
+) -> Result<Work, StepStop> {
     let parameters: [u8; SEGMENT_PARAMETER_BYTES] = spe.array(load.request().block)?;
     let header = header_address(&parameters);
     let size = u64::from_be_bytes(spe.array(after(header, SELF_HEADER_SIZE_OFFSET)?)?);
@@ -271,7 +302,7 @@ fn open(
     // A header below 24 bytes does not hold its own size field.
     let least = SELF_HEADER_SIZE_OFFSET as u64 + 8;
     if !(least..=SEGMENT_HEADER_BYTES_MAX).contains(&size) {
-        return Err(HEADER_SIZE);
+        return Err(HEADER_SIZE.into());
     }
     let request = SegmentRequest::new(parameters, spe.read(header, size)?);
     let start = match service.start(&request) {
@@ -281,7 +312,7 @@ fn open(
     // The service sees a damaged header first, and its reason reaches the
     // guest.
     if request.plain_len().is_none_or(|len| len > DATA_BYTES_MAX) {
-        return Err(NO_LENGTH);
+        return Err(NO_LENGTH.into());
     }
     let writes = match start.capability {
         Some(capability) => spe.write(request.record(), &capability)?,
@@ -309,7 +340,7 @@ fn block(
     at: u64,
     service: &dyn SegmentService,
     spe: &mut SpeMemory<'_>,
-) -> Result<Work, UnmodelledError> {
+) -> Result<Work, StepStop> {
     let request = load.request.as_ref().ok_or(NOT_OPEN)?;
     // The SPE found the command through this link. The read sets R in the
     // page table entry of the link's page.
@@ -318,7 +349,7 @@ fn block(
     let size = u64::from(u32::from_be_bytes(field(&command, SEGMENT_COMMAND_SIZE)));
     let address = u64::from_be_bytes(field(&command, SEGMENT_COMMAND_ADDRESS));
     if load.data.0.len() as u64 + size > DATA_BYTES_MAX {
-        return Err(TOO_LONG);
+        return Err(TOO_LONG.into());
     }
     let data = spe.read(address, size)?;
     let status_at = after(at, SEGMENT_COMMAND_STATUS)?;
@@ -340,7 +371,7 @@ fn block(
         Err(reason) => return Work::refused(load, request, reason),
     };
     if request.plain_len() != Some(plain.len() as u64) {
-        return Err(OTHER_LENGTH);
+        return Err(OTHER_LENGTH.into());
     }
     let mut writes = spe.write(request.destination(), &plain)?;
     writes.extend(spe.write(status_at, &served)?);
@@ -452,8 +483,8 @@ fn reaches_bitmap(groups: &GroupStates, writes: &[RealWrite]) -> bool {
 ///
 /// # Errors
 ///
-/// Returns a [`HypercallRefusal::UnmodelledInput`] that names the request's
-/// hypercall 99, in these cases:
+/// Returns a [`StepRefusal`] with a [`HypercallRefusal::UnmodelledInput`] that
+/// names the request's hypercall 99, in these cases:
 /// - the run has no service or no page table search;
 /// - the run time limit of the SPE is over;
 /// - the hypervisor holds no page table for the SPE's address space, or the
@@ -480,28 +511,50 @@ pub(crate) fn step_entry(
     event: &SegmentEvent,
     load: &SegmentLoad,
     input: &StepInput<'_>,
-) -> Result<StepOutcome, HypercallRefusal> {
-    step(event, load, input).map_err(|error| load.refusal(error.what))
+) -> Result<StepOutcome, StepRefusal> {
+    step(event, load, input).map_err(|stop| StepRefusal {
+        refusal: load.refusal(stop.error.what),
+        refused: stop.refused,
+    })
 }
 
 fn step(
     event: &SegmentEvent,
     load: &SegmentLoad,
     input: &StepInput<'_>,
-) -> Result<StepOutcome, UnmodelledError> {
+) -> Result<StepOutcome, StepStop> {
     let id = load.request().spe;
     let service = input.config.service.as_deref().ok_or(NO_SERVICE)?;
     if load.is_over_limit(event.tick) {
-        return Err(OVER_LIMIT);
+        return Err(OVER_LIMIT.into());
     }
     // The SPE program waits while its mailbox is full, and lv1 holds back
     // the end of a program whose mailbox interrupt the partition did not
     // clear.
     if load.mailbox.is_some() || load.status != 0 {
-        return Err(MAILBOX_BUSY);
+        return Err(MAILBOX_BUSY.into());
     }
-    let work = spe_work(load, service, input)?;
-    let mut writes = work.writes;
+    let (work, entry_writes) = spe_work(load, service, input)?;
+    // Another host can hold the key that this one lacks, and the step then
+    // does not come to a case below. So the stop keeps the request.
+    let refused = work.refused;
+    outcome(event, id, work, entry_writes, input).map_err(|error| StepStop { error, refused })
+}
+
+/// The outcome of the step of `event` in which the SPE `id` did `work` and
+/// changed the page table entry bytes `entry_writes`, by real address.
+fn outcome(
+    event: &SegmentEvent,
+    id: u64,
+    work: Work,
+    entry_writes: BTreeMap<u64, u8>,
+    input: &StepInput<'_>,
+) -> Result<StepOutcome, UnmodelledError> {
+    let mut writes = entry_writes
+        .into_iter()
+        .map(|(at, byte)| writable(at, vec![byte], input.memory).ok_or(UNSETTLED))
+        .collect::<Result<Vec<_>, _>>()?;
+    writes.extend(work.writes);
     if reaches_bitmap(input.groups, &writes) {
         return Err(OVER_BITMAP);
     }
@@ -513,28 +566,27 @@ fn step(
     finish(input, answer, work.refused)
 }
 
-/// What the SPE of `load` does in its due step. Its writes start with R and C
-/// of the page table entries that it used.
+/// What the SPE of `load` does in its due step, and the bytes with R and C of
+/// the page table entries that it used, by real address.
 fn spe_work(
     load: &SegmentLoad,
     service: &dyn SegmentService,
     input: &StepInput<'_>,
-) -> Result<Work, UnmodelledError> {
-    let memory = input.memory;
-    let mut spe = spe_memory(input.config, input.firmware, input.groups, load, memory)?;
-    let mut work = match load.step() {
+) -> Result<(Work, BTreeMap<u64, u8>), StepStop> {
+    let StepInput {
+        config,
+        firmware,
+        groups,
+        memory,
+        ..
+    } = *input;
+    let mut spe = spe_memory(config, firmware, groups, load, memory)?;
+    let work = match load.step() {
         SegmentStep::Open(_) => open(load, service, &mut spe)?,
         SegmentStep::Block { command, .. } => block(load, command, service, &mut spe)?,
-        SegmentStep::Wait => return Err(NOT_OPEN),
+        SegmentStep::Wait => return Err(NOT_OPEN.into()),
     };
-    let mut writes = spe
-        .entry_writes
-        .into_iter()
-        .map(|(at, byte)| writable(at, vec![byte], memory).ok_or(UNSETTLED))
-        .collect::<Result<Vec<_>, _>>()?;
-    writes.append(&mut work.writes);
-    work.writes = writes;
-    Ok(work)
+    Ok((work, spe.entry_writes))
 }
 
 /// The answer that applies `change`, the change of `report` for the SPE `id`,

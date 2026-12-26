@@ -10,6 +10,7 @@ use cellgov_ps3_abi::lv1::spe::{
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
+use super::segment_interrupt;
 use super::shadow::{physical_interrupt_status, read_register, status_copy};
 use super::{LogicalSpe, SpeState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
@@ -39,9 +40,12 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// with r5 to r10 cleared.
 ///
 /// The answers, each with r3 = 0:
-/// - For an SPE that no call enabled, r4 gets 0, and no state changes.
+/// - For an SPE that holds no physical SPU, r4 gets 0, and no state changes.
 ///   Without [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`], lv1's method gives
 ///   the status 0 and reads no register.
+/// - For a type 1 SPE that runs a request, r4 gets the status that lv1 keeps
+///   for the class; see [`segment_interrupt::status`], which also gives the
+///   refusals of such an SPE.
 /// - For an enabled type 0 SPE, r4 gets the class's interrupt status
 ///   register of the physical SPU, ANDed with the class's entry of
 ///   [`SPE_INTERRUPT_CLASS_MASKS`]. lv1 copies the register, before the
@@ -61,8 +65,7 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - r4 is above 2, for which lv1's call fails;
 /// - r3 names no SPE that the hypervisor holds;
 /// - no read gives the doubleword at +184 of an SPE of that type;
-/// - the SPE runs, but `enable_logical_spe` did not give it its physical
-///   SPU, as for a type 1 SPE that lv1's SPE scheduler runs;
+/// - the SPE runs a request whose steps the state does not hold;
 /// - CellGov does not hold the registers of the physical SPU, for example
 ///   after lv1 took the SPU back from an earlier SPE;
 /// - [`status_copy`] refuses the copy to the shadow page of an enabled SPE.
@@ -94,7 +97,7 @@ fn interrupt_status(
         );
     };
     if let Some(load) = group.segments().loads().get(&spe.id) {
-        return super::segment_interrupt::status(request, load);
+        return segment_interrupt::status(request, load);
     }
     let Some(flags) = group
         .enabled()

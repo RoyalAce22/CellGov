@@ -10,6 +10,8 @@ fn a_census_report_names_each_sector_source_and_refuses_a_closed_stdout() {
         stop: KernelRunStop::StepCap,
         missing_sectors: None,
         sector_identities: Vec::new(),
+        segment_service: None,
+        refused_segments: Vec::new(),
         repository_reads: Vec::new(),
         console: Vec::new(),
         thread0: None,

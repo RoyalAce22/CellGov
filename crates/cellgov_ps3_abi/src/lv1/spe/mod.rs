@@ -452,8 +452,9 @@ pub struct EnableLogicalSpeHandler {
 /// doubleword at +184 of the SPE is then
 /// [`LOGICAL_SPE_TYPE_0_ENABLED_FLAGS`], and the doubleword at
 /// [`LOGICAL_SPE_STATUS_OFFSET`] of its shadow page is
-/// [`LOGICAL_SPE_ENABLED_STATUS`]. The method sends events only to the
-/// SPE's transition notifier.
+/// [`LOGICAL_SPE_ENABLED_STATUS`]. The doublewords at
+/// [`authenticate::SPE_START_ZEROED_COPY_OFFSETS`] of the page are 0. The
+/// method sends events only to the SPE's transition notifier.
 ///
 /// The 4.93 `spus` is 6. On the console, the kernel ran a group of six SPU
 /// threads at once; see the capture `spu_dma_contention`.
@@ -738,7 +739,14 @@ pub struct ClearSpeInterruptStatusHandler {
 /// 3. It reads the register back, and copies the status and the fault
 ///    registers to the shadow page as hypercall 67 does.
 ///
-/// Facts: `hcall:clear_spe_interrupt_status`, `topic:lv1.spe.worker_of_clear_spe_interrupt_status`.
+/// For a type 1 SPE that holds the physical SPU, step 1 is the same. lv1
+/// keeps the status of each class in an interrupt object. After step 1, the
+/// method stores the bits of r5 that the kept status holds in the class's
+/// interrupt status register, removes them from the kept status, and copies
+/// what is left to the shadow page with the fault registers of step 3.
+///
+/// Facts: `hcall:clear_spe_interrupt_status`, `topic:lv1.spe.worker_of_clear_spe_interrupt_status`,
+/// `lv1.spe.type_1_interrupts.clear_call`, `lv1.spe.type_1_interrupts.clear_copy_function`.
 pub const CLEAR_SPE_INTERRUPT_STATUS_HANDLERS: &[ClearSpeInterruptStatusHandler] =
     &[ClearSpeInterruptStatusHandler {
         firmware: "4.93",

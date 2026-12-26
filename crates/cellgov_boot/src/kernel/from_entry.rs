@@ -13,8 +13,8 @@ use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionStepResult, UnitStatus};
 use cellgov_lv1::{
     allocated_storage, install_gpu_memory, page_table_storage, real_mode_size, shadow_storage,
-    HypercallRefusal, MissingSectors, PausedThread, RepositoryRead, SectorSource,
-    ALLOCATED_STORAGE_BASE, PAGE_TABLE_STORAGE_BASE, SHADOW_STORAGE_BASE,
+    HypercallRefusal, MissingSectors, PausedThread, RefusedSegment, RepositoryRead, SectorSource,
+    SegmentService, ALLOCATED_STORAGE_BASE, PAGE_TABLE_STORAGE_BASE, SHADOW_STORAGE_BASE,
 };
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, PageSize, Region};
 use cellgov_ppu::loader::checked_pt_loads;
@@ -142,9 +142,9 @@ pub struct KernelRun {
     pub steps: usize,
     /// Why the run stopped.
     pub stop: KernelRunStop,
-    /// The storage region and the file whose sectors CellGov could not
-    /// give, when [`Self::stop`] is the refusal of a storage read's
-    /// completion for that reason.
+    /// The storage region whose sectors CellGov could not give, and why,
+    /// when [`Self::stop`] is the refusal of a storage read's completion for
+    /// that reason.
     pub missing_sectors: Option<MissingSectors>,
     /// The sources of the run's storage sectors, from
     /// [`SectorSources::identities`](cellgov_lv1::SectorSources::identities).
@@ -152,6 +152,13 @@ pub struct KernelRun {
     /// No state hash covers a source. Two runs whose lists differ had
     /// different inputs, also when their state hashes agree.
     pub sector_identities: Vec<(u64, u64, [u8; 32])>,
+    /// The identity of the run's program segment service, or `None` when
+    /// the run has none. No state hash covers the service.
+    pub segment_service: Option<[u8; 32]>,
+    /// Each program segment request that ended with a failed authentication
+    /// for the kernel, in order. The last one can be a request that gave the
+    /// kernel no value; see [`cellgov_lv1::Hypervisor::refused_segments`].
+    pub refused_segments: Vec<RefusedSegment>,
     /// Every repository read the kernel made, in order.
     pub repository_reads: Vec<RepositoryRead>,
     /// Every byte the kernel wrote to the logical console.
@@ -397,25 +404,47 @@ pub fn run_kernel_from_entry(
     firmware: &str,
     step_cap: usize,
 ) -> Result<KernelRun, KernelRunError> {
-    let (rt, threads) = start_kernel(elf, firmware, step_cap)?;
-    Ok(run_started_kernel(rt, firmware, threads))
+    run_kernel_with_services(elf, firmware, step_cap, &KernelServices::default())
 }
 
-/// The run of [`run_kernel_from_entry`] with `dev_flash` as the sectors of
-/// the region that the kernel mounts as `/dev_flash`.
+/// What a host gives to a kernel run besides the kernel.
+///
+/// Each part is optional. The run stops by name at the first request that
+/// needs a part that is not there.
+#[derive(Clone, Default)]
+pub struct KernelServices {
+    /// The sectors of the region that the kernel mounts as `/dev_flash`.
+    pub dev_flash: Option<Arc<dyn SectorSource>>,
+    /// The service for the program segments that the kernel requests.
+    pub segments: Option<Arc<dyn SegmentService>>,
+}
+
+impl KernelServices {
+    /// Gives each part to `rt`, which has no step yet.
+    pub(super) fn install(&self, rt: &mut Runtime) {
+        if let Some(dev_flash) = &self.dev_flash {
+            rt.set_sector_source(FLASH_DEVICE_ID, DEV_FLASH_REGION, Arc::clone(dev_flash));
+        }
+        if let Some(segments) = &self.segments {
+            rt.set_segment_service(Arc::clone(segments));
+        }
+    }
+}
+
+/// The run of [`run_kernel_from_entry`] with what `services` gives.
 ///
 /// # Errors
 ///
 /// Returns the errors of [`run_kernel_from_entry`].
-pub fn run_kernel_with_dev_flash(
+pub fn run_kernel_with_services(
     elf: &[u8],
     firmware: &str,
     step_cap: usize,
-    dev_flash: Arc<dyn SectorSource>,
+    services: &KernelServices,
 ) -> Result<KernelRun, KernelRunError> {
     let (mut rt, threads) = start_kernel(elf, firmware, step_cap)?;
-    rt.set_sector_source(FLASH_DEVICE_ID, DEV_FLASH_REGION, dev_flash);
-    Ok(run_started_kernel(rt, firmware, threads))
+    services.install(&mut rt);
+    Ok(run_started_kernel(&mut rt, firmware, threads))
 }
 
 /// The runtime of [`run_kernel_from_entry`] before its first step, with
@@ -442,12 +471,7 @@ pub(super) fn start_kernel(
 }
 
 /// Runs `threads` in `rt` until the run stops.
-pub(super) fn run_started_kernel(mut rt: Runtime, firmware: &str, threads: Threads) -> KernelRun {
-    run_kernel_in(&mut rt, firmware, threads)
-}
-
-/// The run of [`run_started_kernel`] in a runtime that the caller keeps.
-pub(super) fn run_kernel_in(rt: &mut Runtime, firmware: &str, threads: Threads) -> KernelRun {
+pub(super) fn run_started_kernel(rt: &mut Runtime, firmware: &str, threads: Threads) -> KernelRun {
     let mut trails = [KernelTrail::default(), KernelTrail::default()];
     let stop = drive(rt, firmware, threads, &mut trails);
     let hypercall_sites = trails
@@ -459,6 +483,8 @@ pub(super) fn run_kernel_in(rt: &mut Runtime, firmware: &str, threads: Threads) 
         stop,
         missing_sectors: rt.hypervisor().missing_sectors().cloned(),
         sector_identities: rt.hypervisor().sector_sources().identities().collect(),
+        segment_service: rt.hypervisor().segment_service_identity(),
+        refused_segments: rt.hypervisor().refused_segments().to_vec(),
         repository_reads: rt.hypervisor().repository_reads().to_vec(),
         console: rt.hypervisor().console_text().to_vec(),
         thread0: position(rt, threads.0[0], trail0),

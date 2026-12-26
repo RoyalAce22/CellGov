@@ -8,7 +8,8 @@ use cellgov_lv1::{
 };
 use cellgov_time::GuestTicks;
 
-use super::super::from_entry::{run_kernel_with_dev_flash, run_started_kernel, start_kernel};
+use super::super::from_entry::{run_started_kernel, start_kernel};
+use super::super::{run_kernel_with_services, KernelServices};
 use super::*;
 
 /// The source of region 2 of the flash device in a run, if it has one.
@@ -35,7 +36,7 @@ fn run_with_read(source: Source) -> super::super::KernelRun {
     if let Some(source) = source {
         rt.set_sector_source(4, 2, source);
     }
-    run_started_kernel(rt, "4.93", threads)
+    run_started_kernel(&mut rt, "4.93", threads)
 }
 
 #[test]
@@ -74,6 +75,11 @@ fn a_run_names_the_region_of_a_storage_read_only_when_no_source_serves_it() {
 fn a_run_with_a_dev_flash_tree_reads_region_2_of_the_flash_device_from_it() {
     let source = Arc::new(SectorBytes(vec![0; 512]));
     let elf = kernel_elf(&[B_SELF]);
-    let run = run_kernel_with_dev_flash(&elf, "4.93", 50, source.clone()).unwrap();
+    let services = KernelServices {
+        dev_flash: Some(source.clone()),
+        ..KernelServices::default()
+    };
+    let run = run_kernel_with_services(&elf, "4.93", 50, &services).unwrap();
     assert_eq!(run.sector_identities, [(4, 2, source.identity())]);
+    assert_eq!(run.segment_service, None);
 }

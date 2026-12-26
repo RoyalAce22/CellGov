@@ -1,5 +1,9 @@
-//! Fires DMA completions, timer wakes, display events and the disk's
-//! completions against the lowest runnable clock.
+//! Fires each due event against the lowest runnable clock:
+//! - DMA completions;
+//! - timer wakes;
+//! - the steps of a type 1 SPE's program segment request;
+//! - display events and the ends of flip timers;
+//! - the disk's completions.
 //!
 //! An event can fire only when no runnable step can start before its
 //! tick [Fujimoto1990 p:33]. A scheduler that runs a unit ahead of the
@@ -22,11 +26,12 @@ impl Runtime {
         earlier(self.next_unit_event_time(), self.next_display_event())
     }
 
-    /// The tick of the next event that a unit started, if any: a DMA
-    /// completion, a timer deadline, the end of a flip timer or the
-    /// completion of a disk request.
-    ///
-    /// The next step of an SPE's program segment request counts too.
+    /// The tick of the next event that a unit started, if any:
+    /// - a DMA completion;
+    /// - a step of an SPE's program segment request;
+    /// - a timer deadline;
+    /// - the end of a flip timer;
+    /// - the completion of a disk request.
     ///
     /// A suspended queue never completes the transfers it holds, so they
     /// are not events.
@@ -43,7 +48,8 @@ impl Runtime {
     /// pass rechecks the lowest clock, which a wake can lower. With no
     /// runnable unit, only `cap` bounds firing. A run-stopping refusal
     /// prevents new passes. The pass that meets it also skips each
-    /// remaining timer wake, display event and disk completion.
+    /// remaining timer wake, segment request step, display event and disk
+    /// completion.
     /// Restores the runtime's time on return.
     pub(super) fn fire_due_events(&mut self, cap: GuestTicks) -> FiredEvents {
         let now = self.time;

@@ -4,6 +4,7 @@
 use super::*;
 use crate::group::interrupt::bitmap::IrqStateBitmapKey;
 use crate::group::interrupt::event_port::EventReceivePort;
+use crate::group::interrupt::InterruptChange;
 use crate::group::spe::segment_completion::fixture::*;
 use crate::group::spe::{InterruptMask, SpeChange, SHADOW_STORAGE_BASE};
 use crate::HypercallRefusal;
@@ -12,6 +13,7 @@ use cellgov_ps3_abi::lv1::call::{
     CLEAR_SPE_INTERRUPT_STATUS, END_OF_INTERRUPT_EXT, GET_SPE_INTERRUPT_STATUS,
     LOGICAL_SPU_GET_MFC_CONTROL,
 };
+use cellgov_ps3_abi::lv1::end_of_interrupt::END_OF_INTERRUPT_NOT_PENDING_R3;
 
 /// The logical PPE, the thread and the plug of the class 2 outlet.
 const OUTLET_PLUG: [u64; 3] = [1, 1, 9];
@@ -87,6 +89,12 @@ fn a_clear_keeps_the_bits_that_it_does_not_name_and_needs_a_read_mailbox() {
     world.call(CLEAR_SPE_INTERRUPT_STATUS, [SPE, 2, !1]);
     assert_eq!(load(&world), (1, Some(6)));
     assert_eq!(copy(&world), 1u64.to_be_bytes());
+    // lv1 checks the class before it looks up r3, so a running SPE gets the
+    // status of a class above 2 too [OFW-4.93 lv1 a:0x2FDFC8]
+    // [OFW-4.93 lv1 a:0x2FDFFC] [OFW-4.93 lv1 a:0x2FE194-0x2FE1A4].
+    let given = world.call(CLEAR_SPE_INTERRUPT_STATUS, [SPE, 3, 1]);
+    assert_eq!(given.r3, 0x2_FFFF_FFEF);
+    assert_eq!(load(&world), (1, Some(6)), "class 3");
     for bits in [1, u64::MAX] {
         assert_eq!(
             world.dispatch(CLEAR_SPE_INTERRUPT_STATUS, [SPE, 2, bits]),

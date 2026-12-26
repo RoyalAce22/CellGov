@@ -132,7 +132,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the frequencies of the GPU's display events and the clock that gives them",
             source: Some(GPU_DISPLAY_FREQUENCY_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(52),
         },
     ],
 };

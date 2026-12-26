@@ -2,7 +2,8 @@
 //! with hypercall 99, with the operator's keys.
 //!
 //! The service serves application SELFs. A missing key and a damaged segment
-//! give the guest a failed authentication, and [`KernelServices`]' run reports
+//! give the guest a failed authentication, and
+//! [`KernelRun::refused_segments`](super::KernelRun::refused_segments) gives
 //! the reason. A program of another form stops the run by name. No reason
 //! holds a key or a byte of the program.
 //!
@@ -17,17 +18,13 @@
 //! `lv1.spe.self_request_block_56`, `lv1.spe.self_request_block_64`,
 //! `lv1.spe.self_request_block_96`.
 
-use std::sync::Arc;
-
-use cellgov_core::Runtime;
 use cellgov_install::keys::{KeyVault, SelfClass};
 use cellgov_install::manifest::sha256_of;
 use cellgov_install::sce::{decrypt_self_segment, self_segment_capability, SceError, CAN_DECRYPT};
-use cellgov_lv1::{RefusedSegment, SegmentRefusal, SegmentRequest, SegmentService, SegmentStart};
+use cellgov_lv1::{SegmentRefusal, SegmentRequest, SegmentService, SegmentStart};
 use cellgov_ps3_abi::format::sce::SCE_MAGIC;
 
 use super::acquire::is_key_gap;
-use super::from_entry::{run_kernel_in, start_kernel, KernelRun, KernelRunError, Threads};
 use crate::KeyVaultSource;
 
 /// Decrypts the segments of application SELFs with the keys of a vault.
@@ -184,60 +181,6 @@ fn refusal(error: &SceError) -> SegmentRefusal {
         | SceError::SegmentDigestSlotOutOfRange { .. }
         | SceError::SegmentSections { .. }
         | SceError::TooSmall { .. } => damaged("the headers of the SELF"),
-    }
-}
-
-/// What a host gives to a kernel run besides the kernel.
-///
-/// Each part is optional. The run stops by name at the first request that
-/// needs a part that is not there.
-#[derive(Clone, Default)]
-pub struct KernelServices {
-    /// The service for the program segments that the kernel requests.
-    pub segments: Option<Arc<dyn SegmentService>>,
-}
-
-/// What a kernel run with [`KernelServices`] produced.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServedKernelRun {
-    /// The run.
-    pub run: KernelRun,
-    /// Each program segment request that ended with a failed authentication
-    /// for the kernel, in order.
-    pub refused_segments: Vec<RefusedSegment>,
-}
-
-/// The run of [`run_kernel_from_entry`](super::run_kernel_from_entry) with
-/// what `services` gives.
-///
-/// # Errors
-///
-/// Returns the errors of [`run_kernel_from_entry`](super::run_kernel_from_entry).
-pub fn run_kernel_with_services(
-    elf: &[u8],
-    firmware: &str,
-    step_cap: usize,
-    services: &KernelServices,
-) -> Result<ServedKernelRun, KernelRunError> {
-    let (mut rt, threads) = start_kernel(elf, firmware, step_cap)?;
-    Ok(run_served_kernel(&mut rt, firmware, threads, services))
-}
-
-/// Runs `threads` in `rt` with what `services` gives. The `rt` of the call
-/// has no step yet.
-pub(super) fn run_served_kernel(
-    rt: &mut Runtime,
-    firmware: &str,
-    threads: Threads,
-    services: &KernelServices,
-) -> ServedKernelRun {
-    if let Some(segments) = &services.segments {
-        rt.set_segment_service(Arc::clone(segments));
-    }
-    let run = run_kernel_in(rt, firmware, threads);
-    ServedKernelRun {
-        run,
-        refused_segments: rt.hypervisor().refused_segments().to_vec(),
     }
 }
 

@@ -10,7 +10,7 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
-use cellgov_boot::kernel::{run_kernel_with_dev_flash, FlashVolume};
+use cellgov_boot::kernel::{run_kernel_with_services, FlashVolume, KernelServices};
 use cellgov_install::firmware_verify::load_manifest;
 use cellgov_install::keys::KeyVault;
 use cellgov_install::manifest::Sha256;
@@ -118,7 +118,11 @@ fn the_mount_of_dev_flash_reads_the_boot_sector_two_times_and_then_32_kib_of_the
         reads: Mutex::default(),
     });
     let firmware = installed_firmware::TEST_FIRMWARE_VERSION;
-    let run = run_kernel_with_dev_flash(&elf, firmware, 100_000, source.clone())
+    let services = KernelServices {
+        dev_flash: Some(source.clone()),
+        ..KernelServices::default()
+    };
+    let run = run_kernel_with_services(&elf, firmware, 100_000, &services)
         .unwrap_or_else(|e| panic!("start the kernel: {e}"));
     let reads = source.reads.lock().expect("the lock of the reads");
     // [OFW-4.93 lv2_kernel a:0x800000000016999C-0x80000000001699D0] The mount

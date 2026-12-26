@@ -68,11 +68,11 @@ pub struct SegmentStart {
     /// the capability that the encrypted metadata of the SELF holds. With
     /// `None`, the half keeps the 0 that the guest put there.
     ///
-    /// That the console's program writes these bytes there is an inference
-    /// from how the kernel fills and checks the record. In the 4.93
-    /// `dev_flash`, no plain capability holds a bit that the kernel compares
-    /// with the origin of the SELF. Each encrypted capability that holds one
-    /// of those bits holds the same bit.
+    /// CellGov assumes that the console's program writes these bytes there.
+    /// The assumption rests on how the kernel fills and checks the record.
+    /// The suite `segment_service_firmware` checks that the capability of
+    /// each encrypted SELF of the installed 4.93 firmware passes the
+    /// kernel's checks.
     ///
     /// No source tells whether the program also writes the second half, or
     /// what it writes for a SELF with no such capability. CellGov declares

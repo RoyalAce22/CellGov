@@ -64,6 +64,8 @@ fn a_refused_storage_read_names_its_region_and_ends_a_census_only_without_a_sour
         }),
         missing_sectors: Some(MissingSectors::NoSource { device, region }),
         sector_identities: Vec::new(),
+        segment_service: None,
+        refused_segments: Vec::new(),
         repository_reads: Vec::new(),
         console: Vec::new(),
         thread0: None,
@@ -188,6 +190,8 @@ fn a_pause_that_no_wake_ends_is_a_census_end_that_keeps_its_reads() {
         },
         missing_sectors: None,
         sector_identities: Vec::new(),
+        segment_service: None,
+        refused_segments: Vec::new(),
         repository_reads: vec![cellgov_lv1::RepositoryRead {
             key,
             values: Some((1, 0)),

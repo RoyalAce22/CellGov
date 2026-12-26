@@ -1,6 +1,8 @@
 use super::tests::{held, refused, request};
 use super::*;
-use crate::group::spe::id_checks::{hold_type_0_spes, shadow_pages, status_write, type_0_calls};
+use crate::group::spe::id_checks::{
+    hold_type_0_spes, shadow_pages, shadow_write, status_write, type_0_calls,
+};
 use crate::group::spe::TransitionNotifier;
 use crate::Hypervisor;
 use cellgov_ps3_abi::lv1::call::{DESTRUCT_LOGICAL_SPE, SET_SPE_TRANSITION_NOTIFIER};
@@ -28,14 +30,17 @@ fn answered(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// The answer that gives the SPE `spe` the physical SPU `spu`, with the
+/// The answer that gives the SPE `spe` the physical SPU `spu`: the eight
+/// zeros in lv1's order [OFW-4.93 lv1 a:0x2FC138-0x2FC17C], then the
 /// status 3 that the 4.93 kernel waits for
 /// [OFW-4.93 lv2_kernel a:0x80000000000358e0-0x80000000000358ec].
 fn enabled(spe: u64, spu: u64) -> HypercallDisposition {
     let mut answer = HypercallAnswer::lv1_status(0, []);
-    answer
-        .effects
-        .push(status_write(&request(spe, spu), spe, 3));
+    let r = request(spe, spu);
+    for offset in [0x610, 0x620, 0x800, 0x810, 0xC00, 0x140, 0x148, 0x150] {
+        answer.effects.push(shadow_write(&r, spe, offset, 0));
+    }
+    answer.effects.push(status_write(&r, spe, 3));
     answer.push_change(SpeChange::Enabled(EnabledSpe { spe, spu }));
     HypercallDisposition::Answered(answer)
 }
@@ -158,7 +163,7 @@ fn a_type_0_spe_with_no_storage_for_its_shadow_page_is_refused() {
         hv.dispatch(&r),
         refused(
             &r,
-            "an SPE whose shadow page's status doubleword CellGov holds no storage for"
+            "an SPE whose shadow page's register copies CellGov holds no storage for"
         )
     );
     assert_eq!(hv.groups(), &before);

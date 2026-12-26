@@ -146,10 +146,16 @@ fn shadow_real(spe: u64) -> u64 {
 /// lv1's write of `status` at +0xF00 of the shadow page of `spe`
 /// [OFW-4.93 lv1 a:0x2F97CC-0x2F97D8], in the call `r`.
 pub(super) fn status_write(r: &HypercallRequest, spe: u64, status: u64) -> Effect {
-    let address = GuestAddr::new(shadow_real(spe) + 0xF00);
+    shadow_write(r, spe, 0xF00, status)
+}
+
+/// lv1's write of the doubleword `word` at `offset` of the shadow page of
+/// `spe`, in the call `r`.
+pub(super) fn shadow_write(r: &HypercallRequest, spe: u64, offset: u64, word: u64) -> Effect {
+    let address = GuestAddr::new(shadow_real(spe) + offset);
     Effect::SharedWriteIntent {
         range: ByteRange::new(address, 8).expect("the doubleword"),
-        bytes: WritePayload::new(status.to_be_bytes().to_vec()),
+        bytes: WritePayload::new(word.to_be_bytes().to_vec()),
         source: r.unit,
         source_time: r.tick,
     }

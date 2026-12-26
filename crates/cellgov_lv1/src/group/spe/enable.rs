@@ -16,7 +16,7 @@ use cellgov_ps3_abi::lv1::spe::{
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::shadow::write_status;
+use super::shadow::{write_status, zero_copies};
 use super::{
     LogicalSpe, SpeChange, SpeRequest, SpeRequestState, SpeState, LOGICAL_SPE_ENABLED_SOURCE,
 };
@@ -165,8 +165,13 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - an earlier call enabled the SPE:
 ///   [`ENABLE_LOGICAL_SPE_WRONG_STATE_R3`].
 /// - another SPE holds the physical SPU: [`ENABLE_LOGICAL_SPE_BUSY_R3`].
-/// - otherwise: success. The SPE keeps the physical SPU, and its shadow
-///   page's status doubleword becomes [`LOGICAL_SPE_ENABLED_STATUS`].
+/// - otherwise: success. The SPE keeps the physical SPU, and the answer makes
+///   these stores to its shadow page, in lv1's order:
+///   1. 0 in each doubleword of [`SPE_START_ZEROED_COPY_OFFSETS`];
+///   2. [`LOGICAL_SPE_ENABLED_STATUS`] in the status doubleword.
+///
+///   Before both, lv1 stores 2 in the status doubleword. The answer omits
+///   that store, because the same call replaces the 2.
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
@@ -176,7 +181,9 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///   count of physical SPUs is not known;
 /// - the mask of the SPE's transition notifier has a bit of
 ///   [`ENABLE_LOGICAL_SPE_EVENTS`], so lv1 sends an event to its port;
-/// - no storage holds the status doubleword.
+/// - no storage holds one of the doublewords of the shadow page.
+///
+/// [`SPE_START_ZEROED_COPY_OFFSETS`]: cellgov_ps3_abi::lv1::spe::authenticate::SPE_START_ZEROED_COPY_OFFSETS
 ///
 /// Facts: `topic:lv1.spe.enable_method_of_a_type_0_spe`,
 /// `topic:lv1.spe.execution_status_of_an_spe`.
@@ -240,13 +247,15 @@ pub(crate) fn enable(
         );
     }
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
-    let written = write_status(
-        request,
-        state.storage,
-        spe,
-        LOGICAL_SPE_ENABLED_STATUS,
-        &mut answer,
-    );
+    let written = zero_copies(request, state.storage, spe, &mut answer).and_then(|()| {
+        write_status(
+            request,
+            state.storage,
+            spe,
+            LOGICAL_SPE_ENABLED_STATUS,
+            &mut answer,
+        )
+    });
     if let Err(error) = written {
         return error.refusal(request);
     }

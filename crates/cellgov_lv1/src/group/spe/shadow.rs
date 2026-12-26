@@ -19,6 +19,7 @@ use cellgov_ps3_abi::lv1::spe::area::{
     boot_spes, LOGICAL_SPE_AREA_PAGE_SHIFT_MAX, WRITE_HTAB_IDLE_SPE_AREA_R3,
     WRITE_HTAB_SPE_AREA_PAGE_SIZE_R3,
 };
+use cellgov_ps3_abi::lv1::spe::authenticate::SPE_START_ZEROED_COPY_OFFSETS;
 use cellgov_ps3_abi::lv1::spe::{
     LOGICAL_SPE_AREA_SIZE, LOGICAL_SPE_STATUS_OFFSET, WRITE_HTAB_DEAD_SPE_REGION_R3,
     WRITE_HTAB_SHADOW_PAGE_SIZE_R3, WRITE_HTAB_SHADOW_WRITABLE_R3,
@@ -261,6 +262,29 @@ pub(super) fn write_status(
     Ok(())
 }
 
+/// Adds to `answer` lv1's write of 0 to each doubleword of
+/// [`SPE_START_ZEROED_COPY_OFFSETS`] of the shadow page of `spe`, in the
+/// order of that list.
+///
+/// # Errors
+///
+/// Returns the refusal text when `storage` does not hold one of the
+/// doublewords.
+pub(super) fn zero_copies(
+    request: &HypercallRequest,
+    storage: &GuestMemory,
+    spe: &LogicalSpe,
+    answer: &mut HypercallAnswer,
+) -> Result<(), UnmodelledError> {
+    for offset in SPE_START_ZEROED_COPY_OFFSETS {
+        let zero = doubleword_write(request, storage, spe.shadow_real + offset, 0);
+        answer.effects.push(zero.ok_or(UnmodelledError::new(
+            "an SPE whose shadow page's register copies CellGov holds no storage for",
+        ))?);
+    }
+    Ok(())
+}
+
 /// lv1's write of `word` to the doubleword at the real address `at`, or
 /// `None` when `storage` does not hold the doubleword.
 pub(super) fn doubleword_write(
@@ -269,7 +293,17 @@ pub(super) fn doubleword_write(
     at: u64,
     word: u64,
 ) -> Option<Effect> {
-    let bytes = word.to_be_bytes().to_vec();
+    bytes_write(request, storage, at, word.to_be_bytes().to_vec())
+}
+
+/// lv1's write of `bytes` from the real address `at`, or `None` when
+/// `storage` does not hold each byte.
+pub(super) fn bytes_write(
+    request: &HypercallRequest,
+    storage: &GuestMemory,
+    at: u64,
+    bytes: Vec<u8>,
+) -> Option<Effect> {
     let range = ByteRange::new(GuestAddr::new(at), bytes.len() as u64)
         .filter(|range| storage.holds(range.start().raw(), range.length()))?;
     Some(Effect::SharedWriteIntent {

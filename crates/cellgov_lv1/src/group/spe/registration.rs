@@ -79,7 +79,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the request of each running type 1 logical SPE",
             source: Some(SPE_REQUEST_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(52),
         },
         HashedSurface {
             name: "the SLB entries of each logical SPE",
@@ -89,7 +89,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the program segment request of each running type 1 logical SPE",
             source: Some(SPE_SEGMENT_LOAD_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(52),
         },
     ],
 };

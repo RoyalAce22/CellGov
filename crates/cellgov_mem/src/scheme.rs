@@ -10,7 +10,7 @@
 //! one, and stamps every pending surface with the new version.
 
 /// The tag that the checkpoint scheme id hashes.
-pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v51";
+pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v52";
 
 /// The version that [`CHECKPOINT_TAG`] ends with.
 pub const CHECKPOINT_VERSION: u32 = tag_version(CHECKPOINT_TAG);
@@ -140,17 +140,17 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
         name: "the MFC_DSISR word of each physical SPU",
         source: Some(crate::lanes::source::SPU_AREA),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(52),
     },
     HashedSurface {
         name: "the SLB entries and the SLB index of each physical SPU",
         source: Some(crate::lanes::source::SPU_AREA),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(52),
     },
     HashedSurface {
         name: "the MFC proxy command parameters, the tag-group query mask, the MFC_DAR word and the start by a proxy command of each physical SPU",
         source: Some(crate::lanes::source::SPU_AREA),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(52),
     },
 ];
 

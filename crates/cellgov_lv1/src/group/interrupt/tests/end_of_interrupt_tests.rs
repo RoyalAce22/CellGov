@@ -539,3 +539,6 @@ fn an_ended_interrupt_leaves_the_hash_of_the_state_before_the_event() {
 
 #[path = "end_of_interrupt_io_irq_tests.rs"]
 mod io_irq;
+
+#[path = "end_of_interrupt_refused_event_tests.rs"]
+mod refused_event;

@@ -11235,9 +11235,6 @@ lv1.spe.clear_spe_interrupt_status.6	topic:lv1.spe
 lv1.spe.clear_spe_interrupt_status.7	hcall:clear_spe_interrupt_status
 lv1.spe.clear_spe_interrupt_status.7	image:lv1
 lv1.spe.clear_spe_interrupt_status.7	topic:lv1.spe
-lv1.spe.completion_status_copy	hcall:authenticate_program_segment
-lv1.spe.completion_status_copy	image:lv1
-lv1.spe.completion_status_copy	topic:lv1.spe
 lv1.spe.clear_spe_interrupt_status_dsisr_order	hcall:clear_spe_interrupt_status
 lv1.spe.clear_spe_interrupt_status_dsisr_order	image:lv1
 lv1.spe.clear_spe_interrupt_status_dsisr_order	topic:lv1.spe
@@ -11250,6 +11247,9 @@ lv1.spe.clear_spe_interrupt_status_type_0_register	topic:lv1.spe
 lv1.spe.clear_spe_interrupt_status_type_0_shadow_copy	hcall:clear_spe_interrupt_status
 lv1.spe.clear_spe_interrupt_status_type_0_shadow_copy	image:lv1
 lv1.spe.clear_spe_interrupt_status_type_0_shadow_copy	topic:lv1.spe
+lv1.spe.completion_status_copy	hcall:authenticate_program_segment
+lv1.spe.completion_status_copy	image:lv1
+lv1.spe.completion_status_copy	topic:lv1.spe
 lv1.spe.construct_logical_spe.1	hcall:construct_logical_spe
 lv1.spe.construct_logical_spe.1	topic:lv1.spe
 lv1.spe.construct_logical_spe.2	hcall:construct_logical_spe
@@ -11443,6 +11443,10 @@ lv1.spe.enable_method_of_a_type_0_spe.6	topic:lv1.spe.enable_method_of_a_type_0_
 lv1.spe.enable_method_of_a_type_0_spe.7	topic:lv1.spe.enable_method_of_a_type_0_spe
 lv1.spe.enable_method_of_a_type_0_spe.8	topic:lv1.spe.enable_method_of_a_type_0_spe
 lv1.spe.enable_method_of_a_type_0_spe.9	topic:lv1.spe.enable_method_of_a_type_0_spe
+lv1.spe.enable_method_of_a_type_0_spe.first_status	image:lv1
+lv1.spe.enable_method_of_a_type_0_spe.first_status	topic:lv1.spe.enable_method_of_a_type_0_spe
+lv1.spe.enable_method_of_a_type_0_spe.zeroed_copies	image:lv1
+lv1.spe.enable_method_of_a_type_0_spe.zeroed_copies	topic:lv1.spe.enable_method_of_a_type_0_spe
 lv1.spe.enable_object_no_entry	hcall:enable_logical_spe
 lv1.spe.execution_status_of_an_spe.1	topic:lv1.spe.execution_status_of_an_spe
 lv1.spe.execution_status_of_an_spe.2	topic:lv1.spe.execution_status_of_an_spe
@@ -12512,6 +12516,8 @@ lv1.spe.type_0_teardown.6	topic:lv1.spe
 lv1.spe.type_0_teardown.6	topic:lv1.spe.type_0_teardown
 lv1.spe.type_1_interrupts.clear_call	image:lv1
 lv1.spe.type_1_interrupts.clear_call	topic:lv1.spe.type_1_interrupts
+lv1.spe.type_1_interrupts.clear_copy_function	image:lv1
+lv1.spe.type_1_interrupts.clear_copy_function	topic:lv1.spe.type_1_interrupts
 lv1.spe.type_1_interrupts.end_of_interrupt	image:lv1
 lv1.spe.type_1_interrupts.end_of_interrupt	topic:lv1.spe.type_1_interrupts
 lv1.spe.type_1_interrupts.event	image:lv1

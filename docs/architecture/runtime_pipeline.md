@@ -25,9 +25,10 @@ eight-step deterministic loop:
 6. If the yield reason was `Syscall`, fire the events due by the
    commit's tick, then dispatch the unit's syscall through `Lv2Host`,
    or its hypercall through CellGov's hypervisor in `cellgov_lv1`.
-7. Advance the commit epoch, then fire due DMA completions, timer
-   wakes and display events, settle a finished unit, and run the RSX
-   FIFO advance pass.
+7. Advance the commit epoch, then fire the due events: DMA
+   completions, timer wakes, steps of a program segment request,
+   display events and the disk's completions. Settle a finished unit,
+   and run the RSX FIFO advance pass.
 8. Emit the batch's commit trace records and notify the scheduler
    of the yield with whether other units woke and whether the
    source still holds an lwmutex.
@@ -37,19 +38,19 @@ The loop with its fault and fast-path exits:
 ```mermaid
 flowchart TD
   sel["1. scheduler selects a runnable unit"] --> allb{"every unit Blocked?"}
-  allb -->|"yes, a wake source is pending"| warp["time-warp to the next DMA / timer / display deadline and fire it"] --> sel
+  allb -->|"yes, a wake source is pending"| warp["time-warp to the next DMA / timer / segment / display / disk event and fire it"] --> sel
   allb -->|"yes, none pending"| stall["StepError::AllBlocked"]
   allb -->|no| budget["2. grant Budget"] --> run["3. run_until_yield, effects into the Vec"]
   run --> fault{"fault?"}
   fault -->|yes| discard["batch discarded: snapshot restored, unit Faulted"] --> sel
-  fault -->|no| triv{"trivial step? (no effects, no syscall, no DMA, no RSX work, no display event due)"}
+  fault -->|no| triv{"trivial step? (no effects, no syscall, no DMA, no timer wake, no RSX work, no segment, display or disk event due)"}
   triv -->|yes| fast["advance epoch + notify_yielded only"] --> sel
   triv -->|no| val["4. validate effects, stage SharedWriteIntent"]
   val -->|rejected| discard
   val -->|ok| drain["5. drain staging atomically, apply effects in emission order"]
   drain --> sc{"yield reason Syscall?"}
   sc -->|yes| lv2["6. fire due events; Lv2Host or hypervisor dispatch"] --> epoch
-  sc -->|no| epoch["7. advance epoch; fire due DMA completions, timer wakes and display events; settle finished unit; RSX advance"]
+  sc -->|no| epoch["7. advance epoch; fire due DMA completions, timer wakes, segment request steps, display events and disk completions; settle finished unit; RSX advance"]
   epoch --> rec["8. emit commit records, notify scheduler"] --> sel
 ```
 
@@ -66,8 +67,9 @@ of its console progress per guest millisecond.
 
 - **Effects only.** A unit publishes guest-visible state only as
   `Effect` packets in its batch. The runtime itself lands writes that
-  belong to no unit's step (a DMA completion, the RSX advance pass)
-  as host writes, and traces each one.
+  belong to no unit's step (a DMA completion, a step of a program
+  segment request, a display event, a disk completion, the RSX advance
+  pass) as host writes, and traces each one.
 - **Batch atomicity.** Steps 4-5 are atomic. A fault, or a validation
   rejection in step 4, discards the whole batch: the unit faults and
   the rest of the system sees nothing it tried to do. A refused batch

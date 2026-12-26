@@ -1,19 +1,18 @@
 //! Address translation for a thread with supervisor registers: real
 //! addressing mode, the SLB the kernel writes, and the hashed page table
 //! the hypervisor keeps, with a cache of the translations made.
-//! [`translate_spe_address`] uses the same page table search for an SPE.
+//! [`translate_mfc_address`](crate::translate_mfc_address) uses the same
+//! page table search for an SPE.
 //!
 //! A thread with no supervisor registers does not translate: its
 //! effective addresses are the guest memory's addresses.
 
 mod cache;
 mod partition;
-mod spe;
 mod translate;
 
 pub(crate) use cache::TranslationCache;
 pub use partition::{Partition, PartitionRefusal};
-pub use spe::{translate_spe_address, SpeAddressError};
 #[cfg(test)]
 pub(crate) use translate::whole_groups;
 pub(crate) use translate::{

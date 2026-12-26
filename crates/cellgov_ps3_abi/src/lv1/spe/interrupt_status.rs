@@ -26,10 +26,15 @@ pub struct SpeInterruptStatusHandler {
 /// these values:
 /// - 0, when the doubleword at +184 of the SPE does not hold
 ///   [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`];
-/// - otherwise the class's interrupt status register of the physical SPU,
-///   ANDed with the class's entry of [`SPE_INTERRUPT_CLASS_MASKS`]. For a
-///   type 0 SPE, lv1 also stores the register's value, before the AND, in
+/// - otherwise the status of the class, ANDed with the class's entry of
+///   [`SPE_INTERRUPT_CLASS_MASKS`].
+///
+/// The status of the class depends on the SPE type:
+/// - For type 0, it is the class's interrupt status register of the
+///   physical SPU. lv1 also stores the register's value, before the AND, in
 ///   the SPE's shadow page.
+/// - For type 1, it is the status that lv1 keeps in its interrupt object of
+///   the class. lv1 reads no register of the SPU.
 ///
 /// r4 of a failed call is a stack value that no source gives. r5 to r10
 /// return 0.
@@ -37,7 +42,8 @@ pub struct SpeInterruptStatusHandler {
 /// [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`]: super::CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT
 /// [`SPE_INTERRUPT_CLASS_MASKS`]: super::SPE_INTERRUPT_CLASS_MASKS
 ///
-/// Facts: `hcall:get_spe_interrupt_status`.
+/// Facts: `hcall:get_spe_interrupt_status`,
+/// `lv1.spe.type_1_interrupts.status_call`.
 pub const SPE_INTERRUPT_STATUS_HANDLERS: &[SpeInterruptStatusHandler] =
     &[SpeInterruptStatusHandler {
         firmware: "4.93",

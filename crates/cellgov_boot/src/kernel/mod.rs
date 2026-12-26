@@ -1,9 +1,15 @@
-//! The LV2 kernel of record: the stored kernel of the firmware a boot
-//! selected, decrypted and mapped at its link address.
+//! The LV2 kernel of record, and a run of an LV2 kernel under CellGov's
+//! hypervisor.
 //!
-//! The plaintext kernel exists only in guest memory. When a boot has
-//! no kernel of record, [`kernel_of_record`] returns a
-//! [`KernelUnavailable`] that says why, and the boot keeps the Rust LV2.
+//! The kernel of record is the stored kernel of the firmware a boot
+//! selected, decrypted and mapped at its link address. When a boot has no
+//! kernel of record, [`kernel_of_record`] returns a [`KernelUnavailable`]
+//! that says why, and the boot keeps the Rust LV2.
+//!
+//! [`run_kernel_with_services`] runs a kernel ELF from its entry, with no
+//! title, until the first thing CellGov does not model.
+//! [`KernelServices`] holds what the host gives that run besides the
+//! kernel.
 
 mod acquire;
 mod device_mmio;
@@ -22,15 +28,13 @@ pub use device_mmio::{
 };
 pub use flash_volume::{FlashVolume, FlashVolumeError};
 pub use from_entry::{
-    kernel_partition, run_kernel_from_entry, run_kernel_with_dev_flash, KernelHypercall,
-    KernelHypercallSite, KernelPosition, KernelRun, KernelRunError, KernelRunStop, RECENT_PCS,
+    kernel_partition, run_kernel_from_entry, run_kernel_with_services, KernelHypercall,
+    KernelHypercallSite, KernelPosition, KernelRun, KernelRunError, KernelRunStop, KernelServices,
+    RECENT_PCS,
 };
 pub use gpu_access::{GpuAccess, GpuWindow};
 pub use map::{KernelImage, KernelMapError};
-pub use segment_service::{
-    run_kernel_with_services, KernelServices, SegmentServiceUnavailable, SelfSegmentService,
-    ServedKernelRun,
-};
+pub use segment_service::{SegmentServiceUnavailable, SelfSegmentService};
 pub use spe_area::{SpeAreaAccess, SpeAreaCause};
 
 #[cfg(test)]

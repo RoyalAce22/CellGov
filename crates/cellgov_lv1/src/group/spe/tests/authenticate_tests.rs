@@ -5,7 +5,9 @@ use crate::group::spe::id_checks::{
 };
 use crate::group::spe::{TransitionNotifier, SHADOW_STORAGE_BASE};
 use crate::Hypervisor;
+use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
+use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::lv1::address_space::game_os_boot_vas_id;
 use cellgov_ps3_abi::lv1::spe::{game_os_spe_call, GameOsSpeCall};
 use cellgov_time::GuestTicks;

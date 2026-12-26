@@ -64,7 +64,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the requests that the disk holds for the partition",
             source: Some(STORAGE_REQUEST_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(52),
         },
     ],
 };

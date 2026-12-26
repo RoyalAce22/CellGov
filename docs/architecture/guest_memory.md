@@ -116,7 +116,7 @@ block-beta
 | `lv1 gpu driver info`  | `0x1080_0000` | lv1's area of the GPU open, which holds the driver info blocks.                                                         |
 | `gpu labels`, `gpu reports`, `gpu device 1` | in `0x280_8000_0000 - 0x280_8FFF_FFFF` | The parts of the GPU's local memory that lv1 writes, caching-inhibited: the labels, notifiers and reports of each context slot, and the start of the region of device 1. Each other byte of the GPU's registers and local memory is an unmodelled span. |
 | `spu_area`             | from `0x200_0000_0000` | The local store and the registers that the model answers, in the area of each physical SPU. A stopped SPU unit stands behind each area: a committed store reaches it, and the run stops at an access that the model does not answer. The rest of each area is an unmodelled span. |
-| `spu_privilege_1`      | from `0x200_0040_0000` | The interrupt status registers and `MFC_DSISR` of each physical SPU, which only the hypervisor reads and clears. They are unmapped once lv1 takes the SPU back. |
+| `spu_privilege_1`      | from `0x200_0040_0000` | The interrupt status registers and `MFC_DSISR` of each physical SPU, which only the hypervisor reads and stores to. A store clears bits of a status register, and replaces the word of `MFC_DSISR`. They are unmapped once lv1 takes the SPU back, or once a proxy command starts the SPU. |
 
 ### The real mode region
 

@@ -12,7 +12,10 @@
 //! - the [`HypercallRequest`];
 //! - the firmware version the [`Hypervisor`] answers for;
 //! - the [`GroupStates`] the [`Hypervisor`] holds;
-//! - the caller's real address space, which holds the page table.
+//! - the caller's real address space, which holds the page table;
+//! - whether the caller takes a page table load;
+//! - the registers of the calling thread, when it gives them;
+//! - the device lines and the console identity of the [`Hypervisor`].
 //!
 //! It returns a [`HypercallDisposition`]:
 //! - an answer, which the runtime applies as effects:
