@@ -87,7 +87,7 @@ fn answered(region: DmaRegion) -> HypercallDisposition {
 }
 
 #[test]
-fn the_hypervisor_gives_device_1_its_five_captured_regions_in_order_and_refuses_a_sixth() {
+fn the_hypervisor_gives_device_1_its_five_captured_regions_in_order_and_a_sixth_in_the_gap() {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let open = HypercallRequest {
@@ -114,8 +114,12 @@ fn the_hypervisor_gives_device_1_its_five_captured_regions_in_order_and_refuses_
     let expected: Vec<_> = CAPTURED.iter().map(|&row| region(1, row)).collect();
     assert_eq!(held, expected);
 
-    let sixth = call(CAPTURED[0]);
-    assert_eq!(hv.dispatch(&sixth), refused(&sixth, NEXT_REGION.what));
+    // The gap between the first two regions holds the sixth
+    // [OFW-4.93 lv1 a:0x22ADC4-0x22AE34].
+    assert_eq!(
+        hv.dispatch(&call(CAPTURED[0])),
+        answered(region(1, (0xC004_0000, CAPTURED[0].1, CAPTURED[0].2)))
+    );
 }
 
 #[test]
@@ -136,7 +140,7 @@ fn each_later_device_1_call_after_the_earlier_rows_carries_its_captured_region()
 }
 
 #[test]
-fn a_device_1_first_call_of_another_row_gets_the_first_segment_and_a_later_one_is_a_refusal() {
+fn a_device_1_call_out_of_the_captured_order_gets_the_search_answer() {
     let fresh = holding(&[DEVICE_1], &[]);
     let second = call(CAPTURED[1]);
     assert_eq!(
@@ -144,10 +148,11 @@ fn a_device_1_first_call_of_another_row_gets_the_first_segment_and_a_later_one_i
         answered(region(1, (CAPTURED[0].0, CAPTURED[1].1, CAPTURED[1].2)))
     );
     let after_first = holding(&[DEVICE_1], &[region(1, CAPTURED[0])]);
-    let third = call(CAPTURED[2]);
+    // The 8 MB region takes the first 8 MB boundary past the head region
+    // [OFW-4.93 lv1 a:0x22AD74-0x22ADC0].
     assert_eq!(
-        allocate(&after_first, &third),
-        refused(&third, OTHER_SHAPE.what)
+        allocate(&after_first, &call(CAPTURED[2])),
+        answered(region(1, (0xC080_0000, CAPTURED[2].1, CAPTURED[2].2)))
     );
 }
 

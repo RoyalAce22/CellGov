@@ -7,7 +7,8 @@ use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{CLOSE_DEVICE, OPEN_DEVICE};
 use cellgov_ps3_abi::lv1::device_bus::{
-    DMA_MAPPINGS_CAPTURE, DMA_REGION_CAPTURE, DMA_SLOTS_CAPTURE, MMIO_DEVICE_2_CAPTURE,
+    game_os_dma_regions, DMA_MAPPINGS_CAPTURE, DMA_REGION_CAPTURE, DMA_SLOTS_CAPTURE,
+    MMIO_DEVICE_2_CAPTURE,
 };
 use cellgov_time::GuestTicks;
 

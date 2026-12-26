@@ -6,6 +6,7 @@ use super::*;
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{CLOSE_DEVICE, FREE_DEVICE_DMA_REGION, OPEN_DEVICE};
+use cellgov_ps3_abi::lv1::device_bus::game_os_dma_regions;
 use cellgov_time::GuestTicks;
 
 /// The `sc` of the 4.93 kernel's wrapper

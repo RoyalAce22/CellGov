@@ -1,4 +1,4 @@
-//! Checks DMA allocation after a free and after an uncaptured first region.
+//! Checks DMA allocation while the partition holds regions of the device.
 
 use super::*;
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
@@ -21,8 +21,6 @@ const SLOT_FLAGS: u64 = 1;
 enum Outcome {
     Address(u64),
     Refused(UnmodelledError),
-    /// The request is refused before the allocator search runs.
-    NotTheNextCapturedRegion,
 }
 
 /// One case. These steps run in order:
@@ -147,13 +145,33 @@ const CASES: &[Case] = &[
         )],
     },
     Case {
+        name: "device 0 gives each 1 MB region a segment until its range is full",
+        devices: &[(0, 1)],
+        freed: &[],
+        calls: &[
+            (0, 0x10_0000, 20, Outcome::Address(0xD000_0000)),
+            (0, 0x10_0000, 20, Outcome::Address(0xE000_0000)),
+            (0, 0x10_0000, 20, Outcome::Address(0xF000_0000)),
+            (0, 0x10_0000, 20, Outcome::Refused(FREED_POOL_FULL)),
+        ],
+    },
+    Case {
         name: "device 2 refills the gap of its own block while device 1 holds the same addresses",
         devices: &[(1, 3), (2, 3)],
         freed: &[(2, 1)],
         calls: &[
             (2, 0x8_0000, 16, Outcome::Address(0xC008_0000)),
-            (1, 0x1_0000, 12, Outcome::NotTheNextCapturedRegion),
-            (1, 0x80_0000, 20, Outcome::Address(0xD000_0000)),
+            (1, 0x1_0000, 12, Outcome::Address(0xD000_0000)),
+            (1, 0x80_0000, 20, Outcome::Address(0xE000_0000)),
+        ],
+    },
+    Case {
+        name: "two blocks that both fit after no free are refused",
+        devices: &[(1, 4)],
+        freed: &[],
+        calls: &[
+            (1, 0x200_0000, 16, Outcome::Address(0xE000_0000)),
+            (1, 0x4_0000, 16, Outcome::Refused(FREED_POOL)),
         ],
     },
     Case {
@@ -215,24 +233,8 @@ fn allocate(device: u64, size: u64, page_shift: u64) -> HypercallRequest {
     )
 }
 
-/// The refusal that device 1 gives a call of another shape than its next
-/// captured region while the partition holds its first captured region
-/// and no free touched the device: the call never reaches the search.
-fn not_the_next_captured_region() -> Outcome {
-    let mut hv = Hypervisor::new();
-    hv.set_firmware("4.93");
-    dispatch_ok(&mut hv, &call(OPEN_DEVICE, &[1, 1, 0]));
-    let first = game_os_dma_regions("4.93", 1, 1)
-        .next()
-        .expect("a captured region");
-    dispatch_ok(&mut hv, &allocate(1, first.size, first.page_shift));
-    let refusal = outcome(&hv.dispatch(&allocate(1, 0x1_0000, 12)));
-    assert!(matches!(refusal, Outcome::Refused(_)), "{refusal:?}");
-    refusal
-}
-
 #[test]
-fn an_allocate_after_a_free_or_an_uncaptured_first_region_gets_the_search_answer() {
+fn an_allocate_gets_the_search_answer_with_and_without_an_earlier_free() {
     assert!(CASES.windows(2).all(|pair| pair[0].name < pair[1].name));
     let mut calls = 0;
     for case in CASES {
@@ -266,10 +268,6 @@ fn an_allocate_after_a_free_or_an_uncaptured_first_region_gets_the_search_answer
         }
         for &(device, size, page_shift, expected) in case.calls {
             let request = allocate(device, size, page_shift);
-            let expected = match expected {
-                Outcome::NotTheNextCapturedRegion => not_the_next_captured_region(),
-                other => other,
-            };
             assert_eq!(
                 outcome(&hv.dispatch(&request)),
                 expected,
@@ -279,5 +277,5 @@ fn an_allocate_after_a_free_or_an_uncaptured_first_region_gets_the_search_answer
             calls += 1;
         }
     }
-    assert_eq!(calls, 19);
+    assert_eq!(calls, 25);
 }

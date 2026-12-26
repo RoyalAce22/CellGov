@@ -215,12 +215,20 @@ fn each_size_and_page_shift_check_gets_its_status_and_no_change() {
 }
 
 #[test]
-fn a_second_region_of_the_device_is_a_refusal() {
-    let allocated = allocated();
-    let call = kernel_call();
+fn a_second_region_of_the_device_gets_the_next_segment() {
+    // Device 0's allocator does not scale a new block, so the kernel's
+    // 1 MB region fills its block [OFW-4.93 lv1 a:0x22A494-0x22A4C4]. The
+    // second region takes the next free segment
+    // [OFW-4.93 lv1 a:0x2D9634-0x2D96A8].
+    let region = DmaRegion {
+        address: 0xD000_0000,
+        ..kernel_region()
+    };
+    let mut expected = HypercallAnswer::lv1_status(0, [0xD000_0000, 0, 0, 0, 0, 0, 0]);
+    expected.push_change(DeviceBusChange::DmaRegionAllocated(region));
     assert_eq!(
-        allocate(&allocated, &call),
-        refused(&call, NEXT_REGION.what)
+        allocate(&allocated(), &kernel_call()),
+        HypercallDisposition::Answered(expected)
     );
 }
 

@@ -185,7 +185,7 @@ fn a_device_1_or_2_call_before_its_open_gets_the_not_open_status_before_the_shap
 }
 
 #[test]
-fn a_second_device_1_region_of_the_first_shape_is_a_refusal_and_a_network_region_is_not() {
+fn a_second_device_1_region_follows_the_first_and_a_network_region_takes_no_room() {
     let network_region = DmaRegion {
         device: 0,
         ..kernel_region()
@@ -195,8 +195,18 @@ fn a_second_device_1_region_of_the_first_shape_is_a_refusal_and_a_network_region
     assert_eq!(allocate(&state, &kernel_call()), kernel_answer());
 
     state.apply(DeviceBusChange::DmaRegionAllocated(kernel_region()));
-    let call = kernel_call();
-    assert_eq!(allocate(&state, &call), refused(&call, OTHER_SHAPE.what));
+    // The search places the region at the end of the head entry
+    // [OFW-4.93 lv1 a:0x22AD74-0x22ADC0] [OFW-4.93 lv1 a:0x22AFF4-0x22B004].
+    let second = DmaRegion {
+        address: CAPTURED_ADDRESS + KERNEL_SIZE,
+        ..kernel_region()
+    };
+    let mut expected = HypercallAnswer::lv1_status(0, [second.address, 0, 0, 0, 0, 0, 0]);
+    expected.push_change(DeviceBusChange::DmaRegionAllocated(second));
+    assert_eq!(
+        allocate(&state, &kernel_call()),
+        HypercallDisposition::Answered(expected)
+    );
 }
 
 #[test]

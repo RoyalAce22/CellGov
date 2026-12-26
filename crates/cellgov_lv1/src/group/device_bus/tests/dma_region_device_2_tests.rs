@@ -93,7 +93,7 @@ fn device_1_regions() -> Vec<DmaRegion> {
 }
 
 #[test]
-fn the_hypervisor_gives_device_2_its_five_captured_regions_after_device_1s_and_refuses_a_sixth() {
+fn the_hypervisor_gives_device_2_its_captured_regions_after_device_1s_and_a_sixth_in_the_gap() {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     for device in [1, 2] {
@@ -125,8 +125,12 @@ fn the_hypervisor_gives_device_2_its_five_captured_regions_after_device_1s_and_r
     expected.extend(CAPTURED.iter().map(|&row| region(2, row)));
     assert_eq!(held, expected);
 
-    let sixth = call(2, CAPTURED[0]);
-    assert_eq!(hv.dispatch(&sixth), refused(&sixth, NEXT_REGION.what));
+    // The gap between device 2's first two regions holds the sixth
+    // [OFW-4.93 lv1 a:0x22ADC4-0x22AE34].
+    assert_eq!(
+        hv.dispatch(&call(2, CAPTURED[0])),
+        answered(region(2, (0xC004_0000, CAPTURED[0].1, CAPTURED[0].2)))
+    );
 }
 
 #[test]
@@ -145,12 +149,13 @@ fn each_device_2_call_after_its_earlier_rows_carries_its_captured_region() {
 }
 
 #[test]
-fn a_device_2_call_out_of_the_captured_order_is_a_refusal() {
+fn a_device_2_call_out_of_the_captured_order_gets_the_search_answer_or_its_refusal() {
+    // The 8 MB region takes the first 8 MB boundary past the head region
+    // [OFW-4.93 lv1 a:0x22AD74-0x22ADC0].
     let after_first = holding(&[region(2, CAPTURED[0])]);
-    let third = call(2, CAPTURED[2]);
     assert_eq!(
-        allocate(&after_first, &third),
-        refused(&third, OTHER_SHAPE.what)
+        allocate(&after_first, &call(2, CAPTURED[2])),
+        answered(region(2, (0xC080_0000, CAPTURED[2].1, CAPTURED[2].2)))
     );
     let skipped = holding(&[region(2, CAPTURED[1])]);
     let second = call(2, CAPTURED[1]);
