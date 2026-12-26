@@ -16,7 +16,7 @@ use cellgov_ps3_abi::lv1::call::CONSTRUCT_LOGICAL_SPE;
 use cellgov_ps3_abi::lv1::spe::{
     construct_logical_spe_handler, construct_logical_spe_worker, game_os_spe_by_id,
     game_os_spe_calls_at, GameOsSpeCall, LOGICAL_SPE_AREA_SIZE, LOGICAL_SPE_PRIV2_OFFSET,
-    LOGICAL_SPE_PROBLEM_OFFSET, LOGICAL_SPE_TYPE_2,
+    LOGICAL_SPE_PROBLEM_OFFSET, LOGICAL_SPE_TYPE_1, LOGICAL_SPE_TYPE_2,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
@@ -136,8 +136,12 @@ impl LogicalSpeState {
         &self.destroyed
     }
 
-    pub(crate) fn none_constructed(&self) -> bool {
-        self.spes.is_empty() && self.destroyed.is_empty()
+    /// Whether the hypervisor constructed a type 1 SPE, held or destroyed.
+    pub(crate) fn type_1_constructed(&self) -> bool {
+        self.spes
+            .values()
+            .chain(self.destroyed.values())
+            .any(|spe| spe.spe_type == LOGICAL_SPE_TYPE_1)
     }
 
     /// The number of shadow pages of CellGov's storage that constructs

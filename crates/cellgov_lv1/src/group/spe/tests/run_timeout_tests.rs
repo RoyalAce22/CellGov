@@ -134,18 +134,15 @@ fn an_spe_id_that_names_no_held_object_is_refused() {
 }
 
 #[test]
-fn an_spe_that_is_not_type_1_is_refused() {
+fn an_spe_whose_type_has_no_read_is_refused() {
     let what = "an SPE run timeout call on an SPE whose type's +192 doubleword no read gives";
-    for spe_type in [0, 2] {
-        let mut held = LogicalSpeState::default();
-        held.construct(spe(boot_spe_id(), spe_type));
-        let r = request(boot_spe_id(), BOOT_LIMIT);
-        assert_eq!(
-            set_run_timeout(&r, Some("4.93"), &table(&held)),
-            refused(&r, what),
-            "type {spe_type}"
-        );
-    }
+    let mut held = spes(boot_spe_id());
+    held.construct(spe(32, 3));
+    let r = request(32, BOOT_LIMIT);
+    assert_eq!(
+        set_run_timeout(&r, Some("4.93"), &table(&held)),
+        refused(&r, what)
+    );
 }
 
 #[test]

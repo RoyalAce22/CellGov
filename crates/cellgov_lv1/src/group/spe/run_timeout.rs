@@ -9,7 +9,8 @@ use std::collections::BTreeMap;
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::LOGICAL_SPU_SET_RUN_TIMEOUT;
 use cellgov_ps3_abi::lv1::spe::{
-    spe_run_timeout_handler, LOGICAL_SPE_TYPE_1, SPE_RUN_TIMEOUT_NO_ENTRY_R3,
+    logical_spe_constructed_flags, spe_run_timeout_handler, LOGICAL_SPE_TYPE_1_STATE,
+    SPE_RUN_TIMEOUT_NO_ENTRY_R3,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
@@ -119,18 +120,24 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///   check and flag check;
 /// - no call that CellGov answers changes its doubleword at +184.
 ///
-/// r3 gets [`SPE_RUN_TIMEOUT_NO_ENTRY_R3`], with r4 to r10 cleared, when
-/// r3 names a port, an irq outlet, an address space, the logical PPE or a
-/// released id: each fails the worker's class step.
+/// r3 gets [`SPE_RUN_TIMEOUT_NO_ENTRY_R3`], with r4 to r10 cleared, in
+/// these cases:
+/// - r3 names a port, an irq outlet, an address space, the logical PPE or
+///   a released id, which fails the worker's class step;
+/// - r3 names an SPE of another type than 1, whose doubleword at +192 is
+///   not [`LOGICAL_SPE_TYPE_1_STATE`].
 ///
 /// The partition's object table holds objects that the hypervisor does
 /// not keep. So the call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r3 names no object that CellGov holds;
-/// - r3 names an object of another class, and the hypervisor never held an
-///   SPE: only a construct answer shows that the partition check and the
-///   flag check pass before the worker's lookup;
-/// - the SPE is not type 1, whose doubleword at +192 no read gives.
+/// - no read gives the doubleword at +192 of an SPE of that type;
+/// - r3 names another object than a type 1 SPE, and the hypervisor never
+///   held a type 1 SPE.
+///
+/// Facts: `topic:lv1.spe.worker_of_logical_spu_set_run_timeout`,
+/// `topic:lv1.spe.worker_of_construct_logical_spe`,
+/// `lv1.spe.type_doubleword_stores`.
 pub(crate) fn set_run_timeout(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -142,23 +149,20 @@ pub(crate) fn set_run_timeout(
             "an SPE run timeout call at a firmware whose lv1 handler is not read",
         );
     };
-    let spe = match table.held(firmware, request.r(3)) {
-        Some(HeldObject::Spe(spe)) => spe,
-        // [OFW-4.93 lv1 a:0x31BB10-0x31BB40] Before its lookup, the worker
-        // runs the caller's partition check and tests a flag of a global
-        // object; a clear flag returns -16 [OFW-4.93 lv1 a:0x31BCC4-0x31BCD0].
-        Some(_) if table.spes.none_constructed() => {
-            return refuse(
-                request,
-                "an SPE run timeout call on an object of another class before any SPE construct answer, so the worker's flag check is not known to pass",
-            )
+    let type_1_spe = match table.held(firmware, request.r(3)) {
+        // The constructor stores the same doubleword at +184 and at +192
+        // [OFW-4.93 lv1 a:0x2FA6AC-0x2FA6B4]. No later store changes +192.
+        Some(HeldObject::Spe(spe)) => {
+            match logical_spe_constructed_flags(firmware, spe.spe_type) {
+                Some(LOGICAL_SPE_TYPE_1_STATE) => Some(spe),
+                Some(_) => None,
+                None => return refuse(
+                    request,
+                    "an SPE run timeout call on an SPE whose type's +192 doubleword no read gives",
+                ),
+            }
         }
-        Some(_) => {
-            return HypercallDisposition::Answered(HypercallAnswer::lv1_status(
-                SPE_RUN_TIMEOUT_NO_ENTRY_R3,
-                [],
-            ))
-        }
+        Some(_) => None,
         None => {
             return refuse(
                 request,
@@ -166,12 +170,24 @@ pub(crate) fn set_run_timeout(
             )
         }
     };
-    if spe.spe_type != LOGICAL_SPE_TYPE_1 {
-        return refuse(
-            request,
-            "an SPE run timeout call on an SPE whose type's +192 doubleword no read gives",
-        );
-    }
+    let Some(spe) = type_1_spe else {
+        // [OFW-4.93 lv1 a:0x31BB10-0x31BB40] Before its lookup, the worker
+        // runs the caller's partition check and tests a flag of a global
+        // object; a clear flag returns -16 [OFW-4.93 lv1 a:0x31BCC4-0x31BCD0].
+        // A type 0 construct ignores both [OFW-4.93 lv1 a:0x31A680-0x31A698]
+        // [OFW-4.93 lv1 a:0x31A794-0x31A7EC]. So only a type 1 construct
+        // answer shows that both checks pass.
+        if !table.spes.type_1_constructed() {
+            return refuse(
+                request,
+                "an SPE run timeout call on an object other than a type 1 SPE before any type 1 construct answer, so the worker's flag check is not known to pass",
+            );
+        }
+        return HypercallDisposition::Answered(HypercallAnswer::lv1_status(
+            SPE_RUN_TIMEOUT_NO_ENTRY_R3,
+            [],
+        ));
+    };
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
     answer.push_change(SpeChange::RunTimeoutSet(RunTimeout {
         spe: spe.id,

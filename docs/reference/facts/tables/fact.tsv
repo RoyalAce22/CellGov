@@ -4495,6 +4495,7 @@ lv1.spe.worker_of_clear_spe_interrupt_status.8	4.93	lv1	0xc08	disasm	current	non
 lv1.spe.worker_of_construct_logical_spe.1	4.93	lv1	0x31a34c	disasm	current	none	The worker starts at this address.
 lv1.spe.worker_of_construct_logical_spe.10	4.93	lv1	0x31a6c0-0x31a6d0	disasm	current	none	For type 1, the worker returns `LV1_CONDITION_NOT_SATISFIED`, zero-extended, when a flag of lv1's is 0.
 lv1.spe.worker_of_construct_logical_spe.11	4.93	lv1	0x31a6d4-0x31a72c	disasm	current	none	The worker gives the type worker the partition, r8, the page shift of r7 and five of the slots.
+lv1.spe.worker_of_construct_logical_spe.12	4.93	lv1	0x31a680-0x31a698	disasm	current	none	For type 0, the worker tests neither the status of the function at 0x31D7D8 nor the flag that a type 1 call needs.
 lv1.spe.worker_of_construct_logical_spe.2	4.93	lv1	0x31a35c-0x31a3e0	disasm	current	none	The worker first refuses a page shift in r3 to r7 outside 12 to 61 with `LV1_ILLEGAL_PARAMETER_VALUE`, marked with bit 0 to 4 of the high word for r3 to r7.
 lv1.spe.worker_of_construct_logical_spe.3	4.93	lv1	0x31a3e4-0x31a45c	disasm	current	none	The worker then refuses a page shift above 48 with `LV1_RESOURCE_SHORTAGE`, zero-extended.
 lv1.spe.worker_of_construct_logical_spe.4	4.93	lv1	0x31a460-0x31a598	disasm	current	none	The worker then refuses an r8 that names no virtual address space in the partition's object table with `LV1_NO_ENTRY`, marked with bit 5.
