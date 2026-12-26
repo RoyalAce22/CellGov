@@ -182,19 +182,21 @@ impl Runtime {
         if batch_applied && source_space == AddressSpaceId::BOOT {
             self.land_driver_queue_flags(effects);
         }
-        // A Raw SPU's window lives in its creator's space, so the batch
-        // reaches it only from there.
+        let mut fired = FiredEvents::default();
         if batch_applied {
+            // A Raw SPU's window lives in its creator's space, so the batch
+            // reaches it only from there.
             self.route_raw_spu_window_accesses(source_space, effects);
-            self.route_spu_area_stores(source_space, effects);
+            fired = self.route_spu_area_stores_after_due_events(source_space, effects);
         }
 
         // Every caller stops the run at a batch that the pipeline refused,
         // so after one the commit fires no event and lands nothing.
         let refused = outcome.is_err();
-        let mut fired = FiredEvents::default();
         if result.yield_reason == YieldReason::Syscall && !refused {
-            fired = self.fire_events_before_dispatch();
+            let (due, timer_due) = self.fire_events_before_dispatch();
+            fired.0.extend(due);
+            fired.1.extend(timer_due);
             // An event before the call can latch a run-stopping refusal.
             // Every caller stops the run at it, so the commit does not
             // dispatch the call.
@@ -327,8 +329,34 @@ impl Runtime {
         outcome
     }
 
-    /// Fires each event due by this commit's tick before the commit
-    /// dispatches its system call, and returns the fired events.
+    /// Gives the batch's stores from `space` to the areas of SPUs, and
+    /// returns the events that the commit fired ahead of them.
+    ///
+    /// An event due by the commit's tick, also one due at that tick, comes
+    /// before the batch's stores to the area of an SPU. The store that ends
+    /// an SPU event then also ends one that a transfer raised during the
+    /// step. If an event latches a run-stopping refusal, the stores reach no
+    /// SPU.
+    #[inline]
+    fn route_spu_area_stores_after_due_events(
+        &mut self,
+        space: AddressSpaceId,
+        effects: &[Effect],
+    ) -> FiredEvents {
+        let mut fired = FiredEvents::default();
+        if self.stores_to_spu_area(space, effects) {
+            fired = self.fire_events_before_dispatch();
+            if self.landed_refusal().is_some() {
+                return fired;
+            }
+        }
+        self.route_spu_area_stores(space, effects);
+        fired
+    }
+
+    /// Fires each event due by this commit's tick, and returns the fired
+    /// events. The commit calls it before it dispatches a system call, and
+    /// before it gives a store to an SPU behind an area.
     ///
     /// An event due before the commit's tick takes effect at its own tick,
     /// so the dispatch sees its result. For example, a paused thread whose

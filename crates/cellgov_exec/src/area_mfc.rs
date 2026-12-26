@@ -56,7 +56,8 @@ pub struct RefusedMfcCommand {
     /// The word that the program wrote to `MFC_Cmd`, with the class ids.
     pub word: u32,
     /// The effective address of the command, or of the element for a list.
-    /// When CellGov refuses a whole list, only the high word is one.
+    /// When CellGov refuses a whole list, this holds only the high word of
+    /// the address, and the low word is 0.
     pub ea: u64,
     /// Why CellGov does not run the command.
     #[source]

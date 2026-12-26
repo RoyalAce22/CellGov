@@ -1,4 +1,4 @@
-//! What waits behind a translation fault, and what goes on.
+//! What waits behind a translation fault, and what continues.
 
 use crate::command::{InvalidMfcCommand, MfcCommandError, MfcParameters};
 use crate::completion::DmaCompletion;

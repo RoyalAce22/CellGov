@@ -17,6 +17,8 @@ pub struct Decrementer {
     value: u32,
     /// The time base at which `value` held. It has no meaning until the first [`Self::advance`].
     since: u64,
+    /// The latest time base up to which a look searched for the crossing.
+    seen: u64,
     /// Whether the count runs.
     running: bool,
 }
@@ -34,6 +36,7 @@ impl Decrementer {
         Self {
             value: u32::MAX,
             since: 0,
+            seen: 0,
             running: false,
         }
     }
@@ -47,15 +50,22 @@ impl Decrementer {
     /// significant bit changed from 0 to 1 on the way: the count passed
     /// zero.
     ///
+    /// `now` can be below the time base of an earlier look: another unit's
+    /// store looks at the count ahead of the SPU's next step. The count then
+    /// goes back up to its value at `now`, and a crossing that the earlier
+    /// look returned does not count again.
+    ///
     /// [CBEA p:139 s:9.7] a decrementer event occurs when the most significant bit changes from 0 to 1.
     pub fn advance(&mut self, now: u64) -> bool {
         let since = std::mem::replace(&mut self.since, now);
+        let seen = self.seen;
+        self.seen = seen.max(now);
         if !self.running {
             return false;
         }
-        let elapsed = now.saturating_sub(since);
-        let crossed = elapsed > u64::from(self.value);
-        self.value = self.value.wrapping_sub(elapsed as u32);
+        let count_at = |tb: u64| self.value.wrapping_sub(tb.wrapping_sub(since) as u32);
+        let crossed = now > seen && now - seen > u64::from(count_at(seen));
+        self.value = count_at(now);
         crossed
     }
 
@@ -79,6 +89,7 @@ impl Decrementer {
         let msb = |v: u32| v & 0x8000_0000 != 0;
         let loaded = !msb(self.value) && msb(value);
         self.value = value;
+        self.seen = now;
         self.running = true;
         crossed || loaded
     }
@@ -91,6 +102,16 @@ impl Decrementer {
         let crossed = self.advance(now);
         self.running = false;
         crossed
+    }
+
+    /// [`Self::stop`] for a store of another unit at time base `now`. A count
+    /// that an earlier look already read at a later time base stops there, so
+    /// it does not go back up. Returns whether the count crossed zero before
+    /// it stopped.
+    ///
+    /// [CBEA p:227 s:15.10] MFC_CNTL\[Dh\] halts the decrementer.
+    pub fn halt(&mut self, now: u64) -> bool {
+        self.stop(now.max(self.seen))
     }
 
     /// The first guest tick at which the running count passes zero, or

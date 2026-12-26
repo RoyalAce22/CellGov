@@ -10,9 +10,35 @@
 //! empty channel. A different count needs an entry in the channel, and no
 //! store gives one.
 //!
+//! CellGov chose these times, and no source gives them:
+//! - A store takes effect at the end of its step, after each event due by
+//!   then.
+//! - A queued event that is later than the clock of a runnable unit comes
+//!   after the store. So does a decrementer event of an SPU that waits, if it
+//!   is also later than the SPU's clock.
+//! - A decrementer event of an SPU that runs comes after the store if it is
+//!   later than the store or than the SPU's clock.
+//! - A decrementer event of a stopped SPU comes before the store if it is
+//!   not later than the SPU's clock, even if it is later than the step.
+//! - A decrementer event that an SPU already looked at in its own step comes
+//!   before the store.
+//! - A store that halts the decrementer stops the count at the end of the
+//!   step. If a look at the count was at a later time, the count stops there.
+//!   The look at an SPU that waits or is stopped is never below its clock.
+//! - An SPU that waits for an event reads the event status after a store
+//!   that ends the event in the same commit.
+//!
+//! An access can miss an event that an earlier instruction of its own step
+//! orders before it. A load gets the channels as they were at the start
+//! of the step. A decrementer event of an SPU that runs or waits can come
+//! after a store of the step.
+//!
 //! Facts: `topic:hw.spu.area_reset`, `topic:hw.spu.area_start`.
 
-use cellgov_exec::{ChannelPort, ProblemStateError, SignalNotifier, StallWake};
+use cellgov_event::UnitId;
+use cellgov_exec::{
+    ChannelPort, ExecutionContext, ProblemStateError, SignalNotifier, StallWake, UnitStatus,
+};
 use cellgov_ps3_abi::hw::spu::{
     event, MFC_CMD, MFC_RD_LIST_STALL_STAT, MFC_RD_TAG_STAT, MFC_WR_MSSYNC_REQ, SPU_RD_EVENT_STAT,
     SPU_RD_IN_MBOX, SPU_RD_SIG_NOTIFY_1, SPU_RD_SIG_NOTIFY_2, SPU_WR_EVENT_MASK,
@@ -22,7 +48,9 @@ use cellgov_ps3_abi::hw::spu_area::{
     spu_channel_port, SpuChannelData, SpuChannelPort, SPU_CHANNEL_PORTS, SPU_CHNL_INDEX_RESET,
 };
 use cellgov_sync::MailboxId;
+use cellgov_time::GuestTicks;
 
+use super::spaces::{resolve_unit_memory, resolve_unit_reservations};
 use super::spu_area::{SpuArea, SpuAreaRefusal};
 use super::Runtime;
 
@@ -324,22 +352,87 @@ impl Runtime {
         }
     }
 
+    /// Brings the channels of `spu` up to `tick`: the counts that its MFC
+    /// and its mailbox give, and each event that occurred since the last
+    /// look at them. The windows of the area do not change.
+    ///
+    /// The look at the unit is at one of these ticks:
+    /// - for a runnable unit, `tick` or its clock if that is lower. The unit
+    ///   finds each later zero crossing of its decrementer in its own steps;
+    /// - for a blocked unit, `tick` or the lowest runnable clock if that is
+    ///   lower, because an event that is still queued can wake the unit then;
+    /// - `tick` for a stopped unit.
+    ///
+    /// The look at a blocked or a stopped unit is never below its clock.
+    ///
+    /// [CBEA p:150 s:9.11.1] a count that changes from 0 sets the event of its channel, and so does a decrementer that passes 0.
+    /// [CBEA p:139 s:9.7] only the acknowledge procedure or `MFC_CNTL[Dh]` stops the decrementer, so it runs while the SPU is stopped.
+    pub(super) fn refresh_spu_channels(&mut self, spu: u64, tick: GuestTicks) {
+        let Some(unit) = self.spu_areas.0.get(&spu).map(|area| area.unit) else {
+            return;
+        };
+        let clock = self.registry.clock(unit);
+        let at = match self.registry.effective_status(unit) {
+            Some(UnitStatus::Runnable) => clock.min(tick),
+            Some(UnitStatus::Blocked) => {
+                let lowest = self.registry.lowest_runnable_clock();
+                lowest.map_or(tick, |lowest| lowest.min(tick)).max(clock)
+            }
+            _ => tick.max(clock),
+        };
+        // The refresh takes a lost reservation from the unit, so a unit that
+        // waits for the event wakes first.
+        self.wake_reservation_lost_waiters();
+        let (queued, tags) = self.unit_dma_view(unit);
+        let (next_sequence, oldest) = self.mfc_transfer_view(unit);
+        let (barrier_tags, queue_barrier) = self.dma_queue.issuer_barriers(unit);
+        let mailbox = self.mailbox_registry.get(MailboxId::new(unit.raw()));
+        let inbound: Vec<u32> =
+            mailbox.map_or_else(Vec::new, |queue| queue.iter().copied().collect());
+        let memory = resolve_unit_memory(&self.memory, &self.spaces, unit);
+        let ctx = ExecutionContext::new(memory)
+            .with_current_tick(at)
+            .with_reservations(resolve_unit_reservations(
+                &self.reservations,
+                &self.spaces,
+                unit,
+            ))
+            .with_outstanding_dma_tags(tags)
+            .with_list_stall_tags(self.dma_queue.stall_notify_tags(unit))
+            .with_dma_queue_occupancy(queued)
+            .with_dma_barriers(barrier_tags, queue_barrier)
+            .with_mfc_transfer_view(next_sequence, oldest)
+            .with_inbound_mailbox(&inbound);
+        if let Some(target) = self.registry.get_mut(unit) {
+            target.refresh_channels(&ctx);
+        }
+    }
+
+    /// Shows the channels of each started SPU as they are at `tick`, before
+    /// `reader` takes the step that starts then. A load of that step can
+    /// read them.
+    ///
+    /// The step reads one frozen view of memory, so an event that occurs
+    /// during the step shows in the next one.
+    pub(super) fn show_spu_channels(&mut self, reader: UnitId, tick: GuestTicks) {
+        let areas = self.spu_areas.0.iter();
+        let started: Vec<u64> = areas
+            .filter(|(_, area)| area.started && !area.released && area.unit != reader)
+            .map(|(&spu, _)| spu)
+            .collect();
+        for spu in started {
+            self.refresh_spu_channels(spu, tick);
+            self.project_spu_area(spu);
+        }
+    }
+
     /// Raises the events of `spu` after a store that changes the count of a
     /// channel. `risen` is that channel if the store possibly changes its
     /// count from 0.
     ///
     /// [CBEA p:150 s:9.11.1] the count of the inbound mailbox, of a signal channel or of MFC_WrMSSyncReq that changes from 0 sets the event.
     pub(super) fn raise_spu_channel_events(&mut self, spu: u64, risen: Option<u8>) {
-        let Some(area) = self.spu_areas.0.get(&spu) else {
-            return;
-        };
-        let unit = area.unit;
-        let mailbox = self.mailbox_registry.get(MailboxId::new(unit.raw()));
-        let inbound: Vec<u32> =
-            mailbox.map_or_else(Vec::new, |queue| queue.iter().copied().collect());
-        if let Some(target) = self.registry.get_mut(unit) {
-            target.raise_channel_events(&inbound);
-        }
+        self.refresh_spu_channels(spu, self.time);
         if risen.is_some_and(|channel| !self.spu_event_count_decided(spu, channel)) {
             if let Some(area) = self.spu_areas.0.get_mut(&spu) {
                 area.channels.counts &= !(1 << SPU_RD_EVENT_STAT);

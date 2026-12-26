@@ -215,9 +215,10 @@ impl Runtime {
     /// exception queue or no capture reads the event's cause.
     ///
     /// The kernel sends one event for each interrupt, also for a thread
-    /// with an earlier exception. A command error behind a translation
-    /// fault therefore sends a second event. The kernel sends no event
-    /// when a global value and a field of the group are both nonzero.
+    /// with an earlier exception. If the MFC raises an alignment error behind
+    /// a translation fault, the kernel sends a second event. The kernel sends
+    /// no event when a global value and a field of the group are both
+    /// nonzero. CellGov does not check these two values.
     ///
     /// Facts: `lv2.spu.exception.event_each_call`, `lv2.spu.exception.class_0_call`, `lv2.spu.exception.class_1_call`.
     fn send_spu_group_exception(&mut self, raised: RaisedMfcCommand) -> bool {

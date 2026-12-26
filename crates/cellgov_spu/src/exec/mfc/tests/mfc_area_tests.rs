@@ -147,7 +147,8 @@ fn a_lock_line_command_reserves_and_stores_the_real_line_and_records_the_address
     }
 }
 
-/// The stores of `size` and `ea` as list elements at [`LIST`].
+/// Stores each `(size, ea)` pair as a list element at [`LIST`], and gives the
+/// channels that list.
 fn write_list(state: &mut SpuState, elements: &[(u32, u32)]) {
     for (at, (size, ea)) in (LIST..).step_by(8).zip(elements) {
         state.write_ls_wrapped(at, &size.to_be_bytes());

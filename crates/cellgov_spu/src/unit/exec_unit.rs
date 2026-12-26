@@ -66,7 +66,7 @@ impl SpuExecutionUnit {
     }
 
     /// Ends the step before a fetch that reaches a local-store byte that
-    /// nothing wrote, or `None` when the fetch can go on.
+    /// nothing wrote, or `None` when the fetch can continue.
     #[inline]
     fn end_on_unwritten_fetch(&mut self, step_pc: u64, base: u64) -> Option<ExecutionStepResult> {
         let fetched = self.state.insn_addr(self.state.pc) as usize;
@@ -566,9 +566,8 @@ impl ExecutionUnit for SpuExecutionUnit {
         Ok(true)
     }
 
-    fn raise_channel_events(&mut self, inbound: &[u32]) {
-        self.state.channels.in_mbox = inbound.to_vec();
-        self.state.raise_source_events();
+    fn refresh_channels(&mut self, ctx: &ExecutionContext<'_>) {
+        step::enter_step(&mut self.state, self.id, ctx);
     }
 
     fn enter_spu_area(&mut self) {

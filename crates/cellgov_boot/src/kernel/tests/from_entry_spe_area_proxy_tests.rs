@@ -379,7 +379,7 @@ fn a_command_or_an_access_that_the_model_does_not_take_stops_by_its_own_name() {
             0x322C,
             UnknownBits(0xFFFF_FFFF),
         ),
-        // The command that started the SPU used up its parameters.
+        // The command that started the SPU consumed its parameters.
         (started, status, 0x3014, ProxySequence),
     ];
     for (setup, access, offset, refusal) in cases {

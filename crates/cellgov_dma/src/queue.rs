@@ -274,7 +274,7 @@ pub struct DueCommands {
     /// does not translate, and an earlier translation fault of the same MFC
     /// is outstanding, so the queue raises nothing.
     pub stalled: Vec<UnitId>,
-    /// The landed fronts of the refused transfers, in queue order. Each has the count of `completions` the queue reached
+    /// The landed fronts of the refused transfers, in queue order. Each has the count of `completions` that the queue reached
     /// before it, and the front of its inline payload. A front lands after
     /// those completions and before the later ones, so the bytes land in
     /// queue order.

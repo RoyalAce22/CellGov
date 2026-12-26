@@ -131,6 +131,7 @@ impl Runtime {
         if start.checked_add(budget_ticks).is_none() {
             return Err(StepError::TimeOverflow);
         }
+        self.show_spu_channels(unit_id, start);
 
         // The step-entry fire or a warp above can widen the set the
         // scheduler chose from, so record it here. The buffer comes back
@@ -364,7 +365,7 @@ impl Runtime {
         }
     }
 
-    /// The refusal that an earlier commit or event landed, which stops
+    /// The refusal that an earlier step, commit or event landed, which stops
     /// every later step, or `None` when no such refusal is held.
     ///
     /// While the runtime holds the refusal, it starts no firing pass,

@@ -38,8 +38,8 @@ pub struct ChannelState {
     /// [CBEA p:111 s:9] MFC_WrTagMask channel x'16': tag-group query mask.
     pub tag_mask: u32,
     /// Tag groups with no outstanding transfer, one bit per group,
-    /// rebuilt at the start of each `run_until_yield`. A new context
-    /// holds 0 until its first step.
+    /// rebuilt at the start of each `run_until_yield` and at each
+    /// `refresh_channels`. A new context holds 0 until the first of them.
     ///
     /// [CBEA p:111 s:9] MFC_RdTagStat channel x'18': tag-group status bits.
     pub tag_status: u32,

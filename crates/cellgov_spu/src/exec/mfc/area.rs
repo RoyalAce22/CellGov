@@ -16,8 +16,8 @@
 //!   entry. The architecture accepts both forms.
 //!   [PPC-Book3 p:44 s:4.9] Figure 29: for a store that is not performed, it is acceptable to set R and C.
 //! - A command that moves no byte translates no address, so it raises no
-//!   fault and leaves `MFC_DAR`. The console shows a part of this: an sdcrz
-//!   of less than one block raises no fault at an unmapped page.
+//!   fault and does not change `MFC_DAR`. The console shows a part of this:
+//!   an sdcrz of less than one block raises no fault at an unmapped page.
 //!
 //! Facts: `hw.spu.storage_control.unmapped_no_blocks`.
 

@@ -94,7 +94,7 @@ pub enum KernelRunStop {
     /// A host write changed a DMA window that a register file cannot
     /// settle, so the write landed nothing.
     HostWriteUnsettled(UnsettledHostWrite),
-    /// The MFC of a physical SPU has a command that CellGov does not run.
+    /// CellGov stops at the MFC of a physical SPU.
     SpuMfc(RefusedSpuMfc),
     /// A hardware thread faulted.
     Fault {

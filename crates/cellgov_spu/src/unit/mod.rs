@@ -65,10 +65,6 @@ mod invalid_instruction_tests;
 mod problem_state_tests;
 
 #[cfg(test)]
-#[path = "tests/raise_channel_events_tests.rs"]
-mod raise_channel_events_tests;
-
-#[cfg(test)]
 #[path = "tests/channel_read_slot_tests.rs"]
 mod channel_read_slot_tests;
 

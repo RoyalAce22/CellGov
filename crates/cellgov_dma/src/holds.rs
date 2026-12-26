@@ -3,6 +3,11 @@
 //! A faulted command does not suspend its queue. The queue holds only the
 //! commands that depend on it, and runs the others.
 //!
+//! A refused command that depends on the faulted one is held too, and raises
+//! nothing. CellGov chose this, because the documents do not say whether the
+//! MFC checks the parameters of a command before the commands ahead of it
+//! complete.
+//!
 //! [CBEA p:226 s:15.9] while a translation fault is outstanding, the MFC can go on with other commands, but not with one that depends on the command that waits.
 //! [CBE-Handbook p:117 s:4.3.7.1] the MFC serves hits while one translation fault is outstanding, and stalls each command that misses.
 
@@ -42,7 +47,7 @@ pub(crate) struct Holds {
     pub(crate) faulted: BTreeSet<u64>,
 }
 
-/// The commands of one queue that a scan has passed and that do not
+/// The commands of one queue that a scan passed and that do not
 /// complete.
 #[derive(Default)]
 struct Ahead {

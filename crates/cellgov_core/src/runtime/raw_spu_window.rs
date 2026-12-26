@@ -16,8 +16,8 @@ use cellgov_exec::{ProblemStateError, RestartError, SignalNotifier, StopRegister
 use cellgov_mem::ByteRange;
 use cellgov_ps3_abi::hw::spu::{
     SPU_IN_MBOX_DEPTH, SPU_IN_MBOX_OFFSET, SPU_LS_SIZE, SPU_MBOX_STAT_OFFSET, SPU_NPC_OFFSET,
-    SPU_OUT_MBOX_OFFSET, SPU_RUN_CNTL_OFFSET, SPU_SIG_NOTIFY_1_OFFSET, SPU_SIG_NOTIFY_2_OFFSET,
-    SPU_STATUS_C, SPU_STATUS_I, SPU_STATUS_OFFSET, SPU_STATUS_P,
+    SPU_OUT_MBOX_OFFSET, SPU_RUN_CNTL_OFFSET, SPU_RUN_CNTL_RUN_REQUEST, SPU_SIG_NOTIFY_1_OFFSET,
+    SPU_SIG_NOTIFY_2_OFFSET, SPU_STATUS_C, SPU_STATUS_I, SPU_STATUS_OFFSET, SPU_STATUS_P,
 };
 use cellgov_ps3_abi::lv2::spu::{raw_spu, raw_window};
 use cellgov_sync::MailboxId;
@@ -248,7 +248,7 @@ impl Runtime {
             SPU_RUN_CNTL_OFFSET => match value & 3 {
                 0 => self.request_unit_stop(unit).err(),
                 // A run request to a running SPU changes nothing.
-                1 => match self.restart_unit(unit) {
+                SPU_RUN_CNTL_RUN_REQUEST => match self.restart_unit(unit) {
                     Ok(()) => {
                         self.step_woke_others = true;
                         None

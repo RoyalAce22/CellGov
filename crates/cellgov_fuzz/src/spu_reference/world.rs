@@ -509,8 +509,8 @@ impl World {
             .clear_covering(range.start().raw(), range.length(), None);
     }
 
-    /// Completes every queued command, then every command that a released
-    /// held list queues.
+    /// Completes every queued command that no refusal holds, then every
+    /// command that a released held list queues.
     ///
     /// Each pass reaches at least one command, and a list queues finitely
     /// many, so the loop ends.

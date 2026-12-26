@@ -29,6 +29,28 @@ fn the_count_crosses_zero_exactly_when_more_ticks_elapse_than_it_held() {
     );
 }
 
+/// [CBEA p:139 s:9.7] the SPU decrementers run at the rate of the PPE decrementer.
+#[test]
+fn a_look_ahead_of_the_next_one_counts_no_time_and_no_crossing_twice() {
+    // The time base of each look, the count and the crossing.
+    let looks = [
+        (500, 600, false),
+        (300, 800, false),
+        (600, 500, false),
+        (1_101, u32::MAX, true),
+        (1_050, 50, false),
+        (1_102, u32::MAX - 1, false),
+    ];
+    let mut d = Decrementer::new();
+    d.write(100, 1_000);
+    for (now, count, crossed) in looks {
+        assert_eq!(d.read(now), (count, crossed), "at {now}");
+    }
+    // A write behind the latest look starts a new count.
+    d.write(1_060, 10);
+    assert_eq!(d.read(1_071), (u32::MAX, true));
+}
+
 #[test]
 fn a_crossing_between_two_looks_is_seen_however_far_apart_they_are() {
     let mut d = Decrementer::new();

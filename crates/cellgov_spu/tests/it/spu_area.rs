@@ -29,11 +29,12 @@ pub(crate) const PROBLEM: u64 = AREA + 0x4_0000;
 pub(crate) const CONFIG: u64 = AREA + 0x6_4078;
 pub(crate) const PRIVILEGE_1: u64 = 0x200_0040_C000;
 
-/// A unit that emits one effect in each step.
+/// A unit that emits one effect for each unit of its budget.
 #[derive(Clone)]
 struct Accessor {
     id: UnitId,
     effects: Vec<Effect>,
+    /// The number of effects that it emitted.
     steps: Cell<usize>,
 }
 
@@ -58,8 +59,10 @@ impl ExecutionUnit for Accessor {
         _: &ExecutionContext<'_>,
         effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
-        effects.push(self.effects[self.steps.get()].clone());
-        self.steps.set(self.steps.get() + 1);
+        let rest = &self.effects[self.steps.get()..];
+        let count = rest.len().min(budget.raw() as usize);
+        effects.extend_from_slice(&rest[..count]);
+        self.steps.set(self.steps.get() + count);
         ExecutionStepResult {
             local_diagnostics: LocalDiagnostics::with_pc(0x1000),
             ..ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
@@ -99,6 +102,21 @@ pub(crate) fn runtime_with(
     effects: Vec<Effect>,
     spu: impl FnOnce(UnitId) -> SpuExecutionUnit,
 ) -> (Runtime, UnitId) {
+    let (mut rt, spu) = runtime_without_area(effects, spu);
+    open(&mut rt, spu);
+    (rt, spu)
+}
+
+/// Puts `spu` behind the area of the physical SPU 0.
+pub(crate) fn open(rt: &mut Runtime, spu: UnitId) {
+    rt.open_spu_area(0, at(AREA), spu, no_segment).unwrap();
+}
+
+/// [`runtime_with`] before the area of the SPU opens.
+pub(crate) fn runtime_without_area(
+    effects: Vec<Effect>,
+    spu: impl FnOnce(UnitId) -> SpuExecutionUnit,
+) -> (Runtime, UnitId) {
     let reserved = |base: u64, len: u64, label| {
         let access = RegionAccess::ReservedStrict;
         Region::with_access(base, len as usize, label, PageSize::Page4K, access)
@@ -112,15 +130,19 @@ pub(crate) fn runtime_with(
     );
     regions.push(Region::new(0, 0x1000, "main", PageSize::Page4K));
     let memory = GuestMemory::from_regions(regions).unwrap();
-    let mut rt = Runtime::new(memory, Budget::new(1), 100);
+    let mut rt = Runtime::new(memory, Budget::new(1), 200);
+    add_accessor(&mut rt, effects);
+    let spu = rt.register_unit_with(spu);
+    (rt, spu)
+}
+
+/// Adds a unit that emits `effects`.
+pub(crate) fn add_accessor(rt: &mut Runtime, effects: Vec<Effect>) -> UnitId {
     rt.register_unit_with(|id| Accessor {
         id,
         effects,
         steps: Cell::new(0),
-    });
-    let spu = rt.register_unit_with(spu);
-    rt.open_spu_area(0, at(AREA), spu, no_segment).unwrap();
-    (rt, spu)
+    })
 }
 
 /// The translation of an MFC whose SLB holds no entry.

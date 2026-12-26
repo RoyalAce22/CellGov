@@ -4,7 +4,8 @@
 //! privilege 2 registers. Behind each area is an SPU unit of the registry.
 //! The windows of [`SPU_AREA_WINDOWS`] hold the bytes that a load gets. A
 //! committed store reaches the unit, and then the runtime rewrites the
-//! registers of the area. [`Runtime::refused_spu_area_access`] names each
+//! registers of the area. It also rewrites those of each started SPU before
+//! a step of another unit. [`Runtime::refused_spu_area_access`] names each
 //! access that the model does not answer.
 //!
 //! Six modules hold other parts of an area:
@@ -818,6 +819,18 @@ impl Runtime {
         })
     }
 
+    /// Whether a store of the batch `effects` from `space` reaches an area.
+    pub(super) fn stores_to_spu_area(&self, space: AddressSpaceId, effects: &[Effect]) -> bool {
+        !self.spu_areas.0.is_empty()
+            && space == AddressSpaceId::BOOT
+            && effects.iter().any(|effect| match effect {
+                Effect::SharedWriteIntent { range, .. } => {
+                    self.spu_areas.at(range.start().raw()).is_some()
+                }
+                _ => false,
+            })
+    }
+
     /// Give each store of the committed batch that reaches an area to its
     /// SPU, and record which SPUs lv1 took back. Also record each load
     /// that moves the data port of the inbound mailbox, and queue the proxy
@@ -919,6 +932,9 @@ impl Runtime {
             return self.land_spu_local_store(spu, unit, offset, bytes);
         }
         self.note_problem_state_access(unit);
+        // An event that occurred before the store is not an effect of it.
+        self.registry.sync_clocks(self.time);
+        self.refresh_spu_channels(spu, self.time);
         let value = word_of(bytes);
         match whole_register(offset, bytes.len() as u64) {
             Ok(Register::InMbox) => {

@@ -804,13 +804,15 @@ pub trait ExecutionUnit {
         Err(crate::ProblemStateError::NoProblemState)
     }
 
-    /// Raise the event of each SPU channel whose count changed from 0
-    /// since the unit last looked, without a step of the unit.
+    /// Bring the counts and the events of the SPU channels up to the tick
+    /// of `ctx`, without a step of the unit.
     ///
-    /// `inbound` holds the messages in the unit's inbound mailbox, oldest
-    /// first. A unit without SPU channels ignores the call.
-    fn raise_channel_events(&mut self, inbound: &[u32]) {
-        let _ = inbound;
+    /// The tick can be below the clock of a runnable unit, and the next step
+    /// of a stopped unit can start below the tick. A decrementer that the
+    /// step reads must give its value at the step's own tick. A unit without
+    /// SPU channels ignores the call.
+    fn refresh_channels(&mut self, ctx: &ExecutionContext<'_>) {
+        let _ = ctx;
     }
 
     /// Puts the unit behind the area of a physical SPU of a kernel run.

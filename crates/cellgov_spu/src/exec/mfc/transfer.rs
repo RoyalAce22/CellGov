@@ -90,8 +90,8 @@ pub(super) fn local_store_transfer(
 /// Checks a transfer's latched parameters against `class` and returns its tag group.
 ///
 /// On `Err`, the caller returns the supplied step outcome. The refused
-/// command retires and holds a queue slot. The queue raises it when it
-/// reaches it.
+/// command retires and holds a queue slot. The queue raises the error when
+/// it reaches the command.
 ///
 /// [CBEA p:113 s:9.1.1] the parameters' validity is checked asynchronous to the instruction stream.
 pub(super) fn checked_transfer(
@@ -153,8 +153,8 @@ pub(super) fn atomic_segment_fault(ea: u64) -> Option<MfcCommandError> {
 /// - A line that touches caching-inhibited storage raises the data-storage
 ///   exception that suspends the queues, at the first byte of the line.
 /// - A command that writes the line (every one but the getllar) raises a
-///   data-storage fault there for a line that touches a read-only page of
-///   the program.
+///   data-storage fault at the first byte of a line that touches a
+///   read-only page of the program.
 ///
 /// [CBEA p:66 s:7.8] an atomic update command on caching-inhibited storage is undefined, and it can raise a class 1 MFC interrupt.
 /// [CBE-Handbook p:284 s:9.8.3.1 Table 9-36] an atomic access to a caching-inhibited page raises the MFC data-storage interrupt and suspends the DMA controller.

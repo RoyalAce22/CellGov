@@ -2,9 +2,9 @@
 //! architectural state.
 //!
 //! lv1's reset does not give the bytes of the local store. So the SPU
-//! records which bytes something wrote, and stops before it uses another
-//! byte. The runtime shows the SPU's own stores to the kernel, so the SPU
-//! also records which quadwords its instructions wrote.
+//! records which bytes something wrote, and stops before it uses a byte
+//! that nothing wrote. The runtime shows the SPU's own stores to the
+//! kernel, so the SPU also records which quadwords its instructions wrote.
 //!
 //! The runtime also takes what the translation of the SPU's MFC commands
 //! changed.
@@ -69,7 +69,6 @@ impl SpuState {
         self.area = Some(Box::new(AreaRecord::new(self.ls.len())));
     }
 
-    /// Whether the SPU is behind an area.
     pub(crate) fn behind_area(&self) -> bool {
         self.area.is_some()
     }
@@ -174,9 +173,9 @@ impl SpuState {
         self.area.as_ref().is_some_and(|a| a.decrementer_halted)
     }
 
-    /// Follows a store of `MFC_CNTL[Dh]` at the SPU's clock.
+    /// Follows a store of `MFC_CNTL[Dh]` at the tick of the last
+    /// [`Self::set_clock`]. The count stops at a later look if there was one.
     ///
-    /// The end of the halt does not start the decrementer again.
     /// [CBEA p:227 s:15.10] After Dh is reset, the decrementer stays halted until a write to SPU_WrDec.
     ///
     /// CellGov chose that the store halts the decrementer with no delay.
@@ -186,7 +185,7 @@ impl SpuState {
         };
         area.decrementer_halted = halted;
         let now = self.time_base();
-        if halted && self.channels.decrementer.stop(now) {
+        if halted && self.channels.decrementer.halt(now) {
             self.raise_events(cellgov_ps3_abi::hw::spu::event::TM);
         }
     }

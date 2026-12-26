@@ -8371,7 +8371,8 @@ lv2.spu.exception.event_layout	`spu_list_bad_ea`
 lv2.spu.exception.event_layout	`spu_list_bad_size`
 lv2.spu.exception.event_queue_connected	[OFW-4.93 lv2_kernel a:0x800000000003CB68-0x800000000003CB94]
 lv2.spu.exception.group_save	[OFW-4.93 lv2_kernel a:0x8000000000040218-0x8000000000040370]
-lv2.spu.exception.group_save_skip	[OFW-4.93 lv2_kernel a:0x80000000000402CC-0x80000000000402E4]
+lv2.spu.exception.group_save	[OFW-4.93 lv2_kernel a:0x8000000000040400-0x800000000004040C]
+lv2.spu.exception.group_save_skip	[OFW-4.93 lv2_kernel a:0x8000000000040218-0x80000000000402E4]
 lv2.spu.exception.group_save_skip	[OFW-4.93 lv2_kernel a:0x8000000000040400-0x8000000000040428]
 lv2.spu.exception.group_save_state_check	[OFW-4.93 lv2_kernel a:0x80000000000401B8-0x8000000000040214]
 lv2.spu.exception.group_suspend	[OFW-4.93 lv2_kernel a:0x800000000003B33C-0x800000000003B348]

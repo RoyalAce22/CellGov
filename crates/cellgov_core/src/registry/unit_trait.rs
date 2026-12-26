@@ -275,9 +275,9 @@ pub trait RegisteredUnit: 'static {
         value: u32,
     ) -> Result<bool, ProblemStateError>;
 
-    /// Raise the event of each SPU channel whose count changed from 0.
-    /// See [`ExecutionUnit::raise_channel_events`].
-    fn raise_channel_events(&mut self, inbound: &[u32]);
+    /// Bring the counts and the events of the SPU channels up to date. See
+    /// [`ExecutionUnit::refresh_channels`].
+    fn refresh_channels(&mut self, ctx: &ExecutionContext<'_>);
 
     /// Puts the unit behind the area of a physical SPU. See
     /// [`ExecutionUnit::enter_spu_area`].
@@ -622,8 +622,8 @@ impl<U: ExecutionUnit + Clone + 'static> RegisteredUnit for U {
     }
 
     #[inline]
-    fn raise_channel_events(&mut self, inbound: &[u32]) {
-        ExecutionUnit::raise_channel_events(self, inbound);
+    fn refresh_channels(&mut self, ctx: &ExecutionContext<'_>) {
+        ExecutionUnit::refresh_channels(self, ctx);
     }
 
     #[inline]

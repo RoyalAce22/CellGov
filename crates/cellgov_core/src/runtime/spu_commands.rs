@@ -4,7 +4,7 @@
 //! storage of each command. The commit of the step then puts the command in
 //! the runtime's queue of MFC transfers.
 //!
-//! CellGov does not run each command. The runtime keeps the first command
+//! CellGov does not run some commands. The runtime keeps the first command
 //! that it does not run, and refuses every later step. The same holds for a
 //! queued command when lv1 takes the SPU back.
 //!

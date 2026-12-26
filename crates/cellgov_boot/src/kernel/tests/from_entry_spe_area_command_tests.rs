@@ -99,8 +99,8 @@ fn line_list() -> Vec<u32> {
 }
 
 /// An SPU program that gets the line at [`SOURCE`] with the command
-/// `load`, adds 1 to each word of the first quadword, and puts the line
-/// back with `store`.
+/// `load` and puts it back with `store`. Between the two, it adds 1 to each
+/// word of the first quadword.
 fn round_trip(load: u32, store: u32) -> Vec<u32> {
     let mut code = line_list();
     code.extend(whole_line(load));
@@ -121,8 +121,8 @@ fn with_spu(setup: &[u32], code: &[u32]) -> Program {
     program
 }
 
-/// A program that sends the first two doublewords of the page, and then
-/// those of the line in the local store, after `code` ran to its stop.
+/// A program that runs `code` to its stop. It then sends the first two
+/// doublewords of the page and those of the line in the local store.
 pub(super) fn sends_the_line_after(code: &[u32]) -> Program {
     let mut program = with_spu(&[], code);
     program.wait_for_stop();
@@ -214,8 +214,8 @@ fn a_put_waits_for_the_bytes_of_a_get_ahead_of_it() {
     }
 }
 
-/// The word of `MFC_CNTL` that the window shows, and whether the MFC of the
-/// SPU holds a command in its queue or a list in the SPU.
+/// The word of `MFC_CNTL` that the window shows, and whether the queue
+/// holds a command or the SPU holds a list.
 fn queue_state(rt: &Runtime) -> (u64, bool, bool) {
     let window = ByteRange::new(GuestAddr::new(AREA + 0x6_3000), 8).unwrap();
     let word = rt.memory().read(window).unwrap();
@@ -301,9 +301,10 @@ fn a_command_that_cellgov_does_not_run_stops_the_run_by_its_own_name() {
     let elements = || list([(16, SOURCE), (16, 0x5000_0000)]);
     let unwritten = UnwrittenLocalStore;
     let held = "MFC_CNTL holds the queue suspended or purged";
-    // The case, the word that the kernel stores in `MFC_CNTL` before the
-    // SPU starts, the program of the SPU, whose last word writes MFC_Cmd,
-    // then the command word, the effective address and the refusal.
+    // Each row holds the case and the word that the kernel stores in
+    // `MFC_CNTL` before the SPU starts. Then it holds the program of the SPU,
+    // whose last word writes MFC_Cmd. Last come the command word, the
+    // effective address and the refusal.
     let rows = [
         (
             "get, across a page",
@@ -364,7 +365,6 @@ fn a_command_that_cellgov_does_not_run_stops_the_run_by_its_own_name() {
             SOURCE,
             Unmodelled(held),
         ),
-        // The second element has no segment.
         (
             "getl, second element with no segment",
             None,
@@ -403,7 +403,6 @@ fn a_command_that_cellgov_does_not_run_stops_the_run_by_its_own_name() {
             SOURCE + 0x200,
             Unmodelled(ahead),
         ),
-        // Nothing wrote the line of the local store.
         (
             "put, unwritten line",
             None,
@@ -423,7 +422,7 @@ fn a_command_that_cellgov_does_not_run_stops_the_run_by_its_own_name() {
             SOURCE + 0x200,
             Unmodelled(ahead),
         ),
-        // The page is read only. An atomic command names its line.
+        // An atomic command names its line.
         (
             "putlluc, read only page",
             None,

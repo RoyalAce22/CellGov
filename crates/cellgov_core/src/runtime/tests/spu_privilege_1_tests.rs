@@ -9,7 +9,7 @@ use cellgov_exec::{
     MfcTranslationError, ProblemStateError, UnitStatus,
 };
 use cellgov_lv1::{AddressSpace, AddressSpaceChange, EnabledSpe, LogicalSpe, SpeChange};
-use cellgov_mem::{GuestAddr, GuestMemory, PageSize, Region, RegionAccess};
+use cellgov_mem::{GuestAddr, GuestMemory, PageSize, RegionAccess};
 use cellgov_ps3_abi::hw::spu::{SPU_IN_MBOX_DEPTH, SPU_IN_MBOX_OFFSET};
 use cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_PROBLEM_OFFSET;
 use cellgov_time::{Budget, GuestTicks};
@@ -60,21 +60,28 @@ impl ExecutionUnit for StoppedSpu {
 
 /// A runtime with a stopped SPU behind [`AT`].
 pub(in crate::runtime) fn runtime() -> Runtime {
-    let reserved = |base: u64, len: u64, label| {
-        let access = RegionAccess::ReservedStrict;
-        Region::with_access(base, len as usize, label, PageSize::Page4K, access)
-    };
-    let area = SPU_AREA_WINDOWS.map(|(at, len)| reserved(AT.area + at, len, SPU_AREA_LABEL));
-    let privilege_1 = SPU_PRIVILEGE_1_WINDOWS
-        .map(|(at, len)| reserved(AT.privilege_1 + at, len, SPU_PRIVILEGE_1_LABEL));
-    let memory = GuestMemory::from_regions([&area[..], &privilege_1[..]].concat()).unwrap();
+    let memory = GuestMemory::from_regions(vec![]).unwrap();
     let mut rt = Runtime::new(memory, Budget::new(1), 1);
+    open_stopped_spu(&mut rt);
+    rt
+}
+
+/// Puts a stopped SPU behind [`AT`] of `rt`.
+pub(in crate::runtime) fn open_stopped_spu(rt: &mut Runtime) {
+    let area = SPU_AREA_WINDOWS.map(|(at, len)| (AT.area + at, len, SPU_AREA_LABEL));
+    let privilege_1 =
+        SPU_PRIVILEGE_1_WINDOWS.map(|(at, len)| (AT.privilege_1 + at, len, SPU_PRIVILEGE_1_LABEL));
+    for (base, len, label) in area.into_iter().chain(privilege_1) {
+        let access = RegionAccess::ReservedStrict;
+        rt.memory
+            .install_region_with_access(base, len as usize, label, PageSize::Page4K, access)
+            .unwrap();
+    }
     let unit = rt.register_unit_with(|id| StoppedSpu(FakeIsaUnit::new(id, vec![])));
     rt.open_spu_area(SPU, AT, unit, |_, _, ea, _| {
         Err(MfcTranslationError::Segment { ea })
     })
     .unwrap();
-    rt
 }
 
 /// Constructs the address space of the SPEs that [`enabled`] gives.

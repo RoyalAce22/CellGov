@@ -12,14 +12,25 @@ use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::UnitStatus;
 use cellgov_ps3_abi::hw::spu::{
-    event, MfcTagId, MFC_WR_MSSYNC_REQ, MFC_WR_TAG_UPDATE, SPU_WR_OUT_INTR_MBOX, SPU_WR_OUT_MBOX,
+    event, MfcTagId, MFC_WR_MSSYNC_REQ, MFC_WR_TAG_UPDATE, SPU_RD_DEC, SPU_RD_EVENT_STAT,
+    SPU_WR_DEC, SPU_WR_OUT_INTR_MBOX, SPU_WR_OUT_MBOX,
 };
+use cellgov_ps3_abi::hw::spu_area::{MFC_CNTL_DH, MFC_CNTL_OFFSET, SPU_CHNL_INDEX_OFFSET};
+use cellgov_sync::ReservedLine;
+use cellgov_time::Budget;
 
-use crate::asm::wrch;
+use crate::asm::{rdch, wrch};
 use crate::spu_area::{
-    commit, doubleword, range, runtime_with, state, word, CHANNEL, COUNT, DATA, PROBLEM,
+    add_accessor, commit, doubleword, open, range, runtime_with, runtime_without_area, state, word,
+    CHANNEL, COUNT, DATA, PROBLEM,
 };
 use crate::support::loaded_spu;
+
+/// The value that starts the SPU through `SPU_RunCntl`.
+const RUN_REQUEST: u32 = 1;
+
+/// The address of a lock line in main storage.
+const LINE: u64 = 0x200;
 
 /// The unit that emits the stores and the loads.
 const ACCESSOR: UnitId = UnitId::new(0);
@@ -54,15 +65,44 @@ fn get_of(spu: UnitId) -> Effect {
 }
 
 /// Starts the stopped `spu` and steps it alone until it cannot run.
-///
-/// The test put the program in the local store before the area opened, so
-/// this call stores each byte again as another unit does.
 fn run_spu(rt: &mut Runtime, spu: UnitId) {
+    give_program(rt, spu);
+    rt.restart_unit(spu).unwrap();
+    step_alone(rt, spu);
+}
+
+/// A runtime whose unit 0 emits `effects`. The SPU with `program` holds the
+/// reservation of [`LINE`] when its area opens, and its event mask is Lr.
+fn runtime_with_reservation(mut effects: Vec<Effect>, program: &[u32]) -> (Runtime, UnitId) {
+    let acquire = Effect::ReservationAcquire {
+        line_addr: LINE,
+        source: UnitId::new(1),
+    };
+    effects.insert(0, acquire);
+    let (mut rt, spu) = runtime_without_area(effects, |id| {
+        let mut unit = loaded_spu(id, program, &[]);
+        let state = unit.state_mut();
+        state.set_reservation(Some(ReservedLine::containing(LINE)));
+        state.channels.event_mask = event::LR;
+        unit
+    });
+    commit(&mut rt, 1);
+    open(&mut rt, spu);
+    give_program(&mut rt, spu);
+    (rt, spu)
+}
+
+/// Stores each byte of the local store of `spu` again, as another unit does.
+/// The test put the program there before the area opened.
+fn give_program(rt: &mut Runtime, spu: UnitId) {
     let local_store = state(rt, spu).ls.clone();
     let (_, unit) = rt.units_mut().find(|(id, _)| *id == spu).unwrap();
     unit.land_local_store(0, &local_store).unwrap();
+}
+
+/// Steps the started `spu` alone until it cannot run.
+fn step_alone(rt: &mut Runtime, spu: UnitId) {
     rt.set_unit_status_override(ACCESSOR, UnitStatus::Blocked);
-    rt.restart_unit(spu).unwrap();
     for _ in 0..50 {
         if rt.registry().effective_status(spu) != Some(UnitStatus::Runnable) {
             rt.clear_unit_status_override(ACCESSOR);
@@ -106,6 +146,252 @@ fn a_store_of_the_pending_events_ends_each_event_until_its_count_rises_again() {
         run_spu(&mut rt, spu);
         assert_eq!(state(&rt, spu).channels.pending_events, pending, "{name}");
     }
+}
+
+/// [CBEA p:150 s:9.11.1] a count that changes from 0 sets the event of its channel, and so does a decrementer whose most significant bit changes from 0 to 1.
+/// [CBEA p:148 s:9.11.1] a reservation that another processor resets sets Lr.
+/// [CBEA p:161 s:9.12.5] [CBEA p:165 s:9.12.10] [CBEA p:167 s:9.12.12] a store of 0 to an event's bit of the pending event register clears the event.
+#[test]
+fn an_event_after_the_last_step_of_the_spu_shows_in_a_load_and_ends_at_a_store() {
+    let spu_id = UnitId::new(1);
+    // The filler steps outlast the get and the count of the decrementer.
+    let wait = || vec![word(0x40, 0); 60];
+    // The event by name, the effects before the SPU runs, its program, and
+    // the effects between its last step and the load.
+    let cases = [
+        ("Lr", event::LR, vec![], 0, vec![word(LINE, 1)]),
+        (
+            "Ms",
+            event::MS,
+            vec![get_of(spu_id)],
+            wrch(MFC_WR_MSSYNC_REQ, 3),
+            wait(),
+        ),
+        ("Tm", event::TM, vec![], wrch(SPU_WR_DEC, 3), wait()),
+    ];
+    for (name, raised, before, instruction, between) in cases {
+        // No source gives the pending events before the first store of them.
+        let mut effects = vec![select(0), doubleword(DATA, 0)];
+        effects.extend(before);
+        effects.push(word(PROBLEM + 0x401C, RUN_REQUEST));
+        let before = effects.len();
+        let between_count = between.len();
+        effects.extend(between);
+        effects.extend([load(DATA), doubleword(DATA, 0)]);
+        let (mut rt, spu) = runtime_with_reservation(effects, &[instruction, 0]);
+        commit(&mut rt, before);
+        step_alone(&mut rt, spu);
+        let pending = |rt: &Runtime| state(rt, spu).channels.pending_events & raised;
+        assert_eq!(pending(&rt), 0, "{name}: the SPU's last step");
+        commit(&mut rt, between_count + 1);
+        let shown = rt.memory().read(range(DATA, 8)).unwrap().to_vec();
+        let shown = u64::from_be_bytes(shown.try_into().unwrap());
+        assert_eq!(shown as u32 & raised, raised, "{name}: the load");
+        commit(&mut rt, 1);
+        run_spu(&mut rt, spu);
+        assert_eq!(pending(&rt), 0, "{name}: after the store");
+    }
+}
+
+/// [CBEA p:148 s:9.11.1] a reservation that another processor resets sets Lr.
+/// [CBEA p:147 s:9.11.1] a read of SPU_RdEventStat with the count 0 stalls, and an enabled event sets the count to 1.
+/// [CBEA p:237 s:16.3.2] a store of the pending events does not change the count of SPU_RdEventStat.
+#[test]
+fn a_store_to_the_area_follows_the_reservation_that_its_own_step_lost() {
+    // The store after the loss in one step, and the Lr that stays pending.
+    // The SPU that waited for the event runs on in each case.
+    let cases = [
+        ("a store of the index", select(0), event::LR),
+        ("a store of the pending events", doubleword(DATA, 0), 0),
+    ];
+    for (name, store, pending) in cases {
+        let run = word(PROBLEM + 0x401C, RUN_REQUEST);
+        let effects = vec![select(0), run, word(LINE, 1), store];
+        let program = [rdch(2, SPU_RD_EVENT_STAT), 0];
+        let (mut rt, spu) = runtime_with_reservation(effects, &program);
+        let seen = |rt: &Runtime| {
+            let lost = state(rt, spu).channels.pending_events & event::LR;
+            (rt.registry().effective_status(spu).unwrap(), lost)
+        };
+        commit(&mut rt, 2);
+        step_alone(&mut rt, spu);
+        assert_eq!(seen(&rt), (UnitStatus::Blocked, 0), "{name}: before");
+        rt.set_budget(Budget::new(2));
+        commit(&mut rt, 1);
+        step_alone(&mut rt, spu);
+        assert_eq!(seen(&rt), (UnitStatus::Finished, pending), "{name}");
+        assert_eq!(state(&rt, spu).reg_word(2), pending, "{name}: the read");
+    }
+}
+
+/// [CBEA p:139 s:9.7] a decrementer event occurs when the most significant bit changes from 0 to 1.
+#[test]
+fn a_store_to_the_area_raises_no_tm_that_the_running_spu_did_not_reach() {
+    const NOP: u32 = 0x4020_0000;
+    // The count of 0 passes 0 inside the storing step, ahead of the SPU's
+    // clock. Each row: what the SPU runs next, and the Tm at its stop.
+    let rows = [
+        ("a new count", vec![wrch(SPU_WR_DEC, 4)], 0),
+        ("no new count", vec![NOP; 60], event::TM),
+    ];
+    for (name, next, pending) in rows {
+        let run = word(PROBLEM + 0x401C, RUN_REQUEST);
+        let mut effects = vec![select(0), doubleword(DATA, 0), run];
+        let before = effects.len();
+        effects.extend(vec![word(0x40, 0); 60]);
+        effects.push(signal(1));
+        let program = [vec![wrch(SPU_WR_DEC, 3)], next, vec![0]].concat();
+        let (mut rt, spu) = runtime_with(effects, |id| loaded_spu(id, &program, &[(4, 1 << 30)]));
+        give_program(&mut rt, spu);
+        commit(&mut rt, before);
+        rt.set_unit_status_override(ACCESSOR, UnitStatus::Blocked);
+        commit(&mut rt, 1);
+        rt.clear_unit_status_override(ACCESSOR);
+        assert!(state(&rt, spu).channels.decrementer.running(), "{name}");
+        rt.set_budget(Budget::new(61));
+        commit(&mut rt, 1);
+        let seen = |rt: &Runtime, raised| state(rt, spu).channels.pending_events & raised;
+        assert_eq!(seen(&rt, event::S1), event::S1, "{name}: the store");
+        assert_eq!(seen(&rt, event::TM), 0, "{name}: after the store");
+        rt.set_budget(Budget::new(1));
+        for _ in 0..70 {
+            if rt.registry().effective_status(spu) != Some(UnitStatus::Runnable) {
+                break;
+            }
+            commit(&mut rt, 1);
+        }
+        assert_eq!(seen(&rt, event::TM), pending, "{name}: at the stop");
+    }
+}
+
+/// [CBEA p:150 s:9.11.1] a decrementer whose most significant bit changes from 0 to 1 sets Tm.
+#[test]
+fn a_store_to_the_area_keeps_the_tm_that_a_waiting_spu_did_not_reach() {
+    let run = word(PROBLEM + 0x401C, RUN_REQUEST);
+    let mut effects = vec![select(0), doubleword(DATA, 0), run];
+    let before = effects.len();
+    effects.extend(vec![word(0x40, 0); 60]);
+    effects.push(doubleword(DATA, 0));
+    let program = [wrch(SPU_WR_DEC, 3), rdch(2, SPU_RD_EVENT_STAT), 0];
+    let (mut rt, spu) = runtime_with(effects, |id| {
+        let mut unit = loaded_spu(id, &program, &[]);
+        unit.state_mut().channels.event_mask = event::TM;
+        unit
+    });
+    give_program(&mut rt, spu);
+    commit(&mut rt, before);
+    step_alone(&mut rt, spu);
+    let status = |rt: &Runtime| rt.registry().effective_status(spu);
+    assert_eq!(status(&rt), Some(UnitStatus::Blocked), "the wait");
+    // The clock of the other unit is below the zero crossing at the store.
+    let other = add_accessor(&mut rt, vec![word(0x80, 0); 60]);
+    rt.set_budget(Budget::new(61));
+    let mut store = rt.step().unwrap();
+    assert_eq!((store.unit, store.effects.len()), (ACCESSOR, 61));
+    rt.commit_step(&mut store).unwrap();
+    assert_eq!(
+        rt.registry().effective_status(other),
+        Some(UnitStatus::Runnable)
+    );
+    rt.set_budget(Budget::new(1));
+    for _ in 0..70 {
+        if status(&rt) == Some(UnitStatus::Finished) {
+            break;
+        }
+        commit(&mut rt, 1);
+    }
+    assert_eq!(state(&rt, spu).reg_word(2), event::TM);
+}
+
+/// [CBEA p:139 s:9.7] a decrementer event occurs when the most significant bit changes from 0 to 1.
+#[test]
+fn a_store_behind_the_running_spu_keeps_the_tm_of_a_later_crossing() {
+    const NOP: u32 = 0x4020_0000;
+    let run = word(PROBLEM + 0x401C, RUN_REQUEST);
+    let effects = vec![select(0), run, word(0x40, 0), doubleword(DATA, 0)];
+    let program = [
+        vec![wrch(SPU_WR_DEC, 3)],
+        vec![NOP; 2_000],
+        vec![rdch(2, SPU_RD_EVENT_STAT), 0],
+    ]
+    .concat();
+    let (mut rt, spu) = runtime_with(effects, |id| {
+        let mut unit = loaded_spu(id, &program, &[(3, 10)]);
+        unit.state_mut().channels.event_mask = event::TM;
+        unit
+    });
+    give_program(&mut rt, spu);
+    commit(&mut rt, 3);
+    // The count of 10 passes 0 at 440 ticks, inside the step of the SPU.
+    rt.set_budget(Budget::new(600));
+    let mut ahead = rt.step().unwrap();
+    assert_eq!(ahead.unit, spu, "the SPU runs ahead");
+    rt.commit_step(&mut ahead).unwrap();
+    rt.set_budget(Budget::new(1));
+    let mut store = rt.step().unwrap();
+    assert_eq!(store.unit, ACCESSOR);
+    rt.commit_step(&mut store).unwrap();
+    rt.set_budget(Budget::new(1_000));
+    step_alone(&mut rt, spu);
+    assert_eq!(state(&rt, spu).reg_word(2), event::TM);
+}
+
+/// [CBEA p:139 s:9.7] a write to SPU_WrDec starts the decrementer, and MFC_CNTL[Dh] stops it.
+/// [CBEA p:227 s:15.10] the halted decrementer stays halted until Dh is reset and the SPU writes SPU_WrDec.
+#[test]
+fn a_halt_behind_the_running_spu_does_not_raise_the_count_that_it_read() {
+    const NOP: u32 = 0x4020_0000;
+    let run = word(PROBLEM + 0x401C, RUN_REQUEST);
+    let halt = doubleword(
+        CHANNEL - SPU_CHNL_INDEX_OFFSET + MFC_CNTL_OFFSET,
+        MFC_CNTL_DH,
+    );
+    let effects = vec![run, word(0x40, 0), halt];
+    let program = [
+        vec![wrch(SPU_WR_DEC, 3)],
+        vec![NOP; 200],
+        vec![rdch(2, SPU_RD_DEC)],
+        vec![NOP; 2_000],
+        vec![rdch(5, SPU_RD_DEC), 0],
+    ]
+    .concat();
+    let (mut rt, spu) = runtime_with(effects, |id| loaded_spu(id, &program, &[(3, 1_000)]));
+    give_program(&mut rt, spu);
+    commit(&mut rt, 2);
+    rt.set_budget(Budget::new(1_000));
+    let mut ahead = rt.step().unwrap();
+    assert_eq!(ahead.unit, spu, "the SPU runs ahead");
+    rt.commit_step(&mut ahead).unwrap();
+    let first = state(&rt, spu).reg_word(2);
+    assert!((1..1_000).contains(&first), "{first}");
+    rt.set_budget(Budget::new(1));
+    let mut halt = rt.step().unwrap();
+    assert_eq!(halt.unit, ACCESSOR);
+    rt.commit_step(&mut halt).unwrap();
+    rt.set_budget(Budget::new(1_000));
+    step_alone(&mut rt, spu);
+    assert_eq!(state(&rt, spu).reg_word(5), first, "the count stopped");
+}
+
+/// [CBEA p:148 s:9.11.1] a request is complete when its transfers are.
+/// [CBEA p:167 s:9.12.12] a store of 0 to Ms of the pending event register clears the event.
+#[test]
+fn a_transfer_that_ends_in_the_storing_step_ends_before_the_store() {
+    let run = word(PROBLEM + 0x401C, RUN_REQUEST);
+    let mut effects = vec![select(0), doubleword(DATA, 0), get_of(UnitId::new(1)), run];
+    let before = effects.len();
+    // The last step emits a filler for each tick and then the store.
+    effects.extend(vec![word(0x40, 0); 60]);
+    effects.push(doubleword(DATA, 0));
+    let (mut rt, spu) = runtime_with_reservation(effects, &[wrch(MFC_WR_MSSYNC_REQ, 3), 0]);
+    commit(&mut rt, before);
+    step_alone(&mut rt, spu);
+    assert_eq!(rt.dma_queue().len(), 1, "the get is outstanding");
+    rt.set_budget(Budget::new(61));
+    commit(&mut rt, 1);
+    assert!(rt.dma_queue().is_empty(), "the get ended in the step");
+    run_spu(&mut rt, spu);
+    assert_eq!(state(&rt, spu).channels.pending_events & event::MS, 0);
 }
 
 /// [CBEA p:98 s:8.6.1] [CBEA p:134 s:9.5.2] [CBEA p:143 s:9.10] a write to a channel with the count 0 stalls the SPU.
