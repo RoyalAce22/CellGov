@@ -292,7 +292,10 @@ fn a_queued_flip_gives_the_flag_words_that_the_console_s_driver_queue_gives() {
     let words = payload.as_chunks::<4>().0.iter();
     let words: Vec<u32> = words.map(|&word| u32::from_be_bytes(word)).collect();
     let mut machine = flip_machine();
-    let records = words[W_METHODS..][..METHODS * METHOD_WORDS].chunks_exact(METHOD_WORDS);
+    let records = words[W_METHODS..][..METHODS * METHOD_WORDS]
+        .as_chunks::<METHOD_WORDS>()
+        .0
+        .iter();
     for (index, record) in records.enumerate() {
         let [head, buffer, before, after] = [0, 1, 2, 3].map(|word| record[word]);
         let at = block(1) + (HEAD_FLIP_FLAGS_OFFSET as u64) + u64::from(head) * 0x40;

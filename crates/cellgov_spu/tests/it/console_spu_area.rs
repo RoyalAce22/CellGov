@@ -108,10 +108,8 @@ fn a_store_to_a_full_inbound_mailbox_replaces_the_newest_message_as_on_the_conso
         panic!("{} regions", console.memory_regions.len());
     };
     let words = |bytes: &[u8]| -> Vec<u32> {
-        let words = bytes.chunks_exact(4);
-        words
-            .map(|w| u32::from_be_bytes(w.try_into().unwrap()))
-            .collect()
+        let words = bytes.as_chunks::<4>().0.iter();
+        words.map(|&w| u32::from_be_bytes(w)).collect()
     };
     let queued = words(&counts.data)[1];
     let sent = [0x11, 0x22, 0x33, 0x44, 0x55];

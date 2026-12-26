@@ -48,8 +48,10 @@ fn refusal(what: &'static str) -> HypercallDisposition {
 fn mode_3_gives_the_values_that_lv1_wrote_in_the_console_s_driver_info_block() {
     let path = cellgov_micro_suite::required_capture!(GPU_CHIP_VALUES_CAPTURE, "cgov_frame.bin");
     let words: Vec<u32> = cellgov_micro_suite::frame_payload(&path)
-        .chunks_exact(4)
-        .map(|word| u32::from_be_bytes(word.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&word| u32::from_be_bytes(word))
         .collect();
     let [status, 0, 0x211, 1, core, memory, counts, masks] = words[..] else {
         panic!("not a driver info block of a game: {words:x?}");

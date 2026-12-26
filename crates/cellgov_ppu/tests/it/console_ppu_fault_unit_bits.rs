@@ -84,13 +84,17 @@ fn capture() -> Vec<Case> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u32> = payload
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&w| u32::from_be_bytes(w))
         .collect();
     assert_eq!(words.len(), HEADER_WORDS + CASES * CASE_WORDS);
     assert_eq!(words[7], CASES as u32, "the cases that ran");
     words[HEADER_WORDS..]
-        .chunks_exact(CASE_WORDS)
+        .as_chunks::<CASE_WORDS>()
+        .0
+        .iter()
         .enumerate()
         .map(|(case, w)| {
             assert_eq!(w[2..6], [0, 1, 1, 0], "case {case}: stopped at its fault");

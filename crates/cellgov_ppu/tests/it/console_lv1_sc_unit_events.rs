@@ -109,12 +109,19 @@ fn each_event_keeps_or_clears_the_unit_bits_of_a_title_thread_as_the_console_doe
     let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u64> = payload
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|&w| u64::from_be_bytes(w))
         .collect();
     assert_eq!(words.len(), HEADER_WORDS + CASES * CASE_WORDS);
     assert_eq!(words[1], CASES as u64, "the cases that ran");
-    for (case, w) in words[HEADER_WORDS..].chunks_exact(CASE_WORDS).enumerate() {
+    for (case, w) in words[HEADER_WORDS..]
+        .as_chunks::<CASE_WORDS>()
+        .0
+        .iter()
+        .enumerate()
+    {
         let (use_kind, event) = (w[0], w[1]);
         assert_eq!(w[7], 0, "case {case}: the helpers' return codes");
         if event == 4 {

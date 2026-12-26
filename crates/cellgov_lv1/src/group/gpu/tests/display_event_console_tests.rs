@@ -30,7 +30,10 @@ fn an_event_leaves_the_flag_words_that_the_console_s_sleep_leaves() {
     // The console's game has the context in slot 1.
     let mut machine = machine(&[0x820, 0x200]);
     let mut lost = 0;
-    let records = words[W_METHODS..][..METHODS * METHOD_WORDS].chunks_exact(METHOD_WORDS);
+    let records = words[W_METHODS..][..METHODS * METHOD_WORDS]
+        .as_chunks::<METHOD_WORDS>()
+        .0
+        .iter();
     for (index, record) in records.enumerate() {
         let (head, at_reference, after_sleep) = (record[0] as usize, record[3], record[4]);
         assert_ne!(at_reference & DRIVER_QUEUE_PENDING, 0, "record {index}");

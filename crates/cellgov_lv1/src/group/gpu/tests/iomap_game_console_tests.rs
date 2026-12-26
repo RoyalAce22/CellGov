@@ -28,14 +28,16 @@ struct Call {
 fn payload_words(probe: &str) -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
     cellgov_micro_suite::frame_payload(&path)
-        .chunks_exact(8)
-        .map(|word| u64::from_be_bytes(word.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|&word| u64::from_be_bytes(word))
         .collect()
 }
 
 /// The unmap records at the end of a payload: an offset and an r3 each.
 fn unmaps(records: &[u64]) -> impl Iterator<Item = Call> + '_ {
-    records.chunks_exact(2).map(|unmap| Call {
+    records.as_chunks::<2>().0.iter().map(|unmap| Call {
         offset: unmap[0],
         flags: KERNEL_CLEAR,
         console: unmap[1],
@@ -80,7 +82,7 @@ fn a_game_s_context_takes_and_refuses_the_mappings_that_the_console_does() {
     assert_eq!(words.len(), 6 + 7 * 3 + 3 * 2);
     assert_eq!(words[0], 0, "rsxInit succeeded on the console");
     let (maps, clears) = words[6..].split_at(7 * 3);
-    let maps = maps.chunks_exact(3).map(|map| Call {
+    let maps = maps.as_chunks::<3>().0.iter().map(|map| Call {
         offset: map[0],
         flags: map[1],
         console: map[2],
@@ -101,7 +103,7 @@ fn a_game_s_context_with_the_wide_window_maps_512_mb_as_the_console_does() {
     assert_eq!(words.len(), 4 + 6 * 2 + 4 * 2);
     assert_eq!(words[..2], [0, 0], "both allocations succeeded");
     let (maps, clears) = words[4..].split_at(6 * 2);
-    let maps = maps.chunks_exact(2).map(|map| Call {
+    let maps = maps.as_chunks::<2>().0.iter().map(|map| Call {
         offset: map[0],
         flags: 0,
         console: map[1],

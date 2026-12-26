@@ -707,8 +707,8 @@ impl GpuState {
                 control,
             ))
         });
-        let display = self.display.iter().fold(controls, |sum, display| {
-            sum.wrapping_add(lanes::value_term(GPU_DISPLAY_SOURCE, 0, display))
+        let display = self.display.as_ref().map_or(controls, |display| {
+            controls.wrapping_add(lanes::value_term(GPU_DISPLAY_SOURCE, 0, display))
         });
         let Some(device) = &self.device else {
             return display;
