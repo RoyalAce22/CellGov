@@ -117,6 +117,7 @@ fn a_store_without_a_copy_of_ctr_and_a_load_through_another_base_keep_each_site_
 
 /// [PPC-Book3 p:92 s:8.4] `lq` loads the quadword at EA into RT and RT+1, and `stq` stores RS and RS+1 into the quadword at EA.
 /// [CBE-Handbook p:738 s:A.2.3.2] The optional Book III words that the PPE implements are `tlbie`, `tlbiel`, `tlbsync` and `mtmsr`.
+/// [CBE-Handbook p:739 s:A.2.4.1] An attempt to execute `popcntb` causes an illegal instruction exception.
 /// [PPC-Book2 p:25 s:3.3] `stdcx.` stores RS at EA = (RA|0) + (RB) only while a reservation holds, and otherwise leaves storage as it was.
 /// [PPC-Book1 p:15 s:1.12.2] An effective address is the sum of an address and a signed offset, so two bases that hold the same address reach the same doubleword.
 /// [PPC-Book1 p:39 s:3.3.2] `ld` and `ldx` load the doubleword at EA into RT, with EA = (RA|0) + D or (RA|0) + (RB).
@@ -131,7 +132,7 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
     // A frame pointer near its reach limit stores the copy beyond r1's
     // displacement range. Moving r1 then leaves the copy in place.
     // Without a reservation, the store conditional leaves the copy in its slot.
-    // The PPE handler need not emulate `stq`. The `lq` case uses its first
+    // The PPE handler need not emulate `stq` or `popcntb`. The `lq` case uses its first
     // loaded doubleword as a store address.
     let stfdx = word(PpuInstruction::Stfdx {
         frs: 1,
@@ -159,7 +160,8 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
         rb: 10,
     });
     type Row = (&'static str, Vec<u32>, [(u64, Option<u16>); 2]);
-    let rows: [Row; 32] = [
+    let popcntb = |ra| word(PpuInstruction::Popcntb { ra, rs: 4 });
+    let rows: [Row; 34] = [
         (
             "a back chain load of r1",
             vec![stdu(1, 1, -112), std(0, 1, 128), ld(1, 1, 0), ld(0, 1, 16)],
@@ -238,6 +240,16 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
             "a frame pointer that updates",
             vec![mr(31, 1), stdu(9, 31, 16), std(0, 31, 8), ld(0, 1, 16)],
             RESOLVED,
+        ),
+        (
+            "a popcntb into a frame pointer that stores",
+            vec![mr(31, 1), popcntb(31), std(0, 31, 16), ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "a popcntb into r1 and another slot",
+            vec![std(0, 1, 24), popcntb(1), ld(0, 1, 16)],
+            UNRESOLVED,
         ),
         (
             "a quadword load of a frame pointer into its first GPR",

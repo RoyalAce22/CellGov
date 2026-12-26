@@ -851,17 +851,21 @@ pub(crate) fn written_gprs(decoded: &PpuInstruction) -> u32 {
 ///   count in XER is 0;
 /// - a divide, which leaves RT undefined when its divisor is 0 or its
 ///   quotient overflows;
-/// - an illegal word, whose error handler need not emulate it;
+/// - `popcntb` or another illegal word, whose error handler need not
+///   emulate it;
 /// - a fused pair, which decode does not produce.
 ///
 /// An invalid form of a load or a store also takes the illegal-instruction
 /// program interrupt. Its mask holds only the GPRs that the PPE loads
 /// before it takes the interrupt.
 ///
+/// Facts: `hw.ppu.popcntb.kept_registers`.
+///
 /// [PPC-Book1 p:48 s:3.3.6] `lswx` loads the number of bytes that XER\[57:63\] gives, and with a count of 0 the contents of RT are undefined.
 /// [PPC-Book1 p:58] For `divd` and `divw`, a divisor of 0 or a quotient that overflows leaves the contents of RT undefined.
 /// [PPC-Book1 p:59] For `divdu` and `divwu`, a divisor of 0 leaves the contents of RT undefined.
 /// [CBE-Handbook p:254 s:9.5.9] For an invalid form whose RA is in the range, the PPE completes the loads up to the collision and takes the interrupt there.
+/// [CBE-Handbook p:739 s:A.2.4.1] An attempt to execute `popcntb` causes an illegal instruction exception.
 pub(crate) fn surely_written_gprs(decoded: &PpuInstruction) -> u32 {
     use PpuInstruction as I;
     match *decoded {
@@ -871,6 +875,7 @@ pub(crate) fn surely_written_gprs(decoded: &PpuInstruction) -> u32 {
         | I::Divwu { .. }
         | I::Divd { .. }
         | I::Divdu { .. }
+        | I::Popcntb { .. }
         | I::PpeIllegal { .. }
         | I::Fused(_) => 0,
         _ => match crate::exec::invalid_form(decoded) {

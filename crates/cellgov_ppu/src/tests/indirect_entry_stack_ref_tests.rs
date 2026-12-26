@@ -39,3 +39,29 @@ fn a_path_that_no_join_marked_reached_joins_as_a_path_that_holds_no_address() {
     );
     assert_eq!(joined.gpr(11).exact(), None);
 }
+
+/// [PPC-Book1 p:51 s:3.3.8] `addi` adds EXTS(SI) to RA, or to 0 when RA is 0.
+/// [CBE-Handbook p:739 s:A.2.4.1] An attempt to execute `popcntb` causes an illegal instruction exception.
+#[test]
+fn a_word_that_moves_or_can_write_r1_changes_the_offset_of_another_copy_of_r1() {
+    // r11 holds the old r1. After a `popcntb` into r1, the flow cannot tell
+    // where r11 lies from the new r1.
+    let r1_plus_16 = PpuInstruction::Addi {
+        rt: 1,
+        ra: 1,
+        imm: 16,
+    };
+    let rows = [
+        (r1_plus_16, StackRef::at(-16)),
+        (
+            PpuInstruction::Popcntb { ra: 1, rs: 4 },
+            StackRef::unplaced(),
+        ),
+        (PpuInstruction::Popcntb { ra: 4, rs: 1 }, StackRef::at(0)),
+    ];
+    for (instruction, r11) in rows {
+        let mut state = holding_r11();
+        state.step(&instruction);
+        assert_eq!(state.gpr(11), r11, "{instruction:?}");
+    }
+}

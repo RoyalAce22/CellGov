@@ -232,17 +232,25 @@ fn a_copy_of_ctr_after_a_call_that_crosses_a_divide_by_zero_leaves_every_site_un
 const ILLEGAL_LQ_R3: u32 = 0xE063_0000;
 
 /// [PPC-Book3 p:92 s:8.4] An `lq` with RT = RA invokes the illegal instruction error handler.
+/// [CBE-Handbook p:739 s:A.2.4.1] An attempt to execute `popcntb` causes an illegal instruction exception.
 #[test]
 fn a_copy_of_ctr_after_a_call_that_crosses_an_illegal_word_leaves_every_site_unresolved() {
-    // The error handler of the illegal `lq` need not emulate it, so r3 can
-    // still hold the copy.
+    // The error handler of each word need not emulate it, so r3 can still
+    // hold the copy.
     assert!(matches!(
         crate::decode::decode(ILLEGAL_LQ_R3),
         Ok(PpuInstruction::PpeIllegal { .. })
     ));
-    let between = [call(), mfctr(3), ILLEGAL_LQ_R3, mtctr(3)];
-    assert_eq!(
-        sites(vec![copy_stub(&between)]),
-        [(SC, None), (QUIET_SC, None)]
-    );
+    let words = [
+        ("an lq with RT = RA", ILLEGAL_LQ_R3),
+        ("a popcntb", word(PpuInstruction::Popcntb { ra: 3, rs: 4 })),
+    ];
+    for (name, illegal) in words {
+        let between = [call(), mfctr(3), illegal, mtctr(3)];
+        assert_eq!(
+            sites(vec![copy_stub(&between)]),
+            [(SC, None), (QUIET_SC, None)],
+            "{name}"
+        );
+    }
 }

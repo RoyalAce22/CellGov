@@ -394,6 +394,7 @@ hw.ppu.lq.2	none	none	none	capture	current	none	On the reference console, an `lq
 hw.ppu.lq.3	none	none	none	capture	current	none	On the reference console, an `lq` with RT = RA in problem state ends the process.
 hw.ppu.lwarx_cache_inhibited	none	none	none	document	current	none	A `lwarx` on caching-inhibited storage raises an alignment interrupt.
 hw.ppu.mftb_time_base_registers	none	none	none	document	current	none	mftb names the time base as TBR 268 and its upper half as TBR 269.
+hw.ppu.popcntb.kept_registers	none	none	none	capture	current	none	On the reference console, a `popcntb` in problem state takes the illegal-instruction interrupt at its own address, and RA and RS keep their values there.
 hw.ppu.ppe_pte_avpn.1	none	none	none	document	current	none	The PPE does not implement PTE bits 0:15 and matches as if they were 0.
 hw.ppu.ppe_pte_avpn.2	none	none	none	document	current	none	PTE bits 0:14 are reserved and bits 15:56 are the AVPN.
 hw.ppu.ppe_pte_avpn.3	none	none	none	document	current	none	The SLB does not implement VSID bits 0:14, and keeps VSID bit 15.

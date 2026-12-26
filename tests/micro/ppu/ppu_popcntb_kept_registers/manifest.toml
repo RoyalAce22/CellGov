@@ -1,0 +1,15 @@
+[test]
+name = "ppu_popcntb_kept_registers"
+
+# A hardware probe: RA and RS of a child thread stopped at the interrupt
+# of a popcntb, which the PPE does not implement. The console capture is
+# the answer; no emulator runs it.
+
+[observe]
+# 24 big-endian u32 words, as ppu/main.c lists: 96 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 96 },
+]
+
+[expect]
+outcome = "completed"

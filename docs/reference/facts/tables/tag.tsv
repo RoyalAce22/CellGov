@@ -158,6 +158,7 @@ topic:hw.ppu.game_thread_msr	`GAME_THREAD_MSR`
 topic:hw.ppu.initial_stack_frame	The initial stack frame
 topic:hw.ppu.kernel_partition	`kernel_partition`
 topic:hw.ppu.lq	`lq`
+topic:hw.ppu.popcntb	`popcntb`
 topic:hw.ppu.ppe_pte_avpn	`PPE_PTE_AVPN`
 topic:hw.ppu.ppu_spr_map	`PPU_SPR_MAP`
 topic:hw.ppu.ppu_time_base_origin	`PPU_TIME_BASE_ORIGIN`

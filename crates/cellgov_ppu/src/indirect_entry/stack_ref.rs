@@ -167,6 +167,17 @@ pub(super) struct StackRefs {
     unplaced_slot: bool,
 }
 
+/// Whether `decoded` is a word that the PPE does not implement, whose
+/// error handler can emulate its write of r1 or leave r1 unchanged.
+///
+/// Only `popcntb` counts. An illegal word that decode does not name keeps
+/// r1, as an `sc` does.
+///
+/// [CBE-Handbook p:739 s:A.2.4.1] An attempt to execute `popcntb` causes an illegal instruction exception.
+pub(super) fn handler_can_write_r1(decoded: &PpuInstruction) -> bool {
+    matches!(decoded, PpuInstruction::Popcntb { ra: 1, .. })
+}
+
 /// The most doublewords that a state keeps by their offset.
 ///
 /// A state with more of them keeps [`StackRefs::unplaced_slot`] in their
@@ -265,7 +276,8 @@ impl StackRefs {
     /// that the flow places.
     ///
     /// After a word that surely writes r1, the state moves by that
-    /// constant, or takes r1 to hold an address that it cannot place.
+    /// constant, or takes r1 to hold an address that it cannot place. The
+    /// state also takes r1 so after a word of [`handler_can_write_r1`].
     pub(super) fn step(&mut self, decoded: &PpuInstruction) -> Option<i64> {
         let (loaded, update) = match self.placed(decoded) {
             Some(placed) => (self.access_step(&placed), placed.update),
@@ -281,6 +293,8 @@ impl StackRefs {
                 Some(by) => self.moved(by),
                 None => self.unprovable(),
             }
+        } else if handler_can_write_r1(decoded) {
+            self.unprovable();
         }
         r1
     }
@@ -534,6 +548,11 @@ impl StackRefs {
         }
         let writes = [computed, update].into_iter().flatten();
         for (gpr, value) in writes.chain(loaded.iter().copied()) {
+            let value = if surely & gpr_bit(gpr) != 0 {
+                value
+            } else {
+                self.gpr(gpr).join(value).or_other()
+            };
             self.set(gpr, value);
         }
     }

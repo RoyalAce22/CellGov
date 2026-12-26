@@ -891,6 +891,8 @@ hw.ppu.lwarx_cache_inhibited	topic:rsx_reports_cacheability
 hw.ppu.mftb_time_base_registers	topic:hw.ppu.ppu_spr_map
 hw.ppu.mftb_time_base_registers	topic:time_base
 hw.ppu.mftb_time_base_registers	unit:ppu
+hw.ppu.popcntb.kept_registers	topic:hw.ppu.popcntb
+hw.ppu.popcntb.kept_registers	unit:ppu
 hw.ppu.ppe_pte_avpn.1	topic:hw.ppu.ppe_pte_avpn
 hw.ppu.ppe_pte_avpn.1	unit:ppu
 hw.ppu.ppe_pte_avpn.2	topic:hw.ppu.ppe_pte_avpn

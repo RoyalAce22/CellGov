@@ -1057,8 +1057,8 @@ impl Constants {
     /// cannot place changes neither set. A sure write of r1 that
     /// [`StackRefs::step`] places moves each slot, and drops each slot that
     /// the move takes out of [`SLOT_REACH`]. Each other sure write of r1
-    /// clears both sets. A word that can leave r1 unchanged, such as `sc`,
-    /// keeps both sets, as [`StackRefs::step`] keeps r1.
+    /// clears both sets. A word that can leave r1 unchanged, such as `sc`
+    /// or `popcntb`, keeps both sets.
     ///
     /// [PPC-Book1 p:40 s:3.3.3] A store with update places EA into RA.
     fn step_lr_copy_slots(&mut self, decoded: &PpuInstruction) {

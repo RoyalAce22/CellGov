@@ -55,6 +55,10 @@ mod cache_block_tests;
 mod cache_block_console_tests;
 
 #[cfg(test)]
+#[path = "tests/popcntb_console_tests.rs"]
+mod popcntb_console_tests;
+
+#[cfg(test)]
 #[path = "tests/top_byte_tests.rs"]
 mod top_byte_tests;
 

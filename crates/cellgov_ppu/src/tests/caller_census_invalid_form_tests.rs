@@ -95,16 +95,18 @@ fn a_valid_floating_point_load_or_store_with_update_surely_writes_ra() {
 /// [PPC-Book1 p:48 s:3.3.6] `lswx` loads the number of bytes that XER\[57:63\] gives, and with a count of 0 the contents of RT are undefined.
 /// [PPC-Book1 p:58] For `divd` and `divw`, a divisor of 0 or a quotient that overflows leaves the contents of RT undefined.
 /// [PPC-Book1 p:59] For `divdu` and `divwu`, a divisor of 0 leaves the contents of RT undefined.
+/// [CBE-Handbook p:739 s:A.2.4.1] An attempt to execute `popcntb` causes an illegal instruction exception.
 #[test]
-fn an_sc_an_lswx_or_a_divide_surely_writes_no_gpr() {
+fn an_sc_an_lswx_a_divide_or_a_popcntb_surely_writes_no_gpr() {
     let (rt, ra, rb, oe, rc) = (3, 4, 5, false, false);
     let words = [
-        PpuInstruction::Sc { lev: 0 },
-        PpuInstruction::Lswx { rt, ra, rb },
-        PpuInstruction::Divw { rt, ra, rb, oe, rc },
-        PpuInstruction::Divwu { rt, ra, rb, oe, rc },
         PpuInstruction::Divd { rt, ra, rb, oe, rc },
         PpuInstruction::Divdu { rt, ra, rb, oe, rc },
+        PpuInstruction::Divw { rt, ra, rb, oe, rc },
+        PpuInstruction::Divwu { rt, ra, rb, oe, rc },
+        PpuInstruction::Lswx { rt, ra, rb },
+        PpuInstruction::Popcntb { ra: 3, rs: 4 },
+        PpuInstruction::Sc { lev: 0 },
     ];
     for instruction in words {
         let decoded = decoded(instruction);
@@ -208,12 +210,19 @@ fn a_bctr_of_a_valid_lwzu_over_an_mflr_copy_of_a_lost_lr_keeps_the_sites_resolve
     assert_eq!(join_sites(VECTOR, &words), WINDOW_RESOLVED);
 }
 
+/// [CBE-Handbook p:739 s:A.2.4.1] An attempt to execute `popcntb` causes an illegal instruction exception.
 #[test]
-fn a_bctr_of_an_mflr_copy_of_a_lost_lr_across_an_sc_leaves_every_site_unresolved() {
-    let sc = word(PpuInstruction::Sc { lev: 0 });
-    let mut words = lr_writers(RAISED_LIMIT + 1);
-    words.extend([mflr(5), sc, join_mtctr(5), join_bctr()]);
-    assert_eq!(join_sites(VECTOR, &words), EVERY_UNRESOLVED);
+fn a_bctr_of_an_mflr_copy_of_a_lost_lr_across_an_sc_or_a_popcntb_leaves_every_site_unresolved() {
+    let crossed = [
+        PpuInstruction::Popcntb { ra: 5, rs: 4 },
+        PpuInstruction::Sc { lev: 0 },
+    ];
+    for instruction in crossed {
+        let mut words = lr_writers(RAISED_LIMIT + 1);
+        words.extend([mflr(5), word(instruction), join_mtctr(5), join_bctr()]);
+        let sites = join_sites(VECTOR, &words);
+        assert_eq!(sites, EVERY_UNRESOLVED, "{instruction:?}");
+    }
 }
 
 /// [CBE-Handbook p:254 s:9.5.9] For an invalid form whose RA is in the range, the PPE completes the loads up to the collision and takes the interrupt there.
