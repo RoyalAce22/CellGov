@@ -89,9 +89,11 @@ fn drive(
             }
             Err(StepError::MaxStepsExceeded) => return Ok(BootOutcome::MaxSteps),
             Err(StepError::TimeOverflow) => return Ok(BootOutcome::TimeOverflow),
-            Err(StepError::HypercallRefused | StepError::HostWriteUnsettled) => {
-                return Ok(BootOutcome::Fault)
-            }
+            Err(
+                StepError::HypercallRefused
+                | StepError::HostWriteUnsettled
+                | StepError::SpuMfcRefused,
+            ) => return Ok(BootOutcome::Fault),
             Err(StepError::SchedulerNotReinstalled) => {
                 unreachable!(
                     "boot bench does not call Runtime::restore_into; \

@@ -283,9 +283,13 @@ pub trait RegisteredUnit: 'static {
     /// [`ExecutionUnit::enter_spu_area`].
     fn enter_spu_area(&mut self);
 
-    /// Takes the local-store ranges that the unit's stores wrote. See
+    /// Takes the local-store ranges that the unit's instructions wrote. See
     /// [`ExecutionUnit::drain_local_store_writes`].
     fn drain_local_store_writes(&mut self) -> Vec<(u32, u32)>;
+
+    /// Takes the effective address of the unit's last MFC command. See
+    /// [`ExecutionUnit::take_mfc_address`].
+    fn take_mfc_address(&mut self) -> Option<u64>;
 
     /// Halts the SPU decrementer or ends the halt. See
     /// [`ExecutionUnit::halt_decrementer`].
@@ -630,6 +634,11 @@ impl<U: ExecutionUnit + Clone + 'static> RegisteredUnit for U {
     #[inline]
     fn drain_local_store_writes(&mut self) -> Vec<(u32, u32)> {
         ExecutionUnit::drain_local_store_writes(self)
+    }
+
+    #[inline]
+    fn take_mfc_address(&mut self) -> Option<u64> {
+        ExecutionUnit::take_mfc_address(self)
     }
 
     #[inline]

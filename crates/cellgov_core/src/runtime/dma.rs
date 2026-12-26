@@ -309,6 +309,11 @@ impl Runtime {
         }
         // The source is a local-store offset, below 2^32.
         let (lsa, len) = (c.source().start().raw() as u32, c.length() as u32);
+        debug_assert_eq!(
+            self.spu_areas.unsourced_put_byte(c.issuer(), lsa, len),
+            None,
+            "the queued get that writes the byte completes before the put"
+        );
         let read = self
             .registry
             .unit(c.issuer())

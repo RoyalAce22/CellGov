@@ -21,7 +21,7 @@ const TAG_STATUS: u32 = 0x22C;
 
 /// The page through which the PPE writes the main storage of the commands.
 /// The commands name [`KEYED_PAGE`], which only the MFC reaches.
-const WRITTEN_PAGE: u32 = 0x19;
+pub(super) const WRITTEN_PAGE: u32 = 0x19;
 const SOURCE: u64 = 0x3_0000;
 
 /// r28 holds the effective address of the main storage of a command.
@@ -55,7 +55,7 @@ const EIEIO: u32 = 0x7C00_06AC;
 impl Program {
     /// A program whose SPU translates [`EA`] to [`SOURCE`], which holds
     /// [`WORDS`]. It sends one word to the console.
-    fn with_source() -> Self {
+    pub(super) fn with_source() -> Self {
         let mut program = Self::new();
         program.write_slb_entry(0, ESID_EA | SLB_V, SMALL_PAGE_FLAGS);
         for (page, pp) in [(WRITTEN_PAGE, READ_WRITE), (KEYED_PAGE, KEYED)] {
@@ -128,7 +128,7 @@ fn queued(opcode: u32, size: u32) -> Vec<u32> {
 /// sldi r10, r10, 32
 const SLDI_R10_32: u32 = 0x7800_07C6 | (10 << 21) | (10 << 16);
 
-fn console_words(rt: &Runtime) -> Vec<u64> {
+pub(super) fn console_words(rt: &Runtime) -> Vec<u64> {
     let text = rt.hypervisor().console_text();
     let words = text.as_chunks::<8>().0.iter();
     words.map(|word| u64::from_be_bytes(*word)).collect()

@@ -12,6 +12,7 @@
     )
 )]
 
+pub mod area_mfc;
 pub mod barrier;
 pub mod code_event;
 pub mod context;
@@ -26,6 +27,7 @@ pub mod stop;
 pub mod unit;
 pub mod yield_reason;
 
+pub use area_mfc::{AreaMainStorage, AreaMfc, MfcRefusal, RefusedMfcCommand};
 pub use barrier::{BarrierKind, RetiredBarrier};
 pub use code_event::CodeEvent;
 pub use context::{ExecutionContext, MfcOrderingView, ResumeKind};

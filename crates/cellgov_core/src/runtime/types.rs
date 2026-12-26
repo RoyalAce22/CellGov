@@ -107,6 +107,13 @@ pub enum StepError {
     /// the file.
     #[error("a host write changes a DMA window that a register file cannot settle")]
     HostWriteUnsettled,
+    /// The MFC of a physical SPU has a command that CellGov does not run,
+    /// which stops the run.
+    ///
+    /// Every later step refuses the same way.
+    /// [`crate::Runtime::refused_spu_mfc`] names the SPU and the reason.
+    #[error("CellGov does not run an MFC command of a physical SPU")]
+    SpuMfcRefused,
 }
 
 /// Failure surface of an [`SpuFactory`].

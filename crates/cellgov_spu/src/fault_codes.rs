@@ -53,9 +53,12 @@ pub(crate) const FAULT_DEVICE_OWNED_LINE: u32 = 0x000D_0000;
 ///
 /// [`LocalDiagnostics`]: cellgov_exec::LocalDiagnostics
 pub(crate) const FAULT_UNWRITTEN_LOCAL_STORE: u32 = 0x000E_0000;
-/// An MFC command of an SPU behind an area. The detail is the low 16 bits
-/// of the command word, which hold the opcode.
-pub(crate) const FAULT_UNTRANSLATED_MFC_CMD: u32 = 0x000F_0000;
+/// An MFC command of an SPU behind an area that CellGov does not run. The
+/// detail is the low 16 bits of the command word, which hold the opcode.
+/// [`LocalDiagnostics`] carries the reason as `mfc_refusal`.
+///
+/// [`LocalDiagnostics`]: cellgov_exec::LocalDiagnostics
+pub(crate) const FAULT_REFUSED_MFC_CMD: u32 = 0x000F_0000;
 /// A write to `SPU_WrDec` while `MFC_CNTL` halts the decrementer. The
 /// detail is the low 16 bits of the count.
 pub(crate) const FAULT_DECREMENTER_HALTED: u32 = 0x0010_0000;
@@ -78,7 +81,7 @@ const EVERY_FAULT_CLASS: [u32; 12] = [
     FAULT_UNDEFINED_CONVERSION_SCALE,
     FAULT_DEVICE_OWNED_LINE,
     FAULT_UNWRITTEN_LOCAL_STORE,
-    FAULT_UNTRANSLATED_MFC_CMD,
+    FAULT_REFUSED_MFC_CMD,
     FAULT_DECREMENTER_HALTED,
 ];
 
@@ -125,7 +128,7 @@ pub(crate) fn guest_fault_for(fault: SpuFault) -> FaultKind {
         }
         SpuFault::DeviceOwnedLine(addr) => guest_fault(FAULT_DEVICE_OWNED_LINE, addr as u32),
         SpuFault::UnwrittenLocalStore(addr) => guest_fault(FAULT_UNWRITTEN_LOCAL_STORE, addr),
-        SpuFault::UntranslatedMfcCommand(word) => guest_fault(FAULT_UNTRANSLATED_MFC_CMD, word),
+        SpuFault::RefusedMfcCommand(command) => guest_fault(FAULT_REFUSED_MFC_CMD, command.word),
         SpuFault::DecrementerHalted(count) => guest_fault(FAULT_DECREMENTER_HALTED, count),
     }
 }
@@ -151,7 +154,7 @@ pub fn describe_guest_fault(code: u32) -> Option<String> {
         FAULT_UNDEFINED_CONVERSION_SCALE => "SPU_UNDEFINED_CONVERSION_SCALE",
         FAULT_DEVICE_OWNED_LINE => "SPU_DEVICE_OWNED_LINE",
         FAULT_UNWRITTEN_LOCAL_STORE => "SPU_UNWRITTEN_LOCAL_STORE",
-        FAULT_UNTRANSLATED_MFC_CMD => "SPU_UNTRANSLATED_MFC_CMD",
+        FAULT_REFUSED_MFC_CMD => "SPU_REFUSED_MFC_CMD",
         FAULT_DECREMENTER_HALTED => "SPU_DECREMENTER_HALTED",
         _ => return None,
     };

@@ -261,6 +261,21 @@ impl DmaRequest {
         }
     }
 
+    /// The transfer with `main` as the main storage that it reads or
+    /// writes, for a transfer with one end in main storage. `None` when
+    /// `main` has another length.
+    #[inline]
+    pub const fn with_main_storage(mut self, main: ByteRange) -> Option<Self> {
+        if main.length() != self.length() {
+            return None;
+        }
+        match self.direction {
+            DmaDirection::Get => self.source = main,
+            DmaDirection::Put => self.destination = main,
+        }
+        Some(self)
+    }
+
     /// Length of the transfer in bytes.
     #[inline]
     pub const fn length(self) -> u64 {

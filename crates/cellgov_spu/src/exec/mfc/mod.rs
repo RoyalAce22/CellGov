@@ -1,6 +1,7 @@
 //! The MFC command path: what a write to MFC_Cmd or MFC_WrListStallAck
 //! queues.
 
+mod area;
 mod command;
 mod list;
 mod ordering;

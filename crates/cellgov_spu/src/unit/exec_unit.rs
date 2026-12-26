@@ -11,7 +11,7 @@ use crate::instruction::{SpuDecodeError, SpuInstruction};
 use crate::stop::SpuStopKind;
 use crate::timing::IssueSlot;
 use crate::{decode, exec};
-use cellgov_effects::{Effect, FaultKind};
+use cellgov_effects::{Effect, FaultKind, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_exec::{
     BarrierKind, ChannelPort, ChannelStall, ExecutionContext, ExecutionStepResult, ExecutionUnit,
@@ -78,6 +78,24 @@ impl SpuExecutionUnit {
             LocalDiagnostics::with_pc_ea(step_pc, u64::from(byte)),
             Some(guest_fault_for(SpuFault::UnwrittenLocalStore(byte))),
         ))
+    }
+
+    /// Adds the page table bytes that the translations of the MFC changed
+    /// to `effects`.
+    ///
+    /// The MFC of an area sets R and C as it translates a command, before
+    /// the command moves its bytes.
+    #[inline]
+    fn push_entry_writes(&mut self, effects: &mut Vec<Effect>) {
+        effects.extend(
+            self.state
+                .take_entry_writes()
+                .into_iter()
+                .map(|(entry_byte, value)| {
+                    let bytes = WritePayload::from_slice(&[value]);
+                    Effect::shared_write(entry_byte, bytes, self.id, GuestTicks::ZERO)
+                }),
+        );
     }
 
     /// Ends the step on `raw`, a word that does not decode.
@@ -212,6 +230,10 @@ impl ExecutionUnit for SpuExecutionUnit {
         let start = ctx.current_tick();
         let base = cellgov_time::spu_cycles_to_ticks(self.pipeline.elapsed());
         effects.clear();
+        let storage = exec::StepStorage {
+            memory: ctx.memory(),
+            area_mfc: ctx.area_mfc(),
+        };
 
         let result = loop {
             // An interrupt lands at the cycle the next instruction could
@@ -250,8 +272,9 @@ impl ExecutionUnit for SpuExecutionUnit {
             // before it changes the reservation or the atomic status.
             let outcome = match exec::owned_atomic_byte(&insn, &self.state, ctx.memory()) {
                 Some(addr) => SpuStepOutcome::Fault(SpuFault::DeviceOwnedLine(addr)),
-                None => step::execute_instruction(&insn, &mut self.state, self.id, ctx.memory()),
+                None => step::execute_instruction(&insn, &mut self.state, self.id, &storage),
             };
+            self.push_entry_writes(effects);
             match outcome {
                 SpuStepOutcome::Continue => {
                     if ctx.trace_per_step() {
@@ -318,6 +341,10 @@ impl ExecutionUnit for SpuExecutionUnit {
                         SpuFault::DeviceOwnedLine(addr) => LocalDiagnostics {
                             faulting_ra: Some(addr),
                             ..LocalDiagnostics::with_pc_ea(step_pc, addr)
+                        },
+                        SpuFault::RefusedMfcCommand(command) => LocalDiagnostics {
+                            mfc_refusal: Some(command),
+                            ..LocalDiagnostics::with_pc_ea(step_pc, command.ea)
                         },
                         _ => LocalDiagnostics::with_pc(step_pc),
                     };
@@ -550,6 +577,10 @@ impl ExecutionUnit for SpuExecutionUnit {
 
     fn drain_local_store_writes(&mut self) -> Vec<(u32, u32)> {
         self.state.drain_stored_quadwords()
+    }
+
+    fn take_mfc_address(&mut self) -> Option<u64> {
+        self.state.take_mfc_address()
     }
 
     fn halt_decrementer(&mut self, halted: bool, now: GuestTicks) {

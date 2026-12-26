@@ -156,6 +156,7 @@ fn clone_preserves_heavy_fields() {
             fault_regs: Some(regs),
             data_access: None,
             interrupt: None,
+            mfc_refusal: None,
         },
         fault: None,
         syscall_args: Some(args),

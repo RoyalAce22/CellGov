@@ -177,6 +177,9 @@ fn run_internal(fixture: ScenarioFixture, memory: GuestMemory) -> (ScenarioResul
                     stop.expect("an unsettled host-write stop has a latched record"),
                 );
             }
+            Err(StepError::SpuMfcRefused) => {
+                unreachable!("no scenario puts an SPU behind the area of a physical SPU");
+            }
             Err(StepError::SchedulerNotReinstalled) => {
                 // The runner builds a fresh runtime and never calls
                 // restore_into, so this arm is unreachable.

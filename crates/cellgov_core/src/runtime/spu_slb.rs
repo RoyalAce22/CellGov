@@ -16,6 +16,8 @@
 //! `lv1.spe.set_slb_type_0_check`.
 
 use cellgov_exec::{MfcAccess, MfcPage, MfcSlbEntry, MfcTranslationError, MfcTranslationRegisters};
+use cellgov_lv1::Hypervisor;
+use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::ppu_supervisor::{SLB_ESID, SLB_VALID};
 use cellgov_ps3_abi::hw::spu_slb::{
     MFC_SLB_ENTRIES, MFC_SLB_ESID_BITS, MFC_SLB_INDEX_RESET, MFC_SLB_VSID_BITS, MFC_SR1_ENABLED,
@@ -23,7 +25,7 @@ use cellgov_ps3_abi::hw::spu_slb::{
 };
 use cellgov_ps3_abi::lv1::page_table::{select_hid6_lb, select_sdr1};
 
-use super::spu_area::{SpuArea, SpuAreaRefusal};
+use super::spu_area::{SpuArea, SpuAreaRefusal, SpuAreas};
 use super::Runtime;
 
 const _: () = assert!(
@@ -168,9 +170,39 @@ impl Runtime {
         ea: u64,
         access: MfcAccess,
     ) -> Result<MfcPage, MfcTranslationError> {
+        self.spu_storage_view().translate(spu, ea, access)
+    }
+
+    /// The parts of the runtime that translate for the physical SPUs.
+    pub(super) fn spu_storage_view(&self) -> SpuStorageView<'_> {
+        SpuStorageView {
+            areas: &self.spu_areas,
+            hypervisor: &self.hypervisor,
+            memory: &self.memory,
+        }
+    }
+}
+
+/// The parts of the runtime that translate the addresses of the MFCs of the
+/// physical SPUs.
+#[derive(Clone, Copy)]
+pub(super) struct SpuStorageView<'a> {
+    pub(super) areas: &'a SpuAreas,
+    pub(super) hypervisor: &'a Hypervisor,
+    pub(super) memory: &'a GuestMemory,
+}
+
+impl SpuStorageView<'_> {
+    /// See [`Runtime::translate_spu_mfc_address`].
+    pub(super) fn translate(
+        &self,
+        spu: u64,
+        ea: u64,
+        access: MfcAccess,
+    ) -> Result<MfcPage, MfcTranslationError> {
         let unmodelled = |what| MfcTranslationError::Unmodelled { ea, what };
         let area = self
-            .spu_areas
+            .areas
             .0
             .get(&spu)
             .ok_or_else(|| unmodelled("the SPU has no area"))?;
@@ -186,7 +218,7 @@ impl Runtime {
         let registers = self
             .spu_mfc_translation_registers(spu, area)
             .map_err(unmodelled)?;
-        (area.translate)(&registers, &self.memory, ea, access)
+        (area.translate)(&registers, self.memory, ea, access)
     }
 
     /// The registers with which the MFC of `spu` translates, as lv1 set

@@ -2,7 +2,7 @@
 //! source gives, its own MFC commands and the halt of its decrementer.
 
 use crate::fault_codes::{
-    FAULT_DECREMENTER_HALTED, FAULT_UNTRANSLATED_MFC_CMD, FAULT_UNWRITTEN_LOCAL_STORE,
+    FAULT_DECREMENTER_HALTED, FAULT_REFUSED_MFC_CMD, FAULT_UNWRITTEN_LOCAL_STORE,
 };
 use crate::test_asm::{il, lqa, rdch, stqa, wrch};
 use crate::{describe_guest_fault, SpuExecutionUnit};
@@ -10,7 +10,7 @@ use cellgov_effects::FaultKind;
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus};
 use cellgov_mem::GuestMemory;
-use cellgov_ps3_abi::hw::spu::{event::TM, MFC_CMD, SPU_RD_DEC, SPU_WR_DEC};
+use cellgov_ps3_abi::hw::spu::{event::TM, MFC_CMD, MFC_EAL, SPU_RD_DEC, SPU_WR_DEC};
 use cellgov_time::{tb_to_ticks, Budget, GuestTicks};
 
 /// `stop 0x2A`.
@@ -53,11 +53,17 @@ fn a_step_that_needs_what_no_source_gives_stops_by_name() {
             "SPU_UNWRITTEN_LOCAL_STORE (detail=0x0008)",
         ),
         (
-            vec![il(3, 0x1234), wrch(MFC_CMD, 3), STOP],
-            FAULT_UNTRANSLATED_MFC_CMD,
+            vec![
+                il(3, 0x1234),
+                il(4, 0x5000),
+                wrch(MFC_EAL, 4),
+                wrch(MFC_CMD, 3),
+                STOP,
+            ],
+            FAULT_REFUSED_MFC_CMD,
             0x1234,
-            None,
-            "SPU_UNTRANSLATED_MFC_CMD (detail=0x1234)",
+            Some(0x5000),
+            "SPU_REFUSED_MFC_CMD (detail=0x1234)",
         ),
         (
             vec![il(3, 0x55), wrch(SPU_WR_DEC, 3), STOP],
@@ -73,11 +79,17 @@ fn a_step_that_needs_what_no_source_gives_stops_by_name() {
         let result = run_at(&mut unit, 0);
         assert_eq!(result.fault, Some(FaultKind::Guest(class | detail)));
         assert_eq!(result.local_diagnostics.faulting_ea, address, "{name}");
+        // The runtime reads the refused command from the diagnostics.
+        let refused = result.local_diagnostics.mfc_refusal;
+        let refused = refused.map(|command| (command.word, Some(command.ea)));
+        let expected = (class == FAULT_REFUSED_MFC_CMD).then_some((detail, address));
+        assert_eq!(refused, expected, "{name}");
         assert_eq!(describe_guest_fault(class | detail).as_deref(), Some(name));
         assert_eq!(unit.status(), UnitStatus::Faulted, "{name}");
     }
 }
 
+/// [CBEA p:227 s:15.10] the decrementer stays halted until MFC_CNTL[Dh] is reset and the SPU writes SPU_WrDec.
 #[test]
 fn the_halt_stops_the_count_and_only_a_write_after_it_starts_the_count_again() {
     let program = [
@@ -96,6 +108,8 @@ fn the_halt_stops_the_count_and_only_a_write_after_it_starts_the_count_again() {
     unit.halt_decrementer(true, GuestTicks::new(at(300)));
     for (register, halted, time_base) in [(4, true, 700), (5, false, 900)] {
         unit.halt_decrementer(halted, GuestTicks::new(at(time_base)));
+        // The end of the halt alone does not start the count.
+        assert!(!unit.state().channels.decrementer.running());
         unit.restart().unwrap();
         run_at(&mut unit, at(time_base));
         assert_eq!(unit.state().reg_word(register), 800, "halt {halted}");

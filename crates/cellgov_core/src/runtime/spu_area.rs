@@ -7,8 +7,9 @@
 //! registers of the area. [`Runtime::refused_spu_area_access`] names each
 //! access that the model does not answer.
 //!
-//! Five modules hold other parts of an area:
+//! Six modules hold other parts of an area:
 //! - `spu_run`: the start of the unit, and what follows from its steps;
+//! - `spu_commands`: the main storage of the SPU's own MFC commands;
 //! - `spu_channels`: the registers that reach the SPU's channels;
 //! - `spu_proxy`: the registers that queue an MFC proxy command;
 //! - `spu_slb`: the registers of the SLB, and the translation of the MFC;
@@ -56,6 +57,7 @@ use cellgov_trace::HostWriter;
 
 use super::spaces::AddressSpaceId;
 use super::spu_channels::{signal_channel, ChannelAccess, ChannelHalf, CHANNEL_NUMBER_BITS};
+use super::spu_commands::{RefusedSpuMfc, SpuMfcStop};
 use super::spu_privilege_1::InterruptStatus;
 use super::spu_proxy::{ProxyCommands, ProxyRegister, ProxySequence};
 use super::spu_slb::{MfcSlb, SlbRegister};
@@ -383,7 +385,7 @@ impl WrittenBytes {
     }
 
     /// The first byte of `[start, end)` that no store wrote.
-    fn first_unwritten(&self, start: u64, end: u64) -> Option<u64> {
+    pub(super) fn first_unwritten(&self, start: u64, end: u64) -> Option<u64> {
         let covered = self
             .0
             .range(..=start)
@@ -484,9 +486,15 @@ impl LaneValue for SpuArea {
     }
 }
 
-/// The areas of a run, by physical SPU index.
+/// The areas of a run, by physical SPU index, and the first stop at the MFC
+/// of one of the SPUs.
+///
+/// The state hash leaves the stop out: no step follows it.
 #[derive(Debug, Clone, Default)]
-pub(super) struct SpuAreas(pub(super) BTreeMap<u64, SpuArea>);
+pub(super) struct SpuAreas(
+    pub(super) BTreeMap<u64, SpuArea>,
+    pub(super) Option<RefusedSpuMfc>,
+);
 
 impl SpuAreas {
     /// The sync-state terms of the areas. A run with no area adds none.
@@ -866,7 +874,8 @@ impl Runtime {
     }
 
     /// Records which SPUs a logical SPE holds. Stops each SPU that lv1 took
-    /// back, and unmaps its privilege 1 windows.
+    /// back, and unmaps its privilege 1 windows. A command in the MFC of
+    /// such an SPU stops the run.
     pub(super) fn record_spus_taken_back(&mut self) {
         let spus: Vec<u64> = self.spu_areas.0.keys().copied().collect();
         for spu in spus {
@@ -880,6 +889,10 @@ impl Runtime {
             let unit = area.unit;
             if !taken_back {
                 continue;
+            }
+            let area = self.spu_areas.0.get(&spu);
+            if area.is_some_and(|area| !self.mfc_queue_empty(area)) {
+                self.refuse_spu_mfc(spu, SpuMfcStop::TakenBack);
             }
             self.unmap_spu_privilege_1(spu);
             // lv1's reset leaves a stopped SPU.

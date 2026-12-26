@@ -259,6 +259,11 @@ pub fn complete_memory_read(
         ));
         return MemoryReadCompletion::Refused;
     }
+    // The line reaches the local store in the SPU's own step, as the
+    // quadword of a store does.
+    for offset in (0..size).step_by(16) {
+        state.note_stored_quadword(state.quad_addr(lsa.wrapping_add(offset)) as usize);
+    }
     effects.extend(shared_read(ea, size, unit));
     let Some(line_addr) = acquire_line else {
         return MemoryReadCompletion::Read { acquired: false };

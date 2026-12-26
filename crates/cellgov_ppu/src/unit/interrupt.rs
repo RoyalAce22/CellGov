@@ -468,6 +468,7 @@ impl PpuExecutionUnit {
                 fault_regs: None,
                 data_access: None,
                 interrupt: Some(record),
+                mfc_refusal: None,
             },
             fault: None,
             syscall_args: None,

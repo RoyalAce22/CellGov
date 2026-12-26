@@ -42,6 +42,21 @@ fn mismatched_lengths_rejected() {
 }
 
 #[test]
+fn a_new_main_storage_range_replaces_the_side_of_the_direction_and_keeps_the_length() {
+    let (source, destination, main) = (range(0x100, 8), range(0x200, 8), range(0x9000, 8));
+    let rows = [
+        (DmaDirection::Get, (main, destination)),
+        (DmaDirection::Put, (source, main)),
+    ];
+    for (direction, sides) in rows {
+        let request = DmaRequest::new(direction, source, destination, UnitId::new(1)).unwrap();
+        let placed = request.with_main_storage(main).unwrap();
+        assert_eq!((placed.source(), placed.destination()), sides);
+        assert_eq!(request.with_main_storage(range(0x9000, 9)), None);
+    }
+}
+
+#[test]
 fn zero_length_transfer_allowed() {
     let req = DmaRequest::new(
         DmaDirection::Put,

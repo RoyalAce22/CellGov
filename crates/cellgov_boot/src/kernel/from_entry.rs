@@ -7,7 +7,9 @@
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 
-use cellgov_core::{Runtime, RuntimeMode, SpuAreaError, StepError, UnsettledHostWrite};
+use cellgov_core::{
+    RefusedSpuMfc, Runtime, RuntimeMode, SpuAreaError, StepError, UnsettledHostWrite,
+};
 use cellgov_effects::FaultKind;
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionStepResult, UnitStatus};
@@ -92,6 +94,8 @@ pub enum KernelRunStop {
     /// A host write changed a DMA window that a register file cannot
     /// settle, so the write landed nothing.
     HostWriteUnsettled(UnsettledHostWrite),
+    /// The MFC of a physical SPU has a command that CellGov does not run.
+    SpuMfc(RefusedSpuMfc),
     /// A hardware thread faulted.
     Fault {
         /// The PPE hardware thread that faulted.
@@ -837,6 +841,10 @@ fn step_refusal(rt: &Runtime, error: StepError) -> KernelRunStop {
         StepError::HostWriteUnsettled => match rt.unsettled_host_write() {
             Some(stop) => KernelRunStop::HostWriteUnsettled(stop),
             None => KernelRunStop::Step(StepError::HostWriteUnsettled),
+        },
+        StepError::SpuMfcRefused => match rt.refused_spu_mfc() {
+            Some(stop) => KernelRunStop::SpuMfc(stop),
+            None => KernelRunStop::Step(StepError::SpuMfcRefused),
         },
         StepError::MaxStepsExceeded => KernelRunStop::StepCap,
         StepError::AllBlocked => {

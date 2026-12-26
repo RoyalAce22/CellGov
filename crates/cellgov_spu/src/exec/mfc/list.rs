@@ -12,10 +12,12 @@ use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::hw::spu;
 use cellgov_ps3_abi::hw::spu::MfcCmd;
 
+use super::area::acknowledge_area_stall;
 use super::command::{invalid_command, mfc_barrier_kind};
 use super::ordering::ordered_empty_command;
 use super::transfer::{checked_transfer, local_store_transfer};
 use crate::exec::outcome::SpuStepOutcome;
+use crate::exec::storage::MainStorage;
 
 /// Starts or holds a validated list command.
 ///
@@ -100,6 +102,7 @@ fn list_waits(list: &ListCursor, queued: MfcOrderingView, ahead: &[ListCursor]) 
 fn start_list(mut list: ListCursor, state: &mut SpuState, unit_id: UnitId) -> Vec<Effect> {
     // [CBEA p:60 s:7.5.3] the LSA must be 16-byte aligned when the first element is 16 bytes or less.
     if list.remaining > 0 {
+        state.note_list_read(list.element, 4);
         let head = state.read_ls_wrapped(list.element, 4);
         let first =
             u32::from_be_bytes([head[0], head[1], head[2], head[3]]) & !spu::MFC_LIST_STALL_NOTIFY;
@@ -223,6 +226,7 @@ fn queue_list_segment(
 ) -> Vec<Effect> {
     let mut effects = Vec::new();
     while list.remaining > 0 {
+        state.note_list_read(list.element, spu::MFC_LIST_ELEMENT_BYTES);
         let (head, eal) = read_list_element(state, list);
         let stall = head & spu::MFC_LIST_STALL_NOTIFY != 0 && list.remaining > 0;
         let size = head & !spu::MFC_LIST_STALL_NOTIFY;
@@ -321,12 +325,25 @@ fn element_request(
     }
 }
 
+/// Runs the write of `value` to `MFC_WrListStallAck`.
+pub(in crate::exec) fn acknowledge_list_stall(
+    value: u32,
+    state: &mut SpuState,
+    unit_id: UnitId,
+    storage: &dyn MainStorage,
+) -> SpuStepOutcome {
+    if state.behind_area() {
+        return acknowledge_area_stall(value, state, unit_id, storage);
+    }
+    restart_stalled_lists(value, state, unit_id)
+}
+
 /// Restart the stalled lists of the tag group `value` names.
 ///
 /// For a group with no stalled list, the model restarts nothing.
 ///
 /// [CBEA p:130 s:9.3.8] an acknowledgment for a tag group with no stalled list has undefined results.
-pub(in crate::exec) fn acknowledge_list_stall(
+pub(super) fn restart_stalled_lists(
     value: u32,
     state: &mut SpuState,
     unit_id: UnitId,

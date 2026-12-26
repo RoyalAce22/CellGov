@@ -7,6 +7,8 @@ use cellgov_time::{GuestTicks, InstructionCost};
 use cellgov_trace::TraceRecord;
 
 use crate::registry::RegisteredUnit;
+use crate::runtime::spu_commands::SpuMfcView;
+use crate::runtime::spu_slb::SpuStorageView;
 use crate::runtime::state::Runtime;
 use crate::runtime::trace_bridge::traced_barrier_kind;
 use crate::runtime::trace_bridge::traced_effect_kind;
@@ -66,6 +68,9 @@ impl Runtime {
     ///   a hypercall at an earlier commit.
     /// - [`StepError::HostWriteUnsettled`] -- an earlier host write changed
     ///   a DMA window that a register file cannot settle.
+    /// - [`StepError::SpuMfcRefused`] -- the MFC of a physical SPU has a
+    ///   command that CellGov does not run. For a command that this step
+    ///   issued, the runtime drops the step and its effects.
     ///
     /// Emitted effects are returned verbatim in [`RuntimeStep::result`];
     /// [`Runtime::commit_step`] drives the commit pipeline over them.
@@ -217,6 +222,14 @@ impl Runtime {
                 .with_ppe_siblings(siblings.count)
                 .with_ppe_sibling_pressure(siblings.pressure)
                 .with_ppe_older_sibling(siblings.older);
+            // The view borrows the parts that the step does not change.
+            let spu_storage = SpuStorageView {
+                areas: &self.spu_areas,
+                hypervisor: &self.hypervisor,
+                memory: &self.memory,
+            };
+            let spu_mfc = SpuMfcView::of(spu_storage, &self.dma_queue, unit_id);
+            let ctx = ctx.with_area_mfc(spu_mfc.as_ref().map(|mfc| mfc as _));
             let unit = self
                 .registry
                 .get_mut(unit_id)
@@ -235,6 +248,9 @@ impl Runtime {
         let mailbox_read = (mailbox_read.get() && self.mailbox_registry.get(own_mailbox).is_some())
             .then_some(own_mailbox);
         self.record_retired_state(unit_id, retired);
+        if let Some(command) = result.local_diagnostics.mfc_refusal {
+            return Err(self.refuse_spu_command(unit_id, result.local_diagnostics.pc, command));
+        }
 
         let advance: GuestTicks = result.consumed_cost.into();
         let time_after = start.checked_add(advance).ok_or(StepError::TimeOverflow)?;
@@ -359,6 +375,7 @@ impl Runtime {
         }
         self.unsettled_host_write
             .map(|_| StepError::HostWriteUnsettled)
+            .or(self.refused_spu_mfc().map(|_| StepError::SpuMfcRefused))
     }
 
     /// Record the interrupt the step of `unit_id` delivered, if any.

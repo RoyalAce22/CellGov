@@ -122,6 +122,31 @@ impl ExecutionUnit for HoldsList {
 }
 
 #[test]
+fn a_faulted_spu_answers_no_access_to_its_area() {
+    let mut rt = runtime();
+    let mut area = rt.spu_areas.0[&SPU].clone();
+    area.written.insert(0, 4);
+    let word = &0_u32.to_be_bytes()[..];
+    // The model answers each access while the SPU has no fault.
+    let rows = [
+        (0, Some(word)),
+        (problem(SPU_IN_MBOX_OFFSET), Some(word)),
+        (0, None),
+    ];
+    let check = |rt: &Runtime, (offset, store)| {
+        rt.check_spu_area_access(SPU, &area, (offset, 4), store, None)
+    };
+    for row in rows {
+        assert_eq!(check(&rt, row), Ok(()), "{row:x?}");
+    }
+    rt.set_unit_status_override(area.unit, UnitStatus::Faulted);
+    for row in rows {
+        let refusal = Err((row.0, SpuAreaRefusal::SpuFaulted));
+        assert_eq!(check(&rt, row), refusal, "{row:x?}");
+    }
+}
+
+#[test]
 fn a_store_that_suspends_or_purges_a_queue_with_a_command_is_refused() {
     const SM: u64 = 0x10;
     const PC: u64 = 0x8000;
@@ -185,7 +210,7 @@ fn a_store_that_suspends_or_purges_a_queue_with_a_command_is_refused() {
 #[test]
 fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
     assert_eq!(SpuAreas::default().sync_term(), 0);
-    let term = |spu, area| SpuAreas(BTreeMap::from([(spu, area)])).sync_term();
+    let term = |spu, area| SpuAreas(BTreeMap::from([(spu, area)]), None).sync_term();
     let changes: [fn(&mut SpuArea); 40] = [
         |a| a.mfc_dar = Some(0),
         |a| a.mfc_dar = Some(1),

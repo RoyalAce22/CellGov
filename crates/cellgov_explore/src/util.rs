@@ -95,7 +95,8 @@ impl StopReason {
                 StepError::TimeOverflow
                 | StepError::SchedulerNotReinstalled
                 | StepError::HypercallRefused
-                | StepError::HostWriteUnsettled,
+                | StepError::HostWriteUnsettled
+                | StepError::SpuMfcRefused,
             )
             | Self::CommitError(_)
             | Self::ReservedStore { .. } => StopClass::Refusal,

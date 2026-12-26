@@ -4,7 +4,10 @@
 //! lv1's reset does not give the bytes of the local store. So the SPU
 //! records which bytes something wrote, and stops before it uses another
 //! byte. The runtime shows the SPU's own stores to the kernel, so the SPU
-//! also records which quadwords its store instructions wrote.
+//! also records which quadwords its instructions wrote.
+//!
+//! The runtime also takes what the translation of the SPU's MFC commands
+//! changed.
 //!
 //! The registers, the FPSCR and SRR0 have no such record. No source gives
 //! what lv1's reset leaves in them, and CellGov starts them at 0, as
@@ -12,21 +15,35 @@
 //! either. No source gives it before the first write to `SPU_WrDec`, and
 //! CellGov starts it at `u32::MAX`.
 
+use cellgov_mem::ByteRange;
+
 use super::SpuState;
 
 /// The bytes that one store instruction writes.
 const QUADWORD: usize = 16;
+
+/// What the MFC commands of a step leave for the runtime.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct MfcRecord {
+    /// The effective address of the last command that the MFC translated.
+    address: Option<u64>,
+    /// The bytes of the page table that the translations changed.
+    entry_writes: Vec<(ByteRange, u8)>,
+    /// The first byte of a list that nothing wrote.
+    unsourced_read: Option<u32>,
+}
 
 /// The record of an SPU behind an area.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct AreaRecord {
     /// One bit for each byte of the local store that something wrote.
     written: Vec<u64>,
-    /// One bit for each quadword that the SPU's stores wrote after the
-    /// last [`SpuState::drain_stored_quadwords`].
+    /// One bit for each quadword that the SPU's instructions wrote after
+    /// the last [`SpuState::drain_stored_quadwords`].
     stored: Vec<u64>,
     /// `MFC_CNTL[Dh]` halts the decrementer.
     decrementer_halted: bool,
+    mfc: MfcRecord,
 }
 
 impl AreaRecord {
@@ -36,6 +53,7 @@ impl AreaRecord {
             written: vec![0; ls_len.div_ceil(64)],
             stored: vec![0; ls_len.div_ceil(QUADWORD * 64)],
             decrementer_halted: false,
+            mfc: MfcRecord::default(),
         }
     }
 
@@ -74,7 +92,8 @@ impl SpuState {
         }
     }
 
-    /// Records that a store instruction wrote the quadword at `at`.
+    /// Records that a store instruction or a getllar wrote the quadword at
+    /// `at`.
     #[inline]
     pub(crate) fn note_stored_quadword(&mut self, at: usize) {
         if let Some(area) = &mut self.area {
@@ -83,8 +102,54 @@ impl SpuState {
         }
     }
 
-    /// Takes the ranges that store instructions wrote since the last call,
-    /// as address and length, in ascending order. No two ranges touch.
+    /// Records that the MFC translated the effective address `ea` for a
+    /// command, and changed the bytes `entry_writes` of the page table.
+    pub(crate) fn note_mfc_translation(&mut self, ea: u64, entry_writes: Vec<(ByteRange, u8)>) {
+        if let Some(area) = &mut self.area {
+            area.mfc.address = Some(ea);
+            area.mfc.entry_writes.extend(entry_writes);
+        }
+    }
+
+    /// Takes the address of the last recorded translation.
+    pub(crate) fn take_mfc_address(&mut self) -> Option<u64> {
+        self.area.as_mut()?.mfc.address.take()
+    }
+
+    /// Takes the bytes of the page table that the translations changed.
+    #[inline]
+    pub(crate) fn take_entry_writes(&mut self) -> Vec<(ByteRange, u8)> {
+        let area = self.area.as_mut();
+        area.map_or_else(Vec::new, |area| core::mem::take(&mut area.mfc.entry_writes))
+    }
+
+    /// Records the first byte that nothing wrote of the `len` bytes of an
+    /// MFC list at `lsa`.
+    pub(crate) fn note_list_read(&mut self, lsa: u32, len: u32) {
+        if self.area.is_none() {
+            return;
+        }
+        let mut bytes = (0..len).map(|i| self.ls_wrap(lsa.wrapping_add(i)) as usize);
+        let byte = bytes.find_map(|at| self.unwritten_byte(at, 1));
+        if let Some(area) = &mut self.area {
+            area.mfc.unsourced_read = area.mfc.unsourced_read.or(byte);
+        }
+    }
+
+    /// Takes the byte that [`Self::note_list_read`] recorded.
+    pub(crate) fn take_unsourced_read(&mut self) -> Option<u32> {
+        self.area.as_mut()?.mfc.unsourced_read.take()
+    }
+
+    /// Drops what the MFC commands of the step recorded.
+    pub(crate) fn drop_mfc_record(&mut self) {
+        if let Some(area) = &mut self.area {
+            area.mfc = MfcRecord::default();
+        }
+    }
+
+    /// Takes the ranges that the SPU's instructions wrote since the last
+    /// call, as address and length, in ascending order. No two ranges touch.
     pub(crate) fn drain_stored_quadwords(&mut self) -> Vec<(u32, u32)> {
         let mut ranges: Vec<(u32, u32)> = Vec::new();
         let Some(area) = &mut self.area else {

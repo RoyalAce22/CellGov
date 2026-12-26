@@ -16,6 +16,7 @@ use cellgov_ps3_abi::hw::spu_mfc::{MfcOpcodeClass, MfcQueues};
 use cellgov_sync::RESERVATION_LINE_BYTES;
 use cellgov_time::GuestTicks;
 
+use super::area::execute_area_command;
 use super::list::{held_list_orders, issue_list};
 use super::ordering::{issue_ordering_command, issue_queued_lock_line, issue_storage_control};
 use super::transfer::{atomic_line, atomic_refusal, issue_transfer, latched_parameters};
@@ -126,10 +127,12 @@ pub(crate) fn owned_atomic_byte(
 /// when the unit runs it from `state` now, or `None` when it moves none.
 ///
 /// It follows [`execute_mfc_cmd`]. These writes move no line:
-/// - a write of an SPU behind an area, which stops at each command;
 /// - a write that stalls on a full queue;
 /// - a command the MFC refuses;
 /// - a putllc whose reservation does not hold the line.
+///
+/// It also gives `None` for an SPU behind an area, whose runtime refuses
+/// the main storage of a line with an owned byte.
 fn moved_line(cmd: u32, state: &SpuState, storage: &dyn MainStorage) -> Option<u64> {
     let word = MfcCmd::new(cmd);
     if state.behind_area() || state.channels.cmd_queue_free == 0 || opcode_error(word).is_some() {
@@ -156,12 +159,20 @@ pub(in crate::exec) fn execute_mfc_cmd(
     unit_id: UnitId,
     storage: &dyn MainStorage,
 ) -> SpuStepOutcome {
-    // The MFC of a kernel run translates its addresses, and the model does
-    // not translate the address of an SPU's own command yet. So the
-    // command stops before it changes the SPU or its queue.
     if state.behind_area() {
-        return SpuStepOutcome::Fault(SpuFault::UntranslatedMfcCommand(cmd));
+        return execute_area_command(cmd, state, unit_id, storage);
     }
+    dispatch(cmd, state, unit_id, storage)
+}
+
+/// Runs the write of `cmd` to `MFC_Cmd` with the address that the
+/// parameter channels hold, which nothing translates.
+pub(super) fn dispatch(
+    cmd: u32,
+    state: &mut SpuState,
+    unit_id: UnitId,
+    storage: &dyn MainStorage,
+) -> SpuStepOutcome {
     // [CBEA p:113 s:9.1.1] a write to MFC_Cmd with the command queue full stalls until a slot frees.
     // [CBEA p:65 s:7.8] the immediate atomic commands also need a free slot, though they are not queued behind other commands.
     if state.channels.cmd_queue_free == 0 {

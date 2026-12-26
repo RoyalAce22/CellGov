@@ -36,6 +36,7 @@ mod snapshot;
 mod spaces;
 mod spu_area;
 mod spu_channels;
+mod spu_commands;
 mod spu_privilege_1;
 mod spu_proxy;
 mod spu_run;
@@ -67,6 +68,7 @@ pub use spu_area::{
     RefusedSpuAreaAccess, SpuAreaBases, SpuAreaError, SpuAreaRefusal, SPU_AREA_LABEL,
     SPU_AREA_WINDOWS,
 };
+pub use spu_commands::{RefusedSpuMfc, SpuMfcStop};
 pub use spu_privilege_1::{SPU_PRIVILEGE_1_LABEL, SPU_PRIVILEGE_1_WINDOWS};
 pub use spu_thread_stop::SpuThreadFailure;
 pub use state::Runtime;

@@ -2,14 +2,14 @@
 //! SPE, starts it, stops it and reads what it left.
 
 use cellgov_mem::{ByteRange, GuestAddr};
-use cellgov_ps3_abi::hw::spu::{MFC_CMD, SPU_NPC_OFFSET, SPU_RD_IN_MBOX};
+use cellgov_ps3_abi::hw::spu::{SPU_NPC_OFFSET, SPU_RD_IN_MBOX};
 use cellgov_ps3_abi::hw::spu_area::{SPU_CHNL_CNT_OFFSET, SPU_CHNL_INDEX_OFFSET};
 use cellgov_ps3_abi::lv1::call::SET_SPE_INTERRUPT_MASK;
 
 use super::*;
 
 /// The local store address where each SPU program starts.
-const START: u32 = 0x100;
+pub(super) const START: u32 = 0x100;
 
 /// The offsets of the problem state registers in the page of [`PROBLEM`].
 const IN_MBOX: u32 = 0xC;
@@ -23,22 +23,22 @@ const NPC: u32 = SPU_NPC_OFFSET & 0xFFF;
 const STATUS_WAIT: u64 = 0x8000_0000_0003_6F1C;
 
 /// `il rt, value` [SPU-ISA p:52 s:4].
-fn spu_il(rt: u32, value: u32) -> u32 {
+pub(super) fn spu_il(rt: u32, value: u32) -> u32 {
     0x081 << 23 | value << 7 | rt
 }
 
 /// `stqa rt, at` [SPU-ISA p:38 s:3].
-fn spu_stqa(rt: u32, at: u32) -> u32 {
+pub(super) fn spu_stqa(rt: u32, at: u32) -> u32 {
     0x041 << 23 | (at >> 2) << 7 | rt
 }
 
 /// `rdch rt, channel` [SPU-ISA p:248 s:11].
-fn spu_rdch(rt: u32, channel: u8) -> u32 {
+pub(super) fn spu_rdch(rt: u32, channel: u8) -> u32 {
     0x00D << 21 | u32::from(channel) << 7 | rt
 }
 
 /// `wrch channel, rt` [SPU-ISA p:250 s:11].
-fn spu_wrch(channel: u8, rt: u32) -> u32 {
+pub(super) fn spu_wrch(channel: u8, rt: u32) -> u32 {
     0x10D << 21 | u32::from(channel) << 7 | rt
 }
 
@@ -47,7 +47,7 @@ const SPU_LOOP: u32 = 0x064 << 23;
 
 /// `stop 0x2A` [SPU-ISA p:238 s:10], and the `SPU_Status` word after it
 /// [CBEA p:94 s:8.5.2].
-const SPU_STOP: u32 = 0x2A;
+pub(super) const SPU_STOP: u32 = 0x2A;
 const STOPPED: u64 = 0x2A << 16 | 0b10;
 
 /// `heq r0, r0`, whose condition always holds [SPU-ISA p:150 s:7].
@@ -56,17 +56,22 @@ const SPU_HALT: u32 = 0x3D8 << 21;
 impl Program {
     /// Stores `code` from [`START`] in the local store, and starts it as
     /// the kernel does. [OFW-4.93 lv2_kernel a:0x8000000000043CD0-0x8000000000043D2C]
-    fn start_spu(&mut self, code: &[u32]) {
-        for (at, word) in (START..).step_by(4).zip(code) {
-            self.push([lis(10, word >> 16), ori(10, 10, word & 0xFFFF)]);
-            self.push([stw(10, LS, at)]);
-        }
+    pub(super) fn start_spu(&mut self, code: &[u32]) {
+        self.store_spu_code(code);
         self.push([li(10, START), stw(10, PROBLEM, NPC)]);
         self.push([li(10, 1), stw(10, PROBLEM, RUN_CNTL)]);
     }
 
+    /// Stores `code` from [`START`] in the local store.
+    fn store_spu_code(&mut self, code: &[u32]) {
+        for (at, word) in (START..).step_by(4).zip(code) {
+            self.push([lis(10, word >> 16), ori(10, 10, word & 0xFFFF)]);
+            self.push([stw(10, LS, at)]);
+        }
+    }
+
     /// Loads `SPU_Status` until R is 0.
-    fn wait_for_stop(&mut self) {
+    pub(super) fn wait_for_stop(&mut self) {
         let again = self.next();
         self.at_site(STATUS_WAIT, lwz(8, PROBLEM, STATUS));
         // andi. r8, r8, 1; bne again
@@ -108,16 +113,18 @@ fn a_started_spu_runs_to_its_stop_and_shows_its_status_and_its_bytes() {
 
 #[test]
 fn two_runs_of_the_same_program_give_the_same_state() {
-    let [first, second] = [(); 2].map(|()| {
-        let (_, rt) = stores_and_stops().words();
-        let hashes = [
-            rt.sync_state_hash(),
-            rt.committed_memory_hash(),
-            rt.observable_hash(),
-        ];
-        (hashes, rt.time())
-    });
-    assert_eq!(first, second);
+    for program in [super::command::gets_and_puts, stores_and_stops] {
+        let [first, second] = [(); 2].map(|()| {
+            let (words, rt) = program().words();
+            let hashes = [
+                rt.sync_state_hash(),
+                rt.committed_memory_hash(),
+                rt.observable_hash(),
+            ];
+            (words, hashes, rt.time())
+        });
+        assert_eq!(first, second);
+    }
 }
 
 #[test]
@@ -138,8 +145,15 @@ fn a_stop_request_stops_a_running_spu_and_a_later_start_continues_it() {
     program.send_load(None, lwz(8, PROBLEM, NPC));
     program.push([li(10, 1), stw(10, PROBLEM, RUN_CNTL)]);
     read_run_bit(&mut program);
+    // Stop it again, and replace the program. The next start continues at the
+    // second word with r3 = 1. A start at the first word would store 2.
+    program.push([li(10, 0), stw(10, PROBLEM, RUN_CNTL)]);
+    program.store_spu_code(&[spu_il(3, 2), spu_stqa(3, 0x200), SPU_STOP]);
+    program.push([li(10, 1), stw(10, PROBLEM, RUN_CNTL)]);
+    program.wait_for_stop();
+    program.send_load(None, ld(8, LS, 0x200));
     let (words, _) = program.words();
-    let expected = [1, 0, u64::from(START) + 4, 1];
+    let expected = [1, 0, u64::from(START) + 4, 1, 0x1_0000_0001];
     assert_eq!(words, expected, "{words:x?}");
 }
 
@@ -151,6 +165,14 @@ fn an_spu_that_waits_for_a_message_runs_on_with_the_message() {
         spu_stqa(4, 0x200),
         spu_rdch(4, SPU_RD_IN_MBOX),
     ]);
+    // The message comes after the SPU waits for it: load SPU_Status until W
+    // is 1. The site is the kernel's, and the load gets the whole word.
+    let waits = program.next();
+    program.at_site(STATUS_WAIT, lwz(8, PROBLEM, STATUS));
+    // andi. r8, r8, 8; beq waits
+    program.push([0x7000_0000 | (8 << 21) | (8 << 16) | 8]);
+    let back = waits.wrapping_sub(program.next()) as u32 & 0xFFFC;
+    program.push([0x4182_0000 | back]);
     program.push([li(10, 0x77), stw(10, PROBLEM, IN_MBOX)]);
     // The first read empties the mailbox, and the second one waits.
     let again = program.next();
@@ -250,15 +272,4 @@ fn a_kernel_store_that_empties_the_mailbox_sends_the_masked_threshold_interrupt(
     let outlets = game_os_spe_call("4.93", TYPE_0_SC).unwrap().outlets;
     let pending = outlets.map(|outlet| ports.is_pending(outlet));
     assert_eq!(pending, [false, false, true]);
-}
-
-#[test]
-fn an_access_to_an_spu_that_stopped_at_an_unmodelled_instruction_stops_by_name() {
-    let mut program = Program::new();
-    program.start_spu(&[spu_il(3, 0x40), spu_wrch(MFC_CMD, 3), SPU_STOP]);
-    program.wait_for_stop();
-    program.push(hypercall(STOP_CALL));
-    let cause = SpeAreaCause::Refused(SpuAreaRefusal::SpuFaulted);
-    let expected = stop(cause, STATUS_WAIT, 0x4_4024, None);
-    assert_eq!(program.run().stop, expected);
 }

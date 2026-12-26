@@ -33,6 +33,7 @@ impl PpuExecutionUnit {
             fault_regs: Some(self.capture_regs()),
             data_access: None,
             interrupt: None,
+            mfc_refusal: None,
         };
         fault.annotate(pc, &mut diag);
         diag

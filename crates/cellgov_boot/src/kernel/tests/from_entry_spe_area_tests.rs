@@ -233,6 +233,9 @@ const SLB_INVALIDATE_ENTRY: u32 = 0x120;
 /// The high half of the word of V in `SLB_ESID`.
 const SLB_V: u32 = (SLB_VALID >> 16) as u32;
 
+#[path = "from_entry_spe_area_command_tests.rs"]
+mod command;
+
 #[path = "from_entry_spe_area_translation_tests.rs"]
 mod translation;
 
@@ -538,13 +541,6 @@ fn an_access_that_the_model_does_not_answer_stops_before_it_lands() {
             stw(10, PROBLEM, 0x1C),
             0x4_401C,
             Refused(SpuAreaRefusal::RunRequest(2)),
-        ),
-        // The SPU runs, and its program has no source.
-        (
-            vec![stw(27, PROBLEM, 0x1C), stw(27, PROBLEM, 0x1C)],
-            stw(27, PROBLEM, 0x1C),
-            0x4_401C,
-            Refused(SpuAreaRefusal::SpuFaulted),
         ),
         (
             vec![],

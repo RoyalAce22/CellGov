@@ -1,5 +1,6 @@
 //! Gives a running unit a frozen view of runtime state at step entry.
 
+use crate::area_mfc::AreaMfc;
 use crate::interrupt_return::CompareFields;
 use crate::unit::PpeIssuePressure;
 use cellgov_event::UnitId;
@@ -39,6 +40,7 @@ pub struct ExecutionContext<'a> {
     time_base: u64,
     resumed: Option<ResumeKind>,
     compare_fields: Option<CompareFields>,
+    area_mfc: Option<&'a dyn AreaMfc>,
 }
 
 /// Why a unit was not runnable at a clock sync before it resumed.
@@ -106,7 +108,21 @@ impl<'a> ExecutionContext<'a> {
             time_base: 0,
             resumed: None,
             compare_fields: None,
+            area_mfc: None,
         }
+    }
+
+    /// Attach the MFC of the area that the unit is behind.
+    #[inline]
+    pub const fn with_area_mfc(self, area_mfc: Option<&'a dyn AreaMfc>) -> Self {
+        Self { area_mfc, ..self }
+    }
+
+    /// The MFC of the area that the unit is behind, or `None` for a unit
+    /// behind no area.
+    #[inline]
+    pub const fn area_mfc(&self) -> Option<&'a dyn AreaMfc> {
+        self.area_mfc
     }
 
     /// Context carrying messages the runtime drained for this unit

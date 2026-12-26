@@ -98,7 +98,7 @@ pub(super) fn execute_wrch(
             SpuStepOutcome::Continue
         }
         // [CBEA p:130 s:9.3.8] MFC_WrListStallAck names a tag group in bits 27:31 and restarts that group's stalled list commands.
-        spu::MFC_WR_LIST_STALL_ACK => acknowledge_list_stall(val, state, unit_id),
+        spu::MFC_WR_LIST_STALL_ACK => acknowledge_list_stall(val, state, unit_id, storage),
         // [CBE-Handbook p:463 s:17. SPE Channel and Related MMIO Interface sub:17.12 SPU Mailbox Channels] SPU Write Outbound Mailbox sends a 32-bit message to the PPE.
         // [CBEA p:98 s:8.6.1] a write to a full outbound mailbox stalls the SPU until another processor reads it.
         spu::SPU_WR_OUT_MBOX => {

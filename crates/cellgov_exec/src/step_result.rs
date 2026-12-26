@@ -49,6 +49,9 @@ pub struct LocalDiagnostics {
     ///
     /// A CellGov stop and an SPU fault leave it `None`.
     pub interrupt: Option<InterruptRecord>,
+    /// The MFC command that stopped an SPU behind the area of a physical
+    /// SPU. The runtime then drops the step and refuses every later one.
+    pub mfc_refusal: Option<crate::RefusedMfcCommand>,
 }
 
 /// What the PPE's interrupt registers hold after a PPE interrupt.
@@ -119,6 +122,7 @@ impl LocalDiagnostics {
             fault_regs: None,
             data_access: None,
             interrupt: None,
+            mfc_refusal: None,
         }
     }
 
@@ -134,6 +138,7 @@ impl LocalDiagnostics {
             fault_regs: None,
             data_access: None,
             interrupt: None,
+            mfc_refusal: None,
         }
     }
 
@@ -149,6 +154,7 @@ impl LocalDiagnostics {
             fault_regs: None,
             data_access: None,
             interrupt: None,
+            mfc_refusal: None,
         }
     }
 
@@ -164,6 +170,7 @@ impl LocalDiagnostics {
             fault_regs: None,
             data_access: None,
             interrupt: None,
+            mfc_refusal: None,
         }
     }
 
@@ -179,6 +186,7 @@ impl LocalDiagnostics {
             fault_regs: None,
             data_access: None,
             interrupt: None,
+            mfc_refusal: None,
         }
     }
 
@@ -194,6 +202,7 @@ impl LocalDiagnostics {
             fault_regs: Some(regs),
             data_access: None,
             interrupt: None,
+            mfc_refusal: None,
         }
     }
 }

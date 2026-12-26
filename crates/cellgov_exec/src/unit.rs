@@ -817,20 +817,33 @@ pub trait ExecutionUnit {
     ///
     /// Such an SPU stops by name where no source gives what it needs:
     /// - a load or a fetch of a local-store byte that nothing wrote;
-    /// - an MFC command, whose address the MFC translates;
+    /// - an MFC command that CellGov does not run; see
+    ///   [`crate::RefusedMfcCommand`];
     /// - a write to `SPU_WrDec` during the halt of [`Self::halt_decrementer`].
     ///
-    /// A unit without a local store ignores the call.
+    /// The unit asks [`crate::ExecutionContext::area_mfc`] for the main
+    /// storage of its MFC commands. A unit without a local store ignores the
+    /// call.
     fn enter_spu_area(&mut self) {}
 
-    /// Takes the ranges of the local store that the unit's own store
-    /// instructions wrote since the last call, in ascending order. Each
-    /// range is an address and a length.
+    /// Takes the ranges of the local store that the unit's own instructions
+    /// wrote since the last call, in ascending order. Each range is an
+    /// address and a length. The instructions are the stores and the
+    /// getllar.
     ///
     /// Only a unit behind an area records them; see
     /// [`Self::enter_spu_area`].
     fn drain_local_store_writes(&mut self) -> Vec<(u32, u32)> {
         Vec::new()
+    }
+
+    /// Takes the effective address of the last MFC command that the unit
+    /// issued since the last call and that the MFC translated.
+    ///
+    /// Only a unit behind an area records it; see
+    /// [`Self::enter_spu_area`].
+    fn take_mfc_address(&mut self) -> Option<u64> {
+        None
     }
 
     /// Sets or clears the halt that `MFC_CNTL[Dh]` puts on the SPU

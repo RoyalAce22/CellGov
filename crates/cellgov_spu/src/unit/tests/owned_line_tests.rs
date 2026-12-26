@@ -6,7 +6,7 @@
 use crate::exec::SpuFault;
 use crate::fault_codes::{
     describe_guest_fault, guest_fault_for, FAULT_DETAIL_MASK, FAULT_DEVICE_OWNED_LINE,
-    FAULT_UNTRANSLATED_MFC_CMD,
+    FAULT_REFUSED_MFC_CMD,
 };
 use crate::SpuExecutionUnit;
 use cellgov_effects::{Effect, FaultKind};
@@ -186,10 +186,10 @@ fn a_command_behind_an_area_stops_by_name_before_the_line_at_its_address_is_read
     unit.enter_spu_area();
     unit.land_local_store(0, &program).unwrap();
     let (r, effects) = run(&mut unit, &mem);
-    let code = FAULT_UNTRANSLATED_MFC_CMD | MFC_GETLLAR;
+    let code = FAULT_REFUSED_MFC_CMD | MFC_GETLLAR;
     assert_eq!(
         stop(&r),
-        (Some(FaultKind::Guest(code)), None, None, Some(4))
+        (Some(FaultKind::Guest(code)), Some(INSIDE_EA), None, Some(4))
     );
     assert_eq!(effects, []);
     let channels = &unit.state().channels;

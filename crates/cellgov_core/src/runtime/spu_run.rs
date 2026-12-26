@@ -2,8 +2,9 @@
 //!
 //! The unit takes its steps in the runtime's schedule, as each other unit
 //! does. This module starts it, and follows each commit:
-//! 1. The windows of the area get the bytes that the unit's own stores
-//!    wrote and the registers that its step changed.
+//! 1. The windows of the area get the bytes that the unit's own
+//!    instructions wrote and the registers that its step changed. An MFC
+//!    command that the step queued changes `MFC_CNTL`.
 //! 2. A step that stopped the unit sets the interrupt status bit of the
 //!    stop.
 //! 3. Each class sends its interrupt when its status shares a bit with the
@@ -23,9 +24,6 @@
 //! - The SPU stops at the commit of the store of a stop request. It
 //!   finishes no instruction after that commit.
 //! - An interrupt reaches lv1 at the commit that sets its status bit.
-//!
-//! An MFC command of the SPU itself stops the SPU by name, so an SPU that
-//! runs changes no main storage.
 //!
 //! Facts: `topic:hw.spu.area_start`, `topic:hw.spu.privilege_1`.
 
@@ -50,6 +48,14 @@ impl SpuAreas {
     pub(super) fn spu_of(&self, unit: UnitId) -> Option<u64> {
         let mut areas = self.0.iter();
         areas.find_map(|(&spu, area)| (area.unit == unit).then_some(spu))
+    }
+
+    /// The first of the `len` bytes at `lsa` that nothing wrote in the
+    /// local store of `unit`. `None` for a unit behind no area.
+    pub(super) fn unsourced_put_byte(&self, unit: UnitId, lsa: u32, len: u32) -> Option<u64> {
+        let area = self.0.get(&self.spu_of(unit)?)?;
+        let start = u64::from(lsa);
+        area.written.first_unwritten(start, start + u64::from(len))
     }
 }
 
@@ -137,11 +143,16 @@ impl Runtime {
             return;
         }
         self.show_spu_stores(spu, unit);
+        let translated = self
+            .registry
+            .get_mut(unit)
+            .and_then(|unit| unit.take_mfc_address());
         // A stopped SPU takes no step, so this step made the stop.
         let stop = self.unit_stop_registers(unit).map(|stop| stop.status);
         let counts_0 = [MFC_RD_TAG_STAT, SPU_RD_IN_MBOX]
             .map(|channel| (channel, self.spu_channel_counts_0(spu, channel)));
         if let Some(area) = self.spu_areas.0.get_mut(&spu) {
+            area.mfc_dar = translated.or(area.mfc_dar);
             for (class, bits) in stop.map(stop_interrupts).into_iter().flatten() {
                 area.interrupts.0[class as usize] |= bits;
             }

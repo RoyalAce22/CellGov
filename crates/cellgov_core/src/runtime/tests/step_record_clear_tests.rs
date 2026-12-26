@@ -150,6 +150,11 @@ fn refusing(refusal: StepError) -> Runtime {
             });
             rt
         }
+        StepError::SpuMfcRefused => {
+            let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(4), 100);
+            rt.refuse_spu_mfc(0, crate::runtime::SpuMfcStop::TakenBack);
+            rt
+        }
     }
 }
 

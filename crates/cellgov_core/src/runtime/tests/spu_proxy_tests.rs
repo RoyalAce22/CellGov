@@ -2,6 +2,7 @@
 //! commands that the model refuses, and the state after a completed get.
 
 use cellgov_dma::MfcCommandError;
+use cellgov_exec::MfcPage;
 use cellgov_lv1::SpeChange;
 use cellgov_mem::{GuestMemory, OwnedBytes, PageSize, Region, RegisterWord};
 use cellgov_ps3_abi::hw::spu_privilege_1::MFC_DSISR_OFFSET;

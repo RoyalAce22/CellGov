@@ -106,6 +106,13 @@ fn drive(rt: &mut Runtime, ctx: &mut StepLoopCtx<'_>) -> Result<(String, BootOut
                 );
                 Some(fault_exit(ctx, diag, BootOutcome::Fault))
             }
+            Err(StepError::SpuMfcRefused) => {
+                let diag = rt.refused_spu_mfc().map_or_else(
+                    || format!("SPU_MFC_REFUSED after {} steps", ctx.steps),
+                    |stop| format!("SPU_MFC_REFUSED after {} steps: {stop}", ctx.steps),
+                );
+                Some(fault_exit(ctx, diag, BootOutcome::Fault))
+            }
             Err(StepError::SchedulerNotReinstalled) => {
                 unreachable!(
                     "boot driver does not call Runtime::restore_into; \
