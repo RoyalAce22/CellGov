@@ -404,6 +404,8 @@ topic:lv1.gpu.settings_load	The settings load
 topic:lv1.gpu.settings_lookup	The settings lookup
 topic:lv1.gpu.settings_parse	The settings parse
 topic:lv1.gpu.settings_table	The settings table
+topic:lv1.identity	The console identity data that lv1 gives
+topic:lv1.identity.device_id_layout	The layout of the console's device ID
 topic:lv1.interrupt	The interrupt hypercalls.
 topic:lv1.interrupt.4_93_kernel_s_call_of_connect_irq_plug_ext	The 4.93 kernel's call of `connect_irq_plug_ext`
 topic:lv1.interrupt.4_93_kernel_s_call_of_construct_io_irq_outlet	The 4.93 kernel's call of `construct_io_irq_outlet`

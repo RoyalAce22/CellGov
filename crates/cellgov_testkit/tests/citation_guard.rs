@@ -163,6 +163,10 @@ fn bibliography_faults(entries: &[&str], keys: &[&str]) -> Vec<String> {
 /// its rows from them on 2026-09-18.
 const WEB_SOURCES: &[(&str, &str)] = &[
     (
+        "PS3DEVWIKI-AIM",
+        "https://web.archive.org/web/20260405012130/https://www.psdevwiki.com/ps3/Appliance_Information_Manager",
+    ),
+    (
         "PS3DEVWIKI-HV-RE",
         "https://web.archive.org/web/20260512043631/https://www.psdevwiki.com/ps3/Hypervisor_Reverse_Engineering",
     ),
@@ -173,6 +177,10 @@ const WEB_SOURCES: &[(&str, &str)] = &[
     (
         "PS3DEVWIKI-HV-SYSCALL-REF",
         "https://web.archive.org/web/20260724151518/https://www.psdevwiki.com/ps3/HV_Syscall_Reference",
+    ),
+    (
+        "PS3DEVWIKI-IDPS",
+        "https://web.archive.org/web/20260102143603/https://www.psdevwiki.com/ps3/IDPS",
     ),
     (
         "PS3DEVWIKI-LV2-SYSCALLS",
@@ -369,6 +377,21 @@ const IMAGE_SEGMENTS: &[(&str, &str, Segments)] = &[
         "4.93",
         "sys/external/libio.sprx",
         &[(0x0, 0xCCF0), (0xCCF0, 0xF48)],
+    ),
+    (
+        "4.93",
+        "vsh/module/ps3_savedata_plugin.sprx",
+        &[(0x0, 0x7_9624), (0x7_9630, 0x4178)],
+    ),
+    (
+        "4.93",
+        "vsh/module/ps3_savedata_plugin_psp.sprx",
+        &[(0x0, 0x2_F75C), (0x2_F760, 0x2CDC)],
+    ),
+    (
+        "4.93",
+        "vsh/module/videoplayer_util.sprx",
+        &[(0x0, 0x2C_6980), (0x2C_6980, 0x30_DF04)],
     ),
 ];
 

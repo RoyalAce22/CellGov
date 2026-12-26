@@ -124,8 +124,9 @@ pub const fn read_htab_low_halfwords(doubleword1: [u64; READ_HTAB_ENTRY_COUNT as
 /// 6. for a valid entry, the lookup of the live memory region that holds
 ///    the page; see [`super::spe::WRITE_HTAB_DEAD_SPE_REGION_R3`];
 /// 7. for a valid entry, a duplicate entry, [`WRITE_HTAB_DUPLICATE_R3`];
-/// 8. for a valid entry, the page method of the region, whose r3 belongs
-///    to the kind of region, such as [`WRITE_HTAB_TABLE_PAGE_SIZE_R3`].
+/// 8. for a valid entry, the page method of the region. Its r3 depends on
+///    the kind of region; see, for example,
+///    [`WRITE_HTAB_TABLE_PAGE_SIZE_R3`].
 ///
 /// Facts: `topic:lv1.memory.checks_of_write_htab_entry`,
 /// `topic:lv1.memory.region_lookup_of_write_htab_entry`.

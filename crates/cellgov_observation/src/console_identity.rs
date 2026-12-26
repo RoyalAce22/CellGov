@@ -10,6 +10,11 @@ use serde::{Deserialize, Serialize};
 /// An override disables the anchor check because it changes the instruction stream.
 /// The text form is `<product code>,<product sub code>,<MAC address>`, for example
 /// `0x84,0x8,02:00:00:00:00:01`. The identifier scan recognizes the MAC address.
+///
+/// The override takes no device ID, because the run identity prints the
+/// override and a real device ID must stay secret. The served device ID
+/// takes the two codes from the override. Its last 8 bytes stay synthetic,
+/// so the ID does not match the operator's console.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct ConsoleIdentityOverride {

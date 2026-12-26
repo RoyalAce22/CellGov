@@ -34,7 +34,7 @@ fn identity_request(id: u64, bytes: usize) -> (PendingRequest, Vec<u8>) {
 /// The data bytes of `identity` that the reply to request `id` holds.
 fn identity_data(identity: &ConsoleIdentity, id: u64) -> Vec<u8> {
     match id {
-        0x19003 => identity.device_id.to_vec(),
+        0x19003 => identity.device_id().to_vec(),
         0x19004 => identity.dispatcher_data().to_vec(),
         _ => panic!("{id:#x} is not an identity request"),
     }
@@ -65,7 +65,6 @@ fn an_identity_request_gets_status_0_and_the_data_bytes_of_the_synthetic_identit
 #[test]
 fn a_changed_identity_changes_only_the_answered_data_bytes() {
     let other = ConsoleIdentity {
-        device_id: *b"another deviceID",
         product_code: 0x85,
         product_sub_code: 3,
         ..SYNTHETIC_CONSOLE_IDENTITY

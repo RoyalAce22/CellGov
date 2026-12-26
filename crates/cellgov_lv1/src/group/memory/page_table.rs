@@ -680,8 +680,8 @@ fn gpu_real(answer: GpuRegionPage) -> Result<u64, NoRealPage> {
 /// The answer for a page at the logical partition address `address` that
 /// ends at `end`, and that lies in no other region that CellGov models.
 ///
-/// lv1 finds the region by the page's start address alone, so the region
-/// holds a page that ends past it.
+/// lv1 finds the region by the page's start address alone, so the real mode
+/// region holds a page that starts in it and ends past its end.
 fn real_mode_page(
     real_mode_size: fn(&str) -> Option<u64>,
     firmware: &str,
@@ -798,8 +798,8 @@ fn write_entry_with(
         // named_space refuses a call with no firmware version.
         let firmware = firmware.unwrap_or_default();
         // lv1 answers a failed region lookup before the duplicate search
-        // [OFW-4.93 lv1 a:0x2D3704-0x2D3720], and the search
-        // [OFW-4.93 lv1 a:0x2D2F20-0x2D3038] before the page method.
+        // [OFW-4.93 lv1 a:0x2D3704-0x2D3720]. The search
+        // [OFW-4.93 lv1 a:0x2D2F20-0x2D3038] runs before the page method.
         let translated = match real_page(firmware, regions, storage, page, doubleword1) {
             RegionPage::Held(translated) => translated,
             RegionPage::Unheld(missing) => return missing.disposition(request),

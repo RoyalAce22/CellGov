@@ -1,5 +1,5 @@
 use super::*;
-use crate::AddressSpaceChange;
+use crate::{AddressSpaceChange, EnabledSpe, LogicalSpe, SpeChange, SHADOW_STORAGE_BASE};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::hw::ppu_interrupt::doubleword_bit;
 use cellgov_ps3_abi::hw::ppu_mmu::{PPE_PTE_LP, PTE_C, PTE_G, PTE_H, PTE_I, PTE_L, PTE_PP, PTE_R};
@@ -235,17 +235,47 @@ fn a_valid_entry_whose_page_cellgov_does_not_hold_refuses_unless_it_duplicates_i
     assert!(rm_size > REAL_MODE_HELD);
     let outside = "a valid entry whose page lies outside the partition's real mode region";
     let no_storage = "a valid entry whose page CellGov holds no storage for";
+    let unsourced = "a valid entry at a firmware whose real mode size no source gives";
     let duplicate = || with_entry(storage(), 1, D0);
+    let held = 0x12_3000;
+    assert_eq!(write(D0, held, 9, &storage()), written(9, D0, held | PTE_M));
+    let sourced: fn(&str) -> Option<u64> = memory::real_mode_size;
+    let none: fn(&str) -> Option<u64> = |_: &str| None;
+    // No size that a source gives splits a page or passes the page table
+    // storage, so three rows pass one that does.
+    let split: fn(&str) -> Option<u64> = |_: &str| Some(0x12_3800);
+    let past_table: fn(&str) -> Option<u64> = |_: &str| Some(2 * PAGE_TABLE_STORAGE_BASE);
     let cases = [
-        (REAL_MODE_HELD, storage(), Some(no_storage)),
-        (REAL_MODE_HELD, duplicate(), None),
-        (rm_size - 0x1000, duplicate(), None),
-        (rm_size, storage(), Some(outside)),
-        (rm_size, duplicate(), Some(outside)),
+        (none, 0x12_3000, duplicate(), Some(unsourced)),
+        (split, 0x12_3000, storage(), Some(outside)),
+        (split, 0x12_3000, duplicate(), None),
+        (sourced, REAL_MODE_HELD, storage(), Some(no_storage)),
+        (sourced, REAL_MODE_HELD, duplicate(), None),
+        (sourced, rm_size - 0x1000, duplicate(), None),
+        (sourced, rm_size, storage(), Some(outside)),
+        (sourced, rm_size, duplicate(), Some(outside)),
+        (
+            past_table,
+            PAGE_TABLE_STORAGE_BASE,
+            storage(),
+            Some(outside),
+        ),
     ];
-    assert_eq!(cases.len(), 5);
-    for (address, storage, refusal) in cases {
-        let d = write(D0, address, 0, &storage);
+    assert_eq!(cases.len(), 9);
+    for (real_mode_size, address, storage, refusal) in cases {
+        let d = write_entry_with(
+            &write_request(0, 0, D0, address),
+            Some("4.93"),
+            Regions {
+                spaces: &spaces(),
+                spes: &SpeState::default(),
+                allocated: &MemoryState::default(),
+                device_bus: &DeviceBusState::default(),
+                gpu: None,
+                real_mode_size,
+            },
+            &storage,
+        );
         assert_eq!(refusal_what(&d), refusal, "address {address:#x}");
         if refusal.is_none() {
             assert_eq!(
@@ -255,6 +285,36 @@ fn a_valid_entry_whose_page_cellgov_does_not_hold_refuses_unless_it_duplicates_i
             );
         }
     }
+    // lv1 holds the area of an SPE as a region. CellGov refuses a page of
+    // the area when no source gives the real address of its physical SPU,
+    // and only after the duplicate search.
+    const AREA: u64 = 0x0000_4c00_0100_0000;
+    let mut spes = SpeState::default();
+    spes.apply(SpeChange::Constructed(LogicalSpe {
+        id: 36,
+        spe_type: 0,
+        vas_id: vas_id(),
+        area: AREA,
+        shadow: 0x0000_3000_0002_1000,
+        shadow_real: SHADOW_STORAGE_BASE,
+    }));
+    spes.apply(SpeChange::Enabled(EnabledSpe { spe: 36, spu: 7 }));
+    let in_area = |storage: &GuestMemory| {
+        write_entry(
+            &write_request(0, 0, D0, AREA),
+            Some("4.93"),
+            &spaces(),
+            &spes,
+            &MemoryState::default(),
+            &DeviceBusState::default(),
+            storage,
+        )
+    };
+    assert_eq!(
+        refusal_what(&in_area(&storage())),
+        Some("a valid entry whose page lies in the area of a physical SPU whose real address no source gives")
+    );
+    assert_eq!(in_area(&duplicate()), lv1_answer(WRITE_HTAB_DUPLICATE_R3));
 }
 
 #[test]

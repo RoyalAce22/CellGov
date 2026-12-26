@@ -24,7 +24,7 @@
 //!   [`storage_region_delete`];
 //! - GPU: [`gpu`];
 //! - network device: [`network`];
-//! - virtual UART: [`uart`].
+//! - virtual UART: [`uart`], [`device_id`].
 //!
 //! A hypercall is `sc` with LEV = 1, from any privilege state. r11 holds
 //! the number, and r3 onward hold the inputs. On return, r3 holds the
@@ -36,6 +36,7 @@ pub mod console;
 pub mod console_try_flush;
 pub mod dabr;
 pub mod device_bus;
+pub mod device_id;
 pub mod dispatch;
 pub mod end_of_interrupt;
 pub mod event_port;

@@ -10,6 +10,10 @@
 //! An operator can give the hypervisor another identity with
 //! [`Hypervisor::set_console_identity`](crate::Hypervisor::set_console_identity).
 
+use cellgov_ps3_abi::lv1::device_id::{
+    DEVICE_ID_COMPANY_OFFSET, DEVICE_ID_COMPANY_SCE, DEVICE_ID_PRODUCT_CODE_OFFSET,
+    DEVICE_ID_PRODUCT_SUB_CODE_OFFSET, DEVICE_ID_UNIQUE_BYTES, DEVICE_ID_UNIQUE_OFFSET,
+};
 use cellgov_ps3_abi::lv1::uart::{
     GameOsIdentityData, DISPATCHER_DEVICE_ID_BYTES, DISPATCHER_DEVICE_TYPE_OFFSET,
     DISPATCHER_IDENTITY_DATA_BYTES, DISPATCHER_REPLY_DATA_BYTES, IDENTITY_DATA_PRODUCT_CODE_OFFSET,
@@ -19,15 +23,6 @@ use cellgov_ps3_abi::lv1::uart::{
 /// The fields of a console identity that CellGov serves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConsoleIdentity {
-    /// The device ID: the data bytes of the reply to request 0x19003 of
-    /// service 0x19000.
-    ///
-    /// The 4.93 kernel tests only that the bytes are not all 0
-    /// [OFW-4.93 lv2_kernel a:0x8000000000051608-0x80000000000516d8]. No
-    /// source gives the format of the bytes.
-    ///
-    /// Facts: `topic:lv1.uart.kernel_s_device_id_request`.
-    pub device_id: [u8; DISPATCHER_DEVICE_ID_BYTES],
     /// The product code; see [`IDENTITY_DATA_PRODUCT_CODE_OFFSET`].
     pub product_code: u16,
     /// The product sub code; see [`IDENTITY_DATA_PRODUCT_SUB_CODE_OFFSET`].
@@ -53,8 +48,38 @@ impl ConsoleIdentity {
     pub(crate) fn reply_data(&self, data: GameOsIdentityData) -> Vec<u8> {
         match data {
             GameOsIdentityData::ProductCodes => self.dispatcher_data().to_vec(),
-            GameOsIdentityData::DeviceId => self.device_id.to_vec(),
+            GameOsIdentityData::DeviceId => self.device_id().to_vec(),
         }
+    }
+
+    /// The device ID: the data bytes of the reply to request 0x19003 of
+    /// service 0x19000.
+    ///
+    /// The ID holds the identity's own codes, as the reply to request
+    /// 0x19004 does. The bytes that differ on each console are the ASCII
+    /// text `CellGov!` for every identity.
+    ///
+    /// Facts: `topic:lv1.identity.device_id_layout`,
+    /// `topic:lv1.uart.kernel_s_device_id_request`.
+    pub const fn device_id(&self) -> [u8; DISPATCHER_DEVICE_ID_BYTES] {
+        const _: () =
+            assert!(DEVICE_ID_UNIQUE_OFFSET + DEVICE_ID_UNIQUE_BYTES == DISPATCHER_DEVICE_ID_BYTES);
+        let mut id = [0; DISPATCHER_DEVICE_ID_BYTES];
+        let company = DEVICE_ID_COMPANY_SCE.to_be_bytes();
+        let code = self.product_code.to_be_bytes();
+        let sub_code = self.product_sub_code.to_be_bytes();
+        id[DEVICE_ID_COMPANY_OFFSET] = company[0];
+        id[DEVICE_ID_COMPANY_OFFSET + 1] = company[1];
+        id[DEVICE_ID_PRODUCT_CODE_OFFSET] = code[0];
+        id[DEVICE_ID_PRODUCT_CODE_OFFSET + 1] = code[1];
+        id[DEVICE_ID_PRODUCT_SUB_CODE_OFFSET] = sub_code[0];
+        id[DEVICE_ID_PRODUCT_SUB_CODE_OFFSET + 1] = sub_code[1];
+        let mut at = 0;
+        while at < DEVICE_ID_UNIQUE_BYTES {
+            id[DEVICE_ID_UNIQUE_OFFSET + at] = SYNTHETIC_DEVICE_ID_UNIQUE[at];
+            at += 1;
+        }
+        id
     }
 
     /// The data bytes of the reply to request 0x19004 of service 0x19000.
@@ -88,10 +113,15 @@ impl ConsoleIdentity {
     }
 }
 
+/// The bytes of the served device ID that differ on each console.
+///
+/// CellGov declares the value, an ASCII text that names CellGov. No source
+/// gives these bytes.
+const SYNTHETIC_DEVICE_ID_UNIQUE: [u8; DEVICE_ID_UNIQUE_BYTES] = *b"CellGov!";
+
 /// The synthetic console identity that CellGov serves.
 ///
 /// Each value is a CellGov choice:
-/// - The device ID is an ASCII text that names CellGov.
 /// - The product code is 0x84, the last data byte of the device type that
 ///   CellGov serves for request 0x19002. So the two replies agree.
 /// - The product sub code is 8, a value in the range 1 to 12 that the
@@ -102,7 +132,6 @@ impl ConsoleIdentity {
 /// - The channel words are 0, which lv1 reads as a console with no channel
 ///   data. No source gives the format of the second word.
 pub const SYNTHETIC_CONSOLE_IDENTITY: ConsoleIdentity = ConsoleIdentity {
-    device_id: *b"CellGov deviceID",
     product_code: 0x84,
     product_sub_code: 8,
     mac_address: 0x0200_0000_0001,

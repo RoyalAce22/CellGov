@@ -237,8 +237,9 @@ pub const WRITE_HTAB_SHADOW_WRITABLE_R3: u64 = zero_extended(LV1_ACCESS_VIOLATIO
 ///
 /// The region lookup runs before the duplicate search, and before the
 /// translation checks the page's size and the read only flag. So this r3
-/// holds for a duplicate entry, for each flag, and for each page size that
-/// passes the large page checks, which run before the lookup.
+/// holds for a duplicate entry and for each flag. It also holds for each
+/// page size that passes the large page checks, which run before the
+/// lookup.
 ///
 /// Facts: `topic:lv1.spe.a_dead_spe_region`, `topic:lv1.spe.type_0_teardown`,
 /// `topic:lv1.memory.region_teardown`,
