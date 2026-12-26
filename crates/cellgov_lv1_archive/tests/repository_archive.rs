@@ -13,7 +13,7 @@ use cellgov_lv1_archive::{
     REPOSITORY_SOURCES,
 };
 use cellgov_lv2_archive::{self as lv2_archive, KERNEL};
-use cellgov_ps3_abi::lv1::repository::{NodeSource, ABSENT_NODES, NODES};
+use cellgov_ps3_abi::lv1::repository::{NodeSource, ABSENT_NODES, LIST_CAPTURE, NODES};
 
 fn archive_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/lv1")
@@ -145,6 +145,19 @@ fn repository_rows_are_well_formed() {
                     "{} cites {capture}, which holds no committed node.tsv",
                     node.key
                 );
+            }
+            // The backup is not committed, so no committed file shows the
+            // values. The committed list walk shows that the node exists.
+            NodeSource::EepromBackup { .. } => {
+                let list = cellgov_micro_suite::required_peek!(LIST_CAPTURE, "list.tsv");
+                let words = format!(
+                    "4.93\t{}\t{:#018x}\t{:#018x}\t{:#018x}\t{:#018x}\t",
+                    node.key.lpar, node.key.n1, node.key.n2, node.key.n3, node.key.n4
+                );
+                let text = std::fs::read_to_string(&list)
+                    .unwrap_or_else(|e| panic!("{}: {e}", list.display()));
+                let listed = text.lines().filter(|line| line.starts_with(&words));
+                assert_eq!(listed.count(), 1, "{} in {}", node.key, list.display());
             }
         }
     }

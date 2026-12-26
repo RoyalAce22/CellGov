@@ -37,7 +37,7 @@ pub const REPOSITORY_READ_BASES: &[&str] = &[
 
 /// Labels of `repository.source`: the classes of source a node value may
 /// cite.
-pub const REPOSITORY_SOURCES: &[&str] = &["cellgov", "console", "linux", "psdevwiki"];
+pub const REPOSITORY_SOURCES: &[&str] = &["backup", "cellgov", "console", "linux", "psdevwiki"];
 
 /// The `repository.v2` cell of a node whose source does not observe the
 /// second value.

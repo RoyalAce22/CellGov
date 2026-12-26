@@ -18,7 +18,10 @@ fn a_kernel_capture_node_discards_v2_only_at_sites_of_its_firmware_and_each_othe
             }
             (NodeSource::PsdevwikiDump { .. }, SecondValue::Given(0))
             | (NodeSource::Lv1NodeCapture { .. }, SecondValue::Given(_))
-            | (NodeSource::SyscallCapture { .. }, SecondValue::Given(0)) => continue,
+            | (
+                NodeSource::SyscallCapture { .. } | NodeSource::EepromBackup { .. },
+                SecondValue::Given(0),
+            ) => continue,
             (source, v2) => panic!("{} has source {source:?} and v2 {v2:?}", node.key),
         };
         assert!(!discarded_by.is_empty(), "{}", node.key);

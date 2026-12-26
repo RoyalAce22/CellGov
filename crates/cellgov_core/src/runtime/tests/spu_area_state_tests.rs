@@ -110,7 +110,6 @@ fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
     terms.dedup();
     assert_eq!(terms.len(), count);
 
-    // The runtime's sync state hash takes the term.
     let mut rt = Runtime::new(GuestMemory::new(16), Budget::new(1), 1);
     let no_area = rt.sync_state_hash();
     rt.spu_areas.0.insert(0, area());

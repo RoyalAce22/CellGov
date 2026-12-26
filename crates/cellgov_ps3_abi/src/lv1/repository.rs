@@ -168,10 +168,21 @@ pub enum NodeSource {
         /// The offset of the byte in the capture's result.
         offset: u64,
     },
+    /// The low byte of the first value, from a private backup of the
+    /// reference console's system controller EEPROM, with the lv1 code
+    /// that writes the node.
+    ///
+    /// CellGov does not hold the backup, which can be older than the
+    /// captures. The lv1 code gives the rest of the first value and the
+    /// second value, so such a node has [`SecondValue::Given`].
+    EepromBackup {
+        /// The offset of the byte in the EEPROM.
+        offset: u64,
+    },
 }
 
 impl NodeSource {
-    /// The class of the source: `psdevwiki` or `console`.
+    /// The class of the source: `psdevwiki`, `console` or `backup`.
     pub fn class(&self) -> &'static str {
         match self {
             Self::PsdevwikiDump { .. } => "psdevwiki",
@@ -179,11 +190,13 @@ impl NodeSource {
             | Self::ComputedCapture { .. }
             | Self::Lv1NodeCapture { .. }
             | Self::SyscallCapture { .. } => "console",
+            Self::EepromBackup { .. } => "backup",
         }
     }
 
     /// The locator of the source: the citation alias of a psdevwiki page,
-    /// or the ID of a console capture.
+    /// the ID of a console capture, or `eeprom_backup`, which names no file
+    /// that CellGov holds.
     pub fn citation(&self) -> &'static str {
         match self {
             Self::PsdevwikiDump { alias, .. } => alias,
@@ -191,19 +204,31 @@ impl NodeSource {
             | Self::ComputedCapture { capture, .. }
             | Self::Lv1NodeCapture { capture, .. }
             | Self::SyscallCapture { capture, .. } => capture,
+            Self::EepromBackup { .. } => "eeprom_backup",
         }
     }
 
-    /// The part of the source that holds the value: the page section of a
-    /// psdevwiki dump, or the address or result offset of a console
-    /// capture, as 16 hex digits.
+    /// The part of the source that holds the value.
+    ///
+    /// The text has one of these forms, where each number is `0x` and 16
+    /// hex digits:
+    ///
+    /// - the page section of a psdevwiki dump;
+    /// - the address that a console capture read;
+    /// - `offset:` and the result offset of a syscall capture;
+    /// - `offset:` and the EEPROM offset of a backup byte.
+    ///
+    /// The reference database indexes a section that starts with `0x` as a
+    /// firmware address, so an offset needs the prefix.
     pub fn section(&self) -> Option<String> {
         match self {
             Self::PsdevwikiDump { section, .. } => Some((*section).to_string()),
             Self::ConsoleCapture { address, .. }
             | Self::ComputedCapture { address, .. }
             | Self::Lv1NodeCapture { address, .. } => Some(format!("{address:#018x}")),
-            Self::SyscallCapture { offset, .. } => Some(format!("{offset:#018x}")),
+            Self::SyscallCapture { offset, .. } | Self::EepromBackup { offset } => {
+                Some(format!("offset:{offset:#018x}"))
+            }
         }
     }
 }
@@ -287,8 +312,8 @@ const GAME_OS_341_DUMP: NodeSource = NodeSource::PsdevwikiDump {
 /// values to.
 ///
 /// The dump is of firmware 3.41, which no logged boot is. No source gives
-/// the values for 1.50, 1.94 or 3.70. At 4.93 the console captures of
-/// [`CAPTURE_FIRMWARE`] give each value that the boot reads.
+/// the values for 1.50, 1.94 or 3.70. At [`CAPTURE_FIRMWARE`], the reference
+/// console's captures and EEPROM backup give each value that the boot reads.
 const DUMP_FIRMWARE_BEFORE_4_93: &[&str] = &["1.50", "1.94", "3.70"];
 
 /// The console capture of the 4.93 kernel's boot repository record, on
@@ -432,6 +457,13 @@ pub const PRODUCT_MODE_CAPTURE: &str = "lv2_ss_product_mode";
 /// The offset of the product mode byte in the result of
 /// [`PRODUCT_MODE_CAPTURE`].
 const PRODUCT_MODE_OFFSET: u64 = 8;
+
+/// The offset in the system controller's EEPROM of the byte that lv1's
+/// update manager writes to `ss.param.hddcopy.mode`
+/// [OFW-4.93 lv1 a:0x532068].
+///
+/// Facts: `topic:lv1.repository.eeprom_flags`.
+const HDDCOPY_MODE_EEPROM_OFFSET: u64 = 0x4_8c42;
 
 /// The console capture of lpar 1's bus nodes in lv1's repository, on the
 /// reference console at firmware 4.93. Its README gives the method.
@@ -738,6 +770,23 @@ pub const NODES: &[RepositoryNode] = &[
         NodeSource::Lv1NodeCapture {
             capture: DEBUG_SUPPORT_CAPTURE,
             address: DEBUG_SUPPORT_V1_ADDRESS,
+        },
+    ),
+    // `ss.param.hddcopy.mode`: 0xff is the mode that lv1's log calls off.
+    // The kernel keeps only the low byte of v1.
+    node(
+        LPAR_ID_PME,
+        [
+            first_field(b"ss", 0),
+            field(b"param", 0),
+            field(b"hddcopy", 0),
+            field(b"mode", 0),
+        ],
+        0xff,
+        SecondValue::Given(0),
+        CAPTURE_FIRMWARE,
+        NodeSource::EepromBackup {
+            offset: HDDCOPY_MODE_EEPROM_OFFSET,
         },
     ),
     // `ss.param.product.mode`: 0xff on a unit that is not in product mode.

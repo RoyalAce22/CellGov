@@ -321,9 +321,6 @@ fn last(effects: Vec<Effect>) -> Result<u64, SpuAreaRefusal> {
     }
 }
 
-/// Each case loads a register after the accesses before it.
-///
-/// Facts: `hw.spu.area_reset.channel_counts`, `hw.spu.area_reset.channel_data`.
 #[test]
 fn a_channel_load_gives_a_word_only_after_a_source_gave_it() {
     use SpuAreaRefusal::UnknownBits;
@@ -337,8 +334,10 @@ fn a_channel_load_gives_a_word_only_after_a_source_gave_it() {
     let unknown = Err(UnknownBits(u64::MAX));
     let cases = [
         // lv1's reset gives the counts of channels 3 and 21, and the data
-        // of channel 25. It gives neither of channel 27's count and
-        // channel 3's data.
+        // of channel 25. It gives no count for channel 27 and no data for
+        // channel 3.
+        // Facts: `hw.spu.area_reset.channel_counts`,
+        // `hw.spu.area_reset.channel_data`.
         (vec![select(3), load(COUNT)], Ok(0)),
         (vec![select(21), load(COUNT)], Ok(16)),
         (vec![select(25), load(DATA)], Ok(0)),

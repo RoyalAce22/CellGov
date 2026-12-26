@@ -39,7 +39,7 @@ const DUMP_FW: &str = "1.50";
 
 #[test]
 fn the_nodes_ascend_by_key_and_then_by_firmware() {
-    assert_eq!(NODES.len(), 51);
+    assert_eq!(NODES.len(), 52);
     for pair in NODES.windows(2) {
         assert!(
             (pair[0].key, pair[0].firmware) < (pair[1].key, pair[1].firmware),
@@ -111,12 +111,13 @@ fn lookup_answers_the_real_mode_base_and_size_of_pu_1() {
 }
 
 #[test]
-fn every_node_cites_the_3_41_game_os_dump_by_its_alias_or_a_4_93_capture() {
+fn every_node_cites_the_3_41_game_os_dump_by_its_alias_a_4_93_capture_or_the_eeprom_backup() {
     let mut dump = 0;
     let mut capture = 0;
     let mut computed = 0;
     let mut lv1_capture = 0;
     let mut syscall = 0;
+    let mut backup = 0;
     for node in NODES {
         match node.source {
             NodeSource::PsdevwikiDump { .. } => {
@@ -158,18 +159,31 @@ fn every_node_cites_the_3_41_game_os_dump_by_its_alias_or_a_4_93_capture() {
                 assert_eq!(node.firmware, ["4.93"], "{}", node.key);
                 lv1_capture += 1;
             }
-            NodeSource::SyscallCapture { offset, .. } => {
+            NodeSource::SyscallCapture { .. } => {
                 assert_eq!(node.source.class(), "console", "{}", node.key);
                 assert_eq!(node.source.citation(), PRODUCT_MODE_CAPTURE);
-                assert_eq!(node.source.section(), Some(format!("{offset:#018x}")));
+                // An offset is no address, so its section does not start with `0x`.
+                let section = node.source.section();
+                assert_eq!(section.as_deref(), Some("offset:0x0000000000000008"));
                 assert_eq!(node.firmware, ["4.93"], "{}", node.key);
                 syscall += 1;
+            }
+            NodeSource::EepromBackup { .. } => {
+                assert_eq!(node.key.path(), "ss.param.hddcopy.mode");
+                assert_eq!(node.source.class(), "backup");
+                assert_eq!(node.source.citation(), "eeprom_backup");
+                // [OFW-4.93 lv1 a:0x532068] holds the offset 0x48C42.
+                let section = node.source.section();
+                assert_eq!(section.as_deref(), Some("offset:0x0000000000048c42"));
+                assert_eq!(node.firmware, ["4.93"]);
+                assert_eq!((node.v1, node.v2), (0xFF, SecondValue::Given(0)));
+                backup += 1;
             }
         }
     }
     assert_eq!(
-        (dump, capture, computed, lv1_capture, syscall),
-        (4, 7, 2, 37, 1)
+        (dump, capture, computed, lv1_capture, syscall, backup),
+        (4, 7, 2, 37, 1, 1)
     );
 }
 

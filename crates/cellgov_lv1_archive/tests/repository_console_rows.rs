@@ -55,7 +55,8 @@ fn every_boot_record_row_is_the_doubleword_its_capture_read_at_the_capture_firmw
             NodeSource::PsdevwikiDump { .. }
             | NodeSource::ComputedCapture { .. }
             | NodeSource::Lv1NodeCapture { .. }
-            | NodeSource::SyscallCapture { .. } => None,
+            | NodeSource::SyscallCapture { .. }
+            | NodeSource::EepromBackup { .. } => None,
         })
         .collect();
     assert_eq!(rows.len(), 7);

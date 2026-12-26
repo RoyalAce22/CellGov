@@ -80,7 +80,7 @@ CREATE TABLE repository (
     "v1" TEXT NOT NULL,
     "v2" TEXT NOT NULL,
     "fw" TEXT NOT NULL,
-    "source" TEXT NOT NULL CHECK ("source" IN ('cellgov', 'console', 'linux', 'psdevwiki')),
+    "source" TEXT NOT NULL CHECK ("source" IN ('backup', 'cellgov', 'console', 'linux', 'psdevwiki')),
     "citation" TEXT NOT NULL,
     "section" TEXT,
     PRIMARY KEY ("lpar", "n1", "n2", "n3", "n4", "fw")

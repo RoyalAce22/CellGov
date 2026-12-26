@@ -235,6 +235,10 @@ and its source. Each row is one of these nodes:
   hypervisor answers such a node only after the first registration, so
   a logged refusal of it needs no row.
 
+A `backup` source is a private backup of the reference console's EEPROM,
+which the repository does not hold; `section` is the byte's offset in the
+EEPROM.
+
 The source can be of another firmware: the psdevwiki dump is of 3.41. A read at a
 firmware that no row of its key names is a refusal, except for a key of
 `cellgov_ps3_abi::lv1::repository::ABSENT_NODES`. A capture that walked the

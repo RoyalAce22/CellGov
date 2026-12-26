@@ -262,9 +262,9 @@ fn the_kernels_loads_get_the_local_store_and_the_registers_of_the_spu() {
         .iter()
         .map(|word| u64::from_be_bytes(*word))
         .collect();
-    // The capture `spu_raw_lifecycle` gives the status word (38), the
-    // mailbox words (39 and 41) and the configuration word (33). A stopped
-    // SPU's SPU_NPC reads back the address where it starts
+    // In the capture `spu_raw_lifecycle`, word 38 gives the status, words
+    // 39 and 41 the mailbox status, and word 33 the configuration. A
+    // stopped SPU's SPU_NPC reads back the address where it starts
     // [CBEA p:95 s:8.5.3]. The MFC words are Q, Ss and Ps
     // [CBEA p:228 s:15.10] [CBEA p:229 s:15.10].
     let expected = [

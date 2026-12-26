@@ -51,7 +51,8 @@ fn every_lv1_node_row_is_the_node_its_capture_read_twice_alike() {
             NodeSource::PsdevwikiDump { .. }
             | NodeSource::ConsoleCapture { .. }
             | NodeSource::ComputedCapture { .. }
-            | NodeSource::SyscallCapture { .. } => None,
+            | NodeSource::SyscallCapture { .. }
+            | NodeSource::EepromBackup { .. } => None,
         })
         .collect();
     assert_eq!(rows.len(), 37);

@@ -4875,6 +4875,8 @@ lv1.ppe.start_msr.store	[OFW-4.93 lv1 a:0x2E0E60-0x2E0EA0]
 lv1.read_virtual_uart.a_uart_read_address_in_no_region_returns	[OFW-4.93 lv1 a:0x2F443C-0x2F4444]
 lv1.release_io_segment.kernel_call_site	[OFW-4.93 lv2_kernel a:0x800000000007CE34]
 lv1.release_io_segment.the_size_shift_of_i_o_address_space	`DMA_SEGMENTS_CAPTURE`
+lv1.repository.eeprom_flags.fself_byte	the EEPROM backup of the reference console, block 0x48C00, offset 0x06
+lv1.repository.eeprom_flags.hddcopy_byte	the EEPROM backup of the reference console, block 0x48C00, offset 0x42
 lv1.repository.eeprom_flags.hddcopy_failed_read	[OFW-4.93 lv1 a:0x4F4A88-0x4F4AA8]
 lv1.repository.eeprom_flags.hddcopy_kernel_read	[OFW-4.93 lv2_kernel a:0x8000000000050EC0-0x8000000000050EE4]
 lv1.repository.eeprom_flags.hddcopy_kernel_test	[OFW-4.93 lv2_kernel a:0x800000000026C904-0x800000000026C924]
@@ -4891,6 +4893,7 @@ lv1.repository.eeprom_flags.hddcopy_write_update	[OFW-4.93 lv1 a:0x4F552C-0x4F55
 lv1.repository.eeprom_flags.read_packet	[OFW-4.93 lv2_kernel a:0x8000000000220E34-0x8000000000220E40]
 lv1.repository.eeprom_flags.read_packet_copy	[OFW-4.93 lv2_kernel a:0x8000000000224DB8-0x8000000000224DD0]
 lv1.repository.eeprom_flags.read_packet_offsets	[OFW-4.93 lv1 a:0x4F2C30-0x4F2D5C]
+lv1.repository.eeprom_flags.recover_byte	the EEPROM backup of the reference console, block 0x48C00, offset 0x61
 lv1.repository.isolation_enable.activation_create	[OFW-4.93 lv1 a:0x44E8EC-0x44E950]
 lv1.repository.isolation_enable.activation_create	[OFW-4.93 lv1 a:0x464A04-0x464A38]
 lv1.repository.isolation_enable.activation_create	[OFW-4.93 lv1 a:0x46CC40-0x46CC44]
@@ -4914,6 +4917,7 @@ lv1.repository.product_mode.capability_check	[OFW-4.93 lv1 a:0x58B93C-0x58B974]
 lv1.repository.product_mode.capability_check	[OFW-4.93 lv1 a:0x597968-0x5979A0]
 lv1.repository.product_mode.console_node	`LIST_CAPTURE`
 lv1.repository.product_mode.console_value	`PRODUCT_MODE_CAPTURE`
+lv1.repository.product_mode.eeprom_backup_byte	the EEPROM backup of the reference console, block 0x48C00, offset 0x07
 lv1.repository.product_mode.eeprom_offset	[OFW-4.93 lv1 a:0x594DA0]
 lv1.repository.product_mode.eeprom_read	[OFW-4.93 lv1 a:0x57C91C-0x57C940]
 lv1.repository.product_mode.eeprom_read	[OFW-4.93 lv1 a:0x594DA4]
