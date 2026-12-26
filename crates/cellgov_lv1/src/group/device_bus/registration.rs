@@ -102,7 +102,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the blocks that hold the partition's DMA regions, in the order of lv1's list",
             source: Some(DMA_BLOCK_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(53),
         },
     ],
 };

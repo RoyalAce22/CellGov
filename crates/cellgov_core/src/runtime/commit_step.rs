@@ -197,7 +197,7 @@ impl Runtime {
         // so after one the commit fires no event and lands nothing.
         let refused = outcome.is_err();
         if result.yield_reason == YieldReason::Syscall && !refused {
-            let (due, timer_due) = self.fire_events_before_dispatch();
+            let (due, timer_due) = self.fire_events_due_by_commit();
             fired.0.extend(due);
             fired.1.extend(timer_due);
             // An event before the call can latch a run-stopping refusal.
@@ -349,7 +349,7 @@ impl Runtime {
     ) -> FiredEvents {
         let mut fired = FiredEvents::default();
         if self.stores_to_spu_area(space, effects) {
-            fired = self.fire_events_before_dispatch();
+            fired = self.fire_events_due_by_commit();
             if self.landed_refusal().is_some() {
                 return fired;
             }
@@ -359,13 +359,16 @@ impl Runtime {
     }
 
     /// Fires each event due by this commit's tick, and returns the fired
-    /// events. The commit calls it before it dispatches a system call, and
-    /// before it gives a store to an SPU behind an area.
+    /// events.
     ///
-    /// An event due before the commit's tick takes effect at its own tick,
-    /// so the dispatch sees its result. For example, a paused thread whose
-    /// decrementer deadline came first is running when the dispatch raises
-    /// its plug. The commit's writes already landed, so a waiter whose
+    /// The commit calls it in two cases:
+    /// - before it dispatches a system call or a hypercall;
+    /// - before it gives a store to the SPU behind an area.
+    ///
+    /// An event due by the commit's tick takes effect at its own tick, so
+    /// the call or the store sees its result. For example, a paused thread
+    /// whose decrementer deadline came first is running when the dispatch
+    /// raises its plug. The commit's writes already landed, so a waiter whose
     /// reservation they cleared resumes at this commit's tick. An SPE also
     /// takes, at this tick, a segment command that those writes queued.
     ///
@@ -373,7 +376,7 @@ impl Runtime {
     /// it. For a display event or the end of a flip timer, CellGov's
     /// hypervisor then refuses a GPU call that changes what the event reads or
     /// writes.
-    fn fire_events_before_dispatch(&mut self) -> FiredEvents {
+    fn fire_events_due_by_commit(&mut self) -> FiredEvents {
         self.wake_reservation_lost_waiters();
         self.registry.sync_clocks(self.time);
         self.find_segment_commands();

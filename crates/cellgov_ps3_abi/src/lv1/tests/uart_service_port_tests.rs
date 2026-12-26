@@ -53,12 +53,19 @@ fn each_service_buffer_is_both_buffer_sizes_of_the_captured_port() {
 
 #[test]
 fn no_service_port_row_exists_for_port_0_or_a_firmware_whose_lv1_is_not_read() {
-    // Linux takes port 0 as the default port of the AV settings
-    // (`arch/powerpc/platforms/ps3/device-init.c`), and no firmware image
-    // read confirms the port. AV commands start the audio outputs and
-    // enable their interrupts [OFW-4.93 lv1 a:0x4370D0-0x4372A8]
-    // [OFW-4.93 lv1 a:0x4363E4-0x436468]. An answer to them needs an audio
-    // device whose outputs run, and CellGov models only stopped outputs.
+    // The 4.93 AV manager holds the peer of port 0, which takes the AV
+    // commands. An answer to them needs an audio device whose outputs run, and
+    // CellGov models only stopped outputs.
+    // Facts: `hw.audio_output.output_start.av_port`,
+    // `hw.audio_output.output_start.av_port_buffer`,
+    // `hw.audio_output.output_start.av_port_number`,
+    // `hw.audio_output.output_start.av_port_object`,
+    // `hw.audio_output.output_start.av_port_path`,
+    // `hw.audio_output.output_start.empty_interrupts`,
+    // `hw.audio_output.output_start.mode_command`,
+    // `hw.audio_output.output_start.spdif_interrupt`,
+    // `hw.audio_output.output_start.start_command`,
+    // `hw.audio_output.output_start.three_wire_enable`.
     for (firmware, port) in [("4.93", 0), ("4.93", 1), ("4.92", 2), ("3.70", 10), ("", 2)] {
         assert_eq!(
             game_os_service_port(firmware, port),

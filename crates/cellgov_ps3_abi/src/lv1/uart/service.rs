@@ -1,4 +1,4 @@
-//! The two lv1 services that hold the peers of the GameOS kernel's
+//! The two lv1 services that answer the GameOS kernel's requests on its
 //! service ports: the dispatcher manager (port 10) and the system
 //! manager (port 2), with their request headers and their replies.
 
@@ -15,8 +15,8 @@ pub enum VirtualUartService {
     DispatcherManager,
 }
 
-/// A port of the GameOS partition's virtual UART that an lv1 service
-/// constructs at one firmware.
+/// A port of the GameOS partition's virtual UART that one of these
+/// services constructs at one firmware.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GameOsServicePort {
     /// The firmware version, such as `"4.93"`.
@@ -29,8 +29,8 @@ pub struct GameOsServicePort {
     pub buffer_bytes: u64,
 }
 
-/// The service ports for each firmware whose lv1 image shows them, by
-/// ascending port number.
+/// The ports of the system manager and the dispatcher manager for each
+/// firmware whose lv1 image shows them, by ascending port number.
 ///
 /// Each service gives process system call 0x10084 the port and the buffer
 /// size:
@@ -63,7 +63,15 @@ pub const GAME_OS_SERVICE_PORTS: &[GameOsServicePort] = &[
 ];
 
 /// The service port `port` at the firmware version `firmware`, or `None`
-/// when no lv1 image read shows a service that holds its peer.
+/// when [`GAME_OS_SERVICE_PORTS`] has no such row.
+///
+/// Port 0 has no row. The 4.93 AV manager holds its peer: it stores 0 as
+/// its port [OFW-4.93 lv1 a:0x4393B8-0x4393D4], and gives that port to
+/// process system call 0x10084 [OFW-4.93 lv1 a:0x438F8C-0x438F98]. CellGov
+/// answers no AV command.
+///
+/// Facts: `hw.audio_output.output_start.av_port_number`,
+/// `hw.audio_output.output_start.av_port_buffer`.
 pub fn game_os_service_port(firmware: &str, port: u64) -> Option<&'static GameOsServicePort> {
     GAME_OS_SERVICE_PORTS
         .iter()

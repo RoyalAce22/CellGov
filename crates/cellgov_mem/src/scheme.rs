@@ -10,7 +10,7 @@
 //! one, and stamps every pending surface with the new version.
 
 /// The tag that the checkpoint scheme id hashes.
-pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v52";
+pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v53";
 
 /// The version that [`CHECKPOINT_TAG`] ends with.
 pub const CHECKPOINT_VERSION: u32 = tag_version(CHECKPOINT_TAG);
@@ -115,12 +115,12 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
         name: "the frame index word and the tick of the start in each EHCI controller's register file",
         source: None,
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(53),
     },
     HashedSurface {
         name: "the frame number word and the tick of the start in each companion controller's register file",
         source: None,
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(53),
     },
     HashedSurface {
         name: "the wake order of each event flag",
@@ -165,22 +165,22 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
         name: "the mark of each queued transfer that came through its MFC's proxy command queue",
         source: Some(crate::lanes::source::DMA_QUEUE),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(53),
     },
     HashedSurface {
         name: "the mark of each refused command that came through its MFC's proxy command queue",
         source: Some(crate::lanes::source::MFC_INVALID_COMMAND),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(53),
     },
     HashedSurface {
         name: "the start of each physical SPU by a store, and the mark of each class whose interrupt the SPU sent",
         source: Some(crate::lanes::source::SPU_AREA),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(53),
     },
     HashedSurface {
         name: "the ordering of each refused command, and its stall behind another translation fault",
         source: Some(crate::lanes::source::MFC_INVALID_COMMAND),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(53),
     },
 ];
 

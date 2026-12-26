@@ -261,6 +261,6 @@
   "firmware": {
     "version": "2.76",
     "image_version": "0x0000000000007a73",
-    "pup_sha256": "03db91f3401de45271d406ff6abba97391f4721d1a7c3d3c9caf6294deffa1f3"
+    "pup_sha256": "db521e37c593dca358a0b93c029871890a4d101d7d0d216dbc516b74952f1c56"
   }
 }

@@ -527,7 +527,7 @@ impl std::fmt::Display for RequestId {
 }
 
 /// A case that CellGov does not model, which a call, a take, a device
-/// interrupt or a display event finds.
+/// interrupt, a display event or an interrupt of an SPU finds.
 ///
 /// Each of these refusals names `what`:
 ///
@@ -535,7 +535,8 @@ impl std::fmt::Display for RequestId {
 ///   [`HypercallRefusal::StorageCommand`] for `storage_send_device_command`;
 /// - for a take, [`HypercallRefusal::MediatedExternal`];
 /// - for a device interrupt's event, [`HypercallRefusal::DeviceInterrupt`];
-/// - for a display event, [`HypercallRefusal::DisplayEvent`].
+/// - for a display event, [`HypercallRefusal::DisplayEvent`];
+/// - for an interrupt of an SPU, [`HypercallRefusal::SpuInterrupt`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the model does not cover {what}")]
 pub(crate) struct UnmodelledError {

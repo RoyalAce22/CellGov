@@ -31,9 +31,9 @@ The families follow `cellgov_lv1::group`:
   and time;
 - the device bus, and the storage, GPU and network devices;
 - the logical SPEs (`cellgov_ps3_abi::lv1::spe`);
-- the virtual UART and the two lv1 services that hold the peers of the
-  kernel's service ports, the system manager (port 2) and the dispatcher
-  manager (port 10) (`cellgov_ps3_abi::lv1::uart`).
+- the virtual UART and the two lv1 services that answer the kernel's
+  requests, the system manager (port 2) and the dispatcher manager (port
+  10) (`cellgov_ps3_abi::lv1::uart`).
 
 The hypervisor also adds to each answer the external interrupts that
 the call causes, and tests a thread's take of a mediated external
@@ -64,7 +64,9 @@ and its state.
   and the handler refuses rather than reuse another version's value.
 - **Return slots.** lv1's hypercall vector zeroes the return slots
   before a handler runs. So an output register that the handler does
-  not write returns 0, and the answers keep that rule.
+  not write returns 0, and the answers keep that rule. After a call
+  that lv1 sends to a service, some registers hold data with no source,
+  and CellGov gives 0 in them.
 - **lv1's processes are not modelled.** The peers of the service ports
   run in lv1's own processes. CellGov holds their replies to the
   kernel's requests as captured facts, and models no event that a

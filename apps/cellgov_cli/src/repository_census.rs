@@ -487,6 +487,7 @@ const EMPTY_DEV_FLASH2_TEXT: &str =
 /// - the sector sources of the run;
 /// - the identity of its program segment service, or why it has none;
 /// - each program segment request that the service refused;
+/// - where the run entered its first process, and how far it ran;
 /// - that the `/dev_flash2` volume is empty and declared, if the run has it.
 fn emit(
     sink: &StderrSink,
@@ -557,10 +558,8 @@ fn flash_volumes(args: &RepositoryCensusArgs) -> Result<KernelServices, Reposito
     Ok(services)
 }
 
-/// Writes the lines of [`emit`] for `boot` to `out`. `no_segments` says why the boot has no
-/// program segment service.
-///
-/// The line of [`progress_text`] follows them.
+/// Writes the lines of [`emit`] for `boot` to `out`, without the line about the `/dev_flash2`
+/// volume. `no_segments` says why the boot has no program segment service.
 ///
 /// # Errors
 ///

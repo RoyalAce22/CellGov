@@ -22,13 +22,14 @@ eight-step deterministic loop:
    the remaining per-effect updates (mailboxes, signals, DMA
    enqueue, reservations, wakes, block transitions, RSX flip
    requests) in emission order.
-6. If the yield reason was `Syscall`, fire the events due by the
-   commit's tick, then dispatch the unit's syscall through `Lv2Host`,
-   or its hypercall through CellGov's hypervisor in `cellgov_lv1`.
-7. Advance the commit epoch, then fire the due events: DMA
-   completions, timer wakes, steps of a program segment request,
-   display events and the disk's completions. Settle a finished unit,
-   and run the RSX FIFO advance pass.
+6. If the batch stores to the area of a physical SPU (its local store
+   or its registers), or if the yield reason was `Syscall`, fire the
+   events due by the commit's tick. Then give the stores to the SPU, and
+   dispatch the unit's syscall through `Lv2Host`, or its hypercall
+   through CellGov's hypervisor in `cellgov_lv1`.
+7. Advance the commit epoch, then fire the due events in the order that
+   the **Event order** invariant gives. Settle a finished unit, and run
+   the RSX FIFO advance pass.
 8. Emit the batch's commit trace records and notify the scheduler
    of the yield with whether other units woke and whether the
    source still holds an lwmutex.
@@ -38,19 +39,19 @@ The loop with its fault and fast-path exits:
 ```mermaid
 flowchart TD
   sel["1. scheduler selects a runnable unit"] --> allb{"every unit Blocked?"}
-  allb -->|"yes, a wake source is pending"| warp["time-warp to the next DMA / timer / segment / display / disk event and fire it"] --> sel
+  allb -->|"yes, a wake source is pending"| warp["time-warp to the tick of the next DMA / segment / display / disk / timer event and fire the due events in order"] --> sel
   allb -->|"yes, none pending"| stall["StepError::AllBlocked"]
   allb -->|no| budget["2. grant Budget"] --> run["3. run_until_yield, effects into the Vec"]
   run --> fault{"fault?"}
   fault -->|yes| discard["batch discarded: snapshot restored, unit Faulted"] --> sel
-  fault -->|no| triv{"trivial step? (no effects, no syscall, no DMA, no timer wake, no RSX work, no segment, display or disk event due)"}
+  fault -->|no| triv{"trivial step? (no effects, no syscall, no DMA, no timer wake, no RSX work, no segment, display or disk event due, unit is no SPU with a problem-state window)"}
   triv -->|yes| fast["advance epoch + notify_yielded only"] --> sel
   triv -->|no| val["4. validate effects, stage SharedWriteIntent"]
   val -->|rejected| discard
   val -->|ok| drain["5. drain staging atomically, apply effects in emission order"]
-  drain --> sc{"yield reason Syscall?"}
-  sc -->|yes| lv2["6. fire due events; Lv2Host or hypervisor dispatch"] --> epoch
-  sc -->|no| epoch["7. advance epoch; fire due DMA completions, timer wakes, segment request steps, display events and disk completions; settle finished unit; RSX advance"]
+  drain --> sc{"store to an SPU's area, or yield reason Syscall?"}
+  sc -->|yes| lv2["6. fire due events; stores reach the SPU; Lv2Host or hypervisor dispatch of a syscall"] --> epoch
+  sc -->|no| epoch["7. advance epoch; fire due events in order: DMA completions, external interrupts, look for a segment command, timer wakes; settle finished unit; RSX advance"]
   epoch --> rec["8. emit commit records, notify scheduler"] --> sel
 ```
 
@@ -69,7 +70,9 @@ of its console progress per guest millisecond.
   `Effect` packets in its batch. The runtime itself lands writes that
   belong to no unit's step (a DMA completion, a step of a program
   segment request, a display event, a disk completion, the RSX advance
-  pass) as host writes, and traces each one.
+  pass) as host writes, and traces each one. It shows the local store
+  and the registers of an SPU in the SPU's problem-state window the
+  same way.
 - **Batch atomicity.** Steps 4-5 are atomic. A fault, or a validation
   rejection in step 4, discards the whole batch: the unit faults and
   the rest of the system sees nothing it tried to do. A refused batch
@@ -92,7 +95,23 @@ of its console progress per guest millisecond.
   its issuer's clock. It fires once no runnable unit's clock is below
   its tick, in tick order, and a unit it wakes resumes at its tick. So
   the event applies before any step that starts at or after its tick,
-  and after every step that starts before it.
+  and after every step that starts before it. The events of one tick
+  fire in this order:
+  1. the DMA completions;
+  2. the external interrupts: the step of a program segment request,
+     then the end of a flip timer or the display event, then the
+     completion of a disk request;
+  3. the timer wakes, after every event of item 2 at that tick.
+
+  Before the timer wakes, the runtime looks for the next segment command
+  of an SPE that waits for one, because a transfer or a sector can queue
+  it. lv1 drains its external interrupts before it tests the
+  decrementer. CellGov chose the other parts of the order.
+- **Stores to an SPU's area.** A store to the area of a physical SPU
+  takes effect after every event that the commit fires up to its own
+  tick, that tick included, as a system call does. If such an event
+  stops the run, the store reaches no SPU and the runtime dispatches no
+  call.
 - **Liveness is visible.** When every unit is `Blocked`, the runtime
   warps time to the next pending wake source. It returns
   `StepError::AllBlocked` when no wake source remains, or when only
@@ -159,8 +178,9 @@ The trace record variants in `cellgov_trace::TraceRecord`:
 - `HypercallEntered` (unit, number, arguments, pc, PPE thread,
   disposition, guest time), emitted before CellGov's hypervisor
   answers, and its counterpart `HypercallReturned` (unit, status,
-  output registers, guest time), emitted when the runtime stores
-  the answer for the unit's next step;
+  output registers, whether no per-number cost timed the call, guest
+  time), emitted when the runtime stores the answer for the unit's
+  next step;
 - `HypervisorConsole` (unit, console id, bytes), one per send to
   CellGov's logical console;
 - one locator for reads of the reserved-zero RSX / SPU ranges,
@@ -176,9 +196,10 @@ The trace record variants in `cellgov_trace::TraceRecord`:
   stored-to code line before the instruction-modification sequence
   completed for that unit; see
   [synchronization](synchronization.md);
-- `InterruptDelivered` (unit, vector, SRR0, guest time), one per step
-  that ends with a PPU thread taking a PPE interrupt at its vector.
-  Only a thread with supervisor registers takes one.
+- `InterruptDelivered` (unit, vector, SRR0, SRR1, PPE hardware
+  thread, guest time), one per step that ends with a PPU thread taking
+  a PPE interrupt at its vector. Only a thread with supervisor
+  registers takes one.
 
 ### Trace gating
 

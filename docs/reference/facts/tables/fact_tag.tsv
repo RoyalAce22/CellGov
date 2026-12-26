@@ -220,6 +220,18 @@ hw.audio_output.interrupt.outlet	topic:hw.audio_output.interrupt
 hw.audio_output.interrupt.outlet	unit:audio_output
 hw.audio_output.output_start.av_port	topic:hw.audio_output.output_start
 hw.audio_output.output_start.av_port	unit:audio_output
+hw.audio_output.output_start.av_port_buffer	image:lv1
+hw.audio_output.output_start.av_port_buffer	topic:hw.audio_output.output_start
+hw.audio_output.output_start.av_port_buffer	unit:audio_output
+hw.audio_output.output_start.av_port_number	image:lv1
+hw.audio_output.output_start.av_port_number	topic:hw.audio_output.output_start
+hw.audio_output.output_start.av_port_number	unit:audio_output
+hw.audio_output.output_start.av_port_object	image:lv1
+hw.audio_output.output_start.av_port_object	topic:hw.audio_output.output_start
+hw.audio_output.output_start.av_port_object	unit:audio_output
+hw.audio_output.output_start.av_port_path	image:lv1
+hw.audio_output.output_start.av_port_path	topic:hw.audio_output.output_start
+hw.audio_output.output_start.av_port_path	unit:audio_output
 hw.audio_output.output_start.clock_divider	image:lv1
 hw.audio_output.output_start.clock_divider	topic:hw.audio_output.output_start
 hw.audio_output.output_start.clock_divider	unit:audio_output
@@ -235,6 +247,9 @@ hw.audio_output.output_start.mode_command	unit:audio_output
 hw.audio_output.output_start.running_wait	image:lv1
 hw.audio_output.output_start.running_wait	topic:hw.audio_output.output_start
 hw.audio_output.output_start.running_wait	unit:audio_output
+hw.audio_output.output_start.spdif_interrupt	image:lv1
+hw.audio_output.output_start.spdif_interrupt	topic:hw.audio_output.output_start
+hw.audio_output.output_start.spdif_interrupt	unit:audio_output
 hw.audio_output.output_start.start_command	image:lv1
 hw.audio_output.output_start.start_command	topic:hw.audio_output.output_start
 hw.audio_output.output_start.start_command	unit:audio_output
@@ -3520,6 +3535,9 @@ lv1.device_bus.dma_block_search.8	topic:lv1.device_bus.dma_block_search
 lv1.device_bus.dma_block_search.9	image:lv1
 lv1.device_bus.dma_block_search.9	topic:lv1.device_bus
 lv1.device_bus.dma_block_search.9	topic:lv1.device_bus.dma_block_search
+lv1.device_bus.dma_block_search.next_block	image:lv1
+lv1.device_bus.dma_block_search.next_block	topic:lv1.device_bus
+lv1.device_bus.dma_block_search.next_block	topic:lv1.device_bus.dma_block_search
 lv1.device_bus.dma_bus_address.1	image:lv1
 lv1.device_bus.dma_bus_address.1	topic:lv1.device_bus
 lv1.device_bus.dma_bus_address.1	topic:lv1.device_bus.dma_bus_address
@@ -15924,6 +15942,8 @@ lv2.fat.format.total_sectors	image:lv2_kernel
 lv2.fat.format.total_sectors	topic:lv2.fat.format
 lv2.fat.format.total_sectors_16	image:lv2_kernel
 lv2.fat.format.total_sectors_16	topic:lv2.fat.format
+lv2.fat.mount.block_device_region	image:lv2_kernel
+lv2.fat.mount.block_device_region	topic:lv2.fat.mount
 lv2.fat.mount.cluster_count	image:lv2_kernel
 lv2.fat.mount.cluster_count	topic:lv2.fat.mount
 lv2.fat.mount.device_number	image:lv2_kernel

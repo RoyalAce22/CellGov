@@ -4,16 +4,15 @@
 //! The reference console's registration of the flash device gives each
 //! size.
 //!
-//! Facts: `lv2.fat.mount.flash_device_digit`, `lv2.fat.mount.flash_device_id`,
+//! Facts: `lv2.fat.mount.block_device_region`,
+//! `lv2.fat.mount.flash_device_digit`, `lv2.fat.mount.flash_device_id`,
 //! `lv2.fat.mount.flash2_device`, `lv2.fat.mount.flash3_device`.
 
 /// The region of the flash device that the shell mounts as `/dev_flash2`.
 ///
 /// The shell gives the kernel the device name `CELL_FS_IOS:BUILTIN_FLASH`
-/// and the number 2. The number plus 1 goes to the bits 32 to 39 of the
-/// device id [OFW-4.93 lv2_kernel a:0x80000000002A28A4-0x80000000002A28D4],
-/// and CellGov's run of the 4.93 kernel then reads the boot sector from this
-/// region.
+/// and the number 2. The region is the number plus 1
+/// [OFW-4.93 lv2_kernel a:0x80000000002A28A4-0x80000000002A28D4].
 pub const DEV_FLASH2_REGION: u64 = 3;
 
 /// The sectors of [`DEV_FLASH2_REGION`] at firmware 4.93.

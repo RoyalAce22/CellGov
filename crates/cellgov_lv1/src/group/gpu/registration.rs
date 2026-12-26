@@ -134,6 +134,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(GPU_DISPLAY_FREQUENCY_SOURCE),
             stamp: Stamp::Version(52),
         },
+        HashedSurface {
+            name: "the words of the audio device's register file",
+            source: None,
+            stamp: Stamp::Version(53),
+        },
     ],
 };
 

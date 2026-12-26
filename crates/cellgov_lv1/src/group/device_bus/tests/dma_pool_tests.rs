@@ -51,29 +51,20 @@ struct Case {
 /// pages at 0xC0000000, 0xC0080000 and 0xC0800000 (one block), 8 MB of
 /// 1 MB pages at 0xD0000000 and 64 KB of 4 KB pages at 0xE0000000. The
 /// blocks take segments 0x44, 0x45 and 0x46 of the range 0x44 to 0x47.
-/// The block sizes, 32 MB, 256 MB and 8 MB, are 128 times the larger of
-/// the head region's size and page size, at most 256 MB, as the
-/// allocators' word 0x80 at +48 of the capture `lv1_device_dma_entries`
-/// and the block sizes of `lv1_device_dma_segments` give.
+/// The block sizes are 32 MB, 256 MB and 8 MB.
 ///
-/// Each expected address follows lv1's search of the partition's blocks:
-/// it starts at the end of the head entry
-/// [OFW-4.93 lv1 a:0x22AD74-0x22ADC0], tries the gap after each later
-/// entry [OFW-4.93 lv1 a:0x22ADC4-0x22AE34] and makes a new block of the
-/// first free segment of the range when no block fits
-/// [OFW-4.93 lv1 a:0x22B0B8-0x22B0E8] [OFW-4.93 lv1 a:0x2D9634-0x2D96A8].
-/// A free of a block's last region gives its segment back
-/// [OFW-4.93 lv1 a:0x22AC18-0x22AC3C]. A segment's bus address is the
-/// segment's address minus the pool base plus 0x8000_0000.
+/// Each expected address follows lv1's search of the partition's blocks.
 ///
-/// The search takes the first block that fits, in the order of the list
-/// [OFW-4.93 lv1 a:0x22AD1C-0x22AD50] [OFW-4.93 lv1 a:0x22AE58-0x22AE60].
-/// When a block has no room, the search goes on to the next one
-/// [OFW-4.93 lv1 a:0x22AE38-0x22AE44] [OFW-4.93 lv1 a:0x22AFF4-0x22B004].
-/// A new block goes to the tail of the list
-/// [OFW-4.93 lv1 a:0x22B268-0x22B278]. A block that still holds a region
-/// after a free keeps its size [OFW-4.93 lv1 a:0x22AB28-0x22AB88]
-/// [OFW-4.93 lv1 a:0x22AB8C-0x22ABB8].
+/// Facts: `topic:lv1.device_bus.a_new_dma_block`,
+/// `topic:lv1.device_bus.dma_block_list`,
+/// `topic:lv1.device_bus.dma_block_search`,
+/// `topic:lv1.device_bus.i_o_segments_of_the_dma_region_allocators`,
+/// `lv1.device_bus.captured_dma_allocator_scale_word`,
+/// `lv1.device_bus.captured_dma_head_sizing`,
+/// `lv1.device_bus.captured_shift16_dma_offsets`,
+/// `lv1.device_bus.dma_region_pool.12`,
+/// `lv1.device_bus.emptied_block_range_arguments`,
+/// `lv1.device_bus.segment_give_back_of_the_close_entry.5`.
 const CASES: &[Case] = &[
     Case {
         name: "a block made again in a lower segment comes after the older block",
