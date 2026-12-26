@@ -19,7 +19,7 @@ use cellgov_core::{
 use cellgov_effects::FaultKind;
 use cellgov_exec::ExecutionStepResult;
 use cellgov_mem::{GuestMemory, MemError, PageSize, Region, RegionAccess};
-use cellgov_ppu::FAULT_UNMODELLED_STORAGE;
+use cellgov_ppu::{translate_mfc_address, FAULT_UNMODELLED_STORAGE};
 use cellgov_ps3_abi::hw::spu_privilege_1::spu_privilege_1_area;
 use cellgov_ps3_abi::lv1::spe::area::boot_spes;
 use cellgov_ps3_abi::lv1::spe::{enable_logical_spe_handler, LOGICAL_SPE_AREA_SIZE};
@@ -131,7 +131,7 @@ pub(super) fn declare_spe_areas(mem: &mut GuestMemory, firmware: &str) -> Result
 pub(super) fn open_spe_areas(rt: &mut Runtime, firmware: &str) -> Result<(), SpuAreaError> {
     bases(firmware).try_for_each(|(spu, at)| {
         let unit = rt.register_unit_with(SpuExecutionUnit::new);
-        rt.open_spu_area(spu, at, unit)
+        rt.open_spu_area(spu, at, unit, translate_mfc_address)
     })
 }
 

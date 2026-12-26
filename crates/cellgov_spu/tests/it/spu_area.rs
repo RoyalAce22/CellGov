@@ -15,7 +15,8 @@ use cellgov_core::{
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
+    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, MfcAccess, MfcPage,
+    MfcTranslationError, MfcTranslationRegisters, UnitStatus, YieldReason,
 };
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region, RegionAccess};
 use cellgov_spu::state::SignalNotifyMode;
@@ -108,8 +109,18 @@ pub(crate) fn runtime(effects: Vec<Effect>) -> (Runtime, UnitId) {
         steps: Cell::new(0),
     });
     let spu = rt.register_unit_with(SpuExecutionUnit::new);
-    rt.open_spu_area(0, at(AREA), spu).unwrap();
+    rt.open_spu_area(0, at(AREA), spu, no_segment).unwrap();
     (rt, spu)
+}
+
+/// The translation of an MFC whose SLB holds no entry.
+fn no_segment(
+    _: &MfcTranslationRegisters,
+    _: &GuestMemory,
+    ea: u64,
+    _: MfcAccess,
+) -> Result<MfcPage, MfcTranslationError> {
+    Err(MfcTranslationError::Segment { ea })
 }
 
 fn at(area: u64) -> SpuAreaBases {
@@ -476,7 +487,7 @@ fn a_restore_takes_back_the_written_bytes() {
 fn a_second_area_for_a_physical_spu_is_refused() {
     let (mut rt, _) = runtime(Vec::new());
     let other = rt.register_unit_with(SpuExecutionUnit::new);
-    let refusal = rt.open_spu_area(0, at(AREA + 0x8_0000), other);
+    let refusal = rt.open_spu_area(0, at(AREA + 0x8_0000), other, no_segment);
     assert!(
         matches!(refusal, Err(SpuAreaError::Opened { spu: 0 })),
         "{refusal:?}"

@@ -21,6 +21,7 @@ use crate::instruction::PpuInstruction;
 use crate::mmu::{
     no_access_page, translate_entry, Access, EntryHit, PtegHalf, Translation, PTEG_HALF_BYTES,
 };
+use crate::supervisor::SupervisorState;
 use crate::timing::Tail;
 
 #[cfg(test)]
@@ -135,13 +136,13 @@ pub(in crate::unit) enum RefillStop {
 }
 
 /// What one table search gives.
-struct TableSearch {
+pub(super) struct TableSearch {
     /// The translation, or the interrupt or stop the access takes.
-    result: Result<Translation, PpuFault>,
+    pub(super) result: Result<Translation, PpuFault>,
     /// The page table entry groups the search read.
     read: Vec<ByteRange>,
     /// The entry the search matched.
-    entry: Option<EntryHit>,
+    pub(super) entry: Option<EntryHit>,
 }
 
 /// Whether `e` publishes a store.
@@ -216,6 +217,54 @@ fn unread_half_fault(mem: &GuestMemory, addr: u64, half: PtegHalf) -> PpuFault {
         .map_or(PpuFault::Checkstop, |(ra, _)| PpuFault::DeviceOwnedTable {
             ra,
         })
+}
+
+/// The table search of `ea` for `access` with the supervisor registers
+/// `sup`.
+///
+/// The search reads each half of a group with the bytes of `writes` over
+/// it ([`PtegHalf`]). It records the whole group as read when it reads
+/// either half.
+///
+/// # Errors
+///
+/// Returns one of these for the first half that the search cannot read:
+/// - [`PpuFault::DeviceOwnedTable`] when a device owns a byte of the
+///   half's entries;
+/// - the checkstop when no storage holds the half's entries.
+pub(super) fn search_table(
+    sup: &SupervisorState,
+    mem: &GuestMemory,
+    writes: &[(ByteRange, u8)],
+    ea: u64,
+    access: Access,
+) -> Result<TableSearch, PpuFault> {
+    // The table search reads its group halves from storage. A half no
+    // storage holds is an access to nonexistent storage. The PPE reads
+    // a half that holds a device-owned byte, but its value is unknown.
+    let unread = std::cell::Cell::new(None);
+    let read = std::cell::RefCell::new(Vec::with_capacity(2));
+    let (result, entry) = translate_entry(ea, access, sup, |addr, half| {
+        let Some(entries) = read_pteg_half(mem, addr, half, writes) else {
+            unread.set(unread.take().or(Some(unread_half_fault(mem, addr, half))));
+            return None;
+        };
+        let mut read = read.borrow_mut();
+        if let Some(group) = ByteRange::new(GuestAddr::new(addr), PTEG_BYTES as u64)
+            .filter(|group| !read.contains(group))
+        {
+            read.push(group);
+        }
+        Some(entries)
+    });
+    if let Some(fault) = unread.take() {
+        return Err(fault);
+    }
+    Ok(TableSearch {
+        result,
+        read: read.into_inner(),
+        entry,
+    })
 }
 
 /// Whether a misaligned caching-inhibited store takes its alignment
@@ -997,20 +1046,12 @@ impl PpuExecutionUnit {
         out
     }
 
-    /// The table search of `ea` for `access`. The unit keeps nothing of
-    /// it.
-    ///
-    /// The search reads each half of a group with the bytes of `writes`
-    /// over it ([`PtegHalf`]). It records the whole group as read when it
-    /// reads either half.
+    /// [`search_table`] with the thread's supervisor registers. The unit
+    /// keeps nothing of the search.
     ///
     /// # Errors
     ///
-    /// Returns one of these for the first half that the search cannot
-    /// read:
-    /// - [`PpuFault::DeviceOwnedTable`] when a device owns a byte of the
-    ///   half's entries;
-    /// - the checkstop when no storage holds the half's entries.
+    /// Returns the refusals of [`search_table`].
     fn search_table(
         &self,
         mem: &GuestMemory,
@@ -1023,32 +1064,7 @@ impl PpuExecutionUnit {
                 "a translation refill on a thread that does not translate",
             ));
         };
-        // The table search reads its group halves from storage. A half no
-        // storage holds is an access to nonexistent storage. The PPE reads
-        // a half that holds a device-owned byte, but its value is unknown.
-        let unread = std::cell::Cell::new(None);
-        let read = std::cell::RefCell::new(Vec::with_capacity(2));
-        let (result, entry) = translate_entry(ea, access, sup, |addr, half| {
-            let Some(entries) = read_pteg_half(mem, addr, half, writes) else {
-                unread.set(unread.take().or(Some(unread_half_fault(mem, addr, half))));
-                return None;
-            };
-            let mut read = read.borrow_mut();
-            if let Some(group) = ByteRange::new(GuestAddr::new(addr), PTEG_BYTES as u64)
-                .filter(|group| !read.contains(group))
-            {
-                read.push(group);
-            }
-            Some(entries)
-        });
-        if let Some(fault) = unread.take() {
-            return Err(fault);
-        }
-        Ok(TableSearch {
-            result,
-            read: read.into_inner(),
-            entry,
-        })
+        search_table(sup, mem, writes, ea, access)
     }
 
     /// Translate `ea` for `access` and keep the translation, and the

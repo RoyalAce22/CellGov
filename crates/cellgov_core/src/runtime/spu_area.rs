@@ -7,12 +7,12 @@
 //! registers of the area. [`Runtime::refused_spu_area_access`] names each
 //! access that the model does not answer.
 //!
-//! The registers that reach the SPU's channels are in `spu_channels`, and
-//! the registers that only the hypervisor accesses are in
-//! `spu_privilege_1`.
+//! Three modules hold other parts of an area:
+//! - `spu_channels`: the registers that reach the SPU's channels;
+//! - `spu_slb`: the registers of the SLB, and the translation of the MFC;
+//! - `spu_privilege_1`: the registers that only the hypervisor accesses.
 //!
-//! The unit does not run. The model refuses a start request, because the MFC
-//! of the unit does not translate the addresses of its commands.
+//! The unit does not run, and the model refuses a start request.
 //!
 //! Facts: `topic:hw.spu.area_registers`, `topic:hw.spu.area_reset`,
 //! `topic:hw.spu.area_start`.
@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{ProblemStateError, SignalNotifier};
+use cellgov_exec::{MfcTranslator, ProblemStateError, SignalNotifier};
 use cellgov_mem::lanes::{self, source, LaneValue, ObjectLanes};
 use cellgov_mem::{ByteRange, GuestAddr, MemError};
 use cellgov_ps3_abi::hw::spu::{
@@ -34,6 +34,10 @@ use cellgov_ps3_abi::hw::spu_area::{
     MFC_CNTL_SC, MFC_CNTL_SM, MFC_CNTL_SS, SPU_CFG_OFFSET, SPU_CFG_READ_BITS, SPU_CHNL_CNT_OFFSET,
     SPU_CHNL_DATA_OFFSET, SPU_CHNL_INDEX_OFFSET,
 };
+use cellgov_ps3_abi::hw::spu_slb::{
+    SLB_ESID_OFFSET, SLB_INDEX_OFFSET, SLB_INVALIDATE_ALL_OFFSET, SLB_INVALIDATE_ENTRY_OFFSET,
+    SLB_VSID_OFFSET,
+};
 use cellgov_ps3_abi::lv1::spe::{
     LOGICAL_SPE_AREA_SIZE, LOGICAL_SPE_PRIV2_OFFSET, LOGICAL_SPE_PROBLEM_OFFSET,
 };
@@ -44,6 +48,7 @@ use cellgov_trace::HostWriter;
 use super::spaces::AddressSpaceId;
 use super::spu_channels::{ChannelAccess, ChannelHalf, CHANNEL_NUMBER_BITS};
 use super::spu_privilege_1::InterruptStatus;
+use super::spu_slb::{MfcSlb, SlbRegister};
 use super::{Runtime, RuntimeStep};
 
 /// The label of each window of an area.
@@ -69,6 +74,7 @@ enum Register {
     Status,
     Npc,
     Signal(SignalNotifier),
+    Slb(SlbRegister),
     MfcControl,
     ChannelIndex,
     Channel(ChannelHalf),
@@ -77,7 +83,7 @@ enum Register {
 
 /// Each register with its offset in the area and its size in bytes, in order
 /// of offset.
-const REGISTERS: [(Register, u64, u64); 12] = [
+const REGISTERS: [(Register, u64, u64); 17] = [
     (Register::InMbox, problem(SPU_IN_MBOX_OFFSET), 4),
     (Register::MboxStat, problem(SPU_MBOX_STAT_OFFSET), 4),
     (Register::RunCntl, problem(SPU_RUN_CNTL_OFFSET), 4),
@@ -93,6 +99,11 @@ const REGISTERS: [(Register, u64, u64); 12] = [
         problem(SPU_SIG_NOTIFY_2_OFFSET),
         4,
     ),
+    slb_register(SlbRegister::Index, SLB_INDEX_OFFSET),
+    slb_register(SlbRegister::Esid, SLB_ESID_OFFSET),
+    slb_register(SlbRegister::Vsid, SLB_VSID_OFFSET),
+    slb_register(SlbRegister::InvalidateEntry, SLB_INVALIDATE_ENTRY_OFFSET),
+    slb_register(SlbRegister::InvalidateAll, SLB_INVALIDATE_ALL_OFFSET),
     (
         Register::MfcControl,
         LOGICAL_SPE_PRIV2_OFFSET + MFC_CNTL_OFFSET,
@@ -123,6 +134,15 @@ const REGISTERS: [(Register, u64, u64); 12] = [
 /// The offset in the area of the problem state register at `offset`.
 const fn problem(offset: u32) -> u64 {
     LOGICAL_SPE_PROBLEM_OFFSET + offset as u64
+}
+
+/// The row of the SLB register at `offset` of the privilege 2 area.
+const fn slb_register(register: SlbRegister, offset: u64) -> (Register, u64, u64) {
+    (
+        Register::Slb(register),
+        LOGICAL_SPE_PRIV2_OFFSET + offset,
+        8,
+    )
 }
 
 /// The parts of an area that the model answers, as offset and size, in order
@@ -224,6 +244,10 @@ pub enum SpuAreaRefusal {
         /// The word of the store.
         value: u32,
     },
+    /// A store to `SLB_Invalidate_Entry` names the segment of a valid entry
+    /// and not its class. No source gives the effect.
+    #[error("no source gives an SLB invalidate that names an entry's segment and another class")]
+    SlbClass,
     /// The access takes a reservation or depends on one.
     #[error("CellGov does not model a reservation on an SPU's area")]
     Reservation,
@@ -320,10 +344,14 @@ impl WrittenBytes {
 }
 
 /// One SPU's area.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub(super) struct SpuArea {
     pub(super) at: SpuAreaBases,
     pub(super) unit: UnitId,
+    /// The page table search for the addresses of the MFC. It is the same
+    /// function for each run, so the state hash leaves it out.
+    pub(super) translate: MfcTranslator,
+    pub(super) slb: MfcSlb,
     pub(super) interrupts: InterruptStatus,
     /// The word of `MFC_DSISR`. lv1's reset leaves 0
     /// [OFW-4.93 lv1 a:0x3AFA44].
@@ -336,7 +364,7 @@ pub(super) struct SpuArea {
     /// A logical SPE held the SPU at an earlier commit.
     held: bool,
     /// lv1 took the SPU back after that.
-    released: bool,
+    pub(super) released: bool,
 }
 
 impl LaneValue for SpuArea {
@@ -366,6 +394,11 @@ impl LaneValue for SpuArea {
         lanes.lane(7, 2, u64::from(self.channels.data));
         lanes.lane(7, 3, u64::from(self.channels.past_oldest));
         lanes.lane(8, 0, self.mfc_dsisr);
+        lanes.lane(9, 0, u64::from(self.slb.index));
+        for (slot, entry) in (0..).zip(self.slb.entries) {
+            lanes.lane(10, slot, entry.esid);
+            lanes.lane(11, slot, entry.vsid);
+        }
     }
 }
 
@@ -429,6 +462,7 @@ fn check_store(register: Register, value: u64) -> Result<(), SpuAreaRefusal> {
         Register::RunCntl => 0,
         Register::InMbox | Register::Signal(_) => u64::MAX,
         Register::Npc => NPC_BITS,
+        Register::Slb(register) => register.store_bits(),
         Register::MfcControl => MFC_CNTL_STORE_BITS,
         Register::ChannelIndex => CHANNEL_NUMBER_BITS,
         // The caller checks the word against the selected channel.
@@ -445,7 +479,8 @@ impl Runtime {
     /// Stop the new SPU `unit`, and put it behind the area of physical SPU
     /// `spu` at the real addresses `at`.
     ///
-    /// The area starts in the state that lv1's reset leaves.
+    /// The area starts in the state that lv1's reset leaves. `translate`
+    /// gives the pages of the MFC's effective addresses.
     ///
     /// # Errors
     ///
@@ -456,6 +491,7 @@ impl Runtime {
         spu: u64,
         at: SpuAreaBases,
         unit: UnitId,
+        translate: MfcTranslator,
     ) -> Result<(), SpuAreaError> {
         if self.spu_areas.0.contains_key(&spu) {
             return Err(SpuAreaError::Opened { spu });
@@ -478,6 +514,8 @@ impl Runtime {
         let area = SpuArea {
             at,
             unit,
+            translate,
+            slb: MfcSlb::default(),
             interrupts: InterruptStatus::default(),
             mfc_dsisr: 0,
             written: WrittenBytes::default(),
@@ -561,6 +599,11 @@ impl Runtime {
             self.check_spu_channel(area, half, store.map(word_of))
                 .map_err(|refusal| (offset, refusal))?;
         }
+        if let (Register::Slb(register), Some(bytes)) = (register, store) {
+            area.slb
+                .check_store(register, word_of(bytes))
+                .map_err(|refusal| (offset, refusal))?;
+        }
         if let Some(bytes) = store {
             return check_store(register, word_of(bytes)).map_err(|refusal| (offset, refusal));
         }
@@ -599,6 +642,7 @@ impl Runtime {
                 let free = SPU_IN_MBOX_DEPTH.saturating_sub(queued as u32);
                 (u64::from(free) << 8, u64::MAX)
             }
+            Register::Slb(register) => (area.slb.load(register)?, u64::MAX),
             Register::MfcControl => area.mfc.load(),
             Register::ChannelIndex => (u64::from(area.channels.index), u64::MAX),
             Register::Channel(half) => self.load_spu_channel(area, half),
@@ -702,6 +746,11 @@ impl Runtime {
                 }
             }
             Ok(Register::Channel(half)) => self.land_spu_channel_store(spu, half, value as u32)?,
+            Ok(Register::Slb(register)) => {
+                if let Some(area) = self.spu_areas.0.get_mut(&spu) {
+                    area.slb.store(register, value);
+                }
+            }
             Ok(Register::MfcControl) => {
                 if let Some(area) = self.spu_areas.0.get_mut(&spu) {
                     area.mfc = area.mfc.stored(value);

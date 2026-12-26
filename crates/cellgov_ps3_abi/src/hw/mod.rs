@@ -26,3 +26,4 @@ pub mod spu_isa;
 pub mod spu_issue;
 pub mod spu_mfc;
 pub mod spu_privilege_1;
+pub mod spu_slb;

@@ -59,4 +59,4 @@ pub use fault_codes::{
     FAULT_VXU_UNAVAILABLE,
 };
 pub use tap::PpuTap;
-pub use unit::{PpuExecutionUnit, PpuSnapshot};
+pub use unit::{translate_mfc_address, PpuExecutionUnit, PpuSnapshot};

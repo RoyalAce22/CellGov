@@ -142,6 +142,11 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         source: Some(crate::lanes::source::SPU_AREA),
         stamp: Stamp::Pending,
     },
+    HashedSurface {
+        name: "the SLB entries and the SLB index of each physical SPU",
+        source: Some(crate::lanes::source::SPU_AREA),
+        stamp: Stamp::Pending,
+    },
 ];
 
 /// The decimal number at the end of `tag`, or 0 when `tag` ends with no

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use cellgov_core::SpuAreaRefusal;
+use cellgov_core::{Runtime, SpuAreaRefusal};
 use cellgov_lv1::{EventReceivePort, InterruptChange};
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, SLB_VALID};
 use cellgov_ps3_abi::lv1::call::{
@@ -18,7 +18,7 @@ use super::page_table::{
     hypercall, li, lis, mr, ori, oris, send_r8, vas_id, ESID_EA, STOP_CALL, VSID,
 };
 use super::*;
-use crate::kernel::from_entry::{run_started_kernel, start_kernel};
+use crate::kernel::from_entry::{run_started_kernel, start_kernel, Threads};
 use crate::kernel::{KernelRun, SpeAreaAccess, SpeAreaCause};
 
 /// The physical SPU of each test, and the real address of its area.
@@ -29,13 +29,14 @@ const AREA: u64 = 0x200_0008_0000;
 const TYPE_0_SC: u64 = 0x8000_0000_0003_56DC;
 
 /// The pages of the area that the program maps, by offset in the area. Page
-/// n of the list is at page n + 1 of the segment, and register 20 + n holds
-/// its effective address.
-const PAGES: [u32; 4] = [0, 0x4_4000, 0x6_3000, 0x6_4000];
-const LS: u32 = 20;
-const PROBLEM: u32 = 21;
-const MFC: u32 = 22;
-const CONTROL: u32 = 23;
+/// n of the list is at page n + 1 of the segment, and register [`LS`] + n
+/// holds its effective address.
+const PAGES: [u32; 5] = [0, 0x4_4000, 0x6_3000, 0x6_4000, 0x6_1000];
+const LS: u32 = 18;
+const PROBLEM: u32 = 19;
+const MFC: u32 = 20;
+const CONTROL: u32 = 21;
+const SLB: u32 = 22;
 
 /// The I and G bits and the PP value 2 of a page table entry's second
 /// doubleword.
@@ -204,18 +205,35 @@ impl Program {
         program
     }
 
-    /// Runs the program with a port at each lower object id that the
-    /// kernel's boot holds before its first type 0 construct.
+    /// Runs the program from [`Self::start`].
     fn run(&self) -> KernelRun {
+        let (rt, threads) = self.start();
+        run_started_kernel(rt, "4.93", threads)
+    }
+
+    /// The program at its entry, with a port at each lower object id that
+    /// the kernel's boot holds before its first type 0 construct.
+    fn start(&self) -> (Runtime, Threads) {
         let (mut rt, threads) = start_kernel(&self.elf(), "4.93", 10_000).unwrap();
         let first = game_os_spe_call("4.93", TYPE_0_SC).unwrap().id;
         for id in GAME_OS_IO_IRQ_OUTLETS[0].first_object_id..first {
             let port = InterruptChange::PortConstructed(EventReceivePort::new(id));
             rt.apply_hypervisor_change_unchecked(port.into());
         }
-        run_started_kernel(rt, "4.93", threads)
+        (rt, threads)
     }
 }
+
+/// The offsets of the SLB registers in the page of [`SLB`].
+const SLB_INDEX: u32 = 0x108;
+const SLB_ESID: u32 = 0x110;
+const SLB_INVALIDATE_ENTRY: u32 = 0x120;
+
+/// The high half of the word of V in `SLB_ESID`.
+const SLB_V: u32 = (SLB_VALID >> 16) as u32;
+
+#[path = "from_entry_spe_area_translation_tests.rs"]
+mod translation;
 
 /// The stop at `offset` of the area, by the instruction at `pc`.
 fn stop(cause: SpeAreaCause, pc: u64, offset: u64, ea: Option<u64>) -> KernelRunStop {
@@ -522,6 +540,22 @@ fn an_access_that_the_model_does_not_answer_stops_before_it_lands() {
             std(28, MFC, 0),
             0x6_3000,
             Refused(SpuAreaRefusal::StoreBits(0x2000)),
+        ),
+        (vec![], ld(10, SLB, SLB_INDEX), 0x6_1108, unknown),
+        // The SPU has the entries 0 to 7.
+        (
+            vec![li(10, 8)],
+            std(10, SLB, SLB_INDEX),
+            0x6_1108,
+            Refused(SpuAreaRefusal::StoreBits(8)),
+        ),
+        // The word of a valid entry of segment 0 with the class 0 names
+        // segment 0 and the class 1 in an invalidate.
+        (
+            vec![li(10, 0), oris(10, 10, SLB_V), std(10, SLB, SLB_ESID)],
+            std(10, SLB, SLB_INVALIDATE_ENTRY),
+            0x6_1120,
+            Refused(SpuAreaRefusal::SlbClass),
         ),
         // SPU_LSLR.
         (vec![], std(27, CONTROL, 0x58), 0x6_4058, Unmodelled),

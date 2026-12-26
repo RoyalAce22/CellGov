@@ -5,10 +5,10 @@
 use cellgov_effects::WritePayload;
 use cellgov_event::UnitId;
 use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, FakeIsaUnit, ProblemStateError,
-    UnitStatus,
+    ExecutionContext, ExecutionStepResult, ExecutionUnit, FakeIsaUnit, MfcAccess,
+    MfcTranslationError, ProblemStateError, UnitStatus,
 };
-use cellgov_lv1::{EnabledSpe, LogicalSpe, SpeChange};
+use cellgov_lv1::{AddressSpace, AddressSpaceChange, EnabledSpe, LogicalSpe, SpeChange};
 use cellgov_mem::{GuestAddr, GuestMemory, PageSize, Region, RegionAccess};
 use cellgov_ps3_abi::hw::spu::{SPU_IN_MBOX_DEPTH, SPU_IN_MBOX_OFFSET};
 use cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_PROBLEM_OFFSET;
@@ -70,7 +70,10 @@ fn runtime() -> Runtime {
     let memory = GuestMemory::from_regions([&area[..], &privilege_1[..]].concat()).unwrap();
     let mut rt = Runtime::new(memory, Budget::new(1), 1);
     let unit = rt.register_unit_with(|id| StoppedSpu(FakeIsaUnit::new(id, vec![])));
-    rt.open_spu_area(SPU, AT, unit).unwrap();
+    rt.open_spu_area(SPU, AT, unit, |_, _, ea, _| {
+        Err(MfcTranslationError::Segment { ea })
+    })
+    .unwrap();
     rt
 }
 
@@ -204,7 +207,12 @@ fn a_whole_store_replaces_mfc_dsisr_whose_bits_hold_class_1_mf_and_a_partial_sto
 }
 
 #[test]
-fn an_spu_that_lv1_took_back_gives_no_word() {
+fn an_spu_that_lv1_took_back_gives_no_word_and_no_translation() {
+    const EA: u64 = 0xC000_0000;
+    let taken_back = MfcTranslationError::Unmodelled {
+        ea: EA,
+        what: "lv1 took the SPU back and reset it",
+    };
     let enabled = |id: u64| {
         let spe = LogicalSpe {
             id,
@@ -218,17 +226,30 @@ fn an_spu_that_lv1_took_back_gives_no_word() {
         vec![SpeChange::Constructed(spe), SpeChange::Enabled(on_spu)]
     };
     let mut rt = runtime();
+    let space = AddressSpace {
+        vas_id: 2,
+        htab_size_exp: 18,
+        page_size_count: 2,
+        page_shifts: 0x1014_0000_0000_0000,
+        mapping: None,
+    };
+    rt.hypervisor
+        .apply_change_unchecked(AddressSpaceChange::Constructed(space).into());
     let new = [Some(0), Some(0), Some(console_words()[1])];
+    // The translator of the runtime gives the segment fault for each
+    // address, so that fault shows that the search ran.
+    let searched = MfcTranslationError::Segment { ea: EA };
     let rows = [
-        ("an SPE holds the SPU", enabled(40), new),
+        ("an SPE holds the SPU", enabled(40), new, searched),
         (
             "lv1 took it back",
             vec![SpeChange::Destructed(40)],
             [None; 3],
+            taken_back,
         ),
-        ("a later SPE holds it", enabled(41), [None; 3]),
+        ("a later SPE holds it", enabled(41), [None; 3], taken_back),
     ];
-    for (state, changes, words) in rows {
+    for (state, changes, words, translation) in rows {
         for change in changes {
             rt.hypervisor.apply_change_unchecked(change.into());
         }
@@ -237,5 +258,7 @@ fn an_spu_that_lv1_took_back_gives_no_word() {
         assert_eq!(statuses(&rt), words, "{state}");
         let dsisr = load(&rt, MFC_DSISR_OFFSET);
         assert_eq!(dsisr, words[0], "{state}");
+        let given = rt.translate_spu_mfc_address(SPU, EA, MfcAccess::Get);
+        assert_eq!(given, Err(translation), "{state}");
     }
 }

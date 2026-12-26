@@ -10,9 +10,11 @@ mod fetch;
 mod hypercall;
 mod interrupt;
 mod load_probe;
+mod mfc_translation;
 mod ppu_unit;
 mod translation;
 
+pub use mfc_translation::translate_mfc_address;
 pub use ppu_unit::{PpuExecutionUnit, PpuSnapshot};
 
 #[cfg(test)]

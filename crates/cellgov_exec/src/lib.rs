@@ -17,6 +17,7 @@ pub mod code_event;
 pub mod context;
 pub mod fake_isa;
 pub mod interrupt_return;
+pub mod mfc_translation;
 pub mod operand;
 pub mod problem_state;
 pub mod stall;
@@ -32,6 +33,9 @@ pub use fake_isa::{FakeIsaUnit, FakeOp};
 pub use interrupt_return::{
     BoundaryRegisters, CompareFields, CompareResult, ExternalRaiser, SaveRestore, CTR_WRITE,
     LR_WRITE,
+};
+pub use mfc_translation::{
+    MfcAccess, MfcPage, MfcSlbEntry, MfcTranslationError, MfcTranslationRegisters, MfcTranslator,
 };
 pub use problem_state::{ChannelPort, OutMailboxes, ProblemStateError, SignalNotifier};
 pub use stall::{ChannelStall, StallWake};

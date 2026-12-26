@@ -1,6 +1,7 @@
 //! The state of an SPU's area that no unit holds: the written bytes of the
 //! local store, `MFC_CNTL` and the hash terms.
 
+use cellgov_exec::MfcTranslationError;
 use cellgov_mem::GuestMemory;
 use cellgov_time::Budget;
 
@@ -13,6 +14,8 @@ fn area() -> SpuArea {
             privilege_1: 0x200_0040_C000,
         },
         unit: UnitId::new(2),
+        translate: |_, _, ea, _| Err(MfcTranslationError::Segment { ea }),
+        slb: MfcSlb::default(),
         interrupts: InterruptStatus::default(),
         mfc_dsisr: 0,
         written: WrittenBytes::default(),
@@ -81,10 +84,15 @@ fn mfc_control_follows_each_store_of_the_kernels_suspend_and_purge() {
 fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
     assert_eq!(SpuAreas::default().sync_term(), 0);
     let term = |spu, area| SpuAreas(BTreeMap::from([(spu, area)])).sync_term();
-    let changes: [fn(&mut SpuArea); 18] = [
+    let changes: [fn(&mut SpuArea); 23] = [
         |a| a.at.area += 0x8_0000,
         |a| a.at.privilege_1 += 0x2000,
         |a| a.unit = UnitId::new(3),
+        |a| a.slb.index = 0,
+        |a| a.slb.entries[0].esid = 1,
+        |a| a.slb.entries[0].vsid = 1,
+        |a| a.slb.entries[1].esid = 1,
+        |a| a.slb.entries[1].vsid = 1,
         |a| a.interrupts.0[0] = 1,
         |a| a.interrupts.0[1] = 1,
         |a| a.interrupts.0[2] = 1,
