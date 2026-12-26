@@ -1,4 +1,5 @@
-//! What each of lv1's two returns leaves in LR and CTR.
+//! What each of lv1's two returns leaves in LR and CTR, and whether the
+//! `hrfid` return keeps the caller's reservation.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::dispatch::{

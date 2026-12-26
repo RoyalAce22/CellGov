@@ -84,9 +84,11 @@ pub(crate) fn loads_gprs_before_fault(insn: &PpuInstruction) -> bool {
 /// load order. Only an `lmw`, `lswi` or `lswx` gives any.
 ///
 /// `state` is the state before `insn` or the state it left: each gives
-/// the same GPRs. The operand must not run from caching-inhibited storage
-/// into a byte that no view holds: the verdict then names that byte, and
-/// the loads stopped at the caching-inhibited one.
+/// the same GPRs.
+///
+/// The caller passes no operand that runs from caching-inhibited storage
+/// into a byte that no view holds. For such an operand, the verdict names
+/// that byte, but the loads stopped at the caching-inhibited one.
 ///
 /// Facts: `topic:hw.ppu_load_store.loads_before_fault`.
 pub fn gprs_kept_at_fault(
@@ -108,11 +110,7 @@ pub fn gprs_kept_at_fault(
         ),
         PpuInstruction::Lswx { rt, ra, rb } => {
             let n = usize::from(state.xer_tbc());
-            let len = if lswx_is_invalid(rt, n, ra, rb) {
-                bytes_before_collision(rt, n, &[ra, rb])
-            } else {
-                n as u64
-            };
+            let len = lswx_collision(rt, n, ra, rb).unwrap_or(n as u64);
             (rt, state.ea_x_form(ra, rb), len)
         }
         _ => (0, 0, 0),
@@ -133,11 +131,18 @@ pub fn gprs_kept_at_fault(
     (0..(loaded / 4) as usize).map(move |i| (usize::from(rt) + i) % 32)
 }
 
-/// Whether an `n`-byte `lswx` is an invalid form.
+/// The bytes that an invalid-form `lswx` of `n` bytes loads ahead of its
+/// collision, or `None` when the form is valid.
+///
+/// The CBE handbook stops the loads only at an RA in the range. The
+/// reference console also stops them at an RB in the range.
 ///
 /// [PPC-Book1 p:48 s:3.3.6] An `lswx` is invalid when RA or RB is in the range of registers to be loaded, or when RT=RA or RT=RB.
-pub(super) fn lswx_is_invalid(rt: u8, n: usize, ra: u8, rb: u8) -> bool {
-    rt == ra || rt == rb || string_loads_into(rt, n, ra) || string_loads_into(rt, n, rb)
+/// Facts: `topic:hw.ppu_load_store.loads_before_fault`.
+pub(super) fn lswx_collision(rt: u8, n: usize, ra: u8, rb: u8) -> Option<u64> {
+    let invalid =
+        rt == ra || rt == rb || string_loads_into(rt, n, ra) || string_loads_into(rt, n, rb);
+    invalid.then(|| bytes_before_collision(rt, n, &[ra, rb]))
 }
 
 pub(crate) fn execute(
@@ -229,11 +234,7 @@ pub(crate) fn execute(
         PpuInstruction::Lswx { rt, ra, rb } => {
             let n = state.xer_tbc() as usize;
             let base = state.ea_x_form(ra, rb);
-            if lswx_is_invalid(rt, n, ra, rb) {
-                // The handbook names only RA. The reference console also
-                // stops the loads at an RB in the range.
-                // Facts: `topic:hw.ppu_load_store.loads_before_fault`.
-                let ahead = bytes_before_collision(rt, n, &[ra, rb]);
+            if let Some(ahead) = lswx_collision(rt, n, ra, rb) {
                 let mut port = LoadPort::new(region_views, store_buf, effects, unit_id);
                 return invalid_string_load(state, &mut port, rt, base, ahead, "lswx");
             }
@@ -521,7 +522,7 @@ fn invalid_string_load(
 }
 
 /// Loads `count` words from `ea` into the low 32 bits of GPRs from `rt`
-/// up, zeroing the high 32 bits. A fault part way keeps the registers
+/// up, and zeroes their high 32 bits. A fault part way keeps the registers
 /// already loaded.
 ///
 /// [CBE-Handbook p:253 s:9.5.8] An lmw operand in caching-inhibited storage takes the alignment interrupt.

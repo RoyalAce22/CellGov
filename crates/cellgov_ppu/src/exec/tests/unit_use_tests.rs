@@ -52,7 +52,7 @@ fn a_thread_with_supervisor_registers_turns_on_no_unit_use_bit() {
 }
 
 #[test]
-fn a_faulting_instruction_turns_on_no_unit_use_bit() {
+fn execute_leaves_the_unit_use_bit_of_a_faulting_instruction_to_the_unit() {
     let mut state = PpuState::new();
     state.set_gpr(3, 0xFFFF_0000);
     assert!(matches!(

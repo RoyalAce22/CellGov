@@ -3,9 +3,8 @@
 //! [PPC-Book3 p:40 s:4.7] A load or store matches when any byte that it accesses is in the breakpoint's doubleword.
 //! [PPC-Book3 p:40 s:4.7] A cache management instruction other than `dcbz` never matches.
 
-use super::execute::{invalid_form, lswx_is_invalid};
+use super::execute::{invalid_form, lswx_collision};
 use super::scalar::{scalar, Dest, Scalar, Src};
-use super::string::bytes_before_collision;
 use crate::exec::memory_helpers::Width;
 use crate::exec::{PpuFault, PpuInterrupt};
 use crate::instruction::PpuInstruction;
@@ -142,11 +141,9 @@ fn operand(insn: &PpuInstruction, state: &PpuState) -> Option<Operand> {
         ),
         I::Lswx { rt, ra, rb } => {
             let (ea, n) = (state.ea_x_form(ra, rb), usize::from(state.xer_tbc()));
-            if lswx_is_invalid(rt, n, ra, rb) {
-                let ahead = bytes_before_collision(rt, n, &[ra, rb]);
-                at(ea, ahead, false, Access::Sequence)
-            } else {
-                counted(ea, n as u64, false)
+            match lswx_collision(rt, n, ra, rb) {
+                Some(ahead) => at(ea, ahead, false, Access::Sequence),
+                None => counted(ea, n as u64, false),
             }
         }
         I::Stswx { ra, rb, .. } => {

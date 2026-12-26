@@ -49,10 +49,7 @@ pub(super) fn string_load(
         match load_string_register(port, base, first..n.min(first + 4), n, inhibited) {
             Ok(value) => state.set_gpr((rt_start + i) % 32, value),
             Err(verdict) => {
-                if i > 0 && n - first >= 4 {
-                    let ahead = (rt_start + i - 1) % 32;
-                    state.set_gpr(ahead, cut_register(state.gpr[ahead], base));
-                }
+                cut_register_ahead(state, rt_start, i, n - first, base);
                 return verdict;
             }
         }
@@ -84,6 +81,19 @@ fn load_string_register(
         value |= loaded << ((3 - byte) * 8);
     }
     Ok(value)
+}
+
+/// Cuts the register just ahead of register `i` of the load string from
+/// `base`, when register `i` faults with `left` bytes of the string still to
+/// load. Nothing changes for the first register, or when register `i` takes
+/// fewer than four bytes.
+#[inline]
+fn cut_register_ahead(state: &mut PpuState, rt_start: usize, i: usize, left: usize, base: u64) {
+    if i == 0 || left < 4 {
+        return;
+    }
+    let ahead = (rt_start + i - 1) % 32;
+    state.set_gpr(ahead, cut_register(state.gpr[ahead], base));
 }
 
 /// What a register that holds `value` keeps when the next register of its

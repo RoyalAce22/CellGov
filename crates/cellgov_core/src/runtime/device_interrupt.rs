@@ -1,10 +1,10 @@
 //! Routes register-file interrupt lines to lv1.
 //!
 //! When a batch applies on the full commit path, the runtime samples
-//! every routed device interrupt once after any syscall. The interrupts are
-//! in ascending order of the lowest real address of their first file. The
-//! files that share an interrupt give it one line, as they do at lv1's end
-//! of interrupt. A pending refusal skips sampling.
+//! every routed device interrupt once after any syscall. It takes the
+//! interrupts in ascending order of their lowest register file address.
+//! [`cellgov_lv1::DeviceLines::sample`] gives the line that files share.
+//! A pending refusal skips sampling.
 //! Sampling unchanged lines lets new bindings see an already-high line.
 //! A device-entry refusal ends sampling and stops the next step.
 

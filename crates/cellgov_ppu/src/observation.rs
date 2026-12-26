@@ -453,6 +453,26 @@ pub fn finish_observation(
         effects
     };
 
+    Ok(PpuObservation {
+        state: observed_state(&outcome, initial_state, final_state),
+        memory,
+        outcome,
+        staged_effects,
+        committed_effects,
+        commit_error,
+        reservations: reservations.iter().collect(),
+        store_buffer,
+        fault_discarded,
+    })
+}
+
+/// The architectural state that the observation of `outcome` reports.
+fn observed_state(
+    outcome: &PpuObservedOutcome,
+    initial_state: &PpuState,
+    final_state: &PpuState,
+) -> PpuArchitecturalState {
+    let fault_discarded = outcome.discards_batch();
     // The unit rolls back its own state when its batch faults.
     let rolled_back = matches!(outcome, PpuObservedOutcome::RuntimeStep(_));
     // [Martignoni2009 p:127 s:2.2] After an exception the program counter, the registers and the memory stay as they were, so a discarded batch reports its entry state.
@@ -467,17 +487,7 @@ pub fn finish_observation(
     if fault_discarded && matches!(outcome, PpuObservedOutcome::Execution(_)) {
         state.gpr = *final_state.gpr.as_array();
     }
-    Ok(PpuObservation {
-        state,
-        memory,
-        outcome,
-        staged_effects,
-        committed_effects,
-        commit_error,
-        reservations: reservations.iter().collect(),
-        store_buffer,
-        fault_discarded,
-    })
+    state
 }
 
 fn apply_committed_effects(

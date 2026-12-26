@@ -1,0 +1,17 @@
+[test]
+name = "lv1_sc_unit_events"
+
+# A hardware probe: which events clear MSR[FP] and MSR[VXU] of a game's PPU thread, and which instructions set them.
+# Each case sleeps so that both bits are off, runs the case's instructions, and sends `sc 1` with number 74 before and after the case's event.
+# r12 holds the SRR1 of each `sc 1`, so it shows both bits.
+# The events are a system call that does not block, a yield with no peer, a loop of `sc 1` for 200 ms, a preemption by two threads of a higher priority, a join that blocks and a sleep.
+# The console capture is the answer; no emulator runs it.
+
+[observe]
+# Big-endian u64 words: 0 the done marker, 1 the case count (18), 2 the `sc 1` returns that raised an external interrupt, 3..7 zero, then from 8 per case 12 words, as ppu/main.c lists: the use, the event, r12 before the event, r3 and r12 after it, the longest gap or the raises that kept both bits, the event's r3, the helpers' first nonzero return code, and four counts of the `sc 1` loop: the long rounds that kept both bits, the longest of them, the rounds that lost both and the rounds that lost one alone. 1792 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 1792 },
+]
+
+[expect]
+outcome = "completed"

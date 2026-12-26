@@ -8,6 +8,7 @@ use cellgov_ps3_abi::hw::ppu_spr::PS3_PROCESS_CTRL;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_FP, MSR_VXU, PPE_MSR_IGNORED};
 use cellgov_sync::ReservedLine;
 
+use crate::instruction::Facility;
 use crate::multilinear::{
     lane_delta, reservation_lanes, vr_lanes, LANE_CR, LANE_CTR, LANE_FPR0, LANE_FPSCR, LANE_LR,
     LANE_RESERVATION_LINE, LANE_RESERVATION_TAG, LANE_SUPERVISOR, LANE_VR0, LANE_VRSAVE, LANE_VSCR,
@@ -211,10 +212,10 @@ pub struct PpuState {
     /// registers set by use of the unit.
     ///
     /// lv1 returns each unit bit in the SRR1 of an `sc` with LEV = 1, from
-    /// the thread's first use of the unit until it wakes from a blocking
-    /// LV2 call.
+    /// the thread's first use of the unit until the kernel switches the
+    /// thread out. A blocking LV2 call and a preemption both switch it out.
     ///
-    /// Facts: `topic:hw.ppu.game_thread_msr`.
+    /// Facts: `topic:hw.ppu.game_thread_msr`, `topic:hw.ppu.unit_bits`.
     units_used: u64,
     /// The Multilinear-128 accumulator of the hashed lanes outside the
     /// register banks, which keep their own. Each setter of a hashed lane adds
@@ -604,6 +605,23 @@ impl PpuState {
         self.acc = self
             .acc
             .wrapping_add(lane_delta(LANE_SUPERVISOR, old, self.supervisor_lane()));
+    }
+
+    /// Set the unit-use bit of `facility`, which an instruction of the
+    /// thread needed.
+    ///
+    /// Nothing changes for `None` or for a thread with supervisor
+    /// registers.
+    #[inline]
+    pub(crate) fn note_unit_use(&mut self, facility: Option<Facility>) {
+        let bit = match facility {
+            Some(Facility::FloatingPoint) => MSR_FP,
+            Some(Facility::Vector) => MSR_VXU,
+            None => return,
+        };
+        if self.supervisor.is_none() && self.units_used & bit == 0 {
+            self.set_units_used(self.units_used | bit);
+        }
     }
 
     /// The supervisor lane of the state hash.

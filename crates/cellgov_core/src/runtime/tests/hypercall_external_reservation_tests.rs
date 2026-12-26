@@ -38,14 +38,14 @@ fn step(rt: &mut Runtime) {
     rt.commit_step(&mut step).expect("commit");
 }
 
-/// Whether thread 1 keeps its reservation over its hypercall `number`.
+/// Whether thread 1 keeps its reservation through its hypercall `number`.
 fn held_after_call(number: u64) -> bool {
     let mut rt = runtime(0);
     register(&mut rt, 1, vec![call(SEND_SC, number, &[])], None);
     held_after(rt, step)
 }
 
-/// Whether running thread 1 keeps its reservation over an interprocessor
+/// Whether running thread 1 keeps its reservation through an interprocessor
 /// interrupt for which lv1's handler raises `external`.
 fn held_after_signal(external: Option<ExternalRaise>) -> bool {
     let mut rt = runtime(0);
@@ -58,7 +58,7 @@ fn held_after_signal(external: Option<ExternalRaise>) -> bool {
     })
 }
 
-/// Whether thread 1 keeps its reservation over a mediated take with
+/// Whether thread 1 keeps its reservation through a mediated take with
 /// `mask` in its mask doubleword.
 fn held_after_mediated_take(mask: u64) -> bool {
     let (rt, seen) = sent_then_masked(mask);

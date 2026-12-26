@@ -1,6 +1,7 @@
 //! The runtime samples the line of each routed interrupt after a committed
-//! batch and gives it to the hypervisor's device entry, in the order of
-//! its first file's lowest address, and stops at the entry's refusal.
+//! batch and gives it to the hypervisor's device entry. It takes the
+//! interrupts in ascending order of their lowest register file address. A
+//! refusal from the entry ends the sample.
 
 use cellgov_lv1::{
     EventReceivePort, InterruptChange, IoIrqBinding, IrqStateBitmapKey, IrqStateBitmapRegistration,
@@ -116,8 +117,8 @@ fn a_high_line_raises_its_bound_outlet_and_wakes_the_paused_plug_thread() {
     // Thread 1's mask holds plug 9, so lv1 wakes it
     // [OFW-4.93 lv1 a:0x2C6680-0x2C66DC].
     // Each row gives the words of the files that route to the one
-    // interrupt. One line at the outlet's input requests, whatever the
-    // other does.
+    // interrupt. One high file makes the shared line high, whatever the
+    // other file holds.
     let rows: [(&str, &[RegisterWord]); 3] = [
         ("one high file", &[HIGH]),
         ("shared, high then unknown", &[HIGH, RegisterWord::UNKNOWN]),

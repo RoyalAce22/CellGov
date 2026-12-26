@@ -372,13 +372,7 @@ pub(super) fn run_sequence_tracked(
             verdict @ (ExecuteVerdict::Fault(_)
             | ExecuteVerdict::MemFault(_)
             | ExecuteVerdict::StoreFault(_)) => {
-                // The fault discards the GPR writes of the instructions
-                // before it, and keeps the loads of the one that faults.
-                let mut gprs = *initial.gpr.as_array();
-                for r in gprs_kept_at_fault(&instruction, &state, &verdict) {
-                    gprs[r] = state.gpr[r];
-                }
-                state.set_gpr_all(gprs);
+                discard_gprs_at_fault(&instruction, initial, &mut state, &verdict);
                 break;
             }
             ExecuteVerdict::Syscall { .. } | ExecuteVerdict::BufferFull => break,
@@ -417,6 +411,23 @@ pub(super) fn run_sequence_tracked(
         executed,
         executed_kinds,
     })
+}
+
+/// Gives `state` the GPRs that a run from `initial` holds after `instruction`
+/// stops at `verdict`, a fault. The fault discards the GPR writes of the
+/// instructions before it, and keeps the loads of the one that faults.
+#[inline]
+fn discard_gprs_at_fault(
+    instruction: &PpuInstruction,
+    initial: &PpuState,
+    state: &mut PpuState,
+    verdict: &ExecuteVerdict,
+) {
+    let mut gprs = *initial.gpr.as_array();
+    for r in gprs_kept_at_fault(instruction, state, verdict) {
+        gprs[r] = state.gpr[r];
+    }
+    state.set_gpr_all(gprs);
 }
 
 pub(super) fn requests_replay(relations: &[PpuMetamorphicRelation]) -> bool {

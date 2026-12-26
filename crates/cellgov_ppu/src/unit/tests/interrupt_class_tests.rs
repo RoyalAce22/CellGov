@@ -52,9 +52,9 @@ fn assert_delivered(unit: &PpuExecutionUnit, r: &ExecutionStepResult, want: Inte
     assert_eq!(unit.state().pc, want.vector);
 }
 
-/// [PPC-Book3 p:67 s:5.5.3] A data storage interrupt sets SRR0 to the faulting instruction, DSISR bit 1 for no translation, bit 9 for a breakpoint match and bit 6 for a store, and DAR to the EA of a page fault.
+/// [PPC-Book3 p:67 s:5.5.3] A data storage interrupt sets SRR0 to the faulting instruction. It sets DSISR bit 1 for no translation, bit 9 for a breakpoint match and bit 6 for a store. A page fault sets DAR to the EA.
 /// [CBE-Handbook p:290 s:9.10] Table 9-39: the data storage interrupt that the DABR causes comes ahead of the page fault.
-/// [PPC-Book3 p:67 s:5.5.3] [AltiVec-PEM p:5-9 s:5.3] The DAR is undefined for a breakpoint match. CellGov sets it to the EA of the instruction.
+/// [PPC-Book3 p:67 s:5.5.3] [AltiVec-PEM p:5-9 s:5.3] The DAR is undefined for a breakpoint match. CellGov sets DAR to the EA that the instruction accesses.
 #[test]
 fn a_data_storage_interrupt_vectors_with_srr0_dsisr_and_dar() {
     let ea = SEGMENT + 0x3000;

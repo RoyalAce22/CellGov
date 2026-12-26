@@ -69,11 +69,14 @@ hcall:write_virtual_uart	The write_virtual_uart hypercall.
 image:lv1	The lv1.self image, the hypervisor.
 image:lv2_kernel	The lv2_kernel.self image, the LV2 kernel.
 syscall:128	LV2 syscall 128.
+syscall:147	LV2 syscall 147.
 syscall:26	LV2 syscall 26.
 syscall:324	LV2 syscall 324.
 syscall:337	LV2 syscall 337.
 syscall:368	The virtual UART syscall 368.
 syscall:369	The virtual UART syscall 369.
+syscall:43	LV2 syscall 43.
+syscall:44	LV2 syscall 44.
 syscall:47	LV2 syscall 47.
 syscall:480	LV2 syscall 480.
 syscall:481	LV2 syscall 481.
@@ -140,6 +143,7 @@ topic:hw.ppu.reservation_line_bytes	`RESERVATION_LINE_BYTES`
 topic:hw.ppu.sc	`sc`
 topic:hw.ppu.stq	`stq`
 topic:hw.ppu.unaligned_vector_accesses	The unaligned vector accesses
+topic:hw.ppu.unit_bits	The FP and VXU bits of a title thread's MSR
 topic:hw.ppu.usermsr	`UserMsr`
 topic:hw.ppu.vscr_defined_bits	`VSCR_DEFINED_BITS`
 topic:hw.ppu_branch.32_bit_mode_addresses	32-bit mode addresses

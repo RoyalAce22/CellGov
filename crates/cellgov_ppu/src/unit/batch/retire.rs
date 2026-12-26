@@ -149,16 +149,12 @@ impl PpuExecutionUnit {
             self.timing.note_syscall_return(code);
         }
         if let Some(kind) = ctx.resumed() {
-            let preempted = match kind {
-                cellgov_exec::ResumeKind::Woken => {
-                    // The kernel resumes a woken thread with FP and VXU off
-                    // (the `lv1_sc_unit_use` capture, 4.93 CEX).
-                    self.state.set_units_used(0);
-                    false
-                }
-                cellgov_exec::ResumeKind::Preempted => true,
-            };
-            self.timing.note_syscall_resumed(preempted);
+            // When the kernel resumes a thread that it switched out, FP and
+            // VXU are off, after a wake and after a preemption alike (the
+            // `lv1_sc_unit_events` capture, 4.93 CEX).
+            self.state.set_units_used(0);
+            self.timing
+                .note_syscall_resumed(kind == cellgov_exec::ResumeKind::Preempted);
         }
         for &(reg, val) in ctx.register_writes() {
             match reg {

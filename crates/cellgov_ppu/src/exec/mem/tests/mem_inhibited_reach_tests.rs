@@ -1,6 +1,6 @@
 //! How much of its operand an `lmw` checks for caching-inhibited storage
 //! and for unmapped bytes. The console cases put at most 16 bytes of an
-//! operand in front of a long view, so they cannot tell these apart.
+//! operand ahead of a long view, so they do not show how far the check goes.
 //!
 //! Facts: `topic:hw.ppu_load_store.loads_before_fault`.
 

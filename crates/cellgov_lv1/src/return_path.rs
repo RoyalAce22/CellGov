@@ -224,8 +224,8 @@ pub(crate) fn table(
     ctr: Option<u64>,
 ) -> ReturnRegisters {
     let keeps_cr7 = firmware.is_some_and(|fw| HRFID_KEEPS_CR7_FIRMWARE.contains(&fw));
-    // Each firmware with the early LR has the early return, which does not
-    // call the function that takes the lock.
+    // Each firmware with the early LR has the early return. That return does
+    // not call the lock function that the later returns call.
     let early = firmware.is_some_and(|fw| HRFID_EARLY_LR_FIRMWARE.contains(&fw));
     let mut cr = [None; 8];
     cr[0] = Some(Compare::Equal);

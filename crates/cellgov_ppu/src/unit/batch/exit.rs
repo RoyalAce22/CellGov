@@ -7,7 +7,7 @@
 use super::miss::MissStep;
 use super::regions::RegionTable;
 use super::run::BatchEntry;
-use crate::exec::{loads_gprs_before_fault, PpuFault, PpuInterrupt};
+use crate::exec::{loads_gprs_before_fault, note_unit_use_at_fault, PpuFault, PpuInterrupt};
 use crate::instruction;
 use crate::unit::ppu_unit::PpuExecutionUnit;
 use cellgov_effects::Effect;
@@ -58,6 +58,8 @@ pub(super) struct FaultSite {
     /// Whether the instruction keeps the GPRs that it wrote before its
     /// fault.
     pub(super) keeps_gprs: bool,
+    /// The instruction, or `None` for a fault ahead of its dispatch.
+    pub(super) insn: Option<instruction::PpuInstruction>,
 }
 
 impl Attempt {
@@ -263,7 +265,13 @@ impl PpuExecutionUnit {
         let (pc, keep) = (site.step_pc, site.keeps_gprs);
         match self.delivered_interrupt(fault) {
             Some(interrupt) => self.interrupt_yield(entry, effects, pc, &interrupt, keep),
-            None => self.fault_yield(entry, effects, pc, fault, keep),
+            None => {
+                let stop = self.fault_yield(entry, effects, pc, fault, keep);
+                if let Some(insn) = &site.insn {
+                    note_unit_use_at_fault(insn, fault, &mut self.state);
+                }
+                stop
+            }
         }
     }
 

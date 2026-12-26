@@ -1,0 +1,25 @@
+[test]
+name = "ppu_fault_unit_bits"
+
+# A hardware probe: the saved MSR of a child thread stopped at the data
+# storage, alignment or illegal-instruction interrupt of a floating-point or
+# vector load or store, as system call 906 returns it. It shows whether the
+# instruction left MSR[FP] or MSR[VXU] on. The console capture is the answer;
+# no emulator runs it.
+
+[observe]
+# 330 big-endian u32 words, as ppu/main.c lists: 1320 bytes. Words 0..7 are
+# the header: the done or progress marker, the step a progress record names,
+# the two answers of system call 351, the queue create, the first 945, the
+# queue destroy and the count of cases that ran. Words 8 + 14 * c .. 21 +
+# 14 * c are the record of case c (0..22): the use word, the fault word, the
+# set-up's return code, whether the event arrived, whether the PC is the
+# fault word's address, the register reads' return code, the saved MSR (two
+# words), the two answers of 903, the answer of 48, r9, and the event's data
+# that names the interrupt (two words).
+memory_regions = [
+  { name = "result", addr = 0, size = 1320 },
+]
+
+[expect]
+outcome = "completed"

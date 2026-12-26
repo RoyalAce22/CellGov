@@ -52,9 +52,9 @@ fn console() -> (u32, [ConsoleCase; CASES]) {
     (trials, cases)
 }
 
-/// Runs one trial on a title thread at 4.93: `lwarx`, then `sc 1` with
-/// `number` or no call for `None`, then `stwcx.` on the line. Returns
-/// whether the `stwcx.` stored, and the low word of r3.
+/// Runs one trial on a title thread at 4.93: `lwarx`, then `sc 1` with the
+/// call number `number` (a `nop` for `None`), then `stwcx.` on the line.
+/// Returns whether the `stwcx.` stored, and the low word of r3.
 fn trial(number: Option<u64>) -> (bool, u32) {
     let call = if number.is_some() { SC1 } else { NOP };
     let words = [LWARX_R5_0_R30, call, STWCX_R31_0_R30, BRANCH_TO_SELF];

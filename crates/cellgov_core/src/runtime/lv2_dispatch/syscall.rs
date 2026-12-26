@@ -70,7 +70,7 @@ impl Runtime {
     /// Drops the reservation `unit` holds, as a store conditional in the
     /// kernel or in lv1 does.
     ///
-    /// LV2 drops the caller's on every system call. In the
+    /// LV2 drops the reservation of the caller on every system call. In the
     /// `ppu_reservation_lv2` console capture, a `stwcx.` fails after each
     /// of these calls:
     ///

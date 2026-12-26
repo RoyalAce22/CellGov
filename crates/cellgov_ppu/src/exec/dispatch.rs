@@ -5,6 +5,7 @@ use cellgov_event::UnitId;
 
 use crate::exec::verdict::ExecuteVerdict;
 use crate::exec::{alu, branch, cr, mem, super_insn, vec};
+use crate::exec::{PpuFault, PpuInterrupt, ProgramCause};
 use crate::fp;
 use crate::instruction::ops::Fp63Op;
 use crate::instruction::PpuInstruction;
@@ -44,9 +45,9 @@ pub fn execute(
         }
     }
     let verdict = execute_typed(insn, state, unit_id, region_views, effects, store_buf);
-    // A faulting instruction sets no unit-use bit: an `lmw`, `lswi` or
-    // `lswx` keeps only GPRs, and every other one changes no state. A
-    // full store buffer runs the instruction again.
+    // The unit settles the unit-use bit of an instruction whose fault ends the
+    // thread. An instruction that takes any other fault, or that finds the
+    // store buffer full, runs again.
     if matches!(
         verdict,
         ExecuteVerdict::Continue | ExecuteVerdict::Branch | ExecuteVerdict::Syscall { .. }
@@ -374,21 +375,35 @@ fn execute_typed(
 /// Set the unit-use bit of the facility that `insn` needs, for a
 /// thread with no supervisor registers.
 ///
-/// Such a thread takes no unavailable interrupt: the kernel enables the
-/// unit at the thread's first use of it.
+/// CellGov gives such a thread no unavailable interrupt. On the console,
+/// the kernel takes that interrupt at the thread's first use of the unit,
+/// and enables the unit.
 #[inline]
 fn note_unit_use(insn: &PpuInstruction, state: &mut PpuState) {
     use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_FP, MSR_VXU};
     if state.units_used() == MSR_FP | MSR_VXU || state.supervisor().is_some() {
         return;
     }
-    let bit = match insn.facility() {
-        Some(crate::instruction::Facility::FloatingPoint) => MSR_FP,
-        Some(crate::instruction::Facility::Vector) => MSR_VXU,
-        None => return,
-    };
-    if state.units_used() & bit == 0 {
-        state.set_units_used(state.units_used() | bit);
+    state.note_unit_use(insn.facility());
+}
+
+/// Set the unit-use bit that `insn` leaves on at `fault`, which ends a
+/// thread with no supervisor registers.
+///
+/// The kernel enables the unit at the unavailable interrupt. That interrupt
+/// comes ahead of the instruction's data storage and alignment interrupts,
+/// and behind its illegal-instruction interrupt.
+///
+/// [CBE-Handbook p:290 s:9.10] Table 9-39: a VXU or floating-point load or store takes the unavailable interrupt ahead of its storage interrupts.
+/// [PPC-Book3 p:76 s:5.8] The illegal-instruction program interrupt of a floating-point load or store comes ahead of its unavailable interrupt.
+///
+/// Facts: `topic:hw.ppu.unit_bits`.
+pub fn note_unit_use_at_fault(insn: &PpuInstruction, fault: &PpuFault, state: &mut PpuState) {
+    if !matches!(
+        fault,
+        PpuFault::Interrupt(PpuInterrupt::Program(ProgramCause::Illegal(_)))
+    ) {
+        state.note_unit_use(insn.facility());
     }
 }
 

@@ -519,6 +519,28 @@ hw.ppu.unaligned_vector_accesses.2	`ppu_may_trap_vxo583`
 hw.ppu.unaligned_vector_accesses.2	`ppu_may_trap_vxo711`
 hw.ppu.unaligned_vector_accesses.2	`ppu_may_trap_vxo839`
 hw.ppu.unaligned_vector_accesses.2	`ppu_may_trap_vxo967`
+hw.ppu.unit_bits.alignment_interrupt	`ppu_fault_unit_bits`
+hw.ppu.unit_bits.blocked_join	`lv1_sc_unit_events`
+hw.ppu.unit_bits.context_save	[OFW-4.93 lv2_kernel a:0x8000000000275F0C-0x8000000000275F24]
+hw.ppu.unit_bits.context_save	[OFW-4.93 lv2_kernel a:0x8000000000275FC4-0x8000000000275FD8]
+hw.ppu.unit_bits.data_stream	`lv1_sc_unit_events`
+hw.ppu.unit_bits.fatal_interrupt_msr	[OFW-4.93 lv2_kernel a:0x800000000007E1AC-0x800000000007E1B0]
+hw.ppu.unit_bits.faulting_access	`ppu_fault_unit_bits`
+hw.ppu.unit_bits.first_fp_use	[OFW-4.93 lv2_kernel a:0x80000000002773F8-0x8000000000277410]
+hw.ppu.unit_bits.first_vector_use	[OFW-4.93 lv2_kernel a:0x8000000000277020-0x8000000000277038]
+hw.ppu.unit_bits.interrupt_kept	`lv1_sc_unit_events`
+hw.ppu.unit_bits.interrupt_return	[OFW-4.93 lv2_kernel a:0x800000000007DC18-0x800000000007DC20]
+hw.ppu.unit_bits.interrupt_return	[OFW-4.93 lv2_kernel a:0x800000000007DDB8-0x800000000007DDBC]
+hw.ppu.unit_bits.invalid_update_form	`ppu_fault_unit_bits`
+hw.ppu.unit_bits.load_use	`lv1_sc_unit_events`
+hw.ppu.unit_bits.preempted	`lv1_sc_unit_events`
+hw.ppu.unit_bits.preempted_save	[OFW-4.93 lv2_kernel a:0x800000000007DD94]
+hw.ppu.unit_bits.preempted_save	[OFW-4.93 lv2_kernel a:0x8000000000276858-0x8000000000276870]
+hw.ppu.unit_bits.preempted_save	[OFW-4.93 lv2_kernel a:0x8000000000276910-0x8000000000276924]
+hw.ppu.unit_bits.resume	[OFW-4.93 lv2_kernel a:0x8000000000276278-0x8000000000276294]
+hw.ppu.unit_bits.system_call_kept	`lv1_sc_unit_events`
+hw.ppu.unit_bits.system_call_return	[OFW-4.93 lv2_kernel a:0x8000000000275CFC-0x8000000000275D08]
+hw.ppu.unit_bits.vector_first	`lv1_sc_unit_events`
 hw.ppu.usermsr.1	`ppu_user_msr`
 hw.ppu.usermsr.2	`ppu_user_msr`
 hw.ppu.usermsr.3	`ppu_user_msr`

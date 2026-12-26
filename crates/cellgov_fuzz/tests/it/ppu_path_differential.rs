@@ -1,6 +1,7 @@
 use cellgov_exec::YieldReason;
 use cellgov_fuzz::ppu_paths::{first_path_divergence, run_all_paths, PpuExecutionPath};
 use cellgov_ppu::state::PpuState;
+use cellgov_ps3_abi::hw::ppu_supervisor::MSR_FP;
 
 const DATA_BASE: u64 = 0x1000_0000;
 
@@ -198,6 +199,7 @@ fn a_later_fault_keeps_the_instructions_before_it_on_every_path() {
     let lmw_r29_r30 = (46 << 26) | (29 << 21) | (30 << 16);
     let lswi_r29_r30_8 = (31 << 26) | (29 << 21) | (30 << 16) | (8 << 11) | (597 << 1);
     let lswx_r29_r30_r28 = (31 << 26) | (29 << 21) | (30 << 16) | (28 << 11) | (533 << 1);
+    let lfd_f1_unmapped = (50 << 26) | (1 << 21) | (6 << 16);
     let mut state = PpuState::new();
     state.set_gpr(6, 0x2000_0000);
     state.set_gpr(7, DATA_BASE + 60);
@@ -208,16 +210,19 @@ fn a_later_fault_keeps_the_instructions_before_it_on_every_path() {
     data[..4].copy_from_slice(&0x1234_5678u32.to_be_bytes());
     data[60..].copy_from_slice(&0x1234_5679u32.to_be_bytes());
 
-    // (faulting word, r29 after the fault). The words for r30 and r31 of
-    // the first `lmw` lie past the data.
+    // (faulting word, r29 after the fault, the unit bits after it). The
+    // words for r30 and r31 of the first `lmw` lie past the data.
     // [CBE-Handbook p:254 s:9.5.9] With RA in the range, the loads up to the collision complete before the interrupt.
-    // Facts: `topic:hw.ppu_load_store.loads_before_fault`.
-    for (word, r29) in [
-        (lwz_r4_unmapped, 0xA9A9),
-        (lmw_r29_r7, 0x1234_5679),
-        (lmw_r29_r30, 0x1234_5678),
-        (lswi_r29_r30_8, 0x1234_5678),
-        (lswx_r29_r30_r28, 0x1234_5678),
+    // On the console, the saved MSR of a title thread stopped at the storage
+    // interrupt of an `lfd` holds `MSR_FP` (capture `ppu_fault_unit_bits`).
+    // Facts: `topic:hw.ppu_load_store.loads_before_fault`, `topic:hw.ppu.unit_bits`.
+    for (word, r29, units) in [
+        (lwz_r4_unmapped, 0xA9A9, 0),
+        (lmw_r29_r7, 0x1234_5679, 0),
+        (lmw_r29_r30, 0x1234_5678, 0),
+        (lswi_r29_r30_8, 0x1234_5678, 0),
+        (lswx_r29_r30_r28, 0x1234_5678, 0),
+        (lfd_f1_unmapped, 0xA9A9, MSR_FP),
     ] {
         // The word after the fault leaves the faulting batch a budget of 2,
         // so the unit restores a snapshot.
@@ -235,6 +240,7 @@ fn a_later_fault_keeps_the_instructions_before_it_on_every_path() {
                 "{label}"
             );
             assert_eq!(observed.pc, 4, "{label}");
+            assert_eq!(observed.units_used, units, "{label}");
             assert!(run.observation.fault_discarded, "{label}");
         }
     }

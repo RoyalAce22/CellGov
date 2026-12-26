@@ -81,9 +81,9 @@ fn a_load_that_faults_past_a_reserved_read_logs_the_read_once_at_every_batch_pos
         (LSWI_R29_R30_8, bytes),
         (LSWI_R6_R5_8, bytes),
     ] {
-        // At a budget of 8 the load of the second and third code faults
-        // behind a retired instruction. The `lwz` of the third logs a read
-        // that the fault must keep.
+        // At a budget of 8, the load of the second and third cases faults
+        // behind a retired instruction. The `lwz` of the third case logs a
+        // read that the fault must keep.
         let ahead: &[(u64, u32)] = &[(LAST_WORD - 4, 4)];
         for (code, budget, earlier) in [
             (&[load][..], 8, &[][..]),

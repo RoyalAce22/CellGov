@@ -100,7 +100,7 @@ fn the_sample_lists_the_lines_in_the_order_of_each_files_lowest_address() {
     const THIRD: u64 = 0x0100_0008;
     // Each row: the words at FIRST and SECOND, the word of a file at THIRD
     // when the row has one, the routes in the order made, and the sample.
-    // A shared interrupt is listed once, at the place of its first file.
+    // The sample lists a shared interrupt once, at the place of its first file.
     type Row = (
         &'static str,
         [RegisterWord; 2],

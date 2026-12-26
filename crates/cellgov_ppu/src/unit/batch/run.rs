@@ -139,6 +139,7 @@ impl PpuExecutionUnit {
                         last_retired: cur.last_retired,
                         boundary,
                         keeps_gprs: false,
+                        insn: None,
                     };
                     return self.end_at_fault(&entry, effects, &site, FaultExit::Verdict(fault));
                 }
@@ -215,6 +216,7 @@ impl PpuExecutionUnit {
                             last_retired,
                             boundary: (attempt.effects_before, attempt.stores_before),
                             keeps_gprs: attempt.gprs_before.is_some(),
+                            insn: Some(attempt.insn),
                         };
                         return self.end_at_fault(&entry, effects, &site, exit);
                     }
@@ -395,6 +397,7 @@ impl PpuExecutionUnit {
                 last_retired: cur.last_retired,
                 boundary: (effects.len(), self.store_buf.len()),
                 keeps_gprs: false,
+                insn: None,
             };
             let exit = FaultExit::Verdict(PpuFault::Unmodelled("32-bit mode in supervisor state"));
             return Some(self.end_at_fault(entry, effects, &site, exit));

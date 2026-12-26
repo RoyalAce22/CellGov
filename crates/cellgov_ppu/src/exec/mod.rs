@@ -62,7 +62,7 @@ mod top_byte_tests;
 #[path = "tests/inhibited_span_tests.rs"]
 mod inhibited_span_tests;
 
-pub use dispatch::execute;
+pub use dispatch::{execute, note_unit_use_at_fault};
 pub use fault::{PpuFault, PpuInterrupt, ProgramCause};
 pub(crate) use mem::d_form_load;
 pub use mem::gprs_kept_at_fault;

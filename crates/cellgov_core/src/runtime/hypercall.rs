@@ -313,14 +313,14 @@ impl Runtime {
     /// Clears the exception of the external interrupt that `source` takes.
     ///
     /// A direct interrupt keeps a mediated exception, which lv1 raised
-    /// after it entered the vector.
+    /// after it entered the vector. A direct interrupt drops no reservation
+    /// here, because lv1 ran when it raised the direct exception.
     ///
     /// For a mediated interrupt, the hypervisor reads DEC at the unit's
     /// boundary time base for its current clock. It then selects the external
     /// vector or resumes at the interrupted instruction. A refusal
     /// selects the vector and stops the next step. The thread loses its
-    /// reservation in each case. A direct interrupt drops none here: lv1
-    /// ran when it raised the exception.
+    /// reservation on each of these paths.
     ///
     /// Facts: `lv1.interrupt.reservation_loss.1`, `lv1.interrupt.mediated_external_interrupt_take.2`.
     pub(in crate::runtime) fn end_external_interrupt(
@@ -608,6 +608,7 @@ pub(in crate::runtime) fn saved_msrs(registry: &UnitRegistry) -> SavedMsrs {
 ///
 /// Reads DEC at the thread's boundary time base for the later of `tick`
 /// and the unit's clock, with `time_base` as a lower bound.
+///
 /// The PC and MSR of a thread are those at its next instruction:
 /// - A thread with an untaken direct external exception reports lv1's
 ///   vector and the MSR there. lv1 entered the vector when it raised the

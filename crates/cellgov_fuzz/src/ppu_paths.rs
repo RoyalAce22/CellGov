@@ -13,7 +13,8 @@ use cellgov_exec::{
 use cellgov_mem::RegionView;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, PageSize, Region};
 use cellgov_ppu::decode::decode;
-use cellgov_ppu::exec::{execute, ExecuteVerdict, PpuFault, PpuInterrupt};
+use cellgov_ppu::exec::{execute, note_unit_use_at_fault, ExecuteVerdict, PpuFault, PpuInterrupt};
+use cellgov_ppu::instruction::PpuInstruction;
 use cellgov_ppu::observation::{
     finish_observation, PpuArchitecturalState, PpuObservation, PpuObservationCheck,
     PpuObservationComponent, PpuObservationError, PpuObservationInput, PpuObservedOutcome,
@@ -486,7 +487,7 @@ fn run_plain(
             break;
         };
         let Ok(instruction) = decode(raw) else {
-            run.stop_on_fault(step_pc, &PpuFault::unrecognized_word());
+            run.stop_on_fault(step_pc, None, &PpuFault::unrecognized_word());
             break;
         };
         let entry = run.state.clone();
@@ -510,12 +511,12 @@ fn run_plain(
             ExecuteVerdict::Continue => run.state.pc = run.state.pc.wrapping_add(4),
             ExecuteVerdict::Branch => {}
             ExecuteVerdict::Fault(fault) => {
-                run.stop_on_fault(step_pc, fault);
+                run.stop_on_fault(step_pc, Some(&instruction), fault);
                 break;
             }
             ExecuteVerdict::MemFault(error) | ExecuteVerdict::StoreFault(error) => {
                 let store = matches!(verdict, ExecuteVerdict::StoreFault(_));
-                run.stop_on_mem_fault(step_pc, error, store);
+                run.stop_on_mem_fault(step_pc, &instruction, error, store);
                 break;
             }
             ExecuteVerdict::Syscall { lev } => {
@@ -593,9 +594,20 @@ impl PlainRun {
     }
 
     /// Record a guest fault at `step_pc`. Every step before it stays
-    /// committed. The step that faults leaves only the GPRs that a load
-    /// multiple or load string keeps.
-    fn stop_on_fault(&mut self, step_pc: u64, fault: &PpuFault) {
+    /// committed.
+    ///
+    /// The step that faults leaves only the GPRs that a load multiple or
+    /// load string keeps, and the unit-use bit of `instruction`. For a
+    /// word that does not decode, `instruction` is `None`.
+    fn stop_on_fault(
+        &mut self,
+        step_pc: u64,
+        instruction: Option<&PpuInstruction>,
+        fault: &PpuFault,
+    ) {
+        if let Some(instruction) = instruction {
+            note_unit_use_at_fault(instruction, fault, &mut self.state);
+        }
         let mut diagnostics = fault_diagnostics(&self.state, step_pc);
         fault.annotate(step_pc, &mut diagnostics);
         self.stop = PpuPathStop {
@@ -609,12 +621,18 @@ impl PlainRun {
 
     /// Record a memory fault at `step_pc` as the data storage interrupt
     /// it raises, with the region that refused the access.
-    fn stop_on_mem_fault(&mut self, step_pc: u64, error: &MemError, store: bool) {
+    fn stop_on_mem_fault(
+        &mut self,
+        step_pc: u64,
+        instruction: &PpuInstruction,
+        error: &MemError,
+        store: bool,
+    ) {
         let fault = PpuInterrupt::data_storage(error, store).map_or(
             PpuFault::Internal("memory fault without an address"),
             PpuFault::Interrupt,
         );
-        self.stop_on_fault(step_pc, &fault);
+        self.stop_on_fault(step_pc, Some(instruction), &fault);
         let Some(access) = self.stop.diagnostics.data_access.as_mut() else {
             return;
         };
