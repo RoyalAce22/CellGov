@@ -48,7 +48,8 @@ impl Runtime {
     }
 
     /// Ends the pause of `unit` at its decrementer deadline, and returns
-    /// whether the unit runs again.
+    /// whether the unit runs again. `other_due` tells whether a wake of
+    /// another kind is due at this tick and did not fire yet.
     ///
     /// The unit stays parked in these cases:
     /// - the unit runs no PPE hardware thread with supervisor registers;
@@ -56,8 +57,8 @@ impl Runtime {
     ///   ends;
     /// - the hypervisor refuses the return. It keeps the refusal, and the
     ///   next step stops the run with it.
-    pub(super) fn wake_on_decrementer(&mut self, unit: UnitId) -> bool {
-        let nothing_else_left = self.only_decrementers_left();
+    pub(super) fn wake_on_decrementer(&mut self, unit: UnitId, other_due: bool) -> bool {
+        let nothing_else_left = !other_due && self.only_decrementers_left();
         let Some(registered) = self.registry.get(unit) else {
             return false;
         };
@@ -92,13 +93,16 @@ impl Runtime {
     /// The display event does not count, because the display clock has no
     /// last event.
     fn only_decrementers_left(&mut self) -> bool {
+        // A transfer that lands at this tick can clear the reservation of a
+        // unit that waits, so wake such units first.
+        self.wake_reservation_lost_waiters();
         if self.registry.lowest_runnable_clock().is_some()
             || !self.timer_wakes.holds_only_decrementers()
         {
             return false;
         }
-        // The next event hides a later one, so the read leaves the
-        // decrementer wakes out.
+        // The read gives only the earliest event, so it runs without the
+        // decrementer wakes, which can hide another event.
         let decrementers = std::mem::take(&mut self.timer_wakes);
         let other = self.next_unit_event_time();
         self.timer_wakes = decrementers;

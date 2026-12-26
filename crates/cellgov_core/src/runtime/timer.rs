@@ -54,7 +54,11 @@ impl Runtime {
                         .set_status_override(wake.unit, cellgov_exec::UnitStatus::Runnable);
                 }
                 TimerWakeKind::Decrementer => {
-                    if !self.wake_on_decrementer(wake.unit) {
+                    let other_due = due
+                        .as_slice()
+                        .iter()
+                        .any(|later| later.wake.kind != TimerWakeKind::Decrementer);
+                    if !self.wake_on_decrementer(wake.unit, other_due) {
                         continue;
                     }
                 }
