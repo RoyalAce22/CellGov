@@ -72,7 +72,7 @@ fn a_refused_getllar_carries_the_line_address_whole() {
     );
 }
 
-/// [CBEA p:120 s:9.1.7] a segment fault suspends the queue and raises the MFC data-segment interrupt.
+/// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt.
 #[test]
 fn a_get_whose_source_runs_past_the_address_space_queues_a_data_segment_exception() {
     let mem = GuestMemory::new(MEM_BYTES);

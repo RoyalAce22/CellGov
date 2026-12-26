@@ -101,11 +101,17 @@ fn run(access: u32, ea: u64) -> Option<MfcCommandError> {
             break;
         }
     }
-    rt.take_mfc_exception()
-        .map(|exception| exception.command.error)
+    // A get holds its tag, so the SPU waits until the queue raises it. A
+    // getllar has no tag, so the SPU can stop before the queue reaches it.
+    let exception = if access == 0 {
+        rt.take_mfc_exception()
+    } else {
+        rt.mfc_exception_at_drain()
+    };
+    exception.map(|exception| exception.command.error)
 }
 
-/// [CBEA p:120 s:9.1.7] a segment fault suspends the queue and raises the MFC data-segment interrupt.
+/// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt.
 #[test]
 fn an_access_to_an_unmapped_address_is_a_data_segment_fault_as_on_the_console() {
     let cases = console();

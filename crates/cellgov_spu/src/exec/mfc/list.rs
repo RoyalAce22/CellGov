@@ -7,13 +7,13 @@ use cellgov_dma::{
 };
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{BarrierKind, MfcOrderingView, YieldReason};
+use cellgov_exec::{MfcOrderingView, YieldReason};
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::hw::spu;
 use cellgov_ps3_abi::hw::spu::MfcCmd;
 
 use super::area::acknowledge_area_stall;
-use super::command::{invalid_command, mfc_barrier_kind};
+use super::command::invalid_command;
 use super::ordering::ordered_empty_command;
 use super::transfer::{checked_transfer, local_store_transfer};
 use crate::exec::outcome::SpuStepOutcome;
@@ -188,14 +188,7 @@ pub(super) fn held_list_orders(cmd: u32, state: &SpuState) -> bool {
     ) {
         return false;
     }
-    let ordering = match mfc_barrier_kind(cmd) {
-        Some(BarrierKind::MfcFence) => MfcOrdering::Fence,
-        Some(BarrierKind::MfcTagBarrier | BarrierKind::MfcSync | BarrierKind::MfcEieio) => {
-            MfcOrdering::TagBarrier
-        }
-        Some(BarrierKind::MfcBarrier) => MfcOrdering::QueueBarrier,
-        Some(_) | None => MfcOrdering::None,
-    };
+    let ordering = MfcOrdering::of_command_word(cmd);
     let tag = state.channels.mfc_tag_id;
     state
         .channels
@@ -342,6 +335,11 @@ pub(in crate::exec) fn acknowledge_list_stall(
 ///
 /// For a group with no stalled list, the model restarts nothing.
 ///
+/// The rest of a list keeps no fence or barrier. The commands ahead of the
+/// list completed before it started, and a command that the SPU issued
+/// during the stall does not hold the list.
+///
+/// [CBEA p:69 s:7.9] a fence or barrier orders a command after the preceding commands of its tag group, and not against the later ones.
 /// [CBEA p:130 s:9.3.8] an acknowledgment for a tag group with no stalled list has undefined results.
 pub(super) fn restart_stalled_lists(
     value: u32,
@@ -356,6 +354,7 @@ pub(super) fn restart_stalled_lists(
             return true;
         }
         list.stalled = false;
+        list.ordering = MfcOrdering::None;
         effects.extend(queue_list_segment(list.word, list, state, unit_id));
         list.remaining > 0
     });
@@ -372,3 +371,7 @@ pub(super) fn restart_stalled_lists(
 #[cfg(test)]
 #[path = "tests/mfc_list_tests.rs"]
 mod mfc_list_tests;
+
+#[cfg(test)]
+#[path = "tests/mfc_list_restart_order_tests.rs"]
+mod mfc_list_restart_order_tests;

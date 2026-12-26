@@ -585,6 +585,11 @@ pub enum SpuReferenceMfcCause {
         /// The effective address.
         ea: u64,
     },
+    /// An atomic command on caching-inhibited storage.
+    AtomicCachingInhibited {
+        /// The first byte of the lock line.
+        ea: u64,
+    },
 }
 
 /// A command the MFC refused.

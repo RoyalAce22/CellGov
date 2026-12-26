@@ -512,8 +512,8 @@ impl World {
     /// Completes every queued command, then every command that a released
     /// held list queues.
     ///
-    /// Each pass completes at least one command, and a list queues
-    /// finitely many, so the loop ends.
+    /// Each pass reaches at least one command, and a list queues finitely
+    /// many, so the loop ends.
     fn drain(&mut self) -> Result<(), SpuReferenceError> {
         loop {
             let has_peer = self.peer.is_some();
@@ -532,7 +532,7 @@ impl World {
             for (c, payload) in &due.completions {
                 self.land(c, payload.as_deref())?;
             }
-            if due.completions.is_empty() {
+            if due.issuers().next().is_none() || self.queue.suspended(OWN) {
                 return Ok(());
             }
             let started = self.unit.start_held_lists(ordering_view(&self.queue));

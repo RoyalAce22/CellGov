@@ -227,7 +227,7 @@ fn an_atomic_command_on_a_label_word_is_a_data_storage_fault_as_on_the_console()
         assert_eq!(
             run(command, u64::from(label), label, value),
             Outcome {
-                refusal: Some(MfcCommandError::DataStorage {
+                refusal: Some(MfcCommandError::AtomicCachingInhibited {
                     ea: u64::from(label)
                 }),
                 status: None,
@@ -271,7 +271,7 @@ fn a_putlluc_and_a_mid_line_getllar_on_a_label_line_fault_at_the_line_as_on_the_
         assert_eq!(
             run(command, u64::from(label + offset), label, value),
             Outcome {
-                refusal: Some(MfcCommandError::DataStorage {
+                refusal: Some(MfcCommandError::AtomicCachingInhibited {
                     ea: u64::from(label)
                 }),
                 status: None,
@@ -314,7 +314,7 @@ fn a_getllar_is_refused_only_for_a_line_inside_the_label_block() {
     for (ea, inside) in rows {
         let want = if inside {
             Outcome {
-                refusal: Some(MfcCommandError::DataStorage { ea }),
+                refusal: Some(MfcCommandError::AtomicCachingInhibited { ea }),
                 status: None,
                 word: TARGET_VALUE,
             }

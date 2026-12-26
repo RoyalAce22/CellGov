@@ -90,7 +90,8 @@ pub(super) fn local_store_transfer(
 /// Checks a transfer's latched parameters against `class` and returns its tag group.
 ///
 /// On `Err`, the caller returns the supplied step outcome. The refused
-/// command retires, holds a queue slot and suspends the queue when reached.
+/// command retires and holds a queue slot. The queue raises it when it
+/// reaches it.
 ///
 /// [CBEA p:113 s:9.1.1] the parameters' validity is checked asynchronous to the instruction stream.
 pub(super) fn checked_transfer(
@@ -136,7 +137,7 @@ pub(super) fn latched_parameters(state: &SpuState) -> MfcParameters {
 }
 
 /// CellGov models no segment table: an address past the real-address bound names no segment.
-/// [CBEA p:120 s:9.1.7] a segment fault suspends the queue and raises the MFC data-segment interrupt.
+/// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt.
 pub(super) fn atomic_segment_fault(ea: u64) -> Option<MfcCommandError> {
     (ea > CELL_EA_LIMIT).then_some(MfcCommandError::DataSegment { ea })
 }
@@ -149,10 +150,11 @@ pub(super) fn atomic_segment_fault(ea: u64) -> Option<MfcCommandError> {
 ///   exception ([`atomic_segment_fault`]).
 /// - A line that touches a span the MFC does not translate raises the
 ///   data-segment exception at the first byte of the line.
-/// - A line that touches caching-inhibited storage raises a data-storage
-///   fault at the first byte of the line.
-/// - A command that writes the line (every one but the getllar) raises the
-///   same fault for a line that touches a read-only page of the program.
+/// - A line that touches caching-inhibited storage raises the data-storage
+///   exception that suspends the queues, at the first byte of the line.
+/// - A command that writes the line (every one but the getllar) raises a
+///   data-storage fault there for a line that touches a read-only page of
+///   the program.
 ///
 /// [CBEA p:66 s:7.8] an atomic update command on caching-inhibited storage is undefined, and it can raise a class 1 MFC interrupt.
 /// [CBE-Handbook p:284 s:9.8.3.1 Table 9-36] an atomic access to a caching-inhibited page raises the MFC data-storage interrupt and suspends the DMA controller.
@@ -171,10 +173,12 @@ pub(super) fn atomic_refusal(
     if storage.mfc_unmapped(line, RESERVATION_LINE_BYTES) {
         return Some(MfcCommandError::DataSegment { ea: line });
     }
+    if storage.caching_inhibited(line, RESERVATION_LINE_BYTES) {
+        return Some(MfcCommandError::AtomicCachingInhibited { ea: line });
+    }
     let writes = MfcCmd::new(cmd).opcode() != spu::MFC_GETLLAR;
-    (storage.caching_inhibited(line, RESERVATION_LINE_BYTES)
-        || (writes && storage.read_only(line, RESERVATION_LINE_BYTES)))
-    .then_some(MfcCommandError::DataStorage { ea: line })
+    (writes && storage.read_only(line, RESERVATION_LINE_BYTES))
+        .then_some(MfcCommandError::DataStorage { ea: line })
 }
 
 /// The reservation line that contains `ea` for the atomic command `cmd`.

@@ -272,7 +272,7 @@ fn a_putqlluc_on_a_label_line_is_a_data_storage_fault_at_the_line_as_on_the_cons
         assert_eq!(
             run(u64::from(label + offset), label, value, false).0,
             Outcome {
-                refusal: Some(MfcCommandError::DataStorage {
+                refusal: Some(MfcCommandError::AtomicCachingInhibited {
                     ea: u64::from(label)
                 }),
                 tag_status: None,

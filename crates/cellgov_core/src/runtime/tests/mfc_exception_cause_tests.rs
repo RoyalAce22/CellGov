@@ -43,15 +43,13 @@ fn each_captured_refusal_names_its_cause_and_an_uncaptured_one_names_none() {
     // capture reads the event of a data-storage refusal of a get from main
     // storage, of a put into the thread window, of an access to a held
     // window slot, or of a putqlluc on a cacheable line, so those stay with
-    // the host. A put to caching-inhibited main storage stays with the host
-    // too: in CellGov only a page the console maps read-write or not at all
-    // refuses it.
+    // the host.
     const LINE: u64 = 0x6030_0400;
     const HELD: WindowSlot = WindowSlot::Held(UnitId::new(2));
-    const INHIBITED: Page = Page::Inhibited;
     const CACHED: Page = Page::Cached;
     const READ_ONLY: Page = Page::ReadOnly;
     let storage = MfcCommandError::DataStorage { ea: LINE };
+    let inhibited = MfcCommandError::AtomicCachingInhibited { ea: LINE };
     let stored = Some((event::EXCEPTION_MFC_STORAGE, LINE));
     let outside = WindowSlot::Outside;
     // Rows give the command, refusal, window slot, page kind, cause, and MFC_DAR.
@@ -81,16 +79,16 @@ fn each_captured_refusal_names_its_cause_and_an_uncaptured_one_names_none() {
             CACHED,
             Some((event::EXCEPTION_MFC_SEGMENT, 0x1_0000_0000)),
         ),
-        (MFC_GETLLAR, storage, outside, INHIBITED, stored),
-        (MFC_PUTLLC, storage, outside, INHIBITED, stored),
-        (MFC_PUTLLUC, storage, outside, INHIBITED, stored),
-        (MFC_PUTQLLUC, storage, outside, INHIBITED, stored),
+        (MFC_GETLLAR, inhibited, outside, CACHED, stored),
+        (MFC_PUTLLC, inhibited, outside, CACHED, stored),
+        (MFC_PUTLLUC, inhibited, outside, CACHED, stored),
+        (MFC_PUTQLLUC, inhibited, outside, CACHED, stored),
         (MFC_GET, storage, WindowSlot::Empty, CACHED, stored),
         (MFC_PUT, storage, outside, READ_ONLY, stored),
         (MFC_PUTR, storage, outside, READ_ONLY, stored),
         (MFC_GET, storage, outside, CACHED, None),
         (MFC_GET, storage, HELD, CACHED, None),
-        (MFC_PUT, storage, outside, INHIBITED, None),
+        (MFC_PUT, storage, outside, CACHED, None),
         (MFC_PUT, storage, WindowSlot::Empty, CACHED, None),
         (MFC_PUT, storage, HELD, CACHED, None),
         (MFC_PUTB, storage, outside, CACHED, None),
@@ -112,10 +110,6 @@ fn each_captured_refusal_names_its_cause_and_an_uncaptured_one_names_none() {
                 |ea| {
                     assert_eq!(ea, LINE, "the slot of the refused address");
                     slot
-                },
-                |ea| {
-                    assert_eq!(ea, LINE, "the line of the refused address");
-                    page == INHIBITED
                 },
                 |ea, len| {
                     assert_eq!((ea, len), (LINE, 128), "the refused range");
@@ -169,7 +163,6 @@ fn every_write_form_on_a_read_only_page_names_the_storage_cause_and_the_first_re
                 group_exception_cause(
                     refused_moving(word, storage, size),
                     |_| WindowSlot::Outside,
-                    |_| false,
                     |ea, len| {
                         assert_eq!((ea, len), (LINE, covered), "the refused range");
                         Some(first)
@@ -183,7 +176,6 @@ fn every_write_form_on_a_read_only_page_names_the_storage_cause_and_the_first_re
             group_exception_cause(
                 refused_moving(word, storage, size),
                 |_| WindowSlot::Outside,
-                |_| false,
                 |_, _| None
             ),
             None,
@@ -196,7 +188,6 @@ fn every_write_form_on_a_read_only_page_names_the_storage_cause_and_the_first_re
 enum Page {
     /// A cacheable page that takes writes.
     Cached,
-    Inhibited,
     /// A read-only page of the program.
     ReadOnly,
 }

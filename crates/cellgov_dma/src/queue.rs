@@ -7,6 +7,9 @@
 //!
 //! [CBEA p:113 s:9.1.1] an invalid command or parameter suspends SPU command queue processing and raises an invalid-command interrupt.
 //!
+//! [CBE-Handbook p:284 s:9.8.3.1 Table 9-36] a segment fault and a protection violation do not suspend the DMA controller.
+//! [CBE-Handbook p:285 s:9.8.3.1 Table 9-36] a page fault does not suspend it either.
+//!
 //! [CBEA p:53 s:7.1.1] unless a form says otherwise, data-transfer commands execute in any order.
 //!
 //! Facts: `hw.mfc.proxy_command_queue.depth`.
@@ -16,10 +19,13 @@
 
 use crate::command::{InvalidMfcCommand, MfcCommandError};
 use crate::completion::DmaCompletion;
+use crate::holds::{Entry, Holds};
 use crate::request::{DmaRequest, MfcOrdering, MfcQueue};
 use cellgov_event::UnitId;
 use cellgov_mem::lanes::{source, LaneMap, LaneValue, ObjectLanes};
+use cellgov_ps3_abi::hw::spu::MfcTagId;
 use cellgov_time::GuestTicks;
+use std::collections::BTreeMap;
 
 /// Completion plus the inline bytes the transfer writes, if it carries
 /// them.
@@ -83,6 +89,19 @@ impl LaneValue for QueueEntry {
     }
 }
 
+/// How far the queue got with a refused command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+enum Reach {
+    /// The queue did not reach the command.
+    Queued = 0,
+    /// The queue raised the command.
+    Raised = 1,
+    /// The command does not translate, and another translation fault of its
+    /// MFC was outstanding when the queue reached it. It raises nothing.
+    Stalled = 2,
+}
+
 /// A queued command the MFC refuses when it processes it.
 #[derive(Debug, Clone)]
 struct InvalidEntry {
@@ -91,8 +110,9 @@ struct InvalidEntry {
     command: InvalidMfcCommand,
     /// When the queue reaches the command.
     time: GuestTicks,
-    /// The queue reached the command, and the issuer's queue suspended.
-    raised: bool,
+    reach: Reach,
+    /// The ordering that the command's form sets.
+    ordering: MfcOrdering,
     /// The refused transfer's [`DmaRequest::holds_slot`].
     holds_slot: bool,
     /// The refused transfer's [`DmaRequest::stall_notify`]; see
@@ -101,13 +121,33 @@ struct InvalidEntry {
 }
 
 impl InvalidEntry {
-    /// The status bit of the tag group the command holds outstanding, 0
-    /// when its tag is the parameter it fails on.
+    /// Whether the command waits for the restart that follows a translation
+    /// fault, its own or an earlier one.
+    fn awaits_translation(&self) -> bool {
+        match self.reach {
+            Reach::Queued => false,
+            Reach::Raised => !self.command.error.suspends_queues(),
+            Reach::Stalled => true,
+        }
+    }
+
+    /// The status bit of the tag group the command holds outstanding. It is
+    /// 0 for an immediate atomic command, and for a command whose tag is the
+    /// parameter it fails on.
+    ///
+    /// [CBEA p:65 s:7.8] the getllar, putllc and putlluc commands have no tag.
     fn tag_bit(&self) -> u32 {
+        self.tag_id().map_or(0, |tag| tag.status_bit())
+    }
+
+    /// The tag group of the command, `None` where [`Self::tag_bit`] is 0.
+    fn tag_id(&self) -> Option<MfcTagId> {
+        if self.command.is_immediate() {
+            return None;
+        }
         u8::try_from(self.command.params.tag)
             .ok()
-            .and_then(cellgov_ps3_abi::hw::spu::MfcTagId::new)
-            .map_or(0, |tag| tag.status_bit())
+            .and_then(MfcTagId::new)
     }
 }
 
@@ -116,7 +156,7 @@ impl InvalidEntry {
 /// 1. the issuer
 /// 2. the tag's status bit, 0 without a valid tag
 /// 3. the error code
-/// 4. 1 once raised
+/// 4. 1 once raised, 2 once stalled behind another translation fault
 /// 5. the command word
 /// 6. the time the queue reaches it
 /// 7. the local-store address
@@ -126,13 +166,14 @@ impl InvalidEntry {
 /// 11. 1 for a refused list element with the stall-and-notify flag
 /// 12. 1 for a refused list element that holds no command-queue slot
 /// 13. 1 for a command of the proxy queue
+/// 14. the ordering, when the command sets one
 impl LaneValue for InvalidEntry {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         let params = self.command.params;
         lanes.lane(1, 0, self.issuer.raw());
         lanes.lane(2, 0, u64::from(self.tag_bit()));
         lanes.lane(3, 0, u64::from(self.command.error.code()));
-        lanes.lane(4, 0, u64::from(self.raised));
+        lanes.lane(4, 0, self.reach as u64);
         lanes.lane(5, 0, u64::from(self.command.word));
         lanes.lane(6, 0, self.time.raw());
         lanes.lane(7, 0, u64::from(params.lsa));
@@ -147,6 +188,9 @@ impl LaneValue for InvalidEntry {
         }
         if self.queue == MfcQueue::Proxy {
             lanes.lane(13, 0, 1);
+        }
+        if self.ordering != MfcOrdering::None {
+            lanes.lane(14, 0, self.ordering as u64);
         }
     }
 }
@@ -185,10 +229,13 @@ fn refused_transfer(
     }
 }
 
-/// A command the queue raised: its issuer's queue suspended on it.
+/// A command the queue raised.
+///
+/// [`MfcCommandError::suspends_queues`] tells whether the error suspends
+/// the queues of its issuer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RaisedMfcCommand {
-    /// The unit whose queue suspended.
+    /// The unit that issued the command.
     pub issuer: UnitId,
     /// The command and the check it failed.
     pub command: InvalidMfcCommand,
@@ -199,12 +246,12 @@ pub struct RaisedMfcCommand {
 pub enum TransferReach {
     /// The transfer completes and leaves the queue.
     Complete,
-    /// An address of the transfer does not translate. The queue raises
-    /// the transfer as a refused command and moves none of its bytes.
+    /// An address of the transfer does not translate. The transfer becomes
+    /// a refused command and moves none of its bytes.
     Refuse(MfcCommandError),
-    /// The transfer lands its first `front` bytes, and the queue then
-    /// raises it as a refused command. A `front` of 0, or one not less
-    /// than the transfer's length, lands nothing.
+    /// The transfer lands its first `front` bytes, and then becomes a
+    /// refused command. A `front` of 0, or one not less than the
+    /// transfer's length, lands nothing.
     RefuseAfterFront {
         /// The check the rest of the transfer failed.
         error: MfcCommandError,
@@ -223,12 +270,25 @@ pub struct DueCommands {
     pub completions: Vec<(DmaCompletion, Option<Vec<u8>>)>,
     /// Invalid commands the queue reached, in queue order.
     pub raised: Vec<RaisedMfcCommand>,
-    /// The landed fronts of the refused transfers in `raised`, in queue
-    /// order. Each has the count of `completions` the queue reached
+    /// The issuer of each command that stalled, in queue order. The command
+    /// does not translate, and an earlier translation fault of the same MFC
+    /// is outstanding, so the queue raises nothing.
+    pub stalled: Vec<UnitId>,
+    /// The landed fronts of the refused transfers, in queue order. Each has the count of `completions` the queue reached
     /// before it, and the front of its inline payload. A front lands after
     /// those completions and before the later ones, so the bytes land in
     /// queue order.
     pub fronts: Vec<(usize, DmaCompletion, Option<Vec<u8>>)>,
+}
+
+impl DueCommands {
+    /// The issuer of each command that the drain reached. Each one can
+    /// release a list that waits for the commands ahead of it.
+    pub fn issuers(&self) -> impl Iterator<Item = UnitId> + '_ {
+        let completed = self.completions.iter().map(|(c, _)| c.issuer());
+        let raised = self.raised.iter().map(|raised| raised.issuer);
+        completed.chain(raised).chain(self.stalled.iter().copied())
+    }
 }
 
 /// Deterministic priority queue of modeled DMA completions.
@@ -289,7 +349,8 @@ impl DmaQueue {
                 queue: MfcQueue::Spu,
                 command,
                 time,
-                raised: false,
+                reach: Reach::Queued,
+                ordering: MfcOrdering::of_command_word(command.word),
                 holds_slot: true,
                 stall_notify: false,
             },
@@ -299,30 +360,94 @@ impl DmaQueue {
 
     /// Whether both queues of `issuer` are suspended on a raised command.
     ///
-    /// [CBEA p:227 s:15.10] a command error suspends the operations of both MFC command queues.
+    /// A translation fault does not suspend them. It holds only the commands
+    /// that depend on the faulted one.
     ///
-    /// The model also suspends them on a translation fault. The Cell then
-    /// holds only the commands that cannot translate.
-    /// [CBE-Handbook p:117 s:4.3.7.1] while one translation fault is outstanding, the MFC serves hits and stalls each command that misses.
+    /// [CBEA p:227 s:15.10] a command error suspends the operations of both MFC command queues.
     pub fn suspended(&self, issuer: UnitId) -> bool {
-        self.invalid
-            .values()
-            .any(|entry| entry.raised && entry.issuer == issuer)
+        self.invalid.values().any(|entry| {
+            entry.reach == Reach::Raised
+                && entry.issuer == issuer
+                && entry.command.error.suspends_queues()
+        })
     }
 
-    /// The earliest time the queue completes or raises a command.
+    /// The marks of every translation fault that the queue reached.
     ///
-    /// It skips every command of a suspended issuer: the queue holds it.
+    /// An immediate atomic command waits for no queued command, and none
+    /// waits for it.
+    /// [CBEA p:65 s:7.8] the getllar, putllc and putlluc commands do not wait for the other commands of the queue and have no tag.
+    fn holds(&self) -> Holds {
+        let mut holds = Holds::default();
+        let mut queues: BTreeMap<(UnitId, bool), BTreeMap<u64, Entry>> = self
+            .invalid
+            .values()
+            .filter(|e| e.awaits_translation() && !e.command.is_immediate())
+            .map(|e| ((e.issuer, e.queue == MfcQueue::Proxy), BTreeMap::new()))
+            .collect();
+        if queues.is_empty() {
+            return holds;
+        }
+        for ((_, seq), e) in self.entries.iter() {
+            let r = e.completion.request();
+            if let Some(queue) = queues.get_mut(&(r.issuer(), r.queue() == MfcQueue::Proxy)) {
+                let entry = Entry {
+                    tag: r.tag_id(),
+                    ordering: r.ordering(),
+                    last: r.holds_slot() || r.stall_notify(),
+                    faulted: false,
+                    storage_control: false,
+                };
+                queue.insert(seq, entry);
+            }
+        }
+        for ((_, seq), e) in self.invalid.iter() {
+            if e.command.is_immediate() {
+                continue;
+            }
+            if let Some(queue) = queues.get_mut(&(e.issuer, e.queue == MfcQueue::Proxy)) {
+                let entry = Entry {
+                    tag: e.tag_id(),
+                    ordering: e.ordering,
+                    last: e.holds_slot || e.stall_notify,
+                    faulted: e.awaits_translation(),
+                    storage_control: e.command.is_storage_control(),
+                };
+                queue.insert(seq, entry);
+            }
+        }
+        for entries in queues.values() {
+            holds.mark(entries);
+        }
+        holds
+    }
+
+    /// Whether the MFC of `issuer` has a translation fault outstanding.
+    ///
+    /// [CBEA p:226 s:15.9] only one translation fault can be outstanding.
+    fn fault_outstanding(&self, issuer: UnitId) -> bool {
+        self.invalid.values().any(|entry| {
+            entry.reach == Reach::Raised && entry.issuer == issuer && entry.awaits_translation()
+        })
+    }
+
+    /// The earliest time the queue completes or refuses a command.
+    ///
+    /// It skips every command of a suspended issuer, and every command that
+    /// waits behind a translation fault.
     pub fn next_event_time(&self) -> Option<GuestTicks> {
+        let held = self.holds().held;
         let transfer = self
             .entries
             .iter()
-            .find(|(_, e)| !self.suspended(e.completion.issuer()))
+            .find(|((_, seq), e)| !held.contains(seq) && !self.suspended(e.completion.issuer()))
             .map(|((time, _), _)| time);
         let invalid = self
             .invalid
             .iter()
-            .find(|(_, e)| !e.raised && !self.suspended(e.issuer))
+            .find(|((_, seq), e)| {
+                e.reach == Reach::Queued && !held.contains(seq) && !self.suspended(e.issuer)
+            })
             .map(|((time, _), _)| time);
         match (transfer, invalid) {
             (Some(a), Some(b)) => Some(a.min(b)),
@@ -360,25 +485,36 @@ impl DmaQueue {
     /// - behind a queued barrier command: that barrier command and every
     ///   command that precedes it
     ///
-    /// A completed command left the queue at or before the present, so it
-    /// sets no floor.
+    /// A refused command counts as a queued one, unless it is an immediate
+    /// atomic command, which has no order against the others. A completed
+    /// command left the queue at or before the present, so it sets no floor.
     ///
     /// [CBE-Handbook p:514 s:19.2.5.2] the MFC checks the tag-group dependencies of its two queues separately.
     pub fn ordering_floor(&self, request: &DmaRequest) -> GuestTicks {
         let (issuer, queue) = (request.issuer(), request.queue());
         let tag = request.tag_id();
         let mine = || {
-            self.entries.iter().filter(move |(_, e)| {
-                e.completion.issuer() == issuer && e.completion.request().queue() == queue
-            })
+            let transfers = self
+                .entries
+                .iter()
+                .map(|(key, e)| (key, e.completion.request()))
+                .filter(move |(_, r)| r.issuer() == issuer && r.queue() == queue)
+                .map(|(key, r)| (key, r.tag_id(), r.ordering()));
+            let refused = self
+                .invalid
+                .iter()
+                .filter(move |(_, e)| {
+                    e.issuer == issuer && e.queue == queue && !e.command.is_immediate()
+                })
+                .map(|(key, e)| (key, e.tag_id(), e.ordering));
+            transfers.chain(refused)
         };
         let latest = |upto: Option<u64>, same_tag: bool| {
             mine()
-                .filter(|((_, seq), e)| {
-                    upto.is_none_or(|limit| *seq < limit)
-                        && (!same_tag || e.completion.request().tag_id() == tag)
+                .filter(|((_, seq), group, _)| {
+                    upto.is_none_or(|limit| *seq < limit) && (!same_tag || *group == tag)
                 })
-                .map(|((time, _), _)| time)
+                .map(|((time, _), _, _)| time)
                 .max()
                 .unwrap_or(GuestTicks::ZERO)
         };
@@ -388,10 +524,8 @@ impl DmaQueue {
             MfcOrdering::QueueBarrier => latest(None, false),
         };
         mine()
-            .filter_map(|((_, seq), e)| match e.completion.request().ordering() {
-                MfcOrdering::TagBarrier if e.completion.request().tag_id() == tag => {
-                    Some(latest(Some(seq), true))
-                }
+            .filter_map(|((_, seq), group, ordering)| match ordering {
+                MfcOrdering::TagBarrier if group == tag => Some(latest(Some(seq), true)),
                 // Later commands begin when the barrier command itself
                 // completes.
                 // [CBEA p:72 s:7.9.3] subsequent commands in the queue begin when the barrier command completes.
@@ -399,6 +533,36 @@ impl DmaQueue {
                 _ => None,
             })
             .fold(own, GuestTicks::max)
+    }
+
+    /// The earliest completion time of `request` as an element of a list:
+    /// the time of the element ahead of it. Zero when `request` starts a
+    /// command.
+    ///
+    /// A command queues its entries together. So `request` is the next
+    /// element of a list when the newest entry of its queue is not the last
+    /// one of its command. With this floor, the last entry of a list leaves
+    /// the queue last, also when that element moves no bytes.
+    ///
+    /// [CBEA p:59 s:7.4] the elements of a list start and issue in sequence, and have an order among themselves.
+    pub fn list_floor(&self, request: &DmaRequest) -> GuestTicks {
+        let (issuer, queue) = (request.issuer(), request.queue());
+        let transfers = self
+            .entries
+            .iter()
+            .map(|(key, e)| (key, e.completion.request()))
+            .filter(|(_, r)| r.issuer() == issuer && r.queue() == queue)
+            .map(|(key, r)| (key, r.holds_slot() || r.stall_notify()));
+        let refused = self
+            .invalid
+            .iter()
+            .filter(|(_, e)| e.issuer == issuer && e.queue == queue)
+            .map(|(key, e)| (key, e.holds_slot || e.stall_notify));
+        transfers
+            .chain(refused)
+            .max_by_key(|((_, seq), _)| *seq)
+            .filter(|(_, last)| !last)
+            .map_or(GuestTicks::ZERO, |((time, _), _)| time)
     }
 
     /// The latest completion time of `issuer`'s queued transfers in both
@@ -468,26 +632,43 @@ impl DmaQueue {
     /// tag group with a queued tag barrier, and whether the queue holds a
     /// barrier command.
     ///
+    /// A command that faulted on a translation is no barrier here. The queue
+    /// reached it, so the commands ahead of it are complete. A faulted
+    /// storage control command stays a barrier, because the later commands of
+    /// its tag group wait for the command itself.
+    ///
     /// See [`DmaQueue::ordering_floor`] for the effect of these barriers.
     pub fn issuer_barriers(&self, issuer: UnitId) -> (u32, bool) {
-        self.entries
-            .values()
-            .map(|e| e.completion.request())
-            .filter(|r| r.issuer() == issuer && r.queue() == MfcQueue::Spu)
-            .fold((0, false), |(tags, queue), r| match r.ordering() {
-                MfcOrdering::TagBarrier => {
-                    (tags | r.tag_id().map_or(0, |tag| tag.status_bit()), queue)
-                }
-                MfcOrdering::QueueBarrier => (tags, true),
-                MfcOrdering::None | MfcOrdering::Fence => (tags, queue),
-            })
+        let faulted = self.holds().faulted;
+        let transfers = self
+            .entries
+            .iter()
+            .map(|((_, seq), e)| (seq, e.completion.request()))
+            .filter(|(_, r)| r.issuer() == issuer && r.queue() == MfcQueue::Spu)
+            .map(|(seq, r)| (seq, r.tag_id().map_or(0, |t| t.status_bit()), r.ordering()));
+        let refused = self
+            .invalid
+            .iter()
+            .filter(|(_, e)| e.issuer == issuer && e.queue == MfcQueue::Spu)
+            .map(|((_, seq), e)| (seq, e.tag_bit(), e.ordering));
+        transfers
+            .chain(refused)
+            .filter(|(seq, ..)| !faulted.contains(seq))
+            .fold(
+                (0, false),
+                |(tags, queue), (_, tag, ordering)| match ordering {
+                    MfcOrdering::TagBarrier => (tags | tag, queue),
+                    MfcOrdering::QueueBarrier => (tags, true),
+                    MfcOrdering::None | MfcOrdering::Fence => (tags, queue),
+                },
+            )
     }
 
     /// For one issuer: the status bit of every tag group with a queued
     /// list element that carries the stall-and-notify flag.
     ///
-    /// A flagged element the queue refused stays in the view: the queue
-    /// suspends on it, so its list never stalls.
+    /// A flagged element the queue refused stays in the view: it never
+    /// completes, so its list never stalls.
     pub fn stall_notify_tags(&self, issuer: UnitId) -> u32 {
         let queued = self
             .entries
@@ -541,8 +722,8 @@ impl DmaQueue {
     }
 
     /// Drain every completion with `completion_time <= now`, in
-    /// `(time, sequence)` order. The completions of a suspended issuer
-    /// stay queued; see [`Self::process_due`] for the invalid commands.
+    /// `(time, sequence)` order. See [`Self::process_due_translating`] for
+    /// the commands that stay queued.
     pub fn pop_due(&mut self, now: GuestTicks) -> Vec<(DmaCompletion, Option<Vec<u8>>)> {
         self.process_due(now).completions
     }
@@ -554,21 +735,23 @@ impl DmaQueue {
 
     /// Process everything due by `now`, in `(time, sequence)` order.
     ///
-    /// For each issuer whose queue is not suspended:
+    /// A transfer completes and leaves the queue. A refused command stays
+    /// queued, and its error decides what happens:
     ///
-    /// - a transfer completes and leaves the queue
-    /// - the queue raises an invalid command, and the issuer's queue
-    ///   suspends from there on
-    ///
-    /// A raised command and every later command of its issuer stay queued.
+    /// - An error that suspends the queues
+    ///   ([`MfcCommandError::suspends_queues`]) raises the command. Every
+    ///   later command of its issuer stays queued.
+    /// - A translation fault raises the command when its MFC has no other
+    ///   one outstanding. Otherwise the command stalls and raises nothing.
+    ///   Only the commands that depend on it stay queued.
     ///
     /// The queue calls `translate` on each transfer it reaches, with a
     /// flag that is `true` when an inline payload carries the bytes.
     /// `translate` returns the fault of an address that does not
-    /// translate. The queue then raises that transfer as a refused
-    /// command and moves none of its bytes.
+    /// translate. The transfer then becomes a refused command, and none of
+    /// its bytes move.
     ///
-    /// [CBEA p:118 s:9.1.6] an invalid effective address suspends the queue; the address is checked during the transfer, so a partial transfer may come first.
+    /// [CBEA p:118 s:9.1.6] after an invalid effective address, the other commands of the queue go on where the fences and barriers permit; the address is checked during the transfer, so a partial transfer may come first.
     pub fn process_due_translating(
         &mut self,
         now: GuestTicks,
@@ -624,20 +807,29 @@ impl DmaQueue {
     ) -> DueCommands {
         let mut due = DueCommands::default();
         let in_scope = |issuer: UnitId| only.is_none_or(|only| only == issuer);
+        // Only a refused command changes what waits: a held command never
+        // completes, and no held command waits for one that completes.
+        let mut held = self.holds().held;
+        let mut refused = 0;
         loop {
+            let refusals = due.raised.len() + due.stalled.len();
+            if refusals != refused {
+                refused = refusals;
+                held = self.holds().held;
+            }
+            let runs = |seq: u64, issuer: UnitId| {
+                in_scope(issuer) && !held.contains(&seq) && !self.suspended(issuer)
+            };
             let transfer = self
                 .entries
                 .iter()
-                .find(|(_, e)| {
-                    let issuer = e.completion.issuer();
-                    in_scope(issuer) && !self.suspended(issuer)
-                })
+                .find(|((_, seq), e)| runs(*seq, e.completion.issuer()))
                 .map(|(key, _)| key)
                 .filter(|(time, _)| *time <= now);
             let invalid = self
                 .invalid
                 .iter()
-                .find(|(_, e)| in_scope(e.issuer) && !e.raised && !self.suspended(e.issuer))
+                .find(|((_, seq), e)| e.reach == Reach::Queued && runs(*seq, e.issuer))
                 .map(|(key, _)| key)
                 .filter(|(time, _)| *time <= now);
             let reached = match (transfer, invalid) {
@@ -645,7 +837,7 @@ impl DmaQueue {
                 (Some(t), Some(i)) if t < i => self.complete(t, &mut reach, &mut due),
                 (Some(t), None) => self.complete(t, &mut reach, &mut due),
                 (_, Some(i)) => {
-                    self.raise(i, &mut due);
+                    self.refuse(i, &mut due);
                     true
                 }
             };
@@ -655,7 +847,7 @@ impl DmaQueue {
         }
     }
 
-    /// Completes or raises the transfer at `key`, and returns `false`
+    /// Completes or refuses the transfer at `key`, and returns `false`
     /// when `reach` holds it.
     fn complete(
         &mut self,
@@ -705,22 +897,36 @@ impl DmaQueue {
                 queue: request.queue(),
                 command,
                 time: key.0,
-                raised: true,
+                reach: Reach::Queued,
+                ordering: request.ordering(),
                 holds_slot: request.holds_slot(),
                 stall_notify: request.stall_notify(),
             },
         );
-        due.raised.push(RaisedMfcCommand { issuer, command });
+        self.refuse(key, due);
         true
     }
 
-    fn raise(&mut self, key: (GuestTicks, u64), due: &mut DueCommands) {
+    /// Raises the refused command at `key`, or stalls it when it is a
+    /// second translation fault of its MFC.
+    ///
+    /// [CBE-Handbook p:117 s:4.3.7.1] after the first outstanding exception, the MFC gets every other translation exception as a miss and stalls the command.
+    fn refuse(&mut self, key: (GuestTicks, u64), due: &mut DueCommands) {
+        let Some((issuer, command)) = self.invalid.get(key).map(|e| (e.issuer, e.command)) else {
+            return;
+        };
+        let stalls = command.error.is_translation_exception() && self.fault_outstanding(issuer);
         if let Some(mut entry) = self.invalid.get_mut(key) {
-            entry.raised = true;
-            due.raised.push(RaisedMfcCommand {
-                issuer: entry.issuer,
-                command: entry.command,
-            });
+            entry.reach = if stalls {
+                Reach::Stalled
+            } else {
+                Reach::Raised
+            };
+        }
+        if stalls {
+            due.stalled.push(issuer);
+        } else {
+            due.raised.push(RaisedMfcCommand { issuer, command });
         }
     }
 

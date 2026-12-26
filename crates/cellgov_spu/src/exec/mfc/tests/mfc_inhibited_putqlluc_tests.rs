@@ -84,11 +84,19 @@ fn a_putqlluc_on_an_inhibited_line_is_refused_after_its_tag_and_held_list_checks
             false,
             Issued::Queued(INHIBITED - 0x80),
         ),
+        // The line of this address ends at the block, and the 128 bytes
+        // from the address reach into it.
+        (
+            INHIBITED - 0x6C,
+            TAG,
+            false,
+            Issued::Queued(INHIBITED - 0x80),
+        ),
         (
             INHIBITED,
             TAG,
             false,
-            Issued::Refused(MfcCommandError::DataStorage { ea: INHIBITED }),
+            Issued::Refused(MfcCommandError::AtomicCachingInhibited { ea: INHIBITED }),
         ),
         (INHIBITED, TAG, true, Issued::Stalled),
         (
@@ -101,7 +109,7 @@ fn a_putqlluc_on_an_inhibited_line_is_refused_after_its_tag_and_held_list_checks
             INHIBITED + 0x94,
             TAG,
             false,
-            Issued::Refused(MfcCommandError::DataStorage {
+            Issued::Refused(MfcCommandError::AtomicCachingInhibited {
                 ea: INHIBITED + 0x80,
             }),
         ),

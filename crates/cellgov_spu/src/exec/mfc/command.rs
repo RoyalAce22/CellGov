@@ -80,22 +80,16 @@ fn opcode_error(word: MfcCmd) -> Option<MfcCommandError> {
 /// The barrier a queued MFC command word is, if its opcode orders the
 /// queue.
 pub(crate) fn mfc_barrier_kind(cmd: u32) -> Option<BarrierKind> {
-    Some(match MfcCmd::new(cmd).opcode() {
-        spu::MFC_PUTF | spu::MFC_PUTRF | spu::MFC_GETF | spu::MFC_SNDSIGF => BarrierKind::MfcFence,
-        spu::MFC_PUTLF | spu::MFC_PUTRLF | spu::MFC_GETLF => BarrierKind::MfcFence,
-        // [CBEA p:68 s:7.8.4] putqlluc creates a tag-specific fence though it has no f modifier.
-        spu::MFC_PUTQLLUC => BarrierKind::MfcFence,
-        spu::MFC_PUTB | spu::MFC_PUTRB | spu::MFC_GETB | spu::MFC_SNDSIGB => {
-            BarrierKind::MfcTagBarrier
-        }
-        spu::MFC_PUTLB | spu::MFC_PUTRLB | spu::MFC_GETLB => BarrierKind::MfcTagBarrier,
-        spu::MFC_SDCRT | spu::MFC_SDCRTST | spu::MFC_SDCRZ => BarrierKind::MfcTagBarrier,
-        spu::MFC_SDCRST | spu::MFC_SDCRF => BarrierKind::MfcTagBarrier,
-        spu::MFC_SYNC => BarrierKind::MfcSync,
-        spu::MFC_EIEIO => BarrierKind::MfcEieio,
-        spu::MFC_BARRIER => BarrierKind::MfcBarrier,
-        _ => return None,
-    })
+    match Order::of_command_word(cmd) {
+        Order::None => None,
+        Order::Fence => Some(BarrierKind::MfcFence),
+        Order::TagBarrier => Some(match MfcCmd::new(cmd).opcode() {
+            spu::MFC_SYNC => BarrierKind::MfcSync,
+            spu::MFC_EIEIO => BarrierKind::MfcEieio,
+            _ => BarrierKind::MfcTagBarrier,
+        }),
+        Order::QueueBarrier => Some(BarrierKind::MfcBarrier),
+    }
 }
 
 /// The first device-owned byte of the main-storage line that `insn` moves

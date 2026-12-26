@@ -3,14 +3,16 @@
 //!
 //! [CBEA p:118 s:9.1.6] the address's validity is checked asynchronous to the instruction stream, during the transfer.
 
-use cellgov_dma::{DmaDirection, DmaRequest, MfcCommandError};
+use cellgov_dma::{DmaDirection, DmaQueue, DmaRequest, MeasuredMfcLatency, MfcCommandError};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize};
 use cellgov_ps3_abi::hw::ppu::CELL_EA_LIMIT;
-use cellgov_time::Budget;
+use cellgov_ps3_abi::hw::spu::{MfcTagId, MFC_GETL};
+use cellgov_time::{Budget, GuestTicks};
 
+use crate::commit::queue_transfer;
 use crate::runtime::state::Runtime;
 
 const LEN: u64 = 4;
@@ -159,19 +161,69 @@ fn an_address_mapped_before_the_queue_reaches_the_put_translates() {
     );
 }
 
+/// [CBE-Handbook p:117 s:4.3.7.1] the MFC serves hits while one translation fault is outstanding, and stalls each command that misses.
 #[test]
-fn a_raised_put_moves_nothing_and_holds_the_issuers_later_puts() {
-    let mut rt = runtime_putting(vec![0x1000, 0x40]);
-    run_out(&mut rt);
-    assert!(rt.take_mfc_exception().is_some());
-    assert_eq!(
-        rt.memory()
-            .read(range(0x40))
-            .map(std::borrow::Cow::into_owned),
-        Some(vec![0; LEN as usize]),
-        "the later put waits behind the suspended queue"
-    );
-    assert_eq!(rt.dma_queue().len(), 2, "both commands stay queued");
+fn after_a_raised_put_the_puts_that_translate_land_and_a_second_fault_raises_nothing() {
+    let mut rt = runtime_putting(vec![0x1000, 0x40, 0x1400, 0x80]);
+    // The host slot keeps only the first exception, so the test reads each
+    // one as its drain raises it.
+    let mut raised = Vec::new();
+    for _ in 0..5 {
+        let Ok(mut step) = rt.step() else { break };
+        rt.commit_step(&mut step).expect("the enqueue is accepted");
+        raised.extend(rt.take_mfc_exception().map(|e| e.command.params.ea()));
+    }
+    let due = rt.drain_dma_queue(GuestTicks::new(u64::MAX), None);
+    raised.extend(due.raised.iter().map(|r| r.command.params.ea()));
+    rt.land_processed_dma(due);
+    assert_eq!(raised, [0x1000]);
+    for landed in [0x40, 0x80] {
+        assert_eq!(
+            rt.memory()
+                .read(range(landed))
+                .map(std::borrow::Cow::into_owned),
+            Some(vec![0xA5; LEN as usize]),
+            "the put to 0x{landed:x}"
+        );
+    }
+    assert_eq!(rt.dma_queue().len(), 2, "both faulted puts stay queued");
+}
+
+/// [CBEA p:59 s:7.4] the elements of a list start and issue in sequence, and have an order among themselves.
+/// [CBEA p:226 s:15.9] only a command that depends on the faulted one waits for it.
+#[test]
+fn a_fault_in_a_list_that_ends_in_an_empty_element_holds_no_later_command() {
+    // The length of the element that does not translate.
+    const MISS: u64 = 0x4000;
+    // The measured model alone times an element of no bytes ahead of the
+    // element before it.
+    let latency = MeasuredMfcLatency::new(10);
+    let get = |tag, len| {
+        let span = ByteRange::new(GuestAddr::new(0), len).expect("fits");
+        DmaRequest::new(DmaDirection::Get, span, span, UnitId::new(1))
+            .expect("equal-length ends")
+            .with_tag_id(MfcTagId::new(tag).expect("in range"))
+            .with_command_word(MFC_GETL)
+    };
+    let mut queue = DmaQueue::new();
+    for request in [get(1, MISS).without_slot(), get(1, 0), get(2, 0x80)] {
+        queue_transfer(&mut queue, &latency, GuestTicks::ZERO, &request, None);
+    }
+    let (mut landed, mut raised) = (Vec::new(), 0);
+    // One drain for each event tick, as the runtime runs them.
+    for _ in 0..3 {
+        let Some(tick) = queue.next_event_time() else {
+            break;
+        };
+        let due = queue.process_due_translating(tick, |c, _| {
+            (c.length() == MISS).then_some(MfcCommandError::DataStorage { ea: 0 })
+        });
+        raised += due.raised.len();
+        landed.extend(due.completions.iter().map(|(c, _)| c.length()));
+    }
+    assert_eq!((landed, raised), (vec![0x80], 1));
+    assert_eq!(queue.len(), 2, "both elements of the list stay queued");
+    assert_eq!(queue.next_event_time(), None);
 }
 
 #[test]

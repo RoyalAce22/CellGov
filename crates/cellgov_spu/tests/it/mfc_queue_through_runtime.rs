@@ -137,7 +137,7 @@ fn a_zero_byte_get_completes_where_no_region_backs_its_address() {
     assert_eq!(spu(&rt, unit).state().reg_word(5), 1 << TAG);
 }
 
-/// [CBEA p:120 s:9.1.7] a segment fault suspends the queue and raises the MFC data-segment interrupt.
+/// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt.
 #[test]
 fn a_get_from_an_empty_effective_segment_raises_a_data_segment_exception() {
     // The `spu_ea_bound` console capture establishes the data-segment cause.

@@ -2,7 +2,7 @@
 
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr};
-use cellgov_ps3_abi::hw::spu::MfcTagId;
+use cellgov_ps3_abi::hw::spu::{self, MfcTagId};
 
 /// Direction of a modeled DMA transfer.
 ///
@@ -33,6 +33,35 @@ pub enum MfcOrdering {
     TagBarrier = 2,
     /// The barrier command, over every command in the queue.
     QueueBarrier = 3,
+}
+
+impl MfcOrdering {
+    /// The ordering that the MFC command `word` sets in the SPU command
+    /// queue. An immediate atomic command and an opcode that this queue
+    /// refuses set none.
+    ///
+    /// The CBE orders `mfcsync`, `mfceieio` and `putqlluc` more strictly than
+    /// this model, across tag groups.
+    ///
+    /// Facts: `hw.mfc.barriers.cbe_sync`, `hw.mfc.barriers.cbe_putqlluc`.
+    pub fn of_command_word(word: u32) -> Self {
+        match spu::MfcCmd::new(word).opcode() {
+            spu::MFC_PUTF | spu::MFC_PUTRF | spu::MFC_GETF | spu::MFC_SNDSIGF => Self::Fence,
+            spu::MFC_PUTLF | spu::MFC_PUTRLF | spu::MFC_GETLF => Self::Fence,
+            // [CBEA p:68 s:7.8.4] putqlluc creates a tag-specific fence though it has no f modifier.
+            spu::MFC_PUTQLLUC => Self::Fence,
+            spu::MFC_PUTB | spu::MFC_PUTRB | spu::MFC_GETB | spu::MFC_SNDSIGB => Self::TagBarrier,
+            spu::MFC_PUTLB | spu::MFC_PUTRLB | spu::MFC_GETLB => Self::TagBarrier,
+            // [CBEA p:62 s:7.7] each storage control command creates a tag-specific barrier.
+            spu::MFC_SDCRT | spu::MFC_SDCRTST | spu::MFC_SDCRZ => Self::TagBarrier,
+            spu::MFC_SDCRST | spu::MFC_SDCRF => Self::TagBarrier,
+            // [CBEA p:71 s:7.9.1] mfcsync creates a tag-specific barrier even though it has no b modifier.
+            // [CBEA p:72 s:7.9.2] so does mfceieio.
+            spu::MFC_SYNC | spu::MFC_EIEIO => Self::TagBarrier,
+            spu::MFC_BARRIER => Self::QueueBarrier,
+            _ => Self::None,
+        }
+    }
 }
 
 /// The queue of an MFC that a command came through.

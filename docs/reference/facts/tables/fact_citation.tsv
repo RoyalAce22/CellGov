@@ -229,6 +229,8 @@ hw.ehci.schedule_that_the_kernel_builds.4	[OFW-4.93 lv2_kernel a:0x8000000000245
 hw.ehci.schedule_that_the_kernel_builds.5	[OFW-4.93 lv2_kernel a:0x8000000000245818-0x8000000000245F40]
 hw.float.sqrt.same_width_tie	[Verdonk2001Basic p:111 s:7.2]
 hw.mfc.atomic_cache_inhibited	[CBE-Handbook p:284 s:9.8.3.1 Table 9-36]
+hw.mfc.barriers.cbe_putqlluc	[CBE-Handbook p:514 s:19.2.5.2]
+hw.mfc.barriers.cbe_sync	[CBE-Handbook p:514 s:19.2.5.2]
 hw.mfc.barriers.fence_order	[CBEA p:69 s:7.9]
 hw.mfc.barriers.mfceieio	[CBEA p:72 s:7.9.2]
 hw.mfc.barriers.mfcsync	[CBEA p:71 s:7.9.1]
@@ -8360,11 +8362,22 @@ lv2.semaphore.post_satisfies_waiters_above_max	`tests/micro/lv2/lv2_semaphore_re
 lv2.semaphore.post_waiters	`tests/micro/lv2/lv2_semaphore_refusals_wakes`
 lv2.semaphore.post_wake_keeps_negative_count	`tests/micro/lv2/lv2_semaphore_negative_initial_wake`
 lv2.semaphore.post_without_waiters_raises_negative_count	`tests/micro/lv2/lv2_semaphore_negative_initial_wake`
+lv2.spu.exception.class_0_call	[OFW-4.93 lv2_kernel a:0x8000000000045DF8-0x8000000000045E58]
+lv2.spu.exception.class_1_call	[OFW-4.93 lv2_kernel a:0x8000000000045E5C-0x8000000000045EB0]
 lv2.spu.exception.data_segment	`spu_ea_bound`
+lv2.spu.exception.event_after_earlier	[OFW-4.93 lv2_kernel a:0x800000000003B2DC-0x800000000003B31C]
+lv2.spu.exception.event_each_call	[OFW-4.93 lv2_kernel a:0x800000000003B34C-0x800000000003B544]
 lv2.spu.exception.event_layout	`spu_list_bad_ea`
 lv2.spu.exception.event_layout	`spu_list_bad_size`
+lv2.spu.exception.event_queue_connected	[OFW-4.93 lv2_kernel a:0x800000000003CB68-0x800000000003CB94]
+lv2.spu.exception.group_save	[OFW-4.93 lv2_kernel a:0x8000000000040218-0x8000000000040370]
+lv2.spu.exception.group_save_skip	[OFW-4.93 lv2_kernel a:0x80000000000402CC-0x80000000000402E4]
+lv2.spu.exception.group_save_skip	[OFW-4.93 lv2_kernel a:0x8000000000040400-0x8000000000040428]
+lv2.spu.exception.group_save_state_check	[OFW-4.93 lv2_kernel a:0x80000000000401B8-0x8000000000040214]
+lv2.spu.exception.group_suspend	[OFW-4.93 lv2_kernel a:0x800000000003B33C-0x800000000003B348]
 lv2.spu.exception.terminate	`spu_list_bad_ea`
 lv2.spu.exception.terminate	`spu_list_bad_size`
+lv2.spu.exception.thread_save	[OFW-4.93 lv2_kernel a:0x8000000000044640-0x8000000000044660]
 lv2.spu.fill_reads_zero	`spu_image_segments`
 lv2.spu.group_container_cooperative	`spu_group_container_coop`
 lv2.spu.group_container_release	`spu_group_container`

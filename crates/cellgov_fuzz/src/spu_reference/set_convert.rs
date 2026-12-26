@@ -345,6 +345,7 @@ impl From<MfcCommandError> for SpuReferenceMfcCause {
             MfcCommandError::ProxyOnlyCommand(value) => Self::ProxyOnlyCommand { value },
             MfcCommandError::DataSegment { ea } => Self::DataSegment { ea },
             MfcCommandError::DataStorage { ea } => Self::DataStorage { ea },
+            MfcCommandError::AtomicCachingInhibited { ea } => Self::AtomicCachingInhibited { ea },
         }
     }
 }

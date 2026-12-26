@@ -15,6 +15,7 @@
 
 pub mod command;
 pub mod completion;
+mod holds;
 pub mod latency;
 pub mod measured;
 pub mod queue;

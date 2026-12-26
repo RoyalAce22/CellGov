@@ -17,7 +17,8 @@ use cellgov_sync::{
 };
 use cellgov_time::GuestTicks;
 
-/// Queues a transfer issued at `now`, subject to fence and barrier ordering.
+/// Queues a transfer issued at `now`, subject to fence and barrier ordering
+/// and to the order of the elements of a list.
 ///
 /// A put from local store without inline bytes reads each part when it
 /// lands. An intervening store can affect only unread bytes. The MFC
@@ -32,7 +33,12 @@ pub(crate) fn queue_transfer(
 ) {
     use cellgov_ps3_abi::hw::spu::MFC_BUS_REQUEST_BYTES;
     let floor = queue.ordering_floor(request);
-    let completion_time = latency.completion_time(request, now, queue).max(floor);
+    // A latency model can give an element of no bytes a time ahead of the
+    // element before it.
+    let completion_time = latency
+        .completion_time(request, now, queue)
+        .max(floor)
+        .max(queue.list_floor(request));
     let len = request.length();
     if payload.is_some() || !request.local_store_source() || len <= MFC_BUS_REQUEST_BYTES {
         queue.enqueue(DmaCompletion::new(*request, completion_time), payload);
@@ -818,7 +824,7 @@ fn validate_dma_enqueue(
     }
     // The pipeline checks no main-storage address. The queue raises one
     // that does not translate when it reaches the transfer.
-    // [CBEA p:118 s:9.1.6] the address's validity is checked asynchronous to the instruction stream, and an invalid one suspends the queue.
+    // [CBEA p:118 s:9.1.6] the address's validity is checked asynchronous to the instruction stream, during the transfer.
     Ok(())
 }
 

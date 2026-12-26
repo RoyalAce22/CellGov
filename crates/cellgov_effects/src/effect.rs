@@ -185,7 +185,13 @@ pub enum Effect {
     /// Queues an invalid MFC command.
     ///
     /// The command takes a command-queue slot.
-    /// When the queue reaches the command, the MFC suspends the queue and the host receives the exception.
+    /// When the queue reaches the command, it raises an MFC exception. A
+    /// translation fault behind another outstanding one stalls instead, and
+    /// raises nothing.
+    /// [`cellgov_dma::MfcCommandError::suspends_queues`] tells whether a
+    /// raised error also suspends the queues.
+    ///
+    /// [CBE-Handbook p:117 s:4.3.7.1] after the first outstanding exception, the MFC gets every other translation exception as a miss and stalls the command.
     MfcInvalidCommand {
         /// The unit that queued the command.
         issuer: UnitId,

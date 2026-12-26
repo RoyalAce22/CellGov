@@ -89,7 +89,7 @@ fn a_refused_atomic_write_past_the_decrementer_zero_raises_tm_and_reads_the_cloc
         };
         assert_eq!(
             refused.error,
-            MfcCommandError::DataStorage { ea: INHIBITED },
+            MfcCommandError::AtomicCachingInhibited { ea: INHIBITED },
             "{command:#x}"
         );
         assert_eq!(
@@ -158,7 +158,7 @@ fn an_atomic_command_on_an_inhibited_line_with_an_owned_byte_is_refused_not_stop
             .collect();
         assert_eq!(
             refusals,
-            [MfcCommandError::DataStorage { ea: INHIBITED }],
+            [MfcCommandError::AtomicCachingInhibited { ea: INHIBITED }],
             "{command:#x}"
         );
     }

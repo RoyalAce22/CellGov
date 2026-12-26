@@ -7,8 +7,9 @@
 //! [CBEA p:113 s:9.1.1] the parameters' validity is checked asynchronous to the instruction stream.
 
 use cellgov_ps3_abi::hw::spu::{
-    MFC_ADDRESS_LOW_BITS, MFC_CLASS0_ALIGNMENT, MFC_CLASS0_INVALID_COMMAND,
-    MFC_LIST_ADDRESS_LOW_BITS, MFC_LIST_ELEMENT_BYTES, MFC_SIZE_RESERVED_MASK, MFC_SNDSIG_SIZE,
+    MfcCmd, MFC_ADDRESS_LOW_BITS, MFC_CLASS0_ALIGNMENT, MFC_CLASS0_INVALID_COMMAND, MFC_GETLLAR,
+    MFC_LIST_ADDRESS_LOW_BITS, MFC_LIST_ELEMENT_BYTES, MFC_PUTLLC, MFC_PUTLLUC, MFC_SDCRF,
+    MFC_SDCRST, MFC_SDCRT, MFC_SDCRTST, MFC_SDCRZ, MFC_SIZE_RESERVED_MASK, MFC_SNDSIG_SIZE,
     MFC_TAG_ID_RESERVED_MASK, MFC_TRANSFER_SIZE_MAX,
 };
 
@@ -162,6 +163,15 @@ pub enum MfcCommandError {
         /// refused put lands the bytes in front of it.
         ea: u64,
     },
+    /// An atomic command on caching-inhibited storage. Unlike the other
+    /// data-storage errors, it suspends the queues.
+    #[error(
+        "the atomic command at effective address 0x{ea:016x} reaches caching-inhibited storage"
+    )]
+    AtomicCachingInhibited {
+        /// The first byte of the lock line.
+        ea: u64,
+    },
 }
 
 impl MfcCommandError {
@@ -188,8 +198,33 @@ impl MfcCommandError {
             Self::DataSegment { .. } | Self::ListElementCrosses4Gb { .. } => {
                 MfcExceptionClass::DataSegment
             }
-            Self::DataStorage { .. } => MfcExceptionClass::DataStorage,
+            Self::DataStorage { .. } | Self::AtomicCachingInhibited { .. } => {
+                MfcExceptionClass::DataStorage
+            }
         }
+    }
+
+    /// Whether the MFC finds the error when it translates the effective
+    /// address. The other errors are command errors.
+    pub const fn is_translation_exception(self) -> bool {
+        matches!(
+            self.class(),
+            MfcExceptionClass::DataSegment | MfcExceptionClass::DataStorage
+        )
+    }
+
+    /// Whether a raised command with this error suspends both command
+    /// queues of its MFC.
+    ///
+    /// A command error does, and so does an atomic access to
+    /// caching-inhibited storage. A segment fault, a page fault and a
+    /// protection violation do not.
+    ///
+    /// [CBEA p:227 s:15.10] a command error suspends the operations of both MFC command queues.
+    /// [CBE-Handbook p:284 s:9.8.3.1 Table 9-36] an atomic access to a caching-inhibited page suspends the DMA controller; a segment fault and a protection violation do not.
+    /// [CBE-Handbook p:285 s:9.8.3.1 Table 9-36] a page fault does not suspend the DMA controller.
+    pub const fn suspends_queues(self) -> bool {
+        !self.is_translation_exception() || matches!(self, Self::AtomicCachingInhibited { .. })
     }
 
     /// A stable code for the error, one per variant, for the queue's
@@ -211,6 +246,7 @@ impl MfcCommandError {
             Self::DataStorage { .. } => 13,
             Self::ListSizeUnaligned(_) => 14,
             Self::ListElementCrosses4Gb { .. } => 15,
+            Self::AtomicCachingInhibited { .. } => 16,
         }
     }
 }
@@ -224,6 +260,31 @@ pub struct InvalidMfcCommand {
     pub params: MfcParameters,
     /// The first check the command fails.
     pub error: MfcCommandError,
+}
+
+impl InvalidMfcCommand {
+    /// Whether the command is an immediate atomic command, which waits for
+    /// no queued command and has no tag group.
+    ///
+    /// [CBEA p:65 s:7.8] the getllar, putllc and putlluc commands do not wait for the other commands of the queue and have no tag.
+    pub const fn is_immediate(&self) -> bool {
+        matches!(
+            MfcCmd::new(self.word).opcode(),
+            MFC_GETLLAR | MFC_PUTLLC | MFC_PUTLLUC
+        )
+    }
+
+    /// Whether the command is an SL1 storage control command. Unlike the
+    /// other tag barriers, it also orders the later commands of its tag
+    /// group after itself.
+    ///
+    /// [CBEA p:62 s:7.7] a later command of the tag group starts only after the storage control command completes.
+    pub const fn is_storage_control(&self) -> bool {
+        matches!(
+            MfcCmd::new(self.word).opcode(),
+            MFC_SDCRT | MFC_SDCRTST | MFC_SDCRZ | MFC_SDCRST | MFC_SDCRF
+        )
+    }
 }
 
 /// Checks `params` against the Table 7-6 rows that apply to `class`.

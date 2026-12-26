@@ -34,7 +34,7 @@ fn issue_in(cmd: u32, ea: u64, mem: &GuestMemory) -> (SpuExecutionUnit, YieldRea
     (unit, result.yield_reason, effects)
 }
 
-/// [CBEA p:120 s:9.1.7] a segment fault suspends the queue and raises the MFC data-segment interrupt.
+/// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt.
 #[test]
 fn an_atomic_command_past_the_address_space_queues_a_data_segment_exception() {
     for cmd in [MFC_GETLLAR, MFC_PUTLLC] {

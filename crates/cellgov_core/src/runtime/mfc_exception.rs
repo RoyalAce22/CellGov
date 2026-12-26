@@ -1,5 +1,5 @@
 //! An MFC exception the host has not taken: a queued command the MFC
-//! refused, which suspended its SPU's command queue.
+//! refused.
 //!
 //! The MFC reports the refusal to the PPE as an interrupt, which LV2
 //! turns into the SPU thread-group exception event. The interrupt class
@@ -26,18 +26,17 @@
 
 use cellgov_dma::{InvalidMfcCommand, MfcCommandError, MfcExceptionClass, RaisedMfcCommand};
 use cellgov_event::UnitId;
-use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::spu::{self, MfcCmd};
 use cellgov_ps3_abi::lv2::spu::event;
-use cellgov_sync::{ReservedLine, RESERVATION_LINE_BYTES};
+use cellgov_sync::RESERVATION_LINE_BYTES;
 
 use super::spu_window::{window_slot, WindowSlot};
 use super::Runtime;
 
-/// A command the MFC refused, and the SPU it suspended.
+/// A command the MFC refused, and the SPU that issued it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MfcException {
-    /// The SPU unit whose queue suspended.
+    /// The SPU unit that issued the command.
     pub unit: UnitId,
     /// The SPU thread group holding the unit, if one does.
     pub group: Option<u32>,
@@ -69,9 +68,8 @@ impl core::fmt::Display for MfcException {
 /// The cause and the MFC_DAR word of the exception event that the kernel
 /// sends for the refused `command`, or `None` when no capture reads the
 /// cause. `slot_of` gives the issuer's thread-window slot of an address.
-/// `inhibited` tells whether the lock line at an address touches
-/// caching-inhibited storage. `read_only` gives the first byte of a range
-/// that a read-only page holds, if one does.
+/// `read_only` gives the first byte of a range that a read-only page
+/// holds, if one does.
 ///
 /// The captures read the data-storage cause for these refusals only:
 ///
@@ -90,7 +88,7 @@ impl core::fmt::Display for MfcException {
 ///
 /// A putqlluc is queued, so the queue's translation check can also
 /// refuse it, at a cacheable page the access may not write. No capture
-/// reads that event, so the line's caching attribute decides it.
+/// reads that event.
 ///
 /// CellGov keeps every other data-storage refusal for the host. Apart
 /// from the read-only pages, only the RSX regions and the SPU reserved
@@ -100,17 +98,14 @@ impl core::fmt::Display for MfcException {
 fn group_exception_cause(
     command: InvalidMfcCommand,
     slot_of: impl Fn(u64) -> WindowSlot,
-    inhibited: impl Fn(u64) -> bool,
     read_only: impl Fn(u64, u64) -> Option<u64>,
 ) -> Option<(u32, u64)> {
     match command.error {
         MfcCommandError::DataSegment { ea } | MfcCommandError::ListElementCrosses4Gb { ea, .. } => {
             Some((event::EXCEPTION_MFC_SEGMENT, ea))
         }
-        MfcCommandError::DataStorage { ea }
-            if (is_lock_line_command(command.word) && inhibited(ea))
-                || is_empty_slot_get(command.word, slot_of(ea)) =>
-        {
+        MfcCommandError::AtomicCachingInhibited { ea } => Some((event::EXCEPTION_MFC_STORAGE, ea)),
+        MfcCommandError::DataStorage { ea } if is_empty_slot_get(command.word, slot_of(ea)) => {
             Some((event::EXCEPTION_MFC_STORAGE, ea))
         }
         MfcCommandError::DataStorage { ea } if writes_main_storage(command.word) => {
@@ -170,14 +165,6 @@ fn is_lock_line_command(word: u32) -> bool {
     )
 }
 
-/// Whether the lock line that holds `ea` touches a caching-inhibited
-/// region of `memory`. The SPU's issue check reads the line with the same
-/// `GuestMemory` predicate.
-fn line_inhibited(memory: &GuestMemory, ea: u64) -> bool {
-    let line = ReservedLine::containing(ea).addr();
-    memory.touches_caching_inhibited(line, RESERVATION_LINE_BYTES)
-}
-
 impl Runtime {
     /// The first MFC exception since the last take, which the host acts
     /// on after a commit.
@@ -226,12 +213,16 @@ impl Runtime {
     /// queue the event, which wakes a receiver parked on it. Returns
     /// `false` and changes nothing when the issuer's group has no
     /// exception queue or no capture reads the event's cause.
+    ///
+    /// The kernel sends one event for each interrupt, also for a thread
+    /// with an earlier exception. A command error behind a translation
+    /// fault therefore sends a second event. The kernel sends no event
+    /// when a global value and a field of the group are both nonzero.
+    ///
+    /// Facts: `lv2.spu.exception.event_each_call`, `lv2.spu.exception.class_0_call`, `lv2.spu.exception.class_1_call`.
     fn send_spu_group_exception(&mut self, raised: RaisedMfcCommand) -> bool {
         let unit = raised.issuer;
         let groups = self.lv2_host.thread_groups();
-        // A space gone since the issue holds no line, so the refusal
-        // stays with the host.
-        let memory = self.space_memory(self.spaces.space_of(unit)).ok();
         // The queue judges a main-storage range in space 0 (see the
         // `spaces` module docs), so the read-only page that refused it is
         // a page of space 0.
@@ -239,7 +230,6 @@ impl Runtime {
         let Some((cause, dar)) = group_exception_cause(
             raised.command,
             |ea| window_slot(groups, unit, ea),
-            |ea| memory.is_some_and(|memory| line_inhibited(memory, ea)),
             |ea, len| judged.read_only_byte(ea, len),
         ) else {
             return false;
@@ -303,13 +293,13 @@ mod mfc_exception_cause_tests;
 mod mfc_exception_console_tests;
 
 #[cfg(test)]
+#[path = "tests/mfc_exception_second_tests.rs"]
+mod mfc_exception_second_tests;
+
+#[cfg(test)]
 #[path = "tests/mfc_segment_edges_console_tests.rs"]
 mod mfc_segment_edges_console_tests;
 
 #[cfg(test)]
 #[path = "tests/mfc_put_front_console_tests.rs"]
 mod mfc_put_front_console_tests;
-
-#[cfg(test)]
-#[path = "tests/mfc_exception_line_tests.rs"]
-mod mfc_exception_line_tests;

@@ -77,6 +77,7 @@ fn a_command_holds_a_slot_a_tag_and_an_order_in_its_own_queue_only() {
 }
 
 /// [CBEA p:227 s:15.10] a command error suspends the operations of both MFC command queues.
+/// [CBE-Handbook p:514 s:19.2.5.2] the MFC checks the tag-group dependencies of the two queues separately.
 #[test]
 fn a_refused_proxy_command_stays_in_its_queue_and_suspends_both() {
     let refused = |proxy: bool| {
@@ -86,7 +87,7 @@ fn a_refused_proxy_command_stays_in_its_queue_and_suspends_both() {
             MfcQueue::Spu
         };
         let mut q = queue(&[
-            (command(first, 1, MfcOrdering::None), 10),
+            (command(first, 1, MfcOrdering::TagBarrier), 10),
             (command(MfcQueue::Spu, 2, MfcOrdering::None), 20),
         ]);
         let due = q.process_due_translating(GuestTicks::new(20), |_, _| {
@@ -106,6 +107,22 @@ fn a_refused_proxy_command_stays_in_its_queue_and_suspends_both() {
         ((0, 0), (2, 0b110))
     );
     assert_ne!(proxy.sync_partial(), spu.sync_partial());
+
+    // The refused tag barrier orders the later commands of its own queue.
+    for (q, own, other) in [
+        (&proxy, MfcQueue::Proxy, MfcQueue::Spu),
+        (&spu, MfcQueue::Spu, MfcQueue::Proxy),
+    ] {
+        let floor = |queue| {
+            let fence = command(queue, 1, MfcOrdering::Fence);
+            q.ordering_floor(&fence).raw()
+        };
+        assert_eq!((floor(own), floor(other)), (10, 0), "{own:?}");
+    }
+    assert_eq!(
+        (proxy.issuer_barriers(A), spu.issuer_barriers(A)),
+        ((0, false), (0b10, false))
+    );
 }
 
 #[test]
