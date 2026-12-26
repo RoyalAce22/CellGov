@@ -14,9 +14,10 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::lv1::call::STORAGE_READ;
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
+use cellgov_ps3_abi::lv1::storage_command::FLUSH_COMMAND;
 use cellgov_ps3_abi::lv1::storage_device_read::{
     device_read_check, DeviceReadCheck, DEVICE_COMPLETION_STATUS, DEVICE_READ_ALL_REGIONS_FLAG,
-    DEVICE_READ_NULL_BUFFER_STATUS, DEVICE_READ_THROUGH_DEVICE_0_FLAG, DEVICE_REQUEST_TAGS,
+    DEVICE_READ_NULL_BUFFER_STATUS, DEVICE_READ_THROUGH_DEVICE_0_FLAG,
     DEVICE_REQUEST_TAGS_FULL_STATUS, DISK_DEVICE_ID, FLASH_DEVICE_ID, FLASH_REQUEST_TAG_BIT,
 };
 use cellgov_ps3_abi::lv1::storage_read::{
@@ -26,7 +27,7 @@ use cellgov_ps3_abi::lv1::storage_region_acl::region_access_lists;
 use cellgov_ps3_abi::lv1::storage_registration::{registration, STORAGE_BUS_ID};
 use cellgov_time::{usec_to_ticks, GuestTicks};
 
-use super::registration::{StorageChange, StorageRequest};
+use super::registration::{StorageChange, StorageRequest, StorageRequestKind, StorageState};
 use super::write::{buffer_real, lv1_answer, BufferPlace, NotifyState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
 use crate::device_interrupt::DeviceInterruptAnswer;
@@ -99,9 +100,9 @@ const UNMAPPED_BUFFER: UnmodelledError = UnmodelledError::new(
     "a storage_read of a storage device whose buffer no DMA mapping of the disk holds in full",
 );
 
-/// The completion of a read whose writes reach a device register file.
+/// The completion of a request whose writes reach a device register file.
 const UNSETTLED: UnmodelledError = UnmodelledError::new(
-    "the completion of a storage_read with a memory write that a device register file cannot settle",
+    "the completion of a storage request with a memory write that a device register file cannot settle",
 );
 
 /// The answer of `storage_read` for the storage device r3, which is at most
@@ -169,8 +170,7 @@ pub(super) fn device_read(
         }
         DeviceReadCheck::Accepted => {}
     }
-    let held = state.requests.disk_held_tags();
-    let Some(tag) = (0..DEVICE_REQUEST_TAGS).find(|&tag| held & (1 << tag) == 0) else {
+    let Some(tag) = state.requests.free_disk_tag() else {
         return lv1_answer(DEVICE_REQUEST_TAGS_FULL_STATUS);
     };
     // The check kept the count inside the region, so the product fits.
@@ -187,6 +187,7 @@ pub(super) fn device_read(
         return null_buffer_answer(id, tag);
     }
     let mut read = StorageRequest {
+        kind: StorageRequestKind::Read,
         device: id,
         tag,
         region,
@@ -206,13 +207,18 @@ pub(super) fn device_read(
     if !disk_mapped(state.devices, buffer, bytes) {
         return UNMAPPED_BUFFER.refusal(request);
     }
-    let started = state
-        .requests
-        .last_completion()
-        .map_or(request.tick, |last| last.max(request.tick));
-    read.due = started.saturating_add(REQUEST_TIME);
+    read.due = request_due(state.requests, request.tick);
     answer.push_change(StorageChange::DeviceRequested(read));
     HypercallDisposition::Answered(answer)
+}
+
+/// The guest time at which the disk completes a request that it takes at
+/// `tick`, after each request of `requests` that waits.
+pub(super) fn request_due(requests: &StorageState, tick: GuestTicks) -> GuestTicks {
+    let started = requests
+        .last_completion()
+        .map_or(tick, |last| last.max(tick));
+    started.saturating_add(REQUEST_TIME)
 }
 
 /// The answer for a read into a buffer at address 0: lv1's status, with
@@ -281,13 +287,22 @@ pub struct StorageCompletion {
 
 impl StorageRequest {
     /// The refusal of the completion of this request, which names the
-    /// request's `storage_read`.
+    /// hypercall that made the request.
     pub(crate) fn refusal(&self, what: &'static str) -> HypercallRefusal {
-        HypercallRefusal::UnmodelledInput {
-            number: STORAGE_READ,
-            unit: self.caller,
-            pc: self.pc,
-            what,
+        match self.kind {
+            StorageRequestKind::Read => HypercallRefusal::UnmodelledInput {
+                number: STORAGE_READ,
+                unit: self.caller,
+                pc: self.pc,
+                what,
+            },
+            StorageRequestKind::Flush => HypercallRefusal::StorageCommand {
+                unit: self.caller,
+                pc: self.pc,
+                device: self.device,
+                command: FLUSH_COMMAND,
+                what,
+            },
         }
     }
 }
@@ -357,23 +372,25 @@ pub(crate) fn sector_write(
     })
 }
 
-/// What lv1 does after the disk's transfer for `read`, with the group
-/// changes that the hypervisor applies.
+/// What lv1 does after the disk's work on the request `read`, with the
+/// group changes that the hypervisor applies.
 ///
-/// lv1 runs this part after the transfer ends
+/// lv1 runs this part after the transfer of a read ends
 /// [OFW-4.93 lv1 a:0x264E44-0x264E68] [OFW-4.93 lv1 a:0x270B04-0x270B50],
 /// so `memory` holds the sectors. When the buffer covers the mask of a
 /// registered interrupt state bitmap, the event tests the mask from the
 /// sectors
 /// [OFW-4.93 lv1 a:0x256498-0x25654C] [OFW-4.93 lv1 a:0x2C6680-0x2C668C].
 ///
+/// A flush has a callback of its own, which gives its status to the same
+/// completion function [OFW-4.93 lv1 a:0x26FB18-0x26FB5C].
+///
 /// The changes complete the request and give lv1's event on the port that
 /// the partition connected to the device, when it connected one.
 ///
 /// # Errors
 ///
-/// Returns a [`HypercallRefusal::UnmodelledInput`] that names the
-/// `storage_read` of the request, in these cases:
+/// Returns the request's [`StorageRequest::refusal`] in these cases:
 /// - lv1's event, or the return of a woken or signalled thread, is a case
 ///   that the model does not cover;
 /// - a register file of `memory` cannot settle the event's writes.

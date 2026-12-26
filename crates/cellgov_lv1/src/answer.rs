@@ -364,6 +364,25 @@ pub enum HypercallRefusal {
         /// The part of the reply that no source gives.
         part: &'static str,
     },
+    /// A `storage_send_device_command` call is a case that the model does
+    /// not cover.
+    #[error(
+        "hypercall {} from {unit:?} at pc 0x{pc:016x}, with command 0x{command:x} to storage \
+         device 0x{device:x}: CellGov does not model {what}",
+        cellgov_ps3_abi::lv1::call::STORAGE_SEND_DEVICE_COMMAND
+    )]
+    StorageCommand {
+        /// The unit that made the call.
+        unit: UnitId,
+        /// The address of its `sc`.
+        pc: u64,
+        /// The device id that the call gives in r3.
+        device: u64,
+        /// The command id, the low word of the call's r4.
+        command: u32,
+        /// The case that the model does not cover.
+        what: &'static str,
+    },
     /// lv1 accepted a request to end the caller's partition.
     ///
     /// lv1 returns `LV1_SUCCESS` to the caller, and the partition ends
@@ -431,6 +450,9 @@ impl HypercallRefusal {
             }
             Self::SystemManagerRequest { .. } | Self::DispatcherRequest { .. } => {
                 Some(cellgov_ps3_abi::lv1::call::WRITE_VIRTUAL_UART)
+            }
+            Self::StorageCommand { .. } => {
+                Some(cellgov_ps3_abi::lv1::call::STORAGE_SEND_DEVICE_COMMAND)
             }
             Self::PartitionShutdown { .. } => {
                 Some(cellgov_ps3_abi::lv1::call::SHUTDOWN_LOGICAL_PARTITION)

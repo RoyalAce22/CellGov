@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use cellgov_lv1::{
     MissingSectors, SectorBytes, SectorSource, SectorSourceError, StorageChange, StorageRequest,
+    StorageRequestKind,
 };
 use cellgov_time::GuestTicks;
 
@@ -20,6 +21,7 @@ type Source = Option<Arc<dyn SectorSource>>;
 fn run_with_read(source: Source) -> super::super::KernelRun {
     let (mut rt, threads) = start_kernel(&kernel_elf(&[B_SELF]), "4.93", 50).unwrap();
     let request = StorageRequest {
+        kind: StorageRequestKind::Read,
         device: 4,
         tag: 0,
         region: 2,

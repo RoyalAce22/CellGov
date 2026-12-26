@@ -3,6 +3,7 @@ use cellgov_mem::lanes::{contribution, LaneIndex};
 
 fn read(tag: u8) -> StorageRequest {
     StorageRequest {
+        kind: StorageRequestKind::Read,
         device: 4,
         tag,
         region: 2,
@@ -50,6 +51,14 @@ fn storage_request_sync_term_lane_vector_golden() {
     assert_eq!(
         holding(&[completed]).sync_term(),
         waiting.wrapping_add(status)
+    );
+    let flush = StorageRequest {
+        kind: StorageRequestKind::Flush,
+        ..read(5)
+    };
+    assert_eq!(
+        holding(&[flush]).sync_term(),
+        waiting.wrapping_add(lane(11, 1))
     );
 }
 

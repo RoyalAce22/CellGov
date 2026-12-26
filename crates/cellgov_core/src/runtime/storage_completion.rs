@@ -29,7 +29,7 @@ impl Runtime {
 
     /// Completes the disk request that is due at the runtime's time, if any.
     ///
-    /// The call lands the sectors, then wakes or interrupts the threads that
+    /// The call lands the sectors of a read, then wakes or interrupts the threads that
     /// lv1's event reaches. The event reads the memory with the sectors in
     /// place.
     ///
@@ -47,10 +47,12 @@ impl Runtime {
             tick: self.time,
         };
         let memory = resolve_space_memory(&self.memory, &self.spaces, AddressSpaceId::BOOT);
-        let Ok(Some(sectors)) = self.hypervisor.due_sector_write(&event, memory) else {
+        let Ok(sectors) = self.hypervisor.due_sector_write(&event, memory) else {
             return;
         };
-        self.land_storage_write(&sectors);
+        if let Some(sectors) = sectors {
+            self.land_storage_write(&sectors);
+        }
         let msrs = saved_msrs(&self.registry);
         let paused = self.hypervisor.groups().interrupt().paused();
         let running = running_threads(&self.registry, paused, self.time, self.time_base);

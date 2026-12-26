@@ -1,6 +1,6 @@
 //! lv1's `storage_send_device_command` (hypercall 248): the statuses of
-//! the commands it refuses, and the controller query that it starts on
-//! the storage device of type 5.
+//! the commands it refuses, the controller query that it starts on the
+//! storage device of type 5, and the flush of the flash device.
 //!
 //! A command that the command method refuses leaves the freed tag in r4.
 //! The reply's status and the three words of a controller query come
@@ -8,7 +8,8 @@
 //!
 //! Facts: `hcall:storage_send_device_command`, `topic:lv1.storage.device_of_type_5`,
 //! `topic:lv1.storage.request_method`, `topic:lv1.storage.command_dispatcher`,
-//! `topic:lv1.storage.controller_query`, `topic:lv1.storage.controller_query_s_state_after_boot`.
+//! `topic:lv1.storage.controller_query`, `topic:lv1.storage.controller_query_s_state_after_boot`,
+//! `topic:lv1.storage.flash_command`.
 
 use super::status::{
     LV1_BUSY, LV1_DENIED_BY_POLICY, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY, LV1_WRONG_STATE,
@@ -25,19 +26,18 @@ pub struct StorageCommandHandler {
     pub firmware: &'static str,
     /// The address of the `storage_send_device_command` handler.
     pub handler: u32,
-    /// The id of the storage device whose command method a read covers.
-    pub read_device: u64,
+    /// The id of the storage device that takes the controller query.
+    pub query_device: u64,
 }
 
 /// Each firmware whose lv1 image shows the handler, ascending.
 ///
 /// The address is the entry of hypercall 248 in the live 4.93 hypercall
-/// table ([`super::table::LIVE_TABLE_HANDLERS`]). Device 2 holds the
-/// method table whose command method the read covers.
+/// table ([`super::table::LIVE_TABLE_HANDLERS`]).
 pub const STORAGE_COMMAND_HANDLERS: &[StorageCommandHandler] = &[StorageCommandHandler {
     firmware: "4.93",
     handler: 0x30_94E4,
-    read_device: 2,
+    query_device: 2,
 }];
 
 /// The handler of the firmware version `firmware`, or `None` when no lv1
@@ -83,9 +83,10 @@ pub const fn command_accepted(command: u32) -> bool {
     command <= SEND_COMMAND_ID_MAX && SEND_COMMAND_ACCEPTED & (1 << command) != 0
 }
 
-/// The status of a command id that the dispatcher refuses, or of a
-/// command buffer that the translation refuses:
-/// `LV1_ILLEGAL_PARAMETER_VALUE` (-17) [OFW-4.93 lv1 a:0x272CAC].
+/// The status of a command id that the dispatcher or the flash device
+/// refuses, or of a command buffer that the translation refuses:
+/// `LV1_ILLEGAL_PARAMETER_VALUE` (-17) [OFW-4.93 lv1 a:0x272CAC]
+/// [OFW-4.93 lv1 a:0x25D78C].
 pub const SEND_COMMAND_BAD_REQUEST_STATUS: i64 = LV1_ILLEGAL_PARAMETER_VALUE;
 
 /// The status of a command that lv1's policy refuses to the partition:
@@ -95,6 +96,16 @@ pub const SEND_COMMAND_DENIED_STATUS: i64 = LV1_DENIED_BY_POLICY;
 /// The command id of the controller query, from its case-table entry
 /// [OFW-4.93 lv1 a:0x272220].
 pub const CONTROLLER_QUERY_COMMAND: u32 = 0x1A;
+
+/// The command id that makes the disk write its cache to the medium. It is
+/// the only command that lv1 accepts for the flash device, whose sectors
+/// are on a disk of type 0 [OFW-4.93 lv1 a:0x25D768-0x25D7C0]
+/// [OFW-4.93 lv1 a:0x26D9D0-0x26D9D4].
+///
+/// For this command, the disk sends the ATA flush command 0xEA or 0xE7
+/// [OFW-4.93 lv1 a:0x26F110-0x26F13C] [OFW-4.93 lv1 a:0x26F374-0x26F394]
+/// [OFW-4.93 lv1 a:0x25EB6C-0x25EB78] [OFW-4.93 lv1 a:0x25EBCC-0x25EBD4].
+pub const FLUSH_COMMAND: u32 = 0x31;
 
 /// The smallest data length of a controller query: three 32-bit words
 /// [OFW-4.93 lv1 a:0x272990-0x272994].

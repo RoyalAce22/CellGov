@@ -45,5 +45,6 @@ mod write;
 pub use device_read::StorageCompletion;
 pub(crate) use registration::GROUP;
 pub use registration::{
-    DeviceCommand, NotifyRequest, StorageChange, StorageRequest, StorageState, WaitingRead,
+    DeviceCommand, NotifyRequest, StorageChange, StorageRequest, StorageRequestKind, StorageState,
+    WaitingRead,
 };

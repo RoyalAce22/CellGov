@@ -116,8 +116,8 @@ pub use group::spe::{
 };
 pub use group::state::{GroupStates, StateChange};
 pub use group::storage::{
-    DeviceCommand, NotifyRequest, StorageChange, StorageCompletion, StorageRequest, StorageState,
-    WaitingRead,
+    DeviceCommand, NotifyRequest, StorageChange, StorageCompletion, StorageRequest,
+    StorageRequestKind, StorageState, WaitingRead,
 };
 pub use group::uart::{
     PendingRequest, ReceivedBytes, UartChange, UartState, VirtualUartIrq, VirtualUartPortParams,

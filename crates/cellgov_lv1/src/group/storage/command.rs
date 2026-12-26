@@ -1,7 +1,13 @@
-//! This module models the start of a controller query through `storage_send_device_command`. The hypercall returns before the controller would reply. The model keeps the query pending and sends no completion event.
+//! Hypercall 248, `storage_send_device_command`: the controller query of
+//! storage device 2, and the flush of the flash device.
+//!
+//! The call returns before the device replies. The model keeps the query
+//! pending and sends no completion event. The disk completes the flush as
+//! it completes a read.
 //!
 //! Facts: `hcall:storage_send_device_command`, `topic:lv1.storage.request_method`,
-//! `topic:lv1.storage.command_dispatcher`, `topic:lv1.storage.controller_query`.
+//! `topic:lv1.storage.command_dispatcher`, `topic:lv1.storage.controller_query`,
+//! `topic:lv1.storage.flash_command`.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -10,14 +16,19 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use cellgov_ps3_abi::lv1::storage::{STORAGE_DEVICE_ID_MAX, STORAGE_NOTIFICATION_DEVICE_ID};
 use cellgov_ps3_abi::lv1::storage_command::{
     command_accepted, storage_command_handler, CONTROLLER_QUERY_COMMAND,
-    CONTROLLER_QUERY_DATA_BYTES, SEND_COMMAND_BAD_REQUEST_STATUS, SEND_COMMAND_NOT_READY_STATUS,
-    SEND_COMMAND_NO_DEVICE_STATUS, SEND_COMMAND_TAGS, SEND_COMMAND_TAGS_FULL_STATUS,
+    CONTROLLER_QUERY_DATA_BYTES, FLUSH_COMMAND, SEND_COMMAND_BAD_REQUEST_STATUS,
+    SEND_COMMAND_NOT_READY_STATUS, SEND_COMMAND_NO_DEVICE_STATUS, SEND_COMMAND_TAGS,
+    SEND_COMMAND_TAGS_FULL_STATUS,
 };
+use cellgov_ps3_abi::lv1::storage_device_read::FLASH_DEVICE_ID;
 use cellgov_ps3_abi::lv1::storage_registration::registration;
 
-use super::registration::{DeviceCommand, StorageChange, StorageState};
+use super::device_read::request_due;
+use super::registration::{
+    DeviceCommand, StorageChange, StorageRequest, StorageRequestKind, StorageState,
+};
 use super::write::{buffer_real, lv1_answer, BufferPlace};
-use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
+use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
 use crate::group::device_bus::DeviceBusState;
 use crate::group::hypercall::Hypercall;
 use crate::group::memory::region::{real_mode_size, MemoryState};
@@ -73,9 +84,9 @@ const NOTIFICATION_DEVICE: UnmodelledError = UnmodelledError::new(
     "a storage_send_device_command to the notification device, whose method is not read",
 );
 
-/// The call for an open device whose command method no read covers.
+/// The call for an open device whose commands CellGov does not model.
 const DEVICE_METHOD: UnmodelledError = UnmodelledError::new(
-    "a storage_send_device_command to a device whose command method is not read",
+    "a storage_send_device_command to a storage device other than device 2 and the flash",
 );
 
 /// The call whose command buffer CellGov holds no storage for.
@@ -124,9 +135,28 @@ const QUEUED: UnmodelledError = UnmodelledError::new(
 const SHORT_DATA: UnmodelledError =
     UnmodelledError::new("a controller query whose data buffer is short or untranslated");
 
+/// The flush of the flash device that names a command or a data buffer.
+///
+/// The 4.93 kernel's flush names none. lv1 checks both buffers before it
+/// starts the flush, which reads neither.
+const FLUSH_BUFFER: UnmodelledError =
+    UnmodelledError::new("a flush of the flash device that names a command or a data buffer");
+
 /// The low word of `value`, which lv1 reads with a 32-bit compare.
 fn low_word(value: u64) -> u32 {
     (value & u64::from(u32::MAX)) as u32
+}
+
+/// The refusal of `request` for the case `error`, with the device and
+/// the command that the call names.
+fn command_refusal(error: UnmodelledError, request: &HypercallRequest) -> HypercallDisposition {
+    HypercallDisposition::Refused(HypercallRefusal::StorageCommand {
+        unit: request.unit,
+        pc: request.pc,
+        device: request.r(3),
+        command: low_word(request.r(4)),
+        what: error.what,
+    })
 }
 
 /// Returns lv1's zero-extended status in r3 and the allocated tag in r4.
@@ -142,6 +172,9 @@ fn tagged_answer(status: i64, tag: u8) -> HypercallDisposition {
 }
 
 /// Hypercall 248: the command r4 to the storage device r3.
+///
+/// [`flash_command`] answers a call for the open flash device. The rest of
+/// this comment describes each other call.
 ///
 /// A call that fails one of lv1's checks gets lv1's own r3,
 /// zero-extended, with r4 to r10 cleared except where step 4 says, in
@@ -181,7 +214,7 @@ fn tagged_answer(status: i64, tag: u8) -> HypercallDisposition {
 /// - no lv1 image read shows the handler for `firmware`;
 /// - no source gives the bus table for `firmware`;
 /// - r3 is -1, and the partition opened the storage bus;
-/// - r3 names an open device whose command method no read covers;
+/// - r3 names an open device whose commands CellGov does not model;
 /// - CellGov holds no storage for a buffer;
 /// - the data buffer ends past the memory region that holds its first
 ///   byte;
@@ -194,17 +227,17 @@ pub(crate) fn storage_send_device_command(
     state: &CommandState<'_>,
 ) -> HypercallDisposition {
     let Some(handler) = firmware.and_then(storage_command_handler) else {
-        return UNREAD_FIRMWARE.refusal(request);
+        return command_refusal(UNREAD_FIRMWARE, request);
     };
     let device = request.r(3);
     if device == STORAGE_NOTIFICATION_DEVICE_ID {
         if state.devices.storage_bus_open().is_none() {
             return lv1_answer(SEND_COMMAND_NOT_READY_STATUS);
         }
-        return NOTIFICATION_DEVICE.refusal(request);
+        return command_refusal(NOTIFICATION_DEVICE, request);
     }
     let Some(table) = firmware.and_then(registration) else {
-        return UNSOURCED_TABLE.refusal(request);
+        return command_refusal(UNSOURCED_TABLE, request);
     };
     if device > STORAGE_DEVICE_ID_MAX || table.device(device).is_none() {
         return lv1_answer(SEND_COMMAND_NO_DEVICE_STATUS);
@@ -212,8 +245,11 @@ pub(crate) fn storage_send_device_command(
     if state.devices.storage_device_open(device).is_none() {
         return lv1_answer(SEND_COMMAND_NOT_READY_STATUS);
     }
-    if device != handler.read_device {
-        return DEVICE_METHOD.refusal(request);
+    if device == FLASH_DEVICE_ID {
+        return flash_command(request, state.commands);
+    }
+    if device != handler.query_device {
+        return command_refusal(DEVICE_METHOD, request);
     }
     let held = state.commands.device_held_tags(device);
     let Some(tag) = (0..SEND_COMMAND_TAGS).find(|&tag| held & (1 << tag) == 0) else {
@@ -224,8 +260,8 @@ pub(crate) fn storage_send_device_command(
         0 => None,
         full => match buffer_real(state.regions, rm_size, request.r(7), full) {
             BufferPlace::Real(real) => Some(real),
-            BufferPlace::Lv1(_) => return DATA_PAST_REGION.refusal(request),
-            BufferPlace::Unheld => return DATA_BUFFER.refusal(request),
+            BufferPlace::Lv1(_) => return command_refusal(DATA_PAST_REGION, request),
+            BufferPlace::Unheld => return command_refusal(DATA_BUFFER, request),
         },
     };
     let command = low_word(request.r(4));
@@ -237,7 +273,7 @@ pub(crate) fn storage_send_device_command(
         match buffer_real(state.regions, rm_size, request.r(5), command_bytes) {
             BufferPlace::Real(_) => {}
             BufferPlace::Lv1(_) => return tagged_answer(SEND_COMMAND_BAD_REQUEST_STATUS, tag),
-            BufferPlace::Unheld => return COMMAND_BUFFER.refusal(request),
+            BufferPlace::Unheld => return command_refusal(COMMAND_BUFFER, request),
         }
     }
     // The dispatcher translates the low word of the data length. The
@@ -246,15 +282,65 @@ pub(crate) fn storage_send_device_command(
     let data_bytes = u64::from(low_word(request.r(8)));
     let data = checked_data.filter(|_| data_bytes != 0);
     if command != CONTROLLER_QUERY_COMMAND {
-        return OTHER_COMMAND.refusal(request);
+        return command_refusal(OTHER_COMMAND, request);
     }
     if held != 0 {
-        return QUEUED.refusal(request);
+        return command_refusal(QUEUED, request);
     }
     let Some(data) = data.filter(|_| data_bytes >= CONTROLLER_QUERY_DATA_BYTES) else {
-        return SHORT_DATA.refusal(request);
+        return command_refusal(SHORT_DATA, request);
     };
     controller_query(request, state.memory, device, tag, data, data_bytes)
+}
+
+/// The answer for the command r4 to the open flash device.
+///
+/// lv1 compares all of r4, and refuses each command other than
+/// [`FLUSH_COMMAND`] before it gives the request a tag. It then gives the
+/// tag, or [`SEND_COMMAND_TAGS_FULL_STATUS`], before it checks a buffer. The
+/// disk holds the flush with its reads and writes, and serves it in the
+/// order of the calls.
+///
+/// The model makes these assumptions:
+/// - No other partition holds a tag of the disk.
+/// - lv1's policy lets the game OS partition send the flush. The first
+///   record of [`CONTROLLER_QUERY_CAPTURE`](cellgov_ps3_abi::lv1::storage_command::CONTROLLER_QUERY_CAPTURE)
+///   passes each command of that partition.
+/// - The disk's controller takes the flush, and the flush ends with no
+///   error. lv1 gives the partition the controller's status.
+/// - The flush takes [`REQUEST_TIME`](super::device_read::REQUEST_TIME), as
+///   a read does. No source gives its time.
+///
+/// Facts: `topic:lv1.storage.flash_command`, `topic:lv1.storage.request_method`.
+fn flash_command(request: &HypercallRequest, requests: &StorageState) -> HypercallDisposition {
+    if request.r(4) != u64::from(FLUSH_COMMAND) {
+        return lv1_answer(SEND_COMMAND_BAD_REQUEST_STATUS);
+    }
+    let Some(tag) = requests.free_disk_tag() else {
+        return lv1_answer(SEND_COMMAND_TAGS_FULL_STATUS);
+    };
+    // lv1 tests the full data length and the low word of the command length
+    // [OFW-4.93 lv1 a:0x2539D0-0x2539D4] [OFW-4.93 lv1 a:0x256DDC]
+    // [OFW-4.93 lv1 a:0x26F794-0x26F7A0].
+    if low_word(request.r(6)) != 0 || request.r(8) != 0 {
+        return command_refusal(FLUSH_BUFFER, request);
+    }
+    let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), [u64::from(tag)]);
+    answer.push_change(StorageChange::DeviceRequested(StorageRequest {
+        kind: StorageRequestKind::Flush,
+        device: FLASH_DEVICE_ID,
+        tag,
+        region: 0,
+        start: 0,
+        count: 0,
+        flags: 0,
+        buffer: 0,
+        due: request_due(requests, request.tick),
+        completion: None,
+        caller: request.unit,
+        pc: request.pc,
+    }));
+    HypercallDisposition::Answered(answer)
 }
 
 /// lv1's start of the controller query under `tag` on `device`, whose
@@ -272,7 +358,7 @@ fn controller_query(
     let words = ByteRange::new(GuestAddr::new(data), CONTROLLER_QUERY_DATA_BYTES)
         .filter(|_| memory.holds(data, CONTROLLER_QUERY_DATA_BYTES));
     let Some(range) = words else {
-        return DATA_BUFFER.refusal(request);
+        return command_refusal(DATA_BUFFER, request);
     };
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), [u64::from(tag)]);
     answer.effects.push(Effect::SharedWriteIntent {

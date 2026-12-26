@@ -584,9 +584,10 @@ impl Hypervisor {
         Ok(answer)
     }
 
-    /// The disk's write of the sectors of the request that is due at the tick
-    /// of `event`, or `None` when no request is due. `memory` holds the
-    /// buffer. The source of the request's region gives the sectors.
+    /// The disk's write of the sectors of the read that is due at the tick
+    /// of `event`, or `None` when no request is due or a flush is due.
+    /// `memory` holds the buffer. The source of the read's region gives the
+    /// sectors.
     ///
     /// The request waits until [`Self::complete_storage_request`], which the
     /// runtime calls after the write lands.
@@ -605,9 +606,14 @@ impl Hypervisor {
         memory: &GuestMemory,
     ) -> Result<Option<Effect>, HypercallRefusal> {
         use crate::group::storage::device_read::{sector_write, transfer};
+        use crate::StorageRequestKind;
         let Some(read) = self.groups.storage().disk_request_due(event.tick) else {
             return Ok(None);
         };
+        match read.kind {
+            StorageRequestKind::Read => {}
+            StorageRequestKind::Flush => return Ok(None),
+        }
         let bytes = match transfer(read, self.firmware.as_deref(), &self.sectors) {
             Ok(bytes) => bytes,
             Err(missing) => {
@@ -635,8 +641,8 @@ impl Hypervisor {
     ///
     /// # Errors
     ///
-    /// Returns the refusal of the request's `storage_read` when the model
-    /// does not cover the completion. The state does not change. When the
+    /// Returns the refusal of the request's hypercall when the model does
+    /// not cover the completion. The state does not change. When the
     /// hypervisor holds no earlier refusal, it keeps this one.
     pub fn complete_storage_request(
         &mut self,

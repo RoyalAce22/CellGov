@@ -131,7 +131,7 @@ fn a_query_while_a_command_of_the_device_waits_is_a_refusal() {
     let request = command(&KERNEL_QUERY);
     assert_eq!(
         hv.dispatch_with(&request, &memory),
-        QUEUED.refusal(&request)
+        command_refusal(QUEUED, &request)
     );
 }
 
@@ -167,6 +167,8 @@ fn absent_unopened_and_unaccepted_commands_get_lv1_statuses() {
         (5, 0x1A, SEND_COMMAND_NO_DEVICE_STATUS),
         (7, 0x1A, SEND_COMMAND_NO_DEVICE_STATUS),
         (3, 0x1A, SEND_COMMAND_NOT_READY_STATUS),
+        // The flush of the flash device, which this state has not opened.
+        (4, 0x31, SEND_COMMAND_NOT_READY_STATUS),
         (u64::MAX, 0x1A, SEND_COMMAND_NOT_READY_STATUS),
         (2, 3, SEND_COMMAND_BAD_REQUEST_STATUS),
         (2, 0x31, SEND_COMMAND_BAD_REQUEST_STATUS),
@@ -200,7 +202,7 @@ fn a_data_buffer_past_its_region_is_a_refusal_before_the_command_id() {
         let request = command(&inputs);
         assert_eq!(
             hv.dispatch_with(&request, &memory),
-            DATA_BUFFER.refusal(&request),
+            command_refusal(DATA_BUFFER, &request),
             "{inputs:x?}"
         );
     }
@@ -218,7 +220,7 @@ fn a_command_buffer_with_no_storage_is_a_refusal_and_one_of_no_bytes_is_not_tran
     let request = command(&[2, 0x1A, rm_size - 4, 0x40, DATA, 0xC]);
     assert_eq!(
         hv.dispatch_with(&request, &memory),
-        COMMAND_BUFFER.refusal(&request)
+        command_refusal(COMMAND_BUFFER, &request)
     );
     assert_eq!(hv.groups().storage().device_commands().count(), 0);
     let empty = command(&[2, 0x1A, u64::MAX, 0, DATA, 0xC]);
@@ -240,7 +242,7 @@ fn inputs_outside_the_kernel_query_are_refusals() {
         let request = command(&inputs);
         assert_eq!(
             hv.dispatch_with(&request, &memory),
-            refusal.refusal(&request),
+            command_refusal(refusal, &request),
             "{inputs:x?}"
         );
     }
@@ -249,6 +251,6 @@ fn inputs_outside_the_kernel_query_are_refusals() {
     let request = command(&KERNEL_QUERY);
     assert_eq!(
         hv.dispatch_with(&request, &memory),
-        UNREAD_FIRMWARE.refusal(&request)
+        command_refusal(UNREAD_FIRMWARE, &request)
     );
 }

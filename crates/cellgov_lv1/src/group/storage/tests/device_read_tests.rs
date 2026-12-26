@@ -17,6 +17,9 @@ mod register_owned;
 #[path = "device_read_buffer_tests.rs"]
 mod buffer;
 
+#[path = "device_read_flush_tests.rs"]
+mod flush;
+
 /// The `sc` of the kernel's storage read
 /// [OFW-4.93 lv2_kernel a:0x80000000000AACC4].
 const KERNEL_READ_SC: u64 = 0x8000_0000_000A_ACC4;
@@ -252,6 +255,7 @@ fn the_disk_serves_the_requests_of_both_devices_one_after_the_other() {
         );
         let held = hv.groups().storage().disk_requests().last();
         let expected = StorageRequest {
+            kind: StorageRequestKind::Read,
             device,
             tag,
             region: 2,

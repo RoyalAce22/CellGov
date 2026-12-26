@@ -1,5 +1,6 @@
-//! The lv1 state that decides the start of the controller query, held to
-//! the console capture of that state after boot.
+//! The lv1 state that decides the start of the controller query, and the
+//! policy for the flush, held to the console capture of that state after
+//! boot.
 
 use super::*;
 use crate::lv1::partition::{LPAR_ID_GAME_OS, LPAR_ID_PME};
@@ -218,12 +219,21 @@ fn device_2() -> u64 {
 }
 
 #[test]
-fn the_captured_policy_passes_the_controller_query_of_the_game_os_partition() {
+fn the_captured_policy_passes_the_storage_commands_of_the_game_os_partition() {
     assert_ne!(captured("table.tsv", policy_table()), 0);
-    // The dispatcher puts the command ID in the high 32 bits of `r5`
-    // [OFW-4.93 lv1 a:0x272F94-0x272FA0].
-    let command = u64::from(CONTROLLER_QUERY_COMMAND) << 32;
-    assert_eq!(policy(LPAR_ID_GAME_OS, game_os_laid(), command), 0);
+    let rows = [
+        ("controller query", CONTROLLER_QUERY_COMMAND),
+        // The disk's dispatcher asks the same check with the same index and
+        // right [OFW-4.93 lv1 a:0x26F7AC-0x26F7D4].
+        ("flush", FLUSH_COMMAND),
+    ];
+    for (row, id) in rows {
+        // The dispatcher puts the command ID in the high 32 bits of `r5`
+        // [OFW-4.93 lv1 a:0x272F94-0x272FA0].
+        let command = u64::from(id) << 32;
+        let status = policy(LPAR_ID_GAME_OS, game_os_laid(), command);
+        assert_eq!(status, 0, "{row}");
+    }
 }
 
 #[test]

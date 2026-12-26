@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use cellgov_event::UnitId;
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_mem::scheme::{HashedSurface, Stamp};
+use cellgov_ps3_abi::lv1::storage_device_read::DEVICE_REQUEST_TAGS;
 use cellgov_time::GuestTicks;
 
 use super::{command, read, region, region_acl, region_acl_set, region_delete, status, write};
@@ -66,6 +67,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(STORAGE_REQUEST_SOURCE),
             stamp: Stamp::Version(52),
         },
+        HashedSurface {
+            name: "the kind of a request that the disk holds",
+            source: Some(STORAGE_REQUEST_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -97,10 +103,23 @@ pub(crate) const DEVICE_COMMAND_SOURCE: u8 = 213;
 /// each request, keyed by its tag.
 pub(crate) const STORAGE_REQUEST_SOURCE: u8 = 214;
 
-/// A read that the disk holds for the partition: a read of the disk, or a
-/// read of the flash device, whose sectors are in a region of the disk.
+/// What the disk does for a [`StorageRequest`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StorageRequestKind {
+    /// The disk reads sectors into the buffer.
+    Read,
+    /// The disk writes its cache to the medium. The request names no
+    /// sectors and no buffer, so `region`, `start`, `count`, `flags` and
+    /// `buffer` are 0.
+    Flush,
+}
+
+/// A request that the disk holds for the partition: a request to the disk,
+/// or one to the flash device, whose sectors are in a region of the disk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StorageRequest {
+    /// What the disk does for the request.
+    pub kind: StorageRequestKind,
     /// The id on the storage bus of the device that the call names.
     pub device: u64,
     /// The tag that lv1 gave the request, below 16.
@@ -144,6 +163,11 @@ impl LaneValue for StorageRequest {
             lanes.lane(9, 0, status);
         }
         lanes.lane(10, 0, self.flags);
+        let kind = match self.kind {
+            StorageRequestKind::Read => 0,
+            StorageRequestKind::Flush => 1,
+        };
+        lanes.lane(11, 0, kind);
     }
 }
 
@@ -308,6 +332,13 @@ impl StorageState {
         self.disk_requests.keys().fold(0, |tags, &tag| {
             tags | 1u16.checked_shl(u32::from(tag)).unwrap_or(0)
         })
+    }
+
+    /// The lowest tag that no request of the disk holds, or `None` when
+    /// requests hold every tag.
+    pub(super) fn free_disk_tag(&self) -> Option<u8> {
+        let held = self.disk_held_tags();
+        (0..DEVICE_REQUEST_TAGS).find(|&tag| held & (1 << tag) == 0)
     }
 
     /// The waiting request that the disk completes next, if any.

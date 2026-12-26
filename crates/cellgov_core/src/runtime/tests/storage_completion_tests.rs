@@ -6,7 +6,7 @@ use std::sync::Arc;
 use cellgov_lv1::{
     DeviceBusChange, EventReceivePort, InterruptChange, IrqStateBitmapKey,
     IrqStateBitmapRegistration, SectorBytes, SectorSource, SectorSourceError, StateChange,
-    StorageChange, StorageDevicePort, StorageRequest,
+    StorageChange, StorageDevicePort, StorageRequest, StorageRequestKind,
 };
 use cellgov_ps3_abi::lv1::call::STORAGE_READ;
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
@@ -18,6 +18,8 @@ use super::*;
 use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::UnsettledHostWrite;
 
+#[path = "storage_completion_flush_tests.rs"]
+mod flush;
 #[path = "storage_completion_mask_tests.rs"]
 mod mask;
 #[path = "storage_completion_refusal_tests.rs"]
@@ -35,6 +37,7 @@ const READ_SC: u64 = 0x100;
 
 fn request(due: u64) -> StorageRequest {
     StorageRequest {
+        kind: StorageRequestKind::Read,
         device: DEVICE,
         tag: 0,
         region: 2,
