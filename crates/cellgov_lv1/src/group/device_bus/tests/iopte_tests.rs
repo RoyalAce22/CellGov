@@ -15,7 +15,7 @@ use cellgov_time::GuestTicks;
 const KERNEL_SC: u64 = 0x8000_0000_0007_D3AC;
 
 /// A page-aligned logical partition address in the real mode region.
-const LPAR: u64 = 0x10_0000;
+pub(super) const LPAR: u64 = 0x10_0000;
 
 /// The kernel's segment: 0x20000 bytes with pages of 4 KB, which the
 /// capture `lv1_io_segment` shows as segment 0.
@@ -43,7 +43,7 @@ fn request(number: u64, inputs: [u64; 5]) -> HypercallRequest {
     }
 }
 
-fn put(address: u64, lpar: u64, io_id: u64, flags: u64) -> HypercallRequest {
+pub(super) fn put(address: u64, lpar: u64, io_id: u64, flags: u64) -> HypercallRequest {
     request(PUT_IOPTE, [0, address, lpar, io_id, flags])
 }
 
@@ -59,17 +59,17 @@ fn holding(indices: impl IntoIterator<Item = u64>) -> DeviceBusState {
     state
 }
 
-fn answer_of(r3: u64) -> HypercallDisposition {
+pub(super) fn answer_of(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, [0; 7]))
 }
 
-fn changed(change: DeviceBusChange) -> HypercallDisposition {
+pub(super) fn changed(change: DeviceBusChange) -> HypercallDisposition {
     let mut answer = HypercallAnswer::lv1_status(0, [0; 7]);
     answer.push_change(change);
     HypercallDisposition::Answered(answer)
 }
 
-fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+pub(super) fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: PUT_IOPTE,
         unit: request.unit,

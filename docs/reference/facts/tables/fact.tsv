@@ -1836,6 +1836,7 @@ lv1.device_bus.iopte_segment_write_function.6	4.93	lv1	0x2d6310-0x2d631c	disasm	
 lv1.device_bus.iopte_segment_write_function.7	4.93	lv1	0x2d636c-0x2d63cc	disasm	current	none	When the flags set a bit of `IOPTE_PP_MASK`, the region's method gives the real address of the page.
 lv1.device_bus.iopte_segment_write_function.8	4.93	lv1	0x2d6584-0x2d6594	disasm	current	none	A nonzero answer of the region's method is the function's answer.
 lv1.device_bus.iopte_segment_write_function.9	4.93	lv1	0x2d63dc-0x2d6428	disasm	current	none	The function clears the page's old entry, if any, and invalidates the IOMMU's copy of it.
+lv1.device_bus.iopte_segment_write_function.region_page_shift	4.93	lv1	0x2d6380-0x2d63cc	disasm	current	none	The segment's write function gives the region's translation method the page shift at +88 of the segment, and returns the method's nonzero answer.
 lv1.device_bus.iopte_write_function.1	4.93	lv1	0x2d7e9c-0x2d7ee8	disasm	current	none	The function checks the address space, the bus address, the I/O id, the flags, the owner of the I/O id and the segment, in this order, and the first failure is the answer.
 lv1.device_bus.iopte_write_function.10	4.93	lv1	0x2d806c-0x2d80a8	disasm	current	none	An I/O id that the partition does not own gets `LV1_ACCESS_VIOLATION` (-5), with r6 marked, unless it is `PUT_IOPTE_FREE_IO_ID`, it is 0 while a lv1 global word is not 0, or the partition's byte at +152 is not 0.
 lv1.device_bus.iopte_write_function.11	4.93	lv1	0x2d80c4	disasm	current	none	Bits 28 and up of the bus address select a segment.
@@ -1855,6 +1856,7 @@ lv1.device_bus.iopte_write_function.6	4.93	lv1	0x2d7f68-0x2d8068	disasm	current	
 lv1.device_bus.iopte_write_function.7	4.93	lv1	0x2d8058-0x2d805c	disasm	current	none	The I/O id `PUT_IOPTE_FREE_IO_ID` passes at once.
 lv1.device_bus.iopte_write_function.8	4.93	lv1	0x2d8040-0x2d8054	disasm	current	none	The I/O id 0 passes when a lv1 global word is not 0.
 lv1.device_bus.iopte_write_function.9	4.93	lv1	0x2d8060-0x2d8068	disasm	current	none	Each I/O id passes for a partition whose byte at +152 is not 0.
+lv1.device_bus.iopte_write_function.alignment_code	4.93	lv1	0x2d81d8-0x2d81f0	disasm	current	none	The region answer 0x997997D2B58E3C02 is the one that gives `LV1_ALIGNMENT_ERROR`.
 lv1.device_bus.iopte_writes_of_a_dma_map.1	4.93	lv1	0x2d7e9c	disasm	current	none	Device 0's entry at +136 calls the IOPTE write function once for each page.
 lv1.device_bus.iopte_writes_of_a_dma_map.10	4.93	lv1	0x2d7f68-0x2d7f74	disasm	current	none	The write function compares the entry's doubleword at +56 with the doubleword at r13 - 26600.
 lv1.device_bus.iopte_writes_of_a_dma_map.11	4.93	lv1	0x2d819c-0x2d81ac	disasm	current	none	The write function then calls the entry's write function.

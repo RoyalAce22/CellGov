@@ -8,7 +8,9 @@
 //! `topic:lv1.device_bus.iopte_segment_write_function`,
 //! `topic:lv1.device_bus.kernel_s_iopte_calls`.
 
-use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
+use crate::lv1::status::{
+    zero_extended, LV1_ALIGNMENT_ERROR, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY,
+};
 
 use super::{
     IoSegmentWorker, IO_ADDRESS_SPACE_COUNT, IO_ADDRESS_SPACE_SHIFT, IO_SEGMENT_NO_SPACE_R3,
@@ -76,6 +78,11 @@ pub const PUT_IOPTE_FLAGS_R3: u64 = (1 << 36) | zero_extended(LV1_ILLEGAL_PARAME
 /// partition address that no region of the caller holds:
 /// `LV1_NO_ENTRY` (-6), with r4 marked [OFW-4.93 lv1 a:0x2D822C-0x2D8254].
 pub const PUT_IOPTE_NO_ENTRY_R3: u64 = (1 << 33) | zero_extended(LV1_NO_ENTRY);
+
+/// The r3 of an I/O page larger than the pages of the memory region that
+/// holds the logical partition address: `LV1_ALIGNMENT_ERROR` (-23), with
+/// no register marked [OFW-4.93 lv1 a:0x2D82F0-0x2D82FC].
+pub const PUT_IOPTE_PAGE_SIZE_R3: u64 = zero_extended(LV1_ALIGNMENT_ERROR);
 
 /// The r3 of lv1's first failed check of a `put_iopte` that needs no
 /// state, or `None` when each check passes.
