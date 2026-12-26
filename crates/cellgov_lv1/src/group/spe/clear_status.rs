@@ -10,29 +10,23 @@
 //! [`CLEAR_SPE_INTERRUPT_STATUS_HANDLERS`]: cellgov_ps3_abi::lv1::spe::CLEAR_SPE_INTERRUPT_STATUS_HANDLERS
 
 use cellgov_mem::GuestMemory;
-use cellgov_ps3_abi::hw::spu::{SPU_IN_MBOX_DEPTH, SPU_MBOX_STAT_OFFSET};
 use cellgov_ps3_abi::lv1::call::CLEAR_SPE_INTERRUPT_STATUS;
 use cellgov_ps3_abi::lv1::spe::{
     clear_spe_interrupt_status_handler, CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT,
     CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3, CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3,
-    LOGICAL_SPE_PROBLEM_OFFSET, SPE_CALL_BUSY_BITS, SPE_INTERRUPT_CLASS_MASKS, SPE_IRQ_CLASSES,
+    SPE_CALL_BUSY_BITS, SPE_INTERRUPT_CLASS_MASKS, SPE_IRQ_CLASSES,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
-use cellgov_ps3_abi::lv2::spu::raw_spu;
 
+use super::physical_interrupt::status_after_clear;
 use super::segment_interrupt;
-use super::shadow::{
-    doubleword_write, physical_area, physical_interrupt_status, read_register, status_copy,
-};
+use super::shadow::{doubleword_write, physical_interrupt_status, read_register, status_copy};
 use super::{LogicalSpe, SpeState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::irq_plug::PlugState;
 use crate::group::interrupt::object_table::{HeldObject, ObjectTable};
 use crate::request::HypercallRequest;
-
-/// The class of the SPU's application interrupts.
-const APPLICATION: usize = raw_spu::CLASS_APPLICATION as usize;
 
 /// The hypercalls this module answers.
 pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
@@ -188,17 +182,8 @@ fn clear_physical_spu(
     let register = physical_interrupt_status(firmware, enabled, class).ok_or(NO_REGISTERS)?;
     let held = read_register(storage, register, 8).ok_or(NO_REGISTERS)?;
     let cleared = request.r(5) & SPE_INTERRUPT_CLASS_MASKS.get(class).ok_or(NO_REGISTERS)?;
-    let mut left = held & !cleared;
-    if class == APPLICATION {
-        let area = physical_area(firmware, enabled).ok_or(NO_REGISTERS)?;
-        let at = area + LOGICAL_SPE_PROBLEM_OFFSET + u64::from(SPU_MBOX_STAT_OFFSET);
-        // [CBEA p:100 s:8.6.3] SPU_Mbox_Stat holds the free inbound entries in bits 16:23.
-        let free = read_register(storage, at, 4).ok_or(NO_REGISTERS)? >> 8 & 0xFF;
-        // [CBEA p:269 s:21.5.3] The empty mailbox sets the bit again after a clear.
-        if free == u64::from(SPU_IN_MBOX_DEPTH) {
-            left |= raw_spu::INT_STAT_MAILBOX_THRESHOLD;
-        }
-    }
+    let left =
+        status_after_clear(storage, firmware, enabled, class, held, cleared).ok_or(NO_REGISTERS)?;
     let shadow = status_copy(request, storage, spe, class, left)?;
     let mask = group.masks().masks().get(&(spe.id, class as u64));
     if mask.is_some_and(|mask| mask.mask & left != 0) {

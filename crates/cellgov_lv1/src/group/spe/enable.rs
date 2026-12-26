@@ -12,18 +12,23 @@ use cellgov_ps3_abi::lv1::spe::{
     enable_logical_spe_handler, logical_spe_constructed_flags, ENABLE_LOGICAL_SPE_BUSY_R3,
     ENABLE_LOGICAL_SPE_EVENTS, ENABLE_LOGICAL_SPE_NO_ENTRY_R3, ENABLE_LOGICAL_SPE_STATE,
     ENABLE_LOGICAL_SPE_WRONG_STATE_R3, LOGICAL_SPE_ENABLED_STATUS,
-    LOGICAL_SPE_TYPE_0_ENABLED_FLAGS, LOGICAL_SPE_TYPE_1_RUNNING_FLAGS,
+    LOGICAL_SPE_TYPE_0_ENABLED_FLAGS, LOGICAL_SPE_TYPE_1_RUNNING_FLAGS, SPE_IRQ_CLASSES,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::shadow::{write_status, zero_copies};
+use super::physical_interrupt::{after_mask_store, status_after_clear};
+use super::shadow::{
+    doubleword_write, physical_interrupt_status, read_register, write_status, zero_copies,
+};
 use super::{
     LogicalSpe, SpeChange, SpeRequest, SpeRequestState, SpeState, LOGICAL_SPE_ENABLED_SOURCE,
 };
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::irq_plug::PlugState;
 use crate::group::interrupt::object_table::{HeldObject, ObjectTable};
+use crate::group::interrupt::pause::PausedThreadState;
+use crate::group::interrupt::raise::RaiseState;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -36,6 +41,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
             request,
             input.firmware,
             &PlugState::of(input),
+            input.groups.interrupt().paused(),
             input.groups.spe(),
         )
     },
@@ -166,12 +172,22 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///   [`ENABLE_LOGICAL_SPE_WRONG_STATE_R3`].
 /// - another SPE holds the physical SPU: [`ENABLE_LOGICAL_SPE_BUSY_R3`].
 /// - otherwise: success. The SPE keeps the physical SPU, and the answer makes
-///   these stores to its shadow page, in lv1's order:
-///   1. 0 in each doubleword of [`SPE_START_ZEROED_COPY_OFFSETS`];
-///   2. [`LOGICAL_SPE_ENABLED_STATUS`] in the status doubleword.
+///   these stores, in lv1's order:
+///   1. 0 in each doubleword of [`SPE_START_ZEROED_COPY_OFFSETS`] of the
+///      shadow page;
+///   2. in the interrupt status register of each class of the physical SPU,
+///      the word that the register holds, which clears the register. The
+///      answer has no such store for a class with the mask 0 whose register
+///      CellGov does not hold;
+///   3. [`LOGICAL_SPE_ENABLED_STATUS`] in the status doubleword of the
+///      shadow page.
 ///
-///   Before both, lv1 stores 2 in the status doubleword. The answer omits
-///   that store, because the same call replaces the 2.
+///   lv1 also stores the kept mask of each class in the SPU's mask register.
+///   When a mask holds a status bit that is set again after the clear, the
+///   answer adds the interrupt that the SPU sends; see [`after_mask_store`].
+///
+///   Before these stores, lv1 stores 2 in the status doubleword. The answer
+///   omits that store, because the same call replaces the 2.
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
@@ -181,7 +197,10 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///   count of physical SPUs is not known;
 /// - the mask of the SPE's transition notifier has a bit of
 ///   [`ENABLE_LOGICAL_SPE_EVENTS`], so lv1 sends an event to its port;
-/// - no storage holds one of the doublewords of the shadow page.
+/// - no storage holds one of the doublewords of the shadow page;
+/// - a class of the SPE has a mask that is not 0, and no storage holds a
+///   register of the physical SPU that gives the status of that class;
+/// - [`after_mask_store`] is a refusal.
 ///
 /// [`SPE_START_ZEROED_COPY_OFFSETS`]: cellgov_ps3_abi::lv1::spe::authenticate::SPE_START_ZEROED_COPY_OFFSETS
 ///
@@ -191,6 +210,7 @@ pub(crate) fn enable(
     request: &HypercallRequest,
     firmware: Option<&str>,
     state: &PlugState<'_>,
+    paused: &PausedThreadState,
     group: &SpeState,
 ) -> HypercallDisposition {
     let handler = firmware.and_then(enable_logical_spe_handler);
@@ -246,21 +266,81 @@ pub(crate) fn enable(
             "an SPE enable call on an SPE whose transition notifier takes an event of the call, which CellGov does not send",
         );
     }
-    let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
-    let written = zero_copies(request, state.storage, spe, &mut answer).and_then(|()| {
-        write_status(
-            request,
-            state.storage,
-            spe,
-            LOGICAL_SPE_ENABLED_STATUS,
-            &mut answer,
-        )
-    });
-    if let Err(error) = written {
-        return error.refusal(request);
+    let raise = RaiseState {
+        bitmaps: state.bitmaps,
+        ports: state.ports,
+        paused,
+        storage: state.storage,
+    };
+    let enabled = EnabledSpe { spe: spe.id, spu };
+    match give_spu(request, handler.firmware, &raise, group, spe, enabled) {
+        Ok(answer) => HypercallDisposition::Answered(answer),
+        Err(error) => error.refusal(request),
     }
-    answer.push_change(SpeChange::Enabled(EnabledSpe { spe: spe.id, spu }));
-    HypercallDisposition::Answered(answer)
+}
+
+/// The success of [`enable`], which gives the SPE `spe` the physical SPU of
+/// `enabled`.
+///
+/// # Errors
+///
+/// Returns the reason for each refusal of [`enable`] that a success causes.
+///
+/// Facts: `lv1.spe.interrupt_object_of_a_type_0_spe.9`,
+/// `topic:lv1.spe.type_0_interrupts`.
+fn give_spu(
+    request: &HypercallRequest,
+    firmware: &str,
+    state: &RaiseState<'_>,
+    group: &SpeState,
+    spe: &LogicalSpe,
+    enabled: EnabledSpe,
+) -> Result<HypercallAnswer, UnmodelledError> {
+    const NO_REGISTERS: UnmodelledError = UnmodelledError::new(
+        "an SPE enable call with an interrupt mask for a physical SPU whose registers CellGov does not hold",
+    );
+    let storage = state.storage;
+    let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
+    zero_copies(request, storage, spe, &mut answer)?;
+    let mut unmasked = Vec::new();
+    for class in 0..SPE_IRQ_CLASSES {
+        let mask = group.masks().masks().get(&(spe.id, class as u64));
+        let mask = mask.map_or(0, |mask| mask.mask);
+        let register = physical_interrupt_status(firmware, &enabled, class)
+            .and_then(|at| Some((at, read_register(storage, at, 8)?)));
+        let Some((at, held)) = register else {
+            if mask == 0 {
+                continue;
+            }
+            return Err(NO_REGISTERS);
+        };
+        let clear = doubleword_write(request, storage, at, held).ok_or(NO_REGISTERS)?;
+        answer.effects.push(clear);
+        if mask != 0 {
+            let left = status_after_clear(storage, firmware, &enabled, class, held, held)
+                .ok_or(NO_REGISTERS)?;
+            unmasked.push((class, left, mask));
+        }
+    }
+    write_status(
+        request,
+        storage,
+        spe,
+        LOGICAL_SPE_ENABLED_STATUS,
+        &mut answer,
+    )?;
+    answer.push_change(SpeChange::Enabled(enabled));
+    for (class, left, mask) in unmasked {
+        after_mask_store(
+            request,
+            firmware,
+            state,
+            (spe, class),
+            (left, mask),
+            &mut answer,
+        )?;
+    }
+    Ok(answer)
 }
 
 #[cfg(test)]

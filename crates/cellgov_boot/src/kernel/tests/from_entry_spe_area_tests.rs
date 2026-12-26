@@ -236,6 +236,9 @@ const SLB_V: u32 = (SLB_VALID >> 16) as u32;
 #[path = "from_entry_spe_area_translation_tests.rs"]
 mod translation;
 
+#[path = "from_entry_spe_area_interrupt_tests.rs"]
+mod interrupt;
+
 #[path = "from_entry_spe_area_proxy_tests.rs"]
 mod proxy;
 

@@ -128,7 +128,13 @@ fn a_firmware_whose_handler_is_not_read_is_refused() {
     let r = request(boot_spe().id, 0);
     for firmware in [None, Some("4.92"), Some("3.55")] {
         assert_eq!(
-            enable(&r, firmware, &state, hv.groups().spe()),
+            enable(
+                &r,
+                firmware,
+                &state,
+                hv.groups().interrupt().paused(),
+                hv.groups().spe()
+            ),
             refused(&r, what),
             "{firmware:?}"
         );

@@ -36,8 +36,8 @@ pub(super) fn shadow_page(hv: &Hypervisor) -> u64 {
     spes.spe(spe()).expect("the SPE").shadow_real
 }
 
-/// The interrupt status registers of the SPU, and `SPU_Mbox_Stat` with
-/// `free` free inbound entries.
+/// The interrupt status registers of the SPU, `MFC_DSISR` with 0, and
+/// `SPU_Mbox_Stat` with `free` free inbound entries.
 ///
 /// The register of `class` holds `status`, and each other one holds the
 /// complement of `status`.
@@ -46,6 +46,7 @@ pub(super) fn registers(class: u64, status: u64, free: u8) -> Vec<Region> {
     let mut mem = storage(vec![
         region(AREA + 0x4_4014, 4),
         region(PRIVILEGE_1 + 0x140, 24),
+        region(PRIVILEGE_1 + 0x610, 8),
     ]);
     let mut write = |at, bytes: &[u8]| {
         let range = ByteRange::new(GuestAddr::new(at), bytes.len() as u64).unwrap();

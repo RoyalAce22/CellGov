@@ -11,6 +11,7 @@ mod interrupt_mask;
 mod interrupt_status;
 mod irq_outlet;
 mod mfc_control;
+mod physical_interrupt;
 mod registration;
 mod run_timeout;
 pub(crate) mod segment_completion;

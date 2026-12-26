@@ -19,10 +19,13 @@ use cellgov_ps3_abi::lv1::spe::{
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::authenticate::unless_running;
-use super::{SpeChange, LOGICAL_SPE_INTERRUPT_MASK_SOURCE};
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use super::physical_interrupt::{after_mask_store, outlet};
+use super::shadow::{physical_interrupt_status, read_register};
+use super::{EnabledSpe, LogicalSpe, SpeChange, SpeState, LOGICAL_SPE_INTERRUPT_MASK_SOURCE};
+use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::object_table::{HeldObject, ObjectTable};
+use crate::group::interrupt::raise::RaiseState;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -36,14 +39,104 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
             spes: input.groups.spe().spes(),
             spaces: input.groups.memory().spaces(),
         };
+        let interrupt = input.groups.interrupt();
+        let raise = RaiseState {
+            bitmaps: interrupt.bitmaps(),
+            ports: interrupt.ports(),
+            paused: interrupt.paused(),
+            storage: input.storage,
+        };
+        let kept = set_interrupt_mask(request, input.firmware, &table);
         unless_running(
             request,
             input.groups.spe(),
-            set_interrupt_mask(request, input.firmware, &table),
+            on_physical_spu(request, input.firmware, input.groups.spe(), &raise, kept),
             "an SPE interrupt mask call on an SPE that runs a request, whose physical SPU CellGov does not hold",
         )
     },
 }];
+
+/// `kept`, the answer of [`set_interrupt_mask`], with the interrupt that the
+/// physical SPU of an enabled type 0 SPE sends for the new mask.
+///
+/// The SPU sends an interrupt for a mask bit whose status bit is already
+/// set [CBEA p:273 s:21.7]. The answer stays unchanged in these cases:
+/// - the call failed;
+/// - the SPE holds no physical SPU;
+/// - the mask shares no bit with the status of the class.
+///
+/// The call is a refusal in these cases:
+/// - the mask is not 0, and `state` does not hold the status register;
+/// - the mask shares a bit with the status, and the outlet of the class
+///   has a pending event. An earlier mask then sent an interrupt, and the
+///   hypervisor does not keep whether the SPU can send another;
+/// - [`after_mask_store`] is a refusal.
+///
+/// Facts: `lv1.spe.interrupt_object_of_a_type_0_spe.5`,
+/// `topic:lv1.spe.type_0_interrupts`.
+fn on_physical_spu(
+    request: &HypercallRequest,
+    firmware: Option<&str>,
+    group: &SpeState,
+    state: &RaiseState<'_>,
+    kept: HypercallDisposition,
+) -> HypercallDisposition {
+    let HypercallDisposition::Answered(mut answer) = kept else {
+        return kept;
+    };
+    let enabled = group.enabled().enabled().get(&request.r(3));
+    let held = firmware.zip(enabled.zip(group.spes().spe(request.r(3))));
+    if let Some((firmware, (enabled, spe))) =
+        held.filter(|_| answer.r3 == zero_extended(LV1_SUCCESS))
+    {
+        let sent = store_mask(request, firmware, state, enabled, spe, &mut answer);
+        if let Err(error) = sent {
+            return error.refusal(request);
+        }
+    }
+    HypercallDisposition::Answered(answer)
+}
+
+/// Adds to `answer` the interrupt that follows lv1's store of the mask r5 in
+/// the mask register of the class r4 of the physical SPU that `enabled`
+/// holds.
+///
+/// # Errors
+///
+/// Returns the reason for each refusal of [`on_physical_spu`].
+fn store_mask(
+    request: &HypercallRequest,
+    firmware: &str,
+    state: &RaiseState<'_>,
+    enabled: &EnabledSpe,
+    spe: &LogicalSpe,
+    answer: &mut HypercallAnswer,
+) -> Result<(), UnmodelledError> {
+    let class = request.r(4) as usize;
+    let mask = request.r(5) & SPE_INTERRUPT_CLASS_MASKS.get(class).copied().unwrap_or(0);
+    if mask == 0 {
+        return Ok(());
+    }
+    let status = physical_interrupt_status(firmware, enabled, class)
+        .and_then(|register| read_register(state.storage, register, 8))
+        .ok_or(UnmodelledError::new(
+            "an SPE interrupt mask call on an enabled SPE whose physical SPU's status register CellGov does not hold",
+        ))?;
+    let pending = outlet(firmware, spe, class).is_some_and(|id| state.ports.is_pending(id));
+    if status & mask != 0 && pending {
+        return Err(UnmodelledError::new(
+            "an SPE interrupt mask call with a set status bit while the irq outlet has a pending event, so it is not known whether the SPU sends another interrupt",
+        ));
+    }
+    after_mask_store(
+        request,
+        firmware,
+        state,
+        (spe, class),
+        (status, mask),
+        answer,
+    )
+}
 
 /// The interrupt mask of one interrupt class of one logical SPE.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,9 +238,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - **Type 0:** the method returns 0 for each SPE. For an enabled SPE, it
 ///   also stores the mask in the physical SPU's register.
 ///
-/// A mask bit sends an interrupt when its status bit is already set
-/// [CBEA p:273 s:21.7]. The answer sends none: no SPU runs behind an
-/// enabled SPE, so no event sets a status bit.
+/// The answer holds only the mask. For an enabled SPE, [`on_physical_spu`]
+/// adds the interrupt that the physical SPU sends.
 ///
 /// The partition's object table holds objects that the hypervisor does
 /// not keep. So the call is a refusal in these cases:

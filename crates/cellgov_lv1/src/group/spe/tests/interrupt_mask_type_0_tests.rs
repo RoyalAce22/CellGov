@@ -1,7 +1,9 @@
 use super::tests::{kept, request};
 use super::*;
-use crate::group::spe::id_checks::{hold_type_0_spes, shadow_pages, type_0_calls};
+use crate::group::spe::id_checks::{hold_type_0_spes, type_0_calls};
+use crate::group::spe::physical_spu;
 use crate::Hypervisor;
+use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::lv1::call::{DESTRUCT_LOGICAL_SPE, ENABLE_LOGICAL_SPE};
 
 /// A hypervisor at 4.93 that holds the six type 0 SPEs of the kernel's
@@ -18,7 +20,9 @@ fn with_type_0_spes() -> Hypervisor {
 fn succeed(hv: &mut Hypervisor, number: u64, spe: u64, r4: u64) {
     let mut r = request(spe, r4, 0);
     r.number = number;
-    let d = hv.dispatch_with(&r, &shadow_pages());
+    let regions = physical_spu::registers(0, 0, 3);
+    let storage = physical_spu::storage(physical_spu::with_shadow(regions));
+    let d = hv.dispatch_with(&r, &storage);
     assert!(
         matches!(
             d,
@@ -47,15 +51,23 @@ fn a_type_0_spe_keeps_the_class_bits_of_each_mask_before_and_after_its_enable() 
         (2, u64::MAX, u64::MAX),
         (2, 0, 0),
     ];
-    let id = type_0_calls()[0].id;
+    // Each class of the SPU has the status 0.
+    let [id, spu] = [physical_spu::spe(), 3];
+    let regions = physical_spu::registers(0, 0, 3);
+    let mut storage = physical_spu::storage(physical_spu::with_shadow(regions));
+    for class in 0..3 {
+        let register = GuestAddr::new(physical_spu::PRIVILEGE_1 + 0x140 + 8 * class);
+        let range = ByteRange::new(register, 8).expect("the register");
+        storage.apply_commit(range, &[0; 8]).expect("the status");
+    }
     for enabled in [false, true] {
         let mut hv = with_type_0_spes();
         if enabled {
-            succeed(&mut hv, ENABLE_LOGICAL_SPE, id, 0);
+            succeed(&mut hv, ENABLE_LOGICAL_SPE, id, spu);
         }
         for (class, mask, held) in calls {
             assert_eq!(
-                hv.dispatch(&request(id, class, mask)),
+                hv.dispatch_with(&request(id, class, mask), &storage),
                 kept(id, class, held),
                 "enabled {enabled}, class {class}, mask {mask:#x}"
             );
@@ -78,7 +90,7 @@ fn an_enable_keeps_the_masks_and_a_destruct_removes_only_those_of_its_spe() {
     let (first, second) = (calls[0].id, calls[1].id);
     assert_eq!(hv.dispatch(&request(first, 1, 3)), kept(first, 1, 3));
     assert_eq!(hv.dispatch(&request(second, 2, 7)), kept(second, 2, 7));
-    succeed(&mut hv, ENABLE_LOGICAL_SPE, first, 0);
+    succeed(&mut hv, ENABLE_LOGICAL_SPE, first, 3);
     assert_eq!(masks(&hv), [(first, 1, 3), (second, 2, 7)]);
     succeed(&mut hv, DESTRUCT_LOGICAL_SPE, first, 0);
     assert_eq!(masks(&hv), [(second, 2, 7)]);

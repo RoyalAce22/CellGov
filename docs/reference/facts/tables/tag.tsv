@@ -557,6 +557,7 @@ topic:lv1.spe.translation_of_a_shadow_page	The translation of a shadow page
 topic:lv1.spe.translation_of_a_type_1_spe	The registers that translate the addresses of a type 1 SPE
 topic:lv1.spe.translation_of_an_spe_area	The translation of an SPE's area
 topic:lv1.spe.type_0_and_type_2_workers	The type 0 and type 2 workers
+topic:lv1.spe.type_0_interrupts	The interrupts of the physical SPU of an enabled type 0 SPE
 topic:lv1.spe.type_0_teardown	The type 0 teardown
 topic:lv1.spe.type_1_interrupts	The interrupts of a type 1 SPE that runs a request
 topic:lv1.spe.type_1_request_end	The end of the request of a type 1 SPE

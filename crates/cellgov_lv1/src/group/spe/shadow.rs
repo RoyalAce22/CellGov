@@ -182,10 +182,16 @@ pub(super) fn physical_interrupt_status(
     enabled: &EnabledSpe,
     class: usize,
 ) -> Option<u64> {
+    let offset = INT_STAT_OFFSETS.get(class)?;
+    Some(physical_privilege_1(firmware, enabled)? + offset)
+}
+
+/// The real address of the privilege 1 area of the physical SPU that
+/// `enabled` holds, or `None` when no source gives it at `firmware`.
+pub(super) fn physical_privilege_1(firmware: &str, enabled: &EnabledSpe) -> Option<u64> {
     let spes = boot_spes(firmware)?;
     let chip_spe = spes.chip_spe(enabled.spu)?;
-    let offset = INT_STAT_OFFSETS.get(class)?;
-    Some(spu_privilege_1_area(spes.mmio_base, chip_spe) + offset)
+    Some(spu_privilege_1_area(spes.mmio_base, chip_spe))
 }
 
 /// The register of `len` bytes at the real address `at`, or `None` when
