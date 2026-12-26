@@ -11,6 +11,7 @@
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region};
+use cellgov_ps3_abi::hw::spu_privilege_1::spu_privilege_1_area;
 use cellgov_ps3_abi::lv1::page_table::{read_only, STORED_MEMORY_LIMIT};
 use cellgov_ps3_abi::lv1::spe::area::{
     boot_spes, LOGICAL_SPE_AREA_PAGE_SHIFT_MAX, WRITE_HTAB_IDLE_SPE_AREA_R3,
@@ -168,6 +169,14 @@ pub(super) fn physical_area(firmware: &str, enabled: &EnabledSpe) -> Option<u64>
     boot_spes(firmware)?.area(enabled.spu)
 }
 
+/// The real address of the privilege 1 area of the physical SPU that
+/// `enabled` holds, or `None` when no source gives it at `firmware`.
+pub(super) fn physical_privilege_1(firmware: &str, enabled: &EnabledSpe) -> Option<u64> {
+    let spes = boot_spes(firmware)?;
+    let chip_spe = spes.chip_spe(enabled.spu)?;
+    Some(spu_privilege_1_area(spes.mmio_base, chip_spe))
+}
+
 /// Adds to `answer` lv1's write of `status` to the execution status
 /// doubleword of the shadow page of `spe`.
 ///
@@ -181,22 +190,31 @@ pub(super) fn write_status(
     status: u64,
     answer: &mut HypercallAnswer,
 ) -> Result<(), UnmodelledError> {
-    let bytes = status.to_be_bytes().to_vec();
-    let range = ByteRange::new(
-        GuestAddr::new(spe.shadow_real + LOGICAL_SPE_STATUS_OFFSET),
-        bytes.len() as u64,
-    )
-    .filter(|range| storage.holds(range.start().raw(), range.length()))
-    .ok_or(UnmodelledError::new(
+    let at = spe.shadow_real + LOGICAL_SPE_STATUS_OFFSET;
+    let write = doubleword_write(request, storage, at, status).ok_or(UnmodelledError::new(
         "an SPE whose shadow page's status doubleword CellGov holds no storage for",
     ))?;
-    answer.effects.push(Effect::SharedWriteIntent {
+    answer.effects.push(write);
+    Ok(())
+}
+
+/// lv1's write of `word` to the doubleword at the real address `at`, or
+/// `None` when `storage` does not hold the doubleword.
+pub(super) fn doubleword_write(
+    request: &HypercallRequest,
+    storage: &GuestMemory,
+    at: u64,
+    word: u64,
+) -> Option<Effect> {
+    let bytes = word.to_be_bytes().to_vec();
+    let range = ByteRange::new(GuestAddr::new(at), bytes.len() as u64)
+        .filter(|range| storage.holds(range.start().raw(), range.length()))?;
+    Some(Effect::SharedWriteIntent {
         range,
         bytes: WritePayload::new(bytes),
         source: request.unit,
         source_time: request.tick,
-    });
-    Ok(())
+    })
 }
 
 #[cfg(test)]

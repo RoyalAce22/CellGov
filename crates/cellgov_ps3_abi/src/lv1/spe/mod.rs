@@ -729,6 +729,15 @@ pub struct ClearSpeInterruptStatusHandler {
 /// [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`]. r4 to r10 of the answer
 /// are 0.
 ///
+/// For an enabled type 0 SPE, the method takes these steps:
+/// 1. For class 1 with bit 0x2 of r5 set, it stores r6 AND 0x4E40_0000 to
+///    `MFC_DSISR` in the shadow page and in the physical SPU's privilege 1
+///    area.
+/// 2. It stores r5 AND the class's entry of [`SPE_INTERRUPT_CLASS_MASKS`]
+///    to the class's interrupt status register of the physical SPU.
+/// 3. It reads the register back, and copies the status and the fault
+///    registers to the shadow page as hypercall 67 does.
+///
 /// Facts: `hcall:clear_spe_interrupt_status`, `topic:lv1.spe.worker_of_clear_spe_interrupt_status`.
 pub const CLEAR_SPE_INTERRUPT_STATUS_HANDLERS: &[ClearSpeInterruptStatusHandler] =
     &[ClearSpeInterruptStatusHandler {

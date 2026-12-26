@@ -129,8 +129,8 @@ fn an_spe_of_a_type_with_no_read_flags_is_refused() {
 }
 
 #[test]
-fn an_enabled_type_0_spe_is_refused_and_one_that_is_not_enabled_answers_0() {
-    // The enable method leaves +184 with the bit that the clear method
+fn a_type_0_spe_that_no_call_enabled_answers_0_beside_an_enabled_one() {
+    // For a type 0 SPE, only the enable method leaves +184 with the bit that the clear method
     // tests [OFW-4.93 lv1 a:0x2FBC98-0x2FBCAC] [OFW-4.93 lv1 a:0x2FA2C0-0x2FA2D8].
     let mut hv = held();
     id_checks::hold_type_0_spes(&mut hv);
@@ -142,16 +142,8 @@ fn an_enabled_type_0_spe_is_refused_and_one_that_is_not_enabled_answers_0() {
     hv.apply_change_unchecked(SpeChange::Enabled(enabled).into());
     let before = hv.groups().clone();
     for class in 0..3 {
-        assert_eq!(hv.dispatch(&request(calls[0].id, class, 1)), answered(0));
-        let r = request(calls[1].id, class, 1);
-        assert_eq!(
-            hv.dispatch(&r),
-            refused(
-                &r,
-                "an SPE interrupt status clear on an enabled SPE, whose physical SPU's status CellGov does not hold"
-            ),
-            "class {class}"
-        );
+        let r = request(calls[0].id, class, u64::MAX);
+        assert_eq!(hv.dispatch(&r), answered(0), "class {class}");
     }
     assert_eq!(hv.groups(), &before);
 }
@@ -170,7 +162,7 @@ fn a_firmware_whose_handler_is_not_read_is_refused() {
     for r in [request(boot_spe().id, 0, 1), request(boot_spe().id, 3, 1)] {
         for firmware in [None, Some("4.92"), Some("3.55")] {
             assert_eq!(
-                clear_status(&r, firmware, &state, hv.groups().spe().enabled()),
+                clear_status(&r, firmware, &state, hv.groups().spe()),
                 refused(&r, what),
                 "{firmware:?} class {}",
                 r.r(4)

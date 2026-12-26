@@ -1373,6 +1373,7 @@ hw.spu.privilege_1.data_storage_status	[CBEA p:266 s:21.5.2]
 hw.spu.privilege_1.data_storage_status	[CBEA p:267 s:21.5.2]
 hw.spu.privilege_1.idle_class_0	`spu_raw_lifecycle`
 hw.spu.privilege_1.idle_class_2	`spu_raw_lifecycle`
+hw.spu.privilege_1.interrupt_after_store	[CBEA p:273 s:21.7]
 hw.spu.privilege_1.mailbox_threshold	[CBE-Handbook p:279 s:9.8.1]
 hw.spu.privilege_1.status_clear	[CBEA p:273 s:21.7]
 hw.spu.problem_state_registers.1	`spu_tables`
@@ -5822,6 +5823,12 @@ lv1.spe.clear_spe_interrupt_status.7	[OFW-4.93 lv1 a:0x2B81D8]
 lv1.spe.clear_spe_interrupt_status.7	[OFW-4.93 lv1 a:0x2B8378]
 lv1.spe.completion_status_copy	[OFW-4.93 lv1 a:0x317170-0x31717C]
 lv1.spe.completion_status_copy	[OFW-4.93 lv1 a:0x319CDC-0x319CF0]
+lv1.spe.clear_spe_interrupt_status_dsisr_order	[OFW-4.93 lv1 a:0x2FA338-0x2FA354]
+lv1.spe.clear_spe_interrupt_status_dsisr_order	[OFW-4.93 lv1 a:0x2FB898-0x2FB8B4]
+lv1.spe.clear_spe_interrupt_status_type_0_entry	[OFW-4.93 lv1 a:0x34B558]
+lv1.spe.clear_spe_interrupt_status_type_0_entry	[OFW-4.93 lv1 a:0x3629C0]
+lv1.spe.clear_spe_interrupt_status_type_0_register	[OFW-4.93 lv1 a:0x2FFC94-0x2FFCB4]
+lv1.spe.clear_spe_interrupt_status_type_0_shadow_copy	[OFW-4.93 lv1 a:0x2FFCB8-0x2FFCCC]
 lv1.spe.construct_logical_spe.1	`RECORD_PORT_CAPTURE`
 lv1.spe.construct_logical_spe.2	`LOGICAL_SPE_OBJECT_CAPTURE`
 lv1.spe.construct_logical_spe.2	`RECORD_PORT_CAPTURE`

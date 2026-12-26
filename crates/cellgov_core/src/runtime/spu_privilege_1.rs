@@ -21,7 +21,7 @@
 use cellgov_effects::Effect;
 use cellgov_mem::{ByteRange, MemError};
 use cellgov_ps3_abi::hw::spu_privilege_1::{
-    INT_STAT_MFC_DATA_STORAGE, INT_STAT_OFFSETS, MFC_DSISR_OFFSET,
+    INT_CLASS_TRANSLATION, INT_STAT_MFC_DATA_STORAGE, INT_STAT_OFFSETS, MFC_DSISR_OFFSET,
 };
 use cellgov_ps3_abi::lv2::spu::raw_spu;
 use cellgov_sync::MailboxId;
@@ -46,9 +46,6 @@ pub const SPU_PRIVILEGE_1_WINDOWS: [(u64, u64); 2] = [
 
 /// The class whose status holds the mailbox threshold interrupt.
 const APPLICATION: usize = raw_spu::CLASS_APPLICATION as usize;
-
-/// The class whose status holds the MFC data storage interrupt.
-const TRANSLATION: usize = 1;
 
 /// The interrupt status register of each class of an SPU that does not
 /// run.
@@ -81,7 +78,7 @@ impl InterruptStatus {
     /// [CBEA p:267 s:21.5.2] The condition is a level, so it sets the bit again after a clear.
     fn sample_data_storage(&mut self, mfc_dsisr: u64) {
         if mfc_dsisr != 0 {
-            self.0[TRANSLATION] |= INT_STAT_MFC_DATA_STORAGE;
+            self.0[INT_CLASS_TRANSLATION] |= INT_STAT_MFC_DATA_STORAGE;
         }
     }
 

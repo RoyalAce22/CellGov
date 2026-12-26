@@ -7,8 +7,8 @@ use cellgov_core::SpuAreaRefusal;
 use cellgov_lv1::{EventReceivePort, InterruptChange};
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, SLB_VALID};
 use cellgov_ps3_abi::lv1::call::{
-    CONSTRUCT_LOGICAL_SPE, CONSTRUCT_VIRTUAL_ADDRESS_SPACE, DESTRUCT_LOGICAL_SPE,
-    ENABLE_LOGICAL_SPE, SELECT_VIRTUAL_ADDRESS_SPACE, WRITE_HTAB_ENTRY,
+    CLEAR_SPE_INTERRUPT_STATUS, CONSTRUCT_LOGICAL_SPE, CONSTRUCT_VIRTUAL_ADDRESS_SPACE,
+    DESTRUCT_LOGICAL_SPE, ENABLE_LOGICAL_SPE, SELECT_VIRTUAL_ADDRESS_SPACE, WRITE_HTAB_ENTRY,
 };
 use cellgov_ps3_abi::lv1::io_irq_outlet::GAME_OS_IO_IRQ_OUTLETS;
 use cellgov_ps3_abi::lv1::spe::game_os_spe_call;
@@ -39,6 +39,13 @@ const CONTROL: u32 = 23;
 /// The I and G bits and the PP value 2 of a page table entry's second
 /// doubleword.
 const INHIBITED_READ_WRITE: u32 = 0x2A;
+
+/// The page of the segment that maps the SPE's shadow page, after those of
+/// [`PAGES`].
+const SHADOW_PAGE: u32 = PAGES.len() as u32 + 1;
+
+/// The M bit and the PP value 3 of a page table entry's second doubleword.
+const MEMORY_READ_ONLY: u32 = 0x13;
 
 fn d_form(opcode: u32, rt: u32, base: u32, offset: u32) -> u32 {
     (opcode << 26) | (rt << 21) | (base << 16) | offset
@@ -121,10 +128,11 @@ impl Program {
     }
 
     /// Enables the last constructed SPE on [`SPU`], and writes the entry of
-    /// each page of [`PAGES`]. The construct's r6 is the area's address,
-    /// and its r9 is the SPE's id.
+    /// each page of [`PAGES`] and of [`SHADOW_PAGE`]. The construct's r6 is
+    /// the area's address, its r8 is the shadow page's address, and its r9
+    /// is the SPE's id.
     fn enable_and_map(&mut self) {
-        self.push([mr(25, 6), mr(26, 9), mr(3, 26), li(4, SPU)]);
+        self.push([mr(25, 6), mr(29, 8), mr(26, 9), mr(3, 26), li(4, SPU)]);
         self.push(hypercall(ENABLE_LOGICAL_SPE));
         for (n, page) in (1..).zip(PAGES) {
             self.push([
@@ -138,6 +146,13 @@ impl Program {
             ]);
             self.write_entry(n);
         }
+        self.push([
+            mr(6, 29),
+            ori(6, 6, MEMORY_READ_ONLY),
+            lis(5, VSID >> 4),
+            ori(5, 5, ((VSID & 0xF) << 12) | 1),
+        ]);
+        self.write_entry(SHADOW_PAGE);
     }
 
     /// Writes r5 and r6 to the entry of page `n` of the segment.
@@ -347,6 +362,61 @@ fn the_kernels_channel_stores_read_back_through_the_selected_channel() {
 }
 
 #[test]
+fn a_clear_of_an_enabled_spes_status_reaches_the_spu_and_the_shadow_page() {
+    const SHADOW: u32 = 30;
+    let mut program = Program::new();
+    program.push([
+        li(SHADOW, SHADOW_PAGE << 12),
+        oris(SHADOW, SHADOW, ESID_EA),
+        li(27, 0),
+    ]);
+    let clear = |program: &mut Program, class, bits| {
+        program.push([mr(3, 26), li(4, class), li(5, bits), li(6, 0)]);
+        program.push(hypercall(CLEAR_SPE_INTERRUPT_STATUS));
+    };
+    // The low words that the console's status calls gave for a mailbox that
+    // is empty: class 0 of a new Raw SPU, class 2 of a new one, and class 2
+    // after a clear of each bit.
+    let path = cellgov_micro_suite::required_capture!("spu_raw_lifecycle", "cgov_frame.bin");
+    let payload = cellgov_micro_suite::frame_payload(&path);
+    let console = payload.as_chunks::<4>().0;
+    let [class_0, class_2, after_clear] =
+        [30, 77, 55].map(|word: usize| u64::from(u32::from_be_bytes(console[word])));
+    // The class and r5 of each clear, then the status after it.
+    let empty = [(0, 0, class_0), (2, 0, class_2), (2, 0x10, after_clear)];
+    // [CBEA p:273 s:21.7] A 0 leaves its bit.
+    let queued = [(2, 0x1, after_clear), (2, 0x10, 0), (2, 0, 0)];
+    let rows = [&empty[..], &queued].concat();
+    for (row, &(class, bits, _)) in rows.iter().enumerate() {
+        if row == empty.len() {
+            program.push([stw(27, PROBLEM, 0xC)]);
+        }
+        clear(&mut program, class, bits);
+        program.push([mr(8, 3)]);
+        program.push(send_r8());
+        program.send_load(None, ld(8, SHADOW, 0x140 + 8 * class));
+    }
+    let at = program.next();
+    clear(&mut program, 1, 0);
+
+    let run = program.run();
+    let KernelRunStop::Refused(HypercallRefusal::UnmodelledInput { number, pc, .. }) = run.stop
+    else {
+        panic!("{:x?}", run.stop);
+    };
+    assert_eq!((number, pc), (CLEAR_SPE_INTERRUPT_STATUS, at + 4 * 5));
+    let words: Vec<u64> = run
+        .console
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|word| u64::from_be_bytes(*word))
+        .collect();
+    let expected: Vec<u64> = rows.iter().flat_map(|&(.., status)| [0, status]).collect();
+    assert_eq!(words, expected, "{words:x?}");
+}
+
+#[test]
 fn an_access_that_the_model_does_not_answer_stops_before_it_lands() {
     use SpeAreaCause::{Refused, Unmodelled};
     let select = |channel| [li(10, channel), std(10, CONTROL, INDEX)];
@@ -459,16 +529,16 @@ fn an_spu_that_lv1_took_back_answers_no_later_spe() {
         0x7C00_0164 | (24 << 21),
         0x4C00_012C,
     ]);
-    for n in 1..=PAGES.len() as u32 {
+    for n in 1..=SHADOW_PAGE {
         program.push([li(5, 0), li(6, 0)]);
         program.write_entry(n);
     }
     // The second SPE is there before the first goes, because no construct
     // after a destruct gets an answer.
     program.construct();
-    program.push([mr(27, 6), mr(28, 9), mr(3, 26)]);
+    program.push([mr(27, 6), mr(30, 8), mr(28, 9), mr(3, 26)]);
     program.push(hypercall(DESTRUCT_LOGICAL_SPE));
-    program.push([mr(6, 27), mr(9, 28)]);
+    program.push([mr(6, 27), mr(8, 30), mr(9, 28)]);
     program.enable_and_map();
     program.push([
         ori(9, 24, MSR_DR as u32),

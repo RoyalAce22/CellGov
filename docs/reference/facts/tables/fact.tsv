@@ -1238,6 +1238,7 @@ hw.spu.privilege_1.address	none	none	none	document	current	none	The privilege 1 
 hw.spu.privilege_1.data_storage_status	none	none	none	document	current	none	The MF bit of the class 1 interrupt status register is set while a bit of `MFC_DSISR` is 1, so a clear of MF holds only after `MFC_DSISR` is 0.
 hw.spu.privilege_1.idle_class_0	4.93	none	none	capture	current	none	The class 0 interrupt status of a new Raw SPU reads 0.
 hw.spu.privilege_1.idle_class_2	4.93	none	none	capture	current	none	The class 2 interrupt status of a new Raw SPU reads the mailbox threshold bit alone, and it reads the same after a store that clears each bit of a stopped Raw SPU.
+hw.spu.privilege_1.interrupt_after_store	none	none	none	document	current	none	After a store to an interrupt status register, the MFC sends another interrupt packet when the status AND the mask of the class is not zero.
 hw.spu.privilege_1.mailbox_threshold	none	none	none	document	current	none	The SPU mailbox threshold interrupt comes when the number of messages in the inbound mailbox drops from 1 to 0.
 hw.spu.privilege_1.status_clear	none	none	none	document	current	none	A store to an interrupt status register clears each bit that it sets, and leaves each other bit.
 hw.spu.problem_state_registers.1	none	none	none	capture	current	none	A raw SPU reads the words stored at `SPU_IN_MBOX_OFFSET` from `SPU_RdInMbox`.
@@ -4333,6 +4334,10 @@ lv1.spe.clear_spe_interrupt_status.5	4.93	lv1	0x31c43c-0x31c460	disasm	current	n
 lv1.spe.clear_spe_interrupt_status.6	4.93	lv1	0x31c53c	disasm	current	none	The worker of hypercall 99 has four callers: hypercall 99 and three other functions.
 lv1.spe.clear_spe_interrupt_status.7	4.93	lv1	0x2b7f6c	disasm	current	none	Only handlers of lv1's service requests call the three other functions.
 lv1.spe.completion_status_copy	4.93	lv1	0x319cdc-0x319cf0	disasm	current	none	The completion helper copies the `SPU_Status` word of the physical SPU to `SPE_COMPLETION_STATUS_OFFSET` of the shadow page.
+lv1.spe.clear_spe_interrupt_status_dsisr_order	4.93	lv1	0x2fa338-0x2fa354	disasm	current	none	The class 1 store of r6 AND 0x4E40_0000 goes to +0x610 of the shadow page of the SPE, and then to +0x610 of the privilege 1 area of the physical SPU when the SPE holds one.
+lv1.spe.clear_spe_interrupt_status_type_0_entry	4.93	lv1	0x3629c0	disasm	current	none	The entry at +40 of the interrupt object class of a type 0 SPE holds the function descriptor of the clear method at 0x2FFC4C.
+lv1.spe.clear_spe_interrupt_status_type_0_register	4.93	lv1	0x2ffc94-0x2ffcb4	disasm	current	none	The clear method at 0x2FFC4C stores its r4 at +0x140 + 8 x class of the privilege 1 area of the physical SPU, which is the interrupt status register of the class.
+lv1.spe.clear_spe_interrupt_status_type_0_shadow_copy	4.93	lv1	0x2ffcb8-0x2ffccc	disasm	current	none	After its store, the clear method at 0x2FFC4C reads the same register and gives the word to the function at 0x2FC180, which copies the status and the fault registers to the shadow page of the SPE.
 lv1.spe.construct_logical_spe.1	none	none	none	capture	current	none	On the console, thread 1's record port takes id 12 while thread 0 is in hypercall 57.
 lv1.spe.construct_logical_spe.2	none	none	none	capture	current	none	The SPE takes id 11 before that port, and its three irq outlets take ids 13 to 15 after it.
 lv1.spe.destroy_object_no_entry	4.93	lv1	0x2fd7b4-0x2fd7e8	disasm	current	none	The SPE destruct handler returns `LV1_NO_ENTRY` marked for r3 if the ID names no SPE.

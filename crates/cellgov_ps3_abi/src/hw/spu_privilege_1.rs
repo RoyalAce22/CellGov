@@ -1,7 +1,7 @@
 //! The privilege 1 area of an SPE: where the chip puts it, and the
 //! registers of it that CellGov answers.
 //!
-//! The interrupt status bits of classes 0 and 2 are in
+//! The interrupt status bits that a Raw SPU gives a process are in
 //! [`crate::lv2::spu::raw_spu`].
 //!
 //! Facts: `topic:hw.spu.privilege_1`.
@@ -31,6 +31,18 @@ pub const fn spu_privilege_1_area(mmio_base: u64, chip_spe: u64) -> u64 {
 ///
 /// [CBEA p:292 s:A.2]
 pub const INT_STAT_OFFSETS: [u64; 3] = [0x140, 0x148, 0x150];
+
+/// The class 0 status bits C and A, the MFC's DMA command error and DMA
+/// alignment interrupts.
+///
+/// [CBEA p:274 s:21.7.1] Bit 62 is C, and bit 63 is A.
+pub const INT_STAT_MFC_ERROR: u64 = 0x3;
+
+/// The interrupt class of the MFC's address translation, as an index into
+/// [`INT_STAT_OFFSETS`].
+///
+/// [CBEA p:275 s:21.7.2] class 1 holds the MFC translation and address-compare interrupts.
+pub const INT_CLASS_TRANSLATION: usize = 1;
 
 /// The class 1 status bit MF, the MFC data storage interrupt.
 ///
