@@ -97,6 +97,11 @@ hw.audio_output.audio_ports.1	[OFW-4.93 lv2_kernel a:0x8000000000119740-0x800000
 hw.audio_output.audio_ports.2	`AUDIO_PORTS`
 hw.audio_output.audio_ports.3	`AUDIO_PORTS`
 hw.audio_output.av_manager_uart_syscalls	`AUDIO_PATH`
+hw.audio_output.block_period.block_size	`tests/micro/lv2/lv2_audio_block_period`
+hw.audio_output.block_period.jitter	`tests/micro/lv2/lv2_audio_block_period`
+hw.audio_output.block_period.mean	`tests/micro/lv2/lv2_audio_block_period`
+hw.audio_output.block_period.one_block	`tests/micro/lv2/lv2_audio_block_period`
+hw.audio_output.block_period.payload	`tests/micro/lv2/lv2_audio_block_period`
 hw.audio_output.driver_functions.1	[OFW-4.93 lv2_kernel a:0x8000000000119FA4-0x8000000000119FAC]
 hw.audio_output.driver_functions.1	[OFW-4.93 lv2_kernel a:0x8000000000119FF4-0x8000000000119FFC]
 hw.audio_output.driver_functions.10	[OFW-4.93 lv2_kernel a:0x8000000000119540]
@@ -120,6 +125,39 @@ hw.audio_output.hypercalls.4	[OFW-4.93 lv2_kernel a:0x800000000007D13C-0x8000000
 hw.audio_output.hypercalls.5	[OFW-4.93 lv2_kernel a:0x8000000000119578-0x8000000000119584]
 hw.audio_output.hypercalls.6	[OFW-4.93 lv2_kernel a:0x8000000000013E1C]
 hw.audio_output.hypercalls.7	[OFW-4.93 lv2_kernel a:0x8000000000013E48]
+hw.audio_output.interrupt.gpu_status	[OFW-4.93 lv1 a:0x21A658-0x21A6C4]
+hw.audio_output.interrupt.outlet	[OFW-4.93 lv1 a:0x21F444-0x21F484]
+hw.audio_output.output_start.av_port	Linux `arch/powerpc/platforms/ps3/device-init.c`
+hw.audio_output.output_start.clock_divider	[OFW-4.93 lv1 a:0x4366F0-0x436748]
+hw.audio_output.output_start.clock_select	[OFW-4.93 lv1 a:0x43668C-0x4366EC]
+hw.audio_output.output_start.empty_interrupts	[OFW-4.93 lv1 a:0x436778-0x43678C]
+hw.audio_output.output_start.mode_command	[OFW-4.93 lv1 a:0x43E714-0x43E728]
+hw.audio_output.output_start.running_wait	[OFW-4.93 lv1 a:0x437314-0x437350]
+hw.audio_output.output_start.start_command	[OFW-4.93 lv1 a:0x43E5A4-0x43E5B8]
+hw.audio_output.output_start.three_wire_enable	[OFW-4.93 lv1 a:0x437244-0x4372A8]
+hw.audio_output.register_fields.interrupt_condition	Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_AX_IC_AASOIMD_MASK`
+hw.audio_output.register_fields.interrupt_status	Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_INTR_0`
+hw.audio_output.register_fields.kick_event	Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_KICK_EVENT_ALWAYS`
+hw.audio_output.register_fields.kick_idle	Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_KICK_REQUEST`
+hw.audio_output.register_fields.kick_request	Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_KICK_REQUEST`
+hw.audio_output.register_fields.kick_status	Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_KICK_STATUS_MASK`
+hw.audio_output.register_fields.reserved	Linux `sound/ppc/snd_ps3_reg.h`
+hw.audio_output.register_fields.running	Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_AO_3WMCTRL_ASORUN`
+hw.audio_output.register_fields.spdif_reset	Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_AO_SPDCTRL_SPOBRST`
+hw.audio_output.register_fields.spdif_source	Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_AO_SPDCTRL_SPOSS_MASK`
+hw.audio_output.register_fields.targets	Linux `sound/ppc/snd_ps3_reg.h`, `PS3_AUDIO_SOURCE_TARGET_MASK` and `PS3_AUDIO_DEST_TARGET_MASK`
+hw.audio_output.registers_at_start.base	[OFW-4.93 lv1 a:0x46B238-0x46B2C7]
+hw.audio_output.registers_at_start.base_slot	[OFW-4.93 lv1 a:0x437790-0x4377BC]
+hw.audio_output.registers_at_start.before_the_loop	[OFW-4.93 lv1 a:0x458854-0x45885C]
+hw.audio_output.registers_at_start.constructor_call	[OFW-4.93 lv1 a:0x43FD64-0x43FD6C]
+hw.audio_output.registers_at_start.constructor_order	[OFW-4.93 lv1 a:0x4376F8-0x437714]
+hw.audio_output.registers_at_start.interrupt_enable	[OFW-4.93 lv1 a:0x21F5EC-0x21F600]
+hw.audio_output.registers_at_start.mute	[OFW-4.93 lv1 a:0x436F0C-0x436F20]
+hw.audio_output.registers_at_start.no_kick	[OFW-4.93 lv1 a:0x436290-0x4377BC]
+hw.audio_output.registers_at_start.port_interrupts	[OFW-4.93 lv1 a:0x436F28-0x436F64]
+hw.audio_output.registers_at_start.spdif	[OFW-4.93 lv1 a:0x436F30-0x436F94]
+hw.audio_output.registers_at_start.stop	[OFW-4.93 lv1 a:0x4374FC-0x437578]
+hw.audio_output.registers_at_start.three_wire	[OFW-4.93 lv1 a:0x436F24-0x436F7C]
 hw.audio_output.syscalls.1	[OFW-4.93 lv2_kernel a:0x80000000000EC850]
 hw.audio_output.syscalls.10	[OFW-4.93 lv2_kernel a:0x80000000000EC564]
 hw.audio_output.syscalls.11	[OFW-4.93 lv2_kernel a:0x80000000000ECF20-0x80000000000ECF54]
@@ -3463,6 +3501,8 @@ lv1.gpu.display_event.entry_time	[OFW-4.93 lv1 a:0x2C62F4-0x2C6314]
 lv1.gpu.display_event.head_interrupt	[OFW-4.93 lv1 a:0x224D5C-0x224DA4]
 lv1.gpu.display_event.head_interrupt	[OFW-4.93 lv1 a:0x224F6C-0x224F7C]
 lv1.gpu.display_event.no_head	[OFW-4.93 lv1 a:0x224BE8-0x224C1C]
+lv1.gpu.display_event.no_read_of_88280	[OFW-4.93 lv1 a:0x219074-0x219104]
+lv1.gpu.display_event.no_read_of_88280	[OFW-4.93 lv1 a:0x219244-0x219260]
 lv1.gpu.display_event.order	[OFW-4.93 lv1 a:0x224C20-0x224CC4]
 lv1.gpu.display_event.output_head	[OFW-4.93 lv1 a:0x223110-0x223184]
 lv1.gpu.display_event.pending_bit	[OFW-4.93 lv1 a:0x2248FC-0x224904]

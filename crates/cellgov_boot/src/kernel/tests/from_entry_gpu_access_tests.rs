@@ -1,37 +1,95 @@
+use cellgov_lv1::HypercallRefusal;
 use cellgov_ps3_abi::lv1::call::{GPU_DEVICE_MAP, GPU_OPEN};
 
 use super::device_mmio::access_program;
-use super::page_table::{hypercall, li, DATA_PAGE, ESID_EA};
+use super::page_table::{hypercall, li, DATA_PAGE, ESID_EA, STOP_CALL};
 use super::*;
-use crate::kernel::{GpuAccess, GpuWindow};
+use crate::kernel::{DeviceMmioCause, GpuAccess, GpuWindow, KernelRun};
+
+const LWZ: u32 = 32 << 26;
+const STW: u32 = 36 << 26;
+
+/// The run of a program that opens the GPU, maps `device` and runs `access`.
+///
+/// The access is at `offset` in the first page of the device. The `usize`
+/// is the index of the access in the program.
+fn run_at(device: u32, access: u32, offset: u32) -> (KernelRun, usize) {
+    let mut map_region = vec![li(3, 0)];
+    map_region.extend(hypercall(GPU_OPEN));
+    map_region.push(li(3, device));
+    map_region.extend(hypercall(GPU_DEVICE_MAP));
+    let (code, at) = access_program(&map_region, access, offset);
+    let run = run_kernel_from_entry(&kernel_elf(&code), "4.93", 10_000).unwrap();
+    (run, at)
+}
 
 #[test]
 fn an_access_through_a_page_of_a_gpu_device_stops_at_the_gpu_with_both_addresses() {
-    const LWZ: u32 = 32 << 26;
-    const STW: u32 = 36 << 26;
-    const OFFSET: u32 = 0x40;
-    // Each row: the device, the access, the window, and the offset and the
-    // real address of the device's region.
+    use DeviceMmioCause::{Refused, Unmodelled};
+    use GpuWindow::{LocalMemory, Registers};
+    // Each row: the device, the access and its offset in the page, the
+    // cause, the window, and the offset and the real address of the page.
+    // Each store of the program stores 0, which is no kick of an audio
+    // channel. No load of the program is a load of the kernel's audio driver.
     // Facts: `topic:lv1.gpu.device_table`.
     let cases = [
-        (3, LWZ, GpuWindow::Registers, 0x100_0000, 0x280_0100_0000),
-        (8, STW, GpuWindow::LocalMemory, 0xFF1_0000, 0x280_8FF1_0000),
+        (
+            (2, STW, 0x210),
+            Refused,
+            Registers,
+            0x8_0000,
+            0x280_0008_0000,
+        ),
+        (
+            (2, LWZ, 0x210),
+            Refused,
+            Registers,
+            0x8_0000,
+            0x280_0008_0000,
+        ),
+        (
+            (2, STW, 0x100),
+            Unmodelled,
+            Registers,
+            0x8_0000,
+            0x280_0008_0000,
+        ),
+        (
+            (3, LWZ, 0x40),
+            Unmodelled,
+            Registers,
+            0x100_0000,
+            0x280_0100_0000,
+        ),
+        (
+            (8, STW, 0x40),
+            Unmodelled,
+            LocalMemory,
+            0xFF1_0000,
+            0x280_8FF1_0000,
+        ),
     ];
-    for (device, access, window, offset, real) in cases {
-        let mut map_region = vec![li(3, 0)];
-        map_region.extend(hypercall(GPU_OPEN));
-        map_region.push(li(3, device));
-        map_region.extend(hypercall(GPU_DEVICE_MAP));
-        let (code, at) = access_program(&map_region, access, OFFSET);
-        let run = run_kernel_from_entry(&kernel_elf(&code), "4.93", 10_000).unwrap();
+    for ((device, access, at_offset), cause, window, offset, real) in cases {
+        let (run, at) = run_at(device, access, at_offset);
         let expected = KernelRunStop::Gpu(GpuAccess {
+            cause,
             thread: 0,
             pc: Some(ENTRY + 4 * at as u64),
             window,
-            offset: offset + u64::from(OFFSET),
-            real: real + u64::from(OFFSET),
-            ea: u64::from((ESID_EA << 16) | DATA_PAGE | OFFSET),
+            offset: offset + u64::from(at_offset),
+            real: real + u64::from(at_offset),
+            ea: u64::from((ESID_EA << 16) | DATA_PAGE | at_offset),
         });
-        assert_eq!(run.stop, expected, "device {device}");
+        assert_eq!(run.stop, expected, "device {device} at {at_offset:#x}");
     }
+}
+
+#[test]
+fn a_store_that_the_audio_device_takes_does_not_stop_the_run() {
+    // The interrupt enable of the DMA channels.
+    let (run, _) = run_at(2, STW, 0x140);
+    let KernelRunStop::Refused(HypercallRefusal::Unmodelled { number, .. }) = run.stop else {
+        panic!("the run stops at {:?}", run.stop);
+    };
+    assert_eq!(number, STOP_CALL);
 }

@@ -86,6 +86,11 @@ hw.audio_output.audio_ports.1	4.93	lv2_kernel	0x8000000000119740-0x8000000000119
 hw.audio_output.audio_ports.2	none	none	none	census	current	none	The census does not give the meaning of the first word of a port's kernel object.
 hw.audio_output.audio_ports.3	none	none	none	census	current	none	The interrupt handler tests one bit of `INTR_0` for each port. On that bit it passes the port number to the kernel and kicks the port's next block.
 hw.audio_output.av_manager_uart_syscalls	4.93	lv2_kernel	none	census	current	none	The kernel's AV manager requests reach lv1 through the virtual UART syscalls 368 and 369.
+hw.audio_output.block_period.block_size	none	none	none	capture	current	none	A port of 2 channels and 8 blocks has a buffer of 16,384 bytes, which is 256 samples of 4 bytes for each channel in a block.
+hw.audio_output.block_period.jitter	none	none	none	capture	current	none	The time between two notifications in a row, which a thread of the program reads, lies from 409,848 to 442,608 ticks.
+hw.audio_output.block_period.mean	none	none	none	capture	current	none	In 512 notifications of the firmware's audio library in a row, the mean time between two is 425,622 ticks of the time base, which runs at 79,800,000 Hz.
+hw.audio_output.block_period.one_block	none	none	none	capture	current	none	The read index of a port of 8 blocks steps by 1 at each notification and returns to 0 after 7.
+hw.audio_output.block_period.payload	none	none	none	capture	current	none	The last three words of each notification of the firmware's audio library are 0, and the four words are the same in each one.
 hw.audio_output.driver_functions.1	4.93	lv2_kernel	0x8000000000119fa4-0x8000000000119fac	disasm	current	none	The open maps page 1 and page 2.
 hw.audio_output.driver_functions.10	4.93	lv2_kernel	0x8000000000119540	disasm	current	none	The interrupt removal disconnects the outlet.
 hw.audio_output.driver_functions.11	4.93	lv2_kernel	0x80000000001194a0-0x80000000001194e8	disasm	current	none	The stop clears the interrupt enable and waits for each of the ten channels to go idle.
@@ -107,6 +112,39 @@ hw.audio_output.hypercalls.4	4.93	lv2_kernel	0x800000000007d13c-0x800000000007d1
 hw.audio_output.hypercalls.5	4.93	lv2_kernel	0x8000000000119578-0x8000000000119584	disasm	current	none	The `gpu_attribute` call passes 0x100 and 7.
 hw.audio_output.hypercalls.6	4.93	lv2_kernel	0x8000000000013e1c	disasm	current	none	The interrupt set-up reaches the `connect_irq_plug_ext` `sc` through the function at this address.
 hw.audio_output.hypercalls.7	4.93	lv2_kernel	0x8000000000013e48	disasm	current	none	The function that the interrupt set-up calls for `connect_irq_plug_ext` reaches the `sc` through its call at this site.
+hw.audio_output.interrupt.gpu_status	4.93	lv1	0x21a658-0x21a6c4	disasm	current	none	For the bit 0x10 of GPU register 0x88000, lv1's GPU interrupt handler clears the same bit of GPU register 0x88008 and calls the function at 0x21F444.
+hw.audio_output.interrupt.outlet	4.93	lv1	0x21f444-0x21f484	disasm	current	none	The function at 0x21F444 signals the irq outlet of the index 5, whose id is in the first doubleword of the region of GPU device 1.
+hw.audio_output.output_start.av_port	none	none	none	outside	current	none	Linux uses port 0 of the virtual UART for the AV settings when the repository names no port.
+hw.audio_output.output_start.clock_divider	4.93	lv1	0x4366f0-0x436748	disasm	current	none	The mode function gives the three-wire outputs the clock divider field 2 for the rates 88 and 96, 1 for 176 and 192, and 4 for each other rate.
+hw.audio_output.output_start.clock_select	4.93	lv1	0x43668c-0x4366ec	disasm	current	none	The mode function selects system clock 3 for the rates 44, 88 and 176, and system clock 2 for each other rate.
+hw.audio_output.output_start.empty_interrupts	4.93	lv1	0x436778-0x43678c	disasm	current	none	The mode function enables the buffer empty interrupts of the four three-wire outputs in the audio port's interrupt enable, and disables their underflow interrupts.
+hw.audio_output.output_start.mode_command	4.93	lv1	0x43e714-0x43e728	disasm	current	none	The system manager runs the function that sets the mode of an output for the AV manager command 0x02000002.
+hw.audio_output.output_start.running_wait	4.93	lv1	0x437314-0x437350	disasm	current	none	The start then polls the control of the three-wire outputs until the running bits of the enabled outputs are set, with a delay after each poll, at most 100001 times.
+hw.audio_output.output_start.start_command	4.93	lv1	0x43e5a4-0x43e5b8	disasm	current	none	The system manager runs the function that starts the outputs for the AV manager command 0x02000004.
+hw.audio_output.output_start.three_wire_enable	4.93	lv1	0x437244-0x4372a8	disasm	current	none	The start sets the enable bits of the three-wire outputs in their control: one for 2 channels, two for 4, three for 6 and four for any other count.
+hw.audio_output.register_fields.interrupt_condition	none	none	none	outside	current	none	The value 2 of an interrupt mode field makes the audio port raise the interrupt at every fourth event.
+hw.audio_output.register_fields.interrupt_status	none	none	none	outside	current	none	The interrupt status of the DMA channels does not depend on their interrupt enable.
+hw.audio_output.register_fields.kick_event	none	none	none	outside	current	none	The event 0 of a kick register starts the transfer with no wait.
+hw.audio_output.register_fields.kick_idle	none	none	none	outside	current	none	Linux writes the registers of a DMA channel only while its request bit is 0.
+hw.audio_output.register_fields.kick_request	none	none	none	outside	current	none	A 1 in the request bit of a kick register starts a transfer when the event of the register occurs, and the bit returns to 0 when the transfer ends.
+hw.audio_output.register_fields.kick_status	none	none	none	outside	current	none	The status field of a kick register is 0 in a channel that ended its transfer, and at the reset.
+hw.audio_output.register_fields.reserved	none	none	none	outside	current	none	Linux draws the fields of each audio register, and shows each other bit as 0 or 1.
+hw.audio_output.register_fields.running	none	none	none	outside	current	none	The running bit of a three-wire output is 0 while its enable bit was not set.
+hw.audio_output.register_fields.spdif_reset	none	none	none	outside	current	none	The buffer reset bit of an S/PDIF control always reads as 0.
+hw.audio_output.register_fields.spdif_source	none	none	none	outside	current	none	An S/PDIF output whose source field is 0 plays the buffer of three-wire output 0, and the enable of that output controls it.
+hw.audio_output.register_fields.targets	none	none	none	outside	current	none	The low two bits of a source are 2 for system memory, and those of a destination are 1 for the buffers of the outputs.
+hw.audio_output.registers_at_start.base	4.93	lv1	0x46b238-0x46b2c7	disasm	current	none	Two tables of the system manager give area 4 the offset 0x80000 in the registers of the GPU and the size 0x8000.
+hw.audio_output.registers_at_start.base_slot	4.93	lv1	0x437790-0x4377bc	disasm	current	none	The constructor of the system manager's audio object keeps the mapping of area 4 as the base of the audio registers.
+hw.audio_output.registers_at_start.before_the_loop	4.93	lv1	0x458854-0x45885c	disasm	current	none	The system manager runs its set-up of the AV manager at 0x43FD18 before it constructs its port of the partition's virtual UART and before its main loop.
+hw.audio_output.registers_at_start.constructor_call	4.93	lv1	0x43fd64-0x43fd6c	disasm	current	none	The set-up of the AV manager makes the audio object with the function at 0x4587A8.
+hw.audio_output.registers_at_start.constructor_order	4.93	lv1	0x4376f8-0x437714	disasm	current	none	The constructor of the audio object runs the register set-up at 0x436ED0 and then the stop at 0x4374D8.
+hw.audio_output.registers_at_start.interrupt_enable	4.93	lv1	0x21f5ec-0x21f600	disasm	current	none	The constructor of the object at +256 of the GPU object stores 1 in the interrupt enable of the audio device's DMA channels.
+hw.audio_output.registers_at_start.mute	4.93	lv1	0x436f0c-0x436f20	disasm	current	none	The register set-up stores 0x3003F in the mute control.
+hw.audio_output.registers_at_start.no_kick	4.93	lv1	none	image_search	current	none	Each use of the audio register base in the system manager lies from 0x436290 to 0x4377BF, and no store there goes to a register of a DMA channel.
+hw.audio_output.registers_at_start.port_interrupts	4.93	lv1	0x436f28-0x436f64	disasm	current	none	The register set-up stores 0 in the interrupt enable of the audio port, 0x22222000 in the interrupt condition and 0xCCCF0CCF in the interrupt status.
+hw.audio_output.registers_at_start.spdif	4.93	lv1	0x436f30-0x436f94	disasm	current	none	The register set-up stores 0x400801 in the control of each S/PDIF output, which enables no output and selects the buffer of three-wire output 0.
+hw.audio_output.registers_at_start.stop	4.93	lv1	0x4374fc-0x437578	disasm	current	none	The stop sets mute bits of the mute control that the set-up set already, and clears enable bits that are 0 already.
+hw.audio_output.registers_at_start.three_wire	4.93	lv1	0x436f24-0x436f7c	disasm	current	none	The register set-up stores 0x400100 in the control of the three-wire outputs, which enables no output.
 hw.audio_output.syscalls.1	4.93	lv2_kernel	0x80000000000ec850	disasm	current	none	`sys_rsxaudio_initialize` opens the device.
 hw.audio_output.syscalls.10	4.93	lv2_kernel	0x80000000000ec564	disasm	current	none	`sys_rsxaudio_stop_process` mutes the outputs and stops the DMA channels.
 hw.audio_output.syscalls.11	4.93	lv2_kernel	0x80000000000ecf20-0x80000000000ecf54	disasm	current	none	`sys_rsxaudio_get_dma_param` returns one of two values that the open saved, selected by its second argument (0 or 1), and accesses no device.
@@ -2658,6 +2696,7 @@ lv1.gpu.display_event.count	4.93	lv1	0x224c60-0x224cb8	disasm	current	none	The f
 lv1.gpu.display_event.entry_time	4.93	lv1	0x2c62f4-0x2c6314	disasm	current	none	The entry time is the time base that lv1's external interrupt handler reads as it starts.
 lv1.gpu.display_event.head_interrupt	4.93	lv1	0x224d5c-0x224da4	disasm	current	none	For the bits 0 and 4 of GPU register 0x8C100, the display interrupt handler finds the head of the output 0 or 1 and calls the function at 0x224BE8 with it.
 lv1.gpu.display_event.no_head	4.93	lv1	0x224be8-0x224c1c	disasm	current	none	The function at 0x224BE8 does nothing for the head -1.
+lv1.gpu.display_event.no_read_of_88280	4.93	lv1	none	image_search	current	none	lv1's kernel makes the address of the GPU registers from 0x88280 at two places, the constructor of the GPU device and the operation 0x100 of gpu_attribute, and each place only stores there, so no display event and no flip timer reads them.
 lv1.gpu.display_event.order	4.93	lv1	0x224c20-0x224cc4	disasm	current	none	For one display interrupt, lv1 runs the flip function, then counts the event in each context, and then raises the cause with the number of the head.
 lv1.gpu.display_event.output_head	4.93	lv1	0x223110-0x223184	disasm	current	none	The function at 0x223110 gives the head that shows an output: head 1 when it shows it, else head 0 when it shows it, and else -1.
 lv1.gpu.display_event.pending_bit	4.93	lv1	0x224a50-0x224ad0	disasm	current	none	For a head with no flip to complete, the flip function at 0x2248A8 clears bit 0x40000000 of the head's flip status word in the driver info block of each context.

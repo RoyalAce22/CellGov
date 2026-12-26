@@ -123,8 +123,8 @@ pub enum KernelRunStop {
     /// owns, so CellGov does not know the byte's value.
     DeviceOwned(DeviceOwnedAccess),
     /// A hardware thread accessed a byte of the GPU's registers or local
-    /// memory. The console performs the access, and CellGov does not hold
-    /// the byte.
+    /// memory. The console performs the access. CellGov does not hold the
+    /// byte, or the model of a register word refuses the access.
     Gpu(GpuAccess),
     /// A hardware thread accessed the area of a physical SPU. The console
     /// performs the access, and CellGov does not model it.
@@ -801,7 +801,7 @@ fn drive(
 /// - [`KernelRunStop::DeviceOwned`] for an access to a byte that a device
 ///   owns in `rt`'s memory;
 /// - [`KernelRunStop::Gpu`] for an access to a byte of the GPU that
-///   CellGov does not hold;
+///   CellGov does not hold, or that a register word of the GPU refuses;
 /// - [`KernelRunStop::SpeArea`] for an access to the area of a physical
 ///   SPU;
 /// - [`KernelRunStop::Fault`] for any other fault.

@@ -128,8 +128,13 @@ topic:hw.address_space.ps3_rsx_iomap_base	`PS3_RSX_IOMAP_BASE`
 topic:hw.address_space.ps3_spu_reserved_base	`PS3_SPU_RESERVED_BASE`
 topic:hw.audio_output.audio_path	The audio path
 topic:hw.audio_output.audio_ports	`AUDIO_PORTS`
+topic:hw.audio_output.block_period	The time that the audio hardware takes for a block
 topic:hw.audio_output.driver_functions	The driver functions
 topic:hw.audio_output.hypercalls	The hypercalls
+topic:hw.audio_output.interrupt	The path of the audio interrupt in lv1
+topic:hw.audio_output.output_start	How lv1 starts an audio output
+topic:hw.audio_output.register_fields	The fields of the audio registers
+topic:hw.audio_output.registers_at_start	What lv1 leaves in the audio registers
 topic:hw.audio_output.syscalls	The syscalls
 topic:hw.controller_input.controller_path	The controller path
 topic:hw.controller_input.dma_and_the_devices	The DMA and the devices

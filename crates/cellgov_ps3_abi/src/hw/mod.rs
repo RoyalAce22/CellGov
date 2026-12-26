@@ -4,6 +4,7 @@
 
 pub mod address_space;
 pub mod audio_output;
+pub mod audio_register;
 pub mod controller_input;
 pub mod device_register;
 pub mod ehci;

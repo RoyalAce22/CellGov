@@ -172,10 +172,7 @@ fn device_mmio_text(access: &DeviceMmioAccess) -> String {
         Some(pc) => format!(" at pc 0x{pc:016x}"),
         None => String::new(),
     };
-    let cause = match access.cause {
-        DeviceMmioCause::Unmodelled => "which CellGov does not model",
-        DeviceMmioCause::Refused => "which the model of a register word refuses",
-    };
+    let cause = mmio_cause_text(access.cause);
     format!(
         "an access to the MMIO of bus {} device {} region 0x{:x} (slot {}) at bus address \
          0x{:x}, real address 0x{:x} and EA 0x{:016x} by hardware thread {}{at}, {cause}",
@@ -233,9 +230,20 @@ fn gpu_text(access: &GpuAccess) -> String {
     };
     format!(
         "an access to offset 0x{:x} of the GPU's {window}, real address 0x{:x} and EA 0x{:016x}, \
-         by hardware thread {}{at}, which CellGov does not model",
-        access.offset, access.real, access.ea, access.thread
+         by hardware thread {}{at}, {}",
+        access.offset,
+        access.real,
+        access.ea,
+        access.thread,
+        mmio_cause_text(access.cause)
     )
+}
+
+fn mmio_cause_text(cause: DeviceMmioCause) -> &'static str {
+    match cause {
+        DeviceMmioCause::Unmodelled => "which CellGov does not model",
+        DeviceMmioCause::Refused => "which the model of a register word refuses",
+    }
 }
 
 fn spe_area_text(access: &SpeAreaAccess) -> String {

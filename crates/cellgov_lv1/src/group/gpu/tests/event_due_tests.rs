@@ -180,6 +180,7 @@ fn a_call_that_changes_nothing_of_a_due_event_is_answered() {
         (GPU_ATTRIBUTE, &[1, 0, 2], REFUSED_R3),
         (GPU_ATTRIBUTE, &[2, 2, 1], REFUSED_R3),
         // A write of one of the GPU registers from 0x88280.
+        // Facts: `lv1.gpu.display_event.no_read_of_88280`.
         (GPU_ATTRIBUTE, &[0x100, 0, 1], 0),
     ];
     for (number, call, r3) in rows {

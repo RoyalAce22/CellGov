@@ -10,7 +10,8 @@
 //! - the start of the region of device 1.
 //!
 //! Every other byte of the GPU's registers and local memory is an
-//! unmodelled span, so an access there stops the run.
+//! unmodelled span. An access there stops the run, unless a register word of
+//! the audio device answers it; see [`audio_output`](super::audio_output).
 
 use std::ops::Range;
 
@@ -32,6 +33,7 @@ use cellgov_ps3_abi::lv2::rsx::driver_info::{HEAD_FLIP_FLAGS_OFFSET, HEAD_STRIDE
 use cellgov_ps3_abi::lv2::rsx::driver_info_init::VERSION_DRIVER;
 use cellgov_time::GuestTicks;
 
+use super::audio_output::declare_audio_registers;
 use super::driver_info::DriverInfo;
 use super::GpuChange;
 use crate::answer::{HypercallDisposition, UnmodelledError};
@@ -85,7 +87,8 @@ fn written_local_memory() -> Vec<(Range<u64>, &'static str)> {
 
 /// Gives `mem` the memory behind the GPU regions at `firmware`: the storage
 /// that CellGov holds, and an unmodelled span over each other byte of the
-/// GPU's registers and local memory.
+/// GPU's registers and local memory. It also declares the registers of the
+/// audio device.
 ///
 /// A firmware whose `gpu_open` handler no lv1 image read shows gets none.
 ///
@@ -104,6 +107,7 @@ pub fn install_gpu_memory(mem: &mut GuestMemory, firmware: &str) -> Result<(), M
         PageSize::Page4K,
     )?;
     mem.declare_unmodelled(GPU_REGISTERS_REAL, GPU_REGISTERS_BYTES)?;
+    declare_audio_registers(mem, firmware)?;
     let mut end = GPU_LOCAL_MEMORY_REAL;
     for (part, label) in written_local_memory() {
         mem.declare_unmodelled(end, part.start - end)?;

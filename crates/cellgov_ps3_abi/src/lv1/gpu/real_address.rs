@@ -21,6 +21,13 @@ pub const GPU_REGISTERS_REAL: u64 = 0x280_0000_0000;
 /// Facts: `topic:lv1.gpu.real_addresses`.
 pub const GPU_REGISTERS_BYTES: u64 = 0x200_0000;
 
+/// The real address of the audio register base. The register at the offset
+/// 0x100 is the first register of the region of device 2.
+///
+/// Facts: `lv1.gpu.device_table.device_2`,
+/// `hw.audio_output.registers_at_start.base`.
+pub const AUDIO_REGISTER_BASE: u64 = GPU_REGISTERS_REAL + 0x8_0000;
+
 /// The real address of the GPU's local memory.
 ///
 /// Facts: `topic:lv1.gpu.real_addresses`.

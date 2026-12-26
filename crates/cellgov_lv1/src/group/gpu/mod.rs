@@ -8,6 +8,7 @@
 //! [`GpuState`] holds the state of the group.
 
 mod attribute;
+mod audio_output;
 mod context;
 mod context_free;
 mod control;

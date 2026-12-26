@@ -51,16 +51,28 @@ fn each_unmodelled_span_of_the_gpu_stops_with_its_window_and_the_offset() {
             .into_iter()
             .find(|&(_, base, bytes)| (base..base + bytes).contains(&real))
             .expect("a window");
-        let expected = KernelRunStop::Gpu(GpuAccess {
-            thread: 1,
-            pc: Some(PC),
-            window,
-            offset: real - base,
-            real,
-            ea: EA,
-        });
-        let fault = PpuFault::UnmodelledStorage { ea: EA, ra: real };
-        assert_eq!(stop_at("4.93", &fault), expected, "{real:#x}");
+        let faults = [
+            (
+                PpuFault::UnmodelledStorage { ea: EA, ra: real },
+                DeviceMmioCause::Unmodelled,
+            ),
+            (
+                PpuFault::RefusedRegister { ea: EA, ra: real },
+                DeviceMmioCause::Refused,
+            ),
+        ];
+        for (fault, cause) in faults {
+            let expected = KernelRunStop::Gpu(GpuAccess {
+                cause,
+                thread: 1,
+                pc: Some(PC),
+                window,
+                offset: real - base,
+                real,
+                ea: EA,
+            });
+            assert_eq!(stop_at("4.93", &fault), expected, "{real:#x} {cause:?}");
+        }
     }
 }
 
