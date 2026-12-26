@@ -32,6 +32,7 @@ hcall:get_rtc	The get_rtc hypercall.
 hcall:get_spe_interrupt_status	The get_spe_interrupt_status hypercall.
 hcall:get_spe_irq_outlet	The get_spe_irq_outlet hypercall.
 hcall:get_virtual_uart_param	The get_virtual_uart_param hypercall.
+hcall:gpu_attribute	The gpu_attribute hypercall.
 hcall:gpu_context_allocate	The gpu_context_allocate hypercall.
 hcall:gpu_context_attribute	The gpu_context_attribute hypercall.
 hcall:gpu_context_free	The gpu_context_free hypercall.
@@ -343,6 +344,7 @@ topic:lv1.dispatch.rfid_return	The rfid return
 topic:lv1.dispatch.sc_vector	The sc vector
 topic:lv1.dispatch.vector_by_firmware	The vector by firmware
 topic:lv1.gpu	The GPU hypercalls.
+topic:lv1.gpu.4_93_kernel_s_audio_call_of_gpu_attribute	The 4.93 kernel's audio driver call of `gpu_attribute`
 topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_context_attribute	The 4.93 kernel's calls of `gpu_context_attribute`
 topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_context_free	The 4.93 kernel's call of `gpu_context_free`
 topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_context_intr	The 4.93 kernel's call of `gpu_context_intr`
@@ -359,6 +361,7 @@ topic:lv1.gpu.context_side_effects	What lv1 does for a new GPU context besides i
 topic:lv1.gpu.default_text	The default text
 topic:lv1.gpu.device_checks	The words that lv1 checks before it maps a GPU device
 topic:lv1.gpu.device_table	The devices of the GPU
+topic:lv1.gpu.display_object	The display object of the GPU
 topic:lv1.gpu.gpu_object_table	The GPU object table
 topic:lv1.gpu.gpu_state_word	The GPU state word
 topic:lv1.gpu.interrupt_causes	The interrupt causes of a GPU context

@@ -143,4 +143,4 @@ pub(super) mod tests;
 
 #[cfg(test)]
 #[path = "tests/device_map_console_tests.rs"]
-mod console_tests;
+pub(super) mod console_tests;

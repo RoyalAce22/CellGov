@@ -3,7 +3,7 @@
 //! The group answers `gpu_open`, `gpu_device_map`, `gpu_device_unmap`,
 //! `gpu_memory_allocate`, `gpu_memory_free`, `gpu_context_allocate`,
 //! `gpu_context_free`, `gpu_context_iomap`, `gpu_context_attribute`,
-//! `gpu_context_intr` and `gpu_get_info` at 4.93.
+//! `gpu_context_intr`, `gpu_attribute` and `gpu_get_info` at 4.93.
 //!
 //! [`GpuState`] holds the state of the group.
 
@@ -14,6 +14,8 @@ mod control;
 mod device;
 mod device_map;
 mod device_unmap;
+mod display;
+mod gpu_attribute;
 mod info;
 mod interrupt;
 mod iomap;
@@ -26,6 +28,7 @@ pub use context::GpuContext;
 pub use control::{GpuContextControl, GpuDisplayBuffer, GpuFifoSetup};
 pub use device::{GpuCursor, GpuDevice, GpuHead, GpuTile};
 pub use device_map::GpuDeviceRegion;
+pub use display::GpuDisplay;
 pub use memory::{GpuMemoryAllocation, GpuMemoryShare};
 pub use open::{GpuOpen, GpuRegions};
 pub(crate) use registration::GROUP;

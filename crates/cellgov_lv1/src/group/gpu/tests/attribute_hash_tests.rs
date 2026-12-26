@@ -89,6 +89,19 @@ fn an_attribute_change_sync_term_lane_vector_golden() {
             ],
         ),
         (
+            GpuChange::DisplaySet(GpuDisplay {
+                outputs: [1, 0],
+                flip_checks: [false, true],
+                coupled: true,
+                registers_88280: [(0, 0), (7, 9)].into(),
+            }),
+            vec![(226, 0, 1, 1, 1)],
+            vec![
+                (226, 0, 1, 0, 1), (226, 0, 2, 1, 1), (226, 0, 3, 0, 1),
+                (226, 0, 4, 0, 0x1_0000_0000), (226, 0, 4, 7, 0x1_0000_0009),
+            ],
+        ),
+        (
             GpuChange::TileSet {
                 index: 14,
                 tile: GpuTile { region: 1, limit: 2, pitch: 3, format: 4 },

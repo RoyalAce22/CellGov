@@ -76,7 +76,7 @@ pub use group::device_bus::{
     MmioMapping, OpenDevice, StorageBusOpen, StorageDeviceOpen, StorageDevicePort,
 };
 pub use group::gpu::{
-    GpuChange, GpuContext, GpuContextControl, GpuCursor, GpuDevice, GpuDeviceRegion,
+    GpuChange, GpuContext, GpuContextControl, GpuCursor, GpuDevice, GpuDeviceRegion, GpuDisplay,
     GpuDisplayBuffer, GpuFifoSetup, GpuHead, GpuMemoryAllocation, GpuMemoryShare, GpuOpen,
     GpuRegions, GpuState, GpuTile,
 };

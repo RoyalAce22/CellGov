@@ -1,7 +1,7 @@
 use super::*;
 
 /// Each change of a part that a state with no GPU open does not hold.
-fn changes_with_no_open() -> [GpuChange; 11] {
+fn changes_with_no_open() -> [GpuChange; 12] {
     let fifo = GpuFifoSetup {
         put: 1,
         get: 2,
@@ -15,6 +15,7 @@ fn changes_with_no_open() -> [GpuChange; 11] {
     };
     [
         GpuChange::DeviceUnmapped { device: 8 },
+        GpuChange::DisplaySet(GpuDisplay::default()),
         GpuChange::MemoryFreed { slot: 0 },
         GpuChange::ContextFreed { slot: 0 },
         GpuChange::FifoSetUp { slot: 0, fifo },

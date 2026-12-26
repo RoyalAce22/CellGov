@@ -42,7 +42,9 @@ fn gpu_open_sync_term_lane_vector_golden() {
                 sum.wrapping_add(lane(223, field, head, value))
             })
     });
-    let regions = regions.wrapping_add(device);
+    // Head 0 of a new open has the output 0, and head 1 the output 1.
+    let display = lane(226, 0, 0, 1).wrapping_add(lane(226, 1, 1, 1));
+    let regions = regions.wrapping_add(device).wrapping_add(display);
     assert_eq!(GpuState::default().sync_term(), 0);
     let open = object_term(216, &[(0, 1), (1, 5)]);
     assert_eq!(opened(5).sync_term(), open.wrapping_add(regions));

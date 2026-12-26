@@ -12,10 +12,10 @@ const DEVICE_8: u64 = 0x8000_0000_0040_79A0 + 8 * 32;
 
 /// The address of the audio driver's record
 /// [OFW-4.93 lv2_kernel a:0x800000000034D848].
-const AUDIO: u64 = 0x8000_0000_0040_EBF8;
+pub(in crate::group::gpu) const AUDIO: u64 = 0x8000_0000_0040_EBF8;
 
 /// The doubleword that the capture's file `name` holds for `address`.
-fn captured(name: &str, address: u64) -> u64 {
+pub(in crate::group::gpu) fn captured(name: &str, address: u64) -> u64 {
     let path = cellgov_micro_suite::required_peek!(GPU_DEVICE_CAPTURE, name);
     let text = std::fs::read_to_string(&path).expect("the capture's rows");
     let row: Vec<_> = text

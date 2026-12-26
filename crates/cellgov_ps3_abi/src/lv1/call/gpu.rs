@@ -109,6 +109,19 @@ pub const GPU_CONTEXT_ATTRIBUTE: u64 = 225;
 /// [`crate::lv1::gpu::GPU_CONTEXT_INTR_R3`].
 pub const GPU_CONTEXT_INTR: u64 = 227;
 
+/// `gpu_attribute`: run one operation on the GPU, with no context.
+///
+/// The inputs:
+/// - r3 is the operation.
+/// - r4 to r7 are the arguments of the operation.
+///
+/// The call has no output, but the operations 0x202, 0x401 and 0x403 return
+/// a value in r3 [OFW-4.93 lv1 a:0x210834-0x210844]
+/// [OFW-4.93 lv1 a:0x210A18-0x210A3C] [OFW-4.93 lv1 a:0x21074C-0x210760].
+/// The lv1 handler [OFW-4.93 lv1 a:0x21027C] reads the inputs in this form;
+/// see [`crate::lv1::gpu::GPU_DISPLAY_OUTPUT`] and the operations after it.
+pub const GPU_ATTRIBUTE: u64 = 228;
+
 /// `gpu_get_info`: get four values that describe the GPU.
 /// - r3 is the mode. lv1 reads its low word.
 ///

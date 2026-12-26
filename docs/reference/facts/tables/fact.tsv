@@ -2275,6 +2275,17 @@ lv1.get_rtc.the_reference_console_s_system_controller_protocol_version	4.93	lv1	
 lv1.get_rtc.the_reference_console_s_timebase_clock_word_is	4.93	lv1	0x372148	capture	current	none	The reference console's timebase clock word is 798.
 lv1.get_spe_irq_outlet.a_successful_call_returns_zero_in_r5_through	none	none	none	disasm	stated	none	A successful call returns zero in r5 through r10.
 lv1.get_virtual_uart_param.param5_peer_recv_buffer	4.93	lv1	0x2f37bc-0x2f3828	disasm	current	none	UART parameter 5 returns the peer endpoint's receive buffer size only when the peer exists and its reference count is nonzero.
+lv1.gpu.4_93_kernel_s_audio_call_of_gpu_attribute.1	4.93	lv2_kernel	0x80000000001195c4-0x8000000000119600	disasm	current	none	The function that sends the call returns `CELL_EINVAL` when the low word of the r3 of lv1 is not 0.
+lv1.gpu.4_93_kernel_s_audio_call_of_gpu_attribute.2	4.93	lv2_kernel	0x80000000000ec84c-0x80000000000ec8e4	disasm	current	none	When the function that sends the call returns an error, `sys_rsxaudio_initialize` deletes the kernel object of the connection that it made.
+lv1.gpu.4_93_kernel_s_audio_call_of_gpu_attribute.3	4.93	lv2_kernel	0x80000000000ecb80-0x80000000000ecbd0	disasm	current	none	`sys_rsxaudio_prepare_process` calls the interrupt set-up of the driver only when it finds the kernel object that its first argument names.
+lv1.gpu.4_93_kernel_s_audio_call_of_gpu_attribute.4	4.93	lv2_kernel	0x8000000000119614-0x8000000000119644	disasm	current	none	The interrupt set-up of the driver stores the thread that it makes at +56 of the driver's record.
+lv1.gpu.4_93_kernel_s_audio_call_of_gpu_attribute.5	4.93	lv2_kernel	none	capture	current	none	On the reference console at the XMB, the doubleword at +56 of the audio driver's record is not 0.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_attribute.1	4.93	lv2_kernel	0x80000000000e98a4-0x80000000000e993c	disasm	current	none	The handler of LV2 syscall 677 sends the call with the low word of its first argument in r3 and its second to fifth arguments in r4 to r7, and returns `CELL_EINVAL` when the low word of the r3 of lv1 is not 0, except for the operation 0x202.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_attribute.2	4.93	lv2_kernel	0x80000000000e98a4-0x80000000000e9cc0	disasm	current	none	The handler of LV2 syscall 677 sends only the operations 1, 2, 3, 0x100, 0x104, 0x105, 0x200, 0x201, 0x202 and 0x500 to 0x502.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_attribute.3	4.93	lv2_kernel	0x80000000000e9940-0x80000000000e9c30	disasm	current	none	For the operation 0x202, the handler of LV2 syscall 677 returns the low word of the r3 of lv1, sign-extended, to the process.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_attribute.4	4.93	lv2_kernel	0x800000000000a9e8-0x800000000000aa00	disasm	current	none	The handler of LV2 syscall 379 sends the operation 0x203 after its privilege check.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_attribute.5	4.93	lv2_kernel	0x80000000000eaafc-0x80000000000eab30	disasm	current	none	The kernel function that holds the call at 0x80000000000EAB14 sends the operation 0x204 for the heads 0 and 1.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_attribute.6	4.93	lv2_kernel	0x8000000000119568-0x80000000001195c4	disasm	current	none	The kernel's audio driver sends the operation 0x100 with 7 in r4 and a word in r5 that it makes from the doublewords at +40 and +48 of its record.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_context_attribute.1	4.93	lv2_kernel	0x80000000000e9e1c-0x80000000000e9e38	disasm	current	none	The handler of LV2 syscall 674 sends the call with its first argument's context handle in r3, the low word of its second argument in r4 and its third to sixth arguments in r5 to r8.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_context_attribute.2	4.93	lv2_kernel	0x80000000000e9dac-0x80000000000e9e14	disasm	current	none	The handler of LV2 syscall 674 sends the operations 0x106 and 0x10A for each caller, and compares its caller with a value of the process before it sends the operations 1, 0x101, 0x104, 0x105 and 0x300.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_context_attribute.3	4.93	lv2_kernel	0x80000000000eb080-0x80000000000eb0e0	disasm	current	none	The kernel's cursor function sends the operation 0x10C with the head in r5 and 1 or 2 in r6.
@@ -2322,7 +2333,7 @@ lv1.gpu.attribute_memory.1	4.93	lv1	0x216358-0x2163b8	disasm	current	none	The ti
 lv1.gpu.attribute_memory.2	4.93	lv1	0x21250c-0x21253c	disasm	current	none	The function at 0x2124A8 gives the memory manager's constructor the value of the device's method at +88 as the start of the local memory.
 lv1.gpu.attribute_operations.1	4.93	lv1	0x210acc	disasm	current	none	The 4.93 row of `GPU_CONTEXT_ATTRIBUTE_HANDLERS` holds the handler's address.
 lv1.gpu.attribute_operations.2	4.93	lv1	0x210b40-0x210bd4	disasm	current	none	For a nonzero GPU state word, the handler returns 0 and does nothing else, unless the operation is 1, 2, 3, 0x101 or 0x300 and the state word is 1, or the operation is 0x202 and a second word is nonzero.
-lv1.gpu.attribute_operations.3	4.93	lv1	0x210d7c-0x210d98	disasm	current	none	When the partition's slot of the GPU object table holds no object, the handler returns `GPU_CONTEXT_ATTRIBUTE_R3` for each operation.
+lv1.gpu.attribute_operations.3	4.93	lv1	0x210d7c-0x210d98	disasm	current	none	For a GPU state word of 0, the handler returns `GPU_CONTEXT_ATTRIBUTE_R3` for each operation when the partition's slot of the GPU object table holds no object.
 lv1.gpu.attribute_operations.4	4.93	lv1	0x210da0-0x210dd4	disasm	current	none	The handler compares the low word of r3 with the handle of each context of the partition's GPU object.
 lv1.gpu.attribute_operations.5	4.93	lv1	0x21ca8c-0x21ca98	disasm	current	none	The constructor of the object at +248 of the GPU object stores a FIFO stop count of 0.
 lv1.gpu.attribute_operations.6	4.93	lv1	0x224178-0x224194	disasm	current	none	The constructor of the object at +272 of the GPU object starts the cursor of each head, at the offset 0.
@@ -2415,6 +2426,33 @@ lv1.gpu.device_table.device_7	4.93	lv1	0x20b6e0-0x20b724	disasm	current	none	Dev
 lv1.gpu.device_table.device_8	4.93	lv1	0x20b698-0x20b6d8	disasm	current	none	Device 8 is the area of row 12 of the area table.
 lv1.gpu.device_table.device_9	4.93	lv1	0x20b994-0x20b9dc	disasm	current	none	Device 9 is 0x8000 bytes from offset 0x400000 of the GPU's registers.
 lv1.gpu.device_table.rows_9_and_12	4.93	lv1	0x35bb60-0x35bb9f	disasm	current	none	Rows 9 and 12 of the area table each hold the size 0x1000.
+lv1.gpu.display_object.1	4.93	lv1	0x223dcc-0x223e18	disasm	current	none	The constructor of the object at +272 of the GPU object stores the outputs 0 and 1 at +44 and +48, the flip mode 2 at +36 and +40, and 0 in the byte at +82.
+lv1.gpu.display_object.10	4.93	lv1	0x22388c-0x2238c0	disasm	current	none	The function at 0x22388C clears the low 5 bits of the GPU registers 0x600600 and 0x602600.
+lv1.gpu.display_object.11	4.93	lv1	0x2233e8-0x223450	disasm	current	none	The function at 0x2233E8 clears bit 0x80000000 of GPU register 0x680404 of the output of a head.
+lv1.gpu.display_object.2	4.93	lv1	0x223fec-0x223ff8	disasm	current	none	The constructor of the object at +272 of the GPU object stores 0x20200 in the words at +72 and +76.
+lv1.gpu.display_object.3	4.93	lv1	0x223f98-0x2240cc	disasm	current	none	The constructor of the object at +272 of the GPU object stores 0 in the bytes at +83 and +84.
+lv1.gpu.display_object.4	4.93	lv1	0x2231bc-0x2231f8	disasm	current	none	The function at 0x2231BC gives the output of a head: the word at +44 plus 4 times the head, for the heads 0 and 1.
+lv1.gpu.display_object.5	4.93	lv1	0x223b54-0x223b84	disasm	current	none	The function behind the operation 1 stores r5 as the output of the head in r4, and refuses a head or an output above 1.
+lv1.gpu.display_object.6	4.93	lv1	0x222eec-0x222f24	disasm	current	none	The function behind the operation 2 stores 1 in the byte at +83 plus the head for a nonzero r5, and 0 for an r5 of 0.
+lv1.gpu.display_object.7	4.93	lv1	0x224948-0x2249bc	disasm	current	none	For a flip of a head in flip mode 1 or 3 whose byte at +83 plus the head is not 0, the function that holds the address 0x224978 reads GPU register 0x600808 of the head's output before it sets a timer.
+lv1.gpu.display_object.8	4.93	lv1	0x223750-0x2237b0	disasm	current	none	The function behind the operation 3 stores 0 or 1 in the byte at +82, and for a value of 0 sets the flip mode of each head again.
+lv1.gpu.display_object.9	4.93	lv1	0x223454-0x22350c	disasm	current	none	The function behind the operation 0x202 returns the byte at +74 or +73 plus 4 times the head for an r5 of 1 or 2, the flip mode for 0x10, the output for 0x11, 0 for each other r5, and 255 for a head above 1.
+lv1.gpu.gpu_attribute.1	4.93	lv1	0x21027c	disasm	current	none	The 4.93 row of `GPU_ATTRIBUTE_HANDLERS` holds the handler's address.
+lv1.gpu.gpu_attribute.10	4.93	lv1	0x20c798-0x20c818	disasm	current	none	The function at 0x20C6AC stores the same value, 0 or 1, in the words at 0x363EF0 and 0x363EF4.
+lv1.gpu.gpu_attribute.11	4.93	lv1	0x210878-0x2108d0	disasm	current	none	The operation 0x100 calls the method in slot 15 of the object at +16 of the GPU object with r4 to r7 of the call, and returns its r3.
+lv1.gpu.gpu_attribute.12	4.93	lv1	0x2191dc-0x219264	disasm	current	none	The method behind the operation 0x100 stores the low word of r5 at offset 0x88280 plus 4 times r4 of the GPU's registers when r4 is 0, 6, 7, 8, 30 or 31, and returns `GPU_ATTRIBUTE_UNKNOWN_R3` for each other r4.
+lv1.gpu.gpu_attribute.13	4.93	lv1	0x2191dc-0x21921c	disasm	current	none	When the byte at +153 of the partition's object is not 0, the method behind the operation 0x100 returns `GPU_ATTRIBUTE_R3` unless the low 11 bits of r5 are 1.
+lv1.gpu.gpu_attribute.14	4.93	lv1	0x210500-0x210704	disasm	current	none	The operation 0x203 calls the function at 0x22388C and returns 0.
+lv1.gpu.gpu_attribute.15	4.93	lv1	0x210664-0x2109d0	disasm	current	none	The operation 0x204 calls the function at 0x2233E8 with the low word of r4, and returns 0 for each r3 of that function.
+lv1.gpu.gpu_attribute.16	4.93	lv1	0x21094c-0x210960	disasm	current	none	The operation 0x600 stores 2 in the GPU state word and returns 0.
+lv1.gpu.gpu_attribute.2	4.93	lv1	0x21029c-0x210338	disasm	current	none	For a nonzero GPU state word, the handler returns 0 and does nothing else, unless the operation is 3 or 0x100 and the state word is 1.
+lv1.gpu.gpu_attribute.3	4.93	lv1	0x21049c-0x210574	disasm	current	none	When the partition's slot of the GPU object table holds no object, the handler returns `GPU_ATTRIBUTE_R3` for each operation that the check of the GPU state word lets through.
+lv1.gpu.gpu_attribute.4	4.93	lv1	0x210500-0x210950	disasm	current	none	The handler compares all 64 bits of r3 with the numbers of its operations.
+lv1.gpu.gpu_attribute.5	4.93	lv1	0x21027c-0x210ac8	disasm	current	none	The handler writes no return slot of r4 to r10.
+lv1.gpu.gpu_attribute.6	4.93	lv1	0x210774-0x2107b8	disasm	current	none	The operation 0x105 returns 0 when the function at 0x21D1A8 finds the GPU idle, and 0xFFFFFFF7 when it does not.
+lv1.gpu.gpu_attribute.7	4.93	lv1	0x21d1a8-0x21d220	disasm	current	none	The function at 0x21D1A8 reads the GPU registers 0x400760, 0x400764, 0x400700 and 0x400300 to find whether the GPU is idle.
+lv1.gpu.gpu_attribute.8	4.93	lv1	0x210510-0x210770	disasm	current	none	The operations 0x104, 0x200 and 0x201 return `GPU_ATTRIBUTE_UNKNOWN_R3`.
+lv1.gpu.gpu_attribute.9	4.93	lv1	0x2107bc-0x210a4c	disasm	current	none	The operations 0x500 to 0x502 return `GPU_ATTRIBUTE_UNKNOWN_R3` when the word at 0x363EF4 is 0.
 lv1.gpu.gpu_context_allocate.1	4.93	lv1	0x20f5bc	disasm	current	none	The 4.93 row of `GPU_CONTEXT_ALLOCATE_HANDLERS` holds the handler's address.
 lv1.gpu.gpu_context_allocate.2	4.93	lv1	0x20f5e0-0x20f61c	disasm	current	none	For a nonzero GPU state word, the handler returns 0 and does nothing else when the word is above 1 or r4 has a bit outside 0x2F.
 lv1.gpu.gpu_context_allocate.3	4.93	lv1	0x20f9a0-0x20f9ac	disasm	current	none	When the partition's slot of the GPU object table holds no object, the handler returns `GPU_CONTEXT_ALLOCATE_R3`.

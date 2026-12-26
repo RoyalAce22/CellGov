@@ -13,6 +13,8 @@ use super::control::{GpuContextControl, GpuDisplayBuffer, GpuFifoSetup};
 use super::device::{GpuCursor, GpuDevice, GpuHead, GpuTile};
 use super::device_map::{self, GpuDeviceRegion};
 use super::device_unmap;
+use super::display::GpuDisplay;
+use super::gpu_attribute;
 use super::info;
 use super::interrupt;
 use super::iomap;
@@ -41,6 +43,7 @@ pub(crate) const GROUP: Group = Group {
         iomap::HYPERCALLS,
         attribute::HYPERCALLS,
         interrupt::HYPERCALLS,
+        gpu_attribute::HYPERCALLS,
         info::HYPERCALLS,
     ],
     lanes: &[216..=231],
@@ -95,6 +98,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(GPU_DEVICE_REGION_SOURCE),
             stamp: Stamp::Pending,
         },
+        HashedSurface {
+            name: "the display settings of the GPU and the words of its registers from 0x88280",
+            source: Some(GPU_DISPLAY_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -139,6 +147,10 @@ pub(crate) const GPU_TILE_SOURCE: u8 = 224;
 /// per region, keyed by the number of the device.
 pub(crate) const GPU_DEVICE_REGION_SOURCE: u8 = 225;
 
+/// The lane source of the state that `gpu_attribute` changes: object 0
+/// while the partition holds the GPU open.
+pub(crate) const GPU_DISPLAY_SOURCE: u8 = 226;
+
 /// The object key of the entry of `page`: the page's index in the
 /// segment below 2^[`IO_PAGE_BITS`], and the segment's index above it.
 fn io_page_key(page: IoPage) -> u64 {
@@ -160,12 +172,14 @@ const IO_PAGE_BITS: u32 = 16;
 ///   table entry that lv1 wrote in those segments;
 /// - what `gpu_context_attribute` changed, for each context and for the
 ///   GPU;
+/// - what `gpu_attribute` changed for the GPU;
 /// - the interrupt causes of each context.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GpuState {
     open: Option<(GpuOpen, GpuRegions)>,
     device_regions: BTreeMap<u64, GpuDeviceRegion>,
     device: Option<GpuDevice>,
+    display: Option<GpuDisplay>,
     memory: BTreeMap<u32, GpuMemoryAllocation>,
     contexts: BTreeMap<u32, GpuContext>,
     controls: BTreeMap<u32, GpuContextControl>,
@@ -212,6 +226,12 @@ impl GpuState {
     /// holds no GPU open.
     pub fn device(&self) -> Option<&GpuDevice> {
         self.device.as_ref()
+    }
+
+    /// The state that `gpu_attribute` changes, or `None` while the
+    /// partition holds no GPU open.
+    pub fn display(&self) -> Option<&GpuDisplay> {
+        self.display.as_ref()
     }
 
     /// The I/O segments that lv1 made for the contexts, by index.
@@ -299,15 +319,16 @@ impl GpuState {
     /// Applies `change` to the state.
     ///
     /// An answer of `gpu_device_unmap`, `gpu_memory_free`,
-    /// `gpu_context_free`, `gpu_context_attribute` or `gpu_context_intr`
-    /// names only an open, a mapped device, an allocation, a context and an
-    /// index that the state holds. A change that names another one fails a
-    /// debug assertion, and a release build drops it.
+    /// `gpu_context_free`, `gpu_context_attribute`, `gpu_context_intr` or
+    /// `gpu_attribute` names only an open, a mapped device, an allocation,
+    /// a context and an index that the state holds. A change that names
+    /// another one fails a debug assertion, and a release build drops it.
     pub(crate) fn apply(&mut self, change: GpuChange) {
         match change {
             GpuChange::Opened { open, regions } => {
                 self.open = Some((open, regions));
                 self.device = Some(GpuDevice::default());
+                self.display = Some(GpuDisplay::default());
             }
             GpuChange::DeviceMapped { device, region } => {
                 self.device_regions.insert(device, region);
@@ -369,6 +390,7 @@ impl GpuState {
             GpuChange::CursorSet { head, cursor } => {
                 store(self.head_mut(head).map(|head| &mut head.cursor), cursor);
             }
+            GpuChange::DisplaySet(display) => store(self.display.as_mut(), display),
             GpuChange::TileSet { index, tile } => {
                 debug_assert!(self.device.is_some(), "a tile region with no GPU open");
                 if let Some(device) = &mut self.device {
@@ -436,14 +458,17 @@ impl GpuState {
                 control,
             ))
         });
+        let display = self.display.iter().fold(controls, |sum, display| {
+            sum.wrapping_add(lanes::value_term(GPU_DISPLAY_SOURCE, 0, display))
+        });
         let Some(device) = &self.device else {
-            return controls;
+            return display;
         };
         let shared = lanes::value_term(GPU_DEVICE_SOURCE, 0, device);
         device
             .tiles
             .iter()
-            .fold(controls.wrapping_add(shared), |sum, (&index, tile)| {
+            .fold(display.wrapping_add(shared), |sum, (&index, tile)| {
                 sum.wrapping_add(lanes::value_term(GPU_TILE_SOURCE, u64::from(index), tile))
             })
     }
@@ -567,6 +592,9 @@ pub enum GpuChange {
         /// The cursor after the call.
         cursor: GpuCursor,
     },
+    /// The call changed the display settings of the GPU or the words of its
+    /// registers from 0x88280. The value is the state after the call.
+    DisplaySet(GpuDisplay),
     /// The call set a tile region.
     TileSet {
         /// The index of the GPU's register.
