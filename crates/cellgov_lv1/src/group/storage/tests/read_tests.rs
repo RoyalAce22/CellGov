@@ -251,21 +251,6 @@ fn a_device_above_6_other_than_minus_1_gets_no_entry() {
 }
 
 #[test]
-fn a_device_from_0_to_6_is_a_refusal() {
-    let memory = memory(KERNEL_MASK);
-    let mut hv = after_write(KERNEL_MASK, &memory);
-    for device in [0, STORAGE_DEVICE_ID_MAX] {
-        let mut inputs = KERNEL_READ;
-        inputs[0] = device;
-        let request = read(&inputs);
-        assert_eq!(
-            hv.dispatch_with(&request, &memory),
-            DEVICE_OBJECT.refusal(&request)
-        );
-    }
-}
-
-#[test]
 fn a_partition_that_did_not_open_the_bus_gets_wrong_state() {
     let memory = memory(KERNEL_MASK);
     let mut hv = Hypervisor::new();

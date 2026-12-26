@@ -240,11 +240,13 @@ fn a_device_above_6_other_than_minus_1_gets_no_entry() {
 }
 
 #[test]
-fn a_device_from_0_to_6_is_a_refusal() {
+fn an_open_device_other_than_the_disk_and_the_flash_is_a_refusal() {
     let mut hv = hypervisor(Some(0), 1);
-    for device in [0, STORAGE_DEVICE_ID_MAX] {
+    for device in [0, 1, 2] {
+        let open = call(OPEN_DEVICE, KERNEL_OPEN_SC, 0, &[4, device, SLOT_WORD_R5]);
+        assert_eq!(answered(hv.dispatch(&open)).r3, 0);
         let request = get_status(device);
-        assert_eq!(hv.dispatch(&request), DEVICE_OBJECT.refusal(&request));
+        assert_eq!(hv.dispatch(&request), DEVICE_METHOD.refusal(&request));
     }
 }
 

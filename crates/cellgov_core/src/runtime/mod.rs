@@ -43,6 +43,7 @@ mod spu_window;
 mod state;
 mod state_hash;
 mod step;
+mod storage_completion;
 mod sync_wakes;
 mod tap;
 mod timer;

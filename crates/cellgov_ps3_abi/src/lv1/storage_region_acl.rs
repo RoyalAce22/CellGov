@@ -122,7 +122,7 @@ const fn entry(laid: u64, rights: u64) -> Option<AccessEntry> {
 }
 
 /// The `ss.laid` value of the game OS partition.
-const GAME_OS: u64 = 0x1070_0000_0200_0001;
+pub(crate) const GAME_OS: u64 = 0x1070_0000_0200_0001;
 
 /// The `ss.laid` value that the first entry of each device's first
 /// region names.

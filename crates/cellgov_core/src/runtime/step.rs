@@ -307,8 +307,8 @@ impl Runtime {
 
     /// Selects a unit or advances guest time to the next wake source.
     ///
-    /// When all units are blocked, fire the earliest DMA, timer or display
-    /// event and try again. Some events wake nobody, so retry while a wake
+    /// When all units are blocked, fire the earliest event of
+    /// [`Self::next_event_time`] and try again. Some events wake nobody, so retry while a wake
     /// source remains. A run-stopping refusal ends the retry immediately.
     ///
     /// The display events have no last one. A display event that wakes

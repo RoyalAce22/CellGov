@@ -111,7 +111,10 @@ pub use group::spe::{
     TransitionNotifierState, SHADOW_STORAGE_BASE, SHADOW_STORAGE_PAGES,
 };
 pub use group::state::{GroupStates, StateChange};
-pub use group::storage::{DeviceCommand, NotifyRequest, StorageChange, StorageState, WaitingRead};
+pub use group::storage::{
+    DeviceCommand, NotifyRequest, StorageChange, StorageCompletion, StorageRequest, StorageState,
+    WaitingRead,
+};
 pub use group::uart::{
     PendingRequest, ReceivedBytes, UartChange, UartState, VirtualUartIrq, VirtualUartPortParams,
     VirtualUartShadowWrite, UART_SHADOW_DOUBLEWORDS,

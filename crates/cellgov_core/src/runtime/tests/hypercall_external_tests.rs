@@ -63,6 +63,9 @@ mod device_interrupt;
 #[path = "display_clock_tests.rs"]
 mod display_clock;
 
+#[path = "storage_completion_tests.rs"]
+mod storage_completion;
+
 #[path = "hypercall_decrementer_wake_tests.rs"]
 mod decrementer_wake;
 

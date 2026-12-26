@@ -22,6 +22,7 @@ use cellgov_ps3_abi::lv1::storage_read::{
 };
 use cellgov_ps3_abi::lv1::storage_registration::{registration, StorageDevice};
 
+use super::device_read::device_read;
 use super::device_registration::register_device;
 use super::registration::{NotifyRequest, StorageChange, WaitingRead};
 use super::write::{buffer_real, free_tag, lv1_answer, BufferPlace, NotifyState};
@@ -61,15 +62,6 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
 const UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("a storage_read at a firmware whose lv1 handler is not read");
 
-/// The call for a device from 0 to 6.
-///
-/// lv1 calls the read method of the device's object
-/// [OFW-4.93 lv1 a:0x2515F8-0x25160C]. CellGov models no storage device
-/// object.
-const DEVICE_OBJECT: UnmodelledError = UnmodelledError::new(
-    "a storage_read of a device from 0 to 6, whose device object CellGov does not model",
-);
-
 /// The notification read whose buffer CellGov holds no storage for.
 ///
 /// The refusal covers these buffers:
@@ -105,7 +97,8 @@ const UNSOURCED_TABLE: UnmodelledError = UnmodelledError::new(
 
 /// Hypercall 245: a read of the storage device r3.
 ///
-/// A read of device -1 is a notification read. A call that fails one of
+/// [`device_read`] answers a read of a device from 0 to 6. A read of
+/// device -1 is a notification read. A call that fails one of
 /// lv1's checks gets lv1's own r3, zero-extended, with r4 to r10 cleared,
 /// in lv1's order:
 /// 1. a device id above 6, other than -1, gets
@@ -145,7 +138,7 @@ const UNSOURCED_TABLE: UnmodelledError = UnmodelledError::new(
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
-/// - r3 names a device from 0 to 6;
+/// - [`device_read`] refuses the read;
 /// - CellGov holds no storage for the buffer;
 /// - the event mask sets [`NOTIFY_READ_TYPE0_EVENT_BIT`];
 /// - the event mask sets [`NOTIFY_READ_QUEUED_EVENT_BIT`], and no device
@@ -162,7 +155,7 @@ pub(crate) fn storage_read(
     }
     let device = request.r(3);
     if device <= STORAGE_DEVICE_ID_MAX {
-        return DEVICE_OBJECT.refusal(request);
+        return device_read(request, firmware, state);
     }
     if device != STORAGE_NOTIFICATION_DEVICE_ID {
         return lv1_answer(STORAGE_READ_NO_DEVICE_STATUS);

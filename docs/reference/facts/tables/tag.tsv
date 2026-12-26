@@ -577,8 +577,11 @@ topic:lv1.storage.buffer_translation	The buffer translation
 topic:lv1.storage.command_dispatcher	The command dispatcher
 topic:lv1.storage.controller_query	The controller query
 topic:lv1.storage.controller_query_s_state_after_boot	The controller query's state after boot
+topic:lv1.storage.device_completion	The completion of a storage device request
 topic:lv1.storage.device_of_type_5	The device of type 5
+topic:lv1.storage.device_read	The read method of a storage device
 topic:lv1.storage.device_report	The device report
+topic:lv1.storage.device_request	The request of a storage device
 topic:lv1.storage.notification_read	The notification read
 topic:lv1.storage.notification_write	The notification write
 topic:lv1.storage.region_manager_s_create_function	The region manager's create function

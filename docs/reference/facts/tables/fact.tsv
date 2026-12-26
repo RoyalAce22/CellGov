@@ -4958,6 +4958,17 @@ lv1.storage.controller_query.9	4.93	lv1	0x273080-0x2730a0	disasm	current	none	Th
 lv1.storage.controller_query_s_state_after_boot.1	none	none	none	capture	current	none	The policy check passes the query of the game OS partition: the first record of the table's entry 1 matches the partition's `ss.laid` value and passes each command.
 lv1.storage.controller_query_s_state_after_boot.2	none	none	none	capture	current	none	The current slot of device 2's ring is ready, and its controller is idle.
 lv1.storage.controller_query_s_state_after_boot.3	none	none	none	capture	current	none	Device 2 holds no request tag.
+lv1.storage.device_completion.1	4.93	lv1	0x354d18-0x354d1c	disasm	current	none	The start function of storage device 3 gives the controller the callback of the descriptor 0x337608, at 0x270B04.
+lv1.storage.device_completion.10	4.93	lv1	0x27192c-0x271934	disasm	current	none	The function at 0x27192C sets bit 0 of the slot words of a device through the function at 0x25481C.
+lv1.storage.device_completion.11	4.93	lv1	0x2719ac-0x271a64	disasm	current	none	The constructor of the class of storage device 2 registers the function at 0x27192C as a callback of its controller.
+lv1.storage.device_completion.2	4.93	lv1	0x270b04-0x270b50	disasm	current	none	The callback passes its status word to the completion function, and first prints an error for a status other than 0.
+lv1.storage.device_completion.3	4.93	lv1	0x25642c-0x2564e0	disasm	current	none	For a tag with its top bit set, the completion function takes the open slots of the device at +3528, which is storage device 4 for the disk.
+lv1.storage.device_completion.4	4.93	lv1	0x256484-0x256494	disasm	current	none	In the state 4, the completion function stores the status in the request entry of the disk and sets the completed byte.
+lv1.storage.device_completion.5	4.93	lv1	0x256498-0x25654c	disasm	current	none	The completion function gives an event on the port at +40 of the open slot whose partition is the partition of the request.
+lv1.storage.device_completion.6	4.93	lv1	0x35e110-0x35e114	disasm	current	none	Slot 35 of storage device 4 holds the descriptor 0x335C28, whose method is at 0x25D844.
+lv1.storage.device_completion.7	4.93	lv1	0x25d844-0x25d880	disasm	current	none	The status method of storage device 4 calls slot 35 of the disk with the kind 1 and returns its r3.
+lv1.storage.device_completion.8	4.93	lv1	0x35e2e0-0x35e2e4	disasm	current	none	Slot 35 of storage device 3 holds the descriptor 0x334D40, whose method is the status method at 0x255DF8.
+lv1.storage.device_completion.9	4.93	lv1	0x25481c-0x2548fc	disasm	current	none	The function at 0x25481C sets bits in the word at +56 of each open slot whose open r5 is negative.
 lv1.storage.device_of_type_5.1	none	none	none	capture	current	none	Device 2's object holds the method table 0x35E370 at +0.
 lv1.storage.device_of_type_5.2	4.93	lv1	0x35e3a0-0x35e3a4	disasm	current	none	Slot 6 of the table holds the descriptor 0x338778.
 lv1.storage.device_of_type_5.3	4.93	lv1	0x338778-0x33877c	disasm	current	none	The entry of the descriptor 0x338778 is the ready method of the storage bus.
@@ -4966,6 +4977,24 @@ lv1.storage.device_of_type_5.5	4.93	lv1	0x35e480-0x35e484	disasm	current	none	Sl
 lv1.storage.device_of_type_5.6	4.93	lv1	0x334db8-0x334dbc	disasm	current	none	The entry of the descriptor 0x334DB8 is the request method 0x256CD4.
 lv1.storage.device_of_type_5.7	4.93	lv1	0x35e4f0-0x35e4f4	disasm	current	none	Slot 48 of the table holds the descriptor 0x337998.
 lv1.storage.device_of_type_5.8	4.93	lv1	0x337998-0x33799c	disasm	current	none	The entry of the descriptor 0x337998 is the command method 0x27302C.
+lv1.storage.device_read.1	4.93	lv1	0x35e2c8-0x35e2cc	disasm	current	none	Slot 32 of storage device 3 holds the descriptor 0x334CC8, whose method is the shared read method at 0x254FB8.
+lv1.storage.device_read.10	4.93	lv1	0x2551c8-0x2551e4	disasm	current	none	After the range check, a read whose flags have a bit of 0xFFFFFFFE00FFFFD9 set gets `LV1_ILLEGAL_PARAMETER_VALUE`.
+lv1.storage.device_read.11	4.93	lv1	0x2551e8-0x255220	disasm	current	none	The read method adds the start at +64 of the region to the start sector, and calls slot 40 of the device.
+lv1.storage.device_read.12	4.93	lv1	0x35e138-0x35e13c	disasm	current	none	Slot 40 of storage device 4 holds the descriptor 0x335DD8, whose method is at 0x25DC90.
+lv1.storage.device_read.13	4.93	lv1	0x25dd08-0x25dd48	disasm	current	none	The slot 40 method of storage device 4 calls slot 32 of the device at +3552, the disk, with the region id at +3560 and with flag bit 32 set.
+lv1.storage.device_read.14	4.93	lv1	0x35e308-0x35e30c	disasm	current	none	Slot 40 of storage device 3 holds the descriptor 0x334DE8, whose method is at 0x2572A0.
+lv1.storage.device_read.15	4.93	lv1	0x255f4c-0x255f94	disasm	withdrawn	lv1.storage.device_read.16	When the read of the table of storage device 4 completes, lv1 stores the region id of the read at +3560 of the device, and the size of that region of the disk at +3472.
+lv1.storage.device_read.16	4.93	lv1	0x255eb8-0x255f94	disasm	current	none	When the status method gives a request whose doubleword at +32 is not 0, lv1 stores that doubleword, a region id, at +3560 of storage device 4, and the size of that region of the disk at +3472.
+lv1.storage.device_read.17	4.93	lv1	0x25c154-0x25c1f0	disasm	current	none	When the doubleword at +3976 or +3984 of the bus object is 1, the parse of the region table of the disk stores the index of a region whose first rights have bit 0x8 set and are not -1 at +3560 of storage device 4, before it adds the region to the list.
+lv1.storage.device_read.18	4.93	lv1	0x25c1a4-0x25c1d8	disasm	current	none	After the store at +3560 of storage device 4, the parse stores at +3472 of that device the size at +72 of the list region of the stored index, or the doubleword at address 72 when the list has no region of that index.
+lv1.storage.device_read.2	4.93	lv1	0x35e0f8-0x35e0fc	disasm	current	none	Slot 32 of storage device 4 holds the descriptor of the shared read method.
+lv1.storage.device_read.3	4.93	lv1	0x255024-0x255034	disasm	current	none	The read method makes no access check when flag bit 1 or flag bit 32 is set.
+lv1.storage.device_read.4	4.93	lv1	0x255140-0x25518c	disasm	current	none	The read method makes the access check for a partition other than 0 when slot 42 of the device answers true, and returns a nonzero status of the check.
+lv1.storage.device_read.5	4.93	lv1	0x255178-0x255180	disasm	current	none	The read method asks the access check for the rights of the flags with bit 0 set.
+lv1.storage.device_read.6	4.93	lv1	0x255068-0x2550b4	disasm	current	none	With flag bit 32 clear, the region id of the read is an index among the regions for which the function at 0x25B14C answers 1, and an index past them gets `LV1_NO_ENTRY`.
+lv1.storage.device_read.7	4.93	lv1	0x25b14c-0x25b168	disasm	current	none	The function at 0x25B14C answers 1 for a region whose doubleword at +96, the rights of its first access entry, is -1 or has bit 0x8 clear.
+lv1.storage.device_read.8	4.93	lv1	0x255108-0x25513c	disasm	current	none	With flag bit 32 set, the region id of the read is an index among all the regions of the list.
+lv1.storage.device_read.9	4.93	lv1	0x2551a0-0x2551b4	disasm	current	none	A read whose sector count is above the size at +72 of the region, or whose start sector is above that size less the count, gets `LV1_ILLEGAL_PARAMETER_VALUE`.
 lv1.storage.device_ready_count	4.93	lv1	0x258f14	disasm	stated	none	The device-ready event increments the count at +3792.
 lv1.storage.device_ready_registration	4.93	lv1	0x258f14	disasm	stated	none	The device-ready event registers the device for every open record whose partition differs from 1.
 lv1.storage.device_ready_waiter	4.93	lv1	0x258f14	disasm	stated	none	The device-ready event completes a pending bit-1 read from the event arguments.
@@ -4974,6 +5003,27 @@ lv1.storage.device_report.2	4.93	lv1	0x259560-0x2595cc	disasm	current	none	The r
 lv1.storage.device_report.3	4.93	lv1	0x25957c	disasm	current	none	The report stores 0 at +72 of the record, and adds 1 to the index at +64.
 lv1.storage.device_report.4	4.93	lv1	0x259588	disasm	current	none	The report completes the request with `NOTIFY_READ_COMPLETION_STATUS` through the storage write's completion function, which also sends the event on the partition's port. The report then returns 0.
 lv1.storage.device_report.5	4.93	lv1	0x256464-0x256470	disasm	current	none	While the bus is in `STORAGE_BUS_COMPLETING_STATE`, the completion function completes the request in the call, and sends the event.
+lv1.storage.device_request.1	4.93	lv1	0x25731c-0x257350	disasm	current	none	The slot 40 method of storage device 3 calls the request function with the buffer, the block size times the sector count and the flags, and returns a nonzero status of that function.
+lv1.storage.device_request.10	4.93	lv1	0x257418-0x2574b8	disasm	current	none	When slot 47 returns another status, the slot 40 method of storage device 3 frees the tag, leaves the return slot of r4 as it is and returns the status.
+lv1.storage.device_request.11	4.93	lv1	0x2542dc-0x2542e0	disasm	current	none	The constructor of a storage device clears the bitmap of the request tags at +2680.
+lv1.storage.device_request.12	4.93	lv1	0x2565f0-0x256644	disasm	current	none	When the first read of a device for its own region table completes, the completion function frees the tag of the request.
+lv1.storage.device_request.13	4.93	lv1	0x25669c-0x2566d4	disasm	current	none	After the read of its own region table, the completion function stores the state 4 in the device and calls the function that puts the device in the table of the storage bus.
+lv1.storage.device_request.14	4.93	lv1	0x26e4bc-0x26e4d8	disasm	current	none	The start function of storage device 3 clears flag bit 2 of a request and sets bit 30 of the flags in its place.
+lv1.storage.device_request.15	4.93	lv1	0x2662b0-0x26648c	disasm	current	none	With flag bit 2 or 30 set and a first word of 1 in the controller object, the controller sends a transfer that does not lie inside its sector range from +1360 to +1376 to the function at 0x265EFC in place of its own DMA read.
+lv1.storage.device_request.16	4.93	lv1	0x266168-0x266170	disasm	current	none	The function at 0x265EFC gives the transfer to the function at 0x274CC0, with the object at +432 of the controller.
+lv1.storage.device_request.17	4.93	lv1	0x25dca0-0x25dce4	disasm	current	none	The slot 40 method of storage device 4 clears flag bit 2 when the byte at +3544 of the device is set.
+lv1.storage.device_request.18	4.93	lv1	0x26d9d8-0x26d9e4	disasm	current	none	Slot 28 of storage device 3 returns the device at +16 of the object at +1400 of its controller.
+lv1.storage.device_request.19	4.93	lv1	0x266320-0x266408	disasm	current	none	With flag bit 2 or 30 set, the controller sends a transfer that lies inside its sector range from +1360 to +1376 to the function at 0x25EF44.
+lv1.storage.device_request.2	4.93	lv1	0x253ab8-0x253ae0	disasm	current	none	The request function makes no region check for a buffer whose address a DMA mapping of the device at slot 28 holds.
+lv1.storage.device_request.20	4.93	lv1	0x26e8f4-0x26e9c8	disasm	current	none	The slot 47 method of storage device 3 puts a request in the first free entry of the ring from the ring index on, and goes on at entry 0 after entry 15.
+lv1.storage.device_request.21	4.93	lv1	0x270b84-0x270bdc	disasm	current	none	The completion callback of storage device 3 frees the ring entry at the ring index, and moves the index to the next entry when that entry holds a request.
+lv1.storage.device_request.3	4.93	lv1	0x225ba0-0x225be8	disasm	current	none	The mapping test compares the address with the logical partition address at +48 and the length at +56 of each mapping.
+lv1.storage.device_request.4	4.93	lv1	0x253b5c-0x253ba4	disasm	current	none	For flag bit 32, the request function sets the top bit of the tag in the return slot of r4, and stores the kind 1 at +41 of the request entry.
+lv1.storage.device_request.5	4.93	lv1	0x35e340-0x35e344	disasm	current	none	Slot 47 of storage device 3 holds the descriptor 0x337548, whose method is at 0x26E7B0.
+lv1.storage.device_request.6	4.93	lv1	0x26e7b0-0x26e808	disasm	current	none	The slot 47 method of storage device 3 returns `LV1_ILLEGAL_PARAMETER_VALUE` for the buffer address 0.
+lv1.storage.device_request.7	4.93	lv1	0x26e85c-0x26ea90	disasm	current	none	For a sector count of 0, the slot 47 method of storage device 3 completes the request with the status 0 in the call and returns 0.
+lv1.storage.device_request.8	4.93	lv1	0x26e8b0-0x26eae8	disasm	current	none	The slot 47 method of storage device 3 starts the request at once when the ring and the controller are idle, and keeps it in a ring of 16 entries otherwise.
+lv1.storage.device_request.9	4.93	lv1	0x2573c4-0x2573e8	disasm	current	none	When slot 47 returns 0, the slot 40 method of storage device 3 clears the top bit of the tag in the return slot of r4.
 lv1.storage.event_counter_init	4.93	lv1	0x2592c8-0x2592d0	disasm	stated	none	The bus constructor zeroes the event counts at +3784 and +3792.
 lv1.storage.event_table_append_count	4.93	lv1	0x2597d8	disasm	stated	none	Adding a bus table entry increments the count at +3784.
 lv1.storage.game_os_event_mask	4.93	lv1	none	capture	current	none	After boot, the GameOS storage bus open record holds event mask 2 in the reference capture.
@@ -5040,6 +5090,7 @@ lv1.storage.region_manager_s_delete_function.7	4.93	lv1	0x25cd00-0x25cd1c	disasm
 lv1.storage.region_manager_s_delete_function.8	4.93	lv1	0x25cb0c-0x25cb98	disasm	current	none	After the checks, the function unlinks the region.
 lv1.storage.region_manager_s_delete_function.9	4.93	lv1	0x25cba0-0x25cbb4	disasm	current	none	The function then writes the device's region table with the write of `storage_create_region`. The write puts its request's tag in the return slot of r4.
 lv1.storage.region_manager_s_set_function.1	4.93	lv1	0x25b3e0	disasm	current	none	The set function starts at 0x25B3E0. The first failure of its checks is the answer.
+lv1.storage.region_manager_s_set_function.10	4.93	lv1	0x25b420-0x25b44c	disasm	current	none	For a list whose head is 0, the set function loads the first link from the address 8, and a 0 there gives `LV1_NO_ENTRY`.
 lv1.storage.region_manager_s_set_function.2	4.93	lv1	0x25b3f0-0x25b41c	disasm	current	none	A region id outside `SET_REGION_IDS` gives `SET_REGION_ACL_BAD_REGION_STATUS`.
 lv1.storage.region_manager_s_set_function.3	4.93	lv1	0x25b420-0x25b478	disasm	current	none	The function then walks its region list that number of links from the head. A list that ends first, or a link with no region object, gives `SET_REGION_ACL_NO_REGION_STATUS`.
 lv1.storage.region_manager_s_set_function.4	4.93	lv1	0x25d548	disasm	current	none	Rights of 0 remove an entry: the remove function at 0x25D548 clears the first used entry that names the `ss.laid` value.

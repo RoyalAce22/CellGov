@@ -546,6 +546,42 @@ impl Hypervisor {
         }
         Ok(answer)
     }
+
+    /// Completes the disk request that is due at the tick of `event`, and
+    /// returns what the runtime applies. `memory` holds the buffer and the
+    /// bitmaps.
+    ///
+    /// The answer is `None`, and the state does not change, when no request
+    /// is due.
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusal of the request's `storage_read` when the model
+    /// does not cover the completion. The state does not change. The
+    /// hypervisor keeps the refusal as the first one when it keeps no
+    /// earlier refusal.
+    pub fn complete_storage_request(
+        &mut self,
+        event: &crate::StorageCompletion<'_>,
+        memory: &GuestMemory,
+        msrs: &SavedMsrs,
+        running: &RunningThreads,
+    ) -> Result<Option<DeviceInterruptAnswer>, HypercallRefusal> {
+        let next = self.groups.storage().next_disk_request();
+        let Some(read) = next.filter(|read| read.due <= event.tick) else {
+            return Ok(None);
+        };
+        let firmware = self.firmware.as_deref();
+        let handler = crate::group::storage::device_read::completion_entry;
+        let (answer, changes) = handler(event, read, firmware, &self.groups, memory, msrs, running)
+            .inspect_err(|refusal| {
+                self.refusal.get_or_insert(*refusal);
+            })?;
+        for change in changes {
+            self.groups.apply(change);
+        }
+        Ok(Some(answer))
+    }
 }
 
 #[cfg(any(test, feature = "test-support"))]

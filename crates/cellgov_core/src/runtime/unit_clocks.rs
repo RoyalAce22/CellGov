@@ -1,5 +1,5 @@
-//! Fires DMA completions, timer wakes and display events against the lowest
-//! runnable clock.
+//! Fires DMA completions, timer wakes, display events and the disk's
+//! completions against the lowest runnable clock.
 //!
 //! An event can fire only when no runnable step can start before its
 //! tick [Fujimoto1990 p:33]. A scheduler that runs a unit ahead of the
@@ -23,7 +23,8 @@ impl Runtime {
     }
 
     /// The tick of the next event that a unit started, if any: a DMA
-    /// completion, a timer deadline or the end of a flip timer.
+    /// completion, a timer deadline, the end of a flip timer or the
+    /// completion of a disk request.
     ///
     /// The next step of an SPE's program segment request counts too.
     ///
@@ -32,7 +33,8 @@ impl Runtime {
     pub(super) fn next_unit_event_time(&self) -> Option<GuestTicks> {
         let dma = earlier(self.dma_queue.next_event_time(), self.next_segment_event());
         let wake = earlier(dma, self.timer_wakes.peek_deadline());
-        earlier(wake, self.next_flip_timer())
+        let flip = earlier(wake, self.next_flip_timer());
+        earlier(flip, self.next_storage_completion())
     }
 
     /// Fires events due by `cap` and the lowest runnable clock.
@@ -62,6 +64,9 @@ impl Runtime {
             timer_due.extend(self.fire_timer_wakes());
             self.fire_segment_event();
             self.fire_display_event();
+            // The disk's completions fire only here. No rule gives their
+            // order against the other events of the same tick.
+            self.fire_storage_completion();
             // A landing can clear the reservation of a unit that waits on
             // an event, and that unit also resumes at the landing's tick.
             self.wake_reservation_lost_waiters();

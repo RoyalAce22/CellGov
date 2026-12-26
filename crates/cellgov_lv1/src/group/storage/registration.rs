@@ -3,8 +3,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use cellgov_event::UnitId;
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_mem::scheme::{HashedSurface, Stamp};
+use cellgov_time::GuestTicks;
 
 use super::{command, read, region, region_acl, region_acl_set, region_delete, status, write};
 use crate::group::state::StateChange;
@@ -59,6 +61,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(DEVICE_COMMAND_SOURCE),
             stamp: Stamp::Version(36),
         },
+        HashedSurface {
+            name: "the requests that the disk holds for the partition",
+            source: Some(STORAGE_REQUEST_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -85,6 +92,60 @@ pub(crate) const WAITING_READ_SOURCE: u8 = 212;
 /// The lane source of the device commands: one object for each command,
 /// keyed by 16 times its device id plus its tag.
 pub(crate) const DEVICE_COMMAND_SOURCE: u8 = 213;
+
+/// The lane source of the requests that the disk holds: one object for
+/// each request, keyed by its tag.
+pub(crate) const STORAGE_REQUEST_SOURCE: u8 = 214;
+
+/// A read that the disk holds for the partition: a read of the disk, or a
+/// read of the flash device, whose sectors are in a region of the disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StorageRequest {
+    /// The id on the storage bus of the device that the call names.
+    pub device: u64,
+    /// The tag that lv1 gave the request, below 16.
+    pub tag: u8,
+    /// The region id that the call names.
+    pub region: u64,
+    /// The first sector, relative to the region.
+    pub start: u64,
+    /// The number of sectors.
+    pub count: u64,
+    /// The flags of the call: 0 or
+    /// [`DEVICE_READ_THROUGH_DEVICE_0_FLAG`](cellgov_ps3_abi::lv1::storage_device_read::DEVICE_READ_THROUGH_DEVICE_0_FLAG).
+    pub flags: u64,
+    /// The real address of CellGov's storage of the buffer, or 0 for a
+    /// request of no sectors.
+    pub buffer: u64,
+    /// The guest time at which the disk completes the request.
+    pub due: GuestTicks,
+    /// The status with which the disk completed the request, or `None`
+    /// while the request waits.
+    pub completion: Option<u64>,
+    /// The unit that made the call. Only a refusal of the completion names
+    /// it, so the state hash leaves it out.
+    pub caller: UnitId,
+    /// The address of the call's `sc`, which the state hash also leaves
+    /// out.
+    pub pc: u64,
+}
+
+impl LaneValue for StorageRequest {
+    fn lanes(&self, lanes: &mut ObjectLanes) {
+        lanes.lane(1, 0, self.device);
+        lanes.lane(2, 0, u64::from(self.tag));
+        lanes.lane(3, 0, self.region);
+        lanes.lane(4, 0, self.start);
+        lanes.lane(5, 0, self.count);
+        lanes.lane(6, 0, self.buffer);
+        lanes.lane(7, 0, self.due.raw());
+        if let Some(status) = self.completion {
+            lanes.lane(8, 0, 1);
+            lanes.lane(9, 0, status);
+        }
+        lanes.lane(10, 0, self.flags);
+    }
+}
 
 /// A command that lv1 started on a storage device for the partition,
 /// and holds until the device's controller replies.
@@ -171,7 +232,8 @@ impl LaneValue for NotifyRequest {
 /// - the number of storage devices that lv1 reported to the partition,
 ///   the index at +64 of its open record;
 /// - the notification read that lv1 holds waiting for the partition;
-/// - each device command that lv1 holds for the partition.
+/// - each device command that lv1 holds for the partition;
+/// - each request that the disk holds for the partition.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StorageState {
     requests: BTreeMap<u8, NotifyRequest>,
@@ -180,6 +242,7 @@ pub struct StorageState {
     reported: u64,
     waiting: Option<WaitingRead>,
     commands: BTreeMap<(u64, u8), DeviceCommand>,
+    disk_requests: BTreeMap<u8, StorageRequest>,
 }
 
 impl StorageState {
@@ -235,9 +298,43 @@ impl StorageState {
             })
     }
 
+    /// Each request that the disk holds, in tag order.
+    pub fn disk_requests(&self) -> impl Iterator<Item = StorageRequest> + '_ {
+        self.disk_requests.values().copied()
+    }
+
+    /// The tags of the requests that the disk holds, one bit for each tag.
+    pub(crate) fn disk_held_tags(&self) -> u16 {
+        self.disk_requests.keys().fold(0, |tags, &tag| {
+            tags | 1u16.checked_shl(u32::from(tag)).unwrap_or(0)
+        })
+    }
+
+    /// The waiting request that the disk completes next, if any.
+    pub fn next_disk_request(&self) -> Option<StorageRequest> {
+        self.waiting_disk_requests().min_by_key(|read| read.due)
+    }
+
+    /// The guest time at which the disk completes the last waiting request,
+    /// or `None` when no request waits.
+    pub(super) fn last_completion(&self) -> Option<GuestTicks> {
+        self.waiting_disk_requests().map(|read| read.due).max()
+    }
+
+    fn waiting_disk_requests(&self) -> impl Iterator<Item = StorageRequest> + '_ {
+        self.disk_requests()
+            .filter(|read| read.completion.is_none())
+    }
+
     /// Applies `change` to the state.
     pub(crate) fn apply(&mut self, change: StorageChange) {
         match change {
+            StorageChange::DeviceRequested(read) => {
+                self.disk_requests.insert(read.tag, read);
+            }
+            StorageChange::DeviceRequestTaken(tag) => {
+                self.disk_requests.remove(&tag);
+            }
             StorageChange::DeviceCommandStarted(command) => {
                 self.commands.insert((command.device, command.tag), command);
             }
@@ -287,7 +384,14 @@ impl StorageState {
         let waiting = self.waiting.map_or(reported, |read| {
             reported.wrapping_add(lanes::value_term(WAITING_READ_SOURCE, 0, &read))
         });
-        self.device_commands().fold(waiting, |sum, command| {
+        let requested = self.disk_requests().fold(waiting, |sum, read| {
+            sum.wrapping_add(lanes::value_term(
+                STORAGE_REQUEST_SOURCE,
+                u64::from(read.tag),
+                &read,
+            ))
+        });
+        self.device_commands().fold(requested, |sum, command| {
             sum.wrapping_add(lanes::value_term(
                 DEVICE_COMMAND_SOURCE,
                 command.key(),
@@ -319,6 +423,11 @@ pub enum StorageChange {
     /// lv1 started this command on a storage device, and holds its
     /// request until the device's controller replies.
     DeviceCommandStarted(DeviceCommand),
+    /// The disk holds this request, in place of an earlier one of the tag.
+    DeviceRequested(StorageRequest),
+    /// lv1 gave the partition the completed disk request of this tag, and
+    /// freed the tag.
+    DeviceRequestTaken(u8),
 }
 
 impl From<StorageChange> for StateChange {
@@ -342,3 +451,7 @@ mod notify_read_hash_tests;
 #[cfg(test)]
 #[path = "tests/device_command_hash_tests.rs"]
 mod device_command_hash_tests;
+
+#[cfg(test)]
+#[path = "tests/storage_request_hash_tests.rs"]
+mod storage_request_hash_tests;
