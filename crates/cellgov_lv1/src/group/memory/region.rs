@@ -1,16 +1,21 @@
 //! Hypercall 0, `allocate_memory`, and the memory regions the hypervisor
 //! keeps for the partition.
 //!
-//! The hypervisor keeps each region that `allocate_memory` creates, the
+//! [`MemoryState`] keeps each region that `allocate_memory` creates, the
 //! real address of each region's storage, and the partition's region
-//! counter. These calls read them:
-//! - `allocate_memory` reads the regions and the counter;
-//! - `map_htab`, `construct_logical_spe` and `map_device_mmio_region`
-//!   read the counter, and the regions they create take only a counter
-//!   value here;
-//! - each of these four calls reads the address of each region that it
-//!   must not take; see [`super::allocator`];
-//! - `write_htab_entry` reads the regions and their storage.
+//! counter. A handler of any group can read them in these cases:
+//! - The call takes a logical partition address. The handler looks up the
+//!   region that holds the address, and can read the real address of the
+//!   region's storage.
+//! - The call creates a region of any kind. The handler reads the counter,
+//!   and the address of each region that the new region must not take; see
+//!   [`super::allocator`]. A region that another call creates takes only a
+//!   counter value here. `allocate_memory` also reads the size of each
+//!   region, and compares the sum with the partition's memory.
+//!
+//! Each handler gets the state from [`super::MemoryGroupState::regions`].
+//! To find the readers, search for the callers of that method and of
+//! [`HeldRegions::of`], which calls it.
 
 use std::collections::BTreeMap;
 

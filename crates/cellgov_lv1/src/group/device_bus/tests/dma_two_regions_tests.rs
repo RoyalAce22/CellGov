@@ -1,5 +1,5 @@
-//! A DMA mapping whose memory runs from one allocated region into the
-//! next, from the map to the unmap.
+//! A DMA mapping that runs from one memory region into the next, from the
+//! map to the unmap.
 
 use super::super::dma_unmap::unmap_region;
 use super::super::{DmaRegion, StorageDeviceOpen};
@@ -11,8 +11,8 @@ use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::UNMAP_DEVICE_DMA_REGION;
 use cellgov_time::GuestTicks;
 
-/// A region of 1 MB with pages of 64 KB, at the address that lv1 gives
-/// the counter value 3.
+/// A memory region of 1 MB with pages of 64 KB, at the address that lv1
+/// gives the counter value 3.
 const FIRST: MemoryRegion = MemoryRegion {
     lpar_address: 0x5000_0030_0000,
     size: 0x10_0000,
@@ -106,8 +106,11 @@ fn answered(disposition: HypercallDisposition) -> HypercallAnswer {
 
 #[test]
 fn a_mapping_over_two_regions_has_a_window_in_the_storage_of_each_until_its_unmap() {
-    // The storage of the second region comes first, so no one window can
-    // map both pages.
+    // The IOPTE write of each page finds the memory region of the partition
+    // that holds the page's address [OFW-4.93 lv1 a:0x2D62C8-0x2D62D4].
+    //
+    // The test creates the second region first, so its storage is the lower
+    // one. No one window can then map both pages.
     let memory = memory(&[SECOND, FIRST]);
     let devices = [(1, 0), (1, 1), (1, 2), (STORAGE_BUS, 4)];
     for (bus, device) in devices {

@@ -273,6 +273,8 @@ fn a_device_1_or_2_call_after_six_held_regions_gets_minus_2_and_no_region() {
             refused(&rounds_to_0, dma_pool::ROUNDED_SIZE_ZERO.what),
             "device {device}"
         );
+        // With one slot free, the region takes the end of the last entry
+        // [OFW-4.93 lv1 a:0x22AFF4-0x22B004].
         let five = holding(&[DEVICE_1, DEVICE_2], &six[..5]);
         assert_eq!(
             allocate(&five, &request(device, 0x1_0000, 12)),

@@ -66,14 +66,20 @@ fn a_page_in_an_allocated_region_with_no_storage_is_the_no_storage_refusal() {
     );
 }
 
-/// The real address of a range that one memory region holds with storage.
-fn real_of(firmware: &str, memory: &MemoryState, lpar_address: u64, length: u64) -> Option<u64> {
-    let parts = memory_parts(firmware, memory, lpar_address, length, 12).ok()?;
+/// The real address of a range that one memory region holds, or `None` when
+/// CellGov holds no storage for it.
+fn real_of(
+    firmware: &str,
+    memory: &MemoryState,
+    lpar_address: u64,
+    length: u64,
+) -> Result<Option<u64>, IoPageMisfit> {
+    let parts = memory_parts(firmware, memory, lpar_address, length, 12)?;
     let [part] = parts[..] else {
         panic!("{lpar_address:#x} {length:#x}: {parts:X?}");
     };
     assert_eq!((part.lpar_address, part.length), (lpar_address, length));
-    part.real
+    Ok(part.real)
 }
 
 #[test]
@@ -82,12 +88,13 @@ fn a_range_in_the_real_mode_region_has_its_own_address_as_real_address_up_to_the
     let memory = MemoryState::default();
     assert_eq!(
         real_of("4.93", &memory, rm_size - 0x1000, 0x1000),
-        Some(rm_size - 0x1000)
+        Ok(Some(rm_size - 0x1000))
     );
-    assert_eq!(real_of("4.93", &memory, 0, 0x1000), Some(0));
-    assert_eq!(real_of("4.93", &memory, rm_size - 0x1000, 0x1001), None);
-    assert_eq!(real_of("4.93", &memory, rm_size, 0x1000), None);
-    assert_eq!(real_of("4.93", &memory, u64::MAX, 2), None);
+    assert_eq!(real_of("4.93", &memory, 0, 0x1000), Ok(Some(0)));
+    let outside = Err(IoPageMisfit::OutsideMemory);
+    assert_eq!(real_of("4.93", &memory, rm_size - 0x1000, 0x1001), outside);
+    assert_eq!(real_of("4.93", &memory, rm_size, 0x1000), outside);
+    assert_eq!(real_of("4.93", &memory, u64::MAX, 2), outside);
 }
 
 #[test]
@@ -110,19 +117,20 @@ fn a_range_in_an_allocated_region_has_the_offset_in_that_regions_own_storage() {
         Some(second_storage)
     );
     let real = |lpar_address, length| real_of("4.93", &memory, lpar_address, length);
-    assert_eq!(real(first.lpar_address, 0x1000), Some(first_storage));
+    assert_eq!(real(first.lpar_address, 0x1000), Ok(Some(first_storage)));
     assert_eq!(
         real(first.lpar_address + 0xF_F000, 0x1000),
-        Some(first_storage + 0xF_F000)
+        Ok(Some(first_storage + 0xF_F000))
     );
-    assert_eq!(real(first.lpar_address + 0xF_F000, 0x1001), None);
-    assert_eq!(real(first.lpar_address - 0x1000, 0x1000), None);
+    let outside = Err(IoPageMisfit::OutsideMemory);
+    assert_eq!(real(first.lpar_address + 0xF_F000, 0x1001), outside);
+    assert_eq!(real(first.lpar_address - 0x1000, 0x1000), outside);
     assert_eq!(
         real(second.lpar_address + 0x1_0000, 0x1000),
-        Some(second_storage + 0x1_0000)
+        Ok(Some(second_storage + 0x1_0000))
     );
     assert_eq!(
         real(second.lpar_address + 0x1F_F000, 0x1000),
-        Some(second_storage + 0x1F_F000)
+        Ok(Some(second_storage + 0x1F_F000))
     );
 }

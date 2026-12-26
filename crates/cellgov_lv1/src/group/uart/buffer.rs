@@ -1,10 +1,12 @@
-//! The memory region checks that `read_virtual_uart` and
-//! `write_virtual_uart` make on the buffer of a call.
+//! The memory region checks that a virtual UART hypercall makes on the
+//! guest buffer of a call.
 //!
-//! The two handlers look up the region of r4 with one function, and check
-//! its class, its bytes from r4 and its page array in one order.
+//! Each handler with a buffer looks up its region with one lv1 function,
+//! and checks the region's class, its bytes from the buffer and its page
+//! array in the same order.
 //!
-//! Facts: `hcall:read_virtual_uart`, `hcall:write_virtual_uart`.
+//! Facts: `hcall:configure_virtual_uart_irq`, `hcall:read_virtual_uart`,
+//! `hcall:write_virtual_uart`.
 
 use cellgov_ps3_abi::lv1::interrupt::region_lookup_base;
 
@@ -65,7 +67,7 @@ pub(super) fn check(
         (BufferRegion::Allocated(*region), region.size)
     };
     // lv1's lookup finds no region when the base plus the size is not
-    // above r4 [OFW-4.93 lv1 a:0x2CE798-0x2CE7A8].
+    // above the address [OFW-4.93 lv1 a:0x2CE798-0x2CE7A8].
     let offset = address - base;
     if offset >= region_size {
         return BufferCheck::NoRegion;
@@ -97,9 +99,11 @@ pub(super) fn real_address(
     }
 }
 
-/// Finds an `allocate_memory` region by its base. Such regions pass both UART handlers' class and page-array checks.
+/// Finds an `allocate_memory` region by its base. Each such region passes
+/// the class check and the page array check of each caller of [`check`].
 ///
-/// Facts: `topic:lv1.uart.allocated_region`.
+/// Facts: `topic:lv1.uart.allocated_region`, `lv1.uart.configure_virtual_uart_irq.8`,
+/// `lv1.uart.configure_virtual_uart_irq.15`.
 fn allocated_region(regions: &[MemoryRegion], base: u64) -> Option<&MemoryRegion> {
     regions.iter().find(|region| region.lpar_address == base)
 }

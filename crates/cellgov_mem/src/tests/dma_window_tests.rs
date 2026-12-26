@@ -134,8 +134,16 @@ fn an_unmap_removes_each_window_that_starts_in_its_range_and_a_close_each_of_the
         bus_address,
         ..WINDOW
     };
-    let below = at(WINDOW.bus_address - 0x1000);
-    let next = at(WINDOW.bus_address + 0x1000);
+    // `below` runs into the range and `next` runs past its end, because
+    // only the start of a window decides whether the unmap removes it.
+    let below = DmaWindow {
+        length: 0x1080,
+        ..at(WINDOW.bus_address - 0x1000)
+    };
+    let next = DmaWindow {
+        length: 0x2000,
+        ..at(WINDOW.bus_address + 0x1000)
+    };
     let past = at(WINDOW.bus_address + 0x2000);
     let mut mem = memory();
     for window in [below, WINDOW, next, past] {

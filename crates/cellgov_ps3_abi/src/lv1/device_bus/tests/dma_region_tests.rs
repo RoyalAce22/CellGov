@@ -12,7 +12,10 @@ use crate::lv1::status::{
 /// [OFW-4.93 lv1 a:0x226928-0x22692C] mark 3 and -17;
 /// [OFW-4.93 lv1 a:0x226964-0x226968] mark 4 and -17;
 /// [OFW-4.93 lv1 a:0x22D4D0] -17, which the allocate function zero-extends
-/// with mark 0. [OFW-4.93 lv1 a:0x2370B8-0x2370E4] sets bit (mark + 31).
+/// with mark 0;
+/// [OFW-4.93 lv1 a:0x23D57C-0x23D590] -2 when no slot is free, after
+/// [OFW-4.93 lv1 a:0x226890-0x2268B0] clears the mark.
+/// [OFW-4.93 lv1 a:0x2370B8-0x2370E4] sets bit (mark + 31).
 #[test]
 fn each_dma_region_check_r3_puts_its_mark_over_its_status() {
     let cases = [
