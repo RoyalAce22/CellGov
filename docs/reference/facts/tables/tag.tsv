@@ -355,6 +355,7 @@ topic:lv1.dispatch.handler_window	The interrupt window of the handlers
 topic:lv1.dispatch.hrfid_return	The hrfid return
 topic:lv1.dispatch.hypercall_table_sites	The hypercall table sites
 topic:lv1.dispatch.interprocessor_interrupt	The interprocessor interrupt
+topic:lv1.dispatch.interrupt_order	The order in which lv1's interrupt code takes the pending interrupts of a hardware thread
 topic:lv1.dispatch.lr_of_the_hrfid_return	The LR of the hrfid return
 topic:lv1.dispatch.own_kernel_context_byte	The context byte of lv1's own kernel
 topic:lv1.dispatch.past_the_table_status	The past-the-table status

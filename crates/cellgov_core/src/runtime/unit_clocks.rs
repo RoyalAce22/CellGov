@@ -1,13 +1,37 @@
-//! Fires each due event against the lowest runnable clock:
-//! - DMA completions;
-//! - timer wakes;
-//! - the steps of a type 1 SPE's program segment request;
-//! - display events and the ends of flip timers;
-//! - the disk's completions.
+//! Fires each due event against the lowest runnable clock.
 //!
 //! An event can fire only when no runnable step can start before its
 //! tick [Fujimoto1990 p:33]. A scheduler that runs a unit ahead of the
 //! lowest runnable clock can expose intervening events late to that unit.
+//!
+//! Events of one tick fire in this order:
+//! 1. the DMA completions;
+//! 2. the step of a type 1 SPE's program segment request;
+//! 3. the end of a flip timer, or the display event if no flip timer ends;
+//! 4. the completion of a disk request;
+//! 5. the timer wakes.
+//!
+//! One pass fires one event for each of the items 2 to 4. If one of them
+//! has a second event at the tick, a new pass fires it, and the timer wakes
+//! wait for the last pass.
+//!
+//! lv1 gives a part of this order. When a hardware thread enters lv1 for an
+//! interrupt, lv1 first drains the external interrupts. Then it tests the
+//! decrementer, and then its own timer list. So the wake of a paused
+//! thread's decrementer comes after each external interrupt.
+//!
+//! The end of a flip timer is no external interrupt. lv1 keeps a flip timer
+//! in its own timer list, which it tests after the external interrupts and
+//! the decrementer. CellGov does not follow lv1 there: the timer ends before
+//! the display event, the disk completion and the timer wakes of its tick.
+//!
+//! No source gives these parts, and CellGov chose them:
+//! - The DMA completions come first, because a transfer is no interrupt.
+//! - The external interrupts keep the order of the list among themselves.
+//! - The order also holds for two events that two hardware threads take.
+//! - The timer wakes of the other kinds fire with the decrementer wakes.
+//!
+//! Facts: `topic:lv1.dispatch.interrupt_order`.
 
 use cellgov_dma::DmaCompletion;
 use cellgov_time::GuestTicks;
@@ -48,8 +72,8 @@ impl Runtime {
     /// pass rechecks the lowest clock, which a wake can lower. With no
     /// runnable unit, only `cap` bounds firing. A run-stopping refusal
     /// prevents new passes. The pass that meets it also skips each
-    /// remaining timer wake, segment request step, display event and disk
-    /// completion.
+    /// remaining segment request step, display event, disk completion and
+    /// timer wake.
     /// Restores the runtime's time on return.
     pub(super) fn fire_due_events(&mut self, cap: GuestTicks) -> FiredEvents {
         let now = self.time;
@@ -68,12 +92,18 @@ impl Runtime {
             }
             self.time = tick;
             due.extend(self.fire_dma_completions());
-            timer_due.extend(self.fire_timer_wakes());
             self.fire_segment_event();
             self.fire_display_event();
-            // The disk's completions fire only here. No rule gives their
-            // order against the other events of the same tick.
             self.fire_storage_completion();
+            // Each call fires one event. The wakes wait for the pass that
+            // leaves none of these events due at this tick.
+            if self.event_before_the_wakes_is_due() {
+                // `fire_timer_wakes` traces the invariant breaks of its pass.
+                // A refusal can make this pass the last one.
+                self.drain_invariant_breaks_to_trace();
+            } else {
+                timer_due.extend(self.fire_timer_wakes());
+            }
             // A landing can clear the reservation of a unit that waits on
             // an event, and that unit also resumes at the landing's tick.
             self.wake_reservation_lost_waiters();
@@ -81,6 +111,14 @@ impl Runtime {
         }
         self.time = now;
         (due, timer_due)
+    }
+
+    /// Whether an event of the items 2 to 4 of the module's list is due at the
+    /// runtime's time. The timer wakes of a tick wait for these events.
+    fn event_before_the_wakes_is_due(&self) -> bool {
+        self.segment_event_is_due()
+            || self.display_event_is_due()
+            || self.storage_completion_is_due()
     }
 }
 

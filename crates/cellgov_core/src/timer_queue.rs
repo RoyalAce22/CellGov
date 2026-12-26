@@ -206,6 +206,16 @@ impl TimerWakeQueue {
         is_unit_event && self.cancel(unit)
     }
 
+    /// Whether `unit` has a pending [`TimerWakeKind::Decrementer`] wake with
+    /// `deadline <= now`.
+    pub(crate) fn decrementer_is_due(&self, unit: UnitId, now: GuestTicks) -> bool {
+        self.by_unit
+            .get(&unit)
+            .filter(|&&(deadline, _)| deadline <= now)
+            .and_then(|&key| self.entries.get(key))
+            .is_some_and(|queued| queued.wake.kind == TimerWakeKind::Decrementer)
+    }
+
     /// Earliest pending deadline, if any.
     pub fn peek_deadline(&self) -> Option<GuestTicks> {
         self.entries.first().map(|((deadline, _), _)| deadline)

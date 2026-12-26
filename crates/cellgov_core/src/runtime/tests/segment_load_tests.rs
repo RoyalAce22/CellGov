@@ -19,6 +19,9 @@ use cellgov_time::usec_to_ticks;
 
 use super::*;
 
+#[path = "event_order_tests.rs"]
+mod event_order;
+
 /// The kernel's boot SPE and its class 2 outlet (`GAME_OS_SPE_CALLS`).
 const SPE: u64 = 11;
 const OUTLET: u64 = 15;

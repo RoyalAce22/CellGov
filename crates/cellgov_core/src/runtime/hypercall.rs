@@ -231,6 +231,13 @@ impl Runtime {
     /// time and the unit's clock, with the runtime's time base as a lower
     /// bound. For a plug wake, the expiry test reads the same time base from
     /// [`running_threads`].
+    ///
+    /// When the thread's decrementer wake is also due, the resume clears DEC,
+    /// although DEC reads 0 and not a negative value at that tick. lv1 takes
+    /// the interrupt first and reads DEC after it, and CellGov charges no
+    /// time for the interrupt.
+    ///
+    /// Facts: `topic:lv1.dispatch.interrupt_order`.
     pub(in crate::runtime) fn resume_paused_thread(&mut self, resume: &ThreadResume) {
         let Some(unit) = self.unit_of_thread(resume.thread) else {
             self.lv2_host.log_invariant_break(
@@ -238,6 +245,11 @@ impl Runtime {
                 format_args!("no unit runs the woken PPE thread {}", resume.thread),
             );
             return;
+        };
+        let resume = ThreadResume {
+            clears_decrementer: resume.clears_decrementer
+                || self.timer_wakes.decrementer_is_due(unit, self.time),
+            ..*resume
         };
         self.timer_wakes.cancel(unit);
         if resume.clears_decrementer {
