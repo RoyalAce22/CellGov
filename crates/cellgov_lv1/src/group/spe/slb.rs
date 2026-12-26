@@ -136,8 +136,9 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// lv1 first tests the repository node `sys.lv1.iso_enbl` of the calling
 /// partition. The GameOS partition passes the test.
 ///
-/// Only the start of a type 1 or type 2 SPE gives it a physical SPU, and
-/// CellGov answers no call that starts one. So no SLB register changes.
+/// For an SPE that runs a request, lv1 also writes the SLB registers of the
+/// physical SPU. CellGov holds none of those registers. The kernel cannot
+/// read them: `write_htab_entry` refuses a page in that SPE's area.
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;

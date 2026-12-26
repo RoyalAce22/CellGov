@@ -3,7 +3,7 @@ use crate::group::spe::id_checks::{
     assert_non_spe_ids_get_no_entry, assert_spe_type_refused, assert_unheld_id_refused,
     hold_type_0_spes, rebuild_boot_spe, type_0_calls,
 };
-use crate::group::spe::EnabledSpe;
+use crate::group::spe::{EnabledSpe, SpeRequest};
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::spe::{game_os_spe_call, GameOsSpeCall};
@@ -142,9 +142,22 @@ fn each_operation_changes_the_entries_that_lv1_changes_and_returns_0() {
         ),
         ("invalidate all", [2, 0, 0, 0], vec![]),
     ];
-    for spe_type in [1, 2] {
+    // For an SPE that runs a request, the method also writes the registers of
+    // the physical SPU, and its record and r3 are the same.
+    for (spe, spe_type, runs) in [
+        ("type 1", 1, false),
+        ("running type 1", 1, true),
+        ("type 2", 2, false),
+    ] {
         let mut hv = held();
         rebuild_boot_spe(&mut hv, spe_type);
+        if runs {
+            let started = SpeRequest {
+                spe: boot_spe().id,
+                block: 0,
+            };
+            hv.apply_change_unchecked(SpeChange::RequestStarted(started).into());
+        }
         for entry in other_entries() {
             hv.apply_change_unchecked(SpeChange::SlbEntrySet(entry).into());
         }
@@ -152,14 +165,14 @@ fn each_operation_changes_the_entries_that_lv1_changes_and_returns_0() {
         for (row, [r4, r5, r6, r7], entries) in &rows {
             let d = hv.dispatch(&request([boot_spe().id, *r4, *r5, *r6, *r7]));
             let HypercallDisposition::Answered(answer) = &d else {
-                panic!("type {spe_type}, {row}: {d:?}");
+                panic!("{spe}, {row}: {d:?}");
             };
-            assert_eq!(answer.r3, 0, "type {spe_type}, {row}");
-            assert_eq!(answer.outputs(), Some([0; 7]), "type {spe_type}, {row}");
-            assert!(answer.effects.is_empty(), "type {spe_type}, {row}");
-            assert_eq!(&kept(&hv), entries, "type {spe_type}, {row}");
+            assert_eq!(answer.r3, 0, "{spe}, {row}");
+            assert_eq!(answer.outputs(), Some([0; 7]), "{spe}, {row}");
+            assert!(answer.effects.is_empty(), "{spe}, {row}");
+            assert_eq!(&kept(&hv), entries, "{spe}, {row}");
         }
-        assert_eq!(hv, before, "type {spe_type}");
+        assert_eq!(hv, before, "{spe}");
     }
 }
 

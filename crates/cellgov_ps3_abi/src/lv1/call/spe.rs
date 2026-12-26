@@ -138,6 +138,20 @@ pub const GET_SPE_INTERRUPT_STATUS: u64 = 67;
 /// [`crate::lv1::spe::tlb`].
 pub const INVALIDATE_SPE_TLB: u64 = 89;
 
+/// `authenticate_program_segment`: two inputs and no output.
+///
+/// The inputs:
+/// - r3 is the spe id.
+/// - r4 is the effective address of the parameter block of the request.
+///
+/// The OtherOS++ copy of `lv1call.h` gives the call two inputs and no
+/// output, as `undocumented_function_99`. The name is psdevwiki's
+/// [PS3DEVWIKI-HV-SYSCALLS s:HV_Syscalls]. The lv1 handler
+/// [OFW-4.93 lv1 a:0x31C468] reads the inputs in this form
+/// [OFW-4.93 lv1 a:0x31C478-0x31C504] and writes no output; see
+/// [`crate::lv1::spe::authenticate`].
+pub const AUTHENTICATE_PROGRAM_SEGMENT: u64 = 99;
+
 /// `disable_spe_execution_locked`: one input and no output.
 ///
 /// The input is the spe id in r3.

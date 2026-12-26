@@ -22,6 +22,7 @@
 //! Facts: `topic:lv1.spe`.
 
 pub mod area;
+pub mod authenticate;
 pub mod disable_execution;
 pub mod interrupt_status;
 pub mod slb;

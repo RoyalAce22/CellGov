@@ -2,6 +2,7 @@ tag	description
 hcall:allocate_device_dma_region	The allocate_device_dma_region hypercall.
 hcall:allocate_io_segment	The allocate_io_segment hypercall.
 hcall:allocate_memory	The allocate_memory hypercall.
+hcall:authenticate_program_segment	The authenticate_program_segment hypercall.
 hcall:clear_spe_interrupt_status	The clear_spe_interrupt_status hypercall.
 hcall:close_device	The close_device hypercall.
 hcall:comm_dev_logical_console_construct	The comm_dev_logical_console_construct hypercall.

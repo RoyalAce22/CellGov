@@ -66,6 +66,9 @@ mod display_clock;
 #[path = "hypercall_decrementer_wake_tests.rs"]
 mod decrementer_wake;
 
+#[path = "hypercall_spe_request_wait_tests.rs"]
+mod spe_request_wait;
+
 /// The `sc` of the kernel's port call in the setup of a thread's record
 /// [OFW-4.93 lv2_kernel a:0x8000000000007d8c]. The console gave thread 1's
 /// call the port id 4 (`GAME_OS_PORT_CALLS`).

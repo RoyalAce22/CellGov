@@ -12,12 +12,14 @@ use cellgov_ps3_abi::lv1::spe::{
     enable_logical_spe_handler, logical_spe_constructed_flags, ENABLE_LOGICAL_SPE_BUSY_R3,
     ENABLE_LOGICAL_SPE_EVENTS, ENABLE_LOGICAL_SPE_NO_ENTRY_R3, ENABLE_LOGICAL_SPE_STATE,
     ENABLE_LOGICAL_SPE_WRONG_STATE_R3, LOGICAL_SPE_ENABLED_STATUS,
-    LOGICAL_SPE_TYPE_0_ENABLED_FLAGS,
+    LOGICAL_SPE_TYPE_0_ENABLED_FLAGS, LOGICAL_SPE_TYPE_1_RUNNING_FLAGS,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::shadow::write_status;
-use super::{LogicalSpe, SpeChange, SpeState, LOGICAL_SPE_ENABLED_SOURCE};
+use super::{
+    LogicalSpe, SpeChange, SpeRequest, SpeRequestState, SpeState, LOGICAL_SPE_ENABLED_SOURCE,
+};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::irq_plug::PlugState;
@@ -56,13 +58,25 @@ impl LaneValue for EnabledSpe {
     }
 }
 
-/// Each enabled logical SPE, by spe id.
+/// Each logical SPE that lv1 gave a physical SPU: each enabled type 0 SPE,
+/// and each type 1 SPE that runs a request.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EnabledSpeState {
     enabled: BTreeMap<u64, EnabledSpe>,
+    requests: SpeRequestState,
 }
 
 impl EnabledSpeState {
+    /// The request of each running type 1 SPE.
+    pub fn requests(&self) -> &SpeRequestState {
+        &self.requests
+    }
+
+    /// Keeps `request` as the request that its type 1 SPE runs.
+    pub(crate) fn start(&mut self, request: SpeRequest) {
+        self.requests.start(request);
+    }
+
     /// Each enabled SPE, by its spe id.
     pub fn enabled(&self) -> &BTreeMap<u64, EnabledSpe> {
         &self.enabled
@@ -76,10 +90,13 @@ impl EnabledSpeState {
     /// The doubleword at +184 of the SPE `spe` at the firmware version
     /// `firmware`, or `None` when no read gives it.
     ///
-    /// Of the calls that CellGov answers, only `construct_logical_spe` and
-    /// `enable_logical_spe` set this doubleword.
+    /// Of the calls that CellGov answers, only `construct_logical_spe`,
+    /// `enable_logical_spe` and `authenticate_program_segment` set this
+    /// doubleword.
     pub(super) fn flags(&self, firmware: &str, spe: &LogicalSpe) -> Option<u64> {
-        if self.enabled.contains_key(&spe.id) {
+        if self.requests.runs(spe.id) {
+            Some(LOGICAL_SPE_TYPE_1_RUNNING_FLAGS)
+        } else if self.enabled.contains_key(&spe.id) {
             enable_logical_spe_handler(firmware).map(|_| LOGICAL_SPE_TYPE_0_ENABLED_FLAGS)
         } else {
             logical_spe_constructed_flags(firmware, spe.spe_type)
@@ -97,21 +114,22 @@ impl EnabledSpeState {
         self.enabled.remove(&spe);
     }
 
-    /// The sync-state terms of the enabled SPEs.
+    /// The sync-state terms of the enabled SPEs and the requests.
     ///
     /// Each enabled SPE is one object of the lane source
     /// `LOGICAL_SPE_ENABLED_SOURCE`, keyed by its index in spe id order.
-    /// A state with no enabled SPE adds no term.
+    /// A state with no enabled SPE and no request adds no term.
     pub fn sync_term(&self) -> u128 {
-        (0u64..)
-            .zip(self.enabled.values())
-            .fold(0u128, |sum, (index, enabled)| {
+        (0u64..).zip(self.enabled.values()).fold(
+            self.requests.sync_term(),
+            |sum, (index, enabled)| {
                 sum.wrapping_add(lanes::value_term(
                     LOGICAL_SPE_ENABLED_SOURCE,
                     index,
                     enabled,
                 ))
-            })
+            },
+        )
     }
 }
 

@@ -16,6 +16,9 @@ use cellgov_ps3_abi::lv1::pause::{PAUSE_MODE_DECREMENTER_IGNORED, PAUSE_MODE_DEC
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_time::GuestTicks;
 
+#[path = "decrementer_wake_request_tests.rs"]
+mod request;
+
 /// The `sc` of the 4.93 kernel's idle thread
 /// [OFW-4.93 lv2_kernel a:0x8000000000265184].
 const IDLE_SC: u64 = 0x8000_0000_0026_5184;
@@ -43,6 +46,7 @@ fn wake(thread: u8) -> DecrementerWake {
         unit: UNIT,
         thread,
         pc: IDLE_SC,
+        nothing_else_left: false,
     }
 }
 

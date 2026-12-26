@@ -66,7 +66,7 @@ fn status(r3: u64) -> HypercallDisposition {
 ///   returns 0 and changes nothing. A type 0 SPE gets the bit from
 ///   `enable_logical_spe`. A type 1 SPE gets it only from lv1's SPE
 ///   scheduler, after hypercall 99 or one of lv1's service requests
-///   started the SPE. The hypervisor answers none of those.
+///   started the SPE. The hypervisor answers only hypercall 99 of those.
 /// - the busy bits of lv1's lock helper, as for hypercall 54.
 ///
 /// The call is a refusal in these cases:

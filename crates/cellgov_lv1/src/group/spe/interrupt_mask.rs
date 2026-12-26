@@ -18,6 +18,7 @@ use cellgov_ps3_abi::lv1::spe::{
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
+use super::authenticate::unless_running;
 use super::{SpeChange, LOGICAL_SPE_INTERRUPT_MASK_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
@@ -35,7 +36,12 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
             spes: input.groups.spe().spes(),
             spaces: input.groups.memory().spaces(),
         };
-        set_interrupt_mask(request, input.firmware, &table)
+        unless_running(
+            request,
+            input.groups.spe(),
+            set_interrupt_mask(request, input.firmware, &table),
+            "an SPE interrupt mask call on an SPE that runs a request, whose physical SPU CellGov does not hold",
+        )
     },
 }];
 
@@ -133,8 +139,9 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// No type 0 or type 1 SPE that the hypervisor holds has a busy bit at
 /// +184, so lv1's call function calls the mask method.
 ///
-/// - **Type 1:** no call that CellGov answers gives the SPE a physical SPU,
-///   so the method stores the mask and returns 0.
+/// - **Type 1:** the method stores the mask and returns 0 for an SPE with
+///   no physical SPU. For an SPE that runs a request, it first checks the
+///   SPU, and the caller refuses the call.
 /// - **Type 0:** the method returns 0 for each SPE. For an enabled SPE, it
 ///   also stores the mask in the physical SPU's register.
 ///

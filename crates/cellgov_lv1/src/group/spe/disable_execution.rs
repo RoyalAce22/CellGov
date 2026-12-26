@@ -1,5 +1,5 @@
 //! Hypercall 137, `disable_spe_execution_locked`: the call that ends the
-//! request of a started type 1 SPE.
+//! request of a type 1 SPE.
 
 use cellgov_ps3_abi::lv1::call::DISABLE_SPE_EXECUTION_LOCKED;
 use cellgov_ps3_abi::lv1::spe::disable_execution::{
@@ -8,6 +8,7 @@ use cellgov_ps3_abi::lv1::spe::disable_execution::{
 };
 use cellgov_ps3_abi::lv1::spe::{logical_spe_constructed_flags, LOGICAL_SPE_TYPE_1_STATE};
 
+use super::SpeRequestState;
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::object_table::{HeldObject, ObjectTable};
@@ -24,7 +25,8 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
             spes: input.groups.spe().spes(),
             spaces: input.groups.memory().spaces(),
         };
-        disable_execution(request, input.firmware, &table)
+        let requests = input.groups.spe().enabled().requests();
+        disable_execution(request, input.firmware, &table, requests)
     },
 }];
 
@@ -44,9 +46,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// Hypercall 137 for the SPE r3, with r4 to r10 cleared.
 ///
 /// The answers:
-/// - r3 names a type 1 SPE: [`DISABLE_SPE_EXECUTION_WRONG_STATE_R3`]. Only
-///   hypercall 99 and some of lv1's service requests start a type 1 SPE,
-///   and the hypervisor answers none of those.
+/// - r3 names a type 1 SPE that runs no request:
+///   [`DISABLE_SPE_EXECUTION_WRONG_STATE_R3`].
 /// - r3 names an SPE of another type, an event receive port, an irq
 ///   outlet, an address space, the logical PPE or a released id:
 ///   [`DISABLE_SPE_EXECUTION_NO_ENTRY_R3`].
@@ -57,15 +58,18 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r3 names no object that CellGov holds;
 /// - no read gives the doubleword at +192 of an SPE of that type;
+/// - r3 names a type 1 SPE that runs a request. lv1 ends the run, and
+///   copies the `SPU_Status` word of the physical SPU to the shadow page.
+///   No source gives that word;
 /// - r3 names another object than a type 1 SPE, and the hypervisor never
 ///   held a type 1 SPE.
 ///
-/// Facts: `hcall:disable_spe_execution_locked`, `lv1.spe.clear_spe_interrupt_status.5`,
-/// `lv1.spe.clear_spe_interrupt_status.6`, `lv1.spe.clear_spe_interrupt_status.7`.
+/// Facts: `hcall:disable_spe_execution_locked`, `lv1.spe.completion_status_copy`.
 fn disable_execution(
     request: &HypercallRequest,
     firmware: Option<&str>,
     table: &ObjectTable<'_>,
+    requests: &SpeRequestState,
 ) -> HypercallDisposition {
     let Some(firmware) = firmware.filter(|fw| disable_spe_execution_handler(fw).is_some()) else {
         return refuse(
@@ -75,6 +79,12 @@ fn disable_execution(
     };
     match table.held(firmware, request.r(3)) {
         Some(HeldObject::Spe(spe)) => match logical_spe_constructed_flags(firmware, spe.spe_type) {
+            Some(LOGICAL_SPE_TYPE_1_STATE) if requests.runs(spe.id) => {
+                return refuse(
+                    request,
+                    "an SPE execution disable on an SPE that runs a request, whose SPU_Status word lv1 copies to the shadow page and no source gives",
+                )
+            }
             Some(LOGICAL_SPE_TYPE_1_STATE) => return status(DISABLE_SPE_EXECUTION_WRONG_STATE_R3),
             Some(_) => {}
             None => {

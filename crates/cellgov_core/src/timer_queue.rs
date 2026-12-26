@@ -211,6 +211,14 @@ impl TimerWakeQueue {
         self.entries.first().map(|((deadline, _), _)| deadline)
     }
 
+    /// Whether each pending wake is a [`TimerWakeKind::Decrementer`] wake.
+    /// An empty queue holds only such wakes.
+    pub(crate) fn holds_only_decrementers(&self) -> bool {
+        self.entries
+            .iter()
+            .all(|(_, queued)| queued.wake.kind == TimerWakeKind::Decrementer)
+    }
+
     /// Drain every wake with `deadline <= now`, in `(deadline,
     /// sequence)` order.
     pub fn pop_due(&mut self, now: GuestTicks) -> Vec<TimerWake> {

@@ -63,6 +63,7 @@ const CALLS: &[CallRow] = &[
     call!(CLEAR_SPE_INTERRUPT_STATUS, 66, "clear_spe_interrupt_status", 4, 0, Linux),
     call!(GET_LOGICAL_PPE_ID, 69, "get_logical_ppe_id", 0, 1, Linux),
     call!(GET_SPE_IRQ_OUTLET, 78, "get_spe_irq_outlet", 2, 1, Linux),
+    call!(AUTHENTICATE_PROGRAM_SEGMENT, 99, "undocumented_function_99", 2, 0, OtherOsPlusPlus, "authenticate_program_segment", Psdevwiki),
     call!(CONSTRUCT_IO_IRQ_OUTLET, 120, "construct_io_irq_outlet", 1, 1, Linux),
     call!(DESTRUCT_IO_IRQ_OUTLET, 121, "destruct_io_irq_outlet", 1, 0, Linux),
     call!(LOGICAL_SPU_SET_RUN_TIMEOUT, 138, "undocumented_function_138", 2, 0, OtherOsPlusPlus, "logical_spu_set_run_timeout", CellGov),

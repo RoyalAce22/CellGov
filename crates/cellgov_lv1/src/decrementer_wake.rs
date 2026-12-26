@@ -8,7 +8,7 @@ use cellgov_event::UnitId;
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::PAUSE;
 
-use crate::answer::{HypercallRefusal, ThreadResume};
+use crate::answer::{HypercallRefusal, ThreadResume, UnmodelledError};
 use crate::external::wake_return;
 use crate::group::state::GroupStates;
 use crate::return_path::SavedMsrs;
@@ -23,7 +23,16 @@ pub struct DecrementerWake {
     pub thread: u8,
     /// The address of the `sc` of the thread's `pause`.
     pub pc: u64,
+    /// Whether nothing but decrementers and the display clock can still
+    /// wake a thread: no unit runs, and no other event is pending. The value
+    /// does not cover an interrupt that a paused thread's status shadow holds.
+    pub nothing_else_left: bool,
 }
+
+/// The reason of the stop at a wait that only the end of an SPE's request
+/// can end.
+const UNANSWERED_REQUEST: &str = "the end of the request that `authenticate_program_segment` \
+                                  started on a type 1 SPE, for which each thread waits";
 
 /// The [`ThreadResume`] of the thread of `wake`, or `None` when lv1
 /// holds that thread in no pause that its decrementer ends.
@@ -31,7 +40,16 @@ pub struct DecrementerWake {
 /// # Errors
 ///
 /// Returns [`HypercallRefusal::UnmodelledInput`] for the `pause` of the
-/// thread when the test of its return refuses; see [`wake_return`].
+/// thread in these cases:
+/// - the test of its return refuses; see [`wake_return`];
+/// - a type 1 SPE runs a request, [`DecrementerWake::nothing_else_left`] is
+///   set, and no paused thread takes an interrupt at its own decrementer
+///   wake. The kernel's idle thread pauses in mode 0 in a loop, so its
+///   decrementer would wake it without end while the kernel waits for the
+///   request. The test of the return of the other paused thread can refuse
+///   here too.
+///
+/// Facts: `lv1.interrupt.4_93_kernel_s_call_of_pause.1`.
 pub(crate) fn wake_entry(
     wake: &DecrementerWake,
     firmware: Option<&str>,
@@ -43,6 +61,19 @@ pub(crate) fn wake_entry(
     if !paused.is_some_and(|p| p.decrementer_wakes) {
         return Ok(None);
     }
+    let refusal = |what| HypercallRefusal::UnmodelledInput {
+        number: PAUSE,
+        unit: wake.unit,
+        pc: wake.pc,
+        what,
+    };
+    if wake.nothing_else_left && !groups.spe().enabled().requests().requests().is_empty() {
+        let interrupt_left = a_wake_raises_an_interrupt(firmware, groups, storage, msrs)
+            .map_err(|error| refusal(error.what))?;
+        if !interrupt_left {
+            return Err(refusal(UNANSWERED_REQUEST));
+        }
+    }
     // lv1's timer sets the byte at +1830 as it ends the pause
     // [OFW-4.93 lv1 a:0x2C5D2C].
     wake_return(wake.thread, firmware, groups, storage, msrs)
@@ -52,12 +83,33 @@ pub(crate) fn wake_entry(
                 ..resume
             })
         })
-        .map_err(|error| HypercallRefusal::UnmodelledInput {
-            number: PAUSE,
-            unit: wake.unit,
-            pc: wake.pc,
-            what: error.what,
-        })
+        .map_err(|error| refusal(error.what))
+}
+
+/// Whether a paused thread takes an external interrupt when its decrementer
+/// ends the pause.
+///
+/// A raise of a masked plug leaves its bit in the status shadow and wakes no
+/// thread. When a later store sets the bit in the mask, only the test of the
+/// thread's next return finds the bit.
+///
+/// Facts: `lv1.interrupt.test_of_the_shadow_against_the_mask.1`.
+fn a_wake_raises_an_interrupt(
+    firmware: Option<&str>,
+    groups: &GroupStates,
+    storage: &GuestMemory,
+    msrs: &SavedMsrs,
+) -> Result<bool, UnmodelledError> {
+    for paused in groups.interrupt().paused().threads() {
+        if !paused.decrementer_wakes {
+            continue;
+        }
+        let resume = wake_return(paused.thread, firmware, groups, storage, msrs)?;
+        if resume.external.is_some() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 #[cfg(test)]

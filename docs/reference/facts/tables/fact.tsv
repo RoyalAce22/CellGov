@@ -4293,7 +4293,14 @@ lv1.spe.an_irq_outlet_in_connect_irq_plug_ext.6	4.93	lv1	0x2ff958-0x2ff968	disas
 lv1.spe.an_irq_outlet_in_connect_irq_plug_ext.7	4.93	lv1	0x2cb224	disasm	current	none	The function that the outlet constructor calls next links the outlet to the 152-byte object through the list at +104 of the outlet.
 lv1.spe.an_irq_outlet_in_connect_irq_plug_ext.8	4.93	lv1	0x315c90-0x315cac	disasm	current	none	The type 1 worker puts each outlet, and then the SPE, in the partition's object table.
 lv1.spe.an_irq_outlet_in_connect_irq_plug_ext.9	4.93	lv1	0x2cb6b8-0x2cb758	disasm	current	none	The function stores an object in the slot that its id at +72 names.
+lv1.spe.authenticate_flag_check	4.93	lv1	0x31c224-0x31c234	disasm	current	none	The worker of hypercall 99 returns `LV1_CONDITION_NOT_SATISFIED`, zero-extended, when the flag that the worker of hypercall 138 tests is 0.
+lv1.spe.authenticate_handler_reply	4.93	lv1	0x31c540-0x31c5a8	disasm	current	none	The handler of hypercall 99 returns the r3 of its worker and writes no return slot.
+lv1.spe.authenticate_method_slot	4.93	lv1	0x359ff8	disasm	current	none	The TOC slot at r2 - 64 holds the function descriptor of the start method at 0x3156BC.
+lv1.spe.authenticate_object_check	4.93	lv1	0x31c344-0x31c360	disasm	current	none	For an id that names no object of the SPE class, the worker of hypercall 99 returns `AUTHENTICATE_PROGRAM_SEGMENT_NO_ENTRY_R3`.
+lv1.spe.authenticate_partition_check	4.93	lv1	0x31c20c-0x31c220	disasm	current	none	The worker of hypercall 99 first calls the function at 0x31D7D8 with the calling partition and 1, and returns a nonzero status.
+lv1.spe.authenticate_type_check	4.93	lv1	0x31c3f8-0x31c408	disasm	current	none	For an SPE whose doubleword at +192 is not `LOGICAL_SPE_TYPE_1_STATE`, the worker of hypercall 99 returns `AUTHENTICATE_PROGRAM_SEGMENT_NO_ENTRY_R3`.
 lv1.spe.boot_interrupt_mask.index_three	4.93	lv2_kernel	0x800000000004f83c-0x800000000004f854	disasm	current	none	The boot SPE interrupt-mask loop skips `set_spe_interrupt_mask` at index 3.
+lv1.spe.boot_notifier_mask	4.93	lv2_kernel	0x800000000004f228-0x800000000004f238	disasm	current	none	The kernel gives the type 1 SPE a transition notifier with the mask 1.
 lv1.spe.clear_interrupt_active_flag_gate	4.93	lv1	0x2fa2c0-0x2fa2d8	disasm	current	none	The interrupt status clear method makes no state change unless the doubleword at +184 holds `CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`.
 lv1.spe.clear_interrupt_class_method_slot	4.93	lv1	0x2fa2e4-0x2fa358	disasm	current	none	The interrupt status clear method invokes slot +40 of the selected class's interrupt object with the class-masked r5.
 lv1.spe.clear_interrupt_object_no_entry	4.93	lv1	0x2fe118-0x2fe134	disasm	current	none	The SPE interrupt status clear handler returns `LV1_NO_ENTRY` marked for r3 if the ID names no SPE.
@@ -4304,6 +4311,7 @@ lv1.spe.clear_spe_interrupt_status.4	4.93	lv1	0x315794	disasm	current	none	Only 
 lv1.spe.clear_spe_interrupt_status.5	4.93	lv1	0x31c43c-0x31c460	disasm	current	none	Only the worker of hypercall 99 calls the start method.
 lv1.spe.clear_spe_interrupt_status.6	4.93	lv1	0x31c53c	disasm	current	none	The worker of hypercall 99 has four callers: hypercall 99 and three other functions.
 lv1.spe.clear_spe_interrupt_status.7	4.93	lv1	0x2b7f6c	disasm	current	none	Only handlers of lv1's service requests call the three other functions.
+lv1.spe.completion_status_copy	4.93	lv1	0x319cdc-0x319cf0	disasm	current	none	The completion helper copies the `SPU_Status` word of the physical SPU to `SPE_COMPLETION_STATUS_OFFSET` of the shadow page.
 lv1.spe.construct_logical_spe.1	none	none	none	capture	current	none	On the console, thread 1's record port takes id 12 while thread 0 is in hypercall 57.
 lv1.spe.construct_logical_spe.2	none	none	none	capture	current	none	The SPE takes id 11 before that port, and its three irq outlets take ids 13 to 15 after it.
 lv1.spe.destroy_object_no_entry	4.93	lv1	0x2fd7b4-0x2fd7e8	disasm	current	none	The SPE destruct handler returns `LV1_NO_ENTRY` marked for r3 if the ID names no SPE.
@@ -4582,6 +4590,8 @@ lv1.spe.run_timeout_of_a_type_1_spe.7	4.93	lv1	0x31a030-0x31a118	disasm	current	
 lv1.spe.run_timeout_of_a_type_1_spe.8	4.93	lv1	0x31a11c-0x31a18c	disasm	current	none	When the bits of `SPE_CALL_BUSY_BITS` at +184 are 0, the call function calls the method and returns the method's r3.
 lv1.spe.run_timeout_of_a_type_1_spe.9	4.93	lv1	0x31a1f0-0x31a200	disasm	current	none	When `DESTRUCT_LOGICAL_SPE_BUSY_BIT` is set, the call function returns `LV1_NO_ENTRY`, marked with bit 0 for r3.
 lv1.spe.run_timeout_other_completion_codes	4.93	lv1	0x316360	disasm	current	none	The SPE module's two other run-timeout completion paths post codes 0 and 1.
+lv1.spe.scheduler_busy_test	4.93	lv1	0x317ee0-0x317ee8	disasm	current	none	The SPE scheduler starts no SPE while the word at +120 of its object is 1.
+lv1.spe.scheduler_starts_in_the_call	4.93	lv1	0x31580c-0x315818	disasm	current	none	The start method calls the SPE scheduler before it returns 0.
 lv1.spe.self_request_block_0	4.93	lv2_kernel	0x800000000005a340-0x800000000005a354	disasm	current	none	The doubleword at +0 of the parameter block comes from the lookup by the process id of the caller, or from +0 of the argument record when bit 0 of its +80 is set.
 lv1.spe.self_request_block_112	4.93	lv2_kernel	0x800000000005a31c-0x800000000005a32c	disasm	current	none	The doubleword at +112 of the parameter block is the address of a doubleword that starts at 0, and that the kernel keeps after a request that succeeds.
 lv1.spe.self_request_block_120	4.93	lv2_kernel	0x800000000005a330	disasm	current	none	The doubleword at +120 of the parameter block is 0.
@@ -4677,6 +4687,9 @@ lv1.spe.spe_notifier_send_mask	4.93	lv1	0x2f9978	disasm	current	none	The transit
 lv1.spe.spe_type0_object_word	4.93	lv1	0x2fb844-0x2fb84c	disasm	current	none	The type 0 logical SPE worker stores 7 at offset +160 of its 432-byte object.
 lv1.spe.spe_type1_teardown_slot	4.93	lv1	0x315d7c	disasm	current	none	The type 1 SPE teardown is at virtual table slot +40.
 lv1.spe.spe_virtual_teardown	4.93	lv1	0x2fb018	disasm	current	none	The logical SPE destroy method calls the SPE's virtual teardown.
+lv1.spe.start_authority_read	4.93	lv1	0x31582c-0x315840	disasm	current	none	For a request of kind 0, the start method reads the `ss.laid` node of the SPE's partition into +448 of the SPE, and returns `LV1_CONDITION_NOT_SATISFIED`, zero-extended, when the read fails.
+lv1.spe.start_busy_status	4.93	lv1	0x31586c-0x315878	disasm	current	none	The start method returns `LV1_BUSY`, zero-extended, when the insertion into a run list fails.
+lv1.spe.start_event_2	4.93	lv1	0x3157bc-0x3157c4	disasm	current	none	The start method sends the event 2 to the transition notifier after it stores `LOGICAL_SPE_TYPE_1_STARTED_FLAGS`.
 lv1.spe.start_method_of_a_type_1_spe.1	4.93	lv1	0x3156cc-0x315710	disasm	current	none	The start method acts only on an SPE that holds `LOGICAL_SPE_TYPE_1_FLAGS`.
 lv1.spe.start_method_of_a_type_1_spe.2	4.93	lv1	0x315760-0x315768	disasm	current	none	The start method copies the 72-byte request to +424.
 lv1.spe.start_method_of_a_type_1_spe.3	4.93	lv1	0x317b24-0x317b40	disasm	current	none	The start method puts the SPE on a run list of the SPE scheduler.
@@ -4686,6 +4699,15 @@ lv1.spe.start_method_of_a_type_1_spe.6	4.93	lv1	0x315778-0x315780	disasm	current
 lv1.spe.start_method_of_a_type_1_spe.7	4.93	lv1	0x3157a4-0x3157b8	disasm	current	none	The start method then gives `LOGICAL_SPE_TYPE_1_STARTED_FLAGS` to the writer of +184, which stores it.
 lv1.spe.start_method_of_a_type_1_spe.8	4.93	lv1	0x31580c	disasm	current	none	The start method then calls the scheduler.
 lv1.spe.start_method_of_a_type_1_spe.9	4.93	lv1	0x315794	disasm	current	none	Only the start method adds an SPE to the scheduler's two run lists.
+lv1.spe.start_other_state	4.93	lv1	0x315704-0x31571c	disasm	current	none	For an SPE that holds another value than the three type 1 flag values at +184, the start method returns 0xFFFF8000.
+lv1.spe.start_spu_claim	4.93	lv1	0x317afc-0x317b20	disasm	current	none	The insertion into an empty pair of run lists first claims the physical SPU of the scheduler, and fails when another part of lv1 holds the claim.
+lv1.spe.start_step_completion_words	4.93	lv1	0x319c58-0x319c68	disasm	current	none	The start step stores 0 at `SPE_COMPLETION_CODE_OFFSET`, `SPE_COMPLETION_ERROR_OFFSET` and `SPE_COMPLETION_STATUS_OFFSET` of the shadow page.
+lv1.spe.start_step_event_4	4.93	lv1	0x316698-0x3166a0	disasm	current	none	The start step of the SPE sends the event 4 to the transition notifier after the physical SPU started.
+lv1.spe.start_step_failure	4.93	lv1	0x3167d4-0x3167f0	disasm	current	none	When the physical SPU does not start, the start step ORs 1 into the completion code, stores the error in the completion error, and sends the event 1.
+lv1.spe.start_step_interrupt_masks	4.93	lv1	0x31978c-0x3197d0	disasm	current	none	The start step gives the interrupt object of each class its entry of `SPE_START_INTERRUPT_MASKS` as the mask at +112, and stores it in the interrupt mask register of the physical SPU.
+lv1.spe.start_step_zeroed_copies	4.93	lv1	0x2fc138-0x2fc17c	disasm	current	none	The start step stores 0 at each offset of `SPE_START_ZEROED_COPY_OFFSETS` of the shadow page, in the order of that list, before it stores the completion words.
+lv1.spe.start_waits_on_the_run_list	4.93	lv1	0x317ee0-0x317ee8	disasm	current	none	While the word at +120 of the scheduler is 1, the call of the SPE scheduler leaves a new request on its run list, and the start method still returns 0.
+lv1.spe.start_wrong_state	4.93	lv1	0x3156cc-0x31575c	disasm	current	none	For an SPE that holds `LOGICAL_SPE_TYPE_1_STARTED_FLAGS` or `LOGICAL_SPE_TYPE_1_RUNNING_FLAGS` at +184, the start method returns `AUTHENTICATE_PROGRAM_SEGMENT_WRONG_STATE_R3` and stores nothing in the SPE.
 lv1.spe.state_words_of_a_new_spe.1	4.93	lv1	0x2fb294-0x2fb2bc	disasm	current	none	The function at 0x2FB284 gives its r6 and r7 to the SPE constructor at 0x2FA614.
 lv1.spe.state_words_of_a_new_spe.2	4.93	lv1	0x2fa638-0x2fa6b4	disasm	current	none	The SPE constructor stores its r7 at +192 and its r8 at +184.
 lv1.spe.transition_notifier_direct_call_count	4.93	lv1	0x2f9978	image_search	current	none	A search of the 4.93 lv1 image finds fifteen direct calls to the SPE transition notifier send helper.
@@ -4738,6 +4760,7 @@ lv1.spe.type_0_teardown.3	4.93	lv1	0x2fb46c-0x2fb47c	disasm	current	none	The typ
 lv1.spe.type_0_teardown.4	4.93	lv1	0x2fb48c-0x2fb4a4	disasm	current	none	The type 0 teardown tears down the area and the shadow page's region with the two functions that the type 1 teardown calls.
 lv1.spe.type_0_teardown.5	4.93	lv1	0x2fb24c-0x2fb26c	disasm	current	none	The type 0 teardown gives back the SPE's SPU and stores -1 at +224.
 lv1.spe.type_0_teardown.6	4.93	lv1	0x2fb46c-0x2fb474	disasm	current	none	The type 0 teardown sends no event to the transition notifier: the functions that it calls before it stores 0 at +144 send none, and a send after that store returns early.
+lv1.spe.type_1_teardown_of_a_running_spe	4.93	lv1	0x315dbc-0x315dcc	disasm	current	none	For an SPE that holds `LOGICAL_SPE_TYPE_1_RUNNING_FLAGS` at +184, the type 1 teardown cancels the run timer and takes the physical SPU from the SPE.
 lv1.spe.type_1_teardown_s_regions.1	4.93	lv1	0x315e0c-0x315e24	disasm	current	none	The type 1 teardown tears down the shadow page's region at +416 and the region at +408.
 lv1.spe.type_1_teardown_s_regions.2	4.93	lv1	0x2ff4ec	disasm	current	none	The type 1 worker gets the shadow page's region from the region constructor at the construct.
 lv1.spe.type_1_teardown_s_regions.3	4.93	lv1	0x2ff390	disasm	current	none	The type 1 teardown tears down the region at +416 through the function at 0x2FF390.

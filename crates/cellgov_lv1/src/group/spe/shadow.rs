@@ -110,6 +110,12 @@ pub(crate) fn region_page(
     }
     for spe in spes.spes().values() {
         if inside(spe.area, LOGICAL_SPE_AREA_SIZE) {
+            if group.enabled().requests().runs(spe.id) {
+                return Some(SpeRegionPage::Refused(
+                    "a valid entry whose page lies in the area of an SPE that runs a request, \
+                     whose physical SPU CellGov does not hold",
+                ));
+            }
             let enabled = group.enabled().enabled().get(&spe.id);
             return Some(area_page(firmware, enabled, address - spe.area, shift));
         }
@@ -131,8 +137,8 @@ pub(crate) fn region_page(
 /// held SPE.
 ///
 /// `enabled` gives the SPE's physical SPU, and is `None` for an SPE that
-/// holds none. Only `enable_logical_spe` gives an SPE of this hypervisor
-/// a physical SPU.
+/// holds none. The caller gives no SPE that runs a request, whose physical
+/// SPU CellGov does not hold.
 ///
 /// Facts: `topic:lv1.spe.translation_of_an_spe_area`.
 fn area_page(

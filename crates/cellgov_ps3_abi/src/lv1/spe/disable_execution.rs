@@ -26,8 +26,9 @@ pub struct DisableSpeExecutionHandler {
 /// - An SPE that holds [`LOGICAL_SPE_TYPE_1_STARTED_FLAGS`] leaves its run
 ///   list and goes back to [`LOGICAL_SPE_TYPE_1_FLAGS`]. r3 is 0.
 /// - For an SPE that holds [`LOGICAL_SPE_TYPE_1_RUNNING_FLAGS`], lv1 ends
-///   the run, and the SPE goes back to [`LOGICAL_SPE_TYPE_1_FLAGS`]. r3 is
-///   0.
+///   the run, and the SPE goes back to [`LOGICAL_SPE_TYPE_1_FLAGS`]. The
+///   word at [`SPE_COMPLETION_STATUS_OFFSET`] of its shadow page is the
+///   `SPU_Status` of the physical SPU at the end. r3 is 0.
 /// - An SPE that holds another value gets 0xFFFF8000, with no change.
 ///
 /// r4 to r10 of the answer are 0 on each path.
@@ -36,6 +37,7 @@ pub struct DisableSpeExecutionHandler {
 /// [`LOGICAL_SPE_TYPE_1_FLAGS`]: super::LOGICAL_SPE_TYPE_1_FLAGS
 /// [`LOGICAL_SPE_TYPE_1_STARTED_FLAGS`]: super::LOGICAL_SPE_TYPE_1_STARTED_FLAGS
 /// [`LOGICAL_SPE_TYPE_1_RUNNING_FLAGS`]: super::LOGICAL_SPE_TYPE_1_RUNNING_FLAGS
+/// [`SPE_COMPLETION_STATUS_OFFSET`]: super::authenticate::SPE_COMPLETION_STATUS_OFFSET
 ///
 /// Facts: `hcall:disable_spe_execution_locked`, `lv1.spe.run_timeout_of_a_type_1_spe.9`.
 pub const DISABLE_SPE_EXECUTION_HANDLERS: &[DisableSpeExecutionHandler] =

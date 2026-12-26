@@ -70,6 +70,7 @@ fn handler_rows() -> Vec<HandlerRow> {
         row!(INVALIDATE_SPE_TLB, spe::tlb::SPE_TLB_HANDLERS, spe::tlb::spe_tlb_handler, handler, 0x2FD980),
         row!(READ_HTAB_ENTRIES, page_table::PAGE_TABLE_HANDLERS, page_table::page_table_handlers, read, 0x2ECAF8),
         row!(SET_DABR, dabr::SET_DABR_HANDLERS, dabr::set_dabr_handler, handler, 0x2EB4C8),
+        row!(AUTHENTICATE_PROGRAM_SEGMENT, spe::authenticate::AUTHENTICATE_PROGRAM_SEGMENT_HANDLERS, spe::authenticate::authenticate_program_segment_handler, handler, 0x31C468),
         row!(CONSTRUCT_IO_IRQ_OUTLET, io_irq_outlet::IO_IRQ_OUTLET_HANDLERS, io_irq_outlet::io_irq_outlet_handler, handler, 0x2C0604),
         row!(DESTRUCT_IO_IRQ_OUTLET, io_irq_outlet::IO_IRQ_OUTLET_HANDLERS, io_irq_outlet::io_irq_outlet_handler, destruct, 0x2BFC70),
         row!(DISABLE_SPE_EXECUTION_LOCKED, spe::disable_execution::DISABLE_SPE_EXECUTION_HANDLERS, spe::disable_execution::disable_spe_execution_handler, handler, 0x31C0C0),

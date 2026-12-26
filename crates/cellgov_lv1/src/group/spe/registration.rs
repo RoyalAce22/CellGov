@@ -3,6 +3,7 @@
 
 use cellgov_mem::scheme::{HashedSurface, Stamp};
 
+use super::authenticate::{self, SpeRequest};
 use super::clear_status;
 use super::construct::{self, LogicalSpe, LogicalSpeState};
 use super::destruct;
@@ -33,6 +34,7 @@ pub(crate) const GROUP: Group = Group {
         interrupt_mask::HYPERCALLS,
         enable::HYPERCALLS,
         destruct::HYPERCALLS,
+        authenticate::HYPERCALLS,
         disable_execution::HYPERCALLS,
         clear_status::HYPERCALLS,
         interrupt_status::HYPERCALLS,
@@ -72,6 +74,11 @@ pub(crate) const GROUP: Group = Group {
             stamp: Stamp::Version(50),
         },
         HashedSurface {
+            name: "the request of each running type 1 logical SPE",
+            source: Some(SPE_REQUEST_SOURCE),
+            stamp: Stamp::Pending,
+        },
+        HashedSurface {
             name: "the SLB entries of each logical SPE",
             source: Some(LOGICAL_SPE_SLB_SOURCE),
             stamp: Stamp::Version(51),
@@ -102,6 +109,10 @@ pub(crate) const LOGICAL_SPE_DESTROYED_SOURCE: u8 = 196;
 /// The lane source of the enabled logical SPEs, one object per SPE in spe
 /// id order.
 pub(crate) const LOGICAL_SPE_ENABLED_SOURCE: u8 = 197;
+
+/// The lane source of the requests of the running type 1 logical SPEs, one
+/// object per request in spe id order.
+pub(crate) const SPE_REQUEST_SOURCE: u8 = 199;
 
 /// The lane source of the SLB entries of the logical SPEs, one object per
 /// entry that is not 0, in spe id and index order.
@@ -139,7 +150,8 @@ impl SpeState {
         &self.masks
     }
 
-    /// The physical SPU of each enabled logical SPE.
+    /// The physical SPU of each enabled logical SPE, and the request of
+    /// each running type 1 SPE.
     pub fn enabled(&self) -> &EnabledSpeState {
         &self.enabled
     }
@@ -169,6 +181,7 @@ impl SpeState {
             SpeChange::RunTimeoutSet(timeout) => self.timeouts.set(timeout),
             SpeChange::InterruptMaskSet(mask) => self.masks.set(mask),
             SpeChange::Enabled(enabled) => self.enabled.set(enabled),
+            SpeChange::RequestStarted(request) => self.enabled.start(request),
             SpeChange::SlbEntrySet(entry) => self.slb.set(entry),
         }
     }
@@ -207,6 +220,8 @@ pub enum SpeChange {
     InterruptMaskSet(InterruptMask),
     /// The call gave an SPE this physical SPU.
     Enabled(EnabledSpe),
+    /// The call started this request on a type 1 SPE.
+    RequestStarted(SpeRequest),
     /// The call gave an SPE this SLB entry.
     SlbEntrySet(SpeSlbEntry),
 }

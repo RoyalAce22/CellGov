@@ -138,7 +138,7 @@ fn a_firmware_whose_handler_is_not_read_is_refused() {
     let r = request(boot_spe().id);
     for firmware in [None, Some("4.92"), Some("3.55")] {
         assert_eq!(
-            disable_execution(&r, firmware, &table),
+            disable_execution(&r, firmware, &table, groups.spe().enabled().requests()),
             refuse(
                 &r,
                 "an SPE execution disable at a firmware whose lv1 handler is not read"

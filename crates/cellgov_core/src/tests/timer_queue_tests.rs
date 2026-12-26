@@ -89,6 +89,18 @@ fn cancel_without_entry_returns_false() {
 }
 
 #[test]
+fn only_a_wake_of_another_kind_ends_a_queue_of_decrementers() {
+    let mut q = TimerWakeQueue::new();
+    assert!(q.holds_only_decrementers());
+    q.insert(tick(1), UnitId::new(1), TimerWakeKind::Decrementer);
+    assert!(q.holds_only_decrementers());
+    q.insert(tick(2), UnitId::new(2), TimerWakeKind::UnitEvent);
+    assert!(!q.holds_only_decrementers());
+    q.cancel(UnitId::new(2));
+    assert!(q.holds_only_decrementers());
+}
+
+#[test]
 fn cancel_is_idempotent() {
     let mut q = TimerWakeQueue::new();
     let unit = UnitId::new(4);

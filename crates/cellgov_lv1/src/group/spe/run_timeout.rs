@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::LOGICAL_SPU_SET_RUN_TIMEOUT;
+use cellgov_ps3_abi::lv1::spe::authenticate::SPE_RUN_TIMEOUT_WRONG_STATE_R3;
 use cellgov_ps3_abi::lv1::spe::{
     logical_spe_constructed_flags, spe_run_timeout_handler, LOGICAL_SPE_TYPE_1_STATE,
     SPE_RUN_TIMEOUT_NO_ENTRY_R3,
@@ -31,6 +32,14 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
             spes: input.groups.spe().spes(),
             spaces: input.groups.memory().spaces(),
         };
+        // A running SPE passed, at its construct and at its start, each check
+        // that comes before the state check.
+        if input.groups.spe().enabled().requests().runs(request.r(3)) {
+            return HypercallDisposition::Answered(HypercallAnswer::lv1_status(
+                SPE_RUN_TIMEOUT_WRONG_STATE_R3,
+                [],
+            ));
+        }
         set_run_timeout(request, input.firmware, &table)
     },
 }];
@@ -114,11 +123,14 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// Hypercall 138: the SPE r3 keeps the run time limit r4, with r4 to r10
 /// cleared.
 ///
-/// A type 1 SPE that the hypervisor holds passes each check of lv1's
-/// worker, call function and method, and the call succeeds:
+/// The caller gives no SPE that runs a request; lv1 refuses such an SPE
+/// with [`SPE_RUN_TIMEOUT_WRONG_STATE_R3`]. Another type 1 SPE that the
+/// hypervisor holds passes each check of lv1's worker, call function and
+/// method, and the call succeeds:
 /// - its `construct_logical_spe` answer passed the worker's partition
 ///   check and flag check;
-/// - no call that CellGov answers changes its doubleword at +184.
+/// - of the calls that CellGov answers, only the start of a request
+///   changes its doubleword at +184.
 ///
 /// r3 gets [`SPE_RUN_TIMEOUT_NO_ENTRY_R3`], with r4 to r10 cleared, in
 /// these cases:

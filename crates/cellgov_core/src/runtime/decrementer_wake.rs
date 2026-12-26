@@ -57,6 +57,7 @@ impl Runtime {
     /// - the hypervisor refuses the return. It keeps the refusal, and the
     ///   next step stops the run with it.
     pub(super) fn wake_on_decrementer(&mut self, unit: UnitId) -> bool {
+        let nothing_else_left = self.only_decrementers_left();
         let Some(registered) = self.registry.get(unit) else {
             return false;
         };
@@ -70,6 +71,7 @@ impl Runtime {
             unit,
             thread,
             pc: registers.pc,
+            nothing_else_left,
         };
         let msrs = saved_msrs(&self.registry);
         let space = self.spaces.space_of(unit);
@@ -82,6 +84,25 @@ impl Runtime {
             }
             Ok(None) | Err(_) => false,
         }
+    }
+
+    /// Whether no unit runs and no event is pending, apart from the
+    /// decrementer wakes and the display event.
+    ///
+    /// The display event does not count, because the display clock has no
+    /// last event.
+    fn only_decrementers_left(&mut self) -> bool {
+        if self.registry.lowest_runnable_clock().is_some()
+            || !self.timer_wakes.holds_only_decrementers()
+        {
+            return false;
+        }
+        // The next event hides a later one, so the read leaves the
+        // decrementer wakes out.
+        let decrementers = std::mem::take(&mut self.timer_wakes);
+        let other = self.next_unit_event_time();
+        self.timer_wakes = decrementers;
+        other.is_none()
     }
 }
 
