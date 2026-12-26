@@ -5156,6 +5156,24 @@ lv1.storage.device_request.6	4.93	lv1	0x26e7b0-0x26e808	disasm	current	none	The 
 lv1.storage.device_request.7	4.93	lv1	0x26e85c-0x26ea90	disasm	current	none	For a sector count of 0, the slot 47 method of storage device 3 completes the request with the status 0 in the call and returns 0.
 lv1.storage.device_request.8	4.93	lv1	0x26e8b0-0x26eae8	disasm	current	none	The slot 47 method of storage device 3 starts the request at once when the ring and the controller are idle, and keeps it in a ring of 16 entries otherwise.
 lv1.storage.device_request.9	4.93	lv1	0x2573c4-0x2573e8	disasm	current	none	When slot 47 returns 0, the slot 40 method of storage device 3 clears the top bit of the tag in the return slot of r4.
+lv1.storage.device_write.access_check	4.93	lv1	0x254d10-0x254ea0	disasm	current	none	With flag bits 1 and 32 clear, the write method first makes the region access check for a partition other than 0 when slot 42 of the device answers true, and returns a nonzero status of the check.
+lv1.storage.device_write.access_region	4.93	lv1	0x25b694-0x25b6ec	disasm	current	none	The access check returns `LV1_NO_ENTRY` when the region id is past the regions for which the function at 0x25B14C answers 1.
+lv1.storage.device_write.access_rights	4.93	lv1	0x254e90-0x254e94	disasm	current	none	The write method asks the access check for the rights of the flags with bit 1 set.
+lv1.storage.device_write.alignment_authority	4.93	lv1	0x254d4c-0x254ed0	disasm	current	none	The write method makes the flash alignment check only for a partition whose `ss.laid` value has bit 55 set.
+lv1.storage.device_write.authority_failure	4.93	lv1	0x254d34-0x254d48	disasm	current	none	The write method returns -4 when the read of the `ss.laid` node of the partition fails.
+lv1.storage.device_write.disk_slot	4.93	lv1	0x35e310-0x35e314	disasm	current	none	Slot 41 of storage device 3 holds the descriptor 0x334DD0, whose method is at 0x256F6C.
+lv1.storage.device_write.failed_start	4.93	lv1	0x257188-0x257220	disasm	current	none	When slot 47 returns a status other than 0, the slot 41 method of storage device 3 frees the tag, leaves the return slot of r4 as it is and returns the status.
+lv1.storage.device_write.flash_flag_2	4.93	lv1	0x25e43c-0x25e480	disasm	current	none	The slot 41 method of storage device 4 clears flag bit 2 when the byte at +3544 of the device is set.
+lv1.storage.device_write.flash_slot	4.93	lv1	0x35e140-0x35e144	disasm	current	none	Slot 41 of storage device 4 holds the descriptor 0x335E98, whose method is at 0x25E42C.
+lv1.storage.device_write.flash_to_disk	4.93	lv1	0x25e4a4-0x25e4e4	disasm	current	none	The slot 41 method of storage device 4 calls slot 33 of the device at +3552, the disk, with the region id at +3560 and with flag bit 32 set.
+lv1.storage.device_write.partition_flag	4.93	lv1	0x254f4c-0x254fa0	disasm	current	none	With flag bit 33 set, the write method passes the partition 0 to slot 41 as the partition of the request.
+lv1.storage.device_write.range	4.93	lv1	0x254f34-0x254f48	disasm	current	none	A write whose sector count is above the size at +72 of the region, or whose start sector is above that size less the count, gets `LV1_ILLEGAL_PARAMETER_VALUE`.
+lv1.storage.device_write.region_index	4.93	lv1	0x254e08-0x254e4c	disasm	current	none	With flag bit 32 clear, the region id of the write is an index among the regions for which the function at 0x25B14C answers 1.
+lv1.storage.device_write.request	4.93	lv1	0x257010-0x257044	disasm	current	none	The slot 41 method of storage device 3 calls the request function with the buffer, the block size times the sector count and the flags, and returns a nonzero status of that function.
+lv1.storage.device_write.reserved_flags	4.93	lv1	0x254d60-0x254d78	disasm	current	none	The write method refuses the flag bits of `STORAGE_WRITE_RESERVED_FLAGS` after the access check and before its own search of the region list.
+lv1.storage.device_write.start	4.93	lv1	0x254f60-0x254f94	disasm	current	none	The write method adds the start at +64 of the region to the start sector, and calls slot 41 of the device.
+lv1.storage.device_write.write_bit	4.93	lv1	0x25708c-0x2570a4	disasm	current	none	The slot 41 method of storage device 3 sets flag bit 3 in the flags that it passes to slot 47, whatever the caller gave.
+lv1.storage.device_write.write_bit_use	4.93	lv1	0x26e4dc-0x26e520	disasm	current	none	The start function of storage device 3 tests flag bit 4 and the word at +7740 of the device only for a request with flag bit 3 set.
 lv1.storage.event_counter_init	4.93	lv1	0x2592c8-0x2592d0	disasm	stated	none	The bus constructor zeroes the event counts at +3784 and +3792.
 lv1.storage.event_table_append_count	4.93	lv1	0x2597d8	disasm	stated	none	Adding a bus table entry increments the count at +3784.
 lv1.storage.flash_command.disk_accepted_ids	4.93	lv1	0x26f75c-0x26f788	disasm	current	none	The command dispatcher of storage device 3 accepts the command ids up to 0x33 whose bit is set in 0x000E01EE18010004, and 0x31 is one of them.
@@ -6004,6 +6022,14 @@ lv2.fat.mount.probe_geometry	4.93	lv2_kernel	0x80000000001dac60-0x80000000001dad
 lv2.fat.mount.probe_signature	4.93	lv2_kernel	0x80000000001da464-0x80000000001da49c	disasm	current	none	The volume probe refuses a sector whose bytes 510 and 511 are not 0x55 and 0xAA.
 lv2.fat.mount.size_on_the_device	4.93	lv2_kernel	0x80000000001752c4-0x80000000001752f4	disasm	current	none	The FAT driver refuses a volume with more total sectors than the device has.
 lv2.fat.mount.two_fats	4.93	lv2_kernel	0x8000000000175250-0x8000000000175260	disasm	current	none	The FAT driver refuses a volume with fewer than 2 FATs.
+lv2.fat_update.before_the_first_write	4.93	lv2_kernel	0x8000000000171220-0x800000000017122c	disasm	current	none	The sector write of a volume first calls the function at 0x8000000000171174 when bit 0x20000000 of the volume flags is clear.
+lv2.fat_update.clean_bit	4.93	lv2_kernel	0x800000000017e5f8-0x800000000017e60c	disasm	current	none	On a FAT16 volume, the function at 0x800000000017e0e8 sets bit 0x8000 of the table entry of cluster 1.
+lv2.fat_update.copies	4.93	lv2_kernel	0x800000000016b64c-0x800000000016b7c8	disasm	current	none	With bit 0x8 of the volume flags set, the flush of the FAT window writes the window to each FAT, from the last FAT to the first.
+lv2.fat_update.copies_flag	4.93	lv2_kernel	0x800000000017532c-0x8000000000175344	disasm	current	none	The mount sets bit 0x8 of the volume flags for a volume that is not FAT32.
+lv2.fat_update.dirty_bit	4.93	lv2_kernel	0x8000000000170c28-0x8000000000170c38	disasm	current	none	On a FAT16 volume, the function at 0x80000000001707a4 clears bit 0x8000 of the table entry of cluster 1.
+lv2.fat_update.once	4.93	lv2_kernel	0x8000000000171174-0x8000000000171180	disasm	current	none	The function at 0x8000000000171174 sets bit 0x20000000 of the volume flags and goes to the function at 0x80000000001707a4.
+lv2.fat_update.read_only	4.93	lv2_kernel	0x800000000017120c-0x800000000017121c	disasm	current	none	The sector write of a volume returns -17 when bit 0x2 of the volume flags is set.
+lv2.fat_update.window	4.93	lv2_kernel	0x8000000000169994-0x8000000000169a2c	disasm	current	none	The mount gives the FAT window the size 0x8000 bytes, or the size of one FAT when that is smaller.
 lv2.fs.created_file_permissions	none	none	none	capture	current	none	The console reports the `0o600` permission bits supplied when the probe creates a file.
 lv2.fs.descriptor_reuse	none	none	none	capture	current	none	The console reuses a descriptor after a file closes.
 lv2.fs.descriptor_sequence	none	none	none	capture	current	none	A directory open after four file opens takes the next descriptor in the same sequence.
@@ -6187,6 +6213,9 @@ lv2.storage.bus_search.open_target	4.93	lv2_kernel	0x800000000028726c	disasm	cur
 lv2.storage.device_interrupt.status_device_argument	4.93	lv2_kernel	0x80000000000ac4e8-0x80000000000ac4f0	disasm	current	none	The per-device interrupt function polls storage_get_async_status with the device id in r3.
 lv2.storage.device_open.close_on_connect_failure	4.93	lv2_kernel	0x80000000000ac2c4-0x80000000000ac2d0	disasm	current	none	A failed per-device interrupt connect closes the storage device.
 lv2.storage.device_open.type_five_helper	4.93	lv2_kernel	0x80000000000ac214-0x80000000000ac250	disasm	current	none	Per-device storage open calls the helper at 0x80000000000abf10 for device type five.
+lv2.storage.device_transfer.arguments	4.93	lv2_kernel	0x80000000000aabfc-0x80000000000aac1c	disasm	current	none	For a write, the kernel passes the device id at +152 of its object in r3, the low byte of the region in r4, the start sector in r5, the sector count in r6 and the buffer in r8.
+lv2.storage.device_transfer.direction	4.93	lv2_kernel	0x80000000000aabe4-0x80000000000aabf8	disasm	current	none	The kernel's transfer function calls `storage_write` when bit 3 of its caller's flags is set, and `storage_read` when it is clear.
+lv2.storage.device_transfer.flags	4.93	lv2_kernel	0x80000000000aabe8-0x80000000000aac04	disasm	current	none	The kernel passes the bits 0xFF00003E of its caller's flags in r7.
 lv2.storage.interrupt.bus_init_inputs	4.93	lv2_kernel	0x80000000000ae140-0x80000000000ae150	disasm	current	none	The storage bus interrupt object is initialized with interrupt id zero for bus 4 and device -1.
 lv2.storage.interrupt.bus_object_slot	4.93	lv2_kernel	0x80000000000ae16c	disasm	current	none	The kernel stores the storage interrupt object at offset zero of the bus object.
 lv2.storage.interrupt.connect_error	4.93	lv2_kernel	0x80000000000964d0-0x80000000000964e0	disasm	current	none	The kernel port setup returns 0x8001000c when `connect_interrupt_event_receive_port` fails.
@@ -6223,6 +6252,20 @@ lv2.uart.vsh_init_delay	none	none	none	image_search	stated	none	`vsh.self` sleep
 lv2.uart.vsh_init_retries	none	none	none	image_search	stated	none	`vsh.self` retries `sys_uart_initialize` up to ten times.
 lv2.uart.vsh_receive_mode	none	none	none	image_search	stated	none	The receive wrapper in `vsh.self` uses mode 1.
 lv2.uart.vsh_send_mode	none	none	none	image_search	stated	none	The send wrapper in `vsh.self` uses mode 2.
+lv2.ufs.mount.block_size	4.93	lv2_kernel	0x80000000002ca8d0-0x80000000002ca8e4	disasm	current	none	The UFS mount refuses a superblock whose block size at +48 is above 65536 or below 1376.
+lv2.ufs.mount.forced_sectors	4.93	lv2_kernel	0x80000000002bc0cc-0x80000000002bc234	disasm	current	none	When the word at +52 of that block is not 2048, the UFS mount method takes 4096-byte sectors for a device for which the function at 0x80000000002a6a78 does not return 0.
+lv2.ufs.mount.hdd0_device_id	4.93	lv2_kernel	0x800000000019fcf4-0x800000000019fdc4	disasm	current	none	The kernel gives `CELL_FS_UTILITY:HDD0` the device id 0x0101000100000007.
+lv2.ufs.mount.magic	4.93	lv2_kernel	0x80000000002ca898-0x80000000002ca8cc	disasm	current	none	The UFS mount takes a superblock whose word at +1372 is 0x00011954 or 0x19540119.
+lv2.ufs.mount.mount_write	4.93	lv2_kernel	0x80000000002cb190-0x80000000002cb1a8	disasm	current	none	A writable UFS mount sets the byte at +208 of the superblock to 1 and the byte at +209 to 0, and then calls the superblock update at 0x80000000002c868c.
+lv2.ufs.mount.probe_fragment	4.93	lv2_kernel	0x80000000002bc0c0-0x80000000002bc0e4	disasm	current	none	When the word at +52 of that block is 2048, the UFS mount method takes 512-byte sectors.
+lv2.ufs.mount.probe_read	4.93	lv2_kernel	0x80000000002bc070-0x80000000002bc0b4	disasm	current	none	Before it mounts, the UFS mount method calls slot 0 of the block device with the offset 0x14000 and the length 4096.
+lv2.ufs.mount.soft_updates	4.93	lv2_kernel	0x80000000002cb16c-0x80000000002cb204	disasm	current	none	A writable UFS mount calls the function at 0x80000000001feec0 when the flags at +1312 have bit 0x2 set.
+lv2.ufs.mount.summaries	4.93	lv2_kernel	0x80000000002cad3c-0x80000000002cad80	disasm	current	none	The UFS mount reads the cylinder group summaries, whose size is the word at +156, from the fragment at +1096.
+lv2.ufs.mount.superblock_location	4.93	lv2_kernel	0x80000000002caaa0-0x80000000002caabc	disasm	current	none	For the magic 0x19540119, the UFS mount takes a superblock only when the doubleword at +1000 is its place in bytes or the byte at +211 has bit 0x80 clear.
+lv2.ufs.mount.superblock_places	4.93	lv2_kernel	0x80000000002ca83c-0x80000000002ca894	disasm	current	none	The UFS mount reads 8192 bytes for the superblock at the byte 65536, and then at the bytes of the list at 0x80000000002fb5bc, which are 8192, 0 and 262144.
+lv2.ufs.mount.superblock_update	4.93	lv2_kernel	0x80000000002c8718-0x80000000002c8864	disasm	current	none	The superblock update writes the cylinder group summaries, and then the superblock at the byte that the doubleword at +1000 gives.
+lv2.ufs.mount.type_name	4.93	lv2_kernel	0x80000000002980e4-0x80000000002980f4	disasm	current	none	The kernel registers a file system type with the name `CELL_FS_UFS`.
+lv2.ufs.mount.unclean	4.93	lv2_kernel	0x80000000002ca90c-0x80000000002ca974	disasm	current	none	A writable UFS mount with no force option gives 0x80010009 for a volume whose byte at +209 is 0, unless the flags at +1312 have bit 0x2 set and bit 0x4 clear.
 lv2.usbd.short_device_list	none	none	none	capture	current	none	The USB device-list call returns a device count of three while filling an eight-byte buffer with two records.
 math.multilinear.key_independence	none	none	none	document	current	none	Choosing the input after the hash function preserves the error bound when the choice of input is independent of the function.
 math.multilinear.output_subset	none	none	none	document	current	none	Strong universality over an output also holds for any subset of its bits.
