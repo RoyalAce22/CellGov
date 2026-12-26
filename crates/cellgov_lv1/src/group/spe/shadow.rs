@@ -11,7 +11,9 @@
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region};
-use cellgov_ps3_abi::hw::spu_privilege_1::spu_privilege_1_area;
+use cellgov_ps3_abi::hw::spu_privilege_1::{
+    spu_privilege_1_area, INT_STAT_MFC_ERROR, INT_STAT_OFFSETS,
+};
 use cellgov_ps3_abi::lv1::page_table::{read_only, STORED_MEMORY_LIMIT};
 use cellgov_ps3_abi::lv1::spe::area::{
     boot_spes, LOGICAL_SPE_AREA_PAGE_SHIFT_MAX, WRITE_HTAB_IDLE_SPE_AREA_R3,
@@ -169,12 +171,73 @@ pub(super) fn physical_area(firmware: &str, enabled: &EnabledSpe) -> Option<u64>
     boot_spes(firmware)?.area(enabled.spu)
 }
 
-/// The real address of the privilege 1 area of the physical SPU that
-/// `enabled` holds, or `None` when no source gives it at `firmware`.
-pub(super) fn physical_privilege_1(firmware: &str, enabled: &EnabledSpe) -> Option<u64> {
+/// The real address of the interrupt status register of `class` of the
+/// physical SPU that `enabled` holds.
+///
+/// The address is `None` for a class above 2, and when no source gives it
+/// at `firmware`.
+pub(super) fn physical_interrupt_status(
+    firmware: &str,
+    enabled: &EnabledSpe,
+    class: usize,
+) -> Option<u64> {
     let spes = boot_spes(firmware)?;
     let chip_spe = spes.chip_spe(enabled.spu)?;
-    Some(spu_privilege_1_area(spes.mmio_base, chip_spe))
+    let offset = INT_STAT_OFFSETS.get(class)?;
+    Some(spu_privilege_1_area(spes.mmio_base, chip_spe) + offset)
+}
+
+/// The register of `len` bytes at the real address `at`, or `None` when
+/// `storage` does not hold it.
+pub(super) fn read_register(storage: &GuestMemory, at: u64, len: u64) -> Option<u64> {
+    let bytes = storage.read(ByteRange::new(GuestAddr::new(at), len)?)?;
+    Some(
+        bytes
+            .iter()
+            .fold(0, |word, &byte| word << 8 | u64::from(byte)),
+    )
+}
+
+/// lv1's write of `status`, the interrupt status of `class` of a physical
+/// SPU, to the shadow page of the type 0 SPE `spe` that holds the SPU.
+///
+/// # Errors
+///
+/// Returns the refusal text in these cases:
+/// - `class` is 1. lv1 copies `MFC_DAR` and `MFC_DSIPR` for each status.
+/// - A class 0 `status` has a bit of [`INT_STAT_MFC_ERROR`]. lv1 then
+///   copies `MFC_CER`.
+/// - `storage` does not hold the shadow page.
+///
+/// Facts: `lv1.spe.get_spe_interrupt_status_type_0_shadow_copy`,
+/// `lv1.spe.get_spe_interrupt_status_type_0_class_0_copy`,
+/// `lv1.spe.get_spe_interrupt_status_type_0_class_1_address_copy`.
+pub(super) fn status_copy(
+    request: &HypercallRequest,
+    storage: &GuestMemory,
+    spe: &LogicalSpe,
+    class: usize,
+    status: u64,
+) -> Result<Effect, UnmodelledError> {
+    match class {
+        0 if status & INT_STAT_MFC_ERROR != 0 => {
+            return Err(UnmodelledError::new(
+                "an SPE interrupt status copy of a class 0 MFC error, for which lv1 copies MFC_CER, whose word no source gives",
+            ))
+        }
+        1 => {
+            return Err(UnmodelledError::new(
+                "an SPE interrupt status copy of class 1, for which lv1 copies MFC_DAR and MFC_DSIPR, whose words no source gives",
+            ))
+        }
+        _ => {}
+    }
+    INT_STAT_OFFSETS
+        .get(class)
+        .and_then(|offset| doubleword_write(request, storage, spe.shadow_real + offset, status))
+        .ok_or(UnmodelledError::new(
+            "an SPE interrupt status copy to a shadow page that CellGov holds no storage for",
+        ))
 }
 
 /// Adds to `answer` lv1's write of `status` to the execution status

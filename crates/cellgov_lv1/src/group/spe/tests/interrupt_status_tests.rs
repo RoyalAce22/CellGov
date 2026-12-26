@@ -1,6 +1,5 @@
 use super::*;
 use crate::group::spe::id_checks::{assert_spe_type_refused, hold_type_0_spes, type_0_calls};
-use crate::group::spe::{EnabledSpe, SpeChange};
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::spe::{game_os_spe_call, GameOsSpeCall};
@@ -9,14 +8,14 @@ use cellgov_time::GuestTicks;
 /// The 4.93 kernel's boot SPE construct
 /// [OFW-4.93 lv2_kernel a:0x800000000004f188], with the ids that the
 /// capture `lv2_logical_spe_object` reads.
-fn boot_spe() -> &'static GameOsSpeCall {
+pub(super) fn boot_spe() -> &'static GameOsSpeCall {
     game_os_spe_call("4.93", 0x8000_0000_0004_f188).expect("the boot SPE's ids")
 }
 
 /// The kernel's call for the class `class` of `spe_id`, at the 4.93
 /// kernel's `sc` of hypercall 67
 /// [OFW-4.93 lv2_kernel a:0x8000000000034CA8-0x8000000000034CBC].
-fn request(spe_id: u64, class: u64) -> HypercallRequest {
+pub(super) fn request(spe_id: u64, class: u64) -> HypercallRequest {
     HypercallRequest {
         unit: UnitId::new(1),
         number: GET_SPE_INTERRUPT_STATUS,
@@ -32,7 +31,7 @@ fn request(spe_id: u64, class: u64) -> HypercallRequest {
 
 /// A hypervisor at 4.93 that holds the boot SPE with its outlets, each
 /// boot object below them, and the kernel's six type 0 SPEs.
-fn held() -> Hypervisor {
+pub(super) fn held() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let top = boot_spe().outlets.into_iter().max().expect("an outlet");
@@ -41,7 +40,7 @@ fn held() -> Hypervisor {
     hv
 }
 
-fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+pub(super) fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: GET_SPE_INTERRUPT_STATUS,
         unit: r.unit,
@@ -70,36 +69,6 @@ fn an_spe_that_no_call_enabled_answers_status_0_for_each_class_and_changes_no_st
         }
     }
     assert_eq!(hv, before);
-}
-
-#[test]
-fn an_enabled_spe_is_refused_for_each_class_and_no_other_spe_is() {
-    // The enable method gives +184 the bit [OFW-4.93 lv1 a:0x2FBC98-0x2FBCAC],
-    // so lv1 reads the physical SPU's register
-    // [OFW-4.93 lv1 a:0x2FA490-0x2FA4C0] [OFW-4.93 lv1 a:0x2FFD68-0x2FFD84].
-    let mut hv = held();
-    let calls = type_0_calls();
-    let enabled = EnabledSpe {
-        spe: calls[1].id,
-        spu: 1,
-    };
-    hv.apply_change_unchecked(SpeChange::Enabled(enabled).into());
-    for class in 0..3 {
-        let r = request(calls[1].id, class);
-        assert_eq!(
-            hv.dispatch(&r),
-            refused(
-                &r,
-                "an SPE interrupt status call on an enabled SPE, whose physical SPU's status CellGov does not hold"
-            ),
-            "class {class}"
-        );
-        assert_eq!(
-            hv.dispatch(&request(calls[0].id, class)),
-            HypercallDisposition::Answered(HypercallAnswer::lv1_status(0, [0])),
-            "class {class}"
-        );
-    }
 }
 
 #[test]
@@ -144,10 +113,11 @@ fn an_spe_of_a_type_with_no_read_flags_is_refused() {
 fn a_firmware_whose_handler_is_not_read_is_refused() {
     let what = "an SPE interrupt status call at a firmware whose lv1 handler is not read";
     let hv = held();
+    let storage = GuestMemory::new(0);
     for r in [request(boot_spe().id, 0), request(boot_spe().id, 3)] {
         for firmware in [None, Some("4.92"), Some("3.55")] {
             assert_eq!(
-                interrupt_status(&r, firmware, hv.groups().spe()),
+                interrupt_status(&r, firmware, &storage, hv.groups().spe()),
                 refused(&r, what),
                 "{firmware:?} class {}",
                 r.r(4)

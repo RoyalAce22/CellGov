@@ -2,32 +2,17 @@
 
 use super::tests::{held, request};
 use super::*;
-use crate::group::spe::{id_checks, shadow_storage, EnabledSpe, InterruptMask, SpeChange};
+use crate::group::spe::physical_spu::{
+    enable_spe, registers, shadow_page, spe, storage, with_shadow, write, PRIVILEGE_1,
+};
+use crate::group::spe::{shadow_storage, InterruptMask, SpeChange};
 use crate::Hypervisor;
-use cellgov_effects::{Effect, WritePayload};
-use cellgov_mem::{PageSize, Region};
 
-/// The physical SPU of each test, and the real addresses of its area and
-/// its privilege 1 area.
-const SPU: u64 = 3;
-const AREA: u64 = 0x200_0008_0000;
-const PRIVILEGE_1: u64 = 0x200_0040_2000;
-
-/// The type 0 SPE that holds [`SPU`].
-fn spe() -> u64 {
-    id_checks::type_0_calls()[1].id
-}
-
-/// A hypervisor whose SPE [`spe`] holds [`SPU`], with the class 2
+/// A hypervisor whose SPE [`spe`] holds its physical SPU, with the class 2
 /// interrupt mask `mask`.
 fn enabled(mask: u64) -> Hypervisor {
     let mut hv = held();
-    id_checks::hold_type_0_spes(&mut hv);
-    let on_spu = EnabledSpe {
-        spe: spe(),
-        spu: SPU,
-    };
-    hv.apply_change_unchecked(SpeChange::Enabled(on_spu).into());
+    enable_spe(&mut hv);
     let mask = InterruptMask {
         spe: spe(),
         class: 2,
@@ -35,39 +20,6 @@ fn enabled(mask: u64) -> Hypervisor {
     };
     hv.apply_change_unchecked(SpeChange::InterruptMaskSet(mask).into());
     hv
-}
-
-/// The interrupt status registers of the SPU, each with the word `status`,
-/// and `SPU_Mbox_Stat` with `free` free inbound entries.
-fn registers(status: u64, free: u8) -> Vec<Region> {
-    let region = |base, size| Region::new(base, size, "registers", PageSize::Page4K);
-    let mut mem = GuestMemory::from_regions(vec![
-        region(AREA + 0x4_4014, 4),
-        region(PRIVILEGE_1 + 0x140, 24),
-    ])
-    .unwrap();
-    let mut write = |at, bytes: &[u8]| {
-        let range = ByteRange::new(GuestAddr::new(at), bytes.len() as u64).unwrap();
-        mem.apply_commit(range, bytes).unwrap();
-    };
-    write(AREA + 0x4_4014, &[0, 0, free, 0]);
-    for class in 0..3 {
-        write(PRIVILEGE_1 + 0x140 + 8 * class, &status.to_be_bytes());
-    }
-    mem.regions().cloned().collect()
-}
-
-fn storage(regions: Vec<Region>) -> GuestMemory {
-    GuestMemory::from_regions(regions).unwrap()
-}
-
-fn write(r: &HypercallRequest, at: u64, word: u64) -> Effect {
-    Effect::SharedWriteIntent {
-        range: ByteRange::new(GuestAddr::new(at), 8).unwrap(),
-        bytes: WritePayload::new(word.to_be_bytes().to_vec()),
-        source: r.unit,
-        source_time: r.tick,
-    }
 }
 
 /// The class 2 status of a stopped Raw SPU before and after the console
@@ -114,16 +66,9 @@ fn a_clear_of_class_0_or_2_stores_the_masked_r5_and_copies_the_status_to_the_sha
     ];
     let mut hv = enabled(0);
     let before = hv.groups().clone();
-    let shadow = hv
-        .groups()
-        .spe()
-        .spes()
-        .spe(spe())
-        .expect("the SPE")
-        .shadow_real;
+    let shadow = shadow_page(&hv);
     for ((class, r5, status, free), (stored, left)) in rows {
-        let mut regions = registers(status, free);
-        regions.push(shadow_storage());
+        let regions = with_shadow(registers(class, status, free));
         let r = request(spe(), class, r5);
         let mut expected = HypercallAnswer::lv1_status(0, []);
         expected.effects.extend([
@@ -142,39 +87,35 @@ fn a_clear_of_class_0_or_2_stores_the_masked_r5_and_copies_the_status_to_the_sha
 
 #[test]
 fn a_clear_whose_steps_need_a_word_or_an_interrupt_that_cellgov_lacks_is_refused() {
-    let with_shadow = |mut regions: Vec<Region>| {
-        regions.push(shadow_storage());
-        regions
-    };
-    let mfc_error = "an SPE interrupt status clear that leaves an MFC error of class 0, for which lv1 copies MFC_CER, whose word no source gives";
+    let mfc_error = "an SPE interrupt status copy of a class 0 MFC error, for which lv1 copies MFC_CER, whose word no source gives";
     let interrupt = "an SPE interrupt status clear that leaves a status bit whose mask bit is set, for which the SPU sends an interrupt that CellGov does not send";
     // The class, r5 and the class 2 mask, with the storage.
     let rows = [
         (
             (0, 1, 0),
-            with_shadow(registers(0x3, 4)),
+            with_shadow(registers(0, 0x3, 4)),
             mfc_error,
         ),
         (
             (1, u64::MAX, 0),
-            with_shadow(registers(0, 4)),
-            "an SPE interrupt status clear of class 1 on an enabled SPE, for which lv1 copies MFC_DAR and MFC_DSIPR, whose words no source gives",
+            with_shadow(registers(1, 0, 4)),
+            "an SPE interrupt status copy of class 1, for which lv1 copies MFC_DAR and MFC_DSIPR, whose words no source gives",
         ),
         // The empty mailbox sets the bit again.
         (
             (2, 0x10, 0x10),
-            with_shadow(registers(0x10, 4)),
+            with_shadow(registers(2, 0x10, 4)),
             interrupt,
         ),
         (
             (2, 0, 0x1),
-            with_shadow(registers(0x1, 3)),
+            with_shadow(registers(2, 0x1, 3)),
             interrupt,
         ),
         (
             (2, 0, 0),
-            registers(0, 3),
-            "an SPE interrupt status clear on an SPE whose shadow page CellGov holds no storage for",
+            registers(2, 0, 3),
+            "an SPE interrupt status copy to a shadow page that CellGov holds no storage for",
         ),
         (
             (2, 0, 0),
@@ -187,9 +128,22 @@ fn a_clear_whose_steps_need_a_word_or_an_interrupt_that_cellgov_lacks_is_refused
         let d = enabled(mask).dispatch_with(&r, &storage(regions));
         assert_eq!(d, refuse(&r, what), "class {class} r5 {r5:#x}");
     }
+    // An SPE that has the active bit without an enable call.
+    let hv = enabled(0);
+    let group = hv.groups().spe();
+    let mut held = group.spes().spes().values();
+    let type_1 = held.find(|spe| spe.spe_type == 1).expect("the type 1 SPE");
+    let r = request(type_1.id, 2, 0);
+    let regions = with_shadow(registers(2, 0, 3));
+    assert_eq!(
+        clear_physical_spu(&r, "4.93", &storage(regions), type_1, 2, group),
+        Err(UnmodelledError::new(
+            "an SPE interrupt status clear on a running SPE that no enable call gave its physical SPU, whose clear method no read gives"
+        ))
+    );
     // The clear leaves no bit of the mask.
     let r = request(spe(), 2, 0x1);
-    let regions = with_shadow(registers(0x1, 3));
+    let regions = with_shadow(registers(2, 0x1, 3));
     let d = enabled(0x1).dispatch_with(&r, &storage(regions));
     assert!(matches!(d, HypercallDisposition::Answered(_)), "{d:?}");
 }

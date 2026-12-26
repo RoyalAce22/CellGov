@@ -26,6 +26,9 @@ mod transition_notifier;
 #[cfg(test)]
 #[path = "tests/id_checks.rs"]
 mod id_checks;
+#[cfg(test)]
+#[path = "tests/physical_spu.rs"]
+mod physical_spu;
 
 pub use authenticate::{SpeRequest, SpeRequestState};
 pub use construct::{LogicalSpe, LogicalSpeState};

@@ -7,9 +7,8 @@
 //!
 //! [`CLEAR_SPE_INTERRUPT_STATUS_HANDLERS`]: cellgov_ps3_abi::lv1::spe::CLEAR_SPE_INTERRUPT_STATUS_HANDLERS
 
-use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
+use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::spu::{SPU_IN_MBOX_DEPTH, SPU_MBOX_STAT_OFFSET};
-use cellgov_ps3_abi::hw::spu_privilege_1::{INT_STAT_MFC_ERROR, INT_STAT_OFFSETS};
 use cellgov_ps3_abi::lv1::call::CLEAR_SPE_INTERRUPT_STATUS;
 use cellgov_ps3_abi::lv1::spe::{
     clear_spe_interrupt_status_handler, CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT,
@@ -19,16 +18,15 @@ use cellgov_ps3_abi::lv1::spe::{
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use cellgov_ps3_abi::lv2::spu::raw_spu;
 
-use super::shadow::{doubleword_write, physical_area, physical_privilege_1};
+use super::shadow::{
+    doubleword_write, physical_area, physical_interrupt_status, read_register, status_copy,
+};
 use super::{LogicalSpe, SpeState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::irq_plug::PlugState;
 use crate::group::interrupt::object_table::{HeldObject, ObjectTable};
 use crate::request::HypercallRequest;
-
-/// The class of the MFC's translation interrupts.
-const TRANSLATION: usize = 1;
 
 /// The class of the SPU's application interrupts.
 const APPLICATION: usize = raw_spu::CLASS_APPLICATION as usize;
@@ -101,6 +99,8 @@ fn status(r3: u64) -> HypercallDisposition {
 ///   `MFC_CER`;
 /// - the clear leaves a status bit whose mask bit is set, for which the
 ///   SPU sends an interrupt;
+/// - the SPE runs, but `enable_logical_spe` did not give it its physical
+///   SPU, as for a type 1 SPE that lv1's SPE scheduler runs;
 /// - CellGov does not hold the registers of the physical SPU, for example
 ///   after lv1 took the SPU back from an earlier SPE;
 /// - CellGov holds no storage for the SPE's shadow page.
@@ -179,15 +179,14 @@ fn clear_physical_spu(
     const NO_REGISTERS: UnmodelledError = UnmodelledError::new(
         "an SPE interrupt status clear on an enabled SPE whose physical SPU's registers CellGov does not hold",
     );
-    if class == TRANSLATION {
-        return Err(UnmodelledError::new(
-            "an SPE interrupt status clear of class 1 on an enabled SPE, for which lv1 copies MFC_DAR and MFC_DSIPR, whose words no source gives",
-        ));
-    }
-    let enabled = group.enabled().enabled().get(&spe.id).ok_or(NO_REGISTERS)?;
-    let privilege_1 = physical_privilege_1(firmware, enabled).ok_or(NO_REGISTERS)?;
-    let offset = *INT_STAT_OFFSETS.get(class).ok_or(NO_REGISTERS)?;
-    let register = privilege_1 + offset;
+    let enabled = group
+        .enabled()
+        .enabled()
+        .get(&spe.id)
+        .ok_or(UnmodelledError::new(
+            "an SPE interrupt status clear on a running SPE that no enable call gave its physical SPU, whose clear method no read gives",
+        ))?;
+    let register = physical_interrupt_status(firmware, enabled, class).ok_or(NO_REGISTERS)?;
     let held = read_register(storage, register, 8).ok_or(NO_REGISTERS)?;
     let cleared = request.r(5) & SPE_INTERRUPT_CLASS_MASKS.get(class).ok_or(NO_REGISTERS)?;
     let mut left = held & !cleared;
@@ -200,36 +199,18 @@ fn clear_physical_spu(
         if free == u64::from(SPU_IN_MBOX_DEPTH) {
             left |= raw_spu::INT_STAT_MAILBOX_THRESHOLD;
         }
-    } else if left & INT_STAT_MFC_ERROR != 0 {
-        return Err(UnmodelledError::new(
-            "an SPE interrupt status clear that leaves an MFC error of class 0, for which lv1 copies MFC_CER, whose word no source gives",
-        ));
     }
+    let shadow = status_copy(request, storage, spe, class, left)?;
     let mask = group.masks().masks().get(&(spe.id, class as u64));
     if mask.is_some_and(|mask| mask.mask & left != 0) {
         return Err(UnmodelledError::new(
             "an SPE interrupt status clear that leaves a status bit whose mask bit is set, for which the SPU sends an interrupt that CellGov does not send",
         ));
     }
-    let shadow = doubleword_write(request, storage, spe.shadow_real + offset, left)
-        .ok_or(UnmodelledError::new(
-        "an SPE interrupt status clear on an SPE whose shadow page CellGov holds no storage for",
-    ))?;
     let clear = doubleword_write(request, storage, register, cleared).ok_or(NO_REGISTERS)?;
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
     answer.effects.extend([clear, shadow]);
     Ok(answer)
-}
-
-/// The register of `len` bytes at the real address `at`, or `None` when
-/// `storage` does not hold it.
-fn read_register(storage: &GuestMemory, at: u64, len: u64) -> Option<u64> {
-    let bytes = storage.read(ByteRange::new(GuestAddr::new(at), len)?)?;
-    Some(
-        bytes
-            .iter()
-            .fold(0, |word, &byte| word << 8 | u64::from(byte)),
-    )
 }
 
 #[cfg(test)]
