@@ -1369,6 +1369,8 @@ hw.spu.observation.executable_model_validation	[Armstrong2019 p:71:23 s:7]
 hw.spu.observation.final_state	[Wang2024 p:340:17 s:3.9]
 hw.spu.own_put_timing.reservation_loss	`spu_own_put_timing`
 hw.spu.privilege_1.address	[CBE-Handbook p:123 s:5.1.2]
+hw.spu.privilege_1.data_storage_status	[CBEA p:266 s:21.5.2]
+hw.spu.privilege_1.data_storage_status	[CBEA p:267 s:21.5.2]
 hw.spu.privilege_1.idle_class_0	`spu_raw_lifecycle`
 hw.spu.privilege_1.idle_class_2	`spu_raw_lifecycle`
 hw.spu.privilege_1.mailbox_threshold	[CBE-Handbook p:279 s:9.8.1]

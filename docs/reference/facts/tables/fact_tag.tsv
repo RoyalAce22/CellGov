@@ -2523,6 +2523,8 @@ hw.spu.observation.final_state	unit:spu
 hw.spu.own_put_timing.reservation_loss	unit:spu
 hw.spu.privilege_1.address	topic:hw.spu.privilege_1
 hw.spu.privilege_1.address	unit:spu
+hw.spu.privilege_1.data_storage_status	topic:hw.spu.privilege_1
+hw.spu.privilege_1.data_storage_status	unit:spu
 hw.spu.privilege_1.idle_class_0	topic:hw.spu.privilege_1
 hw.spu.privilege_1.idle_class_0	unit:spu
 hw.spu.privilege_1.idle_class_2	topic:hw.spu.privilege_1

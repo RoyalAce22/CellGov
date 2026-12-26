@@ -5,8 +5,8 @@
 //! each register that a source gives:
 //! - A handler reads the interrupt status of a class, or `MFC_DSISR`, at
 //!   the register's real address.
-//! - A handler clears status bits with a store to that address. The
-//!   runtime applies the clear after the store lands.
+//! - A handler clears status bits, or replaces `MFC_DSISR`, with a store
+//!   to that address. The runtime applies the store after it lands.
 //! - The memory holds no bytes at any other register, and at none after
 //!   lv1 took the SPU back. A handler that finds no bytes refuses the
 //!   call.
@@ -20,7 +20,9 @@
 
 use cellgov_effects::Effect;
 use cellgov_mem::{ByteRange, MemError};
-use cellgov_ps3_abi::hw::spu_privilege_1::{INT_STAT_OFFSETS, MFC_DSISR_OFFSET};
+use cellgov_ps3_abi::hw::spu_privilege_1::{
+    INT_STAT_MFC_DATA_STORAGE, INT_STAT_OFFSETS, MFC_DSISR_OFFSET,
+};
 use cellgov_ps3_abi::lv2::spu::raw_spu;
 use cellgov_sync::MailboxId;
 
@@ -45,11 +47,17 @@ pub const SPU_PRIVILEGE_1_WINDOWS: [(u64, u64); 2] = [
 /// The class whose status holds the mailbox threshold interrupt.
 const APPLICATION: usize = raw_spu::CLASS_APPLICATION as usize;
 
+/// The class whose status holds the MFC data storage interrupt.
+const TRANSLATION: usize = 1;
+
 /// The interrupt status register of each class of an SPU that does not
 /// run.
 ///
-/// lv1's reset clears each register, so the only bit that such an SPU sets
-/// is the mailbox threshold bit of class 2.
+/// lv1's reset clears each register. After it, such an SPU sets only these
+/// bits:
+/// - the mailbox threshold bit of class 2;
+/// - the data storage bit of class 1, when lv1 stores a bit to
+///   `MFC_DSISR`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct InterruptStatus(pub(super) [u64; INT_STAT_OFFSETS.len()]);
 
@@ -66,6 +74,17 @@ impl InterruptStatus {
         }
     }
 
+    /// Sets the data storage bit while a bit of `mfc_dsisr` is 1. The bit
+    /// then stays set until a store clears it.
+    ///
+    /// [CBEA p:266 s:21.5.2] A bit of `MFC_DSISR` that is 1 sets MF. Software clears `MFC_DSISR` before it resets MF.
+    /// [CBEA p:267 s:21.5.2] The condition is a level, so it sets the bit again after a clear.
+    fn sample_data_storage(&mut self, mfc_dsisr: u64) {
+        if mfc_dsisr != 0 {
+            self.0[TRANSLATION] |= INT_STAT_MFC_DATA_STORAGE;
+        }
+    }
+
     /// Clears the bits that a store of `value` to the register of `class`
     /// sets.
     ///
@@ -75,25 +94,46 @@ impl InterruptStatus {
     }
 }
 
+/// A register that a window shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Register {
+    /// The interrupt status register of a class.
+    InterruptStatus(usize),
+    /// `MFC_DSISR`.
+    MfcDsisr,
+}
+
 impl SpuArea {
     /// The word of each register that a window shows, by real address.
-    ///
-    /// lv1's reset stores 0 to `MFC_DSISR`, and no MFC command of the SPU
-    /// fails after it.
     fn privilege_1_words(&self) -> impl Iterator<Item = (u64, u64)> + '_ {
         INT_STAT_OFFSETS
             .into_iter()
             .zip(self.interrupts.0)
-            .chain([(MFC_DSISR_OFFSET, 0)])
+            .chain([(MFC_DSISR_OFFSET, self.mfc_dsisr)])
             .map(|(offset, word)| (self.at.privilege_1 + offset, word))
     }
 
-    /// The class of the interrupt status register that `range` covers
-    /// exactly.
-    fn status_class_at(&self, range: ByteRange) -> Option<usize> {
+    /// The register that `range` covers exactly.
+    fn privilege_1_register_at(&self, range: ByteRange) -> Option<Register> {
+        if range.length() != 8 {
+            return None;
+        }
         let offset = range.start().raw().checked_sub(self.at.privilege_1)?;
+        if offset == MFC_DSISR_OFFSET {
+            return Some(Register::MfcDsisr);
+        }
         let class = INT_STAT_OFFSETS.iter().position(|&at| at == offset)?;
-        (range.length() == 8).then_some(class)
+        Some(Register::InterruptStatus(class))
+    }
+
+    /// Lands a store of `value` to `register`.
+    ///
+    /// [CBEA p:220 s:15.5] `MFC_DSISR` takes loads and stores.
+    fn store_privilege_1(&mut self, register: Register, value: u64) {
+        match register {
+            Register::InterruptStatus(class) => self.interrupts.clear(class, value),
+            Register::MfcDsisr => self.mfc_dsisr = value,
+        }
     }
 
     /// Whether `range` starts in a window of the privilege 1 area.
@@ -150,13 +190,14 @@ impl Runtime {
         let inbound = self.mailbox_registry.get(MailboxId::new(area.unit.raw()));
         area.interrupts
             .sample_mailbox(inbound.is_some_and(|mailbox| mailbox.is_empty()));
+        area.interrupts.sample_data_storage(area.mfc_dsisr);
         area.privilege_1_words().collect()
     }
 
-    /// Applies the stores of a hypervisor answer to the interrupt status
+    /// Applies the stores of a hypervisor answer to the privilege 1
     /// registers of the SPUs, after the stores landed in `space`.
     ///
-    /// A store that starts in a window and is not one whole status register
+    /// A store that starts in a window and is not one whole register
     /// changes no state. The runtime logs it as a broken invariant.
     pub(super) fn route_spu_privilege_1_stores(
         &mut self,
@@ -177,8 +218,8 @@ impl Runtime {
             else {
                 continue;
             };
-            match area.status_class_at(*range) {
-                Some(class) => area.interrupts.clear(class, word_of(bytes.bytes())),
+            match area.privilege_1_register_at(*range) {
+                Some(register) => area.store_privilege_1(register, word_of(bytes.bytes())),
                 None => self.lv2_host.log_invariant_break(
                     "runtime.spu_privilege_1_store_refused",
                     format_args!("physical SPU {spu} takes no hypervisor store at {range:?}"),

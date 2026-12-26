@@ -137,6 +137,11 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         source: None,
         stamp: Stamp::Version(50),
     },
+    HashedSurface {
+        name: "the MFC_DSISR word of each physical SPU",
+        source: Some(crate::lanes::source::SPU_AREA),
+        stamp: Stamp::Pending,
+    },
 ];
 
 /// The decimal number at the end of `tag`, or 0 when `tag` ends with no

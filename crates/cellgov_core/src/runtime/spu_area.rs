@@ -325,6 +325,9 @@ pub(super) struct SpuArea {
     pub(super) at: SpuAreaBases,
     pub(super) unit: UnitId,
     pub(super) interrupts: InterruptStatus,
+    /// The word of `MFC_DSISR`. lv1's reset leaves 0
+    /// [OFW-4.93 lv1 a:0x3AFA44].
+    pub(super) mfc_dsisr: u64,
     written: WrittenBytes,
     mfc: MfcControl,
     /// The mode bits of `SPU_Cfg`.
@@ -362,6 +365,7 @@ impl LaneValue for SpuArea {
         lanes.lane(7, 1, u64::from(self.channels.counts));
         lanes.lane(7, 2, u64::from(self.channels.data));
         lanes.lane(7, 3, u64::from(self.channels.past_oldest));
+        lanes.lane(8, 0, self.mfc_dsisr);
     }
 }
 
@@ -475,6 +479,7 @@ impl Runtime {
             at,
             unit,
             interrupts: InterruptStatus::default(),
+            mfc_dsisr: 0,
             written: WrittenBytes::default(),
             mfc: MfcControl::default(),
             config: 0,

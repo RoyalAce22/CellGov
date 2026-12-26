@@ -163,20 +163,43 @@ fn the_mailbox_threshold_bit_stays_until_a_clear_and_comes_back_while_the_mailbo
 }
 
 #[test]
-fn a_store_of_no_whole_status_register_changes_no_word_and_is_logged() {
+fn a_whole_store_replaces_mfc_dsisr_whose_bits_hold_class_1_mf_and_a_partial_store_is_logged() {
+    /// Each bit that lv1's clear of class 1 can store
+    /// [OFW-4.93 lv1 a:0x2FA328-0x2FA358].
+    const ALL: u64 = 0x4E40_0000;
+    /// [CBEA p:220 s:15.5] S.
+    const PUT: u64 = 0x0200_0000;
+    /// [CBEA p:275 s:21.7.2] MF of the class 1 status.
+    const MF: u64 = 0x2;
+    let class_1 = INT_STAT_OFFSETS[1];
     let mut rt = runtime();
-    let before = statuses(&rt);
-    let refused = [
-        (INT_STAT_OFFSETS[2] + 4, &[0xFF; 4][..]),
-        (INT_STAT_OFFSETS[1], &[0xFF; 16][..]),
-        (MFC_DSISR_OFFSET, &[0xFF; 8][..]),
+    let [class_0, _, class_2] = statuses(&rt);
+    // The store, then MFC_DSISR, the class 1 status and the number of
+    // logged stores after it.
+    //
+    // [CBEA p:266 s:21.5.2] A bit of MFC_DSISR that is 1 sets MF. A clear of MF holds only after MFC_DSISR is 0.
+    let rows = [
+        (class_1, &[0xFF; 16][..], 0, 0, 1),
+        (INT_STAT_OFFSETS[2] + 4, &[0xFF; 4], 0, 0, 2),
+        (MFC_DSISR_OFFSET, &ALL.to_be_bytes(), ALL, MF, 2),
+        (MFC_DSISR_OFFSET, &PUT.to_be_bytes(), PUT, MF, 2),
+        (MFC_DSISR_OFFSET, &[0; 4], PUT, MF, 3),
+        (MFC_DSISR_OFFSET + 4, &[0xFF; 4], PUT, MF, 4),
+        (class_1, &MF.to_be_bytes(), PUT, MF, 4),
+        (MFC_DSISR_OFFSET, &[0; 8], 0, MF, 4),
+        (class_1, &MF.to_be_bytes(), 0, 0, 4),
     ];
-    for (count, (offset, bytes)) in (1..).zip(refused) {
+    for (row, (offset, bytes, dsisr, status, logged)) in rows.into_iter().enumerate() {
         hypervisor_store(&mut rt, offset, bytes);
-        assert_eq!(statuses(&rt), before, "{offset:#x}");
-        assert_eq!(load(&rt, MFC_DSISR_OFFSET), Some(0), "{offset:#x}");
+        let words = [class_0, Some(status), class_2];
+        assert_eq!(statuses(&rt), words, "row {row}");
+        assert_eq!(load(&rt, MFC_DSISR_OFFSET), Some(dsisr), "row {row}");
         let site = "runtime.spu_privilege_1_store_refused";
-        assert_eq!(rt.lv2_host.invariant_break_site_count(site), count);
+        assert_eq!(
+            rt.lv2_host.invariant_break_site_count(site),
+            logged,
+            "row {row}"
+        );
     }
 }
 

@@ -1235,6 +1235,7 @@ hw.spu.observation.executable_model_validation	none	none	none	document	current	n
 hw.spu.observation.final_state	none	none	none	document	current	none	Rustlantis compares compiler backends by exposing selected deterministic local values at function return.
 hw.spu.own_put_timing.reservation_loss	none	none	none	capture	current	none	An SPU that reserves the line again after queueing its own put reads a reservation-loss event after waiting for the put's tag.
 hw.spu.privilege_1.address	none	none	none	document	current	none	The privilege 1 area of the chip's SPE n is 0x2000 bytes at offset 0x400000 + n * 0x2000 of the chip's MMIO.
+hw.spu.privilege_1.data_storage_status	none	none	none	document	current	none	The MF bit of the class 1 interrupt status register is set while a bit of `MFC_DSISR` is 1, so a clear of MF holds only after `MFC_DSISR` is 0.
 hw.spu.privilege_1.idle_class_0	4.93	none	none	capture	current	none	The class 0 interrupt status of a new Raw SPU reads 0.
 hw.spu.privilege_1.idle_class_2	4.93	none	none	capture	current	none	The class 2 interrupt status of a new Raw SPU reads the mailbox threshold bit alone, and it reads the same after a store that clears each bit of a stopped Raw SPU.
 hw.spu.privilege_1.mailbox_threshold	none	none	none	document	current	none	The SPU mailbox threshold interrupt comes when the number of messages in the inbound mailbox drops from 1 to 0.
