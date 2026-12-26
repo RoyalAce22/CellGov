@@ -15,7 +15,6 @@
 //! returns them.
 
 use std::borrow::Cow;
-use std::ops::Range;
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::{be::read_u64, ByteRange, GuestAddr, GuestMemory, MemError, PageSize, Region};
@@ -455,38 +454,6 @@ fn duplicate(
     let other = other_group(index, space.htab_size_exp);
     for slot in other..other + group {
         if duplicates(doubleword0_at(storage, table, slot)?, doubleword0, false) {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-/// Whether a valid entry of a page table in `spaces` maps a real address
-/// in `reals`.
-///
-/// A table with no storage holds no entry. The function reads every entry
-/// of each table.
-///
-/// # Errors
-///
-/// Returns the [`TableUnread`] of the first table with a byte that a
-/// device owns.
-pub(crate) fn maps_real(
-    storage: &GuestMemory,
-    spaces: &AddressSpaceState,
-    reals: &Range<u64>,
-) -> Result<bool, TableUnread> {
-    for space in spaces.spaces() {
-        let table = spaces.table_real(space.vas_id);
-        let bytes = match read_table(storage, table, 0, htab_size(space.htab_size_exp)) {
-            Ok(bytes) => bytes,
-            Err(TableUnread::NoStorage) => continue,
-            Err(owned) => return Err(owned),
-        };
-        let mapped = bytes.as_chunks::<PTE_BYTES>().0.iter().any(|entry| {
-            valid(read_u64(entry, 0)) && reals.contains(&(read_u64(entry, 8) & PTE_RPN))
-        });
-        if mapped {
             return Ok(true);
         }
     }

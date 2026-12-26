@@ -1,10 +1,11 @@
-//! `destruct_logical_spe` for an enabled SPE while a page table entry maps
-//! a page of its area.
+//! `destruct_logical_spe` while a page table entry maps a page of the
+//! SPE's area or its shadow page.
 
 use super::tests::{held, request};
 use super::*;
 use crate::group::memory::page_table::{page_table_storage, PAGE_TABLE_STORAGE_BASE};
-use crate::group::spe::{id_checks, shadow_storage};
+use crate::group::spe::{id_checks, shadow_storage, EnabledSpe};
+use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::hw::ppu_mmu::{PTE_BYTES, PTE_I, PTE_V};
 use cellgov_ps3_abi::lv1::page_table::page_table_entries;
@@ -27,10 +28,10 @@ fn storage(index: u64, doubleword0: u64, doubleword1: u64) -> GuestMemory {
 }
 
 #[test]
-fn a_destruct_is_refused_only_while_a_valid_entry_maps_the_enabled_spes_area() {
-    // The teardown unmaps the area's pages [OFW-4.93 lv1 a:0x2FF23C].
-    let what = "an SPE destruct call on an SPE whose area a page table entry maps, \
-                which lv1 removes and CellGov does not";
+fn a_destruct_clears_v_in_an_entry_that_maps_the_shadow_page_or_the_enabled_spes_area() {
+    // The teardown unmaps the pages of both regions
+    // [OFW-4.93 lv1 a:0x2FF23C] [OFW-4.93 lv1 a:0x2FF390], and each unmap
+    // clears V [OFW-4.93 lv1 a:0x2D3C6C-0x2D3C7C].
     let id = id_checks::type_0_calls()[2].id;
     let mut hv = held();
     id_checks::hold_type_0_spes(&mut hv);
@@ -40,8 +41,10 @@ fn a_destruct_is_refused_only_while_a_valid_entry_maps_the_enabled_spes_area() {
         hv.address_spaces().table_real(space.vas_id),
         Some(PAGE_TABLE_STORAGE_BASE)
     );
+    let spe = hv.groups().spe().spes().spe(id).expect("the SPE");
+    let shadow = spe.shadow_real;
     // Each row: the SPE holds the SPU 2, the entry, and whether the call
-    // is refused.
+    // clears its V.
     let cases = [
         (true, 0, PTE_V, AREA, true),
         (true, last, PTE_V, AREA + 0x7_F000, true),
@@ -49,25 +52,36 @@ fn a_destruct_is_refused_only_while_a_valid_entry_maps_the_enabled_spes_area() {
         (true, 0, PTE_V, AREA - 0x1000, false),
         (true, last, PTE_V, AREA + 0x8_0000, false),
         (false, 0, PTE_V, AREA, false),
+        (true, 5, PTE_V, shadow, true),
+        (false, 5, PTE_V, shadow, true),
+        (false, 5, PTE_V, shadow - 0x1000, false),
+        (false, 5, PTE_V, shadow + 0x1000, false),
     ];
-    assert_eq!(cases.len(), 6);
-    for (enabled, index, doubleword0, real, refusal) in cases {
+    assert_eq!(cases.len(), 10);
+    for (enabled, index, doubleword0, real, clears) in cases {
         let mut hv = hv.clone();
+        let r = request(id);
+        let mut expected = Vec::new();
         if enabled {
             hv.apply_change_unchecked(SpeChange::Enabled(EnabledSpe { spe: id, spu: 2 }).into());
+            expected.push(id_checks::status_write(&r, id, 0));
         }
-        let before = hv.groups().clone();
-        let r = request(id);
+        if clears {
+            let at = PAGE_TABLE_STORAGE_BASE + index * PTE_BYTES as u64;
+            expected.push(Effect::SharedWriteIntent {
+                range: ByteRange::new(GuestAddr::new(at), 8).expect("range"),
+                bytes: WritePayload::new(vec![0; 8]),
+                source: r.unit,
+                source_time: r.tick,
+            });
+        }
         let d = hv.dispatch_with(&r, &storage(index, doubleword0, real | PTE_I));
         let row = format!("enabled {enabled} index {index:#x} real {real:#x} {doubleword0:#x}");
-        if refusal {
-            assert_eq!(d, UnmodelledError::new(what).refusal(&r), "{row}");
-            assert_eq!(hv.groups(), &before, "{row}");
-        } else {
-            assert!(
-                matches!(&d, HypercallDisposition::Answered(answer) if answer.r3 == 0),
-                "{row}: {d:?}"
-            );
-        }
+        let HypercallDisposition::Answered(answer) = &d else {
+            panic!("{row}: {d:?}");
+        };
+        assert_eq!(answer.r3, 0, "{row}");
+        assert_eq!(answer.effects, expected, "{row}");
+        assert!(hv.groups().spe().spes().spe(id).is_none(), "{row}");
     }
 }

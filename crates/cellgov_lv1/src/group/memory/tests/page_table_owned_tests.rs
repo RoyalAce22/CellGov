@@ -132,19 +132,6 @@ fn a_read_whose_entries_hold_an_owned_byte_refuses_at_that_byte() {
 }
 
 #[test]
-fn a_search_of_the_tables_for_a_real_address_stops_at_an_owned_byte() {
-    let addr = entry_address(PAGE_TABLE_STORAGE_BASE, 6) + 8;
-    assert_eq!(
-        maps_real(&storage(addr), &spaces(), &(0..0x1000)),
-        Err(TableUnread::Owned {
-            addr,
-            owner: FILE,
-            owners: 1,
-        })
-    );
-}
-
-#[test]
 fn a_read_past_the_owned_bytes_answers() {
     let addr = entry_address(PAGE_TABLE_STORAGE_BASE, 6) + 8;
     let d = read(7, &storage(addr));

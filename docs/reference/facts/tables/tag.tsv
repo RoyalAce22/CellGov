@@ -500,6 +500,7 @@ topic:lv1.spe.interrupt_object_of_an_irq_outlet	The interrupt object of an irq o
 topic:lv1.spe.irq_outlets_of_a_type_1_spe	The irq outlets of a type 1 SPE
 topic:lv1.spe.objects_that_the_transition_notifier_accepts	The objects that the transition notifier accepts
 topic:lv1.spe.physical_spu_order	The order of the physical SPUs
+topic:lv1.spe.region_unmap	The page table entries that the teardown of an SPE region unmaps
 topic:lv1.spe.regions_of_a_type_1_spe	The regions of a type 1 SPE
 topic:lv1.spe.run_timeout_of_a_type_1_spe	The run timeout of a type 1 SPE
 topic:lv1.spe.shadow_page	The shadow page

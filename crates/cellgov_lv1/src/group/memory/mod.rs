@@ -7,6 +7,7 @@ mod invalidate;
 mod mmio_page;
 pub(crate) mod page_table;
 pub(crate) mod region;
+pub(crate) mod region_unmap;
 mod registration;
 pub(crate) mod storage;
 
