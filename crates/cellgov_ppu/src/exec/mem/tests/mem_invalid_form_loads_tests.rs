@@ -35,7 +35,15 @@ fn an_invalid_lmw_whose_words_ahead_of_ra_run_into_a_hole_faults_on_the_hole() {
         v,
         ExecuteVerdict::MemFault(crate::exec::memory_helpers::unmapped(0x170))
     );
-    assert!(effects.is_empty(), "{effects:?}");
+    // The two words ahead of the hole load, and no byte past it.
+    let reads: Vec<(u64, u64)> = effects
+        .iter()
+        .map(|e| match e {
+            Effect::SharedReadIntent { range, .. } => (range.start().raw(), range.length()),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(reads, [(0x168, 4), (0x16C, 4)]);
 }
 
 #[test]

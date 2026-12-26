@@ -3,7 +3,7 @@
 //! The loop resolves one instruction per iteration from the current PC.
 
 use super::decode::CodeBytes;
-use super::exit::{FaultExit, Retry};
+use super::exit::{FaultExit, FaultSite, Retry};
 use super::regions::RegionTable;
 use super::touch::TouchStep;
 use crate::exec::{ExecuteVerdict, PpuFault};
@@ -134,9 +134,13 @@ impl PpuExecutionUnit {
             let insn = match decoded {
                 Ok(insn) => insn,
                 Err(fault) => {
-                    let exit = FaultExit::Verdict(fault);
-                    let last = cur.last_retired;
-                    return self.end_at_fault(&entry, effects, step_pc, last, boundary, exit);
+                    let site = FaultSite {
+                        step_pc,
+                        last_retired: cur.last_retired,
+                        boundary,
+                        keeps_gprs: false,
+                    };
+                    return self.end_at_fault(&entry, effects, &site, FaultExit::Verdict(fault));
                 }
             };
 
@@ -199,14 +203,20 @@ impl PpuExecutionUnit {
                 }
             };
             if let Some(exit) = fault {
-                let boundary = (attempt.effects_before, attempt.stores_before);
-                let last = cur.last_retired;
+                let last_retired = cur.last_retired;
                 match self.settle_fault(mem, effects, &mut regions, translating, &attempt, exit) {
                     Retry::Rerun => cur.rerun = Some((step_pc, attempt.searches_before)),
                     Retry::Split => cur.force_split = Some(step_pc),
-                    Retry::EndBatch => return self.budget_yield(&entry, effects, last),
+                    Retry::EndBatch => return self.budget_yield(&entry, effects, last_retired),
                     Retry::Stop(exit) => {
-                        return self.end_at_fault(&entry, effects, step_pc, last, boundary, exit);
+                        self.undo_loads_ahead_of_commit(mem, &entry, &attempt);
+                        let site = FaultSite {
+                            step_pc,
+                            last_retired,
+                            boundary: (attempt.effects_before, attempt.stores_before),
+                            keeps_gprs: attempt.gprs_before.is_some(),
+                        };
+                        return self.end_at_fault(&entry, effects, &site, exit);
                     }
                 }
                 continue;
@@ -371,7 +381,8 @@ impl PpuExecutionUnit {
                 return Some(self.budget_yield(entry, effects, cur.last_retired));
             } else {
                 self.break_pc = None;
-                return Some(self.fault_yield(entry, effects, step_pc, &PpuFault::DebugBreak));
+                let fault = PpuFault::DebugBreak;
+                return Some(self.fault_yield(entry, effects, step_pc, &fault, false));
             }
         }
 
@@ -379,10 +390,14 @@ impl PpuExecutionUnit {
         // ends the batch, so a thread that clears SF stops at the first
         // instruction of its next one.
         if cur.translating && self.state.supervisor().is_some_and(|s| s.msr & MSR_SF == 0) {
-            let boundary = (effects.len(), self.store_buf.len());
+            let site = FaultSite {
+                step_pc,
+                last_retired: cur.last_retired,
+                boundary: (effects.len(), self.store_buf.len()),
+                keeps_gprs: false,
+            };
             let exit = FaultExit::Verdict(PpuFault::Unmodelled("32-bit mode in supervisor state"));
-            let last = cur.last_retired;
-            return Some(self.end_at_fault(entry, effects, step_pc, last, boundary, exit));
+            return Some(self.end_at_fault(entry, effects, &site, exit));
         }
         None
     }

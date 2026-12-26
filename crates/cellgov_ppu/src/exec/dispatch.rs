@@ -13,6 +13,10 @@ use crate::store_buffer::StoreBuffer;
 
 /// Execute one decoded PPU instruction.
 ///
+/// An instruction that faults leaves `state` as it found it, with one
+/// exception. An `lmw`, `lswi` or `lswx` keeps the GPRs that it loaded
+/// before the fault, which [`super::gprs_kept_at_fault`] names.
+///
 /// On [`ExecuteVerdict::BufferFull`] the caller must flush `store_buf`
 /// and retry the same instruction.
 pub fn execute(
@@ -30,8 +34,9 @@ pub fn execute(
         return ExecuteVerdict::Fault(super::PpuFault::Interrupt(interrupt));
     }
     let verdict = execute_typed(insn, state, unit_id, region_views, effects, store_buf);
-    // A faulting instruction changes no state, and a full store buffer
-    // runs the instruction again.
+    // A faulting instruction sets no unit-use bit: an `lmw`, `lswi` or
+    // `lswx` keeps only GPRs, and every other one changes no state. A
+    // full store buffer runs the instruction again.
     if matches!(
         verdict,
         ExecuteVerdict::Continue | ExecuteVerdict::Branch | ExecuteVerdict::Syscall { .. }

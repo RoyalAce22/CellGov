@@ -16,7 +16,7 @@ use cellgov_ps3_abi::hw::ppu_supervisor::MSR_ME;
 
 use super::batch::{fetch_window, CodeBytes, FaultExit, MissStep};
 use super::ppu_unit::PpuExecutionUnit;
-use crate::exec::{ExecuteVerdict, PpuFault, PpuInterrupt};
+use crate::exec::{loads_gprs_before_fault, ExecuteVerdict, PpuFault, PpuInterrupt};
 use crate::instruction::PpuInstruction;
 use crate::mmu::{
     no_access_page, translate_entry, Access, EntryHit, PtegHalf, Translation, PTEG_HALF_BYTES,
@@ -604,9 +604,16 @@ impl PpuExecutionUnit {
     /// does, unless the first page's refusal stands. If a buffered store
     /// overlaps a table write, the batch ends before the access.
     ///
+    /// The PPE loads the words of an `lmw` or load string up to the first
+    /// caching-inhibited byte of the operand. So when `t` is cacheable, the
+    /// alignment interrupt of such a load comes first only if its byte is
+    /// at `ea` or ahead of `ea`. If that byte is past `ea`, the result is
+    /// `None`.
+    ///
     /// Facts: `topic:hw.ppu_translation.storage_interrupt_order`,
     /// `topic:hw.ppu_translation.storage_protection`,
-    /// `topic:hw.ppu_translation.reference_and_change_bits`.
+    /// `topic:hw.ppu_translation.reference_and_change_bits`,
+    /// `topic:hw.ppu_load_store.loads_before_fault`.
     fn unperformed_refusal(
         &mut self,
         insn: &PpuInstruction,
@@ -619,6 +626,18 @@ impl PpuExecutionUnit {
         let mut probe_views = views.to_vec();
         probe_views.push(stand_in(t, ea));
         let mut verdict = self.probe(insn, mem, &probe_views);
+        if !t.inhibited && loads_gprs_before_fault(insn) {
+            // The operand has at most 128 bytes, and it can wrap from
+            // 2^64 - 1 to 0. So the interrupt's byte is at `ea` or ahead
+            // of it when `ea` is less than 128 bytes past that byte.
+            return match verdict {
+                ExecuteVerdict::Fault(PpuFault::Interrupt(PpuInterrupt::Alignment {
+                    ea: refused,
+                    ..
+                })) if ea.wrapping_sub(refused) < 128 => Self::refusal_step(verdict),
+                _ => None,
+            };
+        }
         let next_page = t.ea.wrapping_add(t.len);
         let crossing = match unheld_after(&verdict, t) {
             Some(next) => Some((next, false)),

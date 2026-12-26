@@ -7,11 +7,15 @@
 use super::miss::MissStep;
 use super::regions::RegionTable;
 use super::run::BatchEntry;
-use crate::exec::{PpuFault, PpuInterrupt};
+use crate::exec::{loads_gprs_before_fault, PpuFault, PpuInterrupt};
 use crate::instruction;
 use crate::unit::ppu_unit::PpuExecutionUnit;
 use cellgov_effects::Effect;
 use cellgov_exec::ExecutionStepResult;
+
+#[cfg(test)]
+#[path = "tests/faulted_load_provisional_tests.rs"]
+mod faulted_load_provisional_tests;
 
 /// How an instruction faulted.
 pub(in crate::unit) enum FaultExit {
@@ -31,8 +35,7 @@ pub(super) struct Attempt {
     pub(super) pair: bool,
     pub(super) effects_before: usize,
     pub(super) stores_before: usize,
-    /// The provisional read count before the attempt; 0 when `insn` is no
-    /// fused pair and the thread does not translate.
+    /// The provisional read count before the attempt.
     pub(super) reads_before: u64,
     /// The `lwarx` and `ldarx` execution counts before the attempt;
     /// `None` when the thread does not translate.
@@ -40,6 +43,21 @@ pub(super) struct Attempt {
     /// The unit's table write and read counts before the first attempt
     /// of the instruction. A rerun after a translation miss keeps them.
     pub(super) searches_before: (usize, usize),
+    /// The GPRs before a load multiple or load string, which can write
+    /// some of them and then fault; `None` for every other instruction.
+    pub(super) gprs_before: Option<Box<[u64; 32]>>,
+}
+
+/// Where a batch stops at an instruction that faulted.
+pub(super) struct FaultSite {
+    pub(super) step_pc: u64,
+    /// The pc of the last instruction the batch retired.
+    pub(super) last_retired: u64,
+    /// The effect and buffered store counts before the instruction.
+    pub(super) boundary: (usize, usize),
+    /// Whether the instruction keeps the GPRs that it wrote before its
+    /// fault.
+    pub(super) keeps_gprs: bool,
 }
 
 impl Attempt {
@@ -84,18 +102,16 @@ impl PpuExecutionUnit {
         let stores_before = self.store_buf.len();
         // A pair that refuses runs again split, and
         // `undo_fused_attempt` takes back its reads. An instruction
-        // that runs again after a translation miss takes back its
-        // reads the same way.
-        let reads_before = if pair || translating {
-            mem.provisional_read_count()
-        } else {
-            0
-        };
+        // that runs again after a translation miss, or in the next batch
+        // after a fault, takes back its reads the same way.
+        let reads_before = mem.provisional_read_count();
         // An `lwarx` or `ldarx` counts its execution before its access,
         // so an attempt that misses in the translation cache or faults
         // gives its count back before the instruction runs again.
         let witnesses =
             translating.then_some((self.state.lwarx_executed, self.state.ldarx_executed));
+        let gprs_before =
+            loads_gprs_before_fault(&insn).then(|| Box::new(*self.state.gpr.as_array()));
         Attempt {
             insn,
             step_pc,
@@ -105,6 +121,32 @@ impl PpuExecutionUnit {
             reads_before,
             witnesses,
             searches_before: rerun.unwrap_or((self.table_writes.len(), self.table_reads.len())),
+            gprs_before,
+        }
+    }
+
+    /// Takes back the GPRs that `attempt` loaded ahead of its fault and the
+    /// provisional reads that it logged, when the batch commits the
+    /// instructions before it. The next batch runs the instruction again,
+    /// and loads and logs them there.
+    pub(super) fn undo_loads_ahead_of_commit(
+        &mut self,
+        mem: &cellgov_mem::GuestMemory,
+        entry: &BatchEntry,
+        attempt: &Attempt,
+    ) {
+        if self.retirement_counter == entry.retired {
+            return;
+        }
+        mem.rewind_provisional_reads(attempt.reads_before);
+        self.restore_loaded_gprs(attempt);
+    }
+
+    /// Takes back the GPRs that `attempt` loaded before its fault or its
+    /// translation miss, because the instruction runs again.
+    pub(super) fn restore_loaded_gprs(&mut self, attempt: &Attempt) {
+        if let Some(gprs) = &attempt.gprs_before {
+            self.state.set_gpr_all(**gprs);
         }
     }
 
@@ -174,13 +216,13 @@ impl PpuExecutionUnit {
         }
     }
 
-    /// Ends the batch at the instruction at `step_pc`, which faulted.
+    /// Ends the batch at the instruction at `site`, which faulted.
     ///
     /// When an earlier instruction of the batch retired, the batch ends
     /// as an exhausted budget does:
     /// - the retired instructions commit;
-    /// - the unit drops the effects from `effects_len` on and the staged
-    ///   stores from `stores_len` on;
+    /// - the unit drops the effects and the staged stores past the site's
+    ///   boundary;
     /// - PC stays on the faulting instruction.
     ///
     /// The next batch runs that instruction with no retired instruction
@@ -194,23 +236,34 @@ impl PpuExecutionUnit {
         &mut self,
         entry: &BatchEntry,
         effects: &mut Vec<Effect>,
-        step_pc: u64,
-        last_retired: u64,
-        (effects_len, stores_len): (usize, usize),
+        site: &FaultSite,
         exit: FaultExit,
     ) -> ExecutionStepResult {
         if self.retirement_counter > entry.retired {
-            effects.truncate(effects_len);
-            self.store_buf.truncate(stores_len);
-            self.hand_back_break_skip(step_pc);
-            return self.budget_yield(entry, effects, last_retired);
+            effects.truncate(site.boundary.0);
+            self.store_buf.truncate(site.boundary.1);
+            self.hand_back_break_skip(site.step_pc);
+            return self.budget_yield(entry, effects, site.last_retired);
         }
         match exit {
-            FaultExit::Verdict(f) => match self.delivered_interrupt(&f) {
-                Some(interrupt) => self.interrupt_yield(entry, effects, step_pc, &interrupt),
-                None => self.fault_yield(entry, effects, step_pc, &f),
-            },
-            FaultExit::Mem(e, store) => self.mem_fault_yield(entry, effects, step_pc, e, store),
+            FaultExit::Verdict(f) => self.stop_at_fault(entry, effects, site, &f),
+            FaultExit::Mem(e, store) => self.mem_fault_yield(entry, effects, site, e, store),
+        }
+    }
+
+    /// Takes the interrupt of `fault` at the kernel's vector, or yields the
+    /// fault that ends the thread.
+    fn stop_at_fault(
+        &mut self,
+        entry: &BatchEntry,
+        effects: &mut Vec<Effect>,
+        site: &FaultSite,
+        fault: &PpuFault,
+    ) -> ExecutionStepResult {
+        let (pc, keep) = (site.step_pc, site.keeps_gprs);
+        match self.delivered_interrupt(fault) {
+            Some(interrupt) => self.interrupt_yield(entry, effects, pc, &interrupt, keep),
+            None => self.fault_yield(entry, effects, pc, fault, keep),
         }
     }
 
@@ -222,7 +275,7 @@ impl PpuExecutionUnit {
         &mut self,
         entry: &BatchEntry,
         effects: &mut Vec<Effect>,
-        step_pc: u64,
+        site: &FaultSite,
         e: cellgov_mem::MemError,
         store: bool,
     ) -> ExecutionStepResult {
@@ -239,10 +292,7 @@ impl PpuExecutionUnit {
                 PpuFault::Internal("memory fault without an address")
             }
         };
-        let mut result = match self.delivered_interrupt(&fault) {
-            Some(interrupt) => self.interrupt_yield(entry, effects, step_pc, &interrupt),
-            None => self.fault_yield(entry, effects, step_pc, &fault),
-        };
+        let mut result = self.stop_at_fault(entry, effects, site, &fault);
         // Only the terminal fault's diagnostics carry the data access.
         if let Some(access) = result.local_diagnostics.data_access.as_mut() {
             access.refused_by = refused_by;

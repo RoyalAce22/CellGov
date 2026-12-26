@@ -289,10 +289,14 @@ fn a_store_multiple_from_a_region_into_a_span_stops_at_the_spans_first_byte_and_
 }
 
 #[test]
-fn a_load_multiple_from_a_region_into_a_span_stops_at_the_spans_first_byte_and_loads_no_register() {
+fn a_load_multiple_from_a_region_into_a_span_stops_at_the_spans_first_byte_with_the_words_before_it(
+) {
     let (r, _, unit) = straddle(46);
     assert_eq!(stop(&r), straddle_stop());
-    assert_eq!(&unit.state().gpr.as_array()[28..], &[SENTINEL; 4]);
+    assert_eq!(
+        &unit.state().gpr.as_array()[28..],
+        &[0xA5A5_A5A5, 0xA5A5_A5A5, SENTINEL, SENTINEL]
+    );
 }
 
 /// [CBE-Handbook p:253 s:9.5.8] An stmw operand in caching-inhibited storage takes the alignment interrupt, aligned or not.

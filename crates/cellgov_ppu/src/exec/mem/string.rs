@@ -28,8 +28,15 @@ pub(crate) fn bytes_before_collision(rt: u8, n: usize, collide: &[u8]) -> u64 {
 
 /// `lswi` / `lswx` core: read `n` bytes from `base` and pack
 /// MSB-first four-per-register into successive GPRs starting at
-/// `rt_start`, wrapping at r31 -> r0. Zero-length is a no-op. The core
-/// loads every byte before it writes a register, so a fault writes none.
+/// `rt_start`, wrapping at r31 -> r0. Zero-length is a no-op.
+///
+/// A fault part way leaves the register that it reaches unchanged, and
+/// keeps the registers ahead of it. When `base` is not word-aligned and
+/// the reached register takes four bytes, the register just ahead of it
+/// keeps only the bytes that [`cut_register`] gives.
+///
+/// [CBE-Handbook p:253 s:9.5.8] An lswi or lswx operand in caching-inhibited storage takes the alignment interrupt.
+/// Facts: `topic:hw.ppu_load_store.loads_before_fault`.
 pub(super) fn string_load(
     state: &mut PpuState,
     port: &mut LoadPort<'_, '_>,
@@ -37,24 +44,58 @@ pub(super) fn string_load(
     base: u64,
     n: usize,
 ) -> ExecuteVerdict {
-    let mut bytes = [0u8; 128];
-    let Some(bytes) = bytes.get_mut(..n) else {
-        return ExecuteVerdict::Fault(crate::exec::PpuFault::Internal("string length"));
-    };
-    for (i, byte) in bytes.iter_mut().enumerate() {
-        match load_ze(port, base.wrapping_add(i as u64), Width::B1) {
-            Ok(v) => *byte = v as u8,
-            Err(e) => return ExecuteVerdict::MemFault(e),
+    let inhibited = port.inhibited(base, n as u64);
+    for (i, first) in (0..n).step_by(4).enumerate() {
+        match load_string_register(port, base, first..n.min(first + 4), n, inhibited) {
+            Ok(value) => state.set_gpr((rt_start + i) % 32, value),
+            Err(verdict) => {
+                if i > 0 && n - first >= 4 {
+                    let ahead = (rt_start + i - 1) % 32;
+                    state.set_gpr(ahead, cut_register(state.gpr[ahead], base));
+                }
+                return verdict;
+            }
         }
     }
-    for (i, word) in bytes.chunks(4).enumerate() {
-        let value = word
-            .iter()
-            .enumerate()
-            .fold(0u64, |acc, (j, &b)| acc | (u64::from(b) << ((3 - j) * 8)));
-        state.set_gpr((rt_start + i) % 32, value);
-    }
     ExecuteVerdict::Continue
+}
+
+/// The value of the register that takes the bytes `span` of the `n`-byte
+/// load string at `base`. `inhibited` says whether the operand reaches
+/// caching-inhibited storage.
+///
+/// # Errors
+///
+/// Returns the verdict of the first byte that refuses its load.
+fn load_string_register(
+    port: &mut LoadPort<'_, '_>,
+    base: u64,
+    span: std::ops::Range<usize>,
+    n: usize,
+    inhibited: bool,
+) -> Result<u64, ExecuteVerdict> {
+    let mut value = 0u64;
+    for (byte, j) in span.enumerate() {
+        let at = base.wrapping_add(j as u64);
+        if inhibited && port.inhibited(at, 1) {
+            return Err(port.inhibited_load(at, (n - j) as u64));
+        }
+        let loaded = load_ze(port, at, Width::B1).map_err(ExecuteVerdict::MemFault)?;
+        value |= loaded << ((3 - byte) * 8);
+    }
+    Ok(value)
+}
+
+/// What a register that holds `value` keeps when the next register of its
+/// load string from `base` faults: the bytes up to and including the first
+/// byte of the second aligned word that the register takes bytes from, and
+/// zeros after them. A register that takes its bytes from one aligned word
+/// keeps all of them.
+///
+/// Facts: `topic:hw.ppu_load_store.loads_before_fault`.
+fn cut_register(value: u64, base: u64) -> u64 {
+    let lost = (base & 3).saturating_sub(1);
+    value & (u64::MAX << (8 * lost))
 }
 
 /// `stswi` / `stswx` core: store `n` bytes from `base`, extracting

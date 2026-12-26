@@ -366,6 +366,12 @@ pub struct PpuObservationInput<'a> {
     /// Architectural state at batch entry.
     pub initial_state: &'a PpuState,
     /// Architectural state after execution.
+    ///
+    /// For a [`PpuObservedOutcome::RuntimeStep`] that faults, it is the
+    /// state of the unit after its rollback. For an executor fault, each GPR
+    /// that the faulting instruction does not keep
+    /// ([`gprs_kept_at_fault`](crate::exec::gprs_kept_at_fault)) must
+    /// hold its batch-entry value.
     pub final_state: &'a PpuState,
     /// Guest base address of `initial_memory`.
     pub memory_base: u64,
@@ -447,13 +453,22 @@ pub fn finish_observation(
         effects
     };
 
+    // The unit rolls back its own state when its batch faults.
+    let rolled_back = matches!(outcome, PpuObservedOutcome::RuntimeStep(_));
     // [Martignoni2009 p:127 s:2.2] After an exception the program counter, the registers and the memory stay as they were, so a discarded batch reports its entry state.
+    let mut state = PpuArchitecturalState::capture(if fault_discarded && !rolled_back {
+        initial_state
+    } else {
+        final_state
+    });
+    // A load multiple or load string keeps the GPRs that it loaded before
+    // its fault.
+    // Facts: `topic:hw.ppu_load_store.loads_before_fault`.
+    if fault_discarded && matches!(outcome, PpuObservedOutcome::Execution(_)) {
+        state.gpr = *final_state.gpr.as_array();
+    }
     Ok(PpuObservation {
-        state: PpuArchitecturalState::capture(if fault_discarded {
-            initial_state
-        } else {
-            final_state
-        }),
+        state,
         memory,
         outcome,
         staged_effects,

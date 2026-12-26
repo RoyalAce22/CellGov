@@ -36,8 +36,14 @@ mod fault_cases;
 mod floats;
 #[path = "mem_inhibited_hole_tests.rs"]
 mod inhibited_hole;
+#[path = "mem_inhibited_reach_tests.rs"]
+mod inhibited_reach;
+#[path = "mem_invalid_form_kept_gprs_tests.rs"]
+mod invalid_form_kept_gprs;
 #[path = "mem_invalid_form_loads_tests.rs"]
 mod invalid_form_loads;
+#[path = "mem_invalid_load_console_tests.rs"]
+mod invalid_load_console;
 #[path = "mem_l_form_tests.rs"]
 mod l_form;
 #[path = "mem_lmw_form_tests.rs"]

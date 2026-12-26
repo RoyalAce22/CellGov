@@ -1,0 +1,24 @@
+[test]
+name = "ppu_invalid_load_kept_registers"
+
+# A hardware probe: r28..r31 and r0 of a child thread stopped at the
+# interrupt of an lmw, lswi or lswx that faults part way. The form is
+# invalid, or the load leaves mapped memory or runs into RSX local
+# memory, or both. The console capture is the answer; no emulator runs it.
+
+[observe]
+# 3768 big-endian u32 words, as ppu/main.c lists: 15072 bytes. Words 0..23
+# are the header: the done or progress marker, the step a progress record
+# names, the return codes of the set-up and tear-down calls, and the words
+# that the page and RSX cases load. Words 24 + 26 * c .. 49 + 26 * c are
+# the record of case c (0..143), in the order of the CASES table: the event
+# (words 0..8 of the record), whether the stopped thread's PC is the
+# address of the case's load (9), the register read's return code (10),
+# r28..r31 as high and low words (11..18), the access address (19), the
+# passed flag (20), the tear-down answers (21..23) and r0 (24..25).
+memory_regions = [
+  { name = "result", addr = 0, size = 15072 },
+]
+
+[expect]
+outcome = "completed"

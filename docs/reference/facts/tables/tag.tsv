@@ -157,6 +157,7 @@ topic:hw.ppu_branch.offset_real_mode	Offset real mode
 topic:hw.ppu_branch.real_addressing_mode	Real addressing mode
 topic:hw.ppu_interrupt.interrupt_priority	Interrupt priority
 topic:hw.ppu_interrupt.mediated_external_interrupt	Mediated external interrupt
+topic:hw.ppu_load_store.loads_before_fault	The registers that a load multiple or load string loads before its fault
 topic:hw.ppu_load_store.lswx	`lswx`
 topic:hw.ppu_storage.caching_inhibited_accesses	Caching-inhibited accesses
 topic:hw.ppu_storage.data_cache_block_flushes	Data-cache block flushes

@@ -593,7 +593,8 @@ impl PlainRun {
     }
 
     /// Record a guest fault at `step_pc`. Every step before it stays
-    /// committed, and the step that faults leaves nothing behind.
+    /// committed. The step that faults leaves only the GPRs that a load
+    /// multiple or load string keeps.
     fn stop_on_fault(&mut self, step_pc: u64, fault: &PpuFault) {
         let mut diagnostics = fault_diagnostics(&self.state, step_pc);
         fault.annotate(step_pc, &mut diagnostics);

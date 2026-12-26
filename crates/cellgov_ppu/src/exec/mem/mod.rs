@@ -15,8 +15,9 @@ mod scalar;
 mod string;
 
 pub(crate) use execute::execute;
+pub use execute::gprs_kept_at_fault;
 pub(in crate::exec) use execute::store_prechecked;
-pub(crate) use execute::{invalid_form, InvalidForm};
+pub(crate) use execute::{invalid_form, loads_gprs_before_fault, InvalidForm};
 pub(crate) use scalar::d_form_load;
 pub(crate) use string::string_loads_into;
 

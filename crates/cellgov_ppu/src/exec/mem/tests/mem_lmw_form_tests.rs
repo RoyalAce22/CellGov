@@ -26,20 +26,37 @@ fn lmw(rt: u8, ra: u8) -> (ExecuteVerdict, PpuState, Vec<Effect>) {
 }
 
 /// [PPC-Book1 p:46 s:3.3.5] lmw is invalid when RA is 0 or in the load range.
-/// [CBE-Handbook p:254 s:9.5.9] The PPE takes an illegal-instruction interrupt for it.
+/// [CBE-Handbook p:254 s:9.5.9] The PPE takes an illegal-instruction interrupt for it, after it completes the loads up to the collision.
 #[test]
-fn lmw_with_ra_in_the_load_range_or_zero_faults_without_loading() {
-    for (rt, ra) in [(20, 26), (20, 20), (20, 31), (3, 0), (31, 31)] {
+fn lmw_with_ra_in_the_load_range_or_zero_faults_after_loading_the_registers_ahead_of_ra() {
+    // (rt, ra, the number of registers from rt up that hold a loaded word)
+    for (rt, ra, loaded) in [
+        (20, 26, 6),
+        (20, 20, 0),
+        (20, 31, 11),
+        (3, 0, 0),
+        (31, 31, 0),
+    ] {
         let (v, s, effects) = lmw(rt, ra);
         assert_eq!(
             v,
             ExecuteVerdict::Fault(PpuFault::illegal("lmw")),
             "rt={rt} ra={ra}"
         );
+        let filled = usize::from(rt)..usize::from(rt) + loaded;
         for r in 1..32 {
-            assert_eq!(s.gpr[r], before(r), "rt={rt} ra={ra} r{r}");
+            let want = if filled.contains(&r) {
+                0xAAAA_AAAA
+            } else {
+                before(r)
+            };
+            assert_eq!(s.gpr[r], want, "rt={rt} ra={ra} r{r}");
         }
-        assert!(effects.is_empty(), "rt={rt} ra={ra}: {effects:?}");
+        assert_eq!(
+            effects.is_empty(),
+            loaded == 0,
+            "rt={rt} ra={ra}: {effects:?}"
+        );
     }
 }
 

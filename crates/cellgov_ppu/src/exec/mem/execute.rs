@@ -2,9 +2,9 @@
 
 use crate::exec::memory_helpers::{
     buffer_conditional_store, buffer_store, caching_inhibited, check_block_translates, check_store,
-    inhibited_load, inhibited_store, load_refusal, load_ze, real_address, LoadPort, Width,
+    inhibited_load, inhibited_store, load_ze, real_address, LoadPort, Width,
 };
-use crate::exec::{ExecuteVerdict, PpuFault};
+use crate::exec::{ExecuteVerdict, PpuFault, PpuInterrupt, ProgramCause};
 use crate::instruction::PpuInstruction;
 use crate::state::{effective_address, PpuState};
 use crate::store_buffer::StoreBuffer;
@@ -68,6 +68,78 @@ pub(crate) fn invalid_form(insn: &PpuInstruction) -> Option<InvalidForm> {
     }
 }
 
+/// Whether `insn` can write a GPR and then fault. Only `lmw`, `lswi` and
+/// `lswx` can.
+///
+/// Facts: `topic:hw.ppu_load_store.loads_before_fault`.
+#[inline]
+pub(crate) fn loads_gprs_before_fault(insn: &PpuInstruction) -> bool {
+    matches!(
+        insn,
+        PpuInstruction::Lmw { .. } | PpuInstruction::Lswi { .. } | PpuInstruction::Lswx { .. }
+    )
+}
+
+/// The GPRs that `insn` loads and keeps when it stops at `verdict`, in
+/// load order. Only an `lmw`, `lswi` or `lswx` gives any.
+///
+/// `state` is the state before `insn` or the state it left: each gives
+/// the same GPRs. The operand must not run from caching-inhibited storage
+/// into a byte that no view holds: the verdict then names that byte, and
+/// the loads stopped at the caching-inhibited one.
+///
+/// Facts: `topic:hw.ppu_load_store.loads_before_fault`.
+pub fn gprs_kept_at_fault(
+    insn: &PpuInstruction,
+    state: &PpuState,
+    verdict: &ExecuteVerdict,
+) -> impl Iterator<Item = usize> {
+    let ahead = |valid: usize| invalid_form(insn).map_or(valid as u64, |form| form.ahead);
+    let (rt, ea, len) = match *insn {
+        PpuInstruction::Lmw { rt, ra, imm } => (
+            rt,
+            state.ea_d_form(ra, imm),
+            ahead(4 * (32 - usize::from(rt))),
+        ),
+        PpuInstruction::Lswi { rt, ra, nb } => (
+            rt,
+            effective_address(state.ra_or_zero(ra)),
+            ahead(if nb == 0 { 32 } else { usize::from(nb) }),
+        ),
+        PpuInstruction::Lswx { rt, ra, rb } => {
+            let n = usize::from(state.xer_tbc());
+            let len = if lswx_is_invalid(rt, n, ra, rb) {
+                bytes_before_collision(rt, n, &[ra, rb])
+            } else {
+                n as u64
+            };
+            (rt, state.ea_x_form(ra, rb), len)
+        }
+        _ => (0, 0, 0),
+    };
+    let loaded = match verdict {
+        ExecuteVerdict::Fault(PpuFault::Interrupt(PpuInterrupt::Program(
+            ProgramCause::Illegal(_),
+        ))) => len,
+        ExecuteVerdict::MemFault(cellgov_mem::MemError::Unmapped(refused)) => {
+            refused.addr.wrapping_sub(ea).min(len)
+        }
+        ExecuteVerdict::Fault(PpuFault::Interrupt(PpuInterrupt::Alignment {
+            ea: refused,
+            store: false,
+        })) => refused.wrapping_sub(ea).min(len),
+        _ => 0,
+    };
+    (0..(loaded / 4) as usize).map(move |i| (usize::from(rt) + i) % 32)
+}
+
+/// Whether an `n`-byte `lswx` is an invalid form.
+///
+/// [PPC-Book1 p:48 s:3.3.6] An `lswx` is invalid when RA or RB is in the range of registers to be loaded, or when RT=RA or RT=RB.
+fn lswx_is_invalid(rt: u8, n: usize, ra: u8, rb: u8) -> bool {
+    rt == ra || rt == rb || string_loads_into(rt, n, ra) || string_loads_into(rt, n, rb)
+}
+
 pub(crate) fn execute(
     insn: &PpuInstruction,
     state: &mut PpuState,
@@ -92,47 +164,29 @@ pub(crate) fn execute(
         PpuInstruction::Lmw { rt, ra, imm } => {
             let ea = state.ea_d_form(ra, imm);
             // [CBE-Handbook p:254 s:9.5.9] For an RA in the range, the PPE completes the loads up to the colliding register, then takes the illegal-instruction interrupt.
-            // A word ahead of RA that no view holds takes the data storage
-            // interrupt first. The interrupt discards the loaded registers.
-            if let Some(InvalidForm { name, ahead }) = invalid_form(insn) {
-                // [CBE-Handbook p:290 s:9.10] An lmw alignment interrupt outranks a page-fault data storage interrupt, which outranks a caching-inhibited alignment interrupt.
-                // The loads ahead of RA take both alignment interrupts as a
-                // valid lmw does.
-                if ahead != 0 && ea & 3 != 0 {
-                    return ExecuteVerdict::Fault(PpuFault::alignment(ea, false));
-                }
-                if caching_inhibited(region_views, ea, ahead) {
-                    return inhibited_load(region_views, ea, ea, ahead);
-                }
-                if let Some(e) = load_refusal(region_views, ea, ahead) {
-                    return ExecuteVerdict::MemFault(e);
-                }
-                return ExecuteVerdict::Fault(PpuFault::illegal(name));
-            }
+            // A word ahead of RA that refuses its load takes that load's
+            // interrupt first. The registers loaded before either interrupt
+            // keep their words.
+            let invalid = invalid_form(insn);
+            let count = match &invalid {
+                Some(form) => (form.ahead / 4) as usize,
+                None => 32 - rt as usize,
+            };
             // [CBE-Handbook p:253 s:9.5.8] An lmw or stmw operand that is not word-aligned takes the alignment interrupt.
-            if ea & 3 != 0 {
+            // [CBE-Handbook p:290 s:9.10] An lmw alignment interrupt outranks a page-fault data storage interrupt.
+            if count != 0 && ea & 3 != 0 {
                 return ExecuteVerdict::Fault(PpuFault::alignment(ea, false));
             }
-            // [CBE-Handbook p:253 s:9.5.8] An lmw, stmw, lswi, lswx, stswi or stswx operand in caching-inhibited storage takes the alignment interrupt.
-            let len = 4 * (32 - u64::from(rt));
-            if caching_inhibited(region_views, ea, len) {
-                return inhibited_load(region_views, ea, ea, len);
-            }
-            // The loop loads every word before it writes a register, so
-            // a fault part way writes none.
             let mut port = LoadPort::new(region_views, store_buf, effects, unit_id);
-            let mut words = [0u64; 32];
-            for (i, word) in words.iter_mut().enumerate().skip(rt as usize) {
-                let at = ea.wrapping_add(4 * (i - rt as usize) as u64);
-                match load_ze(&mut port, at, Width::B4) {
-                    Ok(val) => *word = val,
-                    Err(ea) => return ExecuteVerdict::MemFault(ea),
+            match (
+                load_multiple(state, &mut port, rt as usize, ea, count),
+                invalid,
+            ) {
+                (ExecuteVerdict::Continue, Some(form)) => {
+                    ExecuteVerdict::Fault(PpuFault::illegal(form.name))
                 }
+                (verdict, _) => verdict,
             }
-            for (r, &word) in words.iter().enumerate().skip(rt as usize) {
-                state.set_gpr(r, word);
-            }
-            ExecuteVerdict::Continue
         }
         // [PPC-Book1 p:46 s:3.3.5] stmw D-form: for r=RS..31, MEM(EA,4) = low32(GPR[r]); EA += 4.
         PpuInstruction::Stmw { rs, ra, imm } => {
@@ -166,10 +220,8 @@ pub(crate) fn execute(
             // [PPC-Book1 p:15 s:1.12.2] In 32-bit mode only the low 32 bits of an address sum address storage.
             let base = effective_address(state.ra_or_zero(ra));
             if let Some(InvalidForm { name, ahead }) = invalid_form(insn) {
-                return invalid_string_load(region_views, base, ahead, name);
-            }
-            if caching_inhibited(region_views, base, n as u64) {
-                return inhibited_load(region_views, base, base, n as u64);
+                let mut port = LoadPort::new(region_views, store_buf, effects, unit_id);
+                return invalid_string_load(state, &mut port, rt, base, ahead, name);
             }
             let mut port = LoadPort::new(region_views, store_buf, effects, unit_id);
             string_load(state, &mut port, rt as usize, base, n)
@@ -177,17 +229,17 @@ pub(crate) fn execute(
         PpuInstruction::Lswx { rt, ra, rb } => {
             let n = state.xer_tbc() as usize;
             let base = state.ea_x_form(ra, rb);
-            if rt == ra || rt == rb || string_loads_into(rt, n, ra) || string_loads_into(rt, n, rb)
-            {
+            if lswx_is_invalid(rt, n, ra, rb) {
+                // The handbook names only RA. The reference console also
+                // stops the loads at an RB in the range.
+                // Facts: `topic:hw.ppu_load_store.loads_before_fault`.
                 let ahead = bytes_before_collision(rt, n, &[ra, rb]);
-                return invalid_string_load(region_views, base, ahead, "lswx");
+                let mut port = LoadPort::new(region_views, store_buf, effects, unit_id);
+                return invalid_string_load(state, &mut port, rt, base, ahead, "lswx");
             }
             // The PPE loads one byte when the count is zero.
             // Facts: `topic:hw.ppu_load_store.lswx`.
             let n = n.max(1);
-            if caching_inhibited(region_views, base, n as u64) {
-                return inhibited_load(region_views, base, base, n as u64);
-            }
             let mut port = LoadPort::new(region_views, store_buf, effects, unit_id);
             string_load(state, &mut port, rt as usize, base, n)
         }
@@ -444,24 +496,55 @@ pub(crate) fn execute(
     }
 }
 
-/// The verdict of an invalid-form load string `name` from `base`, which
-/// loads `ahead` bytes before the collision.
+/// Runs the invalid-form load string `name` from `base` into GPRs from
+/// `rt` up, which loads `ahead` bytes before the collision.
 ///
-/// The interrupt discards the loaded registers.
+/// The verdict is the illegal-instruction fault, or the storage or
+/// alignment fault of one of those bytes. At the illegal-instruction
+/// fault, the registers loaded before it keep their bytes. At the other
+/// faults, they keep what [`string_load`] leaves in them.
+///
+/// [CBE-Handbook p:254 s:9.5.9] For an invalid form whose RA is in the range, the PPE completes the loads up to the collision and takes the interrupt there.
+/// Facts: `topic:hw.ppu_load_store.loads_before_fault`.
 fn invalid_string_load(
-    region_views: &[cellgov_mem::RegionView<'_>],
+    state: &mut PpuState,
+    port: &mut LoadPort<'_, '_>,
+    rt: u8,
     base: u64,
     ahead: u64,
     name: &'static str,
 ) -> ExecuteVerdict {
-    // [CBE-Handbook p:253 s:9.5.8] An lswi or lswx operand in caching-inhibited storage takes the alignment interrupt.
-    if caching_inhibited(region_views, base, ahead) {
-        return inhibited_load(region_views, base, base, ahead);
+    match string_load(state, port, rt as usize, base, ahead as usize) {
+        ExecuteVerdict::Continue => ExecuteVerdict::Fault(PpuFault::illegal(name)),
+        v => v,
     }
-    match load_refusal(region_views, base, ahead) {
-        Some(e) => ExecuteVerdict::MemFault(e),
-        None => ExecuteVerdict::Fault(PpuFault::illegal(name)),
+}
+
+/// Loads `count` words from `ea` into the low 32 bits of GPRs from `rt`
+/// up, zeroing the high 32 bits. A fault part way keeps the registers
+/// already loaded.
+///
+/// [CBE-Handbook p:253 s:9.5.8] An lmw operand in caching-inhibited storage takes the alignment interrupt.
+/// Facts: `topic:hw.ppu_load_store.loads_before_fault`.
+fn load_multiple(
+    state: &mut PpuState,
+    port: &mut LoadPort<'_, '_>,
+    rt: usize,
+    ea: u64,
+    count: usize,
+) -> ExecuteVerdict {
+    let inhibited = port.inhibited(ea, 4 * count as u64);
+    for i in 0..count {
+        let at = ea.wrapping_add(4 * i as u64);
+        if inhibited && port.inhibited(at, 4) {
+            return port.inhibited_load(at, 4 * (count - i) as u64);
+        }
+        match load_ze(port, at, Width::B4) {
+            Ok(word) => state.set_gpr(rt + i, word),
+            Err(e) => return ExecuteVerdict::MemFault(e),
+        }
     }
+    ExecuteVerdict::Continue
 }
 
 /// lwarx / ldarx after the counter bump: alignment fault, load, then the

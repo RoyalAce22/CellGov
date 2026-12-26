@@ -606,48 +606,6 @@ fn crossing_forms() -> [(PpuInstruction, bool); 6] {
     ]
 }
 
-/// [CBE-Handbook p:253 s:9.5.8] The PPE refuses a load whose first byte
-/// is cacheable and whose last byte is caching-inhibited.
-#[test]
-fn a_load_that_runs_from_a_cacheable_view_into_an_inhibited_one_takes_the_alignment_interrupt() {
-    use PpuInstruction as I;
-    let (low, high) = ([0xA5u8; 0x100], [0xA5u8; 0x100]);
-    let views = split_views(&low, &high, true);
-    let mut loads: Vec<(PpuInstruction, u64)> = crossing_forms()
-        .into_iter()
-        .filter(|f| !f.1)
-        .map(|f| (f.0, SPLIT - 4))
-        .collect();
-    loads.push((
-        I::Lha {
-            rt: 5,
-            ra: 3,
-            imm: 0,
-        },
-        SPLIT - 1,
-    ));
-    loads.push((
-        I::Lwz {
-            rt: 5,
-            ra: 3,
-            imm: 0,
-        },
-        SPLIT - 2,
-    ));
-    assert_eq!(loads.len(), 5);
-    for (insn, ea) in loads {
-        let before = run_at(PpuInstruction::Nop, &views, ea).1;
-        let (v, s, effects) = run_at(insn, &views, ea);
-        assert_eq!(
-            v,
-            ExecuteVerdict::Fault(PpuFault::alignment(ea, false)),
-            "{insn:?}"
-        );
-        assert!(effects.is_empty(), "{insn:?}: {effects:?}");
-        assert_eq!(s.gpr.as_array(), before.gpr.as_array(), "{insn:?}");
-    }
-}
-
 /// [CBE-Handbook p:253 s:9.5.8] The PPE refuses an stmw, stswi or stswx
 /// whose operand runs into caching-inhibited storage.
 #[test]
@@ -668,29 +626,34 @@ fn a_store_that_runs_from_a_cacheable_view_into_an_inhibited_one_takes_the_align
 }
 
 /// [CBE-Handbook p:253 s:9.5.8] An unaligned scalar store to caching-inhibited storage takes an alignment interrupt.
+/// [CBE-Handbook p:253 s:9.5.8] The PPE refuses a load whose first byte
+/// is cacheable and whose last byte is caching-inhibited.
 #[test]
-fn an_unaligned_store_that_runs_from_a_cacheable_view_into_an_inhibited_one_takes_the_alignment_interrupt(
+fn an_unaligned_scalar_access_that_runs_from_a_cacheable_view_into_an_inhibited_one_takes_the_alignment_interrupt(
 ) {
     // Exercise CellGov's rule when only the trailing bytes lie in the inhibited view.
     use PpuInstruction as I;
     let (low, high) = ([0xA5u8; 0x100], [0xA5u8; 0x100]);
     let views = split_views(&low, &high, true);
-    let stores = [
+    // (instruction, EA, whether it stores), sorted by mnemonic.
+    let accesses = [
         (
-            I::Stw {
-                rs: 5,
-                ra: 3,
-                imm: 0,
-            },
-            SPLIT - 2,
-        ),
-        (
-            I::Sth {
-                rs: 5,
+            I::Lha {
+                rt: 5,
                 ra: 3,
                 imm: 0,
             },
             SPLIT - 1,
+            false,
+        ),
+        (
+            I::Lwz {
+                rt: 5,
+                ra: 3,
+                imm: 0,
+            },
+            SPLIT - 2,
+            false,
         ),
         (
             I::Std {
@@ -699,6 +662,7 @@ fn an_unaligned_store_that_runs_from_a_cacheable_view_into_an_inhibited_one_take
                 imm: 0,
             },
             SPLIT - 4,
+            true,
         ),
         (
             I::Stfd {
@@ -707,16 +671,37 @@ fn an_unaligned_store_that_runs_from_a_cacheable_view_into_an_inhibited_one_take
                 imm: 0,
             },
             SPLIT - 4,
+            true,
+        ),
+        (
+            I::Sth {
+                rs: 5,
+                ra: 3,
+                imm: 0,
+            },
+            SPLIT - 1,
+            true,
+        ),
+        (
+            I::Stw {
+                rs: 5,
+                ra: 3,
+                imm: 0,
+            },
+            SPLIT - 2,
+            true,
         ),
     ];
-    for (insn, ea) in stores {
-        let (v, _, effects) = run_at(insn, &views, ea);
+    for (insn, ea, store) in accesses {
+        let before = run_at(PpuInstruction::Nop, &views, ea).1;
+        let (v, s, effects) = run_at(insn, &views, ea);
         assert_eq!(
             v,
-            ExecuteVerdict::Fault(PpuFault::alignment(ea, true)),
+            ExecuteVerdict::Fault(PpuFault::alignment(ea, store)),
             "{insn:?}"
         );
         assert!(effects.is_empty(), "{insn:?}: {effects:?}");
+        assert_eq!(s.gpr.as_array(), before.gpr.as_array(), "{insn:?}");
     }
 }
 

@@ -339,13 +339,15 @@ fn a_fused_pair_whose_load_faults_faults_at_its_first_slot() {
 }
 
 #[test]
-fn a_load_multiple_that_faults_part_way_publishes_none_of_its_reads() {
+fn a_load_multiple_that_faults_part_way_publishes_its_read_only_in_the_faulting_batch() {
     // lmw r30,0(r5) with r5 = 252: the word at 252 loads and records a
-    // read, then the word at 256 lies past the one region.
+    // read, then the word at 256 lies past the one region. r30 keeps the
+    // word. Facts: `topic:hw.ppu_load_store.loads_before_fault`.
     let lmw_r30_r5: u32 = (46 << 26) | (30 << 21) | (5 << 16);
     let mut mem = GuestMemory::new(256);
     place(&mut mem, 0, addi_inc(3));
     place(&mut mem, 4, lmw_r30_r5);
+    place(&mut mem, 252, 0x1234_5678);
     let mut unit = PpuExecutionUnit::new(UnitId::new(0));
     unit.state_mut().set_gpr(5, 252);
     let ctx = ExecutionContext::new(&mem);
@@ -366,7 +368,7 @@ fn a_load_multiple_that_faults_part_way_publishes_none_of_its_reads() {
     let r = unit.run_until_yield(Budget::new(64), &ctx, &mut effects);
     assert_eq!(r.yield_reason, YieldReason::BudgetExhausted);
     assert_eq!(unit.state().pc, 4);
-    assert_eq!(unit.state().gpr[3], 1);
+    assert_eq!((unit.state().gpr[3], unit.state().gpr[30]), (1, 0));
     assert_eq!(reads_252(&effects), 0, "{effects:?}");
 
     let mut effects = Vec::new();
@@ -374,8 +376,11 @@ fn a_load_multiple_that_faults_part_way_publishes_none_of_its_reads() {
     assert_eq!(r.yield_reason, YieldReason::Fault);
     assert_eq!(r.fault, Some(FaultKind::Guest(FAULT_DATA_STORAGE | 0x4000)));
     assert_eq!(r.local_diagnostics.pc, Some(4));
-    assert_eq!(unit.state().gpr[30], 0, "lmw wrote no register");
-    assert!(effects.is_empty(), "{effects:?}");
+    assert_eq!(
+        (unit.state().gpr[30], unit.state().gpr[31]),
+        (0x1234_5678, 0)
+    );
+    assert_eq!((reads_252(&effects), effects.len()), (1, 1), "{effects:?}");
 }
 
 #[test]

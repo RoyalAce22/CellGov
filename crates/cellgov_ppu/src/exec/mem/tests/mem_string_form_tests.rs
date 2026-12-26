@@ -17,20 +17,23 @@ fn run(insn: PpuInstruction, n: u64) -> (ExecuteVerdict, PpuState, Vec<Effect>) 
 }
 
 /// [PPC-Book1 p:48 s:3.3.6] RA in the range, RA=0 included, is invalid for both; so is RB in the range, or RT=RA or RT=RB, for lswx.
-/// [CBE-Handbook p:254 s:9.5.9] The PPE takes an illegal-instruction interrupt for it.
+/// [CBE-Handbook p:254 s:9.5.9] The PPE takes an illegal-instruction interrupt for it, after it completes the loads up to the collision.
+/// Facts: `topic:hw.ppu_load_store.loads_before_fault`.
 #[test]
-fn a_load_string_with_an_address_register_in_range_faults_without_loading() {
-    let lswi = |rt, ra, nb| (PpuInstruction::Lswi { rt, ra, nb }, 0, "lswi");
-    let lswx = |rt, ra, rb, n| (PpuInstruction::Lswx { rt, ra, rb }, n, "lswx");
-    for (insn, n, name) in [
-        lswi(4, 5, 8),
-        lswi(30, 0, 12),
-        lswi(30, 5, 0),
-        lswx(4, 5, 6, 8),
-        lswx(4, 0, 5, 8),
-        lswx(31, 0, 7, 8),
-        lswx(4, 4, 6, 0),
-        lswx(4, 6, 4, 0),
+fn a_load_string_with_an_address_register_in_range_faults_after_loading_the_registers_ahead() {
+    // The last field is the registers from RT up, wrapping at r31 -> r0,
+    // that hold four loaded bytes.
+    let lswi = |rt, ra, nb, loaded| (PpuInstruction::Lswi { rt, ra, nb }, 0, "lswi", loaded);
+    let lswx = |rt, ra, rb, n, loaded| (PpuInstruction::Lswx { rt, ra, rb }, n, "lswx", loaded);
+    for (insn, n, name, loaded) in [
+        lswi(4, 5, 8, 1),
+        lswi(30, 0, 12, 2),
+        lswi(30, 5, 0, 7),
+        lswx(4, 5, 6, 8, 1),
+        lswx(4, 0, 5, 8, 1),
+        lswx(31, 0, 7, 8, 1),
+        lswx(4, 4, 6, 0, 0),
+        lswx(4, 6, 4, 0, 0),
     ] {
         let (v, s, effects) = run(insn, n);
         assert_eq!(
@@ -38,10 +41,15 @@ fn a_load_string_with_an_address_register_in_range_faults_without_loading() {
             ExecuteVerdict::Fault(PpuFault::illegal(name)),
             "{insn:?}"
         );
+        let (PpuInstruction::Lswi { rt, .. } | PpuInstruction::Lswx { rt, .. }) = insn else {
+            unreachable!()
+        };
         for r in 0..32 {
-            assert_eq!(s.gpr[r], 0x10 + r as u64, "{insn:?} r{r}");
+            let filled = (r + 32 - usize::from(rt)) % 32 < loaded;
+            let want = if filled { 0xAAAA_AAAA } else { 0x10 + r as u64 };
+            assert_eq!(s.gpr[r], want, "{insn:?} r{r}");
         }
-        assert!(effects.is_empty(), "{insn:?}: {effects:?}");
+        assert_eq!(effects.is_empty(), loaded == 0, "{insn:?}: {effects:?}");
     }
 }
 

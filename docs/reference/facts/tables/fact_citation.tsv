@@ -581,6 +581,15 @@ hw.ppu_interrupt.mediated_external_interrupt.1	[OFW-4.93 lv1 a:0x188C-0x18BC]
 hw.ppu_interrupt.mediated_external_interrupt.1	[OFW-4.93 lv1 a:0x18AC-0x18C0]
 hw.ppu_interrupt.mediated_external_interrupt.2	[OFW-4.93 lv1 a:0x1AF8-0x1B10]
 hw.ppu_interrupt.mediated_external_interrupt.3	[OFW-4.93 lv1 a:0x1B2C-0x1B40]
+hw.ppu_load_store.loads_before_fault.1	[CBE-Handbook p:254 s:9.5.9]
+hw.ppu_load_store.loads_before_fault.2	[PPC-Book2 p:16 s:2.1]
+hw.ppu_load_store.loads_before_fault.3	`ppu_invalid_load_kept_registers`
+hw.ppu_load_store.loads_before_fault.4	`ppu_invalid_load_kept_registers`
+hw.ppu_load_store.loads_before_fault.5	`ppu_invalid_load_kept_registers`
+hw.ppu_load_store.loads_before_fault.6	`ppu_invalid_load_kept_registers`
+hw.ppu_load_store.loads_before_fault.7	`ppu_invalid_load_kept_registers`
+hw.ppu_load_store.loads_before_fault.8	`ppu_invalid_load_kept_registers`
+hw.ppu_load_store.loads_before_fault.9	`ppu_invalid_load_kept_registers`
 hw.ppu_load_store.lswx.1	[PPC-Book1 p:48 s:3.3.6]
 hw.ppu_load_store.lswx.2	`ppu_reference_vectors`
 hw.ppu_load_store.lswx.3	`ppu_may_trap_lswx_n0_null`

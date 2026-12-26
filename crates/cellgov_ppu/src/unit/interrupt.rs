@@ -186,11 +186,14 @@ impl PpuExecutionUnit {
     /// vector, and yields at the interrupt boundary.
     ///
     /// The instruction is the first of its batch. The unit restores the
-    /// state at batch entry, so the instruction leaves no state. The
+    /// state at batch entry, so the instruction leaves no state. The one
+    /// exception is a load multiple or load string, which keeps the GPRs
+    /// that it loaded before the interrupt when `keep` is true. The
     /// reservation stays. The instruction's only effects are:
     /// - the page table reads and the R and C writes of its table searches;
     /// - the time base read of the boundary test;
-    /// - the fetch of the word at `pc`, when the fetch read it.
+    /// - the fetch of the word at `pc`, when the fetch read it;
+    /// - the reads of the GPRs that it keeps.
     ///
     /// The vector and the SRR1 cause bits depend on the fetched word. The
     /// step publishes that fetch, as a retired instruction does. A write
@@ -203,6 +206,7 @@ impl PpuExecutionUnit {
         effects: &mut Vec<Effect>,
         pc: u64,
         interrupt: &PpuInterrupt,
+        keep: bool,
     ) -> ExecutionStepResult {
         debug_assert_eq!(
             self.retirement_counter, entry.retired,
@@ -211,7 +215,7 @@ impl PpuExecutionUnit {
         // The boundary test ahead of the instruction read the time base,
         // and the read stays.
         let clock = (self.state.clock_read, self.state.tb);
-        self.rewind_batch(entry, effects);
+        self.rewind_to_fault(entry, effects, keep);
         (self.state.clock_read, self.state.tb) = clock;
         if interrupt.fetched_word() {
             self.note_fetch(pc);
@@ -254,8 +258,9 @@ impl PpuExecutionUnit {
     /// 3. a decrementer exception.
     ///
     /// A direct exception is an entry of the vector that CellGov's
-    /// hypervisor made already. A mediated exception beside it came after
-    /// that entry, so the thread takes the direct one first.
+    /// hypervisor already made. A mediated exception that exists at the
+    /// same time came after that entry, so the thread takes the direct
+    /// one first.
     ///
     /// A thread that waits for the decrementer does not wake at its
     /// deadline: CellGov's hypervisor owns that wait.
@@ -536,6 +541,10 @@ mod interrupt_hypervisor_spr_tests;
 #[cfg(test)]
 #[path = "tests/interrupt_batch_tests.rs"]
 mod interrupt_batch_tests;
+
+#[cfg(test)]
+#[path = "tests/interrupt_kept_loads_tests.rs"]
+mod interrupt_kept_loads_tests;
 
 #[cfg(test)]
 #[path = "tests/interrupt_boundary_tests.rs"]

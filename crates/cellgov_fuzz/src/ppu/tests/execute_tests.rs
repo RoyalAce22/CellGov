@@ -141,22 +141,49 @@ fn a_ppu_sequence_fetches_from_the_branch_target() {
 
 #[test]
 fn a_faulting_ppu_sequence_discards_prior_state() {
-    let li_r3_one = (14 << 26) | (3 << 21) | 1;
+    const WORD: u16 = 0x1234;
+    let li = |rt: u32, value: u16| (14 << 26) | (rt << 21) | u32::from(value);
     let lwz_r4_r5 = (32 << 26) | (4 << 21) | (5 << 16);
-    let initial = PpuState::new();
+    let lmw_r29 = |ra: u32| (46 << 26) | (29 << 21) | (ra << 16);
+    let lswi_r29_r30_8 = (31 << 26) | (29 << 21) | (30 << 16) | (8 << 11) | (597 << 1);
+    let lswx_r29_r30_r28 = (31 << 26) | (29 << 21) | (30 << 16) | (28 << 11) | (533 << 1);
+    let mut initial = PpuState::new();
+    initial.set_gpr(30, DATA_BASE);
+    initial.set_xer(8);
+    let mut memory = [0; DATA_LEN];
+    let at = (DATA_BASE - DATA_REGION_BASE) as usize;
+    memory[at..at + 4].copy_from_slice(&u32::from(WORD).to_be_bytes());
 
-    let run = run_sequence(&[li_r3_one, lwz_r4_r5], &initial, &[0; DATA_LEN]).unwrap();
+    // (faulting word, its illegal form or None for a memory fault, r29).
+    // [CBE-Handbook p:254 s:9.5.9] With RA in the range, the loads up to the collision complete before the interrupt.
+    for (word, illegal, r29) in [
+        (lwz_r4_r5, None, 0),
+        (lmw_r29(0), Some("lmw"), 0),
+        (lmw_r29(30), Some("lmw"), u64::from(WORD)),
+        (lswi_r29_r30_8, Some("lswi"), u64::from(WORD)),
+        (lswx_r29_r30_r28, Some("lswx"), u64::from(WORD)),
+    ] {
+        // r29 already holds the word when the load runs.
+        let words = [li(3, 1), li(29, WORD), word];
+        let run = run_sequence(&words, &initial, &memory).unwrap();
 
-    assert_eq!(run.decoded, 2);
-    assert_eq!(run.executed, 2);
-    assert_eq!(run.observed.observation.state.gpr[3], 0);
-    assert_eq!(run.observed.observation.state.pc, 0);
-    assert!(run.observed.observation.committed_effects.is_empty());
-    assert!(run.observed.observation.fault_discarded);
-    assert!(matches!(
-        run.observed.terminal_verdict,
-        Some(ExecuteVerdict::MemFault(_))
-    ));
+        let label = format!("{word:08x}");
+        assert_eq!(run.decoded, 3, "{label}");
+        assert_eq!(run.executed, 3, "{label}");
+        let mut expected = PpuArchitecturalState::capture(&initial);
+        expected.gpr[29] = r29;
+        let observation = &run.observed.observation;
+        assert_eq!(observation.state, expected, "{label}");
+        assert!(observation.committed_effects.is_empty(), "{label}");
+        assert!(observation.fault_discarded, "{label}");
+        match (illegal, run.observed.terminal_verdict) {
+            (None, Some(ExecuteVerdict::MemFault(_))) => {}
+            (Some(name), Some(ExecuteVerdict::Fault(fault))) => {
+                assert_eq!(fault, cellgov_ppu::exec::PpuFault::illegal(name), "{label}");
+            }
+            (_, verdict) => panic!("{label}: {verdict:?}"),
+        }
+    }
 }
 
 #[test]

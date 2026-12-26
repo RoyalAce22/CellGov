@@ -38,11 +38,43 @@ impl PpuExecutionUnit {
         diag
     }
 
-    /// Fault-discards-all: [`Self::rewind_batch`], then mark the unit
+    /// Fault-discards-all: [`Self::rewind_to_fault`], then mark the unit
     /// faulted.
-    fn discard_batch(&mut self, entry: &BatchEntry, effects: &mut Vec<Effect>) {
-        self.rewind_batch(entry, effects);
+    fn discard_batch(&mut self, entry: &BatchEntry, effects: &mut Vec<Effect>, keep: bool) {
+        self.rewind_to_fault(entry, effects, keep);
         self.status = UnitStatus::Faulted;
+    }
+
+    /// [`Self::rewind_batch`] for a batch whose first instruction faults.
+    ///
+    /// With `keep`, the faulting instruction keeps the GPRs that it wrote
+    /// and the reads that it published. The result is then the same at
+    /// every budget: a batch with a budget of 1 takes no snapshot to
+    /// restore.
+    pub(super) fn rewind_to_fault(
+        &mut self,
+        entry: &BatchEntry,
+        effects: &mut Vec<Effect>,
+        keep: bool,
+    ) {
+        if !keep {
+            return self.rewind_batch(entry, effects);
+        }
+        debug_assert_eq!(
+            self.retirement_counter, entry.retired,
+            "a retired instruction would keep its registers"
+        );
+        let gprs = *self.state.gpr.as_array();
+        let reads: Vec<Effect> = effects
+            .iter()
+            .filter(|e| matches!(e, Effect::SharedReadIntent { .. }))
+            .cloned()
+            .collect();
+        self.rewind_batch(entry, effects);
+        for (r, value) in gprs.into_iter().enumerate() {
+            self.state.set_gpr(r, value);
+        }
+        effects.extend(reads);
     }
 
     /// Restore the batch-entry state, drop staged stores, fetch runs and
@@ -71,15 +103,17 @@ impl PpuExecutionUnit {
 
     /// Roll the batch back and yield `fault` at `pc`, with the
     /// diagnostics of the fault site's registers before the rollback.
+    /// `keep` is as [`Self::rewind_to_fault`] takes it.
     pub(super) fn fault_yield(
         &mut self,
         entry: &BatchEntry,
         effects: &mut Vec<Effect>,
         pc: u64,
         fault: &PpuFault,
+        keep: bool,
     ) -> ExecutionStepResult {
         let diag = self.fault_diag(pc, fault);
-        self.discard_batch(entry, effects);
+        self.discard_batch(entry, effects, keep);
         ExecutionStepResult {
             yield_reason: YieldReason::Fault,
             consumed_cost: InstructionCost::ZERO,

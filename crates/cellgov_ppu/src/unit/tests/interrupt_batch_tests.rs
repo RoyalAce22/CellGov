@@ -194,6 +194,7 @@ fn interrupt_delivery_puts_back_the_batch_entry_state_and_drops_the_effects() {
             no_execute: false,
             protection: false,
         },
+        false,
     );
     assert_eq!(r.yield_reason, YieldReason::InterruptBoundary);
     assert_eq!(unit.state().gpr[4], 0xAAAA);

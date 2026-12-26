@@ -225,8 +225,7 @@ impl PpuExecutionUnit {
                     mem,
                     &attempt.insn,
                     regions,
-                    effects,
-                    marks,
+                    attempt.stores_before,
                     (miss.addr, access, attempt.step_pc),
                 )
             }
@@ -248,14 +247,13 @@ impl PpuExecutionUnit {
         match step {
             MissStep::Stop(_) => {}
             // The instruction runs again: in the next batch after
-            // `EndBatch`, or at once after `Rerun`. That run logs its
-            // reads, so a miss logs them once, as a hit of the cache does.
-            MissStep::EndBatch | MissStep::Rerun => self.retract_missed_attempt(
-                mem,
-                attempt.step_pc,
-                attempt.reads_before,
-                attempt.witnesses,
-            ),
+            // `EndBatch`, or at once after `Rerun`. That run publishes and
+            // logs its reads, so a miss does each once, as a hit of the
+            // cache does.
+            MissStep::EndBatch | MissStep::Rerun => {
+                effects.truncate(attempt.effects_before);
+                self.retract_missed_attempt(mem, attempt);
+            }
         }
         step
     }
@@ -292,8 +290,8 @@ impl PpuExecutionUnit {
     /// What a translating thread's access at `ea` that no view held does
     /// next: translate it and run again, end the batch, or stop.
     ///
-    /// The step truncates `effects` and the buffered stores to their
-    /// lengths at the start of the attempt. It then refills the cache
+    /// The step truncates the buffered stores to `stores_before`, their
+    /// length at the start of the attempt. It then refills the cache
     /// when the cache holds no translation of `ea`. A rerun finds
     /// `regions` rebuilt from the new translations, with the view of a
     /// word that answers the access ([`Self::unbacked_step`]). `pc` is the
@@ -304,11 +302,9 @@ impl PpuExecutionUnit {
         mem: &'m cellgov_mem::GuestMemory,
         insn: &instruction::PpuInstruction,
         regions: &mut RegionTable<'m>,
-        effects: &mut Vec<Effect>,
-        (effects_before, stores_before): (usize, usize),
+        stores_before: usize,
         (ea, access, pc): (u64, Access, u64),
     ) -> MissStep {
-        effects.truncate(effects_before);
         self.store_buf.truncate(stores_before);
         let refilled = if self.translations.lookup(access, ea).is_some() {
             None
@@ -396,18 +392,14 @@ impl PpuExecutionUnit {
 
     /// Takes back what an attempt whose access missed in the translation
     /// cache did before the instruction runs again: its break skip, its
-    /// provisional reads and its reservation witnesses.
+    /// provisional reads, its reservation witnesses and the GPRs that it
+    /// loaded.
     #[inline]
-    fn retract_missed_attempt(
-        &mut self,
-        mem: &cellgov_mem::GuestMemory,
-        step_pc: u64,
-        reads_before: u64,
-        witnesses: Option<(u64, u64)>,
-    ) {
-        self.hand_back_break_skip(step_pc);
-        mem.rewind_provisional_reads(reads_before);
-        self.restore_witnesses(witnesses);
+    fn retract_missed_attempt(&mut self, mem: &cellgov_mem::GuestMemory, attempt: &Attempt) {
+        self.hand_back_break_skip(attempt.step_pc);
+        mem.rewind_provisional_reads(attempt.reads_before);
+        self.restore_witnesses(attempt.witnesses);
+        self.restore_loaded_gprs(attempt);
     }
 }
 

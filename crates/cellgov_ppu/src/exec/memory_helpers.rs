@@ -61,7 +61,9 @@ fn load_slice<'v, 'a>(
 ///
 /// - a load the store buffer forwards whole, which observes this
 ///   unit's own uncommitted store instead of committed memory;
-/// - a load that faults, since a fault discards the whole step.
+/// - a load that faults, since a fault discards the whole step. The
+///   one exception is a load multiple or load string: its step keeps
+///   the reads ahead of the fault.
 ///
 /// Every other load records its whole range, the overlaid bytes
 /// included, at the real addresses its views give. The read intent

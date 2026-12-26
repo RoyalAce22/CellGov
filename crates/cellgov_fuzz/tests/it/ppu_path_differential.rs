@@ -193,18 +193,51 @@ fn a_conditional_store_retires_the_seeded_reservation_on_every_path() {
 
 #[test]
 fn a_later_fault_keeps_the_instructions_before_it_on_every_path() {
-    let li_r3_one = li(3, 1);
     let lwz_r4_unmapped = lwz(4, 6, 0);
+    let lmw_r29_r7 = (46 << 26) | (29 << 21) | (7 << 16);
+    let lmw_r29_r30 = (46 << 26) | (29 << 21) | (30 << 16);
+    let lswi_r29_r30_8 = (31 << 26) | (29 << 21) | (30 << 16) | (8 << 11) | (597 << 1);
+    let lswx_r29_r30_r28 = (31 << 26) | (29 << 21) | (30 << 16) | (28 << 11) | (533 << 1);
     let mut state = PpuState::new();
     state.set_gpr(6, 0x2000_0000);
+    state.set_gpr(7, DATA_BASE + 60);
+    state.set_gpr(29, 0xA9A9);
+    state.set_gpr(30, DATA_BASE);
+    state.set_xer(8);
+    let mut data = [0; 64];
+    data[..4].copy_from_slice(&0x1234_5678u32.to_be_bytes());
+    data[60..].copy_from_slice(&0x1234_5679u32.to_be_bytes());
 
-    let runs = run_all_paths(&[li_r3_one, lwz_r4_unmapped], &state, &[0; 64])
-        .expect("fault case must run");
+    // (faulting word, r29 after the fault). The words for r30 and r31 of
+    // the first `lmw` lie past the data.
+    // [CBE-Handbook p:254 s:9.5.9] With RA in the range, the loads up to the collision complete before the interrupt.
+    // Facts: `topic:hw.ppu_load_store.loads_before_fault`.
+    for (word, r29) in [
+        (lwz_r4_unmapped, 0xA9A9),
+        (lmw_r29_r7, 0x1234_5679),
+        (lmw_r29_r30, 0x1234_5678),
+        (lswi_r29_r30_8, 0x1234_5678),
+        (lswx_r29_r30_r28, 0x1234_5678),
+    ] {
+        // The word after the fault leaves the faulting batch a budget of 2,
+        // so the unit restores a snapshot.
+        let words = [li(3, 1), word, li(3, 2)];
+        let runs = run_all_paths(&words, &state, &data).expect("fault case must run");
 
-    assert!(first_path_divergence(&runs).is_none(), "{runs:#?}");
-    assert!(runs.iter().all(|run| run.observation.state.gpr[3] == 1));
-    assert!(runs.iter().all(|run| run.observation.state.pc == 4));
-    assert!(runs.iter().all(|run| run.observation.fault_discarded));
+        assert!(first_path_divergence(&runs).is_none(), "{runs:#?}");
+        assert_eq!(runs.len(), 4, "{word:08x}");
+        for run in &runs {
+            let label = format!("{word:08x} on {:?}", run.path);
+            let observed = &run.observation.state;
+            assert_eq!(
+                (observed.gpr[3], observed.gpr[29], observed.gpr[30]),
+                (1, r29, DATA_BASE),
+                "{label}"
+            );
+            assert_eq!(observed.pc, 4, "{label}");
+            assert!(run.observation.fault_discarded, "{label}");
+        }
+    }
 }
 
 #[test]

@@ -7,7 +7,7 @@ use std::cell::Cell;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_mem::RegionView;
-use cellgov_ppu::exec::{execute, ExecuteVerdict};
+use cellgov_ppu::exec::{execute, gprs_kept_at_fault, ExecuteVerdict};
 use cellgov_ppu::instruction::fuzz::{PpuMetamorphicRelation, PpuOutcomeClass};
 use cellgov_ppu::instruction::PpuInstruction;
 use cellgov_ppu::observation::{
@@ -369,9 +369,16 @@ pub(super) fn run_sequence_tracked(
         match verdict {
             ExecuteVerdict::Continue => state.pc = state.pc.wrapping_add(4),
             ExecuteVerdict::Branch => {}
-            ExecuteVerdict::Fault(_)
+            verdict @ (ExecuteVerdict::Fault(_)
             | ExecuteVerdict::MemFault(_)
-            | ExecuteVerdict::StoreFault(_) => {
+            | ExecuteVerdict::StoreFault(_)) => {
+                // The fault discards the GPR writes of the instructions
+                // before it, and keeps the loads of the one that faults.
+                let mut gprs = *initial.gpr.as_array();
+                for r in gprs_kept_at_fault(&instruction, &state, &verdict) {
+                    gprs[r] = state.gpr[r];
+                }
+                state.set_gpr_all(gprs);
                 break;
             }
             ExecuteVerdict::Syscall { .. } | ExecuteVerdict::BufferFull => break,
