@@ -458,6 +458,7 @@ topic:lv1.memory.gameos_region_counter_at_boot	The GameOS region counter at boot
 topic:lv1.memory.invalidate_worker	The invalidate worker
 topic:lv1.memory.page_table_of_an_address_space	The page table of an address space
 topic:lv1.memory.region_function	The region function
+topic:lv1.memory.region_lookup_of_write_htab_entry	The region lookup of write_htab_entry and its place in the order of the checks
 topic:lv1.memory.region_teardown	The region teardown
 topic:lv1.memory.selection_of_an_address_space	The selection of an address space
 topic:lv1.memory.size_exponent_of_a_region	The size exponent of a region

@@ -8,7 +8,6 @@ use cellgov_mem::lanes::{contribution, LaneIndex};
 use cellgov_ps3_abi::hw::ppu_mmu::{PTE_N, PTE_PP};
 use cellgov_ps3_abi::lv1::call::DESTRUCT_LOGICAL_SPE;
 use cellgov_ps3_abi::lv1::page_table::PTE_M;
-use cellgov_ps3_abi::lv1::spe::WRITE_HTAB_DEAD_SPE_REGION_R3;
 use cellgov_time::GuestTicks;
 
 /// The area of the 4.93 kernel's boot SPE, from the capture
@@ -89,7 +88,7 @@ fn a_construct_after_a_destroy_gets_the_page_after_the_destroyed_spes_page() {
 }
 
 #[test]
-fn a_page_in_a_destroyed_spes_shadow_page_or_area_gets_the_dead_region_r3() {
+fn a_page_in_a_destroyed_spes_shadow_page_or_area_lies_in_a_dead_region() {
     let mut spes = SpeState::default();
     spes.apply(SpeChange::Constructed(boot()));
     spes.apply(SpeChange::Constructed(second()));
@@ -107,11 +106,10 @@ fn a_page_in_a_destroyed_spes_shadow_page_or_area_gets_the_dead_region_r3() {
     for (address, shift, doubleword1) in cases {
         assert_eq!(
             region_page("4.93", &spes, address, shift, doubleword1),
-            Some(SpeRegionPage::Lv1(WRITE_HTAB_DEAD_SPE_REGION_R3)),
+            Some(SpeRegionPage::Dead),
             "{address:#x} shift {shift}"
         );
     }
-    assert_eq!(WRITE_HTAB_DEAD_SPE_REGION_R3, 0x0000_0000_FFFF_FFFB);
     assert_eq!(
         region_page("4.93", &spes, second().shadow, 12, d1(second().shadow)),
         Some(SpeRegionPage::Shadow(second().shadow_real))

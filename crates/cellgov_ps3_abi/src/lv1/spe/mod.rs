@@ -235,12 +235,14 @@ pub const WRITE_HTAB_SHADOW_WRITABLE_R3: u64 = zero_extended(LV1_ACCESS_VIOLATIO
 /// `LV1_ACCESS_VIOLATION` (-5), zero-extended
 /// [OFW-4.93 lv1 a:0x2ED55C-0x2ED574] [OFW-4.93 lv1 a:0x2ED5FC-0x2ED604].
 ///
-/// The region lookup runs before the translation checks the page's size
-/// and the read only flag. So this r3 holds for each flag, and for each
-/// page size that passes the writer's large page checks.
+/// The region lookup runs before the duplicate search, and before the
+/// translation checks the page's size and the read only flag. So this r3
+/// holds for a duplicate entry, for each flag, and for each page size that
+/// passes the large page checks, which run before the lookup.
 ///
 /// Facts: `topic:lv1.spe.a_dead_spe_region`, `topic:lv1.spe.type_0_teardown`,
-/// `topic:lv1.memory.region_teardown`.
+/// `topic:lv1.memory.region_teardown`,
+/// `topic:lv1.memory.region_lookup_of_write_htab_entry`.
 pub const WRITE_HTAB_DEAD_SPE_REGION_R3: u64 = zero_extended(LV1_ACCESS_VIOLATION);
 
 /// The handler of hypercall 78 in one firmware's lv1.

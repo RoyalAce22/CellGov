@@ -3576,6 +3576,12 @@ lv1.memory.read_htab_entries.tail_outputs	4.93	lv1	none	disasm	stated	none	The 4
 lv1.memory.region_function.1	4.93	lv1	0x2cec88-0x2cec94	disasm	current	none	The fixed path of the region function inserts a region at address 0.
 lv1.memory.region_function.2	4.93	lv1	0x2cede4-0x2cedec	disasm	current	none	The region function never gives an address that a region of the partition holds.
 lv1.memory.region_function_minimum_exponent	4.93	lv1	0x2ced34-0x2ced3c	disasm	current	none	The region function uses exponent 12 for a size of at most 0xFFF bytes.
+lv1.memory.region_lookup_of_write_htab_entry.1	4.93	lv1	0x2d36f0-0x2d3714	disasm	current	none	For a valid entry, the worker of `write_htab_entry` calls the region lookup at 0x2D2510 with the logical partition address of the page.
+lv1.memory.region_lookup_of_write_htab_entry.2	4.93	lv1	0x2d3718-0x2d3720	disasm	current	none	When the region lookup gives no region, the worker returns the lookup's code and does not call the writer.
+lv1.memory.region_lookup_of_write_htab_entry.3	4.93	lv1	0x2d3830	disasm	current	none	The worker calls the writer at 0x2D2EC8 after the region lookup.
+lv1.memory.region_lookup_of_write_htab_entry.4	4.93	lv1	0x2d262c-0x2d2638	disasm	current	none	The region lookup gives the code 0x997997D2B58E3C01 when no region of the partition holds the address.
+lv1.memory.region_lookup_of_write_htab_entry.5	4.93	lv1	0x2d25b0-0x2d25c4	disasm	current	none	The region lookup gives the code 0x997997D2B58E3C01 when the offset of the address in the region is not below the size of the region.
+lv1.memory.region_lookup_of_write_htab_entry.6	4.93	lv1	0x2d2f20-0x2d30c4	disasm	current	none	The writer searches for a duplicate entry before it calls the page method of the region.
 lv1.memory.region_teardown.1	4.93	lv1	0x2d06fc-0x2d0710	disasm	current	none	The teardown of a logical SPE clears the region that a region map holds at the SPE's area and shadow addresses.
 lv1.memory.region_teardown.2	4.93	lv1	0x2d06fc-0x2d0710	disasm	current	none	The map entry of each of those addresses stays after the teardown.
 lv1.memory.select_virtual_address_space.caller_ppe_object	4.93	lv1	0x2eb26c	disasm	current	none	Selection updates the PPE object named by the caller thread context.
@@ -4372,11 +4378,11 @@ lv1.spe.4_93_kernel_s_calls_of_construct_logical_spe.5	none	none	none	capture	cu
 lv1.spe.4_93_kernel_s_calls_of_construct_logical_spe.6	none	none	none	capture	current	none	On the console, each type 0 call got four ids in a row: the SPE's and its three outlets'.
 lv1.spe.a_dead_spe_region.1	4.93	lv1	0x2ff310	disasm	current	none	The teardown of each region of a type 1 SPE calls the function at 0x2D0778.
 lv1.spe.a_dead_spe_region.10	4.93	lv1	0x2ed55c-0x2ed574	disasm	current	none	The handler gives `WRITE_HTAB_DEAD_SPE_REGION_R3` for the code 0x997997D2B58E3C01.
-lv1.spe.a_dead_spe_region.11	4.93	lv1	0x2d36ec	disasm	current	none	The writer's large page checks run before the region lookup.
+lv1.spe.a_dead_spe_region.11	4.93	lv1	0x2d36ec	disasm	current	none	The large page checks of the worker of `write_htab_entry` run before the region lookup.
 lv1.spe.a_dead_spe_region.2	4.93	lv1	0x2d07a0-0x2d07d0	disasm	current	none	The function at 0x2D0778 kills a live region with the function at 0x2D066C.
 lv1.spe.a_dead_spe_region.3	4.93	lv1	0x2d06c4	disasm	current	none	The function at 0x2D066C sets the dead byte at +164 to 1.
 lv1.spe.a_dead_spe_region.4	4.93	lv1	0x2d068c-0x2d0694	disasm	current	none	The function at 0x2D066C does not kill a region whose dead byte is already 1.
-lv1.spe.a_dead_spe_region.5	4.93	lv1	0x2d25a4-0x2d25ac	disasm	current	none	The writer's region lookup returns the code 0x997997D2B58E3C01 for a cached entry that holds no region.
+lv1.spe.a_dead_spe_region.5	4.93	lv1	0x2d25a4-0x2d25ac	disasm	current	none	The region lookup of `write_htab_entry` returns the code 0x997997D2B58E3C01 for a cached entry that holds no region.
 lv1.spe.a_dead_spe_region.6	4.93	lv1	0x2ce614-0x2ce62c	disasm	current	none	The map read returns 0 for a map entry that holds no region or a dead region, and the lookup then returns the same code.
 lv1.spe.a_dead_spe_region.7	4.93	lv1	0x2ff78c-0x2ff7b8	disasm	current	none	The translation of each region class calls the live check first, and returns the same code for a dead region.
 lv1.spe.a_dead_spe_region.8	4.93	lv1	0x2ff384-0x2ff38c	disasm	current	none	The live check returns the byte at +164 xor 1.

@@ -121,7 +121,14 @@ pub const fn read_htab_low_halfwords(doubleword1: [u64; READ_HTAB_ENTRY_COUNT as
 /// 4. doubleword 0 in r5, [`WRITE_HTAB_DOUBLEWORD0_R3`];
 /// 5. the large page size, [`WRITE_HTAB_PAGE_SIZE_R3`] and
 ///    [`WRITE_HTAB_ALIGNMENT_R3`];
-/// 6. a duplicate entry, [`WRITE_HTAB_DUPLICATE_R3`].
+/// 6. for a valid entry, the lookup of the live memory region that holds
+///    the page; see [`super::spe::WRITE_HTAB_DEAD_SPE_REGION_R3`];
+/// 7. for a valid entry, a duplicate entry, [`WRITE_HTAB_DUPLICATE_R3`];
+/// 8. for a valid entry, the page method of the region, whose r3 belongs
+///    to the kind of region, such as [`WRITE_HTAB_TABLE_PAGE_SIZE_R3`].
+///
+/// Facts: `topic:lv1.memory.checks_of_write_htab_entry`,
+/// `topic:lv1.memory.region_lookup_of_write_htab_entry`.
 pub const WRITE_HTAB_INDEX_R3: u64 = 0x0000_0002_FFFF_FFEF;
 
 /// The r3 of `write_htab_entry` for a doubleword 1 that it refuses: -17,

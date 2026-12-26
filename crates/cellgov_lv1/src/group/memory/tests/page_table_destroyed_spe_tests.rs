@@ -70,9 +70,16 @@ fn destroyed_boot_spe() -> SpeState {
     spes
 }
 
-fn write(d0: u64, d1: u64) -> HypercallDisposition {
-    let storage =
+/// The answer to a write of `d0` and `d1` at [`KERNEL_INDEX`], with
+/// `other` as doubleword 0 of another entry of the same group.
+fn write(d0: u64, d1: u64, other: u64) -> HypercallDisposition {
+    let mut storage =
         GuestMemory::from_regions(vec![page_table_storage(), shadow_storage()]).expect("storage");
+    let at = entry_address(PAGE_TABLE_STORAGE_BASE, KERNEL_INDEX + 2);
+    let range = ByteRange::new(GuestAddr::new(at), 8).expect("range");
+    storage
+        .apply_commit(range, &other.to_be_bytes())
+        .expect("commit");
     write_entry(
         &request(d0, d1),
         Some("4.93"),
@@ -86,18 +93,24 @@ fn write(d0: u64, d1: u64) -> HypercallDisposition {
 
 #[test]
 fn entries_for_a_destroyed_spes_shadow_page_or_area_get_the_dead_region_r3() {
+    // An entry equal to the other entry of its group is a duplicate, and
+    // lv1's region lookup answers before the duplicate search
+    // [OFW-4.93 lv1 a:0x2D3704-0x2D3720].
     let cases = [
-        (KERNEL_D0, SHADOW | PTE_M | PTE_N | PTE_PP),
-        (KERNEL_D0, SHADOW | PTE_M | PTE_N | 0b10),
-        (KERNEL_D0, AREA | PTE_M | PTE_PP),
-        (KERNEL_D0 | PTE_L, AREA | PTE_M | 0b10),
+        (KERNEL_D0, SHADOW | PTE_M | PTE_N | PTE_PP, 0),
+        (KERNEL_D0, SHADOW | PTE_M | PTE_N | PTE_PP, KERNEL_D0),
+        (KERNEL_D0, SHADOW | PTE_M | PTE_N | 0b10, 0),
+        (KERNEL_D0, AREA | PTE_M | PTE_PP, 0),
+        (KERNEL_D0, AREA | PTE_M | PTE_PP, KERNEL_D0),
+        (KERNEL_D0 | PTE_L, AREA | PTE_M | 0b10, 0),
     ];
-    assert_eq!(cases.len(), 4);
-    for (d0, d1) in cases {
+    assert_eq!(cases.len(), 6);
+    assert_eq!(WRITE_HTAB_DEAD_SPE_REGION_R3, 0x0000_0000_FFFF_FFFB);
+    for (d0, d1, other) in cases {
         assert_eq!(
-            write(d0, d1),
+            write(d0, d1, other),
             lv1_answer(WRITE_HTAB_DEAD_SPE_REGION_R3),
-            "d0 {d0:#x} d1 {d1:#x}"
+            "d0 {d0:#x} d1 {d1:#x} other {other:#x}"
         );
     }
 }

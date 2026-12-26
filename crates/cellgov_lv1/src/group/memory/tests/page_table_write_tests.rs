@@ -148,8 +148,12 @@ fn each_failed_check_answers_its_marked_r3_in_lv1_order() {
         (0, D0 | PTE_L, 0x0010_3000, WRITE_HTAB_PAGE_SIZE_R3),
         (0, D0 | PTE_L, 0x0001_8000, WRITE_HTAB_ALIGNMENT_R3),
         (0, D0 | PTE_L, 0x0018_1000, WRITE_HTAB_ALIGNMENT_R3),
+        // No region holds these two pages, and lv1 looks up the region
+        // after the large page checks [OFW-4.93 lv1 a:0x2D36EC].
+        (0, D0 | PTE_L, 0x7FF0_3000, WRITE_HTAB_PAGE_SIZE_R3),
+        (0, D0 | PTE_L, 0x7FF0_8000, WRITE_HTAB_ALIGNMENT_R3),
     ];
-    assert_eq!(cases.len(), 11);
+    assert_eq!(cases.len(), 13);
     for (index, d0, d1, r3) in cases {
         assert_eq!(
             write(d0, d1, index, &storage()),
@@ -226,22 +230,30 @@ fn an_invalid_entry_maps_no_page_and_stores_real_page_0() {
 }
 
 #[test]
-fn a_valid_entry_whose_page_cellgov_does_not_hold_refuses() {
+fn a_valid_entry_whose_page_cellgov_does_not_hold_refuses_unless_it_duplicates_in_a_region() {
     let rm_size = memory::real_mode_size("4.93").expect("4.93 real mode size");
     assert!(rm_size > REAL_MODE_HELD);
+    let outside = "a valid entry whose page lies outside the partition's real mode region";
+    let no_storage = "a valid entry whose page CellGov holds no storage for";
+    let duplicate = || with_entry(storage(), 1, D0);
     let cases = [
-        (
-            rm_size,
-            "a valid entry whose page lies outside the partition's real mode region",
-        ),
-        (
-            REAL_MODE_HELD,
-            "a valid entry whose page CellGov holds no storage for",
-        ),
+        (REAL_MODE_HELD, storage(), Some(no_storage)),
+        (REAL_MODE_HELD, duplicate(), None),
+        (rm_size - 0x1000, duplicate(), None),
+        (rm_size, storage(), Some(outside)),
+        (rm_size, duplicate(), Some(outside)),
     ];
-    for (address, what) in cases {
-        let d = write(D0, address, 0, &storage());
-        assert_eq!(refusal_what(&d), Some(what), "address {address:#x}");
+    assert_eq!(cases.len(), 5);
+    for (address, storage, refusal) in cases {
+        let d = write(D0, address, 0, &storage);
+        assert_eq!(refusal_what(&d), refusal, "address {address:#x}");
+        if refusal.is_none() {
+            assert_eq!(
+                d,
+                lv1_answer(WRITE_HTAB_DUPLICATE_R3),
+                "address {address:#x}"
+            );
+        }
     }
 }
 

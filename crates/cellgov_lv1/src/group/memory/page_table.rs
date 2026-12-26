@@ -30,6 +30,7 @@ use cellgov_ps3_abi::lv1::page_table::{
     WRITE_HTAB_DOUBLEWORD1_RESERVED, WRITE_HTAB_DUPLICATE_R3, WRITE_HTAB_INDEX_R3,
     WRITE_HTAB_PAGE_SIZE_R3, WRITE_HTAB_TABLE_PAGE_SIZE_R3, WRITE_HTAB_TABLE_WRITABLE_R3,
 };
+use cellgov_ps3_abi::lv1::spe::WRITE_HTAB_DEAD_SPE_REGION_R3;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::address_space::{AddressSpace, AddressSpaceChange, AddressSpaceState};
@@ -466,11 +467,37 @@ fn duplicate(
 /// Why a valid entry gets no real page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NoRealPage {
-    /// lv1's translation of the page's region refuses the entry with this
-    /// r3.
+    /// lv1's region lookup or page method refuses the entry with this r3.
     Lv1(u64),
     /// CellGov refuses the entry for this reason.
     Refused(&'static str),
+}
+
+impl NoRealPage {
+    /// The disposition of `request`: lv1's r3 with r4 to r10 cleared, or
+    /// the refusal.
+    fn disposition(self, request: &HypercallRequest) -> HypercallDisposition {
+        match self {
+            Self::Lv1(r3) => lv1_answer(r3),
+            Self::Refused(what) => refuse(request, what),
+        }
+    }
+}
+
+/// What lv1's region lookup finds for the page of a valid entry.
+///
+/// lv1 looks up the region before the duplicate search, and calls the
+/// region's page method after the search.
+///
+/// Facts: `topic:lv1.memory.region_lookup_of_write_htab_entry`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RegionPage {
+    /// A live region holds the page. The result is the page method's
+    /// answer, or CellGov's refusal of the page.
+    Held(Result<u64, NoRealPage>),
+    /// No live region that CellGov models holds the page. The entry gets
+    /// this answer before the duplicate search.
+    Unheld(NoRealPage),
 }
 
 /// The partition's regions that a valid entry's page can lie in.
@@ -485,7 +512,8 @@ struct Regions<'a> {
     real_mode_size: fn(&str) -> Option<u64>,
 }
 
-/// The real address of `page`, or why the entry gets none.
+/// The region that holds `page`, with the page's real address or why the
+/// entry gets none.
 ///
 /// lv1 maps the page in the partition's memory region that holds its
 /// logical partition address. CellGov models six kinds of region:
@@ -500,6 +528,12 @@ struct Regions<'a> {
 /// - the real mode region of `firmware`, which CellGov holds at real
 ///   address 0 below the page table storage, so the real address is the
 ///   logical partition address.
+///
+/// The answer is [`RegionPage::Unheld`] in these cases:
+/// - the page lies in a region of a destroyed SPE, for which lv1 answers
+///   [`WRITE_HTAB_DEAD_SPE_REGION_R3`];
+/// - the page lies in no region that CellGov models. CellGov refuses the
+///   entry, because it does not know whether an lv1 region holds the page.
 ///
 /// CellGov holds no storage for these pages:
 /// - a page of an MMIO mapping, which lies in a device's MMIO;
@@ -520,7 +554,7 @@ fn real_page(
     storage: &GuestMemory,
     page: Page,
     doubleword1: u64,
-) -> Result<u64, NoRealPage> {
+) -> RegionPage {
     let size = 1u64 << page.shift;
     let end = page.address.checked_add(size);
     let in_mapping = table_mapping_page(regions.spaces, page, doubleword1);
@@ -542,33 +576,43 @@ fn real_page(
     if mmio.is_some()
         && (in_mapping.is_some() || spe.is_some() || allocated.is_some() || gpu.is_some())
     {
-        return Err(NoRealPage::Refused(
+        return RegionPage::Held(Err(NoRealPage::Refused(
             "a valid entry whose page lies in an MMIO mapping and in another region",
-        ));
+        )));
     }
     let real = if let Some(answer) = in_mapping {
-        answer?
+        answer
     } else if let Some(answer) = spe {
-        let real = spe_real(answer)?;
-        if matches!(answer, SpeRegionPage::Area(_)) {
-            return Ok(real);
+        match answer {
+            SpeRegionPage::Shadow(real) => Ok(real),
+            SpeRegionPage::Area(real) => return RegionPage::Held(Ok(real)),
+            SpeRegionPage::Dead => {
+                return RegionPage::Unheld(NoRealPage::Lv1(WRITE_HTAB_DEAD_SPE_REGION_R3))
+            }
+            SpeRegionPage::Lv1(r3) => Err(NoRealPage::Lv1(r3)),
+            SpeRegionPage::Refused(what) => Err(NoRealPage::Refused(what)),
         }
-        real
     } else if let Some(answer) = allocated {
-        allocated_real(answer)?
+        allocated_real(answer)
     } else if let Some(answer) = mmio {
-        return mmio_real(answer);
+        return RegionPage::Held(mmio_real(answer));
     } else if let Some(answer) = gpu {
-        return gpu_real(answer);
+        return RegionPage::Held(gpu_real(answer));
     } else {
-        real_mode_page(regions.real_mode_size, firmware, page.address, end)?
+        match real_mode_page(regions.real_mode_size, firmware, page.address, end) {
+            RegionPage::Held(real) => real,
+            unheld => return unheld,
+        }
     };
-    if !storage.holds(real, size) || real > STORED_MEMORY_LIMIT {
-        return Err(NoRealPage::Refused(
-            "a valid entry whose page CellGov holds no storage for",
-        ));
-    }
-    Ok(real)
+    RegionPage::Held(real.and_then(|real| {
+        if storage.holds(real, size) && real <= STORED_MEMORY_LIMIT {
+            Ok(real)
+        } else {
+            Err(NoRealPage::Refused(
+                "a valid entry whose page CellGov holds no storage for",
+            ))
+        }
+    }))
 }
 
 /// The real address of a page in the mapping that [`map_table`] made of a
@@ -599,16 +643,6 @@ fn table_mapping_page(
             "a valid entry whose page lies in the mapping of a page table with no storage",
         ))
     })
-}
-
-/// The real address of a page in a region of a logical SPE, or why the
-/// entry gets none.
-fn spe_real(answer: SpeRegionPage) -> Result<u64, NoRealPage> {
-    match answer {
-        SpeRegionPage::Shadow(real) | SpeRegionPage::Area(real) => Ok(real),
-        SpeRegionPage::Lv1(r3) => Err(NoRealPage::Lv1(r3)),
-        SpeRegionPage::Refused(what) => Err(NoRealPage::Refused(what)),
-    }
 }
 
 /// The real address of a page in an allocated region, or why the entry
@@ -643,26 +677,33 @@ fn gpu_real(answer: GpuRegionPage) -> Result<u64, NoRealPage> {
     }
 }
 
-/// The real address of a page at the logical partition address `address`
-/// that ends at `end` in the real mode region, or the refusal.
+/// The answer for a page at the logical partition address `address` that
+/// ends at `end`, and that lies in no other region that CellGov models.
+///
+/// lv1 finds the region by the page's start address alone, so the region
+/// holds a page that ends past it.
 fn real_mode_page(
     real_mode_size: fn(&str) -> Option<u64>,
     firmware: &str,
     address: u64,
     end: Option<u64>,
-) -> Result<u64, NoRealPage> {
+) -> RegionPage {
     let Some(rm_size) = real_mode_size(firmware) else {
-        return Err(NoRealPage::Refused(
+        return RegionPage::Unheld(NoRealPage::Refused(
             "a valid entry at a firmware whose real mode size no source gives",
         ));
     };
-    let limit = rm_size.min(PAGE_TABLE_STORAGE_BASE);
-    if end.is_none_or(|end| end > limit) {
-        return Err(NoRealPage::Refused(
-            "a valid entry whose page lies outside the partition's real mode region",
-        ));
+    let outside = NoRealPage::Refused(
+        "a valid entry whose page lies outside the partition's real mode region",
+    );
+    if address >= rm_size {
+        return RegionPage::Unheld(outside);
     }
-    Ok(address)
+    let limit = rm_size.min(PAGE_TABLE_STORAGE_BASE);
+    RegionPage::Held(match end {
+        Some(end) if end <= limit => Ok(address),
+        _ => Err(outside),
+    })
 }
 
 /// [`write_entry_with`] at the real mode size of `firmware`, for a
@@ -702,8 +743,9 @@ pub(crate) fn write_entry(
 /// A call that fails one of lv1's checks gets lv1's own r3, with r4 to
 /// r10 cleared. See [`WRITE_HTAB_INDEX_R3`] for the checks and their
 /// order. lv1 checks the address space first, and CellGov answers it
-/// only as [`named_space`] allows. lv1 translates the page of a valid
-/// entry after the duplicate search, for these regions:
+/// only as [`named_space`] allows. lv1 looks up the region of a valid
+/// entry's page before the duplicate search, and translates the page
+/// after it, for these regions:
 /// - the mapping of a page table; see [`WRITE_HTAB_TABLE_PAGE_SIZE_R3`]
 ///   and [`WRITE_HTAB_TABLE_WRITABLE_R3`];
 /// - a shadow page of a logical SPE in `spes`; see
@@ -722,6 +764,7 @@ pub(crate) fn write_entry(
 ///
 /// The call is a refusal in these cases:
 /// - [`named_space`] refuses it;
+/// - a valid entry maps a page that lies in no region that CellGov models;
 /// - a valid entry that duplicates no entry in its group maps a page that
 ///   [`real_page`] refuses;
 /// - no storage holds the entry, or a doubleword 0 that the duplicate
@@ -754,10 +797,13 @@ fn write_entry_with(
     if valid(doubleword0) {
         // named_space refuses a call with no firmware version.
         let firmware = firmware.unwrap_or_default();
-        // lv1 searches the group before it translates the page
-        // [OFW-4.93 lv1 a:0x2D2F20-0x2D3038], so a duplicate answers before
-        // any translation result, a CellGov refusal included.
-        let translated = real_page(firmware, regions, storage, page, doubleword1);
+        // lv1 answers a failed region lookup before the duplicate search
+        // [OFW-4.93 lv1 a:0x2D3704-0x2D3720], and the search
+        // [OFW-4.93 lv1 a:0x2D2F20-0x2D3038] before the page method.
+        let translated = match real_page(firmware, regions, storage, page, doubleword1) {
+            RegionPage::Held(translated) => translated,
+            RegionPage::Unheld(missing) => return missing.disposition(request),
+        };
         match duplicate(storage, space, table, index, doubleword0) {
             Ok(true) => return lv1_answer(WRITE_HTAB_DUPLICATE_R3),
             Ok(false) => {}
@@ -771,8 +817,7 @@ fn write_entry_with(
         }
         real = match translated {
             Ok(real) => real,
-            Err(NoRealPage::Lv1(r3)) => return lv1_answer(r3),
-            Err(NoRealPage::Refused(what)) => return refuse(request, what),
+            Err(missing) => return missing.disposition(request),
         };
     }
     // lv1's writer picks the WIMG by the real address
