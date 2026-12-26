@@ -321,6 +321,7 @@ fn an_operation_on_the_shared_state_changes_the_pauses_or_one_head() {
 /// - [OFW-4.93 lv1 a:0x21FFA0-0x220008] is the pair of a buffer's release.
 /// - [OFW-4.93 lv1 a:0x213DCC-0x213EE0] releases the buffer that an id holds.
 /// - [OFW-4.93 lv1 a:0x212D88-0x212DB0] releases the buffer that it removes.
+/// - [OFW-4.93 lv1 a:0x21ACBC-0x21AD70] is the pair of the operation 0x106.
 /// - [OFW-4.93 lv1 a:0x21B714-0x21B734] keeps a pause count of 0.
 #[test]
 fn an_operation_that_pauses_and_resumes_the_fifo_wraps_the_greatest_count_to_0() {
@@ -336,6 +337,8 @@ fn an_operation_that_pauses_and_resumes_the_fifo_wraps_the_greatest_count_to_0()
         ("a display buffer that fails", MAX, [SECOND, 0x104, 1, words(4097, 1), 0, 0], MAX),
         ("the removal of a display buffer", MAX, [SECOND, 0x105, 1, 0, 0, 0], 0),
         ("the removal of no display buffer", MAX, [SECOND, 0x105, 0, 0, 0, 0], MAX),
+        ("the clear of register 0x1588", 5, [0, 0x106, 1, 0, 0, 0], 5),
+        ("the clear of register 0x1588", MAX, [0, 0x106, 1, 0, 0, 0], 0),
         ("a cursor part", MAX, [SECOND, 0x10B, 0, 1, 0, 0], MAX),
         ("a flip status", MAX, [SECOND, 0x10A, 0, 0, 1, 0], MAX),
         ("a flip mode", MAX, [0, 0x101, 0, 1, 0, 0], MAX),
@@ -411,6 +414,10 @@ fn a_tile_region_takes_the_registers_of_its_context_s_memory() {
 /// - [OFW-4.93 lv1 a:0x213D14-0x213D54] refuses a display buffer.
 /// - [OFW-4.93 lv1 a:0x211120-0x211140] drops the r3 of that refusal.
 /// - [OFW-4.93 lv1 a:0x224FD8-0x224FE8] refuses a flip of a head above 1.
+/// - [OFW-4.93 lv1 a:0x2238F8] refuses a display frequency of a head above 1.
+/// - [OFW-4.93 lv1 a:0x223908-0x223948] refuses a display frequency event.
+/// - [OFW-4.93 lv1 a:0x223950-0x223964] refuses a display frequency.
+/// - [OFW-4.93 lv1 a:0x223A14-0x223A18] is a second refusal of a display frequency.
 #[test]
 fn a_refused_call_gets_its_r3_and_changes_nothing() {
     let free = gpu_context_handle(2);
@@ -436,6 +443,13 @@ fn a_refused_call_gets_its_r3_and_changes_nothing() {
         ("a display buffer up to the end of the memory", [SECOND, 0x104, 0, words(1024, 1024), 0, 0], 0),
         ("a display buffer with the id 8", [SECOND, 0x104, 8, words(16, 16), 0, 0], 0),
         ("a display buffer, empty, at the end of the memory", [SECOND, 0x104, 0, 0, words(0, size), 0], 0),
+        ("a display frequency 0", [0, 0x108, 1, 0, 1, 0], illegal),
+        ("a display frequency 0 with a high word of 1", [0, 0x108, 1, 1 << 32, 1, 0], illegal),
+        ("a display frequency 5", [0, 0x108, 1, 5, 1, 0], illegal),
+        ("a display frequency event 0", [0, 0x108, 1, 2, 0, 0], illegal),
+        ("a display frequency event 3", [0, 0x108, 1, 2, 3, 0], illegal),
+        ("a display frequency event 3 of head 0", [0, 0x108, 0, 3, 3, 0], illegal),
+        ("a display frequency of head 2", [0, 0x108, 2, 2, 1, 0], illegal),
         ("a flip of a free slot", [free, 0x102, 0, 0, 0, 0], illegal),
         ("a flip status index with a high word", [SECOND, 0x10A, 1 << 32, 0, 1, 0], illegal),
         ("a show with no cursor image", [0, 0x10C, 0, 1, 0, 0], illegal),

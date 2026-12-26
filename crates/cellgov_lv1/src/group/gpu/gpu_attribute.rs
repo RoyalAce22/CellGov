@@ -9,6 +9,7 @@ use cellgov_ps3_abi::lv1::call::GPU_ATTRIBUTE;
 use cellgov_ps3_abi::lv1::gpu::*;
 
 use super::display::GpuDisplay;
+use super::display_frequency::couple;
 use super::{GpuChange, GpuDevice, GpuState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
@@ -86,13 +87,34 @@ fn set_register_88280(request: &HypercallRequest, mut display: GpuDisplay) -> Ou
     display_set(display)
 }
 
+/// Couples the flips of the two display heads for a nonzero r4, or uncouples
+/// them.
+fn set_coupled(request: &HypercallRequest, state: &GpuState) -> HypercallDisposition {
+    let changes = match couple(request.r(4) != 0, request.tick, state) {
+        Ok(changes) => changes,
+        Err(missing) => return missing.refusal(request),
+    };
+    let mut answer = HypercallAnswer::success([]);
+    for change in changes {
+        answer.push_change(change);
+    }
+    HypercallDisposition::Answered(answer)
+}
+
 /// The value that the low word of r5 names, for the head in r4.
-fn query(request: &HypercallRequest, device: &GpuDevice, display: &GpuDisplay) -> u64 {
+fn query(
+    request: &HypercallRequest,
+    state: &GpuState,
+    device: &GpuDevice,
+    display: &GpuDisplay,
+) -> u64 {
     let Some(head) = find_head(request.r(4)) else {
         return GPU_QUERY_NO_HEAD;
     };
+    let [frequency, second] = state.display_frequency().numbers[head];
     match request.r(5) as u32 {
-        GPU_QUERY_BYTE_74 | GPU_QUERY_BYTE_73 => GPU_QUERY_BYTES,
+        GPU_QUERY_FREQUENCY => u64::from(frequency),
+        GPU_QUERY_SECOND_FREQUENCY => u64::from(second),
         GPU_QUERY_FLIP_MODE => u64::from(device.heads[head].flip_mode),
         GPU_QUERY_OUTPUT => u64::from(display.outputs[head]),
         _ => 0,
@@ -128,12 +150,13 @@ fn query(request: &HypercallRequest, device: &GpuDevice, display: &GpuDisplay) -
 /// lv1 also writes the GPU registers of the new state. The state holds the
 /// values, and CellGov models no GPU register. So [`GPU_DISPLAY_STOP`] and
 /// [`GPU_DISPLAY_HEAD_STOP`] change nothing here. An uncoupling also sets
-/// the stored flip mode of each head again; see [`GpuChange::FlipModeSet`].
+/// the stored flip mode of each head again; see [`couple`].
 ///
 /// # Errors
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
+/// - the call is an uncoupling that [`couple`] refuses;
 /// - the partition holds a GPU open, and r3 is [`GPU_IDLE_CHECK`] or one of
 ///   [`GPU_ATTRIBUTE_UNSENT_OPERATIONS`].
 ///
@@ -153,12 +176,9 @@ pub(crate) fn attribute(
     let (r3, change) = match request.r(3) {
         GPU_DISPLAY_OUTPUT => set_output(request, display.clone()),
         GPU_DISPLAY_FLIP_CHECK => set_flip_check(request, display.clone()),
-        GPU_DISPLAY_COUPLED => display_set(GpuDisplay {
-            coupled: request.r(4) != 0,
-            ..display.clone()
-        }),
+        GPU_DISPLAY_COUPLED => return set_coupled(request, state),
         GPU_REGISTER_88280 => set_register_88280(request, display.clone()),
-        GPU_DISPLAY_QUERY => (query(request, device, display), None),
+        GPU_DISPLAY_QUERY => (query(request, state, device, display), None),
         GPU_DISPLAY_STOP | GPU_DISPLAY_HEAD_STOP => (0, None),
         GPU_IDLE_CHECK => return IDLE_CHECK.refusal(request),
         operation if GPU_ATTRIBUTE_UNSENT_OPERATIONS.contains(&operation) => {
@@ -169,12 +189,6 @@ pub(crate) fn attribute(
     let mut answer = HypercallAnswer::lv1_status(r3, []);
     if let Some(change) = change {
         answer.push_change(change);
-    }
-    if request.r(3) == GPU_DISPLAY_COUPLED && request.r(4) == 0 {
-        for (head, state) in device.heads.iter().enumerate() {
-            let mode = state.flip_mode;
-            answer.push_change(GpuChange::FlipModeSet { head, mode });
-        }
     }
     HypercallDisposition::Answered(answer)
 }

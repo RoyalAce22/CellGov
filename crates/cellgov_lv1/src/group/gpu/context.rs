@@ -44,7 +44,7 @@ const NO_MEMORY: UnmodelledError = UnmodelledError::new(
 
 /// `disposition` with the irq outlet of the new context, and with the
 /// driver info block and the reports that lv1 writes for it. The first
-/// context starts the display clock. An answer that makes no context stays
+/// context starts the display events. An answer that makes no context stays
 /// as it is.
 ///
 /// The call is a refusal when the state does not hold the context's memory
@@ -75,7 +75,7 @@ fn with_context_memory(
         Ok(outlet) => outlet,
         Err(missing) => return missing.refusal(request),
     };
-    if let Some(started) = display_event::start(input.groups.gpu(), request.tick) {
+    for started in display_event::start(input.groups.gpu(), request.tick) {
         answer.push_change(started);
     }
     let info = DriverInfo {

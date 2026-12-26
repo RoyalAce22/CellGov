@@ -1,10 +1,10 @@
 //! Hypercall 225, `gpu_context_attribute`: lv1 runs one operation on a
 //! GPU context, or on the state that the contexts share.
 //!
-//! The handler answers the operations of the FIFO, the flips, the flip
-//! status, the flip mode, the display buffers, the cursor and the
-//! uncompressed tiles at 4.93, and [`GPU_ATTRIBUTE_NO_EFFECT`]. Each other
-//! operation that lv1 has is a refusal that names it.
+//! The handler answers the operations that lv1 has at 4.93, except
+//! [`GPU_ATTRIBUTE_OTHER_OPERATIONS`]. Each of these is a refusal that names
+//! the operation. Some arguments of the other operations are refusals too,
+//! such as a compressed tile and a second display event.
 
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::GPU_CONTEXT_ATTRIBUTE;
@@ -14,8 +14,8 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use super::device::{pause_and_resume_fifo, pause_fifo, resume_fifo};
 use super::display_event::signal;
 use super::{
-    flip, storage, GpuChange, GpuContext, GpuContextControl, GpuCursor, GpuDevice,
-    GpuDisplayBuffer, GpuFifoSetup, GpuHead, GpuMemoryShare, GpuState, GpuTile,
+    display_frequency, flip, storage, GpuChange, GpuContext, GpuContextControl, GpuCursor,
+    GpuDevice, GpuDisplayBuffer, GpuFifoSetup, GpuHead, GpuMemoryShare, GpuState, GpuTile,
 };
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
@@ -83,11 +83,6 @@ pub(super) const TILE_SHARE: usize = 3;
 /// The operations are [`GPU_ATTRIBUTE_OTHER_OPERATIONS`].
 fn unmodelled(operation: u32) -> Option<UnmodelledError> {
     let what = match operation {
-        0x106 => {
-            "a gpu_context_attribute operation 0x106, which writes GPU registers 0x1588 and 0x1590"
-        }
-        0x108 => "a gpu_context_attribute operation 0x108, which sets the vblank frequency",
-        0x109 => "a gpu_context_attribute operation 0x109, which couples the two heads",
         0x201 => "a gpu_context_attribute operation 0x201, which writes GPU register 0x400720",
         0x202 => "a gpu_context_attribute operation 0x202, which reads GPU register 0x2100",
         0x301 => "a gpu_context_attribute operation 0x301, which sets a zcull region",
@@ -339,13 +334,18 @@ fn find_head(device: &GpuDevice, value: u64) -> Result<(usize, GpuHead), Operati
 
 /// Sets the flip mode of a head: the low word of r5 is the head, and the
 /// low word of r6 the mode.
-fn flip_mode(request: &HypercallRequest, device: &GpuDevice) -> Outcome {
+fn flip_mode(
+    request: &HypercallRequest,
+    state: &GpuState,
+    device: &GpuDevice,
+) -> Result<Vec<GpuChange>, OperationError> {
     let (head, _) = find_head(device, u64::from(low(request.r(5))))?;
     let mode = low(request.r(6));
     if !(1..=GPU_FLIP_MODE_MAX).contains(&mode) {
         return Err(REFUSED);
     }
-    Ok(Some(GpuChange::FlipModeSet { head, mode }))
+    let changes = display_frequency::flip_modes(&[(head, mode)], request.tick, state)?;
+    Ok(changes)
 }
 
 /// Shows or hides the cursor of the head in r5. lv1 shows a cursor only
@@ -361,17 +361,25 @@ fn cursor_shown(request: &HypercallRequest, device: &GpuDevice) -> Outcome {
 }
 
 /// Runs an operation that lv1 runs with or without a context.
-fn shared_operation(operation: u32, request: &HypercallRequest, device: &GpuDevice) -> Outcome {
+fn shared_operation(
+    operation: u32,
+    request: &HypercallRequest,
+    state: &GpuState,
+    device: &GpuDevice,
+) -> Result<Vec<GpuChange>, OperationError> {
+    let pauses = |count| Ok(vec![GpuChange::FifoPausesSet(count)]);
     match operation {
-        GPU_ATTRIBUTE_FIFO_PAUSE => Ok(Some(GpuChange::FifoPausesSet(pause_fifo(
-            device.fifo_pauses,
-        )))),
-        GPU_ATTRIBUTE_FIFO_RESUME => Ok(Some(GpuChange::FifoPausesSet(resume_fifo(
-            device.fifo_pauses,
-        )))),
-        GPU_ATTRIBUTE_NO_EFFECT => Ok(None),
-        GPU_ATTRIBUTE_FLIP_MODE => flip_mode(request, device),
-        GPU_ATTRIBUTE_CURSOR_SHOWN => cursor_shown(request, device),
+        GPU_ATTRIBUTE_FIFO_PAUSE => pauses(pause_fifo(device.fifo_pauses)),
+        GPU_ATTRIBUTE_FIFO_RESUME => pauses(resume_fifo(device.fifo_pauses)),
+        GPU_ATTRIBUTE_NO_EFFECT => Ok(Vec::new()),
+        GPU_ATTRIBUTE_FLIP_MODE => flip_mode(request, state, device),
+        GPU_ATTRIBUTE_CLEAR_1588 => Ok(vec![paired_pause(device)]),
+        GPU_ATTRIBUTE_DISPLAY_FREQUENCY => display_frequency::operation(request, state),
+        GPU_ATTRIBUTE_COUPLED => {
+            let changes = display_frequency::couple(request.r(5) != 0, request.tick, state)?;
+            Ok(changes)
+        }
+        GPU_ATTRIBUTE_CURSOR_SHOWN => cursor_shown(request, device).map(Vec::from_iter),
         _ => Err(unlisted(operation)),
     }
 }
@@ -399,6 +407,11 @@ fn context_operation(
         GPU_ATTRIBUTE_TILE => target.tile(request),
         _ => Err(unlisted(operation)),
     }
+}
+
+/// The change of the pause count for a pause of the FIFO and its resume.
+fn paired_pause(device: &GpuDevice) -> GpuChange {
+    GpuChange::FifoPausesSet(pause_and_resume_fifo(device.fifo_pauses))
 }
 
 /// Whether lv1 pauses and resumes the FIFO as it makes `change`.
@@ -463,7 +476,8 @@ pub(crate) fn attribute(
 ///
 /// lv1 also does these steps, which the model does not do:
 /// - It writes the GPU registers of the new state. The state holds the
-///   values, and CellGov models no GPU register.
+///   values, and CellGov models no GPU register. So
+///   [`GPU_ATTRIBUTE_CLEAR_1588`] changes only the pause count here.
 /// - A FIFO set-up clears other parts of the channel's state.
 ///
 /// # Errors
@@ -474,6 +488,13 @@ pub(crate) fn attribute(
 ///   is one of [`GPU_ATTRIBUTE_OTHER_OPERATIONS`];
 /// - a device owns a byte of the driver info block that the call reads;
 /// - the call sets a flip timer whose length no source gives;
+/// - the call flips in flip mode 2 after a vertical blank with no display
+///   event;
+/// - the call is a [`GPU_ATTRIBUTE_DISPLAY_FREQUENCY`] that turns on an event
+///   for which lv1 stores a GPU register that no source gives, or that changes
+///   the source of the display events while an event is due;
+/// - the clock of the display events is off, a head shows the driven output,
+///   and the call sets the flip mode of that head or uncouples the heads;
 /// - a display buffer has an offset that is not a multiple of 16;
 /// - a tile region has a compressed format.
 ///
@@ -501,7 +522,7 @@ fn attribute_with(
     let operation = low(request.r(4));
     let slot = gpu_context_handle_slot(request.r(3));
     let outcome = if gpu_attribute_needs_no_context(operation) {
-        shared_operation(operation, request, device)
+        shared_operation(operation, request, state, device)
     } else if let Some(&context) = state.contexts().get(&slot) {
         let target = Target {
             slot,
@@ -520,21 +541,20 @@ fn attribute_with(
             }
             return (HypercallDisposition::Answered(answer), done.signalled);
         }
-        context_operation(operation, request, &target, device)
+        context_operation(operation, request, &target, device).map(Vec::from_iter)
     } else {
         return failed(REFUSED);
     };
-    let change = match outcome {
-        Ok(change) => change,
+    let changes = match outcome {
+        Ok(changes) => changes,
         Err(error) => return failed(error),
     };
     let mut answer = answered(zero_extended(LV1_SUCCESS));
-    if let Some(change) = change {
+    for change in changes {
         let paused = pauses_and_resumes(&change, state);
         answer.push_change(change);
         if paused {
-            let count = pause_and_resume_fifo(device.fifo_pauses);
-            answer.push_change(GpuChange::FifoPausesSet(count));
+            answer.push_change(paired_pause(device));
         }
     }
     (HypercallDisposition::Answered(answer), Vec::new())

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_mem::scheme::{HashedSurface, Stamp};
+use cellgov_ps3_abi::lv1::gpu::GPU_FLIP_NONE;
 use cellgov_time::GuestTicks;
 
 use super::attribute;
@@ -15,6 +16,8 @@ use super::device::{GpuCursor, GpuDevice, GpuHead, GpuTile};
 use super::device_map::{self, GpuDeviceRegion};
 use super::device_unmap;
 use super::display::GpuDisplay;
+use super::display_event;
+use super::display_frequency::{GpuDisplayFrequency, GpuEventSource};
 use super::flip::{GpuFlipRecord, GpuFlips};
 use super::gpu_attribute;
 use super::info;
@@ -117,7 +120,7 @@ pub(crate) const GROUP: Group = Group {
             stamp: Stamp::Version(51),
         },
         HashedSurface {
-            name: "the time of the next display event of the GPU",
+            name: "the time of the next display event that the GPU's video mode gives",
             source: Some(GPU_DISPLAY_EVENT_SOURCE),
             stamp: Stamp::Version(51),
         },
@@ -125,6 +128,11 @@ pub(crate) const GROUP: Group = Group {
             name: "the flips of the GPU's display heads and the queued flips",
             source: Some(GPU_FLIP_SOURCE),
             stamp: Stamp::Version(51),
+        },
+        HashedSurface {
+            name: "the frequencies of the GPU's display events and the clock that gives them",
+            source: Some(GPU_DISPLAY_FREQUENCY_SOURCE),
+            stamp: Stamp::Pending,
         },
     ],
 };
@@ -182,13 +190,17 @@ pub(crate) const GPU_OUTLET_SOURCE: u8 = 227;
 /// the contexts: object 0 while they differ from their state at the open.
 pub(crate) const GPU_MODE_REGISTERS_SOURCE: u8 = 228;
 
-/// The lane source of the time of the next display event: object 0 while
-/// the display clock runs.
+/// The lane source of the time of the next display event that the video mode
+/// gives: object 0 while the state holds the time.
 pub(crate) const GPU_DISPLAY_EVENT_SOURCE: u8 = 229;
 
 /// The lane source of the flips: object 0 while they differ from their
 /// state at the open.
 pub(crate) const GPU_FLIP_SOURCE: u8 = 230;
+
+/// The lane source of the frequencies of the display events: object 0 while
+/// they differ from their state at the open.
+pub(crate) const GPU_DISPLAY_FREQUENCY_SOURCE: u8 = 231;
 
 /// The indices of the outlets of the GPU open, in the order that lv1
 /// constructs them [OFW-4.93 lv1 a:0x21F5F0-0x21F618].
@@ -207,7 +219,7 @@ impl LaneValue for OutletId {
     }
 }
 
-/// The time of the next display event. Field 1 is the time in ticks.
+/// The time of a display event. Field 1 is the time in ticks.
 struct DisplayEventTime(GuestTicks);
 
 impl LaneValue for DisplayEventTime {
@@ -241,7 +253,9 @@ const IO_PAGE_BITS: u32 = 16;
 /// - the interrupt causes of each context;
 /// - the ids of the irq outlets of the open and of each context;
 /// - the registers that lv1 writes for the system modes of the contexts;
-/// - the time of the next display event;
+/// - the time of the next display event that the video mode gives;
+/// - the frequencies of the display events, with the clock that can give
+///   them;
 /// - the flips of the display heads.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GpuState {
@@ -257,7 +271,8 @@ pub struct GpuState {
     open_outlets: Option<[u64; 2]>,
     context_outlets: BTreeMap<u32, u64>,
     mode_registers: GpuModeRegisters,
-    next_display_event: Option<GuestTicks>,
+    next_video_blank: Option<GuestTicks>,
+    display_frequency: GpuDisplayFrequency,
     flips: GpuFlips,
 }
 
@@ -343,11 +358,43 @@ impl GpuState {
         self.mode_registers
     }
 
-    /// The guest time of the next display event. The value is `None` while
-    /// the partition holds no context, or when guest time cannot reach the
-    /// event.
+    /// The guest time of the next display event. The value is `None` in these
+    /// cases:
+    /// - the partition holds no context, and no flip waits for an event;
+    /// - a call turned the display events off;
+    /// - guest time cannot reach the event.
     pub fn next_display_event(&self) -> Option<GuestTicks> {
-        self.next_display_event
+        if !self.events_have_work(None) || !self.display_frequency.on {
+            return None;
+        }
+        match self.display_frequency.source {
+            GpuEventSource::VideoMode => self.next_video_blank,
+            GpuEventSource::Clock(next) => next,
+        }
+    }
+
+    /// Whether a display event can change the state: the partition holds a
+    /// context, or the flip of a head other than `flipped` waits for the
+    /// event. `flipped` is the head whose flip lv1 takes at the current event,
+    /// or `None` outside an event.
+    ///
+    /// Facts: `lv1.gpu.flips.no_context`.
+    pub(super) fn events_have_work(&self, flipped: Option<usize>) -> bool {
+        let mut heads = self.flips.heads.iter().enumerate();
+        !self.contexts.is_empty()
+            || heads.any(|(head, flip)| Some(head) != flipped && flip.next != GPU_FLIP_NONE)
+    }
+
+    /// The guest time of the next display event that the video mode gives.
+    /// While a clock gives the events, or no source does, the value stays and
+    /// can be a time in the past.
+    pub(super) fn next_video_blank(&self) -> Option<GuestTicks> {
+        self.next_video_blank
+    }
+
+    /// The frequencies of the display events, and their source.
+    pub fn display_frequency(&self) -> GpuDisplayFrequency {
+        self.display_frequency
     }
 
     /// The flips of the display heads and the queued flips.
@@ -364,11 +411,18 @@ impl GpuState {
         lanes::value_term(GPU_FLIP_SOURCE, 0, &self.flips)
     }
 
-    /// The sync-state term of the time of the next display event.
-    fn display_event_term(&self) -> u128 {
-        self.next_display_event.map_or(0, |tick| {
+    /// The sync-state terms of the display events: the next one that the
+    /// video mode gives, and the frequencies. The frequencies at their state
+    /// after an open add no term.
+    fn display_event_terms(&self) -> u128 {
+        let blank = self.next_video_blank.map_or(0, |tick| {
             lanes::value_term(GPU_DISPLAY_EVENT_SOURCE, 0, &DisplayEventTime(tick))
-        })
+        });
+        if self.display_frequency == GpuDisplayFrequency::default() {
+            return blank;
+        }
+        let frequency = lanes::value_term(GPU_DISPLAY_FREQUENCY_SOURCE, 0, &self.display_frequency);
+        blank.wrapping_add(frequency)
     }
 
     /// The sync-state term of the registers that lv1 writes for the system
@@ -453,14 +507,28 @@ impl GpuState {
         self.mode_registers = self.mode_registers.without_context(context.system_mode);
         self.release_io_segments(slot, context.system_mode);
         self.flips.free_context(slot);
-        if self.contexts.is_empty() {
-            self.next_display_event = None;
+        if !self.events_have_work(None) {
+            self.next_video_blank = None;
         }
+        self.keep_unseen_blank();
         for head in self.device.iter_mut().flat_map(|device| &mut device.heads) {
             if head.cursor.owner == Some(slot) {
                 head.cursor.owner = None;
                 head.cursor.shown = false;
             }
+        }
+    }
+
+    /// Takes a vertical blank as missed when the model keeps no time of the
+    /// blanks and lv1 handles no display event at a blank.
+    ///
+    /// lv1 handles no event of an output that no head shows
+    /// [OFW-4.93 lv1 a:0x224BE8-0x224C1C].
+    fn keep_unseen_blank(&mut self) {
+        let headless = self.display.is_some() && display_event::event_head(self).is_none();
+        let unseen = headless || !self.display_frequency.video_mode_runs();
+        if !self.events_have_work(None) && unseen {
+            self.display_frequency.blank_missed = true;
         }
     }
 
@@ -478,6 +546,7 @@ impl GpuState {
                 self.device = Some(GpuDevice::default());
                 self.display = Some(GpuDisplay::default());
                 self.mode_registers = GpuModeRegisters::default();
+                self.display_frequency = GpuDisplayFrequency::default();
                 self.flips = GpuFlips::default();
             }
             GpuChange::DeviceMapped { device, region } => {
@@ -535,7 +604,8 @@ impl GpuState {
                 let control = self.controls.get_mut(&slot);
                 store(control.map(|control| &mut control.interrupt_causes), causes);
             }
-            GpuChange::DisplayEventDue(due) => self.next_display_event = due,
+            GpuChange::DisplayEventDue(due) => self.next_video_blank = due,
+            GpuChange::DisplayFrequencySet(frequency) => self.display_frequency = frequency,
             // The driver info block holds the only record of these values.
             GpuChange::DisplayEventCounted { .. } | GpuChange::FlipCompleted { .. } => {}
             GpuChange::FlipsSet(flips) => self.flips = flips,
@@ -554,7 +624,10 @@ impl GpuState {
             GpuChange::CursorSet { head, cursor } => {
                 store(self.head_mut(head).map(|head| &mut head.cursor), cursor);
             }
-            GpuChange::DisplaySet(display) => store(self.display.as_mut(), display),
+            GpuChange::DisplaySet(display) => {
+                store(self.display.as_mut(), display);
+                self.keep_unseen_blank();
+            }
             GpuChange::TileSet { index, tile } => {
                 debug_assert!(self.device.is_some(), "a tile region with no GPU open");
                 if let Some(device) = &mut self.device {
@@ -582,7 +655,7 @@ impl GpuState {
         let outlets = self
             .outlets_term()
             .wrapping_add(self.mode_registers_term())
-            .wrapping_add(self.display_event_term())
+            .wrapping_add(self.display_event_terms())
             .wrapping_add(self.flips_term());
         let regions = regions.fold(open.wrapping_add(outlets), |sum, (&device, region)| {
             sum.wrapping_add(lanes::value_term(GPU_DEVICE_REGION_SOURCE, device, region))
@@ -706,7 +779,8 @@ pub enum GpuChange {
     /// also loses the id of the context's irq outlet, and
     /// [`GpuState::mode_registers`] changes for the context's system mode.
     /// The change also takes the context's queued flips out of the queue. The
-    /// free of the last context stops the display clock.
+    /// free of the last context stops the display events when no flip waits for
+    /// an event.
     ContextFreed {
         /// The slot of the context.
         slot: u32,
@@ -758,9 +832,13 @@ pub enum GpuChange {
         /// The new causes, one bit for each cause.
         causes: u32,
     },
-    /// The next display event comes at this guest time, or never when guest
-    /// time cannot reach it.
+    /// The next display event that the video mode gives comes at this guest
+    /// time. The value is `None` when guest time cannot reach the event, or
+    /// when an event stops the display events.
     DisplayEventDue(Option<GuestTicks>),
+    /// The frequencies, the source or the clock of the display events
+    /// changed. The value is the state after the change.
+    DisplayFrequencySet(GpuDisplayFrequency),
     /// lv1 counted a display event in the driver info block of a context.
     DisplayEventCounted {
         /// The slot of the context.

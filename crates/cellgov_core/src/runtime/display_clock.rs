@@ -16,8 +16,8 @@ use crate::runtime::spaces::{resolve_space_memory, AddressSpaceId};
 use crate::runtime::Runtime;
 
 impl Runtime {
-    /// The tick of the next display event, or `None` while no GPU context
-    /// exists.
+    /// The tick of the next display event, or `None` in the cases that
+    /// [`cellgov_lv1::GpuState::next_display_event`] lists.
     pub(super) fn next_display_event(&self) -> Option<GuestTicks> {
         self.hypervisor.groups().gpu().next_display_event()
     }

@@ -16,6 +16,7 @@ use cellgov_ps3_abi::lv2::rsx::driver_info::{DRIVER_QUEUE_PENDING, FLIP_DONE};
 use cellgov_time::{tb_to_ticks, GuestTicks};
 
 use super::attribute::{low, OperationError, Target, REFUSED};
+use super::display_frequency::blank_missed;
 use super::{display_event, storage, GpuChange, GpuDevice, GpuState};
 use crate::answer::UnmodelledError;
 use crate::request::HypercallRequest;
@@ -33,6 +34,12 @@ const FLIP_CHECK: UnmodelledError = UnmodelledError::new(
 const NO_VIDEO_MODE: UnmodelledError = UnmodelledError::new(
     "a flip in flip mode 1 or 3 of a head that got its flip mode on an output with no video mode: \
      the length of the timer comes from the display registers of that output",
+);
+
+/// A flip that lv1 can mark as late.
+const LATE_FLIP: UnmodelledError = UnmodelledError::new(
+    "a flip in flip mode 2 after a vertical blank with no display event: bits 12 and 13 of GPU \
+     register 0x600808, the scan position of the output, decide which display event completes it",
 );
 
 /// The flip state that lv1 keeps for one display head.
@@ -258,9 +265,9 @@ pub(super) struct Done {
 
 /// What lv1's flip function does at a display event of `head`.
 ///
-/// In the model, lv1 handles each display interrupt when it is due, so no
-/// flip operation finds an interrupt that lv1 did not handle yet
-/// [OFW-4.93 lv1 a:0x225114-0x225134].
+/// lv1 completes a flip that it marked as late one display event later
+/// [OFW-4.93 lv1 a:0x224A28-0x224A4C]. The model refuses each flip that lv1
+/// can mark, so it needs no mark.
 pub(super) fn at_display_event(
     head: usize,
     tick: GuestTicks,
@@ -322,7 +329,9 @@ pub(super) struct FlipAnswer {
 /// - the state does not hold the flip status words or the memory allocation
 ///   that the call needs;
 /// - a device owns a byte of a driver info block that the call reads;
-/// - no source gives the length of the flip timer.
+/// - no source gives the length of the flip timer;
+/// - the call flips in flip mode 2 after a vertical blank with no display
+///   event.
 pub(super) fn operation(
     operation: u32,
     request: &HypercallRequest,
@@ -409,6 +418,12 @@ fn named_buffer(
 /// and 4, the call fails after it did its work, and the next display event
 /// of the head runs the flip function.
 ///
+/// # Errors
+///
+/// A flip in flip mode 2 of a head that shows the driven output is a refusal
+/// when a vertical blank came, or can have come, since lv1 last handled a
+/// display event of the output.
+///
 /// Facts: `topic:lv1.gpu.flips`.
 fn flip(
     request: &HypercallRequest,
@@ -428,6 +443,13 @@ fn flip(
     let next = offset.unwrap_or(flips.heads[head].next);
     flips.heads[head].next = next;
     flips.heads[head].requested = next;
+    let output = state.display().map(|display| display.outputs[head]);
+    if mode == GPU_FLIP_MODE_DISPLAY_EVENT
+        && output == Some(GPU_DRIVEN_OUTPUT)
+        && blank_missed(state, request.tick)
+    {
+        return Err(LATE_FLIP.into());
+    }
     let mut pending = true;
     if mode == GPU_FLIP_MODE_TIMER {
         // With no flip, the function clears the pending bits again.

@@ -67,13 +67,15 @@ pub const GPU_DISPLAY_STOP: u64 = 0x203;
 /// [OFW-4.93 lv1 a:0x2233E8-0x223450] [OFW-4.93 lv1 a:0x2109C4-0x2109D0].
 pub const GPU_DISPLAY_HEAD_STOP: u64 = 0x204;
 
-/// The query of [`GPU_DISPLAY_QUERY`] for the byte at +74 plus 4 times the
-/// head of lv1's display object [OFW-4.93 lv1 a:0x2234C0-0x2234CC].
-pub const GPU_QUERY_BYTE_74: u32 = 1;
+/// The query of [`GPU_DISPLAY_QUERY`] for the frequency number of the
+/// display event of the head; see [`super::GPU_ATTRIBUTE_DISPLAY_FREQUENCY`]
+/// [OFW-4.93 lv1 a:0x2234C0-0x2234CC] [OFW-4.93 lv1 a:0x2239BC-0x223A00].
+pub const GPU_QUERY_FREQUENCY: u32 = 1;
 
-/// The query of [`GPU_DISPLAY_QUERY`] for the byte at +73 plus 4 times the
-/// head of lv1's display object [OFW-4.93 lv1 a:0x2234D0-0x2234DC].
-pub const GPU_QUERY_BYTE_73: u32 = 2;
+/// The query of [`GPU_DISPLAY_QUERY`] for the frequency number of the second
+/// display event of the head
+/// [OFW-4.93 lv1 a:0x2234D0-0x2234DC] [OFW-4.93 lv1 a:0x2239BC-0x223A00].
+pub const GPU_QUERY_SECOND_FREQUENCY: u32 = 2;
 
 /// The query of [`GPU_DISPLAY_QUERY`] for the flip mode of the head
 /// [OFW-4.93 lv1 a:0x223500-0x22350C].
@@ -82,11 +84,6 @@ pub const GPU_QUERY_FLIP_MODE: u32 = 0x10;
 /// The query of [`GPU_DISPLAY_QUERY`] for the output of the head
 /// [OFW-4.93 lv1 a:0x2234F0-0x2234FC] [OFW-4.93 lv1 a:0x2231BC-0x2231F8].
 pub const GPU_QUERY_OUTPUT: u32 = 0x11;
-
-/// The value that the queries [`GPU_QUERY_BYTE_74`] and
-/// [`GPU_QUERY_BYTE_73`] give for each head
-/// [OFW-4.93 lv1 a:0x223FEC-0x223FF8].
-pub const GPU_QUERY_BYTES: u64 = 2;
 
 /// The r3 of [`GPU_DISPLAY_QUERY`] for a head above 1
 /// [OFW-4.93 lv1 a:0x223454-0x22346C].

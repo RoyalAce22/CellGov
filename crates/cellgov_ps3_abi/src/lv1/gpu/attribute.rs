@@ -64,6 +64,17 @@ pub const GPU_ATTRIBUTE_DISPLAY_BUFFER: u32 = 0x104;
 /// [OFW-4.93 lv1 a:0x212D3C-0x212DB8].
 pub const GPU_ATTRIBUTE_REMOVE_DISPLAY_BUFFER: u32 = 0x105;
 
+/// The operation that clears bits of the GPU registers 0x1588 and 0x1590.
+/// It holds the FIFO paused while it clears them
+/// [OFW-4.93 lv1 a:0x21ACA8-0x21AD70].
+pub const GPU_ATTRIBUTE_CLEAR_1588: u32 = 0x106;
+
+/// The operation that couples the flips of the two display heads, or
+/// uncouples them for an r5 of 0 [OFW-4.93 lv1 a:0x211494-0x2114A4]. The
+/// operation [`GPU_DISPLAY_COUPLED`](super::GPU_DISPLAY_COUPLED) of
+/// `gpu_attribute` calls the same function.
+pub const GPU_ATTRIBUTE_COUPLED: u32 = 0x109;
+
 /// The operation that masks and sets bits of a flip status word
 /// [OFW-4.93 lv1 a:0x210FC8-0x210FF8].
 pub const GPU_ATTRIBUTE_FLIP_STATUS: u32 = 0x10A;
@@ -83,8 +94,8 @@ pub const GPU_ATTRIBUTE_TILE: u32 = 0x300;
 
 /// The operations that lv1 has and that [`crate::lv1::gpu`] gives no facts
 /// for, ascending [OFW-4.93 lv1 a:0x210E10-0x2115D0].
-pub const GPU_ATTRIBUTE_OTHER_OPERATIONS: [u32; 12] = [
-    0x106, 0x108, 0x109, 0x201, 0x202, 0x301, 0x302, 0x400, 0x600, 0x601, 0x602, 0x603,
+pub const GPU_ATTRIBUTE_OTHER_OPERATIONS: [u32; 9] = [
+    0x201, 0x202, 0x301, 0x302, 0x400, 0x600, 0x601, 0x602, 0x603,
 ];
 
 /// Whether lv1 runs `operation` for an r3 that names no context

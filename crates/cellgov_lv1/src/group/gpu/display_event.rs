@@ -1,11 +1,14 @@
 //! lv1's interrupt handler for a display head: the display event that comes
-//! once in each period of the video mode.
+//! once in each period.
 //!
-//! The first context starts the clock, and the first event comes one period
-//! after that call. No source gives the phase of the console's display, so
-//! this phase is a choice of CellGov. The free of the last context stops the
-//! clock, because an event then writes nothing. A flip that waits for the
-//! event stays in the state.
+//! The video mode gives the events until a call sets another frequency. The
+//! first context starts them, and the first event comes one period after that
+//! call. No source gives the phase of the console's display, so this phase is
+//! a choice of CellGov.
+//!
+//! The events stop when the partition holds no context and no flip waits for
+//! an event, because an event then writes nothing. The free of the last
+//! context can stop them, or a later event that takes the last waiting flip.
 //!
 //! Facts: `topic:lv1.gpu.display_event`, `topic:lv1.gpu.interrupt_causes`.
 
@@ -23,6 +26,7 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use cellgov_ps3_abi::lv2::rsx::driver_info::HEAD_STRIDE;
 use cellgov_time::{tb_to_ticks, ticks_to_tb, GuestTicks};
 
+use super::display_frequency::{after_event, at_first_context};
 use super::flip::{self, Done};
 use super::{storage, GpuChange, GpuContext, GpuState};
 use crate::answer::{HypercallAnswer, HypercallRefusal, UnmodelledError};
@@ -35,7 +39,7 @@ use crate::interprocessor::RunningThreads;
 use crate::return_path::SavedMsrs;
 
 /// The guest time from one display event to the next.
-const PERIOD: GuestTicks = GuestTicks::new(tb_to_ticks(GPU_DISPLAY_PERIOD_TIME_BASE, 1));
+pub(super) const PERIOD: GuestTicks = GuestTicks::new(tb_to_ticks(GPU_DISPLAY_PERIOD_TIME_BASE, 1));
 
 /// The display event or the end of a flip timer that is due, as the runtime
 /// gives it.
@@ -49,18 +53,20 @@ pub struct DisplayEvent {
     pub time_base: u64,
 }
 
-/// The change that starts the display clock for a context that a call makes
-/// at `tick`, or `None` when the clock runs.
-pub(super) fn start(state: &GpuState, tick: GuestTicks) -> Option<GpuChange> {
-    state
-        .next_display_event()
+/// The changes that start the display events for a context that a call makes
+/// at `tick`. The list is empty when the events run.
+pub(super) fn start(state: &GpuState, tick: GuestTicks) -> Vec<GpuChange> {
+    let video_mode = state
+        .next_video_blank()
         .is_none()
-        .then(|| GpuChange::DisplayEventDue(tick.checked_add(PERIOD)))
+        .then(|| GpuChange::DisplayEventDue(tick.checked_add(PERIOD)));
+    let frequency = at_first_context(state, tick);
+    video_mode.into_iter().chain(frequency).collect()
 }
 
 /// The head that shows the driven output. lv1 prefers the second head when
 /// both show it [OFW-4.93 lv1 a:0x223124-0x223180].
-fn event_head(state: &GpuState) -> Option<usize> {
+pub(super) fn event_head(state: &GpuState) -> Option<usize> {
     let outputs = state.display()?.outputs;
     (0..GPU_HEADS)
         .rev()
@@ -210,7 +216,7 @@ pub(crate) fn signal(
 
 /// What lv1 does for the event that is due at the tick of `event`: the end
 /// of a flip timer, or else the display event. For a display event, one of
-/// the changes sets the time of the next one.
+/// the changes sets the time of the next one, or stops the events.
 ///
 /// Facts: `lv1.gpu.display_event.order`, `topic:lv1.gpu.flips`.
 fn due_work(
@@ -225,15 +231,16 @@ fn due_work(
     if timer.is_some_and(|end| end <= event.tick) {
         return flip::at_timer_end(event.tick, time_base, state, memory);
     }
-    let due = GpuChange::DisplayEventDue(event.tick.checked_add(PERIOD));
-    let Some(head) = event_head(state) else {
+    let head = event_head(state);
+    let source = after_event(head, event.tick, state);
+    let Some(head) = head else {
         return Ok(Done {
-            changes: vec![due],
+            changes: source,
             causes: Vec::new(),
         });
     };
     let mut done = flip::at_display_event(head, event.tick, time_base, state, memory)?;
-    done.changes.push(due);
+    done.changes.extend(source);
     count_event(head, time_base, state, memory, &mut done.changes)?;
     // The cause of a display event is the number of its head.
     done.causes.push(head as u32);

@@ -3,8 +3,8 @@ use super::*;
 use crate::answer::HypercallDisposition;
 use crate::group::interrupt::pause::PausedThread;
 use crate::{
-    EventReceivePort, GpuFlips, IrqStateBitmapKey, IrqStateBitmapRegistration, RunningThread,
-    GPU_LV1_AREA_BASE,
+    EventReceivePort, GpuEventSource, GpuFlips, IrqStateBitmapKey, IrqStateBitmapRegistration,
+    RunningThread, GPU_LV1_AREA_BASE,
 };
 use cellgov_effects::Effect;
 use cellgov_mem::{ByteRange, DmaView, GuestAddr, OwnedBytes, RegisterStore, RegisterWord};
@@ -103,6 +103,118 @@ fn the_clock_runs_from_the_first_context_to_the_free_of_the_last_one() {
     assert_eq!(next(&machine), Some(first + PERIOD_TICKS));
     assert_eq!(machine.call(GPU_CONTEXT_FREE, &[FIRST_CONTEXT ^ 1]), 0);
     assert_eq!(next(&machine), None);
+}
+
+/// - [OFW-4.93 lv1 a:0x224C20-0x224C28] runs the flip function at each event.
+/// - [OFW-4.93 lv1 a:0x2248FC-0x224904] takes the offset of the flip.
+/// - [OFW-4.93 lv1 a:0x224B34-0x224B40] stores -1 in its place.
+#[test]
+fn a_flip_that_waits_at_the_last_free_is_taken_at_its_event_and_not_in_a_later_context() {
+    const DUE: u64 = CALL_TICK + PERIOD_TICKS;
+    let flip = |head| (GPU_CONTEXT_ATTRIBUTE, [FIRST_CONTEXT, 0x102, head, 0, 0]);
+    let frequency = |number| (GPU_CONTEXT_ATTRIBUTE, [FIRST_CONTEXT, 0x108, 1, number, 1]);
+    let output = |head, output| (GPU_ATTRIBUTE, [1, head, output, 0, 0]);
+    let mode_3 = (GPU_CONTEXT_ATTRIBUTE, [FIRST_CONTEXT, 0x101, 1, 3, 0]);
+    // Each row: the calls before the free, the next event after the free, the
+    // calls with no context, the next event after the event that follows those
+    // calls, and the head of the later context's events.
+    let rows = [
+        ("the video mode", vec![flip(1)], Some(DUE), vec![], None, 1),
+        (
+            "the video mode, with a flip timer",
+            vec![flip(1), mode_3],
+            Some(DUE),
+            vec![],
+            None,
+            1,
+        ),
+        (
+            "the clock",
+            vec![flip(1), frequency(3)],
+            Some(DUE),
+            vec![],
+            None,
+            1,
+        ),
+        (
+            "off, then on",
+            vec![flip(1), frequency(4)],
+            None,
+            vec![frequency(2)],
+            None,
+            1,
+        ),
+        (
+            "an output with no event",
+            vec![flip(0)],
+            Some(DUE),
+            vec![],
+            Some(DUE + PERIOD_TICKS),
+            1,
+        ),
+        (
+            "the driven output on head 0",
+            vec![flip(0)],
+            Some(DUE),
+            vec![output(0, 1), output(1, 0)],
+            None,
+            0,
+        ),
+    ];
+    for (row, before, freed, after, left, head) in rows {
+        let mut machine = machine(&[0x200]);
+        for (number, inputs) in before {
+            assert_eq!(machine.call(number, &inputs), 0, "{row}");
+        }
+        assert_eq!(machine.call(GPU_CONTEXT_FREE, &[FIRST_CONTEXT]), 0);
+        assert_eq!(next(&machine), freed, "{row}");
+        for (number, inputs) in after {
+            assert_eq!(machine.call(number, &inputs), 0, "{row}");
+        }
+        assert_eq!(next(&machine), Some(DUE), "{row}");
+        let answer = raise(&mut machine, 0).expect("the event");
+        assert_eq!(answer.effects, [], "{row}");
+        assert_eq!(next(&machine), left, "{row}");
+        let frequency = machine.hv.groups().gpu().display_frequency();
+        let clock = matches!(frequency.source, GpuEventSource::Clock(_));
+        assert_eq!(frequency.blank_missed, clock, "{row}");
+
+        // A flip in flip mode 3 completes at the end of its timer.
+        let timer = machine.hv.groups().gpu().flips().next_timer();
+        assert_eq!(timer.is_some(), row.ends_with("timer"), "{row}");
+        if timer.is_some() {
+            let answer = raise(&mut machine, 0).expect("the end of the timer");
+            assert_eq!(answer.effects, [], "{row}");
+            let gpu = machine.hv.groups().gpu();
+            assert_eq!(gpu.flips().next_timer(), None, "{row}");
+        }
+
+        // CellGov refuses the allocation of this context, so the test applies
+        // its changes to the state.
+        let gpu = machine.hv.groups().gpu();
+        let made = timer.map_or(DUE, GuestTicks::raw) + 1;
+        let mut changes = start(gpu, GuestTicks::new(made));
+        changes.push(GpuChange::ContextAllocated {
+            slot: 0,
+            context: GpuContext {
+                memory_slot: 0,
+                system_mode: 0x200,
+            },
+        });
+        for change in changes {
+            machine.hv.apply_change_unchecked(change.into());
+        }
+        // The video mode starts again at the context. A clock, and events that
+        // did not stop, keep their times.
+        let restarted = left.is_none() && !clock;
+        let event = PERIOD_TICKS + if restarted { made } else { DUE };
+        assert_eq!(next(&machine), Some(event), "{row}");
+        store(&mut machine, block(0), &[0; 0x2BA0]);
+        raise(&mut machine, 0).expect("an event of the later context");
+        assert_eq!(machine.words(block(0) + 0x12BC, 1), [1 << head], "{row}");
+        let status = [0x10C0, 0x1100].map(|at| machine.words(block(0) + at, 1)[0]);
+        assert_eq!(status, [0; 2], "{row}");
+    }
 }
 
 #[test]
