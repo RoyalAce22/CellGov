@@ -31,37 +31,48 @@ impl DeviceLines {
         self.interrupts.is_empty()
     }
 
-    /// The device interrupt id of each routed line of `storage` and the
-    /// state of that line, in the order of the file's lowest address.
+    /// Each routed device interrupt id of `storage`, once, and the state of
+    /// its request line.
     ///
-    /// A route whose base names no register file of `storage` gives
-    /// nothing.
-    pub fn sample(&self, storage: &GuestMemory) -> Vec<(u64, Line)> {
-        storage
-            .register_lines()
-            .into_iter()
-            .filter_map(|(base, line)| Some((*self.interrupts.get(&base)?, line)))
-            .collect()
-    }
-
-    /// The request line of the device interrupt `interrupt` in `storage`,
-    /// or `None` when no routed register file of `storage` gives it.
+    /// The ids are in the order of the lowest address of their first
+    /// register file. A route whose base names no register file of
+    /// `storage` gives nothing.
     ///
-    /// When two or more lines route to one interrupt id, they share it. The result
-    /// is then these:
+    /// Two or more register files can share one interrupt id. The state of
+    /// the shared line is then one of these:
     /// - [`Line::High`] when one line is high;
     /// - [`Line::Unknown`] when no line is high and one line is unknown;
     /// - [`Line::Low`] when each line is low.
+    pub fn sample(&self, storage: &GuestMemory) -> Vec<(u64, Line)> {
+        let mut lines: Vec<(u64, Line)> = Vec::new();
+        for (base, line) in storage.register_lines() {
+            let Some(&interrupt) = self.interrupts.get(&base) else {
+                continue;
+            };
+            match lines.iter_mut().find(|(id, _)| *id == interrupt) {
+                Some((_, shared)) => *shared = share(*shared, line),
+                None => lines.push((interrupt, line)),
+            }
+        }
+        lines
+    }
+
+    /// The state that [`Self::sample`] gives for the device interrupt
+    /// `interrupt`, or `None` when it gives none.
     pub fn line_of(&self, interrupt: u64, storage: &GuestMemory) -> Option<Line> {
         self.sample(storage)
             .into_iter()
-            .filter(|&(id, _)| id == interrupt)
+            .find(|&(id, _)| id == interrupt)
             .map(|(_, line)| line)
-            .reduce(|shared, line| match (shared, line) {
-                (Line::High, _) | (_, Line::High) => Line::High,
-                (Line::Unknown, _) | (_, Line::Unknown) => Line::Unknown,
-                (Line::Low, Line::Low) => Line::Low,
-            })
+    }
+}
+
+/// The state of the request line that the lines `a` and `b` share.
+fn share(a: Line, b: Line) -> Line {
+    match (a, b) {
+        (Line::High, _) | (_, Line::High) => Line::High,
+        (Line::Unknown, _) | (_, Line::Unknown) => Line::Unknown,
+        (Line::Low, Line::Low) => Line::Low,
     }
 }
 

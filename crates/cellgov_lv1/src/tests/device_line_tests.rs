@@ -97,13 +97,51 @@ fn a_register_file_with_no_route_gives_no_line() {
 
 #[test]
 fn the_sample_lists_the_lines_in_the_order_of_each_files_lowest_address() {
-    let mut lines = DeviceLines::default();
-    lines.route(SECOND, 5);
-    lines.route(FIRST, INTERRUPT);
-    assert_eq!(
-        lines.sample(&storage(LOW, HIGH)),
-        vec![(INTERRUPT, Line::Low), (5, Line::High)]
+    const THIRD: u64 = 0x0100_0008;
+    // Each row: the words at FIRST and SECOND, the word of a file at THIRD
+    // when the row has one, the routes in the order made, and the sample.
+    // A shared interrupt is listed once, at the place of its first file.
+    type Row = (
+        &'static str,
+        [RegisterWord; 2],
+        Option<RegisterWord>,
+        &'static [(u64, u64)],
+        &'static [(u64, Line)],
     );
+    let rows: [Row; 2] = [
+        (
+            "one file to each interrupt",
+            [LOW, HIGH],
+            None,
+            &[(SECOND, 5), (FIRST, INTERRUPT)],
+            &[(INTERRUPT, Line::Low), (5, Line::High)],
+        ),
+        (
+            "two files to one interrupt, around another's",
+            [RegisterWord::UNKNOWN, LOW],
+            Some(HIGH),
+            &[
+                (FIRST, INTERRUPT),
+                (SECOND, INTERRUPT),
+                (SECOND, 5),
+                (THIRD, INTERRUPT),
+            ],
+            &[(INTERRUPT, Line::High), (5, Line::Low)],
+        ),
+    ];
+    for (row, [first, second], third, routes, expected) in rows {
+        let mut storage = storage(first, second);
+        if let Some(word) = third {
+            storage
+                .declare_registers_with_line(&[(THIRD, word)], 0, no_store, None, bit_0)
+                .expect("the third register file");
+        }
+        let mut lines = DeviceLines::default();
+        for &(base, interrupt) in routes {
+            lines.route(base, interrupt);
+        }
+        assert_eq!(lines.sample(&storage), expected, "{row}");
+    }
 }
 
 #[test]

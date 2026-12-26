@@ -1,6 +1,6 @@
-//! The runtime samples each routed register file line after a committed
+//! The runtime samples the line of each routed interrupt after a committed
 //! batch and gives it to the hypervisor's device entry, in the order of
-//! the file's lowest address, and stops at the entry's refusal.
+//! its first file's lowest address, and stops at the entry's refusal.
 
 use cellgov_lv1::{
     EventReceivePort, InterruptChange, IoIrqBinding, IrqStateBitmapKey, IrqStateBitmapRegistration,
@@ -115,28 +115,48 @@ fn pending(rt: &Runtime, outlet: u64) -> bool {
 fn a_high_line_raises_its_bound_outlet_and_wakes_the_paused_plug_thread() {
     // Thread 1's mask holds plug 9, so lv1 wakes it
     // [OFW-4.93 lv1 a:0x2C6680-0x2C66DC].
-    let mut rt = runtime_with(&[(DEVICE, HIGH)]);
-    rt.route_register_line(DEVICE, INTERRUPT);
-    bind(&mut rt, INTERRUPT, OUTLET, THREAD_1_PLUG);
-    let thread_1 = register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[0])], None);
-    run(&mut rt);
-    let seen = thread_1.borrow();
-    assert_eq!(seen.interrupts, 1);
-    assert_eq!(seen.writes.len(), 3, "the pause, the take and the finish");
-    let after_pause = &seen.writes[1];
-    assert_eq!(
-        &after_pause[after_pause.len() - 2..],
-        &[(11, VECTOR), (12, RAISED_MSR)]
-    );
-    assert!(pending(&rt, OUTLET));
-    assert_eq!(
-        rt.hypervisor().groups().interrupt().bitmaps().shadow(key())[0],
-        PLUG_BIT
-    );
-    let status = ByteRange::new(GuestAddr::new(BITMAP), 8).expect("the status doubleword");
-    let landed = rt.memory.read(status).expect("the status bytes");
-    assert_eq!(landed.as_ref(), PLUG_BIT.to_be_bytes());
-    assert_eq!(rt.hypervisor().refusal(), None);
+    // Each row gives the words of the files that route to the one
+    // interrupt. One line at the outlet's input requests, whatever the
+    // other does.
+    let rows: [(&str, &[RegisterWord]); 3] = [
+        ("one high file", &[HIGH]),
+        ("shared, high then unknown", &[HIGH, RegisterWord::UNKNOWN]),
+        ("shared, unknown then high", &[RegisterWord::UNKNOWN, HIGH]),
+    ];
+    for (row, words) in rows {
+        let files: Vec<(u64, RegisterWord)> =
+            (DEVICE..).step_by(4).zip(words.iter().copied()).collect();
+        let mut rt = runtime_with(&files);
+        for &(base, _) in &files {
+            rt.route_register_line(base, INTERRUPT);
+        }
+        bind(&mut rt, INTERRUPT, OUTLET, THREAD_1_PLUG);
+        let thread_1 = register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[0])], None);
+        assert_eq!(run_to_error(&mut rt), StepError::NoRunnableUnit, "{row}");
+        let seen = thread_1.borrow();
+        assert_eq!(seen.interrupts, 1, "{row}");
+        assert_eq!(
+            seen.writes.len(),
+            3,
+            "{row}: the pause, the take and the finish"
+        );
+        let after_pause = &seen.writes[1];
+        assert_eq!(
+            &after_pause[after_pause.len() - 2..],
+            &[(11, VECTOR), (12, RAISED_MSR)],
+            "{row}"
+        );
+        assert!(pending(&rt, OUTLET), "{row}");
+        assert_eq!(
+            rt.hypervisor().groups().interrupt().bitmaps().shadow(key())[0],
+            PLUG_BIT,
+            "{row}"
+        );
+        let status = ByteRange::new(GuestAddr::new(BITMAP), 8).expect("the status doubleword");
+        let landed = rt.memory.read(status).expect("the status bytes");
+        assert_eq!(landed.as_ref(), PLUG_BIT.to_be_bytes(), "{row}");
+        assert_eq!(rt.hypervisor().refusal(), None, "{row}");
+    }
 }
 
 #[test]
