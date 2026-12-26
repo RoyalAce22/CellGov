@@ -338,7 +338,8 @@ pub enum TraceRecord {
     /// A mediated external interrupt gives this record when the thread takes
     /// it. When CellGov's hypervisor then returns the thread to the
     /// interrupted instruction, the thread enters no vector and keeps its
-    /// SRR0 and SRR1.
+    /// SRR0 and SRR1. The record's `srr0` and `srr1` still hold the values of
+    /// the take.
     InterruptDelivered {
         /// Unit that took the interrupt.
         unit: UnitId,

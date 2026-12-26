@@ -32,7 +32,7 @@ impl KernelWork {
 }
 
 /// The kernel's entry into its first process: the first instruction of a run
-/// that sets MSR\[PR\]. The 4.93 kernel does it with an `rfid`.
+/// that sets MSR\[PR\].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FirstProcess {
     /// The PPE hardware thread that entered the process.

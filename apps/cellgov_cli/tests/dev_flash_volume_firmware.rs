@@ -147,7 +147,7 @@ fn the_kernel_gets_its_dev_flash_sectors_only_with_the_tree() {
     let census = |with_tree: bool| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_cellgov"));
         command
-            .args(["dev", "repository-census"])
+            .args(["dev", "repository-census", "--no-log"])
             .arg(&kernel)
             .args(["--fw", &pup.version])
             .args(["--pup-sha256", &pup.pup_sha256.to_hex()])

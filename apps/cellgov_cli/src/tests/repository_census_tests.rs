@@ -14,6 +14,7 @@ fn args(pup_sha256: &str, fw: &str, output_dir: PathBuf) -> RepositoryCensusArgs
         output_dir,
         max_steps: 100,
         guest_output: Default::default(),
+        log: Default::default(),
     }
 }
 

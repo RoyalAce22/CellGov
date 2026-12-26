@@ -43,6 +43,7 @@ pub(crate) fn run_game(
     vfs_flag: Option<&Path>,
     render: RenderFlags,
 ) -> Result<CommandExitCode, CommandError> {
+    args.log.hold();
     let observation_regions = match args.observation_manifest.as_deref() {
         Some(path) => Some(
             cellgov_compare::checkpoint_manifest::load(Path::new(path))
@@ -77,6 +78,8 @@ pub(crate) fn run_game(
         &args.named_files(&inputs.elf_path, std::env::var_os),
     )
     .map_err(|e| boot_run_error(&e))?;
+    // No header: the held lines name the title, the game version and the firmware.
+    let guest_output = guest_output.with_log(args.log.open(&vfs_root, &[]));
     let result = ProgressBar::run(render.caps(), &RUN_TASK, inputs.title.name(), |sink| {
         game::run_game(
             game::RunExecution {

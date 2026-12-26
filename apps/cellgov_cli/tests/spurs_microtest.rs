@@ -91,7 +91,7 @@ kind = "process-exit"
     .unwrap();
     let observation = scratch.join("observation.json");
     let output = Command::new(env!("CARGO_BIN_EXE_cellgov"))
-        .args(["boot", "run", "--title-manifest"])
+        .args(["boot", "run", "--no-log", "--title-manifest"])
         .arg(&manifest)
         .args(["--max-steps", "1000000", "--save-observation"])
         .arg(&observation)

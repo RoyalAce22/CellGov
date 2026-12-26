@@ -29,7 +29,7 @@ impl Scratch {
 /// title selector is never resolved: every case dies first.
 fn run_game(extra: &[&str]) -> (bool, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_cellgov"))
-        .args(["boot", "run"])
+        .args(["boot", "run", "--no-log"])
         .args(["--title", "preflight-only", "--max-steps", "1"])
         .args(extra)
         .current_dir(workspace_root())

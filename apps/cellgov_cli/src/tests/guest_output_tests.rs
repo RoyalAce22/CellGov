@@ -319,8 +319,10 @@ fn a_raw_file_that_the_boot_also_reads_or_writes_is_refused_and_keeps_its_bytes(
         assert_eq!(std::fs::read(&path).expect("read it"), b"old", "{role}");
     }
 
-    // A second spelling of a file that does not exist yet. Only a Windows
-    // host ignores the case, and only it removes the `..` of an absolute path.
+    // Two spellings of a new file, which differ while no file exists. On
+    // Windows the second spelling changes the case, because Windows removes a
+    // `..` from an absolute path by itself. Only a Windows host ignores the
+    // case.
     let other = if cfg!(windows) {
         tables.join("NEW.BIN")
     } else {
@@ -342,8 +344,8 @@ fn a_raw_file_that_the_boot_also_reads_or_writes_is_refused_and_keeps_its_bytes(
 
 #[test]
 fn each_path_option_of_boot_run_is_a_named_file() {
-    // The raw file empties a file that the list leaves out, so a new option
-    // that names a file must be in it.
+    // `--guest-output` can empty a file that `named_files` does not list, so
+    // each new option that names a file must be in that list.
     let tree = crate::cli::reference::command_tree();
     let run = tree
         .find_subcommand("boot")

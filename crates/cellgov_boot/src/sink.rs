@@ -25,9 +25,6 @@ pub enum GuestStream {
 
 /// Where a boot writes its narration.
 ///
-/// The three channels are separate because the caller routes them
-/// differently.
-///
 /// Cross-module contract:
 /// - [`Self::note`] and [`Self::warn`] receive a line with no terminator,
 ///   and the implementation supplies one.

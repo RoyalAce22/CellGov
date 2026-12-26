@@ -40,6 +40,10 @@ tests/fixtures/*/rpcs3/*.dump
 # The CellGov VFS, install records included (vfs/.cellgov/installs/)
 vfs/
 
+# The logs of the boots, for a VFS root in the workspace root. Other logs are
+# in vfs/log/.
+/log/
+
 # operator key vaults: never vendored
 /keys/
 keys.toml

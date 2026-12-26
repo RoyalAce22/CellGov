@@ -69,6 +69,7 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
     let stored = stored_kernels(root);
     let output = scratch_labeled("repository_census_firmware");
     let guest = output.join("guest.bin");
+    let log = output.join("log");
 
     assert_eq!(REPOSITORY_LOGGED_FIRMWARE.len(), 1);
     for fw in REPOSITORY_LOGGED_FIRMWARE {
@@ -76,7 +77,8 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
             panic!("firmware {fw}: no installed entry stores a kernel; install that firmware")
         });
         let result = Command::new(env!("CARGO_BIN_EXE_cellgov"))
-            .args(["dev", "repository-census"])
+            .args(["dev", "repository-census", "--log-dir"])
+            .arg(&log)
             .arg(kernel)
             .args(["--fw", fw, "--pup-sha256", pup_sha256])
             .arg("--output-dir")
@@ -92,14 +94,61 @@ fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels
             "repository-census firmware {fw} from {} failed:\n{stderr}",
             kernel.display(),
         );
-        // The boot shows the text of the kernel, line by line, and nothing
-        // else on stderr.
         let text = read(&guest);
         assert!(text.contains("lv2(2): "), "{text}");
         let shown: Vec<_> = text.lines().map(|line| format!("guest: {line}")).collect();
         assert_eq!(stderr.lines().collect::<Vec<_>>(), shown);
         let stdout = String::from_utf8_lossy(&result.stdout);
         assert!(!stdout.contains("guest: "), "{stdout}");
+        let run = std::fs::read_dir(&log)
+            .expect("read the log folder")
+            .map(|entry| entry.expect("an entry").path())
+            .max()
+            .expect("the run of this boot");
+        assert_eq!(read(&run.join("TTY.log")), text);
+        let report = read(&run.join("CellGov.log"));
+        let firmware = format!("firmware: {fw} PUP {pup_sha256}");
+        assert_eq!(report.lines().nth(3), Some(firmware.as_str()));
+        let title = format!("title: none, the LV2 kernel {}", kernel.display());
+        assert_eq!(report.lines().nth(4), Some(title.as_str()));
+        let lines: Vec<_> = report.lines().skip(5).collect();
+        assert_eq!(lines, stdout.lines().collect::<Vec<_>>());
+
+        // The volume refuses a name that starts with a full stop. The refusal
+        // comes after the check of the kernel, and it adds no log.
+        let tree = output.join(format!("dev_flash-{fw}"));
+        std::fs::create_dir(&tree).expect("create the tree");
+        std::fs::write(tree.join(".name"), "").expect("write the file");
+        let manifest = format!(
+            "format_version = 2\n[firmware]\nimage_version = \"0x0\"\nversion = \"{fw}\"\n\
+             pup_sha256 = \"{pup_sha256}\"\n"
+        );
+        std::fs::write(tree.join("firmware.toml"), manifest).expect("write the manifest");
+        let runs = || {
+            std::fs::read_dir(&log)
+                .expect("read the log folder")
+                .count()
+        };
+        let before = runs();
+        let refused = Command::new(env!("CARGO_BIN_EXE_cellgov"))
+            .args(["dev", "repository-census", "--log-dir"])
+            .arg(&log)
+            .arg(kernel)
+            .args(["--fw", fw, "--pup-sha256", pup_sha256])
+            .arg("--output-dir")
+            .arg(output.as_ref())
+            .arg("--dev-flash")
+            .arg(&tree)
+            .current_dir(root)
+            .output()
+            .expect("run repository-census");
+        let stderr = String::from_utf8_lossy(&refused.stderr);
+        let refusal = "repository-census: /dev_flash volume: the volume cannot hold the name of ";
+        assert!(
+            !refused.status.success() && stderr.contains(refusal),
+            "{stderr}"
+        );
+        assert_eq!(runs(), before, "the refused census left a log");
     }
 
     let extracted = read(&output.join(REPOSITORY_READ.file()));
@@ -126,12 +175,12 @@ impl KeyVaultSource for OperatorVault {
     }
 }
 
-/// The step cap of the boots that the test compares. The first process starts
-/// below it. A traced boot to the first refusal takes minutes.
+/// The step cap of the two boots that one test compares. The first process
+/// starts below it. A traced boot to the first refusal takes minutes.
 const MAX_STEPS: usize = 150_000;
 
-/// The word of `rfid`.
-const RFID: u32 = 0x4C00_0024;
+/// [PPC-Book3 p:119 s:Appendix G] `rfid` is an XL-form word with primary opcode 19 and extended opcode 18.
+const RFID: u32 = (19 << 26) | (18 << 1);
 
 /// The word at the address `at` of the first segment of the kernel `elf`.
 fn kernel_word(elf: &[u8], at: u64) -> u32 {

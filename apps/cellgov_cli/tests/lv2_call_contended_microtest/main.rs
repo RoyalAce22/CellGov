@@ -115,7 +115,7 @@ fn cellgov_words(probe: &str) -> Vec<u64> {
     let observation = scratch.join("observation.json");
     std::fs::remove_file(&observation).ok();
     let output = Command::new(env!("CARGO_BIN_EXE_cellgov"))
-        .args(["boot", "run", "--title-manifest"])
+        .args(["boot", "run", "--no-log", "--title-manifest"])
         .arg(&manifest)
         .arg("--max-steps")
         .arg(MAX_STEPS.to_string())

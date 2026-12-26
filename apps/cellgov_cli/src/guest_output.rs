@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use cellgov_boot::GuestStream;
 
+use crate::boot_log::TtyLog;
 use crate::cli::parse::GuestOutputArgs;
 
 /// Marks each shown line as the guest's.
@@ -44,7 +45,6 @@ fn resolved(path: &Path) -> PathBuf {
         .unwrap_or_else(|_| path.to_path_buf())
 }
 
-/// Refuses `path` if it names one of `others`.
 fn refuse_shared(path: &Path, others: &[(&'static str, PathBuf)]) -> Result<(), GuestOutputError> {
     let raw = resolved(path);
     match others.iter().find(|(_, other)| resolved(other) == raw) {
@@ -57,7 +57,7 @@ fn refuse_shared(path: &Path, others: &[(&'static str, PathBuf)]) -> Result<(), 
 }
 
 /// One place that takes the guest's text.
-trait GuestReceiver {
+pub(crate) trait GuestReceiver {
     /// Takes the next `bytes` of `stream`.
     fn write(&mut self, stream: GuestStream, bytes: &[u8]);
 
@@ -75,7 +75,11 @@ trait GuestReceiver {
 /// text is host output: nothing reads it back.
 pub(crate) struct GuestOutput {
     receivers: RefCell<Vec<Box<dyn GuestReceiver>>>,
+    later_log: RefCell<Option<OpenLog>>,
 }
+
+/// Opens the log of a boot that is not certain yet.
+type OpenLog = Box<dyn FnOnce() -> Option<TtyLog>>;
 
 impl GuestOutput {
     /// Applies `args` and the global `--quiet`. Creates the raw file, or
@@ -86,8 +90,8 @@ impl GuestOutput {
     ///
     /// - Returns [`GuestOutputError::SharedFile`] if the raw file is one of
     ///   `others`. That file keeps its bytes.
-    /// - Returns [`GuestOutputError::Write`] if the raw file cannot be
-    ///   created.
+    /// - Returns [`GuestOutputError::Write`] if the host does not create the
+    ///   raw file.
     pub(crate) fn open(
         args: &GuestOutputArgs,
         quiet: bool,
@@ -127,9 +131,34 @@ impl GuestOutput {
         Self::to(Vec::new())
     }
 
+    /// Gives the text to `log` too.
+    pub(crate) fn with_log(self, log: Option<TtyLog>) -> Self {
+        if let Some(log) = log {
+            self.receivers.borrow_mut().push(Box::new(log));
+        }
+        self
+    }
+
+    /// Keeps `open` until [`Self::start_log`], for a command that can still
+    /// refuse its boot.
+    pub(crate) fn with_later_log(self, open: impl FnOnce() -> Option<TtyLog> + 'static) -> Self {
+        *self.later_log.borrow_mut() = Some(Box::new(open));
+        self
+    }
+
+    /// Opens the log of [`Self::with_later_log`], which gets the text from
+    /// here on. Does nothing if there is none, and on a second call.
+    pub(crate) fn start_log(&self) {
+        let open = self.later_log.take();
+        if let Some(log) = open.and_then(|open| open()) {
+            self.receivers.borrow_mut().push(Box::new(log));
+        }
+    }
+
     fn to(receivers: Vec<Box<dyn GuestReceiver>>) -> Self {
         Self {
             receivers: RefCell::new(receivers),
+            later_log: RefCell::new(None),
         }
     }
 
@@ -162,8 +191,9 @@ impl Drop for GuestOutput {
     }
 }
 
-/// The one place that opens stderr for the guest's text.
-fn host_stderr() -> std::io::Stderr {
+/// The one place that opens stderr for the guest's text and for the warnings
+/// of the boot log.
+pub(crate) fn host_stderr() -> std::io::Stderr {
     std::io::stderr()
 }
 
@@ -188,7 +218,6 @@ impl<W: Write> ShownText<W> {
         let _ = self.out.write_all(format!("{PREFIX}{line}\n").as_bytes());
     }
 
-    /// Shows the lines that have no end yet.
     fn show_open(&mut self) {
         for line in std::mem::take(&mut self.open).into_values() {
             self.show(&line);
@@ -269,9 +298,10 @@ impl<W: Write> GuestReceiver for RawFile<W> {
         if let Err(source) = self.file.write_all(bytes) {
             let path = self.path.clone();
             let error = GuestOutputError::Write { path, source };
-            let notice = format!("{error}; the file is truncated from here\n");
+            let notice = format!("{error}; the file is truncated from here");
+            crate::boot_log::copy(&notice);
             // `finish` still returns the refusal if stderr is closed.
-            let _ = self.notice.write_all(notice.as_bytes());
+            let _ = self.notice.write_all(format!("{notice}\n").as_bytes());
             self.refused = Some(error);
         }
     }

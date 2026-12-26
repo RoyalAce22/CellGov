@@ -1,9 +1,10 @@
 //! `cellgov boot run | bench | bench-once`.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::value;
+use crate::boot_log::TtyLog;
 use crate::cli::args::CliArgError;
 use crate::env_vars;
 use cellgov_boot::manifest::CheckpointTrigger;
@@ -139,6 +140,42 @@ pub(crate) struct GuestOutputArgs {
     pub guest_output: Option<PathBuf>,
 }
 
+/// Where a boot keeps its log.
+#[derive(Debug, Clone, Default, clap::Args)]
+pub(crate) struct BootLogArgs {
+    /// Write no log of this boot.
+    #[arg(long, conflicts_with = "log_dir")]
+    pub no_log: bool,
+    /// Keep the logs of the last boots in this directory, instead of
+    /// `log/` in the directory that encloses the PS3 VFS root.
+    #[arg(long, value_name = "DIR")]
+    pub log_dir: Option<PathBuf>,
+}
+
+impl BootLogArgs {
+    /// Keeps the lines that the command prints from here on for its log.
+    pub(crate) fn hold(&self) {
+        if !self.no_log {
+            crate::boot_log::hold();
+        }
+    }
+
+    /// Starts the log of the boot; see [`crate::boot_log::open`].
+    pub(crate) fn open(&self, vfs_root: &Path, header: &[String]) -> Option<TtyLog> {
+        if self.no_log {
+            return None;
+        }
+        crate::boot_log::open(&self.directory(vfs_root), header)
+    }
+
+    pub(crate) fn directory(&self, vfs_root: &Path) -> PathBuf {
+        match &self.log_dir {
+            Some(dir) => dir.clone(),
+            None => crate::cli::keys::install_root_of(vfs_root).join("log"),
+        }
+    }
+}
+
 /// The outcomes `boot run` has beyond the shared 0-5 contract.
 const BOOT_RUN_EXIT_CODES: &str = "Exit codes particular to this command:
   10  the guest faulted
@@ -251,6 +288,8 @@ pub(crate) struct BootRunArgs {
     pub no_trivial_commit: bool,
     #[command(flatten)]
     pub guest_output: GuestOutputArgs,
+    #[command(flatten)]
+    pub log: BootLogArgs,
     #[command(flatten)]
     pub overrides: BootOverrideArgs,
 }

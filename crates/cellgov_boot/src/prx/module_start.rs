@@ -534,13 +534,17 @@ impl ModuleStartStats {
     }
 }
 
-/// Echo a TTY write that `unit` made in the committed step `result` to
-/// the sink. `taken` is what LV2 took from the buffer. A space miss is the
-/// refusal the loop breaks on.
+/// Sends the sink the TTY write that `unit` made in the committed step
+/// `result`. `taken` is what LV2 took from the buffer.
 ///
-/// The buffer is read in the unit's own space: a thread of another
-/// process can wake and run while a child's module_start is in flight. A
-/// hypercall carries no LV2 number, so it writes no text.
+/// The function reads the buffer in the space of `unit`, because a thread of
+/// another process can wake and run during a child's module_start. A
+/// hypercall carries no LV2 number, so the function sends no text for it.
+///
+/// # Errors
+///
+/// Returns [`ModuleStartError::SpaceMissing`] if the address space of `unit`
+/// is gone.
 fn echo_module_start_tty(
     rt: &Runtime,
     unit: UnitId,

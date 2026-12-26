@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use super::boot::{BootSelection, GuestOutputArgs};
+use super::boot::{BootLogArgs, BootSelection, GuestOutputArgs};
 use super::fuzz::FuzzArgs;
 use super::value;
 use crate::cli::args::CliArgError;
@@ -142,6 +142,8 @@ pub(crate) struct RepositoryCensusArgs {
     pub max_steps: usize,
     #[command(flatten)]
     pub guest_output: GuestOutputArgs,
+    #[command(flatten)]
+    pub log: BootLogArgs,
 }
 
 #[cfg(feature = "decrypt")]

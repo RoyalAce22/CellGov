@@ -51,7 +51,7 @@ pub struct HypercallAnswer {
     pub path: ReturnPath,
     /// Memory writes, at real addresses.
     pub effects: Vec<Effect>,
-    /// Bytes for the guest TTY sink.
+    /// The bytes of a logical console send, or `None`.
     pub console: Option<ConsoleWrite>,
     /// The page table and large page sizes that the calling thread
     /// loads, which the runtime gives the thread.
@@ -391,6 +391,9 @@ pub enum HypercallRefusal {
     },
     /// A `storage_send_device_command` call is a case that the model does
     /// not cover.
+    ///
+    /// The completion of a flush that such a call requests can also give
+    /// this refusal.
     #[error(
         "hypercall {} from {unit:?} at pc 0x{pc:016x}, with command 0x{command:x} to storage \
          device 0x{device:x}: CellGov does not model {what}",
@@ -517,11 +520,13 @@ impl std::fmt::Display for RequestId {
 /// A case that CellGov does not model, which a call, a take, a device
 /// interrupt or a display event finds.
 ///
-/// The refusal of a call is [`HypercallRefusal::UnmodelledInput`]. The
-/// refusal of a take is [`HypercallRefusal::MediatedExternal`]. The
-/// refusal of a device interrupt's event is
-/// [`HypercallRefusal::DeviceInterrupt`], and the refusal of a display event
-/// is [`HypercallRefusal::DisplayEvent`]. Each refusal names `what`.
+/// Each of these refusals names `what`:
+///
+/// - for a call, [`HypercallRefusal::UnmodelledInput`], or
+///   [`HypercallRefusal::StorageCommand`] for `storage_send_device_command`;
+/// - for a take, [`HypercallRefusal::MediatedExternal`];
+/// - for a device interrupt's event, [`HypercallRefusal::DeviceInterrupt`];
+/// - for a display event, [`HypercallRefusal::DisplayEvent`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the model does not cover {what}")]
 pub(crate) struct UnmodelledError {

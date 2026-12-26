@@ -538,7 +538,7 @@ pub fn run_kernel_narrated(
 /// of its last state.
 ///
 /// The runtime hashes the committed state after each step, so this run is
-/// slower than the other one.
+/// slower than [`run_kernel_with_services`].
 ///
 /// # Errors
 ///

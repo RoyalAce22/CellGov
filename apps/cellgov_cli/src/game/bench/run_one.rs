@@ -49,10 +49,9 @@ pub struct BenchOutputs<'a> {
 /// Run one boot with the minimum step-loop bookkeeping needed to
 /// detect termination.
 ///
-/// RSX-init coupling: `prepare` applies the manifest's `[rsx]`
-/// settings, not the runtime-overridable `checkpoint`, so a
-/// `--checkpoint pc=ADDR` override does not change the boot
-/// trajectory's init path.
+/// `prepare` sets up the RSX from the manifest's `[rsx]` settings and does
+/// not get `--checkpoint`. A `--checkpoint pc=ADDR` override thus keeps
+/// the init path of the boot.
 ///
 /// A state trace puts the runtime in `DeterminismCheck` mode, and a
 /// load profile puts every PPU unit in profile mode.

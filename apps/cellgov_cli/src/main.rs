@@ -34,6 +34,9 @@
     )
 )]
 
+// First, so that its `println!` and `eprintln!` are the ones of each module.
+#[macro_use]
+mod boot_log;
 #[cfg(feature = "decrypt")]
 mod caller_census;
 mod cli;
@@ -80,6 +83,8 @@ fn main() {
             None => cellgov_terminal::interrupt::exit_interrupted(),
         },
     };
+    // The exit runs no destructor.
+    boot_log::close();
     std::process::exit(i32::from(code.value()));
 }
 

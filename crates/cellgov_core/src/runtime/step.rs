@@ -388,7 +388,7 @@ impl Runtime {
             .or(self.refused_spu_mfc().map(|_| StepError::SpuMfcRefused))
     }
 
-    /// Record the interrupt the step of `unit_id` delivered, if any.
+    /// Record the interrupt that the step of `unit_id` delivered, if any.
     fn record_delivered_interrupt(
         &mut self,
         unit_id: UnitId,

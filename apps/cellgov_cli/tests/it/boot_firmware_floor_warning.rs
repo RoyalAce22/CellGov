@@ -8,10 +8,10 @@ use cellgov_testkit::param_sfo::build_param_sfo;
 use cellgov_testkit::scratch::scratch_labeled;
 
 /// Placeholder identity: nothing here names an installed content.
-const TITLE_ID: &str = "TEST00000";
+pub(super) const TITLE_ID: &str = "TEST00000";
 
 /// The one firmware the synthetic store holds.
-const FIRMWARE: &str = "1.00";
+pub(super) const FIRMWARE: &str = "1.00";
 
 /// The minimum the base tree's PARAM.SFO declares, above [`FIRMWARE`].
 const DECLARED: &str = "03.4000";
@@ -21,14 +21,14 @@ fn digest(fill: char) -> String {
     std::iter::repeat_n(fill, 64).collect()
 }
 
-struct Store {
-    root: cellgov_testkit::scratch::ScratchDir,
+pub(super) struct Store {
+    pub(super) root: cellgov_testkit::scratch::ScratchDir,
 }
 
 impl Store {
     /// A store with firmware [`FIRMWARE`] and one base install of
     /// [`TITLE_ID`]; the record declares `system_ver` when given.
-    fn new(label: &str, system_ver: Option<&str>) -> Self {
+    pub(super) fn new(label: &str, system_ver: Option<&str>) -> Self {
         let store = Self {
             root: scratch_labeled(label),
         };
@@ -131,8 +131,15 @@ impl Store {
 
     /// `boot run` against this store: `(exit code, stdout, stderr)`.
     fn boot(&self) -> (i32, String, String) {
+        self.boot_with(&["--no-log"])
+    }
+
+    /// [`Self::boot`] with `flags` in the place of `--no-log`.
+    pub(super) fn boot_with(&self, flags: &[&str]) -> (i32, String, String) {
         let out = Command::new(env!("CARGO_BIN_EXE_cellgov"))
-            .args(["boot", "run", "--title-manifest"])
+            .args(["boot", "run"])
+            .args(flags)
+            .arg("--title-manifest")
             .arg(self.root.join("title.toml"))
             .args(["--max-steps", "1", "--no-progress", "--vfs-root"])
             .arg(self.root.join("dev_hdd0"))

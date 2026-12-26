@@ -10,7 +10,7 @@ mod sink;
 mod state;
 mod task;
 
-pub use bar::{release_terminal, ProgressBar};
+pub use bar::{copy_plain_lines, release_terminal, ProgressBar};
 pub use sink::ProgressSink;
 pub use state::ProgressState;
 pub use task::{Task, Unit};

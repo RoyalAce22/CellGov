@@ -220,8 +220,8 @@ fn on_step(
         .filter(|_| !is_hypercall(&step.result));
     if let Some(args) = lv2_args {
         let pc = step.result.local_diagnostics.pc.unwrap_or(0);
-        // The buffer is read through the caller's own space:
-        // a child process passes child-space addresses.
+        // The loop reads the buffer through the caller's own space,
+        // because a child process passes child-space addresses.
         let mem = rt
             .space_memory(rt.unit_space(step.unit))
             .expect("a unit that just stepped executes in a live space");

@@ -34,7 +34,7 @@ enum Run {
 
 fn boot_with_trace(title: &TitleUnderTest, trace_path: &PathBuf, null_sink: bool) -> Run {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_cellgov"));
-    cmd.args(["boot", "run"])
+    cmd.args(["boot", "run", "--no-log"])
         .arg("--title")
         .arg(&title.short_name)
         // The cap and the anchor are the reference cell's, so the boot

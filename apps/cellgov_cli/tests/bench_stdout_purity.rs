@@ -15,6 +15,7 @@ use std::process::Command;
 
 use cellgov_compare::witnesses::TITLE_NOT_INSTALLED_SENTINEL;
 use cellgov_compare::BootSummary;
+use cellgov_testkit::scratch::scratch_labeled;
 use registry::{boot_anchor_path, titles, workspace_root, TitleUnderTest};
 
 #[path = "common/registry.rs"]
@@ -224,10 +225,14 @@ fn the_bench_bar_never_changes_what_stdout_says() {
 
 #[test]
 fn the_boot_run_bar_never_changes_what_stdout_says() {
+    let scratch = scratch_labeled("bench_stdout_purity");
+    let log = scratch.join("log");
     let with_bar = first_installed(|title, cap| {
         vec![
             "boot".into(),
             "run".into(),
+            "--log-dir".into(),
+            log.to_str().expect("a UTF-8 scratch path").into(),
             "--title".into(),
             title.into(),
             "--max-steps".into(),
@@ -249,4 +254,24 @@ fn the_boot_run_bar_never_changes_what_stdout_says() {
         !with_bar.run.stdout.contains("[boot]"),
         "a threshold line landed on the result stream"
     );
+
+    // The log of the first boot has each line of both streams, the bar's
+    // too, and not the guest's text.
+    let first = std::fs::read_dir(&log)
+        .expect("read the log folder")
+        .map(|entry| entry.expect("an entry").path())
+        .min()
+        .expect("the run of the first boot");
+    let report = std::fs::read_to_string(first.join("CellGov.log")).expect("read the report");
+    let mut logged: Vec<&str> = report.lines().skip(3).collect();
+    let mut printed: Vec<&str> = with_bar
+        .run
+        .stderr
+        .lines()
+        .filter(|line| !line.starts_with("guest: "))
+        .chain(with_bar.run.stdout.lines())
+        .collect();
+    logged.sort_unstable();
+    printed.sort_unstable();
+    assert_eq!(logged, printed);
 }

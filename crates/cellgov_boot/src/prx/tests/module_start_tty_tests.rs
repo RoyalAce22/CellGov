@@ -103,9 +103,9 @@ fn text_stored_in_the_step_of_its_write_reaches_the_sink_before_the_count_covers
     mem.declare_code(ENTRY, 4 * STORE_THEN_WRITE.len() as u64);
     mem.unmap_below(ENTRY);
     mem.restrict_fetch();
-    // The budget lets the store and the `sc` run in one step, so memory holds
-    // the text only from the start of that step's commit to the store of the
-    // count.
+    // The budget lets the store and the `sc` run in one step. Memory then
+    // holds the text only from the start of that step's commit to the store of
+    // the count.
     let mut rt = Runtime::new(mem, Budget::new(256), 1_000);
     rt.lv2_host_mut().seed_primary_ppu_thread(
         owner,

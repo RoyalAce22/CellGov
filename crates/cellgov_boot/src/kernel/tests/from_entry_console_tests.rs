@@ -17,7 +17,8 @@ impl BootSink for Pieces {
     }
 }
 
-/// Loads the four characters `text` into the low word of r8 and sends r8.
+/// The code that loads the four characters `text` into the low word of r8 and
+/// sends r8.
 fn send(text: &[u8; 4]) -> Vec<u32> {
     let word = u32::from_be_bytes(*text);
     let mut code = vec![lis(8, word >> 16), ori(8, 8, word & 0xFFFF)];

@@ -345,7 +345,7 @@ fn run_observation(case: &Case, run: Run<'_>) -> Boot {
     let state_trace = run.state_trace.then(|| scratch.join("state.trace"));
 
     let mut boot = Command::new(env!("CARGO_BIN_EXE_cellgov"));
-    boot.args(["boot", "run"])
+    boot.args(["boot", "run", "--no-log"])
         .arg("--title-manifest")
         .arg(&manifest)
         .arg("--max-steps")

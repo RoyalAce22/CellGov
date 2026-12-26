@@ -272,7 +272,7 @@ fn a_running_spu_units_local_store_disassembles_at_its_pc() {
     // The signal-notify microtest's SPU is still running 4000
     // instructions in; its thread group ends near 7000.
     let boot = Command::new(env!("CARGO_BIN_EXE_cellgov"))
-        .args(["boot", "run", "--title-manifest"])
+        .args(["boot", "run", "--no-log", "--title-manifest"])
         .arg(manifest_path("spu_signal_notify"))
         .args(["--max-steps", "4000", "--save-spu-local-store"])
         .arg(&capture_path)

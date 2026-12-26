@@ -145,6 +145,7 @@ pub(crate) fn run(
     vfs_flag: Option<&Path>,
     quiet: bool,
 ) -> Result<(), CommandError> {
+    args.log.hold();
     let vfs_root = crate::cli::title::resolve_ps3_vfs_root(vfs_flag)?;
     let raw = load_file(&args.path.to_string_lossy())?;
     let elf = decrypt_ppu_self(&raw, &args.path.to_string_lossy(), &vfs_root)?;
@@ -152,6 +153,12 @@ pub(crate) fn run(
         |error: RepositoryCensusError| CommandError::failed(format!("repository-census: {error}"));
     let mut out = std::io::stdout().lock();
     let guest = open_guest_output(args, quiet).map_err(|e| failed(e.into()))?;
+    let header = [
+        format!("firmware: {} PUP {}", args.fw, args.pup_sha256),
+        format!("title: none, the LV2 kernel {}", args.path.display()),
+    ];
+    let log = args.log.clone();
+    let guest = guest.with_later_log(move || log.open(&vfs_root, &header));
     let boot = emit(&StderrSink { guest }, args, &elf, &mut out).map_err(failed)?;
     let end = format!(
         "firmware {} PUP {} -> {} reads of {} nodes in {} steps; stopped at {}; \
@@ -349,15 +356,17 @@ fn progress_text(boot: &KernelRun) -> String {
     )
 }
 
-/// Writes the report line `text` to `out`, the command's stdout.
+/// Writes the report line `text` to `out`, the command's stdout, and copies it
+/// to the boot log.
 ///
 /// # Errors
 ///
 /// Returns [`RepositoryCensusError::Stdout`] if `out` does not take the line, for example because
 /// its reader closed the pipe.
 fn write_line(mut out: impl std::io::Write, text: &str) -> Result<(), RepositoryCensusError> {
-    writeln!(out, "repository-census: {text}")
-        .map_err(|source| RepositoryCensusError::Stdout { source })
+    let line = format!("repository-census: {text}");
+    crate::boot_log::copy(&line);
+    writeln!(out, "{line}").map_err(|source| RepositoryCensusError::Stdout { source })
 }
 
 /// Where `boot` stopped, with the storage region of a refused storage read or write.
@@ -494,6 +503,8 @@ fn emit(
         }
         Err(unavailable) => Some(unavailable),
     };
+    // A refusal above starts no boot, so it must not remove an old run.
+    sink.guest.start_log();
     let boot = run_kernel_narrated(elf, &args.fw, args.max_steps, &services, sink)?;
     let guest_output = sink.guest.finish();
     // A run that gives no rows also names its inputs.

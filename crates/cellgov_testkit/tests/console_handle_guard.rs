@@ -90,8 +90,9 @@ const SITES: [Site; 13] = [
         path: "apps/cellgov_cli/src/guest_output.rs",
         count: 1,
         shield: Shield::Reason,
-        reason: "a boot shows the guest's text on stderr; a test that writes text passes a \
-                 buffer to `open_on` or `ShownText`",
+        reason: "a boot shows the guest's text and the warnings of its log on stderr; a test that \
+                 writes text passes a buffer to `open_on` or `ShownText`, and a test build prints \
+                 the warnings with `eprintln!`",
     },
     Site {
         path: "apps/cellgov_cli/src/repository_census.rs",

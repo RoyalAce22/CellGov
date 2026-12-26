@@ -54,8 +54,7 @@ pub(crate) fn warn_first_invariant_break(rt: &cellgov_core::Runtime, sink: &dyn 
     }
 }
 
-/// The sink of `boot run` and `boot bench`. The guest's text goes to
-/// `guest`.
+/// The sink of `boot run` and `boot bench`.
 pub(crate) fn console_sink(guest: Rc<GuestOutput>) -> Rc<dyn BootSink> {
     Rc::new(ConsoleSink { guest })
 }
