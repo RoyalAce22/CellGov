@@ -74,7 +74,9 @@ of its console progress per guest millisecond.
   advances no RSX work.
 - **Fault rollback.** A unit that faults with nothing retired restores
   the architectural state it took at step entry and reports zero
-  consumed cost. A PPU instruction that faults after earlier
+  consumed cost. The exception is a PPU `lmw`, `lswi` or `lswx`,
+  which keeps the registers it loaded before the fault, as on PS3. A
+  PPU instruction that faults after earlier
   instructions of its batch retired ends the batch as an exhausted
   budget does: the retired instructions commit, and the next batch
   runs the faulting instruction first.

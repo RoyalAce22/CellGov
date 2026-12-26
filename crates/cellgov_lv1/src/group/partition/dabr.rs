@@ -6,8 +6,9 @@
 //! [`cellgov_ps3_abi::lv1::dabr`]. So the handler reads
 //! [`HypercallRequest::thread`].
 //!
-//! CellGov's PPU does not compare data accesses with the kept values, so
-//! a breakpoint match takes no data storage interrupt.
+//! After a `set_dabr` call, the runtime gives the calling unit the values
+//! that the state keeps for its thread. CellGov's PPU compares the unit's
+//! loads and stores with them.
 
 use std::collections::BTreeMap;
 

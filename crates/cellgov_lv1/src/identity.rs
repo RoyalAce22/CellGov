@@ -3,8 +3,9 @@
 //! On the console, lv1 gives the kernel data that it derives from the
 //! console's identity, and each console gives different bytes. CellGov
 //! serves one fixed synthetic identity in their place, so a run
-//! reproduces on every machine. The identity holds only the fields that
-//! the kernel tests. No field is the value of one real console.
+//! reproduces on every machine. The identity holds the fields that
+//! CellGov's answers give the kernel. No field is the value of one real
+//! console.
 //!
 //! An operator can give the hypervisor another identity with
 //! [`Hypervisor::set_console_identity`](crate::Hypervisor::set_console_identity).

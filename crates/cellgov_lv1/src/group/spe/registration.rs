@@ -61,7 +61,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the physical SPU of each enabled logical SPE",
             source: Some(LOGICAL_SPE_ENABLED_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(50),
         },
     ],
 };

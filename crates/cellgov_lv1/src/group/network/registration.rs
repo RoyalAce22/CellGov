@@ -56,22 +56,22 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the network device's wake on LAN address lists",
             source: Some(WAKE_ADDRESSES_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(50),
         },
         HashedSurface {
             name: "the network device's IPv4 address",
             source: Some(IP_ADDRESS_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(50),
         },
         HashedSurface {
             name: "the network device's running and queued DMA",
             source: Some(DMA_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(50),
         },
         HashedSurface {
             name: "the network device's multicast address list",
             source: Some(MULTICAST_LIST_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(50),
         },
     ],
 };

@@ -10,7 +10,7 @@
 //! one, and stamps every pending surface with the new version.
 
 /// The tag that the checkpoint scheme id hashes.
-pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v49";
+pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v50";
 
 /// The version that [`CHECKPOINT_TAG`] ends with.
 pub const CHECKPOINT_VERSION: u32 = tag_version(CHECKPOINT_TAG);
@@ -125,12 +125,12 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
         name: "whether lv1's return or lv1's handler raised each PPE thread's external exception",
         source: None,
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(50),
     },
     HashedSurface {
         name: "the DABR and the DABRX of each PPE thread",
         source: None,
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(50),
     },
 ];
 

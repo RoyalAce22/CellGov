@@ -47,42 +47,42 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the regions that the GPU open mapped",
             source: Some(GPU_REGIONS_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(50),
         },
         HashedSurface {
             name: "the GPU memory allocations",
             source: Some(GPU_MEMORY_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(50),
         },
         HashedSurface {
             name: "the GPU contexts",
             source: Some(GPU_CONTEXT_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(50),
         },
         HashedSurface {
             name: "the I/O segments of the GPU contexts",
             source: Some(GPU_IO_SEGMENT_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(50),
         },
         HashedSurface {
             name: "the I/O page table entries of the GPU contexts",
             source: Some(GPU_IO_PAGE_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(50),
         },
         HashedSurface {
             name: "the FIFO, flip status, display buffers and interrupt causes of the GPU contexts",
             source: Some(GPU_CONTROL_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(50),
         },
         HashedSurface {
             name: "the FIFO pause count and the display heads of the GPU",
             source: Some(GPU_DEVICE_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(50),
         },
         HashedSurface {
             name: "the tile regions of the GPU",
             source: Some(GPU_TILE_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(50),
         },
     ],
 };
