@@ -4,9 +4,16 @@ use std::fmt;
 
 use cellgov_ps3_abi::format::sce::{self_version, self_version_major, self_version_minor};
 
+use super::loader::redacted_name;
+
 /// The firmware versions that label one LV2 or LV1 keyset, both ends
 /// included; a single version has `lo == hi`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+///
+/// A version word can be half a key, so the `Debug` form writes `<hex>` for
+/// an end with no dotted form, except the word of all ones. The `Display`
+/// form is a label that [`Lv2Versions::parse`] reads back, so it holds each
+/// word whole.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Lv2Versions {
     /// The first version, as a SELF version word.
     pub lo: u64,
@@ -95,6 +102,29 @@ impl fmt::Display for Lv2Versions {
         } else {
             write!(f, "{}-{}", version_label(self.lo), version_label(self.hi))
         }
+    }
+}
+
+impl fmt::Debug for Lv2Versions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Lv2Versions({})", shown_versions(*self))
+    }
+}
+
+/// `versions` as a refusal, the inventory or a debug form shows it.
+///
+/// Any 16 hex digits parse as a version word, half a key too. So an end that
+/// has no dotted form is `<hex>`. The word of all ones, which ends a range
+/// with no last version, keeps its digits.
+pub(super) fn shown_versions(versions: Lv2Versions) -> String {
+    let end = |version| match version {
+        u64::MAX => version_label(version),
+        _ => redacted_name(&version_label(version)),
+    };
+    if versions.lo == versions.hi {
+        end(versions.lo)
+    } else {
+        format!("{}-{}", end(versions.lo), end(versions.hi))
     }
 }
 

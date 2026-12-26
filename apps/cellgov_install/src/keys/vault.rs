@@ -5,10 +5,11 @@ use std::ffi::OsString;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use super::loader::{redacted_name, Loader};
+use super::loader::Loader;
+use super::lv2_version::shown_versions;
 use super::{
-    version_label, CryptoMaterial, IgnoreReason, Ignored, KeyVaultError, Lv2Versions, Provenance,
-    SelfClass, SelfKey, Slot,
+    CryptoMaterial, IgnoreReason, Ignored, KeyVaultError, Lv2Versions, Provenance, SelfClass,
+    SelfKey, Slot,
 };
 
 /// Environment variable naming an external vault (file or directory).
@@ -129,23 +130,6 @@ impl VersionTable {
         if !known {
             self.unlabeled.push(entry);
         }
-    }
-}
-
-/// `versions` as a refusal or the inventory shows it.
-///
-/// Any 16 hex digits parse as a version word, half a key too. So an end that
-/// has no dotted form is `<hex>`. The word of all ones, which ends a range
-/// with no last version, keeps its digits.
-fn shown_versions(versions: Lv2Versions) -> String {
-    let end = |version| match version {
-        u64::MAX => version_label(version),
-        _ => redacted_name(&version_label(version)),
-    };
-    if versions.lo == versions.hi {
-        end(versions.lo)
-    } else {
-        format!("{}-{}", end(versions.lo), end(versions.hi))
     }
 }
 

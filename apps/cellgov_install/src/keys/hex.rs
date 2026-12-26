@@ -10,15 +10,19 @@ use super::HexError;
 /// [`HexError`] for a stray character or an odd digit count.
 pub fn decode_hex(text: &str) -> Result<Vec<u8>, HexError> {
     let mut digits: Vec<u8> = Vec::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
+    let mut chars = text.chars().enumerate().peekable();
+    while let Some((index, c)) = chars.next() {
         match c {
-            '0' if matches!(chars.peek(), Some('x' | 'X')) => {
+            '0' if matches!(chars.peek(), Some((_, 'x' | 'X'))) => {
                 chars.next();
             }
             c if c.is_ascii_hexdigit() => digits.push(c as u8),
             c if is_hex_separator(c) => {}
-            c => return Err(HexError::NonHex { ch: c }),
+            _ => {
+                return Err(HexError::NonHex {
+                    position: index + 1,
+                })
+            }
         }
     }
     if !digits.len().is_multiple_of(2) {

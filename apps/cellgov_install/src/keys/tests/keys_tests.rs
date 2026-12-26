@@ -538,7 +538,11 @@ fn hex_decoding_tolerates_prefixes_and_separators_and_names_what_it_refuses() {
     assert_eq!(decode_hex("\"0a0b\""), Ok(vec![0x0A, 0x0B]));
     assert_eq!(decode_hex("0x000x12"), Ok(vec![0x00, 0x12]));
     assert_eq!(decode_hex("abc"), Err(HexError::OddLength { digits: 3 }));
-    assert_eq!(decode_hex("0g"), Err(HexError::NonHex { ch: 'g' }));
+    assert_eq!(decode_hex("0g"), Err(HexError::NonHex { position: 2 }));
+    assert_eq!(
+        decode_hex("0x0A, 0x0g"),
+        Err(HexError::NonHex { position: 10 })
+    );
 }
 
 #[test]
@@ -694,12 +698,16 @@ fn hex_decoding_of_empty_prefix_only_and_lone_characters_is_named() {
     assert_eq!(decode_hex("0x"), Ok(vec![]));
     assert_eq!(decode_hex("  , : "), Ok(vec![]));
     assert_eq!(decode_hex("0"), Err(HexError::OddLength { digits: 1 }));
-    assert_eq!(decode_hex("x"), Err(HexError::NonHex { ch: 'x' }));
+    assert_eq!(decode_hex("x"), Err(HexError::NonHex { position: 1 }));
     assert_eq!(decode_hex("0x0"), Err(HexError::OddLength { digits: 1 }));
     assert_eq!(decode_hex("0X0a'0b'"), Ok(vec![0x0A, 0x0B]));
     assert_eq!(
         decode_hex("0a\u{e9}"),
-        Err(HexError::NonHex { ch: '\u{e9}' })
+        Err(HexError::NonHex { position: 3 })
+    );
+    assert_eq!(
+        decode_hex("\u{2003}0a\u{e9}"),
+        Err(HexError::NonHex { position: 4 })
     );
 }
 
@@ -968,7 +976,7 @@ fn refusals_read_lowercase_first_and_carry_no_key_bytes() {
         KeyVaultError::BadHex {
             at: Provenance::at(p, 6),
             what: "pkg_aes".to_string(),
-            source: HexError::NonHex { ch: 'g' },
+            source: HexError::NonHex { position: 33 },
         }
         .to_string(),
     ];

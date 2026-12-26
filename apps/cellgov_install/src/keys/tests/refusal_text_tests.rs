@@ -47,6 +47,10 @@ fn every_text(err: &KeyVaultError) -> Vec<String> {
     texts
 }
 
+fn not_hex(position: usize) -> String {
+    format!("character {position} of the value is not a hex digit")
+}
+
 /// A `keys.toml` and the refusal's text after the file name.
 fn toml_cases() -> Vec<(Vec<u8>, String)> {
     let k = MADE_UP;
@@ -207,7 +211,7 @@ fn toml_cases() -> Vec<(Vec<u8>, String)> {
         ),
         (
             format!("app_key_{k} = \"zz\"\n"),
-            at(1, "app_key_<hex>: non-hex character 'z'"),
+            at(1, &format!("app_key_<hex>: {}", not_hex(1))),
         ),
         (
             format!("[[material]]\nkind = \"x\"\n\"{k}!\" = \"00\"\n"),
@@ -225,12 +229,18 @@ fn toml_cases() -> Vec<(Vec<u8>, String)> {
         ),
         (
             format!("[[material]]\nkind = \"x\"\n{k} = \"zz\"\n"),
-            at(1, "<hex>: non-hex character 'z'"),
+            at(1, &format!("<hex>: {}", not_hex(1))),
         ),
         // The value is not hex, or labels a keyset.
         (
             format!("pkg_aes = \"{k}g\"\n"),
-            at(1, "pkg_aes: non-hex character 'g'"),
+            at(1, &format!("pkg_aes: {}", not_hex(33))),
+        ),
+        // The value spells the key's own bytes, and its first character is
+        // the byte 0x5A.
+        (
+            format!("pkg_aes = \"{escaped}\"\n"),
+            at(1, &format!("pkg_aes: {}", not_hex(1))),
         ),
         (
             format!("pkg_aes = \"{k}\"\n\nPKG_AES = \"{zeros}\"\n"),
@@ -267,10 +277,14 @@ fn toml_cases() -> Vec<(Vec<u8>, String)> {
 }
 
 /// A text keyfile and the refusal's text.
-fn text_cases() -> [(String, String); 3] {
+fn text_cases() -> [(String, String); 4] {
     let k = MADE_UP;
     let spaced = hex_pairs(" ");
     [
+        (
+            format!("[app-x]\nself_type=APP\nrevision=0A\nerk={k}Z{k}\nriv={k}\n"),
+            format!("keys.txt:4: [app-x] erk: {}", not_hex(33)),
+        ),
         (
             format!("[app-x]\nself_type=APP\nrevision={k}\nerk={k}{k}\nriv={k}\n"),
             "keys.txt:3: revision \"<32 characters>\" is not a hex revision (00..7fff)".to_string(),
@@ -356,6 +370,21 @@ fn the_debug_form_of_a_type_with_key_bytes_holds_none_of_them() {
         aes_iv_padding: [0; 16],
     };
     assert_eq!(format!("{envelope:?}"), "MetadataKeyEnvelope { .. }");
+    // Half the key is a version word.
+    let versions = [
+        ("3.55", "Lv2Versions(3.55)"),
+        ("3.55-5a5b5c5d5e5f5051", "Lv2Versions(3.55-<hex>)"),
+        ("5a5b5c5d5e5f5051", "Lv2Versions(<hex>)"),
+        // The word of all ones ends a range with no last version.
+        (
+            "3.55-ffffffffffffffff",
+            "Lv2Versions(3.55-ffffffffffffffff)",
+        ),
+    ];
+    for (label, shown) in versions {
+        let versions = Lv2Versions::parse(label).unwrap();
+        assert_eq!(format!("{versions:?}"), shown);
+    }
 }
 
 #[test]

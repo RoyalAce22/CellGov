@@ -6,13 +6,16 @@ use std::path::PathBuf;
 use super::{Provenance, SelfClass, Slot, ENV_KEYS};
 
 /// Why a hex string did not decode.
+///
+/// A character of the string can be a byte of a key, so no variant holds
+/// one.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum HexError {
     /// A character outside `0-9a-fA-F` and the tolerated separators.
-    #[error("non-hex character {ch:?}")]
+    #[error("character {position} of the value is not a hex digit")]
     NonHex {
-        /// The offending character.
-        ch: char,
+        /// 1-based place of the character, in characters.
+        position: usize,
     },
     /// An odd number of hex digits.
     #[error("odd number of hex digits ({digits})")]
@@ -29,7 +32,7 @@ pub enum HexError {
 /// prints the refused line, so neither variant holds one.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum TomlRefusal {
-    /// A refusal at a known place in the file.
+    /// A refusal with a line and a column.
     #[error("line {line}, column {column}: {message}")]
     At {
         /// 1-based line.
@@ -39,7 +42,8 @@ pub enum TomlRefusal {
         /// What is wrong there.
         message: String,
     },
-    /// A refusal with no recorded place.
+    /// A refusal with no column. When the line is known, `at` of
+    /// [`KeyVaultError::Toml`] holds it.
     #[error("{message}")]
     Unplaced {
         /// What is wrong.
@@ -77,7 +81,8 @@ pub enum KeyVaultError {
     /// A `.toml` vault did not parse.
     #[error("{at}: not a keys.toml: {source}")]
     Toml {
-        /// The file.
+        /// The file. For [`TomlRefusal::Unplaced`], also the line when the
+        /// loader knows it.
         at: Provenance,
         /// What the file breaks.
         #[source]
@@ -119,7 +124,7 @@ pub enum KeyVaultError {
     /// A `keys.toml` field that names no slot.
     #[error("{at}: unknown field {name:?} (slots: {})", Slot::ALL.map(Slot::name).join(", "))]
     UnknownName {
-        /// The file.
+        /// The file and the line of the field.
         at: Provenance,
         /// The field, with a long run of hex digits redacted.
         name: String,
@@ -146,7 +151,7 @@ pub enum KeyVaultError {
     /// A `keys.toml` keyset whose label field belongs to another class.
     #[error("{at}: [[{class}]] takes {expected}, not {found}")]
     WrongLabelKind {
-        /// The file.
+        /// The file and the line of the keyset's table.
         at: Provenance,
         /// The keyset's class.
         class: SelfClass,
