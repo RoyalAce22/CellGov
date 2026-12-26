@@ -362,6 +362,11 @@ const IMAGE_SEGMENTS: &[(&str, &str, Segments)] = &[
     ("4.93", "lv2_kernel", LV2_KERNEL_4_92),
     (
         "4.93",
+        "sys/external/libgcm_sys.sprx",
+        &[(0x0, 0xB730), (0xB730, 0x31C0)],
+    ),
+    (
+        "4.93",
         "sys/external/libio.sprx",
         &[(0x0, 0xCCF0), (0xCCF0, 0xF48)],
     ),

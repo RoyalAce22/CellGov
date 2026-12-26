@@ -32,6 +32,7 @@ hcall:get_rtc	The get_rtc hypercall.
 hcall:get_spe_irq_outlet	The get_spe_irq_outlet hypercall.
 hcall:get_virtual_uart_param	The get_virtual_uart_param hypercall.
 hcall:gpu_context_allocate	The gpu_context_allocate hypercall.
+hcall:gpu_context_attribute	The gpu_context_attribute hypercall.
 hcall:gpu_context_iomap	The gpu_context_iomap hypercall.
 hcall:gpu_memory_allocate	The gpu_memory_allocate hypercall.
 hcall:gpu_open	The gpu_open hypercall.
@@ -320,9 +321,11 @@ topic:lv1.dispatch.rfid_return	The rfid return
 topic:lv1.dispatch.sc_vector	The sc vector
 topic:lv1.dispatch.vector_by_firmware	The vector by firmware
 topic:lv1.gpu	The GPU hypercalls.
+topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_context_attribute	The 4.93 kernel's calls of `gpu_context_attribute`
 topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap	The 4.93 kernel's calls of `gpu_context_iomap`
 topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_open	The 4.93 kernel's calls of `gpu_open`
 topic:lv1.gpu.4_93_kernel_s_context_record	The 4.93 kernel's GPU context record
+topic:lv1.gpu.attribute_operations	The operations of `gpu_context_attribute`
 topic:lv1.gpu.context_io_window	The I/O window of a GPU context
 topic:lv1.gpu.context_resources	The resources of a GPU context
 topic:lv1.gpu.context_side_effects	What lv1 does for a new GPU context besides its answer

@@ -1,0 +1,17 @@
+[test]
+name = "rsx_flip_mode_vsync"
+
+# A hardware probe: whether lv1 takes the flip mode VSYNC for a game's
+# RSX context. The console capture is the answer; no emulator runs it.
+
+[observe]
+# Six big-endian u64: the steps that ended, then the results of rsxInit,
+# gcmSetDisplayBuffer and gcmSetFlipMode, and the flip status after the
+# reset and the set: 48 bytes. The payload comment in ppu/main.c has each
+# word.
+memory_regions = [
+  { name = "result", addr = 0, size = 48 },
+]
+
+[expect]
+outcome = "completed"

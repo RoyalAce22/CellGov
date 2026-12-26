@@ -52,3 +52,17 @@ pub const GPU_CONTEXT_ALLOCATE: u64 = 217;
 /// The call has no output. The lv1 handler [OFW-4.93 lv1 a:0x20D060] reads
 /// the inputs in this form; see [`crate::lv1::gpu::GpuIoWindow`].
 pub const GPU_CONTEXT_IOMAP: u64 = 221;
+
+/// `gpu_context_attribute`: run one operation on a GPU context, or on the
+/// GPU state that the contexts share.
+///
+/// The inputs:
+/// - r3 is a context handle of [`GPU_CONTEXT_ALLOCATE`].
+/// - r4 is the operation. lv1 reads its low word.
+/// - r5 to r8 are the arguments of the operation.
+///
+/// The call has no output. The lv1 handler [OFW-4.93 lv1 a:0x210ACC] reads
+/// the inputs in this form; see
+/// [`crate::lv1::gpu::GPU_ATTRIBUTE_FIFO_SETUP`] and the operations after
+/// it.
+pub const GPU_CONTEXT_ATTRIBUTE: u64 = 225;

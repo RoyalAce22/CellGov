@@ -6,7 +6,10 @@ use std::collections::BTreeMap;
 use cellgov_mem::lanes;
 use cellgov_mem::scheme::{HashedSurface, Stamp};
 
+use super::attribute;
 use super::context::{self, GpuContext};
+use super::control::{GpuContextControl, GpuDisplayBuffer, GpuFifoSetup};
+use super::device::{GpuCursor, GpuDevice, GpuHead, GpuTile};
 use super::iomap;
 use super::memory::{self, GpuMemoryAllocation};
 use super::open::{self, GpuOpen, GpuRegions};
@@ -26,6 +29,7 @@ pub(crate) const GROUP: Group = Group {
         memory::HYPERCALLS,
         context::HYPERCALLS,
         iomap::HYPERCALLS,
+        attribute::HYPERCALLS,
     ],
     lanes: &[216..=231],
     hashed_surfaces: &[
@@ -59,6 +63,21 @@ pub(crate) const GROUP: Group = Group {
             source: Some(GPU_IO_PAGE_SOURCE),
             stamp: Stamp::Pending,
         },
+        HashedSurface {
+            name: "the FIFO, flip status and display buffers of the GPU contexts",
+            source: Some(GPU_CONTROL_SOURCE),
+            stamp: Stamp::Pending,
+        },
+        HashedSurface {
+            name: "the FIFO pause count and the display heads of the GPU",
+            source: Some(GPU_DEVICE_SOURCE),
+            stamp: Stamp::Pending,
+        },
+        HashedSurface {
+            name: "the tile regions of the GPU",
+            source: Some(GPU_TILE_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -86,6 +105,18 @@ pub(crate) const GPU_IO_SEGMENT_SOURCE: u8 = 220;
 /// object per entry, keyed by [`io_page_key`].
 pub(crate) const GPU_IO_PAGE_SOURCE: u8 = 221;
 
+/// The lane source of the state that `gpu_context_attribute` keeps for
+/// the GPU contexts, one object per context, keyed by its slot.
+pub(crate) const GPU_CONTROL_SOURCE: u8 = 222;
+
+/// The lane source of the state that the contexts share: object 0 while
+/// the partition holds the GPU open.
+pub(crate) const GPU_DEVICE_SOURCE: u8 = 223;
+
+/// The lane source of the tile regions, one object per region, keyed by
+/// the index of the GPU's register.
+pub(crate) const GPU_TILE_SOURCE: u8 = 224;
+
 /// The object key of the entry of `page`: the page's index in the
 /// segment below 2^[`IO_PAGE_BITS`], and the segment's index above it.
 fn io_page_key(page: IoPage) -> u64 {
@@ -103,12 +134,16 @@ const IO_PAGE_BITS: u32 = 16;
 /// - the partition's GPU memory allocations;
 /// - the partition's GPU contexts;
 /// - the I/O segments that lv1 made for the contexts, and each I/O page
-///   table entry that lv1 wrote in those segments.
+///   table entry that lv1 wrote in those segments;
+/// - what `gpu_context_attribute` changed, for each context and for the
+///   GPU.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GpuState {
     open: Option<(GpuOpen, GpuRegions)>,
+    device: Option<GpuDevice>,
     memory: BTreeMap<u32, GpuMemoryAllocation>,
     contexts: BTreeMap<u32, GpuContext>,
+    controls: BTreeMap<u32, GpuContextControl>,
     io_segments: BTreeMap<u64, IoSegment>,
     io_page_table: BTreeMap<IoPage, IoPageTableEntry>,
 }
@@ -137,6 +172,18 @@ impl GpuState {
         &self.contexts
     }
 
+    /// What `gpu_context_attribute` keeps for each context, by slot. Each
+    /// slot of [`Self::contexts`] has an entry.
+    pub fn controls(&self) -> &BTreeMap<u32, GpuContextControl> {
+        &self.controls
+    }
+
+    /// The state that the contexts share, or `None` while the partition
+    /// holds no GPU open.
+    pub fn device(&self) -> Option<&GpuDevice> {
+        self.device.as_ref()
+    }
+
     /// The I/O segments that lv1 made for the contexts, by index.
     ///
     /// Two contexts can name one segment; see
@@ -162,14 +209,23 @@ impl GpuState {
         self.io_segments.insert(segment.index, segment);
     }
 
+    /// Applies `change` to the state.
+    ///
+    /// A `gpu_context_attribute` answer names only an open, a context and
+    /// an index that the state holds. A change that names another one
+    /// fails a debug assertion, and a release build drops it.
     pub(crate) fn apply(&mut self, change: GpuChange) {
         match change {
-            GpuChange::Opened { open, regions } => self.open = Some((open, regions)),
+            GpuChange::Opened { open, regions } => {
+                self.open = Some((open, regions));
+                self.device = Some(GpuDevice::default());
+            }
             GpuChange::MemoryAllocated { slot, allocation } => {
                 self.memory.insert(slot, allocation);
             }
             GpuChange::ContextAllocated { slot, context } => {
                 self.contexts.insert(slot, context);
+                self.controls.insert(slot, GpuContextControl::default());
                 for segment in context::io_segments(slot, context.system_mode) {
                     self.make_io_segment(segment);
                 }
@@ -180,7 +236,46 @@ impl GpuState {
             GpuChange::IoPageCleared(page) => {
                 self.io_page_table.remove(&page);
             }
+            GpuChange::FifoSetUp { slot, fifo } => {
+                let control = self.controls.get_mut(&slot);
+                store(control.map(|control| &mut control.fifo), Some(fifo));
+            }
+            GpuChange::FlipStatusSet { slot, index, word } => {
+                let control = self.controls.get_mut(&slot);
+                store(
+                    control.and_then(|control| control.flip_status.get_mut(index)),
+                    word,
+                );
+            }
+            GpuChange::DisplayBufferSet { slot, id, buffer } => {
+                let control = self.controls.get_mut(&slot);
+                store(
+                    control.and_then(|control| control.display_buffers.get_mut(id)),
+                    buffer,
+                );
+            }
+            GpuChange::FifoPausesSet(count) => {
+                let device = self.device.as_mut();
+                store(device.map(|device| &mut device.fifo_pauses), count);
+            }
+            GpuChange::FlipModeSet { head, mode } => {
+                store(self.head_mut(head).map(|head| &mut head.flip_mode), mode);
+            }
+            GpuChange::CursorSet { head, cursor } => {
+                store(self.head_mut(head).map(|head| &mut head.cursor), cursor);
+            }
+            GpuChange::TileSet { index, tile } => {
+                debug_assert!(self.device.is_some(), "a tile region with no GPU open");
+                if let Some(device) = &mut self.device {
+                    device.tiles.insert(index, tile);
+                }
+            }
         }
+    }
+
+    /// The display head `head` of the GPU open, if any.
+    fn head_mut(&mut self, head: usize) -> Option<&mut GpuHead> {
+        self.device.as_mut()?.heads.get_mut(head)
     }
 
     /// The sum of the sync-state terms of the group's hashed surfaces. A
@@ -213,7 +308,8 @@ impl GpuState {
             .fold(contexts, |sum, (&index, segment)| {
                 sum.wrapping_add(lanes::value_term(GPU_IO_SEGMENT_SOURCE, index, segment))
             });
-        self.io_page_table
+        let pages = self
+            .io_page_table
             .iter()
             .fold(segments, |sum, (&page, entry)| {
                 sum.wrapping_add(lanes::value_term(
@@ -221,14 +317,44 @@ impl GpuState {
                     io_page_key(page),
                     entry,
                 ))
+            });
+        let controls = self.controls.iter().fold(pages, |sum, (&slot, control)| {
+            sum.wrapping_add(lanes::value_term(
+                GPU_CONTROL_SOURCE,
+                u64::from(slot),
+                control,
+            ))
+        });
+        let Some(device) = &self.device else {
+            return controls;
+        };
+        let shared = lanes::value_term(GPU_DEVICE_SOURCE, 0, device);
+        device
+            .tiles
+            .iter()
+            .fold(controls.wrapping_add(shared), |sum, (&index, tile)| {
+                sum.wrapping_add(lanes::value_term(GPU_TILE_SOURCE, u64::from(index), tile))
             })
+    }
+}
+
+/// Puts `value` in the part of the state that a `gpu_context_attribute`
+/// change names, or drops it when the state holds no such part.
+fn store<T>(part: Option<&mut T>, value: T) {
+    debug_assert!(
+        part.is_some(),
+        "an attribute change of a part that the state does not hold"
+    );
+    if let Some(part) = part {
+        *part = value;
     }
 }
 
 /// A change to the GPU group's state that an answer carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GpuChange {
-    /// The call opened the GPU for the partition.
+    /// The call opened the GPU for the partition. The change also makes
+    /// the shared state of the GPU.
     Opened {
         /// The open.
         open: GpuOpen,
@@ -256,6 +382,55 @@ pub enum GpuChange {
     /// lv1 cleared the I/O page table entry of this page of a segment of
     /// a GPU context.
     IoPageCleared(IoPage),
+    /// The call started the FIFO of a context at new values.
+    FifoSetUp {
+        /// The slot of the context.
+        slot: u32,
+        /// The values.
+        fifo: GpuFifoSetup,
+    },
+    /// The call wrote a flip status word of a context.
+    FlipStatusSet {
+        /// The slot of the context.
+        slot: u32,
+        /// The index of the word.
+        index: usize,
+        /// The new word.
+        word: u32,
+    },
+    /// The call registered or removed a display buffer of a context.
+    DisplayBufferSet {
+        /// The slot of the context.
+        slot: u32,
+        /// The id of the buffer.
+        id: usize,
+        /// The buffer, or `None` when the call removed it.
+        buffer: Option<GpuDisplayBuffer>,
+    },
+    /// The call paused or resumed the FIFO. The value is the new count of
+    /// pauses that no resume matched.
+    FifoPausesSet(u32),
+    /// The call set the flip mode of a display head.
+    FlipModeSet {
+        /// The head.
+        head: usize,
+        /// The mode, from 1 to 4.
+        mode: u32,
+    },
+    /// The call changed the hardware cursor of a display head.
+    CursorSet {
+        /// The head.
+        head: usize,
+        /// The cursor after the call.
+        cursor: GpuCursor,
+    },
+    /// The call set a tile region.
+    TileSet {
+        /// The index of the GPU's register.
+        index: u32,
+        /// The region.
+        tile: GpuTile,
+    },
 }
 
 impl From<GpuChange> for StateChange {
@@ -263,6 +438,14 @@ impl From<GpuChange> for StateChange {
         StateChange::Gpu(Box::new(change))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/attribute_hash_tests.rs"]
+mod attribute_hash_tests;
+
+#[cfg(test)]
+#[path = "tests/attribute_change_tests.rs"]
+mod attribute_change_tests;
 
 #[cfg(test)]
 #[path = "tests/open_hash_tests.rs"]

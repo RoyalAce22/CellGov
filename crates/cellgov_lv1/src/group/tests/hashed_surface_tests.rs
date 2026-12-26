@@ -82,6 +82,54 @@ const SURFACES: &[Surface] = &[
         stamp: Some(Stamp::Version(37)),
     },
     Surface {
+        name: "gpu regions",
+        group: gpu::GROUP,
+        source: 217,
+        stamp: None,
+    },
+    Surface {
+        name: "gpu memory allocation",
+        group: gpu::GROUP,
+        source: 218,
+        stamp: None,
+    },
+    Surface {
+        name: "gpu context",
+        group: gpu::GROUP,
+        source: 219,
+        stamp: None,
+    },
+    Surface {
+        name: "gpu I/O segment",
+        group: gpu::GROUP,
+        source: 220,
+        stamp: None,
+    },
+    Surface {
+        name: "gpu I/O page table entry",
+        group: gpu::GROUP,
+        source: 221,
+        stamp: None,
+    },
+    Surface {
+        name: "gpu context control",
+        group: gpu::GROUP,
+        source: 222,
+        stamp: None,
+    },
+    Surface {
+        name: "gpu shared device",
+        group: gpu::GROUP,
+        source: 223,
+        stamp: None,
+    },
+    Surface {
+        name: "gpu tile region",
+        group: gpu::GROUP,
+        source: 224,
+        stamp: None,
+    },
+    Surface {
         name: "network status indicator",
         group: network::GROUP,
         source: 232,
@@ -109,7 +157,7 @@ const SURFACES: &[Surface] = &[
 
 #[test]
 fn each_listed_surface_is_on_its_own_source() {
-    assert_eq!(SURFACES.len(), 14);
+    assert_eq!(SURFACES.len(), 22);
     for row in SURFACES {
         let surfaces: Vec<_> = row
             .group

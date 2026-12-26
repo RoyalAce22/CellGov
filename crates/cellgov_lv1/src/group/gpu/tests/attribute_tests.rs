@@ -1,0 +1,497 @@
+use super::super::{GpuContextControl, GpuMemoryAllocation, GpuOpen, GpuRegions};
+use super::*;
+use crate::answer::HypercallRefusal;
+use cellgov_event::UnitId;
+use cellgov_ps3_abi::lv1::call::GPU_OPEN;
+use cellgov_time::GuestTicks;
+
+/// The `sc` of the 4.93 kernel's handler of LV2 syscall 674
+/// [OFW-4.93 lv2_kernel a:0x80000000000E9E38].
+const KERNEL_SC: u64 = 0x8000_0000_000E_9E38;
+
+/// The memory of the second context: 4 MB from 2 MB of the local memory,
+/// with the tile regions 3 to 6.
+const MEMORY_START: u32 = 0x20_0000;
+const MEMORY_SIZE: u64 = 0x40_0000;
+const TILES: GpuMemoryShare = GpuMemoryShare {
+    amount: 4,
+    first: 3,
+    units: 4,
+};
+
+/// The handle of the second context, whose I/O window is at 0x90000000.
+pub(super) const SECOND: u64 = gpu_context_handle(1);
+
+fn request(inputs: [u64; 6]) -> HypercallRequest {
+    let mut registers = [0; 8];
+    registers[..6].copy_from_slice(&inputs);
+    HypercallRequest {
+        unit: UnitId::new(1),
+        number: GPU_CONTEXT_ATTRIBUTE,
+        inputs: registers,
+        pc: KERNEL_SC,
+        lr: 0,
+        thread: Some(1),
+        problem_state: false,
+        tick: GuestTicks::new(49_263),
+        time_base: 0,
+    }
+}
+
+/// An open with two contexts. The first context uses the first 2 MB of the
+/// local memory and no tile region.
+pub(super) fn two_contexts() -> GpuState {
+    let mut state = GpuState::default();
+    state.apply(GpuChange::Opened {
+        open: GpuOpen { r3: 0 },
+        regions: GpuRegions {
+            local_memory: 0x7000_2000_0000,
+            lv1_area: 0x4000_0003_0000,
+            kept_area: 0x4800_0010_0000,
+            register_area: 0x4400_000A_0000,
+        },
+    });
+    let megabytes = |first, units| GpuMemoryShare {
+        amount: u64::from(units) << 20,
+        first,
+        units,
+    };
+    for (slot, local, tiles) in [
+        (0, megabytes(0, 2), GpuMemoryShare::default()),
+        (1, megabytes(2, 4), TILES),
+    ] {
+        let none = GpuMemoryShare::default();
+        state.apply(GpuChange::MemoryAllocated {
+            slot,
+            allocation: GpuMemoryAllocation {
+                lpar_address: 0x7000_2000_0000 + (u64::from(local.first) << 20),
+                shares: [local, none, none, tiles, none],
+            },
+        });
+        state.apply(GpuChange::ContextAllocated {
+            slot,
+            context: GpuContext {
+                memory_slot: slot,
+                system_mode: 0x200,
+            },
+        });
+    }
+    state
+}
+
+/// The third context, in slot 2.
+const THIRD: u64 = gpu_context_handle(2);
+
+/// [`two_contexts`] and a third context, which has the memory of the
+/// second.
+fn three_contexts() -> GpuState {
+    let mut state = two_contexts();
+    state.apply(GpuChange::ContextAllocated {
+        slot: 2,
+        context: GpuContext {
+            memory_slot: 1,
+            system_mode: 0x200,
+        },
+    });
+    state
+}
+
+/// Runs the call, checks that r4 to r10 are 0 and applies the changes.
+/// The result is r3.
+pub(super) fn run(state: &mut GpuState, inputs: [u64; 6]) -> u64 {
+    let disposition = attribute(&request(inputs), Some("4.93"), state);
+    let HypercallDisposition::Answered(answer) = disposition else {
+        panic!("not answered: {inputs:x?} {disposition:?}");
+    };
+    assert_eq!(answer.outputs(), Some([0; 7]), "{inputs:x?}");
+    for change in answer.changes {
+        let crate::StateChange::Gpu(change) = change else {
+            panic!("not a GPU change: {change:?}");
+        };
+        state.apply(*change);
+    }
+    answer.r3
+}
+
+/// Runs calls that lv1 takes.
+fn run_all(state: &mut GpuState, calls: &[[u64; 6]]) {
+    for &inputs in calls {
+        assert_eq!(run(state, inputs), 0, "{inputs:x?}");
+    }
+}
+
+pub(super) const fn words(high: u32, low: u32) -> u64 {
+    (high as u64) << 32 | low as u64
+}
+
+/// [OFW-4.93 lv1 a:0x215474-0x2154C4] writes `PUT` at +0x40, `GET` at
+/// +0x44 and `REF` at +0x48; [OFW-4.93 lv1 a:0x210FDC-0x210FF8] merges a
+/// flip status word; [OFW-4.93 lv1 a:0x213D14-0x213D50] takes a display
+/// buffer at its limits; [OFW-4.93 lv1 a:0x213DE8-0x213E20] keeps it;
+/// [OFW-4.93 lv1 a:0x212DB0-0x212DB8] removes one.
+#[test]
+fn an_operation_on_a_context_changes_that_context_only() {
+    let buffer = GpuDisplayBuffer {
+        width: 1280,
+        height: 720,
+        pitch: 0x1400,
+        offset: 0x1_0000,
+    };
+    let set = [
+        SECOND,
+        0x104,
+        words(1, 7),
+        words(1280, 720),
+        words(0x1400, 0x1_0000),
+        0,
+    ];
+    let mut status = [0; 8];
+    status[7] = 0x8000_00F1;
+    #[rustfmt::skip]
+    let cases = [
+        (
+            "a FIFO set-up", 1, vec![[SECOND, 1, 0x1000, words(9, 0x2000), 0x3000, 5]],
+            GpuContextControl {
+                fifo: Some(GpuFifoSetup { put: 0x1000, get: 0x2000, reference: 0x3000 }),
+                ..Default::default()
+            },
+        ),
+        (
+            "a flip status set, then cleared in part",
+            1,
+            vec![
+                [SECOND, 0x10A, 7, 0, 0x8000_00FF, 0],
+                [SECOND, 0x10A, 7, !0xF, words(7, 1), 0],
+            ],
+            GpuContextControl { flip_status: status, ..Default::default() },
+        ),
+        (
+            "a display buffer in place of another",
+            1,
+            vec![[SECOND, 0x104, 7, words(16, 16), 0, 0], set],
+            GpuContextControl {
+                display_buffers: [None, None, None, None, None, None, None, Some(buffer)],
+                ..Default::default()
+            },
+        ),
+        (
+            "the widest buffer, up to 1 byte before the end of the memory, and the highest",
+            1,
+            vec![
+                [SECOND, 0x104, 0, words(4096, 1), words(0, 0x3F_BFFF), 0],
+                [SECOND, 0x104, 1, words(1, 4096), 0, 0],
+            ],
+            GpuContextControl {
+                display_buffers: [
+                    Some(GpuDisplayBuffer { width: 4096, height: 1, pitch: 0, offset: 0x3F_BFFF }),
+                    Some(GpuDisplayBuffer { width: 1, height: 4096, pitch: 0, offset: 0 }),
+                    None, None, None, None, None, None,
+                ],
+                ..Default::default()
+            },
+        ),
+        (
+            "a display buffer that a call removes, and an id past the last",
+            1,
+            vec![set, [SECOND, 0x105, words(1, 7), 0, 0, 0], [SECOND, 0x105, 8, 0, 0, 0]],
+            GpuContextControl::default(),
+        ),
+        (
+            "each operation of a context with another's memory",
+            2,
+            vec![
+                [THIRD, 1, 0x1000, 0x2000, 0x3000, 0],
+                [THIRD, 0x10A, 7, 0, 0x8000_00F1, 0],
+                [THIRD, 0x104, 7, words(1280, 720), words(0x1400, 0x1_0000), 0],
+                [THIRD, 0x104, 0, words(16, 16), 0, 0],
+                [THIRD, 0x105, 0, 0, 0, 0],
+            ],
+            GpuContextControl {
+                fifo: Some(GpuFifoSetup { put: 0x1000, get: 0x2000, reference: 0x3000 }),
+                flip_status: status,
+                display_buffers: [None, None, None, None, None, None, None, Some(buffer)],
+                ..Default::default()
+            },
+        ),
+        (
+            "a handle and an operation with high words",
+            1,
+            vec![[words(1, SECOND as u32), words(1, 0x10A), 7, 0, 0x8000_00F1, 0]],
+            GpuContextControl { flip_status: status, ..Default::default() },
+        ),
+    ];
+    for (name, slot, calls, expected) in cases {
+        let mut state = three_contexts();
+        let before = state.clone();
+        run_all(&mut state, &calls);
+        let mut controls = before.controls().clone();
+        controls.insert(slot, expected);
+        assert_eq!(state.controls(), &controls, "{name}");
+        assert_eq!(state.device(), before.device(), "{name}");
+    }
+}
+
+/// [OFW-4.93 lv1 a:0x21B354-0x21B360] raises the count;
+/// [OFW-4.93 lv1 a:0x21B714-0x21B730] lowers a nonzero count;
+/// [OFW-4.93 lv1 a:0x223560-0x22356C] keeps the flip mode;
+/// [OFW-4.93 lv1 a:0x223230-0x2233D0] starts a cursor;
+/// [OFW-4.93 lv1 a:0x2243F0-0x22446C] and
+/// [OFW-4.93 lv1 a:0x224474-0x2244B0] set its image and its position;
+/// [OFW-4.93 lv1 a:0x223D28-0x223D78] shows and hides it.
+#[test]
+fn an_operation_on_the_shared_state_changes_the_pauses_or_one_head() {
+    let head = |flip_mode, cursor| GpuHead { flip_mode, cursor };
+    let set = GpuCursor {
+        owner: Some(1),
+        offset: MEMORY_START + 0x3F_C000,
+        position: 0x0001_0000,
+        format: 1,
+        shown: false,
+    };
+    let image = [SECOND, 0x10B, 1, 2, 0x3F_C000, 0];
+    let show = [0, 0x10C, 1, 1, 0, 0];
+    let start = GpuCursor {
+        owner: None,
+        offset: MEMORY_START,
+        ..set
+    };
+    let first = GpuHead::default();
+    assert_eq!(first, head(2, GpuCursor { offset: 0, ..start }));
+    let shared_image = [THIRD, 0x10B, 1, 2, 0x3F_C000, 0];
+    let shared = GpuCursor {
+        owner: Some(2),
+        ..set
+    };
+    #[rustfmt::skip]
+    let cases = [
+        ("a resume with no pause", vec![[0, 3, 0, 0, 0, 0]], 0, [first; 2]),
+        (
+            "two pauses and a resume",
+            vec![[0, 2, 0, 0, 0, 0], [SECOND, 2, 0, 0, 0, 0], [0, 3, 0, 0, 0, 0]],
+            1, [first; 2],
+        ),
+        ("the operation with no effect", vec![[0, 0x100, 9, 9, 9, 9]], 0, [first; 2]),
+        (
+            "the flip mode of each head",
+            vec![[0, 0x101, 0, 1, 0, 0], [SECOND, 0x101, words(1, 1), words(1, 4), 0, 0]],
+            0, [head(1, first.cursor), head(4, first.cursor)],
+        ),
+        ("a cursor image", vec![image], 0, [first, head(2, set)]),
+        ("a cursor image of a context with another's memory", vec![shared_image], 0, [first, head(2, shared)]),
+        (
+            "a cursor format of 1 after 2",
+            vec![image, [SECOND, 0x10B, 1, 4, 2, 0], [SECOND, 0x10B, 1, 4, 1, 0]],
+            0, [first, head(2, set)],
+        ),
+        (
+            "a cursor that shows, moves and changes its format",
+            vec![image, show, [SECOND, 0x10B, 1, 3, 640, 360], [SECOND, 0x10B, 1, 4, 2, 0]],
+            0, [first, head(2, GpuCursor { position: 0x0168_0280, format: 2, shown: true, ..set })],
+        ),
+        (
+            "a cursor that hides",
+            vec![image, show, [0, 0x10C, 1, 2, 0, 0]],
+            0, [first, head(2, set)],
+        ),
+        ("a hidden cursor with no image", vec![[0, 0x10C, 0, 2, 0, 0]], 0, [first; 2]),
+        (
+            "a cursor that starts again",
+            vec![image, show, [SECOND, 0x10B, 1, 3, 9, 9], [SECOND, 0x10B, 1, 1, 9, 9]],
+            0, [first, head(2, start)],
+        ),
+    ];
+    for (name, calls, fifo_pauses, heads) in cases {
+        let mut state = three_contexts();
+        let before = state.clone();
+        run_all(&mut state, &calls);
+        let device = GpuDevice {
+            fifo_pauses,
+            heads,
+            ..Default::default()
+        };
+        assert_eq!(state.device(), Some(&device), "{name}");
+        assert_eq!(state.controls(), before.controls(), "{name}");
+    }
+}
+
+/// [OFW-4.93 lv1 a:0x2163A8-0x2163E8] and
+/// [OFW-4.93 lv1 a:0x216698-0x2166B8] move the two bounds;
+/// [OFW-4.93 lv1 a:0x216418-0x21644C] gives the index;
+/// [OFW-4.93 lv1 a:0x214CF4-0x214D2C] makes the window of 512 MB.
+#[test]
+fn a_tile_region_takes_the_registers_of_its_context_s_memory() {
+    let format = 0x4000_2000;
+    let wide = GpuChange::ContextAllocated {
+        slot: 2,
+        context: GpuContext {
+            memory_slot: 1,
+            system_mode: 0x400,
+        },
+    };
+    #[rustfmt::skip]
+    let cases = [
+        (
+            "local memory", [SECOND, 0x300, 0, words(0x0001_0011, 0x003F_0000), words(0x1400, format), 0],
+            3, [0x0021_0011, 0x005F_0000, 0x1400, format],
+        ),
+        (
+            "main memory",
+            [SECOND, 0x300, words(1, 3), words(0x8FFF_0002, 0x8FFF_0000), words(0x800, 0), 0],
+            6, [0x9FFF_0002, 0x9FFF_0000, 0x800, 0],
+        ),
+        (
+            "a local region with a main memory limit that wraps at 32 bits",
+            [SECOND, 0x300, 0, words(0x0001_0000, 0xFFFF_0000), 0, 0],
+            3, [0x0021_0000, 0x0FFF_0000, 0, 0],
+        ),
+        (
+            "the last step of a window of 512 MB",
+            [gpu_context_handle(2), 0x300, 0, words(0x9FFF_0002, 0x9FFF_0000), 0, 0],
+            3, [0xDFFF_0002, 0xDFFF_0000, 0, 0],
+        ),
+        (
+            "the 4.93 kernel's call for a context that it frees",
+            [SECOND, 0x300, 1, 0, 0, 0],
+            4, [MEMORY_START, MEMORY_START, 0, 0],
+        ),
+    ];
+    for (name, inputs, index, [region, limit, pitch, format]) in cases {
+        let mut state = two_contexts();
+        state.apply(wide.clone());
+        run_all(&mut state, &[inputs]);
+        let tile = GpuTile {
+            region,
+            limit,
+            pitch,
+            format,
+        };
+        let device = state.device().expect("an open");
+        assert_eq!(device.tiles, [(index, tile)].into(), "{name}");
+    }
+}
+
+/// [OFW-4.93 lv1 a:0x210DD4-0x210DF4] checks the context first;
+/// [OFW-4.93 lv1 a:0x210E10-0x211170] compares r4 with each operation;
+/// [OFW-4.93 lv1 a:0x213D14-0x213D54] refuses a display buffer;
+/// [OFW-4.93 lv1 a:0x211120-0x211140] drops the r3 of that refusal.
+#[test]
+fn a_refused_call_gets_its_r3_and_changes_nothing() {
+    let free = gpu_context_handle(2);
+    let size = MEMORY_SIZE as u32;
+    let illegal = GPU_CONTEXT_ATTRIBUTE_R3;
+    let unknown = GPU_CONTEXT_ATTRIBUTE_UNKNOWN_R3;
+    #[rustfmt::skip]
+    let cases = [
+        ("a FIFO set-up of a free slot", [free, 1, 0, 0, 0, 0], illegal),
+        ("a compressed tile past the end of the memory", [SECOND, 0x300, 0, words(size, 0), 7 << 26, 0], illegal),
+        ("a cursor head with a high word", [SECOND, 0x10B, 1 << 32, 1, 0, 0], illegal),
+        ("a cursor hide with a high word in its head", [0, 0x10C, 1 << 32, 2, 0, 0], illegal),
+        ("a cursor hide with a high word in r6", [0, 0x10C, 0, words(1, 2), 0, 0], illegal),
+        ("a cursor image at the end of the memory", [SECOND, 0x10B, 0, 2, MEMORY_SIZE, 0], illegal),
+        ("a cursor image at the greatest offset", [SECOND, 0x10B, 0, 2, 0xFFFF_F800, 0], illegal),
+        ("a cursor image off its alignment", [SECOND, 0x10B, 0, 2, 0x400, 0], illegal),
+        ("a cursor image that ends past the memory", [SECOND, 0x10B, 0, 2, MEMORY_SIZE - 0x3800, 0], illegal),
+        ("a cursor neither shown nor hidden", [0, 0x10C, 0, 3, 0, 0], illegal),
+        ("a cursor part with a high word", [SECOND, 0x10B, 0, words(1, 1), 0, 0], illegal),
+        ("a display buffer 4097 pixels wide", [SECOND, 0x104, 0, words(4097, 1), 0, 0], 0),
+        ("a display buffer 4097 rows high", [SECOND, 0x104, 0, words(1, 4097), 0, 0], 0),
+        ("a display buffer at the greatest offset", [SECOND, 0x104, 0, words(16, 16), words(0, u32::MAX), 0], 0),
+        ("a display buffer up to the end of the memory", [SECOND, 0x104, 0, words(1024, 1024), 0, 0], 0),
+        ("a display buffer with the id 8", [SECOND, 0x104, 8, words(16, 16), 0, 0], 0),
+        ("a display buffer, empty, at the end of the memory", [SECOND, 0x104, 0, 0, words(0, size), 0], 0),
+        ("a flip of a free slot", [free, 0x102, 0, 0, 0, 0], illegal),
+        ("a flip status index with a high word", [SECOND, 0x10A, 1 << 32, 0, 1, 0], illegal),
+        ("a show with no cursor image", [0, 0x10C, 0, 1, 0, 0], illegal),
+        ("a tile of a memory with no tile", [gpu_context_handle(0), 0x300, 0, 0, 0, 0], illegal),
+        ("a tile past the tiles of the memory", [SECOND, 0x300, 4, 0, 0, 0], illegal),
+        ("a tile that starts at the end of the memory", [SECOND, 0x300, 0, words(size, 0), 0, 0], illegal),
+        ("a tile that starts at the end of the window", [SECOND, 0x300, 0, words(0x9000_0000, 0), 0, 0], illegal),
+        ("an unknown operation of a free slot", [free, 0x42, 0, 0, 0, 0], illegal),
+        ("cursor format 0", [SECOND, 0x10B, 0, 4, 0, 0], illegal),
+        ("cursor format 3", [SECOND, 0x10B, 0, 4, 3, 0], illegal),
+        ("cursor part 0", [SECOND, 0x10B, 0, 0, 0, 0], illegal),
+        ("cursor part 5", [SECOND, 0x10B, 0, 5, 0, 0], illegal),
+        ("flip mode 0", [0, 0x101, 0, 0, 0, 0], illegal),
+        ("flip mode 5", [0, 0x101, 0, 5, 0, 0], illegal),
+        ("flip status word 8", [SECOND, 0x10A, 8, 0, 1, 0], illegal),
+        ("operation 0 of a context", [SECOND, 0, 0, 0, 0, 0], unknown),
+        ("operation 0x107 with no context", [0, 0x107, 0, 0, 0, 0], unknown),
+        ("operation 0x42 of a context", [SECOND, 0x42, 0, 0, 0, 0], unknown),
+        ("operation 0x501 with no context", [0, 0x501, 0, 0, 0, 0], unknown),
+        ("the cursor of head 2", [SECOND, 0x10B, 2, 1, 0, 0], illegal),
+        ("the cursor of head 2 hidden", [0, 0x10C, 2, 2, 0, 0], illegal),
+        ("the flip mode of head 2", [0, 0x101, 2, 1, 0, 0], illegal),
+    ];
+    for (name, inputs, r3) in cases {
+        let mut state = two_contexts();
+        let before = state.clone();
+        assert_eq!(run(&mut state, inputs), r3, "{name}");
+        assert_eq!(state, before, "{name}");
+    }
+    let mut closed = GpuState::default();
+    let resume = [0, 3, 0, 0, 0, 0];
+    assert_eq!(run(&mut closed, resume), GPU_CONTEXT_ATTRIBUTE_R3);
+    assert_eq!(closed, GpuState::default());
+}
+
+/// The tables above call the handler itself, so they cannot show that the
+/// dispatch gives it the firmware and the GPU state.
+#[test]
+fn the_dispatch_answers_a_resume_after_the_open() {
+    assert!(crate::answered_numbers().contains(&GPU_CONTEXT_ATTRIBUTE));
+    let mut hv = crate::Hypervisor::new();
+    hv.set_firmware("4.93");
+    let open = HypercallRequest {
+        number: GPU_OPEN,
+        ..request([0; 6])
+    };
+    hv.dispatch(&open);
+    let resume = hv.dispatch(&request([0, 3, 0, 0, 0, 0]));
+    let HypercallDisposition::Answered(answer) = resume else {
+        panic!("not answered: {resume:?}");
+    };
+    assert_eq!(answer.r3, 0);
+}
+
+#[test]
+fn a_call_that_the_model_does_not_answer_is_refused_by_name() {
+    let refused = |state: &GpuState, inputs, firmware, what| {
+        assert_eq!(
+            attribute(&request(inputs), firmware, state),
+            HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
+                number: GPU_CONTEXT_ATTRIBUTE,
+                unit: UnitId::new(1),
+                pc: KERNEL_SC,
+                what,
+            }),
+            "{inputs:x?} {firmware:?}"
+        );
+    };
+    let state = two_contexts();
+    let named: Vec<u32> = (0..0x1000)
+        .filter(|&operation| unmodelled(operation).is_some())
+        .collect();
+    assert_eq!(named, GPU_ATTRIBUTE_OTHER_OPERATIONS);
+    for operation in GPU_ATTRIBUTE_OTHER_OPERATIONS {
+        let missing = unmodelled(operation).expect("a refusal for each operation");
+        assert!(missing.what.contains(&format!(" {operation:#x},")));
+        let inputs = [SECOND, u64::from(operation), 0, 0, 0, 0];
+        refused(&state, inputs, Some("4.93"), missing.what);
+    }
+    let compressed = [SECOND, 0x300, 0, 0, 12 << 26, 0];
+    refused(&state, compressed, Some("4.93"), COMPRESSED_TILE.what);
+    let resume = [0, 3, 0, 0, 0, 0];
+    for firmware in [None, Some("4.92")] {
+        refused(&state, resume, firmware, UNREAD_FIRMWARE.what);
+    }
+    let mut no_memory = state;
+    no_memory.apply(GpuChange::ContextAllocated {
+        slot: 2,
+        context: GpuContext {
+            memory_slot: 9,
+            system_mode: 0,
+        },
+    });
+    let tile = [gpu_context_handle(2), 0x300, 0, 0, 0, 0];
+    refused(&no_memory, tile, Some("4.93"), NO_MEMORY.what);
+}

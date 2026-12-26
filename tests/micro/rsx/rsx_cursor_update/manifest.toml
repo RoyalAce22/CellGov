@@ -1,0 +1,16 @@
+[test]
+name = "rsx_cursor_update"
+
+# A hardware probe: whether lv1 takes a game's calls that set, show and
+# hide the hardware cursor. The console capture is the answer; no
+# emulator runs it.
+
+[observe]
+# Eleven big-endian u64: the steps that ended, then the result of each
+# step: 88 bytes. The payload comment in ppu/main.c has each word.
+memory_regions = [
+  { name = "result", addr = 0, size = 88 },
+]
+
+[expect]
+outcome = "completed"
