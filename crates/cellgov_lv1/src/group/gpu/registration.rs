@@ -13,6 +13,7 @@ use super::control::{GpuContextControl, GpuDisplayBuffer, GpuFifoSetup};
 use super::device::{GpuCursor, GpuDevice, GpuHead, GpuTile};
 use super::device_map::{self, GpuDeviceRegion};
 use super::device_unmap;
+use super::info;
 use super::interrupt;
 use super::iomap;
 use super::memory::{self, GpuMemoryAllocation};
@@ -40,6 +41,7 @@ pub(crate) const GROUP: Group = Group {
         iomap::HYPERCALLS,
         attribute::HYPERCALLS,
         interrupt::HYPERCALLS,
+        info::HYPERCALLS,
     ],
     lanes: &[216..=231],
     hashed_surfaces: &[

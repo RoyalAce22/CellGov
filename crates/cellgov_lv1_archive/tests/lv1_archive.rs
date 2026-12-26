@@ -552,95 +552,106 @@ fn hypercall_site_rows_are_well_formed() {
             "hypercall unresolved row sites are not ascending: {row:?}"
         );
     }
-    // Every number CellGov's hypervisor answers is one each kernel calls.
-    // A kernel holds each such call as a resolved site of the number, or
-    // as an unresolved site when the census cannot prove the number. A
-    // kernel with neither has lost the call.
-    let answered = cellgov_lv1::answered_numbers();
-    assert!(!answered.is_empty(), "cellgov_lv1 answers no hypercall");
-    let missing = |number: u64,
-                   sites: &[archive::HypercallSiteRow],
-                   unresolved: &[archive::HypercallUnresolvedRow]|
-     -> Vec<String> {
-        let callers: BTreeSet<&str> = sites
-            .iter()
-            .filter(|row| row.number == number)
-            .map(|row| row.pup_sha256.as_str())
-            .chain(
-                unresolved
-                    .iter()
-                    .filter(|row| !row.sites.is_empty())
-                    .map(|row| row.pup_sha256.as_str()),
-            )
-            .collect();
-        scanned
-            .iter()
-            .filter(|pup| !callers.contains(pup.as_str()))
-            .cloned()
-            .collect()
-    };
-    for &number in &answered {
-        assert_eq!(
-            missing(number, &sites, &unresolved),
-            Vec::<String>::new(),
-            "answered hypercall {number} has no resolved or unresolved site in these kernels"
-        );
-        // An unresolved site carries no number, so at least one kernel
-        // must prove a call of the number.
-        assert!(
-            sites.iter().any(|row| row.number == number),
-            "answered hypercall {number} has no resolved site in any scanned kernel"
-        );
-    }
-    let number = answered[0];
-    let lost = unresolved[0].pup_sha256.clone();
-    let without_number: Vec<archive::HypercallSiteRow> = sites
-        .iter()
-        .filter(|row| !(row.pup_sha256 == lost && row.number == number))
-        .cloned()
-        .collect();
-    let mut without_unresolved = unresolved.clone();
-    without_unresolved[0].sites.clear();
-    // The resolved sites alone keep the kernel, so the drop above removes
-    // a site that the rule reads.
-    assert_eq!(
-        missing(number, &sites, &without_unresolved),
-        Vec::<String>::new()
-    );
-    assert_eq!(
-        missing(number, &without_number, &without_unresolved),
-        vec![lost.clone()]
-    );
-    without_unresolved[0].sites.push(0x100);
-    assert_eq!(
-        missing(number, &without_number, &without_unresolved),
-        Vec::<String>::new()
-    );
-    // The 4.93 kernel's `sc` block of 12 sits after the function's `blr`
-    // [OFW-4.93 lv2_kernel a:0x80000000000087a0-0x80000000000087f8]. Its
-    // site resolves to 12 and is not unresolved.
     let pup_493: Vec<String> = committed_pups()
         .into_iter()
         .filter(|pup| pup.fw == "4.93")
         .map(|pup| pup.pup_sha256)
         .collect();
     assert_eq!(pup_493.len(), 1, "pup.tsv holds one 4.93 PUP");
-    let sites_of_12: Vec<u64> = sites
+    let resolved_493: BTreeMap<u64, Vec<u64>> = sites
         .iter()
-        .filter(|row| row.pup_sha256 == pup_493[0] && row.number == 12)
-        .flat_map(|row| row.sites.iter().copied())
+        .filter(|row| row.pup_sha256 == pup_493[0])
+        .map(|row| (row.number, row.sites.clone()))
         .collect();
-    assert!(
-        sites_of_12.contains(&0x87F8),
-        "the 4.93 sites of hypercall 12 are {sites_of_12:x?}, not 0x87f8"
-    );
     let unresolved_493: Vec<u64> = unresolved
         .iter()
         .filter(|row| row.pup_sha256 == pup_493[0])
         .flat_map(|row| row.sites.iter().copied())
         .collect();
+    // The 4.93 kernel's `sc` block of 12 sits after the function's `blr`
+    // [OFW-4.93 lv2_kernel a:0x80000000000087a0-0x80000000000087f8]. Its
+    // site resolves to 12 and is not unresolved.
+    let sites_of_12 = resolved_493.get(&12).cloned().unwrap_or_default();
+    assert!(
+        sites_of_12.contains(&0x87F8),
+        "the 4.93 sites of hypercall 12 are {sites_of_12:x?}, not 0x87f8"
+    );
     assert!(
         !unresolved_493.contains(&0x87F8),
         "the 4.93 census lists the site 0x87f8 as unresolved"
     );
+
+    let answered = cellgov_lv1::answered_numbers();
+    assert!(!answered.is_empty(), "cellgov_lv1 answers no hypercall");
+    let check = |answered: &[u64], resolved: &BTreeMap<u64, Vec<u64>>| {
+        check_answered_sites(answered, resolved, &unresolved_493)
+    };
+    assert_eq!(check(&answered, &resolved_493), Ok(()));
+    // The 1.90 kernel calls neither number, and 4.93 calls both.
+    let with_new_calls = [&answered[..], &[137, 230]].concat();
+    assert_eq!(check(&with_new_calls, &resolved_493), Ok(()));
+    let mut lost = resolved_493.clone();
+    lost.remove(&answered[0]);
+    assert_eq!(
+        check(&answered, &lost),
+        Err(AnsweredSiteError::NoResolvedSite(answered[0]))
+    );
+    let (excepted, site) = UNRESOLVED_ANSWERED_SITES_493[0];
+    assert_eq!(
+        check_answered_sites(&answered, &resolved_493, &[]),
+        Err(AnsweredSiteError::StaleException(excepted))
+    );
+    let mut resolves = resolved_493;
+    resolves.insert(excepted, vec![site]);
+    assert_eq!(
+        check(&answered, &resolves),
+        Err(AnsweredSiteError::StaleException(excepted))
+    );
+}
+
+/// Each answered hypercall that the census cannot resolve at 4.93, with
+/// its `sc`.
+///
+/// The census proves no number for the `sc` of 105, although the function
+/// sets r11 to 105 [OFW-4.93 lv2_kernel a:0x800000000000FC30-0x800000000000FC54].
+/// The site is at a real address that a constant of the kernel can also
+/// name, so the census takes the `sc` as a possible entry point.
+const UNRESOLVED_ANSWERED_SITES_493: &[(u64, u64)] = &[(105, 0xFC54)];
+
+/// Why the 4.93 sites do not support the answered hypercalls.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum AnsweredSiteError {
+    /// CellGov answers this hypercall, and it has no resolved site at 4.93.
+    NoResolvedSite(u64),
+    /// This hypercall of [`UNRESOLVED_ANSWERED_SITES_493`] has a resolved
+    /// site, or its `sc` is not an unresolved site.
+    StaleException(u64),
+}
+
+/// Checks that the 4.93 kernel calls each hypercall of `answered`.
+///
+/// `resolved` holds the resolved sites of each number at 4.93, and
+/// `unresolved` the sites whose number the census cannot prove.
+fn check_answered_sites(
+    answered: &[u64],
+    resolved: &BTreeMap<u64, Vec<u64>>,
+    unresolved: &[u64],
+) -> Result<(), AnsweredSiteError> {
+    for &(number, site) in UNRESOLVED_ANSWERED_SITES_493 {
+        if resolved.contains_key(&number) || !unresolved.contains(&site) {
+            return Err(AnsweredSiteError::StaleException(number));
+        }
+    }
+    let excepted = |number| {
+        UNRESOLVED_ANSWERED_SITES_493
+            .iter()
+            .any(|&(exception, _)| exception == number)
+    };
+    match answered
+        .iter()
+        .find(|&&number| !resolved.contains_key(&number) && !excepted(number))
+    {
+        Some(&number) => Err(AnsweredSiteError::NoResolvedSite(number)),
+        None => Ok(()),
+    }
 }

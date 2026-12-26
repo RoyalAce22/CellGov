@@ -10,6 +10,7 @@ mod context;
 mod context_free;
 mod device_map;
 mod device_unmap;
+mod info;
 mod interrupt;
 mod iomap;
 mod memory;
@@ -18,8 +19,8 @@ mod open;
 mod settings;
 
 pub use self::{
-    attribute::*, context::*, context_free::*, device_map::*, device_unmap::*, interrupt::*,
-    iomap::*, memory::*, memory_free::*, open::*, settings::*,
+    attribute::*, context::*, context_free::*, device_map::*, device_unmap::*, info::*,
+    interrupt::*, iomap::*, memory::*, memory_free::*, open::*, settings::*,
 };
 
 #[cfg(test)]

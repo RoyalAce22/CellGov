@@ -1,0 +1,16 @@
+[test]
+name = "rsx_driver_info_units"
+
+# A hardware probe: the clocks and the unit masks of the RSX, which lv1
+# writes in the driver-info block when it allocates a context. The
+# program loads the words through the mapping that libgcm gives a game.
+# The console capture is the answer; no emulator runs it.
+
+[observe]
+# 8 big-endian u32 words, as ppu/main.c lists: 32 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 32 },
+]
+
+[expect]
+outcome = "completed"

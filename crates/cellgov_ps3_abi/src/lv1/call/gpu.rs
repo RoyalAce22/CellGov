@@ -108,3 +108,11 @@ pub const GPU_CONTEXT_ATTRIBUTE: u64 = 225;
 /// handler [OFW-4.93 lv1 a:0x20CB08] reads the input in this form; see
 /// [`crate::lv1::gpu::GPU_CONTEXT_INTR_R3`].
 pub const GPU_CONTEXT_INTR: u64 = 227;
+
+/// `gpu_get_info`: get four values that describe the GPU.
+/// - r3 is the mode. lv1 reads its low word.
+///
+/// On success, r4 to r7 hold the values. The lv1 handler
+/// [OFW-4.93 lv1 a:0x20E394] reads the input in this form; see
+/// [`crate::lv1::gpu::GPU_INFO_CLOCKS_AND_UNITS`] and the modes before it.
+pub const GPU_GET_INFO: u64 = 230;

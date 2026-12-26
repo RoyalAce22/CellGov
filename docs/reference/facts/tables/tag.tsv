@@ -39,6 +39,7 @@ hcall:gpu_context_intr	The gpu_context_intr hypercall.
 hcall:gpu_context_iomap	The gpu_context_iomap hypercall.
 hcall:gpu_device_map	The gpu_device_map hypercall.
 hcall:gpu_device_unmap	The gpu_device_unmap hypercall.
+hcall:gpu_get_info	The gpu_get_info hypercall.
 hcall:gpu_memory_allocate	The gpu_memory_allocate hypercall.
 hcall:gpu_memory_free	The gpu_memory_free hypercall.
 hcall:gpu_open	The gpu_open hypercall.
@@ -350,6 +351,7 @@ topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_device_map	The 4.93 kernel's calls of `
 topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_open	The 4.93 kernel's calls of `gpu_open`
 topic:lv1.gpu.4_93_kernel_s_context_record	The 4.93 kernel's GPU context record
 topic:lv1.gpu.attribute_operations	The operations of `gpu_context_attribute`
+topic:lv1.gpu.chip_values	The clocks, the unit masks and the rows of the GPU chip
 topic:lv1.gpu.context_destructor	What lv1 does when it frees a GPU context
 topic:lv1.gpu.context_io_window	The I/O window of a GPU context
 topic:lv1.gpu.context_resources	The resources of a GPU context
