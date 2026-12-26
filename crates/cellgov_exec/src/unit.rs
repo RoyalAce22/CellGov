@@ -725,6 +725,12 @@ pub trait ExecutionUnit {
         Vec::new()
     }
 
+    /// Whether the unit holds a list command that it has not queued in
+    /// full. Such a command is still in the unit's MFC command queue.
+    fn holds_list(&self) -> bool {
+        false
+    }
+
     /// An `SPU_RunCntl` stop request. `waiting` says the unit waits on a
     /// blocked channel. A stopped unit stays as it is.
     ///

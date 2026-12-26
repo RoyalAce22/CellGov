@@ -175,7 +175,7 @@ impl Runtime {
         if area.mfc.suspended || area.mfc.purged {
             return Err(unmodelled("MFC_CNTL holds the queue suspended or purged"));
         }
-        if self.unit_dma_view(area.unit).0 >= MFC_PROXY_QUEUE_DEPTH {
+        if self.dma_queue.proxy_view(area.unit).0 >= MFC_PROXY_QUEUE_DEPTH {
             return Err(unmodelled("the queue is full"));
         }
         let (source, page) = self.spu_proxy_get_source(spu, ea, len)?;
@@ -184,6 +184,7 @@ impl Runtime {
             .zip(MfcTagId::new(params.tag as u8))
             .map(|(request, tag)| {
                 request
+                    .with_proxy_queue()
                     .with_tag_id(tag)
                     .with_ordering(ordering)
                     .with_command_word(cmd.raw())
@@ -297,7 +298,7 @@ impl Runtime {
     /// The word of `register` of `area` and the bits of it that a source
     /// gives.
     pub(super) fn spu_proxy_word(&self, area: &SpuArea, register: ProxyRegister) -> (u64, u64) {
-        let (_, tags) = self.unit_dma_view(area.unit);
+        let (_, tags) = self.dma_queue.proxy_view(area.unit);
         let mask = area.proxy.query_mask;
         let (word, known) = match register {
             ProxyRegister::LocalStoreAddress
@@ -313,6 +314,10 @@ impl Runtime {
         (u64::from(word), u64::from(known))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/spu_proxy_status_tests.rs"]
+mod status_tests;
 
 #[cfg(test)]
 #[path = "tests/spu_proxy_tests.rs"]

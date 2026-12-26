@@ -1,6 +1,9 @@
 //! Deterministic completion queue for all SPUs' MFC commands. The commit
-//! pipeline submits commands and drains completions. [`DmaQueue::issuer_view`]
-//! reports the slots and tags that an issuer's pending commands hold.
+//! pipeline submits commands and drains completions.
+//!
+//! One [`DmaQueue`] holds the commands of both queues of each MFC.
+//! [`DmaQueue::issuer_view`] and [`DmaQueue::proxy_view`] report the slots
+//! and tags that the commands of one of them hold.
 //!
 //! [CBEA p:113 s:9.1.1] an invalid command or parameter suspends SPU command queue processing and raises an invalid-command interrupt.
 //!
@@ -13,7 +16,7 @@
 
 use crate::command::{InvalidMfcCommand, MfcCommandError};
 use crate::completion::DmaCompletion;
-use crate::request::{DmaRequest, MfcOrdering};
+use crate::request::{DmaRequest, MfcOrdering, MfcQueue};
 use cellgov_event::UnitId;
 use cellgov_mem::lanes::{source, LaneMap, LaneValue, ObjectLanes};
 use cellgov_time::GuestTicks;
@@ -42,6 +45,7 @@ struct QueueEntry {
 /// 12. 1 for a list element that holds no command-queue slot
 /// 13. 1 for a put whose source is its issuer's local store
 /// 14. the MFC command word, when a program command issued the transfer
+/// 15. 1 for a command of the proxy queue
 impl LaneValue for QueueEntry {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         let c = self.completion;
@@ -73,6 +77,9 @@ impl LaneValue for QueueEntry {
         if let Some(word) = c.request().command_word() {
             lanes.lane(14, 0, u64::from(word));
         }
+        if c.request().queue() == MfcQueue::Proxy {
+            lanes.lane(15, 0, 1);
+        }
     }
 }
 
@@ -80,6 +87,7 @@ impl LaneValue for QueueEntry {
 #[derive(Debug, Clone)]
 struct InvalidEntry {
     issuer: UnitId,
+    queue: MfcQueue,
     command: InvalidMfcCommand,
     /// When the queue reaches the command.
     time: GuestTicks,
@@ -117,6 +125,7 @@ impl InvalidEntry {
 /// 10. the tag channel value
 /// 11. 1 for a refused list element with the stall-and-notify flag
 /// 12. 1 for a refused list element that holds no command-queue slot
+/// 13. 1 for a command of the proxy queue
 impl LaneValue for InvalidEntry {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         let params = self.command.params;
@@ -135,6 +144,9 @@ impl LaneValue for InvalidEntry {
         }
         if !self.holds_slot {
             lanes.lane(12, 0, 1);
+        }
+        if self.queue == MfcQueue::Proxy {
+            lanes.lane(13, 0, 1);
         }
     }
 }
@@ -259,8 +271,9 @@ impl DmaQueue {
         self.entries.is_empty() && self.invalid.is_empty()
     }
 
-    /// Queue `command`, which the MFC refuses, for `issuer`; the queue
-    /// reaches it at `time`. Returns the assigned sequence number.
+    /// Queue `command`, which the MFC refuses, in the SPU command queue of
+    /// `issuer`; the queue reaches it at `time`. Returns the assigned
+    /// sequence number.
     pub fn enqueue_invalid(
         &mut self,
         time: GuestTicks,
@@ -273,6 +286,7 @@ impl DmaQueue {
             (time, seq),
             InvalidEntry {
                 issuer,
+                queue: MfcQueue::Spu,
                 command,
                 time,
                 raised: false,
@@ -283,7 +297,13 @@ impl DmaQueue {
         seq
     }
 
-    /// Whether `issuer`'s queue is suspended on a raised command.
+    /// Whether both queues of `issuer` are suspended on a raised command.
+    ///
+    /// [CBEA p:227 s:15.10] a command error suspends the operations of both MFC command queues.
+    ///
+    /// The model also suspends them on a translation fault. The Cell then
+    /// holds only the commands that cannot translate.
+    /// [CBE-Handbook p:117 s:4.3.7.1] while one translation fault is outstanding, the MFC serves hits and stalls each command that misses.
     pub fn suspended(&self, issuer: UnitId) -> bool {
         self.invalid
             .values()
@@ -331,7 +351,7 @@ impl DmaQueue {
     /// The earliest completion time that fence and barrier ordering allows `request`.
     ///
     /// The floor is the latest completion time of these queued commands
-    /// of the same issuer:
+    /// of the same issuer and the same [`MfcQueue`]:
     ///
     /// - a fence or a tag barrier: every command of its tag group
     /// - the barrier command: every command
@@ -342,13 +362,15 @@ impl DmaQueue {
     ///
     /// A completed command left the queue at or before the present, so it
     /// sets no floor.
+    ///
+    /// [CBE-Handbook p:514 s:19.2.5.2] the MFC checks the tag-group dependencies of its two queues separately.
     pub fn ordering_floor(&self, request: &DmaRequest) -> GuestTicks {
-        let issuer = request.issuer();
+        let (issuer, queue) = (request.issuer(), request.queue());
         let tag = request.tag_id();
         let mine = || {
-            self.entries
-                .iter()
-                .filter(move |(_, e)| e.completion.issuer() == issuer)
+            self.entries.iter().filter(move |(_, e)| {
+                e.completion.issuer() == issuer && e.completion.request().queue() == queue
+            })
         };
         let latest = |upto: Option<u64>, same_tag: bool| {
             mine()
@@ -379,8 +401,8 @@ impl DmaQueue {
             .fold(own, GuestTicks::max)
     }
 
-    /// The latest completion time of `issuer`'s queued transfers, or
-    /// zero when it has none.
+    /// The latest completion time of `issuer`'s queued transfers in both
+    /// queues of its MFC, or zero when it has none.
     ///
     /// The commit pipeline schedules a command it already knows was
     /// refused no earlier than this tick.
@@ -395,26 +417,45 @@ impl DmaQueue {
             .unwrap_or(GuestTicks::ZERO)
     }
 
-    /// For one issuer: how many command-queue slots its queued commands
-    /// hold, and the status bit of every tag group one of them holds
-    /// outstanding.
+    /// For the SPU command queue of one issuer: how many slots its queued
+    /// commands hold, and the status bit of every tag group one of them
+    /// holds outstanding.
     ///
     /// An invalid command holds a slot and its tag like a transfer does.
     /// A list's elements hold its tag, and one slot between them.
     pub fn issuer_view(&self, issuer: UnitId) -> (u32, u32) {
+        self.queue_view(issuer, MfcQueue::Spu)
+    }
+
+    /// As [`Self::issuer_view`], for the proxy command queue of `issuer`.
+    pub fn proxy_view(&self, issuer: UnitId) -> (u32, u32) {
+        self.queue_view(issuer, MfcQueue::Proxy)
+    }
+
+    /// Whether neither queue of `issuer` holds a command.
+    pub fn issuer_idle(&self, issuer: UnitId) -> bool {
+        !self
+            .entries
+            .values()
+            .map(|e| e.completion.issuer())
+            .chain(self.invalid.values().map(|e| e.issuer))
+            .any(|holder| holder == issuer)
+    }
+
+    fn queue_view(&self, issuer: UnitId, queue: MfcQueue) -> (u32, u32) {
         let transfers = self
             .entries
             .values()
-            .filter(|e| e.completion.issuer() == issuer)
-            .map(|e| {
-                let request = e.completion.request();
+            .map(|e| e.completion.request())
+            .filter(|r| r.issuer() == issuer && r.queue() == queue)
+            .map(|request| {
                 let tag = request.tag_id().map_or(0, |tag| tag.status_bit());
                 (u32::from(request.holds_slot()), tag)
             });
         let invalid = self
             .invalid
             .values()
-            .filter(|e| e.issuer == issuer)
+            .filter(|e| e.issuer == issuer && e.queue == queue)
             .map(|e| (u32::from(e.holds_slot), e.tag_bit()));
         transfers
             .chain(invalid)
@@ -423,15 +464,16 @@ impl DmaQueue {
             })
     }
 
-    /// For one issuer: the status bit of every tag group with a queued
-    /// tag barrier, and whether the queue holds a barrier command.
+    /// For the SPU command queue of one issuer: the status bit of every
+    /// tag group with a queued tag barrier, and whether the queue holds a
+    /// barrier command.
     ///
     /// See [`DmaQueue::ordering_floor`] for the effect of these barriers.
     pub fn issuer_barriers(&self, issuer: UnitId) -> (u32, bool) {
         self.entries
             .values()
             .map(|e| e.completion.request())
-            .filter(|r| r.issuer() == issuer)
+            .filter(|r| r.issuer() == issuer && r.queue() == MfcQueue::Spu)
             .fold((0, false), |(tags, queue), r| match r.ordering() {
                 MfcOrdering::TagBarrier => {
                     (tags | r.tag_id().map_or(0, |tag| tag.status_bit()), queue)
@@ -660,6 +702,7 @@ impl DmaQueue {
             key,
             InvalidEntry {
                 issuer,
+                queue: request.queue(),
                 command,
                 time: key.0,
                 raised: true,
@@ -723,3 +766,7 @@ mod ordering_tests;
 #[cfg(test)]
 #[path = "tests/queue_issuer_tests.rs"]
 mod issuer_tests;
+
+#[cfg(test)]
+#[path = "tests/queue_proxy_tests.rs"]
+mod proxy_tests;

@@ -17,8 +17,7 @@ pub enum DmaDirection {
     Get = 1,
 }
 
-/// How a queued command orders against its issuer's other queued
-/// commands.
+/// How a queued command orders against the other commands of its queue.
 ///
 /// [CBEA p:69 s:7.9] a tag-specific fence orders a command after every preceding command in its tag group; a tag-specific barrier orders the command and every later command of its tag group after every preceding command in the group.
 /// [CBEA p:308 s:Appendix D Table D-4] the barrier command orders every preceding nonimmediate command before every following command in the queue.
@@ -36,6 +35,20 @@ pub enum MfcOrdering {
     QueueBarrier = 3,
 }
 
+/// The queue of an MFC that a command came through.
+///
+/// The two queues have separate slots, tag groups and ordering.
+/// [CBEA p:79 s:8.1.3] the tags of the proxy command queue are independent of the tags of the SPU command queue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum MfcQueue {
+    /// The queue that the SPU fills through its channels.
+    #[default]
+    Spu,
+    /// The queue that other processors fill through the problem state
+    /// registers of the SPE.
+    Proxy,
+}
+
 /// An immutable DMA request packet.
 ///
 /// Invariant: `source.length() == destination.length()`. Enforced by
@@ -46,6 +59,7 @@ pub struct DmaRequest {
     source: ByteRange,
     destination: ByteRange,
     issuer: UnitId,
+    queue: MfcQueue,
     tag_id: Option<MfcTagId>,
     ordering: MfcOrdering,
     stall_notify: bool,
@@ -76,6 +90,7 @@ impl DmaRequest {
             source,
             destination,
             issuer,
+            queue: MfcQueue::Spu,
             tag_id: None,
             ordering: MfcOrdering::None,
             stall_notify: false,
@@ -83,6 +98,19 @@ impl DmaRequest {
             local_store_source: false,
             command_word: None,
         })
+    }
+
+    /// Mark the transfer as a command of its issuer's proxy queue.
+    #[inline]
+    pub const fn with_proxy_queue(mut self) -> Self {
+        self.queue = MfcQueue::Proxy;
+        self
+    }
+
+    /// The queue of its issuer's MFC that the command came through.
+    #[inline]
+    pub const fn queue(self) -> MfcQueue {
+        self.queue
     }
 
     /// Attach the MFC tag-id the SPU issued under. The request holds that

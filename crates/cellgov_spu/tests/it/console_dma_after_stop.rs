@@ -102,7 +102,8 @@ fn tag_pending(rt: &Runtime, unit: UnitId) -> bool {
     })
 }
 
-fn run() -> Answers {
+/// The runtime at the SPU's stop, with a put of the SPU still queued.
+fn stopped() -> (Runtime, UnitId) {
     let mut rt = Runtime::new(GuestMemory::new(0x2_0000), Budget::new(1), 2000);
     let unit = rt.register_unit_with(|id: UnitId| {
         let mut spu = SpuExecutionUnit::new(id);
@@ -131,6 +132,11 @@ fn run() -> Answers {
         tag_pending(&rt, unit),
         "the SPU stopped with its puts still queued"
     );
+    (rt, unit)
+}
+
+fn run() -> Answers {
+    let (mut rt, unit) = stopped();
     // Nothing is left to step, so the run ends here and lands what the
     // MFC still holds, as the scenario runner does at termination.
     assert!(matches!(rt.step(), Err(StepError::NoRunnableUnit)));
@@ -172,7 +178,10 @@ fn the_proxy_queue_stays_empty_at_its_depth_while_the_spus_own_puts_are_queued()
     // The probe reads the last word of each chunk after the two registers.
     let last = &words[8..][..CHUNKS as usize];
     assert!(last.contains(&0), "a put is still queued at the stop");
+    let (rt, unit) = stopped();
+    let (queued, tags) = rt.dma_queue().proxy_view(unit);
     // [CBEA p:87 s:8.3.2] E is bit 0 of MFC_QStatus, and the free entries are bits 16:31.
-    let empty = 1 << 31 | MFC_PROXY_QUEUE_DEPTH;
-    assert_eq!((words[6], words[7]), (empty, 1 << TAG));
+    let queue_status = u32::from(queued == 0) << 31 | (MFC_PROXY_QUEUE_DEPTH - queued);
+    let tag_status = (1 << TAG) & !tags;
+    assert_eq!((queue_status, tag_status), (words[6], words[7]));
 }

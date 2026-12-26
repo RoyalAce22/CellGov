@@ -3,7 +3,7 @@
 // [CBEA p:129 s:9.3.7] the stall occurs once the flagged element completes; the MFC reads no element past it until the acknowledgment, so software may change the later elements.
 
 use cellgov_core::Runtime;
-use cellgov_exec::YieldReason;
+use cellgov_exec::{ExecutionUnit, YieldReason};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::hw::spu::{
     MFC_CMD, MFC_GETL, MFC_LIST_STALL_NOTIFY, MFC_RD_LIST_STALL_STAT, MFC_RD_TAG_STAT,
@@ -13,6 +13,7 @@ use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
 use crate::asm::{rdch, wrch};
+use crate::support::spu;
 
 const TAG: u32 = 3;
 const LIST: usize = 0x200;
@@ -77,15 +78,22 @@ fn a_stalled_list_resumes_with_the_element_software_rewrote() {
     });
 
     let mut reasons = Vec::new();
+    let mut held_with_no_element_queued = false;
     for _ in 0..400 {
         let Ok(mut step) = rt.step() else { break };
         reasons.push(step.result.yield_reason);
         rt.commit_step(&mut step).expect("the step commits");
+        held_with_no_element_queued |= spu(&rt, unit).holds_list() && rt.dma_queue().is_empty();
         if step.result.yield_reason == YieldReason::Finished {
             break;
         }
     }
     assert_eq!(reasons.last(), Some(&YieldReason::Finished), "{reasons:?}");
+    assert!(
+        held_with_no_element_queued,
+        "the SPU holds the stalled list"
+    );
+    assert!(!spu(&rt, unit).holds_list(), "the list completed");
     let submits: Vec<usize> = reasons
         .iter()
         .enumerate()

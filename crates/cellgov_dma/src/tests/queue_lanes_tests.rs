@@ -71,6 +71,10 @@ fn sync_partial_distinguishes_each_field() {
         ),
         ("tag", partial_of(at(base_req.with_tag_id(tag), 100), None)),
         (
+            "proxy queue",
+            partial_of(at(base_req.with_proxy_queue(), 100), None),
+        ),
+        (
             "empty payload",
             partial_of(at(base_req, 100), Some(Vec::new())),
         ),

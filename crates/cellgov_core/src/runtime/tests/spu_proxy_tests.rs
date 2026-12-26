@@ -249,6 +249,12 @@ fn a_ninth_command_is_refused() {
     };
     let bytes = ByteRange::new(GuestAddr::new(0), 16).unwrap();
     let request = DmaRequest::new(DmaDirection::Get, bytes, bytes, area.unit).unwrap();
+    // The commands of the SPU's own queue take no entry of the proxy queue.
+    for _ in 0..8 {
+        let own = DmaCompletion::new(request, cellgov_time::GuestTicks::new(1));
+        rt.dma_queue.enqueue(own, None);
+    }
+    let request = request.with_proxy_queue();
     let segment = SpuAreaRefusal::ProxyTranslation(cellgov_exec::MfcTranslationError::Unmodelled {
         ea: 0,
         what: "no enabled SPE holds the SPU",

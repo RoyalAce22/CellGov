@@ -558,15 +558,24 @@ impl Runtime {
         }
         self.land_refused_fronts(&mut fronts, usize::MAX);
         self.start_held_lists(due.iter().map(|(c, _)| c.issuer()));
+        self.project_spu_areas_of(due.iter().map(|(c, _)| c.issuer()));
         due
     }
 
-    /// Whether completion `c` wakes its issuer. A Finished or Faulted
-    /// issuer stays as it is. A unit stalled on another channel stays
-    /// parked: only that channel's producer gives it a count. A unit
-    /// stalled for a queue slot stays parked through a completion that
-    /// frees none, such as a bus request before a put's last.
+    /// Whether completion `c` wakes its issuer.
+    ///
+    /// The issuer stays as it is in each of these cases:
+    ///
+    /// - It is Finished or Faulted.
+    /// - It is stalled on another channel. Only that channel's producer
+    ///   gives it a count.
+    /// - It is stalled for a queue slot, and `c` frees none, such as a bus
+    ///   request before a put's last.
+    /// - It is stalled for a slot or a tag group of its own queue, and `c`
+    ///   is a proxy command.
     fn completion_wakes_issuer(&self, c: &DmaCompletion) -> bool {
+        use cellgov_exec::StallWake::{CommandQueueSlot, DmaCompletion as TagGroup};
+        let proxy = c.request().queue() == cellgov_dma::MfcQueue::Proxy;
         if matches!(
             self.registry.effective_status(c.issuer()),
             Some(UnitStatus::Finished | UnitStatus::Faulted)
@@ -579,8 +588,8 @@ impl Runtime {
             .and_then(|unit| unit.channel_stall())
             .is_some_and(|stall| {
                 !stall.wake.ends_on_dma_completion()
-                    || (stall.wake == cellgov_exec::StallWake::CommandQueueSlot
-                        && !c.request().holds_slot())
+                    || (stall.wake == CommandQueueSlot && !c.request().holds_slot())
+                    || (proxy && matches!(stall.wake, CommandQueueSlot | TagGroup))
             })
     }
 
@@ -660,8 +669,8 @@ impl Runtime {
         own.into_iter().chain(window).collect()
     }
 
-    /// For `unit`: how many of its MFC commands are queued, and one bit
-    /// for each tag group with one of its transfers in the queue.
+    /// For the SPU command queue of `unit`: how many commands it holds, and
+    /// one bit for each tag group with one of them.
     ///
     /// [CBEA p:128 s:9.3.6] a tag group reads complete when it has no outstanding operations.
     pub(super) fn unit_dma_view(&self, unit: cellgov_event::UnitId) -> (u32, u32) {
@@ -722,7 +731,9 @@ impl Runtime {
                 self.apply_dma_transfer(c, payload.as_deref());
             }
             self.land_refused_fronts(&mut fronts, usize::MAX);
-            if due.is_empty() || !self.start_held_lists(due.iter().map(|(c, _)| c.issuer())) {
+            let queued = self.start_held_lists(due.iter().map(|(c, _)| c.issuer()));
+            self.project_spu_areas_of(due.iter().map(|(c, _)| c.issuer()));
+            if !queued {
                 return;
             }
         }
@@ -752,6 +763,10 @@ mod dma_ordering_tests;
 #[cfg(test)]
 #[path = "tests/dma_held_list_tests.rs"]
 mod dma_held_list_tests;
+
+#[cfg(test)]
+#[path = "tests/dma_proxy_wake_tests.rs"]
+mod dma_proxy_wake_tests;
 
 #[cfg(test)]
 #[path = "tests/dma_get_unlanded_tests.rs"]

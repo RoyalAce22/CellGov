@@ -730,9 +730,15 @@ impl Runtime {
         check_store(register, value)
     }
 
-    /// Whether the MFC of `area` has no command in its queues.
+    /// Whether the MFC of `area` has no command in its two queues.
+    ///
+    /// [CBEA p:229 s:15.10] Q of MFC_CNTL is 1 when both MFC command queues are empty.
     fn mfc_queue_empty(&self, area: &SpuArea) -> bool {
-        self.unit_dma_view(area.unit).0 == 0
+        let holds_list = self
+            .registry
+            .get(area.unit)
+            .is_some_and(|unit| unit.holds_list());
+        self.dma_queue.issuer_idle(area.unit) && !holds_list
     }
 
     /// Whether an enabled logical SPE holds the physical SPU `spu`.
@@ -948,6 +954,20 @@ impl Runtime {
         }
         self.raise_spu_channel_events(spu, rose.then_some(channel));
         Ok(())
+    }
+
+    /// Rewrites the windows of each SPU among `units` that lv1 did not take
+    /// back. A command of either MFC queue changes `MFC_CNTL` when it
+    /// completes.
+    pub(super) fn project_spu_areas_of(&mut self, units: impl Iterator<Item = UnitId> + Clone) {
+        let areas = self.spu_areas.0.iter();
+        let spus: Vec<u64> = areas
+            .filter(|(_, area)| !area.released && units.clone().any(|unit| unit == area.unit))
+            .map(|(&spu, _)| spu)
+            .collect();
+        for spu in spus {
+            self.project_spu_area(spu);
+        }
     }
 
     /// Rewrite the registers that the windows of `spu` show. A bit that no

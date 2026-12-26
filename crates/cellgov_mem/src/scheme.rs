@@ -152,6 +152,16 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         source: Some(crate::lanes::source::SPU_AREA),
         stamp: Stamp::Version(52),
     },
+    HashedSurface {
+        name: "the mark of each queued transfer that came through its MFC's proxy command queue",
+        source: Some(crate::lanes::source::DMA_QUEUE),
+        stamp: Stamp::Pending,
+    },
+    HashedSurface {
+        name: "the mark of each refused command that came through its MFC's proxy command queue",
+        source: Some(crate::lanes::source::MFC_INVALID_COMMAND),
+        stamp: Stamp::Pending,
+    },
 ];
 
 /// The decimal number at the end of `tag`, or 0 when `tag` ends with no

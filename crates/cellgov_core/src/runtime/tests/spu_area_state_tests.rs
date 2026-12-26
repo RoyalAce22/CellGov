@@ -2,7 +2,10 @@
 //! local store, `MFC_CNTL` and the hash terms.
 
 use cellgov_dma::{DmaCompletion, DmaDirection, DmaRequest};
-use cellgov_exec::MfcTranslationError;
+use cellgov_exec::{
+    ExecutionContext, ExecutionStepResult, ExecutionUnit, FakeIsaUnit, MfcTranslationError,
+    UnitStatus,
+};
 use cellgov_mem::GuestMemory;
 use cellgov_time::{Budget, GuestTicks};
 
@@ -85,6 +88,37 @@ fn mfc_control_follows_each_store_of_the_kernels_suspend_and_purge() {
     }
 }
 
+/// A unit that holds a list command.
+#[derive(Clone)]
+struct HoldsList(FakeIsaUnit);
+
+impl ExecutionUnit for HoldsList {
+    type Snapshot = ();
+
+    fn unit_id(&self) -> UnitId {
+        self.0.unit_id()
+    }
+
+    fn status(&self) -> UnitStatus {
+        UnitStatus::Finished
+    }
+
+    fn run_until_yield(
+        &mut self,
+        budget: Budget,
+        ctx: &ExecutionContext<'_>,
+        effects: &mut Vec<Effect>,
+    ) -> ExecutionStepResult {
+        self.0.run_until_yield(budget, ctx, effects)
+    }
+
+    fn snapshot(&self) {}
+
+    fn holds_list(&self) -> bool {
+        true
+    }
+}
+
 #[test]
 fn a_store_that_suspends_or_purges_a_queue_with_a_command_is_refused() {
     const SM: u64 = 0x10;
@@ -131,6 +165,15 @@ fn a_store_that_suspends_or_purges_a_queue_with_a_command_is_refused() {
         let expected = refused.map_or(Ok(()), |bits| Err(SpuAreaRefusal::StoreBits(bits)));
         assert_eq!(check(&rt, value), expected, "{value:#x}, a queued command");
     }
+    // A list that waits in the SPU is a command of the queue.
+    let mut listing = area.clone();
+    listing.unit = rt.register_unit_with(|id| HoldsList(FakeIsaUnit::new(id, vec![])));
+    let control = Some(&SM.to_be_bytes()[..]);
+    let register = (LOGICAL_SPE_PRIV2_OFFSET + MFC_CNTL_OFFSET, 8);
+    let purge = rt.check_spu_area_access(SPU, &listing, register, Some(&PC.to_be_bytes()), None);
+    let keep = rt.check_spu_area_access(SPU, &listing, register, control, None);
+    let refusal = (register.0, SpuAreaRefusal::StoreBits(PC));
+    assert_eq!((purge, keep), (Err(refusal), Ok(())), "a list in the SPU");
     // A store to another register suspends no queue.
     let in_mbox = (problem(SPU_IN_MBOX_OFFSET), 4);
     let stored = rt.check_spu_area_access(SPU, &area, in_mbox, Some(&1_u32.to_be_bytes()), None);

@@ -620,6 +620,10 @@ impl ExecutionUnit for SpuExecutionUnit {
     fn start_held_lists(&mut self, view: cellgov_exec::MfcOrderingView) -> Vec<Effect> {
         exec::start_held_lists(&mut self.state, self.id, view)
     }
+
+    fn holds_list(&self) -> bool {
+        !self.state.channels.lists.is_empty()
+    }
 }
 
 /// The barrier `insn` is, if it is one.

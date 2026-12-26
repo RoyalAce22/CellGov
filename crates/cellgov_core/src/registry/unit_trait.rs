@@ -220,6 +220,10 @@ pub trait RegisteredUnit: 'static {
     /// [`ExecutionUnit::start_held_lists`].
     fn start_held_lists(&mut self, view: cellgov_exec::MfcOrderingView) -> Vec<Effect>;
 
+    /// Whether the unit holds a list command. See
+    /// [`ExecutionUnit::holds_list`].
+    fn holds_list(&self) -> bool;
+
     /// An `SPU_RunCntl` stop request. See [`ExecutionUnit::request_stop`].
     ///
     /// # Errors
@@ -561,6 +565,11 @@ impl<U: ExecutionUnit + Clone + 'static> RegisteredUnit for U {
     #[inline]
     fn start_held_lists(&mut self, view: cellgov_exec::MfcOrderingView) -> Vec<Effect> {
         ExecutionUnit::start_held_lists(self, view)
+    }
+
+    #[inline]
+    fn holds_list(&self) -> bool {
+        ExecutionUnit::holds_list(self)
     }
 
     #[inline]
