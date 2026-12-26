@@ -5,6 +5,7 @@ use crate::group::memory::allocator::HeldRegions;
 use crate::group::memory::MemoryChange;
 use crate::{page_table_storage, AddressSpace, AddressSpaceChange, GroupStates, StateChange};
 use cellgov_event::UnitId;
+use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::lv1::call::{MAP_DEVICE_MMIO_REGION, OPEN_DEVICE};
 use cellgov_ps3_abi::lv1::device_bus::GAME_OS_MMIO_MAPPINGS;
 use cellgov_time::GuestTicks;

@@ -87,9 +87,10 @@ fn opened_and_mapped() -> GroupStates {
     groups
 }
 
-/// The mapping of the console's record of the kernel's map.
-fn kernel_mapping() -> MmioMapping {
-    let row = GAME_OS_MMIO_MAPPINGS[0];
+/// The mapping of the console's record of the kernel's boot map call
+/// `index`.
+fn boot_mapping(index: usize) -> MmioMapping {
+    let row = GAME_OS_MMIO_MAPPINGS[index];
     MmioMapping {
         bus: row.bus,
         device: row.device,
@@ -100,8 +101,17 @@ fn kernel_mapping() -> MmioMapping {
     }
 }
 
+/// The mapping of the console's record of the kernel's first boot map call.
+fn kernel_mapping() -> MmioMapping {
+    boot_mapping(0)
+}
+
 fn kernel_real() -> u64 {
-    let mapping = kernel_mapping();
+    real_of(kernel_mapping())
+}
+
+/// The real address of the region of `mapping`.
+fn real_of(mapping: MmioMapping) -> u64 {
     let MmioRealAddress::Real(real) =
         mmio_real_address("4.93", mapping.bus, mapping.device, mapping.bus_address)
     else {
@@ -148,13 +158,48 @@ fn close_with(groups: &GroupStates, device: OpenDevice, entry: [u64; 2]) -> Hype
     )
 }
 
+/// The group states after the open of device 1 with the two mappings of
+/// the kernel's boot.
+fn opened_with_both_boot_mappings() -> GroupStates {
+    let both = [0, 1].map(boot_mapping);
+    let mut groups = GroupStates::default();
+    groups.apply(DeviceBusChange::Opened(DEVICE_1).into());
+    for mapping in both {
+        groups.apply(DeviceBusChange::MmioRegionMapped(mapping).into());
+    }
+    let mappings: Vec<_> = groups.device_bus().mmio_mappings().collect();
+    assert_eq!(mappings, both);
+    for mapping in both {
+        assert_eq!((mapping.bus, mapping.device), (1, 1));
+    }
+    groups
+}
+
 #[test]
 fn a_valid_entry_over_the_mmio_of_a_mapping_of_the_device_makes_the_close_a_refusal() {
-    let groups = opened_and_mapped();
+    let one = opened_and_mapped();
+    let two = opened_with_both_boot_mappings();
+    let [first_real, second_real] = [0, 1].map(|index| real_of(boot_mapping(index)));
     let last_page = kernel_real() + kernel_mapping().size - 0x1000;
-    let disposition = close_with(&groups, DEVICE_1, [VALID_D0, last_page | 0x2C]);
+    // Sorted by name.
+    let cases = [
+        (
+            "the first of two mappings, its first page",
+            &two,
+            first_real,
+        ),
+        ("the only mapping, its last page", &one, last_page),
+        (
+            "the second of two mappings, its first page",
+            &two,
+            second_real,
+        ),
+    ];
     let request = call(CLOSE_DEVICE, &[DEVICE_1.bus, DEVICE_1.device]);
-    assert_eq!(disposition, MAPPED_PAGE.refusal(&request));
+    for (name, groups, real) in cases {
+        let disposition = close_with(groups, DEVICE_1, [VALID_D0, real | 0x2C]);
+        assert_eq!(disposition, MAPPED_PAGE.refusal(&request), "{name}");
+    }
 }
 
 #[test]

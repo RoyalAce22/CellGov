@@ -5,23 +5,21 @@
 //! as a source gives lv1's path; see
 //! [`cellgov_ps3_abi::lv1::device_bus`].
 
-use cellgov_mem::be::read_u64;
-use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
-use cellgov_ps3_abi::hw::ppu_mmu::{PTE_BYTES, PTE_RPN};
-use cellgov_ps3_abi::lv1::address_space::htab_size;
+use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::UNMAP_DEVICE_MMIO_REGION;
 use cellgov_ps3_abi::lv1::device_bus::{
     mmio_real_address, mmio_regions_read, mmio_unmap_handler, open_device_path_read,
     MmioRealAddress, MMIO_UNMAP_BUS_RANGE_R3, MMIO_UNMAP_DEVICE_0_R3, MMIO_UNMAP_NOT_OPEN_R3,
     MMIO_UNMAP_NO_BUS_R3, MMIO_UNMAP_NO_MAPPING_R3, OPEN_DEVICE_BUS_MAX, OPEN_DEVICE_READ_BUS,
 };
-use cellgov_ps3_abi::lv1::page_table::valid;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::{DeviceBusChange, DeviceBusState, MmioMapping, OpenDevice};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::group::memory::address_space::AddressSpaceState;
+use crate::group::memory::page_table::TableUnread;
+use crate::group::memory::region_unmap::maps_reals;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -95,7 +93,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - r4 names a device of bus 1 above device 2;
 /// - the device is open and no capture shows its region slots;
 /// - r5 falls inside the mapping after its start;
-/// - a valid page table entry in `storage` maps the same MMIO (see [`maps_mmio`]).
+/// - a valid page table entry in `storage` maps the same MMIO (see [`maps_mmio`]);
+/// - a device owns a byte of a page table, and a source gives the mapping's real address.
 ///
 /// Facts: `hcall:unmap_device_mmio_region`, `topic:lv1.device_bus.mmio_unmap_function`,
 /// `topic:lv1.device_bus.device_s_mmio_unmap_function`,
@@ -143,8 +142,16 @@ pub(crate) fn unmap_mmio(
     if address != mapping.lpar_address {
         return INSIDE_MAPPING.refusal(request);
     }
-    if maps_mmio(firmware, &mapping, spaces, storage) {
-        return MAPPED_PAGE.refusal(request);
+    match maps_mmio(firmware, &mapping, spaces, storage) {
+        Ok(false) => {}
+        Ok(true) => return MAPPED_PAGE.refusal(request),
+        Err(unread) => {
+            return unread.refusal(
+                request,
+                "an unmap_device_mmio_region call's page table search",
+                "an unmap_device_mmio_region call with no storage for a page table",
+            )
+        }
     }
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
     answer.push_change(DeviceBusChange::MmioRegionUnmapped(mapping));
@@ -161,29 +168,23 @@ pub(crate) fn unmap_mmio(
 /// A table with no storage holds no entry, because `write_htab_entry`
 /// writes no entry to it. A mapping whose real address no source gives
 /// has no entry, because `write_htab_entry` refuses its pages.
+///
+/// # Errors
+///
+/// Returns the [`TableUnread`] of the first table with a byte that a
+/// device owns.
 pub(super) fn maps_mmio(
     firmware: &str,
     mapping: &MmioMapping,
     spaces: &AddressSpaceState,
     storage: &GuestMemory,
-) -> bool {
+) -> Result<bool, TableUnread> {
     let MmioRealAddress::Real(base) =
         mmio_real_address(firmware, mapping.bus, mapping.device, mapping.bus_address)
     else {
-        return false;
+        return Ok(false);
     };
-    spaces.spaces().iter().any(|space| {
-        let bytes = spaces
-            .table_real(space.vas_id)
-            .and_then(|table| ByteRange::new(GuestAddr::new(table), htab_size(space.htab_size_exp)))
-            .and_then(|range| storage.read(range));
-        bytes.is_some_and(|bytes| {
-            bytes.as_chunks::<PTE_BYTES>().0.iter().any(|entry| {
-                let real = read_u64(entry, 8) & PTE_RPN;
-                valid(read_u64(entry, 0)) && real >= base && real - base < mapping.size
-            })
-        })
-    })
+    maps_reals(storage, spaces, base..base.saturating_add(mapping.size))
 }
 
 #[cfg(test)]

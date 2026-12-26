@@ -81,7 +81,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - the call targets a device that lv1 finds through unmodelled state:
 ///   - devices 0 through 6 on bus 4;
 ///   - devices on buses 1 through 3 other than bus 1 devices 0 through 2;
-/// - a valid page table entry in `storage` maps the device's MMIO (see [`maps_mmio`]).
+/// - a valid page table entry in `storage` maps the device's MMIO (see [`maps_mmio`]);
+/// - a device owns a byte of a page table, and the device to close has an MMIO mapping whose
+///   real address a source gives.
 ///
 /// Facts: `hcall:close_device`, `topic:lv1.device_bus.close_function`,
 /// `topic:lv1.device_bus.close_of_bus_1_device_0`,
@@ -116,12 +118,21 @@ pub(crate) fn close_device(
     if !state.is_open(device) {
         return lv1_answer(CLOSE_DEVICE_NOT_OPEN_R3);
     }
-    if state
+    let mappings = state
         .mmio_mappings()
-        .filter(|mapping| mapping.bus == device.bus && mapping.device == device.device)
-        .any(|mapping| maps_mmio(firmware, &mapping, spaces, storage))
-    {
-        return MAPPED_PAGE.refusal(request);
+        .filter(|mapping| mapping.bus == device.bus && mapping.device == device.device);
+    for mapping in mappings {
+        match maps_mmio(firmware, &mapping, spaces, storage) {
+            Ok(false) => {}
+            Ok(true) => return MAPPED_PAGE.refusal(request),
+            Err(unread) => {
+                return unread.refusal(
+                    request,
+                    "a close_device call's page table search",
+                    "a close_device call with no storage for a page table",
+                )
+            }
+        }
     }
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
     answer.push_change(DeviceBusChange::Closed(device));
@@ -152,3 +163,7 @@ mod console_tests;
 #[cfg(test)]
 #[path = "tests/close_device_mmio_tests.rs"]
 mod mmio_tests;
+
+#[cfg(test)]
+#[path = "tests/mmio_owned_table_tests.rs"]
+mod mmio_owned_table_tests;
