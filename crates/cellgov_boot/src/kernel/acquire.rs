@@ -139,7 +139,7 @@ pub fn kernel_of_record(
             SceError::DecryptFeatureDisabled => KernelUnavailable::DecryptDisabled {
                 firmware: version(),
             },
-            source if is_lv2_key_gap(&source) => KernelUnavailable::NoKey {
+            source if is_key_gap(&source) => KernelUnavailable::NoKey {
                 firmware: version(),
                 source,
             },
@@ -158,14 +158,14 @@ pub fn kernel_of_record(
     })
 }
 
-/// Whether a decrypt refusal names an LV2 keyset the vault lacks.
+/// Whether a decrypt refusal names a keyset the vault lacks.
 ///
 /// A padding or CBC refusal comes only from the envelope stage. That
 /// stage tests the candidate keyset and nothing else, so the refusal
 /// means the vault lacks the key. `kernel_decrypt::is_key_gap` in
 /// `cellgov_install` files the same refusals as a key gap. A build
 /// without `decrypt` does not compile that function.
-fn is_lv2_key_gap(source: &SceError) -> bool {
+pub(super) fn is_key_gap(source: &SceError) -> bool {
     source.is_key_vault_refusal()
         || matches!(
             source,

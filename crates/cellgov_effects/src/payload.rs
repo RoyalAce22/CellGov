@@ -1,5 +1,7 @@
 //! Payload types for [`crate::Effect`].
 
+use std::fmt;
+
 use cellgov_sync::{BarrierId, MailboxId, SignalId};
 
 const INLINE_CAP: usize = 16;
@@ -9,12 +11,21 @@ const INLINE_CAP: usize = 16;
 /// Payloads of up to 16 bytes use inline storage. Larger payloads use the heap.
 /// The commit pipeline checks the length against the target range.
 /// A full trace records the write effect even when its payload is empty.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+///
+/// The debug form gives the number of bytes and no byte, because a payload
+/// can hold the plain bytes of a program.
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct WritePayload {
     storage: PayloadStorage,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+impl fmt::Debug for WritePayload {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "WritePayload({} bytes)", self.len())
+    }
+}
+
+#[derive(Clone, PartialEq, Eq, Hash)]
 enum PayloadStorage {
     Inline { buf: [u8; INLINE_CAP], len: u8 },
     Heap(Vec<u8>),

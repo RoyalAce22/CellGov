@@ -3,8 +3,8 @@
 //!
 //! The hypervisor holds the request and the time of its next step as part of
 //! its SPE state, so a snapshot and the state hash cover them. While the SPE
-//! waits for a block, the request has no next step, and each commit looks
-//! for the command that the kernel queues.
+//! waits for a block, the request has no next step, and each commit that
+//! applies a batch looks for the command that the kernel queues.
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;

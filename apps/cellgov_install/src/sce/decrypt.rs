@@ -10,9 +10,9 @@ use aes::cipher::{BlockDecryptMut, KeyIvInit, StreamCipher, StreamCipherSeek};
 
 use cellgov_ps3_abi::format::sce::{
     SCE_COMP_KIND_NONE, SCE_COMP_KIND_ZLIB, SCE_DATA_KEY_SIZE, SCE_ENC_KIND_AES128_CTR,
-    SCE_ENC_KIND_PLAIN, SCE_REVISION_DEBUG_FLAG, SCE_REVISION_KEY_MASK,
-    SCE_SECTION_DESCRIPTOR_SIZE, SCE_SECTION_KIND_PHDR, SELF_PROGRAM_TYPE_LV1,
-    SELF_PROGRAM_TYPE_LV2,
+    SCE_ENC_KIND_PLAIN, SCE_METADATA_DIRECTORY_HEADER_SIZE, SCE_REVISION_DEBUG_FLAG,
+    SCE_REVISION_KEY_MASK, SCE_SECTION_DESCRIPTOR_SIZE, SCE_SECTION_KIND_PHDR,
+    SELF_PROGRAM_TYPE_LV1, SELF_PROGRAM_TYPE_LV2,
 };
 
 use crate::field::{read_be_u32, read_be_u64, usize_from_header, usize_from_u32};
@@ -113,20 +113,31 @@ pub fn decrypt_self_to_elf(data: &[u8], keys: &KeyVault) -> Result<Vec<u8>, SceE
             },
         )?
     } else {
-        open_envelope_with(
-            data,
-            &hdr,
-            keys.self_key_candidates(SelfClass::App, revision),
-            None,
-            "APP",
-            revision,
-            || SceError::NoAppKey { revision },
-        )?
+        open_app_envelope(data, &hdr, revision, keys)?
     };
     let segment_file_sizes = inner_elf_segment_file_sizes(data)?;
     let sections =
         decrypt_sections_from_envelope(data, &hdr, &envelope, Some(&segment_file_sizes))?;
     assemble_elf_from_sections(data, &sections)
+}
+
+/// Opens the key envelope of an application SELF with the vault's APP
+/// keysets for `revision`. `data` holds at least the SELF's headers.
+pub(super) fn open_app_envelope(
+    data: &[u8],
+    hdr: &SceContainerHeader,
+    revision: u16,
+    keys: &KeyVault,
+) -> Result<[u8; 0x40], SceError> {
+    open_envelope_with(
+        data,
+        hdr,
+        keys.self_key_candidates(SelfClass::App, revision),
+        None,
+        "APP",
+        revision,
+        || SceError::NoAppKey { revision },
+    )
 }
 
 /// Open the key envelope with the first of `candidates` that fits.
@@ -328,6 +339,180 @@ pub(crate) fn decrypt_sections_from_envelope(
     envelope: &[u8; 0x40],
     segment_file_sizes: Option<&[usize]>,
 ) -> Result<Vec<(EncryptedSectionDescriptor, Vec<u8>)>, SceError> {
+    let directory = open_directory(data, hdr, envelope)?;
+
+    // A declared size past the host `usize` bounds nothing the host
+    // could allocate, so the budget saturates at the host limit.
+    let mut budget = usize_from_header(hdr.plaintext_size).unwrap_or(usize::MAX);
+    let mut sections: Vec<(EncryptedSectionDescriptor, Vec<u8>)> = Vec::new();
+
+    for (i, sec) in directory.descriptors().enumerate() {
+        let Some(payload) = usize_from_header(sec.payload_offset)
+            .zip(usize_from_header(sec.payload_size))
+            .and_then(|(start, len)| data.get(start..)?.get(..len))
+        else {
+            return Err(SceError::SectionPastFile { index: i });
+        };
+        let stored = directory.decrypt_payload(i, &sec, payload)?;
+
+        let segment = match segment_file_sizes {
+            Some(sizes) if sec.section_kind == SCE_SECTION_KIND_PHDR => {
+                let prog_idx = usize_from_u32(sec.program_segment_index);
+                let p_filesz =
+                    *sizes
+                        .get(prog_idx)
+                        .ok_or(SceError::SectionProgramIndexOutOfRange {
+                            prog_idx,
+                            e_phnum: sizes.len(),
+                        })?;
+                Some((prog_idx, p_filesz))
+            }
+            _ => None,
+        };
+        let past_bound = || match segment {
+            Some((prog_idx, p_filesz)) => SceError::SectionInflatesPastSegment {
+                index: i,
+                prog_idx,
+                p_filesz,
+            },
+            None => SceError::SectionsPastPlaintextSize {
+                index: i,
+                plaintext_size: hdr.plaintext_size,
+            },
+        };
+        let bound = segment.map_or(budget, |(_, p_filesz)| p_filesz);
+        let sec_data = expand_payload(i, &sec, stored, bound, past_bound)?;
+        // `assemble_elf_from_sections` checks each PHDR section against
+        // its segment's `p_filesz`, and names a short section as well
+        // as a long one.
+        if segment.is_none() {
+            budget = budget.checked_sub(sec_data.len()).ok_or_else(past_bound)?;
+        }
+
+        sections.push((sec, sec_data));
+    }
+
+    Ok(sections)
+}
+
+/// The decrypted metadata directory of a container: the section
+/// descriptors, the data-key table and the optional headers.
+pub(super) struct MetadataDirectory {
+    bytes: Vec<u8>,
+    keys_start: usize,
+    keys_end: usize,
+    optional_size: usize,
+}
+
+impl MetadataDirectory {
+    /// Each section descriptor, in order.
+    pub(super) fn descriptors(&self) -> impl Iterator<Item = EncryptedSectionDescriptor> + '_ {
+        self.bytes[SCE_METADATA_DIRECTORY_HEADER_SIZE..self.keys_start]
+            .as_chunks::<SCE_SECTION_DESCRIPTOR_SIZE>()
+            .0
+            .iter()
+            .map(|row| EncryptedSectionDescriptor {
+                payload_offset: read_be_u64(row, 0),
+                payload_size: read_be_u64(row, 0x08),
+                section_kind: read_be_u32(row, 0x10),
+                program_segment_index: read_be_u32(row, 0x14),
+                sha1_hashed: read_be_u32(row, 0x18),
+                sha1_slot: read_be_u32(row, 0x1C),
+                encryption_kind: read_be_u32(row, 0x20),
+                key_slot: read_be_u32(row, 0x24),
+                iv_slot: read_be_u32(row, 0x28),
+                compression_kind: read_be_u32(row, 0x2C),
+            })
+    }
+
+    /// The bytes of `N` data-key table slots from slot `slot`, or `None`
+    /// when they pass the table.
+    pub(super) fn data_keys<const N: usize>(
+        &self,
+        slot: u32,
+    ) -> Option<[[u8; SCE_DATA_KEY_SIZE]; N]> {
+        let start = usize_from_u32(slot).checked_mul(SCE_DATA_KEY_SIZE)?;
+        self.bytes[self.keys_start..self.keys_end]
+            .get(start..)?
+            .as_chunks()
+            .0
+            .first_chunk()
+            .copied()
+    }
+
+    /// The optional headers after the data-key table.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SceError::HeaderOffsetOutOfRange`] when they pass the
+    /// container's headers.
+    pub(super) fn optional_headers(&self) -> Result<&[u8], SceError> {
+        self.bytes[self.keys_end..].get(..self.optional_size).ok_or(
+            SceError::HeaderOffsetOutOfRange {
+                what: "SCE metadata optional headers",
+            },
+        )
+    }
+
+    /// The decrypted bytes of section `index`, whose descriptor is `sec`,
+    /// from its encrypted `payload`. A compressed section stays compressed.
+    pub(super) fn decrypt_payload(
+        &self,
+        index: usize,
+        sec: &EncryptedSectionDescriptor,
+        payload: &[u8],
+    ) -> Result<Vec<u8>, SceError> {
+        let mut stored = payload.to_vec();
+        match sec.encryption_kind {
+            SCE_ENC_KIND_PLAIN => {}
+            SCE_ENC_KIND_AES128_CTR => {
+                let (Some([key]), Some([iv])) =
+                    (self.data_keys(sec.key_slot), self.data_keys(sec.iv_slot))
+                else {
+                    return Err(SceError::SectionKeyIvIndexOutOfRange { index });
+                };
+                let mut cipher = Aes128Ctr::new(
+                    aes::cipher::generic_array::GenericArray::from_slice(&key),
+                    aes::cipher::generic_array::GenericArray::from_slice(&iv),
+                );
+                cipher.seek(0u64);
+                cipher.apply_keystream(&mut stored);
+            }
+            got => return Err(SceError::UnknownEncryptionKind { index, got }),
+        }
+        Ok(stored)
+    }
+}
+
+/// The payload of section `index` after the decompression that `sec`
+/// names, from its decrypted bytes `stored`. A compressed payload gives at
+/// most `bound` bytes, and `past_bound` is the refusal of more.
+pub(super) fn expand_payload(
+    index: usize,
+    sec: &EncryptedSectionDescriptor,
+    stored: Vec<u8>,
+    bound: usize,
+    past_bound: impl FnOnce() -> SceError,
+) -> Result<Vec<u8>, SceError> {
+    match sec.compression_kind {
+        SCE_COMP_KIND_NONE => Ok(stored),
+        SCE_COMP_KIND_ZLIB => inflate_bounded(&stored, bound).map_err(|refusal| match refusal {
+            InflateRefusal::PastBound => past_bound(),
+            InflateRefusal::Unallocatable => SceError::SectionOutputTooLarge { index, size: bound },
+            InflateRefusal::Stream(source) => SceError::ZlibDecompress { index, source },
+        }),
+        got => Err(SceError::UnknownCompressionKind { index, got }),
+    }
+}
+
+/// Decrypts the metadata directory of `data` with a plaintext
+/// [`super::MetadataKeyEnvelope`]. `data` holds at least the container's
+/// headers.
+pub(super) fn open_directory(
+    data: &[u8],
+    hdr: &SceContainerHeader,
+    envelope: &[u8; 0x40],
+) -> Result<MetadataDirectory, SceError> {
     let key_envelope_offset = checked_add_oob(
         usize_from_u32(hdr.metadata_offset),
         0x20,
@@ -363,19 +548,22 @@ pub(crate) fn decrypt_sections_from_envelope(
     ctr_cipher.seek(0u64);
     ctr_cipher.apply_keystream(&mut directory_buf);
 
-    if directory_buf.len() < 0x20 {
+    if directory_buf.len() < SCE_METADATA_DIRECTORY_HEADER_SIZE {
         return Err(SceError::MetadataTooSmall);
     }
     let section_count = usize_from_u32(read_be_u32(&directory_buf, 0x0C));
     let key_count = usize_from_u32(read_be_u32(&directory_buf, 0x10));
 
-    let sections_start = 0x20usize;
     let sections_bytes = checked_mul_oob(
         section_count,
         SCE_SECTION_DESCRIPTOR_SIZE,
         "SCE metadata sections",
     )?;
-    let keys_start = checked_add_oob(sections_start, sections_bytes, "SCE metadata sections")?;
+    let keys_start = checked_add_oob(
+        SCE_METADATA_DIRECTORY_HEADER_SIZE,
+        sections_bytes,
+        "SCE metadata sections",
+    )?;
     let keys_bytes = checked_mul_oob(key_count, SCE_DATA_KEY_SIZE, "SCE metadata keys")?;
     let keys_end = checked_add_oob(keys_start, keys_bytes, "SCE metadata keys")?;
 
@@ -386,134 +574,12 @@ pub(crate) fn decrypt_sections_from_envelope(
         });
     }
 
-    let descriptors = &directory_buf[sections_start..keys_start];
-    let data_keys = &directory_buf[keys_start..keys_end];
-
-    // A declared size past the host `usize` bounds nothing the host
-    // could allocate, so the budget saturates at the host limit.
-    let mut budget = usize_from_header(hdr.plaintext_size).unwrap_or(usize::MAX);
-    let mut sections: Vec<(EncryptedSectionDescriptor, Vec<u8>)> = Vec::new();
-
-    for (i, row) in descriptors
-        .as_chunks::<SCE_SECTION_DESCRIPTOR_SIZE>()
-        .0
-        .iter()
-        .enumerate()
-    {
-        let sec = EncryptedSectionDescriptor {
-            payload_offset: read_be_u64(row, 0),
-            payload_size: read_be_u64(row, 0x08),
-            section_kind: read_be_u32(row, 0x10),
-            program_segment_index: read_be_u32(row, 0x14),
-            sha1_hashed: read_be_u32(row, 0x18),
-            sha1_slot: read_be_u32(row, 0x1C),
-            encryption_kind: read_be_u32(row, 0x20),
-            key_slot: read_be_u32(row, 0x24),
-            iv_slot: read_be_u32(row, 0x28),
-            compression_kind: read_be_u32(row, 0x2C),
-        };
-
-        let Some(payload) = usize_from_header(sec.payload_offset)
-            .zip(usize_from_header(sec.payload_size))
-            .and_then(|(start, len)| data.get(start..)?.get(..len))
-        else {
-            return Err(SceError::SectionPastFile { index: i });
-        };
-        let mut sec_data = payload.to_vec();
-
-        match sec.encryption_kind {
-            SCE_ENC_KIND_PLAIN => {}
-            SCE_ENC_KIND_AES128_CTR => {
-                let (Some(sec_key), Some(sec_iv)) = (
-                    data_key(data_keys, sec.key_slot),
-                    data_key(data_keys, sec.iv_slot),
-                ) else {
-                    return Err(SceError::SectionKeyIvIndexOutOfRange { index: i });
-                };
-
-                let mut sec_cipher = Aes128Ctr::new(
-                    aes::cipher::generic_array::GenericArray::from_slice(&sec_key),
-                    aes::cipher::generic_array::GenericArray::from_slice(&sec_iv),
-                );
-                sec_cipher.seek(0u64);
-                sec_cipher.apply_keystream(&mut sec_data);
-            }
-            other => {
-                return Err(SceError::UnknownEncryptionKind {
-                    index: i,
-                    got: other,
-                });
-            }
-        }
-
-        let segment = match segment_file_sizes {
-            Some(sizes) if sec.section_kind == SCE_SECTION_KIND_PHDR => {
-                let prog_idx = usize_from_u32(sec.program_segment_index);
-                let p_filesz =
-                    *sizes
-                        .get(prog_idx)
-                        .ok_or(SceError::SectionProgramIndexOutOfRange {
-                            prog_idx,
-                            e_phnum: sizes.len(),
-                        })?;
-                Some((prog_idx, p_filesz))
-            }
-            _ => None,
-        };
-        let past_bound = || match segment {
-            Some((prog_idx, p_filesz)) => SceError::SectionInflatesPastSegment {
-                index: i,
-                prog_idx,
-                p_filesz,
-            },
-            None => SceError::SectionsPastPlaintextSize {
-                index: i,
-                plaintext_size: hdr.plaintext_size,
-            },
-        };
-        let bound = segment.map_or(budget, |(_, p_filesz)| p_filesz);
-
-        match sec.compression_kind {
-            SCE_COMP_KIND_NONE => {}
-            SCE_COMP_KIND_ZLIB => {
-                sec_data = inflate_bounded(&sec_data, bound).map_err(|refusal| match refusal {
-                    InflateRefusal::PastBound => past_bound(),
-                    InflateRefusal::Unallocatable => SceError::SectionOutputTooLarge {
-                        index: i,
-                        size: bound,
-                    },
-                    InflateRefusal::Stream(source) => SceError::ZlibDecompress { index: i, source },
-                })?;
-            }
-            other => {
-                return Err(SceError::UnknownCompressionKind {
-                    index: i,
-                    got: other,
-                });
-            }
-        }
-        // `assemble_elf_from_sections` checks each PHDR section against
-        // its segment's `p_filesz`, and names a short section as well
-        // as a long one.
-        if segment.is_none() {
-            budget = budget.checked_sub(sec_data.len()).ok_or_else(past_bound)?;
-        }
-
-        sections.push((sec, sec_data));
-    }
-
-    Ok(sections)
-}
-
-/// The 16 bytes of data-key table slot `slot`, or `None` when the slot
-/// is past the table.
-fn data_key(table: &[u8], slot: u32) -> Option<[u8; SCE_DATA_KEY_SIZE]> {
-    let start = usize_from_u32(slot).checked_mul(SCE_DATA_KEY_SIZE)?;
-    table
-        .get(start..)?
-        .get(..SCE_DATA_KEY_SIZE)?
-        .try_into()
-        .ok()
+    Ok(MetadataDirectory {
+        optional_size: usize_from_u32(read_be_u32(&directory_buf, 0x14)),
+        bytes: directory_buf,
+        keys_start,
+        keys_end,
+    })
 }
 
 /// Why [`inflate_bounded`] produced no output.

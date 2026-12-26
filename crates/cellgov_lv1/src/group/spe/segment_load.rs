@@ -27,8 +27,7 @@ use crate::request::HypercallRequest;
 /// No source gives the time on the console. CellGov declares this value. It
 /// is longer than the kernel's own work between the start of a step and its
 /// wait, so the kernel waits when the event comes. It does not depend on
-/// the size of the block, because a rate would be a second value with no
-/// source.
+/// the size of the block.
 pub(crate) const STEP_TIME: GuestTicks = GuestTicks::new(usec_to_ticks(100));
 
 /// Guest bytes whose debug form gives their number alone.

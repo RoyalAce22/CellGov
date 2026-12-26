@@ -7,6 +7,8 @@ mod decrypt;
 mod elf;
 mod error;
 mod raw;
+#[cfg(feature = "decrypt")]
+mod segment;
 mod trace;
 
 #[cfg(feature = "decrypt")]
@@ -19,6 +21,43 @@ pub use raw::{
     ProgramIdentification, SceContainerHeader,
 };
 pub use trace::{section_trace_enabled, ENV_FW_DEBUG};
+
+#[cfg(feature = "decrypt")]
+pub use segment::{decrypt_self_segment, self_segment_capability};
+
+/// Whether this build can decrypt. Without the `decrypt` feature,
+/// [`self_segment_capability`] and [`decrypt_self_segment`] return
+/// [`SceError::DecryptFeatureDisabled`] for each SELF.
+pub const CAN_DECRYPT: bool = cfg!(feature = "decrypt");
+
+/// Refuses each SELF, because this build has no `decrypt` feature.
+///
+/// # Errors
+///
+/// Returns [`SceError::DecryptFeatureDisabled`].
+#[cfg(not(feature = "decrypt"))]
+pub fn self_segment_capability(
+    _headers: &[u8],
+    _segment: u16,
+    _keys: &crate::keys::KeyVault,
+) -> Result<Option<[u8; cellgov_ps3_abi::format::sce::SCE_CAPABILITY_SIZE]>, SceError> {
+    Err(SceError::DecryptFeatureDisabled)
+}
+
+/// Refuses each SELF, because this build has no `decrypt` feature.
+///
+/// # Errors
+///
+/// Returns [`SceError::DecryptFeatureDisabled`].
+#[cfg(not(feature = "decrypt"))]
+pub fn decrypt_self_segment(
+    _headers: &[u8],
+    _segment: u16,
+    _data: &[u8],
+    _keys: &crate::keys::KeyVault,
+) -> Result<Vec<u8>, SceError> {
+    Err(SceError::DecryptFeatureDisabled)
+}
 
 #[cfg(all(test, feature = "decrypt"))]
 pub(crate) use decrypt::decrypt_envelope;
@@ -37,6 +76,10 @@ mod tests;
 #[cfg(all(test, feature = "decrypt"))]
 #[path = "tests/inflate_bound_tests.rs"]
 mod inflate_bound_tests;
+
+#[cfg(all(test, feature = "decrypt"))]
+#[path = "tests/segment_tests.rs"]
+mod segment_tests;
 
 #[cfg(test)]
 #[path = "tests/program_identification_tests.rs"]

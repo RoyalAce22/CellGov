@@ -99,7 +99,7 @@ pub(crate) fn search(
 /// A service that inverts each byte, or refuses.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Inverts {
-    pub(crate) record: Option<[u8; 64]>,
+    pub(crate) capability: Option<[u8; 32]>,
     pub(crate) refuses_start: Option<SegmentRefusal>,
     pub(crate) refuses_data: Option<SegmentRefusal>,
     /// Accepts another header than [`header`].
@@ -108,14 +108,15 @@ pub(crate) struct Inverts {
 
 impl SegmentService for Inverts {
     fn identity(&self) -> [u8; 32] {
-        [self.record.map_or(0, |record| record[0]); 32]
+        [self.capability.map_or(0, |capability| capability[0]); 32]
     }
 
     fn start(&self, request: &SegmentRequest) -> Result<SegmentStart, SegmentRefusal> {
         assert!(self.any_header || request.header() == header());
         assert_eq!(request.segment(), 3);
-        let record = self.record;
-        self.refuses_start.map_or(Ok(SegmentStart { record }), Err)
+        let capability = self.capability;
+        self.refuses_start
+            .map_or(Ok(SegmentStart { capability }), Err)
     }
 
     fn plain_bytes(&self, _: &SegmentRequest, data: &[u8]) -> Result<Vec<u8>, SegmentRefusal> {

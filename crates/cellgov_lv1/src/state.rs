@@ -1,6 +1,10 @@
 //! The hypervisor's state: the state of each hypercall group, and its
-//! own records of the witnesses of numbers with no handler, the guest
-//! TTY sink, the repository reads and the refusal that stopped the run.
+//! own records of:
+//! - the witnesses of numbers with no handler;
+//! - the guest TTY sink;
+//! - the repository reads;
+//! - the refused program segment requests;
+//! - the refusal that stopped the run.
 
 use std::collections::BTreeMap;
 
@@ -128,10 +132,10 @@ impl Hypervisor {
         service.map(|service| service.identity())
     }
 
-    /// Each program segment request that the service refused, in order.
+    /// Each program segment request that ended with a failed authentication
+    /// for the guest, in order.
     ///
-    /// The guest got the value of a failed authentication for each. This
-    /// record is for the report of the run, and no state hash covers it.
+    /// This record is for the report of the run, and no state hash covers it.
     pub fn refused_segments(&self) -> &[crate::RefusedSegment] {
         &self.refused_segments
     }

@@ -56,6 +56,10 @@ fn status(r3: u64) -> HypercallDisposition {
 
 /// Hypercall 66 for the class r4 of the SPE r3, with r4 to r10 cleared.
 ///
+/// The handler first gives the call to [`super::segment_interrupt::clear`],
+/// which answers an SPE that runs a segment request and clears bits of its
+/// status.
+///
 /// The answers, in lv1's order:
 /// - r4 is above 2: [`CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3`]. lv1 does not
 ///   read r3 on this path.

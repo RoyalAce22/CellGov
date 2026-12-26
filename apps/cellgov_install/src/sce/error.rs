@@ -182,10 +182,11 @@ pub enum SceError {
         /// Raw `compression_kind` value read from the section descriptor.
         got: u32,
     },
-    /// Section's program_segment_index >= e_phnum.
-    #[error("SCE: section program_segment_index {prog_idx} >= e_phnum {e_phnum}")]
+    /// The program segment index of a section, or of a request, is not below
+    /// e_phnum.
+    #[error("SCE: program segment index {prog_idx} >= e_phnum {e_phnum}")]
     SectionProgramIndexOutOfRange {
-        /// `program_segment_index` claimed by the section descriptor.
+        /// The index that the section descriptor or the request gives.
         prog_idx: usize,
         /// ELF program-header count read from the inner ELF.
         e_phnum: usize,
@@ -265,6 +266,49 @@ pub enum SceError {
     DebugSelfUnsupported {
         /// Raw `revision_flags` field from the SCE container header.
         revision_flags: u16,
+    },
+    /// The program identification header names a program type that is not
+    /// the type of an application.
+    #[error("SCE: SELF has program type {program_type}, not the type of an application")]
+    NotAnApplication {
+        /// The program type.
+        program_type: u32,
+    },
+    /// The metadata does not hold exactly one section for the segment.
+    #[error("SCE: the metadata does not hold one section for program segment {segment}")]
+    SegmentSections {
+        /// The index of the program segment.
+        segment: u16,
+    },
+    /// The encrypted bytes of a segment have another size than the
+    /// metadata gives.
+    #[error("SCE: program segment {segment} has {got} encrypted bytes, and its metadata gives {expected}")]
+    SegmentPayloadSize {
+        /// The index of the program segment.
+        segment: u16,
+        /// The number of encrypted bytes.
+        got: usize,
+        /// The number that the metadata gives.
+        expected: u64,
+    },
+    /// The metadata gives no digest for the segment.
+    #[error("SCE: the metadata gives no digest for program segment {segment}")]
+    SegmentNotHashed {
+        /// The index of the program segment.
+        segment: u16,
+    },
+    /// The metadata puts the segment's digest, or the digest's key, past the
+    /// data-key table.
+    #[error("SCE: the digest slots of program segment {segment} pass the data-key table")]
+    SegmentDigestSlotOutOfRange {
+        /// The index of the program segment.
+        segment: u16,
+    },
+    /// The segment does not match the digest in the metadata.
+    #[error("SCE: program segment {segment} does not match its digest")]
+    SegmentDigest {
+        /// The index of the program segment.
+        segment: u16,
     },
     /// SCE-wrapped input in a build compiled without the `decrypt` feature.
     #[error("SCE: the image is SCE-wrapped, and this build was compiled without the `decrypt` cargo feature; supply a plaintext ELF or rebuild with `--features decrypt`")]

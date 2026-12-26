@@ -9,6 +9,7 @@ mod acquire;
 mod device_mmio;
 mod from_entry;
 mod map;
+mod segment_service;
 mod spe_area;
 mod spe_translation;
 
@@ -22,6 +23,10 @@ pub use from_entry::{
     KernelRun, KernelRunError, KernelRunStop, RECENT_PCS,
 };
 pub use map::{KernelImage, KernelMapError};
+pub use segment_service::{
+    run_kernel_with_services, KernelServices, SegmentServiceUnavailable, SelfSegmentService,
+    ServedKernelRun,
+};
 pub use spe_area::{SpeAreaAccess, SpeAreaCause};
 
 #[cfg(test)]

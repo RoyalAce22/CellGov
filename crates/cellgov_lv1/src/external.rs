@@ -226,7 +226,7 @@ pub(crate) fn wake_returns(
 struct ReturnTest<'a> {
     /// The interrupt state after the answer's changes.
     after: InterruptGroupState,
-    /// The threads that were paused before those changes.
+    /// The threads that a `pause` held before those changes.
     paused: &'a PausedThreadState,
     /// The logical PPE id of the partition.
     ppe_id: u64,
@@ -239,12 +239,15 @@ struct ReturnTest<'a> {
 }
 
 /// Whether the return from `pause` of the woken thread `thread` writes
-/// DEC = 0, as it does for a decrementer that became negative by the wake;
-/// see [`PausedThread::decrementer_expired`]. lv1 wakes the thread and then
-/// sends it an interprocessor interrupt, whose entry tests the decrementer
-/// again, so a decrementer that becomes negative at the wake counts.
+/// DEC = 0.
 ///
-/// `paused` holds the threads that were paused before the wake. A thread
+/// It does so for a decrementer that became negative by the wake; see
+/// [`PausedThread::decrementer_expired`]. lv1 wakes the thread, then sends it
+/// an interprocessor interrupt. The entry of that interrupt tests the
+/// decrementer again, so a decrementer that becomes negative at the wake
+/// counts.
+///
+/// `paused` holds the threads that a `pause` held before the wake. A thread
 /// with no slot in `running` keeps its decrementer.
 ///
 /// [`PausedThread::decrementer_expired`]: crate::group::interrupt::pause::PausedThread::decrementer_expired

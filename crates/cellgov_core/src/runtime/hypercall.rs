@@ -228,8 +228,9 @@ impl Runtime {
     /// An interrupt delivery replaces the queued r11 and r12 values.
     /// If [`ThreadResume::cr0`] gives a value, it replaces the queued CR0.
     /// A resume that clears DEC writes zero at the later of the runtime's
-    /// time and the unit's clock, and at the runtime's time base. For a plug
-    /// wake, [`running_threads`] gave that time base.
+    /// time and the unit's clock, with the runtime's time base as a lower
+    /// bound. For a plug wake, the expiry test reads the same time base from
+    /// [`running_threads`].
     pub(in crate::runtime) fn resume_paused_thread(&mut self, resume: &ThreadResume) {
         let Some(unit) = self.unit_of_thread(resume.thread) else {
             self.lv2_host.log_invariant_break(
@@ -425,7 +426,7 @@ impl Runtime {
     /// A return whose CTR CellGov does not know leaves the caller's CTR.
     /// CellGov then does not know either whether lv1 writes DEC = 0 for a
     /// negative decrementer, and the caller keeps its decrementer.
-    /// The runtime records it at the site
+    /// The runtime records the unknown CTR at the site
     /// `dispatch.hypervisor_return_ctr_unknown` and does not stop the run.
     ///
     /// # Panics
@@ -689,7 +690,7 @@ pub(in crate::runtime) fn running_threads(
             pc,
             msr,
             decrementer: regs.dec,
-            // Each step publishes the time base its unit read, so the
+            // Each step publishes the time base that its unit read, so the
             // thread's own last read is not past the run's time base.
             time_base: PPU_TIME_BASE_ORIGIN
                 .wrapping_add(ticks_to_tb(at.raw()))

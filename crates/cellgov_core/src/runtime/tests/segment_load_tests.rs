@@ -43,7 +43,6 @@ const PLAIN: u8 = !ENCRYPTED;
 
 const REQUEST_SC: u64 = 0x8000_0000_0004_EED8;
 
-/// Inverts each byte.
 #[derive(Debug)]
 struct Inverts;
 

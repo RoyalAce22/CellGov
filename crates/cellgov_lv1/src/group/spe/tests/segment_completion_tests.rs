@@ -116,14 +116,16 @@ fn a_step_writes_the_entry_bits_then_the_spes_bytes_then_lv1s() {
 }
 
 #[test]
-fn a_record_of_the_service_reaches_the_guest_at_the_start() {
-    let record = std::array::from_fn(|index| index as u8);
+fn a_capability_of_the_service_reaches_the_first_half_of_the_record_at_the_start() {
+    let capability = std::array::from_fn(|index| index as u8 + 1);
     let mut world = World::started(Inverts {
-        record: Some(record),
+        capability: Some(capability),
         ..Inverts::default()
     });
+    world.store(RECORD, &[0xEE; 64]);
     world.step().expect("the start");
-    assert_eq!(world.load(RECORD, 64), record);
+    let expected = [&capability[..], &[0xEE; 32]].concat();
+    assert_eq!(world.load(RECORD, 64), expected);
 }
 
 #[test]
@@ -191,7 +193,7 @@ fn an_end_that_the_notifier_does_not_take_gives_no_event() {
         let answer = world.step().expect("the last block");
         assert!(answer.resumed.is_empty(), "{row}");
         assert!(!world.pending(PORT), "{row}");
-        // The shadow page tells the end all the same.
+        // The shadow page still tells the end.
         assert_eq!(ended(&world), [4, 0x0006_0002, 0, 0], "{row}");
         assert!(world.hv.groups().spe().segments().loads().is_empty());
     }

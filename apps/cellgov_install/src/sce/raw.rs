@@ -88,9 +88,10 @@ pub struct EncryptedSectionDescriptor {
     pub section_kind: u32,
     /// Offset 0x14: index into the ELF program-header table for `PHDR`-kind sections.
     pub program_segment_index: u32,
-    /// Offset 0x18: non-zero if this section's payload has a SHA-1 entry in the hash table.
+    /// Offset 0x18: digest kind; `SCE_SECTION_HASH_HMAC_SHA1 == 2` for an HMAC-SHA1 digest.
     pub sha1_hashed: u32,
-    /// Offset 0x1C: index into the SHA-1 hash table when `sha1_hashed != 0`.
+    /// Offset 0x1C: index into the data-keys table for the digest and its key,
+    /// when `sha1_hashed` is 2.
     pub sha1_slot: u32,
     /// Offset 0x20: encryption kind; 1=plain, 3=AES-128-CTR.
     pub encryption_kind: u32,
@@ -293,22 +294,40 @@ pub(crate) fn find_supplemental_body(data: &[u8], kind: u32) -> Result<Option<&[
     if supplemental_size == 0 {
         return Ok(None);
     }
-    let Some(mut chain) = usize_from_header(read_be_u64(data, 0x58))
+    let Some(chain) = usize_from_header(read_be_u64(data, 0x58))
         .zip(usize_from_header(supplemental_size))
         .and_then(|(offset, size)| data.get(offset..)?.get(..size))
     else {
         return Err(chain_out_of_range);
     };
+    find_record(
+        chain,
+        kind,
+        "SELF supplemental header record",
+        "SELF supplemental header record body",
+    )
+}
 
+/// The body of the first record of `kind` in `chain`, or `None` when the
+/// chain holds no such record.
+///
+/// Each record starts with a header of 0x10 bytes, which holds the kind at
+/// +0 and the size of the record at +4. The supplemental headers and the
+/// optional headers of the metadata have this form. `record` and
+/// `body_name` name the parts in a refusal.
+pub(super) fn find_record<'a>(
+    mut chain: &'a [u8],
+    kind: u32,
+    record: &'static str,
+    body_name: &'static str,
+) -> Result<Option<&'a [u8]>, SceError> {
     while let Some((record_header, after_header)) = chain.split_first_chunk::<0x10>() {
         let record_kind = read_be_u32(record_header, 0);
         let body = usize_from_u32(read_be_u32(record_header, 4))
             .checked_sub(0x10)
             .and_then(|body_len| after_header.get(..body_len));
         let Some(body) = body else {
-            return Err(SceError::HeaderOffsetOutOfRange {
-                what: "SELF supplemental header record body",
-            });
+            return Err(SceError::HeaderOffsetOutOfRange { what: body_name });
         };
         if record_kind == kind {
             return Ok(Some(body));
@@ -316,9 +335,7 @@ pub(crate) fn find_supplemental_body(data: &[u8], kind: u32) -> Result<Option<&[
         chain = &after_header[body.len()..];
     }
     if !chain.is_empty() {
-        return Err(SceError::HeaderOffsetOutOfRange {
-            what: "SELF supplemental header record",
-        });
+        return Err(SceError::HeaderOffsetOutOfRange { what: record });
     }
     Ok(None)
 }

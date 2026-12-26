@@ -4,9 +4,9 @@
 //! The kernel takes one event after the call and one after each block. The
 //! SPE program runs on after the start and after each block but the last,
 //! so it gives those events through the outbound interrupt mailbox. After
-//! the last block and after a refusal the program has ended, and lv1 gives
-//! the event through the transition notifier. The stop code of the end is
-//! then the value of the event.
+//! the last block and after a refusal, the program ends, and lv1 gives the
+//! event through the transition notifier. The stop code of the end is then
+//! the value of the event.
 //!
 //! No source tells whether the console's program also writes its mailbox
 //! before it ends. CellGov declares that it does not, so each wait of the
@@ -58,8 +58,8 @@ use crate::return_path::SavedMsrs;
 pub(super) const MAILBOX_CLASS: usize = CLASS_APPLICATION as usize;
 
 /// The offset in a type 1 SPE's shadow page of lv1's copy of the class 2
-/// interrupt status. The shadow page has the offset of the register in the
-/// privilege 1 area.
+/// interrupt status. The copy has the same offset in the shadow page as the
+/// register has in the privilege 1 area.
 pub(super) const MAILBOX_STATUS_COPY: u64 = INT_STAT_OFFSETS[MAILBOX_CLASS];
 
 /// The most encrypted bytes that a request can give, and the most plain
@@ -127,16 +127,29 @@ struct Work {
 
 impl Work {
     /// The end of a request that the service refuses for `reason`.
-    fn refused(load: &SegmentLoad, request: &SegmentRequest, reason: SegmentRefusal) -> Self {
-        Self {
-            writes: Vec::new(),
-            change: None,
-            report: Report::End(SEGMENT_EVENT_REFUSED),
-            refused: Some(RefusedSegment {
-                spe: load.request().spe,
-                segment: request.segment(),
-                reason,
+    ///
+    /// # Errors
+    ///
+    /// Returns the case for a reason that is a limit of the service or of the
+    /// host. The guest then gets no value.
+    fn refused(
+        load: &SegmentLoad,
+        request: &SegmentRequest,
+        reason: SegmentRefusal,
+    ) -> Result<Self, UnmodelledError> {
+        match reason {
+            SegmentRefusal::NoKey | SegmentRefusal::Damaged { .. } => Ok(Self {
+                writes: Vec::new(),
+                change: None,
+                report: Report::End(SEGMENT_EVENT_REFUSED),
+                refused: Some(RefusedSegment {
+                    spe: load.request().spe,
+                    segment: request.segment(),
+                    reason,
+                }),
             }),
+            SegmentRefusal::Unsupported { what } => Err(UnmodelledError::new(what)),
+            SegmentRefusal::NoHostMemory => Err(NO_HOST_MEMORY),
         }
     }
 }
@@ -164,6 +177,9 @@ const NO_LENGTH: UnmodelledError = UnmodelledError::new(
 const OTHER_LENGTH: UnmodelledError = UnmodelledError::new(
     "a program segment whose service gives another number of plain bytes than the program header",
 );
+
+const NO_HOST_MEMORY: UnmodelledError =
+    UnmodelledError::new("a program segment whose plain bytes the host has no memory for");
 
 const NOT_OPEN: UnmodelledError =
     UnmodelledError::new("a block of a program segment request that the SPE did not open");
@@ -235,11 +251,14 @@ fn next_link(load: &SegmentLoad, request: &SegmentRequest) -> Result<u64, Unmode
 /// The start of a request: the SPE reads the parameter block and the header,
 /// and the service accepts or refuses the request.
 ///
-/// The parameter block also names a doubleword, by its address at +112. No
-/// source tells what the console's program writes there. CellGov declares
-/// that it stays 0, as the kernel set it.
+/// The parameter block also names a doubleword, by its address at +112. The
+/// console's program can set its bit 63, and the kernel then checks a footer
+/// of the SELF. The kernel's code does not tell for which SELF the program
+/// sets the bit. CellGov declares that the doubleword stays 0, as the kernel
+/// set it, so the kernel checks no footer.
 ///
-/// Facts: `lv1.spe.self_request_block_112`.
+/// Facts: `lv1.spe.self_request_block_112`, `lv1.spe.self_request_footer_bit_blocks`,
+/// `lv1.spe.self_request_footer_bit_check`, `lv1.spe.self_request_footer_bit_header`.
 fn open(
     load: &SegmentLoad,
     service: &dyn SegmentService,
@@ -257,15 +276,15 @@ fn open(
     let request = SegmentRequest::new(parameters, spe.read(header, size)?);
     let start = match service.start(&request) {
         Ok(start) => start,
-        Err(reason) => return Ok(Work::refused(load, &request, reason)),
+        Err(reason) => return Work::refused(load, &request, reason),
     };
     // The service sees a damaged header first, and its reason reaches the
     // guest.
     if request.plain_len().is_none_or(|len| len > DATA_BYTES_MAX) {
         return Err(NO_LENGTH);
     }
-    let writes = match start.record {
-        Some(record) => spe.write(request.record(), &record)?,
+    let writes = match start.capability {
+        Some(capability) => spe.write(request.record(), &capability)?,
         None => Vec::new(),
     };
     Ok(Work {
@@ -283,8 +302,8 @@ fn open(
 /// lands the plain bytes of the segment.
 ///
 /// No source tells when the console's program writes the plain bytes.
-/// CellGov declares the last block for all of them, so no byte lands before
-/// the service checked the whole segment.
+/// CellGov declares that the last block writes all of them, so no byte
+/// lands before the service checked the whole segment.
 fn block(
     load: &SegmentLoad,
     at: u64,
@@ -318,7 +337,7 @@ fn block(
     let all = [&load.data.0[..], &data].concat();
     let plain = match service.plain_bytes(request, &all) {
         Ok(plain) => plain,
-        Err(reason) => return Ok(Work::refused(load, request, reason)),
+        Err(reason) => return Work::refused(load, request, reason),
     };
     if request.plain_len() != Some(plain.len() as u64) {
         return Err(OTHER_LENGTH);
@@ -427,7 +446,7 @@ fn reaches_bitmap(groups: &GroupStates, writes: &[RealWrite]) -> bool {
 ///
 /// The writes come in this order:
 /// 1. R and C of the page table entries that the SPE used;
-/// 2. what the SPE writes: the control record or the plain bytes, and then
+/// 2. what the SPE writes: the capability or the plain bytes, and then
 ///    the status of the command;
 /// 3. what lv1 writes: the shadow page, and then the plug's bit.
 ///
@@ -437,11 +456,17 @@ fn reaches_bitmap(groups: &GroupStates, writes: &[RealWrite]) -> bool {
 /// hypercall 99, in these cases:
 /// - the run has no service or no page table search;
 /// - the run time limit of the SPE is over;
-/// - an access of the SPE finds no page, or a byte with no value, or reaches
-///   the area of a physical SPU;
+/// - the hypervisor holds no page table for the SPE's address space, or the
+///   space names fewer than two large page sizes;
+/// - an access of the SPE finds no page, a byte with no value or no writable
+///   storage, or reaches the area of a physical SPU;
+/// - a field of the request passes the end of the address space;
+/// - no storage holds the SPE's shadow page;
 /// - the header's size or the number of encrypted bytes is out of range;
 /// - the header gives no number of plain bytes, or one out of range, or the
 ///   service gives another number;
+/// - the service does not serve a program of this form, or the host has no
+///   memory for the plain bytes;
 /// - the partition did not read the mailbox word of the event before, or did
 ///   not clear its interrupt;
 /// - the SPE writes an interrupt state bitmap;
@@ -449,7 +474,8 @@ fn reaches_bitmap(groups: &GroupStates, writes: &[RealWrite]) -> bool {
 ///   that the model does not cover;
 /// - a register file of the memory cannot settle the writes.
 ///
-/// A refusal of the service is no error: the guest gets its value.
+/// [`SegmentRefusal::NoKey`] and [`SegmentRefusal::Damaged`] are no error: the
+/// guest gets the value of a refused request.
 pub(crate) fn step_entry(
     event: &SegmentEvent,
     load: &SegmentLoad,
@@ -621,9 +647,12 @@ fn finish(
 /// # Errors
 ///
 /// Returns a [`HypercallRefusal::UnmodelledInput`] that names the request's
-/// hypercall 99, when one of these reads finds no page or no value, or
-/// reaches the area of a physical SPU. The run time limit of an SPE that is
-/// over at `tick` is a refusal too.
+/// hypercall 99, in these cases:
+/// - the run time limit of an SPE is over at `tick`;
+/// - an SPE waits for a command, and the run has no page table search, or
+///   the hypervisor holds no usable page table for the SPE;
+/// - one of these reads finds no page or no value, reaches the area of a
+///   physical SPU, or passes the end of the address space.
 pub(crate) fn found_commands(
     tick: GuestTicks,
     config: &SegmentConfig,

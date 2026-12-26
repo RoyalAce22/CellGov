@@ -11,6 +11,14 @@ fn write_payload_basic() {
 }
 
 #[test]
+fn the_debug_form_of_a_payload_gives_its_length_and_no_byte() {
+    for len in [0, INLINE_CAP, INLINE_CAP + 1] {
+        let payload = WritePayload::new(vec![0xA5; len]);
+        assert_eq!(format!("{payload:?}"), format!("WritePayload({len} bytes)"));
+    }
+}
+
+#[test]
 fn write_payload_empty_is_legal() {
     let p = WritePayload::new(vec![]);
     assert!(p.is_empty());

@@ -41,9 +41,10 @@ macro_rules! call {
 
 /// The rows of the hypercall groups' calls, ascending by number.
 ///
-/// A `Linux` row is the `LV1_CALL` row of Linux `lv1call.h`. The row of
-/// 138 is the `undocumented_function_138` row of the OtherOS++ copy, with
-/// CellGov's name from the handler.
+/// A `Linux` row is the `LV1_CALL` row of Linux `lv1call.h`. The rows of 99,
+/// 138 and 167 are `undocumented_function` rows of the OtherOS++ copy. The
+/// alias of 99 is psdevwiki's name. CellGov named 138 and 167 from their
+/// handlers.
 #[rustfmt::skip]
 const CALLS: &[CallRow] = &[
     call!(ALLOCATE_MEMORY, 0, "allocate_memory", 4, 2, Linux),

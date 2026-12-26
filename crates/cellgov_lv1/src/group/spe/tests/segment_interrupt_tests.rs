@@ -18,7 +18,7 @@ const OUTLET_PLUG: [u64; 3] = [1, 1, 9];
 
 #[test]
 fn an_end_of_interrupt_raises_the_outlet_again_until_the_status_is_clear() {
-    // The node tests the kept status against the mask
+    // The outlet's node tests the kept status against the mask
     // [OFW-4.93 lv1 a:0x319860-0x319884] [OFW-4.93 lv1 a:0x3198BC-0x3198D0].
     let mut world = World::started(Inverts::default());
     world.step().expect("the start");

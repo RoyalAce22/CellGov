@@ -125,9 +125,9 @@ fn node_raise(group: &SpeState, firmware: &str, outlet: u64) -> Option<bool> {
 /// The answer of hypercall 30 for the object `id` on the plug `plug` of the
 /// thread `key`, or `None` when `id` is not an outlet of a type 1 SPE.
 ///
-/// The outlet gets the pending check, the cleared event and the cleared bit
-/// of each other object. It then gets another event while the status of its
-/// class holds a bit of the class's mask.
+/// As for each other object, the call checks that the outlet is pending,
+/// clears its event and clears its bit. The outlet then gets another event
+/// while the status of its class holds a bit of the class's mask.
 pub(crate) fn end_of_interrupt(
     request: &HypercallRequest,
     firmware: &str,

@@ -1,6 +1,7 @@
 //! Address translation for a thread with supervisor registers: real
 //! addressing mode, the SLB the kernel writes, and the hashed page table
 //! the hypervisor keeps, with a cache of the translations made.
+//! [`translate_spe_address`] uses the same page table search for an SPE.
 //!
 //! A thread with no supervisor registers does not translate: its
 //! effective addresses are the guest memory's addresses.

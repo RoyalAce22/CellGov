@@ -44,8 +44,9 @@ fn a_high_line_sets_the_pending_byte_raises_the_plug_bit_and_wakes_the_paused_th
     // A return that writes DEC = 0 leaves GT in CR0
     // [OFW-4.93 lv1 a:0x102C-0x107C].
     //
-    // The decrementer interrupt that lv1 took in the pause counts, also when
-    // the decrementer reads positive again at the wake, 2^31 ticks later
+    // The return writes DEC = 0 for the decrementer interrupt that lv1 took in
+    // the pause. It does so also when the decrementer reads positive again at
+    // the wake, 2^31 time base counts after the expiry
     // [OFW-4.93 lv1 a:0x2C632C-0x2C637C].
     let gt = Some(crate::Compare::Greater);
     let wake: u64 = 0x9000_0000;

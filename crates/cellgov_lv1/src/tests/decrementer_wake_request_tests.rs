@@ -8,10 +8,10 @@ use crate::group::spe::{SpeChange, SpeRequest};
 fn a_wait_for_a_request_is_refused_only_when_no_paused_thread_takes_an_interrupt() {
     // The raise left the bit in thread 1's shadow while its mask was 0, and a
     // store then set the mask. The return of thread 1's own decrementer wake
-    // delivers the interrupt [OFW-4.93 lv1 a:0x0FC4-0x101C], so the wake of
-    // either thread goes on. A thread 1 in a pause that its decrementer does
-    // not end makes no such return, so its bit does not let the wake of thread
-    // 0 go on.
+    // delivers the interrupt [OFW-4.93 lv1 a:0x0FC4-0x101C], so CellGov
+    // refuses the wake of neither thread. A thread 1 in a pause that its
+    // decrementer does not end makes no such return, so CellGov refuses the
+    // wake of thread 0 despite that bit.
     let resume = |thread, external| {
         Ok(Some(ThreadResume {
             thread,

@@ -48,6 +48,10 @@ pub const SEGMENT_PARAMETER_RECORD: usize = 40;
 /// `lv1.spe.self_request_record_fill`.
 pub const SEGMENT_RECORD_BYTES: usize = 64;
 
+/// The bytes of the first half of the control record, for the capability
+/// that the encrypted metadata of the SELF holds.
+pub const SEGMENT_RECORD_CAPABILITY_BYTES: usize = SEGMENT_RECORD_BYTES / 2;
+
 /// The largest SELF header that the kernel gives.
 ///
 /// Facts: `lv1.spe.self_request_header_checks`.

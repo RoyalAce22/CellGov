@@ -54,8 +54,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 
 /// Hypercall 54: destroys the SPE r3, with r4 to r10 cleared.
 ///
-/// For a type 0 or type 1 SPE that the hypervisor holds, r3 gets 0. The
-/// answer carries these changes:
+/// For a type 0 or type 1 SPE that the hypervisor holds and that runs no
+/// request, r3 gets 0. The answer carries these changes:
 /// - for an enabled SPE, a status doubleword of 0 in its shadow page;
 /// - the clear of V in each valid page table entry that maps the shadow
 ///   page or an enabled SPE's area (see [`unmap_reals`]);

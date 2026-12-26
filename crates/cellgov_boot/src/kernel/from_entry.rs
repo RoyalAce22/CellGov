@@ -409,8 +409,13 @@ pub(super) fn start_kernel(
 
 /// Runs `threads` in `rt` until the run stops.
 pub(super) fn run_started_kernel(mut rt: Runtime, firmware: &str, threads: Threads) -> KernelRun {
+    run_kernel_in(&mut rt, firmware, threads)
+}
+
+/// The run of [`run_started_kernel`] in a runtime that the caller keeps.
+pub(super) fn run_kernel_in(rt: &mut Runtime, firmware: &str, threads: Threads) -> KernelRun {
     let mut trails = [KernelTrail::default(), KernelTrail::default()];
-    let stop = drive(&mut rt, firmware, threads, &mut trails);
+    let stop = drive(rt, firmware, threads, &mut trails);
     let hypercall_sites = trails
         .each_mut()
         .map(|t| std::mem::take(&mut t.hypercall_sites));
@@ -420,8 +425,8 @@ pub(super) fn run_started_kernel(mut rt: Runtime, firmware: &str, threads: Threa
         stop,
         repository_reads: rt.hypervisor().repository_reads().to_vec(),
         console: rt.hypervisor().console_text().to_vec(),
-        thread0: position(&rt, threads.0[0], trail0),
-        thread1: position(&rt, threads.0[1], trail1),
+        thread0: position(rt, threads.0[0], trail0),
+        thread1: position(rt, threads.0[1], trail1),
         hypercall_sites,
     }
 }

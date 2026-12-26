@@ -1,8 +1,8 @@
 //! Gives the hypervisor the PPU model's page table search for the memory
 //! accesses of a type 1 SPE.
 //!
-//! The hypervisor does not name the PPU model, so the kernel run joins the
-//! two.
+//! The hypervisor does not depend on the PPU model, so the kernel run joins
+//! the two.
 
 use cellgov_lv1::{SpePage, SpePageError, SpeTables};
 use cellgov_mem::GuestMemory;

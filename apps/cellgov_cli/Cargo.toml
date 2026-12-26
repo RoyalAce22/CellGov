@@ -123,6 +123,10 @@ name = "region_counter_boot_firmware"
 required-features = ["installed-firmware-tests"]
 
 [[test]]
+name = "segment_service_firmware"
+required-features = ["installed-firmware-tests"]
+
+[[test]]
 name = "process_spawn_microtest"
 required-features = ["microtests", "installed-firmware-tests"]
 

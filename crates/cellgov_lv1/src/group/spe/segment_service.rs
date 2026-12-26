@@ -18,7 +18,7 @@ use cellgov_ps3_abi::format::sce::SELF_PROGRAM_HEADERS_OFFSET;
 use cellgov_ps3_abi::lv1::spe::segment_request::{
     SEGMENT_PARAMETER_BYTES, SEGMENT_PARAMETER_DESTINATION, SEGMENT_PARAMETER_HEADER,
     SEGMENT_PARAMETER_INDEX, SEGMENT_PARAMETER_QUEUE, SEGMENT_PARAMETER_RECORD,
-    SEGMENT_RECORD_BYTES,
+    SEGMENT_RECORD_CAPABILITY_BYTES,
 };
 use cellgov_ps3_abi::lv1::spe::slb::SPE_SLB_ENTRIES;
 
@@ -32,8 +32,10 @@ use cellgov_ps3_abi::lv1::spe::slb::SPE_SLB_ENTRIES;
 pub trait SegmentService: Send + Sync {
     /// A value that names the service.
     ///
-    /// Two services with the same identity give the same results. The value
-    /// holds nothing that comes from a key.
+    /// Two services with the same identity give the same results, except
+    /// where one of them refuses a program with [`SegmentRefusal::NoKey`].
+    /// The value holds nothing that comes from a key, so it cannot tell a
+    /// wrong key from the right one.
     fn identity(&self) -> [u8; 32];
 
     /// Accepts `request`, before the guest gives any encrypted byte.
@@ -41,7 +43,8 @@ pub trait SegmentService: Send + Sync {
     /// # Errors
     ///
     /// Returns the [`SegmentRefusal`] of a request that the service does not
-    /// serve. The guest then sees a failed authentication.
+    /// serve. The reason tells whether the guest sees a failed authentication
+    /// or the run stops.
     fn start(&self, request: &SegmentRequest) -> Result<SegmentStart, SegmentRefusal>;
 
     /// The plain bytes of the segment of `request`, from `data`, which holds
@@ -61,32 +64,47 @@ pub trait SegmentService: Send + Sync {
 /// What a [`SegmentService`] gives for a request that it accepts.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub struct SegmentStart {
-    /// The 64 bytes for the control record of the request. With `None`, the
-    /// record keeps the bytes that the guest put there.
+    /// The bytes for the first half of the control record of the request:
+    /// the capability that the encrypted metadata of the SELF holds. With
+    /// `None`, the half keeps the 0 that the guest put there.
     ///
-    /// No source tells what the console's program writes in the record.
-    /// CellGov declares `None` for a service that has no bytes for it. The
-    /// kernel's check of the record passes for a first half of 0.
+    /// That the console's program writes these bytes there is an inference
+    /// from how the kernel fills and checks the record. In the 4.93
+    /// `dev_flash`, no plain capability holds a bit that the kernel compares
+    /// with the origin of the SELF. Each encrypted capability that holds one
+    /// of those bits holds the same bit.
     ///
-    /// Facts: `lv1.spe.self_request_record_check`, `lv1.spe.self_request_record_fill`.
-    pub record: Option<[u8; SEGMENT_RECORD_BYTES]>,
+    /// No source tells whether the program also writes the second half, or
+    /// what it writes for a SELF with no such capability. CellGov declares
+    /// that it writes nothing in both cases.
+    ///
+    /// Facts: `lv1.spe.self_request_origin_of_a_file`, `lv1.spe.self_request_record`,
+    /// `lv1.spe.self_request_record_check`, `lv1.spe.self_request_record_fill`,
+    /// `lv1.spe.self_request_record_load_check`, `lv1.spe.self_request_record_needs`,
+    /// `lv1.spe.self_request_record_origin`, `lv1.spe.self_request_record_plain_half`.
+    pub capability: Option<[u8; SEGMENT_RECORD_CAPABILITY_BYTES]>,
 }
 
 impl fmt::Debug for SegmentStart {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SegmentStart")
-            .field("writes_record", &self.record.is_some())
+            .field("has_capability", &self.capability.is_some())
             .finish()
     }
 }
 
 /// Why a [`SegmentService`] does not serve a request.
 ///
-/// The guest sees one value for each of these. The value tells no byte of
-/// the segment and of no key.
+/// The guest sees one value, a failed authentication, for [`Self::NoKey`] and
+/// [`Self::Damaged`]. The value tells no byte of the segment and of no key.
+/// The other two are limits of CellGov, and the run stops by name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum SegmentRefusal {
     /// The service holds no key for the program.
+    ///
+    /// CellGov declares that the guest sees a failed authentication. The
+    /// console can hold a key that the service lacks, and it then serves the
+    /// program.
     #[error("the service holds no key for the program")]
     NoKey,
     /// The program or the segment fails a check.
@@ -95,16 +113,26 @@ pub enum SegmentRefusal {
         /// The check that failed.
         what: &'static str,
     },
-    /// The service does not serve a program of this form.
+    /// The service does not serve a program of this form. The run stops,
+    /// because a refusal would be a guess about the console. The 4.93 kernel
+    /// has a path for an NPDRM program after an accepted request, so the
+    /// console serves that form.
+    ///
+    /// Facts: `lv1.spe.self_request_npdrm_grant`, `lv1.spe.self_request_npdrm_mark`.
     #[error("the service does not serve {what}")]
     Unsupported {
-        /// The form.
+        /// The request, as the refusal of the run names it.
         what: &'static str,
     },
+    /// The host has no memory for the plain bytes. The run stops, because
+    /// the guest's result must not depend on the host.
+    #[error("the host has no memory for the plain bytes of the segment")]
+    NoHostMemory,
 }
 
 /// One request that the service refused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("the request of SPE {spe} for program segment {segment} is refused: {reason}")]
 pub struct RefusedSegment {
     /// The spe id.
     pub spe: u64,

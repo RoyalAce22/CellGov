@@ -55,6 +55,10 @@ pub const SCE_REVISION_DEBUG_FLAG: u16 = 0x8000;
 /// and LV2 SELFs select theirs by program version.
 pub const SCE_REVISION_KEY_MASK: u16 = 0x7FFF;
 
+/// Bytes of the decrypted metadata directory's own header, which the section
+/// descriptors follow.
+pub const SCE_METADATA_DIRECTORY_HEADER_SIZE: usize = 0x20;
+
 /// Bytes of one section descriptor in the decrypted metadata directory.
 pub const SCE_SECTION_DESCRIPTOR_SIZE: usize = 0x30;
 
@@ -81,6 +85,27 @@ pub const SCE_COMP_KIND_NONE: u32 = 1;
 /// `compression_kind = 2`: section payload is zlib-compressed and
 /// the consumer must inflate before parsing.
 pub const SCE_COMP_KIND_ZLIB: u32 = 2;
+
+/// `sha1_hashed = 2`: the data-key table holds an HMAC-SHA1 digest of the
+/// section in two slots, and the digest's key in the next four. The digest
+/// covers the decrypted payload before the decompression.
+pub const SCE_SECTION_HASH_HMAC_SHA1: u32 = 2;
+
+/// Bytes of the HMAC-SHA1 digest of a section.
+pub const SCE_SECTION_DIGEST_SIZE: usize = 20;
+
+/// Bytes of the two data-key slots that hold a section's digest. The digest
+/// is the first [`SCE_SECTION_DIGEST_SIZE`] bytes of them.
+pub const SCE_SECTION_DIGEST_SLOTS_SIZE: usize = 2 * SCE_DATA_KEY_SIZE;
+
+/// The kind of the capability record among the optional headers of the
+/// decrypted metadata. Its body has [`SCE_CAPABILITY_SIZE`] bytes.
+pub const SCE_METADATA_KIND_CAPABILITY: u32 = 1;
+
+/// Bytes of a capability body, in the plaintext record
+/// [`SCE_SUPPLEMENTAL_KIND_PLAINTEXT_CAPABILITY`] and in the encrypted one
+/// [`SCE_METADATA_KIND_CAPABILITY`].
+pub const SCE_CAPABILITY_SIZE: usize = 0x20;
 
 /// `supplemental_header.type == 3` marks the NPDRM (NPD) header in
 /// an NPDRM-wrapped SELF; presence selects the NPDRM decrypt prefix
