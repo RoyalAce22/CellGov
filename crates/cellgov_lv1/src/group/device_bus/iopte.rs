@@ -13,7 +13,7 @@ use cellgov_ps3_abi::lv1::device_bus::{
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::dma_map::{io_page_fit, IoPageFit};
+use super::dma_map::{memory_parts, IoPageMisfit};
 use super::{DeviceBusChange, DeviceBusState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
@@ -164,17 +164,18 @@ pub(crate) fn put_iopte(
     let change = if flags & IOPTE_PP_MASK == 0 {
         DeviceBusChange::IoPageTableEntryCleared(page)
     } else {
-        match io_page_fit(
+        let parts = memory_parts(
             firmware,
             memory,
             lpar_address,
             page_size,
             segment.page_shift,
-        ) {
-            IoPageFit::Fits => {}
-            IoPageFit::AboveRegionPage => return lv1_answer(PUT_IOPTE_PAGE_SIZE_R3),
-            IoPageFit::OutsideMemory => return OTHER_MEMORY.refusal(request),
-            IoPageFit::AboveRealModeMax => return REAL_MODE_PAGE_SIZE.refusal(request),
+        );
+        match parts {
+            Ok(_) => {}
+            Err(IoPageMisfit::AboveRegionPage { .. }) => return lv1_answer(PUT_IOPTE_PAGE_SIZE_R3),
+            Err(IoPageMisfit::OutsideMemory) => return OTHER_MEMORY.refusal(request),
+            Err(IoPageMisfit::AboveRealModeMax) => return REAL_MODE_PAGE_SIZE.refusal(request),
         }
         DeviceBusChange::IoPageTableEntryWritten(IoPageTableEntry {
             page,

@@ -162,6 +162,7 @@ fn an_answer_that_unmaps_a_window_the_file_cannot_settle_is_refused() {
         bus: 1,
         device: 1,
         bus_address: WINDOW.bus_address,
+        length: WINDOW.length,
     };
     assert!(refused(&settled(
         &request(),

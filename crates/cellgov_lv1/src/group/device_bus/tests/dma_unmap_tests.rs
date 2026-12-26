@@ -120,6 +120,7 @@ fn unmapped_answer(mapping: DmaMapping) -> HypercallDisposition {
         bus: mapping.bus,
         device: mapping.device,
         bus_address: mapping.bus_address,
+        length: mapping.length,
     });
     HypercallDisposition::Answered(answer)
 }

@@ -46,15 +46,17 @@ impl DmaWindow {
 pub enum DmaWindowChange {
     /// The hypervisor mapped this window.
     Map(DmaWindow),
-    /// The hypervisor removed the window that starts at `bus_address` of
-    /// the device.
+    /// The hypervisor removed each window of the device that starts in the
+    /// `length` bytes at `bus_address`.
     Unmap {
         /// The bus id.
         bus: u64,
         /// The device id on the bus.
         device: u64,
-        /// The bus address of the window's first byte.
+        /// The bus address of the range's first byte.
         bus_address: u64,
+        /// The length of the range in bytes.
+        length: u64,
     },
     /// The hypervisor removed each window of the device.
     Close {
@@ -278,9 +280,15 @@ impl GuestMemory {
                 bus,
                 device,
                 bus_address,
+                length,
             } => {
-                self.dma_windows
-                    .retain(|w, _| !same_device(w, bus, device) || w.bus_address != bus_address);
+                self.dma_windows.retain(|w, _| {
+                    let removed = w
+                        .bus_address
+                        .checked_sub(bus_address)
+                        .is_some_and(|offset| offset < length);
+                    !same_device(w, bus, device) || !removed
+                });
             }
             DmaWindowChange::Close { bus, device } => {
                 self.dma_windows.retain(|w, _| !same_device(w, bus, device));

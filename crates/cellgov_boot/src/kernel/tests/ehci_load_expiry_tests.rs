@@ -52,6 +52,7 @@ fn an_unmap_of_the_walked_window_ends_run_stop_before_the_read_back() {
         bus: WINDOW.bus,
         device: WINDOW.device,
         bus_address: WINDOW.bus_address,
+        length: WINDOW.length,
     })
     .unwrap();
     assert_eq!(mem.register_read(cmd, READ_BACK), None);
@@ -75,6 +76,7 @@ fn a_window_change_of_another_device_keeps_the_read_back() {
         bus: other.bus,
         device: other.device,
         bus_address: other.bus_address,
+        length: other.length,
     })
     .unwrap();
     assert!(mem.dma_windows().any(|w| *w == WINDOW));

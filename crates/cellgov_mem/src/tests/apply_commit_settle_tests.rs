@@ -140,6 +140,7 @@ fn a_window_change_the_file_cannot_settle_is_refused_and_changes_nothing() {
         bus: 2,
         device: 3,
         bus_address: WINDOW.bus_address,
+        length: WINDOW.length,
     };
     assert_eq!(
         mem.apply_dma_window_change(unmap),

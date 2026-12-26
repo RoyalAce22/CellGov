@@ -120,6 +120,7 @@ fn a_change_to_a_window_of_a_device_renews_each_window_of_that_device_only() {
         bus: 1,
         device: 1,
         bus_address: other.bus_address,
+        length: other.length,
     })
     .unwrap();
     let kept = generations(&mem, 1);

@@ -40,7 +40,7 @@ const NEXT_STORAGE_MAPPING: UnmodelledError = UnmodelledError::new(
 ///
 /// lv1 maps the memory for two bus 1 devices: the disk's controller and
 /// the device of storage device 0. The answer carries one mapping and
-/// one DMA window, those of device 4 at the call's bus address.
+/// its DMA windows, those of device 4 at the call's bus address.
 ///
 /// The model assumes that:
 /// - lv1 holds no region of its own at a bus address outside

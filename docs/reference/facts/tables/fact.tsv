@@ -1987,6 +1987,8 @@ lv1.device_bus.iopte_writes_of_a_dma_map.20	4.93	lv1	0x22ddfc-0x22de08	disasm	cu
 lv1.device_bus.iopte_writes_of_a_dma_map.21	4.93	lv1	0x2d79f4-0x2d7a14	disasm	current	none	The function at 0x2D7D54 gives the first free I/O id.
 lv1.device_bus.iopte_writes_of_a_dma_map.22	4.93	lv1	0x2d91e4-0x2d92b0	disasm	current	none	The setup of the I/O address space takes the I/O ids 0 and 1 before lv1 gives an I/O id to a device.
 lv1.device_bus.iopte_writes_of_a_dma_map.23	4.93	lv1	0x3a9914-0x3a9b30	disasm	current	none	lv1 makes the pools of slots 0 to 4 of the system bus object one after another, then at most two pools of slots 5 and 6, and then the pool of slot 7.
+lv1.device_bus.iopte_writes_of_a_dma_map.24	4.93	lv1	0x227174-0x2271e0	disasm	current	none	The entry at +136 stops at the first IOPTE write that fails and returns -17. It clears no entry that it wrote before.
+lv1.device_bus.iopte_writes_of_a_dma_map.25	4.93	lv1	0x227c74-0x227c98	disasm	current	none	When the entry at +136 fails, the entry at +168 returns that status. It makes no mapping and clears no IOPTE.
 lv1.device_bus.iopte_writes_of_a_dma_map.3	4.93	lv1	0x227174-0x2271ac	disasm	current	none	The call gives the I/O address and the logical partition address of the page, and the caller's flags.
 lv1.device_bus.iopte_writes_of_a_dma_map.4	4.93	lv1	0x227c58	disasm	current	none	The call gives the device's doubleword at +120 as the I/O id.
 lv1.device_bus.iopte_writes_of_a_dma_map.5	4.93	lv1	0x2d7e9c-0x2d7ee8	disasm	current	none	The write function first compares the IOMMU number with a word of lv1's IOMMU state that the TOC slot at r2 - 8480 points to.

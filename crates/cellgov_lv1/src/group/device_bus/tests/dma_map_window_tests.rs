@@ -66,6 +66,16 @@ fn a_page_in_an_allocated_region_with_no_storage_is_the_no_storage_refusal() {
     );
 }
 
+/// The real address of a range that one memory region holds with storage.
+fn real_of(firmware: &str, memory: &MemoryState, lpar_address: u64, length: u64) -> Option<u64> {
+    let parts = memory_parts(firmware, memory, lpar_address, length, 12).ok()?;
+    let [part] = parts[..] else {
+        panic!("{lpar_address:#x} {length:#x}: {parts:X?}");
+    };
+    assert_eq!((part.lpar_address, part.length), (lpar_address, length));
+    part.real
+}
+
 #[test]
 fn a_range_in_the_real_mode_region_has_its_own_address_as_real_address_up_to_the_region_end() {
     let rm_size = real_mode_size("4.93").expect("the 4.93 real mode size");

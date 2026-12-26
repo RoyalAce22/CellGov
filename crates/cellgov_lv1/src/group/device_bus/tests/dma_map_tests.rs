@@ -398,26 +398,6 @@ fn memory_past_the_real_mode_region_gets_the_memory_refusal_unless_a_region_hold
         refused(&over, OUTSIDE_MEMORY.what)
     );
 
-    // The next region starts where the first one ends, and the range takes
-    // the last page of the first and the first page of the next.
-    memory.create(MemoryRegion {
-        lpar_address: base + 0x20_0000,
-        size: 0x20_0000,
-        page_size_exp: 20,
-        unit_id: 0,
-        counter: 1,
-    });
-    let mut two_pages = opened();
-    two_pages.apply(DeviceBusChange::DmaRegionAllocated(DmaRegion {
-        size: 0x20_0000,
-        ..OTHER_REGION
-    }));
-    let across = network(base + 0x10_0000, OTHER_REGION.address, 0x20_0000);
-    assert_eq!(
-        map_region(&across, Some("4.93"), &two_pages, &memory),
-        refused(&across, OUTSIDE_MEMORY.what)
-    );
-
     // lv1's lookup ends a region at its base plus its size
     // [OFW-4.93 lv1 a:0x2CE798-0x2CE7A8], so the region's 64 KB page does
     // not fail a 1 MB page that starts there.

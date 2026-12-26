@@ -99,6 +99,7 @@ fn an_unmap_for_device_4_removes_its_mapping_and_window_and_the_range_maps_again
         bus: 4,
         device: 4,
         bus_address: 0xC000_0000,
+        length: 0x1_0000,
     });
     assert_eq!(
         unmap(

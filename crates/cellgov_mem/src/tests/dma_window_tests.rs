@@ -129,30 +129,32 @@ fn a_map_replaces_the_window_at_its_bus_address_of_its_device_and_no_other() {
 }
 
 #[test]
-fn an_unmap_removes_the_window_at_its_bus_address_and_a_close_each_window_of_the_device() {
-    let other = DmaWindow {
-        bus_address: 0xC001_0000,
+fn an_unmap_removes_each_window_that_starts_in_its_range_and_a_close_each_of_the_device() {
+    let at = |bus_address| DmaWindow {
+        bus_address,
         ..WINDOW
     };
+    let below = at(WINDOW.bus_address - 0x1000);
+    let next = at(WINDOW.bus_address + 0x1000);
+    let past = at(WINDOW.bus_address + 0x2000);
     let mut mem = memory();
-    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW))
-        .unwrap();
-    mem.apply_dma_window_change(DmaWindowChange::Map(other))
-        .unwrap();
-    mem.apply_dma_window_change(DmaWindowChange::Unmap {
+    for window in [below, WINDOW, next, past] {
+        mem.apply_dma_window_change(DmaWindowChange::Map(window))
+            .unwrap();
+    }
+    let unmap = |device| DmaWindowChange::Unmap {
         bus: 1,
-        device: 2,
+        device,
         bus_address: WINDOW.bus_address,
-    })
-    .unwrap();
-    assert_eq!(mem.dma_windows().count(), 2);
-    mem.apply_dma_window_change(DmaWindowChange::Unmap {
-        bus: 1,
-        device: 1,
-        bus_address: WINDOW.bus_address,
-    })
-    .unwrap();
-    assert_eq!(mem.dma_windows().copied().collect::<Vec<_>>(), [other]);
+        length: 0x2000,
+    };
+    mem.apply_dma_window_change(unmap(2)).unwrap();
+    assert_eq!(mem.dma_windows().count(), 4);
+    mem.apply_dma_window_change(unmap(1)).unwrap();
+    assert_eq!(
+        mem.dma_windows().copied().collect::<Vec<_>>(),
+        [below, past]
+    );
     assert_eq!(mem.dma_view().read_be_u32(1, 1, DATA_BUS), None);
     mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW))
         .unwrap();

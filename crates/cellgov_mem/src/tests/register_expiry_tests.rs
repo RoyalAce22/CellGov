@@ -105,6 +105,7 @@ fn each_change_to_the_windows_of_the_device_ends_the_fact() {
                 bus: 1,
                 device: 1,
                 bus_address: WINDOW.bus_address,
+                length: WINDOW.length,
             })
             .unwrap()
         }),

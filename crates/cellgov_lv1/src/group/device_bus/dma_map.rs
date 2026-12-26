@@ -99,11 +99,21 @@ const LV1_REGION: UnmodelledError = UnmodelledError::new(
      capture gives",
 );
 
-/// A call whose memory is not all in one region of the partition memory
-/// that CellGov holds.
+/// A call with a byte of memory outside the partition memory that CellGov
+/// holds.
 const OUTSIDE_MEMORY: UnmodelledError = UnmodelledError::new(
-    "a map_device_dma_region whose memory is not all in the real mode region or all in one \
-     allocated region, so CellGov has no one real address for its DMA window",
+    "a map_device_dma_region with memory outside the real mode region and the allocated regions, \
+     so CellGov has no real address for its DMA window",
+);
+
+/// A call that maps memory before an allocated region whose pages are too
+/// small for its I/O page.
+///
+/// lv1 fails the call at that region and keeps the IOPTEs of the pages
+/// before it.
+const KEPT_IOPTES: UnmodelledError = UnmodelledError::new(
+    "a map_device_dma_region whose memory reaches an allocated region with pages below the I/O \
+     page after other memory, which lv1 fails and whose earlier IOPTEs it keeps",
 );
 
 /// A call whose flags differ from those of the kernel's calls.
@@ -130,108 +140,98 @@ pub(super) fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// Whether I/O pages of one size can map a range of partition memory.
+/// The part of a range of partition memory that one memory region holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum IoPageFit {
-    /// Each check passes.
-    Fits,
-    /// The allocated region that holds the first byte has smaller pages, so
-    /// lv1 refuses the call.
-    AboveRegionPage,
-    /// The range is not all in one region of partition memory.
+pub(super) struct MemoryPart {
+    /// The logical partition address of the part's first byte.
+    lpar_address: u64,
+    /// The length in bytes.
+    length: u64,
+    /// The real address of the part's first byte, or `None` when CellGov
+    /// holds no storage for the part.
+    real: Option<u64>,
+}
+
+/// Why I/O pages of one size cannot map a range of partition memory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub(super) enum IoPageMisfit {
+    /// An allocated region has pages below the I/O page, so lv1 refuses
+    /// the page that starts there.
+    #[error("an allocated region has pages below the I/O page, after {mapped} bytes of the range")]
+    AboveRegionPage {
+        /// The bytes of the range before that page, which lv1 maps first.
+        mapped: u64,
+    },
+    #[error("a byte of the range is outside the partition memory that CellGov holds")]
     OutsideMemory,
-    /// The range is in the real mode region and the I/O page is above
+    /// A page is in the real mode region and is above
     /// [`REAL_MODE_IO_PAGE_SHIFT_MAX`].
+    #[error("an I/O page in the real mode region is above the maximum page size of that region")]
     AboveRealModeMax,
 }
 
-/// Checks I/O pages of 2^`page_shift` bytes against the `length` bytes at
-/// `lpar_address`.
+/// Splits the `length` bytes at `lpar_address` into the parts that the
+/// memory regions hold, for I/O pages of 2^`page_shift` bytes.
 ///
-/// The checks run in this order:
-/// 1. the page size of the allocated region;
-/// 2. the memory;
-/// 3. the real mode maximum.
-pub(super) fn io_page_fit(
+/// The partition memory that CellGov holds is the real mode region at
+/// base 0 and each region that `allocate_memory` created.
+///
+/// # Errors
+///
+/// Returns the first [`IoPageMisfit`] in ascending order of address.
+pub(super) fn memory_parts(
     firmware: &str,
     memory: &MemoryState,
     lpar_address: u64,
     length: u64,
     page_shift: u64,
-) -> IoPageFit {
-    let allocated = memory.regions().iter().find(|region| {
-        lpar_address
-            .checked_sub(region.lpar_address)
-            .is_some_and(|offset| offset < region.size)
-    });
-    if allocated.is_some_and(|region| page_shift > u64::from(region.page_size_exp)) {
-        return IoPageFit::AboveRegionPage;
+) -> Result<Vec<MemoryPart>, IoPageMisfit> {
+    let end = lpar_address
+        .checked_add(length)
+        .ok_or(IoPageMisfit::OutsideMemory)?;
+    let mut parts = Vec::new();
+    let mut at = lpar_address;
+    while at < end {
+        let allocated = memory.regions().iter().find_map(|region| {
+            let offset = at.checked_sub(region.lpar_address)?;
+            (offset < region.size).then_some((region, offset))
+        });
+        let part = if let Some((region, offset)) = allocated {
+            if page_shift > u64::from(region.page_size_exp) {
+                return Err(IoPageMisfit::AboveRegionPage {
+                    mapped: at - lpar_address,
+                });
+            }
+            MemoryPart {
+                lpar_address: at,
+                length: (region.size - offset).min(end - at),
+                real: memory.storage_of(region).map(|real| real + offset),
+            }
+        } else {
+            let real_mode_end = real_mode_size(firmware)
+                .filter(|&size| at < size)
+                .ok_or(IoPageMisfit::OutsideMemory)?;
+            if page_shift > REAL_MODE_IO_PAGE_SHIFT_MAX {
+                return Err(IoPageMisfit::AboveRealModeMax);
+            }
+            let part_end = real_mode_end.min(end);
+            MemoryPart {
+                lpar_address: at,
+                length: part_end - at,
+                // The storage holds the real mode region at real address 0, up
+                // to the storage of the page tables.
+                real: (part_end <= PAGE_TABLE_STORAGE_BASE).then_some(at),
+            }
+        };
+        at += part.length;
+        parts.push(part);
     }
-    if !in_partition_memory(firmware, memory, lpar_address, length) {
-        return IoPageFit::OutsideMemory;
-    }
-    if allocated.is_none() && page_shift > REAL_MODE_IO_PAGE_SHIFT_MAX {
-        return IoPageFit::AboveRealModeMax;
-    }
-    IoPageFit::Fits
-}
-
-/// Whether the `length` bytes at `lpar_address` are all in one region of
-/// partition memory.
-///
-/// The partition memory that CellGov holds is the real mode region at
-/// base 0 and each region that `allocate_memory` created.
-fn in_partition_memory(
-    firmware: &str,
-    memory: &MemoryState,
-    lpar_address: u64,
-    length: u64,
-) -> bool {
-    let Some(end) = lpar_address.checked_add(length) else {
-        return false;
-    };
-    if real_mode_size(firmware).is_some_and(|size| end <= size) {
-        return true;
-    }
-    memory.regions().iter().any(|region| {
-        region.lpar_address <= lpar_address
-            && region
-                .lpar_address
-                .checked_add(region.size)
-                .is_some_and(|region_end| end <= region_end)
-    })
-}
-
-/// The real address of the `length` bytes at `lpar_address`, or `None`
-/// when CellGov holds no storage for all of them.
-///
-/// CellGov holds the partition memory in two kinds of storage:
-/// - the real mode region of `firmware`, at real address 0 below the
-///   page table storage, so the real address is the logical partition
-///   address;
-/// - the storage of each region that `allocate_memory` created, at the
-///   same offset from the region's storage.
-fn real_of(firmware: &str, memory: &MemoryState, lpar_address: u64, length: u64) -> Option<u64> {
-    let end = lpar_address.checked_add(length)?;
-    let real_mode_end = real_mode_size(firmware).map(|size| size.min(PAGE_TABLE_STORAGE_BASE));
-    if real_mode_end.is_some_and(|limit| end <= limit) {
-        return Some(lpar_address);
-    }
-    let region = memory.regions().iter().find(|region| {
-        region.lpar_address <= lpar_address
-            && region
-                .lpar_address
-                .checked_add(region.size)
-                .is_some_and(|region_end| end <= region_end)
-    })?;
-    memory
-        .storage_of(region)
-        .map(|real| real + (lpar_address - region.lpar_address))
+    Ok(parts)
 }
 
 /// Hypercall 176 maps r7 bytes at logical partition address r5 to bus address r6.
 ///
-/// r4 names the device, r3 names its bus, and r8 holds the IOPTE flags. Each device has its own DMA mappings. A successful answer carries the mapping and a DMA window at the memory's real address (see [`real_of`]).
+/// r4 names the device, r3 names its bus, and r8 holds the IOPTE flags. Each device has its own DMA mappings. A successful answer carries the mapping and one DMA window for each memory region that holds a part of the range (see [`memory_parts`]).
 ///
 /// For bus 4, see [`map_storage_region`].
 ///
@@ -245,8 +245,9 @@ fn real_of(firmware: &str, memory: &MemoryState, lpar_address: u64, length: u64)
 /// - r4 names a device of bus 1 other than devices 0, 1 and 2;
 /// - r6 names lv1's own region and the length passes its check;
 /// - r8 differs from [`GAME_OS_DMA_MAP_FLAGS`];
-/// - the logical partition range is not all in one region of partition memory;
-/// - the range is in the real mode region and the DMA region has pages above 1 MB;
+/// - a byte of the logical partition range is outside the real mode region and the allocated regions;
+/// - an allocated region after the first part of the range has pages below the DMA region's page;
+/// - the range reaches the real mode region and the DMA region has pages above 1 MB;
 /// - CellGov has no storage for the range.
 ///
 /// Facts: `hcall:map_device_dma_region`, `topic:lv1.device_bus.dma_map_function`,
@@ -379,14 +380,12 @@ pub(super) fn map_memory(
     if flags != GAME_OS_DMA_MAP_FLAGS {
         return OTHER_FLAGS.refusal(request);
     }
-    match io_page_fit(firmware, memory, lpar_address, length, region.page_shift) {
-        IoPageFit::Fits => {}
-        IoPageFit::AboveRegionPage => return lv1_answer(DMA_MAP_IOPTE_R3),
-        IoPageFit::OutsideMemory => return OUTSIDE_MEMORY.refusal(request),
-        IoPageFit::AboveRealModeMax => return REAL_MODE_PAGE_SIZE.refusal(request),
-    }
-    let Some(real) = real_of(firmware, memory, lpar_address, length) else {
-        return NO_STORAGE.refusal(request);
+    let parts = match memory_parts(firmware, memory, lpar_address, length, region.page_shift) {
+        Ok(parts) => parts,
+        Err(IoPageMisfit::AboveRegionPage { mapped: 0 }) => return lv1_answer(DMA_MAP_IOPTE_R3),
+        Err(IoPageMisfit::AboveRegionPage { .. }) => return KEPT_IOPTES.refusal(request),
+        Err(IoPageMisfit::OutsideMemory) => return OUTSIDE_MEMORY.refusal(request),
+        Err(IoPageMisfit::AboveRealModeMax) => return REAL_MODE_PAGE_SIZE.refusal(request),
     };
     let mapping = DmaMapping {
         bus,
@@ -397,13 +396,18 @@ pub(super) fn map_memory(
     };
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
     answer.push_change(DeviceBusChange::DmaRegionMapped(mapping));
-    answer.dma_windows.push(DmaWindowChange::Map(DmaWindow {
-        bus,
-        device,
-        bus_address,
-        real,
-        length,
-    }));
+    for part in parts {
+        let Some(real) = part.real else {
+            return NO_STORAGE.refusal(request);
+        };
+        answer.dma_windows.push(DmaWindowChange::Map(DmaWindow {
+            bus,
+            device,
+            bus_address: bus_address + (part.lpar_address - lpar_address),
+            real,
+            length: part.length,
+        }));
+    }
     HypercallDisposition::Answered(answer)
 }
 
@@ -446,6 +450,10 @@ mod slot_devices_tests;
 #[cfg(test)]
 #[path = "tests/dma_map_envelope_tests.rs"]
 mod envelope_tests;
+
+#[cfg(test)]
+#[path = "tests/dma_two_regions_tests.rs"]
+mod two_regions_tests;
 
 #[cfg(test)]
 #[path = "tests/dma_map_late_boot_tests.rs"]

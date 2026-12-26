@@ -207,6 +207,7 @@ fn unsettled_by_names_the_file_for_a_hypervisor_change_of_a_recorded_window() {
         bus: 1,
         device: 1,
         bus_address: WINDOW.bus_address,
+        length: WINDOW.length,
     };
     let other_device = DmaWindowChange::Close { bus: 1, device: 2 };
     assert_eq!(mem.unsettled_by(&[], &[unmap]), Some(WORD));
@@ -237,6 +238,7 @@ fn the_expiry_of_a_hypervisor_change_gets_the_device_it_names_and_a_write_names_
         bus: 1,
         device: 1,
         bus_address: WINDOW.bus_address,
+        length: WINDOW.length,
     };
     assert_eq!(mem.unsettled_by(&[], &[unmap]), Some(WORD));
     assert_eq!(mem.unsettled_by(&[range(INSIDE, 8)], &[]), None);

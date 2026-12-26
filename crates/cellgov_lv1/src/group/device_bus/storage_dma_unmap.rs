@@ -31,8 +31,8 @@ const LV1_STORAGE_REGION: UnmodelledError = UnmodelledError::new(
 ///
 /// lv1 removes the mapping of the disk's controller, then the second
 /// mapping that it made for the device of storage device 0. The answer
-/// removes the one mapping and the one DMA window that the state keeps
-/// for both.
+/// removes the one mapping that the state keeps for both, and its DMA
+/// windows.
 ///
 /// The model assumes that:
 /// - lv1 holds no region of its own at a bus address outside

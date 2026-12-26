@@ -76,16 +76,25 @@ fn the_runtime_applies_the_window_changes_of_an_answer_to_the_callers_memory() {
     let mut rt = Runtime::new(memory, Budget::new(4), 100);
     let unit = rt.register_unit_with(|id| Idle { id });
     let none = rt.memory.content_hash();
-    rt.apply_hypercall_answer(&request(unit), answer(&[DmaWindowChange::Map(WINDOW)]));
+    // One mapping over two memory regions: the second window starts at the
+    // next bus address, and its real address does not follow the first's.
+    let next = DmaWindow {
+        bus_address: WINDOW.bus_address + WINDOW.length,
+        real: 0x3000,
+        ..WINDOW
+    };
+    let maps = [WINDOW, next].map(DmaWindowChange::Map);
+    rt.apply_hypercall_answer(&request(unit), answer(&maps));
     assert_eq!(
         rt.memory.dma_windows().copied().collect::<Vec<_>>(),
-        [WINDOW]
+        [WINDOW, next]
     );
     assert_ne!(rt.memory.content_hash(), none);
     let unmap = DmaWindowChange::Unmap {
         bus: 1,
         device: 1,
         bus_address: WINDOW.bus_address,
+        length: WINDOW.length + next.length,
     };
     rt.apply_hypercall_answer(&request(unit), answer(&[unmap]));
     assert_eq!(rt.memory.dma_windows().count(), 0);

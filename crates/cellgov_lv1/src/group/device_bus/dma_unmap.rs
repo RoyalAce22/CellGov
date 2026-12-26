@@ -55,7 +55,7 @@ pub(super) fn lv1_answer(r3: u64) -> HypercallDisposition {
 
 /// Hypercall 177 removes the DMA mapping of r6 bytes at bus address r5 for device r4 of bus r3.
 ///
-/// The partition must supply the mapping's first address and length. A successful answer removes the DMA window with the mapping.
+/// The partition must supply the mapping's first address and length. A successful answer removes each DMA window of the mapping.
 ///
 /// For bus 4, see [`unmap_storage_region`].
 ///
@@ -132,6 +132,7 @@ pub(super) fn unmap_held(
         bus: device.bus,
         device: device.device,
         bus_address,
+        length,
     });
     Some(HypercallDisposition::Answered(answer))
 }
