@@ -222,8 +222,9 @@ pub struct GameOsDispatcherReply {
 /// each authority id [OFW-4.93 lv1 a:0x5C5D00-0x5C5D0C].
 ///
 /// `ss_server2.fself` writes the status and the data bytes over the
-/// request bytes. Each other byte of the reply is the request byte at the
-/// same offset.
+/// request bytes that the dispatcher manager sends on. Each other byte of
+/// the reply is the byte sent on at the same offset; see
+/// [`DISPATCHER_PARTITION_ID_OFFSET`](super::DISPATCHER_PARTITION_ID_OFFSET).
 ///
 /// Facts: `topic:lv1.uart.reply_to_the_kernel_s_first_request`,
 /// `topic:lv1.uart.request_authority_ids`.

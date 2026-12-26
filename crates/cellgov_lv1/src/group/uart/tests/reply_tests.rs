@@ -34,21 +34,24 @@ fn kernel_reply() -> &'static cellgov_ps3_abi::lv1::uart::GameOsDispatcherReply 
     game_os_dispatcher_reply("4.93", 0x19000, 0x19002).expect("a source gives the reply")
 }
 
-/// The reply to `request` under a header with tag 0: the reply header
-/// with 0x38 reply bytes, then `request` with the status at +16 and the
-/// data bytes at +40.
+/// The reply to `request` under a header with tag 0.
+///
+/// The reply header with 0x38 reply bytes comes first. Then `request`
+/// follows, with the status at +16, the partition's id at +24
+/// [OFW-4.93 lv1 a:0x5BDA54-0x5BDA78] and the data bytes at +40.
 fn expected_reply(request: &[u8]) -> Vec<u8> {
     let mut expected = vec![0u8; 15];
     expected.push(0x38);
     let mut echoed = request.to_vec();
     echoed[16..20].copy_from_slice(&kernel_reply().status.to_be_bytes());
+    echoed[24..32].copy_from_slice(&0x1070_0000_0200_0001u64.to_be_bytes());
     echoed[40..56].copy_from_slice(&kernel_reply().data);
     expected.extend_from_slice(&echoed);
     expected
 }
 
 #[test]
-fn the_reply_is_the_reply_header_then_the_request_bytes_with_the_status_and_data_written() {
+fn the_reply_is_its_header_then_the_request_with_the_status_partition_id_and_data_written() {
     let request = body(0x19002, 0xA5);
     let reply = dispatcher_reply(
         "4.93",
@@ -58,7 +61,7 @@ fn the_reply_is_the_reply_header_then_the_request_bytes_with_the_status_and_data
     .expect("a reply");
     assert_eq!(reply.len(), 16 + 0x38);
     assert_eq!(reply, expected_reply(&request));
-    assert_eq!(reply[16 + 20..16 + 32], [0xA5; 12]);
+    assert_eq!(reply[16 + 20..16 + 24], [0xA5; 4]);
 }
 
 #[test]

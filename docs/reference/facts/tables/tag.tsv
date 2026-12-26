@@ -631,6 +631,7 @@ topic:lv1.uart.kernel_s_identity_request	The kernel's identity request
 topic:lv1.uart.kernel_s_reads_of_a_service_port	The kernel's reads of a service port
 topic:lv1.uart.kernel_s_request_for_random_bytes	The kernel's request for random bytes
 topic:lv1.uart.read_function	The read function
+topic:lv1.uart.reply_partition_id	The partition's id in the replies of the dispatcher manager
 topic:lv1.uart.reply_to_the_kernel_s_first_request	The reply to the kernel's first request
 topic:lv1.uart.request_authority_ids	The authority ids of the requests to the dispatcher manager
 topic:lv1.uart.service_ports	The service ports

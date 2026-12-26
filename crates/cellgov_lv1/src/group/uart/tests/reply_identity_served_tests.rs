@@ -53,6 +53,9 @@ fn an_identity_request_gets_status_0_and_the_data_bytes_of_the_synthetic_identit
         let mut expected = body.clone();
         expected[DISPATCHER_REPLY_STATUS_OFFSET..DISPATCHER_REPLY_STATUS_OFFSET + 4]
             .copy_from_slice(&0u32.to_be_bytes());
+        // The dispatcher manager writes the partition's id
+        // [OFW-4.93 lv1 a:0x5BDA54-0x5BDA78].
+        expected[24..32].copy_from_slice(&0x1070_0000_0200_0001u64.to_be_bytes());
         expected[DISPATCHER_REPLY_DATA_OFFSET..]
             .copy_from_slice(&identity_data(&SYNTHETIC_CONSOLE_IDENTITY, id));
         let expected = [&dispatcher_reply_header(TAG, bytes as u32)[..], &expected].concat();

@@ -3,15 +3,36 @@
 //!
 //! The dispatcher manager gives each request an access class. Before it
 //! sends the request on, it asks lv1's security policy manager about the
-//! partition's id, the request's authority id and the class. A "no" gives
-//! a reply of a status alone.
+//! partition's id, the request's authority id and the class. When the
+//! answer is no, the reply holds a status alone.
 //!
-//! The policy manager builds its internal rules at start, and then takes
+//! The policy manager builds its internal rules at start. It then takes
 //! more rules from a policy file, which was not read. A rule can only
 //! permit. So an id that an internal rule permits is always permitted, and
 //! no source gives the answer for another id.
 //!
 //! Facts: `topic:lv1.uart.request_authority_ids`.
+
+use crate::lv1::storage_region_acl::GAME_OS;
+
+/// The offset of the partition's id, a big-endian doubleword, in the
+/// request bytes that the dispatcher manager sends on to a service.
+///
+/// The dispatcher manager writes [`GAME_OS_DISPATCHER_PARTITION_ID`] there,
+/// over the bytes that the partition sent
+/// [OFW-4.93 lv1 a:0x5BDA54-0x5BDA78] [OFW-4.93 lv1 a:0x5C2BB8-0x5C2BE4].
+/// lv1's access check takes this id
+/// [OFW-4.93 lv1 a:0x5BDA54-0x5BDB18].
+pub const DISPATCHER_PARTITION_ID_OFFSET: usize = 24;
+
+/// The id of the GameOS partition in lv1's access checks.
+///
+/// It is also the partition's `ss.laid` value: the secure loader gives one id
+/// to the dispatcher manager and to the `ss.laid` node
+/// [OFW-4.93 lv1 a:0x5B7AFC-0x5B7B24].
+///
+/// Facts: `topic:lv1.uart.reply_partition_id`.
+pub const GAME_OS_DISPATCHER_PARTITION_ID: u64 = GAME_OS;
 
 /// The offset of the caller's authority id, a big-endian doubleword, in
 /// the request bytes of each request of the 4.93 kernel

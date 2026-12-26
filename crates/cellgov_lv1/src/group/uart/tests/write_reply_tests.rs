@@ -47,13 +47,19 @@ fn kernel_request() -> Vec<u8> {
     bytes
 }
 
-/// The reply that the dispatcher manager writes for [`kernel_request`]:
-/// the reply header, then the request bytes with the status at +16 and
-/// the data bytes at +40.
+/// The partition's id, which the dispatcher manager writes at +24 of each
+/// request [OFW-4.93 lv1 a:0x5BDA54-0x5BDA78].
+const PARTITION_ID: u64 = 0x1070_0000_0200_0001;
+
+/// The reply that the dispatcher manager writes for [`kernel_request`].
+///
+/// It holds the reply header and then the request bytes. Those bytes have
+/// the status at +16, the partition's id at +24 and the data bytes at +40.
 fn kernel_reply() -> Vec<u8> {
     let row = game_os_dispatcher_reply("4.93", 0x19000, 0x19002).expect("a source gives the reply");
     let mut body = kernel_request();
     body[16..20].copy_from_slice(&row.status.to_be_bytes());
+    body[24..32].copy_from_slice(&PARTITION_ID.to_be_bytes());
     body[40..56].copy_from_slice(&row.data);
     let header = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x38];
     [&header[..], &body].concat()
@@ -342,8 +348,8 @@ fn eeprom_request() -> Vec<u8> {
     bytes
 }
 
-/// The reply to [`eeprom_request`]: status 0, and the byte 0xFF at +48,
-/// where the kernel reads it
+/// The reply to [`eeprom_request`]: status 0, the partition's id at +24,
+/// and the byte 0xFF at +48, where the kernel reads it
 /// [OFW-4.93 lv2_kernel a:0x8000000000221e2c-0x8000000000221e34].
 ///
 /// The status 0 follows from the console capture `lv2_eeprom_flag_kept`. The
@@ -353,6 +359,7 @@ fn eeprom_request() -> Vec<u8> {
 /// `lv1.uart.kernel_s_eeprom_request.console_byte`.
 fn eeprom_reply() -> Vec<u8> {
     let mut body = eeprom_request();
+    body[24..32].copy_from_slice(&PARTITION_ID.to_be_bytes());
     body[48] = 0xFF;
     let header = [0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x38];
     [&header[..], &body].concat()

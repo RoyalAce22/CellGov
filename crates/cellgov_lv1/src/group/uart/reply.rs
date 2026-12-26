@@ -1,9 +1,12 @@
 //! The bytes that the dispatcher manager writes to its port for a
 //! complete request: a reply header, then the service's reply bytes.
 //!
-//! The service writes its reply fields over the request bytes, so each
-//! other byte of the reply is the request byte at the same offset. CellGov
-//! builds the reply only for a request of one of these tables:
+//! The dispatcher manager writes the partition's id over the doubleword at
+//! [`DISPATCHER_PARTITION_ID_OFFSET`] of the request, and no service of
+//! the tables below writes that doubleword. The service writes its reply
+//! fields over the request bytes. So each other byte of the reply is the
+//! request byte at the same offset. CellGov builds the reply only for a
+//! request of one of these tables:
 //! - [`cellgov_ps3_abi::lv1::uart::GAME_OS_DISPATCHER_REPLIES`], with the
 //!   status and the data bytes of its row;
 //! - [`cellgov_ps3_abi::lv1::uart::GAME_OS_RANDOM_DISPATCHER_REQUESTS`],
@@ -21,6 +24,7 @@
 //!
 //! Facts: `topic:lv1.uart.reply_to_the_kernel_s_first_request`,
 //! `topic:lv1.uart.kernel_s_eeprom_request`,
+//! `topic:lv1.uart.reply_partition_id`,
 //! `topic:lv1.uart.request_authority_ids`.
 
 use cellgov_ps3_abi::lv1::uart::{
@@ -29,7 +33,8 @@ use cellgov_ps3_abi::lv1::uart::{
     game_os_eeprom_dispatcher_request, game_os_identity_dispatcher_request,
     game_os_random_dispatcher_request, DispatcherAccess, DISPATCHER_AUTHORITY_OFFSET,
     DISPATCHER_EEPROM_DATA_OFFSET, DISPATCHER_EEPROM_OFFSET_OFFSET, DISPATCHER_HEADER_BYTES,
-    DISPATCHER_RANDOM_DATA_BYTES, DISPATCHER_REPLY_DATA_OFFSET, DISPATCHER_REPLY_STATUS_OFFSET,
+    DISPATCHER_PARTITION_ID_OFFSET, DISPATCHER_RANDOM_DATA_BYTES, DISPATCHER_REPLY_DATA_OFFSET,
+    DISPATCHER_REPLY_STATUS_OFFSET, GAME_OS_DISPATCHER_PARTITION_ID,
     GAME_OS_FIRST_DISPATCHER_REQUEST, GAME_OS_FIRST_DISPATCHER_SERVICE,
 };
 
@@ -363,8 +368,12 @@ pub(super) fn dispatcher_reply_with(
     if request_bytes != reply.bytes as usize || reply_bytes != reply.bytes {
         return Err(unsourced(SIZE_PART));
     }
+    let partition = DISPATCHER_PARTITION_ID_OFFSET..DISPATCHER_PARTITION_ID_OFFSET + 8;
     let status = DISPATCHER_REPLY_STATUS_OFFSET..DISPATCHER_REPLY_STATUS_OFFSET + 4;
     let data = reply.data_offset..reply.data_offset + reply.data.len();
+    body.get_mut(partition)
+        .ok_or_else(|| unsourced(SIZE_PART))?
+        .copy_from_slice(&GAME_OS_DISPATCHER_PARTITION_ID.to_be_bytes());
     body.get_mut(status)
         .ok_or_else(|| unsourced(SIZE_PART))?
         .copy_from_slice(&reply.status.to_be_bytes());

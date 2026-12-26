@@ -5788,6 +5788,22 @@ lv1.uart.read_virtual_uart.6	4.93	lv1	0x2f4410-0x2f4414	disasm	current	none	The 
 lv1.uart.read_virtual_uart.7	4.93	lv1	0x2ce74c	disasm	current	none	The handler then looks up the memory region of r4 with the function at 0x2CE74C.
 lv1.uart.read_virtual_uart.8	4.93	lv1	0x2f4448-0x2f4458	disasm	current	none	The handler checks the region's class against the TOC slot at r2 - 5872, as `configure_virtual_uart_irq` does.
 lv1.uart.read_virtual_uart.9	4.93	lv1	0x2f445c-0x2f446c	disasm	current	none	The handler then refuses a region with fewer than r5 bytes from r4 to its end.
+lv1.uart.reply_partition_id.laid_console	none	none	none	capture	current	none	On the console, the `ss.laid` node of LPAR 2 holds the value of `GAME_OS_DISPATCHER_PARTITION_ID`.
+lv1.uart.reply_partition_id.laid_node	4.93	lv1	0x5b7afc-0x5b7b24	disasm	current	none	The secure loader code stores the partition id that it gives the dispatcher manager in the `ss.laid` node of the same partition number.
+lv1.uart.reply_partition_id.load_request	4.93	lv1	0x5bc54c-0x5bc558	disasm	current	none	The class that adds a port gives the add function the doublewords at +56, +64 and +72 of its request object as the partition id, the partition number and the port.
+lv1.uart.reply_partition_id.load_sender	4.93	lv1	0x5b7e74-0x5b7e80	disasm	current	none	The secure loader code adds port 10 with the partition id and the partition number of its own load request.
+lv1.uart.reply_partition_id.port_record	4.93	lv1	0x5bda68-0x5bda74	disasm	current	none	The dispatcher manager takes the doubleword that it writes at +24 of a request from +8 of the port's record.
+lv1.uart.reply_partition_id.record_field	4.93	lv1	0x5bc96c-0x5bc97c	disasm	current	none	The function that adds a port gives its `r4` to the record's constructor, which stores it at +8 of the record.
+lv1.uart.reply_partition_id.reply_19002	4.93	lv1	0x56d21c-0x56d248	disasm	current	none	The reply method of request 0x19002 writes the status and 16 bytes at +40, and no other byte.
+lv1.uart.reply_partition_id.reply_19003	4.93	lv1	0x56d06c-0x56d098	disasm	current	none	The reply method of request 0x19003 writes the status and 16 bytes at +40, and no other byte.
+lv1.uart.reply_partition_id.reply_19004	4.93	lv1	0x56cebc-0x56cee8	disasm	current	none	The reply method of request 0x19004 writes the status and 8 bytes at +40, and no other byte.
+lv1.uart.reply_partition_id.reply_5003	4.93	lv1	0x506eb4-0x506ec0	disasm	current	none	The reply method of request 0x5003 writes the status, and no other byte.
+lv1.uart.reply_partition_id.reply_600b	4.93	lv1	0x4fde40-0x4fde88	disasm	current	none	The reply method of request 0x600B writes the status, 4 bytes at +40 and 1 byte at +48, and no other byte.
+lv1.uart.reply_partition_id.service_fill_server2	4.93	lv1	0x58ce10-0x58ce30	disasm	current	none	The receive function of `ss_server2.fself` writes the 16 bytes at +24 of a request only when the doubleword at +24 is 0.
+lv1.uart.reply_partition_id.service_fill_updater	4.93	lv1	0x527484-0x5274a4	disasm	current	none	The receive function of the services 0x5000 and 0x6000 writes the 16 bytes at +24 of a request only when the doubleword at +24 is 0.
+lv1.uart.reply_partition_id.size_bound	4.93	lv1	0x5c2bd0-0x5c2be4	disasm	current	none	The dispatcher manager writes the 16 bytes back at +24 of a request only when the request has 0x28 bytes or more.
+lv1.uart.reply_partition_id.status_server2	4.93	lv1	0x58d67c-0x58d6a8	disasm	current	none	The base class of `ss_server2.fself` writes 4 bytes at +16 of the reply bytes, and no other byte.
+lv1.uart.reply_partition_id.status_updater	4.93	lv1	0x527aa4-0x527ad0	disasm	current	none	The base class of the services 0x5000 and 0x6000 writes 4 bytes at +16 of the reply bytes, and no other byte.
 lv1.uart.reply_to_the_kernel_s_first_request.1	4.93	lv1	0x5d7100-0x5d710c	disasm	current	none	The dispatcher manager's map gives service 0x19000 the socket address 0x24.
 lv1.uart.reply_to_the_kernel_s_first_request.10	4.93	lv1	0x58d67c-0x58d6a8	disasm	current	none	The class writes the status word at `DISPATCHER_REPLY_STATUS_OFFSET`.
 lv1.uart.reply_to_the_kernel_s_first_request.11	4.93	lv1	0x56d234-0x56d248	disasm	current	none	The class writes the 16 data bytes at `DISPATCHER_REPLY_DATA_OFFSET`.

@@ -88,6 +88,10 @@ mod reply_console_tests;
 mod access_tests;
 
 #[cfg(test)]
+#[path = "../tests/uart_partition_id_console_tests.rs"]
+mod partition_id_console_tests;
+
+#[cfg(test)]
 #[path = "../tests/uart_random_request_tests.rs"]
 mod random_request_tests;
 

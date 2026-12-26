@@ -39,6 +39,9 @@ fn the_kernel_s_request_0x5003_of_service_0x5000_gets_status_0_and_the_synthetic
     let mut expected = vec![0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x40];
     let mut echoed = request;
     echoed[16..20].copy_from_slice(&[0, 0, 0, 0]);
+    // The dispatcher manager writes the partition's id
+    // [OFW-4.93 lv1 a:0x5BDA54-0x5BDA78].
+    echoed[24..32].copy_from_slice(&0x1070_0000_0200_0001u64.to_be_bytes());
     echoed[40..64].copy_from_slice(b"CellGov synthetic random");
     expected.extend_from_slice(&echoed);
     assert_eq!(reply, expected);
