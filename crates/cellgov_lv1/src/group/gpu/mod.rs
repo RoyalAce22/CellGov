@@ -1,13 +1,14 @@
 //! The GPU hypercalls.
 //!
 //! The group answers `gpu_open`, `gpu_memory_allocate`,
-//! `gpu_context_allocate`, `gpu_context_iomap`, `gpu_context_attribute`
-//! and `gpu_context_intr` at 4.93.
+//! `gpu_context_allocate`, `gpu_context_free`, `gpu_context_iomap`,
+//! `gpu_context_attribute` and `gpu_context_intr` at 4.93.
 //!
 //! [`GpuState`] holds the state of the group.
 
 mod attribute;
 mod context;
+mod context_free;
 mod control;
 mod device;
 mod interrupt;

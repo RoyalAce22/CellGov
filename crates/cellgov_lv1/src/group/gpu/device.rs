@@ -13,7 +13,7 @@ use cellgov_ps3_abi::lv1::gpu::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GpuCursor {
     /// The slot of the context that set the image, or `None` when no
-    /// context did.
+    /// context set one or after a free of that context.
     pub owner: Option<u32>,
     /// The offset of the image in the local memory of the GPU.
     pub offset: u32,
@@ -47,7 +47,7 @@ impl Default for GpuCursor {
 /// One display head. The default value is the head after a GPU open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GpuHead {
-    /// The flip mode, from 1 to 4. Mode 2 flips in the vertical blank.
+    /// The flip mode, from 1 to 4.
     pub flip_mode: u32,
     /// The hardware cursor.
     pub cursor: GpuCursor,

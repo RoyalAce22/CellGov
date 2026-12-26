@@ -37,6 +37,13 @@ pub const GPU_MEMORY_ALLOCATE: u64 = 214;
 /// form; see [`crate::lv1::gpu::GPU_CONTEXT_SLOTS`].
 pub const GPU_CONTEXT_ALLOCATE: u64 = 217;
 
+/// `gpu_context_free`: free a GPU context.
+/// - r3 is a context handle of [`GPU_CONTEXT_ALLOCATE`].
+///
+/// The call has no output. The lv1 handler [OFW-4.93 lv1 a:0x20FD78] reads
+/// the input in this form; see [`crate::lv1::gpu::GPU_CONTEXT_FREE_R3`].
+pub const GPU_CONTEXT_FREE: u64 = 218;
+
 /// `gpu_context_iomap`: map memory of the partition in the I/O window of
 /// a GPU context, or clear mappings there.
 ///

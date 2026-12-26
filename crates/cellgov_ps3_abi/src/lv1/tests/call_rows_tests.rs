@@ -87,6 +87,7 @@ const CALLS: &[CallRow] = &[
     call!(GPU_OPEN, 210, "gpu_open", 1, 0, Linux),
     call!(GPU_MEMORY_ALLOCATE, 214, "gpu_memory_allocate", 5, 2, Linux),
     call!(GPU_CONTEXT_ALLOCATE, 217, "gpu_context_allocate", 2, 5, Linux),
+    call!(GPU_CONTEXT_FREE, 218, "gpu_context_free", 1, 0, Linux),
     call!(GPU_CONTEXT_IOMAP, 221, "gpu_context_iomap", 5, 0, Linux),
     call!(GPU_CONTEXT_ATTRIBUTE, 225, "gpu_context_attribute", 6, 0, Linux),
     call!(GPU_CONTEXT_INTR, 227, "gpu_context_intr", 1, 1, Linux),

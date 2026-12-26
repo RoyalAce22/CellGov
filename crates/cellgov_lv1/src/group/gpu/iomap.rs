@@ -129,8 +129,9 @@ fn page_change(
 /// The model makes these assumptions:
 /// - lv1's GPU state word holds 0. A nonzero word needs a `gpu_open` that
 ///   CellGov refuses.
-/// - No other call writes or releases a segment of a GPU context.
-///   `put_iopte` and `release_io_segment` refuse a segment above 7.
+/// - Outside the GPU hypercalls, no call writes or releases a segment of a
+///   GPU context. `put_iopte` and `release_io_segment` refuse a segment
+///   above 7.
 ///
 /// # Errors
 ///

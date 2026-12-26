@@ -8,6 +8,7 @@ use cellgov_mem::scheme::{HashedSurface, Stamp};
 
 use super::attribute;
 use super::context::{self, GpuContext};
+use super::context_free;
 use super::control::{GpuContextControl, GpuDisplayBuffer, GpuFifoSetup};
 use super::device::{GpuCursor, GpuDevice, GpuHead, GpuTile};
 use super::interrupt;
@@ -29,6 +30,7 @@ pub(crate) const GROUP: Group = Group {
         open::HYPERCALLS,
         memory::HYPERCALLS,
         context::HYPERCALLS,
+        context_free::HYPERCALLS,
         iomap::HYPERCALLS,
         attribute::HYPERCALLS,
         interrupt::HYPERCALLS,
@@ -192,7 +194,8 @@ impl GpuState {
     ///
     /// Two contexts can name one segment; see
     /// [`cellgov_ps3_abi::lv1::gpu::gpu_context_io_window`]. The segment is
-    /// then the one that lv1 made for the later context.
+    /// then the one that lv1 made for the later context, and the first free
+    /// of the two contexts releases it.
     pub fn io_segments(&self) -> &BTreeMap<u64, IoSegment> {
         &self.io_segments
     }
@@ -213,12 +216,50 @@ impl GpuState {
         self.io_segments.insert(segment.index, segment);
     }
 
+    /// Releases the I/O segments of a context in slot `slot` with the
+    /// system mode `system_mode`, with their page table entries.
+    ///
+    /// lv1 releases the segment that each index now holds, which can be the
+    /// segment of another context. It stops at the first index that holds
+    /// none.
+    ///
+    /// Facts: `topic:lv1.gpu.context_destructor`.
+    fn release_io_segments(&mut self, slot: u32, system_mode: u64) {
+        for segment in context::io_segments(slot, system_mode) {
+            if self.io_segments.remove(&segment.index).is_none() {
+                break;
+            }
+            self.io_page_table
+                .retain(|page, _| page.segment != segment.index);
+        }
+    }
+
+    /// Frees the context in slot `slot`; see [`GpuChange::ContextFreed`].
+    fn free_context(&mut self, slot: u32) {
+        let context = self.contexts.remove(&slot);
+        debug_assert!(
+            context.is_some(),
+            "a free of a context that the state does not hold"
+        );
+        let Some(context) = context else {
+            return;
+        };
+        self.controls.remove(&slot);
+        self.release_io_segments(slot, context.system_mode);
+        for head in self.device.iter_mut().flat_map(|device| &mut device.heads) {
+            if head.cursor.owner == Some(slot) {
+                head.cursor.owner = None;
+                head.cursor.shown = false;
+            }
+        }
+    }
+
     /// Applies `change` to the state.
     ///
-    /// An answer of `gpu_context_attribute` or `gpu_context_intr` names only
-    /// an open, a context and an index that the state holds. A change that
-    /// names another one fails a debug assertion, and a release build drops
-    /// it.
+    /// An answer of `gpu_context_free`, `gpu_context_attribute` or
+    /// `gpu_context_intr` names only an open, a context and an index that
+    /// the state holds. A change that names another one fails a debug
+    /// assertion, and a release build drops it.
     pub(crate) fn apply(&mut self, change: GpuChange) {
         match change {
             GpuChange::Opened { open, regions } => {
@@ -235,6 +276,7 @@ impl GpuState {
                     self.make_io_segment(segment);
                 }
             }
+            GpuChange::ContextFreed { slot } => self.free_context(slot),
             GpuChange::IoPageMapped(entry) => {
                 self.io_page_table.insert(entry.page, entry);
             }
@@ -384,6 +426,13 @@ pub enum GpuChange {
         slot: u32,
         /// The context.
         context: GpuContext,
+    },
+    /// The call freed a GPU context. The change also releases the context's
+    /// I/O segments with their mapped pages. It hides each cursor whose
+    /// image the context set, and the cursor then has no owner.
+    ContextFreed {
+        /// The slot of the context.
+        slot: u32,
     },
     /// lv1 wrote this I/O page table entry in a segment of a GPU context,
     /// in place of the page's old entry.
