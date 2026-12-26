@@ -22,6 +22,31 @@ pub enum HexError {
     },
 }
 
+/// Why a `keys.toml` was refused.
+///
+/// A message quotes no value, and a field name only with its long runs of
+/// hex digits redacted. A `toml::de::Error` keeps the whole input and
+/// prints the refused line, so neither variant holds one.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum TomlRefusal {
+    /// A refusal at a known place in the file.
+    #[error("line {line}, column {column}: {message}")]
+    At {
+        /// 1-based line.
+        line: usize,
+        /// 1-based column, in characters.
+        column: usize,
+        /// What is wrong there.
+        message: String,
+    },
+    /// A refusal with no recorded place.
+    #[error("{message}")]
+    Unplaced {
+        /// What is wrong.
+        message: String,
+    },
+}
+
 /// Why the vault could not be located, read, or reconciled.
 #[derive(Debug, thiserror::Error)]
 pub enum KeyVaultError {
@@ -54,9 +79,9 @@ pub enum KeyVaultError {
     Toml {
         /// The file.
         at: Provenance,
-        /// The parser's refusal.
+        /// What the file breaks.
         #[source]
-        source: Box<toml::de::Error>,
+        source: TomlRefusal,
     },
     /// A value that should be hex is not.
     #[error("{at}: {what}: {source}")]
@@ -96,7 +121,7 @@ pub enum KeyVaultError {
     UnknownName {
         /// The file.
         at: Provenance,
-        /// The field as written.
+        /// The field, with a long run of hex digits redacted.
         name: String,
     },
     /// A revision that is not a hex number in `0..=0x7fff`.
@@ -104,7 +129,7 @@ pub enum KeyVaultError {
     BadRevision {
         /// Where.
         at: Provenance,
-        /// The value as written.
+        /// The value, or only its length when it could hold key text.
         value: String,
     },
     /// An LV2 keyset's version label that names no firmware version or
@@ -115,7 +140,7 @@ pub enum KeyVaultError {
     BadVersion {
         /// Where.
         at: Provenance,
-        /// The value as written.
+        /// The value, or only its length when it could hold key text.
         value: String,
     },
     /// A `keys.toml` keyset whose label field belongs to another class.

@@ -371,12 +371,24 @@ fn pasted_key_table_rows_file_app_npdrm_and_package_rows_and_skip_the_rest() {
 
 #[test]
 fn a_reported_name_never_carries_the_hex_it_swallowed() {
-    let text = format!("ss::Kf1_u0: {} ss::Kf2_u0: {}\n", h(0x21, 16), h(0x22, 16));
-    let v = parse_text(&text).unwrap();
-    assert_eq!(v.ignored().len(), 1);
-    let reason = v.ignored()[0].reason.to_string();
-    assert!(reason.contains("<hex>"), "{reason}");
-    assert!(!reason.contains("2121"), "{reason}");
+    for swallowed in [
+        ["0x21"; 16].join(", "),
+        ["21"; 16].join(" "),
+        h(0x21, 16),
+        ["21"; 16].join(":"),
+    ] {
+        let text = format!("ss::Kf1_u0: {swallowed} ss::Kf2_u0: {}\n", h(0x22, 16));
+        let v = parse_text(&text).unwrap();
+        assert_eq!(
+            v.ignored()
+                .iter()
+                .map(|i| i.reason.clone())
+                .collect::<Vec<_>>(),
+            [IgnoreReason::UnrecognizedName {
+                name: "ss::Kf1_u<hex> ss::Kf2_u0".to_string()
+            }]
+        );
+    }
 }
 
 #[test]

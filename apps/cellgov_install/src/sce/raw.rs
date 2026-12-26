@@ -6,6 +6,8 @@
     clippy::cast_lossless
 )]
 
+use std::fmt;
+
 use cellgov_ps3_abi::format::sce::{
     SCE_MAGIC_U32, SELF_PROGRAM_ID_SIZE, SELF_PROGRAM_ID_TYPE_OFFSET,
     SELF_PROGRAM_ID_VERSION_OFFSET,
@@ -40,7 +42,6 @@ pub struct SceContainerHeader {
 
 /// 0x40-byte AES-256-CBC-encrypted envelope holding the per-file data key + IV
 /// used to decrypt the metadata directory.
-#[derive(Debug)]
 #[repr(C)]
 #[cfg_attr(not(test), allow(dead_code))]
 pub struct MetadataKeyEnvelope {
@@ -52,6 +53,12 @@ pub struct MetadataKeyEnvelope {
     pub aes_iv: [u8; 16],
     /// Offset 0x30: padding; must decrypt to all zero for a correct ERK/RIV.
     pub aes_iv_padding: [u8; 16],
+}
+
+impl fmt::Debug for MetadataKeyEnvelope {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("MetadataKeyEnvelope { .. }")
+    }
 }
 
 /// 0x20-byte header at the start of the AES-128-CTR-encrypted metadata

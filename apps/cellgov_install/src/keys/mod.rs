@@ -12,7 +12,7 @@ mod schema;
 mod types;
 mod vault;
 
-pub use error::{HexError, KeyVaultError};
+pub use error::{HexError, KeyVaultError, TomlRefusal};
 pub use hex::decode_hex;
 pub use installed::{import_into, remove_installed, ImportOutcome, KeyImportError, KeyRemoveError};
 pub use lv2_version::{version_label, Lv2Versions};
@@ -22,6 +22,10 @@ pub use vault::{installed_keys_dir, KeyVault, ENV_KEYS, INSTALLED_KEYS_FILE};
 #[cfg(test)]
 #[path = "tests/keys_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/refusal_text_tests.rs"]
+mod refusal_text_tests;
 
 #[cfg(test)]
 #[path = "tests/lv2_keys_tests.rs"]

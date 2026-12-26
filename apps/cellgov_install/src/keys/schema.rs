@@ -1,15 +1,21 @@
 //! Reads and writes the normalized `keys.toml` format.
 
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
+use toml::de::{DeString, DeTable, DeValue};
+use toml::Spanned;
 
 use super::hex::hex;
-use super::loader::{Loader, PendingHalf};
+use super::loader::{
+    decode_named_hex, length_only, redacted_label, redacted_name, Loader, PendingHalf,
+};
 use super::names::{classify_name, parse_revision, Kind, NameClass};
 use super::{
     CryptoMaterial, KeyVault, KeyVaultError, Lv2Versions, Provenance, SelfClass, SelfKey, Slot,
+    TomlRefusal,
 };
 
 /// One `[[app]]` / `[[npdrm]]` / `[[lv2]]` / `[[lv1]]` / `[[scepkg]]`
@@ -36,41 +42,237 @@ enum TomlRevision {
 }
 
 struct TomlVault {
-    scepkg: Vec<TomlSelfKey>,
-    app: Vec<TomlSelfKey>,
-    npdrm: Vec<TomlSelfKey>,
-    lv2: Vec<TomlSelfKey>,
-    lv1: Vec<TomlSelfKey>,
-    material: Vec<TomlMaterial>,
-    scalars: BTreeMap<String, toml::Value>,
+    scepkg: Vec<PlacedKeyset>,
+    app: Vec<PlacedKeyset>,
+    npdrm: Vec<PlacedKeyset>,
+    lv2: Vec<PlacedKeyset>,
+    lv1: Vec<PlacedKeyset>,
+    material: Vec<PlacedMaterial>,
+    scalars: Vec<TomlScalar>,
 }
+
+/// A keyset table and its 1-based line.
+type PlacedKeyset = (usize, TomlSelfKey);
+
+/// A `[[material]]` table, its 1-based line, and each of its field names
+/// with the name's [`shown_field`].
+type PlacedMaterial = (usize, BTreeMap<String, String>, TomlMaterial);
+
+/// A top-level value that is not one of the table arrays.
+struct TomlScalar {
+    name: String,
+    /// The name's [`shown_field`].
+    shown: String,
+    /// The 1-based line of the name.
+    line: usize,
+    value: toml::Value,
+}
+
+/// A top-level value, with its name's [`shown_field`] and the 1-based line
+/// of the name.
+struct NamedValue<'t> {
+    shown: String,
+    line: usize,
+    value: Spanned<DeValue<'t>>,
+}
+
+/// The top-level values of a `keys.toml`, by name.
+type NamedValues<'t> = BTreeMap<String, NamedValue<'t>>;
+
+/// The fields of [`TomlSelfKey`].
+const KEYSET_FIELDS: [&str; 5] = ["revision", "version", "label", "erk", "riv"];
 
 impl TomlVault {
     /// Separates known table arrays before the remaining top-level values
     /// become scalar candidates.
-    fn parse(text: &str) -> Result<Self, toml::de::Error> {
-        let mut values: BTreeMap<String, toml::Value> = toml::from_str(text)?;
+    fn parse(text: &str) -> Result<Self, TomlRefusal> {
+        // The parser words its messages from fixed text and TOML type
+        // names. A serde message can quote a value, so `converted` drops it.
+        let document = DeTable::parse(text)
+            .map_err(|e| refusal_at(text, e.span(), e.message().to_string()))?;
+        let mut values: NamedValues<'_> = document
+            .into_inner()
+            .into_iter()
+            .map(|(name, value)| {
+                let named = NamedValue {
+                    shown: shown_field(text, &name),
+                    line: line_of(text, &name.span()),
+                    value,
+                };
+                (name.into_inner().into_owned(), named)
+            })
+            .collect();
+        let scepkg = take_keysets(text, &mut values, "scepkg")?;
+        let app = take_keysets(text, &mut values, "app")?;
+        let npdrm = take_keysets(text, &mut values, "npdrm")?;
+        let lv2 = take_keysets(text, &mut values, "lv2")?;
+        let lv1 = take_keysets(text, &mut values, "lv1")?;
+        let material = take_materials(text, &mut values)?;
+        let mut scalars = values
+            .into_iter()
+            .map(|(name, NamedValue { shown, line, value })| {
+                let value = converted(text, value, || {
+                    format!("field {shown:?} holds a number too large to read; quote a hex value")
+                })?;
+                Ok(TomlScalar {
+                    name,
+                    shown,
+                    line,
+                    value,
+                })
+            })
+            .collect::<Result<Vec<_>, TomlRefusal>>()?;
+        // The map holds the names in alphabetical order, and a conflict of
+        // two of them names the earlier line first.
+        scalars.sort_by_key(|scalar| scalar.line);
         Ok(Self {
-            scepkg: take_table_array(&mut values, "scepkg")?,
-            app: take_table_array(&mut values, "app")?,
-            npdrm: take_table_array(&mut values, "npdrm")?,
-            lv2: take_table_array(&mut values, "lv2")?,
-            lv1: take_table_array(&mut values, "lv1")?,
-            material: take_table_array(&mut values, "material")?,
-            scalars: values,
+            scepkg,
+            app,
+            npdrm,
+            lv2,
+            lv1,
+            material,
+            scalars,
         })
     }
 }
 
-fn take_table_array<T: DeserializeOwned>(
-    values: &mut BTreeMap<String, toml::Value>,
+/// The field name `name` of `text` as a refusal shows it: its
+/// [`redacted_name`], or only its length when the file writes it with a
+/// backslash. An escape such as `\x5a` spells a byte of a key, and the name
+/// then holds that byte as a character.
+fn shown_field(text: &str, name: &Spanned<DeString<'_>>) -> String {
+    let written = text.get(name.span());
+    if written.is_some_and(|written| !written.contains('\\')) {
+        redacted_name(name.get_ref())
+    } else {
+        length_only(name.get_ref())
+    }
+}
+
+/// The tables under `name`, before a conversion takes them.
+fn tables<'v, 't>(
+    values: &'v NamedValues<'t>,
     name: &str,
-) -> Result<Vec<T>, toml::de::Error> {
+) -> impl Iterator<Item = &'v DeTable<'t>> {
+    let rows = values
+        .get(name)
+        .and_then(|named| named.value.get_ref().as_array());
+    rows.into_iter()
+        .flat_map(|rows| rows.iter())
+        .filter_map(|row| row.get_ref().as_table())
+}
+
+/// Takes the `[[material]]` tables.
+fn take_materials(
+    text: &str,
+    values: &mut NamedValues<'_>,
+) -> Result<Vec<PlacedMaterial>, TomlRefusal> {
+    let shape = || {
+        "[[material]] is an array of tables whose fields, `kind` included, are strings".to_string()
+    };
+    // A flattened field loses its place, and the conversion would then name
+    // the line of the table.
+    let not_text = tables(values, "material")
+        .flat_map(|row| row.values())
+        .find(|value| !value.get_ref().is_str());
+    if let Some(value) = not_text {
+        return Err(refusal_at(text, Some(value.span()), shape()));
+    }
+    let shown: Vec<BTreeMap<String, String>> = tables(values, "material")
+        .map(|row| {
+            row.keys()
+                .map(|name| (name.get_ref().to_string(), shown_field(text, name)))
+                .collect()
+        })
+        .collect();
+    let rows: Vec<Spanned<TomlMaterial>> = take_table_array(text, values, "material", shape)?;
+    // A row that is not a table fails the conversion, so each row has its names.
+    Ok(rows
+        .into_iter()
+        .zip(shown)
+        .map(|(row, shown)| (line_of(text, &row.span()), shown, row.into_inner()))
+        .collect())
+}
+
+/// Takes the keyset tables under `name`, naming a field they do not have.
+fn take_keysets(
+    text: &str,
+    values: &mut NamedValues<'_>,
+    name: &str,
+) -> Result<Vec<PlacedKeyset>, TomlRefusal> {
+    let unknown = tables(values, name)
+        .flat_map(|row| row.keys())
+        .find(|field| !KEYSET_FIELDS.contains(&field.get_ref().as_ref()));
+    if let Some(field) = unknown {
+        return Err(refusal_at(
+            text,
+            Some(field.span()),
+            format!(
+                "[[{name}]] has no field {:?} (fields: {})",
+                shown_field(text, field),
+                KEYSET_FIELDS.join(", ")
+            ),
+        ));
+    }
+    let rows: Vec<Spanned<TomlSelfKey>> = take_table_array(text, values, name, || {
+        format!(
+            "[[{name}]] is an array of tables with string fields `erk` and `riv`; \
+             `version` and `label` are strings, `revision` a string or an integer up to 0x7fff"
+        )
+    })?;
+    Ok(rows
+        .into_iter()
+        .map(|row| (line_of(text, &row.span()), row.into_inner()))
+        .collect())
+}
+
+fn take_table_array<T: DeserializeOwned>(
+    text: &str,
+    values: &mut NamedValues<'_>,
+    name: &str,
+    shape: impl FnOnce() -> String,
+) -> Result<Vec<T>, TomlRefusal> {
     values
         .remove(name)
-        .map(toml::Value::try_into)
+        .map(|rows| converted(text, rows.value, shape))
         .transpose()
         .map(|rows| rows.unwrap_or_default())
+}
+
+/// `value` as a `T`, or a refusal at its place that says `shape`.
+fn converted<T: DeserializeOwned>(
+    text: &str,
+    value: Spanned<DeValue<'_>>,
+    shape: impl FnOnce() -> String,
+) -> Result<T, TomlRefusal> {
+    T::deserialize(toml::de::ValueDeserializer::from(value))
+        .map_err(|e| refusal_at(text, e.span(), shape()))
+}
+
+/// The refusal `message` at the start of `span` in `text`.
+fn refusal_at(text: &str, span: Option<Range<usize>>, message: String) -> TomlRefusal {
+    let Some(before) = span.and_then(|span| text.get(..span.start)) else {
+        return TomlRefusal::Unplaced { message };
+    };
+    let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
+    // An editor gives a byte order mark no column.
+    let in_line = before[line_start..].trim_start_matches('\u{feff}');
+    TomlRefusal::At {
+        line: line_after(before),
+        column: in_line.chars().count() + 1,
+        message,
+    }
+}
+
+/// The 1-based line of `text` that `span` starts on.
+fn line_of(text: &str, span: &Range<usize>) -> usize {
+    line_after(text.get(..span.start).unwrap_or_default())
+}
+
+/// The 1-based line of the text that follows `before`.
+fn line_after(before: &str) -> usize {
+    before.matches('\n').count() + 1
 }
 
 /// A lossless record for key material with no current decrypt-path consumer.
@@ -89,30 +291,32 @@ impl Loader {
         at: Provenance,
         bytes: &[u8],
     ) -> Result<(), KeyVaultError> {
-        let text = std::str::from_utf8(bytes).map_err(|e| KeyVaultError::Toml {
-            at: at.clone(),
-            source: Box::new(<toml::de::Error as serde::de::Error>::custom(e)),
-        })?;
-        let parsed = TomlVault::parse(text).map_err(|source| KeyVaultError::Toml {
-            at: at.clone(),
-            source: Box::new(source),
-        })?;
-        for (name, value) in parsed.scalars {
-            let raw = toml_scalar_bytes(&at, &name, value)?;
+        let parsed = utf8_text(bytes)
+            .and_then(TomlVault::parse)
+            .map_err(|source| KeyVaultError::Toml {
+                at: at.clone(),
+                source,
+            })?;
+        for scalar in parsed.scalars {
+            let at = Provenance::at(&at.path, scalar.line);
+            let (name, shown) = (scalar.name, scalar.shown);
+            let raw = toml_scalar_bytes(&at, &name, &shown, scalar.value)?;
             match classify_name(&name, Some(raw.len())) {
-                NameClass::Scalar(slot) => self.add_scalar(slot, raw, &name, at.clone())?,
+                NameClass::Scalar(slot) => self.add_scalar(slot, raw, &shown, at)?,
                 NameClass::Half { kind, part, label } => self.add_half(
                     kind,
                     part,
                     label,
                     PendingHalf {
                         bytes: raw,
-                        what: name,
-                        at: at.clone(),
+                        what: shown,
+                        at,
                     },
                     true,
                 )?,
-                NameClass::Unknown => return Err(KeyVaultError::UnknownName { at, name }),
+                NameClass::Unknown => {
+                    return Err(KeyVaultError::UnknownName { at, name: shown });
+                }
             }
         }
         for (kind, entries) in [
@@ -122,25 +326,28 @@ impl Loader {
             (Kind::Class(SelfClass::Lv2), parsed.lv2),
             (Kind::Class(SelfClass::Lv1), parsed.lv1),
         ] {
-            for entry in entries {
+            for (line, entry) in entries {
+                let at = Provenance::at(&at.path, line);
                 let key = SelfKey {
                     erk: fixed(&at, &format!("[[{kind}]] erk"), &entry.erk)?,
                     riv: fixed(&at, &format!("[[{kind}]] riv"), &entry.riv)?,
                 };
                 let label = keyset_label(&at, kind, entry)?;
-                self.add_keyset(kind, Some(&label), key, at.clone())?;
+                self.add_keyset(kind, Some(&label), key, at)?;
             }
         }
-        for entry in parsed.material {
-            self.ingest_material(&at, entry)?;
+        for (line, shown, entry) in parsed.material {
+            self.ingest_material(&Provenance::at(&at.path, line), &shown, entry)?;
         }
         Ok(())
     }
 
-    /// Validate one `[[material]]` table and add it to the vault.
+    /// Validate one `[[material]]` table and add it to the vault. `shown`
+    /// gives the [`shown_field`] of each of its field names.
     fn ingest_material(
         &mut self,
         at: &Provenance,
+        shown: &BTreeMap<String, String>,
         entry: TomlMaterial,
     ) -> Result<(), KeyVaultError> {
         if entry.kind.trim().is_empty() || !is_ascii_ident(&entry.kind) {
@@ -154,16 +361,16 @@ impl Loader {
             if name == "kind" || name == "label" {
                 continue;
             }
+            let shown = shown
+                .get(&name)
+                .map_or_else(|| length_only(&name), String::clone);
             if !is_ascii_ident(&name) {
                 return Err(toml_refusal(
                     at,
-                    format!("[[material]] component {name:?} must be an ASCII identifier"),
+                    format!("[[material]] component {shown:?} must be an ASCII identifier"),
                 ));
             }
-            components.push((
-                name.clone(),
-                super::loader::decode_named_hex(at, &name, &value)?,
-            ));
+            components.push((name, decode_named_hex(at, &shown, &value)?));
         }
         if components.is_empty() {
             return Err(toml_refusal(
@@ -211,33 +418,36 @@ fn lv1_material_key(kind: &str, label: &str, components: &[(String, Vec<u8>)]) -
     })
 }
 
-/// The bytes of a top-level scalar: a hex string or a byte array.
+/// The bytes of a top-level scalar: a hex string or a byte array. `shown`
+/// is the [`shown_field`] of its name.
 fn toml_scalar_bytes(
     at: &Provenance,
     name: &str,
+    shown: &str,
     value: toml::Value,
 ) -> Result<Vec<u8>, KeyVaultError> {
     match value {
-        toml::Value::String(s) => super::loader::decode_named_hex(at, name, &s),
-        toml::Value::Array(items) => toml_byte_array(at, name, &items),
+        toml::Value::String(s) => decode_named_hex(at, shown, &s),
+        toml::Value::Array(items) => toml_byte_array(at, shown, &items),
         _ if classify_name(name, None) == NameClass::Unknown => Err(KeyVaultError::UnknownName {
             at: at.clone(),
-            name: name.to_string(),
+            name: shown.to_string(),
         }),
         other => Err(toml_refusal(
             at,
             format!(
-                "field {name:?} must be a hex string or byte array, not {}",
+                "field {shown:?} must be a hex string or byte array, not {}",
                 other.type_str()
             ),
         )),
     }
 }
 
-/// A byte array of integers in `0..=255`.
+/// A byte array of integers in `0..=255`; `shown` is the field's
+/// [`shown_field`].
 fn toml_byte_array(
     at: &Provenance,
-    name: &str,
+    shown: &str,
     items: &[toml::Value],
 ) -> Result<Vec<u8>, KeyVaultError> {
     let mut raw = Vec::with_capacity(items.len());
@@ -247,14 +457,14 @@ fn toml_byte_array(
             toml::Value::Integer(_) => {
                 return Err(toml_refusal(
                     at,
-                    format!("field {name:?}: byte array element {index} is outside 0..=255"),
+                    format!("field {shown:?}: byte array element {index} is outside 0..=255"),
                 ))
             }
             other => {
                 return Err(toml_refusal(
                     at,
                     format!(
-                        "field {name:?}: byte array element {index} is {}, not an integer",
+                        "field {shown:?}: byte array element {index} is {}, not an integer",
                         other.type_str()
                     ),
                 ))
@@ -289,7 +499,7 @@ fn keyset_label(at: &Provenance, kind: Kind, entry: TomlSelfKey) -> Result<Strin
             if Lv2Versions::parse(&v).is_none() {
                 return Err(KeyVaultError::BadVersion {
                     at: at.clone(),
-                    value: v,
+                    value: redacted_label(&v),
                 });
             }
             Ok(v)
@@ -301,7 +511,7 @@ fn keyset_label(at: &Provenance, kind: Kind, entry: TomlSelfKey) -> Result<Strin
                 .filter(|r| *r <= 0x7FFF)
                 .ok_or_else(|| KeyVaultError::BadRevision {
                     at: at.clone(),
-                    value: i.to_string(),
+                    value: redacted_label(&i.to_string()),
                 })?;
             Ok(format!("0x{revision:04x}"))
         }
@@ -309,7 +519,7 @@ fn keyset_label(at: &Provenance, kind: Kind, entry: TomlSelfKey) -> Result<Strin
             if parse_revision(&s).is_none() {
                 return Err(KeyVaultError::BadRevision {
                     at: at.clone(),
-                    value: s,
+                    value: redacted_label(&s),
                 });
             }
             Ok(s)
@@ -328,8 +538,17 @@ fn is_ascii_ident(s: &str) -> bool {
 fn toml_refusal(at: &Provenance, message: String) -> KeyVaultError {
     KeyVaultError::Toml {
         at: at.clone(),
-        source: Box::new(<toml::de::Error as serde::de::Error>::custom(message)),
+        source: TomlRefusal::Unplaced { message },
     }
+}
+
+/// `bytes` as text, or a refusal at the first byte that is not UTF-8.
+fn utf8_text(bytes: &[u8]) -> Result<&str, TomlRefusal> {
+    std::str::from_utf8(bytes).map_err(|e| {
+        let end = e.valid_up_to();
+        let valid = String::from_utf8_lossy(&bytes[..end]);
+        refusal_at(&valid, Some(end..end), "not UTF-8 text".to_string())
+    })
 }
 
 fn fixed<const N: usize>(
@@ -337,7 +556,7 @@ fn fixed<const N: usize>(
     what: &str,
     text: &str,
 ) -> Result<[u8; N], KeyVaultError> {
-    let bytes = super::loader::decode_named_hex(at, what, text)?;
+    let bytes = decode_named_hex(at, what, text)?;
     bytes
         .as_slice()
         .try_into()

@@ -14,7 +14,7 @@ pub struct SelfKey {
 }
 
 /// An imported cryptographic record preserved even when no current decrypt path uses it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct CryptoMaterial {
     /// The source catalog's key class.
     pub kind: String,
@@ -30,12 +30,19 @@ impl fmt::Debug for SelfKey {
     }
 }
 
+impl fmt::Debug for CryptoMaterial {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("CryptoMaterial { .. }")
+    }
+}
+
 /// Where a vault value came from, for diagnostics.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Provenance {
     /// The file the value was read from.
     pub path: PathBuf,
-    /// 1-based line within a text file; `None` for TOML and raw files.
+    /// 1-based line within a text file, or of a field or a table of a
+    /// `keys.toml`; `None` for a raw file.
     pub line: Option<NonZeroUsize>,
 }
 

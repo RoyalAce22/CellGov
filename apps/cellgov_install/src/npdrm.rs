@@ -7,6 +7,7 @@
     clippy::cast_lossless
 )]
 
+use std::fmt;
 use std::path::{Path, PathBuf};
 
 #[cfg(feature = "decrypt")]
@@ -59,8 +60,14 @@ pub struct NpdHeaderInfo {
 }
 
 /// The 16 bytes of one title's RAP file, as read from disk.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Rap(pub [u8; 16]);
+
+impl fmt::Debug for Rap {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Rap(..)")
+    }
+}
 
 /// Whether [`read_rap`] may find no file at the path it reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

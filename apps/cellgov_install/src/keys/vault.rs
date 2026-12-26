@@ -5,10 +5,10 @@ use std::ffi::OsString;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use super::loader::Loader;
+use super::loader::{redacted_name, Loader};
 use super::{
-    CryptoMaterial, IgnoreReason, Ignored, KeyVaultError, Lv2Versions, Provenance, SelfClass,
-    SelfKey, Slot,
+    version_label, CryptoMaterial, IgnoreReason, Ignored, KeyVaultError, Lv2Versions, Provenance,
+    SelfClass, SelfKey, Slot,
 };
 
 /// Environment variable naming an external vault (file or directory).
@@ -24,7 +24,10 @@ pub fn installed_keys_dir(vfs_root: &Path) -> PathBuf {
 }
 
 /// A labeled-or-not SELF keyset of one class.
-#[derive(Debug, Clone)]
+///
+/// A file's label can hold key text, so this type and the tables below
+/// have no `Debug`: code that would print one does not build.
+#[derive(Clone)]
 pub(super) struct SelfEntry {
     pub(super) key: SelfKey,
     /// Suffix or section name the keyset was found under.
@@ -32,7 +35,7 @@ pub(super) struct SelfEntry {
     pub(super) at: Provenance,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub(super) struct SelfTable {
     pub(super) labeled: BTreeMap<u16, SelfEntry>,
     pub(super) unlabeled: Vec<SelfEntry>,
@@ -82,7 +85,7 @@ impl SelfTable {
 
 /// The LV2 or LV1 keysets: labeled by the firmware versions each opens,
 /// or unlabeled.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub(super) struct VersionTable {
     pub(super) labeled: BTreeMap<Lv2Versions, SelfEntry>,
     pub(super) unlabeled: Vec<SelfEntry>,
@@ -107,7 +110,7 @@ impl VersionTable {
         if let Some(existing) = self.labeled.get(&versions) {
             if existing.key != entry.key {
                 return Err(KeyVaultError::Conflict {
-                    what: format!("{class} versions {versions}"),
+                    what: format!("{class} versions {}", shown_versions(versions)),
                     first: existing.at.clone(),
                     second: entry.at,
                 });
@@ -126,6 +129,23 @@ impl VersionTable {
         if !known {
             self.unlabeled.push(entry);
         }
+    }
+}
+
+/// `versions` as a refusal or the inventory shows it.
+///
+/// Any 16 hex digits parse as a version word, half a key too. So an end that
+/// has no dotted form is `<hex>`. The word of all ones, which ends a range
+/// with no last version, keeps its digits.
+fn shown_versions(versions: Lv2Versions) -> String {
+    let end = |version| match version {
+        u64::MAX => version_label(version),
+        _ => redacted_name(&version_label(version)),
+    };
+    if versions.lo == versions.hi {
+        end(versions.lo)
+    } else {
+        format!("{}-{}", end(versions.lo), end(versions.hi))
     }
 }
 
@@ -572,7 +592,8 @@ impl KeyVault {
     }
 
     /// The labels of `class`'s keysets as the inventory prints them:
-    /// `0x000a` revisions, or `3.60-3.61` version ranges.
+    /// `0x000a` revisions, or `3.60-3.61` version ranges. An end of a range
+    /// that has no dotted form is `<hex>`, except the word of all ones.
     #[must_use]
     pub fn labels(&self, class: SelfClass) -> Vec<String> {
         match class {
@@ -580,10 +601,9 @@ impl KeyVault {
                 .labeled_revisions(class)
                 .map(|r| format!("0x{r:04x}"))
                 .collect(),
-            SelfClass::Lv2 | SelfClass::Lv1 => self
-                .labeled_versions(class)
-                .map(|v| v.to_string())
-                .collect(),
+            SelfClass::Lv2 | SelfClass::Lv1 => {
+                self.labeled_versions(class).map(shown_versions).collect()
+            }
         }
     }
 

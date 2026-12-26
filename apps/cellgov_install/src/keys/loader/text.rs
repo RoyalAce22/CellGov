@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use crate::keys::hex::{decode_hex, is_hex_token};
+use crate::keys::hex::{decode_hex, is_hex_separator, is_hex_token};
 use crate::keys::names::{classify_name, parse_revision, words, Kind, NameClass, Part};
 use crate::keys::{
     version_label, CryptoMaterial, IgnoreReason, KeyVaultError, Lv2Versions, Provenance, SelfClass,
@@ -41,7 +41,7 @@ impl Block {
         if let Some((existing, first_line)) = self.props.get(&prop) {
             if !existing.eq_ignore_ascii_case(value) {
                 return Err(KeyVaultError::Conflict {
-                    what: format!("[{}] {prop}", redacted_name(&self.name)),
+                    what: format!("[{}] {}", redacted_name(&self.name), redacted_name(&prop)),
                     first: Provenance::at(path, *first_line),
                     second: at.clone(),
                 });
@@ -266,8 +266,8 @@ impl Loader {
         let riv = prop(&["riv", "iv"]);
         let self_type = prop(&["self_type", "selftype"]).map(|(v, _)| v.to_ascii_uppercase());
         let ty = prop(&["type"]).map(|(v, _)| v.to_ascii_uppercase());
-        let revision = prop(&["revision", "key_revision", "sdk_type"]).map(|(v, _)| v);
-        let version = prop(&["version"]).map(|(v, _)| v);
+        let revision = prop(&["revision", "key_revision", "sdk_type"]);
+        let version = prop(&["version"]);
         let shown = redacted_name(&block.name);
         let kind = block_kind(self_type.as_deref(), ty.as_deref(), &block.name);
         let half_reason = |present: Part| {
@@ -317,7 +317,7 @@ impl Loader {
             erk: fixed_key(&erk_bytes, &erk_at, &format!("[{shown}] erk"))?,
             riv: fixed_key(&riv_bytes, &riv_at, &format!("[{shown}] riv"))?,
         };
-        let Some(label) = block_label(kind, revision, version, &block.name, &at)? else {
+        let Some(label) = block_label(path, kind, revision, version, &block.name)? else {
             self.vault
                 .ignore(at, IgnoreReason::UnusedKeyset { name: shown });
             return Ok(());
@@ -392,29 +392,30 @@ fn fixed_key<const N: usize>(
 }
 
 /// The label a keyset block files its key under, or `None` for a debug
-/// revision's keyset, which no decrypt path uses.
+/// revision's keyset, which no decrypt path uses. `revision` and `version`
+/// are the block's properties, each with the line it is on.
 fn block_label(
+    path: &Path,
     kind: Kind,
-    revision: Option<String>,
-    version: Option<String>,
+    revision: Option<(String, usize)>,
+    version: Option<(String, usize)>,
     name: &str,
-    at: &Provenance,
 ) -> Result<Option<String>, KeyVaultError> {
     match (kind, revision, version) {
         // The firmware versions an LV2 or LV1 keyset opens label it: the
         // `version=` word, or the block's own name (`[lv2-3.55]`); its
         // `revision=` names no key.
-        (Kind::Class(class), _, Some(v)) if class.is_version_labeled() => {
+        (Kind::Class(class), _, Some((v, line))) if class.is_version_labeled() => {
             match Lv2Versions::parse(&v) {
                 Some(_) => Ok(Some(v)),
                 None => Err(KeyVaultError::BadVersion {
-                    at: at.clone(),
-                    value: v,
+                    at: Provenance::at(path, line),
+                    value: redacted_label(&v),
                 }),
             }
         }
         (Kind::Class(class), _, None) if class.is_version_labeled() => Ok(Some(name.to_string())),
-        (_, Some(r), _) => match parse_revision(&r) {
+        (_, Some((r, line)), _) => match parse_revision(&r) {
             Some(_) => Ok(Some(r)),
             // scetool keeps a `revision=8000` keyset for debug SELFs. Bit
             // 15 of the SCE header's revision word marks an unencrypted
@@ -422,8 +423,8 @@ fn block_label(
             // the vault is consulted, so the keyset is never used.
             None if is_debug_revision(&r) => Ok(None),
             None => Err(KeyVaultError::BadRevision {
-                at: at.clone(),
-                value: r,
+                at: Provenance::at(path, line),
+                value: redacted_label(&r),
             }),
         },
         (_, None, _) => Ok(Some(name.to_string())),
@@ -509,27 +510,16 @@ pub(super) fn file_at(path: &Path) -> Provenance {
     Provenance::file(path)
 }
 
-/// Redacts long hexadecimal runs and limits the label to one line.
-fn redacted_name(name: &str) -> String {
-    let mut out = String::with_capacity(name.len());
-    let mut run = String::new();
-    let flush = |run: &mut String, out: &mut String| {
-        if run.len() >= 8 {
-            out.push_str("<hex>");
-        } else {
-            out.push_str(run);
-        }
-        run.clear();
-    };
-    for c in name.chars() {
-        if c.is_ascii_hexdigit() {
-            run.push(c);
-        } else {
-            flush(&mut run, &mut out);
-            out.push(c);
-        }
-    }
-    flush(&mut run, &mut out);
+/// Redacts long runs of hex digits and limits the label to one line.
+///
+/// Eight digits are a long run across the separators [`decode_hex`]
+/// drops. Sixteen are one across any punctuation, so that a firmware
+/// version range stays readable.
+pub(in crate::keys) fn redacted_name(name: &str) -> String {
+    // The longer run comes first: the pass for eight digits would take its
+    // digits out of the count.
+    let far = redacted_runs(name, 16, |c| !c.is_alphanumeric());
+    let out = redacted_runs(&far, 8, is_hex_separator);
     const MAX: usize = 72;
     if out.chars().count() > MAX {
         let cut: String = out.chars().take(MAX).collect();
@@ -537,6 +527,51 @@ fn redacted_name(name: &str) -> String {
     } else {
         out
     }
+}
+
+/// `text` with `<hex>` for each run of `least` or more hex digits. A run
+/// continues across the characters `joins` accepts.
+fn redacted_runs(text: &str, least: usize, joins: impl Fn(char) -> bool) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut run = String::new();
+    let flush = |run: &mut String, out: &mut String| {
+        if run.chars().filter(char::is_ascii_hexdigit).count() >= least {
+            let digits = run.trim_end_matches(&joins);
+            out.push_str("<hex>");
+            out.push_str(&run[digits.len()..]);
+        } else {
+            out.push_str(run);
+        }
+        run.clear();
+    };
+    for c in text.chars() {
+        // `0x5a`, or `\x5a` inside a run.
+        let prefix = matches!(c, 'x' | 'X') && run.ends_with(['0', '\\']);
+        if c.is_ascii_hexdigit() || prefix || (!run.is_empty() && joins(c)) {
+            run.push(c);
+        } else {
+            flush(&mut run, &mut out);
+            out.push(c);
+        }
+    }
+    flush(&mut run, &mut out);
+    out
+}
+
+/// A refused revision or version as a refusal shows it: only its length
+/// when it is longer than such a label, else its [`redacted_name`].
+pub(in crate::keys) fn redacted_label(value: &str) -> String {
+    const MAX: usize = 12;
+    if value.chars().count() > MAX {
+        length_only(value)
+    } else {
+        redacted_name(value)
+    }
+}
+
+/// `value` as a refusal shows it when no part of it can be shown.
+pub(in crate::keys) fn length_only(value: &str) -> String {
+    format!("<{} characters>", value.chars().count())
 }
 
 pub(in crate::keys) fn decode_named_hex(

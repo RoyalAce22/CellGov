@@ -17,8 +17,7 @@ pub fn decode_hex(text: &str) -> Result<Vec<u8>, HexError> {
                 chars.next();
             }
             c if c.is_ascii_hexdigit() => digits.push(c as u8),
-            c if c.is_whitespace()
-                || matches!(c, ',' | ':' | '-' | '_' | '{' | '}' | ';' | '"' | '\'') => {}
+            c if is_hex_separator(c) => {}
             c => return Err(HexError::NonHex { ch: c }),
         }
     }
@@ -35,6 +34,11 @@ pub fn decode_hex(text: &str) -> Result<Vec<u8>, HexError> {
             (hi << 4) | lo
         })
         .collect())
+}
+
+/// Whether [`decode_hex`] skips `c` between digits.
+pub(super) fn is_hex_separator(c: char) -> bool {
+    c.is_whitespace() || matches!(c, ',' | ':' | '-' | '_' | '{' | '}' | ';' | '"' | '\'')
 }
 
 /// Lowercase hex of `bytes`, no separators.
