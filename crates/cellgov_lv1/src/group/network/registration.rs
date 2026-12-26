@@ -10,6 +10,7 @@ use super::multicast::MulticastList;
 use super::wake_on_lan::WakeAddresses;
 use super::{
     control, disconnect_port, indicator, interrupt_mask, interrupt_port, multicast, rx_dma, tx_dma,
+    wlan,
 };
 use crate::group::state::StateChange;
 use crate::group::table::Group;
@@ -30,6 +31,7 @@ pub(crate) const GROUP: Group = Group {
         rx_dma::HYPERCALLS,
         tx_dma::HYPERCALLS,
         multicast::HYPERCALLS,
+        wlan::HYPERCALLS,
     ],
     lanes: &[232..=239],
     hashed_surfaces: &[

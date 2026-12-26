@@ -3391,6 +3391,12 @@ lv1.network.4_93_kernel_s_call_of_net_control_request_1.1	4.93	lv2_kernel	0x8000
 lv1.network.4_93_kernel_s_call_of_net_control_request_1.2	4.93	lv2_kernel	0x80000000000a3680-0x80000000000a3698	disasm	current	none	The kernel passes the bus id and the device id at +16 and +8 of its device record in r3 and r4, 1 in r5, and 0 in r6 to r8.
 lv1.network.4_93_kernel_s_call_of_net_control_request_1.3	4.93	lv2_kernel	0x80000000000a36a0-0x80000000000a36d8	disasm	current	none	For an r3 other than 0 or an r4 of 0, the kernel's function returns 0x80010005.
 lv1.network.4_93_kernel_s_call_of_net_control_request_1.4	4.93	lv2_kernel	0x80000000000a36a0-0x80000000000a36d8	disasm	current	none	For an r3 of 0 and an r4 other than 0, the kernel's function keeps r4 at +56 of the record.
+lv1.network.4_93_kernel_s_call_of_net_driver_wlan_eurus_proxy.buffer	4.93	lv2_kernel	0x80000000000a7e60-0x80000000000a7ea0	disasm	current	none	The kernel allocates 4096 bytes at a multiple of 4096 for the buffer.
+lv1.network.4_93_kernel_s_call_of_net_driver_wlan_eurus_proxy.condition	4.93	lv2_kernel	0x80000000000a7ee0-0x80000000000a7ef8	disasm	current	none	The kernel sends the call only when the byte at +49 of a global object is 0 and bit 45 of its doubleword at +8 is set.
+lv1.network.4_93_kernel_s_call_of_net_driver_wlan_eurus_proxy.failure	4.93	lv2_kernel	0x80000000000a8008-0x80000000000a8018	disasm	current	none	The kernel turns an r3 whose low word is not 0 into the status 0x8001000C.
+lv1.network.4_93_kernel_s_call_of_net_driver_wlan_eurus_proxy.inputs	4.93	lv2_kernel	0x80000000000a7ff8-0x80000000000a8000	disasm	current	none	The kernel passes in r3 the address that its function at 0x800000000007014C gives for the buffer, 4096 in r4 and 0 in r5.
+lv1.network.4_93_kernel_s_call_of_net_driver_wlan_eurus_proxy.no_adapter	4.93	lv2_kernel	0x80000000000a7efc-0x80000000000a7f14	disasm	current	none	When that byte is 0 and bit 45 is clear, the kernel sends no call, stores 2 at +68 of its object and returns 0.
+lv1.network.4_93_kernel_s_call_of_net_driver_wlan_eurus_proxy.sc	4.93	lv2_kernel	0x80000000000a8004	disasm	current	none	The kernel's `sc` for the call is at 0x80000000000A8004.
 lv1.network.4_93_kernel_s_call_of_net_remove_multicast_address.call_site	4.93	lv2_kernel	0x80000000000a5700	disasm	current	none	The kernel's `sc` for the call is at 0x80000000000A5700.
 lv1.network.4_93_kernel_s_call_of_net_remove_multicast_address.caller	4.93	lv2_kernel	0x80000000000a4408	disasm	current	none	The function at 0x80000000000A56DC, which sends the call, has the one direct caller 0x80000000000A4408.
 lv1.network.4_93_kernel_s_call_of_net_remove_multicast_address.inputs	4.93	lv2_kernel	0x80000000000a56e4-0x80000000000a56fc	disasm	current	none	The kernel passes the bus id and the device id at +16 and +8 of its device record in r3 and r4, 0 in r5 and 1 in r6.
@@ -3571,6 +3577,19 @@ lv1.network.net_control.9	4.93	lv1	0x307f4c-0x307f78	disasm	current	none	The han
 lv1.network.net_control.return_register	4.93	lv1	0x307ee0	disasm	withdrawn	lv1.network.net_control.return_status	The `net_control` function returns the status in r31.
 lv1.network.net_control.return_status	4.93	lv1	0x307ee0	disasm	current	none	The `net_control` function copies the status from r31 to its return register r3.
 lv1.network.net_control.wrong_state_unlock	4.93	lv1	0x307ee0	disasm	current	none	The `net_control` wrong-state exit releases the lock before returning.
+lv1.network.net_driver_wlan_eurus_proxy.absent	4.93	lv1	0x307b38-0x307b40	disasm	current	none	A wireless byte of 0 at +24 of the global object gives `WLAN_ABSENT_R3`.
+lv1.network.net_driver_wlan_eurus_proxy.address	4.93	lv1	0x30793c	disasm	current	none	The 4.93 row of `WLAN_HANDLERS` holds the address of the `net_driver_wlan_eurus_proxy` handler.
+lv1.network.net_driver_wlan_eurus_proxy.buffer_address	4.93	lv1	0x307adc-0x307ae8	disasm	current	none	After the wireless check, an r3 that is not a multiple of 4096 gives `LV1_ILLEGAL_PARAMETER_VALUE` with r3 marked.
+lv1.network.net_driver_wlan_eurus_proxy.buffer_size	4.93	lv1	0x307af0-0x307afc	disasm	current	none	After the check of r3, an r4 other than 4096 gives `LV1_ILLEGAL_PARAMETER_VALUE` with r4 marked.
+lv1.network.net_driver_wlan_eurus_proxy.check_order	4.93	lv1	0x3079d0-0x307a18	disasm	current	none	The handler checks the ready byte, r5, the privilege of the caller's partition and the wireless byte at +24 of the global object, in this order, and the first failure is the answer.
+lv1.network.net_driver_wlan_eurus_proxy.inputs	4.93	lv1	0x30794c-0x307970	disasm	current	none	The handler keeps r3 to r5.
+lv1.network.net_driver_wlan_eurus_proxy.no_device_check	4.93	lv1	0x3079d0-0x307a48	disasm	current	none	The handler reads neither the state word of the network device nor its open set.
+lv1.network.net_driver_wlan_eurus_proxy.not_ready	4.93	lv1	0x307b18-0x307b20	disasm	current	none	A ready byte of 0 gives `LV1_INTERNAL_ERROR`, zero-extended.
+lv1.network.net_driver_wlan_eurus_proxy.privilege	4.93	lv1	0x307b28-0x307b30	disasm	current	none	A partition without the privilege of `net_control_privileged` gives `WLAN_NO_PRIVILEGE_R3`.
+lv1.network.net_driver_wlan_eurus_proxy.r5	4.93	lv1	0x307b04-0x307b10	disasm	current	none	An r5 other than 0 gives `WLAN_R5_R3`.
+lv1.network.net_driver_wlan_eurus_proxy.return_slots	4.93	lv1	0xc08	disasm	current	none	The handler writes no return slot itself, and the vector's entry zeroes the return slots.
+lv1.network.net_driver_wlan_eurus_proxy.worker	4.93	lv1	0x307a30-0x307a50	disasm	current	none	The handler passes r3 and 4096 to the function at 0x246B68, and each status of it other than 0 gives `LV1_ILLEGAL_PARAMETER_VALUE` with r3 marked.
+lv1.network.net_driver_wlan_eurus_proxy.worker_store	4.93	lv1	0x246c24-0x246c28	disasm	current	none	The function at 0x246B68 keeps the size at +16 and the real address of the buffer at +24 of its object.
 lv1.network.net_remove_multicast_address.check_order	4.93	lv1	0x307774-0x307788	disasm	current	none	The handler checks the bus range (`NETWORK_DMA_BUS_MAX`), the bus id (`NETWORK_DMA_BUS`), the device id (`NETWORK_DMA_DEVICE`), the state word and r6, in this order. The first failure is the answer.
 lv1.network.net_remove_multicast_address.handler	4.93	lv1	0x3076dc	disasm	current	none	The 4.93 row of `NETWORK_MULTICAST_HANDLERS` holds the handler's address.
 lv1.network.net_remove_multicast_address.linux_all_addresses	none	none	none	outside	current	none	Linux sends one call with an address of 0 and an r6 of 1 before it adds the addresses of a new list.
@@ -3658,6 +3677,13 @@ lv1.network.privilege_mask.1	4.93	lv1	0x309830-0x309868	disasm	current	none	The 
 lv1.network.privilege_mask.2	4.93	lv1	0x3096d4-0x309710	disasm	current	none	At each check, lv1 reads the mask from v1 of a node of lpar 1's repository. A missing node gives the mask 0.
 lv1.network.privilege_mask.3	4.93	lv1	0x329ab8-0x329ad4	disasm	current	none	The name of the node is `ios.net.eurus.lpar`.
 lv1.network.privilege_mask.4	none	none	none	capture	current	none	On the console, v1 of the node holds `NET_CONTROL_PRIVILEGE_MASK`.
+lv1.network.ready_byte.initial	4.93	lv1	0x3ab514	disasm	current	none	lv1's init first stores 0 in the ready byte, at +27 of the network device's global object.
+lv1.network.ready_byte.mac_address_initial	4.93	lv1	0x23df70-0x23df94	disasm	current	none	The constructor of a device object stores 0 at +16.
+lv1.network.ready_byte.mac_address_store	4.93	lv1	0x23e590-0x23e5cc	disasm	current	none	The function at 0x23E55C stores the MAC address at +16 of the device's object only when the ready byte is not 0.
+lv1.network.ready_byte.no_mac_address	4.93	lv1	0x23e610-0x23e63c	disasm	current	none	When neither its argument nor a boot parameter gives a MAC address other than 0, the function at 0x23E55C stores 0 in the ready byte and returns -24.
+lv1.network.ready_byte.set	4.93	lv1	0x3ab3f0-0x3ab3fc	disasm	current	none	lv1's init stores 1 in the ready byte after the global object and the objects of the TOC slots at r2 - 1824 and r2 - 1832 exist.
+lv1.network.ready_byte.shutdown	4.93	lv1	0x23e224-0x23e22c	disasm	current	none	The function at 0x225484 stores 0 in the ready byte through the function at 0x23E220.
+lv1.network.ready_byte.slots	4.93	lv1	0x353cc8-0x353cd4	disasm	current	none	The TOC slots at r2 - 25456 and r2 - 25448, which init uses, hold the addresses in the slots at r2 - 1824 and r2 - 1832.
 lv1.network.receive_dma_start_function.busy	4.93	lv1	0x2429e4-0x242a0c	disasm	current	none	The start function changes the word at +280 of the 288-byte object from 0 to 1, and returns -9 when the word is not 0.
 lv1.network.receive_dma_start_function.descriptor	4.93	lv1	0x242b24	disasm	current	none	The start function stores the low word of its second input in the controller's register at +2560, or at +2816 when the doubleword at +264 of the 288-byte object is 1.
 lv1.network.receive_dma_start_function.descriptor_unchecked	4.93	lv1	0x2429c8-0x242b24	disasm	current	none	The start function checks no bit of its second input, and reads no memory at that address.

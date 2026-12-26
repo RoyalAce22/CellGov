@@ -95,6 +95,7 @@ fn handler_rows() -> Vec<HandlerRow> {
         row!(NET_SET_INTERRUPT_STATUS_INDICATOR, network::STATUS_INDICATOR_HANDLERS, network::status_indicator_handler, handler, 0x308204),
         row!(NET_SET_INTERRUPT_MASK, network::INTERRUPT_MASK_HANDLERS, network::interrupt_mask_handler, handler, 0x307FE0),
         row!(NET_CONTROL, network::NET_CONTROL_HANDLERS, network::net_control_handler, handler, 0x307D2C),
+        row!(NET_DRIVER_WLAN_EURUS_PROXY, network::WLAN_HANDLERS, network::wlan_handlers, proxy, 0x30793C),
         row!(CONNECT_INTERRUPT_EVENT_RECEIVE_PORT, network::INTERRUPT_PORT_HANDLERS, network::interrupt_port_handler, handler, 0x305CF0),
         row!(DISCONNECT_INTERRUPT_EVENT_RECEIVE_PORT, network::DISCONNECT_PORT_HANDLERS, network::disconnect_port_handler, handler, 0x305B8C),
         row!(ENABLE_LOGICAL_SPE, spe::ENABLE_LOGICAL_SPE_HANDLERS, spe::enable_logical_spe_handler, handler, 0x2FD394),

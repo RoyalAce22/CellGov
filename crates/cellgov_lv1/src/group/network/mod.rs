@@ -16,6 +16,7 @@ mod state_word;
 mod storage_port;
 mod tx_dma;
 mod wake_on_lan;
+mod wlan;
 
 pub use address_list::AddressListChange;
 pub(crate) use registration::GROUP;

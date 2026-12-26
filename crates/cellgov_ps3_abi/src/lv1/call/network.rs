@@ -90,6 +90,16 @@ pub const NET_SET_INTERRUPT_MASK: u64 = 193;
 /// form; see [`crate::lv1::network`].
 pub const NET_CONTROL: u64 = 194;
 
+/// `net_driver_wlan_eurus_proxy`: three inputs and no output.
+/// - r3 is the logical partition address of the buffer for the wireless
+///   adapter's commands and events.
+/// - r4 is the size of the buffer.
+/// - r5 is a third input, which must be 0.
+///
+/// The lv1 handler [OFW-4.93 lv1 a:0x30793C] reads the inputs in this
+/// form; see [`crate::lv1::network`].
+pub const NET_DRIVER_WLAN_EURUS_PROXY: u64 = 196;
+
 /// `connect_interrupt_event_receive_port`: four inputs and no output.
 /// - r3 is the id of a bus.
 /// - r4 is the id of a device on that bus.
