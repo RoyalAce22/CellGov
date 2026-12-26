@@ -1,7 +1,7 @@
 use super::*;
 use crate::group::interrupt::event_port::{EventReceivePort, EventReceivePortState};
 use crate::group::memory::address_space::AddressSpaceState;
-use crate::group::spe::{LogicalSpe, LogicalSpeState};
+use crate::group::spe::{EnabledSpe, LogicalSpe, LogicalSpeState};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::event_port::game_os_port_id;
 use cellgov_ps3_abi::lv1::spe::{
@@ -85,7 +85,7 @@ fn call(
         spes,
         spaces: &spaces,
     };
-    set_notifier(r, firmware, &table)
+    set_notifier(r, firmware, &table, &EnabledSpeState::default())
 }
 
 fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
@@ -196,6 +196,26 @@ fn an_spe_of_a_type_with_no_read_flags_is_refused_after_the_port_checks() {
             &ports(boot_port_id())
         ),
         answered(0x0000_0004_FFFF_FFFA, &[])
+    );
+}
+
+#[test]
+fn the_busy_check_reads_the_flags_of_an_enabled_spe_and_not_its_types_flags() {
+    // No guest call enables a type 3 SPE. Its type gives no +184 doubleword,
+    // so only the enabled value can pass the check
+    // [OFW-4.93 lv1 a:0x2FBC98-0x2FBCAC].
+    let id = boot_spe_id();
+    let mut hv = crate::Hypervisor::new();
+    hv.set_firmware("4.93");
+    hv.apply_change_unchecked(SpeChange::Constructed(spe(id, 3)).into());
+    let r = request(id, 0, 0);
+    let what =
+        "an SPE transition notifier call on an SPE whose type's +184 doubleword no read gives clear of the call function's busy bits";
+    assert_eq!(hv.dispatch(&r), refused(&r, what));
+    hv.apply_change_unchecked(SpeChange::Enabled(EnabledSpe { spe: id, spu: 0 }).into());
+    assert_eq!(
+        hv.dispatch(&r),
+        answered(0, &[SpeChange::NotifierCleared(id)])
     );
 }
 

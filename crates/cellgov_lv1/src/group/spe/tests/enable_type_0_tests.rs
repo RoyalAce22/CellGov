@@ -3,7 +3,7 @@ use super::*;
 use crate::group::spe::id_checks::{hold_type_0_spes, shadow_pages, status_write, type_0_calls};
 use crate::group::spe::TransitionNotifier;
 use crate::Hypervisor;
-use cellgov_ps3_abi::lv1::call::DESTRUCT_LOGICAL_SPE;
+use cellgov_ps3_abi::lv1::call::{DESTRUCT_LOGICAL_SPE, SET_SPE_TRANSITION_NOTIFIER};
 
 /// `LV1_WRONG_STATE` (-11) marked for r3 [OFW-4.93 lv1 a:0x2FBE18-0x2FBE38].
 const WRONG_STATE_R3: u64 = 0x0000_0001_FFFF_FFF5;
@@ -62,6 +62,34 @@ fn the_kernels_six_calls_answer_0_and_give_each_spe_the_spu_of_its_loop_index() 
             "SPU {spu}"
         );
     }
+}
+
+/// The doubleword at +184 of the SPE `id` of `hv`.
+fn flags(hv: &Hypervisor, id: u64) -> Option<u64> {
+    let spe = hv.groups().spe().spes().spe(id).expect("a held SPE");
+    hv.groups().spe().enabled().flags("4.93", spe)
+}
+
+#[test]
+fn an_enable_changes_the_flags_that_a_notifier_call_reads_for_that_spe_only() {
+    // The type 0 worker's value [OFW-4.93 lv1 a:0x2FB7B8-0x2FB7D8] and the
+    // enable method's value [OFW-4.93 lv1 a:0x2FBC98-0x2FBCAC].
+    let constructed = Some(0x0001_0000_0000_0000);
+    let mut hv = with_type_0_spes();
+    let calls = type_0_calls();
+    let (first, second) = (calls[0].id, calls[1].id);
+    assert_eq!(flags(&hv, first), constructed);
+    assert_eq!(dispatch(&mut hv, &request(first, 0)), enabled(first, 0));
+    assert_eq!(flags(&hv, first), Some(0x0001_0003_0000_0000));
+    assert_eq!(flags(&hv, second), constructed);
+    let mut clear = request(first, 0);
+    clear.number = SET_SPE_TRANSITION_NOTIFIER;
+    let mut cleared = HypercallAnswer::lv1_status(0, []);
+    cleared.push_change(SpeChange::NotifierCleared(first));
+    assert_eq!(
+        dispatch(&mut hv, &clear),
+        HypercallDisposition::Answered(cleared)
+    );
 }
 
 #[test]

@@ -12,13 +12,13 @@ use std::collections::BTreeMap;
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::SET_SPE_TRANSITION_NOTIFIER;
 use cellgov_ps3_abi::lv1::spe::{
-    logical_spe_constructed_flags, spe_transition_notifier_handler, LOGICAL_SPE_TYPE_1,
-    LOGICAL_SPE_TYPE_1_TRANSITION_MASK, SET_SPE_TRANSITION_NOTIFIER_MASK_R3,
-    SET_SPE_TRANSITION_NOTIFIER_PORT_NO_ENTRY_R3, SET_SPE_TRANSITION_NOTIFIER_SPE_NO_ENTRY_R3,
-    SPE_CALL_BUSY_BITS,
+    spe_transition_notifier_handler, LOGICAL_SPE_TYPE_1, LOGICAL_SPE_TYPE_1_TRANSITION_MASK,
+    SET_SPE_TRANSITION_NOTIFIER_MASK_R3, SET_SPE_TRANSITION_NOTIFIER_PORT_NO_ENTRY_R3,
+    SET_SPE_TRANSITION_NOTIFIER_SPE_NO_ENTRY_R3, SPE_CALL_BUSY_BITS,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
+use super::enable::EnabledSpeState;
 use super::{SpeChange, LOGICAL_SPE_NOTIFIER_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
@@ -36,7 +36,12 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
             spes: input.groups.spe().spes(),
             spaces: input.groups.memory().spaces(),
         };
-        set_notifier(request, input.firmware, &table)
+        set_notifier(
+            request,
+            input.firmware,
+            &table,
+            input.groups.spe().enabled(),
+        )
     },
 }];
 
@@ -133,10 +138,7 @@ fn no_entry(r3: u64) -> HypercallDisposition {
 ///
 /// No failure changes the notifier. lv1's call function calls the method
 /// only when the SPE's doubleword at +184 has no bit of
-/// `SPE_CALL_BUSY_BITS`. The handler reads the value that the SPE's type
-/// worker gives it from `logical_spe_constructed_flags`. Of the calls that
-/// CellGov answers, only `enable_logical_spe` changes that value, to
-/// `LOGICAL_SPE_TYPE_0_ENABLED_FLAGS`, which has none of those bits.
+/// `SPE_CALL_BUSY_BITS`. [`EnabledSpeState::flags`] gives that doubleword.
 ///
 /// Each event receive port that the hypervisor holds passes lv1's two
 /// state checks on r5.
@@ -156,6 +158,7 @@ pub(crate) fn set_notifier(
     request: &HypercallRequest,
     firmware: Option<&str>,
     table: &ObjectTable<'_>,
+    enabled: &EnabledSpeState,
 ) -> HypercallDisposition {
     let Some(firmware) = firmware.filter(|fw| spe_transition_notifier_handler(fw).is_some()) else {
         return refuse(
@@ -174,7 +177,8 @@ pub(crate) fn set_notifier(
         }
     };
     // lv1 tests +184 in its call function, after the r5 checks.
-    let unread_gate = logical_spe_constructed_flags(firmware, spe.spe_type)
+    let unread_gate = enabled
+        .flags(firmware, spe)
         .filter(|flags| flags & SPE_CALL_BUSY_BITS == 0)
         .is_none();
     let gate_refusal = || {

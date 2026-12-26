@@ -11,12 +11,12 @@ use cellgov_ps3_abi::lv1::call::ENABLE_LOGICAL_SPE;
 use cellgov_ps3_abi::lv1::spe::{
     enable_logical_spe_handler, logical_spe_constructed_flags, ENABLE_LOGICAL_SPE_BUSY_R3,
     ENABLE_LOGICAL_SPE_NO_ENTRY_R3, ENABLE_LOGICAL_SPE_STATE, ENABLE_LOGICAL_SPE_WRONG_STATE_R3,
-    LOGICAL_SPE_ENABLED_STATUS,
+    LOGICAL_SPE_ENABLED_STATUS, LOGICAL_SPE_TYPE_0_ENABLED_FLAGS,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::shadow::write_status;
-use super::{SpeChange, SpeState, LOGICAL_SPE_ENABLED_SOURCE};
+use super::{LogicalSpe, SpeChange, SpeState, LOGICAL_SPE_ENABLED_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::irq_plug::PlugState;
@@ -70,6 +70,19 @@ impl EnabledSpeState {
     /// Whether an SPE holds the physical SPU `spu`.
     pub(crate) fn holds_spu(&self, spu: u64) -> bool {
         self.enabled.values().any(|enabled| enabled.spu == spu)
+    }
+
+    /// The doubleword at +184 of the SPE `spe` at the firmware version
+    /// `firmware`, or `None` when no read gives it.
+    ///
+    /// Of the calls that CellGov answers, only `construct_logical_spe` and
+    /// `enable_logical_spe` set this doubleword.
+    pub(super) fn flags(&self, firmware: &str, spe: &LogicalSpe) -> Option<u64> {
+        if self.enabled.contains_key(&spe.id) {
+            enable_logical_spe_handler(firmware).map(|_| LOGICAL_SPE_TYPE_0_ENABLED_FLAGS)
+        } else {
+            logical_spe_constructed_flags(firmware, spe.spe_type)
+        }
     }
 
     /// Keeps `enabled`.

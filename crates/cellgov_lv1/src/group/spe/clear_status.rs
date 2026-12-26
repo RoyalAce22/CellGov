@@ -9,9 +9,9 @@
 
 use cellgov_ps3_abi::lv1::call::CLEAR_SPE_INTERRUPT_STATUS;
 use cellgov_ps3_abi::lv1::spe::{
-    clear_spe_interrupt_status_handler, logical_spe_constructed_flags,
-    CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT, CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3,
-    CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3, SPE_CALL_BUSY_BITS, SPE_IRQ_CLASSES,
+    clear_spe_interrupt_status_handler, CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT,
+    CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3, CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3,
+    SPE_CALL_BUSY_BITS, SPE_IRQ_CLASSES,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
@@ -36,11 +36,6 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
         )
     },
 }];
-
-/// The bits of the doubleword at +184 of an SPE that are clear when a call
-/// changes nothing: the bit of lv1's clear method and the bits of lv1's
-/// lock helper.
-const QUIET_BITS: u64 = CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT | SPE_CALL_BUSY_BITS;
 
 fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
@@ -113,15 +108,16 @@ pub(crate) fn clear_status(
             )
         }
     };
-    if logical_spe_constructed_flags(firmware, spe.spe_type)
-        .is_none_or(|flags| flags & QUIET_BITS != 0)
-    {
+    let Some(flags) = enabled
+        .flags(firmware, spe)
+        .filter(|flags| flags & SPE_CALL_BUSY_BITS == 0)
+    else {
         return refuse(
             request,
             "an SPE interrupt status clear on an SPE whose type's +184 doubleword no read gives",
         );
-    }
-    if enabled.enabled().contains_key(&spe.id) {
+    };
+    if flags & CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT != 0 {
         return refuse(
             request,
             "an SPE interrupt status clear on an enabled SPE, whose physical SPU's status CellGov does not hold",
