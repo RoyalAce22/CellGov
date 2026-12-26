@@ -252,6 +252,10 @@ fn written(change: &GpuChange) -> Vec<(u64, Vec<u8>)> {
                 ),
             ]
         }
+        GpuChange::LabelSet { slot, index, value } => {
+            let at = reports_real(slot) + u64::from(index) * GPU_HEAD_LABEL_BYTES as u64;
+            vec![(at, repeated([value; 4], GPU_HEAD_LABEL_BYTES as u64))]
+        }
         _ => Vec::new(),
     }
 }

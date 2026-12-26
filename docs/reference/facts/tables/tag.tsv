@@ -378,6 +378,7 @@ topic:lv1.gpu.display_modes	The video mode table and the pixel clock dividers of
 topic:lv1.gpu.display_object	The display object of the GPU
 topic:lv1.gpu.driver_info_block	The driver info block of a new GPU context
 topic:lv1.gpu.flips	The flips of the display heads and how lv1 completes them
+topic:lv1.gpu.frame_buffer_copy	The operations 0x600 to 0x603 of the GPU context attribute hypercall
 topic:lv1.gpu.gpu_object_table	The GPU object table
 topic:lv1.gpu.gpu_state_word	The GPU state word
 topic:lv1.gpu.initial_reports	The reports of a new GPU context

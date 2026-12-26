@@ -608,6 +608,8 @@ impl GpuState {
             GpuChange::DisplayFrequencySet(frequency) => self.display_frequency = frequency,
             // The driver info block holds the only record of these values.
             GpuChange::DisplayEventCounted { .. } | GpuChange::FlipCompleted { .. } => {}
+            // The reports hold the only record of a label.
+            GpuChange::LabelSet { .. } => {}
             GpuChange::FlipsSet(flips) => self.flips = flips,
             GpuChange::FifoPausesSet(count) => {
                 let device = self.device.as_mut();
@@ -861,6 +863,15 @@ pub enum GpuChange {
         head: usize,
         /// What lv1 recorded.
         flip: GpuFlipRecord,
+    },
+    /// The call stored a word in a label of a context.
+    LabelSet {
+        /// The slot of the context.
+        slot: u32,
+        /// The index of the label, below 16.
+        index: u32,
+        /// The value of each of the four words of the label.
+        value: u32,
     },
     /// The call paused or resumed the FIFO. The value is the new count of
     /// pauses that no resume matched.

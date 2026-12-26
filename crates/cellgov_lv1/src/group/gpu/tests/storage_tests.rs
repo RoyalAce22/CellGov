@@ -142,6 +142,7 @@ fn an_unread_firmware_gets_no_gpu_memory() {
 /// - [OFW-4.93 lv1 a:0x214624-0x214654] fills the reports.
 /// - [OFW-4.93 lv1 a:0x2147B0-0x2147E8] fills the driver info block.
 /// - [OFW-4.93 lv1 a:0x210FC8-0x210FF8] merges the block's flip status word.
+/// - [OFW-4.93 lv1 a:0x213410-0x2134B0] stores a label in each context.
 /// - [OFW-4.93 lv1 a:0x2158A4-0x2158B4] fills it again after a free.
 #[test]
 fn a_context_s_memory_holds_what_lv1_writes_until_its_free() {
@@ -188,6 +189,14 @@ fn a_context_s_memory_holds_what_lv1_writes_until_its_free() {
     let merge = [second, 0x10A, 2, 0xFFFF_FFFE, 0x10];
     assert_eq!(machine.call(GPU_CONTEXT_ATTRIBUTE, &merge), 0);
     assert_eq!(machine.words(BLOCK + 0x1140, 1), [0x4000_0012]);
+
+    // The operation 0x400 takes the low words of the index and the value.
+    let store = [second, 0x400, 1 << 32 | 15, 1 << 32 | 7];
+    assert_eq!(machine.call(GPU_CONTEXT_ATTRIBUTE, &store), 0);
+    for reports in [REPORTS - 0x1_0000, REPORTS] {
+        let last = machine.words(reports + 0xE0, 12);
+        assert_eq!(last, [label, [7; 4], label].concat(), "{reports:#x}");
+    }
 
     assert_eq!(machine.call(GPU_CONTEXT_FREE, &[second]), 0);
     let freed = machine.words(BLOCK, 0x1000);

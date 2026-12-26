@@ -14,6 +14,7 @@ mod device_unmap;
 mod display_frequency;
 mod display_mode;
 mod flip;
+mod frame_buffer_copy;
 mod gpu_attribute;
 mod info;
 mod interrupt;
@@ -27,8 +28,9 @@ mod settings;
 
 pub use self::{
     attribute::*, context::*, context_free::*, context_memory::*, device_map::*, device_unmap::*,
-    display_frequency::*, display_mode::*, flip::*, gpu_attribute::*, info::*, interrupt::*,
-    iomap::*, memory::*, memory_free::*, mode_registers::*, open::*, real_address::*, settings::*,
+    display_frequency::*, display_mode::*, flip::*, frame_buffer_copy::*, gpu_attribute::*,
+    info::*, interrupt::*, iomap::*, memory::*, memory_free::*, mode_registers::*, open::*,
+    real_address::*, settings::*,
 };
 
 #[cfg(test)]

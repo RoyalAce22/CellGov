@@ -2,9 +2,10 @@
 //! names.
 //!
 //! Some operations change one GPU context: its FIFO registers, its flip
-//! status words and its display buffers. The other operations change what
-//! the contexts share: the FIFO pause count, the two display heads and the
-//! tile regions of the local memory.
+//! status words and its display buffers. [`GPU_ATTRIBUTE_LABEL`] changes a
+//! label of each context. The other operations change what the contexts
+//! share, such as the FIFO pause count, the two display heads and the tile
+//! regions of the local memory.
 //!
 //! Facts: `hcall:gpu_context_attribute`, `topic:lv1.gpu.attribute_operations`.
 
@@ -88,15 +89,26 @@ pub const GPU_ATTRIBUTE_CURSOR: u32 = 0x10B;
 /// [OFW-4.93 lv1 a:0x223CB8-0x223DB4].
 pub const GPU_ATTRIBUTE_CURSOR_SHOWN: u32 = 0x10C;
 
+/// The operation that sets bit 0 of GPU register 0x400720 and returns 0
+/// [OFW-4.93 lv1 a:0x2112B8-0x2112D4].
+pub const GPU_ATTRIBUTE_SET_400720: u32 = 0x201;
+
 /// The operation that sets a tile region
 /// [OFW-4.93 lv1 a:0x216260-0x2165E8].
 pub const GPU_ATTRIBUTE_TILE: u32 = 0x300;
 
+/// The operation that stores the low word of r6 in the four words of a label
+/// of each context. The low word of r5 is the index of the label
+/// [OFW-4.93 lv1 a:0x211164-0x211178] [OFW-4.93 lv1 a:0x21339C-0x2134E0].
+pub const GPU_ATTRIBUTE_LABEL: u32 = 0x400;
+
+/// The count of labels that [`GPU_ATTRIBUTE_LABEL`] can name
+/// [OFW-4.93 lv1 a:0x2133A0] [OFW-4.93 lv1 a:0x2133D0-0x2133F0].
+pub const GPU_ATTRIBUTE_LABELS: u32 = 16;
+
 /// The operations that lv1 has and that [`crate::lv1::gpu`] gives no facts
 /// for, ascending [OFW-4.93 lv1 a:0x210E10-0x2115D0].
-pub const GPU_ATTRIBUTE_OTHER_OPERATIONS: [u32; 9] = [
-    0x201, 0x202, 0x301, 0x302, 0x400, 0x600, 0x601, 0x602, 0x603,
-];
+pub const GPU_ATTRIBUTE_OTHER_OPERATIONS: [u32; 3] = [0x202, 0x301, 0x302];
 
 /// Whether lv1 runs `operation` for an r3 that names no context
 /// [OFW-4.93 lv1 a:0x210DD8-0x210DF4] [OFW-4.93 lv1 a:0x210F68-0x210F84]

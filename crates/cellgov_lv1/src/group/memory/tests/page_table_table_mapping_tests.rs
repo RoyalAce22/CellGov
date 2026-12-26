@@ -2,9 +2,8 @@
 
 use super::*;
 
-/// [OFW-4.93 lv1 a:0x2DD6EC-0x2DD70C] tests the page size, then the read
-/// only flag. [OFW-4.93 lv1 a:0x2ED5E0-0x2ED618] gives the two r3 values.
-/// A page as large as the table passes the size check.
+/// [OFW-4.93 lv1 a:0x2DD6EC-0x2DD70C]
+/// [OFW-4.93 lv1 a:0x2ED5E0-0x2ED618]
 #[test]
 fn a_page_in_a_table_s_mapping_gets_lv1_s_r3_unless_it_fits_and_is_read_only() {
     // The address is a multiple of 1 MB, so a 1 MB page can start at it.

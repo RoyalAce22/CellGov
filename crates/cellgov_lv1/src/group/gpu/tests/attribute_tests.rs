@@ -240,6 +240,8 @@ fn an_operation_on_a_context_changes_that_context_only() {
 /// - [OFW-4.93 lv1 a:0x2243F0-0x22446C] sets the image of the cursor.
 /// - [OFW-4.93 lv1 a:0x224474-0x2244B0] sets the position of the cursor.
 /// - [OFW-4.93 lv1 a:0x223D28-0x223D78] shows and hides the cursor.
+/// - [OFW-4.93 lv1 a:0x2112B8-0x2112D4] sets the register and returns 0.
+/// - [OFW-4.93 lv1 a:0x2223AC-0x2223D4] returns 0 with no set-up.
 #[test]
 fn an_operation_on_the_shared_state_changes_the_pauses_or_one_head() {
     let head = |flip_mode, cursor| GpuHead { flip_mode, cursor };
@@ -273,6 +275,8 @@ fn an_operation_on_the_shared_state_changes_the_pauses_or_one_head() {
             1, [first; 2],
         ),
         ("the operation with no effect", vec![[0, 0x100, 9, 9, 9, 9]], 0, [first; 2]),
+        ("the set of register 0x400720", vec![[SECOND, 0x201, 9, 9, 9, 9]], 0, [first; 2]),
+        ("the end of no frame buffer copy", vec![[SECOND, 0x603, 9, 9, 9, 9]], 0, [first; 2]),
         (
             "the flip mode of each head",
             vec![[0, 0x101, 0, 1, 0, 0], [SECOND, 0x101, words(1, 1), words(1, 4), 0, 0]],
@@ -418,12 +422,16 @@ fn a_tile_region_takes_the_registers_of_its_context_s_memory() {
 /// - [OFW-4.93 lv1 a:0x223908-0x223948] refuses a display frequency event.
 /// - [OFW-4.93 lv1 a:0x223950-0x223964] refuses a display frequency.
 /// - [OFW-4.93 lv1 a:0x223A14-0x223A18] is a second refusal of a display frequency.
+/// - [OFW-4.93 lv1 a:0x2133A0-0x2133F0] refuses a label above 15.
+/// - [OFW-4.93 lv1 a:0x222590-0x2225FC] refuses a copy with no set-up.
+/// - [OFW-4.93 lv1 a:0x22244C-0x2224D0] refuses a wait with no set-up.
 #[test]
 fn a_refused_call_gets_its_r3_and_changes_nothing() {
     let free = gpu_context_handle(2);
     let size = MEMORY_SIZE as u32;
     let illegal = GPU_CONTEXT_ATTRIBUTE_R3;
     let unknown = GPU_CONTEXT_ATTRIBUTE_UNKNOWN_R3;
+    let not_set_up = 0xFFFF_FFF5;
     #[rustfmt::skip]
     let cases = [
         ("a FIFO set-up of a free slot", [free, 1, 0, 0, 0, 0], illegal),
@@ -452,6 +460,10 @@ fn a_refused_call_gets_its_r3_and_changes_nothing() {
         ("a display frequency of head 2", [0, 0x108, 2, 2, 1, 0], illegal),
         ("a flip of a free slot", [free, 0x102, 0, 0, 0, 0], illegal),
         ("a flip status index with a high word", [SECOND, 0x10A, 1 << 32, 0, 1, 0], illegal),
+        ("a frame buffer copy of a free slot", [free, 0x601, 0, 0, 0, 0], illegal),
+        ("a frame buffer copy wait with no set-up", [SECOND, 0x602, 0, 0, 0, 0], not_set_up),
+        ("a frame buffer copy with no set-up", [SECOND, 0x601, 0, 0, 0, 0], not_set_up),
+        ("a label 16", [SECOND, 0x400, 16, 1, 0, 0], illegal),
         ("a show with no cursor image", [0, 0x10C, 0, 1, 0, 0], illegal),
         ("a tile of a memory with no tile", [gpu_context_handle(0), 0x300, 0, 0, 0, 0], illegal),
         ("a tile past the tiles of the memory", [SECOND, 0x300, 4, 0, 0, 0], illegal),

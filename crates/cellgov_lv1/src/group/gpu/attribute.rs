@@ -3,8 +3,10 @@
 //!
 //! The handler answers the operations that lv1 has at 4.93, except
 //! [`GPU_ATTRIBUTE_OTHER_OPERATIONS`]. Each of these is a refusal that names
-//! the operation. Some arguments of the other operations are refusals too,
-//! such as a compressed tile and a second display event.
+//! the operation. Some arguments of an operation that the handler answers
+//! also make the call a refusal, such as a compressed tile and a second
+//! display event. A set-up of the frame buffer copy that passes lv1's size
+//! checks is also a refusal.
 
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::GPU_CONTEXT_ATTRIBUTE;
@@ -14,11 +16,13 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use super::device::{pause_and_resume_fifo, pause_fifo, resume_fifo};
 use super::display_event::signal;
 use super::{
-    display_frequency, flip, storage, GpuChange, GpuContext, GpuContextControl, GpuCursor,
-    GpuDevice, GpuDisplayBuffer, GpuFifoSetup, GpuHead, GpuMemoryShare, GpuState, GpuTile,
+    display_frequency, flip, frame_buffer_copy, storage, GpuChange, GpuContext, GpuContextControl,
+    GpuCursor, GpuDevice, GpuDisplayBuffer, GpuFifoSetup, GpuHead, GpuMemoryShare, GpuState,
+    GpuTile,
 };
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
+use crate::group::memory::region::MemoryState;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -27,8 +31,8 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     name: "gpu_context_attribute",
     cost: None,
     handler: |request, input| {
-        let (run, signalled) =
-            attribute_with(request, input.firmware, input.groups.gpu(), input.storage);
+        let (gpu, regions) = (input.groups.gpu(), input.groups.memory().regions());
+        let (run, signalled) = attribute_with(request, input.firmware, gpu, regions, input.storage);
         let mut run = storage::with_writes(run, None, request, input.storage);
         if let HypercallDisposition::Answered(answer) = &mut run {
             let origin = request.into();
@@ -83,17 +87,15 @@ pub(super) const TILE_SHARE: usize = 3;
 /// The operations are [`GPU_ATTRIBUTE_OTHER_OPERATIONS`].
 fn unmodelled(operation: u32) -> Option<UnmodelledError> {
     let what = match operation {
-        0x201 => "a gpu_context_attribute operation 0x201, which writes GPU register 0x400720",
-        0x202 => "a gpu_context_attribute operation 0x202, which reads GPU register 0x2100",
+        0x202 => {
+            "a gpu_context_attribute operation 0x202, for which lv1 stores GPU registers that no \
+             source gives, such as 0x2100, 0x3204 and 0x400100, in the driver info block of each \
+             context"
+        }
         0x301 => "a gpu_context_attribute operation 0x301, which sets a zcull region",
         0x302 => {
             "a gpu_context_attribute operation 0x302, which sets a zcull region in the I/O window"
         }
-        0x400 => "a gpu_context_attribute operation 0x400, whose lv1 function is not read",
-        0x600 => "a gpu_context_attribute operation 0x600, which sets up the frame buffer copy",
-        0x601 => "a gpu_context_attribute operation 0x601, which copies to the frame buffer",
-        0x602 => "a gpu_context_attribute operation 0x602, which waits for the frame buffer copy",
-        0x603 => "a gpu_context_attribute operation 0x603, which ends the frame buffer copy",
         _ => return None,
     };
     Some(UnmodelledError::new(what))
@@ -133,6 +135,8 @@ pub(super) struct Target<'a> {
     pub(super) slot: u32,
     context: GpuContext,
     pub(super) state: &'a GpuState,
+    /// The partition's memory regions.
+    regions: &'a MemoryState,
     pub(super) storage: &'a GuestMemory,
 }
 
@@ -384,8 +388,43 @@ fn shared_operation(
     }
 }
 
+/// The changes that store `value` in the four words of the label `index` of
+/// each context.
+///
+/// Facts: `lv1.gpu.attribute_operations.label`.
+fn label(index: u32, value: u32, state: &GpuState) -> Result<Vec<GpuChange>, OperationError> {
+    if index >= GPU_ATTRIBUTE_LABELS {
+        return Err(REFUSED);
+    }
+    let set = |&slot| GpuChange::LabelSet { slot, index, value };
+    Ok(state.contexts().keys().map(set).collect())
+}
+
 /// Runs an operation that needs the context `target`.
 fn context_operation(
+    operation: u32,
+    request: &HypercallRequest,
+    firmware: &str,
+    target: &Target<'_>,
+    device: &GpuDevice,
+) -> Result<Vec<GpuChange>, OperationError> {
+    match operation {
+        GPU_ATTRIBUTE_SET_400720 | GPU_ATTRIBUTE_COPY_END => Ok(Vec::new()),
+        GPU_ATTRIBUTE_LABEL => label(low(request.r(5)), low(request.r(6)), target.state),
+        GPU_ATTRIBUTE_COPY_SETUP => {
+            Err(frame_buffer_copy::set_up(request, firmware, target.regions))
+        }
+        // The partition never has a set-up.
+        GPU_ATTRIBUTE_COPY_START | GPU_ATTRIBUTE_COPY_WAIT => {
+            Err(OperationError::Failed(GPU_COPY_NOT_SET_UP_R3))
+        }
+        _ => one_change(operation, request, target, device).map(Vec::from_iter),
+    }
+}
+
+/// Runs an operation that needs the context `target` and makes one change at
+/// most.
+fn one_change(
     operation: u32,
     request: &HypercallRequest,
     target: &Target<'_>,
@@ -443,14 +482,16 @@ fn unlisted(operation: u32) -> OperationError {
     }
 }
 
-/// [`attribute_with`] for a partition whose storage holds no GPU memory.
+/// [`attribute_with`] for a partition with no allocated memory region, whose
+/// storage holds no GPU memory.
 #[cfg(test)]
 pub(crate) fn attribute(
     request: &HypercallRequest,
     firmware: Option<&str>,
     state: &GpuState,
 ) -> HypercallDisposition {
-    attribute_with(request, firmware, state, &GuestMemory::new(0)).0
+    let (regions, storage) = (MemoryState::default(), GuestMemory::new(0));
+    attribute_with(request, firmware, state, &regions, &storage).0
 }
 
 /// Runs one operation of a GPU context (hypercall 225). The second value
@@ -468,6 +509,10 @@ pub(crate) fn attribute(
 ///   [`GPU_CONTEXT_ATTRIBUTE_UNKNOWN_R3`].
 /// - A refused argument gets [`GPU_CONTEXT_ATTRIBUTE_R3`], but a refused
 ///   argument of the two display buffer operations gets 0.
+/// - A start of the frame buffer copy, and a wait for it, get
+///   [`GPU_COPY_NOT_SET_UP_R3`].
+/// - A set-up of that copy gets [`GPU_COPY_SETUP_NO_REGION_R3`] or
+///   [`GPU_COPY_SETUP_REGION_R3`] for a refused command buffer.
 ///
 /// The model makes these assumptions:
 /// - lv1's GPU state word holds 0. A nonzero word needs a `gpu_open` that
@@ -477,7 +522,8 @@ pub(crate) fn attribute(
 /// lv1 also does these steps, which the model does not do:
 /// - It writes the GPU registers of the new state. The state holds the
 ///   values, and CellGov models no GPU register. So
-///   [`GPU_ATTRIBUTE_CLEAR_1588`] changes only the pause count here.
+///   [`GPU_ATTRIBUTE_CLEAR_1588`] changes only the pause count here, and
+///   [`GPU_ATTRIBUTE_SET_400720`] changes nothing.
 /// - A FIFO set-up clears other parts of the channel's state.
 ///
 /// # Errors
@@ -486,6 +532,8 @@ pub(crate) fn attribute(
 /// - no lv1 image read shows the handler for `firmware`;
 /// - the call passes the checks of the GPU open and of the context, and r4
 ///   is one of [`GPU_ATTRIBUTE_OTHER_OPERATIONS`];
+/// - the call sets up the frame buffer copy with a command buffer that passes
+///   lv1's size checks, or that lies in a region that the model does not hold;
 /// - a device owns a byte of the driver info block that the call reads;
 /// - the call sets a flip timer whose length no source gives;
 /// - the call flips in flip mode 2 after a vertical blank with no display
@@ -503,11 +551,12 @@ fn attribute_with(
     request: &HypercallRequest,
     firmware: Option<&str>,
     state: &GpuState,
+    regions: &MemoryState,
     storage: &GuestMemory,
 ) -> (HypercallDisposition, Vec<u64>) {
-    if firmware.and_then(gpu_context_attribute_handler).is_none() {
+    let Some(firmware) = firmware.filter(|fw| gpu_context_attribute_handler(fw).is_some()) else {
         return (UNREAD_FIRMWARE.refusal(request), Vec::new());
-    }
+    };
     let answered = |r3| HypercallAnswer::lv1_status(r3, []);
     let failed = |error| {
         let disposition = match error {
@@ -528,6 +577,7 @@ fn attribute_with(
             slot,
             context,
             state,
+            regions,
             storage,
         };
         if matches!(operation, GPU_ATTRIBUTE_FLIP | GPU_ATTRIBUTE_QUEUE_FLIP) {
@@ -541,7 +591,7 @@ fn attribute_with(
             }
             return (HypercallDisposition::Answered(answer), done.signalled);
         }
-        context_operation(operation, request, &target, device).map(Vec::from_iter)
+        context_operation(operation, request, firmware, &target, device)
     } else {
         return failed(REFUSED);
     };

@@ -231,12 +231,11 @@ const fn outlet(interrupt: u64, id: u64) -> GameOsIoIrqOutlet {
 /// - the ids of the kernel's ports, its logical SPE, the SPE's outlets
 ///   and the virtual UART's outlet, which the hypervisor holds;
 /// - ids 26 and 27, which the two irq outlets of the GPU open hold. The
-///   first call got id 28, above both, so the console's kernel opened the
-///   GPU before that call.
+///   console's kernel opens the GPU before its first call.
 ///
 /// Facts: `topic:lv1.interrupt.port_id`, `topic:lv1.interrupt.outlet_constructor`,
 /// `lv1.gpu.open_outlets.1`, `lv1.gpu.open_outlets.2`, `lv1.gpu.open_outlets.3`,
-/// `lv1.gpu.device_table.device_1`.
+/// `lv1.gpu.open_outlets.4`, `lv1.gpu.device_table.device_1`.
 pub const GAME_OS_IO_IRQ_OUTLETS: &[GameOsIoIrqOutlets] = &[GameOsIoIrqOutlets {
     firmware: "4.93",
     outlets: &[

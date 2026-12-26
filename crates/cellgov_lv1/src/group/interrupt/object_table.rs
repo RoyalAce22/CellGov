@@ -172,24 +172,28 @@ impl HeldIdLayout {
 /// The ids of the two irq outlets that the 4.93 kernel's `gpu_open` makes
 /// in the boot.
 ///
-/// The console capture reads only the first id. The second is the next
-/// free id, and the outlet after it got id 28.
+/// The console capture reads only the first id. CellGov takes the second
+/// as the next free id.
 ///
 /// Facts: `topic:lv1.interrupt.port_id`, `lv1.gpu.open_outlets.1`,
 /// `lv1.gpu.open_outlets.2`, `lv1.gpu.open_outlets.3`,
-/// `lv1.gpu.device_table.device_1`.
+/// `lv1.gpu.open_outlets.4`, `lv1.gpu.device_table.device_1`.
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) const BOOT_GPU_OUTLETS: [u64; 2] = [26, 27];
 
 #[cfg(any(test, feature = "test-support"))]
 impl crate::Hypervisor {
-    /// Holds each object below `id` that the 4.93 kernel's boot address
-    /// space call, port calls, logical SPE call, virtual UART call and GPU
-    /// open construct, with none of the checks of those calls.
+    /// Holds each object below `id` that these parts of the 4.93 kernel's
+    /// boot construct, with none of the checks of their calls:
+    /// - the boot address space call;
+    /// - the port calls;
+    /// - the logical SPE call;
+    /// - the virtual UART call;
+    /// - the GPU open.
     ///
     /// A test uses it to make a call out of the boot's order take its
     /// captured id. It holds no outlet of hypercall 120. The region
-    /// counter keeps its value, the address space is not selected, the
+    /// counter keeps its value, and the address space is not selected. The
     /// virtual UART gets no interrupt configuration, and the GPU is not
     /// open.
     pub fn hold_boot_objects_below(&mut self, id: u64) {

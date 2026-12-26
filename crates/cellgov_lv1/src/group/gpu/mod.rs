@@ -19,6 +19,7 @@ pub(crate) mod display_event;
 mod display_frequency;
 mod driver_info;
 mod flip;
+mod frame_buffer_copy;
 mod gpu_attribute;
 mod info;
 mod interrupt;
