@@ -1,0 +1,7 @@
+address	field	width	reads	agree	value
+0x00000000003682b0	global	8	2	yes	0x000000000007c110
+0x000000000007c128	wireless	1	2	yes	0x00
+0x000000000007c129	port_switch	1	2	yes	0x00
+0x000000000007c12c	settable_0	1	2	yes	0x00
+0x000000000007c12d	settable_1	1	2	yes	0x00
+0x000000000007c12e	settable_2	1	2	yes	0x01

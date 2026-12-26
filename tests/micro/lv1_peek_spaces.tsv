@@ -88,6 +88,8 @@ lv1_io_segment/peek/cech20-cex-493/slot.tsv	lv1
 lv1_io_segment/peek/cech20-cex-493/table.tsv	lv1
 lv1_network_control/peek/cech20-cex-493/net_control.tsv	lv1
 lv1_network_port_id/peek/cech20-cex-493/network_port.tsv	lv1
+lv1_network_privilege/peek/cech20-cex-493/flags.tsv	lv1
+lv1_network_privilege/peek/cech20-cex-493/node.tsv	lv1
 lv1_network_vlan_fields/peek/cech20-cex-493/fields.tsv	lv1
 lv1_network_vlan_id/peek/cech20-cex-493/code.tsv	lv1
 lv1_network_vlan_id/peek/cech20-cex-493/immediates.tsv	lv1
