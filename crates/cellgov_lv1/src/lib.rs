@@ -76,9 +76,10 @@ pub use group::device_bus::{
     MmioMapping, OpenDevice, StorageBusOpen, StorageDeviceOpen, StorageDevicePort,
 };
 pub use group::gpu::{
-    install_gpu_memory, GpuChange, GpuContext, GpuContextControl, GpuCursor, GpuDevice,
-    GpuDeviceRegion, GpuDisplay, GpuDisplayBuffer, GpuFifoSetup, GpuHead, GpuMemoryAllocation,
-    GpuMemoryShare, GpuModeRegisters, GpuOpen, GpuRegions, GpuState, GpuTile, GPU_LV1_AREA_BASE,
+    install_gpu_memory, DisplayEvent, GpuChange, GpuContext, GpuContextControl, GpuCursor,
+    GpuDevice, GpuDeviceRegion, GpuDisplay, GpuDisplayBuffer, GpuFifoSetup, GpuHead,
+    GpuMemoryAllocation, GpuMemoryShare, GpuModeRegisters, GpuOpen, GpuRegions, GpuState, GpuTile,
+    GPU_LV1_AREA_BASE,
 };
 pub use group::interrupt::bitmap::{
     IrqStateBitmapKey, IrqStateBitmapRegistration, IrqStateBitmapState, StatusShadowWrite,

@@ -377,6 +377,7 @@ impl Runtime {
             && result.yield_reason.allows_trivial_fast_path()
             && self.dma_queue.is_empty()
             && self.timer_wakes.is_empty()
+            && self.next_display_event().is_none_or(|due| due > self.time)
             && self.rsx_cursor.get() == self.rsx_cursor.put()
             && self.rsx_call_stack.is_empty()
             && !self.rsx_flip.pending()

@@ -683,7 +683,8 @@ fn traced_disposition(disposition: &HypercallDisposition) -> TracedHypercallDisp
             | HypercallRefusal::SystemManagerRequest { .. }
             | HypercallRefusal::DispatcherRequest { .. }
             | HypercallRefusal::MediatedExternal { .. }
-            | HypercallRefusal::DeviceInterrupt { .. },
+            | HypercallRefusal::DeviceInterrupt { .. }
+            | HypercallRefusal::DisplayEvent { .. },
         ) => TracedHypercallDisposition::Refused,
         HypercallDisposition::Refused(HypercallRefusal::PartitionShutdown { .. }) => {
             TracedHypercallDisposition::PartitionShutdown

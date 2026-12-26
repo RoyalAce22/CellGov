@@ -391,11 +391,21 @@ pub enum HypercallRefusal {
         /// The case that the model does not cover.
         what: &'static str,
     },
+    /// lv1's event for a display head is a case that the model does not
+    /// cover.
+    #[error("the display event with the irq outlet {outlet}: CellGov does not model {what}")]
+    DisplayEvent {
+        /// The irq outlet of the GPU context that the event reaches, or 0
+        /// when it reaches none.
+        outlet: u64,
+        /// The case that the model does not cover.
+        what: &'static str,
+    },
 }
 
 impl HypercallRefusal {
     /// The hypercall number the refusal names, or `None` for the take of
-    /// a mediated external interrupt or a device interrupt.
+    /// a mediated external interrupt, a device interrupt or a display event.
     pub fn number(&self) -> Option<u64> {
         match self {
             Self::Unmodelled { number, .. }
@@ -412,6 +422,8 @@ impl HypercallRefusal {
                 Some(cellgov_ps3_abi::lv1::call::SHUTDOWN_LOGICAL_PARTITION)
             }
             Self::MediatedExternal { .. } | Self::DeviceInterrupt { .. } => None,
+            // No hypercall gives a display event.
+            Self::DisplayEvent { .. } => None,
         }
     }
 }
@@ -433,7 +445,8 @@ impl std::fmt::Display for RequestId {
 /// The refusal of a call is [`HypercallRefusal::UnmodelledInput`]. The
 /// refusal of a take is [`HypercallRefusal::MediatedExternal`]. The
 /// refusal of a device interrupt's event is
-/// [`HypercallRefusal::DeviceInterrupt`]. Each refusal names `what`.
+/// [`HypercallRefusal::DeviceInterrupt`], and the refusal of a display event
+/// is [`HypercallRefusal::DisplayEvent`]. Each refusal names `what`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the model does not cover {what}")]
 pub(crate) struct UnmodelledError {

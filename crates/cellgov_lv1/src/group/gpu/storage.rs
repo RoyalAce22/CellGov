@@ -16,18 +16,21 @@
 use std::ops::Range;
 
 use cellgov_effects::{Effect, WritePayload};
+use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, PageSize};
 use cellgov_ps3_abi::lv1::gpu::{
     gpu_device_real, gpu_open_handler, GPU_CONTEXT_SLOTS, GPU_DEVICE_1_WRITTEN_BYTES,
-    GPU_DRIVER_INFO_BYTES, GPU_DRIVER_INFO_CAUSES, GPU_DRIVER_INFO_CLEARED_BYTES,
-    GPU_KEPT_AREA_REAL, GPU_LABELS_BYTES, GPU_LABEL_PATTERN, GPU_LOCAL_MEMORY_BYTES,
-    GPU_LOCAL_MEMORY_REAL, GPU_NOTIFY_BYTES, GPU_NOTIFY_ENTRY, GPU_OPEN_REGION_SIZES,
-    GPU_REGISTERS_BYTES, GPU_REGISTERS_REAL, GPU_REPORTS_BYTES, GPU_REPORTS_NOTIFY_OFFSET,
-    GPU_REPORTS_REPORT_OFFSET, GPU_REPORT_ENTRIES_BYTES, GPU_REPORT_ENTRY,
+    GPU_DRIVER_INFO_BYTES, GPU_DRIVER_INFO_CAUSES, GPU_DRIVER_INFO_CLEARED_BYTES, GPU_HEAD_BLOCK,
+    GPU_HEAD_EVENTS, GPU_HEAD_FIELD, GPU_HEAD_TIME_LOW, GPU_KEPT_AREA_REAL, GPU_LABELS_BYTES,
+    GPU_LABEL_PATTERN, GPU_LOCAL_MEMORY_BYTES, GPU_LOCAL_MEMORY_REAL, GPU_NOTIFY_BYTES,
+    GPU_NOTIFY_ENTRY, GPU_OPEN_REGION_SIZES, GPU_REGISTERS_BYTES, GPU_REGISTERS_REAL,
+    GPU_REPORTS_BYTES, GPU_REPORTS_NOTIFY_OFFSET, GPU_REPORTS_REPORT_OFFSET,
+    GPU_REPORT_ENTRIES_BYTES, GPU_REPORT_ENTRY,
 };
 use cellgov_ps3_abi::lv1::page_table::STORED_MEMORY_LIMIT;
 use cellgov_ps3_abi::lv2::rsx::driver_info::{HEAD_FLIP_FLAGS_OFFSET, HEAD_STRIDE};
 use cellgov_ps3_abi::lv2::rsx::driver_info_init::VERSION_DRIVER;
+use cellgov_time::GuestTicks;
 
 use super::driver_info::DriverInfo;
 use super::GpuChange;
@@ -143,13 +146,40 @@ pub(super) fn flip_status_word(
     slot: u32,
     index: usize,
 ) -> Result<Option<u32>, UnmodelledError> {
+    let word = stored(storage, flip_status_real(slot, index), UNREAD_FLIP_STATUS)?;
+    Ok(word.map(u32::from_be_bytes))
+}
+
+/// The `N` bytes at `offset` in the driver info block of the context in
+/// slot `slot`, or `None` when `storage` holds no GPU memory.
+///
+/// # Errors
+///
+/// The function fails when a device owns one of the bytes.
+pub(super) fn block_bytes<const N: usize>(
+    storage: &GuestMemory,
+    slot: u32,
+    offset: usize,
+) -> Result<Option<[u8; N]>, UnmodelledError> {
+    const UNREAD: UnmodelledError =
+        UnmodelledError::new("a word of a driver info block with a byte whose value a device owns");
+    stored(storage, driver_info_real(slot) + offset as u64, UNREAD)
+}
+
+/// The `N` bytes of `storage` at the real address `at`, `unread` when it
+/// gives no value there, or `None` when it holds no GPU memory.
+fn stored<const N: usize>(
+    storage: &GuestMemory,
+    at: u64,
+    unread: UnmodelledError,
+) -> Result<Option<[u8; N]>, UnmodelledError> {
     if !holds_gpu_memory(storage) {
         return Ok(None);
     }
-    ByteRange::new(GuestAddr::new(flip_status_real(slot, index)), 4)
+    ByteRange::new(GuestAddr::new(at), N as u64)
         .and_then(|range| storage.read(range)?.first_chunk().copied())
-        .map(|bytes| Some(u32::from_be_bytes(bytes)))
-        .ok_or(UNREAD_FLIP_STATUS)
+        .map(Some)
+        .ok_or(unread)
 }
 
 /// `words` as big-endian bytes, repeated through `bytes` bytes.
@@ -179,6 +209,28 @@ fn written(change: &GpuChange) -> Vec<(u64, Vec<u8>)> {
         GpuChange::InterruptCausesSet { slot, causes } => {
             let at = driver_info_real(slot) + GPU_DRIVER_INFO_CAUSES as u64;
             vec![(at, causes.to_be_bytes().to_vec())]
+        }
+        GpuChange::DisplayEventCounted {
+            slot,
+            head,
+            count,
+            time_base,
+        } => {
+            let block = driver_info_real(slot) + (GPU_HEAD_BLOCK + head * HEAD_STRIDE) as u64;
+            // A progressive video mode has the field 0, and the high word of
+            // the time base follows the field.
+            let field_and_high = time_base >> 32;
+            vec![
+                (
+                    block + GPU_HEAD_TIME_LOW as u64,
+                    (time_base as u32).to_be_bytes().to_vec(),
+                ),
+                (block + GPU_HEAD_EVENTS as u64, count.to_be_bytes().to_vec()),
+                (
+                    block + GPU_HEAD_FIELD as u64,
+                    field_and_high.to_be_bytes().to_vec(),
+                ),
+            ]
         }
         _ => Vec::new(),
     }
@@ -219,25 +271,62 @@ pub(super) fn with_writes(
     if !holds_gpu_memory(storage) {
         return disposition;
     }
-    let changed = answer.changes.iter().flat_map(|change| match change {
+    let made = info.into_iter().flat_map(written_for_context);
+    let made = effects(made, request.unit, request.tick);
+    answer.effects.extend(made);
+    let changed = change_writes(&answer.changes, request.unit, request.tick, storage);
+    answer.effects.extend(changed);
+    disposition
+}
+
+/// The memory writes of the GPU changes in `changes`, from `unit` at
+/// `tick`. A `storage` with no GPU memory gets no write.
+pub(super) fn change_writes(
+    changes: &[StateChange],
+    unit: UnitId,
+    tick: GuestTicks,
+    storage: &GuestMemory,
+) -> Vec<Effect> {
+    if !holds_gpu_memory(storage) {
+        return Vec::new();
+    }
+    let changed = changes.iter().flat_map(|change| match change {
         StateChange::Gpu(change) => written(change),
         _ => Vec::new(),
     });
-    let made = info.into_iter().flat_map(written_for_context);
-    let writes: Vec<_> = made
-        .chain(changed)
+    effects(changed, unit, tick)
+}
+
+/// `writes` as effects from `unit` at `tick`.
+fn effects(
+    writes: impl Iterator<Item = (u64, Vec<u8>)>,
+    unit: UnitId,
+    tick: GuestTicks,
+) -> Vec<Effect> {
+    writes
         .filter_map(|(at, bytes)| {
             let range = ByteRange::new(GuestAddr::new(at), bytes.len() as u64)?;
             Some(Effect::SharedWriteIntent {
                 range,
                 bytes: WritePayload::new(bytes),
-                source: request.unit,
-                source_time: request.tick,
+                source: unit,
+                source_time: tick,
             })
         })
+        .collect()
+}
+
+/// Whether each register file of `storage` can settle the writes in
+/// `effects`.
+pub(super) fn settles(storage: &GuestMemory, effects: &[Effect]) -> bool {
+    let writes: Vec<ByteRange> = effects
+        .iter()
+        .filter_map(|effect| match effect {
+            Effect::SharedWriteIntent { range, .. } => Some(*range),
+            _ => None,
+        })
         .collect();
-    answer.effects.extend(writes);
-    disposition
+    storage.unsettled_by(&writes, &[]).is_none()
 }
 
 #[cfg(test)]

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_mem::scheme::{HashedSurface, Stamp};
+use cellgov_time::GuestTicks;
 
 use super::attribute;
 use super::context::{self, GpuContext};
@@ -114,6 +115,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(GPU_MODE_REGISTERS_SOURCE),
             stamp: Stamp::Pending,
         },
+        HashedSurface {
+            name: "the time of the next display event of the GPU",
+            source: Some(GPU_DISPLAY_EVENT_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -170,6 +176,10 @@ pub(crate) const GPU_OUTLET_SOURCE: u8 = 227;
 /// the contexts: object 0 while they differ from their state at the open.
 pub(crate) const GPU_MODE_REGISTERS_SOURCE: u8 = 228;
 
+/// The lane source of the time of the next display event: object 0 while
+/// the display clock runs.
+pub(crate) const GPU_DISPLAY_EVENT_SOURCE: u8 = 229;
+
 /// The indices of the outlets of the GPU open, in the order that lv1
 /// constructs them [OFW-4.93 lv1 a:0x21F5F0-0x21F618].
 const OPEN_OUTLET_INDICES: [u64; 2] = [5, 4];
@@ -184,6 +194,15 @@ struct OutletId(u64);
 impl LaneValue for OutletId {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         lanes.lane(1, 0, self.0);
+    }
+}
+
+/// The time of the next display event. Field 1 is the time in ticks.
+struct DisplayEventTime(GuestTicks);
+
+impl LaneValue for DisplayEventTime {
+    fn lanes(&self, lanes: &mut ObjectLanes) {
+        lanes.lane(1, 0, self.0.raw());
     }
 }
 
@@ -211,7 +230,8 @@ const IO_PAGE_BITS: u32 = 16;
 /// - what `gpu_attribute` changed for the GPU;
 /// - the interrupt causes of each context;
 /// - the ids of the irq outlets of the open and of each context;
-/// - the registers that lv1 writes for the system modes of the contexts.
+/// - the registers that lv1 writes for the system modes of the contexts;
+/// - the time of the next display event.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GpuState {
     open: Option<(GpuOpen, GpuRegions)>,
@@ -226,6 +246,7 @@ pub struct GpuState {
     open_outlets: Option<[u64; 2]>,
     context_outlets: BTreeMap<u32, u64>,
     mode_registers: GpuModeRegisters,
+    next_display_event: Option<GuestTicks>,
 }
 
 impl GpuState {
@@ -310,6 +331,19 @@ impl GpuState {
         self.mode_registers
     }
 
+    /// The guest time of the next display event, or `None` while the
+    /// partition holds no context.
+    pub fn next_display_event(&self) -> Option<GuestTicks> {
+        self.next_display_event
+    }
+
+    /// The sync-state term of the time of the next display event.
+    fn display_event_term(&self) -> u128 {
+        self.next_display_event.map_or(0, |tick| {
+            lanes::value_term(GPU_DISPLAY_EVENT_SOURCE, 0, &DisplayEventTime(tick))
+        })
+    }
+
     /// The sync-state term of the registers that lv1 writes for the system
     /// modes. The registers at their state after an open add no term.
     fn mode_registers_term(&self) -> u128 {
@@ -391,6 +425,9 @@ impl GpuState {
         self.context_outlets.remove(&slot);
         self.mode_registers = self.mode_registers.without_context(context.system_mode);
         self.release_io_segments(slot, context.system_mode);
+        if self.contexts.is_empty() {
+            self.next_display_event = None;
+        }
         for head in self.device.iter_mut().flat_map(|device| &mut device.heads) {
             if head.cursor.owner == Some(slot) {
                 head.cursor.owner = None;
@@ -469,6 +506,9 @@ impl GpuState {
                 let control = self.controls.get_mut(&slot);
                 store(control.map(|control| &mut control.interrupt_causes), causes);
             }
+            GpuChange::DisplayEventDue(due) => self.next_display_event = due,
+            // The block of the head holds the only record of these values.
+            GpuChange::DisplayEventCounted { .. } => {}
             GpuChange::FifoPausesSet(count) => {
                 let device = self.device.as_mut();
                 store(device.map(|device| &mut device.fifo_pauses), count);
@@ -504,7 +544,10 @@ impl GpuState {
             ))
         });
         let regions = self.device_regions.iter();
-        let outlets = self.outlets_term().wrapping_add(self.mode_registers_term());
+        let outlets = self
+            .outlets_term()
+            .wrapping_add(self.mode_registers_term())
+            .wrapping_add(self.display_event_term());
         let regions = regions.fold(open.wrapping_add(outlets), |sum, (&device, region)| {
             sum.wrapping_add(lanes::value_term(GPU_DEVICE_REGION_SOURCE, device, region))
         });
@@ -626,6 +669,7 @@ pub enum GpuChange {
     /// image the context set, and the cursor then has no owner. The state
     /// also loses the id of the context's irq outlet, and
     /// [`GpuState::mode_registers`] changes for the context's system mode.
+    /// The free of the last context stops the display clock.
     ContextFreed {
         /// The slot of the context.
         slot: u32,
@@ -676,6 +720,20 @@ pub enum GpuChange {
         slot: u32,
         /// The new causes, one bit for each cause.
         causes: u32,
+    },
+    /// The next display event comes at this guest time, or never when guest
+    /// time cannot reach it.
+    DisplayEventDue(Option<GuestTicks>),
+    /// lv1 counted a display event in the driver info block of a context.
+    DisplayEventCounted {
+        /// The slot of the context.
+        slot: u32,
+        /// The head of the event.
+        head: usize,
+        /// The count of events of the head after this one.
+        count: u64,
+        /// The time base at the event.
+        time_base: u64,
     },
     /// The call paused or resumed the FIFO. The value is the new count of
     /// pauses that no resume matched.

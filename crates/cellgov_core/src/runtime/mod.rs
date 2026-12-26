@@ -17,6 +17,7 @@ mod commit_trace;
 mod construction;
 mod decrementer_wake;
 mod device_interrupt;
+mod display_clock;
 mod dma;
 mod host_write;
 mod hypercall;

@@ -59,6 +59,9 @@ mod second_signal;
 #[path = "device_interrupt_tests.rs"]
 mod device_interrupt;
 
+#[path = "display_clock_tests.rs"]
+mod display_clock;
+
 #[path = "hypercall_decrementer_wake_tests.rs"]
 mod decrementer_wake;
 

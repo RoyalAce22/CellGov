@@ -404,6 +404,34 @@ impl Hypervisor {
             answer
         }))
     }
+
+    /// Runs lv1's handler for the display event `event`, and returns what
+    /// the runtime applies. `memory` holds the driver info blocks and the
+    /// bitmaps.
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusal of the event when the model does not cover it.
+    /// The state does not change. The hypervisor keeps the refusal as the
+    /// first one when it keeps no earlier refusal.
+    pub fn raise_display_event(
+        &mut self,
+        event: &crate::DisplayEvent,
+        memory: &GuestMemory,
+        msrs: &SavedMsrs,
+        running: &RunningThreads,
+    ) -> Result<DeviceInterruptAnswer, HypercallRefusal> {
+        let firmware = self.firmware.as_deref();
+        let handler = crate::group::gpu::display_event::display_entry;
+        let (answer, changes) = handler(event, firmware, &self.groups, memory, msrs, running)
+            .inspect_err(|refusal| {
+                self.refusal.get_or_insert(*refusal);
+            })?;
+        for change in changes {
+            self.groups.apply(change);
+        }
+        Ok(answer)
+    }
 }
 
 #[cfg(any(test, feature = "test-support"))]

@@ -19,7 +19,7 @@ use cellgov_ps3_abi::lv1::gpu::{
 use super::device::{pause_and_resume_fifo, pause_fifo, resume_fifo};
 use super::driver_info::DriverInfo;
 use super::open::GpuRegions;
-use super::{outlet, storage, GpuChange, GpuState};
+use super::{display_event, outlet, storage, GpuChange, GpuState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::device_bus::IoSegment;
 use crate::group::hypercall::{HandlerInput, Hypercall};
@@ -43,8 +43,9 @@ const NO_MEMORY: UnmodelledError = UnmodelledError::new(
 );
 
 /// `disposition` with the irq outlet of the new context, and with the
-/// driver info block and the reports that lv1 writes for it. An answer that
-/// makes no context stays as it is.
+/// driver info block and the reports that lv1 writes for it. The first
+/// context starts the display clock. An answer that makes no context stays
+/// as it is.
 ///
 /// The call is a refusal when [`outlet::construct_for_context`] fails.
 fn with_context_memory(
@@ -73,6 +74,9 @@ fn with_context_memory(
         Ok(outlet) => outlet,
         Err(missing) => return missing.refusal(request),
     };
+    if let Some(started) = display_event::start(input.groups.gpu(), request.tick) {
+        answer.push_change(started);
+    }
     let info = DriverInfo {
         slot,
         context,

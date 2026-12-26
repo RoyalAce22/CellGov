@@ -8,9 +8,8 @@
 //! The flip status words and the interrupt causes lie in the context's
 //! driver info block. Each change of one also writes the word there. The
 //! partition can store to that block. `gpu_context_attribute` merges the
-//! flip status word that the block holds. `gpu_context_intr` takes the
-//! causes from this state, and the model assumes that the partition does
-//! not store to the cause word.
+//! flip status word that the block holds, and `gpu_context_intr` takes the
+//! causes that the block holds.
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::gpu::{GPU_DISPLAY_BUFFERS, GPU_FLIP_STATUS_WORDS};
@@ -51,8 +50,8 @@ pub struct GpuContextControl {
     pub flip_status: [u32; GPU_FLIP_STATUS_WORDS],
     /// The registered display buffers, by id.
     pub display_buffers: [Option<GpuDisplayBuffer>; GPU_DISPLAY_BUFFERS],
-    /// The interrupt causes that no `gpu_context_intr` took, one bit for
-    /// each cause.
+    /// The interrupt causes that lv1 last wrote in the driver info block,
+    /// one bit for each cause.
     ///
     /// Facts: `topic:lv1.gpu.interrupt_causes`.
     pub interrupt_causes: u32,

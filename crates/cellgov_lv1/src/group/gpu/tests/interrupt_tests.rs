@@ -96,6 +96,14 @@ fn a_context_gives_its_causes_once_and_another_handle_gets_illegal_parameter() {
         ),
         ("a slot number", raised(), 0, REFUSED, 0, raised()),
         (
+            "no cause",
+            contexts([0, 1]),
+            HANDLES[0],
+            0,
+            0,
+            contexts([0, 1]),
+        ),
+        (
             "no GPU open",
             GpuState::default(),
             HANDLES[0],
@@ -121,7 +129,8 @@ fn a_context_gives_its_causes_once_and_another_handle_gets_illegal_parameter() {
         ),
     ];
     for (name, mut state, handle, r3, r4, left) in cases {
-        let disposition = take_causes(&request(handle), Some("4.93"), &state);
+        let memory = GuestMemory::new(0);
+        let disposition = take_causes(&request(handle), Some("4.93"), &state, &memory);
         let HypercallDisposition::Answered(answer) = disposition else {
             panic!("{name}: not answered: {disposition:?}");
         };
@@ -140,19 +149,11 @@ fn a_context_gives_its_causes_once_and_another_handle_gets_illegal_parameter() {
 #[test]
 fn a_call_that_the_model_does_not_answer_is_refused_by_name() {
     const UNREAD: &str = "a gpu_context_intr at a firmware whose lv1 handler is not read";
-    const NONE: &str =
-        "a gpu_context_intr of a context with no interrupt cause: lv1 raises causes \
-                        for display head interrupts and for other GPU events that CellGov does not \
-                        model";
-    let cases = [
-        (None, contexts([1, 0]), UNREAD),
-        (Some("4.92"), contexts([1, 0]), UNREAD),
-        (Some("4.93"), contexts([0, 1]), NONE),
-    ];
-    for (firmware, state, what) in cases {
+    let memory = GuestMemory::new(0);
+    for firmware in [None, Some("4.92")] {
         assert_eq!(
-            take_causes(&request(HANDLES[0]), firmware, &state),
-            refusal(what),
+            take_causes(&request(HANDLES[0]), firmware, &contexts([1, 0]), &memory),
+            refusal(UNREAD),
             "{firmware:?}"
         );
     }

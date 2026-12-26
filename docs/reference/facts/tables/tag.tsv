@@ -361,6 +361,8 @@ topic:lv1.gpu.context_side_effects	What lv1 does for a new GPU context besides i
 topic:lv1.gpu.default_text	The default text
 topic:lv1.gpu.device_checks	The words that lv1 checks before it maps a GPU device
 topic:lv1.gpu.device_table	The devices of the GPU
+topic:lv1.gpu.display_event	The interrupt of a display head and what lv1 does for it
+topic:lv1.gpu.display_modes	The video mode table and the pixel clock dividers of the system manager
 topic:lv1.gpu.display_object	The display object of the GPU
 topic:lv1.gpu.driver_info_block	The driver info block of a new GPU context
 topic:lv1.gpu.gpu_object_table	The GPU object table

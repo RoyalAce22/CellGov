@@ -1,4 +1,5 @@
-//! Fires DMA completions and timer wakes against the lowest runnable clock.
+//! Fires DMA completions, timer wakes and display events against the lowest
+//! runnable clock.
 //!
 //! An event can fire only when no runnable step can start before its
 //! tick [Fujimoto1990 p:33]. A scheduler that runs a unit ahead of the
@@ -15,18 +16,21 @@ use super::Runtime;
 pub(super) type FiredEvents = (Vec<(DmaCompletion, Option<Vec<u8>>)>, Vec<TimerWake>);
 
 impl Runtime {
+    /// The tick of the next DMA completion, timer deadline or display
+    /// event, if any.
+    pub(super) fn next_event_time(&self) -> Option<GuestTicks> {
+        earlier(self.next_unit_event_time(), self.next_display_event())
+    }
+
     /// The tick of the next DMA completion or timer deadline, if any.
     ///
     /// A suspended queue never completes the transfers it holds, so they
     /// are not events.
-    pub(super) fn next_event_time(&self) -> Option<GuestTicks> {
-        match (
+    pub(super) fn next_unit_event_time(&self) -> Option<GuestTicks> {
+        earlier(
             self.dma_queue.next_event_time(),
             self.timer_wakes.peek_deadline(),
-        ) {
-            (Some(d), Some(t)) => Some(d.min(t)),
-            (d, t) => d.or(t),
-        }
+        )
     }
 
     /// Fires events due by `cap` and the lowest runnable clock.
@@ -54,6 +58,7 @@ impl Runtime {
             self.time = tick;
             due.extend(self.fire_dma_completions());
             timer_due.extend(self.fire_timer_wakes());
+            self.fire_display_event();
             // A landing can clear the reservation of a unit that waits on
             // an event, and that unit also resumes at the landing's tick.
             self.wake_reservation_lost_waiters();
@@ -62,4 +67,9 @@ impl Runtime {
         self.time = now;
         (due, timer_due)
     }
+}
+
+/// The earlier of two ticks that can each be absent.
+fn earlier(a: Option<GuestTicks>, b: Option<GuestTicks>) -> Option<GuestTicks> {
+    a.into_iter().chain(b).min()
 }

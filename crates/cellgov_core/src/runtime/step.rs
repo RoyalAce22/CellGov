@@ -44,9 +44,7 @@ impl Runtime {
         let any_blocked = self.registry.ids().any(|id| {
             self.registry.effective_status(id) == Some(cellgov_exec::UnitStatus::Blocked)
         });
-        any_blocked
-            && (self.dma_queue.next_event_time().is_some()
-                || self.timer_wakes.peek_deadline().is_some())
+        any_blocked && self.next_event_time().is_some()
     }
 
     /// Select a unit, grant budget, run it to yield, advance guest time.
@@ -309,9 +307,13 @@ impl Runtime {
 
     /// Selects a unit or advances guest time to the next wake source.
     ///
-    /// When all units are blocked, fire the earlier DMA or timer event and
-    /// try again. Some events wake nobody, so retry while a wake source
-    /// remains. A run-stopping refusal ends the retry immediately.
+    /// When all units are blocked, fire the earliest DMA, timer or display
+    /// event and try again. Some events wake nobody, so retry while a wake
+    /// source remains. A run-stopping refusal ends the retry immediately.
+    ///
+    /// The display events have no last one. A display event that wakes
+    /// nobody leaves its cause and its outlet pending, so the next one also
+    /// wakes nobody. With no other source left, the retry ends there.
     #[inline]
     fn select_or_warp(&mut self) -> Result<UnitId, StepError> {
         if let Some(id) = self.scheduler.select_next(&self.registry) {
@@ -327,6 +329,7 @@ impl Runtime {
             let Some(next_time) = self.next_event_time() else {
                 return Err(StepError::AllBlocked);
             };
+            let display_only = self.next_unit_event_time().is_none();
             self.time = next_time;
             let (due, timer_due) = self.fire_due_events(next_time);
             self.wake_reservation_lost_waiters();
@@ -338,6 +341,9 @@ impl Runtime {
             }
             if let Some(id) = self.scheduler.select_next(&self.registry) {
                 return Ok(id);
+            }
+            if display_only && self.next_unit_event_time().is_none() {
+                return Err(StepError::AllBlocked);
             }
         }
     }

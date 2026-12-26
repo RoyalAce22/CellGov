@@ -3,9 +3,10 @@
 //!
 //! The handler answers the call at 4.93.
 
+use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::GPU_CONTEXT_INTR;
 use cellgov_ps3_abi::lv1::gpu::{
-    gpu_context_handle_slot, gpu_context_intr_handler, GPU_CONTEXT_INTR_R3,
+    gpu_context_handle_slot, gpu_context_intr_handler, GPU_CONTEXT_INTR_R3, GPU_DRIVER_INFO_CAUSES,
 };
 
 use super::{storage, GpuChange, GpuState};
@@ -19,7 +20,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     name: "gpu_context_intr",
     cost: None,
     handler: |request, input| {
-        let taken = take_causes(request, input.firmware, input.groups.gpu());
+        let taken = take_causes(request, input.firmware, input.groups.gpu(), input.storage);
         storage::with_writes(taken, None, request, input.storage)
     },
 }];
@@ -28,12 +29,6 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
 const UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("a gpu_context_intr at a firmware whose lv1 handler is not read");
 
-/// The call for a context whose cause word holds 0.
-const NO_CAUSE: UnmodelledError = UnmodelledError::new(
-    "a gpu_context_intr of a context with no interrupt cause: lv1 raises causes for display head \
-     interrupts and for other GPU events that CellGov does not model",
-);
-
 /// Gives the interrupt causes of a GPU context (hypercall 227).
 ///
 /// On success, r3 is 0 and r4 holds the causes, and the answer carries a
@@ -41,20 +36,22 @@ const NO_CAUSE: UnmodelledError = UnmodelledError::new(
 /// context, r3 is [`GPU_CONTEXT_INTR_R3`] and r4 is 0. The answer clears r5
 /// to r10.
 ///
-/// The model has no event that raises a cause. An event that raises one
-/// must set its bit with [`GpuChange::InterruptCausesSet`].
+/// The display event raises the cause of its head; see
+/// [`display_entry`](super::display_event::display_entry). The model raises
+/// no other cause.
 ///
 /// # Errors
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
-/// - the context has no cause.
+/// - a device owns a byte of the cause word in the driver info block.
 ///
 /// Facts: `hcall:gpu_context_intr`, `topic:lv1.gpu.interrupt_causes`.
 pub(crate) fn take_causes(
     request: &HypercallRequest,
     firmware: Option<&str>,
     state: &GpuState,
+    memory: &GuestMemory,
 ) -> HypercallDisposition {
     if firmware.and_then(gpu_context_intr_handler).is_none() {
         return UNREAD_FIRMWARE.refusal(request);
@@ -66,10 +63,13 @@ pub(crate) fn take_causes(
             [],
         ));
     };
-    if control.interrupt_causes == 0 {
-        return NO_CAUSE.refusal(request);
-    }
-    let mut answer = HypercallAnswer::success([u64::from(control.interrupt_causes)]);
+    // lv1 loads the word that the block holds, which the partition can store
+    // to [OFW-4.93 lv1 a:0x212D24-0x212D34].
+    let causes = match storage::block_bytes(memory, slot, GPU_DRIVER_INFO_CAUSES) {
+        Ok(word) => word.map_or(control.interrupt_causes, u32::from_be_bytes),
+        Err(unread) => return unread.refusal(request),
+    };
+    let mut answer = HypercallAnswer::success([u64::from(causes)]);
     answer.push_change(GpuChange::InterruptCausesSet { slot, causes: 0 });
     HypercallDisposition::Answered(answer)
 }
