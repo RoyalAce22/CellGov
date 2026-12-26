@@ -9,7 +9,8 @@
 use std::cell::Cell;
 
 use cellgov_core::{
-    LowestClockScheduler, Runtime, SpuAreaError, SpuAreaRefusal, SPU_AREA_LABEL, SPU_AREA_WINDOWS,
+    LowestClockScheduler, Runtime, SpuAreaBases, SpuAreaError, SpuAreaRefusal, SPU_AREA_LABEL,
+    SPU_AREA_WINDOWS, SPU_PRIVILEGE_1_LABEL, SPU_PRIVILEGE_1_WINDOWS,
 };
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -24,6 +25,7 @@ use cellgov_time::{Budget, GuestTicks};
 pub(crate) const AREA: u64 = 0x200_0030_0000;
 pub(crate) const PROBLEM: u64 = AREA + 0x4_0000;
 pub(crate) const CONFIG: u64 = AREA + 0x6_4078;
+const PRIVILEGE_1: u64 = 0x200_0040_C000;
 
 /// A unit that emits one effect in each step.
 #[derive(Clone)]
@@ -87,16 +89,18 @@ pub(crate) fn word(at: u64, value: u32) -> Effect {
 /// A runtime whose unit 0 emits `effects`, with a new SPU behind the area
 /// of the physical SPU 0.
 pub(crate) fn runtime(effects: Vec<Effect>) -> (Runtime, UnitId) {
-    let regions = SPU_AREA_WINDOWS.map(|(offset, len)| {
-        Region::with_access(
-            AREA + offset,
-            len as usize,
-            SPU_AREA_LABEL,
-            PageSize::Page4K,
-            RegionAccess::ReservedStrict,
-        )
-    });
-    let memory = GuestMemory::from_regions(regions.into()).unwrap();
+    let reserved = |base: u64, len: u64, label| {
+        let access = RegionAccess::ReservedStrict;
+        Region::with_access(base, len as usize, label, PageSize::Page4K, access)
+    };
+    let mut regions = SPU_AREA_WINDOWS
+        .map(|(offset, len)| reserved(AREA + offset, len, SPU_AREA_LABEL))
+        .to_vec();
+    regions.extend(
+        SPU_PRIVILEGE_1_WINDOWS
+            .map(|(offset, len)| reserved(PRIVILEGE_1 + offset, len, SPU_PRIVILEGE_1_LABEL)),
+    );
+    let memory = GuestMemory::from_regions(regions).unwrap();
     let mut rt = Runtime::new(memory, Budget::new(1), 100);
     rt.register_unit_with(|id| Accessor {
         id,
@@ -104,8 +108,15 @@ pub(crate) fn runtime(effects: Vec<Effect>) -> (Runtime, UnitId) {
         steps: Cell::new(0),
     });
     let spu = rt.register_unit_with(SpuExecutionUnit::new);
-    rt.open_spu_area(0, AREA, spu).unwrap();
+    rt.open_spu_area(0, at(AREA), spu).unwrap();
     (rt, spu)
+}
+
+fn at(area: u64) -> SpuAreaBases {
+    SpuAreaBases {
+        area,
+        privilege_1: PRIVILEGE_1,
+    }
 }
 
 /// Commits one step for each of `count` effects, none of them refused.
@@ -224,7 +235,7 @@ fn a_restore_takes_back_the_written_bytes() {
 fn a_second_area_for_a_physical_spu_is_refused() {
     let (mut rt, _) = runtime(Vec::new());
     let other = rt.register_unit_with(SpuExecutionUnit::new);
-    let refusal = rt.open_spu_area(0, AREA + 0x8_0000, other);
+    let refusal = rt.open_spu_area(0, at(AREA + 0x8_0000), other);
     assert!(
         matches!(refusal, Err(SpuAreaError::Opened { spu: 0 })),
         "{refusal:?}"

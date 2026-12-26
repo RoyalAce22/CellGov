@@ -1090,14 +1090,18 @@ hw.spu.area_reset.callers_at_boot	4.93	lv1	0x3afb10-0x3afb18	disasm	current	none
 hw.spu.area_reset.channel_counts	4.93	lv1	0x2f89d0-0x2f8a34	disasm	current	none	The table that the reset walks gives the channel count 0 to channels 0, 3, 4, 24 and 29, the count 1 to channels 23, 28 and 30, and the count 16 to channel 21.
 hw.spu.area_reset.configuration	4.93	lv1	0x3af8f0-0x3af8f8	disasm	current	none	The boot reset stores 0 to `SPU_Cfg`.
 hw.spu.area_reset.interrupt_mailbox	4.93	lv1	0x3af9a8-0x3af9cc	disasm	current	none	The boot reset loads `SPU_Out_Intr_Mbox` once when `SPU_Mbox_Stat` counts a message in it.
+hw.spu.area_reset.interrupt_masks	4.93	lv1	0x2f8ae8-0x2f8b04	disasm	current	none	The function at 0x2F8AE8, which the boot reset and the take-back reset call, stores 0 to the interrupt mask register of each class.
+hw.spu.area_reset.interrupt_status	4.93	lv1	0x2f8ac8-0x2f8ae4	disasm	current	none	The function at 0x2F8AC8, which the boot reset and the take-back reset call, stores all ones to the interrupt status register of each class.
 hw.spu.area_reset.mfc_purge	4.93	lv1	0x3af900-0x3af938	disasm	current	none	The boot reset suspends the MFC command queues, and then purges them and waits until Ps of `MFC_CNTL` is 11.
 hw.spu.area_reset.mfc_resume	4.93	lv1	0x3af954-0x3af974	disasm	current	none	After the purge, the boot reset stores only the R bit to `MFC_CNTL` and waits until Ss is 00.
 hw.spu.area_reset.next_pc	4.93	lv1	0x3af8a0-0x3af8b4	disasm	current	none	The boot reset stores 0 to `SPU_NPC`.
 hw.spu.area_reset.run_state	4.93	lv1	0x3af868-0x3af89c	disasm	current	none	The boot reset stores 0 to `SPU_RunCntl` when `SPU_Status` has R set, and then waits until R is 0.
 hw.spu.area_reset.slb	4.93	lv1	0x2f8a6c-0x2f8ac4	disasm	current	none	The function at 0x2F8A6C invalidates every SLB entry of the SPU and stores 0 to `SLB_VSID` and `SLB_ESID` for each index from 0 to 7.
+hw.spu.area_reset.storage_interrupt_status	4.93	lv1	0x3afa44	disasm	current	none	The boot reset stores 0 to `MFC_DSISR`.
 hw.spu.area_reset.take_back	4.93	lv1	0x2f90b0-0x2f9210	disasm	current	none	The function at 0x2F90B0 repeats the run state, next PC, configuration, MFC and interrupt mailbox steps of the boot reset.
 hw.spu.area_reset.take_back_caller	4.93	lv1	0x2fb4a0-0x2fb4ac	disasm	current	none	The teardown at 0x2FB414 calls the function at 0x2F90B0 for the physical SPU that the logical SPE holds.
 hw.spu.area_start.channels	4.93	lv2_kernel	0x8000000000036d18-0x8000000000036e50	disasm	current	none	The function at 0x8000000000036B90 stores the counts of 12 channels and the data of 8 channels through `SPU_ChnlIndex`, `SPU_ChnlCnt` and `SPU_ChnlData`.
+hw.spu.area_start.interrupts	4.93	lv2_kernel	0x8000000000036cdc-0x8000000000036d14	disasm	current	none	Before its first channel store, the function at 0x8000000000036B90 calls hypercalls 61 and 66 for classes 0 and 2 of the SPE, with r5 = 0.
 hw.spu.area_start.proxy_command	4.93	lv2_kernel	0x8000000000036e90-0x8000000000036ee4	disasm	current	none	The function at 0x8000000000036B90 queues an MFC proxy command with the opcode 0x4A, the size 896 and the local store address 0, from an effective address of the kernel.
 hw.spu.area_start.wait	4.93	lv2_kernel	0x8000000000036ee8-0x8000000000036f28	disasm	current	none	After that proxy command, the function waits for the tag group, then for an outbound mailbox message, and then stops the SPU.
 hw.spu.atomic_read.fault_address	none	none	none	capture	current	none	MFC_DAR names the lock line for a getllar that raises a data-storage exception on an unmapped page.
@@ -1211,6 +1215,11 @@ hw.spu.mailboxes.outbound_status	none	none	none	document	current	none	`SPU_Mbox_
 hw.spu.observation.executable_model_validation	none	none	none	document	current	none	Validation of an executable ISA model checks the behavior of its runs.
 hw.spu.observation.final_state	none	none	none	document	current	none	Rustlantis compares compiler backends by exposing selected deterministic local values at function return.
 hw.spu.own_put_timing.reservation_loss	none	none	none	capture	current	none	An SPU that reserves the line again after queueing its own put reads a reservation-loss event after waiting for the put's tag.
+hw.spu.privilege_1.address	none	none	none	document	current	none	The privilege 1 area of the chip's SPE n is 0x2000 bytes at offset 0x400000 + n * 0x2000 of the chip's MMIO.
+hw.spu.privilege_1.idle_class_0	4.93	none	none	capture	current	none	The class 0 interrupt status of a new Raw SPU reads 0.
+hw.spu.privilege_1.idle_class_2	4.93	none	none	capture	current	none	The class 2 interrupt status of a new Raw SPU reads the mailbox threshold bit alone, and it reads the same after a store that clears each bit of a stopped Raw SPU.
+hw.spu.privilege_1.mailbox_threshold	none	none	none	document	current	none	The SPU mailbox threshold interrupt comes when the number of messages in the inbound mailbox drops from 1 to 0.
+hw.spu.privilege_1.status_clear	none	none	none	document	current	none	A store to an interrupt status register clears each bit that it sets, and leaves each other bit.
 hw.spu.problem_state_registers.1	none	none	none	capture	current	none	A raw SPU reads the words stored at `SPU_IN_MBOX_OFFSET` from `SPU_RdInMbox`.
 hw.spu.problem_state_registers.2	none	none	none	capture	current	none	A raw SPU reads the words stored at `SPU_SIG_NOTIFY_1_OFFSET` from `SPU_RdSigNotify1`.
 hw.spu.problem_state_registers.3	none	none	none	capture	current	none	A raw SPU reads the words stored at `SPU_SIG_NOTIFY_2_OFFSET` from `SPU_RdSigNotify2`.

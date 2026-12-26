@@ -1,0 +1,218 @@
+//! The interrupt status and fault registers of a stopped SPU, as a
+//! hypervisor handler reads and clears them. The capture
+//! `spu_raw_lifecycle` gives the words of an idle SPU.
+
+use cellgov_effects::WritePayload;
+use cellgov_event::UnitId;
+use cellgov_exec::{
+    ExecutionContext, ExecutionStepResult, ExecutionUnit, FakeIsaUnit, ProblemStateError,
+    UnitStatus,
+};
+use cellgov_lv1::{EnabledSpe, LogicalSpe, SpeChange};
+use cellgov_mem::{GuestAddr, GuestMemory, PageSize, Region, RegionAccess};
+use cellgov_ps3_abi::hw::spu::{SPU_IN_MBOX_DEPTH, SPU_IN_MBOX_OFFSET};
+use cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_PROBLEM_OFFSET;
+use cellgov_time::{Budget, GuestTicks};
+
+use super::super::spu_area::{SpuAreaBases, SPU_AREA_LABEL, SPU_AREA_WINDOWS};
+use super::*;
+
+const SPU: u64 = 3;
+const AT: SpuAreaBases = SpuAreaBases {
+    area: 0x200_0008_0000,
+    privilege_1: 0x200_0040_2000,
+};
+
+/// A stopped unit with SPE problem state.
+#[derive(Clone)]
+struct StoppedSpu(FakeIsaUnit);
+
+impl ExecutionUnit for StoppedSpu {
+    type Snapshot = ();
+
+    fn unit_id(&self) -> UnitId {
+        self.0.unit_id()
+    }
+
+    fn status(&self) -> UnitStatus {
+        UnitStatus::Finished
+    }
+
+    fn run_until_yield(
+        &mut self,
+        budget: Budget,
+        ctx: &ExecutionContext<'_>,
+        effects: &mut Vec<Effect>,
+    ) -> ExecutionStepResult {
+        self.0.run_until_yield(budget, ctx, effects)
+    }
+
+    fn snapshot(&self) {}
+
+    fn spu_status(&self) -> Option<u32> {
+        Some(0)
+    }
+
+    fn request_stop(&mut self, _waiting: bool) -> Result<(), ProblemStateError> {
+        Ok(())
+    }
+}
+
+/// A runtime with a stopped SPU behind [`AT`].
+fn runtime() -> Runtime {
+    let reserved = |base: u64, len: u64, label| {
+        let access = RegionAccess::ReservedStrict;
+        Region::with_access(base, len as usize, label, PageSize::Page4K, access)
+    };
+    let area = SPU_AREA_WINDOWS.map(|(at, len)| reserved(AT.area + at, len, SPU_AREA_LABEL));
+    let privilege_1 = SPU_PRIVILEGE_1_WINDOWS
+        .map(|(at, len)| reserved(AT.privilege_1 + at, len, SPU_PRIVILEGE_1_LABEL));
+    let memory = GuestMemory::from_regions([&area[..], &privilege_1[..]].concat()).unwrap();
+    let mut rt = Runtime::new(memory, Budget::new(1), 1);
+    let unit = rt.register_unit_with(|id| StoppedSpu(FakeIsaUnit::new(id, vec![])));
+    rt.open_spu_area(SPU, AT, unit).unwrap();
+    rt
+}
+
+/// The doubleword at `offset` of the privilege 1 area, or `None` when the
+/// memory holds no bytes there.
+fn load(rt: &Runtime, offset: u64) -> Option<u64> {
+    let range = ByteRange::new(GuestAddr::new(AT.privilege_1 + offset), 8).unwrap();
+    let bytes = rt.memory.read(range)?;
+    Some(u64::from_be_bytes(bytes[..].try_into().unwrap()))
+}
+
+fn statuses(rt: &Runtime) -> [Option<u64>; 3] {
+    INT_STAT_OFFSETS.map(|offset| load(rt, offset))
+}
+
+fn store(at: u64, bytes: &[u8]) -> Effect {
+    Effect::shared_write(
+        ByteRange::new(GuestAddr::new(at), bytes.len() as u64).unwrap(),
+        WritePayload::from_slice(bytes),
+        UnitId::new(0),
+        GuestTicks::ZERO,
+    )
+}
+
+/// Lands a store of `bytes` at `offset`, as the answer to a hypercall does.
+fn hypervisor_store(rt: &mut Runtime, offset: u64, bytes: &[u8]) {
+    let effect = store(AT.privilege_1 + offset, bytes);
+    rt.land_hypervisor_writes(AddressSpaceId::BOOT, UnitId::new(0), &[effect]);
+}
+
+/// Commits a store of one message to `SPU_In_Mbox`.
+fn send(rt: &mut Runtime) {
+    let at = AT.area + LOGICAL_SPE_PROBLEM_OFFSET + u64::from(SPU_IN_MBOX_OFFSET);
+    rt.route_spu_area_stores(AddressSpaceId::BOOT, &[store(at, &[0; 4])]);
+}
+
+/// The low words that the console's status calls gave: class 0 of a new
+/// Raw SPU, class 2 of a new one, and class 2 after a clear of each bit.
+fn console_words() -> [u64; 3] {
+    let path = cellgov_micro_suite::required_capture!("spu_raw_lifecycle", "cgov_frame.bin");
+    let payload = cellgov_micro_suite::frame_payload(&path);
+    [30, 77, 55].map(|word| {
+        let bytes = &payload[4 * word..4 * word + 4];
+        u64::from(u32::from_be_bytes(bytes.try_into().unwrap()))
+    })
+}
+
+#[test]
+fn a_new_spu_holds_the_consoles_status_words_and_no_word_that_no_source_gives() {
+    let [class_0, class_2, _] = console_words();
+    let rt = runtime();
+    // lv1's reset clears class 1 with the others, and stores 0 to
+    // MFC_DSISR [OFW-4.93 lv1 a:0x2F8AC8-0x2F8AE4] [OFW-4.93 lv1 a:0x3AFA44].
+    assert_eq!(statuses(&rt), [Some(class_0), Some(0), Some(class_2)]);
+    assert_eq!(load(&rt, MFC_DSISR_OFFSET), Some(0));
+    // MFC_DAR, MFC_DSIPR, MFC_LSCRR and MFC_CER.
+    for offset in [0x620, 0x800, 0x810, 0xC00] {
+        assert_eq!(load(&rt, offset), None, "{offset:#x}");
+    }
+}
+
+#[test]
+fn the_mailbox_threshold_bit_stays_until_a_clear_and_comes_back_while_the_mailbox_is_empty() {
+    let [.., class_2, after_clear] = console_words();
+    let stat = INT_STAT_OFFSETS[2];
+    let mut rt = runtime();
+    hypervisor_store(&mut rt, stat, &u64::MAX.to_be_bytes());
+    assert_eq!(load(&rt, stat), Some(after_clear));
+
+    // A store from another address space reaches no SPU.
+    let in_mbox = AT.area + LOGICAL_SPE_PROBLEM_OFFSET + u64::from(SPU_IN_MBOX_OFFSET);
+    rt.route_spu_area_stores(AddressSpaceId::new(1), &[store(in_mbox, &[0; 4])]);
+    hypervisor_store(&mut rt, stat, &u64::MAX.to_be_bytes());
+    assert_eq!(load(&rt, stat), Some(after_clear), "the mailbox is empty");
+
+    // [CBE-Handbook p:279 s:9.8.1] The interrupt comes when the number of messages drops from 1 to 0.
+    send(&mut rt);
+    assert_eq!(load(&rt, stat), Some(class_2), "the bit stays set");
+    // [CBEA p:273 s:21.7] A 0 leaves its status bit.
+    hypervisor_store(&mut rt, stat, &(!class_2).to_be_bytes());
+    assert_eq!(load(&rt, stat), Some(class_2), "a store that clears others");
+    hypervisor_store(&mut rt, INT_STAT_OFFSETS[1], &u64::MAX.to_be_bytes());
+    assert_eq!(load(&rt, stat), Some(class_2), "a clear of class 1");
+    hypervisor_store(&mut rt, stat, &class_2.to_be_bytes());
+    assert_eq!(statuses(&rt), [Some(0); 3]);
+    for _ in 1..SPU_IN_MBOX_DEPTH {
+        send(&mut rt);
+    }
+    assert_eq!(statuses(&rt), [Some(0); 3], "a full mailbox");
+}
+
+#[test]
+fn a_store_of_no_whole_status_register_changes_no_word_and_is_logged() {
+    let mut rt = runtime();
+    let before = statuses(&rt);
+    let refused = [
+        (INT_STAT_OFFSETS[2] + 4, &[0xFF; 4][..]),
+        (INT_STAT_OFFSETS[1], &[0xFF; 16][..]),
+        (MFC_DSISR_OFFSET, &[0xFF; 8][..]),
+    ];
+    for (count, (offset, bytes)) in (1..).zip(refused) {
+        hypervisor_store(&mut rt, offset, bytes);
+        assert_eq!(statuses(&rt), before, "{offset:#x}");
+        assert_eq!(load(&rt, MFC_DSISR_OFFSET), Some(0), "{offset:#x}");
+        let site = "runtime.spu_privilege_1_store_refused";
+        assert_eq!(rt.lv2_host.invariant_break_site_count(site), count);
+    }
+}
+
+#[test]
+fn an_spu_that_lv1_took_back_gives_no_word() {
+    let enabled = |id: u64| {
+        let spe = LogicalSpe {
+            id,
+            spe_type: 0,
+            vas_id: 2,
+            area: 0x0000_4C00_0028_0000,
+            shadow: 0x0000_3000_0000_6000,
+            shadow_real: 0x1100_0000,
+        };
+        let on_spu = EnabledSpe { spe: id, spu: SPU };
+        vec![SpeChange::Constructed(spe), SpeChange::Enabled(on_spu)]
+    };
+    let mut rt = runtime();
+    let new = [Some(0), Some(0), Some(console_words()[1])];
+    let rows = [
+        ("an SPE holds the SPU", enabled(40), new),
+        (
+            "lv1 took it back",
+            vec![SpeChange::Destructed(40)],
+            [None; 3],
+        ),
+        ("a later SPE holds it", enabled(41), [None; 3]),
+    ];
+    for (state, changes, words) in rows {
+        for change in changes {
+            rt.hypervisor.apply_change_unchecked(change.into());
+        }
+        // The next commit with an area sees the change.
+        rt.route_spu_area_stores(AddressSpaceId::BOOT, &[]);
+        assert_eq!(statuses(&rt), words, "{state}");
+        let dsisr = load(&rt, MFC_DSISR_OFFSET);
+        assert_eq!(dsisr, words[0], "{state}");
+    }
+}

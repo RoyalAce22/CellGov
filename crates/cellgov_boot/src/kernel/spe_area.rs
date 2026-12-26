@@ -7,15 +7,20 @@
 //! answers the parts of [`SPU_AREA_WINDOWS`], and the run declares the rest
 //! of the area unmodelled. An access that the model does not answer stops
 //! the run with the SPU, the offset and the cause.
+//!
+//! The privilege 1 registers of each SPU lie outside its area. The kernel
+//! gets no page of them, and the hypervisor reads the windows of
+//! [`SPU_PRIVILEGE_1_WINDOWS`].
 
 use cellgov_core::{
-    RefusedSpuAreaAccess, Runtime, RuntimeStep, SpuAreaError, SpuAreaRefusal, SPU_AREA_LABEL,
-    SPU_AREA_WINDOWS,
+    RefusedSpuAreaAccess, Runtime, RuntimeStep, SpuAreaBases, SpuAreaError, SpuAreaRefusal,
+    SPU_AREA_LABEL, SPU_AREA_WINDOWS, SPU_PRIVILEGE_1_LABEL, SPU_PRIVILEGE_1_WINDOWS,
 };
 use cellgov_effects::FaultKind;
 use cellgov_exec::ExecutionStepResult;
 use cellgov_mem::{GuestMemory, MemError, PageSize, Region, RegionAccess};
 use cellgov_ppu::FAULT_UNMODELLED_STORAGE;
+use cellgov_ps3_abi::hw::spu_privilege_1::spu_privilege_1_area;
 use cellgov_ps3_abi::lv1::spe::area::boot_spes;
 use cellgov_ps3_abi::lv1::spe::{enable_logical_spe_handler, LOGICAL_SPE_AREA_SIZE};
 use cellgov_spu::SpuExecutionUnit;
@@ -61,19 +66,38 @@ fn areas(firmware: &str) -> impl Iterator<Item = (u64, u64)> + '_ {
     (0..spus).filter_map(move |spu| Some((spu, boot_spes(firmware)?.area(spu)?)))
 }
 
-/// A reserved region for each window of the areas at `firmware`, which
-/// [`open_spe_areas`] maps.
+/// The real addresses of each physical SPU of [`areas`], by index.
+fn bases(firmware: &str) -> impl Iterator<Item = (u64, SpuAreaBases)> + '_ {
+    areas(firmware).filter_map(move |(spu, area)| {
+        let spes = boot_spes(firmware)?;
+        let privilege_1 = spu_privilege_1_area(spes.mmio_base, spes.chip_spe(spu)?);
+        Some((spu, SpuAreaBases { area, privilege_1 }))
+    })
+}
+
+/// A reserved region for each window of the areas at `firmware`, and for
+/// each window of the privilege 1 areas of the same SPUs.
+/// [`open_spe_areas`] maps the windows.
 pub(super) fn spe_area_regions(firmware: &str) -> impl Iterator<Item = Region> + '_ {
-    areas(firmware).flat_map(|(_, real)| {
-        SPU_AREA_WINDOWS.map(|(offset, len)| {
-            Region::with_access(
-                real + offset,
-                len as usize,
-                SPU_AREA_LABEL,
-                PageSize::Page4K,
-                RegionAccess::ReservedStrict,
-            )
-        })
+    let reserved = |base: u64, len: u64, label| {
+        Region::with_access(
+            base,
+            len as usize,
+            label,
+            PageSize::Page4K,
+            RegionAccess::ReservedStrict,
+        )
+    };
+    bases(firmware).flat_map(move |(_, at)| {
+        let area = SPU_AREA_WINDOWS
+            .into_iter()
+            .map(move |(offset, len)| reserved(at.area + offset, len, SPU_AREA_LABEL));
+        let privilege_1 = SPU_PRIVILEGE_1_WINDOWS
+            .into_iter()
+            .map(move |(offset, len)| {
+                reserved(at.privilege_1 + offset, len, SPU_PRIVILEGE_1_LABEL)
+            });
+        area.chain(privilege_1)
     })
 }
 
@@ -105,9 +129,9 @@ pub(super) fn declare_spe_areas(mem: &mut GuestMemory, firmware: &str) -> Result
 /// Returns the refusal of [`Runtime::open_spu_area`], for example when the
 /// memory of `rt` lacks a region of [`spe_area_regions`].
 pub(super) fn open_spe_areas(rt: &mut Runtime, firmware: &str) -> Result<(), SpuAreaError> {
-    areas(firmware).try_for_each(|(spu, real)| {
+    bases(firmware).try_for_each(|(spu, at)| {
         let unit = rt.register_unit_with(SpuExecutionUnit::new);
-        rt.open_spu_area(spu, real, unit)
+        rt.open_spu_area(spu, at, unit)
     })
 }
 

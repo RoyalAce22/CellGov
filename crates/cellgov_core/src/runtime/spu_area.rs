@@ -8,6 +8,9 @@
 //! - [`Runtime::refused_spu_area_access`] names each access that the model
 //!   does not answer. The caller stops the run there, before the commit.
 //!
+//! The registers that only the hypervisor accesses are in
+//! `spu_privilege_1`.
+//!
 //! The unit does not run. A start request is a refusal, because the MFC of
 //! the unit does not translate the addresses of its commands.
 //!
@@ -38,6 +41,7 @@ use cellgov_sync::MailboxId;
 use cellgov_trace::HostWriter;
 
 use super::spaces::AddressSpaceId;
+use super::spu_privilege_1::InterruptStatus;
 use super::{Runtime, RuntimeStep};
 
 /// The label of each window of an area.
@@ -117,6 +121,16 @@ pub const SPU_AREA_WINDOWS: [(u64, u64); 1 + REGISTERS.len()] = {
     }
     windows
 };
+
+/// The real addresses of one physical SPU's registers and local store.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpuAreaBases {
+    /// The local store, with the problem state and privilege 2 registers
+    /// after it.
+    pub area: u64,
+    /// The privilege 1 registers, which only the hypervisor accesses.
+    pub privilege_1: u64,
+}
 
 /// Why the runtime opened no area.
 #[derive(Debug, thiserror::Error)]
@@ -274,9 +288,10 @@ impl WrittenBytes {
 
 /// One SPU's area.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct SpuArea {
-    base: u64,
-    unit: UnitId,
+pub(super) struct SpuArea {
+    pub(super) at: SpuAreaBases,
+    pub(super) unit: UnitId,
+    pub(super) interrupts: InterruptStatus,
     written: WrittenBytes,
     mfc: MfcControl,
     /// The mode bits of `SPU_Cfg`.
@@ -289,7 +304,8 @@ struct SpuArea {
 
 impl LaneValue for SpuArea {
     fn lanes(&self, lanes: &mut ObjectLanes) {
-        lanes.lane(1, 0, self.base);
+        lanes.lane(1, 0, self.at.area);
+        lanes.lane(1, 1, self.at.privilege_1);
         lanes.lane(2, 0, self.unit.raw());
         let flags = [
             self.mfc.suspended,
@@ -305,12 +321,15 @@ impl LaneValue for SpuArea {
         for (slot, (&start, &end)) in (0..).zip(&self.written.0) {
             lanes.lane(5, slot, start << 32 | end);
         }
+        for (class, status) in (0..).zip(self.interrupts.0) {
+            lanes.lane(6, class, status);
+        }
     }
 }
 
 /// The areas of a run, by physical SPU index.
 #[derive(Debug, Clone, Default)]
-pub(super) struct SpuAreas(BTreeMap<u64, SpuArea>);
+pub(super) struct SpuAreas(pub(super) BTreeMap<u64, SpuArea>);
 
 impl SpuAreas {
     /// The sync-state terms of the areas. A run with no area adds none.
@@ -323,7 +342,7 @@ impl SpuAreas {
     /// The area that holds `addr`, with its SPU and the offset of `addr`.
     fn at(&self, addr: u64) -> Option<(u64, &SpuArea, u64)> {
         self.0.iter().find_map(|(&spu, area)| {
-            let offset = addr.checked_sub(area.base)?;
+            let offset = addr.checked_sub(area.at.area)?;
             (offset < LOGICAL_SPE_AREA_SIZE).then_some((spu, area, offset))
         })
     }
@@ -340,7 +359,7 @@ fn whole_register(offset: u64, len: u64) -> Result<Register, SpuAreaRefusal> {
 }
 
 /// The big-endian number in the 4 or 8 `bytes` of a register.
-fn word_of(bytes: &[u8]) -> u64 {
+pub(super) fn word_of(bytes: &[u8]) -> u64 {
     bytes
         .iter()
         .fold(0, |word, &byte| word << 8 | u64::from(byte))
@@ -368,15 +387,21 @@ fn check_store(register: Register, value: u64) -> Result<(), SpuAreaRefusal> {
 }
 
 impl Runtime {
-    /// Stop the new SPU `unit`, and put it behind the area of the physical
-    /// SPU `spu` at the real address `base`, in the state that lv1's reset
-    /// leaves.
+    /// Stop the new SPU `unit`, and put it behind the area of physical SPU
+    /// `spu` at the real addresses `at`.
+    ///
+    /// The area starts in the state that lv1's reset leaves.
     ///
     /// # Errors
     ///
     /// Returns a [`SpuAreaError`]. The runtime then keeps the windows that
     /// it mapped before the refusal, so the caller drops the runtime.
-    pub fn open_spu_area(&mut self, spu: u64, base: u64, unit: UnitId) -> Result<(), SpuAreaError> {
+    pub fn open_spu_area(
+        &mut self,
+        spu: u64,
+        at: SpuAreaBases,
+        unit: UnitId,
+    ) -> Result<(), SpuAreaError> {
         if self.spu_areas.0.contains_key(&spu) {
             return Err(SpuAreaError::Opened { spu });
         }
@@ -384,9 +409,11 @@ impl Runtime {
             .map_err(|source| SpuAreaError::Unit { spu, source })?;
         for (offset, len) in SPU_AREA_WINDOWS {
             self.memory
-                .map_window(base.saturating_add(offset), len as usize, SPU_AREA_LABEL)
+                .map_window(at.area.saturating_add(offset), len as usize, SPU_AREA_LABEL)
                 .map_err(|source| SpuAreaError::Window { spu, source })?;
         }
+        self.map_spu_privilege_1(at.privilege_1)
+            .map_err(|source| SpuAreaError::Window { spu, source })?;
         if !self
             .mailbox_registry
             .register_at(MailboxId::new(unit.raw()), SPU_IN_MBOX_DEPTH as usize)
@@ -394,8 +421,9 @@ impl Runtime {
             return Err(SpuAreaError::MailboxTaken { spu });
         }
         let area = SpuArea {
-            base,
+            at,
             unit,
+            interrupts: InterruptStatus::default(),
             written: WrittenBytes::default(),
             mfc: MfcControl::default(),
             config: 0,
@@ -527,9 +555,14 @@ impl Runtime {
         let spus: Vec<u64> = self.spu_areas.0.keys().copied().collect();
         for spu in spus {
             let holds = self.spu_is_held(spu);
+            let mut taken_back = false;
             if let Some(area) = self.spu_areas.0.get_mut(&spu) {
-                area.released |= area.held && !holds;
+                taken_back = area.held && !holds && !area.released;
+                area.released |= taken_back;
                 area.held |= holds;
+            }
+            if taken_back {
+                self.unmap_spu_privilege_1(spu);
             }
         }
         for effect in effects {
@@ -611,21 +644,22 @@ impl Runtime {
 
     /// Rewrite the registers that the windows of `spu` show. A bit that no
     /// source gives shows 0.
-    fn project_spu_area(&mut self, spu: u64) {
+    pub(super) fn project_spu_area(&mut self, spu: u64) {
+        let privilege_1 = self.sample_spu_privilege_1(spu);
         let Some(area) = self.spu_areas.0.get(&spu) else {
             return;
         };
-        let base = area.base;
-        let words: Vec<(u64, u64, u64)> = REGISTERS
+        let mut words: Vec<(u64, u64, u64)> = REGISTERS
             .iter()
             .filter_map(|&(register, offset, size)| {
                 let (word, _) = self.spu_area_word(area, register)?;
-                Some((offset, size, word))
+                Some((area.at.area + offset, size, word))
             })
             .collect();
-        for (offset, size, word) in words {
+        words.extend(privilege_1.into_iter().map(|(at, word)| (at, 8, word)));
+        for (at, size, word) in words {
             let bytes = &word.to_be_bytes()[8 - size as usize..];
-            let Some(range) = ByteRange::new(GuestAddr::new(base + offset), size) else {
+            let Some(range) = ByteRange::new(GuestAddr::new(at), size) else {
                 continue;
             };
             if self.memory.read(range).is_some_and(|held| held == bytes) {
@@ -640,7 +674,7 @@ impl Runtime {
             ) {
                 self.lv2_host.log_invariant_break(
                     "runtime.spu_area_projection_failed",
-                    format_args!("physical SPU {spu} refused its word at 0x{offset:x}: {err}"),
+                    format_args!("physical SPU {spu} refused its word at 0x{at:x}: {err}"),
                 );
             }
         }

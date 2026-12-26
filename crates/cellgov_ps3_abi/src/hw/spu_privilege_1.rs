@@ -1,0 +1,37 @@
+//! The privilege 1 area of an SPE: where the chip puts it, and the
+//! registers of it that CellGov answers.
+//!
+//! The interrupt status bits are in [`crate::lv2::spu::raw_spu`].
+//!
+//! Facts: `topic:hw.spu.privilege_1`.
+
+/// The offset of the privilege 1 area of the chip's SPE 0 from the base of
+/// the chip's MMIO.
+///
+/// [CBE-Handbook p:123 s:5.1.2] The area of SPE 0 starts at x'40 0000'.
+const FIRST_AREA: u64 = 0x40_0000;
+
+/// The size of one SPE's privilege 1 area in bytes.
+///
+/// [CBE-Handbook p:123 s:5.1.2]
+pub const SPU_PRIVILEGE_1_SIZE: u64 = 0x2000;
+
+/// The real address of the privilege 1 area of the chip's SPE `chip_spe`,
+/// on a chip whose MMIO starts at `mmio_base`.
+///
+/// `chip_spe` is the number that `BootSpes::chip_spe` gives for a physical
+/// SPU index.
+pub const fn spu_privilege_1_area(mmio_base: u64, chip_spe: u64) -> u64 {
+    mmio_base + FIRST_AREA + chip_spe * SPU_PRIVILEGE_1_SIZE
+}
+
+/// The offset of the interrupt status register of each class, 0 to 2, in
+/// the privilege 1 area. Each register is a doubleword.
+///
+/// [CBEA p:292 s:A.2]
+pub const INT_STAT_OFFSETS: [u64; 3] = [0x140, 0x148, 0x150];
+
+/// `MFC_DSISR`'s offset in the privilege 1 area.
+///
+/// [CBEA p:220 s:15.5] The register holds the cause of an MFC data storage interrupt.
+pub const MFC_DSISR_OFFSET: u64 = 0x610;

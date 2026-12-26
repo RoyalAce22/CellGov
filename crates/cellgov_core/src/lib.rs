@@ -29,9 +29,10 @@ pub use runtime::{
     default_budget_for_mode, AddressSpaceId, CodeWrite, CodeWriteWitness, HostWrite, MfcException,
     PendingChildInit, ProcessSpawnLoadError, ProcessSpawnLoader, RefusedSpuAreaAccess, Runtime,
     RuntimeMode, RuntimeSnapshot, RuntimeStep, RuntimeTap, SpaceError, SpawnedProcessImage,
-    SpuAreaError, SpuAreaRefusal, SpuFactory, SpuFactoryError, SpuThreadFailure, StepError,
-    StepIndex, StepObservations, StepToken, UnsettledHostWrite, UnsyncedCodeFetch,
-    DEFAULT_DMA_LATENCY_TICKS, SPU_AREA_LABEL, SPU_AREA_WINDOWS,
+    SpuAreaBases, SpuAreaError, SpuAreaRefusal, SpuFactory, SpuFactoryError, SpuThreadFailure,
+    StepError, StepIndex, StepObservations, StepToken, UnsettledHostWrite, UnsyncedCodeFetch,
+    DEFAULT_DMA_LATENCY_TICKS, SPU_AREA_LABEL, SPU_AREA_WINDOWS, SPU_PRIVILEGE_1_LABEL,
+    SPU_PRIVILEGE_1_WINDOWS,
 };
 pub use scheduler::{LowestClockScheduler, RoundRobinScheduler, Scheduler};
 pub use syscall_table::SyscallResponseTable;

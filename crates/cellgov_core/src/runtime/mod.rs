@@ -33,6 +33,7 @@ mod raw_spu_window;
 mod snapshot;
 mod spaces;
 mod spu_area;
+mod spu_privilege_1;
 mod spu_thread_stop;
 mod spu_user_event;
 mod spu_window;
@@ -56,8 +57,10 @@ pub use observations::{StepIndex, StepObservations, StepToken};
 pub use snapshot::RuntimeSnapshot;
 pub use spaces::{AddressSpaceId, SpaceError};
 pub use spu_area::{
-    RefusedSpuAreaAccess, SpuAreaError, SpuAreaRefusal, SPU_AREA_LABEL, SPU_AREA_WINDOWS,
+    RefusedSpuAreaAccess, SpuAreaBases, SpuAreaError, SpuAreaRefusal, SPU_AREA_LABEL,
+    SPU_AREA_WINDOWS,
 };
+pub use spu_privilege_1::{SPU_PRIVILEGE_1_LABEL, SPU_PRIVILEGE_1_WINDOWS};
 pub use spu_thread_stop::SpuThreadFailure;
 pub use state::Runtime;
 pub use tap::RuntimeTap;

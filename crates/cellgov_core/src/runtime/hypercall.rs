@@ -583,6 +583,7 @@ impl Runtime {
                 );
             }
         }
+        self.route_spu_privilege_1_stores(space, effects);
     }
 }
 

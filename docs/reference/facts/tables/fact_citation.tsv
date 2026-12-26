@@ -1193,14 +1193,24 @@ hw.spu.area_reset.callers_at_boot	[OFW-4.93 lv1 a:0x3AFB10-0x3AFB18]
 hw.spu.area_reset.channel_counts	[OFW-4.93 lv1 a:0x2F89D0-0x2F8A34]
 hw.spu.area_reset.configuration	[OFW-4.93 lv1 a:0x3AF8CC-0x3AF8F8]
 hw.spu.area_reset.interrupt_mailbox	[OFW-4.93 lv1 a:0x3AF9A8-0x3AF9CC]
+hw.spu.area_reset.interrupt_masks	[OFW-4.93 lv1 a:0x2F8AE8-0x2F8B04]
+hw.spu.area_reset.interrupt_masks	[OFW-4.93 lv1 a:0x2F9118]
+hw.spu.area_reset.interrupt_masks	[OFW-4.93 lv1 a:0x3AF8BC]
+hw.spu.area_reset.interrupt_status	[OFW-4.93 lv1 a:0x2F8AC8-0x2F8AE4]
+hw.spu.area_reset.interrupt_status	[OFW-4.93 lv1 a:0x2F9248]
+hw.spu.area_reset.interrupt_status	[OFW-4.93 lv1 a:0x3AFA14]
 hw.spu.area_reset.mfc_purge	[OFW-4.93 lv1 a:0x3AF900-0x3AF938]
 hw.spu.area_reset.mfc_resume	[OFW-4.93 lv1 a:0x3AF954-0x3AF974]
 hw.spu.area_reset.next_pc	[OFW-4.93 lv1 a:0x3AF8A0-0x3AF8B4]
 hw.spu.area_reset.run_state	[OFW-4.93 lv1 a:0x3AF868-0x3AF89C]
 hw.spu.area_reset.slb	[OFW-4.93 lv1 a:0x2F8A6C-0x2F8AC4]
+hw.spu.area_reset.storage_interrupt_status	[OFW-4.93 lv1 a:0x3AFA44]
 hw.spu.area_reset.take_back	[OFW-4.93 lv1 a:0x2F90B0-0x2F9210]
 hw.spu.area_reset.take_back_caller	[OFW-4.93 lv1 a:0x2FB4A0-0x2FB4AC]
 hw.spu.area_start.channels	[OFW-4.93 lv2_kernel a:0x8000000000036D18-0x8000000000036E50]
+hw.spu.area_start.interrupts	[OFW-4.93 lv2_kernel a:0x8000000000034C44-0x8000000000034C48]
+hw.spu.area_start.interrupts	[OFW-4.93 lv2_kernel a:0x8000000000034C88-0x8000000000034C94]
+hw.spu.area_start.interrupts	[OFW-4.93 lv2_kernel a:0x8000000000036CDC-0x8000000000036D14]
 hw.spu.area_start.proxy_command	[OFW-4.93 lv2_kernel a:0x8000000000036E90-0x8000000000036EE4]
 hw.spu.area_start.wait	[OFW-4.93 lv2_kernel a:0x8000000000036EE8-0x8000000000036F28]
 hw.spu.atomic_read.fault_address	`spu_mfc_getllar_unmapped`
@@ -1320,6 +1330,11 @@ hw.spu.mailboxes.outbound_status	[CBEA p:100 s:8.6.3]
 hw.spu.observation.executable_model_validation	[Armstrong2019 p:71:23 s:7]
 hw.spu.observation.final_state	[Wang2024 p:340:17 s:3.9]
 hw.spu.own_put_timing.reservation_loss	`spu_own_put_timing`
+hw.spu.privilege_1.address	[CBE-Handbook p:123 s:5.1.2]
+hw.spu.privilege_1.idle_class_0	`spu_raw_lifecycle`
+hw.spu.privilege_1.idle_class_2	`spu_raw_lifecycle`
+hw.spu.privilege_1.mailbox_threshold	[CBE-Handbook p:279 s:9.8.1]
+hw.spu.privilege_1.status_clear	[CBEA p:273 s:21.7]
 hw.spu.problem_state_registers.1	`spu_tables`
 hw.spu.problem_state_registers.2	`spu_raw_window_modes`
 hw.spu.problem_state_registers.3	`spu_raw_window_modes`

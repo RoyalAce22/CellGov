@@ -230,6 +230,7 @@ topic:hw.spu.float_rewrites	Floating-point rewrite constraints and comparison.
 topic:hw.spu.fpscr_defined	`FPSCR_DEFINED`
 topic:hw.spu.instruction_fetch	The instruction fetch
 topic:hw.spu.mailboxes	The mailboxes
+topic:hw.spu.privilege_1	The interrupt status and fault registers of an SPE's privilege 1 area.
 topic:hw.spu.problem_state_registers	The problem-state registers
 topic:hw.spu.spu_clock	The SPU clock
 topic:hw.spu.spu_opcode_map	`SPU_OPCODE_MAP`

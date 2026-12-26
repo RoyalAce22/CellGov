@@ -25,3 +25,4 @@ pub mod spu_fpscr;
 pub mod spu_isa;
 pub mod spu_issue;
 pub mod spu_mfc;
+pub mod spu_privilege_1;

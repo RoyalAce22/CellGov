@@ -1,5 +1,6 @@
 use cellgov_core::Runtime;
 use cellgov_exec::{LocalDiagnostics, YieldReason};
+use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ppu::exec::PpuFault;
 use cellgov_time::{Budget, InstructionCost};
 
@@ -47,7 +48,9 @@ fn the_windows_and_the_spans_cover_the_areas_of_the_kernels_six_spus_and_no_othe
     areas.sort_unstable();
     // No source gives the areas of 4.92.
     for (firmware, expected) in [("4.92", vec![]), ("4.93", areas)] {
-        let regions: Vec<Region> = spe_area_regions(firmware).collect();
+        let regions: Vec<Region> = spe_area_regions(firmware)
+            .filter(|r| r.label() == SPU_AREA_LABEL)
+            .collect();
         let mut parts: Vec<(u64, u64)> = regions
             .iter()
             .map(|r| (r.base(), r.base() + r.size()))
@@ -65,6 +68,38 @@ fn the_windows_and_the_spans_cover_the_areas_of_the_kernels_six_spus_and_no_othe
             }
         }
         assert_eq!(covered, expected, "{firmware}");
+    }
+}
+
+#[test]
+fn the_hypervisor_finds_the_status_registers_of_each_spu_at_its_chip_address() {
+    let mut mem = GuestMemory::from_regions(spe_area_regions("4.93").collect()).expect("regions");
+    declare_spe_areas(&mut mem, "4.93").expect("spans");
+    let mut rt = Runtime::new(mem, Budget::new(1), 1);
+    open_spe_areas(&mut rt, "4.93").expect("areas");
+    // The privilege 1 areas of SPEs 6, 7, 5, 1, 0 and 2 of the chip, at
+    // x'40 0000' + n * x'2000' [CBE-Handbook p:123 s:5.1.2].
+    let expected = [
+        0x200_0040_C000,
+        0x200_0040_E000,
+        0x200_0040_A000,
+        0x200_0040_2000,
+        0x200_0040_0000,
+        0x200_0040_4000,
+    ];
+    let bases: Vec<u64> = bases("4.93").map(|(_, at)| at.privilege_1).collect();
+    assert_eq!(bases, expected);
+    for base in bases {
+        // INT_Stat_class0 to INT_Stat_class2 [CBEA p:292 s:A.2]. An SPU
+        // that never ran has only the mailbox threshold bit, bit 59 of
+        // class 2 [CBEA p:276 s:21.7.3], which an inbound mailbox below its
+        // threshold sets [CBEA p:268 s:21.5.3].
+        // Facts: `hw.spu.area_reset.interrupt_status`,
+        // `hw.spu.privilege_1.idle_class_2`.
+        let range = ByteRange::new(GuestAddr::new(base + 0x140), 24).expect("range");
+        let words = rt.memory().read(range).expect("status registers");
+        assert_eq!(words[..23], [0; 23], "{base:#x}");
+        assert_eq!(words[23], 0x10, "{base:#x}");
     }
 }
 
