@@ -84,6 +84,7 @@ fn connect(
             ports: &held,
             storage: &GuestMemory::new(0x0037_0000),
         },
+        &PausedThreadState::default(),
     )
 }
 

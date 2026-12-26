@@ -109,6 +109,7 @@ impl Held {
                 ports: &self.ports,
                 storage: &self.storage,
             },
+            &PausedThreadState::default(),
         )
     }
 }
@@ -157,12 +158,18 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
 }
 
 #[test]
-fn the_kernels_first_call_connects_the_first_port_and_clears_the_plug_s_status_doubleword() {
-    let r = request();
-    assert_eq!(
-        first_port().connect(&r),
-        connected(&r, FIRST_PORT_ID, thread(0), 0, Some(THREAD_0_BITMAP))
-    );
+fn the_first_port_connect_clears_the_plug_s_status_doubleword_from_any_calling_thread() {
+    // With no pending event, the call does not read the calling thread. The
+    // kernel's first call comes from thread 0.
+    let mut r = request();
+    for calling in [None, Some(0), Some(1)] {
+        r.thread = calling;
+        assert_eq!(
+            first_port().connect(&r),
+            connected(&r, FIRST_PORT_ID, thread(0), 0, Some(THREAD_0_BITMAP)),
+            "{calling:?}"
+        );
+    }
 }
 
 #[test]
@@ -189,19 +196,6 @@ fn a_thread_with_no_registered_bitmap_gets_no_write() {
         first_port().connect(&r),
         connected(&r, FIRST_PORT_ID, thread(1), 0, None)
     );
-}
-
-#[test]
-fn the_answer_does_not_read_the_calling_thread() {
-    let mut r = request();
-    for calling in [Some(0), Some(1), None] {
-        r.thread = calling;
-        assert_eq!(
-            first_port().connect(&r),
-            connected(&r, FIRST_PORT_ID, thread(0), 0, Some(THREAD_0_BITMAP)),
-            "{calling:?}"
-        );
-    }
 }
 
 #[test]
@@ -283,7 +277,7 @@ fn a_plug_that_holds_a_port_leaves_the_plug_in_the_new_port_unconnected() {
         connection: Some(thread(0)),
         plug: 5,
     };
-    let held = Held::boot(&[first, EventReceivePort::new(4)]);
+    let mut held = Held::boot(&[first, EventReceivePort::new(4)]);
     let r = with(&with(&request(), 6, 4), 5, 5);
     let mut answer = HypercallAnswer::lv1_status(IRQ_PLUG_IN_USE_R3, [0; 7]);
     answer.push_change(InterruptChange::PlugConnect(EventReceivePort {
@@ -291,7 +285,12 @@ fn a_plug_that_holds_a_port_leaves_the_plug_in_the_new_port_unconnected() {
         connection: None,
         plug: 5,
     }));
-    assert_eq!(held.connect(&r), HypercallDisposition::Answered(answer));
+    let in_use = HypercallDisposition::Answered(answer);
+    assert_eq!(held.connect(&r), in_use);
+    // The slot check fails before the raise for a pending port
+    // [OFW-4.93 lv1 a:0x2DFA48-0x2DFA64].
+    held.ports.set_pending(4);
+    assert_eq!(held.connect(&r), in_use, "a pending port");
 }
 
 #[test]

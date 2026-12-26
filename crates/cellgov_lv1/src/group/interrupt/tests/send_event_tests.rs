@@ -589,20 +589,27 @@ fn a_bitmap_registration_writes_the_raised_shadow() {
 }
 
 #[test]
-fn a_connect_of_a_pending_port_is_a_refusal() {
-    let storage = storage(0);
-    let mut hv = booted(false, false, &storage);
+fn a_connect_of_a_pending_port_wakes_the_plug_s_paused_thread_and_keeps_the_event_pending() {
+    let storage = storage(PLUG_BIT);
+    let mut hv = booted(false, true, &storage);
     dispatch(&mut hv, &send(PORT, 0), &storage);
     let plug = call(CONNECT_IRQ_PLUG_EXT, &[1, 1, PLUG, PORT, 0], 0);
+    let answer = answered(dispatch(&mut hv, &plug, &storage));
+    assert_eq!(answer.r3, 0);
     assert_eq!(
-        hv.dispatch_with(&plug, &storage),
-        HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
-            number: CONNECT_IRQ_PLUG_EXT,
-            unit: plug.unit,
-            pc: plug.pc,
-            what: "an IRQ plug call for a port with a pending event, which lv1 raises on the plug",
-        })
+        answer.resumed,
+        vec![ThreadResume {
+            thread: 1,
+            external: Some(DELIVERY),
+            clears_decrementer: false,
+        }]
     );
+    let interrupt = hv.groups().interrupt();
+    assert_eq!(interrupt.bitmaps().shadow(thread_1()), [PLUG_BIT, 0, 0, 0]);
+    assert_eq!(interrupt.paused().thread(1), None);
+    assert!(interrupt.ports().is_pending(PORT));
+    let port = interrupt.ports().port(PORT).expect("the port");
+    assert_eq!((port.connection, port.plug), (Some(thread_1()), 9));
 }
 
 #[test]

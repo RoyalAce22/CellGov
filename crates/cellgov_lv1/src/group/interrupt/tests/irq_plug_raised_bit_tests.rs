@@ -80,6 +80,7 @@ fn connect(r: &HypercallRequest) -> HypercallDisposition {
             ports: &ports,
             storage: &GuestMemory::new(0x0037_0000),
         },
+        &PausedThreadState::default(),
     )
 }
 

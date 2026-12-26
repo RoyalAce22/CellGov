@@ -2864,6 +2864,7 @@ lv1.interrupt.connect_step.6	4.93	lv1	0x2dfa2c-0x2dfa44	disasm	current	none	The 
 lv1.interrupt.connect_step.7	4.93	lv1	0x2dfa48-0x2dfa64	disasm	current	none	The connect step then fails a plug whose slot holds a port.
 lv1.interrupt.connect_step.8	4.93	lv1	0x2dfa6c	disasm	current	none	The connect step then stores the port in the plug's slot.
 lv1.interrupt.connect_step.9	4.93	lv1	0x2dfa70-0x2dfa90	disasm	current	none	The connect step then stores its last argument at +2064 + 8 x plug, and releases the object that the slot held.
+lv1.interrupt.connect_step.pending_byte	4.93	lv1	0x2dfa94-0x2dfb50	disasm	current	none	The connect step reads the pending byte at +149 of the port, and stores nothing there.
 lv1.interrupt.connection_of_a_destroyed_port.1	4.93	lv1	0x2462d0-0x2462e8	disasm	current	none	`connect_interrupt_event_receive_port` puts its entry on the port's list at +104.
 lv1.interrupt.connection_of_a_destroyed_port.2	4.93	lv1	0x2457ec-0x245820	disasm	current	none	`disconnect_interrupt_event_receive_port` removes that entry.
 lv1.interrupt.connection_of_a_destroyed_port.3	4.93	lv1	0x2bed8c-0x2bedf4	disasm	current	none	The connection's link function keeps the port without a reference.
@@ -3201,6 +3202,8 @@ lv1.interrupt.return_s_external_interrupt_raise.5	4.93	lv1	0x18fc-0x1914	disasm	
 lv1.interrupt.return_s_external_interrupt_raise.6	4.93	lv1	0x191c-0x1928	disasm	current	none	With `MSR[EE]` clear, the raise sets `LPCR_MER` in the LPCR.
 lv1.interrupt.return_s_external_interrupt_raise.7	4.93	lv1	0x1038-0x103c	disasm	current	none	The return loads r11 and r12 from the saved pc and MSR, and gives the same values to HSRR0 and HSRR1.
 lv1.interrupt.second_io_irq_bind_node	4.93	lv1	0x2c043c-0x2c04a8	disasm	current	none	The I/O interrupt bind also links a 96-byte node at outlet offset +96.
+lv1.interrupt.second_io_irq_bind_node.event	4.93	lv1	0x2bfa9c-0x2bfb24	disasm	current	none	The function at 0x2BF9D8 gives the outlet to the event function when the interrupt's bit is set in the controller's pending doubleword at +0x8100 or in the table's pending mask at +16.
+lv1.interrupt.second_io_irq_bind_node.function	4.93	lv1	0x2c046c-0x2c0478	disasm	current	none	The node at +96 of the outlet holds the function descriptor in the TOC slot at r2 - 10512, which names the function at 0x2BF9D8.
 lv1.interrupt.send_event_locally.1	4.93	lv1	0x2ef530	disasm	current	none	The 4.93 row of `SEND_EVENT_HANDLERS` holds the handler's address.
 lv1.interrupt.send_event_locally.10	4.93	lv1	0x2e2868-0x2e28cc	disasm	current	none	A port whose byte at +148 is 0 fails the lookup. The function reads the byte under the port's lock at +88.
 lv1.interrupt.send_event_locally.11	4.93	lv1	0x2fa634	disasm	current	none	The SPE constructor gives the object constructor the class in the TOC slot at r2 - 5008.

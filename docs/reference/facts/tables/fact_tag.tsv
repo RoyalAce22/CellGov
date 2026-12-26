@@ -6968,6 +6968,9 @@ lv1.interrupt.connect_step.8	topic:lv1.interrupt.connect_step
 lv1.interrupt.connect_step.9	image:lv1
 lv1.interrupt.connect_step.9	topic:lv1.interrupt
 lv1.interrupt.connect_step.9	topic:lv1.interrupt.connect_step
+lv1.interrupt.connect_step.pending_byte	image:lv1
+lv1.interrupt.connect_step.pending_byte	topic:lv1.interrupt
+lv1.interrupt.connect_step.pending_byte	topic:lv1.interrupt.connect_step
 lv1.interrupt.connection_of_a_destroyed_port.1	image:lv1
 lv1.interrupt.connection_of_a_destroyed_port.1	topic:lv1.interrupt
 lv1.interrupt.connection_of_a_destroyed_port.1	topic:lv1.interrupt.connection_of_a_destroyed_port
@@ -7911,6 +7914,13 @@ lv1.interrupt.return_s_external_interrupt_raise.7	image:lv1
 lv1.interrupt.return_s_external_interrupt_raise.7	topic:lv1.interrupt
 lv1.interrupt.return_s_external_interrupt_raise.7	topic:lv1.interrupt.return_s_external_interrupt_raise
 lv1.interrupt.second_io_irq_bind_node	hcall:construct_io_irq_outlet
+lv1.interrupt.second_io_irq_bind_node.event	hcall:construct_io_irq_outlet
+lv1.interrupt.second_io_irq_bind_node.event	image:lv1
+lv1.interrupt.second_io_irq_bind_node.event	topic:lv1.interrupt
+lv1.interrupt.second_io_irq_bind_node.event	topic:lv1.interrupt.connect_step
+lv1.interrupt.second_io_irq_bind_node.function	hcall:construct_io_irq_outlet
+lv1.interrupt.second_io_irq_bind_node.function	image:lv1
+lv1.interrupt.second_io_irq_bind_node.function	topic:lv1.interrupt
 lv1.interrupt.send_event_locally.1	hcall:send_event_locally
 lv1.interrupt.send_event_locally.1	image:lv1
 lv1.interrupt.send_event_locally.1	topic:lv1.interrupt

@@ -4,9 +4,10 @@
 //! - `disconnect_irq_plug_ext` (17) disconnects the port on the plug.
 //!
 //! r3 and r4 name the thread. lv1 does not compare r4 with the calling
-//! thread, so the handler does not read [`HypercallRequest::thread`].
-//! The hypervisor keeps the connection in the port or the outlet; see
-//! [`EventReceivePort`].
+//! thread in its argument checks. Only a connect of a port or an outlet
+//! with a pending event reads [`HypercallRequest::thread`], for the raise
+//! of the plug's bit; see [`raise::raise`]. The hypervisor keeps the
+//! connection in the port or the outlet; see [`EventReceivePort`].
 //!
 //! lv1 constructs an outlet with the port constructor, so an outlet
 //! passes each check that a port passes; see [`cellgov_ps3_abi::lv1::spe`].
@@ -24,7 +25,8 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::bitmap::{IrqStateBitmapKey, IrqStateBitmapState};
 use super::event_port::{EventReceivePort, EventReceivePortState};
-use super::raise;
+use super::pause::PausedThreadState;
+use super::raise::{self, RaiseState};
 use super::InterruptChange;
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::{HandlerInput, Hypercall};
@@ -38,7 +40,14 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[
         number: CONNECT_IRQ_PLUG_EXT,
         name: "connect_irq_plug_ext",
         cost: None,
-        handler: |request, input| connect_plug(request, input.firmware, &PlugState::of(input)),
+        handler: |request, input| {
+            connect_plug(
+                request,
+                input.firmware,
+                &PlugState::of(input),
+                input.groups.interrupt().paused(),
+            )
+        },
     },
     Hypercall {
         number: DISCONNECT_IRQ_PLUG_EXT,
@@ -94,9 +103,13 @@ impl<'a> PlugState<'a> {
 /// Hypercall 12: connects the port or irq outlet r6 to plug r5 of thread r4 of the logical PPE r3.
 ///
 /// The answer clears r4 to r10. It carries the port or the outlet with
-/// its connection and its plug, and the hypervisor keeps it. For a port
-/// with no pending event, lv1 takes the clear path, and the answer
-/// carries lv1's clear of the plug's bit; see [`raise::clear`].
+/// its connection and its plug, and the hypervisor keeps it. It also
+/// carries one of these steps on the plug's bit:
+/// - for a port or an outlet with a pending event, lv1's raise; see
+///   [`raise::raise`];
+/// - for any other port or outlet, lv1's clear; see [`raise::clear`].
+///
+/// The pending event stays set.
 ///
 /// A call that fails one of lv1's checks gets lv1's own r3, with r4 to
 /// r10 cleared. See [`IRQ_PLUG_PPE_ID_R3`] for the checks and their
@@ -107,13 +120,15 @@ impl<'a> PlugState<'a> {
 /// - no lv1 image read shows the handler for `firmware`;
 /// - no source gives the logical PPE id for `firmware`;
 /// - r6 names no object that CellGov holds;
-/// - the port holds a pending event, for which lv1 raises the plug's
-///   bit;
-/// - no storage holds the status doubleword of the plug.
+/// - the step on the plug's bit is a refusal of [`raise::raise`] or
+///   [`raise::clear`].
+///
+/// Facts: `hcall:connect_irq_plug_ext`, `topic:lv1.interrupt.connect_step`.
 pub(crate) fn connect_plug(
     request: &HypercallRequest,
     firmware: Option<&str>,
     state: &PlugState<'_>,
+    paused: &PausedThreadState,
 ) -> HypercallDisposition {
     let PlugArgs {
         logical_ppe_id,
@@ -151,21 +166,26 @@ pub(crate) fn connect_plug(
         answer.push_change(change(EventReceivePort { plug, ..port }));
         return HypercallDisposition::Answered(answer);
     }
-    if state.ports.is_pending(port.id) {
-        return refuse(
-            request,
-            "an IRQ plug call for a port with a pending event, which lv1 raises on the plug",
-        );
-    }
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
-    if let Err(error) = raise::clear(
-        request,
-        state.bitmaps,
-        state.storage,
-        key,
-        plug,
-        &mut answer,
-    ) {
+    let bit = if state.ports.is_pending(port.id) {
+        let raise_state = RaiseState {
+            bitmaps: state.bitmaps,
+            ports: state.ports,
+            paused,
+            storage: state.storage,
+        };
+        raise::raise(request.into(), &raise_state, key, plug, &mut answer)
+    } else {
+        raise::clear(
+            request,
+            state.bitmaps,
+            state.storage,
+            key,
+            plug,
+            &mut answer,
+        )
+    };
+    if let Err(error) = bit {
         return error.refusal(request);
     }
     answer.push_change(change(EventReceivePort {
@@ -327,6 +347,10 @@ mod boot_outlet_tests;
 #[cfg(test)]
 #[path = "tests/irq_plug_clear_path_tests.rs"]
 mod clear_path_tests;
+
+#[cfg(test)]
+#[path = "tests/irq_plug_pending_tests.rs"]
+mod pending_tests;
 
 #[cfg(test)]
 #[path = "tests/irq_plug_raised_bit_tests.rs"]
