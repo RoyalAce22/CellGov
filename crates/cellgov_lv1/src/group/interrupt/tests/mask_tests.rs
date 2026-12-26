@@ -1,7 +1,6 @@
 use super::*;
 use crate::{answered_numbers, Hypervisor};
 use cellgov_event::UnitId;
-use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::CONFIGURE_IRQ_STATE_BITMAP;
 use cellgov_time::GuestTicks;
 
@@ -39,6 +38,13 @@ fn with(r: &HypercallRequest, reg: usize, value: u64) -> HypercallRequest {
     changed
 }
 
+/// The disposition of `r` with no bitmap, no shadow bit and no paused
+/// thread.
+fn update(r: &HypercallRequest, firmware: Option<&str>) -> HypercallDisposition {
+    let interrupt = InterruptGroupState::default();
+    update_mask(r, firmware, &interrupt, &GuestMemory::new(0))
+}
+
 fn lv1_r3(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, [0; 7]))
 }
@@ -56,7 +62,7 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
 fn a_call_that_names_the_calling_thread_answers_r3_0_and_clears_r4_to_r10() {
     for thread in 0..2u8 {
         let r = request(Some(thread), u64::from(thread));
-        assert_eq!(update_mask(&r, Some("4.93")), lv1_r3(0), "thread {thread}");
+        assert_eq!(update(&r, Some("4.93")), lv1_r3(0), "thread {thread}");
     }
 }
 
@@ -64,7 +70,7 @@ fn a_call_that_names_the_calling_thread_answers_r3_0_and_clears_r4_to_r10() {
 fn the_answer_ignores_r5_to_r10() {
     let mut r = request(Some(0), 0);
     r.inputs[2..].copy_from_slice(&[5, 6, 7, 8, 9, 10]);
-    assert_eq!(update_mask(&r, Some("4.93")), lv1_r3(0));
+    assert_eq!(update(&r, Some("4.93")), lv1_r3(0));
 }
 
 #[test]
@@ -72,7 +78,7 @@ fn an_r3_that_is_not_the_logical_ppe_id_gets_lv1s_no_entry_with_r3_marked() {
     for ppe_id in [0, 2, u64::MAX] {
         let r = with(&request(Some(0), 0), 3, ppe_id);
         assert_eq!(
-            update_mask(&r, Some("4.93")),
+            update(&r, Some("4.93")),
             lv1_r3(INTERRUPT_MASK_PPE_ID_R3),
             "{ppe_id}"
         );
@@ -84,7 +90,7 @@ fn an_r4_not_below_two_gets_lv1s_no_entry_with_r4_marked() {
     for thread in [2, 0xFF, 0x1_0000_0000, u64::MAX] {
         let r = request(Some(0), thread);
         assert_eq!(
-            update_mask(&r, Some("4.93")),
+            update(&r, Some("4.93")),
             lv1_r3(INTERRUPT_MASK_THREAD_R3),
             "{thread:#x}"
         );
@@ -94,32 +100,14 @@ fn an_r4_not_below_two_gets_lv1s_no_entry_with_r4_marked() {
 #[test]
 fn the_ppe_id_is_checked_before_the_thread() {
     let r = with(&request(Some(0), 2), 3, 0);
-    assert_eq!(
-        update_mask(&r, Some("4.93")),
-        lv1_r3(INTERRUPT_MASK_PPE_ID_R3)
-    );
-}
-
-#[test]
-fn a_call_that_names_the_other_thread_is_a_refusal() {
-    for (caller, named) in [(0u8, 1u64), (1, 0)] {
-        let r = request(Some(caller), named);
-        assert_eq!(
-            update_mask(&r, Some("4.93")),
-            refused(
-                &r,
-                "an interrupt mask update for the other hardware thread, which lv1 signals with an interprocessor interrupt",
-            ),
-            "caller {caller}"
-        );
-    }
+    assert_eq!(update(&r, Some("4.93")), lv1_r3(INTERRUPT_MASK_PPE_ID_R3));
 }
 
 #[test]
 fn a_call_from_a_unit_with_no_hardware_thread_is_a_refusal() {
     let r = request(None, 0);
     assert_eq!(
-        update_mask(&r, Some("4.93")),
+        update(&r, Some("4.93")),
         refused(
             &r,
             "an interrupt mask update from a unit that names no hardware thread"
@@ -132,7 +120,7 @@ fn a_firmware_whose_handler_is_not_read_is_a_refusal() {
     let r = request(Some(0), 0);
     for firmware in [None, Some("4.92")] {
         assert_eq!(
-            update_mask(&r, firmware),
+            update(&r, firmware),
             refused(
                 &r,
                 "an interrupt mask update at a firmware whose lv1 handler is not read"

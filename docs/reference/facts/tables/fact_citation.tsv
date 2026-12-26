@@ -2538,6 +2538,8 @@ lv1.device_bus.unmap_device_mmio_region.7	[OFW-4.93 lv1 a:0x0C08]
 lv1.did_update_interrupt_mask.hcall31_problem_state_clear	`LIVE_TABLE_CAPTURE`
 lv1.did_update_interrupt_mask.invalid_ppe_id_return	[OFW-4.93 lv1 a:0x2E9508-0x2E9514]
 lv1.did_update_interrupt_mask.kernel_mask_offset_480	[OFW-4.93 lv2_kernel a:0x8000000000007F68-0x8000000000007FDC]
+lv1.did_update_interrupt_mask.raise_also_signals_a_paused_thread	[OFW-4.93 lv1 a:0x2C663C-0x2C6650]
+lv1.did_update_interrupt_mask.raise_also_signals_a_paused_thread	[OFW-4.93 lv1 a:0x2C6680-0x2C66DC]
 lv1.did_update_interrupt_mask.rejects_oob_thread_after_ppe	[OFW-4.93 lv1 a:0x2E95EC-0x2E95F8]
 lv1.did_update_interrupt_mask.rejects_oob_thread_after_ppe	[OFW-4.93 lv1 a:0x2E962C-0x2E9638]
 lv1.dispatch.caller_s_tsrl.1	[OFW-4.93 lv1 a:0x0c0c-0x0c10]

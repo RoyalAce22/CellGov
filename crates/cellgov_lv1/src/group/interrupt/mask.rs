@@ -3,8 +3,11 @@
 //!
 //! lv1 compares r4 with the calling thread; see
 //! [`cellgov_ps3_abi::lv1::interrupt_mask`]. So the handler reads
-//! [`HypercallRequest::thread`].
+//! [`HypercallRequest::thread`]. For the other thread, lv1 wakes the thread
+//! from a pause or makes it enter lv1's handler, as
+//! [`super::raise::raise`] does.
 
+use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::call::DID_UPDATE_INTERRUPT_MASK;
 use cellgov_ps3_abi::lv1::interrupt::THREADS_PER_LOGICAL_PPE;
 use cellgov_ps3_abi::lv1::interrupt_mask::{
@@ -13,7 +16,10 @@ use cellgov_ps3_abi::lv1::interrupt_mask::{
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use super::bitmap::IrqStateBitmapKey;
+use super::raise::unmasked;
+use super::{InterruptChange, InterruptGroupState};
+use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
 
@@ -22,7 +28,14 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     number: DID_UPDATE_INTERRUPT_MASK,
     name: "did_update_interrupt_mask",
     cost: None,
-    handler: |request, input| update_mask(request, input.firmware),
+    handler: |request, input| {
+        update_mask(
+            request,
+            input.firmware,
+            input.groups.interrupt(),
+            input.storage,
+        )
+    },
 }];
 
 fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
@@ -46,6 +59,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// shadow against the new mask, as lv1's return does. It raises the
 /// external interrupt for a bit that the shadow and the mask both hold.
 ///
+/// For the other thread, the answer has the same registers and the change
+/// of [`notify`].
+///
 /// A call that fails one of lv1's checks gets lv1's own r3, with r4 to
 /// r10 cleared. See [`INTERRUPT_MASK_PPE_ID_R3`] for the checks and their
 /// order.
@@ -54,11 +70,12 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - no lv1 image read shows the handler for `firmware`;
 /// - no source gives the logical PPE id for `firmware`;
 /// - the request names no hardware thread;
-/// - r4 names the other thread, which lv1 signals with an interprocessor
-///   interrupt that CellGov does not deliver.
+/// - [`notify`] refuses.
 pub(crate) fn update_mask(
     request: &HypercallRequest,
     firmware: Option<&str>,
+    interrupt: &InterruptGroupState,
+    storage: &GuestMemory,
 ) -> HypercallDisposition {
     let Some(firmware) = firmware.filter(|fw| interrupt_mask_handler(fw).is_some()) else {
         return refuse(
@@ -81,19 +98,60 @@ pub(crate) fn update_mask(
     else {
         return lv1_answer(INTERRUPT_MASK_THREAD_R3);
     };
-    match request.thread {
-        None => refuse(
+    let Some(caller) = request.thread else {
+        return refuse(
             request,
             "an interrupt mask update from a unit that names no hardware thread",
-        ),
-        Some(caller) if caller == thread => lv1_answer(zero_extended(LV1_SUCCESS)),
-        Some(_) => refuse(
-            request,
-            "an interrupt mask update for the other hardware thread, which lv1 signals with an interprocessor interrupt",
-        ),
+        );
+    };
+    let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
+    if caller != thread {
+        let key = IrqStateBitmapKey {
+            ppe_id: logical_ppe_id,
+            thread,
+        };
+        match notify(interrupt, key, storage) {
+            Ok(Some(change)) => answer.push_change(change),
+            Ok(None) => {}
+            Err(error) => return error.refusal(request),
+        }
     }
+    HypercallDisposition::Answered(answer)
+}
+
+/// The change that a mask update gives the thread `key`, which is not the
+/// caller.
+///
+/// A paused thread wakes when its status shadow holds a bit that its mask
+/// holds. Otherwise it stays paused, with no change. A thread that is not
+/// paused gets lv1's interprocessor interrupt; see [`crate::interprocessor`].
+///
+/// lv1 sends that interrupt to a paused thread too, after the wake check.
+/// The answer carries none, as for a raise on a paused thread: the thread
+/// runs no partition code that the interrupt can enter.
+///
+/// Facts: `hcall:did_update_interrupt_mask`,
+/// `lv1.interrupt.interprocessor_interrupt_take.17`.
+///
+/// # Errors
+///
+/// Returns the refusal text of [`unmasked`] for a paused thread.
+fn notify(
+    interrupt: &InterruptGroupState,
+    key: IrqStateBitmapKey,
+    storage: &GuestMemory,
+) -> Result<Option<InterruptChange>, UnmodelledError> {
+    if interrupt.paused().thread(key.thread).is_none() {
+        return Ok(Some(InterruptChange::ThreadSignalled(key.thread)));
+    }
+    let wakes = unmasked(interrupt.bitmaps(), key, storage)?;
+    Ok(wakes.then_some(InterruptChange::ThreadWoken(key.thread)))
 }
 
 #[cfg(test)]
 #[path = "tests/mask_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/mask_other_thread_tests.rs"]
+mod other_thread_tests;

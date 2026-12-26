@@ -2091,6 +2091,7 @@ lv1.device_bus.unmap_device_mmio_region.7	4.93	lv1	0xc08	disasm	current	none	The
 lv1.did_update_interrupt_mask.hcall31_problem_state_clear	4.93	lv1	none	capture	current	none	Hypercall 31 has its problem-state-callable flag clear in the live 4.93 table.
 lv1.did_update_interrupt_mask.invalid_ppe_id_return	4.93	lv1	0x2e9508-0x2e9514	disasm	current	none	An invalid logical PPE ID returns `INTERRUPT_MASK_PPE_ID_R3`.
 lv1.did_update_interrupt_mask.kernel_mask_offset_480	4.93	lv2_kernel	0x8000000000007f68-0x8000000000007fdc	disasm	current	none	The 4.93 kernel mask-update path for did_update_interrupt_mask keeps the recomputed mask at offset 480 of the per-CPU block.
+lv1.did_update_interrupt_mask.raise_also_signals_a_paused_thread	4.93	lv1	0x2c6680-0x2c66dc	disasm	current	none	For a paused thread, the raise function goes on to its send of the interprocessor interrupt after its mask test and its wake.
 lv1.did_update_interrupt_mask.rejects_oob_thread_after_ppe	4.93	lv1	0x2e95ec-0x2e95f8	disasm	current	none	The handler rejects an out-of-range hardware thread after checking the logical PPE ID.
 lv1.disconnect_interrupt_event_receive_port.bus4_oob_device	4.93	lv1	0x2364e8	disasm	stated	none	Bus 4 device IDs above 6 other than -1 return 0x2FFFFFFFA.
 lv1.disconnect_interrupt_event_receive_port.ret_neg11_not_opened	4.93	lv1	0x236528-0x236534	disasm	stated	none	The disconnect returns -11 when the partition did not open the storage bus or device.
