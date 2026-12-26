@@ -9,7 +9,8 @@
 //! - a page table mapping;
 //! - a logical SPE's area and shadow page;
 //! - a device MMIO mapping;
-//! - each of the four regions of the GPU open.
+//! - each of the four regions of the GPU open;
+//! - the region of a mapped GPU device.
 //!
 //! The set also holds these regions, which CellGov does not hold:
 //! - The region at address 0 that the function's fixed path inserts. A
@@ -29,7 +30,7 @@
 //! start.
 //!
 //! Facts: `topic:lv1.memory.region_function`, `topic:lv1.memory.region_teardown`,
-//! `topic:lv1.gpu.open_regions`.
+//! `topic:lv1.gpu.open_regions`, `topic:lv1.gpu.device_table`.
 
 use std::collections::BTreeSet;
 
@@ -66,6 +67,8 @@ impl HeldRegions {
         let mmio = groups.device_bus().mmio_mappings().map(|m| m.lpar_address);
         let gpu = groups.gpu().regions().into_iter();
         let gpu = gpu.flat_map(GpuRegions::addresses);
+        let devices = groups.gpu().device_regions().values();
+        let devices = devices.map(|region| region.lpar_address);
         let destroyed = spe
             .destroyed()
             .values()
@@ -77,6 +80,7 @@ impl HeldRegions {
                 .chain(spes)
                 .chain(mmio)
                 .chain(gpu)
+                .chain(devices)
                 .collect(),
             destroyed,
         }

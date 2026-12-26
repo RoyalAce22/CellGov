@@ -11,6 +11,7 @@ use super::context::{self, GpuContext};
 use super::context_free;
 use super::control::{GpuContextControl, GpuDisplayBuffer, GpuFifoSetup};
 use super::device::{GpuCursor, GpuDevice, GpuHead, GpuTile};
+use super::device_map::{self, GpuDeviceRegion};
 use super::interrupt;
 use super::iomap;
 use super::memory::{self, GpuMemoryAllocation};
@@ -29,6 +30,7 @@ pub(crate) const GROUP: Group = Group {
     name: "gpu",
     hypercalls: &[
         open::HYPERCALLS,
+        device_map::HYPERCALLS,
         memory::HYPERCALLS,
         memory_free::HYPERCALLS,
         context::HYPERCALLS,
@@ -84,6 +86,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(GPU_TILE_SOURCE),
             stamp: Stamp::Version(50),
         },
+        HashedSurface {
+            name: "the regions of the mapped GPU devices",
+            source: Some(GPU_DEVICE_REGION_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -124,6 +131,10 @@ pub(crate) const GPU_DEVICE_SOURCE: u8 = 223;
 /// the index of the GPU's register.
 pub(crate) const GPU_TILE_SOURCE: u8 = 224;
 
+/// The lane source of the regions of the mapped GPU devices, one object
+/// per region, keyed by the number of the device.
+pub(crate) const GPU_DEVICE_REGION_SOURCE: u8 = 225;
+
 /// The object key of the entry of `page`: the page's index in the
 /// segment below 2^[`IO_PAGE_BITS`], and the segment's index above it.
 fn io_page_key(page: IoPage) -> u64 {
@@ -138,6 +149,7 @@ const IO_PAGE_BITS: u32 = 16;
 ///
 /// The state holds these values:
 /// - the GPU open that the partition holds, with its regions;
+/// - the region of each device that `gpu_device_map` mapped;
 /// - the partition's GPU memory allocations;
 /// - the partition's GPU contexts;
 /// - the I/O segments that lv1 made for the contexts, and each I/O page
@@ -148,6 +160,7 @@ const IO_PAGE_BITS: u32 = 16;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GpuState {
     open: Option<(GpuOpen, GpuRegions)>,
+    device_regions: BTreeMap<u64, GpuDeviceRegion>,
     device: Option<GpuDevice>,
     memory: BTreeMap<u32, GpuMemoryAllocation>,
     contexts: BTreeMap<u32, GpuContext>,
@@ -166,6 +179,11 @@ impl GpuState {
     /// the partition holds no GPU open.
     pub fn regions(&self) -> Option<GpuRegions> {
         self.open.map(|(_, regions)| regions)
+    }
+
+    /// The regions of the mapped GPU devices, by the number of the device.
+    pub fn device_regions(&self) -> &BTreeMap<u64, GpuDeviceRegion> {
+        &self.device_regions
     }
 
     /// The partition's GPU memory allocations, by slot. The slot gives the
@@ -287,6 +305,9 @@ impl GpuState {
                 self.open = Some((open, regions));
                 self.device = Some(GpuDevice::default());
             }
+            GpuChange::DeviceMapped { device, region } => {
+                self.device_regions.insert(device, region);
+            }
             GpuChange::MemoryAllocated { slot, allocation } => {
                 self.memory.insert(slot, allocation);
             }
@@ -360,13 +381,20 @@ impl GpuState {
                 &regions,
             ))
         });
-        let memory = self.memory.iter().fold(open, |sum, (&slot, allocation)| {
-            sum.wrapping_add(lanes::value_term(
-                GPU_MEMORY_SOURCE,
-                u64::from(slot),
-                allocation,
-            ))
+        let regions = self.device_regions.iter();
+        let regions = regions.fold(open, |sum, (&device, region)| {
+            sum.wrapping_add(lanes::value_term(GPU_DEVICE_REGION_SOURCE, device, region))
         });
+        let memory = self
+            .memory
+            .iter()
+            .fold(regions, |sum, (&slot, allocation)| {
+                sum.wrapping_add(lanes::value_term(
+                    GPU_MEMORY_SOURCE,
+                    u64::from(slot),
+                    allocation,
+                ))
+            });
         let contexts = self.contexts.iter().fold(memory, |sum, (&slot, context)| {
             sum.wrapping_add(lanes::value_term(
                 GPU_CONTEXT_SOURCE,
@@ -432,6 +460,13 @@ pub enum GpuChange {
         open: GpuOpen,
         /// The regions that lv1 mapped for the open.
         regions: GpuRegions,
+    },
+    /// The call mapped a device of the GPU.
+    DeviceMapped {
+        /// The number of the device.
+        device: u64,
+        /// The region that lv1 made for the device.
+        region: GpuDeviceRegion,
     },
     /// The call allocated GPU memory.
     MemoryAllocated {
@@ -538,6 +573,10 @@ mod attribute_hash_tests;
 #[cfg(test)]
 #[path = "tests/attribute_change_tests.rs"]
 mod attribute_change_tests;
+
+#[cfg(test)]
+#[path = "tests/device_map_hash_tests.rs"]
+mod device_map_hash_tests;
 
 #[cfg(test)]
 #[path = "tests/open_hash_tests.rs"]

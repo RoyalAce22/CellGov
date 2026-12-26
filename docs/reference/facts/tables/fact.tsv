@@ -2292,6 +2292,12 @@ lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.1	4.93	lv2_kernel	0x80000000000
 lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.2	4.93	lv2_kernel	0x80000000000ec310-0x80000000000ec33c	disasm	current	none	After an r3 of 0, the map function stores a halfword with bit 0x1000 set in the table at +136 of the context record, at the index of the page in the I/O window.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.3	4.93	lv2_kernel	0x80000000000eb31c-0x80000000000eb3a0	disasm	current	none	The kernel's unmap function sends one call for each 1 MB of its range, with r5 = 0, the size 0x100000 and the flags 0x2000000000000000.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap.4	4.93	lv2_kernel	none	capture	current	none	On the reference console at the XMB, the live context record holds an entry for each of the first 38 pages of its I/O window, and no other entry.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_device_map.1	4.93	lv2_kernel	0x80000000000e9178-0x80000000000e91c4	disasm	current	none	The kernel's map function sends the call with the device in r3 only when the byte at +0 of the device's record is 0.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_device_map.2	4.93	lv2_kernel	0x80000000000e91c8-0x80000000000e9248	disasm	current	none	On r3 = 0, the map function stores r4 at +16 and r5 at +8 of the record, and 1 in the byte at +0.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_device_map.3	4.93	lv2_kernel	0x80000000000e91c8-0x80000000000e925c	disasm	current	none	For a nonzero r3, the map function reads neither r4 nor r5 and returns 0x80010002.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_device_map.4	4.93	lv2_kernel	0x80000000000e96f4-0x80000000000e9728	disasm	current	none	The handler of LV2 syscall 675 calls the map function with its third argument as the device, and refuses a device above 15.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_device_map.5	4.93	lv2_kernel	none	capture	current	none	On the reference console at the XMB, device 8 is the only device that the kernel's table marks as mapped.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_device_map.6	4.93	lv2_kernel	0x80000000000e96fc-0x80000000000e97a8	disasm	current	none	The handler of LV2 syscall 675 returns 0x80010009 with no call of the map function for device 0 or a device from 9 to 15 when the function at 0x8000000000050C5C returns a nonzero byte.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_allocate.1	4.93	lv2_kernel	0x80000000000ea284-0x80000000000ea2e0	disasm	current	none	The handler of LV2 syscall 668 sends the call with its third to seventh arguments in r3 to r7.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_free.1	4.93	lv2_kernel	0x80000000000ea214-0x80000000000ea224	disasm	current	none	The handler of LV2 syscall 669 sends the call with the low word of its first argument, zero-extended, in r3.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_free.2	4.93	lv2_kernel	0x80000000000eabbc-0x80000000000eac38	disasm	current	none	A second kernel function goes through the 8 words at +24 of its record in order, and sends the call with each nonzero word in r3 until a call or a kernel step before it fails.
@@ -2365,6 +2371,35 @@ lv1.gpu.default_text.1	4.93	lv1	0x3573e0-0x3573ef	disasm	current	none	These TOC 
 lv1.gpu.default_text.2	4.93	lv1	0x3b0d30-0x3b138f	disasm	current	none	The text holds 60 lines.
 lv1.gpu.default_text.3	4.93	lv1	0x3b0d30-0x3b138f	disasm	current	none	Line 12 gives `sys.lv1.rsxenable` the value `DEFAULT_RSX_ENABLE`, and line 13 gives `sys.lv1.rsxdebug` the value `DEFAULT_RSX_DEBUG`.
 lv1.gpu.default_text.4	4.93	lv1	0x3b0d30-0x3b138f	disasm	current	none	No line names `sys.boot.gos`, `sys.ac.sd` or `sys.cellos.flags`.
+lv1.gpu.device_checks.1	4.93	lv1	0x20b4fc-0x20b62c	disasm	current	none	For a device from 9 to 15, the map function returns 0xFFFFFFFC and writes neither word for r4 and r5 when the word at 0x363EF0 is 0 or the byte at +153 of the partition's object is not 0.
+lv1.gpu.device_checks.2	4.93	lv1	0x20b7c8-0x20b7ec	disasm	current	none	For device 4, the map function returns 0xFFFFFFEF and writes neither word for r4 and r5 when the byte at +153 of the partition's object is not 0.
+lv1.gpu.device_checks.3	4.93	lv1	0x20b630-0x20bad8	disasm	current	none	For device 0, the map function returns 0xFFFFFFEF and writes only the word for r4 when the word at 0x363EEC is 0.
+lv1.gpu.device_checks.4	4.93	lv1	0x20b640-0x20b660	disasm	current	none	For device 0, the map function returns 0xFFFFFFFC and writes only the word for r4 when the word at 0x363EEC is not 0 and the byte at +153 of the partition's object is not 0.
+lv1.gpu.device_checks.5	4.93	lv1	0x20c76c-0x20c7f8	disasm	current	none	The function at 0x20C6AC stores 1 in the word at 0x363EEC when the value of `sys.lv1.rsxdebug` is not 0, and stores 0 for a value of 0 or a name that the settings table does not hold.
+lv1.gpu.device_checks.6	4.93	lv1	0x20c758-0x20c80c	disasm	current	none	The function at 0x20C6AC stores 1 in the word at 0x363EF0 when the high byte of the value of `sys.ac.misc2` is 1, 2 or 4, and stores 0 for each other byte or a name that the settings table does not hold.
+lv1.gpu.device_checks.7	4.93	lv1	0x3b0d30-0x3b138f	disasm	current	none	No line of the default text names `sys.ac.misc2`.
+lv1.gpu.device_checks.8	4.93	lv1	0x2ccb0c	disasm	current	none	The constructor of a partition's object stores 0 in the byte at +153.
+lv1.gpu.device_checks.9	4.93	lv1	0x3051dc	disasm	current	none	The function at 0x30504C stores 1 in the byte at +153 of the object that its table holds for r3.
+lv1.gpu.device_table.1	4.93	lv1	0x20b584-0x20b5cc	disasm	current	none	The map function takes the code of a device from the table at 0x20B590.
+lv1.gpu.device_table.2	4.93	lv1	0x20be80-0x20bea0	disasm	current	none	The constructor of the GPU object clears the 16 slots of the devices at +72.
+lv1.gpu.device_table.3	4.93	lv1	0x20b698-0x20bbbc	disasm	current	none	The map function makes the region of each device with the map function at 0x2DD46C and the page shift 12.
+lv1.gpu.device_table.device_0	4.93	lv1	0x20bb28-0x20bbbc	disasm	current	none	Device 0 is the GPU's registers from offset 0, with the size that the device's method at +80 gives.
+lv1.gpu.device_table.device_1	4.93	lv1	0x20b890-0x20b8a8	disasm	current	none	Device 1 is the area of row 9 of the area table.
+lv1.gpu.device_table.device_10	4.93	lv1	0x20b948-0x20b98c	disasm	current	none	Device 10 is 0x1000 bytes from offset 0x100000 of the GPU's registers.
+lv1.gpu.device_table.device_11	4.93	lv1	0x20b8f8-0x20b940	disasm	current	none	Device 11 is 0x1000 bytes from offset 0xA000 of the GPU's registers.
+lv1.gpu.device_table.device_12	4.93	lv1	0x20b8ac-0x20b8f0	disasm	current	none	Device 12 is 0x3000 bytes from offset 0x680000 of the GPU's registers.
+lv1.gpu.device_table.device_13	4.93	lv1	0x20ba30-0x20ba74	disasm	current	none	Device 13 is 0x1000 bytes from offset 0x90000 of the GPU's registers.
+lv1.gpu.device_table.device_14	4.93	lv1	0x20b9e4-0x20ba28	disasm	current	none	Device 14 is 0x2000 bytes from offset 0x2000 of the GPU's registers.
+lv1.gpu.device_table.device_15	4.93	lv1	0x20ba7c-0x20bac4	disasm	current	none	Device 15 is 0x1000 bytes from offset 0x88000 of the GPU's registers.
+lv1.gpu.device_table.device_2	4.93	lv1	0x20b83c-0x20b888	disasm	current	none	Device 2 is 0x8000 bytes from offset 0x80100 of the GPU's registers.
+lv1.gpu.device_table.device_3	4.93	lv1	0x20b7f0-0x20b834	disasm	current	none	Device 3 is 0x1000 bytes from offset 0x1000000 of the GPU's registers.
+lv1.gpu.device_table.device_4	4.93	lv1	0x20badc-0x20bb20	disasm	current	none	Device 4 is 0x200000 bytes from offset 0x1800000 of the GPU's registers.
+lv1.gpu.device_table.device_5	4.93	lv1	0x20b778-0x20b7c0	disasm	current	none	Device 5 is 0x1000 bytes from offset 0x8A000 of the GPU's registers.
+lv1.gpu.device_table.device_6	4.93	lv1	0x20b72c-0x20b770	disasm	current	none	Device 6 is 0x1000 bytes from offset 0x200000 of the GPU's registers.
+lv1.gpu.device_table.device_7	4.93	lv1	0x20b6e0-0x20b724	disasm	current	none	Device 7 is 0x10000 bytes from offset 0x600000 of the GPU's registers.
+lv1.gpu.device_table.device_8	4.93	lv1	0x20b698-0x20b6d8	disasm	current	none	Device 8 is the area of row 12 of the area table.
+lv1.gpu.device_table.device_9	4.93	lv1	0x20b994-0x20b9dc	disasm	current	none	Device 9 is 0x8000 bytes from offset 0x400000 of the GPU's registers.
+lv1.gpu.device_table.rows_9_and_12	4.93	lv1	0x35bb60-0x35bb9f	disasm	current	none	Rows 9 and 12 of the area table each hold the size 0x1000.
 lv1.gpu.gpu_context_allocate.1	4.93	lv1	0x20f5bc	disasm	current	none	The 4.93 row of `GPU_CONTEXT_ALLOCATE_HANDLERS` holds the handler's address.
 lv1.gpu.gpu_context_allocate.2	4.93	lv1	0x20f5e0-0x20f61c	disasm	current	none	For a nonzero GPU state word, the handler returns 0 and does nothing else when the word is above 1 or r4 has a bit outside 0x2F.
 lv1.gpu.gpu_context_allocate.3	4.93	lv1	0x20f9a0-0x20f9ac	disasm	current	none	When the partition's slot of the GPU object table holds no object, the handler returns `GPU_CONTEXT_ALLOCATE_R3`.
@@ -2404,6 +2439,15 @@ lv1.gpu.gpu_context_iomap.6	4.93	lv1	0x213a00-0x213a0c	disasm	current	none	The m
 lv1.gpu.gpu_context_iomap.7	4.93	lv1	0x213aa4-0x213aa8	disasm	current	none	For an r7 of 0, the map method uses the flags `GPU_CONTEXT_IOMAP_DEFAULT_FLAGS`.
 lv1.gpu.gpu_context_iomap.8	4.93	lv1	0x213a24-0x213a64	disasm	current	none	For each page of the range, the map method calls the IOPTE write function with the page's bus address in the I/O window at +48 of the context, the page's logical partition address, the I/O id 1 and the flags.
 lv1.gpu.gpu_context_iomap.9	4.93	lv1	0x213a68-0x213a8c	disasm	current	none	The map method stops at the first page that the write function refuses, and returns `GPU_CONTEXT_IOMAP_R3` with the earlier pages still written.
+lv1.gpu.gpu_device_map.1	4.93	lv1	0x20db58	disasm	current	none	The 4.93 row of `GPU_DEVICE_MAP_HANDLERS` holds the handler's address.
+lv1.gpu.gpu_device_map.2	4.93	lv1	0x20db58-0x20dc14	disasm	current	none	For a GPU state word above 1, the handler returns 0 and does nothing else.
+lv1.gpu.gpu_device_map.3	4.93	lv1	0x20db98-0x20dc0c	disasm	current	none	For a GPU state word of 1, the handler returns 0 and does nothing else, unless the device is 1, 2 or 5, or is 9 or 11 while the word at 0x363EF0 is not 0.
+lv1.gpu.gpu_device_map.4	4.93	lv1	0x20ddb4-0x20de5c	disasm	current	none	When the partition's slot of the GPU object table holds no object, the handler returns `GPU_DEVICE_MAP_R3` and writes no return slot.
+lv1.gpu.gpu_device_map.5	4.93	lv1	0x20dde0-0x20de10	disasm	current	none	After the map function at 0x20B4B0, the handler copies two words of its own stack to the return slots of r4 and r5 for each r3 of that function.
+lv1.gpu.gpu_device_map.6	4.93	lv1	0x20b4e4-0x20b5fc	disasm	current	none	For a device of 15 or less whose slot is not 0, the map function returns 0xFFFFFFF9 and writes neither of the two words.
+lv1.gpu.gpu_device_map.7	4.93	lv1	0x20b530-0x20b56c	disasm	current	none	For a device above `GPU_DEVICE_MAX`, the map function stores 0 in the two words and returns `GPU_DEVICE_MAP_R3`.
+lv1.gpu.gpu_device_map.8	4.93	lv1	0x20b664-0x20b694	disasm	current	none	After it maps a device, the map function stores the device's slot in the word for r4.
+lv1.gpu.gpu_device_map.9	4.93	lv1	0x20de00-0x20de10	disasm	current	none	The return slots of r4 and r5 are the doublewords at r13 - 27192 and r13 - 27184.
 lv1.gpu.gpu_memory_allocate.1	4.93	lv1	0x20ec9c	disasm	current	none	The 4.93 row of `GPU_MEMORY_ALLOCATE_HANDLERS` holds the handler's address.
 lv1.gpu.gpu_memory_allocate.2	4.93	lv1	0x20ecb4-0x20ed30	disasm	current	none	For a GPU state word above 1, the handler returns 0 and does nothing else.
 lv1.gpu.gpu_memory_allocate.3	4.93	lv1	0x20eed0-0x20eef8	disasm	current	none	When the partition's slot of the GPU object table holds no object, the handler returns `GPU_MEMORY_ALLOCATE_R3`.
@@ -2507,6 +2551,8 @@ lv1.gpu.open_function.7	4.93	lv1	0x20c5b0-0x20c5bc	disasm	current	none	An owner 
 lv1.gpu.open_function.8	4.93	lv1	0x20c5c4	disasm	current	none	The open function stores the partition's word in the owner word.
 lv1.gpu.open_function.9	4.93	lv1	0x20c5c0-0x20c5e8	disasm	current	none	A word not below `GPU_SLOTS`, or a slot of the GPU object table that holds an object, gets `GPU_OPEN_SLOT_R3`.
 lv1.gpu.open_outlets.1	4.93	lv1	0x21f5f0-0x21f618	disasm	current	none	The constructor of the object at +256 of the GPU object gets two irq outlets from the function at 0x219C18, for the indices 5 and 4.
+lv1.gpu.open_outlets.2	4.93	lv1	0x21f624-0x21f648	disasm	current	none	The constructor of the object at +256 of the GPU object stores the ids of its two outlets in the first two doublewords of the area of row 9 of the area table.
+lv1.gpu.open_outlets.3	4.93	lv1	none	capture	current	none	On the reference console, the first doubleword of the region of device 1 is 0x1A.
 lv1.gpu.open_regions.1	4.93	lv1	0x2dc00c-0x2dc024	disasm	current	none	The map function at 0x2DD46C takes the address of its region from the region function of the partition.
 lv1.gpu.open_regions.2	4.93	lv1	0x211b6c-0x211b98	disasm	current	none	The memory manager's constructor maps the local memory less `GPU_LOCAL_MEMORY_KEPT_BYTES` with the page shift 20.
 lv1.gpu.open_regions.3	4.93	lv1	0x211bd0-0x211c08	disasm	current	none	The memory manager's constructor then maps two areas with the page shift 12, whose sizes are those of rows 11 and 10 of the area table.

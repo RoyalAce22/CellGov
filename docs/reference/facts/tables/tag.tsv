@@ -37,6 +37,7 @@ hcall:gpu_context_attribute	The gpu_context_attribute hypercall.
 hcall:gpu_context_free	The gpu_context_free hypercall.
 hcall:gpu_context_intr	The gpu_context_intr hypercall.
 hcall:gpu_context_iomap	The gpu_context_iomap hypercall.
+hcall:gpu_device_map	The gpu_device_map hypercall.
 hcall:gpu_memory_allocate	The gpu_memory_allocate hypercall.
 hcall:gpu_memory_free	The gpu_memory_free hypercall.
 hcall:gpu_open	The gpu_open hypercall.
@@ -344,6 +345,7 @@ topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_context_attribute	The 4.93 kernel's cal
 topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_context_free	The 4.93 kernel's call of `gpu_context_free`
 topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_context_intr	The 4.93 kernel's call of `gpu_context_intr`
 topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_context_iomap	The 4.93 kernel's calls of `gpu_context_iomap`
+topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_device_map	The 4.93 kernel's calls of `gpu_device_map`
 topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_open	The 4.93 kernel's calls of `gpu_open`
 topic:lv1.gpu.4_93_kernel_s_context_record	The 4.93 kernel's GPU context record
 topic:lv1.gpu.attribute_operations	The operations of `gpu_context_attribute`
@@ -352,6 +354,8 @@ topic:lv1.gpu.context_io_window	The I/O window of a GPU context
 topic:lv1.gpu.context_resources	The resources of a GPU context
 topic:lv1.gpu.context_side_effects	What lv1 does for a new GPU context besides its answer
 topic:lv1.gpu.default_text	The default text
+topic:lv1.gpu.device_checks	The words that lv1 checks before it maps a GPU device
+topic:lv1.gpu.device_table	The devices of the GPU
 topic:lv1.gpu.gpu_object_table	The GPU object table
 topic:lv1.gpu.gpu_state_word	The GPU state word
 topic:lv1.gpu.interrupt_causes	The interrupt causes of a GPU context

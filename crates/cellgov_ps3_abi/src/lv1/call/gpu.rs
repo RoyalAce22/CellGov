@@ -7,6 +7,17 @@
 /// form; see [`crate::lv1::gpu`].
 pub const GPU_OPEN: u64 = 210;
 
+/// `gpu_device_map`: map a device of the GPU in the partition.
+/// - r3 is the number of the device.
+///
+/// On success, the outputs:
+/// - r4 is the logical partition address of the device's region.
+/// - r5 is the size of the region in bytes.
+///
+/// The lv1 handler [OFW-4.93 lv1 a:0x20DB58] reads the input in this
+/// form; see [`crate::lv1::gpu::gpu_device_bytes`].
+pub const GPU_DEVICE_MAP: u64 = 212;
+
 /// `gpu_memory_allocate`: allocate GPU local memory for the partition.
 ///
 /// The inputs:

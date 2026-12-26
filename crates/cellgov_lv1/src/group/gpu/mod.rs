@@ -1,8 +1,9 @@
 //! The GPU hypercalls.
 //!
-//! The group answers `gpu_open`, `gpu_memory_allocate`, `gpu_memory_free`,
-//! `gpu_context_allocate`, `gpu_context_free`, `gpu_context_iomap`,
-//! `gpu_context_attribute` and `gpu_context_intr` at 4.93.
+//! The group answers `gpu_open`, `gpu_device_map`, `gpu_memory_allocate`,
+//! `gpu_memory_free`, `gpu_context_allocate`, `gpu_context_free`,
+//! `gpu_context_iomap`, `gpu_context_attribute` and `gpu_context_intr` at
+//! 4.93.
 //!
 //! [`GpuState`] holds the state of the group.
 
@@ -11,6 +12,7 @@ mod context;
 mod context_free;
 mod control;
 mod device;
+mod device_map;
 mod interrupt;
 mod iomap;
 mod memory;
@@ -21,6 +23,7 @@ mod registration;
 pub use context::GpuContext;
 pub use control::{GpuContextControl, GpuDisplayBuffer, GpuFifoSetup};
 pub use device::{GpuCursor, GpuDevice, GpuHead, GpuTile};
+pub use device_map::GpuDeviceRegion;
 pub use memory::{GpuMemoryAllocation, GpuMemoryShare};
 pub use open::{GpuOpen, GpuRegions};
 pub(crate) use registration::GROUP;
