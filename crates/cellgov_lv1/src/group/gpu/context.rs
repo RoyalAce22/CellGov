@@ -1,0 +1,138 @@
+//! Hypercall 217, `gpu_context_allocate`: lv1 gives the calling partition
+//! a GPU context over one of its GPU memory allocations.
+//!
+//! The handler answers the call at 4.93; see
+//! [`cellgov_ps3_abi::lv1::gpu::GPU_CONTEXT_SLOTS`].
+
+use std::collections::BTreeMap;
+
+use cellgov_mem::lanes::{LaneValue, ObjectLanes};
+use cellgov_ps3_abi::lv1::call::GPU_CONTEXT_ALLOCATE;
+use cellgov_ps3_abi::lv1::gpu::{
+    gpu_context_allocate_handler, gpu_context_handle, gpu_memory_handle_slot,
+    GPU_CONTEXT_ALLOCATE_FULL_R3, GPU_CONTEXT_ALLOCATE_R3, GPU_CONTEXT_SLOTS,
+    GPU_DMA_CONTROL_BYTES, GPU_DRIVER_INFO_BYTES, GPU_REPORTS_BYTES,
+};
+
+use super::open::GpuRegions;
+use super::{GpuChange, GpuState};
+use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
+use crate::group::hypercall::Hypercall;
+use crate::request::HypercallRequest;
+
+/// The hypercalls this module answers.
+pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
+    number: GPU_CONTEXT_ALLOCATE,
+    name: "gpu_context_allocate",
+    cost: None,
+    handler: |request, input| allocate(request, input.firmware, input.groups.gpu()),
+}];
+
+/// The call at a firmware whose handler no lv1 image read shows.
+const UNREAD_FIRMWARE: UnmodelledError =
+    UnmodelledError::new("a gpu_context_allocate at a firmware whose lv1 handler is not read");
+
+/// One context of `gpu_context_allocate`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GpuContext {
+    /// The slot of the memory allocation that the context uses.
+    pub memory_slot: u32,
+    /// The system mode, r4 of the call.
+    pub system_mode: u64,
+}
+
+/// Field 1 is the slot of the memory allocation, and field 2 the system
+/// mode.
+impl LaneValue for GpuContext {
+    fn lanes(&self, lanes: &mut ObjectLanes) {
+        lanes.lane(1, 0, u64::from(self.memory_slot));
+        lanes.lane(2, 0, self.system_mode);
+    }
+}
+
+/// The first slot that holds no context, or `None` when each slot holds
+/// one.
+fn free_slot(held: &BTreeMap<u32, GpuContext>) -> Option<u32> {
+    (0..GPU_CONTEXT_SLOTS).find(|slot| !held.contains_key(slot))
+}
+
+/// r4 to r8 of the answer that gives the context in slot `slot`.
+fn outputs(slot: u32, regions: GpuRegions) -> [u64; 5] {
+    let unit = u64::from(slot);
+    [
+        gpu_context_handle(slot),
+        regions.register_area + unit * GPU_DMA_CONTROL_BYTES,
+        regions.lv1_area + unit * GPU_DRIVER_INFO_BYTES,
+        regions.kept_area + unit * GPU_REPORTS_BYTES,
+        GPU_REPORTS_BYTES,
+    ]
+}
+
+/// Allocates a GPU context for the calling partition (hypercall 217).
+///
+/// On success, r3 is 0, and [`GPU_CONTEXT_ALLOCATE`] gives r4 to r8. The
+/// answer carries the context. These failures clear the other registers:
+/// - With no GPU open, or a memory handle that names no allocation, r3
+///   is [`GPU_CONTEXT_ALLOCATE_R3`].
+/// - With a context in each slot, r3 is [`GPU_CONTEXT_ALLOCATE_FULL_R3`].
+///
+/// The model makes these assumptions:
+/// - lv1's GPU state word holds 0. A nonzero word needs a `gpu_open` that
+///   CellGov refuses.
+/// - lv1's allocations of its objects succeed.
+///
+/// lv1 also does these steps, which the model does not do:
+/// - It writes the driver info block and the initial reports. CellGov
+///   holds no storage for a region of the GPU open, and
+///   `write_htab_entry` refuses an entry that maps one.
+/// - It constructs an irq outlet and puts the outlet's id in the driver
+///   info block. No source gives that id.
+/// - It makes the I/O segments of the context's channel, which are above
+///   segment 7. `put_iopte` and `release_io_segment` refuse a segment
+///   above 7.
+/// - It writes GPU registers for the bits 0x80, 0x100 and 0x200 of the
+///   system mode.
+///
+/// # Errors
+///
+/// The call is a refusal when no lv1 image read shows the handler for
+/// `firmware`.
+///
+/// Facts: `hcall:gpu_context_allocate`, `topic:lv1.gpu.context_side_effects`.
+pub(crate) fn allocate(
+    request: &HypercallRequest,
+    firmware: Option<&str>,
+    state: &GpuState,
+) -> HypercallDisposition {
+    if firmware.and_then(gpu_context_allocate_handler).is_none() {
+        return UNREAD_FIRMWARE.refusal(request);
+    }
+    let failed = |r3| HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []));
+    let memory_slot = gpu_memory_handle_slot(request.r(3));
+    let Some(regions) = state
+        .regions()
+        .filter(|_| state.memory_allocations().contains_key(&memory_slot))
+    else {
+        return failed(GPU_CONTEXT_ALLOCATE_R3);
+    };
+    let Some(slot) = free_slot(state.contexts()) else {
+        return failed(GPU_CONTEXT_ALLOCATE_FULL_R3);
+    };
+    let mut answer = HypercallAnswer::success(outputs(slot, regions));
+    answer.push_change(GpuChange::ContextAllocated {
+        slot,
+        context: GpuContext {
+            memory_slot,
+            system_mode: request.r(4),
+        },
+    });
+    HypercallDisposition::Answered(answer)
+}
+
+#[cfg(test)]
+#[path = "tests/context_tests.rs"]
+mod tests;
+
+#[cfg(test)]
+#[path = "tests/context_console_tests.rs"]
+mod console_tests;

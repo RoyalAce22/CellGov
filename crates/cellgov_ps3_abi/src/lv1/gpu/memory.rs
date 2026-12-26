@@ -108,7 +108,18 @@ pub const GPU_MEMORY_SLOTS: u32 = 16;
 /// The memory handle that `gpu_memory_allocate` returns in r4 for the
 /// allocation in slot `slot` [OFW-4.93 lv1 a:0x21238C-0x2123A0].
 pub const fn gpu_memory_handle(slot: u32) -> u64 {
-    (slot ^ 0x5A5A_5A5A) as u64
+    (slot ^ GPU_MEMORY_HANDLE_WORD) as u64
+}
+
+/// The word that a memory handle combines with its slot.
+const GPU_MEMORY_HANDLE_WORD: u32 = 0x5A5A_5A5A;
+
+/// The slot that the low word of `handle` names, which can be above the
+/// last slot [OFW-4.93 lv1 a:0x20F9D0] [OFW-4.93 lv1 a:0x211608-0x211628].
+///
+/// lv1 reads only the low word.
+pub const fn gpu_memory_handle_slot(handle: u64) -> u32 {
+    handle as u32 ^ GPU_MEMORY_HANDLE_WORD
 }
 
 /// The r3 of `gpu_memory_allocate` for each failure at 4.93:

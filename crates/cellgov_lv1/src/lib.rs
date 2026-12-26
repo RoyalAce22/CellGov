@@ -76,7 +76,7 @@ pub use group::device_bus::{
     MmioMapping, OpenDevice, StorageBusOpen, StorageDeviceOpen, StorageDevicePort,
 };
 pub use group::gpu::{
-    GpuChange, GpuMemoryAllocation, GpuMemoryShare, GpuOpen, GpuRegions, GpuState,
+    GpuChange, GpuContext, GpuMemoryAllocation, GpuMemoryShare, GpuOpen, GpuRegions, GpuState,
 };
 pub use group::interrupt::bitmap::{
     IrqStateBitmapKey, IrqStateBitmapRegistration, IrqStateBitmapState, StatusShadowWrite,

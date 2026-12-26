@@ -237,21 +237,3 @@ fn gpu_open([local_memory, lv1_area, kept_area, register_area]: [u64; 4]) -> Gpu
         },
     }
 }
-
-#[test]
-fn a_wrapped_counter_skips_each_region_of_the_gpu_open() {
-    let mut groups = GroupStates::default();
-    groups.apply(gpu_open(gpu_open_addresses(7)).into());
-    let held = HeldRegions::of(&groups);
-    for (counter, size) in (7..).zip(GPU_OPEN_REGION_SIZES) {
-        let first = region_counter_values(size).expect("a count") + counter;
-        assert_eq!(
-            place(size, first, BOOT, &held),
-            Ok(Placement {
-                address: address(size, counter + 1),
-                counter: first + 1,
-            }),
-            "{size:#x}"
-        );
-    }
-}

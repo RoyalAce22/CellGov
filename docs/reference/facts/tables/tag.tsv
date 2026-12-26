@@ -31,6 +31,7 @@ hcall:get_logical_ppe_id	The get_logical_ppe_id hypercall.
 hcall:get_rtc	The get_rtc hypercall.
 hcall:get_spe_irq_outlet	The get_spe_irq_outlet hypercall.
 hcall:get_virtual_uart_param	The get_virtual_uart_param hypercall.
+hcall:gpu_context_allocate	The gpu_context_allocate hypercall.
 hcall:gpu_memory_allocate	The gpu_memory_allocate hypercall.
 hcall:gpu_open	The gpu_open hypercall.
 hcall:invalidate_htab_entries	The invalidate_htab_entries hypercall.
@@ -319,6 +320,9 @@ topic:lv1.dispatch.sc_vector	The sc vector
 topic:lv1.dispatch.vector_by_firmware	The vector by firmware
 topic:lv1.gpu	The GPU hypercalls.
 topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_open	The 4.93 kernel's calls of `gpu_open`
+topic:lv1.gpu.4_93_kernel_s_context_record	The 4.93 kernel's GPU context record
+topic:lv1.gpu.context_resources	The resources of a GPU context
+topic:lv1.gpu.context_side_effects	What lv1 does for a new GPU context besides its answer
 topic:lv1.gpu.default_text	The default text
 topic:lv1.gpu.gpu_object_table	The GPU object table
 topic:lv1.gpu.gpu_state_word	The GPU state word

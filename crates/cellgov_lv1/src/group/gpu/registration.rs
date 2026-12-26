@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use cellgov_mem::lanes;
 use cellgov_mem::scheme::{HashedSurface, Stamp};
 
+use super::context::{self, GpuContext};
 use super::memory::{self, GpuMemoryAllocation};
 use super::open::{self, GpuOpen, GpuRegions};
 use crate::group::state::StateChange;
@@ -18,7 +19,7 @@ use crate::group::table::Group;
 )]
 pub(crate) const GROUP: Group = Group {
     name: "gpu",
-    hypercalls: &[open::HYPERCALLS, memory::HYPERCALLS],
+    hypercalls: &[open::HYPERCALLS, memory::HYPERCALLS, context::HYPERCALLS],
     lanes: &[216..=231],
     hashed_surfaces: &[
         HashedSurface {
@@ -36,6 +37,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(GPU_MEMORY_SOURCE),
             stamp: Stamp::Pending,
         },
+        HashedSurface {
+            name: "the GPU contexts",
+            source: Some(GPU_CONTEXT_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -51,12 +57,17 @@ pub(crate) const GPU_REGIONS_SOURCE: u8 = 217;
 /// allocation, keyed by its slot.
 pub(crate) const GPU_MEMORY_SOURCE: u8 = 218;
 
+/// The lane source of the GPU contexts, one object per context, keyed by
+/// its slot.
+pub(crate) const GPU_CONTEXT_SOURCE: u8 = 219;
+
 /// The GPU group's state: the GPU open that the partition holds, with its
-/// regions, and the partition's GPU memory allocations.
+/// regions, and the partition's GPU memory allocations and contexts.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GpuState {
     open: Option<(GpuOpen, GpuRegions)>,
     memory: BTreeMap<u32, GpuMemoryAllocation>,
+    contexts: BTreeMap<u32, GpuContext>,
 }
 
 impl GpuState {
@@ -77,17 +88,26 @@ impl GpuState {
         &self.memory
     }
 
+    /// The partition's GPU contexts, by slot. The slot gives the context
+    /// handle; see [`cellgov_ps3_abi::lv1::gpu::gpu_context_handle`].
+    pub fn contexts(&self) -> &BTreeMap<u32, GpuContext> {
+        &self.contexts
+    }
+
     pub(crate) fn apply(&mut self, change: GpuChange) {
         match change {
             GpuChange::Opened { open, regions } => self.open = Some((open, regions)),
             GpuChange::MemoryAllocated { slot, allocation } => {
                 self.memory.insert(slot, allocation);
             }
+            GpuChange::ContextAllocated { slot, context } => {
+                self.contexts.insert(slot, context);
+            }
         }
     }
 
-    /// The sync-state terms of the GPU open, its regions and the memory
-    /// allocations. A state with no open adds no term.
+    /// The sync-state terms of the GPU open, its regions, the memory
+    /// allocations and the contexts. A state with no open adds no term.
     pub fn sync_term(&self) -> u128 {
         let open = self.open.map_or(0, |(open, regions)| {
             lanes::value_term(GPU_OPEN_SOURCE, 0, &open).wrapping_add(lanes::value_term(
@@ -96,11 +116,18 @@ impl GpuState {
                 &regions,
             ))
         });
-        self.memory.iter().fold(open, |sum, (&slot, allocation)| {
+        let memory = self.memory.iter().fold(open, |sum, (&slot, allocation)| {
             sum.wrapping_add(lanes::value_term(
                 GPU_MEMORY_SOURCE,
                 u64::from(slot),
                 allocation,
+            ))
+        });
+        self.contexts.iter().fold(memory, |sum, (&slot, context)| {
+            sum.wrapping_add(lanes::value_term(
+                GPU_CONTEXT_SOURCE,
+                u64::from(slot),
+                context,
             ))
         })
     }
@@ -123,6 +150,13 @@ pub enum GpuChange {
         /// The allocation.
         allocation: GpuMemoryAllocation,
     },
+    /// The call allocated a GPU context.
+    ContextAllocated {
+        /// The slot that the context took.
+        slot: u32,
+        /// The context.
+        context: GpuContext,
+    },
 }
 
 impl From<GpuChange> for StateChange {
@@ -138,3 +172,7 @@ mod hash_tests;
 #[cfg(test)]
 #[path = "tests/memory_hash_tests.rs"]
 mod memory_hash_tests;
+
+#[cfg(test)]
+#[path = "tests/context_hash_tests.rs"]
+mod context_hash_tests;

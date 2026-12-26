@@ -100,6 +100,13 @@ fn an_open_while_the_partition_holds_the_gpu_gets_busy() {
         open(DEFAULT_SETTINGS, &held(7), 9),
         answered(GPU_OPEN_BUSY_R3)
     );
+    // A counter at which the regions of a new open get no address.
+    let mut wrapped = held(0);
+    wrapped.apply(MemoryChange::CounterTaken((1 << 14) - 1).into());
+    assert_eq!(
+        open(DEFAULT_SETTINGS, &wrapped, 0),
+        answered(GPU_OPEN_BUSY_R3)
+    );
 }
 
 /// [OFW-4.93 lv1 a:0x20C590-0x20C594] `cmpldi 1; ble`, before the owner
@@ -202,7 +209,7 @@ fn a_first_open_with_an_rsx_enable_of_1_or_less_is_refused_by_name() {
 }
 
 #[test]
-fn an_open_whose_region_wraps_to_a_boot_counter_value_is_refused_by_name() {
+fn a_wrapped_open_region_is_refused_at_a_boot_value_and_skips_a_held_address() {
     let mut groups = GroupStates::default();
     // The address of a region of 2^28 bytes holds 14 bits of the counter.
     groups.apply(MemoryChange::CounterTaken((1 << 14) - 1).into());
@@ -212,6 +219,36 @@ fn an_open_whose_region_wraps_to_a_boot_counter_value_is_refused_by_name() {
             "a region whose wrapped counter value a region that lv1 made before the kernel's \
              first allocation may hold"
         )
+    );
+
+    // A region holds the address of counter value 2, and the next value
+    // wraps to 2.
+    let mut groups = GroupStates::default();
+    groups.apply(
+        crate::MemoryRegion {
+            lpar_address: BOOT_REGIONS.local_memory,
+            size: 0x1000_0000,
+            page_size_exp: 20,
+            unit_id: 1,
+            counter: 2,
+        }
+        .into(),
+    );
+    groups.apply(MemoryChange::CounterTaken((1 << 14) + 1).into());
+    let mut answer = HypercallAnswer::lv1_status(0, [0; 7]);
+    answer.push_change(GpuChange::Opened {
+        open: GpuOpen { r3: 0 },
+        regions: GpuRegions {
+            local_memory: 0x7000_3000_0000,
+            lv1_area: 0x4000_4004_0000,
+            kept_area: 0x4801_0014_0000,
+            register_area: 0x4400_800C_0000,
+        },
+    });
+    answer.push_change(MemoryChange::CounterTaken((1 << 14) + 6));
+    assert_eq!(
+        open(DEFAULT_SETTINGS, &groups, 0),
+        HypercallDisposition::Answered(answer)
     );
 }
 
