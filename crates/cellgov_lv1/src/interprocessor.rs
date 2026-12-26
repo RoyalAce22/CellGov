@@ -27,15 +27,14 @@ use crate::return_path::{external_raise, ExternalRaise};
 /// running PPE hardware thread.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RunningThread {
-    /// The address of the next instruction that the thread runs.
+    /// The address of the next instruction that the thread runs in the
+    /// partition. If lv1 entered the thread's external vector and the
+    /// thread did not run since, this is the vector.
     pub pc: u64,
-    /// The thread's MSR.
+    /// The thread's MSR at `pc`.
     pub msr: u64,
     /// The thread's decrementer at the time of the call.
     pub decrementer: u32,
-    /// Whether the thread is in lv1 after the answer of its own call.
-    /// Its return then goes to `pc` with `msr`.
-    pub returning: bool,
 }
 
 /// The registers of each PPE hardware thread, by thread, or `None` for a
@@ -63,8 +62,6 @@ impl RunningThreads {
 /// - The thread is in hypervisor state.
 /// - The decrementer is negative.
 /// - The shadow test refuses. See [`unmasked`].
-/// - The shadow test finds a bit for a returning thread with `MSR[EE]` set.
-///   CellGov does not record whether its own return already entered the vector.
 /// - `MSR[EE]` is set and the PC is [`MEDIATED_UNDELIVERED_PC`].
 /// - [`external_raise`] refuses the MSR.
 ///
@@ -93,12 +90,6 @@ pub(crate) fn handler_raise(
     }
     if !unmasked(after.bitmaps(), key, storage)? {
         return Ok(None);
-    }
-    if running.returning && running.msr & MSR_EE != 0 {
-        return Err(UnmodelledError::new(
-            "an interprocessor interrupt that raises an external interrupt on a returning \
-             thread with EE set, whose own return CellGov does not record",
-        ));
     }
     if running.msr & MSR_EE != 0 && running.pc == MEDIATED_UNDELIVERED_PC {
         return Err(UnmodelledError::new(

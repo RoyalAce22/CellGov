@@ -30,7 +30,8 @@ pub use code_event::CodeEvent;
 pub use context::{ExecutionContext, MfcOrderingView, ResumeKind};
 pub use fake_isa::{FakeIsaUnit, FakeOp};
 pub use interrupt_return::{
-    BoundaryRegisters, CompareFields, CompareResult, SaveRestore, CTR_WRITE, LR_WRITE,
+    BoundaryRegisters, CompareFields, CompareResult, ExternalRaiser, SaveRestore, CTR_WRITE,
+    LR_WRITE,
 };
 pub use problem_state::{OutMailboxes, ProblemStateError, SignalNotifier};
 pub use stall::{ChannelStall, StallWake};

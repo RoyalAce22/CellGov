@@ -4,7 +4,7 @@
 use super::interrupt_support::*;
 use crate::PpuExecutionUnit;
 use cellgov_event::UnitId;
-use cellgov_exec::{ExecutionUnit, InterruptRecord, YieldReason};
+use cellgov_exec::{ExecutionUnit, ExternalRaiser, InterruptRecord, YieldReason};
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::ppu_interrupt as irq;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_EE, MSR_ME, MSR_RI, MSR_SF};
@@ -149,7 +149,7 @@ fn an_external_exception_vectors_to_0x500_and_stays_until_cleared() {
     put_words(&mut mem, irq::VECTOR_EXTERNAL, &[RFID]);
     let msr = KERNEL_MSR | MSR_EE;
     let mut unit = thread(msr, FAR_DEC);
-    assert!(unit.raise_external_exception());
+    assert!(unit.raise_external_exception(ExternalRaiser::Return));
 
     let (r, _) = run(&mut unit, &mem, 8);
     let want = boundary_record(irq::VECTOR_EXTERNAL, CODE, msr);
@@ -158,9 +158,10 @@ fn an_external_exception_vectors_to_0x500_and_stays_until_cleared() {
     assert_eq!(unit.state().pc, irq::VECTOR_EXTERNAL);
     assert_eq!(sup(&unit).msr, MSR_SF | MSR_ME);
     assert!(
-        sup(&unit).external,
+        sup(&unit).external.is_some(),
         "taking the interrupt keeps the exception"
     );
+    assert!(unit.holds_external_exception());
 
     // The handler's rfid returns with EE = 1, and the exception is taken
     // again before the instruction it returned to.
@@ -172,6 +173,7 @@ fn an_external_exception_vectors_to_0x500_and_stays_until_cleared() {
 
     // After the clear, the exception is gone at the next return.
     assert!(unit.clear_external_exception());
+    assert!(!unit.holds_external_exception());
     run(&mut unit, &mem, 8);
     let (r, _) = run(&mut unit, &mem, 8);
     assert_eq!(r.yield_reason, YieldReason::BudgetExhausted);
@@ -179,12 +181,33 @@ fn an_external_exception_vectors_to_0x500_and_stays_until_cleared() {
     assert_eq!(unit.state().pc, CODE + 32);
 }
 
+/// lv1's return gives SRR1 the MSR that the `sc` saved [OFW-4.93 lv1 a:0x18F0-0x18F8]. lv1's handler gives SRR1 the HSRR1 of the interrupt [OFW-4.93 lv1 a:0x188C-0x18C0], in which the PPE set bit 33 [CBE-Handbook p:277 s:9.8].
+#[test]
+fn an_external_exception_sets_srr1_bit_33_only_when_the_handler_raised_it() {
+    let mem = nops();
+    let msr = KERNEL_MSR | MSR_EE;
+    for (raiser, cause) in [
+        (ExternalRaiser::Return, 0),
+        (ExternalRaiser::Handler, 1 << (63 - 33)),
+    ] {
+        let mut unit = thread(msr, FAR_DEC);
+        assert!(unit.raise_external_exception(raiser));
+        let (r, _) = run(&mut unit, &mem, 8);
+        assert_eq!(
+            r.local_diagnostics.interrupt,
+            Some(boundary_record(irq::VECTOR_EXTERNAL, CODE, msr | cause)),
+            "{raiser:?}"
+        );
+        assert_eq!(sup(&unit).srr1, msr | cause, "{raiser:?}");
+    }
+}
+
 /// [PPC-Book3 p:69 s:5.5.7] An External interrupt occurs when an External exception exists and MSR\[EE\] = 1.
 #[test]
 fn an_external_exception_waits_while_ee_is_0() {
     let mem = nops();
     let mut unit = thread(KERNEL_MSR, FAR_DEC);
-    assert!(unit.raise_external_exception());
+    assert!(unit.raise_external_exception(ExternalRaiser::Return));
     let (r, _) = run(&mut unit, &mem, 8);
     assert_eq!(r.yield_reason, YieldReason::BudgetExhausted);
     assert_eq!(unit.retired_instructions(), 8);
@@ -197,7 +220,7 @@ fn an_external_exception_is_taken_ahead_of_a_decrementer_exception_at_one_bounda
     let mem = nops();
     let msr = KERNEL_MSR | MSR_EE;
     let mut unit = thread(msr, NEGATIVE_DEC);
-    assert!(unit.raise_external_exception());
+    assert!(unit.raise_external_exception(ExternalRaiser::Return));
     let (r, _) = run(&mut unit, &mem, 8);
     assert_eq!(
         r.local_diagnostics.interrupt,
@@ -245,7 +268,8 @@ fn the_decrementer_test_ahead_of_a_faulting_instruction_publishes_its_time_base_
 fn a_thread_without_supervisor_registers_has_no_external_exception_to_raise() {
     let mut unit = PpuExecutionUnit::new(UnitId::new(0));
     let hash = unit.state().state_hash();
-    assert!(!unit.raise_external_exception());
+    assert!(!unit.raise_external_exception(ExternalRaiser::Return));
     assert!(!unit.clear_external_exception());
+    assert!(!unit.holds_external_exception());
     assert_eq!(unit.state().state_hash(), hash);
 }

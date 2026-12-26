@@ -192,7 +192,6 @@ fn an_update_for_a_running_thread_signals_it_and_its_handler_tests_the_new_mask(
                 pc: 0x8000_0000_0007_e8c4,
                 msr,
                 decrementer: 0x7FFF_0000,
-                returning: false,
             });
             let disposition = dispatch(
                 &mut hypervisor(thread, shadow),

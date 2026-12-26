@@ -7,8 +7,8 @@ use std::rc::Rc;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{
-    BoundaryRegisters, ExecutionContext, ExecutionStepResult, ExecutionUnit, InterruptRecord,
-    LocalDiagnostics, SaveRestore, UnitStatus, YieldReason,
+    BoundaryRegisters, ExecutionContext, ExecutionStepResult, ExecutionUnit, ExternalRaiser,
+    InterruptRecord, LocalDiagnostics, SaveRestore, UnitStatus, YieldReason,
 };
 use cellgov_lv1::{RunningThread, RunningThreads, ThreadInterrupt};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -146,9 +146,12 @@ impl ExecutionUnit for Thread {
             dec: DEC_AT_ZERO.wrapping_sub(elapsed),
         })
     }
-    fn raise_external_exception(&mut self) -> bool {
+    fn raise_external_exception(&mut self, _raiser: ExternalRaiser) -> bool {
         self.seen.borrow_mut().external = true;
         true
+    }
+    fn holds_external_exception(&self) -> bool {
+        self.seen.borrow().external
     }
     fn clear_external_exception(&mut self) -> bool {
         self.seen.borrow_mut().external = false;
@@ -419,6 +422,11 @@ fn a_send_that_raises_nothing_clears_the_mediated_exception_and_keeps_an_untaken
 /// A registry of thread 0 and thread 1, each running with
 /// [`EE_CLEAR_MSR`].
 fn registry() -> (UnitRegistry, [UnitId; 2]) {
+    registry_with(EE_CLEAR_MSR)
+}
+
+/// A registry of thread 0 and thread 1, each running with `msr`.
+fn registry_with(msr: u64) -> (UnitRegistry, [UnitId; 2]) {
     let mut registry = UnitRegistry::new();
     let ids = [0u8, 1].map(|thread| {
         registry.register_with(|id| Thread {
@@ -429,7 +437,7 @@ fn registry() -> (UnitRegistry, [UnitId; 2]) {
             seen: Shared::default(),
             other: None,
             log: Log::default(),
-            msr: EE_CLEAR_MSR,
+            msr,
         })
     });
     (registry, ids)
@@ -446,7 +454,6 @@ fn registers_at(tick: u32) -> Option<RunningThread> {
         pc: TARGET_PC,
         msr: EE_CLEAR_MSR,
         decrementer: DEC_AT_ZERO - tick,
-        returning: false,
     })
 }
 
@@ -460,20 +467,43 @@ fn each_runnable_thread_gives_its_registers() {
 }
 
 #[test]
-fn a_thread_that_holds_a_syscall_return_gives_the_registers_of_its_return() {
+fn a_thread_gives_the_pc_and_msr_that_its_return_or_its_raised_interrupt_leaves() {
     // A unit that holds a syscall return still stands at its `sc`, and
-    // lv1's return takes it to the `sc`'s SRR0.
-    let (mut registry, ids) = registry();
-    registry.set_syscall_return(ids[1], 0);
-    let returning = RunningThread {
-        pc: RETURN_PC,
-        returning: true,
-        ..registers().expect("registers")
-    };
-    assert_eq!(
-        running_threads(&registry, GuestTicks::ZERO, 0),
-        RunningThreads([registers(), Some(returning)])
-    );
+    // lv1's return takes it to the `sc`'s SRR0. A unit with an untaken
+    // direct exception stands at lv1's vector, 0x500
+    // [OFW-4.93 lv1 a:0x2C3DB8], with bits 48 to 63 of its MSR clear
+    // [OFW-4.93 lv1 a:0x18FC-0x1914].
+    let vector = (0x500, 0x8000_0000_0000_0000);
+    // Whether thread 1 holds a syscall return, whether it holds a direct
+    // exception, and its pc and MSR.
+    let rows = [
+        (false, false, (TARGET_PC, EE_SET_MSR)),
+        (false, true, vector),
+        (true, false, (RETURN_PC, EE_SET_MSR)),
+        (true, true, vector),
+    ];
+    for (returning, raised, (pc, msr)) in rows {
+        let (mut registry, ids) = registry_with(EE_SET_MSR);
+        if returning {
+            registry.set_syscall_return(ids[1], 0);
+        }
+        if raised {
+            let unit = registry.get_mut(ids[1]).expect("thread 1");
+            assert!(unit.raise_external_exception(ExternalRaiser::Return));
+        }
+        let thread = |pc, msr| {
+            Some(RunningThread {
+                pc,
+                msr,
+                decrementer: DEC_AT_ZERO,
+            })
+        };
+        assert_eq!(
+            running_threads(&registry, GuestTicks::ZERO, 0),
+            RunningThreads([thread(TARGET_PC, EE_SET_MSR), thread(pc, msr)]),
+            "returning {returning} raised {raised}"
+        );
+    }
 }
 
 #[test]

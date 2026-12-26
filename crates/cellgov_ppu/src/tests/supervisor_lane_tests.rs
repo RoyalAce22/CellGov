@@ -5,6 +5,7 @@ use super::*;
 use crate::mmu::Partition;
 use crate::state::PpuState;
 use crate::supervisor::SupervisorState;
+use cellgov_exec::ExternalRaiser;
 use cellgov_ps3_abi::hw::ppu_supervisor::{PPE_MSR_IGNORED, PPE_SLB_ENTRIES};
 use std::collections::BTreeSet;
 
@@ -65,7 +66,7 @@ fn counting_block() -> SupervisorState {
         e.vsid_flags = 13 + 2 * k as u64;
     }
     s.partition = counting_partition();
-    s.external = true;
+    s.external = Some(ExternalRaiser::Return);
     s
 }
 
@@ -86,6 +87,15 @@ fn supervisor_lane_wire_format_golden() {
         both.words()[SUPERVISOR_WORDS - 1],
         0b11,
         "bit 0 is the external exception, bit 1 the mediated one"
+    );
+    let handler = SupervisorState {
+        external: Some(ExternalRaiser::Handler),
+        ..counting_block()
+    };
+    assert_eq!(
+        handler.words()[SUPERVISOR_WORDS - 1],
+        0b101,
+        "bit 2 is the raise of the handler"
     );
     assert_eq!(
         SupervisorState::new(0).digest(),
@@ -136,7 +146,9 @@ fn field_flips() -> Vec<FieldFlip> {
         field("dsisr".into(), 32, |s, b| s.dsisr ^= 1u32 << b),
         field("dec".into(), 32, |s, b| s.dec ^= 1u32 << b),
         field("dec_tb".into(), 64, |s, b| s.dec_tb ^= 1u64 << b),
-        field("external".into(), 1, |s, _| s.external = !s.external),
+        field("external".into(), 1, |s, _| {
+            s.external = s.external.is_none().then_some(ExternalRaiser::Return);
+        }),
         field("mediated".into(), 1, |s, _| s.mediated = !s.mediated),
     ];
     for k in 0..4 {

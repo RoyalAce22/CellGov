@@ -184,6 +184,12 @@ pub const SRR1_PROGRAM_TRAP: u64 = doubleword_bit(46);
 /// [CBE-Handbook p:257 s:9.5.14] Table 9-16: a trace interrupt sets SRR1 bit 43 and clears bits 33:36, 42 and 44:47.
 pub const SRR1_TRACE: u64 = doubleword_bit(43);
 
+/// SRR1 bit 33 of a direct external interrupt, as the PPE saves it in
+/// HSRR1 and lv1's handler passes it on.
+///
+/// [CBE-Handbook p:277 s:9.8] Table 9-27: the PPE sets HSRR1 bit 33 on an external interrupt, and clears bit 42 on one that LPCR\[MER\] did not cause.
+pub const SRR1_EXTERNAL: u64 = doubleword_bit(33);
+
 /// SRR1 bits 33 and 42 of a mediated external interrupt, as the PPE
 /// saves them in HSRR1.
 ///
@@ -193,7 +199,7 @@ pub const SRR1_TRACE: u64 = doubleword_bit(43);
 ///
 /// [CBE-Handbook p:277 s:9.8] Table 9-27: HSRR1 bit 42 is 1 for an external interrupt that LPCR\[MER\] caused, and HSRR1 bit 33 is 1 for every external interrupt.
 /// [CBE-Handbook p:276 s:9.7] HSRR1 bit 42 is 1 for a mediated external interrupt when LPCR\[LPES\] bit 0 is 0.
-pub const SRR1_MEDIATED_EXTERNAL: u64 = doubleword_bit(33) | doubleword_bit(42);
+pub const SRR1_MEDIATED_EXTERNAL: u64 = SRR1_EXTERNAL | doubleword_bit(42);
 
 /// DSISR bit 1: the access found no translation.
 ///

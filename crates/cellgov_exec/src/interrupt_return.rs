@@ -51,3 +51,15 @@ pub struct BoundaryRegisters {
     /// The thread's decrementer at the time base of the read.
     pub dec: u32,
 }
+
+/// The path of the hypervisor that raises a direct external exception.
+///
+/// The path decides SRR1 bit 33 at the thread's external vector.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExternalRaiser {
+    /// The return from a hypercall. SRR1 is the MSR that the `sc` saved.
+    Return,
+    /// The hypervisor's external interrupt handler. SRR1 is the HSRR1 of
+    /// the interrupt that entered the handler.
+    Handler,
+}

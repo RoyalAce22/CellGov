@@ -1,7 +1,7 @@
 //! The `ExecutionUnit` trait and `UnitStatus` enum.
 
 use crate::context::ExecutionContext;
-use crate::interrupt_return::{BoundaryRegisters, SaveRestore};
+use crate::interrupt_return::{BoundaryRegisters, ExternalRaiser, SaveRestore};
 use crate::step_result::ExecutionStepResult;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
@@ -528,12 +528,19 @@ pub trait ExecutionUnit {
         false
     }
 
-    /// Raises an external exception for the thread, as the hypervisor
-    /// raises it, and returns whether the thread took it.
+    /// Raises an external exception for the thread, as the path `raiser`
+    /// of the hypervisor raises it, and returns whether the thread took it.
     ///
     /// The exception exists until [`Self::clear_external_exception`]. A
     /// unit with no supervisor registers takes nothing.
-    fn raise_external_exception(&mut self) -> bool {
+    fn raise_external_exception(&mut self, _raiser: ExternalRaiser) -> bool {
+        false
+    }
+
+    /// Whether the thread holds an external exception of
+    /// [`Self::raise_external_exception`]. A unit with no supervisor
+    /// registers answers false.
+    fn holds_external_exception(&self) -> bool {
         false
     }
 

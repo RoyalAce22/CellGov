@@ -12,8 +12,8 @@ use std::rc::Rc;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{
-    BoundaryRegisters, ExecutionContext, ExecutionStepResult, ExecutionUnit, InterruptRecord,
-    LocalDiagnostics, SaveRestore, UnitStatus, YieldReason,
+    BoundaryRegisters, ExecutionContext, ExecutionStepResult, ExecutionUnit, ExternalRaiser,
+    InterruptRecord, LocalDiagnostics, SaveRestore, UnitStatus, YieldReason,
 };
 use cellgov_lv1::HypercallRefusal;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -49,6 +49,9 @@ mod clock;
 
 #[path = "hypercall_external_resume_tests.rs"]
 mod resume;
+
+#[path = "hypercall_external_second_signal_tests.rs"]
+mod second_signal;
 
 #[path = "device_interrupt_tests.rs"]
 mod device_interrupt;
@@ -109,6 +112,8 @@ struct Seen {
     /// The register writes of each step, in step order.
     writes: Vec<Vec<(u8, u64)>>,
     external: bool,
+    /// The raiser of each direct external exception, in raise order.
+    raisers: Vec<ExternalRaiser>,
     mediated: bool,
     interrupts: u32,
     mediated_takes: u32,
@@ -141,8 +146,9 @@ type Shared = Rc<RefCell<Seen>>;
 /// It takes a raised external exception ahead of its next step, as the
 /// PPU does with `MSR[EE]` set. It takes a mediated one at its next step
 /// too, as if the kernel had set EE again. Each take sets SRR0 to
-/// `take_srr0`. A direct take sets SRR1 bit 33, and a mediated take sets
-/// bits 33 and 42.
+/// `take_srr0`. A direct take sets SRR1 bit 33, except for an exception
+/// that lv1's return raised, whose SRR1 is the MSR that the `sc` saved
+/// [OFW-4.93 lv1 a:0x18F0-0x18F8]. A mediated take sets bits 33 and 42.
 #[derive(Clone)]
 struct Thread {
     id: UnitId,
@@ -214,9 +220,14 @@ impl ExecutionUnit for Thread {
             srr1: self.msr,
         })
     }
-    fn raise_external_exception(&mut self) -> bool {
-        self.seen.borrow_mut().external = true;
+    fn raise_external_exception(&mut self, raiser: ExternalRaiser) -> bool {
+        let mut seen = self.seen.borrow_mut();
+        seen.external = true;
+        seen.raisers.push(raiser);
         true
+    }
+    fn holds_external_exception(&self) -> bool {
+        self.seen.borrow().external
     }
     fn clear_external_exception(&mut self) -> bool {
         self.seen.borrow_mut().external = false;
@@ -248,7 +259,11 @@ impl ExecutionUnit for Thread {
         seen.writes.push(ctx.register_writes().to_vec());
         if seen.external {
             seen.interrupts += 1;
-            return interrupt(VECTOR, self.take_srr0, KERNEL_MSR | SRR1_EXTERNAL);
+            let cause = match seen.raisers.last() {
+                Some(ExternalRaiser::Return) => 0,
+                Some(ExternalRaiser::Handler) | None => SRR1_EXTERNAL,
+            };
+            return interrupt(VECTOR, self.take_srr0, KERNEL_MSR | cause);
         }
         if seen.mediated {
             seen.mediated_takes += 1;

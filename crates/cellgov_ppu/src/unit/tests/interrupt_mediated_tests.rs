@@ -5,7 +5,7 @@
 use super::interrupt_support::*;
 use super::mediated_enabled;
 use crate::PpuExecutionUnit;
-use cellgov_exec::{InterruptRecord, YieldReason};
+use cellgov_exec::{ExternalRaiser, InterruptRecord, YieldReason};
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::ppu_interrupt as irq;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_EE, MSR_HV, MSR_ME, MSR_PR, MSR_RI, MSR_SF};
@@ -88,7 +88,7 @@ fn a_mediated_exception_waits_while_ee_is_0_and_enters_0x500_with_bits_33_and_42
         sup(&unit).mediated,
         "taking the interrupt keeps the request"
     );
-    assert!(!sup(&unit).external);
+    assert!(sup(&unit).external.is_none());
 }
 
 /// [CBE-Handbook p:276 s:9.7] Mediated external interrupts are enabled when MSR\[EE\] & (^(MSR\[HV\]) | MSR\[PR\]) is 1.
@@ -133,7 +133,7 @@ fn a_direct_external_exception_is_taken_before_a_mediated_one() {
     let mem = nops();
     let msr = KERNEL_MSR | MSR_EE;
     let mut unit = thread(msr);
-    assert!(unit.raise_external_exception());
+    assert!(unit.raise_external_exception(ExternalRaiser::Return));
     assert!(unit.raise_mediated_external_exception());
     let (r, _) = run(&mut unit, &mem, 8);
     assert_eq!(

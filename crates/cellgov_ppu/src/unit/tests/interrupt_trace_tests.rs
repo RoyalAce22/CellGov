@@ -1,7 +1,8 @@
 use super::interrupt_support::*;
 use crate::PpuExecutionUnit;
 use cellgov_exec::{
-    CodeEvent, ExecutionContext, ExecutionStepResult, ExecutionUnit, InterruptRecord, YieldReason,
+    CodeEvent, ExecutionContext, ExecutionStepResult, ExecutionUnit, ExternalRaiser,
+    InterruptRecord, YieldReason,
 };
 use cellgov_ps3_abi::hw::ppu_interrupt as irq;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_BE, MSR_EE, MSR_FP, MSR_ME, MSR_RI, MSR_SE, MSR_SF};
@@ -159,7 +160,7 @@ fn an_instruction_that_takes_another_interrupt_is_not_traced() {
 fn the_trace_comes_before_an_external_interrupt_that_its_instruction_enables() {
     let msr = KERNEL_MSR | MSR_SE;
     let mut unit = kernel_unit(msr);
-    assert!(unit.raise_external_exception());
+    assert!(unit.raise_external_exception(ExternalRaiser::Return));
     unit.state_mut().set_gpr(5, MSR_EE);
     let r = run_to_interrupt(&mut unit, &[mtmsrd(5, true), NOP]);
     // mtmsrd with L = 1 takes EE and RI from r5.
@@ -167,7 +168,7 @@ fn the_trace_comes_before_an_external_interrupt_that_its_instruction_enables() {
     assert_eq!(r.local_diagnostics.interrupt, Some(trace(CODE + 4, moved)));
     assert_eq!(sup(&unit).msr & MSR_EE, 0);
     // The external exception still waits for the handler to set EE.
-    assert!(sup(&unit).external);
+    assert!(sup(&unit).external.is_some());
 }
 
 /// [PPC-Book3 p:61 s:5.2] Every interrupt except system reset and machine check is context synchronizing.

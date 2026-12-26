@@ -7,8 +7,8 @@ use crate::observation::PpuArchitecturalState;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{
-    BoundaryRegisters, ExecutionContext, ExecutionStepResult, ExecutionUnit, SaveRestore,
-    UnitStatus,
+    BoundaryRegisters, ExecutionContext, ExecutionStepResult, ExecutionUnit, ExternalRaiser,
+    SaveRestore, UnitStatus,
 };
 use cellgov_time::{Budget, GuestTicks};
 
@@ -191,8 +191,14 @@ impl ExecutionUnit for PpuExecutionUnit {
         self.state.supervisor().is_some()
     }
 
-    fn raise_external_exception(&mut self) -> bool {
-        PpuExecutionUnit::raise_external_exception(self)
+    fn raise_external_exception(&mut self, raiser: ExternalRaiser) -> bool {
+        PpuExecutionUnit::raise_external_exception(self, raiser)
+    }
+
+    fn holds_external_exception(&self) -> bool {
+        self.state
+            .supervisor()
+            .is_some_and(|s| s.external.is_some())
     }
 
     fn clear_external_exception(&mut self) -> bool {

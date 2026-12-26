@@ -4,13 +4,14 @@
 
 use std::rc::Rc;
 
+use cellgov_exec::ExternalRaiser;
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::lv1::call::{PAUSE, SEND_EVENT_LOCALLY};
 use cellgov_ps3_abi::lv1::interrupt::IRQ_MASK_OFFSET;
 
 use super::{
-    call, register, run, run_to_error, runtime, setup, spawn, HypercallRefusal, Step, StepError,
-    BITMAP, EE_OFF_MSR, KERNEL_MSR, PLUG_BIT, PORT, SEND_SC, STEP_CAP,
+    call, register, run, runtime, setup, spawn, Step, BITMAP, EE_OFF_MSR, KERNEL_MSR, PLUG_BIT,
+    PORT, SEND_SC, STEP_CAP,
 };
 
 #[test]
@@ -34,9 +35,11 @@ fn a_decrementer_wake_writes_dec_0_at_its_deadline() {
 fn a_decrementer_deadline_inside_a_raising_step_wakes_the_thread_before_the_raise() {
     // lv1's timer ends the pause at tick 8, and the send raises the plug at tick 14, before the
     // thread runs again. The thread takes lv1's interprocessor interrupt only at its return.
-    // CellGov does not record what that return raised, so it refuses the send.
+    // That return raised nothing, so r11 and r12 hold SRR0 and SRR1, and lv1's handler then
+    // enters the vector.
     // Facts: `lv1.dispatch.decrementer_wake.3`, `lv1.dispatch.interprocessor_interrupt.1`,
-    // `lv1.dispatch.interprocessor_interrupt.2`.
+    // `lv1.dispatch.interprocessor_interrupt.2`, `lv1.interrupt.return_s_external_interrupt_raise.7`,
+    // `lv1.interrupt.mediated_external_interrupt_take.4`.
     let mut rt = runtime(PLUG_BIT);
     let mut script = setup();
     script.push(call(SEND_SC, PAUSE, &[0]));
@@ -46,25 +49,18 @@ fn a_decrementer_deadline_inside_a_raising_step_wakes_the_thread_before_the_rais
     send_args[0] = SEND_EVENT_LOCALLY;
     send_args[1] = PORT;
     let send = vec![Step::AwaitPause, Step::CallCosting(10, SEND_SC, send_args)];
-    let (sender, _) = spawn(&mut rt, 0, send, Some(Rc::clone(&thread_1)), KERNEL_MSR, 0);
-    assert_eq!(run_to_error(&mut rt), StepError::HypercallRefused);
-    assert!(
-        matches!(
-            rt.hypervisor().refusal(),
-            Some(HypercallRefusal::UnmodelledInput {
-                number: SEND_EVENT_LOCALLY,
-                unit,
-                pc: SEND_SC,
-                what: "an interprocessor interrupt that raises an external interrupt on a \
-                       returning thread with EE set, whose own return CellGov does not record",
-            }) if unit == sender
-        ),
-        "{:?}",
-        rt.hypervisor().refusal()
-    );
+    register(&mut rt, 0, send, Some(Rc::clone(&thread_1)));
+    run(&mut rt);
     let thread_1 = thread_1.borrow();
     assert_eq!(thread_1.decrementer_writes, vec![(0, 8)]);
-    assert_eq!(thread_1.interrupts, 0);
+    assert_eq!((thread_1.interrupts, thread_1.mediated_takes), (1, 0));
+    assert_eq!(thread_1.raisers, vec![ExternalRaiser::Handler]);
+    assert_eq!(thread_1.writes.len(), 6);
+    let after_pause = &thread_1.writes[4];
+    assert_eq!(
+        &after_pause[after_pause.len() - 2..],
+        &[(11, 0), (12, KERNEL_MSR)]
+    );
 }
 
 #[test]

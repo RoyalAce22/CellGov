@@ -2,7 +2,7 @@
 //! context synchronization.
 
 use super::interrupt_support::*;
-use cellgov_exec::{CodeEvent, ExecutionContext, ExecutionUnit, YieldReason};
+use cellgov_exec::{CodeEvent, ExecutionContext, ExecutionUnit, ExternalRaiser, YieldReason};
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::ppu_interrupt as irq;
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_EE;
@@ -39,7 +39,7 @@ fn an_interrupt_an_instruction_causes_records_a_context_synchronization() {
 fn an_external_interrupt_between_two_instructions_records_a_context_synchronization() {
     let mem = memory(&[NOP, NOP]);
     let mut unit = kernel_unit(KERNEL_MSR | MSR_EE);
-    assert!(unit.raise_external_exception());
+    assert!(unit.raise_external_exception(ExternalRaiser::Return));
     let (yielded, pc, events) = run_traced(&mut unit, &mem, 8, true);
     assert_eq!(yielded, YieldReason::InterruptBoundary);
     assert_eq!(pc, irq::VECTOR_EXTERNAL);
@@ -73,7 +73,7 @@ fn an_untraced_batch_records_no_context_synchronization_at_interrupt_entry() {
     assert!(events.is_empty(), "{events:?}");
 
     let mut unit = kernel_unit(KERNEL_MSR | MSR_EE);
-    assert!(unit.raise_external_exception());
+    assert!(unit.raise_external_exception(ExternalRaiser::Return));
     let (yielded, _, events) = run_traced(&mut unit, &mem, 8, false);
     assert_eq!(yielded, YieldReason::InterruptBoundary);
     assert!(events.is_empty(), "{events:?}");

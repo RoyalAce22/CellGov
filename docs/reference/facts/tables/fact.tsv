@@ -2592,6 +2592,10 @@ lv1.interrupt.external_interrupt_vector.7	4.93	lv1	0x348bb8	disasm	current	none	
 lv1.interrupt.external_interrupt_vector.8	4.93	lv1	0x3c22f0-0x3c22fc	disasm	current	none	lv1's start list holds the OPD entry of the start function with the thread limit 1.
 lv1.interrupt.external_interrupt_vector.9	4.93	lv1	0x3af148	disasm	current	none	Each hardware thread walks the start list once at lv1's start.
 lv1.interrupt.external_return_entry_msr	4.93	lv1	0x18fc-0x1914	disasm	current	none	External delivery on a hypercall return clears saved MSR bits 48 through 63 and sets SF for the guest handler.
+lv1.interrupt.external_srr1.bit_33	none	none	none	capture	current	none	On the reference console, an interrupt of a spinning user thread can save SRR1 with bit 33 set and bit 42 clear.
+lv1.interrupt.external_srr1.bits_33_and_42	none	none	none	capture	current	none	On the reference console, an interrupt of a spinning user thread can save SRR1 with bits 33 and 42 set.
+lv1.interrupt.external_srr1.return_raise	none	none	none	capture	current	none	On the reference console, the kernel's external entry can save SRR1 with bits 33 and 42 clear at the address after the idle thread's `pause`, with the external vector in r11.
+lv1.interrupt.external_srr1.second_after_return_raise	none	none	none	capture	current	none	On the reference console, the kernel's external entry can save SRR1 with bits 33 and 42 set at the address after the idle thread's `pause`, with the external vector in r11.
 lv1.interrupt.interprocessor_interrupt_take.1	4.93	lv1	0x2c2d24	disasm	current	none	The raise function gives the function at 0x2C2D24 the IIC object at +1584 of the thread's context, and priority 0.
 lv1.interrupt.interprocessor_interrupt_take.10	4.93	lv1	0x500-0x524	disasm	current	none	lv1's external interrupt vector is at 0x500.
 lv1.interrupt.interprocessor_interrupt_take.11	4.93	lv1	0x1aec-0x1af4	disasm	current	none	The handler at 0x1930 stores its own address at HSPRG0 - 27120 before its `hrfid`.

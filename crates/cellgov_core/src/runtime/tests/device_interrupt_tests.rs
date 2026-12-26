@@ -14,6 +14,9 @@ use super::*;
 #[path = "device_interrupt_running_tests.rs"]
 mod running;
 
+#[path = "device_interrupt_returning_tests.rs"]
+mod returning;
+
 /// The 4.93 row of interrupt 16 gives outlet 30, and the row of interrupt
 /// 10 gives outlet 28 (`GAME_OS_IO_IRQ_OUTLETS`).
 const INTERRUPT: u64 = 16;

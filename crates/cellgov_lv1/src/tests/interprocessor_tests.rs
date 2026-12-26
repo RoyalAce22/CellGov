@@ -118,19 +118,17 @@ fn booted(storage: &GuestMemory) -> Hypervisor {
 
 /// Thread 1 running at [`TARGET_PC`] with `msr` and [`DEC`].
 fn running(msr: u64) -> RunningThreads {
-    running_or_returning(msr, false)
+    running_at(TARGET_PC, msr)
 }
 
-/// Thread 1 at [`TARGET_PC`] with `msr` and [`DEC`], returning from lv1
-/// when `returning` holds.
-fn running_or_returning(msr: u64, returning: bool) -> RunningThreads {
+/// Thread 1 running at `pc` with `msr` and [`DEC`].
+fn running_at(pc: u64, msr: u64) -> RunningThreads {
     RunningThreads([
         None,
         Some(RunningThread {
-            pc: TARGET_PC,
+            pc,
             msr,
             decrementer: DEC,
-            returning,
         }),
     ])
 }
@@ -235,22 +233,18 @@ fn a_send_on_a_running_thread_s_masked_plug_signals_it_and_its_handler_raises_no
 }
 
 /// Plug 10, whose bit thread 1's shadow holds before the send in the rows
-/// of [`a_send_on_a_thread_outside_the_partition_waits_for_its_return_or_is_a_refusal`].
+/// of [`a_send_raises_from_the_registers_of_the_signalled_thread_or_is_a_refusal`].
 const OTHER_PLUG_BIT: u64 = 1 << 53;
 
 #[test]
-fn a_send_on_a_thread_outside_the_partition_waits_for_its_return_or_is_a_refusal() {
+fn a_send_raises_from_the_registers_of_the_signalled_thread_or_is_a_refusal() {
     const NO_REGISTERS: &str =
         "an interprocessor interrupt to a thread whose unit gives no running registers";
-    const OWN_RETURN_UNRECORDED: &str = "an interprocessor interrupt that raises an external \
-                                         interrupt on a returning thread with EE set, whose \
-                                         own return CellGov does not record";
     // lv1 sends the interrupt without checking where the thread runs
     // [OFW-4.93 lv1 a:0x2C663C-0x2C6650] [OFW-4.93 lv1 a:0x2C2D24-0x2C2D44].
-    // A returning thread takes it at its return. With EE clear, or with no bit
-    // that its mask holds, the handler's answer is the same whatever its own
-    // return raised. With EE set and a bit that its mask holds, the send is a
-    // refusal. A refused send changes nothing.
+    // A thread whose own return entered its vector stands there with EE clear,
+    // so the handler sets LPCR\[MER\] [OFW-4.93 lv1 a:0x187C]. A refused send
+    // changes nothing.
     let both = PLUG_BIT | OTHER_PLUG_BIT;
     // Thread 1's registers, its mask, whether its shadow held a bit before
     // the send, and the handler's raise or the refusal.
@@ -260,35 +254,17 @@ fn a_send_on_a_thread_outside_the_partition_waits_for_its_return_or_is_a_refusal
         bool,
         Result<Option<ExternalRaise>, &'static str>,
     );
+    let at_vector = running_at(0x500, 0x8000_0000_0000_0000);
+    let mediated = Ok(Some(ExternalRaise::Mediated));
     let rows: [Row; 8] = [
         (RunningThreads::default(), both, false, Err(NO_REGISTERS)),
         (running(EE_SET_MSR), both, true, Ok(Some(DELIVERY))),
-        (
-            running_or_returning(EE_CLEAR_MSR, true),
-            both,
-            false,
-            Ok(Some(ExternalRaise::Mediated)),
-        ),
-        (
-            running_or_returning(EE_CLEAR_MSR, true),
-            both,
-            true,
-            Ok(Some(ExternalRaise::Mediated)),
-        ),
-        (running_or_returning(EE_SET_MSR, true), 0, false, Ok(None)),
-        (running_or_returning(EE_SET_MSR, true), 0, true, Ok(None)),
-        (
-            running_or_returning(EE_SET_MSR, true),
-            both,
-            false,
-            Err(OWN_RETURN_UNRECORDED),
-        ),
-        (
-            running_or_returning(EE_SET_MSR, true),
-            both,
-            true,
-            Err(OWN_RETURN_UNRECORDED),
-        ),
+        (running(EE_SET_MSR), 0, true, Ok(None)),
+        (running(EE_CLEAR_MSR), both, false, mediated),
+        (running(EE_CLEAR_MSR), both, true, mediated),
+        (at_vector, both, false, mediated),
+        (at_vector, both, true, mediated),
+        (at_vector, 0, true, Ok(None)),
     ];
     let send = call(SEND_EVENT_LOCALLY, &[PORT], Some(0));
     let msrs = SavedMsrs([Some(EE_SET_MSR); 2]);
@@ -356,7 +332,6 @@ fn handler(msr: u64, pc: u64, decrementer: u32) -> Result<Option<ExternalRaise>,
         pc,
         msr,
         decrementer,
-        returning: false,
     };
     handler_raise(&after, thread_1(), &storage, Some(running))
 }

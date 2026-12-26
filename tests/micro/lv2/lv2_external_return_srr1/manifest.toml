@@ -1,0 +1,21 @@
+[test]
+name = "lv2_external_return_srr1"
+
+# A hardware probe: the SRR1 of an external interrupt that lv1 raised on the
+# return from a hypercall, read back from the kernel's two interrupt stack frames
+# through the CFW's lv2 peek. The console capture is the answer; no emulator runs it.
+
+[observe]
+# 416 big-endian doublewords, 3328 bytes. Words 0 to 3 are the locators, word 4 is 1
+# when they are stock and word 5 the passes. Words 6 to 9 count the dropped samples:
+# torn, no free entry, a reused SRR1 word, and neither kind.
+# From word 16, for each of the two records, 40 entries of the class, SRR1, the samples
+# that hold both, and SRR0 and r11 of the first. The class is entry * 16 + site * 4 + r11:
+# entry 1 external and 2 decrementer, site 1 at the idle thread's pause, r11 1 for 0x500
+# and 2 for SRR0.
+memory_regions = [
+  { name = "result", addr = 0, size = 3328 },
+]
+
+[expect]
+outcome = "completed"

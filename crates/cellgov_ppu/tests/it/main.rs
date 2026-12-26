@@ -6,6 +6,8 @@ mod console_lv1_sc_return_priority;
 mod console_lv1_sc_return_registers;
 mod console_lv1_sc_title_thread;
 mod console_lv1_sc_unit_use;
+mod console_lv2_external_return_srr1;
+mod console_lv2_external_srr1;
 mod console_lv2_span_shm_buffers;
 mod console_lv2_time_out_read_only;
 mod console_ppu_addc_xer;

@@ -1,0 +1,21 @@
+[test]
+name = "lv2_external_srr1"
+
+# A hardware probe: the SRR1 that the running kernel saved at its external and
+# decrementer vectors, read back from the kernel's two interrupt stack frames
+# through the CFW's lv2 peek. The console capture is the answer; no emulator runs it.
+
+[observe]
+# 160 big-endian doublewords, 1280 bytes. Words 0 to 3 are the locators, word 4 is 1
+# when they are stock, word 5 the passes, words 6 and 7 the first address of the spin
+# loop and the address after it, word 8 the torn samples, word 9 the samples that found
+# no free entry and word 10 the samples whose SRR1 word the kernel reused.
+# From word 16, for each of the two records and each of three SRR0 classes (the spin
+# loop, other user code, the kernel), eight entries of SRR1, the samples that hold it
+# and the SRR0 of the first.
+memory_regions = [
+  { name = "result", addr = 0, size = 1280 },
+]
+
+[expect]
+outcome = "completed"

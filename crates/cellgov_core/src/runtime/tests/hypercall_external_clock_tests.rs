@@ -4,8 +4,8 @@
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{
-    BoundaryRegisters, ExecutionContext, ExecutionStepResult, ExecutionUnit, SaveRestore,
-    UnitStatus,
+    BoundaryRegisters, ExecutionContext, ExecutionStepResult, ExecutionUnit, ExternalRaiser,
+    SaveRestore, UnitStatus,
 };
 use cellgov_lv1::HypercallRefusal;
 use cellgov_ps3_abi::lv1::call::SEND_EVENT_LOCALLY;
@@ -54,8 +54,8 @@ impl ExecutionUnit for Clocked {
     fn system_call_save_restore(&self) -> Option<SaveRestore> {
         self.0.system_call_save_restore()
     }
-    fn raise_external_exception(&mut self) -> bool {
-        self.0.raise_external_exception()
+    fn raise_external_exception(&mut self, raiser: ExternalRaiser) -> bool {
+        self.0.raise_external_exception(raiser)
     }
     fn clear_external_exception(&mut self) -> bool {
         self.0.clear_external_exception()

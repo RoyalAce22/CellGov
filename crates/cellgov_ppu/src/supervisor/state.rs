@@ -1,5 +1,6 @@
 //! The supervisor registers of one PPE hardware thread.
 
+use cellgov_exec::ExternalRaiser;
 use cellgov_ps3_abi::hw::ppu_mmu::{SDR1_HTABORG, SDR1_HTABSIZE};
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_PR, PPE_SLB_ENTRIES, SLB_VALID};
 
@@ -75,11 +76,11 @@ pub struct SupervisorState {
     /// The translation resources the hypervisor set for the thread's
     /// partition.
     pub partition: Partition,
-    /// An external exception exists for the thread. CellGov's
+    /// The raiser of the thread's external exception, or `None`. CellGov's
     /// hypervisor sets it and clears it.
     ///
     /// [PPC-Book3 p:69 s:5.5.7] The external interrupt does not cause the external exception to cease to exist.
-    pub external: bool,
+    pub external: Option<ExternalRaiser>,
     /// A mediated external exception exists for the thread: CellGov's
     /// hypervisor set LPCR\[MER\] for it. CellGov's hypervisor sets it
     /// and clears it.
@@ -105,7 +106,7 @@ impl SupervisorState {
             sprg: [0; 4],
             slb: [SlbEntry::default(); PPE_SLB_ENTRIES],
             partition: Partition::INITIAL,
-            external: false,
+            external: None,
             mediated: false,
         }
     }
@@ -138,8 +139,10 @@ impl SupervisorState {
     /// 3. the real mode offset
     /// 4. HID6\[LB\]
     ///
-    /// The last word has bit 0 set while an external exception exists,
-    /// and bit 1 set while a mediated external exception exists.
+    /// The last word has these bits:
+    /// - bit 0 while an external exception exists;
+    /// - bit 1 while a mediated external exception exists;
+    /// - bit 2 while lv1's handler raised the external exception.
     pub fn words(&self) -> [u64; SUPERVISOR_WORDS] {
         let mut out = [0u64; SUPERVISOR_WORDS];
         let head = [
@@ -161,12 +164,17 @@ impl SupervisorState {
             out[head.len() + 2 * k + 1] = e.vsid_flags;
         }
         let p = &self.partition;
+        let external = match self.external {
+            None => 0,
+            Some(ExternalRaiser::Return) => 0b001,
+            Some(ExternalRaiser::Handler) => 0b101,
+        };
         let tail = [
             p.sdr1().unwrap_or(NO_SDR1_WORD),
             p.rm_limit(),
             p.rm_offset(),
             u64::from(p.lb()),
-            u64::from(self.external) | (u64::from(self.mediated) << 1),
+            external | (u64::from(self.mediated) << 1),
         ];
         out[SUPERVISOR_WORDS - tail.len()..].copy_from_slice(&tail);
         out

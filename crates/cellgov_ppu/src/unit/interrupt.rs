@@ -17,12 +17,12 @@
 
 use cellgov_effects::Effect;
 use cellgov_exec::{
-    CodeEvent, ExecutionContext, ExecutionStepResult, InterruptRecord, LocalDiagnostics,
-    YieldReason,
+    CodeEvent, ExecutionContext, ExecutionStepResult, ExternalRaiser, InterruptRecord,
+    LocalDiagnostics, YieldReason,
 };
 use cellgov_ps3_abi::hw::ppu_interrupt::{
-    SRR1_INTERRUPT_INFO, SRR1_MEDIATED_EXTERNAL, SRR1_TRACE, VECTOR_DECREMENTER, VECTOR_EXTERNAL,
-    VECTOR_TRACE,
+    SRR1_EXTERNAL, SRR1_INTERRUPT_INFO, SRR1_MEDIATED_EXTERNAL, SRR1_TRACE, VECTOR_DECREMENTER,
+    VECTOR_EXTERNAL, VECTOR_TRACE,
 };
 use cellgov_ps3_abi::hw::ppu_supervisor::{
     MSR_BE, MSR_BIT1, MSR_DR, MSR_EE, MSR_HV, MSR_INTERRUPT_CLEARED, MSR_IR, MSR_PR, MSR_SE, MSR_SF,
@@ -118,7 +118,7 @@ pub(super) fn trace_srr0(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum BoundaryInterrupt {
     /// An external exception exists.
-    External,
+    External(ExternalRaiser),
     /// A mediated external exception exists: CellGov's hypervisor set
     /// LPCR\[MER\] for the thread.
     Mediated,
@@ -130,24 +130,30 @@ impl BoundaryInterrupt {
     /// The interrupt registers when the thread takes this interrupt
     /// ahead of the instruction at `pc`.
     ///
-    /// [PPC-Book3 p:69 s:5.5.7] An external interrupt sets SRR0 to the instruction the processor would execute next, and SRR1 bits 33:36 and 42:47 to 0.
+    /// [PPC-Book3 p:69 s:5.5.7] An external interrupt sets SRR0 to the instruction the processor would execute next.
     /// [CBE-Handbook p:255 s:9.5.11] A decrementer interrupt sets SRR0 to the instruction the processor would execute next.
+    ///
+    /// A direct external interrupt that lv1's return raised sets no SRR1 bit.
+    /// One that lv1's handler raised sets [`SRR1_EXTERNAL`].
     ///
     /// A mediated external interrupt reaches the kernel's external vector
     /// with SRR0 = the interrupted address and the SRR1 bits
     /// [`SRR1_MEDIATED_EXTERNAL`] of the HSRR1 that lv1 saved.
     ///
-    /// Facts: `topic:hw.ppu_interrupt.mediated_external_interrupt`.
+    /// Facts: `topic:hw.ppu_interrupt.mediated_external_interrupt`,
+    /// `lv1.interrupt.external_srr1.bit_33`, `lv1.interrupt.external_srr1.bits_33_and_42`,
+    /// `lv1.interrupt.external_srr1.return_raise`.
     fn record(self, pc: u64) -> InterruptRecord {
         InterruptRecord {
             vector: match self {
-                Self::External | Self::Mediated => VECTOR_EXTERNAL,
+                Self::External(_) | Self::Mediated => VECTOR_EXTERNAL,
                 Self::Decrementer => VECTOR_DECREMENTER,
             },
             srr0: pc,
             srr1: match self {
                 Self::Mediated => SRR1_MEDIATED_EXTERNAL,
-                Self::External | Self::Decrementer => 0,
+                Self::External(ExternalRaiser::Handler) => SRR1_EXTERNAL,
+                Self::External(ExternalRaiser::Return) | Self::Decrementer => 0,
             },
             dsisr: None,
             dar: None,
@@ -247,8 +253,9 @@ impl PpuExecutionUnit {
     ///    thread is in hypervisor state with MSR\[PR\] = 0;
     /// 3. a decrementer exception.
     ///
-    /// The order of 1 and 2 is CellGov's choice: the PPE may take either
-    /// first.
+    /// A direct exception is an entry of the vector that CellGov's
+    /// hypervisor made already. A mediated exception beside it came after
+    /// that entry, so the thread takes the direct one first.
     ///
     /// A thread that waits for the decrementer does not wake at its
     /// deadline: CellGov's hypervisor owns that wait.
@@ -266,8 +273,8 @@ impl PpuExecutionUnit {
         if sup.msr & MSR_EE == 0 {
             return None;
         }
-        if sup.external {
-            return Some(BoundaryInterrupt::External);
+        if let Some(raiser) = sup.external {
+            return Some(BoundaryInterrupt::External(raiser));
         }
         if sup.mediated && mediated_enabled(sup.msr) {
             return Some(BoundaryInterrupt::Mediated);
@@ -467,9 +474,9 @@ impl PpuExecutionUnit {
     ///
     /// The exception exists until [`Self::clear_external_exception`].
     #[must_use]
-    pub fn raise_external_exception(&mut self) -> bool {
+    pub fn raise_external_exception(&mut self, raiser: ExternalRaiser) -> bool {
         self.state
-            .update_supervisor(|s| s.external = true)
+            .update_supervisor(|s| s.external = Some(raiser))
             .is_some()
     }
 
@@ -478,7 +485,7 @@ impl PpuExecutionUnit {
     #[must_use]
     pub fn clear_external_exception(&mut self) -> bool {
         self.state
-            .update_supervisor(|s| s.external = false)
+            .update_supervisor(|s| s.external = None)
             .is_some()
     }
 

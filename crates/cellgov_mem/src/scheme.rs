@@ -122,6 +122,11 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         source: None,
         stamp: Stamp::Version(48),
     },
+    HashedSurface {
+        name: "whether lv1's return or lv1's handler raised each PPE thread's external exception",
+        source: None,
+        stamp: Stamp::Pending,
+    },
 ];
 
 /// The decimal number at the end of `tag`, or 0 when `tag` ends with no

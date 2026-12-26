@@ -6103,6 +6103,16 @@ lv1.interrupt.external_interrupt_vector.9	image:lv1
 lv1.interrupt.external_interrupt_vector.9	topic:lv1.interrupt
 lv1.interrupt.external_interrupt_vector.9	topic:lv1.interrupt.external_interrupt_vector
 lv1.interrupt.external_return_entry_msr	hcall:send_event_locally
+lv1.interrupt.external_srr1.bit_33	topic:lv1.interrupt
+lv1.interrupt.external_srr1.bit_33	unit:ppu_interrupt
+lv1.interrupt.external_srr1.bits_33_and_42	topic:lv1.interrupt
+lv1.interrupt.external_srr1.bits_33_and_42	unit:ppu_interrupt
+lv1.interrupt.external_srr1.return_raise	hcall:pause
+lv1.interrupt.external_srr1.return_raise	topic:lv1.interrupt
+lv1.interrupt.external_srr1.return_raise	unit:ppu_interrupt
+lv1.interrupt.external_srr1.second_after_return_raise	hcall:pause
+lv1.interrupt.external_srr1.second_after_return_raise	topic:lv1.interrupt
+lv1.interrupt.external_srr1.second_after_return_raise	unit:ppu_interrupt
 lv1.interrupt.interprocessor_interrupt_take.1	image:lv1
 lv1.interrupt.interprocessor_interrupt_take.1	topic:lv1.interrupt
 lv1.interrupt.interprocessor_interrupt_take.1	topic:lv1.interrupt.interprocessor_interrupt_take

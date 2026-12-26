@@ -3225,6 +3225,10 @@ lv1.interrupt.external_interrupt_vector.8	[OFW-4.93 lv1 a:0x3C22F0-0x3C22FC]
 lv1.interrupt.external_interrupt_vector.9	[OFW-4.93 lv1 a:0x2C70A0]
 lv1.interrupt.external_interrupt_vector.9	[OFW-4.93 lv1 a:0x3AF148]
 lv1.interrupt.external_return_entry_msr	[OFW-4.93 lv1 a:0x18FC-0x1914]
+lv1.interrupt.external_srr1.bit_33	`lv2_external_srr1`
+lv1.interrupt.external_srr1.bits_33_and_42	`lv2_external_srr1`
+lv1.interrupt.external_srr1.return_raise	`lv2_external_return_srr1`
+lv1.interrupt.external_srr1.second_after_return_raise	`lv2_external_return_srr1`
 lv1.interrupt.interprocessor_interrupt_take.1	[OFW-4.93 lv1 a:0x2C2D24]
 lv1.interrupt.interprocessor_interrupt_take.1	[OFW-4.93 lv1 a:0x2C6720-0x2C672C]
 lv1.interrupt.interprocessor_interrupt_take.10	[OFW-4.93 lv1 a:0x0500-0x0524]

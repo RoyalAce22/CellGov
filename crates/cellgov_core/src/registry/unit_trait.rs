@@ -9,8 +9,8 @@ use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{
     BoundaryRegisters, CodeEvent, ExecutionContext, ExecutionStepResult, ExecutionUnit,
-    FaultRegisterDump, PpuFingerprint, ProblemStateError, RestartError, RetiredBarrier,
-    SaveRestore, SignalNotifier, SpuFingerprint, StopRegisters, UnitStatus,
+    ExternalRaiser, FaultRegisterDump, PpuFingerprint, ProblemStateError, RestartError,
+    RetiredBarrier, SaveRestore, SignalNotifier, SpuFingerprint, StopRegisters, UnitStatus,
 };
 use cellgov_time::{Budget, GuestTicks};
 
@@ -120,7 +120,11 @@ pub trait RegisteredUnit: 'static {
 
     /// Raises the thread's external exception. See
     /// [`ExecutionUnit::raise_external_exception`].
-    fn raise_external_exception(&mut self) -> bool;
+    fn raise_external_exception(&mut self, raiser: ExternalRaiser) -> bool;
+
+    /// Whether the thread holds an external exception. See
+    /// [`ExecutionUnit::holds_external_exception`].
+    fn holds_external_exception(&self) -> bool;
 
     /// Clears the thread's external exception. See
     /// [`ExecutionUnit::clear_external_exception`].
@@ -414,8 +418,13 @@ impl<U: ExecutionUnit + Clone + 'static> RegisteredUnit for U {
     }
 
     #[inline]
-    fn raise_external_exception(&mut self) -> bool {
-        ExecutionUnit::raise_external_exception(self)
+    fn raise_external_exception(&mut self, raiser: ExternalRaiser) -> bool {
+        ExecutionUnit::raise_external_exception(self, raiser)
+    }
+
+    #[inline]
+    fn holds_external_exception(&self) -> bool {
+        ExecutionUnit::holds_external_exception(self)
     }
 
     #[inline]

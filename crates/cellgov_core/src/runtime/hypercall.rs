@@ -8,7 +8,8 @@
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{
-    CompareFields, CompareResult, ExecutionStepResult, UnitStatus, CTR_WRITE, LR_WRITE,
+    CompareFields, CompareResult, ExecutionStepResult, ExternalRaiser, UnitStatus, CTR_WRITE,
+    LR_WRITE,
 };
 use cellgov_lv1::{
     cost, CallerTranslation, Compare, ExternalRaise, HypercallAnswer, HypercallDisposition,
@@ -18,6 +19,7 @@ use cellgov_lv1::{
 use cellgov_mem::DmaWindowChange;
 use cellgov_ps3_abi::hw::ppu_interrupt::{SRR1_MEDIATED_EXTERNAL, VECTOR_EXTERNAL};
 use cellgov_ps3_abi::lv1::call::{LOGICAL_CONSOLE_SEND_MAX, MAX_OUTPUTS};
+use cellgov_ps3_abi::lv1::interrupt_mask::{external_interrupt_msr, EXTERNAL_INTERRUPT_VECTOR};
 use cellgov_time::GuestTicks;
 use cellgov_trace::{HostWriter, TraceRecord, TracedHypercallDisposition, CONSOLE_RECORD_BYTES};
 
@@ -178,7 +180,7 @@ impl Runtime {
             // A unit with no supervisor registers holds no exception.
             let _ = registered.clear_mediated_external_exception();
         }
-        self.raise_exception_on(unit, interrupt.external);
+        self.raise_exception_on(unit, interrupt.external, ExternalRaiser::Handler);
     }
 
     /// Wakes a paused PPE thread and cancels its queued decrementer wake.
@@ -244,10 +246,10 @@ impl Runtime {
         // A unit with no supervisor registers holds no exception.
         let _ = registered.clear_external_exception();
         let _ = registered.clear_mediated_external_exception();
-        self.raise_exception_on(unit, raise);
+        self.raise_exception_on(unit, raise, ExternalRaiser::Return);
     }
 
-    /// Gives `unit` the exception of `raise`, and clears none.
+    /// Gives `unit` the exception that `raiser` raises for `raise`, and clears none.
     ///
     /// If the unit takes no exception, the runtime logs an invariant break
     /// and the interrupt is lost.
@@ -255,13 +257,18 @@ impl Runtime {
     /// # Panics
     ///
     /// Panics in a debug build where the unit takes no raised exception.
-    fn raise_exception_on(&mut self, unit: UnitId, raise: Option<ExternalRaise>) {
+    fn raise_exception_on(
+        &mut self,
+        unit: UnitId,
+        raise: Option<ExternalRaise>,
+        raiser: ExternalRaiser,
+    ) {
         let Some(registered) = self.registry.get_mut(unit) else {
             return;
         };
         let raised = match raise {
             None => return,
-            Some(ExternalRaise::Deliver(_)) => registered.raise_external_exception(),
+            Some(ExternalRaise::Deliver(_)) => registered.raise_external_exception(raiser),
             Some(ExternalRaise::Mediated) => registered.raise_mediated_external_exception(),
         };
         if !raised {
@@ -273,7 +280,10 @@ impl Runtime {
         }
     }
 
-    /// Clears the exceptions when `source` takes an external interrupt.
+    /// Clears the exception of the external interrupt that `source` takes.
+    ///
+    /// A direct interrupt keeps a mediated exception, which lv1 raised
+    /// after it entered the vector.
     ///
     /// For a mediated interrupt, the hypervisor reads DEC at the unit's
     /// boundary time base for its current clock. It then selects the external
@@ -299,10 +309,10 @@ impl Runtime {
         };
         // A unit with no supervisor registers takes no interrupt.
         let _ = registered.clear_external_exception();
-        let _ = registered.clear_mediated_external_exception();
         if interrupt.srr1 & SRR1_MEDIATED_EXTERNAL != SRR1_MEDIATED_EXTERNAL {
             return;
         }
+        let _ = registered.clear_mediated_external_exception();
         let take = MediatedTake {
             unit: source,
             thread: registered.ppe_thread(),
@@ -561,8 +571,16 @@ pub(in crate::runtime) fn saved_msrs(registry: &UnitRegistry) -> SavedMsrs {
 ///
 /// Reads DEC at the thread's boundary time base for the later of `tick`
 /// and the unit's clock, with `time_base` as a lower bound.
-/// A thread with a pending syscall return reports its saved SRR0 as PC.
+/// The PC and MSR of a thread are those at its next instruction:
+/// - A thread with an untaken direct external exception reports lv1's
+///   vector and the MSR there. lv1 entered the vector when it raised the
+///   exception.
+/// - Another thread with a pending syscall return reports its saved SRR0
+///   as PC.
+///
 /// A thread with no supervisor registers or required SRR0 has no slot.
+///
+/// Facts: `topic:lv1.dispatch.external_interrupt_raise`, `lv1.dispatch.external_interrupt_handler.10`.
 pub(in crate::runtime) fn running_threads(
     registry: &UnitRegistry,
     tick: GuestTicks,
@@ -579,20 +597,22 @@ pub(in crate::runtime) fn running_threads(
         else {
             continue;
         };
-        let returning = registry.has_syscall_return(id);
-        let pc = if returning {
-            unit.system_call_save_restore().map(|save| save.srr0)
+        let at_next = if unit.holds_external_exception() {
+            Some((EXTERNAL_INTERRUPT_VECTOR, external_interrupt_msr(regs.msr)))
+        } else if registry.has_syscall_return(id) {
+            unit.system_call_save_restore()
+                .map(|save| (save.srr0, regs.msr))
         } else {
-            Some(regs.pc)
+            Some((regs.pc, regs.msr))
         };
-        let (Some(pc), Some(slot)) = (pc, running.0.get_mut(usize::from(thread))) else {
+        let (Some((pc, msr)), Some(slot)) = (at_next, running.0.get_mut(usize::from(thread)))
+        else {
             continue;
         };
         *slot = Some(RunningThread {
             pc,
-            msr: regs.msr,
+            msr,
             decrementer: regs.dec,
-            returning,
         });
     }
     running
