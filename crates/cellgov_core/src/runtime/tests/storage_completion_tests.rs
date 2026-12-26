@@ -1,10 +1,12 @@
 //! The runtime completes a disk request at its guest time, and the event of
 //! the completion wakes the thread of the device's port.
 
+use std::sync::Arc;
+
 use cellgov_lv1::{
     DeviceBusChange, EventReceivePort, InterruptChange, IrqStateBitmapKey,
-    IrqStateBitmapRegistration, StateChange, StorageChange, StorageCompletion, StorageDevicePort,
-    StorageRequest,
+    IrqStateBitmapRegistration, SectorBytes, SectorSource, SectorSourceError, StateChange,
+    StorageChange, StorageDevicePort, StorageRequest,
 };
 use cellgov_ps3_abi::lv1::call::STORAGE_READ;
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
@@ -15,6 +17,15 @@ use cellgov_trace::HostWriter;
 use super::*;
 use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::UnsettledHostWrite;
+
+#[path = "storage_completion_mask_tests.rs"]
+mod mask;
+#[path = "storage_completion_refusal_tests.rs"]
+mod refusal;
+#[path = "storage_completion_running_tests.rs"]
+mod running;
+#[path = "storage_completion_waiter_tests.rs"]
+mod waiter;
 
 const DEVICE: u64 = 4;
 const DEVICE_PORT: u64 = 28;
@@ -85,7 +96,7 @@ fn a_due_request_whose_sectors_no_source_gives_stops_the_run_and_waits() {
         number: STORAGE_READ,
         unit: CALLER,
         pc: READ_SC,
-        what: "the completion of a storage_read of a storage device, whose sectors no source gives",
+        what: "the completion of a storage_read of a storage region that has no sector source",
     };
     // Each row: the thread, the time of the completion, whether trivial
     // commits take the fast path, the steps before the stop, and whether
@@ -139,6 +150,44 @@ fn a_due_request_waits_while_the_runtime_holds_a_stop() {
     assert_eq!(only_request(&rt), request(1_000));
 }
 
+/// A source that makes each byte of a sector when it is read.
+#[derive(Debug)]
+struct Generated(u8);
+
+impl SectorSource for Generated {
+    fn identity(&self) -> [u8; 32] {
+        [self.0; 32]
+    }
+
+    fn read(&self, _start: u64, sectors: &mut [u8]) -> Result<(), SectorSourceError> {
+        sectors.fill(self.0);
+        Ok(())
+    }
+}
+
+#[test]
+fn two_sources_with_the_same_bytes_give_the_same_state_hashes() {
+    let hashes = |source: Arc<dyn SectorSource>| {
+        let mut rt = runtime_with_request(1_000);
+        rt.set_sector_source(DEVICE, 2, source);
+        register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[1])], None);
+        let mut step = rt.step().expect("the pause");
+        rt.commit_step(&mut step).expect("commit");
+        let before = rt.sync_state_hash();
+        rt.time = GuestTicks::new(1_000);
+        rt.fire_storage_completion();
+        assert_eq!(only_request(&rt).completion, Some(0));
+        (before, rt.memory.content_hash(), rt.sync_state_hash())
+    };
+    let held = hashes(Arc::new(SectorBytes(vec![0xA5; 512])));
+    let generated = hashes(Arc::new(Generated(0xA5)));
+    let other = hashes(Arc::new(Generated(0x5A)));
+    assert_eq!(held, generated);
+    // No hash covers a source, so another source shows only when its bytes land.
+    assert_eq!(held.0, other.0);
+    assert_ne!(held.1, other.1);
+}
+
 #[test]
 fn a_completion_lands_the_sectors_and_wakes_the_paused_thread() {
     let mut rt = runtime_with_request(1_000);
@@ -149,12 +198,11 @@ fn a_completion_lands_the_sectors_and_wakes_the_paused_thread() {
     let line = ReservedLine::containing(BUFFER);
     rt.reservations_mut().insert_or_replace(step.unit, line);
     let sectors = [0xA5; 512];
+    rt.set_sector_source(DEVICE, 2, Arc::new(SectorBytes(sectors.to_vec())));
+    // lv1's handler writes DEC = 0 over a negative decrementer.
+    seen.borrow_mut().decrementer = u32::MAX;
     rt.time = GuestTicks::new(1_000);
-    rt.complete_storage_request(&StorageCompletion {
-        unit: step.unit,
-        tick: rt.time,
-        sectors: Some(&sectors),
-    });
+    rt.fire_storage_completion();
     assert_eq!(only_request(&rt).completion, Some(0));
     let range = ByteRange::new(GuestAddr::new(BUFFER), 512).expect("the buffer");
     let landed = rt.memory.read(range).expect("the buffer's bytes");
@@ -166,6 +214,7 @@ fn a_completion_lands_the_sectors_and_wakes_the_paused_thread() {
         .collect();
     let hypervisor = HostWriter::Hypervisor;
     assert_eq!(writers, [(hypervisor, BUFFER), (hypervisor, BITMAP)]);
+    assert_eq!(seen.borrow().decrementer_writes, [(0, 1_000)]);
     let woken = rt.step().expect("the step after the wake");
     assert_eq!(woken.unit, step.unit);
     assert_eq!(seen.borrow().interrupts, 1);

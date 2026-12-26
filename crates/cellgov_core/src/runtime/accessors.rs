@@ -153,6 +153,18 @@ impl Runtime {
         self.hypervisor.set_console_identity(identity);
     }
 
+    /// Makes `source` give the sectors of the region `region` of the storage
+    /// device `device`. Call it before the first step; see
+    /// [`Hypervisor::set_sector_source`](cellgov_lv1::Hypervisor::set_sector_source).
+    pub fn set_sector_source(
+        &mut self,
+        device: u64,
+        region: u64,
+        source: std::sync::Arc<dyn cellgov_lv1::SectorSource>,
+    ) {
+        self.hypervisor.set_sector_source(device, region, source);
+    }
+
     /// Routes the line of the register file whose lowest word is at the
     /// real address `base` to the device interrupt `interrupt`. Call it
     /// before the first step.

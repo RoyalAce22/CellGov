@@ -60,6 +60,7 @@ mod interprocessor;
 mod mediated;
 mod request;
 mod return_path;
+mod sector_source;
 mod state;
 mod vector;
 
@@ -127,4 +128,7 @@ pub use request::{CallerTranslation, HypercallRequest};
 pub use return_path::{
     Compare, ExternalDelivery, ExternalRaise, ReturnCtr, ReturnPair, ReturnRegisters, SavedMsrs,
 };
+#[cfg(any(test, feature = "test-support"))]
+pub use sector_source::SectorBytes;
+pub use sector_source::{MissingSectors, SectorSource, SectorSourceError, SectorSources};
 pub use state::{HypercallWitness, Hypervisor};

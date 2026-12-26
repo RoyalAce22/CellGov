@@ -21,7 +21,7 @@ impl Runtime {
         storage.next_disk_request().map(|read| read.due)
     }
 
-    /// Whether the disk completes a request at the runtime's time.
+    /// Whether a disk request is due at the runtime's time.
     pub(super) fn storage_completion_is_due(&self) -> bool {
         self.next_storage_completion()
             .is_some_and(|tick| tick <= self.time)
@@ -30,11 +30,13 @@ impl Runtime {
     /// Completes the disk request that is due at the runtime's time, if any.
     ///
     /// The call lands the sectors, then wakes or interrupts the threads that
-    /// lv1's event reaches.
+    /// lv1's event reaches. The event reads the memory with the sectors in
+    /// place.
     ///
     /// The runtime completes nothing while it holds a run-stopping refusal.
     /// A refusal of the completion leaves the request waiting, and the run
-    /// stops with that refusal.
+    /// stops with that refusal. If the refusal comes from the event, the
+    /// sectors are already in memory.
     pub(super) fn fire_storage_completion(&mut self) {
         if !self.storage_completion_is_due() || self.landed_refusal().is_some() {
             return;
@@ -43,21 +45,19 @@ impl Runtime {
             // The disk makes the writes. They name the unit that ran last.
             unit: self.last_scheduled_unit.unwrap_or(UnitId::new(0)),
             tick: self.time,
-            // The runtime holds no source of sectors.
-            sectors: None,
         };
-        self.complete_storage_request(&event);
-    }
-
-    /// Gives `event` to the hypervisor and applies its answer.
-    pub(super) fn complete_storage_request(&mut self, event: &StorageCompletion<'_>) {
+        let memory = resolve_space_memory(&self.memory, &self.spaces, AddressSpaceId::BOOT);
+        let Ok(Some(sectors)) = self.hypervisor.due_sector_write(&event, memory) else {
+            return;
+        };
+        self.land_storage_write(&sectors);
         let msrs = saved_msrs(&self.registry);
         let paused = self.hypervisor.groups().interrupt().paused();
         let running = running_threads(&self.registry, paused, self.time, self.time_base);
         let memory = resolve_space_memory(&self.memory, &self.spaces, AddressSpaceId::BOOT);
         let Ok(Some(answer)) = self
             .hypervisor
-            .complete_storage_request(event, memory, &msrs, &running)
+            .complete_storage_request(&event, memory, &msrs, &running)
         else {
             return;
         };

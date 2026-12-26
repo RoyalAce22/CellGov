@@ -38,12 +38,13 @@ use crate::group::state::{GroupStates, StateChange};
 use crate::interprocessor::RunningThreads;
 use crate::request::HypercallRequest;
 use crate::return_path::SavedMsrs;
+use crate::sector_source::{MissingSectors, SectorSources};
 
 /// The guest time that the disk takes for one request.
 ///
 /// No source gives the time of a request on the console. CellGov declares
-/// this value: it is longer than the caller's own work after the call, so
-/// the caller has recorded the tag when the event comes.
+/// this value. It is longer than the caller's own work after the call, so
+/// the caller records the tag before the event comes.
 pub(crate) const REQUEST_TIME: GuestTicks = GuestTicks::new(usec_to_ticks(100));
 
 /// The read at a firmware whose bus table or region access entries no
@@ -68,8 +69,8 @@ const NO_READ_RIGHT: UnmodelledError = UnmodelledError::new(
 );
 
 /// The read that passes lv1's checks with a flag bit other than
-/// [`DEVICE_READ_THROUGH_DEVICE_0_FLAG`] set. No read covers what the bits
-/// change.
+/// [`DEVICE_READ_THROUGH_DEVICE_0_FLAG`] set. No image read shows what
+/// those bits change.
 const FLAGS: UnmodelledError =
     UnmodelledError::new("a storage_read of a storage device with a flag bit other than bit 2 set");
 
@@ -90,22 +91,12 @@ const BUFFER_PAST_REGION: UnmodelledError = UnmodelledError::new(
 /// holds in full.
 ///
 /// lv1 accepts such a buffer when a mapping holds its first byte, or when
-/// its memory region holds it. No read shows how the controller's transfer
-/// to the unmapped bytes ends.
+/// its memory region holds it. No image read shows how the controller's
+/// transfer to the unmapped bytes ends.
 ///
 /// Facts: `topic:lv1.storage.device_request`.
 const UNMAPPED_BUFFER: UnmodelledError = UnmodelledError::new(
     "a storage_read of a storage device whose buffer no DMA mapping of the disk holds in full",
-);
-
-/// The completion of a read whose sectors no source gives.
-const NO_SECTORS: UnmodelledError = UnmodelledError::new(
-    "the completion of a storage_read of a storage device, whose sectors no source gives",
-);
-
-/// The completion of a read with bytes of another length than its sectors.
-const SECTORS_LENGTH: UnmodelledError = UnmodelledError::new(
-    "the completion of a storage_read with bytes of another length than its sectors",
 );
 
 /// The completion of a read whose writes reach a device register file.
@@ -128,9 +119,10 @@ const UNSETTLED: UnmodelledError = UnmodelledError::new(
 /// 5. a buffer at address 0 gets [`DEVICE_READ_NULL_BUFFER_STATUS`], with
 ///    the freed tag in r4.
 ///
-/// Any other read gets 0 in r3 and the lowest free tag in r4. The disk
-/// serves the requests one at a time, in the order of the calls, and each
-/// takes [`REQUEST_TIME`]. A read of no sectors completes in the call.
+/// A read that passes these checks gets 0 in r3 and the lowest free tag in
+/// r4. The model refuses a read that it does not cover. The disk serves the
+/// requests one at a time, in the order of the calls, and each takes
+/// [`REQUEST_TIME`]. A read of no sectors completes in the call.
 ///
 /// The model makes these assumptions:
 /// - The caller is the game OS partition.
@@ -139,9 +131,8 @@ const UNSETTLED: UnmodelledError = UnmodelledError::new(
 ///   the flash device. The capture
 ///   [`CREATE_REGION_CAPTURE`](cellgov_ps3_abi::lv1::storage_region::CREATE_REGION_CAPTURE)
 ///   shows these regions after boot.
-/// - No other partition holds a tag of the disk. lv1's constructor clears
-///   the tags, and the disk's own table read frees its tag before the disk
-///   joins the bus. No source shows the requests of partition 1.
+/// - No other partition holds a tag of the disk. No source shows the
+///   requests of partition 1.
 pub(super) fn device_read(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -281,34 +272,113 @@ fn disk_mapped(devices: &DeviceBusState, buffer: u64, bytes: u64) -> bool {
 /// The end of the disk's work on the request that is due, as the runtime
 /// gives it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct StorageCompletion<'a> {
+pub struct StorageCompletion {
     /// The unit that the memory writes carry.
     pub unit: UnitId,
     /// The guest time of the completion.
     pub tick: GuestTicks,
-    /// The bytes of the request's sectors, or `None` when CellGov holds no
-    /// source of them.
-    pub sectors: Option<&'a [u8]>,
 }
 
-/// What lv1 does when the disk completes `read`, with the group changes
-/// that the hypervisor applies.
+impl StorageRequest {
+    /// The refusal of the completion of this request, which names the
+    /// request's `storage_read`.
+    pub(crate) fn refusal(&self, what: &'static str) -> HypercallRefusal {
+        HypercallRefusal::UnmodelledInput {
+            number: STORAGE_READ,
+            unit: self.caller,
+            pc: self.pc,
+            what,
+        }
+    }
+}
+
+/// The bytes that the disk transfers for `read`, from the source of the
+/// request's region.
 ///
-/// The answer writes the sectors to the buffer. The changes complete the
-/// request and give lv1's event on the port that the partition connected to
-/// the device, when it connected one.
+/// # Errors
+///
+/// Returns a [`MissingSectors`] in these cases:
+/// - no source of `sources` holds the region;
+/// - `read` does not set [`DEVICE_READ_THROUGH_DEVICE_0_FLAG`];
+/// - the source gives no bytes.
+pub(crate) fn transfer(
+    read: StorageRequest,
+    firmware: Option<&str>,
+    sources: &SectorSources,
+) -> Result<Vec<u8>, MissingSectors> {
+    let (device, region) = (read.device, read.region);
+    // The call kept the sectors inside the region, so the length is known.
+    let bytes = firmware
+        .and_then(registration)
+        .and_then(|table| table.device(device))
+        .and_then(|table| table.blk_size.checked_mul(read.count))
+        .and_then(|bytes| usize::try_from(bytes).ok());
+    let (source, bytes) = sources
+        .get(device, region)
+        .zip(bytes)
+        .ok_or(MissingSectors::NoSource { device, region })?;
+    if read.flags & DEVICE_READ_THROUGH_DEVICE_0_FLAG == 0 {
+        return Err(MissingSectors::FlagClear { device, region });
+    }
+    let mut bytes = vec![0; bytes];
+    source
+        .read(read.start, &mut bytes)
+        .map_err(|source| MissingSectors::Source {
+            device,
+            region,
+            source,
+        })?;
+    Ok(bytes)
+}
+
+/// The disk's write of `bytes`, the sectors of `read`, to the buffer.
+///
+/// # Errors
+///
+/// Returns a [`HypercallRefusal::UnmodelledInput`] that names the
+/// `storage_read` of the request, when a register file of `memory` cannot
+/// settle the write.
+pub(crate) fn sector_write(
+    event: &StorageCompletion,
+    read: StorageRequest,
+    bytes: Vec<u8>,
+    memory: &GuestMemory,
+) -> Result<Effect, HypercallRefusal> {
+    let range = ByteRange::new(GuestAddr::new(read.buffer), bytes.len() as u64)
+        .ok_or(read.refusal(BUFFER.what))?;
+    if memory.unsettled_by(&[range], &[]).is_some() {
+        return Err(read.refusal(UNSETTLED.what));
+    }
+    Ok(Effect::SharedWriteIntent {
+        range,
+        bytes: WritePayload::new(bytes),
+        source: event.unit,
+        source_time: event.tick,
+    })
+}
+
+/// What lv1 does after the disk's transfer for `read`, with the group
+/// changes that the hypervisor applies.
+///
+/// lv1 runs this part after the transfer ends
+/// [OFW-4.93 lv1 a:0x264E44-0x264E68] [OFW-4.93 lv1 a:0x270B04-0x270B50],
+/// so `memory` holds the sectors. When the buffer covers the mask of a
+/// registered interrupt state bitmap, the event tests the mask from the
+/// sectors
+/// [OFW-4.93 lv1 a:0x256498-0x25654C] [OFW-4.93 lv1 a:0x2C6680-0x2C668C].
+///
+/// The changes complete the request and give lv1's event on the port that
+/// the partition connected to the device, when it connected one.
 ///
 /// # Errors
 ///
 /// Returns a [`HypercallRefusal::UnmodelledInput`] that names the
 /// `storage_read` of the request, in these cases:
-/// - `event` gives no sectors, or bytes of another length than the
-///   request's;
 /// - lv1's event, or the return of a woken or signalled thread, is a case
 ///   that the model does not cover;
-/// - a register file of `memory` cannot settle the writes.
+/// - a register file of `memory` cannot settle the event's writes.
 pub(crate) fn completion_entry(
-    event: &StorageCompletion<'_>,
+    event: &StorageCompletion,
     read: StorageRequest,
     firmware: Option<&str>,
     groups: &GroupStates,
@@ -316,29 +386,9 @@ pub(crate) fn completion_entry(
     msrs: &SavedMsrs,
     running: &RunningThreads,
 ) -> Result<(DeviceInterruptAnswer, Vec<StateChange>), HypercallRefusal> {
-    let refusal = |error: UnmodelledError| HypercallRefusal::UnmodelledInput {
-        number: STORAGE_READ,
-        unit: read.caller,
-        pc: read.pc,
-        what: error.what,
-    };
-    let bytes = firmware
-        .and_then(registration)
-        .and_then(|table| table.device(read.device))
-        .and_then(|device| device.blk_size.checked_mul(read.count));
-    let sectors = event.sectors.ok_or(refusal(NO_SECTORS))?;
-    let range = bytes
-        .filter(|&bytes| bytes == sectors.len() as u64)
-        .and_then(|bytes| ByteRange::new(GuestAddr::new(read.buffer), bytes))
-        .ok_or(refusal(SECTORS_LENGTH))?;
+    let refusal = |error: UnmodelledError| read.refusal(error.what);
     // The r3 and the return path of this answer reach no thread.
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
-    answer.effects.push(Effect::SharedWriteIntent {
-        range,
-        bytes: WritePayload::new(sectors.to_vec()),
-        source: event.unit,
-        source_time: event.tick,
-    });
     answer.push_change(StorageChange::DeviceRequested(StorageRequest {
         completion: Some(DEVICE_COMPLETION_STATUS),
         ..read

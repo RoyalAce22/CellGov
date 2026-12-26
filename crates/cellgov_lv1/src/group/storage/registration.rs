@@ -315,6 +315,11 @@ impl StorageState {
         self.waiting_disk_requests().min_by_key(|read| read.due)
     }
 
+    /// The request that the disk completes at `tick`, if one is due.
+    pub(crate) fn disk_request_due(&self, tick: GuestTicks) -> Option<StorageRequest> {
+        self.next_disk_request().filter(|read| read.due <= tick)
+    }
+
     /// The guest time at which the disk completes the last waiting request,
     /// or `None` when no request waits.
     pub(super) fn last_completion(&self) -> Option<GuestTicks> {

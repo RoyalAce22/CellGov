@@ -620,6 +620,10 @@ topic:lv1.uart.tag_of_a_system_manager_reply	The tag of a system manager reply
 topic:lv1.uart.write_function	The write function
 topic:lv2.config.libio_listeners	Configuration listeners registered by the libio module.
 topic:lv2.event_flag.host_dispatch	Event flag syscall results and waiter ordering.
+topic:lv2.fat.directory	how the kernel's FAT driver reads a directory entry
+topic:lv2.fat.entry_write	how the kernel's FAT driver writes the directory entries of a new file
+topic:lv2.fat.format	the layout that the kernel's FAT formatter gives a volume
+topic:lv2.fat.mount	what the kernel's volume probe and FAT driver check at a mount
 topic:lv2.ppu_thread	LV2 facts about ppu thread.
 topic:lv2.process_spawn_wrappers	VSH wrappers for LV2 process spawn.
 topic:lv2.prx	LV2 facts about prx.

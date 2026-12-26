@@ -7,6 +7,7 @@
 //! - the refusal that stopped the run.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use cellgov_effects::Effect;
 use cellgov_mem::{ByteRange, GuestMemory};
@@ -24,6 +25,7 @@ use super::interprocessor::RunningThreads;
 use super::mediated::{take_entry, MediatedEntry, MediatedTake};
 use super::request::{CallerTranslation, HypercallRequest};
 use super::return_path::SavedMsrs;
+use super::sector_source::{MissingSectors, SectorSource, SectorSources};
 use super::vector;
 use crate::group::hypercall::HandlerInput;
 use crate::group::interrupt::bitmap::IrqStateBitmapState;
@@ -81,20 +83,22 @@ pub struct HypercallWitness {
 /// the allocations and the address space calls answer. The answers
 /// depend on the group states, so the group states are guest state, and
 /// [`Self::sync_term`] hashes them. No answer depends on the records.
-/// The device lines and the console identity are configuration, as the
-/// firmware version is.
+/// The device lines, the console identity and the sector sources are
+/// configuration, as the firmware version is.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Hypervisor {
     firmware: Option<String>,
     segment_config: crate::group::spe::segment_service::SegmentConfig,
     lines: DeviceLines,
     identity: ConsoleIdentity,
+    sectors: SectorSources,
     groups: GroupStates,
     witnesses: BTreeMap<u64, HypercallWitness>,
     refused_segments: Vec<crate::RefusedSegment>,
     console: Vec<u8>,
     repository_reads: Vec<RepositoryRead>,
     refusal: Option<HypercallRefusal>,
+    missing_sectors: Option<MissingSectors>,
 }
 
 impl Hypervisor {
@@ -161,6 +165,27 @@ impl Hypervisor {
     /// The console identity the hypervisor serves.
     pub fn console_identity(&self) -> &ConsoleIdentity {
         &self.identity
+    }
+
+    /// Makes `source` give the sectors of the region `region` of the storage
+    /// device `device`. Call it before the first step.
+    ///
+    /// `region` is the number that the partition passes to `storage_read`. A
+    /// second source of a region replaces the first. The completion of a read
+    /// of a region with no source is a refusal.
+    pub fn set_sector_source(&mut self, device: u64, region: u64, source: Arc<dyn SectorSource>) {
+        self.sectors.set(device, region, source);
+    }
+
+    /// The source of each storage region that the run can read.
+    pub fn sector_sources(&self) -> &SectorSources {
+        &self.sectors
+    }
+
+    /// Why CellGov had no bytes for a storage read, when [`Self::refusal`]
+    /// is the refusal of that read's completion.
+    pub fn missing_sectors(&self) -> Option<&MissingSectors> {
+        self.missing_sectors.as_ref()
     }
 
     /// The device interrupt id of each routed register file line.
@@ -547,9 +572,51 @@ impl Hypervisor {
         Ok(answer)
     }
 
+    /// The disk's write of the sectors of the request that is due at the tick
+    /// of `event`, or `None` when no request is due. `memory` holds the
+    /// buffer. The source of the request's region gives the sectors.
+    ///
+    /// The request waits until [`Self::complete_storage_request`], which the
+    /// runtime calls after the write lands.
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusal of the request's `storage_read` in these cases:
+    /// - no source gives the sectors, and [`Self::missing_sectors`] then
+    ///   tells why;
+    /// - a register file of `memory` cannot settle the write.
+    ///
+    /// When the hypervisor holds no earlier refusal, it keeps this one.
+    pub fn due_sector_write(
+        &mut self,
+        event: &crate::StorageCompletion,
+        memory: &GuestMemory,
+    ) -> Result<Option<Effect>, HypercallRefusal> {
+        use crate::group::storage::device_read::{sector_write, transfer};
+        let Some(read) = self.groups.storage().disk_request_due(event.tick) else {
+            return Ok(None);
+        };
+        let bytes = match transfer(read, self.firmware.as_deref(), &self.sectors) {
+            Ok(bytes) => bytes,
+            Err(missing) => {
+                let refusal = read.refusal(missing.what());
+                if self.refusal.is_none() {
+                    self.refusal = Some(refusal);
+                    self.missing_sectors = Some(missing);
+                }
+                return Err(refusal);
+            }
+        };
+        sector_write(event, read, bytes, memory)
+            .map(Some)
+            .inspect_err(|refusal| {
+                self.refusal.get_or_insert(*refusal);
+            })
+    }
+
     /// Completes the disk request that is due at the tick of `event`, and
-    /// returns what the runtime applies. `memory` holds the buffer and the
-    /// bitmaps.
+    /// returns what the runtime applies. `memory` holds the bitmaps and the
+    /// sectors of [`Self::due_sector_write`].
     ///
     /// The answer is `None`, and the state does not change, when no request
     /// is due.
@@ -557,18 +624,16 @@ impl Hypervisor {
     /// # Errors
     ///
     /// Returns the refusal of the request's `storage_read` when the model
-    /// does not cover the completion. The state does not change. The
-    /// hypervisor keeps the refusal as the first one when it keeps no
-    /// earlier refusal.
+    /// does not cover the completion. The state does not change. When the
+    /// hypervisor holds no earlier refusal, it keeps this one.
     pub fn complete_storage_request(
         &mut self,
-        event: &crate::StorageCompletion<'_>,
+        event: &crate::StorageCompletion,
         memory: &GuestMemory,
         msrs: &SavedMsrs,
         running: &RunningThreads,
     ) -> Result<Option<DeviceInterruptAnswer>, HypercallRefusal> {
-        let next = self.groups.storage().next_disk_request();
-        let Some(read) = next.filter(|read| read.due <= event.tick) else {
+        let Some(read) = self.groups.storage().disk_request_due(event.tick) else {
             return Ok(None);
         };
         let firmware = self.firmware.as_deref();
