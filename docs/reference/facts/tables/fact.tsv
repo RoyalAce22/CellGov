@@ -1959,6 +1959,10 @@ lv1.device_bus.free_device_dma_region.3	4.93	lv1	0x3069a8-0x3069ac	disasm	curren
 lv1.device_bus.free_device_dma_region.4	4.93	lv1	0x236e3c	disasm	current	none	The handler calls the free function at 0x236E3C with the caller's partition and r3 to r5.
 lv1.device_bus.free_device_dma_region.5	4.93	lv1	0x3069d0	disasm	current	none	The handler returns the r3 of the free function and writes no other return slot.
 lv1.device_bus.free_device_dma_region.6	4.93	lv1	0xc08	disasm	current	none	The vector's entry zeroes the return slots.
+lv1.device_bus.full_dma_range.pool_status	4.93	lv1	0x22d440-0x22d4b4	disasm	current	none	The pool function returns a nonzero r3 of the search, sign-extended, and stores no address.
+lv1.device_bus.full_dma_range.storage_3_status	4.93	lv1	0x258714-0x258758	disasm	current	none	The region method of storage device 3 returns a nonzero r3 of its first allocation, and then makes no second region and takes no table entry.
+lv1.device_bus.full_dma_range.storage_4_status	4.93	lv1	0x25dbd0-0x25dbdc	disasm	current	none	The region method of storage device 4 returns a nonzero r3 of the method that it wraps, and takes no table entry.
+lv1.device_bus.full_dma_range.wrapper_status	4.93	lv1	0x22cff0-0x22d00c	disasm	current	none	The function that calls the block search returns a nonzero r3 of the search, and stores no address.
 lv1.device_bus.i_o_page_shift_check.1	4.93	lv1	0x2b9db0-0x2b9dfc	disasm	current	none	The check takes the page shifts 12 and 24 at once, and takes 16 and 20 when the two TOC slots that it compares differ.
 lv1.device_bus.i_o_page_shift_check.2	4.93	lv1	0x357230-0x357247	disasm	current	none	The check compares the TOC slots at 0x357230 and 0x357238 for the shift 16 and the TOC slots at 0x357240 and 0x357238 for the shift 20, and the three slots hold the addresses 0x3298B2, 0x3298B3 and 0x3298B1 in address order.
 lv1.device_bus.i_o_segment_function.1	4.93	lv1	0x2d9d38-0x2d9d98	disasm	current	none	The function checks the address space, the size and the page shift, then takes a segment, in this order, and the first failure is the answer.

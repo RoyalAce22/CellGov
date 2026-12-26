@@ -11,8 +11,8 @@ use cellgov_ps3_abi::lv1::call::ALLOCATE_DEVICE_DMA_REGION;
 use cellgov_ps3_abi::lv1::device_bus::{
     dma_allocator, dma_region_handler, dma_region_rounded_size, dma_region_shape_r3, DmaAllocator,
     DMA_REGION_BUS_RANGE_R3, DMA_REGION_FLAGS_MAX, DMA_REGION_FLAGS_R3, DMA_REGION_FLAGS_RANGE_R3,
-    DMA_REGION_NOT_OPEN_R3, DMA_REGION_NO_BUS_R3, DMA_REGION_NO_SLOT_R3, DMA_SLOT_COUNT,
-    DMA_SLOT_DEVICES, OPEN_DEVICE_BUS_MAX, STORAGE_BUS,
+    DMA_REGION_FULL_RANGE_R3, DMA_REGION_NOT_OPEN_R3, DMA_REGION_NO_BUS_R3, DMA_REGION_NO_SLOT_R3,
+    DMA_SLOT_COUNT, DMA_SLOT_DEVICES, OPEN_DEVICE_BUS_MAX, STORAGE_BUS,
 };
 use cellgov_ps3_abi::lv1::network::{STATUS_INDICATOR_BUS, STATUS_INDICATOR_DEVICE};
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
@@ -110,7 +110,8 @@ pub(super) fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// page table.
 ///
 /// If all six slots of device 1 or 2 are in use, the call gets [`DMA_REGION_NO_SLOT_R3`] and the
-/// held regions stay.
+/// held regions stay. A call that needs a new block in a full range gets
+/// [`DMA_REGION_FULL_RANGE_R3`], and the held regions stay too.
 ///
 /// For bus 1, the model refuses:
 /// - a device other than devices 0, 1 and 2;
@@ -188,18 +189,19 @@ pub(super) fn region_beside(
 ) -> HypercallDisposition {
     let (size, page_shift) = (request.r(5), request.r(6));
     let address = if held.is_empty() {
-        dma_pool::empty_pool_address(allocator, size, page_shift)
+        dma_pool::empty_pool_address(allocator, size, page_shift).map(Some)
     } else {
         dma_pool::refill_address(allocator, held, size, page_shift)
     };
     match address {
-        Ok(address) => allocated(DmaRegion {
+        Ok(Some(address)) => allocated(DmaRegion {
             bus: request.r(3),
             device: request.r(4),
             address,
             size,
             page_shift,
         }),
+        Ok(None) => lv1_answer(DMA_REGION_FULL_RANGE_R3),
         Err(error) => error.refusal(request),
     }
 }

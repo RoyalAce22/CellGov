@@ -162,8 +162,18 @@ fn each_failed_check_of_a_bus_4_call_gets_its_status_and_no_change() {
     // 1. the lookup [OFW-4.93 lv1 a:0x2364E8-0x236508];
     // 2. the open slot [OFW-4.93 lv1 a:0x23650C-0x236538];
     // 3. the flags [OFW-4.93 lv1 a:0x237008-0x237024];
-    // 4. the size and the page shift [OFW-4.93 lv1 a:0x226848-0x22688C].
+    // 4. the size and the page shift [OFW-4.93 lv1 a:0x226848-0x22688C];
+    // 5. a new block in a full range, whose -2 the region methods pass on
+    //    [OFW-4.93 lv1 a:0x258714-0x258758] [OFW-4.93 lv1 a:0x25DBD0-0x25DBDC]
+    //    [OFW-4.93 lv1 a:0x2269F8-0x226A28].
     let (none, open) = (DeviceBusState::default(), opened(DMA_STORAGE_DEVICE));
+    let mut full = opened(DMA_STORAGE_DEVICE);
+    for segment in 0..4 {
+        full.apply(DeviceBusChange::DmaRegionAllocated(DmaRegion {
+            address: FIRST_ADDRESS + segment * 0x1000_0000,
+            ..region(STORAGE_BUS, DMA_STORAGE_DEVICE, (0x1000_0000, 24))
+        }));
+    }
     let of_4 = |shape, flags| request(DMA_STORAGE_DEVICE, shape, flags);
     let cases = [
         (&open, request(7, (0, 13), 3), 0x0000_0002_FFFF_FFFA),
@@ -180,8 +190,10 @@ fn each_failed_check_of_a_bus_4_call_gets_its_status_and_no_change() {
         (&open, of_4((0x1_0000, 13), 0), 0x0000_0008_FFFF_FFEF),
         (&open, of_4((0x1_0000, 20), 0), 0x0000_0004_FFFF_FFEF),
         (&open, of_4((0x2_0000_0000, 24), 0), 0x0000_0000_FFFF_FFEF),
+        (&full, kernel_call(), 0x0000_0000_FFFF_FFFE),
+        (&full, of_4((0x100_0000, 24), 0), 0x0000_0000_FFFF_FFFE),
     ];
-    assert_eq!(cases.len(), 10);
+    assert_eq!(cases.len(), 12);
     for (state, call, r3) in cases {
         assert_eq!(allocate(state, &call), answered(r3), "{:X?}", call.inputs);
     }

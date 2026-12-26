@@ -42,12 +42,12 @@ const FULL_REGION_TABLE: UnmodelledError = UnmodelledError::new(
 ///
 /// lv1 allocates two regions of the same shape: one of the disk's
 /// controller, whose address the answer gives, and one of the device of
-/// storage device 0. The partition's regions of the two devices come in
-/// pairs, and the two allocators have the same block scale. So the second
-/// search finds a place whenever the first one does.
+/// storage device 0. When the first allocation fails in a full range, lv1
+/// returns its status and keeps no region; see [`region_beside`].
 ///
-/// The model assumes that lv1's allocations of its region and block
-/// objects succeed.
+/// The model assumes that:
+/// - the second search finds a place whenever the first one does;
+/// - lv1's allocations of its region and block objects succeed.
 ///
 /// The model refuses these calls:
 /// - a call for the storage bus or for a device from 0 to 6 other than
@@ -60,6 +60,8 @@ const FULL_REGION_TABLE: UnmodelledError = UnmodelledError::new(
 ///
 /// Facts: `topic:lv1.device_bus.dma_region_of_storage_device_4`,
 /// `topic:lv1.device_bus.entries_of_the_disks_dma_tables`,
+/// `topic:lv1.device_bus.full_dma_range`,
+/// `lv1.device_bus.dma_map_of_storage_device_4.24`,
 /// `topic:lv1.device_bus.storage_bus_lookup`.
 pub(super) fn allocate_storage_region(
     request: &HypercallRequest,

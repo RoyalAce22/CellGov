@@ -20,8 +20,15 @@ const SLOT_FLAGS: u64 = 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Outcome {
     Address(u64),
+    /// This nonzero r3, cleared outputs and no change.
+    Status(u64),
     Refused(UnmodelledError),
 }
+
+/// The -2 of a new block in a full range, zero-extended
+/// [OFW-4.93 lv1 a:0x22B0EC-0x22B0F0] [OFW-4.93 lv1 a:0x22AF70]
+/// [OFW-4.93 lv1 a:0x2370B8-0x2370C4] [OFW-4.93 lv1 a:0x237148-0x237154].
+const FULL_RANGE: Outcome = Outcome::Status(0xFFFF_FFFE);
 
 /// One case. These steps run in order:
 /// 1. Each device of `devices` opens on bus 1 and allocates its first
@@ -95,12 +102,13 @@ const CASES: &[Case] = &[
         calls: &[(1, 0x80_0000, 16, Outcome::Refused(FREED_POOL))],
     },
     Case {
-        name: "a new block in a full range is refused",
+        name: "a new block in a full range gets a status and leaves the regions",
         devices: &[(1, 5)],
         freed: &[(1, 1)],
         calls: &[
             (1, 0x100_0000, 24, Outcome::Address(0xF000_0000)),
-            (1, 0x200_0000, 16, Outcome::Refused(FREED_POOL_FULL)),
+            (1, 0x200_0000, 16, FULL_RANGE),
+            (1, 0x8_0000, 16, Outcome::Address(0xC008_0000)),
         ],
     },
     Case {
@@ -152,7 +160,21 @@ const CASES: &[Case] = &[
             (0, 0x10_0000, 20, Outcome::Address(0xD000_0000)),
             (0, 0x10_0000, 20, Outcome::Address(0xE000_0000)),
             (0, 0x10_0000, 20, Outcome::Address(0xF000_0000)),
-            (0, 0x10_0000, 20, Outcome::Refused(FREED_POOL_FULL)),
+            (0, 0x10_0000, 20, FULL_RANGE),
+            (0, 0x10_0000, 20, FULL_RANGE),
+        ],
+    },
+    Case {
+        name: "device 2 gets the status of a full range of its own",
+        devices: &[(1, 1), (2, 0)],
+        freed: &[],
+        calls: &[
+            (2, 0x1000_0000, 20, Outcome::Address(0xC000_0000)),
+            (2, 0x1000_0000, 20, Outcome::Address(0xD000_0000)),
+            (2, 0x1000_0000, 20, Outcome::Address(0xE000_0000)),
+            (2, 0x1000_0000, 20, Outcome::Address(0xF000_0000)),
+            (2, 0x1_0000, 16, FULL_RANGE),
+            (1, 0x1_0000, 12, Outcome::Address(0xD000_0000)),
         ],
     },
     Case {
@@ -203,9 +225,12 @@ fn call(number: u64, registers: &[u64]) -> HypercallRequest {
 
 fn outcome(disposition: &HypercallDisposition) -> Outcome {
     match disposition {
-        HypercallDisposition::Answered(answer) => {
-            assert_eq!(answer.r3, 0, "{answer:?}");
+        HypercallDisposition::Answered(answer) if answer.r3 == 0 => {
             Outcome::Address(answer.outputs().expect("an address")[0])
+        }
+        HypercallDisposition::Answered(answer) => {
+            assert_eq!(answer, &HypercallAnswer::lv1_status(answer.r3, [0; 7]));
+            Outcome::Status(answer.r3)
         }
         HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) => {
             Outcome::Refused(UnmodelledError::new(what))
@@ -277,5 +302,5 @@ fn an_allocate_gets_the_search_answer_with_and_without_an_earlier_free() {
             calls += 1;
         }
     }
-    assert_eq!(calls, 25);
+    assert_eq!(calls, 33);
 }

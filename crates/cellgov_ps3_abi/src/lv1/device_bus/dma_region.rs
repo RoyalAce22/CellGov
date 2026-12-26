@@ -105,6 +105,17 @@ pub const DMA_REGION_SIZE_MAX: u64 = 1 << 32;
 /// [OFW-4.93 lv1 a:0x22D4D0] [OFW-4.93 lv1 a:0x2370B8-0x2370C4].
 pub const DMA_REGION_TOO_LARGE_R3: u64 = zero_extended(LV1_ILLEGAL_PARAMETER_VALUE);
 
+/// The r3 for a region that needs a new block while each I/O segment of the
+/// allocator's first range is taken: `LV1_RESOURCE_SHORTAGE` (-2),
+/// zero-extended [OFW-4.93 lv1 a:0x22B0EC-0x22B0F0] [OFW-4.93 lv1 a:0x22AF70]
+/// [OFW-4.93 lv1 a:0x2370B8-0x2370C4].
+///
+/// lv1 then makes no region and takes no slot.
+///
+/// Facts: `topic:lv1.device_bus.a_new_dma_block`,
+/// `topic:lv1.device_bus.full_dma_range`.
+pub const DMA_REGION_FULL_RANGE_R3: u64 = zero_extended(LV1_RESOURCE_SHORTAGE);
+
 /// The size that the pool function searches for, from the nonzero size
 /// `size`.
 ///

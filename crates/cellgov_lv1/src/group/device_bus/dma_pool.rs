@@ -30,14 +30,6 @@ pub(crate) const FREED_POOL_LARGE: UnmodelledError = UnmodelledError::new(
      modelled",
 );
 
-/// A call that needs a new block when each segment of the range holds a
-/// block.
-pub(crate) const FREED_POOL_FULL: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region that needs a new block in lv1's search of the partition's \
-     blocks of the device, while each I/O segment of the device's range holds a block, whose \
-     failure answer is not read",
-);
-
 /// A call whose rounded size is 0.
 ///
 /// lv1 can give such a call an address, and its region object keeps the size
@@ -166,20 +158,21 @@ fn blocks(allocator: &DmaAllocator, held: &[DmaRegion]) -> Result<Vec<Block>, Un
 /// 2^`page_shift` bytes, while the partition holds the regions `held` of
 /// the device of `allocator`.
 ///
+/// `None` means that the region needs a new block and each segment of the
+/// range holds a block, so lv1's search fails.
+///
 /// # Errors
 ///
 /// - `ROUNDED_SIZE_ZERO` if the rounded size is 0.
 /// - `FREED_POOL_LARGE` if the rounded size is more than a segment.
 /// - `FREED_POOL` if the answer depends on a block size or a block order
 ///   that `held` does not give.
-/// - `FREED_POOL_FULL` if the region needs a new block and each segment
-///   of the range holds a block.
 pub(crate) fn refill_address(
     allocator: &DmaAllocator,
     held: &[DmaRegion],
     size: u64,
     page_shift: u64,
-) -> Result<u64, UnmodelledError> {
+) -> Result<Option<u64>, UnmodelledError> {
     let rounded = dma_region_rounded_size(size);
     if rounded == 0 {
         return Err(ROUNDED_SIZE_ZERO);
@@ -196,19 +189,16 @@ pub(crate) fn refill_address(
         }
     }
     match fits[..] {
-        [found] => return Ok(allocator.bus_address(found)),
+        [found] => return Ok(Some(allocator.bus_address(found))),
         [] => {}
         _ => return Err(FREED_POOL),
     }
-    let segment = allocator
-        .segments()
-        .find(|&segment| {
-            !blocks
-                .iter()
-                .any(|block| block.start >> DMA_SEGMENT_SHIFT == segment)
-        })
-        .ok_or(FREED_POOL_FULL)?;
-    Ok(allocator.bus_address(segment << DMA_SEGMENT_SHIFT))
+    let segment = allocator.segments().find(|&segment| {
+        !blocks
+            .iter()
+            .any(|block| block.start >> DMA_SEGMENT_SHIFT == segment)
+    });
+    Ok(segment.map(|segment| allocator.bus_address(segment << DMA_SEGMENT_SHIFT)))
 }
 
 /// Gets the bus address for the first region in an empty DMA pool.
