@@ -609,6 +609,7 @@ topic:lv1.uart.endpoint_and_its_peer	The endpoint and its peer
 topic:lv1.uart.interrupt_status	The interrupt status
 topic:lv1.uart.irq_outlet	The irq outlet
 topic:lv1.uart.kernel_s_device_id_request	The kernel's device ID request
+topic:lv1.uart.kernel_s_eeprom_request	The kernel's request for an EEPROM byte
 topic:lv1.uart.kernel_s_first_dispatcher_request	The kernel's first dispatcher request
 topic:lv1.uart.kernel_s_identity_request	The kernel's identity request
 topic:lv1.uart.kernel_s_reads_of_a_service_port	The kernel's reads of a service port

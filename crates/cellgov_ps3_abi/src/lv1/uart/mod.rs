@@ -17,9 +17,11 @@
 //!
 //! Facts: `topic:lv1.uart`.
 
+mod eeprom;
 mod port;
 mod service;
 
+pub use eeprom::*;
 pub use port::*;
 pub use service::*;
 
@@ -30,6 +32,10 @@ mod tests;
 #[cfg(test)]
 #[path = "../tests/uart_console_tests.rs"]
 mod console_tests;
+
+#[cfg(test)]
+#[path = "../tests/uart_eeprom_reply_console_tests.rs"]
+mod eeprom_reply_console_tests;
 
 #[cfg(test)]
 #[path = "../tests/uart_param_tests.rs"]
