@@ -169,8 +169,8 @@ impl IrqStateBitmapState {
             .copied()
     }
 
-    /// Keeps `registration`, for a bitmap in the real mode region. It
-    /// replaces an earlier bitmap of its thread.
+    /// Keeps `registration`. It replaces an earlier bitmap of its thread,
+    /// and drops the real address of that bitmap.
     ///
     /// For a bitmap in an allocated region, call [`Self::store`] next.
     pub(crate) fn register(&mut self, registration: IrqStateBitmapRegistration) {
@@ -270,8 +270,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// `size` bytes, or `None` when it passes.
 ///
 /// lv1 finds no region for an address at or past the region's end
-/// [OFW-4.93 lv1 a:0x2CE798-0x2CE7A8]. A bitmap that passes the region's
-/// end fails the region check.
+/// [OFW-4.93 lv1 a:0x2CE798-0x2CE7A8]. A bitmap that goes past the
+/// region's end fails the region check.
 fn region_size_check(offset: u64, size: u64) -> Option<u64> {
     if offset >= size {
         Some(IRQ_STATE_BITMAP_NO_REGION_R3)
@@ -301,9 +301,8 @@ fn in_one_page(offset: u64, page_size_exp: u8) -> bool {
 /// their order. CellGov answers the region checks for these regions:
 /// - the real mode region. The 4.93 console's boot shows that the
 ///   kernel's bitmap there passes the checks that read lv1's own state.
-/// - each region that `allocate_memory` created with no flag. Such a
-///   region passes the class check and the flag check. The answer also
-///   carries the bitmap's real address.
+/// - each region that `allocate_memory` created with no flag. For such a
+///   region, the answer also carries the bitmap's real address.
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;

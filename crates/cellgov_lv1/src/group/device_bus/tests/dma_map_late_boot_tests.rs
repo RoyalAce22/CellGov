@@ -93,29 +93,3 @@ fn each_late_captured_map_of_devices_1_and_2_with_the_kernel_flags_maps() {
         assert_eq!(map(&call(m, KERNEL_FLAGS)), mapped_answer(m), "{m:X?}");
     }
 }
-
-#[test]
-fn each_late_captured_map_with_other_allowed_flags_is_the_uncaptured_refusal() {
-    let flags = [
-        0,
-        0x4000_0000_0000_0000,
-        0x8000_0000_0000_0000,
-        0xE000_0000_0000_0800,
-        DMA_MAP_FLAGS_MASK,
-    ];
-    let mut checked = 0;
-    for m in LATE_MAPPINGS {
-        for flags in flags {
-            assert_eq!(flags & !DMA_MAP_FLAGS_MASK, 0, "lv1's flags check passes");
-            assert_ne!(flags, KERNEL_FLAGS);
-            let request = call(m, flags);
-            assert_eq!(
-                map(&request),
-                UNCAPTURED_MAP.refusal(&request),
-                "{m:X?} {flags:#x}"
-            );
-            checked += 1;
-        }
-    }
-    assert_eq!(checked, 10);
-}

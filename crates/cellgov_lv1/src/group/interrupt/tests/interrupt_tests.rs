@@ -223,8 +223,8 @@ fn a_bitmap_that_ends_at_the_real_mode_region_end_passes_lv1s_checks() {
 
 #[test]
 fn a_bitmap_in_no_region_that_the_hypervisor_holds_is_refused() {
-    // The hypervisor holds the kernel's second boot region in the console
-    // capture `lv2_repository_boot_nodes`, which holds neither address.
+    // The one held region is the kernel's second boot region in the console
+    // capture `lv2_repository_boot_nodes`. It holds neither address.
     let mut held = MemoryState::default();
     held.create(memory::MemoryRegion {
         lpar_address: 0x0000_5000_0030_0000,

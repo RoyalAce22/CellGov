@@ -65,9 +65,9 @@ fn pending(outlet: bool) -> EventReceivePortState {
     ports
 }
 
-/// The disposition of `r` against `ports`, thread 0 paused when
-/// `is_paused` is set, and thread 0's shadow with [`OTHER_BIT`]. When
-/// `mask` is given, thread 0 holds a bitmap with that mask doubleword 1.
+/// The disposition of `r` against `ports`. Thread 0 is paused when
+/// `is_paused` is set, and its shadow holds [`OTHER_BIT`]. For a `mask` of
+/// `Some`, thread 0 holds a bitmap with that value in mask doubleword 1.
 fn connect(
     r: &HypercallRequest,
     ports: &EventReceivePortState,
@@ -115,12 +115,14 @@ fn connect(
 
 #[test]
 fn a_connect_of_a_pending_port_or_outlet_raises_the_plug_s_bit() {
-    // The connect step gives a pending port to the raise function
-    // [OFW-4.93 lv1 a:0x2DFA94-0x2DFAAC]. That function wakes a paused
-    // thread whose mask holds the bit [OFW-4.93 lv1 a:0x2C6680-0x2C669C],
-    // and signals a thread other than the caller
-    // [OFW-4.93 lv1 a:0x2C663C-0x2C6650]. The answer carries the signal
-    // only for a running thread.
+    // A pending port raises the plug's bit. The raise wakes a paused thread
+    // whose mask holds the bit, and signals a thread other than the caller.
+    // lv1 also signals a paused thread, but the model's answer carries the
+    // signal only for a running thread.
+    // The wake: [OFW-4.93 lv1 a:0x2C6680-0x2C669C].
+    // Facts: `lv1.interrupt.connect_step.10`, `lv1.interrupt.raise_function.5`,
+    // `lv1.interrupt.raise_function.6`,
+    // `lv1.did_update_interrupt_mask.raise_also_signals_a_paused_thread`.
     let woken = InterruptChange::ThreadWoken(0);
     let signalled = InterruptChange::ThreadSignalled(0);
     for (caller, is_paused, mask, thread_change) in [

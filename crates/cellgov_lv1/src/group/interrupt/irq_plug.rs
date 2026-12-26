@@ -109,7 +109,7 @@ impl<'a> PlugState<'a> {
 ///   [`raise::raise`];
 /// - for any other port or outlet, lv1's clear; see [`raise::clear`].
 ///
-/// The pending event stays set.
+/// The raise leaves the pending event set.
 ///
 /// A call that fails one of lv1's checks gets lv1's own r3, with r4 to
 /// r10 cleared. See [`IRQ_PLUG_PPE_ID_R3`] for the checks and their

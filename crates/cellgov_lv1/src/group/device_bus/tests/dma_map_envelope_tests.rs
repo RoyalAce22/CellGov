@@ -100,10 +100,6 @@ fn mapped_answer(mapping: DmaMapping) -> HypercallDisposition {
     )
 }
 
-fn uncaptured(request: &HypercallRequest) -> HypercallDisposition {
-    UNCAPTURED_MAP.refusal(request)
-}
-
 #[test]
 fn each_captured_mapping_of_devices_0_1_and_2_maps_in_the_order_of_the_rows() {
     // The capture `lv1_device_dma_map` holds device 0's one mapping, and the
@@ -128,7 +124,15 @@ fn each_captured_mapping_of_devices_0_1_and_2_maps_in_the_order_of_the_rows() {
 }
 
 #[test]
-fn a_page_in_a_region_with_no_captured_mapping_is_a_refusal() {
+fn a_call_that_no_capture_shows_maps_unless_its_io_page_is_above_the_memory_page() {
+    // lv1's IOPTE write passes for an I/O page not above the memory's page.
+    // For a larger I/O page, the write fails and the device's entry at +136
+    // returns -17 [OFW-4.93 lv1 a:0x2271AC-0x2271E0]. lv1 cleared the mark
+    // before the write [OFW-4.93 lv1 a:0x227354-0x22735C].
+    //
+    // Facts: `topic:lv1.device_bus.iopte_writes_of_a_dma_map`,
+    // `topic:lv1.device_bus.iopte_write_function`,
+    // `lv1.memory.allocated_memory_region.8`.
     let page = |device, bus_address, lpar_address, length| DmaMapping {
         bus: 1,
         device,
@@ -136,40 +140,55 @@ fn a_page_in_a_region_with_no_captured_mapping_is_a_refusal() {
         lpar_address,
         length,
     };
+    // `None` maps the call; `Some` is the status of a call that does not.
     let calls = [
-        page(1, 0xE000_0000, CAPTURED_LPAR, CAPTURED_PAGE),
-        page(2, 0xE000_0000, CAPTURED_LPAR, CAPTURED_PAGE),
-        page(2, 0xC080_0000, CAPTURED_LPAR, CAPTURED_PAGE),
-        page(1, 0xD000_0000, 0x80_0000, 0x10_0000),
+        (page(0, 0xC000_0000, 0x90_0000, 0x10_0000), None),
+        (page(1, 0xC008_0000, CAPTURED_LPAR, 2 * CAPTURED_PAGE), None),
+        (
+            page(1, 0xC008_0000, CAPTURED_LPAR + 0x6_0000, CAPTURED_PAGE),
+            None,
+        ),
+        (page(1, 0xD000_0000, 0x80_0000, 0x10_0000), None),
+        (
+            page(1, 0xD000_0000, PAGE_MEMORY.lpar_address, 0x10_0000),
+            Some(0x0000_0000_FFFF_FFEF),
+        ),
+        (page(1, 0xE000_0000, CAPTURED_LPAR, CAPTURED_PAGE), None),
+        (page(2, 0xC080_0000, CAPTURED_LPAR, CAPTURED_PAGE), None),
+        (page(2, 0xE000_0000, CAPTURED_LPAR + 0x1000, 0x1000), None),
     ];
-    assert_eq!(calls.len(), 4);
-    for m in calls {
-        let request = call(m, GAME_OS_DMA_MAP_FLAGS);
-        assert_eq!(map(&allocated(), &request), uncaptured(&request), "{m:?}");
+    assert_eq!(calls.len(), 8);
+    assert_eq!(PAGE_MEMORY.page_size_exp, 16);
+    for (m, status) in calls {
+        let captured = GAME_OS_DMA_MAPPINGS.iter().any(|row| mapping(row) == m);
+        assert!(!captured, "{m:X?}");
+        assert_eq!(
+            map(&allocated(), &call(m, GAME_OS_DMA_MAP_FLAGS)),
+            status.map_or_else(|| mapped_answer(m), lv1_answer),
+            "{m:X?}"
+        );
     }
 }
 
 #[test]
-fn a_call_longer_than_the_captured_page_is_a_refusal_and_device_0_gets_the_length_check() {
-    let longer = |device, lpar_address| DmaMapping {
+fn a_real_mode_call_with_16_mb_pages_is_a_refusal() {
+    let mut state = allocated();
+    state.apply(DeviceBusChange::DmaRegionAllocated(DmaRegion {
         bus: 1,
-        device,
-        bus_address: 0xC008_0000,
-        lpar_address,
-        length: 2 * CAPTURED_PAGE,
+        device: 1,
+        address: 0xF000_0000,
+        size: 0x100_0000,
+        page_shift: 24,
+    }));
+    let m = DmaMapping {
+        bus: 1,
+        device: 1,
+        bus_address: 0xF000_0000,
+        lpar_address: 0,
+        length: 0x100_0000,
     };
-    for m in [longer(1, CAPTURED_LPAR), longer(2, CAPTURED_LPAR)] {
-        let request = call(m, GAME_OS_DMA_MAP_FLAGS);
-        assert_eq!(map(&allocated(), &request), uncaptured(&request), "{m:?}");
-    }
-    let network = DmaMapping {
-        length: 0x20_0000,
-        ..mapping(&GAME_OS_DMA_MAPPINGS[0])
-    };
-    assert_eq!(
-        map(&allocated(), &call(network, GAME_OS_DMA_MAP_FLAGS)),
-        lv1_answer(DMA_MAP_LENGTH_R3),
-    );
+    let request = call(m, GAME_OS_DMA_MAP_FLAGS);
+    assert_eq!(map(&state, &request), REAL_MODE_PAGE_SIZE.refusal(&request));
 }
 
 #[test]
@@ -193,23 +212,11 @@ fn a_captured_call_of_each_device_with_other_allowed_flags_is_a_refusal() {
             let request = call(mapping(row), flags);
             assert_eq!(
                 map(&allocated(), &request),
-                uncaptured(&request),
+                OTHER_FLAGS.refusal(&request),
                 "{row:?} {flags:#x}"
             );
             checked += 1;
         }
     }
     assert_eq!(checked, 15);
-}
-
-#[test]
-fn a_device_0_call_at_another_lpar_address_is_a_refusal() {
-    let captured = mapping(&GAME_OS_DMA_MAPPINGS[0]);
-    assert_eq!(captured.device, 0);
-    let moved = DmaMapping {
-        lpar_address: captured.lpar_address + 0x10_0000,
-        ..captured
-    };
-    let request = call(moved, GAME_OS_DMA_MAP_FLAGS);
-    assert_eq!(map(&allocated(), &request), uncaptured(&request));
 }

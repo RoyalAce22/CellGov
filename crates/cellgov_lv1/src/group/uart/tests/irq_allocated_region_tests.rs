@@ -42,8 +42,8 @@ pub(super) const OFFSET: u64 = 0x1_0FF0;
 const PORT: u64 = 10;
 const PORT_BIT: u64 = 1 << 53;
 
-/// The call at the `sc` of the 4.93 kernel's call, whose outlet id a
-/// source gives, with the bitmap `address`.
+/// The 4.93 kernel's call for the bitmap at `address`, from the `sc` for
+/// which a source gives the outlet id.
 fn request(address: u64) -> HypercallRequest {
     HypercallRequest {
         unit: UnitId::new(1),
@@ -105,11 +105,12 @@ fn irq(offset: u64) -> VirtualUartIrq {
 
 #[test]
 fn a_bitmap_in_one_page_of_an_allocated_region_gets_the_outlet_and_its_real_address() {
-    // lv1 takes the page size from the region
-    // [OFW-4.93 lv1 a:0x2F290C-0x2F2944], translates the address through the
-    // region's page array [OFW-4.93 lv1 a:0x2F2954-0x2F2984], and keeps the
-    // real address [OFW-4.93 lv1 a:0x2F1834]. The last bitmap crosses a
-    // 64 KB boundary in a 1 MB page.
+    // lv1 takes the page size from the region, translates the address through
+    // the region's page array, and keeps the real address
+    // [OFW-4.93 lv1 a:0x2F1834]. The last bitmap crosses a 64 KB boundary in
+    // a 1 MB page.
+    // Facts: `lv1.uart.configure_virtual_uart_irq.11`,
+    // `lv1.uart.configure_virtual_uart_irq.12`, `lv1.uart.configure_step.1`.
     for (region, offset) in [
         (REGION, 0),
         (REGION, 0x1_0000 - 33),
@@ -133,12 +134,11 @@ fn a_bitmap_in_one_page_of_an_allocated_region_gets_the_outlet_and_its_real_addr
 
 #[test]
 fn a_bitmap_that_fails_a_check_of_an_allocated_region_gets_lv1s_r3() {
-    // lv1 checks the region [OFW-4.93 lv1 a:0x2CE798-0x2CE7A8], the size
-    // [OFW-4.93 lv1 a:0x2F2914-0x2F2924], then the page of the first byte and
-    // of the byte after the end [OFW-4.93 lv1 a:0x2F2928-0x2F2944]. It reads
-    // the virtual UART's outlet after these checks
-    // [OFW-4.93 lv1 a:0x2F1474-0x2F1480], so a call after a configuration gets
-    // the same r3.
+    // lv1 checks the region, then the size, then the page of the first byte
+    // and of the byte after the end. It reads the virtual UART's outlet after
+    // these checks, so a call after a configuration gets the same r3.
+    // Facts: `lv1.uart.configure_virtual_uart_irq.5`,
+    // `lv1.uart.configure_step.3`.
     let mut configured = UartState::default();
     configured.apply(UartChange::IrqConfigured(irq(OFFSET)));
     for (offset, r3) in [

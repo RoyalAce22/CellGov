@@ -19,7 +19,7 @@ use crate::lv1::status::{zero_extended, LV1_WRONG_STATE};
 /// - For a mapping that `map_device_dma_region` made, the busy check and
 ///   the page check do not fail.
 /// - The IOPTE clear uses the same IOMMU state as the IOPTE writes in
-///   `map_device_dma_region`. See [`is_game_os_dma_mapping`].
+///   `map_device_dma_region`.
 /// - If the IOPTE clear fails, the handler unlinks the mapping and returns the failure.
 /// - The handler frees no logical partition address.
 ///
@@ -28,8 +28,6 @@ use crate::lv1::status::{zero_extended, LV1_WRONG_STATE};
 /// `topic:lv1.device_bus.dma_mapping_lookup_at_208`,
 /// `topic:lv1.device_bus.device_0_s_dma_unmap_entry_at_184`,
 /// `topic:lv1.device_bus.4_93_kernel_s_calls_of_unmap_device_dma_region`.
-///
-/// [`is_game_os_dma_mapping`]: super::is_game_os_dma_mapping
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DmaUnmapHandler {
     /// The firmware version, such as `"4.93"`.

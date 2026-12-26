@@ -11,7 +11,7 @@
 
 use std::ops::RangeInclusive;
 
-use crate::lv1::status::{zero_extended, LV1_WRONG_STATE};
+use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_WRONG_STATE};
 
 /// The handler of hypercall 176 in one firmware's lv1.
 ///
@@ -349,36 +349,27 @@ const fn kernel_page(device: u64, bus_address: u64, lpar_address: u64) -> GameOs
 /// Facts: `topic:lv1.device_bus.4_93_kernel_s_call_of_map_device_dma_region`.
 pub const GAME_OS_DMA_MAP_FLAGS: u64 = 0xE000_0000_0000_0000;
 
-/// Whether the call at `firmware` with these inputs is a row of
-/// [`GAME_OS_DMA_MAPPINGS`] sent with [`GAME_OS_DMA_MAP_FLAGS`].
+/// The r3 when an IOPTE write of the map fails:
+/// `LV1_ILLEGAL_PARAMETER_VALUE` (-17), with no register marked
+/// [OFW-4.93 lv1 a:0x2271B0-0x2271E0] [OFW-4.93 lv1 a:0x22735C-0x2273B0]
+/// [OFW-4.93 lv1 a:0x236DBC-0x236DE8].
 ///
-/// A console capture holds the mapping that lv1 made for each row. The
-/// IOPTE writes of any other call read lv1's IOMMU state, which no image
-/// read or console capture gives.
+/// The write of a page fails when the DMA region has larger pages than
+/// the memory region that holds the page.
 ///
 /// Facts: `topic:lv1.device_bus.iopte_writes_of_a_dma_map`,
-/// `topic:lv1.device_bus.dma_map_of_devices_1_and_2_of_bus_1`.
-pub fn is_game_os_dma_mapping(
-    firmware: &str,
-    bus: u64,
-    device: u64,
-    bus_address: u64,
-    lpar_address: u64,
-    length: u64,
-    flags: u64,
-) -> bool {
-    flags == GAME_OS_DMA_MAP_FLAGS
-        && GAME_OS_DMA_MAPPINGS.iter().any(|row| {
-            row.firmware == firmware
-                && (
-                    row.bus,
-                    row.device,
-                    row.bus_address,
-                    row.lpar_address,
-                    row.length,
-                ) == (bus, device, bus_address, lpar_address, length)
-        })
-}
+/// `lv1.memory.allocated_memory_region.8`.
+pub const DMA_MAP_IOPTE_R3: u64 = zero_extended(LV1_ILLEGAL_PARAMETER_VALUE);
+
+/// The largest page shift of an I/O page that lv1 mapped in the real mode
+/// region in a console capture.
+///
+/// The real mode region has one page size, so lv1 also maps each smaller
+/// I/O page size there.
+///
+/// Facts: `topic:lv1.device_bus.real_mode_region_pages`,
+/// `topic:lv1.memory.allocated_memory_region`.
+pub const REAL_MODE_IO_PAGE_SHIFT_MAX: u64 = 20;
 
 /// The console capture of the mapping that lv1 holds in the network
 /// device's game OS region.

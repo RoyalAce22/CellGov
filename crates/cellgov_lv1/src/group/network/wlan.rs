@@ -2,7 +2,7 @@
 //! - 195, `net_driver_wlan_eurus_send_command`, sends a command from the
 //!   partition's buffer.
 //! - 196, `net_driver_wlan_eurus_proxy`, gives lv1 the buffer for the
-//!   commands and events.
+//!   commands.
 //!
 //! The model's console has no wireless adapter, so lv1 keeps no buffer and
 //! sends no command; see [`cellgov_ps3_abi::lv1::network`].
@@ -63,7 +63,7 @@ const HAS_ADAPTER: UnmodelledError = UnmodelledError::new(
 /// one only while the byte is set. The partition does not have to open the network device first.
 ///
 /// The model refuses these calls:
-/// - a call at an unknown firmware;
+/// - a call at a firmware whose lv1 handler is not read;
 /// - a call on a console whose MAC address is 0;
 /// - a call that passes [`wlan_guard_r3`] on a console whose `flags` have a wireless adapter.
 ///

@@ -1,12 +1,15 @@
-//! The facts of `allocate_device_dma_region` for device 4 of the storage
-//! bus.
+//! The facts of `allocate_device_dma_region` and `map_device_dma_region`
+//! for device 4 of the storage bus.
 //!
 //! Device 4 wraps device 3, the disk. A region of device 4 is a region of
 //! the bus 1 device of the disk's controller, and lv1 returns the address
 //! of that region.
 //!
 //! Facts: `topic:lv1.device_bus.dma_region_of_storage_device_4`,
-//! `topic:lv1.device_bus.dma_region_allocate_path`.
+//! `topic:lv1.device_bus.dma_region_allocate_path`,
+//! `topic:lv1.device_bus.dma_map_of_storage_device_4`.
+
+use std::ops::Range;
 
 use super::{DmaAllocator, STORAGE_BUS};
 
@@ -34,6 +37,23 @@ pub const STORAGE_DMA_ALLOCATOR: DmaAllocator = DmaAllocator {
 /// 6, other than -1: `LV1_NO_ENTRY` (-6), with r4 marked
 /// [OFW-4.93 lv1 a:0x236464-0x236474] [OFW-4.93 lv1 a:0x2370B8-0x2370E4].
 pub const DMA_REGION_NO_DEVICE_R3: u64 = 0x0000_0002_FFFF_FFFA;
+
+/// The r3 of `map_device_dma_region` for a device id of bus 4 above 6,
+/// other than -1: `LV1_NO_ENTRY` (-6), with r4 marked
+/// [OFW-4.93 lv1 a:0x236464-0x236474] [OFW-4.93 lv1 a:0x236E1C-0x236E38].
+pub const DMA_MAP_NO_DEVICE_R3: u64 = 0x0000_0002_FFFF_FFFA;
+
+/// The bus addresses from which lv1 takes its own DMA regions of the
+/// disk's controller at 4.93.
+///
+/// lv1 takes a region from this range only while the partition id of its
+/// current object is 0 or 1. For another id, it takes the region from the
+/// range of [`STORAGE_DMA_ALLOCATOR`]
+/// [OFW-4.93 lv1 a:0x22CF5C-0x22CF7C] [OFW-4.93 lv1 a:0x22A748-0x22A834].
+///
+/// Facts: `topic:lv1.device_bus.dma_map_of_storage_device_4`,
+/// `lv1.device_bus.dma_bus_address.1`.
+pub const STORAGE_LV1_BUS_ADDRESSES: Range<u64> = 0xA000_0000..0xC000_0000;
 
 #[cfg(test)]
 #[path = "tests/storage_dma_tests.rs"]

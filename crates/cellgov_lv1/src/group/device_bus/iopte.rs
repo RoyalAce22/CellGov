@@ -11,10 +11,9 @@ use cellgov_ps3_abi::lv1::device_bus::{
     IO_SEGMENT_SHIFT, PUT_IOPTE_ADDRESS_R3, PUT_IOPTE_FREE_IO_ID, PUT_IOPTE_NO_ENTRY_R3,
     PUT_IOPTE_PAGE_SIZE_R3,
 };
-use cellgov_ps3_abi::lv1::memory::ALLOCATE_MEMORY_PAGE_SIZE_EXP_MIN;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::dma_map::in_partition_memory;
+use super::dma_map::{io_page_fit, IoPageFit};
 use super::{DeviceBusChange, DeviceBusState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
@@ -97,15 +96,11 @@ const OTHER_MEMORY: UnmodelledError = UnmodelledError::new(
      allocated regions",
 );
 
-/// The call that maps the real mode region with an I/O page above 4 KB.
+/// The call that maps the real mode region with an I/O page above 1 MB.
 const REAL_MODE_PAGE_SIZE: UnmodelledError = UnmodelledError::new(
-    "a put_iopte that maps the real mode region with an I/O page above 4 KB, which lv1 refuses \
+    "a put_iopte that maps the real mode region with an I/O page above 1 MB, which lv1 refuses \
      when the region's pages are smaller, and no read gives their size",
 );
-
-/// The page shift of the smallest I/O page, 4 KB. No region has smaller
-/// pages.
-const MIN_PAGE_SHIFT: u64 = ALLOCATE_MEMORY_PAGE_SIZE_EXP_MIN;
 
 /// lv1's own r3 with r4 to r10 cleared.
 fn lv1_answer(r3: u64) -> HypercallDisposition {
@@ -126,10 +121,11 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - r6 differs from [`PUT_IOPTE_FREE_IO_ID`];
 /// - the segment is above 7;
 /// - the entry maps memory outside the real mode region and the allocated regions;
-/// - the entry maps the real mode region with a page above 4 KB.
+/// - the entry maps the real mode region with a page above 1 MB.
 ///
 /// Facts: `hcall:put_iopte`, `topic:lv1.device_bus.iopte_write_function`,
 /// `topic:lv1.device_bus.iopte_segment_write_function`,
+/// `topic:lv1.device_bus.real_mode_region_pages`,
 /// `lv1.memory.allocated_memory_region.8`,
 /// `topic:lv1.device_bus.kernel_s_iopte_calls`.
 pub(crate) fn put_iopte(
@@ -168,19 +164,17 @@ pub(crate) fn put_iopte(
     let change = if flags & IOPTE_PP_MASK == 0 {
         DeviceBusChange::IoPageTableEntryCleared(page)
     } else {
-        let allocated = memory.regions().iter().find(|region| {
-            lpar_address
-                .checked_sub(region.lpar_address)
-                .is_some_and(|offset| offset < region.size)
-        });
-        if allocated.is_some_and(|region| segment.page_shift > u64::from(region.page_size_exp)) {
-            return lv1_answer(PUT_IOPTE_PAGE_SIZE_R3);
-        }
-        if !in_partition_memory(firmware, memory, lpar_address, page_size) {
-            return OTHER_MEMORY.refusal(request);
-        }
-        if allocated.is_none() && segment.page_shift > MIN_PAGE_SHIFT {
-            return REAL_MODE_PAGE_SIZE.refusal(request);
+        match io_page_fit(
+            firmware,
+            memory,
+            lpar_address,
+            page_size,
+            segment.page_shift,
+        ) {
+            IoPageFit::Fits => {}
+            IoPageFit::AboveRegionPage => return lv1_answer(PUT_IOPTE_PAGE_SIZE_R3),
+            IoPageFit::OutsideMemory => return OTHER_MEMORY.refusal(request),
+            IoPageFit::AboveRealModeMax => return REAL_MODE_PAGE_SIZE.refusal(request),
         }
         DeviceBusChange::IoPageTableEntryWritten(IoPageTableEntry {
             page,

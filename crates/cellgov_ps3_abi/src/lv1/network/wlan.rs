@@ -1,6 +1,7 @@
-//! The hypercall that sends a command to the wireless adapter, and the
-//! hypercall that gives lv1 the partition's buffer for the commands and
-//! events of the adapter.
+//! The facts of the two hypercalls of the wireless adapter.
+//!
+//! One hypercall sends a command to the adapter. The other hypercall gives
+//! lv1 the partition's buffer for the commands of the adapter.
 //!
 //! Facts: `hcall:net_driver_wlan_eurus_send_command`,
 //! `hcall:net_driver_wlan_eurus_proxy`, `topic:lv1.network.port_flags`,

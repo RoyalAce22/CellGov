@@ -103,7 +103,7 @@ pub const NET_DRIVER_WLAN_EURUS_SEND_COMMAND: u64 = 195;
 
 /// `net_driver_wlan_eurus_proxy`: three inputs and no output.
 /// - r3 is the logical partition address of the buffer for the wireless
-///   adapter's commands and events.
+///   adapter's commands.
 /// - r4 is the size of the buffer.
 /// - r5 is a third input, which must be 0.
 ///

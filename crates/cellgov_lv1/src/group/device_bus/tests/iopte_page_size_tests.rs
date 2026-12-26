@@ -33,7 +33,7 @@ fn a_put_of_a_page_larger_than_the_regions_pages_gets_the_alignment_error() {
     let alignment = || answer_of(0x0000_0000_FFFF_FFE9);
     let map = |lpar| put(0, lpar, 1, KERNEL_IOPTE_FLAGS);
     let clear = |lpar| put(0, lpar, 1, 0);
-    let real_mode = refused(&map(LPAR), REAL_MODE_PAGE_SIZE.what);
+    let real_mode = refused(&map(0), REAL_MODE_PAGE_SIZE.what);
     // lv1's lookup ends a region at its base plus its size
     // [OFW-4.93 lv1 a:0x2CE798-0x2CE7A8].
     let end = REGION + 0x10_0000;
@@ -43,15 +43,17 @@ fn a_put_of_a_page_larger_than_the_regions_pages_gets_the_alignment_error() {
         (12, 16, map(REGION), written(REGION)),
         (12, 16, map(LPAR), written(LPAR)),
         (16, 16, map(REGION), written(REGION)),
-        (16, 16, map(LPAR), real_mode),
-        (16, 16, clear(LPAR), cleared()),
+        (16, 16, map(LPAR), written(LPAR)),
+        (24, 16, map(0), real_mode),
+        (24, 16, clear(0), cleared()),
+        (20, 16, map(0x80_0000), written(0x80_0000)),
         (20, 16, map(REGION), alignment()),
         (20, 16, map(end), past_the_end),
         (20, 16, clear(REGION), cleared()),
         (20, 20, map(REGION), written(REGION)),
         (24, 20, map(REGION), alignment()),
     ];
-    assert_eq!(cases.len(), 10);
+    assert_eq!(cases.len(), 12);
     for (page_shift, page_size_exp, call, expected) in cases {
         let mut state = DeviceBusState::default();
         state.apply(DeviceBusChange::IoSegmentAllocated(IoSegment {

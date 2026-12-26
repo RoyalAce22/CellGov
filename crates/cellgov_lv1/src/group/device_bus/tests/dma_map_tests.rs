@@ -71,6 +71,17 @@ fn kernel_mapping() -> DmaMapping {
     }
 }
 
+/// The mapping that a successful answer to `call` makes.
+fn mapping_of(call: &HypercallRequest) -> DmaMapping {
+    DmaMapping {
+        bus: call.r(3),
+        device: call.r(4),
+        bus_address: call.r(6),
+        lpar_address: call.r(5),
+        length: call.r(7),
+    }
+}
+
 /// The kernel's call, with the inputs of the console's record.
 fn kernel_call() -> HypercallRequest {
     let m = kernel_mapping();
@@ -242,7 +253,7 @@ fn a_mapping_of_another_region_does_not_make_a_call_busy() {
     let mut state = mapped();
     state.apply(DeviceBusChange::DmaRegionAllocated(OTHER_REGION));
     let call = network(0x90_0000, OTHER_REGION.address, 0x10_0000);
-    assert_eq!(map(&state, &call), refused(&call, UNCAPTURED_MAP.what));
+    assert_eq!(map(&state, &call), mapped_answer(mapping_of(&call)));
 }
 
 /// [OFW-4.93 lv1 a:0x22732C-0x227358] checks each value against the
@@ -275,7 +286,7 @@ fn the_page_checks_use_the_page_of_the_region_that_holds_the_bus_address() {
     let mut state = allocated();
     state.apply(DeviceBusChange::DmaRegionAllocated(small_pages));
     let call = network(0x80_1000, small_pages.address + 0x1000, 0x1000);
-    assert_eq!(map(&state, &call), refused(&call, UNCAPTURED_MAP.what));
+    assert_eq!(map(&state, &call), mapped_answer(mapping_of(&call)));
 }
 
 /// [OFW-4.93 lv1 a:0x2257E8-0x22583C] tests each mapping of the region by
@@ -295,7 +306,7 @@ fn a_call_that_starts_where_a_held_mapping_ends_passes_the_range_check() {
         ..kernel_mapping()
     }));
     let call = network(0x80_1000, small_pages.address + 0x1000, 0x1000);
-    assert_eq!(map(&state, &call), refused(&call, UNCAPTURED_MAP.what));
+    assert_eq!(map(&state, &call), mapped_answer(mapping_of(&call)));
 }
 
 #[test]
@@ -306,7 +317,7 @@ fn a_call_for_another_bus_or_device_of_bus_1_is_a_refusal() {
             OTHER_BUS.what,
         ),
         (
-            request(4, 0, 0x80_0000, 0xC000_0000, 0x10_0000, 0),
+            request(3, 0, 0x80_0000, 0xC000_0000, 0x10_0000, 0),
             OTHER_BUS.what,
         ),
         (
@@ -347,10 +358,7 @@ fn a_call_in_lv1s_own_region_past_the_length_check_is_a_refusal() {
 fn memory_past_the_real_mode_region_gets_the_memory_refusal_unless_a_region_holds_it() {
     let rm_size = real_mode_size("4.93").expect("the 4.93 real mode size");
     let last = network(rm_size - 0x10_0000, 0xC000_0000, 0x10_0000);
-    assert_eq!(
-        map(&allocated(), &last),
-        refused(&last, UNCAPTURED_MAP.what)
-    );
+    assert_eq!(map(&allocated(), &last), mapped_answer(mapping_of(&last)));
     let past = network(rm_size, 0xC000_0000, 0x10_0000);
     assert_eq!(
         map(&allocated(), &past),
@@ -371,16 +379,14 @@ fn memory_past_the_real_mode_region_gets_the_memory_refusal_unless_a_region_hold
         unit_id: 0,
         counter: 0,
     });
-    let first = network(base, 0xC000_0000, 0x10_0000);
-    assert_eq!(
-        map_region(&first, Some("4.93"), &allocated(), &memory),
-        refused(&first, UNCAPTURED_MAP.what)
-    );
-    let held = network(base + 0x10_0000, 0xC000_0000, 0x10_0000);
-    assert_eq!(
-        map_region(&held, Some("4.93"), &allocated(), &memory),
-        refused(&held, UNCAPTURED_MAP.what)
-    );
+    for lpar_address in [base, base + 0x10_0000] {
+        let held = network(lpar_address, 0xC000_0000, 0x10_0000);
+        assert_eq!(
+            map_region(&held, Some("4.93"), &allocated(), &memory),
+            mapped_at(mapping_of(&held), test_real(lpar_address, base)),
+            "{lpar_address:#x}"
+        );
+    }
     let below = network(base - 0x10_0000, 0xC000_0000, 0x10_0000);
     assert_eq!(
         map_region(&below, Some("4.93"), &allocated(), &memory),
@@ -390,6 +396,43 @@ fn memory_past_the_real_mode_region_gets_the_memory_refusal_unless_a_region_hold
     assert_eq!(
         map_region(&over, Some("4.93"), &allocated(), &memory),
         refused(&over, OUTSIDE_MEMORY.what)
+    );
+
+    // The next region starts where the first one ends, and the range takes
+    // the last page of the first and the first page of the next.
+    memory.create(MemoryRegion {
+        lpar_address: base + 0x20_0000,
+        size: 0x20_0000,
+        page_size_exp: 20,
+        unit_id: 0,
+        counter: 1,
+    });
+    let mut two_pages = opened();
+    two_pages.apply(DeviceBusChange::DmaRegionAllocated(DmaRegion {
+        size: 0x20_0000,
+        ..OTHER_REGION
+    }));
+    let across = network(base + 0x10_0000, OTHER_REGION.address, 0x20_0000);
+    assert_eq!(
+        map_region(&across, Some("4.93"), &two_pages, &memory),
+        refused(&across, OUTSIDE_MEMORY.what)
+    );
+
+    // lv1's lookup ends a region at its base plus its size
+    // [OFW-4.93 lv1 a:0x2CE798-0x2CE7A8], so the region's 64 KB page does
+    // not fail a 1 MB page that starts there.
+    let mut small_pages = MemoryState::default();
+    small_pages.create(MemoryRegion {
+        lpar_address: base,
+        size: 0x10_0000,
+        page_size_exp: 16,
+        unit_id: 0,
+        counter: 0,
+    });
+    let end = network(base + 0x10_0000, 0xC000_0000, 0x10_0000);
+    assert_eq!(
+        map_region(&end, Some("4.93"), &allocated(), &small_pages),
+        refused(&end, OUTSIDE_MEMORY.what)
     );
 }
 

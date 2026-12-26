@@ -1610,6 +1610,33 @@ lv1.device_bus.dma_map_of_devices_1_and_2_of_bus_1.6	4.93	lv1	0x236d94-0x236db8	
 lv1.device_bus.dma_map_of_devices_1_and_2_of_bus_1.7	none	none	none	capture	current	none	Devices 1 and 2 have the method table of device 0.
 lv1.device_bus.dma_map_of_devices_1_and_2_of_bus_1.8	none	none	none	capture	current	none	The region lists of devices 1 and 2 hold only the regions of the game OS partition.
 lv1.device_bus.dma_map_of_devices_1_and_2_of_bus_1.9	none	none	none	capture	current	none	The 32-bit word at +160 is 8 for device 1 and 9 for device 2.
+lv1.device_bus.dma_map_of_storage_device_4.1	4.93	lv1	0x236594-0x23661c	disasm	current	none	The DMA map function takes the object of a storage device from the storage bus lookup and gives it to the same DMA map function of a device that a device of bus 1 gets.
+lv1.device_bus.dma_map_of_storage_device_4.10	4.93	lv1	0x35e270-0x35e274	disasm	current	none	The entry at +168 of the method table of storage device 3, 0x35E1C8, holds the descriptor 0x3350E8.
+lv1.device_bus.dma_map_of_storage_device_4.11	4.93	lv1	0x3350e8-0x3350ec	disasm	current	none	The descriptor 0x3350E8 names the map method at 0x25804C.
+lv1.device_bus.dma_map_of_storage_device_4.12	4.93	lv1	0x2580a0-0x2580ec	disasm	current	none	The map method of storage device 3 first maps the memory for the device that its method at +224 returns, at the bus address of the call.
+lv1.device_bus.dma_map_of_storage_device_4.13	4.93	lv1	0x258144-0x2581cc	disasm	current	none	When the doubleword at +3552 of storage device 3 is not 0, its map method then maps the same memory for the device that the doubleword names, in the second region of the table entry of the first region and at the same offset.
+lv1.device_bus.dma_map_of_storage_device_4.14	4.93	lv1	0x2581d0-0x258208	disasm	current	none	After the second map, the map method of storage device 3 calls the function at 0x226EDC with the second mapping, its bus address and the length of the call.
+lv1.device_bus.dma_map_of_storage_device_4.15	4.93	lv1	0x226f98-0x227024	disasm	current	none	The function at 0x226EDC adds 1 to the count at +88 of the mapping and returns 0 for a length other than 0 that is not above the length of the mapping.
+lv1.device_bus.dma_map_of_storage_device_4.16	4.93	lv1	0x25820c-0x258270	disasm	current	none	The map method of storage device 3 keeps the two mappings in the first free entry of a table of 64, and returns -2 when no entry is free.
+lv1.device_bus.dma_map_of_storage_device_4.17	4.93	lv1	0x26da94-0x26dadc	disasm	current	none	The constructor of storage device 3 gets the doubleword at +3552 from the method at +224 of the device whose address the TOC slot at r2 - 19024 locates.
+lv1.device_bus.dma_map_of_storage_device_4.18	4.93	lv1	0x287abc-0x287ae8	disasm	current	none	The device whose address the TOC slot at r2 - 19024 locates is storage device 0.
+lv1.device_bus.dma_map_of_storage_device_4.19	4.93	lv1	0x2747e8-0x2747f0	disasm	current	none	The method at +224 of storage device 0 returns the doubleword at +16 of its object at +6560.
+lv1.device_bus.dma_map_of_storage_device_4.2	4.93	lv1	0x35e0a0-0x35e0a4	disasm	current	none	The entry at +168 of the method table of storage device 4, 0x35DFF8, holds the descriptor 0x335E50.
+lv1.device_bus.dma_map_of_storage_device_4.20	4.93	lv1	0x274b34-0x274b4c	disasm	current	none	lv1 gives the object at +6560 of storage device 0 the slot index 7.
+lv1.device_bus.dma_map_of_storage_device_4.21	4.93	lv1	0x277460-0x277478	disasm	current	none	The start of the object at +6560 of storage device 0 stores at its +16 the slot of the system bus object whose index is the word at +24.
+lv1.device_bus.dma_map_of_storage_device_4.22	4.93	lv1	0x3a9b10-0x3a9b30	disasm	current	none	lv1 gives the pool in slot 7 of the system bus object the word 12.
+lv1.device_bus.dma_map_of_storage_device_4.23	4.93	lv1	0x3a9848-0x3a9850	disasm	current	none	For the pool word 12, the pool base at +168 is 7 x 2^32.
+lv1.device_bus.dma_map_of_storage_device_4.24	4.93	lv1	0x22ce44-0x22ce58	disasm	current	none	For the pool word 12, the first range of the address allocator starts at 0x7_4000_0000, and the scale is 128.
+lv1.device_bus.dma_map_of_storage_device_4.25	4.93	lv1	0x22cc58-0x22cc60	disasm	current	none	For the pool word 11, the range of the address allocator of lv1's own regions is 0x2000_0000 bytes at 0x3_2000_0000.
+lv1.device_bus.dma_map_of_storage_device_4.26	4.93	lv1	0x353480-0x353487	disasm	current	none	The constructor of the pools gives each device of the system bus object the method table 0x35C878.
+lv1.device_bus.dma_map_of_storage_device_4.27	none	none	none	capture	current	none	On the reference console after boot, 0x34 is the only held I/O segment from 0x34 to 0x37, the segments of `STORAGE_DMA_ALLOCATOR`.
+lv1.device_bus.dma_map_of_storage_device_4.3	4.93	lv1	0x335e50-0x335e54	disasm	current	none	The descriptor 0x335E50 names the map method at 0x25E090.
+lv1.device_bus.dma_map_of_storage_device_4.4	4.93	lv1	0x35e0c0-0x35e0c4	disasm	current	none	The entry at +200 of the method table of storage device 4 holds the descriptor 0x338658.
+lv1.device_bus.dma_map_of_storage_device_4.5	4.93	lv1	0x25345c-0x2534a4	disasm	current	none	The method of the descriptor 0x338658, which is the entry at +200 of storage devices 3 and 4, finds the region in the list of the device that the entry at +224 returns.
+lv1.device_bus.dma_map_of_storage_device_4.6	4.93	lv1	0x25d640-0x25d668	disasm	current	none	The entry at +224 of storage device 4 returns the device that the entry at +224 of the disk returns, which is the bus 1 device of the disk controller.
+lv1.device_bus.dma_map_of_storage_device_4.7	4.93	lv1	0x25e0bc-0x25e0f4	disasm	current	none	The map method of storage device 4 calls the DMA map function of a device at 0x227218 for the device at +3552, the disk, and returns a nonzero status.
+lv1.device_bus.dma_map_of_storage_device_4.8	4.93	lv1	0x25e0a4	disasm	current	none	The map method of storage device 4 gives the disk a mark of its own, so a check that fails below storage device 4 marks no register of the call.
+lv1.device_bus.dma_map_of_storage_device_4.9	4.93	lv1	0x25e128-0x25e21c	disasm	current	none	The map method of storage device 4 keeps the mapping in the first free entry of a table of 64, and undoes the map and returns -2 when no entry is free.
 lv1.device_bus.dma_mapping_function.1	4.93	lv1	0x225e78-0x225eb4	disasm	current	none	The function fills the mapping with the partition, the offset of the bus address in the region, the logical partition address and the length. It does not keep the flags.
 lv1.device_bus.dma_mapping_function.2	4.93	lv1	0x225eb8-0x225f50	disasm	current	none	The function links the mapping into the region's list at +72.
 lv1.device_bus.dma_mapping_function.3	4.93	lv1	0x225eb8-0x225f10	disasm	current	none	The function keeps each region's list sorted by the offset at +16, highest first.
@@ -1863,7 +1890,16 @@ lv1.device_bus.iopte_writes_of_a_dma_map.11	4.93	lv1	0x2d819c-0x2d81ac	disasm	cu
 lv1.device_bus.iopte_writes_of_a_dma_map.12	4.93	lv1	0x2d62a0-0x2d62c4	disasm	current	none	The entry's write function checks the logical partition address against the entry's page, and the offset in the segment against the entry's bound.
 lv1.device_bus.iopte_writes_of_a_dma_map.13	4.93	lv1	0x2d62c8-0x2d62d4	disasm	current	none	When flag bit 0 or 1 is set, the entry's write function finds the region of the partition that holds the logical partition address.
 lv1.device_bus.iopte_writes_of_a_dma_map.14	4.93	lv1	0x2d822c-0x2d82ec	disasm	current	none	A failed step gives a status other than 0, and the entry at +136 then returns -17.
+lv1.device_bus.iopte_writes_of_a_dma_map.15	4.93	lv1	0x2d7f68-0x2d7f78	disasm	current	none	For the mode 0, the write function goes to the segment step and does not check the owner of the I/O id.
+lv1.device_bus.iopte_writes_of_a_dma_map.16	4.93	lv1	0x2d98c8-0x2d98f4	disasm	current	none	The constructor of a segment object stores the partition object at +56, the size at +72 and the page shift at +88.
+lv1.device_bus.iopte_writes_of_a_dma_map.17	4.93	lv1	0x2d9eb8-0x2d9ee0	disasm	current	none	The segment claim of the address allocator gives the segment the object of the calling partition, the stride of the new range as its size and the page shift of the region.
+lv1.device_bus.iopte_writes_of_a_dma_map.18	4.93	lv1	0x2da0c8-0x2da0ec	disasm	current	none	The segment claim stores the segment object in the entry of the segment table that the write function reads.
+lv1.device_bus.iopte_writes_of_a_dma_map.19	4.93	lv1	0x2d9940-0x2d9944	disasm	current	none	The constructor of a segment object clears the byte at +432, which marks a segment that is in release.
 lv1.device_bus.iopte_writes_of_a_dma_map.2	4.93	lv1	0x227188-0x22718c	disasm	current	none	The call gives the IOMMU number 0 and the mode 0.
+lv1.device_bus.iopte_writes_of_a_dma_map.20	4.93	lv1	0x22ddfc-0x22de08	disasm	current	none	The constructor of a pool takes the I/O id at +120 of the device from the function at 0x2D7D54, except for index 6, which gets 0, and for the pool word 16.
+lv1.device_bus.iopte_writes_of_a_dma_map.21	4.93	lv1	0x2d79f4-0x2d7a14	disasm	current	none	The function at 0x2D7D54 gives the first free I/O id.
+lv1.device_bus.iopte_writes_of_a_dma_map.22	4.93	lv1	0x2d91e4-0x2d92b0	disasm	current	none	The setup of the I/O address space takes the I/O ids 0 and 1 before lv1 gives an I/O id to a device.
+lv1.device_bus.iopte_writes_of_a_dma_map.23	4.93	lv1	0x3a9914-0x3a9b30	disasm	current	none	lv1 makes the pools of slots 0 to 4 of the system bus object one after another, then at most two pools of slots 5 and 6, and then the pool of slot 7.
 lv1.device_bus.iopte_writes_of_a_dma_map.3	4.93	lv1	0x227174-0x2271ac	disasm	current	none	The call gives the I/O address and the logical partition address of the page, and the caller's flags.
 lv1.device_bus.iopte_writes_of_a_dma_map.4	4.93	lv1	0x227c58	disasm	current	none	The call gives the device's doubleword at +120 as the I/O id.
 lv1.device_bus.iopte_writes_of_a_dma_map.5	4.93	lv1	0x2d7e9c-0x2d7ee8	disasm	current	none	The write function first compares the IOMMU number with a word of lv1's IOMMU state that the TOC slot at r2 - 8480 points to.
@@ -2083,6 +2119,10 @@ lv1.device_bus.put_iopte.1	4.93	lv1	0x2c89cc	disasm	current	none	Hypercall 15 re
 lv1.device_bus.put_iopte.2	4.93	lv1	0x346c20	disasm	current	none	The descriptor of hypercall 15 names the worker.
 lv1.device_bus.put_iopte.3	4.93	lv1	0x2d833c-0x2d8354	disasm	current	none	The worker gives the caller's r3 to r7 and the I/O id check flag 1 to the IOPTE write function.
 lv1.device_bus.put_iopte.4	4.93	lv1	0x2d835c	disasm	current	none	The worker stores the function's r3 as the caller's r3.
+lv1.device_bus.real_mode_region_pages.1	4.93	lv1	0x2dea84-0x2dea94	disasm	current	none	The constructor of an allocated memory region gives the region function an r8 other than 0 when a flag of its caller is set, and the region function then puts the region at address 0.
+lv1.device_bus.real_mode_region_pages.2	4.93	lv1	0x2dadb4-0x2dadd8	disasm	current	none	One other caller gives the region function an r8 other than 0, for a region of 2^42 bytes.
+lv1.device_bus.real_mode_region_pages.3	4.93	lv1	0x229e74-0x229e78	disasm	current	none	Each of the other five callers of the region function gives it 0 in r8.
+lv1.device_bus.real_mode_region_pages.4	none	none	none	capture	current	none	On the reference console, a DMA region with pages of 1 MB holds a mapping of the 1 MB at the logical partition address 0x800000, which is in the real mode region.
 lv1.device_bus.release_io_segment.1	4.93	lv1	0x346c80	disasm	current	none	Hypercall 117 reaches the memory call thunk of hypercall 116, and its descriptor names the worker.
 lv1.device_bus.release_io_segment.2	4.93	lv1	0x2d890c	disasm	current	none	The worker passes r3 as the I/O address space and r4 as the bus address to the release function, with the owner check on.
 lv1.device_bus.release_io_segment.3	4.93	lv1	0x2d9020	disasm	current	none	The worker stores the function's r3 as the caller's r3.

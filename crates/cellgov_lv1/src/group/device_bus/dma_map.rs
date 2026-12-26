@@ -2,22 +2,24 @@
 //! partition at bus addresses of a DMA region of a device.
 //!
 //! The handler answers the call for devices 0, 1 and 2 of bus 1; see
-//! [`cellgov_ps3_abi::lv1::device_bus`]. The state holds each mapping
-//! that lv1 made for the partition.
+//! [`cellgov_ps3_abi::lv1::device_bus`]. [`super::storage_dma_map`]
+//! answers it for bus 4. The state holds each mapping that lv1 made for
+//! the partition.
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_mem::{DmaWindow, DmaWindowChange};
 use cellgov_ps3_abi::lv1::call::MAP_DEVICE_DMA_REGION;
 use cellgov_ps3_abi::lv1::device_bus::{
-    dma_map_alignment_r3, dma_map_handler, dma_map_range_free, is_game_os_dma_mapping,
-    lv1_dma_region, DMA_MAP_BUSY_R3, DMA_MAP_BUS_RANGE_R3, DMA_MAP_DEVICES, DMA_MAP_FLAGS_MASK,
-    DMA_MAP_FLAGS_R3, DMA_MAP_LENGTH_R3, DMA_MAP_NOT_OPEN_R3, DMA_MAP_NO_BUS_R3,
-    DMA_MAP_NO_REGION_R3, OPEN_DEVICE_BUS_MAX,
+    dma_map_alignment_r3, dma_map_handler, dma_map_range_free, lv1_dma_region, DMA_MAP_BUSY_R3,
+    DMA_MAP_BUS_RANGE_R3, DMA_MAP_DEVICES, DMA_MAP_FLAGS_MASK, DMA_MAP_FLAGS_R3, DMA_MAP_IOPTE_R3,
+    DMA_MAP_LENGTH_R3, DMA_MAP_NOT_OPEN_R3, DMA_MAP_NO_BUS_R3, DMA_MAP_NO_REGION_R3,
+    GAME_OS_DMA_MAP_FLAGS, OPEN_DEVICE_BUS_MAX, REAL_MODE_IO_PAGE_SHIFT_MAX, STORAGE_BUS,
 };
 use cellgov_ps3_abi::lv1::network::{STATUS_INDICATOR_BUS, STATUS_INDICATOR_DEVICE};
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::{DeviceBusChange, DeviceBusState, OpenDevice};
+use super::storage_dma_map::map_storage_region;
+use super::{DeviceBusChange, DeviceBusState, DmaRegion, OpenDevice};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::group::memory::page_table::PAGE_TABLE_STORAGE_BASE;
@@ -81,9 +83,9 @@ impl LaneValue for DmaMapping {
 const UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("a map_device_dma_region at a firmware whose lv1 handler is not read");
 
-/// The call for bus 2, 3 or 4.
+/// The call for bus 2 or 3.
 const OTHER_BUS: UnmodelledError =
-    UnmodelledError::new("a map_device_dma_region for bus 2, 3 or 4, whose lv1 path is not read");
+    UnmodelledError::new("a map_device_dma_region for bus 2 or 3, whose lv1 path is not read");
 
 /// The call for a device of bus 1 other than devices 0, 1 and 2.
 const OTHER_DEVICE: UnmodelledError = UnmodelledError::new(
@@ -97,81 +99,89 @@ const LV1_REGION: UnmodelledError = UnmodelledError::new(
      capture gives",
 );
 
-/// A call whose memory is outside the partition memory that CellGov
-/// holds.
+/// A call whose memory is not all in one region of the partition memory
+/// that CellGov holds.
 const OUTSIDE_MEMORY: UnmodelledError = UnmodelledError::new(
-    "a map_device_dma_region whose memory is outside the partition memory that CellGov holds, \
-     whose lv1 IOPTE path is not read",
+    "a map_device_dma_region whose memory is not all in the real mode region or all in one \
+     allocated region, so CellGov has no one real address for its DMA window",
 );
 
-/// A call that passes lv1's checks and that no console capture shows lv1
-/// completed.
-const UNCAPTURED_MAP: UnmodelledError = UnmodelledError::new(
-    "a map_device_dma_region for device 0, 1 or 2 of bus 1 that no console capture shows, \
-     whose lv1 IOPTE writes read IOMMU state that no lv1 read or console capture gives",
+/// A call whose flags differ from those of the kernel's calls.
+const OTHER_FLAGS: UnmodelledError = UnmodelledError::new(
+    "a map_device_dma_region whose IOPTE flags are not 0xE000000000000000, whose access rights a \
+     DMA window does not hold",
 );
 
-/// A captured call whose memory CellGov holds no storage for, so the
-/// device's DMA window has no real address.
+/// A call that maps the real mode region with an I/O page above 1 MB.
+const REAL_MODE_PAGE_SIZE: UnmodelledError = UnmodelledError::new(
+    "a map_device_dma_region of the real mode region with an I/O page above 1 MB, which lv1 \
+     refuses when the region's pages are smaller, and no read gives their size",
+);
+
+/// A call whose memory CellGov holds no storage for, so the device's DMA
+/// window has no real address.
 const NO_STORAGE: UnmodelledError = UnmodelledError::new(
     "a map_device_dma_region whose memory CellGov holds no storage for, so its DMA window has \
      no real address",
 );
 
-/// The region that holds the bus address of a call.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct HeldRegion {
-    /// The region's bus address.
-    address: u64,
-    /// The region's size in bytes.
-    size: u64,
-    /// The region's page shift.
-    page_shift: u64,
-    /// Whether the region is lv1's own region rather than one that the
-    /// partition allocated.
-    lv1: bool,
-}
-
 /// lv1's own r3 with r4 to r10 cleared.
-fn lv1_answer(r3: u64) -> HypercallDisposition {
+pub(super) fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// The region of `device` that holds `bus_address`, or `None` when no
-/// region holds it.
-///
-/// The device's list holds lv1's own regions of the device and the
-/// regions that the partition allocated, as the captures show.
-fn held_region(
-    firmware: &str,
-    state: &DeviceBusState,
-    device: OpenDevice,
-    bus_address: u64,
-) -> Option<HeldRegion> {
-    let partition = state
-        .regions_of(device)
-        .find(|region| region.address <= bus_address && bus_address - region.address < region.size);
-    if let Some(region) = partition {
-        return Some(HeldRegion {
-            address: region.address,
-            size: region.size,
-            page_shift: region.page_shift,
-            lv1: false,
-        });
-    }
-    lv1_dma_region(firmware, device.bus, device.device, bus_address).map(|region| HeldRegion {
-        address: region.address,
-        size: region.size,
-        page_shift: region.page_shift,
-        lv1: true,
-    })
+/// Whether I/O pages of one size can map a range of partition memory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum IoPageFit {
+    /// Each check passes.
+    Fits,
+    /// The allocated region that holds the first byte has smaller pages, so
+    /// lv1 refuses the call.
+    AboveRegionPage,
+    /// The range is not all in one region of partition memory.
+    OutsideMemory,
+    /// The range is in the real mode region and the I/O page is above
+    /// [`REAL_MODE_IO_PAGE_SHIFT_MAX`].
+    AboveRealModeMax,
 }
 
-/// Whether the `length` bytes at `lpar_address` are in partition memory.
+/// Checks I/O pages of 2^`page_shift` bytes against the `length` bytes at
+/// `lpar_address`.
+///
+/// The checks run in this order:
+/// 1. the page size of the allocated region;
+/// 2. the memory;
+/// 3. the real mode maximum.
+pub(super) fn io_page_fit(
+    firmware: &str,
+    memory: &MemoryState,
+    lpar_address: u64,
+    length: u64,
+    page_shift: u64,
+) -> IoPageFit {
+    let allocated = memory.regions().iter().find(|region| {
+        lpar_address
+            .checked_sub(region.lpar_address)
+            .is_some_and(|offset| offset < region.size)
+    });
+    if allocated.is_some_and(|region| page_shift > u64::from(region.page_size_exp)) {
+        return IoPageFit::AboveRegionPage;
+    }
+    if !in_partition_memory(firmware, memory, lpar_address, length) {
+        return IoPageFit::OutsideMemory;
+    }
+    if allocated.is_none() && page_shift > REAL_MODE_IO_PAGE_SHIFT_MAX {
+        return IoPageFit::AboveRealModeMax;
+    }
+    IoPageFit::Fits
+}
+
+/// Whether the `length` bytes at `lpar_address` are all in one region of
+/// partition memory.
 ///
 /// The partition memory that CellGov holds is the real mode region at
 /// base 0 and each region that `allocate_memory` created.
-pub(super) fn in_partition_memory(
+fn in_partition_memory(
     firmware: &str,
     memory: &MemoryState,
     lpar_address: u64,
@@ -223,17 +233,20 @@ fn real_of(firmware: &str, memory: &MemoryState, lpar_address: u64, length: u64)
 ///
 /// r4 names the device, r3 names its bus, and r8 holds the IOPTE flags. Each device has its own DMA mappings. A successful answer carries the mapping and a DMA window at the memory's real address (see [`real_of`]).
 ///
+/// For bus 4, see [`map_storage_region`].
+///
 /// The model assumes that lv1's region list for the device holds only lv1's captured regions and
-/// the partition's regions. It also assumes that lv1's IOPTE writes and its allocation of the
-/// mapping object succeed.
+/// the partition's regions. It also assumes that lv1's allocations of the mapping object and of
+/// its IOPTE objects succeed.
 ///
 /// The call is a refusal if:
 /// - no image read shows the handler for `firmware`;
-/// - r3 names bus 2, 3 or 4;
+/// - r3 names bus 2 or 3;
 /// - r4 names a device of bus 1 other than devices 0, 1 and 2;
 /// - r6 names lv1's own region and the length passes its check;
-/// - the logical partition range is outside known memory;
-/// - [`is_game_os_dma_mapping`] does not recognize the call;
+/// - r8 differs from [`GAME_OS_DMA_MAP_FLAGS`];
+/// - the logical partition range is not all in one region of partition memory;
+/// - the range is in the real mode region and the DMA region has pages above 1 MB;
 /// - CellGov has no storage for the range.
 ///
 /// Facts: `hcall:map_device_dma_region`, `topic:lv1.device_bus.dma_map_function`,
@@ -249,10 +262,9 @@ pub(crate) fn map_region(
     let Some(firmware) = firmware.filter(|fw| dma_map_handler(fw).is_some()) else {
         return UNREAD_FIRMWARE.refusal(request);
     };
-    let (bus, device, lpar_address, bus_address, length, flags) = (
+    let (bus, device, bus_address, length, flags) = (
         request.r(3),
         request.r(4),
-        request.r(5),
         request.r(6),
         request.r(7),
         request.r(8),
@@ -266,6 +278,9 @@ pub(crate) fn map_region(
     if bus == 0 {
         return lv1_answer(DMA_MAP_NO_BUS_R3);
     }
+    if bus == STORAGE_BUS {
+        return map_storage_region(request, firmware, state, memory);
+    }
     if bus != NETWORK_DEVICE.bus {
         return OTHER_BUS.refusal(request);
     }
@@ -276,41 +291,99 @@ pub(crate) fn map_region(
     if !state.is_open(open_device) {
         return lv1_answer(DMA_MAP_NOT_OPEN_R3);
     }
-    let Some(region) = held_region(firmware, state, open_device, bus_address) else {
+    if let Some(region) = partition_region(state, open_device, bus_address) {
+        if let Some(r3) = mapping_check_r3(request, state, &region) {
+            return lv1_answer(r3);
+        }
+        return map_memory(request, firmware, memory, &region);
+    }
+    let Some(own) = lv1_dma_region(firmware, bus, device, bus_address) else {
         return lv1_answer(DMA_MAP_NO_REGION_R3);
     };
-    if length == 0 || length > region.size {
+    if length == 0 || length > own.size {
         return lv1_answer(DMA_MAP_LENGTH_R3);
     }
-    if region.lv1 {
-        return LV1_REGION.refusal(request);
+    LV1_REGION.refusal(request)
+}
+
+/// The partition's region of `device` that holds `bus_address`.
+pub(super) fn partition_region(
+    state: &DeviceBusState,
+    device: OpenDevice,
+    bus_address: u64,
+) -> Option<DmaRegion> {
+    state
+        .regions_of(device)
+        .find(|region| region.address <= bus_address && bus_address - region.address < region.size)
+}
+
+/// The r3 of the first check that the call fails in the partition's
+/// region `region`, or `None` when the call passes them.
+///
+/// The checks run in this order:
+/// 1. the length;
+/// 2. the range;
+/// 3. the pages.
+///
+/// Facts: `topic:lv1.device_bus.device_s_dma_map_function`.
+pub(super) fn mapping_check_r3(
+    request: &HypercallRequest,
+    state: &DeviceBusState,
+    region: &DmaRegion,
+) -> Option<u64> {
+    let (lpar_address, bus_address, length) = (request.r(5), request.r(6), request.r(7));
+    if length == 0 || length > region.size {
+        return Some(DMA_MAP_LENGTH_R3);
     }
+    let device = OpenDevice {
+        bus: region.bus,
+        device: region.device,
+    };
     let mappings = state
-        .mappings_of(open_device)
+        .mappings_of(device)
         .filter(|mapping| {
             mapping.bus_address >= region.address
                 && mapping.bus_address - region.address < region.size
         })
         .map(|mapping| (mapping.bus_address - region.address, mapping.length));
     if !dma_map_range_free(region.address, region.size, mappings, bus_address, length) {
-        return lv1_answer(DMA_MAP_BUSY_R3);
+        return Some(DMA_MAP_BUSY_R3);
     }
-    if let Some(r3) = dma_map_alignment_r3(bus_address, lpar_address, length, region.page_shift) {
-        return lv1_answer(r3);
+    dma_map_alignment_r3(bus_address, lpar_address, length, region.page_shift)
+}
+
+/// Maps the memory of a call that passed [`mapping_check_r3`] in
+/// `region`.
+///
+/// Each IOPTE write succeeds when the memory's region has pages of at
+/// least the size of an I/O page.
+///
+/// Facts: `topic:lv1.device_bus.iopte_writes_of_a_dma_map`,
+/// `topic:lv1.device_bus.iopte_segment_write_function`,
+/// `topic:lv1.device_bus.real_mode_region_pages`,
+/// `lv1.memory.allocated_memory_region.8`.
+pub(super) fn map_memory(
+    request: &HypercallRequest,
+    firmware: &str,
+    memory: &MemoryState,
+    region: &DmaRegion,
+) -> HypercallDisposition {
+    let (bus, device, lpar_address, bus_address, length, flags) = (
+        request.r(3),
+        request.r(4),
+        request.r(5),
+        request.r(6),
+        request.r(7),
+        request.r(8),
+    );
+    if flags != GAME_OS_DMA_MAP_FLAGS {
+        return OTHER_FLAGS.refusal(request);
     }
-    if !in_partition_memory(firmware, memory, lpar_address, length) {
-        return OUTSIDE_MEMORY.refusal(request);
-    }
-    if !is_game_os_dma_mapping(
-        firmware,
-        bus,
-        device,
-        bus_address,
-        lpar_address,
-        length,
-        flags,
-    ) {
-        return UNCAPTURED_MAP.refusal(request);
+    match io_page_fit(firmware, memory, lpar_address, length, region.page_shift) {
+        IoPageFit::Fits => {}
+        IoPageFit::AboveRegionPage => return lv1_answer(DMA_MAP_IOPTE_R3),
+        IoPageFit::OutsideMemory => return OUTSIDE_MEMORY.refusal(request),
+        IoPageFit::AboveRealModeMax => return REAL_MODE_PAGE_SIZE.refusal(request),
     }
     let Some(real) = real_of(firmware, memory, lpar_address, length) else {
         return NO_STORAGE.refusal(request);
@@ -369,10 +442,6 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/dma_map_slot_devices_tests.rs"]
 mod slot_devices_tests;
-
-#[cfg(test)]
-#[path = "tests/dma_map_uncaptured_tests.rs"]
-mod uncaptured_tests;
 
 #[cfg(test)]
 #[path = "tests/dma_map_envelope_tests.rs"]

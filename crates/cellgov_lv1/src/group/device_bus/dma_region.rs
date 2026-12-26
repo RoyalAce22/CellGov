@@ -129,7 +129,7 @@ pub(super) fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// The model assumes that, until lv1 frees a region of the device, lv1 gives the captured addresses in
 /// the captured order. It also assumes that lv1's allocation of its region object succeeds.
 ///
-/// The model refuses other devices and firmware with no known handler or allocator. For devices 1 and 2, the model refuses the call when all six slots are in use.
+/// For bus 1, the model refuses a device other than devices 0, 1 and 2. It also refuses firmware with no known handler or allocator. For devices 1 and 2, the model refuses the call when all six slots are in use.
 ///
 /// Facts: `hcall:allocate_device_dma_region`, `topic:lv1.device_bus.dma_region_allocate_path`,
 /// `topic:lv1.device_bus.dma_region_pool`,

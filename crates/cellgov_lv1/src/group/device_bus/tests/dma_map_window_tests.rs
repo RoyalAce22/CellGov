@@ -67,25 +67,6 @@ fn a_page_in_an_allocated_region_with_no_storage_is_the_no_storage_refusal() {
 }
 
 #[test]
-fn an_uncaptured_page_in_a_region_with_no_storage_is_the_uncaptured_refusal() {
-    let captured = device_1_page(0xC008_0000);
-    let moved = DmaMapping {
-        lpar_address: PAGE_MEMORY.lpar_address + 0x8_0000,
-        ..captured
-    };
-    let mut memory = MemoryState::default();
-    memory.create(MemoryRegion {
-        size: ALLOCATED_STORAGE_BYTES + 0x10_0000,
-        ..PAGE_MEMORY
-    });
-    let request = call(moved);
-    assert_eq!(
-        map_region(&request, Some("4.93"), &slot_devices_allocated(), &memory),
-        UNCAPTURED_MAP.refusal(&request)
-    );
-}
-
-#[test]
 fn a_range_in_the_real_mode_region_has_its_own_address_as_real_address_up_to_the_region_end() {
     let rm_size = real_mode_size("4.93").expect("the 4.93 real mode size");
     let memory = MemoryState::default();

@@ -277,6 +277,7 @@ topic:lv1.device_bus.dma_bus_address	The DMA bus address
 topic:lv1.device_bus.dma_free_step_of_the_close_entry	The DMA free step of the close entry
 topic:lv1.device_bus.dma_map_function	The DMA map function
 topic:lv1.device_bus.dma_map_of_devices_1_and_2_of_bus_1	The DMA map of devices 1 and 2 of bus 1
+topic:lv1.device_bus.dma_map_of_storage_device_4	The path of map_device_dma_region for device 4 of the storage bus.
 topic:lv1.device_bus.dma_mapping_function	The DMA mapping function
 topic:lv1.device_bus.dma_mapping_lookup_at_208	The DMA mapping lookup at +208
 topic:lv1.device_bus.dma_region_allocate_function_of_a_device	The DMA region allocate function of a device
@@ -322,6 +323,7 @@ topic:lv1.device_bus.open_of_bus_1_device_2	The open of bus 1 device 2
 topic:lv1.device_bus.order_of_the_dma_regions	The order of the DMA regions
 topic:lv1.device_bus.owner_s_event_3	The owner's event 3
 topic:lv1.device_bus.page_size_check_of_an_mmio_page	The page size check of an MMIO page
+topic:lv1.device_bus.real_mode_region_pages	The largest I/O page that lv1 maps in the real mode region.
 topic:lv1.device_bus.segment_give_back_of_the_close_entry	The segment give-back of the close entry
 topic:lv1.device_bus.segment_owner	The segment owner
 topic:lv1.device_bus.storage_bus_lookup	The storage bus lookup

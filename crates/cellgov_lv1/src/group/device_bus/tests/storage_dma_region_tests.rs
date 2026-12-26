@@ -19,9 +19,12 @@ const KERNEL_OPEN_R5: u64 = 0x8000_0000_0000_0000;
 const KERNEL_SHAPE: (u64, u64) = (0x1_0000, 16);
 
 /// The bus address of the first segment of the disk controller's range
-/// for the partition: 0x3_4000_0000 less the pool base 0x3_0000_0000, plus
-/// 0x8000_0000 [OFW-4.93 lv1 a:0x22CE2C-0x22CE40]
+/// for the partition [OFW-4.93 lv1 a:0x22CE2C-0x22CE40]
 /// [OFW-4.93 lv1 a:0x22D6B8-0x22D6F0].
+///
+/// Facts: `lv1.device_bus.dma_region_of_storage_device_4.21`,
+/// `lv1.device_bus.dma_region_of_storage_device_4.22`,
+/// `lv1.device_bus.dma_region_pool.12`.
 const FIRST_ADDRESS: u64 = 0xC000_0000;
 
 fn request(device: u64, (size, page_shift): (u64, u64), flags: u64) -> HypercallRequest {
@@ -112,11 +115,11 @@ fn a_first_region_of_device_4_gets_the_first_segment_beside_regions_of_bus_1() {
 
 #[test]
 fn each_failed_check_of_a_bus_4_call_gets_its_status_and_no_change() {
-    // The checks run in this order: the lookup
-    // [OFW-4.93 lv1 a:0x2364E8-0x236508], the open slot
-    // [OFW-4.93 lv1 a:0x23650C-0x236538], the flags
-    // [OFW-4.93 lv1 a:0x237008-0x237024], then the size and the page shift
-    // [OFW-4.93 lv1 a:0x226848-0x22688C].
+    // The checks run in this order:
+    // 1. the lookup [OFW-4.93 lv1 a:0x2364E8-0x236508];
+    // 2. the open slot [OFW-4.93 lv1 a:0x23650C-0x236538];
+    // 3. the flags [OFW-4.93 lv1 a:0x237008-0x237024];
+    // 4. the size and the page shift [OFW-4.93 lv1 a:0x226848-0x22688C].
     let (none, open) = (DeviceBusState::default(), opened(DMA_STORAGE_DEVICE));
     let of_4 = |shape, flags| request(DMA_STORAGE_DEVICE, shape, flags);
     let cases = [

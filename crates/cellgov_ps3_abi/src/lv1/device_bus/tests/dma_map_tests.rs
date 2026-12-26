@@ -1,5 +1,7 @@
 use super::*;
+use crate::lv1::partition::LPAR_ID_GAME_OS;
 use crate::lv1::r3_marks::high_word_marked;
+use crate::lv1::repository::{field, first_field, lookup, RepositoryKey};
 use crate::lv1::status::{LV1_BUSY, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 
 /// [OFW-4.93 lv1 a:0x306904-0x306910] `li 1; sldi 32; oris 0xffff; ori 0xffef`;
@@ -86,6 +88,37 @@ fn the_range_check_refuses_a_range_past_the_region_or_over_a_mapping() {
             "0x{bus:X} 0x{length:X} {mappings:?}"
         );
     }
+}
+
+#[test]
+fn the_real_mode_io_page_is_the_largest_that_a_captured_real_mode_mapping_has() {
+    // The 4.93 node `bi.pu.1.rm_size` gives the size of the real mode region,
+    // which starts at the logical partition address 0.
+    let rm_size = lookup(
+        &RepositoryKey {
+            lpar: LPAR_ID_GAME_OS,
+            n1: first_field(b"bi", 0),
+            n2: field(b"pu", 0),
+            n3: 1,
+            n4: field(b"rm_size", 0),
+        },
+        "4.93",
+    )
+    .expect("the 4.93 real mode size")
+    .v1;
+    let largest = GAME_OS_DMA_MAPPINGS
+        .iter()
+        .filter(|mapping| mapping.lpar_address < rm_size)
+        .map(|mapping| {
+            let region = GAME_OS_DMA_REGIONS.iter().find(|region| {
+                (region.bus, region.device) == (mapping.bus, mapping.device)
+                    && region.address <= mapping.bus_address
+                    && mapping.bus_address - region.address < region.size
+            });
+            region.expect("the region of the mapping").page_shift
+        })
+        .max();
+    assert_eq!(largest, Some(REAL_MODE_IO_PAGE_SHIFT_MAX));
 }
 
 /// [OFW-4.93 lv1 a:0x22732C-0x227358] checks the bus address, the logical

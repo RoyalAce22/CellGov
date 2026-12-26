@@ -90,7 +90,8 @@ pub(crate) struct IrqState<'a> {
     /// The objects of the partition's object table, whose ids the outlet
     /// must not take.
     pub objects: ObjectTable<'a>,
-    /// The partition's memory regions, one of which holds the bitmap.
+    /// The regions that `allocate_memory` created, for a bitmap that is
+    /// outside the real mode region.
     pub memory: &'a MemoryState,
     /// The caller's real address space, which holds the bitmap.
     pub storage: &'a GuestMemory,

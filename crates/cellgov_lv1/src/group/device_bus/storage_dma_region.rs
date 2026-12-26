@@ -46,6 +46,8 @@ const NEXT_STORAGE_REGION: UnmodelledError = UnmodelledError::new(
 /// The model refuses these calls:
 /// - a call for the storage bus or for a device from 0 to 6 other than
 ///   device 4;
+/// - a call for device 4 at a firmware whose address allocator for the
+///   device is not read;
 /// - a call for device 4 while the partition holds a region of bus 4;
 /// - a call for a region of more than one I/O segment.
 ///
