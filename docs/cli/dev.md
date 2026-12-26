@@ -313,6 +313,7 @@ Boot one LV2 kernel from its entry and emit its repository reads.
 ```console
 $ cellgov dev repository-census ../cellgov-output/lv2_kernel-3.55.elf --fw 3.55 --pup-sha256 334e60a4ef5843a688c1c6aebf0951c3259429233c7a5aca5a24f0edad78a192
 $ cellgov dev repository-census ../cellgov-output/lv2_kernel-3.55.elf --fw 3.55 --pup-sha256 334e60a4ef5843a688c1c6aebf0951c3259429233c7a5aca5a24f0edad78a192 --output-dir ../repository-census --max-steps 200000
+$ cellgov dev repository-census vfs/firmware/4.93/core_os/lv2_kernel.self --fw 4.93 --pup-sha256 158471fd834f8ea8036136b6aab43cd86c7ba73d79ca30e0af3c0fe0001cf365 --output-dir ../repository-census --dev-flash vfs/firmware/4.93/dev_flash
 ```
 
 ```
@@ -327,6 +328,7 @@ Usage: cellgov dev repository-census [OPTIONS] --fw <VERSION> --pup-sha256 <SHA2
 | --- | --- | --- |
 | `--fw` | `VERSION` | Select the firmware version from `pup.tsv`. Required. |
 | `--pup-sha256` | `SHA256` | Use the source PUP's SHA-256 from `pup.tsv`. Required. |
+| `--dev-flash` | `DIR` | Serve the files of this installed `dev_flash` tree to the kernel. Without it, the boot stops at the first read of `/dev_flash`. |
 | `--output-dir` | `DIR` | Write the repository read table to this directory. Default `docs/reference/lv1`. |
 | `--max-steps` | `N` | Stop the boot after this many runtime steps. Default `1000000`. |
 
