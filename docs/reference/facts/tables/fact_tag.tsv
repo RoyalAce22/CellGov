@@ -8014,6 +8014,10 @@ lv1.interrupt.test_of_the_shadow_against_the_mask.2	topic:lv1.interrupt.test_of_
 lv1.interrupt.test_of_the_shadow_against_the_mask.3	image:lv1
 lv1.interrupt.test_of_the_shadow_against_the_mask.3	topic:lv1.interrupt
 lv1.interrupt.test_of_the_shadow_against_the_mask.3	topic:lv1.interrupt.test_of_the_shadow_against_the_mask
+lv1.interrupt.uart_bitmap_region_count	hcall:configure_virtual_uart_irq
+lv1.interrupt.uart_bitmap_region_count	image:lv1
+lv1.interrupt.uart_bitmap_region_count	topic:lv1.interrupt
+lv1.interrupt.uart_bitmap_region_count	topic:lv1.uart.configure_step
 lv1.interrupt.unbind_function.1	image:lv1
 lv1.interrupt.unbind_function.1	topic:lv1.interrupt
 lv1.interrupt.unbind_function.1	topic:lv1.interrupt.unbind_function

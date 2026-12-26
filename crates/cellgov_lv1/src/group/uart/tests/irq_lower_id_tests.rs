@@ -38,6 +38,7 @@ fn configure(r: &HypercallRequest, objects: ObjectTable<'_>) -> HypercallDisposi
         &IrqState {
             uart: &UartState::default(),
             objects,
+            memory: &MemoryState::default(),
             storage: &GuestMemory::new(0x0038_0000),
         },
     )

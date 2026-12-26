@@ -3235,6 +3235,7 @@ lv1.interrupt.storage_device_boot_port_ids	4.93	lv1	none	capture	current	none	Th
 lv1.interrupt.test_of_the_shadow_against_the_mask.1	4.93	lv1	0xfc4-0x1010	disasm	current	none	lv1's return tests the thread's status shadow against its mask.
 lv1.interrupt.test_of_the_shadow_against_the_mask.2	4.93	lv1	0x2c6930-0x2c695c	disasm	current	none	The pause step tests the thread's status shadow against its mask.
 lv1.interrupt.test_of_the_shadow_against_the_mask.3	4.93	lv1	0x2c6b40-0x2c6b70	disasm	current	none	The wake check tests the thread's status shadow against its mask.
+lv1.interrupt.uart_bitmap_region_count	4.93	lv1	0x2f1818-0x2f181c	disasm	current	none	The configure step of the virtual UART interrupt adds 1 to the count at +192 of the region that holds the bitmap.
 lv1.interrupt.unbind_function.1	4.93	lv1	0x2c005c-0x2c0070	disasm	current	none	The unbind function clears the interrupt's bit at +16 of the io irq table.
 lv1.interrupt.unbind_function.2	4.93	lv1	0x2c003c-0x2c0080	disasm	current	none	The unbind function clears the mask 0x00070000 in the word at +2072 + 4 x id of the table, and stores that word also at +0x8200 + 8 x id of the region that +8 of the table names.
 lv1.interrupt.unbind_function.3	4.93	lv1	0x2c0184-0x2c01a8	disasm	current	none	The unbind function then clears the table's entry at +40 + 24 x id through the function at 0x2BEF4C.

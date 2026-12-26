@@ -64,6 +64,7 @@ fn a_configuration_after_a_raised_port_bit_copies_the_bit_and_gives_the_outlet_a
     let state = IrqState {
         uart: &uart,
         objects: boot_table_before_uart(),
+        memory: &MemoryState::default(),
         storage: &storage,
     };
     assert_eq!(

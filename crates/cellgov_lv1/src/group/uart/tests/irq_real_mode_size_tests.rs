@@ -41,6 +41,7 @@ fn configure_from(
         &IrqState {
             uart: &UartState::default(),
             objects: boot_table_before_uart(),
+            memory: &MemoryState::default(),
             storage: &GuestMemory::new(0x2_0000),
         },
         real_mode_size,
@@ -62,6 +63,7 @@ fn a_real_mode_bitmap_gets_r3_0_with_the_repository_real_mode_size() {
             &IrqState {
                 uart: &UartState::default(),
                 objects: boot_table_before_uart(),
+                memory: &MemoryState::default(),
                 storage: &GuestMemory::new(0x2_0000),
             },
         ),

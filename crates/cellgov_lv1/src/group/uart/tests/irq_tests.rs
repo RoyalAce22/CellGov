@@ -1,3 +1,4 @@
+use super::allocated_region_tests::{storage as allocated_memory, OFFSET, REGION};
 use super::*;
 use crate::group::interrupt::bitmap::IrqStateBitmapKey;
 use crate::group::interrupt::event_port::EventReceivePortState;
@@ -117,6 +118,7 @@ fn configure_in(
         &IrqState {
             uart,
             objects,
+            memory: &MemoryState::default(),
             storage: &storage(),
         },
     )
@@ -261,13 +263,14 @@ fn a_bitmap_across_a_4_kb_page_is_a_refusal_not_lv1_s_page_r3() {
 }
 
 #[test]
-fn a_bitmap_outside_the_real_mode_region_is_a_refusal() {
+fn a_bitmap_in_no_region_that_the_hypervisor_holds_is_a_refusal() {
     let r = request((28 << 42) | 0x1000_0000);
     assert_eq!(
         fresh(&r),
         refused(
             &r,
-            "a virtual UART bitmap outside the partition's real mode region"
+            "a virtual UART bitmap in neither the partition's real mode region nor a region \
+             that allocate_memory created"
         )
     );
 }
@@ -312,6 +315,7 @@ fn a_call_at_a_firmware_whose_handler_is_not_read_is_a_refusal() {
             &IrqState {
                 uart: &UartState::default(),
                 objects: boot_table_before_uart(),
+                memory: &MemoryState::default(),
                 storage: &storage(),
             },
         );
@@ -321,23 +325,44 @@ fn a_call_at_a_firmware_whose_handler_is_not_read_is_a_refusal() {
 
 #[test]
 fn a_bitmap_with_no_storage_is_a_refusal() {
-    let r = request(KERNEL_BITMAP);
-    let answer = configure_irq(
-        &r,
-        Some("4.93"),
-        &IrqState {
-            uart: &UartState::default(),
-            objects: boot_table_before_uart(),
-            storage: &GuestMemory::new(0x0037_dc70),
-        },
-    );
-    assert_eq!(
-        answer,
-        refused(
+    // A region that starts at the address of `REGION` and is larger than
+    // the storage.
+    let unstored = MemoryRegion {
+        size: 0x1000_0000,
+        ..REGION
+    };
+    for (address, region, storage) in [
+        (KERNEL_BITMAP, None, GuestMemory::new(0x0037_dc70)),
+        (
+            unstored.lpar_address + OFFSET,
+            Some(unstored),
+            allocated_memory(),
+        ),
+    ] {
+        let mut memory = MemoryState::default();
+        if let Some(region) = region {
+            memory.create(region);
+        }
+        let r = request(address);
+        let answer = configure_irq(
             &r,
-            "a virtual UART bitmap that CellGov holds no storage for"
-        )
-    );
+            Some("4.93"),
+            &IrqState {
+                uart: &UartState::default(),
+                objects: boot_table_before_uart(),
+                memory: &memory,
+                storage: &storage,
+            },
+        );
+        assert_eq!(
+            answer,
+            refused(
+                &r,
+                "a virtual UART bitmap that CellGov holds no storage for"
+            ),
+            "{address:#x}"
+        );
+    }
 }
 
 #[test]
