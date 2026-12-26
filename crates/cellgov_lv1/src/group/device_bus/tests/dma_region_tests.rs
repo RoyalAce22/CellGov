@@ -269,7 +269,7 @@ fn a_first_region_of_more_than_a_segment_or_a_rounded_size_of_0_is_a_refusal() {
         ),
         (
             request(1, 0, (1 << 63) | 0x100_0000, 24, 0),
-            dma_pool::EMPTY_POOL_ZERO.what,
+            dma_pool::ROUNDED_SIZE_ZERO.what,
         ),
     ];
     assert_eq!(cases.len(), 2);

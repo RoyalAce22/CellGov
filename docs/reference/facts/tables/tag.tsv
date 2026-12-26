@@ -296,6 +296,7 @@ topic:lv1.device_bus.dma_region_entry_of_device_0	The DMA region entry of device
 topic:lv1.device_bus.dma_region_free_function_of_a_device	The DMA region free function of a device
 topic:lv1.device_bus.dma_region_free_method	The DMA region free method
 topic:lv1.device_bus.dma_region_free_path	The DMA region free path
+topic:lv1.device_bus.dma_region_of_rounded_size_0	The path of allocate_device_dma_region for a size that rounds to 0 at 64 bits.
 topic:lv1.device_bus.dma_region_of_storage_device_4	The path of allocate_device_dma_region for device 4 of the storage bus.
 topic:lv1.device_bus.dma_region_pool	The DMA region pool
 topic:lv1.device_bus.dma_region_pool_of_each_device	The DMA region pool of each device

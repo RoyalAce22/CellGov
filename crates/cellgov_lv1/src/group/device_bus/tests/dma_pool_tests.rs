@@ -141,7 +141,7 @@ const CASES: &[Case] = &[
             1,
             0x8000_0000_0001_0000,
             16,
-            Outcome::Refused(FREED_POOL_ZERO),
+            Outcome::Refused(ROUNDED_SIZE_ZERO),
         )],
     },
     Case {

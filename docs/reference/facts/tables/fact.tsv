@@ -1753,6 +1753,13 @@ lv1.device_bus.dma_region_free_path.6	4.93	lv1	0x236e94-0x236ea0	disasm	current	
 lv1.device_bus.dma_region_free_path.7	4.93	lv1	0x23d644	disasm	current	none	For device 1 or 2 of bus 1, the function calls the slot free function at 0x23D644 with the device's slot object.
 lv1.device_bus.dma_region_free_path.8	4.93	lv1	0x236f0c-0x236f24	disasm	current	none	The slot object of device 1 is entry 0 of the table that `allocate_device_dma_region` reads, and the slot object of device 2 is entry 1.
 lv1.device_bus.dma_region_free_path.9	4.93	lv1	0x22622c	disasm	current	none	For each other device, the function calls the device's free function at 0x22622C with the device, the partition, r5 and a mark.
+lv1.device_bus.dma_region_of_rounded_size_0.1	4.93	lv1	0x22d56c-0x22d57c	disasm	current	none	For a size above 2^63 that is not a power of two, the pool function doubles the top bit to 0 at 64 bits, and the 0 passes the size check.
+lv1.device_bus.dma_region_of_rounded_size_0.2	4.93	lv1	0x22ade8-0x22ae08	disasm	current	none	For a size of 0, the search takes the candidate of a block when a later entry starts at or after the candidate.
+lv1.device_bus.dma_region_of_rounded_size_0.3	4.93	lv1	0x22aff4-0x22affc	disasm	current	none	For a size of 0, the search takes the candidate after the last entry of a block when the candidate is not past the end of the block.
+lv1.device_bus.dma_region_of_rounded_size_0.4	4.93	lv1	0x22ae98-0x22aec0	disasm	current	none	For a size of 0, the search skips the overlap check against each entry of the block.
+lv1.device_bus.dma_region_of_rounded_size_0.5	4.93	lv1	0x22af14-0x22af48	disasm	current	none	The search adds an entry of size 0 after each entry with the same or a smaller offset.
+lv1.device_bus.dma_region_of_rounded_size_0.6	4.93	lv1	0x22a42c-0x22a4fc	disasm	current	none	For a size of 0 and an owner key other than 1, the method at +16 gives one segment and takes the page size as the size of the block before the scale.
+lv1.device_bus.dma_region_of_rounded_size_0.7	4.93	lv1	0x226bc8-0x226c88	disasm	current	none	The device's method at +152 gives the region object the size of the call, and not the rounded size.
 lv1.device_bus.dma_region_of_storage_device_4.1	4.93	lv1	0x237008-0x237014	disasm	current	none	For a bus other than 1, `allocate_device_dma_region` checks the flags and takes the path of device 0 of bus 1.
 lv1.device_bus.dma_region_of_storage_device_4.10	4.93	lv1	0x26dbec-0x26dc04	disasm	current	none	While the word at +3984 of the storage bus object is not 1, the port of a disk is 2 times the number of its controller plus its target.
 lv1.device_bus.dma_region_of_storage_device_4.11	4.93	lv1	0x287bc8-0x287bf4	disasm	current	none	Disk controller 0 has two targets, and disk controller 1 has one.

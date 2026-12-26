@@ -38,11 +38,21 @@ pub(crate) const FREED_POOL_FULL: UnmodelledError = UnmodelledError::new(
      failure answer is not read",
 );
 
-/// A call whose rounded size is 0 that the search answers.
-pub(crate) const FREED_POOL_ZERO: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region whose size lv1 rounds to 0 at 64 bits and whose address \
-     comes from lv1's search of the partition's blocks of the device, whose search for a \
-     region of size 0 is not read",
+/// A call whose rounded size is 0.
+///
+/// lv1 can give such a call an address, and its region object keeps the size
+/// of the call. That region can hold the bus addresses of other regions of
+/// the device. For an address that two regions hold, lv1's lookup takes the
+/// region that is first in the device's list. The state does not keep the
+/// order of that list.
+///
+/// Facts: `topic:lv1.device_bus.dma_region_of_rounded_size_0`,
+/// `topic:lv1.device_bus.dma_region_free_function_of_a_device`,
+/// `topic:lv1.device_bus.order_of_the_dma_regions`.
+pub(crate) const ROUNDED_SIZE_ZERO: UnmodelledError = UnmodelledError::new(
+    "an allocate_device_dma_region whose size lv1 rounds to 0 at 64 bits, whose region of more \
+     than 2^63 bytes can hold the addresses of other regions of the device, where lv1's lookup \
+     depends on an order of the regions that is not modelled",
 );
 
 /// A call of more than a segment while the partition holds no region of
@@ -50,14 +60,6 @@ pub(crate) const FREED_POOL_ZERO: UnmodelledError = UnmodelledError::new(
 pub(crate) const EMPTY_POOL_LARGE: UnmodelledError = UnmodelledError::new(
     "an allocate_device_dma_region of more than 256 MB for a device while the partition holds \
      no region of the device, whose block of more than one I/O segment is not modelled",
-);
-
-/// A call whose rounded size is 0 while the partition holds no region of
-/// the device.
-pub(crate) const EMPTY_POOL_ZERO: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region whose size lv1 rounds to 0 at 64 bits, for a device while \
-     the partition holds no region of the device, whose search for a region of size 0 is not \
-     read",
 );
 
 /// One block of the allocator, rebuilt from the partition's regions.
@@ -166,7 +168,7 @@ fn blocks(allocator: &DmaAllocator, held: &[DmaRegion]) -> Result<Vec<Block>, Un
 ///
 /// # Errors
 ///
-/// - `FREED_POOL_ZERO` if the rounded size is 0.
+/// - `ROUNDED_SIZE_ZERO` if the rounded size is 0.
 /// - `FREED_POOL_LARGE` if the rounded size is more than a segment.
 /// - `FREED_POOL` if the answer depends on a block size or a block order
 ///   that `held` does not give.
@@ -180,7 +182,7 @@ pub(crate) fn refill_address(
 ) -> Result<u64, UnmodelledError> {
     let rounded = dma_region_rounded_size(size);
     if rounded == 0 {
-        return Err(FREED_POOL_ZERO);
+        return Err(ROUNDED_SIZE_ZERO);
     }
     if dma_block_size(rounded, page_shift, allocator.block_scale).is_none() {
         return Err(FREED_POOL_LARGE);
@@ -218,7 +220,7 @@ pub(crate) fn refill_address(
 ///
 /// # Errors
 ///
-/// - `EMPTY_POOL_ZERO` if the rounded size is 0.
+/// - `ROUNDED_SIZE_ZERO` if the rounded size is 0.
 /// - `EMPTY_POOL_LARGE` if the rounded size is more than a segment.
 pub(crate) fn empty_pool_address(
     allocator: &DmaAllocator,
@@ -227,7 +229,7 @@ pub(crate) fn empty_pool_address(
 ) -> Result<u64, UnmodelledError> {
     let rounded = dma_region_rounded_size(size);
     if rounded == 0 {
-        return Err(EMPTY_POOL_ZERO);
+        return Err(ROUNDED_SIZE_ZERO);
     }
     if dma_block_size(rounded, page_shift, allocator.block_scale).is_none() {
         return Err(EMPTY_POOL_LARGE);
