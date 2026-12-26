@@ -7,6 +7,7 @@ use std::time::{Duration, SystemTime};
 use cellgov_install::manifest::sha256_of;
 use cellgov_lv1::{SectorSource, SectorSourceError};
 use cellgov_ps3_abi::format::fat::FAT16_MAX_CLUSTERS;
+use cellgov_ps3_abi::lv1::flash_region::DEV_FLASH2_REGION;
 use cellgov_ps3_abi::lv1::storage_device_read::{DEV_FLASH_REGION, FLASH_DEVICE_ID};
 use cellgov_ps3_abi::lv1::storage_registration::registration;
 
@@ -16,35 +17,61 @@ use super::FlashVolume;
 #[test]
 fn the_boot_sector_has_the_sizes_that_the_kernels_formatter_computes_for_the_region() {
     let flash = registration("4.93").unwrap().device(FLASH_DEVICE_ID);
-    let region = flash.unwrap().regions[DEV_FLASH_REGION as usize].size;
-    assert_eq!(region, REGION);
-    // [OFW-4.93 lv2_kernel a:0x80000000001D9680-0x80000000001D96A8]
-    let left = region - 1 - 32;
-    // [OFW-4.93 lv2_kernel a:0x80000000001D8AA0-0x80000000001D8AE8]
-    let fat_estimate = |per: u64| (left - (254 * per + 2)).div_ceil(256 * per + 2) + 1;
-    let clusters = |per: u64| (left - 2 * fat_estimate(per)) / per;
-    // [OFW-4.93 lv2_kernel a:0x80000000001D9850-0x80000000001D98B8]
-    let mut per_cluster = 1;
-    // [OFW-4.93 lv2_kernel a:0x80000000001756C0-0x80000000001756D0]
-    assert_eq!(FAT16_MAX_CLUSTERS, 0xFFF4);
-    while clusters(per_cluster) > u64::from(FAT16_MAX_CLUSTERS) {
-        per_cluster *= 2;
-    }
-    let clusters = clusters(per_cluster);
-    // [OFW-4.93 lv2_kernel a:0x80000000001DBDD0-0x80000000001DBDF4]
-    let fat = (2 * clusters).div_ceil(512);
-    // [OFW-4.93 lv2_kernel a:0x80000000001DBCD0-0x80000000001DBD10]
-    let total = 1 + 2 * fat + 32 + per_cluster * clusters;
-
+    let regions = flash.unwrap().regions;
+    // The region whose size the other tests of the volume take.
+    assert_eq!(regions[DEV_FLASH_REGION as usize].size, REGION);
     let root = tree([]);
-    let boot = sectors(&FlashVolume::of_tree(&root).unwrap(), 0, 1);
-    assert_eq!(u64::from(boot[13]), per_cluster);
-    assert_eq!(boot[22..24], (fat as u16).to_le_bytes());
-    assert_eq!(boot[32..36], (total as u32).to_le_bytes());
-    assert_eq!(
-        (per_cluster, clusters, fat, total),
-        (8, 51_081, 200, 409_081)
-    );
+    // The sectors per cluster, the clusters, the sectors per FAT and the total.
+    let rows = [
+        (
+            DEV_FLASH_REGION,
+            FlashVolume::of_tree(&root).unwrap(),
+            (8, 51_081, 200, 409_081),
+        ),
+        (
+            DEV_FLASH2_REGION,
+            FlashVolume::empty_dev_flash2(),
+            (1, 32_481, 127, 32_768),
+        ),
+    ];
+    for (region, volume, sizes) in rows {
+        // [OFW-4.93 lv2_kernel a:0x80000000001D9680-0x80000000001D96A8]
+        let left = regions[region as usize].size - 1 - 32;
+        // With fewer sectors, the formatter makes a FAT12 volume.
+        // [OFW-4.93 lv2_kernel a:0x80000000001D96A0-0x80000000001D96B8]
+        assert!(left >= 4085 + 2 * 16, "region {region}");
+        // [OFW-4.93 lv2_kernel a:0x80000000001D8AA0-0x80000000001D8AE8]
+        let fat_estimate = |per: u64| (left - (254 * per + 2)).div_ceil(256 * per + 2) + 1;
+        let clusters = |per: u64| (left - 2 * fat_estimate(per)) / per;
+        // [OFW-4.93 lv2_kernel a:0x80000000001D9850-0x80000000001D98B8]
+        let mut per_cluster = 1;
+        // [OFW-4.93 lv2_kernel a:0x80000000001756C0-0x80000000001756D0]
+        assert_eq!(FAT16_MAX_CLUSTERS, 0xFFF4);
+        while clusters(per_cluster) > u64::from(FAT16_MAX_CLUSTERS) {
+            per_cluster *= 2;
+        }
+        let clusters = clusters(per_cluster);
+        // [OFW-4.93 lv2_kernel a:0x80000000001DBDD0-0x80000000001DBDF4]
+        let fat = (2 * clusters).div_ceil(512);
+        // [OFW-4.93 lv2_kernel a:0x80000000001DBCD0-0x80000000001DBD10]
+        let total = 1 + 2 * fat + 32 + per_cluster * clusters;
+        assert_eq!(
+            (per_cluster, clusters, fat, total),
+            sizes,
+            "region {region}"
+        );
+
+        let boot = sectors(&volume, 0, 1);
+        assert_eq!(u64::from(boot[13]), per_cluster, "region {region}");
+        assert_eq!(boot[22..24], (fat as u16).to_le_bytes(), "region {region}");
+        // [OFW-4.93 lv2_kernel a:0x80000000001DBCEC-0x80000000001DBD90]
+        let (short, long) = match total {
+            0..=0xFFFF => (total as u16, 0),
+            _ => (0, total as u32),
+        };
+        assert_eq!(boot[19..21], short.to_le_bytes(), "region {region}");
+        assert_eq!(boot[32..36], long.to_le_bytes(), "region {region}");
+    }
 }
 
 /// The first `count` clusters of `volume` from cluster 2, each without the

@@ -10,40 +10,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use cellgov_ps3_abi::format::fat::{
-    long_name_entries, long_name_entry_count, BootSector, NameChange, ShortEntry, ShortName,
-    ATTRIBUTE_ARCHIVE, ATTRIBUTE_DIRECTORY, ATTRIBUTE_SYSTEM, CHAIN_END, ENTRY_BYTES,
-    FAT16_FIRST_BYTES, FAT16_MAX_CLUSTERS, FAT_COUNT, FIRST_CLUSTER, LONG_NAME_LIMIT,
-    RESERVED_SECTORS, ROOT_ENTRIES, SECTOR_BYTES,
+    long_name_entries, long_name_entry_count, NameChange, ShortEntry, ShortName, ATTRIBUTE_ARCHIVE,
+    ATTRIBUTE_DIRECTORY, ATTRIBUTE_SYSTEM, CHAIN_END, ENTRY_BYTES, FAT16_FIRST_BYTES, FAT_COUNT,
+    FIRST_CLUSTER, LONG_NAME_LIMIT, ROOT_ENTRIES,
 };
-use cellgov_ps3_abi::lv1::storage_device_read::DEV_FLASH_REGION_SECTORS;
 
+use super::geometry::{Geometry, ROOT_BYTES};
 use super::tree::{join, Node, NodeKind};
 use super::FlashVolumeError;
-
-/// The sectors of one cluster: the first power of two that gives no more than
-/// [`FAT16_MAX_CLUSTERS`] clusters.
-const SECTORS_PER_CLUSTER: u8 = 8;
-
-/// The sectors of one FAT, with the FATs aligned to 1 sector.
-const FAT_SECTORS: u16 = 200;
-
-/// The clusters of the volume.
-const CLUSTERS: u32 = 51_081;
-
-/// The first sector of the root directory.
-const ROOT_START: u64 = RESERVED_SECTORS as u64 + FAT_COUNT as u64 * FAT_SECTORS as u64;
-
-/// The first sector of the first cluster.
-pub(super) const CLUSTER_START: u64 = ROOT_START + (ROOT_BYTES / SECTOR_BYTES) as u64;
-
-/// The sectors of the volume. The region ends after them.
-pub(super) const TOTAL_SECTORS: u64 = CLUSTER_START + SECTORS_PER_CLUSTER as u64 * CLUSTERS as u64;
-
-/// The bytes of one cluster.
-pub(super) const CLUSTER_BYTES: usize = SECTORS_PER_CLUSTER as usize * SECTOR_BYTES;
-
-const FAT_BYTES: usize = FAT_SECTORS as usize * SECTOR_BYTES;
-const ROOT_BYTES: usize = ROOT_ENTRIES as usize * ENTRY_BYTES;
 
 /// The date of each entry, 1980-01-01: the first that the format holds.
 const ENTRY_DATE: u16 = 0x0021;
@@ -51,12 +25,6 @@ const ENTRY_DATE: u16 = 0x0021;
 /// The attribute of each file. The console gives the mode of a system file
 /// for the one file of `/dev_flash` whose status a capture holds.
 const FILE_ATTRIBUTE: u8 = ATTRIBUTE_ARCHIVE | ATTRIBUTE_SYSTEM;
-
-const _: () = assert!(TOTAL_SECTORS <= DEV_FLASH_REGION_SECTORS);
-const _: () = assert!(TOTAL_SECTORS <= u32::MAX as u64);
-const _: () = assert!(2 * (CLUSTERS as usize + FIRST_CLUSTER as usize) <= FAT_BYTES);
-const _: () = assert!(CLUSTERS + FIRST_CLUSTER as u32 <= CHAIN_END as u32);
-const _: () = assert!(CLUSTERS <= FAT16_MAX_CLUSTERS);
 
 /// A tree with a place for each of its files and directories.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,6 +35,30 @@ pub(super) struct Placed {
     /// What each run of clusters holds, in rising order. The runs leave no
     /// cluster free between them.
     pub runs: Vec<Run>,
+}
+
+impl Placed {
+    /// A volume of `geometry` with no name in its root directory.
+    pub fn empty(geometry: Geometry) -> Self {
+        Self {
+            head: head(geometry, FAT16_FIRST_BYTES.to_vec(), Vec::new()),
+            runs: Vec::new(),
+        }
+    }
+}
+
+/// The sectors of a volume of `geometry` before its first cluster. `fat`
+/// starts each FAT and `root` starts the root directory, with zeros after
+/// them.
+fn head(geometry: Geometry, mut fat: Vec<u8>, mut root: Vec<u8>) -> Vec<u8> {
+    fat.resize(geometry.fat_bytes(), 0);
+    root.resize(ROOT_BYTES, 0);
+    let mut head = geometry.boot_sector().to_bytes().to_vec();
+    for _ in 0..FAT_COUNT {
+        head.extend_from_slice(&fat);
+    }
+    head.extend_from_slice(&root);
+    head
 }
 
 /// Consecutive clusters with one content.
@@ -93,7 +85,8 @@ pub(super) enum RunContent {
     },
 }
 
-/// Gives each node of the root directory `root` its place.
+/// Gives each node of the root directory `root` its place in a volume of
+/// `geometry`.
 ///
 /// The order of `root` and of each directory below it has no effect.
 ///
@@ -104,7 +97,7 @@ pub(super) enum RunContent {
 /// - the root directory has too many entries;
 /// - a file is too large for its entry;
 /// - the clusters of the volume do not hold the tree.
-pub(super) fn place(root: &[Node]) -> Result<Placed, FlashVolumeError> {
+pub(super) fn place(root: &[Node], geometry: Geometry) -> Result<Placed, FlashVolumeError> {
     let names = named(root, "")?;
     let entries = entry_count(&names);
     if entries > usize::from(ROOT_ENTRIES) {
@@ -114,26 +107,13 @@ pub(super) fn place(root: &[Node]) -> Result<Placed, FlashVolumeError> {
         });
     }
     let mut placer = Placer {
+        geometry,
         fat: FAT16_FIRST_BYTES.to_vec(),
         runs: Vec::new(),
     };
-    let mut directory = placer.entries_of(&names, "", 0)?;
-    directory.resize(ROOT_BYTES, 0);
-    let mut fat = placer.fat;
-    fat.resize(FAT_BYTES, 0);
-
-    let boot_sector = BootSector {
-        sectors_per_cluster: SECTORS_PER_CLUSTER,
-        sectors_per_fat: FAT_SECTORS,
-        total_sectors: TOTAL_SECTORS as u32,
-    };
-    let mut head = boot_sector.to_bytes().to_vec();
-    for _ in 0..FAT_COUNT {
-        head.extend_from_slice(&fat);
-    }
-    head.extend_from_slice(&directory);
+    let directory = placer.entries_of(&names, "", 0)?;
     Ok(Placed {
-        head,
+        head: head(geometry, placer.fat, directory),
         runs: placer.runs,
     })
 }
@@ -218,6 +198,7 @@ fn entry_count(names: &[Named<'_>]) -> usize {
 /// The clusters of a tree while its files and directories take their
 /// places.
 struct Placer {
+    geometry: Geometry,
     /// The FAT up to the last cluster in use.
     fat: Vec<u8>,
     runs: Vec<Run>,
@@ -227,9 +208,9 @@ impl Placer {
     /// Gives the next free clusters to `path`, which has `bytes` bytes, and
     /// returns the number of the first one. The number is 0 for no bytes.
     fn take(&mut self, path: &str, bytes: u64) -> Result<u16, FlashVolumeError> {
-        let needed = bytes.div_ceil(CLUSTER_BYTES as u64);
+        let needed = bytes.div_ceil(self.geometry.cluster_bytes() as u64);
         let used = self.used() as u64;
-        let left = u64::from(CLUSTERS) - used;
+        let left = u64::from(self.geometry.clusters) - used;
         if needed > left {
             return Err(FlashVolumeError::Full {
                 path: path.to_owned(),

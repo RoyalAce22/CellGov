@@ -11,6 +11,7 @@ fn args(pup_sha256: &str, fw: &str, output_dir: PathBuf) -> RepositoryCensusArgs
         fw: fw.to_string(),
         pup_sha256: pup_sha256.to_string(),
         dev_flash: None,
+        empty_dev_flash2: false,
         output_dir,
         max_steps: 100,
         guest_output: Default::default(),
@@ -42,6 +43,7 @@ fn repository_census_accepts_the_vfs_root_and_parses_its_arguments() {
         "archive",
         "--max-steps",
         "4000",
+        "--empty-dev-flash2",
     ]
     .into_iter()
     .map(str::to_string)
@@ -55,18 +57,22 @@ fn repository_census_accepts_the_vfs_root_and_parses_its_arguments() {
     assert_eq!(args.fw, "3.55");
     assert_eq!(args.pup_sha256, PUP_355);
     assert_eq!(args.dev_flash, Some(PathBuf::from("store/dev_flash")));
+    assert!(args.empty_dev_flash2);
     assert_eq!(args.output_dir, PathBuf::from("archive"));
     assert_eq!(args.max_steps, 4000);
 
-    // The parser refuses --dev-flash without --output-dir.
-    let mut no_output = argv;
-    no_output.drain(12..14);
-    let error = crate::cli::parse::try_parse(&no_output).expect_err("no --output-dir");
-    assert_eq!(
-        error.kind(),
-        clap::error::ErrorKind::MissingRequiredArgument,
-        "{error}"
-    );
+    // The parser refuses --dev-flash without --output-dir, and
+    // --empty-dev-flash2 without --dev-flash.
+    for (needed, at) in [("--output-dir", 12), ("--dev-flash", 10)] {
+        let mut without = argv.clone();
+        assert_eq!(without.drain(at..at + 2).next().as_deref(), Some(needed));
+        let error = crate::cli::parse::try_parse(&without).expect_err(needed);
+        assert_eq!(
+            error.kind(),
+            clap::error::ErrorKind::MissingRequiredArgument,
+            "{needed}: {error}"
+        );
+    }
 }
 
 #[test]

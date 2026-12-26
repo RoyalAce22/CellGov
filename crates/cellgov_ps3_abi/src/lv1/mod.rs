@@ -23,7 +23,7 @@
 //!   [`storage_device_write`], [`storage_status`],
 //!   [`storage_registration`], [`storage_command`], [`storage_region`],
 //!   [`storage_region_acl`], [`storage_region_acl_set`],
-//!   [`storage_region_delete`];
+//!   [`storage_region_delete`], [`flash_region`];
 //! - GPU: [`gpu`];
 //! - network device: [`network`];
 //! - virtual UART: [`uart`], [`device_id`].
@@ -42,6 +42,7 @@ pub mod device_id;
 pub mod dispatch;
 pub mod end_of_interrupt;
 pub mod event_port;
+pub mod flash_region;
 pub mod gpu;
 pub mod interrupt;
 pub mod interrupt_mask;

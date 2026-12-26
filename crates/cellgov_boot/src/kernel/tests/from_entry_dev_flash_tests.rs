@@ -10,21 +10,18 @@ use cellgov_lv1::{
 use cellgov_time::GuestTicks;
 
 use super::super::from_entry::{run_started_kernel, start_kernel};
-use super::super::{run_kernel_with_services, KernelServices};
+use super::super::{run_kernel_with_services, FlashVolume, KernelServices};
 use super::*;
 
-/// The source of region 2 of the flash device in a run, if it has one.
-type Source = Option<Arc<dyn SectorSource>>;
-
 /// The run of a kernel that spins while the flash device has a read of the
-/// first sector of region 2, with `source` for that region.
-fn run_with_read(source: Source) -> super::super::KernelRun {
+/// first sector of `region`, with the parts of `services`.
+fn run_with_read(region: u64, services: &KernelServices) -> super::super::KernelRun {
     let (mut rt, threads) = start_kernel(&kernel_elf(&[B_SELF]), "4.93", 50).unwrap();
     let request = StorageRequest {
         kind: StorageRequestKind::Read,
         device: 4,
         tag: 0,
-        region: 2,
+        region,
         start: 0,
         count: 1,
         flags: 4,
@@ -35,41 +32,92 @@ fn run_with_read(source: Source) -> super::super::KernelRun {
         pc: ENTRY,
     };
     rt.apply_hypervisor_change_unchecked(StorageChange::DeviceRequested(request).into());
-    if let Some(source) = source {
-        rt.set_sector_source(4, 2, source);
-    }
+    services.install(&mut rt);
     run_started_kernel(&mut rt, "4.93", threads)
+}
+
+fn dev_flash(source: Arc<dyn SectorSource>) -> KernelServices {
+    KernelServices {
+        dev_flash: Some(source),
+        ..KernelServices::default()
+    }
+}
+
+fn dev_flash2(source: Arc<dyn SectorSource>) -> KernelServices {
+    KernelServices {
+        dev_flash2: Some(source),
+        ..KernelServices::default()
+    }
 }
 
 #[test]
 fn a_run_names_the_region_of_a_storage_read_only_when_no_source_serves_it() {
-    let (device, region) = (4, 2);
-    let rows: [(Source, Option<MissingSectors>); 3] = [
-        (None, Some(MissingSectors::NoSource { device, region })),
+    let device = 4;
+    let sector: Arc<dyn SectorSource> = Arc::new(SectorBytes(vec![0x5A; 512]));
+    let nothing: Arc<dyn SectorSource> = Arc::new(SectorBytes(Vec::new()));
+    let volume: Arc<dyn SectorSource> = Arc::new(FlashVolume::empty_dev_flash2());
+    let no_source = |region| Some(MissingSectors::NoSource { device, region });
+    let past_end = |region| {
+        Some(MissingSectors::Source {
+            device,
+            region,
+            source: SectorSourceError::PastEnd { sector: 0 },
+        })
+    };
+    // The region of the read, the parts of the run, the region with a source
+    // and its identity, and the reason for no sectors.
+    let rows = [
+        (2, KernelServices::default(), None, no_source(2)),
         (
-            Some(Arc::new(SectorBytes(Vec::new()))),
-            Some(MissingSectors::Source {
-                device,
-                region,
-                source: SectorSourceError::PastEnd { sector: 0 },
-            }),
+            2,
+            dev_flash(nothing.clone()),
+            Some((2, nothing.identity())),
+            past_end(2),
         ),
-        (Some(Arc::new(SectorBytes(vec![0x5A; 512]))), None),
+        (
+            2,
+            dev_flash(sector.clone()),
+            Some((2, sector.identity())),
+            None,
+        ),
+        (
+            2,
+            dev_flash2(volume.clone()),
+            Some((3, volume.identity())),
+            no_source(2),
+        ),
+        (3, KernelServices::default(), None, no_source(3)),
+        (
+            3,
+            dev_flash(sector.clone()),
+            Some((2, sector.identity())),
+            no_source(3),
+        ),
+        (
+            3,
+            dev_flash2(volume.clone()),
+            Some((3, volume.identity())),
+            None,
+        ),
     ];
-    for (source, missing) in rows {
+    for (row, (region, services, source, missing)) in rows.into_iter().enumerate() {
         let identities: Vec<_> = source
-            .iter()
-            .map(|source| (device, region, source.identity()))
+            .map(|(region, identity)| (device, region, identity))
+            .into_iter()
             .collect();
-        let run = run_with_read(source);
-        assert_eq!(run.sector_identities, identities);
+        let run = run_with_read(region, &services);
+        assert_eq!(run.sector_identities, identities, "row {row}");
         let refused = matches!(
             run.stop,
             KernelRunStop::Refused(HypercallRefusal::UnmodelledInput { number: 245, .. })
         );
-        assert_eq!(refused, missing.is_some(), "{:?}", run.stop);
-        assert_eq!(run.stop == KernelRunStop::StepCap, missing.is_none());
-        assert_eq!(run.missing_sectors, missing);
+        assert_eq!(refused, missing.is_some(), "row {row}: {:?}", run.stop);
+        assert_eq!(
+            run.stop == KernelRunStop::StepCap,
+            missing.is_none(),
+            "row {row}"
+        );
+        assert_eq!(run.missing_sectors, missing, "row {row}");
     }
 }
 
@@ -77,10 +125,7 @@ fn a_run_names_the_region_of_a_storage_read_only_when_no_source_serves_it() {
 fn a_run_with_a_dev_flash_tree_reads_region_2_of_the_flash_device_from_it() {
     let source = Arc::new(SectorBytes(vec![0; 512]));
     let elf = kernel_elf(&[B_SELF]);
-    let services = KernelServices {
-        dev_flash: Some(source.clone()),
-        ..KernelServices::default()
-    };
+    let services = dev_flash(source.clone());
     let run = run_kernel_with_services(&elf, "4.93", 50, &services).unwrap();
     assert_eq!(run.sector_identities, [(4, 2, source.identity())]);
     assert_eq!(run.segment_service, None);

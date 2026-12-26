@@ -476,15 +476,20 @@ fn recent_text(recent: &[u64]) -> String {
     }
 }
 
+/// The report line of a run with the empty `/dev_flash2` volume.
+const EMPTY_DEV_FLASH2_TEXT: &str =
+    "the volume of region 3 is empty, and CellGov declares it: no source gives the console's";
+
 /// Boots `elf`, writes the lines below to `out`, and replaces the PUP's rows in the table:
 /// - the sector sources of the run;
 /// - the identity of its program segment service, or why it has none;
-/// - each program segment request that the service refused.
+/// - each program segment request that the service refused;
+/// - that the `/dev_flash2` volume is empty and declared, if the run has it.
 fn emit(
     sink: &StderrSink,
     args: &RepositoryCensusArgs,
     elf: &[u8],
-    out: impl std::io::Write,
+    mut out: impl std::io::Write,
 ) -> Result<KernelRun, RepositoryCensusError> {
     let pups = crate::lv2_tables::committed_pup_rows()?;
     archive::select_pup(&pups, &args.pup_sha256, &args.fw)?;
@@ -495,6 +500,9 @@ fn emit(
     let mut services = KernelServices::default();
     if let Some(tree) = &args.dev_flash {
         services.dev_flash = Some(Arc::new(FlashVolume::of_tree(tree)?));
+    }
+    if args.empty_dev_flash2 {
+        services.dev_flash2 = Some(Arc::new(FlashVolume::empty_dev_flash2()));
     }
     let no_segments = match SelfSegmentService::new(&ProcessKeyVault) {
         Ok(service) => {
@@ -508,7 +516,10 @@ fn emit(
     let boot = run_kernel_narrated(elf, &args.fw, args.max_steps, &services, sink)?;
     let guest_output = sink.guest.finish();
     // A run that gives no rows also names its inputs.
-    write_inputs(out, &boot, no_segments.as_ref())?;
+    write_inputs(&mut out, &boot, no_segments.as_ref())?;
+    if args.empty_dev_flash2 {
+        write_line(&mut out, EMPTY_DEV_FLASH2_TEXT)?;
+    }
     check_segments(&boot, no_segments.as_ref())?;
     let fresh = census_rows(&args.pup_sha256, args.max_steps, &boot)?;
     let path = args.output_dir.join(REPOSITORY_READ.file());

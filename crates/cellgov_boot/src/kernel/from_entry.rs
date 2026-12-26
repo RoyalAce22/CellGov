@@ -29,6 +29,7 @@ use cellgov_ps3_abi::hw::ppu_spr::{
     CTRL_CT_THREAD0, CTRL_CT_THREAD1, CTRL_TE_THREAD0, CTRL_TE_THREAD1,
 };
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_SF;
+use cellgov_ps3_abi::lv1::flash_region::DEV_FLASH2_REGION;
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_GAME_OS;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, lookup, RepositoryKey};
 use cellgov_ps3_abi::lv1::storage_device_read::{DEV_FLASH_REGION, FLASH_DEVICE_ID};
@@ -481,6 +482,8 @@ pub fn run_kernel_from_entry(
 pub struct KernelServices {
     /// The sectors of the region that the kernel mounts as `/dev_flash`.
     pub dev_flash: Option<Arc<dyn SectorSource>>,
+    /// The sectors of the region for `/dev_flash2`.
+    pub dev_flash2: Option<Arc<dyn SectorSource>>,
     /// The service for the program segments that the kernel requests.
     pub segments: Option<Arc<dyn SegmentService>>,
 }
@@ -488,8 +491,14 @@ pub struct KernelServices {
 impl KernelServices {
     /// Gives each part to `rt`, which has no step yet.
     pub(super) fn install(&self, rt: &mut Runtime) {
-        if let Some(dev_flash) = &self.dev_flash {
-            rt.set_sector_source(FLASH_DEVICE_ID, DEV_FLASH_REGION, Arc::clone(dev_flash));
+        let volumes = [
+            (DEV_FLASH_REGION, &self.dev_flash),
+            (DEV_FLASH2_REGION, &self.dev_flash2),
+        ];
+        for (region, volume) in volumes {
+            if let Some(volume) = volume {
+                rt.set_sector_source(FLASH_DEVICE_ID, region, Arc::clone(volume));
+            }
         }
         if let Some(segments) = &self.segments {
             rt.set_segment_service(Arc::clone(segments));

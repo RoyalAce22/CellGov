@@ -1,24 +1,27 @@
-//! The `/dev_flash` volume: the sectors of region 2 of the flash device,
-//! which CellGov generates from the files of an installed firmware.
+//! The volumes of the flash device, whose sectors CellGov generates:
+//! - `/dev_flash`, region 2, from the files of an installed firmware;
+//! - `/dev_flash2`, region 3, with no file.
 //!
-//! No capture holds the sectors of the console's volume. CellGov declares
+//! No capture holds the sectors of a console's volume. CellGov declares
 //! each value of the layout. Most of the values are those of the LV2
-//! kernel's own formatter and directory writer for a region of this size.
+//! kernel's own formatter and directory writer for a region of the same
+//! size.
 //!
 //! A console capture holds the status of `/dev_flash` and of one file below
-//! it. The volume agrees with both: the root directory has 512 entries, and
-//! each file has an attribute that gives the mode of the captured file. No
+//! it. The `/dev_flash` volume agrees with both: the root directory has 512
+//! entries, and each file has an attribute that gives the mode of the captured file. No
 //! capture holds the status of a directory below the root.
 //!
 //! Facts: `lv2.fs.flash_file_mode`, `lv2.fs.flash_root_size`,
 //! `lv2.fat.directory.stat_file_mode`, `lv2.fat.directory.stat_system_mode`,
 //! `lv2.fat.directory.stat_user_mode`, `lv2.fat.directory.stat_root_size`.
 //!
-//! The volume is a function of the names and the bytes of the files. The
+//! A volume is a function of the names and the bytes of the files. The
 //! host's directory order, time stamps, attributes and permissions have no
 //! effect.
 
 mod error;
+mod geometry;
 mod place;
 mod source;
 mod tree;
@@ -33,6 +36,10 @@ mod support;
 #[cfg(test)]
 #[path = "tests/layout_tests.rs"]
 mod layout_tests;
+
+#[cfg(test)]
+#[path = "tests/empty_volume_tests.rs"]
+mod empty_volume_tests;
 
 #[cfg(test)]
 #[path = "tests/console_status_tests.rs"]

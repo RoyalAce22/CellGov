@@ -1,5 +1,5 @@
 //! Reads the `/dev_flash` volume of the installed 4.93 tree back, and gives it
-//! to the kernel of the same entry.
+//! and the empty `/dev_flash2` volume to the kernel of the same entry.
 //!
 //! Requires:
 //! - the `installed-firmware-tests` feature;
@@ -104,8 +104,24 @@ impl SectorSource for RecordedVolume {
     }
 }
 
+/// The kernel `elf` with `number` as the number of the flash device in its
+/// own mount. The kernel loads the number 1 with `li r9, 1`
+/// [OFW-4.93 lv2_kernel a:0x800000000026C944].
+fn with_flash_number(elf: &[u8], number: u8) -> Vec<u8> {
+    const LOAD_NUMBER: u64 = 0x8000_0000_0026_C944;
+    // The first program header follows the ELF header, and its segment holds
+    // the code.
+    let field = |at: usize| u64::from_be_bytes(elf[at..at + 8].try_into().expect("8 bytes"));
+    let (offset, vaddr) = (field(0x48), field(0x50));
+    let at = usize::try_from(LOAD_NUMBER - vaddr + offset).expect("an offset in the file");
+    assert_eq!(elf[at..at + 4], [0x39, 0x20, 0, 1], "li r9, 1");
+    let mut elf = elf.to_vec();
+    elf[at + 3] = number;
+    elf
+}
+
 #[test]
-fn the_mount_of_dev_flash_reads_the_boot_sector_two_times_and_then_32_kib_of_the_first_fat() {
+fn the_kernel_mounts_each_volume_after_two_reads_of_the_boot_sector_and_32_kib_of_the_first_fat() {
     let tree = installed_firmware::dev_flash();
     let store = installed_firmware::workspace_root().join(DEFAULT_VFS_ROOT);
     let vault = KeyVault::load_for_vfs(&store).unwrap_or_else(|e| panic!("the keys: {e}"));
@@ -113,33 +129,54 @@ fn the_mount_of_dev_flash_reads_the_boot_sector_two_times_and_then_32_kib_of_the
     let raw = std::fs::read(&kernel).unwrap_or_else(|e| panic!("{}: {e}", kernel.display()));
     let elf = into_plaintext_elf(raw, &vault, KeyPolicy::AppOnly)
         .unwrap_or_else(|e| panic!("decrypt {}: {e}", kernel.display()));
-    let source = Arc::new(RecordedVolume {
-        volume: FlashVolume::of_tree(&tree).unwrap_or_else(|e| panic!("the volume: {e}")),
-        reads: Mutex::default(),
-    });
-    let firmware = installed_firmware::TEST_FIRMWARE_VERSION;
-    let services = KernelServices {
-        dev_flash: Some(source.clone()),
-        ..KernelServices::default()
-    };
-    let run = run_kernel_with_services(&elf, firmware, 100_000, &services)
-        .unwrap_or_else(|e| panic!("start the kernel: {e}"));
-    let reads = source.reads.lock().expect("the lock of the reads");
-    // [OFW-4.93 lv2_kernel a:0x800000000016999C-0x80000000001699D0] The mount
-    // reads the smaller of the FAT and 32 KiB. The FAT of the volume is larger.
-    assert_eq!(reads.get(..3), Some(&[(0, 1), (0, 1), (1, 64)][..]));
-    // The kernel prints the result after the mount returns.
-    let console = String::from_utf8_lossy(&run.console);
-    let results: Vec<_> = console
-        .lines()
-        .filter_map(|line| line.split_once("mounting the flash file system : "))
-        .map(|(_, result)| result)
-        .collect();
-    assert_eq!(results, ["OK"], "{console}");
+    // The kernel mounts only `/dev_flash` by itself, as the number 1 of its
+    // flash device. The shell mounts `/dev_flash2` as the number 2 of the same
+    // device. Thus the second run changes the number in the kernel's own mount.
+    let volumes = [
+        (
+            "/dev_flash",
+            1,
+            FlashVolume::of_tree(&tree).unwrap_or_else(|e| panic!("the volume: {e}")),
+        ),
+        ("/dev_flash2", 2, FlashVolume::empty_dev_flash2()),
+    ];
+    for (name, number, volume) in volumes {
+        let source = Arc::new(RecordedVolume {
+            volume,
+            reads: Mutex::default(),
+        });
+        let elf = with_flash_number(&elf, number);
+        let firmware = installed_firmware::TEST_FIRMWARE_VERSION;
+        // The other region has no source, so a read of it stops the run.
+        let mut services = KernelServices::default();
+        match number {
+            1 => services.dev_flash = Some(source.clone()),
+            _ => services.dev_flash2 = Some(source.clone()),
+        }
+        let run = run_kernel_with_services(&elf, firmware, 100_000, &services)
+            .unwrap_or_else(|e| panic!("start the kernel: {e}"));
+        let reads = source.reads.lock().expect("the lock of the reads");
+        // [OFW-4.93 lv2_kernel a:0x800000000016999C-0x80000000001699D0] The
+        // mount reads the smaller of the FAT and 32 KiB. The FAT of each volume
+        // is larger.
+        assert_eq!(
+            reads.get(..3),
+            Some(&[(0, 1), (0, 1), (1, 64)][..]),
+            "{name}"
+        );
+        // The kernel prints the result after the mount returns.
+        let console = String::from_utf8_lossy(&run.console);
+        let results: Vec<_> = console
+            .lines()
+            .filter_map(|line| line.split_once("mounting the flash file system : "))
+            .map(|(_, result)| result)
+            .collect();
+        assert_eq!(results, ["OK"], "{name}: {console}");
+    }
 }
 
 #[test]
-fn the_kernel_gets_its_dev_flash_sectors_only_with_the_tree() {
+fn the_kernel_gets_its_flash_sectors_only_with_the_options() {
     let tree = installed_firmware::dev_flash();
     let kernel = tree.with_file_name("core_os").join("lv2_kernel.self");
     let pup = load_manifest(&tree).expect("the manifest").firmware;
@@ -156,6 +193,7 @@ fn the_kernel_gets_its_dev_flash_sectors_only_with_the_tree() {
             .current_dir(installed_firmware::workspace_root());
         if with_tree {
             command.arg("--dev-flash").arg(&tree);
+            command.arg("--empty-dev-flash2");
         }
         let result = command.output().expect("run repository-census");
         let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
@@ -172,11 +210,17 @@ fn the_kernel_gets_its_dev_flash_sectors_only_with_the_tree() {
     );
     let with = census(true);
     let volume = FlashVolume::of_tree(&tree).unwrap_or_else(|e| panic!("the volume: {e}"));
-    let source = format!(
-        "repository-census: region 2 of storage device 4 has the sector source {}",
-        Sha256(volume.identity()).to_hex()
+    let sources = format!(
+        "repository-census: region 2 of storage device 4 has the sector source {}; \
+         region 3 of storage device 4 has the sector source {}",
+        Sha256(volume.identity()).to_hex(),
+        Sha256(FlashVolume::empty_dev_flash2().identity()).to_hex()
     );
-    assert_eq!(with.lines().next(), Some(source.as_str()));
+    assert_eq!(with.lines().next(), Some(sources.as_str()));
+    let declared = "repository-census: the volume of region 3 is empty, and CellGov declares it: \
+                    no source gives the console's";
+    assert!(with.lines().any(|line| line == declared), "{with}");
+    assert!(!without.contains(declared), "{without}");
     assert!(with.contains("stopped at"), "{with}");
     assert!(!with.contains(missing), "{with}");
 }

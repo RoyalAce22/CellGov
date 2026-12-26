@@ -1,6 +1,7 @@
 //! The trees that give no volume.
 
-use super::place::place;
+use super::geometry::DEV_FLASH;
+use super::place::Placed;
 use super::support::tree;
 use super::tree::{Node, NodeKind};
 use super::{FlashVolume, FlashVolumeError};
@@ -8,6 +9,11 @@ use super::{FlashVolume, FlashVolumeError};
 #[cfg(windows)]
 #[path = "held_file_tests.rs"]
 mod held;
+
+/// The place of each node of `root` in the `/dev_flash` volume.
+fn place(root: &[Node]) -> Result<Placed, FlashVolumeError> {
+    super::place::place(root, DEV_FLASH)
+}
 
 fn file(name: &str, size: u64) -> Node {
     Node {

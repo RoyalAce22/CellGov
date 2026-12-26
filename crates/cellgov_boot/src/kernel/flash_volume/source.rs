@@ -9,21 +9,22 @@ use std::path::{Path, PathBuf};
 use cellgov_install::manifest::sha256_of;
 use cellgov_lv1::{SectorSource, SectorSourceError};
 use cellgov_ps3_abi::format::fat::SECTOR_BYTES;
-use cellgov_ps3_abi::lv1::storage_device_read::DEV_FLASH_REGION_SECTORS;
 
-use super::place::{place, Run, RunContent, CLUSTER_BYTES, CLUSTER_START, TOTAL_SECTORS};
+use super::geometry::{Geometry, DEV_FLASH, DEV_FLASH2};
+use super::place::{place, Placed, Run, RunContent};
 use super::tree::{host_path, walk};
 use super::FlashVolumeError;
 
-const CLUSTER_SECTORS: u64 = (CLUSTER_BYTES / SECTOR_BYTES) as u64;
-
-/// The `/dev_flash` volume of an installed firmware tree.
+/// The volume of one region of the flash device.
 ///
 /// The volume keeps no file content. It keeps a digest of each cluster, and
 /// reads a file again for each read of its sectors. A read whose bytes do
 /// not match their digest gives no bytes, so a run never sees a tree other
 /// than the one it started with.
 pub struct FlashVolume {
+    geometry: Geometry,
+    /// The host tree of the files. It is the empty path for a volume with no
+    /// file.
     root: PathBuf,
     head: Vec<u8>,
     runs: Vec<Run>,
@@ -52,41 +53,71 @@ impl FlashVolume {
     /// - the volume cannot hold the tree;
     /// - a file changes during the call.
     pub fn of_tree(root: &Path) -> Result<Self, FlashVolumeError> {
-        let placed = place(&walk(root)?)?;
+        let geometry = DEV_FLASH;
+        let placed = place(&walk(root)?, geometry)?;
+        let cluster_bytes = geometry.cluster_bytes();
         let mut digests = Vec::new();
         for run in &placed.runs {
             match &run.content {
                 RunContent::Directory(entries) => {
-                    digests.extend(entries.chunks(CLUSTER_BYTES).map(|c| sha256_of(&padded(c))));
+                    let clusters = entries.chunks(cluster_bytes);
+                    digests.extend(clusters.map(|c| sha256_of(&padded(c, cluster_bytes))));
                 }
                 RunContent::File { path, size } => {
-                    digest_file(root, path, *size, &mut digests)?;
+                    digest_file(root, path, *size, cluster_bytes, &mut digests)?;
                 }
             }
         }
-        let mut identified = DEV_FLASH_REGION_SECTORS.to_le_bytes().to_vec();
+        Ok(Self::of_placed(
+            geometry,
+            root.to_path_buf(),
+            placed,
+            digests,
+        ))
+    }
+
+    /// An empty volume for `/dev_flash2`.
+    ///
+    /// No source gives the content of this region on a console. CellGov
+    /// declares the volume.
+    pub fn empty_dev_flash2() -> Self {
+        let placed = Placed::empty(DEV_FLASH2);
+        Self::of_placed(DEV_FLASH2, PathBuf::new(), placed, Vec::new())
+    }
+
+    fn of_placed(
+        geometry: Geometry,
+        root: PathBuf,
+        placed: Placed,
+        digests: Vec<[u8; 32]>,
+    ) -> Self {
+        let mut identified = geometry.region_sectors.to_le_bytes().to_vec();
         identified.extend_from_slice(&placed.head);
         identified.extend(digests.iter().flatten());
-        Ok(Self {
-            root: root.to_path_buf(),
+        Self {
+            geometry,
+            root,
             head: placed.head,
             runs: placed.runs,
             digests,
             identity: sha256_of(&identified),
-        })
+        }
     }
 
     /// The bytes from the sector `sector` of the region to the end of the head
     /// or of the cluster that holds it. The caller gives a sector of the
     /// region.
     fn bytes_at(&self, sector: u64) -> Result<Cow<'_, [u8]>, SectorSourceError> {
-        if sector < CLUSTER_START {
+        let start = self.geometry.cluster_start();
+        if sector < start {
             return Ok(Cow::Borrowed(&self.head[sector as usize * SECTOR_BYTES..]));
         }
-        let cluster = ((sector - CLUSTER_START) / CLUSTER_SECTORS) as usize;
-        let skipped = ((sector - CLUSTER_START) % CLUSTER_SECTORS) as usize * SECTOR_BYTES;
-        if sector >= TOTAL_SECTORS || cluster >= self.digests.len() {
-            return Ok(Cow::Owned(vec![0; CLUSTER_BYTES - skipped]));
+        let cluster_sectors = u64::from(self.geometry.sectors_per_cluster);
+        let cluster = ((sector - start) / cluster_sectors) as usize;
+        let skipped = ((sector - start) % cluster_sectors) as usize * SECTOR_BYTES;
+        // Free clusters, and the sectors after the volume, are zeros.
+        if cluster >= self.digests.len() {
+            return Ok(Cow::Owned(vec![0; self.geometry.cluster_bytes() - skipped]));
         }
         let mut bytes = self.cluster(cluster)?;
         bytes.drain(..skipped);
@@ -96,18 +127,19 @@ impl FlashVolume {
     /// The bytes of the cluster `cluster`, which is in use, counted from the
     /// first cluster of the volume.
     fn cluster(&self, cluster: usize) -> Result<Vec<u8>, SectorSourceError> {
+        let cluster_bytes = self.geometry.cluster_bytes();
         let run = &self.runs[self.runs.partition_point(|run| run.first <= cluster) - 1];
-        let at = (cluster - run.first) * CLUSTER_BYTES;
+        let at = (cluster - run.first) * cluster_bytes;
         match &run.content {
             RunContent::Directory(entries) => {
-                let end = entries.len().min(at + CLUSTER_BYTES);
-                Ok(padded(&entries[at..end]))
+                let end = entries.len().min(at + cluster_bytes);
+                Ok(padded(&entries[at..end], cluster_bytes))
             }
             RunContent::File { path, size } => {
                 let mut file = open(&self.root, path)?;
                 file.seek(SeekFrom::Start(at as u64))
                     .map_err(|error| host_refusal(path, &error))?;
-                let bytes = read_cluster(&mut file, path, *size as usize - at)?;
+                let bytes = read_cluster(&mut file, path, *size as usize - at, cluster_bytes)?;
                 if sha256_of(&bytes) != self.digests[cluster] {
                     return Err(changed(path));
                 }
@@ -123,13 +155,14 @@ impl SectorSource for FlashVolume {
     }
 
     fn read(&self, start: u64, sectors: &mut [u8]) -> Result<(), SectorSourceError> {
+        let region_sectors = self.geometry.region_sectors;
         let count = (sectors.len() / SECTOR_BYTES) as u64;
         if start
             .checked_add(count)
-            .is_none_or(|end| end > DEV_FLASH_REGION_SECTORS)
+            .is_none_or(|end| end > region_sectors)
         {
             return Err(SectorSourceError::PastEnd {
-                sector: start.max(DEV_FLASH_REGION_SECTORS),
+                sector: start.max(region_sectors),
             });
         }
         let mut sector = start;
@@ -145,18 +178,20 @@ impl SectorSource for FlashVolume {
     }
 }
 
-/// Puts the digest of each cluster of the file `path` of `size` bytes at the
-/// end of `digests`.
+/// Puts the digest of each cluster of `cluster_bytes` bytes of the file
+/// `path` of `size` bytes at the end of `digests`.
 pub(super) fn digest_file(
     root: &Path,
     path: &str,
     size: u32,
+    cluster_bytes: usize,
     digests: &mut Vec<[u8; 32]>,
 ) -> Result<(), SectorSourceError> {
     let mut file = open(root, path)?;
     let size = size as usize;
-    for at in (0..size).step_by(CLUSTER_BYTES) {
-        digests.push(sha256_of(&read_cluster(&mut file, path, size - at)?));
+    for at in (0..size).step_by(cluster_bytes) {
+        let cluster = read_cluster(&mut file, path, size - at, cluster_bytes)?;
+        digests.push(sha256_of(&cluster));
     }
     // A longer file than the walk saw is another tree.
     match file.read(&mut [0]) {
@@ -167,9 +202,14 @@ pub(super) fn digest_file(
 }
 
 /// The next cluster of `file`, which has `left` bytes left.
-fn read_cluster(file: &mut File, path: &str, left: usize) -> Result<Vec<u8>, SectorSourceError> {
-    let mut bytes = vec![0; CLUSTER_BYTES];
-    file.read_exact(&mut bytes[..left.min(CLUSTER_BYTES)])
+fn read_cluster(
+    file: &mut File,
+    path: &str,
+    left: usize,
+    cluster_bytes: usize,
+) -> Result<Vec<u8>, SectorSourceError> {
+    let mut bytes = vec![0; cluster_bytes];
+    file.read_exact(&mut bytes[..left.min(cluster_bytes)])
         .map_err(|error| host_refusal(path, &error))?;
     Ok(bytes)
 }
@@ -179,9 +219,9 @@ fn open(root: &Path, path: &str) -> Result<File, SectorSourceError> {
 }
 
 /// `content` with zeros up to the end of its cluster.
-fn padded(content: &[u8]) -> Vec<u8> {
+fn padded(content: &[u8], cluster_bytes: usize) -> Vec<u8> {
     let mut cluster = content.to_vec();
-    cluster.resize(CLUSTER_BYTES, 0);
+    cluster.resize(cluster_bytes, 0);
     cluster
 }
 

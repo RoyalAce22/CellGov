@@ -40,14 +40,19 @@ pub struct BootSector {
     pub sectors_per_cluster: u8,
     /// The sectors of one FAT.
     pub sectors_per_fat: u16,
-    /// The sectors of the volume. The model holds only a volume of more
-    /// than 0xFFFF sectors, whose total goes to byte 32.
+    /// The sectors of the volume. A number of at most 0xFFFF goes to the
+    /// 16-bit field at byte 19, and a larger one to the 32-bit field at
+    /// byte 32. The other field is 0.
     pub total_sectors: u32,
 }
 
 impl BootSector {
     /// The 512 bytes of the sector.
     pub fn to_bytes(self) -> [u8; SECTOR_BYTES] {
+        let (short_total, long_total) = match u16::try_from(self.total_sectors) {
+            Ok(total) => (total, 0),
+            Err(_) => (0, self.total_sectors),
+        };
         let mut sector = [0; SECTOR_BYTES];
         let mut put = |at: usize, bytes: &[u8]| sector[at..at + bytes.len()].copy_from_slice(bytes);
         put(0, &JUMP);
@@ -57,9 +62,10 @@ impl BootSector {
         put(14, &RESERVED_SECTORS.to_le_bytes());
         put(16, &[FAT_COUNT]);
         put(17, &ROOT_ENTRIES.to_le_bytes());
+        put(19, &short_total.to_le_bytes());
         put(21, &[MEDIA]);
         put(22, &self.sectors_per_fat.to_le_bytes());
-        put(32, &self.total_sectors.to_le_bytes());
+        put(32, &long_total.to_le_bytes());
         put(38, &[EXTENDED_SIGNATURE]);
         put(43, b"NO NAME    ");
         put(54, b"FAT16   ");
