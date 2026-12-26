@@ -143,9 +143,6 @@ pub const GPU_MEMORY_ALLOCATE_R3: u64 = zero_extended(LV1_ILLEGAL_PARAMETER_VALU
 ///    [OFW-4.93 lv1 a:0x211BF4-0x211C08].
 /// 4. An area of the GPU's registers [OFW-4.93 lv1 a:0x21CC00-0x21CC34].
 ///
-/// Two console captures agree with the count. The regions that the kernel
-/// maps before and after its open leave four counter values between them.
-///
 /// Facts: `topic:lv1.gpu.open_regions`,
 /// `topic:lv1.gpu.4_93_kernel_s_calls_of_gpu_open`,
 /// `lv1.device_bus.mmio_address_function.9`,

@@ -17,8 +17,8 @@ use cellgov_ps3_abi::lv1::device_bus::GAME_OS_MMIO_MAPPINGS;
 use cellgov_ps3_abi::lv1::memory::REGION_SIZE_EXP_SHIFT;
 use cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_TYPE_0_CAPTURE;
 
-/// The counter value of the region at `address`. The size exponent is in
-/// the high bits, and the counter value lies above the exponent's bits.
+/// The counter value of the region at `address`. The high bits hold the
+/// size exponent `e`, and the counter value starts at bit `e`.
 fn counter_of(address: u64) -> u64 {
     let exp = address >> REGION_SIZE_EXP_SHIFT;
     (address & ((1 << REGION_SIZE_EXP_SHIFT) - 1)) >> exp

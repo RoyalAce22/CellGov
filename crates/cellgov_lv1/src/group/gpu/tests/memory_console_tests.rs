@@ -15,7 +15,6 @@ const RECORD_WORDS: usize = 8;
 /// The calls that the probe sent.
 const CALLS: usize = 12;
 
-/// One call of the probe.
 struct ConsoleCall {
     amounts: [u64; 5],
     r3: u64,
