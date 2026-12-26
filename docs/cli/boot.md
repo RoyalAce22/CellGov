@@ -72,6 +72,8 @@ Usage: cellgov boot run [OPTIONS] <--title <NAME>|--content-id <ID>|--title-mani
 | `--guest-arg` | `VALUE` | One guest argv entry; repeat for more. Values may spell a flag. |
 | `--ppu-shadow` | `PASSES` | Select predecode passes for the primary PPU thread and any PPU thread that the guest creates before its first process spawn. One of `off`, `quickened`, `fused`. Default `fused`. |
 | `--no-trivial-commit` | -- | Commit every step through the full commit path. |
+| `--no-guest-output` | -- | Do not show the text that the guest prints. Without this flag or --quiet, each line of it goes to stderr after the prefix `guest: `. |
+| `--guest-output` | `FILE` | Write the bytes that the guest prints to this file, unchanged, also when the text is not shown. |
 | `--skip-module-start` | -- | Run no firmware module's module_start in the boot process. |
 | `--force-system-authid` | -- | Serve the system-class bdj.self program authority id instead of the one the title's SELF names. |
 | `--prx-base` | `HEX` | Load the firmware module set at this 64K-aligned base inside the main region, instead of the first 64K page past the title image. A spawned child's firmware set loads at the same base. |
