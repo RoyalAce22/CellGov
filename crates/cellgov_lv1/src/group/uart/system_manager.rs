@@ -6,9 +6,11 @@
 //! CellGov answers these writes:
 //! - a write that ends inside the payload of a request;
 //! - a write that completes a request whose header counts 0 payload
-//!   bytes. The receive function runs no handler for it.
+//!   bytes. The receive function runs no handler for it;
+//! - a write that completes a request whose handler sends no reply; see
+//!   [`cellgov_ps3_abi::lv1::uart::GAME_OS_SILENT_SYSTEM_MANAGER_HANDLERS`].
 //!
-//! A write that completes a request with a handler puts the handler's
+//! A write that completes a request with another handler puts the handler's
 //! reply in the port's receive buffer when a source gives that reply; see
 //! [`cellgov_ps3_abi::lv1::uart::GAME_OS_SYSTEM_MANAGER_REPLIES`]. For
 //! each other request, the write is a refusal that names the request's
@@ -19,7 +21,8 @@
 use cellgov_ps3_abi::lv1::uart::{
     game_os_system_manager_reply, system_manager_header_payload_bytes,
     system_manager_header_service, system_manager_header_tag, system_manager_payload_read,
-    GameOsVirtualUartPort, SYSTEM_MANAGER_HEADER_BYTES, SYSTEM_MANAGER_SELECTOR_OFFSET,
+    system_manager_sends_no_reply, GameOsVirtualUartPort, SYSTEM_MANAGER_HEADER_BYTES,
+    SYSTEM_MANAGER_SELECTOR_OFFSET,
 };
 
 use super::receive::ReceivedBytes;
@@ -101,12 +104,14 @@ fn progress(request: &PendingRequest) -> Progress {
 /// - for a write that ends inside the payload, the request's bytes;
 /// - for a write that completes a request whose header counts 0 payload
 ///   bytes, no request. The receive function runs no handler and writes
-///   no reply [OFW-4.93 lv1 a:0x44CDD0-0x44CDD8].
+///   no reply [OFW-4.93 lv1 a:0x44CDD0-0x44CDD8];
+/// - for a write that completes a request whose handler sends no reply,
+///   no request. CellGov does not keep what such a request sets, because
+///   it models none of the external events that the request enables.
 ///
 /// These writes leave the port's receive buffer as it is, so the status
 /// step after the write changes no bit. A write that completes a request
-/// for which the receive function runs a handler gets the answer that
-/// [`completing_write`] gives.
+/// with another handler gets the answer that [`completing_write`] gives.
 ///
 /// The call is a refusal in these cases:
 /// - the write ends inside the header; see [`HEADER_SPLIT_REFUSAL`];
@@ -128,7 +133,9 @@ pub(super) fn write(
         }
         Progress::Complete { header, .. } => {
             let payload = system_manager_payload_read(system_manager_header_payload_bytes(&header));
-            if let Some(read) = payload {
+            let silent =
+                system_manager_sends_no_reply(firmware, system_manager_header_service(&header));
+            if let Some(read) = payload.filter(|_| !silent) {
                 let written = sent.bytes.len() as u64;
                 return completing_write(request, input, firmware, row, &next, read, written);
             }

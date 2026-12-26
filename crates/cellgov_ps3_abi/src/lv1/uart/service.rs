@@ -684,3 +684,45 @@ pub fn game_os_system_manager_reply(
         .iter()
         .find(|row| row.firmware == firmware && row.handler == handler && row.selector == selector)
 }
+
+/// A request handler of the system manager that sends no reply, at one
+/// firmware.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GameOsSilentSystemManagerHandler {
+    /// The firmware version, such as `"4.93"`.
+    pub firmware: &'static str,
+    /// The index of the request handler; see
+    /// [`system_manager_handler_index`].
+    pub handler: u8,
+}
+
+/// Each request handler that an lv1 image read shows to send no reply.
+///
+/// The handler of service id 8 sets which external events the system
+/// manager sends to the partition, from the word at +4 of the payload
+/// [OFW-4.93 lv1 a:0x44C3F4-0x44C460]. The partition gets no reply. When
+/// the word enables power events, the system manager sends each power
+/// event that it kept until then [OFW-4.93 lv1 a:0x453600-0x453668]. It
+/// keeps none at a boot with no power button event.
+///
+/// Linux names service id 8 `PS3_SM_SERVICE_ID_SET_ATTR`.
+///
+/// Facts: `topic:lv1.uart.system_manager_s_attribute_request`.
+pub const GAME_OS_SILENT_SYSTEM_MANAGER_HANDLERS: &[GameOsSilentSystemManagerHandler] =
+    &[GameOsSilentSystemManagerHandler {
+        firmware: "4.93",
+        handler: 8,
+    }];
+
+/// Whether an image read of the firmware version `firmware` shows that
+/// the system manager sends no reply to a request of service id
+/// `service`.
+///
+/// The receive function selects the handler by
+/// [`system_manager_handler_index`].
+pub fn system_manager_sends_no_reply(firmware: &str, service: u16) -> bool {
+    let handler = system_manager_handler_index(service);
+    GAME_OS_SILENT_SYSTEM_MANAGER_HANDLERS
+        .iter()
+        .any(|row| row.firmware == firmware && row.handler == handler)
+}

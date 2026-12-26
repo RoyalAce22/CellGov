@@ -96,6 +96,10 @@ mod system_manager_reply_tests;
 mod system_manager_reply_console_tests;
 
 #[cfg(test)]
+#[path = "../tests/uart_system_manager_silent_tests.rs"]
+mod system_manager_silent_tests;
+
+#[cfg(test)]
 #[path = "../tests/uart_system_manager_stored_reply_tests.rs"]
 mod system_manager_stored_reply_tests;
 

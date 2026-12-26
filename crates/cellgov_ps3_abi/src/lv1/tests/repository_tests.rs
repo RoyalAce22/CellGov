@@ -119,23 +119,27 @@ fn every_node_cites_the_3_41_game_os_dump_by_its_alias_or_a_4_93_capture() {
     for node in NODES {
         match node.source {
             NodeSource::PsdevwikiDump { .. } => {
+                assert_eq!(node.source.class(), "psdevwiki", "{}", node.key);
                 assert_eq!(node.source.citation(), "PS3DEVWIKI-REPO");
                 assert_eq!(node.source.section().as_deref(), Some("3.41_GameOS"));
                 dump += 1;
             }
             NodeSource::ConsoleCapture { address, .. } => {
+                assert_eq!(node.source.class(), "console", "{}", node.key);
                 assert_eq!(node.source.citation(), BOOT_RECORD_CAPTURE);
                 assert_eq!(node.source.section(), Some(format!("{address:#018x}")));
                 assert_eq!(node.firmware, ["4.93"], "{}", node.key);
                 capture += 1;
             }
             NodeSource::ComputedCapture { address, .. } => {
+                assert_eq!(node.source.class(), "console", "{}", node.key);
                 assert_eq!(node.source.citation(), LOGICAL_SPE_TYPE_0_CAPTURE);
                 assert_eq!(node.source.section(), Some(format!("{address:#018x}")));
                 assert_eq!(node.firmware, ["4.93"], "{}", node.key);
                 computed += 1;
             }
             NodeSource::Lv1NodeCapture { address, .. } => {
+                assert_eq!(node.source.class(), "console", "{}", node.key);
                 assert!(
                     [
                         DEBUG_SUPPORT_CAPTURE,

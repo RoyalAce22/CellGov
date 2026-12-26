@@ -188,11 +188,44 @@ fn a_payload_sent_in_two_writes_is_answered_once_and_completes_at_its_last_byte(
 }
 
 #[test]
-fn a_header_that_counts_0_payload_bytes_completes_with_no_request_left_and_no_reply() {
-    let bytes = header(0, GAME_OS_FIRST_SYSTEM_MANAGER_SERVICE);
+fn a_request_that_gets_no_reply_completes_with_no_request_left_and_no_received_byte() {
+    // The kernel's payload of service id 8
+    // [OFW-4.93 lv2_kernel a:0x8000000000263e08-0x8000000000263e48]
+    // [OFW-4.93 lv2_kernel a:0x8000000000263e68].
+    let attributes = [1, 0, 0, 0, 0, 0, 0, 31];
+    let with_payload = |service| [&header(8, service)[..], &attributes].concat();
+    let empty = PendingRequest::empty(PORT);
+    let cases = [
+        (
+            "no payload byte",
+            empty,
+            header(0, GAME_OS_FIRST_SYSTEM_MANAGER_SERVICE).to_vec(),
+        ),
+        ("service 0x0108", empty, with_payload(0x0108)),
+        ("service 8", empty, with_payload(8)),
+        (
+            "service 8, a negative count",
+            empty,
+            header(0x8000_0000, 8).to_vec(),
+        ),
+        (
+            "service 8, the payload in a second write",
+            sent(&header(8, 8)),
+            attributes.to_vec(),
+        ),
+    ];
+    for (name, pending, bytes) in cases {
+        assert_eq!(
+            write_after(pending, &bytes),
+            written(bytes.len() as u64, empty),
+            "{name}"
+        );
+    }
+    // Control: the same payload for a handler that replies is a refusal, so
+    // the service id decides.
     assert_eq!(
-        first_write(&bytes),
-        written(16, PendingRequest::empty(PORT))
+        first_write(&with_payload(GAME_OS_FIRST_SYSTEM_MANAGER_SERVICE)),
+        refused_for(GAME_OS_FIRST_SYSTEM_MANAGER_SERVICE)
     );
 }
 

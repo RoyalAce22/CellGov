@@ -496,6 +496,7 @@ topic:lv1.uart.reply_to_the_kernel_s_first_request	The reply to the kernel's fir
 topic:lv1.uart.service_ports	The service ports
 topic:lv1.uart.shadow	The shadow
 topic:lv1.uart.system_manager	The system manager
+topic:lv1.uart.system_manager_s_attribute_request	The system manager's attribute request
 topic:lv1.uart.system_manager_s_replies	The system manager's replies
 topic:lv1.uart.system_manager_s_requests	The system manager's requests
 topic:lv1.uart.tag_of_a_system_manager_reply	The tag of a system manager reply

@@ -4365,6 +4365,20 @@ lv1.uart.system_manager_partition_lookup	4.93	lv1	0x44f780-0x44f7a0	disasm	curre
 lv1.uart.system_manager_payload_cap	4.93	lv1	0x44cdb8-0x44cdd8	disasm	current	none	The system manager limits the number of bytes it reads for a positive payload count to 2048.
 lv1.uart.system_manager_request_header_fields	4.93	lv1	0x44cd9c-0x44cda4	disasm	current	none	The system manager request header stores the payload byte count at +4 and the service ID at +8.
 lv1.uart.system_manager_request_header_version	4.93	lv2_kernel	0x8000000000261f60-0x8000000000261f7c	disasm	current	none	The kernel writes version 1 and size 16 to the first two bytes of the system manager request header.
+lv1.uart.system_manager_s_attribute_request.1	4.93	lv2_kernel	0x8000000000263e08-0x8000000000263e48	disasm	current	none	One kernel function sends the system manager a request of service id 8 with 8 payload bytes, of which byte 0 is 1 and the word at +4 is its r4.
+lv1.uart.system_manager_s_attribute_request.10	4.93	lv1	0x453374-0x453380	disasm	current	none	The calls of the functions at 0x453074 and 0x45347C lie behind the message handler of the system controller at 0x453308, the function at 0x4534EC and the command function at 0x44B1E0.
+lv1.uart.system_manager_s_attribute_request.11	4.93	lv1	0x421990-0x4219fc	disasm	current	none	The queue at vaddr 0xC000D2F0 is past the 0xCE88 file bytes of the data segment.
+lv1.uart.system_manager_s_attribute_request.12	4.93	lv1	0x4534ec-0x453540	disasm	current	none	The function at 0x4534EC calls the function at 0x45347C only when a state word is 2, a value that the handler of system controller message 0x21 stores.
+lv1.uart.system_manager_s_attribute_request.13	4.93	lv1	0x453600-0x453668	disasm	current	none	When the byte at vaddr 0xC000D2D0 changes from another value to 0, the function at 0x453588 takes each entry from the queue at vaddr 0xC000D2F0 and sends one external event for each entry of code 3 or 4 only.
+lv1.uart.system_manager_s_attribute_request.14	4.93	lv1	0x452464-0x452488	disasm	current	none	The queue function at 0x452444 puts an entry of code 13 before an entry of code 4 when the queue is empty.
+lv1.uart.system_manager_s_attribute_request.2	4.93	lv2_kernel	0x8000000000263e68-0x8000000000263e78	disasm	current	none	The kernel's boot sends the word 31 in the request of service id 8.
+lv1.uart.system_manager_s_attribute_request.3	4.93	lv1	0x46fda0-0x46fda4	disasm	current	none	Entry 8 of the system manager's handler table holds the descriptor of the handler at 0x44C3F4.
+lv1.uart.system_manager_s_attribute_request.4	4.93	lv1	0x44c40c-0x44c444	disasm	current	none	The handler of service id 8 makes one byte for each of the masks 1, 2, 4 and 0x10: 0 when the word at +4 of the payload has the mask's bit, and 1 when it does not.
+lv1.uart.system_manager_s_attribute_request.5	4.93	lv1	0x44c448-0x44c460	disasm	current	none	The handler of service id 8 gives the four bytes to the function at 0x453588 and returns 0. It calls no other function.
+lv1.uart.system_manager_s_attribute_request.6	4.93	lv1	0x4535ac-0x4535fc	disasm	current	none	The function at 0x453588 stores the four bytes at vaddr 0xC000D2D0.
+lv1.uart.system_manager_s_attribute_request.7	4.93	lv1	0x453600-0x453668	disasm	withdrawn	lv1.uart.system_manager_s_attribute_request.13	When the byte at vaddr 0xC000D2D0 changes from another value to 0, the function at 0x453588 sends one external event for each entry of the queue at vaddr 0xC000D2F0.
+lv1.uart.system_manager_s_attribute_request.8	4.93	lv1	0x453bc4-0x453c04	disasm	current	none	The system manager's system controller setup stores 1 in the four bytes at vaddr 0xC000D2D0.
+lv1.uart.system_manager_s_attribute_request.9	4.93	lv1	0x453084-0x4530a8	disasm	current	none	The functions at 0x453074 and 0x45347C put an event of code 4 or 3 in the queue at vaddr 0xC000D2F0 when the byte at vaddr 0xC000D2D0 is not 0.
 lv1.uart.system_manager_s_replies.1	4.93	lv1	0x46fda8-0x46fdac	disasm	current	none	Entry 9 of the table holds the descriptor of the handler at 0x44DE84.
 lv1.uart.system_manager_s_replies.10	4.93	lv1	0x4547e8-0x454810	disasm	current	none	The word at 0xC000D2D8 is bytes 4 to 7 of a reply of the system controller on `/dev/sc1`.
 lv1.uart.system_manager_s_replies.11	4.93	lv1	0x4501bc-0x4501fc	disasm	current	none	The partition's constructor sets +96 to 7 when a byte of system manager state is 0.
@@ -4410,7 +4424,7 @@ lv1.uart.system_manager_s_requests.6	4.93	lv1	0x44cd80-0x44cd94	disasm	current	n
 lv1.uart.system_manager_s_requests.7	4.93	lv1	0x44cdb0-0x44cdb4	disasm	current	none	A read that returns another count ends the function with no handler.
 lv1.uart.system_manager_s_requests.8	4.93	lv1	0x44cddc-0x44ce10	disasm	current	none	The receive function then reads the payload bytes that `system_manager_payload_read` gives, in a loop of reads.
 lv1.uart.system_manager_s_requests.9	4.93	lv1	0x44ce14-0x44ce44	disasm	current	none	The receive function then calls the request handler of `system_manager_handler_index` through the table.
-lv1.uart.system_manager_service8_attributes	4.93	lv1	0x44c40c-0x44c44c	disasm	current	none	System manager request 8 stores the attribute bits from payload offset +4.
+lv1.uart.system_manager_service8_attributes	4.93	lv1	0x44c40c-0x44c44c	disasm	withdrawn	lv1.uart.system_manager_s_attribute_request.4	System manager request 8 stores the attribute bits from payload offset +4.
 lv1.uart.system_manager_small_reply_state_bit	4.93	lv1	0x44c040-0x44c04c	disasm	current	none	The small-reply helper used by system manager services 0x2c, 0x2e and 0x30 tests state bit 0x80000 in the partition object's word at +456.
 lv1.uart.tag_of_a_system_manager_reply.1	4.93	lv1	0x44ce30	disasm	current	none	The receive function gives the request's tag to the request handler.
 lv1.uart.tag_of_a_system_manager_reply.2	4.93	lv1	0x44dea8	disasm	current	none	The handler of service id 9 gives the tag to the send function for its reply.
