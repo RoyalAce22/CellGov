@@ -2247,6 +2247,12 @@ hw.spu.area_reset.callers_at_boot	unit:spu
 hw.spu.area_reset.channel_counts	image:lv1
 hw.spu.area_reset.channel_counts	topic:hw.spu.area_reset
 hw.spu.area_reset.channel_counts	unit:spu
+hw.spu.area_reset.channel_data	image:lv1
+hw.spu.area_reset.channel_data	topic:hw.spu.area_reset
+hw.spu.area_reset.channel_data	unit:spu
+hw.spu.area_reset.channel_index	image:lv1
+hw.spu.area_reset.channel_index	topic:hw.spu.area_reset
+hw.spu.area_reset.channel_index	unit:spu
 hw.spu.area_reset.configuration	image:lv1
 hw.spu.area_reset.configuration	topic:hw.spu.area_reset
 hw.spu.area_reset.configuration	unit:spu
@@ -2283,6 +2289,12 @@ hw.spu.area_reset.take_back	unit:spu
 hw.spu.area_reset.take_back_caller	image:lv1
 hw.spu.area_reset.take_back_caller	topic:hw.spu.area_reset
 hw.spu.area_reset.take_back_caller	unit:spu
+hw.spu.area_start.channel_9	image:lv2_kernel
+hw.spu.area_start.channel_9	topic:hw.spu.area_start
+hw.spu.area_start.channel_9	unit:spu
+hw.spu.area_start.channel_values	image:lv2_kernel
+hw.spu.area_start.channel_values	topic:hw.spu.area_start
+hw.spu.area_start.channel_values	unit:spu
 hw.spu.area_start.channels	image:lv2_kernel
 hw.spu.area_start.channels	topic:hw.spu.area_start
 hw.spu.area_start.channels	unit:spu

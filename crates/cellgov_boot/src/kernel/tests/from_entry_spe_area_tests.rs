@@ -146,8 +146,8 @@ impl Program {
         self.push(hypercall(WRITE_HTAB_ENTRY));
     }
 
-    /// Runs `access` in the state that [`Program::new`] leaves, and returns
-    /// its address.
+    /// Appends `access` and then a stop, and returns the address of
+    /// `access`.
     fn last(&mut self, access: u32) -> u64 {
         let at = self.next();
         self.push([access]);
@@ -262,10 +262,11 @@ fn the_kernels_loads_get_the_local_store_and_the_registers_of_the_spu() {
         .iter()
         .map(|word| u64::from_be_bytes(*word))
         .collect();
-    // The capture `spu_raw_lifecycle` gives the mailbox words (39 and 41)
-    // and the configuration word (33). A stopped SPU's SPU_NPC reads back
-    // the address where it starts [CBEA p:95 s:8.5.3]. The MFC words are Q,
-    // Ss and Ps [CBEA p:228 s:15.10] [CBEA p:229 s:15.10].
+    // The capture `spu_raw_lifecycle` gives the status word (38), the
+    // mailbox words (39 and 41) and the configuration word (33). A stopped
+    // SPU's SPU_NPC reads back the address where it starts
+    // [CBEA p:95 s:8.5.3]. The MFC words are Q, Ss and Ps
+    // [CBEA p:228 s:15.10] [CBEA p:229 s:15.10].
     let expected = [
         0x1234_5678,
         0,
@@ -281,48 +282,167 @@ fn the_kernels_loads_get_the_local_store_and_the_registers_of_the_spu() {
     assert_eq!(words, expected, "{words:x?}");
 }
 
+/// The offsets of the channel access registers in the page of [`CONTROL`].
+const INDEX: u32 = 0x60;
+const COUNT: u32 = 0x68;
+const DATA: u32 = 0x70;
+
+#[test]
+fn the_kernels_channel_stores_read_back_through_the_selected_channel() {
+    let mut program = Program::new();
+    // The index and the count that lv1's reset leaves.
+    // Facts: `hw.spu.area_reset.channel_index`,
+    // `hw.spu.area_reset.channel_counts`.
+    program.send_load(None, ld(8, CONTROL, INDEX));
+    program.send_load(None, ld(8, CONTROL, COUNT));
+    // The stores of the kernel's function at 0x36B90, in its order.
+    // [OFW-4.93 lv2_kernel a:0x8000000000036D18-0x8000000000036E50]
+    let counts = [
+        (0, 0),
+        (3, 0),
+        (4, 0),
+        (24, 0),
+        (25, 0),
+        (27, 0),
+        (29, 0),
+        (9, 1),
+        (23, 1),
+        (28, 1),
+        (30, 1),
+        (21, 16),
+    ];
+    let data = [0, 1, 3, 4, 24, 25, 27, 29];
+    let stores = counts.map(|(channel, count)| (channel, COUNT, count));
+    let stores: Vec<_> = stores
+        .into_iter()
+        .chain(data.map(|channel| (channel, DATA, 0)))
+        .collect();
+    for &(channel, half, value) in &stores {
+        program.push([li(10, channel), std(10, CONTROL, INDEX)]);
+        program.push([li(10, value), std(10, CONTROL, half)]);
+    }
+    for &(channel, half, _) in &stores {
+        program.push([li(10, channel), std(10, CONTROL, INDEX)]);
+        program.send_load(None, ld(8, CONTROL, half));
+    }
+    program.push(hypercall(STOP_CALL));
+
+    let run = program.run();
+    assert!(
+        matches!(run.stop, KernelRunStop::Refused(HypercallRefusal::Unmodelled { number, .. })
+            if number == STOP_CALL),
+        "{:x?}",
+        run.stop
+    );
+    let words: Vec<u64> = run
+        .console
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|word| u64::from_be_bytes(*word))
+        .collect();
+    let mut expected = vec![30, 1];
+    expected.extend(stores.iter().map(|&(.., value)| u64::from(value)));
+    assert_eq!(words, expected, "{words:x?}");
+}
+
 #[test]
 fn an_access_that_the_model_does_not_answer_stops_before_it_lands() {
     use SpeAreaCause::{Refused, Unmodelled};
+    let select = |channel| [li(10, channel), std(10, CONTROL, INDEX)];
+    let channel_store = |channel, half, value| {
+        let [number, index] = select(channel);
+        [number, index, li(10, value), std(10, CONTROL, half)]
+    };
+    // A message in SPU_In_Mbox.
+    let message = [stw(27, PROBLEM, 0xC)];
+    let unknown = Refused(SpuAreaRefusal::UnknownBits(u64::MAX));
     let cases = [
         (
+            vec![],
             ld(10, LS, 0x200),
             0x200,
             Refused(SpuAreaRefusal::UnwrittenLocalStore),
         ),
         (
+            vec![],
             lwz(10, PROBLEM, 0x24),
             0x4_4024,
             Refused(SpuAreaRefusal::UnknownBits(0xFFFF_FFFE)),
         ),
         (
+            vec![],
             stw(27, PROBLEM, 0x24),
             0x4_4024,
             Refused(SpuAreaRefusal::ReadOnly),
         ),
         (
+            vec![],
             stw(27, PROBLEM, 0x1C),
             0x4_401C,
             Refused(SpuAreaRefusal::RunRequest(1)),
         ),
         (
+            vec![],
             lwz(10, MFC, 0),
             0x6_3000,
             Refused(SpuAreaRefusal::PartialRegister),
         ),
         (
+            vec![],
             std(28, MFC, 0),
             0x6_3000,
             Refused(SpuAreaRefusal::StoreBits(0x2000)),
         ),
-        // SPU_ChnlIndex.
-        (std(27, CONTROL, 0x60), 0x6_4060, Unmodelled),
+        // SPU_LSLR.
+        (vec![], std(27, CONTROL, 0x58), 0x6_4058, Unmodelled),
+        // The mask enables Mb, so the message changes the count of the
+        // event status.
+        (
+            [&channel_store(1, DATA, 0x10)[..], &message, &select(0)].concat(),
+            ld(10, CONTROL, COUNT),
+            0x6_4068,
+            unknown,
+        ),
+        // The message raises Mb after the store of the pending events.
+        (
+            [&channel_store(0, DATA, 0)[..], &message].concat(),
+            ld(10, CONTROL, DATA),
+            0x6_4070,
+            unknown,
+        ),
+        // The count 0 removes the message whose word the data port gave.
+        (
+            [
+                &channel_store(29, DATA, 0)[..],
+                &message,
+                &channel_store(29, COUNT, 0),
+            ]
+            .concat(),
+            ld(10, CONTROL, DATA),
+            0x6_4070,
+            unknown,
+        ),
+        // The second load reaches the entry after the oldest message.
+        (
+            [
+                &channel_store(29, DATA, 0)[..],
+                &message,
+                &select(29),
+                &[ld(10, CONTROL, DATA)],
+            ]
+            .concat(),
+            ld(10, CONTROL, DATA),
+            0x6_4070,
+            unknown,
+        ),
     ];
-    for (access, offset, cause) in cases {
+    for (setup, access, offset, cause) in cases {
         let mut program = Program::new();
         program.push([li(27, 1), li(28, 0x2001)]);
+        program.push(setup);
         let at = program.last(access);
-        let ea = u64::from((ESID_EA << 16) | (4 << 12) | 0x60);
+        let ea = u64::from((ESID_EA << 16) | (4 << 12) | 0x58);
         let expected = stop(cause, at, offset, (cause == Unmodelled).then_some(ea));
         assert_eq!(program.run().stop, expected, "{access:#010x}");
     }

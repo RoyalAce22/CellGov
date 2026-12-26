@@ -5,7 +5,7 @@ use crate::stop::SpuStopKind;
 use crate::SpuExecutionUnit;
 use cellgov_event::UnitId;
 use cellgov_exec::{
-    ExecutionContext, ExecutionUnit, OutMailboxes, ProblemStateError, SignalNotifier,
+    ChannelPort, ExecutionContext, ExecutionUnit, OutMailboxes, ProblemStateError, SignalNotifier,
     StopRegisters, UnitStatus, YieldReason,
 };
 use cellgov_mem::GuestMemory;
@@ -246,6 +246,109 @@ fn a_signal_read_returns_the_word_and_clears_the_register() {
         [0b10, 0b11 << 4, 0, 0]
     );
     assert_eq!(state.signals.map(|r| (r.word, r.pending)), [(0, false); 2]);
+}
+
+/// [CBEA p:237 s:16.3.2] a data store does not change the count.
+/// [CBEA p:238 s:16.3.3] gives the initial counts of the channels, except x'9'.
+/// [CBEA p:143 s:9.10] the count of channel x'9' is 1 with no request outstanding.
+#[test]
+fn the_channel_ports_empty_a_filled_channel_and_read_back_each_data_store() {
+    use ChannelPort::{Count, Data};
+    let mut unit = unit_with(&[]);
+    let state = unit.state_mut();
+    for signal in &mut state.signals {
+        (signal.word, signal.pending) = (0x51, true);
+    }
+    let channels = &mut state.channels;
+    (channels.pending_events, channels.event_count) = (0x52, true);
+    channels.mssync_tracking = Some(4);
+    channels.tag_status_read = Some(0x53);
+    channels.list_stall_status = 0x54;
+    (channels.atomic_status, channels.atomic_status_ready) = (0x55, true);
+    (channels.out_mbox, channels.out_intr_mbox) = (Some(1), Some(2));
+
+    // Channel, count of the filled channel, count of the empty channel,
+    // and the data before and after a store of the empty count.
+    let cases = [
+        (0, 1, 0, Some((0x52, 0x52))),
+        (3, 1, 0, Some((0x51, 0x51))),
+        (4, 1, 0, Some((0x51, 0x51))),
+        (9, 0, 1, None),
+        (24, 1, 0, Some((0x53, 0))),
+        (25, 1, 0, Some((0x54, 0))),
+        (27, 1, 0, Some((0x55, 0x55))),
+        (28, 0, 1, None),
+        (30, 0, 1, None),
+    ];
+    for (channel, filled, empty, data) in cases {
+        let word = |unit: &SpuExecutionUnit, port| unit.read_channel_port(port).unwrap();
+        assert_eq!(word(&unit, Count(channel)), Some(filled), "{channel}");
+        assert_eq!(word(&unit, Data(channel)), data.map(|d| d.0), "{channel}");
+        // The unit takes no count of a filled channel, even the count that
+        // the channel holds.
+        let refused = unit.write_channel_port(Count(channel), filled);
+        assert_eq!(refused, Ok(false), "{channel}");
+        assert_eq!(word(&unit, Count(channel)), Some(filled), "{channel}");
+        if matches!(channel, 24 | 25) {
+            let refused = unit.write_channel_port(Data(channel), 0);
+            assert_eq!(refused, Ok(false), "{channel}");
+        }
+        let taken = unit.write_channel_port(Count(channel), empty);
+        assert_eq!(taken, Ok(true), "{channel}");
+        assert_eq!(word(&unit, Count(channel)), Some(empty), "{channel}");
+        assert_eq!(word(&unit, Data(channel)), data.map(|d| d.1), "{channel}");
+        // An empty channel takes the data 0 again.
+        if matches!(channel, 24 | 25) {
+            let taken = unit.write_channel_port(Data(channel), 0);
+            assert_eq!(taken, Ok(true), "{channel}");
+        }
+    }
+
+    // The command queue is empty, and the unit holds no tag update request,
+    // so channels 21 and 23 take the count that they hold.
+    for (channel, held) in [(21, 16), (23, 1)] {
+        let count = unit.read_channel_port(Count(channel));
+        assert_eq!(count, Ok(Some(held)), "{channel}");
+        let taken = unit.write_channel_port(Count(channel), held);
+        assert_eq!(taken, Ok(true), "{channel}");
+    }
+
+    // The mask (channel 1) goes first, so the store of the pending events
+    // (channel 0) gives an enabled event.
+    for channel in [1, 0, 3, 4, 27] {
+        let count = unit.read_channel_port(Count(channel));
+        let taken = unit.write_channel_port(Data(channel), 0x60);
+        assert_eq!(taken, Ok(true), "{channel}");
+        let read = unit.read_channel_port(Data(channel));
+        assert_eq!(read, Ok(Some(0x60)), "{channel}");
+        assert_eq!(unit.read_channel_port(Count(channel)), count, "{channel}");
+    }
+    // [CBEA p:237 s:16.3.2] the store of an enabled pending event causes no channel activity.
+    assert!(!unit.state().channels.event_count);
+
+    // One command holds a slot of the queue, and the runtime holds the
+    // inbound mailbox (channel 29).
+    unit.state_mut().channels.cmd_queue_free = 15;
+    for port in [Count(1), Count(7), Count(29), Data(21), Data(28), Data(29)] {
+        assert_eq!(unit.read_channel_port(port), Ok(None), "{port:?}");
+    }
+    let before = unit.snapshot();
+    for (port, value) in [
+        (Count(1), 1),
+        (Count(7), 0),
+        (Count(21), 15),
+        (Count(21), 16),
+        (Count(23), 0),
+        (Count(29), 0),
+        (Data(24), 1),
+        (Data(25), 1),
+        (Data(28), 0),
+        (Data(29), 0),
+    ] {
+        let refused = unit.write_channel_port(port, value);
+        assert_eq!(refused, Ok(false), "{port:?}");
+        assert!(unit.snapshot() == before, "{port:?} changed the unit");
+    }
 }
 
 /// [CBEA p:136 s:9.6] a read with count 0 stalls the SPU.

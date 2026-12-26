@@ -8,9 +8,10 @@ use core::any::Any;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{
-    BoundaryRegisters, CodeEvent, ExecutionContext, ExecutionStepResult, ExecutionUnit,
-    ExternalRaiser, FaultRegisterDump, PpuFingerprint, ProblemStateError, RestartError,
-    RetiredBarrier, SaveRestore, SignalNotifier, SpuFingerprint, StopRegisters, UnitStatus,
+    BoundaryRegisters, ChannelPort, CodeEvent, ExecutionContext, ExecutionStepResult,
+    ExecutionUnit, ExternalRaiser, FaultRegisterDump, PpuFingerprint, ProblemStateError,
+    RestartError, RetiredBarrier, SaveRestore, SignalNotifier, SpuFingerprint, StopRegisters,
+    UnitStatus,
 };
 use cellgov_time::{Budget, GuestTicks};
 
@@ -247,6 +248,28 @@ pub trait RegisteredUnit: 'static {
         register: SignalNotifier,
         value: u32,
     ) -> Result<(), ProblemStateError>;
+
+    /// Read one half of a channel. See
+    /// [`ExecutionUnit::read_channel_port`].
+    ///
+    /// # Errors
+    ///
+    /// [`ProblemStateError::NoProblemState`] for a unit without SPU
+    /// channels.
+    fn read_channel_port(&self, port: ChannelPort) -> Result<Option<u32>, ProblemStateError>;
+
+    /// Write one half of a channel. See
+    /// [`ExecutionUnit::write_channel_port`].
+    ///
+    /// # Errors
+    ///
+    /// [`ProblemStateError::NoProblemState`] for a unit without SPU
+    /// channels.
+    fn write_channel_port(
+        &mut self,
+        port: ChannelPort,
+        value: u32,
+    ) -> Result<bool, ProblemStateError>;
 
     /// Set a signal-notification register's mode. See
     /// [`ExecutionUnit::set_signal_logical_or`].
@@ -553,6 +576,20 @@ impl<U: ExecutionUnit + Clone + 'static> RegisteredUnit for U {
         value: u32,
     ) -> Result<(), ProblemStateError> {
         ExecutionUnit::write_signal(self, register, value)
+    }
+
+    #[inline]
+    fn read_channel_port(&self, port: ChannelPort) -> Result<Option<u32>, ProblemStateError> {
+        ExecutionUnit::read_channel_port(self, port)
+    }
+
+    #[inline]
+    fn write_channel_port(
+        &mut self,
+        port: ChannelPort,
+        value: u32,
+    ) -> Result<bool, ProblemStateError> {
+        ExecutionUnit::write_channel_port(self, port, value)
     }
 
     #[inline]

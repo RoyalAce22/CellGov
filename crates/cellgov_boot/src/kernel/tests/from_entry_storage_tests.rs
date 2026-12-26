@@ -26,9 +26,9 @@ fn the_kernel_runs_real_address_space_holds_the_shadow_page_storage() {
 
 #[test]
 fn the_kernel_runs_real_address_space_holds_a_physical_spus_area() {
-    // The area of SPE 6 of the chip [CBE-Handbook p:122 s:5.1]: its local
-    // store is a region, and the problem state area starts with the
-    // Multisource Synchronization register, which the run does not model
+    // The area of SPE 6 of the chip [CBE-Handbook p:122 s:5.1]. Its local
+    // store is a region. The problem state area starts with the Multisource
+    // Synchronization register, which the run does not model
     // [CBEA p:105 s:8.8.1].
     let mem = memory();
     assert!(mem

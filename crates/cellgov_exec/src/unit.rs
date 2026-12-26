@@ -765,6 +765,39 @@ pub trait ExecutionUnit {
         Err(crate::ProblemStateError::NoProblemState)
     }
 
+    /// Read one half of a channel as the SPU channel access facility
+    /// gives it, or `None` for a half that the unit does not hold. The
+    /// read changes no channel.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::ProblemStateError::NoProblemState`] for a unit without
+    /// SPU channels.
+    fn read_channel_port(
+        &self,
+        port: crate::ChannelPort,
+    ) -> Result<Option<u32>, crate::ProblemStateError> {
+        let _ = port;
+        Err(crate::ProblemStateError::NoProblemState)
+    }
+
+    /// Write one half of a channel through the SPU channel access
+    /// facility, and return whether the unit took the value. A unit that
+    /// did not take it is unchanged.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::ProblemStateError::NoProblemState`] for a unit without
+    /// SPU channels.
+    fn write_channel_port(
+        &mut self,
+        port: crate::ChannelPort,
+        value: u32,
+    ) -> Result<bool, crate::ProblemStateError> {
+        let _ = (port, value);
+        Err(crate::ProblemStateError::NoProblemState)
+    }
+
     /// Set whether one signal-notification register ORs the data
     /// written into it (`true`) or overwrites its contents (`false`).
     ///

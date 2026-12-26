@@ -1088,6 +1088,8 @@ hw.spu.area_registers.configuration	4.93	none	none	capture	current	none	After st
 hw.spu.area_registers.new_mbox_stat	4.93	none	none	capture	current	none	`SPU_Mbox_Stat` of a new Raw SPU reads 0x400.
 hw.spu.area_reset.callers_at_boot	4.93	lv1	0x3afb10-0x3afb18	disasm	current	none	The constructor of the record of a physical SPU calls the boot reset at 0x3AF848.
 hw.spu.area_reset.channel_counts	4.93	lv1	0x2f89d0-0x2f8a34	disasm	current	none	The table that the reset walks gives the channel count 0 to channels 0, 3, 4, 24 and 29, the count 1 to channels 23, 28 and 30, and the count 16 to channel 21.
+hw.spu.area_reset.channel_data	4.93	lv1	0x2f89d0-0x2f8a34	disasm	current	none	The table that the reset walks gives the channel data 0 to channels 1, 7, 14, 22, 25 and 27.
+hw.spu.area_reset.channel_index	4.93	lv1	0x3af9dc-0x3afa50	disasm	current	none	The last walk of the boot reset ends at the row of channel 30, and no later step of the reset stores `SPU_ChnlIndex`.
 hw.spu.area_reset.configuration	4.93	lv1	0x3af8f0-0x3af8f8	disasm	current	none	The boot reset stores 0 to `SPU_Cfg`.
 hw.spu.area_reset.interrupt_mailbox	4.93	lv1	0x3af9a8-0x3af9cc	disasm	current	none	The boot reset loads `SPU_Out_Intr_Mbox` once when `SPU_Mbox_Stat` counts a message in it.
 hw.spu.area_reset.interrupt_masks	4.93	lv1	0x2f8ae8-0x2f8b04	disasm	current	none	The function at 0x2F8AE8, which the boot reset and the take-back reset call, stores 0 to the interrupt mask register of each class.
@@ -1100,6 +1102,8 @@ hw.spu.area_reset.slb	4.93	lv1	0x2f8a6c-0x2f8ac4	disasm	current	none	The functio
 hw.spu.area_reset.storage_interrupt_status	4.93	lv1	0x3afa44	disasm	current	none	The boot reset stores 0 to `MFC_DSISR`.
 hw.spu.area_reset.take_back	4.93	lv1	0x2f90b0-0x2f9210	disasm	current	none	The function at 0x2F90B0 repeats the run state, next PC, configuration, MFC and interrupt mailbox steps of the boot reset.
 hw.spu.area_reset.take_back_caller	4.93	lv1	0x2fb4a0-0x2fb4ac	disasm	current	none	The teardown at 0x2FB414 calls the function at 0x2F90B0 for the physical SPU that the logical SPE holds.
+hw.spu.area_start.channel_9	4.93	lv2_kernel	0x8000000000036d80-0x8000000000036da8	disasm	current	none	The function at 0x8000000000036B90 stores the count 1 for channel 9 only when a configuration word is above 0xFF.
+hw.spu.area_start.channel_values	4.93	lv2_kernel	0x8000000000036d18-0x8000000000036e50	disasm	current	none	The function at 0x8000000000036B90 stores the count 0 for channels 0, 3, 4, 24, 25, 27 and 29, the count 1 for channels 23, 28 and 30, the count 16 for channel 21, and the data 0 for channels 0, 1, 3, 4, 24, 25, 27 and 29.
 hw.spu.area_start.channels	4.93	lv2_kernel	0x8000000000036d18-0x8000000000036e50	disasm	current	none	The function at 0x8000000000036B90 stores the counts of 12 channels and the data of 8 channels through `SPU_ChnlIndex`, `SPU_ChnlCnt` and `SPU_ChnlData`.
 hw.spu.area_start.interrupts	4.93	lv2_kernel	0x8000000000036cdc-0x8000000000036d14	disasm	current	none	Before its first channel store, the function at 0x8000000000036B90 calls hypercalls 61 and 66 for classes 0 and 2 of the SPE, with r5 = 0.
 hw.spu.area_start.proxy_command	4.93	lv2_kernel	0x8000000000036e90-0x8000000000036ee4	disasm	current	none	The function at 0x8000000000036B90 queues an MFC proxy command with the opcode 0x4A, the size 896 and the local store address 0, from an effective address of the kernel.

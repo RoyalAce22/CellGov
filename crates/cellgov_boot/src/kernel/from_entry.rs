@@ -256,7 +256,7 @@ pub enum KernelRunError {
         /// Why the run did not declare it.
         source: DeviceMmioError,
     },
-    /// The runtime opened no area of a physical SPU.
+    /// The runtime did not open the area of a physical SPU.
     #[error("SPU area: {source}")]
     SpuArea {
         /// The runtime's account of the refusal.
@@ -374,7 +374,7 @@ pub enum KernelRunError {
 /// - the real-mode address space refuses a device MMIO span or word of
 ///   `firmware`;
 /// - no partition comes from the repository rows of `firmware`;
-/// - the runtime opens no area for a physical SPU of `firmware`.
+/// - the runtime does not open the area of a physical SPU of `firmware`.
 pub fn run_kernel_from_entry(
     elf: &[u8],
     firmware: &str,

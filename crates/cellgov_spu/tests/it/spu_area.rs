@@ -162,9 +162,17 @@ fn the_unit_gets_the_local_store_the_signals_and_their_modes() {
 
 #[test]
 fn each_access_that_the_model_does_not_answer_is_refused_by_its_own_name() {
+    use SpuAreaRefusal::{ChannelStore, StoreBits, UnmodelledChannel};
     let source = UnitId::new(0);
+    // The first four bytes of the local store.
+    let seed = || vec![word(AREA, 7)];
+    let select = |channel| vec![doubleword(CHANNEL, channel)];
+    let store = |channel, value| ChannelStore { channel, value };
+    // The setup stores, the refused access, its offset and its refusal,
+    // sorted by the offset.
     let cases = [
         (
+            seed(),
             Effect::ReservationAcquire {
                 line_addr: AREA,
                 source,
@@ -173,6 +181,7 @@ fn each_access_that_the_model_does_not_answer_is_refused_by_its_own_name() {
             SpuAreaRefusal::Reservation,
         ),
         (
+            seed(),
             Effect::SharedReadIntent {
                 range: range(AREA, 8),
                 source,
@@ -181,6 +190,7 @@ fn each_access_that_the_model_does_not_answer_is_refused_by_its_own_name() {
             SpuAreaRefusal::UnwrittenLocalStore,
         ),
         (
+            seed(),
             Effect::ConditionalStore {
                 range: range(AREA + 8, 4),
                 bytes: WritePayload::from_slice(&[0; 4]),
@@ -190,28 +200,260 @@ fn each_access_that_the_model_does_not_answer_is_refused_by_its_own_name() {
             8,
             SpuAreaRefusal::Reservation,
         ),
-        // SPU_RunCntl: a reserved bit is no run request.
+        // MFC_MSSync starts at the byte after the local store, and the model
+        // holds no register for it [CBEA p:105 s:8.8.1].
         (
-            word(PROBLEM + 0x401C, 4),
-            0x4_401C,
-            SpuAreaRefusal::StoreBits(4),
+            seed(),
+            word(PROBLEM, 0),
+            0x4_0000,
+            SpuAreaRefusal::PartialRegister,
         ),
+        // SPU_Mbox_Stat takes no store.
         (
+            seed(),
+            word(PROBLEM + 0x4014, 0),
+            0x4_4014,
+            SpuAreaRefusal::ReadOnly,
+        ),
+        // SPU_RunCntl: a reserved bit is no run request.
+        (seed(), word(PROBLEM + 0x401C, 4), 0x4_401C, StoreBits(4)),
+        (
+            seed(),
             word(PROBLEM + 0x401C, 5),
             0x4_401C,
             SpuAreaRefusal::RunRequest(5),
         ),
+        // A doubleword is more than the word of SPU_Status.
+        (
+            seed(),
+            doubleword(PROBLEM + 0x4024, 0),
+            0x4_4024,
+            SpuAreaRefusal::PartialRegister,
+        ),
+        // The index takes 5 bits. Channel 0 has the reserved bit 29,
+        // channel 27 the reserved bits 0 to 28, and the high word is
+        // reserved.
+        (vec![], doubleword(CHANNEL, 0x3E), 0x6_4060, StoreBits(0x20)),
+        // The count of an entry that no store gives. The mask has no count
+        // here.
+        (
+            select(1),
+            doubleword(COUNT, 1),
+            0x6_4068,
+            UnmodelledChannel(1),
+        ),
+        (select(3), doubleword(COUNT, 1), 0x6_4068, store(3, 1)),
+        (select(21), doubleword(COUNT, 15), 0x6_4068, store(21, 15)),
+        (select(0), doubleword(DATA, 0x1FFF), 0x6_4070, StoreBits(4)),
+        (
+            select(3),
+            doubleword(DATA, 1 << 32),
+            0x6_4070,
+            StoreBits(1 << 32),
+        ),
+        // Channel 7 has neither a count nor data here.
+        (
+            select(7),
+            doubleword(DATA, 0),
+            0x6_4070,
+            UnmodelledChannel(7),
+        ),
+        (select(24), doubleword(DATA, 1), 0x6_4070, store(24, 1)),
+        (select(27), doubleword(DATA, 0xF), 0x6_4070, StoreBits(8)),
+        // The outbound mailbox channel has no data here.
+        (
+            select(28),
+            doubleword(DATA, 0),
+            0x6_4070,
+            UnmodelledChannel(28),
+        ),
+        // The mailbox holds a message, so its oldest word is not 0.
+        (
+            vec![word(PROBLEM + 0x400C, 0x77), doubleword(CHANNEL, 29)],
+            doubleword(DATA, 0),
+            0x6_4070,
+            store(29, 0),
+        ),
     ];
-    for (access, offset, refusal) in cases {
-        let (mut rt, _) = runtime(vec![word(AREA, 7), access.clone()]);
-        commit(&mut rt, 1);
+    for (setup, access, offset, refusal) in cases {
+        let count = setup.len();
+        let mut effects = setup;
+        effects.push(access.clone());
+        let (mut rt, _) = runtime(effects);
+        commit(&mut rt, count);
         let step = rt.step().unwrap();
-        let refused = rt.refused_spu_area_access(&step).expect("a refusal");
+        let refused = rt.refused_spu_area_access(&step);
+        let refused = refused.unwrap_or_else(|| panic!("{offset:#x}: no refusal of {access:?}"));
         assert_eq!(
             (refused.spu, refused.offset, refused.refusal, refused.pc),
             (0, offset, refusal, Some(0x1000)),
-            "{access:?}"
+            "{offset:#x}: {access:?}, refusal {refusal:?}"
         );
+    }
+}
+
+/// Privilege 2 doublewords: the selected channel, its count and its data.
+const CHANNEL: u64 = AREA + 0x6_4060;
+const COUNT: u64 = AREA + 0x6_4068;
+const DATA: u64 = AREA + 0x6_4070;
+
+fn doubleword(at: u64, value: u64) -> Effect {
+    store(at, &value.to_be_bytes())
+}
+
+/// The refusal of the load that ends `effects`, or the word that it gives.
+fn last(effects: Vec<Effect>) -> Result<u64, SpuAreaRefusal> {
+    let count = effects.len();
+    let Effect::SharedReadIntent { range: window, .. } = effects[count - 1] else {
+        panic!("the last effect is a load");
+    };
+    let (mut rt, _) = runtime(effects);
+    commit(&mut rt, count - 1);
+    let step = rt.step().unwrap();
+    match rt.refused_spu_area_access(&step) {
+        Some(refused) => Err(refused.refusal),
+        None => Ok(rt
+            .memory()
+            .read(window)
+            .unwrap()
+            .iter()
+            .fold(0, |word, &byte| word << 8 | u64::from(byte))),
+    }
+}
+
+/// Each case loads a register after the accesses before it.
+///
+/// Facts: `hw.spu.area_reset.channel_counts`, `hw.spu.area_reset.channel_data`.
+#[test]
+fn a_channel_load_gives_a_word_only_after_a_source_gave_it() {
+    use SpuAreaRefusal::UnknownBits;
+    const SIGNAL_1: u64 = PROBLEM + 0x1_400C;
+    let select = |channel| doubleword(CHANNEL, channel);
+    let load = |at| Effect::SharedReadIntent {
+        range: range(at, 8),
+        source: UnitId::new(0),
+    };
+    let message = || word(PROBLEM + 0x400C, 0x77);
+    let unknown = Err(UnknownBits(u64::MAX));
+    let cases = [
+        // lv1's reset gives the counts of channels 3 and 21, and the data
+        // of channel 25. It gives neither of channel 27's count and
+        // channel 3's data.
+        (vec![select(3), load(COUNT)], Ok(0)),
+        (vec![select(21), load(COUNT)], Ok(16)),
+        (vec![select(25), load(DATA)], Ok(0)),
+        (vec![select(27), load(COUNT)], unknown),
+        (vec![select(3), load(DATA)], unknown),
+        (vec![select(27), doubleword(COUNT, 0), load(COUNT)], Ok(0)),
+        // The count and the data of an unread signal.
+        (vec![word(SIGNAL_1, 0x40), select(3), load(COUNT)], Ok(1)),
+        (vec![word(SIGNAL_1, 0x40), select(3), load(DATA)], Ok(0x40)),
+        // In OR mode, the word keeps bits from before the store.
+        (
+            vec![
+                doubleword(CONFIG, 1),
+                word(SIGNAL_1, 0x40),
+                select(3),
+                load(DATA),
+            ],
+            unknown,
+        ),
+        // The inbound mailbox, and the store that empties it.
+        (vec![message(), select(29), load(COUNT)], Ok(1)),
+        (
+            vec![message(), select(29), doubleword(COUNT, 0), load(COUNT)],
+            Ok(0),
+        ),
+        // SPU_Mbox_Stat then counts four free entries.
+        (
+            vec![
+                message(),
+                select(29),
+                doubleword(COUNT, 0),
+                Effect::SharedReadIntent {
+                    range: range(PROBLEM + 0x4014, 4),
+                    source: UnitId::new(0),
+                },
+            ],
+            Ok(0x400),
+        ),
+        (
+            vec![select(29), doubleword(DATA, 0), select(29), load(DATA)],
+            Ok(0),
+        ),
+        // With no second store of the index, the load reaches the entry
+        // after the one that the store gave.
+        (vec![select(29), doubleword(DATA, 0), load(DATA)], unknown),
+        // A store after a load gives a later entry than the oldest one.
+        (
+            vec![
+                select(29),
+                doubleword(DATA, 0),
+                message(),
+                select(29),
+                load(DATA),
+                doubleword(COUNT, 0),
+                doubleword(DATA, 0),
+                select(29),
+                load(DATA),
+            ],
+            unknown,
+        ),
+        // The signal raises S1 after the store of the pending events. With
+        // the reset's mask of 0, the count of the event status stays 0.
+        (
+            vec![
+                select(0),
+                doubleword(DATA, 0),
+                word(SIGNAL_1, 0x40),
+                load(DATA),
+            ],
+            unknown,
+        ),
+        (vec![select(0), word(SIGNAL_1, 0x40), load(COUNT)], Ok(0)),
+        // lv1's reset does not give the count of channel 9, so the first
+        // store of its count can raise Ms. The second one cannot.
+        (
+            vec![
+                select(0),
+                doubleword(DATA, 0),
+                select(9),
+                doubleword(COUNT, 1),
+                select(0),
+                load(DATA),
+            ],
+            unknown,
+        ),
+        (
+            vec![
+                select(9),
+                doubleword(COUNT, 1),
+                select(0),
+                doubleword(DATA, 0),
+                select(9),
+                doubleword(COUNT, 1),
+                select(0),
+                load(DATA),
+            ],
+            Ok(0),
+        ),
+        // [CBEA p:145 s:9.11, Figure 9-1] only an event or a wrch raises the count of the event status, so a store that enables a pending event leaves it.
+        (
+            vec![
+                select(0),
+                doubleword(DATA, 0x10),
+                select(1),
+                doubleword(DATA, 0x10),
+                select(0),
+                load(COUNT),
+            ],
+            Ok(0),
+        ),
+        // The mask keeps a reserved bit.
+        (vec![select(1), doubleword(DATA, 4), load(DATA)], Ok(4)),
+    ];
+    for (index, (effects, expected)) in cases.into_iter().enumerate() {
+        assert_eq!(last(effects), expected, "case {index}");
     }
 }
 

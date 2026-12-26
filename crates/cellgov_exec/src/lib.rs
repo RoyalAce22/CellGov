@@ -33,7 +33,7 @@ pub use interrupt_return::{
     BoundaryRegisters, CompareFields, CompareResult, ExternalRaiser, SaveRestore, CTR_WRITE,
     LR_WRITE,
 };
-pub use problem_state::{OutMailboxes, ProblemStateError, SignalNotifier};
+pub use problem_state::{ChannelPort, OutMailboxes, ProblemStateError, SignalNotifier};
 pub use stall::{ChannelStall, StallWake};
 pub use step_result::{
     DataAccessFault, ExecutionStepResult, FaultRegisterDump, InterruptRecord, LocalDiagnostics,

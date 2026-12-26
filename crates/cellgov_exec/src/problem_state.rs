@@ -12,6 +12,18 @@ pub enum SignalNotifier {
     Two,
 }
 
+/// One half of an SPU channel, as another processor reaches it, with the
+/// channel's number.
+///
+/// [CBEA p:236 s:16.3] privileged software saves and restores a channel's count and its data through separate registers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ChannelPort {
+    /// The channel count, which `SPU_ChnlCnt` reaches.
+    Count(u8),
+    /// The channel data, which `SPU_ChnlData` reaches.
+    Data(u8),
+}
+
 /// The unread messages in an SPU's outbound mailboxes.
 ///
 /// Facts: `hw.spu.mailboxes.outbound_status`.

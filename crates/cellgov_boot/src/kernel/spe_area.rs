@@ -28,8 +28,8 @@ use cellgov_spu::SpuExecutionUnit;
 /// Why CellGov stops at an access to the area of a physical SPU.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpeAreaCause {
-    /// CellGov models nothing at the first byte of the access that no
-    /// window answers.
+    /// The access reaches a byte outside each window, and CellGov models
+    /// nothing there.
     Unmodelled,
     /// The model of the area does not answer the access.
     Refused(SpuAreaRefusal),
@@ -101,8 +101,8 @@ pub(super) fn spe_area_regions(firmware: &str) -> impl Iterator<Item = Region> +
     })
 }
 
-/// Declares each part of the areas at `firmware` that no window holds an
-/// unmodelled span of `mem`.
+/// Declares an unmodelled span of `mem` over each part of the areas at
+/// `firmware` that no window holds.
 ///
 /// # Errors
 ///

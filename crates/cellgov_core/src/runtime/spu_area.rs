@@ -2,17 +2,17 @@
 //!
 //! An area holds the SPU's local store, its problem state registers and its
 //! privilege 2 registers. Behind each area is an SPU unit of the registry.
-//! The windows of [`SPU_AREA_WINDOWS`] hold the bytes that a load gets:
-//! - A committed store reaches the unit, and then the runtime rewrites the
-//!   registers of the area.
-//! - [`Runtime::refused_spu_area_access`] names each access that the model
-//!   does not answer. The caller stops the run there, before the commit.
+//! The windows of [`SPU_AREA_WINDOWS`] hold the bytes that a load gets. A
+//! committed store reaches the unit, and then the runtime rewrites the
+//! registers of the area. [`Runtime::refused_spu_area_access`] names each
+//! access that the model does not answer.
 //!
-//! The registers that only the hypervisor accesses are in
+//! The registers that reach the SPU's channels are in `spu_channels`, and
+//! the registers that only the hypervisor accesses are in
 //! `spu_privilege_1`.
 //!
-//! The unit does not run. A start request is a refusal, because the MFC of
-//! the unit does not translate the addresses of its commands.
+//! The unit does not run. The model refuses a start request, because the MFC
+//! of the unit does not translate the addresses of its commands.
 //!
 //! Facts: `topic:hw.spu.area_registers`, `topic:hw.spu.area_reset`,
 //! `topic:hw.spu.area_start`.
@@ -31,7 +31,8 @@ use cellgov_ps3_abi::hw::spu::{
 };
 use cellgov_ps3_abi::hw::spu_area::{
     kept_bits, MFC_CNTL_DH, MFC_CNTL_OFFSET, MFC_CNTL_PC, MFC_CNTL_PS, MFC_CNTL_Q, MFC_CNTL_R,
-    MFC_CNTL_SC, MFC_CNTL_SM, MFC_CNTL_SS, SPU_CFG_OFFSET, SPU_CFG_READ_BITS,
+    MFC_CNTL_SC, MFC_CNTL_SM, MFC_CNTL_SS, SPU_CFG_OFFSET, SPU_CFG_READ_BITS, SPU_CHNL_CNT_OFFSET,
+    SPU_CHNL_DATA_OFFSET, SPU_CHNL_INDEX_OFFSET,
 };
 use cellgov_ps3_abi::lv1::spe::{
     LOGICAL_SPE_AREA_SIZE, LOGICAL_SPE_PRIV2_OFFSET, LOGICAL_SPE_PROBLEM_OFFSET,
@@ -41,6 +42,7 @@ use cellgov_sync::MailboxId;
 use cellgov_trace::HostWriter;
 
 use super::spaces::AddressSpaceId;
+use super::spu_channels::{ChannelAccess, ChannelHalf, CHANNEL_NUMBER_BITS};
 use super::spu_privilege_1::InterruptStatus;
 use super::{Runtime, RuntimeStep};
 
@@ -68,12 +70,14 @@ enum Register {
     Npc,
     Signal(SignalNotifier),
     MfcControl,
+    ChannelIndex,
+    Channel(ChannelHalf),
     Config,
 }
 
-/// Each register with its offset in the area and its size in bytes,
-/// ascending.
-const REGISTERS: [(Register, u64, u64); 9] = [
+/// Each register with its offset in the area and its size in bytes, in order
+/// of offset.
+const REGISTERS: [(Register, u64, u64); 12] = [
     (Register::InMbox, problem(SPU_IN_MBOX_OFFSET), 4),
     (Register::MboxStat, problem(SPU_MBOX_STAT_OFFSET), 4),
     (Register::RunCntl, problem(SPU_RUN_CNTL_OFFSET), 4),
@@ -95,6 +99,21 @@ const REGISTERS: [(Register, u64, u64); 9] = [
         8,
     ),
     (
+        Register::ChannelIndex,
+        LOGICAL_SPE_PRIV2_OFFSET + SPU_CHNL_INDEX_OFFSET,
+        8,
+    ),
+    (
+        Register::Channel(ChannelHalf::Count),
+        LOGICAL_SPE_PRIV2_OFFSET + SPU_CHNL_CNT_OFFSET,
+        8,
+    ),
+    (
+        Register::Channel(ChannelHalf::Data),
+        LOGICAL_SPE_PRIV2_OFFSET + SPU_CHNL_DATA_OFFSET,
+        8,
+    ),
+    (
         Register::Config,
         LOGICAL_SPE_PRIV2_OFFSET + SPU_CFG_OFFSET,
         8,
@@ -106,12 +125,11 @@ const fn problem(offset: u32) -> u64 {
     LOGICAL_SPE_PROBLEM_OFFSET + offset as u64
 }
 
-/// The parts of an area that the model answers, as offset and size,
-/// ascending: the local store, then each register.
+/// The parts of an area that the model answers, as offset and size, in order
+/// of offset: the local store, then each register.
 ///
-/// The memory of the runtime holds a reserved region at each part before
-/// [`Runtime::open_spu_area`], and an unmodelled span over the rest of the
-/// area.
+/// Before [`Runtime::open_spu_area`], the caller gives the memory a reserved
+/// region at each part and an unmodelled span over the rest of the area.
 pub const SPU_AREA_WINDOWS: [(u64, u64); 1 + REGISTERS.len()] = {
     let mut windows = [(0, LS_SIZE); 1 + REGISTERS.len()];
     let mut at = 0;
@@ -175,7 +193,7 @@ pub enum SpuAreaRefusal {
     /// A load keeps these bits of a register, and no source gives them.
     #[error("no source gives the bits 0x{0:x} of the register")]
     UnknownBits(u64),
-    /// The access does not reach the whole register and nothing else.
+    /// The access does not reach exactly one whole register.
     #[error("the access is not one access of the whole register")]
     PartialRegister,
     /// A store reaches a register that only loads can access.
@@ -191,6 +209,21 @@ pub enum SpuAreaRefusal {
          which CellGov does not do"
     )]
     RunRequest(u32),
+    /// An access to the count or the data of this SPU channel, which the
+    /// model does not answer.
+    #[error("CellGov does not model this register for SPU channel {0}")]
+    UnmodelledChannel(u8),
+    /// A store of `value` to the count or the data of an SPU channel. The
+    /// model does not hold the channel in that state.
+    #[error(
+        "CellGov does not model a store of 0x{value:x} to this register for SPU channel {channel}"
+    )]
+    ChannelStore {
+        /// The channel that `SPU_ChnlIndex` selects.
+        channel: u8,
+        /// The word of the store.
+        value: u32,
+    },
     /// The access takes a reservation or depends on one.
     #[error("CellGov does not model a reservation on an SPU's area")]
     Reservation,
@@ -296,6 +329,7 @@ pub(super) struct SpuArea {
     mfc: MfcControl,
     /// The mode bits of `SPU_Cfg`.
     config: u64,
+    pub(super) channels: ChannelAccess,
     /// A logical SPE held the SPU at an earlier commit.
     held: bool,
     /// lv1 took the SPU back after that.
@@ -324,6 +358,10 @@ impl LaneValue for SpuArea {
         for (class, status) in (0..).zip(self.interrupts.0) {
             lanes.lane(6, class, status);
         }
+        lanes.lane(7, 0, u64::from(self.channels.index));
+        lanes.lane(7, 1, u64::from(self.channels.counts));
+        lanes.lane(7, 2, u64::from(self.channels.data));
+        lanes.lane(7, 3, u64::from(self.channels.past_oldest));
     }
 }
 
@@ -365,6 +403,16 @@ pub(super) fn word_of(bytes: &[u8]) -> u64 {
         .fold(0, |word, &byte| word << 8 | u64::from(byte))
 }
 
+/// The bit of `SPU_Cfg` that puts `register` in OR mode.
+///
+/// [CBEA p:239 s:16.4] SPU_Cfg bit 63 sets signal notification 1's mode, and bit 62 sets 2's.
+const fn signal_mode_bit(register: SignalNotifier) -> u64 {
+    match register {
+        SignalNotifier::One => 1,
+        SignalNotifier::Two => 2,
+    }
+}
+
 /// Whether the model takes a store of `value` to `register`.
 fn check_store(register: Register, value: u64) -> Result<(), SpuAreaRefusal> {
     let taken = match register {
@@ -378,6 +426,9 @@ fn check_store(register: Register, value: u64) -> Result<(), SpuAreaRefusal> {
         Register::InMbox | Register::Signal(_) => u64::MAX,
         Register::Npc => NPC_BITS,
         Register::MfcControl => MFC_CNTL_STORE_BITS,
+        Register::ChannelIndex => CHANNEL_NUMBER_BITS,
+        // The caller checks the word against the selected channel.
+        Register::Channel(_) => u64::MAX,
         Register::Config => SPU_CFG_SIGNAL_MODE_BITS,
     };
     match value & !taken {
@@ -427,6 +478,7 @@ impl Runtime {
             written: WrittenBytes::default(),
             mfc: MfcControl::default(),
             config: 0,
+            channels: ChannelAccess::default(),
             held: false,
             released: false,
         };
@@ -500,6 +552,10 @@ impl Runtime {
             };
         }
         let register = whole_register(offset, len).map_err(|refusal| (offset, refusal))?;
+        if let Register::Channel(half) = register {
+            self.check_spu_channel(area, half, store.map(word_of))
+                .map_err(|refusal| (offset, refusal))?;
+        }
         if let Some(bytes) = store {
             return check_store(register, word_of(bytes)).map_err(|refusal| (offset, refusal));
         }
@@ -526,7 +582,8 @@ impl Runtime {
         let unit = area.unit;
         Some(match register {
             Register::InMbox | Register::RunCntl | Register::Signal(_) => return None,
-            // lv1's reset waits for R = 0 and keeps no other bit.
+            // lv1's reset waits for R = 0, and no source gives the other bits
+            // after it.
             Register::Status => (
                 u64::from(self.unit_spu_status(unit)? & SPU_STATUS_R),
                 u64::from(SPU_STATUS_R),
@@ -538,38 +595,39 @@ impl Runtime {
                 (u64::from(free) << 8, u64::MAX)
             }
             Register::MfcControl => area.mfc.load(),
+            Register::ChannelIndex => (u64::from(area.channels.index), u64::MAX),
+            Register::Channel(half) => self.load_spu_channel(area, half),
             Register::Config => (area.config, SPU_CFG_READ_BITS),
         })
     }
 
     /// Give each store of the committed batch that reaches an area to its
-    /// SPU, and record which SPUs lv1 took back.
+    /// SPU, and record which SPUs lv1 took back. Also record each load
+    /// that moves the data port of the inbound mailbox.
     ///
     /// The caller checked the batch with
-    /// [`Self::refused_spu_area_access`]. A refused store that gets here
-    /// is logged as a broken invariant.
+    /// [`Self::refused_spu_area_access`]. The runtime logs a refused store
+    /// that gets here as a broken invariant.
     pub(super) fn route_spu_area_stores(&mut self, space: AddressSpaceId, effects: &[Effect]) {
         if self.spu_areas.0.is_empty() || space != AddressSpaceId::BOOT {
             return;
         }
-        let spus: Vec<u64> = self.spu_areas.0.keys().copied().collect();
-        for spu in spus {
-            let holds = self.spu_is_held(spu);
-            let mut taken_back = false;
-            if let Some(area) = self.spu_areas.0.get_mut(&spu) {
-                taken_back = area.held && !holds && !area.released;
-                area.released |= taken_back;
-                area.held |= holds;
-            }
-            if taken_back {
-                self.unmap_spu_privilege_1(spu);
-            }
-        }
+        self.record_spus_taken_back();
         for effect in effects {
-            let Effect::SharedWriteIntent { range, bytes, .. } = effect else {
-                continue;
+            let (range, store) = match effect {
+                Effect::SharedReadIntent { range, .. } => (range, None),
+                Effect::SharedWriteIntent { range, bytes, .. } => (range, Some(bytes)),
+                _ => continue,
             };
             let Some((spu, area, offset)) = self.spu_areas.at(range.start().raw()) else {
+                continue;
+            };
+            let Some(bytes) = store else {
+                if whole_register(offset, range.length())
+                    == Ok(Register::Channel(ChannelHalf::Data))
+                {
+                    self.note_spu_channel_data_load(spu);
+                }
                 continue;
             };
             let bytes = bytes.bytes();
@@ -590,6 +648,24 @@ impl Runtime {
         }
     }
 
+    /// Records which SPUs a logical SPE holds, and unmaps the privilege 1
+    /// windows of each SPU that lv1 took back.
+    fn record_spus_taken_back(&mut self) {
+        let spus: Vec<u64> = self.spu_areas.0.keys().copied().collect();
+        for spu in spus {
+            let holds = self.spu_is_held(spu);
+            let mut taken_back = false;
+            if let Some(area) = self.spu_areas.0.get_mut(&spu) {
+                taken_back = area.held && !holds && !area.released;
+                area.released |= taken_back;
+                area.held |= holds;
+            }
+            if taken_back {
+                self.unmap_spu_privilege_1(spu);
+            }
+        }
+    }
+
     /// Land the checked store of `bytes` at `offset` of the area of `spu`.
     fn land_spu_area_store(
         &mut self,
@@ -601,27 +677,26 @@ impl Runtime {
             return Err(ProblemStateError::UnknownUnit);
         };
         if offset < LS_SIZE {
-            self.registry
-                .unit_mut(unit)?
-                .land_local_store(offset as u32, bytes)?;
-            if let Some(area) = self.spu_areas.0.get_mut(&spu) {
-                area.written.insert(offset, offset + bytes.len() as u64);
-            }
-            let reached = ByteRange::contiguous_u32(offset as u32, bytes.len() as u32);
-            self.observations
-                .problem_state_accesses
-                .push((unit, reached));
-            return Ok(());
+            return self.land_spu_local_store(spu, unit, offset, bytes);
         }
         self.note_problem_state_access(unit);
         let value = word_of(bytes);
         match whole_register(offset, bytes.len() as u64) {
-            Ok(Register::InMbox) => self.write_unit_in_mbox(unit, value as u32)?,
+            Ok(Register::InMbox) => {
+                self.write_unit_in_mbox(unit, value as u32)?;
+                self.note_spu_channel_event(spu);
+            }
             Ok(Register::RunCntl) => self.request_unit_stop(unit)?,
             Ok(Register::Npc) => self.write_unit_npc(unit, value as u32)?,
             Ok(Register::Signal(register)) => {
-                self.write_unit_signal(unit, register, value as u32)?;
+                self.land_spu_signal_store(spu, unit, register, value as u32)?;
             }
+            Ok(Register::ChannelIndex) => {
+                if let Some(area) = self.spu_areas.0.get_mut(&spu) {
+                    area.channels.select(value as u8);
+                }
+            }
+            Ok(Register::Channel(half)) => self.land_spu_channel_store(spu, half, value as u32)?,
             Ok(Register::MfcControl) => {
                 if let Some(area) = self.spu_areas.0.get_mut(&spu) {
                     area.mfc = area.mfc.stored(value);
@@ -629,9 +704,10 @@ impl Runtime {
             }
             Ok(Register::Config) => {
                 let target = self.registry.unit_mut(unit)?;
-                // [CBEA p:239 s:16.4] SPU_Cfg bit 63 sets signal notification 1's mode, and bit 62 sets 2's.
-                target.set_signal_logical_or(SignalNotifier::One, value & 1 != 0)?;
-                target.set_signal_logical_or(SignalNotifier::Two, value & 2 != 0)?;
+                for register in [SignalNotifier::One, SignalNotifier::Two] {
+                    let logical_or = value & signal_mode_bit(register) != 0;
+                    target.set_signal_logical_or(register, logical_or)?;
+                }
                 if let Some(area) = self.spu_areas.0.get_mut(&spu) {
                     area.config = value;
                 }
@@ -639,6 +715,47 @@ impl Runtime {
             Ok(Register::Status | Register::MboxStat) | Err(_) => {}
         }
         self.project_spu_area(spu);
+        Ok(())
+    }
+
+    /// Land the store of `bytes` in the local store of `unit`, and record
+    /// the bytes of the area of `spu` as written.
+    fn land_spu_local_store(
+        &mut self,
+        spu: u64,
+        unit: UnitId,
+        offset: u64,
+        bytes: &[u8],
+    ) -> Result<(), ProblemStateError> {
+        self.registry
+            .unit_mut(unit)?
+            .land_local_store(offset as u32, bytes)?;
+        if let Some(area) = self.spu_areas.0.get_mut(&spu) {
+            area.written.insert(offset, offset + bytes.len() as u64);
+        }
+        let reached = ByteRange::contiguous_u32(offset as u32, bytes.len() as u32);
+        self.observations
+            .problem_state_accesses
+            .push((unit, reached));
+        Ok(())
+    }
+
+    /// Write `value` to a signal notification register of `unit`. A store
+    /// in overwrite mode replaces the word that the channel of `spu` held.
+    fn land_spu_signal_store(
+        &mut self,
+        spu: u64,
+        unit: UnitId,
+        register: SignalNotifier,
+        value: u32,
+    ) -> Result<(), ProblemStateError> {
+        self.write_unit_signal(unit, register, value)?;
+        if let Some(area) = self.spu_areas.0.get_mut(&spu) {
+            if area.config & signal_mode_bit(register) == 0 {
+                area.channels.signal_overwritten(register);
+            }
+        }
+        self.note_spu_channel_event(spu);
         Ok(())
     }
 

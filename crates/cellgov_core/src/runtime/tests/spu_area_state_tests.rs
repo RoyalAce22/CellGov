@@ -17,6 +17,7 @@ fn area() -> SpuArea {
         written: WrittenBytes::default(),
         mfc: MfcControl::default(),
         config: 0,
+        channels: ChannelAccess::default(),
         held: false,
         released: false,
     }
@@ -79,7 +80,7 @@ fn mfc_control_follows_each_store_of_the_kernels_suspend_and_purge() {
 fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
     assert_eq!(SpuAreas::default().sync_term(), 0);
     let term = |spu, area| SpuAreas(BTreeMap::from([(spu, area)])).sync_term();
-    let changes: [fn(&mut SpuArea); 13] = [
+    let changes: [fn(&mut SpuArea); 17] = [
         |a| a.at.area += 0x8_0000,
         |a| a.at.privilege_1 += 0x2000,
         |a| a.unit = UnitId::new(3),
@@ -91,6 +92,10 @@ fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
         |a| a.mfc.purged = true,
         |a| a.mfc.decrementer_halted = true,
         |a| a.config = 1,
+        |a| a.channels.index = 0,
+        |a| a.channels.counts = 0,
+        |a| a.channels.data = 0,
+        |a| a.channels.past_oldest = true,
         |a| a.held = true,
         |a| a.released = true,
     ];

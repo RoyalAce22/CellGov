@@ -5,6 +5,13 @@
 //!
 //! Facts: `topic:hw.spu.area_registers`.
 
+use super::spu::{
+    event, MFC_ATOMIC_STAT_G, MFC_ATOMIC_STAT_S, MFC_ATOMIC_STAT_U, MFC_CMD, MFC_RD_ATOMIC_STAT,
+    MFC_RD_LIST_STALL_STAT, MFC_RD_TAG_STAT, MFC_SPU_QUEUE_DEPTH, MFC_WR_MSSYNC_REQ,
+    MFC_WR_TAG_UPDATE, SPU_RD_EVENT_STAT, SPU_RD_IN_MBOX, SPU_RD_SIG_NOTIFY_1, SPU_RD_SIG_NOTIFY_2,
+    SPU_WR_EVENT_MASK, SPU_WR_OUT_INTR_MBOX, SPU_WR_OUT_MBOX,
+};
+
 /// `MFC_CNTL`'s offset in an SPE's privilege 2 area.
 ///
 /// [CBEA p:228 s:15.10] MFC_CNTL is at offset x'03000' of the privilege 2 area.
@@ -14,6 +21,110 @@ pub const MFC_CNTL_OFFSET: u64 = 0x0_3000;
 ///
 /// [CBEA p:239 s:16.4] SPU_Cfg is at offset x'04078' of the privilege 2 area.
 pub const SPU_CFG_OFFSET: u64 = 0x0_4078;
+
+/// `SPU_ChnlIndex`'s offset in an SPE's privilege 2 area.
+///
+/// [CBEA p:236 s:16.3.1] SPU_ChnlIndex is at offset x'04060' of the privilege 2 area.
+pub const SPU_CHNL_INDEX_OFFSET: u64 = 0x0_4060;
+
+/// `SPU_ChnlCnt`'s offset in an SPE's privilege 2 area.
+///
+/// [CBEA p:238 s:16.3.3] SPU_ChnlCnt is at offset x'04068' of the privilege 2 area.
+pub const SPU_CHNL_CNT_OFFSET: u64 = 0x0_4068;
+
+/// `SPU_ChnlData`'s offset in an SPE's privilege 2 area.
+///
+/// [CBEA p:237 s:16.3.2] SPU_ChnlData is at offset x'04070' of the privilege 2 area.
+pub const SPU_CHNL_DATA_OFFSET: u64 = 0x0_4070;
+
+/// The value of `SPU_ChnlIndex` after lv1's reset: the channel of the last
+/// table row that the reset walks.
+///
+/// Facts: `hw.spu.area_reset.channel_index`.
+pub const SPU_CHNL_INDEX_RESET: u8 = SPU_WR_OUT_INTR_MBOX;
+
+/// The data that CellGov takes for a channel through `SPU_ChnlData`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpuChannelData {
+    /// A word that sets no other bit than these.
+    Bits(u32),
+    /// The word 0, while the channel holds nothing.
+    Zero,
+}
+
+/// What `SPU_ChnlCnt` and `SPU_ChnlData` reach of one SPU channel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpuChannelPort {
+    /// The channel number.
+    pub channel: u8,
+    /// The count of the channel while it holds nothing. `None` for a
+    /// channel whose count CellGov does not answer here.
+    pub empty_count: Option<u32>,
+    /// The data that a store can give. `None` for a channel whose data
+    /// CellGov does not answer here.
+    pub data: Option<SpuChannelData>,
+    /// Whether lv1's reset stores the empty count.
+    pub reset_count: bool,
+    /// Whether lv1's reset stores the data 0.
+    pub reset_data: bool,
+}
+
+const fn channel_port(
+    channel: u8,
+    empty_count: Option<u32>,
+    data: Option<SpuChannelData>,
+    (reset_count, reset_data): (bool, bool),
+) -> SpuChannelPort {
+    SpuChannelPort {
+        channel,
+        empty_count,
+        data,
+        reset_count,
+        reset_data,
+    }
+}
+
+/// The channels that the kernel sets when it prepares an SPU, ascending.
+///
+/// [CBEA p:238 s:16.3.3] gives the initial counts of the channels, except
+/// x'9'. The MFC_Cmd count is implementation-dependent there.
+/// [CBEA p:143 s:9.10] the MFC_WrMSSyncReq count is 1 with no request outstanding.
+///
+/// Channels x'0' and x'1B' have reserved bits, and no source gives the state
+/// that a store to a reserved bit leaves.
+/// [CBEA p:29 s:1.5] an implementation drops a reserved bit or keeps its state.
+/// [CBEA p:153 s:9.11.3] a read of the event mask gives the last word written, so the mask takes each bit.
+///
+/// Facts: `hw.spu.area_start.channel_values`, `hw.spu.area_start.channel_9`,
+/// `hw.spu.area_reset.channel_counts`, `hw.spu.area_reset.channel_data`.
+pub const SPU_CHANNEL_PORTS: &[SpuChannelPort] = {
+    use SpuChannelData::{Bits, Zero};
+    const WORD: Option<SpuChannelData> = Some(Bits(u32::MAX));
+    const EVENTS: Option<SpuChannelData> = Some(Bits(event::ALL));
+    const ATOMIC: Option<SpuChannelData> = Some(Bits(
+        MFC_ATOMIC_STAT_G | MFC_ATOMIC_STAT_U | MFC_ATOMIC_STAT_S,
+    ));
+    &[
+        channel_port(SPU_RD_EVENT_STAT, Some(0), EVENTS, (true, false)),
+        channel_port(SPU_WR_EVENT_MASK, None, WORD, (false, true)),
+        channel_port(SPU_RD_SIG_NOTIFY_1, Some(0), WORD, (true, false)),
+        channel_port(SPU_RD_SIG_NOTIFY_2, Some(0), WORD, (true, false)),
+        channel_port(MFC_WR_MSSYNC_REQ, Some(1), None, (false, false)),
+        channel_port(MFC_CMD, Some(MFC_SPU_QUEUE_DEPTH), None, (true, false)),
+        channel_port(MFC_WR_TAG_UPDATE, Some(1), None, (true, false)),
+        channel_port(MFC_RD_TAG_STAT, Some(0), Some(Zero), (true, false)),
+        channel_port(MFC_RD_LIST_STALL_STAT, Some(0), Some(Zero), (false, true)),
+        channel_port(MFC_RD_ATOMIC_STAT, Some(0), ATOMIC, (false, true)),
+        channel_port(SPU_WR_OUT_MBOX, Some(1), None, (true, false)),
+        channel_port(SPU_RD_IN_MBOX, Some(0), Some(Zero), (true, false)),
+        channel_port(SPU_WR_OUT_INTR_MBOX, Some(1), None, (true, false)),
+    ]
+};
+
+/// The row of `channel` in [`SPU_CHANNEL_PORTS`].
+pub fn spu_channel_port(channel: u8) -> Option<&'static SpuChannelPort> {
+    SPU_CHANNEL_PORTS.iter().find(|row| row.channel == channel)
+}
 
 /// `MFC_CNTL` Sc: a request to suspend both command queues (bit 63).
 ///
@@ -83,12 +194,11 @@ const fn reader(low: u64, kept: u64) -> SpuAreaReader {
     }
 }
 
-/// The loads of `SPU_Status`, `MFC_CNTL` and `SPU_Cfg` whose kept bits are
-/// read, ascending by address.
+/// The loads of `SPU_Status`, `MFC_CNTL` and `SPU_Cfg` for which the kept
+/// bits are known, ascending by address.
 ///
-/// They are the loads of six kernel functions, which the row comments
-/// describe. Other kernel functions load these registers too. CellGov takes
-/// a load that the table does not name as one that keeps every bit.
+/// Other kernel functions load these registers too. [`kept_bits`] takes a
+/// load with no row as one that keeps every bit.
 ///
 /// Facts: `topic:hw.spu.area_readers`.
 pub const SPU_AREA_READERS: &[SpuAreaReader] = &[
