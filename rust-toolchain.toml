@@ -2,5 +2,5 @@
 # workflows and the pre-push gate read it with `.github/ci.sh`. Not the
 # MSRV -- that is [workspace.package] rust-version, which CI checks builds.
 [toolchain]
-channel = "1.95.0"
+channel = "1.101.0"
 components = ["clippy", "rustfmt"]
