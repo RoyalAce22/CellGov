@@ -171,8 +171,9 @@ impl Hypervisor {
     ///
     /// No thread gives running registers, so a call that sends a running
     /// thread an interprocessor interrupt is a refusal; see
-    /// [`Self::dispatch_signalling`]. A paused thread that the call wakes
-    /// keeps its decrementer. The caller takes a page table load.
+    /// [`Self::dispatch_signalling`]. The caller and a paused thread that
+    /// the call wakes keep their decrementers. The caller takes a page
+    /// table load.
     pub fn dispatch_returning(
         &mut self,
         request: &HypercallRequest,

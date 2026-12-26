@@ -9,9 +9,9 @@ const MTDEC_R4: u32 = 0x7C96_03A6;
 /// `mfspr r8, 22`: `mfdec r8`.
 const MFDEC_R8: u32 = 0x7D16_02A6;
 
-/// lv1's return writes DEC = 0 [OFW-4.93 lv1 a:0x2C425C-0x2C4274].
+/// [OFW-4.93 lv1 a:0x102C-0x1050] [OFW-4.93 lv1 a:0x1094-0x109C].
 #[test]
-fn a_decrementer_wake_from_a_negative_decrementer_resumes_with_dec_0() {
+fn a_mode_0_pause_with_a_negative_decrementer_returns_with_dec_0() {
     let mut code = vec![LIS_R4_8000, MTDEC_R4, LI_R3_0, LI_R11_PAUSE, SC_1, MFDEC_R8];
     code.extend(send_r8());
     code.push(B_SELF);
