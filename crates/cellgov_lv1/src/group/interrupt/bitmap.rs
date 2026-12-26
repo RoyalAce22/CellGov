@@ -30,10 +30,13 @@ use cellgov_ps3_abi::lv1::irq_plug::plug_status_bit;
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::{InterruptChange, IRQ_STATE_BITMAP_SOURCE, IRQ_STATUS_SHADOW_SOURCE};
+use super::{
+    InterruptChange, IRQ_STATE_BITMAP_SOURCE, IRQ_STATE_BITMAP_STORAGE_SOURCE,
+    IRQ_STATUS_SHADOW_SOURCE,
+};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
-use crate::group::memory::region as memory;
+use crate::group::memory::region::{self as memory, MemoryState};
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -46,6 +49,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
             request,
             input.firmware,
             input.groups.interrupt().bitmaps(),
+            input.groups.memory().regions(),
             input.storage,
         )
     },
@@ -75,6 +79,27 @@ impl LaneValue for IrqStateBitmapRegistration {
         lanes.lane(1, 0, self.key.ppe_id);
         lanes.lane(2, 0, u64::from(self.key.thread));
         lanes.lane(3, 0, self.lpar_address);
+    }
+}
+
+/// The storage of a bitmap in a region that `allocate_memory` created.
+///
+/// A bitmap in the real mode region has no such storage: its real address
+/// is its logical partition address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IrqStateBitmapStorage {
+    /// The thread that the bitmap belongs to.
+    pub key: IrqStateBitmapKey,
+    /// The bitmap's real address in CellGov's storage.
+    pub real_address: u64,
+}
+
+/// Fields 1 to 3: the logical PPE id, the thread and the real address.
+impl LaneValue for IrqStateBitmapStorage {
+    fn lanes(&self, lanes: &mut ObjectLanes) {
+        lanes.lane(1, 0, self.key.ppe_id);
+        lanes.lane(2, 0, u64::from(self.key.thread));
+        lanes.lane(3, 0, self.real_address);
     }
 }
 
@@ -119,6 +144,9 @@ impl LaneValue for StatusShadow {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct IrqStateBitmapState {
     bitmaps: BTreeMap<IrqStateBitmapKey, u64>,
+    /// The real address of each bitmap in a region that `allocate_memory`
+    /// created.
+    storage: BTreeMap<IrqStateBitmapKey, u64>,
     /// Each shadow with a set bit. A thread that is not here has a shadow
     /// of 0, as lv1's context constructor sets it
     /// [OFW-4.93 lv1 a:0x2C3F78-0x2C3F84].
@@ -132,16 +160,29 @@ impl IrqStateBitmapState {
         &self.bitmaps
     }
 
-    /// The address of the bitmap of the thread `key`, or `None` when the
-    /// thread registered none.
+    /// The real address of the bitmap of the thread `key`, or `None` when
+    /// the thread registered none.
     pub fn bitmap(&self, key: IrqStateBitmapKey) -> Option<u64> {
-        self.bitmaps.get(&key).copied()
+        self.storage
+            .get(&key)
+            .or_else(|| self.bitmaps.get(&key))
+            .copied()
     }
 
-    /// Keeps `registration`. It replaces an earlier bitmap of its thread.
+    /// Keeps `registration`, for a bitmap in the real mode region. It
+    /// replaces an earlier bitmap of its thread.
+    ///
+    /// For a bitmap in an allocated region, call [`Self::store`] next.
     pub(crate) fn register(&mut self, registration: IrqStateBitmapRegistration) {
         self.bitmaps
             .insert(registration.key, registration.lpar_address);
+        self.storage.remove(&registration.key);
+    }
+
+    /// Keeps the real address of the bitmap that its thread registered in
+    /// an allocated region.
+    pub(crate) fn store(&mut self, storage: IrqStateBitmapStorage) {
+        self.storage.insert(storage.key, storage.real_address);
     }
 
     /// Whether a thread of the logical PPE `ppe_id` holds a bitmap.
@@ -173,6 +214,8 @@ impl IrqStateBitmapState {
     ///
     /// The objects are of these lane sources:
     /// - each bitmap is one object of `IRQ_STATE_BITMAP_SOURCE`;
+    /// - the real address of each bitmap in an allocated region is one
+    ///   object of `IRQ_STATE_BITMAP_STORAGE_SOURCE`;
     /// - each shadow with a set bit is one object of
     ///   `IRQ_STATUS_SHADOW_SOURCE`.
     ///
@@ -190,9 +233,19 @@ impl IrqStateBitmapState {
                         &registration,
                     ))
                 });
+        let storage =
+            (0u64..)
+                .zip(&self.storage)
+                .fold(bitmaps, |sum, (index, (&key, &real_address))| {
+                    sum.wrapping_add(lanes::value_term(
+                        IRQ_STATE_BITMAP_STORAGE_SOURCE,
+                        index,
+                        &IrqStateBitmapStorage { key, real_address },
+                    ))
+                });
         (0u64..)
             .zip(&self.shadows)
-            .fold(bitmaps, |sum, (index, (&key, &doublewords))| {
+            .fold(storage, |sum, (index, (&key, &doublewords))| {
                 let shadow = StatusShadow { key, doublewords };
                 sum.wrapping_add(lanes::value_term(IRQ_STATUS_SHADOW_SOURCE, index, &shadow))
             })
@@ -213,20 +266,27 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// The r3 of lv1's region checks for a bitmap at `address`, or `None` when it passes.
+/// The r3 of lv1's size checks for a bitmap at `offset` in a region of
+/// `size` bytes, or `None` when it passes.
 ///
-/// lv1 looks up the region at base 0, the real mode region, which holds
-/// the addresses below `rm_size`. An address at or past `rm_size` is in
-/// no region. A bitmap that passes the region's end fails the region
-/// check.
-fn real_mode_region_check(address: u64, rm_size: u64) -> Option<u64> {
-    if address >= rm_size {
+/// lv1 finds no region for an address at or past the region's end
+/// [OFW-4.93 lv1 a:0x2CE798-0x2CE7A8]. A bitmap that passes the region's
+/// end fails the region check.
+fn region_size_check(offset: u64, size: u64) -> Option<u64> {
+    if offset >= size {
         Some(IRQ_STATE_BITMAP_NO_REGION_R3)
-    } else if address.saturating_add(IRQ_STATE_BITMAP_BYTES) > rm_size {
+    } else if size - offset < IRQ_STATE_BITMAP_BYTES {
         Some(IRQ_STATE_BITMAP_REGION_R3)
     } else {
         None
     }
+}
+
+/// Whether the bitmap at `offset` in a region is in one page of
+/// 2^`page_size_exp` bytes.
+fn in_one_page(offset: u64, page_size_exp: u8) -> bool {
+    let page = |byte: u64| byte.checked_shr(u32::from(page_size_exp)).unwrap_or(0);
+    page(offset) == page(offset + (IRQ_STATE_BITMAP_BYTES - 1))
 }
 
 /// Hypercall 11: registers the bitmap at r5 for thread r4 of the logical PPE r3.
@@ -238,25 +298,41 @@ fn real_mode_region_check(address: u64, rm_size: u64) -> Option<u64> {
 ///
 /// A call that fails one of lv1's checks gets lv1's own r3, with r4 to
 /// r10 cleared. See [`IRQ_STATE_BITMAP_PPE_ID_R3`] for the checks and
-/// their order. CellGov answers the region checks for the real mode
-/// region only: the 4.93 console's boot shows that the kernel's bitmap
-/// there passes the checks that read lv1's own state.
+/// their order. CellGov answers the region checks for these regions:
+/// - the real mode region. The 4.93 console's boot shows that the
+///   kernel's bitmap there passes the checks that read lv1's own state.
+/// - each region that `allocate_memory` created with no flag. Such a
+///   region passes the class check and the flag check. The answer also
+///   carries the bitmap's real address.
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
-/// - no source gives the logical PPE id or the real mode size for
-///   `firmware`;
+/// - no source gives the logical PPE id for `firmware`;
 /// - r5 is 0 and a thread of the PPE holds a bitmap, which the call
 ///   releases;
-/// - r5 is outside the real mode region;
+/// - r5 is a real mode address, and no source gives the real mode size
+///   for `firmware`;
+/// - r5 lies in neither kind of region;
+/// - the bitmap crosses a page of an allocated region: lv1 translates the
+///   first byte only, and no call shows which page follows in its memory;
 /// - no storage holds the bitmap's status doublewords.
+///
+/// Facts: `hcall:configure_irq_state_bitmap`, `topic:lv1.uart.allocated_region`.
 pub(crate) fn configure_bitmap(
     request: &HypercallRequest,
     firmware: Option<&str>,
     bitmaps: &IrqStateBitmapState,
+    regions: &MemoryState,
     storage: &GuestMemory,
 ) -> HypercallDisposition {
-    configure_bitmap_with(request, firmware, bitmaps, storage, memory::real_mode_size)
+    configure_bitmap_with(
+        request,
+        firmware,
+        bitmaps,
+        regions,
+        storage,
+        memory::real_mode_size,
+    )
 }
 
 /// The answer of [`configure_bitmap`], with `real_mode_size` as the source of the real mode size.
@@ -264,6 +340,7 @@ fn configure_bitmap_with(
     request: &HypercallRequest,
     firmware: Option<&str>,
     bitmaps: &IrqStateBitmapState,
+    regions: &MemoryState,
     storage: &GuestMemory,
     real_mode_size: fn(&str) -> Option<u64>,
 ) -> HypercallDisposition {
@@ -301,22 +378,12 @@ fn configure_bitmap_with(
     if address % IRQ_STATE_BITMAP_ALIGN != 0 {
         return lv1_answer(IRQ_STATE_BITMAP_ALIGNMENT_R3);
     }
-    if region_lookup_base(address) != 0 {
-        return refuse(
-            request,
-            "an interrupt state bitmap outside the partition's real mode region",
-        );
-    }
-    let Some(rm_size) = real_mode_size(firmware) else {
-        return refuse(
-            request,
-            "an interrupt state bitmap at a firmware whose real mode size no source gives",
-        );
+    let real_address = match bitmap_real_address(address, firmware, regions, real_mode_size) {
+        Ok(real_address) => real_address,
+        Err(Unplaced::Status(r3)) => return lv1_answer(r3),
+        Err(Unplaced::Refused(what)) => return refuse(request, what),
     };
-    if let Some(r3) = real_mode_region_check(address, rm_size) {
-        return lv1_answer(r3);
-    }
-    let Some(range) = ByteRange::new(GuestAddr::new(address), IRQ_STATUS_BYTES)
+    let Some(range) = ByteRange::new(GuestAddr::new(real_address), IRQ_STATUS_BYTES)
         .filter(|range| storage.holds(range.start().raw(), range.length()))
     else {
         return refuse(
@@ -343,12 +410,74 @@ fn configure_bitmap_with(
             lpar_address: address,
         },
     ));
+    if region_lookup_base(address) != 0 {
+        answer.push_change(InterruptChange::BitmapStored(IrqStateBitmapStorage {
+            key,
+            real_address,
+        }));
+    }
     HypercallDisposition::Answered(answer)
+}
+
+/// Why a bitmap address gets no real address.
+enum Unplaced {
+    /// lv1 answers with this r3.
+    Status(u64),
+    /// The call is a refusal that names this input.
+    Refused(&'static str),
+}
+
+/// The real address of the bitmap at the logical partition address
+/// `address`, after the checks of the region that holds it.
+fn bitmap_real_address(
+    address: u64,
+    firmware: &str,
+    regions: &MemoryState,
+    real_mode_size: fn(&str) -> Option<u64>,
+) -> Result<u64, Unplaced> {
+    let base = region_lookup_base(address);
+    let offset = address - base;
+    if base == 0 {
+        let Some(rm_size) = real_mode_size(firmware) else {
+            return Err(Unplaced::Refused(
+                "an interrupt state bitmap at a firmware whose real mode size no source gives",
+            ));
+        };
+        return match region_size_check(offset, rm_size) {
+            Some(r3) => Err(Unplaced::Status(r3)),
+            None => Ok(address),
+        };
+    }
+    let Some(region) = regions.regions().iter().find(|r| r.lpar_address == base) else {
+        return Err(Unplaced::Refused(
+            "an interrupt state bitmap in neither the partition's real mode region nor a \
+             region that allocate_memory created",
+        ));
+    };
+    if let Some(r3) = region_size_check(offset, region.size) {
+        return Err(Unplaced::Status(r3));
+    }
+    if !in_one_page(offset, region.page_size_exp) {
+        return Err(Unplaced::Refused(
+            "an interrupt state bitmap across two pages of an allocated region, of which lv1 \
+             translates the first only",
+        ));
+    }
+    let Some(real) = regions.storage_of(region) else {
+        return Err(Unplaced::Refused(
+            "an interrupt state bitmap in an allocated region that has no storage",
+        ));
+    };
+    Ok(real + offset)
 }
 
 #[cfg(test)]
 #[path = "tests/interrupt_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/interrupt_allocated_region_tests.rs"]
+mod allocated_region_tests;
 
 #[cfg(test)]
 #[path = "tests/interrupt_hash_tests.rs"]

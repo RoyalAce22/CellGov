@@ -30,14 +30,23 @@ fn a_handler_row_firmware_with_no_real_mode_size_source_is_refused() {
     let r = request();
     let storage = GuestMemory::new(0x0037_0000);
     let bitmaps = IrqStateBitmapState::default();
-    let HypercallDisposition::Answered(answer) =
-        configure_bitmap_with(&r, Some("4.93"), &bitmaps, &storage, memory::real_mode_size)
-    else {
+    let regions = MemoryState::default();
+    let configure = |real_mode_size: fn(&str) -> Option<u64>| {
+        configure_bitmap_with(
+            &r,
+            Some("4.93"),
+            &bitmaps,
+            &regions,
+            &storage,
+            real_mode_size,
+        )
+    };
+    let HypercallDisposition::Answered(answer) = configure(memory::real_mode_size) else {
         panic!("the 4.93 call with the real mode size of the 4.93 tree is a refusal");
     };
     assert_eq!(answer.r3, 0);
     assert_eq!(
-        configure_bitmap_with(&r, Some("4.93"), &bitmaps, &storage, |_: &str| None),
+        configure(|_: &str| None),
         HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
             number: CONFIGURE_IRQ_STATE_BITMAP,
             unit: r.unit,

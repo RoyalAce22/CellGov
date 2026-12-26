@@ -2832,7 +2832,12 @@ lv1.interrupt.configure_irq_state_bitmap.alignment	4.93	lv1	0x2ea978	disasm	curr
 lv1.interrupt.configure_irq_state_bitmap.check_order	4.93	lv1	0x2ea524	disasm	current	none	The bitmap handler checks PPE ID, thread ID, zero address, alignment, region lookup and region class, flags and end in that order.
 lv1.interrupt.configure_irq_state_bitmap.detach_without_bitmap	4.93	lv1	0x2ea98c	disasm	current	none	A zero r5 returns `IRQ_STATE_BITMAP_NOT_REGISTERED_R3` when there is no registered bitmap.
 lv1.interrupt.configure_irq_state_bitmap.ppe_lookup	4.93	lv1	0x2ea524	disasm	current	none	If r3 names no live logical PPE of the partition, the bitmap handler returns `IRQ_STATE_BITMAP_PPE_ID_R3`.
+lv1.interrupt.configure_irq_state_bitmap.region_class	4.93	lv1	0x3584b0	disasm	current	none	The TOC slot at r2 - 7048, whose class the handler compares with the region's, holds the class that the slot at r2 - 8096 holds, which the constructor of an `allocate_memory` region stores.
+lv1.interrupt.configure_irq_state_bitmap.region_count	4.93	lv1	0x2ea7d0	disasm	current	none	The handler adds 1 to the count at +192 of the region that holds the bitmap.
 lv1.interrupt.configure_irq_state_bitmap.region_end	4.93	lv1	0x2ea950	disasm	current	none	A bitmap that passes the end of the memory region holding its address returns `IRQ_STATE_BITMAP_REGION_R3`.
+lv1.interrupt.configure_irq_state_bitmap.region_flag_source	4.93	lv1	0x2cf4d0	disasm	current	none	The word at +96 of an allocated region, whose bit 0 the handler checks, holds the flags that `allocate_memory` takes in r6.
+lv1.interrupt.configure_irq_state_bitmap.region_owner_check	4.93	lv1	0x2dde54-0x2dde88	disasm	current	none	The handler's access check passes an allocated region whose byte at +164 is 0 and whose partition at +184 is the caller's.
+lv1.interrupt.configure_irq_state_bitmap.region_translation	4.93	lv1	0x2de268-0x2de298	disasm	current	none	For an allocated region, the handler's translation gives the real address of the bitmap's first byte only, from the region's page array and the offset in the page.
 lv1.interrupt.configure_irq_state_bitmap.thread_range	4.93	lv1	0x2ea74c	disasm	current	none	A hardware thread index outside the PPE thread count returns `IRQ_STATE_BITMAP_THREAD_R3`.
 lv1.interrupt.connect_irq_plug_ext.1	4.93	lv1	0x2e9da8	disasm	current	none	The 4.93 row of `IRQ_PLUG_HANDLERS` holds the address of the `connect_irq_plug_ext` handler.
 lv1.interrupt.connect_irq_plug_ext.2	4.93	lv1	0x2e9da8	disasm	current	none	The handler reads r3 to r7, and no other register.

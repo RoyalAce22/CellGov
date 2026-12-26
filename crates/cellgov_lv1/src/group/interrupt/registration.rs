@@ -3,7 +3,9 @@
 
 use cellgov_mem::scheme::{HashedSurface, Stamp};
 
-use super::bitmap::{self, IrqStateBitmapRegistration, IrqStateBitmapState, StatusShadowWrite};
+use super::bitmap::{
+    self, IrqStateBitmapRegistration, IrqStateBitmapState, IrqStateBitmapStorage, StatusShadowWrite,
+};
 use super::event_port::{self, EventReceivePort, EventReceivePortState};
 use super::io_irq_outlet::{self, IoIrqBinding, IoIrqBindingState};
 use super::pause::{self, PausedThread, PausedThreadState};
@@ -96,6 +98,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(RELEASED_ID_SOURCE),
             stamp: Stamp::Version(42),
         },
+        HashedSurface {
+            name: "the real address of each interrupt state bitmap in an allocated region",
+            source: Some(IRQ_STATE_BITMAP_STORAGE_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -131,6 +138,10 @@ pub(crate) const IO_IRQ_BINDING_SOURCE: u8 = 148;
 /// The lane source of the ids that a destruct call released, one object
 /// per id in id order.
 pub(crate) const RELEASED_ID_SOURCE: u8 = 149;
+
+/// The lane source of the real addresses of the interrupt state bitmaps
+/// in allocated regions, one object per logical PPE thread in key order.
+pub(crate) const IRQ_STATE_BITMAP_STORAGE_SOURCE: u8 = 150;
 
 /// The interrupt group's state.
 ///
@@ -175,6 +186,7 @@ impl InterruptGroupState {
     pub(crate) fn apply(&mut self, change: InterruptChange) {
         match change {
             InterruptChange::BitmapRegistered(registration) => self.bitmaps.register(registration),
+            InterruptChange::BitmapStored(storage) => self.bitmaps.store(storage),
             InterruptChange::PortConstructed(port) => self.ports.construct(port),
             InterruptChange::PlugConnect(port) => self.ports.connect(port),
             InterruptChange::OutletConstructed(outlet) => self.ports.construct_outlet(outlet),
@@ -224,6 +236,9 @@ impl InterruptGroupState {
 pub enum InterruptChange {
     /// The call registered this interrupt state bitmap.
     BitmapRegistered(IrqStateBitmapRegistration),
+    /// The bitmap that the call registered lies in an allocated region, at
+    /// this real address. The change follows [`Self::BitmapRegistered`].
+    BitmapStored(IrqStateBitmapStorage),
     /// The call constructed this event receive port.
     PortConstructed(EventReceivePort),
     /// The call's connect step left the port with this id in this state:

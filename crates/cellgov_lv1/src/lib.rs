@@ -82,8 +82,8 @@ pub use group::gpu::{
     GpuQueuedFlip, GpuRegions, GpuState, GpuTile, GPU_LV1_AREA_BASE,
 };
 pub use group::interrupt::bitmap::{
-    IrqStateBitmapKey, IrqStateBitmapRegistration, IrqStateBitmapState, StatusShadowWrite,
-    SHADOW_DOUBLEWORDS,
+    IrqStateBitmapKey, IrqStateBitmapRegistration, IrqStateBitmapState, IrqStateBitmapStorage,
+    StatusShadowWrite, SHADOW_DOUBLEWORDS,
 };
 pub use group::interrupt::event_port::{EventReceivePort, EventReceivePortState};
 pub use group::interrupt::io_irq_outlet::{IoIrqBinding, IoIrqBindingState};

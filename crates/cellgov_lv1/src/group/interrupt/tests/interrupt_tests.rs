@@ -45,7 +45,13 @@ fn with(r: &HypercallRequest, reg: usize, value: u64) -> HypercallRequest {
 }
 
 fn configure(r: &HypercallRequest, bitmaps: &IrqStateBitmapState) -> HypercallDisposition {
-    configure_bitmap(r, Some("4.93"), bitmaps, &storage())
+    configure_bitmap(
+        r,
+        Some("4.93"),
+        bitmaps,
+        &MemoryState::default(),
+        &storage(),
+    )
 }
 
 fn fresh(r: &HypercallRequest) -> HypercallDisposition {
@@ -216,14 +222,31 @@ fn a_bitmap_that_ends_at_the_real_mode_region_end_passes_lv1s_checks() {
 }
 
 #[test]
-fn a_bitmap_outside_the_real_mode_region_is_refused() {
+fn a_bitmap_in_no_region_that_the_hypervisor_holds_is_refused() {
+    // The hypervisor holds the kernel's second boot region in the console
+    // capture `lv2_repository_boot_nodes`, which holds neither address.
+    let mut held = MemoryState::default();
+    held.create(memory::MemoryRegion {
+        lpar_address: 0x0000_5000_0030_0000,
+        size: 0xA_0000,
+        page_size_exp: 16,
+        unit_id: 1,
+        counter: 3,
+    });
     for address in [0x5000_0020_0000, 0x0001_0000_0036_9140] {
         let r = with(&request(0), 5, address);
         assert_eq!(
-            fresh(&r),
+            configure_bitmap(
+                &r,
+                Some("4.93"),
+                &IrqStateBitmapState::default(),
+                &held,
+                &storage()
+            ),
             refused(
                 &r,
-                "an interrupt state bitmap outside the partition's real mode region"
+                "an interrupt state bitmap in neither the partition's real mode region nor a \
+                 region that allocate_memory created"
             ),
             "{address:#x}"
         );
@@ -274,7 +297,13 @@ fn a_call_at_a_firmware_whose_lv1_handler_is_not_read_is_refused() {
     let r = request(0);
     for firmware in [Some("3.70"), Some("4.92"), None] {
         assert_eq!(
-            configure_bitmap(&r, firmware, &IrqStateBitmapState::default(), &storage()),
+            configure_bitmap(
+                &r,
+                firmware,
+                &IrqStateBitmapState::default(),
+                &MemoryState::default(),
+                &storage()
+            ),
             refused(
                 &r,
                 "an interrupt state bitmap call at a firmware whose lv1 handler is not read"
