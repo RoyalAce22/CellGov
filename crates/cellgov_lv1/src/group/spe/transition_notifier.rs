@@ -134,8 +134,9 @@ fn no_entry(r3: u64) -> HypercallDisposition {
 /// No failure changes the notifier. lv1's call function calls the method
 /// only when the SPE's doubleword at +184 has no bit of
 /// `SPE_CALL_BUSY_BITS`. The handler reads the value that the SPE's type
-/// worker gives it from `logical_spe_constructed_flags`. No call that
-/// CellGov answers changes that value afterwards.
+/// worker gives it from `logical_spe_constructed_flags`. Of the calls that
+/// CellGov answers, only `enable_logical_spe` changes that value, to
+/// `LOGICAL_SPE_TYPE_0_ENABLED_FLAGS`, which has none of those bits.
 ///
 /// Each event receive port that the hypervisor holds passes lv1's two
 /// state checks on r5.

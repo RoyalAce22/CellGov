@@ -10,12 +10,12 @@
 use cellgov_ps3_abi::lv1::call::DESTRUCT_LOGICAL_SPE;
 use cellgov_ps3_abi::lv1::spe::{
     destruct_logical_spe_handler, game_os_spe_by_id, DESTRUCT_LOGICAL_SPE_NO_ENTRY_R3,
-    LOGICAL_SPE_TYPE_1,
+    LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_1,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::transition_notifier::TransitionNotifierState;
-use super::SpeChange;
+use super::shadow::write_status;
+use super::{SpeChange, SpeState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::bitmap::IrqStateBitmapState;
@@ -36,7 +36,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
             request,
             input.firmware,
             &PlugState::of(input),
-            input.groups.spe().notifiers(),
+            input.groups.spe(),
         )
     },
 }];
@@ -52,12 +52,13 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 
 /// Hypercall 54: destroys the SPE r3, with r4 to r10 cleared.
 ///
-/// For a type 1 SPE that the hypervisor holds, r3 gets 0. The answer
-/// carries these changes, in lv1's order:
+/// For a type 0 or type 1 SPE that the hypervisor holds, r3 gets 0. The
+/// answer carries these changes:
+/// - for an enabled SPE, a status doubleword of 0 in its shadow page;
 /// - the removal of the SPE's transition notifier, when the SPE holds
 ///   one, so that no notifier names the port;
-/// - the removal of the SPE, with its run time limit and its interrupt
-///   masks;
+/// - the removal of the SPE, with its run time limit, its interrupt masks
+///   and its physical SPU, which another SPE can then get;
 /// - the release of the SPE's id;
 /// - for each irq outlet of the SPE, lv1's clear of the plug's bit when
 ///   the outlet is connected (see [`raise::clear`]), and the removal of
@@ -79,17 +80,20 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r3 names no object that CellGov holds;
-/// - r3 names an SPE with a type other than 1, whose teardown no read gives;
+/// - r3 names an SPE with a type other than 0 and 1, whose teardown no read
+///   gives;
 /// - no source gives the SPE's irq outlets, or the hypervisor does not
 ///   hold one of them;
-/// - no storage holds the status doubleword of an outlet's plug.
+/// - no storage holds the status doubleword of an outlet's plug, or of an
+///   enabled SPE's shadow page.
 ///
-/// Facts: `hcall:destruct_logical_spe`.
+/// Facts: `hcall:destruct_logical_spe`, `topic:lv1.spe.type_0_teardown`,
+/// `topic:lv1.spe.execution_status_of_an_spe`.
 pub(crate) fn destruct(
     request: &HypercallRequest,
     firmware: Option<&str>,
     state: &PlugState<'_>,
-    notifiers: &TransitionNotifierState,
+    group: &SpeState,
 ) -> HypercallDisposition {
     let Some(firmware) = firmware.filter(|fw| destruct_logical_spe_handler(fw).is_some()) else {
         return refuse(
@@ -118,7 +122,7 @@ pub(crate) fn destruct(
             )
         }
     };
-    if spe.spe_type != LOGICAL_SPE_TYPE_1 {
+    if !matches!(spe.spe_type, LOGICAL_SPE_TYPE_0 | LOGICAL_SPE_TYPE_1) {
         return refuse(
             request,
             "an SPE destruct call on an SPE whose type's teardown no read gives",
@@ -131,9 +135,18 @@ pub(crate) fn destruct(
         );
     };
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
-    // [OFW-4.93 lv1 a:0x315DD0-0x315DE4] The type 1 teardown drops the
-    // reference of the notifier's port at +144 and stores 0 there.
-    if notifiers.notifiers().contains_key(&id) {
+    // Each teardown writes 0 to the status doubleword of the shadow page
+    // [OFW-4.93 lv1 a:0x2F97A0-0x2F97AC]. Only an enabled SPE's
+    // doubleword holds another value.
+    if group.enabled().enabled().contains_key(&id) {
+        if let Err(error) = write_status(request, state.storage, spe, 0, &mut answer) {
+            return error.refusal(request);
+        }
+    }
+    // Both teardowns drop the reference of the notifier's port at +144 and
+    // store 0 there: type 0 [OFW-4.93 lv1 a:0x2FB46C-0x2FB47C] and type 1
+    // [OFW-4.93 lv1 a:0x315DD0-0x315DE4].
+    if group.notifiers().notifiers().contains_key(&id) {
         answer.push_change(SpeChange::NotifierCleared(id));
     }
     answer.push_change(SpeChange::Destructed(id));

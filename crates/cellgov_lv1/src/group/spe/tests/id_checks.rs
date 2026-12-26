@@ -1,15 +1,17 @@
-//! The spe id refusals that the SPE handlers of hypercalls 54, 66 and
-//! 207 share: a non-SPE id gets no entry, and the
-//! handler refuses an unheld id or a non-type-1 SPE.
+//! The spe id checks and SPE set-up that the tests of hypercalls 54, 66
+//! and 207 share: a non-SPE id gets no entry, and the handler refuses an
+//! unheld id or an SPE of an unread type.
 
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::interrupt::InterruptChange;
-use crate::group::spe::{LogicalSpe, SpeChange};
+use crate::group::spe::{shadow_storage, LogicalSpe, SpeChange, SHADOW_STORAGE_BASE};
 use crate::request::HypercallRequest;
-use crate::Hypervisor;
+use crate::{EventReceivePort, Hypervisor};
+use cellgov_effects::{Effect, WritePayload};
+use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::lv1::address_space::game_os_boot_vas_id;
 use cellgov_ps3_abi::lv1::call::DESTRUCT_LOGICAL_SPE;
-use cellgov_ps3_abi::lv1::spe::{game_os_spe_call, GameOsSpeCall};
+use cellgov_ps3_abi::lv1::spe::{game_os_spe_call, game_os_spe_calls_at, GameOsSpeCall};
 
 /// The 4.93 kernel's boot SPE construct
 /// [OFW-4.93 lv2_kernel a:0x800000000004f188].
@@ -101,28 +103,79 @@ pub(super) fn assert_unheld_id_refused(
     }
 }
 
-/// Asserts that the handler refuses the boot SPE, rebuilt as type 0 or type 2,
-/// with `what`.
-pub(super) fn assert_non_type_1_spe_refused(
+/// Rebuilds the boot SPE of `hv` as an SPE of the type `spe_type`.
+pub(super) fn rebuild_boot_spe(hv: &mut Hypervisor, spe_type: u64) {
+    let spe = *hv
+        .groups()
+        .spe()
+        .spes()
+        .spe(boot_spe().id)
+        .expect("the SPE");
+    hv.apply_change_unchecked(SpeChange::Constructed(LogicalSpe { spe_type, ..spe }).into());
+}
+
+/// Asserts that the handler refuses the boot SPE, rebuilt as the type
+/// `spe_type`, with `what`.
+pub(super) fn assert_spe_type_refused(
     held: fn() -> Hypervisor,
     request: impl Fn(u64) -> HypercallRequest,
+    spe_type: u64,
     what: &'static str,
 ) {
-    for spe_type in [0, 2] {
-        let mut hv = held();
-        let spe = *hv
-            .groups()
-            .spe()
-            .spes()
-            .spe(boot_spe().id)
-            .expect("the SPE");
-        hv.apply_change_unchecked(SpeChange::Constructed(LogicalSpe { spe_type, ..spe }).into());
-        let r = request(boot_spe().id);
-        assert_eq!(
-            hv.dispatch(&r),
-            refused(&r, what),
-            "id {} type {spe_type}",
-            boot_spe().id
-        );
+    let mut hv = held();
+    rebuild_boot_spe(&mut hv, spe_type);
+    let r = request(boot_spe().id);
+    assert_eq!(hv.dispatch(&r), refused(&r, what), "type {spe_type}");
+}
+
+/// The 4.93 kernel's type 0 calls, by the index that its loop passes to
+/// `enable_logical_spe`; the capture `lv2_logical_spe_type_0_objects`
+/// reads each index.
+pub(super) fn type_0_calls() -> Vec<&'static GameOsSpeCall> {
+    game_os_spe_calls_at("4.93", 0x8000_0000_0003_56dc).collect()
+}
+
+/// The real address of the shadow page that [`hold_type_0_spes`] gives
+/// the SPE `spe`.
+fn shadow_real(spe: u64) -> u64 {
+    let calls = type_0_calls();
+    let page = calls.iter().position(|call| call.id == spe);
+    SHADOW_STORAGE_BASE + 0x1000 * (page.expect("a type 0 SPE") as u64 + 1)
+}
+
+/// lv1's write of `status` at +0xF00 of the shadow page of `spe`
+/// [OFW-4.93 lv1 a:0x2F97CC-0x2F97D8], in the call `r`.
+pub(super) fn status_write(r: &HypercallRequest, spe: u64, status: u64) -> Effect {
+    let address = GuestAddr::new(shadow_real(spe) + 0xF00);
+    Effect::SharedWriteIntent {
+        range: ByteRange::new(address, 8).expect("the doubleword"),
+        bytes: WritePayload::new(status.to_be_bytes().to_vec()),
+        source: r.unit,
+        source_time: r.tick,
+    }
+}
+
+/// Storage that holds each shadow page.
+pub(super) fn shadow_pages() -> GuestMemory {
+    GuestMemory::from_regions(vec![shadow_storage()]).expect("the shadow page storage")
+}
+
+/// Gives `hv` each type 0 SPE of the 4.93 kernel's boot, with its shadow
+/// page and outlets and no area.
+pub(super) fn hold_type_0_spes(hv: &mut Hypervisor) {
+    for call in type_0_calls() {
+        let spe = LogicalSpe {
+            id: call.id,
+            spe_type: call.spe_type,
+            vas_id: 2,
+            area: 0,
+            shadow: 0,
+            shadow_real: shadow_real(call.id),
+        };
+        hv.apply_change_unchecked(SpeChange::Constructed(spe).into());
+        for outlet in call.outlets {
+            let port = EventReceivePort::new(outlet);
+            hv.apply_change_unchecked(InterruptChange::OutletConstructed(port).into());
+        }
     }
 }

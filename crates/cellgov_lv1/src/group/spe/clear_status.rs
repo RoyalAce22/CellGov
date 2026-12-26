@@ -1,20 +1,21 @@
 //! Hypercall 66, `clear_spe_interrupt_status`.
 //!
 //! lv1's clear method changes nothing unless the SPE's doubleword at +184
-//! holds [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`]. A type 1 SPE leaves
+//! holds [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`]. An SPE leaves
 //! construct without that bit, so the answer changes no state. See
 //! [`CLEAR_SPE_INTERRUPT_STATUS_HANDLERS`] for lv1's steps.
 //!
-//! [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`]: cellgov_ps3_abi::lv1::spe::CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT
 //! [`CLEAR_SPE_INTERRUPT_STATUS_HANDLERS`]: cellgov_ps3_abi::lv1::spe::CLEAR_SPE_INTERRUPT_STATUS_HANDLERS
 
 use cellgov_ps3_abi::lv1::call::CLEAR_SPE_INTERRUPT_STATUS;
 use cellgov_ps3_abi::lv1::spe::{
-    clear_spe_interrupt_status_handler, CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3,
-    CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3, LOGICAL_SPE_TYPE_1, SPE_IRQ_CLASSES,
+    clear_spe_interrupt_status_handler, logical_spe_constructed_flags,
+    CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT, CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3,
+    CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3, SPE_CALL_BUSY_BITS, SPE_IRQ_CLASSES,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
+use super::enable::EnabledSpeState;
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::irq_plug::PlugState;
@@ -26,8 +27,20 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     number: CLEAR_SPE_INTERRUPT_STATUS,
     name: "clear_spe_interrupt_status",
     cost: None,
-    handler: |request, input| clear_status(request, input.firmware, &PlugState::of(input)),
+    handler: |request, input| {
+        clear_status(
+            request,
+            input.firmware,
+            &PlugState::of(input),
+            input.groups.spe().enabled(),
+        )
+    },
 }];
+
+/// The bits of the doubleword at +184 of an SPE that are clear when a call
+/// changes nothing: the bit of lv1's clear method and the bits of lv1's
+/// lock helper.
+const QUIET_BITS: u64 = CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT | SPE_CALL_BUSY_BITS;
 
 fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
@@ -49,31 +62,31 @@ fn status(r3: u64) -> HypercallDisposition {
 ///   read r3 on this path.
 /// - r3 names an event receive port, an irq outlet, an address space, the
 ///   logical PPE or a released id: [`CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3`].
-/// - r3 names a type 1 SPE that the hypervisor holds: 0, and no state
-///   changes.
+/// - r3 names an SPE that the hypervisor holds and that no call enabled:
+///   0, and no state changes.
 ///
-/// The answer for a type 1 SPE rests on two clear bits of its doubleword
-/// at +184:
-/// - [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`]: only lv1's SPE scheduler
-///   sets it, on an SPE that hypercall 99 or one of lv1's service
-///   requests started. The hypervisor does not answer hypercall 99 and
-///   has no handler for those requests, so it holds no SPE that the
-///   scheduler runs. Without the bit, lv1's method returns 0 and changes
-///   nothing.
-/// - the busy bit of lv1's lock helper, as for hypercall 54.
-///
-/// [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`]: cellgov_ps3_abi::lv1::spe::CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT
+/// The last answer rests on two kinds of clear bits in the SPE's
+/// doubleword at +184:
+/// - [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`]: without it, lv1's method
+///   returns 0 and changes nothing. A type 0 SPE gets the bit from
+///   `enable_logical_spe`. A type 1 SPE gets it only from lv1's SPE
+///   scheduler, after hypercall 99 or one of lv1's service requests
+///   started the SPE. The hypervisor answers none of those.
+/// - the busy bits of lv1's lock helper, as for hypercall 54.
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r3 names no object that CellGov holds;
-/// - the SPE is not type 1, whose doubleword at +184 no read gives.
+/// - no read gives the doubleword at +184 of an SPE of that type;
+/// - `enable_logical_spe` gave the SPE a physical SPU. lv1 then clears
+///   bits of that SPU's interrupt status, which CellGov does not hold.
 ///
 /// Facts: `hcall:clear_spe_interrupt_status`, `hcall:destruct_logical_spe`.
 pub(crate) fn clear_status(
     request: &HypercallRequest,
     firmware: Option<&str>,
     state: &PlugState<'_>,
+    enabled: &EnabledSpeState,
 ) -> HypercallDisposition {
     let Some(firmware) = firmware.filter(|fw| clear_spe_interrupt_status_handler(fw).is_some())
     else {
@@ -100,10 +113,18 @@ pub(crate) fn clear_status(
             )
         }
     };
-    if spe.spe_type != LOGICAL_SPE_TYPE_1 {
+    if logical_spe_constructed_flags(firmware, spe.spe_type)
+        .is_none_or(|flags| flags & QUIET_BITS != 0)
+    {
         return refuse(
             request,
             "an SPE interrupt status clear on an SPE whose type's +184 doubleword no read gives",
+        );
+    }
+    if enabled.enabled().contains_key(&spe.id) {
+        return refuse(
+            request,
+            "an SPE interrupt status clear on an enabled SPE, whose physical SPU's status CellGov does not hold",
         );
     }
     status(zero_extended(LV1_SUCCESS))

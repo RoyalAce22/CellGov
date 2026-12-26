@@ -1,15 +1,22 @@
-//! Hypercall 207, `enable_logical_spe`.
+//! Hypercall 207, `enable_logical_spe`, and the physical SPU that the
+//! hypervisor gave each logical SPE.
 //!
-//! lv1 does not enable a type 1 SPE, whose doubleword at +192 holds
-//! [`LOGICAL_SPE_TYPE_1_STATE`], so the answer changes no state.
-//!
-//! [`LOGICAL_SPE_TYPE_1_STATE`]: cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_TYPE_1_STATE
+//! lv1 enables only a type 0 SPE. It keeps the index of the physical SPU
+//! at +224 of the SPE object; see [`cellgov_ps3_abi::lv1::spe`].
 
+use std::collections::BTreeMap;
+
+use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::ENABLE_LOGICAL_SPE;
 use cellgov_ps3_abi::lv1::spe::{
-    enable_logical_spe_handler, ENABLE_LOGICAL_SPE_NO_ENTRY_R3, LOGICAL_SPE_TYPE_1,
+    enable_logical_spe_handler, logical_spe_constructed_flags, ENABLE_LOGICAL_SPE_BUSY_R3,
+    ENABLE_LOGICAL_SPE_NO_ENTRY_R3, ENABLE_LOGICAL_SPE_STATE, ENABLE_LOGICAL_SPE_WRONG_STATE_R3,
+    LOGICAL_SPE_ENABLED_STATUS,
 };
+use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
+use super::shadow::write_status;
+use super::{SpeChange, SpeState, LOGICAL_SPE_ENABLED_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::irq_plug::PlugState;
@@ -21,14 +28,81 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     number: ENABLE_LOGICAL_SPE,
     name: "enable_logical_spe",
     cost: None,
-    handler: |request, input| enable(request, input.firmware, &PlugState::of(input)),
+    handler: |request, input| {
+        enable(
+            request,
+            input.firmware,
+            &PlugState::of(input),
+            input.groups.spe(),
+        )
+    },
 }];
 
-fn no_entry() -> HypercallDisposition {
-    HypercallDisposition::Answered(HypercallAnswer::lv1_status(
-        ENABLE_LOGICAL_SPE_NO_ENTRY_R3,
-        [],
-    ))
+/// One enabled logical SPE.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EnabledSpe {
+    /// The spe id.
+    pub spe: u64,
+    /// The index of the physical SPU, which lv1 keeps at +224 of the SPE.
+    pub spu: u64,
+}
+
+/// Fields 1 and 2: the spe id and the physical SPU's index.
+impl LaneValue for EnabledSpe {
+    fn lanes(&self, lanes: &mut ObjectLanes) {
+        lanes.lane(1, 0, self.spe);
+        lanes.lane(2, 0, self.spu);
+    }
+}
+
+/// Each enabled logical SPE, by spe id.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EnabledSpeState {
+    enabled: BTreeMap<u64, EnabledSpe>,
+}
+
+impl EnabledSpeState {
+    /// Each enabled SPE, by its spe id.
+    pub fn enabled(&self) -> &BTreeMap<u64, EnabledSpe> {
+        &self.enabled
+    }
+
+    /// Whether an SPE holds the physical SPU `spu`.
+    pub(crate) fn holds_spu(&self, spu: u64) -> bool {
+        self.enabled.values().any(|enabled| enabled.spu == spu)
+    }
+
+    /// Keeps `enabled`.
+    pub(crate) fn set(&mut self, enabled: EnabledSpe) {
+        self.enabled.insert(enabled.spe, enabled);
+    }
+
+    /// Takes back the physical SPU of the SPE with the spe id `spe`, which
+    /// a destruct call destroyed.
+    pub(crate) fn remove_spe(&mut self, spe: u64) {
+        self.enabled.remove(&spe);
+    }
+
+    /// The sync-state terms of the enabled SPEs.
+    ///
+    /// Each enabled SPE is one object of the lane source
+    /// `LOGICAL_SPE_ENABLED_SOURCE`, keyed by its index in spe id order.
+    /// A state with no enabled SPE adds no term.
+    pub fn sync_term(&self) -> u128 {
+        (0u64..)
+            .zip(self.enabled.values())
+            .fold(0u128, |sum, (index, enabled)| {
+                sum.wrapping_add(lanes::value_term(
+                    LOGICAL_SPE_ENABLED_SOURCE,
+                    index,
+                    enabled,
+                ))
+            })
+    }
+}
+
+fn status(r3: u64) -> HypercallDisposition {
+    HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
 fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
@@ -40,32 +114,41 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
     })
 }
 
-/// Hypercall 207 for the SPE r3, with r4 to r10 cleared.
+/// Hypercall 207: the SPE r3 gets the physical SPU r4, with r4 to r10
+/// cleared.
 ///
-/// A type 1 SPE that the hypervisor holds passes the object and class
-/// steps of lv1's handler. Its doubleword at +192 is not
-/// [`ENABLE_LOGICAL_SPE_STATE`], so r3 gets
-/// [`ENABLE_LOGICAL_SPE_NO_ENTRY_R3`]. No SPE call that the hypervisor
-/// answers changes +192.
+/// The answers, in lv1's order:
+/// - r3 names an event receive port, an irq outlet, an address space, the
+///   logical PPE or a released id: [`ENABLE_LOGICAL_SPE_NO_ENTRY_R3`].
+/// - r3 names an SPE of another type than 0:
+///   [`ENABLE_LOGICAL_SPE_NO_ENTRY_R3`]. Its doubleword at +192 is not
+///   [`ENABLE_LOGICAL_SPE_STATE`], and no SPE call that the hypervisor
+///   answers changes +192.
+/// - an earlier call enabled the SPE:
+///   [`ENABLE_LOGICAL_SPE_WRONG_STATE_R3`].
+/// - another SPE holds the physical SPU: [`ENABLE_LOGICAL_SPE_BUSY_R3`].
+/// - otherwise: success. The SPE keeps the physical SPU, and its shadow
+///   page's status doubleword becomes [`LOGICAL_SPE_ENABLED_STATUS`].
 ///
-/// [`ENABLE_LOGICAL_SPE_STATE`]: cellgov_ps3_abi::lv1::spe::ENABLE_LOGICAL_SPE_STATE
-///
-/// r3 also gets [`ENABLE_LOGICAL_SPE_NO_ENTRY_R3`], with r4 to r10
-/// cleared, when r3 names an event receive port, an irq outlet, an
-/// address space, the logical PPE or a released id. Each fails the
-/// handler's class step.
-///
-/// The partition's object table holds objects that the hypervisor does
-/// not keep. So the call is a refusal in these cases:
+/// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r3 names no object that CellGov holds;
-/// - the SPE is not type 1, whose doubleword at +192 no read gives.
+/// - no read gives the doubleword at +192 of an SPE of that type;
+/// - r4 is an index that no console boot gave a type 0 SPE, because lv1's
+///   count of physical SPUs is not known;
+/// - the SPE has a transition notifier, to which lv1 sends events;
+/// - no storage holds the status doubleword.
+///
+/// Facts: `topic:lv1.spe.enable_method_of_a_type_0_spe`,
+/// `topic:lv1.spe.execution_status_of_an_spe`.
 pub(crate) fn enable(
     request: &HypercallRequest,
     firmware: Option<&str>,
     state: &PlugState<'_>,
+    group: &SpeState,
 ) -> HypercallDisposition {
-    let Some(firmware) = firmware.filter(|fw| enable_logical_spe_handler(fw).is_some()) else {
+    let handler = firmware.and_then(enable_logical_spe_handler);
+    let Some(handler) = handler else {
         return refuse(
             request,
             "an SPE enable call at a firmware whose lv1 handler is not read",
@@ -76,9 +159,9 @@ pub(crate) fn enable(
         spes: state.spes,
         spaces: state.spaces,
     };
-    let spe = match table.held(firmware, request.r(3)) {
+    let spe = match table.held(handler.firmware, request.r(3)) {
         Some(HeldObject::Spe(spe)) => spe,
-        Some(_) => return no_entry(),
+        Some(_) => return status(ENABLE_LOGICAL_SPE_NO_ENTRY_R3),
         None => {
             return refuse(
                 request,
@@ -86,13 +169,49 @@ pub(crate) fn enable(
             )
         }
     };
-    if spe.spe_type != LOGICAL_SPE_TYPE_1 {
+    // A new SPE holds the same doubleword at +184 and +192.
+    match logical_spe_constructed_flags(handler.firmware, spe.spe_type) {
+        Some(ENABLE_LOGICAL_SPE_STATE) => {}
+        Some(_) => return status(ENABLE_LOGICAL_SPE_NO_ENTRY_R3),
+        None => {
+            return refuse(
+                request,
+                "an SPE enable call on an SPE whose type's +192 doubleword no read gives",
+            )
+        }
+    }
+    if group.enabled().enabled().contains_key(&spe.id) {
+        return status(ENABLE_LOGICAL_SPE_WRONG_STATE_R3);
+    }
+    let spu = request.r(4);
+    if spu >= handler.spus {
         return refuse(
             request,
-            "an SPE enable call on an SPE whose type's +192 doubleword no read gives",
+            "an SPE enable call for a physical SPU that no console boot gave a type 0 SPE",
         );
     }
-    no_entry()
+    if group.enabled().holds_spu(spu) {
+        return status(ENABLE_LOGICAL_SPE_BUSY_R3);
+    }
+    if group.notifiers().notifiers().contains_key(&spe.id) {
+        return refuse(
+            request,
+            "an SPE enable call on an SPE with a transition notifier, whose events CellGov does not send",
+        );
+    }
+    let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
+    let written = write_status(
+        request,
+        state.storage,
+        spe,
+        LOGICAL_SPE_ENABLED_STATUS,
+        &mut answer,
+    );
+    if let Err(error) = written {
+        return error.refusal(request);
+    }
+    answer.push_change(SpeChange::Enabled(EnabledSpe { spe: spe.id, spu }));
+    HypercallDisposition::Answered(answer)
 }
 
 #[cfg(test)]
@@ -102,3 +221,15 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/enable_class_tests.rs"]
 mod class_tests;
+
+#[cfg(test)]
+#[path = "tests/enable_type_0_tests.rs"]
+mod type_0_tests;
+
+#[cfg(test)]
+#[path = "tests/enable_console_tests.rs"]
+mod console_tests;
+
+#[cfg(test)]
+#[path = "tests/enable_hash_tests.rs"]
+mod hash_tests;

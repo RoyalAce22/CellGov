@@ -9,15 +9,18 @@
 //! and a destroyed SPE keeps its page. So each page that an SPE gets
 //! holds 0, as lv1's page does after the construct.
 
-use cellgov_mem::{PageSize, Region};
+use cellgov_effects::{Effect, WritePayload};
+use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region};
 use cellgov_ps3_abi::lv1::page_table::{read_only, STORED_MEMORY_LIMIT};
 use cellgov_ps3_abi::lv1::spe::{
-    LOGICAL_SPE_AREA_SIZE, WRITE_HTAB_DEAD_SPE_REGION_R3, WRITE_HTAB_SHADOW_PAGE_SIZE_R3,
-    WRITE_HTAB_SHADOW_WRITABLE_R3,
+    LOGICAL_SPE_AREA_SIZE, LOGICAL_SPE_STATUS_OFFSET, WRITE_HTAB_DEAD_SPE_REGION_R3,
+    WRITE_HTAB_SHADOW_PAGE_SIZE_R3, WRITE_HTAB_SHADOW_WRITABLE_R3,
 };
 
-use super::construct::{LogicalSpeState, SHADOW_PAGE_SHIFT};
+use super::construct::{LogicalSpe, LogicalSpeState, SHADOW_PAGE_SHIFT};
+use crate::answer::{HypercallAnswer, UnmodelledError};
 use crate::group::memory::page_table::{PAGE_TABLE_STORAGE_BASE, PAGE_TABLE_STORAGE_BYTES};
+use crate::request::HypercallRequest;
 
 /// The real address of the storage that holds the shadow pages.
 ///
@@ -75,8 +78,11 @@ pub(crate) enum SpeRegionPage {
 /// [`WRITE_HTAB_DEAD_SPE_REGION_R3`] for each size and each read only
 /// flag. lv1 finds the region by the page's address alone, and its
 /// translation checks the page's size; see [`cellgov_ps3_abi::lv1::spe`].
-/// No lv1 image read shows the translation of an SPE's area, so a page
-/// in an area is a refusal.
+/// lv1 maps a page in a held SPE's area to the physical SPU of an enabled
+/// SPE, whose local store and registers CellGov holds at no real address.
+/// So a page in an area is a refusal.
+///
+/// Facts: `topic:lv1.spe.translation_of_an_spe_area`.
 pub(crate) fn region_page(
     spes: &LogicalSpeState,
     address: u64,
@@ -85,9 +91,10 @@ pub(crate) fn region_page(
 ) -> Option<SpeRegionPage> {
     let inside = |base: u64, size: u64| address >= base && address - base < size;
     let shadow_size = 1u64 << SHADOW_PAGE_SHIFT;
-    // Teardown marks both regions of a type 1 SPE as dead.
+    // Teardown marks both regions of a type 0 or type 1 SPE as dead.
     // lv1 returns the dead-region status for a lookup of either address.
-    // Facts: `topic:lv1.spe.type_1_teardown_s_regions`.
+    // Facts: `topic:lv1.spe.type_0_teardown`,
+    // `topic:lv1.spe.type_1_teardown_s_regions`.
     if spes
         .destroyed()
         .values()
@@ -113,6 +120,37 @@ pub(crate) fn region_page(
         });
     }
     None
+}
+
+/// Adds to `answer` lv1's write of `status` to the execution status
+/// doubleword of the shadow page of `spe`.
+///
+/// # Errors
+///
+/// Returns the refusal text when `storage` does not hold the doubleword.
+pub(super) fn write_status(
+    request: &HypercallRequest,
+    storage: &GuestMemory,
+    spe: &LogicalSpe,
+    status: u64,
+    answer: &mut HypercallAnswer,
+) -> Result<(), UnmodelledError> {
+    let bytes = status.to_be_bytes().to_vec();
+    let range = ByteRange::new(
+        GuestAddr::new(spe.shadow_real + LOGICAL_SPE_STATUS_OFFSET),
+        bytes.len() as u64,
+    )
+    .filter(|range| storage.holds(range.start().raw(), range.length()))
+    .ok_or(UnmodelledError::new(
+        "an SPE whose shadow page's status doubleword CellGov holds no storage for",
+    ))?;
+    answer.effects.push(Effect::SharedWriteIntent {
+        range,
+        bytes: WritePayload::new(bytes),
+        source: request.unit,
+        source_time: request.tick,
+    });
+    Ok(())
 }
 
 #[cfg(test)]

@@ -6,7 +6,7 @@ use cellgov_mem::scheme::{HashedSurface, Stamp};
 use super::clear_status;
 use super::construct::{self, LogicalSpe, LogicalSpeState};
 use super::destruct;
-use super::enable;
+use super::enable::{self, EnabledSpe, EnabledSpeState};
 use super::interrupt_mask::{self, InterruptMask, InterruptMaskState};
 use super::irq_outlet;
 use super::run_timeout::{self, RunTimeout, RunTimeoutState};
@@ -58,6 +58,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(LOGICAL_SPE_DESTROYED_SOURCE),
             stamp: Stamp::Version(43),
         },
+        HashedSurface {
+            name: "the physical SPU of each enabled logical SPE",
+            source: Some(LOGICAL_SPE_ENABLED_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -81,6 +86,10 @@ pub(crate) const LOGICAL_SPE_INTERRUPT_MASK_SOURCE: u8 = 195;
 /// one object per SPE in spe id order.
 pub(crate) const LOGICAL_SPE_DESTROYED_SOURCE: u8 = 196;
 
+/// The lane source of the enabled logical SPEs, one object per SPE in spe
+/// id order.
+pub(crate) const LOGICAL_SPE_ENABLED_SOURCE: u8 = 197;
+
 /// The logical SPE group's state; each accessor gives one part of it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SpeState {
@@ -88,6 +97,7 @@ pub struct SpeState {
     notifiers: TransitionNotifierState,
     timeouts: RunTimeoutState,
     masks: InterruptMaskState,
+    enabled: EnabledSpeState,
 }
 
 impl SpeState {
@@ -111,6 +121,11 @@ impl SpeState {
         &self.masks
     }
 
+    /// The physical SPU of each enabled logical SPE.
+    pub fn enabled(&self) -> &EnabledSpeState {
+        &self.enabled
+    }
+
     /// Applies `change` to the state.
     pub(crate) fn apply(&mut self, change: SpeChange) {
         match change {
@@ -123,11 +138,13 @@ impl SpeState {
                 self.spes.destruct(id);
                 self.timeouts.remove_spe(id);
                 self.masks.remove_spe(id);
+                self.enabled.remove_spe(id);
             }
             SpeChange::NotifierSet(notifier) => self.notifiers.set(notifier),
             SpeChange::NotifierCleared(spe) => self.notifiers.clear(spe),
             SpeChange::RunTimeoutSet(timeout) => self.timeouts.set(timeout),
             SpeChange::InterruptMaskSet(mask) => self.masks.set(mask),
+            SpeChange::Enabled(enabled) => self.enabled.set(enabled),
         }
     }
 
@@ -138,6 +155,7 @@ impl SpeState {
             .wrapping_add(self.notifiers.sync_term())
             .wrapping_add(self.timeouts.sync_term())
             .wrapping_add(self.masks.sync_term())
+            .wrapping_add(self.enabled.sync_term())
     }
 }
 
@@ -147,8 +165,8 @@ pub enum SpeChange {
     /// The call constructed this logical SPE.
     Constructed(LogicalSpe),
     /// The call destroyed the SPE with this spe id, with its run time
-    /// limit and interrupt masks. The state keeps the SPE's regions as
-    /// destroyed. The interrupt group's
+    /// limit and interrupt masks, and took back its physical SPU. The
+    /// state keeps the SPE's regions as destroyed. The interrupt group's
     /// `InterruptChange::IdReleased` keeps the id as released.
     Destructed(u64),
     /// The call gave an SPE this transition notifier.
@@ -160,6 +178,8 @@ pub enum SpeChange {
     RunTimeoutSet(RunTimeout),
     /// The call gave a class of an SPE this interrupt mask.
     InterruptMaskSet(InterruptMask),
+    /// The call gave an SPE this physical SPU.
+    Enabled(EnabledSpe),
 }
 
 impl From<SpeChange> for StateChange {

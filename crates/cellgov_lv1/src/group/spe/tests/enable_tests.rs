@@ -13,14 +13,14 @@ fn boot_spe() -> &'static GameOsSpeCall {
     game_os_spe_call("4.93", 0x8000_0000_0004_f188).expect("the boot SPE's ids")
 }
 
-/// The kernel's call with `spe_id` in r3 and the resource id `resource`
+/// The kernel's call with `spe_id` in r3 and the physical SPU's index `spu`
 /// in r4, at the 4.93 kernel's `sc` of hypercall 207
 /// [OFW-4.93 lv2_kernel a:0x8000000000035700-0x8000000000035710].
-pub(super) fn request(spe_id: u64, resource: u64) -> HypercallRequest {
+pub(super) fn request(spe_id: u64, spu: u64) -> HypercallRequest {
     HypercallRequest {
         unit: UnitId::new(1),
         number: ENABLE_LOGICAL_SPE,
-        inputs: [spe_id, resource, 0, 0, 0, 0, 0, 0],
+        inputs: [spe_id, spu, 0, 0, 0, 0, 0, 0],
         pc: 0x8000_0000_0003_5710,
         lr: 0,
         thread: Some(0),
@@ -40,7 +40,7 @@ pub(super) fn held() -> Hypervisor {
     hv
 }
 
-fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+pub(super) fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: ENABLE_LOGICAL_SPE,
         unit: r.unit,
@@ -54,32 +54,35 @@ fn no_entry() -> HypercallDisposition {
 }
 
 #[test]
-fn a_type_1_spe_answers_no_entry_marked_for_r3_with_r4_to_r10_cleared() {
-    // lv1's handler fails the +192 step for a type 1 SPE
+fn a_type_1_or_type_2_spe_answers_no_entry_marked_for_r3_with_r4_to_r10_cleared() {
+    // lv1's handler fails the +192 step for a type 1 or type 2 SPE
     // [OFW-4.93 lv1 a:0x2FD63C-0x2FD64C] [OFW-4.93 lv1 a:0x2FA6B4] and returns
     // `LV1_NO_ENTRY` marked for r3 [OFW-4.93 lv1 a:0x2FD548-0x2FD554].
-    let mut hv = held();
-    let before = hv.clone();
-    let d = hv.dispatch(&request(boot_spe().id, 0));
-    let HypercallDisposition::Answered(answer) = &d else {
-        panic!("{d:?}");
-    };
-    assert_eq!(answer.r3, 0x0000_0001_FFFF_FFFA);
-    assert_eq!(answer.outputs(), Some([0; 7]));
-    assert_eq!(d, no_entry());
-    assert_eq!(hv, before);
+    for spe_type in [1, 2] {
+        let mut hv = held();
+        id_checks::rebuild_boot_spe(&mut hv, spe_type);
+        let before = hv.clone();
+        let d = hv.dispatch(&request(boot_spe().id, 0));
+        let HypercallDisposition::Answered(answer) = &d else {
+            panic!("type {spe_type}: {d:?}");
+        };
+        assert_eq!(answer.r3, 0x0000_0001_FFFF_FFFA, "type {spe_type}");
+        assert_eq!(answer.outputs(), Some([0; 7]), "type {spe_type}");
+        assert_eq!(d, no_entry(), "type {spe_type}");
+        assert_eq!(hv, before, "type {spe_type}");
+    }
 }
 
 #[test]
-fn r4_to_r10_do_not_change_the_answer() {
+fn r4_to_r10_do_not_change_the_answer_for_a_type_1_spe() {
     // lv1 keeps r4 at entry [OFW-4.93 lv1 a:0x2FD3C0] and uses it only
     // after the +192 step [OFW-4.93 lv1 a:0x2FD63C-0x2FD65C]; it reads no
     // other input.
     let mut hv = held();
-    for resource in [0, 1, 6, u64::MAX] {
-        let mut r = request(boot_spe().id, resource);
+    for spu in [0, 1, 6, u64::MAX] {
+        let mut r = request(boot_spe().id, spu);
         r.inputs[2..].copy_from_slice(&[u64::MAX, 1, 2, 3, 4, 1 << 63]);
-        assert_eq!(hv.dispatch(&r), no_entry(), "resource {resource:#x}");
+        assert_eq!(hv.dispatch(&r), no_entry(), "SPU {spu:#x}");
     }
 }
 
@@ -102,10 +105,11 @@ fn an_id_that_names_no_held_object_is_refused() {
 }
 
 #[test]
-fn an_spe_that_is_not_type_1_is_refused() {
-    id_checks::assert_non_type_1_spe_refused(
+fn an_spe_of_a_type_with_no_read_state_is_refused() {
+    id_checks::assert_spe_type_refused(
         held,
         |id| request(id, 0),
+        3,
         "an SPE enable call on an SPE whose type's +192 doubleword no read gives",
     );
 }
@@ -124,7 +128,7 @@ fn a_firmware_whose_handler_is_not_read_is_refused() {
     let r = request(boot_spe().id, 0);
     for firmware in [None, Some("4.92"), Some("3.55")] {
         assert_eq!(
-            enable(&r, firmware, &state),
+            enable(&r, firmware, &state, hv.groups().spe()),
             refused(&r, what),
             "{firmware:?}"
         );

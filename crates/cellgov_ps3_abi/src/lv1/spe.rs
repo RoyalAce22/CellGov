@@ -224,7 +224,7 @@ pub const WRITE_HTAB_SHADOW_PAGE_SIZE_R3: u64 = 0x0000_0008_FFFF_FFFB;
 pub const WRITE_HTAB_SHADOW_WRITABLE_R3: u64 = zero_extended(LV1_ACCESS_VIOLATION);
 
 /// The r3 of `write_htab_entry` for a valid entry whose page lies in the
-/// area or the shadow page of a destroyed type 1 SPE:
+/// area or the shadow page of a destroyed type 0 or type 1 SPE:
 /// `LV1_ACCESS_VIOLATION` (-5), zero-extended
 /// [OFW-4.93 lv1 a:0x2ED55C-0x2ED574] [OFW-4.93 lv1 a:0x2ED5FC-0x2ED604].
 ///
@@ -232,7 +232,8 @@ pub const WRITE_HTAB_SHADOW_WRITABLE_R3: u64 = zero_extended(LV1_ACCESS_VIOLATIO
 /// and the read only flag. So this r3 holds for each flag, and for each
 /// page size that passes the writer's large page checks.
 ///
-/// Facts: `topic:lv1.spe.a_dead_spe_region`, `topic:lv1.memory.region_teardown`.
+/// Facts: `topic:lv1.spe.a_dead_spe_region`, `topic:lv1.spe.type_0_teardown`,
+/// `topic:lv1.memory.region_teardown`.
 pub const WRITE_HTAB_DEAD_SPE_REGION_R3: u64 = zero_extended(LV1_ACCESS_VIOLATION);
 
 /// The handler of hypercall 78 in one firmware's lv1.
@@ -407,6 +408,9 @@ pub struct EnableLogicalSpeHandler {
     pub firmware: &'static str,
     /// The address of the `enable_logical_spe` handler.
     pub handler: u32,
+    /// The number of physical SPUs, from index 0, that lv1 gave the
+    /// kernel's type 0 SPEs on the console.
+    pub spus: u64,
 }
 
 /// Each firmware whose lv1 image shows the handler, ascending.
@@ -416,13 +420,39 @@ pub struct EnableLogicalSpeHandler {
 ///
 /// The handler returns [`ENABLE_LOGICAL_SPE_NO_ENTRY_R3`] for an r3 that
 /// names no SPE, and for an SPE whose doubleword at +192 is not
-/// [`ENABLE_LOGICAL_SPE_STATE`]. Otherwise it gives r4 to the SPE's
-/// method and returns the method's r3. r4 to r10 of the answer are 0.
+/// [`ENABLE_LOGICAL_SPE_STATE`]. Otherwise it calls the enable method, and
+/// returns the method's r3. r4 to r10 of the answer are 0.
 ///
-/// Facts: `topic:lv1.spe.handler_of_enable_logical_spe`.
+/// The enable method takes the index of a physical SPU in r4 of the call.
+/// It makes these checks in this order. The first failure is the answer:
+/// 1. An SPE that an earlier call enabled gets
+///    [`ENABLE_LOGICAL_SPE_WRONG_STATE_R3`].
+/// 2. An index past lv1's SPU count gets `LV1_NO_ENTRY` (-6), with r4
+///    marked.
+/// 3. An SPU that another SPE holds gets [`ENABLE_LOGICAL_SPE_BUSY_R3`].
+/// 4. An SPU whose state word is 2 can get the r3 of check 2.
+/// 5. An SPU that lv1 reserves for itself gets
+///    [`ENABLE_LOGICAL_SPE_BUSY_R3`].
+///
+/// CellGov holds no state for checks 4 and 5. On the console, the
+/// kernel's calls pass both.
+///
+/// A call that passes gives the SPU to the SPE and returns 0. The
+/// doubleword at +184 of the SPE is then
+/// [`LOGICAL_SPE_TYPE_0_ENABLED_FLAGS`], and the doubleword at
+/// [`LOGICAL_SPE_STATUS_OFFSET`] of its shadow page is
+/// [`LOGICAL_SPE_ENABLED_STATUS`]. The method sends events only to the
+/// SPE's transition notifier.
+///
+/// The 4.93 `spus` is 6. On the console, the kernel ran a group of six SPU
+/// threads at once; see the capture `spu_dma_contention`.
+///
+/// Facts: `topic:lv1.spe.handler_of_enable_logical_spe`,
+/// `topic:lv1.spe.enable_method_of_a_type_0_spe`.
 pub const ENABLE_LOGICAL_SPE_HANDLERS: &[EnableLogicalSpeHandler] = &[EnableLogicalSpeHandler {
     firmware: "4.93",
     handler: 0x2FD394,
+    spus: 6,
 }];
 
 /// The handler of the firmware version `firmware`, or `None` when no lv1
@@ -450,6 +480,38 @@ pub const ENABLE_LOGICAL_SPE_STATE: u64 = 0x0001_0000_0000_0000;
 /// [OFW-4.93 lv1 a:0x2FD548-0x2FD554].
 pub const ENABLE_LOGICAL_SPE_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FFFA;
 
+/// The r3 of `enable_logical_spe` for an SPE that an earlier call enabled:
+/// `LV1_WRONG_STATE` (-11), with r3 marked
+/// [OFW-4.93 lv1 a:0x2FBE18-0x2FBE38].
+pub const ENABLE_LOGICAL_SPE_WRONG_STATE_R3: u64 = 0x0000_0001_FFFF_FFF5;
+
+/// The r3 of `enable_logical_spe` for the index of a physical SPU that
+/// another SPE holds: `LV1_BUSY` (-9), with r4 marked
+/// [OFW-4.93 lv1 a:0x2FBE94-0x2FBEA4].
+pub const ENABLE_LOGICAL_SPE_BUSY_R3: u64 = 0x0000_0002_FFFF_FFF7;
+
+/// The doubleword at +184 of a type 0 SPE after `enable_logical_spe`
+/// [OFW-4.93 lv1 a:0x2FBC98-0x2FBCAC].
+///
+/// The value has [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`] and none of
+/// [`SPE_CALL_BUSY_BITS`].
+pub const LOGICAL_SPE_TYPE_0_ENABLED_FLAGS: u64 = 0x0001_0003_0000_0000;
+
+/// The offset in an SPE's shadow page of its execution status doubleword
+/// [OFW-4.93 lv1 a:0x2F97CC-0x2F97D8].
+///
+/// lv1 writes the doubleword with each new value of the SPE's doubleword
+/// at +184. After `enable_logical_spe`, the 4.93 kernel reads it until it
+/// is [`LOGICAL_SPE_ENABLED_STATUS`]
+/// [OFW-4.93 lv2_kernel a:0x80000000000358e0-0x80000000000358ec].
+///
+/// Facts: `topic:lv1.spe.execution_status_of_an_spe`.
+pub const LOGICAL_SPE_STATUS_OFFSET: u64 = 0xF00;
+
+/// The execution status of an SPE that `enable_logical_spe` enabled
+/// [OFW-4.93 lv1 a:0x2F97D0-0x2F97D8].
+pub const LOGICAL_SPE_ENABLED_STATUS: u64 = 3;
+
 /// The handler of hypercall 54 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DestructLogicalSpeHandler {
@@ -468,11 +530,13 @@ pub struct DestructLogicalSpeHandler {
 /// that names no SPE, and for an SPE that holds
 /// [`DESTRUCT_LOGICAL_SPE_BUSY_BIT`]. Otherwise the destroy method runs
 /// and returns 0. The method releases the SPE's id and destroys the
-/// SPE's three irq outlets. The type 1 teardown in it clears the
-/// transition notifier, drops the port reference and tears down the
-/// SPE's regions. r4 to r10 of the answer are 0.
+/// SPE's three irq outlets. The type 0 and type 1 teardowns in it clear
+/// the transition notifier, drop the port reference and destroy the
+/// SPE's regions. The type 0 teardown also gives back the physical SPU of
+/// an enabled SPE. r4 to r10 of the answer are 0.
 ///
-/// Facts: `hcall:destruct_logical_spe`, `topic:lv1.spe.type_1_teardown_s_regions`,
+/// Facts: `hcall:destruct_logical_spe`, `topic:lv1.spe.type_0_teardown`,
+/// `topic:lv1.spe.type_1_teardown_s_regions`,
 /// `topic:lv1.spe.handler_of_destruct_logical_spe`.
 pub const DESTRUCT_LOGICAL_SPE_HANDLERS: &[DestructLogicalSpeHandler] =
     &[DestructLogicalSpeHandler {

@@ -3398,7 +3398,29 @@ lv1.spe.destruct_logical_spe.6	4.93	lv1	0x318250-0x318254	disasm	current	none	Be
 lv1.spe.destruct_logical_spe.7	4.93	lv1	0x3627a8	disasm	current	none	The base method table holds the shared stub in slot +40.
 lv1.spe.destruct_logical_spe.8	4.93	lv1	0x2fb0a0-0x2fb0b0	disasm	current	none	The destroy method of `destruct_logical_spe` calls slot +40 of the table at +0.
 lv1.spe.destruct_logical_spe.9	4.93	lv1	0x2fb168-0x2fb178	disasm	current	none	The destroy method releases the SPE's id after the teardown.
+lv1.spe.enable_method_of_a_type_0_spe.1	4.93	lv1	0x2fd658-0x2fd678	disasm	current	none	The handler of `enable_logical_spe` gives the enable method at 0x2FBDA8 to the call function at 0x2FC418.
+lv1.spe.enable_method_of_a_type_0_spe.10	4.93	lv1	0x2fbc88-0x2fbc94	disasm	current	none	The method gives the SPE's area region the state 32 and the physical SPU's record.
+lv1.spe.enable_method_of_a_type_0_spe.11	4.93	lv1	0x2fbe84	disasm	current	none	The method returns 0 after it gives the SPE the SPU.
+lv1.spe.enable_method_of_a_type_0_spe.12	4.93	lv1	none	image_search	current	none	The function at 0x2FB328, which reserves an SPU for a type 0 SPE, has two callers: the enable method, and a method that then stores a type 2 value at +184.
+lv1.spe.enable_method_of_a_type_0_spe.13	none	none	none	capture	current	none	On the console, the kernel runs the six threads of one SPU thread group at the same time.
+lv1.spe.enable_method_of_a_type_0_spe.14	4.93	lv1	0x2f9978-0x2f9998	disasm	current	none	The method sends the events 2 and 4, each only to a transition notifier whose mask holds the event.
+lv1.spe.enable_method_of_a_type_0_spe.15	4.93	lv1	0x317608-0x317610	disasm	current	none	For an SPU whose word at +136 + 4 x index of the SPU manager is 2, the reservation function returns 6 when the policy check at 0x31D7D8 fails.
+lv1.spe.enable_method_of_a_type_0_spe.16	4.93	lv1	0x317614-0x317634	disasm	current	none	The reservation function returns 2 for the one SPU that lv1's own reservation record names, while that record is taken.
+lv1.spe.enable_method_of_a_type_0_spe.17	4.93	lv2_kernel	0x8000000000035700-0x8000000000035710	disasm	current	none	The kernel's function for a type 0 SPE passes its index argument, which it keeps at +80 of the SPE object, in r4 of `enable_logical_spe`.
+lv1.spe.enable_method_of_a_type_0_spe.2	4.93	lv1	0x2fc50c-0x2fc51c	disasm	current	none	The call function takes the SPE's lock, and calls the method only when no bit of `SPE_CALL_BUSY_BITS` is set at +184.
+lv1.spe.enable_method_of_a_type_0_spe.3	4.93	lv1	0x2fbdbc-0x2fbde4	disasm	current	none	The method first gives `ENABLE_LOGICAL_SPE_WRONG_STATE_R3` for an SPE whose doubleword at +184 is 0x0001000200000000 or `LOGICAL_SPE_TYPE_0_ENABLED_FLAGS`.
+lv1.spe.enable_method_of_a_type_0_spe.4	4.93	lv1	0x3175dc-0x3175e4	disasm	current	none	The reservation function at 0x3174E8 returns 6 for an index that is not below the SPU count.
+lv1.spe.enable_method_of_a_type_0_spe.5	4.93	lv1	0x3175e8-0x3175fc	disasm	current	none	The reservation function returns 4 for an SPU that an SPE holds.
+lv1.spe.enable_method_of_a_type_0_spe.6	4.93	lv1	0x317660-0x317664	disasm	current	none	The reservation function keeps the SPE as the SPU's holder, and returns 0.
+lv1.spe.enable_method_of_a_type_0_spe.7	4.93	lv1	0x2fbe40-0x2fbea4	disasm	current	none	The method gives `ENABLE_LOGICAL_SPE_BUSY_R3` when the reservation returns 2 or 4.
+lv1.spe.enable_method_of_a_type_0_spe.8	4.93	lv1	0x2fbea8-0x2fbec0	disasm	current	none	The method gives `LV1_NO_ENTRY` marked for r4 when the reservation returns 6.
+lv1.spe.enable_method_of_a_type_0_spe.9	4.93	lv1	0x2fb3bc	disasm	current	none	The index of the reserved SPU goes to +224 of the SPE, where the constructor left -1.
 lv1.spe.enable_object_no_entry	4.93	lv1	0x2fd538-0x2fd554	disasm	current	none	The SPE enable handler returns `LV1_NO_ENTRY` marked for r3 if the ID names no SPE.
+lv1.spe.execution_status_of_an_spe.1	4.93	lv1	0x2f9740-0x2f97d8	disasm	current	none	For a new +184 value with bits 32 and 33 set and bit 36 clear, the function at 0x2F9738 stores 3 at +3840 of the SPE's shadow page.
+lv1.spe.execution_status_of_an_spe.2	4.93	lv1	0x2f97e0-0x2f97f0	disasm	current	none	For a new +184 value with bit 33 set and bits 32 and 36 clear, the function stores 2 there.
+lv1.spe.execution_status_of_an_spe.3	4.93	lv1	0x2f9790-0x2f97b0	disasm	current	none	For a new +184 value with bit 36 set and bits 32 and 33 clear, the function stores 0 there.
+lv1.spe.execution_status_of_an_spe.4	4.93	lv1	0x2fb898-0x2fb8b4	disasm	current	none	The type 0 worker gives the SPE's record the real address of the shadow page's backing page.
+lv1.spe.execution_status_of_an_spe.5	4.93	lv2_kernel	0x80000000000358e0-0x80000000000358ec	disasm	current	none	After its enable call, the kernel reads the doubleword at +3840 of the shadow page until it is 3.
 lv1.spe.get_spe_irq_outlet.1	4.93	lv1	0x2fc928-0x2fc964	disasm	current	none	The worker of hypercall 78 calls the SPE's method through the lock helper of hypercall 54.
 lv1.spe.get_spe_irq_outlet.10	4.93	lv1	0xf94	disasm	current	none	The hypercall vector loads each handler's stack from a word of the thread's area.
 lv1.spe.get_spe_irq_outlet.11	4.93	lv1	0xfb4-0xfb8	disasm	current	none	The hypercall vector opens one frame on that stack before it calls the handler.
@@ -3567,6 +3589,11 @@ lv1.spe.translation_of_a_shadow_page.6	4.93	lv1	0x2ff824	disasm	current	none	A p
 lv1.spe.translation_of_a_shadow_page.7	4.93	lv1	0x2ed5c4-0x2ed5dc	disasm	current	none	The handler gives `WRITE_HTAB_SHADOW_PAGE_SIZE_R3` for the code 0x997997D2B58E3C02.
 lv1.spe.translation_of_a_shadow_page.8	4.93	lv1	0x2ff7c4	disasm	current	none	The translation then tests the writer's read only flag.
 lv1.spe.translation_of_a_shadow_page.9	4.93	lv1	0x2ff82c-0x2ff838	disasm	current	none	A flag of 0 gets the code 0x997997D2B58E3C03.
+lv1.spe.translation_of_an_spe_area.1	4.93	lv1	0x2fed84-0x2fed94	disasm	current	none	The class of an SPE's 512 KB area translates at 0x2FF12C.
+lv1.spe.translation_of_an_spe_area.2	4.93	lv1	0x2fed88-0x2fed90	disasm	current	none	A new area has the state 16 at +168 and no SPU record at +176.
+lv1.spe.translation_of_an_spe_area.3	4.93	lv1	0x2ff1a4-0x2ff1b0	disasm	current	none	A page of an area with the state 16 gets the code 0x997997D2B58E3C03.
+lv1.spe.translation_of_an_spe_area.4	4.93	lv1	0x2ff1a8-0x2ff1b8	disasm	current	none	In an area with another state, a page shift above 16 gets the code 0x997997D2B58E3C02.
+lv1.spe.translation_of_an_spe_area.5	4.93	lv1	0x2ff1bc-0x2ff1dc	disasm	current	none	Otherwise the real address is the page's offset in the area plus the doubleword at +8 of the SPU's record.
 lv1.spe.type_0_and_type_2_workers.1	4.93	lv1	0x2fb758	disasm	current	none	The type 0 object is 432 bytes.
 lv1.spe.type_0_and_type_2_workers.10	4.93	lv1	0x2fb8bc	disasm	current	none	Each 160-byte object holds a child object of 120 bytes for type 0 and of 152 bytes for type 2.
 lv1.spe.type_0_and_type_2_workers.11	4.93	lv1	0x2fb90c	disasm	current	none	The type 0 worker constructs each 160-byte object as an irq outlet.
@@ -3585,6 +3612,11 @@ lv1.spe.type_0_and_type_2_workers.9	4.93	lv1	0x2fb94c-0x2fb968	disasm	current	no
 lv1.spe.type_0_boot_area_counters	4.93	lv2_kernel	none	capture	current	none	The type 0 SPEs' first and second areas take consecutive region counter values starting at 15.
 lv1.spe.type_0_boot_spe_ids	4.93	lv2_kernel	none	capture	current	none	The six type 0 SPE IDs returned to LV2 at boot, in order, are 32, 36, 40, 44, 48 and 52.
 lv1.spe.type_0_kernel_outlet_offsets	4.93	lv2_kernel	0x8000000000035770-0x800000000003579c	disasm	current	none	For interrupt classes 0 through 2, LV2 stores the outlet IDs returned by `get_spe_irq_outlet` at SPE object offsets +120, +128 and +136, respectively.
+lv1.spe.type_0_teardown.1	4.93	lv1	0x362850-0x362854	disasm	current	none	The teardown of a type 0 SPE is the function at 0x2FB414.
+lv1.spe.type_0_teardown.2	4.93	lv1	0x2fb454-0x2fb468	disasm	current	none	The type 0 teardown gives +184 the value 0x0001001000000000 through the function at 0x2F9738.
+lv1.spe.type_0_teardown.3	4.93	lv1	0x2fb46c-0x2fb47c	disasm	current	none	The type 0 teardown clears the SPE's transition notifier and drops its port reference.
+lv1.spe.type_0_teardown.4	4.93	lv1	0x2fb48c-0x2fb4a4	disasm	current	none	The type 0 teardown tears down the area and the shadow page's region with the two functions that the type 1 teardown calls.
+lv1.spe.type_0_teardown.5	4.93	lv1	0x2fb24c-0x2fb26c	disasm	current	none	The type 0 teardown gives back the SPE's SPU and stores -1 at +224.
 lv1.spe.type_1_teardown_s_regions.1	4.93	lv1	0x315e0c-0x315e24	disasm	current	none	The type 1 teardown tears down the shadow page's region at +416 and the region at +408.
 lv1.spe.type_1_teardown_s_regions.2	4.93	lv1	0x2ff4ec	disasm	current	none	The type 1 worker gets the shadow page's region from the region constructor at the construct.
 lv1.spe.type_1_teardown_s_regions.3	4.93	lv1	0x2ff390	disasm	current	none	The type 1 teardown tears down the region at +416 through the function at 0x2FF390.

@@ -126,9 +126,9 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - otherwise: success, and the class keeps r5 AND the class's entry of
 ///   [`SPE_INTERRUPT_CLASS_MASKS`].
 ///
-/// No call that CellGov answers changes the doubleword at +184 of an SPE,
-/// or gives an SPE a physical SPU. So each SPE passes the check of lv1's
-/// call function, and lv1's mask method stores the mask and returns 0.
+/// No call that CellGov answers changes the doubleword at +184 of a type 1
+/// SPE, or gives it a physical SPU. So each type 1 SPE passes the check of
+/// lv1's call function, and lv1's mask method stores the mask and returns 0.
 ///
 /// The partition's object table holds objects that the hypervisor does
 /// not keep. So the call is a refusal in these cases:

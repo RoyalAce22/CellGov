@@ -1,5 +1,7 @@
 use super::*;
-use crate::group::spe::{id_checks, InterruptMask, LogicalSpe, RunTimeout};
+use crate::group::spe::{
+    id_checks, EnabledSpe, EnabledSpeState, InterruptMask, LogicalSpe, RunTimeout,
+};
 use crate::{
     answered_numbers, EventReceivePort, Hypervisor, IrqStateBitmapKey, IrqStateBitmapRegistration,
     StatusShadowWrite,
@@ -290,12 +292,51 @@ fn an_id_that_names_no_held_object_is_refused() {
 }
 
 #[test]
-fn an_spe_that_is_not_type_1_is_refused() {
-    id_checks::assert_non_type_1_spe_refused(
+fn a_type_2_spe_is_refused() {
+    id_checks::assert_spe_type_refused(
         held,
         request,
+        2,
         "an SPE destruct call on an SPE whose type's teardown no read gives",
     );
+}
+
+#[test]
+fn a_type_0_spe_answers_0_with_a_type_1_spes_removals_and_an_enabled_one_clears_its_status() {
+    // The type 0 teardown writes the status 0, drops the notifier's port,
+    // destroys the regions and gives back the SPU
+    // [OFW-4.93 lv1 a:0x2FB454-0x2FB4E4]. The destroy
+    // method around it is the one of a type 1 SPE.
+    let call = id_checks::type_0_calls()[2];
+    for enabled in [false, true] {
+        let mut hv = held();
+        id_checks::hold_type_0_spes(&mut hv);
+        if enabled {
+            let spu = EnabledSpe {
+                spe: call.id,
+                spu: 2,
+            };
+            hv.apply_change_unchecked(SpeChange::Enabled(spu).into());
+        }
+        let mut expected = HypercallAnswer::lv1_status(0, []);
+        if enabled {
+            let cleared = id_checks::status_write(&request(call.id), call.id, 0);
+            expected.effects.push(cleared);
+        }
+        expected.push_change(SpeChange::Destructed(call.id));
+        expected.push_change(InterruptChange::IdReleased(call.id));
+        for outlet in call.outlets {
+            expected.push_change(InterruptChange::OutletDestructed(outlet));
+        }
+        assert_eq!(
+            hv.dispatch_with(&request(call.id), &id_checks::shadow_pages()),
+            HypercallDisposition::Answered(expected),
+            "enabled {enabled}"
+        );
+        let spe = hv.groups().spe();
+        assert!(spe.spes().spe(call.id).is_none(), "enabled {enabled}");
+        assert_eq!(spe.enabled(), &EnabledSpeState::default());
+    }
 }
 
 #[test]
@@ -312,7 +353,7 @@ fn a_firmware_whose_handler_is_not_read_is_refused() {
     };
     for firmware in [None, Some("4.92"), Some("3.55")] {
         assert_eq!(
-            destruct(&r, firmware, &state, hv.groups().spe().notifiers()),
+            destruct(&r, firmware, &state, hv.groups().spe()),
             refused(&r, what),
             "{firmware:?}"
         );
