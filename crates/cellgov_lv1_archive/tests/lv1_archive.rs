@@ -23,7 +23,7 @@ use cellgov_lv1_archive::{
 };
 use cellgov_lv2_archive::{self as lv2_archive, KernelRow, KERNEL};
 use cellgov_ps3_abi::lv1::call::UNLISTED_ALIASES;
-use cellgov_ps3_abi::lv1::repository::{ABSENT_NODES, NODES};
+use cellgov_ps3_abi::lv1::repository::{served_nodes, ABSENT_NODES, NODES};
 use cellgov_ps3_abi::lv1::table::{HYPERCALL_TABLE_ENTRIES, HYPERCALL_TABLE_SITES};
 
 const README_TEMPLATE: &str = include_str!("templates/README.md.template");
@@ -130,8 +130,7 @@ fn check_repository_firmware(pups: &[PupRow]) {
             "no committed PUP row names firmware {fw}"
         );
     }
-    let named = NODES
-        .iter()
+    let named = served_nodes()
         .flat_map(|node| node.firmware)
         .chain(ABSENT_NODES.iter().flat_map(|absent| absent.firmware));
     let undeclared: BTreeSet<&str> = named

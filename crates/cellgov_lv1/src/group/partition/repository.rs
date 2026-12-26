@@ -248,6 +248,10 @@ mod reader_tests;
 mod debug_support_tests;
 
 #[cfg(test)]
+#[path = "tests/repository_eeprom_tests.rs"]
+mod eeprom_tests;
+
+#[cfg(test)]
 #[path = "tests/capture_support.rs"]
 mod capture_support;
 

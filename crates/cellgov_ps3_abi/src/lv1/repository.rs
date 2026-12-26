@@ -465,6 +465,18 @@ const PRODUCT_MODE_OFFSET: u64 = 8;
 /// Facts: `topic:lv1.repository.eeprom_flags`.
 const HDDCOPY_MODE_EEPROM_OFFSET: u64 = 0x4_8c42;
 
+/// The EEPROM offset of the byte that lv1's update manager writes to
+/// `ss.param.fself.control` [OFW-4.93 lv1 a:0x532070].
+///
+/// Facts: `topic:lv1.repository.eeprom_flags`.
+const FSELF_CONTROL_EEPROM_OFFSET: u64 = 0x4_8c06;
+
+/// The EEPROM offset of the byte that lv1's update manager writes to
+/// `ss.param.recover.mode` [OFW-4.93 lv1 a:0x532048].
+///
+/// Facts: `topic:lv1.repository.eeprom_flags`.
+const RECOVER_MODE_EEPROM_OFFSET: u64 = 0x4_8c61;
+
 /// The console capture of lpar 1's bus nodes in lv1's repository, on the
 /// reference console at firmware 4.93. Its README gives the method.
 pub const BUS_CAPTURE: &str = "lv1_repository_bus";
@@ -533,8 +545,31 @@ const fn node(
     }
 }
 
-/// Every node whose values a source gives, ascending by key and then by
-/// firmware.
+/// The 4.93 node `ss.param.<third>.<fourth>` that lv1's update manager
+/// writes from the EEPROM byte at `offset`.
+///
+/// The reference console's byte is 0xFF for each node of this kind. lv1
+/// writes the zero-extended byte as v1 and 0 as v2.
+///
+/// Facts: `topic:lv1.repository.eeprom_flags`.
+const fn eeprom_node(third: &[u8], fourth: &[u8], offset: u64) -> RepositoryNode {
+    node(
+        LPAR_ID_PME,
+        [
+            first_field(b"ss", 0),
+            field(b"param", 0),
+            field(third, 0),
+            field(fourth, 0),
+        ],
+        0xff,
+        SecondValue::Given(0),
+        CAPTURE_FIRMWARE,
+        NodeSource::EepromBackup { offset },
+    )
+}
+
+/// The served nodes that the repository tables hold, ascending by key and
+/// then by firmware. [`UNLOGGED_NODES`] holds the others.
 ///
 /// At a firmware whose kernel boot the repository read log holds, that
 /// boot reads each node of the firmware. The 1.50, 1.94 and 3.70 boots
@@ -774,21 +809,7 @@ pub const NODES: &[RepositoryNode] = &[
     ),
     // `ss.param.hddcopy.mode`: 0xff is the mode that lv1's log calls off.
     // The kernel keeps only the low byte of v1.
-    node(
-        LPAR_ID_PME,
-        [
-            first_field(b"ss", 0),
-            field(b"param", 0),
-            field(b"hddcopy", 0),
-            field(b"mode", 0),
-        ],
-        0xff,
-        SecondValue::Given(0),
-        CAPTURE_FIRMWARE,
-        NodeSource::EepromBackup {
-            offset: HDDCOPY_MODE_EEPROM_OFFSET,
-        },
-    ),
+    eeprom_node(b"hddcopy", b"mode", HDDCOPY_MODE_EEPROM_OFFSET),
     // `ss.param.product.mode`: 0xff on a unit that is not in product mode.
     // The reference console is not in product mode.
     node(
@@ -982,12 +1003,31 @@ pub const NODES: &[RepositoryNode] = &[
     spu_count(b"spursvn", 7, &[spu_count_read_4_93(0x8000_0000_0001_0de8)]),
 ];
 
+/// The nodes that CellGov serves to a logged firmware whose logged boot
+/// does not read them, ascending by key.
+///
+/// The logged boot ends before the kernel reads these nodes. The repository
+/// tables under `docs/reference/lv1/` hold only nodes that a logged boot
+/// reads. When a new log holds a read of one of these nodes, move the node
+/// to [`NODES`].
+pub const UNLOGGED_NODES: &[RepositoryNode] = &[
+    // `ss.param.fself.control`: the kernel keeps only the low byte of v1
+    // [OFW-4.93 lv2_kernel a:0x8000000000050BDC-0x8000000000050C00].
+    eeprom_node(b"fself", b"control", FSELF_CONTROL_EEPROM_OFFSET),
+    // `ss.param.recover.mode`: the kernel tests v1 for 0xff
+    // [OFW-4.93 lv2_kernel a:0x8000000000050F44-0x8000000000050F84].
+    eeprom_node(b"recover", b"mode", RECOVER_MODE_EEPROM_OFFSET),
+];
+
+/// Every node that CellGov serves: [`NODES`], then [`UNLOGGED_NODES`].
+pub fn served_nodes() -> impl Iterator<Item = &'static RepositoryNode> {
+    NODES.iter().chain(UNLOGGED_NODES)
+}
+
 /// The node `key` names at the firmware version `firmware`, or `None`
 /// when no source gives its values for that firmware.
 pub fn lookup(key: &RepositoryKey, firmware: &str) -> Option<&'static RepositoryNode> {
-    NODES
-        .iter()
-        .find(|node| node.key == *key && node.firmware.contains(&firmware))
+    served_nodes().find(|node| node.key == *key && node.firmware.contains(&firmware))
 }
 
 /// The r3 of a read whose key names no node: `LV1_NO_ENTRY` (-6) with

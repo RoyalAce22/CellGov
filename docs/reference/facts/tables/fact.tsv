@@ -4207,6 +4207,13 @@ lv1.read_virtual_uart.a_uart_read_address_in_no_region_returns	4.93	lv1	0x2f443c
 lv1.release_io_segment.kernel_call_site	4.93	lv2_kernel	0x800000000007ce34	disasm	current	none	The 4.93 kernel calls hypercall 117 `release_io_segment` with address space 0.
 lv1.release_io_segment.the_size_shift_of_i_o_address_space	4.93	none	none	capture	current	none	The size shift of I/O address space 0 is 35.
 lv1.repository.eeprom_flags.fself_byte	none	none	none	outside	current	none	In a private backup of the reference console, the EEPROM byte 0x48C06 is 0xFF.
+lv1.repository.eeprom_flags.fself_failed_read	4.93	lv1	0x4f4e7c-0x4f4e98	disasm	current	none	When the EEPROM read fails, the update manager uses the byte 0xFF for `ss.param.fself.control`.
+lv1.repository.eeprom_flags.fself_kernel_bit	4.93	lv2_kernel	0x8000000000050c34-0x8000000000050c48	disasm	current	none	The kernel uses bit 0 of the byte of `ss.param.fself.control`, and uses 0 when the read fails.
+lv1.repository.eeprom_flags.fself_kernel_read	4.93	lv2_kernel	0x8000000000050bdc-0x8000000000050c00	disasm	current	none	The reader of `ss.param.fself.control` stores only the low byte of v1, and does not store v2.
+lv1.repository.eeprom_flags.fself_node_values	4.93	lv1	0x4f4db8-0x4f4df4	disasm	current	none	The update manager writes `ss.param.fself.control` with a zero-extended byte as v1 and 0 as v2.
+lv1.repository.eeprom_flags.fself_offset	4.93	lv1	0x532070	disasm	current	none	The EEPROM offset of the byte of `ss.param.fself.control` is 0x48C06.
+lv1.repository.eeprom_flags.fself_one_writer	4.93	lv1	none	image_search	current	none	In the process archive of lv1, only one routine builds the key word `fself`, and it writes `ss.param.fself.control`.
+lv1.repository.eeprom_flags.fself_start_read	4.93	lv1	0x4f4e34-0x4f4ebc	disasm	current	none	When it starts, the update manager reads the byte of `ss.param.fself.control` from the EEPROM and writes the node with it.
 lv1.repository.eeprom_flags.hddcopy_byte	none	none	none	outside	current	none	In a private backup of the reference console, the EEPROM byte 0x48C42 is 0xFF.
 lv1.repository.eeprom_flags.hddcopy_failed_read	4.93	lv1	0x4f4a88-0x4f4aa8	disasm	current	none	When the EEPROM read fails, the update manager uses the byte 0xFF for `ss.param.hddcopy.mode`.
 lv1.repository.eeprom_flags.hddcopy_kernel_read	4.93	lv2_kernel	0x8000000000050ec0-0x8000000000050ee4	disasm	current	none	The reader of `ss.param.hddcopy.mode` stores only the low byte of v1, and does not store v2.
@@ -4221,6 +4228,13 @@ lv1.repository.eeprom_flags.read_packet	4.93	lv2_kernel	0x8000000000220e34-0x800
 lv1.repository.eeprom_flags.read_packet_copy	4.93	lv2_kernel	0x8000000000224db8-0x8000000000224dd0	disasm	current	none	The packet 0x600B of syscall 863 copies one byte to the caller when the update manager answers 0.
 lv1.repository.eeprom_flags.read_packet_offsets	4.93	lv1	0x4f2c30-0x4f2d5c	disasm	current	none	The read packet of the update manager permits only the EEPROM offsets of its list, and 0x48C06, 0x48C42 and 0x48C61 are in the list.
 lv1.repository.eeprom_flags.recover_byte	none	none	none	outside	current	none	In a private backup of the reference console, the EEPROM byte 0x48C61 is 0xFF.
+lv1.repository.eeprom_flags.recover_failed_read	4.93	lv1	0x4f4c94-0x4f4cb0	disasm	current	none	When the EEPROM read fails, the update manager uses the byte 0xFF for `ss.param.recover.mode`.
+lv1.repository.eeprom_flags.recover_kernel_caller	4.93	lv2_kernel	0x800000000026cf88-0x800000000026cf9c	disasm	current	none	The caller of the `ss.param.recover.mode` reader goes on to read `ss.param.hddcopy.mode` only when the reader returns 0.
+lv1.repository.eeprom_flags.recover_kernel_test	4.93	lv2_kernel	0x8000000000050f44-0x8000000000050f84	disasm	current	none	The reader of `ss.param.recover.mode` returns 0 when v1 is 0xFF or the read fails, and 1 for another v1.
+lv1.repository.eeprom_flags.recover_node_values	4.93	lv1	0x4f4bd4-0x4f4c10	disasm	current	none	The update manager writes `ss.param.recover.mode` with a zero-extended byte as v1 and 0 as v2.
+lv1.repository.eeprom_flags.recover_offset	4.93	lv1	0x532048	disasm	current	none	The EEPROM offset of the byte of `ss.param.recover.mode` is 0x48C61.
+lv1.repository.eeprom_flags.recover_one_writer	4.93	lv1	none	image_search	current	none	In the process archive of lv1, only one routine builds the key word `recover`, and it writes `ss.param.recover.mode`.
+lv1.repository.eeprom_flags.recover_start_read	4.93	lv1	0x4f4c50-0x4f4cbc	disasm	current	none	When it starts, the update manager reads the byte of `ss.param.recover.mode` from the EEPROM and writes the node with it.
 lv1.repository.isolation_enable.activation_create	4.93	lv1	0x44e8ec-0x44e950	disasm	current	none	When the partition manager of `sysmgr_ss.fself` activates a partition, it creates the node `sys.lv1.iso_enbl` with the partition's id as the fourth key word.
 lv1.repository.isolation_enable.base_class_zero	4.93	lv1	0x44fdb8	disasm	current	none	The base constructor of the manager's partition objects stores 0 at +464.
 lv1.repository.isolation_enable.class_factory_pme	4.93	lv1	0x44eed8-0x44ef08	disasm	current	none	For the partition name `SCE_CELLOS_PME`, the manager runs a constructor that keeps the 0 of the base constructor at +464.

@@ -5643,6 +5643,13 @@ lv1.read_virtual_uart.a_uart_read_address_in_no_region_returns	[OFW-4.93 lv1 a:0
 lv1.release_io_segment.kernel_call_site	[OFW-4.93 lv2_kernel a:0x800000000007CE34]
 lv1.release_io_segment.the_size_shift_of_i_o_address_space	`DMA_SEGMENTS_CAPTURE`
 lv1.repository.eeprom_flags.fself_byte	the EEPROM backup of the reference console, block 0x48C00, offset 0x06
+lv1.repository.eeprom_flags.fself_failed_read	[OFW-4.93 lv1 a:0x4F4E7C-0x4F4E98]
+lv1.repository.eeprom_flags.fself_kernel_bit	[OFW-4.93 lv2_kernel a:0x8000000000050C34-0x8000000000050C48]
+lv1.repository.eeprom_flags.fself_kernel_read	[OFW-4.93 lv2_kernel a:0x8000000000050BDC-0x8000000000050C00]
+lv1.repository.eeprom_flags.fself_node_values	[OFW-4.93 lv1 a:0x4F4DB8-0x4F4DF4]
+lv1.repository.eeprom_flags.fself_offset	[OFW-4.93 lv1 a:0x532070]
+lv1.repository.eeprom_flags.fself_one_writer	[OFW-4.93 lv1 a:0x4F4D28-0x4F4E30]
+lv1.repository.eeprom_flags.fself_start_read	[OFW-4.93 lv1 a:0x4F4E34-0x4F4EBC]
 lv1.repository.eeprom_flags.hddcopy_byte	the EEPROM backup of the reference console, block 0x48C00, offset 0x42
 lv1.repository.eeprom_flags.hddcopy_failed_read	[OFW-4.93 lv1 a:0x4F4A88-0x4F4AA8]
 lv1.repository.eeprom_flags.hddcopy_kernel_read	[OFW-4.93 lv2_kernel a:0x8000000000050EC0-0x8000000000050EE4]
@@ -5661,6 +5668,13 @@ lv1.repository.eeprom_flags.read_packet	[OFW-4.93 lv2_kernel a:0x8000000000220E3
 lv1.repository.eeprom_flags.read_packet_copy	[OFW-4.93 lv2_kernel a:0x8000000000224DB8-0x8000000000224DD0]
 lv1.repository.eeprom_flags.read_packet_offsets	[OFW-4.93 lv1 a:0x4F2C30-0x4F2D5C]
 lv1.repository.eeprom_flags.recover_byte	the EEPROM backup of the reference console, block 0x48C00, offset 0x61
+lv1.repository.eeprom_flags.recover_failed_read	[OFW-4.93 lv1 a:0x4F4C94-0x4F4CB0]
+lv1.repository.eeprom_flags.recover_kernel_caller	[OFW-4.93 lv2_kernel a:0x800000000026CF88-0x800000000026CF9C]
+lv1.repository.eeprom_flags.recover_kernel_test	[OFW-4.93 lv2_kernel a:0x8000000000050F44-0x8000000000050F84]
+lv1.repository.eeprom_flags.recover_node_values	[OFW-4.93 lv1 a:0x4F4BD4-0x4F4C10]
+lv1.repository.eeprom_flags.recover_offset	[OFW-4.93 lv1 a:0x532048]
+lv1.repository.eeprom_flags.recover_one_writer	[OFW-4.93 lv1 a:0x4F4B48-0x4F4C4C]
+lv1.repository.eeprom_flags.recover_start_read	[OFW-4.93 lv1 a:0x4F4C50-0x4F4CBC]
 lv1.repository.isolation_enable.activation_create	[OFW-4.93 lv1 a:0x44E8EC-0x44E950]
 lv1.repository.isolation_enable.activation_create	[OFW-4.93 lv1 a:0x464A04-0x464A38]
 lv1.repository.isolation_enable.activation_create	[OFW-4.93 lv1 a:0x46CC40-0x46CC44]

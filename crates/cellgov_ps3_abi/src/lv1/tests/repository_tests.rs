@@ -39,19 +39,22 @@ const DUMP_FW: &str = "1.50";
 
 #[test]
 fn the_nodes_ascend_by_key_and_then_by_firmware() {
-    assert_eq!(NODES.len(), 52);
-    for pair in NODES.windows(2) {
-        assert!(
-            (pair[0].key, pair[0].firmware) < (pair[1].key, pair[1].firmware),
-            "{pair:?}"
-        );
+    for (nodes, count) in [(NODES, 52), (UNLOGGED_NODES, 2)] {
+        assert_eq!(nodes.len(), count);
+        for pair in nodes.windows(2) {
+            assert!(
+                (pair[0].key, pair[0].firmware) < (pair[1].key, pair[1].firmware),
+                "{pair:?}"
+            );
+        }
     }
 }
 
 #[test]
 fn each_node_names_its_firmware_ascending_and_no_two_nodes_of_a_key_share_one() {
-    assert!(!NODES.is_empty());
-    for node in NODES {
+    let nodes: Vec<&RepositoryNode> = served_nodes().collect();
+    assert_eq!(nodes.len(), NODES.len() + UNLOGGED_NODES.len());
+    for node in &nodes {
         assert!(!node.firmware.is_empty(), "{} names no firmware", node.key);
         assert!(
             node.firmware.windows(2).all(|pair| pair[0] < pair[1]),
@@ -60,8 +63,8 @@ fn each_node_names_its_firmware_ascending_and_no_two_nodes_of_a_key_share_one() 
             node.firmware
         );
     }
-    for (at, node) in NODES.iter().enumerate() {
-        for other in NODES[at + 1..].iter().filter(|other| other.key == node.key) {
+    for (at, node) in nodes.iter().enumerate() {
+        for other in nodes[at + 1..].iter().filter(|other| other.key == node.key) {
             let shared: Vec<&&str> = node
                 .firmware
                 .iter()
@@ -117,8 +120,8 @@ fn every_node_cites_the_3_41_game_os_dump_by_its_alias_a_4_93_capture_or_the_eep
     let mut computed = 0;
     let mut lv1_capture = 0;
     let mut syscall = 0;
-    let mut backup = 0;
-    for node in NODES {
+    let mut backup = Vec::new();
+    for node in served_nodes() {
         match node.source {
             NodeSource::PsdevwikiDump { .. } => {
                 assert_eq!(node.source.class(), "psdevwiki", "{}", node.key);
@@ -169,22 +172,28 @@ fn every_node_cites_the_3_41_game_os_dump_by_its_alias_a_4_93_capture_or_the_eep
                 syscall += 1;
             }
             NodeSource::EepromBackup { .. } => {
-                assert_eq!(node.key.path(), "ss.param.hddcopy.mode");
                 assert_eq!(node.source.class(), "backup");
                 assert_eq!(node.source.citation(), "eeprom_backup");
-                // [OFW-4.93 lv1 a:0x532068] holds the offset 0x48C42.
-                let section = node.source.section();
-                assert_eq!(section.as_deref(), Some("offset:0x0000000000048c42"));
                 assert_eq!(node.firmware, ["4.93"]);
                 assert_eq!((node.v1, node.v2), (0xFF, SecondValue::Given(0)));
-                backup += 1;
+                let section = node.source.section().expect("the EEPROM offset");
+                backup.push((node.key.path(), section));
             }
         }
     }
     assert_eq!(
-        (dump, capture, computed, lv1_capture, syscall, backup),
-        (4, 7, 2, 37, 1, 1)
+        (dump, capture, computed, lv1_capture, syscall),
+        (4, 7, 2, 37, 1)
     );
+    // lv1 holds the offsets at [OFW-4.93 lv1 a:0x532068],
+    // [OFW-4.93 lv1 a:0x532070] and [OFW-4.93 lv1 a:0x532048].
+    let offsets = [
+        ("ss.param.hddcopy.mode", "offset:0x0000000000048c42"),
+        ("ss.param.fself.control", "offset:0x0000000000048c06"),
+        ("ss.param.recover.mode", "offset:0x0000000000048c61"),
+    ];
+    let offsets = offsets.map(|(path, section)| (path.to_string(), section.to_string()));
+    assert_eq!(backup, offsets);
 }
 
 #[test]

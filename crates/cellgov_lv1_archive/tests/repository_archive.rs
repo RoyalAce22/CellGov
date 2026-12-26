@@ -13,7 +13,9 @@ use cellgov_lv1_archive::{
     REPOSITORY_SOURCES,
 };
 use cellgov_lv2_archive::{self as lv2_archive, KERNEL};
-use cellgov_ps3_abi::lv1::repository::{NodeSource, ABSENT_NODES, LIST_CAPTURE, NODES};
+use cellgov_ps3_abi::lv1::repository::{
+    served_nodes, NodeSource, ABSENT_NODES, LIST_CAPTURE, NODES, UNLOGGED_NODES,
+};
 
 fn archive_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/lv1")
@@ -101,8 +103,19 @@ fn repository_rows_are_well_formed() {
         }
     }
 
+    for node in UNLOGGED_NODES {
+        let logged = reads.iter().find(|row| {
+            row.key == node.key && node.firmware.contains(&fw_of[row.pup_sha256.as_str()])
+        });
+        assert_eq!(
+            logged, None,
+            "the log holds a read of {}; move it from UNLOGGED_NODES to NODES",
+            node.key
+        );
+    }
+
     assert!(!NODES.is_empty());
-    for node in NODES {
+    for node in served_nodes() {
         assert!(
             REPOSITORY_SOURCES.contains(&node.source.class()),
             "{} names the source class {}",
