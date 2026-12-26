@@ -10,6 +10,9 @@
 //! The model holds no translation lookaside buffer: each translation
 //! searches the page table.
 //!
+//! CellGov chose to charge no guest time for a store to an SLB register or
+//! for a search of the page table. No source gives these times.
+//!
 //! Facts: `topic:hw.spu.area_slb`, `topic:hw.spu.area_enable`,
 //! `hw.spu.area_reset.slb`, `hw.spu.area_reset.slb_caller`.
 

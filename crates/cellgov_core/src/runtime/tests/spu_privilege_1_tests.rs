@@ -17,8 +17,8 @@ use cellgov_time::{Budget, GuestTicks};
 use super::super::spu_area::{SpuAreaBases, SPU_AREA_LABEL, SPU_AREA_WINDOWS};
 use super::*;
 
-const SPU: u64 = 3;
-const AT: SpuAreaBases = SpuAreaBases {
+pub(in crate::runtime) const SPU: u64 = 3;
+pub(in crate::runtime) const AT: SpuAreaBases = SpuAreaBases {
     area: 0x200_0008_0000,
     privilege_1: 0x200_0040_2000,
 };
@@ -59,7 +59,7 @@ impl ExecutionUnit for StoppedSpu {
 }
 
 /// A runtime with a stopped SPU behind [`AT`].
-fn runtime() -> Runtime {
+pub(in crate::runtime) fn runtime() -> Runtime {
     let reserved = |base: u64, len: u64, label| {
         let access = RegionAccess::ReservedStrict;
         Region::with_access(base, len as usize, label, PageSize::Page4K, access)
@@ -74,6 +74,45 @@ fn runtime() -> Runtime {
         Err(MfcTranslationError::Segment { ea })
     })
     .unwrap();
+    rt
+}
+
+/// Constructs the address space of the SPEs that [`enabled`] gives.
+fn construct_space(rt: &mut Runtime) {
+    let space = AddressSpace {
+        vas_id: 2,
+        htab_size_exp: 18,
+        page_size_count: 2,
+        page_shifts: 0x1014_0000_0000_0000,
+        mapping: None,
+    };
+    rt.hypervisor
+        .apply_change_unchecked(AddressSpaceChange::Constructed(space).into());
+}
+
+/// The changes that construct the logical SPE `id` and enable it on [`SPU`].
+pub(in crate::runtime) fn enabled(id: u64) -> Vec<SpeChange> {
+    let spe = LogicalSpe {
+        id,
+        spe_type: 0,
+        vas_id: 2,
+        area: 0x0000_4C00_0028_0000,
+        shadow: 0x0000_3000_0000_6000,
+        shadow_real: 0x1100_0000,
+    };
+    let on_spu = EnabledSpe { spe: id, spu: SPU };
+    vec![SpeChange::Constructed(spe), SpeChange::Enabled(on_spu)]
+}
+
+/// The runtime of [`runtime`] after a commit that saw the logical SPE `id`
+/// enabled on [`SPU`].
+pub(in crate::runtime) fn runtime_with_spe(id: u64) -> Runtime {
+    let mut rt = runtime();
+    construct_space(&mut rt);
+    for change in enabled(id) {
+        rt.hypervisor.apply_change_unchecked(change.into());
+    }
+    rt.route_spu_area_stores(AddressSpaceId::BOOT, &[]);
     rt
 }
 
@@ -213,28 +252,8 @@ fn an_spu_that_lv1_took_back_gives_no_word_and_no_translation() {
         ea: EA,
         what: "lv1 took the SPU back and reset it",
     };
-    let enabled = |id: u64| {
-        let spe = LogicalSpe {
-            id,
-            spe_type: 0,
-            vas_id: 2,
-            area: 0x0000_4C00_0028_0000,
-            shadow: 0x0000_3000_0000_6000,
-            shadow_real: 0x1100_0000,
-        };
-        let on_spu = EnabledSpe { spe: id, spu: SPU };
-        vec![SpeChange::Constructed(spe), SpeChange::Enabled(on_spu)]
-    };
     let mut rt = runtime();
-    let space = AddressSpace {
-        vas_id: 2,
-        htab_size_exp: 18,
-        page_size_count: 2,
-        page_shifts: 0x1014_0000_0000_0000,
-        mapping: None,
-    };
-    rt.hypervisor
-        .apply_change_unchecked(AddressSpaceChange::Constructed(space).into());
+    construct_space(&mut rt);
     let new = [Some(0), Some(0), Some(console_words()[1])];
     // The translator of the runtime gives the segment fault for each
     // address, so that fault shows that the search ran.

@@ -1,25 +1,43 @@
 //! The addresses that the MFC of an enabled SPE translates through the SLB
 //! entries and the page table that a supervisor program writes.
 
+use cellgov_core::StepError;
+
 use super::*;
 
 impl Program {
-    /// The runtime where the program from [`Self::start`] stops.
-    fn stopped_runtime(&self) -> Runtime {
+    /// The runtime where the program from [`Self::start`] stops at its
+    /// [`STOP_CALL`].
+    pub(super) fn stopped_runtime(&self) -> Runtime {
         let (mut rt, _) = self.start();
-        while let Ok(mut step) = rt.step() {
-            assert_eq!(rt.refused_spu_area_access(&step), None);
-            assert_eq!(step.result.fault, None);
-            rt.commit_step(&mut step).unwrap();
+        // The bound is the step cap of `start`.
+        for _ in 0..=10_000 {
+            match rt.step() {
+                Ok(mut step) => {
+                    assert_eq!(rt.refused_spu_area_access(&step), None);
+                    assert_eq!(step.result.fault, None);
+                    rt.commit_step(&mut step).unwrap();
+                }
+                Err(error) => {
+                    assert_eq!(error, StepError::HypercallRefused);
+                    let refusal = rt.hypervisor().refusal();
+                    assert!(
+                        matches!(refusal, Some(HypercallRefusal::Unmodelled { number, .. })
+                            if number == STOP_CALL),
+                        "{refusal:x?}"
+                    );
+                    return rt;
+                }
+            }
         }
-        rt
+        panic!("the program did not stop");
     }
 
     /// Writes an entry of the SPU's SLB in the order of the kernel, with
     /// the ESID word `esid` and the flags `flags` of the VSID word, and
     /// sends the ESID word that the entry held.
     /// [OFW-4.93 lv2_kernel a:0x8000000000035EFC-0x8000000000035F30]
-    fn write_slb_entry(&mut self, index: u32, esid: u32, flags: u32) {
+    pub(super) fn write_slb_entry(&mut self, index: u32, esid: u32, flags: u32) {
         self.push([li(10, index), std(10, SLB, SLB_INDEX)]);
         self.send_load(None, ld(8, SLB, SLB_ESID));
         self.push([
@@ -38,7 +56,7 @@ const SLB_VSID: u32 = 0x118;
 
 /// Kp, the flag that the kernel sets for a segment of small pages.
 /// [OFW-4.93 lv2_kernel a:0x80000000000770F8-0x80000000000770FC]
-const SMALL_PAGE_FLAGS: u32 = 0x400;
+pub(super) const SMALL_PAGE_FLAGS: u32 = 0x400;
 
 /// Kp with L, and with L and LP, the flags that the kernel sets for its two
 /// large page sizes.
@@ -49,9 +67,9 @@ const PAGE_1M_FLAGS: u32 = 0x510;
 /// The pages that only the MFC reaches, by index in their segments. Each
 /// index gives a page table entry group that no other page of the program
 /// takes.
-const KEYED_PAGE: u32 = 0x18;
+pub(super) const KEYED_PAGE: u32 = 0x18;
 const PAGE_64K: u32 = 0x30;
-const PAGE_1M: u32 = 7;
+const PAGE_1M: u32 = 0;
 
 /// L of a page table entry's first doubleword.
 const LARGE: u32 = 0x4;
@@ -61,8 +79,8 @@ const LARGE: u32 = 0x4;
 const LP: u32 = 0x1000;
 
 /// The M bit with the PP value 0, and with the PP value 2.
-const KEYED: u32 = 0x10;
-const READ_WRITE: u32 = 0x12;
+pub(super) const KEYED: u32 = 0x10;
+pub(super) const READ_WRITE: u32 = 0x12;
 
 #[test]
 fn the_mfc_translates_through_the_slb_entries_and_the_page_table_of_the_kernel() {

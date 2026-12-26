@@ -7,6 +7,7 @@ use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionUnit, YieldReason};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::hw::spu::{MFC_CMD, MFC_EAH, MFC_EAL, MFC_LSA, MFC_PUT, MFC_SIZE, MFC_TAG_ID};
+use cellgov_ps3_abi::hw::spu_proxy::MFC_PROXY_QUEUE_DEPTH;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
@@ -26,16 +27,22 @@ const TAG: u32 = 1;
 /// settled, the last and the first word of each 16 KB of the buffer).
 type Answers = (u32, u32, u32, Vec<u32>, Vec<u32>);
 
-/// The capture.
-fn console() -> Answers {
+/// The words of the capture's payload.
+fn capture() -> Vec<u32> {
     let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let p = &observation.memory_regions[0].data;
-    let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
-    assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
-    let words = |at: usize| (0..CHUNKS as usize).map(|i| word(at + i * 4)).collect();
-    (word(16), word(20), word(52), words(56), words(72))
+    let payload = observation.memory_regions[0].data.as_chunks::<4>().0;
+    let words: Vec<u32> = payload.iter().map(|w| u32::from_be_bytes(*w)).collect();
+    assert_eq!(words[..2], [0, 0], "the probe ran every step");
+    words
+}
+
+/// The capture's answers.
+fn console() -> Answers {
+    let words = capture();
+    let of_chunks = |at: usize| words[at / 4..][..CHUNKS as usize].to_vec();
+    (words[4], words[5], words[13], of_chunks(56), of_chunks(72))
 }
 
 #[derive(Default)]
@@ -157,4 +164,15 @@ fn transfers_queued_before_a_stop_complete_as_on_the_console() {
         "every put landed"
     );
     assert_eq!(run(), console);
+}
+
+#[test]
+fn the_proxy_queue_stays_empty_at_its_depth_while_the_spus_own_puts_are_queued() {
+    let words = capture();
+    // The probe reads the last word of each chunk after the two registers.
+    let last = &words[8..][..CHUNKS as usize];
+    assert!(last.contains(&0), "a put is still queued at the stop");
+    // [CBEA p:87 s:8.3.2] E is bit 0 of MFC_QStatus, and the free entries are bits 16:31.
+    let empty = 1 << 31 | MFC_PROXY_QUEUE_DEPTH;
+    assert_eq!((words[6], words[7]), (empty, 1 << TAG));
 }

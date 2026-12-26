@@ -441,8 +441,9 @@ impl Runtime {
             .registry
             .unit_mut(c.issuer())
             .and_then(|unit| unit.land_local_store(lsa, &bytes));
-        if let Err(err) = landed {
-            self.lv2_host.log_invariant_break(
+        match landed {
+            Ok(()) => self.note_spu_area_get(c, &bytes),
+            Err(err) => self.lv2_host.log_invariant_break(
                 "runtime.dma_get_unlanded",
                 format_args!(
                     "{:?}: a completed MFC get of {} bytes to local store 0x{lsa:08x} did not \
@@ -450,7 +451,7 @@ impl Runtime {
                     c.issuer(),
                     c.length(),
                 ),
-            );
+            ),
         }
     }
 

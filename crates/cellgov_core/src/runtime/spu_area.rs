@@ -7,21 +7,25 @@
 //! registers of the area. [`Runtime::refused_spu_area_access`] names each
 //! access that the model does not answer.
 //!
-//! Three modules hold other parts of an area:
+//! Four modules hold other parts of an area:
 //! - `spu_channels`: the registers that reach the SPU's channels;
+//! - `spu_proxy`: the registers that queue an MFC proxy command;
 //! - `spu_slb`: the registers of the SLB, and the translation of the MFC;
 //! - `spu_privilege_1`: the registers that only the hypervisor accesses.
 //!
-//! The unit does not run, and the model refuses a start request.
+//! The unit does not run, and the model refuses a start request. After a
+//! proxy command that starts the SPU, the model refuses each access that a
+//! running SPU can change.
 //!
 //! Facts: `topic:hw.spu.area_registers`, `topic:hw.spu.area_reset`,
 //! `topic:hw.spu.area_start`.
 
 use std::collections::BTreeMap;
 
+use cellgov_dma::MfcCommandError;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{MfcTranslator, ProblemStateError, SignalNotifier};
+use cellgov_exec::{MfcTranslationError, MfcTranslator, ProblemStateError, SignalNotifier};
 use cellgov_mem::lanes::{self, source, LaneValue, ObjectLanes};
 use cellgov_mem::{ByteRange, GuestAddr, MemError};
 use cellgov_ps3_abi::hw::spu::{
@@ -33,6 +37,10 @@ use cellgov_ps3_abi::hw::spu_area::{
     kept_bits, MFC_CNTL_DH, MFC_CNTL_OFFSET, MFC_CNTL_PC, MFC_CNTL_PS, MFC_CNTL_Q, MFC_CNTL_R,
     MFC_CNTL_SC, MFC_CNTL_SM, MFC_CNTL_SS, SPU_CFG_OFFSET, SPU_CFG_READ_BITS, SPU_CHNL_CNT_OFFSET,
     SPU_CHNL_DATA_OFFSET, SPU_CHNL_INDEX_OFFSET,
+};
+use cellgov_ps3_abi::hw::spu_proxy::{
+    MFC_CMD_STATUS_OFFSET, MFC_EA_OFFSET, MFC_LSA_OFFSET, MFC_PROXY_COMMAND_OFFSET,
+    PRXY_QUERY_MASK_OFFSET, PRXY_TAG_STATUS_OFFSET,
 };
 use cellgov_ps3_abi::hw::spu_slb::{
     SLB_ESID_OFFSET, SLB_INDEX_OFFSET, SLB_INVALIDATE_ALL_OFFSET, SLB_INVALIDATE_ENTRY_OFFSET,
@@ -48,6 +56,7 @@ use cellgov_trace::HostWriter;
 use super::spaces::AddressSpaceId;
 use super::spu_channels::{ChannelAccess, ChannelHalf, CHANNEL_NUMBER_BITS};
 use super::spu_privilege_1::InterruptStatus;
+use super::spu_proxy::{ProxyCommands, ProxyRegister, ProxySequence};
 use super::spu_slb::{MfcSlb, SlbRegister};
 use super::{Runtime, RuntimeStep};
 
@@ -68,6 +77,7 @@ const MFC_CNTL_STORE_BITS: u64 = MFC_CNTL_SC | MFC_CNTL_SM | MFC_CNTL_PC | MFC_C
 /// A register of an area that the model answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Register {
+    Proxy(ProxyRegister),
     InMbox,
     MboxStat,
     RunCntl,
@@ -83,7 +93,12 @@ enum Register {
 
 /// Each register with its offset in the area and its size in bytes, in order
 /// of offset.
-const REGISTERS: [(Register, u64, u64); 17] = [
+const REGISTERS: [(Register, u64, u64); 22] = [
+    proxy_register(ProxyRegister::LocalStoreAddress, MFC_LSA_OFFSET, 4),
+    proxy_register(ProxyRegister::EffectiveAddress, MFC_EA_OFFSET, 8),
+    proxy_register(ProxyRegister::Command, MFC_PROXY_COMMAND_OFFSET, 8),
+    proxy_register(ProxyRegister::QueryMask, PRXY_QUERY_MASK_OFFSET, 4),
+    proxy_register(ProxyRegister::TagStatus, PRXY_TAG_STATUS_OFFSET, 4),
     (Register::InMbox, problem(SPU_IN_MBOX_OFFSET), 4),
     (Register::MboxStat, problem(SPU_MBOX_STAT_OFFSET), 4),
     (Register::RunCntl, problem(SPU_RUN_CNTL_OFFSET), 4),
@@ -134,6 +149,12 @@ const REGISTERS: [(Register, u64, u64); 17] = [
 /// The offset in the area of the problem state register at `offset`.
 const fn problem(offset: u32) -> u64 {
     LOGICAL_SPE_PROBLEM_OFFSET + offset as u64
+}
+
+/// The row of the proxy command register at `offset` of the problem state
+/// area.
+const fn proxy_register(register: ProxyRegister, offset: u32, size: u64) -> (Register, u64, u64) {
+    (Register::Proxy(register), problem(offset), size)
 }
 
 /// The row of the SLB register at `offset` of the privilege 2 area.
@@ -248,6 +269,26 @@ pub enum SpuAreaRefusal {
     /// and not its class. No source gives the effect.
     #[error("no source gives an SLB invalidate that names an entry's segment and another class")]
     SlbClass,
+    /// A load of `MFC_CMDStatus` finds no whole sequence of parameters for
+    /// a proxy command.
+    #[error("the stores before the load of MFC_CMDStatus give no MFC proxy command in sequence")]
+    ProxySequence,
+    /// CellGov does not run the proxy command with this opcode.
+    #[error("CellGov does not run the MFC proxy command with the opcode 0x{0:x}")]
+    ProxyOpcode(u16),
+    /// The MFC refuses a parameter of the proxy command.
+    #[error("the MFC refuses the MFC proxy command: {0}")]
+    ProxyParameter(#[source] MfcCommandError),
+    /// The effective address of the proxy command gets no page.
+    #[error("the MFC proxy command has no main storage: {0}")]
+    ProxyTranslation(#[source] MfcTranslationError),
+    /// CellGov does not run the proxy command for this reason.
+    #[error("CellGov does not run the MFC proxy command, because {0}")]
+    ProxyUnmodelled(&'static str),
+    /// A proxy command started the SPU, and the SPU can change what the
+    /// access reaches.
+    #[error("an MFC proxy command started the SPU, which CellGov does not run")]
+    ProxyStarted,
     /// The access takes a reservation or depends on one.
     #[error("CellGov does not model a reservation on an SPU's area")]
     Reservation,
@@ -271,20 +312,21 @@ pub struct RefusedSpuAreaAccess {
     pub refusal: SpuAreaRefusal,
 }
 
-/// The state of `MFC_CNTL` for a unit whose command queues are empty.
+/// The state of `MFC_CNTL`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct MfcControl {
-    suspended: bool,
+pub(super) struct MfcControl {
+    pub(super) suspended: bool,
     /// The last store asked for a purge.
-    purged: bool,
+    pub(super) purged: bool,
     decrementer_halted: bool,
 }
 
 impl MfcControl {
     /// The state after a store of `value`.
     ///
-    /// The queues are empty, so a suspend and a purge complete at once, and
-    /// R finds no command to restart.
+    /// The model takes a suspend and a purge only while the queues are
+    /// empty, so each completes at once. A command that faults stops the
+    /// run, so R finds no command to restart.
     fn stored(self, value: u64) -> Self {
         Self {
             // [CBEA p:227 s:15.10] A store with Sm set leaves Sc as it was.
@@ -298,9 +340,10 @@ impl MfcControl {
         }
     }
 
-    /// The register's word and the bits of it that a source gives.
-    fn load(self) -> (u64, u64) {
-        let mut word = MFC_CNTL_Q;
+    /// The register's word and the bits of it that a source gives. `empty`
+    /// says that the command queues hold no command.
+    fn load(self, empty: bool) -> (u64, u64) {
+        let mut word = if empty { MFC_CNTL_Q } else { 0 };
         let mut known = MFC_CNTL_Q | MFC_CNTL_SS;
         if self.suspended {
             word |= MFC_CNTL_SS;
@@ -317,10 +360,10 @@ impl MfcControl {
 /// The byte ranges of a local store that stores wrote, as start and end.
 /// No two ranges touch.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-struct WrittenBytes(BTreeMap<u64, u64>);
+pub(super) struct WrittenBytes(BTreeMap<u64, u64>);
 
 impl WrittenBytes {
-    fn insert(&mut self, start: u64, end: u64) {
+    pub(super) fn insert(&mut self, start: u64, end: u64) {
         let (mut lo, mut hi) = (start, end);
         while let Some((&at, &stop)) = self.0.range(..=hi).next_back() {
             if stop < lo {
@@ -356,8 +399,14 @@ pub(super) struct SpuArea {
     /// The word of `MFC_DSISR`. lv1's reset leaves 0
     /// [OFW-4.93 lv1 a:0x3AFA44].
     pub(super) mfc_dsisr: u64,
-    written: WrittenBytes,
-    mfc: MfcControl,
+    /// The word of `MFC_DAR`, or `None` before the first command. No
+    /// window shows it.
+    ///
+    /// [CBE-Handbook p:114 s:4.3.5.3] The MFC stores the effective address of each DMA command in MFC_DAR during translation.
+    pub(super) mfc_dar: Option<u64>,
+    pub(super) proxy: ProxyCommands,
+    pub(super) written: WrittenBytes,
+    pub(super) mfc: MfcControl,
     /// The mode bits of `SPU_Cfg`.
     config: u64,
     pub(super) channels: ChannelAccess,
@@ -399,6 +448,23 @@ impl LaneValue for SpuArea {
             lanes.lane(10, slot, entry.esid);
             lanes.lane(11, slot, entry.vsid);
         }
+        let parameters = match self.proxy.sequence {
+            ProxySequence::Empty => [0; 4],
+            ProxySequence::LocalStore { lsa } => [1, u64::from(lsa), 0, 0],
+            ProxySequence::Address { lsa, ea } => [2, u64::from(lsa), ea, 0],
+            ProxySequence::Command { lsa, ea, command } => [3, u64::from(lsa), ea, command],
+        };
+        for (slot, word) in (0..).zip(parameters) {
+            lanes.lane(12, slot, word);
+        }
+        if let Some(mask) = self.proxy.query_mask {
+            lanes.lane(13, 0, u64::from(mask) + 1);
+        }
+        lanes.lane(14, 0, u64::from(self.proxy.started));
+        if let Some(ea) = self.mfc_dar {
+            lanes.lane(15, 0, 1);
+            lanes.lane(15, 1, ea);
+        }
     }
 }
 
@@ -415,7 +481,7 @@ impl SpuAreas {
     }
 
     /// The area that holds `addr`, with its SPU and the offset of `addr`.
-    fn at(&self, addr: u64) -> Option<(u64, &SpuArea, u64)> {
+    pub(super) fn at(&self, addr: u64) -> Option<(u64, &SpuArea, u64)> {
         self.0.iter().find_map(|(&spu, area)| {
             let offset = addr.checked_sub(area.at.area)?;
             (offset < LOGICAL_SPE_AREA_SIZE).then_some((spu, area, offset))
@@ -424,8 +490,12 @@ impl SpuAreas {
 }
 
 /// The register that `[offset, offset + len)` reaches and nothing else, or
-/// the refusal of the access.
+/// the refusal of the access. `MFC_CMDStatus` has no row of its own: it is
+/// the lower half of the row of the command.
 fn whole_register(offset: u64, len: u64) -> Result<Register, SpuAreaRefusal> {
+    if (offset, len) == (problem(MFC_CMD_STATUS_OFFSET), 4) {
+        return Ok(Register::Proxy(ProxyRegister::CommandStatus));
+    }
     REGISTERS
         .iter()
         .find(|&&(_, at, size)| (at, size) == (offset, len))
@@ -453,7 +523,17 @@ const fn signal_mode_bit(register: SignalNotifier) -> u64 {
 /// Whether the model takes a store of `value` to `register`.
 fn check_store(register: Register, value: u64) -> Result<(), SpuAreaRefusal> {
     let taken = match register {
-        Register::Status | Register::MboxStat => return Err(SpuAreaRefusal::ReadOnly),
+        Register::Status | Register::MboxStat | Register::Proxy(ProxyRegister::TagStatus) => {
+            return Err(SpuAreaRefusal::ReadOnly)
+        }
+        // The model takes the command word only with the size and the tag.
+        Register::Proxy(ProxyRegister::CommandStatus) => {
+            return Err(SpuAreaRefusal::PartialRegister)
+        }
+        Register::Proxy(ProxyRegister::LocalStoreAddress) => LS_SIZE - 1,
+        Register::Proxy(
+            ProxyRegister::EffectiveAddress | ProxyRegister::Command | ProxyRegister::QueryMask,
+        ) => u64::MAX,
         // [CBEA p:92 s:8.5.1] Bits 30:31 are the request: 00 stops the SPU, and every other value starts it or changes its isolated state.
         Register::RunCntl if value & 0b11 != 0 => {
             return Err(SpuAreaRefusal::RunRequest(value as u32));
@@ -518,6 +598,8 @@ impl Runtime {
             slb: MfcSlb::default(),
             interrupts: InterruptStatus::default(),
             mfc_dsisr: 0,
+            mfc_dar: None,
+            proxy: ProxyCommands::default(),
             written: WrittenBytes::default(),
             mfc: MfcControl::default(),
             config: 0,
@@ -585,6 +667,11 @@ impl Runtime {
         if area.released || (area.held && !self.spu_is_held(spu)) {
             return Err((offset, SpuAreaRefusal::Released));
         }
+        if area.proxy.started
+            && !matches!(whole_register(offset, len), Ok(Register::Proxy(register)) if register.answers_after_start())
+        {
+            return Err((offset, SpuAreaRefusal::ProxyStarted));
+        }
         if offset < LS_SIZE {
             if store.is_some() {
                 return Ok(());
@@ -599,13 +686,14 @@ impl Runtime {
             self.check_spu_channel(area, half, store.map(word_of))
                 .map_err(|refusal| (offset, refusal))?;
         }
-        if let (Register::Slb(register), Some(bytes)) = (register, store) {
-            area.slb
-                .check_store(register, word_of(bytes))
-                .map_err(|refusal| (offset, refusal))?;
-        }
         if let Some(bytes) = store {
-            return check_store(register, word_of(bytes)).map_err(|refusal| (offset, refusal));
+            return self
+                .check_spu_register_store(area, register, word_of(bytes))
+                .map_err(|refusal| (offset, refusal));
+        }
+        if register == Register::Proxy(ProxyRegister::CommandStatus) {
+            self.next_spu_proxy_transfer(spu, area)
+                .map_err(|refusal| (offset, refusal))?;
         }
         let firmware = self.hypervisor.firmware().unwrap_or_default();
         let kept = pc.map_or(u64::MAX, |pc| kept_bits(firmware, pc)) & (u64::MAX >> (64 - 8 * len));
@@ -614,6 +702,34 @@ impl Runtime {
             0 => Ok(()),
             bits => Err((offset, SpuAreaRefusal::UnknownBits(bits))),
         }
+    }
+
+    /// Whether the model takes a store of `value` to `register` of `area`.
+    fn check_spu_register_store(
+        &self,
+        area: &SpuArea,
+        register: Register,
+        value: u64,
+    ) -> Result<(), SpuAreaRefusal> {
+        if let Register::Slb(register) = register {
+            area.slb.check_store(register, value)?;
+        }
+        // The model does not suspend or purge a queue that holds a
+        // command.
+        // [CBEA p:227 s:15.10] A store with Sm set ignores Sc.
+        let stopping = match value & MFC_CNTL_SM {
+            0 => value & (MFC_CNTL_SC | MFC_CNTL_PC),
+            _ => value & MFC_CNTL_PC,
+        };
+        if register == Register::MfcControl && stopping != 0 && !self.mfc_queue_empty(area) {
+            return Err(SpuAreaRefusal::StoreBits(stopping));
+        }
+        check_store(register, value)
+    }
+
+    /// Whether the MFC of `area` has no command in its queues.
+    fn mfc_queue_empty(&self, area: &SpuArea) -> bool {
+        self.unit_dma_view(area.unit).0 == 0
     }
 
     /// Whether an enabled logical SPE holds the physical SPU `spu`.
@@ -643,7 +759,8 @@ impl Runtime {
                 (u64::from(free) << 8, u64::MAX)
             }
             Register::Slb(register) => (area.slb.load(register)?, u64::MAX),
-            Register::MfcControl => area.mfc.load(),
+            Register::Proxy(register) => self.spu_proxy_word(area, register),
+            Register::MfcControl => area.mfc.load(self.mfc_queue_empty(area)),
             Register::ChannelIndex => (u64::from(area.channels.index), u64::MAX),
             Register::Channel(half) => self.load_spu_channel(area, half),
             Register::Config => (area.config, SPU_CFG_READ_BITS),
@@ -652,7 +769,8 @@ impl Runtime {
 
     /// Give each store of the committed batch that reaches an area to its
     /// SPU, and record which SPUs lv1 took back. Also record each load
-    /// that moves the data port of the inbound mailbox.
+    /// that moves the data port of the inbound mailbox, and queue the proxy
+    /// command of each load of `MFC_CMDStatus`.
     ///
     /// The caller checked the batch with
     /// [`Self::refused_spu_area_access`]. The runtime logs a refused store
@@ -672,11 +790,7 @@ impl Runtime {
                 continue;
             };
             let Some(bytes) = store else {
-                if whole_register(offset, range.length())
-                    == Ok(Register::Channel(ChannelHalf::Data))
-                {
-                    self.note_spu_channel_data_load(spu);
-                }
+                self.note_spu_area_load(spu, offset, range.length());
                 continue;
             };
             let bytes = bytes.bytes();
@@ -697,19 +811,31 @@ impl Runtime {
         }
     }
 
+    /// Acts on a committed load of `len` bytes at `offset` of the area of
+    /// `spu`: a load of a channel's data or of `MFC_CMDStatus` changes the
+    /// SPU.
+    fn note_spu_area_load(&mut self, spu: u64, offset: u64, len: u64) {
+        match whole_register(offset, len) {
+            Ok(Register::Channel(ChannelHalf::Data)) => self.note_spu_channel_data_load(spu),
+            Ok(Register::Proxy(ProxyRegister::CommandStatus)) => self.queue_spu_proxy_command(spu),
+            _ => {}
+        }
+    }
+
     /// Records which SPUs a logical SPE holds, and unmaps the privilege 1
     /// windows of each SPU that lv1 took back.
     fn record_spus_taken_back(&mut self) {
         let spus: Vec<u64> = self.spu_areas.0.keys().copied().collect();
         for spu in spus {
             let holds = self.spu_is_held(spu);
-            let mut taken_back = false;
+            let (mut taken_back, mut started) = (false, false);
             if let Some(area) = self.spu_areas.0.get_mut(&spu) {
+                started = area.proxy.started;
                 taken_back = area.held && !holds && !area.released;
                 area.released |= taken_back;
                 area.held |= holds;
             }
-            if taken_back {
+            if taken_back && !started {
                 self.unmap_spu_privilege_1(spu);
             }
         }
@@ -749,6 +875,11 @@ impl Runtime {
             Ok(Register::Slb(register)) => {
                 if let Some(area) = self.spu_areas.0.get_mut(&spu) {
                     area.slb.store(register, value);
+                }
+            }
+            Ok(Register::Proxy(register)) => {
+                if let Some(area) = self.spu_areas.0.get_mut(&spu) {
+                    area.proxy.store(register, value);
                 }
             }
             Ok(Register::MfcControl) => {
@@ -836,18 +967,26 @@ impl Runtime {
             if self.memory.read(range).is_some_and(|held| held == bytes) {
                 continue;
             }
-            if let Err(err) = self.host_write(
-                HostWriter::SpuProblemState,
-                AddressSpaceId::BOOT,
-                range,
-                bytes,
-                None,
-            ) {
-                self.lv2_host.log_invariant_break(
-                    "runtime.spu_area_projection_failed",
-                    format_args!("physical SPU {spu} refused its word at 0x{at:x}: {err}"),
-                );
-            }
+            self.host_write_spu_area(spu, HostWriter::SpuProblemState, range, bytes);
+        }
+    }
+
+    /// Writes `bytes` at the real address `range` for the MFC or the
+    /// registers of `spu`. The runtime logs a refusal as a broken invariant.
+    pub(super) fn host_write_spu_area(
+        &mut self,
+        spu: u64,
+        writer: HostWriter,
+        range: ByteRange,
+        bytes: &[u8],
+    ) {
+        if let Err(err) = self.host_write(writer, AddressSpaceId::BOOT, range, bytes, None) {
+            self.lv2_host.log_invariant_break(
+                "runtime.spu_area_projection_failed",
+                format_args!(
+                    "the memory refused the bytes of physical SPU {spu} at {range:?}: {err}"
+                ),
+            );
         }
     }
 }

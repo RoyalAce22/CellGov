@@ -8,13 +8,14 @@
 //! - A handler clears status bits, or replaces `MFC_DSISR`, with a store
 //!   to that address. The runtime applies the store after it lands.
 //! - The memory holds no bytes at any other register, and at none after
-//!   lv1 took the SPU back. A handler that finds no bytes refuses the
-//!   call.
+//!   lv1 took the SPU back or a proxy command started the SPU. A handler
+//!   that finds no bytes refuses the call.
 //!
 //! `MFC_CER`, `MFC_DSIPR`, `MFC_DAR` and `MFC_LSCRR` have no window. They
 //! describe the MFC command of an error, of a translation fault or of a
 //! local storage address compare. lv1's reset writes none of them, and no
-//! source gives their words before the first such event.
+//! source gives their words before the first such event. `MFC_DAR` is an
+//! exception: `SpuArea::mfc_dar` holds the address of the last command.
 //!
 //! Facts: `topic:hw.spu.privilege_1`, `topic:hw.spu.area_reset`.
 
@@ -161,9 +162,11 @@ impl Runtime {
             })
     }
 
-    /// Unmaps the privilege 1 windows of `spu` after lv1 took the SPU back.
+    /// Unmaps the privilege 1 windows of `spu` after lv1 took the SPU back,
+    /// or after a proxy command started it.
     ///
-    /// The model does not repeat lv1's reset, so it gives no word.
+    /// The model does not repeat lv1's reset and does not run the SPU, so
+    /// it gives no word.
     pub(super) fn unmap_spu_privilege_1(&mut self, spu: u64) {
         let Some(base) = self.spu_areas.0.get(&spu).map(|area| area.at.privilege_1) else {
             return;
@@ -184,6 +187,10 @@ impl Runtime {
         let Some(area) = self.spu_areas.0.get_mut(&spu) else {
             return Vec::new();
         };
+        // The runtime unmaps the windows when a proxy command starts the SPU.
+        if area.proxy.started {
+            return Vec::new();
+        }
         let inbound = self.mailbox_registry.get(MailboxId::new(area.unit.raw()));
         area.interrupts
             .sample_mailbox(inbound.is_some_and(|mailbox| mailbox.is_empty()));
@@ -229,4 +236,4 @@ impl Runtime {
 
 #[cfg(test)]
 #[path = "tests/spu_privilege_1_tests.rs"]
-mod tests;
+pub(super) mod tests;

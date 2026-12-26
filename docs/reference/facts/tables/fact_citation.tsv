@@ -1268,11 +1268,13 @@ hw.spu.area_start.channel_9	[OFW-4.93 lv2_kernel a:0x8000000000036D80-0x80000000
 hw.spu.area_start.channel_values	[OFW-4.93 lv2_kernel a:0x8000000000036D18-0x8000000000036E50]
 hw.spu.area_start.channels	[OFW-4.93 lv2_kernel a:0x8000000000036D18-0x8000000000036E50]
 hw.spu.area_start.command_address	[OFW-4.93 lv2_kernel a:0x8000000000348B68-0x8000000000348B6C]
+hw.spu.area_start.command_status	[OFW-4.93 lv2_kernel a:0x8000000000036ECC-0x8000000000036EE4]
 hw.spu.area_start.interrupts	[OFW-4.93 lv2_kernel a:0x8000000000034C44-0x8000000000034C48]
 hw.spu.area_start.interrupts	[OFW-4.93 lv2_kernel a:0x8000000000034C88-0x8000000000034C94]
 hw.spu.area_start.interrupts	[OFW-4.93 lv2_kernel a:0x8000000000036CDC-0x8000000000036D14]
 hw.spu.area_start.proxy_command	[OFW-4.93 lv2_kernel a:0x8000000000036E90-0x8000000000036EE4]
 hw.spu.area_start.segments	[OFW-4.93 lv2_kernel a:0x8000000000036E80-0x8000000000036E8C]
+hw.spu.area_start.tag_poll	[OFW-4.93 lv2_kernel a:0x80000000000365D0-0x80000000000365F8]
 hw.spu.area_start.wait	[OFW-4.93 lv2_kernel a:0x8000000000036EE8-0x8000000000036F28]
 hw.spu.atomic_read.fault_address	`spu_mfc_getllar_unmapped`
 hw.spu.atomic_read.unmapped_page	`spu_mfc_getllar_unmapped`
@@ -1330,6 +1332,8 @@ hw.spu.decrementer.thread_entry_count	`spu_events`
 hw.spu.decrementer.thread_start_clears_tm	`spu_decrementer_start`
 hw.spu.decrementer.thread_start_keeps_count	`spu_decrementer_start`
 hw.spu.decrementer.thread_start_stopped	`spu_decrementer_start`
+hw.spu.dma_after_stop.proxy_queue	`spu_dma_after_stop`
+hw.spu.dma_after_stop.proxy_tag	`spu_dma_after_stop`
 hw.spu.dma_after_stop.readback	`spu_dma_after_stop`
 hw.spu.dma_after_stop.tag	`spu_dma_after_stop`
 hw.spu.double_precision.conversion_nan	`spu_double_policy`

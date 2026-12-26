@@ -122,13 +122,19 @@ pub(super) fn declare_spe_areas(mem: &mut GuestMemory, firmware: &str) -> Result
 }
 
 /// Registers an SPU unit in `rt` for each area at `firmware`, and opens
-/// the area over it.
+/// the area over it. An MFC transfer then takes the time that the console's
+/// captures give for a command of its direction and size from an SPU's own
+/// queue. For a proxy command this time is CellGov's choice: no source gives
+/// it.
+///
+/// Facts: `topic:hw.mfc.transfer_times`.
 ///
 /// # Errors
 ///
 /// Returns the refusal of [`Runtime::open_spu_area`], for example when the
 /// memory of `rt` lacks a region of [`spe_area_regions`].
 pub(super) fn open_spe_areas(rt: &mut Runtime, firmware: &str) -> Result<(), SpuAreaError> {
+    rt.use_measured_dma_latency();
     bases(firmware).try_for_each(|(spu, at)| {
         let unit = rt.register_unit_with(SpuExecutionUnit::new);
         rt.open_spu_area(spu, at, unit, translate_mfc_address)

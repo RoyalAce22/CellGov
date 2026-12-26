@@ -2395,6 +2395,9 @@ hw.spu.area_start.channels	unit:spu
 hw.spu.area_start.command_address	image:lv2_kernel
 hw.spu.area_start.command_address	topic:hw.spu.area_start
 hw.spu.area_start.command_address	unit:spu
+hw.spu.area_start.command_status	image:lv2_kernel
+hw.spu.area_start.command_status	topic:hw.spu.area_start
+hw.spu.area_start.command_status	unit:spu
 hw.spu.area_start.interrupts	image:lv2_kernel
 hw.spu.area_start.interrupts	topic:hw.spu.area_start
 hw.spu.area_start.interrupts	unit:spu
@@ -2404,6 +2407,9 @@ hw.spu.area_start.proxy_command	unit:spu
 hw.spu.area_start.segments	image:lv2_kernel
 hw.spu.area_start.segments	topic:hw.spu.area_start
 hw.spu.area_start.segments	unit:spu
+hw.spu.area_start.tag_poll	image:lv2_kernel
+hw.spu.area_start.tag_poll	topic:hw.spu.area_start
+hw.spu.area_start.tag_poll	unit:spu
 hw.spu.area_start.wait	image:lv2_kernel
 hw.spu.area_start.wait	topic:hw.spu.area_start
 hw.spu.area_start.wait	unit:spu
@@ -2504,6 +2510,10 @@ hw.spu.decrementer.thread_start_keeps_count	topic:hw.spu.decrementer.thread_star
 hw.spu.decrementer.thread_start_keeps_count	unit:spu
 hw.spu.decrementer.thread_start_stopped	topic:hw.spu.decrementer.thread_start
 hw.spu.decrementer.thread_start_stopped	unit:spu
+hw.spu.dma_after_stop.proxy_queue	unit:mfc
+hw.spu.dma_after_stop.proxy_queue	unit:spu
+hw.spu.dma_after_stop.proxy_tag	unit:mfc
+hw.spu.dma_after_stop.proxy_tag	unit:spu
 hw.spu.dma_after_stop.readback	unit:spu
 hw.spu.dma_after_stop.tag	unit:spu
 hw.spu.double_precision.conversion_nan	unit:spu

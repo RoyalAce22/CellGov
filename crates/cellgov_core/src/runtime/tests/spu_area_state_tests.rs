@@ -1,10 +1,12 @@
 //! The state of an SPU's area that no unit holds: the written bytes of the
 //! local store, `MFC_CNTL` and the hash terms.
 
+use cellgov_dma::{DmaCompletion, DmaDirection, DmaRequest};
 use cellgov_exec::MfcTranslationError;
 use cellgov_mem::GuestMemory;
-use cellgov_time::Budget;
+use cellgov_time::{Budget, GuestTicks};
 
+use super::super::spu_privilege_1::tests::{runtime, SPU};
 use super::*;
 
 fn area() -> SpuArea {
@@ -18,6 +20,8 @@ fn area() -> SpuArea {
         slb: MfcSlb::default(),
         interrupts: InterruptStatus::default(),
         mfc_dsisr: 0,
+        mfc_dar: None,
+        proxy: ProxyCommands::default(),
         written: WrittenBytes::default(),
         mfc: MfcControl::default(),
         config: 0,
@@ -63,7 +67,8 @@ fn mfc_control_follows_each_store_of_the_kernels_suspend_and_purge() {
     let mut mfc = MfcControl::default();
     // [CBEA p:228 s:15.10] Ps is bits 38:39.
     // [CBEA p:229 s:15.10] Q is bit 49, and Ss is bits 54:55.
-    assert_eq!(mfc.load(), (Q, Q | SS));
+    assert_eq!(mfc.load(true), (Q, Q | SS));
+    assert_eq!(mfc.load(false), (0, Q | SS));
     let stores = [
         // Suspend.
         (1, (Q | SS, Q | SS)),
@@ -75,16 +80,106 @@ fn mfc_control_follows_each_store_of_the_kernels_suspend_and_purge() {
     ];
     for (value, load) in stores {
         mfc = mfc.stored(value);
-        assert_eq!(mfc.load(), load, "after {value:#x}");
+        assert_eq!(mfc.load(true), load, "after {value:#x}");
         assert_eq!(mfc.decrementer_halted, value >> 35 & 1 != 0, "{value:#x}");
     }
+}
+
+#[test]
+fn a_store_that_suspends_or_purges_a_queue_with_a_command_is_refused() {
+    const SM: u64 = 0x10;
+    const PC: u64 = 0x8000;
+    let mut rt = runtime();
+    let area = rt.spu_areas.0[&SPU].clone();
+    let check = |rt: &Runtime, value: u64| {
+        let register = (LOGICAL_SPE_PRIV2_OFFSET + MFC_CNTL_OFFSET, 8);
+        rt.check_spu_area_access(SPU, &area, register, Some(&value.to_be_bytes()), None)
+            .map_err(|(_, refusal)| refusal)
+    };
+    // The store, and the bits that the model refuses while the queue holds
+    // a command.
+    // [CBEA p:227 s:15.10] Sc has no effect when Sm is 1, but Pc has an effect.
+    let rows = [
+        (0, None),
+        (1, Some(1)),
+        (SM, None),
+        (SM | 1, None),
+        (PC, Some(PC)),
+        (PC | 1, Some(PC | 1)),
+        (PC | SM | 1, Some(PC)),
+    ];
+    for (value, _) in rows {
+        assert_eq!(check(&rt, value), Ok(()), "{value:#x}, an empty queue");
+    }
+    let bytes = ByteRange::new(GuestAddr::new(0), 16).unwrap();
+    let queue = |rt: &mut Runtime, unit| {
+        let request = DmaRequest::new(DmaDirection::Get, bytes, bytes, unit).unwrap();
+        rt.dma_queue
+            .enqueue(DmaCompletion::new(request, GuestTicks::new(1)), None);
+    };
+    // Each MFC has its own queues.
+    queue(&mut rt, UnitId::new(99));
+    for (value, _) in rows {
+        assert_eq!(
+            check(&rt, value),
+            Ok(()),
+            "{value:#x}, another MFC's command"
+        );
+    }
+    queue(&mut rt, area.unit);
+    for (value, refused) in rows {
+        let expected = refused.map_or(Ok(()), |bits| Err(SpuAreaRefusal::StoreBits(bits)));
+        assert_eq!(check(&rt, value), expected, "{value:#x}, a queued command");
+    }
+    // A store to another register suspends no queue.
+    let in_mbox = (problem(SPU_IN_MBOX_OFFSET), 4);
+    let stored = rt.check_spu_area_access(SPU, &area, in_mbox, Some(&1_u32.to_be_bytes()), None);
+    assert_eq!(stored, Ok(()));
 }
 
 #[test]
 fn a_run_with_no_area_adds_no_term_and_each_field_of_an_area_moves_it() {
     assert_eq!(SpuAreas::default().sync_term(), 0);
     let term = |spu, area| SpuAreas(BTreeMap::from([(spu, area)])).sync_term();
-    let changes: [fn(&mut SpuArea); 23] = [
+    let changes: [fn(&mut SpuArea); 37] = [
+        |a| a.mfc_dar = Some(0),
+        |a| a.mfc_dar = Some(1),
+        |a| a.proxy.query_mask = Some(0),
+        |a| a.proxy.query_mask = Some(1),
+        |a| a.proxy.started = true,
+        |a| a.proxy.sequence = ProxySequence::LocalStore { lsa: 0 },
+        |a| a.proxy.sequence = ProxySequence::LocalStore { lsa: 1 },
+        |a| a.proxy.sequence = ProxySequence::Address { lsa: 0, ea: 1 },
+        |a| a.proxy.sequence = ProxySequence::Address { lsa: 0, ea: 2 },
+        |a| a.proxy.sequence = ProxySequence::Address { lsa: 1, ea: 1 },
+        |a| {
+            a.proxy.sequence = ProxySequence::Command {
+                lsa: 0,
+                ea: 1,
+                command: 1,
+            }
+        },
+        |a| {
+            a.proxy.sequence = ProxySequence::Command {
+                lsa: 0,
+                ea: 1,
+                command: 2,
+            }
+        },
+        |a| {
+            a.proxy.sequence = ProxySequence::Command {
+                lsa: 0,
+                ea: 2,
+                command: 1,
+            }
+        },
+        |a| {
+            a.proxy.sequence = ProxySequence::Command {
+                lsa: 1,
+                ea: 1,
+                command: 1,
+            }
+        },
         |a| a.at.area += 0x8_0000,
         |a| a.at.privilege_1 += 0x2000,
         |a| a.unit = UnitId::new(3),

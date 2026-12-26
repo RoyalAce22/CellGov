@@ -147,6 +147,11 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         source: Some(crate::lanes::source::SPU_AREA),
         stamp: Stamp::Pending,
     },
+    HashedSurface {
+        name: "the MFC proxy command parameters, the tag-group query mask, the MFC_DAR word and the start by a proxy command of each physical SPU",
+        source: Some(crate::lanes::source::SPU_AREA),
+        stamp: Stamp::Pending,
+    },
 ];
 
 /// The decimal number at the end of `tag`, or 0 when `tag` ends with no

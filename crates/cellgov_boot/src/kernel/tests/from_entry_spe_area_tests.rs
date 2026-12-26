@@ -31,12 +31,13 @@ const TYPE_0_SC: u64 = 0x8000_0000_0003_56DC;
 /// The pages of the area that the program maps, by offset in the area. Page
 /// n of the list is at page n + 1 of the segment, and register [`LS`] + n
 /// holds its effective address.
-const PAGES: [u32; 5] = [0, 0x4_4000, 0x6_3000, 0x6_4000, 0x6_1000];
+const PAGES: [u32; 6] = [0, 0x4_4000, 0x6_3000, 0x6_4000, 0x6_1000, 0x4_3000];
 const LS: u32 = 18;
 const PROBLEM: u32 = 19;
 const MFC: u32 = 20;
 const CONTROL: u32 = 21;
 const SLB: u32 = 22;
+const PROXY: u32 = 23;
 
 /// The I and G bits and the PP value 2 of a page table entry's second
 /// doubleword.
@@ -234,6 +235,9 @@ const SLB_V: u32 = (SLB_VALID >> 16) as u32;
 
 #[path = "from_entry_spe_area_translation_tests.rs"]
 mod translation;
+
+#[path = "from_entry_spe_area_proxy_tests.rs"]
+mod proxy;
 
 /// The stop at `offset` of the area, by the instruction at `pc`.
 fn stop(cause: SpeAreaCause, pc: u64, offset: u64, ea: Option<u64>) -> KernelRunStop {
