@@ -18,6 +18,14 @@ pub const GPU_OPEN: u64 = 210;
 /// form; see [`crate::lv1::gpu::gpu_device_bytes`].
 pub const GPU_DEVICE_MAP: u64 = 212;
 
+/// `gpu_device_unmap`: remove the region of a GPU device from the
+/// partition.
+/// - r3 is the number of the device.
+///
+/// The call has no output. The lv1 handler [OFW-4.93 lv1 a:0x20D774] reads
+/// the input in this form; see [`crate::lv1::gpu::GPU_DEVICE_UNMAP_R3`].
+pub const GPU_DEVICE_UNMAP: u64 = 213;
+
 /// `gpu_memory_allocate`: allocate GPU local memory for the partition.
 ///
 /// The inputs:

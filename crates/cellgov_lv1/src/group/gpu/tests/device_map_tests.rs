@@ -8,7 +8,7 @@ use cellgov_time::GuestTicks;
 /// [OFW-4.93 lv2_kernel a:0x80000000000E91C4].
 const KERNEL_SC: u64 = 0x8000_0000_000E_91C4;
 
-pub(super) fn request(device: u64) -> HypercallRequest {
+pub(in crate::group::gpu) fn request(device: u64) -> HypercallRequest {
     let mut inputs = [0xDEAD_BEEF; 8];
     inputs[0] = device;
     HypercallRequest {
@@ -25,7 +25,7 @@ pub(super) fn request(device: u64) -> HypercallRequest {
 }
 
 /// An open GPU, and a region counter whose last value is `taken`.
-pub(super) fn opened(taken: u64) -> GroupStates {
+pub(in crate::group::gpu) fn opened(taken: u64) -> GroupStates {
     let mut groups = GroupStates::default();
     let change = GpuChange::Opened {
         open: GpuOpen { r3: 0 },
@@ -43,7 +43,7 @@ pub(super) fn opened(taken: u64) -> GroupStates {
 
 /// Runs the call at 4.93 and applies its changes. The result is r3 to r5,
 /// after a check that r6 to r10 are 0.
-pub(super) fn run(groups: &mut GroupStates, device: u64) -> (u64, u64, u64) {
+pub(in crate::group::gpu) fn run(groups: &mut GroupStates, device: u64) -> (u64, u64, u64) {
     let disposition = map_device(&request(device), Some("4.93"), groups);
     let HypercallDisposition::Answered(answer) = disposition else {
         panic!("not answered: {disposition:?}");

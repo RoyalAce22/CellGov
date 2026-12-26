@@ -100,6 +100,7 @@ fn handler_rows() -> Vec<HandlerRow> {
         row!(ENABLE_LOGICAL_SPE, spe::ENABLE_LOGICAL_SPE_HANDLERS, spe::enable_logical_spe_handler, handler, 0x2FD394),
         row!(GPU_OPEN, gpu::GPU_OPEN_HANDLERS, gpu::gpu_open_handler, handler, 0x20E908),
         row!(GPU_DEVICE_MAP, gpu::GPU_DEVICE_MAP_HANDLERS, gpu::gpu_device_map_handler, handler, 0x20DB58),
+        row!(GPU_DEVICE_UNMAP, gpu::GPU_DEVICE_UNMAP_HANDLERS, gpu::gpu_device_unmap_handler, handler, 0x20D774),
         row!(GPU_MEMORY_ALLOCATE, gpu::GPU_MEMORY_ALLOCATE_HANDLERS, gpu::gpu_memory_allocate_handler, handler, 0x20EC9C),
         row!(GPU_MEMORY_FREE, gpu::GPU_MEMORY_FREE_HANDLERS, gpu::gpu_memory_free_handler, handler, 0x20F174),
         row!(GPU_CONTEXT_ALLOCATE, gpu::GPU_CONTEXT_ALLOCATE_HANDLERS, gpu::gpu_context_allocate_handler, handler, 0x20F5BC),

@@ -2298,6 +2298,9 @@ lv1.gpu.4_93_kernel_s_calls_of_gpu_device_map.3	4.93	lv2_kernel	0x80000000000e91
 lv1.gpu.4_93_kernel_s_calls_of_gpu_device_map.4	4.93	lv2_kernel	0x80000000000e96f4-0x80000000000e9728	disasm	current	none	The handler of LV2 syscall 675 calls the map function with its third argument as the device, and refuses a device above 15.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_device_map.5	4.93	lv2_kernel	none	capture	current	none	On the reference console at the XMB, device 8 is the only device that the kernel's table marks as mapped.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_device_map.6	4.93	lv2_kernel	0x80000000000e96fc-0x80000000000e97a8	disasm	current	none	The handler of LV2 syscall 675 returns 0x80010009 with no call of the map function for device 0 or a device from 9 to 15 when the function at 0x8000000000050C5C returns a nonzero byte.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_device_unmap.1	4.93	lv2_kernel	0x80000000000e90cc-0x80000000000e910c	disasm	current	none	The kernel's unmap function lowers the user count of the device's record, and sends the call when the count is then 0 or less.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_device_unmap.2	4.93	lv2_kernel	0x80000000000e9110-0x80000000000e912c	disasm	current	none	On r3 = 0, the unmap function clears the byte at +0 and the doublewords at +8 and +16 of the record.
+lv1.gpu.4_93_kernel_s_calls_of_gpu_device_unmap.3	4.93	lv2_kernel	0x8000000000119e7c-0x8000000000119f20	disasm	current	none	The close of the kernel's audio driver sends the call for device 2 and then for device 1, each only when the doubleword at +16 or +8 of the driver's record for that device is not 0, and does not read r3.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_allocate.1	4.93	lv2_kernel	0x80000000000ea284-0x80000000000ea2e0	disasm	current	none	The handler of LV2 syscall 668 sends the call with its third to seventh arguments in r3 to r7.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_free.1	4.93	lv2_kernel	0x80000000000ea214-0x80000000000ea224	disasm	current	none	The handler of LV2 syscall 669 sends the call with the low word of its first argument, zero-extended, in r3.
 lv1.gpu.4_93_kernel_s_calls_of_gpu_memory_free.2	4.93	lv2_kernel	0x80000000000eabbc-0x80000000000eac38	disasm	current	none	A second kernel function goes through the 8 words at +24 of its record in order, and sends the call with each nonzero word in r3 until a call or a kernel step before it fails.
@@ -2448,6 +2451,22 @@ lv1.gpu.gpu_device_map.6	4.93	lv1	0x20b4e4-0x20b5fc	disasm	current	none	For a de
 lv1.gpu.gpu_device_map.7	4.93	lv1	0x20b530-0x20b56c	disasm	current	none	For a device above `GPU_DEVICE_MAX`, the map function stores 0 in the two words and returns `GPU_DEVICE_MAP_R3`.
 lv1.gpu.gpu_device_map.8	4.93	lv1	0x20b664-0x20b694	disasm	current	none	After it maps a device, the map function stores the device's slot in the word for r4.
 lv1.gpu.gpu_device_map.9	4.93	lv1	0x20de00-0x20de10	disasm	current	none	The return slots of r4 and r5 are the doublewords at r13 - 27192 and r13 - 27184.
+lv1.gpu.gpu_device_unmap.1	4.93	lv1	0x20d774	disasm	current	none	The 4.93 row of `GPU_DEVICE_UNMAP_HANDLERS` holds the handler's address.
+lv1.gpu.gpu_device_unmap.10	4.93	lv1	0x20b490-0x20b49c	disasm	current	none	For device 1, the unmap function clears the device's slot and the address at +32 of the object at +256 only after a free that succeeds.
+lv1.gpu.gpu_device_unmap.11	4.93	lv1	0x20b480-0x20b488	disasm	current	none	For device 1, the unmap function returns `GPU_DEVICE_UNMAP_R3` when the pointer at +256 of the GPU object is 0.
+lv1.gpu.gpu_device_unmap.2	4.93	lv1	0x20d774-0x20d830	disasm	current	none	For a GPU state word above 1, the handler returns 0 and does nothing else.
+lv1.gpu.gpu_device_unmap.3	4.93	lv1	0x20d7b4-0x20d828	disasm	current	none	For a GPU state word of 1, the handler returns 0 and does nothing else, unless the device is 1, 2 or 5, or is 9 or 11 while the word at 0x363EF0 is not 0.
+lv1.gpu.gpu_device_unmap.4	4.93	lv1	0x20d9d0-0x20da58	disasm	current	none	When the partition's slot of the GPU object table holds no object, the handler returns `GPU_DEVICE_UNMAP_R3`.
+lv1.gpu.gpu_device_unmap.5	4.93	lv1	0x20d774-0x20db54	disasm	current	none	The handler writes no return slot of r4 to r10.
+lv1.gpu.gpu_device_unmap.6	4.93	lv1	0x20b408-0x20b430	disasm	current	none	For a device other than 1 of 15 or less, the unmap function at 0x20B3EC calls the free function at 0x2DD3D8 with the address in the device's slot, and then clears the slot for each r3 of that function.
+lv1.gpu.gpu_device_unmap.7	4.93	lv1	0x20b470-0x20b47c	disasm	current	none	When the free function at 0x2DD3D8 fails, the unmap function returns `GPU_DEVICE_UNMAP_NOT_MAPPED_R3`.
+lv1.gpu.gpu_device_unmap.8	4.93	lv1	0x20b448-0x20b46c	disasm	current	none	For a device above `GPU_DEVICE_MAX`, the unmap function returns `GPU_DEVICE_UNMAP_R3`.
+lv1.gpu.gpu_device_unmap.9	4.93	lv1	0x21f4bc-0x21f538	disasm	current	none	For device 1, the unmap function frees the address at +32 of the object at +256 of the GPU object, and returns `GPU_DEVICE_UNMAP_NOT_MAPPED_R3` when that address is 0 or the free fails.
+lv1.gpu.gpu_device_unmap.free_1	4.93	lv1	0x2dcad0-0x2dcb38	disasm	current	none	The free function gives -6 for an address that the partition's region set does not hold.
+lv1.gpu.gpu_device_unmap.free_2	4.93	lv1	0x2dcb40-0x2dcb88	disasm	current	none	The free function gives -8 for a region whose class is not the class at r2 - 8376.
+lv1.gpu.gpu_device_unmap.free_3	4.93	lv1	0x2dbfb4-0x2dc058	disasm	current	none	The constructor at 0x2DBFB4 is the only one that gives a region the class at r2 - 8376, and it takes the region's address from the counter path of the region function.
+lv1.gpu.gpu_device_unmap.free_4	4.93	lv1	0x2d06b8-0x2d06e8	disasm	current	none	The release of a region marks it as dead and calls a method of each user of the region.
+lv1.gpu.gpu_device_unmap.free_5	4.93	lv1	0x2cf860-0x2cf8c0	disasm	current	none	The destructor of a GPU device's region takes its address out of the partition's region set.
 lv1.gpu.gpu_memory_allocate.1	4.93	lv1	0x20ec9c	disasm	current	none	The 4.93 row of `GPU_MEMORY_ALLOCATE_HANDLERS` holds the handler's address.
 lv1.gpu.gpu_memory_allocate.2	4.93	lv1	0x20ecb4-0x20ed30	disasm	current	none	For a GPU state word above 1, the handler returns 0 and does nothing else.
 lv1.gpu.gpu_memory_allocate.3	4.93	lv1	0x20eed0-0x20eef8	disasm	current	none	When the partition's slot of the GPU object table holds no object, the handler returns `GPU_MEMORY_ALLOCATE_R3`.

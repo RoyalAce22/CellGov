@@ -38,6 +38,7 @@ hcall:gpu_context_free	The gpu_context_free hypercall.
 hcall:gpu_context_intr	The gpu_context_intr hypercall.
 hcall:gpu_context_iomap	The gpu_context_iomap hypercall.
 hcall:gpu_device_map	The gpu_device_map hypercall.
+hcall:gpu_device_unmap	The gpu_device_unmap hypercall.
 hcall:gpu_memory_allocate	The gpu_memory_allocate hypercall.
 hcall:gpu_memory_free	The gpu_memory_free hypercall.
 hcall:gpu_open	The gpu_open hypercall.

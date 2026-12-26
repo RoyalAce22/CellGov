@@ -12,6 +12,7 @@ use super::context_free;
 use super::control::{GpuContextControl, GpuDisplayBuffer, GpuFifoSetup};
 use super::device::{GpuCursor, GpuDevice, GpuHead, GpuTile};
 use super::device_map::{self, GpuDeviceRegion};
+use super::device_unmap;
 use super::interrupt;
 use super::iomap;
 use super::memory::{self, GpuMemoryAllocation};
@@ -31,6 +32,7 @@ pub(crate) const GROUP: Group = Group {
     hypercalls: &[
         open::HYPERCALLS,
         device_map::HYPERCALLS,
+        device_unmap::HYPERCALLS,
         memory::HYPERCALLS,
         memory_free::HYPERCALLS,
         context::HYPERCALLS,
@@ -149,7 +151,7 @@ const IO_PAGE_BITS: u32 = 16;
 ///
 /// The state holds these values:
 /// - the GPU open that the partition holds, with its regions;
-/// - the region of each device that `gpu_device_map` mapped;
+/// - the region of each mapped GPU device;
 /// - the partition's GPU memory allocations;
 /// - the partition's GPU contexts;
 /// - the I/O segments that lv1 made for the contexts, and each I/O page
@@ -294,11 +296,11 @@ impl GpuState {
 
     /// Applies `change` to the state.
     ///
-    /// An answer of `gpu_memory_free`, `gpu_context_free`,
-    /// `gpu_context_attribute` or `gpu_context_intr` names only an open, an
-    /// allocation, a context and an index that the state holds. A change
-    /// that names another one fails a debug assertion, and a release build
-    /// drops it.
+    /// An answer of `gpu_device_unmap`, `gpu_memory_free`,
+    /// `gpu_context_free`, `gpu_context_attribute` or `gpu_context_intr`
+    /// names only an open, a mapped device, an allocation, a context and an
+    /// index that the state holds. A change that names another one fails a
+    /// debug assertion, and a release build drops it.
     pub(crate) fn apply(&mut self, change: GpuChange) {
         match change {
             GpuChange::Opened { open, regions } => {
@@ -307,6 +309,13 @@ impl GpuState {
             }
             GpuChange::DeviceMapped { device, region } => {
                 self.device_regions.insert(device, region);
+            }
+            GpuChange::DeviceUnmapped { device } => {
+                let region = self.device_regions.remove(&device);
+                debug_assert!(
+                    region.is_some(),
+                    "an unmap of a device that the state does not hold"
+                );
             }
             GpuChange::MemoryAllocated { slot, allocation } => {
                 self.memory.insert(slot, allocation);
@@ -467,6 +476,11 @@ pub enum GpuChange {
         device: u64,
         /// The region that lv1 made for the device.
         region: GpuDeviceRegion,
+    },
+    /// The call removed the region of a mapped device.
+    DeviceUnmapped {
+        /// The number of the device.
+        device: u64,
     },
     /// The call allocated GPU memory.
     MemoryAllocated {

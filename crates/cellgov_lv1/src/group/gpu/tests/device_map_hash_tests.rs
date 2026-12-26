@@ -15,4 +15,6 @@ fn a_mapped_device_sync_term_lane_vector_golden() {
         state.sync_term(),
         lane(0, 1).wrapping_add(lane(1, 0x3000_0005_5000))
     );
+    state.apply(GpuChange::DeviceUnmapped { device: 8 });
+    assert_eq!(state.sync_term(), 0);
 }

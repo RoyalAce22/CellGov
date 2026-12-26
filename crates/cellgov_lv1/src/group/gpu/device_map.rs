@@ -139,7 +139,7 @@ pub(crate) fn map_device(
 
 #[cfg(test)]
 #[path = "tests/device_map_tests.rs"]
-mod tests;
+pub(super) mod tests;
 
 #[cfg(test)]
 #[path = "tests/device_map_console_tests.rs"]
