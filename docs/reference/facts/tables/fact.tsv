@@ -4012,6 +4012,13 @@ lv1.open_device.the_bus_1_device_0_kernel_caller_passes	4.93	lv2_kernel	0x800000
 lv1.open_device.the_bus_1_device_0_open_hook_helper_leaves_the_network	4.93	lv1	none	disasm	stated	none	The bus 1 device 0 open hook helper leaves the network interrupt mask and status indicator untouched.
 lv1.open_device.the_captured_bus_1_device_0_object_has	4.93	none	none	capture	current	none	The captured bus 1 device 0 object has its open flag set and belongs to partition 2.
 lv1.open_device.the_device_0_open_method_ignores_r5	4.93	lv1	0x228078-0x2280d4	disasm	current	none	The device 0 open method ignores r5.
+lv1.page_table_mapping.page_method	4.93	lv1	0x362178-0x36217f	disasm	current	none	The method at +24 of the class 0x362160 is the function at 0x2DD680.
+lv1.page_table_mapping.page_method_call	4.93	lv1	0x2d30a0-0x2d30c4	disasm	current	none	The writer of `write_htab_entry` translates the page of a valid entry with the method at +24 of the region's class.
+lv1.page_table_mapping.page_size_check	4.93	lv1	0x2dd6ec-0x2dd704	disasm	current	none	The function at 0x2DD680 returns the code 0x997997D2B58E3C02 for a page whose shift is above the word at +160 of the region.
+lv1.page_table_mapping.read_only_check	4.93	lv1	0x2dd6f0-0x2dd70c	disasm	current	none	After the check of the page size, the function at 0x2DD680 returns the code 0x997997D2B58E3C03 when the writer's read only flag is 0.
+lv1.page_table_mapping.region_class	4.93	lv1	0x2dddc4-0x2dddcc	disasm	current	none	The `map_htab` worker stores 0x362160 as the class of the region that it makes.
+lv1.page_table_mapping.region_lookup	4.93	lv1	0x2d25b0-0x2d25c4	disasm	current	none	The region lookup of `write_htab_entry` compares only the start address of the page with the size of the region, so a page that ends past the region still finds it.
+lv1.page_table_mapping.region_page_shift	4.93	lv1	0x2ddd98-0x2dddc0	disasm	current	none	The word at +160 of the region holds the size exponent of the page table, which the worker gives the region constructor as the page shift.
 lv1.partition.4_93_kernel_s_bus_searches.1	4.93	lv2_kernel	0x80000000002871e4-0x8000000000287228	disasm	current	none	The storage bus search reads `bus.<n>.id` and then `bus.<n>.type` for n = 0 to 9, and stops at the first bus of type 5.
 lv1.partition.4_93_kernel_s_bus_searches.10	4.93	lv2_kernel	0x8000000000277880	disasm	current	none	The bus search reads `bus.<n>.num_dev`.
 lv1.partition.4_93_kernel_s_bus_searches.11	4.93	lv2_kernel	0x80000000000937bc-0x80000000000937f8	disasm	current	none	The device loop runs as many times as `num_dev` gives.

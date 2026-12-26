@@ -23,11 +23,12 @@ use cellgov_ps3_abi::lv1::address_space::{htab_size, HTAB_SIZE_EXP_MAX};
 use cellgov_ps3_abi::lv1::call::{MAP_HTAB, READ_HTAB_ENTRIES, WRITE_HTAB_ENTRY};
 use cellgov_ps3_abi::lv1::page_table::{
     duplicates, large, large_page_bits, large_page_index, other_group, page_table_entries,
-    page_table_handlers, read_htab_low_halfwords, select_hid6_lb, select_sdr1, stored_doubleword1,
-    stored_io_doubleword1, valid, HTAB_NO_ENTRY_R3, LARGE_PAGE_FIELD, READ_HTAB_ENTRY_COUNT,
-    READ_HTAB_INDEX_R3, STORED_MEMORY_LIMIT, WRITE_HTAB_ALIGNMENT_R3, WRITE_HTAB_DOUBLEWORD0_R3,
-    WRITE_HTAB_DOUBLEWORD0_RESERVED, WRITE_HTAB_DOUBLEWORD1_R3, WRITE_HTAB_DOUBLEWORD1_RESERVED,
-    WRITE_HTAB_DUPLICATE_R3, WRITE_HTAB_INDEX_R3, WRITE_HTAB_PAGE_SIZE_R3,
+    page_table_handlers, read_htab_low_halfwords, read_only, select_hid6_lb, select_sdr1,
+    stored_doubleword1, stored_io_doubleword1, valid, HTAB_NO_ENTRY_R3, LARGE_PAGE_FIELD,
+    READ_HTAB_ENTRY_COUNT, READ_HTAB_INDEX_R3, STORED_MEMORY_LIMIT, WRITE_HTAB_ALIGNMENT_R3,
+    WRITE_HTAB_DOUBLEWORD0_R3, WRITE_HTAB_DOUBLEWORD0_RESERVED, WRITE_HTAB_DOUBLEWORD1_R3,
+    WRITE_HTAB_DOUBLEWORD1_RESERVED, WRITE_HTAB_DUPLICATE_R3, WRITE_HTAB_INDEX_R3,
+    WRITE_HTAB_PAGE_SIZE_R3, WRITE_HTAB_TABLE_PAGE_SIZE_R3, WRITE_HTAB_TABLE_WRITABLE_R3,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
@@ -488,8 +489,8 @@ struct Regions<'a> {
 ///
 /// lv1 maps the page in the partition's memory region that holds its
 /// logical partition address. CellGov models six kinds of region:
-/// - the mapping of a page table that `regions` holds, whose page lies in
-///   the table's storage at the same offset;
+/// - the mapping of a page table that `regions` holds, as
+///   [`table_mapping_page`] answers it for `doubleword1`;
 /// - a region of a logical SPE, as [`region_page`] answers it for
 ///   `doubleword1`;
 /// - a region that `allocate_memory` created, as
@@ -522,15 +523,7 @@ fn real_page(
 ) -> Result<u64, NoRealPage> {
     let size = 1u64 << page.shift;
     let end = page.address.checked_add(size);
-    // The inner value is `None` for a page in the mapping of a table with
-    // no storage.
-    let in_mapping = regions.spaces.spaces().iter().find_map(|space| {
-        let mapping = space.mapping?;
-        let size = htab_size(space.htab_size_exp);
-        let inside = page.address >= mapping && end.is_some_and(|end| end <= mapping + size);
-        let table = regions.spaces.table_real(space.vas_id);
-        inside.then(|| table.map(|table| table + (page.address - mapping)))
-    });
+    let in_mapping = table_mapping_page(regions.spaces, page, doubleword1);
     let spe = region_page(
         firmware,
         regions.spes,
@@ -553,10 +546,8 @@ fn real_page(
             "a valid entry whose page lies in an MMIO mapping and in another region",
         ));
     }
-    let real = if let Some(real) = in_mapping {
-        real.ok_or(NoRealPage::Refused(
-            "a valid entry whose page lies in the mapping of a page table with no storage",
-        ))?
+    let real = if let Some(answer) = in_mapping {
+        answer?
     } else if let Some(answer) = spe {
         let real = spe_real(answer)?;
         if matches!(answer, SpeRegionPage::Area(_)) {
@@ -578,6 +569,36 @@ fn real_page(
         ));
     }
     Ok(real)
+}
+
+/// The real address of a page in the mapping that [`map_table`] made of a
+/// page table, or why the entry gets none.
+///
+/// The page lies in the table's storage at the same offset. lv1 checks the
+/// page size before the PP bits of `doubleword1`.
+///
+/// The answer is `None` when no mapping holds the page's address.
+///
+/// Facts: `topic:lv1.page_table_mapping`.
+fn table_mapping_page(
+    spaces: &AddressSpaceState,
+    page: Page,
+    doubleword1: u64,
+) -> Option<Result<u64, NoRealPage>> {
+    let (space, offset) = spaces.spaces().iter().find_map(|space| {
+        let offset = page.address.checked_sub(space.mapping?)?;
+        (offset < htab_size(space.htab_size_exp)).then_some((space, offset))
+    })?;
+    Some(if u64::from(page.shift) > space.htab_size_exp {
+        Err(NoRealPage::Lv1(WRITE_HTAB_TABLE_PAGE_SIZE_R3))
+    } else if !read_only(doubleword1) {
+        Err(NoRealPage::Lv1(WRITE_HTAB_TABLE_WRITABLE_R3))
+    } else {
+        let table = spaces.table_real(space.vas_id);
+        table.map(|table| table + offset).ok_or(NoRealPage::Refused(
+            "a valid entry whose page lies in the mapping of a page table with no storage",
+        ))
+    })
 }
 
 /// The real address of a page in a region of a logical SPE, or why the
@@ -683,6 +704,8 @@ pub(crate) fn write_entry(
 /// order. lv1 checks the address space first, and CellGov answers it
 /// only as [`named_space`] allows. lv1 translates the page of a valid
 /// entry after the duplicate search, for these regions:
+/// - the mapping of a page table; see [`WRITE_HTAB_TABLE_PAGE_SIZE_R3`]
+///   and [`WRITE_HTAB_TABLE_WRITABLE_R3`];
 /// - a shadow page of a logical SPE in `spes`; see
 ///   [`cellgov_ps3_abi::lv1::spe`];
 /// - the area of a logical SPE in `spes`; see

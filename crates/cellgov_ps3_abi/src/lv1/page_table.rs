@@ -22,7 +22,9 @@ use crate::hw::ppu_mmu::{
     PTES_PER_PTEG, PTE_BYTES, PTE_G, PTE_H, PTE_I, PTE_L, PTE_PP, PTE_V, SMALL_PAGE_LOG2,
 };
 use crate::lv1::address_space::HTAB_SIZE_EXP_MIN;
-use crate::lv1::status::{zero_extended, LV1_DUPLICATE_ENTRY, LV1_RESOURCE_SHORTAGE};
+use crate::lv1::status::{
+    zero_extended, LV1_ACCESS_VIOLATION, LV1_DUPLICATE_ENTRY, LV1_RESOURCE_SHORTAGE,
+};
 
 /// The functions that answer hypercalls 1, 3, 95 and 122 in one
 /// firmware's lv1.
@@ -177,6 +179,24 @@ pub const WRITE_HTAB_ALIGNMENT_R3: u64 = 0x0000_0008_FFFF_FFE9;
 ///
 /// Facts: `topic:lv1.memory.checks_of_write_htab_entry`.
 pub const WRITE_HTAB_DUPLICATE_R3: u64 = zero_extended(LV1_DUPLICATE_ENTRY);
+
+/// The r3 of `write_htab_entry` for a valid entry with a page larger than
+/// the page table whose mapping holds it:
+/// `LV1_ACCESS_VIOLATION` (-5), with r6 marked
+/// [OFW-4.93 lv1 a:0x2ED60C-0x2ED618].
+///
+/// Facts: `topic:lv1.page_table_mapping`.
+pub const WRITE_HTAB_TABLE_PAGE_SIZE_R3: u64 = (1 << 35) | zero_extended(LV1_ACCESS_VIOLATION);
+
+/// The r3 of `write_htab_entry` for a valid entry with a writable page in
+/// the mapping of a page table, where [`read_only`] is false:
+/// `LV1_ACCESS_VIOLATION` (-5), zero-extended
+/// [OFW-4.93 lv1 a:0x2ED5E0-0x2ED604].
+///
+/// lv1 checks the page size first; see [`WRITE_HTAB_TABLE_PAGE_SIZE_R3`].
+///
+/// Facts: `topic:lv1.page_table_mapping`.
+pub const WRITE_HTAB_TABLE_WRITABLE_R3: u64 = zero_extended(LV1_ACCESS_VIOLATION);
 
 /// The page size index of a large page entry with doubleword 1
 /// `doubleword1`: the number of 1 bits from bit 51 up.

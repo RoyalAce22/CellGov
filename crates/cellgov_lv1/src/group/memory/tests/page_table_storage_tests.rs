@@ -4,12 +4,15 @@ use crate::group::memory::{ADDRESS_SPACE_SOURCE, PAGE_TABLE_STORAGE_SOURCE};
 use crate::request::CallerTranslation;
 use cellgov_event::UnitId;
 use cellgov_mem::lanes;
-use cellgov_ps3_abi::hw::ppu_mmu::PTE_L;
+use cellgov_ps3_abi::hw::ppu_mmu::{PTE_L, PTE_PP};
 use cellgov_ps3_abi::lv1::address_space::game_os_boot_vas_id;
 use cellgov_ps3_abi::lv1::call::SELECT_VIRTUAL_ADDRESS_SPACE;
 use cellgov_ps3_abi::lv1::memory::{game_os_region_counter_at_boot, region_address};
 use cellgov_ps3_abi::lv1::page_table::PTE_M;
 use cellgov_time::GuestTicks;
+
+#[path = "page_table_table_mapping_tests.rs"]
+mod table_mapping;
 
 const TABLE_BYTES: u64 = 0x4_0000;
 
@@ -242,7 +245,7 @@ fn a_page_in_the_second_table_s_mapping_lies_in_the_second_table() {
     let d = write(
         &spaces,
         &storage(),
-        [vas_id(0), 8, d0, (lpar_address + 0x1_0000) | 0x2],
+        [vas_id(0), 8, d0, (lpar_address + 0x1_0000) | PTE_PP],
     );
     let HypercallDisposition::Answered(answer) = &d else {
         panic!("{d:?}");
@@ -251,7 +254,7 @@ fn a_page_in_the_second_table_s_mapping_lies_in_the_second_table() {
         panic!("{:?}", answer.effects);
     };
     let real = PAGE_TABLE_STORAGE_BASE + TABLE_BYTES + 0x1_0000;
-    assert_eq!(bytes.bytes()[8..16], (real | PTE_M | 0x2).to_be_bytes());
+    assert_eq!(bytes.bytes()[8..16], (real | PTE_M | PTE_PP).to_be_bytes());
 }
 
 #[test]
@@ -267,7 +270,7 @@ fn a_page_in_the_mapping_of_a_table_with_no_storage_refuses() {
     let d = write(
         &spaces,
         &storage(),
-        [vas_id(0), 8, d0, (lpar_address + 0x1_0000) | 0x2],
+        [vas_id(0), 8, d0, (lpar_address + 0x1_0000) | PTE_PP],
     );
     assert_eq!(
         refusal_what(&d),

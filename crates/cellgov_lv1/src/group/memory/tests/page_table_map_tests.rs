@@ -4,7 +4,7 @@ use crate::state::Hypervisor;
 use crate::MemoryRegion;
 use cellgov_event::UnitId;
 use cellgov_mem::lanes::{contribution, LaneIndex};
-use cellgov_ps3_abi::hw::ppu_mmu::PTE_L;
+use cellgov_ps3_abi::hw::ppu_mmu::{PTE_L, PTE_PP};
 use cellgov_ps3_abi::lv1::address_space::game_os_boot_vas_id;
 use cellgov_ps3_abi::lv1::call::{
     ALLOCATE_MEMORY, CONSTRUCT_VIRTUAL_ADDRESS_SPACE, MAP_HTAB, SELECT_VIRTUAL_ADDRESS_SPACE,
@@ -169,12 +169,12 @@ fn the_hypervisor_keeps_the_mapping_and_maps_its_pages_to_the_table_storage() {
 
     let d0 = 0x0000_0012_3456_7801 | PTE_L;
     let page = lpar + 0x1_0000;
-    let d = hv.dispatch_with(&call(WRITE_HTAB_ENTRY, [0, 8, d0, page | 0x2]), &storage);
+    let d = hv.dispatch_with(&call(WRITE_HTAB_ENTRY, [0, 8, d0, page | PTE_PP]), &storage);
     let HypercallDisposition::Answered(answer) = d else {
         panic!("{d:?}");
     };
     let mut bytes = d0.to_be_bytes().to_vec();
-    bytes.extend_from_slice(&((PAGE_TABLE_STORAGE_BASE + 0x1_0000) | PTE_M | 0x2).to_be_bytes());
+    bytes.extend_from_slice(&((PAGE_TABLE_STORAGE_BASE + 0x1_0000) | PTE_M | PTE_PP).to_be_bytes());
     assert_eq!(
         answer.effects,
         vec![Effect::SharedWriteIntent {

@@ -498,6 +498,7 @@ topic:lv1.network.storage_disconnect	The storage disconnect
 topic:lv1.network.teardown_and_the_reopen	The teardown and the reopen
 topic:lv1.network.transmit_dma_start_function	The transmit DMA start function
 topic:lv1.network.transmit_dma_stop_function	The transmit DMA stop function
+topic:lv1.page_table_mapping	The region that map_htab makes over a page table
 topic:lv1.partition	The partition hypercalls.
 topic:lv1.partition.4_93_kernel_s_bus_searches	The 4.93 kernel's bus searches
 topic:lv1.partition.4_93_kernel_s_calls_of_set_dabr	The 4.93 kernel's calls of `set_dabr`
