@@ -8,7 +8,8 @@ use cellgov_lv1::{EventReceivePort, InterruptChange};
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, SLB_VALID};
 use cellgov_ps3_abi::lv1::call::{
     CLEAR_SPE_INTERRUPT_STATUS, CONSTRUCT_LOGICAL_SPE, CONSTRUCT_VIRTUAL_ADDRESS_SPACE,
-    DESTRUCT_LOGICAL_SPE, ENABLE_LOGICAL_SPE, SELECT_VIRTUAL_ADDRESS_SPACE, WRITE_HTAB_ENTRY,
+    DESTRUCT_LOGICAL_SPE, ENABLE_LOGICAL_SPE, GET_SPE_INTERRUPT_STATUS,
+    SELECT_VIRTUAL_ADDRESS_SPACE, WRITE_HTAB_ENTRY,
 };
 use cellgov_ps3_abi::lv1::io_irq_outlet::GAME_OS_IO_IRQ_OUTLETS;
 use cellgov_ps3_abi::lv1::spe::game_os_spe_call;
@@ -413,6 +414,64 @@ fn a_clear_of_an_enabled_spes_status_reaches_the_spu_and_the_shadow_page() {
         .map(|word| u64::from_be_bytes(*word))
         .collect();
     let expected: Vec<u64> = rows.iter().flat_map(|&(.., status)| [0, status]).collect();
+    assert_eq!(words, expected, "{words:x?}");
+}
+
+#[test]
+fn the_status_call_of_an_enabled_spe_gives_the_consoles_words_and_fills_the_shadow_page() {
+    const SHADOW: u32 = 30;
+    let mut program = Program::new();
+    program.push([
+        li(SHADOW, SHADOW_PAGE << 12),
+        oris(SHADOW, SHADOW, ESID_EA),
+        li(27, 0),
+    ]);
+    // Classes 0 and 2 of a new Raw SPU on the console.
+    let path = cellgov_micro_suite::required_capture!("spu_raw_lifecycle", "cgov_frame.bin");
+    let payload = cellgov_micro_suite::frame_payload(&path);
+    let console = payload.as_chunks::<4>().0;
+    let [class_0, class_2] =
+        [30, 77].map(|word: usize| u64::from(u32::from_be_bytes(console[word])));
+    // The class of each call, then the shadow page's status before it, and
+    // the status that it gives. Before the last call, the mailbox gets a
+    // message and hypercall 66 clears the threshold bit.
+    let rows = [(0, 0, class_0), (2, 0, class_2), (2, 0, 0)];
+    for (row, &(class, ..)) in rows.iter().enumerate() {
+        if row == 2 {
+            program.push([stw(27, PROBLEM, 0xC)]);
+            program.push([mr(3, 26), li(4, 2), li(5, 0x10), li(6, 0)]);
+            program.push(hypercall(CLEAR_SPE_INTERRUPT_STATUS));
+        }
+        program.send_load(None, ld(8, SHADOW, 0x140 + 8 * class));
+        program.push([mr(3, 26), li(4, class)]);
+        program.push(hypercall(GET_SPE_INTERRUPT_STATUS));
+        program.push([mr(28, 4), mr(8, 3)]);
+        program.push(send_r8());
+        program.push([mr(8, 28)]);
+        program.push(send_r8());
+        program.send_load(None, ld(8, SHADOW, 0x140 + 8 * class));
+    }
+    program.push([mr(3, 26), li(4, 1)]);
+    let at = program.next();
+    program.push(hypercall(GET_SPE_INTERRUPT_STATUS));
+
+    let run = program.run();
+    let KernelRunStop::Refused(HypercallRefusal::UnmodelledInput { number, pc, .. }) = run.stop
+    else {
+        panic!("{:x?}", run.stop);
+    };
+    assert_eq!((number, pc), (GET_SPE_INTERRUPT_STATUS, at + 4));
+    let words: Vec<u64> = run
+        .console
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|word| u64::from_be_bytes(*word))
+        .collect();
+    let expected: Vec<u64> = rows
+        .iter()
+        .flat_map(|&(_, before, status)| [before, 0, status, status])
+        .collect();
     assert_eq!(words, expected, "{words:x?}");
 }
 
