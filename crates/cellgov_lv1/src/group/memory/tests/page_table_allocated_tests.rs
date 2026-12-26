@@ -109,7 +109,7 @@ fn write_in(memory: &MemoryState, d0: u64, d1: u64, storage: &GuestMemory) -> Hy
         &request(KERNEL_INDEX, d0, d1),
         Some("4.93"),
         &spaces(),
-        &LogicalSpeState::default(),
+        &SpeState::default(),
         memory,
         &DeviceBusState::default(),
         storage,

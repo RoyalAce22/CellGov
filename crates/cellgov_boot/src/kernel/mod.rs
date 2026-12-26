@@ -9,6 +9,7 @@ mod acquire;
 mod device_mmio;
 mod from_entry;
 mod map;
+mod spe_area;
 
 pub use acquire::{kernel_of_record, KernelUnavailable, LoadedKernel};
 pub use device_mmio::{
@@ -20,6 +21,7 @@ pub use from_entry::{
     KernelRun, KernelRunError, KernelRunStop, RECENT_PCS,
 };
 pub use map::{KernelImage, KernelMapError};
+pub use spe_area::SpeAreaAccess;
 
 #[cfg(test)]
 #[path = "tests/map_tests.rs"]

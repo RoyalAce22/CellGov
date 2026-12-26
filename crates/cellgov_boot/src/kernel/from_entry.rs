@@ -35,6 +35,7 @@ use super::device_mmio::{
     DeviceMmioError, DeviceOwnedAccess,
 };
 use super::map::{map_kernel, KernelMapError};
+use super::spe_area::{declare_spe_areas, spe_area_access, SpeAreaAccess};
 use crate::diag::is_hypercall;
 
 /// The budget of one step of either unit.
@@ -98,6 +99,10 @@ pub enum KernelRunStop {
     /// A hardware thread reached a byte of guest memory that a device
     /// owns, so CellGov does not know the byte's value.
     DeviceOwned(DeviceOwnedAccess),
+    /// A hardware thread accessed the local store or a register of a
+    /// physical SPU. The console performs the access, and CellGov holds no
+    /// SPU there.
+    SpeArea(SpeAreaAccess),
     /// lv1 paused every hardware thread, and no wake can come.
     ///
     /// On the console, one of these wakes a paused thread:
@@ -236,7 +241,8 @@ pub enum KernelRunError {
     /// The ELF does not map at its link address.
     #[error(transparent)]
     Map(#[from] KernelMapError),
-    /// The real-mode address space refused a region or a segment.
+    /// The real-mode address space refused a region, a segment or the area
+    /// of a physical SPU.
     #[error("real-mode kernel address space: {source}")]
     RealMode {
         /// The address space's own account of the refusal.
@@ -586,6 +592,8 @@ fn drive(
 /// - [`KernelRunStop::DeviceMmio`] for an access to the MMIO of a device;
 /// - [`KernelRunStop::DeviceOwned`] for an access to a byte that a device
 ///   owns in `rt`'s memory;
+/// - [`KernelRunStop::SpeArea`] for an access to the area of a physical
+///   SPU;
 /// - [`KernelRunStop::Fault`] for any other fault.
 pub(super) fn fault_stop(
     rt: &Runtime,
@@ -599,6 +607,9 @@ pub(super) fn fault_stop(
     }
     if let Some(access) = device_owned(firmware, thread, fault, result, rt.memory()) {
         return KernelRunStop::DeviceOwned(access);
+    }
+    if let Some(access) = spe_area_access(firmware, thread, fault, result) {
+        return KernelRunStop::SpeArea(access);
     }
     let pc = result.local_diagnostics.pc;
     KernelRunStop::Fault { thread, fault, pc }
@@ -696,7 +707,8 @@ fn real_mode_image(
 /// - the storage of CellGov's hypervisor for the pages of the regions
 ///   that `allocate_memory` creates;
 /// - an unmodelled span over each MMIO region of the devices at
-///   `firmware`.
+///   `firmware`;
+/// - an unmodelled span over the area of each physical SPU at `firmware`.
 ///
 /// `rm_size` is the partition's real mode size, so each real-mode access
 /// that the partition admits finds memory.
@@ -710,6 +722,7 @@ fn real_mode_memory(rm_size: u64, firmware: &str) -> Result<GuestMemory, KernelR
     .map_err(|source| KernelRunError::RealMode { source })?;
     declare_device_mmio(&mut mem, firmware)
         .map_err(|source| KernelRunError::DeviceMmio { source })?;
+    declare_spe_areas(&mut mem, firmware).map_err(|source| KernelRunError::RealMode { source })?;
     Ok(mem)
 }
 

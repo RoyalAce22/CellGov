@@ -25,6 +25,13 @@ fn the_kernel_runs_real_address_space_holds_the_shadow_page_storage() {
 }
 
 #[test]
+fn the_kernel_runs_real_address_space_marks_a_physical_spus_area_as_unmodelled() {
+    // The area of SPE 6 of the chip [CBE-Handbook p:122 s:5.1].
+    let spans = memory().unmodelled_spans().to_vec();
+    assert!(spans.contains(&(0x200_0030_0000, 0x200_0038_0000)));
+}
+
+#[test]
 fn each_shadow_page_of_the_kernel_runs_real_address_space_reads_zero() {
     let mem = memory();
     let size = shadow_storage().size();

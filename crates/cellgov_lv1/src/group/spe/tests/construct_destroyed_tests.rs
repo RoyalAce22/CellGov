@@ -1,6 +1,7 @@
 use super::tests::{after_boot_ports, memory, request};
 use super::*;
 use crate::group::spe::shadow::{region_page, SpeRegionPage, SHADOW_STORAGE_BASE};
+use crate::group::spe::SpeState;
 use crate::{Hypervisor, StateChange};
 use cellgov_event::UnitId;
 use cellgov_mem::lanes::{contribution, LaneIndex};
@@ -89,10 +90,10 @@ fn a_construct_after_a_destroy_gets_the_page_after_the_destroyed_spes_page() {
 
 #[test]
 fn a_page_in_a_destroyed_spes_shadow_page_or_area_gets_the_dead_region_r3() {
-    let mut spes = LogicalSpeState::default();
-    spes.construct(boot());
-    spes.construct(second());
-    spes.destruct(boot().id);
+    let mut spes = SpeState::default();
+    spes.apply(SpeChange::Constructed(boot()));
+    spes.apply(SpeChange::Constructed(second()));
+    spes.apply(SpeChange::Destructed(boot().id));
     let writable = |address| d1(address) & !PTE_PP | 0b10;
     let cases = [
         (SHADOW, 12, d1(SHADOW)),
@@ -105,20 +106,23 @@ fn a_page_in_a_destroyed_spes_shadow_page_or_area_gets_the_dead_region_r3() {
     assert_eq!(cases.len(), 6);
     for (address, shift, doubleword1) in cases {
         assert_eq!(
-            region_page(&spes, address, shift, doubleword1),
+            region_page("4.93", &spes, address, shift, doubleword1),
             Some(SpeRegionPage::Lv1(WRITE_HTAB_DEAD_SPE_REGION_R3)),
             "{address:#x} shift {shift}"
         );
     }
     assert_eq!(WRITE_HTAB_DEAD_SPE_REGION_R3, 0x0000_0000_FFFF_FFFB);
     assert_eq!(
-        region_page(&spes, second().shadow, 12, d1(second().shadow)),
+        region_page("4.93", &spes, second().shadow, 12, d1(second().shadow)),
         Some(SpeRegionPage::Shadow(second().shadow_real))
     );
-    assert_eq!(region_page(&spes, SHADOW + 0x2000, 12, d1(SHADOW)), None);
+    assert_eq!(
+        region_page("4.93", &spes, SHADOW + 0x2000, 12, d1(SHADOW)),
+        None
+    );
     for address in [AREA - 0x1000, AREA + 0x8_0000] {
         assert_eq!(
-            region_page(&spes, address, 12, d1(address)),
+            region_page("4.93", &spes, address, 12, d1(address)),
             None,
             "{address:#x}"
         );

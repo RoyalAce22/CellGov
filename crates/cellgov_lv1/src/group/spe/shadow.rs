@@ -12,12 +12,17 @@
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region};
 use cellgov_ps3_abi::lv1::page_table::{read_only, STORED_MEMORY_LIMIT};
+use cellgov_ps3_abi::lv1::spe::area::{
+    boot_spes, LOGICAL_SPE_AREA_PAGE_SHIFT_MAX, WRITE_HTAB_IDLE_SPE_AREA_R3,
+    WRITE_HTAB_SPE_AREA_PAGE_SIZE_R3,
+};
 use cellgov_ps3_abi::lv1::spe::{
     LOGICAL_SPE_AREA_SIZE, LOGICAL_SPE_STATUS_OFFSET, WRITE_HTAB_DEAD_SPE_REGION_R3,
     WRITE_HTAB_SHADOW_PAGE_SIZE_R3, WRITE_HTAB_SHADOW_WRITABLE_R3,
 };
 
-use super::construct::{LogicalSpe, LogicalSpeState, SHADOW_PAGE_SHIFT};
+use super::construct::{LogicalSpe, SHADOW_PAGE_SHIFT};
+use super::{EnabledSpe, SpeState};
 use crate::answer::{HypercallAnswer, UnmodelledError};
 use crate::group::memory::page_table::{PAGE_TABLE_STORAGE_BASE, PAGE_TABLE_STORAGE_BYTES};
 use crate::request::HypercallRequest;
@@ -64,6 +69,9 @@ pub(crate) fn shadow_page_real(index: u64) -> Option<u64> {
 pub(crate) enum SpeRegionPage {
     /// The page lies in a shadow page, at this real address.
     Shadow(u64),
+    /// The page lies in the area of a physical SPU, at this real address.
+    /// No CellGov storage holds the page.
+    Area(u64),
     /// lv1's translation refuses the entry with this r3.
     Lv1(u64),
     /// CellGov refuses the entry for this reason.
@@ -73,22 +81,20 @@ pub(crate) enum SpeRegionPage {
 /// The answer for a valid entry whose page of 2^`shift` bytes lies at
 /// the logical partition address `address`.
 ///
-/// The answer is `None` when no region of an SPE in `spes`, held or
+/// The answer is `None` when no region of an SPE in `group`, held or
 /// destroyed, holds the address. A page in a destroyed SPE's region gets
 /// [`WRITE_HTAB_DEAD_SPE_REGION_R3`] for each size and each read only
 /// flag. lv1 finds the region by the page's address alone, and its
 /// translation checks the page's size; see [`cellgov_ps3_abi::lv1::spe`].
-/// lv1 maps a page in a held SPE's area to the physical SPU of an enabled
-/// SPE, whose local store and registers CellGov holds at no real address.
-/// So a page in an area is a refusal.
-///
-/// Facts: `topic:lv1.spe.translation_of_an_spe_area`.
+/// `firmware` selects the areas of the physical SPUs.
 pub(crate) fn region_page(
-    spes: &LogicalSpeState,
+    firmware: &str,
+    group: &SpeState,
     address: u64,
     shift: u32,
     doubleword1: u64,
 ) -> Option<SpeRegionPage> {
+    let spes = group.spes();
     let inside = |base: u64, size: u64| address >= base && address - base < size;
     let shadow_size = 1u64 << SHADOW_PAGE_SHIFT;
     // Teardown marks both regions of a type 0 or type 1 SPE as dead.
@@ -104,9 +110,8 @@ pub(crate) fn region_page(
     }
     for spe in spes.spes().values() {
         if inside(spe.area, LOGICAL_SPE_AREA_SIZE) {
-            return Some(SpeRegionPage::Refused(
-                "a valid entry whose page lies in a logical SPE's area",
-            ));
+            let enabled = group.enabled().enabled().get(&spe.id);
+            return Some(area_page(firmware, enabled, address - spe.area, shift));
         }
         if !inside(spe.shadow, shadow_size) {
             continue;
@@ -120,6 +125,41 @@ pub(crate) fn region_page(
         });
     }
     None
+}
+
+/// The answer for a page of 2^`shift` bytes at `offset` in the area of a
+/// held SPE.
+///
+/// `enabled` gives the SPE's physical SPU, and is `None` for an SPE that
+/// holds none. Only `enable_logical_spe` gives an SPE of this hypervisor
+/// a physical SPU.
+///
+/// Facts: `topic:lv1.spe.translation_of_an_spe_area`.
+fn area_page(
+    firmware: &str,
+    enabled: Option<&EnabledSpe>,
+    offset: u64,
+    shift: u32,
+) -> SpeRegionPage {
+    let Some(enabled) = enabled else {
+        return SpeRegionPage::Lv1(WRITE_HTAB_IDLE_SPE_AREA_R3);
+    };
+    if shift > LOGICAL_SPE_AREA_PAGE_SHIFT_MAX {
+        return SpeRegionPage::Lv1(WRITE_HTAB_SPE_AREA_PAGE_SIZE_R3);
+    }
+    match physical_area(firmware, enabled) {
+        Some(area) => SpeRegionPage::Area(area + offset),
+        None => SpeRegionPage::Refused(
+            "a valid entry whose page lies in the area of a physical SPU \
+             whose real address no source gives",
+        ),
+    }
+}
+
+/// The real address of the area of the physical SPU that `enabled` holds,
+/// or `None` when no source gives it at `firmware`.
+pub(super) fn physical_area(firmware: &str, enabled: &EnabledSpe) -> Option<u64> {
+    boot_spes(firmware)?.area(enabled.spu)
 }
 
 /// Adds to `answer` lv1's write of `status` to the execution status

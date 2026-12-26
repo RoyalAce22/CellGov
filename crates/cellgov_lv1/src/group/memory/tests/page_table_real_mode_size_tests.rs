@@ -66,7 +66,7 @@ fn write_from(real_mode_size: fn(&str) -> Option<u64>) -> HypercallDisposition {
         Some("4.93"),
         Regions {
             spaces: &spaces(),
-            spes: &LogicalSpeState::default(),
+            spes: &SpeState::default(),
             allocated: &MemoryState::default(),
             device_bus: &DeviceBusState::default(),
             real_mode_size,
@@ -87,7 +87,7 @@ fn a_valid_real_mode_entry_gets_r3_0_with_the_repository_real_mode_size() {
             &request(),
             Some("4.93"),
             &spaces(),
-            &LogicalSpeState::default(),
+            &SpeState::default(),
             &MemoryState::default(),
             &DeviceBusState::default(),
             &storage(),

@@ -1,7 +1,7 @@
 //! `write_htab_entry` for a page in a region of a destroyed logical SPE.
 
 use super::*;
-use crate::{shadow_storage, AddressSpaceChange, LogicalSpe, SHADOW_STORAGE_BASE};
+use crate::{shadow_storage, AddressSpaceChange, LogicalSpe, SpeChange, SHADOW_STORAGE_BASE};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::hw::ppu_mmu::{PTE_L, PTE_N, PTE_PP};
 use cellgov_ps3_abi::lv1::call::WRITE_HTAB_ENTRY;
@@ -55,17 +55,18 @@ fn spaces() -> AddressSpaceState {
     spaces
 }
 
-fn destroyed_boot_spe() -> LogicalSpeState {
-    let mut spes = LogicalSpeState::default();
-    spes.construct(LogicalSpe {
+fn destroyed_boot_spe() -> SpeState {
+    let mut spes = SpeState::default();
+    let spe = LogicalSpe {
         id: 11,
         spe_type: 1,
         vas_id: VAS_ID,
         area: AREA,
         shadow: SHADOW,
         shadow_real: SHADOW_STORAGE_BASE,
-    });
-    spes.destruct(11);
+    };
+    spes.apply(SpeChange::Constructed(spe));
+    spes.apply(SpeChange::Destructed(11));
     spes
 }
 

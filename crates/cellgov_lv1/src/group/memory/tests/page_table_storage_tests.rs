@@ -73,7 +73,7 @@ fn write(
         &request(WRITE_HTAB_ENTRY, inputs),
         Some("4.93"),
         spaces,
-        &LogicalSpeState::default(),
+        &SpeState::default(),
         &MemoryState::default(),
         &DeviceBusState::default(),
         storage,

@@ -45,7 +45,7 @@ fn vas_id_0_before_a_selection_answers_lv1_no_entry() {
             &request(WRITE_HTAB_ENTRY),
             firmware,
             &spaces,
-            &LogicalSpeState::default(),
+            &SpeState::default(),
             &MemoryState::default(),
             &DeviceBusState::default(),
             &storage,

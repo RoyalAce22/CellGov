@@ -15,6 +15,7 @@
 //! returns them.
 
 use std::borrow::Cow;
+use std::ops::Range;
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::{be::read_u64, ByteRange, GuestAddr, GuestMemory, MemError, PageSize, Region};
@@ -41,7 +42,7 @@ use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, Pag
 use crate::group::device_bus::DeviceBusState;
 use crate::group::hypercall::Hypercall;
 use crate::group::spe::shadow::{region_page, SpeRegionPage};
-use crate::group::spe::LogicalSpeState;
+use crate::group::spe::SpeState;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -56,7 +57,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[
                 request,
                 input.firmware,
                 memory.spaces(),
-                input.groups.spe().spes(),
+                input.groups.spe(),
                 memory.regions(),
                 input.groups.device_bus(),
                 input.storage,
@@ -226,7 +227,7 @@ pub(super) fn entry_address(table: u64, index: u64) -> u64 {
 
 /// Why a page table call reads no bytes of a table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum TableUnread {
+pub(crate) enum TableUnread {
     /// No storage holds a byte of the read.
     NoStorage,
     /// A device owns the byte at the real address `addr`. `owner` is the
@@ -239,7 +240,7 @@ impl TableUnread {
     /// The refusal of `request`, whose access `what` reads the table.
     ///
     /// `no_storage` names the refusal for a read that no storage holds.
-    pub(super) fn refusal(
+    pub(crate) fn refusal(
         self,
         request: &HypercallRequest,
         what: &'static str,
@@ -460,6 +461,38 @@ fn duplicate(
     Ok(false)
 }
 
+/// Whether a valid entry of a page table in `spaces` maps a real address
+/// in `reals`.
+///
+/// A table with no storage holds no entry. The function reads every entry
+/// of each table.
+///
+/// # Errors
+///
+/// Returns the [`TableUnread`] of the first table with a byte that a
+/// device owns.
+pub(crate) fn maps_real(
+    storage: &GuestMemory,
+    spaces: &AddressSpaceState,
+    reals: &Range<u64>,
+) -> Result<bool, TableUnread> {
+    for space in spaces.spaces() {
+        let table = spaces.table_real(space.vas_id);
+        let bytes = match read_table(storage, table, 0, htab_size(space.htab_size_exp)) {
+            Ok(bytes) => bytes,
+            Err(TableUnread::NoStorage) => continue,
+            Err(owned) => return Err(owned),
+        };
+        let mapped = bytes.as_chunks::<PTE_BYTES>().0.iter().any(|entry| {
+            valid(read_u64(entry, 0)) && reals.contains(&(read_u64(entry, 8) & PTE_RPN))
+        });
+        if mapped {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Why a valid entry gets no real page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NoRealPage {
@@ -474,7 +507,7 @@ enum NoRealPage {
 #[derive(Clone, Copy)]
 struct Regions<'a> {
     spaces: &'a AddressSpaceState,
-    spes: &'a LogicalSpeState,
+    spes: &'a SpeState,
     allocated: &'a MemoryState,
     device_bus: &'a DeviceBusState,
     real_mode_size: fn(&str) -> Option<u64>,
@@ -495,9 +528,13 @@ struct Regions<'a> {
 ///   address 0 below the page table storage, so the real address is the
 ///   logical partition address.
 ///
-/// The page of an MMIO mapping lies in a device's MMIO, which no CellGov
-/// storage holds. Each other page must lie in CellGov's storage. CellGov
-/// refuses a page that lies in an MMIO mapping and in another region.
+/// CellGov holds no storage for these pages:
+/// - a page of an MMIO mapping, which lies in a device's MMIO;
+/// - a page of an enabled SPE's area, which lies in the area of a physical
+///   SPU.
+///
+/// Each other page must lie in CellGov's storage. CellGov refuses a page
+/// that lies in an MMIO mapping and in another region.
 ///
 /// Facts: `hcall:write_htab_entry`, `topic:lv1.memory.region_function`,
 /// `topic:lv1.device_bus.mmio_address_function`.
@@ -519,7 +556,13 @@ fn real_page(
         let table = regions.spaces.table_real(space.vas_id);
         inside.then(|| table.map(|table| table + (page.address - mapping)))
     });
-    let spe = region_page(regions.spes, page.address, page.shift, doubleword1);
+    let spe = region_page(
+        firmware,
+        regions.spes,
+        page.address,
+        page.shift,
+        doubleword1,
+    );
     let allocated = storage::region_page(regions.allocated, page.address, page.shift);
     let mmio = mmio_page::mapping_page(firmware, regions.device_bus, page.address, page.shift);
     // No two lv1 regions share a page, and the MMIO map handler places
@@ -535,7 +578,11 @@ fn real_page(
             "a valid entry whose page lies in the mapping of a page table with no storage",
         ))?
     } else if let Some(answer) = spe {
-        spe_real(answer)?
+        let real = spe_real(answer)?;
+        if matches!(answer, SpeRegionPage::Area(_)) {
+            return Ok(real);
+        }
+        real
     } else if let Some(answer) = allocated {
         allocated_real(answer)?
     } else if let Some(answer) = mmio {
@@ -555,7 +602,7 @@ fn real_page(
 /// entry gets none.
 fn spe_real(answer: SpeRegionPage) -> Result<u64, NoRealPage> {
     match answer {
-        SpeRegionPage::Shadow(real) => Ok(real),
+        SpeRegionPage::Shadow(real) | SpeRegionPage::Area(real) => Ok(real),
         SpeRegionPage::Lv1(r3) => Err(NoRealPage::Lv1(r3)),
         SpeRegionPage::Refused(what) => Err(NoRealPage::Refused(what)),
     }
@@ -623,6 +670,8 @@ fn real_mode_page(
 /// entry after the duplicate search, for these regions:
 /// - a shadow page of a logical SPE in `spes`; see
 ///   [`cellgov_ps3_abi::lv1::spe`];
+/// - the area of a logical SPE in `spes`; see
+///   [`cellgov_ps3_abi::lv1::spe::area`];
 /// - a region in `allocated`; see
 ///   [`cellgov_ps3_abi::lv1::memory::WRITE_HTAB_ALLOCATED_PAGE_SIZE_R3`];
 /// - an MMIO mapping in `device_bus`; see
@@ -640,7 +689,7 @@ pub(crate) fn write_entry(
     request: &HypercallRequest,
     firmware: Option<&str>,
     spaces: &AddressSpaceState,
-    spes: &LogicalSpeState,
+    spes: &SpeState,
     allocated: &MemoryState,
     device_bus: &DeviceBusState,
     storage: &GuestMemory,

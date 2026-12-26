@@ -1,11 +1,16 @@
 //! `write_htab_entry` for a page in a region of a logical SPE.
 
 use super::*;
-use crate::{shadow_storage, AddressSpaceChange, LogicalSpe, SHADOW_STORAGE_BASE};
+use crate::{
+    shadow_storage, AddressSpaceChange, EnabledSpe, LogicalSpe, SpeChange, SHADOW_STORAGE_BASE,
+};
 use cellgov_event::UnitId;
-use cellgov_ps3_abi::hw::ppu_mmu::{PTE_L, PTE_N, PTE_PP};
+use cellgov_ps3_abi::hw::ppu_mmu::{PTE_G, PTE_I, PTE_L, PTE_N, PTE_PP};
 use cellgov_ps3_abi::lv1::call::WRITE_HTAB_ENTRY;
 use cellgov_ps3_abi::lv1::page_table::PTE_M;
+use cellgov_ps3_abi::lv1::spe::area::{
+    WRITE_HTAB_IDLE_SPE_AREA_R3, WRITE_HTAB_SPE_AREA_PAGE_SIZE_R3,
+};
 use cellgov_ps3_abi::lv1::spe::{WRITE_HTAB_SHADOW_PAGE_SIZE_R3, WRITE_HTAB_SHADOW_WRITABLE_R3};
 use cellgov_time::GuestTicks;
 
@@ -63,9 +68,17 @@ fn spaces() -> AddressSpaceState {
     spaces
 }
 
-/// The boot SPE, and an SPE whose shadow page is a multiple of 64 KB.
-fn spes() -> LogicalSpeState {
-    let mut spes = LogicalSpeState::default();
+/// The area of an enabled type 0 SPE: the 512 KB region of counter value
+/// 32, a multiple of 1 MB.
+const ENABLED_AREA: u64 = 0x0000_4c00_0100_0000;
+
+/// These SPEs:
+/// - the boot SPE;
+/// - an SPE whose shadow page is a multiple of 64 KB;
+/// - an SPE that holds the physical SPU 1, which is SPE 7 of the console's
+///   chip.
+fn spes() -> SpeState {
+    let mut spes = SpeState::default();
     let boot = LogicalSpe {
         id: 11,
         spe_type: 1,
@@ -74,14 +87,25 @@ fn spes() -> LogicalSpeState {
         shadow: SHADOW,
         shadow_real: SHADOW_STORAGE_BASE,
     };
-    spes.construct(boot);
-    spes.construct(LogicalSpe {
+    let aligned = LogicalSpe {
         id: 12,
         area: 0x0000_4c00_0078_0000,
         shadow: ALIGNED_SHADOW,
         shadow_real: SHADOW_STORAGE_BASE + 0x1000,
         ..boot
-    });
+    };
+    let enabled = LogicalSpe {
+        id: 36,
+        spe_type: 0,
+        area: ENABLED_AREA,
+        shadow: 0x0000_3000_0002_1000,
+        shadow_real: SHADOW_STORAGE_BASE + 0x2000,
+        ..boot
+    };
+    for spe in [boot, aligned, enabled] {
+        spes.apply(SpeChange::Constructed(spe));
+    }
+    spes.apply(SpeChange::Enabled(EnabledSpe { spe: 36, spu: 1 }));
     spes
 }
 
@@ -159,8 +183,14 @@ fn shadow_page_entries_that_lv1s_translation_refuses_get_its_r3() {
             ALIGNED_SHADOW | PTE_M | 0b10,
             WRITE_HTAB_SHADOW_PAGE_SIZE_R3,
         ),
+        (KERNEL_D0, AREA | PTE_I | 0b10, WRITE_HTAB_IDLE_SPE_AREA_R3),
+        (
+            KERNEL_D0 | PTE_L,
+            ENABLED_AREA | large_page_bits(1) | PTE_I | 0b10,
+            WRITE_HTAB_SPE_AREA_PAGE_SIZE_R3,
+        ),
     ];
-    assert_eq!(cases.len(), 4);
+    assert_eq!(cases.len(), 6);
     for (d0, d1, r3) in cases {
         assert_eq!(
             write(KERNEL_INDEX, d0, d1, &storage()),
@@ -205,11 +235,34 @@ fn a_large_page_that_covers_a_shadow_page_from_below_is_refused() {
 }
 
 #[test]
-fn an_area_page_or_a_shadow_page_with_no_storage_is_refused() {
-    assert_eq!(
-        refusal_what(&write(KERNEL_INDEX, KERNEL_D0, AREA | PTE_PP, &storage())),
-        Some("a valid entry whose page lies in a logical SPE's area")
-    );
+fn the_kernels_area_entries_store_the_chip_spes_real_address_and_an_io_wimg() {
+    // The kernel keeps the bits 0x1BF of its flags 0x2021020 for the local
+    // store and 0x2021028 for the two register areas
+    // [OFW-4.93 lv2_kernel a:0x80000000000358c4-0x800000000003595c]
+    // [OFW-4.93 lv2_kernel a:0x800000000005e4d0-0x800000000005e4e8].
+    // The physical SPU 1 is SPE 7 of the chip, whose area starts at
+    // 7 * 0x80000 [CBE-Handbook p:122 s:5.1]. lv1 keeps the caller's G only
+    // for a local store page [OFW-4.93 lv1 a:0x2D31A8-0x2D31D4].
+    let cases = [
+        (0, PTE_I, 0x200_0038_0000 | PTE_I),
+        (0x3_F000, PTE_I | PTE_G, 0x200_003B_F000 | PTE_I | PTE_G),
+        (0x4_0000, PTE_I | PTE_G, 0x200_003C_0000 | PTE_I | PTE_G),
+        (0x4_0000, PTE_I, 0x200_003C_0000 | PTE_I | PTE_G),
+        (0x6_4000, PTE_I | PTE_G, 0x200_003E_4000 | PTE_I | PTE_G),
+    ];
+    assert_eq!(cases.len(), 5);
+    for (offset, wimg, stored) in cases {
+        let d1 = (ENABLED_AREA + offset) | wimg;
+        assert_eq!(
+            write(KERNEL_INDEX, KERNEL_D0, d1, &storage()),
+            written(stored),
+            "offset {offset:#x} wimg {wimg:#x}"
+        );
+    }
+}
+
+#[test]
+fn a_shadow_page_with_no_storage_is_refused() {
     let table_only = GuestMemory::from_regions(vec![page_table_storage()]).expect("storage");
     assert_eq!(
         refusal_what(&write(KERNEL_INDEX, KERNEL_D0, KERNEL_D1, &table_only)),

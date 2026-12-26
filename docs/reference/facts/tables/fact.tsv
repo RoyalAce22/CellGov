@@ -3519,6 +3519,16 @@ lv1.spe.objects_that_the_transition_notifier_accepts.4	4.93	lv1	0x2e2538	disasm	
 lv1.spe.objects_that_the_transition_notifier_accepts.5	4.93	lv1	0x358160	disasm	current	none	The TOC slots at r2 - 7896 and r2 - 4680 hold the same word.
 lv1.spe.objects_that_the_transition_notifier_accepts.6	4.93	lv1	0x2ff94c	disasm	current	none	The outlet constructor gives the port constructor the word in the TOC slot at r2 - 4472.
 lv1.spe.objects_that_the_transition_notifier_accepts.7	4.93	lv1	0x358ec0	disasm	current	none	The TOC slot at r2 - 4472 holds a word other than the port's word.
+lv1.spe.physical_spu_order.1	4.93	lv1	0x3b0604-0x3b0610	disasm	current	none	When bit 31 of `sys.cellos.spu.configure` is 1, lv1 uses the doubleword of `be.0.spu.faultbm` unchanged.
+lv1.spe.physical_spu_order.10	none	none	none	capture	current	none	On the console, the array of the chip's SPEs of the indices 0 to 5 holds 6, 7, 5, 1, 0 and 2.
+lv1.spe.physical_spu_order.2	4.93	lv1	0x3b0660-0x3b06e8	disasm	current	none	lv1 marks an SPE of the chip as usable when its bit is 0 in the low word or in the high word of the fault bitmaps.
+lv1.spe.physical_spu_order.3	4.93	lv1	0x3b06b4-0x3b06ec	disasm	current	none	lv1 marks an SPE of the chip as its own when its bit is 0 in the high word of the fault bitmaps.
+lv1.spe.physical_spu_order.4	4.93	lv1	0x3b06c4-0x3b06e0	disasm	current	none	The doubleword at +16 of the descriptor of the chip's SPE n is the value of `be.0.bp_base` ORed with n << 19.
+lv1.spe.physical_spu_order.5	4.93	lv1	0x3b0750-0x3b0774	disasm	current	none	lv1 searches the ring `PHYSICAL_SPU_ORDER` from its start for the first SPE marked as its own.
+lv1.spe.physical_spu_order.6	4.93	lv1	0x3b0778-0x3b07d4	disasm	current	none	lv1 goes once around the ring from the position after that SPE, and gives each usable SPE the next index.
+lv1.spe.physical_spu_order.7	4.93	lv1	0x3b02f8-0x3b0374	disasm	current	none	lv1 makes the SPU record of each index from the descriptor of that index, and puts the records in the SPU manager in index order.
+lv1.spe.physical_spu_order.8	4.93	lv1	0x3afd64-0x3afd84	disasm	current	none	The doubleword at +8 of the SPU's record in the area region is the doubleword at +16 of the descriptor.
+lv1.spe.physical_spu_order.9	4.93	lv1	0x2f8060-0x2f80c0	disasm	current	none	lv1 stores the number of the chip's SPE of each index from 0 to 5 in an array.
 lv1.spe.regions_of_a_type_1_spe.1	4.93	lv1	0x2cec78	disasm	current	none	Both regions take their address from the region function, with the partition's region context.
 lv1.spe.regions_of_a_type_1_spe.2	4.93	lv1	0x2dea68-0x2dea94	disasm	current	none	`allocate_memory` takes its address from the region function at 0x2CEC78 with the partition's region context, as the regions of a type 1 SPE do.
 lv1.spe.regions_of_a_type_1_spe.3	4.93	lv1	0x2ced34-0x2ced48	disasm	current	none	The region function takes the size exponent of the region.

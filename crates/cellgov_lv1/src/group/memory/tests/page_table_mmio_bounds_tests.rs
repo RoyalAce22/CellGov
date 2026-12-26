@@ -63,7 +63,7 @@ fn write(d1: u64, mappings: &[MmioMapping]) -> HypercallDisposition {
         &request,
         Some("4.93"),
         &spaces,
-        &LogicalSpeState::default(),
+        &SpeState::default(),
         &MemoryState::default(),
         &device_bus,
         &storage,

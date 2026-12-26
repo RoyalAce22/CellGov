@@ -10,12 +10,12 @@
 use cellgov_ps3_abi::lv1::call::DESTRUCT_LOGICAL_SPE;
 use cellgov_ps3_abi::lv1::spe::{
     destruct_logical_spe_handler, game_os_spe_by_id, DESTRUCT_LOGICAL_SPE_NO_ENTRY_R3,
-    LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_1,
+    LOGICAL_SPE_AREA_SIZE, LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_1,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::shadow::write_status;
-use super::{SpeChange, SpeState};
+use super::shadow::{physical_area, write_status};
+use super::{EnabledSpe, SpeChange, SpeState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::bitmap::IrqStateBitmapState;
@@ -23,6 +23,7 @@ use crate::group::interrupt::irq_plug::PlugState;
 use crate::group::interrupt::object_table::{HeldObject, ObjectTable};
 use crate::group::interrupt::raise;
 use crate::group::interrupt::InterruptChange;
+use crate::group::memory::page_table::maps_real;
 use crate::group::state::StateChange;
 use crate::request::HypercallRequest;
 
@@ -84,11 +85,15 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///   gives;
 /// - no source gives the SPE's irq outlets, or the hypervisor does not
 ///   hold one of them;
+/// - a valid page table entry maps a page of an enabled SPE's area, because
+///   lv1 removes the entry and no read gives the bytes that it leaves;
+/// - a device owns a byte of a page table when the SPE is enabled;
 /// - no storage holds the status doubleword of an outlet's plug, or of an
 ///   enabled SPE's shadow page.
 ///
 /// Facts: `hcall:destruct_logical_spe`, `topic:lv1.spe.type_0_teardown`,
-/// `topic:lv1.spe.execution_status_of_an_spe`.
+/// `topic:lv1.spe.execution_status_of_an_spe`,
+/// `lv1.destruct_logical_spe.region_teardown_unmaps`.
 pub(crate) fn destruct(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -135,10 +140,13 @@ pub(crate) fn destruct(
         );
     };
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
-    // Each teardown writes 0 to the status doubleword of the shadow page
-    // [OFW-4.93 lv1 a:0x2F97A0-0x2F97AC]. Only an enabled SPE's
-    // doubleword holds another value.
-    if group.enabled().enabled().contains_key(&id) {
+    if let Some(enabled) = group.enabled().enabled().get(&id) {
+        if let Some(refusal) = mapped_area_refusal(request, firmware, state, enabled) {
+            return refusal;
+        }
+        // Each teardown writes 0 to the status doubleword of the shadow page
+        // [OFW-4.93 lv1 a:0x2F97A0-0x2F97AC]. Only an enabled SPE's
+        // doubleword holds another value.
         if let Err(error) = write_status(request, state.storage, spe, 0, &mut answer) {
             return error.refusal(request);
         }
@@ -154,6 +162,34 @@ pub(crate) fn destruct(
     match destruct_outlets(request, &call.outlets, state, &mut answer) {
         Ok(()) => HypercallDisposition::Answered(answer),
         Err(error) => error.refusal(request),
+    }
+}
+
+/// The refusal of a destruct of the SPE `enabled` while a valid page table
+/// entry can map a page of its area, or `None` when no entry maps one.
+///
+/// [`shadow::region_page`](super::shadow::region_page) maps no page of an
+/// area whose real address no source gives.
+fn mapped_area_refusal(
+    request: &HypercallRequest,
+    firmware: &str,
+    state: &PlugState<'_>,
+    enabled: &EnabledSpe,
+) -> Option<HypercallDisposition> {
+    let area = physical_area(firmware, enabled)?;
+    let reals = area..area + LOGICAL_SPE_AREA_SIZE;
+    match maps_real(state.storage, state.spaces, &reals) {
+        Ok(false) => None,
+        Ok(true) => Some(refuse(
+            request,
+            "an SPE destruct call on an SPE whose area a page table entry maps, \
+             which lv1 removes and CellGov does not",
+        )),
+        Err(unread) => Some(unread.refusal(
+            request,
+            "an SPE destruct call's page table search",
+            "an SPE destruct call with no storage for a page table",
+        )),
     }
 }
 
@@ -201,6 +237,10 @@ fn carry_shadow_writes(bitmaps: &mut IrqStateBitmapState, changes: &[StateChange
 #[cfg(test)]
 #[path = "tests/destruct_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/destruct_mapped_area_tests.rs"]
+mod mapped_area_tests;
 
 #[cfg(test)]
 #[path = "tests/destruct_notifier_tests.rs"]

@@ -102,7 +102,7 @@ fn write(d0: u64, storage: &GuestMemory) -> HypercallDisposition {
         &request(WRITE_HTAB_ENTRY, INDEX, d0, D1),
         Some("4.93"),
         &spaces(),
-        &LogicalSpeState::default(),
+        &SpeState::default(),
         &MemoryState::default(),
         &DeviceBusState::default(),
         storage,
@@ -128,6 +128,19 @@ fn a_read_whose_entries_hold_an_owned_byte_refuses_at_that_byte() {
     assert_eq!(
         read(4, &storage(addr)),
         owned(READ_HTAB_ENTRIES, "a page table read", addr)
+    );
+}
+
+#[test]
+fn a_search_of_the_tables_for_a_real_address_stops_at_an_owned_byte() {
+    let addr = entry_address(PAGE_TABLE_STORAGE_BASE, 6) + 8;
+    assert_eq!(
+        maps_real(&storage(addr), &spaces(), &(0..0x1000)),
+        Err(TableUnread::Owned {
+            addr,
+            owner: FILE,
+            owners: 1,
+        })
     );
 }
 
