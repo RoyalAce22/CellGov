@@ -58,13 +58,17 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[
         cost: None,
         handler: |request, input| {
             let bindings = input.groups.interrupt().bindings();
-            let uart_outlet = input.groups.uart().irq().map(|irq| irq.outlet);
+            let uart = input.groups.uart().irq().map(|irq| irq.outlet);
+            let gpu = input.groups.gpu();
+            let open = gpu.open_outlets().into_iter().flatten();
+            let contexts = gpu.context_outlets().values().copied();
+            let other_outlets: Vec<u64> = uart.into_iter().chain(open).chain(contexts).collect();
             destruct_outlet(
                 request,
                 input.firmware,
                 &PlugState::of(input),
                 bindings,
-                uart_outlet,
+                &other_outlets,
             )
         },
     },
@@ -280,6 +284,7 @@ pub(crate) fn construct_outlet(
 /// - an event receive port;
 /// - a logical SPE or an address space;
 /// - the irq outlet of the virtual UART;
+/// - an irq outlet of the GPU open or of a GPU context;
 /// - an irq outlet of a logical SPE;
 /// - a released id.
 ///
@@ -288,15 +293,17 @@ pub(crate) fn construct_outlet(
 /// - r3 names no object that CellGov holds;
 /// - no storage holds the status doubleword of the plug.
 ///
-/// `uart_outlet` is the virtual UART's irq outlet, which r3 can name too.
+/// `other_outlets` holds the irq outlets of the virtual UART and of the GPU,
+/// which r3 can name too.
 ///
-/// Facts: `hcall:destruct_io_irq_outlet`, `topic:lv1.uart.irq_outlet`.
+/// Facts: `hcall:destruct_io_irq_outlet`, `topic:lv1.uart.irq_outlet`,
+/// `topic:lv1.interrupt.objects_that_fail_the_destruct_checks`.
 pub(crate) fn destruct_outlet(
     request: &HypercallRequest,
     firmware: Option<&str>,
     state: &PlugState<'_>,
     bindings: &IoIrqBindingState,
-    uart_outlet: Option<u64>,
+    other_outlets: &[u64],
 ) -> HypercallDisposition {
     let Some(firmware) = firmware.filter(|fw| io_irq_outlet_handler(fw).is_some()) else {
         return refuse(
@@ -307,12 +314,12 @@ pub(crate) fn destruct_outlet(
     let id = request.r(3);
     // Each outlet of a logical SPE fails the handler's check of +136.
     let spe_outlet = state.spes.owns_outlet(firmware, id);
-    // The virtual UART's outlet fails the handler's check of +136.
+    // The outlets of the virtual UART and of the GPU fail the same check.
     if state.ports.port(id).is_some()
         || state.spes.spe(id).is_some()
         || state.spaces.space(id).is_some()
         || state.ports.is_released(id)
-        || uart_outlet == Some(id)
+        || other_outlets.contains(&id)
         || spe_outlet
     {
         return HypercallDisposition::Answered(HypercallAnswer::lv1_status(

@@ -77,6 +77,7 @@
 //! - a logical SPE, which holds another class; see [`super::send_event`];
 //! - an address space;
 //! - the irq outlet of the virtual UART;
+//! - an irq outlet of the GPU open or of a GPU context;
 //! - an irq outlet of a logical SPE.
 //!
 //! For an outlet that passes, the handler destroys the outlet and returns

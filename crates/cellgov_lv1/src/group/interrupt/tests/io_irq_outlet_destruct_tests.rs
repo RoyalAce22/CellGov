@@ -5,6 +5,7 @@ use std::sync::OnceLock;
 
 use super::tests::{boot_ports, boot_spes, request, table};
 use super::*;
+use crate::group::gpu::GpuChange;
 use crate::group::interrupt::bitmap::{
     IrqStateBitmapKey, IrqStateBitmapRegistration, IrqStateBitmapState, StatusShadowWrite,
 };
@@ -225,7 +226,7 @@ fn a_firmware_whose_handler_is_not_read_is_refused() {
                 firmware,
                 &state(&ports, &bitmaps, &GuestMemory::new(0x1000)),
                 &bindings,
-                None
+                &[]
             ),
             destruct_refused(
                 &r,
@@ -273,7 +274,7 @@ fn a_connected_outlet_has_its_plug_bit_cleared_between_the_unbind_and_the_destro
             Some("4.93"),
             &state(&ports, &bitmaps, &GuestMemory::new(0x1000)),
             &bindings,
-            None
+            &[]
         ),
         HypercallDisposition::Answered(expected)
     );
@@ -338,23 +339,36 @@ fn a_destroyed_outlet_leaves_a_hash_term_for_its_released_id_that_differs_by_id(
 }
 
 #[test]
-fn the_virtual_uarts_outlet_gets_no_entry_and_changes_nothing() {
-    // The virtual UART's outlet holds another word at +136, so it fails the
+fn each_outlet_of_the_virtual_uart_and_of_the_gpu_gets_no_entry_and_changes_nothing() {
+    // Each of these outlets holds another word at +136, so it fails the
     // handler's check of +136; see [`destruct_outlet`].
+    const GPU_OPEN: [u64; 2] = [28, 29];
+    const GPU_CONTEXT: u64 = 40;
     let mut hv = bound();
     let uart = GAME_OS_VIRTUAL_UART_IRQ_CALLS[0].outlet;
-    hv.apply_change_unchecked(
+    for change in [
         UartChange::IrqConfigured(VirtualUartIrq {
             outlet: uart,
             bitmap: 0,
         })
         .into(),
-    );
+        GpuChange::OutletsOpened(GPU_OPEN).into(),
+        InterruptChange::OutletConstructed(EventReceivePort::new(GPU_CONTEXT)).into(),
+        GpuChange::ContextOutletConstructed {
+            slot: 1,
+            outlet: GPU_CONTEXT,
+        }
+        .into(),
+    ] {
+        hv.apply_change_unchecked(change);
+    }
     let before = hv.sync_term();
-    assert_eq!(hv.dispatch(&destruct(uart)), no_entry());
-    assert_eq!(hv.refusal(), None);
-    assert_eq!(hv.sync_term(), before);
-    assert!(hv.event_receive_ports().outlet(uart).is_some());
+    for id in [uart, GPU_OPEN[0], GPU_OPEN[1], GPU_CONTEXT] {
+        assert_eq!(hv.dispatch(&destruct(id)), no_entry(), "id {id}");
+        assert_eq!(hv.refusal(), None, "id {id}");
+        assert_eq!(hv.sync_term(), before, "id {id}");
+        assert!(hv.event_receive_ports().outlet(id).is_some(), "id {id}");
+    }
 }
 
 #[test]
@@ -424,7 +438,7 @@ fn a_connected_outlet_whose_plug_status_doubleword_has_no_storage_is_refused() {
             Some("4.93"),
             &state(&ports, &bitmaps, &GuestMemory::new(0x1000)),
             &bindings,
-            None
+            &[]
         ),
         HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
             number: DESTRUCT_IO_IRQ_OUTLET,
