@@ -141,8 +141,9 @@ fn outputs(slot: u32, regions: GpuRegions) -> [u64; 5] {
 ///
 /// On success, r3 is 0, and r4 to r8 hold the outputs that
 /// [`GPU_CONTEXT_ALLOCATE`] lists. The answer carries the context. The
-/// state then holds the context's I/O segments; see
-/// [`GpuState::io_segments`].
+/// state then holds the context's I/O segments, and the GPU registers that
+/// lv1 writes for the system mode; see [`GpuState::io_segments`] and
+/// [`GpuState::mode_registers`].
 ///
 /// These failures clear r4 to r10:
 /// - With no GPU open, or a memory handle that names no allocation, r3
@@ -159,9 +160,6 @@ fn outputs(slot: u32, regions: GpuRegions) -> [u64; 5] {
 /// - lv1's allocations of its objects succeed.
 ///
 /// The registered handler adds the parts of [`with_context_memory`].
-///
-/// lv1 also writes GPU registers for the bits 0x80, 0x100 and 0x200 of the
-/// system mode, which the model does not do.
 ///
 /// # Errors
 ///

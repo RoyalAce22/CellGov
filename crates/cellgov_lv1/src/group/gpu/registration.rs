@@ -20,6 +20,7 @@ use super::interrupt;
 use super::iomap;
 use super::memory::{self, GpuMemoryAllocation};
 use super::memory_free;
+use super::mode_registers::GpuModeRegisters;
 use super::open::{self, GpuOpen, GpuRegions};
 use crate::group::device_bus::{IoPage, IoPageTableEntry, IoSegment};
 use crate::group::state::StateChange;
@@ -108,6 +109,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(GPU_OUTLET_SOURCE),
             stamp: Stamp::Pending,
         },
+        HashedSurface {
+            name: "the GPU registers that lv1 writes for the system modes of the GPU contexts",
+            source: Some(GPU_MODE_REGISTERS_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -160,6 +166,10 @@ pub(crate) const GPU_DISPLAY_SOURCE: u8 = 226;
 /// index that lv1's outlet function takes.
 pub(crate) const GPU_OUTLET_SOURCE: u8 = 227;
 
+/// The lane source of the registers that lv1 writes for the system modes of
+/// the contexts: object 0 while they differ from their state at the open.
+pub(crate) const GPU_MODE_REGISTERS_SOURCE: u8 = 228;
+
 /// The indices of the outlets of the GPU open, in the order that lv1
 /// constructs them [OFW-4.93 lv1 a:0x21F5F0-0x21F618].
 const OPEN_OUTLET_INDICES: [u64; 2] = [5, 4];
@@ -200,7 +210,8 @@ const IO_PAGE_BITS: u32 = 16;
 ///   GPU;
 /// - what `gpu_attribute` changed for the GPU;
 /// - the interrupt causes of each context;
-/// - the ids of the irq outlets of the open and of each context.
+/// - the ids of the irq outlets of the open and of each context;
+/// - the registers that lv1 writes for the system modes of the contexts.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GpuState {
     open: Option<(GpuOpen, GpuRegions)>,
@@ -214,6 +225,7 @@ pub struct GpuState {
     io_page_table: BTreeMap<IoPage, IoPageTableEntry>,
     open_outlets: Option<[u64; 2]>,
     context_outlets: BTreeMap<u32, u64>,
+    mode_registers: GpuModeRegisters,
 }
 
 impl GpuState {
@@ -293,6 +305,20 @@ impl GpuState {
         &self.context_outlets
     }
 
+    /// The registers that lv1 writes for the system modes of the contexts.
+    pub fn mode_registers(&self) -> GpuModeRegisters {
+        self.mode_registers
+    }
+
+    /// The sync-state term of the registers that lv1 writes for the system
+    /// modes. The registers at their state after an open add no term.
+    fn mode_registers_term(&self) -> u128 {
+        if self.mode_registers == GpuModeRegisters::default() {
+            return 0;
+        }
+        lanes::value_term(GPU_MODE_REGISTERS_SOURCE, 0, &self.mode_registers)
+    }
+
     /// The sync-state terms of the irq outlets.
     fn outlets_term(&self) -> u128 {
         let open = self.open_outlets.into_iter().flatten();
@@ -363,6 +389,7 @@ impl GpuState {
         };
         self.controls.remove(&slot);
         self.context_outlets.remove(&slot);
+        self.mode_registers = self.mode_registers.without_context(context.system_mode);
         self.release_io_segments(slot, context.system_mode);
         for head in self.device.iter_mut().flat_map(|device| &mut device.heads) {
             if head.cursor.owner == Some(slot) {
@@ -385,6 +412,7 @@ impl GpuState {
                 self.open = Some((open, regions));
                 self.device = Some(GpuDevice::default());
                 self.display = Some(GpuDisplay::default());
+                self.mode_registers = GpuModeRegisters::default();
             }
             GpuChange::DeviceMapped { device, region } => {
                 self.device_regions.insert(device, region);
@@ -403,6 +431,7 @@ impl GpuState {
             GpuChange::ContextAllocated { slot, context } => {
                 self.contexts.insert(slot, context);
                 self.controls.insert(slot, GpuContextControl::default());
+                self.mode_registers = self.mode_registers.with_context(context.system_mode);
                 for segment in context::io_segments(slot, context.system_mode) {
                     self.make_io_segment(segment);
                 }
@@ -475,7 +504,7 @@ impl GpuState {
             ))
         });
         let regions = self.device_regions.iter();
-        let outlets = self.outlets_term();
+        let outlets = self.outlets_term().wrapping_add(self.mode_registers_term());
         let regions = regions.fold(open.wrapping_add(outlets), |sum, (&device, region)| {
             sum.wrapping_add(lanes::value_term(GPU_DEVICE_REGION_SOURCE, device, region))
         });
@@ -584,7 +613,8 @@ pub enum GpuChange {
         slot: u32,
     },
     /// The call allocated a GPU context. The change also makes the
-    /// context's I/O segments, with no page mapped.
+    /// context's I/O segments, with no page mapped, and
+    /// [`GpuState::mode_registers`] changes for the context's system mode.
     ContextAllocated {
         /// The slot that the context took.
         slot: u32,
@@ -594,7 +624,8 @@ pub enum GpuChange {
     /// The call freed a GPU context. The change also releases the context's
     /// I/O segments with their mapped pages. It hides each cursor whose
     /// image the context set, and the cursor then has no owner. The state
-    /// also loses the id of the context's irq outlet.
+    /// also loses the id of the context's irq outlet, and
+    /// [`GpuState::mode_registers`] changes for the context's system mode.
     ContextFreed {
         /// The slot of the context.
         slot: u32,
@@ -704,6 +735,10 @@ mod outlet_hash_tests;
 #[cfg(test)]
 #[path = "tests/memory_hash_tests.rs"]
 mod memory_hash_tests;
+
+#[cfg(test)]
+#[path = "tests/mode_registers_hash_tests.rs"]
+mod mode_registers_hash_tests;
 
 #[cfg(test)]
 #[path = "tests/context_hash_tests.rs"]

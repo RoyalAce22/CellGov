@@ -57,9 +57,8 @@ const UNREAD_FIRMWARE: UnmodelledError =
 /// lv1 also does these steps, which the model does not do:
 /// - It stops the context's channel in the GPU registers and releases its
 ///   DMA objects.
-/// - It writes GPU registers for the bits 0x80, 0x100 and 0x200 of the
-///   system mode, for the cursors that it hides, and after the last
-///   context.
+/// - It writes GPU registers for the cursors that it hides, and after the
+///   last context.
 ///
 /// # Errors
 ///

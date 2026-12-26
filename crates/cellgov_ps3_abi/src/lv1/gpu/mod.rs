@@ -17,14 +17,15 @@ mod interrupt;
 mod iomap;
 mod memory;
 mod memory_free;
+mod mode_registers;
 mod open;
 mod real_address;
 mod settings;
 
 pub use self::{
     attribute::*, context::*, context_free::*, context_memory::*, device_map::*, device_unmap::*,
-    gpu_attribute::*, info::*, interrupt::*, iomap::*, memory::*, memory_free::*, open::*,
-    real_address::*, settings::*,
+    gpu_attribute::*, info::*, interrupt::*, iomap::*, memory::*, memory_free::*,
+    mode_registers::*, open::*, real_address::*, settings::*,
 };
 
 #[cfg(test)]
