@@ -4,7 +4,7 @@
 //! Both preserve the SRR0 and SRR1 that `sc` saved unless the return delivers an external interrupt.
 //! The `lv1_sc_return_registers` capture shows both returns from a problem-state caller.
 //! [`table`] gives the `hrfid` results for a return that writes no DEC = 0.
-//! [`ThreadResume::cr0`] gives the CR0 of a `pause` return that writes it.
+//! [`decrementer_cr0`] gives the CR0 of a return that writes it.
 //! See [`external_raise`] for delivery and [`delivering_table`] for the register results.
 //!
 //! Facts: `topic:lv1.dispatch.rfid_return`, `topic:lv1.dispatch.hrfid_return`,
@@ -198,7 +198,7 @@ pub(crate) fn past_the_table(number: u64, table_base: u32) -> ReturnRegisters {
 /// - r0: [`CALLER_TSRL`].
 /// - r11 and r12: the saved SRR0 and SRR1 [OFW-4.93 lv1 a:0x1038-0x103C].
 /// - CR0: `EQ`, from the compare of the decrementer request with 0
-///   [OFW-4.93 lv1 a:0x104C]. [`ThreadResume::cr0`] replaces it for a
+///   [OFW-4.93 lv1 a:0x104C]. [`decrementer_cr0`] replaces it for a
 ///   return with a request.
 /// - CR1: the signed compare of `MSR[PR]` with 1, where `problem_state`
 ///   gives `MSR[PR]` [OFW-4.93 lv1 a:0x0F9C].
@@ -271,16 +271,21 @@ pub(crate) fn delivering_table(
     }
 }
 
+/// The CR0 that the `hrfid` return leaves in place of the `EQ` of
+/// [`table`], or `None` for a return that writes no DEC = 0.
+///
+/// A return that writes DEC = 0 leaves `GT` [OFW-4.93 lv1 a:0x104C].
+///
+/// Facts: `lv1.dispatch.hrfid_return.cr0_with_decrementer_byte`.
+pub(crate) fn decrementer_cr0(clears_decrementer: bool) -> Option<Compare> {
+    clears_decrementer.then_some(Compare::Greater)
+}
+
 impl ThreadResume {
-    /// The CR0 that the `hrfid` return leaves in place of the `EQ` of
-    /// the answered `pause`.
-    ///
-    /// A return that writes DEC = 0 leaves `GT` [OFW-4.93 lv1 a:0x104C].
-    /// For each other return, the method gives `None`.
-    ///
-    /// Facts: `lv1.dispatch.hrfid_return.cr0_with_decrementer_byte`.
+    /// The CR0 that the return leaves in place of the `EQ` of the answered
+    /// `pause`, or `None` for a return that writes no DEC = 0.
     pub fn cr0(&self) -> Option<Compare> {
-        self.clears_decrementer.then_some(Compare::Greater)
+        decrementer_cr0(self.clears_decrementer)
     }
 }
 

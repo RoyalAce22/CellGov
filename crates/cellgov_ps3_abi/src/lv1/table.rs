@@ -361,6 +361,40 @@ pub fn table_entry(firmware: &str, number: u64) -> Option<TableEntry> {
     Some(entry)
 }
 
+/// The number whose 4.93 handler never sets `MSR[EE]`.
+///
+/// Facts: `lv1.dispatch.handler_window.none`.
+pub const NO_INTERRUPT_WINDOW: u64 = 233;
+
+/// Whether lv1 sets `MSR[EE]` in hypercall `number` at the firmware version
+/// `firmware`, and so takes a pending interrupt of the caller. The caller
+/// is in problem state when `problem_state` is set.
+///
+/// The answer is false in these cases:
+/// - no handler runs, because the entry holds the Invalid HV Call function
+///   or the vector refuses the problem-state call;
+/// - the number is [`NO_INTERRUPT_WINDOW`];
+/// - [`table_entry`] is `None`.
+///
+/// The answer is true for two kinds of handlers that can return and leave
+/// `MSR[EE]` clear:
+/// - A GPU handler can do so for a nonzero GPU state word. `gpu_open` also
+///   does so for a `sys.boot.gos` above
+///   [`GPU_OPEN_BOOT_MODE_MAX`](super::gpu::GPU_OPEN_BOOT_MODE_MAX). CellGov
+///   assumes that the word is 0 and that `sys.boot.gos` is
+///   [`DEFAULT_BOOT_MODE`](super::gpu::DEFAULT_BOOT_MODE).
+/// - The service thunk does so for a number with no service. CellGov
+///   assumes that each number its handlers answer has a service.
+///
+/// Facts: `topic:lv1.dispatch.handler_window`.
+pub fn opens_interrupts(firmware: &str, number: u64, problem_state: bool) -> bool {
+    table_entry(firmware, number).is_some_and(|entry| {
+        matches!(entry, TableEntry::Handler(_))
+            && number != NO_INTERRUPT_WINDOW
+            && (!problem_state || entry.problem_state_callable())
+    })
+}
+
 #[cfg(test)]
 #[path = "tests/table_tests.rs"]
 mod tests;

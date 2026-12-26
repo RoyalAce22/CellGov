@@ -70,6 +70,10 @@ pub struct HypercallAnswer {
     /// or `None` when it raises none. The hypervisor sets it as it
     /// dispatches the call.
     pub external: Option<ExternalRaise>,
+    /// Whether the return to the caller writes DEC = 0, as it does when lv1
+    /// takes the caller's decrementer interrupt in the handler. The
+    /// hypervisor sets it as it dispatches the call.
+    pub clears_decrementer: bool,
     /// Each paused thread that the call woke, which returns from its
     /// `pause`. The hypervisor sets it as it dispatches the call.
     pub resumed: Vec<ThreadResume>,
@@ -183,15 +187,19 @@ impl HypercallAnswer {
         let delivery = self.external.and_then(ExternalRaise::delivery);
         let ctr =
             || firmware.and_then(|fw| table::return_ctr(fw, request.number, request.problem_state));
-        match (self.path, delivery) {
+        let mut registers = match (self.path, delivery) {
             (ReturnPath::Table(_), None) => {
                 return_path::table(request.problem_state, firmware, ctr())
             }
             (ReturnPath::Table(_), Some(delivery)) => {
                 return_path::delivering_table(request.problem_state, firmware, ctr(), delivery)
             }
-            (ReturnPath::PastTheTable(registers), _) => registers,
+            (ReturnPath::PastTheTable(registers), _) => return registers,
+        };
+        if let Some(cr0) = return_path::decrementer_cr0(self.clears_decrementer) {
+            registers.cr[0] = Some(cr0);
         }
+        registers
     }
 
     fn with_path(r3: u64, path: ReturnPath) -> Self {
@@ -205,6 +213,7 @@ impl HypercallAnswer {
             changes: Vec::new(),
             pauses_caller: false,
             external: None,
+            clears_decrementer: false,
             resumed: Vec::new(),
             interrupted: Vec::new(),
         }

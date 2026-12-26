@@ -131,14 +131,16 @@ fn mode_1_pauses_the_caller_with_no_decrementer_wake() {
 fn a_pause_keeps_the_time_base_at_which_the_caller_s_decrementer_becomes_negative() {
     // [PPC-Book3 p:81 s:6.3] A Decrementer exception exists while bit 0 of the DEC is 1.
     // A decrementer of 0 gets that bit at the next tick.
-    let rows = [
-        (0x7FFF_FFFF, 0x8000_0100),
-        (1, 0x102),
-        (0, 0x101),
-        (0xFFFF_FFFF, 0x100),
-        (0x8000_0000, 0x100),
+    // For a negative decrementer, only mode 1 pauses
+    // [OFW-4.93 lv1 a:0x2C6924-0x2C692C].
+    let positive = [(0x7FFF_FFFF, 0x8000_0100), (1, 0x102), (0, 0x101)];
+    let negative = [(0xFFFF_FFFF, 0x100), (0x8000_0000, 0x100)];
+    let ignored = [&positive[..], &negative[..]].concat();
+    let modes = [
+        (PAUSE_MODE_DECREMENTER_WAKES, positive.to_vec()),
+        (PAUSE_MODE_DECREMENTER_IGNORED, ignored),
     ];
-    for mode in [PAUSE_MODE_DECREMENTER_WAKES, PAUSE_MODE_DECREMENTER_IGNORED] {
+    for (mode, rows) in modes {
         for (decrementer, expiry) in rows {
             let registers = RunningThread {
                 pc: IDLE_SC,

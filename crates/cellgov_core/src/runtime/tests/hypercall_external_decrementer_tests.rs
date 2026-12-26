@@ -1,14 +1,11 @@
-//! The DEC = 0 write of a mediated take, and of a send that wakes a
-//! paused thread, on a unit whose decrementer is negative.
+//! The DEC = 0 write of a mediated take, and of the return of a call to
+//! its caller, on a unit whose decrementer is negative.
 
-use std::rc::Rc;
-
-use cellgov_ps3_abi::lv1::call::{PAUSE, SEND_EVENT_LOCALLY};
+use cellgov_ps3_abi::lv1::call::{GET_LOGICAL_PPE_ID, PAUSE};
 
 use super::resume::sent_then_masked;
 use super::{
-    call, hrfid_fields, register, run, runtime, setup, CompareResult, Step, AFTER_PAUSE, PLUG_BIT,
-    PORT, SEND_SC,
+    call, hrfid_fields, register, run, runtime, CompareResult, Step, KERNEL_MSR, PLUG_BIT, SEND_SC,
 };
 
 #[test]
@@ -40,37 +37,44 @@ fn a_mediated_take_writes_dec_0_only_where_the_unit_s_decrementer_is_negative() 
 }
 
 #[test]
-fn a_send_that_wakes_a_mode_1_pause_gives_dec_0_and_cr0_gt_only_where_dec_is_negative() {
-    // The decrementer ends no mode 1 pause. lv1's interrupt entry sets the
-    // byte at +1830 for a negative decrementer
-    // [OFW-4.93 lv1 a:0x2C632C-0x2C6374], and the `hrfid` return from the
-    // pause then writes DEC = 0 [OFW-4.93 lv1 a:0x102C-0x1050]
-    // [OFW-4.93 lv1 a:0x1094-0x109C]. The return's compare of the byte with
-    // 0 leaves CR0 [OFW-4.93 lv1 a:0x104C].
-    let rows = [
-        (0, 0, CompareResult::Equal),
-        (0x7FFF_FFFF, 0, CompareResult::Equal),
-        (0x8000_0000, 1, CompareResult::Greater),
-        (0xFFFF_FFFF, 1, CompareResult::Greater),
+fn a_call_writes_dec_0_and_gives_cr0_gt_only_where_the_caller_s_dec_is_negative() {
+    // The handler takes the caller's decrementer interrupt, whose entry sets
+    // the byte at +1830 [OFW-4.93 lv1 a:0x2C632C-0x2C6374]. The `hrfid`
+    // return then writes DEC = 0 [OFW-4.93 lv1 a:0x102C-0x1050]
+    // [OFW-4.93 lv1 a:0x1094-0x109C], and its compare of the byte with 0
+    // leaves CR0 [OFW-4.93 lv1 a:0x104C]. The return keeps the `sc`'s SRR0
+    // and SRR1 in r11 and r12 [OFW-4.93 lv1 a:0x1038-0x103C]. A mode 0 pause
+    // then ends at once [OFW-4.93 lv1 a:0x2C6924-0x2C692C]. A mode other than
+    // 0 and 1 gets a failure in r3 and does not pause
+    // [OFW-4.93 lv1 a:0x2EB784-0x2EB794]. The call's step costs one tick.
+    // Each row gives the call, the decrementer, the writes and CR0.
+    let ppe_id = call(SEND_SC, GET_LOGICAL_PPE_ID, &[]);
+    let pause = |mode| call(SEND_SC, PAUSE, &[mode]);
+    let rows: [(&str, Step, u32, usize, CompareResult); 5] = [
+        ("ppe id", ppe_id, 0x7FFF_FFFF, 0, CompareResult::Equal),
+        ("ppe id", ppe_id, 0x8000_0000, 1, CompareResult::Greater),
+        ("mode 0", pause(0), 0x8000_0000, 1, CompareResult::Greater),
+        ("mode 2", pause(2), 0x7FFF_FFFF, 0, CompareResult::Equal),
+        ("mode 2", pause(2), 0xFFFF_FFFF, 1, CompareResult::Greater),
     ];
-    for (decrementer, writes, cr0) in rows {
+    for (name, step, decrementer, writes, cr0) in rows {
+        let row = format!("{name} decrementer {decrementer:#x}");
         let mut rt = runtime(PLUG_BIT);
-        let mut script = setup();
-        script.push(call(SEND_SC, PAUSE, &[1]));
-        let thread_1 = register(&mut rt, 1, script, None);
-        thread_1.borrow_mut().decrementer = decrementer;
-        let send = vec![Step::AwaitPause, call(SEND_SC, SEND_EVENT_LOCALLY, &[PORT])];
-        register(&mut rt, 0, send, Some(Rc::clone(&thread_1)));
+        let seen = register(&mut rt, 1, vec![step], None);
+        seen.borrow_mut().decrementer = decrementer;
         run(&mut rt);
-        assert_eq!(rt.hypervisor().refusal(), None, "{decrementer:#x}");
-        let seen = thread_1.borrow();
-        assert_eq!(seen.interrupts, 1, "{decrementer:#x}");
-        let values: Vec<u32> = seen.decrementer_writes.iter().map(|w| w.0).collect();
-        assert_eq!(values, vec![0; writes], "{decrementer:#x}");
+        assert_eq!(rt.hypervisor().refusal(), None, "{row}");
+        let paused = rt.hypervisor().groups().interrupt().paused();
+        assert_eq!(paused.threads().count(), 0, "{row}");
+        let seen = seen.borrow();
+        assert_eq!(seen.decrementer_writes, vec![(0, 1); writes], "{row}");
+        let fields = Some(hrfid_fields(cr0));
+        assert_eq!(seen.compare_fields.get(1), Some(&fields), "{row}");
+        let returned = &seen.writes[1];
         assert_eq!(
-            seen.compare_fields.get(AFTER_PAUSE),
-            Some(&Some(hrfid_fields(cr0))),
-            "{decrementer:#x}"
+            &returned[returned.len() - 2..],
+            &[(11, 0), (12, KERNEL_MSR)],
+            "{row}"
         );
     }
 }

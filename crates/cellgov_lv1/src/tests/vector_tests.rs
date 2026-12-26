@@ -42,6 +42,7 @@ fn answered(r3: u64, path: ReturnPath) -> HypercallDisposition {
         changes: Vec::new(),
         pauses_caller: false,
         external: None,
+        clears_decrementer: false,
         resumed: Vec::new(),
         interrupted: Vec::new(),
     })

@@ -122,6 +122,9 @@ fn a_send_after_another_unit_read_a_later_time_base_reads_the_target_s_decrement
     run(&mut rt);
     assert_eq!(rt.hypervisor().refusal(), None);
     let thread_1 = thread_1.borrow();
-    assert_eq!(thread_1.decrementer_writes, vec![(0, READER_TIME_BASE)]);
+    // The scripted decrementer stays negative after a write, so the return of
+    // each of the target's three calls writes DEC = 0 too
+    // [OFW-4.93 lv1 a:0x102C-0x1050] [OFW-4.93 lv1 a:0x1094-0x109C].
+    assert_eq!(thread_1.decrementer_writes, [(0, READER_TIME_BASE); 4]);
     assert!(thread_1.mediated, "the handler sets LPCR[MER]");
 }

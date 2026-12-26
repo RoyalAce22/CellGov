@@ -346,6 +346,7 @@ topic:lv1.dispatch.decrementer_wake	The decrementer wake
 topic:lv1.dispatch.device_interrupt	The device interrupt
 topic:lv1.dispatch.external_interrupt_handler	The external interrupt handler
 topic:lv1.dispatch.external_interrupt_raise	The external interrupt raise
+topic:lv1.dispatch.handler_window	The interrupt window of the handlers
 topic:lv1.dispatch.hrfid_return	The hrfid return
 topic:lv1.dispatch.hypercall_table_sites	The hypercall table sites
 topic:lv1.dispatch.interprocessor_interrupt	The interprocessor interrupt

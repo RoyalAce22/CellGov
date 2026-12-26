@@ -2291,6 +2291,12 @@ lv1.dispatch.external_interrupt_raise.2	4.93	lv1	0x18e0-0x18ec	disasm	current	no
 lv1.dispatch.external_interrupt_raise.3	4.93	lv1	0x18e0-0x1918	disasm	current	none	With a saved `MSR[EE]` of 1, the raise enters the thread's external interrupt vector.
 lv1.dispatch.external_interrupt_raise.4	4.93	lv1	0x18f0-0x18f8	disasm	current	none	The raise writes SRR0 and SRR1 from the pc and MSR that the vector saved at entry.
 lv1.dispatch.external_interrupt_raise.5	4.93	lv1	0x190c-0x1914	disasm	current	none	The raise replaces the saved pc and MSR with the vector and the new MSR.
+lv1.dispatch.handler_window.function	4.93	lv1	0x2dae94	disasm	current	none	The handlers of 114 and 115 set `MSR[EE]` through the function at 0x2DAE7C, before they test an argument.
+lv1.dispatch.handler_window.gpu	4.93	lv1	none	disasm	current	none	With the GPU state word 0, the handlers of 211, 212, 213, 214, 216, 217, 218, 221, 222, 225, 228 and 230 set `MSR[EE]` before they test an argument.
+lv1.dispatch.handler_window.gpu_open	4.93	lv1	0x20e908-0x20e9c0	disasm	current	none	With the GPU state word at most 1 and a `sys.boot.gos` at most 3, the `gpu_open` handler sets `MSR[EE]`.
+lv1.dispatch.handler_window.none	4.93	lv1	0x2f7e08-0x2f7e48	disasm	current	none	The handler of 233 writes no MSR and calls no function.
+lv1.dispatch.handler_window.prologue	4.93	lv1	none	disasm	current	none	Each handler of the live 4.93 table sets `MSR[EE]` in its prologue, before it tests an argument, except the service thunk, the handlers of 114, 115 and 233, and those GPU handlers that first test the GPU state word.
+lv1.dispatch.handler_window.service_thunk	4.93	lv1	0x2c89cc-0x2c8a80	disasm	current	none	For a number with a service, the service thunk sets `MSR[EE]` before it calls the service.
 lv1.dispatch.hrfid_return.1	4.93	lv1	0x1038-0x107c	disasm	current	none	Every number in the table returns through `hrfid`, after its handler or the vector's problem-state refusal.
 lv1.dispatch.hrfid_return.2	4.93	lv1	0x1038-0x103c	disasm	current	none	The `hrfid` return loads r11 and r12 from the saved pc and MSR.
 lv1.dispatch.hrfid_return.3	4.93	lv1	0x1040-0x1068	disasm	current	none	The `hrfid` return loads r3 to r10 from the return slots.

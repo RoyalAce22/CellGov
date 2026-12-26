@@ -1,7 +1,7 @@
 use crate::return_path::{ExternalDelivery, ExternalRaise, ReturnPair, SavedMsrs};
 use crate::{
-    HypercallAnswer, HypercallDisposition, HypercallRefusal, HypercallRequest, Hypervisor,
-    IrqStateBitmapKey, ReadBasis, ReturnPath, ThreadResume,
+    CallerTranslation, Compare, HypercallAnswer, HypercallDisposition, HypercallRefusal,
+    HypercallRequest, Hypervisor, IrqStateBitmapKey, ReadBasis, ReturnPath, ThreadResume,
 };
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -13,6 +13,9 @@ use cellgov_ps3_abi::lv1::interrupt::IRQ_MASK_OFFSET;
 use cellgov_ps3_abi::lv1::repository::{field, first_field};
 use cellgov_ps3_abi::lv1::table::HYPERCALL_TABLE_ENTRIES;
 use cellgov_time::GuestTicks;
+
+#[path = "external_decrementer_tests.rs"]
+mod decrementer;
 
 /// The `sc` of the kernel's port call in the setup of a thread's record
 /// [OFW-4.93 lv2_kernel a:0x8000000000007d8c]. The console gave thread 1's
@@ -305,16 +308,49 @@ fn a_raise_that_wakes_a_paused_thread_ends_its_pause_and_delivers_its_interrupt(
 fn a_pause_with_an_unmasked_shadow_bit_returns_at_once_into_the_interrupt() {
     // lv1's pause step ends with no pause for an unmasked shadow bit
     // [OFW-4.93 lv1 a:0x2C6930-0x2C695C], and the return delivers it.
-    let masked = storage(0);
-    let mut hv = booted(&masked);
-    let send = call(SEND_EVENT_LOCALLY, &[PORT], 1);
-    let saved = msrs(None, Some(KERNEL_MSR));
-    answered(hv.dispatch_returning(&send, &masked, &saved));
-    let unmasked = storage(PLUG_BIT);
-    let pause = call(PAUSE, &[0], 1);
-    let answer = answered(hv.dispatch_returning(&pause, &unmasked, &saved));
-    assert!(!answer.pauses_caller);
-    assert!(answer.changes.is_empty());
-    assert_eq!(answer.external, Some(DELIVERY));
-    assert_eq!(hv.groups().interrupt().paused().thread(1), None);
+    // For a negative decrementer, the return also writes DEC = 0. It tests
+    // the shadow [OFW-4.93 lv1 a:0x0FC4-0x101C], and then the byte at +1830
+    // [OFW-4.93 lv1 a:0x102C-0x1050]. In mode 0, the byte ends the pause step
+    // before its shadow test [OFW-4.93 lv1 a:0x2C6924-0x2C692C], and the
+    // return still delivers the interrupt.
+    // Each row gives the mode, the caller's decrementer where its unit gives
+    // one, and the CR0 of the return.
+    let gt = Compare::Greater;
+    let rows = [
+        (0, None, Compare::Equal),
+        (0, Some(0x8000_0000), gt),
+        (1, Some(0x8000_0000), gt),
+    ];
+    for (mode, decrementer, cr0) in rows {
+        let row = format!("mode {mode} decrementer {decrementer:#x?}");
+        let masked = storage(0);
+        let mut hv = booted(&masked);
+        let send = call(SEND_EVENT_LOCALLY, &[PORT], 1);
+        let saved = msrs(None, Some(KERNEL_MSR));
+        answered(hv.dispatch_returning(&send, &masked, &saved));
+        let unmasked = storage(PLUG_BIT);
+        let pause = call(PAUSE, &[mode], 1);
+        let answer = answered(hv.dispatch_signalling(
+            &pause,
+            CallerTranslation::Loads,
+            &unmasked,
+            &saved,
+            &decrementer.map(decrementer::running).unwrap_or_default(),
+        ));
+        assert!(!answer.pauses_caller, "{row}");
+        assert!(answer.changes.is_empty(), "{row}");
+        assert_eq!(answer.clears_decrementer, decrementer.is_some(), "{row}");
+        assert_eq!(answer.external, Some(DELIVERY), "{row}");
+        assert_eq!(hv.groups().interrupt().paused().thread(1), None, "{row}");
+        let returned = answer.return_registers(&pause, Some("4.93"));
+        assert_eq!(returned.cr[0], Some(cr0), "{row}");
+        assert_eq!(
+            returned.r11_r12,
+            ReturnPair::Values {
+                r11: 0x500,
+                r12: 0x8000_0000_0000_0000,
+            },
+            "{row}"
+        );
+    }
 }

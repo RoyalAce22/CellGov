@@ -30,7 +30,7 @@ use super::raise::unmasked;
 use super::{InterruptChange, PAUSED_THREAD_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
-use crate::interprocessor::RunningThread;
+use crate::interprocessor::{clears_decrementer, RunningThread};
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -66,10 +66,11 @@ impl PausedThread {
     /// Whether lv1 took the thread's decrementer interrupt by the time base
     /// `time_base`.
     ///
-    /// lv1 takes it when the decrementer becomes negative, and keeps that
-    /// in the byte at +1830 of the thread's context until the thread
-    /// returns. The 32-bit decrementer reads positive again 2^31 time base
-    /// ticks later, so a read at the wake does not show the interrupt.
+    /// lv1 takes it when the decrementer becomes negative, and records the
+    /// interrupt in the byte at +1830 of the thread's context until the
+    /// thread returns. The 32-bit decrementer reads positive again 2^31
+    /// time base ticks later, so a read at the wake does not show the
+    /// interrupt.
     ///
     /// Facts: `lv1.interrupt.pause_step.3`, `lv1.interrupt.pause_step.wait_loop_window`,
     /// `lv1.dispatch.interprocessor_interrupt.decrementer_vector_target`,
@@ -151,8 +152,10 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// ends the call with no pause in these cases:
 /// - the caller's status shadow holds a bit that its mask holds
 ///   [OFW-4.93 lv1 a:0x2C6930-0x2C695C];
-/// - in mode 0, a decrementer interrupt is pending in the byte at +1830.
-///   CellGov's hypervisor keeps no such byte.
+/// - in mode 0, the caller's decrementer is negative. lv1's handler then
+///   takes the decrementer interrupt before the pause step, and the step
+///   finds the byte at +1830 set. The return writes DEC = 0; see
+///   [`HypercallAnswer::clears_decrementer`].
 ///
 /// Otherwise the caller pauses: the answer carries the paused thread, and
 /// the hypervisor keeps it. `registers` gives the caller's decrementer.
@@ -165,6 +168,9 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - the request names no hardware thread;
 /// - the test of the shadow against the mask is a refusal of
 ///   [`unmasked`].
+///
+/// Facts: `lv1.interrupt.pause_step.handler_window`, `lv1.interrupt.pause_step.2`,
+/// `lv1.interrupt.pause_step.3`.
 pub(crate) fn pause(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -187,6 +193,10 @@ pub(crate) fn pause(
         return refuse(request, "a pause from a unit that names no hardware thread");
     };
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
+    let expired = registers.is_some_and(|r| clears_decrementer(r.decrementer));
+    if decrementer_wakes && expired {
+        return HypercallDisposition::Answered(answer);
+    }
     let pending = match game_os_logical_ppe_id(firmware) {
         Some(ppe_id) => unmasked(bitmaps, IrqStateBitmapKey { ppe_id, thread }, storage),
         None => Ok(false),

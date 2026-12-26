@@ -1,6 +1,6 @@
 use super::{
-    table_entry, table_site, TableEntry, HYPERCALL_TABLE_ENTRIES, HYPERCALL_TABLE_SITES,
-    INVALID_HYPERCALL_R3, LIVE_TABLE_FIRMWARE, LIVE_TABLE_HANDLERS,
+    opens_interrupts, table_entry, table_site, TableEntry, HYPERCALL_TABLE_ENTRIES,
+    HYPERCALL_TABLE_SITES, INVALID_HYPERCALL_R3, LIVE_TABLE_FIRMWARE, LIVE_TABLE_HANDLERS,
 };
 use crate::lv1::status::{zero_extended, LV1_NOT_IMPLEMENTED};
 
@@ -70,6 +70,33 @@ fn the_lookup_gives_a_handler_an_invalid_entry_or_nothing() {
     );
     assert_eq!(table_entry("4.93", 256), None);
     assert_eq!(table_entry("3.70", 14), None);
+}
+
+#[test]
+fn a_call_opens_the_interrupts_only_where_a_handler_with_a_window_runs() {
+    // Each handler with the window sets `MSR[EE]`, such as the ones at
+    // [OFW-4.93 lv1 a:0x2EB678-0x2EB680] and [OFW-4.93 lv1 a:0x2E8F88-0x2E8F90].
+    // So do the service thunk of number 0 [OFW-4.93 lv1 a:0x2C8A78-0x2C8A80]
+    // and the GPU handler of 228 [OFW-4.93 lv1 a:0x210380-0x210388]. The
+    // handler of 233 has no window [OFW-4.93 lv1 a:0x2F7E08-0x2F7E48].
+    let rows = [
+        ("4.93", 0, false, true),
+        ("4.93", 9, false, true),
+        ("4.93", 9, true, false),
+        ("4.93", 14, false, false),
+        ("4.93", 69, false, true),
+        ("4.93", 228, false, true),
+        ("4.93", 233, false, false),
+        ("4.93", 256, false, false),
+        ("3.70", 9, false, false),
+    ];
+    for (firmware, number, problem_state, opens) in rows {
+        assert_eq!(
+            opens_interrupts(firmware, number, problem_state),
+            opens,
+            "{firmware} {number} problem state {problem_state}"
+        );
+    }
 }
 
 #[test]

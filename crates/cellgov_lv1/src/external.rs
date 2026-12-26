@@ -12,6 +12,7 @@
 
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
+use cellgov_ps3_abi::lv1::table::opens_interrupts;
 
 use crate::answer::{
     HypercallAnswer, HypercallDisposition, ReturnPath, ThreadInterrupt, ThreadResume,
@@ -22,7 +23,7 @@ use crate::group::interrupt::pause::PausedThreadState;
 use crate::group::interrupt::raise::unmasked;
 use crate::group::interrupt::{InterruptChange, InterruptGroupState};
 use crate::group::state::{GroupStates, StateChange};
-use crate::interprocessor::{handler_raise, RunningThreads};
+use crate::interprocessor::{clears_decrementer, handler_raise, RunningThreads};
 use crate::request::HypercallRequest;
 use crate::return_path::{external_raise, ExternalRaise, SavedMsrs};
 
@@ -41,6 +42,19 @@ use crate::return_path::{external_raise, ExternalRaise, SavedMsrs};
 /// thread that the answer signals. The handler reads the registers that
 /// `running` gives; see [`handler_raise`].
 ///
+/// The caller's return writes DEC = 0 when lv1 takes the caller's
+/// decrementer interrupt in the handler. That happens when the call sets
+/// `MSR[EE]` ([`opens_interrupts`]) and the caller's decrementer in
+/// `running` is negative. The caller keeps its decrementer in these cases:
+/// - it has no slot in `running`;
+/// - no capture gives the hypercall table of `firmware`. CellGov then does
+///   not know whether the call sets `MSR[EE]`.
+///
+/// CellGov chose to test the decrementer once, at the time of the call,
+/// because it charges no time for the handler. On the console, lv1 also
+/// takes a decrementer interrupt that comes while the handler runs with
+/// `MSR[EE]` set. No capture gives the length of that time.
+///
 /// The `rfid` return for a number past the table makes no test
 /// [OFW-4.93 lv1 a:0x0C44-0x0C58]. A firmware whose logical PPE id no
 /// table gives makes no test either.
@@ -52,6 +66,9 @@ use crate::return_path::{external_raise, ExternalRaise, SavedMsrs};
 /// - a return raises the interrupt, and [`external_raise`] refuses;
 /// - [`handler_raise`] refuses for a signalled thread;
 /// - the answer signals a thread, and the call makes no test.
+///
+/// Facts: `lv1.interrupt.pause_step.3`, `lv1.dispatch.hrfid_return.decrementer_byte`,
+/// `lv1.dispatch.interprocessor_interrupt.decrementer_vector_target`.
 pub(crate) fn returns(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -61,6 +78,13 @@ pub(crate) fn returns(
     running: &RunningThreads,
     mut answer: HypercallAnswer,
 ) -> HypercallDisposition {
+    let caller = request.thread.filter(|_| !answer.pauses_caller);
+    let window =
+        firmware.is_some_and(|fw| opens_interrupts(fw, request.number, request.problem_state));
+    answer.clears_decrementer = window
+        && caller
+            .and_then(|thread| running.of(thread))
+            .is_some_and(|registers| clears_decrementer(registers.decrementer));
     // The IIC merges a second interrupt of the same priority into the
     // pending one [CBE-Handbook p:268 s:9.6.2.4], so a thread takes one.
     let mut signalled: Vec<u8> = answer.changes.iter().filter_map(signalled_thread).collect();
@@ -84,7 +108,6 @@ pub(crate) fn returns(
         msrs,
         running,
     };
-    let caller = request.thread.filter(|_| !answer.pauses_caller);
     let woken: Vec<u8> = answer.changes.iter().filter_map(woken_thread).collect();
     let deliveries = test
         .deliveries(caller, &woken)
