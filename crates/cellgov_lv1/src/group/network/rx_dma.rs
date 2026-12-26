@@ -122,6 +122,7 @@ pub(crate) fn start_rx_dma(
 ///
 /// A stop gets 0, whether or not the receive DMA runs. A torn-down network device gets
 /// [`NETWORK_DMA_WRONG_STATE_R3`](cellgov_ps3_abi::lv1::network::NETWORK_DMA_WRONG_STATE_R3).
+///
 /// The model refuses these calls:
 /// - a call at an unknown firmware;
 /// - a call for a device that the partition has never opened.

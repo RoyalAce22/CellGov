@@ -90,8 +90,7 @@ fn an_address_goes_to_the_first_free_slot_of_its_list_until_the_list_is_full() {
 /// - [OFW-4.93 lv1 a:0x2445F4-0x244618] and
 ///   [OFW-4.93 lv1 a:0x24466C-0x244684] clear it.
 /// - [OFW-4.93 lv1 a:0x244854-0x24485C] and
-///   [OFW-4.93 lv1 a:0x2448E8-0x2448F0] take an add to a marked list with
-///   no change.
+///   [OFW-4.93 lv1 a:0x2448E8-0x2448F0] add nothing to a marked list.
 #[test]
 fn the_mode_1_frees_every_slot_and_marks_or_unmarks_its_list_alone() {
     for case in LISTS {

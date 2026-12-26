@@ -1,6 +1,3 @@
-//! The capture `lv1_network_privilege` holds the privilege mask and the
-//! port flags of the network device on the reference console.
-
 use super::*;
 use crate::lv1::network::{CONSOLE_VLAN_FIELDS, NET_CONTROL_VLAN_FLAG_OFFSET};
 use crate::lv1::partition::{LPAR_ID_GAME_OS, LPAR_ID_PME};

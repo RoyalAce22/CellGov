@@ -44,8 +44,8 @@ pub fn network_multicast_handlers(firmware: &str) -> Option<&'static NetworkMult
         .find(|handlers| handlers.firmware == firmware)
 }
 
-/// The addresses that lv1's list holds [OFW-4.93 lv1 a:0x243288-0x2432A8]
-/// [OFW-4.93 lv1 a:0x243390-0x24339C].
+/// The number of addresses that lv1's list holds
+/// [OFW-4.93 lv1 a:0x243288-0x2432A8] [OFW-4.93 lv1 a:0x243390-0x24339C].
 ///
 /// Linux `drivers/net/ethernet/toshiba/ps3_gelic_net.h` gives the same
 /// number as `GELIC_NET_MC_COUNT_MAX`.
@@ -59,7 +59,7 @@ pub const NETWORK_BROADCAST_ADDRESS: u64 = 0xFFFF_FFFF_FFFF;
 /// Whether `address` is a group address: bit 40 is set, and no bit above
 /// the low 48 is set [OFW-4.93 lv1 a:0x243350-0x243370]
 /// [OFW-4.93 lv1 a:0x243044-0x24307C].
-/// [`NETWORK_BROADCAST_ADDRESS`] is one.
+/// [`NETWORK_BROADCAST_ADDRESS`] is a group address.
 pub const fn is_group_address(address: u64) -> bool {
     address & (1 << 40) != 0 && address >> 48 == 0
 }

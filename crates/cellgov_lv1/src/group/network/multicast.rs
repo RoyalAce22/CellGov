@@ -183,8 +183,8 @@ fn add(list: &MulticastList, address: u64) -> Result<Option<AddressListChange>, 
 
 /// The change that removes `address` from `list`, or the r3 of a failure.
 ///
-/// While the list matches every address, no address can be removed, and
-/// lv1 does not check it.
+/// While the list matches every address, each removal fails, and lv1 does
+/// not check `address`.
 fn remove(list: &MulticastList, address: u64) -> Result<Option<AddressListChange>, u64> {
     if list.matches_all() {
         return Err(NETWORK_MULTICAST_ABSENT_R3);

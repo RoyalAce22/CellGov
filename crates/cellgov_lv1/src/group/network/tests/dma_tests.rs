@@ -262,8 +262,8 @@ fn a_start_in_the_device_mapping_gets_0_and_keeps_the_low_word_of_r5() {
     }
 }
 
-/// - [OFW-4.93 lv2_kernel a:0x80000000000A4C90-0x80000000000A4CB0] and
-///   [OFW-4.93 lv2_kernel a:0x80000000000A59C4-0x80000000000A5A48] store nibble 10.
+/// [OFW-4.93 lv2_kernel a:0x80000000000A4C90-0x80000000000A4CB0] and
+/// [OFW-4.93 lv2_kernel a:0x80000000000A59C4-0x80000000000A5A48] store status nibble 10.
 #[test]
 fn a_descriptor_that_is_unaligned_unmapped_or_not_device_owned_is_a_refusal() {
     let end = MAPPING.bus_address + MAPPING.length;
@@ -329,17 +329,17 @@ fn a_descriptor_that_is_unaligned_unmapped_or_not_device_owned_is_a_refusal() {
     }
 }
 
-/// - [OFW-4.93 lv1 a:0x3072D0-0x3072E4] of 185 runs before
+/// - 185: [OFW-4.93 lv1 a:0x3072D0-0x3072E4], the device checks, before
 ///   [OFW-4.93 lv1 a:0x307324-0x307330], the state word check.
-/// - [OFW-4.93 lv1 a:0x307774-0x307788] of 186 runs before
+/// - 186: [OFW-4.93 lv1 a:0x307774-0x307788] before
 ///   [OFW-4.93 lv1 a:0x3077C8-0x3077D4].
-/// - [OFW-4.93 lv1 a:0x307530-0x307544] of 187 runs before
+/// - 187: [OFW-4.93 lv1 a:0x307530-0x307544] before
 ///   [OFW-4.93 lv1 a:0x307584-0x307590].
-/// - [OFW-4.93 lv1 a:0x3070B8-0x3070CC] of 188 runs before
+/// - 188: [OFW-4.93 lv1 a:0x3070B8-0x3070CC] before
 ///   [OFW-4.93 lv1 a:0x30710C-0x307118].
-/// - [OFW-4.93 lv1 a:0x308864-0x308878] of 189 runs before
+/// - 189: [OFW-4.93 lv1 a:0x308864-0x308878] before
 ///   [OFW-4.93 lv1 a:0x3088BC].
-/// - [OFW-4.93 lv1 a:0x308650-0x308664] of 190 runs before
+/// - 190: [OFW-4.93 lv1 a:0x308650-0x308664] before
 ///   [OFW-4.93 lv1 a:0x3086A4-0x3086B0].
 #[test]
 fn each_failed_device_check_gets_its_marked_status_before_the_open_check() {
@@ -376,9 +376,9 @@ fn each_failed_device_check_gets_its_marked_status_before_the_open_check() {
     }
 }
 
-/// - [OFW-4.93 lv1 a:0x307660-0x307664] of 187 runs before
+/// - 187: [OFW-4.93 lv1 a:0x307660-0x307664], the r6 check, before
 ///   [OFW-4.93 lv1 a:0x243558-0x243568], the running DMA check.
-/// - [OFW-4.93 lv1 a:0x308994-0x308998] of 189 runs before
+/// - 189: [OFW-4.93 lv1 a:0x308994-0x308998] before
 ///   [OFW-4.93 lv1 a:0x2429E4-0x242A0C].
 #[test]
 fn an_r6_other_than_0_then_a_busy_dma_fails_the_call_before_the_descriptor() {
@@ -437,13 +437,13 @@ fn a_start_while_the_transmit_dma_runs_queues_r5_with_no_descriptor_check() {
     }
 }
 
-/// - [OFW-4.93 lv1 a:0x307324-0x307330] of 185 runs before
+/// - 185: [OFW-4.93 lv1 a:0x307324-0x307330], the state word check, before
 ///   [OFW-4.93 lv1 a:0x307400], the r6 check.
-/// - [OFW-4.93 lv1 a:0x3077C8-0x3077D4] of 186 runs before
+/// - 186: [OFW-4.93 lv1 a:0x3077C8-0x3077D4] before
 ///   [OFW-4.93 lv1 a:0x3078A4].
-/// - [OFW-4.93 lv1 a:0x307584-0x307590] of 187 runs before
+/// - 187: [OFW-4.93 lv1 a:0x307584-0x307590] before
 ///   [OFW-4.93 lv1 a:0x307660].
-/// - [OFW-4.93 lv1 a:0x3088BC-0x3088C4] of 189 runs before
+/// - 189: [OFW-4.93 lv1 a:0x3088BC-0x3088C4] before
 ///   [OFW-4.93 lv1 a:0x308994].
 #[test]
 fn a_call_before_the_partition_opened_the_network_device_is_a_refusal() {
@@ -548,7 +548,7 @@ fn opened_and_mapped() -> Hypervisor {
 
 /// - [OFW-4.93 lv1 a:0x242810-0x242818] clears the running word at a stop.
 /// - [OFW-4.93 lv1 a:0x23E010-0x23E014] stops the DMA at the close.
-/// - [OFW-4.93 lv1 a:0x242880-0x242884] stores 0 in the new object's word.
+/// - [OFW-4.93 lv1 a:0x242880-0x242884] clears the new object's running word.
 #[test]
 fn a_started_receive_dma_is_busy_until_a_stop_or_the_close_and_then_starts_again() {
     for number in [
@@ -632,8 +632,8 @@ fn a_queued_transmit_start_outlives_a_stop_or_the_close_of_a_running_dma_only() 
 
 /// - [OFW-4.93 lv1 a:0x307030-0x307230] and
 ///   [OFW-4.93 lv1 a:0x3085C8-0x3087C8] read no input after r4.
-/// - [OFW-4.93 lv1 a:0x2438D4] and [OFW-4.93 lv1 a:0x2439B8] are the 0 of 188.
-/// - [OFW-4.93 lv1 a:0x308790] is the 0 of 190.
+/// - [OFW-4.93 lv1 a:0x2438D4] and [OFW-4.93 lv1 a:0x2439B8] give 188's 0.
+/// - [OFW-4.93 lv1 a:0x308790] gives 190's 0.
 #[test]
 fn a_stop_gets_0_for_a_running_or_idle_dma_and_reads_no_input_after_r4() {
     for (stop, stopped) in [

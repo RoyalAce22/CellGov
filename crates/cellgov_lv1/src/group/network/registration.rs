@@ -161,6 +161,13 @@ impl NetworkState {
     /// The logical partition address of the network device's interrupt
     /// status indicator, or `None` when the partition set none since the
     /// device's open.
+    ///
+    /// lv1 counts one reference on the memory region that holds the
+    /// indicator while the indicator is set. CellGov keeps no count, so a
+    /// caller that needs the reference takes it from this address.
+    ///
+    /// Facts: `topic:lv1.network.registration`,
+    /// `lv1.device_bus.teardown_steps_of_the_network_device.10`.
     pub fn status_indicator(&self) -> Option<u64> {
         self.indicator
     }
@@ -358,9 +365,9 @@ pub enum NetworkChange {
     ///   when it did not [OFW-4.93 lv1 a:0x2438C4-0x2438D8]
     ///   [OFW-4.93 lv1 a:0x2439B4-0x2439C0];
     /// - no receive DMA runs [OFW-4.93 lv1 a:0x23E010-0x23E014];
-    /// - no interrupt port is connected [OFW-4.93 lv1 a:0x23E018-0x23E020]
+    /// - the device has no interrupt port [OFW-4.93 lv1 a:0x23E018-0x23E020]
     ///   [OFW-4.93 lv1 a:0x23E128-0x23E138];
-    /// - no indicator is set, and the mask is 0
+    /// - the device has no indicator, and its mask is 0
     ///   [OFW-4.93 lv1 a:0x23E048-0x23E060];
     /// - the multicast address list is gone [OFW-4.93 lv1 a:0x23E024-0x23E044].
     ///   The next open makes an empty one [OFW-4.93 lv1 a:0x242888-0x2428C4];

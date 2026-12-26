@@ -1,8 +1,7 @@
 //! The `net_control` requests other than the MAC address, the VLAN id and
 //! wake on LAN, and the privilege that some of them need.
 //!
-//! The switch at [OFW-4.93 lv1 a:0x244A84] sends each request code to its
-//! case. A case that fails stores no output, so r4 and r5 stay 0.
+//! A request that fails stores no output, so r4 and r5 stay 0.
 //!
 //! Facts: `hcall:net_control`, `topic:lv1.network.privilege_mask`,
 //! `topic:lv1.network.port_flags`.
@@ -21,8 +20,8 @@ pub const NET_CONTROL_PRIVILEGE_CAPTURE: &str = "lv1_network_privilege";
 /// The mask of the partitions that have the privilege, as the capture
 /// [`NET_CONTROL_PRIVILEGE_CAPTURE`] reads it: the GameOS partition alone.
 ///
-/// lv1 reads the mask from a node of its own repository at each check. No
-/// lv1 code read shows what writes the node.
+/// No lv1 code read shows what writes the repository node that holds the
+/// mask.
 ///
 /// Facts: `topic:lv1.network.privilege_mask`.
 pub const NET_CONTROL_PRIVILEGE_MASK: u64 = 4;
@@ -102,10 +101,6 @@ pub const NET_CONTROL_PORT_MAX: u64 = 2;
 
 /// The status that request [`NET_CONTROL_GET_PORT_STATUS`] gives in r4 for
 /// a port with no link.
-///
-/// The case sets one bit for a link, one for a negotiated link and one for
-/// the speed. A lost link clears all three sources in each class of port
-/// object.
 ///
 /// Facts: `topic:lv1.network.request_2_the_port_status`.
 pub const NET_CONTROL_PORT_STATUS_NO_LINK: u64 = 0;
@@ -227,8 +222,8 @@ pub const fn net_control_receive_mode_r3(mode: u64) -> u64 {
 /// The first of the three request codes for the wireless adapter's command
 /// interface [OFW-4.93 lv1 a:0x244C6C-0x244C8C].
 ///
-/// Each of the three fails with [`NET_CONTROL_UNSUPPORTED_R3`] while lv1
-/// has not started the adapter. lv1 starts it only on a console whose
+/// Each of the three fails with [`NET_CONTROL_UNSUPPORTED_R3`] until lv1
+/// starts the adapter. lv1 starts it only on a console whose
 /// [`PortFlags::wireless`] is not 0.
 ///
 /// Linux `drivers/net/ethernet/toshiba/ps3_gelic_net.h` names the three
@@ -260,8 +255,8 @@ pub const NET_CONTROL_HARDWARE_VALUE_SWITCH: u64 = 0;
 
 /// The selector of request [`NET_CONTROL_GET_HARDWARE_VALUE`] for the
 /// identifier of the Ethernet transceiver
-/// [OFW-4.93 lv1 a:0x245038-0x245048]. The request fails a larger one with
-/// [`NET_CONTROL_ILLEGAL_INPUT_R3`].
+/// [OFW-4.93 lv1 a:0x245038-0x245048]. The request fails a larger selector
+/// with [`NET_CONTROL_ILLEGAL_INPUT_R3`].
 pub const NET_CONTROL_HARDWARE_VALUE_TRANSCEIVER: u64 = 1;
 
 #[cfg(test)]

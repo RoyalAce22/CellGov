@@ -7955,6 +7955,9 @@ lv1.network.indicator_address.4	topic:lv1.network.indicator_address
 lv1.network.indicator_address.5	image:lv1
 lv1.network.indicator_address.5	topic:lv1.network
 lv1.network.indicator_address.5	topic:lv1.network.indicator_address
+lv1.network.indicator_address.6	image:lv1
+lv1.network.indicator_address.6	topic:lv1.network
+lv1.network.indicator_address.6	topic:lv1.network.indicator_address
 lv1.network.multicast_add_function.all_addresses	image:lv1
 lv1.network.multicast_add_function.all_addresses	topic:lv1.network
 lv1.network.multicast_add_function.all_addresses	topic:lv1.network.multicast_add_function
@@ -8389,6 +8392,12 @@ lv1.network.registration.4	topic:lv1.network.registration
 lv1.network.registration.5	image:lv1
 lv1.network.registration.5	topic:lv1.network
 lv1.network.registration.5	topic:lv1.network.registration
+lv1.network.registration.6	image:lv1
+lv1.network.registration.6	topic:lv1.network
+lv1.network.registration.6	topic:lv1.network.registration
+lv1.network.registration.7	image:lv1
+lv1.network.registration.7	topic:lv1.network
+lv1.network.registration.7	topic:lv1.network.registration
 lv1.network.request_1_the_mac_address.1	image:lv1
 lv1.network.request_1_the_mac_address.1	topic:lv1.network
 lv1.network.request_1_the_mac_address.1	topic:lv1.network.request_1_the_mac_address

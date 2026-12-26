@@ -64,9 +64,9 @@ fn list(hv: &Hypervisor) -> &MulticastList {
     hv.groups().network().multicast_list()
 }
 
-/// - [OFW-4.93 lv1 a:0x243350-0x243370] refuses the addresses.
-/// - [OFW-4.93 lv1 a:0x307400-0x307414] refuses the r6 before r5.
-/// - [OFW-4.93 lv1 a:0x243044-0x24308C] refuses the addresses of a removal.
+/// - [OFW-4.93 lv1 a:0x243350-0x243370] refuses the address of an add.
+/// - [OFW-4.93 lv1 a:0x307400-0x307414] refuses the r6 of an add before r5.
+/// - [OFW-4.93 lv1 a:0x243044-0x24308C] refuses the address of a removal.
 /// - [OFW-4.93 lv1 a:0x3078A4-0x3078B8] refuses the r6 of a removal.
 #[test]
 fn an_address_outside_the_group_addresses_or_an_r6_above_1_fails_with_no_change() {
@@ -102,7 +102,7 @@ fn an_address_outside_the_group_addresses_or_an_r6_above_1_fails_with_no_change(
 
 /// - [OFW-4.93 lv1 a:0x2433A4-0x2433EC] stores in the first free slot.
 /// - [OFW-4.93 lv1 a:0x2433D0-0x2433D8] fails for a full list.
-/// - [OFW-4.93 lv1 a:0x243380-0x24338C] takes the broadcast address first.
+/// - [OFW-4.93 lv1 a:0x243380-0x24338C] accepts a broadcast before the slot search.
 #[test]
 fn the_list_takes_32_addresses_in_slot_order_and_never_the_broadcast_address() {
     let mut hv = opened();
@@ -140,7 +140,7 @@ fn a_removal_frees_one_slot_and_an_address_held_after_it_is_a_duplicate() {
 }
 
 /// - [OFW-4.93 lv1 a:0x242E84-0x242EAC] frees the slots and clears the mark.
-/// - [OFW-4.93 lv1 a:0x243028-0x243038] fails before the address checks.
+/// - [OFW-4.93 lv1 a:0x243028-0x243038] fails a marked list before the address checks.
 #[test]
 fn a_marked_list_refuses_each_removal_until_an_r6_of_1_empties_it() {
     let mut hv = opened();

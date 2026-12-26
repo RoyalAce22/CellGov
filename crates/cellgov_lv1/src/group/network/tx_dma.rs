@@ -2,9 +2,6 @@
 //! starts and stops the network device's transmit DMA, and queues one
 //! start while that DMA runs.
 //!
-//! The handlers answer the calls for the network device; see
-//! [`cellgov_ps3_abi::lv1::network`].
-//!
 //! No source gives what the device does with a transmit descriptor while
 //! it has no link. In the model, a started transmit DMA sends no frame,
 //! writes no descriptor, raises no interrupt and runs until lv1 stops it.
@@ -86,8 +83,9 @@ pub(super) const STOP_DEVICE_NOT_OPEN: UnmodelledError = UnmodelledError::new(
 /// Hypercall 187 starts the transmit DMA of device r4 on bus r3 at the descriptor at bus address
 /// r5.
 ///
-/// lv1 gives the device only the low word of r5. A torn-down network device gets
+/// lv1 gives the device only the low word of r5. A call for a torn-down network device gets
 /// [`NETWORK_DMA_WRONG_STATE_R3`](cellgov_ps3_abi::lv1::network::NETWORK_DMA_WRONG_STATE_R3).
+/// An r6 other than 0 gets [`NETWORK_DMA_START_R6_R3`].
 ///
 /// While the transmit DMA runs, lv1 does not check the descriptor, and the model refuses none:
 /// - a start with no start queued gets 0, and lv1 queues all 64 bits of r5. An r5 of 0 leaves the
@@ -140,7 +138,7 @@ pub(crate) fn start_tx_dma(
 /// Hypercall 188 stops the transmit DMA of device r4 on bus r3.
 ///
 /// A stop gets 0, whether or not the transmit DMA runs. A stop of a running DMA keeps a queued
-/// start, and a stop with no running DMA drops it. A torn-down network device gets
+/// start, and a stop with no running DMA drops it. A call for a torn-down network device gets
 /// [`NETWORK_DMA_WRONG_STATE_R3`](cellgov_ps3_abi::lv1::network::NETWORK_DMA_WRONG_STATE_R3).
 /// The model refuses these calls:
 /// - a call at an unknown firmware;

@@ -69,7 +69,7 @@ fn answered(r3: u64, outputs: [u64; 2]) -> HypercallDisposition {
 /// - Requests 9 to 11: [OFW-4.93 lv1 a:0x24B7A4-0x24B7B0],
 ///   [OFW-4.93 lv1 a:0x24BD30-0x24BD3C] and
 ///   [OFW-4.93 lv1 a:0x2484B0-0x2484BC].
-/// - The codes with bit 0 set: [OFW-4.93 lv1 a:0x245000-0x245048] and
+/// - The codes with the top bit set: [OFW-4.93 lv1 a:0x245000-0x245048] and
 ///   [OFW-4.93 lv1 a:0x245084-0x245094].
 #[test]
 fn each_request_gets_the_answer_of_a_console_with_no_link_and_no_wireless_adapter() {

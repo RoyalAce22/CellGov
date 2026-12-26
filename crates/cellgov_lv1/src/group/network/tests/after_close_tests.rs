@@ -86,14 +86,15 @@ fn opened_and_closed() -> Hypervisor {
 
 #[test]
 fn after_a_close_each_network_call_gets_wrong_state_with_r4_to_r10_cleared_and_no_change() {
-    // The state word check comes before r6 of 185
-    // [OFW-4.93 lv1 a:0x307324-0x307330], before r6 of 186
-    // [OFW-4.93 lv1 a:0x3077C8-0x3077D4], before r6 of 187
-    // [OFW-4.93 lv1 a:0x307584-0x307590], before r6 of 189
-    // [OFW-4.93 lv1 a:0x3088BC-0x3088C4], before r6, the address and the
-    // indicator check of 191 [OFW-4.93 lv1 a:0x3082F4-0x308308], before r6
-    // of 193 [OFW-4.93 lv1 a:0x3080C8-0x3080DC], and before the request
-    // code of `net_control` [OFW-4.93 lv1 a:0x307E2C-0x307E40].
+    // The state word check comes before these checks:
+    // - r6 of 185 [OFW-4.93 lv1 a:0x307324-0x307330];
+    // - r6 of 186 [OFW-4.93 lv1 a:0x3077C8-0x3077D4];
+    // - r6 of 187 [OFW-4.93 lv1 a:0x307584-0x307590];
+    // - r6 of 189 [OFW-4.93 lv1 a:0x3088BC-0x3088C4];
+    // - r6, the address and the indicator of 191
+    //   [OFW-4.93 lv1 a:0x3082F4-0x308308];
+    // - r6 of 193 [OFW-4.93 lv1 a:0x3080C8-0x3080DC];
+    // - the request code of `net_control` [OFW-4.93 lv1 a:0x307E2C-0x307E40].
     let mut hv = opened_and_closed();
     let closed = hv.clone();
     let calls: [(u64, &[u64]); 20] = [

@@ -172,7 +172,7 @@ pub(crate) fn net_control(
         }
         NET_CONTROL_GET_CHANNELS => match net_control_channels(identity.channel_words, flags) {
             ChannelAnswer::Words(words) if privileged => success(words),
-            // The partition gets the high 16 bits of the first word
+            // A partition without the privilege gets the high 16 bits of the first word
             // [OFW-4.93 lv1 a:0x244BCC-0x244BE0].
             ChannelAnswer::Words([first, _]) => success([first & (0xFFFF << 48), 0]),
             ChannelAnswer::Failed(r3) => lv1_answer(r3),

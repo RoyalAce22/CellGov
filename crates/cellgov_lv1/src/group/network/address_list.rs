@@ -36,7 +36,6 @@ impl<const N: usize> AddressList<N> {
         self.matches_all
     }
 
-    /// Applies `change` to the list.
     pub(super) fn apply(&mut self, change: AddressListChange) {
         match change {
             AddressListChange::Emptied { matches_all } => {

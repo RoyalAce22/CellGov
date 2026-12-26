@@ -1,4 +1,5 @@
-//! The facts of the network device hypercalls.
+//! The status indicator, the interrupt ports, the interrupt mask and
+//! `net_control` of the network device.
 //!
 //! Facts: `topic:lv1.network`.
 
@@ -334,8 +335,7 @@ pub fn net_control_handler(firmware: &str) -> Option<&'static NetControlHandler>
 ///
 /// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis. The capture reads 1 in the flag byte at +0 of
-/// the device's object, and 2 in the state word. lv1's init stores 1 in
-/// the flag byte.
+/// the device's object, and 2 in the state word.
 ///
 /// Facts: `topic:lv1.network.port_flags`,
 /// `topic:lv1.network.request_function`.
@@ -464,9 +464,8 @@ pub struct VlanFields {
 /// The fields that the reference console's lv1 holds after the boot to
 /// the XMB, as the capture [`NET_CONTROL_VLAN_FIELDS_CAPTURE`] reads them.
 ///
-/// lv1's init stores both fields from the boot parameters. With these
-/// fields, request 4 fails with [`NET_CONTROL_VLAN_NONE_R3`] for each
-/// selector.
+/// With these fields, request 4 fails with [`NET_CONTROL_VLAN_NONE_R3`]
+/// for each selector.
 ///
 /// Facts: `topic:lv1.network.port_flags`,
 /// `topic:lv1.network.request_4_the_vlan_id`.

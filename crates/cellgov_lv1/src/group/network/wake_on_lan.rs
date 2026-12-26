@@ -1,6 +1,8 @@
 //! This module answers `net_control` request 5, wake on LAN, and holds the two address lists that it changes.
 //!
-//! lv1 also writes the Ethernet controller's wake registers. They act only while the console is off, and no modelled call reads them, so the model drops those writes.
+//! lv1 also writes the Ethernet controller's wake registers
+//! [OFW-4.93 lv1 a:0x24459C-0x2445B0] [OFW-4.93 lv1 a:0x2446AC-0x2446C4].
+//! No modelled call reads them, so the model drops those writes.
 //!
 //! Facts: `topic:lv1.network.request_5_wake_on_lan`.
 

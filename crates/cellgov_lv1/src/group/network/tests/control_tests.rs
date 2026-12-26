@@ -147,7 +147,7 @@ fn each_failed_device_check_gets_its_marked_status_before_the_open_check() {
 
 /// - Request ranges: [OFW-4.93 lv1 a:0x307F40-0x307F48] and
 ///   [OFW-4.93 lv1 a:0x307F84-0x307F98].
-/// - No case: [OFW-4.93 lv1 a:0x244AF4-0x244B24].
+/// - A code with no switch case: [OFW-4.93 lv1 a:0x244AF4-0x244B24].
 #[test]
 fn a_code_that_no_request_takes_gets_its_status() {
     const RANGE: u64 = NET_CONTROL_REQUEST_RANGE_R3;

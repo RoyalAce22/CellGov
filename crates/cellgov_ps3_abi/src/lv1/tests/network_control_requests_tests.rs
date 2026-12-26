@@ -13,14 +13,11 @@ const WIRELESS: PortFlags = PortFlags {
     ..CONSOLE_PORT_FLAGS
 };
 
-/// - The requests: [OFW-4.93 lv1 a:0x244FC0] loads -3,
-///   [OFW-4.93 lv1 a:0x244BE8] loads -16, [OFW-4.93 lv1 a:0x244B24] loads
-///   -17 and [OFW-4.93 lv1 a:0x245014] loads -6.
-/// - The wake selectors: [OFW-4.93 lv1 a:0x244A7C] loads -2,
-///   [OFW-4.93 lv1 a:0x244954] loads -6, [OFW-4.93 lv1 a:0x244A38] loads -7
-///   and [OFW-4.93 lv1 a:0x2445BC] loads -10.
-///
-/// The handler keeps the low word [OFW-4.93 lv1 a:0x307F7C].
+/// - The requests: [OFW-4.93 lv1 a:0x244FC0] loads -3 and
+///   [OFW-4.93 lv1 a:0x244BE8] loads -16.
+/// - The wake selectors: [OFW-4.93 lv1 a:0x244954] loads -6,
+///   [OFW-4.93 lv1 a:0x244A38] loads -7 and
+///   [OFW-4.93 lv1 a:0x2445BC] loads -10.
 #[test]
 fn each_request_status_is_the_low_word_of_its_lv1_status() {
     let cases = [

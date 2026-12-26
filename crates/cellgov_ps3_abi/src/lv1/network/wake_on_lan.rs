@@ -50,11 +50,11 @@ pub enum WakeList {
     Multicast,
 }
 
-/// The addresses that [`WakeList::Unicast`] holds
+/// The number of addresses that [`WakeList::Unicast`] holds
 /// [OFW-4.93 lv1 a:0x244860-0x244868].
 pub const UNICAST_WAKE_ADDRESSES: usize = 16;
 
-/// The addresses that [`WakeList::Multicast`] holds
+/// The number of addresses that [`WakeList::Multicast`] holds
 /// [OFW-4.93 lv1 a:0x2448F4-0x2448FC].
 pub const MULTICAST_WAKE_ADDRESSES: usize = 4;
 
@@ -75,8 +75,10 @@ pub const fn wake_selector(selector: u64) -> Option<WakeSelector> {
 }
 
 /// The selectors that request [`NET_CONTROL_WAKE_ON_LAN`] passes for a
-/// partition without the privilege: 1, 6 and 7, one bit each from the low
-/// bit [OFW-4.93 lv1 a:0x244F54-0x244F70].
+/// partition without the privilege: 1, 6 and 7
+/// [OFW-4.93 lv1 a:0x244F54-0x244F70].
+///
+/// Bit `n` of the value, counted from the low bit, stands for selector `n`.
 pub const WAKE_SELECTORS_WITHOUT_PRIVILEGE: u64 = 0xC2;
 
 /// Whether the list `list` takes the address `address`.

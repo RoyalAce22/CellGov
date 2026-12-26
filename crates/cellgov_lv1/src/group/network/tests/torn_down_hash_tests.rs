@@ -40,8 +40,8 @@ fn the_state_word_adds_its_own_term_and_a_set_up_removes_it() {
 
 #[test]
 fn each_later_surface_is_newer_than_the_surface_before_it() {
-    // Each later stamp is pending until the scheme's tag moves, and then a
-    // version after the one that first covered the earlier surface.
+    // A later surface has a pending stamp until the scheme's tag moves. Its
+    // version is then newer than the version of the earlier surface.
     let stamp_of = |source: u8| {
         let surfaces: Vec<_> = GROUP
             .hashed_surfaces

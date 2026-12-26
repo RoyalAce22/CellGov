@@ -36,6 +36,7 @@ fn set_from(r: &HypercallRequest, real_mode_size: fn(&str) -> Option<u64>) -> Hy
         r,
         Some("4.93"),
         &devices,
+        &MemoryState::default(),
         &NetworkState::default(),
         real_mode_size,
     )
@@ -51,7 +52,13 @@ fn a_real_mode_indicator_is_set_with_the_repository_real_mode_size() {
     let mut devices = DeviceBusState::default();
     devices.apply(DeviceBusChange::Opened(NETWORK_DEVICE));
     assert_eq!(
-        set_status_indicator(&request(), Some("4.93"), &devices, &NetworkState::default()),
+        set_status_indicator(
+            &request(),
+            Some("4.93"),
+            &devices,
+            &MemoryState::default(),
+            &NetworkState::default()
+        ),
         set
     );
 }

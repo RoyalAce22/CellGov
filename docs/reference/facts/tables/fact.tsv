@@ -3280,6 +3280,7 @@ lv1.network.indicator_address.2	4.93	lv1	0x30845c-0x30846c	disasm	current	none	T
 lv1.network.indicator_address.3	4.93	lv1	0x359920	disasm	current	none	The TOC slot at r2 - 1816 holds the same class as the slot that `configure_irq_state_bitmap` checks.
 lv1.network.indicator_address.4	4.93	lv1	0x308470-0x308478	disasm	current	none	The handler checks that the region holds a page object at +176.
 lv1.network.indicator_address.5	4.93	lv1	0x30847c-0x308498	disasm	current	none	The handler takes the real address from the page object's page array.
+lv1.network.indicator_address.6	4.93	lv1	0x358098	disasm	current	none	The TOC slot at r2 - 8096, whose class the constructor of an `allocate_memory` region stores, holds the class that the slot at r2 - 1816 holds.
 lv1.network.multicast_add_function.all_addresses	4.93	lv1	0x243284-0x2432a8	disasm	current	none	For a third input of 1, the add function stores 1 in the byte at +284 and 0 in the 32 doublewords at +8 of the 288-byte object.
 lv1.network.multicast_add_function.all_addresses_status	4.93	lv1	0x243284-0x24334c	disasm	current	none	For a third input of 1, the add function returns 0 and does not use its second input.
 lv1.network.multicast_add_function.broadcast	4.93	lv1	0x243380-0x24338c	disasm	current	none	For the broadcast address, the add function returns 0 and stores nothing.
@@ -3431,6 +3432,8 @@ lv1.network.registration.2	4.93	lv1	0x3084e0-0x3084fc	disasm	current	none	A call
 lv1.network.registration.3	4.93	lv1	0x308570-0x308574	disasm	current	none	The call adds 1 to the region's count at +192.
 lv1.network.registration.4	4.93	lv1	0x308588	disasm	current	none	The call returns 0.
 lv1.network.registration.5	4.93	lv1	0x3084e0-0x3084fc	disasm	current	none	The handler writes no byte at the indicator.
+lv1.network.registration.6	4.93	lv1	0x2deb0c	disasm	current	none	The constructor of an `allocate_memory` region stores 0 in the region's count at +192.
+lv1.network.registration.7	4.93	lv1	0x2de4e0-0x2de4ec	disasm	current	none	The worker of `release_memory` does not release a region whose count at +192 is above 0, and returns `LV1_BUSY` with r3 marked.
 lv1.network.request_1_the_mac_address.1	4.93	lv1	0x244a84	disasm	current	none	The switch sends request `NET_CONTROL_GET_MAC_ADDRESS` to its case.
 lv1.network.request_1_the_mac_address.2	4.93	lv1	0x244f9c-0x244fa4	disasm	current	none	The case puts the doubleword at +16 of the device's object in the first output.
 lv1.network.request_1_the_mac_address.3	4.93	lv1	0x244fa0	disasm	current	none	The case leaves 0 in the second output and returns 0.

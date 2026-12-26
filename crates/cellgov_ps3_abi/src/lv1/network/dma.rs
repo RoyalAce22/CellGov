@@ -14,9 +14,9 @@ use crate::lv1::status::{zero_extended, LV1_BUSY, LV1_WRONG_STATE};
 /// check starts its DMA at the low word of r5, and checks no bit of r5.
 /// A stop call reads no input after r4.
 ///
-/// lv1 keeps one more start for the transmit DMA. While the transmit DMA
-/// runs, one `net_start_tx_dma` call gets 0, and lv1 queues its r5. An r5
-/// of 0 leaves the queue empty.
+/// lv1 queues at most one start of the transmit DMA. While the transmit
+/// DMA runs and the queue is empty, a `net_start_tx_dma` call gets 0, and
+/// lv1 queues its r5. An r5 of 0 leaves the queue empty.
 ///
 /// Facts: `hcall:net_start_tx_dma`, `hcall:net_stop_tx_dma`,
 /// `hcall:net_start_rx_dma`, `hcall:net_stop_rx_dma`.

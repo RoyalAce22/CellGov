@@ -22,8 +22,6 @@ fn the_selectors_1_to_8_have_a_case_and_no_other_selector_has_one() {
     }
 }
 
-/// - Unicast: [OFW-4.93 lv1 a:0x244820-0x244850].
-/// - Multicast: [OFW-4.93 lv1 a:0x2448B4-0x2448E4].
 #[test]
 fn each_list_takes_only_a_48_bit_address_of_its_kind() {
     // The address, then whether the unicast and the multicast list take it.
