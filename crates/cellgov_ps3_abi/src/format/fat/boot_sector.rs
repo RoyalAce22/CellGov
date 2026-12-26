@@ -1,6 +1,8 @@
-//! The boot sector of a FAT16 volume.
+//! The boot sector of a FAT12 or FAT16 volume.
 //!
 //! Facts: `topic:lv2.fat.format`, `topic:lv2.fat.mount`.
+
+use super::table::FatType;
 
 /// The bytes of one sector.
 pub const SECTOR_BYTES: usize = 512;
@@ -13,13 +15,6 @@ pub const FAT_COUNT: u8 = 2;
 
 /// The entries of the root directory.
 pub const ROOT_ENTRIES: u16 = 512;
-
-/// The largest number of clusters of a FAT16 volume.
-pub const FAT16_MAX_CLUSTERS: u32 = 0xFFF4;
-
-/// The bytes that start each FAT, in the place of the entries of the
-/// clusters 0 and 1.
-pub const FAT16_FIRST_BYTES: [u8; 4] = [0xF8, 0xFF, 0xFF, 0xFF];
 
 /// The jump instruction at byte 0.
 const JUMP: [u8; 3] = [0xE9, 0x00, 0x00];
@@ -36,12 +31,14 @@ const SIGNATURE: [u8; 2] = [0x55, 0xAA];
 /// The fields of a boot sector that depend on the size of the volume.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BootSector {
+    /// The type that the text at byte 54 names.
+    pub fat_type: FatType,
     /// The sectors of one cluster.
     pub sectors_per_cluster: u8,
     /// The sectors of one FAT.
     pub sectors_per_fat: u16,
     /// The sectors of the volume. A number of at most 0xFFFF goes to the
-    /// 16-bit field at byte 19, and a larger one to the 32-bit field at
+    /// 16-bit field at byte 19. A larger number goes to the 32-bit field at
     /// byte 32. The other field is 0.
     pub total_sectors: u32,
 }
@@ -68,7 +65,7 @@ impl BootSector {
         put(32, &long_total.to_le_bytes());
         put(38, &[EXTENDED_SIGNATURE]);
         put(43, b"NO NAME    ");
-        put(54, b"FAT16   ");
+        put(54, self.fat_type.text());
         put(510, &SIGNATURE);
         sector
     }

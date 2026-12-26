@@ -12,7 +12,8 @@ const EXIT_KERNEL_OMITTED: i32 = crate::cli::exit_codes::command_specific(42);
 
 #[cfg(feature = "decrypt")]
 use cellgov_install::firmware_install::{
-    FirmwareInstallError, KernelCompletionOutcome, ManifestOmission, PackageSummary, SelfCompletion,
+    FirmwareInstallError, FirmwareInstallOutcome, KernelCompletionOutcome, ManifestOmission,
+    PackageSummary, SelfCompletion,
 };
 #[cfg(feature = "decrypt")]
 use cellgov_install::progress::FIRMWARE_TASK;
@@ -118,10 +119,64 @@ pub(crate) fn install(
             println!("  {}", package_summary_line(p));
         }
     }
+    report_packages(&outcome);
     report_omissions(&outcome.omissions);
     report_core_os(&outcome.core_os);
     super::report_rename_retries(outcome.rename_retries);
     Ok(CommandExitCode::SUCCESS)
+}
+
+/// Reports what the install did with each package beside those of
+/// `dev_flash/` and CoreOS, and an old tree that is still on the host.
+#[cfg(feature = "decrypt")]
+pub(super) fn report_packages(outcome: &FirmwareInstallOutcome) {
+    for line in package_lines(
+        outcome.dev_flash3_files,
+        &outcome.unknown_packages,
+        &outcome.not_installed,
+    ) {
+        print_report_line(line);
+    }
+    if let Some(tree) = &outcome.old_tree_left {
+        eprintln!(
+            "  the replaced tree {} is not fully removed: {}; the next install with --force or \
+             uninstall of {} removes it",
+            tree.path.display(),
+            tree.reason,
+            outcome.version,
+        );
+    }
+}
+
+/// The report lines of [`report_packages`] for the packages. The caller
+/// prints an `Ok` line to stdout and an `Err` line to stderr.
+///
+/// Each package that the installer does not know has a line of its own,
+/// because it can hold files that the installed tree does not have.
+#[cfg(feature = "decrypt")]
+fn package_lines(
+    dev_flash3_files: Option<usize>,
+    unknown: &[String],
+    not_installed: &[String],
+) -> Vec<Result<String, String>> {
+    let mut lines = vec![match dev_flash3_files {
+        Some(files) => Ok(format!("  dev_flash3: {}", plural(files, "file", "files"))),
+        None => {
+            Err("  dev_flash3 not installed: the PUP carries no dev_flash3_* package".to_string())
+        }
+    }];
+    lines.extend((unknown.iter()).map(|name| {
+        Err(format!(
+            "  {name} not installed: the installer does not know this package"
+        ))
+    }));
+    if !not_installed.is_empty() {
+        lines.push(Ok(format!(
+            "  not installed, no files for the store: {}",
+            not_installed.join(", ")
+        )));
+    }
+    lines
 }
 
 /// Returns `EXIT_KERNEL_OMITTED` when this pass omits the kernel, even if an

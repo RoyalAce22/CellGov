@@ -176,6 +176,7 @@ fn report_shipped_firmware(shipped: Option<&ShippedFirmware>, declined: bool) {
                 fw.manifest_entries,
                 fw.record_path.display(),
             );
+            super::firmware::report_packages(fw);
             super::firmware::report_omissions(&fw.omissions);
             super::firmware::report_core_os(&fw.core_os);
             super::report_rename_retries(fw.rename_retries);

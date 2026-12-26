@@ -15,12 +15,6 @@ pub const ATTRIBUTE_DIRECTORY: u8 = 0x10;
 /// bit 0x01 nor bit 0x02, its mode has the read bit of each class of user.
 pub const ATTRIBUTE_SYSTEM: u8 = 0x04;
 
-/// The number of the first cluster of a volume.
-pub const FIRST_CLUSTER: u16 = 2;
-
-/// The table entry of the last cluster of a chain on a FAT16 volume.
-pub const CHAIN_END: u16 = 0xFFFF;
-
 /// The attribute that marks a part of a long name.
 const ATTRIBUTE_LONG_NAME: u8 = 0x0F;
 

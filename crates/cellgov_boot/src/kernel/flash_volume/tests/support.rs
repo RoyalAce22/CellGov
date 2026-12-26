@@ -3,13 +3,16 @@
 use std::path::Path;
 
 use cellgov_lv1::SectorSource;
-use cellgov_testkit::fat16::Fat16Reader;
+use cellgov_testkit::fat::FatReader;
 use cellgov_testkit::scratch::{scratch_labeled, ScratchDir};
 
 use super::FlashVolume;
 
 /// The sectors of region 2 of the flash device.
 pub const REGION: u64 = 409_088;
+
+/// The sectors of region 4 of the flash device.
+pub const REGION_4: u64 = 0x400;
 
 /// Puts the file `path` with `bytes` below `root`, or a directory with no
 /// names when `path` ends with `/`.
@@ -44,7 +47,10 @@ pub fn sectors(volume: &FlashVolume, start: u64, count: usize) -> Vec<u8> {
     bytes
 }
 
-/// `volume`, mounted by a reader that is independent of the generator.
-pub fn mount(volume: &FlashVolume) -> Fat16Reader<'_> {
-    Fat16Reader::mount(REGION, |start, bytes| volume.read(start, bytes).unwrap())
+/// `volume` of a region of `region_sectors` sectors, mounted by a reader that
+/// is independent of the generator.
+pub fn mount(volume: &FlashVolume, region_sectors: u64) -> FatReader<'_> {
+    FatReader::mount(region_sectors, |start, bytes| {
+        volume.read(start, bytes).unwrap();
+    })
 }

@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use super::*;
 use crate::manifest::sha256_of;
 use crate::scratch_dir::scratch;
+use crate::store::staging::remove_record;
 
 fn digest(byte: u8) -> manifest::Sha256 {
     manifest::Sha256(sha256_of(&[byte]))
@@ -58,6 +59,7 @@ fn staged_over_an_installed_version(root: &Path) -> (PathBuf, Staged) {
             manifest_entries: 0,
             omissions: Vec::new(),
             files: 1,
+            dev_flash3_files: None,
             packages: Vec::new(),
             replaced: true,
         },
@@ -65,40 +67,44 @@ fn staged_over_an_installed_version(root: &Path) -> (PathBuf, Staged) {
 }
 
 #[test]
-fn a_replace_whose_rename_fails_leaves_no_record_over_the_cleared_tree() {
+fn a_replace_whose_rename_fails_puts_the_old_tree_and_its_record_back() {
     let dir = scratch();
-    let (staging, staged) = staged_over_an_installed_version(&dir);
+    let (staging, mut staged) = staged_over_an_installed_version(&dir);
+    let old = std::fs::read(&staged.record_path).unwrap();
+    staged.record.source.sha256 = digest(2);
     std::fs::remove_dir_all(&staging).unwrap();
 
     assert!(matches!(
         commit(&staging, &staged, &()),
         Err(FirmwareInstallError::CommitFailed { .. })
     ));
+    let stale = staged.entry_dir.join(FLASH_MOUNT).join("stale.sprx");
+    assert_eq!(std::fs::read(stale).unwrap(), b"old");
+    assert_eq!(std::fs::read(&staged.record_path).unwrap(), old);
+}
+
+#[test]
+fn a_record_that_the_host_does_not_write_leaves_both_trees_and_names_the_retry() {
+    let dir = scratch();
+    let (staging, staged) = staged_over_an_installed_version(&dir);
+    // A directory at the path of the partial record refuses the write.
+    let name = staged.record_path.file_name().unwrap().to_str().unwrap();
+    let part = staged.record_path.with_file_name(format!(".{name}.part"));
+    std::fs::create_dir(part).unwrap();
+
+    let error = commit(&staging, &staged, &()).unwrap_err();
     assert!(
-        !staged.record_path.exists(),
-        "the record outlived the tree it names"
+        matches!(&error, FirmwareInstallError::RecordNotWritten { path, entry_dir, .. }
+            if *path == staged.record_path && *entry_dir == staged.entry_dir),
+        "{error}"
     );
-    assert!(
-        !staged
-            .entry_dir
-            .join(FLASH_MOUNT)
-            .join("stale.sprx")
-            .exists(),
-        "the replaced tree was cleared, so the record could not have stayed valid"
-    );
-    // The residue is what the gate meets on the retry: a fault at the
-    // rename leaves the entry cleared, so the retry needs no --force.
-    assert!(
-        !check_entry(
-            &staged.record_path,
-            &staged.entry_dir,
-            "4.91",
-            digest(1),
-            false
-        )
-        .expect("a cleared entry directory reads as free"),
-        "a cleared entry is not a replacement"
-    );
+    assert!(error.to_string().contains("--force"), "{error}");
+    assert!(!staged.record_path.exists());
+    let new = staged.entry_dir.join(FLASH_MOUNT).join(MANIFEST_FILE);
+    assert_eq!(std::fs::read(new).unwrap(), b"staged");
+    let tombstone = staged.entry_dir.with_file_name(".uninstalling-4.91");
+    let old = tombstone.join(FLASH_MOUNT).join("stale.sprx");
+    assert_eq!(std::fs::read(old).unwrap(), b"old");
 }
 
 #[test]
@@ -131,6 +137,7 @@ fn a_first_install_commits_with_no_record_to_drop() {
         manifest_entries: 0,
         omissions: Vec::new(),
         files: 0,
+        dev_flash3_files: None,
         packages: Vec::new(),
         replaced: false,
     };

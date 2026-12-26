@@ -137,6 +137,9 @@ pub(crate) struct RepositoryCensusArgs {
     /// Serve an empty volume to the kernel for `/dev_flash2`. CellGov declares its layout. Without it, the boot stops at the first read of `/dev_flash2`.
     #[arg(long, requires = "dev_flash")]
     pub empty_dev_flash2: bool,
+    /// Serve the files of the `dev_flash3` tree beside the `--dev-flash` tree to the kernel. Without it, the boot stops at the first read of `/dev_flash3`.
+    #[arg(long, requires = "dev_flash")]
+    pub dev_flash3: bool,
     /// Write the repository read table to this directory.
     #[arg(long, value_name = "DIR", default_value = "docs/reference/lv1")]
     pub output_dir: PathBuf,

@@ -50,6 +50,13 @@ fn dev_flash2(source: Arc<dyn SectorSource>) -> KernelServices {
     }
 }
 
+fn dev_flash3(source: Arc<dyn SectorSource>) -> KernelServices {
+    KernelServices {
+        dev_flash3: Some(source),
+        ..KernelServices::default()
+    }
+}
+
 #[test]
 fn a_run_names_the_region_of_a_storage_read_only_when_no_source_serves_it() {
     let device = 4;
@@ -97,6 +104,18 @@ fn a_run_names_the_region_of_a_storage_read_only_when_no_source_serves_it() {
             3,
             dev_flash2(volume.clone()),
             Some((3, volume.identity())),
+            None,
+        ),
+        (
+            4,
+            dev_flash2(volume.clone()),
+            Some((3, volume.identity())),
+            no_source(4),
+        ),
+        (
+            4,
+            dev_flash3(sector.clone()),
+            Some((4, sector.identity())),
             None,
         ),
     ];

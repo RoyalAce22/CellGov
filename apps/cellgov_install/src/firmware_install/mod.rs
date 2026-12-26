@@ -6,7 +6,9 @@ mod core_os;
 mod error;
 mod install;
 mod manifest_build;
+mod packages;
 mod prune;
+mod set_aside;
 mod version_txt;
 
 pub use complete::{KernelCompletionOutcome, SelfCompletion};
@@ -14,6 +16,7 @@ pub use core_os::CoreOsOmission;
 pub use error::{FirmwareInstallError, PackageFailure};
 pub use install::{installed_record, FirmwareInstallOutcome, PackageSummary};
 pub use manifest_build::ManifestOmission;
+pub use set_aside::OldTreeLeft;
 
 #[cfg(feature = "decrypt")]
 pub use complete::complete_kernel;

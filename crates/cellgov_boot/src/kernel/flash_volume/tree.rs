@@ -2,8 +2,6 @@
 
 use std::path::{Path, PathBuf};
 
-use cellgov_install::manifest::MANIFEST_FILE;
-
 use super::FlashVolumeError;
 
 /// One name of a directory.
@@ -41,7 +39,15 @@ pub(super) fn host_path(root: &Path, path: &str) -> PathBuf {
     host
 }
 
-/// The names below `root`, without CellGov's own manifest at the root.
+/// Whether `nodes` or a directory below them holds a file.
+pub(super) fn holds_file(nodes: &[Node]) -> bool {
+    nodes.iter().any(|node| match &node.kind {
+        NodeKind::File(_) => true,
+        NodeKind::Directory(nodes) => holds_file(nodes),
+    })
+}
+
+/// The names below `root`.
 ///
 /// # Errors
 ///
@@ -50,9 +56,7 @@ pub(super) fn host_path(root: &Path, path: &str) -> PathBuf {
 /// - an entry is a link or another special file;
 /// - a name is not Unicode.
 pub(super) fn walk(root: &Path) -> Result<Vec<Node>, FlashVolumeError> {
-    let mut nodes = directory(root, "")?;
-    nodes.retain(|node| node.name != MANIFEST_FILE);
-    Ok(nodes)
+    directory(root, "")
 }
 
 fn directory(host: &Path, path: &str) -> Result<Vec<Node>, FlashVolumeError> {

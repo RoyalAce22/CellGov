@@ -1,15 +1,26 @@
-//! Why CellGov made no `/dev_flash` volume from a tree.
+//! Why CellGov made no volume of the flash device from a tree.
 
 use std::path::PathBuf;
 
 use cellgov_lv1::SectorSourceError;
 
-/// Why a tree gives no `/dev_flash` volume.
+/// Why a tree gives no volume of the flash device.
 ///
 /// A `path` that is a [`String`] is a path inside the tree, with `/` between
 /// its names.
 #[derive(Debug, thiserror::Error)]
 pub enum FlashVolumeError {
+    /// The installed firmware has no file for `/dev_flash3`. An empty volume
+    /// is not the console's, so CellGov makes none.
+    #[error(
+        "no file of /dev_flash3 at {}; install the firmware again with `cellgov firmware install \
+         <PS3UPDAT.PUP> --force`, which reports whether the PUP carries a dev_flash3_* package",
+        tree.display()
+    )]
+    NoDevFlash3 {
+        /// The host path of the tree.
+        tree: PathBuf,
+    },
     /// The host did not list a directory of the tree.
     #[error("list {}: {source}", path.display())]
     List {

@@ -60,6 +60,7 @@ fn staged_at(root: &Path, version: &str) -> (PathBuf, Staged) {
             manifest_entries: 0,
             omissions: Vec::new(),
             files: 1,
+            dev_flash3_files: None,
             packages: Vec::new(),
             replaced: false,
         },
@@ -81,13 +82,6 @@ fn pup_with(entries: Vec<pup::PupFileEntry>) -> pup::Pup {
         image_version: 0,
         entries,
         hashes: Vec::new(),
-    }
-}
-
-fn outer_entry(name: &str) -> tar::TarEntry {
-    tar::TarEntry {
-        name: name.to_string(),
-        data: Vec::new(),
     }
 }
 
@@ -123,32 +117,6 @@ fn an_update_files_extent_past_the_file_is_not_reported_as_an_absent_entry() {
         panic!("expected UpdateFilesOutOfBounds, got {err}");
     };
     assert_eq!((*offset, *length, *file_len), (8, 32, 16));
-}
-
-#[test]
-fn the_dev_flash3_package_is_not_a_payload_package() {
-    let outer = vec![
-        outer_entry("dev_flash_000.tar"),
-        outer_entry("dev_flash3_000.tar"),
-        outer_entry("dev_flash_001.tar"),
-    ];
-    let picked = dev_flash_packages(&outer).expect("two payload packages");
-    assert_eq!(
-        picked.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
-        ["dev_flash_000.tar", "dev_flash_001.tar"]
-    );
-}
-
-#[test]
-fn an_outer_tar_with_no_payload_package_is_refused_before_anything_is_staged() {
-    let outer = vec![
-        outer_entry("dev_flash3_000.tar"),
-        outer_entry("spkg_hdr.tar"),
-    ];
-    assert!(matches!(
-        dev_flash_packages(&outer),
-        Err(FirmwareInstallError::NoDevFlashPackages)
-    ));
 }
 
 #[test]
@@ -370,7 +338,7 @@ fn a_commit_that_cannot_rename_names_both_paths_and_the_retry() {
 }
 
 #[test]
-fn committing_over_an_installed_version_clears_it_first() {
+fn committing_over_an_installed_version_removes_it() {
     let dir = scratch();
     let (staging, staged) = staged_at(&dir, "4.91");
     std::fs::create_dir_all(staged.entry_dir.join(FLASH_MOUNT)).unwrap();
@@ -392,11 +360,7 @@ fn committing_over_an_installed_version_clears_it_first() {
     );
     assert_eq!(
         reporter.phases(),
-        codes(&[
-            FirmwarePhase::Committing,
-            FirmwarePhase::Clearing,
-            FirmwarePhase::Committing,
-        ])
+        codes(&[FirmwarePhase::Committing, FirmwarePhase::Clearing])
     );
 }
 
@@ -404,6 +368,7 @@ fn committing_over_an_installed_version_clears_it_first() {
 fn a_partial_extraction_is_refused_rather_than_committed() {
     let tally = ExtractTally {
         files: 12,
+        dev_flash3_files: None,
         packages: vec![PackageSummary {
             package: "dev_flash_000.tar".to_string(),
             written: 12,
@@ -440,6 +405,7 @@ fn a_partial_extraction_is_refused_rather_than_committed() {
 fn a_lost_entry_write_fails_the_install_even_when_every_package_opened() {
     let tally = ExtractTally {
         files: 5,
+        dev_flash3_files: None,
         packages: vec![PackageSummary {
             package: "dev_flash_000.tar".to_string(),
             written: 5,
@@ -483,6 +449,7 @@ fn an_extraction_that_wrote_nothing_is_refused() {
 fn a_complete_extraction_passes_through_unchanged() {
     let tally = ExtractTally {
         files: 3,
+        dev_flash3_files: None,
         packages: vec![PackageSummary {
             package: "dev_flash_000.tar".to_string(),
             written: 3,

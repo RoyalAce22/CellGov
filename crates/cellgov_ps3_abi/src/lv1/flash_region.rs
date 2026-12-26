@@ -5,7 +5,7 @@
 //! size.
 //!
 //! Facts: `lv2.fat.mount.flash_device_digit`, `lv2.fat.mount.flash_device_id`,
-//! `lv2.fat.mount.flash2_device`.
+//! `lv2.fat.mount.flash2_device`, `lv2.fat.mount.flash3_device`.
 
 /// The region of the flash device that the shell mounts as `/dev_flash2`.
 ///
@@ -19,6 +19,13 @@ pub const DEV_FLASH2_REGION: u64 = 3;
 
 /// The sectors of [`DEV_FLASH2_REGION`] at firmware 4.93.
 pub const DEV_FLASH2_REGION_SECTORS: u64 = 0x8000;
+
+/// The region of the flash device that the shell mounts as `/dev_flash3`,
+/// with the number 3 of the same device name.
+pub const DEV_FLASH3_REGION: u64 = 4;
+
+/// The sectors of [`DEV_FLASH3_REGION`] at firmware 4.93.
+pub const DEV_FLASH3_REGION_SECTORS: u64 = 0x400;
 
 #[cfg(test)]
 #[path = "tests/flash_region_tests.rs"]

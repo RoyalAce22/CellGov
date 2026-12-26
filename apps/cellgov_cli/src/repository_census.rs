@@ -16,6 +16,7 @@ use cellgov_install::manifest::Sha256;
 use cellgov_lv1::{HypercallRefusal, MissingSectors, RefusedSegment, SegmentRefusal};
 use cellgov_lv1_archive::{self as lv1_archive, RepositoryReadRow, REPOSITORY_READ};
 use cellgov_lv2_archive::{self as archive, ExtractionError};
+use cellgov_ps3_abi::format::dev_flash::DEV_FLASH3_MOUNT;
 use cellgov_ps3_abi::lv1::call as lv1_call;
 use cellgov_ps3_abi::lv1::spe::{LOGICAL_SPE_PRIV2_OFFSET, LOGICAL_SPE_PROBLEM_OFFSET};
 
@@ -39,6 +40,8 @@ enum RepositoryCensusError {
     Boot(#[from] KernelRunError),
     #[error("/dev_flash volume: {0}")]
     DevFlash(#[from] FlashVolumeError),
+    #[error("/dev_flash3 volume: {0}")]
+    DevFlash3(#[source] FlashVolumeError),
     #[error(transparent)]
     DevFlashManifest(#[from] FirmwareVerifyError),
     #[error("--dev-flash holds firmware {version} of PUP {found}, and --pup-sha256 is {expected}")]
@@ -497,13 +500,7 @@ fn emit(
         check_dev_flash_pup(tree, &args.pup_sha256)?;
     }
     check_committed_kernel(&args.pup_sha256, elf)?;
-    let mut services = KernelServices::default();
-    if let Some(tree) = &args.dev_flash {
-        services.dev_flash = Some(Arc::new(FlashVolume::of_tree(tree)?));
-    }
-    if args.empty_dev_flash2 {
-        services.dev_flash2 = Some(Arc::new(FlashVolume::empty_dev_flash2()));
-    }
+    let mut services = flash_volumes(args)?;
     let no_segments = match SelfSegmentService::new(&ProcessKeyVault) {
         Ok(service) => {
             services.segments = Some(Arc::new(service));
@@ -530,6 +527,34 @@ fn emit(
     write(&path, &text)?;
     guest_output?;
     Ok(boot)
+}
+
+/// The volumes of the flash device that `args` selects.
+///
+/// # Errors
+///
+/// - Returns [`RepositoryCensusError::DevFlash`] if the `--dev-flash` tree gives no volume.
+/// - Returns [`RepositoryCensusError::DevFlash3`] if the tree beside it gives no volume.
+fn flash_volumes(args: &RepositoryCensusArgs) -> Result<KernelServices, RepositoryCensusError> {
+    let mut services = KernelServices::default();
+    if let Some(tree) = &args.dev_flash {
+        services.dev_flash = Some(Arc::new(FlashVolume::of_tree(tree)?));
+        if args.dev_flash3 {
+            // One install writes both trees, so the PUP of the first is also that of the second.
+            let tree = match tree.file_name() {
+                Some(_) => tree.with_file_name(DEV_FLASH3_MOUNT),
+                // A path such as `.` ends with no name to replace.
+                None => tree.join("..").join(DEV_FLASH3_MOUNT),
+            };
+            let volume =
+                FlashVolume::of_dev_flash3_tree(&tree).map_err(RepositoryCensusError::DevFlash3)?;
+            services.dev_flash3 = Some(Arc::new(volume));
+        }
+    }
+    if args.empty_dev_flash2 {
+        services.dev_flash2 = Some(Arc::new(FlashVolume::empty_dev_flash2()));
+    }
+    Ok(services)
 }
 
 /// Writes the lines of [`emit`] for `boot` to `out`. `no_segments` says why the boot has no

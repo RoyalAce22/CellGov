@@ -12,6 +12,20 @@ pub const FLASH_MOUNTS: [&str; 3] = ["dev_flash", "dev_flash2", "dev_flash3"];
 /// directory name.
 pub const FLASH_MOUNT: &str = FLASH_MOUNTS[0];
 
+/// Flash 3, whose files come from a package of their own in an update, as a
+/// bare directory name.
+pub const DEV_FLASH3_MOUNT: &str = FLASH_MOUNTS[2];
+
+/// The start of the name of a package in a PUP's `update_files` TAR that
+/// holds files of [`FLASH_MOUNT`].
+pub const FLASH_PACKAGE_PREFIX: &str = "dev_flash_";
+
+/// The start of the name of a package in a PUP's `update_files` TAR that
+/// holds files of [`DEV_FLASH3_MOUNT`].
+///
+/// The number after it differs between firmware versions.
+pub const DEV_FLASH3_PACKAGE_PREFIX: &str = "dev_flash3_";
+
 /// The flash mounts that sit beside [`FLASH_MOUNT`].
 pub const SIBLING_FLASH_MOUNTS: [&str; 2] = [FLASH_MOUNTS[1], FLASH_MOUNTS[2]];
 

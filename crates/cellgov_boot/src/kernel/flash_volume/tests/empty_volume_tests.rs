@@ -1,9 +1,8 @@
 //! The empty `/dev_flash2` volume.
 
 use cellgov_lv1::{SectorSource, SectorSourceError};
-use cellgov_testkit::fat16::Fat16Reader;
 
-use super::support::sectors;
+use super::support::{mount, sectors};
 use super::FlashVolume;
 
 /// The sectors of region 3 of the flash device.
@@ -12,8 +11,8 @@ const REGION: u64 = 0x8000;
 #[test]
 fn an_independent_reader_mounts_the_dev_flash2_volume_and_finds_no_file() {
     let volume = FlashVolume::empty_dev_flash2();
-    let reader = Fat16Reader::mount(REGION, |start, bytes| volume.read(start, bytes).unwrap());
-    assert_eq!(reader.entries(), []);
+    let reader = mount(&volume, REGION);
+    assert_eq!((reader.entry_bits(), reader.entries()), (16, vec![]));
 }
 
 #[test]

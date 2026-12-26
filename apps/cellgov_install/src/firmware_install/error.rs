@@ -1,6 +1,6 @@
 //! The failure type for a firmware install.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use cellgov_ps3_abi::format::pup::ENTRY_ID_UPDATE_FILES;
 
@@ -9,7 +9,7 @@ use crate::sce::SceError;
 use crate::store::rename::RenameRefused;
 use crate::tar::{ExtractError, TarParseError};
 
-/// Why one dev_flash package produced no files.
+/// Why one package of a flash mount produced no files.
 #[derive(Debug, thiserror::Error)]
 pub enum PackageFailure {
     /// The SCE envelope did not open under any package keyset.
@@ -29,6 +29,16 @@ pub enum PackageFailure {
         /// Why the payload would not parse.
         #[source]
         source: TarParseError,
+    },
+    /// The package of one mount holds a file of another mount.
+    #[error("{package}: {file} is not a file of {mount}")]
+    ForeignFile {
+        /// Outer-TAR name of the package.
+        package: String,
+        /// The path of the file in the package.
+        file: String,
+        /// The mount of the package.
+        mount: &'static str,
     },
 }
 
@@ -222,10 +232,43 @@ pub enum FirmwareInstallError {
         /// The offending path.
         path: PathBuf,
     },
-    /// The commit rename failed, so the entry was never created.
+    /// The host did not move the installed tree out of the way. The old
+    /// tree and its record stay, unless this is the cause of a
+    /// [`Self::RestoreFailed`].
+    #[error(
+        "move the installed tree {} out of the way: {source}; close the programs that use it \
+         and retry",
+        entry_dir.display()
+    )]
+    ReplaceRefused {
+        /// The installed entry.
+        entry_dir: PathBuf,
+        /// The refusal and its attempt count.
+        #[source]
+        source: RenameRefused,
+    },
+    /// The install failed with `cause`, and the host then did not put the
+    /// old tree or its record back.
+    #[error(
+        "{cause}; the old installation is not back in place: {source}{}",
+        render_old_tree(tree.as_deref())
+    )]
+    RestoreFailed {
+        /// Where the old tree is now, or `None` if the old record named an
+        /// absent tree.
+        tree: Option<PathBuf>,
+        /// Why the host did not put the tree or the record back.
+        #[source]
+        source: std::io::Error,
+        /// The first failure.
+        cause: Box<FirmwareInstallError>,
+    },
+    /// The host did not move the staged tree to its entry. An old tree and
+    /// its record are where the install found them, unless this is the cause
+    /// of a [`Self::RestoreFailed`].
     #[error(
         "commit {} -> {}: {source}; the extracted tree is left at {} and the next install \
-         reuses or sweeps it, so retrying is safe",
+         sweeps it, so retrying is safe",
         staging_root.display(), entry_dir.display(), staging_root.display()
     )]
     CommitFailed {
@@ -236,6 +279,22 @@ pub enum FirmwareInstallError {
         /// The refusal and its attempt count.
         #[source]
         source: RenameRefused,
+    },
+    /// The new tree is at its entry, and the host did not write its record.
+    /// A replaced tree stays at its tombstone path.
+    #[error(
+        "write {}: {source}; the new tree is in place at {} with no record, so a retry needs \
+         --force",
+        path.display(), entry_dir.display()
+    )]
+    RecordNotWritten {
+        /// The record that is absent.
+        path: PathBuf,
+        /// The entry with the new tree.
+        entry_dir: PathBuf,
+        /// Why the host did not write the record.
+        #[source]
+        source: std::io::Error,
     },
     /// A store-layer failure: the root, the lock, the key, the record
     /// or a filesystem operation.
@@ -253,6 +312,16 @@ pub enum FirmwareInstallError {
         /// The pre-commit fault that triggered the cleanup.
         cause: Box<FirmwareInstallError>,
     },
+}
+
+fn render_old_tree(tree: Option<&Path>) -> String {
+    match tree {
+        Some(tree) => format!(
+            "; its tree is {}, and a retry keeps it until the new tree is in place",
+            tree.display()
+        ),
+        None => "; it had a record and no tree".to_string(),
+    }
 }
 
 crate::store::error::from_store_sources!(FirmwareInstallError:

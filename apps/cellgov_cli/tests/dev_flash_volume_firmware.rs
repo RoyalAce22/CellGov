@@ -1,5 +1,6 @@
-//! Reads the `/dev_flash` volume of the installed 4.93 tree back, and gives it
-//! and the empty `/dev_flash2` volume to the kernel of the same entry.
+//! Reads the `/dev_flash` volume of the installed 4.93 tree back, and gives it,
+//! the empty `/dev_flash2` volume and a `/dev_flash3` volume of made-up files
+//! to the kernel of the same entry.
 //!
 //! Requires:
 //! - the `installed-firmware-tests` feature;
@@ -17,7 +18,7 @@ use cellgov_install::manifest::Sha256;
 use cellgov_install::self_image::{into_plaintext_elf, KeyPolicy};
 use cellgov_install::store::DEFAULT_VFS_ROOT;
 use cellgov_lv1::{SectorSource, SectorSourceError};
-use cellgov_testkit::fat16::Fat16Reader;
+use cellgov_testkit::fat::FatReader;
 use cellgov_testkit::scratch::scratch_labeled;
 
 #[path = "common/installed_firmware.rs"]
@@ -56,7 +57,7 @@ fn an_independent_reader_finds_each_file_of_the_installed_tree() {
     assert!(files > 900, "{files} files");
 
     let volume = FlashVolume::of_tree(&root).unwrap_or_else(|e| panic!("the volume: {e}"));
-    let reader = Fat16Reader::mount(REGION_SECTORS, |start, bytes| {
+    let reader = FatReader::mount(REGION_SECTORS, |start, bytes| {
         volume
             .read(start, bytes)
             .unwrap_or_else(|e| panic!("sector {start}: {e}"));
@@ -121,7 +122,7 @@ fn with_flash_number(elf: &[u8], number: u8) -> Vec<u8> {
 }
 
 #[test]
-fn the_kernel_mounts_each_volume_after_two_reads_of_the_boot_sector_and_32_kib_of_the_first_fat() {
+fn the_kernel_mounts_each_volume_and_finds_a_program_through_12_bit_links() {
     let tree = installed_firmware::dev_flash();
     let store = installed_firmware::workspace_root().join(DEFAULT_VFS_ROOT);
     let vault = KeyVault::load_for_vfs(&store).unwrap_or_else(|e| panic!("the keys: {e}"));
@@ -129,40 +130,66 @@ fn the_kernel_mounts_each_volume_after_two_reads_of_the_boot_sector_and_32_kib_o
     let raw = std::fs::read(&kernel).unwrap_or_else(|e| panic!("{}: {e}", kernel.display()));
     let elf = into_plaintext_elf(raw, &vault, KeyPolicy::AppOnly)
         .unwrap_or_else(|e| panic!("decrypt {}: {e}", kernel.display()));
+    // A made-up tree with the program that the kernel opens after its mount.
+    // The entry of the program is in the third cluster of its directory, so
+    // the kernel's lookup must follow the 12-bit links of that directory.
+    let flash3 = scratch_labeled("dev_flash3_volume");
+    let directory = flash3.join("sys/internal");
+    std::fs::create_dir_all(&directory).expect("make the tree");
+    for number in 10..50 {
+        std::fs::write(directory.join(format!("A{number}")), []).expect("write a file");
+    }
+    std::fs::write(directory.join("sys_init_osd.self"), [0x5A; 1024]).expect("write a file");
     // The kernel mounts only `/dev_flash` by itself, as the number 1 of its
-    // flash device. The shell mounts `/dev_flash2` as the number 2 of the same
-    // device. Thus the second run changes the number in the kernel's own mount.
+    // flash device. The shell mounts `/dev_flash2` and `/dev_flash3` as the
+    // numbers 2 and 3 of the same device. Thus the other runs change the
+    // number in the kernel's own mount.
+    // The first reads of each run start with two reads of the boot sector and
+    // one of the smaller of the first FAT and 32 KiB
+    // [OFW-4.93 lv2_kernel a:0x800000000016999C-0x80000000001699D0].
+    // With `/dev_flash3`, the root directory, `sys`, the 3 clusters of
+    // `internal` and the first sector of the program follow.
     let volumes = [
         (
             "/dev_flash",
             1,
             FlashVolume::of_tree(&tree).unwrap_or_else(|e| panic!("the volume: {e}")),
+            &[(0, 1), (0, 1), (1, 64)][..],
         ),
-        ("/dev_flash2", 2, FlashVolume::empty_dev_flash2()),
+        (
+            "/dev_flash2",
+            2,
+            FlashVolume::empty_dev_flash2(),
+            &[(0, 1), (0, 1), (1, 64)],
+        ),
+        (
+            "/dev_flash3",
+            3,
+            FlashVolume::of_dev_flash3_tree(&flash3).unwrap_or_else(|e| panic!("the volume: {e}")),
+            &[(0, 1), (0, 1), (1, 3), (7, 32), (39, 1), (40, 3), (43, 1)],
+        ),
     ];
-    for (name, number, volume) in volumes {
+    for (name, number, volume, first_reads) in volumes {
         let source = Arc::new(RecordedVolume {
             volume,
             reads: Mutex::default(),
         });
         let elf = with_flash_number(&elf, number);
         let firmware = installed_firmware::TEST_FIRMWARE_VERSION;
-        // The other region has no source, so a read of it stops the run.
+        // The other regions have no source, so a read of one stops the run.
         let mut services = KernelServices::default();
         match number {
             1 => services.dev_flash = Some(source.clone()),
-            _ => services.dev_flash2 = Some(source.clone()),
+            2 => services.dev_flash2 = Some(source.clone()),
+            _ => services.dev_flash3 = Some(source.clone()),
         }
         let run = run_kernel_with_services(&elf, firmware, 100_000, &services)
             .unwrap_or_else(|e| panic!("start the kernel: {e}"));
         let reads = source.reads.lock().expect("the lock of the reads");
-        // [OFW-4.93 lv2_kernel a:0x800000000016999C-0x80000000001699D0] The
-        // mount reads the smaller of the FAT and 32 KiB. The FAT of each volume
-        // is larger.
         assert_eq!(
-            reads.get(..3),
-            Some(&[(0, 1), (0, 1), (1, 64)][..]),
-            "{name}"
+            reads.get(..first_reads.len()),
+            Some(first_reads),
+            "{name}: {reads:?}"
         );
         // The kernel prints the result after the mount returns.
         let console = String::from_utf8_lossy(&run.console);

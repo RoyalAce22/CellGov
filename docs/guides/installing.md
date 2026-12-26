@@ -44,7 +44,10 @@ cargo run --release -p cellgov_cli --features decrypt -- firmware install /path/
 
 The install writes per-module SELFs under
 `vfs/firmware/<version>/dev_flash/` (gitignored; firmware bytes are
-never vendored); they stay encrypted on disk and decrypt at boot. With
+never vendored); they stay encrypted on disk and decrypt at boot. The
+files of `/dev_flash3` go beside them, into `dev_flash3/`. A version that
+was installed without that directory gets it from a second install with
+`--force`, which replaces the whole version. With
 several firmwares installed, `boot run --fw <version>` picks one, and
 a boot below the title's floor warns.
 

@@ -1,6 +1,8 @@
 //! The volumes of the flash device, whose sectors CellGov generates:
 //! - `/dev_flash`, region 2, from the files of an installed firmware;
-//! - `/dev_flash2`, region 3, with no file.
+//! - `/dev_flash2`, region 3, with no file;
+//! - `/dev_flash3`, region 4, from the files of the same firmware. It is a
+//!   FAT12 volume, and the others are FAT16 volumes.
 //!
 //! No capture holds the sectors of a console's volume. CellGov declares
 //! each value of the layout. Most of the values are those of the LV2
@@ -10,7 +12,9 @@
 //! A console capture holds the status of `/dev_flash` and of one file below
 //! it. The `/dev_flash` volume agrees with both: the root directory has 512
 //! entries, and each file has an attribute that gives the mode of the captured file. No
-//! capture holds the status of a directory below the root.
+//! capture holds the status of a directory below the root, or of a file of
+//! `/dev_flash3`. CellGov gives such a file the attribute of a `/dev_flash`
+//! file.
 //!
 //! Facts: `lv2.fs.flash_file_mode`, `lv2.fs.flash_root_size`,
 //! `lv2.fat.directory.stat_file_mode`, `lv2.fat.directory.stat_system_mode`,
@@ -40,6 +44,10 @@ mod layout_tests;
 #[cfg(test)]
 #[path = "tests/empty_volume_tests.rs"]
 mod empty_volume_tests;
+
+#[cfg(test)]
+#[path = "tests/dev_flash3_tests.rs"]
+mod dev_flash3_tests;
 
 #[cfg(test)]
 #[path = "tests/console_status_tests.rs"]

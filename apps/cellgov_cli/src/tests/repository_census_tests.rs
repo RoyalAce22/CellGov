@@ -1,6 +1,7 @@
 use super::*;
 use crate::census_support;
 use crate::cli::parse::{Command, DevCommand};
+use cellgov_lv1::SectorSource;
 use cellgov_testkit::scratch::scratch_labeled;
 
 const PUP_355: &str = "334e60a4ef5843a688c1c6aebf0951c3259429233c7a5aca5a24f0edad78a192";
@@ -12,6 +13,7 @@ fn args(pup_sha256: &str, fw: &str, output_dir: PathBuf) -> RepositoryCensusArgs
         pup_sha256: pup_sha256.to_string(),
         dev_flash: None,
         empty_dev_flash2: false,
+        dev_flash3: false,
         output_dir,
         max_steps: 100,
         guest_output: Default::default(),
@@ -44,6 +46,7 @@ fn repository_census_accepts_the_vfs_root_and_parses_its_arguments() {
         "--max-steps",
         "4000",
         "--empty-dev-flash2",
+        "--dev-flash3",
     ]
     .into_iter()
     .map(str::to_string)
@@ -57,15 +60,21 @@ fn repository_census_accepts_the_vfs_root_and_parses_its_arguments() {
     assert_eq!(args.fw, "3.55");
     assert_eq!(args.pup_sha256, PUP_355);
     assert_eq!(args.dev_flash, Some(PathBuf::from("store/dev_flash")));
-    assert!(args.empty_dev_flash2);
+    assert!(args.empty_dev_flash2 && args.dev_flash3);
     assert_eq!(args.output_dir, PathBuf::from("archive"));
     assert_eq!(args.max_steps, 4000);
 
-    // The parser refuses --dev-flash without --output-dir, and
-    // --empty-dev-flash2 without --dev-flash.
-    for (needed, at) in [("--output-dir", 12), ("--dev-flash", 10)] {
+    // The parser refuses --dev-flash without --output-dir, and each of the two
+    // last options without --dev-flash.
+    let rows = [
+        ("--output-dir", 12, None),
+        ("--dev-flash", 10, Some("--dev-flash3")),
+        ("--dev-flash", 10, Some("--empty-dev-flash2")),
+    ];
+    for (needed, at, absent) in rows {
         let mut without = argv.clone();
         assert_eq!(without.drain(at..at + 2).next().as_deref(), Some(needed));
+        without.retain(|arg| Some(arg.as_str()) != absent);
         let error = crate::cli::parse::try_parse(&without).expect_err(needed);
         assert_eq!(
             error.kind(),
@@ -170,6 +179,38 @@ fn the_emitter_refuses_a_dev_flash_tree_of_another_pup_and_writes_nothing() {
         !output.join(REPOSITORY_READ.file()).exists(),
         "a refused tree writes no rows"
     );
+}
+
+#[test]
+fn the_dev_flash3_volume_comes_from_the_tree_beside_dev_flash_and_is_never_empty() {
+    let entry = scratch_labeled("repository_census_dev_flash3");
+    let mut args = args(PUP_355, "3.55", "archive".into());
+    args.dev_flash = Some(entry.join("dev_flash"));
+    std::fs::create_dir_all(entry.join("dev_flash/d")).unwrap();
+    let without = flash_volumes(&args).unwrap();
+    assert!(without.dev_flash.is_some() && without.dev_flash3.is_none());
+
+    args.dev_flash3 = true;
+    let tree = entry.join("dev_flash3");
+    let refusal = format!(
+        "/dev_flash3 volume: no file of /dev_flash3 at {}; install the firmware again with \
+         `cellgov firmware install <PS3UPDAT.PUP> --force`, which reports whether the PUP carries \
+         a dev_flash3_* package",
+        tree.display()
+    );
+    let message = || flash_volumes(&args).map(|_| ()).unwrap_err().to_string();
+    assert_eq!(message(), refusal, "no tree");
+    std::fs::create_dir_all(tree.join("d")).unwrap();
+    assert_eq!(message(), refusal, "a tree with no file");
+    std::fs::write(tree.join("d/file"), b"file").unwrap();
+    let volume = FlashVolume::of_dev_flash3_tree(&tree).unwrap();
+    // The second path names the same tree, and ends with no name.
+    for dev_flash in ["dev_flash", "dev_flash/d/.."] {
+        args.dev_flash = Some(entry.join(dev_flash));
+        let services = flash_volumes(&args).unwrap();
+        let identity = services.dev_flash3.unwrap().identity();
+        assert_eq!(identity, volume.identity(), "{dev_flash}");
+    }
 }
 
 #[test]

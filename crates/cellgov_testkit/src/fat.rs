@@ -1,4 +1,5 @@
-//! A reader of a FAT16 volume by the rules of the LV2 kernel's FAT driver.
+//! A reader of a FAT12 or FAT16 volume by the rules of the LV2 kernel's FAT
+//! driver.
 //!
 //! The reader shares no code and no constant with a generator of a volume.
 //! Thus a wrong value in the generator cannot also be wrong in the reader.
@@ -8,9 +9,11 @@ use std::collections::BTreeSet;
 /// A read of whole sectors: the first sector, and the buffer to fill.
 type ReadSectors<'a> = Box<dyn Fn(u64, &mut [u8]) + 'a>;
 
-/// A mounted FAT16 volume.
-pub struct Fat16Reader<'a> {
+/// A mounted FAT12 or FAT16 volume.
+pub struct FatReader<'a> {
     read: ReadSectors<'a>,
+    /// The bits of one entry of the FAT.
+    entry_bits: u32,
     /// The entries of the first FAT.
     fat: Vec<u16>,
     cluster_bytes: usize,
@@ -22,7 +25,7 @@ pub struct Fat16Reader<'a> {
 
 /// One file or directory of a volume.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Fat16Entry {
+pub struct FatEntry {
     /// The path from the root, with `/` between its names.
     pub path: String,
     /// The 32 bytes of the short entry.
@@ -39,7 +42,25 @@ fn u32_at(bytes: &[u8], at: usize) -> u32 {
     u32::from_le_bytes(bytes[at..at + 4].try_into().expect("4 bytes"))
 }
 
-impl<'a> Fat16Reader<'a> {
+/// The entries of a FAT with 12 bits for each: the entry of the cluster c is
+/// in the 2 bytes at 3c/2, in the low bits for an even c and in the high bits
+/// for an odd one.
+fn entries_of_12_bits(fat: &[u8]) -> Vec<u16> {
+    // [OFW-4.93 lv2_kernel a:0x8000000000175480-0x8000000000175494]
+    (0..fat.len() * 2 / 3)
+        .map(|cluster| {
+            // [OFW-4.93 lv2_kernel a:0x800000000016BADC-0x800000000016BB04]
+            let word = u16_at(fat, cluster + cluster / 2);
+            // [OFW-4.93 lv2_kernel a:0x800000000016BFC8-0x800000000016BFF8]
+            match cluster % 2 {
+                0 => word & 0xFFF,
+                _ => word >> 4,
+            }
+        })
+        .collect()
+}
+
+impl<'a> FatReader<'a> {
     /// Mounts the volume at the start of a device of `device_sectors`
     /// sectors.
     ///
@@ -52,7 +73,7 @@ impl<'a> Fat16Reader<'a> {
     /// - A check of the kernel's volume probe or of its FAT driver refuses the
     ///   boot sector.
     /// - A sector is not 512 bytes.
-    /// - The volume is not a FAT16 volume.
+    /// - The volume has more clusters than a FAT16 volume.
     /// - The FAT is too small to have an entry for each cluster.
     /// - Two copies of the FAT differ.
     pub fn mount(device_sectors: u64, read: impl Fn(u64, &mut [u8]) + 'a) -> Self {
@@ -91,19 +112,24 @@ impl<'a> Fat16Reader<'a> {
         let root_sectors = root_bytes / 512;
         let data_start = root_start + root_sectors;
         let clusters = (total - data_start) / u64::from(per_cluster);
-        // [OFW-4.93 lv2_kernel a:0x8000000000175400-0x800000000017540C]
-        // [OFW-4.93 lv2_kernel a:0x80000000001756C0-0x80000000001756D0]
-        assert!(
-            (0xFF5..=0xFFF4).contains(&clusters),
-            "{clusters} clusters are not a FAT16 volume"
-        );
+        let entry_bits = match clusters {
+            // [OFW-4.93 lv2_kernel a:0x8000000000175400-0x800000000017540C]
+            0..=0xFF4 => 12,
+            // [OFW-4.93 lv2_kernel a:0x80000000001756C0-0x80000000001756D0]
+            0xFF5..=0xFFF4 => 16,
+            _ => panic!("{clusters} clusters are not a FAT12 or FAT16 volume"),
+        };
         let mut fat = vec![0u8; fat_sectors as usize * 512];
         read(reserved, &mut fat);
+        let entries = match entry_bits {
+            12 => entries_of_12_bits(&fat),
+            _ => fat.chunks(2).map(|entry| u16_at(entry, 0)).collect(),
+        };
         // The driver accepts a FAT that is too small, and lowers its cluster
         // count.
         // [OFW-4.93 lv2_kernel a:0x8000000000175498-0x80000000001754AC]
         assert!(
-            fat.len() as u64 >= 2 * (clusters + 2),
+            entries.len() as u64 >= clusters + 2,
             "a FAT of {fat_sectors} sectors has no entry for each of {clusters} clusters"
         );
         for copy in 1..fats {
@@ -113,13 +139,19 @@ impl<'a> Fat16Reader<'a> {
         }
         Self {
             read: Box::new(read),
-            fat: fat.chunks(2).map(|entry| u16_at(entry, 0)).collect(),
+            entry_bits,
+            fat: entries,
             cluster_bytes: usize::from(per_cluster) * 512,
             clusters,
             root_start,
             root_sectors,
             data_start,
         }
+    }
+
+    /// The bits of one entry of the FAT: 12 or 16.
+    pub fn entry_bits(&self) -> u32 {
+        self.entry_bits
     }
 
     /// The files and directories of the volume, in the order of the disk.
@@ -138,7 +170,7 @@ impl<'a> Fat16Reader<'a> {
     /// - A long name is not well formed.
     /// - The chain of a file does not agree with its size, or a byte after the
     ///   end of the file is not 0.
-    pub fn entries(&self) -> Vec<Fat16Entry> {
+    pub fn entries(&self) -> Vec<FatEntry> {
         let mut root = vec![0u8; self.root_sectors as usize * 512];
         (self.read)(self.root_start, &mut root);
         let mut found = Vec::new();
@@ -157,11 +189,13 @@ impl<'a> Fat16Reader<'a> {
             );
             assert!(chain.len() as u64 <= self.clusters, "a chain has no end");
             // [OFW-4.93 lv2_kernel a:0x800000000016BC58-0x800000000016BC7C]
-            match self.fat[usize::from(last)] {
-                // [OFW-4.93 lv2_kernel a:0x800000000016C088-0x800000000016C098]
-                0xFFF8..=0xFFFF => return chain,
-                next => chain.push(next),
+            let next = self.fat[usize::from(last)];
+            // The driver sets each bit above the entry before it compares.
+            // [OFW-4.93 lv2_kernel a:0x800000000016C088-0x800000000016C098]
+            if u32::from(next) | u32::MAX << self.entry_bits > 0xFFFF_FFF7 {
+                return chain;
             }
+            chain.push(next);
         }
     }
 
@@ -182,7 +216,7 @@ impl<'a> Fat16Reader<'a> {
     /// `directory` holds the entries of `parent`. `dots` holds the first
     /// cluster of `parent`, then that of the directory above it. The value for
     /// the root is 0.
-    fn list(&self, directory: &[u8], parent: &str, dots: [u16; 2], found: &mut Vec<Fat16Entry>) {
+    fn list(&self, directory: &[u8], parent: &str, dots: [u16; 2], found: &mut Vec<FatEntry>) {
         let mut long = LongName::default();
         let mut dots_seen = 0;
         let mut shorts = BTreeSet::new();
@@ -254,7 +288,7 @@ impl<'a> Fat16Reader<'a> {
             if let Some(content) = &content {
                 assert_eq!(content.len(), size, "the size of {path}");
             }
-            found.push(Fat16Entry {
+            found.push(FatEntry {
                 path: path.clone(),
                 entry: entry.try_into().expect("32 bytes"),
                 content,

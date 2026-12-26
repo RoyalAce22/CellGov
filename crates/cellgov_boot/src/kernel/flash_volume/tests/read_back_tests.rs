@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use super::support::{mount, pattern, tree};
+use super::support::{mount, pattern, tree, REGION};
 use super::FlashVolume;
 
 #[test]
@@ -34,7 +34,9 @@ fn an_independent_reader_finds_each_name_and_byte_of_a_tree() {
 
     let root = tree(files.iter().map(|(p, b)| (p.as_str(), b.as_slice())));
     let volume = FlashVolume::of_tree(&root).unwrap();
-    let entries = mount(&volume).entries();
+    let reader = mount(&volume, REGION);
+    assert_eq!(reader.entry_bits(), 16);
+    let entries = reader.entries();
     // The map below would hide a path that the volume lists two times.
     assert_eq!(entries.len(), 343);
     let found: BTreeMap<String, Option<Vec<u8>>> = (entries.into_iter())
@@ -87,7 +89,7 @@ fn the_short_names_of_a_directory_take_their_tails_in_the_order_of_the_names() {
         .map(|name| (name, &b""[..])),
     );
     let volume = FlashVolume::of_tree(&root).unwrap();
-    let names: Vec<(String, String)> = (mount(&volume).entries().into_iter())
+    let names: Vec<(String, String)> = (mount(&volume, REGION).entries().into_iter())
         .map(|entry| {
             let short = String::from_utf8(entry.entry[..11].to_vec()).unwrap();
             (entry.path, short)

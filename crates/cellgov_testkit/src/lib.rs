@@ -24,7 +24,9 @@
 pub mod assertions;
 pub mod bibliography;
 pub mod console_cases;
-pub mod fat16;
+// The reader panics on a bad volume. Only tests turn the feature on, so shipped code cannot call it.
+#[cfg(feature = "scratch")]
+pub mod fat;
 pub mod fixtures;
 pub mod golden;
 pub mod param_sfo;

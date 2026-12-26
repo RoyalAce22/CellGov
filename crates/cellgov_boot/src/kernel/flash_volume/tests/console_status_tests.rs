@@ -1,7 +1,7 @@
 //! The volume held to the `lv2_fs_blksize` capture: the status that the
 //! console gives for `/dev_flash` and for one file below it.
 
-use super::support::{mount, sectors, tree};
+use super::support::{mount, sectors, tree, REGION};
 use super::FlashVolume;
 
 /// The probe whose console capture this file replays.
@@ -44,7 +44,7 @@ fn file_mode(attribute: u8) -> u64 {
 fn a_file_of_the_volume_has_the_mode_that_the_console_gives() {
     let root = tree([(FILE, &b"a file"[..])]);
     let volume = FlashVolume::of_tree(&root).unwrap();
-    let entries = mount(&volume).entries();
+    let entries = mount(&volume, REGION).entries();
     let file = entries.iter().find(|entry| entry.path == FILE).unwrap();
     let [status, mode, _] = console(3);
     assert_eq!(status, 0, "the console's status call");

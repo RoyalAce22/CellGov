@@ -6,13 +6,13 @@ use std::fs::File;
 use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-use cellgov_install::manifest::sha256_of;
+use cellgov_install::manifest::{sha256_of, MANIFEST_FILE};
 use cellgov_lv1::{SectorSource, SectorSourceError};
 use cellgov_ps3_abi::format::fat::SECTOR_BYTES;
 
-use super::geometry::{Geometry, DEV_FLASH, DEV_FLASH2};
+use super::geometry::{Geometry, DEV_FLASH, DEV_FLASH2, DEV_FLASH3};
 use super::place::{place, Placed, Run, RunContent};
-use super::tree::{host_path, walk};
+use super::tree::{holds_file, host_path, walk, Node};
 use super::FlashVolumeError;
 
 /// The volume of one region of the flash device.
@@ -53,8 +53,37 @@ impl FlashVolume {
     /// - the volume cannot hold the tree;
     /// - a file changes during the call.
     pub fn of_tree(root: &Path) -> Result<Self, FlashVolumeError> {
-        let geometry = DEV_FLASH;
-        let placed = place(&walk(root)?, geometry)?;
+        let mut nodes = walk(root)?;
+        // CellGov's own manifest is no file of the console.
+        nodes.retain(|node| node.name != MANIFEST_FILE);
+        Self::of_nodes(DEV_FLASH, root, &nodes)
+    }
+
+    /// The volume of the `dev_flash3` tree at `root`. Reads each file of the
+    /// tree one time.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FlashVolumeError::NoDevFlash3`] if `root` is no directory or
+    /// holds no file. The other errors are those of [`Self::of_tree`].
+    pub fn of_dev_flash3_tree(root: &Path) -> Result<Self, FlashVolumeError> {
+        let absent = || FlashVolumeError::NoDevFlash3 {
+            tree: root.to_path_buf(),
+        };
+        // A host that does not tell whether the tree is there refuses the walk.
+        if root.is_file() || !root.try_exists().unwrap_or(true) {
+            return Err(absent());
+        }
+        let nodes = walk(root)?;
+        if !holds_file(&nodes) {
+            return Err(absent());
+        }
+        Self::of_nodes(DEV_FLASH3, root, &nodes)
+    }
+
+    /// The volume of `geometry` with the names `nodes` of the tree at `root`.
+    fn of_nodes(geometry: Geometry, root: &Path, nodes: &[Node]) -> Result<Self, FlashVolumeError> {
+        let placed = place(nodes, geometry)?;
         let cluster_bytes = geometry.cluster_bytes();
         let mut digests = Vec::new();
         for run in &placed.runs {

@@ -1,12 +1,38 @@
 //! Stages firmware in the store and publishes it under the version in the extracted tree.
 //!
 //! [`StoreLayout::firmware_staging_dir`](crate::store::StoreLayout::firmware_staging_dir)
-//! contains the entire tree before commit. The installer removes any old record
-//! and tree, renames the staged tree, then writes the new record. In that order a
-//! record never names an absent tree. A commit failure
-//! before the rename leaves the staging tree for the next install to remove. A
-//! failure after the rename leaves the tree at its final path with no record, so
-//! a retry needs `--force`. A host crash can reorder directory changes.
+//! contains the entire tree before commit. The commit has these steps:
+//!
+//! 1. Remove the old record.
+//! 2. Move the old tree to its tombstone path.
+//! 3. Move the staged tree to the entry.
+//! 4. Write the new record.
+//! 5. Remove the old tree.
+//!
+//! In that order no step makes a record name an absent tree or a tree of
+//! another PUP. The result of a commit that does not finish:
+//!
+//! - After a failure in steps 1 to 3, the old tree and the old record are
+//!   where the commit found them. If the host refuses that too,
+//!   [`FirmwareInstallError::RestoreFailed`] names the path of the old tree.
+//!   The staging tree stays for the next install to remove.
+//! - After a failure in step 4, the new tree is in place with no record, so a
+//!   retry needs `--force`. The old tree stays at its tombstone path.
+//! - After a crash between steps 1 and 4, the version has no record, so the
+//!   store does not list it and an uninstall refuses it. The old tree is whole,
+//!   at the entry or at its tombstone path. A retry needs `--force` if a tree
+//!   is at the entry.
+//! - After a crash in step 5, the new version is complete. A part of the old
+//!   tree can stay at its tombstone path.
+//!
+//! The next commit removes a tree at the tombstone path before step 1 only if
+//! another tree is at the entry. If not, that tree stays until step 5. Thus a
+//! second failure or crash also leaves the old tree or the new one whole.
+//!
+//! These results are for a crash of the installer. A host crash can reorder
+//! directory changes. It can also lose the contents of new files, because the
+//! installer does not flush them. Thus a host crash in step 5, or soon after
+//! the install, can damage the new tree when the old one is gone.
 
 #![cfg_attr(
     not(feature = "decrypt"),
@@ -19,16 +45,17 @@
 
 use std::path::{Path, PathBuf};
 
-use cellgov_ps3_abi::format::dev_flash::FLASH_MOUNT;
+use cellgov_ps3_abi::format::dev_flash::{DEV_FLASH3_MOUNT, FLASH_MOUNT};
 use cellgov_ps3_abi::format::pup::ENTRY_ID_UPDATE_FILES;
 
-#[cfg(feature = "decrypt")]
 use super::core_os;
 use super::error::{FirmwareInstallError, PackageFailure};
 #[cfg(feature = "decrypt")]
 use super::manifest_build::build_manifest;
 use super::manifest_build::ManifestOmission;
+use super::packages::{bare_name, OuterPackages};
 use super::prune::is_install_excluded;
+use super::set_aside::{OldTreeLeft, SetAside};
 use super::version_txt::read_version;
 use crate::keys::KeyVault;
 use crate::manifest::{self, serialize_manifest, MANIFEST_FILE};
@@ -40,21 +67,11 @@ use crate::store::record::{
     ArtifactRecord, CoreOsRecord, InstallRecord, SourceRecord, INSTALL_RECORD_FORMAT_VERSION,
 };
 use crate::store::rename::rename_with_retry;
-use crate::store::staging::{
-    dir_non_empty, prepare_staging, read_record, remove_record, run_or_clean,
-};
+use crate::store::staging::{dir_non_empty, prepare_staging, read_record, run_or_clean};
 use crate::{pup, sce, tar};
 
 /// `source.kind` every firmware record carries.
 const FIRMWARE_SOURCE_KIND: &str = "pup";
-
-/// Outer-TAR name fragment marking a dev_flash payload package.
-///
-/// A retail PUP's `update_files` TAR names its flash-1 payloads
-/// `dev_flash_NNN.tar` and carries the revocation list beside them as
-/// `dev_flash3_NNN.tar`. The trailing underscore drops that
-/// revocation-list package.
-const DEV_FLASH_PACKAGE: &str = "dev_flash_";
 
 /// The `update_files` payload: the TAR of SCE-wrapped dev_flash
 /// packages.
@@ -79,24 +96,7 @@ pub(super) fn update_files_payload<'a>(
         })
 }
 
-/// The outer TAR's dev_flash payload packages, in archive order.
-///
-/// An outer TAR with none of them names no firmware tree, so this
-/// refuses the install instead of staging zero files.
-fn dev_flash_packages(
-    outer: &[tar::TarEntry],
-) -> Result<Vec<&tar::TarEntry>, FirmwareInstallError> {
-    let packages: Vec<&tar::TarEntry> = outer
-        .iter()
-        .filter(|e| e.name.contains(DEV_FLASH_PACKAGE))
-        .collect();
-    if packages.is_empty() {
-        return Err(FirmwareInstallError::NoDevFlashPackages);
-    }
-    Ok(packages)
-}
-
-/// What one dev_flash package contributed to the staged tree.
+/// What one package of a flash mount contributed to the staged tree.
 #[derive(Debug, Clone)]
 pub struct PackageSummary {
     /// Package name, without its outer-TAR directory prefix.
@@ -130,10 +130,22 @@ pub struct FirmwareInstallOutcome {
     /// Files the packages extracted into the tree, not counting the
     /// `firmware.toml` written over them.
     pub files: usize,
+    /// How many of [`Self::files`] came from the packages of `dev_flash3/`, or
+    /// `None` if the PUP carries no package for that mount.
+    pub dev_flash3_files: Option<usize>,
+    /// The names of the entries of `update_files` that hold no file for an
+    /// install, in archive order.
+    pub not_installed: Vec<String>,
+    /// The names of the entries of `update_files` that the installer does not
+    /// know, in archive order. The install did not open them.
+    pub unknown_packages: Vec<String>,
     /// The written install record.
     pub record_path: PathBuf,
     /// Whether `--force` replaced an already-installed version.
     pub replaced: bool,
+    /// The replaced tree, if the host did not remove all of it. The next
+    /// install with `--force` or uninstall of the version removes it.
+    pub old_tree_left: Option<OldTreeLeft>,
     /// Number of failed commit rename attempts before success.
     pub rename_retries: u32,
 }
@@ -217,13 +229,13 @@ fn check_entry(
     Ok(true)
 }
 
-/// Decrypt and extract every dev_flash package into `staging_root`.
+/// Decrypt and extract every package of a flash mount into `staging_root`.
 ///
 /// Package failures are collected rather than short-circuiting, so the
 /// caller can name every one at once.
 #[cfg(feature = "decrypt")]
 fn extract_packages(
-    packages: &[&tar::TarEntry],
+    packages: &OuterPackages<'_>,
     staging_root: &Path,
     keys: &KeyVault,
     progress: &dyn ProgressSink,
@@ -232,15 +244,14 @@ fn extract_packages(
     // A determinate bar renders only while the measured phase is
     // current, so the whole loop is one phase.
     progress.phase(FirmwarePhase::Extracting.code());
-    for entry in packages {
-        let short = entry.name.rsplit('/').next().unwrap_or(&entry.name);
+    let dev_flash = packages.dev_flash.iter().map(|entry| (*entry, None));
+    let dev_flash3 = packages.dev_flash3.iter();
+    let dev_flash3 = dev_flash3.map(|entry| (*entry, Some(DEV_FLASH3_MOUNT)));
+    for (entry, mount) in dev_flash.chain(dev_flash3) {
+        let short = bare_name(&entry.name);
         progress.item_started(short);
-        match extract_one(entry, short, staging_root, keys) {
-            Ok((summary, errors)) => {
-                tally.files += summary.written;
-                tally.packages.push(summary);
-                tally.extract_errors.extend(errors);
-            }
+        match extract_one(entry, short, mount, staging_root, keys) {
+            Ok((summary, errors)) => tally.add(mount.is_some(), summary, errors),
             Err(failure) => tally.failed.push(failure),
         }
         // The inner file sizes are not known until a package is open,
@@ -251,12 +262,16 @@ fn extract_packages(
     tally
 }
 
-/// Decrypt one dev_flash package and extract its files into
-/// `staging_root`, less the install-excluded ones.
+/// Decrypt one package and extract its files into `staging_root`, less the
+/// install-excluded ones.
+///
+/// If `mount` names a mount, a package with a file of another one is a
+/// failure that writes nothing.
 #[cfg(feature = "decrypt")]
 fn extract_one(
     entry: &tar::TarEntry,
     short: &str,
+    mount: Option<&'static str>,
     staging_root: &Path,
     keys: &KeyVault,
 ) -> Result<(PackageSummary, Vec<tar::ExtractError>), PackageFailure> {
@@ -269,6 +284,18 @@ fn extract_one(
         package: short.to_string(),
         source,
     })?;
+    if let Some(mount) = mount {
+        let foreign = |name: &str| {
+            tar::route_entry_path(name).is_some_and(|path| path.split('/').next() != Some(mount))
+        };
+        if let Some(file) = packaged_files.iter().find(|file| foreign(&file.name)) {
+            return Err(PackageFailure::ForeignFile {
+                package: short.to_string(),
+                file: file.name.clone(),
+                mount,
+            });
+        }
+    }
     let packaged = packaged_files.len();
     let inner_files: Vec<tar::TarEntry> = packaged_files
         .into_iter()
@@ -289,12 +316,31 @@ fn extract_one(
 #[derive(Debug, Default)]
 struct ExtractTally {
     files: usize,
+    /// `None` when the PUP carries no package for `dev_flash3/`.
+    dev_flash3_files: Option<usize>,
     packages: Vec<PackageSummary>,
     failed: Vec<PackageFailure>,
     extract_errors: Vec<tar::ExtractError>,
 }
 
 impl ExtractTally {
+    /// Counts one extracted package. `of_dev_flash3` says that it holds the
+    /// files of `dev_flash3/`.
+    #[cfg(feature = "decrypt")]
+    fn add(
+        &mut self,
+        of_dev_flash3: bool,
+        summary: PackageSummary,
+        errors: Vec<tar::ExtractError>,
+    ) {
+        self.files += summary.written;
+        if of_dev_flash3 {
+            *self.dev_flash3_files.get_or_insert(0) += summary.written;
+        }
+        self.packages.push(summary);
+        self.extract_errors.extend(errors);
+    }
+
     /// Refuse a run that wrote nothing, or that is short of the
     /// firmware the PUP carries.
     ///
@@ -367,11 +413,10 @@ pub fn install_pup(
 
     let update_data = update_files_payload(pup_data, &pup)?;
     let outer_tar = tar::parse(update_data).map_err(FirmwareInstallError::OuterTar)?;
-    let packages = dev_flash_packages(&outer_tar)?;
-    progress.totals(
-        packages.len(),
-        packages.iter().map(|e| e.data.len() as u64).sum(),
-    );
+    let packages = OuterPackages::sort(&outer_tar)?;
+    let extracted = || packages.dev_flash.iter().chain(&packages.dev_flash3);
+    let attempted = extracted().count();
+    progress.totals(attempted, extracted().map(|e| e.data.len() as u64).sum());
 
     let layout = StoreLayout::new(output_dir);
     // The claim precedes the sweep and holds past the commit rename
@@ -387,7 +432,7 @@ pub fn install_pup(
     let (staged, _version_lock) =
         run_or_clean(&staging_root, FirmwareInstallError::staging_residue, || {
             let tally = extract_packages(&packages, &staging_root, keys, progress)
-                .into_complete(packages.len())?;
+                .into_complete(attempted)?;
 
             let dev_flash_dir = staging_root.join(FLASH_MOUNT);
             let version = VersionKey::new(&read_version(&dev_flash_dir)?)?;
@@ -447,13 +492,14 @@ pub fn install_pup(
                 manifest_entries,
                 omissions,
                 files: tally.files,
+                dev_flash3_files: tally.dev_flash3_files,
                 packages: tally.packages,
                 replaced,
             };
             Ok((staged, version_lock))
         })?;
 
-    let rename_retries = commit(&staging_root, &staged, progress)?;
+    let committed = commit(&staging_root, &staged, progress)?;
     progress.finished();
 
     Ok(FirmwareInstallOutcome {
@@ -468,9 +514,13 @@ pub fn install_pup(
             .expect("invariant: the staged record carries the block built above"),
         packages: staged.packages,
         files: staged.files,
+        dev_flash3_files: staged.dev_flash3_files,
+        not_installed: packages.not_installed,
+        unknown_packages: packages.unknown,
         record_path: staged.record_path,
         replaced: staged.replaced,
-        rename_retries,
+        old_tree_left: committed.old_tree_left,
+        rename_retries: committed.rename_retries,
     })
 }
 
@@ -483,50 +533,69 @@ struct Staged {
     manifest_entries: usize,
     omissions: Vec<ManifestOmission>,
     files: usize,
+    dev_flash3_files: Option<usize>,
     packages: Vec<PackageSummary>,
     replaced: bool,
 }
 
-/// Drop the entry's record, rename the staged tree onto it, then write
-/// the new record. Returns the refusals the rename outwaited.
+/// What a commit that put the staged tree in place tells its caller.
+#[derive(Debug)]
+struct Committed {
+    /// The refusals that the rename of the staged tree outwaited.
+    rename_retries: u32,
+    /// The replaced tree, if the host did not remove all of it.
+    old_tree_left: Option<OldTreeLeft>,
+}
+
+/// Puts the staged tree and its record in the place of the old ones.
 ///
-/// No rollback -- see the module invariants for the residue a fault
-/// leaves and which retry clears it.
+/// The module invariants tell what a commit that does not finish leaves, and
+/// which retry clears it.
 fn commit(
     staging_root: &Path,
     staged: &Staged,
     progress: &dyn ProgressSink,
-) -> Result<u32, FirmwareInstallError> {
+) -> Result<Committed, FirmwareInstallError> {
     progress.phase(FirmwarePhase::Committing.code());
     if let Some(parent) = staged.entry_dir.parent() {
         std::fs::create_dir_all(parent).map_err(io_err("create dir", parent))?;
     }
-    remove_record(&staged.record_path)?;
-    if std::fs::exists(&staged.entry_dir).map_err(io_err("stat", &staged.entry_dir))? {
-        // Removing an installed firmware tree is slow.
-        progress.phase(FirmwarePhase::Clearing.code());
-        std::fs::remove_dir_all(&staged.entry_dir).map_err(io_err("remove", &staged.entry_dir))?;
-        progress.phase(FirmwarePhase::Committing.code());
-    }
-    let rename_retries = rename_with_retry(staging_root, &staged.entry_dir).map_err(|source| {
-        FirmwareInstallError::CommitFailed {
-            staging_root: staging_root.to_path_buf(),
+    let text = staged.record.to_toml()?;
+    let old = SetAside::take(&staged.entry_dir, &staged.record_path, rename_with_retry)?;
+    let rename_retries = match rename_with_retry(staging_root, &staged.entry_dir) {
+        Ok(retries) => retries,
+        Err(source) => {
+            return Err(old.put_back(FirmwareInstallError::CommitFailed {
+                staging_root: staging_root.to_path_buf(),
+                entry_dir: staged.entry_dir.clone(),
+                source,
+            }))
+        }
+    };
+    core_os::write_whole(&staged.record_path, text.as_bytes()).map_err(|source| {
+        FirmwareInstallError::RecordNotWritten {
+            path: staged.record_path.clone(),
             entry_dir: staged.entry_dir.clone(),
             source,
         }
     })?;
-
-    if let Some(parent) = staged.record_path.parent() {
-        std::fs::create_dir_all(parent).map_err(io_err("create dir", parent))?;
+    if old.holds_tree() {
+        // Removing an installed firmware tree is slow.
+        progress.phase(FirmwarePhase::Clearing.code());
     }
-    let text = staged.record.to_toml()?;
-    std::fs::write(&staged.record_path, text).map_err(io_err("write", &staged.record_path))?;
-    Ok(rename_retries)
+    Ok(Committed {
+        rename_retries,
+        old_tree_left: old.discard(),
+    })
 }
 
 #[cfg(test)]
 #[path = "tests/install_tests.rs"]
 mod tests;
+
+#[cfg(all(test, feature = "decrypt"))]
+#[path = "tests/dev_flash3_tests.rs"]
+mod dev_flash3_tests;
 
 #[cfg(test)]
 #[path = "tests/commit_discipline_tests.rs"]

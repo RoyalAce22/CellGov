@@ -11,8 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use cellgov_ps3_abi::format::fat::{
     long_name_entries, long_name_entry_count, NameChange, ShortEntry, ShortName, ATTRIBUTE_ARCHIVE,
-    ATTRIBUTE_DIRECTORY, ATTRIBUTE_SYSTEM, CHAIN_END, ENTRY_BYTES, FAT16_FIRST_BYTES, FAT_COUNT,
-    FIRST_CLUSTER, LONG_NAME_LIMIT, ROOT_ENTRIES,
+    ATTRIBUTE_DIRECTORY, ATTRIBUTE_SYSTEM, CHAIN_END, ENTRY_BYTES, FAT_COUNT, FIRST_CLUSTER,
+    LONG_NAME_LIMIT, ROOT_ENTRIES,
 };
 
 use super::geometry::{Geometry, ROOT_BYTES};
@@ -41,16 +41,17 @@ impl Placed {
     /// A volume of `geometry` with no name in its root directory.
     pub fn empty(geometry: Geometry) -> Self {
         Self {
-            head: head(geometry, FAT16_FIRST_BYTES.to_vec(), Vec::new()),
+            head: head(geometry, &[], Vec::new()),
             runs: Vec::new(),
         }
     }
 }
 
-/// The sectors of a volume of `geometry` before its first cluster. `fat`
-/// starts each FAT and `root` starts the root directory, with zeros after
-/// them.
-fn head(geometry: Geometry, mut fat: Vec<u8>, mut root: Vec<u8>) -> Vec<u8> {
+/// The sectors of a volume of `geometry` before its first cluster. `links`
+/// holds the FAT entry of each cluster in use, and `root` starts the root
+/// directory, with zeros after it.
+fn head(geometry: Geometry, links: &[u16], mut root: Vec<u8>) -> Vec<u8> {
+    let mut fat = geometry.fat_type.table(links);
     fat.resize(geometry.fat_bytes(), 0);
     root.resize(ROOT_BYTES, 0);
     let mut head = geometry.boot_sector().to_bytes().to_vec();
@@ -108,12 +109,12 @@ pub(super) fn place(root: &[Node], geometry: Geometry) -> Result<Placed, FlashVo
     }
     let mut placer = Placer {
         geometry,
-        fat: FAT16_FIRST_BYTES.to_vec(),
+        links: Vec::new(),
         runs: Vec::new(),
     };
     let directory = placer.entries_of(&names, "", 0)?;
     Ok(Placed {
-        head: head(geometry, placer.fat, directory),
+        head: head(geometry, &placer.links, directory),
         runs: placer.runs,
     })
 }
@@ -199,8 +200,8 @@ fn entry_count(names: &[Named<'_>]) -> usize {
 /// places.
 struct Placer {
     geometry: Geometry,
-    /// The FAT up to the last cluster in use.
-    fat: Vec<u8>,
+    /// The FAT entry of each cluster in use, from the first cluster.
+    links: Vec<u16>,
     runs: Vec<Run>,
 }
 
@@ -223,16 +224,14 @@ impl Placer {
         }
         let first = used as u16 + FIRST_CLUSTER;
         let last = first + (needed - 1) as u16;
-        for next in first + 1..=last {
-            self.fat.extend_from_slice(&next.to_le_bytes());
-        }
-        self.fat.extend_from_slice(&CHAIN_END.to_le_bytes());
+        self.links.extend(first + 1..=last);
+        self.links.push(CHAIN_END);
         Ok(first)
     }
 
     /// The clusters in use.
     fn used(&self) -> usize {
-        self.fat.len() / 2 - usize::from(FIRST_CLUSTER)
+        self.links.len()
     }
 
     /// The short and long entries of `names`, the names of the directory
