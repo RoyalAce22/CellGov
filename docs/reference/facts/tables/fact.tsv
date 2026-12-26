@@ -469,6 +469,9 @@ hw.ppu.unit_bits.fatal_interrupt_msr	4.93	lv2_kernel	0x800000000007e1ac-0x800000
 hw.ppu.unit_bits.faulting_access	4.93	none	none	capture	current	none	The saved MSR of a title thread stopped at the storage interrupt of `lfd` or `stfd` holds `MSR_FP`, and that of `lvx` or `stvx` holds `MSR_VXU`.
 hw.ppu.unit_bits.first_fp_use	4.93	lv2_kernel	0x80000000002773f8-0x8000000000277410	disasm	current	none	The floating-point unavailable handler sets `MSR_FP` in SRR1 and bit 0x10 of the word at +148 of the thread's record.
 hw.ppu.unit_bits.first_vector_use	4.93	lv2_kernel	0x8000000000277020-0x8000000000277038	disasm	current	none	The VXU unavailable handler sets `MSR_VXU` in SRR1 and bit 0x4 of the word at +148 of the thread's record.
+hw.ppu.unit_bits.fp_class	none	none	none	document	current	none	The floating-point instructions include the compares, the moves between registers, the loads and stores, and the instructions that manipulate the FPSCR.
+hw.ppu.unit_bits.fp_handler	4.93	lv2_kernel	0x80000000002773c4-0x8000000000277658	disasm	current	none	The floating-point unavailable handler turns on `MSR_FP` without a read of the instruction that raised the interrupt, unless bit 0x20 of the word at +144 of the thread's record is set.
+hw.ppu.unit_bits.fp_unavailable	none	none	none	document	current	none	An attempt to execute any floating-point instruction with MSR[FP] = 0 takes the floating-point unavailable interrupt.
 hw.ppu.unit_bits.interrupt_kept	4.93	none	none	capture	current	none	`MSR_FP` and `MSR_VXU` of a title thread outlive an external interrupt that the return of its `sc` with LEV = 1 raises.
 hw.ppu.unit_bits.interrupt_return	4.93	lv2_kernel	0x800000000007ddb8-0x800000000007ddbc	disasm	current	none	The external interrupt handler that requests no switch returns with the SRR1 that it saved at its entry.
 hw.ppu.unit_bits.invalid_update_form	4.93	none	none	capture	current	none	The saved MSR of a title thread stopped at the illegal-instruction interrupt of a floating-point load or store with update and RA = 0 holds `MSR_FP` only when an earlier instruction turned it on.
@@ -476,9 +479,19 @@ hw.ppu.unit_bits.load_use	4.93	none	none	capture	current	none	`lfd` turns on `MS
 hw.ppu.unit_bits.preempted	4.93	none	none	capture	current	none	After two threads of a higher priority held both hardware threads for 5 ms, r12 of a title thread's next `sc` with LEV = 1 holds neither `MSR_FP` nor `MSR_VXU`.
 hw.ppu.unit_bits.preempted_save	4.93	lv2_kernel	0x8000000000276858-0x8000000000276924	disasm	current	none	The switch that an external interrupt requests stores the registers of each unit whose flag is set in the word at +148 of the thread's record, and clears that flag.
 hw.ppu.unit_bits.resume	4.93	lv2_kernel	0x8000000000276278-0x8000000000276294	disasm	current	none	The resume of a thread that the kernel switched out clears `MSR_FP` and `MSR_VXU` in the thread's saved MSR.
+hw.ppu.unit_bits.switch_entries	4.93	lv2_kernel	none	image_search	current	none	The context save has three callers, and each one then resumes another thread.
 hw.ppu.unit_bits.system_call_kept	4.93	none	none	capture	current	none	`MSR_FP` and `MSR_VXU` of a title thread outlive `sys_time_get_timebase_frequency`, and a `sys_ppu_thread_yield` with no peer.
 hw.ppu.unit_bits.system_call_return	4.93	lv2_kernel	0x8000000000275cfc-0x8000000000275d08	disasm	current	none	The system call return gives SRR1 the `MSR_FP` and `MSR_VXU` that the two flags in the word at +148 of the thread's record show.
+hw.ppu.unit_bits.vector_class	none	none	none	document	current	none	A vector instruction that accesses a vector register or the VSCR with MSR[VXU] = 0 takes the VXU unavailable interrupt.
+hw.ppu.unit_bits.vector_exempt	none	none	none	document	current	none	The data stream instructions, `dstst` included, and the VRSAVE moves take no VXU unavailable interrupt.
 hw.ppu.unit_bits.vector_first	4.93	none	none	capture	current	none	After a title thread wakes from `sys_timer_usleep` and executes `vaddubm`, r12 of its next `sc` with LEV = 1 holds `MSR_VXU` and not `MSR_FP`.
+hw.ppu.unit_bits.vector_handler	4.93	lv2_kernel	0x8000000000276fec-0x8000000000277398	disasm	current	none	The VXU unavailable handler turns on `MSR_VXU` without a read of the instruction that raised the interrupt, unless bit 0x10 of the word at +144 of the thread's record is set.
+hw.ppu.unit_bits.wait_cond	4.93	lv2_kernel	0x800000000001f2a8-0x800000000001f390	disasm	current	none	`sys_cond_wait` blocks in the routine at 0x80000000000267C4, with and without a timeout.
+hw.ppu.unit_bits.wait_event_queue	4.93	lv2_kernel	0x800000000002cee0-0x800000000002cfbc	disasm	current	none	`sys_event_queue_receive` blocks in the routine at 0x80000000000267C4, with and without a timeout.
+hw.ppu.unit_bits.wait_join	4.93	lv2_kernel	0x80000000000247fc	disasm	current	none	`sys_ppu_thread_join` blocks in the routine at 0x80000000000267C4.
+hw.ppu.unit_bits.wait_mutex	4.93	lv2_kernel	0x800000000001dcdc-0x800000000001de54	disasm	current	none	`sys_mutex_lock` blocks in the routine at 0x80000000000267C4, with and without a timeout.
+hw.ppu.unit_bits.wait_routine	4.93	lv2_kernel	0x80000000000267c4-0x8000000000026978	disasm	current	none	The routine at 0x80000000000267C4, which stops the calling thread, runs the context save on that thread and then resumes the next one.
+hw.ppu.unit_bits.wait_usleep	4.93	lv2_kernel	0x80000000000288b0	disasm	current	none	`sys_timer_usleep` blocks in the routine at 0x80000000000267C4.
 hw.ppu.usermsr.1	none	none	none	capture	current	none	On the main thread and on a created thread, `addic` of 0xFFFF_FFFF + 1 leaves CA clear.
 hw.ppu.usermsr.2	none	none	none	capture	current	none	On the main thread and on a created thread, an `add.` with the result 0x8000_0000 sets CR0 GT.
 hw.ppu.usermsr.3	none	none	none	capture	current	none	With FPSCR VE = 1, an `fdiv` of 0 / 0 on either thread sets FEX.
@@ -2272,6 +2285,7 @@ lv1.dispatch.external_interrupt_handler.7	4.93	lv1	0x1a84-0x1ad4	disasm	current	
 lv1.dispatch.external_interrupt_handler.8	4.93	lv1	0x187c	disasm	current	none	With a shared bit and `MSR[EE]` = 0, the handler sets LPCR\[MER\].
 lv1.dispatch.external_interrupt_handler.9	4.93	lv1	0x188c-0x18a8	disasm	current	none	The vector entry compares SRR0 with the trampoline slot, and enters no vector for `MEDIATED_UNDELIVERED_PC`.
 lv1.dispatch.external_interrupt_handler.pause_flag	4.93	lv1	0x1a70-0x1a80	disasm	current	none	With the byte at +1825 set and the byte at +1826 clear, the handler goes to its wait code before the shadow test.
+lv1.dispatch.external_interrupt_handler.undelivered_pc_value	4.93	lv1	0x3579b8	disasm	current	none	The doubleword at r2 - 9856, with which the vector entry compares SRR0, holds 0x28B8.
 lv1.dispatch.external_interrupt_raise.1	4.93	lv1	0xfc4-0x101c	disasm	current	none	The `hrfid` return ANDs the caller's status shadow with its mask, and raises the caller's external interrupt for a nonzero result.
 lv1.dispatch.external_interrupt_raise.2	4.93	lv1	0x18e0-0x18ec	disasm	current	none	With a saved `MSR[EE]` of 0, the raise sets LPCR\[MER\] and changes no saved register.
 lv1.dispatch.external_interrupt_raise.3	4.93	lv1	0x18e0-0x1918	disasm	current	none	With a saved `MSR[EE]` of 1, the raise enters the thread's external interrupt vector.

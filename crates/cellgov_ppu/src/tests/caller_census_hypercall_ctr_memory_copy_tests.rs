@@ -144,10 +144,11 @@ fn a_store_without_a_copy_of_ctr_and_a_load_through_another_base_keep_each_site_
 fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_back_only_from_its_slot(
 ) {
     // A frame pointer near its reach limit stores the copy beyond r1's
-    // displacement range. Moving r1 then leaves the copy in place.
+    // displacement range. A move of r1 then leaves the copy in place.
     // Without a reservation, the store conditional leaves the copy in its slot.
-    // The PPE handler need not emulate `lq`, `stq`, `popcntb` or the invalid load. The `lq`
-    // of a frame pointer uses its first loaded doubleword as a store address.
+    // The error handler need not emulate `lq`, `stq`, `popcntb` or the invalid
+    // load. The row that loads a frame pointer with `lq` stores through the
+    // first GPR that the `lq` loads.
     // The contents of RT are undefined after an `lswx` of no byte or a
     // divide by 0. The reference console writes RT in both cases (probes
     // `ppu_reference_vectors` and `ppu_int_arith_edge_cross_1`), so the

@@ -630,10 +630,10 @@ impl CtrState {
     ///
     /// Each other word that surely writes a GPR removes its copy. A word
     /// that can write a GPR without surely writing it, such as an invalid
-    /// form of a load, joins the copy into the copy of the GPR. A write of
-    /// r1 moves the slots by the offset that [`StackRefs::step`] gives, or
-    /// else leaves them as [`SlotCopies::unprovable`] gives. A word of
-    /// [`can_write_r1`] also leaves them so, and leaves the stack
+    /// form of a load, joins the copy into the copy of the GPR. A sure
+    /// write of r1 moves the slots by the offset that [`StackRefs::step`]
+    /// gives, or else leaves them as [`SlotCopies::unprovable`] gives. A
+    /// word of [`can_write_r1`] also leaves them so, and leaves the stack
     /// addresses as [`StackRefs::unprovable`] gives.
     ///
     /// These words set the mark of the FPRs and the VRs, and no word

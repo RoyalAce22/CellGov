@@ -49,8 +49,8 @@ mod stored_address {
     /// [PPC-Book1 p:40 s:3.3.3] A store with update places EA into RA.
     #[test]
     fn a_load_after_a_possible_write_of_r1_and_a_store_gets_each_address_that_can_remain() {
-        // r10 holds r1 plus 32 and r11 holds r1 plus 0. A back chain that a
-        // `stdu` of 32 bytes stores lies at 0 and holds r1 plus 32.
+        // r10 holds r1 plus 32 and r11 holds r1 plus 0. A `stdu` that opens a
+        // frame of 32 bytes stores a back chain at 0, which holds r1 plus 32.
         let popcntb = PpuInstruction::Popcntb { ra: 1, rs: 4 };
         let std = |rs, imm| PpuInstruction::Std { rs, ra: 1, imm };
         let ld = |imm| PpuInstruction::Ld { rt: 12, ra: 1, imm };
@@ -85,9 +85,9 @@ mod stored_address {
                 vec![std(11, -32), popcntb, stdu, ld(0)],
                 StackRef::at(32),
             ),
-            // The handler of the `popcntb` can move r1. The second store then
-            // misses the doubleword that r31 reaches, which still holds r1
-            // plus 0.
+            // The error handler of the `popcntb` can move r1. The second store
+            // can then miss the doubleword that r31 reaches, which still holds
+            // r1 plus 0.
             (
                 "a load through an older copy of r1 after a store of another address",
                 vec![
@@ -260,7 +260,7 @@ fn only_a_sure_write_of_r1_moves_another_copy_of_r1_and_a_possible_write_makes_i
         assert_eq!(changed, join != before, "{words:?} at a join");
         assert_eq!(place(&join), Some(joined), "{words:?} at a join");
 
-        // The same two paths bring nothing new, so a fixed point is reached.
+        // The same two paths bring nothing new, so the join is at a fixed point.
         assert!(!join.join_path(&state), "{words:?} at a second join");
         assert!(!join.join_path(&holding_r11()), "{words:?} at a third join");
         assert_eq!(place(&join), Some(joined), "{words:?} after the joins");

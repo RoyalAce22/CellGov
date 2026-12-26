@@ -10,8 +10,9 @@ use super::{runtime, Log, Shared, Step, Thread, EE_SET_MSR};
 
 #[test]
 fn an_interrupt_that_clears_dec_writes_0_at_the_later_of_the_run_s_time_and_the_thread_s_clock() {
-    // The runtime read the decrementer at that time, so lv1's DEC = 0 holds
-    // there. The handler writes it for a running thread
+    // The runtime reads the decrementer at the later of the two times, so it
+    // applies lv1's DEC = 0 at that time. lv1's handler writes it for a
+    // running thread
     // [OFW-4.93 lv1 a:0x1B88-0x1BA0], and the `hrfid` return for a woken one
     // [OFW-4.93 lv1 a:0x1094-0x109C].
     // The run's time, the thread's clock, whether the interrupt ends a

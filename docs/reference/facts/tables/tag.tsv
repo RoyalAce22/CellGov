@@ -90,7 +90,11 @@ hcall:write_htab_entry	The write_htab_entry hypercall.
 hcall:write_virtual_uart	The write_virtual_uart hypercall.
 image:lv1	The lv1.self image, the hypervisor.
 image:lv2_kernel	The lv2_kernel.self image, the LV2 kernel.
+syscall:102	LV2 syscall 102.
+syscall:107	LV2 syscall 107.
 syscall:128	LV2 syscall 128.
+syscall:130	LV2 syscall 130.
+syscall:141	LV2 syscall 141.
 syscall:147	LV2 syscall 147.
 syscall:26	LV2 syscall 26.
 syscall:324	LV2 syscall 324.

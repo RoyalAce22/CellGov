@@ -22,7 +22,9 @@ impl PpuInstruction {
     ///
     /// [PPC-Book3 p:10 s:2.2.3] With MSR\[FP\] = 0 the processor executes no floating-point instruction, floating-point loads, stores and moves included.
     /// [CBE-Handbook p:740 s:A.3.2] Table A-8: the vector loads include `lvsl` and `lvsr`, and the PPE runs `dst`, `dstst` and `dss` as no-ops.
-    /// [AltiVec-PEM p:2-9 s:2.5] The data stream instructions and the VRSAVE moves run with the vector unit disabled.
+    /// [AltiVec-PEM p:2-9 s:2.5] An instruction that accesses a vector register or the VSCR needs the vector unit. The data stream instructions and the VRSAVE moves run with it disabled.
+    ///
+    /// Facts: `topic:hw.ppu.unit_bits`.
     pub(crate) const fn facility(&self) -> Option<Facility> {
         use PpuInstruction as I;
         match self {

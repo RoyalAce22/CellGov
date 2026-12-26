@@ -152,6 +152,7 @@ impl PpuExecutionUnit {
             // When the kernel resumes a thread that it switched out, FP and
             // VXU are off, after a wake and after a preemption alike (the
             // `lv1_sc_unit_events` capture, 4.93 CEX).
+            // Facts: `topic:hw.ppu.unit_bits`.
             self.state.set_units_used(0);
             self.timing
                 .note_syscall_resumed(kind == cellgov_exec::ResumeKind::Preempted);

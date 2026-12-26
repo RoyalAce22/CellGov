@@ -40,8 +40,10 @@ pub struct RunningThread {
     pub decrementer: u32,
 }
 
-/// The registers of each PPE hardware thread, by thread, or `None` for a
-/// thread that neither runs nor stands in a `pause`.
+/// The registers of each PPE hardware thread, by thread.
+///
+/// A thread has `None` if it neither runs nor stands in a `pause`, or if
+/// its unit gives no registers.
 ///
 /// A paused thread's slot gives the decrementer that its wake tests. The
 /// model signals no paused thread, so its PC and MSR reach no handler.

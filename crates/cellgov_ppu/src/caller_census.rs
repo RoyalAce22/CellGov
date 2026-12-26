@@ -566,16 +566,17 @@ pub(crate) fn maybe_writes_gpr(raw: u32, gpr: u32) -> bool {
 /// `n` set for GPR `n`.
 ///
 /// The mask holds only the GPRs that the word writes, where
-/// [`maybe_writes_gpr`] holds each GPR that a register field names.
+/// [`maybe_writes_gpr`] reads its answer from the register fields alone.
 /// The mask holds every GPR for these words:
 /// - `lswx`, which reads its byte count from XER at run time;
 /// - `sc`, whose handler can write any GPR;
 /// - a fused pair, which decode does not produce.
 ///
-/// A word that the PPE refuses as illegal keeps the answer of
+/// A [`PpuInstruction::PpeIllegal`] word takes the answer of
 /// [`maybe_writes_gpr`], because its error handler can emulate it. An
 /// illegal `lq` also writes RT and RT+1, which [`maybe_writes_gpr`]
-/// does not hold.
+/// does not hold. An invalid form of a load or a store gets the same
+/// mask as a valid form, although the PPE refuses it.
 pub(crate) fn written_gprs(decoded: &PpuInstruction) -> u32 {
     use PpuInstruction as I;
     match *decoded {

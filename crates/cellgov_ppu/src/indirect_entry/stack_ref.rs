@@ -123,8 +123,7 @@ impl StackRef {
 pub(super) enum Place {
     /// At `by` plus the offset of each slot of the access from its base.
     ///
-    /// When `surely` is not set, the access can also reach memory that is
-    /// not in the stack.
+    /// When `surely` is not set, the access need not reach those slots.
     At { by: i64, surely: bool },
     /// At an offset that the flow cannot place.
     Unplaced,
@@ -248,8 +247,8 @@ impl StackRefs {
         Some(placed)
     }
 
-    /// The access that [`Self::placed`] gives, with the store at the offset
-    /// that the state gives its base.
+    /// The access that [`Self::placed`] gives, before a set
+    /// [`Self::r1_apart`] clears the `surely` of a store.
     ///
     /// An `stq` can leave storage as it was, because the PPE does not
     /// implement it and its error handler need not emulate it.
@@ -519,15 +518,16 @@ impl StackRefs {
     ///
     /// `loaded` holds the value that each load of eight bytes gives its
     /// GPR, and `update` holds the value that an update form gives RA.
-    /// A GPR that the word surely writes holds:
+    /// A GPR that the word surely writes, and that `loaded` and `update`
+    /// do not name, holds:
     /// - after a step from a GPR that holds an address: that address plus
     ///   the step;
     /// - after another computation from such a GPR: an address that the
     ///   flow cannot place;
     /// - otherwise: no address.
     ///
-    /// A GPR that the word can write keeps what it held and can also hold
-    /// another value.
+    /// A GPR that the word can write, but does not surely write, can hold
+    /// what it held, the value that the word gives it, or another value.
     ///
     /// The state keeps r1 at 0. The caller moves the state when the word
     /// writes r1.

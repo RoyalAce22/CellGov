@@ -38,7 +38,7 @@ fn shadow_raised() -> StateChange {
 #[test]
 fn a_high_line_sets_the_pending_byte_raises_the_plug_bit_and_wakes_the_paused_thread() {
     // A firmware whose logical PPE id no table gives makes no shadow test on
-    // the return. The decrementer's step reads no such id.
+    // the return. The DEC = 0 write does not depend on that id.
     //
     // A return that writes DEC = 0 leaves GT in CR0
     // [OFW-4.93 lv1 a:0x102C-0x107C].

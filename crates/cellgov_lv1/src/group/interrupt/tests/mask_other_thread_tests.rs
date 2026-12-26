@@ -121,7 +121,9 @@ fn an_update_for_a_paused_thread_wakes_it_only_for_a_bit_that_its_shadow_and_mas
     // The wake check ANDs the shadow with the mask, and a zero result wakes
     // nothing [OFW-4.93 lv1 a:0x2C6B40-0x2C6B84]. The woken thread's return
     // makes the same test and raises by its saved MSR
-    // [OFW-4.93 lv1 a:0x18E0-0x1918].
+    // [OFW-4.93 lv1 a:0x18E0-0x1918]. It also writes DEC = 0 where lv1
+    // found the decrementer negative [OFW-4.93 lv1 a:0x2C632C-0x2C6374]
+    // [OFW-4.93 lv1 a:0x102C-0x1050].
     //
     // The shadow, the mask, the saved MSR, and the raise of the woken
     // thread's return, or `None` for a thread that stays paused.
@@ -142,15 +144,16 @@ fn an_update_for_a_paused_thread_wakes_it_only_for_a_bit_that_its_shadow_and_mas
                 decrementer_wakes: false,
             };
             hv.apply_change_unchecked(InterruptChange::ThreadPaused(paused).into());
-            // A paused thread's unit is blocked, so it gives no running
-            // registers.
-            let disposition = dispatch(
-                &mut hv,
-                &update_of(thread),
-                &storage(mask),
+            // The paused thread's slot gives the negative decrementer that
+            // its wake tests.
+            let mut registers = RunningThreads::default();
+            registers.0[usize::from(thread)] = Some(RunningThread {
+                pc: 0x8000_0000_0007_e8c4,
                 msr,
-                &RunningThreads::default(),
-            );
+                decrementer: 0x8000_0000,
+            });
+            let disposition =
+                dispatch(&mut hv, &update_of(thread), &storage(mask), msr, &registers);
             let expected = match woken {
                 None => answered(None, Vec::new(), Vec::new()),
                 Some(raise) => answered(
@@ -158,7 +161,7 @@ fn an_update_for_a_paused_thread_wakes_it_only_for_a_bit_that_its_shadow_and_mas
                     vec![ThreadResume {
                         thread,
                         external: Some(raise),
-                        clears_decrementer: false,
+                        clears_decrementer: true,
                     }],
                     Vec::new(),
                 ),
