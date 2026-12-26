@@ -2,12 +2,12 @@
 //!
 //! Facts: `topic:lv1.network`.
 
-use super::status::{
+use crate::lv1::status::{
     zero_extended, LV1_DUPLICATE_ENTRY, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NOT_IMPLEMENTED,
     LV1_NO_ENTRY, LV1_WRONG_STATE,
 };
-use super::storage::STORAGE_DEVICE_ID_MAX;
-use super::storage_registration::registration;
+use crate::lv1::storage::STORAGE_DEVICE_ID_MAX;
+use crate::lv1::storage_registration::registration;
 
 /// The handler of hypercall 191 in one firmware's lv1.
 ///
@@ -26,7 +26,7 @@ pub struct StatusIndicatorHandler {
 /// Each firmware whose lv1 image shows the handler, ascending.
 ///
 /// The address is the entry of hypercall 191 in the live 4.93 hypercall
-/// table ([`super::table::LIVE_TABLE_HANDLERS`]).
+/// table ([`crate::lv1::table::LIVE_TABLE_HANDLERS`]).
 pub const STATUS_INDICATOR_HANDLERS: &[StatusIndicatorHandler] = &[StatusIndicatorHandler {
     firmware: "4.93",
     handler: 0x308204,
@@ -154,7 +154,7 @@ pub struct InterruptPortHandler {
 /// Each firmware whose lv1 image shows the handler, ascending.
 ///
 /// The address is the entry of hypercall 197 in the live 4.93 hypercall
-/// table ([`super::table::LIVE_TABLE_HANDLERS`]).
+/// table ([`crate::lv1::table::LIVE_TABLE_HANDLERS`]).
 pub const INTERRUPT_PORT_HANDLERS: &[InterruptPortHandler] = &[InterruptPortHandler {
     firmware: "4.93",
     handler: 0x305CF0,
@@ -233,7 +233,7 @@ pub const STORAGE_PORT_BUSY_R3: u64 = 0x0000_0008_FFFF_FFF7;
 ///
 /// Facts: `topic:lv1.network.storage_connect`.
 ///
-/// [`NETWORK_PORT_CAPTURE`]: super::event_port::NETWORK_PORT_CAPTURE
+/// [`NETWORK_PORT_CAPTURE`]: crate::lv1::event_port::NETWORK_PORT_CAPTURE
 pub const STORAGE_PORT_ID_LIMIT: u64 = 64;
 
 /// Reports whether [`registration`] lists the bus 4 `device` with a recorded interrupt-port path for `firmware`.
@@ -269,7 +269,7 @@ pub struct DisconnectPortHandler {
 /// Each firmware whose lv1 image shows the handler, ascending.
 ///
 /// The address is the entry of hypercall 198 in the live 4.93 hypercall
-/// table ([`super::table::LIVE_TABLE_HANDLERS`]).
+/// table ([`crate::lv1::table::LIVE_TABLE_HANDLERS`]).
 pub const DISCONNECT_PORT_HANDLERS: &[DisconnectPortHandler] = &[DisconnectPortHandler {
     firmware: "4.93",
     handler: 0x305B8C,
@@ -315,7 +315,7 @@ pub struct NetControlHandler {
 /// Each firmware whose lv1 image shows the handler, ascending.
 ///
 /// The address is the entry of hypercall 194 in the live 4.93 hypercall
-/// table ([`super::table::LIVE_TABLE_HANDLERS`]).
+/// table ([`crate::lv1::table::LIVE_TABLE_HANDLERS`]).
 pub const NET_CONTROL_HANDLERS: &[NetControlHandler] = &[NetControlHandler {
     firmware: "4.93",
     handler: 0x307D2C,
@@ -334,10 +334,11 @@ pub fn net_control_handler(firmware: &str) -> Option<&'static NetControlHandler>
 ///
 /// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis. The capture reads 1 in the flag byte at +0 of
-/// the device's object, and 2 in the state word. No lv1 code read stores
+/// the device's object, and 2 in the state word. lv1's init stores 1 in
 /// the flag byte.
 ///
-/// Facts: `topic:lv1.network.request_function`.
+/// Facts: `topic:lv1.network.port_flags`,
+/// `topic:lv1.network.request_function`.
 pub const NET_CONTROL_CAPTURE: &str = "lv1_network_control";
 
 /// The largest bus id that the handler's first check passes, unsigned
@@ -463,11 +464,12 @@ pub struct VlanFields {
 /// The fields that the reference console's lv1 holds after the boot to
 /// the XMB, as the capture [`NET_CONTROL_VLAN_FIELDS_CAPTURE`] reads them.
 ///
-/// No lv1 code read stores either field. The capture does not show the
-/// values at the time of the kernel's first request 4. With these fields,
-/// request 4 fails with [`NET_CONTROL_VLAN_NONE_R3`] for each selector.
+/// lv1's init stores both fields from the boot parameters. With these
+/// fields, request 4 fails with [`NET_CONTROL_VLAN_NONE_R3`] for each
+/// selector.
 ///
-/// Facts: `topic:lv1.network.request_4_the_vlan_id`.
+/// Facts: `topic:lv1.network.port_flags`,
+/// `topic:lv1.network.request_4_the_vlan_id`.
 pub const CONSOLE_VLAN_FIELDS: VlanFields = VlanFields {
     capability: 1,
     flag: 0,
@@ -584,10 +586,8 @@ pub const fn net_control_device_r3(bus: u64, device: u64) -> Option<u64> {
 /// The check passes a code from 1 to [`NET_CONTROL_REQUEST_MAX`]. When
 /// `privileged` is true, it passes a code from 1 to
 /// [`NET_CONTROL_PRIVILEGED_REQUEST_MAX`] instead. The handler takes
-/// `privileged` from one bit of the mask that the function
-/// [OFW-4.93 lv1 a:0x309664] gives. The index of the bit is the
-/// doubleword at +80 of the object at HSPRG0 - 26600
-/// [OFW-4.93 lv1 a:0x307F20-0x307F3C] [OFW-4.93 lv1 a:0x309844-0x309860].
+/// `privileged` from [`net_control_privileged`](super::net_control_privileged)
+/// for the caller's partition [OFW-4.93 lv1 a:0x307F20-0x307F3C].
 pub const fn net_control_request_range_r3(request: u64, privileged: bool) -> Option<u64> {
     let max = if privileged {
         NET_CONTROL_PRIVILEGED_REQUEST_MAX
@@ -618,7 +618,7 @@ pub struct InterruptMaskHandler {
 /// Each firmware whose lv1 image shows the handler, ascending.
 ///
 /// The address is the entry of hypercall 193 in the live 4.93 hypercall
-/// table ([`super::table::LIVE_TABLE_HANDLERS`]).
+/// table ([`crate::lv1::table::LIVE_TABLE_HANDLERS`]).
 pub const INTERRUPT_MASK_HANDLERS: &[InterruptMaskHandler] = &[InterruptMaskHandler {
     firmware: "4.93",
     handler: 0x307FE0,
@@ -690,45 +690,45 @@ pub const fn interrupt_mask_device_r3(bus: u64, device: u64) -> Option<u64> {
 }
 
 #[cfg(test)]
-#[path = "tests/network_status_indicator_tests.rs"]
+#[path = "../tests/network_status_indicator_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/network_interrupt_mask_tests.rs"]
+#[path = "../tests/network_interrupt_mask_tests.rs"]
 mod interrupt_mask_tests;
 
 #[cfg(test)]
-#[path = "tests/network_interrupt_port_tests.rs"]
+#[path = "../tests/network_interrupt_port_tests.rs"]
 mod interrupt_port_tests;
 
 #[cfg(test)]
-#[path = "tests/network_storage_device_port_tests.rs"]
+#[path = "../tests/network_storage_device_port_tests.rs"]
 mod storage_device_port_tests;
 
 #[cfg(test)]
-#[path = "tests/network_disconnect_port_tests.rs"]
+#[path = "../tests/network_disconnect_port_tests.rs"]
 mod disconnect_port_tests;
 
 #[cfg(test)]
-#[path = "tests/network_control_tests.rs"]
+#[path = "../tests/network_control_tests.rs"]
 mod control_tests;
 
 #[cfg(test)]
-#[path = "tests/network_control_console_tests.rs"]
+#[path = "../tests/network_control_console_tests.rs"]
 mod control_console_tests;
 
 #[cfg(test)]
-#[path = "tests/network_control_vlan_tests.rs"]
+#[path = "../tests/network_control_vlan_tests.rs"]
 mod control_vlan_tests;
 
 #[cfg(test)]
-#[path = "tests/network_control_vlan_console_tests.rs"]
+#[path = "../tests/network_control_vlan_console_tests.rs"]
 mod control_vlan_console_tests;
 
 #[cfg(test)]
-#[path = "tests/network_control_vlan_fields_tests.rs"]
+#[path = "../tests/network_control_vlan_fields_tests.rs"]
 mod control_vlan_fields_tests;
 
 #[cfg(test)]
-#[path = "tests/network_control_vlan_fields_console_tests.rs"]
+#[path = "../tests/network_control_vlan_fields_console_tests.rs"]
 mod control_vlan_fields_console_tests;

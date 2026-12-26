@@ -58,10 +58,14 @@ holds each step with its address.
   gives 294 when it is 0 and 296 otherwise
   [OFW-4.93 lv1 a:0x244EC8-0x244EE0] [OFW-4.93 lv1 a:0x244E88-0x244E8C].
 
-No lv1 code read stores either field. The code that stores the byte at
-+27 of the global object is at [OFW-4.93 lv1 a:0x23E22C] and
-[OFW-4.93 lv1 a:0x23E634]. No store to +28 or +32 of the global object
-is found through any TOC slot that holds 0x3682B0.
+lv1's init makes the global object and stores both fields
+[OFW-4.93 lv1 a:0x3AB4E4-0x3AB700]:
+
+- The doubleword at +32 is the boot parameter `sys.lv1.iosys.network`,
+  or 0 without one. Init sets its bit 63 when bit 45 of the boot
+  parameter `sys.hw.config` is clear.
+- The byte at +28 is 0, and init stores 1 in it for some values of
+  `sys.hw.config` and `sys.hw.model_emulate`.
 
 ## Files
 
@@ -86,6 +90,6 @@ The fields:
 
 ## What the capture does not settle
 
-The capture reads the fields after the boot to the XMB. It does not
-show the values at the time of the kernel's first request 4. CellGov's
-hypervisor takes the fields as this capture reads them.
+The capture reads the fields after the boot to the XMB. The value of the
+boot parameter `sys.lv1.iosys.network` on the console is not captured.
+CellGov's hypervisor takes the fields as this capture reads them.

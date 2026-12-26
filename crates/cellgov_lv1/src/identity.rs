@@ -35,6 +35,9 @@ pub struct ConsoleIdentity {
     /// [`NET_CONTROL_MAC_ADDRESS_BITS`](cellgov_ps3_abi::lv1::network::NET_CONTROL_MAC_ADDRESS_BITS)
     /// bits.
     pub mac_address: u64,
+    /// The two wireless channel words that lv1 gets with the MAC address;
+    /// see [`net_control_channels`](cellgov_ps3_abi::lv1::network::net_control_channels).
+    pub channel_words: [u64; 2],
 }
 
 impl Default for ConsoleIdentity {
@@ -95,11 +98,14 @@ impl ConsoleIdentity {
 /// - The MAC address is 02:00:00:00:00:01, a locally administered unicast
 ///   address. The IEEE gives no such address to a manufacturer, so no
 ///   console ships with it.
+/// - The channel words are 0, which lv1 reads as a console with no channel
+///   data. No source gives the format of the second word.
 pub const SYNTHETIC_CONSOLE_IDENTITY: ConsoleIdentity = ConsoleIdentity {
     device_id: *b"CellGov deviceID",
     product_code: 0x84,
     product_sub_code: 8,
     mac_address: 0x0200_0000_0001,
+    channel_words: [0; 2],
 };
 
 #[cfg(test)]

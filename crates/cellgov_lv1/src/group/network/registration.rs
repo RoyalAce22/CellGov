@@ -3,8 +3,9 @@
 
 use cellgov_mem::lanes;
 use cellgov_mem::scheme::{HashedSurface, Stamp};
-use cellgov_ps3_abi::lv1::network::TORN_DOWN_STATE_WORD;
+use cellgov_ps3_abi::lv1::network::{WakeList, TORN_DOWN_STATE_WORD};
 
+use super::wake_on_lan::{WakeAddresses, WakeListChange};
 use super::{control, disconnect_port, indicator, interrupt_mask, interrupt_port};
 use crate::group::state::StateChange;
 use crate::group::table::Group;
@@ -45,6 +46,16 @@ pub(crate) const GROUP: Group = Group {
             source: Some(TORN_DOWN_SOURCE),
             stamp: Stamp::Version(33),
         },
+        HashedSurface {
+            name: "the network device's wake on LAN address lists",
+            source: Some(WAKE_ADDRESSES_SOURCE),
+            stamp: Stamp::Pending,
+        },
+        HashedSurface {
+            name: "the network device's IPv4 address",
+            source: Some(IP_ADDRESS_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -68,6 +79,15 @@ pub(crate) const INTERRUPT_MASK_SOURCE: u8 = 234;
 /// adds no term.
 pub(crate) const TORN_DOWN_SOURCE: u8 = 235;
 
+/// The lane source of the wake on LAN address lists: one object for each
+/// slot that holds an address, whose field 1 holds the address, and one
+/// for each list that matches every address.
+pub(crate) const WAKE_ADDRESSES_SOURCE: u8 = 236;
+
+/// The lane source of the network device's IPv4 address: one object,
+/// whose field 1 holds the address. An address of 0 adds no term.
+pub(crate) const IP_ADDRESS_SOURCE: u8 = 237;
+
 /// The network device group's state.
 ///
 /// The state holds these values:
@@ -76,9 +96,13 @@ pub(crate) const TORN_DOWN_SOURCE: u8 = 235;
 /// - the interrupt mask that the partition set last, or that lv1's
 ///   teardown stored;
 /// - whether lv1's teardown stored [`TORN_DOWN_STATE_WORD`] in the
-///   device's state word after the last open.
+///   device's state word after the last open;
+/// - the wake on LAN address lists;
+/// - the IPv4 address that the partition gave the device.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NetworkState {
+    wake_addresses: WakeAddresses,
+    ip_address: u32,
     indicator: Option<u64>,
     interrupt_port: Option<u64>,
     interrupt_mask: Option<u64>,
@@ -115,6 +139,18 @@ impl NetworkState {
         self.torn_down
     }
 
+    /// The network device's wake on LAN address lists.
+    pub fn wake_addresses(&self) -> &WakeAddresses {
+        &self.wake_addresses
+    }
+
+    /// The IPv4 address that the partition gave the network device, or 0
+    /// when it gave none. lv1's init stores the 0
+    /// [OFW-4.93 lv1 a:0x23DF7C-0x23DF8C].
+    pub fn ip_address(&self) -> u32 {
+        self.ip_address
+    }
+
     /// Applies `change` to the state.
     pub(crate) fn apply(&mut self, change: NetworkChange) {
         match change {
@@ -122,6 +158,8 @@ impl NetworkState {
             NetworkChange::InterruptPortConnected(id) => self.interrupt_port = Some(id),
             NetworkChange::InterruptPortDisconnected => self.interrupt_port = None,
             NetworkChange::InterruptMaskSet(mask) => self.interrupt_mask = Some(mask),
+            NetworkChange::WakeListChanged(list, change) => self.wake_addresses.apply(list, change),
+            NetworkChange::IpAddressSet(address) => self.ip_address = address,
             NetworkChange::SetUp => self.torn_down = false,
             NetworkChange::TornDown => {
                 self.indicator = None;
@@ -132,9 +170,8 @@ impl NetworkState {
         }
     }
 
-    /// The sync-state terms of the indicator, the interrupt port, the
-    /// interrupt mask and the torn-down state word. A value that is not
-    /// set adds no term.
+    /// The sync-state terms of every value of the state. A value that is
+    /// not set adds no term.
     pub fn sync_term(&self) -> u128 {
         let indicator = self.indicator.map_or(0, |address| {
             lanes::value_term(STATUS_INDICATOR_SOURCE, 0, &address)
@@ -150,10 +187,17 @@ impl NetworkState {
         } else {
             0
         };
+        let ip_address = if self.ip_address == 0 {
+            0
+        } else {
+            lanes::value_term(IP_ADDRESS_SOURCE, 0, &self.ip_address)
+        };
         indicator
             .wrapping_add(port)
             .wrapping_add(mask)
             .wrapping_add(state_word)
+            .wrapping_add(self.wake_addresses.sync_term())
+            .wrapping_add(ip_address)
     }
 }
 
@@ -173,6 +217,10 @@ pub enum NetworkChange {
     InterruptPortDisconnected,
     /// The call set this interrupt mask for the network device.
     InterruptMaskSet(u64),
+    /// The call changed this wake on LAN address list.
+    WakeListChanged(WakeList, WakeListChange),
+    /// The call gave the network device this IPv4 address.
+    IpAddressSet(u32),
     /// lv1's open of the network device ran the device's setup. The setup
     /// stores 2 in the device's state word [OFW-4.93 lv1 a:0x23E1C8-0x23E1D4].
     SetUp,
@@ -204,3 +252,7 @@ mod interrupt_mask_hash_tests;
 #[cfg(test)]
 #[path = "tests/torn_down_hash_tests.rs"]
 mod torn_down_hash_tests;
+
+#[cfg(test)]
+#[path = "tests/wake_on_lan_hash_tests.rs"]
+mod wake_on_lan_hash_tests;

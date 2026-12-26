@@ -51,7 +51,10 @@ fn control(r: &HypercallRequest) -> HypercallDisposition {
         &open(),
         &NetworkState::default(),
         &SYNTHETIC_CONSOLE_IDENTITY,
-        TABLE_FIELDS,
+        ControlSettings {
+            vlan_fields: TABLE_FIELDS,
+            ..CONSOLE_SETTINGS
+        },
     )
 }
 

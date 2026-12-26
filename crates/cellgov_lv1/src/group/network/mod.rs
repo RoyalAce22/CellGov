@@ -10,6 +10,8 @@ mod interrupt_port;
 mod registration;
 mod state_word;
 mod storage_port;
+mod wake_on_lan;
 
 pub(crate) use registration::GROUP;
 pub use registration::{NetworkChange, NetworkState};
+pub use wake_on_lan::{WakeAddresses, WakeListChange};

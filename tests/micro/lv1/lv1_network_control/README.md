@@ -86,5 +86,5 @@ The fields:
   device, so the game OS partition holds the device open.
 - The flag byte is 1. So the request function passes the device on to
   its request switch.
-- No lv1 code read stores the flag byte. CellGov's hypervisor takes it
-  as 1 for an open network device, as this capture reads it.
+- lv1's init stores 1 in the flag byte when it makes the device's object
+  [OFW-4.93 lv1 a:0x3AB6B4-0x3AB6C0] [OFW-4.93 lv1 a:0x23DF88].

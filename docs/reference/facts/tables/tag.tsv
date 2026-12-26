@@ -413,16 +413,26 @@ topic:lv1.network.4_93_kernel_s_call_of_disconnect_interrupt_event_receive_port	
 topic:lv1.network.4_93_kernel_s_call_of_net_control_request_1	The 4.93 kernel's call of `net_control` request 1
 topic:lv1.network.4_93_kernel_s_call_of_net_set_interrupt_status_indicator	The 4.93 kernel's call of `net_set_interrupt_status_indicator`
 topic:lv1.network.4_93_kernel_s_calls_of_net_control_request_4	The 4.93 kernel's calls of `net_control` request 4
+topic:lv1.network.4_93_kernel_s_calls_of_net_control_requests	The 4.93 kernel's calls of the `net_control` requests other than 1 and 4
 topic:lv1.network.4_93_kernel_s_calls_of_net_set_interrupt_mask	The 4.93 kernel's calls of `net_set_interrupt_mask`
 topic:lv1.network.a_storage_device_s_interrupt_port	A storage device's interrupt port
 topic:lv1.network.access_check	The access check
 topic:lv1.network.indicator_address	The indicator address
 topic:lv1.network.port_connect_function	The port connect function
 topic:lv1.network.port_disconnect_function	The port disconnect function
+topic:lv1.network.port_flags	The port flags of the global object
+topic:lv1.network.privilege_mask	The privilege mask
 topic:lv1.network.registration	The registration
 topic:lv1.network.request_1_the_mac_address	Request 1, the MAC address
+topic:lv1.network.request_2_the_port_status	Request 2, the port status
+topic:lv1.network.request_3_the_negotiation_mode	Request 3, the negotiation mode
 topic:lv1.network.request_4_the_vlan_id	Request 4, the VLAN id
+topic:lv1.network.request_5_wake_on_lan	Request 5, wake on LAN
+topic:lv1.network.request_6_the_channels	Request 6, the wireless channel words
+topic:lv1.network.request_8_the_receive_mode	Request 8, the receive mode
 topic:lv1.network.request_function	The request function
+topic:lv1.network.requests_9_to_11_the_wireless_adapter	Requests 7 and 9 to 11, the wireless adapter
+topic:lv1.network.requests_with_bit_0_set	The request codes with bit 0 set
 topic:lv1.network.state_word	The state word
 topic:lv1.network.storage_bus_s_interrupt_port	The storage bus's interrupt port
 topic:lv1.network.storage_connect	The storage connect

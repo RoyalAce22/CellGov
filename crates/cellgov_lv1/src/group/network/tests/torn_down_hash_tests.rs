@@ -39,9 +39,9 @@ fn the_state_word_adds_its_own_term_and_a_set_up_removes_it() {
 }
 
 #[test]
-fn the_torn_down_surface_is_newer_than_the_mask_surface() {
-    // The stamp is pending until the scheme's tag moves, and then a version
-    // after the one that first covered the mask.
+fn each_later_surface_is_newer_than_the_surface_before_it() {
+    // Each later stamp is pending until the scheme's tag moves, and then a
+    // version after the one that first covered the earlier surface.
     let stamp_of = |source: u8| {
         let surfaces: Vec<_> = GROUP
             .hashed_surfaces
@@ -51,14 +51,23 @@ fn the_torn_down_surface_is_newer_than_the_mask_surface() {
         assert_eq!(surfaces.len(), 1, "source {source}");
         surfaces[0].stamp
     };
-    let Stamp::Version(mask) = stamp_of(INTERRUPT_MASK_SOURCE) else {
-        panic!("the mask surface has no version");
-    };
-    let stamp = stamp_of(TORN_DOWN_SOURCE);
-    assert!(
-        matches!(stamp, Stamp::Pending) || matches!(stamp, Stamp::Version(v) if v > mask),
-        "{stamp:?} after the mask's version {mask}"
-    );
+    // The later source, then the source before it.
+    let cases = [
+        (TORN_DOWN_SOURCE, INTERRUPT_MASK_SOURCE),
+        (WAKE_ADDRESSES_SOURCE, TORN_DOWN_SOURCE),
+        (IP_ADDRESS_SOURCE, TORN_DOWN_SOURCE),
+    ];
+    assert_eq!(cases.len(), 3);
+    for (source, before) in cases {
+        let Stamp::Version(earlier) = stamp_of(before) else {
+            panic!("source {source}: the surface of source {before} has no version");
+        };
+        let stamp = stamp_of(source);
+        assert!(
+            matches!(stamp, Stamp::Pending) || matches!(stamp, Stamp::Version(v) if v > earlier),
+            "source {source}: {stamp:?} after version {earlier}"
+        );
+    }
     assert_eq!(TORN_DOWN_SOURCE, 235);
     assert_eq!(TORN_DOWN_STATE_WORD, 3);
 }

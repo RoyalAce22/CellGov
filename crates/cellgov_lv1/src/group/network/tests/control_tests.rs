@@ -54,7 +54,7 @@ fn control(r: &HypercallRequest, devices: &DeviceBusState) -> HypercallDispositi
         devices,
         &NetworkState::default(),
         &SYNTHETIC_CONSOLE_IDENTITY,
-        CONSOLE_VLAN_FIELDS,
+        CONSOLE_SETTINGS,
     )
 }
 
@@ -99,7 +99,7 @@ fn request_1_gives_the_mac_address_of_the_identity_that_the_hypervisor_serves() 
             &open(),
             &NetworkState::default(),
             &other,
-            CONSOLE_VLAN_FIELDS
+            CONSOLE_SETTINGS
         ),
         mac_answer(OTHER_MAC)
     );
@@ -145,51 +145,29 @@ fn each_failed_device_check_gets_its_marked_status_before_the_open_check() {
     }
 }
 
-/// [OFW-4.93 lv1 a:0x307F40-0x307F48] and
-/// [OFW-4.93 lv1 a:0x307F84-0x307F98] both fail these codes.
+/// - Request ranges: [OFW-4.93 lv1 a:0x307F40-0x307F48] and
+///   [OFW-4.93 lv1 a:0x307F84-0x307F98].
+/// - No case: [OFW-4.93 lv1 a:0x244AF4-0x244B24].
 #[test]
-fn a_code_outside_both_request_ranges_gets_r5_marked() {
-    let codes = [0, NET_CONTROL_PRIVILEGED_REQUEST_MAX + 1, u64::MAX];
-    assert_eq!(codes.len(), 3);
-    for code in codes {
-        assert_eq!(
-            control(&request(1, 0, code, [0; 3]), &open()),
-            answered(NET_CONTROL_REQUEST_RANGE_R3),
-            "code {code:#x}"
-        );
-    }
-}
-
-#[test]
-fn a_code_that_only_the_privilege_bit_passes_is_a_refusal() {
-    let codes = [
-        NET_CONTROL_REQUEST_MAX + 1,
-        0x8000_0000_0000_0001,
-        NET_CONTROL_PRIVILEGED_REQUEST_MAX,
+fn a_code_that_no_request_takes_gets_its_status() {
+    const RANGE: u64 = NET_CONTROL_REQUEST_RANGE_R3;
+    const NO_CASE: u64 = 0xFFFF_FFEF;
+    // The code, r6 to r8, and r3.
+    let cases = [
+        (0, [0; 3], RANGE),
+        (NET_CONTROL_REQUEST_MAX + 1, [1, 0, 0], NO_CASE),
+        (1 << 32, [1, 0, 0], NO_CASE),
+        (0x7FFF_FFFF_FFFF_FFFF, [1, 0, 0], NO_CASE),
+        (0x8000_0000_0000_0000, [1, 0, 0], NO_CASE),
+        (NET_CONTROL_PRIVILEGED_REQUEST_MAX + 1, [0; 3], RANGE),
+        (u64::MAX, [0; 3], RANGE),
     ];
-    assert_eq!(codes.len(), 3);
-    for code in codes {
-        let call = request(1, 0, code, [0; 3]);
+    assert_eq!(cases.len(), 7);
+    for (code, inputs, r3) in cases {
         assert_eq!(
-            control(&call, &open()),
-            refused(&call, PRIVILEGED_REQUEST.what),
+            control(&request(1, 0, code, inputs), &open()),
+            answered(r3),
             "code {code:#x}"
-        );
-    }
-}
-
-#[test]
-fn a_code_from_2_to_11_other_than_4_is_a_refusal() {
-    let codes: Vec<u64> = (2..=NET_CONTROL_REQUEST_MAX)
-        .filter(|&code| code != 4)
-        .collect();
-    assert_eq!(codes.len(), 9);
-    for code in codes {
-        let call = request(1, 0, code, [0; 3]);
-        assert_eq!(
-            control(&call, &open()),
-            refused(&call, UNMODELLED_REQUEST.what),
-            "code {code}"
         );
     }
 }
@@ -238,7 +216,7 @@ fn a_call_at_a_firmware_whose_handler_is_not_read_is_a_refusal() {
                 &open(),
                 &NetworkState::default(),
                 &SYNTHETIC_CONSOLE_IDENTITY,
-                CONSOLE_VLAN_FIELDS
+                CONSOLE_SETTINGS
             ),
             refused(&call, UNREAD_FIRMWARE.what),
             "{firmware:?}"
