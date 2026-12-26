@@ -15,12 +15,14 @@ fn header(tag: u32, service: u32, request: u32, reply: u32) -> [u8; 16] {
     header
 }
 
-/// 0x38 request bytes with the request id `id` and service 0x19000 at +0
-/// and +8, and the byte value `fill` in each other byte.
+/// 0x38 request bytes with the request id `id`, service 0x19000 and the
+/// kernel's authority id at +0, +8 and +32, and the byte value `fill` in
+/// each other byte.
 fn body(id: u64, fill: u8) -> Vec<u8> {
     let mut body = vec![fill; 0x38];
     body[..8].copy_from_slice(&id.to_be_bytes());
     body[8..16].copy_from_slice(&0x19000u64.to_be_bytes());
+    body[32..40].copy_from_slice(&0x1050_0000_0300_0001u64.to_be_bytes());
     body
 }
 
@@ -56,7 +58,7 @@ fn the_reply_is_the_reply_header_then_the_request_bytes_with_the_status_and_data
     .expect("a reply");
     assert_eq!(reply.len(), 16 + 0x38);
     assert_eq!(reply, expected_reply(&request));
-    assert_eq!(reply[16 + 20..16 + 40], [0xA5; 20]);
+    assert_eq!(reply[16 + 20..16 + 32], [0xA5; 12]);
 }
 
 #[test]
@@ -141,6 +143,7 @@ fn counts_other_than_the_reply_s_are_a_refusal() {
             Err(NoReply::Unsourced(Unsourced {
                 service: 0x19000,
                 request: Some(0x19002),
+                authority: None,
                 part: SIZE_PART,
             })),
             "{request:#x} {reply:#x}"
@@ -200,6 +203,7 @@ fn a_request_with_no_source_for_its_reply_gets_the_reason_for_its_service() {
             Err(NoReply::Unsourced(Unsourced {
                 service,
                 request: Some(id),
+                authority: None,
                 part,
             })),
             "{firmware} {service:#x} {id:#x} {identity:?}"

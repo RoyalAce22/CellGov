@@ -30,7 +30,12 @@ fn the_kernel_s_first_request_has_a_reply_at_4_93_only() {
         GAME_OS_FIRST_DISPATCHER_REQUEST,
     )
     .expect("a source gives the reply");
-    assert_eq!(reply.bytes, 0x38);
+    // lv1 has a default rule for this request that permits each authority id
+    // [OFW-4.93 lv1 a:0x5C5D00-0x5C5D0C].
+    assert_eq!(
+        (reply.access, reply.bytes),
+        (DispatcherAccess::EachId, 0x38)
+    );
     assert_eq!(
         game_os_dispatcher_reply(
             "4.92",

@@ -13,14 +13,21 @@
 //! - [`cellgov_ps3_abi::lv1::uart::GAME_OS_EEPROM_DISPATCHER_REQUESTS`],
 //!   with the status and the EEPROM byte of its row.
 //!
+//! Each row holds for the authority ids that it permits, because lv1 makes
+//! an access check with that id before a service gets the request
+//! [OFW-4.93 lv1 a:0x5BDA54-0x5BDB18]. A request with another id is a
+//! refusal that names the id, and not a reply with an error status: a
+//! policy file, which was not read, can permit more ids.
+//!
 //! Facts: `topic:lv1.uart.reply_to_the_kernel_s_first_request`,
-//! `topic:lv1.uart.kernel_s_eeprom_request`.
+//! `topic:lv1.uart.kernel_s_eeprom_request`,
+//! `topic:lv1.uart.request_authority_ids`.
 
 use cellgov_ps3_abi::lv1::uart::{
     dispatcher_header_reply_bytes, dispatcher_header_request_bytes, dispatcher_header_service,
     dispatcher_header_tag, dispatcher_reply_header, game_os_dispatcher_reply,
     game_os_eeprom_dispatcher_request, game_os_identity_dispatcher_request,
-    game_os_random_dispatcher_request, DISPATCHER_EEPROM_AUTHORITY_OFFSET,
+    game_os_random_dispatcher_request, DispatcherAccess, DISPATCHER_AUTHORITY_OFFSET,
     DISPATCHER_EEPROM_DATA_OFFSET, DISPATCHER_EEPROM_OFFSET_OFFSET, DISPATCHER_HEADER_BYTES,
     DISPATCHER_RANDOM_DATA_BYTES, DISPATCHER_REPLY_DATA_OFFSET, DISPATCHER_REPLY_STATUS_OFFSET,
     GAME_OS_FIRST_DISPATCHER_REQUEST, GAME_OS_FIRST_DISPATCHER_SERVICE,
@@ -49,10 +56,9 @@ pub(super) const REQUEST_PART: &str = "a reply of this service, which the dispat
 pub(super) const DEVICE_TYPE_PART: &str =
     "a device type for the product code of the served console identity";
 
-/// The part of the reply to a request for an EEPROM byte with another
-/// authority id than the id whose status a source gives.
-pub(super) const AUTHORITY_PART: &str =
-    "the answer of lv1's access check for the request's authority id";
+/// The part of the reply to a request whose table row does not permit its
+/// authority id.
+pub(super) const AUTHORITY_PART: &str = "the status of the reply for the request's authority id";
 
 /// The part of the reply to a request for an EEPROM byte at another offset
 /// than the offset whose byte a source gives.
@@ -81,6 +87,46 @@ struct ServedReply {
     data: Vec<u8>,
 }
 
+/// The part of a reply that no source gives.
+struct Missing {
+    part: &'static str,
+    /// The request's authority id, when `part` depends on it.
+    authority: Option<u64>,
+}
+
+impl From<&'static str> for Missing {
+    fn from(part: &'static str) -> Self {
+        Self {
+            part,
+            authority: None,
+        }
+    }
+}
+
+/// Checks that `access` permits the authority id of the request bytes
+/// `body`.
+///
+/// # Errors
+///
+/// Returns the [`Missing`] part in these cases:
+/// - `body` ends before the end of the authority id;
+/// - `access` does not permit the id.
+fn check_authority(body: &[u8], access: DispatcherAccess) -> Result<(), Missing> {
+    let bytes = body
+        .get(DISPATCHER_AUTHORITY_OFFSET..)
+        .and_then(|rest| rest.first_chunk())
+        .ok_or(SIZE_PART)?;
+    let sent = u64::from_be_bytes(*bytes);
+    if access.permits(sent) {
+        Ok(())
+    } else {
+        Err(Missing {
+            part: AUTHORITY_PART,
+            authority: Some(sent),
+        })
+    }
+}
+
 /// The reply that CellGov builds for request `request` of service
 /// `service` at `firmware`, with the data bytes of `identity` for a
 /// request of the identity table.
@@ -89,11 +135,12 @@ struct ServedReply {
 ///
 /// # Errors
 ///
-/// Returns the part of the reply that no source gives in these cases:
+/// Returns the [`Missing`] part in these cases:
 /// - no table gives the request;
+/// - `body` ends before the end of its authority id, or the row does not
+///   permit that id;
 /// - the request is of the EEPROM table, and `body` ends before the end of
-///   its EEPROM offset, or holds another authority id or another EEPROM
-///   offset than the row;
+///   its EEPROM offset, or holds another EEPROM offset than the row;
 /// - the request is 0x19002, and the product code of `identity` is not
 ///   the device type of the reply's row.
 fn served_reply(
@@ -102,8 +149,9 @@ fn served_reply(
     service: u32,
     request: u64,
     body: &[u8],
-) -> Result<ServedReply, &'static str> {
+) -> Result<ServedReply, Missing> {
     if let Some(random) = game_os_random_dispatcher_request(firmware, service, request) {
+        check_authority(body, random.access)?;
         return Ok(ServedReply {
             bytes: random.bytes,
             status: random.status,
@@ -112,6 +160,7 @@ fn served_reply(
         });
     }
     if let Some(row) = game_os_identity_dispatcher_request(firmware, service, request) {
+        check_authority(body, row.access)?;
         return Ok(ServedReply {
             bytes: row.bytes,
             status: row.status,
@@ -122,19 +171,13 @@ fn served_reply(
     if let Some(row) = game_os_eeprom_dispatcher_request(firmware, service, request) {
         // lv1 makes its access check before the service reads the offset
         // [OFW-4.93 lv1 a:0x5BDA54-0x5BDB18].
-        let authority = body
-            .get(DISPATCHER_EEPROM_AUTHORITY_OFFSET..)
-            .and_then(|rest| rest.first_chunk())
-            .ok_or(SIZE_PART)?;
-        if u64::from_be_bytes(*authority) != row.authority {
-            return Err(AUTHORITY_PART);
-        }
+        check_authority(body, row.access)?;
         let offset = body
             .get(DISPATCHER_EEPROM_OFFSET_OFFSET..)
             .and_then(|rest| rest.first_chunk())
             .ok_or(SIZE_PART)?;
         if u32::from_be_bytes(*offset) != row.offset {
-            return Err(EEPROM_OFFSET_PART);
+            return Err(EEPROM_OFFSET_PART.into());
         }
         return Ok(ServedReply {
             bytes: row.bytes,
@@ -145,10 +188,11 @@ fn served_reply(
     }
     let reply = game_os_dispatcher_reply(firmware, service, request)
         .ok_or_else(|| unserved_part(service))?;
+    check_authority(body, reply.access)?;
     let first =
         service == GAME_OS_FIRST_DISPATCHER_SERVICE && request == GAME_OS_FIRST_DISPATCHER_REQUEST;
     if first && !identity.has_device_type(&reply.data) {
-        return Err(DEVICE_TYPE_PART);
+        return Err(DEVICE_TYPE_PART.into());
     }
     Ok(ServedReply {
         bytes: reply.bytes,
@@ -207,6 +251,8 @@ pub(super) struct Unsourced {
     /// The request id that the request bytes start with, or `None` when
     /// the header counts fewer than 8 request bytes.
     pub(super) request: Option<u64>,
+    /// The request's authority id, when `part` depends on it.
+    pub(super) authority: Option<u64>,
     /// The part of the reply that no source gives.
     pub(super) part: &'static str,
 }
@@ -225,6 +271,7 @@ impl NoReply {
                     pc: request.pc,
                     service: unsourced.service,
                     request: unsourced.request,
+                    authority: unsourced.authority,
                     part: unsourced.part,
                 })
             }
@@ -267,8 +314,9 @@ pub(super) fn dispatcher_reply(
 /// - `last` holds bytes past the end of the request;
 /// - no table that CellGov builds a reply from gives the header's service
 ///   and the request id at `firmware`;
-/// - the request asks for an EEPROM byte with another authority id or at
-///   another offset than its table row;
+/// - the request's table row does not permit its authority id;
+/// - the request asks for an EEPROM byte at another offset than its table
+///   row;
 /// - the request is 0x19002, and the product code of `identity` is not
 ///   the device type that its table row gives;
 /// - the header's counts are not the counts of that reply.
@@ -299,17 +347,19 @@ pub(super) fn dispatcher_reply_with(
     }
     let service = dispatcher_header_service(&header);
     let id = pending.with(last).first_doubleword();
-    let unsourced = |part| {
+    let missing = |missing: Missing| {
         NoReply::Unsourced(Unsourced {
             service,
             request: id,
-            part,
+            authority: missing.authority,
+            part: missing.part,
         })
     };
+    let unsourced = |part: &'static str| missing(part.into());
     let reply_bytes = dispatcher_header_reply_bytes(&header);
     let id_known = id.ok_or_else(|| unsourced(unserved_part(service)))?;
     let mut body = bytes[HEADER..].to_vec();
-    let reply = served_reply(firmware, identity, service, id_known, &body).map_err(unsourced)?;
+    let reply = served_reply(firmware, identity, service, id_known, &body).map_err(missing)?;
     if request_bytes != reply.bytes as usize || reply_bytes != reply.bytes {
         return Err(unsourced(SIZE_PART));
     }
@@ -332,6 +382,10 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/reply_unsourced_tests.rs"]
 mod unsourced_tests;
+
+#[cfg(test)]
+#[path = "tests/reply_authority_tests.rs"]
+mod authority_tests;
 
 #[cfg(test)]
 #[path = "tests/reply_random_tests.rs"]

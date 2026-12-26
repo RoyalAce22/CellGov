@@ -54,6 +54,7 @@ fn request_0x5003_at_a_firmware_with_no_image_read_gets_the_refusal_for_its_serv
         Err(NoReply::Unsourced(Unsourced {
             service: 0x5000,
             request: Some(0x5003),
+            authority: None,
             part: REQUEST_PART,
         }))
     );
@@ -61,30 +62,52 @@ fn request_0x5003_at_a_firmware_with_no_image_read_gets_the_refusal_for_its_serv
 
 #[test]
 fn the_refusal_names_hypercall_163_the_service_id_the_request_id_and_the_part() {
-    let unsourced = NoReply::Unsourced(Unsourced {
-        service: 0x5000,
-        request: Some(0x5002),
-        part: REQUEST_PART,
-    });
-    let refusal = HypercallRefusal::DispatcherRequest {
-        unit: UnitId::new(0),
-        pc: KERNEL_SC,
-        service: 0x5000,
-        request: Some(0x5002),
-        part: REQUEST_PART,
-    };
-    assert_eq!(
-        unsourced.refusal(&write(KERNEL_SC)),
-        HypercallDisposition::Refused(refusal)
-    );
-    assert_eq!(refusal.number(), Some(163));
-    assert_eq!(
-        refusal.to_string(),
-        "hypercall 163 from UnitId(0) at pc 0x8000000000016fd8: CellGov does not model the reply \
-         to request 0x5002 of service 0x5000 on the dispatcher manager's port: no source gives a \
-         reply of this service, which the dispatcher manager relays from the service or gives from \
-         its own state"
-    );
+    // Keep the cases sorted by request id.
+    let cases = [
+        (
+            0x5000,
+            0x5002,
+            None,
+            REQUEST_PART,
+            "hypercall 163 from UnitId(0) at pc 0x8000000000016fd8: CellGov does not model the \
+             reply to request 0x5002 of service 0x5000 on the dispatcher manager's port: no source \
+             gives a reply of this service, which the dispatcher manager relays from the service or \
+             gives from its own state",
+        ),
+        (
+            0x19000,
+            0x19003,
+            Some(0x12),
+            AUTHORITY_PART,
+            "hypercall 163 from UnitId(0) at pc 0x8000000000016fd8: CellGov does not model the \
+             reply to request 0x19003 with the authority id 0x0000000000000012 of service 0x19000 \
+             on the dispatcher manager's port: no source gives the status of the reply for the \
+             request's authority id",
+        ),
+    ];
+    for (service, request, authority, part, message) in cases {
+        let unsourced = NoReply::Unsourced(Unsourced {
+            service,
+            request: Some(request),
+            authority,
+            part,
+        });
+        let refusal = HypercallRefusal::DispatcherRequest {
+            unit: UnitId::new(0),
+            pc: KERNEL_SC,
+            service,
+            request: Some(request),
+            authority,
+            part,
+        };
+        assert_eq!(
+            unsourced.refusal(&write(KERNEL_SC)),
+            HypercallDisposition::Refused(refusal),
+            "{request:#x}"
+        );
+        assert_eq!(refusal.number(), Some(163), "{request:#x}");
+        assert_eq!(refusal.to_string(), message, "{request:#x}");
+    }
 }
 
 #[test]
@@ -94,6 +117,7 @@ fn the_refusal_of_a_request_with_no_request_id_says_so() {
         pc: KERNEL_SC,
         service: 0x19000,
         request: None,
+        authority: None,
         part: SERVICE_REQUEST_PART,
     };
     assert_eq!(
@@ -105,7 +129,8 @@ fn the_refusal_of_a_request_with_no_request_id_says_so() {
 }
 
 /// `RANDOM_HEADER` with `request` request bytes and `reply` reply bytes,
-/// then `request` request bytes that start with the request id `id`.
+/// then `request` request bytes that start with the request id `id` and
+/// hold the authority id of [`random_body`] at +32, where they reach it.
 fn random_request_with(id: u64, request: u32, reply: u32) -> (PendingRequest, Vec<u8>) {
     let mut header = RANDOM_HEADER;
     header[8..12].copy_from_slice(&request.to_be_bytes());
@@ -113,6 +138,9 @@ fn random_request_with(id: u64, request: u32, reply: u32) -> (PendingRequest, Ve
     let mut body = vec![0u8; request as usize];
     if let Some(first) = body.get_mut(..8) {
         first.copy_from_slice(&id.to_be_bytes());
+    }
+    if let Some(authority) = body.get_mut(32..40) {
+        authority.copy_from_slice(&0x1070_0000_3100_0001u64.to_be_bytes());
     }
     (PendingRequest::empty(PORT).with(&header), body)
 }
@@ -126,6 +154,7 @@ fn request_0x5003_with_counts_other_than_0x40_gets_the_refusal_of_its_sizes() {
             Err(NoReply::Unsourced(Unsourced {
                 service: 0x5000,
                 request: Some(0x5003),
+                authority: None,
                 part: SIZE_PART,
             })),
             "{request:#x} {reply:#x}"
@@ -141,6 +170,7 @@ fn another_request_of_service_0x5000_gets_the_refusal_for_its_service() {
         Err(NoReply::Unsourced(Unsourced {
             service: 0x5000,
             request: Some(0x5002),
+            authority: None,
             part: REQUEST_PART,
         }))
     );
@@ -155,6 +185,7 @@ fn a_request_of_service_0x5000_with_fewer_than_8_request_bytes_has_no_request_id
             Err(NoReply::Unsourced(Unsourced {
                 service: 0x5000,
                 request: None,
+                authority: None,
                 part: REQUEST_PART,
             })),
             "{request:#x}"

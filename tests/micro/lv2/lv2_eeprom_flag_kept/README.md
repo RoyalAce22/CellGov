@@ -9,8 +9,8 @@ lv1's code alone does not settle the status. The handler of the request
 gives the status of its EEPROM read. Before that, lv1's dispatcher
 manager asks an access check about the request, and a "no" gives a reply
 of a status alone (`topic:lv1.uart.kernel_s_eeprom_request` in the facts
-tables). The rule of that check for the kernel's id is not in the code
-that was read. The test `uart_eeprom_reply_console_tests` holds the
+tables). An internal rule of lv1 permits the kernel's id for this request
+(`topic:lv1.uart.request_authority_ids`). The test `uart_eeprom_reply_console_tests` holds the
 status of `cellgov_ps3_abi::lv1::uart::GAME_OS_EEPROM_DISPATCHER_REQUESTS`
 to this capture.
 

@@ -374,7 +374,7 @@ pub enum HypercallRefusal {
         "hypercall {} from {unit:?} at pc 0x{pc:016x}: CellGov does not model the reply to {} of \
          service 0x{service:x} on the dispatcher manager's port: no source gives {part}",
         cellgov_ps3_abi::lv1::call::WRITE_VIRTUAL_UART,
-        RequestId(*request)
+        RequestId { request: *request, authority: *authority }
     )]
     DispatcherRequest {
         /// The unit that made the call.
@@ -386,6 +386,8 @@ pub enum HypercallRefusal {
         /// The request id that the request bytes start with. The value is
         /// `None` when the header counts fewer than 8 request bytes.
         request: Option<u64>,
+        /// The authority id of the request, when `part` depends on it.
+        authority: Option<u64>,
         /// The part of the reply that no source gives.
         part: &'static str,
     },
@@ -506,13 +508,20 @@ impl HypercallRefusal {
 }
 
 /// The request that a [`HypercallRefusal::DispatcherRequest`] names.
-struct RequestId(Option<u64>);
+struct RequestId {
+    request: Option<u64>,
+    authority: Option<u64>,
+}
 
 impl std::fmt::Display for RequestId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self.0 {
-            Some(id) => write!(f, "request 0x{id:x}"),
-            None => f.write_str("a request with no request id"),
+        match self.request {
+            Some(id) => write!(f, "request 0x{id:x}")?,
+            None => f.write_str("a request with no request id")?,
+        }
+        match self.authority {
+            Some(id) => write!(f, " with the authority id 0x{id:016x}"),
+            None => Ok(()),
         }
     }
 }

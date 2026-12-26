@@ -4,10 +4,23 @@ use super::*;
 fn requests_0x19003_and_0x19004_of_service_0x19000_have_identity_reply_data_at_4_93() {
     // The size function of each class gives both counts
     // [OFW-4.93 lv2_kernel a:0x8000000000229a74]
-    // [OFW-4.93 lv2_kernel a:0x8000000000229f34].
-    for (request, bytes, data) in [
-        (0x19003, 0x38, GameOsIdentityData::DeviceId),
-        (0x19004, 0x30, GameOsIdentityData::ProductCodes),
+    // [OFW-4.93 lv2_kernel a:0x8000000000229f34]. lv1 has a default rule
+    // for 0x19004 that permits each authority id
+    // [OFW-4.93 lv1 a:0x5C5D24-0x5C5D30], and three rules for 0x19003
+    // [OFW-4.93 lv1 a:0x5C5CB4-0x5C5D14].
+    for (request, access, bytes, data) in [
+        (
+            0x19003,
+            DispatcherAccess::Rules(DEVICE_ID_ACCESS_RULES),
+            0x38,
+            GameOsIdentityData::DeviceId,
+        ),
+        (
+            0x19004,
+            DispatcherAccess::EachId,
+            0x30,
+            GameOsIdentityData::ProductCodes,
+        ),
     ] {
         assert_eq!(
             game_os_identity_dispatcher_request("4.93", 0x19000, request),
@@ -15,6 +28,7 @@ fn requests_0x19003_and_0x19004_of_service_0x19000_have_identity_reply_data_at_4
                 firmware: "4.93",
                 service: 0x19000,
                 request,
+                access,
                 bytes,
                 status: 0,
                 data,

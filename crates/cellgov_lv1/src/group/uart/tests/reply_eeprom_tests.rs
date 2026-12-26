@@ -60,13 +60,17 @@ fn request_0x600b_gets_status_0_at_16_and_the_byte_0xff_at_48_over_the_request_b
 fn an_eeprom_request_that_no_source_answers_gets_the_part_that_is_missing() {
     const ID: u64 = KERNEL_AUTHORITY;
     // Keep the cases sorted by firmware, authority id, offset, request bytes
-    // and reply bytes. A request of 0x2B bytes ends inside the offset field.
-    // A request with a wrong authority id and a wrong offset gets the
-    // authority part: lv1 makes its access check before the service reads the
-    // offset [OFW-4.93 lv1 a:0x5BDA54-0x5BDB18].
+    // and reply bytes. A request of 0x27 bytes ends inside the authority id,
+    // one of 0x28 bytes ends right after it, and one of 0x2B bytes ends
+    // inside the offset field. A request with a wrong authority id and a
+    // wrong offset or count gets the authority part: lv1 makes its access
+    // check before the service gets the request
+    // [OFW-4.93 lv1 a:0x5BDA54-0x5BDB18].
     let cases = [
         ("4.92", ID, KERNEL_OFFSET, 0x38, 0x38, REQUEST_PART),
         ("4.93", 0, 0, 0x38, 0x38, AUTHORITY_PART),
+        ("4.93", 0, KERNEL_OFFSET, 0x27, 0x38, SIZE_PART),
+        ("4.93", 0, KERNEL_OFFSET, 0x28, 0x38, AUTHORITY_PART),
         ("4.93", 0, KERNEL_OFFSET, 0x38, 0x38, AUTHORITY_PART),
         ("4.93", ID, 0, 0x38, 0x38, EEPROM_OFFSET_PART),
         ("4.93", ID, 0x48C06, 0x38, 0x38, EEPROM_OFFSET_PART),
@@ -77,7 +81,7 @@ fn an_eeprom_request_that_no_source_answers_gets_the_part_that_is_missing() {
         ("4.93", ID, 0x48C0B, 0x38, 0x38, EEPROM_OFFSET_PART),
         ("4.93", ID + 1, KERNEL_OFFSET, 0x38, 0x38, AUTHORITY_PART),
     ];
-    assert_eq!(cases.len(), 11);
+    assert_eq!(cases.len(), 13);
     for (firmware, authority, offset, request, reply, part) in cases {
         assert_eq!(
             dispatcher_reply(
@@ -88,6 +92,7 @@ fn an_eeprom_request_that_no_source_answers_gets_the_part_that_is_missing() {
             Err(NoReply::Unsourced(Unsourced {
                 service: 0x6000,
                 request: Some(0x600B),
+                authority: (part == AUTHORITY_PART).then_some(authority),
                 part,
             })),
             "{firmware} {authority:#x} {offset:#x} {request:#x} {reply:#x}"

@@ -2,6 +2,8 @@
 //! service ports: the dispatcher manager (port 10) and the system
 //! manager (port 2), with their request headers and their replies.
 
+use super::{DispatcherAccess, DEVICE_ID_ACCESS_RULES, RANDOM_ACCESS_RULES};
+
 /// An lv1 service that holds the peer of a port of the GameOS partition's
 /// virtual UART.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -196,6 +198,8 @@ pub struct GameOsDispatcherReply {
     pub service: u32,
     /// The request id that the request bytes start with.
     pub request: u64,
+    /// The authority ids that lv1's access check permits.
+    pub access: DispatcherAccess,
     /// The count of request bytes and the count of reply bytes that the
     /// request header gives.
     pub bytes: u32,
@@ -213,15 +217,21 @@ pub struct GameOsDispatcherReply {
 /// isolated SPU module builds the data bytes from data of the console, so
 /// no image read gives them.
 ///
+/// lv1's access class for the request, 0x43
+/// [OFW-4.93 lv1 a:0x5D7830-0x5D783C], has a default rule that permits
+/// each authority id [OFW-4.93 lv1 a:0x5C5D00-0x5C5D0C].
+///
 /// `ss_server2.fself` writes the status and the data bytes over the
 /// request bytes. Each other byte of the reply is the request byte at the
 /// same offset.
 ///
-/// Facts: `topic:lv1.uart.reply_to_the_kernel_s_first_request`.
+/// Facts: `topic:lv1.uart.reply_to_the_kernel_s_first_request`,
+/// `topic:lv1.uart.request_authority_ids`.
 pub const GAME_OS_DISPATCHER_REPLIES: &[GameOsDispatcherReply] = &[GameOsDispatcherReply {
     firmware: "4.93",
     service: GAME_OS_FIRST_DISPATCHER_SERVICE,
     request: GAME_OS_FIRST_DISPATCHER_REQUEST,
+    access: DispatcherAccess::EachId,
     bytes: 0x38,
     status: 0,
     data: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x84],
@@ -229,6 +239,9 @@ pub const GAME_OS_DISPATCHER_REPLIES: &[GameOsDispatcherReply] = &[GameOsDispatc
 
 /// The reply to request `request` of service `service` at the firmware
 /// version `firmware`, or `None` when no source gives it.
+///
+/// The reply holds only for an authority id that the row's `access`
+/// permits.
 pub fn game_os_dispatcher_reply(
     firmware: &str,
     service: u32,
@@ -256,6 +269,8 @@ pub struct GameOsRandomDispatcherRequest {
     pub service: u32,
     /// The request id that the request bytes start with.
     pub request: u64,
+    /// The authority ids that lv1's access check permits.
+    pub access: DispatcherAccess,
     /// The count of request bytes and the count of reply bytes that the
     /// request header gives.
     pub bytes: u32,
@@ -278,12 +293,14 @@ pub struct GameOsRandomDispatcherRequest {
 /// no image read gives them. The kernel keeps the first 20 bytes as the
 /// seed of its random number generator, only when the status is 0.
 ///
-/// Facts: `topic:lv1.uart.kernel_s_request_for_random_bytes`.
+/// Facts: `topic:lv1.uart.kernel_s_request_for_random_bytes`,
+/// `topic:lv1.uart.request_authority_ids`.
 pub const GAME_OS_RANDOM_DISPATCHER_REQUESTS: &[GameOsRandomDispatcherRequest] =
     &[GameOsRandomDispatcherRequest {
         firmware: "4.93",
         service: 0x5000,
         request: 0x5003,
+        access: DispatcherAccess::Rules(RANDOM_ACCESS_RULES),
         bytes: 0x40,
         status: 0,
     }];
@@ -291,6 +308,9 @@ pub const GAME_OS_RANDOM_DISPATCHER_REQUESTS: &[GameOsRandomDispatcherRequest] =
 /// The request `request` of service `service` at the firmware version
 /// `firmware`, or `None` when no image read shows its reply data to be
 /// random.
+///
+/// The status holds only for an authority id that the row's `access`
+/// permits.
 pub fn game_os_random_dispatcher_request(
     firmware: &str,
     service: u32,
@@ -346,6 +366,13 @@ pub const IDENTITY_DATA_PRODUCT_SUB_CODE_OFFSET: usize = 4;
 /// Facts: `topic:lv1.uart.kernel_s_device_id_request`.
 pub const DISPATCHER_DEVICE_ID_BYTES: usize = 16;
 
+/// The console capture of the first word of the device ID bytes that the
+/// kernel keeps from its own request 0x19003.
+///
+/// The value is the capture's ID in the microtest suite. Its README gives the
+/// method and the kernel addresses.
+pub const DEVICE_ID_REPLY_CAPTURE: &str = "lv2_device_id_kept";
+
 /// The data of the console that a reply to a request of
 /// [`GAME_OS_IDENTITY_DISPATCHER_REQUESTS`] holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -367,6 +394,8 @@ pub struct GameOsIdentityDispatcherRequest {
     pub service: u32,
     /// The request id that the request bytes start with.
     pub request: u64,
+    /// The authority ids that lv1's access check permits.
+    pub access: DispatcherAccess,
     /// The count of request bytes and the count of reply bytes that the
     /// request header gives.
     pub bytes: u32,
@@ -395,13 +424,21 @@ pub struct GameOsIdentityDispatcherRequest {
 /// An isolated SPU module of lv1 derives the data bytes from data of the
 /// console, so no image read gives them.
 ///
+/// lv1's access class for request 0x19004, 0x57
+/// [OFW-4.93 lv1 a:0x5D7850-0x5D785C], has a default rule that permits
+/// each authority id [OFW-4.93 lv1 a:0x5C5D24-0x5C5D30]. Request 0x19003
+/// has the rules [`DEVICE_ID_ACCESS_RULES`]. The capture
+/// [`DEVICE_ID_REPLY_CAPTURE`] agrees with the first of them.
+///
 /// Facts: `topic:lv1.uart.kernel_s_device_id_request`,
-/// `topic:lv1.uart.kernel_s_identity_request`.
+/// `topic:lv1.uart.kernel_s_identity_request`,
+/// `topic:lv1.uart.request_authority_ids`.
 pub const GAME_OS_IDENTITY_DISPATCHER_REQUESTS: &[GameOsIdentityDispatcherRequest] = &[
     GameOsIdentityDispatcherRequest {
         firmware: "4.93",
         service: 0x19000,
         request: 0x19003,
+        access: DispatcherAccess::Rules(DEVICE_ID_ACCESS_RULES),
         bytes: 0x38,
         status: 0,
         data: GameOsIdentityData::DeviceId,
@@ -410,6 +447,7 @@ pub const GAME_OS_IDENTITY_DISPATCHER_REQUESTS: &[GameOsIdentityDispatcherReques
         firmware: "4.93",
         service: 0x19000,
         request: 0x19004,
+        access: DispatcherAccess::EachId,
         bytes: 0x30,
         status: 0,
         data: GameOsIdentityData::ProductCodes,
@@ -419,6 +457,9 @@ pub const GAME_OS_IDENTITY_DISPATCHER_REQUESTS: &[GameOsIdentityDispatcherReques
 /// The request `request` of service `service` at the firmware version
 /// `firmware`, or `None` when no image read shows its reply data to come
 /// from data of the console.
+///
+/// The status holds only for an authority id that the row's `access`
+/// permits.
 pub fn game_os_identity_dispatcher_request(
     firmware: &str,
     service: u32,

@@ -317,6 +317,7 @@ fn a_completing_write_with_no_reply_gets_the_refusal_that_names_its_reason() {
             pc: KERNEL_SC,
             service: 0x19000,
             request: Some(0x19002),
+            authority: None,
             part: reply::SIZE_PART,
         })
     );

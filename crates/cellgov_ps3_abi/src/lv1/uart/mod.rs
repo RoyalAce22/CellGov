@@ -17,10 +17,12 @@
 //!
 //! Facts: `topic:lv1.uart`.
 
+mod access;
 mod eeprom;
 mod port;
 mod service;
 
+pub use access::*;
 pub use eeprom::*;
 pub use port::*;
 pub use service::*;
@@ -32,6 +34,10 @@ mod tests;
 #[cfg(test)]
 #[path = "../tests/uart_console_tests.rs"]
 mod console_tests;
+
+#[cfg(test)]
+#[path = "../tests/uart_device_id_reply_console_tests.rs"]
+mod device_id_reply_console_tests;
 
 #[cfg(test)]
 #[path = "../tests/uart_eeprom_reply_console_tests.rs"]
@@ -76,6 +82,10 @@ mod reply_tests;
 #[cfg(test)]
 #[path = "../tests/uart_reply_console_tests.rs"]
 mod reply_console_tests;
+
+#[cfg(test)]
+#[path = "../tests/uart_access_tests.rs"]
+mod access_tests;
 
 #[cfg(test)]
 #[path = "../tests/uart_random_request_tests.rs"]

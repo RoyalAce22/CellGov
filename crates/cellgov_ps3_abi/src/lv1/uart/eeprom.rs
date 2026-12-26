@@ -1,14 +1,7 @@
 //! The GameOS kernel's request to lv1's update manager for one byte of
 //! the EEPROM, with the reply that a source gives.
 
-/// The offset of the caller's authority id, a big-endian doubleword, in the
-/// request bytes of [`GAME_OS_EEPROM_DISPATCHER_REQUESTS`]
-/// [OFW-4.93 lv2_kernel a:0x8000000000212fb4]
-/// [OFW-4.93 lv2_kernel a:0x8000000000212eb4-0x8000000000212f60].
-///
-/// lv1's access check takes this id before a service gets the request
-/// [OFW-4.93 lv1 a:0x5BDA54-0x5BDB18].
-pub const DISPATCHER_EEPROM_AUTHORITY_OFFSET: usize = 32;
+use super::{DispatcherAccess, EEPROM_ACCESS_RULES};
 
 /// The offset of the EEPROM offset, a big-endian word, in the request
 /// bytes of [`GAME_OS_EEPROM_DISPATCHER_REQUESTS`]
@@ -41,8 +34,8 @@ pub struct GameOsEepromDispatcherRequest {
     pub service: u32,
     /// The request id that the request bytes start with.
     pub request: u64,
-    /// The authority id at [`DISPATCHER_EEPROM_AUTHORITY_OFFSET`].
-    pub authority: u64,
+    /// The authority ids that lv1's access check permits.
+    pub access: DispatcherAccess,
     /// The EEPROM offset at [`DISPATCHER_EEPROM_OFFSET_OFFSET`].
     pub offset: u32,
     /// The count of request bytes and the count of reply bytes that the
@@ -65,17 +58,21 @@ pub struct GameOsEepromDispatcherRequest {
 /// 0x1050000003000001
 /// [OFW-4.93 lv2_kernel a:0x800000000004fadc-0x800000000004fafc].
 ///
-/// The capture [`EEPROM_REPLY_CAPTURE`] gives the status, for that
-/// authority id alone. No image read gives the byte: it is the value in a
-/// private backup of the reference console.
+/// The capture [`EEPROM_REPLY_CAPTURE`] gives the status for that authority
+/// id. The other ids of [`EEPROM_ACCESS_RULES`] get the same status, because
+/// the update manager gives the ids of a request only to its print function
+/// [OFW-4.93 lv1 a:0x528298-0x52832C], and the handler gives its worker only
+/// the EEPROM offset [OFW-4.93 lv1 a:0x500068-0x500078]. No image read gives
+/// the byte: it is the value in a private backup of the reference console.
 ///
-/// Facts: `topic:lv1.uart.kernel_s_eeprom_request`.
+/// Facts: `topic:lv1.uart.kernel_s_eeprom_request`,
+/// `topic:lv1.uart.request_authority_ids`.
 pub const GAME_OS_EEPROM_DISPATCHER_REQUESTS: &[GameOsEepromDispatcherRequest] =
     &[GameOsEepromDispatcherRequest {
         firmware: "4.93",
         service: 0x6000,
         request: 0x600B,
-        authority: 0x1050_0000_0300_0001,
+        access: DispatcherAccess::Rules(EEPROM_ACCESS_RULES),
         offset: 0x48C0A,
         bytes: 0x38,
         status: 0,
@@ -85,9 +82,8 @@ pub const GAME_OS_EEPROM_DISPATCHER_REQUESTS: &[GameOsEepromDispatcherRequest] =
 /// The EEPROM request `request` of service `service` at the firmware
 /// version `firmware`, or `None` when no source gives its reply.
 ///
-/// The caller compares the row's `authority` and `offset` with the
-/// request's. The reply holds only for that authority id and that EEPROM
-/// offset.
+/// The reply holds only for an authority id that the row's `access` permits
+/// and for the row's EEPROM `offset`.
 pub fn game_os_eeprom_dispatcher_request(
     firmware: &str,
     service: u32,

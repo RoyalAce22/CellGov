@@ -17,8 +17,9 @@ const BODY: usize = DISPATCHER_HEADER_BYTES as usize;
 /// A complete request `id` of service 0x19000 with `bytes` request and
 /// reply bytes, and its request bytes.
 ///
-/// Each request byte past the two ids is 0xA5, so a reply byte that the
-/// service writes differs from the byte that it echoes.
+/// Each request byte but the two ids and the kernel's authority id is
+/// 0xA5, so a reply byte that the service writes differs from the byte
+/// that it echoes.
 fn identity_request(id: u64, bytes: usize) -> (PendingRequest, Vec<u8>) {
     let mut header = [0u8; 16];
     header[..4].copy_from_slice(&TAG.to_be_bytes());
@@ -28,6 +29,7 @@ fn identity_request(id: u64, bytes: usize) -> (PendingRequest, Vec<u8>) {
     let mut body = vec![0xA5u8; bytes];
     body[..8].copy_from_slice(&id.to_be_bytes());
     body[8..16].copy_from_slice(&0x19000u64.to_be_bytes());
+    body[32..40].copy_from_slice(&0x1050_0000_0300_0001u64.to_be_bytes());
     (PendingRequest::empty(PORT).with(&header), body)
 }
 

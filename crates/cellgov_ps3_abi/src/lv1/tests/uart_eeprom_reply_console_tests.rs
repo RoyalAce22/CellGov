@@ -22,15 +22,26 @@ fn the_kernel_s_kept_flag_shows_status_0_which_the_eeprom_reply_gives() {
     let path = cellgov_micro_suite::required_peek!(EEPROM_REPLY_CAPTURE, "kept_flag.tsv");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
-    let flag = format!("{:#018x}\t2\tyes\t0x01", KERNEL_OBJECT + KEPT_FLAG);
+    let lines: Vec<&str> = text.lines().collect();
+    let [header, line] = lines[..] else {
+        panic!("{name}: {lines:?}");
+    };
+    assert_eq!(header, "address\treads\tagree\tbyte", "{name}");
+    let cells: Vec<&str> = line.split('\t').collect();
+    let [address, "2", "yes", value] = cells[..] else {
+        panic!("{name}: {line}");
+    };
     assert_eq!(
-        text.lines().collect::<Vec<_>>(),
-        ["address\treads\tagree\tbyte", &flag],
+        address,
+        format!("{:#018x}", KERNEL_OBJECT + KEPT_FLAG),
         "{name}"
     );
+    let flag = value
+        .strip_prefix("0x")
+        .and_then(|digits| u8::from_str_radix(digits, 16).ok())
+        .unwrap_or_else(|| panic!("{name}: {value} is not a 0x hex byte"));
+    assert_ne!(flag, 0, "{name}: a failed request leaves the flag clear");
     let row = game_os_eeprom_dispatcher_request("4.93", 0x6000, 0x600B).expect("a sourced reply");
-    assert_eq!(
-        (row.authority, row.offset, row.status),
-        (0x1050_0000_0300_0001, 0x48C0A, 0)
-    );
+    assert!(row.access.permits(0x1050_0000_0300_0001));
+    assert_eq!((row.offset, row.status), (0x48C0A, 0));
 }

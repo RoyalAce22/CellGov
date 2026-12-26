@@ -28,6 +28,7 @@ fn body() -> Vec<u8> {
     let mut body = vec![0u8; IDENTITY_BYTES];
     body[..8].copy_from_slice(&0x19004u64.to_be_bytes());
     body[8..16].copy_from_slice(&0x19000u64.to_be_bytes());
+    body[32..40].copy_from_slice(&0x1050_0000_0300_0001u64.to_be_bytes());
     body
 }
 

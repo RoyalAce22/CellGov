@@ -16,7 +16,10 @@ const DEVICE_ID_BYTES: u32 = 0x38;
 /// then `request` request bytes that start with the request id `id` and
 /// the service id 0x19000
 /// [OFW-4.93 lv2_kernel a:0x800000000022989c-0x80000000002298ac]
-/// [OFW-4.93 lv2_kernel a:0x80000000002298ec-0x80000000002298fc].
+/// [OFW-4.93 lv2_kernel a:0x80000000002298ec-0x80000000002298fc]. Where
+/// the bytes reach +32, they hold the kernel's authority id
+/// [OFW-4.93 lv2_kernel a:0x8000000000051f1c-0x8000000000051f34]
+/// [OFW-4.93 lv2_kernel a:0x800000000022a1a4-0x800000000022a1bc].
 fn identity_request_with(id: u64, request: u32, reply: u32) -> (PendingRequest, Vec<u8>) {
     let mut header = [0u8; 16];
     header[..4].copy_from_slice(&3u32.to_be_bytes());
@@ -30,6 +33,9 @@ fn identity_request_with(id: u64, request: u32, reply: u32) -> (PendingRequest, 
     if let Some(service) = body.get_mut(8..16) {
         service.copy_from_slice(&0x19000u64.to_be_bytes());
     }
+    if let Some(authority) = body.get_mut(32..40) {
+        authority.copy_from_slice(&0x1050_0000_0300_0001u64.to_be_bytes());
+    }
     (PendingRequest::empty(PORT).with(&header), body)
 }
 
@@ -37,6 +43,7 @@ fn identity_refusal(id: u64, part: &'static str) -> Result<Vec<u8>, NoReply> {
     Err(NoReply::Unsourced(Unsourced {
         service: 0x19000,
         request: Some(id),
+        authority: None,
         part,
     }))
 }

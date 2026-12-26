@@ -5782,6 +5782,51 @@ lv1.uart.reply_to_the_kernel_s_first_request.6	4.93	lv1	0x58e044-0x58e07c	disasm
 lv1.uart.reply_to_the_kernel_s_first_request.7	4.93	lv1	0x56cc5c-0x56cc6c	disasm	current	none	For request 0x19002, the handler stores its worker's return value as the status.
 lv1.uart.reply_to_the_kernel_s_first_request.8	4.93	lv1	0x593850	disasm	current	none	The worker builds the 16 data bytes with the isolated SPU module `aim_spu_module.self`.
 lv1.uart.reply_to_the_kernel_s_first_request.9	4.93	lv1	0x56e454-0x56e46c	disasm	current	none	The module reads data of the console that another request gives.
+lv1.uart.request_authority_ids.access_call	4.93	lv1	0x5c3b7c-0x5c3be0	disasm	current	none	The dispatcher manager's access check gives the partition id, the authority id and the access class of a request to the policy check.
+lv1.uart.request_authority_ids.access_class_19002	4.93	lv1	0x5d7830-0x5d783c	disasm	current	none	The dispatcher manager's table of access classes gives request 0x19002 the class 0x43.
+lv1.uart.request_authority_ids.access_class_19003	4.93	lv1	0x5d7840-0x5d784c	disasm	current	none	The dispatcher manager's table of access classes gives request 0x19003 the class 0x44.
+lv1.uart.request_authority_ids.access_class_19004	4.93	lv1	0x5d7850-0x5d785c	disasm	current	none	The dispatcher manager's table of access classes gives request 0x19004 the class 0x57.
+lv1.uart.request_authority_ids.access_class_5003	4.93	lv1	0x5d7690-0x5d769c	disasm	current	none	The dispatcher manager's table of access classes gives request 0x5003 the class 0x2A.
+lv1.uart.request_authority_ids.cache_first	4.93	lv2_kernel	0x800000000022b1e0-0x800000000022b28c	disasm	current	none	Syscall 867 sends a request only when the kernel holds no kept reply of that request.
+lv1.uart.request_authority_ids.cache_flag_19003	4.93	lv2_kernel	0x800000000022afbc-0x800000000022b008	disasm	current	none	The kernel keeps the reply to request 0x19003 only for the status 0.
+lv1.uart.request_authority_ids.cache_flag_19004	4.93	lv2_kernel	0x800000000022ae1c-0x800000000022ae48	disasm	current	none	The kernel keeps the reply to request 0x19004 only for the status 0.
+lv1.uart.request_authority_ids.default_rule	4.93	lv1	0x5c47f4-0x5c4810	disasm	current	none	A rule whose masks are 0 sets the default value of its class to the action of the rule.
+lv1.uart.request_authority_ids.denial_status	4.93	lv1	0x5bdb70-0x5bdbc4	disasm	current	none	The status of a denied request is 5 or 33, by the value of a repository node.
+lv1.uart.request_authority_ids.device_id_address	4.93	lv2_kernel	0x80000000003492e8-0x80000000003492ec	disasm	current	none	The kernel's TOC slot r2 - 26824 holds 0x80000000003e2e30, the address of the kept device ID bytes.
+lv1.uart.request_authority_ids.device_id_console	4.93	lv2_kernel	0x80000000003e2e30	capture	current	none	On the console, the word at 0x80000000003e2e30 is 1.
+lv1.uart.request_authority_ids.kernel_19002	4.93	lv2_kernel	0x800000000022a418-0x800000000022a430	disasm	current	none	Each sender of request 0x19002 that asks for the kernel itself gives the authority id 0x1050000003000001.
+lv1.uart.request_authority_ids.kernel_19003	4.93	lv2_kernel	0x8000000000051f1c-0x8000000000051f34	disasm	current	none	The kernel's start code sends request 0x19003 with the authority id 0x1050000003000001.
+lv1.uart.request_authority_ids.kernel_19004	4.93	lv2_kernel	0x800000000022a1a4-0x800000000022a1bc	disasm	current	none	Each sender of request 0x19004 that asks for the kernel itself gives the authority id 0x1050000003000001.
+lv1.uart.request_authority_ids.kernel_5003	4.93	lv2_kernel	0x800000000022839c-0x80000000002283b4	disasm	current	none	The kernel's one sender of request 0x5003 gives the authority id 0x1070000031000001.
+lv1.uart.request_authority_ids.lookup_kernel	4.93	lv2_kernel	0x8000000000050228-0x800000000005029c	disasm	current	none	The kernel's lookup of an authority id gives 0x1050000003000001 for the process ids 0 and -1.
+lv1.uart.request_authority_ids.mask_compare	4.93	lv1	0x5c82f0-0x5c8350	disasm	current	none	The rule lookup ANDs the ids of the request and the ids of a rule with the rule's masks before it compares them.
+lv1.uart.request_authority_ids.more_rules	4.93	lv1	0x5c48e4	disasm	current	none	After the internal rules, the security policy manager loads more rules from a policy file.
+lv1.uart.request_authority_ids.more_rules_action	4.93	lv1	0x5c471c-0x5c4724	disasm	current	none	The security policy manager accepts only the action 1 in a rule of the policy file.
+lv1.uart.request_authority_ids.more_rules_classes	4.93	lv1	0x5c47a0-0x5c47c8	disasm	current	none	The security policy manager accepts rules of the policy file for the classes 0x2A, 0x43, 0x44 and 0x57.
+lv1.uart.request_authority_ids.more_rules_default	4.93	lv1	0x5c47f4-0x5c4830	disasm	current	none	The security policy manager refuses a rule of the policy file whose masks are 0.
+lv1.uart.request_authority_ids.no_match	4.93	lv1	0x5c84bc-0x5c84f4	disasm	current	none	When no rule of a class matches, the lookup gives the default value of the class.
+lv1.uart.request_authority_ids.policy_action	4.93	lv1	0x5c45d8-0x5c45f0	disasm	current	none	The security policy manager asks its rules for the action 1 on each request 0x11001.
+lv1.uart.request_authority_ids.policy_groups	4.93	lv1	0x5d9820	disasm	current	none	The table of the internal rules has 10 groups of rules of 48 bytes each.
+lv1.uart.request_authority_ids.policy_load	4.93	lv1	0x5b709c	disasm	current	none	The process of the dispatcher manager loads the internal rules of the security policy manager at its start.
+lv1.uart.request_authority_ids.policy_request	4.93	lv1	0x5c3c58-0x5c3c74	disasm	current	none	The access check asks the security policy manager with the request 0x11001.
+lv1.uart.request_authority_ids.rule_2a	4.93	lv1	0x5c5550-0x5c55b4	disasm	current	none	The internal rule of class 0x2A permits the authority id 0x1070000031000001 of the partition id 0x1070000002000001.
+lv1.uart.request_authority_ids.rule_43	4.93	lv1	0x5c5d00-0x5c5d0c	disasm	current	none	The internal rule of class 0x43 has masks of 0, which permits each authority id.
+lv1.uart.request_authority_ids.rule_44_kernel	4.93	lv1	0x5c5cec-0x5c5cfc	disasm	current	none	One internal rule of class 0x44 permits the authority id 0x1050000003000001 of the partition id 0x1070000002000001.
+lv1.uart.request_authority_ids.rule_44_masked	4.93	lv1	0x5c5cb4-0x5c5ccc	disasm	current	none	One internal rule of class 0x44 permits the authority id 0x10700005FC000001 under the mask 0xFFF0FFFFFCFFFFFF, for the partition id 0x1070000002000001.
+lv1.uart.request_authority_ids.rule_44_second	4.93	lv1	0x5c5cc4-0x5c5d14	disasm	current	none	One internal rule of class 0x44 permits the authority id 0x10700003FF000001 of the partition id 0x1070000002000001.
+lv1.uart.request_authority_ids.rule_54_fourth	4.93	lv1	0x5c5a80-0x5c5a8c	disasm	current	none	One internal rule of class 0x54 permits the authority id 0x1070000501000001 of the partition id 0x1070000002000001.
+lv1.uart.request_authority_ids.rule_54_kernel	4.93	lv1	0x5c5a18-0x5c5a54	disasm	current	none	One internal rule of class 0x54, the class of request 0x600B, permits the authority id 0x1050000003000001 of the partition id 0x1070000002000001.
+lv1.uart.request_authority_ids.rule_54_masked	4.93	lv1	0x5c581c-0x5c5828	disasm	current	none	One internal rule of class 0x54 permits the authority id 0x10700005FC000001 under the mask 0xFFF0FFFFFCFFFFFF, for the partition id 0x1070000002000001.
+lv1.uart.request_authority_ids.rule_54_masked_second	4.93	lv1	0x5c58dc-0x5c58e8	disasm	current	none	One internal rule of class 0x54 permits the authority id 0x10700003FD000001 under the mask 0xFFF0FFFFFEFFFFFF, for the partition id 0x1070000002000001.
+lv1.uart.request_authority_ids.rule_54_second	4.93	lv1	0x5c580c-0x5c5818	disasm	current	none	One internal rule of class 0x54 permits the authority id 0x10700003FF000001 of the partition id 0x1070000002000001.
+lv1.uart.request_authority_ids.rule_54_third	4.93	lv1	0x5c59a8-0x5c59b4	disasm	current	none	One internal rule of class 0x54 permits the authority id 0x1070000300000001 of the partition id 0x1070000002000001.
+lv1.uart.request_authority_ids.rule_57	4.93	lv1	0x5c5d24-0x5c5d30	disasm	current	none	The internal rule of class 0x57 has masks of 0, which permits each authority id.
+lv1.uart.request_authority_ids.start_19004	4.93	lv2_kernel	0x80000000000a1fe4-0x80000000000a200c	disasm	current	none	The kernel's start code reaches a sender of request 0x19004.
+lv1.uart.request_authority_ids.start_device_id	4.93	lv2_kernel	0x8000000000052000-0x8000000000052044	disasm	current	none	The kernel's start code writes 0 in each of the 16 kept device ID bytes when its request 0x19003 returns a status other than 0.
+lv1.uart.request_authority_ids.start_halt_19002	4.93	lv2_kernel	0x8000000000051f44-0x8000000000051f7c	disasm	current	none	The kernel's start code halts when its request 0x19002 returns a status other than 0.
+lv1.uart.request_authority_ids.syscall_867	4.93	lv2_kernel	0x80000000002295c8-0x8000000000229614	disasm	current	none	Syscall 867 sends the requests 0x19002, 0x19003 and 0x19004 with the authority id of its caller.
+lv1.uart.request_authority_ids.syscall_870	4.93	lv2_kernel	0x800000000022b874-0x800000000022b878	disasm	current	none	Syscall 870 sends request 0x19003 with the authority id of its caller.
+lv1.uart.request_authority_ids.update_manager_print	4.93	lv1	0x528298-0x52832c	disasm	current	none	The request function of the update manager reads the 16 bytes at +24 of the request and gives them to its print function.
 lv1.uart.service_ports.1	4.93	lv1	0x400000-0x4000e4	disasm	current	none	lv1 carries a process archive.
 lv1.uart.service_ports.2	4.93	lv1	0x400014-0x40001c	disasm	current	none	The second entry of the archive is `sysmgr_ss.fself`, lv1's system manager.
 lv1.uart.service_ports.3	4.93	lv1	0x40005c-0x400064	disasm	current	none	The eighth entry of the archive is `ss_server3.fself`, which holds the dispatcher manager.
