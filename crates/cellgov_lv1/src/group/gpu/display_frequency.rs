@@ -17,7 +17,7 @@ use cellgov_ps3_abi::lv1::gpu::*;
 use cellgov_time::GuestTicks;
 
 use super::attribute::{low, OperationError, REFUSED};
-use super::display_event::PERIOD;
+use super::display_event::{no_display_event_is_due, PERIOD};
 use super::{GpuChange, GpuDisplay, GpuState};
 use crate::answer::UnmodelledError;
 use crate::request::HypercallRequest;
@@ -44,6 +44,12 @@ const STOPPED_CLOCK: UnmodelledError = UnmodelledError::new(
 const EVENT_DUE: UnmodelledError = UnmodelledError::new(
     "a gpu_context_attribute operation 0x108 that changes the source of the display events after \
      the time of an event that CellGov did not give yet: lv1 handles that event before the call",
+);
+
+/// A flip mode while a display event is due.
+pub(super) const EVENT_DUE_BEFORE_MODE: UnmodelledError = UnmodelledError::new(
+    "a call that sets the flip mode of a head after the time of a display event that CellGov did \
+     not give yet: lv1 handles that event before the call",
 );
 
 /// What gives the display events of the driven output while they are on.
@@ -294,8 +300,10 @@ fn change_source(
 ///
 /// # Errors
 ///
-/// The function fails when a head in `modes` shows the driven output and a
-/// call turned the clock of that output off.
+/// The function fails in these cases:
+/// - a display event is due by `tick`; see [`no_display_event_is_due`];
+/// - a head in `modes` shows the driven output, and a call turned the clock of
+///   that output off.
 ///
 /// Facts: `lv1.gpu.display_frequency.flip_mode`.
 pub(super) fn flip_modes(
@@ -303,6 +311,7 @@ pub(super) fn flip_modes(
     tick: GuestTicks,
     state: &GpuState,
 ) -> Result<Vec<GpuChange>, UnmodelledError> {
+    no_display_event_is_due(state, tick, EVENT_DUE_BEFORE_MODE)?;
     let set = |&(head, mode)| GpuChange::FlipModeSet { head, mode };
     let mut changes: Vec<GpuChange> = modes.iter().map(set).collect();
     let outputs = state.display().map(|display| display.outputs);

@@ -42,6 +42,19 @@ const LATE_FLIP: UnmodelledError = UnmodelledError::new(
      register 0x600808, the scan position of the output, decide which display event completes it",
 );
 
+/// A flip while a display event or the end of a flip timer is due.
+pub(super) const EVENT_DUE_BEFORE_FLIP: UnmodelledError = UnmodelledError::new(
+    "a gpu_context_attribute operation 0x102, a flip, after the time of a display event or of the \
+     end of a flip timer that CellGov did not give yet: lv1 handles that event before the call",
+);
+
+/// A queued flip while a display event or the end of a flip timer is due.
+pub(super) const EVENT_DUE_BEFORE_QUEUE: UnmodelledError = UnmodelledError::new(
+    "a gpu_context_attribute operation 0x103, a queued flip, after the time of a display event or \
+     of the end of a flip timer that CellGov did not give yet: lv1 handles that event before the \
+     call",
+);
+
 /// The flip state that lv1 keeps for one display head.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GpuHeadFlip {
@@ -331,7 +344,9 @@ pub(super) struct FlipAnswer {
 /// - a device owns a byte of a driver info block that the call reads;
 /// - no source gives the length of the flip timer;
 /// - the call flips in flip mode 2 after a vertical blank with no display
-///   event.
+///   event;
+/// - an event is due, and r5 names a display head; see
+///   [`display_event::no_event_is_due`].
 pub(super) fn operation(
     operation: u32,
     request: &HypercallRequest,
@@ -355,6 +370,10 @@ fn queue(request: &HypercallRequest, target: &Target<'_>) -> Result<FlipAnswer, 
     let buffer = low(request.r(6));
     let control = target.control()?;
     let kept = *control.flip_status.get(head).ok_or(REFUSED)?;
+    // An event reads and writes only the entries of the display heads.
+    if head < GPU_HEADS {
+        display_event::no_event_is_due(target.state, request.tick, EVENT_DUE_BEFORE_QUEUE)?;
+    }
     let old = storage::flip_status_word(target.storage, target.slot, head)?.unwrap_or(kept);
     // The shift takes the low 6 bits of the id.
     let bit = 1_u32.checked_shl(buffer & 0x3F).unwrap_or(0);
@@ -432,6 +451,7 @@ fn flip(
 ) -> Result<FlipAnswer, OperationError> {
     let head = low(request.r(5)) as usize;
     let mode = device.heads.get(head).ok_or(REFUSED)?.flip_mode;
+    display_event::no_event_is_due(target.state, request.tick, EVENT_DUE_BEFORE_FLIP)?;
     let argument = low(request.r(6));
     let offset = if argument & GPU_FLIP_NAMES_BUFFER == 0 {
         Some(target.memory()?.start.wrapping_add(argument))

@@ -363,6 +363,12 @@ impl Runtime {
     /// decrementer deadline came first is running when the dispatch raises
     /// its plug. The commit's writes already landed, so a waiter whose
     /// reservation they cleared resumes at this commit's tick.
+    ///
+    /// An event stays due while the clock of another runnable unit is before
+    /// it. For a display event or the end of a flip timer, CellGov's
+    /// hypervisor then refuses the GPU calls that change the contexts, the
+    /// flips, the flip status words, the labels of the display heads, or the
+    /// settings of the heads that the event reads.
     fn fire_events_before_dispatch(&mut self) -> FiredEvents {
         self.wake_reservation_lost_waiters();
         self.registry.sync_clocks(self.time);

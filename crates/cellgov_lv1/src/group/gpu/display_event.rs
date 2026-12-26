@@ -64,6 +64,49 @@ pub(super) fn start(state: &GpuState, tick: GuestTicks) -> Vec<GpuChange> {
     video_mode.into_iter().chain(frequency).collect()
 }
 
+/// Fails with `missing`, the refusal of a call at `tick`, when a display event
+/// or the end of a flip timer is due by `tick`.
+///
+/// The runtime holds such an event back while the clock of another runnable
+/// unit is before it. lv1 handles the event before the call, and CellGov would
+/// handle it after the call.
+///
+/// Before a GPU call changes one of these, it calls this function or
+/// [`no_display_event_is_due`]:
+/// - the contexts;
+/// - the flips;
+/// - the flip status words;
+/// - the labels of the heads;
+/// - the settings of the heads that the event reads.
+pub(super) fn no_event_is_due(
+    state: &GpuState,
+    tick: GuestTicks,
+    missing: UnmodelledError,
+) -> Result<(), UnmodelledError> {
+    if state.flips().next_timer().is_some_and(|end| end <= tick) {
+        return Err(missing);
+    }
+    no_display_event_is_due(state, tick, missing)
+}
+
+/// [`no_event_is_due`] for a call whose change only a display event reads.
+///
+/// The end of a flip timer reads no flip mode and no flip check
+/// [OFW-4.93 lv1 a:0x2245F4-0x224828].
+pub(super) fn no_display_event_is_due(
+    state: &GpuState,
+    tick: GuestTicks,
+    missing: UnmodelledError,
+) -> Result<(), UnmodelledError> {
+    if state
+        .next_display_event()
+        .is_some_and(|event| event <= tick)
+    {
+        return Err(missing);
+    }
+    Ok(())
+}
+
 /// The head that shows the driven output. lv1 prefers the second head when
 /// both show it [OFW-4.93 lv1 a:0x223124-0x223180].
 pub(super) fn event_head(state: &GpuState) -> Option<usize> {

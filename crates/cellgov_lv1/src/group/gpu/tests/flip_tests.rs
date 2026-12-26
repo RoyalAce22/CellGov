@@ -9,6 +9,9 @@ use cellgov_ps3_abi::lv1::call::{
 use cellgov_ps3_abi::lv1::gpu::gpu_memory_handle;
 use cellgov_ps3_abi::lv2::rsx::driver_info::{DRIVER_QUEUE_SLOTS, HEAD_FLIP_FLAGS_OFFSET};
 
+#[path = "event_due_tests.rs"]
+mod event_due;
+
 /// The tick of each call of a [`Machine`].
 const CALL_TICK: u64 = 49_263;
 

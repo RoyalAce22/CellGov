@@ -14,7 +14,7 @@ use cellgov_ps3_abi::lv1::gpu::*;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::device::{pause_and_resume_fifo, pause_fifo, resume_fifo};
-use super::display_event::signal;
+use super::display_event::{no_event_is_due, signal};
 use super::{
     display_frequency, flip, frame_buffer_copy, storage, GpuChange, GpuContext, GpuContextControl,
     GpuCursor, GpuDevice, GpuDisplayBuffer, GpuFifoSetup, GpuHead, GpuMemoryShare, GpuState,
@@ -62,6 +62,21 @@ const COMPRESSED_TILE: UnmodelledError = UnmodelledError::new(
 const UNALIGNED_BUFFER: UnmodelledError = UnmodelledError::new(
     "a gpu_context_attribute operation 0x104 with an offset that is not a multiple of 16, for \
      which lv1 stops",
+);
+
+/// A flip status word while a display event or the end of a flip timer is due.
+pub(super) const EVENT_DUE_BEFORE_STATUS: UnmodelledError = UnmodelledError::new(
+    "a gpu_context_attribute operation 0x10A, which sets a flip status word, after the time of a \
+     display event or of the end of a flip timer that CellGov did not give yet: lv1 handles that \
+     event before the call",
+);
+
+/// The label of a display head while a display event or the end of a flip
+/// timer is due.
+pub(super) const EVENT_DUE_BEFORE_LABEL: UnmodelledError = UnmodelledError::new(
+    "a gpu_context_attribute operation 0x400, which sets the label of a display head, after the \
+     time of a display event or of the end of a flip timer that CellGov did not give yet: lv1 \
+     handles that event before the call",
 );
 
 /// The operation of a context whose memory allocation the state does not
@@ -185,6 +200,10 @@ impl<'a> Target<'a> {
     fn flip_status(&self, request: &HypercallRequest) -> Outcome {
         let index = usize::try_from(request.r(5)).map_err(|_| REFUSED)?;
         let kept = *self.control()?.flip_status.get(index).ok_or(REFUSED)?;
+        // An event changes only the words of the display heads.
+        if index < GPU_HEADS {
+            no_event_is_due(self.state, request.tick, EVENT_DUE_BEFORE_STATUS)?;
+        }
         // lv1 loads the old word from the block [OFW-4.93 lv1 a:0x210FC8-0x210FF8].
         let old = storage::flip_status_word(self.storage, self.slot, index)?.unwrap_or(kept);
         Ok(Some(GpuChange::FlipStatusSet {
@@ -388,13 +407,21 @@ fn shared_operation(
     }
 }
 
-/// The changes that store `value` in the four words of the label `index` of
-/// each context.
+/// The changes that store the low word of r6 in the four words of a label of
+/// each context. The low word of r5 is the index of the label.
 ///
-/// Facts: `lv1.gpu.attribute_operations.label`.
-fn label(index: u32, value: u32, state: &GpuState) -> Result<Vec<GpuChange>, OperationError> {
+/// The first labels are the labels of the display heads. lv1 clears the label
+/// of a head when a flip of the head completes, so the call is a refusal for
+/// such a label while an event is due; see [`no_event_is_due`].
+///
+/// Facts: `lv1.gpu.attribute_operations.label`, `lv1.gpu.flips.label`.
+fn label(request: &HypercallRequest, state: &GpuState) -> Result<Vec<GpuChange>, OperationError> {
+    let (index, value) = (low(request.r(5)), low(request.r(6)));
     if index >= GPU_ATTRIBUTE_LABELS {
         return Err(REFUSED);
+    }
+    if (index as usize) < GPU_HEADS {
+        no_event_is_due(state, request.tick, EVENT_DUE_BEFORE_LABEL)?;
     }
     let set = |&slot| GpuChange::LabelSet { slot, index, value };
     Ok(state.contexts().keys().map(set).collect())
@@ -410,7 +437,7 @@ fn context_operation(
 ) -> Result<Vec<GpuChange>, OperationError> {
     match operation {
         GPU_ATTRIBUTE_SET_400720 | GPU_ATTRIBUTE_COPY_END => Ok(Vec::new()),
-        GPU_ATTRIBUTE_LABEL => label(low(request.r(5)), low(request.r(6)), target.state),
+        GPU_ATTRIBUTE_LABEL => label(request, target.state),
         GPU_ATTRIBUTE_COPY_SETUP => {
             Err(frame_buffer_copy::set_up(request, firmware, target.regions))
         }
@@ -543,6 +570,11 @@ pub(crate) fn attribute(
 ///   the source of the display events while an event is due;
 /// - the clock of the display events is off, a head shows the driven output,
 ///   and the call sets the flip mode of that head or uncouples the heads;
+/// - a display event or the end of a flip timer is due, and the call flips a
+///   head, queues a flip of a head, or sets the flip status word or the label
+///   of a head;
+/// - a display event is due, and the call sets a flip mode or uncouples the
+///   heads;
 /// - a display buffer has an offset that is not a multiple of 16;
 /// - a tile region has a compressed format.
 ///

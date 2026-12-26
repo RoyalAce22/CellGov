@@ -91,6 +91,12 @@ fn with_context_memory(
 const UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("a gpu_context_allocate at a firmware whose lv1 handler is not read");
 
+/// A new context while a display event or the end of a flip timer is due.
+pub(super) const EVENT_DUE: UnmodelledError = UnmodelledError::new(
+    "a gpu_context_allocate that makes a context after the time of a display event or of the end \
+     of a flip timer that CellGov did not give yet: lv1 handles that event before the call",
+);
+
 /// One context of `gpu_context_allocate`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GpuContext {
@@ -168,8 +174,10 @@ fn outputs(slot: u32, regions: GpuRegions) -> [u64; 5] {
 ///
 /// # Errors
 ///
-/// The call is a refusal when no lv1 image read shows the handler for
-/// `firmware`.
+/// The call is a refusal in these cases:
+/// - no lv1 image read shows the handler for `firmware`;
+/// - the call makes a context, and an event is due; see
+///   [`display_event::no_event_is_due`].
 ///
 /// Facts: `hcall:gpu_context_allocate`, `topic:lv1.gpu.context_side_effects`.
 pub(crate) fn allocate(
@@ -197,6 +205,9 @@ pub(crate) fn allocate(
     let Some(slot) = free_slot(state.contexts()) else {
         return failed(GPU_CONTEXT_ALLOCATE_FULL_R3);
     };
+    if let Err(missing) = display_event::no_event_is_due(state, request.tick, EVENT_DUE) {
+        return missing.refusal(request);
+    }
     let mut answer = HypercallAnswer::success(outputs(slot, regions));
     answer.push_change(GpuChange::ContextAllocated {
         slot,

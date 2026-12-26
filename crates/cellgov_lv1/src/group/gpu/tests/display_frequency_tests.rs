@@ -268,7 +268,6 @@ fn a_mode_2_flip_after_a_blank_with_no_display_event_is_refused_by_name() {
     // flip, and whether lv1 can mark it as late.
     let rows = [
         ("the video mode", vec![], BLANK - 1, 1, false),
-        ("the video mode, at a blank", vec![], BLANK, 1, false),
         ("off", vec![off()], BLANK - 1, 1, false),
         ("off, at a blank", vec![off()], BLANK, 1, true),
         ("off, head 0", vec![off()], BLANK, 0, false),
@@ -359,6 +358,13 @@ fn a_mode_2_flip_after_a_blank_with_no_display_event_is_refused_by_name() {
         (
             "a new context",
             vec![(10, Free), (BLANK, Allocate)],
+            BLANK + 1,
+            1,
+            false,
+        ),
+        (
+            "the video mode again with no context",
+            vec![(10, Free), on(20), (BLANK, Allocate)],
             BLANK + 1,
             1,
             false,

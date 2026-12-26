@@ -10,6 +10,7 @@ use cellgov_ps3_abi::lv1::gpu::{
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::device::{pause_and_resume_fifo, pause_fifo, resume_fifo};
+use super::display_event::no_event_is_due;
 use super::{outlet, storage, GpuChange, GpuState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
@@ -38,6 +39,13 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
 const UNREAD_FIRMWARE: UnmodelledError =
     UnmodelledError::new("a gpu_context_free at a firmware whose lv1 handler is not read");
 
+/// The free of a context while a display event or the end of a flip timer is
+/// due.
+pub(super) const EVENT_DUE: UnmodelledError = UnmodelledError::new(
+    "a gpu_context_free of a context after the time of a display event or of the end of a flip \
+     timer that CellGov did not give yet: lv1 handles that event before the call",
+);
+
 /// Frees a GPU context (hypercall 218).
 ///
 /// On success, r3 is 0, and the state loses what [`GpuChange::ContextFreed`]
@@ -62,8 +70,9 @@ const UNREAD_FIRMWARE: UnmodelledError =
 ///
 /// # Errors
 ///
-/// The call is a refusal when no lv1 image read shows the handler for
-/// `firmware`.
+/// The call is a refusal in these cases:
+/// - no lv1 image read shows the handler for `firmware`;
+/// - the call frees a context, and an event is due; see [`no_event_is_due`].
 ///
 /// Facts: `hcall:gpu_context_free`, `topic:lv1.gpu.context_destructor`.
 pub(crate) fn free(
@@ -77,6 +86,9 @@ pub(crate) fn free(
     let slot = gpu_context_handle_slot(request.r(3));
     let paused = state.device().map(|device| pause_fifo(device.fifo_pauses));
     let (mut answer, pauses) = if state.contexts().contains_key(&slot) {
+        if let Err(missing) = no_event_is_due(state, request.tick, EVENT_DUE) {
+            return missing.refusal(request);
+        }
         let mut answer = HypercallAnswer::success([]);
         answer.push_change(GpuChange::ContextFreed { slot });
         // The destructor also pauses and resumes the FIFO, in pairs inside

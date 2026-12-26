@@ -7,8 +7,10 @@
 
 use cellgov_ps3_abi::lv1::call::GPU_ATTRIBUTE;
 use cellgov_ps3_abi::lv1::gpu::*;
+use cellgov_time::GuestTicks;
 
 use super::display::GpuDisplay;
+use super::display_event::{no_display_event_is_due, no_event_is_due};
 use super::display_frequency::couple;
 use super::{GpuChange, GpuDevice, GpuState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
@@ -35,6 +37,20 @@ const IDLE_CHECK: UnmodelledError = UnmodelledError::new(
 /// An operation that lv1 has and the 4.93 kernel does not send.
 const UNSENT_OPERATION: UnmodelledError = UnmodelledError::new(
     "a gpu_attribute operation from 0x400 to 0x403 or 0x600, which the 4.93 kernel does not send",
+);
+
+/// The output of a head while a display event or the end of a flip timer is
+/// due.
+pub(super) const EVENT_DUE_BEFORE_OUTPUT: UnmodelledError = UnmodelledError::new(
+    "a gpu_attribute operation 1, which sets the output of a head, after the time of a display \
+     event or of the end of a flip timer that CellGov did not give yet: lv1 handles that event \
+     before the call",
+);
+
+/// The flip check of a head while a display event is due.
+pub(super) const EVENT_DUE_BEFORE_FLIP_CHECK: UnmodelledError = UnmodelledError::new(
+    "a gpu_attribute operation 2, which sets the flip check of a head, after the time of a display \
+     event that CellGov did not give yet: lv1 handles that event before the call",
 );
 
 /// The r3 and the change of an answer.
@@ -157,6 +173,9 @@ fn query(
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - the call is an uncoupling that [`couple`] refuses;
+/// - the call sets an output, and an event is due; see [`no_event_is_due`];
+/// - the call sets a flip check, and a display event is due; see
+///   [`no_display_event_is_due`];
 /// - the partition holds a GPU open, and r3 is [`GPU_IDLE_CHECK`] or one of
 ///   [`GPU_ATTRIBUTE_UNSENT_OPERATIONS`].
 ///
@@ -188,9 +207,28 @@ pub(crate) fn attribute(
     };
     let mut answer = HypercallAnswer::lv1_status(r3, []);
     if let Some(change) = change {
+        if let Err(missing) = no_due_event_reads(request.r(3), state, request.tick) {
+            return missing.refusal(request);
+        }
         answer.push_change(change);
     }
     HypercallDisposition::Answered(answer)
+}
+
+/// Fails with the refusal of `operation` at `tick` when an event that reads
+/// what the operation changes is due.
+fn no_due_event_reads(
+    operation: u64,
+    state: &GpuState,
+    tick: GuestTicks,
+) -> Result<(), UnmodelledError> {
+    match operation {
+        // lv1 also reads the output of a head at the end of its flip timer
+        // [OFW-4.93 lv1 a:0x2247C0-0x2247E4].
+        GPU_DISPLAY_OUTPUT => no_event_is_due(state, tick, EVENT_DUE_BEFORE_OUTPUT),
+        GPU_DISPLAY_FLIP_CHECK => no_display_event_is_due(state, tick, EVENT_DUE_BEFORE_FLIP_CHECK),
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]
