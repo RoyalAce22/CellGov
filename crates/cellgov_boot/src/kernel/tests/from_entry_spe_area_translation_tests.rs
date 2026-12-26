@@ -159,8 +159,8 @@ fn the_mfc_translates_through_the_slb_entries_and_the_page_table_of_the_kernel()
         (page + 0xF80, Get, Ok((page, shadow))),
         (page, Put, Err(Protection { ea: page })),
         (hole, Get, Err(NotFound { ea: hole })),
-        // lv1 gives the MFC an MFC_SR1 with PR 0, so the key is Ks, which is
-        // 0 here, and not Kp, which is 1.
+        // lv1 gives the MFC an MFC_SR1 with PR 0, so the key is Ks. Ks is 0
+        // here, and Kp is 1.
         // [CBEA p:216 s:15.1] With PR 0, the MFC has privileged-state access to pages.
         // Facts: `hw.spu.area_enable.state_register_word`.
         (keyed, Put, Ok((keyed, 0x3_0000))),

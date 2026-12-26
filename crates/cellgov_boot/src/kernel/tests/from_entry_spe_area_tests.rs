@@ -563,19 +563,25 @@ fn an_access_that_the_model_does_not_answer_stops_before_it_lands() {
         ),
         // SPU_LSLR.
         (vec![], std(27, CONTROL, 0x58), 0x6_4058, Unmodelled),
-        // The mask enables Mb, so the message changes the count of the
-        // event status.
+        // The mask enables Mb. The message raises the count of the event
+        // status unless Mb was pending before, and no store gave the
+        // pending events.
         (
             [&channel_store(1, DATA, 0x10)[..], &message, &select(0)].concat(),
             ld(10, CONTROL, COUNT),
             0x6_4068,
             unknown,
         ),
-        // The message raises Mb after the store of the pending events.
+        // The message raises an enabled Mb that a store left pending.
         (
-            [&channel_store(0, DATA, 0)[..], &message].concat(),
-            ld(10, CONTROL, DATA),
-            0x6_4070,
+            [
+                &channel_store(1, DATA, 0x10)[..],
+                &channel_store(0, DATA, 0x10),
+                &message,
+            ]
+            .concat(),
+            ld(10, CONTROL, COUNT),
+            0x6_4068,
             unknown,
         ),
         // The count 0 removes the message whose word the data port gave.

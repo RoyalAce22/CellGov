@@ -74,6 +74,7 @@ mod raw_spu_window_span;
 mod signal_read_through_runtime;
 mod signal_write_through_lv2;
 mod spu_area;
+mod spu_area_channels;
 mod spu_convert_scales;
 mod spu_double_policy;
 mod spu_estimate_readout;

@@ -2,10 +2,8 @@
 //! translation of its MFC's effective addresses.
 //!
 //! Each physical SPU has one SLB, which its area holds. The kernel writes
-//! it through the privilege 2 registers of the area. Hypercall 62 writes
-//! lv1's copy for a type 1 or type 2 SPE and refuses a type 0 SPE. Only a
-//! type 0 SPE gives the kernel an area, so no such copy reaches an SLB of
-//! this module.
+//! it through the privilege 2 registers of the area. Only a type 0 SPE gives
+//! the kernel an area, and hypercall 62 refuses a type 0 SPE.
 //!
 //! The model holds no translation lookaside buffer: each translation
 //! searches the page table.
@@ -14,7 +12,8 @@
 //! for a search of the page table. No source gives these times.
 //!
 //! Facts: `topic:hw.spu.area_slb`, `topic:hw.spu.area_enable`,
-//! `hw.spu.area_reset.slb`, `hw.spu.area_reset.slb_caller`.
+//! `hw.spu.area_reset.slb`, `hw.spu.area_reset.slb_caller`,
+//! `lv1.spe.set_slb_type_0_check`.
 
 use cellgov_exec::{MfcAccess, MfcPage, MfcSlbEntry, MfcTranslationError, MfcTranslationRegisters};
 use cellgov_ps3_abi::hw::ppu_supervisor::{SLB_ESID, SLB_VALID};
@@ -155,12 +154,14 @@ impl Runtime {
     ///
     /// # Errors
     ///
-    /// Returns one of these:
-    /// - the fault of the access;
-    /// - [`MfcTranslationError::Unmodelled`] when no SPE that lv1 enabled
-    ///   holds the SPU, when lv1 took the SPU back from an earlier SPE,
-    ///   when the runtime holds no such page table, or when two valid
-    ///   entries hold the segment.
+    /// Returns the fault of the access, or
+    /// [`MfcTranslationError::Unmodelled`] in one of these cases:
+    /// - the SPU has no area;
+    /// - no SPE that lv1 enabled holds the SPU;
+    /// - lv1 took the SPU back from an earlier SPE;
+    /// - the runtime holds no page table for the SPE's address space;
+    /// - that address space does not name two large page sizes;
+    /// - two valid entries hold the segment.
     pub fn translate_spu_mfc_address(
         &self,
         spu: u64,

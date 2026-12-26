@@ -169,8 +169,8 @@ fn a_get_whose_real_address_gives_no_bytes_is_refused() {
 fn each_get_opcode_gives_its_ordering_and_only_an_s_form_starts_the_spu() {
     // [CBEA p:54 s:7.1] Table 7-2: put, get, gets and getf.
     // [CBEA p:55 s:7.1] Table 7-2: getb, getfs, getbs and getl.
-    // The f forms have a fence and the b forms a barrier. The s forms start
-    // the SPU.
+    // The f forms have a fence, and the b forms have a barrier. The s forms
+    // start the SPU.
     let rows = [
         (0x20, None, false),
         (0x40, Some(MfcOrdering::None), false),

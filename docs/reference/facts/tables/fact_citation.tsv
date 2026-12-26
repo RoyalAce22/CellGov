@@ -1272,6 +1272,8 @@ hw.spu.area_start.command_status	[OFW-4.93 lv2_kernel a:0x8000000000036ECC-0x800
 hw.spu.area_start.interrupts	[OFW-4.93 lv2_kernel a:0x8000000000034C44-0x8000000000034C48]
 hw.spu.area_start.interrupts	[OFW-4.93 lv2_kernel a:0x8000000000034C88-0x8000000000034C94]
 hw.spu.area_start.interrupts	[OFW-4.93 lv2_kernel a:0x8000000000036CDC-0x8000000000036D14]
+hw.spu.area_start.message_read	[OFW-4.93 lv2_kernel a:0x8000000000036EF8-0x8000000000036F14]
+hw.spu.area_start.program_message	[OFW-4.93 lv2_kernel a:0x8000000000353580-0x80000000003537F8]
 hw.spu.area_start.proxy_command	[OFW-4.93 lv2_kernel a:0x8000000000036E90-0x8000000000036EE4]
 hw.spu.area_start.segments	[OFW-4.93 lv2_kernel a:0x8000000000036E80-0x8000000000036E8C]
 hw.spu.area_start.tag_poll	[OFW-4.93 lv2_kernel a:0x80000000000365D0-0x80000000000365F8]

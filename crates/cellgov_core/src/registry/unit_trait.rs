@@ -271,6 +271,10 @@ pub trait RegisteredUnit: 'static {
         value: u32,
     ) -> Result<bool, ProblemStateError>;
 
+    /// Raise the event of each SPU channel whose count changed from 0.
+    /// See [`ExecutionUnit::raise_channel_events`].
+    fn raise_channel_events(&mut self, inbound: &[u32]);
+
     /// Set a signal-notification register's mode. See
     /// [`ExecutionUnit::set_signal_logical_or`].
     ///
@@ -590,6 +594,11 @@ impl<U: ExecutionUnit + Clone + 'static> RegisteredUnit for U {
         value: u32,
     ) -> Result<bool, ProblemStateError> {
         ExecutionUnit::write_channel_port(self, port, value)
+    }
+
+    #[inline]
+    fn raise_channel_events(&mut self, inbound: &[u32]) {
+        ExecutionUnit::raise_channel_events(self, inbound);
     }
 
     #[inline]

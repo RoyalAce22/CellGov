@@ -34,11 +34,28 @@ impl SpuState {
     /// Record the events whose source count changed from 0 to nonzero
     /// since the unit last looked.
     pub fn update_events(&mut self) {
+        self.raise_source_events();
+        self.sample_decrementer();
+    }
+
+    /// [`Self::update_events`] without the decrementer, so it needs no
+    /// current clock.
+    pub(crate) fn raise_source_events(&mut self) {
         let levels = self.event_source_levels();
         let rising = levels & !self.channels.event_levels;
         self.channels.event_levels = levels;
         self.raise_events(rising);
-        self.sample_decrementer();
+    }
+
+    /// Replace the pending-event register as another processor does. A
+    /// source whose count is nonzero now raises its event again only after
+    /// the count goes back to 0.
+    ///
+    /// [CBEA p:237 s:16.3.2] the store does not change the SPU_RdEventStat count.
+    /// [CBEA p:150 s:9.11.1] an event is set when the count of its channel changes from 0.
+    pub(crate) fn store_pending_events(&mut self, pending: u32) {
+        self.channels.event_levels = self.event_source_levels();
+        self.channels.pending_events = pending;
     }
 
     /// Set the guest tick of the instruction the unit runs next.

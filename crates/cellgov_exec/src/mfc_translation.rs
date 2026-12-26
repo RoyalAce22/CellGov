@@ -2,7 +2,7 @@
 //!
 //! The runtime holds the registers of the MFC. The search of the hashed
 //! page table belongs to the PPU model, which the runtime does not name, so
-//! the caller that builds the machine gives the runtime a [`MfcTranslator`].
+//! the caller that builds the machine gives the runtime an [`MfcTranslator`].
 
 use cellgov_mem::{ByteRange, GuestMemory};
 use cellgov_ps3_abi::hw::ppu_supervisor::SLB_VALID;

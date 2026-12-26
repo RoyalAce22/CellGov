@@ -238,10 +238,13 @@ impl ChannelState {
             // x'0' count 0.
             event_count: false,
             // The sources whose counts start nonzero without an event:
-            // MFC_Cmd, MFC_WrMSSyncReq and SPU_WrOutIntrMbox. On the
-            // reference console, an SPU thread and a raw SPU start with Le
-            // pending (`spu_mailbox_events`, `spu_raw_mailbox_events`).
-            // Le's level starts clear, so the unit's first look raises Le.
+            // MFC_Cmd, MFC_WrMSSyncReq and SPU_WrOutIntrMbox. Le's level
+            // starts clear, so the unit's first look raises Le.
+            // Le is pending when a program starts, because the kernel first
+            // reads an outbound mailbox message of a program of its own. The
+            // captures `spu_mailbox_events` and `spu_raw_mailbox_events`
+            // show it for an SPU thread and a Raw SPU.
+            // Facts: `hw.spu.area_start.channel_values`, `hw.spu.area_start.program_message`, `hw.spu.area_start.message_read`.
             event_levels: cellgov_ps3_abi::hw::spu::event::QV
                 | cellgov_ps3_abi::hw::spu::event::MS
                 | cellgov_ps3_abi::hw::spu::event::ME,

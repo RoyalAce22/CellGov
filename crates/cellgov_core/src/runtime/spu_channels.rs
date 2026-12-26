@@ -12,10 +12,11 @@
 //!
 //! Facts: `topic:hw.spu.area_reset`, `topic:hw.spu.area_start`.
 
-use cellgov_exec::{ChannelPort, ProblemStateError, SignalNotifier};
+use cellgov_exec::{ChannelPort, ProblemStateError, SignalNotifier, StallWake};
 use cellgov_ps3_abi::hw::spu::{
-    MFC_CMD, SPU_RD_EVENT_STAT, SPU_RD_IN_MBOX, SPU_RD_SIG_NOTIFY_1, SPU_RD_SIG_NOTIFY_2,
-    SPU_WR_EVENT_MASK,
+    event, MFC_CMD, MFC_RD_LIST_STALL_STAT, MFC_RD_TAG_STAT, MFC_WR_MSSYNC_REQ, SPU_RD_EVENT_STAT,
+    SPU_RD_IN_MBOX, SPU_RD_SIG_NOTIFY_1, SPU_RD_SIG_NOTIFY_2, SPU_WR_EVENT_MASK,
+    SPU_WR_OUT_INTR_MBOX, SPU_WR_OUT_MBOX,
 };
 use cellgov_ps3_abi::hw::spu_area::{
     spu_channel_port, SpuChannelData, SpuChannelPort, SPU_CHANNEL_PORTS, SPU_CHNL_INDEX_RESET,
@@ -98,11 +99,31 @@ impl ChannelAccess {
     /// A store in OR mode keeps the earlier bits of the word, so it gives
     /// no word by itself.
     pub(super) fn signal_overwritten(&mut self, register: SignalNotifier) {
-        let channel = match register {
-            SignalNotifier::One => SPU_RD_SIG_NOTIFY_1,
-            SignalNotifier::Two => SPU_RD_SIG_NOTIFY_2,
-        };
-        self.data |= 1 << channel;
+        self.data |= 1 << signal_channel(register);
+    }
+}
+
+/// The channel that reads the signal notification register `register`.
+pub(super) fn signal_channel(register: SignalNotifier) -> u8 {
+    match register {
+        SignalNotifier::One => SPU_RD_SIG_NOTIFY_1,
+        SignalNotifier::Two => SPU_RD_SIG_NOTIFY_2,
+    }
+}
+
+/// The event that a count of `channel` sets when a store changes it from 0.
+/// A channel whose count no store raises gives every event.
+///
+/// [CBEA p:150 s:9.11.1] hardware finds these events in the counts of their channels.
+fn channel_event(channel: u8) -> u32 {
+    match channel {
+        SPU_RD_SIG_NOTIFY_1 => event::S1,
+        SPU_RD_SIG_NOTIFY_2 => event::S2,
+        MFC_WR_MSSYNC_REQ => event::MS,
+        SPU_WR_OUT_MBOX => event::LE,
+        SPU_RD_IN_MBOX => event::MB,
+        SPU_WR_OUT_INTR_MBOX => event::ME,
+        _ => event::ALL,
     }
 }
 
@@ -202,10 +223,14 @@ impl Runtime {
         half: ChannelHalf,
         word: u32,
     ) -> Result<(), ProblemStateError> {
+        let Some(channel) = self.spu_areas.0.get(&spu).map(|area| area.channels.index) else {
+            return Err(ProblemStateError::UnknownUnit);
+        };
+        let counted_0 = self.spu_channel_counts_0(spu, channel);
         let Some(area) = self.spu_areas.0.get_mut(&spu) else {
             return Err(ProblemStateError::UnknownUnit);
         };
-        let (unit, channel) = (area.unit, area.channels.index);
+        let unit = area.unit;
         if channel == SPU_RD_IN_MBOX {
             // The checked count is 0, and the checked data is the 0 of an
             // empty mailbox.
@@ -230,12 +255,62 @@ impl Runtime {
         let given = area.channels.given(half);
         let first = *given >> channel & 1 == 0;
         *given |= 1 << channel;
-        // No source gives the count before the first store, so the store can
-        // change it from 0.
-        if first && half == ChannelHalf::Count && word != 0 {
-            self.note_spu_channel_event(spu);
+        // No event follows a data store, or a store to the count of the event
+        // status.
+        // [CBEA p:237 s:16.3.2] a data store does not change the count and causes no channel activity.
+        if half == ChannelHalf::Data || channel == SPU_RD_EVENT_STAT {
+            return Ok(());
         }
+        self.follow_spu_channel_count_store(spu, channel, word, first, counted_0);
         Ok(())
+    }
+
+    /// Follows a store of `word` to the count of `channel` of `spu`: drops
+    /// the words that the store makes stale, raises the events and wakes a
+    /// stalled unit. `first` says that no store reached the count before,
+    /// and `counted_0` that the channel counted 0 before the store.
+    ///
+    /// CellGov chose to raise the channel event and wake the unit with no
+    /// delay, at the commit of the store.
+    fn follow_spu_channel_count_store(
+        &mut self,
+        spu: u64,
+        channel: u8,
+        word: u32,
+        first: bool,
+        counted_0: bool,
+    ) {
+        let Some(area) = self.spu_areas.0.get_mut(&spu) else {
+            return;
+        };
+        let unit = area.unit;
+        // The unit drops the status word of these channels with the count.
+        // [CBEA p:238 s:16.3.3] the register changes only the count.
+        if !counted_0 && matches!(channel, MFC_RD_TAG_STAT | MFC_RD_LIST_STALL_STAT) {
+            area.channels.data &= !(1 << channel);
+        }
+        // No source gives the count before the first store, so no source
+        // says whether the store changes it from 0.
+        let unsure = first && word != 0;
+        if unsure {
+            area.channels.data &= !(1 << SPU_RD_EVENT_STAT);
+        }
+        let rose = unsure || (counted_0 && word != 0);
+        self.raise_spu_channel_events(spu, rose.then_some(channel));
+        let wake = match channel {
+            MFC_WR_MSSYNC_REQ => StallWake::MultisourceSync,
+            SPU_WR_OUT_MBOX | SPU_WR_OUT_INTR_MBOX => StallWake::OutboundMailboxRead,
+            _ => return,
+        };
+        if counted_0 {
+            self.wake_if_stall_ends(unit, wake, false);
+        }
+    }
+
+    /// Whether `channel` of `spu` counts 0 now.
+    pub(super) fn spu_channel_counts_0(&self, spu: u64, channel: u8) -> bool {
+        let area = self.spu_areas.0.get(&spu);
+        area.and_then(|area| self.spu_channel_word(area, channel, ChannelHalf::Count)) == Some(0)
     }
 
     /// Records a committed load of the selected channel's data of `spu`.
@@ -249,25 +324,48 @@ impl Runtime {
         }
     }
 
-    /// Records that no source gives the event status of `spu` after a store
-    /// that can raise an event.
-    ///
-    /// Such a store reaches the inbound mailbox, a signal notification
-    /// register or a channel count. The unit looks for its events only when
-    /// it runs. The count of the event status stays known while the event
-    /// mask is 0.
+    /// Raises the events of `spu` after a store that changes the count of a
+    /// channel. `risen` is that channel if the store possibly changes its
+    /// count from 0.
     ///
     /// [CBEA p:150 s:9.11.1] the count of the inbound mailbox, of a signal channel or of MFC_WrMSSyncReq that changes from 0 sets the event.
-    pub(super) fn note_spu_channel_event(&mut self, spu: u64) {
+    pub(super) fn raise_spu_channel_events(&mut self, spu: u64, risen: Option<u8>) {
         let Some(area) = self.spu_areas.0.get(&spu) else {
             return;
         };
-        let mask = self.spu_channel_word(area, SPU_WR_EVENT_MASK, ChannelHalf::Data);
-        if let Some(area) = self.spu_areas.0.get_mut(&spu) {
-            area.channels.data &= !(1 << SPU_RD_EVENT_STAT);
-            if mask != Some(0) {
+        let unit = area.unit;
+        let mailbox = self.mailbox_registry.get(MailboxId::new(unit.raw()));
+        let inbound: Vec<u32> =
+            mailbox.map_or_else(Vec::new, |queue| queue.iter().copied().collect());
+        if let Some(target) = self.registry.get_mut(unit) {
+            target.raise_channel_events(&inbound);
+        }
+        if risen.is_some_and(|channel| !self.spu_event_count_decided(spu, channel)) {
+            if let Some(area) = self.spu_areas.0.get_mut(&spu) {
                 area.channels.counts &= !(1 << SPU_RD_EVENT_STAT);
             }
         }
+    }
+
+    /// Whether the sources decide the count of the event status of `spu`
+    /// after the event of `channel`.
+    ///
+    /// A disabled event leaves the count. An enabled event that was not
+    /// pending sets the count to 1. The sources disagree on an enabled event
+    /// that was pending before: the unit then leaves the count at 0.
+    ///
+    /// [CBEA p:146 s:9.11] a transition of a bit from 0 to 1 in SPU_RdEventStat increments its count.
+    /// [CBEA p:147 s:9.11.1] an event whose bit in the mask is 1 sets the count to 1.
+    fn spu_event_count_decided(&self, spu: u64, channel: u8) -> bool {
+        let Some(area) = self.spu_areas.0.get(&spu) else {
+            return false;
+        };
+        let mask = self.spu_channel_word(area, SPU_WR_EVENT_MASK, ChannelHalf::Data);
+        if mask.is_some_and(|mask| mask & channel_event(channel) == 0) {
+            return true;
+        }
+        let pending_given = area.channels.data >> SPU_RD_EVENT_STAT & 1 != 0;
+        let count = self.spu_channel_word(area, SPU_RD_EVENT_STAT, ChannelHalf::Count);
+        pending_given && count == Some(1)
     }
 }

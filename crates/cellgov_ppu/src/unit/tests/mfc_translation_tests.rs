@@ -58,8 +58,8 @@ fn registers(flags: u64, problem_state: bool) -> MfcTranslationRegisters {
 fn an_access_gets_its_page_with_r_and_a_put_gets_c() {
     use MfcAccess::{Get, Put};
     const SMALL: u64 = 0x1000;
-    // The page's flags, its index and doubleword 1, then the access, and the
-    // page's real address and length with the entry bytes that change.
+    // The segment's flags, the page's index and doubleword 1, the access, and
+    // the page's real address and length with the entry bytes that change.
     //
     // [PPC-Book3 p:36 s:4.5.1] R is bit 55 of doubleword 1, and C is bit 56.
     let rows = [

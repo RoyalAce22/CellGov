@@ -51,7 +51,9 @@ pub(super) fn registers(class: u64, status: u64, free: u8) -> Vec<Region> {
         let range = ByteRange::new(GuestAddr::new(at), bytes.len() as u64).unwrap();
         mem.apply_commit(range, bytes).unwrap();
     };
-    write(AREA + 0x4_4014, &[0, 0, free, 0]);
+    // The word also counts a message in each outbound mailbox, so only a
+    // read of bits 16:23 alone gives the free count.
+    write(AREA + 0x4_4014, &[0, 1, free, 1]);
     for other in 0..3 {
         let word = if other == class { status } else { !status };
         write(PRIVILEGE_1 + 0x140 + 8 * other, &word.to_be_bytes());

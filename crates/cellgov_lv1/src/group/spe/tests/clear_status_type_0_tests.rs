@@ -1,6 +1,6 @@
 //! Hypercall 66 on an enabled type 0 SPE.
 
-use super::tests::{held, request};
+use super::tests::{held, refused, request};
 use super::*;
 use crate::group::spe::physical_spu::{
     enable_spe, registers, shadow_page, spe, storage, with_shadow, write, PRIVILEGE_1,
@@ -89,6 +89,7 @@ fn a_clear_of_class_0_or_2_stores_the_masked_r5_and_copies_the_status_to_the_sha
 fn a_clear_whose_steps_need_a_word_or_an_interrupt_that_cellgov_lacks_is_refused() {
     let mfc_error = "an SPE interrupt status copy of a class 0 MFC error, for which lv1 copies MFC_CER, whose word no source gives";
     let interrupt = "an SPE interrupt status clear that leaves a status bit whose mask bit is set, for which the SPU sends an interrupt that CellGov does not send";
+    let no_registers = "an SPE interrupt status clear on an enabled SPE whose physical SPU's registers CellGov does not hold";
     // The class, r5 and the class 2 mask, with the storage.
     let rows = [
         (
@@ -117,16 +118,23 @@ fn a_clear_whose_steps_need_a_word_or_an_interrupt_that_cellgov_lacks_is_refused
             registers(2, 0, 3),
             "an SPE interrupt status copy to a shadow page that CellGov holds no storage for",
         ),
+        // The storage lacks SPU_Mbox_Stat, the one region of 4 bytes.
         (
             (2, 0, 0),
-            vec![shadow_storage()],
-            "an SPE interrupt status clear on an enabled SPE whose physical SPU's registers CellGov does not hold",
+            with_shadow(
+                registers(2, 0, 3)
+                    .into_iter()
+                    .filter(|region| region.size() != 4)
+                    .collect(),
+            ),
+            no_registers,
         ),
+        ((2, 0, 0), vec![shadow_storage()], no_registers),
     ];
     for ((class, r5, mask), regions, what) in rows {
         let r = request(spe(), class, r5);
         let d = enabled(mask).dispatch_with(&r, &storage(regions));
-        assert_eq!(d, refuse(&r, what), "class {class} r5 {r5:#x}");
+        assert_eq!(d, refused(&r, what), "class {class} r5 {r5:#x}");
     }
     // An SPE that has the active bit without an enable call.
     let hv = enabled(0);
@@ -145,5 +153,10 @@ fn a_clear_whose_steps_need_a_word_or_an_interrupt_that_cellgov_lacks_is_refused
     let r = request(spe(), 2, 0x1);
     let regions = with_shadow(registers(2, 0x1, 3));
     let d = enabled(0x1).dispatch_with(&r, &storage(regions));
+    assert!(matches!(d, HypercallDisposition::Answered(_)), "{d:?}");
+    // The mask of class 2 takes no bit of the class 0 status.
+    let r = request(spe(), 0, 0);
+    let regions = with_shadow(registers(0, 0x4, 3));
+    let d = enabled(0x4).dispatch_with(&r, &storage(regions));
     assert!(matches!(d, HypercallDisposition::Answered(_)), "{d:?}");
 }

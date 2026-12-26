@@ -40,7 +40,7 @@ pub(super) fn held() -> Hypervisor {
     hv
 }
 
-fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+pub(super) fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: CLEAR_SPE_INTERRUPT_STATUS,
         unit: r.unit,

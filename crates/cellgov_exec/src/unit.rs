@@ -798,6 +798,15 @@ pub trait ExecutionUnit {
         Err(crate::ProblemStateError::NoProblemState)
     }
 
+    /// Raise the event of each SPU channel whose count changed from 0
+    /// since the unit last looked, without a step of the unit.
+    ///
+    /// `inbound` holds the messages in the unit's inbound mailbox, oldest
+    /// first. A unit without SPU channels ignores the call.
+    fn raise_channel_events(&mut self, inbound: &[u32]) {
+        let _ = inbound;
+    }
+
     /// Set whether one signal-notification register ORs the data
     /// written into it (`true`) or overwrites its contents (`false`).
     ///

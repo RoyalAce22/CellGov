@@ -10,12 +10,12 @@ use cellgov_exec::{
 };
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::spu::{
-    SPU_RD_SIG_NOTIFY_1, SPU_RD_SIG_NOTIFY_2, SPU_STATUS_P, SPU_STATUS_R, SPU_STATUS_W,
-    SPU_WR_OUT_INTR_MBOX, SPU_WR_OUT_MBOX,
+    MFC_RD_TAG_STAT, SPU_RD_EVENT_STAT, SPU_RD_SIG_NOTIFY_1, SPU_RD_SIG_NOTIFY_2, SPU_STATUS_P,
+    SPU_STATUS_R, SPU_STATUS_W, SPU_WR_OUT_INTR_MBOX, SPU_WR_OUT_MBOX,
 };
 use cellgov_time::Budget;
 
-use crate::state::SignalNotifyMode;
+use crate::state::{SignalNotifyMode, TagUpdateCondition};
 use crate::test_asm::{il, rchcnt, rdch, wrch};
 
 fn unit_with(program: &[u32]) -> SpuExecutionUnit {
@@ -348,6 +348,33 @@ fn the_channel_ports_empty_a_filled_channel_and_read_back_each_data_store() {
         let refused = unit.write_channel_port(port, value);
         assert_eq!(refused, Ok(false), "{port:?}");
         assert!(unit.snapshot() == before, "{port:?} changed the unit");
+    }
+}
+
+/// [CBEA p:164 s:9.12.9] a store of 0 to the S1 bit of the pending event register clears S1, and a count that changes from 0 sets it.
+#[test]
+fn a_store_of_the_pending_events_clears_the_event_of_an_unread_signal() {
+    let mut unit = unit_with(&[]);
+    unit.write_signal(SignalNotifier::One, 1).expect("signal");
+    let taken = unit.write_channel_port(ChannelPort::Data(SPU_RD_EVENT_STAT), 0);
+    assert_eq!(taken, Ok(true));
+    run(&mut unit);
+    assert_eq!(unit.state().channels.pending_events, 0);
+}
+
+/// [CBEA p:127 s:9.3.5] a waiting request updates the status when its tag groups complete.
+#[test]
+fn a_count_store_of_the_tag_status_ends_a_waiting_update_request() {
+    for (stored, count) in [(false, 1), (true, 0)] {
+        let mut unit = unit_with(&[rchcnt(3, MFC_RD_TAG_STAT), 0]);
+        unit.state_mut().channels.tag_mask = 1;
+        unit.state_mut().channels.tag_update = Some(TagUpdateCondition::All);
+        if stored {
+            let taken = unit.write_channel_port(ChannelPort::Count(MFC_RD_TAG_STAT), 0);
+            assert_eq!(taken, Ok(true));
+        }
+        run(&mut unit);
+        assert_eq!(unit.state().reg_word(3), count, "stored: {stored}");
     }
 }
 

@@ -137,11 +137,11 @@ pub(in crate::unit) enum RefillStop {
 
 /// What one table search gives.
 pub(super) struct TableSearch {
-    /// The translation, or the interrupt or stop the access takes.
+    /// The translation, or the interrupt or stop that the access takes.
     pub(super) result: Result<Translation, PpuFault>,
-    /// The page table entry groups the search read.
+    /// The page table entry groups that the search read.
     read: Vec<ByteRange>,
-    /// The entry the search matched.
+    /// The entry that the search matched.
     pub(super) entry: Option<EntryHit>,
 }
 
@@ -239,9 +239,9 @@ pub(super) fn search_table(
     ea: u64,
     access: Access,
 ) -> Result<TableSearch, PpuFault> {
-    // The table search reads its group halves from storage. A half no
-    // storage holds is an access to nonexistent storage. The PPE reads
-    // a half that holds a device-owned byte, but its value is unknown.
+    // A half that no storage holds is an access to nonexistent storage.
+    // The PPE reads a half that holds a device-owned byte, but its value
+    // is unknown.
     let unread = std::cell::Cell::new(None);
     let read = std::cell::RefCell::new(Vec::with_capacity(2));
     let (result, entry) = translate_entry(ea, access, sup, |addr, half| {
@@ -1051,7 +1051,8 @@ impl PpuExecutionUnit {
     ///
     /// # Errors
     ///
-    /// Returns the refusals of [`search_table`].
+    /// Returns the refusals of [`search_table`], and [`PpuFault::Internal`]
+    /// for a thread that does not translate.
     fn search_table(
         &self,
         mem: &GuestMemory,

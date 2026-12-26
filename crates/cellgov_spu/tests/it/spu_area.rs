@@ -19,6 +19,7 @@ use cellgov_exec::{
     MfcTranslationError, MfcTranslationRegisters, UnitStatus, YieldReason,
 };
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region, RegionAccess};
+use cellgov_ps3_abi::hw::spu::event;
 use cellgov_spu::state::SignalNotifyMode;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::{Budget, GuestTicks};
@@ -90,6 +91,14 @@ pub(crate) fn word(at: u64, value: u32) -> Effect {
 /// A runtime whose unit 0 emits `effects`, with a new SPU behind the area
 /// of the physical SPU 0.
 pub(crate) fn runtime(effects: Vec<Effect>) -> (Runtime, UnitId) {
+    runtime_with(effects, SpuExecutionUnit::new)
+}
+
+/// [`runtime`] with the SPU that `spu` gives, and main storage at 0.
+pub(crate) fn runtime_with(
+    effects: Vec<Effect>,
+    spu: impl FnOnce(UnitId) -> SpuExecutionUnit,
+) -> (Runtime, UnitId) {
     let reserved = |base: u64, len: u64, label| {
         let access = RegionAccess::ReservedStrict;
         Region::with_access(base, len as usize, label, PageSize::Page4K, access)
@@ -101,6 +110,7 @@ pub(crate) fn runtime(effects: Vec<Effect>) -> (Runtime, UnitId) {
         SPU_PRIVILEGE_1_WINDOWS
             .map(|(offset, len)| reserved(PRIVILEGE_1 + offset, len, SPU_PRIVILEGE_1_LABEL)),
     );
+    regions.push(Region::new(0, 0x1000, "main", PageSize::Page4K));
     let memory = GuestMemory::from_regions(regions).unwrap();
     let mut rt = Runtime::new(memory, Budget::new(1), 100);
     rt.register_unit_with(|id| Accessor {
@@ -108,7 +118,7 @@ pub(crate) fn runtime(effects: Vec<Effect>) -> (Runtime, UnitId) {
         effects,
         steps: Cell::new(0),
     });
-    let spu = rt.register_unit_with(SpuExecutionUnit::new);
+    let spu = rt.register_unit_with(spu);
     rt.open_spu_area(0, at(AREA), spu, no_segment).unwrap();
     (rt, spu)
 }
@@ -304,11 +314,11 @@ fn each_access_that_the_model_does_not_answer_is_refused_by_its_own_name() {
 }
 
 /// Privilege 2 doublewords: the selected channel, its count and its data.
-const CHANNEL: u64 = AREA + 0x6_4060;
-const COUNT: u64 = AREA + 0x6_4068;
-const DATA: u64 = AREA + 0x6_4070;
+pub(crate) const CHANNEL: u64 = AREA + 0x6_4060;
+pub(crate) const COUNT: u64 = AREA + 0x6_4068;
+pub(crate) const DATA: u64 = AREA + 0x6_4070;
 
-fn doubleword(at: u64, value: u64) -> Effect {
+pub(crate) fn doubleword(at: u64, value: u64) -> Effect {
     store(at, &value.to_be_bytes())
 }
 
@@ -336,6 +346,7 @@ fn last(effects: Vec<Effect>) -> Result<u64, SpuAreaRefusal> {
 fn a_channel_load_gives_a_word_only_after_a_source_gave_it() {
     use SpuAreaRefusal::UnknownBits;
     const SIGNAL_1: u64 = PROBLEM + 0x1_400C;
+    const SIGNAL_2: u64 = PROBLEM + 0x1_C00C;
     let select = |channel| doubleword(CHANNEL, channel);
     let load = |at| Effect::SharedReadIntent {
         range: range(at, 8),
@@ -409,8 +420,9 @@ fn a_channel_load_gives_a_word_only_after_a_source_gave_it() {
             ],
             unknown,
         ),
-        // The signal raises S1 after the store of the pending events. With
-        // the reset's mask of 0, the count of the event status stays 0.
+        // A signal raises S1, and the first message raises Mb.
+        // [CBEA p:164 s:9.12.9] a count that changes from 0 to 1 sets S1.
+        // [CBEA p:160 s:9.12.4] a count that changes from 0 sets Mb.
         (
             vec![
                 select(0),
@@ -418,9 +430,161 @@ fn a_channel_load_gives_a_word_only_after_a_source_gave_it() {
                 word(SIGNAL_1, 0x40),
                 load(DATA),
             ],
+            Ok(u64::from(event::S1)),
+        ),
+        (
+            vec![select(0), doubleword(DATA, 0), message(), load(DATA)],
+            Ok(u64::from(event::MB)),
+        ),
+        (
+            vec![
+                message(),
+                select(0),
+                doubleword(DATA, 0),
+                message(),
+                load(DATA),
+            ],
+            Ok(0),
+        ),
+        // With the reset's mask of 0, no event changes the count of the
+        // event status.
+        (vec![select(0), word(SIGNAL_1, 0x40), load(COUNT)], Ok(0)),
+        // An event that the mask enables sets that count if the event was not
+        // pending before. Until the first store of the pending events, no
+        // source says whether it was.
+        (
+            vec![
+                select(0),
+                doubleword(DATA, 0),
+                select(1),
+                doubleword(DATA, u64::from(event::MB)),
+                message(),
+                select(0),
+                load(COUNT),
+            ],
+            Ok(1),
+        ),
+        (
+            vec![
+                select(1),
+                doubleword(DATA, u64::from(event::MB)),
+                message(),
+                select(0),
+                load(COUNT),
+            ],
             unknown,
         ),
-        (vec![select(0), word(SIGNAL_1, 0x40), load(COUNT)], Ok(0)),
+        // A mask that enables only another event keeps the count at 0.
+        (
+            vec![
+                select(1),
+                doubleword(DATA, u64::from(event::S1)),
+                message(),
+                select(0),
+                load(COUNT),
+            ],
+            Ok(0),
+        ),
+        // Each signal sets its own event.
+        (
+            vec![
+                select(1),
+                doubleword(DATA, u64::from(event::S1)),
+                word(SIGNAL_1, 0x40),
+                select(0),
+                load(COUNT),
+            ],
+            unknown,
+        ),
+        (
+            vec![
+                select(1),
+                doubleword(DATA, u64::from(event::S2)),
+                word(SIGNAL_2, 0x40),
+                select(0),
+                load(COUNT),
+            ],
+            unknown,
+        ),
+        // The sources disagree on whether an enabled event that was pending
+        // before sets the count.
+        // [CBEA p:146 s:9.11] [CBEA p:147 s:9.11.1]
+        (
+            vec![
+                select(0),
+                doubleword(DATA, u64::from(event::MB)),
+                select(1),
+                doubleword(DATA, u64::from(event::MB)),
+                message(),
+                select(0),
+                load(COUNT),
+            ],
+            unknown,
+        ),
+        // A write to a channel that is not empty changes no count from 0.
+        (
+            vec![
+                message(),
+                select(0),
+                doubleword(DATA, 0),
+                select(1),
+                doubleword(DATA, u64::from(event::MB)),
+                message(),
+                select(0),
+                load(COUNT),
+            ],
+            Ok(0),
+        ),
+        (
+            vec![
+                word(SIGNAL_1, 0x40),
+                select(0),
+                doubleword(DATA, 0),
+                select(1),
+                doubleword(DATA, u64::from(event::S1)),
+                word(SIGNAL_1, 0x40),
+                select(0),
+                load(COUNT),
+            ],
+            Ok(0),
+        ),
+        // A store that empties a channel raises no event.
+        (
+            vec![
+                select(1),
+                doubleword(DATA, u64::from(event::S1)),
+                select(3),
+                doubleword(COUNT, 0),
+                select(0),
+                load(COUNT),
+            ],
+            Ok(0),
+        ),
+        (
+            vec![
+                select(0),
+                doubleword(DATA, 0),
+                select(27),
+                doubleword(COUNT, 0),
+                select(0),
+                load(DATA),
+            ],
+            Ok(0),
+        ),
+        // [CBEA p:237 s:16.3.2] a data store does not change the count.
+        (
+            vec![
+                select(0),
+                doubleword(DATA, 0),
+                select(3),
+                doubleword(DATA, 0x40),
+                select(0),
+                load(DATA),
+            ],
+            Ok(0),
+        ),
+        // A count store to an empty status channel leaves its data.
+        (vec![select(25), doubleword(COUNT, 0), load(DATA)], Ok(0)),
         // lv1's reset does not give the count of channel 9, so the first
         // store of its count can raise Ms. The second one cannot.
         (
@@ -444,6 +608,32 @@ fn a_channel_load_gives_a_word_only_after_a_source_gave_it() {
                 doubleword(COUNT, 1),
                 select(0),
                 load(DATA),
+            ],
+            Ok(0),
+        ),
+        (
+            vec![
+                select(1),
+                doubleword(DATA, u64::from(event::MS)),
+                select(9),
+                doubleword(COUNT, 1),
+                select(0),
+                load(COUNT),
+            ],
+            unknown,
+        ),
+        (
+            vec![
+                select(9),
+                doubleword(COUNT, 1),
+                select(0),
+                doubleword(DATA, 0),
+                select(1),
+                doubleword(DATA, u64::from(event::MS)),
+                select(9),
+                doubleword(COUNT, 1),
+                select(0),
+                load(COUNT),
             ],
             Ok(0),
         ),

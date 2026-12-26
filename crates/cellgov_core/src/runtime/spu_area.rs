@@ -30,8 +30,8 @@ use cellgov_mem::lanes::{self, source, LaneValue, ObjectLanes};
 use cellgov_mem::{ByteRange, GuestAddr, MemError};
 use cellgov_ps3_abi::hw::spu::{
     SPU_IN_MBOX_DEPTH, SPU_IN_MBOX_OFFSET, SPU_LS_SIZE, SPU_MBOX_STAT_OFFSET, SPU_NPC_OFFSET,
-    SPU_RUN_CNTL_OFFSET, SPU_SIG_NOTIFY_1_OFFSET, SPU_SIG_NOTIFY_2_OFFSET, SPU_STATUS_OFFSET,
-    SPU_STATUS_R,
+    SPU_RD_IN_MBOX, SPU_RUN_CNTL_OFFSET, SPU_SIG_NOTIFY_1_OFFSET, SPU_SIG_NOTIFY_2_OFFSET,
+    SPU_STATUS_OFFSET, SPU_STATUS_R,
 };
 use cellgov_ps3_abi::hw::spu_area::{
     kept_bits, MFC_CNTL_DH, MFC_CNTL_OFFSET, MFC_CNTL_PC, MFC_CNTL_PS, MFC_CNTL_Q, MFC_CNTL_R,
@@ -54,7 +54,7 @@ use cellgov_sync::MailboxId;
 use cellgov_trace::HostWriter;
 
 use super::spaces::AddressSpaceId;
-use super::spu_channels::{ChannelAccess, ChannelHalf, CHANNEL_NUMBER_BITS};
+use super::spu_channels::{signal_channel, ChannelAccess, ChannelHalf, CHANNEL_NUMBER_BITS};
 use super::spu_privilege_1::InterruptStatus;
 use super::spu_proxy::{ProxyCommands, ProxyRegister, ProxySequence};
 use super::spu_slb::{MfcSlb, SlbRegister};
@@ -608,6 +608,9 @@ impl Runtime {
             released: false,
         };
         self.spu_areas.0.insert(spu, area);
+        // A new unit raises Le at its first look. The mask is 0 here, so
+        // that look leaves the count of the event status at 0.
+        self.raise_spu_channel_events(spu, None);
         self.project_spu_area(spu);
         Ok(())
     }
@@ -858,8 +861,9 @@ impl Runtime {
         let value = word_of(bytes);
         match whole_register(offset, bytes.len() as u64) {
             Ok(Register::InMbox) => {
+                let rose = self.spu_channel_counts_0(spu, SPU_RD_IN_MBOX);
                 self.write_unit_in_mbox(unit, value as u32)?;
-                self.note_spu_channel_event(spu);
+                self.raise_spu_channel_events(spu, rose.then_some(SPU_RD_IN_MBOX));
             }
             Ok(Register::RunCntl) => self.request_unit_stop(unit)?,
             Ok(Register::Npc) => self.write_unit_npc(unit, value as u32)?,
@@ -934,13 +938,15 @@ impl Runtime {
         register: SignalNotifier,
         value: u32,
     ) -> Result<(), ProblemStateError> {
+        let channel = signal_channel(register);
+        let rose = self.spu_channel_counts_0(spu, channel);
         self.write_unit_signal(unit, register, value)?;
         if let Some(area) = self.spu_areas.0.get_mut(&spu) {
             if area.config & signal_mode_bit(register) == 0 {
                 area.channels.signal_overwritten(register);
             }
         }
-        self.note_spu_channel_event(spu);
+        self.raise_spu_channel_events(spu, rose.then_some(channel));
         Ok(())
     }
 

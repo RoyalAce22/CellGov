@@ -463,11 +463,11 @@ impl ExecutionUnit for SpuExecutionUnit {
     /// The unit takes a count store only when the value is the count of the
     /// empty channel, and the store then empties the channel.
     ///
-    /// A count store that empties a full write channel can raise that
-    /// channel's event at the unit's next step.
+    /// The unit holds the status words of `MFC_RdTagStat` and
+    /// `MFC_RdListStallStat` only while the channel counts 1, so a count
+    /// store drops the word.
     ///
     /// [CBEA p:237 s:16.3.2] a data store does not change the count and causes no channel activity, so it raises no event.
-    /// [CBEA p:150 s:9.11.1] hardware sets Ms and the two outbound mailbox events when a count changes from 0 to nonzero.
     fn write_channel_port(
         &mut self,
         port: ChannelPort,
@@ -489,7 +489,14 @@ impl ExecutionUnit for SpuExecutionUnit {
                     spu::MFC_CMD => return Ok(channels.cmd_queue_free == value),
                     // The unit takes each update request at once.
                     spu::MFC_WR_TAG_UPDATE => {}
-                    spu::MFC_RD_TAG_STAT => channels.tag_status_read = None,
+                    // CellGov chose that this store also ends a waiting
+                    // update request, so that a new context starts with
+                    // none. No source names the store that ends one.
+                    // [CBE-Handbook p:366 s:12.5.2.1] [CBE-Handbook p:367 s:12.5.2.1] the steps that prepare an SPE for a new context store the count 0 for MFC_RdTagStat.
+                    spu::MFC_RD_TAG_STAT => {
+                        channels.tag_status_read = None;
+                        channels.tag_update = None;
+                    }
                     spu::MFC_RD_LIST_STALL_STAT => channels.list_stall_status = 0,
                     spu::MFC_RD_ATOMIC_STAT => channels.atomic_status_ready = false,
                     spu::SPU_WR_OUT_MBOX => channels.out_mbox = None,
@@ -498,7 +505,7 @@ impl ExecutionUnit for SpuExecutionUnit {
                 }
             }
             ChannelPort::Data(channel) => match channel {
-                spu::SPU_RD_EVENT_STAT => channels.pending_events = value,
+                spu::SPU_RD_EVENT_STAT => state.store_pending_events(value),
                 spu::SPU_WR_EVENT_MASK => channels.event_mask = value,
                 spu::SPU_RD_SIG_NOTIFY_1 => state.signals[0].word = value,
                 spu::SPU_RD_SIG_NOTIFY_2 => state.signals[1].word = value,
@@ -512,6 +519,11 @@ impl ExecutionUnit for SpuExecutionUnit {
             },
         }
         Ok(true)
+    }
+
+    fn raise_channel_events(&mut self, inbound: &[u32]) {
+        self.state.channels.in_mbox = inbound.to_vec();
+        self.state.raise_source_events();
     }
 
     /// [CBEA p:239 s:16.4] SPU_Cfg sets each signal-notification register to overwrite or to OR.

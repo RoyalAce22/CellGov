@@ -17,10 +17,8 @@ use crate::supervisor::{SlbEntry, SupervisorState};
 /// from the page table in `memory`. The function is a
 /// [`cellgov_exec::MfcTranslator`].
 ///
-/// The search uses a PPE thread's registers that hold the MFC's values:
-/// the SLB entries, the page table, the page sizes and the problem state.
-/// When two valid entries hold the same segment, the search takes the one
-/// with the lower index.
+/// When two valid SLB entries of `registers` hold the same segment, the
+/// search takes the one with the lower index.
 ///
 /// # Errors
 ///
