@@ -511,6 +511,7 @@ topic:lv1.spe.handler_of_construct_logical_spe	The handler of construct_logical_
 topic:lv1.spe.handler_of_destruct_logical_spe	The handler of destruct_logical_spe
 topic:lv1.spe.handler_of_enable_logical_spe	The handler of enable_logical_spe
 topic:lv1.spe.id_of_a_new_spe	The id of a new SPE
+topic:lv1.spe.id_reuse_after_a_destruct	When lv1 frees the id of a destroyed SPE for another object
 topic:lv1.spe.interrupt_mask_method	The interrupt mask method
 topic:lv1.spe.interrupt_object_of_a_type_0_spe	The interrupt object of a type 0 SPE
 topic:lv1.spe.interrupt_object_of_an_irq_outlet	The interrupt object of an irq outlet
@@ -530,6 +531,7 @@ topic:lv1.spe.type_0_and_type_2_workers	The type 0 and type 2 workers
 topic:lv1.spe.type_0_teardown	The type 0 teardown
 topic:lv1.spe.type_1_teardown_s_regions	The type 1 teardown's regions
 topic:lv1.spe.type_1_worker	The type 1 worker
+topic:lv1.spe.type_2_worker	The worker of a type 2 logical SPE construct
 topic:lv1.spe.worker_of_clear_spe_interrupt_status	The worker of clear_spe_interrupt_status
 topic:lv1.spe.worker_of_construct_logical_spe	The worker of construct_logical_spe
 topic:lv1.spe.worker_of_get_spe_irq_outlet	The worker of get_spe_irq_outlet

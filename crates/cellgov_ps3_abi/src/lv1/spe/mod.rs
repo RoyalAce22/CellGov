@@ -58,8 +58,9 @@ pub struct ConstructLogicalSpeHandler {
 ///    is the answer. Type 1 also gets `LV1_CONDITION_NOT_SATISFIED`
 ///    (-16), zero-extended, when a flag of lv1's is 0.
 ///
-/// When checks 1 to 3 pass, r7 of the answer is 0. r4 to r9 of a failed
-/// call are stack values that no source gives. r10 returns 0.
+/// When checks 1 to 3 pass, r7 of the answer is 0. The other values of
+/// r4 to r9 in a failed call are stack values that no source gives. r10
+/// returns 0.
 ///
 /// Facts: `topic:lv1.spe.handler_of_construct_logical_spe`,
 /// `topic:lv1.spe.worker_of_construct_logical_spe`.
@@ -79,8 +80,7 @@ pub fn construct_logical_spe_handler(
         .find(|handler| handler.firmware == firmware)
 }
 
-/// The SPE type whose worker CellGov read: the type 1 worker
-/// [OFW-4.93 lv1 a:0x31588C].
+/// The SPE type of the type 1 worker [OFW-4.93 lv1 a:0x31588C].
 pub const LOGICAL_SPE_TYPE_1: u64 = 1;
 
 /// The SPE type that the 4.93 kernel passes in r9 of its construct before
@@ -113,8 +113,8 @@ pub struct ConstructLogicalSpeWorker {
 ///
 /// Each worker gives the new SPE the first free id of the partition's
 /// object table, as lv1 gives a port its id (see [`super::event_port`]).
-/// The type 0 worker then gives each of the SPE's three irq outlets an
-/// id; see [`SPE_IRQ_OUTLET_HANDLERS`].
+/// Each worker then gives each of the SPE's three irq outlets an id; see
+/// [`SPE_IRQ_OUTLET_HANDLERS`].
 ///
 /// A type 0 call that succeeds returns these values, and the type 2
 /// worker writes the same values:
@@ -142,7 +142,7 @@ pub struct ConstructLogicalSpeWorker {
 ///   status of the SPE constructor, or a region that lv1 cannot create.
 ///
 /// Facts: `topic:lv1.spe.id_of_a_new_spe`, `topic:lv1.spe.type_0_and_type_2_workers`,
-/// `topic:lv1.spe.type_1_worker`.
+/// `topic:lv1.spe.type_1_worker`, `topic:lv1.spe.type_2_worker`.
 pub const CONSTRUCT_LOGICAL_SPE_WORKERS: &[ConstructLogicalSpeWorker] = &[
     ConstructLogicalSpeWorker {
         firmware: "4.93",

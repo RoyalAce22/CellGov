@@ -4236,6 +4236,14 @@ lv1.spe.id_of_a_new_spe.6	4.93	lv1	0x2cc6dc-0x2cc6ec	disasm	current	none	The obj
 lv1.spe.id_of_a_new_spe.7	4.93	lv1	0x2ca42c	disasm	current	none	The allocator writes the id at that address.
 lv1.spe.id_of_a_new_spe.8	4.93	lv1	0x2fb784	disasm	current	none	The type 0 worker stores the id at +72 through the pointer in its r6.
 lv1.spe.id_of_a_new_spe.9	4.93	lv1	0x2fba1c-0x2fba24	disasm	current	none	The type 0 worker tests that +168 is 0 before it stores the id through the pointer in its r6.
+lv1.spe.id_reuse_after_a_destruct.1	4.93	lv1	0x2cb868-0x2cb884	disasm	current	none	The release of an SPE's id clears the slot of the object table and drops the slot's reference, and writes no free-id bitmap.
+lv1.spe.id_reuse_after_a_destruct.2	4.93	lv1	0x2bee94-0x2beed0	disasm	current	none	The drop of an object's last reference stores the time base at +32 of the object and puts the object on a list.
+lv1.spe.id_reuse_after_a_destruct.3	4.93	lv1	0x2bf0cc-0x2bf0d8	disasm	current	none	The reclaim function at 0x2BEFCC calls the destructor of a listed object only when the time at +32 is below the limit in its r4.
+lv1.spe.id_reuse_after_a_destruct.4	4.93	lv1	0x2bf264-0x2bf290	disasm	current	none	The function at 0x2BF24C gives the reclaim function the lowest of the doublewords at +16 of the entries of one list as the limit.
+lv1.spe.id_reuse_after_a_destruct.5	4.93	lv1	0x2faeac	disasm	current	none	The SPE destructor ends in the object destructor at 0x2CD000, which gives the id to the function at 0x2CA4CC.
+lv1.spe.id_reuse_after_a_destruct.6	4.93	lv1	0x2ca564-0x2ca56c	disasm	current	none	The function at 0x2CA4CC sets the id's bit in the free-id bitmap.
+lv1.spe.id_reuse_after_a_destruct.7	4.93	lv1	0x2c1680-0x2c1688	disasm	current	none	The memory allocator at 0x2C159C calls the reclaim when it finds no block of the size.
+lv1.spe.id_reuse_after_a_destruct.8	4.93	lv1	0x2d1e9c	disasm	current	none	The constructor of a region's mapping in an address space calls the reclaim.
 lv1.spe.interrupt_mask_method.1	4.93	lv1	0x2fa23c-0x2fa254	disasm	current	none	The method takes the outlet of the class from +120 + 8 x class of the SPE.
 lv1.spe.interrupt_mask_method.2	4.93	lv1	0x2fa24c-0x2fa25c	disasm	current	none	The method ANDs r5 with the class's entry of `SPE_INTERRUPT_CLASS_MASKS`.
 lv1.spe.interrupt_mask_method.3	4.93	lv1	0x2fa260-0x2fa27c	disasm	current	none	The method gives the result to the method at +48 of the class of the outlet's interrupt object at +152.
@@ -4471,6 +4479,10 @@ lv1.spe.type_1_worker.7	4.93	lv1	0x315b28-0x315b30	disasm	current	none	The worke
 lv1.spe.type_1_worker.8	4.93	lv1	0x3159d4-0x3159e4	disasm	current	none	The worker returns `LV1_RESOURCE_SHORTAGE` for a nonzero status of the constructor.
 lv1.spe.type_1_worker.9	4.93	lv1	0x315a00-0x315a14	disasm	current	none	The worker returns `LV1_RESOURCE_SHORTAGE` for a region that lv1 cannot create.
 lv1.spe.type_2_construct_success_flag_clear	4.93	lv1	0x318908	disasm	stated	none	The type 2 logical SPE construction loop clears +168 on success.
+lv1.spe.type_2_worker.1	4.93	lv1	0x3188b0	disasm	current	none	The type 2 worker builds each of its three 160-byte objects through the port constructor at 0x2DF60C, so each one takes an object id after the SPE's id.
+lv1.spe.type_2_worker.2	4.93	lv1	0x318914-0x318928	disasm	current	none	The type 2 worker returns 0xFFFFFFFE for a failed allocation, a nonzero status of the SPE constructor, a region that it cannot make, or an irq outlet that it cannot make.
+lv1.spe.type_2_worker.3	4.93	lv1	0x3189f8-0x318a04	disasm	current	none	On success, the type 2 worker gives the SPE's area the state 16.
+lv1.spe.type_2_worker.4	4.93	lv1	0x318a3c-0x318a58	disasm	current	none	On success, the type 2 worker puts the three outlets and then the SPE in the object table.
 lv1.spe.type_doubleword_stores	4.93	lv1	none	image_search	current	none	In the logical SPE code of lv1, only the SPE constructor stores at +192 of an SPE.
 lv1.spe.worker_of_clear_spe_interrupt_status.1	4.93	lv1	0x2fe208	disasm	current	none	The handler gives r3 to r6 to the worker.
 lv1.spe.worker_of_clear_spe_interrupt_status.2	4.93	lv1	0x2fdfc8	disasm	current	none	The worker checks that the class in r4 is 2 or less before it reads r3.

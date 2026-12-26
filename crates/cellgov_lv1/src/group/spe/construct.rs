@@ -3,8 +3,7 @@
 //!
 //! lv1 gives a new SPE an id in the partition's object table and two
 //! regions: an area and a shadow page; see [`cellgov_ps3_abi::lv1::spe`].
-//! A type 0 or type 1 SPE also gets three irq outlets, which the interrupt
-//! group keeps.
+//! Each SPE also gets three irq outlets, which the interrupt group keeps.
 //!
 //! The partition's other objects decide the spe id. Console captures give
 //! the spe ids of the GameOS kernel's boot calls by their `sc` address, so
@@ -256,16 +255,22 @@ fn next_call(firmware: &str, sc: u64, spes: &LogicalSpeState) -> Option<&'static
 /// type `spe_type` in r9.
 ///
 /// The text names what CellGov does not know:
-/// - type 2: the whole worker;
+/// - type 2: the first free object id at the call. The call follows a
+///   destruct, and lv1 frees the destroyed SPE's id at an unknown time;
 /// - type 0 or 1: the spe id at the call's address;
-/// - a type with no worker: whether each check before the type test
-///   passes, because only then does lv1 return its type error.
+/// - a type with no worker: r4 to r6, r8 and r9 of lv1's error, which are
+///   stack values.
+///
+/// Facts: `topic:lv1.spe.id_reuse_after_a_destruct`,
+/// `topic:lv1.spe.worker_of_construct_logical_spe`.
 fn uncaptured_call(firmware: &str, spe_type: u64) -> &'static str {
     match construct_logical_spe_worker(firmware, spe_type).map(|worker| worker.spe_type) {
-        Some(LOGICAL_SPE_TYPE_2) => "a type 2 logical SPE construct, whose lv1 worker is not read",
+        Some(LOGICAL_SPE_TYPE_2) => {
+            "a type 2 logical SPE construct, whose first free object id no source gives"
+        }
         Some(_) => "a logical SPE construct whose spe id no source gives for its address",
         None => {
-            "a logical SPE construct of a type with no lv1 worker, after checks that are not read"
+            "a logical SPE construct of a type with no lv1 worker, whose r4 to r6, r8 and r9 no source gives"
         }
     }
 }
