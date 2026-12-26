@@ -24,12 +24,12 @@ use cellgov_ps3_abi::lv2::rsx::driver_info::HEAD_STRIDE;
 use cellgov_time::{tb_to_ticks, ticks_to_tb, GuestTicks};
 
 use super::flip::{self, Done};
-use super::{storage, GpuChange, GpuState};
+use super::{storage, GpuChange, GpuContext, GpuState};
 use crate::answer::{HypercallAnswer, HypercallRefusal, UnmodelledError};
 use crate::device_interrupt::DeviceInterruptAnswer;
 use crate::external::wake_returns;
 use crate::group::interrupt::raise::{self, Caller, RaiseOrigin, RaiseState};
-use crate::group::interrupt::InterruptChange;
+use crate::group::interrupt::{InterruptChange, InterruptGroupState};
 use crate::group::state::{GroupStates, StateChange};
 use crate::interprocessor::RunningThreads;
 use crate::return_path::SavedMsrs;
@@ -92,6 +92,32 @@ fn count_event(
     Ok(())
 }
 
+/// Whether the constructor of `context` clears the cause mask.
+fn starts_masked(context: &GpuContext) -> bool {
+    context.system_mode & GPU_CONTEXT_CAUSES_MASKED != 0
+}
+
+/// The cause mask of `context`, which has the slot `slot`. A `memory` with
+/// no driver info block gives the mask of a new context.
+fn cause_mask(
+    slot: u32,
+    context: &GpuContext,
+    memory: &GuestMemory,
+) -> Result<u32, UnmodelledError> {
+    let mask = storage::block_bytes(memory, slot, GPU_DRIVER_INFO_CAUSE_MASK)?;
+    let new = if starts_masked(context) { 0 } else { u32::MAX };
+    Ok(mask.map_or(new, u32::from_be_bytes))
+}
+
+/// The cause word of the context in slot `slot`. A `memory` with no driver
+/// info block gives the word that `state` keeps.
+fn cause_word(slot: u32, state: &GpuState, memory: &GuestMemory) -> Result<u32, UnmodelledError> {
+    let causes = storage::block_bytes(memory, slot, GPU_DRIVER_INFO_CAUSES)?;
+    let kept = state.controls().get(&slot);
+    let kept = kept.map_or(0, |control| control.interrupt_causes);
+    Ok(causes.map_or(kept, u32::from_be_bytes))
+}
+
 /// Raises the interrupt causes `raised` for each context, in turn, and
 /// gives the irq outlets that lv1 then signals.
 ///
@@ -104,24 +130,42 @@ pub(super) fn raise_causes(
 ) -> Result<Vec<u64>, UnmodelledError> {
     let mut signalled = Vec::new();
     for (&slot, context) in state.contexts() {
-        let word = |offset| {
-            storage::block_bytes(memory, slot, offset).map(|word| word.map(u32::from_be_bytes))
-        };
-        let starts_masked = context.system_mode & GPU_CONTEXT_CAUSES_MASKED != 0;
-        let mask = word(GPU_DRIVER_INFO_CAUSE_MASK)?;
-        let mask = mask.unwrap_or(if starts_masked { 0 } else { u32::MAX });
+        let mask = cause_mask(slot, context, memory)?;
         let bits = raised.iter().fold(0, |bits, cause| bits | 1 << cause);
-        let bits = if starts_masked { bits & mask } else { bits };
+        let bits = if starts_masked(context) {
+            bits & mask
+        } else {
+            bits
+        };
         if bits == 0 {
             continue;
         }
-        let kept = state
-            .controls()
-            .get(&slot)
-            .map_or(0, |control| control.interrupt_causes);
-        let causes = word(GPU_DRIVER_INFO_CAUSES)?.unwrap_or(kept) | bits;
+        let causes = cause_word(slot, state, memory)? | bits;
         changes.push(GpuChange::InterruptCausesSet { slot, causes });
         if causes & mask != 0 {
+            signalled.extend(state.context_outlets().get(&slot));
+        }
+    }
+    Ok(signalled)
+}
+
+/// The irq outlets that lv1 signals at the end of interrupt of the outlet of
+/// any context. These are the outlets of each context whose cause word and
+/// cause mask have a bit in common, by slot.
+///
+/// # Errors
+///
+/// The function fails when a device owns a byte of one of the words.
+///
+/// Facts: `topic:lv1.gpu.outlet_node`.
+pub(crate) fn outlets_with_a_cause(
+    state: &GpuState,
+    memory: &GuestMemory,
+) -> Result<Vec<u64>, UnmodelledError> {
+    let mut signalled = Vec::new();
+    for (&slot, context) in state.contexts() {
+        let causes = cause_word(slot, state, memory)?;
+        if causes & cause_mask(slot, context, memory)? != 0 {
             signalled.extend(state.context_outlets().get(&slot));
         }
     }
@@ -134,21 +178,21 @@ pub(super) fn raise_causes(
 /// # Errors
 ///
 /// Returns the outlet whose event the model does not cover, with the case.
-pub(super) fn signal(
+pub(crate) fn signal(
     outlets: &[u64],
     origin: RaiseOrigin,
-    groups: &GroupStates,
+    interrupt: &InterruptGroupState,
     memory: &GuestMemory,
     answer: &mut HypercallAnswer,
 ) -> Result<(), (u64, UnmodelledError)> {
     for &id in outlets {
         // An earlier outlet can share the plug's doubleword. A thread that
         // an earlier outlet woke tests its shadow only after all of them.
-        let after = groups.interrupt().after(&answer.changes);
+        let after = interrupt.after(&answer.changes);
         let state = RaiseState {
             bitmaps: after.bitmaps(),
             ports: after.ports(),
-            paused: groups.interrupt().paused(),
+            paused: interrupt.paused(),
             storage: memory,
         };
         raise::event(origin, &state, id, answer).map_err(|error| (id, error))?;
@@ -237,7 +281,7 @@ pub(crate) fn display_entry(
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
     answer.effects = storage::change_writes(&changes, event.unit, event.tick, memory);
     answer.changes = changes;
-    signal(&signalled, origin, groups, memory, &mut answer)
+    signal(&signalled, origin, groups.interrupt(), memory, &mut answer)
         .map_err(|(outlet, error)| refusal(outlet)(error))?;
     let outlet = signalled.last().copied().unwrap_or(0);
     let ppe_id = firmware.and_then(game_os_logical_ppe_id);
@@ -260,6 +304,10 @@ pub(crate) fn display_entry(
 #[cfg(test)]
 #[path = "tests/display_event_console_tests.rs"]
 mod console_tests;
+
+#[cfg(test)]
+#[path = "tests/end_of_interrupt_tests.rs"]
+mod end_of_interrupt_tests;
 
 #[cfg(test)]
 #[path = "tests/display_event_tests.rs"]

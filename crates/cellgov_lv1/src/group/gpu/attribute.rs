@@ -32,7 +32,8 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
         let mut run = storage::with_writes(run, None, request, input.storage);
         if let HypercallDisposition::Answered(answer) = &mut run {
             let origin = request.into();
-            let events = signal(&signalled, origin, input.groups, input.storage, answer);
+            let interrupt = input.groups.interrupt();
+            let events = signal(&signalled, origin, interrupt, input.storage, answer);
             if let Err((_, missing)) = events {
                 return missing.refusal(request);
             }

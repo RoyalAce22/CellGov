@@ -176,6 +176,7 @@ fn end_at(
         &EndState {
             interrupt,
             uart,
+            gpu: &GpuState::default(),
             storage: &storage,
             lines: &DeviceLines::default(),
         },
@@ -437,6 +438,7 @@ fn the_return_after_a_uart_raise_again_raises_the_external_interrupt() {
         &EndState {
             interrupt: groups.interrupt(),
             uart: groups.uart(),
+            gpu: groups.gpu(),
             storage: &storage,
             lines: &DeviceLines::default(),
         },

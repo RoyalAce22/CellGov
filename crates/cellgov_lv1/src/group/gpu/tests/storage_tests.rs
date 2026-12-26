@@ -205,9 +205,18 @@ fn at_word(words: &[RegisterWord]) -> OwnedBytes {
         .map_or(OwnedBytes::Unnamed, OwnedBytes::Range)
 }
 
+/// Gives a device the word at `offset` in the GPU memory of lv1.
+pub(in crate::group::gpu) fn own_word(mem: &mut GuestMemory, offset: u64) {
+    const FILE: u64 = 0x240_0381_0010;
+    let owned = u32::try_from(GPU_LV1_AREA_BASE + offset).expect("a word");
+    mem.declare_unmodelled(FILE - 0x10, 0x1000).expect("span");
+    mem.declare_registers(&[(FILE, RegisterWord::known(owned))], refuse_stores)
+        .expect("registers");
+    mem.declare_register_owner(FILE, at_word).expect("owner");
+}
+
 #[test]
 fn a_call_that_reads_a_word_of_a_driver_info_block_that_a_device_owns_is_refused() {
-    const FILE: u64 = 0x240_0381_0010;
     let merge: &[u64] = &[FIRST_CONTEXT, 0x10A, 0, u64::from(u32::MAX), 1];
     // Each row: the call, the offset of the owned word in the block and the
     // reason of the refusal.
@@ -229,12 +238,7 @@ fn a_call_that_reads_a_word_of_a_driver_info_block_that_a_device_owns_is_refused
         let mut machine = Machine::with_memory();
         let context = [0x5A5A_5A5A, 0x820];
         assert_eq!(machine.call(GPU_CONTEXT_ALLOCATE, &context), 0);
-        let owned = u32::try_from(GPU_LV1_AREA_BASE + offset).expect("a word");
-        let mem = &mut machine.mem;
-        mem.declare_unmodelled(FILE - 0x10, 0x1000).expect("span");
-        mem.declare_registers(&[(FILE, RegisterWord::known(owned))], refuse_stores)
-            .expect("registers");
-        mem.declare_register_owner(FILE, at_word).expect("owner");
+        own_word(&mut machine.mem, offset);
         let refused = machine.dispatch(number, registers);
         let HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) = refused
         else {

@@ -386,6 +386,7 @@ topic:lv1.gpu.memory_manager	The GPU memory manager
 topic:lv1.gpu.memory_unit_map	The unit map of a GPU memory resource
 topic:lv1.gpu.open_function	The open function
 topic:lv1.gpu.open_regions	The regions that a GPU open maps
+topic:lv1.gpu.outlet_node	The end of interrupt node of a GPU irq outlet
 topic:lv1.gpu.real_addresses	The real addresses of the GPU regions
 topic:lv1.gpu.region_translation	The page translation of a GPU region
 topic:lv1.gpu.settings_insert	The settings insert

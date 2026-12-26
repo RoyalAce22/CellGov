@@ -3,8 +3,8 @@
 //! - its argument checks and the r3 of each;
 //! - the port's end of interrupt, which clears the pending byte and the
 //!   plug's status bit;
-//! - the node list of the port, the virtual UART's node and a device
-//!   interrupt's node.
+//! - the node list of the port, and the nodes of the virtual UART, of a
+//!   device interrupt and of the GPU.
 //!
 //! The handler reads three inputs and no other register:
 //! - r3 is a logical PPE id;
@@ -29,10 +29,15 @@
 //!   controller of the Cell's I/O interface 1, and reaches no guest
 //!   memory. It sends a new event on the port while the device still
 //!   requests.
+//! - The node of a GPU context's outlet reads the cause word and the cause
+//!   mask of each context. When the two have a bit in common, it sends a new
+//!   event on the outlet of that context.
+//! - The node of each outlet of the GPU open sets a bit in the GPU register
+//!   at +0x88008.
 //!
 //! Facts: `hcall:end_of_interrupt_ext`, `topic:lv1.interrupt.end_of_interrupt_function`,
 //! `topic:lv1.interrupt.node_list_of_a_port`, `topic:lv1.interrupt.virtual_uart_s_node`,
-//! `topic:lv1.interrupt.a_device_interrupt_s_node`,
+//! `topic:lv1.interrupt.a_device_interrupt_s_node`, `topic:lv1.gpu.outlet_node`,
 //! `topic:lv1.interrupt.4_93_kernel_s_calls_of_end_of_interrupt_ext`,
 //! `topic:lv1.uart.configure_step`.
 

@@ -3,14 +3,15 @@
 //!
 //! lv1 clears the object's pending byte and the plug's bit in the
 //! thread's status shadow. It then runs the object's node list; see
-//! [`cellgov_ps3_abi::lv1::end_of_interrupt`]. These nodes give the
-//! outlet another event:
-//! - the node of the virtual UART's outlet, while the UART's shadow holds
-//!   a bit;
-//! - the node of a device interrupt's outlet, while the device's request
-//!   line is high.
+//! [`cellgov_ps3_abi::lv1::end_of_interrupt`]. These nodes give events:
+//! - the node of the virtual UART's outlet gives that outlet an event,
+//!   while the UART's shadow holds a bit;
+//! - the node of a device interrupt's outlet gives that outlet an event,
+//!   while the device's request line is high;
+//! - the node of a GPU context's outlet gives an event to the outlet of
+//!   each context that has an unmasked interrupt cause.
 //!
-//! The handler reads [`HypercallRequest::thread`] for that event, as
+//! The handler reads [`HypercallRequest::thread`] for those events, as
 //! lv1's raise does before its interprocessor interrupt.
 
 use cellgov_mem::{GuestMemory, Line};
@@ -24,10 +25,12 @@ use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::bitmap::IrqStateBitmapKey;
-use super::raise::{self, RaiseState};
+use super::raise;
 use super::{InterruptChange, InterruptGroupState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::device_line::DeviceLines;
+use crate::group::gpu::display_event::{outlets_with_a_cause, signal};
+use crate::group::gpu::GpuState;
 use crate::group::hypercall::Hypercall;
 use crate::group::uart::{UartState, UART_SHADOW_DOUBLEWORDS};
 use crate::request::HypercallRequest;
@@ -44,6 +47,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
             &EndState {
                 interrupt: input.groups.interrupt(),
                 uart: input.groups.uart(),
+                gpu: input.groups.gpu(),
                 storage: input.storage,
                 lines: input.lines,
             },
@@ -58,8 +62,10 @@ pub(crate) struct EndState<'a> {
     pub interrupt: &'a InterruptGroupState,
     /// The virtual UART's outlet and its shadow.
     pub uart: &'a UartState,
-    /// The caller's real address space, which holds the bitmaps and the
-    /// device register files.
+    /// The GPU's outlets, and the contexts with their interrupt causes.
+    pub gpu: &'a GpuState,
+    /// The caller's real address space. It holds the bitmaps, the device
+    /// register files and the driver info blocks of the GPU contexts.
     pub storage: &'a GuestMemory,
     /// The device interrupt id of each routed register file line.
     pub lines: &'a DeviceLines,
@@ -94,17 +100,21 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// these changes in lv1's order:
 /// - the cleared pending event;
 /// - lv1's clear of the plug's bit; see [`raise::clear`];
-/// - the outlet's event, when its node list gives one; see
-///   [`raise::event`]. The event reads the state after the clear.
+/// - each event that the outlet's node list gives; see [`raise::event`].
+///   An event reads the state after the clear and the earlier events.
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - no source gives the logical PPE id for `firmware`;
 /// - the plug holds a device interrupt's outlet, and the request line of
 ///   the device is unknown, or the run routes no line to the interrupt;
+/// - the plug holds a GPU context's outlet, and a device owns a byte of a
+///   driver info block that lv1 reads;
+/// - the plug holds an irq outlet of the GPU open, whose node sets a bit
+///   in a GPU register that CellGov does not model;
 /// - the plug holds an irq outlet of a logical SPE, whose node list lv1
 ///   runs and CellGov does not model;
-/// - the clear or the event is a refusal.
+/// - the clear or an event is a refusal.
 pub(crate) fn end_of_interrupt(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -145,8 +155,8 @@ pub(crate) fn end_of_interrupt(
     if !ports.is_pending(id) {
         return lv1_answer(END_OF_INTERRUPT_NOT_PENDING_R3);
     }
-    let raises_again = match node_list_raise(state, id) {
-        Ok(raises_again) => raises_again,
+    let raised = match node_list_raises(state, id) {
+        Ok(raised) => raised,
         Err(what) => return refuse(request, what),
     };
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
@@ -155,44 +165,58 @@ pub(crate) fn end_of_interrupt(
     if let Err(error) = raise::clear(request, bitmaps, state.storage, key, plug, &mut answer) {
         return error.refusal(request);
     }
-    if raises_again {
-        let after = state.interrupt.after(&answer.changes);
-        let raise_state = RaiseState {
-            bitmaps: after.bitmaps(),
-            ports: after.ports(),
-            paused: after.paused(),
-            storage: state.storage,
-        };
-        if let Err(error) = raise::event(request.into(), &raise_state, id, &mut answer) {
-            return error.refusal(request);
-        }
+    let events = signal(
+        &raised,
+        request.into(),
+        state.interrupt,
+        state.storage,
+        &mut answer,
+    );
+    if let Err((_, error)) = events {
+        return error.refusal(request);
     }
     HypercallDisposition::Answered(answer)
 }
 
-/// Checks whether the node list for `id` gives its port or irq outlet another event.
+/// The irq outlets that the node list of the port or irq outlet `id` gives
+/// an event, in lv1's order.
 ///
 /// - A port from `construct_event_receive_port` has an empty list.
 /// - The UART outlet gets an event while any bit in the UART shadow is set
 ///   [OFW-4.93 lv1 a:0x2F11D0-0x2F11E0].
 /// - A device outlet follows [`io_irq_node_raise`].
+/// - The outlet of a GPU context follows [`outlets_with_a_cause`].
 ///
 /// # Errors
 ///
-/// Returns the refusal text for an unmodelled node or a device line that [`io_irq_node_raise`] cannot resolve.
+/// Returns the refusal text in these cases:
+/// - CellGov does not model the node;
+/// - [`io_irq_node_raise`] cannot resolve the device line;
+/// - [`outlets_with_a_cause`] cannot read a word.
 ///
-/// Facts: `topic:lv1.interrupt.node_list_of_a_port`.
-fn node_list_raise(state: &EndState<'_>, id: u64) -> Result<bool, &'static str> {
+/// Facts: `topic:lv1.interrupt.node_list_of_a_port`, `topic:lv1.gpu.outlet_node`.
+fn node_list_raises(state: &EndState<'_>, id: u64) -> Result<Vec<u64>, &'static str> {
     if state.interrupt.ports().port(id).is_some() {
-        return Ok(false);
+        return Ok(Vec::new());
     }
+    let again = |raises: bool| if raises { vec![id] } else { Vec::new() };
     let uart_outlet = state.uart.irq().map(|irq| irq.outlet);
     if uart_outlet == Some(id) {
-        return Ok(state.uart.shadow() != [0; UART_SHADOW_DOUBLEWORDS]);
+        return Ok(again(state.uart.shadow() != [0; UART_SHADOW_DOUBLEWORDS]));
     }
-    let mut bound = state.interrupt.bindings().outlets().iter();
-    if let Some((&interrupt, _)) = bound.find(|&(_, &outlet)| outlet == id) {
-        return io_irq_node_raise(state, interrupt);
+    if let Some(interrupt) = state.interrupt.bindings().interrupt_of(id) {
+        return io_irq_node_raise(state, interrupt).map(again);
+    }
+    let mut contexts = state.gpu.context_outlets().values();
+    if contexts.any(|&outlet| outlet == id) {
+        return outlets_with_a_cause(state.gpu, state.storage).map_err(|error| error.what);
+    }
+    let open = state.gpu.open_outlets();
+    if open.is_some_and(|outlets| outlets.contains(&id)) {
+        return Err(
+            "an end of interrupt on an irq outlet of the GPU open, whose node sets a bit of \
+             unknown effect in GPU register 0x88008",
+        );
     }
     Err("an end of interrupt on an irq outlet of a logical SPE, whose node list lv1 runs")
 }

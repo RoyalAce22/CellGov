@@ -2805,6 +2805,19 @@ lv1.gpu.open_regions.4	4.93	lv1	0x35bba0-0x35bbdf	disasm	current	none	Rows 11 an
 lv1.gpu.open_regions.5	4.93	lv1	0x21cc00-0x21cc34	disasm	current	none	The constructor of the object at +248 of the GPU object maps 0x20000 bytes from offset 0xC00000 of the GPU's registers.
 lv1.gpu.open_regions.6	4.93	lv1	0x20bf88-0x20c038	disasm	current	none	The constructor of the GPU object makes the memory manager before the object at +248.
 lv1.gpu.open_regions.7	4.93	lv1	none	image_search	current	none	Each other branch to the map function at 0x2DD46C lies in the function at 0x20B4B0 or the function at 0x21F6CC.
+lv1.gpu.outlet_node.1	4.93	lv1	0x219ab8-0x219ad0	disasm	current	none	The function at 0x219A38 links one 96-byte node to +96 of a GPU irq outlet.
+lv1.gpu.outlet_node.10	4.93	lv1	0x2196a4-0x2196e0	disasm	current	none	The function at 0x2196A4 gives the outlet that the table of GPU outlets holds for the index r4 plus r5 to the event function at 0x2DF808, and returns when the table holds none.
+lv1.gpu.outlet_node.11	4.93	lv1	0x219820-0x21983c	disasm	current	none	For the index 5, the function at 0x21990C sets the bit 0x10 in the GPU register 0x88008.
+lv1.gpu.outlet_node.12	4.93	lv1	0x2198c8-0x2198e4	disasm	current	none	For the index 4, the function at 0x21990C sets the bit 0x10000 in the GPU register 0x88008.
+lv1.gpu.outlet_node.13	4.93	lv1	0x219840-0x219890	disasm	current	none	For the indices 0 to 3 and 6, the function at 0x21990C only releases the lock.
+lv1.gpu.outlet_node.2	4.93	lv1	0x219b40-0x219b58	disasm	current	none	The function at 0x219A38 links a second 96-byte node to +104 of the outlet.
+lv1.gpu.outlet_node.3	4.93	lv1	0x219b24-0x219b3c	disasm	current	none	The node at +104 of the outlet holds the table of GPU outlets at +64, the word of the TOC slot at r2 - 31040 at +72 and the index of the outlet at +88.
+lv1.gpu.outlet_node.4	4.93	lv1	0x32b908-0x32b90c	disasm	current	none	The TOC slot at r2 - 31040 holds the address of the function descriptor 0x32B908, which names the function at 0x21990C.
+lv1.gpu.outlet_node.5	4.93	lv1	0x35bd80-0x35bd84	disasm	current	none	The slot at +16 of the vtable at +56 of both nodes names the method at 0x219540.
+lv1.gpu.outlet_node.6	4.93	lv1	0x219540-0x2195c4	disasm	current	none	The method at 0x219540 calls the function that +72 of the node names, with the table of GPU outlets in r3, the outlet in r4 and the index of the outlet in r5.
+lv1.gpu.outlet_node.7	4.93	lv1	0x2197c0-0x2197e0	disasm	current	none	The function at 0x21990C takes the lock of the table of GPU outlets, and then selects a case by the index of the outlet through the word table at 0x2197E4.
+lv1.gpu.outlet_node.8	4.93	lv1	0x2198f8-0x219908	disasm	current	none	For each index from 7 to 14, the function at 0x21990C calls the function at 0x213C38 and releases the lock.
+lv1.gpu.outlet_node.9	4.93	lv1	0x213c64-0x213ca4	disasm	current	none	The function at 0x213C38 walks the 16 slots of the context table, and gives the slot of each context whose cause word at +4796 and cause mask at +4800 have a bit in common to the function at 0x2196A4, with 7 in r5.
 lv1.gpu.real_addresses.1	4.93	lv1	0x219338-0x219378	disasm	current	none	The constructor of the GPU device object stores the real address 0x28000000000 at +16 and +24, 0x28080000000 at +32, 0x28002000000 at +40, the size 0x2000000 at +48 and the size 0x10000000 at +52.
 lv1.gpu.real_addresses.2	4.93	lv1	0x217714-0x217718	disasm	current	none	The method at +72 of the GPU device class returns the doubleword at +24 of the object, the real address of the registers.
 lv1.gpu.real_addresses.3	4.93	lv1	0x21771c-0x217720	disasm	current	none	The method at +80 of the GPU device class returns the word at +48 of the object, the size of the register window.
