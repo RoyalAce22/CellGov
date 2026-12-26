@@ -48,7 +48,7 @@ pub fn run_game(
         return Err(RunError::StateTraceConfiguration(refusal));
     }
     let mut spans = RunSpans::start()?;
-    let sink = crate::game::console_sink();
+    let sink = crate::game::console_sink(Rc::clone(&reporting.guest_output));
     let title = execution.title.manifest;
     let identity = execution.title.identity;
 
@@ -71,6 +71,9 @@ pub fn run_game(
 
     let loop_out = drive_step_loop(&mut rt, title, &child_init, &reporting, &sink)?;
     spans.mark_stepped();
+    // The guest's last line precedes the report. A refused raw file fails
+    // the run after the report and the other files.
+    let guest_output = reporting.guest_output.finish();
     let dirty_pages = rt.memory().dirty_page_count();
 
     let counters = report_outcome(&mut rt, &loop_out, sink.as_ref());
@@ -101,6 +104,7 @@ pub fn run_game(
         },
         sink.as_ref(),
     )?;
+    guest_output?;
 
     if let Some(line) = spans.line(loop_out.steps, dirty_pages) {
         eprintln!("{line}");

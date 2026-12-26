@@ -82,6 +82,9 @@ pub enum RunError {
         #[source]
         source: std::io::Error,
     },
+    /// The `--guest-output` write failed.
+    #[error(transparent)]
+    GuestOutput(#[from] crate::guest_output::GuestOutputError),
 }
 
 /// `units` as a comma-separated list, or `none`.

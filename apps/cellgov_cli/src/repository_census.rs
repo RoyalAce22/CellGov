@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cellgov_boot::kernel::{
-    run_kernel_with_services, DeviceMmioAccess, DeviceMmioCause, DeviceOwnedAccess,
-    DeviceOwnedCause, FlashVolume, FlashVolumeError, GpuAccess, GpuWindow, KernelPosition,
-    KernelRun, KernelRunError, KernelRunStop, KernelServices, KernelWork,
-    SegmentServiceUnavailable, SelfSegmentService, SpeAreaAccess, SpeAreaCause,
+    run_kernel_narrated, DeviceMmioAccess, DeviceMmioCause, DeviceOwnedAccess, DeviceOwnedCause,
+    FlashVolume, FlashVolumeError, GpuAccess, GpuWindow, KernelPosition, KernelRun, KernelRunError,
+    KernelRunStop, KernelServices, KernelWork, SegmentServiceUnavailable, SelfSegmentService,
+    SpeAreaAccess, SpeAreaCause,
 };
 use cellgov_install::firmware_verify::{load_manifest, FirmwareVerifyError};
 use cellgov_install::manifest::Sha256;
@@ -23,6 +23,8 @@ use crate::cli::exit::CommandError;
 use crate::cli::keys::ProcessKeyVault;
 use crate::cli::parse::RepositoryCensusArgs;
 use crate::cli::self_load::{decrypt_ppu_self, load_file};
+use crate::game::StderrSink;
+use crate::guest_output::{GuestOutput, GuestOutputError};
 use crate::lv2_tables::{check_committed_kernel, CommittedKernelError};
 
 #[derive(Debug, thiserror::Error)]
@@ -132,11 +134,16 @@ enum RepositoryCensusError {
         #[source]
         source: std::io::Error,
     },
+    #[error(transparent)]
+    GuestOutput(#[from] GuestOutputError),
 }
 
+/// Runs `cellgov dev repository-census`. `quiet` is the global `--quiet`,
+/// which mutes the guest's text.
 pub(crate) fn run(
     args: &RepositoryCensusArgs,
     vfs_flag: Option<&Path>,
+    quiet: bool,
 ) -> Result<(), CommandError> {
     let vfs_root = crate::cli::title::resolve_ps3_vfs_root(vfs_flag)?;
     let raw = load_file(&args.path.to_string_lossy())?;
@@ -144,7 +151,8 @@ pub(crate) fn run(
     let failed =
         |error: RepositoryCensusError| CommandError::failed(format!("repository-census: {error}"));
     let mut out = std::io::stdout().lock();
-    let boot = emit(args, &elf, &mut out).map_err(failed)?;
+    let guest = open_guest_output(args, quiet).map_err(|e| failed(e.into()))?;
+    let boot = emit(&StderrSink { guest }, args, &elf, &mut out).map_err(failed)?;
     let end = format!(
         "firmware {} PUP {} -> {} reads of {} nodes in {} steps; stopped at {}; \
          {}; {} ({} under {})",
@@ -164,6 +172,24 @@ pub(crate) fn run(
         args.output_dir.display()
     );
     write_line(out, &end).map_err(failed)
+}
+
+/// Opens the guest output of `args`. An emptied table would lose the rows of
+/// every other PUP, so the raw file cannot be the table.
+///
+/// # Errors
+///
+/// Returns the errors of [`GuestOutput::open`].
+pub(crate) fn open_guest_output(
+    args: &RepositoryCensusArgs,
+    quiet: bool,
+) -> Result<GuestOutput, GuestOutputError> {
+    let table = args.output_dir.join(REPOSITORY_READ.file());
+    let others = [
+        ("the kernel", args.path.clone()),
+        ("the repository read table", table),
+    ];
+    GuestOutput::open(&args.guest_output, quiet, &others)
 }
 
 fn device_mmio_text(access: &DeviceMmioAccess) -> String {
@@ -446,6 +472,7 @@ fn recent_text(recent: &[u64]) -> String {
 /// - the identity of its program segment service, or why it has none;
 /// - each program segment request that the service refused.
 fn emit(
+    sink: &StderrSink,
     args: &RepositoryCensusArgs,
     elf: &[u8],
     out: impl std::io::Write,
@@ -467,7 +494,8 @@ fn emit(
         }
         Err(unavailable) => Some(unavailable),
     };
-    let boot = run_kernel_with_services(elf, &args.fw, args.max_steps, &services)?;
+    let boot = run_kernel_narrated(elf, &args.fw, args.max_steps, &services, sink)?;
+    let guest_output = sink.guest.finish();
     // A run that gives no rows also names its inputs.
     write_inputs(out, &boot, no_segments.as_ref())?;
     check_segments(&boot, no_segments.as_ref())?;
@@ -478,6 +506,7 @@ fn emit(
     let text = lv1_archive::repository_read_tsv(&rows)
         .map_err(|source| RepositoryCensusError::Render { source })?;
     write(&path, &text)?;
+    guest_output?;
     Ok(boot)
 }
 

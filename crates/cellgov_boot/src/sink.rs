@@ -4,15 +4,35 @@
 //! through a [`BootSink`] the caller supplies, and the caller decides
 //! where each channel lands.
 
+use cellgov_core::Runtime;
+use cellgov_event::UnitId;
+
+/// Where the guest sends text.
+///
+/// Two writes to one stream continue one text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum GuestStream {
+    /// lv1's logical console, which a booted kernel writes.
+    LogicalConsole,
+    /// The `sys_tty_write` calls of one unit on one channel.
+    Tty {
+        /// The unit that makes the calls.
+        unit: UnitId,
+        /// The channel from r3, or `u32::MAX` for a value past 32 bits.
+        channel: u32,
+    },
+}
+
 /// Where a boot writes its narration.
 ///
 /// The three channels are separate because the caller routes them
 /// differently.
 ///
-/// Cross-module contract: [`Self::note`] and [`Self::warn`] receive a
-/// line with no terminator, and the implementation supplies one;
-/// [`Self::guest_text`] receives an already-decoded fragment to pass
-/// through unchanged, which may end mid-line.
+/// Cross-module contract:
+/// - [`Self::note`] and [`Self::warn`] receive a line with no terminator,
+///   and the implementation supplies one.
+/// - [`Self::guest_text`] receives the guest's bytes unchanged. They can
+///   end mid-line, and they can hold control bytes of a terminal.
 pub trait BootSink {
     /// The boot's own account of a stage it completed.
     fn note(&self, line: &str);
@@ -20,8 +40,28 @@ pub trait BootSink {
     /// An anomaly the boot survived.
     fn warn(&self, line: &str);
 
-    /// Text the guest emitted.
-    fn guest_text(&self, text: &str);
+    /// The next bytes that the guest sent to `stream`.
+    fn guest_text(&self, stream: GuestStream, bytes: &[u8]);
+}
+
+/// The bytes that LV2 took from `sys_tty_write` buffers since its log held
+/// `logged` bytes.
+pub(crate) fn tty_taken_since(rt: &Runtime, logged: usize) -> Vec<u8> {
+    let log = &rt.lv2_host().observability().tty_log;
+    log.get(logged..).unwrap_or_default().to_vec()
+}
+
+/// The text of a `sys_tty_write`: the bytes that LV2 took, or `buffer` for
+/// a call that LV2 refused.
+///
+/// `buffer` is what the caller's buffer holds after the commit. The count
+/// that the call stores, or a transfer of the same commit, can change it.
+pub(crate) fn tty_text(taken: Vec<u8>, buffer: Vec<u8>) -> Vec<u8> {
+    if taken.is_empty() {
+        buffer
+    } else {
+        taken
+    }
 }
 
 /// A [`BootSink`] that drops every channel.
@@ -31,5 +71,5 @@ pub struct NullSink;
 impl BootSink for NullSink {
     fn note(&self, _line: &str) {}
     fn warn(&self, _line: &str) {}
-    fn guest_text(&self, _text: &str) {}
+    fn guest_text(&self, _stream: GuestStream, _bytes: &[u8]) {}
 }

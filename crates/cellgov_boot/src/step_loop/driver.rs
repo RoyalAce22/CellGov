@@ -6,18 +6,20 @@ use std::time::Instant;
 
 use cellgov_compare::BootOutcome;
 use cellgov_core::{Runtime, RuntimeStep, StepError};
+use cellgov_event::UnitId;
 
 use crate::diag::{
     append_orphan_exit_info, fetch_raw_at, format_commit_fault, format_deadlock, format_fault,
     format_max_steps, format_process_exit, is_hypercall, report_trace_line, unit_memory,
     ProcessExitInfo, TtyCapture,
 };
+use crate::sink::{tty_taken_since, tty_text};
 use crate::step_loop::ctx::StepLoopCtx;
 use crate::step_loop::timing::compute_untracked;
 use crate::step_loop::tty::{classify_tty_capture, TtyCaptureDecision};
 use crate::step_loop::verdict::{classify_step_outcome, StepVerdict};
 use crate::step_loop::STEP_REPORT_BATCH;
-use crate::BootError;
+use crate::{BootError, GuestStream};
 
 /// Whether a [`step_loop`] run given `configured` as its checkpoint
 /// ends where `anchor` stops.
@@ -153,9 +155,11 @@ fn on_step(
         report_trace_line(rt, step.unit, &step.result, *ctx.steps, ctx.sink.as_ref());
     }
 
+    let logged = rt.lv2_host().observability().tty_log.len();
     let t2 = Instant::now();
     let commit_result = rt.commit_step(&mut step);
     let t3 = Instant::now();
+    let taken = tty_taken_since(rt, logged);
 
     // Commit and wake paths push invariant breaks after the
     // dispatch-time drain, so entries can be pending here.
@@ -203,6 +207,27 @@ fn on_step(
         }
         StepVerdict::Continue => {}
     }
+
+    // The commit dispatched the step's call. An event of the same commit
+    // can end the run below, so the call's records and text come first.
+    //
+    // The HLE, exit, TTY and ring checks read LV2 syscall numbers,
+    // which a hypercall does not carry.
+    let lv2_args = step
+        .result
+        .syscall_args
+        .as_ref()
+        .filter(|_| !is_hypercall(&step.result));
+    if let Some(args) = lv2_args {
+        let pc = step.result.local_diagnostics.pc.unwrap_or(0);
+        // The buffer is read through the caller's own space:
+        // a child process passes child-space addresses.
+        let mem = rt
+            .space_memory(rt.unit_space(step.unit))
+            .expect("a unit that just stepped executes in a live space");
+        handle_syscall_args(args, ctx, step.unit, pc, mem, taken);
+    }
+
     if let Some(failure) = rt.take_spu_thread_failure() {
         let diag = format!("SPU_THREAD_ERROR at step {}: {failure}", ctx.steps);
         return Some(fault_exit(ctx, diag, BootOutcome::Fault));
@@ -221,23 +246,6 @@ fn on_step(
     let t_cov_start = Instant::now();
     record_insn_coverage(rt, step.unit, step.result.local_diagnostics.pc, ctx);
     let t_cov_end = Instant::now();
-
-    // The HLE, exit, TTY and ring checks read LV2 syscall numbers,
-    // which a hypercall does not carry.
-    let lv2_args = step
-        .result
-        .syscall_args
-        .as_ref()
-        .filter(|_| !is_hypercall(&step.result));
-    if let Some(args) = lv2_args {
-        let pc = step.result.local_diagnostics.pc.unwrap_or(0);
-        // The buffer is read through the caller's own space:
-        // a child process passes child-space addresses.
-        let mem = rt
-            .space_memory(rt.unit_space(step.unit))
-            .expect("a unit that just stepped executes in a live space");
-        handle_syscall_args(args, ctx, pc, mem);
-    }
 
     if let Some(t) = ctx.timing.as_mut() {
         t.step_time += t1 - t0;
@@ -302,12 +310,7 @@ fn finished_exit(ctx: &StepLoopCtx<'_>) -> (String, BootOutcome) {
 
 /// Count the instruction `unit` retired at `pc` by its decoded name.
 #[inline]
-fn record_insn_coverage(
-    rt: &Runtime,
-    unit: cellgov_event::UnitId,
-    pc: Option<u64>,
-    ctx: &mut StepLoopCtx<'_>,
-) {
+fn record_insn_coverage(rt: &Runtime, unit: UnitId, pc: Option<u64>, ctx: &mut StepLoopCtx<'_>) {
     let Some(pc) = pc else {
         return;
     };
@@ -324,14 +327,16 @@ fn record_insn_coverage(
 fn handle_syscall_args(
     args: &[u64; 9],
     ctx: &mut StepLoopCtx<'_>,
+    unit: UnitId,
     pc: u64,
     mem: &cellgov_mem::GuestMemory,
+    taken: Vec<u8>,
 ) {
     if args[0] >= 0x10000 {
         let idx = (args[0] - 0x10000) as u32;
         *ctx.hle_calls.entry(idx).or_insert(0) += 1;
     } else if args[0] == cellgov_ps3_abi::lv2::syscall::TTY_WRITE {
-        handle_tty_capture(args, ctx, pc, mem);
+        handle_tty_capture(args, ctx, unit, pc, mem, taken);
     } else if args[0] == cellgov_ps3_abi::lv2::syscall::PROCESS_EXIT
         || args[0] == cellgov_ps3_abi::lv2::syscall::PPU_THREAD_EXIT
     {
@@ -346,8 +351,10 @@ fn handle_syscall_args(
 fn handle_tty_capture(
     args: &[u64; 9],
     ctx: &mut StepLoopCtx<'_>,
+    unit: UnitId,
     pc: u64,
     mem: &cellgov_mem::GuestMemory,
+    taken: Vec<u8>,
 ) {
     match classify_tty_capture(args, mem) {
         TtyCaptureDecision::InBounds {
@@ -358,16 +365,9 @@ fn handle_tty_capture(
             if fd_was_bogus {
                 ctx.bogus_fd_count += 1;
             }
-            let bogus_marker = if fd_was_bogus {
-                " (bogus, narrowed)"
-            } else {
-                ""
-            };
-            let preview = crate::diag::ascii_safe_preview(&bytes);
-            let terminator = if preview.ends_with('\n') { "" } else { "\n" };
-            ctx.sink.guest_text(&format!(
-                "  tty[fd={fd}{bogus_marker}]: {preview}{terminator}"
-            ));
+            let bytes = tty_text(taken, bytes);
+            ctx.sink
+                .guest_text(GuestStream::Tty { unit, channel: fd }, &bytes);
             ctx.last_tty = Some(TtyCapture {
                 fd,
                 raw_bytes: bytes,
@@ -391,3 +391,7 @@ mod ends_at_tests;
 #[cfg(test)]
 #[path = "tests/hypercall_args_tests.rs"]
 mod hypercall_args_tests;
+
+#[cfg(test)]
+#[path = "tests/last_tty_write_tests.rs"]
+mod last_tty_write_tests;

@@ -10,7 +10,6 @@ use cellgov_boot::prepare::{
     TitleOptions,
 };
 use cellgov_boot::step_loop::{rsx_checkpoint_addr, rsx_reserved_write};
-use cellgov_boot::BootSink;
 use cellgov_compare::BootOverrides;
 use cellgov_core::Runtime;
 use cellgov_explore::{
@@ -25,6 +24,8 @@ use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::exit_codes;
 use crate::cli::parse::{ExploreTitleArgs, OutputFormat};
 use crate::cli::title::resolve_ps3_vfs_root;
+use crate::game::StderrSink;
+use crate::guest_output::GuestOutput;
 use cellgov_boot::compose::ResolvedPlan;
 
 const SUBCMD: &str = "explore title";
@@ -45,24 +46,6 @@ const EXIT_WINDOW_UNSERVED: i32 = exit_codes::command_specific(23);
 /// Exit code: the window is schedule-sensitive, the same verdict the
 /// scenario and microtest entry points give.
 const EXIT_SCHEDULE_SENSITIVE: i32 = exit_codes::FAILED;
-
-/// A boot's narration, on stderr so `--format json` leaves one document
-/// on stdout.
-struct StderrSink;
-
-impl BootSink for StderrSink {
-    fn note(&self, line: &str) {
-        eprintln!("{line}");
-    }
-
-    fn warn(&self, line: &str) {
-        eprintln!("{line}");
-    }
-
-    fn guest_text(&self, text: &str) {
-        eprint!("{text}");
-    }
-}
 
 pub(super) fn run(
     args: &ExploreTitleArgs,
@@ -173,7 +156,10 @@ fn prepared_runtime(
             dump_mem_fault_ranges: &[],
         },
         services: BootServices {
-            sink: Rc::new(StderrSink),
+            // `--format json` leaves one document on stdout.
+            sink: Rc::new(StderrSink {
+                guest: GuestOutput::shown(),
+            }),
             keys: Rc::new(crate::cli::keys::ProcessKeyVault),
             taps: Rc::new(cellgov_boot::NoTaps),
         },

@@ -14,7 +14,8 @@ mod tree;
 mod value;
 
 pub(crate) use boot::{
-    override_flags, BenchArgs, BenchGateArgs, BootRunArgs, BootSelection, TitleSelector,
+    override_flags, BenchArgs, BenchGateArgs, BootRunArgs, BootSelection, GuestOutputArgs,
+    TitleSelector,
 };
 #[cfg(feature = "decrypt")]
 pub(crate) use dev::{CallerCensusArgs, Lv2ExtractArgs};

@@ -23,6 +23,9 @@ mod no_page_table;
 #[path = "from_entry_allocated_tests.rs"]
 mod allocated;
 
+#[path = "from_entry_console_tests.rs"]
+mod console;
+
 #[path = "from_entry_position_tests.rs"]
 mod position;
 

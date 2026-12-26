@@ -43,17 +43,18 @@ pub(crate) fn report_trace_line(
     }
 }
 
-/// Report the text a `sys_tty_write` asked to write: whole when its
-/// buffer reads, else the readable prefix, else the refusal.
+/// Report a `sys_tty_write`: its length when its buffer reads, else the
+/// readable prefix, else the refusal.
+///
+/// The step loop sends the text of a buffer that reads to
+/// [`BootSink::guest_text`].
 fn report_trace_tty(mem: &cellgov_mem::GuestMemory, args: &[u64; 9], sink: &dyn BootSink) {
     let buf = args[2];
     let len = args[3];
     let full = cellgov_mem::ByteRange::new(cellgov_mem::GuestAddr::new(buf), len)
         .and_then(|r| mem.read(r));
-    if let Some(slice) = full {
-        let text = String::from_utf8_lossy(&slice);
-        let terminator = if text.ends_with('\n') { "" } else { "\n" };
-        sink.guest_text(&format!("       -> tty: {text}{terminator}"));
+    if full.is_some() {
+        sink.note(&format!("       -> LV2 tty_write ({len} bytes)"));
         return;
     }
     match longest_readable_prefix(mem, buf, len) {

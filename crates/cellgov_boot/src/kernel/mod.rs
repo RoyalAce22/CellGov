@@ -29,9 +29,9 @@ pub use device_mmio::{
 };
 pub use flash_volume::{FlashVolume, FlashVolumeError};
 pub use from_entry::{
-    kernel_partition, run_kernel_from_entry, run_kernel_traced, run_kernel_with_services,
-    KernelHypercall, KernelHypercallSite, KernelPosition, KernelRun, KernelRunError, KernelRunStop,
-    KernelServices, TracedKernelRun, RECENT_PCS,
+    kernel_partition, run_kernel_from_entry, run_kernel_narrated, run_kernel_traced,
+    run_kernel_with_services, KernelHypercall, KernelHypercallSite, KernelPosition, KernelRun,
+    KernelRunError, KernelRunStop, KernelServices, TracedKernelRun, RECENT_PCS,
 };
 pub use gpu_access::{GpuAccess, GpuWindow};
 pub use map::{KernelImage, KernelMapError};

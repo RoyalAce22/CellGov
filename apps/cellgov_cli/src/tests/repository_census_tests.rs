@@ -13,7 +13,13 @@ fn args(pup_sha256: &str, fw: &str, output_dir: PathBuf) -> RepositoryCensusArgs
         dev_flash: None,
         output_dir,
         max_steps: 100,
+        guest_output: Default::default(),
     }
+}
+
+fn muted() -> StderrSink {
+    let guest = GuestOutput::muted();
+    StderrSink { guest }
 }
 
 #[test]
@@ -67,6 +73,7 @@ fn the_emitter_refuses_a_pup_missing_from_the_archive_before_booting() {
     let missing = "00".repeat(32);
     assert!(matches!(
         emit(
+            &muted(),
             &args(&missing, "3.55", "archive".into()),
             &[],
             std::io::sink()
@@ -80,6 +87,7 @@ fn the_emitter_refuses_a_pup_missing_from_the_archive_before_booting() {
 fn the_emitter_refuses_an_elf_that_is_not_its_pups_committed_kernel_and_writes_nothing() {
     let output = scratch_labeled("repository_census_wrong_kernel");
     let result = emit(
+        &muted(),
         &args(PUP_355, "3.55", output.as_ref().to_path_buf()),
         b"not a kernel",
         std::io::sink(),
@@ -102,6 +110,7 @@ fn the_emitter_refuses_a_pup_with_no_kernel_row_and_writes_nothing() {
     let pup = census_support::pup_with_no_kernel_row();
     let output = scratch_labeled("repository_census_no_kernel_row");
     let error = emit(
+        &muted(),
         &args(&pup.pup_sha256, &pup.fw, output.as_ref().to_path_buf()),
         b"not a kernel",
         std::io::sink(),
@@ -125,7 +134,7 @@ fn the_emitter_refuses_a_dev_flash_tree_of_another_pup_and_writes_nothing() {
     let of_tree = || {
         let mut args = args(PUP_355, "3.55", output.as_ref().to_path_buf());
         args.dev_flash = Some(tree.as_ref().to_path_buf());
-        emit(&args, b"not a kernel", std::io::sink()).unwrap_err()
+        emit(&muted(), &args, b"not a kernel", std::io::sink()).unwrap_err()
     };
     assert!(matches!(
         of_tree(),

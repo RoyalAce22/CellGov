@@ -1,6 +1,10 @@
 //! Defines the options for executing a boot, writing its artifacts and reporting its progress.
 
+use std::rc::Rc;
+
 use cellgov_boot::prepare::{DiagnosticOptions, ExecutionOptions, TitleOptions};
+
+use crate::guest_output::GuestOutput;
 
 /// What the boot runs; [`cellgov_boot::prepare::prepare`] takes it
 /// unchanged.
@@ -58,4 +62,6 @@ pub struct RunReporting<'a> {
     /// The step count the run should end at, when its cell's anchor
     /// recorded one; see [`crate::game::anchor_finish_line`].
     pub finish_line: Option<u64>,
+    /// Where the guest's text goes.
+    pub guest_output: Rc<GuestOutput>,
 }

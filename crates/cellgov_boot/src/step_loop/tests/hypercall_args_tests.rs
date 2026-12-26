@@ -8,6 +8,7 @@ use std::time::Instant;
 
 use cellgov_compare::BootOutcome;
 use cellgov_core::Runtime;
+use cellgov_event::UnitId;
 use cellgov_lv1::HypercallRefusal;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::instruction::encode::encode;
@@ -21,7 +22,7 @@ use cellgov_time::Budget;
 use crate::diag::{ProcessExitInfo, TtyCapture};
 use crate::manifest::CheckpointTrigger;
 use crate::step_loop::{step_loop, PcRing, StepLoopCtx, SyscallRing};
-use crate::{BootSink, ChildInitPlans};
+use crate::{BootSink, ChildInitPlans, GuestStream};
 
 /// The step cap of every run: well past the longest program's step count.
 const MAX_STEPS: usize = 64;
@@ -41,7 +42,7 @@ const HLE_BASE: u64 = 0x1_0000;
 #[derive(Default)]
 struct Narration {
     notes: RefCell<Vec<String>>,
-    guest_text: RefCell<Vec<String>>,
+    guest_text: RefCell<Vec<(GuestStream, Vec<u8>)>>,
 }
 
 impl BootSink for Narration {
@@ -49,8 +50,8 @@ impl BootSink for Narration {
         self.notes.borrow_mut().push(line.to_string());
     }
     fn warn(&self, _line: &str) {}
-    fn guest_text(&self, text: &str) {
-        self.guest_text.borrow_mut().push(text.to_string());
+    fn guest_text(&self, stream: GuestStream, bytes: &[u8]) {
+        self.guest_text.borrow_mut().push((stream, bytes.to_vec()));
     }
 }
 
@@ -65,7 +66,7 @@ struct Records {
     hle_calls: BTreeMap<u32, usize>,
     /// The trace's lines for the call each step dispatched.
     call_lines: Vec<String>,
-    guest_text: Vec<String>,
+    guest_text: Vec<(GuestStream, Vec<u8>)>,
     refusal: Option<HypercallRefusal>,
 }
 
@@ -228,7 +229,7 @@ fn the_trace_names_a_hypercall_by_its_number_and_echoes_no_guest_text() {
     let records = run(TTY_WRITE, 1, true);
     assert!(refused(TTY_WRITE, &records));
     assert_eq!(records.call_lines, ["       -> hypercall 403"]);
-    assert_eq!(records.guest_text, Vec::<String>::new());
+    assert_eq!(records.guest_text, []);
 }
 
 #[test]
@@ -245,7 +246,7 @@ fn an_lv2_sys_process_exit_records_the_exit_and_the_syscall() {
 }
 
 #[test]
-fn an_lv2_sys_tty_write_captures_the_text() {
+fn an_lv2_sys_tty_write_captures_the_text_and_gives_its_bytes_to_the_sink_once() {
     let records = run(TTY_WRITE, 0, false);
     assert_eq!(records.refusal, None);
     assert_eq!(
@@ -255,4 +256,10 @@ fn an_lv2_sys_tty_write_captures_the_text() {
         Some((0, TEXT.to_vec(), SC_PC))
     );
     assert_eq!(records.syscalls, [(TTY_WRITE, SC_PC)]);
+    assert_eq!(records.call_lines, ["       -> LV2 tty_write (4 bytes)"]);
+    let stream = GuestStream::Tty {
+        unit: UnitId::new(0),
+        channel: 0,
+    };
+    assert_eq!(records.guest_text, [(stream, TEXT.to_vec())]);
 }

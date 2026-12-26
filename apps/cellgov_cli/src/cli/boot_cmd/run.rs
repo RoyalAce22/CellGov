@@ -1,6 +1,7 @@
 //! `boot run`: the run itself and its exit classification.
 
 use std::path::Path;
+use std::rc::Rc;
 
 use cellgov_compare::BootOutcome;
 use cellgov_terminal::caps::RenderFlags;
@@ -8,6 +9,7 @@ use cellgov_terminal::progress::ProgressBar;
 use cellgov_time::Budget;
 
 use crate::game;
+use crate::guest_output::GuestOutput;
 use crate::progress::RUN_TASK;
 use cellgov_boot::compose::{ExecutionOverrides, ResolvedPlan};
 
@@ -69,6 +71,12 @@ pub(crate) fn run_game(
         plan.cell.as_ref(),
         run_retargets_anchor(args, !ends_at_cell_checkpoint),
     );
+    let guest_output = GuestOutput::open(
+        &args.guest_output,
+        render.quiet,
+        &args.named_files(&inputs.elf_path, std::env::var_os),
+    )
+    .map_err(|e| boot_run_error(&e))?;
     let result = ProgressBar::run(render.caps(), &RUN_TASK, inputs.title.name(), |sink| {
         game::run_game(
             game::RunExecution {
@@ -121,6 +129,7 @@ pub(crate) fn run_game(
                 state_hash_census: args.state_hash_census,
                 progress: sink,
                 finish_line,
+                guest_output: Rc::new(guest_output),
             },
         )
     });

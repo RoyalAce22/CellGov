@@ -1,11 +1,13 @@
 //! Drives one measured boot and prints the result that the parent process reads.
 
+use std::rc::Rc;
 use std::time::Instant;
 
 use cellgov_compare::bench::{format_bench_result, BenchBootResult};
 
 use super::options::BenchOptions;
 use crate::game::sink::warn_first_invariant_break;
+use crate::guest_output::GuestOutput;
 use cellgov_boot::prepare::{
     prepare, BootServices, DiagnosticOptions, ExecutionOptions, PrepareOptions, TitleOptions,
 };
@@ -63,7 +65,7 @@ fn bench_boot(
     progress: &dyn crate::progress::ProgressSink,
 ) -> Result<BenchBootResult, BenchBootError> {
     progress.phase(crate::progress::BootPhase::Loading.code());
-    let sink = crate::game::console_sink();
+    let sink = crate::game::console_sink(Rc::new(GuestOutput::muted()));
     let ignored = crate::game::set_watch_vars();
     if !ignored.is_empty() {
         sink.warn(&format!(

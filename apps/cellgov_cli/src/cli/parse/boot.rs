@@ -1,9 +1,11 @@
 //! `cellgov boot run | bench | bench-once`.
 
+use std::ffi::OsString;
 use std::path::PathBuf;
 
 use super::value;
 use crate::cli::args::CliArgError;
+use crate::env_vars;
 use cellgov_boot::manifest::CheckpointTrigger;
 use cellgov_boot::prepare::{EngineOptions, PpuShadow};
 use cellgov_compare::{BootOverrides, ConsoleIdentityOverride};
@@ -124,6 +126,19 @@ pub(crate) fn override_flags(overrides: &BootOverrides) -> Vec<(&'static str, Op
     out
 }
 
+/// Where a boot puts the text that the guest prints.
+#[derive(Debug, Clone, Default, clap::Args)]
+pub(crate) struct GuestOutputArgs {
+    /// Do not show the text that the guest prints. Without this flag or
+    /// --quiet, each line of it goes to stderr after the prefix `guest: `.
+    #[arg(long)]
+    pub no_guest_output: bool,
+    /// Write the bytes that the guest prints to this file, unchanged, also
+    /// when the text is not shown.
+    #[arg(long, value_name = "FILE")]
+    pub guest_output: Option<PathBuf>,
+}
+
 /// The outcomes `boot run` has beyond the shared 0-5 contract.
 const BOOT_RUN_EXIT_CODES: &str = "Exit codes particular to this command:
   10  the guest faulted
@@ -235,6 +250,8 @@ pub(crate) struct BootRunArgs {
     #[arg(long)]
     pub no_trivial_commit: bool,
     #[command(flatten)]
+    pub guest_output: GuestOutputArgs,
+    #[command(flatten)]
     pub overrides: BootOverrideArgs,
 }
 
@@ -245,6 +262,49 @@ impl BootRunArgs {
             ppu_shadow: self.ppu_shadow.into(),
             trivial_commit_fast_path: !self.no_trivial_commit,
         }
+    }
+
+    /// The role and the path of each file that the run reads or writes by
+    /// name, except the `--guest-output` file. `elf_path` is the resolved
+    /// executable, and `var` gives the value of an environment variable.
+    pub(crate) fn named_files(
+        &self,
+        elf_path: &str,
+        var: impl Fn(&'static str) -> Option<OsString>,
+    ) -> Vec<(&'static str, PathBuf)> {
+        let title_manifest = self.selector.title_manifest.clone();
+        let captures = [
+            env_vars::HLE_RETURN_WATCH_PATH,
+            env_vars::STORE_WATCH_PATH,
+            env_vars::VALUE_SAMPLE_PATH,
+        ];
+        [
+            ("the executable", Some(elf_path)),
+            (
+                "--observation-manifest",
+                self.observation_manifest.as_deref(),
+            ),
+            ("--save-observation", self.save_observation.as_deref()),
+            ("--save-boot-summary", self.save_boot_summary.as_deref()),
+            ("--save-state-trace", self.save_state_trace.as_deref()),
+            (
+                "--save-spu-local-store",
+                self.save_spu_local_store.as_deref(),
+            ),
+            (
+                "--save-operand-profile",
+                self.save_operand_profile.as_deref(),
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(role, path)| Some((role, PathBuf::from(path?))))
+        .chain(title_manifest.map(|path| ("--title-manifest", path)))
+        .chain(
+            captures
+                .into_iter()
+                .filter_map(|name| Some((name, PathBuf::from(var(name)?)))),
+        )
+        .collect()
     }
 }
 

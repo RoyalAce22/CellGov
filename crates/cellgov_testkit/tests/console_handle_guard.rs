@@ -87,10 +87,11 @@ const SITES: [Site; 13] = [
         reason: "`dev disasm` binds stdout; the tests call `stream::disassemble` with a buffer",
     },
     Site {
-        path: "apps/cellgov_cli/src/game/sink.rs",
+        path: "apps/cellgov_cli/src/guest_output.rs",
         count: 1,
         shield: Shield::Reason,
-        reason: "flushes stdout after a `print!` and writes no byte",
+        reason: "a boot shows the guest's text on stderr; a test that writes text passes a \
+                 buffer to `open_on` or `ShownText`",
     },
     Site {
         path: "apps/cellgov_cli/src/repository_census.rs",

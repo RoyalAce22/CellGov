@@ -47,6 +47,7 @@ use super::spe_area::{
     SpeAreaAccess,
 };
 use crate::diag::is_hypercall;
+use crate::{BootSink, GuestStream, NullSink};
 
 /// The budget of one step of either unit.
 const STEP_BUDGET: u64 = 256;
@@ -283,6 +284,29 @@ impl KernelTrail {
     }
 }
 
+/// Gives the text of a run's logical console to a sink as it grows.
+struct ConsoleFeed<'a> {
+    sink: &'a dyn BootSink,
+    /// How many bytes of the text the sink has.
+    sent: usize,
+}
+
+impl ConsoleFeed<'_> {
+    /// Sends the text that `rt` added since the last call.
+    fn send_new(&mut self, rt: &Runtime) {
+        let text = rt.hypervisor().console_text();
+        debug_assert!(
+            text.len() >= self.sent,
+            "the console text shrank: a restore or a cap makes the feed skip text"
+        );
+        if text.len() > self.sent {
+            self.sink
+                .guest_text(GuestStream::LogicalConsole, &text[self.sent..]);
+            self.sent = text.len();
+        }
+    }
+}
+
 /// The units of the two hardware threads, by thread.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Threads([UnitId; 2]);
@@ -484,9 +508,30 @@ pub fn run_kernel_with_services(
     step_cap: usize,
     services: &KernelServices,
 ) -> Result<KernelRun, KernelRunError> {
+    run_kernel_narrated(elf, firmware, step_cap, services, &NullSink)
+}
+
+/// The run of [`run_kernel_with_services`], which gives each byte of
+/// [`KernelRun::console`] to `sink` while it runs.
+///
+/// The bytes go to [`BootSink::guest_text`] with
+/// [`GuestStream::LogicalConsole`]. The sink changes no result of the run.
+///
+/// # Errors
+///
+/// Returns the errors of [`run_kernel_from_entry`].
+pub fn run_kernel_narrated(
+    elf: &[u8],
+    firmware: &str,
+    step_cap: usize,
+    services: &KernelServices,
+    sink: &dyn BootSink,
+) -> Result<KernelRun, KernelRunError> {
     let (mut rt, threads) = start_kernel(elf, firmware, step_cap)?;
     services.install(&mut rt);
-    Ok(run_started_kernel(&mut rt, firmware, threads))
+    Ok(run_started_kernel_narrated(
+        &mut rt, firmware, threads, sink,
+    ))
 }
 
 /// The run of [`run_kernel_with_services`], with its records and the hashes
@@ -555,9 +600,27 @@ fn start_kernel_with_trace(
 
 /// Runs `threads` in `rt` until the run stops.
 pub(super) fn run_started_kernel(rt: &mut Runtime, firmware: &str, threads: Threads) -> KernelRun {
+    run_started_kernel_narrated(rt, firmware, threads, &NullSink)
+}
+
+/// The run of [`run_started_kernel`], whose logical console goes to `sink`.
+fn run_started_kernel_narrated(
+    rt: &mut Runtime,
+    firmware: &str,
+    threads: Threads,
+    sink: &dyn BootSink,
+) -> KernelRun {
     let mut trails = [KernelTrail::default(), KernelTrail::default()];
     let mut first_process = None;
-    let stop = drive(rt, firmware, threads, &mut trails, &mut first_process);
+    let mut console = ConsoleFeed { sink, sent: 0 };
+    let stop = drive(
+        rt,
+        firmware,
+        threads,
+        &mut trails,
+        &mut first_process,
+        &mut console,
+    );
     let hypercall_sites = trails
         .each_mut()
         .map(|t| std::mem::take(&mut t.hypercall_sites));
@@ -735,7 +798,7 @@ fn ppu_unit(rt: &Runtime, id: UnitId) -> Option<&PpuExecutionUnit> {
 /// - [`KernelRunStop::UnitFault`] is the stop for another unit.
 ///
 /// `first_process` gets the kernel's entry into its first process, which
-/// does not stop the run.
+/// does not stop the run. `console` gives the text of each step to its sink.
 ///
 /// The loop has no bound of its own: the runtime's step cap ends it.
 fn drive(
@@ -744,6 +807,7 @@ fn drive(
     threads: Threads,
     trails: &mut [KernelTrail; 2],
     first_process: &mut Option<FirstProcess>,
+    console: &mut ConsoleFeed<'_>,
 ) -> KernelRunStop {
     loop {
         let mut step = match rt.step() {
@@ -769,7 +833,9 @@ fn drive(
         {
             return KernelRunStop::SpeArea(access);
         }
-        if let Err(error) = rt.commit_step(&mut step) {
+        let committed = rt.commit_step(&mut step);
+        console.send_new(rt);
+        if let Err(error) = committed {
             return KernelRunStop::Commit(error.to_string());
         }
         if let Some(stop) = fault {

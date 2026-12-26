@@ -17,7 +17,7 @@ impl BootSink for RecordingSink {
     fn warn(&self, line: &str) {
         self.0.borrow_mut().push(line.to_string());
     }
-    fn guest_text(&self, _text: &str) {}
+    fn guest_text(&self, _stream: crate::GuestStream, _bytes: &[u8]) {}
 }
 
 /// ELF64-BE header plus one PT_LOAD slot in the user range, with

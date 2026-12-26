@@ -63,11 +63,12 @@ fn stored_kernels(root: &Path) -> BTreeMap<String, (String, PathBuf)> {
 }
 
 #[test]
-fn firmware_boots_reextract_byte_identical_repository_reads() {
+fn firmware_boots_reextract_byte_identical_repository_reads_and_show_the_kernels_text() {
     let root = installed_firmware::workspace_root();
     let committed = root.join("docs/reference/lv1").join(REPOSITORY_READ.file());
     let stored = stored_kernels(root);
     let output = scratch_labeled("repository_census_firmware");
+    let guest = output.join("guest.bin");
 
     assert_eq!(REPOSITORY_LOGGED_FIRMWARE.len(), 1);
     for fw in REPOSITORY_LOGGED_FIRMWARE {
@@ -80,15 +81,25 @@ fn firmware_boots_reextract_byte_identical_repository_reads() {
             .args(["--fw", fw, "--pup-sha256", pup_sha256])
             .arg("--output-dir")
             .arg(output.as_ref())
+            .arg("--guest-output")
+            .arg(&guest)
             .current_dir(root)
             .output()
             .expect("run repository-census");
+        let stderr = String::from_utf8_lossy(&result.stderr);
         assert!(
             result.status.success(),
-            "repository-census firmware {fw} from {} failed:\n{}",
+            "repository-census firmware {fw} from {} failed:\n{stderr}",
             kernel.display(),
-            String::from_utf8_lossy(&result.stderr)
         );
+        // The boot shows the text of the kernel, line by line, and nothing
+        // else on stderr.
+        let text = read(&guest);
+        assert!(text.contains("lv2(2): "), "{text}");
+        let shown: Vec<_> = text.lines().map(|line| format!("guest: {line}")).collect();
+        assert_eq!(stderr.lines().collect::<Vec<_>>(), shown);
+        let stdout = String::from_utf8_lossy(&result.stdout);
+        assert!(!stdout.contains("guest: "), "{stdout}");
     }
 
     let extracted = read(&output.join(REPOSITORY_READ.file()));

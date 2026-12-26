@@ -43,6 +43,7 @@ mod dump_prx_imports;
 mod env_vars;
 mod funcs;
 mod game;
+mod guest_output;
 mod hypercall_census;
 mod lv2_census;
 mod lv2_discover;
@@ -230,7 +231,7 @@ fn dispatch_dev(
             Ok(CommandExitCode::SUCCESS)
         }
         DevCommand::RepositoryCensus(args) => {
-            repository_census::run(args, vfs_flag)?;
+            repository_census::run(args, vfs_flag, globals.quiet)?;
             Ok(CommandExitCode::SUCCESS)
         }
         #[cfg(feature = "decrypt")]

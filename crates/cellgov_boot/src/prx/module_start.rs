@@ -14,12 +14,13 @@ use cellgov_ppu::sprx::LoadedOpd;
 use cellgov_ppu::PpuExecutionUnit;
 
 use crate::diag::{
-    append_pc_ring_with_decode, append_syscall_ring, fetch_raw_at, format_fault, ranked,
-    raw_and_mnemonic,
+    append_pc_ring_with_decode, append_syscall_ring, fetch_raw_at, format_fault, is_hypercall,
+    ranked, raw_and_mnemonic,
 };
+use crate::sink::{tty_taken_since, tty_text};
 use crate::step_loop::tty::{classify_tty_capture, TtyCaptureDecision};
 use crate::step_loop::{system_ipc_fields, system_ipc_keys, PcRing, SyscallRing};
-use crate::BootSink;
+use crate::{BootSink, GuestStream};
 
 use super::tls::TlsArea;
 use super::types::PrxLoadInfo;
@@ -312,15 +313,10 @@ pub fn run_module_start(
             Err(e) => break Err(stalled_error(rt, &prx_info.name, e, &stats)),
         };
         stats.record_step(env.space, &step.result);
-        // The unit is mid-flight, so this refusal leaves the loop
-        // through `break`: the alias drop and the witness lines below
-        // still run.
-        if let Err(e) = echo_module_start_tty(rt, env.space, &step.result, sink) {
-            break Err(e);
-        }
         if stats.steps.is_multiple_of(10_000) {
             sink.note(&stats.progress_line());
         }
+        let logged = rt.lv2_host().observability().tty_log.len();
         if let Err(e) = rt.commit_step(&mut step) {
             sink.warn(&format!(
                 "  module_start commit_step FAILED at step {}: {e:?}",
@@ -331,6 +327,15 @@ pub fn run_module_start(
                 steps: stats.steps,
                 detail: format!("{e:?}"),
             });
+        }
+        // The commit landed the stores that the step made ahead of its
+        // `sc`, and then dispatched the call.
+        let taken = tty_taken_since(rt, logged);
+        // The unit is mid-flight, so this refusal leaves the loop
+        // through `break`: the alias drop and the witness lines below
+        // still run.
+        if let Err(e) = echo_module_start_tty(rt, step.unit, &step.result, taken, sink) {
+            break Err(e);
         }
         let Some(fault) = &step.result.fault else {
             continue;
@@ -529,22 +534,28 @@ impl ModuleStartStats {
     }
 }
 
-/// Echo a TTY write the step made to the sink. A space miss is the
+/// Echo a TTY write that `unit` made in the committed step `result` to
+/// the sink. `taken` is what LV2 took from the buffer. A space miss is the
 /// refusal the loop breaks on.
+///
+/// The buffer is read in the unit's own space: a thread of another
+/// process can wake and run while a child's module_start is in flight. A
+/// hypercall carries no LV2 number, so it writes no text.
 fn echo_module_start_tty(
     rt: &Runtime,
-    space: AddressSpaceId,
+    unit: UnitId,
     result: &ExecutionStepResult,
+    taken: Vec<u8>,
     sink: &dyn BootSink,
 ) -> Result<(), ModuleStartError> {
     let Some(args) = &result.syscall_args else {
         return Ok(());
     };
-    if args[0] != cellgov_ps3_abi::lv2::syscall::TTY_WRITE {
+    if is_hypercall(result) || args[0] != cellgov_ps3_abi::lv2::syscall::TTY_WRITE {
         return Ok(());
     }
-    let mem = space_memory(rt, space)?;
-    handle_module_start_tty(args, mem, sink);
+    let mem = space_memory(rt, rt.unit_space(unit))?;
+    handle_module_start_tty(args, unit, mem, taken, sink);
     Ok(())
 }
 
@@ -845,12 +856,17 @@ fn retire_module_start_unit(
     );
 }
 
-fn handle_module_start_tty(args: &[u64; 9], mem: &cellgov_mem::GuestMemory, sink: &dyn BootSink) {
+fn handle_module_start_tty(
+    args: &[u64; 9],
+    unit: UnitId,
+    mem: &cellgov_mem::GuestMemory,
+    taken: Vec<u8>,
+    sink: &dyn BootSink,
+) {
     match classify_tty_capture(args, mem) {
-        TtyCaptureDecision::InBounds { bytes, .. } => {
-            let preview = &bytes[..bytes.len().min(256)];
-            let text = String::from_utf8_lossy(preview);
-            sink.guest_text(&format!("  module_start TTY: {text}"));
+        TtyCaptureDecision::InBounds { fd, bytes, .. } => {
+            let bytes = tty_text(taken, bytes);
+            sink.guest_text(GuestStream::Tty { unit, channel: fd }, &bytes);
         }
         TtyCaptureDecision::Oob { buf, len, reason } => {
             sink.warn(&format!(
@@ -863,6 +879,10 @@ fn handle_module_start_tty(args: &[u64; 9], mem: &cellgov_mem::GuestMemory, sink
 #[cfg(test)]
 #[path = "tests/module_start_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/module_start_tty_tests.rs"]
+mod tty_tests;
 
 #[cfg(test)]
 #[path = "tests/module_start_override_tests.rs"]

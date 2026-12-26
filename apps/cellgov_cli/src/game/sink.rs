@@ -2,13 +2,14 @@
 
 use std::rc::Rc;
 
-use cellgov_boot::BootSink;
+use cellgov_boot::{BootSink, GuestStream};
 
-/// Writes a boot's narration to the console.
-///
-/// The guest channel flushes, so a fault stack on stderr cannot
-/// interleave with the output that preceded it.
-struct ConsoleSink;
+use crate::guest_output::GuestOutput;
+
+/// Writes a boot's notes to stdout and its warnings to stderr.
+struct ConsoleSink {
+    guest: Rc<GuestOutput>,
+}
 
 impl BootSink for ConsoleSink {
     fn note(&self, line: &str) {
@@ -19,10 +20,28 @@ impl BootSink for ConsoleSink {
         eprintln!("{line}");
     }
 
-    fn guest_text(&self, text: &str) {
-        use std::io::Write;
-        print!("{text}");
-        let _ = std::io::stdout().flush();
+    fn guest_text(&self, stream: GuestStream, bytes: &[u8]) {
+        self.guest.write(stream, bytes);
+    }
+}
+
+/// Writes a boot's narration to stderr, for a command whose stdout is a
+/// report.
+pub(crate) struct StderrSink {
+    pub(crate) guest: GuestOutput,
+}
+
+impl BootSink for StderrSink {
+    fn note(&self, line: &str) {
+        eprintln!("{line}");
+    }
+
+    fn warn(&self, line: &str) {
+        eprintln!("{line}");
+    }
+
+    fn guest_text(&self, stream: GuestStream, bytes: &[u8]) {
+        self.guest.write(stream, bytes);
     }
 }
 
@@ -35,7 +54,8 @@ pub(crate) fn warn_first_invariant_break(rt: &cellgov_core::Runtime, sink: &dyn 
     }
 }
 
-/// The sink both boot commands write their narration to.
-pub(crate) fn console_sink() -> Rc<dyn BootSink> {
-    Rc::new(ConsoleSink)
+/// The sink of `boot run` and `boot bench`. The guest's text goes to
+/// `guest`.
+pub(crate) fn console_sink(guest: Rc<GuestOutput>) -> Rc<dyn BootSink> {
+    Rc::new(ConsoleSink { guest })
 }

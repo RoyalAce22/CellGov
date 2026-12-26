@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use super::boot::BootSelection;
+use super::boot::{BootSelection, GuestOutputArgs};
 use super::fuzz::FuzzArgs;
 use super::value;
 use crate::cli::args::CliArgError;
@@ -140,6 +140,8 @@ pub(crate) struct RepositoryCensusArgs {
     /// Stop the boot after this many runtime steps.
     #[arg(long, value_name = "N", default_value_t = 10_000_000)]
     pub max_steps: usize,
+    #[command(flatten)]
+    pub guest_output: GuestOutputArgs,
 }
 
 #[cfg(feature = "decrypt")]

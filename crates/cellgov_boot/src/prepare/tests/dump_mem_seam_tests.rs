@@ -20,7 +20,7 @@ impl BootSink for Notes {
         self.0.borrow_mut().push(line.to_string());
     }
     fn warn(&self, _line: &str) {}
-    fn guest_text(&self, _text: &str) {}
+    fn guest_text(&self, _stream: crate::GuestStream, _bytes: &[u8]) {}
 }
 
 /// The byte at `addr` beside the region boundary: its low byte, so each
