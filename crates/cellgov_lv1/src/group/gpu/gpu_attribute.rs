@@ -115,11 +115,13 @@ fn query(request: &HypercallRequest, device: &GpuDevice, display: &GpuDisplay) -
 /// - A register that [`gpu_register_88280_is_writable`] refuses gets
 ///   [`GPU_ATTRIBUTE_UNKNOWN_R3`].
 ///
+/// lv1 also refuses some [`GPU_REGISTER_88280`] writes of a partition whose
+/// object holds a nonzero byte at +153. The byte is 0 for the GameOS
+/// partition, so the model does not make that check.
+///
 /// The model makes these assumptions:
 /// - lv1's GPU state word holds 0. A nonzero word needs a `gpu_open` that
 ///   CellGov refuses.
-/// - The byte at +153 of lv1's partition object holds the 0 that its
-///   constructor stores.
 /// - lv1's settings table holds the values of lv1's default text. The
 ///   operations 0x500 to 0x502 then name no operation.
 ///
@@ -135,7 +137,8 @@ fn query(request: &HypercallRequest, device: &GpuDevice, display: &GpuDisplay) -
 /// - the partition holds a GPU open, and r3 is [`GPU_IDLE_CHECK`] or one of
 ///   [`GPU_ATTRIBUTE_UNSENT_OPERATIONS`].
 ///
-/// Facts: `hcall:gpu_attribute`, `topic:lv1.gpu.display_object`.
+/// Facts: `hcall:gpu_attribute`, `topic:lv1.gpu.display_object`,
+/// `topic:lv1.gpu.device_checks`.
 pub(crate) fn attribute(
     request: &HypercallRequest,
     firmware: Option<&str>,

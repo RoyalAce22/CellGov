@@ -41,12 +41,6 @@ const DEVICE_0: UnmodelledError = UnmodelledError::new(
     "a gpu_device_map of device 0, which lv1 refuses and whose r5 lv1 leaves as a stack value",
 );
 
-/// The call for device 4.
-const DEVICE_4: UnmodelledError = UnmodelledError::new(
-    "a gpu_device_map of device 4: no source gives the byte of the partition that lv1 checks for \
-     it",
-);
-
 /// The call for a device from 9 to 15.
 const PRIVILEGED_DEVICE: UnmodelledError = UnmodelledError::new(
     "a gpu_device_map of a device from 9 to 15, which lv1 refuses and whose r4 and r5 lv1 leaves \
@@ -81,6 +75,10 @@ impl LaneValue for GpuDeviceRegion {
 /// [`GPU_DEVICE_MAX`], r3 is [`GPU_DEVICE_MAP_R3`] and r4 and r5 are 0. The
 /// answer clears r6 to r10.
 ///
+/// lv1 maps device 4 only while the byte at +153 of the partition's object
+/// is 0. The byte stays 0 for the GameOS partition, whose profile is
+/// `PS3_LPAR`.
+///
 /// The model makes these assumptions:
 /// - lv1's GPU state word holds 0. A nonzero word needs a `gpu_open` that
 ///   CellGov refuses.
@@ -93,7 +91,7 @@ impl LaneValue for GpuDeviceRegion {
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - the state holds the device mapped;
-/// - the device is 0, 4 or from 9 to 15;
+/// - the device is 0 or from 9 to 15;
 /// - no source gives the region counter for `firmware`, or
 ///   [`CounterDraw::place`] gives the region no address.
 ///
@@ -116,7 +114,6 @@ pub(crate) fn map_device(
     let Some(size) = gpu_device_bytes(device) else {
         let refused = match device {
             0 => DEVICE_0,
-            4 => DEVICE_4,
             _ => PRIVILEGED_DEVICE,
         };
         return refused.refusal(request);

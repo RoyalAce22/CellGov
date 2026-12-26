@@ -57,7 +57,8 @@ pub(in crate::group::gpu) fn run(groups: &mut GroupStates, device: u64) -> (u64,
 }
 
 /// [OFW-4.93 lv1 a:0x20B698-0x20B88C] gives the sizes of devices 2, 3 and
-/// 5 to 8, and [OFW-4.93 lv1 a:0x35BB60-0x35BB9F] those of devices 1 and 8.
+/// 5 to 8, [OFW-4.93 lv1 a:0x20BADC-0x20BB20] that of device 4, and
+/// [OFW-4.93 lv1 a:0x35BB60-0x35BB9F] those of devices 1 and 8.
 #[test]
 fn each_device_takes_the_next_counter_value_for_a_region_of_its_size() {
     let cases = [
@@ -65,9 +66,10 @@ fn each_device_takes_the_next_counter_value_for_a_region_of_its_size() {
         (1, 0x3000_0005_6000, 0x1000),
         (2, 0x3C00_002B_8000, 0x8000),
         (3, 0x3000_0005_8000, 0x1000),
-        (5, 0x3000_0005_9000, 0x1000),
-        (6, 0x3000_0005_A000, 0x1000),
-        (7, 0x4000_005B_0000, 0x1_0000),
+        (4, 0x5400_0B20_0000, 0x20_0000),
+        (5, 0x3000_0005_A000, 0x1000),
+        (6, 0x3000_0005_B000, 0x1000),
+        (7, 0x4000_005C_0000, 0x1_0000),
     ];
     let mut groups = opened(0x54);
     for (device, address, size) in cases {
@@ -79,7 +81,7 @@ fn each_device_takes_the_next_counter_value_for_a_region_of_its_size() {
         );
     }
     assert_eq!(groups.gpu().device_regions().len(), cases.len());
-    assert_eq!(groups.memory().regions().next_counter(), Some(0x5C));
+    assert_eq!(groups.memory().regions().next_counter(), Some(0x5D));
 }
 
 #[test]
@@ -117,8 +119,6 @@ fn a_call_that_the_model_does_not_answer_is_refused_by_name() {
                           lv1 leaves as stack values";
     const ZERO: &str = "a gpu_device_map of device 0, which lv1 refuses and whose r5 lv1 leaves \
                         as a stack value";
-    const FOUR: &str = "a gpu_device_map of device 4: no source gives the byte of the partition \
-                        that lv1 checks for it";
     const PRIVILEGED: &str = "a gpu_device_map of a device from 9 to 15, which lv1 refuses and \
                               whose r4 and r5 lv1 leaves as stack values";
     const BOOT_REGION: &str = "a region whose wrapped counter value a region that lv1 made \
@@ -131,7 +131,6 @@ fn a_call_that_the_model_does_not_answer_is_refused_by_name() {
         (Some("4.92"), open(), 8, UNREAD),
         (Some("4.93"), mapped, 8, MAPPED),
         (Some("4.93"), open(), 0, ZERO),
-        (Some("4.93"), open(), 4, FOUR),
         (Some("4.93"), open(), 9, PRIVILEGED),
         (Some("4.93"), open(), 15, PRIVILEGED),
         (Some("4.93"), opened((1 << 30) - 1), 8, BOOT_REGION),

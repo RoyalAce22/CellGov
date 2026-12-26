@@ -2507,6 +2507,10 @@ lv1.gpu.device_checks.6	4.93	lv1	0x20c758-0x20c80c	disasm	current	none	The funct
 lv1.gpu.device_checks.7	4.93	lv1	0x3b0d30-0x3b138f	disasm	current	none	No line of the default text names `sys.ac.misc2`.
 lv1.gpu.device_checks.8	4.93	lv1	0x2ccb0c	disasm	current	none	The constructor of a partition's object stores 0 in the byte at +153.
 lv1.gpu.device_checks.9	4.93	lv1	0x3051dc	disasm	current	none	The function at 0x30504C stores 1 in the byte at +153 of the object that its table holds for r3.
+lv1.gpu.device_checks.process_call	4.93	lv1	0x35f9b0-0x35f9bf	disasm	current	none	lv1's table of process calls gives the number 0x88 the function at 0x29AE4C.
+lv1.gpu.device_checks.process_call_sender	4.93	lv1	0x464cc8-0x464cd8	image_search	current	none	Of the seven process images in lv1's image, only the image of the system manager sends process call 0x88, in the stub at 0x464CC8, and only the instruction at 0x44E988 calls the stub.
+lv1.gpu.device_checks.profile_bit	4.93	lv1	0x44e974-0x44e988	disasm	current	none	The system manager sends process call 0x88 for a new partition only when bit 0x2000 of the doubleword at +456 of the partition's profile object is 0.
+lv1.gpu.device_checks.ps3_profile_bits	4.93	lv1	0x450200-0x450218	disasm	current	none	The constructor at 0x4501A4 sets the bits 0x03FBF7EE, which include bit 0x2000, in the doubleword at +456 of the profile object.
 lv1.gpu.device_table.1	4.93	lv1	0x20b584-0x20b5cc	disasm	current	none	The map function takes the code of a device from the table at 0x20B590.
 lv1.gpu.device_table.2	4.93	lv1	0x20be80-0x20bea0	disasm	current	none	The constructor of the GPU object clears the 16 slots of the devices at +72.
 lv1.gpu.device_table.3	4.93	lv1	0x20b698-0x20bbbc	disasm	current	none	The map function makes the region of each device with the map function at 0x2DD46C and the page shift 12.

@@ -58,6 +58,7 @@ pub const fn gpu_device_real(device: u64) -> Option<u64> {
         1 => Some(local_memory_end - DEVICE_1_BELOW_END),
         2 => Some(GPU_REGISTERS_REAL + 0x8_0100),
         3 => Some(GPU_REGISTERS_REAL + 0x100_0000),
+        4 => Some(GPU_REGISTERS_REAL + 0x180_0000),
         5 => Some(GPU_REGISTERS_REAL + 0x8_A000),
         6 => Some(GPU_REGISTERS_REAL + 0x20_0000),
         7 => Some(GPU_REGISTERS_REAL + 0x60_0000),

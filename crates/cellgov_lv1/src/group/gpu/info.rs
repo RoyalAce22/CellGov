@@ -53,11 +53,13 @@ const ROWS_0_AND_64: UnmodelledError = UnmodelledError::new(
 /// is not 1, 2 or 3, r3 is [`GPU_GET_INFO_MODE_R3`]. A failure clears r4 to
 /// r7, and each answer clears r8 to r10.
 ///
+/// lv1 also fails the call for a partition whose object holds a nonzero
+/// byte at +153. The byte is 0 for the GameOS partition, so the model does
+/// not make that check.
+///
 /// The model makes these assumptions:
 /// - lv1's GPU state word holds 0. A nonzero word needs a `gpu_open` that
 ///   CellGov refuses.
-/// - The byte at +153 of lv1's partition object holds the 0 that its
-///   constructor stores.
 /// - The clocks and the unit masks hold the values of the reference
 ///   console's driver info block. lv1 fills that block when it allocates a
 ///   context, and the handler reads the GPU registers again at each call.
@@ -69,7 +71,7 @@ const ROWS_0_AND_64: UnmodelledError = UnmodelledError::new(
 /// - the partition holds a GPU open, and the mode is
 ///   [`GPU_INFO_ROWS_128_TO_320`] or [`GPU_INFO_ROWS_0_AND_64`].
 ///
-/// Facts: `hcall:gpu_get_info`.
+/// Facts: `hcall:gpu_get_info`, `topic:lv1.gpu.device_checks`.
 pub(crate) fn get_info(
     request: &HypercallRequest,
     firmware: Option<&str>,

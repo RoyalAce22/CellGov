@@ -17,7 +17,7 @@ const M: u64 = 0x10;
 const VAS_ID: u64 = 2;
 
 /// Each device that `gpu_device_map` maps in CellGov.
-const DEVICES: [u64; 7] = [1, 2, 3, 5, 6, 7, 8];
+const DEVICES: [u64; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
 
 /// The machine with the GPU open, a context in the slots 0 and 1, each of
 /// [`DEVICES`] mapped and the kernel's address space selected.
@@ -60,6 +60,7 @@ pub(super) fn map(machine: &mut Machine, index: u64, address: u64, flags: u64) -
 /// - [OFW-4.93 lv1 a:0x20B83C-0x20B888] gives device 2 an address with bit
 ///   0x100 set, which the writer keeps [OFW-4.93 lv1 a:0x2D3120-0x2D312C].
 /// - [OFW-4.93 lv1 a:0x20B7F0-0x20B834] gives the offset of device 3.
+/// - [OFW-4.93 lv1 a:0x20BADC-0x20BB20] gives that of device 4.
 /// - [OFW-4.93 lv1 a:0x20B6E0-0x20B7C0] gives those of devices 7, 6 and 5.
 #[test]
 fn an_entry_in_each_region_of_the_gpu_maps_its_real_address() {
@@ -86,10 +87,11 @@ fn an_entry_in_each_region_of_the_gpu_maps_its_real_address() {
         (devices[0], 0, 0x280_8FF2_0000 | PTE_I),
         (devices[1] + 0x7000, 0, 0x280_0008_7100 | PTE_I | PTE_G),
         (devices[2], 0, 0x280_0100_0000 | PTE_I | PTE_G),
-        (devices[3], 0, 0x280_0008_A000 | PTE_I | PTE_G),
-        (devices[4], 0, 0x280_0020_0000 | PTE_I | PTE_G),
-        (devices[5] + 0xF000, 0, 0x280_0060_F000 | PTE_I | PTE_G),
-        (devices[6], 0, 0x280_8FF1_0000 | PTE_I),
+        (devices[3] + 0x1F_F000, 0, 0x280_019F_F000 | PTE_I | PTE_G),
+        (devices[4], 0, 0x280_0008_A000 | PTE_I | PTE_G),
+        (devices[5], 0, 0x280_0020_0000 | PTE_I | PTE_G),
+        (devices[6] + 0xF000, 0, 0x280_0060_F000 | PTE_I | PTE_G),
+        (devices[7], 0, 0x280_8FF1_0000 | PTE_I),
     ];
     for (index, (page, flags, stored)) in (0..).zip(rows) {
         let index = index * 8;

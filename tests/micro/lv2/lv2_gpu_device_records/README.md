@@ -74,7 +74,8 @@ The record of the audio driver:
 
 ## What the capture does not show
 
-The records of devices 3, 5, 6 and 7 are zero, so no console capture
-confirms CellGov's answers for them. Those answers rest on the read of
-lv1's code: the `lv1.gpu.device_table` facts. No probe sends the calls,
+The records of devices 3 to 7 are zero, so no console capture confirms
+CellGov's answers for them. Those answers rest on the read of lv1's
+code: the `lv1.gpu.device_table` facts, and for device 4 also the facts
+of `topic:lv1.gpu.device_checks`. No probe sends the calls,
 because they map GPU register pages in the caller's process.

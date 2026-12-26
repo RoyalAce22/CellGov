@@ -42,14 +42,15 @@ pub const GPU_DEVICE_MAX: u64 = 15;
 /// [OFW-4.93 lv1 a:0x20DE54-0x20DE5C].
 pub const GPU_DEVICE_MAP_R3: u64 = zero_extended(LV1_ILLEGAL_PARAMETER_VALUE);
 
-/// The size of the region of `device`, for each device that lv1 maps with
-/// no check of the partition or of its settings table: 1 to 3 and 5 to 8.
+/// The size of the region of `device`, for each device that lv1 maps in the
+/// GameOS partition with its default settings table: 1 to 8.
 ///
-/// Facts: `topic:lv1.gpu.device_table`.
+/// Facts: `topic:lv1.gpu.device_table`, `topic:lv1.gpu.device_checks`.
 pub const fn gpu_device_bytes(device: u64) -> Option<u64> {
     match device {
         1 | 3 | 5 | 6 | 8 => Some(0x1000),
         2 => Some(0x8000),
+        4 => Some(0x20_0000),
         7 => Some(0x1_0000),
         _ => None,
     }
