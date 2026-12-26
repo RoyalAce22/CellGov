@@ -422,6 +422,7 @@ hw.ppu.ppu_spr_map.28	none	none	none	document	current	none	Implementation-specif
 hw.ppu.ppu_spr_map.29	none	none	none	document	current	none	Book III names the PIR a hypervisor resource.
 hw.ppu.ppu_spr_map.3	none	none	none	document	current	none	An optional SPR that the implementation lacks is as if Figure 17 did not list it.
 hw.ppu.ppu_spr_map.30	none	none	none	document	current	none	The available documents give no SPR number for HID0, HID4 to HID6, TSCR, TTR and the other PPE implementation registers.
+hw.ppu.ppu_spr_map.31	none	none	none	document	current	none	The CBE handbook says that only the hypervisor can access the DABR and the DABRX.
 hw.ppu.ppu_spr_map.4	none	none	none	document	current	none	Figure 17 marks "hypv" the SPRs that only hypervisor state can write.
 hw.ppu.ppu_spr_map.5	none	none	none	document	current	none	In supervisor state, an mtspr of a "hypv" SPR has no effect or takes a privileged-instruction interrupt.
 hw.ppu.ppu_spr_map.6	none	none	none	document	current	none	Figure 18 lists the mfspr encodings.

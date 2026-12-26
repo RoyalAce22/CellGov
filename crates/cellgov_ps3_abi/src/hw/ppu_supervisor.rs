@@ -198,6 +198,14 @@ pub const SPR_HSRR0: u16 = 314;
 /// [PPC-Book3 p:21 s:3.4] Figure 18 numbers HSRR1 315, a hypervisor-privileged SPR.
 pub const SPR_HSRR1: u16 = 315;
 
+/// SPR number of the DABR, the data address breakpoint register.
+///
+/// [PPC-Book3 p:21 s:3.4.2] Figure 18 numbers the DABR 1013 and the DABRX 1015, and a read of either is privileged.
+pub const SPR_DABR: u16 = 1013;
+
+/// SPR number of the DABRX, the extension of the DABR. See [`SPR_DABR`].
+pub const SPR_DABRX: u16 = 1015;
+
 /// SPR number of BP_VR, the CBEA-compliant processor version register.
 ///
 /// [CBEA p:281 s:23.1] BP_VR is PPE SPR x'3FE', a 32-bit read-only register; read access is privileged and write access is not provided.

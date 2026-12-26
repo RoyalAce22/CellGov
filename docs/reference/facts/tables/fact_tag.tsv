@@ -947,6 +947,8 @@ hw.ppu.ppu_spr_map.3	topic:hw.ppu.ppu_spr_map
 hw.ppu.ppu_spr_map.3	unit:ppu
 hw.ppu.ppu_spr_map.30	topic:hw.ppu.ppu_spr_map
 hw.ppu.ppu_spr_map.30	unit:ppu
+hw.ppu.ppu_spr_map.31	topic:hw.ppu.ppu_spr_map
+hw.ppu.ppu_spr_map.31	unit:ppu
 hw.ppu.ppu_spr_map.4	topic:hw.ppu.ppu_spr_map
 hw.ppu.ppu_spr_map.4	unit:ppu
 hw.ppu.ppu_spr_map.5	topic:hw.ppu.ppu_spr_map

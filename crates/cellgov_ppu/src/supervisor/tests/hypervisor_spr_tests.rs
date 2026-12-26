@@ -2,9 +2,10 @@
 //! in hypervisor state.
 
 use cellgov_ps3_abi::hw::ppu_spr::{spr_read_class, spr_write_class, SprClass};
-use cellgov_ps3_abi::hw::ppu_supervisor::MSR_HV;
+use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_HV, SPR_DABR, SPR_DABRX};
 
 use super::exec_tests::{kernel_state, mfspr, mtspr, run};
+use super::DataBreakpoint;
 use crate::exec::{ExecuteVerdict, PpuFault};
 use crate::instruction::PpuInstructionKind;
 use crate::observation::PpuArchitecturalState;
@@ -67,11 +68,40 @@ fn a_hypervisor_state_hypervisor_spr_move_is_not_refused() {
 }
 
 /// [PPC-Book3 p:21 s:3.4.2] Figure 18 marks the reads of SDR1, PURR, HDEC, DABR and DABRX "yes", the plain privileged class.
+/// [CBE-Handbook p:341 s:11.2.4.7] Only the hypervisor can access the DABR and the DABRX.
 #[test]
-fn a_supervisor_state_read_of_an_spr_only_hypervisor_state_writes_is_not_refused() {
-    for spr in [25, 309, 310, 1013, 1015] {
+fn a_read_of_an_spr_only_hypervisor_state_writes_takes_no_privileged_interrupt() {
+    // The low bits of the DABR value are BT and DR; the DABRX value is PRO.
+    let set = DataBreakpoint {
+        dabr: 0x8000_0000_1234_5675,
+        dabrx: 1,
+    };
+    let unset = DataBreakpoint::default();
+    let stop = |what| Err(ExecuteVerdict::Fault(PpuFault::Unmodelled(what)));
+    let never_set = "an mfspr of a DABR or DABRX that the hypervisor never set";
+    let supervisor = "an mfspr of the DABR or DABRX in supervisor state";
+    let reads = [
+        (25, 0, set, Err(unmodelled("mfspr"))),
+        (309, 0, set, Err(unmodelled("mfspr"))),
+        (310, 0, set, Err(unmodelled("mfspr"))),
+        (SPR_DABR, 0, set, stop(supervisor)),
+        (SPR_DABR, MSR_HV, unset, stop(never_set)),
+        (SPR_DABR, MSR_HV, set, Ok(set.dabr)),
+        (SPR_DABRX, 0, set, stop(supervisor)),
+        (SPR_DABRX, MSR_HV, unset, stop(never_set)),
+        (SPR_DABRX, MSR_HV, set, Ok(set.dabrx)),
+    ];
+    for (spr, hv, breakpoint, want) in reads {
         assert_eq!(spr_write_class(spr), SprClass::Hypervisor, "{spr}");
         let mut state = kernel_state();
-        assert_eq!(run(&mut state, mfspr(3, spr)), unmodelled("mfspr"), "{spr}");
+        state.update_supervisor(|s| {
+            s.msr |= hv;
+            s.breakpoint = breakpoint;
+        });
+        let read = match run(&mut state, mfspr(3, spr)) {
+            ExecuteVerdict::Continue => Ok(state.gpr[3]),
+            stop => Err(stop),
+        };
+        assert_eq!(read, want, "{spr} hv {hv:#x} {breakpoint:x?}");
     }
 }

@@ -481,6 +481,7 @@ hw.ppu.ppu_spr_map.28	[PPC-Book3 p:7 s:1.7.5]
 hw.ppu.ppu_spr_map.29	[PPC-Book3 p:7 s:1.7.5]
 hw.ppu.ppu_spr_map.3	[PPC-Book3 p:19 s:3.4.2]
 hw.ppu.ppu_spr_map.30	a search of the PowerPC books, the CBEA and the CBE handbook for their SPR numbers
+hw.ppu.ppu_spr_map.31	[CBE-Handbook p:341 s:11.2.4.7]
 hw.ppu.ppu_spr_map.4	[PPC-Book3 p:19 s:3.4.2]
 hw.ppu.ppu_spr_map.5	[PPC-Book3 p:19 s:3.4.2]
 hw.ppu.ppu_spr_map.6	[PPC-Book3 p:21 s:3.4.2]

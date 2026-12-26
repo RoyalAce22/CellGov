@@ -20,6 +20,11 @@ pub struct DataBreakpoint {
 }
 
 impl DataBreakpoint {
+    /// Whether the hypervisor set the registers.
+    pub(crate) fn is_set(self) -> bool {
+        self.dabrx != 0
+    }
+
     /// Whether some load or store can match with MSR `msr`.
     ///
     /// [PPC-Book3 p:40 s:4.7] A match needs MSR\[DR\] equal to DABR\[BT\] or DABRX\[BTI\] = 1, and the DABRX bit of the processor's privilege state.

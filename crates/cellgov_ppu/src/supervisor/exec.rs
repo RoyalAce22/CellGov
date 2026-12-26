@@ -4,8 +4,8 @@ use cellgov_ps3_abi::hw::ppu::CELL_BP_VR;
 use cellgov_ps3_abi::hw::ppu_spr::{spr_read_class, spr_write_class, SprClass};
 use cellgov_ps3_abi::hw::ppu_supervisor::{
     MSR_BIT1, MSR_DR, MSR_EE, MSR_HV, MSR_IR, MSR_ME, MSR_PR, MSR_RI, MSR_SE, MSR_SF,
-    PPE_SLB_INDEX, PPE_SLB_VSID_FLAGS, SLB_ESID, SLB_VALID, SPR_BP_VR, SPR_DAR, SPR_DEC, SPR_DSISR,
-    SPR_SPRG0, SPR_SRR0, SPR_SRR1,
+    PPE_SLB_INDEX, PPE_SLB_VSID_FLAGS, SLB_ESID, SLB_VALID, SPR_BP_VR, SPR_DABR, SPR_DABRX,
+    SPR_DAR, SPR_DEC, SPR_DSISR, SPR_SPRG0, SPR_SRR0, SPR_SRR1,
 };
 
 use super::state::SupervisorState;
@@ -220,7 +220,16 @@ fn move_to_msr(state: &mut PpuState, rs: usize, l: bool, form: MtMsr) -> Execute
     ExecuteVerdict::Continue
 }
 
+/// Reads the SPR `spr` into the GPR `rt`.
+///
+/// A read of the DABR or the DABRX is a CellGov stop in these cases:
+/// - in supervisor state, because the documents disagree on whether that
+///   state can read them;
+/// - before the hypervisor sets them, because CellGov does not know the
+///   values that they hold until then.
+///
 /// [PPC-Book3 p:21 s:3.4.2] mfspr: a 64-bit SPR moves whole; a 32-bit SPR moves into RT bits 32:63 with bits 0:31 cleared.
+/// Facts: `hw.ppu.ppu_spr_map.10`, `hw.ppu.ppu_spr_map.31`.
 fn move_from_spr(
     state: &mut PpuState,
     rt: usize,
@@ -242,6 +251,18 @@ fn move_from_spr(
         SPR_SRR1 => s.srr1,
         _ if (SPR_SPRG0..SPR_SPRG0 + 4).contains(&spr) => s.sprg[usize::from(spr - SPR_SPRG0)],
         SPR_BP_VR => u64::from(CELL_BP_VR),
+        SPR_DABR | SPR_DABRX if s.msr & MSR_HV == 0 => {
+            return ExecuteVerdict::Fault(PpuFault::Unmodelled(
+                "an mfspr of the DABR or DABRX in supervisor state",
+            ));
+        }
+        SPR_DABR | SPR_DABRX if !s.breakpoint.is_set() => {
+            return ExecuteVerdict::Fault(PpuFault::Unmodelled(
+                "an mfspr of a DABR or DABRX that the hypervisor never set",
+            ));
+        }
+        SPR_DABR => s.breakpoint.dabr,
+        SPR_DABRX => s.breakpoint.dabrx,
         _ => return unmodelled(mnemonic),
     };
     state.set_gpr(rt, v);
