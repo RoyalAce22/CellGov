@@ -361,6 +361,7 @@ topic:lv1.interrupt.raise_of_send_event_locally	The raise of `send_event_locally
 topic:lv1.interrupt.reads_of_a_port_by_later_calls	The reads of a port by later calls
 topic:lv1.interrupt.region_lookup	The region lookup
 topic:lv1.interrupt.register_step	The register step
+topic:lv1.interrupt.reservation_loss	The loss of a thread's reservation in lv1
 topic:lv1.interrupt.return_s_external_interrupt_raise	The return's external interrupt raise
 topic:lv1.interrupt.test_of_the_shadow_against_the_mask	The test of the shadow against the mask
 topic:lv1.interrupt.unbind_function	The unbind function

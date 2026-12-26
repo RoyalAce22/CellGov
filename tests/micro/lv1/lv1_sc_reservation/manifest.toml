@@ -1,0 +1,16 @@
+[test]
+name = "lv1_sc_reservation"
+
+# A hardware probe: whether a reservation outlives an `sc 1` from a game's PPU thread in problem state.
+# Case 0 makes no call. Case 1 sends 256 (past the end of lv1's hypercall table, the rfid return).
+# Cases 2 and 3 send 14 (an invalid entry of the live 4.93 table) and 74 (get_logical_partition_id), both refused from problem state through the hrfid return.
+# The console capture is the answer; no emulator runs it.
+
+[observe]
+# Big-endian u32 words: 0 TRIALS, then per case c in ppu/main.c's order four words: the hypercall number (0 in case 0), the trials whose stwcx. stored, the trials whose r3 equals the last trial's, and the low word of the last trial's r3. 68 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 68 },
+]
+
+[expect]
+outcome = "completed"

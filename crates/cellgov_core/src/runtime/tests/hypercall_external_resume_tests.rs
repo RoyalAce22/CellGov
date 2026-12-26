@@ -18,7 +18,7 @@ const STEPS_TO_SEND: usize = 4;
 /// A runtime whose thread 1 sends on its own plug with EE = 0, so the
 /// send's return sets LPCR\[MER\]. The run stops after the send, and the
 /// mask then holds `mask_at_take`, as a guest store leaves it.
-fn sent_then_masked(mask_at_take: u64) -> (Runtime, Shared) {
+pub(super) fn sent_then_masked(mask_at_take: u64) -> (Runtime, Shared) {
     let mut rt = runtime(PLUG_BIT);
     let mut script = setup();
     script.push(call(SEND_SC, SEND_EVENT_LOCALLY, &[PORT]));

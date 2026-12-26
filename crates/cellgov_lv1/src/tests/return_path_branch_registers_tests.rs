@@ -75,13 +75,21 @@ fn a_4_93_table_return_gives_ctr_the_code_address_of_the_numbers_entry() {
 }
 
 #[test]
-fn every_image_up_to_2_17_leaves_0xa9c_in_lr_and_2_20_leaves_0x1054() {
+fn every_image_up_to_2_17_keeps_the_reservation_with_0xa9c_in_lr_and_2_20_clears_it_with_0x1054() {
+    // The return holds a store conditional from 2.20 on, in the function
+    // that it calls at [OFW-2.20 lv1 a:0x1024] and [OFW-4.93 lv1 a:0x1024].
+    let returned = |fw| {
+        let returned = table(false, fw, None);
+        (returned.lr, returned.clears_reservation)
+    };
     assert_eq!(HRFID_EARLY_LR_FIRMWARE.len(), 22);
     for fw in HRFID_EARLY_LR_FIRMWARE {
-        assert_eq!(table(false, Some(fw), None).lr, Some(0x0A9C), "{fw}");
+        assert_eq!(returned(Some(fw)), (Some(0x0A9C), false), "{fw}");
     }
-    assert_eq!(table(false, Some("2.10"), None).lr, Some(0x0A9C));
-    assert_eq!(table(false, Some("2.20"), None).lr, Some(0x1054));
+    assert_eq!(returned(Some("2.10")), (Some(0x0A9C), false));
+    assert_eq!(returned(Some("2.20")), (Some(0x1054), true));
+    assert_eq!(returned(Some("4.93")), (Some(0x1054), true));
+    assert_eq!(returned(None), (Some(0x1054), true));
 }
 
 #[test]

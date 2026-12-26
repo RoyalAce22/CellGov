@@ -129,7 +129,8 @@ pub enum ReturnPair {
     SaveRestore,
 }
 
-/// What one of lv1's returns leaves in r0, r11, r12, CR, LR and CTR.
+/// What one of lv1's returns leaves in r0, r11, r12, CR, LR and CTR, and
+/// whether the caller's reservation outlives it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReturnRegisters {
     /// The value for r0.
@@ -143,6 +144,8 @@ pub struct ReturnRegisters {
     pub lr: Option<u64>,
     /// What the return leaves in CTR.
     pub ctr: ReturnCtr,
+    /// Whether the return clears the reservation of the caller's thread.
+    pub clears_reservation: bool,
 }
 
 /// What one of lv1's returns leaves in CTR.
@@ -168,7 +171,9 @@ pub enum ReturnCtr {
 ///   [OFW-4.93 lv1 a:0x0C34]. Every other CR field keeps its value.
 ///
 /// The return writes no LR or CTR [OFW-4.93 lv1 a:0x0C44-0x0C58], so the
-/// caller keeps both.
+/// caller keeps both. The caller keeps its reservation too.
+///
+/// Facts: `lv1.interrupt.reservation_loss.5`, `lv1.interrupt.reservation_loss.7`.
 pub(crate) fn past_the_table(number: u64, table_base: u32) -> ReturnRegisters {
     let mut cr = [None; 8];
     cr[0] = Some(unsigned_compare(number, HYPERCALL_TABLE_ENTRIES));
@@ -181,6 +186,7 @@ pub(crate) fn past_the_table(number: u64, table_base: u32) -> ReturnRegisters {
         cr,
         lr: None,
         ctr: ReturnCtr::Kept,
+        clears_reservation: false,
     }
 }
 
@@ -203,16 +209,24 @@ pub(crate) fn past_the_table(number: u64, table_base: u32) -> ReturnRegisters {
 ///   [`ReturnCtr::Unknown`]. lv1's vector always moves the entry's code
 ///   address into CTR [OFW-4.93 lv1 a:0x0F68-0x0F80].
 ///
-/// A handler can also change CR1, CR5 and CR6, and CellGov does not
-/// model those changes. At a firmware whose vector no reading gives, the
-/// return is the 4.93 return.
+/// The return clears the caller's reservation, except at a firmware of
+/// [`HRFID_EARLY_LR_FIRMWARE`].
+///
+/// A handler can also change CR1, CR5 and CR6, and it can clear the
+/// reservation at each firmware. CellGov does not model those changes. At
+/// a firmware whose vector no reading gives, the return is the 4.93
+/// return.
+///
+/// Facts: `topic:lv1.interrupt.reservation_loss`.
 pub(crate) fn table(
     problem_state: bool,
     firmware: Option<&str>,
     ctr: Option<u64>,
 ) -> ReturnRegisters {
     let keeps_cr7 = firmware.is_some_and(|fw| HRFID_KEEPS_CR7_FIRMWARE.contains(&fw));
-    let early_lr = firmware.is_some_and(|fw| HRFID_EARLY_LR_FIRMWARE.contains(&fw));
+    // Each firmware with the early LR has the early return, which does not
+    // call the function that takes the lock.
+    let early = firmware.is_some_and(|fw| HRFID_EARLY_LR_FIRMWARE.contains(&fw));
     let mut cr = [None; 8];
     cr[0] = Some(Compare::Equal);
     cr[1] = Some(if problem_state {
@@ -227,8 +241,9 @@ pub(crate) fn table(
         r0: CALLER_TSRL,
         r11_r12: ReturnPair::SaveRestore,
         cr,
-        lr: Some(if early_lr { HRFID_EARLY_LR } else { HRFID_LR }),
+        lr: Some(if early { HRFID_EARLY_LR } else { HRFID_LR }),
         ctr: ctr.map_or(ReturnCtr::Unknown, ReturnCtr::Value),
+        clears_reservation: !early,
     }
 }
 

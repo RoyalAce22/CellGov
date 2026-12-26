@@ -2718,6 +2718,13 @@ lv1.interrupt.register_step.2	4.93	lv1	0x2ea8ac	disasm	current	none	The region a
 lv1.interrupt.register_step.3	4.93	lv1	0x2e0bfc	disasm	current	none	The register step returns `LV1_WRONG_STATE` (-11), zero-extended, for a PPE whose byte at +192 is not 0.
 lv1.interrupt.register_step.4	4.93	lv1	0x2e0bf0	disasm	current	none	The register step returns `IRQ_STATE_BITMAP_PPE_ID_R3` for a PPE whose state word at +188 is 3 when it runs.
 lv1.interrupt.register_step.5	4.93	lv1	0x2ea820	disasm	current	none	The handler sets the PPE's doubleword at +128 before the register step.
+lv1.interrupt.reservation_loss.1	4.93	lv1	0x1ae4-0x1ae8	disasm	current	none	The external interrupt handler runs a `stwcx.` on its own storage before its `hrfid`, with or without a vector entry.
+lv1.interrupt.reservation_loss.2	4.93	lv1	0x1264-0x1294	disasm	current	none	The function at 0x1240 that the `hrfid` return calls takes a lock with `lwarx` and `stwcx.` for a caller outside hypervisor state.
+lv1.interrupt.reservation_loss.3	none	lv1	none	disasm	current	none	From 2.20 on, the `hrfid` return calls the function at 0x1240, which holds a `stwcx.` at 0x1290.
+lv1.interrupt.reservation_loss.4	none	lv1	none	disasm	current	none	The `hrfid` return of each image of `HRFID_EARLY_LR_FIRMWARE` calls only the external interrupt raise and the decrementer function, and holds no store conditional.
+lv1.interrupt.reservation_loss.5	4.93	lv1	0xc00-0xc58	disasm	current	none	The path of a number past the end of the table to its `rfid` holds no store conditional.
+lv1.interrupt.reservation_loss.6	none	none	none	capture	current	none	On the reference console, a `stwcx.` after a refused problem-state call of a table entry stores in none of 32 trials.
+lv1.interrupt.reservation_loss.7	none	none	none	capture	current	none	On the reference console, a `stwcx.` after a problem-state call past the end of the table stores in each of 32 trials.
 lv1.interrupt.return_s_external_interrupt_raise.1	4.93	lv1	0xfe8	disasm	current	none	Before the test of the shadow, the return loads the LPCR from +504 of the context.
 lv1.interrupt.return_s_external_interrupt_raise.2	4.93	lv1	0x18e0	disasm	current	none	For a nonzero result, the return calls the raise at 0x18E0.
 lv1.interrupt.return_s_external_interrupt_raise.3	4.93	lv1	0x18e0-0x18ec	disasm	current	none	The raise tests `MSR[EE]` in the caller's saved MSR at +1288.

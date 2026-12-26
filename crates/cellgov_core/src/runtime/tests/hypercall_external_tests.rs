@@ -47,6 +47,9 @@ mod time_base;
 #[path = "hypercall_external_clock_tests.rs"]
 mod clock;
 
+#[path = "hypercall_external_reservation_tests.rs"]
+mod reservation;
+
 #[path = "hypercall_external_resume_tests.rs"]
 mod resume;
 

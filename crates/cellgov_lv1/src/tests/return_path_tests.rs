@@ -58,6 +58,7 @@ fn the_past_the_table_return_gives_tsrl_the_number_shifted_left_3_and_the_table_
                 cr: cr0_only(cr0),
                 lr: None,
                 ctr: ReturnCtr::Kept,
+                clears_reservation: false,
             },
             "number {number:#x}"
         );
@@ -105,6 +106,7 @@ fn the_table_return_gives_tsrl_the_save_restore_pair_and_the_vectors_compares() 
             cr: privileged,
             lr: Some(HRFID_LR),
             ctr: ReturnCtr::Unknown,
+            clears_reservation: true,
         }
     );
     let mut problem_state = privileged;

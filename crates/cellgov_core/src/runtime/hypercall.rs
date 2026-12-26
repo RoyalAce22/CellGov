@@ -167,7 +167,10 @@ impl Runtime {
     /// Clears only the old mediated exception. This preserves an earlier
     /// direct exception for delivery at an instruction boundary.
     ///
-    /// Facts: `lv1.interrupt.raise_function.6`, `lv1.interrupt.mediated_external_interrupt_take.2`, `lv1.interrupt.mediated_external_interrupt_take.4`, `lv1.interrupt.mediated_external_interrupt_take.5`.
+    /// The thread loses its reservation, also when the handler raises
+    /// nothing.
+    ///
+    /// Facts: `lv1.interrupt.reservation_loss.1`, `lv1.interrupt.raise_function.6`, `lv1.interrupt.mediated_external_interrupt_take.2`, `lv1.interrupt.mediated_external_interrupt_take.4`, `lv1.interrupt.mediated_external_interrupt_take.5`.
     pub(in crate::runtime) fn interrupt_running_thread(&mut self, interrupt: &ThreadInterrupt) {
         let Some(unit) = self.unit_of_thread(interrupt.thread) else {
             self.lv2_host.log_invariant_break(
@@ -176,6 +179,7 @@ impl Runtime {
             );
             return;
         };
+        self.drop_reservation(unit);
         if let Some(registered) = self.registry.get_mut(unit) {
             // A unit with no supervisor registers holds no exception.
             let _ = registered.clear_mediated_external_exception();
@@ -288,9 +292,11 @@ impl Runtime {
     /// For a mediated interrupt, the hypervisor reads DEC at the unit's
     /// boundary time base for its current clock. It then selects the external
     /// vector or resumes at the interrupted instruction. A refusal
-    /// selects the vector and stops the next step.
+    /// selects the vector and stops the next step. The thread loses its
+    /// reservation in each case. A direct interrupt drops none here: lv1
+    /// ran when it raised the exception.
     ///
-    /// Facts: `lv1.interrupt.mediated_external_interrupt_take.2`.
+    /// Facts: `lv1.interrupt.reservation_loss.1`, `lv1.interrupt.mediated_external_interrupt_take.2`.
     pub(in crate::runtime) fn end_external_interrupt(
         &mut self,
         result: &ExecutionStepResult,
@@ -322,6 +328,7 @@ impl Runtime {
                 .boundary_registers(at, self.time_base)
                 .map(|regs| regs.dec),
         };
+        self.drop_reservation(source);
         let space = self.spaces.space_of(source);
         let storage =
             crate::runtime::spaces::resolve_space_memory(&self.memory, &self.spaces, space);
@@ -351,7 +358,8 @@ impl Runtime {
     }
 
     /// Gives the caller of `request` the r0, r11, r12, LR, CTR and CR
-    /// fields that lv1's return for `answer` leaves.
+    /// fields that lv1's return for `answer` leaves, and drops its
+    /// reservation where that return clears it.
     ///
     /// The return through `hrfid` gives r11 and r12 the SRR0 and SRR1 of
     /// the caller's `sc`. A unit that is not a processor thread gives
@@ -368,6 +376,9 @@ impl Runtime {
     fn apply_return_registers(&mut self, request: &HypercallRequest, answer: &HypercallAnswer) {
         let unit = request.unit;
         let returned = answer.return_registers(request, self.hypervisor.firmware());
+        if returned.clears_reservation {
+            self.drop_reservation(unit);
+        }
         if let Some(lr) = returned.lr {
             self.registry.push_register_write(unit, LR_WRITE, lr);
         }
