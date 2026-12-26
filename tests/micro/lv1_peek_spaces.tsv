@@ -107,6 +107,8 @@ lv1_repository_storage_bus/peek/cech20-cex-493/node.tsv	lv1
 lv1_rtc_state/peek/cech20-cex-493/state.tsv	lv1
 lv1_spe_interrupt_mask_table/peek/cech20-cex-493/code.tsv	lv1
 lv1_spe_interrupt_mask_table/peek/cech20-cex-493/words.tsv	lv1
+lv1_spe_physical_order/peek/cech20-cex-493/code.tsv	lv1
+lv1_spe_physical_order/peek/cech20-cex-493/words.tsv	lv1
 lv1_storage_bus_open/peek/cech20-cex-493/gate.tsv	lv1
 lv1_storage_bus_open/peek/cech20-cex-493/record.tsv	lv1
 lv1_storage_bus_open/peek/cech20-cex-493/slot_used.tsv	lv1

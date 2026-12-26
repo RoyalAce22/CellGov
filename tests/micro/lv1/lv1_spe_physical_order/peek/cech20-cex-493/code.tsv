@@ -1,0 +1,4 @@
+first	last	holds	doublewords	agree	stock
+0x00000000002f8060	0x00000000002f807f	chip_spe_loop_descriptor_read	4	yes	identical
+0x00000000002f80b8	0x00000000002f80c7	chip_spe_loop_store	2	yes	identical
+0x00000000002ff1b8	0x00000000002ff1df	area_translation_real_address	5	yes	identical
