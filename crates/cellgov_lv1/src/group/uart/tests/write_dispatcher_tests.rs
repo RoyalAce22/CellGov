@@ -253,9 +253,9 @@ fn a_complete_request_with_no_reply_gets_the_refusal_for_its_service() {
     let cases = [
         (
             header(0x19000, 0x38),
-            request_bytes(0x19003, 0x19000),
+            request_bytes(0x19005, 0x19000),
             0x19000,
-            0x19003,
+            0x19005,
             reply::SERVICE_REQUEST_PART,
         ),
         (

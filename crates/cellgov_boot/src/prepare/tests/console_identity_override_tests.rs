@@ -133,6 +133,7 @@ fn the_console_identity_override_moves_the_run_identity_and_the_served_bytes_tog
             product_code: OVERRIDE.product_code,
             product_sub_code: OVERRIDE.product_sub_code,
             mac_address: OVERRIDE.mac_address,
+            ..SYNTHETIC_CONSOLE_IDENTITY
         }
     );
 

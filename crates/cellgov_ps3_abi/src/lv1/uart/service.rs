@@ -301,8 +301,7 @@ pub fn game_os_random_dispatcher_request(
         .find(|row| row.firmware == firmware && row.service == service && row.request == request)
 }
 
-/// The bytes of identity data in the reply to a request of
-/// [`GAME_OS_IDENTITY_DISPATCHER_REQUESTS`], at
+/// The bytes of [`GameOsIdentityData::ProductCodes`] in a reply, at
 /// [`DISPATCHER_REPLY_DATA_OFFSET`].
 ///
 /// The 4.93 kernel's unmarshal copies the 8 reply bytes at +40 to its
@@ -336,6 +335,28 @@ pub const IDENTITY_DATA_PRODUCT_CODE_OFFSET: usize = 2;
 ///   [OFW-4.93 lv2_kernel a:0x80000000000a1e7c-0x80000000000a1e94].
 pub const IDENTITY_DATA_PRODUCT_SUB_CODE_OFFSET: usize = 4;
 
+/// The bytes of [`GameOsIdentityData::DeviceId`] in a reply, at
+/// [`DISPATCHER_REPLY_DATA_OFFSET`].
+///
+/// The 4.93 kernel's unmarshal copies the 16 reply bytes at +40 to its
+/// request object
+/// [OFW-4.93 lv2_kernel a:0x8000000000229780-0x8000000000229808]. The lv1
+/// class writes its 16-byte field there [OFW-4.93 lv1 a:0x56D084-0x56D098].
+///
+/// Facts: `topic:lv1.uart.kernel_s_device_id_request`.
+pub const DISPATCHER_DEVICE_ID_BYTES: usize = 16;
+
+/// The data of the console that a reply to a request of
+/// [`GAME_OS_IDENTITY_DISPATCHER_REQUESTS`] holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GameOsIdentityData {
+    /// The product code and the product sub code, in
+    /// [`DISPATCHER_IDENTITY_DATA_BYTES`] bytes.
+    ProductCodes,
+    /// The console's device ID, in [`DISPATCHER_DEVICE_ID_BYTES`] bytes.
+    DeviceId,
+}
+
 /// A request of the GameOS kernel whose reply data an isolated SPU module
 /// of lv1 derives from data of the console, at one firmware.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -352,33 +373,48 @@ pub struct GameOsIdentityDispatcherRequest {
     /// The status word at [`DISPATCHER_REPLY_STATUS_OFFSET`] of a reply in
     /// which lv1 writes the identity data bytes.
     pub status: u32,
+    /// The data at [`DISPATCHER_REPLY_DATA_OFFSET`].
+    pub data: GameOsIdentityData,
 }
 
 /// Each request whose reply data an lv1 image read shows to come from
 /// data of the console.
 ///
-/// At 4.93, the kernel's class for request 0x19004 puts the request id at
-/// +8 and the service id 0x19000 at +16
-/// [OFW-4.93 lv2_kernel a:0x800000000022989c-0x80000000002298ac]. Its
-/// size function gives 0x30 as both counts
-/// [OFW-4.93 lv2_kernel a:0x8000000000229f34].
+/// At 4.93, the kernel's class for each request puts the request id at +8
+/// and the service id 0x19000 at +16. Its size function gives both counts:
+/// - request 0x19003 [OFW-4.93 lv2_kernel a:0x80000000002298ec-0x80000000002298fc],
+///   with 0x38 as both counts [OFW-4.93 lv2_kernel a:0x8000000000229a74];
+/// - request 0x19004 [OFW-4.93 lv2_kernel a:0x800000000022989c-0x80000000002298ac],
+///   with 0x30 as both counts [OFW-4.93 lv2_kernel a:0x8000000000229f34].
 ///
-/// The lv1 handler stores its worker's return value as the status
+/// The lv1 handler of each request stores its worker's return value as
+/// the status [OFW-4.93 lv1 a:0x56D364-0x56D374]
 /// [OFW-4.93 lv1 a:0x56D328-0x56D338]. The worker returns 0 only when it
-/// copies the 8 data bytes.
+/// copies the data bytes.
 ///
 /// An isolated SPU module of lv1 derives the data bytes from data of the
 /// console, so no image read gives them.
 ///
-/// Facts: `topic:lv1.uart.kernel_s_identity_request`.
-pub const GAME_OS_IDENTITY_DISPATCHER_REQUESTS: &[GameOsIdentityDispatcherRequest] =
-    &[GameOsIdentityDispatcherRequest {
+/// Facts: `topic:lv1.uart.kernel_s_device_id_request`,
+/// `topic:lv1.uart.kernel_s_identity_request`.
+pub const GAME_OS_IDENTITY_DISPATCHER_REQUESTS: &[GameOsIdentityDispatcherRequest] = &[
+    GameOsIdentityDispatcherRequest {
+        firmware: "4.93",
+        service: 0x19000,
+        request: 0x19003,
+        bytes: 0x38,
+        status: 0,
+        data: GameOsIdentityData::DeviceId,
+    },
+    GameOsIdentityDispatcherRequest {
         firmware: "4.93",
         service: 0x19000,
         request: 0x19004,
         bytes: 0x30,
         status: 0,
-    }];
+        data: GameOsIdentityData::ProductCodes,
+    },
+];
 
 /// The request `request` of service `service` at the firmware version
 /// `firmware`, or `None` when no image read shows its reply data to come

@@ -4161,6 +4161,20 @@ lv1.uart.interrupt_status.8	4.93	lv1	0x209e5c-0x209ed4	disasm	current	none	The o
 lv1.uart.interrupt_status.9	4.93	lv1	0x2f2128-0x2f2140	disasm	current	none	The status function acts only when the port's slot holds the endpoint.
 lv1.uart.irq_outlet.1	4.93	lv1	0x2f14ac	disasm	current	none	The constructor stores the word in the TOC slot at r2 - 6032 at +136 of the outlet.
 lv1.uart.irq_outlet.2	4.93	lv1	0x3588a8	disasm	current	none	The word in the TOC slot at r2 - 6032 is not the word that a port holds at +136.
+lv1.uart.kernel_s_device_id_request.1	4.93	lv2_kernel	0x80000000002298ec-0x80000000002298fc	disasm	current	none	The constructor of the kernel's class for request 0x19003 stores the request id at +8 and the service id 0x19000 at +16.
+lv1.uart.kernel_s_device_id_request.10	4.93	lv2_kernel	0x8000000000051f34-0x8000000000052040	disasm	current	none	When the exchange of request 0x19003 returns a status other than 0, one kernel function writes 0 in its 16 device ID bytes and goes on.
+lv1.uart.kernel_s_device_id_request.11	4.93	lv2_kernel	0x8000000000051608-0x80000000000516d8	disasm	withdrawn	lv1.uart.kernel_s_device_id_request.13	A kernel function returns 0x80010037 when the 16 device ID bytes are all 0, and 0 otherwise.
+lv1.uart.kernel_s_device_id_request.12	4.93	lv2_kernel	0x80000000000526ac-0x80000000000526c8	disasm	current	none	The kernel gives the 16 device ID bytes and the length 128 to a cipher's key setup function, which takes the key lengths 128, 192 and 256.
+lv1.uart.kernel_s_device_id_request.13	4.93	lv2_kernel	0x80000000000515f0-0x80000000000516d8	disasm	current	none	A kernel function returns 0x80010037 when the doubleword at the address in the TOC slot at r2 - 26832 is 0 or the 16 device ID bytes are all 0, and 0 otherwise.
+lv1.uart.kernel_s_device_id_request.14	4.93	lv2_kernel	0x800000000022b38c-0x800000000022b39c	disasm	current	none	LV2 syscall 867 copies the 16 device ID bytes to the caller for packet id 0x19003.
+lv1.uart.kernel_s_device_id_request.2	4.93	lv2_kernel	0x8000000000229a74	disasm	current	none	The kernel's size function for request 0x19003 gives 0x38 bytes.
+lv1.uart.kernel_s_device_id_request.3	4.93	lv2_kernel	0x8000000000229780-0x8000000000229808	disasm	current	none	The kernel's unmarshal for request 0x19003 copies the 16 reply bytes at +40 to +50 of the request object.
+lv1.uart.kernel_s_device_id_request.4	4.93	lv1	0x56d084-0x56d098	disasm	current	none	The `ss_server2` class for request 0x19003 writes its 16-byte field at +49 to `DISPATCHER_REPLY_DATA_OFFSET` of the reply bytes.
+lv1.uart.kernel_s_device_id_request.5	4.93	lv1	0x56d350-0x56d374	disasm	current	none	The handler of request 0x19003 gives the field to its worker, and stores the worker's return value as the status.
+lv1.uart.kernel_s_device_id_request.6	4.93	lv1	0x56dc60-0x56dc74	disasm	current	none	The worker of request 0x19003 runs function 2 of the isolated SPU module that builds the data of request 0x19002.
+lv1.uart.kernel_s_device_id_request.7	4.93	lv1	0x56d758-0x56d7dc	disasm	current	none	The worker of request 0x19003 returns 0 only when each of its three steps returns 0.
+lv1.uart.kernel_s_device_id_request.8	4.93	lv1	0x56d9d4-0x56da0c	disasm	current	none	The last step of the worker of request 0x19003 returns 0 only when it copies the 16 data bytes.
+lv1.uart.kernel_s_device_id_request.9	4.93	lv1	0x5933f0	disasm	current	none	The log text of the worker of request 0x19003 names it `get_device_id`.
 lv1.uart.kernel_s_first_dispatcher_request.1	4.93	lv2_kernel	0x8000000000016fc8-0x8000000000016fd8	disasm	current	none	The kernel writes each port through one function, which sends hypercall 163 with the port from its port record.
 lv1.uart.kernel_s_first_dispatcher_request.2	4.93	lv2_kernel	0x8000000000212408	disasm	current	none	The dispatcher client's constructor sets the client's request count to 0 and its port to 10.
 lv1.uart.kernel_s_first_dispatcher_request.3	4.93	lv2_kernel	0x80000000002131b0-0x8000000000213208	disasm	current	none	The send function gives the low word of the service id, the request size and the reply size to the header function.

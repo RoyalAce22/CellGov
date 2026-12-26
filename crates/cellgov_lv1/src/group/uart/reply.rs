@@ -94,7 +94,7 @@ fn served_reply(
         return Ok(ServedReply {
             bytes: row.bytes,
             status: row.status,
-            data: identity.dispatcher_data().to_vec(),
+            data: identity.reply_data(row.data),
         });
     }
     let reply = game_os_dispatcher_reply(firmware, service, request)

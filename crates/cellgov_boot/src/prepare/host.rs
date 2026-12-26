@@ -162,6 +162,7 @@ fn bind_console_identity(rt: &mut Runtime, overrides: &cellgov_compare::BootOver
         product_code: identity.product_code,
         product_sub_code: identity.product_sub_code,
         mac_address: identity.mac_address,
+        ..cellgov_lv1::SYNTHETIC_CONSOLE_IDENTITY
     });
 }
 

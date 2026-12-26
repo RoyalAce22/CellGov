@@ -31,6 +31,24 @@ fn the_synthetic_product_code_is_the_device_type_that_cellgov_serves_for_request
 }
 
 #[test]
+fn no_synthetic_value_that_the_kernel_refuses_as_all_0_is_all_0() {
+    for (field, bytes) in [
+        // The kernel function that tests the device ID returns an error
+        // when its bytes are all 0
+        // [OFW-4.93 lv2_kernel a:0x8000000000051608-0x80000000000516d8].
+        ("device_id", &SYNTHETIC_CONSOLE_IDENTITY.device_id[..]),
+        // The kernel's function fails for an r4 of 0
+        // [OFW-4.93 lv2_kernel a:0x80000000000a36c4-0x80000000000a36c8].
+        (
+            "mac_address",
+            &SYNTHETIC_CONSOLE_IDENTITY.mac_address.to_be_bytes()[..],
+        ),
+    ] {
+        assert!(bytes.iter().any(|&byte| byte != 0), "{field}: all 0");
+    }
+}
+
+#[test]
 fn the_synthetic_product_sub_code_is_in_the_range_1_to_12() {
     // The kernel tests the range 1 to 12
     // [OFW-4.93 lv2_kernel a:0x8000000000058a7c-0x8000000000058a88].

@@ -79,6 +79,7 @@ syscall:480	LV2 syscall 480.
 syscall:481	LV2 syscall 481.
 syscall:52	LV2 syscall 52.
 syscall:677	LV2 syscall 677.
+syscall:867	LV2 syscall 867.
 topic:core_os_file_table	CoreOS package file table and kernel ELF layout.
 topic:dev_flash_layout	Retail firmware directory layout and version records.
 topic:differential_testing	Differential testing.
@@ -485,6 +486,7 @@ topic:lv1.uart.dispatcher_manager_s_requests	The dispatcher manager's requests
 topic:lv1.uart.endpoint_and_its_peer	The endpoint and its peer
 topic:lv1.uart.interrupt_status	The interrupt status
 topic:lv1.uart.irq_outlet	The irq outlet
+topic:lv1.uart.kernel_s_device_id_request	The kernel's device ID request
 topic:lv1.uart.kernel_s_first_dispatcher_request	The kernel's first dispatcher request
 topic:lv1.uart.kernel_s_identity_request	The kernel's identity request
 topic:lv1.uart.kernel_s_reads_of_a_service_port	The kernel's reads of a service port

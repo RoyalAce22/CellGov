@@ -10,13 +10,23 @@
 //! [`Hypervisor::set_console_identity`](crate::Hypervisor::set_console_identity).
 
 use cellgov_ps3_abi::lv1::uart::{
-    DISPATCHER_DEVICE_TYPE_OFFSET, DISPATCHER_IDENTITY_DATA_BYTES, DISPATCHER_REPLY_DATA_BYTES,
-    IDENTITY_DATA_PRODUCT_CODE_OFFSET, IDENTITY_DATA_PRODUCT_SUB_CODE_OFFSET,
+    GameOsIdentityData, DISPATCHER_DEVICE_ID_BYTES, DISPATCHER_DEVICE_TYPE_OFFSET,
+    DISPATCHER_IDENTITY_DATA_BYTES, DISPATCHER_REPLY_DATA_BYTES, IDENTITY_DATA_PRODUCT_CODE_OFFSET,
+    IDENTITY_DATA_PRODUCT_SUB_CODE_OFFSET,
 };
 
 /// The fields of a console identity that CellGov serves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConsoleIdentity {
+    /// The device ID: the data bytes of the reply to request 0x19003 of
+    /// service 0x19000.
+    ///
+    /// The 4.93 kernel tests only that the bytes are not all 0
+    /// [OFW-4.93 lv2_kernel a:0x8000000000051608-0x80000000000516d8]. No
+    /// source gives the format of the bytes.
+    ///
+    /// Facts: `topic:lv1.uart.kernel_s_device_id_request`.
+    pub device_id: [u8; DISPATCHER_DEVICE_ID_BYTES],
     /// The product code; see [`IDENTITY_DATA_PRODUCT_CODE_OFFSET`].
     pub product_code: u16,
     /// The product sub code; see [`IDENTITY_DATA_PRODUCT_SUB_CODE_OFFSET`].
@@ -35,6 +45,14 @@ impl Default for ConsoleIdentity {
 }
 
 impl ConsoleIdentity {
+    /// The data bytes of a reply that holds `data`.
+    pub(crate) fn reply_data(&self, data: GameOsIdentityData) -> Vec<u8> {
+        match data {
+            GameOsIdentityData::ProductCodes => self.dispatcher_data().to_vec(),
+            GameOsIdentityData::DeviceId => self.device_id.to_vec(),
+        }
+    }
+
     /// The data bytes of the reply to request 0x19004 of service 0x19000.
     ///
     /// The two codes are big-endian halfwords at their offsets. No source
@@ -69,6 +87,7 @@ impl ConsoleIdentity {
 /// The synthetic console identity that CellGov serves.
 ///
 /// Each value is a CellGov choice:
+/// - The device ID is an ASCII text that names CellGov.
 /// - The product code is 0x84, the last data byte of the device type that
 ///   CellGov serves for request 0x19002. So the two replies agree.
 /// - The product sub code is 8, a value in the range 1 to 12 that the
@@ -77,6 +96,7 @@ impl ConsoleIdentity {
 ///   address. The IEEE gives no such address to a manufacturer, so no
 ///   console ships with it.
 pub const SYNTHETIC_CONSOLE_IDENTITY: ConsoleIdentity = ConsoleIdentity {
+    device_id: *b"CellGov deviceID",
     product_code: 0x84,
     product_sub_code: 8,
     mac_address: 0x0200_0000_0001,

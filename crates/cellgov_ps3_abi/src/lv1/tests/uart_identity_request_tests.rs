@@ -1,26 +1,36 @@
 use super::*;
 
 #[test]
-fn request_0x19004_of_service_0x19000_has_identity_reply_data_at_4_93_with_0x30_bytes() {
-    let row = game_os_identity_dispatcher_request("4.93", 0x19000, 0x19004)
-        .expect("an image read shows identity reply data");
-    assert_eq!(
-        *row,
-        GameOsIdentityDispatcherRequest {
-            firmware: "4.93",
-            service: 0x19000,
-            request: 0x19004,
-            bytes: 0x30,
-            status: 0,
-        }
-    );
+fn requests_0x19003_and_0x19004_of_service_0x19000_have_identity_reply_data_at_4_93() {
+    // The size function of each class gives both counts
+    // [OFW-4.93 lv2_kernel a:0x8000000000229a74]
+    // [OFW-4.93 lv2_kernel a:0x8000000000229f34].
+    for (request, bytes, data) in [
+        (0x19003, 0x38, GameOsIdentityData::DeviceId),
+        (0x19004, 0x30, GameOsIdentityData::ProductCodes),
+    ] {
+        assert_eq!(
+            game_os_identity_dispatcher_request("4.93", 0x19000, request),
+            Some(&GameOsIdentityDispatcherRequest {
+                firmware: "4.93",
+                service: 0x19000,
+                request,
+                bytes,
+                status: 0,
+                data,
+            }),
+            "{request:#x}"
+        );
+    }
 }
 
 #[test]
 fn no_other_firmware_service_or_request_has_identity_reply_data() {
-    assert_eq!(GAME_OS_IDENTITY_DISPATCHER_REQUESTS.len(), 1);
+    assert_eq!(GAME_OS_IDENTITY_DISPATCHER_REQUESTS.len(), 2);
     for (firmware, service, request) in [
+        ("4.92", 0x19000, 0x19003),
         ("4.92", 0x19000, 0x19004),
+        ("4.93", 0x5000, 0x19003),
         ("4.93", 0x5000, 0x19004),
         ("4.93", 0x19000, 0x19002),
         ("4.93", 0x19000, 0x19005),
@@ -35,9 +45,17 @@ fn no_other_firmware_service_or_request_has_identity_reply_data() {
 
 #[test]
 fn the_identity_data_end_at_the_last_byte_of_the_reply() {
-    let row = &GAME_OS_IDENTITY_DISPATCHER_REQUESTS[0];
-    assert_eq!(
-        DISPATCHER_REPLY_DATA_OFFSET + DISPATCHER_IDENTITY_DATA_BYTES,
-        row.bytes as usize
-    );
+    assert_eq!(GAME_OS_IDENTITY_DISPATCHER_REQUESTS.len(), 2);
+    for row in GAME_OS_IDENTITY_DISPATCHER_REQUESTS {
+        let data_bytes = match row.data {
+            GameOsIdentityData::ProductCodes => DISPATCHER_IDENTITY_DATA_BYTES,
+            GameOsIdentityData::DeviceId => DISPATCHER_DEVICE_ID_BYTES,
+        };
+        assert_eq!(
+            DISPATCHER_REPLY_DATA_OFFSET + data_bytes,
+            row.bytes as usize,
+            "{:#x}",
+            row.request
+        );
+    }
 }
