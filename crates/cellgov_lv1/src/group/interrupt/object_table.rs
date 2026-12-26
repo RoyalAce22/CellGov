@@ -109,9 +109,7 @@ impl ObjectTable<'_> {
     /// - no port, irq outlet, logical SPE or address space of the
     ///   hypervisor holds it;
     /// - it is the boot vas id, or it is at or above the id of the
-    ///   kernel's first port call;
-    /// - the source does not name it as held by an object that CellGov
-    ///   does not construct.
+    ///   kernel's first port call.
     ///
     /// The ids below the first port call's id other than the boot vas id
     /// are held by objects that CellGov does not construct. A released id
@@ -147,9 +145,6 @@ pub(crate) struct HeldIdLayout {
     pub first_object_id: u64,
     /// The vas id of the kernel's boot address space.
     pub boot_vas_id: u64,
-    /// The ids that objects hold on the console, where no source names
-    /// the object.
-    pub unnamed_held_ids: &'static [u64],
 }
 
 impl HeldIdLayout {
@@ -162,29 +157,41 @@ impl HeldIdLayout {
         Some(Self {
             first_object_id: source.first_object_id,
             boot_vas_id: game_os_boot_vas_id(firmware)?,
-            unnamed_held_ids: source.unnamed_held_ids,
         })
     }
 
     /// Whether an object that CellGov does not construct holds the id `id`.
     ///
     /// Each id below the first port call's id holds such an object, except
-    /// the boot vas id. Each unnamed held id also holds one.
-    fn unnamed_held(&self, id: u64) -> bool {
-        (id < self.first_object_id && id != self.boot_vas_id) || self.unnamed_held_ids.contains(&id)
+    /// the boot vas id.
+    pub(crate) fn unnamed_held(&self, id: u64) -> bool {
+        id < self.first_object_id && id != self.boot_vas_id
     }
 }
+
+/// The ids of the two irq outlets that the 4.93 kernel's `gpu_open` makes
+/// in the boot.
+///
+/// The console capture reads only the first id. The second is the next
+/// free id, and the outlet after it got id 28.
+///
+/// Facts: `topic:lv1.interrupt.port_id`, `lv1.gpu.open_outlets.1`,
+/// `lv1.gpu.open_outlets.2`, `lv1.gpu.open_outlets.3`,
+/// `lv1.gpu.device_table.device_1`.
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) const BOOT_GPU_OUTLETS: [u64; 2] = [26, 27];
 
 #[cfg(any(test, feature = "test-support"))]
 impl crate::Hypervisor {
     /// Holds each object below `id` that the 4.93 kernel's boot address
-    /// space call, port calls, logical SPE call and virtual UART call
-    /// construct, with none of the checks of those calls.
+    /// space call, port calls, logical SPE call, virtual UART call and GPU
+    /// open construct, with none of the checks of those calls.
     ///
     /// A test uses it to make a call out of the boot's order take its
     /// captured id. It holds no outlet of hypercall 120. The region
-    /// counter keeps its value, the address space is not selected, and
-    /// the virtual UART gets no interrupt configuration.
+    /// counter keeps its value, the address space is not selected, the
+    /// virtual UART gets no interrupt configuration, and the GPU is not
+    /// open.
     pub fn hold_boot_objects_below(&mut self, id: u64) {
         use cellgov_ps3_abi::lv1::event_port::game_os_port_calls;
         use cellgov_ps3_abi::lv1::spe::GAME_OS_SPE_CALLS;
@@ -204,7 +211,8 @@ impl crate::Hypervisor {
         }
         let spe = GAME_OS_SPE_CALLS[0].calls[0];
         let uart = GAME_OS_VIRTUAL_UART_IRQ_CALLS[0].outlet;
-        for outlet in spe.outlets.into_iter().chain([uart]).filter(|&o| o < id) {
+        let outlets = spe.outlets.into_iter().chain([uart]);
+        for outlet in outlets.chain(BOOT_GPU_OUTLETS).filter(|&o| o < id) {
             let change = InterruptChange::OutletConstructed(EventReceivePort::new(outlet));
             self.apply_change_unchecked(change.into());
         }

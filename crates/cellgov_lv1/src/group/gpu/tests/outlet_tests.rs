@@ -1,9 +1,15 @@
 use super::super::storage::tests::{Machine, FIRST_CONTEXT};
 use super::*;
 use crate::answer::{HypercallDisposition, HypercallRefusal};
+use crate::group::interrupt::object_table::BOOT_GPU_OUTLETS;
 use crate::{IrqStateBitmapKey, IrqStateBitmapRegistration, StatusShadowWrite};
-use cellgov_ps3_abi::lv1::call::{GPU_CONTEXT_ALLOCATE, GPU_CONTEXT_FREE, GPU_OPEN};
+use cellgov_event::UnitId;
+use cellgov_ps3_abi::lv1::call::{
+    CONSTRUCT_IO_IRQ_OUTLET, GPU_CONTEXT_ALLOCATE, GPU_CONTEXT_FREE, GPU_OPEN,
+};
 use cellgov_ps3_abi::lv1::gpu::GPU_DEVICE_CAPTURE;
+use cellgov_ps3_abi::lv1::io_irq_outlet::{GAME_OS_IO_IRQ_OUTLETS, PORT_SETUP_SC};
+use cellgov_time::GuestTicks;
 
 /// The real address of the region of device 1
 /// [OFW-4.93 lv1 a:0x35BB60-0x35BB7F].
@@ -28,9 +34,7 @@ fn the_open_at_its_place_in_the_boot_gets_the_console_s_outlets() {
     let mut machine = Machine::at_gpu_open();
     assert_eq!(machine.call(GPU_OPEN, &[]), 0);
     let first = captured_outlet();
-    // `io_irq_outlet::GAME_OS_IO_IRQ_OUTLETS` lists 26 and 27 as held with
-    // no known object.
-    assert_eq!(first, 26);
+    assert_eq!([first, first + 1], BOOT_GPU_OUTLETS);
     let interrupt = machine.hv.groups().interrupt();
     for id in [first, first + 1] {
         let outlet = interrupt.ports().outlet(id);
@@ -40,6 +44,56 @@ fn the_open_at_its_place_in_the_boot_gets_the_console_s_outlets() {
     assert_eq!(gpu.open_outlets(), Some([first, first + 1]));
     // [OFW-4.93 lv1 a:0x21F5D8-0x21F648] stores the ids and the version.
     assert_eq!(machine.words(DEVICE_1, 5), [0, 26, 0, 27, 529]);
+}
+
+/// The kernel's call of `construct_io_irq_outlet` for the interrupt id
+/// `interrupt`.
+fn io_irq_call(interrupt: u64) -> HypercallRequest {
+    let mut inputs = [0; 8];
+    inputs[0] = interrupt;
+    HypercallRequest {
+        unit: UnitId::new(1),
+        number: CONSTRUCT_IO_IRQ_OUTLET,
+        inputs,
+        pc: PORT_SETUP_SC,
+        lr: 0,
+        thread: Some(1),
+        problem_state: false,
+        tick: GuestTicks::new(50_006),
+        time_base: 0,
+    }
+}
+
+/// - [OFW-4.93 lv1 a:0x2CA3DC-0x2CA42C] gives a new object the lowest free id.
+#[test]
+fn an_io_irq_call_before_the_open_is_refused_and_the_calls_after_it_get_the_captured_ids() {
+    let calls = GAME_OS_IO_IRQ_OUTLETS[0].outlets;
+    assert_eq!(calls.len(), 4);
+    let mut machine = Machine::at_gpu_open();
+    let refused = machine.hv.dispatch(&io_irq_call(calls[0].interrupt));
+    let HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput { what, .. }) = refused
+    else {
+        panic!("not refused: {refused:?}");
+    };
+    assert_eq!(
+        what,
+        "an io irq outlet call while a lower object id is free, so lv1 would give it that id"
+    );
+
+    let mut machine = Machine::at_gpu_open();
+    assert_eq!(machine.call(GPU_OPEN, &[]), 0);
+    for call in calls {
+        let answered = machine.hv.dispatch(&io_irq_call(call.interrupt));
+        let HypercallDisposition::Answered(answer) = answered else {
+            panic!("interrupt {}: {answered:?}", call.interrupt);
+        };
+        assert_eq!(
+            (answer.r3, answer.outputs()),
+            (0, Some([call.id, 0, 0, 0, 0, 0, 0])),
+            "interrupt {}",
+            call.interrupt
+        );
+    }
 }
 
 /// - [OFW-4.93 lv1 a:0x2CA3DC-0x2CA42C] gives a new object the lowest free id.

@@ -49,8 +49,7 @@ fn lowest_free<const N: usize>(input: &HandlerInput<'_>) -> Result<[u64; N], Unm
         spes: input.groups.spe().spes(),
         spaces: input.groups.memory().spaces(),
     };
-    let held_before_boot = |id| id < layout.first_object_id && id != layout.boot_vas_id;
-    let mut free = (0..).filter(|&id| !held_before_boot(id) && !table.holds(id));
+    let mut free = (0..).filter(|&id| !layout.unnamed_held(id) && !table.holds(id));
     let mut ids = [0; N];
     for (slot, id) in ids.iter_mut().zip(&mut free) {
         if table.ports.released().range(..=id).next().is_some() {

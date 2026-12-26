@@ -2,6 +2,7 @@ use std::sync::OnceLock;
 
 use super::*;
 use crate::group::interrupt::event_port::EventReceivePortState;
+use crate::group::interrupt::object_table::BOOT_GPU_OUTLETS;
 use crate::group::memory::address_space::{
     kernel_boot_space, AddressSpaceChange, AddressSpaceState,
 };
@@ -63,8 +64,8 @@ fn rows_4_93() -> Vec<(u64, u64)> {
         .collect()
 }
 
-/// The 4.93 kernel's ports, its boot SPE's outlets and the virtual UART's
-/// outlet, from the console captures of their ids.
+/// The 4.93 kernel's ports, its boot SPE's outlets, the virtual UART's
+/// outlet and the GPU open's outlets, with their boot ids.
 pub(super) fn boot_ports() -> EventReceivePortState {
     let mut ports = EventReceivePortState::default();
     for call in game_os_port_calls("4.93").expect("the 4.93 port calls") {
@@ -72,7 +73,7 @@ pub(super) fn boot_ports() -> EventReceivePortState {
     }
     let outlets = GAME_OS_SPE_CALLS[0].calls[0].outlets;
     let uart = GAME_OS_VIRTUAL_UART_IRQ_CALLS[0].outlet;
-    for id in outlets.into_iter().chain([uart]) {
+    for id in outlets.into_iter().chain([uart]).chain(BOOT_GPU_OUTLETS) {
         ports.construct_outlet(EventReceivePort::new(id));
     }
     ports

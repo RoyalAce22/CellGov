@@ -199,10 +199,6 @@ pub struct GameOsIoIrqOutlets {
     /// kernel's boot address space holds one of them; see
     /// [`GAME_OS_BOOT_VAS_ID`](super::address_space::GAME_OS_BOOT_VAS_ID).
     pub first_object_id: u64,
-    /// The ids below the first call's outlet id that objects hold on the
-    /// console, where no source names the object. CellGov does not
-    /// construct these objects, so it takes each id as held at every call.
-    pub unnamed_held_ids: &'static [u64],
 }
 
 const fn outlet(interrupt: u64, id: u64) -> GameOsIoIrqOutlet {
@@ -234,10 +230,13 @@ const fn outlet(interrupt: u64, id: u64) -> GameOsIoIrqOutlet {
 ///   kernel's boot address space holds id 2;
 /// - the ids of the kernel's ports, its logical SPE, the SPE's outlets
 ///   and the virtual UART's outlet, which the hypervisor holds;
-/// - ids 26 and 27. The outlet of the first call is 28, so objects held
-///   both ids, but no capture or image read names them.
+/// - ids 26 and 27, which the two irq outlets of the GPU open hold. The
+///   first call got id 28, above both, so the console's kernel opened the
+///   GPU before that call.
 ///
-/// Facts: `topic:lv1.interrupt.port_id`, `topic:lv1.interrupt.outlet_constructor`.
+/// Facts: `topic:lv1.interrupt.port_id`, `topic:lv1.interrupt.outlet_constructor`,
+/// `lv1.gpu.open_outlets.1`, `lv1.gpu.open_outlets.2`, `lv1.gpu.open_outlets.3`,
+/// `lv1.gpu.device_table.device_1`.
 pub const GAME_OS_IO_IRQ_OUTLETS: &[GameOsIoIrqOutlets] = &[GameOsIoIrqOutlets {
     firmware: "4.93",
     outlets: &[
@@ -247,7 +246,6 @@ pub const GAME_OS_IO_IRQ_OUTLETS: &[GameOsIoIrqOutlets] = &[GameOsIoIrqOutlets {
         outlet(47, 31),
     ],
     first_object_id: 3,
-    unnamed_held_ids: &[26, 27],
 }];
 
 /// The outlet id that lv1 gave the GameOS kernel's call at the `sc`

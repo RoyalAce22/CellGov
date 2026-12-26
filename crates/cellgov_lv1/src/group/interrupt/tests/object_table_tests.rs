@@ -60,15 +60,6 @@ fn each_free_id_from_3_below_the_captured_id_is_a_lower_free_refusal() {
 }
 
 #[test]
-fn ids_below_the_first_port_id_other_than_the_boot_vas_id_and_the_unnamed_ids_count_as_held() {
-    let boot = boot_objects_below(26);
-    assert!(!boot.table().holds(26) && !boot.table().holds(27));
-    assert_eq!(boot.table().check_captured("4.93", 28), Ok(()));
-    let boot_space = boot_objects_below(3);
-    assert_eq!(boot_space.table().check_captured("4.93", 3), Ok(()));
-}
-
-#[test]
 fn an_id_that_a_port_an_outlet_or_a_logical_spe_holds_is_a_held_refusal() {
     let mut port = BootObjects::default();
     port.ports.construct(EventReceivePort::new(3));
@@ -99,8 +90,9 @@ fn the_boot_state_holds_an_object_only_when_its_id_is_below_the_bound() {
         .into_iter()
         .chain(spe.outlets)
         .chain([uart])
+        .chain(BOOT_GPU_OUTLETS)
         .collect();
-    assert_eq!(ids.len(), 5);
+    assert_eq!(ids.len(), 7);
     for id in ids {
         assert!(
             !boot_objects_below(id).table().holds(id),

@@ -86,13 +86,12 @@ fn a_4_93_construction_whose_boot_vas_id_is_not_lv1s_answer_is_refused_and_keeps
     }
 }
 
-/// A held-id layout with the boot vas id `BOOT_VAS_ID`, the first port
-/// call's id `first_object_id` and no unnamed held id.
+/// A held-id layout with the boot vas id `BOOT_VAS_ID` and the first port
+/// call's id `first_object_id`.
 fn layout(first_object_id: u64) -> Option<HeldIdLayout> {
     Some(HeldIdLayout {
         first_object_id,
         boot_vas_id: BOOT_VAS_ID,
-        unnamed_held_ids: &[],
     })
 }
 
