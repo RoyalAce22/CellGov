@@ -514,12 +514,15 @@ impl<'t> CheckedRow<'t> {
 ///
 /// # Errors
 ///
-/// Whatever [`parse`] refuses in the rendered text.
+/// - A cell variant of [`ArchiveError`] if a cell holds a tab or a line feed.
+/// - Whatever [`parse`] refuses in the rendered text.
 pub fn render(spec: &'static TableSpec, rows: &[Vec<String>]) -> Result<String, ArchiveError> {
     let header: Vec<&str> = spec.columns.iter().map(|c| c.name).collect();
     let mut out = header.join("\t");
     out.push('\n');
-    for row in rows {
+    for (index, row) in rows.iter().enumerate() {
+        // A separator inside a cell could otherwise read back as a valid second row.
+        check_row(spec, index + 2, row)?;
         out.push_str(&row.join("\t"));
         out.push('\n');
     }

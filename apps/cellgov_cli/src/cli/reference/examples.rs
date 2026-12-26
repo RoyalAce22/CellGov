@@ -287,6 +287,32 @@ pub(crate) const EXAMPLES: &[Examples] = &[
         lines: &["cellgov dev ref facts find 0x2c47a4", "cellgov dev ref facts find 0x2c47ac-0x2c47bc"],
     },
     Examples {
+        path: "dev ref facts add",
+        lines: &[
+            "cellgov dev ref facts add lv1.area.call.check_order --text-file text.txt --evidence disasm --fw 4.93 --image lv1 --address 0x2ea35c --cite-file sources.txt --tag image:lv1",
+            "cellgov dev ref facts add hw.area.unread_value --text-file text.txt --evidence capture --stated",
+        ],
+    },
+    Examples {
+        path: "dev ref facts edit",
+        lines: &[
+            "cellgov dev ref facts edit lv1.area.call.check_order --text-file text.txt",
+            "cellgov dev ref facts edit lv1.area.call.check_order --cite-file sources.txt --remove-tag unit:ppu",
+        ],
+    },
+    Examples {
+        path: "dev ref facts withdraw",
+        lines: &["cellgov dev ref facts withdraw lv1.area.call.check_order --replaced-by lv1.area.call.check_order_2"],
+    },
+    Examples {
+        path: "dev ref facts tag add",
+        lines: &["cellgov dev ref facts tag add topic:lv1.area --description-file description.txt"],
+    },
+    Examples {
+        path: "dev ref facts check",
+        lines: &["cellgov dev ref facts check"],
+    },
+    Examples {
         path: "dev ref sql",
         lines: &["cellgov dev ref sql SELECT fw FROM firmware ORDER BY fw"],
     },

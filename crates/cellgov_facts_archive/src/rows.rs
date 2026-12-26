@@ -44,7 +44,7 @@ pub enum FactsError {
         tag: String,
     },
     /// The address cell fails the format check in [`Address::parse`].
-    #[error("fact.tsv line {line}: {address:?} is not an address, a range or none")]
+    #[error("fact.tsv line {line}: {address:?} is not a lowercase hex address, a range or none")]
     BadAddress {
         /// The 1-based line.
         line: usize,
@@ -384,6 +384,24 @@ fn is_whole_citation(citation: &str) -> bool {
     }
 }
 
+/// Checks that `replacement` can replace the withdrawn fact `id`.
+pub(super) fn check_replacement(
+    id: &str,
+    replacement: &str,
+    replacement_withdrawn: bool,
+) -> Result<(), FactsError> {
+    if id == replacement {
+        return Err(FactsError::SelfReplaced { id: id.to_string() });
+    }
+    if replacement_withdrawn {
+        return Err(FactsError::ReplacementWithdrawn {
+            id: id.to_string(),
+            replacement: replacement.to_string(),
+        });
+    }
+    Ok(())
+}
+
 fn check_statuses(facts: &[FactRow], citations: &[CitationRow]) -> Result<(), FactsError> {
     let cited: BTreeSet<&str> = citations.iter().map(|row| row.fact_id.as_str()).collect();
     let withdrawn: BTreeSet<&str> = facts
@@ -395,14 +413,8 @@ fn check_statuses(facts: &[FactRow], citations: &[CitationRow]) -> Result<(), Fa
         let id = || fact.id.clone();
         match (fact.status, &fact.replaced_by) {
             (Status::Withdrawn, None) => return Err(FactsError::WithdrawnUnreplaced { id: id() }),
-            (Status::Withdrawn, Some(by)) if *by == fact.id => {
-                return Err(FactsError::SelfReplaced { id: id() })
-            }
-            (Status::Withdrawn, Some(by)) if withdrawn.contains(by.as_str()) => {
-                return Err(FactsError::ReplacementWithdrawn {
-                    id: id(),
-                    replacement: by.clone(),
-                })
+            (Status::Withdrawn, Some(by)) => {
+                check_replacement(&fact.id, by, withdrawn.contains(by.as_str()))?;
             }
             (Status::Current | Status::Stated, Some(_)) => {
                 return Err(FactsError::ReplacedButLive {

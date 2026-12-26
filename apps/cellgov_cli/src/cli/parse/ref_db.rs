@@ -1,5 +1,6 @@
 //! Arguments for the shared reference database.
 
+use super::ref_facts::FactTableCommand;
 use super::value;
 use crate::cli::args::CliArgError;
 
@@ -14,7 +15,7 @@ pub(crate) enum RefCommand {
     /// Inspect LV2 syscall slots and firmware releases.
     #[command(subcommand)]
     Lv2(Lv2),
-    /// Look up facts and their sources.
+    /// Look up, add and change facts and their sources.
     #[command(subcommand)]
     Facts(FactCommand),
     /// Run one read-only SQL statement. Quote the query to preserve spaces and shell punctuation.
@@ -100,6 +101,14 @@ pub(crate) enum Lv2 {
 
 #[derive(Debug, clap::Subcommand)]
 pub(crate) enum FactCommand {
+    #[command(flatten)]
+    Query(FactQuery),
+    #[command(flatten)]
+    Table(FactTableCommand),
+}
+
+#[derive(Debug, clap::Subcommand)]
+pub(crate) enum FactQuery {
     /// List facts that match all supplied filters.
     #[command(after_help = REF_EXIT_CODES)]
     List {

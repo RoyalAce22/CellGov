@@ -24,6 +24,7 @@ mod fuzz_progress_purity;
 mod gen_manifest_refusals;
 mod readme_drift;
 mod ref_db_tests;
+mod ref_facts_tests;
 mod registry_structure;
 mod run_game_preflight;
 mod scheme_mismatch_exit;

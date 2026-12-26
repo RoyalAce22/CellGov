@@ -1,13 +1,13 @@
 //! Checks the committed facts archive and regenerates its derived files on request.
 //! Run the command in [`cellgov_facts_archive::REGENERATE`] to regenerate those files.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use cellgov_archive::{OwnerClass, FIRMWARE};
+use cellgov_archive::{OwnerClass, Table, TableSpec, FIRMWARE};
 use cellgov_facts_archive::{
-    self as archive, FactTables, TableTexts, TagKind, EVIDENCE, FACT, FACT_CITATION, FACT_TAG,
-    GATE, REGENERATE, ROW_GATE, SCHEMA_VERSION, STATUSES, TAG, TAG_KINDS,
+    self as archive, ArchiveNames, FactTables, TableTexts, TagKind, EVIDENCE, FACT, FACT_CITATION,
+    FACT_TAG, GATE, REGENERATE, ROW_GATE, SCHEMA_VERSION, STATUSES, TAG, TAG_KINDS,
 };
 use cellgov_lv1_archive::HYPERCALL;
 use cellgov_lv2_archive::PRESENCE;
@@ -33,47 +33,34 @@ fn read(path: &Path) -> String {
     })
 }
 
+fn archive_table(archive: &str, spec: &'static TableSpec) -> Table {
+    let text = read(&reference_dir(archive).join(spec.file()));
+    cellgov_archive::parse(spec, &text).unwrap_or_else(|e| panic!("{e}"))
+}
+
 fn committed_tables() -> FactTables {
+    let names = ArchiveNames::from_tables(
+        &archive_table("lv1", &HYPERCALL),
+        &archive_table("lv2", &PRESENCE),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
     let dir = archive_dir();
     let firmware = read(&reference_dir("lv2").join(FIRMWARE.file()));
     let tag = read(&dir.join(TAG.file()));
     let fact = read(&dir.join(FACT.file()));
     let fact_citation = read(&dir.join(FACT_CITATION.file()));
     let fact_tag = read(&dir.join(FACT_TAG.file()));
-    archive::read_tables(&TableTexts {
-        firmware: &firmware,
-        tag: &tag,
-        fact: &fact,
-        fact_citation: &fact_citation,
-        fact_tag: &fact_tag,
-    })
+    archive::check_tables(
+        &TableTexts {
+            firmware: &firmware,
+            tag: &tag,
+            fact: &fact,
+            fact_citation: &fact_citation,
+            fact_tag: &fact_tag,
+        },
+        &names,
+    )
     .unwrap_or_else(|e| panic!("{e}"))
-}
-
-fn hypercall_names() -> BTreeSet<String> {
-    let text = read(&reference_dir("lv1").join(HYPERCALL.file()));
-    let table = cellgov_archive::parse(&HYPERCALL, &text).unwrap_or_else(|e| panic!("{e}"));
-    let name = HYPERCALL
-        .columns
-        .iter()
-        .position(|column| column.name == "name")
-        .expect("hypercall.tsv has a name column");
-    table
-        .rows
-        .iter()
-        .map(|row| row[name].clone())
-        .filter(|cell| cell != cellgov_archive::NONE)
-        .collect()
-}
-
-fn syscall_numbers() -> BTreeSet<u64> {
-    let text = read(&reference_dir("lv2").join(PRESENCE.file()));
-    let table = cellgov_archive::parse(&PRESENCE, &text).unwrap_or_else(|e| panic!("{e}"));
-    table
-        .rows
-        .iter()
-        .map(|row| row[0].parse().expect("presence.ordinal is an integer"))
-        .collect()
 }
 
 fn fill(template: &str, subs: &[(&str, String)]) -> String {
@@ -110,7 +97,7 @@ fn readme() -> String {
         .map(|row| {
             let regenerate = match row.regenerate {
                 Some(command) => format!("`{command}`"),
-                None => "written by hand".to_string(),
+                None => "`cellgov dev ref facts add`, `edit`, `withdraw`, `tag add`".to_string(),
             };
             format!(
                 "| `{}` | {} | {} | `{}` |",
@@ -286,6 +273,4 @@ fn committed_tables_keep_the_row_rules() {
         .filter(|row| matches!(row.tag.kind, TagKind::Hypercall | TagKind::Syscall))
         .count();
     assert!(archive_tags > 0, "tag.tsv holds no hcall: or syscall: tag");
-    archive::check_archive_tags(&tables.tags, &hypercall_names(), &syscall_numbers())
-        .unwrap_or_else(|e| panic!("{e}"));
 }

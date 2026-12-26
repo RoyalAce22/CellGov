@@ -350,20 +350,39 @@ fn render_writes_what_parse_reads_and_refuses_what_it_refuses() {
     assert_eq!(text, with_rows("1\ta\tX\t5\n2\tb\tnone\tnone\n"));
     assert_eq!(parse(&T, &text).map(|t| t.rows), Ok(rows));
 
-    let bad = vec![vec![
-        "1".to_string(),
-        "a".to_string(),
-        String::new(),
-        "5".to_string(),
-    ]];
-    assert_eq!(
-        render(&T, &bad),
-        Err(ArchiveError::EmptyCell {
-            table: "t",
-            line: 2,
-            column: "arm",
-        })
-    );
+    let refusals = [
+        (
+            &["1", "a", "", "5"][..],
+            ArchiveError::EmptyCell {
+                table: "t",
+                line: 2,
+                column: "arm",
+            },
+        ),
+        (
+            &["1", "a", "X\t5"],
+            ArchiveError::CellCount {
+                table: "t",
+                line: 2,
+                expected: 4,
+                found: 3,
+            },
+        ),
+        (
+            &["1", "a", "X", "5\n2\tb\tnone\tnone"],
+            ArchiveError::BadCell {
+                table: "t",
+                line: 2,
+                column: "list",
+                cell: "5\n2\tb\tnone\tnone".to_string(),
+                expected: ColumnKind::IntegerList.describe(),
+            },
+        ),
+    ];
+    for (cells, expected) in refusals {
+        let bad = vec![cells.iter().map(|c| (*c).to_string()).collect()];
+        assert_eq!(render(&T, &bad), Err(expected), "{cells:?}");
+    }
 }
 
 #[test]

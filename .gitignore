@@ -82,6 +82,8 @@ docs/reference/lv1/*.db-wal
 docs/reference/lv1/*.db-shm
 # The same for the facts archive's docs/reference/facts/sql/build.sql.
 docs/reference/facts/*.db*
+# The lock that `cellgov dev ref facts` holds while it changes the tables.
+docs/reference/facts.lock
 # The shared reference database and its SQLite side files.
 docs/reference/ref.db
 docs/reference/ref.db-journal

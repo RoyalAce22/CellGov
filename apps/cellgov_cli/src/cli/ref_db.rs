@@ -9,15 +9,23 @@ use serde_json::Value;
 
 use super::exit::{CommandError, CommandExitCode};
 use super::exit_codes;
-use super::parse::ref_db::{FactCommand, Lv1, Lv2, RefCommand};
+use super::parse::ref_db::{FactCommand, FactQuery, Lv1, Lv2, RefCommand};
 use super::parse::OutputFormat;
+use super::ref_facts;
 
 pub(crate) fn run(
     command: &RefCommand,
     format: OutputFormat,
 ) -> Result<CommandExitCode, CommandError> {
-    let db = RefDb::open(Path::new("docs/reference"))?;
-    let result = query(&db, command)?;
+    let reference = Path::new("docs/reference");
+    let result = match command {
+        // A build of the database fails on tables that break a rule, so `check` reads the text.
+        RefCommand::Facts(FactCommand::Table(command)) => ref_facts::run(reference, command)?,
+        RefCommand::Facts(FactCommand::Query(args)) => facts(&RefDb::open(reference)?, args)?,
+        RefCommand::Lv1(args) => lv1(&RefDb::open(reference)?, args)?,
+        RefCommand::Lv2(args) => lv2(&RefDb::open(reference)?, args)?,
+        RefCommand::Sql { query } => RefDb::open(reference)?.sql(&query.join(" "))?,
+    };
     let mut out = io::BufWriter::new(io::stdout().lock());
     match render(&mut out, &result, format).and_then(|()| out.flush()) {
         Ok(()) => Ok(CommandExitCode::SUCCESS),
@@ -25,15 +33,6 @@ pub(crate) fn run(
             Ok(CommandExitCode::new(exit_codes::BROKEN_PIPE))
         }
         Err(e) => Err(CommandError::ReferenceStdout(e)),
-    }
-}
-
-fn query(db: &RefDb, command: &RefCommand) -> Result<QueryResult, RefDbError> {
-    match command {
-        RefCommand::Lv1(args) => lv1(db, args),
-        RefCommand::Lv2(args) => lv2(db, args),
-        RefCommand::Facts(args) => facts(db, args),
-        RefCommand::Sql { query } => db.sql(&query.join(" ")),
     }
 }
 
@@ -66,16 +65,16 @@ fn lv2(db: &RefDb, args: &Lv2) -> Result<QueryResult, RefDbError> {
     }
 }
 
-fn facts(db: &RefDb, args: &FactCommand) -> Result<QueryResult, RefDbError> {
+fn facts(db: &RefDb, args: &FactQuery) -> Result<QueryResult, RefDbError> {
     match args {
-        FactCommand::List {
+        FactQuery::List {
             tag,
             image,
             fw,
             all,
         } => db.facts(tag.as_deref(), image.as_deref(), fw.as_deref(), *all),
-        FactCommand::Show { id, all } => db.fact(id, *all),
-        FactCommand::Find {
+        FactQuery::Show { id, all } => db.fact(id, *all),
+        FactQuery::Find {
             address: (lo, hi),
             all,
         } => db.find_facts(*lo, *hi, *all),

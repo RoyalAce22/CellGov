@@ -8,6 +8,7 @@ mod fuzz;
 mod globals;
 mod ps3;
 pub(crate) mod ref_db;
+pub(crate) mod ref_facts;
 mod store;
 mod tree;
 mod value;

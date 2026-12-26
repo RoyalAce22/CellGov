@@ -40,6 +40,9 @@ pub(crate) enum CommandError {
     #[error("dev ref: {0}")]
     Reference(#[from] cellgov_ref_db::RefDbError),
 
+    #[error("dev ref facts: {0}")]
+    FactTables(#[from] super::ref_facts::FactTablesError),
+
     #[error("dev ref: stdout: {0}")]
     ReferenceStdout(#[source] std::io::Error),
 
@@ -80,6 +83,7 @@ impl CommandError {
             Self::Failed(_) | Self::Reference(_) | Self::ReferenceStdout(_) => {
                 Some(CommandExitCode::new(super::exit_codes::FAILED))
             }
+            Self::FactTables(error) => Some(CommandExitCode::new(error.exit_code())),
             Self::Fuzz(error) => Some(CommandExitCode::new(error.exit_code())),
             Self::Status { code, .. } => Some(*code),
             Self::Interrupted => None,

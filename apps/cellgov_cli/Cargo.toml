@@ -29,6 +29,7 @@ cellgov_explore = { path = "../../crates/cellgov_explore" }
 cellgov_install = { path = "../cellgov_install" }
 cellgov_lv1 = { path = "../../crates/cellgov_lv1" }
 cellgov_archive = { path = "../../crates/cellgov_archive" }
+cellgov_facts_archive = { path = "../../crates/cellgov_facts_archive" }
 cellgov_lv1_archive = { path = "../../crates/cellgov_lv1_archive" }
 cellgov_lv2_archive = { path = "../../crates/cellgov_lv2_archive" }
 cellgov_mem = { path = "../../crates/cellgov_mem" }

@@ -31,6 +31,45 @@ cellgov dev ref facts show hw.ppu.kernel_partition.1
 cellgov dev ref facts find 0x2c47ac-0x2c47bc
 ```
 
+## Add and change the facts
+
+Change the tables with these commands, from the workspace root. An edit
+by hand is allowed, and `check` then names a broken rule and its row.
+
+| Command | Does |
+| --- | --- |
+| `cellgov dev ref facts add <id>` | Adds a fact with its citations and tags. |
+| `cellgov dev ref facts edit <id>` | Changes the text, the columns, the citations or the tags of a fact. |
+| `cellgov dev ref facts withdraw <id> --replaced-by <id>` | Marks a wrong fact `withdrawn`, and points earlier withdrawn rows to the live fact. |
+| `cellgov dev ref facts tag add <tag>` | Adds a tag to `tag.tsv`. |
+| `cellgov dev ref facts check` | Checks every row rule. |
+
+```text
+cellgov dev ref facts add lv1.area.call.check_order --text-file text.txt \
+    --evidence disasm --fw 4.93 --image lv1 --address 0x2ea35c \
+    --cite-file sources.txt --tag image:lv1
+cellgov dev ref facts edit lv1.area.call.check_order --text-file text.txt
+cellgov dev ref facts withdraw lv1.area.call.check_order \
+    --replaced-by lv1.area.call.check_order_2
+```
+
+A command applies the change, checks the result against the same rules
+as `{{row_gate}}`, and only then writes. A
+refused change writes no file, and the error names the rule and the
+row. A line number in the error counts the rows of the changed table.
+Each new row goes to the place of its key, and every other row keeps
+its bytes. The commands do not resolve citation tags; the citation
+guard does.
+
+A fact with a citation is `current`, and `add --stated` records a fact
+that has none. `edit --cite` makes a `stated` fact `current`. In `edit`,
+the value `none` clears a column.
+
+Fact text holds backticks, quotes and spaces. `--text-file`,
+`--cite-file` and `--description-file` take it from a file, or from
+standard input with `-`, so no shell changes it. `add --help` shows the
+form for Git Bash and for PowerShell.
+
 ## The tables
 
 | Table | Key | Holds |
