@@ -57,6 +57,12 @@ pub struct MfcPage {
     pub ra: u64,
     /// The page's length in bytes.
     pub len: u64,
+    /// Whether the page is caching-inhibited storage. An atomic command on
+    /// such a page raises the MFC data storage interrupt with A of
+    /// `MFC_DSISR` set.
+    ///
+    /// [CBE-Handbook p:116 s:4.3.7] Table 4-15: the atomic access to a caching-inhibited page sets A and suspends the DMA controller.
+    pub caching_inhibited: bool,
     /// Each byte of the page table entry that the access changes, with its
     /// new value: R, and C for a put.
     ///

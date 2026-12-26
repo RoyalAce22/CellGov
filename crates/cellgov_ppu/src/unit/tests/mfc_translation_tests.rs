@@ -2,7 +2,7 @@
 //! gets from the PPE's table search.
 
 use cellgov_exec::MfcSlbEntry;
-use cellgov_ps3_abi::hw::ppu_mmu::{PTE_G, PTE_N, SLB_KP, SLB_KS, SLB_L, SLB_N};
+use cellgov_ps3_abi::hw::ppu_mmu::{PTE_G, PTE_I, PTE_N, SLB_KP, SLB_KS, SLB_L, SLB_N};
 use cellgov_ps3_abi::hw::ppu_supervisor::{PPE_SLB_LP, SLB_VALID};
 
 use super::*;
@@ -98,7 +98,16 @@ fn an_access_gets_its_page_with_r_and_a_put_gets_c() {
             vec![],
         ),
     ];
-    for (row, (flags, index, d1, access, ra, len, writes)) in rows.into_iter().enumerate() {
+    // WIMG is bits 57:60 of doubleword 1. The second setting is W, M and G
+    // without I, and the last one is those three with I.
+    // [CBE-Handbook p:90 s:4.2.6.7] Table 4-4: a page with I 0 is cacheable, whatever W, M and G are.
+    let settings = [(0, false), (0x58, false), (PTE_I, true), (0x78, true)];
+    let cases = settings
+        .into_iter()
+        .flat_map(|setting| rows.clone().map(|row| (row, setting)));
+    for (row, ((flags, index, d1, access, ra, len, writes), setting)) in cases.enumerate() {
+        let (wimg, caching_inhibited) = setting;
+        let d1 = d1 | wimg;
         let large = if flags & SLB_L != 0 { 0x4 } else { 0 };
         let memory = memory(index, d1, large);
         let page = SEGMENT + index * len;
@@ -106,6 +115,8 @@ fn an_access_gets_its_page_with_r_and_a_put_gets_c() {
         let entry_writes = writes
             .into_iter()
             .map(|(at, byte)| {
+                // Byte 15 holds C and WIMG.
+                let byte = if at == 15 { byte | wimg as u8 } else { byte };
                 let at = GuestAddr::new(entry(index) + at);
                 (ByteRange::new(at, 1).unwrap(), byte)
             })
@@ -114,6 +125,7 @@ fn an_access_gets_its_page_with_r_and_a_put_gets_c() {
             ea: page,
             ra,
             len,
+            caching_inhibited,
             entry_writes,
         };
         assert_eq!(given, Ok(expected), "row {row}");

@@ -85,6 +85,7 @@ pub fn translate_mfc_address(
         ea: page.ea,
         ra: page.ra,
         len: page.len,
+        caching_inhibited: page.inhibited,
         entry_writes,
     })
 }

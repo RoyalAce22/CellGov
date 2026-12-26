@@ -91,6 +91,7 @@ fn a_get_from_the_area_of_an_spu_is_refused() {
             ea: 0,
             ra: AT.area,
             len: 0x8_0000,
+            caching_inhibited: false,
             entry_writes: Vec::new(),
         })
     };
@@ -128,6 +129,7 @@ fn a_get_whose_real_address_gives_no_bytes_is_refused() {
             ea: 0,
             ra: 0x1000,
             len: 0x1000,
+            caching_inhibited: false,
             entry_writes: Vec::new(),
         })
     };
