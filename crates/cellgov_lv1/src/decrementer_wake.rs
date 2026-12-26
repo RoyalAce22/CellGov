@@ -36,7 +36,8 @@ pub struct DecrementerWake {
 /// [`DecrementerWake::nothing_else_left`] is clear while one is due.
 ///
 /// The stop does not prove that no thread can give the block. A kernel that
-/// queues it after a later decrementer interrupt stops here too.
+/// queues it after a later decrementer interrupt stops here too, when no SPE
+/// that runs a request has a run time limit.
 const UNANSWERED_REQUEST: &str = "the end of the request that `authenticate_program_segment` \
                                   started on a type 1 SPE, which waits for a block while each \
                                   thread waits";
@@ -50,12 +51,16 @@ const UNANSWERED_REQUEST: &str = "the end of the request that `authenticate_prog
 /// thread in these cases:
 /// - the test of its return refuses; see [`wake_return`];
 /// - a type 1 SPE runs a request, [`DecrementerWake::nothing_else_left`] is
-///   set, and no paused thread takes an interrupt at its own decrementer
-///   wake. The kernel's idle thread pauses in mode 0 in a loop, so its
-///   decrementer would wake it again and again while the SPE waits for a
-///   block. lv1 ends such a request at its run time limit, which CellGov
-///   does not model. The test of the return of the other paused thread can refuse
-///   here too.
+///   set, no such SPE has a run time limit, and no paused thread takes an
+///   interrupt at its own decrementer wake. The kernel's idle thread pauses
+///   in mode 0 in a loop, so its decrementer would wake it without end while
+///   the SPE waits for a block. The test of the return of the other paused
+///   thread can refuse here too.
+///
+/// With a run time limit, the wakes go on, because the kernel can queue the
+/// block at a later decrementer interrupt. At the limit,
+/// [`crate::Hypervisor::find_segment_commands`] refuses the request, and the
+/// run stops.
 ///
 /// Facts: `lv1.interrupt.4_93_kernel_s_call_of_pause.1`.
 pub(crate) fn wake_entry(
@@ -75,7 +80,10 @@ pub(crate) fn wake_entry(
         pc: wake.pc,
         what,
     };
-    if wake.nothing_else_left && !groups.spe().enabled().requests().requests().is_empty() {
+    let spe = groups.spe();
+    let waits_without_end = !spe.enabled().requests().requests().is_empty()
+        && !(spe.segments().loads().values()).any(|load| load.run_limit().is_some());
+    if wake.nothing_else_left && waits_without_end {
         let interrupt_left = a_wake_raises_an_interrupt(firmware, groups, storage, msrs)
             .map_err(|error| refusal(error.what))?;
         if !interrupt_left {

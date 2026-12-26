@@ -124,6 +124,12 @@ impl SegmentLoad {
         }
     }
 
+    /// The time at which lv1's run time limit ends the request, or `None`
+    /// for an SPE with no limit.
+    pub(crate) fn run_limit(&self) -> Option<GuestTicks> {
+        self.run_limit
+    }
+
     /// Whether lv1's run time limit ends the request at or before `tick`.
     pub(super) fn is_over_limit(&self, tick: GuestTicks) -> bool {
         self.run_limit.is_some_and(|limit| limit <= tick)
