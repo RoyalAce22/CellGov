@@ -336,6 +336,30 @@ fn each_captured_block_lies_in_its_devices_first_range_and_holds_its_only_held_s
     }
 }
 
+/// The word k of the disk controller's pool, slot 2 of the system bus
+/// object [OFW-4.93 lv1 a:0x3A99D8-0x3A99F8].
+const DISK_CONTROLLER_KIND: u64 = 11;
+
+#[test]
+fn the_partition_holds_the_first_segment_of_the_storage_dma_allocators_range() {
+    let words = words();
+    let bus = word(&words, SYSTEM_BUS_GLOBAL);
+    assert_ne!(
+        word(
+            &words,
+            bus + PARTITION_ALLOCATORS + 8 * DISK_CONTROLLER_KIND
+        ),
+        0,
+        "the partition's allocator"
+    );
+    let segments = STORAGE_DMA_ALLOCATOR.segments();
+    assert_eq!(segments, 0x34..0x38);
+    let held: Vec<u64> = segments
+        .filter(|&segment| segment_held(&words, segment))
+        .collect();
+    assert_eq!(held, [0x34]);
+}
+
 #[test]
 fn devices_1_and_2_have_no_captured_allocator_in_lv1s_own_table() {
     let words = words();

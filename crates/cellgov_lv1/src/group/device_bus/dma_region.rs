@@ -2,20 +2,22 @@
 //! bus a region of bus addresses for its DMA.
 //!
 //! The handler answers the call for devices 0, 1 and 2 of bus 1; see
-//! [`cellgov_ps3_abi::lv1::device_bus`]. The state holds each region that
-//! the partition allocated.
+//! [`cellgov_ps3_abi::lv1::device_bus`]. [`super::storage_dma_region`]
+//! answers it for bus 4. The state holds each region that the partition
+//! allocated.
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::ALLOCATE_DEVICE_DMA_REGION;
 use cellgov_ps3_abi::lv1::device_bus::{
-    dma_allocator, dma_region_handler, dma_region_shape_r3, game_os_dma_regions,
+    dma_allocator, dma_region_handler, dma_region_shape_r3, game_os_dma_regions, DmaAllocator,
     DMA_REGION_BUS_RANGE_R3, DMA_REGION_FLAGS_MAX, DMA_REGION_FLAGS_R3, DMA_REGION_FLAGS_RANGE_R3,
     DMA_REGION_NOT_OPEN_R3, DMA_REGION_NO_BUS_R3, DMA_SLOT_COUNT, DMA_SLOT_DEVICES,
-    OPEN_DEVICE_BUS_MAX,
+    OPEN_DEVICE_BUS_MAX, STORAGE_BUS,
 };
 use cellgov_ps3_abi::lv1::network::{STATUS_INDICATOR_BUS, STATUS_INDICATOR_DEVICE};
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
+use super::storage_dma_region::allocate_storage_region;
 use super::{dma_pool, DeviceBusChange, DeviceBusState, OpenDevice};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
@@ -71,9 +73,9 @@ const UNREAD_FIRMWARE: UnmodelledError = UnmodelledError::new(
     "an allocate_device_dma_region at a firmware whose lv1 handler is not read",
 );
 
-/// The call for bus 2, 3 or 4.
+/// The call for bus 2 or 3.
 const OTHER_BUS: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region for bus 2, 3 or 4, whose lv1 path is not read",
+    "an allocate_device_dma_region for bus 2 or 3, whose lv1 path is not read",
 );
 
 /// The call for a device of bus 1 other than devices 0, 1 and 2.
@@ -109,15 +111,15 @@ const SLOTS_TAKEN: UnmodelledError = UnmodelledError::new(
 );
 
 /// lv1's own r3 with r4 to r10 cleared.
-fn lv1_answer(r3: u64) -> HypercallDisposition {
+pub(super) fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
 /// Hypercall 174 allocates a DMA region of r5 bytes with pages of 2^r6 bytes.
 ///
-/// r4 names the device, r3 names its bus, and r7 holds the flags. Each device has its own pool. A successful answer returns the resulting bus address in r4.
+/// r4 names the device, r3 names its bus, and r7 holds the flags. Each device of bus 1 has its own pool. A successful answer returns the resulting bus address in r4.
 ///
-/// The answer depends on the device's held regions:
+/// For bus 4, see [`allocate_storage_region`]. For bus 1, the answer depends on the device's held regions:
 /// - If the pool is empty, use [`dma_pool::empty_pool_address`].
 /// - If the held regions differ from the captured prefix or lv1 freed a
 ///   region while another remained, use [`dma_pool::refill_address`].
@@ -157,6 +159,9 @@ pub(crate) fn allocate_region(
     if bus == 0 {
         return lv1_answer(DMA_REGION_NO_BUS_R3);
     }
+    if bus == STORAGE_BUS {
+        return allocate_storage_region(request, firmware, state);
+    }
     if bus != NETWORK_DEVICE.bus {
         return OTHER_BUS.refusal(request);
     }
@@ -182,16 +187,7 @@ pub(crate) fn allocate_region(
         return NO_ALLOCATOR.refusal(request);
     };
     if held.is_empty() {
-        return match dma_pool::empty_pool_address(allocator, size, page_shift) {
-            Ok(address) => allocated(DmaRegion {
-                bus,
-                device,
-                address,
-                size,
-                page_shift,
-            }),
-            Err(error) => error.refusal(request),
-        };
+        return first_region(request, allocator);
     }
     let captured: Vec<DmaRegion> = game_os_dma_regions(firmware, bus, device)
         .map(|row| DmaRegion {
@@ -221,6 +217,25 @@ pub(crate) fn allocate_region(
         return OTHER_SHAPE.refusal(request);
     }
     allocated(region)
+}
+
+/// The answer to a call that passed lv1's checks, while the partition
+/// holds no block of `allocator`.
+pub(super) fn first_region(
+    request: &HypercallRequest,
+    allocator: &DmaAllocator,
+) -> HypercallDisposition {
+    let (size, page_shift) = (request.r(5), request.r(6));
+    match dma_pool::empty_pool_address(allocator, size, page_shift) {
+        Ok(address) => allocated(DmaRegion {
+            bus: request.r(3),
+            device: request.r(4),
+            address,
+            size,
+            page_shift,
+        }),
+        Err(error) => error.refusal(request),
+    }
 }
 
 /// The answer that gives the partition `region`: 0 in r3 and the bus

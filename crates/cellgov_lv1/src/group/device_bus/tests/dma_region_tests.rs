@@ -5,6 +5,7 @@ use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::OPEN_DEVICE;
 use cellgov_ps3_abi::lv1::device_bus::{
     DMA_REGION_CAPTURE, DMA_REGION_PAGE_SHIFT_R3, DMA_REGION_SIZE_R3, DMA_REGION_TOO_LARGE_R3,
+    DMA_STORAGE_DEVICE, STORAGE_BUS,
 };
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_GAME_OS;
 use cellgov_time::GuestTicks;
@@ -278,7 +279,7 @@ fn a_first_region_of_more_than_a_segment_or_a_rounded_size_of_0_is_a_refusal() {
 fn a_call_for_another_bus_or_device_of_bus_1_is_a_refusal() {
     let cases = [
         (request(2, 0, KERNEL_SIZE, 20, 0), OTHER_BUS.what),
-        (request(4, 0, KERNEL_SIZE, 20, 0), OTHER_BUS.what),
+        (request(3, 0, KERNEL_SIZE, 20, 0), OTHER_BUS.what),
         (request(1, 3, KERNEL_SIZE, 20, 0), OTHER_DEVICE.what),
         (request(1, 1 << 32, KERNEL_SIZE, 20, 0), OTHER_DEVICE.what),
     ];
@@ -308,23 +309,52 @@ fn a_call_at_a_firmware_whose_handler_is_not_read_is_a_refusal() {
 #[test]
 fn the_hypervisor_answers_174_after_the_open_and_holds_the_region() {
     assert!(answered_numbers().contains(&ALLOCATE_DEVICE_DMA_REGION));
-    let mut hv = Hypervisor::new();
-    hv.set_firmware("4.93");
-    let open = HypercallRequest {
-        number: OPEN_DEVICE,
-        ..request(1, 0, 0, 0, 0)
-    };
-    let (address, region) = (kernel_address(), kernel_region());
-    assert_eq!(r3_of(&hv.dispatch(&open)), Some(0));
-    let before = hv.sync_term();
-    let disposition = hv.dispatch(&kernel_call());
-    assert_eq!(r3_of(&disposition), Some(0));
-    let outputs = match disposition {
-        HypercallDisposition::Answered(answer) => answer.outputs(),
-        HypercallDisposition::Refused(_) => None,
-    };
-    assert_eq!(outputs.map(|registers| registers[0]), Some(address));
-    let regions: Vec<_> = hv.groups().device_bus().dma_regions().collect();
-    assert_eq!(regions, [region]);
-    assert_ne!(hv.sync_term(), before);
+    // Each row is the r5 of the device's open and the region of the
+    // kernel's call, by bus and then device.
+    let cases = [
+        (0, kernel_region()),
+        // The r5 of the kernel's storage device open
+        // [OFW-4.93 lv2_kernel a:0x80000000000ac0fc]
+        // [OFW-4.93 lv2_kernel a:0x80000000000ac118]. The address is that
+        // of the first segment of the disk controller's range for the
+        // partition [OFW-4.93 lv1 a:0x22CE2C-0x22CE40]
+        // [OFW-4.93 lv1 a:0x22D6B8-0x22D6F0].
+        (
+            0x8000_0000_0000_0000,
+            DmaRegion {
+                bus: STORAGE_BUS,
+                device: DMA_STORAGE_DEVICE,
+                address: 0xC000_0000,
+                size: 0x1_0000,
+                page_shift: 16,
+            },
+        ),
+    ];
+    assert_eq!(cases.len(), 2);
+    for (open_r5, region) in cases {
+        let (bus, device) = (region.bus, region.device);
+        let row = format!("bus {bus} device {device}");
+        let mut hv = Hypervisor::new();
+        hv.set_firmware("4.93");
+        let open = HypercallRequest {
+            number: OPEN_DEVICE,
+            ..request(bus, device, open_r5, 0, 0)
+        };
+        assert_eq!(r3_of(&hv.dispatch(&open)), Some(0), "{row}");
+        let before = hv.sync_term();
+        let disposition = hv.dispatch(&request(bus, device, region.size, region.page_shift, 0));
+        assert_eq!(r3_of(&disposition), Some(0), "{row}");
+        let outputs = match disposition {
+            HypercallDisposition::Answered(answer) => answer.outputs(),
+            HypercallDisposition::Refused(_) => None,
+        };
+        assert_eq!(
+            outputs.map(|registers| registers[0]),
+            Some(region.address),
+            "{row}"
+        );
+        let regions: Vec<_> = hv.groups().device_bus().dma_regions().collect();
+        assert_eq!(regions, [region], "{row}");
+        assert_ne!(hv.sync_term(), before, "{row}");
+    }
 }

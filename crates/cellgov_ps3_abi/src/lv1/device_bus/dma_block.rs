@@ -104,11 +104,16 @@ pub const DMA_ALLOCATORS: &[DmaAllocator] = &[
 ];
 
 /// The allocator of device `device` of bus `bus` at `firmware`, if
-/// [`DMA_ALLOCATORS`] holds it.
+/// [`DMA_ALLOCATORS`] holds it or it is [`STORAGE_DMA_ALLOCATOR`].
+///
+/// [`STORAGE_DMA_ALLOCATOR`]: super::STORAGE_DMA_ALLOCATOR
 pub fn dma_allocator(firmware: &str, bus: u64, device: u64) -> Option<&'static DmaAllocator> {
-    DMA_ALLOCATORS.iter().find(|allocator| {
-        allocator.firmware == firmware && allocator.bus == bus && allocator.device == device
-    })
+    DMA_ALLOCATORS
+        .iter()
+        .chain([&super::STORAGE_DMA_ALLOCATOR])
+        .find(|allocator| {
+            allocator.firmware == firmware && allocator.bus == bus && allocator.device == device
+        })
 }
 
 /// The bus address that the address step adds
