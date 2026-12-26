@@ -249,11 +249,18 @@ A `backup` source is a private backup of the reference console's EEPROM,
 which the repository does not hold; `section` is the byte's offset in the
 EEPROM.
 
+The hypervisor also serves the nodes of
+`cellgov_ps3_abi::lv1::repository::UNLOGGED_NODES`. A source gives their
+values, but the logged boot ends before the kernel reads them, so they
+have no row. When a new log holds a read of one, move the node to
+`NODES`. The generator fails until then.
+
 The source can be of another firmware: the psdevwiki dump is of 3.41. A read at a
-firmware that no row of its key names is a refusal, except for a key of
-`cellgov_ps3_abi::lv1::repository::ABSENT_NODES`. A capture that walked the
-whole repository list shows that key has no node at that firmware, so the
-hypervisor answers it with lv1's no-node status (`NO_NODE_R3`) and no row
+firmware that no row of its key names is a refusal, except for a node of
+`UNLOGGED_NODES` and a key of
+`cellgov_ps3_abi::lv1::repository::ABSENT_NODES`. For such a key, a
+capture that walked the whole repository list shows no node at that
+firmware, so the hypervisor answers it with lv1's no-node status (`NO_NODE_R3`) and no row
 names it. `tables/repository_read.tsv` calls such a read `answered`, the
 same word it uses for a served node; a read with no row in
 `tables/repository.tsv` is one of these. `v2` reads
