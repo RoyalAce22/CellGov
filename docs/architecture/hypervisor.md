@@ -55,7 +55,8 @@ and its state.
 - **Every value has a source.** Each value an answer gives is a fact in
   `cellgov_ps3_abi::lv1` with its source: a firmware tag
   whose window `cellgov dev disasm` reads,
-  or a console capture. A value that lv1's own state decides, such as an
+  a console capture, or for a repository node a private backup of
+  the console's system controller EEPROM. A value that lv1's own state decides, such as an
   object id that the partition's other objects decide, comes from a
   capture of the GameOS kernel's call, never from an image read.
 - **Keyed by firmware.** A fact holds for the firmware versions whose

@@ -742,7 +742,9 @@ fn real_mode_image(
 /// - an unmodelled span over each MMIO region of the devices at
 ///   `firmware`;
 /// - a reserved region at each window of the area of each physical SPU at
-///   `firmware`, and an unmodelled span over the rest of the area.
+///   `firmware`, and an unmodelled span over the rest of the area;
+/// - a reserved region at each window of the privilege 1 area of the same
+///   SPUs.
 ///
 /// `rm_size` is the partition's real mode size, so each real-mode access
 /// that the partition admits finds memory.

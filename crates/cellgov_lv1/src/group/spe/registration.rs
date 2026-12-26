@@ -72,7 +72,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the SLB entries of each logical SPE",
             source: Some(LOGICAL_SPE_SLB_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(51),
         },
     ],
 };

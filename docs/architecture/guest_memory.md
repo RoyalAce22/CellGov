@@ -88,18 +88,23 @@ boxes are ranges the boot leaves without a region.
 ```mermaid
 block-beta
   columns 1
+  gpulocal["<b>gpu labels, gpu reports, gpu device 1</b><br/>parts of the GPU's local memory at 0x280_8000_0000"]
+  priv1["<b>spu_privilege_1</b><br/>from 0x200_0040_0000<br/>windows of each physical SPU"]
+  area["<b>spu_area</b><br/>from 0x200_0000_0000<br/>windows of each physical SPU"]
   alloc["<b>lv1 allocated memory</b><br/>0x12000000 - 0x1999FFFF<br/>the partition's memory past the real mode region at 4.93"]
   gap3["no region<br/>0x11010000 - 0x11FFFFFF"]
   shadow["<b>lv1 shadow pages</b><br/>0x11000000 - 0x1100FFFF<br/>16 pages of 4 KB"]
-  gap2["no region<br/>0x10100000 - 0x10FFFFFF"]
+  gap4["no region<br/>0x1080C000 - 0x10FFFFFF"]
+  gpuinfo["<b>lv1 gpu driver info</b><br/>0x10800000 - 0x1080BFFF<br/>48 KB"]
+  gap2["no region<br/>0x10100000 - 0x107FFFFF"]
   htab["<b>lv1 page table</b><br/>0x10000000 - 0x100FFFFF<br/>1 MB"]
   gap1["no region<br/>from the real mode size to 0x0FFFFFFF"]
   real["<b>lv2 real</b><br/>0x00000000 - the real mode size<br/>128 MB at 4.93, 16 MB at 1.50, 1.94 and 3.70"]
 
   classDef rw fill:#b7e4c7,stroke:#2d6a4f,color:#000
   classDef gap fill:none,stroke:#888,stroke-dasharray:5 5,color:#888
-  class alloc,shadow,htab,real rw
-  class gap1,gap2,gap3 gap
+  class gpulocal,priv1,area,alloc,shadow,gpuinfo,htab,real rw
+  class gap1,gap2,gap3,gap4 gap
 ```
 
 | Label                  | Real address  | Holds                                                                                                                   |
@@ -108,6 +113,10 @@ block-beta
 | `lv1 page table`       | `0x1000_0000` | The hashed page tables of the address spaces that the hypervisor constructs, which the PPU's table search reads. Its size is the largest table that the hypervisor constructs. |
 | `lv1 shadow pages`     | `0x1100_0000` | The shadow pages of the logical SPEs.                                                                                   |
 | `lv1 allocated memory` | `0x1200_0000` | The pages of the regions that `allocate_memory` creates.                                                               |
+| `lv1 gpu driver info`  | `0x1080_0000` | lv1's area of the GPU open, which holds the driver info blocks.                                                         |
+| `gpu labels`, `gpu reports`, `gpu device 1` | in `0x280_8000_0000 - 0x280_8FFF_FFFF` | The parts of the GPU's local memory that lv1 writes, caching-inhibited: the labels, notifiers and reports of each context slot, and the start of the region of device 1. Each other byte of the GPU's registers and local memory is an unmodelled span. |
+| `spu_area`             | from `0x200_0000_0000` | The local store and the registers that the model answers, in the area of each physical SPU. A stopped SPU unit stands behind each area: a committed store reaches it, and the run stops at an access that the model does not answer. The rest of each area is an unmodelled span. |
+| `spu_privilege_1`      | from `0x200_0040_0000` | The interrupt status registers and `MFC_DSISR` of each physical SPU, which only the hypervisor reads and clears. They are unmapped once lv1 takes the SPU back. |
 
 ### The real mode region
 
@@ -126,7 +135,7 @@ the real mode size stops the boot before the first step.
 ### The hypervisor's storage
 
 The partition only ever sees logical partition addresses, so CellGov
-chooses the three storage bases. Each base meets two conditions:
+chooses the storage bases. Each base meets two conditions:
 
 - It lies above the real mode region of every firmware that CellGov
   serves. A real mode size that reached the page table storage would
@@ -149,6 +158,9 @@ these hypercalls:
   allocated storage, at the first multiple of the region's page size
   past the regions before it; see
   `cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_AREA_SIZE`.
+- `gpu_context_allocate` writes the driver info block of the new
+  context in lv1's area of the GPU open; see
+  `cellgov_ps3_abi::lv1::gpu`.
 
 ### Device mappings
 

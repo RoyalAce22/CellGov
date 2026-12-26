@@ -99,32 +99,32 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the regions of the mapped GPU devices",
             source: Some(GPU_DEVICE_REGION_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(51),
         },
         HashedSurface {
             name: "the display settings of the GPU and the words of its registers from 0x88280",
             source: Some(GPU_DISPLAY_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(51),
         },
         HashedSurface {
             name: "the irq outlets of the GPU open and of the GPU contexts",
             source: Some(GPU_OUTLET_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(51),
         },
         HashedSurface {
             name: "the GPU registers that lv1 writes for the system modes of the GPU contexts",
             source: Some(GPU_MODE_REGISTERS_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(51),
         },
         HashedSurface {
             name: "the time of the next display event of the GPU",
             source: Some(GPU_DISPLAY_EVENT_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(51),
         },
         HashedSurface {
             name: "the flips of the GPU's display heads and the queued flips",
             source: Some(GPU_FLIP_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(51),
         },
     ],
 };

@@ -103,28 +103,41 @@ fn set_flip_timer(rt: &mut Runtime, tick: u64) {
 
 #[test]
 fn the_end_of_a_flip_timer_comes_before_the_display_event_and_only_once() {
-    // Each row: the mask, the interrupts that the paused thread takes, and
-    // the time of the display event after the run.
-    let rows = [(PLUG_BIT, 1, FIRST.raw()), (0, 0, FIRST.raw() + PERIOD)];
-    for (mask, interrupts, next) in rows {
+    // The end of a flip timer raises its cause with the same function as a
+    // display event, so a thread that it wakes with a negative decrementer
+    // returns with DEC = 0.
+    // Facts: `lv1.gpu.interrupt_causes.cause_3`, `lv1.interrupt.pause_step.3`,
+    // `lv1.dispatch.hrfid_return.decrementer_byte`.
+    // Each row: the mask, the decrementer that the thread reaches in the
+    // pause, the interrupts that the thread takes, the decrementer writes,
+    // and the time of the display event after the run.
+    let rows = [
+        (0, 0x8000_0000, 0, vec![], FIRST.raw() + PERIOD),
+        (PLUG_BIT, 0x7FFF_FFFF, 1, vec![], FIRST.raw()),
+        (PLUG_BIT, 0x8000_0000, 1, vec![(0, 400)], FIRST.raw()),
+    ];
+    for (mask, decrementer, interrupts, writes, next) in rows {
+        let row = format!("mask {mask:#x}, decrementer {decrementer:#x}");
         let mut rt = runtime_with_context(mask);
         set_flip_timer(&mut rt, 400);
-        let seen = register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[0])], None);
+        let seen = register(&mut rt, 1, vec![call(SEND_SC, PAUSE, &[1])], None);
         let mut step = rt.step().expect("the pause");
         rt.commit_step(&mut step).expect("commit");
+        seen.borrow_mut().decrementer = decrementer;
         match rt.step() {
             Ok(woken) => {
                 let cost = woken.result.consumed_cost.raw();
-                assert_eq!(woken.time_after.raw(), 400 + cost, "mask {mask:#x}");
+                assert_eq!(woken.time_after.raw(), 400 + cost, "{row}");
             }
-            Err(end) => assert_eq!(end, StepError::AllBlocked, "mask {mask:#x}"),
+            Err(end) => assert_eq!(end, StepError::AllBlocked, "{row}"),
         }
-        assert_eq!(seen.borrow().interrupts, interrupts, "mask {mask:#x}");
-        assert_eq!(next_event(&rt), Some(next), "mask {mask:#x}");
+        assert_eq!(seen.borrow().interrupts, interrupts, "{row}");
+        assert_eq!(seen.borrow().decrementer_writes, writes, "{row}");
+        assert_eq!(next_event(&rt), Some(next), "{row}");
         let gpu = rt.hypervisor().groups().gpu();
-        assert_eq!(gpu.flips().next_timer(), None, "mask {mask:#x}");
+        assert_eq!(gpu.flips().next_timer(), None, "{row}");
         let flip_done = gpu.controls()[&0].interrupt_causes & 1 << 4;
-        assert_ne!(flip_done, 0, "mask {mask:#x}");
+        assert_ne!(flip_done, 0, "{row}");
     }
 }
 

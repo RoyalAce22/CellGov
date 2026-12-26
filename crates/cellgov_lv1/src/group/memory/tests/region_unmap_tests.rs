@@ -3,7 +3,7 @@ use crate::group::memory::address_space::AddressSpace;
 use crate::group::memory::page_table::{page_table_storage, PAGE_TABLE_STORAGE_BASE};
 use crate::AddressSpaceChange;
 use cellgov_event::UnitId;
-use cellgov_mem::{DmaView, OwnedBytes, RegisterStore, RegisterWord};
+use cellgov_mem::{DmaView, OwnedBytes, PageSize, Region, RegisterStore, RegisterWord};
 use cellgov_ps3_abi::hw::ppu_mmu::{PTE_H, PTE_L};
 use cellgov_ps3_abi::lv1::call::DESTRUCT_LOGICAL_SPE;
 use cellgov_ps3_abi::lv1::page_table::page_table_entries;
@@ -75,23 +75,38 @@ fn the_valid_entries_of_each_table_that_map_the_regions_lose_only_v() {
         (1, 9, PTE_V, AREA.start - 0x1000, false),
         (1, last, PTE_V, AREA.end, false),
     ];
-    let mut storage = GuestMemory::from_regions(vec![page_table_storage()]).expect("storage");
-    let mut expected = Vec::new();
-    for (table, index, doubleword0, doubleword1, cleared) in rows {
-        let address = tables[table] + index * 16;
-        let mut bytes = u64::to_be_bytes(doubleword0).to_vec();
-        bytes.extend_from_slice(&u64::to_be_bytes(doubleword1));
-        let range = ByteRange::new(GuestAddr::new(address), 16).expect("range");
-        storage.apply_commit(range, &bytes).expect("commit");
-        if cleared {
-            expected.push(write_of(address, doubleword0 & !1));
-        }
-    }
-    assert_eq!(expected.len(), 4);
-    assert_eq!(
-        unmap_reals(&request(), &storage, &spaces, &[REGION, AREA]),
-        Ok(expected)
+    let second_table = Region::new(
+        tables[1],
+        htab_size(18) as usize,
+        "second page table",
+        PageSize::Page64K,
     );
+    // Each layout: the storage, the first table that it holds, and the count
+    // of entries that the unmap clears.
+    let layouts = [(page_table_storage(), 0, 4), (second_table, 1, 1)];
+    for (region, first_table, count) in layouts {
+        let mut storage = GuestMemory::from_regions(vec![region]).expect("storage");
+        let mut expected = Vec::new();
+        for (table, index, doubleword0, doubleword1, cleared) in rows {
+            if table < first_table {
+                continue;
+            }
+            let address = tables[table] + index * 16;
+            let mut bytes = u64::to_be_bytes(doubleword0).to_vec();
+            bytes.extend_from_slice(&u64::to_be_bytes(doubleword1));
+            let range = ByteRange::new(GuestAddr::new(address), 16).expect("range");
+            storage.apply_commit(range, &bytes).expect("commit");
+            if cleared {
+                expected.push(write_of(address, doubleword0 & !1));
+            }
+        }
+        assert_eq!(expected.len(), count, "first table {first_table}");
+        assert_eq!(
+            unmap_reals(&request(), &storage, &spaces, &[REGION, AREA]),
+            Ok(expected),
+            "first table {first_table}"
+        );
+    }
 }
 
 fn refuse_stores(_: &mut [RegisterWord], _: usize, _: RegisterStore, _: DmaView<'_>) -> bool {

@@ -10,7 +10,7 @@
 //! one, and stamps every pending surface with the new version.
 
 /// The tag that the checkpoint scheme id hashes.
-pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v50";
+pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v51";
 
 /// The version that [`CHECKPOINT_TAG`] ends with.
 pub const CHECKPOINT_VERSION: u32 = tag_version(CHECKPOINT_TAG);
@@ -50,7 +50,7 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
         name: "the register state and the written local store bytes of each physical SPU's area",
         source: Some(crate::lanes::source::SPU_AREA),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(51),
     },
     HashedSurface {
         name: "the RSX 3D class's semaphore offset register, apart from the channel class's",

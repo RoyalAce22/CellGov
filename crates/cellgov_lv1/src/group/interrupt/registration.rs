@@ -61,7 +61,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the irq outlets of the GPU open and of the GPU contexts, and their plug connections",
             source: Some(IRQ_OUTLET_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(38),
         },
         HashedSurface {
             name: "the irq outlet bound to each device interrupt id",
@@ -101,7 +101,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the real address of each interrupt state bitmap in an allocated region",
             source: Some(IRQ_STATE_BITMAP_STORAGE_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(51),
         },
     ],
 };

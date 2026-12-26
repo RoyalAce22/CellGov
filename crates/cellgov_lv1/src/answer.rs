@@ -445,7 +445,8 @@ impl std::fmt::Display for RequestId {
     }
 }
 
-/// A case that CellGov does not model, which a call or a take finds.
+/// A case that CellGov does not model, which a call, a take, a device
+/// interrupt or a display event finds.
 ///
 /// The refusal of a call is [`HypercallRefusal::UnmodelledInput`]. The
 /// refusal of a take is [`HypercallRefusal::MediatedExternal`]. The
