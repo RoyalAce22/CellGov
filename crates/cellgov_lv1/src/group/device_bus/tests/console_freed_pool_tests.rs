@@ -243,7 +243,8 @@ fn a_close_resets_its_own_device_alone_as_the_captured_allocator_words_differ() 
                 [kept],
                 "{other:?} after a close of {closed:?}"
             );
-            assert!(!devices.pool_freed(other));
+            assert_eq!(devices.dma_blocks_of(closed).count(), 0);
+            assert_eq!(devices.dma_blocks_of(other).count(), 1);
             assert_eq!(
                 address_of(&hv.dispatch(&allocate(closed, freed))),
                 Some(freed.address),

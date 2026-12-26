@@ -10,6 +10,7 @@ use cellgov_ps3_abi::lv1::device_bus::{opens_storage_bus, STORAGE_BUS};
 use super::close;
 use super::dma_free;
 use super::dma_map::{self, DmaMapping};
+use super::dma_pool::DmaBlock;
 use super::dma_region::{self, DmaRegion};
 use super::dma_unmap;
 use super::io_segment::{self, IoSegment};
@@ -89,11 +90,6 @@ pub(crate) const GROUP: Group = Group {
             stamp: Stamp::Version(35),
         },
         HashedSurface {
-            name: "the devices of which lv1 freed a DMA region while the partition holds another",
-            source: Some(FREED_POOL_SOURCE),
-            stamp: Stamp::Version(36),
-        },
-        HashedSurface {
             name: "the I/O segments that lv1 gave the partition",
             source: Some(IO_SEGMENT_SOURCE),
             stamp: Stamp::Version(49),
@@ -102,6 +98,11 @@ pub(crate) const GROUP: Group = Group {
             name: "the I/O page table entries that lv1 wrote for the partition",
             source: Some(IO_PAGE_TABLE_SOURCE),
             stamp: Stamp::Version(49),
+        },
+        HashedSurface {
+            name: "the blocks that hold the partition's DMA regions, in the order of lv1's list",
+            source: Some(DMA_BLOCK_SOURCE),
+            stamp: Stamp::Pending,
         },
     ],
 };
@@ -143,11 +144,6 @@ pub(crate) const MMIO_MAPPING_SOURCE: u8 = 183;
 /// for each mapping, with the key of [`MMIO_MAPPING_SOURCE`].
 pub(crate) const MMIO_PAGE_SHIFT_SOURCE: u8 = 184;
 
-/// The lane source of the devices of which lv1 freed a DMA region while
-/// the partition holds another region of the device: one object for each
-/// device, keyed by its index in bus and device order.
-pub(crate) const FREED_POOL_SOURCE: u8 = 185;
-
 /// The lane source of the I/O segments: one object for each segment,
 /// keyed by its index in segment order.
 pub(crate) const IO_SEGMENT_SOURCE: u8 = 186;
@@ -155,6 +151,10 @@ pub(crate) const IO_SEGMENT_SOURCE: u8 = 186;
 /// The lane source of the I/O page table entries: one object for each
 /// entry, keyed by its index in segment and page order.
 pub(crate) const IO_PAGE_TABLE_SOURCE: u8 = 187;
+
+/// The lane source of the DMA blocks: one object for each block, keyed by
+/// its index in the order of [`DeviceBusState::dma_blocks`].
+pub(crate) const DMA_BLOCK_SOURCE: u8 = 188;
 
 /// The event receive port that lv1 connected to the partition's slot of
 /// one storage device.
@@ -188,8 +188,8 @@ impl LaneValue for StorageDevicePort {
 /// - each storage device open that the partition holds;
 /// - the event receive port that lv1 connected to each storage device;
 /// - each mapping that lv1 made in an MMIO region for the partition;
-/// - each device of which lv1 freed a DMA region while the partition
-///   holds another region of the device;
+/// - each block of lv1's address allocators that holds one of the DMA
+///   regions, in the order of lv1's list;
 /// - each I/O segment that lv1 gave the partition;
 /// - each I/O page table entry that lv1 wrote for the partition.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -198,7 +198,7 @@ pub struct DeviceBusState {
     io_page_table: BTreeMap<IoPage, IoPageTableEntry>,
     open: BTreeSet<OpenDevice>,
     regions: BTreeSet<DmaRegion>,
-    freed_pools: BTreeSet<OpenDevice>,
+    dma_blocks: Vec<DmaBlock>,
     mappings: BTreeSet<DmaMapping>,
     storage_bus: Option<StorageBusOpen>,
     storage_bus_port: Option<u64>,
@@ -295,21 +295,35 @@ impl DeviceBusState {
             .filter(move |region| region.bus == device.bus && region.device == device.device)
     }
 
-    /// Each device of which lv1 freed a DMA region while the partition
-    /// holds another region of the device, in bus and device order.
-    pub fn freed_pools(&self) -> impl Iterator<Item = OpenDevice> + '_ {
-        self.freed_pools.iter().copied()
+    /// Each block that holds a DMA region of the partition, in bus and
+    /// device order. The blocks of one device are in the order of lv1's
+    /// list, the order in which lv1 made them.
+    ///
+    /// Facts: `lv1.device_bus.a_new_dma_block.9`.
+    pub(crate) fn dma_blocks(&self) -> impl Iterator<Item = DmaBlock> + '_ {
+        self.dma_blocks.iter().copied()
     }
 
-    /// Whether lv1 freed a DMA region of `device` while the partition
-    /// holds another region of `device`.
-    ///
-    /// A free that leaves the partition no region of the device clears
-    /// the record, and so does a close of the device. After either, lv1's
-    /// allocator of the device holds no block of the partition; see
-    /// [`cellgov_ps3_abi::lv1::device_bus`].
-    pub fn pool_freed(&self, device: OpenDevice) -> bool {
-        self.freed_pools.contains(&device)
+    /// Each block that holds a DMA region of `device`, in the order of
+    /// lv1's list.
+    pub(crate) fn dma_blocks_of(&self, device: OpenDevice) -> impl Iterator<Item = DmaBlock> + '_ {
+        self.dma_blocks()
+            .filter(move |block| block.bus == device.bus && block.device == device.device)
+    }
+
+    /// Adds the block of `region` at the tail of its device's blocks,
+    /// unless a block holds the region.
+    fn add_dma_block(&mut self, region: &DmaRegion) {
+        if self.dma_blocks().any(|block| block.holds(region)) {
+            return;
+        }
+        let Some(made) = DmaBlock::made_for(region) else {
+            return;
+        };
+        let tail = self
+            .dma_blocks
+            .partition_point(|block| (block.bus, block.device) <= (region.bus, region.device));
+        self.dma_blocks.insert(tail, made);
     }
 
     /// Each DMA mapping, in bus, device and bus address order.
@@ -344,19 +358,14 @@ impl DeviceBusState {
                 self.open.insert(device);
             }
             DeviceBusChange::DmaRegionAllocated(region) => {
+                self.add_dma_block(&region);
                 self.regions.insert(region);
             }
             DeviceBusChange::DmaRegionFreed(region) => {
                 self.regions.remove(&region);
-                let device = OpenDevice {
-                    bus: region.bus,
-                    device: region.device,
-                };
-                if self.regions_of(device).next().is_some() {
-                    self.freed_pools.insert(device);
-                } else {
-                    self.freed_pools.remove(&device);
-                }
+                let regions = &self.regions;
+                self.dma_blocks
+                    .retain(|block| regions.iter().any(|held| block.holds(held)));
             }
             DeviceBusChange::DmaRegionMapped(mapping) => {
                 self.mappings.insert(mapping);
@@ -396,7 +405,8 @@ impl DeviceBusState {
                     .retain(|mapping| mapping.bus != device.bus || mapping.device != device.device);
                 self.regions
                     .retain(|region| region.bus != device.bus || region.device != device.device);
-                self.freed_pools.remove(&device);
+                self.dma_blocks
+                    .retain(|block| block.bus != device.bus || block.device != device.device);
                 self.release_storage_slot(device);
             }
         }
@@ -443,14 +453,14 @@ impl DeviceBusState {
             .fold(open, |sum, (index, region)| {
                 sum.wrapping_add(lanes::value_term(DMA_REGION_SOURCE, index, &region))
             });
-        let freed = (0u64..)
-            .zip(self.freed_pools())
-            .fold(regions, |sum, (index, device)| {
-                sum.wrapping_add(lanes::value_term(FREED_POOL_SOURCE, index, &device))
+        let blocks = (0u64..)
+            .zip(self.dma_blocks())
+            .fold(regions, |sum, (index, block)| {
+                sum.wrapping_add(lanes::value_term(DMA_BLOCK_SOURCE, index, &block))
             });
         let mappings = (0u64..)
             .zip(self.dma_mappings())
-            .fold(freed, |sum, (index, mapping)| {
+            .fold(blocks, |sum, (index, mapping)| {
                 sum.wrapping_add(lanes::value_term(DMA_MAPPING_SOURCE, index, &mapping))
             });
         let storage_bus = self.storage_bus.map_or(mappings, |open| {
@@ -500,12 +510,13 @@ pub enum DeviceBusChange {
     IoPageTableEntryCleared(IoPage),
     /// The call opened this device.
     Opened(OpenDevice),
-    /// lv1 gave the partition this DMA region.
+    /// lv1 gave the partition this DMA region. When no block holds the
+    /// region, the change adds a block at the tail of the device's blocks
+    /// [OFW-4.93 lv1 a:0x22B268-0x22B278].
     DmaRegionAllocated(DmaRegion),
-    /// lv1 freed this DMA region of the partition. When the partition
-    /// holds another region of the device, the change records the device
-    /// as a device of which lv1 freed a region. Otherwise it clears that
-    /// record.
+    /// lv1 freed this DMA region of the partition. When the region was the
+    /// last one of its block, the change removes the block
+    /// [OFW-4.93 lv1 a:0x22ABBC-0x22AC14] [OFW-4.93 lv1 a:0x22AC68-0x22AC98].
     DmaRegionFreed(DmaRegion),
     /// lv1 made this DMA mapping for the partition.
     DmaRegionMapped(DmaMapping),
@@ -534,13 +545,10 @@ pub enum DeviceBusChange {
     /// The call closed this device. The change removes these values of
     /// the device:
     /// - each DMA mapping, which lv1 removed;
-    /// - each DMA region, which lv1 freed;
+    /// - each DMA region, which lv1 freed, and each block of those regions;
     /// - each MMIO mapping, which lv1 removed;
     /// - for a device of the storage bus, or the storage bus itself, the
     ///   partition's open and the port of its slot.
-    ///
-    /// The change also clears the record of the device as a device of
-    /// which lv1 freed a region.
     Closed(OpenDevice),
 }
 
@@ -591,8 +599,8 @@ mod mmio_page_shift_hash_tests;
 mod storage_close_state_tests;
 
 #[cfg(test)]
-#[path = "tests/freed_pool_hash_tests.rs"]
-mod freed_pool_hash_tests;
+#[path = "tests/dma_block_hash_tests.rs"]
+mod dma_block_hash_tests;
 
 #[cfg(test)]
 #[path = "tests/io_segment_hash_tests.rs"]

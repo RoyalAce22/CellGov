@@ -8,6 +8,7 @@ use cellgov_ps3_abi::lv1::device_bus::{
     GameOsDmaMapping, GameOsDmaRegion, GAME_OS_DMA_MAPPINGS, GAME_OS_DMA_REGIONS,
 };
 use cellgov_time::GuestTicks;
+use std::collections::BTreeSet;
 
 /// The `sc` of the 4.93 kernel's free wrapper
 /// [OFW-4.93 lv2_kernel a:0x8000000000095764].
@@ -136,7 +137,7 @@ fn after_a_free_of_the_only_region_the_next_allocate_gets_it_again() {
     let mut state = held(&[]);
     state.apply(DeviceBusChange::DmaRegionFreed(network_region()));
     assert_eq!(state.regions_of(NETWORK).count(), 0);
-    assert_eq!(state.freed_pools().count(), 0);
+    assert_eq!(state.dma_blocks_of(NETWORK).count(), 0);
     let again = request(
         ALLOCATE_DEVICE_DMA_REGION,
         &[1, 0, network_region().size, network_region().page_shift, 0],
@@ -181,7 +182,8 @@ fn each_captured_region_with_no_mapping_frees_and_leaves_the_others() {
     let regions: Vec<DmaRegion> = state.dma_regions().collect();
     assert_eq!(regions.len(), GAME_OS_DMA_REGIONS.len());
     assert!(regions.len() > 1);
-    let mut recorded = 0;
+    let blocks = state.dma_blocks().count();
+    assert_eq!(blocks, 7);
     for (freed, held_region) in regions.iter().enumerate() {
         assert_eq!(
             free(&state, &free_of(*held_region)),
@@ -189,19 +191,19 @@ fn each_captured_region_with_no_mapping_frees_and_leaves_the_others() {
         );
         state.apply(DeviceBusChange::DmaRegionFreed(*held_region));
         assert_eq!(state.dma_regions().count(), regions.len() - freed - 1);
-        let device = OpenDevice {
-            bus: held_region.bus,
-            device: held_region.device,
-        };
-        assert_eq!(
-            state.pool_freed(device),
-            state.regions_of(device).next().is_some(),
-            "{held_region:?}"
-        );
-        recorded += usize::from(state.pool_freed(device));
+        // The regions of each device make its blocks in address order, so the
+        // block list of the state has the order of `left`.
+        let left: BTreeSet<_> = regions[freed + 1..]
+            .iter()
+            .map(|region| (region.device, region.address >> 28))
+            .collect();
+        let held: Vec<_> = state
+            .dma_blocks()
+            .map(|block| (block.device, block.address >> 28))
+            .collect();
+        assert_eq!(held, left.into_iter().collect::<Vec<_>>());
     }
-    assert!(recorded > 0);
-    assert_eq!(state.freed_pools().count(), 0);
+    assert_eq!(state.dma_blocks().count(), 0);
 }
 
 #[test]
@@ -239,10 +241,12 @@ fn a_free_for_device_2_leaves_device_1s_region_at_the_same_address() {
         .find(|r| r.address == first.address)
         .expect("a device 1 region at the same address");
     assert_eq!(free(&state, &free_of(first)), freed_answer(first));
+    let blocks: Vec<_> = state.dma_blocks_of(DEVICE_1).collect();
+    assert_eq!(blocks.len(), 3);
     state.apply(DeviceBusChange::DmaRegionFreed(first));
+    assert!(!state.regions_of(DEVICE_2).any(|r| r == first));
     assert!(state.regions_of(DEVICE_1).any(|r| r == twin));
-    assert!(!state.pool_freed(DEVICE_1));
-    assert!(state.pool_freed(DEVICE_2));
+    assert_eq!(state.dma_blocks_of(DEVICE_1).collect::<Vec<_>>(), blocks);
 }
 
 /// [OFW-4.93 lv1 a:0x3069A8-0x3069AC] checks the bus;
@@ -425,6 +429,5 @@ fn the_hypervisor_answers_175_and_the_free_of_the_only_region_restores_the_open_
     };
     assert_eq!(outputs, Some([0; 7]));
     assert_eq!(hv.groups().device_bus().regions_of(NETWORK).count(), 0);
-    assert!(!hv.groups().device_bus().pool_freed(NETWORK));
     assert_eq!(hv.sync_term(), opened);
 }

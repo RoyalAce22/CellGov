@@ -154,54 +154,16 @@ fn a_device_1_call_out_of_the_captured_order_gets_the_search_answer() {
         allocate(&after_first, &call(CAPTURED[2])),
         answered(region(1, (0xC080_0000, CAPTURED[2].1, CAPTURED[2].2)))
     );
-}
-
-#[test]
-fn held_regions_other_than_the_first_captured_rows_get_the_search_answer_or_its_refusal() {
-    // The search places the 8 MB region of the third case past both held
-    // regions, in the 32 MB block that the 256 KB head region made. A block
-    // with no region at offset 0 has no known size, so the search of the
-    // first and second cases gets a refusal. lv1's search skips a block of
-    // another page shift [OFW-4.93 lv1 a:0x22AD1C-0x22AD50], so no block
-    // holds two page shifts, and the model's blocks all lie in the device's
-    // first range. The fourth case, with two page shifts in one block, and
-    // the fifth, with a region below the range, are states that lv1's search
-    // cannot produce, so the model refuses them.
-    let moved = DmaRegion {
-        address: 0xC010_0000,
-        ..region(1, CAPTURED[0])
-    };
-    let unsettled = |next: &HypercallRequest| refused(next, dma_pool::FREED_POOL.what);
-    let cases = [
-        (vec![region(1, CAPTURED[1])], None),
-        (vec![moved], None),
-        (
-            vec![region(1, CAPTURED[0]), region(1, CAPTURED[2])],
-            Some(0xC100_0000),
-        ),
-        (
-            vec![
-                region(1, CAPTURED[0]),
-                region(1, (CAPTURED[1].0, CAPTURED[1].1, 20)),
-            ],
-            None,
-        ),
-        (
-            vec![region(1, (0x8000_0000, CAPTURED[0].1, CAPTURED[0].2))],
-            None,
-        ),
-    ];
-    assert_eq!(cases.len(), 5);
-    for (held, address) in cases {
-        let state = holding(&[DEVICE_1], &held);
-        let row = CAPTURED[held.len()];
-        let next = call(row);
-        let expected = match address {
-            Some(address) => answered(region(1, (address, row.1, row.2))),
-            None => unsettled(&next),
-        };
-        assert_eq!(allocate(&state, &next), expected, "{held:X?}");
-    }
+    // A second 8 MB region follows it in the 32 MB block that the 256 KB head
+    // region made.
+    let after_third = holding(
+        &[DEVICE_1],
+        &[region(1, CAPTURED[0]), region(1, CAPTURED[2])],
+    );
+    assert_eq!(
+        allocate(&after_third, &call(CAPTURED[2])),
+        answered(region(1, (0xC100_0000, CAPTURED[2].1, CAPTURED[2].2)))
+    );
 }
 
 #[test]

@@ -17,6 +17,15 @@ fn state(regions: &[DmaRegion]) -> DeviceBusState {
     state
 }
 
+/// The term of `state` without the terms of the blocks of its regions.
+fn region_term(state: &DeviceBusState) -> u128 {
+    (0u64..)
+        .zip(state.dma_blocks())
+        .fold(state.sync_term(), |sum, (index, block)| {
+            sum.wrapping_sub(lanes::value_term(DMA_BLOCK_SOURCE, index, &block))
+        })
+}
+
 #[test]
 fn dma_region_sync_term_lane_vector_golden() {
     let lane = |field, value| contribution(LaneIndex::new(177, 0, field, 0), value);
@@ -29,7 +38,7 @@ fn dma_region_sync_term_lane_vector_golden() {
     ]
     .into_iter()
     .fold(0u128, u128::wrapping_add);
-    assert_eq!(state(&[REGION]).sync_term(), sum);
+    assert_eq!(region_term(&state(&[REGION])), sum);
 }
 
 #[test]
@@ -53,7 +62,7 @@ fn dma_region_sync_term_keys_each_region_by_its_bus_device_and_address_order() {
     ]
     .into_iter()
     .fold(0u128, u128::wrapping_add);
-    assert_eq!(state(&[later, REGION]).sync_term(), sum);
+    assert_eq!(region_term(&state(&[later, REGION])), sum);
     let order: Vec<_> = state(&[later, REGION]).dma_regions().collect();
     assert_eq!(order, [REGION, later]);
     let next_device = DmaRegion {
@@ -74,7 +83,7 @@ fn dma_region_sync_term_keys_each_region_by_its_bus_device_and_address_order() {
 
 #[test]
 fn each_region_field_moves_the_term_and_adds_to_the_open_device_term() {
-    let one = state(&[REGION]).sync_term();
+    let one = region_term(&state(&[REGION]));
     assert_ne!(one, 0);
     let changed = [
         DmaRegion { bus: 2, ..REGION },
@@ -97,7 +106,7 @@ fn each_region_field_moves_the_term_and_adds_to_the_open_device_term() {
     ];
     assert_eq!(changed.len(), 5);
     for region in changed {
-        assert_ne!(state(&[region]).sync_term(), one, "{region:?}");
+        assert_ne!(region_term(&state(&[region])), one, "{region:?}");
     }
     let device = OpenDevice { bus: 1, device: 0 };
     let mut both = state(&[REGION]);
@@ -106,7 +115,7 @@ fn each_region_field_moves_the_term_and_adds_to_the_open_device_term() {
     open.apply(DeviceBusChange::Opened(device));
     let open_term = lanes::value_term(OPEN_DEVICE_SOURCE, 0, &device);
     assert_eq!(open.sync_term(), open_term);
-    assert_eq!(both.sync_term(), one.wrapping_add(open_term));
+    assert_eq!(region_term(&both), one.wrapping_add(open_term));
 }
 
 #[test]

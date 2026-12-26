@@ -129,8 +129,8 @@ fn the_refusal_of_a_request_with_no_request_id_says_so() {
 }
 
 /// `RANDOM_HEADER` with `request` request bytes and `reply` reply bytes,
-/// then `request` request bytes that start with the request id `id` and
-/// hold the authority id of [`random_body`] at +32, where they reach it.
+/// then `request` request bytes that start with the request id `id`. Where
+/// the bytes reach +32, they hold the authority id of [`random_body`].
 fn random_request_with(id: u64, request: u32, reply: u32) -> (PendingRequest, Vec<u8>) {
     let mut header = RANDOM_HEADER;
     header[8..12].copy_from_slice(&request.to_be_bytes());

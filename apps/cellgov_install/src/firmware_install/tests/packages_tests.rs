@@ -13,7 +13,7 @@ fn names<'a>(entries: &[&'a TarEntry]) -> Vec<&'a str> {
 }
 
 #[test]
-fn each_entry_is_in_one_list_by_the_start_of_its_bare_name() {
+fn each_entry_but_the_core_os_package_is_in_one_list_by_the_start_of_its_bare_name() {
     let outer = outer(&[
         "dev_flash_000.tar.aa",
         "dev_flash3_009.tar.aa",

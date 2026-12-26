@@ -16,11 +16,11 @@
 //! - [`cellgov_ps3_abi::lv1::uart::GAME_OS_EEPROM_DISPATCHER_REQUESTS`],
 //!   with the status and the EEPROM byte of its row.
 //!
-//! Each row holds for the authority ids that it permits, because lv1 makes
-//! an access check with that id before a service gets the request
-//! [OFW-4.93 lv1 a:0x5BDA54-0x5BDB18]. A request with another id is a
-//! refusal that names the id, and not a reply with an error status: a
-//! policy file, which was not read, can permit more ids.
+//! Each row holds for the authority ids that it permits. lv1 checks the
+//! request's authority id before a service gets the request
+//! [OFW-4.93 lv1 a:0x5BDA54-0x5BDB18]. A request with another id gets a
+//! refusal that names the id, because a policy file that was not read can
+//! permit more ids.
 //!
 //! Facts: `topic:lv1.uart.reply_to_the_kernel_s_first_request`,
 //! `topic:lv1.uart.kernel_s_eeprom_request`,

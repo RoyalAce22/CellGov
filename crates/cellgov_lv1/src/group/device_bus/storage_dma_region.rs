@@ -95,7 +95,7 @@ pub(super) fn allocate_storage_region(
     if held.len() + STORAGE_LV1_DMA_ENTRIES_MAX >= STORAGE_DMA_TABLE_ENTRIES {
         return FULL_REGION_TABLE.refusal(request);
     }
-    region_beside(request, allocator, &held)
+    region_beside(request, allocator, state, &held)
 }
 
 #[cfg(test)]

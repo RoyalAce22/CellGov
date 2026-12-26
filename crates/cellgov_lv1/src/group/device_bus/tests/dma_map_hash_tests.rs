@@ -107,7 +107,9 @@ fn each_mapping_field_moves_the_term_and_adds_to_the_region_term() {
     }
     let mut region = DeviceBusState::default();
     region.apply(DeviceBusChange::DmaRegionAllocated(REGION));
-    let region_term = lanes::value_term(DMA_REGION_SOURCE, 0, &REGION);
+    let block = DmaBlock::made_for(&REGION).expect("a block of the region");
+    let region_term = lanes::value_term(DMA_REGION_SOURCE, 0, &REGION)
+        .wrapping_add(lanes::value_term(DMA_BLOCK_SOURCE, 0, &block));
     assert_eq!(region.sync_term(), region_term);
     let mut both = state(&[MAPPING]);
     both.apply(DeviceBusChange::DmaRegionAllocated(REGION));

@@ -47,13 +47,6 @@ impl DmaAllocator {
             .wrapping_add(DMA_BUS_OFFSET)
     }
 
-    /// The found address of the bus address `bus_address`.
-    pub const fn found_address(&self, bus_address: u64) -> u64 {
-        bus_address
-            .wrapping_sub(DMA_BUS_OFFSET)
-            .wrapping_add(self.pool_base)
-    }
-
     /// The segments of the first range, `[first, end)`.
     ///
     /// The segment pick caps the end at [`DMA_SEGMENT_END_MAX`]
@@ -103,6 +96,22 @@ pub const DMA_ALLOCATORS: &[DmaAllocator] = &[
     },
 ];
 
+/// A bus address and its found address lie at the same offset of an I/O
+/// segment.
+const _: () = {
+    assert!(DMA_BUS_OFFSET.is_multiple_of(DMA_BLOCK_SIZE_MAX));
+    assert!(super::STORAGE_DMA_ALLOCATOR
+        .pool_base
+        .is_multiple_of(DMA_BLOCK_SIZE_MAX));
+    let mut index = 0;
+    while index < DMA_ALLOCATORS.len() {
+        assert!(DMA_ALLOCATORS[index]
+            .pool_base
+            .is_multiple_of(DMA_BLOCK_SIZE_MAX));
+        index += 1;
+    }
+};
+
 /// The allocator of device `device` of bus `bus` at `firmware`, if
 /// [`DMA_ALLOCATORS`] holds it or it is [`STORAGE_DMA_ALLOCATOR`].
 ///
@@ -115,6 +124,41 @@ pub fn dma_allocator(firmware: &str, bus: u64, device: u64) -> Option<&'static D
             allocator.firmware == firmware && allocator.bus == bus && allocator.device == device
         })
 }
+
+/// The [`DmaAllocator::block_scale`] of device `device` of bus `bus`, or
+/// `None` for a device with no allocator row.
+///
+/// Every row of one device has one scale, so the call needs no firmware
+/// version.
+pub const fn dma_block_scale(bus: u64, device: u64) -> Option<u64> {
+    let storage = &super::STORAGE_DMA_ALLOCATOR;
+    if storage.bus == bus && storage.device == device {
+        return Some(storage.block_scale);
+    }
+    let mut index = 0;
+    while index < DMA_ALLOCATORS.len() {
+        let allocator = &DMA_ALLOCATORS[index];
+        if allocator.bus == bus && allocator.device == device {
+            return Some(allocator.block_scale);
+        }
+        index += 1;
+    }
+    None
+}
+
+/// Each allocator row has the scale that [`dma_block_scale`] gives for its
+/// device.
+const _: () = {
+    let mut index = 0;
+    while index < DMA_ALLOCATORS.len() {
+        let allocator = &DMA_ALLOCATORS[index];
+        assert!(matches!(
+            dma_block_scale(allocator.bus, allocator.device),
+            Some(scale) if scale == allocator.block_scale
+        ));
+        index += 1;
+    }
+};
 
 /// The bus address that the address step adds
 /// [OFW-4.93 lv1 a:0x22D6B8-0x22D6F0].
@@ -179,3 +223,7 @@ pub const fn dma_block_size(size: u64, page_shift: u64, scale: u64) -> Option<u6
 /// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
 pub const DMA_ENTRIES_CAPTURE: &str = "lv1_device_dma_entries";
+
+#[cfg(test)]
+#[path = "tests/dma_block_scale_tests.rs"]
+mod scale_tests;

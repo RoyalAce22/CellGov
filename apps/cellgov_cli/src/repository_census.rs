@@ -483,7 +483,7 @@ fn recent_text(recent: &[u64]) -> String {
 const EMPTY_DEV_FLASH2_TEXT: &str =
     "the volume of region 3 is empty, and CellGov declares it: no source gives the console's";
 
-/// Boots `elf`, writes the lines below to `out`, and replaces the PUP's rows in the table:
+/// Boots `elf`, replaces the PUP's rows in the table, and writes these lines to `out`:
 /// - the sector sources of the run;
 /// - the identity of its program segment service, or why it has none;
 /// - each program segment request that the service refused;

@@ -59,11 +59,11 @@ pub struct GameOsEepromDispatcherRequest {
 /// [OFW-4.93 lv2_kernel a:0x800000000004fadc-0x800000000004fafc].
 ///
 /// The capture [`EEPROM_REPLY_CAPTURE`] gives the status for that authority
-/// id. The other ids of [`EEPROM_ACCESS_RULES`] get the same status, because
-/// the update manager gives the ids of a request only to its print function
-/// [OFW-4.93 lv1 a:0x528298-0x52832C], and the handler gives its worker only
-/// the EEPROM offset [OFW-4.93 lv1 a:0x500068-0x500078]. No image read gives
-/// the byte: it is the value in a private backup of the reference console.
+/// id. The other ids of [`EEPROM_ACCESS_RULES`] get the same status: lv1
+/// only prints a request's ids, and does not give them to the worker that
+/// returns the status [OFW-4.93 lv1 a:0x528298-0x52832C]
+/// [OFW-4.93 lv1 a:0x500068-0x500078]. No image read gives the byte: it is
+/// the value in a private backup of the reference console.
 ///
 /// Facts: `topic:lv1.uart.kernel_s_eeprom_request`,
 /// `topic:lv1.uart.request_authority_ids`.

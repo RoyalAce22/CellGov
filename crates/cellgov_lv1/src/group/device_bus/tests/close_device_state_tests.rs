@@ -79,7 +79,7 @@ fn a_close_removes_the_device_and_its_regions_and_mappings_and_keeps_the_rest() 
     // [OFW-4.93 lv1 a:0x2295E8-0x22960C], and the free gives back each
     // segment of an emptied block while the owner lives
     // [OFW-4.93 lv1 a:0x22AC18-0x22AC3C] [OFW-4.93 lv1 a:0x2CBF6C-0x2CC0FC].
-    // So the close leaves no record of the device's pool.
+    // So the close leaves no block of the device.
     let others = [
         DeviceBusChange::Opened(DEVICE_1),
         DeviceBusChange::DmaRegionAllocated(DEVICE_1_REGION),
@@ -95,7 +95,8 @@ fn a_close_removes_the_device_and_its_regions_and_mappings_and_keeps_the_rest() 
     assert_ne!(state.sync_term(), kept.sync_term());
     state.apply(DeviceBusChange::Closed(NETWORK_DEVICE));
     assert_eq!(state, kept);
-    assert_eq!(state.freed_pools().count(), 0);
+    assert_eq!(state.dma_blocks_of(NETWORK_DEVICE).count(), 0);
+    assert_eq!(state.dma_blocks_of(DEVICE_1).count(), 1);
     assert_eq!(state.sync_term(), kept.sync_term());
     assert_eq!(state.open_devices().collect::<Vec<_>>(), [DEVICE_1]);
     assert_eq!(state.storage_bus_open(), kept.storage_bus_open());
@@ -260,7 +261,7 @@ fn the_hypervisor_close_tears_the_network_device_down_and_a_reopen_gets_the_capt
     assert_eq!(devices.open_devices().count(), 0);
     assert_eq!(devices.dma_regions().count(), 0);
     assert_eq!(devices.dma_mappings().count(), 0);
-    assert_eq!(devices.freed_pools().count(), 0);
+    assert_eq!(devices.dma_blocks().count(), 0);
     let mut torn_down = NetworkState::default();
     torn_down.apply(NetworkChange::TornDown);
     assert_eq!(*hv.groups().network(), torn_down);

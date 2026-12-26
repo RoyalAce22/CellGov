@@ -25,9 +25,9 @@
 //! - After a crash in step 5, the new version is complete. A part of the old
 //!   tree can stay at its tombstone path.
 //!
-//! The next commit removes a tree at the tombstone path before step 1 only if
-//! another tree is at the entry. If not, that tree stays until step 5. Thus a
-//! second failure or crash also leaves the old tree or the new one whole.
+//! Before step 1, [`SetAside::take`] removes a tree at the tombstone path only
+//! if another tree is at the entry. Thus a second failure or crash also leaves
+//! the old tree or the new one whole.
 //!
 //! These results are for a crash of the installer. A host crash can reorder
 //! directory changes. It can also lose the contents of new files, because the
@@ -265,7 +265,7 @@ fn extract_packages(
 /// Decrypt one package and extract its files into `staging_root`, less the
 /// install-excluded ones.
 ///
-/// If `mount` names a mount, a package with a file of another one is a
+/// If `mount` names a mount, a package with a file of another mount is a
 /// failure that writes nothing.
 #[cfg(feature = "decrypt")]
 fn extract_one(
@@ -541,7 +541,7 @@ struct Staged {
 /// What a commit that put the staged tree in place tells its caller.
 #[derive(Debug)]
 struct Committed {
-    /// The refusals that the rename of the staged tree outwaited.
+    /// The number of refusals that the rename of the staged tree outwaited.
     rename_retries: u32,
     /// The replaced tree, if the host did not remove all of it.
     old_tree_left: Option<OldTreeLeft>,

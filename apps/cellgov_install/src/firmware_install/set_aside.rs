@@ -20,7 +20,8 @@ pub struct OldTreeLeft {
     pub reason: String,
 }
 
-/// Moves a tree to an absent path, and returns the refusals that it outwaited.
+/// Moves a tree to an absent path, and returns the number of refusals that it
+/// outwaited.
 type Rename = fn(&Path, &Path) -> Result<u32, RenameRefused>;
 
 /// The tree and the record of one entry, out of the way of a new tree.
@@ -52,15 +53,20 @@ impl<'a> SetAside<'a> {
     ///
     /// # Errors
     ///
-    /// The tree and the record are as they were before the call for each error
-    /// but [`FirmwareInstallError::RestoreFailed`].
+    /// After each error but [`FirmwareInstallError::RestoreFailed`], the record
+    /// is as it was before the call, and so is a tree with files at the entry.
     ///
     /// - Returns [`FirmwareInstallError::ReplaceRefused`] if the host does
     ///   not move the tree, for example because a program has one of its files
     ///   open.
-    /// - Returns [`FirmwareInstallError::Store`] if the host does not read or
-    ///   remove the record, or does not list the entry, or does not remove a
-    ///   tree at the tombstone path when another one is at the entry.
+    /// - Returns [`FirmwareInstallError::RestoreFailed`] if the host refuses
+    ///   the move and then does not write the record back.
+    /// - Returns [`FirmwareInstallError::Store`] if one of these steps fails:
+    ///   - the listing of the entry;
+    ///   - the removal of an empty directory at the entry;
+    ///   - the check for a tree at the tombstone path;
+    ///   - the removal of that tree, when another one is at the entry;
+    ///   - the read or the removal of the record.
     pub fn take(
         entry_dir: &'a Path,
         record_path: &'a Path,
@@ -114,10 +120,10 @@ impl<'a> SetAside<'a> {
         self.tree.is_some()
     }
 
-    /// Puts the tree and the record back where [`Self::take`] found them, and
-    /// returns the error for the caller: `cause`, or
-    /// [`FirmwareInstallError::RestoreFailed`] if the host refuses one of the
-    /// two.
+    /// Puts the tree and the record back where [`Self::take`] found them.
+    ///
+    /// Returns `cause` for the caller. If the host refuses one of the two
+    /// steps, returns [`FirmwareInstallError::RestoreFailed`].
     pub fn put_back(self, cause: FirmwareInstallError) -> FirmwareInstallError {
         let failed = |tree, source, cause| FirmwareInstallError::RestoreFailed {
             tree,

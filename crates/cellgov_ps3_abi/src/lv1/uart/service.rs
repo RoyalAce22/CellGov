@@ -291,8 +291,7 @@ pub struct GameOsRandomDispatcherRequest {
 /// [OFW-4.93 lv1 a:0x50B534-0x50B558] [OFW-4.93 lv1 a:0x508D7C-0x508D84].
 ///
 /// lv1 draws the 24 bytes from a generator or an isolated SPU module, so
-/// no image read gives them. The kernel keeps the first 20 bytes as the
-/// seed of its random number generator, only when the status is 0.
+/// no image read gives them.
 ///
 /// Facts: `topic:lv1.uart.kernel_s_request_for_random_bytes`,
 /// `topic:lv1.uart.request_authority_ids`.
@@ -429,7 +428,8 @@ pub struct GameOsIdentityDispatcherRequest {
 /// [OFW-4.93 lv1 a:0x5D7850-0x5D785C], has a default rule that permits
 /// each authority id [OFW-4.93 lv1 a:0x5C5D24-0x5C5D30]. Request 0x19003
 /// has the rules [`DEVICE_ID_ACCESS_RULES`]. The capture
-/// [`DEVICE_ID_REPLY_CAPTURE`] agrees with the first of them.
+/// [`DEVICE_ID_REPLY_CAPTURE`] shows status 0 for the kernel's own
+/// authority id, which the first of these rules permits.
 ///
 /// Facts: `topic:lv1.uart.kernel_s_device_id_request`,
 /// `topic:lv1.uart.kernel_s_identity_request`,

@@ -126,7 +126,7 @@ pub(crate) fn install(
     Ok(CommandExitCode::SUCCESS)
 }
 
-/// Reports what the install did with each package beside those of
+/// Reports what the install did with each package other than those of
 /// `dev_flash/` and CoreOS, and an old tree that is still on the host.
 #[cfg(feature = "decrypt")]
 pub(super) fn report_packages(outcome: &FirmwareInstallOutcome) {
@@ -150,9 +150,6 @@ pub(super) fn report_packages(outcome: &FirmwareInstallOutcome) {
 
 /// The report lines of [`report_packages`] for the packages. The caller
 /// prints an `Ok` line to stdout and an `Err` line to stderr.
-///
-/// Each package that the installer does not know has a line of its own,
-/// because it can hold files that the installed tree does not have.
 #[cfg(feature = "decrypt")]
 fn package_lines(
     dev_flash3_files: Option<usize>,

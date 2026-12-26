@@ -70,10 +70,10 @@ const SURFACES: &[Surface] = &[
         stamp: Some(Stamp::Version(35)),
     },
     Surface {
-        name: "device_bus freed pool",
+        name: "device_bus DMA block",
         group: device_bus::GROUP,
-        source: 185,
-        stamp: Some(Stamp::Version(36)),
+        source: 188,
+        stamp: None,
     },
     Surface {
         name: "gpu open",

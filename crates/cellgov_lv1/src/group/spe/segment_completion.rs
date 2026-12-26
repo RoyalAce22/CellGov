@@ -535,8 +535,8 @@ fn step(
         return Err(MAILBOX_BUSY.into());
     }
     let (work, entry_writes) = spe_work(load, service, input)?;
-    // Another host can hold the key that this one lacks, and the step then
-    // does not come to a case below. So the stop keeps the request.
+    // Another host can hold the key that this one lacks, and on that host the
+    // step may not reach an error of `outcome`. So the stop keeps the request.
     let refused = work.refused;
     outcome(event, id, work, entry_writes, input).map_err(|error| StepStop { error, refused })
 }

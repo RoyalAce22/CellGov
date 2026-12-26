@@ -126,7 +126,7 @@ fn a_reopened_device_gets_its_captured_regions_again_in_order() {
     for (device, allocated, count) in [(NETWORK_DEVICE, 1, 1), (DEVICE_1, 2, 5)] {
         let mut hv = reopened_after_allocating(device, allocated);
         assert_eq!(hv.groups().device_bus().dma_regions().count(), 0);
-        assert!(!hv.groups().device_bus().pool_freed(device));
+        assert_eq!(hv.groups().device_bus().dma_blocks().count(), 0);
         let rows = captured(device);
         assert_eq!(rows.len(), count, "{device:?}");
         for row in &rows {
@@ -166,7 +166,7 @@ fn emptied_after_allocating_each(device: OpenDevice, emptied: Emptied) -> Hyperv
         }
     };
     assert_eq!(hv.groups().device_bus().regions_of(device).count(), 0);
-    assert!(!hv.groups().device_bus().pool_freed(device));
+    assert_eq!(hv.groups().device_bus().dma_blocks_of(device).count(), 0);
     hv
 }
 
@@ -212,7 +212,7 @@ fn an_allocate_of_another_shape_after_the_last_region_leaves_takes_the_first_seg
 }
 
 #[test]
-fn a_free_with_another_region_held_refills_its_gap_and_a_free_of_the_last_clears_the_record() {
+fn a_free_with_another_region_held_refills_its_gap_and_a_free_of_the_last_removes_the_block() {
     // A free that leaves the partition another region of the device leaves
     // a gap that the next search tries [OFW-4.93 lv1 a:0x22ADC4-0x22AE34].
     // A free of the last region gives back the emptied blocks.
@@ -232,16 +232,16 @@ fn a_free_with_another_region_held_refills_its_gap_and_a_free_of_the_last_clears
         )
     };
     dispatch_ok(&mut hv, &free(rows[1]));
-    assert!(hv.groups().device_bus().pool_freed(DEVICE_1));
+    assert_eq!(hv.groups().device_bus().dma_blocks_of(DEVICE_1).count(), 1);
     assert_eq!(
         address_of(&hv.dispatch(&allocate(DEVICE_1, rows[1]))),
         Some(rows[1].address)
     );
-    assert!(hv.groups().device_bus().pool_freed(DEVICE_1));
+    assert_eq!(hv.groups().device_bus().dma_blocks_of(DEVICE_1).count(), 1);
 
     dispatch_ok(&mut hv, &free(rows[1]));
     dispatch_ok(&mut hv, &free(rows[0]));
-    assert!(!hv.groups().device_bus().pool_freed(DEVICE_1));
+    assert_eq!(hv.groups().device_bus().dma_blocks_of(DEVICE_1).count(), 0);
     assert_eq!(
         address_of(&hv.dispatch(&allocate(DEVICE_1, rows[0]))),
         Some(rows[0].address)
@@ -259,7 +259,7 @@ fn a_close_that_freed_device_1_regions_leaves_device_2_its_first_captured_region
         address_of(&hv.dispatch(&allocate(DEVICE_2, first))),
         Some(first.address)
     );
-    assert_eq!(hv.groups().device_bus().freed_pools().count(), 0);
+    assert_eq!(hv.groups().device_bus().dma_blocks_of(DEVICE_1).count(), 0);
 }
 
 #[test]
@@ -268,10 +268,10 @@ fn a_close_with_no_region_held_leaves_the_first_captured_region() {
     // [OFW-4.93 lv1 a:0x2295E8-0x22960C], so a close with no region held
     // frees nothing.
     let mut hv = reopened_after_allocating(DEVICE_1, 0);
-    assert!(!hv.groups().device_bus().pool_freed(DEVICE_1));
     let first = captured(DEVICE_1)[0];
     assert_eq!(
         address_of(&hv.dispatch(&allocate(DEVICE_1, first))),
         Some(first.address)
     );
+    assert_eq!(hv.groups().device_bus().dma_blocks_of(DEVICE_1).count(), 1);
 }

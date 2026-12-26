@@ -13,15 +13,14 @@
 /// and the number 2. The number plus 1 goes to the bits 32 to 39 of the
 /// device id [OFW-4.93 lv2_kernel a:0x80000000002A28A4-0x80000000002A28D4],
 /// and CellGov's run of the 4.93 kernel then reads the boot sector from this
-/// region. The name `CELL_FS_IOS:BUILTIN_FLSH2` gives the same id
-/// [OFW-4.93 lv2_kernel a:0x80000000002A28E0-0x80000000002A2908].
+/// region.
 pub const DEV_FLASH2_REGION: u64 = 3;
 
 /// The sectors of [`DEV_FLASH2_REGION`] at firmware 4.93.
 pub const DEV_FLASH2_REGION_SECTORS: u64 = 0x8000;
 
 /// The region of the flash device that the shell mounts as `/dev_flash3`,
-/// with the number 3 of the same device name.
+/// with the device name of [`DEV_FLASH2_REGION`] and the number 3.
 pub const DEV_FLASH3_REGION: u64 = 4;
 
 /// The sectors of [`DEV_FLASH3_REGION`] at firmware 4.93.

@@ -1,5 +1,4 @@
 use super::*;
-use crate::answer::HypercallRefusal;
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::OPEN_DEVICE;
@@ -73,15 +72,6 @@ fn allocate(state: &DeviceBusState, request: &HypercallRequest) -> HypercallDisp
     allocate_region(request, Some("4.93"), state)
 }
 
-fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
-    HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
-        number: ALLOCATE_DEVICE_DMA_REGION,
-        unit: request.unit,
-        pc: request.pc,
-        what,
-    })
-}
-
 fn answered(region: DmaRegion) -> HypercallDisposition {
     let mut expected = HypercallAnswer::lv1_status(0, [region.address, 0, 0, 0, 0, 0, 0]);
     expected.push_change(DeviceBusChange::DmaRegionAllocated(region));
@@ -149,18 +139,12 @@ fn each_device_2_call_after_its_earlier_rows_carries_its_captured_region() {
 }
 
 #[test]
-fn a_device_2_call_out_of_the_captured_order_gets_the_search_answer_or_its_refusal() {
+fn a_device_2_call_out_of_the_captured_order_gets_the_search_answer() {
     // The 8 MB region takes the first 8 MB boundary past the head region
     // [OFW-4.93 lv1 a:0x22AD74-0x22ADC0].
     let after_first = holding(&[region(2, CAPTURED[0])]);
     assert_eq!(
         allocate(&after_first, &call(2, CAPTURED[2])),
         answered(region(2, (0xC080_0000, CAPTURED[2].1, CAPTURED[2].2)))
-    );
-    let skipped = holding(&[region(2, CAPTURED[1])]);
-    let second = call(2, CAPTURED[1]);
-    assert_eq!(
-        allocate(&skipped, &second),
-        refused(&second, dma_pool::FREED_POOL.what)
     );
 }

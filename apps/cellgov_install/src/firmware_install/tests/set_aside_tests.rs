@@ -1,10 +1,12 @@
-//! Each end of a replacement that the host refuses part way.
+//! The steps of a replacement that the host can refuse, and the state that
+//! each refusal leaves.
 
 use std::io;
 
 use super::*;
 use crate::scratch_dir::{scratch, ScratchDir};
 use crate::store::rename::rename_with_retry;
+use crate::store::StoreError;
 use crate::test_support::write_file;
 
 /// A store entry with a tree of one file and a record.
@@ -60,6 +62,20 @@ fn refuse_the_way_back(from: &Path, to: &Path) -> Result<u32, RenameRefused> {
     }
 }
 
+/// Moves the tree, and checks that no record names it while it moves.
+fn rename_with_no_record(from: &Path, to: &Path) -> Result<u32, RenameRefused> {
+    let root = from
+        .parent()
+        .and_then(Path::parent)
+        .expect("the store root");
+    assert!(
+        !root.join("records/4.91.toml").exists(),
+        "{}",
+        from.display()
+    );
+    rename_with_retry(from, to)
+}
+
 fn cause() -> FirmwareInstallError {
     FirmwareInstallError::NoUpdateFiles
 }
@@ -77,23 +93,37 @@ fn an_old_tree_that_the_host_does_not_move_stays_with_its_record() {
 }
 
 #[test]
-fn a_tombstone_that_the_host_does_not_remove_stops_the_install_with_the_entry_unchanged() {
+fn a_step_that_the_host_refuses_stops_the_take_with_the_entry_unchanged() {
     let entry = Entry::new();
     // Each host refuses to remove a file as a directory.
     std::fs::write(entry.tombstone(), b"a file").unwrap();
-    assert!(matches!(
-        entry.take(rename_with_retry),
-        Err(FirmwareInstallError::Store(_))
-    ));
+    let error = entry.take(rename_with_retry).unwrap_err();
+    assert!(
+        matches!(&error, FirmwareInstallError::Store(StoreError::Io { op: "remove", path, .. })
+            if *path == entry.tombstone()),
+        "{error}"
+    );
     std::fs::remove_file(entry.tombstone()).unwrap();
     assert!(entry.is_as_before());
+
+    // No host reads a directory as a record. The take continues only past a
+    // record that is absent.
+    std::fs::remove_file(&entry.record_path).unwrap();
+    std::fs::create_dir(&entry.record_path).unwrap();
+    let error = entry.take(rename_with_retry).unwrap_err();
+    assert!(
+        matches!(&error, FirmwareInstallError::Store(StoreError::Io { op: "read", path, .. })
+            if *path == entry.record_path),
+        "{error}"
+    );
+    assert!(entry.entry_dir.join("dev_flash/file").is_file() && entry.record_path.is_dir());
 }
 
 #[test]
 fn the_old_tree_is_beside_the_entry_until_the_caller_puts_it_back_or_discards_it() {
     let entry = Entry::new();
     write_file(&entry.tombstone().join("dev_flash/stale"), b"stale");
-    let aside = entry.take(rename_with_retry).unwrap();
+    let aside = entry.take(rename_with_no_record).unwrap();
     assert!(aside.holds_tree());
     assert!(!entry.entry_dir.exists() && !entry.record_path.exists());
     assert!(entry.tombstone().join("dev_flash/file").is_file());
@@ -116,7 +146,10 @@ fn an_entry_with_no_tree_and_no_record_has_nothing_to_put_back() {
     std::fs::remove_file(&entry.record_path).unwrap();
     let aside = entry.take(refuse).unwrap();
     assert!(!aside.holds_tree());
-    aside.put_back(cause());
+    assert!(matches!(
+        aside.put_back(cause()),
+        FirmwareInstallError::NoUpdateFiles
+    ));
     assert!(!entry.entry_dir.exists() && !entry.record_path.exists());
 }
 
@@ -176,8 +209,14 @@ fn a_refused_way_back_names_where_the_old_tree_is_and_the_first_failure() {
     };
     assert_eq!(*tree, Some(entry.tombstone()));
     assert!(matches!(**cause, FirmwareInstallError::CommitFailed { .. }));
+    let message = error.to_string();
+    assert!(message.starts_with(&cause.to_string()), "{message}");
+    // The path of the error, because the host can print an equal path with
+    // other separators.
+    let named = tree.as_ref().expect("checked above").display().to_string();
+    assert!(message.contains(&named), "{message}");
     // The first failure must not say that the old installation is in place.
-    assert!(!error.to_string().contains("unchanged"), "{error}");
+    assert!(!message.contains("unchanged"), "{error}");
     assert!(entry.tombstone().join("dev_flash/file").is_file());
     assert!(!entry.record_path.exists());
 }

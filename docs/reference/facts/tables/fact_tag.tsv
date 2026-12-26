@@ -3483,6 +3483,12 @@ lv1.device_bus.dma_block_list.5	topic:lv1.device_bus
 lv1.device_bus.dma_block_list.5	topic:lv1.device_bus.dma_block_list
 lv1.device_bus.dma_block_list.6	topic:lv1.device_bus
 lv1.device_bus.dma_block_list.6	topic:lv1.device_bus.dma_block_list
+lv1.device_bus.dma_block_list.7	image:lv1
+lv1.device_bus.dma_block_list.7	topic:lv1.device_bus
+lv1.device_bus.dma_block_list.7	topic:lv1.device_bus.dma_block_list
+lv1.device_bus.dma_block_list.8	image:lv1
+lv1.device_bus.dma_block_list.8	topic:lv1.device_bus
+lv1.device_bus.dma_block_list.8	topic:lv1.device_bus.dma_block_list
 lv1.device_bus.dma_block_scaled_bound	hcall:allocate_device_dma_region
 lv1.device_bus.dma_block_search.1	image:lv1
 lv1.device_bus.dma_block_search.1	topic:lv1.device_bus

@@ -227,14 +227,14 @@ fn each_captured_block_holds_the_captured_regions_in_offset_order_at_their_page_
             found.extend(
                 entries
                     .iter()
-                    .map(|&(offset, size)| (start + offset, size, shift)),
+                    .map(|&(offset, size)| (allocator.bus_address(start + offset), size, shift)),
             );
         }
         found.sort_unstable();
         let mut expected: Vec<(u64, u64, u64)> = game_os_dma_regions("4.93", 1, allocator.device)
             .map(|row| {
                 (
-                    allocator.found_address(row.address),
+                    row.address,
                     dma_region_rounded_size(row.size),
                     row.page_shift,
                 )

@@ -1668,6 +1668,8 @@ lv1.device_bus.dma_block_list.3	4.93	lv1	0x22b1ec-0x22b1f8	disasm	current	none	A
 lv1.device_bus.dma_block_list.4	4.93	lv1	0x22aec4-0x22af04	disasm	current	none	Each region of a block is a 64-byte entry that keeps the key at +8, its offset in the block at +16 and +40, its size at +48 and its block at +56.
 lv1.device_bus.dma_block_list.5	none	none	none	capture	current	none	After boot, the entries of each block of the allocators of devices 0, 1 and 2 of bus 1 are the regions of `GAME_OS_DMA_REGIONS` that lie in the block, at their offsets, with their sizes and in offset order.
 lv1.device_bus.dma_block_list.6	none	none	none	capture	current	none	After boot, no block of the allocators of devices 0, 1 and 2 of bus 1 holds an entry of lv1.
+lv1.device_bus.dma_block_list.7	4.93	lv1	0x22ab28-0x22ab88	disasm	current	none	When a block keeps an entry, the head of the entry list at +64 is the only field of the block that the free function writes.
+lv1.device_bus.dma_block_list.8	4.93	lv1	0x22ac68-0x22ac98	disasm	current	none	The unlink of an emptied block joins its previous block and its next block, and moves no other block of the list.
 lv1.device_bus.dma_block_scaled_bound	4.93	lv1	0x22a4f0	disasm	current	none	For the scaled single-segment path, the DMA allocator caps the low 64 bits of the size-times-scale product at `DMA_BLOCK_SIZE_MAX`.
 lv1.device_bus.dma_block_search.1	4.93	lv1	0x22ac9c	disasm	current	none	The search starts at 0x22AC9C.
 lv1.device_bus.dma_block_search.10	4.93	lv1	0x22af08-0x22af48	disasm	current	none	The search inserts a new entry before the first entry with a larger offset.

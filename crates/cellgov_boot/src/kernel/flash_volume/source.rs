@@ -70,7 +70,8 @@ impl FlashVolume {
         let absent = || FlashVolumeError::NoDevFlash3 {
             tree: root.to_path_buf(),
         };
-        // A host that does not tell whether the tree is there refuses the walk.
+        // If the host cannot tell whether the tree is there, the walk reports
+        // the error.
         if root.is_file() || !root.try_exists().unwrap_or(true) {
             return Err(absent());
         }
@@ -207,8 +208,9 @@ impl SectorSource for FlashVolume {
     }
 }
 
-/// Puts the digest of each cluster of `cluster_bytes` bytes of the file
-/// `path` of `size` bytes at the end of `digests`.
+/// Puts the digest of each cluster of the file `path` at the end of
+/// `digests`. The file has `size` bytes, and a cluster has `cluster_bytes`
+/// bytes.
 pub(super) fn digest_file(
     root: &Path,
     path: &str,

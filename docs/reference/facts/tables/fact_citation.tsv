@@ -1888,6 +1888,11 @@ lv1.device_bus.dma_block_list.3	[OFW-4.93 lv1 a:0x22B1EC-0x22B1F8]
 lv1.device_bus.dma_block_list.4	[OFW-4.93 lv1 a:0x22AEC4-0x22AF04]
 lv1.device_bus.dma_block_list.5	`DMA_ENTRIES_CAPTURE`
 lv1.device_bus.dma_block_list.6	`DMA_ENTRIES_CAPTURE`
+lv1.device_bus.dma_block_list.7	[OFW-4.93 lv1 a:0x22A164-0x22A16C]
+lv1.device_bus.dma_block_list.7	[OFW-4.93 lv1 a:0x22AB28-0x22AB88]
+lv1.device_bus.dma_block_list.7	[OFW-4.93 lv1 a:0x22AB8C-0x22ABB8]
+lv1.device_bus.dma_block_list.8	[OFW-4.93 lv1 a:0x22ABD0-0x22ABF8]
+lv1.device_bus.dma_block_list.8	[OFW-4.93 lv1 a:0x22AC68-0x22AC98]
 lv1.device_bus.dma_block_scaled_bound	[OFW-4.93 lv1 a:0x22A4F0]
 lv1.device_bus.dma_block_scaled_bound	[OFW-4.93 lv1 a:0x22A4F8]
 lv1.device_bus.dma_block_scaled_bound	[OFW-4.93 lv1 a:0x22A518]

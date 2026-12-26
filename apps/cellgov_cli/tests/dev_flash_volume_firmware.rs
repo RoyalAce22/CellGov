@@ -1,6 +1,6 @@
-//! Reads the `/dev_flash` volume of the installed 4.93 tree back, and gives it,
-//! the empty `/dev_flash2` volume and a `/dev_flash3` volume of made-up files
-//! to the kernel of the same entry.
+//! Reads the `/dev_flash` volume of the installed 4.93 tree back. The tests
+//! also give that volume, the empty `/dev_flash2` volume and a `/dev_flash3`
+//! volume of made-up files to the kernel of the same entry.
 //!
 //! Requires:
 //! - the `installed-firmware-tests` feature;
@@ -105,8 +105,8 @@ impl SectorSource for RecordedVolume {
     }
 }
 
-/// The kernel `elf` with `number` as the number of the flash device in its
-/// own mount. The kernel loads the number 1 with `li r9, 1`
+/// The kernel `elf` with `number` as the number of the flash device in the
+/// kernel's own mount. The kernel loads the number 1 with `li r9, 1`
 /// [OFW-4.93 lv2_kernel a:0x800000000026C944].
 fn with_flash_number(elf: &[u8], number: u8) -> Vec<u8> {
     const LOAD_NUMBER: u64 = 0x8000_0000_0026_C944;
@@ -144,11 +144,12 @@ fn the_kernel_mounts_each_volume_and_finds_a_program_through_12_bit_links() {
     // flash device. The shell mounts `/dev_flash2` and `/dev_flash3` as the
     // numbers 2 and 3 of the same device. Thus the other runs change the
     // number in the kernel's own mount.
-    // The first reads of each run start with two reads of the boot sector and
-    // one of the smaller of the first FAT and 32 KiB
+    // Each run starts with two reads of the boot sector and one read of the
+    // smaller of the first FAT and 32 KiB
     // [OFW-4.93 lv2_kernel a:0x800000000016999C-0x80000000001699D0].
     // With `/dev_flash3`, the root directory, `sys`, the 3 clusters of
     // `internal` and the first sector of the program follow.
+    // Facts: `lv2.fat.mount.flash2_device`, `lv2.fat.mount.flash3_device`.
     let volumes = [
         (
             "/dev_flash",

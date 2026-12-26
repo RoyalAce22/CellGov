@@ -43,8 +43,8 @@ pub(super) struct OuterPackages<'a> {
 }
 
 impl<'a> OuterPackages<'a> {
-    /// Sorts `outer`. No list holds the CoreOS package, whose unpack reports
-    /// itself.
+    /// Sorts `outer`. No list holds the CoreOS package, because the unpack of
+    /// that package has its own report.
     ///
     /// # Errors
     ///

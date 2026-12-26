@@ -72,10 +72,10 @@ pub enum FirmwareInstallError {
     /// there is no firmware tree to extract.
     #[error("PUP update_files carries no dev_flash_* package")]
     NoDevFlashPackages,
-    /// Extraction wrote no files from the dev_flash packages.
-    #[error("install produced 0 files from {packages} dev_flash package(s)")]
+    /// Extraction wrote no files from the packages of the flash mounts.
+    #[error("install produced 0 files from {packages} flash package(s)")]
     ProducedNothing {
-        /// Number of dev_flash packages the outer TAR carried.
+        /// Number of packages of a flash mount that the outer TAR carried.
         packages: usize,
     },
     /// A package would not decrypt, or an entry would not be written,
@@ -88,7 +88,7 @@ pub enum FirmwareInstallError {
     PartialInstall {
         /// Files that did land in the staging tree.
         files: usize,
-        /// Number of dev_flash packages attempted.
+        /// Number of packages of a flash mount that the install attempted.
         packages: usize,
         /// The packages that produced nothing, in encounter order.
         packages_failed: Vec<PackageFailure>,

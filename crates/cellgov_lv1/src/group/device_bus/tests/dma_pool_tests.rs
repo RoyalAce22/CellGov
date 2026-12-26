@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
-use crate::group::device_bus::OpenDevice;
 use crate::request::HypercallRequest;
 use crate::Hypervisor;
 use cellgov_event::UnitId;
@@ -66,7 +65,25 @@ struct Case {
 /// A free of a block's last region gives its segment back
 /// [OFW-4.93 lv1 a:0x22AC18-0x22AC3C]. A segment's bus address is the
 /// segment's address minus the pool base plus 0x8000_0000.
+///
+/// The search takes the first block that fits, in the order of the list
+/// [OFW-4.93 lv1 a:0x22AD1C-0x22AD50] [OFW-4.93 lv1 a:0x22AE58-0x22AE60].
+/// When a block has no room, the search goes on to the next one
+/// [OFW-4.93 lv1 a:0x22AE38-0x22AE44] [OFW-4.93 lv1 a:0x22AFF4-0x22B004].
+/// A new block goes to the tail of the list
+/// [OFW-4.93 lv1 a:0x22B268-0x22B278]. A block that still holds a region
+/// after a free keeps its size [OFW-4.93 lv1 a:0x22AB28-0x22AB88]
+/// [OFW-4.93 lv1 a:0x22AB8C-0x22ABB8].
 const CASES: &[Case] = &[
+    Case {
+        name: "a block made again in a lower segment comes after the older block",
+        devices: &[(1, 5)],
+        freed: &[(1, 3)],
+        calls: &[
+            (1, 0x80_0000, 12, Outcome::Address(0xD000_0000)),
+            (1, 0x1_0000, 12, Outcome::Address(0xE001_0000)),
+        ],
+    },
     Case {
         name: "a block that a free emptied gives its segment to the next new block",
         devices: &[(1, 5)],
@@ -96,10 +113,22 @@ const CASES: &[Case] = &[
         calls: &[(1, 0x4_0000, 16, Outcome::Address(0xC010_0000))],
     },
     Case {
-        name: "a free of the head region leaves the block's tail unsettled",
+        name: "a free of the head region leaves the block its size of 32 MB",
         devices: &[(1, 3)],
         freed: &[(1, 0)],
-        calls: &[(1, 0x80_0000, 16, Outcome::Refused(FREED_POOL))],
+        calls: &[
+            (1, 0x80_0000, 16, Outcome::Address(0xC100_0000)),
+            (1, 0x100_0000, 16, Outcome::Address(0xD000_0000)),
+        ],
+    },
+    Case {
+        name: "a later block takes a region that does not fit the older one",
+        devices: &[(1, 3)],
+        freed: &[],
+        calls: &[
+            (1, 0x200_0000, 16, Outcome::Address(0xD000_0000)),
+            (1, 0x200_0000, 16, Outcome::Address(0xD200_0000)),
+        ],
     },
     Case {
         name: "a new block in a full range gets a status and leaves the regions",
@@ -188,21 +217,21 @@ const CASES: &[Case] = &[
         ],
     },
     Case {
-        name: "two blocks that both fit after no free are refused",
+        name: "two blocks that both fit after no free give the older one",
         devices: &[(1, 4)],
         freed: &[],
         calls: &[
             (1, 0x200_0000, 16, Outcome::Address(0xE000_0000)),
-            (1, 0x4_0000, 16, Outcome::Refused(FREED_POOL)),
+            (1, 0x4_0000, 16, Outcome::Address(0xC004_0000)),
         ],
     },
     Case {
-        name: "two blocks that both fit are refused",
+        name: "two blocks that both fit give the older one",
         devices: &[(1, 5)],
         freed: &[(1, 2)],
         calls: &[
             (1, 0x200_0000, 16, Outcome::Address(0xF000_0000)),
-            (1, 0x4_0000, 16, Outcome::Refused(FREED_POOL)),
+            (1, 0x4_0000, 16, Outcome::Address(0xC004_0000)),
         ],
     },
 ];
@@ -288,8 +317,6 @@ fn an_allocate_gets_the_search_answer_with_and_without_an_earlier_free() {
                 &mut hv,
                 &call(FREE_DEVICE_DMA_REGION, &[1, device, address]),
             );
-            let freed = OpenDevice { bus: 1, device };
-            assert!(hv.groups().device_bus().pool_freed(freed), "{}", case.name);
         }
         for &(device, size, page_shift, expected) in case.calls {
             let request = allocate(device, size, page_shift);
@@ -302,5 +329,5 @@ fn an_allocate_gets_the_search_answer_with_and_without_an_earlier_free() {
             calls += 1;
         }
     }
-    assert_eq!(calls, 33);
+    assert_eq!(calls, 38);
 }

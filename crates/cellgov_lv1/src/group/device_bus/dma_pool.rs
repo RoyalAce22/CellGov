@@ -1,4 +1,10 @@
-//! This module reconstructs the DMA allocator for each device from the partition's held regions. It uses [`cellgov_ps3_abi::lv1::device_bus`] to find an address in that device's range. It assumes that each block occupies one segment and that no other caller holds a segment in the range. It also assumes that lv1 holds no region in the partition's blocks.
+//! lv1's search for the address of a DMA region, over the blocks and the
+//! regions that the partition holds of one device.
+//!
+//! The model assumes that:
+//! - each block occupies one segment;
+//! - no other caller holds a segment in the device's range;
+//! - lv1 holds no region in the partition's blocks.
 //!
 //! Facts: `topic:lv1.device_bus.bus_address_release_of_the_close_entry`,
 //! `topic:lv1.device_bus.segment_give_back_of_the_close_entry`,
@@ -7,21 +13,14 @@
 //! `topic:lv1.device_bus.i_o_segments_of_the_dma_region_allocators`,
 //! `topic:lv1.device_bus.dma_block_search`.
 
+use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::device_bus::{
-    dma_block_size, dma_page_size, dma_region_rounded_size, DmaAllocator, DMA_BLOCK_SIZE_MAX,
-    DMA_SEGMENT_SHIFT,
+    dma_block_scale, dma_block_size, dma_page_size, dma_region_rounded_size, DmaAllocator,
+    DMA_BLOCK_SIZE_MAX, DMA_SEGMENT_SHIFT,
 };
 
 use super::DmaRegion;
 use crate::answer::UnmodelledError;
-
-/// A call whose answer depends on a block size or a block order that the
-/// partition's regions do not give.
-pub(crate) const FREED_POOL: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region whose address comes from lv1's search of the partition's \
-     blocks of the device and depends on the size of a block whose first region is freed, or \
-     on the order of two blocks that both fit",
-);
 
 /// A call of more than a segment that the search answers.
 pub(crate) const FREED_POOL_LARGE: UnmodelledError = UnmodelledError::new(
@@ -54,36 +53,61 @@ pub(crate) const EMPTY_POOL_LARGE: UnmodelledError = UnmodelledError::new(
      no region of the device, whose block of more than one I/O segment is not modelled",
 );
 
-/// One block of the allocator, rebuilt from the partition's regions.
-struct Block {
-    /// The block's start, the first address of its segment.
-    start: u64,
-    page_shift: u64,
-    /// The offset and the rounded size of each entry, in offset order.
-    entries: Vec<(u64, u64)>,
+/// One block of a device's address allocator that holds a region of the
+/// partition.
+///
+/// The region that made the block gives its size and its page shift, and
+/// the block keeps both after a free of that region.
+///
+/// Facts: `topic:lv1.device_bus.dma_block_list`, `topic:lv1.device_bus.a_new_dma_block`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct DmaBlock {
+    pub(crate) bus: u64,
+    pub(crate) device: u64,
+    /// The bus address of the block's start, the first address of its
+    /// segment.
+    pub(crate) address: u64,
+    /// The page shift of each region of the block.
+    pub(crate) page_shift: u64,
+    /// The block's size in bytes.
+    pub(crate) size: u64,
 }
 
-impl Block {
-    /// Gets the block size from the region at offset 0.
+impl DmaBlock {
+    /// The block that lv1 makes for `region`, which needs a new one.
     ///
-    /// The first region allocated in a block determines its size.
-    ///
-    /// Facts: `topic:lv1.device_bus.dma_block_search`, `topic:lv1.device_bus.a_new_dma_block`.
-    fn size(&self, scale: u64) -> Option<u64> {
-        match self.entries.first() {
-            Some(&(0, size)) => dma_block_size(size, self.page_shift, scale),
-            _ => None,
-        }
+    /// `None` for a region that no answer gives: one of a device with no
+    /// allocator row, or one of more than a segment.
+    pub(crate) fn made_for(region: &DmaRegion) -> Option<Self> {
+        let scale = dma_block_scale(region.bus, region.device)?;
+        let size = dma_block_size(
+            dma_region_rounded_size(region.size),
+            region.page_shift,
+            scale,
+        )?;
+        Some(Self {
+            bus: region.bus,
+            device: region.device,
+            address: region.address & !(DMA_BLOCK_SIZE_MAX - 1),
+            page_shift: region.page_shift,
+            size,
+        })
+    }
+
+    pub(crate) fn holds(&self, region: &DmaRegion) -> bool {
+        self.bus == region.bus
+            && self.device == region.device
+            && self.address == region.address & !(DMA_BLOCK_SIZE_MAX - 1)
     }
 }
 
-/// Whether a block of size `size`, whose entries end at `end`, holds
-/// `needed` bytes. `None` when no known size settles it.
-fn holds(size: Option<u64>, end: u64, needed: u64) -> Option<bool> {
-    match size {
-        Some(size) => Some(size >= needed),
-        None if needed <= end => Some(true),
-        None => None,
+impl LaneValue for DmaBlock {
+    fn lanes(&self, lanes: &mut ObjectLanes) {
+        lanes.lane(1, 0, self.bus);
+        lanes.lane(2, 0, self.device);
+        lanes.lane(3, 0, self.address);
+        lanes.lane(4, 0, self.page_shift);
+        lanes.lane(5, 0, self.size);
     }
 }
 
@@ -92,83 +116,51 @@ fn align_up(value: u64, align: u64) -> u64 {
     (value + align - 1) & !(align - 1)
 }
 
-/// The offset in `block` at which lv1's search places a region of the
-/// rounded size `size` with the alignment `align`.
+/// The offset at which lv1's search places a region of the rounded size
+/// `size` with the alignment `align` in a block of `block_size` bytes, or
+/// `None` when the region does not fit.
 ///
-/// `Ok(None)` when the region does not fit, and `Err` when the fit
-/// depends on a size that no region of the block gives.
-fn fit(block: &Block, size: u64, align: u64, scale: u64) -> Result<Option<u64>, UnmodelledError> {
-    let block_size = block.size(scale);
-    let end = block
-        .entries
-        .last()
-        .map_or(0, |&(offset, length)| offset + length);
-    let mut entries = block.entries.iter();
-    // A rebuilt block holds a region, so its head entry exists.
-    let Some(&(offset, length)) = entries.next() else {
-        return Err(FREED_POOL);
-    };
-    let mut candidate = align_up(offset + length, align);
-    if !holds(block_size, end, candidate).ok_or(FREED_POOL)? {
-        return Ok(None);
-    }
-    for &(offset, length) in entries {
+/// `entries` gives the offset and the rounded size of each region of the
+/// block, in offset order. The search does not try the gap before the
+/// first entry.
+///
+/// Facts: `topic:lv1.device_bus.dma_block_search`.
+fn fit(
+    block_size: u64,
+    mut entries: impl Iterator<Item = (u64, u64)>,
+    size: u64,
+    align: u64,
+) -> Option<u64> {
+    let mut candidate = entries
+        .next()
+        .map_or(0, |(offset, length)| align_up(offset + length, align));
+    for (offset, length) in entries {
         if offset >= candidate && offset - candidate >= size {
-            return Ok(Some(candidate));
+            return Some(candidate);
         }
         candidate = align_up(offset + length, align);
-        if !holds(block_size, end, candidate).ok_or(FREED_POOL)? {
-            return Ok(None);
-        }
     }
-    let fits = holds(block_size, end, candidate + size).ok_or(FREED_POOL)?;
-    Ok(fits.then_some(candidate))
-}
-
-/// The blocks that hold `held`, in segment order.
-///
-/// Every region of `held` lies in `allocator`'s first range.
-fn blocks(allocator: &DmaAllocator, held: &[DmaRegion]) -> Result<Vec<Block>, UnmodelledError> {
-    let mut blocks: Vec<Block> = Vec::new();
-    for region in held {
-        let found = allocator.found_address(region.address);
-        let start = found & !(DMA_BLOCK_SIZE_MAX - 1);
-        if !allocator.segments().contains(&(start >> DMA_SEGMENT_SHIFT)) {
-            return Err(FREED_POOL);
-        }
-        let entry = (found - start, dma_region_rounded_size(region.size));
-        match blocks.iter_mut().find(|block| block.start == start) {
-            Some(block) if block.page_shift == region.page_shift => block.entries.push(entry),
-            Some(_) => return Err(FREED_POOL),
-            None => blocks.push(Block {
-                start,
-                page_shift: region.page_shift,
-                entries: vec![entry],
-            }),
-        }
-    }
-    for block in &mut blocks {
-        block.entries.sort_unstable();
-    }
-    blocks.sort_unstable_by_key(|block| block.start);
-    Ok(blocks)
+    (candidate + size <= block_size).then_some(candidate)
 }
 
 /// The bus address that lv1 gives a region of `size` bytes with pages of
 /// 2^`page_shift` bytes, while the partition holds the regions `held` of
 /// the device of `allocator`.
 ///
-/// `None` means that the region needs a new block and each segment of the
+/// `held` is in address order, and `blocks` gives the blocks of those
+/// regions in the order of lv1's list. The first block of the same page
+/// shift in which the region fits takes it.
+///
+/// `Ok(None)` means that the region needs a new block and each segment of the
 /// range holds a block, so lv1's search fails.
 ///
 /// # Errors
 ///
 /// - `ROUNDED_SIZE_ZERO` if the rounded size is 0.
 /// - `FREED_POOL_LARGE` if the rounded size is more than a segment.
-/// - `FREED_POOL` if the answer depends on a block size or a block order
-///   that `held` does not give.
 pub(crate) fn refill_address(
     allocator: &DmaAllocator,
+    blocks: &[DmaBlock],
     held: &[DmaRegion],
     size: u64,
     page_shift: u64,
@@ -180,25 +172,25 @@ pub(crate) fn refill_address(
     if dma_block_size(rounded, page_shift, allocator.block_scale).is_none() {
         return Err(FREED_POOL_LARGE);
     }
-    let blocks = blocks(allocator, held)?;
     let align = rounded.max(dma_page_size(page_shift));
-    let mut fits = Vec::new();
     for block in blocks.iter().filter(|block| block.page_shift == page_shift) {
-        if let Some(offset) = fit(block, rounded, align, allocator.block_scale)? {
-            fits.push(block.start + offset);
+        let entries = held
+            .iter()
+            .filter(|region| block.holds(region))
+            .map(|region| {
+                (
+                    region.address - block.address,
+                    dma_region_rounded_size(region.size),
+                )
+            });
+        if let Some(offset) = fit(block.size, entries, rounded, align) {
+            return Ok(Some(block.address + offset));
         }
     }
-    match fits[..] {
-        [found] => return Ok(Some(allocator.bus_address(found))),
-        [] => {}
-        _ => return Err(FREED_POOL),
-    }
-    let segment = allocator.segments().find(|&segment| {
-        !blocks
-            .iter()
-            .any(|block| block.start >> DMA_SEGMENT_SHIFT == segment)
-    });
-    Ok(segment.map(|segment| allocator.bus_address(segment << DMA_SEGMENT_SHIFT)))
+    Ok(allocator
+        .segments()
+        .map(|segment| allocator.bus_address(segment << DMA_SEGMENT_SHIFT))
+        .find(|&address| blocks.iter().all(|block| block.address != address)))
 }
 
 /// Gets the bus address for the first region in an empty DMA pool.

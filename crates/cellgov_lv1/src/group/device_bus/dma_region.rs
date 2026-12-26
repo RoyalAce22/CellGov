@@ -100,7 +100,7 @@ pub(super) fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///
 /// r4 names the device, r3 names its bus, and r7 holds the flags. Each device of bus 1 has its own pool. A successful answer returns the resulting bus address in r4.
 ///
-/// For bus 4, see [`allocate_storage_region`]. For bus 1, the address depends on the device's held regions:
+/// For bus 4, see [`allocate_storage_region`]. For bus 1, the address depends on the device's held regions and their blocks:
 /// - If the partition holds no region of the device, use
 ///   [`dma_pool::empty_pool_address`].
 /// - Otherwise, use [`dma_pool::refill_address`].
@@ -177,21 +177,28 @@ pub(crate) fn allocate_region(
         }
         return lv1_answer(DMA_REGION_NO_SLOT_R3);
     }
-    region_beside(request, allocator, &held)
+    region_beside(request, allocator, state, &held)
 }
 
 /// The answer to a call that passed lv1's checks, while the partition
-/// holds the regions `held` of the device of `allocator`.
+/// holds the regions `held` of the device of `allocator` in `state`.
 pub(super) fn region_beside(
     request: &HypercallRequest,
     allocator: &DmaAllocator,
+    state: &DeviceBusState,
     held: &[DmaRegion],
 ) -> HypercallDisposition {
     let (size, page_shift) = (request.r(5), request.r(6));
     let address = if held.is_empty() {
         dma_pool::empty_pool_address(allocator, size, page_shift).map(Some)
     } else {
-        dma_pool::refill_address(allocator, held, size, page_shift)
+        let blocks: Vec<_> = state
+            .dma_blocks_of(OpenDevice {
+                bus: request.r(3),
+                device: request.r(4),
+            })
+            .collect();
+        dma_pool::refill_address(allocator, &blocks, held, size, page_shift)
     };
     match address {
         Ok(Some(address)) => allocated(DmaRegion {
@@ -209,6 +216,11 @@ pub(super) fn region_beside(
 /// The answer that gives the partition `region`: 0 in r3 and the bus
 /// address in r4.
 fn allocated(region: DmaRegion) -> HypercallDisposition {
+    debug_assert!(
+        dma_pool::DmaBlock::made_for(&region).is_some(),
+        "the state keeps no block for an answered DMA region: check the device's allocator row \
+         and the size check of the address function: {region:?}"
+    );
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), [region.address]);
     answer.push_change(DeviceBusChange::DmaRegionAllocated(region));
     HypercallDisposition::Answered(answer)

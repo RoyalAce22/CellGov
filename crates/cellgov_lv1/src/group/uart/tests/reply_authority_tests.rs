@@ -42,7 +42,6 @@ fn a_request_is_answered_for_each_authority_id_that_an_internal_rule_permits() {
     // - four ids and two masked ids for 0x600B
     //   [OFW-4.93 lv1 a:0x5C580C-0x5C5828] [OFW-4.93 lv1 a:0x5C58DC-0x5C58E8]
     //   [OFW-4.93 lv1 a:0x5C59A8-0x5C5A8C].
-    // Keep the cases sorted by request id.
     let cases = [
         (0x5000, 0x5003, 0x40, 0, false),
         (0x5000, 0x5003, 0x40, KERNEL, false),

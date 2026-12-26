@@ -349,15 +349,18 @@ fn committing_over_an_installed_version_removes_it() {
     .unwrap();
 
     let reporter = RecordingReporter::default();
-    commit(&staging, &staged, &reporter).expect("commit");
+    let committed = commit(&staging, &staged, &reporter).expect("commit");
     assert!(
         !staged
             .entry_dir
             .join(FLASH_MOUNT)
             .join("stale.sprx")
             .exists(),
-        "the replaced version is removed whole, not merged into"
+        "the replaced version is not merged into the new one"
     );
+    assert_eq!(committed.old_tree_left, None);
+    let tombstone = staged.entry_dir.with_file_name(".uninstalling-4.91");
+    assert!(!tombstone.exists(), "the replaced version is removed");
     assert_eq!(
         reporter.phases(),
         codes(&[FirmwarePhase::Committing, FirmwarePhase::Clearing])
@@ -395,9 +398,9 @@ fn a_partial_extraction_is_refused_rather_than_committed() {
     };
     assert_eq!((*files, *packages, packages_failed.len()), (12, 2, 1));
     assert!(
-        err.to_string().contains("dev_flash_001.tar")
-            || packages_failed[0].to_string().contains("dev_flash_001.tar"),
-        "the lost package is named"
+        matches!(&packages_failed[..], [PackageFailure::InnerTar { package, .. }]
+            if package == "dev_flash_001.tar"),
+        "the lost package is named: {packages_failed:?}"
     );
 }
 
@@ -443,6 +446,10 @@ fn an_extraction_that_wrote_nothing_is_refused() {
         err,
         FirmwareInstallError::ProducedNothing { packages: 4 }
     ));
+    assert_eq!(
+        err.to_string(),
+        "install produced 0 files from 4 flash package(s)"
+    );
 }
 
 #[test]

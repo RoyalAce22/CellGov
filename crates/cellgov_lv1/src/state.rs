@@ -141,10 +141,10 @@ impl Hypervisor {
     }
 
     /// Each program segment request that ended with a failed authentication
-    /// for the guest, in order. The last one can be a request that the segment
-    /// service refused in a step that ended in [`Self::refusal`]. The guest
-    /// then got no value. A request that the host had no memory for always
-    /// ends so. The record holds no request that the service refused for
+    /// for the guest, in order. The last entry can be a request that the
+    /// service refused in the step that set [`Self::refusal`]. The guest then
+    /// got no value. A request that the host had no memory for is always such
+    /// an entry. The record holds no request that the service refused for
     /// [`SegmentRefusal::Unsupported`](crate::SegmentRefusal::Unsupported).
     ///
     /// This record is for the report of the run, and no state hash covers it.

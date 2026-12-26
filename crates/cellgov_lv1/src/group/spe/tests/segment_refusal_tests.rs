@@ -182,7 +182,6 @@ fn a_step_that_the_model_does_not_cover_is_refused_and_lands_nothing() {
         });
         let kept = world.hv.refused_segments();
         assert_eq!(kept, refused.as_slice(), "{what}");
-        // A second step after the refusal adds no entry.
         let kept = kept.to_vec();
         world.step().expect_err(what);
         assert_eq!(world.hv.refused_segments(), kept, "{what}");

@@ -5,7 +5,7 @@ fn a_boot_sector_holds_the_formatters_template_and_the_size_of_the_volume() {
     // The formatter puts a total of at most 0xFFFF at byte 19, and a larger
     // one at byte 32
     // [OFW-4.93 lv2_kernel a:0x80000000001DBCEC-0x80000000001DBD90].
-    // The two templates have the same bytes up to the name of the type.
+    // The FAT12 and FAT16 templates have the same bytes up to the type name.
     // [OFW-4.93 lv2_kernel a:0x80000000002E3FE8-0x80000000002E4025]
     let (fat12, fat16) = ((FatType::Fat12, b'2'), (FatType::Fat16, b'6'));
     let rows = [
